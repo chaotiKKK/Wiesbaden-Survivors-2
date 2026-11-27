@@ -2,9 +2,11 @@ import argparse
 import json
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 
@@ -16,6 +18,7 @@ if str(TOOLS) not in __import__("sys").path:
 import lan_udp_proxy as proxy_module  # noqa: E402
 import run_packaged_mp_proof as mp  # noqa: E402
 import run_lan_resilience as resilience  # noqa: E402
+import lan_firewall_probe as probe  # noqa: E402
 
 
 class LanToolTests(unittest.TestCase):
@@ -330,6 +333,76 @@ FIREWALL_CHECK_FAILED
         setup_script = (ROOT / "Tools" / "WS2_LAN_Setup.ps1").read_text(encoding="utf-8")
         self.assertIn("-IncludeResilienceProxy", setup_script)
         self.assertIn("ProxyExePath", setup_script)
+
+    def test_rule_toggle_script_mentions_project_rules(self):
+        disabled = probe.rule_toggle_script(False)
+        enabled = probe.rule_toggle_script(True)
+        self.assertIn("Disable-NetFirewallRule", disabled)
+        self.assertIn("Enable-NetFirewallRule", enabled)
+        for name in probe.DEFAULT_RULE_NAMES:
+            self.assertIn(name, disabled)
+            self.assertIn(name, enabled)
+
+    def test_set_rules_enabled_uses_runner(self):
+        calls = []
+
+        def runner(command, **kwargs):
+            calls.append((command, kwargs))
+            return types.SimpleNamespace(returncode=0, stdout="RULE OK", stderr="")
+
+        result = probe.set_rules_enabled(False, runner=runner)
+        self.assertTrue(result["ok"])
+        self.assertEqual(len(calls), 1)
+        self.assertIn("Disable-NetFirewallRule", calls[0][0][-1])
+        self.assertIn("WS2 LAN UDP 7777", calls[0][0][-1])
+
+    def test_parse_firewall_log_line_filters_host_and_port(self):
+        line = ("2026-11-27 07:25:00 ALLOW UDP 192.168.1.50 192.168.1.100 "
+                "50292 7777 64 - - - - - - - RECEIVE")
+        entry = probe.parse_firewall_log_line(line, ports=[7777, 7778], host="192.168.1.100")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["action"], "ALLOW")
+        self.assertEqual(entry["dstPort"], 7777)
+        self.assertIsNone(probe.parse_firewall_log_line(line, ports=[7778], host="192.168.1.100"))
+        self.assertIsNone(probe.parse_firewall_log_line(line, ports=[7777], host="192.168.1.101"))
+
+    def test_parse_firewall_log_line_drop(self):
+        line = ("2026-11-27 07:25:01 DROP TCP 192.168.1.50 192.168.1.100 "
+                "50123 7777 40 - - - - - - - RECEIVE")
+        entry = probe.parse_firewall_log_line(line, ports=[7777], host="192.168.1.100")
+        self.assertEqual(entry["action"], "DROP")
+        self.assertEqual(entry["protocol"], "TCP")
+
+    def test_summarize_firewall_log(self):
+        entries = [
+            {"action": "ALLOW", "protocol": "UDP"},
+            {"action": "ALLOW", "protocol": "UDP"},
+            {"action": "DROP", "protocol": "TCP"},
+        ]
+        self.assertEqual(probe.summarize_firewall_log(entries),
+                         {"ALLOW/UDP": 2, "DROP/TCP": 1})
+
+    def test_parse_source_ips_includes_default_and_extra(self):
+        self.assertEqual(probe.parse_source_ips(""), [None])
+        self.assertEqual(probe.parse_source_ips("192.168.0.10"),
+                         [None, "192.168.0.10"])
+
+    def test_peer_mode_requires_peer(self):
+        completed = subprocess.run(
+            [sys.executable, str(ROOT / "Tools" / "run_packaged_mp_proof.py"),
+             "--role", "client"],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn("--peer", completed.stderr)
+
+    def test_peer_mode_rejects_loopback(self):
+        completed = subprocess.run(
+            [sys.executable, str(ROOT / "Tools" / "run_packaged_mp_proof.py"),
+             "--role", "client", "--peer", "127.0.0.1"],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn("loopback", completed.stderr.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

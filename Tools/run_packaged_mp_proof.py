@@ -189,40 +189,36 @@ def is_loopback(address):
 
 
 def firewall_rule_present():
-    """Best-effort check for an inbound allow rule covering UDP 7777."""
+    """Best-effort check for the project's inbound UDP 7777 allow rule.
+
+    ``netsh`` output is localized (the field labels are German on this machine),
+    so parse PowerShell objects instead.  The project helper creates
+    ``WS2 LAN UDP 7777``; ``Wiesbaden Survivors 2 LAN`` is the manual equivalent
+    from the runner's own help text.
+    """
+    script = (
+        "$names = @('WS2 LAN UDP 7777','Wiesbaden Survivors 2 LAN'); "
+        "$rules = foreach ($n in $names) { Get-NetFirewallRule -DisplayName $n "
+        "-ErrorAction SilentlyContinue }; "
+        "if ($rules | Where-Object { $_.Enabled -eq 'True' -and "
+        "$_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }) "
+        "{ 'FOUND' } else { 'MISSING' }"
+    )
     try:
         completed = subprocess.run(
-            ["netsh", "advfirewall", "firewall", "show", "rule", "name=all"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
+            ["powershell", "-NoProfile", "-Command", script],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    text = (completed.stdout or "") + (completed.stderr or "")
-    # netsh prints one rule block per rule; look for a block that allows UDP 7777 inbound.
-    in_rule = False
-    allow = False
-    udp = False
-    port = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        low = stripped.lower()
-        if low.startswith("rule name:"):
-            if in_rule and allow and udp and port:
-                return True
-            in_rule = True
-            allow = False
-            udp = False
-            port = False
-        elif in_rule:
-            if low.startswith("action:") and "allow" in low:
-                allow = True
-            if low.startswith("protocol:") and "udp" in low:
-                udp = True
-            if low.startswith("localport:") and "7777" in low:
-                port = True
-    if in_rule and allow and udp and port:
+    if completed.returncode != 0:
+        return None
+    output = ((completed.stdout or "") + (completed.stderr or "")).strip()
+    if "FOUND" in output:
         return True
-    return False
+    if "MISSING" in output:
+        return False
+    return None
 
 
 def print_firewall_status():

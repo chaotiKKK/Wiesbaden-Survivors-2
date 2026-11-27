@@ -58,11 +58,31 @@ netsh advfirewall firewall add rule name="WS2 LAN UDP 7778 (resilience proxy)" d
 netsh advfirewall firewall show rule name="WS2 LAN UDP 7777"
 ```
 
+## 1a. Firewall negative control (optional, single machine)
+
+The rule-toggle and WFP-log experiment is repeatable without a second device:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\lan_firewall_experiment.ps1 -HostIp 192.168.1.100 -PythonExe C:/Python314/python.exe -ExtraSourceIp 192.168.0.10
+```
+
+Run it elevated.  It saves the original logging state, enables allowed and
+dropped logging, disables the three WS2 rules plus the pre-existing inbound
+`Python` rules, probes `7777`/`7778`, re-enables all rules, probes again, parses
+the WFP log, and restores the original logging state in a `finally` block.
+The readable log copy is `Build\pfirewall_probe_lines.log`.
+
+On this machine the disabled phase still succeeds and WFP logs
+`ALLOW 192.168.1.100 -> 192.168.1.100`, consistent with own-IP traffic
+bypassing the external inbound path.  That is a limitation, not a PASS: the experiment proves
+the rules can be toggled and the logging state restored, but the load-bearing
+check for a **remote** client still needs the two devices in sections 2-4.
+
 ## 2. Host machine
 
 ```powershell
 cd <repository>
-python Tools\run_packaged_mp_proof.py --role host --bind-ip 192.168.1.100 --port 7777 --window 120 --report Saved\WS2\host_report.json
+python Tools\run_packaged_mp_proof.py --role host --bind-ip 192.168.1.100 --port 7777 --window 120 --report Saved\WS2\two_host_report.json
 ```
 
 Replace `192.168.1.100` with the host's actual LAN IPv4 address.  The command
@@ -73,17 +93,23 @@ line: `LAN HOST bind=192.168.1.100:7777 local=192.168.1.100:7777`.
 
 ```powershell
 cd <repository>
-python Tools\run_packaged_mp_proof.py --role client --peer 192.168.1.100 --port 7777 --window 115 --report Saved\WS2\client_report.json
+python Tools\run_packaged_mp_proof.py --role client --peer 192.168.1.100 --port 7777 --window 115 --report Saved\WS2\two_client_report.json
 ```
 
 The client must use the host's LAN IPv4 address, not `localhost`.
+
+To prove the host firewall is load-bearing, run this client command once while
+the three WS2 rules are disabled on the host; it must fail to join.  Re-enable
+the rules, then run the same command again; it must pass.  That is the
+external-origin negative control that the single-machine experiment cannot
+provide.
 
 ## 4. Merge verdict
 
 Copy one report to the other machine, then run:
 
 ```powershell
-python Tools\run_packaged_mp_proof.py --merge Saved\WS2\host_report.json Saved\WS2\client_report.json --report Saved\WS2\merge_report.json
+python Tools\run_packaged_mp_proof.py --merge Saved\WS2\two_host_report.json Saved\WS2\two_client_report.json --report Saved\WS2\two_merge_report.json
 ```
 
 A PASS requires all of these:
@@ -116,7 +142,7 @@ automated tool tests, then the full chain:
 
 ```powershell
 python -m unittest Tools.test_lan_tools -v
-python Tools\run_lan_resilience.py --scenario all --bind-ip 192.168.1.100 --require-firewall
+python Tools\run_lan_resilience.py --scenario all --bind-ip 192.168.1.100 --require-firewall --report Saved\WS2\lan_resilience_all_firewall.json
 ```
 
 `--require-firewall` runs `Tools\fix_lan_firewall.ps1 -CheckOnly` with the
@@ -144,8 +170,11 @@ on 7777; the proxy forwards between the client and host.  Reports are written to
 
 - [ ] Firewall helper completed; `-CheckOnly -IncludeResilienceProxy` reports `FIREWALL_CHECK_OK`
 - [ ] SmartScreen steps documented for the unsigned build
+- [ ] Firewall negative control run; WFP log archived at `Build\pfirewall_probe_lines.log`
+- [ ] Two-device negative control passed (rules disabled: client fails; rules enabled: client passes)
 - [ ] Two-device baseline merge is `PASS`
 - [ ] Manual gameplay checklist passed
 - [ ] Resilience chain passed with `--require-firewall`
+- [ ] Firewall logging restored (`LogAllowed=False`, `LogBlocked=False`) and all WS2/Python rules enabled
 - [ ] No leftover game or proxy processes after each run
 - [ ] Reports archived with the release notes
