@@ -9,13 +9,20 @@
 # narrow UDP/TCP allow rules for the accepted Shipping binary.
 
 param(
-    [string]$ExePath = ""
+    [string]$ExePath = "",
+    [switch]$CheckOnly
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 if (-not $ExePath) {
-    $ExePath = Join-Path $Root "Dist\Acceptance-AudioFinal\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe"
+    $CurrentReleaseExe = Join-Path $Root "Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2.exe"
+    $LegacyReleaseExe = Join-Path $Root "Dist\Acceptance-AudioFinal\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe"
+    if (Test-Path -LiteralPath $CurrentReleaseExe -PathType Leaf) {
+        $ExePath = $CurrentReleaseExe
+    } else {
+        $ExePath = $LegacyReleaseExe
+    }
 }
 $ExePath = [System.IO.Path]::GetFullPath($ExePath)
 if (-not (Test-Path -LiteralPath $ExePath -PathType Leaf)) {
@@ -29,6 +36,23 @@ Start-Transcript -Path $LogPath -Force | Out-Null
 
 try {
     Write-Host "FIREWALL_TARGET=$ExePath"
+    if ($CheckOnly) {
+        $blocks = @(Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue |
+            Where-Object { $_.Program -eq $ExePath } |
+            ForEach-Object { $_ | Get-NetFirewallRule -ErrorAction SilentlyContinue } |
+            Where-Object { $_ -and $_.Action -eq "Block" -and $_.Enabled -eq "True" })
+        $allows = @(Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue |
+            Where-Object { $_.Program -eq $ExePath } |
+            ForEach-Object { $_ | Get-NetFirewallRule -ErrorAction SilentlyContinue } |
+            Where-Object { $_ -and $_.Action -eq "Allow" -and $_.Enabled -eq "True" -and $_.Direction -eq "Inbound" })
+        Write-Host "FIREWALL_CHECK blocks=$($blocks.Count) allows=$($allows.Count)"
+        if ($blocks.Count -gt 0) {
+            Write-Host "FIREWALL_CHECK_FAILED"
+            exit 1
+        }
+        Write-Host "FIREWALL_CHECK_OK"
+        exit 0
+    }
 
     # Remove project-owned rules first, including the explicit block rules that
     # caused the original LAN failure.
@@ -54,7 +78,7 @@ try {
     }
 
     New-NetFirewallRule `
-        -DisplayName "WS2 LAN UDP 7777 (Acceptance-AudioFinal)" `
+        -DisplayName "WS2 LAN UDP 7777" `
         -Direction Inbound `
         -Action Allow `
         -Program $ExePath `
@@ -64,7 +88,7 @@ try {
         -Description "Wiesbaden Survivors 2 LAN co-op host UDP 7777" | Out-Null
 
     New-NetFirewallRule `
-        -DisplayName "WS2 LAN TCP 7777 (Acceptance-AudioFinal)" `
+        -DisplayName "WS2 LAN TCP 7777" `
         -Direction Inbound `
         -Action Allow `
         -Program $ExePath `

@@ -26,6 +26,23 @@ On first launch Windows may ask for firewall access; allow it on private network
 
 The server owns the simulation: movement, enemies, projectiles, pickups, damage, shop purchases, wave state and boss phases. Clients send movement input and receive compact snapshots of the horde plus a replicated run state. Multiple players can share a run; each player has a hero slot assigned by the host/server, and a joiner's selected hero is applied over the network after connecting.
 
+### First run and firewall (LAN host)
+
+The Shipping build is unsigned.  On first launch Windows may show SmartScreen:
+click **More info**, then **Run anyway**.  If Windows Firewall asks, allow the
+game on private networks.
+
+Create or repair the inbound rules with the helper:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1
+```
+
+Double-clicking `Tools\WS2_LAN_Setup.cmd` performs the same steps and requests
+administrator rights through UAC.  The helper defaults to
+`Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2.exe`, removes stale
+block rules for that executable, and adds UDP/TCP 7777 allow rules.
+
 ### Controls
 
 - **WASD / arrow keys / left stick**: move
@@ -212,6 +229,25 @@ This earlier acceptance package predates the release folder above. The final ZIP
 ### Remaining manual acceptance
 
 The only unverified item is a real two-device WLAN/LAN session. The same-machine runner above exercises the real WLAN socket, but it cannot replace a second physical Windows device, its firewall/NAT state or the actual Wi-Fi/switch path; no such two-device session is claimed here. To perform it, either play it by hand — start a packaged game on device A, choose **LAN HOSTEN**, allow Windows Firewall access on the private network, then on device B choose **IP BEITRETEN**, enter A's IPv4 address (and `:7777` if needed), and verify both players can move, shoot, collect drops and see the wave change — or run the split-role commands above and merge the two reports, which produces a machine-readable PASS/FAIL for exactly that session. Internet matchmaking, NAT traversal and cross-platform play are not part of this release.
+
+## LAN production readiness
+
+The single-machine proof above is not the final acceptance.  For a real
+second device, use `Docs/LAN_VALIDATION_RUNBOOK.md`:
+
+1. Run `Tools\WS2_LAN_Setup.ps1` on the host (or the manual `netsh` rule).
+2. Start the host role with the host's real LAN IPv4 address.
+3. Start the client role on the second device with `--peer <host LAN IPv4>`.
+4. Merge both reports; a `PASS` requires the same non-loopback `<ip>:7777`
+   endpoint, two players on both sides, matching wave/level progress, and exit
+   code 0/0.
+5. Run `Tools\run_lan_resilience.py --scenario smoke` for packet loss, latency,
+   late join, and reconnect coverage.
+
+The resilience harness uses a local UDP impairment proxy on port 7778 for the
+loss and latency cases.  The host still listens on 7777; the proxy forwards
+between the client and host so the impairment path is repeatable without a
+second machine.
 
 ## Build requirements
 
