@@ -296,5 +296,40 @@ class LanToolTests(unittest.TestCase):
             client.close()
 
 
+    def test_parse_firewall_check_ok(self):
+        output = r"""FIREWALL_TARGET=C:\Release\WiesbadenSurvivors2-Win64-Shipping.exe
+FIREWALL_PROFILES Domain=True Private=True Public=True
+FIREWALL_CHECK blocks=0 game_udp=True game_tcp=True proxy_udp=True
+FIREWALL_CHECK_OK
+"""
+        parsed = resilience.parse_firewall_check(output)
+        self.assertTrue(parsed["ok"])
+        self.assertEqual(parsed["blocks"], 0)
+        self.assertTrue(parsed["game_udp"])
+        self.assertTrue(parsed["game_tcp"])
+        self.assertTrue(parsed["proxy_udp"])
+        self.assertTrue(parsed["profiles"]["Public"])
+        self.assertIn("WiesbadenSurvivors2-Win64-Shipping.exe", parsed["target"])
+
+    def test_parse_firewall_check_failure(self):
+        output = r"""FIREWALL_PROFILES Domain=True Private=True Public=True
+FIREWALL_CHECK blocks=1 game_udp=False game_tcp=False proxy_udp=False
+FIREWALL_CHECK_FAILED
+"""
+        parsed = resilience.parse_firewall_check(output)
+        self.assertFalse(parsed["ok"])
+        self.assertEqual(parsed["blocks"], 1)
+        self.assertFalse(parsed["game_udp"])
+        self.assertFalse(parsed["proxy_udp"])
+
+    def test_firewall_script_targets_shipping_exe_and_proxy(self):
+        fix_script = (ROOT / "Tools" / "fix_lan_firewall.ps1").read_text(encoding="utf-8")
+        self.assertIn("WiesbadenSurvivors2-Win64-Shipping.exe", fix_script)
+        self.assertIn("WS2 LAN UDP $ProxyPort (resilience proxy)", fix_script)
+        self.assertIn("LocalSubnet", fix_script)
+        setup_script = (ROOT / "Tools" / "WS2_LAN_Setup.ps1").read_text(encoding="utf-8")
+        self.assertIn("-IncludeResilienceProxy", setup_script)
+        self.assertIn("ProxyExePath", setup_script)
+
 if __name__ == "__main__":
     unittest.main()

@@ -39,9 +39,14 @@ powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1
 ```
 
 Double-clicking `Tools\WS2_LAN_Setup.cmd` performs the same steps and requests
-administrator rights through UAC.  The helper defaults to
-`Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2.exe`, removes stale
-block rules for that executable, and adds UDP/TCP 7777 allow rules.
+administrator rights through UAC.  The helper resolves the release launcher to
+the actual listening process
+(`...\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe`),
+removes stale block rules, and adds inbound UDP/TCP 7777 allow rules scoped to
+`LocalSubnet` for the current release.  For the automated resilience harness,
+add `-IncludeResilienceProxy -ProxyExePath <python.exe>` so the UDP 7778 proxy
+is also allowed; normal gameplay does not need that rule.  `-CheckOnly` reports
+the rule state without elevation.
 
 ### Controls
 
@@ -235,15 +240,18 @@ The only unverified item is a real two-device WLAN/LAN session. The same-machine
 The single-machine proof above is not the final acceptance.  For a real
 second device, use `Docs/LAN_VALIDATION_RUNBOOK.md`:
 
-1. Run `Tools\WS2_LAN_Setup.ps1` on the host (or the manual `netsh` rule).
+1. Run `Tools\WS2_LAN_Setup.ps1` on the host (or the manual `netsh` rule).  For
+   the resilience harness add `-IncludeResilienceProxy -ProxyExePath <python.exe>`.
 2. Start the host role with the host's real LAN IPv4 address.
 3. Start the client role on the second device with `--peer <host LAN IPv4>`.
 4. Merge both reports; a `PASS` requires the same non-loopback `<ip>:7777`
    endpoint, two players on both sides, matching wave/level progress, and exit
    code 0/0.
 5. Run `python -m unittest Tools.test_lan_tools -v`, then
-   `Tools\run_lan_resilience.py --scenario all` for packet loss, latency, late
-   join, and reconnect coverage.
+   `Tools\run_lan_resilience.py --scenario all --require-firewall` for packet
+   loss, latency, late join, and reconnect coverage.  `--require-firewall`
+   fails the chain unless the current-release game and UDP 7778 proxy rules are
+   present before and after the run.
 
 The resilience harness uses a local UDP impairment proxy on port 7778 for the
 loss and latency cases.  The host still listens on 7777; the proxy forwards

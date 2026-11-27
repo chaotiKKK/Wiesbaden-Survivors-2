@@ -12,6 +12,7 @@ commands, merge verdict, manual gameplay checks, and resilience scenarios.
 - Python 3 on both machines.
 - The host machine's IPv4 address from `ipconfig` (example: `192.168.1.100`).
 - UDP/TCP port 7777 free on the host.
+- UDP port 7778 free on the host when running the resilience harness's proxy.
 
 ## 1. First run and firewall setup (host machine)
 
@@ -28,22 +29,34 @@ Then create the inbound rules.  From an elevated PowerShell or by double-clickin
 powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1
 ```
 
-Check only, without changing rules:
+For the automated resilience harness, also allow its UDP 7778 proxy.  Run this
+once from an elevated shell, passing the Python that runs the harness (the
+example is this machine's `C:\Python314\python.exe`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1 -CheckOnly
+powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1 -IncludeResilienceProxy -ProxyPort 7778 -ProxyExePath C:/Python314/python.exe
 ```
 
-Manual equivalent:
+Check only, without changing rules and without elevation:
 
 ```powershell
-netsh advfirewall firewall add rule name="Wiesbaden Survivors 2 LAN" dir=in action=allow protocol=udp localport=7777 profile=private
-netsh advfirewall firewall show rule name="Wiesbaden Survivors 2 LAN"
+powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1 -CheckOnly -IncludeResilienceProxy -ProxyExePath C:/Python314/python.exe
 ```
 
-The helper script defaults to
-`Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2.exe` and repairs
-stale block rules for that executable before adding UDP/TCP 7777 allow rules.
+The helper resolves the release launcher to the actual listening process
+`Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe`.
+It removes stale block rules for that executable and adds UDP/TCP 7777 allow
+rules scoped to `LocalSubnet`.  With `-IncludeResilienceProxy` it also adds a
+narrow UDP 7778 rule for the proxy executable.  Normal gameplay does not need
+the proxy rule.
+
+Manual equivalent (replace the repository path and Python path):
+
+```powershell
+netsh advfirewall firewall add rule name="WS2 LAN UDP 7777" dir=in action=allow program="<repo>\Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe" protocol=udp localport=7777 profile=private,public remoteip=localsubnet
+netsh advfirewall firewall add rule name="WS2 LAN UDP 7778 (resilience proxy)" dir=in action=allow program="<python.exe>" protocol=udp localport=7778 profile=private,public remoteip=localsubnet
+netsh advfirewall firewall show rule name="WS2 LAN UDP 7777"
+```
 
 ## 2. Host machine
 
@@ -103,9 +116,14 @@ automated tool tests, then the full chain:
 
 ```powershell
 python -m unittest Tools.test_lan_tools -v
-python Tools\run_lan_resilience.py --scenario smoke --bind-ip 192.168.1.100
-python Tools\run_lan_resilience.py --scenario all --bind-ip 192.168.1.100
+python Tools\run_lan_resilience.py --scenario all --bind-ip 192.168.1.100 --require-firewall
 ```
+
+`--require-firewall` runs `Tools\fix_lan_firewall.ps1 -CheckOnly` with the
+current Python executable before and after the chain.  It fails before starting
+the game if the current release has no inbound UDP 7777 rule or the proxy has no
+inbound UDP 7778 rule, and it records both checks in the JSON report under
+`firewall.precheck` and `firewall.postcheck`.
 
 The latest full-chain results and the exact automated coverage are recorded in
 `Docs/LAN_RESILIENCE_RESULTS.md`.
@@ -124,10 +142,10 @@ on 7777; the proxy forwards between the client and host.  Reports are written to
 
 ## 7. Production readiness checklist
 
-- [ ] Firewall helper completed or manual rules verified
+- [ ] Firewall helper completed; `-CheckOnly -IncludeResilienceProxy` reports `FIREWALL_CHECK_OK`
 - [ ] SmartScreen steps documented for the unsigned build
 - [ ] Two-device baseline merge is `PASS`
 - [ ] Manual gameplay checklist passed
-- [ ] Resilience smoke passed
-- [ ] No leftover game processes after each run
+- [ ] Resilience chain passed with `--require-firewall`
+- [ ] No leftover game or proxy processes after each run
 - [ ] Reports archived with the release notes

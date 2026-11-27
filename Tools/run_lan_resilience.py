@@ -34,6 +34,7 @@ DEFAULT_EXE = mp.DEFAULT_EXE
 REPORT_DIR = ROOT / "Saved" / "WS2"
 BUILD_DIR = ROOT / "Build"
 PROXY_PORT = 7778
+FIREWALL_SCRIPT = TOOLS / "fix_lan_firewall.ps1"
 
 
 def read_lines(path):
@@ -136,6 +137,79 @@ def stop_proxy(process, stats_file):
             stats = {}
     return stats
 
+
+
+def parse_firewall_check(output):
+    """Parse fix_lan_firewall.ps1 -CheckOnly output into a report."""
+    result = {
+        "ok": False,
+        "blocks": None,
+        "game_udp": False,
+        "game_tcp": False,
+        "proxy_udp": False,
+        "profiles": {},
+        "raw": output,
+    }
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if line.startswith("FIREWALL_TARGET="):
+            result["target"] = line.split("=", 1)[1]
+        elif line.startswith("FIREWALL_PROXY_TARGET="):
+            result["proxyTarget"] = line.split("=", 1)[1]
+        elif line.startswith("FIREWALL_PROFILES "):
+            for token in line.split()[1:]:
+                if "=" in token:
+                    key, value = token.split("=", 1)
+                    result["profiles"][key] = value.lower() == "true"
+        elif line.startswith("FIREWALL_CHECK "):
+            for token in line.split()[1:]:
+                if "=" not in token:
+                    continue
+                key, value = token.split("=", 1)
+                if key == "blocks":
+                    try:
+                        result["blocks"] = int(value)
+                    except ValueError:
+                        pass
+                elif key in ("game_udp", "game_tcp", "proxy_udp"):
+                    result[key] = value.lower() == "true"
+        elif line == "FIREWALL_CHECK_OK":
+            result["ok"] = True
+        elif line == "FIREWALL_CHECK_FAILED":
+            result["ok"] = False
+    return result
+
+
+def run_firewall_check(include_proxy=True):
+    command = [
+        "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", str(FIREWALL_SCRIPT), "-CheckOnly",
+    ]
+    if include_proxy:
+        command.extend([
+            "-IncludeResilienceProxy",
+            "-ProxyPort", str(PROXY_PORT),
+            "-ProxyExePath", sys.executable,
+        ])
+    completed = subprocess.run(command, capture_output=True, text=True, timeout=90)
+    output = (completed.stdout or "") + (completed.stderr or "")
+    check = parse_firewall_check(output)
+    check["exitCode"] = completed.returncode
+    return check
+
+
+def print_firewall_check(label, check):
+    print("%s: %s" % (label, "PASS" if check.get("ok") else "FAIL"), flush=True)
+    print("  target: %s" % check.get("target", "?"), flush=True)
+    print("  proxy target: %s" % check.get("proxyTarget", "?"), flush=True)
+    print("  profiles: %s" % check.get("profiles", {}), flush=True)
+    print("  blocks=%s game_udp=%s game_tcp=%s proxy_udp=%s" % (
+        check.get("blocks"), check.get("game_udp"),
+        check.get("game_tcp"), check.get("proxy_udp")), flush=True)
+    if not check.get("ok"):
+        for line in check.get("raw", "").splitlines():
+            if "FIREWALL_" in line:
+                print("  %s" % line, flush=True)
 
 
 def cleanup_game_processes():
@@ -462,6 +536,8 @@ def main():
     parser.add_argument("--delay-ms", type=float, default=40.0)
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--report", type=Path, default=REPORT_DIR / "lan_resilience_report.json")
+    parser.add_argument("--require-firewall", action="store_true",
+                        help="Require the current-release game and UDP proxy inbound allow rules before and after the run.")
     args = parser.parse_args()
 
     if os.name != "nt":
@@ -483,6 +559,16 @@ def main():
 
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
+
+    firewall_before = None
+    if args.require_firewall:
+        firewall_before = run_firewall_check()
+        print_firewall_check("firewall precheck", firewall_before)
+        if not firewall_before.get("ok"):
+            print("FAIL: inbound firewall rules are missing. Run Tools\\WS2_LAN_Setup.ps1 "
+                  "-IncludeResilienceProxy -ProxyExePath <python.exe> from an elevated shell.",
+                  file=sys.stderr)
+            return 1
 
     scenarios = []
     if args.scenario in ("smoke", "baseline", "all"):
@@ -510,13 +596,28 @@ def main():
         if result.get("problems"):
             print("problems: %s" % ", ".join(result["problems"]), flush=True)
 
+    firewall_after = None
+    if args.require_firewall:
+        firewall_after = run_firewall_check()
+        print_firewall_check("firewall postcheck", firewall_after)
+
+    all_pass = bool(results) and all(item.get("result") == "PASS" for item in results)
+    if args.require_firewall:
+        all_pass = (all_pass
+                    and bool(firewall_before and firewall_before.get("ok"))
+                    and bool(firewall_after and firewall_after.get("ok")))
     combined = {
         "schema": "ws2.lan_resilience.v1",
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "bindAddress": bind_ip,
         "package": str(mp.RELEASE),
         "scenarios": results,
-        "result": "PASS" if results and all(item.get("result") == "PASS" for item in results) else "FAIL",
+        "firewall": {
+            "required": args.require_firewall,
+            "precheck": firewall_before,
+            "postcheck": firewall_after,
+        },
+        "result": "PASS" if all_pass else "FAIL",
     }
     report_paths = [args.report, ROOT / "Saved" / "WS2" / "lan_resilience_report.json"]
     mp.write_report(report_paths, combined)
