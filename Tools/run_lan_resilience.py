@@ -57,18 +57,23 @@ def side_common_args(window):
 
 
 def wait_for_proxy(process, timeout=10.0):
+    log_path = BUILD_DIR / "lan_resilience_proxy.log"
     deadline = time.monotonic() + timeout
+    offset = 0
     while time.monotonic() < deadline:
         if process.poll() is not None:
             return None
-        # stdout is a pipe; read whatever is currently available.
         try:
-            line = process.stdout.readline()
-        except (OSError, ValueError):
-            line = ""
-        if line:
-            if "PROXY_READY" in line:
-                return line.strip()
+            with open(log_path, "r", encoding="utf-8", errors="replace") as handle:
+                handle.seek(offset)
+                chunk = handle.read()
+        except OSError:
+            chunk = ""
+        if chunk:
+            offset += len(chunk)
+            for line in chunk.splitlines():
+                if "PROXY_READY" in line:
+                    return line.strip()
         time.sleep(0.1)
     return None
 
@@ -80,6 +85,12 @@ def start_proxy(listen_host, target_host, loss, delay_ms, seed):
     except FileNotFoundError:
         pass
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    proxy_log = BUILD_DIR / "lan_resilience_proxy.log"
+    try:
+        proxy_log.unlink()
+    except FileNotFoundError:
+        pass
+    proxy_log_handle = open(proxy_log, "w", encoding="utf-8")
     process = subprocess.Popen(
         [sys.executable, str(TOOLS / "lan_udp_proxy.py"),
          "--listen-host", listen_host,
@@ -90,11 +101,12 @@ def start_proxy(listen_host, target_host, loss, delay_ms, seed):
          "--delay-ms", str(delay_ms),
          "--seed", str(seed),
          "--stats-file", str(stats_file)],
-        stdout=subprocess.PIPE,
+        stdout=proxy_log_handle,
         stderr=subprocess.STDOUT,
         text=True,
         bufsize=1,
     )
+    process._proxy_log_handle = proxy_log_handle
     ready = wait_for_proxy(process)
     if ready is None:
         stop(process)
@@ -110,6 +122,12 @@ def stop_proxy(process, stats_file):
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+    handle = getattr(process, "_proxy_log_handle", None) if process is not None else None
+    if handle is not None:
+        try:
+            handle.close()
+        except OSError:
+            pass
     stats = {}
     if stats_file and Path(stats_file).is_file():
         try:
@@ -117,6 +135,135 @@ def stop_proxy(process, stats_file):
         except (OSError, json.JSONDecodeError):
             stats = {}
     return stats
+
+
+
+def cleanup_game_processes():
+    """Stop stale packaged-game processes before launching a new scenario."""
+    try:
+        cmd = ["powershell", "-NoProfile", "-Command",
+               "Get-CimInstance Win32_Process -Filter \"Name='WiesbadenSurvivors2-Win64-Shipping.exe' or Name='WiesbadenSurvivors2.exe'\" | Select-Object -ExpandProperty ProcessId"]
+        for _ in range(3):
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+            pids = [int(x) for x in out.stdout.split() if x.isdigit()]
+            if not pids:
+                return
+            for pid in pids:
+                subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline:
+                out = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+                if not [x for x in out.stdout.split() if x.isdigit()]:
+                    return
+                time.sleep(1.0)
+    except Exception:
+        pass
+
+
+
+def cleanup_proxy_processes():
+    """Stop stale impairment-proxy processes between scenarios."""
+    try:
+        cmd = ["powershell", "-NoProfile", "-Command",
+               "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*lan_udp_proxy.py*' } | Select-Object -ExpandProperty ProcessId"]
+        for _ in range(3):
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+            pids = [int(x) for x in out.stdout.split() if x.isdigit()]
+            if not pids:
+                return
+            for pid in pids:
+                subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+            time.sleep(2.0)
+    except Exception:
+        pass
+
+
+def evaluate_two_player(name, host_lines, client_lines, host_exit, client_exit,
+                        want_remote, proxy_stats=None, impairment=None):
+    """Evaluate one two-process scenario from trace lines and exit codes.
+
+    Kept pure so the packet-loss, latency and late-join checks can be tested
+    without launching the packaged game.
+    """
+    host_done = complete(host_lines, "HOST")
+    client_done = complete(client_lines, "CLIENT")
+    client_link = next(
+        (line.split("remote=", 1)[1].strip() for line in client_lines
+         if "NETVERIFY CLIENT LINK remote=" in line), None)
+    checks = {
+        "host_completed": bool(host_done),
+        "client_completed": bool(client_done and client_done.get("players") == 2),
+        "host_saw_two_players": any("players=2" in line for line in host_lines),
+        "client_joined_target": client_link == want_remote,
+        "clean_exit_both": host_exit == 0 and client_exit == 0,
+    }
+    if name == "late-join":
+        run_start = next((i for i, line in enumerate(host_lines)
+                          if "RUN START" in line), None)
+        client_join = next((i for i, line in enumerate(host_lines)
+                            if "PLAYER JOIN" in line and "hero=manni" in line), None)
+        checks["late_join_after_run_start"] = (
+            run_start is not None and client_join is not None and run_start < client_join)
+    if proxy_stats is not None:
+        checks["proxy_forwarded_traffic"] = int(proxy_stats.get("tx", 0)) > 0
+        impairment = impairment or {}
+        if impairment.get("loss", 0.0) > 0.0:
+            checks["proxy_dropped_packets"] = int(proxy_stats.get("dropped", 0)) > 0
+        if impairment.get("delayMs", 0.0) > 0.0:
+            checks["proxy_delayed_packets"] = int(proxy_stats.get("delayed", 0)) > 0
+    failed = [key for key, ok in checks.items() if not ok]
+    return {
+        "host": {
+            "exitCode": host_exit,
+            "complete": bool(host_done),
+            "players": (host_done or {}).get("players"),
+            "wave": (host_done or {}).get("wave"),
+            "maxLevel": (host_done or {}).get("maxLevel"),
+        },
+        "client": {
+            "exitCode": client_exit,
+            "complete": bool(client_done),
+            "players": (client_done or {}).get("players"),
+            "wave": (client_done or {}).get("wave"),
+            "maxLevel": (client_done or {}).get("maxLevel"),
+        },
+        "hostSawTwoPlayers": checks["host_saw_two_players"],
+        "clientLinkRemote": client_link,
+        "proxy": proxy_stats or {},
+        "checks": checks,
+        "problems": failed,
+        "result": "PASS" if checks and not failed else "FAIL",
+    }
+
+
+def evaluate_reconnect(host_lines, client1_lines, client2_lines,
+                       host_exit, client1_exit, client2_exit):
+    """Evaluate the leave/rejoin scenario from trace lines and exit codes."""
+    host_done = complete(host_lines, "HOST")
+    client1_done = complete(client1_lines, "CLIENT")
+    client2_done = complete(client2_lines, "CLIENT")
+    joins = sum(1 for line in host_lines
+                if "PLAYER JOIN" in line and "players=2" in line)
+    checks = {
+        "host_completed": bool(host_done),
+        "first_client_completed": bool(client1_done),
+        "second_client_completed": bool(client2_done and client2_done.get("players") == 2),
+        "host_saw_rejoin": joins >= 2,
+        "clean_exit_all": host_exit == 0 and client1_exit == 0 and client2_exit == 0,
+    }
+    failed = [key for key, ok in checks.items() if not ok]
+    return {
+        "host": {"exitCode": host_exit, "complete": bool(host_done),
+                 "players": (host_done or {}).get("players")},
+        "client1": {"exitCode": client1_exit, "complete": bool(client1_done)},
+        "client2": {"exitCode": client2_exit, "complete": bool(client2_done)},
+        "hostJoinEvents": joins,
+        "checks": checks,
+        "problems": failed,
+        "result": "PASS" if checks and not failed else "FAIL",
+    }
 
 
 def run_two_player_scenario(name, exe, bind_ip, *,
@@ -155,6 +302,14 @@ def run_two_player_scenario(name, exe, bind_ip, *,
             "-ws2testhost=1",
             "-ws2trace=%s" % host_trace,
         ])
+        # A stand-alone client falls back to its own local run when the host
+        # socket is not listening yet.  Wait for the bind line before joining,
+        # otherwise chained scenarios race the host startup.
+        host_ready_deadline = time.monotonic() + 30.0
+        while time.monotonic() < host_ready_deadline and host.poll() is None:
+            if any("LAN HOST bind=" in line for line in read_lines(host_trace)):
+                break
+            time.sleep(0.25)
         if client_delay > 0:
             time.sleep(client_delay)
 
@@ -188,46 +343,19 @@ def run_two_player_scenario(name, exe, bind_ip, *,
 
         host_lines = read_lines(host_trace)
         client_lines = read_lines(client_trace)
-        host_done = complete(host_lines, "HOST")
-        client_done = complete(client_lines, "CLIENT")
-
-        report["host"] = {
-            "exitCode": host.poll() if host else None,
-            "complete": bool(host_done),
-            "players": (host_done or {}).get("players"),
-            "wave": (host_done or {}).get("wave"),
-            "maxLevel": (host_done or {}).get("maxLevel"),
-        }
-        report["client"] = {
-            "exitCode": client.poll() if client else None,
-            "complete": bool(client_done),
-            "players": (client_done or {}).get("players"),
-            "wave": (client_done or {}).get("wave"),
-            "maxLevel": (client_done or {}).get("maxLevel"),
-        }
-        report["hostSawTwoPlayers"] = any(
-            "PLAYER JOIN" in line and "players=2" in line for line in host_lines)
-        report["clientLinkRemote"] = next(
-            (line.split("remote=", 1)[1].strip() for line in client_lines
-             if "NETVERIFY CLIENT LINK remote=" in line), None)
-
         want = target_for_client if ":" in target_for_client else "%s:7777" % target_for_client
-        checks = {
-            "host_completed": bool(host_done),
-            "client_completed": bool(client_done and (client_done.get("players") == 2)),
-            "host_saw_two_players": bool(report["hostSawTwoPlayers"]),
-            "client_joined_target": report["clientLinkRemote"] == want,
-            "clean_exit_both": (host.poll() == 0 if host else False)
-            and (client.poll() == 0 if client else False),
-        }
+        stats = None
         if loss > 0.0 or delay_ms > 0.0:
             stats = stop_proxy(proxy, proxy_stats_file)
+        evaluation = evaluate_two_player(
+            name, host_lines, client_lines,
+            host.poll() if host else None,
+            client.poll() if client else None,
+            want, proxy_stats=stats,
+            impairment={"loss": loss, "delayMs": delay_ms})
+        report.update(evaluation)
+        if stats is not None:
             report["proxy"] = stats
-            checks["proxy_forwarded_traffic"] = int(stats.get("tx", 0)) > 0
-        report["checks"] = checks
-        failed = [key for key, ok in checks.items() if not ok]
-        report["problems"].extend(failed)
-        report["result"] = "PASS" if checks and not failed else "FAIL"
         report["durationSeconds"] = round(time.time() - started, 1)
     except Exception as error:  # noqa: BLE001 - report exact failure
         report["problems"].append(str(error))
@@ -242,6 +370,9 @@ def run_two_player_scenario(name, exe, bind_ip, *,
 
 
 def run_reconnect_scenario(name, exe, bind_ip, host_window=90.0):
+    cleanup_game_processes()
+    cleanup_proxy_processes()
+    time.sleep(5.0)
     report = {"scenario": name, "result": "FAIL", "problems": []}
     host_trace = BUILD_DIR / ("lan_resilience_%s_host.log" % name)
     client1_trace = BUILD_DIR / ("lan_resilience_%s_client1.log" % name)
@@ -304,27 +435,11 @@ def run_reconnect_scenario(name, exe, bind_ip, host_window=90.0):
         stop(host)
 
         host_lines = read_lines(host_trace)
-        client1_done = complete(read_lines(client1_trace), "CLIENT")
-        client2_done = complete(read_lines(client2_trace), "CLIENT")
-        host_done = complete(host_lines, "HOST")
-        joins = sum(1 for line in host_lines if "PLAYER JOIN" in line and "players=2" in line)
-
-        report["host"] = {"exitCode": host.poll(), "complete": bool(host_done),
-                          "players": (host_done or {}).get("players")}
-        report["client1"] = {"exitCode": client1.poll(), "complete": bool(client1_done)}
-        report["client2"] = {"exitCode": client2.poll(), "complete": bool(client2_done)}
-        report["hostJoinEvents"] = joins
-        checks = {
-            "host_completed": bool(host_done),
-            "first_client_completed": bool(client1_done),
-            "second_client_completed": bool(client2_done and (client2_done.get("players") == 2)),
-            "host_saw_rejoin": joins >= 2,
-            "clean_exit_all": host.poll() == 0 and client1.poll() == 0 and client2.poll() == 0,
-        }
-        report["checks"] = checks
-        failed = [key for key, ok in checks.items() if not ok]
-        report["problems"].extend(failed)
-        report["result"] = "PASS" if checks and not failed else "FAIL"
+        report.update(evaluate_reconnect(
+            host_lines,
+            read_lines(client1_trace),
+            read_lines(client2_trace),
+            host.poll(), client1.poll(), client2.poll()))
         report["durationSeconds"] = round(time.time() - started, 1)
     except Exception as error:  # noqa: BLE001
         report["problems"].append(str(error))

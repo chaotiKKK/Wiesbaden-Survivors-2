@@ -178,4 +178,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BaseException:  # noqa: BLE001 - preserve crash diagnostics
+        try:
+            from pathlib import Path
+            import traceback
+            Path("Build").mkdir(parents=True, exist_ok=True)
+            Path("Build/lan_udp_proxy_crash.log").write_text(traceback.format_exc(), encoding="utf-8")
+        except OSError:
+            pass
+        raise

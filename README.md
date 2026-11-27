@@ -241,13 +241,15 @@ second device, use `Docs/LAN_VALIDATION_RUNBOOK.md`:
 4. Merge both reports; a `PASS` requires the same non-loopback `<ip>:7777`
    endpoint, two players on both sides, matching wave/level progress, and exit
    code 0/0.
-5. Run `Tools\run_lan_resilience.py --scenario smoke` for packet loss, latency,
-   late join, and reconnect coverage.
+5. Run `python -m unittest Tools.test_lan_tools -v`, then
+   `Tools\run_lan_resilience.py --scenario all` for packet loss, latency, late
+   join, and reconnect coverage.
 
 The resilience harness uses a local UDP impairment proxy on port 7778 for the
 loss and latency cases.  The host still listens on 7777; the proxy forwards
 between the client and host so the impairment path is repeatable without a
-second machine.
+second machine.  The latest full-chain results and automated test coverage are
+recorded in `Docs/LAN_RESILIENCE_RESULTS.md`.
 
 ## Build requirements
 

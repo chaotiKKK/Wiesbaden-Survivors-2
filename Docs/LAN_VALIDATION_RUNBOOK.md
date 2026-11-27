@@ -98,12 +98,17 @@ enter the host address.  Verify:
 
 ## 6. Resilience scenarios
 
-Run from the host machine after the two-device baseline passes:
+Run from the host machine after the two-device baseline passes.  First run the
+automated tool tests, then the full chain:
 
 ```powershell
+python -m unittest Tools.test_lan_tools -v
 python Tools\run_lan_resilience.py --scenario smoke --bind-ip 192.168.1.100
 python Tools\run_lan_resilience.py --scenario all --bind-ip 192.168.1.100
 ```
+
+The latest full-chain results and the exact automated coverage are recorded in
+`Docs/LAN_RESILIENCE_RESULTS.md`.
 
 The harness covers:
 

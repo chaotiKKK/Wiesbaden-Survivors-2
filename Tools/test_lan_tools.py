@@ -3,6 +3,7 @@ import json
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -14,6 +15,7 @@ if str(TOOLS) not in __import__("sys").path:
 
 import lan_udp_proxy as proxy_module  # noqa: E402
 import run_packaged_mp_proof as mp  # noqa: E402
+import run_lan_resilience as resilience  # noqa: E402
 
 
 class LanToolTests(unittest.TestCase):
@@ -120,6 +122,178 @@ class LanToolTests(unittest.TestCase):
             [__import__("sys").executable, "-m", "py_compile", str(script)],
             capture_output=True, text=True, timeout=30)
         self.assertEqual(completed.returncode, 0, completed.stderr)
+
+
+    def _start_udp_proxy(self, loss, delay_ms):
+        target = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        target.bind(("127.0.0.1", 0))
+        target.settimeout(0.2)
+        target_port = target.getsockname()[1]
+
+        proxy_port = target_port + 1
+        while True:
+            try:
+                probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                probe.bind(("127.0.0.1", proxy_port))
+                probe.close()
+                break
+            except OSError:
+                proxy_port += 1
+
+        proxy = proxy_module.UdpImpairmentProxy(
+            "127.0.0.1", proxy_port, "127.0.0.1", target_port,
+            loss=loss, delay_ms=delay_ms)
+        thread = threading.Thread(target=proxy.run, daemon=True)
+        thread.start()
+        time.sleep(0.2)
+        client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        client.settimeout(0.2)
+        return target, proxy, thread, client, proxy_port
+
+    @staticmethod
+    def _complete_lines(role, players=2, wave=5, max_level=7):
+        return [
+            "NETVERIFY %s COMPLETE players=%d wave=%d maxLevel=%d materials=10 pickups=0 enemies=0"
+            % (role, players, wave, max_level)
+        ]
+
+    def test_two_player_evaluation_passes_baseline(self):
+        host = [
+            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            *self._complete_lines("HOST"),
+        ]
+        client = [
+            "NETVERIFY CLIENT LINK remote=192.168.1.100:7777",
+            *self._complete_lines("CLIENT"),
+        ]
+        result = resilience.evaluate_two_player(
+            "baseline", host, client, 0, 0, "192.168.1.100:7777")
+        self.assertEqual(result["result"], "PASS", result["problems"])
+        self.assertTrue(result["checks"]["host_saw_two_players"])
+
+    def test_packet_loss_evaluation_requires_drops_and_forwarding(self):
+        host = [
+            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            *self._complete_lines("HOST"),
+        ]
+        client = [
+            "NETVERIFY CLIENT LINK remote=192.168.1.100:7778",
+            *self._complete_lines("CLIENT"),
+        ]
+        stats = {"tx": 100, "dropped": 3, "delayed": 0}
+        result = resilience.evaluate_two_player(
+            "packet-loss", host, client, 0, 0, "192.168.1.100:7778",
+            proxy_stats=stats, impairment={"loss": 0.02, "delayMs": 0.0})
+        self.assertTrue(result["checks"]["proxy_dropped_packets"], result)
+        self.assertTrue(result["checks"]["proxy_forwarded_traffic"], result)
+
+        broken = dict(stats, dropped=0)
+        bad = resilience.evaluate_two_player(
+            "packet-loss", host, client, 0, 0, "192.168.1.100:7778",
+            proxy_stats=broken, impairment={"loss": 0.02, "delayMs": 0.0})
+        self.assertIn("proxy_dropped_packets", bad["problems"])
+
+    def test_latency_evaluation_requires_delayed_packets(self):
+        host = [
+            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            *self._complete_lines("HOST"),
+        ]
+        client = [
+            "NETVERIFY CLIENT LINK remote=192.168.1.100:7778",
+            *self._complete_lines("CLIENT"),
+        ]
+        stats = {"tx": 100, "dropped": 0, "delayed": 42}
+        result = resilience.evaluate_two_player(
+            "latency", host, client, 0, 0, "192.168.1.100:7778",
+            proxy_stats=stats, impairment={"loss": 0.0, "delayMs": 40.0})
+        self.assertTrue(result["checks"]["proxy_delayed_packets"], result)
+
+        broken = dict(stats, delayed=0)
+        bad = resilience.evaluate_two_player(
+            "latency", host, client, 0, 0, "192.168.1.100:7778",
+            proxy_stats=broken, impairment={"loss": 0.0, "delayMs": 40.0})
+        self.assertIn("proxy_delayed_packets", bad["problems"])
+
+    def test_late_join_requires_run_start_before_client_join(self):
+        host = [
+            "RUN START players=1 full=0 arena=kurpark hero=Leonidas",
+            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            *self._complete_lines("HOST"),
+        ]
+        client = [
+            "NETVERIFY CLIENT LINK remote=192.168.1.100:7777",
+            *self._complete_lines("CLIENT"),
+        ]
+        result = resilience.evaluate_two_player(
+            "late-join", host, client, 0, 0, "192.168.1.100:7777")
+        self.assertEqual(result["result"], "PASS", result["problems"])
+        self.assertTrue(result["checks"]["late_join_after_run_start"])
+
+        early_host = [
+            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            "RUN START players=2 full=0 arena=kurpark hero=Leonidas",
+            *self._complete_lines("HOST"),
+        ]
+        bad = resilience.evaluate_two_player(
+            "late-join", early_host, client, 0, 0, "192.168.1.100:7777")
+        self.assertIn("late_join_after_run_start", bad["problems"])
+
+    def test_reconnect_evaluation_passes_after_rejoin(self):
+        host = [
+            "PLAYER JOIN slot=0 name=host hero=leonidas pawn=p1 players=1",
+            "PLAYER JOIN slot=1 name=client1 hero=manni pawn=p2 players=2",
+            "LOGOUT client1 pawn=1 players=1",
+            "PLAYER JOIN slot=1 name=client2 hero=manni pawn=p3 players=2",
+            *self._complete_lines("HOST"),
+        ]
+        client = self._complete_lines("CLIENT")
+        result = resilience.evaluate_reconnect(host, client, client, 0, 0, 0)
+        self.assertEqual(result["result"], "PASS", result["problems"])
+        self.assertEqual(result["hostJoinEvents"], 2)
+
+        no_rejoin = [line for line in host if "client2" not in line]
+        bad = resilience.evaluate_reconnect(no_rejoin, client, client, 0, 0, 0)
+        self.assertIn("host_saw_rejoin", bad["problems"])
+
+    def test_udp_proxy_drops_packets(self):
+        target, proxy, thread, client, proxy_port = self._start_udp_proxy(0.5, 0.0)
+        try:
+            for index in range(200):
+                client.sendto(("packet-%d" % index).encode("ascii"),
+                              ("127.0.0.1", proxy_port))
+            received = 0
+            idle_deadline = time.monotonic() + 1.0
+            while time.monotonic() < idle_deadline:
+                try:
+                    target.recvfrom(1024)
+                    received += 1
+                    idle_deadline = time.monotonic() + 0.5
+                except socket.timeout:
+                    pass
+            self.assertGreater(received, 0)
+            self.assertLess(received, 200)
+            self.assertGreater(proxy.stats["dropped"], 0)
+        finally:
+            proxy.stop()
+            thread.join(timeout=2.0)
+            target.close()
+            client.close()
+
+    def test_udp_proxy_delays_packets(self):
+        target, proxy, thread, client, proxy_port = self._start_udp_proxy(0.0, 80.0)
+        try:
+            started = time.monotonic()
+            client.sendto(b"delayed", ("127.0.0.1", proxy_port))
+            data, _ = target.recvfrom(1024)
+            elapsed = time.monotonic() - started
+            self.assertEqual(data, b"delayed")
+            self.assertGreaterEqual(elapsed, 0.05)
+            self.assertGreaterEqual(proxy.stats["delayed"], 1)
+        finally:
+            proxy.stop()
+            thread.join(timeout=2.0)
+            target.close()
+            client.close()
 
 
 if __name__ == "__main__":
