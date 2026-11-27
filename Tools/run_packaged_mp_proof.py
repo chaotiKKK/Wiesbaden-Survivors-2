@@ -4,9 +4,10 @@ Starts two independent instances of ``Dist/Release-0.2.0-LevelUpProof``: one as
 the LAN host (the same ``HostLan`` path the lobby's *LAN HOSTEN* button uses),
 one as a client that joins over a real UDP socket. By default both use the
 machine's primary LAN IPv4 address, so the host binds that interface
-(``-multihome=<ip>``) and the client travels to ``<ip>:7777``; no loopback and no
-editor listen-server shortcut. Pass ``--bind-ip``/``--join-ip`` to choose other
-addresses.
+(``-multihome=<ip>``) and advertises on UDP 7779; the client broadcasts
+``WS2_DISCOVER_V1``, uses the advertised address and auto-joins ``<ip>:7777``.
+No loopback and no editor listen-server shortcut. Pass ``--bind-ip``/``--join-ip``
+to choose a different interface or force an explicit join target.
 
 Both instances run the game's deterministic netverify sequence, which logs the
 join, both player rows, wave progress, replicated level-ups, a shared state
@@ -20,6 +21,9 @@ Usage (both instances on this machine):
 
     python Tools/run_packaged_mp_proof.py
     python Tools/run_packaged_mp_proof.py --bind-ip 192.168.1.100 --join-ip 192.168.1.100
+
+Discovery (standard mode): omit --join-ip. The host advertises on UDP 7779 and
+the client finds it. Use --join-ip only to force a direct join target.
 
 Usage (two physical devices, one command per machine):
 
@@ -45,6 +49,7 @@ RELEASE = ROOT / "Dist" / "Release-0.2.0-LevelUpProof"
 DEFAULT_EXE = RELEASE / "Windows" / "WiesbadenSurvivors2.exe"
 HOST_WINDOW = 55.0
 CLIENT_WINDOW = 55.0
+LAN_DISCOVERY_PORT = 7779
 # Two-device roles: the host waits longer so the remote player can start the
 # game and join; the client leaves first so the host sees the logout.
 ROLE_HOST_WINDOW = 120.0
@@ -177,10 +182,11 @@ What to do:
      client run on this machine):
        python Tools/run_packaged_mp_proof.py --bind-ip <LAN-IPv4> --join-ip <LAN-IPv4>
   4. Allow the packaged game on the private network in Windows Firewall
-     (UDP 7777) before a second physical device tries to join. Add the rule with:
-       netsh advfirewall firewall add rule name="Wiesbaden Survivors 2 LAN" dir=in action=allow protocol=udp localport=7777 profile=private
+     (UDP 7777 and UDP 7779) before a second physical device tries to join.
+     From the extracted runtime folder run:
+       powershell -NoProfile -ExecutionPolicy Bypass -File ./LAN_Setup.ps1
      Check it with:
-       netsh advfirewall firewall show rule name="Wiesbaden Survivors 2 LAN"
+       powershell -NoProfile -ExecutionPolicy Bypass -File ./LAN_Setup.ps1 -CheckOnly
 """
 
 
@@ -189,20 +195,20 @@ def is_loopback(address):
 
 
 def firewall_rule_present():
-    """Best-effort check for the project's inbound UDP 7777 allow rule.
+    """Best-effort check for the project's inbound UDP 7777/7779 allow rules.
 
     ``netsh`` output is localized (the field labels are German on this machine),
-    so parse PowerShell objects instead.  The project helper creates
-    ``WS2 LAN UDP 7777``; ``Wiesbaden Survivors 2 LAN`` is the manual equivalent
-    from the runner's own help text.
+    so parse PowerShell objects instead.  Both the runtime helper and the
+    repository helper create ``WS2 LAN UDP 7777`` and
+    ``WS2 LAN UDP 7779 (discovery)``.
     """
     script = (
-        "$names = @('WS2 LAN UDP 7777','Wiesbaden Survivors 2 LAN'); "
-        "$rules = foreach ($n in $names) { Get-NetFirewallRule -DisplayName $n "
-        "-ErrorAction SilentlyContinue }; "
+        "$names = @('WS2 LAN UDP 7777','WS2 LAN UDP 7779 (discovery)'); "
+        "$found = 0; foreach ($n in $names) { $rules = @(Get-NetFirewallRule "
+        "-DisplayName $n -ErrorAction SilentlyContinue); "
         "if ($rules | Where-Object { $_.Enabled -eq 'True' -and "
-        "$_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }) "
-        "{ 'FOUND' } else { 'MISSING' }"
+        "$_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }) { $found++ } }; "
+        "if ($found -eq $names.Count) { 'FOUND' } else { 'MISSING' }"
     )
     try:
         completed = subprocess.run(
@@ -224,13 +230,13 @@ def firewall_rule_present():
 def print_firewall_status():
     present = firewall_rule_present()
     if present is True:
-        print("firewall: inbound rule for UDP 7777 found (private profile).")
+        print("firewall: inbound UDP 7777/7779 rules found (private profile).")
     elif present is False:
-        print("firewall: NO inbound rule for UDP 7777 found. For a second device, add it with:")
-        print('  netsh advfirewall firewall add rule name="Wiesbaden Survivors 2 LAN" dir=in action=allow protocol=udp localport=7777 profile=private')
+        print("firewall: NO inbound UDP 7777/7779 rules found. For a second device, run LAN_Setup.ps1 as admin or add:")
+        print('  netsh advfirewall firewall add rule name="WS2 LAN UDP 7777" dir=in action=allow protocol=udp localport=7777 profile=private remoteip=localsubnet')
+        print('  netsh advfirewall firewall add rule name="WS2 LAN UDP 7779 (discovery)" dir=in action=allow protocol=udp localport=7779 profile=private remoteip=localsubnet')
     else:
-        print("firewall: could not query rules; if a second device cannot join, add:")
-        print('  netsh advfirewall firewall add rule name="Wiesbaden Survivors 2 LAN" dir=in action=allow protocol=udp localport=7777 profile=private')
+        print("firewall: could not query rules; if a second device cannot join, run LAN_Setup.ps1 as admin")
 
 
 def running_instances(exclude_host_role=False):
@@ -326,6 +332,15 @@ def resolve_executable(args):
     return exe
 
 
+def package_root(exe):
+    """The release root that owns this executable (works for the extracted ZIP too)."""
+    exe = exe.resolve()
+    for parent in exe.parents:
+        if (parent / "Windows" / "WiesbadenSurvivors2" / "Content" / "Paks").is_dir():
+            return parent
+    return RELEASE
+
+
 def side_common_args(window):
     return [
         "-windowed", "-ResX=800", "-ResY=600", "-nosplash", "-nosound",
@@ -389,6 +404,7 @@ def run_role_host(args, bind_ip):
 
     endpoint = "%s:%d" % (bind_ip, port)
     report = new_side_report("host", exe, endpoint, trace, window)
+    report["package"] = str(package_root(exe))
     report["bindAddress"] = endpoint
     started = time.time()
     host = None
@@ -429,7 +445,7 @@ def run_role_host(args, bind_ip):
             re.search(r"PLAYER JOIN slot=\d+ .*players=2", line) for line in lines
         )
         report["checks"] = {
-            "packaged_build_present": (RELEASE / "Windows" / "WiesbadenSurvivors2").is_dir(),
+            "packaged_build_present": (package_root(exe) / "Windows" / "WiesbadenSurvivors2").is_dir(),
             "listener_is_lan_endpoint": listener is not None and listener["local"] == want
             and not is_loopback(bind_ip),
             "host_saw_two_players": bool(report["hostSawTwoPlayers"] and (done or {}).get("players") == 2),
@@ -469,6 +485,7 @@ def run_role_client(args, peer_ip):
 
     endpoint = "%s:%d" % (peer_ip, port)
     report = new_side_report("client", exe, endpoint, trace, window)
+    report["package"] = str(package_root(exe))
     report["peerAddress"] = endpoint
     started = time.time()
     client = None
@@ -493,7 +510,7 @@ def run_role_client(args, peer_ip):
         report["linkRemote"] = link.split("remote=", 1)[1].strip() if link else None
         want = "%s:%d" % (peer_ip, port)
         report["checks"] = {
-            "packaged_build_present": (RELEASE / "Windows" / "WiesbadenSurvivors2").is_dir(),
+            "packaged_build_present": (package_root(exe) / "Windows" / "WiesbadenSurvivors2").is_dir(),
             "client_link_to_peer": report["linkRemote"] == want and not is_loopback(peer_ip),
             "client_completed": bool(done and done.get("players") == 2),
             "clean_exit": report["exitCode"] == 0 and bool(done),
@@ -615,17 +632,26 @@ roles (--role host | --role client) and merge:
   maxLevel within two upgrades (the client quits first), and both exited 0. Report defaults: Saved/WS2/ws2_mp_host_report.json,
   ws2_mp_client_report.json, ws2_mp_merge_report.json (plus an app-data copy).
 
+discovery (default standard mode):
+  Omit --join-ip to exercise the shipped LAN discovery path: the host binds
+  <bind-ip>:7777 and advertises on UDP 7779; the client broadcasts
+  WS2_DISCOVER_V1 on 7779, uses the advertised address and auto-joins. The
+  proof checks host_advertised_lan_address, host_discovery_listener and
+  client_discovered_host in addition to the co-op checks. Allow inbound UDP
+  7779 (and 7777) on the private network; use the extracted LAN_Setup.ps1.
+
 limits:
   The default two-process mode runs both instances on one Windows machine over
   its own LAN interface. That is not a substitute for two physical devices,
   their firewall/NAT state or the real Wi-Fi/switch path. Only the --role runs
   on two machines, merged with --merge, prove a real two-device session; allow
-  UDP 7777 on the private network before starting.
+  UDP 7777 and UDP 7779 on the private network before starting.
 """,
     )
     parser.add_argument("--exe", type=Path, default=DEFAULT_EXE)
     parser.add_argument("--bind-ip", default="", help="address the packaged host binds (default: primary LAN IPv4)")
-    parser.add_argument("--join-ip", default="", help="address the packaged client travels to (default: the bind address)")
+    parser.add_argument("--join-ip", default="",
+                        help="force an explicit client join target; omit to use shipped UDP 7779 discovery")
     parser.add_argument("--port", type=int, default=7777)
     parser.add_argument("--window", type=float, default=None,
                         help="netverify window in seconds (standard mode default 55, "
@@ -701,6 +727,7 @@ limits:
         return 1
 
     bind_ip = (args.bind_ip or primary_lan_ipv4()).strip()
+    use_discovery = not (args.join_ip or "").strip()
     join_ip = (args.join_ip or bind_ip).strip()
     if not bind_ip:
         print(NO_LAN_HELP, file=sys.stderr)
@@ -756,17 +783,23 @@ limits:
     ]
     client_args = [
         *common, "-ws2netwindow=%g" % max(5.0, window - args.client_lag),
-        "-ws2testjoin=%s" % join_ip, "-ws2hero=manni", "-ws2trace=%s" % client_trace,
     ]
+    if use_discovery:
+        client_args += ["-ws2discover=1", "-ws2lanip=%s" % bind_ip]
+    else:
+        client_args += ["-ws2testjoin=%s" % join_ip]
+    client_args += ["-ws2hero=manni", "-ws2trace=%s" % client_trace]
 
     report = {
         "schema": "ws2.packaged_mp_proof.v1",
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "result": "FAIL",
-        "release": str(RELEASE),
+        "release": str(package_root(exe)),
         "executable": str(exe),
         "bindAddress": "%s:%d" % (bind_ip, args.port),
         "joinTarget": "%s:%d" % (join_ip, args.port),
+        "discovery": use_discovery,
+        "discoveryPort": LAN_DISCOVERY_PORT,
         "loopbackUsed": is_loopback(bind_ip) or is_loopback(join_ip),
         "port": args.port,
         "hostCommand": host_args,
@@ -793,28 +826,45 @@ limits:
         print("host started pid=%d" % host.pid)
 
         want = "%s:%d" % (bind_ip, args.port)
+        want_discovery = "%s:%d" % (bind_ip, LAN_DISCOVERY_PORT)
+        discovery_listener = None
         deadline = time.monotonic() + 90.0
         wildcard = None
         while time.monotonic() < deadline:
             found = [item for item in udp_listeners(args.port) if item["local"].endswith(":%d" % args.port)]
             listener = next((item for item in found if item["local"] == want), None)
             wildcard = wildcard or next((item for item in found if item["local"].startswith("0.0.0.0")), None)
-            if listener:
+            discovery_found = [
+                item for item in udp_listeners(LAN_DISCOVERY_PORT)
+                if item["local"] == want_discovery
+            ]
+            discovery_listener = discovery_found[0] if discovery_found else None
+            if listener and discovery_listener:
                 break
             if host.poll() is not None:
-                raise RuntimeError("host exited before binding UDP %d (code %s)" % (args.port, host.returncode))
+                raise RuntimeError("host exited before binding UDP %d/%d (code %s)" % (
+                    args.port, LAN_DISCOVERY_PORT, host.returncode))
             time.sleep(0.25)
         if listener is None:
             raise RuntimeError(
                 "host did not bind %s within 90s (saw %s); -multihome did not take effect"
                 % (want, wildcard or "no UDP %d listener" % args.port)
             )
+        if discovery_listener is None:
+            raise RuntimeError(
+                "host did not bind discovery %s within 90s; LAN beacon did not start"
+                % want_discovery
+            )
         report["execution"]["hostListener"] = listener
+        report["execution"]["hostDiscoveryListener"] = discovery_listener
         print("host listener %s pid=%s (bound LAN address)" % (listener["local"], listener["pid"]))
+        print("host discovery %s pid=%s (bound LAN address)" % (
+            discovery_listener["local"], discovery_listener["pid"]))
 
         client = launch(exe, client_args)
         report["execution"]["clientPid"] = client.pid
-        print("client started pid=%d target=%s" % (client.pid, report["joinTarget"]))
+        print("client started pid=%d target=%s%s" % (
+            client.pid, report["joinTarget"], " (discovery)" if use_discovery else ""))
 
         deadline = time.monotonic() + args.timeout
         while time.monotonic() < deadline:
@@ -860,11 +910,26 @@ limits:
         host_levels = levels(host_lines, "HOST")
         client_levels = levels(client_lines, "CLIENT")
 
+        host_advertise = next((line.strip() for line in host_lines if "LAN ADVERTISE" in line), None)
+        client_discovery_start = next((line.strip() for line in client_lines if "LAN DISCOVER start" in line), None)
+        client_discovery_selected = next((line.strip() for line in client_lines if "LAN DISCOVER selected=" in line), None)
+        selected_match = re.search(r"selected=([^ ]+)", client_discovery_selected or "")
+        selected_target = selected_match.group(1) if selected_match else None
+        if selected_target:
+            report["joinTarget"] = selected_target
+
         evidence = {
             "bindAddress": report["bindAddress"],
             "joinTarget": report["joinTarget"],
+            "discovery": use_discovery,
+            "discoveryPort": LAN_DISCOVERY_PORT,
             "listenerLocal": listener["local"],
+            "discoveryListenerLocal": discovery_listener["local"],
             "hostBindLine": next((line.strip() for line in host_lines if "LAN HOST bind=" in line), None),
+            "hostAdvertiseLine": host_advertise,
+            "clientDiscoveryStart": client_discovery_start,
+            "clientDiscoverySelected": client_discovery_selected,
+            "clientDiscoveryTarget": selected_target,
             "clientJoinLine": next((line.strip() for line in client_lines if "LAN JOIN target=" in line), None),
             "clientLinkLine": next((line.strip() for line in client_lines if "NETVERIFY CLIENT LINK remote=" in line), None),
             "hostJoin": next((line.strip() for line in host_lines if re.search(r"PLAYER JOIN slot=\d+ .*players=2", line)), None),
@@ -897,13 +962,14 @@ limits:
             return any(needle in body for body in netverify(lines, role, "MOVED"))
 
         checks = {
-            "release_folder_is_packaged_build": (RELEASE / "Windows" / "WiesbadenSurvivors2" / "Content" / "Paks").is_dir(),
+            "release_folder_is_packaged_build": (package_root(exe) / "Windows" / "WiesbadenSurvivors2" / "Content" / "Paks").is_dir(),
             "host_bound_udp": listener is not None,
             "host_bound_lan_interface": listener is not None and listener["local"] == "%s:%d" % (bind_ip, args.port)
             and not is_loopback(bind_ip),
             "client_joined_lan_address": bool(evidence["clientJoinLine"] and ("target=%s:%d" % (join_ip, args.port)) in evidence["clientJoinLine"])
             and bool(evidence["clientLinkLine"] and join_ip in evidence["clientLinkLine"])
-            and bool(evidence["hostBindLine"] and ("bind=%s:%d" % (bind_ip, args.port)) in evidence["hostBindLine"]),
+            and bool(evidence["hostBindLine"] and ("bind=%s:%d" % (bind_ip, args.port)) in evidence["hostBindLine"])
+            and (not use_discovery or selected_target == "%s:%d" % (bind_ip, args.port)),
             "client_joined_over_lan": bool(client_done and "players=2" in client_done["line"]),
             "host_saw_two_players": bool(evidence["hostJoin"]) and bool(host_done and host_done.get("players") == 2),
             "both_began_same_match": bool(evidence["hostBegin"] and evidence["clientBegin"]
@@ -931,6 +997,22 @@ limits:
             "clean_shutdown_both_sides": bool(host_done and client_done)
             and host.returncode == 0 and client.returncode == 0,
         }
+        if use_discovery:
+            checks["host_advertised_lan_address"] = bool(
+                host_advertise
+                and ("ip=%s" % bind_ip) in host_advertise
+                and ("gamePort=%d" % args.port) in host_advertise
+                and ("discoveryPort=%d" % LAN_DISCOVERY_PORT) in host_advertise
+                and "started=1" in host_advertise
+            )
+            checks["host_discovery_listener"] = bool(
+                discovery_listener is not None and discovery_listener["local"] == want_discovery
+            )
+            checks["client_discovered_host"] = bool(
+                client_discovery_start
+                and client_discovery_selected
+                and selected_target == "%s:%d" % (bind_ip, args.port)
+            )
         report["checks"] = checks
         report["execution"].update(
             {

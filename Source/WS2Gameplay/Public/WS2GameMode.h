@@ -206,6 +206,7 @@ private:
 	FString RequestedHeroId;
 	bool bAutostart = false;
 	bool bProofMode = false;
+	bool bWaitForDiscovery = false;
 	bool bForceFullRun = false;
 	bool bWorldReady = false;
 	bool bRunStarted = false;

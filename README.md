@@ -4,7 +4,7 @@ Top-down arena roguelite built in Unreal Engine 5.8. Seven Wiesbaden-inspired ar
 
 ## Windows build (v0.2.0)
 
-The download is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (SHA-256 `7EF02974E385DC512BF016DC86BA564A1E915BA9EC1B3CB13C5003B0C6EED159`). It is the runtime-only archive: extract it and run `WiesbadenSurvivors2.exe` from the extracted folder. The PDB and optional engine DLLs are in `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-debug-symbols.zip` and `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-engine-extras.zip`; neither is needed to play. `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256` covers all three archives. This hash is for the final rebuilt package; rebuilds change it.
+The download is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (SHA-256 `CB94969E033269729F1EFCF11A9900E382D6BF40CE32FA5EECE77CC069733020`). It is the runtime-only archive: extract it and run `WiesbadenSurvivors2.exe` from the extracted folder. The PDB and optional engine DLLs are in `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-debug-symbols.zip` and `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-engine-extras.zip`; neither is needed to play. `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256` covers all three archives. This hash is for the final rebuilt package; rebuilds change it.
 
 To rebuild the Shipping game with UE 5.8:
 
@@ -21,17 +21,18 @@ python Tools/package_windows_release.py
 python Tools/package_windows_release.py --verify
 ```
 
-The script keeps the full staged folder, writes the runtime ZIP (21 payload files plus `SHA256SUMS.txt`), moves the PDB and SlateDebug fonts into `...-debug-symbols.zip` and six optional engine DLLs into `...-engine-extras.zip`, and writes the outer `.sha256` covering all three archives. Both optional archives use the same `Release-0.2.0-LevelUpProof/` root, so they can be extracted over the runtime folder without replacing its manifest.
+The script keeps the full staged folder, writes the runtime ZIP (24 payload files: the 21 game files plus `LAN_README.txt`, `LAN_Setup.ps1` and `LAN_Play.ps1`, and its own `SHA256SUMS.txt`), moves the PDB and SlateDebug fonts into `...-debug-symbols.zip` and six optional engine DLLs into `...-engine-extras.zip`, and writes the outer `.sha256` covering all three archives. Both optional archives use the same `Release-0.2.0-LevelUpProof/` root, so they can be extracted over the runtime folder without replacing its manifest.
 
 ## LAN co-op
 
-The start screen has three ways into the arena:
+The start screen has four ways into the arena:
 
 - **SOLO STARTEN** — starts a local run with the selected hero and arena.
-- **LAN HOSTEN** — starts a listen server on **port 7777** with the selected hero and arena. The lobby shows the host's local IPv4 address; share that address with players on the same WLAN/LAN.
+- **LAN HOSTEN** — starts a listen server on **port 7777** with the selected hero and arena, and advertises the host on **UDP 7779**. The lobby shows the host's local IPv4 address; share that address with players on the same WLAN/LAN.
+- **LAN SUCHEN** — broadcasts `WS2_DISCOVER_V1` on UDP 7779, waits for the host's `WS2_HOST_V1` reply and uses the advertised address. The client menu starts this scan automatically; `-ws2discover=1` makes it join the first host without a click.
 - **IP BEITRETEN** — enter the host address (`192.168.x.x` or `192.168.x.x:7777`) and connect. Each joiner picks a hero and can join a run that is already in progress.
 
-On first launch Windows may ask for firewall access; allow it on private networks so other LAN players can reach port 7777. The host and joiners must be on the same network; this is direct-IP LAN co-op, not internet matchmaking.
+On first launch Windows may ask for firewall access; allow it on private networks so other LAN players can reach UDP/TCP 7777 and UDP 7779. The host and joiners must be on the same network; this is direct-IP LAN co-op, not internet matchmaking.
 
 The server owns the simulation: movement, enemies, projectiles, pickups, damage, shop purchases, wave state and boss phases. Clients send movement input and receive compact snapshots of the horde plus a replicated run state. Multiple players can share a run; each player has a hero slot assigned by the host/server, and a joiner's selected hero is applied over the network after connecting.
 
@@ -47,12 +48,25 @@ Create or repair the inbound rules with the helper:
 powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1
 ```
 
-Double-clicking `Tools\WS2_LAN_Setup.cmd` performs the same steps and requests
-administrator rights through UAC.  The helper resolves the release launcher to
+In the **extracted runtime ZIP** the same helper is `LAN_Setup.ps1` in the
+release root. It uses `$PSScriptRoot`, finds
+`Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe`
+inside that extracted folder, and does not need the repository's `Tools/`
+directory:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -CheckOnly
+```
+
+`LAN_Play.ps1` in the same folder starts the game with an explicit interface
+(`-Host -LanIp <host-ip>` or `-Join <host-ip> -LanIp <client-ip>`) when the
+automatic adapter choice is wrong. Double-clicking `Tools\WS2_LAN_Setup.cmd`
+performs the same steps and requests administrator rights through UAC.  The helper resolves the release launcher to
 the actual listening process
 (`...\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe`),
-removes stale block rules, and adds inbound UDP/TCP 7777 allow rules scoped to
-`LocalSubnet` for the current release.  For the automated resilience harness,
+removes stale block rules, and adds inbound UDP/TCP 7777 and UDP 7779 allow
+rules scoped to `LocalSubnet` for the current release.  For the automated resilience harness,
 add `-IncludeResilienceProxy -ProxyExePath <python.exe>` so the UDP 7778 proxy
 is also allowed; normal gameplay does not need that rule.  `-CheckOnly` reports
 the rule state without elevation.
@@ -115,7 +129,7 @@ For comparison, the editor-level deterministic test remains available with `Unre
 
 ### Automated LAN acceptance on this machine
 
-The acceptance above used loopback. The reproducible same-machine LAN test is `python Tools/run_lan_acceptance.py`. It detects the active non-loopback IPv4 interface (currently `WLAN`, `192.168.1.100`), refuses loopback and an already-occupied UDP port, checks for blocking firewall rules, then starts two independent processes from the accepted Shipping package over the real interface. The host binds `0.0.0.0:7777`; the client is started only after the UDP listener exists and joins `192.168.1.100:7777` through the real `LAN HOSTEN` / `IP BEITRETEN` path.
+An earlier acceptance used loopback. The current release proof above starts both processes from the extracted runtime ZIP, binds the host to the real `192.168.1.100:7777`, advertises on `192.168.1.100:7779` and lets the client discover and join that address. The older same-machine runner `python Tools/run_lan_acceptance.py` remains available; it detects the active non-loopback IPv4 interface (currently `WLAN`, `192.168.1.100`), refuses loopback and an already-occupied UDP port, checks for blocking firewall rules, then starts two independent processes from the accepted Shipping package over the real interface. It binds the host to `0.0.0.0:7777` and joins `192.168.1.100:7777` through `LAN HOSTEN` / `IP BEITRETEN`; use `run_packaged_mp_proof.py` for the explicit-interface plus UDP 7779 discovery proof.
 
 The runner requires session join, both players' visibility, client movement on the host and host movement on the client, then writes `Saved/WS2/lan_acceptance_report.json` plus timestamped host/client traces under `Saved/WS2/lan_acceptance/`. It exits nonzero if any check fails. If Windows has explicit inbound block rules for the package executable, run `powershell -ExecutionPolicy Bypass -File Tools/fix_lan_firewall.ps1` from an elevated shell once; the runner itself does not require elevation.
 
@@ -157,9 +171,9 @@ All seven arenas were replayed this way; each report has `complete: true`, `full
 
 #### Reproducing the proof from the release package
 
-The current release artifact is the staged build `Dist/Release-0.2.0-LevelUpProof` (built from this source tree with `RunUAT BuildCookRun -clientconfig=Shipping -cook -stage -pak -archive`). The staged folder still retains all 30 payload files and its full `SHA256SUMS.txt` (the manifest cannot list itself), so `sha256sum -c SHA256SUMS.txt` in that folder covers the complete build.
+The current release artifact is the staged build `Dist/Release-0.2.0-LevelUpProof` (built from this source tree with `RunUAT BuildCookRun -clientconfig=Shipping -cook -stage -pak -archive`). The staged folder still retains all 33 payload files and its full `SHA256SUMS.txt` (the manifest cannot list itself), so `sha256sum -c SHA256SUMS.txt` in that folder covers the complete build.
 
-The downloadable runtime archive is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (21 payload files plus its own `SHA256SUMS.txt`; 200.4 MiB instead of 286 MiB). It omits the 225 MB PDB, the two SlateDebug fonts, and six optional engine DLLs (D3D12 debug layer, DirectML/onnxruntime, NVIDIA Aftermath, msquic, dbghelp). Those ship in `...-debug-symbols.zip` and `...-engine-extras.zip`, each with its own manifest; `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256` covers all three downloads. `python Tools/package_windows_release.py --verify` checks the three payload manifests, every payload hash, and the outer hashes. The runtime ZIP was extracted and passed the packaged arena proof (20/20 waves, 11/11 checks); the same runtime file set also passed the LAN co-op proof (15/15).
+The downloadable runtime archive is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (24 payload files: 21 game files plus `LAN_README.txt`, `LAN_Setup.ps1` and `LAN_Play.ps1`, and its own `SHA256SUMS.txt`; 200.4 MiB instead of 286 MiB). It omits the 225 MB PDB, the two SlateDebug fonts, and six optional engine DLLs (D3D12 debug layer, DirectML/onnxruntime, NVIDIA Aftermath, msquic, dbghelp). Those ship in `...-debug-symbols.zip` and `...-engine-extras.zip`, each with its own manifest; `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256` covers all three downloads. `python Tools/package_windows_release.py --verify` checks the three payload manifests, every payload hash, and the outer hashes. The runtime ZIP was extracted into a fresh folder; its inner `SHA256SUMS.txt` verified, the packaged arena proof passed (20/20 waves, 11/11 checks), and the two-process co-op proof passed all 18 checks over `192.168.1.100:7777` with UDP 7779 discovery.
 
 `Saved/StagedBuilds/Windows` and `Saved/Cooked/Windows` are build output, not evidence: `-stage` and `-cook` recreate them, so clearing them to free disk space is safe and the next `BuildCookRun` rebuilds the exact staged tree the archive is copied from. Start the *packaged* game, never the editor, from `Dist/Release-0.2.0-LevelUpProof/Windows`:
 
@@ -177,41 +191,43 @@ The packaged run writes its result to `%LOCALAPPDATA%\WiesbadenSurvivors2\Saved\
 
 #### Multiplayer proof from the release package
 
-The co-op proof above runs two independent processes out of `Dist/Release-0.2.0-LevelUpProof`: one packaged host that opens the real listen server and one packaged client that joins over a real UDP socket. Both use the machine's **primary LAN IPv4 address** by default (not loopback): the host binds that interface with `-multihome=<ip>` and the client travels to `<ip>:7777`. No editor, no `-server`, no special listen-only mode: both sides use `HostLan()` / `JoinLan()`, the same code the **LAN HOSTEN** and **IP BEITRETEN** buttons call.
+The co-op proof runs two independent processes out of the extracted runtime ZIP: one packaged host that opens the real listen server and advertises on UDP 7779, and one packaged client that broadcasts `WS2_DISCOVER_V1`, reads the host's `WS2_HOST_V1` reply and joins over a real UDP socket. Both use the machine's **primary LAN IPv4 address** by default (not loopback): the host binds that interface with `-multihome=<ip>`, the client binds its discovery socket with `-ws2lanip=<ip>` and travels to the advertised `<ip>:7777`. No editor, no `-server`, no special listen-only mode: both sides use `HostLan()` / `JoinLan()`, the same code the **LAN HOSTEN**, **LAN SUCHEN** and **IP BEITRETEN** buttons call.
 
-One-liner (auto-detects the LAN IPv4, here `192.168.1.100`):
+The extracted root also contains `LAN_README.txt`, `LAN_Setup.ps1` and `LAN_Play.ps1`; the same ZIP is the artifact used for this proof, not a development tree.
 
-```text
-python Tools/run_packaged_mp_proof.py
-```
-
-Explicit LAN invocation, including the addresses actually used:
+One-liner (auto-detects the LAN IPv4, here `192.168.1.100`, and uses discovery):
 
 ```text
-python Tools/run_packaged_mp_proof.py --bind-ip 192.168.1.100 --join-ip 192.168.1.100 --window 55
+python Tools/run_packaged_mp_proof.py --exe Dist/Extracted-LAN-0.2.0/Release-0.2.0-LevelUpProof/Windows/WiesbadenSurvivors2.exe
 ```
 
-`--bind-ip` is the address the packaged host binds (default: first routable IPv4 of this machine), `--join-ip` is the address the packaged client travels to (default: the bind address). The runner refuses `127.0.0.1`/`localhost` for either value and refuses an address that is not present on this machine, so a loopback run cannot be mistaken for a LAN proof. If no routable IPv4 exists at all it exits with code 1 and prints the exact remedy (connect WLAN/LAN, read `IPv4-Adresse` from `ipconfig`, pass `--bind-ip <LAN-IPv4> --join-ip <LAN-IPv4>`, allow UDP 7777 in the private-network firewall) instead of silently falling back to loopback. `python Tools/run_packaged_mp_proof.py --help` repeats the default, the one-liner, the full command line, the output paths, the meaning of a PASS and the one-machine limit.
+Explicit interface without forcing a join target:
+
+```text
+python Tools/run_packaged_mp_proof.py --exe <extracted>/Windows/WiesbadenSurvivors2.exe --bind-ip 192.168.1.100 --window 45 --client-lag 2
+```
+
+`--bind-ip` is the address the packaged host binds (default: first routable IPv4 of this machine). Omit `--join-ip` to use the shipped UDP 7779 discovery path; passing `--join-ip` forces an explicit direct join and disables discovery. The runner refuses `127.0.0.1`/`localhost` for either value and refuses an address that is not present on this machine, so a loopback run cannot be mistaken for a LAN proof. If no routable IPv4 exists at all it exits with code 1 and prints the exact remedy (connect WLAN/LAN, read `IPv4-Adresse` from `ipconfig`, pass `--bind-ip <LAN-IPv4>`, allow UDP 7777 and UDP 7779 in the private-network firewall) instead of silently falling back to loopback. `python Tools/run_packaged_mp_proof.py --help` repeats the default, discovery, the full command line, the output paths, the meaning of a PASS and the one-machine limit.
 
 Host and client are started with the netverify flags instead of a script driving menus (the runner passes the same flags; the LAN host line shows the bind address it passed):
 
 ```text
-WiesbadenSurvivors2.exe -windowed -ResX=800 -ResY=600 -nosplash -nosound -ws2netverify=1 -ws2invuln=1 -ws2auto=75 -ws2alltypes=1 -ws2fast=2 -ws2netwindow=55 -multihome=192.168.1.100 -ws2testhost=1 -ws2trace=<repo>/Build/packaged_mp_host.log
-WiesbadenSurvivors2.exe -windowed -ResX=800 -ResY=600 -nosplash -nosound -ws2netverify=1 -ws2invuln=1 -ws2auto=75 -ws2alltypes=1 -ws2fast=2 -ws2netwindow=50 -ws2testjoin=192.168.1.100 -ws2hero=manni -ws2trace=<repo>/Build/packaged_mp_client.log
+WiesbadenSurvivors2.exe -windowed -ResX=800 -ResY=600 -nosplash -nosound -ws2netverify=1 -ws2invuln=1 -ws2auto=75 -ws2alltypes=1 -ws2fast=2 -ws2netwindow=45 -multihome=192.168.1.100 -ws2testhost=1 -ws2trace=<repo>/Build/packaged_mp_host.log
+WiesbadenSurvivors2.exe -windowed -ResX=800 -ResY=600 -nosplash -nosound -ws2netverify=1 -ws2invuln=1 -ws2auto=75 -ws2alltypes=1 -ws2fast=2 -ws2netwindow=43 -ws2discover=1 -ws2lanip=192.168.1.100 -ws2hero=manni -ws2trace=<repo>/Build/packaged_mp_client.log
 ```
 
-`-multihome=<ip>` makes the packaged listen server bind exactly that interface (verified with `netstat -ano -p UDP`: `192.168.1.100:7777`, not `0.0.0.0`), `-ws2testhost` hosts and joins the arena through the LAN path, `-ws2testjoin=<ip>` connects a second packaged process, `-ws2netwindow=<s>` is the verification window in seconds (host 55 s, client 50 s, so both leave through the game's own `COMPLETE` + `QuitGame` instead of being killed), and `-ws2trace=<file>` mirrors the WS2 log lines into a file because a Shipping build writes no engine log. `-ws2auto=75` only arms the proof slice; it is deliberately longer than both windows so the netverify teardown wins the race.
+`-multihome=<ip>` makes the packaged listen server bind exactly that interface (verified with `netstat -ano -p UDP`: `192.168.1.100:7777`, not `0.0.0.0`), `StartLanBeacon` binds `192.168.1.100:7779` and answers discovery requests, `-ws2discover=1` makes the client start the shipped discovery path and auto-join, `-ws2lanip=<ip>` selects the client's discovery interface, `-ws2netwindow=<s>` is the verification window in seconds (host 45 s, client 43 s, so both leave through the game's own `COMPLETE` + `QuitGame` instead of being killed), and `-ws2trace=<file>` mirrors the WS2 log lines into a file because a Shipping build writes no engine log. `-ws2auto=75` only arms the proof slice; it is deliberately longer than both windows so the netverify teardown wins the race.
 
 What the run writes:
 
 - `%LOCALAPPDATA%\WiesbadenSurvivors2\Saved\WS2\packaged_mp_proof.json` — machine-readable report with `result`, the addresses actually used (`bindAddress`, `joinTarget`, `execution.hostListener`), one `PASS`/`FAIL` per check, the exact host/client command lines, exit codes, duration and the log paths. A copy is kept in the repository at `Saved/WS2/packaged_mp_proof.json`, the two traces are archived to `Saved/WS2/packaged_mp/`. Use `--report <file>` to keep a second copy per run (for example `Saved/WS2/lan_run1.json` and `lan_run2.json` for the two green repeat runs).
-- `Build/packaged_mp_host.log` / `Build/packaged_mp_client.log` — the raw trace of both packaged instances. They name the address: `LAN HOST bind=192.168.1.100:7777 local=192.168.1.100:7777`, `LAN JOIN target=192.168.1.100:7777` and `NETVERIFY CLIENT LINK remote=192.168.1.100:7777`; a loopback run would show `127.0.0.1` there instead.
+- `Build/packaged_mp_host.log` / `Build/packaged_mp_client.log` — the raw trace of both packaged instances. They name the address: `LAN HOST bind=192.168.1.100:7777 local=192.168.1.100:7777`, `LAN ADVERTISE ip=192.168.1.100 gamePort=7777 discoveryPort=7779 ... started=1`, `LAN DISCOVER start local=192.168.1.100 broadcast=255.255.255.255:7779`, `LAN DISCOVER selected=192.168.1.100:7777`, `LAN JOIN target=192.168.1.100:7777` and `NETVERIFY CLIENT LINK remote=192.168.1.100:7777`; a loopback run would show `127.0.0.1` there instead.
 
-How to read the checks: `host_bound_udp` (a UDP listener exists), `host_bound_lan_interface` (`netstat` reports exactly `<bind-ip>:7777`, so `-multihome` took effect), `client_joined_lan_address` (host, client and the client's own `LINK remote=` all name the LAN address), `client_joined_over_lan` (the client's own `COMPLETE players=2`), `host_saw_two_players` (the host's `PLAYER JOIN ... players=2` and `COMPLETE players=2`), `both_began_same_match` (both `NETVERIFY <ROLE> BEGIN players=2 wave=1`), `players_count_replicated` (both sides log `PLAYERS -1 -> 2`), `client_sees_host_pawn`, `movement_replicated_both_ways` (the host reports `SERVER MOVED local=1` and `local=0`, the client reports `CLIENT MOVED distance=...` and `CLIENT HOST MOVED`), `shared_state_on_both_sides` (identical `STATE players=... wave=... levels=...` lines on both sides), `wave_progress_replicated`, `level_up_replicated` (level rises replicated per slot on both sides), `clean_shutdown_both_sides` (both processes exit 0 through `COMPLETE`) and `no_leftover_processes`. The lobby's own address detection (`LocalLanAddress()`) now walks the network adapters instead of trusting `GetLocalHostAddr()`, which reported the loopback adapter on this machine; the host line and the lobby log therefore show the real LAN address too.
+How to read the checks: `host_bound_udp` (a UDP listener exists), `host_bound_lan_interface` (`netstat` reports exactly `<bind-ip>:7777`, so `-multihome` took effect), `client_joined_lan_address` (host, client and the client's own `LINK remote=` all name the LAN address), `client_joined_over_lan` (the client's own `COMPLETE players=2`), `host_saw_two_players` (the host's `PLAYER JOIN ... players=2` and `COMPLETE players=2`), `both_began_same_match` (both `NETVERIFY <ROLE> BEGIN players=2 wave=1`), `players_count_replicated` (both sides log `PLAYERS -1 -> 2`), `client_sees_host_pawn`, `movement_replicated_both_ways` (the host reports `SERVER MOVED local=1` and `local=0`, the client reports `CLIENT MOVED distance=...` and `CLIENT HOST MOVED`), `shared_state_on_both_sides` (identical `STATE players=... wave=... levels=...` lines on both sides), `wave_progress_replicated`, `level_up_replicated` (level rises replicated per slot on both sides), `clean_shutdown_both_sides` (both processes exit 0 through `COMPLETE`), `host_advertised_lan_address` (the host's `LAN ADVERTISE` names the real adapter, `gamePort=7777`, `discoveryPort=7779` and `started=1`), `host_discovery_listener` (`netstat` reports exactly `<bind-ip>:7779`), `client_discovered_host` (the client's `LAN DISCOVER start` and `selected=<ip>:7777` name the host) and `no_leftover_processes`. The lobby's own address detection (`LocalLanAddress()`) now walks the network adapters instead of trusting `GetLocalHostAddr()`, which reported the loopback adapter on this machine; the host line and the lobby log therefore show the real LAN address too.
 
 The run also leaves `LOGOUT <controller> pawn=<0|1> players=<n>` lines: a client that quits can lose its pawn before the authority's logout callback, so the host now prunes that stale roster entry instead of walking a destroyed pawn (that crash used to end the host with exit code 3 right after the client left).
 
-Packaged LAN results so far (both runs from the current package): two consecutive runs (`Saved/WS2/lan_run1.json`, `Saved/WS2/lan_run2.json`) both `PASS` with all 15 checks, exit code 0/0, `bindAddress` and `joinTarget` `192.168.1.100:7777`, host listener exactly `192.168.1.100:7777`, host `COMPLETE players=2 playersNow=1 wave=5 maxLevel=6` and client `COMPLETE players=2 playersNow=2 wave=5 maxLevel=6`, 22 identical `STATE players=... wave=... levels=...` lines, 61.8-61.9 s per run, `leftoverProcesses: []` and no crash when the client leaves. The arena proof from the same package reports `complete: true` (20/20 waves), `shopPool.complete`/`fullPoolOfferable` true, 9 level-up shops and 9 stat offers.
+Packaged LAN result from the extracted runtime ZIP (`Saved/WS2/extracted_lan_proof.json`): `PASS` with all 18 checks, exit code 0/0, `bindAddress` and `joinTarget` `192.168.1.100:7777`, host listener exactly `192.168.1.100:7777`, discovery listener exactly `192.168.1.100:7779`, host `COMPLETE players=2 playersNow=1 wave=4 maxLevel=5` and client `COMPLETE players=2 playersNow=2 wave=4 maxLevel=5`, 19 identical `STATE players=... wave=... levels=...` lines, 54.8 s, `leftoverProcesses: []` and no crash when the client leaves. The arena proof from the same extracted ZIP (`Saved/WS2/extracted_arena_proof.json`) reports `complete: true` (20/20 waves), `shopPool.complete`/`fullPoolOfferable` true, 8 level-up shops and 8 stat offers.
 
 The limit is unchanged and important: this proves the packaged build, the real UDP socket and the replicated state on **one** Windows machine. It is not a substitute for two physical devices — the second machine, its firewall/NAT state and the actual Wi-Fi/switch path stay manual acceptance work (see *Remaining manual acceptance*).
 
@@ -255,8 +271,10 @@ The only unverified item is a real two-device WLAN/LAN session. The same-machine
 The single-machine proof above is not the final acceptance.  For a real
 second device, use `Docs/LAN_VALIDATION_RUNBOOK.md`:
 
-1. Run `Tools\WS2_LAN_Setup.ps1` on the host (or the manual `netsh` rule).  For
-   the resilience harness add `-IncludeResilienceProxy -ProxyExePath <python.exe>`.
+1. On the host, run the extracted runtime folder's `LAN_Setup.ps1` (or
+   `Tools\WS2_LAN_Setup.ps1` in the development tree) as admin; it allows UDP/TCP
+   7777 and UDP 7779. For the resilience harness add `-IncludeResilienceProxy
+   -ProxyExePath <python.exe>` in the development tree.
 2. Start the host role with the host's real LAN IPv4 address.
 3. Start the client role on the second device with `--peer <host LAN IPv4>`.
 4. Merge both reports; a `PASS` requires the same non-loopback `<ip>:7777`

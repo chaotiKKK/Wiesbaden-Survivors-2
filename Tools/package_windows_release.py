@@ -7,7 +7,7 @@ the optional engine DLLs are moved into separate archives.
 Outputs (next to the staged folder in ``Dist``):
 
     WiesbadenSurvivors2-0.2.0-LevelUpProof.zip
-        Runtime payload + ``SHA256SUMS.txt`` (covers only this payload).
+        Runtime payload + LAN helpers + ``SHA256SUMS.txt`` (covers only this payload).
     WiesbadenSurvivors2-0.2.0-LevelUpProof-debug-symbols.zip
         PDB + SlateDebug fonts + ``SHA256SUMS-debug-symbols.txt``.
     WiesbadenSurvivors2-0.2.0-LevelUpProof-engine-extras.zip
@@ -27,6 +27,7 @@ Usage:
 import argparse
 import hashlib
 import re
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -39,6 +40,8 @@ VERSION = "0.2.0-LevelUpProof"
 RUNTIME_MANIFEST = "SHA256SUMS.txt"
 DEBUG_MANIFEST = "SHA256SUMS-debug-symbols.txt"
 ENGINE_MANIFEST = "SHA256SUMS-engine-extras.txt"
+RUNTIME_HELPER_DIR = ROOT / "Packaging" / "Runtime"
+RUNTIME_HELPERS = ("LAN_README.txt", "LAN_Setup.ps1", "LAN_Play.ps1")
 
 # Optional engine components.  None of these is needed by the arena or LAN
 # path: the D3D12 debug layer is a development aid, DirectML/onnxruntime are
@@ -62,6 +65,15 @@ def sha256_file(path):
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def sync_runtime_helpers(release):
+    """Copy the tracked LAN helpers into the staging root before packaging."""
+    for name in RUNTIME_HELPERS:
+        source = RUNTIME_HELPER_DIR / name
+        if not source.is_file():
+            raise SystemExit("runtime helper missing: %s" % source)
+        shutil.copyfile(source, release / name)
 
 
 def payload_files(release):
@@ -143,7 +155,16 @@ def write_archive(path, release, files, manifest_name, manifest):
             info.compress_type = zipfile.ZIP_STORED
             archive.writestr(info, b"")
         for name in files:
-            archive.write(release / name, prefix + name)
+            if name in RUNTIME_HELPERS:
+                # Tracked helpers are copied in on every package run.  Use a
+                # fixed ZIP timestamp so their checkout/copy mtime cannot make
+                # the archive non-reproducible.
+                info = zipfile.ZipInfo(prefix + name, date_time=stamp)
+                info.external_attr = 0o100644 << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(info, (release / name).read_bytes())
+            else:
+                archive.write(release / name, prefix + name)
         info = zipfile.ZipInfo(prefix + manifest_name, date_time=stamp)
         info.external_attr = 0o100644 << 16
         info.compress_type = zipfile.ZIP_DEFLATED
@@ -280,6 +301,11 @@ def main():
     if not (release / "Windows").is_dir():
         raise SystemExit("staged release not found: %s" % release)
 
+    sync_runtime_helpers(release)
+    # Keep the staged folder's own manifest complete as well, so a direct
+    # ``sha256sum -c SHA256SUMS.txt`` there also covers the LAN helpers.
+    with (release / RUNTIME_MANIFEST).open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(manifest_text(release, payload_files(release)))
     runtime, debug, extras = split_payload(release)
     main_zip, debug_zip, engine_zip = archive_paths(dist)
     archives = (main_zip, debug_zip, engine_zip)

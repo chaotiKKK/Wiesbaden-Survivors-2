@@ -11,7 +11,8 @@
 # Windows can leave explicit inbound *block* rules behind for an executable.
 # Such rules override the normal per-app prompt, including for UDP 7777.  This
 # script removes only block/allow rules belonging to this project and adds
-# narrow UDP/TCP allow rules for the shipping binary.
+# narrow UDP/TCP 7777 and UDP 7779 (LAN discovery) allow rules for the shipping
+# binary.
 #
 # For the automated resilience harness, add -IncludeResilienceProxy.  It creates
 # a second inbound UDP rule for the Python process that runs the 7778 impairment
@@ -107,6 +108,7 @@ try {
         $blocks = @(Get-ProgramRules $ExePath | Where-Object { $_.Action -eq "Block" -and $_.Enabled -eq "True" })
         $gameUdp = Test-InboundAllow $ExePath "UDP" 7777
         $gameTcp = Test-InboundAllow $ExePath "TCP" 7777
+        $gameDiscovery = Test-InboundAllow $ExePath "UDP" 7779
         $proxyUdp = $true
         if ($IncludeResilienceProxy) {
             $proxyUdp = $false
@@ -114,8 +116,8 @@ try {
                 $proxyUdp = Test-InboundAllow $ProxyExePath "UDP" $ProxyPort
             }
         }
-        Write-Host "FIREWALL_CHECK blocks=$($blocks.Count) game_udp=$gameUdp game_tcp=$gameTcp proxy_udp=$proxyUdp"
-        if ($blocks.Count -gt 0 -or -not $gameUdp -or ($IncludeResilienceProxy -and -not $proxyUdp)) {
+        Write-Host "FIREWALL_CHECK blocks=$($blocks.Count) game_udp=$gameUdp game_tcp=$gameTcp game_discovery=$gameDiscovery proxy_udp=$proxyUdp"
+        if ($blocks.Count -gt 0 -or -not $gameUdp -or -not $gameTcp -or -not $gameDiscovery -or ($IncludeResilienceProxy -and -not $proxyUdp)) {
             Write-Host "FIREWALL_CHECK_FAILED"
             exit 1
         }
@@ -171,6 +173,17 @@ try {
         -Profile Private, Public `
         -Description "Wiesbaden Survivors 2 LAN co-op host TCP 7777" | Out-Null
 
+    New-NetFirewallRule `
+        -DisplayName "WS2 LAN UDP 7779 (discovery)" `
+        -Direction Inbound `
+        -Action Allow `
+        -Program $ExePath `
+        -Protocol UDP `
+        -LocalPort 7779 `
+        -RemoteAddress LocalSubnet `
+        -Profile Private, Public `
+        -Description "Wiesbaden Survivors 2 LAN discovery UDP 7779" | Out-Null
+
     if ($IncludeResilienceProxy -and $ProxyExePath) {
         New-NetFirewallRule `
             -DisplayName "WS2 LAN UDP $ProxyPort (resilience proxy)" `
@@ -187,6 +200,7 @@ try {
     $remaining = @(Get-ProgramRules $ExePath | Where-Object { $_.Action -eq "Block" -and $_.Enabled -eq "True" })
     $gameUdp = Test-InboundAllow $ExePath "UDP" 7777
     $gameTcp = Test-InboundAllow $ExePath "TCP" 7777
+    $gameDiscovery = Test-InboundAllow $ExePath "UDP" 7779
     $proxyUdp = $true
     if ($IncludeResilienceProxy) {
         $proxyUdp = $false
@@ -194,12 +208,12 @@ try {
             $proxyUdp = Test-InboundAllow $ProxyExePath "UDP" $ProxyPort
         }
     }
-    if ($remaining.Count -gt 0 -or -not $gameUdp -or -not $gameTcp -or ($IncludeResilienceProxy -and -not $proxyUdp)) {
-        Write-Host "FIREWALL_FIX_FAILED remaining_blocks=$($remaining.Count) game_udp=$gameUdp game_tcp=$gameTcp proxy_udp=$proxyUdp"
+    if ($remaining.Count -gt 0 -or -not $gameUdp -or -not $gameTcp -or -not $gameDiscovery -or ($IncludeResilienceProxy -and -not $proxyUdp)) {
+        Write-Host "FIREWALL_FIX_FAILED remaining_blocks=$($remaining.Count) game_udp=$gameUdp game_tcp=$gameTcp game_discovery=$gameDiscovery proxy_udp=$proxyUdp"
         exit 1
     }
 
-    Write-Host "FIREWALL_FIX_OK game_udp=$gameUdp game_tcp=$gameTcp proxy_udp=$proxyUdp"
+    Write-Host "FIREWALL_FIX_OK game_udp=$gameUdp game_tcp=$gameTcp game_discovery=$gameDiscovery proxy_udp=$proxyUdp"
     Write-Host "LOG=$LogPath"
 }
 finally {

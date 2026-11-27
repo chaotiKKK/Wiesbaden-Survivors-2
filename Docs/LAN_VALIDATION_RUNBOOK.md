@@ -7,11 +7,12 @@ commands, merge verdict, manual gameplay checks, and resilience scenarios.
 ## 0. Prerequisites
 
 - Two Windows 10/11 machines on the same LAN or WLAN.
-- The same repository folder on both machines, including `Tools/` and
-  `Dist/Release-0.2.0-LevelUpProof/`.
-- Python 3 on both machines.
+- The extracted runtime ZIP on both machines for normal play, or the same
+  repository folder including `Tools/` and `Dist/Release-0.2.0-LevelUpProof/`
+  for the split-role commands.
+- Python 3 on both machines when using the split-role runner.
 - The host machine's IPv4 address from `ipconfig` (example: `192.168.1.100`).
-- UDP/TCP port 7777 free on the host.
+- UDP/TCP port 7777 free on the host, plus UDP port 7779 for LAN discovery.
 - UDP port 7778 free on the host when running the resilience harness's proxy.
 
 ## 1. First run and firewall setup (host machine)
@@ -22,8 +23,19 @@ The Shipping executable is unsigned, so Windows may show SmartScreen:
 2. Click **Run anyway**.
 3. If Windows Firewall asks, allow the game on **private networks**.
 
-Then create the inbound rules.  From an elevated PowerShell or by double-clicking
-`Tools\WS2_LAN_Setup.cmd` and accepting the UAC prompt:
+Then create the inbound rules.  On a player machine, run the helper that ships
+in the extracted runtime folder (it finds the Shipping EXE next to it and does
+not need the repository):
+
+```powershell
+cd <extracted-release-root>
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -CheckOnly
+```
+
+In the development tree, use `Tools\WS2_LAN_Setup.ps1` instead; it can be run
+from an elevated PowerShell or by double-clicking `Tools\WS2_LAN_Setup.cmd` and
+accepting the UAC prompt:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1
@@ -45,17 +57,18 @@ powershell -ExecutionPolicy Bypass -File Tools\WS2_LAN_Setup.ps1 -CheckOnly -Inc
 
 The helper resolves the release launcher to the actual listening process
 `Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe`.
-It removes stale block rules for that executable and adds UDP/TCP 7777 allow
-rules scoped to `LocalSubnet`.  With `-IncludeResilienceProxy` it also adds a
-narrow UDP 7778 rule for the proxy executable.  Normal gameplay does not need
-the proxy rule.
+It removes stale block rules for that executable and adds UDP/TCP 7777 and UDP
+7779 allow rules scoped to `LocalSubnet`.  With `-IncludeResilienceProxy` it
+also adds a narrow UDP 7778 rule for the proxy executable.  Normal gameplay
+does not need the proxy rule.
 
 Manual equivalent (replace the repository path and Python path):
 
 ```powershell
-netsh advfirewall firewall add rule name="WS2 LAN UDP 7777" dir=in action=allow program="<repo>\Dist\Release-0.2.0-LevelUpProof\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe" protocol=udp localport=7777 profile=private,public remoteip=localsubnet
-netsh advfirewall firewall add rule name="WS2 LAN UDP 7778 (resilience proxy)" dir=in action=allow program="<python.exe>" protocol=udp localport=7778 profile=private,public remoteip=localsubnet
-netsh advfirewall firewall show rule name="WS2 LAN UDP 7777"
+netsh advfirewall firewall add rule name="WS2 LAN UDP 7777" dir=in action=allow program="<extracted>\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe" protocol=udp localport=7777 profile=private,public remoteip=localsubnet
+netsh advfirewall firewall add rule name="WS2 LAN TCP 7777" dir=in action=allow program="<extracted>\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe" protocol=tcp localport=7777 profile=private,public remoteip=localsubnet
+netsh advfirewall firewall add rule name="WS2 LAN UDP 7779 (discovery)" dir=in action=allow program="<extracted>\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe" protocol=udp localport=7779 profile=private,public remoteip=localsubnet
+netsh advfirewall firewall show rule name="WS2 LAN UDP 7779 (discovery)"
 ```
 
 ## 1a. Firewall negative control (optional, single machine)
@@ -87,6 +100,18 @@ still needs the two devices in sections 2-4.
 
 ## 2. Host machine
 
+For the manual discovery path, start the extracted game and choose **LAN
+HOSTEN**.  The trace/lobby shows `LAN ADVERTISE ip=192.168.1.100
+gamePort=7777 discoveryPort=7779 ... started=1`; no client IP has to be typed.
+If auto-detection chose the wrong adapter, launch it with the interface:
+
+```powershell
+cd <extracted-release-root>
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Play.ps1 -Host -LanIp 192.168.1.100
+```
+
+For the split-role machine-readable proof, run:
+
 ```powershell
 cd <repository>
 python Tools\run_packaged_mp_proof.py --role host --bind-ip 192.168.1.100 --port 7777 --window 120 --report Saved\WS2\two_host_report.json
@@ -94,16 +119,29 @@ python Tools\run_packaged_mp_proof.py --role host --bind-ip 192.168.1.100 --port
 
 Replace `192.168.1.100` with the host's actual LAN IPv4 address.  The command
 must bind the real LAN interface; `127.0.0.1` is rejected.  Expected trace
-line: `LAN HOST bind=192.168.1.100:7777 local=192.168.1.100:7777`.
+lines: `LAN HOST bind=192.168.1.100:7777 local=192.168.1.100:7777` and
+`LAN ADVERTISE ip=192.168.1.100 gamePort=7777 discoveryPort=7779 ... started=1`.
 
 ## 3. Client machine
+
+For the manual discovery path, start the extracted game and choose **LAN
+SUCHEN**.  It broadcasts on UDP 7779, reads the host's advertised address and
+joins it.  To launch the scan with an explicit client interface:
+
+```powershell
+cd <extracted-release-root>
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Play.ps1 -Join 192.168.1.100 -LanIp 192.168.1.50
+```
+
+For the split-role machine-readable proof, run:
 
 ```powershell
 cd <repository>
 python Tools\run_packaged_mp_proof.py --role client --peer 192.168.1.100 --port 7777 --window 115 --report Saved\WS2\two_client_report.json
 ```
 
-The client must use the host's LAN IPv4 address, not `localhost`.
+The explicit peer must be the host's LAN IPv4 address, not `localhost`; the
+manual **LAN SUCHEN** path must never select a loopback address.
 
 To prove the host firewall is load-bearing, run this client command once while
 the three WS2 rules are disabled on the host; it must fail to join.  Re-enable

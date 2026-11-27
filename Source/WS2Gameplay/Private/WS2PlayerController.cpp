@@ -1,7 +1,12 @@
 #include "WS2PlayerController.h"
 
+#include "Common/UdpSocketBuilder.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Containers/StringConv.h"
+#include "Interfaces/IPv4/IPv4Address.h"
+#include "Interfaces/IPv4/IPv4Endpoint.h"
+#include "Sockets.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -91,8 +96,57 @@ namespace
 		WS2PackageTrace::Write(Line);
 	}
 
+	bool IsLoopbackIp(const FString& Address)
+	{
+		return Address.StartsWith(TEXT("127.")) || Address == TEXT("localhost") || Address == TEXT("::1");
+	}
+
+	FString NormalizeIp(FString Address)
+	{
+		Address = Address.TrimStartAndEnd();
+		int32 ScopeIndex = INDEX_NONE;
+		if (Address.FindChar(TEXT('%'), ScopeIndex))
+		{
+			Address.LeftInline(ScopeIndex);
+		}
+		int32 PortIndex = INDEX_NONE;
+		if (Address.FindChar(TEXT(':'), PortIndex))
+		{
+			Address.LeftInline(PortIndex);
+		}
+		return Address;
+	}
+
+	FString ExplicitLanAddress()
+	{
+		FString Address;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2lanip="), Address))
+		{
+			Address = NormalizeIp(Address);
+			if (!Address.IsEmpty() && Address != TEXT("0.0.0.0"))
+			{
+				return Address;
+			}
+		}
+		if (FParse::Value(FCommandLine::Get(), TEXT("multihome="), Address))
+		{
+			Address = NormalizeIp(Address);
+			if (!Address.IsEmpty() && Address != TEXT("0.0.0.0"))
+			{
+				return Address;
+			}
+		}
+		return FString();
+	}
+
 	FString LocalLanAddress()
 	{
+		const FString Explicit = ExplicitLanAddress();
+		if (!Explicit.IsEmpty())
+		{
+			return Explicit;
+		}
+
 		ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 		if (!SocketSubsystem)
 		{
@@ -146,8 +200,362 @@ namespace
 		FString Message;
 	};
 
+	TWeakPtr<FWS2LobbyModel> GCurrentLobby;
+
+	constexpr int32 LanGamePort = 7777;
+	constexpr int32 LanDiscoveryPort = 7779;
+	const TCHAR* LanDiscoveryRequest = TEXT("WS2_DISCOVER_V1");
+	const TCHAR* LanDiscoveryReply = TEXT("WS2_HOST_V1");
+
+	class FWS2LanBeacon
+	{
+	public:
+		FWS2LanBeacon(const FString& InHostIp, int32 InGamePort, const FString& InArena)
+			: HostIp(InHostIp), GamePort(InGamePort), Arena(InArena)
+		{
+		}
+
+		~FWS2LanBeacon()
+		{
+			Stop();
+		}
+
+		bool Start()
+		{
+			ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+			if (!SocketSubsystem)
+			{
+				return false;
+			}
+
+			FIPv4Address BindAddress(0, 0, 0, 0);
+			if (!HostIp.IsEmpty() && !IsLoopbackIp(HostIp))
+			{
+				FIPv4Address Parsed;
+				if (FIPv4Address::Parse(HostIp, Parsed))
+				{
+					BindAddress = Parsed;
+				}
+			}
+
+			Socket = FUdpSocketBuilder(TEXT("WS2LanBeacon"))
+				.AsNonBlocking()
+				.BoundToAddress(BindAddress)
+				.BoundToPort(LanDiscoveryPort)
+				.WithReceiveBufferSize(64 * 1024)
+				.Build();
+			if (!Socket)
+			{
+				return false;
+			}
+			Socket->SetBroadcast(true);
+			return true;
+		}
+
+		void Stop()
+		{
+			if (!Socket)
+			{
+				return;
+			}
+			Socket->Close();
+			if (ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
+			{
+				SocketSubsystem->DestroySocket(Socket);
+			}
+			Socket = nullptr;
+		}
+
+		void Tick()
+		{
+			if (!Socket)
+			{
+				return;
+			}
+			ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+			if (!SocketSubsystem)
+			{
+				return;
+			}
+
+			uint8 Buffer[512];
+			int32 BytesRead = 0;
+			const TSharedRef<FInternetAddr> Sender = SocketSubsystem->CreateInternetAddr();
+			while (Socket->RecvFrom(Buffer, sizeof(Buffer), BytesRead, *Sender))
+			{
+				if (BytesRead <= 0)
+				{
+					continue;
+				}
+				const int32 Copy = FMath::Min(BytesRead, static_cast<int32>(sizeof(Buffer)) - 1);
+				Buffer[Copy] = 0;
+				const FString Request = FString(ANSI_TO_TCHAR(reinterpret_cast<const ANSICHAR*>(Buffer)));
+				if (!Request.StartsWith(LanDiscoveryRequest))
+				{
+					continue;
+				}
+
+				const FString Reply = FString::Printf(TEXT("%s %s %d %s"), LanDiscoveryReply, *HostIp, GamePort, *Arena);
+				FTCHARToUTF8 Converter(*Reply);
+				int32 Sent = 0;
+				Socket->SendTo(reinterpret_cast<const uint8*>(Converter.Get()), Converter.Length(), Sent, *Sender);
+			}
+		}
+
+	private:
+		FSocket* Socket = nullptr;
+		FString HostIp;
+		int32 GamePort = LanGamePort;
+		FString Arena;
+	};
+
+	class FWS2LanDiscovery
+	{
+	public:
+		using FFound = TFunction<void(const FString& HostIp, int32 Port, const FString& Arena)>;
+		using FTimeout = TFunction<void()>;
+
+		FWS2LanDiscovery(const FString& InLocalIp, FFound InOnFound, FTimeout InOnTimeout)
+			: LocalIp(InLocalIp), OnFound(MoveTemp(InOnFound)), OnTimeout(MoveTemp(InOnTimeout))
+		{
+		}
+
+		~FWS2LanDiscovery()
+		{
+			Stop();
+		}
+
+		bool Start()
+		{
+			ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+			if (!SocketSubsystem)
+			{
+				return false;
+			}
+
+			FIPv4Address BindAddress(0, 0, 0, 0);
+			if (!LocalIp.IsEmpty() && !IsLoopbackIp(LocalIp))
+			{
+				FIPv4Address Parsed;
+				if (FIPv4Address::Parse(LocalIp, Parsed))
+				{
+					BindAddress = Parsed;
+				}
+			}
+
+			auto BuildSocket = [](const FIPv4Address& Address)
+			{
+				return FUdpSocketBuilder(TEXT("WS2LanDiscovery"))
+					.AsNonBlocking()
+					.BoundToAddress(Address)
+					.BoundToPort(0)
+					.WithReceiveBufferSize(64 * 1024)
+					.Build();
+			};
+
+			Socket = BuildSocket(BindAddress);
+			if (!Socket && BindAddress != FIPv4Address(0, 0, 0, 0))
+			{
+				Socket = BuildSocket(FIPv4Address(0, 0, 0, 0));
+			}
+			if (!Socket)
+			{
+				return false;
+			}
+			Socket->SetBroadcast(true);
+
+			BroadcastAddress = SocketSubsystem->CreateInternetAddr();
+			BroadcastAddress->SetIp(0xFFFFFFFF);
+			BroadcastAddress->SetPort(LanDiscoveryPort);
+			StartedAt = FPlatformTime::Seconds();
+			NextSend = StartedAt;
+			SendRequest();
+			return true;
+		}
+
+		void Stop()
+		{
+			bFinished = true;
+			if (!Socket)
+			{
+				return;
+			}
+			Socket->Close();
+			if (ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
+			{
+				SocketSubsystem->DestroySocket(Socket);
+			}
+			Socket = nullptr;
+		}
+
+		void Tick()
+		{
+			if (!Socket || bFinished)
+			{
+				return;
+			}
+
+			const double Now = FPlatformTime::Seconds();
+			if (Now - StartedAt > 4.0)
+			{
+				Finish(false);
+				return;
+			}
+			if (Now >= NextSend)
+			{
+				SendRequest();
+				NextSend = Now + 0.35;
+			}
+
+			ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+			if (!SocketSubsystem)
+			{
+				Finish(false);
+				return;
+			}
+
+			uint8 Buffer[512];
+			int32 BytesRead = 0;
+			const TSharedRef<FInternetAddr> Sender = SocketSubsystem->CreateInternetAddr();
+			while (Socket->RecvFrom(Buffer, sizeof(Buffer), BytesRead, *Sender))
+			{
+				if (BytesRead <= 0)
+				{
+					continue;
+				}
+				const int32 Copy = FMath::Min(BytesRead, static_cast<int32>(sizeof(Buffer)) - 1);
+				Buffer[Copy] = 0;
+				const FString Reply = FString(ANSI_TO_TCHAR(reinterpret_cast<const ANSICHAR*>(Buffer)));
+				if (!Reply.StartsWith(LanDiscoveryReply))
+				{
+					continue;
+				}
+
+				FString Rest = Reply.Mid(FCString::Strlen(LanDiscoveryReply));
+				Rest = Rest.TrimStartAndEnd();
+				TArray<FString> Parts;
+				Rest.ParseIntoArrayWS(Parts);
+				if (Parts.Num() < 2)
+				{
+					continue;
+				}
+
+				const FString HostIp = Parts[0];
+				const int32 Port = FCString::Atoi(*Parts[1]);
+				const FString Arena = Parts.Num() > 2 ? Parts[2] : FString();
+				FIPv4Address Parsed;
+				if (Port <= 0 || Port > 65535 || IsLoopbackIp(HostIp) || !FIPv4Address::Parse(HostIp, Parsed))
+				{
+					continue;
+				}
+
+				bFinished = true;
+				Stop();
+				if (OnFound)
+				{
+					OnFound(HostIp, Port, Arena);
+				}
+				return;
+			}
+		}
+
+		bool IsFinished() const
+		{
+			return bFinished;
+		}
+
+	private:
+		void SendRequest()
+		{
+			if (!Socket || !BroadcastAddress.IsValid())
+			{
+				return;
+			}
+			FTCHARToUTF8 Converter(LanDiscoveryRequest);
+			int32 Sent = 0;
+			Socket->SendTo(reinterpret_cast<const uint8*>(Converter.Get()), Converter.Length(), Sent, *BroadcastAddress);
+		}
+
+		void Finish(bool bFound)
+		{
+			bFinished = true;
+			Stop();
+			if (!bFound && OnTimeout)
+			{
+				OnTimeout();
+			}
+		}
+
+		FSocket* Socket = nullptr;
+		TSharedPtr<FInternetAddr> BroadcastAddress;
+		FString LocalIp;
+		FFound OnFound;
+		FTimeout OnTimeout;
+		double StartedAt = 0.0;
+		double NextSend = 0.0;
+		bool bFinished = false;
+	};
+
+	TSharedPtr<FWS2LanBeacon> GLanBeacon;
+	TSharedPtr<FWS2LanDiscovery> GLanDiscovery;
+
+	void StartLanBeacon(const FString& Arena)
+	{
+		GLanBeacon.Reset();
+		const FString HostIp = LocalLanAddress();
+		GLanBeacon = MakeShared<FWS2LanBeacon>(HostIp, LanGamePort, Arena);
+		const bool bStarted = GLanBeacon->Start();
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("LAN ADVERTISE ip=%s gamePort=%d discoveryPort=%d arena=%s started=%d"),
+			*HostIp, LanGamePort, LanDiscoveryPort, *Arena, bStarted ? 1 : 0));
+		if (!bStarted)
+		{
+			GLanBeacon.Reset();
+		}
+	}
+
+	void TickLanBeacon()
+	{
+		if (GLanBeacon.IsValid())
+		{
+			GLanBeacon->Tick();
+		}
+	}
+
+	void StopLanDiscovery()
+	{
+		if (GLanDiscovery.IsValid())
+		{
+			GLanDiscovery->Stop();
+			GLanDiscovery.Reset();
+		}
+	}
+
+	void StopLanBeacon()
+	{
+		if (GLanBeacon.IsValid())
+		{
+			GLanBeacon->Stop();
+			GLanBeacon.Reset();
+		}
+	}
+
+	void TickLanDiscovery()
+	{
+		if (!GLanDiscovery.IsValid())
+		{
+			return;
+		}
+		GLanDiscovery->Tick();
+		if (GLanDiscovery->IsFinished())
+		{
+			GLanDiscovery.Reset();
+		}
+	}
+
 	TSharedRef<SWidget> MakeLobbyMenu(const TSharedPtr<FWS2LobbyModel>& Lobby,
-		TFunction<void()> OnSolo, TFunction<void()> OnHost, TFunction<void(const FString&)> OnJoin)
+		TFunction<void()> OnSolo, TFunction<void()> OnHost, TFunction<void(const FString&)> OnJoin,
+		TFunction<void()> OnDiscover)
 	{
 		const FLinearColor Accent(1.f, 0.82f, 0.32f, 1.f);
 		const FLinearColor Muted(0.56f, 0.66f, 0.77f, 1.f);
@@ -260,7 +668,7 @@ namespace
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
 						[
 							SNew(STextBlock)
-									.Text(FText::FromString(TEXT("IP BEITRETEN")))
+									.Text(FText::FromString(TEXT("IP BEITRETEN ODER LAN SUCHEN")))
 							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
 							.ColorAndOpacity(Muted)
 						]
@@ -282,6 +690,17 @@ namespace
 								[
 									SNew(STextBlock)
 									.Text(FText::FromString(TEXT("VERBINDEN")))
+									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+								]
+							]
+							+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+							[
+								SNew(SButton)
+								.HAlign(HAlign_Center)
+								.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(TEXT("LAN SUCHEN")))
 									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
 								]
 							]
@@ -397,6 +816,11 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 
 	EnsureLocalView();
 	RefreshHudState();
+	if (HasAuthority())
+	{
+		TickLanBeacon();
+	}
+	TickLanDiscovery();
 
 	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
 	if (NetState && NetState->bRunStarted && bMenuVisible)
@@ -471,6 +895,7 @@ void AWS2PlayerController::ShowMenu()
 	}
 
 	TSharedPtr<FWS2LobbyModel> Lobby = MakeShared<FWS2LobbyModel>();
+	GCurrentLobby = Lobby;
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
 	for (const WS2::FHeroDef& Hero : Db.Heroes)
@@ -506,7 +931,7 @@ void AWS2PlayerController::ShowMenu()
 			Save->BestWave, Save->BestKills, Save->Runs);
 	}
 	Lobby->Message = FString::Printf(
-		TEXT("Host: LAN HOSTEN  -  Freunde verbinden sich mit %s:7777 (oder IP im Feld eintragen).\n%s\nSolo startet ohne Netzwerk; Joiner erhalten automatisch einen freien Helden-Slot."),
+		TEXT("Host: LAN HOSTEN  -  Freunde finden den Host mit LAN SUCHEN oder tippen %s:7777 ein.\n%s\nSolo startet ohne Netzwerk; Joiner erhalten automatisch einen freien Helden-Slot."),
 		*LocalLanAddress(), *Record);
 	UE_LOG(LogWS2Net, Display, TEXT("LAN lobby address: %s:7777"), *LocalLanAddress());
 
@@ -528,6 +953,10 @@ void AWS2PlayerController::ShowMenu()
 		{
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
 			JoinLan(Address, Hero);
+		},
+		[this]()
+		{
+			StartLanDiscovery(false);
 		});
 
 	GEngine->GameViewport->AddViewportWidgetContent(MenuWidget.ToSharedRef(), 20);
@@ -536,8 +965,28 @@ void AWS2PlayerController::ShowMenu()
 	SetInputMode(FInputModeUIOnly());
 	UE_LOG(LogWS2Net, Display, TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,IP_JOIN heroes=%d arenas=%d address=%s"),
 		Lobby->HeroIds.Num(), Lobby->ArenaIds.Num(), *Lobby->Address);
-	TraceNet(FString::Printf(TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,IP_JOIN version=0.2.0 heroes=%d arenas=%d address=%s"),
+	TraceNet(FString::Printf(TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=0.2.0 heroes=%d arenas=%d address=%s"),
 		Lobby->HeroIds.Num(), Lobby->ArenaIds.Num(), *Lobby->Address));
+
+	int32 AutoDiscover = 0;
+	const bool bAutoJoin = FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0;
+	FString ExplicitJoin;
+	const bool bExplicitJoin =
+		FParse::Value(FCommandLine::Get(), TEXT("ws2testjoin="), ExplicitJoin) && !ExplicitJoin.IsEmpty();
+	int32 TestHost = 0;
+	const bool bTestHost =
+		FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), TestHost) && TestHost > 0;
+	// A normal standalone client menu scans immediately and only fills the
+	// address; -ws2discover=1 additionally auto-joins.  Hosts, explicit joins
+	// and the proof host do not broadcast from the lobby.
+	if (!bExplicitJoin && !bTestHost && (bAutoJoin || GetNetMode() == NM_Standalone))
+	{
+		if (bAutoJoin)
+		{
+			GTestLinkStarted = true;
+		}
+		StartLanDiscovery(bAutoJoin);
+	}
 
 	if (bHudCreated && HudWidget.IsValid())
 	{
@@ -889,6 +1338,8 @@ void AWS2PlayerController::UpdateNetVerify(float DeltaSeconds)
 			VerifyRole, PeakPlayers, NetState->NumPlayers(), NetState->Wave, MaxLevel, NetState->Materials, NetState->PickupsOnFloor, NetState->AliveEnemies);
 		TraceNet(FString::Printf(TEXT("NETVERIFY %s COMPLETE players=%d playersNow=%d wave=%d maxLevel=%d materials=%d pickups=%d enemies=%d"),
 			VerifyRole, PeakPlayers, NetState->NumPlayers(), NetState->Wave, MaxLevel, NetState->Materials, NetState->PickupsOnFloor, NetState->AliveEnemies));
+		StopLanDiscovery();
+		StopLanBeacon();
 		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 	}
 }
@@ -1015,6 +1466,7 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	UE_LOG(LogWS2Net, Display, TEXT("LAN host bind=%s:7777 local=%s:7777"), *BindAddress, *LocalLanAddress());
 	WS2PackageTrace::Write(FString::Printf(TEXT("LAN HOST bind=%s:7777 local=%s:7777 arena=%s"),
 		*BindAddress, *LocalLanAddress(), *ArenaId));
+	StartLanBeacon(ArenaId);
 
 	const FString Options = FString::Printf(TEXT("listen?autostart=1?arena=%s?hero=%s"), *ArenaId, *HeroId);
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
@@ -1036,6 +1488,55 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 	GPendingJoinHero = HeroId;
 	HideMenu();
 	ClientTravel(Target, TRAVEL_Absolute);
+}
+
+void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
+{
+	StopLanDiscovery();
+
+	FString LocalIp;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2lanip="), LocalIp);
+	LocalIp = NormalizeIp(LocalIp);
+
+	const TWeakObjectPtr<AWS2PlayerController> WeakThis(this);
+	const TWeakPtr<FWS2LobbyModel> WeakLobby = GCurrentLobby;
+	GLanDiscovery = MakeShared<FWS2LanDiscovery>(LocalIp,
+		[WeakThis, WeakLobby, bAutoJoin](const FString& HostIp, int32 Port, const FString& Arena)
+		{
+			const FString Target = FString::Printf(TEXT("%s:%d"), *HostIp, Port);
+			WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER selected=%s arena=%s"), *Target, *Arena));
+			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+			{
+				Lobby->Address = Target;
+				Lobby->Message = FString::Printf(TEXT("LAN-Host gefunden: %s (%s). VERBINDEN druecken."), *Target, *Arena);
+			}
+			if (bAutoJoin)
+			{
+				if (AWS2PlayerController* Controller = WeakThis.Get())
+				{
+					Controller->JoinLan(Target, TEXT("manni"));
+				}
+			}
+		},
+		[WeakLobby]()
+		{
+			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+			{
+				Lobby->Message = TEXT("Kein LAN-Host gefunden. Auf dem Host LAN HOSTEN starten; Firewall UDP 7777/7779 pruefen oder IP eintragen.");
+			}
+		});
+
+	if (!GLanDiscovery->Start())
+	{
+		if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+		{
+			Lobby->Message = TEXT("LAN-Suche konnte keinen UDP-Socket oeffnen. Firewall/Port 7779 pruefen.");
+		}
+		GLanDiscovery.Reset();
+		return;
+	}
+	WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER start local=%s broadcast=255.255.255.255:%d"),
+		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort));
 }
 
 void AWS2PlayerController::ServerStartRun_Implementation()
@@ -1203,6 +1704,7 @@ void AWS2PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	HudWidget.Reset();
 	MenuWidget.Reset();
 	PauseWidget.Reset();
+	StopLanDiscovery();
 	if (LocalCamera.IsValid())
 	{
 		LocalCamera->Destroy();

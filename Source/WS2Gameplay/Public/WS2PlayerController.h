@@ -72,6 +72,7 @@ private:
 	void StartSolo(const FString& HeroId, const FString& ArenaId);
 	void HostLan(const FString& HeroId, const FString& ArenaId);
 	void JoinLan(const FString& Address, const FString& HeroId);
+	void StartLanDiscovery(bool bAutoJoin);
 	void UpdateNetVerify(float DeltaSeconds);
 	void UpdatePauseVerify();
 	void SendVerifyKey(const FKey& Key, bool bPressed);

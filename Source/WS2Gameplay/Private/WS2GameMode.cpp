@@ -148,6 +148,9 @@ void AWS2GameMode::StartPlay()
 	}
 	bProofMode = AutoRequest > 0 || QuitRequest > 0 || AllTypesRequest > 0 || BossProofRequest > 0 ||
 		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify;
+	int32 DiscoveryRequest = 0;
+	bWaitForDiscovery =
+		FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), DiscoveryRequest) && DiscoveryRequest > 0;
 
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	if (!Db.EnsureLoaded())
@@ -186,7 +189,7 @@ void AWS2GameMode::StartPlay()
 		EnsurePlayerForController(It->Get());
 	}
 
-	if ((bAutostart || bProofMode) && PlayerPawns.Num() > 0)
+	if ((bAutostart || (bProofMode && !bWaitForDiscovery)) && PlayerPawns.Num() > 0)
 	{
 		StartRun();
 	}
@@ -208,7 +211,7 @@ void AWS2GameMode::PostLogin(APlayerController* NewPlayer)
 	{
 		EnsurePlayerForController(NewPlayer);
 	}
-	if ((bAutostart || bProofMode) && !bRunStarted)
+	if ((bAutostart || (bProofMode && !bWaitForDiscovery)) && !bRunStarted)
 	{
 		StartRun();
 	}
