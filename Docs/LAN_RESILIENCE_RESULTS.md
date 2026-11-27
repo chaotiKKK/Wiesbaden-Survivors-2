@@ -2,8 +2,8 @@
 
 This page records the automated packet-loss, latency, late-join, and reconnect
 coverage for the packaged LAN build, the Windows Firewall state used for the
-latest full-chain run, the firewall negative control, and the exact limits of
-that evidence.
+latest full-chain run, the decisive same-host BLOCK attribution experiment, and
+the exact limits of that evidence.
 
 - Date: 2026-11-27
 - Build: `Dist/Release-0.2.0-LevelUpProof/Windows/WiesbadenSurvivors2.exe`
@@ -14,6 +14,11 @@ that evidence.
 - Final chain `generatedAt`: `2026-11-27T07:53:44`
 - Peer-mode reports: `Saved/WS2/two_host_report.json`,
   `Saved/WS2/two_client_report.json`, `Saved/WS2/two_merge_report.json`
+  (`generatedAt` 2026-11-27T08:05:08 / 08:05:21 / 08:07:36)
+- BLOCK attribution result: same-host probes still `ALLOW` while
+  `WS2 TEMP BLOCK *` filters are present at
+  `FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4` with `FWP_ACTION_BLOCK` and
+  `LocalSubnet` scope
 
 ## Automated tool tests
 
@@ -23,7 +28,7 @@ Command:
 python -m unittest Tools.test_lan_tools -v
 ```
 
-Result: **24 tests, OK**.
+Result: **27 tests, OK**.
 
 The suite covers the simulation and its verdict logic without launching the
 game:
@@ -50,10 +55,25 @@ game:
   the default plus the optional extra source.
 - Peer-mode tests assert `--role client` without `--peer` is rejected and that
   `127.0.0.1` is rejected as a peer.
+- Block-rule test asserts the four `WS2 TEMP BLOCK ...` names,
+  `New-NetFirewallRule`, `-Action Block`, `-RemoteAddress LocalSubnet`, and the
+  `finally` cleanup are present in the experiment.
+- WFP filter tests parse the real schema into layer, action, local port,
+  protocol, remote ranges and app ID, including the
+  `192.168.1.0-192.168.1.255` LocalSubnet range; the `--wfp-filters` CLI summary
+  is exercised against a temporary XML file.
 - Existing report-merge, loopback-detection, firewall-script parsing, and
   resilience-script checks remain in the same suite.
 
-## Firewall negative control and WFP packet log (2026-11-27)
+## Firewall attribution experiment (2026-11-27)
+
+This section settles the attribution question that the earlier disabled-rule
+probes left open.  With no external LAN origin, the disabled-rule result was
+ambiguous: same-host traffic still succeeded, which could mean "own-IP traffic
+bypasses inbound user filters" or "another permit allowed it."  The decisive
+test adds a temporary, explicit, highest-precedence inbound **BLOCK** at the
+same filter layer for `7777`/`7778` UDP and TCP, verifies that BLOCK is present
+in the WFP filter table with `LocalSubnet` scope, and probes again.
 
 ### Reachability check: no external LAN origin
 
@@ -91,18 +111,29 @@ python Tools/lan_firewall_probe.py --host 192.168.1.100 --ports 7777,7778 `
   --protocol both --source-ips 192.168.0.10 --timeout 1.5 --json
 ```
 
-Elevated negative-control/log experiment (UAC approved):
+Elevated attribution/log experiment (UAC approved):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File Tools/lan_firewall_experiment.ps1 `
   -HostIp 192.168.1.100 -PythonExe C:/Python314/python.exe -ExtraSourceIp 192.168.0.10
 ```
 
-The experiment saves the original firewall logging state, enables allowed and
-dropped logging, disables the three WS2 rules **and** the four pre-existing
-inbound `Python` app rules, probes `7777`/`7778`, re-enables all seven rules,
-probes again, parses the WFP log, and restores the original logging state in a
-`finally` block.
+The experiment:
+
+1. saves the original firewall logging state and enables allowed/dropped logging;
+2. disables the three WS2 rules and the four pre-existing inbound `Python` app
+   rules, dumps the WFP filter table, and probes `7777`/`7778`;
+3. re-enables the seven rules and probes again;
+4. creates four temporary inbound BLOCK rules:
+   `WS2 TEMP BLOCK UDP 7777`, `WS2 TEMP BLOCK TCP 7777`,
+   `WS2 TEMP BLOCK UDP 7778`, `WS2 TEMP BLOCK TCP 7778`
+   (`Direction Inbound`, `Action Block`, `RemoteAddress LocalSubnet`,
+   `Profile Any`);
+5. dumps the WFP filter table again, probes while the BLOCK rules are active,
+   removes the BLOCK rules, and dumps the table once more;
+6. parses the WFP log and the filter XML, then restores the original logging
+   settings in a `finally` block.  The `finally` block also removes the
+   temporary BLOCK rules and reports `TEMP_BLOCK_LEFTOVER`.
 
 ### Rule state during the control
 
@@ -127,18 +158,25 @@ Python                                False
 
 RULES_ENABLED:
 ... all seven True ...
+
+TEMP_BLOCK_RULES:
+DisplayName             Enabled Direction Action Profile
+-----------             ------- --------- ------ -------
+WS2 TEMP BLOCK UDP 7777    True   Inbound  Block     Any
+WS2 TEMP BLOCK TCP 7777    True   Inbound  Block     Any
+WS2 TEMP BLOCK UDP 7778    True   Inbound  Block     Any
+WS2 TEMP BLOCK TCP 7778    True   Inbound  Block     Any
 ```
 
 The `Python` rules matter because the probe itself is
 `C:\Python314\python.exe`; disabling them removes the other allow path that
-could mask the WS2 rule.  The experiment re-enabled both rule groups after the
-control (`RULES_AFTER_FINALLY` shows the three WS2 rules `True`; the final state
-check also shows all four `Python` rules `True`).
+could mask the WS2 rule.  The temporary BLOCK rules are deliberately not
+program-scoped, so they match the probe, the game, and any other process on
+those ports.
 
-### Probe result: the disabled rules did not make same-machine access fail
+### Disabled-rule phase: same-machine access still succeeds
 
-Both phases used the same host address and ports.  With all seven rules
-disabled, every same-machine probe still succeeded:
+With all seven allow rules disabled, every same-machine probe still succeeded:
 
 ```text
 PROBE_DISABLED udp 192.168.1.100:7777 source= ok=True error=
@@ -158,46 +196,101 @@ PROBE_ENABLED udp 192.168.1.100:7778 source= ok=True error=
 PROBE_ENABLED tcp 192.168.1.100:7778 source= ok=True error=
 ```
 
-The disabled and enabled results are byte-for-byte equivalent apart from the
-ephemeral source ports.  This is **not** a successful negative control: the
-allow rules are not load-bearing for traffic sourced from the same machine's own
-LAN address.
+By itself this is not attribution: another permit could explain it.  The next
+phase removes that explanation.
 
-### WFP log lines
+### Decisive temporary BLOCK phase
 
-Windows Firewall logging was set to capture allowed and dropped packets.  The
-raw log is `Build/pfirewall_probe.log`; a readable copy is
-`Build/pfirewall_probe_lines.log`, and the parsed subset is
-`Build/firewall_probe_log.json`.  The parser reported:
+While the four temporary BLOCK rules were enabled, the same four same-machine
+probes still succeeded:
 
 ```text
-FIREWALL_LOG_MATCHES entries=32 summary={"ALLOW/UDP":16,"ALLOW/TCP":16}
+PROBE_BLOCK_PID=40292
+PROBE_BLOCK udp 192.168.1.100:7777 source= ok=True error=
+PROBE_BLOCK tcp 192.168.1.100:7777 source= ok=True error=
+PROBE_BLOCK udp 192.168.1.100:7778 source= ok=True error=
+PROBE_BLOCK tcp 192.168.1.100:7778 source= ok=True error=
+PROBE_BLOCK udp 192.168.1.100:7777 source=192.168.0.10 ok=False
+  error=source-bind: [WinError 10049] ...
 ```
 
-The log accumulated 32 matching entries across two experiments; the final
-experiment added 16 entries (8 while the rules were disabled, 8 after they were
-re-enabled).  Representative lines:
+The WFP filter dump shows the BLOCK exists at the same inbound enforcement
+layer as the WS2 permit, with `LocalSubnet` remote-address scope and a higher
+effective weight than the permit:
 
 ```text
-2026-11-27 07:34:44 ALLOW UDP 192.168.1.100 192.168.1.100 52978 7777 0 - - - - - - - SEND 22832
-2026-11-27 07:34:44 ALLOW UDP 192.168.1.100 192.168.1.100 52978 7777 0 - - - - - - - RECEIVE 22832
-2026-11-27 07:34:44 ALLOW TCP 192.168.1.100 192.168.1.100 59367 7777 0 - 0 0 0 - - - RECEIVE 22832
-2026-11-27 07:34:44 ALLOW UDP 192.168.1.100 192.168.1.100 52979 7778 0 - - - - - - - RECEIVE 22832
-2026-11-27 07:34:45 ALLOW UDP 192.168.1.100 192.168.1.100 58851 7777 0 - - - - - - - RECEIVE 2272
-2026-11-27 07:34:45 ALLOW TCP 192.168.1.100 192.168.1.100 59371 7777 0 - 0 0 0 - - - RECEIVE 2272
+WFP_FILTERS_block_7777 count=28
+WFP_FILTER block name=[WS2 LAN UDP 7777]
+  layer=FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4 action=FWP_ACTION_PERMIT
+  port=7777 proto=UDP remote=192.168.1.0-192.168.1.255,224.0.0.0-239.255.255.255
+  weight=10882667609216516096
+WFP_FILTER block name=[WS2 TEMP BLOCK UDP 7777]
+  layer=FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4 action=FWP_ACTION_BLOCK
+  port=7777 proto=UDP remote=192.168.1.0-192.168.1.255,224.0.0.0-239.255.255.255
+  weight=12035588564067549184
 ```
 
-The last field is the process ID.  PID `22832` is the disabled-phase probe;
-PID `2272` is the enabled-phase probe.  In both phases the firewall logged
-`ALLOW` for source **and** destination `192.168.1.100`, and for both UDP and TCP
-on `7777` and `7778`.  No `DROP` line was produced for these probes; the
-source/destination pair is own-IP traffic, not a packet arriving from another
-host.
+The same pair exists for TCP `7777` and for UDP/TCP `7778`:
 
-The source/destination pair is the important part: this is own-IP traffic, not a
-packet arriving from another host.  The WFP log therefore proves that the
-firewall observed the traffic and classified it as allowed even with the WS2
-rules disabled.  It does not attribute that allow to the WS2 rule.
+```text
+WFP_FILTER block name=[WS2 LAN TCP 7777]
+  layer=FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4 action=FWP_ACTION_PERMIT
+  remote=192.168.1.0-192.168.1.255,224.0.0.0-239.255.255.255
+WFP_FILTER block name=[WS2 TEMP BLOCK TCP 7777]
+  layer=FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4 action=FWP_ACTION_BLOCK
+  remote=192.168.1.0-192.168.1.255,224.0.0.0-239.255.255.255
+WFP_FILTER block name=[WS2 LAN UDP 7778 (resilience proxy)]
+  layer=FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4 action=FWP_ACTION_PERMIT
+  remote=192.168.1.0-192.168.1.255,224.0.0.0-239.255.255.255
+WFP_FILTER block name=[WS2 TEMP BLOCK UDP 7778]
+  layer=FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4 action=FWP_ACTION_BLOCK
+  remote=192.168.1.0-192.168.1.255,224.0.0.0-239.255.255.255
+```
+
+The block-phase WFP log lines (PID `40292`) are all `ALLOW`, not `DROP`:
+
+```text
+2026-11-27 08:03:56 ALLOW UDP 192.168.1.100 192.168.1.100 55792 7777 0 - - - - - - - SEND 40292
+2026-11-27 08:03:56 ALLOW UDP 192.168.1.100 192.168.1.100 55792 7777 0 - - - - - - - RECEIVE 40292
+2026-11-27 08:03:56 ALLOW TCP 192.168.1.100 192.168.1.100 53139 7777 0 - 0 0 0 - - - RECEIVE 40292
+2026-11-27 08:03:56 ALLOW UDP 192.168.1.100 192.168.1.100 55793 7778 0 - - - - - - - RECEIVE 40292
+2026-11-27 08:03:56 ALLOW TCP 192.168.1.100 192.168.1.100 53140 7778 0 - 0 0 0 - - - RECEIVE 40292
+```
+
+The raw log is `Build/pfirewall_probe.log`; a post-flush copy with the
+block-phase lines is `Build/pfirewall_probe_after_block.log`.  The experiment
+now waits 5 seconds before copying/parsing so a fresh run includes these lines
+in its own output.
+
+After the BLOCK phase:
+
+```text
+TEMP_BLOCK_REMAINING_AFTER_PHASE=0
+TEMP_BLOCK_LEFTOVER=0
+```
+
+### What the BLOCK result proves
+
+- The temporary BLOCK filters existed at
+  `FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4` with `FWP_ACTION_BLOCK` and
+  `LocalSubnet` remote-address scope (`192.168.1.0-192.168.1.255`), at a
+  higher effective weight than the WS2 permit filters.
+- Same-machine probes to all four listeners still succeeded, and WFP logged
+  `ALLOW` for source **and** destination `192.168.1.100` on PID `40292`.
+- A `FWP_ACTION_BLOCK` filter at that layer is terminal: if a packet matched
+  it, it would be dropped, regardless of the permit filter's weight.  The
+  probes were not dropped.  Therefore the same-host packets never reached or
+  matched the inbound user-filter layer.
+- This rules out "another permit allowed the earlier disabled-rule probes" as
+  the explanation.  The earlier `ALLOW` lines are the same own-IP bypass, not a
+  hidden application rule.  No other permit needs to be attributed.
+
+**Not proved by this result:** that the WS2 rules are the load-bearing gate for
+a **remote** client.  The temporary BLOCK was tested only with same-host
+traffic, which bypasses the layer.  A second physical device is still required
+to disable the WS2 rules, observe the remote join fail, re-enable them, and
+observe it pass.  The one-command-per-side path below makes that step
+repeatable.
 
 ### Logging state restored
 
@@ -213,35 +306,32 @@ Public     True      False      False %systemroot%\system32\LogFiles\Firewall\pf
 
 The experiment finished with `EXPERIMENT_OK` and `RESTORED_PROFILES` matching
 the original values above.  The three WS2 rules and all four `Python` rules were
-left enabled.
+left enabled, and no `WS2 TEMP BLOCK*` rule remained.
 
-### What the control proves and what it does not
+### What the control set proves and does not
 
 **Proved by this run:**
 
 - The three WS2 rules and the four Python rules can be disabled and re-enabled
   without leaving the machine in a modified state.
-- Same-machine traffic to `192.168.1.100:7777/7778` succeeds whether the rules
-  are enabled or disabled.
-- WFP logs that same-machine traffic as `ALLOW` in both states, with source and
-  destination both `192.168.1.100`.
+- The four temporary BLOCK rules can be created, observed in the WFP filter
+  table at the inbound enforcement layer, and removed without leftovers.
+- Same-machine traffic to `192.168.1.100:7777/7778` succeeds whether the allow
+  rules are enabled, disabled, or overridden by a higher-precedence BLOCK.
+- WFP logs that same-machine traffic as `ALLOW` even while the BLOCK filters
+  are present, with source and destination both `192.168.1.100`.
 - The original firewall logging settings were restored exactly (`LogAllowed` and
   `LogBlocked` both false on Domain/Private/Public).
 
 **Not proved by this run:**
 
 - That the WS2 rules are the reason a **remote** host can reach `7777/7778`.
-  The negative control never produced a failed inbound attempt, so the rule path
-  is not shown to be load-bearing for external traffic.
+  The block test is same-host only and therefore cannot exercise the external
+  inbound path.
 - Any packet-level `DROP` for a real LAN client.  No external client was
   available to generate one.
 - That Windows applies inbound filtering to the machine's own LAN address.  The
   evidence shows the opposite for this path.
-
-A real two-device run is still required for that attribution: disable the WS2
-rules on the host, try to join from the second device (expect failure), re-enable
-them, and try again (expect success).  The one-command-per-side path below makes
-that step repeatable.
 
 ## Firewall state before setup (historical)
 
@@ -396,7 +486,7 @@ python Tools/run_packaged_mp_proof.py --role host --bind-ip 192.168.1.100 `
 Result:
 
 ```text
-host role started pid=28292 endpoint=192.168.1.100:7777
+host role started pid=39640 endpoint=192.168.1.100:7777
 host listener 192.168.1.100:7777
 host role result: PASS (exit 0)
 ```
@@ -411,7 +501,7 @@ python Tools/run_packaged_mp_proof.py --role client --peer 192.168.1.100 `
 Result:
 
 ```text
-client role started pid=38684 peer=192.168.1.100:7777
+client role started pid=29456 peer=192.168.1.100:7777
 client role result: PASS (exit 0)
 ```
 
@@ -426,7 +516,7 @@ python Tools/run_packaged_mp_proof.py --merge `
 Result:
 
 ```text
-merge result: PASS endpoint=192.168.1.100:7777 host(wave=5 level=6) client(wave=5 level=6)
+merge result: PASS endpoint=192.168.1.100:7777 host(wave=5 level=7) client(wave=5 level=7)
 PASS  both_side_reports_pass
 PASS  roles_are_host_and_client
 PASS  same_endpoint
@@ -437,11 +527,13 @@ PASS  shared_level_progress
 PASS  clean_shutdown_both_sides
 ```
 
-Both roles ran on **this one machine** over its LAN address; the client did not
-come from a second physical device.  This verifies the split-role commands, the
-LAN endpoint rejection rules, the reports, and the merge verdict.  It does not
-replace the two-device acceptance step in
-`Docs/LAN_VALIDATION_RUNBOOK.md`.
+Host report `generatedAt 2026-11-27T08:05:08` (`pid=39640`), client report
+`generatedAt 2026-11-27T08:05:21` (`pid=29456`), merge report
+`generatedAt 2026-11-27T08:07:36`.  Both roles ran on **this one machine** over
+its LAN address; the client did not come from a second physical device.  This
+verifies the split-role commands, the LAN endpoint rejection rules, the reports,
+and the merge verdict.  It is **not** external-origin proof and does not replace
+the two-device acceptance step in `Docs/LAN_VALIDATION_RUNBOOK.md`.
 
 The peer runner's firewall status line now uses PowerShell objects instead of
 localized `netsh` field labels, so it correctly reports the `WS2 LAN UDP 7777`
@@ -460,13 +552,17 @@ rule on a German Windows installation.
 - `Tools/run_lan_resilience.py --require-firewall` runs the check before and
   after the chain and stores the results in the report.
 - `Tools/lan_firewall_probe.py` adds UDP/TCP probes, rule enable/disable helpers,
-  and a locale-independent WFP log parser.
+  a locale-independent WFP log parser, a WFP filter-XML parser, and the
+  `--wfp-filters` CLI summary.
 - `Tools/lan_firewall_experiment.ps1` adds the elevated negative-control and
-  logging experiment, including save/restore of logging state and rule state.
+  logging experiment, including the temporary `WS2 TEMP BLOCK *` phase,
+  WFP filter dumps for enabled/disabled/block/after states, save/restore of
+  logging state, and verified temp-rule cleanup.
 - `Tools/run_packaged_mp_proof.py` now checks the project firewall rule through
   PowerShell, avoiding localized `netsh` labels.
-- Firewall-check parsing, probe/log parsing, rule-toggle, and peer-mode tests
-  were added to the unit suite.
+- Firewall-check parsing, probe/log parsing, rule-toggle, WFP filter parsing,
+  temp-BLOCK handling, and peer-mode tests were added to the unit suite (27
+  tests).
 
 ## Limits
 
@@ -474,12 +570,15 @@ This remains a single-machine simulation over the real LAN interface.  The
 firewall profiles are enabled, the active WLAN profile is Public, and the
 current-release game and proxy rules are enabled and scoped to `LocalSubnet`;
 the pre-run and post-run checks prove that state.  The simulation's local client
-does not traverse the external inbound path the same way a second device does,
-and the negative control shows that same-machine traffic is allowed even with
-the rules disabled.  WFP logging was enabled for the control and produced
-same-host `ALLOW` lines, not an external `DROP`.  Therefore the rule path is
-verified as present and consistently enabled across the full chain, but it is
-**not** proven to be the load-bearing gate for a remote LAN client.
+does not traverse the external inbound path the same way a second device does.
+The decisive temp-BLOCK test shows that same-machine traffic is allowed even
+when the WS2 permits are disabled **and** a higher-precedence `FWP_ACTION_BLOCK`
+is present at `FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4` with `LocalSubnet` scope.
+That rules out a hidden permit as the explanation and establishes same-host
+bypass; WFP logging produced same-host `ALLOW` lines, not an external `DROP`.
+Therefore the rule path is verified as present, consistently enabled, and
+visible at the WFP layer across the full chain, but it is **not** proven to be
+the load-bearing gate for a remote LAN client.
 
 A real two-device WLAN/LAN session remains the final acceptance step in
 `Docs/LAN_VALIDATION_RUNBOOK.md`.  The exact remaining test is: on the host,

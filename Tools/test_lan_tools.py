@@ -403,6 +403,89 @@ FIREWALL_CHECK_FAILED
         self.assertEqual(completed.returncode, 1)
         self.assertIn("loopback", completed.stderr.lower())
 
+    def test_temp_block_rule_names(self):
+        self.assertEqual(
+            probe.temp_block_rule_names(),
+            ("WS2 TEMP BLOCK UDP 7777", "WS2 TEMP BLOCK TCP 7777",
+             "WS2 TEMP BLOCK UDP 7778", "WS2 TEMP BLOCK TCP 7778"),
+        )
+
+    def test_firewall_experiment_has_temp_block_and_wfp_dumps(self):
+        script = (ROOT / "Tools" / "lan_firewall_experiment.ps1").read_text(encoding="utf-8")
+        for name in probe.temp_block_rule_names():
+            self.assertIn(name, script)
+        self.assertIn("New-NetFirewallRule", script)
+        self.assertIn("-Action Block", script)
+        self.assertIn("-RemoteAddress LocalSubnet", script)
+        self.assertIn("Remove-NetFirewallRule -DisplayName $BlockNames", script)
+        self.assertIn("TEMP_BLOCK_LEFTOVER", script)
+        self.assertIn("netsh wfp show filters", script)
+        self.assertIn("wfp_filters_block_7777.xml", script)
+
+    def test_parse_wfp_filters_and_summary(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+<wfpdiag><filters>
+  <item>
+    <displayData><name>WS2 LAN UDP 7777</name><description>allow</description></displayData>
+    <layerKey>FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4</layerKey>
+    <subLayerKey>FWPM_SUBLAYER_MPSSVC_WF</subLayerKey>
+    <filterCondition numItems="4">
+      <item><fieldKey>FWPM_CONDITION_ALE_APP_ID</fieldKey><conditionValue><byteBlob><asString>\\device\\harddiskvolume3\\wiesbadensurvivors2-win64-shipping.exe</asString></byteBlob></conditionValue></item>
+      <item><fieldKey>FWPM_CONDITION_IP_LOCAL_PORT</fieldKey><conditionValue><uint16>7777</uint16></conditionValue></item>
+      <item><fieldKey>FWPM_CONDITION_IP_PROTOCOL</fieldKey><conditionValue><uint8>17</uint8></conditionValue></item>
+      <item><fieldKey>FWPM_CONDITION_IP_REMOTE_ADDRESS</fieldKey><conditionValue><rangeValue><valueLow><uint32>192.168.1.0</uint32></valueLow><valueHigh><uint32>192.168.1.255</uint32></valueHigh></rangeValue></conditionValue></item>
+    </filterCondition>
+    <action><type>FWP_ACTION_PERMIT</type></action>
+    <filterId>116072</filterId>
+    <effectiveWeight><uint64>11529003802396983296</uint64></effectiveWeight>
+  </item>
+  <item>
+    <displayData><name>WS2 TEMP BLOCK UDP 7777</name><description>temporary</description></displayData>
+    <layerKey>FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4</layerKey>
+    <filterCondition numItems="3">
+      <item><fieldKey>FWPM_CONDITION_IP_LOCAL_PORT</fieldKey><conditionValue><uint16>7777</uint16></conditionValue></item>
+      <item><fieldKey>FWPM_CONDITION_IP_PROTOCOL</fieldKey><conditionValue><uint8>17</uint8></conditionValue></item>
+      <item><fieldKey>FWPM_CONDITION_IP_REMOTE_ADDRESS</fieldKey><conditionValue><rangeValue><valueLow><uint32>192.168.1.0</uint32></valueLow><valueHigh><uint32>192.168.1.255</uint32></valueHigh></rangeValue></conditionValue></item>
+    </filterCondition>
+    <action><type>FWP_ACTION_BLOCK</type></action>
+    <filterId>999</filterId>
+  </item>
+  <item>
+    <displayData><name>Unrelated</name></displayData>
+    <layerKey>FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4</layerKey>
+    <filterCondition><item><fieldKey>FWPM_CONDITION_IP_LOCAL_PORT</fieldKey><conditionValue><uint16>9999</uint16></conditionValue></item></filterCondition>
+    <action><type>FWP_ACTION_PERMIT</type></action>
+  </item>
+</filters></wfpdiag>
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "wfp_filters.xml"
+            path.write_text(xml, encoding="utf-8")
+            filters = probe.parse_wfp_filters(path, ports=[7777])
+            self.assertEqual(len(filters), 2)
+            allow = next(item for item in filters if item["name"] == "WS2 LAN UDP 7777")
+            block = next(item for item in filters if item["name"] == "WS2 TEMP BLOCK UDP 7777")
+            self.assertEqual(allow["layer"], "FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4")
+            self.assertEqual(allow["action"], "FWP_ACTION_PERMIT")
+            self.assertEqual(allow["protocolName"], "UDP")
+            self.assertEqual(allow["remoteRanges"][0]["low"], "192.168.1.0")
+            self.assertEqual(allow["remoteRanges"][0]["high"], "192.168.1.255")
+            self.assertIn("wiesbadensurvivors2-win64-shipping.exe", allow["appId"])
+            self.assertEqual(block["action"], "FWP_ACTION_BLOCK")
+            summary = probe.summarize_wfp_filters(filters)
+            self.assertEqual(summary["FWP_ACTION_PERMIT/FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4"], 1)
+            self.assertEqual(summary["FWP_ACTION_BLOCK/FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4"], 1)
+
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / "Tools" / "lan_firewall_probe.py"),
+                 "--wfp-filters", str(path), "--wfp-ports", "7777",
+                 "--wfp-names", "WS2", "--json"],
+                capture_output=True, text=True, timeout=30)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            payload = json.loads(completed.stdout)
+            self.assertEqual(len(payload["filters"]), 2)
+            self.assertEqual(payload["summary"]["FWP_ACTION_BLOCK/FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

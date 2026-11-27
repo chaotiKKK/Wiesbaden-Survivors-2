@@ -15,10 +15,12 @@ elevation.
 
 import argparse
 import json
+import os
 import socket
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 DEFAULT_RULE_NAMES = (
@@ -27,6 +29,8 @@ DEFAULT_RULE_NAMES = (
     "WS2 LAN UDP 7778 (resilience proxy)",
 )
 DEFAULT_PORTS = (7777, 7778)
+TEMP_BLOCK_PREFIX = "WS2 TEMP BLOCK"
+PROTOCOL_NAMES = {"6": "TCP", "17": "UDP"}
 
 
 def rule_toggle_script(enable, names=None):
@@ -109,6 +113,100 @@ def summarize_firewall_log(entries):
     summary = {}
     for entry in entries:
         key = "%s/%s" % (entry["action"], entry["protocol"])
+        summary[key] = summary.get(key, 0) + 1
+    return summary
+
+
+def temp_block_rule_names(ports=DEFAULT_PORTS, protocols=("UDP", "TCP")):
+    """Names of the temporary discriminator rules created by the experiment."""
+    return tuple(
+        "%s %s %d" % (TEMP_BLOCK_PREFIX, protocol, port)
+        for port in ports
+        for protocol in protocols
+    )
+
+
+def _element_text(parent, path, default=None):
+    node = parent.find(path)
+    if node is None or node.text is None:
+        return default
+    return node.text.strip()
+
+
+def _value_text(value, *tags):
+    for tag in tags:
+        node = value.find(tag)
+        if node is not None and node.text:
+            return node.text.strip()
+    return None
+
+
+def parse_wfp_filters(path, ports=None):
+    """Parse ``netsh wfp show filters`` XML into attribution fields.
+
+    Returns one entry per WFP filter that has an ``IP_LOCAL_PORT`` condition.
+    The important fields are ``layer``, ``action``, ``localPort``,
+    ``protocolName``, ``remoteRanges`` and ``appId``.  The WS2 inbound allow
+    filter is at ``FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4`` with
+    ``FWP_ACTION_PERMIT`` and the local subnet as a remote-address range.
+    """
+    tree = ET.parse(str(path))
+    root = tree.getroot()
+    results = []
+    for item in root.findall(".//filters/item"):
+        local_port = None
+        protocol = None
+        remote_ranges = []
+        app_id = None
+        for condition in item.findall("filterCondition/item"):
+            field = _element_text(condition, "fieldKey", "")
+            value = condition.find("conditionValue")
+            if value is None:
+                continue
+            if field == "FWPM_CONDITION_IP_LOCAL_PORT":
+                local_port = _value_text(value, "uint16")
+            elif field == "FWPM_CONDITION_IP_PROTOCOL":
+                protocol = _value_text(value, "uint8")
+            elif field == "FWPM_CONDITION_IP_REMOTE_ADDRESS":
+                low = value.find("rangeValue/valueLow")
+                high = value.find("rangeValue/valueHigh")
+                if low is not None and high is not None:
+                    low_text = _value_text(low, "uint32", "byteArray16")
+                    high_text = _value_text(high, "uint32", "byteArray16")
+                    if low_text or high_text:
+                        remote_ranges.append({"low": low_text, "high": high_text})
+            elif field == "FWPM_CONDITION_ALE_APP_ID":
+                app_id = _element_text(value, "byteBlob/asString")
+        if local_port is None:
+            continue
+        try:
+            port_number = int(local_port)
+        except ValueError:
+            continue
+        if ports is not None and port_number not in ports:
+            continue
+        results.append({
+            "name": _element_text(item, "displayData/name", ""),
+            "description": _element_text(item, "displayData/description", ""),
+            "layer": _element_text(item, "layerKey", ""),
+            "subLayer": _element_text(item, "subLayerKey", ""),
+            "action": _element_text(item, "action/type", ""),
+            "localPort": port_number,
+            "protocol": protocol,
+            "protocolName": PROTOCOL_NAMES.get(protocol, protocol or ""),
+            "remoteRanges": remote_ranges,
+            "appId": app_id,
+            "filterId": _element_text(item, "filterId", ""),
+            "effectiveWeight": _element_text(item, "effectiveWeight/uint64", ""),
+        })
+    return results
+
+
+def summarize_wfp_filters(filters):
+    """Count WFP filters by action and layer."""
+    summary = {}
+    for entry in filters:
+        key = "%s/%s" % (entry.get("action", ""), entry.get("layer", ""))
         summary[key] = summary.get(key, 0) + 1
     return summary
 
@@ -226,6 +324,11 @@ def main():
                         help="comma-separated extra local source IPs to bind the sender to")
     parser.add_argument("--timeout", type=float, default=1.0)
     parser.add_argument("--log-file", default="")
+    parser.add_argument("--wfp-filters", default="",
+                        help="path to a netsh wfp show filters XML dump")
+    parser.add_argument("--wfp-ports", default=",".join(str(port) for port in DEFAULT_PORTS))
+    parser.add_argument("--wfp-names", default="",
+                        help="comma-separated name substrings for the filter summary")
     parser.add_argument("--rules", choices=["enable", "disable"], default="")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
@@ -239,6 +342,32 @@ def main():
         else:
             print(result["output"], end="")
         return 0 if result["ok"] else 1
+
+    if args.wfp_filters:
+        wfp_ports = parse_ports(args.wfp_ports)
+        filters = parse_wfp_filters(args.wfp_filters, ports=wfp_ports)
+        names = [item.strip() for item in args.wfp_names.split(",") if item.strip()]
+        if names:
+            filters = [
+                entry for entry in filters
+                if any(name.lower() in entry["name"].lower() for name in names)
+            ]
+        payload = {
+            "file": args.wfp_filters,
+            "ports": wfp_ports,
+            "filters": filters,
+            "summary": summarize_wfp_filters(filters),
+        }
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print("wfpFilters=%s ports=%s" % (args.wfp_filters, wfp_ports))
+            print("filters=%d summary=%s" % (len(filters), payload["summary"]))
+            for entry in filters:
+                print("%s layer=%s action=%s port=%s proto=%s remote=%s" % (
+                    entry["name"], entry["layer"], entry["action"],
+                    entry["localPort"], entry["protocolName"], entry["remoteRanges"]))
+        return 0
 
     if args.log_file:
         entries = read_firewall_log(args.log_file, ports=ports, host=args.host)
@@ -270,6 +399,7 @@ def main():
                     results.append(probe_tcp(args.host, port, source_ip, args.timeout))
     payload = {
         "host": args.host,
+        "pid": os.getpid(),
         "ports": ports,
         "protocols": protocols,
         "results": results,

@@ -225,9 +225,9 @@ Each side report (`schema: ws2.packaged_mp_side.v1`) records `role`, `endpoint`,
 
 Longer netverify windows used to be cut short by the proof slice: when the slice reaches its last wave it quits the game, which pre-empted `COMPLETE` for windows beyond ~75 s. The game now skips that slice-end quit while a netverify run is active, so the run always ends through its own `NETVERIFY <ROLE> COMPLETE` line; the two-process default mode (55 s window) is unchanged in behaviour.
 
-The role split is verified on one machine by starting the host role and the client role one after the other (two commands, two reports) and merging those two real reports: the merge passes. The current artifacts are `Saved/WS2/two_host_report.json`, `Saved/WS2/two_client_report.json` and `Saved/WS2/two_merge_report.json` — both sides `PASS`, endpoint `192.168.1.100:7777`, host `wave=5 maxLevel=6`, client `wave=5 maxLevel=6`, merge 8/8 checks `PASS` (`generatedAt` 2026-11-27). Those two runs still happened on **one** machine (host role in the background, client role joining over the LAN IPv4), so they prove the role/merge tooling, not a second device. Negative merges were tested by changing the client report to `wave: 1`, to `peerAddress: 10.0.0.5:7777` and to `result: FAIL` — each exits 1 with the matching failed check. **A real two-device session has not been run yet**: until someone runs the two commands above on two machines, this release does not claim a two-device PASS. Allow the packaged game on the *private* network (UDP 7777) on the host, and expect a real Router/NAT and Wi-Fi path that the single-machine runs cannot model.
+The role split is verified on one machine by starting the host role and the client role one after the other (two commands, two reports) and merging those two real reports: the merge passes. The current artifacts are `Saved/WS2/two_host_report.json`, `Saved/WS2/two_client_report.json` and `Saved/WS2/two_merge_report.json` — both sides `PASS`, endpoint `192.168.1.100:7777`, host `wave=5 maxLevel=7`, client `wave=5 maxLevel=7`, merge 8/8 checks `PASS` (`generatedAt` 2026-11-27T08:05:08 / 08:05:21 / 08:07:36). Those two runs still happened on **one** machine (host role in the background, client role joining over the LAN IPv4), so they prove the role/merge tooling, not a second device. Negative merges were tested by changing the client report to `wave: 1`, to `peerAddress: 10.0.0.5:7777` and to `result: FAIL` — each exits 1 with the matching failed check. **A real two-device session has not been run yet**: until someone runs the two commands above on two machines, this release does not claim a two-device PASS. Allow the packaged game on the *private* network (UDP 7777) on the host, and expect a real Router/NAT and Wi-Fi path that the single-machine runs cannot model.
 
-The firewall negative control is recorded in `Docs/LAN_RESILIENCE_RESULTS.md`.  With the three WS2 rules and the four pre-existing Python app rules disabled, same-machine traffic to `192.168.1.100:7777/7778` still succeeded and Windows Firewall logged it as `ALLOW`; the original logging state was restored afterwards.  That is why the rule path is verified as present and enabled, but its load-bearing role for a **remote** client is not claimed until the two-device run above.
+The firewall attribution experiment is recorded in `Docs/LAN_RESILIENCE_RESULTS.md`.  With the three WS2 rules and the four pre-existing Python app rules disabled, same-machine traffic to `192.168.1.100:7777/7778` still succeeded.  The decisive phase then created four temporary `WS2 TEMP BLOCK *` inbound rules (`Action Block`, `RemoteAddress LocalSubnet`); the WFP dump shows them at `FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4` with `FWP_ACTION_BLOCK` and the `192.168.1.0-192.168.1.255` range, yet same-machine probes still succeeded and WFP logged `ALLOW`.  That proves own-IP traffic bypasses the inbound user-filter layer; it does not prove the WS2 rules gate a **remote** client.  The temporary rules were removed, the original logging state was restored, and the two-device run above remains the external acceptance step.
 
 ### Packaged artifact
 
@@ -254,11 +254,13 @@ second device, use `Docs/LAN_VALIDATION_RUNBOOK.md`:
    loss, latency, late join, and reconnect coverage.  `--require-firewall`
    fails the chain unless the current-release game and UDP 7778 proxy rules are
    present before and after the run.
-6. For the firewall negative control, run
+6. For the firewall attribution experiment, run
    `Tools\lan_firewall_experiment.ps1` on the host (elevated) and read the
-   recorded WFP lines.  On one machine it shows same-host `ALLOW` even with the
-   rules disabled, so it does not replace the second-device failure/success
-   check; it does prove the rules can be toggled and the logging state restored.
+   recorded WFP lines and filter dumps.  On one machine it shows same-host
+   `ALLOW` even with the allow rules disabled and a temporary higher-precedence
+   BLOCK present, so it does not replace the second-device failure/success
+   check; it does prove same-host bypass, temp-rule cleanup, filter-layer scope,
+   and logging restoration.
 
 The resilience harness uses a local UDP impairment proxy on port 7778 for the
 loss and latency cases.  The host still listens on 7777; the proxy forwards

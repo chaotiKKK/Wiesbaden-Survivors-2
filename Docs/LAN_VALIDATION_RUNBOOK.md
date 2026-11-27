@@ -68,15 +68,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\lan_firewall_experimen
 
 Run it elevated.  It saves the original logging state, enables allowed and
 dropped logging, disables the three WS2 rules plus the pre-existing inbound
-`Python` rules, probes `7777`/`7778`, re-enables all rules, probes again, parses
-the WFP log, and restores the original logging state in a `finally` block.
-The readable log copy is `Build\pfirewall_probe_lines.log`.
+`Python` rules, probes `7777`/`7778`, re-enables all rules, then creates four
+temporary `WS2 TEMP BLOCK *` rules (`Action Block`, `RemoteAddress LocalSubnet`)
+and probes again.  It dumps the WFP filter XML for the enabled, disabled, block
+and after states, removes the temporary rules, parses the WFP log and filters,
+and restores the original logging state in a `finally` block.  The readable log
+copy is `Build\pfirewall_probe_lines.log`; the block-phase post-flush copy is
+`Build\pfirewall_probe_after_block.log`.
 
-On this machine the disabled phase still succeeds and WFP logs
-`ALLOW 192.168.1.100 -> 192.168.1.100`, consistent with own-IP traffic
-bypassing the external inbound path.  That is a limitation, not a PASS: the experiment proves
-the rules can be toggled and the logging state restored, but the load-bearing
-check for a **remote** client still needs the two devices in sections 2-4.
+The decisive result on this machine: the temporary BLOCK filters are present at
+`FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4` with `FWP_ACTION_BLOCK` and the
+`192.168.1.0-192.168.1.255` scope, yet same-host probes still succeed and WFP
+logs `ALLOW 192.168.1.100 -> 192.168.1.100`.  That proves own-IP traffic
+bypasses the inbound user-filter layer; it does not prove the WS2 rules gate a
+**remote** client.  The experiment also verifies `TEMP_BLOCK_LEFTOVER=0` and
+restores `LogAllowed=False` / `LogBlocked=False`.  The remote load-bearing check
+still needs the two devices in sections 2-4.
 
 ## 2. Host machine
 
@@ -170,7 +177,8 @@ on 7777; the proxy forwards between the client and host.  Reports are written to
 
 - [ ] Firewall helper completed; `-CheckOnly -IncludeResilienceProxy` reports `FIREWALL_CHECK_OK`
 - [ ] SmartScreen steps documented for the unsigned build
-- [ ] Firewall negative control run; WFP log archived at `Build\pfirewall_probe_lines.log`
+- [ ] Firewall attribution experiment run; WFP log and filter dumps archived (`Build\pfirewall_probe_lines.log`, `Build\wfp_filters_block_*.xml`)
+- [ ] Temporary `WS2 TEMP BLOCK *` rules absent (`TEMP_BLOCK_LEFTOVER=0`)
 - [ ] Two-device negative control passed (rules disabled: client fails; rules enabled: client passes)
 - [ ] Two-device baseline merge is `PASS`
 - [ ] Manual gameplay checklist passed
