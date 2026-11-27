@@ -4,7 +4,7 @@ Top-down arena roguelite built in Unreal Engine 5.8. Seven Wiesbaden-inspired ar
 
 ## Windows build (v0.2.0)
 
-The local release artifact is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (SHA-256 `9BAB987A5074F6E201C29880CC36AA03E6F1F13BC8E29E13B538275BE4C9A8B9`). Extract it and run `WiesbadenSurvivors2.exe` from the extracted folder. No editor or UE installation is required. This hash is for the final rebuilt package; rebuilds change it.
+The download is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (SHA-256 `7EF02974E385DC512BF016DC86BA564A1E915BA9EC1B3CB13C5003B0C6EED159`). It is the runtime-only archive: extract it and run `WiesbadenSurvivors2.exe` from the extracted folder. The PDB and optional engine DLLs are in `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-debug-symbols.zip` and `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-engine-extras.zip`; neither is needed to play. `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256` covers all three archives. This hash is for the final rebuilt package; rebuilds change it.
 
 To rebuild the Shipping game with UE 5.8:
 
@@ -13,6 +13,15 @@ To rebuild the Shipping game with UE 5.8:
 ```
 
 For development, open `WiesbadenSurvivors2.uproject` in the UE 5.8 editor or build the `WiesbadenSurvivors2Editor` target. The package is produced from the Shipping build with `RunUAT BuildCookRun` (cook, stage, pak, archive). Do not package the Development editor build.
+
+After `BuildCookRun`, build and verify the split downloads:
+
+```text
+python Tools/package_windows_release.py
+python Tools/package_windows_release.py --verify
+```
+
+The script keeps the full staged folder, writes the runtime ZIP (21 payload files plus `SHA256SUMS.txt`), moves the PDB and SlateDebug fonts into `...-debug-symbols.zip` and six optional engine DLLs into `...-engine-extras.zip`, and writes the outer `.sha256` covering all three archives. Both optional archives use the same `Release-0.2.0-LevelUpProof/` root, so they can be extracted over the runtime folder without replacing its manifest.
 
 ## LAN co-op
 
@@ -148,7 +157,11 @@ All seven arenas were replayed this way; each report has `complete: true`, `full
 
 #### Reproducing the proof from the release package
 
-The current release artifact is the archived build `Dist/Release-0.2.0-LevelUpProof` (built from this source tree with `RunUAT BuildCookRun -clientconfig=Shipping -cook -stage -pak -archive`; `SHA256SUMS.txt` in that folder lists **every** delivered payload file (all 30, including the engine DLLs, manifests and the `.pdb`; only the manifest itself cannot list itself), so `sha256sum -c SHA256SUMS.txt` covers the whole package) and the matching archive `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (31 entries: the same 30 files and `SHA256SUMS.txt`, integrity tested). `Saved/StagedBuilds/Windows` and `Saved/Cooked/Windows` are build output, not evidence: `-stage` and `-cook` recreate them, so clearing them to free disk space is safe and the next `BuildCookRun` rebuilds the exact staged tree the archive is copied from. Start the *packaged* game, never the editor, from `Dist/Release-0.2.0-LevelUpProof/Windows`:
+The current release artifact is the staged build `Dist/Release-0.2.0-LevelUpProof` (built from this source tree with `RunUAT BuildCookRun -clientconfig=Shipping -cook -stage -pak -archive`). The staged folder still retains all 30 payload files and its full `SHA256SUMS.txt` (the manifest cannot list itself), so `sha256sum -c SHA256SUMS.txt` in that folder covers the complete build.
+
+The downloadable runtime archive is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (21 payload files plus its own `SHA256SUMS.txt`; 200.4 MiB instead of 286 MiB). It omits the 225 MB PDB, the two SlateDebug fonts, and six optional engine DLLs (D3D12 debug layer, DirectML/onnxruntime, NVIDIA Aftermath, msquic, dbghelp). Those ship in `...-debug-symbols.zip` and `...-engine-extras.zip`, each with its own manifest; `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256` covers all three downloads. `python Tools/package_windows_release.py --verify` checks the three payload manifests, every payload hash, and the outer hashes. The runtime ZIP was extracted and passed the packaged arena proof (20/20 waves, 11/11 checks); the same runtime file set also passed the LAN co-op proof (15/15).
+
+`Saved/StagedBuilds/Windows` and `Saved/Cooked/Windows` are build output, not evidence: `-stage` and `-cook` recreate them, so clearing them to free disk space is safe and the next `BuildCookRun` rebuilds the exact staged tree the archive is copied from. Start the *packaged* game, never the editor, from `Dist/Release-0.2.0-LevelUpProof/Windows`:
 
 ```text
 python Tools/run_packaged_proof.py --arena kurpark
