@@ -22,13 +22,37 @@ Usage:
 
     python Tools/package_windows_release.py
     python Tools/package_windows_release.py --verify
+    python Tools/package_windows_release.py --check-docs
+    python Tools/package_windows_release.py --check-reproducible
+
+Verification modes (they never modify the archives):
+
+* ``--verify`` checks the staged ``SHA256SUMS.txt`` against every staged
+  payload file (33 on the current build), then every archive's own manifest,
+  every payload hash and the outer ``.sha256``.
+* ``--check-docs`` compares the ``DIST_ARTIFACTS`` table (SHA-256 and byte size
+  of all three archives and the outer ``.sha256``) documented in README.md,
+  AGENTS.md and Docs/LAN_VALIDATION_RUNBOOK.md with the real ``Dist`` files,
+  and every inline ``Dist/<file> — <bytes> bytes, SHA-256 <hash>`` claim in
+  those documents (the README release run) against the same files.
+* ``--check-reproducible`` copies the staged release to another path, changes
+  every mtime and repacks it, then requires the same archive hashes as ``Dist``.
+
+For a tag-driven build whose staged folder and archives use the tag version:
+
+    python Tools/package_windows_release.py \
+        --release-dir Dist/Release-0.2.0 \
+        --release-name Release-0.2.0 \
+        --version 0.2.0
 """
 
 import argparse
 import hashlib
+import os
 import re
 import shutil
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -141,34 +165,44 @@ def archive_directories(files):
 
 
 def write_archive(path, release, files, manifest_name, manifest):
+    """Write one archive whose bytes depend only on payload names and content.
+
+    Reproducibility rules for every entry, including the payload that used to be
+    copied with ``ZipFile.write``:
+
+    * fixed timestamp (the ZIP epoch) instead of the source mtime,
+    * normalised Unix attributes (``0644`` files, ``0755`` directories) and
+      ``create_system`` 3, so neither the host OS nor the checkout mode leaks in,
+    * one explicit compression method and level per entry,
+    * fully sorted entry order (directories by depth then name, files by name).
+
+    Two runs over an unchanged staged build therefore produce byte-identical
+    archives, which keeps the documented SHA-256 values stable.
+    """
     prefix = RELEASE_NAME + "/"
-    # Fixed timestamps for the generated entries make repeated packaging of the
-    # same staged build byte-identical.  Payload entries keep their source mtime.
     stamp = (1980, 1, 1, 0, 0, 0)
+    ordered = sorted(files)
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         # Explicit directory entries keep Info-ZIP from mistaking
         # ``Windows/WiesbadenSurvivors2`` for the adjacent ``...Survivors2.exe``.
-        for directory in archive_directories(files):
+        for directory in archive_directories(ordered):
             name = prefix + directory + ("/" if directory else "")
             info = zipfile.ZipInfo(name, date_time=stamp)
+            info.create_system = 3
             info.external_attr = (0o40755 << 16) | 0x10
             info.compress_type = zipfile.ZIP_STORED
             archive.writestr(info, b"")
-        for name in files:
-            if name in RUNTIME_HELPERS:
-                # Tracked helpers are copied in on every package run.  Use a
-                # fixed ZIP timestamp so their checkout/copy mtime cannot make
-                # the archive non-reproducible.
-                info = zipfile.ZipInfo(prefix + name, date_time=stamp)
-                info.external_attr = 0o100644 << 16
-                info.compress_type = zipfile.ZIP_DEFLATED
-                archive.writestr(info, (release / name).read_bytes())
-            else:
-                archive.write(release / name, prefix + name)
+        for name in ordered:
+            info = zipfile.ZipInfo(prefix + name, date_time=stamp)
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, (release / name).read_bytes(), compresslevel=9)
         info = zipfile.ZipInfo(prefix + manifest_name, date_time=stamp)
+        info.create_system = 3
         info.external_attr = 0o100644 << 16
         info.compress_type = zipfile.ZIP_DEFLATED
-        archive.writestr(info, manifest)
+        archive.writestr(info, manifest, compresslevel=9)
 
 
 def read_manifest(archive, manifest_name):
@@ -289,45 +323,286 @@ def verify_outer_sha(path, archives):
         raise SystemExit("%s: missing archives %s" % (path.name, sorted(set(expected) - seen)))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE)
-    parser.add_argument("--dist-dir", type=Path, default=DEFAULT_DIST)
-    parser.add_argument("--verify", action="store_true", help="verify existing archives only")
-    args = parser.parse_args()
+def verify_staged_manifest(release):
+    """Require the staged manifest to cover every staged payload file exactly."""
+    release = Path(release)
+    path = release / RUNTIME_MANIFEST
+    if not path.is_file():
+        raise SystemExit("staged manifest missing: %s (run the packager without --verify)" % path)
+    entries = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        match = MANIFEST_LINE.match(line)
+        if not match:
+            raise SystemExit("%s: malformed manifest line: %r" % (path, line))
+        digest, name = match.groups()
+        if name in entries:
+            raise SystemExit("%s: duplicate manifest entry: %s" % (path, name))
+        entries[name] = digest.lower()
+    files = payload_files(release)
+    missing = sorted(set(files) - set(entries))
+    extra = sorted(set(entries) - set(files))
+    if missing or extra:
+        raise SystemExit(
+            "%s does not cover the staged payload: missing=%s extra=%s"
+            % (path, missing, extra))
+    for name, digest in entries.items():
+        if sha256_file(release / name) != digest:
+            raise SystemExit("%s: hash mismatch for %s" % (path, name))
+    return len(files)
 
-    release = args.release_dir.resolve()
-    dist = args.dist_dir.resolve()
+
+def dist_artifact_files(dist=None):
+    dist = Path(dist) if dist else DEFAULT_DIST
+    return list(archive_paths(dist)) + [dist / ("WiesbadenSurvivors2-%s.sha256" % VERSION)]
+
+
+DOC_ARTIFACT_BEGIN = "<!-- DIST_ARTIFACTS:BEGIN -->"
+DOC_ARTIFACT_END = "<!-- DIST_ARTIFACTS:END -->"
+DOCUMENTED_FILES = ("README.md", "AGENTS.md", "Docs/LAN_VALIDATION_RUNBOOK.md")
+
+
+def documented_artifacts(path):
+    """Parse the machine-checked DIST_ARTIFACTS block of one document."""
+    text = Path(path).read_text(encoding="utf-8")
+    if text.count(DOC_ARTIFACT_BEGIN) != 1 or text.count(DOC_ARTIFACT_END) != 1:
+        raise ValueError("%s: expected exactly one %s ... %s block"
+                         % (path, DOC_ARTIFACT_BEGIN, DOC_ARTIFACT_END))
+    block = text.split(DOC_ARTIFACT_BEGIN, 1)[1].split(DOC_ARTIFACT_END, 1)[0]
+    entries = {}
+    for raw in block.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("```"):
+            continue
+        line = line.strip("`")
+        match = re.match(r"^([0-9A-Fa-f]{64})\s+(\d+)\s+(\S+)$", line)
+        if not match:
+            raise ValueError("%s: malformed DIST_ARTIFACTS line: %r" % (path, line))
+        digest, size, name = match.groups()
+        if name in entries:
+            raise ValueError("%s: duplicate DIST_ARTIFACTS entry: %s" % (path, name))
+        entries[name] = (digest.lower(), int(size))
+    if not entries:
+        raise ValueError("%s: DIST_ARTIFACTS block is empty" % path)
+    return entries
+
+
+INLINE_CLAIM = re.compile(
+    r"`Dist/(?P<name>[^`/\s]+)`\s*[\u2014\u2013-]\s*(?P<size>\d{1,3}(?:,\d{3})*|\d+)"
+    r"\s+bytes,\s*SHA-?256\s*`(?P<digest>[0-9A-Fa-f]{64})`"
+)
+
+
+def documented_inline_claims(path):
+    """Parse ``Dist/<file> — <bytes> bytes, SHA-256 <hash>`` claims in one document.
+
+    The release-run section quotes artifact hashes outside the machine-checked
+    block; each such claim must name a real Dist file with the documented size
+    and hash.  The same artifact may be quoted twice with equal values, but two
+    different claims for one artifact are ambiguous and rejected.
+    """
+    entries = {}
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        for match in INLINE_CLAIM.finditer(line):
+            name = match.group("name")
+            claim = (match.group("digest").lower(), int(match.group("size").replace(",", "")))
+            if name in entries and entries[name] != claim:
+                raise ValueError("%s:%d: conflicting inline claims for %s" % (path, number, name))
+            entries[name] = claim
+    return entries
+
+
+def check_documented_artifacts(documents=None, dist=None):
+    """Every documented hash/size must match the real artifact; returns problems."""
+    dist = Path(dist) if dist else DEFAULT_DIST
+    documents = [Path(item) for item in (documents or [ROOT / name for name in DOCUMENTED_FILES])]
+    artifacts = dist_artifact_files(dist)
+    actual = {}
+    problems = []
+    for artifact in artifacts:
+        if not artifact.is_file():
+            problems.append("artifact missing in Dist: %s (package it first)" % artifact)
+            continue
+        actual[artifact.name] = (sha256_file(artifact), artifact.stat().st_size)
+    if problems:
+        return problems
+    for document in documents:
+        try:
+            entries = documented_artifacts(document)
+        except (OSError, ValueError) as error:
+            problems.append(str(error))
+            continue
+        missing = sorted(set(actual) - set(entries))
+        extra = sorted(set(entries) - set(actual))
+        if missing:
+            problems.append("%s: missing documented artifacts: %s"
+                            % (document, ", ".join(missing)))
+        if extra:
+            problems.append("%s: documents unknown artifacts: %s"
+                            % (document, ", ".join(extra)))
+        for name in sorted(set(actual) & set(entries)):
+            digest, size = entries[name]
+            real_digest, real_size = actual[name]
+            if digest != real_digest:
+                problems.append("%s: hash mismatch for %s: documented %s, actual %s"
+                                % (document, name, digest.upper(), real_digest.upper()))
+            if size != real_size:
+                problems.append("%s: byte size mismatch for %s: documented %d, actual %d"
+                                % (document, name, size, real_size))
+        try:
+            claims = documented_inline_claims(document)
+        except (OSError, ValueError) as error:
+            problems.append(str(error))
+            continue
+        for name in sorted(claims):
+            digest, size = claims[name]
+            if name not in entries:
+                problems.append("%s: inline claim for %s is not in the DIST_ARTIFACTS block"
+                                % (document, name))
+                continue
+            real_digest, real_size = actual[name]
+            if digest != real_digest:
+                problems.append("%s: inline hash mismatch for %s: documented %s, actual %s"
+                                % (document, name, digest.upper(), real_digest.upper()))
+            if size != real_size:
+                problems.append("%s: inline byte size mismatch for %s: documented %d, actual %d"
+                                % (document, name, size, real_size))
+    return problems
+
+
+def check_reproducible(release, dist):
+    """Repack a drifted copy at another path and require identical hashes."""
+    release = Path(release)
+    dist = Path(dist)
+    reference = dist_artifact_files(dist)
+    missing = [item.name for item in reference if not item.is_file()]
+    if missing:
+        raise SystemExit("package the release first; missing in Dist: %s" % ", ".join(missing))
+    with tempfile.TemporaryDirectory(prefix="ws2-repack-") as temp:
+        copy = Path(temp) / "copy" / RELEASE_NAME
+        shutil.copytree(release, copy)
+        drifted = 1234567890
+        for path in copy.rglob("*"):
+            if path.is_file():
+                os.utime(path, (drifted, drifted))
+        out = Path(temp) / "dist"
+        out.mkdir()
+        package_release(copy, out)
+        problems = []
+        for rebuilt in dist_artifact_files(out):
+            expected = dist / rebuilt.name
+            if not expected.is_file():
+                problems.append("reference artifact missing: %s" % expected)
+                continue
+            rebuilt_hash = sha256_file(rebuilt)
+            expected_hash = sha256_file(expected)
+            matched = True
+            if rebuilt_hash != expected_hash:
+                matched = False
+                problems.append("%s: repacked hash %s differs from Dist %s (source mtimes changed)"
+                                % (rebuilt.name, rebuilt_hash.upper(), expected_hash.upper()))
+            if rebuilt.stat().st_size != expected.stat().st_size:
+                matched = False
+                problems.append("%s: repacked size %d differs from Dist %d"
+                                % (rebuilt.name, rebuilt.stat().st_size, expected.stat().st_size))
+            if matched:
+                print("PASS  reproducible  %s" % rebuilt.name)
+        if problems:
+            for problem in problems:
+                print("REPRODUCIBLE_FAILED: %s" % problem, file=sys.stderr)
+            return 1
+    print("REPRODUCIBLE_OK source=%s (copy at another path, all mtimes changed)" % release)
+    return 0
+
+
+def package_release(release, dist):
+    """Write the staged manifest, the three deterministic archives and the outer sha."""
+    release = Path(release)
+    dist = Path(dist)
     if not (release / "Windows").is_dir():
         raise SystemExit("staged release not found: %s" % release)
-
     sync_runtime_helpers(release)
     # Keep the staged folder's own manifest complete as well, so a direct
     # ``sha256sum -c SHA256SUMS.txt`` there also covers the LAN helpers.
     with (release / RUNTIME_MANIFEST).open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(manifest_text(release, payload_files(release)))
     runtime, debug, extras = split_payload(release)
-    main_zip, debug_zip, engine_zip = archive_paths(dist)
-    archives = (main_zip, debug_zip, engine_zip)
+    archives = archive_paths(dist)
+    dist.mkdir(parents=True, exist_ok=True)
+    for archive, files, name in zip(
+            archives, (runtime, debug, extras),
+            (RUNTIME_MANIFEST, DEBUG_MANIFEST, ENGINE_MANIFEST)):
+        write_archive(archive, release, files, name, manifest_text(release, files))
+    outer = dist / ("WiesbadenSurvivors2-%s.sha256" % VERSION)
+    write_outer_sha(outer, archives)
+    return runtime, debug, extras, archives, outer
+
+
+def main():
+    global RELEASE_NAME, VERSION
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE)
+    parser.add_argument("--dist-dir", type=Path, default=DEFAULT_DIST)
+    parser.add_argument("--release-name", default=RELEASE_NAME,
+                        help="ZIP root folder (default: %(default)s)")
+    parser.add_argument("--version", default=VERSION,
+                        help="archive version suffix (default: %(default)s)")
+    parser.add_argument("--verify", action="store_true", help="verify existing archives only")
+    parser.add_argument("--check-docs", action="store_true",
+                        help="compare the documented DIST_ARTIFACTS hashes/sizes and inline "
+                             "Dist hash claims in README.md, AGENTS.md and "
+                             "Docs/LAN_VALIDATION_RUNBOOK.md with Dist")
+    parser.add_argument("--check-reproducible", action="store_true",
+                        help="repack a copy of the staged release at another path with changed "
+                             "mtimes and require the same archive hashes as Dist")
+    args = parser.parse_args()
+
+    RELEASE_NAME = args.release_name.strip()
+    VERSION = args.version.strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", RELEASE_NAME):
+        parser.error("--release-name must be a single safe path component")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", VERSION):
+        parser.error("--version must contain only letters, digits, dot, underscore or hyphen")
+
+    if args.check_docs:
+        problems = check_documented_artifacts()
+        if problems:
+            for problem in problems:
+                print("DOC_ARTIFACTS_FAILED: %s" % problem, file=sys.stderr)
+            return 1
+        claims = sum(len(documented_inline_claims(document))
+                     for document in (ROOT / name for name in DOCUMENTED_FILES))
+        print("PASS  docs  %d Dist artifacts match %s; %d inline claims match"
+              % (len(dist_artifact_files()), ", ".join(DOCUMENTED_FILES), claims))
+        print("DOC_ARTIFACTS_OK")
+        return 0
+
+    release = args.release_dir.resolve()
+    dist = args.dist_dir.resolve()
+    if not (release / "Windows").is_dir():
+        raise SystemExit("staged release not found: %s" % release)
+
     if args.verify:
+        staged = verify_staged_manifest(release)
+        runtime, debug, extras = split_payload(release)
+        archives = archive_paths(dist)
         results = [
-            verify_archive(main_zip, release, runtime, RUNTIME_MANIFEST),
-            verify_archive(debug_zip, release, debug, DEBUG_MANIFEST),
-            verify_archive(engine_zip, release, extras, ENGINE_MANIFEST),
+            verify_archive(archives[0], release, runtime, RUNTIME_MANIFEST),
+            verify_archive(archives[1], release, debug, DEBUG_MANIFEST),
+            verify_archive(archives[2], release, extras, ENGINE_MANIFEST),
         ]
         verify_outer_sha(dist / ("WiesbadenSurvivors2-%s.sha256" % VERSION), archives)
+        print("PASS  staged manifest  files=%d" % staged)
         for archive, (count, raw, packed) in zip(archives, results):
             print("PASS  %s  files=%d raw=%s zip=%s" % (archive.name, count, human(raw), human(packed)))
         print("PASS  %s" % (dist / ("WiesbadenSurvivors2-%s.sha256" % VERSION)).name)
         return 0
 
-    dist.mkdir(parents=True, exist_ok=True)
-    write_archive(main_zip, release, runtime, RUNTIME_MANIFEST, manifest_text(release, runtime))
-    write_archive(debug_zip, release, debug, DEBUG_MANIFEST, manifest_text(release, debug))
-    write_archive(engine_zip, release, extras, ENGINE_MANIFEST, manifest_text(release, extras))
-    outer = dist / ("WiesbadenSurvivors2-%s.sha256" % VERSION)
-    write_outer_sha(outer, archives)
+    if args.check_reproducible:
+        return check_reproducible(release, dist)
 
+    runtime, debug, extras, archives, outer = package_release(release, dist)
     for archive, files in zip(archives, (runtime, debug, extras)):
         print("WROTE %s  files=%d  zip=%s" % (archive.name, len(files), human(archive.stat().st_size)))
     print("WROTE %s" % outer.name)
@@ -335,6 +610,7 @@ def main():
           % (len(runtime), human(sum((release / name).stat().st_size for name in runtime)),
              len(debug), len(extras)))
     print("verify with: python Tools/package_windows_release.py --verify")
+    print("check docs: python Tools/package_windows_release.py --check-docs")
     return 0
 
 

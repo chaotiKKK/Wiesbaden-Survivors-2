@@ -1,0 +1,190 @@
+"""Run the documented Windows release builds with a bounded UBT-mutex retry.
+
+This is the local release path: the same targets, flags and archive directory
+that `.github/workflows/windows-release.yml` uses, executed one step at a time
+and protected against the global UnrealBuildTool mutex by `Tools/unreal_step.py`.
+
+Usage:
+
+    python Tools/release_build.py --version 0.2.0
+    python Tools/release_build.py --version 0.2.0 --step buildcookrun
+    python Tools/release_build.py --version 0.2.0 --budget-seconds 1800
+
+Steps: `shipping` (Build.bat), `editor` (Build.bat), `buildcookrun`
+(RunUAT.bat BuildCookRun into `Dist/Release-<version>`). Packaging stays with
+`python Tools/package_windows_release.py`.
+
+The cook step also places the Zen cache store: `Tools/ue_cache_plan.py` measures
+how much room the configured store volume really has (following a junction) and,
+only when it is too small, points this cook's store at a directory with room via
+`UE-ZenDataPath`. That is the supported override in `ZenServerInterface.cpp`, so
+no junction, config or registry value is touched and nothing has to be restored.
+`--zen-cache-dir` and `--min-free-gb` override the decision.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import os
+import re
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import ue_cache_plan  # noqa: E402
+import unreal_step  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+PROJECT = ROOT / "WiesbadenSurvivors2.uproject"
+BUILD_BAT = Path("Engine/Build/BatchFiles/Build.bat")
+RUN_UAT = Path("Engine/Build/BatchFiles/RunUAT.bat")
+EDITOR_CMD = Path("Engine/Binaries/Win64/UnrealEditor-Cmd.exe")
+VERSION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+STEPS = ("shipping", "editor", "buildcookrun")
+
+
+def find_ue_root(explicit: Optional[str] = None) -> Path:
+    """First candidate that contains Build.bat, RunUAT.bat and UnrealEditor-Cmd.exe."""
+    candidates: List[Path] = []
+    if explicit:
+        candidates.append(Path(explicit))
+    if os.environ.get("UE_ROOT"):
+        candidates.append(Path(os.environ["UE_ROOT"]))
+    program_files = os.environ.get("ProgramFiles")
+    if program_files:
+        candidates.append(Path(program_files) / "Epic Games" / "UE_5.8")
+    candidates.append(Path("C:/Program Files/Epic Games/UE_5.8"))
+
+    seen = set()
+    for candidate in candidates:
+        key = str(candidate).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if (candidate / BUILD_BAT).is_file() and (candidate / RUN_UAT).is_file() \
+                and (candidate / EDITOR_CMD).is_file():
+            return candidate.resolve()
+    raise SystemExit(
+        "Unreal Engine 5.8 was not found. Pass --ue-root or set UE_ROOT to the "
+        "engine root that contains Engine/Build/BatchFiles/Build.bat."
+    )
+
+
+def shipping_command(ue_root: Path, project: Path = PROJECT) -> List[str]:
+    return [str(Path(ue_root) / BUILD_BAT), "WiesbadenSurvivors2", "Win64", "Shipping",
+            "-Project=%s" % project, "-WaitMutex"]
+
+
+def editor_command(ue_root: Path, project: Path = PROJECT) -> List[str]:
+    return [str(Path(ue_root) / BUILD_BAT), "WiesbadenSurvivors2Editor", "Win64", "Development",
+            "-Project=%s" % project, "-WaitMutex"]
+
+
+def buildcookrun_command(ue_root: Path, archive_dir: Path, project: Path = PROJECT) -> List[str]:
+    return [str(Path(ue_root) / RUN_UAT), "BuildCookRun",
+            "-project=%s" % project,
+            "-noP4", "-platform=Win64",
+            "-clientconfig=Shipping", "-serverconfig=Shipping",
+            "-cook", "-build", "-stage", "-pak", "-archive",
+            "-archivedirectory=%s" % archive_dir,
+            "-unattended", "-utf8output"]
+
+
+def archive_dir_for(version: str, dist: Optional[Path] = None) -> Path:
+    return (Path(dist) if dist else ROOT / "Dist") / ("Release-%s" % version)
+
+
+def launcher_path(archive_dir: Path) -> Path:
+    return Path(archive_dir) / "Windows" / "WiesbadenSurvivors2.exe"
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Build the Windows release targets with a bounded UBT-mutex retry.")
+    parser.add_argument("--version", required=True,
+                        help="release version used for Dist/Release-<version>")
+    parser.add_argument("--step", choices=("all",) + STEPS, default="all")
+    parser.add_argument("--ue-root", default=None,
+                        help="engine root; defaults to UE_ROOT, then the Epic Games install")
+    parser.add_argument("--budget-seconds", type=float, default=900.0,
+                        help="total time to wait for the UBT mutex per step (default: %(default)s)")
+    parser.add_argument("--first-delay", type=float, default=30.0,
+                        help="first retry delay, doubled per attempt up to 120s (default: %(default)s)")
+    parser.add_argument("--max-delay", type=float, default=120.0,
+                        help="maximum retry delay (default: %(default)s)")
+    parser.add_argument("--dist", default=None, help="output root for the archive (default: Dist)")
+    parser.add_argument("--min-free-gb", type=float, default=ue_cache_plan.DEFAULT_MIN_FREE_BYTES / ue_cache_plan.GIB,
+                        help="free space the cook's Zen cache volume needs (default: %(default)s)")
+    parser.add_argument("--zen-cache-dir", default=None,
+                        help="use exactly this directory for the cook's Zen cache store")
+    args = parser.parse_args(argv)
+
+    if not VERSION_PATTERN.match(args.version) or ".." in args.version:
+        parser.error("--version must be a single safe path component (letters, digits, . _ -)")
+
+    ue_root = find_ue_root(args.ue_root)
+    archive_dir = archive_dir_for(args.version, Path(args.dist) if args.dist else None)
+    print("engine:  %s" % ue_root)
+    print("archive: %s" % archive_dir)
+
+    planned = STEPS if args.step == "all" else (args.step,)
+    if "buildcookrun" in planned and archive_dir.exists():
+        # BuildCookRun recreates the archive folder; a stale one would publish
+        # files from an older build.
+        import shutil
+        shutil.rmtree(archive_dir)
+        print("removed stale archive folder %s" % archive_dir)
+    archive_dir.parent.mkdir(parents=True, exist_ok=True)
+
+    cache_plan: Optional[ue_cache_plan.CachePlan] = None
+    if "buildcookrun" in planned:
+        try:
+            cache_plan = ue_cache_plan.plan(
+                ue_root, PROJECT,
+                min_free_bytes=int(args.min_free_gb * ue_cache_plan.GIB),
+                cache_dir=Path(args.zen_cache_dir) if args.zen_cache_dir else None)
+        except ue_cache_plan.CachePathError as exc:
+            print("FAIL  cache: %s" % exc)
+            return 1
+        for line in cache_plan.lines():
+            print(line)
+
+    results = []
+    for step in planned:
+        if step == "shipping":
+            command = shipping_command(ue_root)
+        elif step == "editor":
+            command = editor_command(ue_root)
+        else:
+            command = buildcookrun_command(ue_root, archive_dir)
+        log_path = ROOT / "Build" / ("release_%s.log" % step)
+        with ue_cache_plan.applied(cache_plan) as _cache:
+            result = unreal_step.run_step(
+                command, log_path,
+                budget_seconds=args.budget_seconds,
+                first_delay=args.first_delay,
+                max_delay=args.max_delay,
+            )
+        results.append((step, result))
+        print(unreal_step.format_result(step, result))
+        if not result.ok:
+            return 1
+
+    if "buildcookrun" in planned:
+        launcher = launcher_path(archive_dir)
+        if not launcher.is_file():
+            print("FAIL  archive: BuildCookRun reported success but %s is missing" % launcher)
+            return 1
+        print("PASS  archive  (%s)" % launcher)
+
+    waited = sum(result.waited_seconds for _step, result in results)
+    attempts = sum(result.attempts for _step, result in results)
+    print("RELEASE_BUILD_OK  steps=%d attempts=%d waited=%.0fs"
+          % (len(results), attempts, waited))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

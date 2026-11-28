@@ -1,0 +1,305 @@
+"""Tests for the UBT-mutex retry and the release build path.
+
+Collected by the repository's tooling suite: `Tools/test_lan_tools.py` imports
+`ReleaseFlowTests`, so `python -m unittest Tools.test_lan_tools` runs them.
+
+Covered here:
+
+* a clean step runs exactly once and never sleeps,
+* a "conflicting instance of Global\\UnrealBuildTool_Mutex" abort waits and is
+  retried, with a visible hint naming the mutex - not the SDK,
+* running out of budget fails hard with the mutex/foreign-build cause,
+* a genuine compile failure is never retried and keeps its own cause,
+* exit 0 is not trusted when the log carries a failure banner,
+* the release commands carry exactly the documented targets, flags and paths.
+"""
+import contextlib
+import io
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+ROOT = TOOLS.parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import release_build  # noqa: E402
+import unreal_step  # noqa: E402
+
+MUTEX_LOG = (
+    'Running: dotnet.exe "UnrealBuildTool.dll" -Target="WiesbadenSurvivors2Editor Win64 Development"\n'
+    "A conflicting instance of Global\\UnrealBuildTool_Mutex_096b8b11a8779fc55e9da244f4a8ecf6 is already running.\n"
+    "\n"
+    "Result: Failed (ConflictingInstance)\n"
+    "Total execution time: 0.37 seconds\n"
+    "UnrealBuildTool failed. See log for more details.\n"
+    "AutomationTool exiting with ExitCode=10 (Error_SDKNotFound)\n"
+    "BUILD FAILED\n"
+)
+
+SUCCESS_LOG = "Result: Succeeded\nTotal execution time: 2.38 seconds\n"
+UAT_SUCCESS_LOG = "********** BUILD COMMAND COMPLETED **********\nBUILD SUCCESSFUL\nAutomationTool exiting with ExitCode=0 (Success)\n"
+UAT_SINGLETON_LOG = (
+    "Unhandled exception: System.Exception: A conflicting instance of AutomationTool is "
+    "already running. Current location: C:\\Epic\\AutomationTool\\AutomationTool.dll\n"
+    "AutomationTool exiting with ExitCode=1 (Error_Unknown)\n"
+    "BUILD FAILED\n"
+)
+COMPILE_ERROR_LOG = (
+    "C:\\repo\\Source\\WS2Gameplay\\Board.cpp(42): error C2065: 'Foo': undeclared identifier\n"
+    "Result: Failed (OtherCompilationError)\n"
+    "BUILD FAILED\n"
+)
+
+
+class UnrealStepRetryTests(unittest.TestCase):
+    def run_with(self, outputs, **kwargs):
+        """Drive run_step with canned outputs and record attempts/sleeps/messages."""
+        remaining = list(outputs)
+        calls = []
+        sleeps = []
+        messages = []
+
+        def runner(command, log_path):
+            calls.append((list(command), Path(log_path)))
+            return remaining.pop(0)
+
+        result = unreal_step.run_step(
+            ["fake-build"], Path(tempfile.gettempdir()) / "ws2_unreal_step.log",
+            runner=runner, sleep=sleeps.append, echo=messages.append, **kwargs)
+        return result, calls, sleeps, messages
+
+    def test_clean_step_runs_once_and_never_waits(self):
+        result, calls, sleeps, messages = self.run_with([(0, SUCCESS_LOG)])
+        self.assertEqual(result.status, "passed")
+        self.assertEqual(result.attempts, 1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sleeps, [])
+        self.assertEqual(messages, [])
+        self.assertIn("PASS", unreal_step.format_result("shipping", result))
+
+    def test_mutex_conflict_waits_and_retries(self):
+        result, calls, sleeps, messages = self.run_with(
+            [(10, MUTEX_LOG), (0, UAT_SUCCESS_LOG)], budget_seconds=300.0)
+        self.assertEqual(result.status, "passed")
+        self.assertEqual(result.attempts, 2)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sleeps, [30.0])
+        self.assertEqual(result.waited_seconds, 30.0)
+        self.assertEqual(len(messages), 1)
+        self.assertIn("UnrealBuildTool mutex", messages[0])
+        self.assertIn("budget", messages[0])
+        # The hint must name the real cause instead of repeating AutomationTool's label.
+        self.assertNotIn("SDKNotFound", messages[0])
+
+    def test_automationtool_singleton_conflict_waits_and_retries(self):
+        """A foreign BuildCookRun holds the UAT singleton: wait, do not fail."""
+        result, calls, sleeps, messages = self.run_with(
+            [(1, UAT_SINGLETON_LOG), (0, UAT_SUCCESS_LOG)], budget_seconds=300.0)
+        self.assertEqual(result.status, "passed")
+        self.assertEqual(result.attempts, 2)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sleeps, [30.0])
+        self.assertEqual(len(messages), 1)
+        self.assertIn("AutomationTool singleton", messages[0])
+        self.assertNotIn("SDKNotFound", messages[0])
+        self.assertIn("AutomationTool", unreal_step.describe_failure(
+            unreal_step.StepResult("mutex-timeout", 2, 1, UAT_SINGLETON_LOG, 30.0)))
+
+    def test_uat_singleton_is_recognised_as_a_retryable_conflict(self):
+        self.assertTrue(unreal_step.is_uat_singleton_conflict(UAT_SINGLETON_LOG))
+        self.assertTrue(unreal_step.is_mutex_conflict(UAT_SINGLETON_LOG))
+        self.assertFalse(unreal_step.is_uat_singleton_conflict(MUTEX_LOG))
+        self.assertEqual(unreal_step.conflict_label(MUTEX_LOG), "UnrealBuildTool mutex")
+
+    def test_budget_exhaustion_fails_with_mutex_cause(self):
+        result, _calls, sleeps, _messages = self.run_with(
+            [(10, MUTEX_LOG)] * 8, budget_seconds=100.0, first_delay=40.0)
+        self.assertEqual(result.status, "mutex-timeout")
+        self.assertEqual(result.attempts, 2)  # 40s waited, 80s would exceed the budget
+        self.assertEqual(sleeps, [40.0])
+        cause = unreal_step.describe_failure(result)
+        self.assertIn("UnrealBuildTool mutex", cause)
+        self.assertIn("different Unreal project", cause)
+        self.assertIn("rerun", cause)
+        self.assertNotIn("SDKNotFound", cause)
+        verdict = unreal_step.format_result("buildcookrun", result)
+        self.assertIn("FAIL  buildcookrun", verdict)
+        self.assertIn("cause:", verdict)
+
+    def test_attempt_cap_stops_a_zero_delay_conflict_loop(self):
+        result, _calls, _sleeps, _messages = self.run_with(
+            [(10, MUTEX_LOG)] * 8, budget_seconds=1000.0, first_delay=0.0, max_attempts=3)
+        self.assertEqual(result.status, "mutex-timeout")
+        self.assertEqual(result.attempts, 3)
+
+    def test_compile_error_is_not_retried_and_keeps_its_cause(self):
+        result, calls, sleeps, messages = self.run_with([(6, COMPILE_ERROR_LOG)])
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.attempts, 1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sleeps, [])
+        self.assertEqual(messages, [])
+        cause = unreal_step.describe_failure(result)
+        self.assertIn("C2065", cause)
+        self.assertNotIn("UnrealBuildTool mutex", cause)
+
+    def test_exit_zero_with_failure_banner_is_not_success(self):
+        result, _calls, _sleeps, _messages = self.run_with([(0, "BUILD FAILED\n")])
+        self.assertNotEqual(result.status, "passed")
+
+    def test_exit_zero_without_a_success_marker_is_not_success(self):
+        result, _calls, _sleeps, _messages = self.run_with([(0, "Total execution time: 0.2 seconds\n")])
+        self.assertNotEqual(result.status, "passed")
+        self.assertIn("no success marker", unreal_step.describe_failure(result))
+
+    def test_success_marker_is_required_even_with_exit_zero(self):
+        for marker in ("BUILD SUCCESSFUL", "Result: Succeeded"):
+            result, _calls, _sleeps, _messages = self.run_with([(0, marker + "\n")])
+            self.assertEqual(result.status, "passed", marker)
+
+    def test_output_is_streamed_to_the_log_before_the_step_finishes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "stream.log"
+            script = (
+                "import time\n"
+                "print('first-line', flush=True)\n"
+                "time.sleep(1.5)\n"
+                "print('Result: Succeeded', flush=True)\n"
+            )
+            outcome = {}
+
+            def run():
+                with contextlib.redirect_stdout(io.StringIO()):
+                    outcome["result"] = unreal_step.run_command(
+                        [sys.executable, "-u", "-c", script], log)
+
+            worker = threading.Thread(target=run)
+            worker.start()
+            streamed = False
+            deadline = time.time() + 1.2
+            while time.time() < deadline:
+                if log.is_file() and "first-line" in log.read_text(encoding="utf-8"):
+                    streamed = True
+                    break
+                time.sleep(0.05)
+            worker.join(timeout=20)
+            self.assertTrue(streamed, "the step log was not written while the step was still running")
+            code, analysis = outcome["result"]
+            self.assertEqual(code, 0)
+            self.assertIn("result: succeeded", analysis.lower())
+            self.assertIn("first-line", log.read_text(encoding="utf-8"))
+
+    def test_long_output_keeps_a_complete_log_but_a_bounded_analysis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "long.log"
+            script = (
+                "for index in range(3000):\n"
+                "    print('noise line %d' % index, flush=True)\n"
+                "print('BUILD SUCCESSFUL', flush=True)\n"
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                code, analysis = unreal_step.run_command(
+                    [sys.executable, "-u", "-c", script], log)
+            self.assertEqual(code, 0)
+            self.assertLess(len(analysis), 20000, "the analysis buffer is not bounded")
+            self.assertIn("BUILD SUCCESSFUL", analysis)
+            # attempt header + 3000 lines + marker
+            self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 3002)
+
+    def test_batch_steps_are_launched_through_cmd(self):
+        self.assertEqual(unreal_step.build_argv(["C:/UE/Build.bat", "Target"]),
+                         ["cmd", "/c", "C:/UE/Build.bat", "Target"])
+        self.assertEqual(unreal_step.build_argv(["C:/UE/RunUAT.CMD"]),
+                         ["cmd", "/c", "C:/UE/RunUAT.CMD"])
+        self.assertEqual(unreal_step.build_argv(["C:/Python/python.exe", "-c", "pass"]),
+                         ["C:/Python/python.exe", "-c", "pass"])
+
+    def test_mutex_detection_ignores_unrelated_text(self):
+        self.assertTrue(unreal_step.is_mutex_conflict(MUTEX_LOG))
+        self.assertTrue(unreal_step.is_mutex_conflict("Result: Failed (ConflictingInstance)"))
+        self.assertFalse(unreal_step.is_mutex_conflict(COMPILE_ERROR_LOG))
+        self.assertFalse(unreal_step.is_mutex_conflict(SUCCESS_LOG))
+
+    def test_real_subprocess_retry_writes_both_attempts_to_the_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "attempts"
+            script = (
+                "import pathlib, sys\n"
+                "state = pathlib.Path(sys.argv[1])\n"
+                "seen = int(state.read_text()) if state.exists() else 0\n"
+                "state.write_text(str(seen + 1))\n"
+                "if seen == 0:\n"
+                "    print('A conflicting instance of Global\\\\UnrealBuildTool_Mutex_x is already running.')\n"
+                "    print('Result: Failed (ConflictingInstance)')\n"
+                "    print('AutomationTool exiting with ExitCode=10 (Error_SDKNotFound)')\n"
+                "    sys.exit(10)\n"
+                "print('BUILD SUCCESSFUL')\n"
+            )
+            log = Path(tmp) / "step.log"
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = unreal_step.run_step(
+                    [sys.executable, "-c", script, str(state)], log,
+                    budget_seconds=30.0, first_delay=0.01, max_delay=0.01,
+                    echo=lambda _message: None)
+            self.assertEqual(result.status, "passed")
+            self.assertEqual(result.attempts, 2)
+            self.assertEqual(state.read_text(), "2")
+            self.assertIn("conflicting instance", log.read_text(encoding="utf-8"))
+
+
+class ReleaseBuildCommandTests(unittest.TestCase):
+    def test_shipping_command_matches_the_documented_target(self):
+        command = release_build.shipping_command(Path("C:/UE_5.8"))
+        self.assertEqual(command[1:4], ["WiesbadenSurvivors2", "Win64", "Shipping"])
+        self.assertTrue(Path(command[0]).as_posix().endswith("Engine/Build/BatchFiles/Build.bat"))
+        self.assertIn("-WaitMutex", command)
+        self.assertTrue(any(item.startswith("-Project=") and item.endswith("WiesbadenSurvivors2.uproject")
+                            for item in command))
+
+    def test_editor_command_matches_the_documented_target(self):
+        command = release_build.editor_command(Path("C:/UE_5.8"))
+        self.assertEqual(command[1:4], ["WiesbadenSurvivors2Editor", "Win64", "Development"])
+        self.assertIn("-WaitMutex", command)
+
+    def test_buildcookrun_command_matches_the_workflow_flags(self):
+        archive = Path("C:/repo/Dist/Release-1.2.3")
+        command = release_build.buildcookrun_command(Path("C:/UE_5.8"), archive)
+        self.assertEqual(command[1], "BuildCookRun")
+        for flag in ("-noP4", "-platform=Win64", "-clientconfig=Shipping",
+                     "-serverconfig=Shipping", "-cook", "-build", "-stage", "-pak",
+                     "-archive", "-unattended", "-utf8output"):
+            self.assertIn(flag, command)
+        self.assertIn("-archivedirectory=%s" % archive, command)
+        self.assertTrue(any(item.startswith("-project=") and item.endswith("WiesbadenSurvivors2.uproject")
+                            for item in command))
+
+    def test_archive_dir_and_launcher_follow_the_version(self):
+        archive = release_build.archive_dir_for("1.2.3", Path("C:/repo/Dist"))
+        self.assertEqual(archive, Path("C:/repo/Dist") / "Release-1.2.3")
+        self.assertEqual(release_build.launcher_path(archive),
+                         archive / "Windows" / "WiesbadenSurvivors2.exe")
+
+    def test_cli_help_documents_steps_and_budget(self):
+        completed = subprocess.run(
+            [sys.executable, str(TOOLS / "release_build.py"), "--help"],
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        for needle in ("--version", "--step", "--budget-seconds", "--ue-root"):
+            self.assertIn(needle, completed.stdout)
+
+    def test_cli_rejects_an_unsafe_version(self):
+        completed = subprocess.run(
+            [sys.executable, str(TOOLS / "release_build.py"), "--version", "../escape"],
+            capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("--version", completed.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

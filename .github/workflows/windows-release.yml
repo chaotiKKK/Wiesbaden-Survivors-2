@@ -1,0 +1,248 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish Windows release
+    # UE 5.8 is not available on GitHub-hosted runners. Register a Windows
+    # runner with these labels and either set the repository variable UE_ROOT
+    # or install the engine in the default Epic Games location.
+    runs-on: [self-hosted, windows, x64, unreal-5.8]
+    timeout-minutes: 240
+    defaults:
+      run:
+        # Windows PowerShell 5.1 is present on a stock self-hosted Windows
+        # runner; PowerShell 7 is not guaranteed there.
+        shell: powershell
+    env:
+      UE_ROOT: ${{ vars.UE_ROOT }}
+
+    steps:
+      - name: Check out the tagged revision
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag and locate Unreal Engine
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_REF_TYPE -ne "tag") {
+            throw "This workflow must run for a tag, got ref type '$env:GITHUB_REF_TYPE'."
+          }
+          if ($tag -notmatch '^v?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$') {
+            throw "Tag '$tag' is not a release version. Use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-SUFFIX."
+          }
+          $version = $Matches[1]
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "VERSION=$version`n", $utf8)
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "RELEASE_NAME=Release-$version`n", $utf8)
+
+          $candidates = @()
+          if ($env:UE_ROOT) { $candidates += $env:UE_ROOT }
+          if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles "Epic Games\UE_5.8") }
+          $candidates += "C:\Program Files\Epic Games\UE_5.8"
+
+          $ue = $null
+          foreach ($candidate in ($candidates | Select-Object -Unique)) {
+            if (-not $candidate) { continue }
+            $build = Join-Path $candidate "Engine\Build\BatchFiles\Build.bat"
+            $uat = Join-Path $candidate "Engine\Build\BatchFiles\RunUAT.bat"
+            $editor = Join-Path $candidate "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+            if ((Test-Path -LiteralPath $build) -and (Test-Path -LiteralPath $uat) -and (Test-Path -LiteralPath $editor)) {
+              $ue = (Resolve-Path -LiteralPath $candidate).Path
+              break
+            }
+          }
+          if (-not $ue) {
+            throw "Unreal Engine 5.8 was not found. Set the UE_ROOT repository variable to the engine root containing Engine\Build\BatchFiles\Build.bat."
+          }
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "UE_ROOT=$ue`n", $utf8)
+          Write-Host "Building version $version with $ue"
+
+      - name: Check Python
+        run: |
+          $ErrorActionPreference = "Stop"
+          & python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Python 3.9 or newer must be available as 'python' on the runner."
+          }
+          & python --version
+
+      - name: Build Shipping target
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Path (Join-Path $env:GITHUB_WORKSPACE "Build") -Force | Out-Null
+          $log = Join-Path $env:GITHUB_WORKSPACE "Build\ci_shipping.log"
+          # Tools/release_build.py is the single release entry point (the same one
+          # used locally): it issues the Build.bat command and retries a UBT mutex
+          # conflict with a bounded wait instead of dying with AutomationTool's
+          # misleading ExitCode=10 (Error_SDKNotFound).
+          & python Tools/release_build.py --version $env:VERSION --step shipping 2>&1 |
+            Tee-Object -FilePath $log | Out-Host
+          if ($LASTEXITCODE -ne 0) {
+            throw "Shipping build failed with exit code $LASTEXITCODE (see $log)."
+          }
+          if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_BUILD_OK" -Quiet)) {
+            throw "release_build.py did not report RELEASE_BUILD_OK for the Shipping target (see $log)."
+          }
+
+      - name: Build Editor target for asset verification
+        run: |
+          $ErrorActionPreference = "Stop"
+          # verify_assets.py is an Unreal Python script, so the Editor target
+          # must exist even when only the Shipping package is published.
+          $log = Join-Path $env:GITHUB_WORKSPACE "Build\ci_editor.log"
+          & python Tools/release_build.py --version $env:VERSION --step editor 2>&1 |
+            Tee-Object -FilePath $log | Out-Host
+          if ($LASTEXITCODE -ne 0) {
+            throw "Editor build failed with exit code $LASTEXITCODE (see $log)."
+          }
+          if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_BUILD_OK" -Quiet)) {
+            throw "release_build.py did not report RELEASE_BUILD_OK for the Editor target (see $log)."
+          }
+
+      - name: Verify imported assets
+        run: |
+          $ErrorActionPreference = "Stop"
+          $report = Join-Path $env:GITHUB_WORKSPACE "Saved\WS2\asset_report.json"
+          Remove-Item -LiteralPath $report -Force -ErrorAction SilentlyContinue
+          & "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
+            "$env:GITHUB_WORKSPACE\WiesbadenSurvivors2.uproject" `
+            -run=pythonscript `
+            "-script=$env:GITHUB_WORKSPACE\Tools\verify_assets.py" `
+            -unattended -nopriv -nosplash -NullRHI `
+            "-abslog=$env:GITHUB_WORKSPACE\Build\ci_verify_assets.log" 2>&1 |
+            Tee-Object -FilePath (Join-Path $env:GITHUB_WORKSPACE "Build\ci_verify_assets_console.log")
+          if ($LASTEXITCODE -ne 0) {
+            throw "verify_assets.py failed with exit code $LASTEXITCODE."
+          }
+          if (-not (Test-Path -LiteralPath $report)) {
+            throw "verify_assets.py did not write $report."
+          }
+          $data = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if (-not $data.material.exists) {
+            throw "Asset verification failed: /Game/Art/M_WS2Color is missing."
+          }
+          $meshCount = @($data.meshes).Count
+          if ($meshCount -eq 0) {
+            throw "Asset verification failed: no StaticMesh assets were found under /Game/Art."
+          }
+          Write-Host "Asset verification passed: material exists, $meshCount static meshes."
+
+      - name: Cook, stage, and archive the Shipping build
+        run: |
+          $ErrorActionPreference = "Stop"
+          $archiveDir = Join-Path $env:GITHUB_WORKSPACE "Dist\Release-$env:VERSION"
+          Remove-Item -LiteralPath $archiveDir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path (Join-Path $env:GITHUB_WORKSPACE "Dist") -Force | Out-Null
+          $log = Join-Path $env:GITHUB_WORKSPACE "Build\ci_buildcookrun.log"
+          & python Tools/release_build.py --version $env:VERSION --step buildcookrun --dist (Join-Path $env:GITHUB_WORKSPACE "Dist") 2>&1 |
+            Tee-Object -FilePath $log | Out-Host
+          if ($LASTEXITCODE -ne 0) {
+            throw "BuildCookRun failed with exit code $LASTEXITCODE (see $log)."
+          }
+          if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_BUILD_OK" -Quiet)) {
+            throw "release_build.py did not report RELEASE_BUILD_OK for BuildCookRun (see $log)."
+          }
+          $launcher = Join-Path $archiveDir "Windows\WiesbadenSurvivors2.exe"
+          if (-not (Test-Path -LiteralPath $launcher)) {
+            throw "BuildCookRun did not produce $launcher."
+          }
+
+      - name: Package split archives and checksums
+        run: |
+          $ErrorActionPreference = "Stop"
+          $archiveDir = Join-Path $env:GITHUB_WORKSPACE "Dist\Release-$env:VERSION"
+          & python Tools/package_windows_release.py `
+            --release-dir "$archiveDir" `
+            --release-name "Release-$env:VERSION" `
+            --version $env:VERSION
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release packaging failed with exit code $LASTEXITCODE."
+          }
+          & python Tools/package_windows_release.py `
+            --release-dir "$archiveDir" `
+            --release-name "Release-$env:VERSION" `
+            --version $env:VERSION `
+            --verify
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release archive verification failed with exit code $LASTEXITCODE."
+          }
+
+          $dist = Join-Path $env:GITHUB_WORKSPACE "Dist"
+          $runtimeZip = Join-Path $dist "WiesbadenSurvivors2-$env:VERSION.zip"
+          if (-not (Test-Path -LiteralPath $runtimeZip)) {
+            throw "Runtime ZIP is missing: $runtimeZip"
+          }
+
+          # The package script writes the combined .sha256 sidecar; this
+          # additional sidecar is the conventional checksum for the main ZIP
+          # asset itself.
+          $runtimeHash = (Get-FileHash -LiteralPath $runtimeZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText(
+            "${runtimeZip}.sha256",
+            "$runtimeHash *$([IO.Path]::GetFileName($runtimeZip))`n",
+            [Text.Encoding]::ASCII)
+
+          $archiveNames = @(
+            "WiesbadenSurvivors2-$env:VERSION.zip",
+            "WiesbadenSurvivors2-$env:VERSION-debug-symbols.zip",
+            "WiesbadenSurvivors2-$env:VERSION-engine-extras.zip"
+          )
+          $sums = foreach ($name in $archiveNames) {
+            $path = Join-Path $dist $name
+            if (-not (Test-Path -LiteralPath $path)) { throw "Release asset is missing: $path" }
+            "$((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()) *$name"
+          }
+          [IO.File]::WriteAllText(
+            (Join-Path $dist "SHA256SUMS"),
+            (($sums -join "`n") + "`n"),
+            [Text.Encoding]::ASCII)
+
+          Get-Content -LiteralPath (Join-Path $dist "SHA256SUMS")
+          Get-Content -LiteralPath "${runtimeZip}.sha256"
+
+      - name: Upload release artifacts and logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-${{ env.VERSION || github.ref_name }}
+          path: |
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip.sha256
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-debug-symbols.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-engine-extras.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.sha256
+            Dist/SHA256SUMS
+            Build/ci_*.log
+          if-no-files-found: ignore
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Wiesbaden Survivors 2 ${{ env.VERSION }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: |
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip.sha256
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-debug-symbols.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-engine-extras.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.sha256
+            Dist/SHA256SUMS
