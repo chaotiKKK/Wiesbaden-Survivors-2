@@ -73,6 +73,9 @@ private:
 	void HostLan(const FString& HeroId, const FString& ArenaId);
 	void JoinLan(const FString& Address, const FString& HeroId);
 	void StartLanDiscovery(bool bAutoJoin);
+	void UpdateHostLoss();
+	bool HasLiveServerLink() const;
+	void BeginLanReconnect(int32 Wave, int32 Players);
 	void UpdateNetVerify(float DeltaSeconds);
 	void UpdatePauseVerify();
 	void SendVerifyKey(const FKey& Key, bool bPressed);
@@ -108,6 +111,10 @@ private:
 	int32 NetVerifyLastProjectiles = -1;
 	int32 NetVerifyLastPlayers = -1;
 	int32 NetVerifyPeakPlayers = 0;
+	bool bNetVerifyRequirePeer = false;
+	bool bNetVerifyJoinTimedOut = false;
+	double NetVerifyWallStart = 0.0;
+	float NetVerifyJoinTimeout = 0.f;
 	float NetVerifyWindow = 10.5f;
 	float NetVerifyStateTimer = 0.f;
 	TArray<int32> NetVerifyLastLevels;

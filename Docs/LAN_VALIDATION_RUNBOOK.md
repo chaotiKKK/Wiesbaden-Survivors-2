@@ -14,6 +14,34 @@ commands, merge verdict, manual gameplay checks, and resilience scenarios.
 - The host machine's IPv4 address from `ipconfig` (example: `192.168.1.100`).
 - UDP/TCP port 7777 free on the host, plus UDP port 7779 for LAN discovery.
 - UDP port 7778 free on the host when running the resilience harness's proxy.
+- Verify the extracted runtime ZIP before playing or testing:
+  `sha256sum -c SHA256SUMS.txt` inside the extracted folder must print one
+  `OK` per runtime payload file (24 on the current build, including
+  `LAN_README.txt`, `LAN_Setup.ps1`, `LAN_Play.ps1` and
+  `Windows/WiesbadenSurvivors2.exe`). The staged folder's own manifest lists
+  all 33 staged files (24 runtime + 3 debug + 6 engine extras), which is why
+  the two counts differ. The package is produced by
+  `python Tools/package_windows_release.py` after
+  `python Tools/release_build.py --version 0.2.0-LevelUpProof --step buildcookrun`.
+  `python Tools/package_windows_release.py --verify` checks the staged manifest,
+  all archive manifests and the outer `.sha256`. Packaging is deterministic, so
+  repackaging the same staged build reproduces the documented hashes;
+  `--check-reproducible` proves that from a copy at another path with changed
+  mtimes.
+
+Machine-checked artifact identity (`--check-docs`, also run by
+`Tools/check_release_workflow.py`; a mismatch fails the check). The same mode
+verifies inline `Dist/<file> — <bytes> bytes, SHA-256 <hash>` claims such as the
+README release-run list against the real files:
+
+<!-- DIST_ARTIFACTS:BEGIN -->
+```text
+B005F9ED38FCA1AF627720F073D017B98C2820B7E1CCAC023117148B26D20B73  210144923  WiesbadenSurvivors2-0.2.0-LevelUpProof.zip
+A878C94E97494DF30D2DA51B2AD8A4A2BC1818682B36E0EF9B4CD24940B6EB4C   62987813  WiesbadenSurvivors2-0.2.0-LevelUpProof-debug-symbols.zip
+417D36D7FAE2567E000C6D9432E94858DA02E7529322C7FFE4ACB8195BBC1063   21818369  WiesbadenSurvivors2-0.2.0-LevelUpProof-engine-extras.zip
+168DB4FD6D279D797732CC22DD6E2065503EF35D56640F0C26B5B26B88DBBCC3        355  WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256
+```
+<!-- DIST_ARTIFACTS:END -->
 
 ## 1. First run and firewall setup (host machine)
 
@@ -121,6 +149,11 @@ Replace `192.168.1.100` with the host's actual LAN IPv4 address.  The command
 must bind the real LAN interface; `127.0.0.1` is rejected.  Expected trace
 lines: `LAN HOST bind=192.168.1.100:7777 local=192.168.1.100:7777` and
 `LAN ADVERTISE ip=192.168.1.100 gamePort=7777 discoveryPort=7779 ... started=1`.
+A role that sees no peer within `--join-timeout` (default: the window) writes
+`NETVERIFY HOST TIMEOUT reason=no_peer waited=... timeout=... players=1` plus
+`NETVERIFY HOST RESULT FAIL reason=no_peer ...`, quits on its own, and the
+runner exits 3 instead of hanging. A successful role writes
+`NETVERIFY HOST RESULT PASS reason=peer_joined players=2 ...`.
 
 ## 3. Client machine
 
@@ -164,9 +197,129 @@ A PASS requires all of these:
 - host listener, client peer, and client link all name the same `<ip>:7777`
 - the endpoint is not loopback
 - both sides saw two players
+- each side report carries its own `NETVERIFY <ROLE> RESULT PASS ... players=2`
+  marker (part of the side report's `PASS`)
 - wave progress agrees within one wave
 - level progress agrees within two upgrades
 - both processes exited 0
+
+## 4a. Full-session proof on one machine (late join, soak, disconnect, reconnect)
+
+`python Tools/lan_session_proof.py` drives one packaged host and two successive
+clients as separate OS processes over the real LAN socket path:
+
+1. host starts alone and runs the arena;
+2. after 12 s a client discovers the host on UDP 7779 and joins;
+3. 100 s of two-player play are sampled: every host/client `STATE` pair must
+   name the same wave, and enemy counts and kills have to change;
+4. the client is killed abruptly (`taskkill /F`); the host must log the logout,
+   keep simulating and keep its wave;
+5. a second client discovers the host again, rejoins the running wave (its first
+   replicated `STATE` must be at least the wave at the disconnect) and finishes
+   its own window before the host quits.
+
+`LAN SESSION PASS` requires all 17 checks, both roles' `RESULT PASS` markers,
+exit 0/0 and no process or UDP 7777/7779 listener left behind. Report:
+`Saved/WS2/lan_session_reconnect.json`, traces `Build/lan_session_*.log`.
+The same scenario runs in the suite (`python -m unittest Tools.test_lan_session
+-v`) and skips with the packaging hint when the release is missing.
+
+Host restart: a running client must survive a host restart. Kill the host
+mid-run, wait for `NETVERIFY CLIENT DISCONNECTED reason=host_left`, start a new
+host on the same address: the same client process (same PID) discovers it again
+and rejoins; the new controller logs `NETVERIFY CLIENT RECONNECTED waited=<s>`
+and continues wave-synchronized. `python Tools/lan_session_proof.py
+--host-restart` automates exactly that (20 s of play, host killed, 6 s pause,
+second host, 90 s client window against a 110 s host window) and requires 15+
+synchronized post-reconnect `STATE` pairs, wave progress, both `RESULT PASS`
+markers, exit 0/0 and no leftover process or listener
+(`Saved/WS2/lan_host_restart.json`).
+
+Host address change: the reconnect must not depend on the old host address. The
+running client keeps broadcasting UDP 7779 and joins whatever host answers, so a
+restarted host on a different LAN IPv4 is found by discovery alone. The proof
+provisions the second IPv4 itself, no manual preparation: it snapshots the
+adapter (address, prefix, gateway, DHCP state, DNS), pins the current address,
+adds a real alias with `netsh interface ipv4 add address` (admin), and waits
+until the address is assigned and bindable. In a `finally` path it restores the
+snapshot (DHCP, gateway, DNS) and verifies the alias is gone; an `atexit` hook
+plus the lease file `Saved/WS2/lan_alias_lease.json` restore after a timeout or
+crash on the next start. Run it from a normal shell: it relaunches itself once
+through Windows `runas` (one consent), streams the child output and returns its
+exit code; the child is admin and does not relaunch. If Windows refuses the
+elevation, nothing is touched and it prints `Windows could not start the
+elevated run (1223: Der Vorgang wurde durch den Benutzer abgebrochen.). No
+elevated process was started, no address was added and the network
+configuration is unchanged.` with exit 1 (`--prove-elevation-error` provokes
+that real ShellExecute error). The address change is never skipped.
+`python Tools/lan_session_proof.py --host-address-change` starts host 1 on the
+primary address, kills it mid-run and starts host 2 with `-multihome=<second
+address>`;
+the client (same PID) logs `NETVERIFY CLIENT DISCONNECTED`, then
+`LAN DISCOVER selected=<second address>:7777`, `NETVERIFY CLIENT RECONNECTED` and
+`NETVERIFY CLIENT LINK remote=<second address>:7777`, and the run continues
+wave-synchronized. Requirements: 15+ post-reconnect `STATE` pairs, wave progress,
+both `RESULT PASS`, exit 0/0, no leftover process or listener
+(`Saved/WS2/lan_host_address_change.json`). `--new-ip` is only for an address
+that is already assigned; the default run provisions its own.
+
+Window-pinned aborts: `python Tools/lan_session_proof.py --prove-phases`
+(self-elevating, one consent) pauses the elevated child inside each provisioning
+window with `--phase-pause pre-alias|post-alias|post-lease|game-start`; the child
+writes a marker (PID, timestamp, addresses, lease files, listeners, instances)
+and holds, so the parent either hard-kills it (`taskkill /F`, mode `kill`) or
+lets its own `--elevation-timeout=30` terminate the tree (mode `timeout`) exactly
+in that window. `--prove-phase <name> --prove-mode kill|timeout` repeats one
+window. The parent prints `[ws2] elevated run failed (exit code 1)` or `FAIL:
+the elevated run did not finish within 30 s and was terminated; ...` and exits
+non-zero. Immediately afterwards a normal address-change run must recover the
+leftover and pass: `post-alias` leaves an address without a lease, which
+`cleanup_stale_alias(primary)` resets to DHCP as an orphan (the two-address state
+is never guessed to be a primary/alias pair); `post-lease` and `game-start`
+leave a lease that is restored, and leases are written atomically (temp file plus
+rename), so no truncated lease exists. Evidence per window in
+`Build/phase_<phase>.json`, aggregate `Build/phase_proofs.json`, timestamped
+copies in `Build/phase_history/`; each entry carries PID, phase/kill time, parent
+exit code and message, and before/after network, lease, listener and process
+state. The parent itself performs that cleanup after every abort and verifies it
+before it exits non-zero (games killed, alias/lease/temp removed, DHCP plus
+gateway/DNS back); the killed child's `finally` never runs, so the parent owns
+this role. A repeat needs no manual steps: `--prove-phases`, then
+`--prove-phase <name> --prove-mode kill|timeout` (repeat windows), then
+`--host-address-change`, then `--prove-abort`; every immediate post-abort state
+is clean, so the following run is neither blocked nor falsified. For the
+cumulative check, `--abort-only` runs a window abort without a follow-up run, so
+two aborts can be stacked before one normal run; `Build/run_two_chains.sh` runs
+two such complete chains unattended and logs every step's exit code in
+`Build/chain_runs.log`.
+
+Kill/timeout safety: `python Tools/lan_session_proof.py --prove-abort`
+(self-elevating, one consent) starts the real parent->elevated-child chain,
+force-kills the child with `taskkill /F` right after it provisioned
+`192.168.1.150` (the parent CLI detects it, prints `[ws2] elevated run failed
+(exit code 1)` and exits non-zero), then repeats with `--elevation-timeout=3`,
+where the parent kills the whole child tree and exits 1 with `FAIL: the elevated
+run did not finish within 3 s and was terminated; the next start restores a
+leftover alias lease`. After each abort the stale lease is restored
+(`LAN ALIAS removed stale address 192.168.1.150 and restored WLAN`), a normal
+address-change proof starts immediately and must pass, and the final state must
+be DHCP `192.168.1.100` with gateway/DNS `192.168.1.1`, no alias, no lease, no
+7777/7779 listener and no process. Evidence (PIDs, kill time, both exit codes
+and messages, before/after states): `Build/abort_proof.json`.
+
+Final host loss: `python Tools/lan_session_proof.py --host-loss` quits the host
+and passes `-ws2reconnectwindow=12`, so the client searches for 12 s, then logs
+`LAN HOST LOST reason=host_left`, `NETVERIFY CLIENT DISCONNECTED
+reason=host_left`, `NETVERIFY CLIENT RECONNECT FAILED reason=host_not_found` and
+`RESULT FAIL reason=host_left` and exits 0
+(`Saved/WS2/lan_host_loss.json`). The default search window is 90 s
+(`-ws2reconnectwindow=<s>`, 0–300; 0 fails fast). A client whose connection has
+not delivered a packet for 12 s is treated as disconnected, so frozen replicated
+state can never produce a PASS.
+
+Discovery waits 20 s (`-ws2discoverwindow=<s>`, 3–120) and broadcasts every
+0.5 s; a miss writes `LAN DISCOVER timeout waited=<s>` plus a lobby message
+instead of failing silently.
 
 ## 5. Manual gameplay acceptance
 

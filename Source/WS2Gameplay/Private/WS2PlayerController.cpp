@@ -51,6 +51,17 @@ namespace
 	FString GPendingJoinHero;
 	bool GTestLinkStarted = false;
 	bool GTestPauseStarted = false;
+	// A client that loses its LAN host is returned to the default map as a
+	// standalone world by the engine. Remember the networked session so that
+	// world can leave with a clear marker (proof mode) or tell the player
+	// instead of silently turning the co-op session into a solo run.
+	double GLastNetClientAt = 0.0;
+	// While a restarted host is being looked for, the client keeps scanning via
+	// UDP 7779 instead of quitting. The deadline and the scan counter make the
+	// retry bounded and observable in the trace.
+	double GReconnectDeadline = 0.0;
+	double GReconnectStartedAt = 0.0;
+	int32 GReconnectScans = 0;
 
 	class FWS2PackageTrace : public FOutputDevice
 	{
@@ -249,6 +260,10 @@ namespace
 				return false;
 			}
 			Socket->SetBroadcast(true);
+			BroadcastAddress = SocketSubsystem->CreateInternetAddr();
+			BroadcastAddress->SetIp(0xFFFFFFFF);
+			BroadcastAddress->SetPort(LanDiscoveryPort);
+			NextAnnounce = 0.0;
 			return true;
 		}
 
@@ -268,9 +283,30 @@ namespace
 
 		void Tick()
 		{
+			const double Now = FPlatformTime::Seconds();
 			if (!Socket)
 			{
+				// A restarted host can race the old process' 7779 socket. Keep
+				// retrying instead of hiding behind a beacon that never answers.
+				if (Now >= NextStartAttempt)
+				{
+					NextStartAttempt = Now + 1.0;
+					if (Start())
+					{
+						WS2PackageTrace::Write(FString::Printf(
+							TEXT("LAN ADVERTISE ip=%s gamePort=%d discoveryPort=%d arena=%s started=1 retry=1"),
+							*HostIp, GamePort, LanDiscoveryPort, *Arena));
+					}
+				}
 				return;
+			}
+			// Announce even without a discovery request. A scanner whose own
+			// broadcast never reaches this host (or whose reply is dropped on
+			// Wi-Fi) still learns the restarted host's new address.
+			if (Now >= NextAnnounce)
+			{
+				NextAnnounce = Now + 2.0;
+				Announce();
 			}
 			ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 			if (!SocketSubsystem)
@@ -295,7 +331,7 @@ namespace
 					continue;
 				}
 
-				const FString Reply = FString::Printf(TEXT("%s %s %d %s"), LanDiscoveryReply, *HostIp, GamePort, *Arena);
+				const FString Reply = ReplyMessage();
 				FTCHARToUTF8 Converter(*Reply);
 				int32 Sent = 0;
 				Socket->SendTo(reinterpret_cast<const uint8*>(Converter.Get()), Converter.Length(), Sent, *Sender);
@@ -303,10 +339,30 @@ namespace
 		}
 
 	private:
+		FString ReplyMessage() const
+		{
+			return FString::Printf(TEXT("%s %s %d %s"), LanDiscoveryReply, *HostIp, GamePort, *Arena);
+		}
+
+		void Announce()
+		{
+			if (!Socket || !BroadcastAddress.IsValid())
+			{
+				return;
+			}
+			const FString Reply = ReplyMessage();
+			FTCHARToUTF8 Converter(*Reply);
+			int32 Sent = 0;
+			Socket->SendTo(reinterpret_cast<const uint8*>(Converter.Get()), Converter.Length(), Sent, *BroadcastAddress);
+		}
+
 		FSocket* Socket = nullptr;
+		TSharedPtr<FInternetAddr> BroadcastAddress;
 		FString HostIp;
 		int32 GamePort = LanGamePort;
 		FString Arena;
+		double NextAnnounce = 0.0;
+		double NextStartAttempt = 0.0;
 	};
 
 	class FWS2LanDiscovery
@@ -315,8 +371,8 @@ namespace
 		using FFound = TFunction<void(const FString& HostIp, int32 Port, const FString& Arena)>;
 		using FTimeout = TFunction<void()>;
 
-		FWS2LanDiscovery(const FString& InLocalIp, FFound InOnFound, FTimeout InOnTimeout)
-			: LocalIp(InLocalIp), OnFound(MoveTemp(InOnFound)), OnTimeout(MoveTemp(InOnTimeout))
+		FWS2LanDiscovery(const FString& InLocalIp, double InWindow, FFound InOnFound, FTimeout InOnTimeout)
+			: LocalIp(InLocalIp), Window(InWindow), OnFound(MoveTemp(InOnFound)), OnTimeout(MoveTemp(InOnTimeout))
 		{
 		}
 
@@ -396,7 +452,7 @@ namespace
 			}
 
 			const double Now = FPlatformTime::Seconds();
-			if (Now - StartedAt > 4.0)
+			if (Now - StartedAt > Window)
 			{
 				Finish(false);
 				return;
@@ -404,7 +460,7 @@ namespace
 			if (Now >= NextSend)
 			{
 				SendRequest();
-				NextSend = Now + 0.35;
+				NextSend = Now + 0.5;
 			}
 
 			ISocketSubsystem* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
@@ -489,6 +545,7 @@ namespace
 		FSocket* Socket = nullptr;
 		TSharedPtr<FInternetAddr> BroadcastAddress;
 		FString LocalIp;
+		double Window = 20.0;
 		FFound OnFound;
 		FTimeout OnTimeout;
 		double StartedAt = 0.0;
@@ -507,12 +564,10 @@ namespace
 		const bool bStarted = GLanBeacon->Start();
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("LAN ADVERTISE ip=%s gamePort=%d discoveryPort=%d arena=%s started=%d"),
-			*HostIp, LanGamePort, LanDiscoveryPort, *Arena, bStarted ? 1 : 0));
-		if (!bStarted)
-		{
-			GLanBeacon.Reset();
-		}
-	}
+						*HostIp, LanGamePort, LanDiscoveryPort, *Arena, bStarted ? 1 : 0));
+	// Keep a failed beacon: TickLanBeacon retries the bind once a second, so a
+	// restarted host still becomes discoverable after a transient bind failure.
+}
 
 	void TickLanBeacon()
 	{
@@ -756,6 +811,12 @@ void AWS2PlayerController::BeginPlay()
 		// keeps the deterministic netverify sequence but stretches its end.
 		NetVerifyWindow = FMath::Clamp(NetVerifyWindow, 5.f, 600.f);
 	}
+	int32 RequirePeer = 0;
+	bNetVerifyRequirePeer = FParse::Value(FCommandLine::Get(), TEXT("ws2requirepeer="), RequirePeer) && RequirePeer > 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2jointimeout="), NetVerifyJoinTimeout))
+	{
+		NetVerifyJoinTimeout = FMath::Clamp(NetVerifyJoinTimeout, 5.f, 900.f);
+	}
 	TraceNet(FString::Printf(TEXT("TRACE PC pid=%d auth=%d netmode=%d netverify=%d window=%.1f pawn=%s"),
 		FPlatformProcess::GetCurrentProcessId(), HasAuthority() ? 1 : 0, GetNetMode(), bNetVerify ? 1 : 0,
 		NetVerifyWindow, GetPawn() ? *GetPawn()->GetName() : TEXT("none")));
@@ -821,6 +882,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 		TickLanBeacon();
 	}
 	TickLanDiscovery();
+	UpdateHostLoss();
 
 	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
 	if (NetState && NetState->bRunStarted && bMenuVisible)
@@ -1126,6 +1188,156 @@ void AWS2PlayerController::SendVerifyKey(const FKey& Key, bool bPressed)
 	InputKey(Args);
 }
 
+bool AWS2PlayerController::HasLiveServerLink() const
+{
+	UNetConnection* Link = GetNetConnection();
+	if (!Link || Link->GetConnectionState() == USOCK_Closed)
+	{
+		return false;
+	}
+	// A force-killed listen server keeps the connection object around until the
+	// net driver times out (18 s here). Without this watchdog a proof client went
+	// on to write PASS from frozen replicated state while its host was already
+	// dead. The world clock and the driver's receive clock advance together.
+	const double WorldNow = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (Link->LastReceiveTime > 0.0 && WorldNow - Link->LastReceiveTime > 12.0)
+	{
+		return false;
+	}
+	return true;
+}
+
+void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
+{
+	if (GReconnectDeadline > 0.0)
+	{
+		return;
+	}
+	GLastNetClientAt = 0.0;
+	const double Now = FPlatformTime::Seconds();
+	UE_LOG(LogWS2Net, Warning, TEXT("LAN HOST LOST wave=%d players=%d netverify=%d"),
+		Wave, Players, bNetVerify ? 1 : 0);
+	WS2PackageTrace::Write(FString::Printf(TEXT("LAN HOST LOST reason=host_left wave=%d players=%d"),
+		Wave, Players));
+	if (!bNetVerify)
+	{
+		// A normal player keeps the lobby and can search/join again instead of
+		// silently continuing in a solo world the vanished host left behind.
+		if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
+		{
+			Lobby->Message = TEXT("Verbindung zum LAN-Host verloren. LAN SUCHEN oder die Host-IP erneut VERBINDEN.");
+		}
+		return;
+	}
+	UE_LOG(LogWS2Net, Warning, TEXT("NETVERIFY CLIENT DISCONNECTED reason=host_left wave=%d players=%d"),
+		Wave, Players);
+	TraceNet(FString::Printf(TEXT("NETVERIFY CLIENT DISCONNECTED reason=host_left wave=%d players=%d"),
+		Wave, Players));
+	float ReconnectWindow = 90.f;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2reconnectwindow="), ReconnectWindow);
+	ReconnectWindow = FMath::Clamp(ReconnectWindow, 0.f, 300.f);
+	if (ReconnectWindow <= 0.f)
+	{
+		// Reconnect disabled: fail fast and exit instead of idling in a dead session.
+		UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY CLIENT RESULT FAIL reason=host_left players=%d wave=%d maxLevel=1"),
+			Players, Wave);
+		TraceNet(FString::Printf(TEXT("NETVERIFY CLIENT RESULT FAIL reason=host_left players=%d wave=%d maxLevel=1"),
+			Players, Wave));
+		StopLanDiscovery();
+		StopLanBeacon();
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		return;
+	}
+	// Stay alive and search the LAN for a restarted host instead of falling
+	// back to a solo run or quitting. A fresh controller after the rejoin logs
+	// RECONNECTED and clears the deadline.
+	GReconnectDeadline = Now + ReconnectWindow;
+	GReconnectStartedAt = Now;
+	GReconnectScans = 1;
+	if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
+	{
+		Lobby->Message = TEXT("Verbindung zum LAN-Host verloren - suche den Host im LAN ...");
+	}
+	StartLanDiscovery(true);
+}
+
+void AWS2PlayerController::UpdateHostLoss()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (GetNetMode() == NM_Client)
+	{
+		const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+		if (!NetState || !NetState->bRunStarted)
+		{
+			return;
+		}
+		if (!HasLiveServerLink())
+		{
+			// Only a session that had a live link can be "lost". A failed first
+			// join never sets the timestamp and stays a normal join timeout.
+			if (bNetVerify && GLastNetClientAt > 0.0)
+			{
+				BeginLanReconnect(NetState->Wave, NetState->NumPlayers());
+			}
+			return;
+		}
+		GLastNetClientAt = Now;
+		if (GReconnectDeadline > 0.0)
+		{
+			const double Waited = Now - GReconnectStartedAt;
+			GReconnectDeadline = 0.0;
+			StopLanDiscovery();
+			UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY CLIENT RECONNECTED waited=%.1f wave=%d"),
+				Waited, NetState->Wave);
+			TraceNet(FString::Printf(TEXT("NETVERIFY CLIENT RECONNECTED waited=%.1f wave=%d players=%d scans=%d"),
+				Waited, NetState->Wave, NetState->NumPlayers(), GReconnectScans));
+		}
+		return;
+	}
+	if (GetNetMode() != NM_Standalone)
+	{
+		return;
+	}
+	if (GReconnectDeadline > 0.0)
+	{
+		if (Now > GReconnectDeadline)
+		{
+			GReconnectDeadline = 0.0;
+			StopLanDiscovery();
+			const double Waited = Now - GReconnectStartedAt;
+			UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY CLIENT RECONNECT FAILED reason=host_not_found waited=%.1f scans=%d"),
+				Waited, GReconnectScans);
+			TraceNet(FString::Printf(TEXT("NETVERIFY CLIENT RECONNECT FAILED reason=host_not_found waited=%.1f scans=%d"),
+				Waited, GReconnectScans));
+			UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY CLIENT RESULT FAIL reason=host_left players=0 wave=0 maxLevel=1"));
+			TraceNet(TEXT("NETVERIFY CLIENT RESULT FAIL reason=host_left players=0 wave=0 maxLevel=1"));
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			return;
+		}
+		// The fallback world's own lobby scan may already be finished; keep a new
+		// UDP 7779 scan running until the window closes.
+		if (!GLanDiscovery.IsValid())
+		{
+			++GReconnectScans;
+			StartLanDiscovery(true);
+		}
+		return;
+	}
+	if (GLastNetClientAt <= 0.0)
+	{
+		return;
+	}
+	// Let the engine finish travelling back to the default map first. A failed
+	// join attempt never sets the timestamp, so this cannot fire on startup.
+	if (Now - GLastNetClientAt < 1.0)
+	{
+		return;
+	}
+	GLastNetClientAt = 0.0;
+	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	BeginLanReconnect(NetState ? NetState->Wave : 0, NetState ? NetState->NumPlayers() : 0);
+}
+
 void AWS2PlayerController::UpdateNetVerify(float DeltaSeconds)
 {
 	if (!bNetVerify)
@@ -1136,8 +1348,54 @@ void AWS2PlayerController::UpdateNetVerify(float DeltaSeconds)
 	{
 		return;
 	}
+	// A proof role that never gets a peer must fail and exit instead of waiting
+	// forever: the arena auto-quit is disabled while a netverify run is active,
+	// so without this join deadline a lone host or client would hang until it is
+	// killed. The deadline starts on the first tick and only applies when the
+	// runner asked for a peer (-ws2requirepeer=1).
+	if (bNetVerifyRequirePeer && !bNetVerifyStarted && !bNetVerifyJoinTimedOut
+		&& GReconnectDeadline <= 0.0)
+	{
+		const double Now = FPlatformTime::Seconds();
+		if (NetVerifyWallStart <= 0.0)
+		{
+			NetVerifyWallStart = Now;
+		}
+		else
+		{
+			const float JoinTimeout = NetVerifyJoinTimeout > 0.f ? NetVerifyJoinTimeout : NetVerifyWindow + 30.f;
+			const double Waited = Now - NetVerifyWallStart;
+			if (Waited >= JoinTimeout)
+			{
+				const AWS2GameState* JoinState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+				const TCHAR* TimeoutRole = HasAuthority() ? TEXT("HOST") : TEXT("CLIENT");
+				const int32 Players = JoinState ? JoinState->NumPlayers() : 0;
+				const int32 Wave = JoinState ? JoinState->Wave : 0;
+				bNetVerifyJoinTimedOut = true;
+				bNetVerifyQuit = true;
+				UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY %s TIMEOUT reason=no_peer waited=%.1f timeout=%.1f players=%d"),
+					TimeoutRole, Waited, JoinTimeout, Players);
+				TraceNet(FString::Printf(TEXT("NETVERIFY %s TIMEOUT reason=no_peer waited=%.1f timeout=%.1f players=%d"),
+					TimeoutRole, Waited, JoinTimeout, Players));
+				UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY %s RESULT FAIL reason=no_peer players=%d wave=%d maxLevel=1"),
+					TimeoutRole, Players, Wave);
+				TraceNet(FString::Printf(TEXT("NETVERIFY %s RESULT FAIL reason=no_peer players=%d wave=%d maxLevel=1"),
+					TimeoutRole, Players, Wave));
+				StopLanDiscovery();
+				StopLanBeacon();
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+				return;
+			}
+		}
+	}
 	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
 	if (!NetState || !NetState->bRunStarted || bMenuVisible)
+	{
+		return;
+	}
+	// While the client searches for a restarted host, stale replicated state
+	// must not produce a COMPLETE/PASS verdict.
+	if (!HasAuthority() && GReconnectDeadline > 0.0)
 	{
 		return;
 	}
@@ -1338,6 +1596,22 @@ void AWS2PlayerController::UpdateNetVerify(float DeltaSeconds)
 			VerifyRole, PeakPlayers, NetState->NumPlayers(), NetState->Wave, MaxLevel, NetState->Materials, NetState->PickupsOnFloor, NetState->AliveEnemies);
 		TraceNet(FString::Printf(TEXT("NETVERIFY %s COMPLETE players=%d playersNow=%d wave=%d maxLevel=%d materials=%d pickups=%d enemies=%d"),
 			VerifyRole, PeakPlayers, NetState->NumPlayers(), NetState->Wave, MaxLevel, NetState->Materials, NetState->PickupsOnFloor, NetState->AliveEnemies));
+		// Self-verdict for a cooperative proof role: a peer had to join this
+		// session and the shared run had to advance past wave 1. The runner
+		// requires exactly this marker on both sides, so a role that merely
+		// started alone cannot be mistaken for a passing co-op session.
+		if (bNetVerifyRequirePeer)
+		{
+			const bool bCoopPass = PeakPlayers >= 2 && NetState->Wave >= 2;
+			UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY %s RESULT %s reason=%s players=%d wave=%d maxLevel=%d"),
+				VerifyRole, bCoopPass ? TEXT("PASS") : TEXT("FAIL"),
+				bCoopPass ? TEXT("peer_joined") : TEXT("incomplete"),
+				PeakPlayers, NetState->Wave, MaxLevel);
+			TraceNet(FString::Printf(TEXT("NETVERIFY %s RESULT %s reason=%s players=%d wave=%d maxLevel=%d"),
+				VerifyRole, bCoopPass ? TEXT("PASS") : TEXT("FAIL"),
+				bCoopPass ? TEXT("peer_joined") : TEXT("incomplete"),
+				PeakPlayers, NetState->Wave, MaxLevel));
+		}
 		StopLanDiscovery();
 		StopLanBeacon();
 		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
@@ -1498,9 +1772,16 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 	FParse::Value(FCommandLine::Get(), TEXT("ws2lanip="), LocalIp);
 	LocalIp = NormalizeIp(LocalIp);
 
+	// A single 4 s broadcast window lost the host on Wi-Fi whenever one packet
+	// was dropped or the host started a second later. Scan long enough for a
+	// real WLAN (default 20 s) and keep broadcasting every 0.5 s.
+	float DiscoveryWindow = 20.f;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2discoverwindow="), DiscoveryWindow);
+	DiscoveryWindow = FMath::Clamp(DiscoveryWindow, 3.f, 120.f);
+
 	const TWeakObjectPtr<AWS2PlayerController> WeakThis(this);
 	const TWeakPtr<FWS2LobbyModel> WeakLobby = GCurrentLobby;
-	GLanDiscovery = MakeShared<FWS2LanDiscovery>(LocalIp,
+	GLanDiscovery = MakeShared<FWS2LanDiscovery>(LocalIp, DiscoveryWindow,
 		[WeakThis, WeakLobby, bAutoJoin](const FString& HostIp, int32 Port, const FString& Arena)
 		{
 			const FString Target = FString::Printf(TEXT("%s:%d"), *HostIp, Port);
@@ -1518,8 +1799,9 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 				}
 			}
 		},
-		[WeakLobby]()
+		[WeakLobby, DiscoveryWindow]()
 		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER timeout waited=%.1f"), DiscoveryWindow));
 			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 			{
 				Lobby->Message = TEXT("Kein LAN-Host gefunden. Auf dem Host LAN HOSTEN starten; Firewall UDP 7777/7779 pruefen oder IP eintragen.");
@@ -1535,8 +1817,8 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 		GLanDiscovery.Reset();
 		return;
 	}
-	WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER start local=%s broadcast=255.255.255.255:%d"),
-		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort));
+	WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER start local=%s broadcast=255.255.255.255:%d window=%.1f"),
+		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort, DiscoveryWindow));
 }
 
 void AWS2PlayerController::ServerStartRun_Implementation()

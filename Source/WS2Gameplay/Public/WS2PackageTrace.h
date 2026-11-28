@@ -25,8 +25,19 @@ namespace WS2PackageTrace
 			FPlatformProcess::GetCurrentProcessId(), *FPaths::ProjectDir());
 		FString Out = Prefix + Line;
 		Out.Append(LINE_TERMINATOR);
-		if (!FFileHelper::SaveStringToFile(Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-			&IFileManager::Get(), EFileWrite::FILEWRITE_Append))
+		bool bWritten = false;
+		for (int32 Attempt = 0; Attempt < 5 && !bWritten; ++Attempt)
+		{
+			bWritten = FFileHelper::SaveStringToFile(Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+				&IFileManager::Get(), EFileWrite::FILEWRITE_Append);
+			if (!bWritten)
+			{
+				// Another process reading the trace can make one append fail; a proof
+				// RESULT marker must not be lost to that short race.
+				FPlatformProcess::Sleep(0.02f);
+			}
+		}
+		if (!bWritten)
 		{
 			const FString Fallback = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2PackageTrace.log"));
 			IFileManager::Get().MakeDirectory(*FPaths::GetPath(Fallback), true);

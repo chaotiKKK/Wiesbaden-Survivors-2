@@ -19,6 +19,7 @@ import lan_udp_proxy as proxy_module  # noqa: E402
 import run_packaged_mp_proof as mp  # noqa: E402
 import run_lan_resilience as resilience  # noqa: E402
 import lan_firewall_probe as probe  # noqa: E402
+from test_release_flow import ReleaseBuildCommandTests, UnrealStepRetryTests  # noqa: E402,F401
 
 
 class LanToolTests(unittest.TestCase):
@@ -71,6 +72,36 @@ class LanToolTests(unittest.TestCase):
         thread.join(timeout=2.0)
         target.close()
         client.close()
+
+    def test_role_markers_are_parsed_per_role(self):
+        lines = [
+            "NETVERIFY HOST RESULT PASS reason=peer_joined players=2 wave=4 maxLevel=5",
+            "NETVERIFY HOST TIMEOUT reason=no_peer waited=30.0 timeout=30.0 players=1",
+            "NETVERIFY CLIENT RESULT FAIL reason=no_peer players=1 wave=0 maxLevel=1",
+        ]
+        self.assertIn("players=2", mp.result_marker(lines, "HOST", "PASS"))
+        self.assertIsNone(mp.result_marker(lines, "CLIENT", "PASS"))
+        self.assertIn("players=1", mp.result_marker(lines, "CLIENT", "FAIL"))
+        self.assertIn("reason=no_peer", mp.timeout_marker(lines, "HOST"))
+        self.assertIsNone(mp.timeout_marker(lines, "CLIENT"))
+        self.assertIsNone(mp.timeout_marker(lines, "HOST", reason="other"))
+
+    def test_side_common_args_require_a_peer_with_join_deadline(self):
+        args = mp.side_common_args(30.0, 12.0)
+        self.assertIn("-ws2requirepeer=1", args)
+        self.assertIn("-ws2jointimeout=12", args)
+        self.assertIn("-ws2netwindow=30", args)
+        default = mp.side_common_args(30.0)
+        self.assertIn("-ws2jointimeout=60", default)
+
+    def test_prove_timeout_rejects_loopback(self):
+        bind_ip = mp.primary_lan_ipv4() or "192.168.1.100"
+        completed = subprocess.run(
+            [sys.executable, str(ROOT / "Tools" / "run_packaged_mp_proof.py"),
+             "--prove-timeout", "--bind-ip", "127.0.0.1"],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(completed.returncode, 1, bind_ip)
+        self.assertIn("loopback", completed.stderr.lower())
 
     def test_merge_rejects_mismatched_wave(self):
         with tempfile.TemporaryDirectory() as tmp:

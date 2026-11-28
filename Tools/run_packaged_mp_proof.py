@@ -9,11 +9,20 @@ machine's primary LAN IPv4 address, so the host binds that interface
 No loopback and no editor listen-server shortcut. Pass ``--bind-ip``/``--join-ip``
 to choose a different interface or force an explicit join target.
 
+The two roles are separate OS processes of the packaged executable: nothing is
+simulated inside one process, both bind/join the real LAN interface and the
+whole session runs over the real UDP socket.
+
 Both instances run the game's deterministic netverify sequence, which logs the
 join, both player rows, wave progress, replicated level-ups, a shared state
-heartbeat and a final COMPLETE line into ``-ws2trace=<file>``. The runner
-validates those traces plus the observed UDP listener and the exit codes, then
-writes a machine readable report:
+heartbeat and a final COMPLETE line into ``-ws2trace=<file>``. With
+``-ws2requirepeer=1`` each role also writes its own verdict,
+``NETVERIFY HOST RESULT PASS players=2 ...`` / ``NETVERIFY CLIENT RESULT PASS``,
+and a role whose peer never arrives writes
+``NETVERIFY <ROLE> TIMEOUT reason=no_peer`` + ``RESULT FAIL`` and quits instead
+of waiting forever (``-ws2jointimeout=<s>``, default window + 30). The runner
+requires the PASS marker on both sides plus the observed UDP listener, the
+traces and the exit codes, then writes a machine readable report:
 
     %LOCALAPPDATA%\\WiesbadenSurvivors2\\Saved\\WS2\\packaged_mp_proof.json
 
@@ -30,6 +39,14 @@ Usage (two physical devices, one command per machine):
     python Tools/run_packaged_mp_proof.py --role host --bind-ip 192.168.1.100
     python Tools/run_packaged_mp_proof.py --role client --peer 192.168.1.100
     python Tools/run_packaged_mp_proof.py --merge host_report.json client_report.json
+
+Missing peer (controlled timeout, no hang):
+
+    python Tools/run_packaged_mp_proof.py --prove-timeout
+
+Exit codes: 0 = PASS, 1 = FAIL, 3 = TIMEOUT (a role did not finish within the
+deadline or reported ``reason=no_peer``; both processes are stopped before the
+runner returns).
 
 Requires Windows (netstat/PowerShell for the UDP listener and process checks).
 """
@@ -105,6 +122,23 @@ def levels(lines, role):
         if match:
             rows.setdefault(int(match.group(1)), []).append(int(match.group(3)))
     return rows
+
+
+def result_marker(lines, role, verdict=None):
+    """The role's own final verdict line, optionally only one verdict."""
+    for body in netverify(lines, role, "RESULT"):
+        head = body.split()[0].upper() if body else ""
+        if verdict is None or head == verdict.upper():
+            return body
+    return None
+
+
+def timeout_marker(lines, role, reason="no_peer"):
+    """The role's own join timeout line (no peer arrived)."""
+    for body in netverify(lines, role, "TIMEOUT"):
+        if "reason=%s" % reason in body:
+            return body
+    return None
 
 
 def complete(lines, role):
@@ -188,6 +222,10 @@ What to do:
      Check it with:
        powershell -NoProfile -ExecutionPolicy Bypass -File ./LAN_Setup.ps1 -CheckOnly
 """
+
+
+class SessionTimeout(RuntimeError):
+    """A role outlived the run deadline or reported that no peer arrived."""
 
 
 def is_loopback(address):
@@ -341,11 +379,15 @@ def package_root(exe):
     return RELEASE
 
 
-def side_common_args(window):
+def side_common_args(window, join_timeout=None):
+    """Flags shared by both roles; the peer requirement makes each role self-verdict."""
+    if join_timeout is None:
+        join_timeout = window + 30.0
     return [
         "-windowed", "-ResX=800", "-ResY=600", "-nosplash", "-nosound",
         "-ws2netverify=1", "-ws2invuln=1", "-ws2alltypes=1", "-ws2fast=2",
         "-ws2netwindow=%g" % window, "-ws2auto=%d" % int(window + 20),
+        "-ws2requirepeer=1", "-ws2jointimeout=%g" % join_timeout,
     ]
 
 
@@ -410,7 +452,7 @@ def run_role_host(args, bind_ip):
     host = None
     try:
         host = launch(exe, [
-            *side_common_args(window), "-multihome=%s" % bind_ip,
+            *side_common_args(window, args.join_timeout or window), "-multihome=%s" % bind_ip,
             "-ws2testhost=1", "-ws2trace=%s" % trace,
         ])
         report["command"] = host.args
@@ -444,12 +486,17 @@ def run_role_host(args, bind_ip):
         report["hostSawTwoPlayers"] = any(
             re.search(r"PLAYER JOIN slot=\d+ .*players=2", line) for line in lines
         )
+        report["passMarker"] = result_marker(lines, "HOST", "PASS")
+        report["timeoutMarker"] = timeout_marker(lines, "HOST")
         report["checks"] = {
             "packaged_build_present": (package_root(exe) / "Windows" / "WiesbadenSurvivors2").is_dir(),
             "listener_is_lan_endpoint": listener is not None and listener["local"] == want
             and not is_loopback(bind_ip),
             "host_saw_two_players": bool(report["hostSawTwoPlayers"] and (done or {}).get("players") == 2),
             "host_completed": bool(done),
+            "host_wrote_pass_marker": bool(
+                report["passMarker"] and "players=2" in report["passMarker"]
+            ),
             "clean_exit": report["exitCode"] == 0 and bool(done),
             # The global process scan is unreliable on a machine that also runs
             # the other role; the precise check is that our own process exited.
@@ -464,12 +511,16 @@ def run_role_host(args, bind_ip):
         report["durationSeconds"] = round(time.time() - started, 1)
         failed = [name for name, ok in report["checks"].items() if not ok]
         report["problems"].extend(failed)
-        report["result"] = "PASS" if report["checks"] and not failed and not report["problems"] else "FAIL"
+        if report.get("timeoutMarker"):
+            report["result"] = "TIMEOUT"
+            print("LAN SESSION TIMEOUT role=host marker=%s" % report["timeoutMarker"])
+        else:
+            report["result"] = "PASS" if report["checks"] and not failed and not report["problems"] else "FAIL"
         report["reports"] = write_report(side_report_paths("host", args.report), report)
         print("host role result: %s (exit %s)" % (report["result"], report["exitCode"]))
         for path in report["reports"]:
             print("report: %s" % path)
-    return 0 if report["result"] == "PASS" else 1
+    return 0 if report["result"] == "PASS" else (3 if report["result"] == "TIMEOUT" else 1)
 
 
 def run_role_client(args, peer_ip):
@@ -491,7 +542,8 @@ def run_role_client(args, peer_ip):
     client = None
     try:
         client = launch(exe, [
-            *side_common_args(window), "-ws2testjoin=%s" % peer_ip,
+            *side_common_args(window, args.join_timeout or min(window, 60.0)),
+            "-ws2testjoin=%s" % peer_ip,
             "-ws2hero=manni", "-ws2trace=%s" % trace,
         ])
         report["command"] = client.args
@@ -508,11 +560,16 @@ def run_role_client(args, peer_ip):
             report["maxLevel"] = done.get("maxLevel")
         link = next((line.strip() for line in lines if "NETVERIFY CLIENT LINK remote=" in line), None)
         report["linkRemote"] = link.split("remote=", 1)[1].strip() if link else None
+        report["passMarker"] = result_marker(lines, "CLIENT", "PASS")
+        report["timeoutMarker"] = timeout_marker(lines, "CLIENT")
         want = "%s:%d" % (peer_ip, port)
         report["checks"] = {
             "packaged_build_present": (package_root(exe) / "Windows" / "WiesbadenSurvivors2").is_dir(),
             "client_link_to_peer": report["linkRemote"] == want and not is_loopback(peer_ip),
             "client_completed": bool(done and done.get("players") == 2),
+            "client_wrote_pass_marker": bool(
+                report["passMarker"] and "players=2" in report["passMarker"]
+            ),
             "clean_exit": report["exitCode"] == 0 and bool(done),
             # Precise check: the client process we launched must be gone. A
             # co-located host role is expected and is not our leftover.
@@ -527,12 +584,16 @@ def run_role_client(args, peer_ip):
         report["durationSeconds"] = round(time.time() - started, 1)
         failed = [name for name, ok in report["checks"].items() if not ok]
         report["problems"].extend(failed)
-        report["result"] = "PASS" if report["checks"] and not failed and not report["problems"] else "FAIL"
+        if report.get("timeoutMarker"):
+            report["result"] = "TIMEOUT"
+            print("LAN SESSION TIMEOUT role=client marker=%s" % report["timeoutMarker"])
+        else:
+            report["result"] = "PASS" if report["checks"] and not failed and not report["problems"] else "FAIL"
         report["reports"] = write_report(side_report_paths("client", args.report), report)
         print("client role result: %s (exit %s)" % (report["result"], report["exitCode"]))
         for path in report["reports"]:
             print("report: %s" % path)
-    return 0 if report["result"] == "PASS" else 1
+    return 0 if report["result"] == "PASS" else (3 if report["result"] == "TIMEOUT" else 1)
 
 
 def merge_side_reports(args):
@@ -599,6 +660,111 @@ def merge_side_reports(args):
     return 0 if merged["result"] == "PASS" else 1
 
 
+def run_timeout_probe(args, bind_ip):
+    """One proof role, no counterpart: it must report no_peer and exit, not hang."""
+    exe = resolve_executable(args)
+    window = 20.0
+    join_timeout = args.join_timeout or 8.0
+    trace = ROOT / "Build" / "packaged_mp_timeout.log"
+    trace.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        trace.unlink()
+    except FileNotFoundError:
+        pass
+
+    endpoint = "%s:%d" % (bind_ip, args.port)
+    report = {
+        "schema": "ws2.lan_timeout_proof.v1",
+        "role": "client",
+        "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "result": "FAIL",
+        "endpoint": endpoint,
+        "joinTimeoutSeconds": join_timeout,
+        "windowSeconds": window,
+        "checks": {},
+        "problems": [],
+        "trace": str(trace),
+    }
+    started = time.time()
+    client = None
+    marker_missing = None
+    try:
+        client = launch(exe, [
+            *side_common_args(window, join_timeout),
+            "-ws2testjoin=%s" % bind_ip, "-ws2hero=manni", "-ws2trace=%s" % trace,
+        ])
+        report["command"] = client.args
+        report["pid"] = client.pid
+        print("timeout probe: client role without a host pid=%d peer=%s joinTimeout=%gs"
+              % (client.pid, endpoint, join_timeout))
+
+        deadline = time.monotonic() + max(90.0, join_timeout + 90.0)
+        while time.monotonic() < deadline:
+            lines = read_lines(trace)
+            if timeout_marker(lines, "CLIENT") and client.poll() is not None:
+                break
+            if client.poll() is not None:
+                break
+            time.sleep(0.5)
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline and client.poll() is None:
+            time.sleep(0.5)
+
+        lines = read_lines(trace)
+        # The role the packaged instance ends up in is its own report: when the
+        # join target does not answer, the game stays a listen server and logs
+        # HOST; with a reachable peer the same code logs CLIENT. Accept either
+        # self-reported role, but demand its TIMEOUT and FAIL lines.
+        detected = None
+        if timeout_marker(lines, "CLIENT"):
+            detected = "client"
+        elif timeout_marker(lines, "HOST"):
+            detected = "host"
+        timed = timeout_marker(lines, detected.upper()) if detected else None
+        failed = result_marker(lines, detected.upper(), "FAIL") if detected else None
+        report["role"] = detected
+        report["timeoutMarker"] = timed
+        report["resultMarker"] = failed
+        report["exitCode"] = client.poll()
+        report["durationSeconds"] = round(time.time() - started, 1)
+        report["checks"] = {
+            "endpoint_is_lan": not is_loopback(bind_ip),
+            "role_timed_out_without_peer": bool(timed and "reason=no_peer" in timed),
+            "role_reported_fail": bool(failed and "reason=no_peer" in failed),
+            "process_exited": client.poll() is not None,
+            "clean_exit": client.poll() == 0,
+            "no_leftover_processes": not pid_alive(client.pid),
+        }
+        if client.poll() is None:
+            report["timeout"] = {"hungRoles": ["client"],
+                               "reason": "client did not exit after the join deadline"}
+    except Exception as error:  # noqa: BLE001 - the report records the exact reason
+        report["problems"].append(str(error))
+        print("FAIL: %s" % error, file=sys.stderr)
+    finally:
+        stop(client)
+        report["exitCode"] = client.poll() if client else None
+        report.setdefault("durationSeconds", round(time.time() - started, 1))
+        failed_checks = [name for name, ok in report["checks"].items() if not ok]
+        report["problems"].extend(failed_checks)
+        report["result"] = "PASS" if report["checks"] and not failed_checks and not report["problems"] else "FAIL"
+        report["reports"] = write_report(
+            [Path(args.report) if args.report else saved_dir() / "lan_timeout_proof.json",
+             ROOT / "Saved" / "WS2" / "lan_timeout_proof.json"],
+            report,
+        )
+        if report["result"] == "PASS":
+            print("LAN SESSION TIMEOUT_HANDLED role=%s waited=%ss exit=%s"
+                  % (report.get("role"), report.get("durationSeconds"), report.get("exitCode")))
+        else:
+            marker_missing = ", ".join(failed_checks) or "probe did not run"
+            print("LAN SESSION TIMEOUT_MISSING role=%s reason=%s"
+                  % (report.get("role") or "unknown", marker_missing))
+        for path in report["reports"]:
+            print("report: %s" % path)
+    return 0 if report["result"] == "PASS" else 3
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -616,9 +782,13 @@ outputs:
 
 interpretation:
   exit code 0 and result PASS means: both packaged processes started from the
-  release folder, the client joined the LAN address, both sides saw two players
-  and the same wave/level progress, both quit through the game's COMPLETE path
-  with exit code 0, and no game process stayed behind.
+  release folder as separate OS processes, the client joined the LAN address,
+  both sides saw two players and the same wave/level progress, each role wrote
+  its own NETVERIFY <ROLE> RESULT PASS ... players=2 marker, both quit through
+  the game's COMPLETE path with exit code 0, and no game process stayed behind.
+  Exit codes: 0 PASS, 1 FAIL, 3 TIMEOUT (deadline expired or a role logged
+  NETVERIFY <ROLE> TIMEOUT reason=no_peer). --prove-timeout runs one proof role
+  and requires that TIMEOUT line instead of a session.
 
 roles (--role host | --role client) and merge:
   --role host binds --bind-ip (default: primary LAN IPv4) and writes its own JSON
@@ -664,12 +834,48 @@ limits:
                         help="merge the two side reports into one PASS/FAIL verdict")
     parser.add_argument("--client-lag", type=float, default=5.0, help="host window minus this quits the client first")
     parser.add_argument("--timeout", type=float, default=260.0)
+    parser.add_argument("--join-timeout", type=float, default=0.0,
+                        help="seconds a proof role waits for its peer before it logs "
+                             "NETVERIFY <ROLE> TIMEOUT reason=no_peer (default: window+30 in the "
+                             "two-process run, the window in --role host, 60 s in --role client; "
+                             "--prove-timeout default 8)")
+    parser.add_argument("--prove-timeout", action="store_true",
+                        help="start one proof role with no counterpart and require it to exit with "
+                             "NETVERIFY <ROLE> TIMEOUT reason=no_peer plus RESULT FAIL reason=no_peer "
+                             "(no hang); exit 0 only then")
     parser.add_argument("--report", default="")
     args = parser.parse_args()
 
     if os.name != "nt":
         print("This runner requires Windows.", file=sys.stderr)
         return 2
+
+    if args.prove_timeout:
+        bind_ip = (args.bind_ip or primary_lan_ipv4()).strip()
+        if not bind_ip:
+            print(NO_LAN_HELP, file=sys.stderr)
+            return 1
+        if is_loopback(bind_ip):
+            print("FAIL: %s is loopback; the no-peer probe must use the LAN address.\n"
+                  "Pass the IPv4 that `ipconfig` lists for the WLAN/LAN adapter as --bind-ip." % bind_ip,
+                  file=sys.stderr)
+            return 1
+        local_addresses = local_ipv4_addresses()
+        if bind_ip not in local_addresses:
+            print("FAIL: %s is not an address of this machine. Local IPv4 addresses: %s."
+                  % (bind_ip, ", ".join(local_addresses) or "none found"), file=sys.stderr)
+            return 1
+        busy = udp_listeners(args.port)
+        if busy:
+            print("FAIL: UDP %d is already bound; the no-peer probe needs an empty port "
+                  "(stop the host first): %s" % (args.port, busy), file=sys.stderr)
+            return 1
+        leftover = running_instances()
+        if leftover:
+            print("FAIL: game processes are still running (stop them first): %s" % leftover,
+                  file=sys.stderr)
+            return 1
+        return run_timeout_probe(args, bind_ip)
 
     if args.merge:
         return merge_side_reports(args)
@@ -772,11 +978,13 @@ limits:
         except FileNotFoundError:
             pass
 
+    window = HOST_WINDOW if args.window is None else args.window
+    join_timeout = args.join_timeout or (window + 20.0)
     common = [
         "-windowed", "-ResX=800", "-ResY=600", "-nosplash", "-nosound",
         "-ws2netverify=1", "-ws2invuln=1", "-ws2auto=75", "-ws2alltypes=1", "-ws2fast=2",
+        "-ws2requirepeer=1", "-ws2jointimeout=%g" % join_timeout,
     ]
-    window = HOST_WINDOW if args.window is None else args.window
     host_args = [
         *common, "-ws2netwindow=%g" % window, "-multihome=%s" % bind_ip,
         "-ws2testhost=1", "-ws2trace=%s" % host_trace,
@@ -884,13 +1092,31 @@ limits:
                 break
             time.sleep(0.5)
         if host.poll() is None or client.poll() is None:
-            raise RuntimeError(
-                "instances did not exit through the game's quit path within 30s "
-                "(host=%s client=%s)" % (host.poll(), client.poll())
+            hung = [name for name, proc in (("host", host), ("client", client))
+                    if proc.poll() is None]
+            report["timeout"] = {
+                "deadlineSeconds": args.timeout,
+                "hungRoles": hung,
+                "reason": "role did not exit through COMPLETE/TIMEOUT within the deadline",
+            }
+            raise SessionTimeout(
+                "session timeout after %.0fs: hung role(s) %s (host=%s client=%s)"
+                % (time.monotonic() - started, ",".join(hung), host.poll(), client.poll())
             )
 
         host_lines = read_lines(host_trace)
         client_lines = read_lines(client_trace)
+        host_timeout = timeout_marker(host_lines, "HOST")
+        client_timeout = timeout_marker(client_lines, "CLIENT")
+        if host_timeout or client_timeout:
+            report["timeout"] = {
+                "hostMarker": host_timeout,
+                "clientMarker": client_timeout,
+                "reason": "a role reached its join deadline without a peer",
+            }
+            raise SessionTimeout(
+                "role reported no_peer: host=%r client=%r" % (host_timeout, client_timeout)
+            )
         host_done = complete(host_lines, "HOST")
         client_done = complete(client_lines, "CLIENT")
         host_states = state_bodies(host_lines, "HOST")
@@ -996,6 +1222,17 @@ limits:
             and host_done.get("maxLevel", 0) >= client_done.get("maxLevel", 0),
             "clean_shutdown_both_sides": bool(host_done and client_done)
             and host.returncode == 0 and client.returncode == 0,
+            # Each role writes its own verdict after the session. The marker is
+            # the packaged build's statement that a peer joined this session and
+            # the shared run advanced, not something the runner infers.
+            "host_wrote_pass_marker": bool(
+                result_marker(host_lines, "HOST", "PASS")
+                and "players=2" in (result_marker(host_lines, "HOST", "PASS") or "")
+            ),
+            "client_wrote_pass_marker": bool(
+                result_marker(client_lines, "CLIENT", "PASS")
+                and "players=2" in (result_marker(client_lines, "CLIENT", "PASS") or "")
+            ),
         }
         if use_discovery:
             checks["host_advertised_lan_address"] = bool(
@@ -1030,8 +1267,11 @@ limits:
     except Exception as error:  # noqa: BLE001 - the report records the exact failure
         failure = str(error)
         report["failure"] = failure
-        report["result"] = "FAIL"
-        print("FAIL: %s" % failure, file=sys.stderr)
+        report["result"] = "TIMEOUT" if isinstance(error, SessionTimeout) else "FAIL"
+        if isinstance(error, SessionTimeout):
+            print("LAN SESSION TIMEOUT %s" % failure, file=sys.stderr)
+        else:
+            print("FAIL: %s" % failure, file=sys.stderr)
     finally:
         stop(client)
         stop(host)
@@ -1059,7 +1299,13 @@ limits:
             print("%s  %s" % ("PASS" if ok else "FAIL", name))
         if failure:
             print("failure: %s" % failure)
-    return 0 if report.get("result") == "PASS" else 1
+    if report.get("result") == "PASS":
+        print("LAN SESSION PASS host=%s client=%s" % (report.get("bindAddress"), report.get("joinTarget")))
+        return 0
+    if report.get("result") == "TIMEOUT":
+        print("LAN SESSION TIMEOUT host=%s client=%s" % (report.get("bindAddress"), report.get("joinTarget")))
+        return 3
+    return 1
 
 
 if __name__ == "__main__":

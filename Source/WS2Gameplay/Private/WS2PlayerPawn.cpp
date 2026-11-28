@@ -419,7 +419,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	if (GameMode->IsNetVerifyActive() && !bNetVerifyMoveLogged)
 	{
 		const float MoveDistance = FVector::Dist2D(GetActorLocation(), NetVerifyStartLocation);
-		if (MoveDistance > 80.f)
+		// The client-side trace already reports at 60 units; the authority must
+		// use the same threshold or a short two-second input burst never shows
+		// the replicated counterpart and the movement proof flakes.
+		if (MoveDistance > 60.f)
 		{
 			bNetVerifyMoveLogged = true;
 			const APlayerController* PC = Cast<APlayerController>(GetController());
