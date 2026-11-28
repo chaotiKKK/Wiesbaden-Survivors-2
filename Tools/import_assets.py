@@ -1,33 +1,62 @@
-"""Headless Unreal import for the Blender export tree.
+"""Headless Unreal import for the Blender and Meshy export tree.
 
 Run with:
   UnrealEditor-Cmd.exe <project>.uproject -run=pythonscript -script="Tools/import_assets.py"
 
-Imports every FBX below Art/Export into /Game/Art/<Group>/<Kit> and creates the
-unlit colour material the blockout renderer expects.
+Imports every FBX, GLB and glTF below Art/Export into /Game/Art/<Group>/<Kit>,
+flattens the folder Interchange creates for a glTF scene import, records the
+imported size so a missing metre -> centimetre conversion is visible, and
+creates the unlit colour material the blockout renderer expects.
+
+Flags:
+  -ws2dryrun          list the sources and write the report, import nothing
+  -ws2import=<text>   only import sources whose Art/Export path contains <text>
 """
 import json
 import os
+import sys
 
 import unreal
+
+try:
+    SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+except NameError:  # -run=pythonscript does not always define __file__
+    SCRIPT_DIR = os.path.join(os.path.abspath(unreal.Paths.project_dir()), "Tools")
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import asset_pipeline as pipeline  # noqa: E402
+import ue_import  # noqa: E402
 
 PROJECT = unreal.Paths.project_dir()
 PROJECT = os.path.abspath(os.path.join(PROJECT, "..")) if PROJECT.endswith("Binaries/") else os.path.abspath(PROJECT)
 EXPORT_ROOT = os.path.join(PROJECT, "Art", "Export")
+REPORT = os.path.join(PROJECT, "Saved", "WS2", "import_report.json")
 
-GROUPS = {
-    "Heroes": "/Game/Art/Heroes",
-    "Enemies": "/Game/Art/Enemies",
-    "Bosses": "/Game/Art/Bosses",
-    "Props": "/Game/Art/Props",
-    "Arena": "/Game/Art/Arena",
-}
-
-report = {"imported": [], "failed": [], "material": None}
+report = {"imported": [], "failed": [], "warnings": [], "material": None,
+          "dryRun": False, "filter": None, "planned": [], "skipped": 0}
 
 
 def log(message):
     unreal.log(f"[WS2 import] {message}")
+
+
+def command_line():
+    try:
+        return unreal.SystemLibrary.get_command_line()
+    except Exception:  # noqa: BLE001 - fall back to the script arguments
+        return " ".join(sys.argv)
+
+
+def option_value(prefix):
+    for token in command_line().split():
+        if token.lower().startswith(prefix):
+            return token.split("=", 1)[1] if "=" in token else ""
+    return None
+
+
+DRY_RUN = "-ws2dryrun" in command_line().lower()
+FILTER = option_value("-ws2import=")
 
 
 def enable_instanced_usage(material):
@@ -48,6 +77,12 @@ def ensure_material():
     path = "/Game/Art/M_WS2Color"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         material = unreal.EditorAssetLibrary.load_asset(path)
+        # Leave an already configured material untouched: a needless save would
+        # rewrite the tracked .uasset on every import run.
+        if material is not None and material.get_editor_property("used_with_instanced_static_meshes"):
+            report["material"] = path
+            log(f"material ok: {path}")
+            return
         if enable_instanced_usage(material):
             log(f"material exists: {path} (instanced usage flag set)")
         report["material"] = path
@@ -78,65 +113,63 @@ def ensure_material():
         log(f"material setup error: {error}")
 
 
-def import_fbx(path, destination):
-    task = unreal.AssetImportTask()
-    task.filename = path
-    task.destination_path = destination
-    task.automated = True
-    task.save = True
-    task.replace_existing = True
-
-    options = unreal.FbxImportUI()
-    options.import_mesh = True
-    options.import_as_skeletal = False
-    options.import_animations = False
-    options.import_materials = False
-    options.import_textures = False
-    options.static_mesh_import_data.combine_meshes = True
-    options.static_mesh_import_data.generate_lightmap_u_vs = True
-    # Chain LOD1_<Name>/LOD2_<Name>/... from the same FBX into one asset.
-    options.static_mesh_import_data.import_mesh_lods = True
-    options.minimum_lod_number = 0
-    options.lod_number = 8
-    options.auto_compute_lod_distances = True
-    task.options = options
-
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-    return task.imported_object_paths
+def write_report():
+    os.makedirs(os.path.dirname(REPORT), exist_ok=True)
+    with open(REPORT, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2)
+    log(f"done: {len(report['imported'])} imported, {len(report['failed'])} failed, "
+        f"{len(report['warnings'])} warnings -> {REPORT}")
 
 
 def main():
-    ensure_material()
+    report["dryRun"] = DRY_RUN
+    report["filter"] = FILTER
+    if not DRY_RUN:
+        ensure_material()
 
     if not os.path.isdir(EXPORT_ROOT):
         log(f"no export tree at {EXPORT_ROOT}")
+        write_report()
         return
 
-    for group in sorted(os.listdir(EXPORT_ROOT)):
-        group_path = os.path.join(EXPORT_ROOT, group)
-        if not os.path.isdir(group_path):
+    needle = (FILTER or "").lower()
+    for entry in pipeline.iter_importable(EXPORT_ROOT):
+        if needle and needle not in entry["relative"].lower():
+            report["skipped"] += 1
             continue
-        for root, _dirs, files in os.walk(group_path):
-            for name in sorted(files):
-                if not name.lower().endswith(".fbx"):
-                    continue
-                source = os.path.join(root, name)
-                relative = os.path.relpath(root, EXPORT_ROOT).replace("\\", "/")
-                destination = "/Game/Art/" + relative
-                try:
-                    imported = import_fbx(source, destination)
-                    report["imported"].append({"source": os.path.relpath(source, PROJECT).replace("\\", "/"),
-                                               "destination": destination, "objects": list(imported)})
-                    log(f"imported {name} -> {destination}")
-                except Exception as error:  # noqa: BLE001
-                    report["failed"].append(f"{name}: {error}")
-                    log(f"FAILED {name}: {error}")
+        for warning in entry["warnings"]:
+            report["warnings"].append(f"{entry['relative']}: {warning}")
 
-    output = os.path.join(PROJECT, "Saved", "WS2", "import_report.json")
-    os.makedirs(os.path.dirname(output), exist_ok=True)
-    with open(output, "w", encoding="utf-8") as handle:
-        json.dump(report, handle, indent=2)
-    log(f"done: {len(report['imported'])} imported, {len(report['failed'])} failed -> {output}")
+        record = {
+            "source": entry["relative"],
+            "destination": entry["destination"],
+            "format": entry["format"],
+            "importScale": entry["importScale"],
+            "assetName": entry["assetName"],
+            "lodLevel": entry["lodLevel"],
+        }
+        if DRY_RUN:
+            report["planned"].append(record)
+            log(f"would import {entry['relative']} ({entry['format']}) -> {entry['destination']}")
+            continue
+
+        try:
+            result = ue_import.import_mesh(entry["source"], entry["destination"])
+        except Exception as error:  # noqa: BLE001 - surface the reason, never hide it
+            report["failed"].append(f"{entry['relative']}: {error}")
+            log(f"FAILED {entry['relative']}: {error}")
+            continue
+
+        record.update(result)
+        report["imported"].append(record)
+        for warning in result["warnings"]:
+            report["warnings"].append(f"{entry['relative']}: {warning}")
+            log(f"WARNING {entry['relative']}: {warning}")
+        log(f"imported {entry['relative']} ({entry['format']}) -> {result['asset']}")
+        if result["flatten"] and not result["flatten"]["flattened"]:
+            log(f"kept Interchange layout for {entry['relative']}: {result['flatten']['reason']}")
+
+    write_report()
 
 
 main()

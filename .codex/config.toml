@@ -1,0 +1,43 @@
+# Codex project configuration for WiesbadenSurvivors2.
+#
+# Meshy MCP server: text/image -> 3D, remesh, retexture, rig, animate, convert.
+#   https://github.com/meshy-dev/meshy-mcp-server
+#
+# The API key is NEVER stored in this file. It is read from the environment
+# variable MESHY_API_KEY (Windows, once, then reopen the shell):
+#   setx MESHY_API_KEY "msy_..."
+# `env_vars` forwards it to the server process; a missing key makes every Meshy
+# tool answer "MESHY_API_KEY environment variable is required".
+#
+# Why `cmd /c npx`: Codex starts stdio servers directly, and on Windows the npx
+# shim is npx.cmd, which cannot be spawned without cmd.
+#
+# Verify with `codex mcp list`, then ask the agent for the Meshy credit balance
+# (free) and only then for a generation.
+[mcp_servers.meshy]
+command = "cmd"
+args = ["/c", "npx", "-y", "@meshy-ai/meshy-mcp-server"]
+env_vars = ["MESHY_API_KEY"]
+# npx downloads the package on the first start.
+startup_timeout_sec = 120
+# A generation task runs for minutes; polling is part of the same tool call.
+tool_timeout_sec = 600
+# Trimmed to the tools the asset pipeline uses (28 are available; drop this list
+# to expose all of them).
+enabled_tools = [
+  "meshy_text_to_3d",
+  "meshy_text_to_3d_refine",
+  "meshy_image_to_3d",
+  "meshy_multi_image_to_3d",
+  "meshy_get_task_status",
+  "meshy_download_model",
+  "meshy_list_models",
+  "meshy_check_balance",
+  "meshy_remesh",
+  "meshy_retexture",
+  "meshy_rig",
+  "meshy_animate",
+  "meshy_list_animations",
+  "meshy_convert",
+  "meshy_resize",
+]

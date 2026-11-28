@@ -28,6 +28,10 @@ Art/Source/*.blend1
 Data/*.tmp
 node_modules/
 
+# Meshy MCP downloads (raw generations and their metadata; curated meshes are
+# placed under Art/Export and stay versionable)
+meshy_output/
+
 # Packaged release artifacts
 Dist/
 

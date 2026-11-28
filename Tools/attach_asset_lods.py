@@ -4,8 +4,18 @@ UnrealEditor-Cmd.exe <project>.uproject -run=pythonscript -script="Tools/attach_
 """
 import json
 import os
+import sys
 
 import unreal
+
+try:
+    SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+except NameError:  # -run=pythonscript does not always define __file__
+    SCRIPT_DIR = os.path.join(os.path.abspath(unreal.Paths.project_dir()), "Tools")
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import asset_pipeline as pipeline  # noqa: E402
 
 PROJECT = os.path.abspath(unreal.Paths.project_dir())
 EXPORT = os.path.join(PROJECT, "Art", "Export")
@@ -80,16 +90,14 @@ def main():
         attach("boss", f"/Game/Art/Bosses/{asset}",
                [f"/Game/Art/Bosses/{asset}_LOD{level}" for level in (1, 2, 3)])
 
-    # Arena kits: one folder per kit, one base FBX per module.
+    # Arena kits: one folder per kit, one base mesh per module (FBX or GLB).
     arena_root = os.path.join(EXPORT, "Arena")
     for kit in sorted(os.listdir(arena_root)):
         kit_dir = os.path.join(arena_root, kit)
         if not os.path.isdir(kit_dir):
             continue
-        for name in sorted(os.listdir(kit_dir)):
-            if not name.lower().endswith(".fbx") or "_lod" in name.lower():
-                continue
-            asset = os.path.splitext(name)[0]
+        for entry in pipeline.iter_importable(kit_dir, base_only=True):
+            asset = entry["assetName"]
             attach("kit", f"/Game/Art/Arena/{kit}/{asset}",
                    [f"/Game/Art/Arena/{kit}/{asset}_LOD{level}" for level in (1, 2, 3)])
 
