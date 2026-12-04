@@ -142,7 +142,8 @@ namespace WS2
 					{
 						Tier.Pellets = FMath::Max(1, Int(*Extras, TEXT("pellets"), 1));
 						Tier.Spread = Num(*Extras, TEXT("spread"), 0.f);
-						Tier.Arc = Num(*Extras, TEXT("arc"), 0.f);
+						Tier.Arc = FMath::RadiansToDegrees(Num(*Extras, TEXT("arc"), 0.f));
+						Tier.ConeRadians = Num(*Extras, TEXT("cone"), 0.f);
 						Tier.Pierce = Num(*Extras, TEXT("pierce"), 0.f);
 						Tier.Knockback = Num(*Extras, TEXT("knock"), 0.f);
 						Tier.BlastRadius = Num(*Extras, TEXT("boom"), 0.f);
@@ -198,6 +199,15 @@ namespace WS2
 			Hero.Role = Str(Obj, TEXT("role"));
 			Hero.StartWeapon = Str(Obj, TEXT("startWeapon"));
 
+			const TSharedPtr<FJsonObject>* Ability = nullptr;
+			if (Obj->TryGetObjectField(TEXT("ability"), Ability) && Ability->IsValid())
+			{
+				Hero.Ability.Id = Str(*Ability, TEXT("id"));
+				Hero.Ability.Name = Str(*Ability, TEXT("name"));
+				Hero.Ability.Description = Str(*Ability, TEXT("desc"));
+				Hero.Ability.Cooldown = Num(*Ability, TEXT("cd"), 0.f);
+			}
+
 			const TSharedPtr<FJsonObject>* Skin = nullptr;
 			if (Obj->TryGetObjectField(TEXT("skin"), Skin) && Skin->IsValid())
 			{
@@ -210,11 +220,11 @@ namespace WS2
 			const TSharedPtr<FJsonObject>* StatsObj = nullptr;
 			if (Obj->TryGetObjectField(TEXT("stats"), StatsObj) && StatsObj->IsValid())
 			{
-				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*StatsObj)->Values)
+				for (const auto& Pair : (*StatsObj)->Values)
 				{
 					if (Pair.Value.IsValid())
 					{
-						Hero.Stats.Add(Pair.Key, static_cast<float>(Pair.Value->AsNumber()));
+						Hero.Stats.Add(FString(Pair.Key), static_cast<float>(Pair.Value->AsNumber()));
 					}
 				}
 			}
@@ -356,11 +366,11 @@ namespace WS2
 				const TSharedPtr<FJsonObject>* StatsObj = nullptr;
 				if (Obj->TryGetObjectField(TEXT("stats"), StatsObj) && StatsObj->IsValid())
 				{
-					for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*StatsObj)->Values)
+					for (const auto& Pair : (*StatsObj)->Values)
 					{
 						if (Pair.Value.IsValid())
 						{
-							Item.Stats.Add(Pair.Key, static_cast<float>(Pair.Value->AsNumber()));
+							Item.Stats.Add(FString(Pair.Key), static_cast<float>(Pair.Value->AsNumber()));
 						}
 					}
 				}
@@ -403,6 +413,8 @@ namespace WS2
 				Stat.Id = Str(Obj, TEXT("id"));
 				Stat.Name = Str(Obj, TEXT("name"));
 				Stat.Unit = Str(Obj, TEXT("unit"));
+				Stat.OfferAmount = Num(Obj, TEXT("offerAmount"), 0.f);
+				Stat.OfferEffect = Str(Obj, TEXT("offerEffect"));
 				Stats.Add(Stat);
 			}
 		}
@@ -416,7 +428,7 @@ namespace WS2
 			const TSharedRef<TJsonReader<>> VatReader = TJsonReaderFactory<>::Create(VatRaw);
 			if (FJsonSerializer::Deserialize(VatReader, VatRoot) && VatRoot.IsValid())
 			{
-				for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : VatRoot->Values)
+				for (const auto& Entry : VatRoot->Values)
 				{
 					const TSharedPtr<FJsonObject> Obj = Entry.Value.IsValid() ? Entry.Value->AsObject() : nullptr;
 					if (!Obj.IsValid())
@@ -425,7 +437,7 @@ namespace WS2
 					}
 
 					FVatInfo Info;
-					Info.Asset = Entry.Key;
+					Info.Asset = FString(Entry.Key);
 					Info.Frames = FMath::Max(1, Int(Obj, TEXT("frames"), 16));
 					Info.Fps = Num(Obj, TEXT("fps"), 24.f);
 					Info.AtlasWidth = FMath::Max(1, Int(Obj, TEXT("atlasWidth"), 64));
@@ -439,12 +451,12 @@ namespace WS2
 					const TSharedPtr<FJsonObject>* Clips = nullptr;
 					if (Obj->TryGetObjectField(TEXT("clips"), Clips) && Clips && Clips->IsValid())
 					{
-						for (const TPair<FString, TSharedPtr<FJsonValue>>& Clip : (*Clips)->Values)
+						for (const auto& Clip : (*Clips)->Values)
 						{
 							const TSharedPtr<FJsonObject> ClipObj = Clip.Value.IsValid() ? Clip.Value->AsObject() : nullptr;
 							if (ClipObj.IsValid())
 							{
-								Info.Clips.Add(Clip.Key, FIntPoint(Int(ClipObj, TEXT("start"), 0),
+								Info.Clips.Add(FString(Clip.Key), FIntPoint(Int(ClipObj, TEXT("start"), 0),
 									FMath::Max(1, Int(ClipObj, TEXT("count"), 16))));
 							}
 						}

@@ -1,17 +1,32 @@
 #include "WS2Crowd.h"
+#include "WS2WeaponVisualProfile.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Crc.h"
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
+#include "StaticMeshResources.h"
+#include "Templates/UnrealTemplate.h"
+#include "UnrealClient.h"
 #include "WS2Arena.h"
 #include "WS2Audio.h"
+#include "WS2EnemyNavigation.h"
 #include "WS2GameMode.h"
+#include "WS2GameState.h"
+#include "WS2HitMarkerPlacement.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
+#include "WS2ProjectileCover.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Crowd, Log, All);
 
@@ -20,6 +35,127 @@ static TAutoConsoleVariable<int32> CVarNoVat(
 
 namespace
 {
+	constexpr float TankTurnRate = 240.f;
+
+	bool TraceTankHeadingEnabled()
+	{
+		static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2tankheadingtrace"));
+		return bTrace;
+	}
+	constexpr float HitFeedbackDuration = 0.14f;
+	constexpr double HitFeedbackFaceHeight = 215.0;
+	constexpr double HitFeedbackDepth = 3.0;
+	constexpr float CriticalFlashOffset = 0.15f;
+	constexpr float CriticalFlashSpan = 0.06f;
+	constexpr double EnemyShotCueHeight = 130.0;
+	constexpr double LegacyEnemyShotHeight = 38.0;
+	constexpr double EnemyShotMinCameraHeight = EnemyShotCueHeight + 32.0;
+	constexpr double LegacyPickupBaseHeight = 18.0;
+	constexpr double LegacyPickupTopHeight = 24.0;
+	constexpr double PickupCueHeight = 74.0;
+	constexpr double PickupMeshHeight = 2.5;
+	constexpr int32 RichPickupAmount = 4;
+	constexpr double AbilityDisplacementStep = 18.0;
+	constexpr double AbilityPullSpace = 36.0;
+
+	void ApplyEnemyAbilityStun(AWS2Crowd::FEnemy& Enemy, float Duration)
+	{
+		// Briefly interrupt a boss without allowing long crowd-control locks.
+		const float EffectiveDuration = Enemy.bBoss ? FMath::Min(Duration, 0.4f) : Duration;
+		Enemy.AbilityStunTime = FMath::Max(Enemy.AbilityStunTime, EffectiveDuration);
+	}
+
+	constexpr double CueProjectionScale(double CameraHeight, double LayerHeight, double ReferenceHeight)
+	{
+		return (CameraHeight - LayerHeight) / (CameraHeight - ReferenceHeight);
+	}
+
+	bool UseLegacyHitFeedback()
+	{
+		static const bool bLegacy = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyhitfeedback"));
+		return bLegacy;
+	}
+
+	bool TraceImpactProof()
+	{
+		static const bool bProof = []
+		{
+			int32 Value = 0;
+			return FParse::Value(FCommandLine::Get(), TEXT("ws2impactproof="), Value) && Value > 0;
+		}();
+		return bProof;
+	}
+
+	bool UseLegacyEnemyVisualScale()
+	{
+		static const bool bLegacy = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyenemyscale"));
+		return bLegacy;
+	}
+
+	float NormalEnemyVisualRadius(float CollisionRadius, bool bLegacy)
+	{
+		if (bLegacy)
+		{
+			return FMath::Max(CollisionRadius * 2.f, 30.f);
+		}
+
+		// Keep the authored outline readable at the far camera height while
+		// reserving most of the gap between physical neighbors for gameplay.
+		return FMath::Max(CollisionRadius * 1.25f, 12.f);
+	}
+
+	constexpr EWS2ImpactFeedback GetImpactFeedback(float Applied, bool bCrit)
+	{
+		if (Applied <= 0.f)
+		{
+			return EWS2ImpactFeedback::Blocked;
+		}
+		return bCrit ? EWS2ImpactFeedback::Critical : EWS2ImpactFeedback::Normal;
+	}
+
+	float EncodeHitFeedback(EWS2ImpactFeedback Feedback, float Time)
+	{
+		if (Time <= 0.f)
+		{
+			return 0.f;
+		}
+
+		// Legacy hosts send 0..0.14 s. Keep that range for normal hits so mixed
+		// builds retain a bounded body pulse without changing the network layout.
+		if (Feedback == EWS2ImpactFeedback::Blocked)
+		{
+			return -Time;
+		}
+		if (Feedback == EWS2ImpactFeedback::Critical)
+		{
+			return CriticalFlashOffset + CriticalFlashSpan * Time / HitFeedbackDuration;
+		}
+		return Time;
+	}
+
+	struct FDecodedHitFeedback
+	{
+		EWS2ImpactFeedback Kind = EWS2ImpactFeedback::None;
+		float Strength = 0.f;
+	};
+
+	FDecodedHitFeedback DecodeHitFeedback(float Flash)
+	{
+		if (Flash < 0.f)
+		{
+			return { EWS2ImpactFeedback::Blocked, FMath::Min(-Flash / HitFeedbackDuration, 1.f) };
+		}
+		if (Flash >= CriticalFlashOffset)
+		{
+			return { EWS2ImpactFeedback::Critical, FMath::Min((Flash - CriticalFlashOffset) / CriticalFlashSpan, 1.f) };
+		}
+		if (Flash > 0.f)
+		{
+			return { EWS2ImpactFeedback::Normal, FMath::Min(Flash / HitFeedbackDuration, 1.f) };
+		}
+		return {};
+	}
+
 	FLinearColor CrowdHex(const FString& Hex, const FLinearColor& Fallback)
 	{
 		FString Value = Hex.TrimStartAndEnd();
@@ -63,6 +199,16 @@ namespace
 		return Cached.Get();
 	}
 
+	UMaterialInterface* FacingVatMaterial()
+	{
+		static TWeakObjectPtr<UMaterialInterface> Cached;
+		if (!Cached.IsValid())
+		{
+			Cached = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT"));
+		}
+		return Cached.Get();
+	}
+
 	FString TitleCase(const FString& Id)
 	{
 		FString Result;
@@ -80,7 +226,69 @@ namespace
 		return Result;
 	}
 
-	/** Every enemy row owns an asset named after its id, so shape and data stay 1:1. */
+	UTexture* LoadEnemyVatAtlas(const FString& AssetKey)
+	{
+		return LoadObject<UTexture>(nullptr,
+			*FString::Printf(TEXT("/Game/Art/VAT/%s_VAT.%s_VAT"), *AssetKey, *AssetKey));
+	}
+
+	UStaticMesh* LoadPairedEnemyVat(const FString& Key, UMaterialInterface* Material,
+		FString& OutAssetKey, UTexture*& OutAtlas)
+	{
+		const WS2::FVatInfo* Vat = WS2::FDatabase::Get().FindVat(Key);
+		if (!Vat || Vat->Frames <= 1 || Vat->AtlasWidth <= 0 || !FMath::IsFinite(Vat->Fps)
+			|| Vat->Fps <= 0.f || Vat->Extent.ContainsNaN() || Vat->Extent.GetMin() <= 0.0 || !Material)
+		{
+			return nullptr;
+		}
+		UTexture2D* Atlas = Cast<UTexture2D>(LoadEnemyVatAtlas(Key));
+		if (!Atlas)
+		{
+			return nullptr;
+		}
+#if WITH_EDITOR
+		// A cold editor can still be building the platform texture on first load.
+		const FIntPoint AtlasSize = Atlas->GetImportedSize();
+#else
+		const FIntPoint AtlasSize(Atlas->GetSizeX(), Atlas->GetSizeY());
+#endif
+		if (AtlasSize != FIntPoint(Vat->AtlasWidth, Vat->Frames))
+		{
+			return nullptr;
+		}
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr,
+			*FString::Printf(TEXT("/Game/Art/Enemies/Slice/%s.%s"), *Key, *Key));
+		if (Mesh)
+		{
+			OutAssetKey = Key;
+			OutAtlas = Atlas;
+		}
+		return Mesh;
+	}
+
+	const TCHAR* FacingEnemyVariant(const FString& Id)
+	{
+		if (Id == TEXT("runner")) return TEXT("SM_RunnerFeral");
+		if (Id == TEXT("walker")) return TEXT("SM_WalkerWeathered");
+		if (Id == TEXT("swarm")) return TEXT("SM_SwarmBrood");
+		if (Id == TEXT("shooter")) return TEXT("SM_ShooterLookout");
+		if (Id == TEXT("healer")) return TEXT("SM_HealerMedic");
+		if (Id == TEXT("spitter")) return TEXT("SM_SpitterReservoir");
+		if (Id == TEXT("mortar")) return TEXT("SM_EnemyMortar");
+		return nullptr;
+	}
+
+	uint8 QuantizeHealPose(double Now, double Until)
+	{
+		if (Now >= Until)
+		{
+			return 0;
+		}
+		const double Left = FMath::Min((Until - Now) / WS2EnemyHeal::Life, 1.0);
+		return static_cast<uint8>(FMath::RoundToInt(FMath::Square(Left) * 255.0));
+	}
+
+	/** By default, each enemy row uses the asset named after its id. */
 	FString EnemyAssetKey(const WS2::FEnemyDef& Def)
 	{
 		return TEXT("SM_") + TitleCase(Def.Id);
@@ -138,14 +346,27 @@ void AWS2Crowd::BeginPlay()
 	// Effect/pickup components are deliberately created before the first frame:
 	// lazily registering one on the first kill produced a 30 ms hitch that polluted
 	// the minimum even though the steady-state frame rate was fine.
-	EnsureProjectileMesh();
-	EnsureEnemyShotMesh();
+	EnsureEnemyShotMeshes();
 	EnsurePickupMesh();
-	UE_LOG(LogWS2Crowd, Display, TEXT("Crowd ready: %d enemy archetypes, %d bosses, %d weapons"),
-		Db.NumEnemies(), Db.Bosses.Num(), Db.Weapons.Num());
+	InitHitFeedbackMeshes();
+	InitMeleeCueMeshes();
+	InitShooterCueMeshes();
+	InitMortarCueMeshes();
+	LoadWeaponRenderAssets();
+	InitEnemyDefeatMeshes();
+	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::BossDownStone);
+	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::BossDownMetal);
+	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::CoverRicochet);
+	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::CoverSplash);
+	bTraceHitFeedback = FParse::Param(FCommandLine::Get(), TEXT("ws2hitfeedbacktrace"));
+	FParse::Value(FCommandLine::Get(), TEXT("ws2hitfeedbackshots="), HitFeedbackShotStem);
+	FParse::Value(FCommandLine::Get(), TEXT("ws2enemyvisualshots="), EnemyVisualShotStem);
+	UE_LOG(LogWS2Crowd, Display, TEXT("Crowd ready: %d enemy archetypes, %d bosses, %d weapons enemyVisualScale=%s"),
+		Db.NumEnemies(), Db.Bosses.Num(), Db.Weapons.Num(), UseLegacyEnemyVisualScale() ? TEXT("legacy") : TEXT("collision"));
 	if (!HasAuthority())
 	{
 		RenderNetSnapshot();
+		OnRep_NetProjectiles();
 	}
 }
 
@@ -154,9 +375,15 @@ void AWS2Crowd::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AWS2Crowd, NetEnemies);
 	DOREPLIFETIME(AWS2Crowd, NetProjectiles);
+	DOREPLIFETIME(AWS2Crowd, NetWeaponFx);
 	DOREPLIFETIME(AWS2Crowd, NetShots);
 	DOREPLIFETIME(AWS2Crowd, NetPickups);
 	DOREPLIFETIME(AWS2Crowd, NetAliveCount);
+	DOREPLIFETIME(AWS2Crowd, MeleeCues);
+	DOREPLIFETIME(AWS2Crowd, ShooterCues);
+	DOREPLIFETIME(AWS2Crowd, MortarCues);
+	DOREPLIFETIME(AWS2Crowd, HealCues);
+	DOREPLIFETIME(AWS2Crowd, BossDefeatCue);
 }
 
 void AWS2Crowd::Init(AWS2Arena* InArena, AWS2PlayerPawn* InPlayer, AWS2GameMode* InGameMode)
@@ -166,6 +393,11 @@ void AWS2Crowd::Init(AWS2Arena* InArena, AWS2PlayerPawn* InPlayer, AWS2GameMode*
 	Players.Reset();
 	AddPlayer(InPlayer);
 	Enemies.Reserve(2048);
+	EnemyNavigation.Reset();
+	if (HasAuthority() && !FParse::Param(FCommandLine::Get(), TEXT("ws2legacyenemynav")))
+	{
+		EnemyNavigation = MakeShared<FWS2EnemyNavigation>();
+	}
 }
 
 void AWS2Crowd::AddPlayer(AWS2PlayerPawn* InPlayer)
@@ -184,6 +416,19 @@ void AWS2Crowd::AddPlayer(AWS2PlayerPawn* InPlayer)
 void AWS2Crowd::RemovePlayer(AWS2PlayerPawn* InPlayer)
 {
 	Players.Remove(InPlayer);
+	for (FEnemy& Enemy : Enemies)
+	{
+		if (Enemy.MeleeTarget.Get() == InPlayer)
+		{
+			CancelEnemyMelee(Enemy, TEXT("target"));
+		}
+		if (Enemy.ShooterTarget.Get() == InPlayer)
+		{
+			CancelEnemyShooter(Enemy, TEXT("target"));
+		}
+	}
+	MeleeCadences.Remove(TWeakObjectPtr<AWS2PlayerPawn>(InPlayer));
+	ShooterCadences.Remove(TWeakObjectPtr<AWS2PlayerPawn>(InPlayer));
 	if (Player == InPlayer)
 	{
 		Player = Players.Num() > 0 ? Players[0] : nullptr;
@@ -194,6 +439,18 @@ void AWS2Crowd::PrunePlayers()
 {
 	const int32 Before = Players.Num();
 	Players.RemoveAll([](AWS2PlayerPawn* Candidate) { return !IsValid(Candidate); });
+	const auto PruneCadences = [](auto& Cadences)
+	{
+		for (auto It = Cadences.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid() && It.Value().Pending == 0)
+			{
+				It.RemoveCurrent();
+			}
+		}
+	};
+	PruneCadences(MeleeCadences);
+	PruneCadences(ShooterCadences);
 	if (!IsValid(Player))
 	{
 		Player = Players.Num() > 0 ? Players[0] : nullptr;
@@ -257,8 +514,77 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	}
 
 	const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(DefIndex);
+	const bool bTank = Def.Id == TEXT("tank");
+	const bool bSwarm = Def.Id == TEXT("swarm");
+	const bool bShooter = Def.Id == TEXT("shooter");
+	const bool bHealer = Def.Id == TEXT("healer");
+	const bool bSpitterArt = Def.Id == TEXT("spitter");
+	const bool bMortarArt = Def.Id == TEXT("mortar");
+	if (bTank)
+	{
+		TankMeshDefIndex = DefIndex;
+	}
+	if (bHealer)
+	{
+		HealerMeshDefIndex = DefIndex;
+	}
+	if (bMortarArt)
+	{
+		MortarMeshDefIndex = DefIndex;
+	}
+	const bool bLegacyTank = bTank && FParse::Param(FCommandLine::Get(), TEXT("ws2legacytank"));
+	static const bool bLegacyTankPaint = FParse::Param(FCommandLine::Get(), TEXT("ws2legacytankpaint"));
+	static const bool bLegacyInfantry = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyinfantry"));
+	static const bool bLegacySwarm = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyswarm"));
+	static const bool bLegacyShooterArt = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyshooterart"));
+	static const bool bLegacyHealerArt = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyhealerart"));
+	static const bool bLegacyRangedArt = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyrangedart"));
+	const bool bLegacyFacing = bHealer ? bLegacyHealerArt : bShooter ? bLegacyShooterArt
+		: bSwarm ? bLegacySwarm : (bSpitterArt || bMortarArt) ? bLegacyRangedArt : bLegacyInfantry;
+	const TCHAR* FacingVariant = FacingEnemyVariant(Def.Id);
 	FString AssetKey;
-	UStaticMesh* Archetype = LoadEnemyArchetype(Def, AssetKey);
+	UTexture* Atlas = nullptr;
+	UMaterialInterface* Base = VatMaterial();
+	UMaterialInterface* FacingBase = FacingVariant && !bLegacyFacing ? FacingVatMaterial() : nullptr;
+	UStaticMesh* Archetype = nullptr;
+	if (FacingBase)
+	{
+		Archetype = LoadPairedEnemyVat(FacingVariant, FacingBase, AssetKey, Atlas);
+	}
+	const bool bFacingAuthored = Archetype != nullptr;
+	bool bPaintedTank = false;
+	if (bTank && !bLegacyTank)
+	{
+		if (!bLegacyTankPaint)
+		{
+			UMaterialInterface* TankPaint = FacingVatMaterial();
+			Archetype = LoadPairedEnemyVat(TEXT("SM_TankFieldArmor"), TankPaint, AssetKey, Atlas);
+			if (Archetype)
+			{
+				Base = TankPaint;
+				bPaintedTank = true;
+			}
+		}
+		if (!Archetype)
+		{
+			Archetype = LoadPairedEnemyVat(TEXT("SM_TankArmored"), Base, AssetKey, Atlas);
+		}
+	}
+	const bool bArmoredTank = bTank && Archetype != nullptr;
+	static const bool bLegacyTankHeading = FParse::Param(FCommandLine::Get(), TEXT("ws2legacytankheading"));
+	if (bPaintedTank && !bLegacyTankHeading)
+	{
+		FacingEnemyMeshes.Add(DefIndex);
+	}
+	if (bFacingAuthored)
+	{
+		Base = FacingBase;
+		FacingEnemyMeshes.Add(DefIndex);
+	}
+	if (!Archetype)
+	{
+		Archetype = LoadEnemyArchetype(Def, AssetKey);
+	}
 
 	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
 	Mesh->SetMobility(EComponentMobility::Movable);
@@ -271,16 +597,22 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	Mesh->SetForcedLodModel(1);
 
 	const FBoxSphereBounds ArchetypeBounds = Archetype->GetBounds();
-	const float MeshRadius = FMath::Max(1.f, FMath::Max(ArchetypeBounds.BoxExtent.X, ArchetypeBounds.BoxExtent.Y));
-	const float VisualRadius = FMath::Max(Def.Radius * 2.f, 30.f);
-	DefScale.Add(DefIndex, FMath::Clamp(VisualRadius / MeshRadius, 0.02f, 20.f));
+	const float MeshRadius = FMath::Max(ArchetypeBounds.BoxExtent.X, ArchetypeBounds.BoxExtent.Y);
+	const float VisualRadius = NormalEnemyVisualRadius(Def.Radius, UseLegacyEnemyVisualScale());
+	const float Scale = FMath::Clamp(VisualRadius / FMath::Max(1.f, MeshRadius), 0.02f, 20.f);
+	DefScale.Add(DefIndex, Scale);
+	UE_LOG(LogWS2Crowd, Display, TEXT("ENEMY VISUAL id=%s collisionR=%.2f visualR=%.2f"),
+		*Def.Id, Def.Radius, MeshRadius * Scale);
 
 	const WS2::FVatInfo* Vat = WS2::FDatabase::Get().FindVat(AssetKey);
-	if (UMaterialInterface* Base = VatMaterial())
+	int32 FixedFrame = INDEX_NONE;
+	if (Base)
 	{
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Mesh);
-		UTexture* Atlas = LoadObject<UTexture>(nullptr,
-			*FString::Printf(TEXT("/Game/Art/VAT/%s_VAT.%s_VAT"), *AssetKey, *AssetKey));
+		if (!Atlas)
+		{
+			Atlas = LoadEnemyVatAtlas(AssetKey);
+		}
 		if (Atlas)
 		{
 			Mid->SetTextureParameterValue(TEXT("VAT"), Atlas);
@@ -292,15 +624,40 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 		}
 		FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(0.9f, 0.3f, 0.35f)) * 0.65f;
 		Tint.A = 1.f;
-		Mid->SetVectorParameterValue(TEXT("Color"), Tint);
-		const bool bNoVat = CVarNoVat.GetValueOnGameThread() > 0;
-		Mid->SetVectorParameterValue(TEXT("VATExtent"),
-			bNoVat ? FVector::ZeroVector : (Vat ? Vat->Extent : FVector(20.f, 20.f, 20.f)));
-		Mid->SetScalarParameterValue(TEXT("VATFrames"), Vat ? static_cast<float>(Vat->Frames) : 16.f);
+		Mid->SetVectorParameterValue(TEXT("Color"), bFacingAuthored || bPaintedTank ? FLinearColor::White : Tint);
+		const bool bNoVat = CVarNoVat.GetValueOnGameThread() > 0 || (bTank && !Atlas);
+		FVector Extent = Vat ? Vat->Extent : FVector(20.f, 20.f, 20.f);
+		// The flat tank material needs pre-scaled offsets. The painted material
+		// applies the instance transform, including the scale, to the same atlas.
+		if (bArmoredTank && !bPaintedTank)
+		{
+			Extent *= Scale;
+		}
+		Mid->SetVectorParameterValue(TEXT("VATExtent"), bNoVat ? FVector::ZeroVector : Extent);
+		const float Frames = Vat ? static_cast<float>(Vat->Frames) : 16.f;
+		int32 RequestedFrame = INDEX_NONE;
+		const TCHAR* FrameOption = nullptr;
+		if (bTank)
+		{
+			FrameOption = TEXT("ws2tankframe=");
+		}
+		else if (bFacingAuthored)
+		{
+			FrameOption = bHealer ? TEXT("ws2healerframe=") : bShooter ? TEXT("ws2shooterframe=")
+				: bSwarm ? TEXT("ws2swarmframe=") : bSpitterArt ? TEXT("ws2spitterframe=")
+				: bMortarArt ? TEXT("ws2mortarframe=") : TEXT("ws2infantryframe=");
+		}
+		if (FrameOption && Vat && Atlas && FParse::Value(FCommandLine::Get(), FrameOption, RequestedFrame)
+			&& RequestedFrame >= 0)
+		{
+			FixedFrame = FMath::Min(RequestedFrame, Vat->Frames - 1);
+		}
+		const bool bFixedFrame = FixedFrame != INDEX_NONE;
+		Mid->SetScalarParameterValue(TEXT("VATFrames"), Frames);
 		Mid->SetScalarParameterValue(TEXT("VATFps"), Vat ? Vat->Fps : 24.f);
-		Mid->SetScalarParameterValue(TEXT("VATCount"), Vat ? static_cast<float>(Vat->Frames) : 16.f);
-		Mid->SetScalarParameterValue(TEXT("VATStart"), 0.f);
-		Mid->SetScalarParameterValue(TEXT("VATRandomize"), 1.f);
+		Mid->SetScalarParameterValue(TEXT("VATCount"), bFixedFrame ? 1.f : Frames);
+		Mid->SetScalarParameterValue(TEXT("VATStart"), bFixedFrame ? static_cast<float>(FixedFrame) : 0.f);
+		Mid->SetScalarParameterValue(TEXT("VATRandomize"), bFixedFrame ? 0.f : 1.f);
 		const int32 NumSlots = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetStaticMaterials().Num() : 0;
 		for (int32 Slot = 0; Slot < NumSlots; ++Slot)
 		{
@@ -314,6 +671,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	}
 	else if (UMaterialInterface* ColorBase = CrowdColorMaterial())
 	{
+		Base = ColorBase;
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ColorBase, Mesh);
 		Mid->SetVectorParameterValue(TEXT("Color"), CrowdHex(Def.Color, FLinearColor(0.9f, 0.3f, 0.35f)));
 		const int32 NumSlots = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetStaticMaterials().Num() : 0;
@@ -328,6 +686,35 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	Mesh->SetCastShadow(false);
 	Mesh->RegisterComponent();
 	Mesh->MarkRenderStateDirty();
+
+	if (bTank)
+	{
+		const FString TankVisual = FString::Printf(
+			TEXT("TANK VISUAL variant=%s forcedLegacy=%d mesh=%s atlas=%s frames=%d tankFrame=%d scale=%.3f"),
+			bArmoredTank ? TEXT("armored") : TEXT("legacy"), bLegacyTank, *GetPathNameSafe(Archetype),
+			*GetPathNameSafe(Atlas), Vat ? Vat->Frames : 0, FixedFrame, Scale);
+		UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *TankVisual);
+		WS2PackageTrace::Write(TankVisual);
+		const FStaticMeshRenderData* RenderData = Archetype->GetRenderData();
+		const uint32 Colors = RenderData && RenderData->LODResources.Num() > 0
+			? RenderData->LODResources[0].VertexBuffers.ColorVertexBuffer.GetNumVertices() : 0;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("TANK PAINT mode=%s material=%s vertexColors=%u"),
+			bPaintedTank ? TEXT("field") : bArmoredTank ? TEXT("flat") : TEXT("legacy"),
+			*GetPathNameSafe(Base), Colors));
+	}
+	if (FacingVariant)
+	{
+		const FStaticMeshRenderData* RenderData = Archetype->GetRenderData();
+		const uint32 Colors = RenderData && RenderData->LODResources.Num() > 0
+			? RenderData->LODResources[0].VertexBuffers.ColorVertexBuffer.GetNumVertices() : 0;
+		const FString Visual = FString::Printf(
+			TEXT("ENEMY VARIANT id=%s variant=%s mesh=%s atlas=%s material=%s frames=%d scale=%.3f radius=%.1f vertexColors=%u fixedFrame=%d"),
+			*Def.Id, bFacingAuthored ? TEXT("authored") : TEXT("legacy"), *GetPathNameSafe(Archetype),
+			*GetPathNameSafe(Atlas), *GetPathNameSafe(Base), Vat ? Vat->Frames : 0, Scale, Def.Radius, Colors, FixedFrame);
+		UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Visual);
+		WS2PackageTrace::Write(Visual);
+	}
 
 	const int32 MeshIndex = EnemyMeshes.Add(Mesh);
 	DefToMesh.Add(DefIndex, MeshIndex);
@@ -349,7 +736,13 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 	}
 	const WS2::FBossDef& Def = Db.Bosses[BossDefIndex];
 	FString AssetKey;
-	UStaticMesh* Archetype = LoadBossArchetype(Def, AssetKey);
+	UStaticMesh* Archetype = nullptr;
+	UMaterialInterface* BossPaint = nullptr;
+	const bool bPainted = TryLoadCityBossArt(Def, Archetype, BossPaint);
+	if (!bPainted)
+	{
+		Archetype = LoadBossArchetype(Def, AssetKey);
+	}
 
 	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
 	Mesh->SetMobility(EComponentMobility::Movable);
@@ -362,7 +755,14 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 	const float VisualRadius = FMath::Max(Def.Radius * 2.4f, 100.f);
 	BossScale.Add(BossDefIndex, FMath::Clamp(VisualRadius / MeshRadius, 0.02f, 30.f));
 
-	if (UMaterialInterface* Base = CrowdColorMaterial())
+	if (bPainted)
+	{
+		AssetKey = GetNameSafe(Archetype);
+		PaintedBossMeshes.Add(BossDefIndex);
+		Mesh->SetMaterial(0, BossPaint);
+		Mesh->SetNumCustomDataFloats(1);
+	}
+	else if (UMaterialInterface* Base = CrowdColorMaterial())
 	{
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Mesh);
 		FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(1.f, 0.7f, 0.3f));
@@ -383,6 +783,16 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 
 	const int32 MeshIndex = BossMeshes.Add(Mesh);
 	BossToMesh.Add(BossDefIndex, MeshIndex);
+	static const bool bTraceBossVisual = FParse::Param(FCommandLine::Get(), TEXT("ws2bossvisualtrace"));
+	if (bTraceBossVisual && (Def.Id == TEXT("kurhaus") || Def.Id == TEXT("marktturm")))
+	{
+		const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT")
+			: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("BOSS VISUAL INIT role=%s boss=%s style=%s mesh=%s assetMaterial=%s loaded=%d baseScale=%.5f"),
+			RoleName, *Def.Id, bPainted ? TEXT("authored") : TEXT("legacy"), *GetPathNameSafe(Archetype),
+			*GetPathNameSafe(bPainted ? BossPaint : CrowdColorMaterial()), Archetype != nullptr, BossScale.FindRef(BossDefIndex)));
+	}
 	UE_LOG(LogWS2Crowd, Display, TEXT("boss archetype %s: mesh=%s phases=%d"),
 		*AssetKey, *GetNameSafe(Archetype), Def.Phases.Num());
 	return Mesh;
@@ -401,57 +811,108 @@ UStaticMesh* AWS2Crowd::LoadBossArchetype(const WS2::FBossDef& Def, FString& Out
 	return Mesh;
 }
 
-UInstancedStaticMeshComponent* AWS2Crowd::EnsureProjectileMesh()
-{
-	if (ProjectileMesh)
-	{
-		return ProjectileMesh;
-	}
-
-	if (GameMode) GameMode->SetFrameTag(TEXT("first-projectile-mesh"));
-	ProjectileMesh = NewObject<UInstancedStaticMeshComponent>(this, TEXT("Projectiles"));
-	ProjectileMesh->SetupAttachment(Root);
-	AddInstanceComponent(ProjectileMesh);
-	ProjectileMesh->RegisterComponent();
-	ProjectileMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-	ProjectileMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ProjectileMesh->SetCastShadow(false);
-	ProjectileMesh->SetMobility(EComponentMobility::Movable);
-
-	if (UMaterialInterface* Base = CrowdColorMaterial())
-	{
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, ProjectileMesh);
-		Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.85f, 0.35f));
-		ProjectileMesh->SetMaterial(0, Mid);
-		EnemyMaterials.Add(Mid);
-	}
-	return ProjectileMesh;
-}
-
-UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyShotMesh()
+void AWS2Crowd::EnsureEnemyShotMeshes()
 {
 	if (EnemyShotMesh)
 	{
-		return EnemyShotMesh;
+		return;
 	}
 
 	if (GameMode) GameMode->SetFrameTag(TEXT("first-enemy-shot-mesh"));
-	EnemyShotMesh = NewObject<UInstancedStaticMeshComponent>(this, TEXT("EnemyShots"));
-	EnemyShotMesh->SetupAttachment(Root);
-	AddInstanceComponent(EnemyShotMesh);
-	EnemyShotMesh->RegisterComponent();
-	EnemyShotMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-	EnemyShotMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	EnemyShotMesh->SetCastShadow(false);
-	EnemyShotMesh->SetMobility(EComponentMobility::Movable);
 
-	if (UMaterialInterface* Base = CrowdColorMaterial())
+	const bool bLegacy = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyenemyshot"));
+	UStaticMesh* Cube = bLegacy ? nullptr : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Shape = Cube ? Cube : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	const auto CreateLayer = [this, Shape](const TCHAR* Name, const FLinearColor& Color)
 	{
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, EnemyShotMesh);
-		Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.22f, 0.22f));
-		EnemyShotMesh->SetMaterial(0, Mid);
+		UInstancedStaticMeshComponent* Layer = NewObject<UInstancedStaticMeshComponent>(this, Name);
+		Layer->SetMobility(EComponentMobility::Movable);
+		Layer->SetupAttachment(Root);
+		AddInstanceComponent(Layer);
+		Layer->SetStaticMesh(Shape);
+		Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Layer->SetCastShadow(false);
+		if (UMaterialInterface* Base = CrowdColorMaterial())
+		{
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Layer);
+			Mid->SetVectorParameterValue(TEXT("Color"), Color);
+			Layer->SetMaterial(0, Mid);
+		}
+		Layer->RegisterComponent();
+		return Layer;
+	};
+
+	if (Cube)
+	{
+		EnemyShotOutlineMesh = CreateLayer(TEXT("EnemyShotOutline"), FLinearColor(0.04f, 0.009f, 0.018f));
 	}
-	return EnemyShotMesh;
+	EnemyShotMesh = CreateLayer(TEXT("EnemyShots"), Cube
+		? FLinearColor(1.f, 0.28f, 0.33f) : FLinearColor(1.f, 0.22f, 0.22f));
+	UE_LOG(LogWS2Crowd, Display, TEXT("ENEMY SHOT VISUAL shape=%s layers=%d worldZ=%.0f"),
+		Cube ? TEXT("diamond") : TEXT("sphere"), Cube ? 2 : 1, Cube ? EnemyShotCueHeight : LegacyEnemyShotHeight);
+}
+
+void AWS2Crowd::ClearEnemyShotMeshes()
+{
+	if (EnemyShotMesh && EnemyShotMesh->GetInstanceCount() > 0)
+	{
+		EnemyShotMesh->ClearInstances();
+	}
+	if (EnemyShotOutlineMesh && EnemyShotOutlineMesh->GetInstanceCount() > 0)
+	{
+		EnemyShotOutlineMesh->ClearInstances();
+	}
+}
+
+FVector AWS2Crowd::GetCueProjectionOrigin() const
+{
+
+	const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+	if (!Controller || !Controller->IsLocalController() || !Controller->PlayerCameraManager
+		|| Controller->PlayerCameraManager->IsOrthographic())
+	{
+		return FVector::ZeroVector;
+	}
+
+	FVector Origin;
+	FRotator Rotation;
+	Controller->GetPlayerViewPoint(Origin, Rotation);
+	return Origin.Z > EnemyShotMinCameraHeight && Rotation.Vector().Z < -0.9
+		? Origin : FVector::ZeroVector;
+}
+
+void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVector& ProjectionOrigin)
+{
+	if (!EnemyShotMesh)
+	{
+		return;
+	}
+
+	if (!EnemyShotOutlineMesh)
+	{
+		const float Scale = Radius * 2.f / 100.f;
+		EnemyShotMesh->AddInstance(FTransform(FRotator::ZeroRotator,
+			FVector(World.X, World.Y, LegacyEnemyShotHeight), FVector(Scale)), false);
+		return;
+	}
+
+	// Map each front face onto the original shot's viewing rays. Translating and
+	// scaling together keeps the outline center and diameter aligned on screen.
+	const bool bProject = ProjectionOrigin.Z > EnemyShotMinCameraHeight;
+	const double OutlineCenterZ = bProject ? EnemyShotCueHeight : LegacyEnemyShotHeight - 1.5;
+	const double BaseScale = Radius * 1.4142135623730951 / 100.0;
+	const FVector2D ViewXY(ProjectionOrigin.X, ProjectionOrigin.Y);
+	const auto LayerTransform = [&](double CenterZ, double Depth, double RelativeScale)
+	{
+		const double Factor = bProject ? CueProjectionScale(ProjectionOrigin.Z, CenterZ + Depth * 0.5, LegacyEnemyShotHeight) : 1.0;
+		const FVector2D Center = ViewXY + (World - ViewXY) * Factor;
+		const double Scale = BaseScale * RelativeScale * Factor;
+		return FTransform(FRotator(0.0, 45.0, 0.0), FVector(Center.X, Center.Y, CenterZ),
+			FVector(Scale, Scale, Depth / 100.0));
+	};
+
+	EnemyShotOutlineMesh->AddInstance(LayerTransform(OutlineCenterZ, 3.0, 1.0), false);
+	EnemyShotMesh->AddInstance(LayerTransform(OutlineCenterZ + 3.0, 2.0, 0.68), false);
 }
 
 UInstancedStaticMeshComponent* AWS2Crowd::EnsurePickupMesh()
@@ -462,25 +923,142 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsurePickupMesh()
 	}
 
 	if (GameMode) GameMode->SetFrameTag(TEXT("first-pickup-mesh"));
+	UStaticMesh* SalvageMesh = FParse::Param(FCommandLine::Get(), TEXT("ws2legacypickup")) ? nullptr :
+		LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Props/SM_MaterialSalvage.SM_MaterialSalvage"));
+	bSalvagePickup = SalvageMesh != nullptr;
 	PickupMesh = NewObject<UInstancedStaticMeshComponent>(this, TEXT("Pickups"));
 	PickupMesh->SetupAttachment(Root);
 	AddInstanceComponent(PickupMesh);
-	PickupMesh->RegisterComponent();
-	PickupMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+	PickupMesh->SetMobility(EComponentMobility::Movable);
+	PickupMesh->SetStaticMesh(bSalvagePickup ? SalvageMesh :
+		LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
 	PickupMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PickupMesh->SetCastShadow(false);
-	PickupMesh->SetMobility(EComponentMobility::Movable);
 
 	if (UMaterialInterface* Base = CrowdColorMaterial())
 	{
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, PickupMesh);
-		Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 1.f, 0.6f));
-		PickupMesh->SetMaterial(0, Mid);
+		if (bSalvagePickup)
+		{
+			const TArray<FStaticMaterial>& Slots = SalvageMesh->GetStaticMaterials();
+			for (int32 Index = 0; Index < Slots.Num(); ++Index)
+			{
+				const FString Name = GetNameSafe(Slots[Index].MaterialInterface);
+				FLinearColor Tint(0.023f, 0.047f, 0.039f);
+				if (Name.Contains(TEXT("Rim")))
+				{
+					Tint = FLinearColor(0.20f, 0.70f, 0.46f);
+				}
+				else if (Name.Contains(TEXT("Core")))
+				{
+					Tint = FLinearColor(0.51f, 0.94f, 0.70f);
+				}
+				UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, PickupMesh);
+				Mid->SetVectorParameterValue(TEXT("Color"), Tint);
+				PickupMesh->SetMaterial(Index, Mid);
+			}
+		}
+		else
+		{
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, PickupMesh);
+			Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 1.f, 0.6f));
+			PickupMesh->SetMaterial(0, Mid);
+		}
 	}
+	PickupMesh->RegisterComponent();
 	return PickupMesh;
 }
 
-int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite)
+void AWS2Crowd::RenderPickup(const FVector2D& World, bool bRich, const FVector& ProjectionOrigin)
+{
+	if (!bSalvagePickup)
+	{
+		PickupMesh->AddInstance(FTransform(FRotator::ZeroRotator,
+			FVector(World, LegacyPickupBaseHeight), FVector(0.22f, 0.22f, 0.12f)), false);
+		return;
+	}
+
+	// Draw the badge above short enemies without shifting its screen position
+	// away from the actual pickup.
+	const bool bProject = ProjectionOrigin.Z > PickupCueHeight + 32.0;
+	const double BaseZ = bProject ? PickupCueHeight : LegacyPickupBaseHeight;
+	const double Factor = bProject
+		? CueProjectionScale(ProjectionOrigin.Z, BaseZ + PickupMeshHeight, LegacyPickupTopHeight) : 1.0;
+	const FVector2D CameraXY(ProjectionOrigin.X, ProjectionOrigin.Y);
+	const FVector2D Center = CameraXY + (World - CameraXY) * Factor;
+	const double Scale = (bRich ? 1.22 : 1.0) * Factor;
+	PickupMesh->AddInstance(FTransform(FRotator(0.0, 30.0, 0.0), FVector(Center, BaseZ), FVector(Scale, Scale, 1.0)), false);
+}
+
+void AWS2Crowd::TracePickupVisual(int32 RichCount)
+{
+	static const bool bTrace = []
+	{
+		int32 Flag = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2lootproof="), Flag) && Flag > 0;
+	}();
+	const int32 Tier = RichCount > 0 ? 1 : 0;
+	if (!bTrace || Tier <= TracedPickupTier || PickupMesh->GetInstanceCount() == 0)
+	{
+		return;
+	}
+	TracedPickupTier = Tier;
+	const FString Line = FString::Printf(TEXT("PICKUP VISUAL role=%s style=%s shape=%s pickups=%d rich=%d"),
+		HasAuthority() ? TEXT("authority") : TEXT("client"), bSalvagePickup ? TEXT("salvage") : TEXT("legacy"),
+		bSalvagePickup ? TEXT("hex-badge") : TEXT("disc"), PickupMesh->GetInstanceCount(), RichCount);
+	UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Line);
+	WS2PackageTrace::Write(Line);
+}
+
+void AWS2Crowd::InitHitFeedbackMeshes()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* Material = CrowdColorMaterial();
+	if (!Cube || !Material)
+	{
+		return;
+	}
+
+	const auto CreateLayer = [this, Cube, Material](const FLinearColor& Color)
+	{
+		UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
+		Mesh->SetMobility(EComponentMobility::Movable);
+		Mesh->SetupAttachment(Root);
+		AddInstanceComponent(Mesh);
+		Mesh->SetStaticMesh(Cube);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCastShadow(false);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Material, Mesh);
+		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Mesh->SetMaterial(0, Mid);
+		Mesh->RegisterComponent();
+		return Mesh;
+	};
+	const FLinearColor Colors[HitFeedbackKindCount] = {
+		FLinearColor(0.30f, 0.88f, 1.f),
+		FLinearColor(1.f, 0.96f, 0.83f),
+		FLinearColor(1.f, 0.55f, 0.10f)
+	};
+	for (const FLinearColor& Color : Colors)
+	{
+		HitFeedbackMeshes.Add(CreateLayer(Color));
+	}
+	if (!UseLegacyHitFeedback())
+	{
+		HitFeedbackOutlineMesh = CreateLayer(FLinearColor(0.021f, 0.017f, 0.024f));
+	}
+}
+
+FVector2D AWS2Crowd::ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng)
+{
+	return DepenetrateSpawn(Arena->ClampToBounds(Position, Radius), Radius, PositionRng);
+}
+
+int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite, bool bResolvedPosition)
 {
 	if (!Arena)
 	{
@@ -498,7 +1076,7 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	FEnemy Enemy;
 	Enemy.DefIndex = DefIndex;
 	MaxEnemyRadius = FMath::Max(MaxEnemyRadius, Def.Radius);
-	Enemy.Pos = DepenetrateSpawn(Arena->ClampToBounds(Position, Def.Radius), Def.Radius);
+	Enemy.Pos = bResolvedPosition ? Position : ResolveWaveSpawnPosition(Position, Def.Radius, Rng);
 	Enemy.MaxHp = Def.Hp;
 	Enemy.Hp = Def.Hp;
 	Enemy.Radius = Def.Radius;
@@ -507,6 +1085,26 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	Enemy.Armor = Def.Armor;
 	Enemy.bAlive = true;
 	Enemy.bFlying = Def.bFly;
+	Enemy.bTrackVisualFacing = Def.Id == TEXT("tank") || FacingEnemyVariant(Def.Id) != nullptr;
+	static const bool bLegacyShooter = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyshooter"));
+	Enemy.bSpitter = Def.Id == TEXT("spitter");
+	Enemy.bMortar = Def.Id == TEXT("mortar");
+	Enemy.bTelegraphedShooter = (Def.Id == TEXT("shooter") && !bLegacyShooter) || Enemy.bSpitter;
+	Enemy.bTrackVisualFacing = Enemy.bTrackVisualFacing || Enemy.bSpitter || Enemy.bMortar;
+	static const bool bLegacyMelee = FParse::Param(FCommandLine::Get(), TEXT("ws2legacymelee"));
+	if (!bLegacyMelee)
+	{
+		Enemy.MeleeKind = Def.Id == TEXT("runner") ? EWS2MeleeKind::Runner
+			: Def.Id == TEXT("walker") ? EWS2MeleeKind::Walker : EWS2MeleeKind::None;
+	}
+	if (Enemy.bTrackVisualFacing)
+	{
+		if (const AWS2PlayerPawn* Target = NearestPlayer(Enemy.Pos))
+		{
+			const FVector2D Direction = Target->GetArenaPos() - Enemy.Pos;
+			Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X));
+		}
+	}
 	Enemy.bElite = bElite || Def.Id.Contains(TEXT("elite")) || Def.Id.Contains(TEXT("juggernaut"));
 	Enemy.FireTimer = Rng.Range(0.6f, 1.8f);
 	Enemy.AbilityTimer = Rng.Range(1.5f, 3.5f);
@@ -545,7 +1143,7 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	return Slot;
 }
 
-int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale)
+int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale, bool bResolvedPosition)
 {
 	if (!Arena)
 	{
@@ -572,10 +1170,14 @@ int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, 
 	Enemy.bAlive = true;
 	Enemy.Phase = 0;
 	Enemy.FireTimer = 1.4f;
-	Enemy.Pos = DepenetrateSpawn(Arena->ClampToBounds(Position, Def.Radius), Def.Radius);
+	Enemy.Pos = bResolvedPosition ? Position : ResolveWaveSpawnPosition(Position, Def.Radius, Rng);
 	MaxEnemyRadius = FMath::Max(MaxEnemyRadius, Def.Radius);
 
 	EnsureBossMesh(BossDefIndex);
+	if (const AWS2PlayerPawn* Target = NearestPlayer(Enemy.Pos))
+	{
+		FaceCityBoss(Enemy, Target->GetArenaPos() - Enemy.Pos, 360.f);
+	}
 
 	int32 Slot = INDEX_NONE;
 	if (FreeSlots.Num() > 0)
@@ -661,7 +1263,7 @@ int32 AWS2Crowd::GetActiveBossPhase() const
 	return 0;
 }
 
-bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutPos, float& OutHpPct) const
+bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const
 {
 	// Named bosses take priority over the slice elite.
 	for (const FEnemy& Enemy : Enemies)
@@ -669,8 +1271,8 @@ bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutPos, float& OutHpPct
 		if (Enemy.bAlive && Enemy.bBoss)
 		{
 			const WS2::FBossDef& Def = WS2::FDatabase::Get().Bosses[Enemy.BossIndex];
-			OutName = FString::Printf(TEXT("%s  P%d"), *Def.Name, Enemy.Phase + 1);
-			OutPos = Arena ? Arena->ArenaToWorld(Enemy.Pos) : Enemy.Pos;
+			OutName = Def.Name;
+			OutWorldPosition = Arena ? Arena->ArenaToWorld(Enemy.Pos) : Enemy.Pos;
 			OutHpPct = Enemy.MaxHp > 0.f ? FMath::Clamp(Enemy.Hp / Enemy.MaxHp, 0.f, 1.f) : 0.f;
 			return true;
 		}
@@ -683,7 +1285,7 @@ bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutPos, float& OutHpPct
 		}
 		const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
 		OutName = Def.Name;
-		OutPos = Arena ? Arena->ArenaToWorld(Enemy.Pos) : Enemy.Pos;
+		OutWorldPosition = Arena ? Arena->ArenaToWorld(Enemy.Pos) : Enemy.Pos;
 		OutHpPct = Enemy.MaxHp > 0.f ? FMath::Clamp(Enemy.Hp / Enemy.MaxHp, 0.f, 1.f) : 0.f;
 		return true;
 	}
@@ -711,33 +1313,253 @@ int32 AWS2Crowd::SpawnBurst(const WS2::FEnemyDef& Def, int32 Count, float RingRa
 	return Spawned;
 }
 
-void AWS2Crowd::SpawnProjectile(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
-	int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback, const FLinearColor& Color)
+void AWS2Crowd::RunStatCombatProof(AWS2PlayerPawn* Shooter)
 {
-	SpawnProjectileEx(From, Dir, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback, Color,
+	const auto Trace = [](const FString& Fields)
+	{
+		const FString Line = TEXT("STAT COMBAT PROOF ") + Fields;
+		UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Line);
+		WS2PackageTrace::Write(Line);
+	};
+	if (!HasAuthority() || !Arena || Arena->GetDef().Id != TEXT("warmerdamm") || !GetWorld() ||
+		!IsValid(Shooter) || !Players.Contains(Shooter) || Shooter->bDown || Shooter->MaxHp < 10.f ||
+		!Enemies.IsEmpty() || !Projectiles.IsEmpty() || !Pickups.IsEmpty() || !FreeSlots.IsEmpty() ||
+		AliveCount != 0 || !KillCounts.IsValidIndex(0))
+	{
+		Trace(TEXT("result=fail reason=expected_empty_warmerdamm_and_live_registered_shooter"));
+		return;
+	}
+
+	constexpr float Step = 0.05f;
+	constexpr float ProjectileSpeed = 1100.f;
+	const FVector2D Travel(ProjectileSpeed * Step, 0.f);
+	const FVector2D SplashOffset(0.f, 93.f);
+	const auto IsOpen = [this](FVector2D Position, float Radius)
+	{
+		return !Arena->ResolveCircle(Position, Radius);
+	};
+	FVector2D Impact = FVector2D::ZeroVector;
+	for (const FVector2D& Offset : {FVector2D(-300.f, 140.f), FVector2D(300.f, -140.f),
+		FVector2D(-260.f, -170.f), FVector2D(260.f, 170.f), FVector2D(-460.f, 0.f), FVector2D(460.f, 0.f)})
+	{
+		const FVector2D Candidate = Arena->GetCenter() + Offset;
+		if (FVector2D::DistSquared(Shooter->GetArenaPos(), Candidate) > FMath::Square(180.f) &&
+			IsOpen(Candidate, 35.f) && IsOpen(Candidate - Travel, 12.f) &&
+			IsOpen(Candidate + Travel, 12.f) && IsOpen(Candidate + SplashOffset, 12.f))
+		{
+			Impact = Candidate;
+			break;
+		}
+	}
+	if (Impact.IsZero())
+	{
+		Trace(TEXT("result=fail reason=no_open_fixture"));
+		return;
+	}
+
+	const FVector2D OtherPosition = Arena->ArenaToWorld(Impact);
+	const FTransform OtherTransform(FRotator::ZeroRotator, FVector(OtherPosition.X, OtherPosition.Y, 42.f));
+	AWS2PlayerPawn* Other = GetWorld()->SpawnActorDeferred<AWS2PlayerPawn>(AWS2PlayerPawn::StaticClass(),
+		OtherTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Other)
+	{
+		Trace(TEXT("result=fail reason=other_pawn_spawn"));
+		return;
+	}
+	Other->SetReplicates(false);
+	Other->SetActorHiddenInGame(true);
+	Other->FinishSpawning(OtherTransform);
+	AddPlayer(Other);
+
+	const float TestHp = Shooter->MaxHp * 0.4f;
+	const float OtherHp = Other->MaxHp * 0.4f;
+	Other->Hp = OtherHp;
+	const bool bOtherIsNearest = NearestPlayer(Impact) == Other;
+
+	// Keep the start of the actual run deterministic, including combat statistics and economy.
+	TGuardValue<AWS2GameMode*> QuietGameMode(GameMode, nullptr);
+	TGuardValue<float> QuietHit(LastHitSfxTime, TNumericLimits<float>::Max());
+	TGuardValue<float> QuietCriticalHit(LastCriticalHitSfxTime, TNumericLimits<float>::Max());
+	TGuardValue<float> QuietKill(LastKillSfxTime, TNumericLimits<float>::Max());
+	TGuardValue<FWS2Rng> RestoreRng(Rng, Rng);
+	TGuardValue<float> RestoreHp(Shooter->Hp, TestHp);
+	TGuardValue<bool> RestoreDown(Shooter->bDown, false);
+	TGuardValue<float> RestoreLifesteal(Shooter->LifestealPct, 50.f);
+	TGuardValue<float> RestorePierce(Shooter->PierceBonus, 0.f);
+	TGuardValue<float> RestoreExplosionSize(Shooter->ExplosionSizePct, 0.f);
+	TGuardValue<int32> RestoreFires(ProjectileFires, ProjectileFires);
+	TGuardValue<int32> RestoreHits(ProjectileHits, ProjectileHits);
+	TGuardValue<int32> RestoreKills(KillCount, KillCount);
+	TGuardValue<int32> RestoreArchetypeKills(KillCounts[0], KillCounts[0]);
+	TGuardValue<FWS2PendingCameraImpact> RestoreImpact(PendingCameraImpact, FWS2PendingCameraImpact{});
+	TGuardValue<float> RestoreHitStop(PendingHitStop, 0.f);
+	int32 SavedFeedback[HitFeedbackKindCount];
+	FMemory::Memcpy(SavedFeedback, HitFeedbackTotals, sizeof(SavedFeedback));
+
+	const auto ResetFixture = [this]()
+	{
+		Enemies.Reset();
+		FreeSlots.Reset();
+		Projectiles.Reset();
+		Pickups.Reset();
+		Grid.Reset();
+		AliveCount = 0;
+	};
+	const auto AddTarget = [this](const FVector2D& Position, float Hp, float Shield = 0.f, float Armor = 0.f)
+	{
+		FEnemy Target;
+		Target.Pos = Position;
+		Target.Hp = Target.MaxHp = Hp;
+		Target.Shield = Target.MaxShield = Shield;
+		Target.Armor = Armor;
+		Target.bAlive = true;
+		++AliveCount;
+		return Enemies.Add(Target);
+	};
+	const auto Shoot = [this, &Travel, &Impact, Shooter](float Damage, float BlastRadius)
+	{
+		SpawnProjectileEx(Impact - Travel, FVector2D(1.f, 0.f), Damage, ProjectileSpeed, 1, 0.f,
+			Shooter->GetPierceBonus(), false, 0.f, BlastRadius,
+			FString(), 0.f, 0.f, 0.f, 0.f, 150.f, Shooter->GetLifestealPct(), 0.f,
+			Shooter, Shooter->GetExplosionSizeMultiplier());
+	};
+	const auto Near = [](float Actual, float Expected) { return FMath::IsNearlyEqual(Actual, Expected, 0.001f); };
+
+	const int32 Shielded = AddTarget(Impact, 20.f, 65.f);
+	RebuildGrid();
+	Shoot(40.f, 0.f);
+	UpdateProjectiles(Step);
+	const float ShieldHpLoss = 20.f - Enemies[Shielded].Hp;
+	const float ShieldConsumed = 65.f - Enemies[Shielded].Shield;
+	const float ShieldHeal = Shooter->Hp - TestHp;
+
+	ResetFixture();
+	const int32 Overkill = AddTarget(Impact, 3.f, 25.f, 8.f);
+	RebuildGrid();
+	Shoot(40.f, 0.f);
+	UpdateProjectiles(Step);
+	const float OverkillHpLoss = 3.f - FMath::Max(0.f, Enemies[Overkill].Hp);
+	const float OverkillHeal = Shooter->Hp - TestHp;
+	const float OtherHeal = Other->Hp - OtherHp;
+
+	ResetFixture();
+	Shooter->Hp = 0.f;
+	Shooter->bDown = true;
+	const int32 DownTarget = AddTarget(Impact, 20.f);
+	RebuildGrid();
+	Shoot(10.f, 0.f);
+	UpdateProjectiles(Step);
+	const float DownHp = Shooter->Hp;
+	const bool bDownPreserved = Shooter->bDown;
+	const bool bLifestealPass = bOtherIsNearest && Near(ShieldHpLoss, 0.f) && Near(ShieldConsumed, 40.f) &&
+		Near(ShieldHeal, 0.f) && Near(OverkillHpLoss, 3.f) && Near(OverkillHeal, 1.5f) &&
+		Near(OtherHeal, 0.f) && bDownPreserved && Near(DownHp, 0.f) && Near(Enemies[DownTarget].Hp, 10.f);
+	Trace(FString::Printf(TEXT("case=lifesteal pass=%d nearestOther=%d shieldLoss=%.2f shieldConsumed=%.2f shieldHeal=%.2f overkillLoss=%.2f overkillHeal=%.2f otherHeal=%.2f down=%d downHp=%.2f"),
+		bLifestealPass ? 1 : 0, bOtherIsNearest ? 1 : 0, ShieldHpLoss, ShieldConsumed, ShieldHeal,
+		OverkillHpLoss, OverkillHeal, OtherHeal, bDownPreserved ? 1 : 0, DownHp));
+
+	Shooter->Hp = TestHp;
+	Shooter->bDown = false;
+	Shooter->LifestealPct = 0.f;
+
+	const auto FirePierce = [&](float Bonus, float& FirstLoss, float& SecondLoss)
+	{
+		ResetFixture();
+		Shooter->PierceBonus = Bonus;
+		const int32 First = AddTarget(Impact, 30.f);
+		const int32 Second = AddTarget(Impact + Travel, 30.f);
+		RebuildGrid();
+		Shoot(10.f, 0.f);
+		UpdateProjectiles(Step);
+		UpdateProjectiles(Step);
+		FirstLoss = 30.f - Enemies[First].Hp;
+		SecondLoss = 30.f - Enemies[Second].Hp;
+	};
+	float BaseFirst = 0.f;
+	float BaseSecond = 0.f;
+	float BoostFirst = 0.f;
+	float BoostSecond = 0.f;
+	FirePierce(0.f, BaseFirst, BaseSecond);
+	FirePierce(1.f, BoostFirst, BoostSecond);
+	const bool bPiercePass = Near(BaseFirst, 10.f) && Near(BaseSecond, 0.f) &&
+		Near(BoostFirst, 10.f) && Near(BoostSecond, 10.f);
+	Trace(FString::Printf(TEXT("case=pierce pass=%d baseFirst=%.2f baseSecond=%.2f bonusFirst=%.2f bonusSecond=%.2f"),
+		bPiercePass ? 1 : 0, BaseFirst, BaseSecond, BoostFirst, BoostSecond));
+
+	const auto FireBlast = [&](float Bonus, float AuthoredRadius)
+	{
+		ResetFixture();
+		Shooter->PierceBonus = 0.f;
+		Shooter->ExplosionSizePct = Bonus;
+		AddTarget(Impact, 50.f);
+		const int32 Edge = AddTarget(Impact + SplashOffset, 50.f);
+		RebuildGrid();
+		Shoot(10.f, AuthoredRadius);
+		UpdateProjectiles(Step);
+		return 50.f - Enemies[Edge].Hp;
+	};
+	const float BaseSplash = FireBlast(0.f, 60.f);
+	const float BoostSplash = FireBlast(50.f, 60.f);
+	const float NoSplash = FireBlast(50.f, 0.f);
+	const bool bBlastPass = Near(BaseSplash, 0.f) && Near(BoostSplash, 6.f) && Near(NoSplash, 0.f);
+	Trace(FString::Printf(TEXT("case=blast pass=%d distance=%.0f baseRadius=60 bonusRadius=90 baseEdgeLoss=%.2f bonusEdgeLoss=%.2f noBlastEdgeLoss=%.2f"),
+		bBlastPass ? 1 : 0, SplashOffset.Size(), BaseSplash, BoostSplash, NoSplash));
+
+	ResetFixture();
+	RemovePlayer(Other);
+	Other->Destroy();
+	FMemory::Memcpy(HitFeedbackTotals, SavedFeedback, sizeof(SavedFeedback));
+	Trace(bLifestealPass && bPiercePass && bBlastPass ? TEXT("result=pass") : TEXT("result=fail"));
+}
+
+void AWS2Crowd::SpawnProjectile(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
+	int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback)
+{
+	SpawnProjectileEx(From, Dir, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
 		0.f, FString(), 0.f, 0.f, 0.f, 0.f, 150.f, 0.f, 0.f);
 }
 
 void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
-	int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback, const FLinearColor& Color,
+	int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback,
 	float BlastRadius, const FString& Element, float SlowTime, float BurnDps, float StunTime,
-	float Chain, float ChainRange, float Lifesteal, float ArmorPierce)
+	float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
+	AWS2PlayerPawn* Shooter, float ExplosionRadiusScale, EWS2WeaponStyle Style, const FVector* VisualOrigin,
+	EWS2ProjectileSilhouette Silhouette)
 {
 	const FVector2D BaseDir = Dir.GetSafeNormal();
+	const float SplashRadius = BlastRadius > 0.f ? BlastRadius * FMath::Max(0.f, ExplosionRadiusScale) : 0.f;
+	const float ProjectileSpeed = FMath::Max(1.f, Speed);
+	const bool bAnchored = Arena && VisualOrigin && !VisualOrigin->ContainsNaN();
+	const FVector Origin = bAnchored ? FVector(Arena->ArenaToWorld(From), WS2WeaponVisual::ProjectileFlightHeight) : FVector::ZeroVector;
+	const FVector LaunchOffset = bAnchored ? *VisualOrigin - Origin : FVector::ZeroVector;
+	// Give the offset room to decay without briefly sending a fast shot backwards.
+	const float BlendRate = bAnchored ? ProjectileSpeed / (60.0 + 2.0 * LaunchOffset.Size()) : 0.f;
+	static const bool bTraceLaunch = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
+	if (bTraceLaunch && bAnchored && !TracedProjectileLaunchStyles.Contains(Style))
+	{
+		TracedProjectileLaunchStyles.Add(Style);
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WEAPON PROJECTILE LAUNCH role=authority family=%s phase=launch visual=(%.2f,%.2f,%.2f) collision=(%.2f,%.2f) weight=1.000"),
+			WS2WeaponVisual::Profile(Style).Family, VisualOrigin->X, VisualOrigin->Y, VisualOrigin->Z, Origin.X, Origin.Y));
+	}
 	for (int32 i = 0; i < FMath::Max(1, Pellets); ++i)
 	{
 		FProjectile Projectile;
 		Projectile.Pos = From;
 		const float SpreadDegrees = FMath::RadiansToDegrees(Rng.Range(-Spread, Spread));
-		Projectile.Vel = BaseDir.GetRotated(SpreadDegrees).GetSafeNormal() * FMath::Max(1.f, Speed);
+		Projectile.Vel = BaseDir.GetRotated(SpreadDegrees).GetSafeNormal() * ProjectileSpeed;
+		Projectile.LaunchOffset = LaunchOffset;
+		Projectile.LaunchProgressPerSecond = BlendRate;
+		Projectile.LaunchProgress = bAnchored ? 0.f : 1.f;
 		Projectile.Damage = Damage;
 		Projectile.Life = 1.8f + FMath::Min(1.2f, BlastRadius * 0.004f);
-		Projectile.Radius = BlastRadius > 0.f ? 11.f : 9.f;
+		Projectile.Radius = WS2ProjectileCover::FriendlyRadius(BlastRadius);
 		Projectile.PierceLeft = FMath::Max(0, FMath::RoundToInt(Pierce));
 		Projectile.Knockback = Knockback;
 		Projectile.bCrit = bCrit;
-		Projectile.Color = Color;
-		Projectile.BlastRadius = BlastRadius;
+		Projectile.Style = Style;
+		Projectile.Silhouette = Silhouette;
+		Projectile.BlastRadius = SplashRadius;
 		Projectile.Element = Element;
 		Projectile.SlowTime = SlowTime;
 		Projectile.BurnDps = BurnDps;
@@ -745,6 +1567,10 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 		Projectile.Chain = Chain;
 		Projectile.ChainRange = ChainRange;
 		Projectile.Lifesteal = Lifesteal;
+		if (Lifesteal > 0.f)
+		{
+			Projectile.Shooter = Shooter;
+		}
 		Projectile.ArmorPierce = ArmorPierce;
 		Projectile.Hits.Reserve(8);
 		Projectiles.Add(MoveTemp(Projectile));
@@ -752,9 +1578,11 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 	}
 }
 
-bool AWS2Crowd::FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition) const
+bool AWS2Crowd::FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
+	float ProjectileClearance, bool bMeasureToEnemyEdge) const
 {
-	float BestDistSq = MaxRange * MaxRange;
+	double BestDistSq = bMeasureToEnemyEdge ? TNumericLimits<double>::Max()
+		: FMath::Square(static_cast<double>(MaxRange));
 	bool bFound = false;
 	for (const FEnemy& Enemy : Enemies)
 	{
@@ -762,29 +1590,69 @@ bool AWS2Crowd::FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2
 		{
 			continue;
 		}
-		const float DistSq = FVector2D::DistSquared(From, Enemy.Pos);
-		if (DistSq < BestDistSq)
+		const double DistSq = FVector2D::DistSquared(From, Enemy.Pos);
+		if (DistSq >= BestDistSq || (bMeasureToEnemyEdge
+			&& DistSq > FMath::Square(static_cast<double>(MaxRange + Enemy.Radius))))
 		{
-			BestDistSq = DistSq;
-			OutPosition = Enemy.Pos;
-			bFound = true;
+			continue;
 		}
+		if (Arena && ProjectileClearance >= 0.f)
+		{
+			const FVector2D Direction = (Enemy.Pos - From).GetSafeNormal();
+			const double Reach = FMath::Max(0.0, FMath::Sqrt(DistSq) - Enemy.Radius - ProjectileClearance);
+			const FVector2D Contact = From + Direction * Reach;
+			WS2ProjectileCover::FHit Block;
+			if (WS2ProjectileCover::FirstContact(From, Contact, ProjectileClearance, Arena->Blocks, Block)
+				|| WS2ProjectileCover::FirstContact(Contact, Enemy.Pos, 0.0, Arena->Blocks, Block))
+			{
+				continue;
+			}
+		}
+		BestDistSq = DistSq;
+		OutPosition = Enemy.Pos;
+		bFound = true;
 	}
 	return bFound;
 }
 
-void AWS2Crowd::ClearAll()
+void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 {
+	if (!bKeepBossDefeat)
+	{
+		BossDefeatCue = {};
+		ClearBossDefeatRender();
+		bBossDefeatVisible = false;
+	}
 	for (FEnemy& Enemy : Enemies)
 	{
+		CancelBossWarning(Enemy, TEXT("reset"));
+		CancelEnemyMelee(Enemy, TEXT("reset"));
+		CancelEnemyShooter(Enemy, TEXT("reset"));
+		CancelEnemyMortar(Enemy, TEXT("reset"));
 		Enemy.bAlive = false;
 	}
+	for (FBossRuntime& Runtime : BossRuntimes)
+	{
+		Runtime.EnemySlot = INDEX_NONE;
+	}
+	BossSummons.Reset();
 	FreeSlots.Reset();
 	Enemies.Reset();
+	Grid.Reset();
 	Projectiles.Reset();
 	EnemyProjectiles.Reset();
 	Pickups.Reset();
 	AliveCount = 0;
+	MeleeCadences.Reset();
+	MeleeCues.Reset();
+	RenderMeleeCues(MeleeCues);
+	ShooterCadences.Reset();
+	ShooterCues.Reset();
+	RenderShooterCues(ShooterCues);
+	MortarCues.Reset();
+	RenderMortarCues(MortarCues);
+	HealCues.Reset();
+	RenderHealCues(HealCues);
 	for (UInstancedStaticMeshComponent* Mesh : EnemyMeshes)
 	{
 		if (Mesh)
@@ -799,24 +1667,46 @@ void AWS2Crowd::ClearAll()
 			Mesh->ClearInstances();
 		}
 	}
-	if (ProjectileMesh)
-	{
-		ProjectileMesh->ClearInstances();
-	}
-	if (EnemyShotMesh)
-	{
-		EnemyShotMesh->ClearInstances();
-	}
+	ClearWeaponProjectileRender();
+	ActiveWeaponFx.Reset();
+	ActiveEnemyDefeats.Reset();
+	RenderEnemyDefeats({});
+	NetWeaponFx.Reset();
+	RenderWeaponEffects(NetWeaponFx);
+	ClearEnemyShotMeshes();
 	if (PickupMesh)
 	{
 		PickupMesh->ClearInstances();
 	}
+	ClearHitFeedbackMeshes();
 	NetEnemies.Reset();
 	NetProjectiles.Reset();
 	NetShots.Reset();
 	NetPickups.Reset();
 	NetAliveCount = 0;
 	ForceNetUpdate();
+}
+
+void AWS2Crowd::ResetForRun()
+{
+	ClearAll();
+	Rng = FWS2Rng(0x51EDC0DEull);
+	SpawnCounts.Init(0, SpawnCounts.Num());
+	KillCounts.Init(0, KillCounts.Num());
+	BossRuntimes.Reset();
+	MaxEnemyRadius = 12.f;
+	PeakEnemies = ProjectileFires = ProjectileHits = KillCount = OverlapPairs = 0;
+	WorstOverlap = ElapsedTime = NetSnapshotTimer = 0.f;
+	PendingHitStop = 0.f;
+	PendingCameraImpact = {};
+	LastHitSfxTime = LastCriticalHitSfxTime = LastKillSfxTime = LastPickupSfxTime = -1.f;
+	LastCoverRicochetAt = LastCoverSplashAt = -1.0;
+	for (int32 Index = 0; Index < HitFeedbackKindCount; ++Index)
+	{
+		HitFeedbackTotals[Index] = HitFeedbackPeak[Index] = 0;
+		bHitFeedbackLogged[Index] = bHitFeedbackShotRequested[Index] = false;
+	}
+	// Warning serials belong to the connection, so clients cannot confuse a new warning with an old one.
 }
 
 void AWS2Crowd::RebuildGrid()
@@ -837,10 +1727,24 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 
 	if (!HasAuthority())
 	{
+		RenderMeleeCues(MeleeCues);
+		RenderShooterCues(ShooterCues);
+		RenderMortarCues(MortarCues);
+		RenderHealCues(HealCues);
+		const bool bBossDefeatShot = UpdateBossDefeat();
+		UpdateLocalCitySightlines(DeltaSeconds, bBossDefeatShot);
+		RenderWeaponEffects(NetWeaponFx);
+		RenderEnemyDefeats(NetWeaponFx);
 		return;
 	}
-	if (!Arena || Players.Num() == 0)
+	if (!Arena || Players.Num() == 0 || (GameMode && GameMode->HasFinishedRun()))
 	{
+		HealCues.Reset();
+		RenderHealCues(HealCues);
+		RenderWeaponEffects({});
+		RenderEnemyDefeats({});
+		RenderMortarCues({});
+		UpdateLocalCitySightlines(DeltaSeconds, false);
 		return;
 	}
 	if (!Player)
@@ -855,12 +1759,51 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	}
 	ElapsedTime += Dt;
 
-	RebuildGrid();
-	UpdateEnemies(Dt);
-	UpdateProjectiles(Dt);
+	PrepareEnemyVisualProof();
+	StepBossWarningProof();
+	StepEnemyMeleeProof(Dt);
+	StepShooterProof(Dt);
+	const bool bCoverProof = StepEnemyProjectileCoverProof() || StepProjectileCoverProof();
+	if (!bCoverProof && !StepHealProof() && !StepHitFeedbackProof(Dt))
+	{
+		RebuildGrid();
+		UpdateEnemies(Dt);
+	}
+	if (GameMode && GameMode->HasFinishedRun())
+	{
+		return;
+	}
+	StepEnemyNavigationProof(Dt);
+	for (const FBossSummonRequest& Summon : BossSummons)
+	{
+		SummonForBoss(Summon.Origin, Summon.Id);
+	}
+	BossSummons.Reset();
+	if (!bCoverProof)
+	{
+		UpdateProjectiles(Dt);
+	}
 	UpdateEnemyProjectiles(Dt);
+	if (GameMode && GameMode->HasFinishedRun())
+	{
+		return;
+	}
+	AdvanceMortarCues(GetWorld()->GetTimeSeconds());
+	if (GameMode && GameMode->HasFinishedRun())
+	{
+		return;
+	}
 	UpdatePickups(Dt);
 	UpdateRender();
+	const bool bBossDefeatShot = UpdateBossDefeat();
+	UpdateLocalCitySightlines(DeltaSeconds, bBossDefeatShot);
+	RenderMeleeCues(MeleeCues);
+	RenderShooterCues(ShooterCues);
+	RenderMortarCues(MortarCues);
+	const float Now = GetWorld()->GetTimeSeconds();
+	HealCues.RemoveAll([Now](const FWS2EnemyHealCue& Cue) { return Now - Cue.StartedAt >= WS2EnemyHeal::Life; });
+	RenderHealCues(HealCues);
+	CaptureEnemyVisualProof();
 
 	NetSnapshotTimer += Dt;
 	if (NetSnapshotTimer >= 0.05f)
@@ -872,6 +1815,37 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 
 void AWS2Crowd::UpdateEnemies(float Dt)
 {
+	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::EnemySimulation);
+	if (EnemyNavigation && AliveCount > 0)
+	{
+		float BossRadius = 0.f;
+		for (const FBossRuntime& Runtime : BossRuntimes)
+		{
+			if (!Runtime.bDefeated && Enemies.IsValidIndex(Runtime.EnemySlot))
+			{
+				BossRadius = FMath::Max(BossRadius, Enemies[Runtime.EnemySlot].Radius);
+			}
+		}
+		TArray<FBox2D, TInlineAllocator<32>> Blockers;
+		for (const AWS2Arena::FBlock& Block : Arena->Blocks)
+		{
+			Blockers.Emplace(Block.Min, Block.Max);
+		}
+		TArray<FVector2D, TInlineAllocator<4>> Targets;
+		for (const AWS2PlayerPawn* Candidate : Players)
+		{
+			Targets.Add(IsValid(Candidate) ? Candidate->GetArenaPos() : FVector2D::ZeroVector);
+		}
+		const WS2FrameProbe::FScope NavigationTiming(WS2FrameProbe::EScope::Navigation);
+		EnemyNavigation->Update(Arena->GetExtent(), Blockers, Targets, Dt, BossRadius);
+	}
+
+	const float Now = GetWorld()->GetTimeSeconds();
+	static const bool bTraceBossNavigation = []
+	{
+		int32 Enabled = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2bossnavtrace="), Enabled) && Enabled > 0;
+	}();
 	TArray<int32> Neighbors;
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 	{
@@ -883,15 +1857,33 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		AWS2PlayerPawn* TargetPlayer = NearestPlayer(Enemy.Pos);
 		if (!TargetPlayer)
 		{
+			CancelEnemyMelee(Enemy, TEXT("target"));
+			CancelEnemyShooter(Enemy, TEXT("target"));
+			CancelEnemyMortar(Enemy, TEXT("target"));
+			if (Enemy.HasCommittedBossMotion())
+			{
+				CancelBossWarning(Enemy, TEXT("target"));
+				Enemy.ActiveBossCharge.Reset();
+			}
 			continue;
 		}
 		const FVector2D PlayerPos = TargetPlayer->GetArenaPos();
 		const float PlayerRadius = TargetPlayer->GetRadius();
 
+		if (Enemy.AbilityMarkTime > 0.f)
+		{
+			Enemy.AbilityMarkTime = FMath::Max(0.f, Enemy.AbilityMarkTime - Dt);
+		}
+		const bool bAbilityStunned = Enemy.AbilityStunTime > 0.f;
+		if (bAbilityStunned)
+		{
+			Enemy.AbilityStunTime = FMath::Max(0.f, Enemy.AbilityStunTime - Dt);
+		}
+
 		if (Enemy.BurnTime > 0.f)
 		{
 			Enemy.BurnTime = FMath::Max(0.f, Enemy.BurnTime - Dt);
-			DamageEnemy(Index, Enemy.BurnDps * Dt, false, FVector2D::ZeroVector, 0.f, FString(), 0.f, 0.f, 0.f, 0.f);
+			DamageEnemy(Index, Enemy.BurnDps * Dt, false, FVector2D::ZeroVector, 0.f, FString(), 0.f, 0.f, 0.f, 0.f, true);
 			if (!Enemies[Index].bAlive)
 			{
 				continue;
@@ -902,13 +1894,23 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		const float Dist = ToPlayer.Size();
 		const FVector2D ChaseDir = Dist > 1.f ? ToPlayer / Dist : FVector2D::ZeroVector;
 
-		if (Enemy.bBoss)
+		const bool bHeldAtStart = Enemy.HasCommittedBossMotion();
+		if (bAbilityStunned && bHeldAtStart)
 		{
-			UpdateBoss(Enemy, Dt, PlayerPos);
+			CancelBossWarning(Enemy, TEXT("stun"));
+			Enemy.ActiveBossCharge.Reset();
+			Enemy.FireTimer = FMath::Max(0.3f, Enemy.FireTimer);
 		}
-		else
+		if (!bAbilityStunned)
 		{
-			UpdateEnemyProfile(Enemy, Dt, PlayerPos, Dist);
+			if (Enemy.bBoss)
+			{
+				UpdateBoss(Enemy, Index, Dt, PlayerPos);
+			}
+			else
+			{
+				UpdateEnemyProfile(Enemy, Dt, PlayerPos, Dist);
+			}
 		}
 
 		const float SlowFactor = Enemy.SlowTime > 0.f ? 0.55f : 1.f;
@@ -917,30 +1919,54 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			Enemy.SlowTime = FMath::Max(0.f, Enemy.SlowTime - Dt);
 		}
 
+		if (bHeldAtStart || Enemy.HasCommittedBossMotion() || !Enemy.bAlive)
+		{
+			Enemy.HitFeedbackTime = FMath::Max(0.f, Enemy.HitFeedbackTime - Dt);
+			continue;
+		}
+
 		FVector2D MoveDir = ChaseDir;
 		float SpeedMul = 1.f;
-		if (Enemy.ShockTime > 0.f)
+		bool bSeekPlayer = false;
+		const bool bWeaponShocked = Enemy.ShockTime > 0.f;
+		if (bWeaponShocked)
 		{
 			Enemy.ShockTime = FMath::Max(0.f, Enemy.ShockTime - Dt);
+		}
+		const bool bMeleeWindup = Enemy.MeleeKind != EWS2MeleeKind::None
+			&& UpdateEnemyMelee(Enemy, TargetPlayer, Now, bWeaponShocked || bAbilityStunned);
+		const bool bShooterWindup = Enemy.bTelegraphedShooter
+			&& UpdateEnemyShooter(Enemy, TargetPlayer, Now, bWeaponShocked || bAbilityStunned);
+		const bool bMortarWindup = Enemy.bMortar
+			&& UpdateEnemyMortar(Enemy, TargetPlayer, Now, bWeaponShocked || bAbilityStunned);
+		if (bMeleeWindup && GameMode && GameMode->HasFinishedRun())
+		{
+			return;
+		}
+		if (bWeaponShocked || bAbilityStunned || bMeleeWindup || bShooterWindup || bMortarWindup)
+		{
 			MoveDir = FVector2D::ZeroVector;
 			SpeedMul = 0.f;
 		}
 		else if (Enemy.bBoss)
 		{
-			MoveDir = ChaseDir;
+			bSeekPlayer = true;
 			SpeedMul = 0.65f;
 		}
 		else
 		{
 			const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
+			bSeekPlayer = true;
 			if (Def.AI == TEXT("orbit"))
 			{
+				bSeekPlayer = false;
 				const FVector2D Tangent(-ChaseDir.Y, ChaseDir.X);
 				const float Radial = FMath::Clamp((Dist - 300.f) / 300.f, -1.f, 1.f);
 				MoveDir = (Tangent + ChaseDir * Radial).GetSafeNormal();
 			}
 			else if (Def.AI == TEXT("spiral"))
 			{
+				bSeekPlayer = false;
 				const FVector2D Tangent(-ChaseDir.Y, ChaseDir.X);
 				MoveDir = (Tangent + ChaseDir * 0.35f).GetSafeNormal();
 				SpeedMul = 1.1f;
@@ -948,15 +1974,12 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			else if (Def.AI == TEXT("ranged") || Def.AI == TEXT("mortar") || Def.AI == TEXT("sentinel") ||
 				Def.AI == TEXT("bomber") || Def.AI == TEXT("siren"))
 			{
+				bSeekPlayer = Dist > 620.f;
 				if (Dist < 340.f)
 				{
 					MoveDir = -ChaseDir;
 				}
-				else if (Dist > 620.f)
-				{
-					MoveDir = ChaseDir;
-				}
-				else
+				else if (!bSeekPlayer)
 				{
 					MoveDir = FVector2D(-ChaseDir.Y, ChaseDir.X) * 0.7f;
 				}
@@ -964,28 +1987,44 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			}
 			else if (Def.AI == TEXT("weaver"))
 			{
+				bSeekPlayer = false;
 				const FVector2D Tangent(-ChaseDir.Y, ChaseDir.X);
 				MoveDir = (ChaseDir + Tangent * FMath::Sin(ElapsedTime * 4.f + Index)).GetSafeNormal();
 			}
 			else if (Def.AI == TEXT("mirror"))
 			{
+				bSeekPlayer = false;
 				const FVector2D Tangent(-ChaseDir.Y, ChaseDir.X);
 				MoveDir = (ChaseDir + Tangent * 0.7f).GetSafeNormal();
 			}
 			else if (Def.AI == TEXT("charger") && Enemy.ChargeTimer > 0.f)
 			{
+				bSeekPlayer = false;
 				MoveDir = Enemy.ChargeDir;
 				SpeedMul = 3.2f;
 				Enemy.ChargeTimer = FMath::Max(0.f, Enemy.ChargeTimer - Dt);
 			}
 			else if (Def.AI == TEXT("teleport") || Def.AI == TEXT("blinker"))
 			{
+				bSeekPlayer = false;
 				MoveDir = ChaseDir * 0.5f;
 			}
 		}
 
-		const FVector2D Push = FVector2D::ZeroVector;
-		Enemy.Pos += (MoveDir * Enemy.Speed * SpeedMul * SlowFactor + Push) * Dt;
+		const double StepLength = Enemy.Speed * SpeedMul * SlowFactor * Dt;
+		const FVector2D MotionStart = Enemy.Pos;
+		bool bDirect = false;
+		FVector2D NavigationStep = FVector2D::ZeroVector;
+		if (bSeekPlayer && !Enemy.bFlying && EnemyNavigation && Dist > 1.f)
+		{
+			NavigationStep = EnemyNavigation->Step(Enemy.Pos, Players.IndexOfByKey(TargetPlayer), Enemy.Radius,
+				StepLength, Enemy.bBoss && bTraceBossNavigation ? &bDirect : nullptr);
+			Enemy.Pos += NavigationStep;
+		}
+		else
+		{
+			Enemy.Pos += MoveDir * StepLength;
+		}
 		if (!Enemy.bFlying)
 		{
 			Arena->ResolveCircle(Enemy.Pos, Enemy.Radius);
@@ -994,7 +2033,37 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			Enemy.Pos = Arena->ClampToBounds(Enemy.Pos, Enemy.Radius);
 		}
+		// A sliding wall can separate the body during a tell. The model still
+		// faces its locked strike direction until the tell has resolved.
+		if (Enemy.bTrackVisualFacing && !bMeleeWindup && !bShooterWindup && !bMortarWindup)
+		{
+			const FVector2D Motion = Enemy.Pos - MotionStart;
+			if (Motion.SizeSquared() > FMath::Square(Dt * 5.0))
+			{
+				const float Heading = FMath::RadiansToDegrees(FMath::Atan2(Motion.Y, Motion.X));
+				const float TurnRate = Enemy.DefIndex == TankMeshDefIndex ? TankTurnRate : 720.f;
+				Enemy.VisualYaw = FMath::FixedTurn(Enemy.VisualYaw, Heading, TurnRate * Dt);
+			}
+		}
+		if (Enemy.bBoss)
+		{
+			FaceCityBoss(Enemy, Enemy.Pos - MotionStart, 200.f * Dt);
+		}
 		ConstrainToPlayer(Enemy, TargetPlayer);
+		if (bTraceBossNavigation && Enemy.bBoss && bSeekPlayer && EnemyNavigation && GameMode &&
+			Now >= NextBossNavigationTraceAt)
+		{
+			NextBossNavigationTraceAt = Now + 0.20f;
+			const WS2::FBossDef& Def = WS2::FDatabase::Get().Bosses[Enemy.BossIndex];
+			const FVector2D From = Arena->ArenaToWorld(MotionStart);
+			const FVector2D To = Arena->ArenaToWorld(Enemy.Pos);
+			const FVector2D Target = Arena->ArenaToWorld(PlayerPos);
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("BOSS NAV boss=%s wave=%d phase=%d slot=%d radius=%.1f t=%.3f from=(%.3f,%.3f) to=(%.3f,%.3f) target=(%.3f,%.3f) direct=%s routed=%d hp=%.1f"),
+				*Def.Id, GameMode->GetState().Wave, Enemy.Phase + 1, Index, Enemy.Radius, Now,
+				From.X, From.Y, To.X, To.Y, Target.X, Target.Y, bDirect ? TEXT("clear") : TEXT("blocked"),
+				!bDirect && !NavigationStep.IsNearlyZero(), Enemy.Hp));
+		}
 
 		// Resolve this body against its neighbours straight away. The global pass
 		// below only has crumbs left to fix, which is what keeps a 300-body horde
@@ -1022,7 +2091,8 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			Enemy.Pos += (Delta / Gap) * (Wanted - Gap);
 		}
 
-		if (!Enemy.bBoss && Dist < Enemy.Radius + PlayerRadius)
+		if (!bAbilityStunned && !Enemy.bBoss && Enemy.MeleeKind == EWS2MeleeKind::None
+			&& Dist < Enemy.Radius + PlayerRadius)
 		{
 			const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
 			if (Def.AI == TEXT("exploder"))
@@ -1033,17 +2103,18 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			}
 			else
 			{
-				TargetPlayer->ApplyContactDamage(Enemy.Damage * Dt * 1.8f);
-				if (Def.AI == TEXT("leech") || Def.AI == TEXT("vampire"))
+				TargetPlayer->ApplyContactDamage(Enemy.Damage * Dt * 1.8f, EWS2IncomingDamage::Contact,
+					Enemy.Pos - TargetPlayer->GetArenaPos());
+				if (Enemy.bAlive && (Def.AI == TEXT("leech") || Def.AI == TEXT("vampire")))
 				{
 					Enemy.Hp = FMath::Min(Enemy.MaxHp, Enemy.Hp + Enemy.Damage * Dt * 0.6f);
 				}
 			}
 		}
 
-		if (Enemy.Flash > 0.f)
+		if (Enemy.HitFeedbackTime > 0.f)
 		{
-			Enemy.Flash = FMath::Max(0.f, Enemy.Flash - Dt);
+			Enemy.HitFeedbackTime = FMath::Max(0.f, Enemy.HitFeedbackTime - Dt);
 		}
 	}
 
@@ -1059,13 +2130,13 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	const FVector2D Dir = (PlayerPos - Enemy.Pos).GetSafeNormal();
 	const FLinearColor Color = CrowdHex(Def.Color, FLinearColor(1.f, 0.3f, 0.3f));
 
-	if ((Def.AI == TEXT("ranged") || Def.AI == TEXT("mortar") || Def.AI == TEXT("bomber")) &&
+	if (!Enemy.bTelegraphedShooter && (Def.AI == TEXT("ranged") || Def.AI == TEXT("bomber")) &&
 		Enemy.FireTimer <= 0.f && Dist < 760.f)
 	{
 		const float Damage = FMath::Max(6.f, Def.Xp * 2.f + Def.Dmg);
-		const float Speed = Def.AI == TEXT("mortar") ? 220.f : (Def.AI == TEXT("bomber") ? 260.f : 300.f);
-		FireEnemyShot(Enemy.Pos, Dir, Speed, Damage, Color, Def.AI == TEXT("mortar") ? 14.f : 9.f);
-		Enemy.FireTimer = Def.AI == TEXT("mortar") ? 2.6f : 1.9f;
+		const float Speed = Def.AI == TEXT("bomber") ? 260.f : 300.f;
+		FireEnemyShot(Enemy.Pos, Dir, Speed, Damage, Color, 9.f, Def.AI == TEXT("ranged"));
+		Enemy.FireTimer = 1.9f;
 	}
 	else if (Def.AI == TEXT("sentinel") && Enemy.FireTimer <= 0.f && Dist < 820.f)
 	{
@@ -1084,7 +2155,7 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 		{
 			const float Angle = i / static_cast<float>(Shots) * 2.f * PI + ElapsedTime * 1.5f;
 			FireEnemyShot(Enemy.Pos, FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)), 220.f,
-				FMath::Max(5.f, Def.Xp * 2.f), Color, 8.f);
+				FMath::Max(5.f, Def.Xp * 2.f), Color, 8.f, Def.AI == TEXT("spiral"));
 		}
 		Enemy.FireTimer = 2.4f;
 	}
@@ -1098,8 +2169,11 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	}
 	else if (Def.AI == TEXT("healer") && Enemy.AbilityTimer <= 0.f)
 	{
-		HealEnemiesNear(Enemy.Pos, 260.f, 12.f);
-		Enemy.AbilityTimer = 2.8f;
+		if (HealEnemiesNear(Enemy.Pos, WS2EnemyHeal::Radius, WS2EnemyHeal::Amount))
+		{
+			Enemy.HealPoseUntil = GetWorld()->GetTimeSeconds() + WS2EnemyHeal::Life;
+		}
+		Enemy.AbilityTimer = WS2EnemyHeal::Cooldown;
 	}
 	else if ((Def.AI == TEXT("shielded") || Def.AI == TEXT("aura")) && Enemy.AbilityTimer <= 0.f)
 	{
@@ -1138,145 +2212,7 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	}
 }
 
-void AWS2Crowd::UpdateBoss(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos)
-{
-	WS2::FDatabase& Db = WS2::FDatabase::Get();
-	if (!Db.Bosses.IsValidIndex(Enemy.BossIndex))
-	{
-		return;
-	}
-	const WS2::FBossDef& Def = Db.Bosses[Enemy.BossIndex];
-	const float Pct = Enemy.MaxHp > 0.f ? Enemy.Hp / Enemy.MaxHp : 0.f;
-
-	while (Enemy.Phase + 1 < Def.Phases.Num() && Pct <= Def.Phases[Enemy.Phase + 1].At)
-	{
-		++Enemy.Phase;
-		if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate(
-			[&Def](const FBossRuntime& Candidate)
-			{
-				return WS2::FDatabase::Get().Bosses.IsValidIndex(Candidate.BossDefIndex) &&
-					WS2::FDatabase::Get().Bosses[Candidate.BossDefIndex].Id == Def.Id && !Candidate.bDefeated;
-			}))
-		{
-			Runtime->Phase = Enemy.Phase;
-			Runtime->PhaseReached.AddUnique(Enemy.Phase);
-			Runtime->PhasePatterns.Add(Def.Phases[Enemy.Phase].Pattern);
-			Runtime->Hp = Enemy.Hp;
-		}
-		Enemy.FireTimer = 0.3f;
-		UE_LOG(LogWS2Crowd, Display, TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s"),
-			*Def.Id, *Def.Name, Enemy.Phase + 1, Def.Phases[Enemy.Phase].At * 100.f, *Def.Phases[Enemy.Phase].Pattern);
-	}
-
-	Enemy.FireTimer -= Dt;
-	if (Enemy.FireTimer <= 0.f && Def.Phases.IsValidIndex(Enemy.Phase))
-	{
-		FireBossPattern(Enemy, Enemy.Phase);
-		Enemy.FireTimer = FMath::Max(0.5f, Def.Phases[Enemy.Phase].Cooldown);
-		if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate(
-			[&Def](const FBossRuntime& Candidate)
-			{
-				return WS2::FDatabase::Get().Bosses.IsValidIndex(Candidate.BossDefIndex) &&
-					WS2::FDatabase::Get().Bosses[Candidate.BossDefIndex].Id == Def.Id && !Candidate.bDefeated;
-			}))
-		{
-			++Runtime->Attacks;
-			Runtime->Hp = Enemy.Hp;
-		}
-	}
-
-	if (Enemy.ChargeTimer > 0.f)
-	{
-		Enemy.Pos += Enemy.ChargeDir * Enemy.Speed * 4.f * Dt;
-		Enemy.ChargeTimer = FMath::Max(0.f, Enemy.ChargeTimer - Dt);
-		Arena->ResolveCircle(Enemy.Pos, Enemy.Radius);
-	}
-}
-
-void AWS2Crowd::FireBossPattern(FEnemy& Enemy, int32 PhaseIndex)
-{
-	WS2::FDatabase& Db = WS2::FDatabase::Get();
-	if (!Db.Bosses.IsValidIndex(Enemy.BossIndex) || !Db.Bosses[Enemy.BossIndex].Phases.IsValidIndex(PhaseIndex))
-	{
-		return;
-	}
-	const WS2::FBossDef& Def = Db.Bosses[Enemy.BossIndex];
-	const WS2::FBossPhase& Phase = Def.Phases[PhaseIndex];
-	AWS2PlayerPawn* TargetPlayer = NearestPlayer(Enemy.Pos);
-	const FVector2D ToPlayer = (TargetPlayer ? TargetPlayer->GetArenaPos() : Enemy.Pos) - Enemy.Pos;
-	const FVector2D Aim = ToPlayer.GetSafeNormal();
-	const FLinearColor Color = CrowdHex(Def.Color, FLinearColor(1.f, 0.4f, 0.3f));
-	const int32 Count = FMath::Clamp(Phase.Count, 1, 40);
-	const FString Pattern = Phase.Pattern;
-
-	auto Fan = [&](float SpreadDegrees, int32 Shots, float Speed, float Damage)
-	{
-		for (int32 i = 0; i < Shots; ++i)
-		{
-			const float Offset = Shots > 1 ? (i / static_cast<float>(Shots - 1) - 0.5f) * SpreadDegrees : 0.f;
-			FireEnemyShot(Enemy.Pos, Aim.GetRotated(Offset), Speed, Damage, Color, 10.f);
-		}
-	};
-	auto Ring = [&](int32 Shots, float Speed, float Damage)
-	{
-		for (int32 i = 0; i < Shots; ++i)
-		{
-			const float Angle = i / static_cast<float>(Shots) * 2.f * PI + ElapsedTime;
-			FireEnemyShot(Enemy.Pos, FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)), Speed, Damage, Color, 9.f);
-		}
-	};
-
-	const float Damage = FMath::Max(6.f, Phase.BulletDamage);
-	if (Pattern == TEXT("radial") || Pattern == TEXT("bellwave") || Pattern == TEXT("wailRings") ||
-		Pattern == TEXT("geysers") || Pattern == TEXT("boilRain") || Pattern == TEXT("shockwave"))
-	{
-		Ring(Count, Phase.BulletSpeed, Damage);
-	}
-	else if (Pattern == TEXT("shotgunBurst") || Pattern == TEXT("steamCone") || Pattern == TEXT("crossbeams") ||
-		Pattern == TEXT("waterjet") || Pattern == TEXT("cablewhip"))
-	{
-		Fan(70.f, Count, Phase.BulletSpeed, Damage);
-	}
-	else if (Pattern == TEXT("lasergrid") || Pattern == TEXT("spireLasers") || Pattern == TEXT("rails"))
-	{
-		for (int32 i = 0; i < 4; ++i)
-		{
-			FireEnemyShot(Enemy.Pos, FVector2D(FMath::Cos(i * PI / 2.f + ElapsedTime * 0.5f),
-				FMath::Sin(i * PI / 2.f + ElapsedTime * 0.5f)), Phase.BulletSpeed * 1.8f, Damage * 1.2f, Color, 7.f);
-		}
-	}
-	else if (Pattern == TEXT("orbitMines"))
-	{
-		Ring(FMath::Max(4, Count / 2), Phase.BulletSpeed * 0.45f, Damage * 0.7f);
-	}
-	else if (Pattern == TEXT("stoneRain"))
-	{
-		for (int32 i = 0; i < Count; ++i)
-		{
-			FVector2D Target = (TargetPlayer ? TargetPlayer->GetArenaPos() : Enemy.Pos) +
-				FVector2D(Rng.Range(-260.f, 260.f), Rng.Range(-260.f, 260.f));
-			FireEnemyShot(Enemy.Pos, (Target - Enemy.Pos).GetSafeNormal(), Phase.BulletSpeed, Damage, Color, 9.f);
-		}
-	}
-	else if (Pattern == TEXT("charge"))
-	{
-		Enemy.ChargeTimer = 0.9f;
-		Enemy.ChargeDir = Aim;
-	}
-	else
-	{
-		Fan(40.f, Count, Phase.BulletSpeed, Damage);
-	}
-
-	if (!Phase.Summon.IsEmpty())
-	{
-		SummonForBoss(Enemy, Phase.Summon);
-	}
-	UE_LOG(LogWS2Crowd, Verbose, TEXT("BOSS ATTACK id=%s phase=%d pattern=%s n=%d"),
-		*Def.Id, PhaseIndex + 1, *Pattern, Count);
-}
-
-void AWS2Crowd::SummonForBoss(const FEnemy& Enemy, const FString& SummonId)
+void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId)
 {
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const WS2::FEnemyDef* Minion = Db.FindEnemy(SummonId);
@@ -1291,12 +2227,12 @@ void AWS2Crowd::SummonForBoss(const FEnemy& Enemy, const FString& SummonId)
 	for (int32 i = 0; i < 2; ++i)
 	{
 		const FVector2D Offset(Rng.Range(-120.f, 120.f), Rng.Range(-120.f, 120.f));
-		SpawnEnemy(*Minion, Enemy.Pos + Offset);
+		SpawnEnemy(*Minion, Origin + Offset);
 	}
 }
 
 void AWS2Crowd::FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
-	const FLinearColor& Color, float Radius)
+	const FLinearColor& Color, float Radius, bool bBlockedByCover)
 {
 	if (!Arena)
 	{
@@ -1305,16 +2241,17 @@ void AWS2Crowd::FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float
 	FEnemyShot Shot;
 	Shot.Pos = From;
 	Shot.Vel = Dir.GetSafeNormal() * FMath::Max(60.f, Speed);
-	Shot.Life = 2.4f;
+	Shot.Life = EnemyProjectileLifetime;
 	Shot.Radius = Radius;
 	Shot.Damage = Damage;
 	Shot.Color = Color;
+	Shot.bBlockedByCover = bBlockedByCover;
 	EnemyProjectiles.Add(Shot);
 }
 
 int32 AWS2Crowd::DamageArc(const FVector2D& From, const FVector2D& Dir, float Range, float ArcDegrees,
 	float Damage, bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
-	float ArmorPierce, float Knockback)
+	float ArmorPierce, float Knockback, float* DamageDealt, EWS2WeaponStyle Style)
 {
 	int32 Hits = 0;
 	const FVector2D Aim = Dir.GetSafeNormal();
@@ -1336,14 +2273,19 @@ int32 AWS2Crowd::DamageArc(const FVector2D& From, const FVector2D& Dir, float Ra
 		{
 			continue;
 		}
-		DamageEnemy(Index, Damage, bCrit, Aim, Knockback, Element, SlowTime, BurnDps, StunTime, ArmorPierce);
+		const float RemovedHp = DamageEnemy(Index, Damage, bCrit, Aim, Knockback, Element, SlowTime, BurnDps, StunTime, ArmorPierce, false, Style);
+		if (DamageDealt)
+		{
+			*DamageDealt += RemovedHp;
+		}
 		++Hits;
 	}
 	return Hits;
 }
 
 int32 AWS2Crowd::DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
-	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce)
+	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
+	float* DamageDealt, EWS2WeaponStyle Style)
 {
 	int32 Hits = 0;
 	const FVector2D Aim = Dir.GetSafeNormal();
@@ -1365,14 +2307,19 @@ int32 AWS2Crowd::DamageLine(const FVector2D& From, const FVector2D& Dir, float R
 		{
 			continue;
 		}
-		DamageEnemy(Index, Damage, bCrit, Aim, 0.f, Element, SlowTime, BurnDps, StunTime, ArmorPierce);
+		const float RemovedHp = DamageEnemy(Index, Damage, bCrit, Aim, 0.f, Element, SlowTime, BurnDps, StunTime, ArmorPierce, false, Style);
+		if (DamageDealt)
+		{
+			*DamageDealt += RemovedHp;
+		}
 		++Hits;
 	}
 	return Hits;
 }
 
 int32 AWS2Crowd::DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit,
-	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce)
+	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
+	float* DamageDealt, EWS2WeaponStyle Style)
 {
 	int32 Hits = 0;
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
@@ -1387,14 +2334,180 @@ int32 AWS2Crowd::DamageArea(const FVector2D& Center, float Radius, float Damage,
 		{
 			continue;
 		}
-		DamageEnemy(Index, Damage, bCrit, Delta.GetSafeNormal(), 0.f, Element, SlowTime, BurnDps, StunTime, ArmorPierce);
+		const float RemovedHp = DamageEnemy(Index, Damage, bCrit, Delta.GetSafeNormal(), 0.f, Element, SlowTime, BurnDps, StunTime, ArmorPierce, false, Style);
+		if (DamageDealt)
+		{
+			*DamageDealt += RemovedHp;
+		}
 		++Hits;
 	}
 	return Hits;
 }
 
+bool AWS2Crowd::DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, const FVector2D& Fallback,
+	float PushDistance) const
+{
+	if (Enemy.bBoss || PushDistance == 0.f)
+	{
+		return false;
+	}
+
+	const FVector2D Offset = Enemy.Pos - Origin;
+	const double OriginDistance = Offset.Size();
+	const FVector2D Away = OriginDistance > UE_SMALL_NUMBER ? Offset / OriginDistance : Fallback;
+	const bool bPull = PushDistance < 0.f;
+	const double MaxDistance = bPull ? FMath::Max(0.0, OriginDistance - Enemy.Radius - AbilityPullSpace)
+		: Arena->GetExtent().Size();
+	const double Travel = FMath::Min(FMath::Abs(static_cast<double>(PushDistance)), MaxDistance);
+	if (Travel <= UE_SMALL_NUMBER)
+	{
+		return false;
+	}
+
+	// Sample at less than one grid cell or wall thickness to prevent tunnelling.
+	const int32 Steps = FMath::CeilToInt(Travel / AbilityDisplacementStep);
+	const FVector2D Step = Away * ((bPull ? -Travel : Travel) / Steps);
+	const FVector2D Start = Enemy.Pos;
+	for (int32 Index = 0; Index < Steps; ++Index)
+	{
+		const FVector2D Candidate = Enemy.Pos + Step;
+		FVector2D Resolved = Candidate;
+		if (Arena->ResolveCircle(Resolved, Enemy.Radius))
+		{
+			break;
+		}
+		Enemy.Pos = Candidate;
+	}
+	return !Enemy.Pos.Equals(Start, UE_KINDA_SMALL_NUMBER);
+}
+
+int32 AWS2Crowd::ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius,
+	float ArcDegrees, float Damage, float SlowSeconds, float StunSeconds, float PushDistance,
+	float MarkSeconds, float MarkBonus)
+{
+	if (!HasAuthority() || !Arena || Origin.ContainsNaN() || Direction.ContainsNaN() ||
+		!FMath::IsFinite(Radius) || !FMath::IsFinite(ArcDegrees) || !FMath::IsFinite(Damage) ||
+		!FMath::IsFinite(SlowSeconds) || !FMath::IsFinite(StunSeconds) || !FMath::IsFinite(PushDistance) ||
+		!FMath::IsFinite(MarkSeconds) || !FMath::IsFinite(MarkBonus) || Radius <= 0.f || ArcDegrees <= 0.f)
+	{
+		return 0;
+	}
+
+	const bool bCircle = ArcDegrees >= 360.f;
+	const FVector2D Aim = Direction.GetSafeNormal();
+	if (!bCircle && Aim.IsNearlyZero())
+	{
+		return 0;
+	}
+	const double CosHalfArc = bCircle ? -1.0 : FMath::Cos(FMath::DegreesToRadians(ArcDegrees * 0.5));
+	const FVector2D PushFallback = Aim.IsNearlyZero() ? FVector2D(1.0, 0.0) : Aim;
+	const bool bMark = MarkSeconds > 0.f && MarkBonus > 0.f;
+	int32 Affected = 0;
+	bool bMoved = false;
+	// Stable slot order also works when a retaliatory ability is used mid-crowd tick.
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		FEnemy& Enemy = Enemies[Index];
+		if (!Enemy.bAlive)
+		{
+			continue;
+		}
+		const FVector2D Offset = Enemy.Pos - Origin;
+		const double DistanceSquared = Offset.SizeSquared();
+		const double Reach = static_cast<double>(Radius) + Enemy.Radius;
+		if (DistanceSquared > FMath::Square(Reach) ||
+			(!bCircle && DistanceSquared > UE_SMALL_NUMBER &&
+			FVector2D::DotProduct(Offset, Aim) < CosHalfArc * FMath::Sqrt(DistanceSquared)))
+		{
+			continue;
+		}
+
+		bool bAffected = Damage > 0.f;
+		if (bAffected)
+		{
+			DamageEnemy(Index, Damage, false, FVector2D::ZeroVector, 0.f);
+		}
+		if (Enemy.bAlive)
+		{
+			if (SlowSeconds > 0.f)
+			{
+				Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowSeconds);
+				bAffected = true;
+			}
+			if (StunSeconds > 0.f)
+			{
+				ApplyEnemyAbilityStun(Enemy, StunSeconds);
+				bAffected = true;
+			}
+			if (bMark && (Enemy.AbilityMarkTime <= 0.f || MarkBonus >= Enemy.AbilityMarkBonus))
+			{
+				// Equal marks refresh. Weaker marks cannot extend a stronger one.
+				Enemy.AbilityMarkTime = MarkBonus == Enemy.AbilityMarkBonus
+					? FMath::Max(Enemy.AbilityMarkTime, MarkSeconds) : MarkSeconds;
+				Enemy.AbilityMarkBonus = MarkBonus;
+				bAffected = true;
+			}
+			if (DisplaceAbilityEnemy(Enemy, Origin, PushFallback, PushDistance))
+			{
+				bAffected = true;
+				bMoved = true;
+			}
+		}
+		Affected += bAffected ? 1 : 0;
+	}
+	if (bMoved)
+	{
+		RebuildGrid();
+	}
+	return Affected;
+}
+
+bool AWS2Crowd::ApplyAbilityHook(const FVector2D& From, const FVector2D& Target, float Damage, float StunSeconds,
+	float PullDistance, FVector2D& OutPosition)
+{
+	if (!HasAuthority() || !Arena || From.ContainsNaN() || Target.ContainsNaN() ||
+		!FMath::IsFinite(Damage) || !FMath::IsFinite(StunSeconds) || !FMath::IsFinite(PullDistance))
+	{
+		return false;
+	}
+
+	int32 TargetIndex = INDEX_NONE;
+	double ClosestSquared = 1.0;
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		const FEnemy& Enemy = Enemies[Index];
+		const double DistanceSquared = FVector2D::DistSquared(Enemy.Pos, Target);
+		if (Enemy.bAlive && DistanceSquared <= 1.0 && (TargetIndex == INDEX_NONE || DistanceSquared < ClosestSquared))
+		{
+			ClosestSquared = DistanceSquared;
+			TargetIndex = Index;
+		}
+	}
+	if (TargetIndex == INDEX_NONE)
+	{
+		return false;
+	}
+
+	FEnemy& Enemy = Enemies[TargetIndex];
+	const bool bMoved = DisplaceAbilityEnemy(Enemy, From, FVector2D::ZeroVector, -FMath::Max(0.f, PullDistance));
+	OutPosition = Enemy.Pos;
+	if (Damage > 0.f)
+	{
+		DamageEnemy(TargetIndex, Damage, false, FVector2D::ZeroVector, 0.f);
+	}
+	if (Enemy.bAlive && StunSeconds > 0.f)
+	{
+		ApplyEnemyAbilityStun(Enemy, StunSeconds);
+	}
+	if (bMoved)
+	{
+		RebuildGrid();
+	}
+	return true;
+}
+
 int32 AWS2Crowd::DamageChain(const FVector2D& From, float Damage, int32 Links, float ChainRange, bool bCrit,
-	const FString& Element, float StunTime, float ArmorPierce)
+	const FString& Element, float StunTime, float ArmorPierce, float* DamageDealt, EWS2WeaponStyle Style, const FVector* VisualOrigin)
 {
 	int32 Hits = 0;
 	FVector2D Cursor = From;
@@ -1402,7 +2515,7 @@ int32 AWS2Crowd::DamageChain(const FVector2D& From, float Damage, int32 Links, f
 	for (int32 Link = 0; Link < FMath::Max(1, Links); ++Link)
 	{
 		int32 Best = INDEX_NONE;
-		float BestDistSq = ChainRange * ChainRange;
+		double BestDistSq = FMath::Square(static_cast<double>(ChainRange));
 		for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 		{
 			const FEnemy& Enemy = Enemies[Index];
@@ -1410,7 +2523,7 @@ int32 AWS2Crowd::DamageChain(const FVector2D& From, float Damage, int32 Links, f
 			{
 				continue;
 			}
-			const float DistSq = FVector2D::DistSquared(Cursor, Enemy.Pos);
+			const double DistSq = FVector2D::DistSquared(Cursor, Enemy.Pos);
 			if (DistSq < BestDistSq)
 			{
 				BestDistSq = DistSq;
@@ -1422,30 +2535,21 @@ int32 AWS2Crowd::DamageChain(const FVector2D& From, float Damage, int32 Links, f
 			break;
 		}
 		AlreadyHit.Add(Best);
-		DamageEnemy(Best, Damage * FMath::Pow(0.82f, static_cast<float>(Link)), bCrit,
-			(Enemies[Best].Pos - Cursor).GetSafeNormal(), 0.f, Element, 0.f, 0.f, StunTime, ArmorPierce);
+		EmitWeaponFx(EWS2WeaponFxKind::Link, Style, Cursor, Enemies[Best].Pos, 0.f, 0.f,
+			Hits == 0 ? VisualOrigin : nullptr);
+		const float RemovedHp = DamageEnemy(Best, Damage * FMath::Pow(0.82f, static_cast<float>(Link)), bCrit,
+			(Enemies[Best].Pos - Cursor).GetSafeNormal(), 0.f, Element, 0.f, 0.f, StunTime, ArmorPierce, false, Style);
+		if (DamageDealt)
+		{
+			*DamageDealt += RemovedHp;
+		}
 		Cursor = Enemies[Best].Pos;
 		++Hits;
 	}
 	return Hits;
 }
 
-void AWS2Crowd::HealEnemiesNear(const FVector2D& Center, float Radius, float Amount)
-{
-	for (FEnemy& Enemy : Enemies)
-	{
-		if (!Enemy.bAlive)
-		{
-			continue;
-		}
-		if (FVector2D::Distance(Center, Enemy.Pos) <= Radius + Enemy.Radius)
-		{
-			Enemy.Hp = FMath::Min(Enemy.MaxHp, Enemy.Hp + Amount);
-		}
-	}
-}
-
-FVector2D AWS2Crowd::DepenetrateSpawn(const FVector2D& Wanted, float Radius)
+FVector2D AWS2Crowd::DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS2Rng& PositionRng)
 {
 	FVector2D Pos = Wanted;
 	TArray<int32> Near;
@@ -1474,7 +2578,7 @@ FVector2D AWS2Crowd::DepenetrateSpawn(const FVector2D& Wanted, float Radius)
 			bBlocked = true;
 			if (Gap < 1.f)
 			{
-				Delta = FVector2D(Rng.Range(-1.f, 1.f), Rng.Range(-1.f, 1.f)).GetSafeNormal();
+				Delta = FVector2D(PositionRng.Range(-1.f, 1.f), PositionRng.Range(-1.f, 1.f)).GetSafeNormal();
 				Gap = 1.f;
 			}
 			Push += (Delta / Gap) * (WantedGap - Gap + 0.5f);
@@ -1513,13 +2617,15 @@ void AWS2Crowd::ConstrainToPlayer(FEnemy& Enemy, AWS2PlayerPawn* TargetPlayer) c
 
 void AWS2Crowd::ResolveOverlaps()
 {
+	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::EnemyOverlap);
+	TArray<int32> Neighbors;
 	for (int32 Pass = 0; Pass < MaxOverlapPasses; ++Pass)
 	{
 		if (Pass > 0)
 		{
 			RebuildGrid();
 		}
-		ResolveOverlapsOnce();
+		ResolveOverlapsOnce(Neighbors);
 		if (OverlapPairs == 0)
 		{
 			break;
@@ -1527,12 +2633,11 @@ void AWS2Crowd::ResolveOverlaps()
 	}
 
 	RebuildGrid();
-	MeasureOverlaps();
+	MeasureOverlaps(Neighbors);
 }
 
-void AWS2Crowd::ResolveOverlapsOnce()
+void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)
 {
-	TArray<int32> Neighbors;
 	WorstOverlap = 0.f;
 	OverlapPairs = 0;
 
@@ -1546,7 +2651,8 @@ void AWS2Crowd::ResolveOverlapsOnce()
 
 		Grid.Query(Enemy.Pos, Enemy.Radius + MaxEnemyRadius, Neighbors);
 		AWS2PlayerPawn* TargetPlayer = NearestPlayer(Enemy.Pos);
-		if (TargetPlayer && !Enemy.bFlying)
+		const bool bEnemyHeld = Enemy.HasCommittedBossMotion();
+		if (TargetPlayer && !Enemy.bFlying && !bEnemyHeld)
 		{
 			const float PlayerRadius = TargetPlayer->GetRadius();
 			FVector2D ToPlayer = Enemy.Pos - TargetPlayer->GetArenaPos();
@@ -1573,6 +2679,11 @@ void AWS2Crowd::ResolveOverlapsOnce()
 			}
 
 			FEnemy& Mate = Enemies[Other];
+			const bool bMateHeld = Mate.HasCommittedBossMotion();
+			if (bEnemyHeld && bMateHeld)
+			{
+				continue;
+			}
 			FVector2D Delta = Enemy.Pos - Mate.Pos;
 			float Gap = Delta.Size();
 			const float Wanted = (Enemy.Radius + Mate.Radius) * 0.98f;
@@ -1591,27 +2702,25 @@ void AWS2Crowd::ResolveOverlapsOnce()
 			WorstOverlap = FMath::Max(WorstOverlap, Overlap);
 			++OverlapPairs;
 
-			const FVector2D Correction = (Delta / Gap) * (Overlap * 0.5f);
-			Enemy.Pos += Correction;
-			Mate.Pos -= Correction;
+			const FVector2D Correction = Delta * (Overlap / Gap);
+			Enemy.Pos += Correction * (bEnemyHeld ? 0.f : bMateHeld ? 1.f : 0.5f);
+			Mate.Pos -= Correction * (bMateHeld ? 0.f : bEnemyHeld ? 1.f : 0.5f);
 		}
 	}
 
 	for (FEnemy& Enemy : Enemies)
 	{
-		if (Enemy.bAlive)
+		if (Enemy.bAlive && !Enemy.HasCommittedBossMotion())
 		{
 			Arena->ResolveCircle(Enemy.Pos, Enemy.Radius);
 		}
 	}
 }
 
-void AWS2Crowd::MeasureOverlaps()
+void AWS2Crowd::MeasureOverlaps(TArray<int32>& Neighbors)
 {
 	OverlapPairs = 0;
 	WorstOverlap = 0.f;
-
-	TArray<int32> Neighbors;
 	AWS2PlayerPawn* Nearest = NearestPlayer(Player ? Player->GetArenaPos() : FVector2D::ZeroVector);
 	const FVector2D PlayerPos = Nearest ? Nearest->GetArenaPos() : FVector2D::ZeroVector;
 	const float PlayerRadius = Nearest ? Nearest->GetRadius() : 0.f;
@@ -1655,78 +2764,252 @@ void AWS2Crowd::MeasureOverlaps()
 
 void AWS2Crowd::UpdateProjectiles(float Dt)
 {
+	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::FriendlyShotSimulation);
+	static const bool bTraceLaunch = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
+	static const bool bTraceCover = FParse::Param(FCommandLine::Get(), TEXT("ws2covertrace"));
+	struct FEnemyContact
+	{
+		int32 Index;
+		double Distance;
+	};
 	TArray<int32> Candidates;
+	TArray<FEnemyContact, TInlineAllocator<8>> Contacts;
 	const FVector2D Extent = Arena->GetExtent();
 
 	for (int32 Index = Projectiles.Num() - 1; Index >= 0; --Index)
 	{
 		FProjectile& Projectile = Projectiles[Index];
-		Projectile.Pos += Projectile.Vel * Dt;
+		const float ActiveStep = FMath::Min(Dt, Projectile.Life);
+		if (ActiveStep <= 0.f)
+		{
+			Projectiles.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+			continue;
+		}
+		const FVector2D From = Projectile.Pos;
+		const FVector2D Travel = Projectile.Vel * ActiveStep;
+		const double Length = Travel.Size();
+		const FVector2D Direction = Projectile.Vel.GetSafeNormal();
+		const float LaunchStart = Projectile.LaunchProgress;
+		const auto AdvanceTo = [&](double Distance)
+		{
+			Projectile.Pos = From + Direction * Distance;
+			const double Fraction = Length > UE_SMALL_NUMBER ? Distance / Length : 0.0;
+			Projectile.LaunchProgress = FMath::Min(1.f, LaunchStart
+				+ static_cast<float>(Fraction) * ActiveStep * Projectile.LaunchProgressPerSecond);
+		};
 		Projectile.Life -= Dt;
 
-		bool bDead = Projectile.Life <= 0.f || Projectile.Pos.X < 0.f || Projectile.Pos.Y < 0.f ||
-			Projectile.Pos.X > Extent.X || Projectile.Pos.Y > Extent.Y;
-
-		if (!bDead)
+		WS2ProjectileCover::FHit Wall;
+		const bool bWall = WS2ProjectileCover::FirstContact(From, From + Travel, Projectile.Radius, Arena->Blocks, Wall);
+		const double OpenLength = bWall ? Length * Wall.Time : Length;
+		Grid.Query(From + Direction * (OpenLength * 0.5), OpenLength * 0.5 + Projectile.Radius + MaxEnemyRadius, Candidates);
+		Contacts.Reset();
+		for (const int32 Candidate : Candidates)
 		{
-			Grid.Query(Projectile.Pos, Projectile.Radius + 62.f, Candidates);
-			for (int32 Candidate : Candidates)
+			if (!Enemies.IsValidIndex(Candidate) || !Enemies[Candidate].bAlive || Projectile.Hits.Contains(Candidate))
 			{
-				if (!Enemies.IsValidIndex(Candidate) || !Enemies[Candidate].bAlive)
-				{
-					continue;
-				}
-				if (Projectile.Hits.Contains(Candidate))
-				{
-					continue;
-				}
-
-				const FEnemy& Enemy = Enemies[Candidate];
-				const float Reach = Projectile.Radius + Enemy.Radius;
-				if (FVector2D::DistSquared(Projectile.Pos, Enemy.Pos) > Reach * Reach)
-				{
-					continue;
-				}
-
-				const FVector2D Dir = Projectile.Vel.GetSafeNormal();
-				Projectile.Hits.Add(Candidate);
-				DamageEnemy(Candidate, Projectile.Damage, Projectile.bCrit, Dir, Projectile.Knockback,
-					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, Projectile.StunTime,
-					Projectile.ArmorPierce);
-
-				if (Projectile.Lifesteal > 0.f)
-				{
-					if (AWS2PlayerPawn* Healer = NearestPlayer(Projectile.Pos))
-					{
-						Healer->Heal(Projectile.Damage * Projectile.Lifesteal * 0.01f);
-					}
-				}
-				if (Projectile.Chain > 0.f)
-				{
-					DamageChain(Enemy.Pos, Projectile.Damage * 0.7f,
-						FMath::RoundToInt(Projectile.Chain), Projectile.ChainRange, false,
-						Projectile.Element, Projectile.StunTime, Projectile.ArmorPierce);
-				}
-				if (Projectile.BlastRadius > 0.f)
-				{
-					DamageArea(Enemy.Pos, Projectile.BlastRadius, Projectile.Damage * 0.6f, false,
-						Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f);
-				}
-
-				if (Projectile.PierceLeft <= 0)
-				{
-					bDead = true;
-					break;
-				}
-				--Projectile.PierceLeft;
+				continue;
+			}
+			const FEnemy& Enemy = Enemies[Candidate];
+			const FVector2D Offset = Enemy.Pos - From;
+			const double Along = FVector2D::DotProduct(Offset, Direction);
+			const double ChordSq = FMath::Square(static_cast<double>(Projectile.Radius + Enemy.Radius))
+				- FMath::Max(0.0, Offset.SizeSquared() - Along * Along);
+			if (ChordSq < 0.0)
+			{
+				continue;
+			}
+			const double Chord = FMath::Sqrt(ChordSq);
+			const double Entry = FMath::Max(0.0, Along - Chord);
+			if (Along + Chord < 0.0 || Entry > OpenLength || (bWall && Entry + UE_SMALL_NUMBER >= OpenLength))
+			{
+				continue;
+			}
+			WS2ProjectileCover::FHit Occlusion;
+			if (!WS2ProjectileCover::FirstContact(From + Direction * Entry, Enemy.Pos, 0.0, Arena->Blocks, Occlusion))
+			{
+				Contacts.Add(FEnemyContact{Candidate, Entry});
 			}
 		}
+		Contacts.Sort([](const FEnemyContact& A, const FEnemyContact& B)
+		{
+			return A.Distance < B.Distance || (A.Distance == B.Distance && A.Index < B.Index);
+		});
 
-		if (bDead)
+		bool bSpentOnEnemy = false;
+		for (const FEnemyContact& Contact : Contacts)
+		{
+			const int32 Candidate = Contact.Index;
+			// A chain or blast from an earlier contact can already have removed this target.
+			if (!Enemies.IsValidIndex(Candidate) || !Enemies[Candidate].bAlive)
+			{
+				continue;
+			}
+			const FVector2D EnemyOrigin = Enemies[Candidate].Pos;
+			AdvanceTo(Contact.Distance);
+
+			if (bTraceLaunch && Projectile.LaunchProgress < 1.f && Projectile.LaunchProgressPerSecond > 0.f
+				&& !TracedProjectileContactStyles.Contains(Projectile.Style))
+			{
+				TracedProjectileContactStyles.Add(Projectile.Style);
+				const FVector View = ProjectileViewPosition(Projectile);
+				const FVector2D CollisionCenter = Arena->ArenaToWorld(Projectile.Pos);
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("WEAPON PROJECTILE LAUNCH role=authority family=%s phase=contact visual=(%.2f,%.2f,%.2f) collision=(%.2f,%.2f) weight=%.3f"),
+					WS2WeaponVisual::Profile(Projectile.Style).Family, View.X, View.Y, View.Z,
+					CollisionCenter.X, CollisionCenter.Y, Projectile.LaunchWeight()));
+			}
+			Projectile.Hits.Add(Candidate);
+			float RemovedHp = DamageEnemy(Candidate, Projectile.Damage, Projectile.bCrit, Direction, Projectile.Knockback,
+				Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, Projectile.StunTime,
+				Projectile.ArmorPierce, false, Projectile.Style);
+
+			float* DamageDealt = Projectile.Lifesteal > 0.f ? &RemovedHp : nullptr;
+			if (Projectile.Chain > 0.f)
+			{
+				DamageChain(EnemyOrigin, Projectile.Damage * 0.7f,
+					FMath::RoundToInt(Projectile.Chain), Projectile.ChainRange, false,
+					Projectile.Element, Projectile.StunTime, Projectile.ArmorPierce, DamageDealt, Projectile.Style);
+			}
+			if (Projectile.BlastRadius > 0.f)
+			{
+				EmitWeaponFx(EWS2WeaponFxKind::Ring, Projectile.Style, EnemyOrigin, EnemyOrigin, Projectile.BlastRadius);
+				DamageArea(EnemyOrigin, Projectile.BlastRadius, Projectile.Damage * 0.6f, false,
+					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f, DamageDealt);
+			}
+			if (DamageDealt && RemovedHp > 0.f)
+			{
+				if (AWS2PlayerPawn* Shooter = Projectile.Shooter.Get(); Shooter && !Shooter->bDown)
+				{
+					Shooter->Heal(RemovedHp * Projectile.Lifesteal * 0.01f);
+				}
+			}
+			if (Projectile.PierceLeft <= 0)
+			{
+				bSpentOnEnemy = true;
+				break;
+			}
+			--Projectile.PierceLeft;
+		}
+
+		if (!bSpentOnEnemy)
+		{
+			AdvanceTo(OpenLength);
+			if (bWall)
+			{
+				const bool bWater = Projectile.Style == EWS2WeaponStyle::Water;
+				const EWS2WeaponFxKind Kind = bWater ? EWS2WeaponFxKind::CoverSplash : EWS2WeaponFxKind::CoverSpark;
+				const FVector WorldAnchor(Arena->ArenaToWorld(Wall.Point), WS2WeaponVisual::ProjectileFlightHeight);
+				EmitWeaponFx(Kind, Projectile.Style, Wall.Point, Wall.Point + Wall.Normal * 30.0, 0.f, 0.f, &WorldAnchor);
+				const double Now = GetWorld()->GetTimeSeconds();
+				double& LastCoverCueAt = bWater ? LastCoverSplashAt : LastCoverRicochetAt;
+				// Keep every visual contact. Short bursts share a sound per material before replication.
+				const bool bPlayCoverCue = Now - LastCoverCueAt >= (bWater ? 0.110 : 0.090);
+				if (bTraceCover)
+				{
+					const TCHAR* RoleName = GetNetMode() == NM_ListenServer ? TEXT("host") : TEXT("solo");
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("COVER CONTACT role=%s family=%s kind=%s point=(%.2f,%.2f,%.2f) normal=(%.2f,%.2f) audio=%s time=%.6f"),
+						RoleName, WS2WeaponVisual::Profile(Projectile.Style).Family,
+						bWater ? TEXT("coversplash") : TEXT("coverspark"), WorldAnchor.X, WorldAnchor.Y, WorldAnchor.Z,
+						Wall.Normal.X, Wall.Normal.Y, bPlayCoverCue ? TEXT("sent") : TEXT("limited"), FPlatformTime::Seconds()));
+				}
+				if (bPlayCoverCue)
+				{
+					LastCoverCueAt = Now;
+					const WS2Audio::ESfx Cue = bWater ? WS2Audio::ESfx::CoverSplash : WS2Audio::ESfx::CoverRicochet;
+					MulticastPlaySfx(static_cast<uint8>(Cue), WorldAnchor);
+				}
+			}
+		}
+		if (bSpentOnEnemy || bWall || Projectile.Life <= 0.f || Projectile.Pos.X < 0.f || Projectile.Pos.Y < 0.f
+			|| Projectile.Pos.X > Extent.X || Projectile.Pos.Y > Extent.Y)
 		{
 			Projectiles.RemoveAtSwap(Index, 1, EAllowShrinking::No);
 		}
 	}
+}
+
+bool AWS2Crowd::AdvanceGroundEnemyShot(FEnemyShot& Shot, float DeltaSeconds)
+{
+	const FVector2D From = Shot.Pos;
+	const bool bSpitter = Shot.ShooterSerial != 0;
+	if (bSpitter && Shot.DistanceLeft <= UE_KINDA_SMALL_NUMBER)
+	{
+		return true;
+	}
+	const FVector2D Step = Shot.Vel * FMath::Min(Shot.Life, DeltaSeconds);
+	const FVector2D Delta = bSpitter ? Step.GetClampedToMaxSize(FMath::Max(0.0, Shot.DistanceLeft)) : Step;
+	const FVector2D To = From + Delta;
+	const double Length = Delta.Size();
+	const FVector2D Direction = Delta.GetSafeNormal();
+	WS2ProjectileCover::FHit Wall;
+	const bool bWall = WS2ProjectileCover::FirstContact(From, To, Shot.Radius, Arena->Blocks, Wall);
+	const double OpenLength = bWall ? Length * Wall.Time : Length;
+
+	AWS2PlayerPawn* Victim = nullptr;
+	double ClosestHit = OpenLength;
+	for (AWS2PlayerPawn* Target : Players)
+	{
+		if (!IsValid(Target) || Target->bDown)
+		{
+			continue;
+		}
+		const FVector2D Center = Target->GetArenaPos();
+		const FVector2D Offset = Center - From;
+		const double Along = FVector2D::DotProduct(Offset, Direction);
+		const double ChordSquared = FMath::Square(static_cast<double>(Shot.Radius + Target->GetRadius()))
+			- FMath::Max(0.0, Offset.SizeSquared() - Along * Along);
+		if (ChordSquared <= 0.0)
+		{
+			continue;
+		}
+		const double Chord = FMath::Sqrt(ChordSquared);
+		const double Entry = FMath::Max(0.0, Along - Chord);
+		if (Along + Chord < 0.0 || Entry > ClosestHit || (Victim && Entry == ClosestHit) ||
+			(bWall && Entry + UE_SMALL_NUMBER >= OpenLength))
+		{
+			continue;
+		}
+		WS2ProjectileCover::FHit Occlusion;
+		if (!WS2ProjectileCover::FirstContact(From + Direction * Entry, Center, 0.0, Arena->Blocks, Occlusion))
+		{
+			Victim = Target;
+			ClosestHit = Entry;
+		}
+	}
+
+	Shot.Pos = From + Direction * ClosestHit;
+	Shot.Life -= DeltaSeconds;
+	if (bSpitter)
+	{
+		Shot.DistanceLeft -= ClosestHit;
+	}
+	if (Victim)
+	{
+		Victim->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Shot.Vel);
+	}
+	else if (bWall)
+	{
+		const FVector WorldAnchor(Arena->ArenaToWorld(Wall.Point), LegacyEnemyShotHeight);
+		EmitWeaponFx(EWS2WeaponFxKind::CoverSpark, EWS2WeaponStyle::Brass,
+			Wall.Point, Wall.Point + Wall.Normal * 30.0, 0.f, 0.f, &WorldAnchor);
+	}
+	const FVector2D Extent = Arena->GetExtent();
+	const bool bExpired = Shot.Life <= 0.f || (bSpitter && Shot.DistanceLeft <= UE_KINDA_SMALL_NUMBER) ||
+		Shot.Pos.X < 0.0 || Shot.Pos.Y < 0.0 || Shot.Pos.X > Extent.X || Shot.Pos.Y > Extent.Y;
+	const bool bFinished = Victim || bWall || bExpired;
+	static const bool bTraceSpitter = [] {
+		int32 Enabled = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2spittertrace="), Enabled) && Enabled > 0;
+	}();
+	if (bFinished && bSpitter && bTraceSpitter)
+	{
+		const TCHAR* Result = Victim ? TEXT("hit") : bWall ? TEXT("cover") : TEXT("range");
+		WS2PackageTrace::Write(FString::Printf(TEXT("SPITTER BOLT serial=%d result=%s x=%.2f y=%.2f"),
+			Shot.ShooterSerial, Result, Shot.Pos.X, Shot.Pos.Y));
+	}
+	return bFinished;
 }
 
 void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
@@ -1740,6 +3023,22 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 	for (int32 Index = EnemyProjectiles.Num() - 1; Index >= 0; --Index)
 	{
 		FEnemyShot& Shot = EnemyProjectiles[Index];
+		if (Shot.ShooterSerial != 0 && !Shot.bBlockedByCover)
+		{
+			if (AdvanceShooterBolt(Shot, Dt))
+			{
+				EnemyProjectiles.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+			}
+			continue;
+		}
+		if (Shot.bBlockedByCover)
+		{
+			if (AdvanceGroundEnemyShot(Shot, Dt))
+			{
+				EnemyProjectiles.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+			}
+			continue;
+		}
 		Shot.Pos += Shot.Vel * Dt;
 		Shot.Life -= Dt;
 
@@ -1751,7 +3050,7 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 			{
 				if (IsValid(Target) && FVector2D::Distance(Shot.Pos, Target->GetArenaPos()) < Target->GetRadius() + Shot.Radius)
 				{
-					Target->ApplyContactDamage(Shot.Damage);
+					Target->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Shot.Vel);
 					bDead = true;
 					break;
 				}
@@ -1788,8 +3087,7 @@ void AWS2Crowd::UpdatePickups(float Dt)
 		{
 			if (GameMode)
 			{
-				GameMode->AddMaterials(Pickup.Amount);
-				GameMode->NotifyNetVerifyPickup(Nearest, Pickup.Amount);
+				GameMode->CollectMaterials(Nearest, Pickup.Amount);
 			}
 			if (Arena && GetWorld() && GetWorld()->GetTimeSeconds() - LastPickupSfxTime > 0.075f)
 			{
@@ -1821,18 +3119,18 @@ void AWS2Crowd::SpawnPickupAt(const FVector2D& Position, int32 Amount)
 	Pickups.Add(Pickup);
 }
 
-void AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
-	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce)
+float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
+	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce, bool bPeriodic, EWS2WeaponStyle Style)
 {
 	if (!Enemies.IsValidIndex(Index))
 	{
-		return;
+		return 0.f;
 	}
 
 	FEnemy& Enemy = Enemies[Index];
 	if (!Enemy.bAlive)
 	{
-		return;
+		return 0.f;
 	}
 
 	float Remaining = FMath::Max(0.f, Damage);
@@ -1844,9 +3142,45 @@ void AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	}
 
 	const float EffectiveArmor = FMath::Max(0.f, Enemy.Armor * (1.f - FMath::Clamp(ArmorPierce, 0.f, 0.9f)));
-	const float Applied = Remaining > 0.f ? FMath::Max(0.f, Remaining - EffectiveArmor * 0.5f) : 0.f;
+	const float Mitigated = Remaining > 0.f ? FMath::Max(0.f, Remaining - EffectiveArmor * 0.5f) : 0.f;
+	const float MarkMultiplier = Enemy.AbilityMarkTime > 0.f ? 1.f + Enemy.AbilityMarkBonus : 1.f;
+	const float Applied = Mitigated * MarkMultiplier;
+	const float HpBefore = Enemy.Hp;
 	Enemy.Hp -= Applied;
-	Enemy.Flash = 0.14f;
+	const float RemovedHp = FMath::Max(0.f, HpBefore - FMath::Max(0.f, Enemy.Hp));
+	if (!bPeriodic && Damage > 0.f)
+	{
+		const EWS2ImpactFeedback Feedback = GetImpactFeedback(Applied, bCrit);
+		++HitFeedbackTotals[static_cast<int32>(Feedback) - 1];
+		if (Enemy.HitFeedbackTime <= 0.f || Feedback >= Enemy.HitFeedback)
+		{
+			Enemy.HitFeedback = Feedback;
+			Enemy.HitFeedbackTime = HitFeedbackDuration;
+		}
+		const bool bCriticalImpact = Feedback == EWS2ImpactFeedback::Critical;
+		const bool bBlocked = Feedback == EWS2ImpactFeedback::Blocked;
+		const FVector2D Contact = Enemy.Pos - Dir * FMath::Min(Enemy.Radius * 0.55f, 20.f);
+		EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
+			Contact, Contact + Dir * (bBlocked ? -30.f : 30.f), bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f));
+		if (bCriticalImpact)
+		{
+			PendingCameraImpact.Offer(EWS2CameraImpactKind::Critical, Contact);
+			PendingHitStop = FMath::Max(PendingHitStop, 0.02f);
+		}
+		else if (!bBlocked && (Enemy.bElite || Enemy.bBoss))
+		{
+			PendingCameraImpact.Offer(EWS2CameraImpactKind::EliteHit, Contact);
+		}
+		float& LastImpactSfxTime = bCriticalImpact ? LastCriticalHitSfxTime : LastHitSfxTime;
+		if (Arena && GetWorld() && GetWorld()->GetTimeSeconds() - LastImpactSfxTime > 0.085f)
+		{
+			LastImpactSfxTime = GetWorld()->GetTimeSeconds();
+			const WS2Audio::ESfx Cue = bCriticalImpact ? WS2Audio::ESfx::HitCritical :
+				(Feedback == EWS2ImpactFeedback::Blocked ? WS2Audio::ESfx::HitBlocked : WS2Audio::ESfx::Hit);
+			const FVector2D HitWorld = Arena->ArenaToWorld(Enemy.Pos);
+			MulticastPlaySfx(static_cast<uint8>(Cue), FVector(HitWorld.X, HitWorld.Y, 0.f));
+		}
+	}
 	++ProjectileHits;
 	if (GameMode && GameMode->IsNetVerifyActive() && NetVerifyDamageLogs < 40 && Applied > 0.f)
 	{
@@ -1856,37 +3190,21 @@ void AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector
 		WS2PackageTrace::Write(FString::Printf(TEXT("NETVERIFY SERVER DAMAGE enemy=%d applied=%.1f hp=%.1f pos=%.0f,%.0f"),
 			Index, Applied, Enemy.Hp, Enemy.Pos.X, Enemy.Pos.Y));
 	}
-	if (Arena && GetWorld() && GetWorld()->GetTimeSeconds() - LastHitSfxTime > 0.085f)
-	{
-		LastHitSfxTime = GetWorld()->GetTimeSeconds();
-		const FVector2D HitWorld = Arena->ArenaToWorld(Enemy.Pos);
-		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::Hit), FVector(HitWorld.X, HitWorld.Y, 0.f));
-	}
-
 	if (Element == TEXT("fire")) { Enemy.BurnTime = FMath::Max(Enemy.BurnTime, 2.2f); Enemy.BurnDps = FMath::Max(Enemy.BurnDps, (BurnDps > 0.f ? BurnDps : 3.f)); }
 	else if (Element == TEXT("ice")) { Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowTime > 0.f ? SlowTime : 1.6f); }
 	else if (Element == TEXT("shock")) { Enemy.ShockTime = FMath::Max(Enemy.ShockTime, StunTime > 0.f ? StunTime : 0.35f); }
 	else if (Element == TEXT("poison")) { Enemy.BurnTime = FMath::Max(Enemy.BurnTime, 3.0f); Enemy.BurnDps = FMath::Max(Enemy.BurnDps, (BurnDps > 0.f ? BurnDps : 2.f)); }
 	else if (Element == TEXT("boom")) { Enemy.SlowTime = FMath::Max(Enemy.SlowTime, 0.4f); }
 
-	if (Enemy.bElite && PendingPunch <= 0.f)
-	{
-		PendingPunch = 0.45f;
-	}
-
-	if (Knockback > 0.f)
+	if (Knockback > 0.f && !Enemy.HasCommittedBossMotion())
 	{
 		Enemy.Pos += Dir.GetSafeNormal() * Knockback * 0.035f;
 	}
-	if (bCrit)
-	{
-		PendingHitStop = FMath::Max(PendingHitStop, 0.02f);
-	}
-
 	if (Enemy.Hp <= 0.f)
 	{
 		KillEnemy(Index);
 	}
+	return RemovedHp;
 }
 
 void AWS2Crowd::KillEnemy(int32 Index)
@@ -1900,6 +3218,11 @@ void AWS2Crowd::KillEnemy(int32 Index)
 	{
 		return;
 	}
+	CancelBossWarning(Enemy, TEXT("death"));
+	CancelEnemyMelee(Enemy, TEXT("death"));
+	CancelEnemyShooter(Enemy, TEXT("death"));
+	CancelEnemyMortar(Enemy, TEXT("death"));
+	Enemy.ActiveBossCharge.Reset();
 	Enemy.bAlive = false;
 	--AliveCount;
 	++KillCount;
@@ -1911,7 +3234,7 @@ void AWS2Crowd::KillEnemy(int32 Index)
 			Index, Enemy.Pos.X, Enemy.Pos.Y, AliveCount));
 	}
 	FreeSlots.AddUnique(Index);
-	if (Arena && GetWorld() && GetWorld()->GetTimeSeconds() - LastKillSfxTime > 0.10f)
+	if (!Enemy.bBoss && Arena && GetWorld() && GetWorld()->GetTimeSeconds() - LastKillSfxTime > 0.10f)
 	{
 		LastKillSfxTime = GetWorld()->GetTimeSeconds();
 		const FVector2D KillWorld = Arena->ArenaToWorld(Enemy.Pos);
@@ -1924,45 +3247,34 @@ void AWS2Crowd::KillEnemy(int32 Index)
 		if (Db.Bosses.IsValidIndex(Enemy.BossIndex))
 		{
 			const WS2::FBossDef& Def = Db.Bosses[Enemy.BossIndex];
+			int32 Attacks = 0;
 			if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate(
-				[&Def](const FBossRuntime& Candidate)
+				[Index](const FBossRuntime& Candidate)
 				{
-					return WS2::FDatabase::Get().Bosses.IsValidIndex(Candidate.BossDefIndex) &&
-						WS2::FDatabase::Get().Bosses[Candidate.BossDefIndex].Id == Def.Id && !Candidate.bDefeated;
+					return Candidate.EnemySlot == Index && !Candidate.bDefeated;
 				}))
 			{
+				Attacks = Runtime->Attacks;
 				Runtime->bDefeated = true;
 				Runtime->Phase = Enemy.Phase;
 				Runtime->Hp = 0.f;
 				Runtime->PhaseReached.AddUnique(Enemy.Phase);
 			}
 			UE_LOG(LogWS2Crowd, Display, TEXT("BOSS DEFEATED id=%s name=%s phase=%d attacks=%d"),
-				*Def.Id, *Def.Name, Enemy.Phase + 1,
-				[this, &Def]()
-				{
-					for (const FBossRuntime& Runtime : BossRuntimes)
-					{
-						if (WS2::FDatabase::Get().Bosses.IsValidIndex(Runtime.BossDefIndex) &&
-							WS2::FDatabase::Get().Bosses[Runtime.BossDefIndex].Id == Def.Id)
-						{
-							return Runtime.Attacks;
-						}
-					}
-					return 0;
-				}());
+				*Def.Id, *Def.Name, Enemy.Phase + 1, Attacks);
 			PendingHitStop = FMath::Max(PendingHitStop, 0.22f);
-			PendingShakeAt = Enemy.Pos;
-			PendingShakeAmount = FMath::Max(PendingShakeAmount, 24.f);
-			PendingPunch = FMath::Max(PendingPunch, 0.9f);
+			PendingCameraImpact.Offer(EWS2CameraImpactKind::BossDown, Enemy.Pos);
+			PublishBossDefeat(Enemy);
 			if (GameMode)
 			{
-				GameMode->AddKill(Def.Mat, Def.Xp);
+				GameMode->AddBossKill(Def.Id, Def.Mat, Def.Xp);
 			}
 		}
 		return;
 	}
 
 	const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
+	PublishEnemyDefeat(Enemy, Def);
 	if (KillCounts.IsValidIndex(Enemy.DefIndex))
 	{
 		++KillCounts[Enemy.DefIndex];
@@ -1977,19 +3289,16 @@ void AWS2Crowd::KillEnemy(int32 Index)
 	if (Enemy.bElite)
 	{
 		PendingHitStop = FMath::Max(PendingHitStop, 0.12f);
-		PendingShakeAt = Enemy.Pos;
-		PendingShakeAmount = FMath::Max(PendingShakeAmount, 18.f);
-		PendingPunch = FMath::Max(PendingPunch, 0.8f);
+		PendingCameraImpact.Offer(EWS2CameraImpactKind::EliteDown, Enemy.Pos);
 	}
 	else
 	{
-		PendingShakeAt = Enemy.Pos;
-		PendingShakeAmount = FMath::Max(PendingShakeAmount, 3.f);
+		PendingCameraImpact.Offer(EWS2CameraImpactKind::Kill, Enemy.Pos);
 	}
 
 	if (GameMode)
 	{
-		GameMode->AddKill(Def.Mat, Def.Xp);
+		GameMode->AddKill(Def.Xp);
 	}
 }
 
@@ -2065,14 +3374,574 @@ FString AWS2Crowd::RenderDiag() const
 
 	return FString::Printf(
 		TEXT("meshes=%d bossMeshes=%d instances=%d bossInstances=%d mesh=%s mat=%s color=%s near=%d mid=%d far=%d avgDist=%.0f ")
-		TEXT("overlapPairs=%d worstOverlap=%.2f fires=%d hits=%d kills=%d enemyShots=%d sample=%s"),
+		TEXT("overlapPairs=%d worstOverlap=%.2f fires=%d hits=%d kills=%d enemyShots=%d sample=%s ")
+		TEXT("feedbackHits=%d/%d/%d feedbackVisible=%d/%d/%d feedbackPeak=%d/%d/%d ")
+		TEXT("enemyShotInstances=%d/%d"),
 		EnemyMeshes.Num(), BossMeshes.Num(), Instances, BossInstances, *MeshPath, *MatPath, *Param,
 		Near, Mid, Far, AvgDist, OverlapPairs, WorstOverlap, ProjectileFires, ProjectileHits, KillCount,
-		EnemyProjectiles.Num(), *Sample);
+		EnemyProjectiles.Num(), *Sample,
+		HitFeedbackTotals[0], HitFeedbackTotals[1], HitFeedbackTotals[2],
+		HitFeedbackVisible[0], HitFeedbackVisible[1], HitFeedbackVisible[2],
+		HitFeedbackPeak[0], HitFeedbackPeak[1], HitFeedbackPeak[2],
+		EnemyShotMesh ? EnemyShotMesh->GetInstanceCount() : 0,
+		EnemyShotOutlineMesh ? EnemyShotOutlineMesh->GetInstanceCount() : 0);
+}
+
+void AWS2Crowd::ClearHitFeedbackMeshes()
+{
+	HitFeedbackOccupied.Reset();
+	HitFeedbackWorldBounds.Reset();
+	if (HitFeedbackOutlineMesh && HitFeedbackOutlineMesh->GetInstanceCount() > 0)
+	{
+		HitFeedbackOutlineMesh->ClearInstances();
+	}
+	for (int32 Index = 0; Index < HitFeedbackMeshes.Num(); ++Index)
+	{
+		if (HitFeedbackVisible[Index] > 0)
+		{
+			HitFeedbackMeshes[Index]->ClearInstances();
+			HitFeedbackVisible[Index] = 0;
+		}
+	}
+}
+
+uint8 AWS2Crowd::GetRangedPose(const FEnemy& Enemy, double Now) const
+{
+	if (!Enemy.bSpitter && !Enemy.bMortar)
+	{
+		return 0;
+	}
+	if (Now < Enemy.RangedRecoilUntil)
+	{
+		const double Left = FMath::Clamp((Enemy.RangedRecoilUntil - Now) / RangedRecoilDuration, 0.0, 1.0);
+		return static_cast<uint8>(128 + FMath::RoundToInt(127.0 * Left * Left));
+	}
+
+	const auto Brace = [Now](double Start, double End) -> uint8
+	{
+		const double Progress = FMath::Clamp((Now - Start) / FMath::Max(End - Start, 1.e-6), 0.0, 1.0);
+		const double Smooth = Progress * Progress * (3.0 - 2.0 * Progress);
+		return static_cast<uint8>(1 + FMath::RoundToInt(126.0 * Smooth));
+	};
+	if (Enemy.bSpitter && Enemy.ShooterSerial != 0)
+	{
+		if (const FWS2ShooterCue* Cue = ShooterCues.FindByPredicate(
+			[Serial = Enemy.ShooterSerial](const FWS2ShooterCue& Candidate) { return Candidate.Serial == Serial; }))
+		{
+			return Brace(Cue->StartedAt, Cue->FireAt);
+		}
+	}
+	if (Enemy.bMortar && Enemy.MortarSerial != 0)
+	{
+		if (const FWS2MortarCue* Cue = MortarCues.FindByPredicate(
+			[Serial = Enemy.MortarSerial](const FWS2MortarCue& Candidate) { return Candidate.Serial == Serial; }))
+		{
+			return Brace(Cue->StartedAt, Cue->LaunchAt);
+		}
+	}
+	return 0;
+}
+
+void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
+	bool bBoss, float Flash, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera)
+{
+	const TArray<UInstancedStaticMeshComponent*>& Meshes = bBoss ? BossMeshes : EnemyMeshes;
+	const int32 Key = bBoss ? BossIndex : DefIndex;
+	const int32* MeshIndex = (bBoss ? BossToMesh : DefToMesh).Find(Key);
+	if (!MeshIndex || !Meshes.IsValidIndex(*MeshIndex) || !Meshes[*MeshIndex])
+	{
+		return;
+	}
+
+	UInstancedStaticMeshComponent* Mesh = Meshes[*MeshIndex];
+	const float* BaseScale = (bBoss ? BossScale : DefScale).Find(Key);
+	const FDecodedHitFeedback Feedback = DecodeHitFeedback(Flash);
+	float Pulse = 1.f;
+	if (Feedback.Kind == EWS2ImpactFeedback::Critical)
+	{
+		Pulse += Feedback.Strength * 0.28f;
+	}
+	else if (Feedback.Kind == EWS2ImpactFeedback::Normal)
+	{
+		Pulse += Feedback.Strength * 0.14f;
+	}
+	const float Scale = Pulse * (BaseScale ? *BaseScale : 1.f);
+	const bool bPaintedBoss = bBoss && PaintedBossMeshes.Contains(BossIndex);
+	const float Windup = bPaintedBoss ? GetBossWindup(World, Radius) : 0.f;
+	const bool bHealer = !bBoss && DefIndex == HealerMeshDefIndex;
+	const bool bAuthored = !bBoss && FacingEnemyMeshes.Contains(DefIndex);
+	const bool bTurningTank = bAuthored && DefIndex == TankMeshDefIndex;
+	const float Cast = bHealer && bAuthored ? HealPose / 255.f : 0.f;
+	const bool bRangedPose = bAuthored && RangedPose != 0;
+	const bool bRecoil = bRangedPose && RangedPose >= 128;
+	const float Brace = bRangedPose && !bRecoil ? RangedPose / 127.f : 0.f;
+	const float Recoil = bRecoil ? (RangedPose - 128) / 127.f : 0.f;
+	const bool bMortar = bRangedPose && DefIndex == MortarMeshDefIndex;
+	const float Pitch = 10.f * Cast + (bMortar ? 3.f * Brace + 12.f * Recoil : -9.f * Brace + 13.f * Recoil);
+	const float HeightScale = 1.f - 0.08f * Windup - 0.075f * Cast - 0.14f * Brace - 0.055f * Recoil;
+	const FVector BodyCenter(World.X, World.Y, bBoss ? 20.f + 4.f * Windup : 0.f);
+	// Tank armor was baked with local +Y at the front. Other facing meshes use +X.
+	const float Yaw = bTurningTank ? VisualYaw - 90.f : (bBoss || bAuthored ? VisualYaw : 0.f);
+	const float WidthScale = 1.f + 0.025f * Windup + 0.08f * Brace;
+	const FVector BodyScale = FVector(Scale) * FVector(WidthScale, WidthScale, HeightScale);
+	const FTransform Transform(FRotator(Pitch, Yaw, 0.f), BodyCenter, BodyScale);
+	const int32 Instance = Mesh->AddInstance(Transform, false);
+	if (bPaintedBoss && Instance != INDEX_NONE)
+	{
+		Mesh->SetCustomDataValue(Instance, 0, Windup);
+	}
+	if (bHealer && Instance != INDEX_NONE)
+	{
+		TraceHealerBody(*Mesh, Transform, Row, VisualYaw, Yaw, Cast, bAuthored);
+	}
+	if (bTurningTank && Instance != INDEX_NONE && TraceTankHeadingEnabled())
+	{
+		const uint16 HeadingBit = static_cast<uint16>(1u << (FRotator::CompressAxisToByte(VisualYaw) / 16));
+		if (!(TracedTankHeadingBins & HeadingBit))
+		{
+			FTransform Submitted;
+			if (Mesh->GetInstanceTransform(Instance, Submitted, false))
+			{
+				TracedTankHeadingBins |= HeadingBit;
+				const FVector Front = Submitted.GetUnitAxis(EAxis::Y);
+				const double FrontYaw = FMath::RadiansToDegrees(FMath::Atan2(Front.Y, Front.X));
+				const double Error = FMath::Abs(FMath::FindDeltaAngleDegrees(static_cast<double>(VisualYaw), FrontYaw));
+				const ENetMode Mode = GetNetMode();
+				const TCHAR* TraceRole = Mode == NM_Client ? TEXT("CLIENT") : Mode == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("TANK HEADING role=%s heading=%.3f front=%.3f error=%.5f bin=%04x world=(%.2f,%.2f)"),
+					TraceRole, VisualYaw, FrontYaw, Error, HeadingBit, World.X, World.Y));
+			}
+		}
+	}
+	static const bool bTraceRangedArt = FParse::Param(FCommandLine::Get(), TEXT("ws2rangedarttrace"));
+	if (bTraceRangedArt && bRangedPose && Instance != INDEX_NONE && FMath::Max(Brace, Recoil) >= 0.65f)
+	{
+		const uint8 PhaseBit = static_cast<uint8>(1u << ((bMortar ? 2 : 0) + (bRecoil ? 1 : 0)));
+		if (!(TracedRangedBodyPhases & PhaseBit))
+		{
+			TracedRangedBodyPhases |= PhaseBit;
+			const ENetMode Mode = GetNetMode();
+			const TCHAR* TraceRole = Mode == NM_Client ? TEXT("CLIENT") : Mode == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("RANGED ART POSE role=%s id=%s phase=%s pitch=%.2f height=%.3f yaw=%.1f strength=%.3f"),
+				TraceRole, bMortar ? TEXT("mortar") : TEXT("spitter"), bRecoil ? TEXT("recoil") : TEXT("brace"),
+				Pitch, HeightScale, Yaw, FMath::Max(Brace, Recoil)));
+		}
+	}
+
+	if (Feedback.Kind != EWS2ImpactFeedback::None)
+	{
+		const FBoxSphereBounds Bounds = Mesh->GetStaticMesh()->GetBounds();
+		const double BodyCueHeight = BodyCenter.Z + (Bounds.Origin.Z + Bounds.BoxExtent.Z) * BodyScale.Z + 14.0;
+		// Guard bars must clear nearby bodies as well as the target in a dense wave.
+		const double CueHeight = Feedback.Kind == EWS2ImpactFeedback::Blocked
+			? FMath::Max(BodyCueHeight, 170.0) : BodyCueHeight;
+		DrawHitFeedback(Feedback.Kind, Feedback.Strength, FVector(World.X, World.Y, CueHeight), Radius, Camera);
+	}
+}
+
+void AWS2Crowd::TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
+	float VisualYaw, float RenderYaw, float Cast, bool bAuthored)
+{
+	static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2healerarttrace"));
+	if (!bTrace)
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	double& NextTraceAt = Cast > 0.f ? NextHealerCastTraceAt : NextHealerIdleTraceAt;
+	const double Now = World->GetTimeSeconds();
+	if (Now < NextTraceAt)
+	{
+		return;
+	}
+	const APlayerController* Controller = World->GetFirstPlayerController();
+	if (!Controller || !Controller->IsLocalController())
+	{
+		return;
+	}
+	const FVector Feet = Transform.GetLocation();
+	const FBoxSphereBounds Bounds = Mesh.GetStaticMesh()->GetBounds();
+	const FVector BodyTop = Transform.TransformPosition(Bounds.Origin + FVector(0.0, 0.0, Bounds.BoxExtent.Z));
+	FVector2D Screen;
+	FVector2D TopScreen;
+	int32 Width = 0;
+	int32 Height = 0;
+	Controller->GetViewportSize(Width, Height);
+	if (!Controller->ProjectWorldLocationToScreen(Feet, Screen)
+		|| !Controller->ProjectWorldLocationToScreen(BodyTop, TopScreen)
+		|| Screen.X < 0 || Screen.Y < 0 || Screen.X >= Width || Screen.Y >= Height)
+	{
+		return;
+	}
+	NextTraceAt = Now + (Cast > 0.f ? 0.06 : 0.25);
+	const ENetMode Mode = World->GetNetMode();
+	const TCHAR* RoleName = Mode == NM_Client ? TEXT("client") : Mode == NM_ListenServer ? TEXT("host") : TEXT("solo");
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("HEALER BODY role=%s variant=%s slot=%d time=%.3f screen=(%.1f,%.1f) bodyTopPx=(%.1f,%.1f) world=(%.1f,%.1f) yaw=%.1f renderYaw=%.1f cast=%.3f alive=%d"),
+		RoleName, bAuthored ? TEXT("authored") : TEXT("legacy"), Row, Now, Screen.X, Screen.Y, TopScreen.X, TopScreen.Y,
+		Feet.X, Feet.Y, VisualYaw, RenderYaw, Cast, GetAliveCount()));
+}
+
+namespace
+{
+	FBox2D ProjectHitFootprint(const APlayerController& Controller, const FBox2D& World, double Z)
+	{
+		FBox2D Screen(ForceInit);
+		for (const double X : {World.Min.X, World.Max.X})
+		{
+			for (const double Y : {World.Min.Y, World.Max.Y})
+			{
+				FVector2D Point;
+				if (!Controller.ProjectWorldLocationToScreen(FVector(X, Y, Z), Point) || Point.ContainsNaN())
+				{
+					return FBox2D(ForceInit);
+				}
+				Screen += Point;
+			}
+		}
+		return Screen;
+	}
+
+	bool HitFootprintFits(const FBox2D& Candidate, const FBox2D& Viewport, TConstArrayView<FBox2D> Occupied)
+	{
+		if (!Viewport.IsInside(Candidate))
+		{
+			return false;
+		}
+		for (const FBox2D& Other : Occupied)
+		{
+			if (Candidate.Intersect(Other))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	TOptional<FVector2D> FindFreeHitOffset(const FBox2D& Footprint, const FBox2D& Viewport,
+		TConstArrayView<FBox2D> Occupied, double PixelScale, TFunctionRef<bool(const FVector2D&)> Accept)
+	{
+		constexpr double Diagonal = 0.7071067811865476;
+		constexpr double NearAxis = 0.8660254037844386;
+		const FVector2D Directions[] = {
+			{0.0, -1.0}, {-1.0, 0.0}, {1.0, 0.0}, {0.0, 1.0},
+			{-Diagonal, -Diagonal}, {Diagonal, -Diagonal}, {-Diagonal, Diagonal}, {Diagonal, Diagonal},
+			{-NearAxis, -0.5}, {NearAxis, -0.5}, {-NearAxis, 0.5}, {NearAxis, 0.5},
+			{-0.5, -NearAxis}, {0.5, -NearAxis}, {-0.5, NearAxis}, {0.5, NearAxis},
+			{-0.8, -0.6}, {0.8, -0.6}, {-0.8, 0.6}, {0.8, 0.6},
+			{-0.6, -0.8}, {0.6, -0.8}, {-0.6, 0.8}, {0.6, 0.8}
+		};
+		for (double Distance = 4.0; Distance <= 32.0; Distance += 4.0)
+		{
+			for (const FVector2D& Direction : Directions)
+			{
+				const FVector2D Offset = Direction * (Distance * PixelScale);
+				const FBox2D Candidate(Footprint.Min + Offset, Footprint.Max + Offset);
+				if (HitFootprintFits(Candidate, Viewport, Occupied) && Accept(Offset))
+				{
+					return Offset;
+				}
+			}
+		}
+		return {};
+	}
+}
+
+void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, const FVector& Reference,
+	float Radius, const FVector& Camera)
+{
+	const int32 Index = static_cast<int32>(Feedback) - 1;
+	if (!HitFeedbackMeshes.IsValidIndex(Index) || HitFeedbackVisible[Index] >= MaxVisiblePerHitKind)
+	{
+		return;
+	}
+
+	UInstancedStaticMeshComponent* Mesh = HitFeedbackMeshes[Index];
+	const float Size = FMath::Clamp(Radius, 15.f, 36.f);
+	const float Thickness = Feedback == EWS2ImpactFeedback::Blocked
+		? 4.f + 3.5f * Strength : 2.5f + 3.f * Strength;
+	const bool bLegacy = UseLegacyHitFeedback();
+	const double RaisedFaceZ = FMath::Max(HitFeedbackFaceHeight, Reference.Z + 5.0);
+	const bool bCanRaise = !Camera.ContainsNaN() && Camera.Z - RaisedFaceZ >= 24.0;
+	const double FaceZ = bCanRaise ? RaisedFaceZ : Reference.Z;
+	const FVector ProjectionCamera = bCanRaise ? Camera : FVector::ZeroVector;
+
+	struct FHitBar
+	{
+		FVector2D Offset;
+		float Yaw;
+		float Length;
+	};
+	TArray<FHitBar, TInlineAllocator<2>> Bars;
+	if (Feedback == EWS2ImpactFeedback::Blocked)
+	{
+		const float GuardSize = FMath::Max(Size, 18.f);
+		const double Separation = GuardSize * (0.52f - 0.12f * Strength);
+		const float Length = GuardSize * (1.30f + 0.20f * Strength);
+		Bars.Add({FVector2D(-Separation, 0.0), 90.f, Length});
+		Bars.Add({FVector2D(Separation, 0.0), 90.f, Length});
+	}
+	else if (Feedback == EWS2ImpactFeedback::Normal)
+	{
+		Bars.Add({FVector2D::ZeroVector, -35.f, Size * (0.45f + 0.65f * Strength)});
+	}
+	else
+	{
+		const float Length = Size * (1.05f + 0.70f * Strength);
+		Bars.Add({FVector2D::ZeroVector, -45.f, Length});
+		Bars.Add({FVector2D::ZeroVector, 45.f, Length});
+	}
+
+	static const bool bStacked = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyhitstack"));
+	static const bool bClusterProof = FParse::Param(FCommandLine::Get(), TEXT("ws2impactcluster"));
+	static const bool bTraceSpacing = bClusterProof || FParse::Param(FCommandLine::Get(), TEXT("ws2hitspacingtrace"));
+	FVector Visual = Reference;
+	if (!bLegacy)
+	{
+		APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+		int32 Width = 0;
+		int32 Height = 0;
+		if (Controller && Controller->IsLocalController())
+		{
+			Controller->GetViewportSize(Width, Height);
+		}
+		if (Width > 0 && Height > 0)
+		{
+			const double PixelScale = FMath::Clamp(Height / 720.0, 0.6, 2.0);
+			if (HitFeedbackOccupied.IsEmpty())
+			{
+				if (const APawn* Pawn = Controller->GetPawn())
+				{
+					FVector2D PlayerScreen;
+					if (Controller->ProjectWorldLocationToScreen(Pawn->GetActorLocation() + FVector(0, 0, 20), PlayerScreen))
+					{
+						const FVector2D Clearance = FVector2D(31.0, 24.0) * PixelScale;
+						HitFeedbackOccupied.Emplace(PlayerScreen - Clearance, PlayerScreen + Clearance);
+					}
+				}
+
+				// The close-range attack outline shares this part of the screen with hit feedback.
+				const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
+				const FVector2D Extent = Arena ? Arena->GetExtent() : State ? State->ArenaExtent : FVector2D::ZeroVector;
+				const double Now = HasAuthority() ? GetWorld()->GetTimeSeconds()
+					: State ? State->GetServerWorldTimeSeconds() : 0.0;
+				if (Extent.X > 0.0 && Extent.Y > 0.0)
+				{
+					for (const FWS2MeleeCue& Cue : MeleeCues)
+					{
+						if (Cue.ResolveAt > Now && Cue.HalfWidth > 0.f)
+						{
+							FBox2D Attack(ForceInit);
+							Attack += Cue.Start - Extent * 0.5;
+							Attack += Cue.End - Extent * 0.5;
+							const FBox2D Screen = ProjectHitFootprint(*Controller, Attack.ExpandBy(Cue.HalfWidth + 6.f), 10.0);
+							if (Screen.bIsValid)
+							{
+								HitFeedbackOccupied.Add(Screen);
+								if (bClusterProof)
+								{
+									WS2PackageTrace::Write(FString::Printf(
+										TEXT("HIT SPACING RESERVATION kind=melee rect=%.2f,%.2f,%.2f,%.2f"),
+										Screen.Min.X, Screen.Min.Y, Screen.Max.X, Screen.Max.Y));
+								}
+							}
+						}
+					}
+				}
+			}
+
+			FBox2D World(ForceInit);
+			const double Rim = HitFeedbackOutlineMesh ? 3.2 : 0.0;
+			for (const FHitBar& Bar : Bars)
+			{
+				const double Angle = FMath::DegreesToRadians(static_cast<double>(Bar.Yaw));
+				const double X = FMath::Abs(FMath::Cos(Angle));
+				const double Y = FMath::Abs(FMath::Sin(Angle));
+				const double LengthHalf = (Bar.Length + Rim) * 0.5;
+				const double WidthHalf = (Thickness + Rim) * 0.5;
+				const FVector2D Half(X * LengthHalf + Y * WidthHalf, Y * LengthHalf + X * WidthHalf);
+				const FVector2D At = FVector2D(Reference.X, Reference.Y) + Bar.Offset;
+				World += At - Half;
+				World += At + Half;
+			}
+			FBox2D Footprint = ProjectHitFootprint(*Controller, World, Reference.Z);
+			const FBox2D Viewport(FVector2D(10.0, 10.0), FVector2D(Width - 10.0, Height - 10.0));
+			FVector2D Anchor;
+			if (Footprint.bIsValid && Controller->ProjectWorldLocationToScreen(Reference, Anchor))
+			{
+				Footprint = Footprint.ExpandBy(2.0 * PixelScale);
+				FVector2D Offset = FVector2D::ZeroVector;
+				bool bConflict = !HitFootprintFits(Footprint, Viewport, HitFeedbackOccupied);
+				if (bConflict && !bStacked && Viewport.IsInside(Anchor))
+				{
+					const auto ConfirmPlacement = [&](const FVector2D& Move)
+					{
+						FVector Origin;
+						FVector Ray;
+						if (!Controller->DeprojectScreenPositionToWorld(
+								Anchor.X + Move.X, Anchor.Y + Move.Y, Origin, Ray) ||
+							FMath::Abs(Ray.Z) <= UE_SMALL_NUMBER)
+						{
+							return false;
+						}
+						const double Travel = (Reference.Z - Origin.Z) / Ray.Z;
+						if (Travel <= 0.0)
+						{
+							return false;
+						}
+
+						// Check the actual projected footprint after returning to the reference plane.
+						FVector Shifted = Origin + Ray * Travel;
+						Shifted.Z = Reference.Z;
+						const FVector2D Delta(Shifted.X - Reference.X, Shifted.Y - Reference.Y);
+						const FBox2D ShiftedWorld(World.Min + Delta, World.Max + Delta);
+						const FBox2D ShiftedScreen = ProjectHitFootprint(*Controller, ShiftedWorld, Reference.Z);
+						if (!ShiftedScreen.bIsValid)
+						{
+							return false;
+						}
+						const FBox2D Padded = ShiftedScreen.ExpandBy(2.0 * PixelScale);
+						if (!HitFootprintFits(Padded, Viewport, HitFeedbackOccupied))
+						{
+							return false;
+						}
+						Visual = Shifted;
+						Footprint = Padded;
+						return true;
+					};
+					if (const TOptional<FVector2D> Candidate = FindFreeHitOffset(
+						Footprint, Viewport, HitFeedbackOccupied, PixelScale, ConfirmPlacement))
+					{
+						Offset = *Candidate;
+						bConflict = false;
+					}
+				}
+				HitFeedbackOccupied.Add(Footprint);
+				if (bTraceSpacing && (!Offset.IsNearlyZero() || bConflict || bClusterProof))
+				{
+					const TCHAR* Names[] = { TEXT("blocked"), TEXT("normal"), TEXT("critical") };
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("HIT SPACING role=%s kind=%s anchor=%.2f,%.2f marker=%.2f,%.2f rect=%.2f,%.2f,%.2f,%.2f offset=%.2f conflict=%d"),
+						HasAuthority() ? TEXT("authority") : TEXT("client"), Names[Index], Anchor.X, Anchor.Y,
+						Anchor.X + Offset.X, Anchor.Y + Offset.Y, Footprint.Min.X, Footprint.Min.Y,
+						Footprint.Max.X, Footprint.Max.Y, Offset.Size(), bConflict ? 1 : 0));
+				}
+			}
+		}
+	}
+
+	FBox DrawBounds(ForceInit);
+	const auto AddBar = [&](const FVector& Position, float Angle, float Length)
+	{
+		const FRotator Rotation(0.f, Angle, 0.f);
+		if (bLegacy)
+		{
+			Mesh->AddInstance(FTransform(Rotation, Position, FVector(Length, Thickness, HitFeedbackDepth) * 0.01), false);
+			return;
+		}
+		const auto Submit = [&](UInstancedStaticMeshComponent& Layer, double TopZ, double Rim)
+		{
+			const auto Placement = WS2HitMarkerPlacement::Place(Position, ProjectionCamera, TopZ, HitFeedbackDepth);
+			if (Placement.Scale > 0.0)
+			{
+				const FTransform Instance(Rotation, Placement.Center, FVector((Length + Rim) * Placement.Scale,
+					(Thickness + Rim) * Placement.Scale, HitFeedbackDepth) * 0.01);
+				Layer.AddInstance(Instance, false);
+				if (const UStaticMesh* BarMesh = Layer.GetStaticMesh())
+				{
+					DrawBounds += BarMesh->GetBoundingBox().TransformBy(Instance * Layer.GetComponentTransform());
+				}
+			}
+		};
+		if (HitFeedbackOutlineMesh)
+		{
+			Submit(*HitFeedbackOutlineMesh, FaceZ - 3.5, 3.2);
+		}
+		Submit(*Mesh, FaceZ, 0.0);
+	};
+
+	for (const FHitBar& Bar : Bars)
+	{
+		AddBar(Visual + FVector(Bar.Offset, 0.0), Bar.Yaw, Bar.Length);
+	}
+	if (DrawBounds.IsValid)
+	{
+		HitFeedbackWorldBounds.Add(DrawBounds);
+	}
+
+	++HitFeedbackVisible[Index];
+	HitFeedbackPeak[Index] = FMath::Max(HitFeedbackPeak[Index], HitFeedbackVisible[Index]);
+	if (bTraceHitFeedback || !HitFeedbackShotStem.IsEmpty() || TraceImpactProof())
+	{
+		const FVector Marker = bLegacy ? Reference
+			: WS2HitMarkerPlacement::Place(Visual, ProjectionCamera, FaceZ, HitFeedbackDepth).Center
+				+ FVector(0.0, 0.0, HitFeedbackDepth * 0.5);
+		TraceHitFeedback(Index, Reference, Marker, Mesh->GetInstanceCount(), bLegacy);
+	}
+}
+
+void AWS2Crowd::TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount, bool bLegacy)
+{
+	const TCHAR* Names[HitFeedbackKindCount] = { TEXT("blocked"), TEXT("normal"), TEXT("critical") };
+	const TCHAR* Shapes[HitFeedbackKindCount] = { TEXT("guard-bars"), TEXT("impact-slash"), TEXT("critical-cross") };
+	const TCHAR* TraceRole = HasAuthority() ? TEXT("authority") : TEXT("client");
+
+	const bool bFirstDraw = bTraceHitFeedback && !bHitFeedbackLogged[Index];
+	if (bFirstDraw)
+	{
+		bHitFeedbackLogged[Index] = true;
+		const FString Line = FString::Printf(TEXT("HIT FEEDBACK DRAW role=%s kind=%s shape=%s instances=%d alive=%d"),
+			TraceRole, Names[Index], Shapes[Index], InstanceCount, GetAliveCount());
+		UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Line);
+		WS2PackageTrace::Write(Line);
+	}
+
+	const bool bCapture = !HitFeedbackShotStem.IsEmpty() && !bHitFeedbackShotRequested[Index]
+		&& !FScreenshotRequest::IsScreenshotRequested();
+	if (!TraceImpactProof() && !bCapture && !(bFirstDraw && HitFeedbackShotStem.IsEmpty()))
+	{
+		return;
+	}
+
+	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+	FVector2D Screen;
+	FVector2D Anchor;
+	if (!Controller || !Controller->IsLocalController() || !Controller->ProjectWorldLocationToScreen(Marker, Screen)
+		|| !Controller->ProjectWorldLocationToScreen(Reference, Anchor))
+	{
+		return;
+	}
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("HIT FEEDBACK ANCHOR role=%s kind=%s mode=%s anchor=%.2f,%.2f marker=%.2f,%.2f drift=%.4f refZ=%.2f drawZ=%.2f"),
+		TraceRole, Names[Index], bLegacy ? TEXT("legacy") : TEXT("projected"), Anchor.X, Anchor.Y, Screen.X, Screen.Y,
+		FVector2D::Distance(Anchor, Screen), Reference.Z, Marker.Z));
+	if (!bCapture)
+	{
+		return;
+	}
+	int32 Width = 0;
+	int32 Height = 0;
+	Controller->GetViewportSize(Width, Height);
+	if (Screen.X < 12.f || Screen.Y < 12.f || Screen.X >= Width - 12.f || Screen.Y >= Height - 12.f)
+	{
+		return;
+	}
+
+	const FString Path = FString::Printf(TEXT("%s_%s.png"), *HitFeedbackShotStem, Names[Index]);
+	WS2FrameProbe::RecordScreenshotRequest();
+	FScreenshotRequest::RequestScreenshot(Path, true, false);
+	bHitFeedbackShotRequested[Index] = true;
+	const FString Line = FString::Printf(TEXT("HIT FEEDBACK SHOT role=%s kind=%s screen=(%.1f,%.1f) viewport=%dx%d path=%s"),
+		TraceRole, Names[Index], Screen.X, Screen.Y, Width, Height, *Path);
+	UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Line);
+	WS2PackageTrace::Write(Line);
 }
 
 void AWS2Crowd::UpdateRender()
 {
+	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::CrowdRender);
 	if (!Arena)
 	{
 		return;
@@ -2093,69 +3962,74 @@ void AWS2Crowd::UpdateRender()
 		}
 	}
 
-	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	ClearHitFeedbackMeshes();
+	const FVector ProjectionOrigin = GetCueProjectionOrigin();
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (const FEnemy& Enemy : Enemies)
 	{
-		const FEnemy& Enemy = Enemies[Index];
 		if (!Enemy.bAlive)
 		{
 			continue;
 		}
 
 		const FVector2D World = Arena->ArenaToWorld(Enemy.Pos);
-		const float Pulse = 1.f + Enemy.Flash * 1.8f;
+		float Yaw = Enemy.VisualYaw;
 		if (Enemy.bBoss)
 		{
-			const int32* MeshIndex = BossToMesh.Find(Enemy.BossIndex);
-			const float* Scale = BossScale.Find(Enemy.BossIndex);
-			if (!MeshIndex || !BossMeshes.IsValidIndex(*MeshIndex) || !BossMeshes[*MeshIndex])
-			{
-				continue;
-			}
-			const float UseScale = Pulse * (Scale ? *Scale : 1.f);
-			BossMeshes[*MeshIndex]->AddInstance(FTransform(FRotator(0.f, ElapsedTime * 12.f, 0.f),
-				FVector(World.X, World.Y, 20.f), FVector(UseScale, UseScale, UseScale)), false);
-			continue;
+			Yaw = PaintedBossMeshes.Contains(Enemy.BossIndex)
+				? FRotator::DecompressAxisFromByte(FRotator::CompressAxisToByte(Yaw)) : ElapsedTime * 12.f;
 		}
-
-		const int32* MeshIndexPtr = DefToMesh.Find(Enemy.DefIndex);
-		if (!MeshIndexPtr || !EnemyMeshes.IsValidIndex(*MeshIndexPtr) || !EnemyMeshes[*MeshIndexPtr])
-		{
-			continue;
-		}
-		const float* FoundScale = DefScale.Find(Enemy.DefIndex);
-		const float Scale = Pulse * (FoundScale ? *FoundScale : 1.f);
-		EnemyMeshes[*MeshIndexPtr]->AddInstance(FTransform(FRotator::ZeroRotator,
-			FVector(World.X, World.Y, 0.f), FVector(Scale, Scale, Scale)), false);
+		RenderEnemy(World, Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
+			EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime), Yaw,
+			QuantizeHealPose(Now, Enemy.HealPoseUntil), GetRangedPose(Enemy, Now),
+			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin);
 	}
 
-	EnsureProjectileMesh();
-	ProjectileMesh->ClearInstances();
+	ClearWeaponProjectileRender();
+	static const bool bTraceLaunch = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
 	for (const FProjectile& Projectile : Projectiles)
 	{
-		const FVector2D World = Arena->ArenaToWorld(Projectile.Pos);
-		const float Scale = Projectile.Radius * 2.f / 100.f;
-		ProjectileMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-			FVector(World.X, World.Y, 42.f), FVector(Scale, Scale, Scale)), false);
+		const FVector World = ProjectileViewPosition(Projectile);
+		const float Heading = FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X));
+		RenderWeaponProjectile(World, Projectile.Radius, Projectile.Style, Projectile.Silhouette, Heading,
+			ProjectionOrigin, &Projectile);
+		if (bTraceLaunch && Projectile.LaunchProgress >= 1.f && Projectile.LaunchProgressPerSecond > 0.f &&
+			!TracedProjectileSettledStyles.Contains(Projectile.Style))
+		{
+			TracedProjectileSettledStyles.Add(Projectile.Style);
+			const FVector2D CollisionCenter = Arena->ArenaToWorld(Projectile.Pos);
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WEAPON PROJECTILE LAUNCH role=authority family=%s phase=settled visual=(%.2f,%.2f,%.2f) collision=(%.2f,%.2f) weight=0.000"),
+				WS2WeaponVisual::Profile(Projectile.Style).Family, World.X, World.Y, World.Z, CollisionCenter.X, CollisionCenter.Y));
+		}
 	}
 
-	EnsureEnemyShotMesh();
-	EnemyShotMesh->ClearInstances();
+	ClearEnemyShotMeshes();
 	for (const FEnemyShot& Shot : EnemyProjectiles)
 	{
-		const FVector2D World = Arena->ArenaToWorld(Shot.Pos);
-		const float Scale = Shot.Radius * 2.f / 100.f;
-		EnemyShotMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-			FVector(World.X, World.Y, 38.f), FVector(Scale, Scale, Scale)), false);
+		RenderEnemyShot(Arena->ArenaToWorld(Shot.Pos), Shot.Radius, ProjectionOrigin);
 	}
 
 	EnsurePickupMesh();
 	PickupMesh->ClearInstances();
+	int32 RichCount = 0;
 	for (const FPickup& Pickup : Pickups)
 	{
-		const FVector2D World = Arena->ArenaToWorld(Pickup.Pos);
-		PickupMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-			FVector(World.X, World.Y, 18.f), FVector(0.22f, 0.22f, 0.12f)), false);
+		const bool bRich = Pickup.Amount >= RichPickupAmount;
+		RichCount += bRich ? 1 : 0;
+		RenderPickup(Arena->ArenaToWorld(Pickup.Pos), bRich, ProjectionOrigin);
 	}
+	TracePickupVisual(RichCount);
+	ActiveWeaponFx.RemoveAll([Now](const FWS2WeaponFx& Fx)
+	{
+		return Now - Fx.StartedAt >= WS2WeaponVisual::Lifetime(Fx.Kind);
+	});
+	RenderWeaponEffects(ActiveWeaponFx);
+	ActiveEnemyDefeats.RemoveAll([Now](const FWS2WeaponFx& Effect)
+	{
+		return Now - Effect.StartedAt >= WS2WeaponVisual::Lifetime(Effect.Kind);
+	});
+	RenderEnemyDefeats(ActiveEnemyDefeats);
 }
 
 void AWS2Crowd::UpdateNetSnapshot()
@@ -2166,6 +4040,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 	}
 
 	NetEnemies.Reset(AliveCount);
+	const double Now = GetWorld()->GetTimeSeconds();
 	for (const FEnemy& Enemy : Enemies)
 	{
 		if (!Enemy.bAlive)
@@ -2176,23 +4051,41 @@ void AWS2Crowd::UpdateNetSnapshot()
 		const FVector2D World = Arena->ArenaToWorld(Enemy.Pos);
 		Row.WorldPos = World;
 		Row.Radius = Enemy.Radius;
-		Row.Flash = Enemy.Flash;
+		Row.Flash = EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime);
 		Row.DefIndex = Enemy.DefIndex;
 		Row.BossIndex = Enemy.BossIndex;
 		Row.bBoss = Enemy.bBoss;
 		Row.bElite = Enemy.bElite;
+		Row.FacingYaw = FRotator::CompressAxisToByte(Enemy.VisualYaw);
+		Row.HealPose = QuantizeHealPose(Now, Enemy.HealPoseUntil);
+		Row.RangedPose = GetRangedPose(Enemy, Now);
 		NetEnemies.Add(Row);
+	}
+	if (GetNetMode() == NM_ListenServer && TraceTankHeadingEnabled())
+	{
+		TraceTankSnapshot(TEXT("HOST"));
 	}
 
 	NetProjectiles.Reset(Projectiles.Num());
 	for (const FProjectile& Projectile : Projectiles)
 	{
 		FWS2NetProjectile Row;
-		Row.WorldPos = Arena->ArenaToWorld(Projectile.Pos);
+		Row.ViewPos = ProjectileViewPosition(Projectile);
 		Row.Radius = Projectile.Radius;
-		Row.Color = Projectile.Color;
+		Row.Style = Projectile.Style;
+		Row.Silhouette = Projectile.Silhouette;
+		Row.Heading = FRotator::CompressAxisToByte(FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X)));
 		NetProjectiles.Add(Row);
 	}
+
+	const int32 FirstEffect = FMath::Max(0, ActiveWeaponFx.Num() + ActiveEnemyDefeats.Num() - 64);
+	NetWeaponFx.Reset(ActiveWeaponFx.Num() - FirstEffect + ActiveEnemyDefeats.Num());
+	for (int32 Index = FirstEffect; Index < ActiveWeaponFx.Num(); ++Index)
+	{
+		NetWeaponFx.Add(ActiveWeaponFx[Index]);
+	}
+	// Defeat cues share the visual snapshot budget and arrive with the removal of the living enemy.
+	NetWeaponFx.Append(ActiveEnemyDefeats);
 
 	NetShots.Reset(EnemyProjectiles.Num());
 	for (const FEnemyShot& Shot : EnemyProjectiles)
@@ -2208,11 +4101,37 @@ void AWS2Crowd::UpdateNetSnapshot()
 	{
 		FWS2NetPickup Row;
 		Row.WorldPos = Arena->ArenaToWorld(Pickup.Pos);
+		Row.bRich = Pickup.Amount >= RichPickupAmount;
 		NetPickups.Add(Row);
 	}
 
 	NetAliveCount = AliveCount;
 	ForceNetUpdate();
+}
+
+void AWS2Crowd::TraceTankSnapshot(const TCHAR* TraceRole) const
+{
+	uint32 Digest = 0;
+	uint16 Headings = 0;
+	int32 Tanks = 0;
+	for (const FWS2NetEnemy& Row : NetEnemies)
+	{
+		if (!Row.bBoss && Row.DefIndex == TankMeshDefIndex)
+		{
+			// Quantize only the diagnostic coordinates. The replicated rows are kept intact.
+			const int32 Values[] = {FMath::RoundToInt(Row.WorldPos.X * 100.0),
+				FMath::RoundToInt(Row.WorldPos.Y * 100.0), Row.FacingYaw};
+			Digest = FCrc::MemCrc32(Values, sizeof(Values), Digest);
+			Headings |= static_cast<uint16>(1u << (Row.FacingYaw / 16));
+			++Tanks;
+		}
+	}
+	if (Tanks > 0)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("TANK NET role=%s tanks=%d digest=%08x headings=%04x mono=%.6f"),
+			TraceRole, Tanks, Digest, Headings, FPlatformTime::Seconds()));
+	}
 }
 
 void AWS2Crowd::OnRep_NetSnapshot()
@@ -2222,7 +4141,7 @@ void AWS2Crowd::OnRep_NetSnapshot()
 		int32 Flashing = 0;
 		for (const FWS2NetEnemy& Enemy : NetEnemies)
 		{
-			if (Enemy.Flash > 0.01f)
+			if (FMath::Abs(Enemy.Flash) > 0.01f)
 			{
 				++Flashing;
 			}
@@ -2241,6 +4160,25 @@ void AWS2Crowd::OnRep_NetSnapshot()
 			NetEnemies.Num(), NetProjectiles.Num(), NetShots.Num(), NetPickups.Num());
 	}
 	RenderNetSnapshot();
+	if (GetNetMode() == NM_Client && TraceTankHeadingEnabled())
+	{
+		TraceTankSnapshot(TEXT("CLIENT"));
+	}
+}
+
+void AWS2Crowd::OnRep_NetProjectiles()
+{
+	ClearWeaponProjectileRender();
+	if (NetProjectiles.IsEmpty())
+	{
+		return;
+	}
+	const FVector ProjectionOrigin = GetCueProjectionOrigin();
+	for (const FWS2NetProjectile& Projectile : NetProjectiles)
+	{
+		RenderWeaponProjectile(Projectile.ViewPos, Projectile.Radius, Projectile.Style, Projectile.Silhouette,
+			FRotator::DecompressAxisFromByte(Projectile.Heading), ProjectionOrigin);
+	}
 }
 
 void AWS2Crowd::MulticastPlaySfx_Implementation(uint8 Sfx, FVector Location)
@@ -2265,63 +4203,45 @@ void AWS2Crowd::RenderNetSnapshot()
 		}
 	}
 
+	ClearHitFeedbackMeshes();
+	const FVector ProjectionOrigin = GetCueProjectionOrigin();
+	const bool bTraceFacing = !bNetVerifyVisualFacingLogged && AWS2GameMode::IsNetVerifyRequested();
+	uint16 FacingMask = 0;
+	int32 FacingCount = 0;
 	for (const FWS2NetEnemy& Enemy : NetEnemies)
 	{
-		if (Enemy.bBoss)
+		const bool bLegacyBoss = Enemy.bBoss && !PaintedBossMeshes.Contains(Enemy.BossIndex);
+		const float Yaw = bLegacyBoss ? 0.f : FRotator::DecompressAxisFromByte(Enemy.FacingYaw);
+		RenderEnemy(Enemy.WorldPos, Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss, Enemy.Flash, Yaw,
+			Enemy.HealPose, Enemy.RangedPose, static_cast<int32>(&Enemy - NetEnemies.GetData()), ProjectionOrigin);
+		if (bTraceFacing && !Enemy.bBoss && FacingEnemyMeshes.Contains(Enemy.DefIndex))
 		{
-			const int32* MeshIndex = BossToMesh.Find(Enemy.BossIndex);
-			const float* Scale = BossScale.Find(Enemy.BossIndex);
-			if (!MeshIndex || !BossMeshes.IsValidIndex(*MeshIndex) || !BossMeshes[*MeshIndex])
-			{
-				continue;
-			}
-			const float Pulse = 1.f + Enemy.Flash * 1.8f;
-			const float UseScale = Pulse * (Scale ? *Scale : 1.f);
-			BossMeshes[*MeshIndex]->AddInstance(FTransform(FRotator::ZeroRotator,
-				FVector(Enemy.WorldPos.X, Enemy.WorldPos.Y, 20.f), FVector(UseScale)), false);
-			continue;
-		}
-
-		const int32* MeshIndexPtr = DefToMesh.Find(Enemy.DefIndex);
-		if (!MeshIndexPtr || !EnemyMeshes.IsValidIndex(*MeshIndexPtr) || !EnemyMeshes[*MeshIndexPtr])
-		{
-			continue;
-		}
-		const float* FoundScale = DefScale.Find(Enemy.DefIndex);
-		const float Scale = (1.f + Enemy.Flash * 1.8f) * (FoundScale ? *FoundScale : 1.f);
-		EnemyMeshes[*MeshIndexPtr]->AddInstance(FTransform(FRotator::ZeroRotator,
-			FVector(Enemy.WorldPos.X, Enemy.WorldPos.Y, 0.f), FVector(Scale)), false);
-	}
-
-	if (ProjectileMesh)
-	{
-		ProjectileMesh->ClearInstances();
-		for (const FWS2NetProjectile& Projectile : NetProjectiles)
-		{
-			const float Scale = Projectile.Radius * 2.f / 100.f;
-			ProjectileMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-				FVector(Projectile.WorldPos.X, Projectile.WorldPos.Y, 42.f), FVector(Scale)), false);
+			++FacingCount;
+			FacingMask |= 1 << (Enemy.FacingYaw / 16);
 		}
 	}
-
-	if (EnemyShotMesh)
+	if (bTraceFacing && FacingCount >= 3 && (FacingMask & (FacingMask - 1)) != 0)
 	{
-		EnemyShotMesh->ClearInstances();
-		for (const FWS2NetEnemyShot& Shot : NetShots)
-		{
-			const float Scale = Shot.Radius * 2.f / 100.f;
-			EnemyShotMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-				FVector(Shot.WorldPos.X, Shot.WorldPos.Y, 38.f), FVector(Scale)), false);
-		}
+		bNetVerifyVisualFacingLogged = true;
+		WS2PackageTrace::Write(FString::Printf(TEXT("ENEMY VISUAL NET role=client submitted=%d facingMask=%04x"),
+			FacingCount, FacingMask));
+	}
+
+	ClearEnemyShotMeshes();
+	for (const FWS2NetEnemyShot& Shot : NetShots)
+	{
+		RenderEnemyShot(Shot.WorldPos, Shot.Radius, ProjectionOrigin);
 	}
 
 	if (PickupMesh)
 	{
 		PickupMesh->ClearInstances();
+		int32 RichCount = 0;
 		for (const FWS2NetPickup& Pickup : NetPickups)
 		{
-			PickupMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-				FVector(Pickup.WorldPos.X, Pickup.WorldPos.Y, 18.f), FVector(0.22f, 0.22f, 0.12f)), false);
+			RichCount += Pickup.bRich ? 1 : 0;
+			RenderPickup(Pickup.WorldPos, Pickup.bRich, ProjectionOrigin);
 		}
+		TracePickupVisual(RichCount);
 	}
 }

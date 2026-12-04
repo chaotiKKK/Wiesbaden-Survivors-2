@@ -36,4 +36,4 @@ meshy_output/
 Dist/
 
 # Python tool cache
-Tools/__pycache__/
+__pycache__/

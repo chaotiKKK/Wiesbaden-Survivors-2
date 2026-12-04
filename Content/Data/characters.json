@@ -24,7 +24,7 @@
       "id": "loeschstrahl",
       "name": "Löschstrahl",
       "cd": 9,
-      "desc": "Kegel aus Hochdruckwasser: Schaden, Rückstoß, löscht Brände und verlangsamt."
+      "desc": "Ein Wasserfächer drängt Gegner zurück und verlangsamt sie."
     },
     "synergy": {
       "cls": "gun",
@@ -61,7 +61,7 @@
       "id": "heilaura",
       "name": "Heilaura",
       "cd": 12,
-      "desc": "Pulsierende Aura: heilt beide Spieler, reinigt Statuseffekte, gibt kurz +Rüstung."
+      "desc": "Heilt nahe Teammitglieder und gewährt kurz Rüstung und Schutz vor Giftfeldern."
     },
     "synergy": {
       "cls": "medical",
@@ -98,7 +98,7 @@
       "id": "phasendash",
       "name": "Phasen-Dash",
       "cd": 5,
-      "desc": "Kurzer Blink durch den Raum: unverwundbar, hinterlässt eine Schockwelle und setzt ein Gadget frei."
+      "desc": "Dash in Bewegungsrichtung mit kurzem Schutzfenster. Am Ziel betäubt eine Schockwelle nahe Gegner."
     },
     "synergy": {
       "cls": "support",
@@ -134,7 +134,7 @@
       "id": "markierung",
       "name": "Zielmarkierung",
       "cd": 10,
-      "desc": "Markiert alle Gegner in Sicht: +35% erlittener Schaden für 5 s."
+      "desc": "Markiert Gegner im Zielfächer. Sie erleiden fünf Sekunden lang mehr Schaden."
     },
     "synergy": {
       "cls": "precise",
@@ -171,7 +171,7 @@
       "id": "raveaura",
       "name": "Rave-Aura",
       "cd": 12,
-      "desc": "5 s Rave-Aura: +60% Angriffstempo und +25% Tempo, Stroboskop-Licht blendet Gegner (Slow)."
+      "desc": "Ein Beat beschleunigt das Team im Umkreis fünf Sekunden lang und verlangsamt nahe Gegner."
     },
     "synergy": {
       "cls": "elemental",
@@ -242,7 +242,7 @@
       "id": "fuellhorn",
       "name": "Füllhorn",
       "cd": 15,
-      "desc": "Regnet Material und ein zufälliges Power-Up ab."
+      "desc": "Verteilt Material zum Einsammeln und löst zufällig Heilung, Tempo oder schnelleres Feuern aus."
     },
     "synergy": {
       "cls": "primitive",
@@ -278,7 +278,7 @@
       "id": "turret",
       "name": "Notfall-Geschütz",
       "cd": 11,
-      "desc": "Setzt ein zusätzliches Geschütz mit voller Technik-Skalierung ab."
+      "desc": "Platziert ein Geschütz, das sechs Sekunden feuert und mit Technik mehr Schaden verursacht."
     },
     "synergy": {
       "cls": "support",
@@ -314,7 +314,7 @@
       "id": "notstrom",
       "name": "Notstrom",
       "cd": 18,
-      "desc": "Bei tödlichem Schaden: einmal pro Welle mit 30% HP wiederherstellen (passiv aktiv) + Elektro-Nova."
+      "desc": "Fängt einmal pro Welle einen tödlichen Treffer ab, stellt LP wieder her und entlädt eine Elektro-Nova."
     },
     "synergy": {
       "cls": "elemental",
@@ -398,7 +398,7 @@
       "id": "schiedsgericht",
       "name": "Schiedsgericht",
       "cd": 12,
-      "desc": "Taunt-Aura: zieht Gegner im Umkreis heran, verlangsamt sie und erteilt Schaden."
+      "desc": "Zieht Gegner mit wiederholten Impulsen in die Fläche, bremst sie und fügt ihnen Schaden zu."
     },
     "synergy": {
       "cls": "medical",
@@ -436,7 +436,7 @@
       "id": "kiosk",
       "name": "Kiosk-Stoß",
       "cd": 15,
-      "desc": "Wirft eine Snack-Ladung: Material-Schauer, Heilung und ein Power-Up."
+      "desc": "Wirft eine Snack-Ladung mit Material. Nahe Teammitglieder erhalten Heilung und Angriffstempo."
     },
     "synergy": {
       "cls": "primitive",
@@ -476,7 +476,7 @@
       "id": "walla",
       "name": "Walla-Ansage",
       "cd": 11,
-      "desc": "Lautstarker Rundum-Ratschlag: Schaden im weiten Umkreis, Gegner werden verwirrt (Betäubung) und stark verlangsamt, das ganze Team bekommt Angriffstempo und Glück."
+      "desc": "Der Rundum-Ratschlag betäubt und verlangsamt Gegner. Nahe Teammitglieder feuern kurz schneller."
     },
     "synergy": {
       "cls": "support",
@@ -591,7 +591,7 @@
       "id": "festnahme",
       "name": "Festnahme",
       "cd": 11,
-      "desc": "Stürmt auf das nächste Ziel zu: harter Treffer, lange Betäubung und Zielmarkierung — Gegner daneben werden mitgestunnt."
+      "desc": "Stürmt auf den nächsten Gegner zu. Der Aufprall betäubt und markiert Gegner am Zielort."
     },
     "synergy": {
       "cls": "precise",

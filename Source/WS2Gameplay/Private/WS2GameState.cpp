@@ -2,6 +2,11 @@
 
 #include "Net/UnrealNetwork.h"
 #include "WS2Audio.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "WS2ArenaCamera.h"
+#include "WS2CameraImpact.h"
+#include "WS2PackageTrace.h"
 
 AWS2GameState::AWS2GameState()
 {
@@ -16,12 +21,61 @@ void AWS2GameState::MulticastSfx_Implementation(uint8 Sfx, FVector Location)
 	WS2Audio::Play(GetWorld(), static_cast<WS2Audio::ESfx>(Sfx), Location, 0.5f);
 }
 
+void AWS2GameState::MulticastCameraImpact_Implementation(const FWS2CameraImpact& Impact)
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	const auto Skip = [&](const TCHAR* Reason)
+	{
+		if (WS2CameraImpact::TraceEnabled())
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT SKIP role=%s id=%d kind=%s reason=%s"),
+				WS2CameraImpact::Role(*World), Impact.Sequence, WS2CameraImpact::Profile(Impact.Kind).Name, Reason));
+		}
+	};
+	if (!bRunStarted || Impact.RunSerial != RunSerial || World->IsPaused() || bShopOpen ||
+		(Outcome != EWS2RunOutcome::InProgress && Impact.Kind != EWS2CameraImpactKind::BossDown))
+	{
+		Skip(TEXT("inactive"));
+		return;
+	}
+	if (World->GetNetMode() == NM_Client && FMath::Abs(GetServerWorldTimeSeconds() - Impact.ServerTime) > 0.35)
+	{
+		Skip(TEXT("expired"));
+		return;
+	}
+
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* Local = It->Get();
+		if (!Local || !Local->IsLocalController())
+		{
+			continue;
+		}
+		if (AWS2ArenaCamera* Camera = Cast<AWS2ArenaCamera>(Local->GetViewTarget()))
+		{
+			Camera->ApplyCombatImpact(Impact, Local->GetPawn());
+		}
+		else
+		{
+			Skip(TEXT("inactive"));
+		}
+	}
+}
+
 void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AWS2GameState, bRunStarted);
+	DOREPLIFETIME(AWS2GameState, Outcome);
+	DOREPLIFETIME(AWS2GameState, RunSerial);
 	DOREPLIFETIME(AWS2GameState, Wave);
 	DOREPLIFETIME(AWS2GameState, WaveTimeLeft);
+	DOREPLIFETIME(AWS2GameState, NextWaveStartsAt);
 	DOREPLIFETIME(AWS2GameState, WaveDuration);
 	DOREPLIFETIME(AWS2GameState, bWaveActive);
 	DOREPLIFETIME(AWS2GameState, Kills);
@@ -36,6 +90,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, BossHpPct);
 	DOREPLIFETIME(AWS2GameState, BossPhase);
 	DOREPLIFETIME(AWS2GameState, BossWorldPos);
+	DOREPLIFETIME(AWS2GameState, BossWarnings);
 	DOREPLIFETIME(AWS2GameState, ArenaName);
 	DOREPLIFETIME(AWS2GameState, ArenaId);
 	DOREPLIFETIME(AWS2GameState, ArenaMods);
@@ -55,8 +110,14 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 {
 	OutState = FWS2RunState();
+	OutState.Outcome = Outcome;
+	OutState.RunSerial = RunSerial;
 	OutState.Wave = Wave;
 	OutState.WaveTimeLeft = WaveTimeLeft;
+	if (NextWaveStartsAt > 0.0)
+	{
+		OutState.WaveStartCountdown = static_cast<float>(FMath::Max(0.0, NextWaveStartsAt - GetServerWorldTimeSeconds()));
+	}
 	OutState.WaveDuration = WaveDuration;
 	OutState.bWaveActive = bWaveActive;
 	OutState.Kills = Kills;
@@ -77,6 +138,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.bShopOpen = bShopOpen;
 	OutState.bLevelUp = bLevelUp;
 	OutState.ShopOffers = ShopOffers;
+	OutState.ShopRevision = ShopOffers.IsEmpty() ? 0 : ShopOffers[0].Revision;
 	OutState.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  REROLL") : FString();
 
 	OutState.PartyLines.Reset(Players.Num());
@@ -100,6 +162,20 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 
 	if (LocalPlayer)
 	{
+		if (bShopOpen && LocalPlayer->ShopOfferRevision == OutState.ShopRevision)
+		{
+			const int32 Count = FMath::Min(OutState.ShopOffers.Num(), FWS2CoopPlayer::ShopWeaponMaskCapacity);
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				FWS2ShopOffer& Offer = OutState.ShopOffers[Index];
+				if (Offer.Kind == TEXT("weapon") && Offer.Revision == LocalPlayer->ShopOfferRevision
+					&& (LocalPlayer->ShopBlockedWeaponMask & (1u << Index)) != 0u)
+				{
+					Offer.bAvailable = false;
+					Offer.bAlreadyEquipped = true;
+				}
+			}
+		}
 		OutState.Hp = LocalPlayer->Hp;
 		OutState.MaxHp = LocalPlayer->MaxHp;
 		OutState.HeroName = LocalPlayer->HeroName;
@@ -108,6 +184,10 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.Xp = LocalPlayer->Xp;
 		OutState.XpNext = LocalPlayer->XpNext;
 		OutState.bPlayerDown = LocalPlayer->bDown;
+		if (LocalPlayer->bDown && Outcome == EWS2RunOutcome::InProgress)
+		{
+			OutState.ReviveSecondsLeft = static_cast<float>(FMath::Max(0.0, LocalPlayer->ReviveAt - GetServerWorldTimeSeconds()));
+		}
 	}
 	else if (Players.Num() > 0)
 	{

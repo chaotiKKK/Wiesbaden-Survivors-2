@@ -2,52 +2,72 @@
   {
     "id": "maxHp",
     "name": "Max. Leben",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 10,
+    "offerEffect": "+{amount} max. LP und +{amount} aktuelle LP"
   },
   {
     "id": "hpRegen",
     "name": "HP-Regeneration",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 1.5,
+    "offerEffect": "+{amount} LP pro Sekunde"
   },
   {
     "id": "lifesteal",
     "name": "Lebensraub",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 5,
+    "offerEffect": "+{amount} % des zugefügten LP-Schadens als Heilung"
   },
   {
     "id": "dmgP",
     "name": "Schaden",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 10,
+    "offerEffect": "+{amount} % Schaden"
   },
   {
     "id": "melee",
     "name": "Nahkampfschaden",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 12,
+    "offerEffect": "+{amount} % Schaden mit Nahkampf und Auren"
   },
   {
     "id": "ranged",
     "name": "Fernkampfschaden",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 12,
+    "offerEffect": "+{amount} % Schaden mit Fernkampfwaffen"
   },
   {
     "id": "elem",
     "name": "Elementarschaden",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 20,
+    "offerEffect": "+{amount} Elementarwert für Elementarangriffe"
   },
   {
     "id": "atkSpd",
     "name": "Angriffstempo",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 10,
+    "offerEffect": "+{amount} % Angriffstempo"
   },
   {
     "id": "crit",
     "name": "Krit. Chance",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 10,
+    "offerEffect": "+{amount} Prozentpunkte Krit-Chance"
   },
   {
     "id": "critDmg",
     "name": "Krit. Schaden",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 20,
+    "offerEffect": "+{amount} % auf den Krit-Multiplikator"
   },
   {
     "id": "eng",
@@ -57,22 +77,30 @@
   {
     "id": "range",
     "name": "Reichweite",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 10,
+    "offerEffect": "+{amount} % Reichweite"
   },
   {
     "id": "armor",
     "name": "Rüstung",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 2,
+    "offerEffect": "+{amount} Rüstung gegen Gegnerschaden"
   },
   {
     "id": "dodge",
     "name": "Ausweichen",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 7,
+    "offerEffect": "+{amount} Prozentpunkte Ausweichchance"
   },
   {
     "id": "speed",
     "name": "Tempo",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 10,
+    "offerEffect": "+{amount} % Bewegungstempo"
   },
   {
     "id": "luck",
@@ -92,12 +120,16 @@
   {
     "id": "expSize",
     "name": "Explosionsgröße",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 25,
+    "offerEffect": "+{amount} % Radius für Explosionen"
   },
   {
     "id": "pierce",
     "name": "Durchschlag",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 1,
+    "offerEffect": "+{amount} Ziel für gewöhnliche Projektile"
   },
   {
     "id": "bounce",
@@ -107,16 +139,22 @@
   {
     "id": "knock",
     "name": "Rückstoß",
-    "unit": "%"
+    "unit": "%",
+    "offerAmount": 15,
+    "offerEffect": "+{amount} % auf vorhandenen Waffenrückstoß"
   },
   {
     "id": "abilityRank",
     "name": "Fähigkeitsstufe",
-    "unit": ""
+    "unit": "",
+    "offerAmount": 1,
+    "offerEffect": "+{amount} Stufe für die Heldenfähigkeit"
   },
   {
     "id": "abilityCdMod",
-    "name": "Fähigkeits-CD",
-    "unit": "%"
+    "name": "Fähigkeits-Cooldown",
+    "unit": "%",
+    "offerAmount": 12,
+    "offerEffect": "−{amount} % Abklingzeit der Heldenfähigkeit"
   }
 ]

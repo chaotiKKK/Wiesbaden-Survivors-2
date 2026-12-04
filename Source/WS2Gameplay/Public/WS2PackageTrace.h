@@ -7,6 +7,7 @@
 #include "Misc/DateTime.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "WS2FrameProbe.h"
 
 namespace WS2PackageTrace
 {
@@ -19,6 +20,7 @@ namespace WS2PackageTrace
 			return;
 		}
 
+		const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::TraceWrite);
 		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
 		const FString Prefix = FString::Printf(TEXT("[%s pid=%d pkg=%s] "),
 			*FDateTime::Now().ToString(TEXT("%Y-%m-%d %H:%M:%S")),

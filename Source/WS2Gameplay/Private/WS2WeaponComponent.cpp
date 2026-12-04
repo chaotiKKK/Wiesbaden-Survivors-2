@@ -1,9 +1,12 @@
 #include "WS2WeaponComponent.h"
 
-#include "Misc/Parse.h"
+#include "WS2HeroHandPose.h"
+
 #include "WS2Crowd.h"
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
+#include "WS2ProjectileCover.h"
+#include "WS2WeaponVisualProfile.h"
 #include "WS2PlayerPawn.h"
 #include "GameFramework/PlayerState.h"
 
@@ -11,21 +14,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Weapon, Log, All);
 
 namespace
 {
-	FLinearColor WeaponHex(const FString& Hex)
+	float AuraRadius(float WeaponRange)
 	{
-		FString Value = Hex.TrimStartAndEnd();
-		if (Value.StartsWith(TEXT("#")))
-		{
-			Value = Value.RightChop(1);
-		}
-		if (Value.Len() >= 6)
-		{
-			return FLinearColor(
-				FParse::HexNumber(*Value.Mid(0, 2)) / 255.f,
-				FParse::HexNumber(*Value.Mid(2, 2)) / 255.f,
-				FParse::HexNumber(*Value.Mid(4, 2)) / 255.f);
-		}
-		return FLinearColor(1.f, 0.85f, 0.35f);
+		return 220.f + WeaponRange * 0.25f;
+	}
+
+	float ChainRange(const WS2::FWeaponTier& Tier)
+	{
+		return Tier.ChainRange > 0.f ? Tier.ChainRange : 170.f;
 	}
 }
 
@@ -81,6 +77,11 @@ void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 	}
 
 	const WS2::FWeaponTier* TierData = Def && Def->Tiers.Num() > 0 ? &Def->GetTier(Tier) : nullptr;
+	if (TierData && OwnerPawn && OwnerPawn->HasAuthority())
+	{
+		const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Def->Kind, TierData->Element);
+		WS2Audio::PrimeCue(GetWorld(), WS2WeaponVisual::SoundFor(Def->Id, Style));
+	}
 	UE_LOG(LogWS2Weapon, Display, TEXT("Weapon set: %s (tier %d/%d, kind=%s, element=%s)"),
 		Def ? *Def->Name : TEXT("none"), Tier + 1, Def ? Def->Tiers.Num() : 0,
 		Def ? *Def->Kind : TEXT("-"), TierData && !TierData->Element.IsEmpty() ? *TierData->Element : TEXT("none"));
@@ -101,7 +102,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		OwnerPawn = Cast<AWS2PlayerPawn>(GetOwner());
 	}
-	if (!OwnerPawn || !OwnerPawn->HasAuthority())
+	if (!OwnerPawn || !OwnerPawn->HasAuthority() || OwnerPawn->bDown)
 	{
 		// Auto-fire is server-authoritative; remote clients see the replicated
 		// projectiles and hit flashes instead of running a second simulation.
@@ -111,7 +112,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
 	}
-	if (!Def || !OwnerPawn || !GameMode || Def->Tiers.Num() == 0)
+	if (!Def || !GameMode || GameMode->HasFinishedRun() || GameMode->IsWeaponAudioProofActive() || Def->Tiers.IsEmpty())
 	{
 		return;
 	}
@@ -129,8 +130,35 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 
 	const FVector2D From = OwnerPawn->GetArenaPos();
+	if (const TOptional<FVector2D>& GripDir = WS2HeroHandPose::ProofDirection();
+		GripDir.IsSet() && GetWorld()->GetNetMode() == NM_Standalone)
+	{
+		FireAt(From, From + GripDir.GetValue() * 320.0, true);
+		return;
+	}
 	FVector2D Target;
-	if (!Crowd->FindNearestEnemy(From, GetRange() * 1.4f, Target))
+	const FString& Kind = Def->Kind;
+	const WS2::FWeaponTier& TierData = Def->GetTier(Tier);
+	const bool bMelee = Kind == TEXT("melee");
+	const bool bAura = Kind == TEXT("aura");
+	const bool bChain = Kind == TEXT("chain");
+	const bool bProjectile = !bMelee && !bAura && !bChain && Kind != TEXT("hitscan");
+	const float Clearance = bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
+	const float Range = GetRange();
+	float TargetRange = Range * 1.4f;
+	if (bMelee)
+	{
+		TargetRange = Range;
+	}
+	else if (bAura)
+	{
+		TargetRange = AuraRadius(Range);
+	}
+	else if (bChain)
+	{
+		TargetRange = ChainRange(TierData);
+	}
+	if (!Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura))
 	{
 		return;
 	}
@@ -140,7 +168,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 bool UWS2WeaponComponent::FireProofOnce()
 {
-	if (!OwnerPawn || !Def || Def->Tiers.Num() == 0)
+	if (!OwnerPawn || OwnerPawn->bDown || !Def || Def->Tiers.IsEmpty() || !GameMode || GameMode->HasFinishedRun())
 	{
 		return false;
 	}
@@ -161,91 +189,116 @@ bool UWS2WeaponComponent::FireProofOnce()
 void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target, bool bFromInput)
 {
 	AWS2Crowd* Crowd = GameMode ? GameMode->GetCrowd() : nullptr;
-	if (!Crowd || !Def || !OwnerPawn)
+	if (!Crowd || !Def || Def->Tiers.IsEmpty() || !OwnerPawn || OwnerPawn->bDown || GameMode->HasFinishedRun())
 	{
 		return;
 	}
 
 	const WS2::FWeaponTier& TierData = Def->GetTier(Tier);
-	const FVector2D Direction = (Target - From).GetSafeNormal();
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FElementDef* Element = TierData.Element.IsEmpty() ? nullptr : Db.FindElement(TierData.Element);
+	const FVector2D Delta = Target - From;
+	const FVector2D Direction = Delta.IsNearlyZero() ? OwnerPawn->GetAimDir() : Delta.GetSafeNormal();
 	const bool bMelee = Def->Kind == TEXT("melee") || Def->Kind == TEXT("aura");
 	const float ClassPct = bMelee ? OwnerPawn->GetMeleePct() : OwnerPawn->GetRangedPct();
-	const float DamageScale = 1.f + (OwnerPawn->GetDamagePct() + ClassPct + OwnerPawn->GetElementPct() * 0.3f) / 100.f;
+	const float ElementBonus = Element ? OwnerPawn->GetElementPct() * 0.3f : 0.f;
+	const float DamageScale = 1.f + (OwnerPawn->GetDamagePct() + ClassPct + ElementBonus) / 100.f;
 	const bool bCrit = Rng.Chance(FMath::Clamp(TierData.Crit + OwnerPawn->GetCritPct() / 100.f, 0.f, 0.95f));
 	const float CritMultiplier = TierData.CritDmg * (1.f + OwnerPawn->GetCritDmgPct() / 100.f);
 	const float Damage = TierData.Damage * DamageScale * (bCrit ? CritMultiplier : 1.f);
 	const float Knockback = TierData.Knockback * (1.f + OwnerPawn->GetKnockbackPct() / 100.f);
 
-	WS2::FDatabase& Db = WS2::FDatabase::Get();
-	FLinearColor Color = WeaponHex(Def->Color);
-	if (const WS2::FElementDef* Element = TierData.Element.IsEmpty() ? nullptr : Db.FindElement(TierData.Element))
-	{
-		Color = WeaponHex(Element->Color);
-	}
-
-	const FString Kind = Def->Kind;
+	const float Lifesteal = FMath::Max(0.f, TierData.Lifesteal + OwnerPawn->GetLifestealPct());
+	const FString& Kind = Def->Kind;
+	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
 	LastBehavior = Kind;
 	int32 Hits = 0;
+	float RemovedHp = 0.f;
+	float* DamageDealt = Lifesteal > 0.f ? &RemovedHp : nullptr;
 
 	if (Kind == TEXT("melee"))
 	{
 		const float Arc = TierData.Arc > 0.f ? TierData.Arc : 140.f;
 		const float Range = GetRange();
 		Crowd->RegisterShot();
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Sweep, Style, From, From + Direction * Range, Range, Arc);
 		Hits = Crowd->DamageArc(From, Direction, Range, Arc, Damage, bCrit, TierData.Element,
-			TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, Knockback);
+			TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, Knockback, DamageDealt, Style);
 		LastBehavior = FString::Printf(TEXT("melee arc=%.0f range=%.0f hits=%d"), Arc, Range, Hits);
 	}
 	else if (Kind == TEXT("hitscan"))
 	{
+		const float Range = FMath::Max(900.f, GetRange() * 2.f);
+		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
 		Crowd->RegisterShot();
-		Hits = Crowd->DamageLine(From, Direction, FMath::Max(900.f, GetRange() * 2.f), Damage, bCrit,
-			TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce);
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, From, From + Direction * Range, 0.f, 0.f, &Emitter);
+		Hits = Crowd->DamageLine(From, Direction, Range, Damage, bCrit,
+			TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style);
 		LastBehavior = FString::Printf(TEXT("hitscan pierce=all hits=%d"), Hits);
 	}
 	else if (Kind == TEXT("aura"))
 	{
-		const float Radius = 220.f + GetRange() * 0.25f;
+		const float Radius = AuraRadius(GetRange());
 		Crowd->RegisterShot();
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Ring, Style, From, From, Radius);
 		Hits = Crowd->DamageArea(From, Radius, Damage, bCrit, TierData.Element, TierData.SlowTime,
-			TierData.Burn, TierData.Stun, TierData.ArmorPierce);
+			TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style);
 		LastBehavior = FString::Printf(TEXT("aura radius=%.0f hits=%d"), Radius, Hits);
 	}
 	else if (Kind == TEXT("chain"))
 	{
 		const int32 Links = FMath::Max(1, FMath::RoundToInt(TierData.Chain > 0.f ? TierData.Chain : 3.f));
-		const float ChainRange = TierData.ChainRange > 0.f ? TierData.ChainRange : 170.f;
+		const float LinkRange = ChainRange(TierData);
+		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
 		Crowd->RegisterShot();
-		Hits = Crowd->DamageChain(From, Damage, Links, ChainRange, bCrit, TierData.Element,
-			FMath::Max(0.35f, TierData.Stun), TierData.ArmorPierce);
-		LastBehavior = FString::Printf(TEXT("chain links=%d range=%.0f hits=%d"), Links, ChainRange, Hits);
+		Hits = Crowd->DamageChain(From, Damage, Links, LinkRange, bCrit, TierData.Element,
+			FMath::Max(0.35f, TierData.Stun), TierData.ArmorPierce, DamageDealt, Style, &Emitter);
+		LastBehavior = FString::Printf(TEXT("chain links=%d range=%.0f hits=%d"), Links, LinkRange, Hits);
 	}
 	else
 	{
 		const bool bCone = Kind == TEXT("cone");
 		const bool bCharge = Kind == TEXT("charge");
 		const int32 Pellets = bCone ? FMath::Max(3, TierData.Pellets) : TierData.Pellets;
-		const float Spread = bCone ? FMath::Max(0.35f, TierData.Spread) : TierData.Spread;
+		const float Spread = bCone && TierData.ConeRadians > 0.f ? TierData.ConeRadians * 0.5f
+			: (bCone ? FMath::Max(0.35f, TierData.Spread) : TierData.Spread);
 		const float Speed = bCharge ? TierData.Speed * 1.15f : TierData.Speed;
-		const float Pierce = bCharge ? FMath::Max(99.f, TierData.Pierce) : TierData.Pierce;
+		const float Pierce = bCharge ? FMath::Max(99.f, TierData.Pierce)
+			: FMath::Max(0.f, TierData.Pierce + OwnerPawn->GetPierceBonus());
+		const float ExplosionRadiusScale = TierData.BlastRadius > 0.f
+			? FMath::Max(0.f, OwnerPawn->GetExplosionSizeMultiplier()) : 1.f;
+		EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
+		if (Def->Id == TEXT("smg"))
+		{
+			Silhouette = EWS2ProjectileSilhouette::Smg;
+		}
+		else if (Def->Id == TEXT("chaingun"))
+		{
+			Silhouette = EWS2ProjectileSilhouette::Chaingun;
+		}
+		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
+		const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
 		Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
-			Color, TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
-			TierData.Chain, TierData.ChainRange, TierData.Lifesteal, TierData.ArmorPierce);
+			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
+			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
+			&Emitter, Silhouette);
 		Hits = Pellets;
 		LastBehavior = FString::Printf(TEXT("%s pellets=%d spread=%.2f blast=%.0f element=%s"),
-			*Kind, Pellets, Spread, TierData.BlastRadius, TierData.Element.IsEmpty() ? TEXT("none") : *TierData.Element);
+			*Kind, Pellets, Spread, TierData.BlastRadius * ExplosionRadiusScale,
+			TierData.Element.IsEmpty() ? TEXT("none") : *TierData.Element);
 	}
 
-	if (TierData.Lifesteal > 0.f && Hits > 0 && Kind != TEXT("projectile") && Kind != TEXT("cone") && Kind != TEXT("charge"))
+	if (DamageDealt && RemovedHp > 0.f && !OwnerPawn->bDown)
 	{
-		OwnerPawn->Heal(Damage * Hits * TierData.Lifesteal * 0.01f);
+		OwnerPawn->Heal(RemovedHp * Lifesteal * 0.01f);
 	}
 	if (TierData.Heal > 0.f && Hits > 0)
 	{
 		OwnerPawn->Heal(TierData.Heal * Hits);
 	}
 
-	OwnerPawn->PlayAttackAnim();
+	OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style);
 	if (GameMode && GameMode->IsNetVerifyActive())
 	{
 		const AController* Controller = OwnerPawn->GetController();

@@ -3,13 +3,39 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "WS2Data.h"
+#include "WS2RunState.h"
+#include "WS2WeaponVisualTypes.h"
 #include "WS2PlayerPawn.generated.h"
 
 class UCameraComponent;
 class USphereComponent;
 class UStaticMeshComponent;
 class UWS2WeaponComponent;
+class AWS2Arena;
 class AWS2Crowd;
+class AWS2GameMode;
+struct FWS2SoloPawnCheckpoint;
+namespace WS2WeaponVisual { struct FAttackPose; }
+
+enum class EWS2IncomingDamage : uint8
+{
+	Unspecified,
+	Contact,
+	EnemyMelee,
+	Projectile,
+	BossCharge,
+	Poison,
+	Count
+};
+
+struct FWS2PlayerDamageCue
+{
+	FVector2D TowardSource = FVector2D::ZeroVector;
+	double ReceivedAt = 0.0;
+	float Severity = 0.f;
+	uint16 Sequence = 0;
+	EWS2IncomingDamage Kind = EWS2IncomingDamage::Unspecified;
+};
 
 /** Auto-aiming top-down survivor: movement is kinematic, fire control is in the weapon component. */
 UCLASS()
@@ -28,42 +54,67 @@ public:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
 
-	void ApplyContactDamage(float Amount);
+	void ApplyContactDamage(float Amount, EWS2IncomingDamage Kind = EWS2IncomingDamage::Unspecified,
+		const FVector2D& TowardSource = FVector2D::ZeroVector);
+	const FWS2PlayerDamageCue& GetDamageCue() const { return DamageCue; }
 	void Heal(float Amount);
-	/** Fired by the weapon: switches the VAT atlas to the attack clip. */
-	void PlayAttackAnim();
+	void ReviveAt(const FVector& Location);
+	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
+	void PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	FString GetPresentedWeaponId() const;
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlaySfx(uint8 Sfx, FVector Location);
 	void ApplyHeroStats(const FString& HeroId, bool bResetHealth = true);
-	/** Adds a weapon to the first free slot, or upgrades a matching weapon. */
+	/** A new weapon fits into the loadout. An owned weapon requires a strictly higher tier. */
+	bool CanBuyWeapon(const FString& WeaponId, int32 Tier) const;
+	/** Adds a weapon or upgrades a matching weapon. Returns null if the current tier is equal or higher. */
 	UWS2WeaponComponent* AddOrUpgradeWeapon(const FString& WeaponId, int32 Tier);
 	UWS2WeaponComponent* GetWeapon() const { return Weapon; }
 	/** Direct player fire input; the server remains the firing authority. */
 	void FireInput();
 	UFUNCTION(Server, Reliable)
 	void ServerFireOnce();
+	void RequestHeroAbility();
+	FWS2AbilityHudState GetHeroAbilityHud() const;
+	const FWS2AbilityCue& GetHeroAbilityCue() const { return HeroAbilityCue; }
+	bool IsProtectedFromPoison() const;
+	void RunHeroAbilityProof(AWS2GameMode& GameMode);
+	void RequestEvade();
+	float GetEvadeCooldownLeft() const;
+	bool IsEvading() const;
+	const FWS2AbilityCue& GetEvadeCue() const { return EvadeCue; }
+	static constexpr float EvadeCooldown = 1.60f;
 
 	FVector2D GetPos2D() const;
 	/** Player position in arena space (top-left origin), used by the simulation. */
 	FVector2D GetArenaPos() const;
 	FVector2D GetAimDir() const { return AimDir; }
 	float GetRadius() const { return Radius; }
-	float GetAttackSpeedPct() const { return AttackSpeedPct; }
+	float GetAttackSpeedPct() const;
 	float GetDamagePct() const { return DamagePct; }
 	float GetRangedPct() const { return RangedPct; }
-	float GetCritPct() const { return CritPct; }
+	float GetCritPct() const;
 	float GetCritDmgPct() const { return CritDmgPct; }
 	float GetMeleePct() const { return MeleePct; }
 	float GetElementPct() const { return ElementPct; }
 	float GetKnockbackPct() const { return KnockbackPct; }
 	float GetLifestealPct() const { return LifestealPct; }
 	float GetRangeMultiplier() const { return 1.f + RangePct / 100.f; }
+	float GetExplosionSizeMultiplier() const { return FMath::Max(0.f, 1.f + ExplosionSizePct / 100.f); }
+	float GetPierceBonus() const { return PierceBonus; }
 	float GetPickupRadius() const { return PickupRadius; }
 	FString GetHeroName() const;
 	FString GetWeaponDisplayName() const;
 
 	/** Applies one item's stat block; the shop calls this for every purchased item. */
 	void ApplyItemStats(const TMap<FString, float>& Stats);
+	bool ApplyStat(const FString& Id, float Amount);
+	float GetStatValue(const FString& Id) const;
+	void CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const;
+	void RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, AWS2Arena& Arena);
+	static bool HasValidSoloCheckpointStats(const FWS2SoloPawnCheckpoint& Saved);
+	void BeginRegenProof();
 	UStaticMeshComponent* GetBody() const { return Body; }
 
 	UPROPERTY(Replicated)
@@ -85,7 +136,10 @@ public:
 	float CritPct = 0.f;
 	float RangePct = 0.f;
 	float Armor = 0.f;
+
+	UPROPERTY(Replicated)
 	float SpeedPct = 0.f;
+
 	float CritDmgPct = 0.f;
 	float MeleePct = 0.f;
 	float ElementPct = 0.f;
@@ -99,6 +153,10 @@ public:
 	float PierceBonus = 0.f;
 	float BounceBonus = 0.f;
 	float Engineering = 0.f;
+	UPROPERTY(Replicated)
+	float AbilityRankBonus = 0.f;
+	UPROPERTY(Replicated)
+	float AbilityCooldownPoints = 0.f;
 	float PickupRadius = 260.f;
 
 	UPROPERTY(Replicated)
@@ -111,10 +169,49 @@ public:
 	bool bNetVerifyInputLogged = false;
 
 private:
+	void ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before);
+
+	UFUNCTION(Client, Unreliable)
+	void ClientShowDamageCue(uint8 Kind, FVector2D TowardSource, float Severity, uint16 Sequence);
+
+	FWS2PlayerDamageCue DamageCue;
+	uint16 DamageCueSequence = 0;
+	double NextDamageCueAt[static_cast<int32>(EWS2IncomingDamage::Count)]{};
+	double DamageTaken[static_cast<int32>(EWS2IncomingDamage::Count)]{};
+
 	void FindTarget();
-	void SetHeroClip(const FString& Clip);
+	void SetHeroClip(const FString& Clip, int32 PinnedFrame = INDEX_NONE);
+	int32 HeroLocomotionFrame(bool bMoving) const;
+	FTransform MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
+	void UpdateBodyPresentation(float DeltaSeconds, bool bEvading, bool bGameplaySuspended);
 	void BuildVisual();
+	void UpdateWeaponPresentation();
+	FVector2D ResolveWeaponFacing(const FString& Id, float Phase);
 	void ApplyMovementStep(float DeltaSeconds, const FVector2D& Direction);
+	void ConsumeEvadeInput(const FVector2D& Direction);
+	void BeginEvade(const FVector2D& Direction);
+	void AdvanceEvade(float DeltaSeconds, const AWS2Arena& Arena);
+	void FinishEvade(const TCHAR* Reason);
+	void StepEvadeProof(float DeltaSeconds);
+
+	UFUNCTION(Server, Reliable)
+	void ServerRequestEvade(FVector2D Direction);
+
+	UFUNCTION()
+	void OnRep_EvadeCue();
+
+	void ResetHeroAbility();
+	void TickHeroAbility(AWS2GameMode& GameMode);
+	bool TryHeroAbility(AWS2GameMode& GameMode, bool bPassive);
+	bool TryEmergencyPower();
+	float HeroAbilityNow() const;
+	float HeroAbilityBaseCooldown(const WS2::FHeroAbilityDef& Ability) const;
+	void SetHeroAbilityCue(EWS2AbilityCueShape Shape, const FVector2D& Origin,
+		const FVector2D& Target, float Size, FColor Tint, float Length, const AWS2Arena& Arena);
+	FVector2D MoveForAbility(const FVector2D& From, const FVector2D& Heading, float Distance, AWS2Arena& Arena);
+
+	UFUNCTION(Server, Reliable)
+	void ServerUseHeroAbility();
 
 	UFUNCTION(Server, Unreliable)
 	void ServerSetInput(float Forward, float Right);
@@ -126,6 +223,15 @@ private:
 	UStaticMeshComponent* Body = nullptr;
 
 	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> HeldWeapon;
+
+	UPROPERTY(Replicated)
+	FWS2WeaponFireView WeaponFireView;
+
+	FName LoadedWeaponLook = NAME_None;
+	TSet<FName> TracedWeaponEmitters;
+
+	UPROPERTY()
 	TArray<UWS2WeaponComponent*> Weapons;
 
 	UPROPERTY()
@@ -133,6 +239,19 @@ private:
 
 	FVector2D InputVector = FVector2D::ZeroVector;
 	FVector2D RemoteInput = FVector2D::ZeroVector;
+	FVector2D LastAbilityMove = FVector2D::ZeroVector;
+	FVector2D LastEvadeHeading = FVector2D(1.f, 0.f);
+	FVector2D EvadeHeading = FVector2D::ZeroVector;
+	double EvadeGoalDistance = 0.0;
+	double EvadeTravelled = 0.0;
+	float EvadeElapsed = 0.f;
+	bool bEvadeRequested = false;
+	UPROPERTY(Replicated)
+	float EvadeReadyAt = 0.f;
+	UPROPERTY(Replicated)
+	float EvadeMotionEndAt = 0.f;
+	UPROPERTY(ReplicatedUsing = OnRep_EvadeCue)
+	FWS2AbilityCue EvadeCue;
 
 	UPROPERTY(Replicated)
 	FVector2D AimDir = FVector2D(1.f, 0.f);
@@ -140,12 +259,60 @@ private:
 	FVector2D AimTarget = FVector2D::ZeroVector;
 	float Radius = 34.f;
 	float FireAnimTime = 0.f;
+	float RegenProofElapsed = -1.f;
+	float RegenProofAmount = 0.f;
+
+	UPROPERTY(Replicated)
+	FWS2AbilityCue HeroAbilityCue;
+	UPROPERTY(Replicated)
+	float HeroAbilityReadyAt = 0.f;
+	UPROPERTY(Replicated)
+	float HeroAbilityCooldownLength = 0.f;
+	UPROPERTY(Replicated)
+	int32 HeroAbilityLastEmergencyWave = INDEX_NONE;
+	UPROPERTY(Replicated)
+	float AbilityMoveBonus = 0.f;
+	UPROPERTY(Replicated)
+	float AbilityMoveUntil = 0.f;
+
+	float AbilityAttackBonus = 0.f;
+	float AbilityAttackUntil = 0.f;
+	float AbilityCritBonus = 0.f;
+	float AbilityCritUntil = 0.f;
+	float AbilityArmorBonus = 0.f;
+	float AbilityArmorUntil = 0.f;
+	float AbilityProtectionUntil = 0.f;
+	double ReviveProtectionUntil = 0.0;
+	float AbilityPoisonUntil = 0.f;
+
+	enum class EAbilityEmitter : uint8 { None, Turret, DelayedBlast, Pull };
+	EAbilityEmitter AbilityEmitter = EAbilityEmitter::None;
+	FVector2D AbilityEmitterOrigin = FVector2D::ZeroVector;
+	float AbilityEmitterNext = 0.f;
+	float AbilityEmitterEnd = 0.f;
+	float AbilityEmitterPower = 0.f;
+	float AbilityEmitterRadius = 0.f;
+	int32 HeroAbilitySequence = 0;
+	int32 HeroAbilityLastEffect = 0;
 
 	UPROPERTY()
 	UMaterialInstanceDynamic* BodyMid = nullptr;
 
 	const WS2::FVatInfo* HeroVat = nullptr;
-	FString HeroClip = TEXT("idle");
-	float AttackAnimLeft = 0.f;
-	bool bWasMoving = false;
+	FVector BodyCarryLocation = FVector::ZeroVector;
+	bool bHeroHandPose = false;
+	FString HeroClip;
+	int32 HeroPinnedFrame = INDEX_NONE;
+	FVector LastBodyPoseLocation = FVector::ZeroVector;
+	float MovingPoseLeft = 0.f;
+	float InterruptedFireAt = -1.f;
+	FName BodyPoseWeaponId;
+	EWS2WeaponStyle BodyPoseStyle = EWS2WeaponStyle::Brass;
+	float BodyAttackDuration = 0.f;
+	bool bBodySwing = false;
+	int32 WeaponFacingSequence = INDEX_NONE;
+	TOptional<double> WeaponRecoveryTurn;
+	int32 BodyPoseTraceSequence = INDEX_NONE;
+	int32 BodyPoseTraceStage = INDEX_NONE;
+	int32 BodyPoseTraceCount = 0;
 };

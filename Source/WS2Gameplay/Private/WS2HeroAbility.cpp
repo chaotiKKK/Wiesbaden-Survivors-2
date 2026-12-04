@@ -1,0 +1,618 @@
+#include "WS2PlayerPawn.h"
+
+#include "GameFramework/GameStateBase.h"
+#include "WS2Arena.h"
+#include "WS2Audio.h"
+#include "WS2Crowd.h"
+#include "WS2GameMode.h"
+#include "WS2GameState.h"
+#include "WS2PackageTrace.h"
+#include "WS2PlayerState.h"
+#include "WS2WaveDirector.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogWS2Ability, Log, All);
+
+namespace
+{
+	enum class EHeroPower : uint8
+	{
+		None, Water, Heal, Dash, Mark, Rave, Overdrive, Fortune, Turret,
+		Emergency, Chord, Pull, Kiosk, Walla, Blast, Hook, Arrest
+	};
+
+	EHeroPower GetPower(const FString& Id)
+	{
+		static const TMap<FString, EHeroPower> Powers = {
+			{TEXT("loeschstrahl"), EHeroPower::Water}, {TEXT("heilaura"), EHeroPower::Heal},
+			{TEXT("phasendash"), EHeroPower::Dash}, {TEXT("markierung"), EHeroPower::Mark},
+			{TEXT("raveaura"), EHeroPower::Rave}, {TEXT("overdrive"), EHeroPower::Overdrive},
+			{TEXT("fuellhorn"), EHeroPower::Fortune}, {TEXT("turret"), EHeroPower::Turret},
+			{TEXT("notstrom"), EHeroPower::Emergency}, {TEXT("powerchord"), EHeroPower::Chord},
+			{TEXT("schiedsgericht"), EHeroPower::Pull}, {TEXT("kiosk"), EHeroPower::Kiosk},
+			{TEXT("walla"), EHeroPower::Walla}, {TEXT("sprengsatz"), EHeroPower::Blast},
+			{TEXT("kralle"), EHeroPower::Hook}, {TEXT("festnahme"), EHeroPower::Arrest}
+		};
+		const EHeroPower* Power = Powers.Find(Id);
+		return Power ? *Power : EHeroPower::None;
+	}
+
+	const WS2::FHeroAbilityDef* FindAbility(const FString& HeroId)
+	{
+		const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
+		return Hero && Hero->Ability.Cooldown > 0.f && GetPower(Hero->Ability.Id) != EHeroPower::None
+			? &Hero->Ability : nullptr;
+	}
+
+	FVector CueWorld(const AWS2Arena& Arena, const FVector2D& Point)
+	{
+		const FVector2D World = Arena.ArenaToWorld(Point);
+		return FVector(World.X, World.Y, 12.f);
+	}
+
+	void GrantBonus(float Now, float Bonus, float Seconds, float& Value, float& Until)
+	{
+		if (Until <= Now || Bonus >= Value)
+		{
+			Until = Bonus == Value ? FMath::Max(Until, Now + Seconds) : Now + Seconds;
+			Value = Bonus;
+		}
+	}
+}
+
+float AWS2PlayerPawn::HeroAbilityNow() const
+{
+	const UWorld* World = GetWorld();
+	const AGameStateBase* State = World ? World->GetGameState() : nullptr;
+	return State ? static_cast<float>(State->GetServerWorldTimeSeconds()) : (World ? World->GetTimeSeconds() : 0.f);
+}
+
+float AWS2PlayerPawn::HeroAbilityBaseCooldown(const WS2::FHeroAbilityDef& Ability) const
+{
+	return FMath::Max(1.5f, Ability.Cooldown * FMath::Pow(0.88f, FMath::Max(0.f, AbilityCooldownPoints) / 12.f));
+}
+
+FWS2AbilityHudState AWS2PlayerPawn::GetHeroAbilityHud() const
+{
+	FWS2AbilityHudState Status;
+	if (const WS2::FHeroAbilityDef* Ability = FindAbility(HeroId))
+	{
+		Status.bAvailable = true;
+		Status.bPassive = GetPower(Ability->Id) == EHeroPower::Emergency;
+		Status.Name = Ability->Name;
+		Status.Description = Ability->Description;
+		Status.Rank = 1 + FMath::Max(0, FMath::RoundToInt(AbilityRankBonus));
+		Status.CooldownLeft = FMath::Max(0.f, HeroAbilityReadyAt - HeroAbilityNow());
+		Status.CooldownTotal = Status.CooldownLeft > 0.f ? HeroAbilityCooldownLength : HeroAbilityBaseCooldown(*Ability);
+		if (Status.bPassive)
+		{
+			const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+			Status.bSpentThisWave = NetState && HeroAbilityLastEmergencyWave == NetState->Wave;
+		}
+	}
+	return Status;
+}
+
+void AWS2PlayerPawn::ResetHeroAbility()
+{
+	HeroAbilityCue = FWS2AbilityCue();
+	HeroAbilityReadyAt = 0.f;
+	HeroAbilityCooldownLength = 0.f;
+	HeroAbilityLastEmergencyWave = INDEX_NONE;
+	AbilityMoveUntil = AbilityAttackUntil = AbilityCritUntil = AbilityArmorUntil = 0.f;
+	AbilityProtectionUntil = AbilityPoisonUntil = 0.f;
+	AbilityEmitter = EAbilityEmitter::None;
+	HeroAbilitySequence = HeroAbilityLastEffect = 0;
+}
+
+float AWS2PlayerPawn::GetAttackSpeedPct() const
+{
+	return AttackSpeedPct + (AbilityAttackUntil > 0.f && HeroAbilityNow() < AbilityAttackUntil ? AbilityAttackBonus : 0.f);
+}
+
+float AWS2PlayerPawn::GetCritPct() const
+{
+	return CritPct + (AbilityCritUntil > 0.f && HeroAbilityNow() < AbilityCritUntil ? AbilityCritBonus : 0.f);
+}
+
+bool AWS2PlayerPawn::IsProtectedFromPoison() const
+{
+	return AbilityPoisonUntil > 0.f && HeroAbilityNow() < AbilityPoisonUntil;
+}
+
+void AWS2PlayerPawn::RequestHeroAbility()
+{
+	if (IsLocallyControlled())
+	{
+		ServerUseHeroAbility();
+	}
+}
+
+void AWS2PlayerPawn::ServerUseHeroAbility_Implementation()
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		TryHeroAbility(*GameMode, false);
+	}
+}
+
+bool AWS2PlayerPawn::TryEmergencyPower()
+{
+	AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
+	return GameMode && TryHeroAbility(*GameMode, true);
+}
+
+void AWS2PlayerPawn::SetHeroAbilityCue(EWS2AbilityCueShape Shape, const FVector2D& Origin,
+	const FVector2D& Target, float Size, FColor Tint, float Length, const AWS2Arena& Arena)
+{
+	HeroAbilityCue.Shape = Shape;
+	HeroAbilityCue.Origin = CueWorld(Arena, Origin);
+	HeroAbilityCue.Target = CueWorld(Arena, Target);
+	HeroAbilityCue.Tint = Tint;
+	HeroAbilityCue.Radius = Size;
+	HeroAbilityCue.StartTime = HeroAbilityNow();
+	HeroAbilityCue.EndTime = HeroAbilityCue.StartTime + Length;
+	ForceNetUpdate();
+}
+
+FVector2D AWS2PlayerPawn::MoveForAbility(const FVector2D& From, const FVector2D& Heading, float Distance, AWS2Arena& Arena)
+{
+	FinishEvade(TEXT("ability"));
+	const int32 Steps = FMath::Max(1, FMath::CeilToInt(Distance / 14.f));
+	const FVector2D Step = Heading * (Distance / Steps);
+	FVector2D Position = From;
+	for (int32 Index = 0; Index < Steps; ++Index)
+	{
+		const FVector2D Desired = Position + Step;
+		FVector2D Resolved = Desired;
+		Arena.ResolveCircle(Resolved, Radius);
+		if (!Resolved.Equals(Desired, 0.1f))
+		{
+			break;
+		}
+		Position = Resolved;
+	}
+	const FVector2D World = Arena.ArenaToWorld(Position);
+	SetActorLocation(FVector(World.X, World.Y, GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+	ForceNetUpdate();
+	return Position;
+}
+
+bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
+{
+	const UWS2WaveDirector* Director = GameMode.GetDirector();
+	if (!HasAuthority() || bDown || !GameMode.IsRunStarted() || !Director || !Director->IsWaveActive() ||
+		GameMode.IsShopOpen() || GetWorld()->IsPaused())
+	{
+		return false;
+	}
+
+	const WS2::FHeroAbilityDef* Ability = FindAbility(HeroId);
+	AWS2Arena* Arena = GameMode.GetArena();
+	AWS2Crowd* Crowd = GameMode.GetCrowd();
+	const float Now = HeroAbilityNow();
+	if (!Ability || !Arena || !Crowd || Now < HeroAbilityReadyAt)
+	{
+		return false;
+	}
+	const EHeroPower Power = GetPower(Ability->Id);
+	const bool bEmergency = Power == EHeroPower::Emergency;
+	if (bEmergency != bPassive || (bEmergency && HeroAbilityLastEmergencyWave == Director->GetWave()))
+	{
+		return false;
+	}
+
+	const FVector2D At = GetArenaPos();
+	const FVector2D Aim = AimDir.IsNearlyZero() ? FVector2D(1.f, 0.f) : AimDir.GetSafeNormal();
+	const float Scale = 1.f + 0.18f * FMath::Max(0.f, AbilityRankBonus);
+	const FColor Blue(94, 218, 255);
+	const FColor Mint(123, 245, 184);
+	const FColor Gold(255, 193, 93);
+	const FColor Magenta(244, 129, 215);
+	int32 Effect = 0;
+
+	const auto Impact = [&](const FVector2D& Center, float Size, float Damage, float Slow, float Stun, float Push = 0.f)
+	{
+		return Crowd->ApplyAbilityImpact(Center, Aim, Size, 360.f, Damage, Slow, Stun, Push, 0.f, 0.f);
+	};
+	const auto Ring = [&](EWS2AbilityCueShape Shape, const FVector2D& Center, float Size, FColor Tint, float Length)
+	{
+		SetHeroAbilityCue(Shape, Center, Center, Size, Tint, Length, *Arena);
+	};
+	const auto Line = [&](const FVector2D& From, const FVector2D& To, float Width, FColor Tint)
+	{
+		SetHeroAbilityCue(EWS2AbilityCueShape::Line, From, To, Width, Tint, 0.55f, *Arena);
+	};
+	const auto Team = [&](const FVector2D& Center, float Size, const auto& Action)
+	{
+		int32 PlayersAffected = 0;
+		for (AWS2PlayerPawn* Ally : GameMode.GetPlayerPawns())
+		{
+			if (IsValid(Ally) && !Ally->bDown && FVector2D::DistSquared(Ally->GetArenaPos(), Center) <= FMath::Square(Size))
+			{
+				Action(*Ally);
+				++PlayersAffected;
+			}
+		}
+		return PlayersAffected;
+	};
+	const auto Drop = [&](const FVector2D& Center, int32 Count, int32 Amount)
+	{
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const float Angle = 2.f * UE_PI * Index / Count;
+			Crowd->SpawnPickupAt(Center + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (54.f + Index * 8.f), Amount);
+		}
+		return Count * Amount;
+	};
+	const auto Emit = [&](EAbilityEmitter Kind, const FVector2D& Origin, float StartDelay, float Life, float Strength, float Size)
+	{
+		AbilityEmitter = Kind;
+		AbilityEmitterOrigin = Origin;
+		AbilityEmitterNext = Now + StartDelay;
+		AbilityEmitterEnd = Now + Life;
+		AbilityEmitterPower = Strength;
+		AbilityEmitterRadius = Size;
+	};
+
+	switch (Power)
+	{
+	case EHeroPower::Water:
+		Effect = Crowd->ApplyAbilityImpact(At, Aim, 350.f, 86.f, 36.f * Scale, 2.8f, 0.f, 78.f * Scale, 0.f, 0.f);
+		SetHeroAbilityCue(EWS2AbilityCueShape::Cone, At, At + Aim * 350.f, 43.f, Blue, 0.46f, *Arena);
+		break;
+	case EHeroPower::Heal:
+		Effect = Team(At, 460.f, [&](AWS2PlayerPawn& Ally)
+		{
+			Ally.Heal(30.f * Scale);
+			GrantBonus(Now, 4.f * Scale, 4.f, Ally.AbilityArmorBonus, Ally.AbilityArmorUntil);
+			Ally.AbilityPoisonUntil = FMath::Max(Ally.AbilityPoisonUntil, Now + 3.f);
+		});
+		Ring(EWS2AbilityCueShape::Field, At, 460.f, Mint, 0.87f);
+		break;
+	case EHeroPower::Dash:
+	{
+		const FVector2D Heading = LastAbilityMove.IsNearlyZero() ? Aim : LastAbilityMove;
+		const FVector2D End = MoveForAbility(At, Heading, 310.f, *Arena);
+		AbilityProtectionUntil = Now + 0.42f;
+		Effect = FMath::RoundToInt(FVector2D::Distance(At, End))
+			+ Impact(End, 178.f, 27.f * Scale, 0.f, 1.1f);
+		Line(At, End, 30.f, Blue);
+		break;
+	}
+	case EHeroPower::Mark:
+		Effect = Crowd->ApplyAbilityImpact(At, Aim, 760.f, 112.f, 0.f, 0.f, 0.f, 0.f, 5.f, 0.35f * Scale);
+		SetHeroAbilityCue(EWS2AbilityCueShape::Cone, At, At + Aim * 760.f, 56.f, Mint, 0.64f, *Arena);
+		break;
+	case EHeroPower::Rave:
+		Effect = Team(At, 360.f, [&](AWS2PlayerPawn& Ally)
+		{
+			GrantBonus(Now, 60.f * Scale, 5.f, Ally.AbilityAttackBonus, Ally.AbilityAttackUntil);
+			GrantBonus(Now, 25.f * Scale, 5.f, Ally.AbilityMoveBonus, Ally.AbilityMoveUntil);
+		});
+		Effect += Impact(At, 360.f, 0.f, 3.f, 0.f);
+		Ring(EWS2AbilityCueShape::Field, At, 360.f, Magenta, 2.1f);
+		break;
+	case EHeroPower::Overdrive:
+		GrantBonus(Now, 80.f * Scale, 4.f, AbilityAttackBonus, AbilityAttackUntil);
+		GrantBonus(Now, 30.f * Scale, 4.f, AbilityCritBonus, AbilityCritUntil);
+		Effect = FMath::RoundToInt(AbilityAttackBonus);
+		Ring(EWS2AbilityCueShape::Burst, At, 120.f, Magenta, 0.75f);
+		break;
+	case EHeroPower::Fortune:
+	{
+		Effect = Drop(At, 5, FMath::Max(1, FMath::RoundToInt(2.f * Scale)));
+		FRandomStream Draw(GetUniqueID() + 1979 * HeroAbilitySequence);
+		switch (Draw.RandRange(0, 2))
+		{
+		case 0: Heal(20.f * Scale); break;
+		case 1: GrantBonus(Now, 24.f * Scale, 4.f, AbilityMoveBonus, AbilityMoveUntil); break;
+		default: GrantBonus(Now, 38.f * Scale, 4.f, AbilityAttackBonus, AbilityAttackUntil); break;
+		}
+		Ring(EWS2AbilityCueShape::Burst, At, 180.f, Mint, 0.9f);
+		break;
+	}
+	case EHeroPower::Turret:
+	{
+		FVector2D Anchor = At + Aim * 105.f;
+		Arena->ResolveCircle(Anchor, 28.f);
+		const float Damage = (18.f + FMath::Max(0.f, Engineering) * 0.55f) * Scale;
+		Emit(EAbilityEmitter::Turret, Anchor, 0.20f, 6.f, Damage, 440.f);
+		Ring(EWS2AbilityCueShape::Field, Anchor, 130.f, Gold, 6.f);
+		Effect = FMath::RoundToInt(Damage);
+		break;
+	}
+	case EHeroPower::Emergency:
+		HeroAbilityLastEmergencyWave = Director->GetWave();
+		Hp = MaxHp * FMath::Min(0.72f, 0.30f * Scale);
+		AbilityProtectionUntil = Now + 0.8f;
+		Effect = FMath::RoundToInt(Hp) + Impact(At, 260.f, 32.f * Scale, 0.f, 1.4f, 84.f);
+		Ring(EWS2AbilityCueShape::Burst, At, 260.f, Blue, 0.68f);
+		break;
+	case EHeroPower::Chord:
+		GrantBonus(Now, 20.f * Scale, 4.f, AbilityMoveBonus, AbilityMoveUntil);
+		Effect = 1 + Impact(At, 290.f, 46.f * Scale, 0.f, 0.f, 105.f * Scale);
+		Ring(EWS2AbilityCueShape::Ring, At, 290.f, Gold, 0.57f);
+		break;
+	case EHeroPower::Pull:
+		Effect = Impact(At, 300.f, 21.f * Scale, 3.4f, 0.f, -73.f);
+		Emit(EAbilityEmitter::Pull, At, 0.6f, 1.9f, 11.f * Scale, 300.f);
+		Ring(EWS2AbilityCueShape::Field, At, 300.f, Magenta, 1.9f);
+		break;
+	case EHeroPower::Kiosk:
+	{
+		FVector2D Anchor = At + Aim * 205.f;
+		Arena->ResolveCircle(Anchor, 28.f);
+		Effect = Drop(Anchor, 4, FMath::Max(1, FMath::RoundToInt(2.f * Scale)));
+		Effect += Team(Anchor, 315.f, [&](AWS2PlayerPawn& Ally)
+		{
+			Ally.Heal(21.f * Scale);
+			GrantBonus(Now, 21.f * Scale, 3.5f, Ally.AbilityAttackBonus, Ally.AbilityAttackUntil);
+		});
+		Ring(EWS2AbilityCueShape::Field, Anchor, 315.f, Gold, 1.18f);
+		break;
+	}
+	case EHeroPower::Walla:
+		Effect = Impact(At, 415.f, 29.f * Scale, 3.2f, 1.35f);
+		Effect += Team(At, 520.f, [&](AWS2PlayerPawn& Ally)
+		{
+			GrantBonus(Now, 30.f * Scale, 3.5f, Ally.AbilityAttackBonus, Ally.AbilityAttackUntil);
+		});
+		Ring(EWS2AbilityCueShape::Ring, At, 415.f, Magenta, 0.76f);
+		break;
+	case EHeroPower::Blast:
+	{
+		FVector2D Anchor = At + Aim * 295.f;
+		Crowd->FindNearestEnemy(At, 590.f, Anchor);
+		Arena->ResolveCircle(Anchor, 16.f);
+		const float BlastRadius = 260.f * FMath::Max(0.4f, GetExplosionSizeMultiplier());
+		Emit(EAbilityEmitter::DelayedBlast, Anchor, 0.82f, 1.45f, 68.f * Scale, BlastRadius);
+		Ring(EWS2AbilityCueShape::Field, Anchor, BlastRadius, Gold, 0.82f);
+		Effect = FMath::RoundToInt(BlastRadius);
+		break;
+	}
+	case EHeroPower::Hook:
+	{
+		FVector2D Target;
+		FVector2D Landing;
+		if (!Crowd->FindNearestEnemy(At, 580.f, Target) ||
+			!Crowd->ApplyAbilityHook(At, Target, 52.f * Scale, 2.1f, 250.f, Landing))
+		{
+			return false;
+		}
+		Effect = 1 + Impact(Landing, 145.f, 15.f * Scale, 0.8f, 0.f, 54.f);
+		Line(At, Target, 19.f, Gold);
+		break;
+	}
+	case EHeroPower::Arrest:
+	{
+		FVector2D Target;
+		if (!Crowd->FindNearestEnemy(At, 550.f, Target))
+		{
+			return false;
+		}
+		const FVector2D ToTarget = Target - At;
+		const FVector2D End = MoveForAbility(At, ToTarget.GetSafeNormal(), FMath::Max(0.f, ToTarget.Size() - 64.f), *Arena);
+		Effect = Crowd->ApplyAbilityImpact(End, Aim, 210.f, 360.f, 43.f * Scale, 0.f, 1.8f, 0.f, 3.f, 0.22f * Scale);
+		Line(At, End, 34.f, Blue);
+		break;
+	}
+	default:
+		return false;
+	}
+
+	++HeroAbilitySequence;
+	HeroAbilityLastEffect = Effect;
+	HeroAbilityCooldownLength = HeroAbilityBaseCooldown(*Ability);
+	HeroAbilityReadyAt = Now + HeroAbilityCooldownLength;
+	ForceNetUpdate();
+	MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::Ability), HeroAbilityCue.Origin);
+	const AWS2PlayerState* OwnerState = GetPlayerState<AWS2PlayerState>();
+	const FString Marker = FString::Printf(TEXT("ABILITY CAST id=%s hero=%s playerId=%d slot=%d passive=%d cooldown=%.3f effect=%d"),
+		*Ability->Id, *HeroId, OwnerState ? OwnerState->GetPlayerId() : INDEX_NONE, OwnerState ? OwnerState->Slot : INDEX_NONE,
+		bPassive ? 1 : 0, HeroAbilityCooldownLength, Effect);
+	UE_LOG(LogWS2Ability, Display, TEXT("%s"), *Marker);
+	WS2PackageTrace::Write(Marker);
+	return true;
+}
+
+void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
+{
+	if (AbilityEmitter == EAbilityEmitter::None)
+	{
+		return;
+	}
+	const float Now = HeroAbilityNow();
+	AWS2Crowd* Crowd = GameMode.GetCrowd();
+	AWS2Arena* Arena = GameMode.GetArena();
+	if (!Crowd || !Arena || bDown || Now >= AbilityEmitterEnd)
+	{
+		AbilityEmitter = EAbilityEmitter::None;
+		return;
+	}
+	if (Now < AbilityEmitterNext || !GameMode.GetDirector() || !GameMode.GetDirector()->IsWaveActive() || GameMode.IsShopOpen())
+	{
+		return;
+	}
+
+	const FVector2D At = AbilityEmitterOrigin;
+	const FVector2D DefaultDirection(1.f, 0.f);
+	if (AbilityEmitter == EAbilityEmitter::Turret)
+	{
+		FVector2D Target;
+		if (Crowd->FindNearestEnemy(At, AbilityEmitterRadius, Target))
+		{
+			const FVector2D Direction = (Target - At).GetSafeNormal();
+			if (Direction.IsNearlyZero())
+			{
+				Crowd->ApplyAbilityImpact(At, DefaultDirection, 36.f, 360.f, AbilityEmitterPower, 0.f, 0.f, 0.f, 0.f, 0.f);
+			}
+			else
+			{
+				Crowd->SpawnProjectile(At, Direction, AbilityEmitterPower, 780.f, 1, 0.f, 0.f, false, 19.f);
+			}
+		}
+		AbilityEmitterNext = Now + 0.58f;
+	}
+	else if (AbilityEmitter == EAbilityEmitter::DelayedBlast)
+	{
+		const int32 Hits = Crowd->ApplyAbilityImpact(At, DefaultDirection, AbilityEmitterRadius, 360.f,
+			AbilityEmitterPower, 1.3f, 0.f, 124.f, 0.f, 0.f);
+		SetHeroAbilityCue(EWS2AbilityCueShape::Burst, At, At, AbilityEmitterRadius, FColor(255, 167, 91), 0.5f, *Arena);
+		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::AbilityImpact), HeroAbilityCue.Origin);
+		GameMode.QueueCameraImpact(At, EWS2CameraImpactKind::Ability);
+		const FString Marker = FString::Printf(TEXT("ABILITY DETONATION hero=%s hits=%d radius=%.1f"), *HeroId, Hits, AbilityEmitterRadius);
+		UE_LOG(LogWS2Ability, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+		AbilityEmitter = EAbilityEmitter::None;
+	}
+	else if (AbilityEmitter == EAbilityEmitter::Pull)
+	{
+		Crowd->ApplyAbilityImpact(At, DefaultDirection, AbilityEmitterRadius, 360.f, AbilityEmitterPower, 1.6f, 0.f, -54.f, 0.f, 0.f);
+		AbilityEmitterNext = Now + 0.6f;
+	}
+}
+
+void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
+{
+	AWS2Arena* Arena = GameMode.GetArena();
+	AWS2Crowd* Crowd = GameMode.GetCrowd();
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!Arena || !Crowd || Db.Enemies.IsEmpty() || !HasAuthority())
+	{
+		return;
+	}
+	const FString OriginalHero = HeroId;
+	const FVector OriginalLocation = GetActorLocation();
+	const FVector2D OriginalAim = AimDir;
+	const bool bSavedInvulnerability = bInvulnerable;
+	const FRotator OriginalRotation = GetActorRotation();
+	const auto Report = [](const FString& Marker)
+	{
+		UE_LOG(LogWS2Ability, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	};
+
+	FVector2D Start(340.f, 360.f);
+	Arena->ResolveCircle(Start, Radius);
+	const FVector2D StartWorld = Arena->ArenaToWorld(Start);
+	const FVector2D Forward(1.f, 0.f);
+	WS2::FEnemyDef TargetDef = Db.Enemies[0];
+	TargetDef.Hp = 360.f;
+	TargetDef.Armor = 0.f;
+	TargetDef.Dmg = 0.f;
+	TargetDef.AI = TEXT("chase");
+
+	for (const WS2::FHeroDef& Hero : Db.Heroes)
+	{
+		Crowd->ClearAll();
+		ApplyHeroStats(Hero.Id);
+		BuildVisual();
+		SetActorLocation(FVector(StartWorld.X, StartWorld.Y, OriginalLocation.Z));
+		AimDir = Forward;
+		LastAbilityMove = FVector2D::ZeroVector;
+		const int32 Front = Crowd->SpawnEnemy(TargetDef, Start + FVector2D(222.f, 0.f));
+		const int32 Back = Crowd->SpawnEnemy(TargetDef, Start + FVector2D(-170.f, 0.f));
+		ensure(Front != INDEX_NONE && Back != INDEX_NONE);
+		Hp = MaxHp * 0.45f;
+		bInvulnerable = false;
+		DodgePct = 0.f;
+
+		const EHeroPower Power = GetPower(Hero.Ability.Id);
+		const bool bPassive = Power == EHeroPower::Emergency;
+		bool bAccepted = false;
+		if (bPassive)
+		{
+			const bool bManual = TryHeroAbility(GameMode, false);
+			ApplyContactDamage(50000.f);
+			bAccepted = !bManual && HeroAbilitySequence == 1 && !bDown && Hp > 0.f && FMath::IsNearlyEqual(Hp, MaxHp * 0.3f, 0.02f);
+		}
+		else
+		{
+			bAccepted = TryHeroAbility(GameMode, false);
+		}
+		const bool bRepeat = TryHeroAbility(GameMode, bPassive);
+		Report(FString::Printf(TEXT("ABILITY MATRIX hero=%s id=%s accepted=%d effect=%d cooldown=%.3f repeat=%d passive=%d"),
+			*Hero.Id, *Hero.Ability.Id, bAccepted ? 1 : 0, HeroAbilityLastEffect, HeroAbilityCooldownLength,
+			bRepeat ? 1 : 0, bPassive ? 1 : 0));
+
+		const auto EnemyHp = [&](int32 Index)
+		{
+			return Crowd->GetEnemies().IsValidIndex(Index) ? Crowd->GetEnemies()[Index].Hp : 0.f;
+		};
+		if (Power == EHeroPower::Water)
+		{
+			Report(FString::Printf(TEXT("ABILITY WATER PROOF frontLoss=%.2f rearLoss=%.2f"),
+				TargetDef.Hp - EnemyHp(Front), TargetDef.Hp - EnemyHp(Back)));
+		}
+		else if (Power == EHeroPower::Mark)
+		{
+			const float FrontBefore = EnemyHp(Front);
+			const float BackBefore = EnemyHp(Back);
+			Crowd->DamageArea(Start, 300.f, 20.f, false, FString(), 0.f, 0.f, 0.f, 0.f);
+			Report(FString::Printf(TEXT("ABILITY MARK PROOF frontLoss=%.2f rearLoss=%.2f"),
+				FrontBefore - EnemyHp(Front), BackBefore - EnemyHp(Back)));
+		}
+		else if (Power == EHeroPower::Dash)
+		{
+			const float HpBefore = Hp;
+			ApplyContactDamage(18.f);
+			const float ProtectedLoss = HpBefore - Hp;
+			AbilityProtectionUntil = 0.f;
+			ApplyContactDamage(18.f);
+			Report(FString::Printf(TEXT("ABILITY DASH PROOF moved=%.1f protectedLoss=%.2f normalLoss=%.2f"),
+				FVector2D::Distance(Start, GetArenaPos()), ProtectedLoss, HpBefore - Hp));
+		}
+		else if (Power == EHeroPower::Heal)
+		{
+			Report(FString::Printf(TEXT("ABILITY HEAL PROOF gain=%.2f armor=%.2f poisonProtected=%d"),
+				Hp - MaxHp * 0.45f, AbilityArmorBonus, IsProtectedFromPoison() ? 1 : 0));
+		}
+		else if (Power == EHeroPower::Emergency)
+		{
+			HeroAbilityReadyAt = 0.f;
+			const bool bAfterCooldownSameWave = TryHeroAbility(GameMode, true);
+			Report(FString::Printf(TEXT("ABILITY EMERGENCY PROOF hpFraction=%.3f secondSameWave=%d"),
+				Hp / MaxHp, bAfterCooldownSameWave ? 1 : 0));
+		}
+		else if (Power == EHeroPower::Fortune || Power == EHeroPower::Kiosk)
+		{
+			Report(FString::Printf(TEXT("ABILITY DROP PROOF id=%s pickups=%d"), *Hero.Ability.Id, Crowd->GetPickupCount()));
+		}
+		else if (Power == EHeroPower::Turret || Power == EHeroPower::Blast)
+		{
+			const int32 ShotsBefore = Crowd->GetProjectileFires();
+			const float FrontBefore = EnemyHp(Front);
+			const float BackBefore = EnemyHp(Back);
+			TickHeroAbility(GameMode);
+			const float EarlyLoss = FrontBefore - EnemyHp(Front) + BackBefore - EnemyHp(Back);
+			AbilityEmitterNext = HeroAbilityNow();
+			TickHeroAbility(GameMode);
+			Report(FString::Printf(TEXT("ABILITY EMITTER PROOF id=%s shots=%d earlyLoss=%.2f frontLoss=%.2f rearLoss=%.2f"),
+				*Hero.Ability.Id, Crowd->GetProjectileFires() - ShotsBefore, EarlyLoss,
+				FrontBefore - EnemyHp(Front), BackBefore - EnemyHp(Back)));
+		}
+		bDown = false;
+	}
+
+	ApplyHeroStats(TEXT("nova"));
+	const WS2::FHeroAbilityDef* Nova = FindAbility(HeroId);
+	if (Nova)
+	{
+		TryHeroAbility(GameMode, false);
+		const float BaseBonus = GetAttackSpeedPct() - AttackSpeedPct;
+		const float BeforeCd = HeroAbilityCooldownLength;
+		ResetHeroAbility();
+		ApplyStat(TEXT("abilityRank"), 1.f);
+		ApplyStat(TEXT("abilityCdMod"), 12.f);
+		TryHeroAbility(GameMode, false);
+		Report(FString::Printf(TEXT("ABILITY UPGRADE PROOF rank=%d base=%.2f boosted=%.2f cdBefore=%.3f cdAfter=%.3f"),
+			GetHeroAbilityHud().Rank, BaseBonus, GetAttackSpeedPct() - AttackSpeedPct, BeforeCd, HeroAbilityCooldownLength));
+	}
+
+	Crowd->ClearAll();
+	ApplyHeroStats(OriginalHero);
+	BuildVisual();
+	SetActorLocationAndRotation(OriginalLocation, OriginalRotation);
+	AimDir = OriginalAim;
+	bInvulnerable = bSavedInvulnerability;
+}

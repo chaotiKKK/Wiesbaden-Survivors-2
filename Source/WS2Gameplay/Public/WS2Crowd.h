@@ -2,15 +2,33 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Engine/NetSerialization.h"
 #include "WS2Data.h"
+#include "WS2CameraImpactTypes.h"
+#include "WS2EnemyHealTypes.h"
+#include "WS2EnemyMeleeTypes.h"
 #include "WS2Math.h"
+#include "WS2RunState.h"
+#include "WS2ShooterTypes.h"
+#include "WS2WeaponVisualTypes.h"
 #include "WS2Crowd.generated.h"
 
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UStaticMesh;
 class AWS2Arena;
 class AWS2PlayerPawn;
 class AWS2GameMode;
+class APlayerController;
+class FWS2EnemyNavigation;
+
+enum class EWS2ImpactFeedback : uint8
+{
+	None,
+	Blocked,
+	Normal,
+	Critical
+};
 
 /** Compact visual rows replicated from the authoritative crowd to every client. */
 USTRUCT()
@@ -20,11 +38,27 @@ struct FWS2NetEnemy
 
 	UPROPERTY() FVector2D WorldPos = FVector2D::ZeroVector;
 	UPROPERTY() float Radius = 12.f;
+	// Keep the reflected float for compatibility with the original LAN snapshot.
 	UPROPERTY() float Flash = 0.f;
 	UPROPERTY() int32 DefIndex = 0;
 	UPROPERTY() int32 BossIndex = -1;
 	UPROPERTY() bool bBoss = false;
 	UPROPERTY() bool bElite = false;
+	UPROPERTY() uint8 FacingYaw = 0;
+	UPROPERTY() uint8 HealPose = 0;
+	UPROPERTY() uint8 RangedPose = 0;
+};
+
+USTRUCT()
+struct FWS2BossDefeatCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FVector_NetQuantize10 WorldOrigin = FVector::ZeroVector;
+	UPROPERTY() double StartedAt = 0.0;
+	UPROPERTY() uint32 Serial = 0;
+	UPROPERTY() uint8 BossIndex = 0;
+	UPROPERTY() uint8 FacingYaw = 0;
 };
 
 USTRUCT()
@@ -32,9 +66,11 @@ struct FWS2NetProjectile
 {
 	GENERATED_BODY()
 
-	UPROPERTY() FVector2D WorldPos = FVector2D::ZeroVector;
+	UPROPERTY() FVector_NetQuantize10 ViewPos = FVector::ZeroVector;
 	UPROPERTY() float Radius = 8.f;
-	UPROPERTY() FLinearColor Color = FLinearColor::White;
+	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
+	UPROPERTY() EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
+	UPROPERTY() uint8 Heading = 0;
 };
 
 USTRUCT()
@@ -52,6 +88,7 @@ struct FWS2NetPickup
 	GENERATED_BODY()
 
 	UPROPERTY() FVector2D WorldPos = FVector2D::ZeroVector;
+	UPROPERTY() bool bRich = false;
 };
 
 /**
@@ -71,6 +108,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	TConstArrayView<FWS2MeleeCue> GetMeleeCues() const { return MeleeCues; }
 
 	void Init(AWS2Arena* InArena, AWS2PlayerPawn* InPlayer, AWS2GameMode* InGameMode);
 	void AddPlayer(AWS2PlayerPawn* InPlayer);
@@ -81,33 +119,53 @@ public:
 	AWS2PlayerPawn* NearestPlayer(const FVector2D& From) const;
 	int32 GetPlayerCount() const { return Players.Num(); }
 
-	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false);
-	int32 SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale);
+	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false, bool bResolvedPosition = false);
+	FVector2D ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng);
+	int32 SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale, bool bResolvedPosition = false);
 	/** Spawns one of every requested enemy type in a ring; used by the roster proof. */
 	int32 SpawnRoster(const FVector2D& Center, float RingRadius);
-	bool GetBossInfo(FString& OutName, FVector2D& OutPos, float& OutHpPct) const;
+	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const;
+	void TraceBossVisualForWarning(const APlayerController& Controller, const FWS2BossWarning& Warning) const;
 	int32 SpawnBurst(const WS2::FEnemyDef& Def, int32 Count, float RingRadius);
 
+	void RunStatCombatProof(AWS2PlayerPawn* Shooter);
+	void TickCameraImpactProof(float ElapsedSeconds);
+
 	void SpawnProjectile(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
-		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback, const FLinearColor& Color);
+		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback);
 	void SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
-		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback, const FLinearColor& Color,
+		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback,
 		float BlastRadius, const FString& Element, float SlowTime, float BurnDps, float StunTime,
-		float Chain, float ChainRange, float Lifesteal, float ArmorPierce);
+		float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
+		AWS2PlayerPawn* Shooter = nullptr, float ExplosionRadiusScale = 1.f, EWS2WeaponStyle Style = EWS2WeaponStyle::Brass,
+		const FVector* VisualOrigin = nullptr, EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family);
+	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
+		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr);
 
-	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition) const;
+	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
+		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false) const;
 
-	/** Weapon behaviour hooks. Each returns the number of bodies actually hit. */
+	/** Each returns bodies hit and can add the enemy HP removed to a shared accumulator. */
 	int32 DamageArc(const FVector2D& From, const FVector2D& Dir, float Range, float ArcDegrees,
 		float Damage, bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
-		float ArmorPierce, float Knockback);
+		float ArmorPierce, float Knockback, float* DamageDealt = nullptr,
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
 	int32 DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
-		const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce);
+		const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
+		float* DamageDealt = nullptr, EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
 	int32 DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit, const FString& Element,
-		float SlowTime, float BurnDps, float StunTime, float ArmorPierce);
+		float SlowTime, float BurnDps, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
+	/** Ability rings and cones affect live enemy bodies on the authority. MarkBonus is fractional. */
+	int32 ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius, float ArcDegrees,
+		float Damage, float SlowSeconds, float StunSeconds, float PushDistance, float MarkSeconds, float MarkBonus);
+	bool ApplyAbilityHook(const FVector2D& From, const FVector2D& Target, float Damage, float StunSeconds,
+		float PullDistance, FVector2D& OutPosition);
+
 	int32 DamageChain(const FVector2D& From, float Damage, int32 Links, float ChainRange, bool bCrit,
-		const FString& Element, float StunTime, float ArmorPierce);
-	void HealEnemiesNear(const FVector2D& Center, float Radius, float Amount);
+		const FString& Element, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FVector* VisualOrigin = nullptr);
+	bool HealEnemiesNear(const FVector2D& Center, float Radius, float Amount);
 
 	void RegisterShot(int32 Count = 1) { ProjectileFires += FMath::Max(0, Count); }
 	void RegisterHit(int32 Count = 1) { ProjectileHits += FMath::Max(0, Count); }
@@ -125,7 +183,8 @@ public:
 	int32 GetOverlapPairs() const { return OverlapPairs; }
 	/** One-line render self-check: instance totals, mesh and material actually bound. */
 	FString RenderDiag() const;
-	void ClearAll();
+	void ClearAll(bool bKeepBossDefeat = false);
+	void ResetForRun();
 	void SpawnPickupAt(const FVector2D& Position, int32 Amount);
 	int32 GetPickupCount() const { return HasAuthority() ? Pickups.Num() : NetPickups.Num(); }
 
@@ -135,54 +194,98 @@ public:
 		PendingHitStop = 0.f;
 		return Value;
 	}
-	FVector2D ConsumeShake(float& OutAmount)
+	FWS2PendingCameraImpact ConsumeCameraImpact()
 	{
-		OutAmount = PendingShakeAmount;
-		PendingShakeAmount = 0.f;
-		return PendingShakeAt;
+		const FWS2PendingCameraImpact Impact = PendingCameraImpact;
+		PendingCameraImpact = {};
+		return Impact;
 	}
-	float ConsumePunch()
+
+	struct FBossLockedShot
 	{
-		const float Value = PendingPunch;
-		PendingPunch = 0.f;
-		return Value;
-	}
+		FVector2D Direction = FVector2D::ZeroVector;
+		float Speed = 0.f;
+		float Damage = 0.f;
+		float Radius = 0.f;
+	};
+
+	struct FBossAttackPlan
+	{
+		FWS2BossWarning Warning;
+		FVector2D Origin = FVector2D::ZeroVector;
+		TArray<FBossLockedShot> Shots;
+		FVector2D ChargeEnd = FVector2D::ZeroVector;
+		float ChargeSpeed = 0.f;
+		float ChargeDamage = 0.f;
+		TArray<TWeakObjectPtr<AWS2PlayerPawn>, TInlineAllocator<4>> ChargeVictims;
+	};
 
 	struct FEnemy
 	{
 		FVector2D Pos = FVector2D::ZeroVector;
 		FVector2D Vel = FVector2D::ZeroVector;
 		FVector2D ChargeDir = FVector2D::ZeroVector;
+		FVector2D MeleeOrigin = FVector2D::ZeroVector;
 		float Hp = 10.f;
 		float MaxHp = 10.f;
 		float Radius = 12.f;
 		float Speed = 100.f;
 		float Damage = 6.f;
+		float VisualYaw = 0.f;
+		double HealPoseUntil = 0.0;
+		double RangedRecoilUntil = 0.0;
 		float Armor = 0.f;
-		float Flash = 0.f;
+		float HitFeedbackTime = 0.f;
 		float SlowTime = 0.f;
 		float BurnTime = 0.f;
 		float BurnDps = 0.f;
 		float ShockTime = 0.f;
+		float AbilityStunTime = 0.f;
+		float AbilityMarkTime = 0.f;
+		float AbilityMarkBonus = 0.f;
 		float FireTimer = 0.f;
 		float AbilityTimer = 0.f;
 		float ChargeTimer = 0.f;
 		float ChargeCooldown = 0.f;
+		float MeleeReadyAt = 0.f;
 		float Shield = 0.f;
 		float MaxShield = 0.f;
 		int32 DefIndex = 0;
 		int32 BossIndex = -1;
 		int32 Phase = 0;
+		int32 MeleeSerial = 0;
+		int32 ShooterSerial = 0;
+		int32 MortarSerial = 0;
+		EWS2MeleeKind MeleeKind = EWS2MeleeKind::None;
+		EWS2ImpactFeedback HitFeedback = EWS2ImpactFeedback::None;
 		bool bAlive = false;
 		bool bElite = false;
 		bool bBoss = false;
 		bool bFlying = false;
+		bool bTrackVisualFacing = false;
+		bool bTelegraphedShooter = false;
+		bool bSpitter = false;
+		bool bMortar = false;
+		TSharedPtr<FBossAttackPlan> BossAttack;
+		TSharedPtr<FBossAttackPlan> ActiveBossCharge;
+		TWeakObjectPtr<AWS2PlayerPawn> MeleeTarget;
+		TWeakObjectPtr<AWS2PlayerPawn> ShooterTarget;
+
+		bool HasCommittedBossMotion() const { return BossAttack.IsValid() || ActiveBossCharge.IsValid(); }
 	};
 
 	struct FProjectile
 	{
 		FVector2D Pos = FVector2D::ZeroVector;
 		FVector2D Vel = FVector2D::ZeroVector;
+		FVector LaunchOffset = FVector::ZeroVector;
+		float LaunchProgress = 1.f;
+		float LaunchProgressPerSecond = 0.f;
+		double LaunchWeight() const
+		{
+			const double Progress = LaunchProgress;
+			return 1.0 - Progress * Progress * (3.0 - 2.0 * Progress);
+		}
 		float Damage = 0.f;
 		float Life = 0.f;
 		float Radius = 8.f;
@@ -195,10 +298,12 @@ public:
 		float ChainRange = 150.f;
 		float Lifesteal = 0.f;
 		float ArmorPierce = 0.f;
+		TWeakObjectPtr<AWS2PlayerPawn> Shooter;
 		int32 PierceLeft = 0;
 		bool bCrit = false;
 		FString Element;
-		FLinearColor Color = FLinearColor::White;
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
+		EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
 		TArray<int32> Hits;
 	};
 
@@ -210,6 +315,9 @@ public:
 		float Radius = 10.f;
 		float Damage = 8.f;
 		FLinearColor Color = FLinearColor(1.f, 0.3f, 0.3f);
+		double DistanceLeft = 0.0;
+		int32 ShooterSerial = 0;
+		bool bBlockedByCover = false;
 	};
 
 	struct FPickup
@@ -243,37 +351,113 @@ public:
 	const TArray<FBossRuntime>& GetBossRuntimes() const { return BossRuntimes; }
 
 private:
+	static constexpr float EnemyProjectileLifetime = 2.4f;
+	static constexpr double RangedRecoilDuration = 0.28;
+
 	void RebuildGrid();
 	void UpdateEnemies(float Dt);
 	void UpdateEnemyMovement(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos, float Dist,
 		const FVector2D& ChaseDir);
 	void UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos, float Dist);
-	void UpdateBoss(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos);
-	void FireBossPattern(FEnemy& Enemy, int32 PhaseIndex);
+	void UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVector2D& PlayerPos);
+	void BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const FVector2D& PlayerPos);
+	void ResolveBossWarning(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossDef& Def, float Now);
+	void CancelBossWarning(FEnemy& Enemy, const TCHAR* Reason);
+	void RemoveBossWarning(int32 Serial);
+	void StepBossCharge(FEnemy& Enemy, float Dt);
+	void StepBossWarningProof();
+	void StepEnemyNavigationProof(float Dt);
+	void StepEnemyMeleeProof(float Dt);
+	bool UpdateEnemyMelee(FEnemy& Enemy, AWS2PlayerPawn* Target, float Now, bool bInterrupted);
+	void CancelEnemyMelee(FEnemy& Enemy, const TCHAR* Reason);
+	void ReleaseEnemyMelee(FEnemy& Enemy);
+	void InitMeleeCueMeshes();
+	void RenderMeleeCues(TConstArrayView<FWS2MeleeCue> Cues);
+	bool UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float Now, bool bInterrupted);
+	void ClearShooterCue(FEnemy& Enemy);
+	void CancelEnemyShooter(FEnemy& Enemy, const TCHAR* Reason);
+	bool AdvanceShooterBolt(FEnemyShot& Shot, float DeltaSeconds);
+	bool AdvanceGroundEnemyShot(FEnemyShot& Shot, float DeltaSeconds);
+	void InitShooterCueMeshes();
+	void RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues);
+	bool UpdateEnemyMortar(FEnemy& Enemy, AWS2PlayerPawn* Target, double Now, bool bInterrupted);
+	void CancelEnemyMortar(FEnemy& Enemy, const TCHAR* Reason);
+	void AdvanceMortarCues(double Now);
+	void InitMortarCueMeshes();
+	void RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues);
+	void StepShooterProof(float DeltaSeconds);
+	bool StepHealProof();
+	bool StepProjectileCoverProof();
+	bool StepEnemyProjectileCoverProof();
+	void RenderHealCues(TConstArrayView<FWS2EnemyHealCue> Cues);
+	bool bEnemyProjectileCoverProofComplete = false;
+	int32 CoverProofCaseIndex = INDEX_NONE;
+	int32 CoverProofBlockIndex = INDEX_NONE;
+	double NextCoverProofAt = 0.0;
+	FVector2D CoverProofPoint = FVector2D::ZeroVector;
+	FVector2D CoverProofNormal = FVector2D::ZeroVector;
+	FVector2D CoverProofOpen = FVector2D::ZeroVector;
+	void PrepareEnemyVisualProof();
+	void CaptureEnemyVisualProof();
 	void FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
-		const FLinearColor& Color, float Radius = 10.f);
-	void SummonForBoss(const FEnemy& Enemy, const FString& SummonId);
+		const FLinearColor& Color, float Radius = 10.f, bool bBlockedByCover = false);
+	void SummonForBoss(const FVector2D& Origin, const FString& SummonId);
 	void ResolveOverlaps();
-	void ResolveOverlapsOnce();
-	FVector2D DepenetrateSpawn(const FVector2D& Wanted, float Radius);
+	void ResolveOverlapsOnce(TArray<int32>& Neighbors);
+	FVector2D DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS2Rng& PositionRng);
 	void ConstrainToPlayer(FEnemy& Enemy, AWS2PlayerPawn* TargetPlayer) const;
-	void MeasureOverlaps();
+	void MeasureOverlaps(TArray<int32>& Neighbors);
 	void UpdateProjectiles(float Dt);
 	void UpdateEnemyProjectiles(float Dt);
 	void UpdatePickups(float Dt);
 	void UpdateRender();
 	void UpdateNetSnapshot();
 	void RenderNetSnapshot();
+	void TraceTankSnapshot(const TCHAR* TraceRole) const;
+	bool StepHitFeedbackProof(float DeltaSeconds);
+	void InitHitFeedbackMeshes();
+	void ClearHitFeedbackMeshes();
+	void RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
+		bool bBoss, float Flash, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera);
+	uint8 GetRangedPose(const FEnemy& Enemy, double Now) const;
+	void TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
+		float VisualYaw, float RenderYaw, float Cast, bool bAuthored);
+	static bool TryLoadCityBossArt(const WS2::FBossDef& Def, UStaticMesh*& Mesh, UMaterialInterface*& Material);
+	void FaceCityBoss(FEnemy& Enemy, const FVector2D& Direction, float MaxTurn) const;
+	float GetBossWindup(const FVector2D& World, float Radius) const;
+	void DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, const FVector& Reference, float Radius, const FVector& Camera);
+	void TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount, bool bLegacy);
+	bool DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, const FVector2D& Fallback,
+		float PushDistance) const;
 	void KillEnemy(int32 Index);
-	void DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
+	void InitEnemyDefeatMeshes();
+	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def);
+	void RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects);
+	void PublishBossDefeat(const FEnemy& Enemy);
+	bool UpdateBossDefeat();
+	void UpdateLocalCitySightlines(float DeltaSeconds, bool bBossDefeatShot);
+	void ClearBossDefeatRender();
+	int32 DrawBossDefeat(const FWS2BossDefeatCue& Cue, float Progress);
+	float DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
 		const FString& Element = FString(), float SlowTime = 0.f, float BurnDps = 0.f,
-		float StunTime = 0.f, float ArmorPierce = 0.f);
+		float StunTime = 0.f, float ArmorPierce = 0.f, bool bPeriodic = false,
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
 
 	UInstancedStaticMeshComponent* EnsureEnemyMesh(int32 DefIndex);
 	UInstancedStaticMeshComponent* EnsureBossMesh(int32 BossDefIndex);
-	UInstancedStaticMeshComponent* EnsureProjectileMesh();
-	UInstancedStaticMeshComponent* EnsureEnemyShotMesh();
+	void LoadWeaponRenderAssets();
+	void ClearWeaponProjectileRender();
+	FVector ProjectileViewPosition(const FProjectile& Projectile) const;
+	void RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
+		EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof = nullptr);
+	void RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects);
+	void EnsureEnemyShotMeshes();
+	void ClearEnemyShotMeshes();
+	FVector GetCueProjectionOrigin() const;
+	void RenderEnemyShot(const FVector2D& World, float Radius, const FVector& ProjectionOrigin);
 	UInstancedStaticMeshComponent* EnsurePickupMesh();
+	void RenderPickup(const FVector2D& World, bool bRich, const FVector& ProjectionOrigin);
+	void TracePickupVisual(int32 RichCount);
 	UStaticMesh* LoadEnemyArchetype(const WS2::FEnemyDef& Def, FString& OutAssetKey) const;
 	UStaticMesh* LoadBossArchetype(const WS2::FBossDef& Def, FString& OutAssetKey) const;
 
@@ -284,6 +468,101 @@ private:
 	TArray<FPickup> Pickups;
 	FWS2SpatialGrid Grid;
 	FWS2Rng Rng;
+
+	struct FBossSummonRequest
+	{
+		FVector2D Origin = FVector2D::ZeroVector;
+		FString Id;
+	};
+	TArray<FBossSummonRequest, TInlineAllocator<4>> BossSummons;
+	int32 NextBossWarningSerial = 0;
+	int32 NextMeleeSerial = 0;
+	struct FMeleeCadence
+	{
+		int32 Pending = 0;
+		float NextStartAt = 0.f;
+	};
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, FMeleeCadence> MeleeCadences;
+	TSet<int32> TracedMeleeCueSerials;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2MeleeCue> MeleeCues;
+
+	UPROPERTY()
+	TArray<UInstancedStaticMeshComponent*> MeleeCueMeshes;
+
+	int32 NextShooterSerial = 0;
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, FMeleeCadence> ShooterCadences;
+	TSet<int32> TracedShooterCueSerials;
+	TSet<int32> TracedMortarCueSerials;
+	bool bShooterCaptureTaken = false;
+	bool bSpitterCaptureTaken = false;
+	bool bMortarCaptureTaken = false;
+	int32 NextMortarSerial = 0;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2ShooterCue> ShooterCues;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> ShooterCueMeshes;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2MortarCue> MortarCues;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> MortarCueMeshes;
+
+	UPROPERTY(Replicated)
+	FWS2BossDefeatCue BossDefeatCue;
+
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> BossDefeatBodies;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> BossDefeatFragments;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> BossDefeatSparks;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> BossDefeatDust;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> BossDefeatRing;
+
+	uint32 NextBossDefeatSerial = 0;
+	uint32 ViewedBossDefeatSerial = 0;
+	uint32 CapturedBossDefeatSerial = 0;
+	double BossDefeatPlaybackStartedAt = 0.0;
+	bool bBossDefeatVisible = false;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2EnemyHealCue> HealCues;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> HealCueOutline;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> HealCueColor;
+
+	int32 NextHealCueSerial = 0;
+	int32 LastHealCueViewSerial = 0;
+	bool bHealCueShotTaken = false;
+	int32 HealerMeshDefIndex = INDEX_NONE;
+	int32 MortarMeshDefIndex = INDEX_NONE;
+	int32 TankMeshDefIndex = INDEX_NONE;
+	uint8 TracedRangedBodyPhases = 0;
+	uint16 TracedTankHeadingBins = 0;
+	double NextHealerIdleTraceAt = 0.0;
+	double NextHealerCastTraceAt = 0.0;
+	bool bHealProofStarted = false;
+
+	int32 BossProofCase = 0;
+	int32 BossProofSlot = INDEX_NONE;
+	int32 BossProofAttackBaseline = 0;
+	int32 BossProofObservedSerial = 0;
+	float BossProofStageAt = 0.f;
+	bool bBossProofComplete = false;
 
 	UPROPERTY()
 	USceneComponent* Root = nullptr;
@@ -301,18 +580,80 @@ private:
 	TArray<UMaterialInterface*> BossMaterials;
 
 	UPROPERTY()
-	UInstancedStaticMeshComponent* ProjectileMesh = nullptr;
+	TObjectPtr<UStaticMesh> WeaponRenderPlane;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> WeaponRenderCube;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> WeaponRenderSphere;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> WeaponRenderAtlas;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> WeaponRenderColor;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> WeaponProjectileLayers;
+	TSet<int32> TracedPlayerProjectileLooks;
+	TSet<int32> CapturedPlayerProjectileLooks;
+	TSet<EWS2WeaponStyle> TracedProjectileLaunchStyles;
+	TSet<EWS2WeaponStyle> TracedProjectileSettledStyles;
+	TSet<EWS2WeaponStyle> TracedProjectileContactStyles;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> WeaponFxLayers;
+	TSet<uint32> TracedMuzzleEvents;
+	TArray<FWS2WeaponFx> ActiveWeaponFx;
+	TArray<FWS2WeaponFx> ActiveEnemyDefeats;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatFragments;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatLight;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatDust;
+	TSet<uint32> TraceEnemyDefeatVisuals;
+	int32 EnemyDefeatTraceCount = 0;
+	uint8 CapturedEnemyDefeatProfiles = 0;
+	TSet<int32> TracedWeaponEffects;
+	TSet<int32> CapturedWeaponEffectKinds;
+	uint64 WeaponImpactFrame = 0;
+	int32 WeaponImpactsThisFrame = 0;
 
 	UPROPERTY()
 	UInstancedStaticMeshComponent* EnemyShotMesh = nullptr;
 
 	UPROPERTY()
+	UInstancedStaticMeshComponent* EnemyShotOutlineMesh = nullptr;
+
+	UPROPERTY()
 	UInstancedStaticMeshComponent* PickupMesh = nullptr;
+
+	bool bSalvagePickup = false;
+	int32 TracedPickupTier = INDEX_NONE;
+
+	UPROPERTY()
+	TArray<UInstancedStaticMeshComponent*> HitFeedbackMeshes;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> HitFeedbackOutlineMesh;
+
+	static constexpr int32 HitFeedbackKindCount = 3;
+	static constexpr int32 MaxVisiblePerHitKind = 8;
+	TArray<FBox2D, TInlineAllocator<HitFeedbackKindCount * MaxVisiblePerHitKind + 5>> HitFeedbackOccupied;
+	TArray<FBox, TInlineAllocator<HitFeedbackKindCount * MaxVisiblePerHitKind>> HitFeedbackWorldBounds;
+	int32 TracedImpactSpriteLayouts = 0;
+	int32 HitFeedbackTotals[HitFeedbackKindCount] = {};
+	int32 HitFeedbackVisible[HitFeedbackKindCount] = {};
+	int32 HitFeedbackPeak[HitFeedbackKindCount] = {};
+	bool bHitFeedbackLogged[HitFeedbackKindCount] = {};
+	bool bHitFeedbackShotRequested[HitFeedbackKindCount] = {};
+	bool bTraceHitFeedback = false;
+	FString HitFeedbackShotStem;
 
 	TMap<int32, int32> DefToMesh;
 	TMap<int32, int32> BossToMesh;
+	TSet<int32> PaintedBossMeshes;
 	TMap<FString, int32> KeyToMesh;
 	TMap<int32, float> DefScale;
+	TSet<int32> FacingEnemyMeshes;
+	FString EnemyVisualShotStem;
+	int32 EnemyVisualProofTick = 0;
 	TMap<int32, float> BossScale;
 
 	TArray<int32> SpawnCounts;
@@ -325,16 +666,22 @@ private:
 	static constexpr int32 MaxOverlapPasses = 16;
 
 	AWS2Arena* Arena = nullptr;
+	TWeakObjectPtr<AWS2Arena> LocalSightlineArena;
 	AWS2PlayerPawn* Player = nullptr;
 	AWS2GameMode* GameMode = nullptr;
 	TArray<AWS2PlayerPawn*> Players;
+	TSharedPtr<FWS2EnemyNavigation> EnemyNavigation;
+	float NextBossNavigationTraceAt = 0.f;
 	float NetSnapshotTimer = 0.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_NetSnapshot)
 	TArray<FWS2NetEnemy> NetEnemies;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing = OnRep_NetProjectiles)
 	TArray<FWS2NetProjectile> NetProjectiles;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2WeaponFx> NetWeaponFx;
 
 	UPROPERTY(Replicated)
 	TArray<FWS2NetEnemyShot> NetShots;
@@ -348,6 +695,9 @@ private:
 	UFUNCTION()
 	void OnRep_NetSnapshot();
 
+	UFUNCTION()
+	void OnRep_NetProjectiles();
+
 	float ElapsedTime = 0.f;
 	int32 AliveCount = 0;
 	int32 PeakEnemies = 0;
@@ -358,13 +708,16 @@ private:
 	float WorstOverlap = 0.f;
 	int32 OverlapPairs = 0;
 	float PendingHitStop = 0.f;
-	FVector2D PendingShakeAt = FVector2D::ZeroVector;
-	float PendingShakeAmount = 0.f;
-	float PendingPunch = 0.f;
+	FWS2PendingCameraImpact PendingCameraImpact;
 	bool bLoggedClientSnapshot = false;
 	float LastHitSfxTime = -1.f;
+	float LastCriticalHitSfxTime = -1.f;
+	double LastCoverRicochetAt = -1.0;
+	double LastCoverSplashAt = -1.0;
 	float LastKillSfxTime = -1.f;
 	float LastPickupSfxTime = -1.f;
 	int32 NetVerifyDamageLogs = 0;
+	uint8 CameraImpactProofCasesDone = 0;
 	bool bNetVerifyHitSnapshotLogged = false;
+	bool bNetVerifyVisualFacingLogged = false;
 };

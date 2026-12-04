@@ -7,7 +7,7 @@
 #   # Host menu bound to the WLAN/LAN adapter; click LAN HOSTEN in the game.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Play.ps1 -Host -LanIp 192.168.1.100
 #
-#   # Client: discovery broadcast and automatic join over the selected adapter.
+#   # Client: join the stated host directly over the selected adapter.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Play.ps1 -Join 192.168.1.100 -LanIp 192.168.1.50
 #
 # If -LanIp is omitted, the first routable IPv4 address is used.
@@ -37,9 +37,18 @@ function Find-GameExe {
     return ""
 }
 
-function Test-LoopbackOrLinkLocal {
+function Test-LanIPv4 {
     param([string]$Address)
-    return ($Address -match '^127\.' -or $Address -match '^169\.254\.' -or $Address -ieq 'localhost')
+    $parsed = $null
+    if (-not [System.Net.IPAddress]::TryParse($Address, [ref]$parsed) -or
+        $parsed.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
+        $parsed.ToString() -ne $Address) {
+        return $false
+    }
+
+    $octets = $parsed.GetAddressBytes()
+    return ($octets[0] -gt 0 -and $octets[0] -ne 127 -and $octets[0] -lt 224 -and
+        -not ($octets[0] -eq 169 -and $octets[1] -eq 254))
 }
 
 function Get-PrimaryLanIp {
@@ -48,14 +57,14 @@ function Get-PrimaryLanIp {
         Select-Object -First 1
     if ($route) {
         $address = Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-            Where-Object { -not (Test-LoopbackOrLinkLocal $_.IPAddress) -and $_.AddressState -ne "Tentative" } |
+            Where-Object { (Test-LanIPv4 $_.IPAddress) -and $_.AddressState -ne "Tentative" } |
             Select-Object -First 1
         if ($address) {
             return $address.IPAddress
         }
     }
     $address = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-        Where-Object { -not (Test-LoopbackOrLinkLocal $_.IPAddress) -and $_.AddressState -ne "Tentative" } |
+        Where-Object { (Test-LanIPv4 $_.IPAddress) -and $_.AddressState -ne "Tentative" } |
         Select-Object -First 1
     if ($address) {
         return $address.IPAddress
@@ -73,6 +82,10 @@ if (-not $AsHost -and -not $Join) {
     Write-Host "  .\LAN_Play.ps1 -Join <host-LAN-IPv4> -LanIp <this-PC-LAN-IPv4>"
     exit 1
 }
+if ($Join -and -not (Test-LanIPv4 $Join)) {
+    Write-Host "-Join requires the host's LAN IPv4 address, for example 192.168.1.100."
+    exit 1
+}
 
 $exe = Find-GameExe
 if (-not $exe) {
@@ -84,25 +97,20 @@ $exe = (Resolve-Path -LiteralPath $exe).Path
 if (-not $LanIp) {
     $LanIp = Get-PrimaryLanIp
 }
-if (-not $LanIp -or (Test-LoopbackOrLinkLocal $LanIp)) {
+if (-not (Test-LanIPv4 $LanIp)) {
     Write-Host "No routable LAN IPv4 address found. Pass -LanIp <address> from ipconfig."
     exit 1
 }
 
-$gameArgs = @()
+$gameArgs = @("-multihome=$LanIp")
 if ($AsHost) {
-    $gameArgs += "-multihome=$LanIp"
     Write-Host "Host interface: $LanIp"
     Write-Host "Click LAN HOSTEN in the game. Share $LanIp with the other player."
 } else {
-    if (Test-LoopbackOrLinkLocal $Join) {
-        Write-Host "-Join must be the host's LAN address, not loopback or link-local."
-        exit 1
-    }
     $gameArgs += "-ws2lanip=$LanIp"
-    $gameArgs += "-ws2discover=1"
+    $gameArgs += "-ws2join=$Join"
     Write-Host "Client interface: $LanIp"
-    Write-Host "Searching for the host on UDP 7779 and joining $Join automatically."
+    Write-Host "Joining ${Join}:7777 directly."
 }
 
 Write-Host "Ports: UDP/TCP 7777, UDP 7779 (discovery). If the host is not found, run LAN_Setup.ps1 as admin."

@@ -1,4 +1,5 @@
 #include "WS2GameMode.h"
+#include "WS2MusicSubsystem.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -18,9 +19,11 @@
 #include "UnrealClient.h"
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
+#include "WS2CameraImpact.h"
 #include "WS2PackageTrace.h"
 #include "WS2Audio.h"
 #include "WS2Crowd.h"
+#include "WS2EvadePath.h"
 #include "WS2GameState.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
@@ -68,15 +71,22 @@ namespace
 		return Out;
 	}
 
-	FString ItemStatText(const WS2::FItemDef& Item)
+	FWS2ShopOffer BuildStatOffer(const WS2::FStatDef& Stat, int32 Wave)
 	{
-		FString Text;
-		for (const TPair<FString, float>& Stat : Item.Stats)
+		FWS2ShopOffer Offer;
+		Offer.Id = Stat.Id;
+		Offer.Label = Stat.Name;
+		Offer.Amount = Stat.OfferAmount;
+		Offer.Cost = 10 + Wave * 3;
+		Offer.bAvailable = Offer.Amount > 0.f && !Stat.OfferEffect.IsEmpty();
+		Offer.Effect = TEXT("Statwert ohne aktive Spielwirkung");
+		if (Offer.bAvailable)
 		{
-			Text += FString::Printf(TEXT("%s%+.0f "), *Stat.Key, Stat.Value);
+			FString Amount = FString::SanitizeFloat(Offer.Amount, 0);
+			Amount.ReplaceInline(TEXT("."), TEXT(","));
+			Offer.Effect = Stat.OfferEffect.Replace(TEXT("{amount}"), *Amount);
 		}
-		Text.TrimEndInline();
-		return Text;
+		return Offer;
 	}
 }
 
@@ -122,6 +132,7 @@ void AWS2GameMode::StartPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("ws2perf="), PerfRequest);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2invuln="), InvulnRequest);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2auto="), AutoRequest);
+	FParse::Value(FCommandLine::Get(), TEXT("ws2abilityautocast="), AbilityAutoCastAt);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2quit="), QuitRequest);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2shot="), ShotRequest);
 	bNoScreenshots = ShotRequest < 0;
@@ -136,6 +147,9 @@ void AWS2GameMode::StartPlay()
 	int32 FullRunRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2full="), FullRunRequest);
 	bForceFullRun = FullRunRequest > 0;
+	int32 WeaponAudioProofRequest = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2weaponaudioproof="), WeaponAudioProofRequest);
+	WeaponAudioProofTakes = GetNetMode() == NM_Standalone ? FMath::Clamp(WeaponAudioProofRequest, 0, 3) : 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2shotname="), ScreenshotName);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2arena="), ArenaId);
 	if (ArenaId.IsEmpty())
@@ -147,7 +161,7 @@ void AWS2GameMode::StartPlay()
 		ArenaId = TEXT("kurpark");
 	}
 	bProofMode = AutoRequest > 0 || QuitRequest > 0 || AllTypesRequest > 0 || BossProofRequest > 0 ||
-		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify;
+		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify || IsWeaponAudioProofActive();
 	int32 DiscoveryRequest = 0;
 	bWaitForDiscovery =
 		FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), DiscoveryRequest) && DiscoveryRequest > 0;
@@ -157,6 +171,21 @@ void AWS2GameMode::StartPlay()
 	{
 		UE_LOG(LogWS2, Error, TEXT("WS2 database failed to load: %s"), *Db.LastError);
 		return;
+	}
+	if (UGameplayStatics::ParseOption(StartupOptions, TEXT("ws2resume")) == TEXT("1") && GetNetMode() == NM_Standalone)
+	{
+		PendingSoloCheckpoint = CanUseSoloCheckpoint() ? LoadValidSoloCheckpoint() : nullptr;
+		if (PendingSoloCheckpoint)
+		{
+			ArenaId = PendingSoloCheckpoint->ArenaId;
+			RequestedHeroId = PendingSoloCheckpoint->HeroId;
+			bAutostart = true;
+		}
+		else
+		{
+			bAutostart = false;
+			WS2PackageTrace::Write(TEXT("SOLO CHECKPOINT resume unavailable"));
+		}
 	}
 
 	ShopPoolWeapons = Db.Weapons.Num();
@@ -251,6 +280,10 @@ void AWS2GameMode::Logout(AController* Exiting)
 			*PC->GetName(), Pawn ? 1 : 0, PlayerPawns.Num());
 		WS2PackageTrace::Write(FString::Printf(TEXT("LOGOUT %s pawn=%d players=%d"),
 			*PC->GetName(), Pawn ? 1 : 0, PlayerPawns.Num()));
+		if (bRunStarted && !HasFinishedRun() && !PlayerPawns.IsEmpty() && !HasStandingPlayers())
+		{
+			FinishRun(EWS2RunOutcome::Defeat);
+		}
 	}
 	Super::Logout(Exiting);
 }
@@ -296,6 +329,10 @@ void AWS2GameMode::EnsurePlayerForController(APlayerController* Controller)
 	}
 
 	FString HeroId = HeroForSlot(Slot);
+	if (PS && !PS->JoinHeroId.IsEmpty())
+	{
+		HeroId = PS->JoinHeroId;
+	}
 	if (Slot == 0 && !RequestedHeroId.IsEmpty())
 	{
 		if (const WS2::FHeroDef* Requested = WS2::FDatabase::Get().FindHero(RequestedHeroId))
@@ -303,6 +340,12 @@ void AWS2GameMode::EnsurePlayerForController(APlayerController* Controller)
 			HeroId = Requested->Id;
 		}
 	}
+	SpawnPlayerForController(Controller, Slot, HeroId);
+}
+
+void AWS2GameMode::SpawnPlayerForController(APlayerController* Controller, int32 Slot, const FString& HeroId)
+{
+	AWS2PlayerState* PS = Controller->GetPlayerState<AWS2PlayerState>();
 	const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
 	if (PS && Hero)
 	{
@@ -357,8 +400,17 @@ void AWS2GameMode::StartRun()
 	{
 		return;
 	}
+	const UWS2SoloCheckpoint* Resume = PendingSoloCheckpoint.Get();
+	if (Resume && (!CanUseSoloCheckpoint() || PlayerPawns.Num() != 1 || !IsValid(PlayerPawn) || !Arena
+		|| PlayerPawn->HeroId != Resume->HeroId || Arena->GetDef().Id != Resume->ArenaId))
+	{
+		WS2PackageTrace::Write(TEXT("SOLO CHECKPOINT resume aborted before start"));
+		return;
+	}
 	bRunStarted = true;
+	State.RunSerial = ++RunSerial;
 	bProfileCommitted = false;
+	bVictoryReportWritten = false;
 	if (NetState)
 	{
 		NetState->bRunStarted = true;
@@ -366,7 +418,39 @@ void AWS2GameMode::StartRun()
 
 	const float BossHpScale = BossProofRequest > 0 ? 0.001f : 1.f;
 	const float ProofBossHp = BossProofRequest > 0 ? 600.f : 0.f;
-	Director->StartSlice(AllTypesRequest > 0, BossHpScale, ProofBossHp, bProofMode && !bForceFullRun, ShouldSpawnBoss());
+	int32 StatCombatProof = 0;
+	if (Crowd && IsValid(PlayerPawn) && GetNetMode() == NM_Standalone &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2statcombatproof="), StatCombatProof) && StatCombatProof > 0)
+	{
+		Crowd->RunStatCombatProof(PlayerPawn);
+	}
+	if (!IsWeaponAudioProofActive() && !UWS2MusicSubsystem::IsFixtureRequested(GetWorld()))
+	{
+		if (Resume)
+		{
+			RestoreSoloCheckpoint(*Resume);
+		}
+		else if (CanUseSoloCheckpoint())
+		{
+			SoloRunId = FGuid::NewGuid();
+		}
+		Director->StartSlice(AllTypesRequest > 0, BossHpScale, ProofBossHp, bProofMode && !bForceFullRun, ShouldSpawnBoss(), Resume);
+		if (Resume)
+		{
+			PendingSoloCheckpoint = nullptr;
+			StartManualWaveCountdown(false);
+			State.Status = TEXT("SPIELSTAND GELADEN");
+			UpdateState(0.f);
+			UpdateNetState();
+			return;
+		}
+	}
+	int32 AbilityProof = 0;
+	if (IsValid(PlayerPawn) && GetNetMode() == NM_Standalone &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2abilityproof="), AbilityProof) && AbilityProof > 0)
+	{
+		PlayerPawn->RunHeroAbilityProof(*this);
+	}
 
 	// The proof passes run after the roster exists so every weapon tier has a
 	// target and every item is applied to the real pawn.
@@ -397,30 +481,30 @@ void AWS2GameMode::StartRun()
 	}
 
 	State.Status = bProofMode ? TEXT("PROOF RUN") : TEXT("WELLE 1");
-	AddToast(TEXT("MULTIPLAYER-KOOP AKTIV"), 2.8f);
 	UE_LOG(LogWS2, Display, TEXT("RUN START players=%d full=%d arena=%s hero=%s"),
 		PlayerPawns.Num(), IsFullRun() ? 1 : 0, *ArenaId, *State.HeroName);
 	WS2PackageTrace::Write(FString::Printf(TEXT("RUN START players=%d full=%d arena=%s hero=%s"),
 		PlayerPawns.Num(), IsFullRun() ? 1 : 0, *ArenaId, *State.HeroName));
 }
 
-void AWS2GameMode::SetPlayerHero(AWS2PlayerPawn* Pawn, const FString& HeroId)
+FString AWS2GameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId,
+	const FString& Options, const FString& Portal)
 {
-	if (!Pawn || !WS2::FDatabase::Get().FindHero(HeroId))
+	const FString Error = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
+	if (Error.IsEmpty() && NewPlayerController)
 	{
-		return;
-	}
-	Pawn->ApplyHeroStats(HeroId);
-	UE_LOG(LogWS2, Display, TEXT("HERO SET pawn=%s hero=%s"), *Pawn->GetName(), *HeroId);
-	if (APlayerController* PC = Pawn->GetController<APlayerController>())
-	{
-		if (AWS2PlayerState* PS = PC->GetPlayerState<AWS2PlayerState>())
+		const FString Requested = UGameplayStatics::ParseOption(Options, TEXT("hero"));
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		Db.EnsureLoaded();
+		if (AWS2PlayerState* PS = NewPlayerController->GetPlayerState<AWS2PlayerState>())
 		{
-			PS->HeroId = HeroId;
-			const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
-			PS->HeroName = Hero ? Hero->Name : HeroId;
+			if (const WS2::FHeroDef* Hero = Db.FindHero(Requested))
+			{
+				PS->JoinHeroId = Hero->Id;
+			}
 		}
 	}
+	return Error;
 }
 
 AWS2PlayerPawn* AWS2GameMode::GetPlayerPawnFor(APlayerController* Controller) const
@@ -520,7 +604,7 @@ void AWS2GameMode::SpawnWorld()
 
 	State.ArenaName = ArenaDef->Name;
 	State.ArenaMods = Arena ? Arena->GetModSummary() : FString();
-	State.Materials = 80;
+	State.Materials = StartingMaterials;
 	State.HeroName = TEXT("Leonidas");
 
 	if (ScreenshotName.IsEmpty())
@@ -544,12 +628,29 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	PruneInvalidPlayerPawns();
+	if (bPendingOutcomeCleanup)
+	{
+		bPendingOutcomeCleanup = false;
+		if (Crowd)
+		{
+			Crowd->ClearAll();
+		}
+		if (!bProofMode)
+		{
+			WriteVictoryReport();
+		}
+	}
 
 	if (!bClockStarted)
 	{
 		bClockStarted = true;
 		RealStartTime = FPlatformTime::Seconds();
 		LastRealSeconds = 0.f;
+		if (WS2FrameProbe::IsEnabled())
+		{
+			WS2FrameProbe::TakeTimings();
+			FrameProbeSamples.Reserve(16384);
+		}
 		NextLogAt = 3.f;
 		NextShotAt = bNoScreenshots ? 0.f
 			: (ShotRequest > 0 ? static_cast<float>(ShotRequest)
@@ -571,6 +672,14 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 		Sample.Ms = static_cast<float>((Now - LastFrameClock) * 1000.0);
 		Sample.Tag = CurrentFrameTag;
 		FrameSamples.Add(Sample);
+		if (WS2FrameProbe::IsEnabled())
+		{
+			FrameProbeSamples.Add({ RealTime, Sample.Ms, Crowd ? Crowd->GetAliveCount() : 0, WS2FrameProbe::TakeTimings() });
+			if (FrameProbeSamples.Num() > 65536)
+			{
+				FrameProbeSamples.RemoveAt(0, 8192, EAllowShrinking::No);
+			}
+		}
 		if (FrameSamples.Num() > 65536)
 		{
 			FrameSamples.RemoveAt(0, 8192, EAllowShrinking::No);
@@ -581,62 +690,85 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	UpdateState(DeltaSeconds);
 	UpdateNetState();
 
-	// Hit-stop: short global slowdown on elite/boss hits, exactly like the source game.
+	if (HitStopUntil > 0.0 && (Now >= HitStopUntil || HasFinishedRun() || bShopOpen))
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		HitStopUntil = 0.0;
+		if (WS2CameraImpact::TraceEnabled())
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("HIT STOP END elapsed=%.4f dilation=%.2f"),
+				Now - HitStopStartedAt, UGameplayStatics::GetGlobalTimeDilation(this)));
+		}
+	}
+
 	if (Crowd)
 	{
-		const float Requested = Crowd->ConsumeHitStop();
-		if (Requested > 0.f)
-		{
-			UGameplayStatics::SetGlobalTimeDilation(this, 0.15f);
-			HitStopLeft = FMath::Max(HitStopLeft, Requested);
-			++HitStopCount;
-			UE_LOG(LogWS2, Display, TEXT("CAMERA hit-stop %.2fs (total %d)"), Requested, HitStopCount);
-		}
-
-		const float Punch = Crowd->ConsumePunch();
-		if (Punch > 0.f && Camera)
-		{
-			Camera->Punch(Punch);
-		}
-
-		float ShakeAmount = 0.f;
-		const FVector2D ShakeAt = Crowd->ConsumeShake(ShakeAmount);
-		if (ShakeAmount > 0.f && Camera)
-		{
-			Camera->AddShake(ShakeAt, ShakeAmount, 0.3f);
-		}
+		RequestHitStop(Crowd->ConsumeHitStop());
+		const FWS2PendingCameraImpact Impact = Crowd->ConsumeCameraImpact();
+		QueueCameraImpact(Impact.ArenaPosition, Impact.Kind);
 	}
+	FlushCameraImpact(Now);
 
-	if (HitStopLeft > 0.f)
+	if (BossWaveClearAt > 0.0 && Now >= BossWaveClearAt)
 	{
-		const float Dilation = FMath::Max(0.01f, UGameplayStatics::GetGlobalTimeDilation(this));
-		HitStopLeft -= DeltaSeconds / Dilation;
-		if (HitStopLeft <= 0.f)
+		BossWaveClearAt = 0.0;
+		CompleteWaveClear();
+		if (WS2CameraImpact::TraceEnabled())
 		{
-			UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+			WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT BOSS TRANSITION wave=%d target=%s"),
+				State.Wave, bShopOpen ? TEXT("shop") : TEXT("outcome")));
 		}
 	}
 
-	// Between-wave shop: the offer list is live, the run keeps ticking.
-	if (bShopOpen)
+	// Only automated proofs have a shop deadline. A normal shop waits for a decision.
+	if (bShopOpen && bProofMode)
 	{
 		ShopTimer -= DeltaSeconds;
 		if (ShopTimer <= 0.f)
 		{
 			if (AutoRequest > 0 && RerollCount == 0)
 			{
-				RerollShop();
+				RerollShop(State.ShopRevision);
 			}
-			PickShop(0);
+			for (int32 Index = 0; Index < ShopOffers.Num(); ++Index)
+			{
+				if (ShopOffers[Index].Cost <= State.Materials && PickShop(Index, PlayerPawn, State.ShopRevision))
+				{
+					break;
+				}
+			}
+			if (bShopOpen)
+			{
+				bShopOpen = false;
+				ShopTimer = 0.f;
+				AddToast(TEXT("KEIN ANGEBOT GEWAEHLT"), 2.f);
+				const FString Marker = FString::Printf(TEXT("SHOP timeout closed without purchase materials=%d offers=%d"),
+					State.Materials, ShopOffers.Num());
+				UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+				WS2PackageTrace::Write(Marker);
+			}
 		}
 	}
 
-	if (WaveClearTimer > 0.f)
+	if (WaveClearTimer > 0.f && !bShopOpen)
 	{
 		WaveClearTimer -= DeltaSeconds;
-		if (WaveClearTimer <= 0.f && Director && !bSliceDone)
+		if (WaveClearTimer <= 0.f && Director && !HasFinishedRun())
 		{
 			Director->StartWave(Director->GetWave() + 1);
+		}
+	}
+
+	if (NextWaveStartsAt > 0.0 && Director && !HasFinishedRun())
+	{
+		const double WorldNow = GetWorld()->GetTimeSeconds();
+		if (WorldNow >= NextWaveStartsAt)
+		{
+			NextWaveStartsAt = 0.0;
+			const int32 NextWave = Director->GetWave() + 1;
+			WS2PackageTrace::Write(FString::Printf(TEXT("WAVE START RESUME run=%d wave=%d now=%.3f"),
+				RunSerial, NextWave, WorldNow));
+			Director->StartWave(NextWave);
 		}
 	}
 
@@ -647,22 +779,19 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 		{
 			bBossShotTaken = true;
 			const FString BossShot = ScreenshotName + TEXT("_boss");
+			WS2FrameProbe::RecordScreenshotRequest();
 			FScreenshotRequest::RequestScreenshot(BossShot, true, false);
 			UE_LOG(LogWS2, Display, TEXT("WS2 boss screenshot requested: %s (boss=%s hp=%.0f%% phase=%d)"),
 				*BossShot, *State.BossName, State.BossHpPct * 100.f, State.BossPhase);
 		}
 	}
 
-	if (bSliceDone && SliceTimer > 0.f)
+	if (State.Outcome == EWS2RunOutcome::Victory && SliceTimer > 0.f)
 	{
 		SliceTimer -= DeltaSeconds;
 		if (SliceTimer <= 0.f)
 		{
-			UE_LOG(LogWS2, Display, TEXT("SLICE RUN END: waves=%d kills=%d fires=%d hits=%d peak=%d avg=%.1ffps min=%.1ffps"),
-				State.Wave, State.Kills, Crowd ? Crowd->GetProjectileFires() : 0,
-				Crowd ? Crowd->GetProjectileHits() : 0, State.PeakEnemies, State.AvgFps, State.MinFps);
-			WriteSliceResult();
-			WriteArenaResult();
+			WriteVictoryReport();
 			// A netverify run ends through its own COMPLETE line after the window
 			// elapses; the slice-end quit would otherwise cut long LAN windows
 			// (for example two devices) short before the proof is written.
@@ -673,6 +802,7 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	const double WorldNow = GetWorld()->GetTimeSeconds();
 	for (auto It = PlayerRespawnTimers.CreateIterator(); It; ++It)
 	{
 		AWS2PlayerPawn* Downed = It.Key();
@@ -681,22 +811,16 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 			It.RemoveCurrent();
 			continue;
 		}
-		It.Value() -= DeltaSeconds;
-		if (It.Value() <= 0.f)
+		if (WorldNow >= It.Value())
 		{
 			const AWS2PlayerState* PS = Downed->GetController() ? Downed->GetController()->GetPlayerState<AWS2PlayerState>() : nullptr;
-			Downed->SetActorLocation(SpawnLocationForSlot(PS ? PS->Slot : 0));
-			Downed->Heal(Downed->MaxHp);
+			Downed->ReviveAt(SpawnLocationForSlot(PS ? PS->Slot : 0));
+			if (NetState)
+			{
+				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Revive), Downed->GetActorLocation());
+			}
+			WS2PackageTrace::Write(FString::Printf(TEXT("RUN PLAYER REVIVED run=%d slot=%d"), RunSerial, PS ? PS->Slot : 0));
 			It.RemoveCurrent();
-		}
-	}
-
-	if (RespawnTimer > 0.f)
-	{
-		RespawnTimer -= DeltaSeconds;
-		if (RespawnTimer <= 0.f)
-		{
-			ReviveAllPlayers();
 		}
 	}
 
@@ -719,6 +843,10 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 		NextLogAt += static_cast<float>(PerfLogSeconds);
 	}
 
+	TickWeaponAudioProof(RealTime);
+	TickShopIntermissionProof();
+	TickCampaignProof();
+	TickRunOutcomeProof();
 	CheckAutomation(RealTime);
 	NetVerifyTick(RealTime);
 }
@@ -748,18 +876,49 @@ void AWS2GameMode::SpawnNetVerifyTargets()
 		UE_LOG(LogWS2, Display, TEXT("NETVERIFY SERVER TARGET pawn=%s slot=%d enemy=%d pos=%.0f,%.0f hp=%.0f"),
 			*Pawn->GetName(), Index, EnemyIndex, Pos.X, Pos.Y, Runner->Hp);
 	}
+
+	int32 ShooterProof = 0;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("ws2shooternetproof="), ShooterProof) || ShooterProof <= 0
+		|| PlayerPawns.Num() < 2 || !IsValid(PlayerPawns[1]))
+	{
+		return;
+	}
+	const WS2::FEnemyDef* Shooter = WS2::FDatabase::Get().FindEnemy(TEXT("shooter"));
+	if (!Shooter)
+	{
+		return;
+	}
+	const FVector2D PlayerAt = PlayerPawns[1]->GetArenaPos();
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		const double Angle = Index * UE_PI / 4.0;
+		const FVector2D Direction(FMath::Cos(Angle), FMath::Sin(Angle));
+		const double Clear = WS2EvadePath::ClearDistance(*Arena, PlayerAt, Direction, 540.0, Shooter->Radius * 1.5f);
+		if (Clear >= 405.0)
+		{
+			const FVector2D At = PlayerAt + Direction * (Clear - 2.0);
+			const int32 EnemyIndex = Crowd->SpawnEnemy(*Shooter, At, true, true);
+			WS2PackageTrace::Write(FString::Printf(TEXT("SHOOTER NET FIXTURE enemy=%d distance=%.2f"), EnemyIndex, Clear - 2.0));
+			break;
+		}
+	}
 }
 
-void AWS2GameMode::NotifyNetVerifyPickup(AWS2PlayerPawn* Collector, int32 Amount)
+void AWS2GameMode::NotifyNetVerifyPickup(AWS2PlayerPawn* Collector, int32 Amount, int32 CollectorTotal)
 {
 	if (!bNetVerify)
 	{
 		return;
 	}
-	UE_LOG(LogWS2, Display, TEXT("NETVERIFY SERVER PICKUP collected by=%s amount=%d materials=%d"),
-		Collector ? *Collector->GetName() : TEXT("none"), Amount, State.Materials);
-	WS2PackageTrace::Write(FString::Printf(TEXT("NETVERIFY SERVER PICKUP collected by=%s amount=%d materials=%d"),
-		Collector ? *Collector->GetName() : TEXT("none"), Amount, State.Materials));
+
+	const AController* Controller = Collector ? Collector->GetController() : nullptr;
+	const AWS2PlayerState* CollectorState = Controller ? Controller->GetPlayerState<AWS2PlayerState>() : nullptr;
+	const FString Marker = FString::Printf(
+		TEXT("NETVERIFY SERVER PICKUP collected by=%s amount=%d materials=%d playerId=%d slot=%d collectorCumulative=%d"),
+		Collector ? *Collector->GetName() : TEXT("none"), Amount, State.Materials,
+		CollectorState ? CollectorState->GetPlayerId() : -1, CollectorState ? CollectorState->Slot : -1, CollectorTotal);
+	UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+	WS2PackageTrace::Write(Marker);
 }
 
 void AWS2GameMode::NetVerifyTick(float RealTime)
@@ -807,6 +966,7 @@ void AWS2GameMode::NetVerifyTick(float RealTime)
 		Crowd->ClearAll();
 		SpawnNetVerifyTargets();
 	}
+	Crowd->TickCameraImpactProof(T);
 
 	if (bNetVerifySpawned && !bNetVerifyPickupSpawned && T >= 3.0f && PlayerPawns.Num() > 1 && IsValid(PlayerPawns[1]))
 	{
@@ -859,8 +1019,8 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		State.bPlayerDown = PlayerPawn->bDown;
 
 	}
-	// Hazards act on every co-op player, not just the host's pawn.
-	if (Arena)
+	// The intermission is safe for every pawn until the next wave actually starts.
+	if (Arena && !HasFinishedRun() && !IsManualWaveBreak())
 	{
 		for (AWS2PlayerPawn* Pawn : PlayerPawns)
 		{
@@ -869,9 +1029,9 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 				continue;
 			}
 			const float Dps = Arena->GetPoisonDpsAt(Pawn->GetArenaPos());
-			if (Dps > 0.f)
+			if (Dps > 0.f && !Pawn->IsProtectedFromPoison())
 			{
-				Pawn->ApplyContactDamage(Dps * DeltaSeconds);
+				Pawn->ApplyContactDamage(Dps * DeltaSeconds, EWS2IncomingDamage::Poison);
 			}
 		}
 	}
@@ -893,21 +1053,20 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		State.ArenaMods = Arena->GetModSummary();
 	}
 
-	// Boss framing: hand the elite's arena position to the camera each frame.
+	// Both local cameras frame the boss in world space.
 	if (Crowd && Camera)
 	{
 		FString BossName;
-		FVector2D BossPos;
+		FVector2D BossWorld = FVector2D::ZeroVector;
 		float BossHp = 0.f;
-		const bool bBoss = Crowd->GetBossInfo(BossName, BossPos, BossHp);
+		const bool bBoss = Crowd->GetBossInfo(BossName, BossWorld, BossHp);
 		State.bBossAlive = bBoss;
 		State.BossName = bBoss ? BossName : FString();
 		State.BossHpPct = BossHp;
 		State.BossPhase = bBoss ? Crowd->GetActiveBossPhase() + 1 : 0;
-		Camera->SetBossTarget(bBoss, BossPos, BossHp);
+		Camera->SetBossTarget(bBoss, BossWorld, BossHp);
 		if (bBoss && !bBossWasAlive && NetState)
 		{
-			const FVector2D BossWorld = Arena ? Arena->ArenaToWorld(BossPos) : FVector2D::ZeroVector;
 			NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Boss), FVector(BossWorld.X, BossWorld.Y, 0.f));
 		}
 
@@ -922,11 +1081,7 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 
 	State.bShopOpen = bShopOpen;
 	State.bLevelUp = bLevelUpShop;
-	State.ShopOffers.Reset(ShopOffers.Num());
-	for (const FWS2Offer& Offer : ShopOffers)
-	{
-		State.ShopOffers.Add(FString::Printf(TEXT("%s  (%d)"), *Offer.Label, Offer.Cost));
-	}
+	State.ShopOffers = ShopOffers;
 	State.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  REROLL") : FString();
 	if (State.ToastTime > 0.f)
 	{
@@ -950,6 +1105,9 @@ void AWS2GameMode::UpdateNetState()
 	}
 
 	NetState->bRunStarted = bRunStarted;
+	const bool bOutcomeChanged = NetState->Outcome != State.Outcome || NetState->RunSerial != RunSerial;
+	NetState->Outcome = State.Outcome;
+	NetState->RunSerial = RunSerial;
 	NetState->Wave = State.Wave;
 	NetState->WaveTimeLeft = State.WaveTimeLeft;
 	NetState->WaveDuration = State.WaveDuration;
@@ -973,25 +1131,19 @@ void AWS2GameMode::UpdateNetState()
 	NetState->ToastTime = State.ToastTime;
 	NetState->bShopOpen = bShopOpen;
 	NetState->bLevelUp = bLevelUpShop;
+	NetState->NextWaveStartsAt = NextWaveStartsAt;
 	NetState->BestWave = Profile ? Profile->BestWave : 0;
 	NetState->BestKills = Profile ? Profile->BestKills : 0;
 	NetState->TotalRuns = Profile ? Profile->Runs : 0;
-	NetState->ShopOffers.Reset(ShopOffers.Num());
-	for (const FWS2Offer& Offer : ShopOffers)
-	{
-		NetState->ShopOffers.Add(FString::Printf(TEXT("%s  (%d)"), *Offer.Label, Offer.Cost));
-	}
+	NetState->ShopOffers = ShopOffers;
 
-	if (Crowd && Arena)
+	if (Crowd)
 	{
 		FString BossName;
-		FVector2D BossPos;
+		FVector2D BossWorld = FVector2D::ZeroVector;
 		float BossHp = 0.f;
-		if (Crowd->GetBossInfo(BossName, BossPos, BossHp))
-		{
-			const FVector2D World = Arena->ArenaToWorld(BossPos);
-			NetState->BossWorldPos = World;
-		}
+		Crowd->GetBossInfo(BossName, BossWorld, BossHp);
+		NetState->BossWorldPos = BossWorld;
 	}
 
 	TArray<FWS2CoopPlayer> Rows;
@@ -1021,15 +1173,34 @@ void AWS2GameMode::UpdateNetState()
 		Row.XpNext = State.XpNext;
 		Row.Kills = State.Kills;
 		Row.bDown = Pawn->bDown;
+		Row.ReviveAt = PlayerRespawnTimers.FindRef(Pawn);
+		if (bShopOpen)
+		{
+			Row.ShopOfferRevision = State.ShopRevision;
+			const int32 Count = FMath::Min(ShopOffers.Num(), FWS2CoopPlayer::ShopWeaponMaskCapacity);
+			for (int32 OfferIndex = 0; OfferIndex < Count; ++OfferIndex)
+			{
+				const FWS2ShopOffer& Offer = ShopOffers[OfferIndex];
+				if (Offer.Kind == TEXT("weapon") && !Pawn->CanBuyWeapon(Offer.Id, Offer.Tier))
+				{
+					Row.ShopBlockedWeaponMask |= static_cast<uint8>(1u << OfferIndex);
+				}
+			}
+		}
 		Rows.Add(Row);
 	}
 	NetState->Players = Rows;
+	if (bOutcomeChanged)
+	{
+		NetState->ForceNetUpdate();
+	}
 }
 
 void AWS2GameMode::BuildShopOffers()
 {
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	ShopOffers.Reset(3);
+	++State.ShopRevision;
 	if (!bPoolLogged)
 	{
 		bPoolLogged = true;
@@ -1042,54 +1213,56 @@ void AWS2GameMode::BuildShopOffers()
 	{
 		const WS2::FWeaponDef& Weapon = Db.Weapons[Seed % Db.Weapons.Num()];
 		const int32 TierIndex = (Seed + State.Level) % FMath::Max(1, Weapon.Tiers.Num());
-		const WS2::FWeaponTier& Tier = Weapon.GetTier(TierIndex);
 
-		FWS2Offer Offer;
+		FWS2ShopOffer Offer;
 		Offer.Kind = TEXT("weapon");
 		Offer.Id = Weapon.Id;
 		Offer.Tier = TierIndex;
-		Offer.Label = FString::Printf(TEXT("%s  T%d  [%s]%s"), *Weapon.Name, TierIndex + 1, *Weapon.Kind,
-			Tier.Element.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" %s"), *Tier.Element));
-		Offer.StatsText = FString::Printf(TEXT("dmg %.0f / cd %.2f"), Tier.Damage, Tier.Cooldown);
+		Offer.Label = Weapon.Name;
 		Offer.Cost = 12 + TierIndex * 6 + State.Wave * 2;
 		ShopOffers.Add(Offer);
 	}
 
-	// A level-up reward spends its third slot on a stat so that the whole pool
-	// (weapons, tiers, items, stats, elements) is really offered, not just loaded.
+	// Level-up offers reserve the third slot for a stat.
 	const int32 ItemSlots = bLevelUpShop ? 1 : 2;
 	for (int32 Slot = 0; Slot < ItemSlots && Db.Items.Num() > 0; ++Slot)
 	{
 		const WS2::FItemDef& Item = Db.Items[(Seed * (Slot + 2) + Slot * 17) % Db.Items.Num()];
-		FWS2Offer Offer;
+		FWS2ShopOffer Offer;
 		Offer.Kind = TEXT("item");
 		Offer.Id = Item.Id;
-		Offer.Label = FString::Printf(TEXT("%s  [%s]"), *Item.Name, *ItemStatText(Item));
-		Offer.StatsText = ItemStatText(Item);
+		Offer.Label = Item.Name;
 		Offer.Cost = FMath::Max(8, Item.Price);
 		ShopOffers.Add(Offer);
 	}
 
 	if (ShopOffers.Num() < 3 && Db.Stats.Num() > 0)
 	{
-		const WS2::FStatDef& Stat = Db.Stats[Seed % Db.Stats.Num()];
-		FWS2Offer Offer;
-		Offer.Kind = TEXT("stat");
-		Offer.Id = Stat.Id;
-		Offer.Stat = Stat.Id;
-		Offer.Label = Stat.Name;
-		Offer.Amount = 10.f;
-		Offer.Cost = 10 + State.Wave * 3;
-		ShopOffers.Add(Offer);
+		const WS2::FStatDef* Stat = &Db.Stats[Seed % Db.Stats.Num()];
+		int32 StatBuyProof = 0;
+		if (bLevelUpShop && LevelUpShops == 0 && bNetVerify &&
+			FParse::Value(FCommandLine::Get(), TEXT("ws2netstatproof="), StatBuyProof) && StatBuyProof > 0)
+		{
+			if (const WS2::FStatDef* ProofStat = Db.Stats.FindByPredicate(
+				[](const WS2::FStatDef& Row) { return Row.Id == TEXT("maxHp"); }))
+			{
+				Stat = ProofStat;
+			}
+		}
+		ShopOffers.Add(BuildStatOffer(*Stat, State.Wave));
 	}
 
+	for (FWS2ShopOffer& Offer : ShopOffers)
+	{
+		Offer.Revision = State.ShopRevision;
+	}
 	TrackShopOffers();
 }
 
 void AWS2GameMode::TrackShopOffers()
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
-	for (const FWS2Offer& Offer : ShopOffers)
+	for (const FWS2ShopOffer& Offer : ShopOffers)
 	{
 		if (Offer.Kind == TEXT("weapon"))
 		{
@@ -1119,7 +1292,7 @@ FString AWS2GameMode::DescribeOffersJson() const
 	FString Out;
 	for (int32 i = 0; i < ShopOffers.Num(); ++i)
 	{
-		const FWS2Offer& Offer = ShopOffers[i];
+		const FWS2ShopOffer& Offer = ShopOffers[i];
 		FString Token;
 		if (Offer.Kind == TEXT("weapon"))
 		{
@@ -1148,9 +1321,10 @@ void AWS2GameMode::OpenShop(bool bLevelUp)
 	bShopOpen = true;
 	bLevelUpShop = bLevelUp;
 	BuildShopOffers();
-	ShopTimer = AutoRequest > 0 ? 1.4f : 9.f;
-	State.Status = bLevelUp ? TEXT("LEVEL-UP  -  WAHL") : TEXT("SHOP  -  WAHL");
-	AddToast(bLevelUp ? TEXT("LEVEL-UP BELOHNUNG") : TEXT("SHOP OFFEN"), 2.2f);
+	ShopTimer = !bProofMode ? 0.f : (AutoRequest > 0 ? 1.4f : 9.f);
+	State.Status.Reset();
+	State.Toast.Reset();
+	State.ToastTime = 0.f;
 	if (NetState)
 	{
 		NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Shop), FVector::ZeroVector);
@@ -1168,21 +1342,170 @@ void AWS2GameMode::OpenShop(bool bLevelUp)
 	}
 
 	FString Labels;
-	for (const FWS2Offer& Offer : ShopOffers)
+	for (const FWS2ShopOffer& Offer : ShopOffers)
 	{
 		Labels += FString::Printf(TEXT("[%s | %s] "), *Offer.Kind, *Offer.Label);
 	}
 	UE_LOG(LogWS2, Display, TEXT("SHOP open wave=%d rerolls=%d offers=%s auto=%d"),
 		State.Wave, RerollCount, *Labels, AutoRequest > 0 ? 1 : 0);
+	if (!bProofMode)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("SHOP intermission wave=%d revision=%d materials=%d"),
+			State.Wave, State.ShopRevision, State.Materials));
+	}
+
+	if (GetNetMode() == NM_ListenServer && !bProofMode && ShopEvents.Num() == 1 &&
+		PlayerPawns.Num() == 2 && IsValid(PlayerPawn) &&
+		FParse::Param(FCommandLine::Get(), TEXT("ws2shopownedproof")))
+	{
+		const int32 Choice = ShopOffers.IndexOfByPredicate([](const FWS2ShopOffer& Offer)
+		{
+			return Offer.Kind == TEXT("weapon");
+		});
+		AWS2PlayerPawn* Guest = PlayerPawns[0] == PlayerPawn ? PlayerPawns[1] : PlayerPawns[0];
+		if (Choice != INDEX_NONE && IsValid(Guest))
+		{
+			const FWS2ShopOffer& Offer = ShopOffers[Choice];
+			if (PlayerPawn->CanBuyWeapon(Offer.Id, Offer.Tier))
+			{
+				PlayerPawn->AddOrUpgradeWeapon(Offer.Id, Offer.Tier);
+			}
+			const int32 Before = State.Materials;
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("SHOP OWNED PROOF SETUP wave=%d choice=%d id=%s tier=%d revision=%d hostCanBuy=%d guestCanBuy=%d materials=%d"),
+				State.Wave, Choice, *Offer.Id, Offer.Tier, State.ShopRevision,
+				PlayerPawn->CanBuyWeapon(Offer.Id, Offer.Tier) ? 1 : 0,
+				Guest->CanBuyWeapon(Offer.Id, Offer.Tier) ? 1 : 0, Before));
+			const bool bApplied = PickShop(Choice, PlayerPawn, State.ShopRevision);
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("SHOP OWNED PROOF DENIAL applied=%d open=%d before=%d after=%d"),
+				bApplied ? 1 : 0, bShopOpen ? 1 : 0, Before, State.Materials));
+		}
+	}
+
+	int32 ShopFundsProof = 0;
+	if (GetNetMode() == NM_Standalone && ShopEvents.Num() == 1 &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2shopfundsproof="), ShopFundsProof) && ShopFundsProof > 0)
+	{
+		const int32 Choice = ShopOffers.IndexOfByPredicate([](const FWS2ShopOffer& Offer) { return Offer.Cost > 0; });
+		if (Choice != INDEX_NONE)
+		{
+			State.Materials = 0;
+			const FString Marker = FString::Printf(TEXT("SHOP FUNDS PROOF setup choice=%d materials=%d cost=%d offers=%d"),
+				Choice, State.Materials, ShopOffers[Choice].Cost, ShopOffers.Num());
+			UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+			WS2PackageTrace::Write(Marker);
+			PickShop(Choice, PlayerPawn, State.ShopRevision);
+
+			const FWS2ShopOffer& Offer = ShopOffers[Choice];
+			if (IsValid(PlayerPawn) && Offer.Kind == TEXT("weapon")
+				&& PlayerPawn->AddOrUpgradeWeapon(Offer.Id, Offer.Tier))
+			{
+				const int32 TestBalance = Offer.Cost + 25;
+				State.Materials = TestBalance;
+				const bool bApplied = PickShop(Choice, PlayerPawn, State.ShopRevision);
+				const FString OwnedMarker = FString::Printf(
+					TEXT("SHOP OWNED PROOF applied=%d open=%d before=%d after=%d tier=%d"),
+					bApplied ? 1 : 0, bShopOpen ? 1 : 0, TestBalance, State.Materials, Offer.Tier);
+				UE_LOG(LogWS2, Display, TEXT("%s"), *OwnedMarker);
+				WS2PackageTrace::Write(OwnedMarker);
+				State.Materials = 0;
+			}
+		}
+	}
+
+	int32 StatShopProof = 0;
+	if (bLevelUp && LevelUpShops == 1 && GetNetMode() == NM_Standalone &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2statproof="), StatShopProof) && StatShopProof > 0)
+	{
+		RunStatShopProof();
+	}
+
+	int32 RegenProof = 0;
+	if (bLevelUp && LevelUpShops == 1 && GetNetMode() == NM_Standalone && IsValid(PlayerPawn) &&
+		ShopOffers.Num() == 3 && FParse::Value(FCommandLine::Get(), TEXT("ws2statregenproof="), RegenProof) && RegenProof > 0)
+	{
+		const WS2::FStatDef* RegenStat = WS2::FDatabase::Get().Stats.FindByPredicate(
+			[](const WS2::FStatDef& Stat) { return Stat.Id == TEXT("hpRegen"); });
+		if (RegenStat)
+		{
+			ShopOffers.Last() = BuildStatOffer(*RegenStat, State.Wave);
+			if (PickShop(2, PlayerPawn, State.ShopRevision))
+			{
+				PlayerPawn->BeginRegenProof();
+			}
+		}
+	}
 }
 
-void AWS2GameMode::RerollShop()
+void AWS2GameMode::RunStatShopProof()
 {
-	if (!bShopOpen)
+	if (!IsValid(PlayerPawn) || ShopOffers.Num() != 3 || ShopOffers.Last().Kind != TEXT("stat"))
 	{
 		return;
 	}
-	const int32 Cost = 5 + State.Wave * 2;
+
+	const FWS2RunState SavedState = State;
+	const FWS2ShopOffer SavedOffer = ShopOffers.Last();
+	const FString SavedPick = ShopEvents.Last().Pick;
+	const FString SavedShopPicks = ShopPicks;
+	const FString SavedFrameTag = CurrentFrameTag;
+	const float SavedHp = PlayerPawn->Hp;
+	const float SavedShopTimer = ShopTimer;
+	const float SavedClearTimer = WaveClearTimer;
+	const double SavedNextWaveStart = NextWaveStartsAt;
+	constexpr int32 TestBalance = 80;
+
+	for (const WS2::FStatDef& Stat : WS2::FDatabase::Get().Stats)
+	{
+		FWS2ShopOffer& Offer = ShopOffers.Last();
+		Offer = BuildStatOffer(Stat, State.Wave);
+		State.Materials = TestBalance;
+		bShopOpen = true;
+		const float PawnBefore = PlayerPawn->GetStatValue(Offer.Id);
+		const bool bApplied = PickShop(2, PlayerPawn, State.ShopRevision);
+		const float PawnAfter = PlayerPawn->GetStatValue(Offer.Id);
+		const FString Marker = FString::Printf(
+			TEXT("SHOP STAT PROOF id=%s amount=%.2f available=%d applied=%d before=%d after=%d open=%d pawnBefore=%.2f pawnAfter=%.2f"),
+			*Offer.Id, Offer.Amount, Offer.bAvailable ? 1 : 0, bApplied ? 1 : 0, TestBalance, State.Materials,
+			bShopOpen ? 1 : 0, PawnBefore, PawnAfter);
+		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+
+		if (bApplied)
+		{
+			PlayerPawn->ApplyStat(Offer.Id, -Offer.Amount);
+			PlayerPawn->Hp = SavedHp;
+		}
+	}
+
+	State = SavedState;
+	ShopOffers.Last() = SavedOffer;
+	ShopEvents.Last().Pick = SavedPick;
+	ShopPicks = SavedShopPicks;
+	CurrentFrameTag = SavedFrameTag;
+	ShopTimer = SavedShopTimer;
+	WaveClearTimer = SavedClearTimer;
+	NextWaveStartsAt = SavedNextWaveStart;
+	bShopOpen = true;
+
+	const bool bStaleApplied = PickShop(2, PlayerPawn, State.ShopRevision - 1);
+	const bool bMissingBuyerApplied = PickShop(2, nullptr, State.ShopRevision);
+	const FString GuardMarker = FString::Printf(
+		TEXT("SHOP STAT GUARD stale=%d missingBuyer=%d open=%d before=%d after=%d"),
+		bStaleApplied ? 1 : 0, bMissingBuyerApplied ? 1 : 0, bShopOpen ? 1 : 0,
+		SavedState.Materials, State.Materials);
+	UE_LOG(LogWS2, Display, TEXT("%s"), *GuardMarker);
+	WS2PackageTrace::Write(GuardMarker);
+}
+
+void AWS2GameMode::RerollShop(int32 ExpectedRevision)
+{
+	if (!bShopOpen || ExpectedRevision != State.ShopRevision)
+	{
+		return;
+	}
+	const int32 Cost = State.GetShopRerollCost();
 	if (State.Materials < Cost)
 	{
 		UE_LOG(LogWS2, Display, TEXT("REROLL skipped: %d mats < %d"), State.Materials, Cost);
@@ -1201,74 +1524,170 @@ void AWS2GameMode::RerollShop()
 		}
 		Event.OffersJson += Rerolled;
 	}
-	ShopTimer = FMath::Max(ShopTimer, 0.6f);
+	if (bProofMode)
+	{
+		ShopTimer = FMath::Max(ShopTimer, 0.6f);
+	}
 	State.Status = FString::Printf(TEXT("REROLL %d  (-%d)"), RerollCount, Cost);
 	UE_LOG(LogWS2, Display, TEXT("REROLL %d bought for %d mats (wave=%d offers=%d)"),
 		RerollCount, Cost, State.Wave, ShopOffers.Num());
 }
 
-void AWS2GameMode::PickShop(int32 Index, AWS2PlayerPawn* Buyer)
+void AWS2GameMode::SkipShop(int32 ExpectedRevision)
 {
-	if (!ShopOffers.IsValidIndex(Index))
+	if (!IsManualShopIntermission() || ExpectedRevision != State.ShopRevision)
 	{
 		return;
 	}
+	bShopOpen = false;
+	State.Status = TEXT("WEITER OHNE KAUF");
+	WS2PackageTrace::Write(FString::Printf(TEXT("SHOP skipped wave=%d revision=%d materials=%d"),
+		State.Wave, State.ShopRevision, State.Materials));
+	StartManualWaveCountdown();
+}
+
+bool AWS2GameMode::CanUseSoloCheckpoint() const
+{
+	float FastWaveScale = 0.f;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2fast="), FastWaveScale);
+	return GetNetMode() == NM_Standalone && !UGameplayStatics::HasOption(StartupOptions, TEXT("listen"))
+		&& !bProofMode && PerfRequest <= 0 && InvulnRequest <= 0
+		&& EliteRequest <= 0 && NoBossRequest <= 0 && CVarPerfMode.GetValueOnGameThread() <= 0
+		&& CVarInvulnerable.GetValueOnGameThread() <= 0 && CVarElite.GetValueOnGameThread() <= 0
+		&& !UWS2MusicSubsystem::IsFixtureRequested(GetWorld()) && FastWaveScale <= 0.f;
+}
+
+void AWS2GameMode::StartManualWaveCountdown(bool bSaveCheckpoint)
+{
+	constexpr double LeadInSeconds = 1.5;
+	if (bSaveCheckpoint)
+	{
+		SaveSoloCheckpoint();
+	}
+	NextWaveStartsAt = GetWorld()->GetTimeSeconds() + LeadInSeconds;
+	WS2PackageTrace::Write(FString::Printf(TEXT("WAVE START PREP run=%d wave=%d seconds=%.3f deadline=%.3f"),
+		RunSerial, State.Wave + 1, LeadInSeconds, NextWaveStartsAt));
+}
+
+bool AWS2GameMode::PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision)
+{
+	if (!bShopOpen || ExpectedRevision != State.ShopRevision || !ShopOffers.IsValidIndex(Index) ||
+		!IsValid(Buyer) || !PlayerPawns.Contains(Buyer))
+	{
+		return false;
+	}
+
+	const FWS2ShopOffer& Offer = ShopOffers[Index];
+	if (!Offer.bAvailable)
+	{
+		AddToast(TEXT("STATWERT NOCH NICHT VERFUEGBAR"), 2.f);
+		return false;
+	}
+	const APlayerController* Controller = Buyer->GetController<APlayerController>();
+	const AWS2PlayerState* PlayerState = Controller ? Controller->GetPlayerState<AWS2PlayerState>() : nullptr;
+	if (Offer.Kind == TEXT("weapon") && !Buyer->CanBuyWeapon(Offer.Id, Offer.Tier))
+	{
+		AddToast(TEXT("BEREITS AUSGERÜSTET"), 2.f);
+		const FString Marker = FString::Printf(
+			TEXT("SHOP pick denied reason=already_equipped index=%d id=%s tier=%d revision=%d buyerSlot=%d materials=%d"),
+			Index, *Offer.Id, Offer.Tier, ExpectedRevision, PlayerState ? PlayerState->Slot : INDEX_NONE, State.Materials);
+		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+		return false;
+	}
+	if (State.Materials < Offer.Cost)
+	{
+		AddToast(TEXT("NICHT GENUG MATERIAL"), 2.f);
+		const FString Marker = FString::Printf(TEXT("SHOP pick denied index=%d cost=%d materials=%d"),
+			Index, Offer.Cost, State.Materials);
+		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+		return false;
+	}
 
 	SetFrameTag(TEXT("shop-pick"));
-	const FWS2Offer Offer = ShopOffers[Index];
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	FString Applied = Offer.Id;
-	AWS2PlayerPawn* Target = Buyer ? Buyer : PlayerPawn;
+	const float MaxHpBefore = Buyer->MaxHp;
+	const float HostMaxHpBefore = IsValid(PlayerPawn) ? PlayerPawn->MaxHp : 0.f;
 
-	if (Offer.Kind == TEXT("weapon") && Target)
+	if (Offer.Kind == TEXT("weapon"))
 	{
-		if (Target->AddOrUpgradeWeapon(Offer.Id, Offer.Tier))
+		const UWS2WeaponComponent* Equipped = Buyer->AddOrUpgradeWeapon(Offer.Id, Offer.Tier);
+		if (!Equipped || Equipped->GetWeaponId() != Offer.Id || Equipped->GetTier() != Offer.Tier)
 		{
-			Applied = FString::Printf(TEXT("%s T%d"), *Offer.Id, Offer.Tier + 1);
+			AddToast(TEXT("ANGEBOT NICHT VERFUEGBAR"), 2.f);
+			return false;
 		}
+		Applied = FString::Printf(TEXT("%s T%d"), *Offer.Id, Offer.Tier + 1);
 	}
-	else if (Offer.Kind == TEXT("item") && Target)
+	else if (Offer.Kind == TEXT("item"))
 	{
-		if (const WS2::FItemDef* Item = Db.FindItem(Offer.Id))
+		const WS2::FItemDef* Item = Db.FindItem(Offer.Id);
+		if (!Item)
 		{
-			Target->ApplyItemStats(Item->Stats);
-			++ItemsApplied;
-			Applied = FString::Printf(TEXT("item:%s"), *Offer.Id);
+			return false;
 		}
+		Buyer->ApplyItemStats(Item->Stats);
+		++ItemsApplied;
+		Applied = FString::Printf(TEXT("item:%s"), *Offer.Id);
 	}
-	else if (Target)
+	else if (Offer.Kind != TEXT("stat") || !Buyer->ApplyStat(Offer.Id, Offer.Amount))
 	{
-		if (Offer.Stat == TEXT("dmg")) Target->DamagePct += Offer.Amount;
-		else if (Offer.Stat == TEXT("atkspd")) Target->AttackSpeedPct += Offer.Amount;
-		else if (Offer.Stat == TEXT("maxhp"))
-		{
-			Target->MaxHp += Offer.Amount;
-			Target->Hp = FMath::Min(Target->MaxHp, Target->Hp + Offer.Amount);
-		}
-		else if (Offer.Stat == TEXT("speed")) Target->SpeedPct += Offer.Amount;
-		else if (Offer.Stat == TEXT("crit")) Target->CritPct += Offer.Amount;
-		else if (Offer.Stat == TEXT("range")) Target->RangePct += Offer.Amount;
+		return false;
 	}
 
 	bShopOpen = false;
 	ShopTimer = 0.f;
-	State.Materials = FMath::Max(0, State.Materials - Offer.Cost);
-	State.Status = FString::Printf(TEXT("%s  (%d)"), *Offer.Label, Offer.Cost);
-	AddToast(FString::Printf(TEXT("%s"), *Offer.Label), 2.f);
+	State.Materials -= Offer.Cost;
+	State.Status.Reset();
+	if (bProofMode)
+	{
+		AddToast(Offer.Label, 2.f);
+	}
+	else
+	{
+		const FString Price = Offer.Cost > 0 ? FString::Printf(TEXT("−%d Material"), Offer.Cost) : TEXT("kostenlos");
+		const FString BuyerName = PlayerPawns.Num() > 1 && PlayerState && PlayerState->Slot >= 0
+			? FString::Printf(TEXT("%s (Spieler %d)"), *Buyer->GetHeroName(), PlayerState->Slot + 1)
+			: Buyer->GetHeroName();
+		const FString PurchaseName = Offer.Kind == TEXT("weapon")
+			? FString::Printf(TEXT("%s, Stufe %d"), *Offer.Label, Offer.Tier + 1)
+			: Offer.Label;
+		AddToast(FString::Printf(TEXT("%s · %s · %s"), *BuyerName, *PurchaseName, *Price), 2.4f);
+	}
 	ShopPicks += Applied + TEXT(";");
 	if (ShopEvents.Num() > 0)
 	{
 		ShopEvents.Last().Pick = Applied;
 	}
 
-	UE_LOG(LogWS2, Display, TEXT("SHOP pick=[%d] kind=%s id=%s tier=%d cost=%d (level=%d dmg=+%.0f%% speed=+%.0f%% items=%d)"),
+	const FString Marker = FString::Printf(
+		TEXT("SHOP pick=[%d] kind=%s id=%s tier=%d cost=%d (level=%d dmg=+%.0f%% speed=+%.0f%% items=%d) materials=%d buyerSlot=%d"),
 		Index, *Offer.Kind, *Offer.Id, Offer.Tier, Offer.Cost, State.Level,
-		Target ? Target->DamagePct : 0.f, Target ? Target->AttackSpeedPct : 0.f, ItemsApplied);
+		Buyer->DamagePct, Buyer->AttackSpeedPct, ItemsApplied, State.Materials, PlayerState ? PlayerState->Slot : INDEX_NONE);
+	UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+	WS2PackageTrace::Write(Marker);
 
-	if (AutoRequest > 0)
+	if (bNetVerify && Offer.Kind == TEXT("stat"))
+	{
+		const FString StatMarker = FString::Printf(
+			TEXT("NETVERIFY STAT BUY id=%s slot=%d playerId=%d revision=%d cost=%d materials=%d->%d hpMax=%.2f->%.2f hostMax=%.2f->%.2f"),
+			*Offer.Id, PlayerState ? PlayerState->Slot : INDEX_NONE, PlayerState ? PlayerState->GetPlayerId() : INDEX_NONE,
+			State.ShopRevision, Offer.Cost, State.Materials + Offer.Cost, State.Materials, MaxHpBefore, Buyer->MaxHp,
+			HostMaxHpBefore, IsValid(PlayerPawn) ? PlayerPawn->MaxHp : 0.f);
+		WS2PackageTrace::Write(StatMarker);
+	}
+
+	if (!bProofMode)
+	{
+		StartManualWaveCountdown();
+	}
+	else if (AutoRequest > 0)
 	{
 		WaveClearTimer = FMath::Min(WaveClearTimer, 1.1f);
 	}
+	return true;
 }
 
 void AWS2GameMode::RunWeaponMatrix()
@@ -1387,11 +1806,34 @@ void AWS2GameMode::LogPerformance(float RealTime)
 
 void AWS2GameMode::CheckAutomation(float RealTime)
 {
+	if (!bAbilityAutoCastDone && AbilityAutoCastAt >= 0.f && RealTime >= AbilityAutoCastAt &&
+		GetNetMode() == NM_Standalone && IsValid(PlayerPawn) && Director && Director->IsWaveActive() && !bShopOpen)
+	{
+		bAbilityAutoCastDone = true;
+		PlayerPawn->RequestHeroAbility();
+	}
 	const int32 ShotAt = bNoScreenshots ? 0 : (ShotRequest > 0 ? ShotRequest : CVarAutoShot.GetValueOnGameThread());
 	if (!bShotTaken && ShotAt > 0 && RealTime >= static_cast<float>(ShotAt))
 	{
 		bShotTaken = true;
+		WS2FrameProbe::RecordScreenshotRequest();
 		FScreenshotRequest::RequestScreenshot(ScreenshotName, true, false);
+		if (ArenaId == TEXT("innenstadt") && Camera && PlayerPawn &&
+			FParse::Param(FCommandLine::Get(), TEXT("ws2citytrace")))
+		{
+			int32 Width = 0;
+			int32 Height = 0;
+			if (APlayerController* Local = GetWorld()->GetFirstPlayerController())
+			{
+				Local->GetViewportSize(Width, Height);
+			}
+			const FVector PawnPos = PlayerPawn->GetActorLocation();
+			const FVector View = Camera->GetActorLocation();
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CITY SHOT role=%s arena=innenstadt at=%d viewport=%dx%d pawn=(%.1f,%.1f) camera=(%.1f,%.1f,%.1f) alive=%d"),
+				GetNetMode() == NM_Standalone ? TEXT("solo") : TEXT("host"), ShotAt, Width, Height,
+				PawnPos.X, PawnPos.Y, View.X, View.Y, View.Z, Crowd ? Crowd->GetAliveCount() : 0));
+		}
 		UE_LOG(LogWS2, Display, TEXT("WS2 screenshot requested: %s at %.1fs (arena=%s)"),
 			*ScreenshotName, RealTime, *ArenaId);
 	}
@@ -1401,6 +1843,7 @@ void AWS2GameMode::CheckAutomation(float RealTime)
 	{
 		bShot2Taken = true;
 		const FString BossShot = ScreenshotName + TEXT("_boss");
+		WS2FrameProbe::RecordScreenshotRequest();
 		FScreenshotRequest::RequestScreenshot(BossShot, true, false);
 		UE_LOG(LogWS2, Display, TEXT("WS2 boss screenshot requested: %s at %.1fs (boss alive=%s)"),
 			*BossShot, RealTime, State.bBossAlive ? TEXT("yes") : TEXT("no"));
@@ -1409,14 +1852,19 @@ void AWS2GameMode::CheckAutomation(float RealTime)
 	const int32 QuitAt = QuitRequest > 0 ? QuitRequest : CVarAutoQuit.GetValueOnGameThread();
 	if (QuitAt > 0 && RealTime >= static_cast<float>(QuitAt))
 	{
+		WriteFrameProbe();
 		UE_LOG(LogWS2, Display, TEXT("WS2 auto-quit at %.1fs (avg %.1f fps, peak %d enemies)"),
 			RealTime, State.AvgFps, State.PeakEnemies);
 		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 	}
 }
 
-void AWS2GameMode::AddKill(int32 Mat, int32 Xp)
+void AWS2GameMode::AddKill(int32 Xp)
 {
+	if (HasFinishedRun())
+	{
+		return;
+	}
 	++State.Kills;
 	State.Xp += FMath::Max(1, Xp);
 
@@ -1430,7 +1878,7 @@ void AWS2GameMode::AddKill(int32 Mat, int32 Xp)
 			if (IsValid(Pawn))
 			{
 				Pawn->MaxHp += 6.f;
-				Pawn->Hp = FMath::Min(Pawn->MaxHp, Pawn->Hp + 14.f);
+				Pawn->Hp = Pawn->bDown ? 0.f : FMath::Min(Pawn->MaxHp, Pawn->Hp + 14.f);
 				Pawn->DamagePct += 1.f;
 			}
 		}
@@ -1446,76 +1894,85 @@ void AWS2GameMode::AddKill(int32 Mat, int32 Xp)
 	}
 }
 
+void AWS2GameMode::AddBossKill(const FString& BossId, int32 Material, int32 Xp)
+{
+	if (HasFinishedRun())
+	{
+		return;
+	}
+
+	const int32 Before = State.Materials;
+	const int32 LevelBefore = State.Level;
+	AddMaterials(Material);
+	AddKill(Xp);
+	const int32 Award = State.Materials - Before;
+	if (Award > 0)
+	{
+		const FString Bonus = FString::Printf(TEXT("+%d MATERIAL · BOSSBONUS"), Award);
+		const FString Message = State.Level > LevelBefore
+			? FString::Printf(TEXT("%s  ·  %s"), *State.Toast, *Bonus)
+			: Bonus;
+		AddToast(Message, 2.4f);
+	}
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("BOSS REWARD wave=%d id=%s material=%d before=%d after=%d xp=%d"),
+		State.Wave, *BossId, Award, Before, State.Materials, Xp));
+}
+
 void AWS2GameMode::AddMaterials(int32 Amount)
 {
-	State.Materials += FMath::Max(0, Amount);
+	if (!HasFinishedRun())
+	{
+		State.Materials += FMath::Max(0, Amount);
+	}
 }
 
-void AWS2GameMode::OnPlayerDown(AWS2PlayerPawn* DownedPawn)
+void AWS2GameMode::CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount)
 {
-	if (!DownedPawn || RespawnTimer > 0.f)
+	if (Amount <= 0 || HasFinishedRun())
 	{
 		return;
 	}
-	if (NetState)
-	{
-		NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Down), DownedPawn->GetActorLocation());
-	}
 
-	int32 Standing = 0;
-	for (AWS2PlayerPawn* Pawn : PlayerPawns)
+	const int32 Before = State.Materials;
+	AddMaterials(Amount);
+	static const bool bTraceRewards = FParse::Param(FCommandLine::Get(), TEXT("ws2bossrewardtrace"));
+	if (bTraceRewards)
 	{
-		if (IsValid(Pawn) && !Pawn->bDown)
-		{
-			++Standing;
-		}
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("MATERIAL PICKUP amount=%d before=%d after=%d"), Amount, Before, State.Materials));
 	}
+	AWS2PlayerController* Controller = Collector ? Collector->GetController<AWS2PlayerController>() : nullptr;
+	const int32 CollectorTotal = Controller ? Controller->RecordMaterialPickup(Amount) : 0;
+	NotifyNetVerifyPickup(Collector, Amount, CollectorTotal);
+}
 
-	if (Standing == 0)
+void AWS2GameMode::OnWaveCleared(bool bBossDefeated)
+{
+	if (HasFinishedRun())
 	{
-		State.Status = TEXT("TEAM DOWN - NEUSTART");
-		RespawnTimer = 4.5f;
-		AddToast(TEXT("TEAM DOWN"), 3.f);
 		return;
 	}
-
-	PlayerRespawnTimers.FindOrAdd(DownedPawn) = 3.2f;
-	State.Status = FString::Printf(TEXT("%s DOWN - %.0fs"), *DownedPawn->GetHeroName(), 3.2f);
-	AddToast(FString::Printf(TEXT("%s wird wiederbelebt"), *DownedPawn->GetHeroName()), 2.2f);
-}
-
-void AWS2GameMode::ReviveAllPlayers()
-{
-	for (int32 Index = 0; Index < PlayerPawns.Num(); ++Index)
-	{
-		AWS2PlayerPawn* Pawn = PlayerPawns[Index];
-		if (!IsValid(Pawn))
-		{
-			continue;
-		}
-		Pawn->SetActorLocation(SpawnLocationForSlot(Index));
-		Pawn->bDown = false;
-		Pawn->Heal(Pawn->MaxHp);
-	}
-	PlayerRespawnTimers.Reset();
-	RespawnTimer = 0.f;
-	State.Status = TEXT("NEUSTART");
-	if (Crowd)
-	{
-		Crowd->ClearAll();
-	}
-	if (Director)
-	{
-		Director->StartWave(1);
-	}
-}
-
-void AWS2GameMode::OnWaveCleared()
-{
 	State.Status = FString::Printf(TEXT("WELLE %d GESCHAFFT"), State.Wave);
 	UE_LOG(LogWS2, Display, TEXT("WAVE %d clear: kills=%d level=%d mats=%d hp=%.0f"),
 		State.Wave, State.Kills, State.Level, State.Materials, State.Hp);
 
+	if (bBossDefeated)
+	{
+		// Let the defeat impulse play before the shop or result covers the arena.
+		const float Duration = WS2CameraImpact::Profile(EWS2CameraImpactKind::BossDown).Duration;
+		BossWaveClearAt = FPlatformTime::Seconds() + Duration + 0.05;
+		if (WS2CameraImpact::TraceEnabled())
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT BOSS CLEAR wave=%d"), State.Wave));
+		}
+		return;
+	}
+	CompleteWaveClear();
+}
+
+void AWS2GameMode::CompleteWaveClear()
+{
 	const int32 MaxWave = Director ? Director->GetMaxWave() : UWS2WaveDirector::SliceWaves;
 	if (State.Wave >= MaxWave)
 	{
@@ -1525,29 +1982,15 @@ void AWS2GameMode::OnWaveCleared()
 
 	OpenShop(PendingLevelUps > 0);
 	PendingLevelUps = 0;
-	WaveClearTimer = bForceFullRun ? 0.4f : (AutoRequest > 0 ? 2.4f : 4.5f);
+	if (bProofMode)
+	{
+		WaveClearTimer = bForceFullRun ? 0.4f : (AutoRequest > 0 ? 2.4f : 4.5f);
+	}
 }
 
 void AWS2GameMode::OnSliceComplete()
 {
-	if (bSliceDone)
-	{
-		return;
-	}
-	bSliceDone = true;
-	SliceTimer = 3.f;
-	State.Status = FString::Printf(TEXT("ARENA %s GESCHAFFT  -  %d / %d WELLEN"),
-		*ArenaId.ToUpper(), State.Wave, Director ? Director->GetMaxWave() : UWS2WaveDirector::SliceWaves);
-	AddToast(TEXT("ARENA GESCHAFFT"), 3.f);
-	if (NetState)
-	{
-		NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Win), FVector::ZeroVector);
-	}
-	SetFrameTag(TEXT("arena-complete"));
-	UE_LOG(LogWS2, Display, TEXT("ARENA COMPLETE arena=%s after wave %d (%d kills, %d shots, %d hits)"),
-		*ArenaId, State.Wave, State.Kills, Crowd ? Crowd->GetProjectileFires() : 0,
-		Crowd ? Crowd->GetProjectileHits() : 0);
-	CommitProfile();
+	FinishRun(HasStandingPlayers() ? EWS2RunOutcome::Victory : EWS2RunOutcome::Defeat);
 }
 
 void AWS2GameMode::LoadProfile()
@@ -1573,13 +2016,13 @@ void AWS2GameMode::CommitProfile()
 	bProfileCommitted = true;
 	++Profile->Runs;
 	Profile->TotalKills += State.Kills;
-	if (State.Wave > Profile->BestWave)
+	if (State.Wave > Profile->BestWave || (State.Wave == Profile->BestWave && State.Kills > Profile->BestKills))
 	{
 		Profile->BestWave = State.Wave;
 		Profile->BestKills = State.Kills;
 		Profile->BestArena = ArenaId;
 	}
-	Profile->bArenaCleared = true;
+	Profile->bArenaCleared |= State.Outcome == EWS2RunOutcome::Victory;
 	UGameplayStatics::SaveGameToSlot(Profile, TEXT("WS2Profile"), 0);
 	UE_LOG(LogWS2, Display, TEXT("PROFILE saved: bestWave=%d bestKills=%d runs=%d"),
 		Profile->BestWave, Profile->BestKills, Profile->Runs);
@@ -1587,6 +2030,10 @@ void AWS2GameMode::CommitProfile()
 
 void AWS2GameMode::OnWaveStarted(int32 Wave, float Duration)
 {
+	if (Wave == 2 && ShopIntermissionProofOpenedAt >= 0.0)
+	{
+		++ShopIntermissionProofWaveTwoStarts;
+	}
 	State.Wave = Wave;
 	State.WaveDuration = Duration;
 	State.WaveTimeLeft = Duration;
@@ -1604,6 +2051,20 @@ void AWS2GameMode::AddToast(const FString& Text, float Seconds)
 	State.ToastTime = FMath::Max(0.4f, Seconds);
 }
 
+void AWS2GameMode::WriteVictoryReport()
+{
+	if (State.Outcome != EWS2RunOutcome::Victory || bVictoryReportWritten)
+	{
+		return;
+	}
+	bVictoryReportWritten = true;
+	UE_LOG(LogWS2, Display, TEXT("SLICE RUN END: waves=%d kills=%d fires=%d hits=%d peak=%d avg=%.1ffps min=%.1ffps"),
+		State.Wave, State.Kills, Crowd ? Crowd->GetProjectileFires() : 0,
+		Crowd ? Crowd->GetProjectileHits() : 0, State.PeakEnemies, State.AvgFps, State.MinFps);
+	WriteSliceResult();
+	WriteArenaResult();
+}
+
 void AWS2GameMode::WriteSliceResult()
 {
 	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2"));
@@ -1611,7 +2072,7 @@ void AWS2GameMode::WriteSliceResult()
 
 	const FString Json = FString::Printf(
 		TEXT("{\n  \"arena\": \"%s\",\n  \"wavesCompleted\": %d,\n  \"sliceComplete\": %s,\n  \"kills\": %d,\n  \"projectilesFired\": %d,\n  \"projectileHits\": %d,\n  \"peakEnemies\": %d,\n  \"avgFps\": %.2f,\n  \"minFps\": %.2f,\n  \"overlapPairs\": %d,\n  \"worstOverlap\": %.2f,\n  \"camera\": { \"dollyBands\": %d, \"bossFrames\": %d, \"shakes\": %d, \"punches\": %d, \"hitStops\": %d },\n  \"shopPicks\": \"%s\",\n  \"rerolls\": %d,\n  \"itemsApplied\": %d,\n  \"weaponTiersFired\": %d,\n  \"shopPool\": { \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d },\n  \"cpu\": \"%s\",\n  \"gpu\": \"%s\"\n}\n"),
-		*EscapeJson(ArenaId), State.Wave, bSliceDone ? TEXT("true") : TEXT("false"), State.Kills,
+		*EscapeJson(ArenaId), State.Wave, State.Outcome == EWS2RunOutcome::Victory ? TEXT("true") : TEXT("false"), State.Kills,
 		Crowd ? Crowd->GetProjectileFires() : 0, Crowd ? Crowd->GetProjectileHits() : 0,
 		State.PeakEnemies, State.AvgFps, State.MinFps,
 		Crowd ? Crowd->GetOverlapPairs() : 0, Crowd ? Crowd->GetWorstOverlap() : 0.f,
@@ -1930,7 +2391,7 @@ void AWS2GameMode::WriteArenaResult()
 	const FString Json = FString::Printf(
 		TEXT("{\n  \"arena\": \"%s\",\n  \"arenaName\": \"%s\",\n  \"kit\": \"%s\",\n  \"mods\": \"%s\",\n  \"complete\": %s,\n  \"waves\": %d,\n  \"maxWaves\": %d,\n  \"kills\": %d,\n  \"killsTotal\": %d,\n  \"spawnsTotal\": %d,\n  \"spawnTypes\": %d,\n  \"killTypes\": %d,\n  \"enemySpawns\": [\n%s  ],\n  \"enemyKills\": {\n%s  },\n  \"bosses\": [\n%s  ],\n  \"bossCount\": %d,\n  \"bossPhaseEntries\": %d,\n  \"weaponTiersFired\": %d,\n  \"itemsApplied\": %d,\n  \"rerolls\": %d,\n  \"shopPicks\": \"%s\",\n  \"overlapPairs\": %d,\n  \"worstOverlap\": %.2f,\n  		\"peakEnemies\": %d,\n  \"avgFps\": %.2f,\n  \"minFps\": %.2f,\n  \"p99Fps\": %.2f,\n  \"worstWindowFps\": %.2f,\n  \"startupMaxFrameMs\": %.2f,\n  \"sustainedMaxFrameMs\": %.2f,\n  \"frameBudgetPass\": %s,\n  \"frameStats\": %s,\n  \"levelUps\": %s,\n  \"shopPool\": %s,\n  \"screenshot\": \"%s\",\n  \"cpu\": \"%s\",\n  \"gpu\": \"%s\"\n}\n"),
 		*EscapeJson(ArenaId), *EscapeJson(State.ArenaName), Arena ? *EscapeJson(Arena->GetKitName()) : TEXT("-"),
-		*EscapeJson(ArenaMods), bSliceDone ? TEXT("true") : TEXT("false"), State.Wave,
+		*EscapeJson(ArenaMods), State.Outcome == EWS2RunOutcome::Victory ? TEXT("true") : TEXT("false"), State.Wave,
 		Director ? Director->GetMaxWave() : 0, State.Kills, KillTotal, SpawnTotal, SpawnTypes, KillTypes,
 		*SpawnRows, *KillRows, *BossRows, BossCount, PhasesReached, WeaponTiersFired, ItemsApplied,
 		RerollCount, *EscapeJson(ShopPicks), Crowd ? Crowd->GetOverlapPairs() : 0,
@@ -1948,16 +2409,64 @@ void AWS2GameMode::WriteArenaResult()
 		WS2::FDatabase::Get().Elements.Num());
 }
 
-void AWS2GameMode::RequestShake(const FVector2D& At, float Amount, float Duration)
+void AWS2GameMode::QueueCameraImpact(const FVector2D& ArenaPosition, EWS2CameraImpactKind Kind)
 {
-	if (Camera)
+	PendingCameraImpact.Offer(Kind, ArenaPosition);
+}
+
+void AWS2GameMode::FlushCameraImpact(double Now)
+{
+	const FWS2PendingCameraImpact Candidate = PendingCameraImpact;
+	PendingCameraImpact = {};
+	if (!Arena || !NetState || !bRunStarted || bShopOpen || Candidate.Kind == EWS2CameraImpactKind::None ||
+		(HasFinishedRun() && Candidate.Kind != EWS2CameraImpactKind::BossDown) ||
+		(Now - LastCameraImpactAt < 0.12 && Candidate.Kind <= LastCameraImpactKind))
 	{
-		Camera->AddShake(At, Amount, Duration);
+		return;
 	}
+
+	LastCameraImpactAt = Now;
+	LastCameraImpactKind = Candidate.Kind;
+	const FVector2D WorldOrigin = Arena->ArenaToWorld(Candidate.ArenaPosition);
+	FWS2CameraImpact Packet;
+	Packet.WorldOrigin = FVector(FMath::RoundToDouble(WorldOrigin.X * 10.0) * 0.1,
+		FMath::RoundToDouble(WorldOrigin.Y * 10.0) * 0.1, 0.0);
+	Packet.Kind = Candidate.Kind;
+	Packet.Sequence = ++CameraImpactSequence;
+	Packet.RunSerial = RunSerial;
+	Packet.ServerTime = NetState->GetServerWorldTimeSeconds();
+	if (WS2CameraImpact::TraceEnabled())
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT SEND id=%d kind=%s origin=(%.1f,%.1f) dilation=%.2f"),
+			Packet.Sequence, WS2CameraImpact::Profile(Packet.Kind).Name, Packet.WorldOrigin.X,
+			Packet.WorldOrigin.Y, UGameplayStatics::GetGlobalTimeDilation(this)));
+	}
+	NetState->MulticastCameraImpact(Packet);
 }
 
 void AWS2GameMode::RequestHitStop(float Seconds)
 {
-	UGameplayStatics::SetGlobalTimeDilation(this, 0.15f);
-	HitStopLeft = FMath::Max(HitStopLeft, Seconds);
+	if (GetNetMode() != NM_Standalone || !bRunStarted || bShopOpen || HasFinishedRun() || Seconds <= 0.f)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Seconds <= 0.02f && (HitStopUntil > Now || Now < NextLightHitStopAt))
+	{
+		return;
+	}
+	NextLightHitStopAt = Now + 0.14;
+	if (HitStopUntil == 0.0)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 0.15f);
+		HitStopStartedAt = Now;
+		++HitStopCount;
+		UE_LOG(LogWS2, Display, TEXT("CAMERA hit-stop %.2fs (total %d)"), Seconds, HitStopCount);
+		if (WS2CameraImpact::TraceEnabled())
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("HIT STOP START requested=%.4f dilation=%.2f"),
+				Seconds, UGameplayStatics::GetGlobalTimeDilation(this)));
+		}
+	}
+	HitStopUntil = FMath::Max(HitStopUntil, Now + Seconds);
 }

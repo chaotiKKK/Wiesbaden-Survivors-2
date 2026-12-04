@@ -1,0 +1,214 @@
+#include "WS2SaveGame.h"
+
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Crc.h"
+#include "WS2Arena.h"
+#include "WS2Data.h"
+#include "WS2GameMode.h"
+#include "WS2PackageTrace.h"
+#include "WS2PlayerPawn.h"
+#include "WS2WaveDirector.h"
+
+namespace
+{
+	const TCHAR* const CheckpointSlots[] = { TEXT("WS2SoloRun"), TEXT("WS2SoloRunBackup") };
+
+	UWS2SoloCheckpoint* ReadCheckpoint(const TCHAR* Slot)
+	{
+		if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+		{
+			UWS2SoloCheckpoint* Save = Cast<UWS2SoloCheckpoint>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+			if (Save && Save->IsValidForCurrentData())
+			{
+				return Save;
+			}
+		}
+		return nullptr;
+	}
+
+	UWS2SoloCheckpoint* ReadNewestCheckpoint(int32& OutIndex)
+	{
+		OutIndex = INDEX_NONE;
+		UWS2SoloCheckpoint* Newest = nullptr;
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(CheckpointSlots); ++Index)
+		{
+			UWS2SoloCheckpoint* Candidate = ReadCheckpoint(CheckpointSlots[Index]);
+			if (Candidate && (!Newest || Candidate->Generation > Newest->Generation))
+			{
+				Newest = Candidate;
+				OutIndex = Index;
+			}
+		}
+		return Newest;
+	}
+
+	bool FiniteNonnegative(float Value)
+	{
+		return FMath::IsFinite(Value) && Value >= 0.f && Value <= 86400.f;
+	}
+
+	void TraceCheckpoint(const TCHAR* Action, const UWS2SoloCheckpoint& Save, const FWS2SoloPawnCheckpoint& Pawn)
+	{
+		FString Loadout;
+		for (const FWS2SoloWeaponCheckpoint& Slot : Pawn.Weapons)
+		{
+			Loadout += FString::Printf(TEXT("%s:%d|"), *Slot.Id, Slot.Tier);
+		}
+		TArray<FString> StatIds;
+		Pawn.Stats.GetKeys(StatIds);
+		StatIds.Sort();
+		FString Stats;
+		for (const FString& Id : StatIds)
+		{
+			Stats += FString::Printf(TEXT("%s=%.5f|"), *Id, Pawn.Stats.FindChecked(Id));
+		}
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("SOLO CHECKPOINT %s arena=%s hero=%s next=%d materials=%d kills=%d level=%d xp=%d hp=%.5f stats=%08x weapons=%s"),
+			Action, *Save.ArenaId, *Save.HeroId, Save.NextWave, Save.Materials, Save.Kills, Save.Level, Save.Xp,
+			Pawn.Hp, FCrc::StrCrc32(*Stats), *Loadout));
+	}
+}
+
+bool UWS2SoloCheckpoint::IsValidForCurrentData() const
+{
+	if (Version != CurrentVersion || !RunId.IsValid() || Generation <= 0 || Generation >= MAX_int64
+		|| NextWave < 2 || NextWave > UWS2WaveDirector::FullWaves || Materials < 0 || Kills < 0
+		|| Level < 1 || Level > 100000 || Xp < 0 || Xp >= XpNext || XpNext != (Level == 1 ? 6 : 6 + Level * 4)
+		|| Rerolls < 0 || Rerolls > 1000000 || ShopRevision < 0 || ShopRevision > 1000020 || ItemsApplied < 0
+		|| LevelUpShops < 0 || PeakEnemies < 0 || RosterRng == 0 || PlacementRng == 0)
+	{
+		return false;
+	}
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FArenaDef* Arena = Db.EnsureLoaded() ? Db.FindArena(ArenaId) : nullptr;
+	if (!Arena || !Db.FindHero(HeroId) || !AWS2PlayerPawn::HasValidSoloCheckpointStats(Pawn)
+		|| Pawn.ArenaPosition.ContainsNaN() || Pawn.AimDirection.ContainsNaN() || Pawn.AimDirection.IsNearlyZero()
+		|| Pawn.ArenaPosition.X < 0.0 || Pawn.ArenaPosition.X > Arena->W
+		|| Pawn.ArenaPosition.Y < 0.0 || Pawn.ArenaPosition.Y > Arena->H
+		|| !FiniteNonnegative(Pawn.AbilityCooldownLeft) || !FiniteNonnegative(Pawn.AbilityCooldownLength)
+		|| Pawn.AbilityCooldownLeft > Pawn.AbilityCooldownLength + 0.01f
+		|| !FiniteNonnegative(Pawn.EvadeCooldownLeft) || Pawn.EvadeCooldownLeft > AWS2PlayerPawn::EvadeCooldown
+		|| Pawn.AbilityLastEmergencyWave < INDEX_NONE || Pawn.AbilityLastEmergencyWave >= NextWave
+		|| Pawn.Weapons.Num() != 6 || Pawn.Weapons[0].Id.IsEmpty())
+	{
+		return false;
+	}
+	TSet<FString> WeaponIds;
+	for (const FWS2SoloWeaponCheckpoint& Slot : Pawn.Weapons)
+	{
+		if (Slot.Rng == 0 || !FiniteNonnegative(Slot.Cooldown))
+		{
+			return false;
+		}
+		if (Slot.Id.IsEmpty())
+		{
+			if (Slot.Tier != 0 || Slot.Cooldown != 0.f)
+			{
+				return false;
+			}
+			continue;
+		}
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Slot.Id);
+		if (!Def || !Def->Tiers.IsValidIndex(Slot.Tier) || WeaponIds.Contains(Slot.Id))
+		{
+			return false;
+		}
+		WeaponIds.Add(Slot.Id);
+	}
+	return true;
+}
+
+UWS2SoloCheckpoint* AWS2GameMode::LoadValidSoloCheckpoint()
+{
+	int32 SlotIndex = INDEX_NONE;
+	return ReadNewestCheckpoint(SlotIndex);
+}
+
+void AWS2GameMode::SaveSoloCheckpoint()
+{
+	if (!CanUseSoloCheckpoint() || HasFinishedRun() || !SoloRunId.IsValid() || PlayerPawns.Num() != 1
+		|| !IsValid(PlayerPawn) || PlayerPawn->bDown || !Director || Director->IsWaveActive()
+		|| Director->GetWave() >= Director->GetMaxWave())
+	{
+		return;
+	}
+
+	int32 CurrentSlot = INDEX_NONE;
+	const UWS2SoloCheckpoint* Previous = ReadNewestCheckpoint(CurrentSlot);
+	UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
+	Save->Version = UWS2SoloCheckpoint::CurrentVersion;
+	Save->Generation = Previous ? Previous->Generation + 1 : 1;
+	Save->RunId = SoloRunId;
+	Save->ArenaId = ArenaId;
+	Save->HeroId = PlayerPawn->HeroId;
+	Save->NextWave = Director->GetWave() + 1;
+	Save->Materials = State.Materials;
+	Save->Kills = State.Kills;
+	Save->Level = State.Level;
+	Save->Xp = State.Xp;
+	Save->XpNext = State.XpNext;
+	Save->Rerolls = RerollCount;
+	Save->ShopRevision = State.ShopRevision;
+	Save->ItemsApplied = ItemsApplied;
+	Save->LevelUpShops = LevelUpShops;
+	Save->PeakEnemies = State.PeakEnemies;
+	Save->ShopPicks = ShopPicks;
+	Save->RosterRng = Director->GetRosterRandomState();
+	Save->PlacementRng = Director->GetPlacementRandomState();
+	PlayerPawn->CaptureSoloCheckpoint(Save->Pawn);
+
+	// Retain the previous generation until the new file is committed.
+	const TCHAR* Target = CheckpointSlots[CurrentSlot == 0 ? 1 : 0];
+	if (Save->IsValidForCurrentData() && UGameplayStatics::SaveGameToSlot(Save, Target, 0))
+	{
+		TraceCheckpoint(TEXT("saved"), *Save, Save->Pawn);
+	}
+	else
+	{
+		AddToast(TEXT("Spielstand konnte nicht gespeichert werden"));
+		WS2PackageTrace::Write(TEXT("SOLO CHECKPOINT save failed"));
+	}
+}
+
+void AWS2GameMode::RestoreSoloCheckpoint(const UWS2SoloCheckpoint& Save)
+{
+	SoloRunId = Save.RunId;
+	State.Wave = Save.NextWave - 1;
+	State.Materials = Save.Materials;
+	State.Kills = Save.Kills;
+	State.Level = Save.Level;
+	State.Xp = Save.Xp;
+	State.XpNext = Save.XpNext;
+	State.ShopRevision = Save.ShopRevision;
+	State.PeakEnemies = Save.PeakEnemies;
+	RerollCount = Save.Rerolls;
+	ItemsApplied = Save.ItemsApplied;
+	LevelUpCount = Save.Level - 1;
+	LevelUpShops = Save.LevelUpShops;
+	ShopPicks = Save.ShopPicks;
+	PlayerPawn->RestoreSoloCheckpoint(Save.Pawn, *Arena);
+
+	FWS2SoloPawnCheckpoint RuntimePawn;
+	PlayerPawn->CaptureSoloCheckpoint(RuntimePawn);
+	TraceCheckpoint(TEXT("restored"), Save, RuntimePawn);
+}
+
+void AWS2GameMode::ClearOwnedSoloCheckpoint()
+{
+	if (!CanUseSoloCheckpoint() || !SoloRunId.IsValid())
+	{
+		return;
+	}
+	int32 LatestIndex = INDEX_NONE;
+	const UWS2SoloCheckpoint* Latest = ReadNewestCheckpoint(LatestIndex);
+	if (!Latest || Latest->RunId != SoloRunId)
+	{
+		return;
+	}
+	const TCHAR* Backup = CheckpointSlots[1 - LatestIndex];
+	if (UGameplayStatics::DoesSaveGameExist(Backup, 0) && !UGameplayStatics::DeleteGameInSlot(Backup, 0))
+	{
+		return;
+	}
+	UGameplayStatics::DeleteGameInSlot(CheckpointSlots[LatestIndex], 0);
+}

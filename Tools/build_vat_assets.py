@@ -123,12 +123,13 @@ def vector_param(material, name, color, x, y):
     return node
 
 
-def build_material():
-    if unreal.EditorAssetLibrary.does_asset_exist(MATERIAL_PATH):
-        material = unreal.EditorAssetLibrary.load_asset(MATERIAL_PATH)
+def build_material(material_path=MATERIAL_PATH, *, instance_palette=False, save=True):
+    if unreal.EditorAssetLibrary.does_asset_exist(material_path):
+        material = unreal.EditorAssetLibrary.load_asset(material_path)
     else:
+        folder, name = material_path.rsplit("/", 1)
         material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-            "M_WS2VAT", "/Game/Art", unreal.Material, unreal.MaterialFactoryNew())
+            name, folder, unreal.Material, unreal.MaterialFactoryNew())
 
     # Wipe a previous graph so re-runs stay idempotent.
     unreal.MaterialEditingLibrary.delete_all_material_expressions(material)
@@ -202,12 +203,23 @@ def build_material():
     link(centred, "", doubled, "A")
     link(constant(material, 2.0, 720, 340), "", doubled, "B")
 
-    extent = vector_param(material, "VATExtent", unreal.LinearColor(1.0, 1.0, 1.0, 1.0), 720, 420)
+    initial_extent = 0.0 if instance_palette else 1.0
+    extent = vector_param(material, "VATExtent",
+                          unreal.LinearColor(initial_extent, initial_extent, initial_extent, 1.0), 720, 420)
     offset = expression(material, unreal.MaterialExpressionMultiply, 900, 180)
     link(doubled, "", offset, "A")
     link(extent, "", offset, "B")
+    output_offset = offset
+    if instance_palette:
+        # The packed displacement is in the same space as the mesh vertices.
+        # Instance-to-world applies the animated body's yaw and scale once.
+        output_offset = expression(material, unreal.MaterialExpressionTransform, 1070, 180)
+        output_offset.set_editor_property("transform_source_type",
+            unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE)
+        output_offset.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        link(offset, "", output_offset, "")
     if not unreal.MaterialEditingLibrary.connect_material_property(
-            offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
+            output_offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
         report["failed"].append("world position offset")
 
     # Fake top light: unlit shading would otherwise render the archetypes flat.
@@ -226,6 +238,12 @@ def build_material():
     link(constant(material, 0.45, 1440, 560), "", shade, "B")
 
     color = vector_param(material, "Color", unreal.LinearColor(0.8, 0.8, 0.8, 1.0), 1440, 640)
+    if instance_palette:
+        vertex_color = expression(material, unreal.MaterialExpressionVertexColor, 1440, 780)
+        palette = expression(material, unreal.MaterialExpressionMultiply, 1620, 700)
+        link(vertex_color, "", palette, "A")
+        link(color, "", palette, "B")
+        color = palette
     emissive = expression(material, unreal.MaterialExpressionMultiply, 1620, 500)
     link(color, "", emissive, "A")
     link(shade, "", emissive, "B")
@@ -236,9 +254,11 @@ def build_material():
     material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     material.set_editor_property("used_with_instanced_static_meshes", True)
     unreal.MaterialEditingLibrary.recompile_material(material)
-    unreal.EditorAssetLibrary.save_loaded_asset(material)
-    report["material"] = MATERIAL_PATH
-    log(f"material built: {MATERIAL_PATH}")
+    if save:
+        unreal.EditorAssetLibrary.save_loaded_asset(material)
+    report["material"] = material_path
+    log(f"material built: {material_path}")
+    return material
 
 
 def load_mesh(package_path):
@@ -416,4 +436,5 @@ def main():
         f"warnings={len(report['warnings'])} failed={len(report['failed'])} -> {output}")
 
 
-main()
+if __name__ == "__main__":
+    main()

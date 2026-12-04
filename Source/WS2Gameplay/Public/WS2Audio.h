@@ -4,7 +4,7 @@
 
 class UWorld;
 
-/** Tiny synthesized SFX layer: no imported audio assets, no extra runtime dependency. */
+/** Locally mixed procedural SFX. */
 namespace WS2Audio
 {
 	enum class ESfx : uint8
@@ -18,9 +18,46 @@ namespace WS2Audio
 		Boss = 6,
 		Down = 7,
 		Shop = 8,
-		Win = 9
+		Win = 9,
+		Ability = 10,
+		AbilityImpact = 11,
+		BossWarning = 12,
+		Defeat = 13,
+		Revive = 14,
+		HitBlocked = 15,
+		HitCritical = 16,
+		WeaponPistol,
+		WeaponSmg,
+		WeaponShotgun,
+		WeaponChaingun,
+		WeaponSniper,
+		WeaponRail,
+		WeaponWater,
+		WeaponNunchaku,
+		WeaponTesla,
+		WeaponNotes,
+		WeaponWrench,
+		WeaponSonic,
+		WeaponDirective,
+		WeaponHammer,
+		BossDownStone,
+		BossDownMetal,
+		CoverRicochet,
+		CoverSplash
 	};
+
+	constexpr bool IsBossDefeatCue(ESfx Sfx)
+	{
+		return Sfx == ESfx::BossDownStone || Sfx == ESfx::BossDownMetal;
+	}
+
+	constexpr bool IsCoverImpactCue(ESfx Sfx)
+	{
+		return Sfx == ESfx::CoverRicochet || Sfx == ESfx::CoverSplash;
+	}
 
 	/** Plays locally; dedicated servers stay silent. Repeated events are throttled. */
 	WS2GAMEPLAY_API void Play(UWorld* World, ESfx Sfx, const FVector& Location = FVector::ZeroVector, float Volume = 1.f, const AActor* Source = nullptr);
+	void PrimeCue(UWorld* World, ESfx Sfx);
+	void Reset(UWorld* World);
 }

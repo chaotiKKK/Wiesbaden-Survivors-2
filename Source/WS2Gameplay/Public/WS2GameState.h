@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
+#include "WS2CameraImpactTypes.h"
 #include "WS2RunState.h"
 #include "WS2GameState.generated.h"
 
@@ -10,6 +11,8 @@ USTRUCT()
 struct FWS2CoopPlayer
 {
 	GENERATED_BODY()
+
+	static constexpr int32 ShopWeaponMaskCapacity = 8;
 
 	UPROPERTY()
 	int32 Slot = 0;
@@ -46,6 +49,16 @@ struct FWS2CoopPlayer
 
 	UPROPERTY()
 	bool bDown = false;
+
+	UPROPERTY()
+	double ReviveAt = 0.0;
+
+	// Indexed by the shared shop's offer order and valid for this revision.
+	UPROPERTY()
+	int32 ShopOfferRevision = INDEX_NONE;
+
+	UPROPERTY()
+	uint8 ShopBlockedWeaponMask = 0;
 };
 
 /**
@@ -67,6 +80,8 @@ public:
 	void BuildHudState(int32 InSlot, FWS2RunState& OutState) const;
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastSfx(uint8 Sfx, FVector Location);
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastCameraImpact(const FWS2CameraImpact& Impact);
 
 	int32 NumPlayers() const { return Players.Num(); }
 
@@ -74,10 +89,19 @@ public:
 	bool bRunStarted = false;
 
 	UPROPERTY(Replicated)
+	EWS2RunOutcome Outcome = EWS2RunOutcome::InProgress;
+
+	UPROPERTY(Replicated)
+	int32 RunSerial = 0;
+
+	UPROPERTY(Replicated)
 	int32 Wave = 1;
 
 	UPROPERTY(Replicated)
 	float WaveTimeLeft = 0.f;
+
+	UPROPERTY(Replicated)
+	double NextWaveStartsAt = 0.0;
 
 	UPROPERTY(Replicated)
 	float WaveDuration = 20.f;
@@ -122,6 +146,9 @@ public:
 	FVector2D BossWorldPos = FVector2D::ZeroVector;
 
 	UPROPERTY(Replicated)
+	TArray<FWS2BossWarning> BossWarnings;
+
+	UPROPERTY(Replicated)
 	FString ArenaName = TEXT("KURPARK");
 
 	UPROPERTY(Replicated)
@@ -149,7 +176,7 @@ public:
 	bool bLevelUp = false;
 
 	UPROPERTY(Replicated)
-	TArray<FString> ShopOffers;
+	TArray<FWS2ShopOffer> ShopOffers;
 
 	UPROPERTY(Replicated)
 	TArray<FWS2CoopPlayer> Players;

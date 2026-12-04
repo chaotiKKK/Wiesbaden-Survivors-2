@@ -41,7 +41,6 @@ struct FWS2Rng
 struct FWS2SpatialGrid
 {
 	float CellSize = 96.f;
-	TMap<int64, TArray<int32>> Cells;
 
 	static int64 MakeKey(int32 X, int32 Y)
 	{
@@ -50,11 +49,26 @@ struct FWS2SpatialGrid
 
 	int32 Coord(float Value) const { return FMath::FloorToInt(Value / CellSize); }
 
-	void Reset() { Cells.Reset(); }
+	void Reset()
+	{
+		Cells.Reset();
+		ActiveBuckets = 0;
+	}
 
 	void Insert(int32 Index, const FVector2D& Position)
 	{
-		Cells.FindOrAdd(MakeKey(Coord(Position.X), Coord(Position.Y))).Add(Index);
+		const int64 Key = MakeKey(Coord(Position.X), Coord(Position.Y));
+		int32& BucketIndex = Cells.FindOrAdd(Key, INDEX_NONE);
+		if (BucketIndex == INDEX_NONE)
+		{
+			BucketIndex = ActiveBuckets++;
+			if (BucketIndex == Buckets.Num())
+			{
+				Buckets.AddDefaulted();
+			}
+			Buckets[BucketIndex].Reset();
+		}
+		Buckets[BucketIndex].Add(Index);
 	}
 
 	void Query(const FVector2D& Position, float Radius, TArray<int32>& Out) const
@@ -68,11 +82,17 @@ struct FWS2SpatialGrid
 		{
 			for (int32 Y = Y0; Y <= Y1; ++Y)
 			{
-				if (const TArray<int32>* Bucket = Cells.Find(MakeKey(X, Y)))
+				if (const int32* BucketIndex = Cells.Find(MakeKey(X, Y)))
 				{
-					Out.Append(*Bucket);
+					Out.Append(Buckets[*BucketIndex]);
 				}
 			}
 		}
 	}
+
+private:
+	// Repeated rebuilds clear the lookup and reuse the per-cell allocations.
+	TMap<int64, int32> Cells;
+	TArray<TArray<int32>> Buckets;
+	int32 ActiveBuckets = 0;
 };

@@ -1,16 +1,25 @@
 #include "WS2WaveDirector.h"
 
+#include "Misc/Crc.h"
 #include "WS2Arena.h"
 #include "WS2Crowd.h"
 #include "WS2Data.h"
 #include "WS2GameMode.h"
+#include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
+#include "WS2SaveGame.h"
+#include "WS2WaveCadence.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Wave, Log, All);
 
 namespace
 {
 	constexpr int32 MaxAliveEnemies = 320;
+	constexpr uint64 RosterSeed = 1984ull;
+	constexpr uint64 PlacementSeed = 0xBAE5461ull;
+	constexpr float FirstArrival = 0.35f;
+	constexpr float MinArrivalSeparation = 0.08f;
+	constexpr float UnsafePlacementRetry = 0.18f;
 }
 
 UWS2WaveDirector::UWS2WaveDirector()
@@ -18,8 +27,16 @@ UWS2WaveDirector::UWS2WaveDirector()
 	PrimaryComponentTick.bCanEverTick = true;
 }
 
+void UWS2WaveDirector::StopRun(bool bCompleted)
+{
+	bActive = false;
+	bSliceComplete = bCompleted;
+	WaveTimer = 0.f;
+	Queue.Reset();
+}
+
 void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float InProofBossHp, bool bInShortRun,
-	bool bInSpawnBoss)
+	bool bInSpawnBoss, const UWS2SoloCheckpoint* Resume)
 {
 	GameMode = Cast<AWS2GameMode>(GetOwner());
 	bAllTypes = bInAllTypes;
@@ -27,7 +44,11 @@ void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float I
 	bSpawnBoss = bInSpawnBoss;
 	BossHpScale = FMath::Clamp(InBossHpScale, 0.0005f, 1.f);
 	ProofBossHp = FMath::Max(0.f, InProofBossHp);
-	Rng = FWS2Rng(1984ull);
+	Rng = FWS2Rng(RosterSeed);
+	PlacementRng = FWS2Rng(PlacementSeed);
+	int32 TraceRequest = 0;
+	bTraceCadence = FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencetrace="), TraceRequest) && TraceRequest > 0;
+	bCadenceFixtureStarted = false;
 
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const FString ArenaId = GameMode && GameMode->GetArena() ? GameMode->GetArena()->GetDef().Id : FString(TEXT("kurpark"));
@@ -53,6 +74,14 @@ void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float I
 		bAllTypes ? TEXT(", roster proof") : TEXT(""),
 		bSpawnBoss ? TEXT("") : TEXT(", bosses off"));
 
+	if (Resume)
+	{
+		Rng.State = Resume->RosterRng;
+		PlacementRng.State = Resume->PlacementRng;
+		Wave = Resume->NextWave - 1;
+		StopRun(false);
+		return;
+	}
 	StartWave(1);
 
 	if (bAllTypes && GameMode)
@@ -111,10 +140,32 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	}
 	WaveDuration = FMath::Clamp(20.f + Wave, 20.f, 40.f) * PaceScale;
 	WaveTimer = WaveDuration;
-	SpawnTimer = 0.35f;
+	SpawnTimer = FirstArrival;
+	NextSpawnDue = FirstArrival;
+	static const bool bLegacyCadenceRequested = []
+	{
+		FString Requested;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadence="), Requested) &&
+			Requested.Equals(TEXT("legacy"), ESearchCase::IgnoreCase);
+	}();
+	bUseCadence = GameMode && !GameMode->UsesAutomatedPacing() && !bLegacyCadenceRequested &&
+		!bBossWave && PaceScale >= 1.f;
 	bActive = true;
 	Queue.Reset();
 	BuildSpawnQueue();
+	WaveQueueSize = Queue.Num();
+
+	if (bTraceCadence)
+	{
+		FString OrderedRoster;
+		for (const int32 Index : Queue)
+		{
+			OrderedRoster += WS2::FDatabase::Get().EnemyByIndex(Index).Id + TEXT("|");
+		}
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WAVE CADENCE START mode=%s wave=%d duration=%.3f queued=%d rosterHash=%08x"),
+			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, WaveDuration, WaveQueueSize, FCrc::StrCrc32(*OrderedRoster)));
+	}
 
 	if (GameMode)
 	{
@@ -149,17 +200,30 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 
 	const FVector2D Center = Arena->GetCenter();
 	const FVector2D PlayerPos = Player ? Player->GetArenaPos() : Center;
-	FVector2D Pos = Center;
-	if (FVector2D::Distance(Center, PlayerPos) < 420.f)
+	FBossEntry Entry;
+	const bool bOpenEntry = Arena->GetDef().Id == TEXT("innenstadt") && Boss.Id == TEXT("kurhaus")
+		&& TryChooseInnenstadtBossEntry(*Arena, *Crowd, Boss.Radius, Entry);
+	FVector2D Pos = bOpenEntry ? Entry.Position : Center;
+	if (!bOpenEntry)
 	{
-		Pos = Center + FVector2D(0.f, -420.f);
+		if (FVector2D::Distance(Center, PlayerPos) < 420.f)
+		{
+			Pos = Center + FVector2D(0.f, -420.f);
+		}
+		Arena->ResolveCircle(Pos, Boss.Radius);
 	}
-	Arena->ResolveCircle(Pos, Boss.Radius);
 	if (GameMode) GameMode->SetFrameTag(TEXT("boss-spawn"));
 	const float UseScale = ProofBossHp > 0.f ? ProofBossHp / FMath::Max(1.f, Boss.Hp) : BossHpScale;
-	Crowd->SpawnBoss(Boss, Pos, UseScale);
-	bBossSpawned = true;
-	bBossAlive = true;
+	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry) != INDEX_NONE;
+	bBossAlive = bBossSpawned;
+	if (bOpenEntry && bBossSpawned)
+	{
+		const FVector2D Origin = Arena->ArenaToWorld(Pos);
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("BOSS ENTRY arena=%s boss=%s wave=%d origin=(%.2f,%.2f) radius=%.1f alley=%.1f clearance=24 distance=%.1f visible=%d farthest=%.1f standing=%d grid=%d"),
+			*Arena->GetDef().Id, *Boss.Id, Wave, Origin.X, Origin.Y, Boss.Radius, Entry.Approach, Entry.Distance,
+			Entry.bVisible, Entry.FarthestDistance, Entry.StandingPlayers, Entry.GridStep));
+	}
 	UE_LOG(LogWS2Wave, Display, TEXT("BOSS WAVE %d: %s enters at (%.0f,%.0f) hpScale=%.3f"),
 		Wave, *Boss.Name, Pos.X, Pos.Y, BossHpScale);
 }
@@ -232,12 +296,23 @@ void UWS2WaveDirector::SpawnPerfHorde(int32 Count)
 	}
 
 	const TCHAR* Ids[] = { TEXT("runner"), TEXT("swarm"), TEXT("walker"), TEXT("tank") };
+	FString PerfArchetype;
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FEnemyDef* SelectedDef = nullptr;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2perfarchetype="), PerfArchetype))
+	{
+		SelectedDef = Db.FindEnemy(PerfArchetype);
+		if (!SelectedDef)
+		{
+			UE_LOG(LogWS2Wave, Warning, TEXT("Unknown performance horde archetype: %s"), *PerfArchetype);
+		}
+	}
 	const float Ring = FMath::Min(Arena->GetExtent().X, Arena->GetExtent().Y) * 0.42f;
 	const float GoldenAngle = PI * (3.f - FMath::Sqrt(5.f));
 	const FVector2D Center = Arena->GetCenter();
 	for (int32 i = 0; i < Count; ++i)
 	{
-		const WS2::FEnemyDef* Def = WS2::FDatabase::Get().FindEnemy(Ids[i % 4]);
+		const WS2::FEnemyDef* Def = SelectedDef ? SelectedDef : Db.FindEnemy(Ids[i % UE_ARRAY_COUNT(Ids)]);
 		if (!Def)
 		{
 			continue;
@@ -249,6 +324,10 @@ void UWS2WaveDirector::SpawnPerfHorde(int32 Count)
 	}
 
 	UE_LOG(LogWS2Wave, Display, TEXT("Perf horde spawned: %d enemies alive"), Crowd->GetAliveCount());
+	if (SelectedDef)
+	{
+		UE_LOG(LogWS2Wave, Display, TEXT("Perf horde archetype: %s"), *PerfArchetype);
+	}
 }
 
 void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -270,6 +349,10 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 
 	WaveTimer -= DeltaTime;
 	SpawnTimer -= DeltaTime;
+	if (StartCadenceFixture(*Arena, *Crowd))
+	{
+		return;
+	}
 
 	if (bBossWave && bBossSpawned)
 	{
@@ -278,23 +361,21 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		if (!bAlive)
 		{
 			bActive = false;
-			Crowd->ClearAll();
+			TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("boss"));
+			Crowd->ClearAll(/*bKeepBossDefeat=*/true);
 			Queue.Reset();
 			bBossWave = false;
-			GameMode->OnWaveCleared();
+			GameMode->OnWaveCleared(true);
 			UE_LOG(LogWS2Wave, Display, TEXT("Boss wave %d cleared: boss down"), Wave);
 			return;
 		}
-		// No timer end while the boss lives: the phase table is the encounter.
-		if (WaveTimer > 0.f)
-		{
-			// keep spawning trash pressure during the boss fight
-		}
+		// The active boss encounter runs until the boss dies.
 	}
 	else if (WaveTimer <= 0.f)
 	{
-		// Brotato pacing: the wave ends on the clock, leftovers despawn.
+		// Timed waves close at the horn and remove remaining enemies.
 		bActive = false;
+		TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("timer"));
 		Crowd->ClearAll();
 		Queue.Reset();
 		if (GameMode)
@@ -305,27 +386,146 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		return;
 	}
 
-	if (Queue.Num() > 0 && SpawnTimer <= 0.f && Crowd->GetAliveCount() < MaxAliveEnemies)
+	SpawnWhenReady(*Arena, *Crowd, *Player);
+}
+
+bool UWS2WaveDirector::StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd)
+{
+	static const int32 TargetWave = []
 	{
-		const int32 DefIndex = Queue[0];
-		Queue.RemoveAt(0, 1, EAllowShrinking::No);
+		int32 RequestedWave = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadenceproof="), RequestedWave);
+		return RequestedWave;
+	}();
+	static const bool bCoopFixture = []
+	{
+		int32 Requested = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), Requested) && Requested > 0;
+	}();
+	if (bCadenceFixtureStarted || TargetWave <= 1 || TargetWave > MaxWaves || Wave != 1 ||
+		WaveDuration - GetWaveTimeLeft() < 1.2f)
+	{
+		return false;
+	}
+	if (bCoopFixture)
+	{
+		const TArray<AWS2PlayerPawn*>& Players = GameMode->GetPlayerPawns();
+		if (Players.Num() != 2 || !IsValid(Players[0]) || !IsValid(Players[1]))
+		{
+			return false;
+		}
+		const bool bDefeatPair = FParse::Param(FCommandLine::Get(), TEXT("ws2bossdefeatpair"));
+		const FVector2D Offsets[] = {
+			bDefeatPair ? FVector2D(-170.f, -245.f) : FVector2D(-530.f, -285.f),
+			bDefeatPair ? FVector2D(160.f, 240.f) : FVector2D(575.f, 310.f)
+		};
+		for (int32 Index = 0; Index < Players.Num(); ++Index)
+		{
+			AWS2PlayerPawn* Pawn = Players[Index];
+			FVector2D Position = Arena.GetCenter() + Offsets[Index];
+			Arena.ResolveCircle(Position, Pawn->GetRadius());
+			const FVector2D WorldPosition = Arena.ArenaToWorld(Position);
+			Pawn->SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f), false, nullptr, ETeleportType::TeleportPhysics);
+			Pawn->bInvulnerable = true;
+		}
+		if (bTraceCadence)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("WAVE CADENCE COOP wave=%d players=2 separation=%.3f"),
+				TargetWave, FVector2D::Distance(Players[0]->GetArenaPos(), Players[1]->GetArenaPos())));
+		}
+	}
+	bCadenceFixtureStarted = true;
+	Crowd.ClearAll();
+	// Both A/B variants start these isolated waves with the same seeded roster.
+	Rng = FWS2Rng(RosterSeed);
+	PlacementRng = FWS2Rng(PlacementSeed);
+	StartWave(TargetWave);
+	return true;
+}
 
-		const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(DefIndex);
-		const FVector2D PlayerPos = Player->GetArenaPos();
+void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2PlayerPawn& PrimaryPlayer)
+{
+	const float Elapsed = WaveDuration - GetWaveTimeLeft();
+	if (Queue.IsEmpty() || SpawnTimer > 0.f || Crowd.GetAliveCount() >= MaxAliveEnemies ||
+		(bUseCadence && Elapsed < NextSpawnDue))
+	{
+		return;
+	}
 
-		FVector2D SpawnPos = Arena->GetCenter();
+	const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Queue[0]);
+	FVector2D SpawnPos = Arena.GetCenter();
+	float Nearest = 0.f;
+	int32 Standing = 0;
+	if (bUseCadence)
+	{
+		if (!TryChooseSpawnPosition(Arena, Def.Radius, SpawnPos, Nearest, Standing))
+		{
+			SpawnTimer = UnsafePlacementRetry;
+			if (bTraceCadence)
+			{
+				WS2PackageTrace::Write(FString::Printf(TEXT("WAVE CADENCE DEFER wave=%d t=%.3f id=%s standing=%d"),
+					Wave, Elapsed, *Def.Id, Standing));
+			}
+			return;
+		}
+	}
+	else
+	{
+		const FVector2D PlayerPos = PrimaryPlayer.GetArenaPos();
+
 		for (int32 Try = 0; Try < 12; ++Try)
 		{
-			const FVector2D Candidate = Arena->GetRandomOpenPoint(Rng, Def.Radius);
-			if (FVector2D::Distance(Candidate, PlayerPos) > 620.f)
+			SpawnPos = Arena.GetRandomOpenPoint(Rng, Def.Radius);
+			if (FVector2D::Distance(SpawnPos, PlayerPos) > 620.f)
 			{
-				SpawnPos = Candidate;
 				break;
 			}
-			SpawnPos = Candidate;
 		}
+		if (bTraceCadence)
+		{
+			Nearest = TNumericLimits<float>::Max();
+			for (const AWS2PlayerPawn* Pawn : GameMode->GetPlayerPawns())
+			{
+				if (IsValid(Pawn) && !Pawn->bDown)
+				{
+					++Standing;
+					Nearest = FMath::Min(Nearest, static_cast<float>(FVector2D::Distance(SpawnPos, Pawn->GetArenaPos())));
+				}
+			}
+			if (Standing == 0)
+			{
+				Nearest = 0.f;
+			}
+		}
+	}
+	const int32 SpawnIndex = Crowd.SpawnEnemy(Def, SpawnPos, false, bUseCadence);
+	if (SpawnIndex == INDEX_NONE)
+	{
+		SpawnTimer = UnsafePlacementRetry;
+		return;
+	}
+	Queue.RemoveAt(0, 1, EAllowShrinking::No);
+	const int32 Spawned = WaveQueueSize - Queue.Num();
+	SpawnTimer = bUseCadence ? MinArrivalSeparation : FMath::Max(MinArrivalSeparation, 0.5f - Wave * 0.03f);
+	if (bUseCadence && !Queue.IsEmpty())
+	{
+		NextSpawnDue = WS2::WaveCadence::ScheduledSpawnTime(Spawned, WaveQueueSize, WaveDuration, Wave);
+	}
+	if (bTraceCadence)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WAVE CADENCE SPAWN mode=%s wave=%d t=%.3f index=%d id=%s alive=%d nearest=%.3f standing=%d"),
+			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, Elapsed, Spawned, *Def.Id, Crowd.GetAliveCount(), Nearest, Standing));
+	}
+}
 
-		Crowd->SpawnEnemy(Def, SpawnPos);
-		SpawnTimer = FMath::Max(0.08f, 0.5f - Wave * 0.03f);
+void UWS2WaveDirector::TraceCadenceEnd(int32 Alive, const TCHAR* Reason) const
+{
+	if (bTraceCadence)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WAVE CADENCE END mode=%s wave=%d elapsed=%.3f spawned=%d queued=%d alive=%d reason=%s"),
+			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, WaveDuration - GetWaveTimeLeft(),
+			WaveQueueSize - Queue.Num(), Queue.Num(), Alive, Reason));
 	}
 }

@@ -6,8 +6,12 @@
 #include "WS2PlayerController.generated.h"
 
 class SWidget;
+class SWS2Hud;
 class AWS2ArenaCamera;
+class AWS2GameState;
 class AWS2PlayerPawn;
+class UTouchInterface;
+struct FWS2AbilityScreenPath;
 
 UCLASS()
 class WS2GAMEPLAY_API AWS2PlayerController : public APlayerController
@@ -20,12 +24,16 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	void ShowHud(const TSharedPtr<FWS2RunState>& InState);
 	void ShowMenu();
 	void HideMenu();
 	void TogglePause();
 	void RequestFire();
+	void RequestAbility();
+	void RequestEvade();
+	int32 RecordMaterialPickup(int32 Amount);
 
 	virtual void SetupInputComponent() override;
 
@@ -34,6 +42,7 @@ public:
 	void PickShopTwo() { PickShop(1); }
 	void PickShopThree() { PickShop(2); }
 	void RerollShop();
+	void SkipShop();
 
 	UFUNCTION(Exec)
 	void WS2Perf(int32 Value);
@@ -51,25 +60,52 @@ public:
 	void WS2Start();
 
 protected:
+	virtual void CreateTouchInterface() override;
+
 	UFUNCTION(Server, Reliable)
 	void ServerStartRun();
 
 	UFUNCTION(Server, Reliable)
-	void ServerPickShop(int32 Index);
+	void ServerPickShop(int32 Index, int32 ExpectedRevision);
 
 	UFUNCTION(Server, Reliable)
-	void ServerRerollShop();
+	void ServerRerollShop(int32 ExpectedRevision);
 
-	UFUNCTION(Server, Reliable)
-	void ServerSetHero(const FString& HeroId);
 
 private:
+	UFUNCTION()
+	void OnRep_MaterialPickupTotal();
+
 	void RefreshHudState();
+	void PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus);
+	void ShowStudioIntro();
+	void ShowTitleMenu();
+	void ShowOptionsMenu();
+	void LoadSoloCheckpoint();
+	void UpdateHudOverlayInput();
+	void UpdateMobileTouchControls(const AWS2GameState* NetState);
+	void ReleaseMobileTouchControls();
+	bool HasRunOutcome() const;
+	void RestartFinishedRun();
+	void LeaveFinishedRun();
+	void ReturnToTitle();
+	void EscapeOrPause();
+	void CancelShopOrLeaveRun();
+	FText GetMaterialPickupText() const;
+	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;
+	void GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths) const;
+	bool AppendLocalDamageCuePaths(const AWS2GameState& NetState, TArray<FWS2AbilityScreenPath>& Paths) const;
+	void CaptureLocalDamageCue(const AWS2GameState* NetState);
+	void CaptureLocalAbilityCue(const AWS2GameState* NetState);
+	void UpdateBossWarningProof(const AWS2GameState* NetState);
+	void CaptureLocalPlayerMarker(const AWS2GameState* NetState);
+	void CaptureLevelUpShop();
+	bool RefreshHiddenCaptureHud();
 	void EnsureLocalView();
 	void ShowClientLighting();
 	void ShowPause();
 	void HidePause();
-	void StartSolo(const FString& HeroId, const FString& ArenaId);
+	void StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume = false);
 	void HostLan(const FString& HeroId, const FString& ArenaId);
 	void JoinLan(const FString& Address, const FString& HeroId);
 	void StartLanDiscovery(bool bAutoJoin);
@@ -78,12 +114,67 @@ private:
 	void BeginLanReconnect(int32 Wave, int32 Players);
 	void UpdateNetVerify(float DeltaSeconds);
 	void UpdatePauseVerify();
+	void UpdateNetStatProof();
+	void UpdateNetAbilityProof(const AWS2GameState* NetState);
+	void UpdateShopIntermissionNetProof(const AWS2GameState* NetState);
+	void UpdateRunOutcomeProof(const AWS2GameState* NetState);
 	void SendVerifyKey(const FKey& Key, bool bPressed);
 
 	TSharedPtr<SWidget> MenuWidget;
-	TSharedPtr<SWidget> HudWidget;
+	TSharedPtr<SWS2Hud> HudWidget;
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
+	TSharedPtr<SWidget> MobileActionWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTouchInterface> MobileTouchInterface;
+
+	TOptional<bool> MobileTouchActive;
+
+	// A cumulative receipt retains every collected unit when replication coalesces several pickups.
+	UPROPERTY(ReplicatedUsing = OnRep_MaterialPickupTotal)
+	int32 MaterialPickupTotal = 0;
+
+	int32 LastMaterialPickupTotal = 0;
+	int32 MaterialPickupBatch = 0;
+	FText MaterialPickupText;
+	double MaterialPickupUntil = 0.0;
+
+	bool bHudOverlayHasInput = false;
+	bool bLeavingFinishedRun = false;
+	bool bRunOutcomeProof = false;
+	int32 LastTracedRunSerial = 0;
+	EWS2RunOutcome LastTracedRunOutcome = EWS2RunOutcome::InProgress;
+	bool bLastTracedRevivePending = false;
+	FString RunOutcomeScreenshotName;
+	double ShopNetProofOpenedAt = -1.0;
+	double ShopNetProofDeadline = 0.0;
+	int32 ShopNetProofRevision = 0;
+	int32 ShopNetProofMaterials = 0;
+	int32 ShopNetProofCost = 0;
+	uint8 ShopNetProofStage = 0;
+	bool bShopProofRequested = false;
+	FString ShopProofScreenshotName;
+	bool bNetStatProof = false;
+	int32 NetStatProofRevision = 0;
+	float NetStatProofMaxHp = 0.f;
+	bool bNetAbilityProof = false;
+	bool bNetAbilityProofInputSent = false;
+	FString NetAbilityProofHero;
+	FString AbilityScreenshotName;
+	FString DamageScreenshotName;
+	mutable TWeakObjectPtr<AWS2PlayerPawn> LastDamageViewPawn;
+	mutable uint16 LastDamageViewSequence = 0;
+	FString BossWarningScreenshotName;
+	FName BossWarningShotPattern;
+	TSet<int32> SeenBossWarningSerials;
+	double BossWarningVisibleSince = 0.0;
+	int32 VisibleBossWarningSerial = 0;
+	bool bBossWarningTrace = false;
+
+	FString LocatorScreenshotName;
+	int32 LocatorMinEnemies = 0;
+	double LocatorReadySince = 0.0;
 
 	TWeakObjectPtr<AWS2ArenaCamera> LocalCamera;
 	FVector2D LastArenaExtent = FVector2D::ZeroVector;
@@ -91,13 +182,16 @@ private:
 	bool bMenuVisible = false;
 	bool bClientLightsSpawned = false;
 	bool bLoggedRunState = false;
+	bool bLoggedCadenceWaveView = false;
 	bool bPausedByMe = false;
+	bool bConfirmReturnToTitle = false;
 	bool bNetVerify = false;
 	bool bNetVerifyStarted = false;
 	float NetVerifyElapsed = 0.f;
 	bool bNetVerifyKeyDown = false;
 	bool bNetVerifyKeyUp = false;
 	bool bNetVerifyFired = false;
+	bool bNetVerifyEvade = false;
 	bool bNetVerifyQuit = false;
 	bool bNetVerifyOtherMoved = false;
 	bool bNetVerifyHostSeen = false;
@@ -124,5 +218,4 @@ private:
 	FVector PauseVerifyLocation = FVector::ZeroVector;
 	float PauseVerifyWorldTime = 0.f;
 	float PauseVerifyWaveTime = 0.f;
-	FString PendingHero;
 };

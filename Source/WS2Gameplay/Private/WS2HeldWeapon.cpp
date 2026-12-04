@@ -1,0 +1,259 @@
+#include "WS2PlayerPawn.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerController.h"
+#include "UnrealClient.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "WS2HeroHandPose.h"
+#include "WS2PackageTrace.h"
+#include "WS2WeaponComponent.h"
+#include "WS2WeaponVisualProfile.h"
+
+namespace
+{
+	bool TraceWeaponPresentation()
+	{
+		static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
+		return bTrace;
+	}
+
+	bool UseAnimatedGrip()
+	{
+		static const bool bOldMount = FParse::Param(FCommandLine::Get(), TEXT("ws2legacygripmount"));
+		return !bOldMount;
+	}
+
+	FTransform HeldWeaponPose(const UStaticMeshComponent* Body, const FVector2D& Facing,
+		const WS2WeaponVisual::FAttackPose& Pose, const TOptional<FVector>& Hand)
+	{
+		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+		const FRotator Rotation(Pose.Pitch, Yaw + Pose.Yaw, Pose.Roll);
+		if (Hand.IsSet() && UseAnimatedGrip())
+		{
+			return FTransform(Rotation, Hand.GetValue());
+		}
+
+		const double Top = Body && Body->GetStaticMesh()
+			? Body->GetRelativeLocation().Z + Body->GetStaticMesh()->GetBounds().BoxExtent.Z * Body->GetRelativeScale3D().Z
+			: 68.0;
+		const FVector2D Right(-Facing.Y, Facing.X);
+		const FVector2D At = Facing * (12.0 - Pose.Back) + Right * (16.0 + Pose.Side);
+		return FTransform(Rotation,
+			FVector(At.X, At.Y, FMath::Clamp(Top * 0.58, 32.0, 86.0) + Pose.Lift));
+	}
+}
+
+FString AWS2PlayerPawn::GetPresentedWeaponId() const
+{
+	if (!WeaponFireView.WeaponId.IsNone())
+	{
+		return WeaponFireView.WeaponId.ToString();
+	}
+	return Weapon ? Weapon->GetWeaponId() : FString();
+}
+
+FVector2D AWS2PlayerPawn::ResolveWeaponFacing(const FString& Id, float Phase)
+{
+	if (WeaponFacingSequence != WeaponFireView.Sequence)
+	{
+		WeaponFacingSequence = WeaponFireView.Sequence;
+		WeaponRecoveryTurn.Reset();
+	}
+	return WS2WeaponVisual::RecoveryFacing(Id, WeaponFireView.Direction, AimDir, Phase, WeaponRecoveryTurn);
+}
+
+void AWS2PlayerPawn::PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	WeaponFireView.WeaponId = FName(*Id);
+	WeaponFireView.Direction = Direction.IsNearlyZero() ? AimDir : Direction;
+	WeaponFireView.FiredAt = HeroAbilityNow();
+	++WeaponFireView.Sequence;
+	ForceNetUpdate();
+	MulticastPlaySfx(static_cast<uint8>(WS2WeaponVisual::SoundFor(Id, Style)), GetActorLocation());
+}
+
+FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style)
+{
+	const FVector2D Facing = Direction.IsNearlyZero() ? FVector2D(1.0, 0.0) : Direction.GetSafeNormal();
+	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, false, 0.f);
+	TOptional<FVector> Hand;
+	if (bHeroHandPose && UseAnimatedGrip())
+	{
+		const int32 Frame = HeroLocomotionFrame(MovingPoseLeft > 0.f);
+		// FireAt computes effects before publishing the new attack sequence, so use its contact pose.
+		Hand = MakeHeroVisualPose(Facing, Motion).TransformPosition(WS2HeroHandPose::LocalHand(Frame, HeroVat->Extent));
+	}
+	const FTransform Pose = HeldWeaponPose(Body, Facing, Motion, Hand);
+	HeldWeapon->SetRelativeTransform(Pose);
+	const FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
+	const FVector World = HeldWeapon->GetComponentTransform().TransformPosition(Local);
+	if (TraceWeaponPresentation())
+	{
+		const FName Key(*Id);
+		if (!TracedWeaponEmitters.Contains(Key))
+		{
+			TracedWeaponEmitters.Add(Key);
+			const FVector Expected = GetActorTransform().TransformPosition(Pose.TransformPosition(Local));
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WEAPON EMITTER role=authority pawn=%s id=%s local=(%.2f,%.2f,%.2f) origin=(%.2f,%.2f,%.2f) error=%.3f"),
+				*GetName(), *Id, Local.X, Local.Y, Local.Z, World.X, World.Y, World.Z, FVector::Distance(World, Expected)));
+		}
+	}
+	return World;
+}
+
+void AWS2PlayerPawn::UpdateWeaponPresentation()
+{
+	const FString Id = GetPresentedWeaponId();
+	const FName Key(*Id);
+	const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Id);
+	const FString& Kind = Def ? Def->Kind : FString();
+	const FString Element = Def && !Def->Tiers.IsEmpty() ? Def->Tiers[0].Element : FString();
+	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Id, Kind, Element);
+	if (Key != LoadedWeaponLook)
+	{
+		LoadedWeaponLook = Key;
+		const FString ModelId = WS2WeaponVisual::ModelId(Id, Style);
+		const FString Asset = FString::Printf(TEXT("SM_WS2Starter_%s"), *ModelId);
+		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr,
+			*FString::Printf(TEXT("/Game/Art/Weapons/Starter/%s.%s"), *Asset, *Asset));
+		HeldWeapon->SetStaticMesh(Mesh);
+		if (!HasAuthority() && Def)
+		{
+			WS2Audio::PrimeCue(GetWorld(), WS2WeaponVisual::SoundFor(Id, Style));
+		}
+		if (TraceWeaponPresentation())
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON MODEL role=%s pawn=%s id=%s family=%s asset=%s"),
+				HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(), *Id,
+				WS2WeaponVisual::Profile(Style).Family, *GetPathNameSafe(Mesh)));
+		}
+	}
+	const bool bHideHeldWeapon = bDown || HeldWeapon->GetStaticMesh() == nullptr;
+	HeldWeapon->SetHiddenInGame(bHideHeldWeapon);
+
+	const float Age = HeroAbilityNow() - WeaponFireView.FiredAt;
+	const bool bSwing = Kind == TEXT("melee");
+	const float Duration = WS2WeaponVisual::AttackDuration(Id, Style, bSwing);
+	const bool bRecent = WeaponFireView.FiredAt >= 0.f && WeaponFireView.FiredAt != InterruptedFireAt && Age >= -0.07f &&
+		Age < Duration;
+	if (bHideHeldWeapon)
+	{
+		return;
+	}
+
+	const float Phase = bRecent ? FMath::Clamp(Age / Duration, 0.f, 1.f) : 1.f;
+	const FVector2D Facing = ResolveWeaponFacing(Id, Phase);
+	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
+	TOptional<FVector> Hand;
+	if (bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
+	{
+		Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
+	}
+	HeldWeapon->SetRelativeTransform(HeldWeaponPose(Body, Facing, Motion, Hand));
+
+	static const bool bTraceMotion = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponmotiontrace"));
+	if (bTraceMotion && WeaponFireView.FiredAt >= 0.f && WeaponFireView.Sequence <= 6
+		&& Age >= -0.07f && Age <= Duration + 0.035f)
+	{
+		const FVector Position = HeldWeapon->GetRelativeLocation();
+		const FRotator Rotation = HeldWeapon->GetRelativeRotation();
+		const FVector2D Horizontal(Position.X, Position.Y);
+		const FVector2D Right(-Facing.Y, Facing.X);
+		const bool bHandMounted = Hand.IsSet() && UseAnimatedGrip();
+		const FVector VisualShift = Body->GetRelativeLocation() - BodyCarryLocation;
+		const FVector2D MeasuredShift(VisualShift.X, VisualShift.Y);
+		const double Back = bHandMounted ? -FVector2D::DotProduct(MeasuredShift, Facing)
+			: 12.0 - FVector2D::DotProduct(Horizontal, Facing);
+		const double Side = bHandMounted ? FVector2D::DotProduct(MeasuredShift, Right)
+			: FVector2D::DotProduct(Horizontal, Right) - 16.0;
+		const double FacingYaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+		const FVector Emitter = HeldWeapon->GetComponentTransform().TransformPosition(WS2WeaponVisual::EmitterLocal(Id, Style));
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WEAPON MOTION role=%s pawn=%s id=%s seq=%d age=%.5f phase=%.5f duration=%.3f ")
+			TEXT("back=%.3f side=%.3f height=%.3f pitch=%.3f yaw=%.3f roll=%.3f bodyPitch=%.3f bodyRoll=%.3f ")
+			TEXT("facing=%.3f emitter=(%.3f,%.3f,%.3f)"),
+			HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(), *Id, WeaponFireView.Sequence, Age, Phase, Duration,
+			Back, Side,
+			Position.Z, Rotation.Pitch, FMath::FindDeltaAngleDegrees(FacingYaw, Rotation.Yaw), Rotation.Roll,
+			Body->GetRelativeRotation().Pitch, Body->GetRelativeRotation().Roll, FacingYaw, Emitter.X, Emitter.Y, Emitter.Z));
+	}
+
+	static const bool bTraceGrip = FParse::Param(FCommandLine::Get(), TEXT("ws2griptrace"));
+	if (bTraceGrip && Hand.IsSet() && WeaponFireView.Sequence <= 6 && WeaponFireView.FiredAt >= 0.f
+		&& Age >= -0.07f && Age <= Duration + 0.05f)
+	{
+		const FVector HandWorld = GetActorTransform().TransformPosition(Hand.GetValue());
+		const FVector GripWorld = HeldWeapon->GetComponentLocation();
+		const APlayerController* View = GetWorld()->GetFirstPlayerController();
+		FVector2D HandScreen = FVector2D::ZeroVector;
+		FVector2D GripScreen = FVector2D::ZeroVector;
+		const bool bProjected = View && View->ProjectWorldLocationToScreen(HandWorld, HandScreen)
+			&& View->ProjectWorldLocationToScreen(GripWorld, GripScreen);
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("HERO GRIP role=%s pawn=%s id=%s seq=%d age=%.5f bound=%d clip=%s frame=%d texRow=%d ")
+			TEXT("facing=(%.3f,%.3f) hand=(%.3f,%.3f,%.3f) grip=(%.3f,%.3f,%.3f) gap=%.4f ")
+			TEXT("onScreen=%d wristPx=(%.2f,%.2f) gripPx=(%.2f,%.2f)"),
+			HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(), *Id, WeaponFireView.Sequence, Age,
+			UseAnimatedGrip() ? 1 : 0, *HeroClip, HeroPinnedFrame, WS2HeroHandPose::TextureRow(HeroPinnedFrame),
+			Facing.X, Facing.Y, HandWorld.X, HandWorld.Y, HandWorld.Z, GripWorld.X, GripWorld.Y, GripWorld.Z,
+			FVector::Dist(HandWorld, GripWorld), bProjected ? 1 : 0, HandScreen.X, HandScreen.Y, GripScreen.X, GripScreen.Y));
+	}
+
+	static const FString ShotBase = []()
+	{
+		FString Value;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2weaponmotionshots="), Value);
+		return Value;
+	}();
+	if (!ShotBase.IsEmpty() && IsLocallyControlled() && WeaponFireView.Sequence == 1 && Age >= 0.f
+		&& Age <= Duration + 0.05f && !FScreenshotRequest::IsScreenshotRequested())
+	{
+		static uint8 Captured = 0;
+		if (!bRecent && (Captured == 0 || Age < Duration))
+		{
+			return;
+		}
+		const uint8 Stage = (Captured == 0 && bRecent) || Phase < 0.20f ? 0 : Phase < 0.68f ? 1 : Phase < 1.f ? 2 : 3;
+		const uint8 StageBit = 1 << Stage;
+		if (const APlayerController* ViewController = Cast<APlayerController>(GetController()); ViewController && !(Captured & StageBit))
+		{
+			const FBoxSphereBounds Bounds = HeldWeapon->GetStaticMesh()->GetBounds();
+			const FVector Tip = bSwing ? Bounds.Origin + FVector(Bounds.BoxExtent.X, 0.0, 0.0)
+				: WS2WeaponVisual::EmitterLocal(Id, Style);
+			FVector2D HeroScreen;
+			FVector2D GripScreen;
+			FVector2D TipScreen;
+			if (ViewController->ProjectWorldLocationToScreen(Body->GetComponentLocation(), HeroScreen)
+				&& ViewController->ProjectWorldLocationToScreen(HeldWeapon->GetComponentLocation(), GripScreen)
+				&& ViewController->ProjectWorldLocationToScreen(HeldWeapon->GetComponentTransform().TransformPosition(Tip), TipScreen))
+			{
+				Captured |= StageBit;
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("WEAPON MOTION SHOT role=%s pawn=%s id=%s seq=%d stage=%u age=%.5f phase=%.5f ")
+					TEXT("hero=(%.2f,%.2f) grip=(%.2f,%.2f) tip=(%.2f,%.2f)"),
+					HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(), *Id, WeaponFireView.Sequence,
+					Stage, Age, Phase, HeroScreen.X, HeroScreen.Y, GripScreen.X, GripScreen.Y, TipScreen.X, TipScreen.Y));
+				if (bTraceGrip && Hand.IsSet())
+				{
+					FVector2D HandScreen;
+					if (ViewController->ProjectWorldLocationToScreen(
+						GetActorTransform().TransformPosition(Hand.GetValue()), HandScreen))
+					{
+						WS2PackageTrace::Write(FString::Printf(
+							TEXT("HERO GRIP SHOT id=%s stage=%u frame=%d hand=(%.3f,%.3f) grip=(%.3f,%.3f)"),
+							*Id, Stage, HeroPinnedFrame, HandScreen.X, HandScreen.Y, GripScreen.X, GripScreen.Y));
+					}
+				}
+				FScreenshotRequest::RequestScreenshot(
+					FString::Printf(TEXT("%s_%s_%d.png"), *ShotBase, *Id, Stage), false, false);
+			}
+		}
+	}
+}

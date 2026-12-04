@@ -5,6 +5,11 @@
 #include "GameFramework/Actor.h"
 #include "HAL/PlatformTime.h"
 #include "CoreGlobals.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "WS2AudioMix.h"
+#include "WS2AudioPalette.h"
+#include "WS2BossDefeatAudio.h"
 #include "WS2PackageTrace.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -13,7 +18,19 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Audio, Log, All);
 
 namespace
 {
-	constexpr int32 SampleRate = 22050;
+	constexpr int32 SampleRate = WS2Audio::Palette::SampleRate;
+
+	bool UsesLegacyMix()
+	{
+		static const bool bLegacy = []
+		{
+			FString Mode;
+			return (FParse::Value(FCommandLine::Get(), TEXT("ws2audiomix="), Mode) &&
+				Mode.Equals(TEXT("legacy"), ESearchCase::IgnoreCase)) ||
+				FParse::Param(FCommandLine::Get(), TEXT("ws2legacymix"));
+		}();
+		return bLegacy;
+	}
 
 	struct FVoice
 	{
@@ -40,12 +57,28 @@ namespace
 		case WS2Audio::ESfx::Down:     return { 220.f, 55.f, 0.55f, 0.12f, 0.38f, false, false };
 		case WS2Audio::ESfx::Shop:     return { 660.f, 990.f, 0.22f, 0.02f, 0.30f, false, false };
 		case WS2Audio::ESfx::Win:      return { 523.f, 1046.f, 0.70f, 0.02f, 0.45f, false, true };
+		case WS2Audio::ESfx::Ability:  return { 172.f, 690.f, 0.27f, 0.08f, 0.40f, false, true };
+		case WS2Audio::ESfx::AbilityImpact: return { 116.f, 49.f, 0.29f, 0.25f, 0.45f, false, false };
+		case WS2Audio::ESfx::BossWarning: return { 112.f, 366.f, 0.34f, 0.14f, 0.48f, true, false };
+		case WS2Audio::ESfx::Defeat: return { 166.f, 47.f, 0.92f, 0.09f, 0.48f, false, false };
+		case WS2Audio::ESfx::Revive: return { 294.f, 586.f, 0.33f, 0.025f, 0.38f, false, false };
 		default:                       return {};
 		}
 	}
 
 	void GeneratePcm(WS2Audio::ESfx Sfx, TArray<int16>& OutPcm)
 	{
+		if (WS2Audio::IsBossDefeatCue(Sfx))
+		{
+			WS2BossDefeatAudio::Build(OutPcm, SampleRate, Sfx == WS2Audio::ESfx::BossDownMetal);
+			return;
+		}
+		if (WS2Audio::IsCoverImpactCue(Sfx))
+		{
+			WS2Audio::Palette::Generate(Sfx, 0, OutPcm);
+			return;
+		}
+
 		const FVoice Voice = VoiceFor(Sfx);
 		const int32 Samples = FMath::Max(1, FMath::RoundToInt(Voice.Duration * SampleRate));
 		OutPcm.SetNumUninitialized(Samples);
@@ -90,16 +123,56 @@ namespace
 		case WS2Audio::ESfx::Down: return TEXT("down");
 		case WS2Audio::ESfx::Shop: return TEXT("shop");
 		case WS2Audio::ESfx::Win: return TEXT("win");
+		case WS2Audio::ESfx::Ability: return TEXT("ability");
+		case WS2Audio::ESfx::AbilityImpact: return TEXT("ability_impact");
+		case WS2Audio::ESfx::BossWarning: return TEXT("boss_warning");
+		case WS2Audio::ESfx::Defeat: return TEXT("defeat");
+		case WS2Audio::ESfx::Revive: return TEXT("revive");
+		case WS2Audio::ESfx::HitBlocked: return TEXT("hit_blocked");
+		case WS2Audio::ESfx::HitCritical: return TEXT("hit_critical");
+		case WS2Audio::ESfx::WeaponPistol: return TEXT("weapon_pistol");
+		case WS2Audio::ESfx::WeaponSmg: return TEXT("weapon_smg");
+		case WS2Audio::ESfx::WeaponShotgun: return TEXT("weapon_shotgun");
+		case WS2Audio::ESfx::WeaponChaingun: return TEXT("weapon_chaingun");
+		case WS2Audio::ESfx::WeaponSniper: return TEXT("weapon_sniper");
+		case WS2Audio::ESfx::WeaponRail: return TEXT("weapon_rail");
+		case WS2Audio::ESfx::WeaponWater: return TEXT("weapon_water");
+		case WS2Audio::ESfx::WeaponNunchaku: return TEXT("weapon_nunchaku");
+		case WS2Audio::ESfx::WeaponTesla: return TEXT("weapon_tesla");
+		case WS2Audio::ESfx::WeaponNotes: return TEXT("weapon_notes");
+		case WS2Audio::ESfx::WeaponWrench: return TEXT("weapon_wrench");
+		case WS2Audio::ESfx::WeaponSonic: return TEXT("weapon_sonic");
+		case WS2Audio::ESfx::WeaponDirective: return TEXT("weapon_directive");
+		case WS2Audio::ESfx::WeaponHammer: return TEXT("weapon_hammer");
+		case WS2Audio::ESfx::BossDownStone: return TEXT("boss_down_stone");
+		case WS2Audio::ESfx::BossDownMetal: return TEXT("boss_down_metal");
+		case WS2Audio::ESfx::CoverRicochet: return TEXT("cover_ricochet");
+		case WS2Audio::ESfx::CoverSplash: return TEXT("cover_splash");
 		default: return TEXT("unknown");
 		}
 	}
 }
 
-void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volume, const AActor* Source)
+bool WS2Audio::Detail::HasPlaybackDevice(const UWorld& World)
 {
-	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	return GEngine && GEngine->UseSound() && World.GetAudioDeviceRaw();
+}
+
+const TCHAR* WS2Audio::Detail::CueName(ESfx Sfx)
+{
+	return SfxName(Sfx);
+}
+
+static void PlayLegacy(UWorld* World, WS2Audio::ESfx Sfx, const FVector& Location, float Volume, const AActor* Source)
+{
+	using WS2Audio::ESfx;
+	if (WS2Audio::Detail::IsWeaponCue(Sfx))
 	{
-		return;
+		Sfx = ESfx::Shot;
+	}
+	else if (Sfx == ESfx::HitBlocked || Sfx == ESfx::HitCritical)
+	{
+		Sfx = ESfx::Hit;
 	}
 
 	const double Now = FPlatformTime::Seconds();
@@ -115,6 +188,13 @@ void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volu
 	}
 	LastPlayed.Add(Key, Now);
 
+	const float SafeVolume = FMath::Clamp(Volume, 0.f, 1.f);
+	if (!WS2Audio::Detail::HasPlaybackDevice(*World))
+	{
+		WS2Audio::Detail::TraceTrigger(*World, Sfx, Location, SafeVolume, Source);
+		return;
+	}
+
 	TArray<int16> Pcm;
 	GeneratePcm(Sfx, Pcm);
 	if (Pcm.Num() == 0)
@@ -125,7 +205,7 @@ void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volu
 	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>();
 	Wave->SetSampleRate(SampleRate);
 	Wave->NumChannels = 1;
-	Wave->Duration = VoiceFor(Sfx).Duration;
+	Wave->Duration = static_cast<float>(Pcm.Num()) / SampleRate;
 	Wave->SoundGroup = SOUNDGROUP_Default;
 	Wave->bLooping = false;
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16));
@@ -138,7 +218,6 @@ void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volu
 		WS2PackageTrace::Write(FString::Printf(TEXT("procedural SFX ready: type=%d samples=%d"), Key, Pcm.Num()));
 	}
 
-	const float SafeVolume = FMath::Clamp(Volume, 0.f, 1.f);
 	if (Location.IsNearlyZero())
 	{
 		UGameplayStatics::PlaySound2D(World, Wave, SafeVolume);
@@ -148,7 +227,22 @@ void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volu
 		UGameplayStatics::PlaySoundAtLocation(World, Wave, Location, SafeVolume);
 	}
 
-	FAudioDevice* AudioDevice = GEngine ? GEngine->GetMainAudioDeviceRaw() : nullptr;
+	WS2Audio::Detail::TraceTrigger(*World, Sfx, Location, SafeVolume, Source);
+}
+
+void WS2Audio::Detail::TraceTrigger(UWorld& World, ESfx Sfx, const FVector& Location, float Volume, const AActor* Source)
+{
+	static const bool bHasTrace = []
+	{
+		FString Trace;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2trace="), Trace) && !Trace.IsEmpty();
+	}();
+	if (!bHasTrace)
+	{
+		return;
+	}
+
+	FAudioDevice* AudioDevice = World.GetAudioDeviceRaw();
 	const bool bSoundEnabled = GEngine && GEngine->UseSound();
 	const int32 ActiveSources = AudioDevice ? AudioDevice->GetNumActiveSources() : 0;
 	const double AudioTime = AudioDevice ? AudioDevice->GetAudioTime() : 0.0;
@@ -161,8 +255,50 @@ void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volu
 	const bool bChannelOpen = bSoundEnabled && AudioDevice && (AudioTime > 0.0 || ActiveSources > 0);
 	const FString SourceName = Source ? Source->GetName() : TEXT("world");
 	WS2PackageTrace::Write(FString::Printf(
-		TEXT("AUDIO TRIGGER sfx=%s type=%d frame=%llu source=%s loc=%.1f,%.1f,%.1f volume=%.2f channelOpen=%d audioDevice=1 soundEnabled=%d outputDevices=%d audioTime=%.3f activeSources=%d muted=%d"),
-		SfxName(Sfx), static_cast<int32>(Key), static_cast<uint64>(GFrameCounter), *SourceName,
-		Location.X, Location.Y, Location.Z, SafeVolume, bChannelOpen ? 1 : 0,
-		bSoundEnabled ? 1 : 0, OutputDevices.Num(), AudioTime, ActiveSources, bDeviceMuted ? 1 : 0));
+		TEXT("AUDIO TRIGGER sfx=%s type=%d frame=%llu source=%s loc=%.1f,%.1f,%.1f volume=%.2f channelOpen=%d audioDevice=%d soundEnabled=%d outputDevices=%d audioTime=%.3f activeSources=%d muted=%d time=%.6f"),
+		SfxName(Sfx), static_cast<int32>(Sfx), static_cast<uint64>(GFrameCounter), *SourceName,
+		Location.X, Location.Y, Location.Z, Volume, bChannelOpen ? 1 : 0, AudioDevice ? 1 : 0,
+		bSoundEnabled ? 1 : 0, OutputDevices.Num(), AudioTime, ActiveSources, bDeviceMuted ? 1 : 0, FPlatformTime::Seconds()));
+}
+
+void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volume, const AActor* Source)
+{
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (!UsesLegacyMix())
+	{
+		if (UWS2AudioMixSubsystem* Mix = World->GetSubsystem<UWS2AudioMixSubsystem>())
+		{
+			Mix->Play(Sfx, Location, Volume, Source);
+			return;
+		}
+	}
+	PlayLegacy(World, Sfx, Location, Volume, Source);
+}
+
+void WS2Audio::PrimeCue(UWorld* World, ESfx Sfx)
+{
+	if (!World || World->GetNetMode() == NM_DedicatedServer ||
+		(!Detail::IsWeaponCue(Sfx) && !IsBossDefeatCue(Sfx) && !IsCoverImpactCue(Sfx)) ||
+		UsesLegacyMix() || !Detail::HasPlaybackDevice(*World))
+	{
+		return;
+	}
+	if (UWS2AudioMixSubsystem* Mix = World->GetSubsystem<UWS2AudioMixSubsystem>())
+	{
+		Mix->PrimeCue(Sfx);
+	}
+}
+
+void WS2Audio::Reset(UWorld* World)
+{
+	if (World)
+	{
+		if (UWS2AudioMixSubsystem* Mix = World->GetSubsystem<UWS2AudioMixSubsystem>())
+		{
+			Mix->ResetVoices();
+		}
+	}
 }

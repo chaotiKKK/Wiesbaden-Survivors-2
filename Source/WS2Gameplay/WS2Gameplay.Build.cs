@@ -10,5 +10,6 @@ public class WS2Gameplay : ModuleRules
 			"Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "Sockets", "Networking",
 			"WS2Core", "WS2UI"
 		});
+		PrivateDependencyModuleNames.Add("AudioExtensions");
 	}
 }

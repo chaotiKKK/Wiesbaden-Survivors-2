@@ -58,8 +58,14 @@ not need the repository):
 ```powershell
 cd <extracted-release-root>
 powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -CheckOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -CheckOnly -LanIp 192.168.1.100
 ```
+
+Use the local IPv4 of the interface you will use for the test. The packaged
+check reads the active profile and tests the LocalSubnet rules for the exact
+Shipping executable, including its enabled application-specific blocks. The
+packaged rules apply on Private and Domain networks.
+
 
 In the development tree, use `Tools\WS2_LAN_Setup.ps1` instead; it can be run
 from an elevated PowerShell or by double-clicking `Tools\WS2_LAN_Setup.cmd` and
@@ -159,7 +165,15 @@ runner exits 3 instead of hanging. A successful role writes
 
 For the manual discovery path, start the extracted game and choose **LAN
 SUCHEN**.  It broadcasts on UDP 7779, reads the host's advertised address and
-joins it.  To launch the scan with an explicit client interface:
+fills it in the lobby. Press **VERBINDEN** to join. To scan and automatically
+join the first discovered host with an explicit client interface:
+
+```powershell
+cd <extracted-release-root>
+.\Windows\WiesbadenSurvivors2.exe -ws2lanip=192.168.1.50 -ws2discover=1
+```
+
+For a direct connection to a specific host on port 7777:
 
 ```powershell
 cd <extracted-release-root>

@@ -2,8 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "WS2CameraImpactTypes.h"
 #include "WS2Data.h"
 #include "WS2RunState.h"
+#include "WS2FrameProbe.h"
 #include "WS2GameMode.generated.h"
 
 class AWS2Arena;
@@ -14,6 +16,7 @@ class AWS2GameState;
 class UWS2WaveDirector;
 class UWS2WeaponComponent;
 class UWS2SaveGame;
+class UWS2SoloCheckpoint;
 
 UCLASS()
 class WS2GAMEPLAY_API AWS2GameMode : public AGameModeBase
@@ -26,52 +29,49 @@ public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void StartPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId,
+		const FString& Options, const FString& Portal) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	void AddKill(int32 Mat, int32 Xp);
+	void AddKill(int32 Xp);
+	void AddBossKill(const FString& BossId, int32 Material, int32 Xp);
 	void AddMaterials(int32 Amount);
+	void CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount);
 	void OnPlayerDown(AWS2PlayerPawn* DownedPawn);
-	void OnWaveCleared();
+	void OnWaveCleared(bool bBossDefeated = false);
 	void OnWaveStarted(int32 Wave, float Duration);
-	void RequestShake(const FVector2D& At, float Amount, float Duration);
+	void QueueCameraImpact(const FVector2D& ArenaPosition, EWS2CameraImpactKind Kind);
 	void RequestHitStop(float Seconds);
 	void OnSliceComplete();
 	/** Labels the current frame for the frame-time proof (wave, shop, first-use...). */
 	void SetFrameTag(const FString& Tag) { CurrentFrameTag = Tag; }
 	void OpenShop(bool bLevelUp);
-	void PickShop(int32 Index, AWS2PlayerPawn* Buyer = nullptr);
-	void RerollShop();
+	bool PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
+	void RerollShop(int32 ExpectedRevision);
+	void SkipShop(int32 ExpectedRevision);
 	bool IsShopOpen() const { return bShopOpen; }
+	bool IsManualShopIntermission() const { return bShopOpen && !bProofMode; }
+	bool IsManualWaveBreak() const { return !bProofMode && (bShopOpen || NextWaveStartsAt > 0.0); }
 	void AddToast(const FString& Text, float Seconds = 2.4f);
 	bool ShouldSpawnBoss() const { return NoBossRequest <= 0; }
 
 	/** Starts the shared wave/boss run. Clients call the server RPC on their controller. */
 	void StartRun();
+	static UWS2SoloCheckpoint* LoadValidSoloCheckpoint();
+	void RestartFinishedRun();
 	bool IsRunStarted() const { return bRunStarted; }
+	bool HasFinishedRun() const { return State.Outcome != EWS2RunOutcome::InProgress; }
 	bool IsFullRun() const { return !bProofMode || bForceFullRun; }
+	bool IsWeaponAudioProofActive() const { return WeaponAudioProofTakes > 0; }
+	bool UsesAutomatedPacing() const { return bProofMode; }
 	/** Debug-only deterministic co-op acceptance run, enabled with -ws2netverify=1. */
 	static bool IsNetVerifyRequested();
 	bool IsNetVerifyActive() const { return bNetVerify; }
-	void NotifyNetVerifyPickup(AWS2PlayerPawn* Collector, int32 Amount);
-
-	/** Called by the controller when a client selects a hero in the lobby. */
-	void SetPlayerHero(AWS2PlayerPawn* Pawn, const FString& HeroId);
+	void NotifyNetVerifyPickup(AWS2PlayerPawn* Collector, int32 Amount, int32 CollectorTotal);
 
 	const TArray<AWS2PlayerPawn*>& GetPlayerPawns() const { return PlayerPawns; }
 	AWS2PlayerPawn* GetPlayerPawnFor(APlayerController* Controller) const;
-
-	struct FWS2Offer
-	{
-		FString Kind = TEXT("stat");
-		FString Id;
-		FString Label;
-		FString Stat;
-		FString StatsText;
-		float Amount = 0.f;
-		int32 Tier = 0;
-		int32 Cost = 0;
-	};
 
 	/** One shop session with the offers it presented (level-up proof row). */
 	struct FShopEvent
@@ -92,26 +92,41 @@ public:
 	AWS2PlayerPawn* GetPlayerPawn() const { return PlayerPawn; }
 
 private:
+	static constexpr int32 StartingMaterials = 80;
 	void SpawnWorld();
 	void EnsurePlayerForController(APlayerController* Controller);
+	void SpawnPlayerForController(APlayerController* Controller, int32 Slot, const FString& HeroId);
 	FVector SpawnLocationForSlot(int32 Slot) const;
 	FString HeroForSlot(int32 Slot) const;
 	void UpdateState(float DeltaSeconds);
 	void UpdateNetState();
 	void CheckAutomation(float RealTime);
+	void TickWeaponAudioProof(float RealTime);
+	void TickShopIntermissionProof();
+	void TickCampaignProof();
+	void TickRunOutcomeProof();
 	void NetVerifyTick(float RealTime);
 	void SpawnNetVerifyTargets();
 	void LogPerformance(float RealTime);
 	void BuildShopOffers();
+	void RunStatShopProof();
 	void TrackShopOffers();
 	FString DescribeOffersJson() const;
 	FString BuildLevelUpsJson() const;
 	FString BuildShopPoolProofJson() const;
 	void RunWeaponMatrix();
 	void ApplyAllItems();
-	void ReviveAllPlayers();
+	bool HasStandingPlayers() const;
+	void FinishRun(EWS2RunOutcome Outcome);
 	void LoadProfile();
 	void CommitProfile();
+	bool CanUseSoloCheckpoint() const;
+	void SaveSoloCheckpoint();
+	void RestoreSoloCheckpoint(const UWS2SoloCheckpoint& Save);
+	void ClearOwnedSoloCheckpoint();
+	FGuid SoloRunId;
+	UPROPERTY()
+	TObjectPtr<UWS2SoloCheckpoint> PendingSoloCheckpoint;
 
 	UPROPERTY()
 	AWS2Arena* Arena = nullptr;
@@ -136,36 +151,64 @@ private:
 
 	TArray<AWS2PlayerPawn*> PlayerPawns;
 	TMap<APlayerController*, TWeakObjectPtr<AWS2PlayerPawn>> ControllerPawns;
-	TMap<AWS2PlayerPawn*, float> PlayerRespawnTimers;
+	TMap<AWS2PlayerPawn*, double> PlayerRespawnTimers;
 
 	TSharedPtr<FWS2RunState> HudState;
 	FWS2RunState State;
 
-	float RealStartTime = 0.f;
+	// Keep the absolute platform clock in double precision until taking the elapsed time.
+	double RealStartTime = 0.0;
 	float LastRealSeconds = 0.f;
 	float StatsAccum = 0.f;
 	int32 StatsFrames = 0;
 	float NextLogAt = 5.f;
 	float NextShotAt = 8.f;
 	bool bShotTaken = false;
+	bool bAbilityAutoCastDone = false;
+	float AbilityAutoCastAt = -1.f;
 	bool bShot2Taken = false;
 	bool bBossShotTaken = false;
 	bool bNoScreenshots = false;
 	bool bBossWasAlive = false;
 	float BossShotTimer = -1.f;
 	float WaveClearTimer = 0.f;
-	float RespawnTimer = 0.f;
-	float HitStopLeft = 0.f;
+	double NextWaveStartsAt = 0.0;
+	double BossWaveClearAt = 0.0;
+	bool bPendingOutcomeCleanup = false;
+	double HitStopUntil = 0.0;
+	double HitStopStartedAt = 0.0;
+	double NextLightHitStopAt = 0.0;
+	double LastCameraImpactAt = -1.0;
+	int32 CameraImpactSequence = 0;
+	EWS2CameraImpactKind LastCameraImpactKind = EWS2CameraImpactKind::None;
+	FWS2PendingCameraImpact PendingCameraImpact;
+	void FlushCameraImpact(double Now);
+	void CompleteWaveClear();
+	void StartManualWaveCountdown(bool bSaveCheckpoint = true);
 	bool bClockStarted = false;
 	int32 PerfRequest = 0;
 	int32 InvulnRequest = 0;
 
-	TArray<FWS2Offer> ShopOffers;
+	TArray<FWS2ShopOffer> ShopOffers;
 	bool bShopOpen = false;
 	bool bLevelUpShop = false;
 	float ShopTimer = 0.f;
+	double ShopIntermissionProofOpenedAt = -1.0;
+	double ShopIntermissionProofDeadline = 0.0;
+	int32 ShopIntermissionProofWallet = 0;
+	int32 ShopIntermissionProofExpectedCost = 0;
+	int32 ShopIntermissionProofRevision = 0;
+	int32 ShopIntermissionProofWaveTwoStarts = 0;
+	float ShopIntermissionProofHp = 0.f;
+	uint8 ShopIntermissionProofPhase = 0;
+	int32 CampaignProofShopRevision = INDEX_NONE;
+	double CampaignProofShopOpenedAt = -1.0;
+	bool bCampaignProofAnnounced = false;
+	int32 RunOutcomeProofStep = 0;
+	double RunOutcomeProofAt = 0.0;
+	double RunOutcomeProofStartedAt = 0.0;
 	float SliceTimer = 0.f;
-	bool bSliceDone = false;
+	bool bVictoryReportWritten = false;
 	int32 HitStopCount = 0;
 	int32 AutoRequest = 0;
 	int32 ShotRequest = 0;
@@ -208,8 +251,13 @@ private:
 	bool bProofMode = false;
 	bool bWaitForDiscovery = false;
 	bool bForceFullRun = false;
+	int32 WeaponAudioProofTakes = 0;
+	int32 WeaponAudioProofIndex = 0;
+	int32 WeaponAudioProofFired = 0;
+	float WeaponAudioProofNextAt = 1.5f;
 	bool bWorldReady = false;
 	bool bRunStarted = false;
+	int32 RunSerial = 0;
 	bool bProfileCommitted = false;
 	bool bNetVerify = false;
 	int32 NetVerifyRequest = 0;
@@ -226,6 +274,7 @@ private:
 
 	void WriteSliceResult();
 	void WriteArenaResult();
+	void WriteVictoryReport();
 
 	struct FFrameSample
 	{
@@ -239,6 +288,8 @@ private:
 		float& OutStartupMaxMs, float& OutSustainedMaxMs, bool& bOutPass) const;
 
 	TArray<FFrameSample> FrameSamples;
+	TArray<WS2FrameProbe::FSample> FrameProbeSamples;
+	void WriteFrameProbe() const;
 	double LastFrameClock = 0.0;
 	FString CurrentFrameTag = TEXT("startup");
 };

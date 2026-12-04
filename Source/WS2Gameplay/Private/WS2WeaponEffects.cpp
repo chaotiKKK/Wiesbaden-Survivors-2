@@ -1,0 +1,820 @@
+#include "WS2Crowd.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "SceneView.h"
+#include "WS2Arena.h"
+#include "WS2GameState.h"
+#include "WS2PackageTrace.h"
+#include "WS2WeaponImpactPlacement.h"
+#include "WS2WeaponVisualProfile.h"
+
+namespace
+{
+	constexpr int32 MaxWeaponEffects = 96;
+	constexpr int32 MaxImpactsPerFrame = 8;
+	constexpr int32 MaxAccentParticles = 64;
+	constexpr int32 WeaponLayerStride = 48;
+	constexpr int32 EffectTraceStride = 64;
+	constexpr double WeaponFxHeight = 122.0;
+	constexpr double CoverFxHeight = 370.0;
+	constexpr double ReferenceHeight = 72.0;
+
+	bool IsCoverImpact(EWS2WeaponFxKind Kind)
+	{
+		return Kind == EWS2WeaponFxKind::CoverSpark || Kind == EWS2WeaponFxKind::CoverSplash;
+	}
+
+	const TCHAR* EffectName(EWS2WeaponFxKind Kind)
+	{
+		switch (Kind)
+		{
+		case EWS2WeaponFxKind::Muzzle: return TEXT("muzzle");
+		case EWS2WeaponFxKind::Impact: return TEXT("impact");
+		case EWS2WeaponFxKind::Deflect: return TEXT("deflect");
+		case EWS2WeaponFxKind::Sweep: return TEXT("sweep");
+		case EWS2WeaponFxKind::Beam: return TEXT("beam");
+		case EWS2WeaponFxKind::Link: return TEXT("link");
+		case EWS2WeaponFxKind::Ring: return TEXT("ring");
+		case EWS2WeaponFxKind::CoverSpark: return TEXT("coverspark");
+		case EWS2WeaponFxKind::CoverSplash: return TEXT("coversplash");
+		case EWS2WeaponFxKind::EnemyDefeat: return TEXT("enemydefeat");
+		}
+		return TEXT("unknown");
+	}
+
+	int32 MuzzleRow(EWS2WeaponStyle Style)
+	{
+		switch (Style)
+		{
+		case EWS2WeaponStyle::Water:
+		case EWS2WeaponStyle::Ember: return 2;
+		case EWS2WeaponStyle::Sonic:
+		case EWS2WeaponStyle::Notes:
+		case EWS2WeaponStyle::Directive: return 3;
+		default: return 0;
+		}
+	}
+
+	struct FParticleFan
+	{
+		double SpreadDegrees;
+		double Reach;
+		double Lift;
+		double Streak;
+		double Width;
+		int32 Count;
+	};
+
+	FParticleFan ParticleFan(EWS2WeaponStyle Style)
+	{
+		switch (Style)
+		{
+		case EWS2WeaponStyle::Water: return {63.0, 62.0, 28.0, 12.0, 5.2, 4};
+		case EWS2WeaponStyle::Frost: return {75.0, 44.0, 26.0, 15.0, 3.6, 3};
+		case EWS2WeaponStyle::Storm: return {51.0, 76.0, 34.0, 17.0, 2.4, 3};
+		case EWS2WeaponStyle::Plasma:
+		case EWS2WeaponStyle::Gravity: return {51.0, 56.0, 28.0, 15.0, 4.0, 3};
+		case EWS2WeaponStyle::Toxin: return {80.0, 37.0, 17.0, 8.0, 5.1, 3};
+		case EWS2WeaponStyle::Sonic:
+		case EWS2WeaponStyle::Notes:
+		case EWS2WeaponStyle::Directive: return {72.0, 36.0, 14.0, 9.0, 2.8, 2};
+		default: return {64.0, 70.0, 42.0, 17.0, 2.8, 3};
+		}
+	}
+
+	bool HasRoundedAccent(EWS2WeaponStyle Style)
+	{
+		return Style == EWS2WeaponStyle::Water || Style == EWS2WeaponStyle::Plasma
+			|| Style == EWS2WeaponStyle::Gravity || Style == EWS2WeaponStyle::Toxin;
+	}
+
+	class FWeaponEffectProjection
+	{
+	public:
+		explicit FWeaponEffectProjection(const APlayerController* InController)
+			: Controller(InController)
+		{
+		}
+
+		void Capture()
+		{
+			const ULocalPlayer* LocalPlayer = Controller->GetLocalPlayer();
+			if (LocalPlayer && LocalPlayer->ViewportClient)
+			{
+				FSceneViewProjectionData Data;
+				if (LocalPlayer->GetProjectionData(LocalPlayer->ViewportClient->Viewport, Data))
+				{
+					ViewRect = Data.GetConstrainedViewRect();
+					ViewProjection = Data.ComputeViewProjectionMatrix();
+					bCaptured = true;
+				}
+			}
+		}
+
+		bool Project(const FVector& World, FVector2D& Pixel) const
+		{
+			if (!bCaptured)
+			{
+				return Controller->ProjectWorldLocationToScreen(World, Pixel);
+			}
+			return FSceneView::ProjectWorldToScreen(World, ViewRect, ViewProjection, Pixel)
+				&& Controller->PostProcessWorldToScreen(World, Pixel, false);
+		}
+
+		bool Deproject(const FVector2D& Pixel, FVector& Origin, FVector& Direction)
+		{
+			if (!bCaptured)
+			{
+				return Controller->DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, Origin, Direction);
+			}
+			if (!InverseProjection.IsSet())
+			{
+				InverseProjection = ViewProjection.InverseFast();
+			}
+			FSceneView::DeprojectScreenToWorld(Pixel, ViewRect, InverseProjection.GetValue(), Origin, Direction);
+			return true;
+		}
+
+	private:
+		const APlayerController* Controller;
+		FIntRect ViewRect;
+		FMatrix ViewProjection;
+		TOptional<FMatrix> InverseProjection;
+		bool bCaptured = false;
+	};
+
+	FBox2D ProjectBounds(const FWeaponEffectProjection& View, const FBox& Bounds)
+	{
+		FBox2D Screen(ForceInit);
+		for (const double X : {Bounds.Min.X, Bounds.Max.X})
+		{
+			for (const double Y : {Bounds.Min.Y, Bounds.Max.Y})
+			{
+				for (const double Z : {Bounds.Min.Z, Bounds.Max.Z})
+				{
+					FVector2D Pixel;
+					if (!View.Project(FVector(X, Y, Z), Pixel) || Pixel.ContainsNaN())
+					{
+						return FBox2D(ForceInit);
+					}
+					Screen += Pixel;
+				}
+			}
+		}
+		return Screen;
+	}
+
+	FBox2D ProjectSprite(const FWeaponEffectProjection& View, const FVector& Center, const FVector& Scale, double Yaw)
+	{
+		FBox2D Screen(ForceInit);
+		for (const double X : {-50.0, 50.0})
+		{
+			for (const double Y : {-50.0, 50.0})
+			{
+				const FVector2D Corner = FVector2D(X * Scale.X, Y * Scale.Y).GetRotated(Yaw);
+				FVector2D Pixel;
+				if (!View.Project(Center + FVector(Corner, 0.0), Pixel) || Pixel.ContainsNaN())
+				{
+					return FBox2D(ForceInit);
+				}
+				Screen += Pixel;
+			}
+		}
+		return Screen;
+	}
+}
+
+void AWS2Crowd::LoadWeaponRenderAssets()
+{
+	// Resolve the cooked material and its atlas while the crowd initializes.
+	// Synchronous asset lookup then stays outside the first shot's render work.
+	WeaponRenderAtlas = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Weapons/M_WS2WeaponFX.M_WS2WeaponFX"));
+	WeaponRenderColor = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2Color.M_WS2Color"));
+	WeaponRenderPlane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	WeaponRenderCube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	WeaponRenderSphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+}
+
+void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
+	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin)
+{
+	if (!HasAuthority() || !Arena || Style >= EWS2WeaponStyle::Count || From.ContainsNaN() || To.ContainsNaN())
+	{
+		return;
+	}
+	if (Kind == EWS2WeaponFxKind::Impact || Kind == EWS2WeaponFxKind::Deflect || IsCoverImpact(Kind))
+	{
+		if (WeaponImpactFrame != GFrameCounter)
+		{
+			WeaponImpactFrame = GFrameCounter;
+			WeaponImpactsThisFrame = 0;
+		}
+		if (WeaponImpactsThisFrame >= MaxImpactsPerFrame || ActiveWeaponFx.Num() >= MaxWeaponEffects - 16)
+		{
+			return;
+		}
+		++WeaponImpactsThisFrame;
+	}
+	if (ActiveWeaponFx.Num() >= MaxWeaponEffects)
+	{
+		ActiveWeaponFx.RemoveAt(0, 1, EAllowShrinking::No);
+	}
+	FWS2WeaponFx& Fx = ActiveWeaponFx.AddDefaulted_GetRef();
+	const bool bAnchored = VisualOrigin && !VisualOrigin->ContainsNaN();
+	Fx.Start = bAnchored ? FVector2D(*VisualOrigin) : Arena->ArenaToWorld(From);
+	Fx.StartHeight = bAnchored ? VisualOrigin->Z : ReferenceHeight;
+	Fx.End = Arena->ArenaToWorld(To);
+	Fx.StartedAt = GetWorld()->GetTimeSeconds();
+	Fx.Size = Size;
+	Fx.Aperture = Aperture;
+	Fx.Kind = Kind;
+	Fx.Style = Style;
+}
+
+void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
+{
+	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::WeaponEffectRender);
+	for (const auto& Pair : WeaponFxLayers)
+	{
+		if (Pair.Value->GetInstanceCount() > 0)
+		{
+			Pair.Value->ClearInstances();
+		}
+	}
+	if (Effects.IsEmpty())
+	{
+		return;
+	}
+
+	const AGameStateBase* State = GetWorld()->GetGameState();
+	const double Now = State ? State->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+	const FVector Camera = GetCueProjectionOrigin();
+	const bool bProject = Camera.Z > WeaponFxHeight + 40.0;
+	// Draw cover hits above the arena roofs while preserving the original contact on screen.
+	const double CoverPlane = Camera.Z > CoverFxHeight + 40.0 ? CoverFxHeight : WeaponFxHeight;
+	const FVector2D View(Camera.X, Camera.Y);
+	const APlayerController* LocalView = GetWorld()->GetFirstPlayerController();
+	int32 ViewWidth = 0;
+	int32 ViewHeight = 0;
+	if (LocalView && LocalView->IsLocalController())
+	{
+		LocalView->GetViewportSize(ViewWidth, ViewHeight);
+	}
+	const FBox2D Viewport(FVector2D::ZeroVector, FVector2D(ViewWidth, ViewHeight));
+	const double PixelScale = FMath::Clamp(ViewHeight / 720.0, 0.6, 2.0);
+	static const bool bOldImpactLayout = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyimpactfx"));
+	static const bool bLegacyProjection = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyfxprojection"));
+	static const bool bLayoutFixture = FParse::Param(FCommandLine::Get(), TEXT("ws2impactfxcluster"));
+	static const bool bLayoutTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2impactreservetrace"));
+	static const FString Omit = []()
+	{
+		FString Value;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2impactfxomit="), Value);
+		return Value;
+	}();
+	TArray<FBox2D, TInlineAllocator<HitFeedbackKindCount * MaxVisiblePerHitKind + 5>> Protected;
+	int32 MuzzleGuardCount = 0;
+	FWeaponEffectProjection ScreenProjection(LocalView);
+	if (ViewWidth > 0 && ViewHeight > 0 && (!bOldImpactLayout || bLayoutFixture) && !HitFeedbackWorldBounds.IsEmpty()
+		&& (bLegacyProjection || Effects.ContainsByPredicate([Now](const FWS2WeaponFx& Fx)
+		{
+			if (Fx.Style >= EWS2WeaponStyle::Count
+				|| (Fx.Kind != EWS2WeaponFxKind::Impact && Fx.Kind != EWS2WeaponFxKind::Muzzle
+					&& Fx.Kind != EWS2WeaponFxKind::Deflect && !IsCoverImpact(Fx.Kind)))
+			{
+				return false;
+			}
+			const float Age = Now - Fx.StartedAt;
+			const float Progress = Age / WS2WeaponVisual::Lifetime(Fx.Kind);
+			return Progress >= -0.28f && Progress < 1.f;
+		})))
+	{
+		if (!bLegacyProjection)
+		{
+			ScreenProjection.Capture();
+		}
+		const auto Reserve = [&](const FBox2D& Rect, const TCHAR* Kind)
+		{
+			if (Rect.bIsValid && Rect.Intersect(Viewport))
+			{
+				Protected.Add(Rect);
+				if (bLayoutFixture)
+				{
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("IMPACT FX GUARD kind=%s rect=%.3f,%.3f,%.3f,%.3f"),
+						Kind, Rect.Min.X, Rect.Min.Y, Rect.Max.X, Rect.Max.Y));
+				}
+			}
+		};
+		// Effects may be redrawn between enemy snapshots. Project all geometry with the current local view.
+		const AWS2GameState* ArenaState = GetWorld()->GetGameState<AWS2GameState>();
+		const FVector2D ArenaExtent = Arena ? Arena->GetExtent() : ArenaState ? ArenaState->ArenaExtent : FVector2D::ZeroVector;
+		if (ArenaExtent.X > 0.0 && ArenaExtent.Y > 0.0)
+		{
+			for (const FWS2MeleeCue& Cue : MeleeCues)
+			{
+				if (Cue.ResolveAt <= Now || Cue.HalfWidth <= 0.f)
+				{
+					continue;
+				}
+				FBox2D Bounds(ForceInit);
+				Bounds += Cue.Start - ArenaExtent * 0.5;
+				Bounds += Cue.End - ArenaExtent * 0.5;
+				const FBox2D Padded = Bounds.ExpandBy(Cue.HalfWidth + 6.f);
+				Reserve(ProjectBounds(ScreenProjection, FBox(FVector(Padded.Min, 10.0), FVector(Padded.Max, 10.0))), TEXT("context"));
+			}
+		}
+		for (const FBox& Shape : HitFeedbackWorldBounds)
+		{
+			const FBox2D Screen = ProjectBounds(ScreenProjection, Shape);
+			if (Screen.bIsValid)
+			{
+				Reserve(Screen.ExpandBy(3.0 * PixelScale), TEXT("marker"));
+			}
+		}
+		MuzzleGuardCount = Protected.Num();
+		// A muzzle flash belongs near the firing pawn. Only impacts avoid the player indicator.
+		if (const APawn* Pawn = LocalView->GetPawn())
+		{
+			FVector2D PlayerScreen;
+			if (ScreenProjection.Project(Pawn->GetActorLocation() + FVector(0, 0, 20), PlayerScreen))
+			{
+				const FVector2D Clearance = FVector2D(31.0, 24.0) * PixelScale;
+				Reserve(FBox2D(PlayerScreen - Clearance, PlayerScreen + Clearance), TEXT("context"));
+			}
+		}
+	}
+	const auto ProjectScale = [&](double ReferenceZ, double ProjectionZ = WeaponFxHeight)
+	{
+		return bProject ? (Camera.Z - ProjectionZ) / FMath::Max(40.0, Camera.Z - ReferenceZ) : 1.0;
+	};
+	const auto Project = [&](const FVector2D& Position, double Height, double ReferenceZ = ReferenceHeight,
+		double ProjectionZ = WeaponFxHeight)
+	{
+		const FVector2D At = View + (Position - View) * ProjectScale(ReferenceZ, ProjectionZ);
+		return FVector(At.X, At.Y, Height);
+	};
+	const auto Layer = [this](EWS2WeaponStyle Style, EWS2WeaponFxKind Kind, int32 Row, int32 Frame,
+		bool bCore, bool bMuted = false) -> UInstancedStaticMeshComponent*
+	{
+		const bool bSprite = Row >= 0;
+		const bool bCoverImpact = IsCoverImpact(Kind);
+		const bool bSplash = Kind == EWS2WeaponFxKind::CoverSplash;
+		const int32 ColorFrame = (bCore ? 4 : 0) + Frame;
+		const int32 Key = bCoverImpact
+			? static_cast<int32>(EWS2WeaponStyle::Count) * WeaponLayerStride + (bSplash ? 8 : 0) + ColorFrame
+			: static_cast<int32>(Style) * WeaponLayerStride
+				+ (bSprite ? (bMuted ? 24 : 0) + Row * 4 + Frame : 16 + ColorFrame);
+		if (const auto* Existing = WeaponFxLayers.Find(Key))
+		{
+			return Existing->Get();
+		}
+		const WS2FrameProbe::FScope LayerTiming(WS2FrameProbe::EScope::EffectLayerSetup);
+		const bool bRounded = !bCore && (bSplash || (!bCoverImpact && HasRoundedAccent(Style)));
+		UStaticMesh* Mesh = bSprite ? WeaponRenderPlane.Get()
+			: (bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get());
+		UMaterialInterface* Material = bSprite ? WeaponRenderAtlas.Get() : WeaponRenderColor.Get();
+		if (!Mesh || !Material)
+		{
+			return nullptr;
+		}
+		UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(this);
+		Component->SetupAttachment(Root);
+		Component->SetMobility(EComponentMobility::Movable);
+		Component->SetStaticMesh(Mesh);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetGenerateOverlapEvents(false);
+		Component->SetCanEverAffectNavigation(false);
+		Component->SetCastShadow(false);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Material, Component);
+		const FLinearColor Tint = bCoverImpact
+			? (bSplash ? FLinearColor(0.055f, 0.72f, 1.0f) : FLinearColor(1.0f, 0.32f, 0.04f))
+			: WS2WeaponVisual::Profile(Style).Tint;
+		const float Strength = 1.f - Frame * 0.21f;
+		if (bSprite)
+		{
+			Mid->SetVectorParameterValue(TEXT("Tint"), Tint);
+			Mid->SetScalarParameterValue(TEXT("Row"), Row);
+			Mid->SetScalarParameterValue(TEXT("Frame"), Frame);
+			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bMuted ? 0.92f : 3.15f));
+		}
+		else
+		{
+			const float WhiteMix = Kind == EWS2WeaponFxKind::CoverSpark ? 0.41f : 0.68f;
+			const FLinearColor Color = bCore ? FMath::Lerp(Tint, FLinearColor::White, WhiteMix) : Tint;
+			Mid->SetVectorParameterValue(TEXT("Color"), Color * Strength * (bCore ? 1.9f : 0.73f));
+		}
+		Component->SetMaterial(0, Mid);
+		AddInstanceComponent(Component);
+		Component->RegisterComponent();
+		WeaponFxLayers.Add(Key, Component);
+		return Component;
+	};
+
+	static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
+	static const FString ShotStem = []
+	{
+		FString Path;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2weaponfxshot="), Path);
+		return Path;
+	}();
+
+	int32 AccentParticles = 0;
+	for (const FWS2WeaponFx& Fx : Effects)
+	{
+		if (Fx.Kind == EWS2WeaponFxKind::EnemyDefeat)
+		{
+			continue;
+		}
+		const float Age = Now - Fx.StartedAt;
+		const float Progress = Age / WS2WeaponVisual::Lifetime(Fx.Kind);
+		if (Fx.Style >= EWS2WeaponStyle::Count || Progress < -0.28f || Progress >= 1.f)
+		{
+			continue;
+		}
+		const float Motion = FMath::Clamp(Progress, 0.f, 1.f);
+		const int32 Frame = FMath::Clamp(FMath::FloorToInt(Motion * 4.f), 0, 3);
+		const bool bCoverImpact = IsCoverImpact(Fx.Kind);
+		const double DrawPlane = bCoverImpact ? CoverPlane : WeaponFxHeight;
+		const FVector2D Delta = Fx.End - Fx.Start;
+		const FVector2D Direction = Delta.IsNearlyZero() ? FVector2D(1.0, 0.0) : Delta.GetSafeNormal();
+		const double Heading = FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X));
+		const FVector2D Side(-Direction.Y, Direction.X);
+		const bool bImpact = Fx.Kind == EWS2WeaponFxKind::Impact;
+		const bool bMuzzle = Fx.Kind == EWS2WeaponFxKind::Muzzle;
+		const TCHAR* Family = WS2WeaponVisual::Profile(Fx.Style).Family;
+		const bool bOmitImpact = bLayoutFixture && bImpact && (Omit == TEXT("all") || Omit == Family);
+		const TConstArrayView<FBox2D> Guards(Protected.GetData(), bMuzzle ? MuzzleGuardCount : Protected.Num());
+		int32 Row = -1;
+		int32 Submitted = 0;
+		int32 SpritePart = 0;
+		const auto Sprite = [&](const FVector2D& At, int32 SpriteRow, double Yaw, double Length, double Width,
+			double ReferenceZ = ReferenceHeight)
+		{
+			const int32 Part = SpritePart++;
+			const double ProjectionScale = ProjectScale(ReferenceZ);
+			FVector Scale(Length * ProjectionScale * 0.01, Width * ProjectionScale * 0.01, 1.0);
+			FVector Center = Project(At, WeaponFxHeight + 1.0, ReferenceZ);
+			bool bCompact = false;
+			bool bMuted = false;
+			bool bConflict = false;
+			FBox2D Authored(ForceInit);
+			FBox2D Footprint(ForceInit);
+			if ((bImpact || Fx.Kind == EWS2WeaponFxKind::Muzzle) && !Guards.IsEmpty())
+			{
+				Authored = ProjectSprite(ScreenProjection, Center, Scale, Yaw);
+				Footprint = Authored;
+				bConflict = Authored.bIsValid && Authored.Intersect(Viewport)
+					&& WS2WeaponImpactPlacement::Intersects(Authored, Guards);
+				if (bConflict && !bOldImpactLayout)
+				{
+					const bool bContact = bImpact && Part == 0;
+					const FVector2D Flight = Part == 0 ? Direction : (At - Fx.Start).GetSafeNormal();
+					FVector2D Forward = FVector2D::ZeroVector;
+					if (ScreenProjection.Project(Center + FVector(Flight * 24.0, 0.0), Forward))
+					{
+						Forward -= Authored.GetCenter();
+					}
+					const auto TryImpactOffset = [&](const FBox2D& StartingRect)
+					{
+						FVector2D Pixel;
+						if (!ScreenProjection.Project(Center, Pixel))
+						{
+							return false;
+						}
+						const auto Confirm = [&](const FVector2D& Offset)
+						{
+							FVector Origin;
+							FVector Ray;
+							if (!ScreenProjection.Deproject(Pixel + Offset, Origin, Ray)
+								|| FMath::Abs(Ray.Z) <= UE_SMALL_NUMBER)
+							{
+								return false;
+							}
+							const double Travel = (Center.Z - Origin.Z) / Ray.Z;
+							if (Travel <= 0.0)
+							{
+								return false;
+							}
+							const FVector Shifted = Origin + Ray * Travel;
+							const FBox2D Rect = ProjectSprite(ScreenProjection, Shifted, Scale, Yaw);
+							if (!Rect.bIsValid || WS2WeaponImpactPlacement::Intersects(Rect, Guards)
+								|| !WS2WeaponImpactPlacement::KeepsVisibleArea(StartingRect, Rect, Viewport)
+								|| FVector2D::Distance(Rect.GetCenter(), Authored.GetCenter()) > 24.0 * PixelScale)
+							{
+								return false;
+							}
+							Center = Shifted;
+							Footprint = Rect;
+							return true;
+						};
+						return WS2WeaponImpactPlacement::FindOffset(
+							StartingRect, Viewport, Guards, Forward, PixelScale, Confirm).IsSet();
+					};
+					if (!bImpact || bContact || !TryImpactOffset(Authored))
+					{
+						bCompact = true;
+						Scale.X *= bContact ? 0.56 : bImpact ? 0.68 : 0.64;
+						Scale.Y *= bContact ? 0.56 : bImpact ? 0.68 : 0.52;
+						if (!bImpact)
+						{
+							// Taper muzzle flashes towards their model origin, without sliding them sideways.
+							Center = Project(FMath::Lerp(Fx.Start, At, 0.64), Center.Z, ReferenceZ);
+						}
+						Footprint = ProjectSprite(ScreenProjection, Center, Scale, Yaw);
+						// Keep the first flash at the collision point. Only the two flying fragments can fan out.
+						bMuted = !Footprint.bIsValid || (bImpact && !bContact ? !TryImpactOffset(Footprint)
+							: WS2WeaponImpactPlacement::Intersects(Footprint, Guards));
+					}
+				}
+			}
+			UInstancedStaticMeshComponent* Component = bOmitImpact ? nullptr : Layer(Fx.Style, Fx.Kind, SpriteRow, Frame, false, bMuted);
+			if (Component)
+			{
+				Component->AddInstance(FTransform(FRotator(0.0, Yaw, 0.0), Center, Scale), true);
+				Row = SpriteRow;
+				++Submitted;
+			}
+			if (Footprint.bIsValid && (bLayoutFixture || (bLayoutTrace && bConflict && TracedImpactSpriteLayouts < 512)))
+			{
+				++TracedImpactSpriteLayouts;
+				const double Moved = FVector2D::Distance(Authored.GetCenter(), Footprint.GetCenter());
+				int32 Conflicts = 0;
+				for (const FBox2D& Guard : Guards)
+				{
+					Conflicts += Footprint.Intersect(Guard) ? 1 : 0;
+				}
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("IMPACT FX SPRITE role=%s kind=%s family=%s row=%d frame=%d age=%.5f part=%d origin=(%.3f,%.3f,%.3f) ")
+					TEXT("rect=%.3f,%.3f,%.3f,%.3f authored=%.3f,%.3f,%.3f,%.3f moved=%.3f compact=%d muted=%d conflicts=%d submitted=%d"),
+					HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind), Family, SpriteRow, Frame, Age, Part,
+					Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Footprint.Min.X, Footprint.Min.Y, Footprint.Max.X, Footprint.Max.Y,
+					Authored.Min.X, Authored.Min.Y, Authored.Max.X, Authored.Max.Y, Moved, bCompact ? 1 : 0,
+					bMuted ? 1 : 0, Conflicts, Component ? 1 : 0));
+			}
+		};
+		const auto Segment = [&](const FVector2D& A, const FVector2D& B, double Width, bool bCore,
+			double StartZ = ReferenceHeight, double EndZ = ReferenceHeight, bool bAccent = false)
+		{
+			if (bAccent && (AccentParticles >= MaxAccentParticles || bOmitImpact || (bLayoutFixture && bOldImpactLayout)))
+			{
+				return;
+			}
+			const double DrawZ = DrawPlane - (bCore ? 0.0 : 1.6);
+			const FVector ProjectedA = Project(A, DrawZ, StartZ, DrawPlane);
+			const FVector ProjectedB = Project(B, DrawZ, EndZ, DrawPlane);
+			const FVector Along = ProjectedB - ProjectedA;
+			if (Along.SizeSquared() < 1.0)
+			{
+				return;
+			}
+			const double WorldWidth = Width * ProjectScale((StartZ + EndZ) * 0.5, DrawPlane);
+			if (bAccent && !Guards.IsEmpty())
+			{
+				FVector2D ScreenA, ScreenB;
+				if (!ScreenProjection.Project(ProjectedA, ScreenA) || !ScreenProjection.Project(ProjectedB, ScreenB))
+				{
+					return;
+				}
+				FBox2D Footprint(ForceInit);
+				Footprint += ScreenA;
+				Footprint += ScreenB;
+				const FVector Perpendicular(-Along.Y, Along.X, 0.0);
+				FVector2D Outer;
+				const double Radius = ScreenProjection.Project(ProjectedB + Perpendicular.GetSafeNormal() * WorldWidth * 0.5, Outer)
+					? FVector2D::Distance(ScreenB, Outer) : 1.5 * PixelScale;
+				if (WS2WeaponImpactPlacement::Intersects(Footprint.ExpandBy(Radius + PixelScale), Guards))
+				{
+					return;
+				}
+			}
+			if (UInstancedStaticMeshComponent* Component = Layer(Fx.Style, Fx.Kind, -1, Frame, bCore))
+			{
+				const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X));
+				const FVector Scale(Along.Size() * 0.01, WorldWidth * 0.01, 0.016);
+				Component->AddInstance(FTransform(FRotator(0.0, Yaw, 0.0),
+					(ProjectedA + ProjectedB) * 0.5, Scale), true);
+				++Submitted;
+				AccentParticles += bAccent ? 1 : 0;
+			}
+		};
+		const auto EmitFan = [&](FParticleFan Fan, double ReferenceZ, double ReachScale)
+		{
+			const bool bRounded = HasRoundedAccent(Fx.Style) || Fx.Kind == EWS2WeaponFxKind::CoverSplash;
+			const bool bGlint = Frame < 2 && !bRounded;
+			const double Travel = 1.0 - FMath::Square(1.0 - Motion);
+			const double Arc = 4.0 * Motion * (1.0 - Motion);
+			const uint32 Seed = HashCombineFast(GetTypeHash(Fx.StartedAt), GetTypeHash(Fx.Start));
+			const double Variation = (static_cast<double>(Seed & 31u) / 31.0 - 0.5) * 11.0;
+			for (int32 Index = 0; Index < Fan.Count && AccentParticles < MaxAccentParticles; ++Index)
+			{
+				const double FanUnit = (Index + 0.5) / Fan.Count * 2.0 - 1.0;
+				const double Speed = 0.8 + static_cast<double>((Seed >> (5 * Index + 5)) & 7u) * 0.05;
+				const FVector2D Ray = Direction.GetRotated(FanUnit * Fan.SpreadDegrees + Variation);
+				const double Distance = (4.0 + Fan.Reach * Travel * Speed) * ReachScale;
+				const double Length = Fan.Streak * FMath::Lerp(1.0, 0.28, Motion) * ReachScale;
+				const double Height = ReferenceZ + Arc * Fan.Lift * Speed;
+				const FVector2D Head = Fx.Start + Ray * Distance;
+				const FVector2D Tail = Fx.Start + Ray * FMath::Max(0.0, Distance - Length);
+				const double Width = Fan.Width * FMath::Lerp(1.0, 0.34, Motion);
+				Segment(Tail, Head, Width, bGlint, Height - Arc * 4.0, Height, true);
+			}
+		};
+		switch (Fx.Kind)
+		{
+		case EWS2WeaponFxKind::Muzzle:
+		{
+			const int32 SpriteRow = MuzzleRow(Fx.Style);
+			const bool bPressure = SpriteRow == 3;
+			const bool bFluid = SpriteRow == 2;
+			const double Length = FMath::Lerp(bFluid ? 61.0 : 53.0, 70.0, Motion);
+			Sprite(Fx.Start + Direction * (Length * (bPressure ? 0.28 : 0.33) + Motion * (bPressure ? 23.0 : 11.0)),
+				SpriteRow, Heading, Length, bPressure ? Length : Length * 0.66, Fx.StartHeight);
+			FParticleFan Fan = ParticleFan(Fx.Style);
+			Fan.Count = FMath::Min(2, Fan.Count);
+			Fan.SpreadDegrees *= bPressure ? 0.78 : 0.44;
+			EmitFan(Fan, Fx.StartHeight, bFluid ? 0.92 : 0.78);
+			break;
+		}
+		case EWS2WeaponFxKind::Impact:
+		{
+			const bool bFluid = Fx.Style == EWS2WeaponStyle::Water;
+			const double Size = Fx.Size * FMath::Lerp(1.0, 1.23, Motion);
+			Sprite(Fx.Start, bFluid ? 2 : 1, Heading, Size, Size);
+			for (const double Sign : {-1.0, 1.0})
+			{
+				const double Travel = 1.0 - FMath::Square(1.0 - Motion);
+				const FVector2D Drift = (Direction * (bFluid ? 0.52 : 0.8) + Side * Sign) * Travel * Size * 0.68;
+				Sprite(Fx.Start + Drift, bFluid ? 2 : 1, Heading + Sign * (bFluid ? 53.0 : 34.0),
+					Size * 0.50, Size * (bFluid ? 0.42 : 0.27));
+			}
+			EmitFan(ParticleFan(Fx.Style), ReferenceHeight, FMath::Clamp(Size / 48.0, 0.72, 1.35));
+			break;
+		}
+		case EWS2WeaponFxKind::Deflect:
+		{
+			// A shallow contact flare throws two short glints back towards the shooter.
+			const double Travel = 4.0 + Motion * Fx.Size;
+			for (const double Sign : {-1.0, 1.0})
+			{
+				const FVector2D Ricochet = Direction.GetRotated(Sign * 44.0);
+				const FVector2D End = Fx.Start + Ricochet * Travel;
+				const FVector2D Tail = End - Ricochet * FMath::Lerp(12.0, 2.5, Motion);
+				const double Height = ReferenceHeight + 44.0 * Motion * (1.0 - Motion);
+				Segment(Tail, End, FMath::Lerp(4.0, 1.2, Motion), false, Height, Height);
+				Segment(FMath::Lerp(Tail, End, 0.31), End, FMath::Lerp(2.15, 0.65, Motion), true, Height, Height);
+			}
+			break;
+		}
+		case EWS2WeaponFxKind::CoverSpark:
+		case EWS2WeaponFxKind::CoverSplash:
+		{
+			const bool bSplash = Fx.Kind == EWS2WeaponFxKind::CoverSplash;
+			const double DefaultReach = bSplash ? 35.0 : 32.0;
+			const double Reach = FMath::Clamp(Fx.Size > 0.f ? static_cast<double>(Fx.Size) : DefaultReach, 22.0, 54.0);
+			const double Travel = 1.0 - FMath::Square(1.0 - Motion);
+			const double Spread = bSplash ? 76.0 : 57.0;
+			const double Length = bSplash ? FMath::Lerp(15.0, 5.0, Motion) : FMath::Lerp(11.0, 3.5, Motion);
+			const double Width = bSplash ? FMath::Lerp(7.5, 2.8, Motion) : FMath::Lerp(5.2, 1.9, Motion);
+			const FVector2D Contact = Fx.Start + Direction * 1.2;
+			const double Height = Fx.StartHeight;
+			for (int32 Ray = -2; Ray <= 2; ++Ray)
+			{
+				const double Angle = Ray * 0.5;
+				const FVector2D Out = Direction.GetRotated(Angle * Spread);
+				const double Distance = 8.0 + Reach * Travel * (1.0 - 0.30 * FMath::Abs(Angle));
+				const FVector2D End = Contact + Out * Distance;
+				const FVector2D Tail = Contact + Out * FMath::Max(0.0, Distance - Length);
+				Segment(Tail, End, Width, false, Height, Height);
+				Segment(FMath::Lerp(Tail, End, 0.15), FMath::Lerp(Tail, End, 0.90),
+					Width * 0.43, true, Height, Height);
+			}
+			FParticleFan Fan = ParticleFan(bSplash ? EWS2WeaponStyle::Water : EWS2WeaponStyle::Brass);
+			Fan.Count = 3;
+			EmitFan(Fan, Height, Reach / 52.0);
+			break;
+		}
+		case EWS2WeaponFxKind::Beam:
+		{
+			const double Width = FMath::Lerp(13.0, 1.9, Motion);
+			const FVector2D Tip = FMath::Lerp(Fx.Start, Fx.End, 0.79);
+			const double TipHeight = FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.79);
+			Segment(Fx.Start, Tip, Width * 1.8, false, Fx.StartHeight, TipHeight);
+			Segment(Tip, Fx.End, Width * 0.94, false, TipHeight);
+			Segment(Fx.Start, Tip, Width * 0.46, true, Fx.StartHeight, TipHeight);
+			Segment(Tip, Fx.End, Width * 0.24, true, TipHeight);
+			break;
+		}
+		case EWS2WeaponFxKind::Link:
+		{
+			const double Span = FVector2D::Distance(Fx.Start, Fx.End);
+			const double Break = FMath::Min(25.0, Span * 0.12);
+			const double Phase = FMath::Sin((Motion * 2.15 + 0.18) * UE_PI);
+			const FVector2D Joints[] = {Fx.Start, FMath::Lerp(Fx.Start, Fx.End, 0.27) + Side * Break * Phase,
+				FMath::Lerp(Fx.Start, Fx.End, 0.63) - Side * Break * Phase * 0.68, Fx.End};
+			const double Heights[] = {Fx.StartHeight, FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.27),
+				FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.63), ReferenceHeight};
+			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Joints) - 1; ++Index)
+			{
+				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(8.5, 2.3, Motion), false, Heights[Index], Heights[Index + 1]);
+				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(2.6, 0.9, Motion), true, Heights[Index], Heights[Index + 1]);
+			}
+			break;
+		}
+		case EWS2WeaponFxKind::Sweep:
+		{
+			const double Arc = FMath::Clamp(Fx.Aperture, 5.f, 360.f);
+			const double Start = -Arc * 0.5 + Arc * FMath::Max(0.f, (Motion - 0.28f) * 1.15f);
+			const double End = -Arc * 0.5 + Arc * FMath::Min(1.f, (Motion + 0.39f) * 1.45f);
+			constexpr int32 Pieces = 10;
+			FVector2D A = Fx.Start + Direction.GetRotated(Start) * Fx.Size;
+			for (int32 Index = 1; Index <= Pieces; ++Index)
+			{
+				const double AlongArc = Index / double(Pieces);
+				const FVector2D B = Fx.Start + Direction.GetRotated(FMath::Lerp(Start, End, AlongArc)) * Fx.Size;
+				const double Taper = FMath::Lerp(0.42, 1.0, AlongArc);
+				Segment(A, B, FMath::Lerp(11.5, 2.4, Motion) * Taper, false);
+				Segment(A, B, FMath::Lerp(4.0, 0.9, Motion) * Taper, true);
+				A = B;
+			}
+			break;
+		}
+		case EWS2WeaponFxKind::Ring:
+		{
+			const double Diameter = Fx.Size * 2.0 * FMath::Lerp(0.67, 1.0, Motion);
+			Sprite(Fx.Start, 3, 0.0, Diameter, Diameter);
+			break;
+		}
+		case EWS2WeaponFxKind::EnemyDefeat:
+			break;
+		}
+
+		if (Submitted == 0)
+		{
+			continue;
+		}
+		const int32 Kind = static_cast<int32>(Fx.Kind);
+		const int32 TraceKey = static_cast<int32>(Fx.Style) * EffectTraceStride + Kind * 4 + Frame;
+		if (bTrace && Fx.Kind == EWS2WeaponFxKind::Muzzle && TracedMuzzleEvents.Num() < 128)
+		{
+			const uint32 Event = HashCombineFast(GetTypeHash(Fx.StartedAt), GetTypeHash(Fx.Start));
+			if (!TracedMuzzleEvents.Contains(Event))
+			{
+				TracedMuzzleEvents.Add(Event);
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("WEAPON FX ANCHOR role=%s family=%s kind=muzzle origin=(%.2f,%.2f,%.2f) started=%.5f"),
+					HasAuthority() ? TEXT("authority") : TEXT("client"), WS2WeaponVisual::Profile(Fx.Style).Family,
+					Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt));
+			}
+		}
+		if (bTrace && !TracedWeaponEffects.Contains(TraceKey))
+		{
+			TracedWeaponEffects.Add(TraceKey);
+			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f"),
+				HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind),
+				WS2WeaponVisual::Profile(Fx.Style).Family, Row, Frame, Submitted, Fx.Size, Fx.Aperture,
+				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt));
+		}
+		if (!ShotStem.IsEmpty() && Motion >= 0.15f && Motion <= 0.68f && !CapturedWeaponEffectKinds.Contains(Kind)
+			&& !FScreenshotRequest::IsScreenshotRequested())
+		{
+			APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+			FVector2D Pixel;
+			int32 Width = 0;
+			int32 Height = 0;
+			const FVector At = bCoverImpact ? Project(Fx.Start, CoverPlane, Fx.StartHeight, CoverPlane)
+				: Project(FMath::Lerp(Fx.Start, Fx.End, 0.25), WeaponFxHeight,
+					FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.25));
+			if (Controller && Controller->IsLocalController() && Controller->ProjectWorldLocationToScreen(At, Pixel))
+			{
+				Controller->GetViewportSize(Width, Height);
+				if (Pixel.X >= 90 && Pixel.Y >= 90 && Pixel.X < Width - 90 && Pixel.Y < Height - 90)
+				{
+					CapturedWeaponEffectKinds.Add(Kind);
+					if (bTrace && bCoverImpact)
+					{
+						FVector2D OutwardPixel;
+						const FVector OutwardPoint = Project(Fx.Start + Direction * 15.0, CoverPlane, Fx.StartHeight, CoverPlane);
+						const FVector2D Facing = Controller->ProjectWorldLocationToScreen(OutwardPoint, OutwardPixel)
+							? (OutwardPixel - Pixel).GetSafeNormal() : FVector2D::ZeroVector;
+						WS2PackageTrace::Write(FString::Printf(
+							TEXT("WEAPON COVER FX SHOT role=%s kind=%s family=%s origin=(%.2f,%.2f,%.2f) normal=(%.4f,%.4f) started=%.5f screen=(%.2f,%.2f) facing=(%.4f,%.4f) alive=%d"),
+							HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind),
+							WS2WeaponVisual::Profile(Fx.Style).Family, Fx.Start.X, Fx.Start.Y, Fx.StartHeight,
+							Direction.X, Direction.Y, Fx.StartedAt, Pixel.X, Pixel.Y, Facing.X, Facing.Y, GetAliveCount()));
+					}
+					WS2FrameProbe::RecordScreenshotRequest();
+					FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%s.png"), *ShotStem, EffectName(Fx.Kind)), true, false);
+				}
+			}
+		}
+	}
+}

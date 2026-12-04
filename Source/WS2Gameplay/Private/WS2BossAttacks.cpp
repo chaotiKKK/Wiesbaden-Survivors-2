@@ -1,0 +1,282 @@
+#include "WS2Crowd.h"
+
+#include "WS2Arena.h"
+#include "WS2Audio.h"
+#include "WS2BossPattern.h"
+#include "WS2GameState.h"
+#include "WS2PackageTrace.h"
+#include "WS2PlayerPawn.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogWS2Boss, Log, All);
+
+namespace
+{
+	constexpr float ChargeDuration = 0.9f;
+
+	void TraceBossAttack(const FString& Marker)
+	{
+		UE_LOG(LogWS2Boss, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	}
+
+	FVector AsWorldPoint(const AWS2Arena& Arena, const FVector2D& Position)
+	{
+		const FVector2D World = Arena.ArenaToWorld(Position);
+		return FVector(World.X, World.Y, 12.f);
+	}
+
+	FVector2D ShotEndpoint(const FVector2D& Origin, const FVector2D& Direction, const FVector2D& Extent, float Range)
+	{
+		double Length = Range;
+		if (FMath::Abs(Direction.X) > UE_SMALL_NUMBER)
+		{
+			const double Edge = Direction.X > 0.0 ? Extent.X : 0.0;
+			Length = FMath::Min(Length, (Edge - Origin.X) / Direction.X);
+		}
+		if (FMath::Abs(Direction.Y) > UE_SMALL_NUMBER)
+		{
+			const double Edge = Direction.Y > 0.0 ? Extent.Y : 0.0;
+			Length = FMath::Min(Length, (Edge - Origin.Y) / Direction.Y);
+		}
+		return Origin + Direction * FMath::Max(0.0, Length);
+	}
+
+	FVector2D TraceChargePath(const AWS2Arena& Arena, const FVector2D& From, const FVector2D& To, float BodyRadius)
+	{
+		const FVector2D Move = To - From;
+		const int32 Segments = FMath::Max(1, FMath::CeilToInt(Move.Size() / 12.0));
+		FVector2D Clear = From;
+		for (int32 Segment = 1; Segment <= Segments; ++Segment)
+		{
+			const FVector2D Intended = From + Move * (static_cast<double>(Segment) / Segments);
+			FVector2D Resolved = Intended;
+			Arena.ResolveCircle(Resolved, BodyRadius);
+			if (!Resolved.Equals(Intended, 0.1))
+			{
+				break;
+			}
+			Clear = Intended;
+		}
+		return Clear;
+	}
+
+	double DistanceToChargeSquared(const FVector2D& Point, const FVector2D& From, const FVector2D& To)
+	{
+		const FVector2D Segment = To - From;
+		const double LengthSquared = Segment.SizeSquared();
+		const double Along = LengthSquared > UE_SMALL_NUMBER
+			? FMath::Clamp(FVector2D::DotProduct(Point - From, Segment) / LengthSquared, 0.0, 1.0) : 0.0;
+		return FVector2D::DistSquared(Point, From + Segment * Along);
+	}
+}
+
+void AWS2Crowd::UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVector2D& PlayerPos)
+{
+	const auto& Bosses = WS2::FDatabase::Get().Bosses;
+	if (!Bosses.IsValidIndex(Enemy.BossIndex) || !Arena)
+	{
+		return;
+	}
+	const WS2::FBossDef& Def = Bosses[Enemy.BossIndex];
+	const float Pct = Enemy.MaxHp > 0.f ? Enemy.Hp / Enemy.MaxHp : 0.f;
+	while (Enemy.Phase + 1 < Def.Phases.Num() && Pct <= Def.Phases[Enemy.Phase + 1].At)
+	{
+		CancelBossWarning(Enemy, TEXT("phase"));
+		Enemy.ActiveBossCharge.Reset();
+		++Enemy.Phase;
+		if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate([EnemySlot](const FBossRuntime& Entry)
+			{ return Entry.EnemySlot == EnemySlot && !Entry.bDefeated; }))
+		{
+			Runtime->Phase = Enemy.Phase;
+			Runtime->PhaseReached.AddUnique(Enemy.Phase);
+			Runtime->PhasePatterns.Add(Def.Phases[Enemy.Phase].Pattern);
+			Runtime->Hp = Enemy.Hp;
+		}
+		Enemy.FireTimer = 0.30f;
+		UE_LOG(LogWS2Boss, Display, TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s"),
+			*Def.Id, *Def.Name, Enemy.Phase + 1, Def.Phases[Enemy.Phase].At * 100.f, *Def.Phases[Enemy.Phase].Pattern);
+	}
+
+	if (Enemy.ActiveBossCharge.IsValid())
+	{
+		StepBossCharge(Enemy, Dt);
+		Enemy.FireTimer = FMath::Max(0.f, Enemy.FireTimer - Dt);
+		return;
+	}
+	if (Enemy.BossAttack.IsValid())
+	{
+		const float Now = GetWorld()->GetTimeSeconds();
+		if (Now >= Enemy.BossAttack->Warning.ImpactTime)
+		{
+			ResolveBossWarning(Enemy, EnemySlot, Def, Now);
+		}
+		return;
+	}
+
+	Enemy.FireTimer -= Dt;
+	if (Enemy.FireTimer <= 0.f && Def.Phases.IsValidIndex(Enemy.Phase))
+	{
+		BeginBossWarning(Enemy, Def, PlayerPos);
+	}
+}
+
+void AWS2Crowd::BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const FVector2D& PlayerPos)
+{
+	const WS2::FBossPhase& Phase = Def.Phases[Enemy.Phase];
+	const FVector2D Delta = PlayerPos - Enemy.Pos;
+	const FVector2D Aim = Delta.IsNearlyZero() ? FVector2D(1.f, 0.f) : Delta.GetSafeNormal();
+	FaceCityBoss(Enemy, Aim, 360.f);
+	TArray<FVector2D, TInlineAllocator<40>> Scatter;
+	if (Phase.Pattern == TEXT("stoneRain"))
+	{
+		for (int32 Index = 0; Index < FMath::Clamp(Phase.Count, 1, 40); ++Index)
+		{
+			const float X = Rng.Range(-260.f, 260.f);
+			const float Y = Rng.Range(-260.f, 260.f);
+			Scatter.Add(Delta + FVector2D(X, Y));
+		}
+	}
+	const WS2::FBossAttackPattern Pattern = WS2::BuildBossAttackPattern(Phase, Aim, ElapsedTime, Scatter);
+	Enemy.BossAttack = MakeShared<FBossAttackPlan>();
+	FBossAttackPlan& Plan = *Enemy.BossAttack;
+	Plan.Origin = Enemy.Pos;
+	FWS2BossWarning& Warning = Plan.Warning;
+	Warning.Serial = ++NextBossWarningSerial;
+	Warning.Phase = Enemy.Phase + 1;
+	Warning.Style = Pattern.Style;
+	Warning.Pattern = FName(*Phase.Pattern);
+	Warning.Origin = AsWorldPoint(*Arena, Plan.Origin);
+	Warning.StartTime = GetWorld()->GetTimeSeconds();
+	Warning.ImpactTime = Warning.StartTime + Pattern.WarningSeconds;
+	if (Pattern.bCharge)
+	{
+		Plan.ChargeSpeed = Enemy.Speed * 4.65f;
+		Plan.ChargeDamage = FMath::Max(16.f, Enemy.Damage);
+		const FVector2D Desired = Plan.Origin + Aim * (Plan.ChargeSpeed * ChargeDuration);
+		Plan.ChargeEnd = TraceChargePath(*Arena, Plan.Origin, Desired, Enemy.Radius);
+		Warning.Ends.Add(AsWorldPoint(*Arena, Plan.ChargeEnd));
+		Warning.HalfWidth = Enemy.Radius + 34.f;
+	}
+	else
+	{
+		Warning.Ends.Reserve(Pattern.Shots.Num());
+		Plan.Shots.Reserve(Pattern.Shots.Num());
+		const FVector2D Extent = Arena->GetExtent();
+		for (const WS2::FBossAttackShot& Shot : Pattern.Shots)
+		{
+			Plan.Shots.Add({ Shot.Direction, Shot.Speed, Shot.Damage, Shot.Radius });
+			const FVector2D End = ShotEndpoint(Plan.Origin, Shot.Direction, Extent, Shot.Speed * EnemyProjectileLifetime);
+			Warning.Ends.Add(AsWorldPoint(*Arena, End));
+			Warning.HalfWidth = FMath::Max(Warning.HalfWidth, Shot.Radius);
+		}
+	}
+	if (AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>())
+	{
+		State->BossWarnings.Add(Warning);
+		State->ForceNetUpdate();
+	}
+	MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::BossWarning), Warning.Origin);
+	TraceBossAttack(FString::Printf(TEXT("BOSS WARN START serial=%d boss=%s phase=%d pattern=%s style=%d lead=%.3f shots=%d"),
+		Warning.Serial, *Def.Id, Warning.Phase, *Phase.Pattern, static_cast<int32>(Warning.Style), Pattern.WarningSeconds, Plan.Shots.Num()));
+}
+
+void AWS2Crowd::ResolveBossWarning(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossDef& Def, float Now)
+{
+	const TSharedPtr<FBossAttackPlan> Plan = MoveTemp(Enemy.BossAttack);
+	const FWS2BossWarning& Warning = Plan->Warning;
+	const WS2::FBossPhase& Phase = Def.Phases[Enemy.Phase];
+	const FColor Color = FColor::FromHex(Def.Color);
+	const FLinearColor ShotColor(Color.R / 255.f, Color.G / 255.f, Color.B / 255.f);
+	int32 Emitted = 0;
+	double AimError = 0.0;
+	double OriginError = FVector2D::Distance(Enemy.Pos, Plan->Origin);
+	for (const FBossLockedShot& Shot : Plan->Shots)
+	{
+		const int32 Before = EnemyProjectiles.Num();
+		FireEnemyShot(Plan->Origin, Shot.Direction, Shot.Speed, Shot.Damage, ShotColor, Shot.Radius);
+		if (EnemyProjectiles.Num() > Before)
+		{
+			++Emitted;
+			const FEnemyShot& Fired = EnemyProjectiles.Last();
+			AimError = FMath::Max(AimError, FVector2D::Distance(Fired.Vel.GetSafeNormal(), Shot.Direction));
+			OriginError = FMath::Max(OriginError, FVector2D::Distance(Fired.Pos, Plan->Origin));
+		}
+	}
+	if (Warning.Style == EWS2BossWarningStyle::Charge && !Plan->ChargeEnd.Equals(Plan->Origin, 0.1))
+	{
+		Enemy.ActiveBossCharge = Plan;
+	}
+	if (!Phase.Summon.IsEmpty())
+	{
+		BossSummons.Add({ Plan->Origin, Phase.Summon });
+	}
+	if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate([EnemySlot](const FBossRuntime& Entry)
+		{ return Entry.EnemySlot == EnemySlot && !Entry.bDefeated; }))
+	{
+		++Runtime->Attacks;
+		Runtime->Hp = Enemy.Hp;
+	}
+	Enemy.FireTimer = FMath::Max(0.22f, Phase.Cooldown - (Warning.ImpactTime - Warning.StartTime));
+	RemoveBossWarning(Warning.Serial);
+	TraceBossAttack(FString::Printf(TEXT("BOSS WARN RESOLVE serial=%d boss=%s phase=%d pattern=%s elapsed=%.3f shots=%d aimDelta=%.6f originDelta=%.3f"),
+		Warning.Serial, *Def.Id, Warning.Phase, *Phase.Pattern, Now - Warning.StartTime, Emitted, AimError, OriginError));
+}
+
+void AWS2Crowd::StepBossCharge(FEnemy& Enemy, float Dt)
+{
+	const TSharedPtr<FBossAttackPlan> Plan = Enemy.ActiveBossCharge;
+	const FVector2D Before = Enemy.Pos;
+	const FVector2D Delta = Plan->ChargeEnd - Before;
+	const double Distance = Delta.Size();
+	if (Distance <= UE_SMALL_NUMBER)
+	{
+		Enemy.ActiveBossCharge.Reset();
+		return;
+	}
+	const FVector2D Intended = Before + Delta * FMath::Min(1.0, static_cast<double>(Plan->ChargeSpeed * Dt) / Distance);
+	Enemy.Pos = TraceChargePath(*Arena, Before, Intended, Enemy.Radius);
+	if (!Enemy.Pos.Equals(Intended, 0.1) || Enemy.Pos.Equals(Plan->ChargeEnd, 0.1))
+	{
+		Enemy.ActiveBossCharge.Reset();
+	}
+	for (AWS2PlayerPawn* Pawn : Players)
+	{
+		if (!Enemy.bAlive || !IsValid(Pawn) || Pawn->bDown)
+		{
+			continue;
+		}
+		const TWeakObjectPtr<AWS2PlayerPawn> Victim(Pawn);
+		const double Reach = Enemy.Radius + Pawn->GetRadius();
+		if (Plan->ChargeVictims.Contains(Victim) ||
+			DistanceToChargeSquared(Pawn->GetArenaPos(), Before, Enemy.Pos) > FMath::Square(Reach))
+		{
+			continue;
+		}
+		Plan->ChargeVictims.Add(Victim);
+		const float HpBefore = Pawn->Hp;
+		Pawn->ApplyContactDamage(Plan->ChargeDamage, EWS2IncomingDamage::BossCharge, -Delta);
+		TraceBossAttack(FString::Printf(TEXT("BOSS CHARGE CONTACT serial=%d damage=%.2f pawn=%s"),
+			Plan->Warning.Serial, FMath::Max(0.f, HpBefore - Pawn->Hp), *Pawn->GetName()));
+	}
+}
+
+void AWS2Crowd::CancelBossWarning(FEnemy& Enemy, const TCHAR* Reason)
+{
+	if (!Enemy.BossAttack.IsValid())
+	{
+		return;
+	}
+	const int32 Serial = Enemy.BossAttack->Warning.Serial;
+	Enemy.BossAttack.Reset();
+	RemoveBossWarning(Serial);
+	TraceBossAttack(FString::Printf(TEXT("BOSS WARN CANCEL serial=%d reason=%s"), Serial, Reason));
+}
+
+void AWS2Crowd::RemoveBossWarning(int32 Serial)
+{
+	if (AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>())
+	{
+		State->BossWarnings.RemoveAll([Serial](const FWS2BossWarning& Warning) { return Warning.Serial == Serial; });
+		State->ForceNetUpdate();
+	}
+}

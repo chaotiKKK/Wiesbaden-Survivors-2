@@ -1,20 +1,57 @@
 #pragma once
 
+#include "Brushes/SlateImageBrush.h"
 #include "CoreMinimal.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Widgets/SCompoundWidget.h"
 #include "WS2RunState.h"
+
+class UTexture2D;
+
+struct FWS2AbilityScreenPath
+{
+	TArray<FVector2f> Points;
+	FLinearColor Tint = FLinearColor::White;
+	bool bAccent = false;
+	bool bLocal = false;
+	int32 BossSerial = 0;
+};
+
+DECLARE_DELEGATE_OneParam(FWS2GatherAbilityPaths, TArray<FWS2AbilityScreenPath>&);
+DECLARE_DELEGATE_OneParam(FWS2PickShop, int32);
 
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
 class WS2UI_API SWS2Hud : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SWS2Hud) {}
+	SLATE_BEGIN_ARGS(SWS2Hud)
+		: _MobileLayout(false)
+	{}
+		SLATE_ARGUMENT(bool, MobileLayout)
 		SLATE_ARGUMENT(TSharedPtr<FWS2RunState>, State)
+		SLATE_ATTRIBUTE(TOptional<FVector2D>, LocalPlayerMarker)
+		SLATE_ATTRIBUTE(FText, MaterialPickup)
+		SLATE_EVENT(FWS2GatherAbilityPaths, GatherAbilityPaths)
+		SLATE_EVENT(FWS2PickShop, OnPickShop)
+		SLATE_EVENT(FSimpleDelegate, OnRerollShop)
+		SLATE_EVENT(FSimpleDelegate, OnSkipShop)
+		SLATE_EVENT(FSimpleDelegate, OnRestartRun)
+		SLATE_EVENT(FSimpleDelegate, OnLeaveRun)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
+	FString GetShopProofSummary() const;
 
 private:
+	struct FShopCard
+	{
+		FText Title;
+		FText Kind;
+		FText Effect;
+		int32 Cost = INDEX_NONE;
+		bool bAvailable = true;
+		bool bAlreadyEquipped = false;
+	};
 	FText WaveText() const;
 	FText TimerText() const;
 	FText HpText() const;
@@ -25,17 +62,49 @@ private:
 	FText ArenaText() const;
 	FText HeroText() const;
 	FText WeaponText() const;
+	const FSlateBrush* WeaponSpriteBrush() const;
 	FText StatusText() const;
 	FText LevelText() const;
+	FText AbilityNameText() const;
+	FText AbilityStateText() const;
+	float AbilityCharge() const;
+	TSharedRef<SWidget> AbilityCard();
+	FText EvadeStateText() const;
+	float EvadeCharge() const;
+	TSharedRef<SWidget> EvadeCard();
+	bool HasRunResult() const;
+	FSlateColor RunResultColor() const;
+	TSharedRef<SWidget> RunResultPanel();
+	TSharedRef<SWidget> RevivePanel();
 	FText PartyText() const;
 	FText MetaText() const;
 	FText BossText() const;
 	FText ShopTitleText() const;
-	FText ShopOffersText() const;
-	FText ShopHintText() const;
+	FText ShopRerollText() const;
+	FText ShopPriceText(int32 Index) const;
+	FText ShopShortageText(int32 Index) const;
+	FSlateColor ShopPriceColor(int32 Index) const;
+	const FShopCard* GetShopCard(int32 Index) const;
+	TSharedRef<SWidget> ShopOfferCard(int32 Index);
+	mutable TArray<FWS2ShopOffer> CachedShopRows;
+	mutable TArray<FShopCard> CachedShopCards;
 	FText ToastText() const;
 	float HpPercent() const;
 	float BossPercent() const;
 
+	struct FWeaponSprite
+	{
+		explicit FWeaponSprite(UTexture2D* InTexture);
+		TStrongObjectPtr<UObject> Texture;
+		FSlateImageBrush Brush;
+	};
+	mutable TMap<FName, TUniquePtr<FWeaponSprite>> WeaponSprites;
+
 	TSharedPtr<FWS2RunState> State;
+	bool bMobileLayout = false;
+	FWS2PickShop OnPickShop;
+	FSimpleDelegate OnRerollShop;
+	FSimpleDelegate OnSkipShop;
+	FSimpleDelegate OnRestartRun;
+	FSimpleDelegate OnLeaveRun;
 };

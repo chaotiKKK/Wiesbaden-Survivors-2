@@ -7,6 +7,7 @@
 #include "WS2Arena.generated.h"
 
 class UStaticMeshComponent;
+class APlayerController;
 
 /**
  * Runtime-built arena. Everything (floor, perimeter, blocks, cover, hazards) is
@@ -26,14 +27,20 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	void Configure(const WS2::FArenaDef& InDef);
+	void ResetForRun();
 	bool ResolveCircle(FVector2D& Pos, float Radius) const;
 	FVector2D ClampToBounds(const FVector2D& Pos, float Radius) const;
 	FVector2D GetRandomOpenPoint(FWS2Rng& Rng, float Radius) const;
+	bool IsClearOfMovingWallTracks(const FVector2D& Position, double Radius) const;
 
 	FVector2D GetExtent() const { return FVector2D(Def.W, Def.H); }
 	FVector2D GetCenter() const { return FVector2D(Def.W * 0.5f, Def.H * 0.5f); }
 	const WS2::FArenaDef& GetDef() const { return Def; }
 	FString GetKitName() const { return KitName; }
+
+	bool HasCitySightlineRoofs() const { return !CityRoofSightlines.IsEmpty(); }
+	void UpdateCitySightlines(const FVector& View, TConstArrayView<FBox> Subjects, float DeltaSeconds);
+	void TraceCitySightlineShot(const FVector& View, const FBox& Subject, uint32 Serial, const FString& Boss) const;
 
 	FVector2D ArenaToWorld(const FVector2D& P) const { return FVector2D(P.X - Def.W * 0.5f, P.Y - Def.H * 0.5f); }
 	FVector2D WorldToArena(const FVector2D& W) const { return FVector2D(W.X + Def.W * 0.5f, W.Y + Def.H * 0.5f); }
@@ -80,6 +87,19 @@ public:
 	TArray<FBlock> Blocks;
 
 private:
+	struct FCityRoofSightline
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Mesh;
+		FBox FullBounds {ForceInit};
+		FVector FullScale = FVector::OneVector;
+		int32 BlockIndex = INDEX_NONE;
+		double OpenUntil = 0.0;
+		float Open = 0.f;
+	};
+
+	TArray<FCityRoofSightline> CityRoofSightlines;
+
+	void RememberCityRoof(UStaticMeshComponent& Mesh, int32 BlockIndex);
 	void Build();
 	void BuildKurparkLayout();
 	void BuildStreetLayout();
@@ -87,6 +107,8 @@ private:
 	void BuildRoomLayout();
 	void BuildBossLayout();
 	void AddArenaMods();
+	uint32 GetLayoutDigest() const;
+	void TraceInnenstadtDressing(bool bAuthored, bool bGroundLoaded) const;
 	void AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover, float Height, const FString& Piece);
 	bool OverlapsAny(const FVector2D& Min, const FVector2D& Max, float Padding) const;
 
@@ -94,7 +116,10 @@ private:
 		float UniformScale, float Yaw, const FLinearColor& Tint, float TargetHeight = 0.f);
 	UStaticMesh* LoadKitMesh(const FString& Piece);
 	UStaticMeshComponent* AddDisc(const FVector2D& Center, float Radius, const FLinearColor& Color, float Z);
-	void UpdateMovingWalls(float DeltaSeconds);
+	void ApplyMovingWallPhase(double PhaseTime);
+	void TraceMovingWalls(double PhaseTime);
+	void TraceParkCover(double PhaseTime);
+	void TracePromenadeMeshes(const APlayerController& Controller, const TCHAR* Pose, FIntPoint Viewport) const;
 	FLinearColor PieceTint(const FString& Piece) const;
 
 	TMap<FString, UStaticMesh*> KitMeshes;
@@ -103,7 +128,9 @@ private:
 	WS2::FArenaDef Def;
 	FString KitName;
 	bool bConfigured = false;
-	float ElapsedTime = 0.f;
+	double MovingWallPhaseReceivedAt = 0.0;
+	double NextWallProofTime = 0.0;
+	int32 ParkCoverShotIndex = 0;
 
 	TArray<FPoisonPool> PoisonPools;
 	TArray<FSpeedField> SpeedFields;
@@ -114,6 +141,12 @@ private:
 
 	UFUNCTION()
 	void OnRep_NetArenaId();
+
+	UPROPERTY(ReplicatedUsing = OnRep_MovingWallPhase)
+	double MovingWallPhase = -1.0;
+
+	UFUNCTION()
+	void OnRep_MovingWallPhase();
 
 	UPROPERTY()
 	USceneComponent* Root = nullptr;

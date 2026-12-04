@@ -1,0 +1,329 @@
+#include "WS2AudioPalette.h"
+#include "WS2BossDefeatAudio.h"
+
+namespace WS2Audio::Palette
+{
+	namespace
+	{
+		struct FClipLevel
+		{
+			float Seconds;
+			float Peak;
+		};
+
+		struct FNoise
+		{
+			float Low = 0.f;
+			float Band = 0.f;
+			float Air = 0.f;
+		};
+
+		FClipLevel ClipLevel(ESfx Sfx)
+		{
+			switch (Sfx)
+			{
+			case ESfx::Shot:          return { 0.093f, 0.40f };
+			case ESfx::Hit:           return { 0.112f, 0.46f };
+			case ESfx::Kill:          return { 0.205f, 0.49f };
+			case ESfx::Pickup:        return { 0.192f, 0.44f };
+			case ESfx::LevelUp:       return { 0.455f, 0.62f };
+			case ESfx::Wave:          return { 0.453f, 0.50f };
+			case ESfx::Boss:          return { 0.823f, 0.63f };
+			case ESfx::Down:          return { 0.445f, 0.62f };
+			case ESfx::Shop:          return { 0.254f, 0.48f };
+			case ESfx::Win:           return { 0.714f, 0.66f };
+			case ESfx::Ability:       return { 0.310f, 0.62f };
+			case ESfx::AbilityImpact: return { 0.298f, 0.64f };
+			case ESfx::BossWarning:   return { 0.338f, 0.70f };
+			case ESfx::Defeat:        return { 0.845f, 0.62f };
+			case ESfx::Revive:        return { 0.382f, 0.56f };
+			case ESfx::HitBlocked:    return { 0.165f, 0.55f };
+			case ESfx::HitCritical:   return { 0.208f, 0.62f };
+			case ESfx::WeaponPistol:    return { 0.101f, 0.43f };
+			case ESfx::WeaponSmg:       return { 0.068f, 0.34f };
+			case ESfx::WeaponShotgun:   return { 0.219f, 0.54f };
+			case ESfx::WeaponChaingun:  return { 0.091f, 0.39f };
+			case ESfx::WeaponSniper:    return { 0.237f, 0.50f };
+			case ESfx::WeaponRail:      return { 0.158f, 0.47f };
+			case ESfx::WeaponWater:     return { 0.213f, 0.39f };
+			case ESfx::WeaponNunchaku:  return { 0.153f, 0.39f };
+			case ESfx::WeaponTesla:     return { 0.185f, 0.44f };
+			case ESfx::WeaponNotes:     return { 0.224f, 0.46f };
+			case ESfx::WeaponWrench:    return { 0.142f, 0.45f };
+			case ESfx::WeaponSonic:     return { 0.168f, 0.42f };
+			case ESfx::WeaponDirective: return { 0.133f, 0.42f };
+			case ESfx::WeaponHammer:    return { 0.218f, 0.52f };
+			case ESfx::CoverRicochet:   return { 0.116f, 0.41f };
+			case ESfx::CoverSplash:     return { 0.190f, 0.43f };
+			default:                  return { 0.f, 0.f };
+			}
+		}
+
+		float Strike(float Time, float Attack, float Decay)
+		{
+			return Time < 0.f ? 0.f : FMath::Min(1.f, Time / Attack) * FMath::Exp(-Decay * Time);
+		}
+
+		float Sine(float Time, float Hertz, float Pitch, float Slope = 0.f)
+		{
+			const float Cycles = Time * (Hertz + Time * Slope * 0.5f);
+			return FMath::Sin(2.f * PI * Cycles * Pitch);
+		}
+
+		float Bell(float Time, float Hertz, float Pitch, float Decay = 13.f)
+		{
+			if (Time < 0.f)
+			{
+				return 0.f;
+			}
+			return Sine(Time, Hertz, Pitch) * Strike(Time, 0.004f, Decay)
+				+ 0.32f * Sine(Time, Hertz * 2.01f, Pitch) * Strike(Time, 0.003f, Decay * 2.f)
+				+ 0.17f * Sine(Time, Hertz * 2.76f, Pitch) * Strike(Time, 0.002f, Decay * 3.5f);
+		}
+
+		float AlarmPulse(float Time, float Hertz, float Pitch, float Length, const FNoise& Noise)
+		{
+			if (Time < 0.f || Time >= Length)
+			{
+				return 0.f;
+			}
+			const float Tail = FMath::Min(1.f, (Length - Time) * 100.f);
+			const float Body = Sine(Time, Hertz, Pitch, 190.f)
+				+ 0.43f * Sine(Time, Hertz * 2.04f, Pitch, 280.f)
+				+ 0.18f * Sine(Time, Hertz * 3.08f, Pitch);
+			return Tail * (Strike(Time, 0.005f, 12.f) * Body
+				+ 0.36f * Strike(Time, 0.002f, 75.f) * Noise.Band);
+		}
+
+		float RenderSample(ESfx Sfx, float T, float Pitch, const FNoise& Noise)
+		{
+			switch (Sfx)
+			{
+			case ESfx::Shot:
+				return Strike(T, 0.0018f, 90.f) * (0.80f * Noise.Air + 0.55f * Noise.Band)
+					+ Strike(T, 0.0025f, 42.f) * (0.90f * Sine(T, 165.f, Pitch, -940.f) + 0.26f * Sine(T, 417.f, Pitch, -1550.f))
+					+ Strike(T - 0.035f, 0.0015f, 130.f) * (0.34f * Noise.Band + 0.17f * Noise.Air);
+			case ESfx::Hit:
+				return Strike(T, 0.003f, 37.f) * (0.78f * Sine(T, 138.f, Pitch, -790.f) + 0.56f * Noise.Low)
+					+ Strike(T, 0.002f, 76.f) * (0.70f * Noise.Band + 0.24f * Noise.Air);
+			case ESfx::Kill:
+				return Strike(T, 0.004f, 23.f) * (0.72f * Sine(T, 135.f, Pitch, -470.f) + 0.37f * Noise.Low)
+					+ Strike(T, 0.0015f, 42.f) * (0.55f * Noise.Band + 0.36f * Noise.Air)
+					+ Strike(T - 0.065f, 0.004f, 52.f) * (0.40f * Noise.Band + 0.26f * Noise.Air);
+			case ESfx::Pickup:
+				return 0.74f * Bell(T, 743.f, Pitch, 26.f) + 0.40f * Bell(T - 0.052f, 1114.f, Pitch, 25.f);
+			case ESfx::LevelUp:
+				return 0.6f * Bell(T, 440.f, Pitch) + 0.60f * Bell(T - 0.071f, 554.37f, Pitch)
+					+ 0.60f * Bell(T - 0.137f, 659.25f, Pitch) + 0.78f * Bell(T - 0.218f, 880.f, Pitch);
+			case ESfx::Wave:
+				return 0.69f * Strike(T, 0.028f, 10.f) * (Sine(T, 121.f, Pitch, 80.f) + 0.24f * Sine(T, 246.f, Pitch, 145.f))
+					+ 0.42f * Bell(T - 0.119f, 321.f, Pitch, 16.f);
+			case ESfx::Boss:
+				return Strike(T, 0.035f, 5.9f) * (0.72f * Sine(T, 63.f, Pitch, -18.f) + 0.59f * Sine(T, 133.f, Pitch, -47.f) + 0.46f * Noise.Low)
+					+ 0.57f * Strike(T - 0.195f, 0.012f, 14.f) * (Sine(T, 176.f, Pitch, -91.f) + 0.34f * Noise.Band);
+			case ESfx::Down:
+				return Strike(T, 0.009f, 10.f) * (0.73f * Sine(T, 281.f, Pitch, -420.f) + 0.20f * Sine(T, 556.f, Pitch, -806.f))
+					+ 0.42f * Bell(T - 0.145f, 163.f, Pitch, 19.f);
+			case ESfx::Shop:
+				return 0.63f * Bell(T, 587.33f, Pitch, 22.f) + 0.63f * Bell(T - 0.078f, 880.f, Pitch, 20.f);
+			case ESfx::Win:
+				return 0.61f * Bell(T, 392.f, Pitch) + 0.63f * Bell(T - 0.108f, 493.88f, Pitch)
+					+ 0.61f * Bell(T - 0.211f, 587.33f, Pitch)
+					+ 0.66f * Bell(T - 0.321f, 783.99f, Pitch, 8.f) + 0.32f * Bell(T - 0.321f, 987.77f, Pitch);
+			case ESfx::Ability:
+				return Strike(T, 0.011f, 18.f) * (0.75f * Sine(T, 195.f, Pitch, 920.f) + 0.30f * Sine(T, 393.f, Pitch, 1730.f))
+					+ 0.65f * Bell(T - 0.103f, 587.33f, Pitch, 21.f)
+					+ 0.33f * Strike(T - 0.119f, 0.004f, 38.f) * Noise.Band;
+			case ESfx::AbilityImpact:
+				return Strike(T, 0.004f, 13.f) * (0.83f * Sine(T, 116.f, Pitch, -260.f) + 0.47f * Sine(T, 239.f, Pitch, -520.f) + 0.72f * Noise.Low)
+					+ Strike(T, 0.002f, 32.f) * (0.70f * Noise.Band + 0.48f * Noise.Air)
+					+ 0.32f * Strike(T - 0.069f, 0.01f, 18.f) * Noise.Air;
+			case ESfx::BossWarning:
+				return 0.89f * AlarmPulse(T, 292.f, Pitch, 0.108f, Noise)
+					+ AlarmPulse(T - 0.154f, 389.f, Pitch, 0.154f, Noise);
+			case ESfx::Defeat:
+				return 0.67f * Bell(T, 228.f, Pitch, 10.f) + 0.55f * Bell(T - 0.153f, 181.f, Pitch, 9.f)
+					+ Strike(T - 0.321f, 0.024f, 7.f) * (0.55f * Sine(T, 127.f, Pitch, -38.f) + 0.30f * Noise.Low);
+			case ESfx::Revive:
+				return 0.61f * Bell(T, 329.63f, Pitch, 19.f) + 0.58f * Bell(T - 0.073f, 440.f, Pitch, 16.f)
+					+ 0.64f * Bell(T - 0.145f, 659.25f, Pitch, 16.f);
+			case ESfx::HitBlocked:
+				return 0.88f * Bell(T, 816.f, Pitch, 38.f) + 0.38f * Bell(T - 0.022f, 1170.f, Pitch, 43.f)
+					+ Strike(T, 0.0013f, 120.f) * (0.68f * Noise.Air + 0.38f * Noise.Band);
+			case ESfx::HitCritical:
+				return Strike(T, 0.0023f, 20.f) * (0.96f * Sine(T, 140.f, Pitch, -465.f) + 0.42f * Sine(T, 281.f, Pitch, -660.f) + 0.58f * Noise.Low)
+					+ Strike(T, 0.0015f, 57.f) * (0.78f * Noise.Band + 0.75f * Noise.Air)
+					+ 0.41f * Bell(T - 0.015f, 1327.f, Pitch, 42.f);
+			case ESfx::WeaponPistol:
+				// Fast dry report, small recoil body and a separate slide click.
+				return Strike(T, 0.001f, 125.f) * (1.08f * Noise.Air + 0.53f * Noise.Band)
+					+ Strike(T, 0.0015f, 73.f) * (0.79f * Sine(T, 214.f, Pitch, -1340.f) + 0.30f * Noise.Low)
+					+ 0.31f * Bell(T - 0.031f, 1520.f, Pitch, 116.f);
+			case ESfx::WeaponSmg:
+				// Short, compact pulse with just enough mechanism to read at high cadence.
+				return Strike(T, 0.001f, 143.f) * (0.68f * Noise.Band + 0.56f * Noise.Air)
+					+ Strike(T, 0.0015f, 108.f) * (0.56f * Sine(T, 314.f, Pitch, -1920.f) + 0.33f * Noise.Low)
+					+ Strike(T - 0.019f, 0.0015f, 140.f) * (0.35f * Noise.Band + 0.35f * Sine(T - 0.019f, 1660.f, Pitch));
+			case ESfx::WeaponShotgun:
+				// Layer the initial blast with an irregular pellet-like diffuse return.
+				return Strike(T, 0.0015f, 62.f) * (0.77f * Noise.Band + 0.88f * Noise.Air)
+					+ Strike(T, 0.003f, 32.f) * (0.96f * Sine(T, 117.f, Pitch, -480.f) + 0.71f * Noise.Low)
+					+ 0.38f * Strike(T - 0.031f, 0.004f, 32.f) * Noise.Band
+					+ 0.24f * Strike(T - 0.063f, 0.005f, 24.f) * (Noise.Band + 0.60f * Noise.Air)
+					+ 0.15f * Strike(T - 0.089f, 0.004f, 21.f) * Sine(T - 0.089f, 298.f, Pitch, -460.f);
+			case ESfx::WeaponChaingun:
+			{
+				// A low rotary pulse and short steady tail stack into a mechanical cadence.
+				const float Rotor = 0.72f + 0.28f * Sine(T, 76.f, Pitch);
+				return Strike(T, 0.0015f, 103.f) * (0.61f * Noise.Band + 0.56f * Noise.Air)
+					+ Strike(T, 0.003f, 51.f) * Rotor * (0.90f * Sine(T, 119.f, Pitch, -240.f) + 0.40f * Noise.Low)
+					+ 0.24f * Strike(T - 0.014f, 0.003f, 69.f) * Rotor * Sine(T, 743.f, Pitch);
+			}
+			case ESfx::WeaponSniper:
+				// Bright pressure crack followed by opposing pitch and a thin trailing reflection.
+				return Strike(T, 0.001f, 92.f) * (1.10f * Noise.Air + 0.44f * Noise.Band)
+					+ Strike(T, 0.0018f, 56.f) * (0.77f * Sine(T, 303.f, Pitch, -1660.f) + 0.42f * Noise.Low)
+					+ 0.29f * Strike(T - 0.039f, 0.005f, 22.f) * (Noise.Band + 0.53f * Noise.Air)
+					+ 0.20f * Strike(T - 0.073f, 0.012f, 15.f) * Sine(T - 0.073f, 680.f, Pitch, -1740.f);
+			case ESfx::WeaponRail:
+			{
+				// The discharge starts immediately. A narrow, rising coil tone trails it.
+				const float Coil = T - 0.013f;
+				return Strike(T, 0.0018f, 84.f) * (0.79f * Sine(T, 175.f, Pitch, -640.f) + 0.54f * Noise.Air)
+					+ Strike(Coil, 0.019f, 21.f) * (0.93f * Sine(Coil, 512.f, Pitch, 10740.f)
+						+ 0.29f * Sine(Coil, 1027.f, Pitch, 21200.f))
+					+ 0.22f * Strike(T - 0.067f, 0.006f, 31.f) * Noise.Band;
+			}
+			case ESfx::WeaponWater:
+			{
+				// Valve pop, then turbulent spray with uneven flow and a falling bubble tone.
+				const float Flow = 0.72f + 0.15f * Sine(T, 28.f, Pitch, -61.f) + 0.13f * Sine(T, 57.f, Pitch, 110.f);
+				return Strike(T, 0.003f, 100.f) * (0.54f * Noise.Low + 0.33f * Sine(T, 223.f, Pitch, -2600.f))
+					+ Strike(T, 0.020f, 14.f) * Flow * (1.03f * Noise.Band + 0.75f * Noise.Air + 0.27f * Noise.Low)
+					+ 0.25f * Strike(T - 0.048f, 0.009f, 30.f) * Sine(T - 0.048f, 346.f, Pitch, -2160.f);
+			}
+			case ESfx::WeaponNunchaku:
+				// Air on the downstroke and the dry click of the joint, even on a miss.
+				return Strike(T, 0.024f, 20.f) * (0.80f * Noise.Air + 0.64f * Noise.Band)
+					+ 0.33f * Strike(T, 0.022f, 28.f) * Sine(T, 387.f, Pitch, -1580.f)
+					+ Strike(T - 0.057f, 0.0018f, 75.f) * (0.51f * Noise.Band + 0.47f * Sine(T - 0.057f, 619.f, Pitch));
+			case ESfx::WeaponTesla:
+			{
+				// Unsteady arc gates shape a bright spark bed and three asymmetrical breakers.
+				const float Flutter = 0.62f + 0.26f * Sine(T, 133.f, Pitch, -460.f)
+					+ 0.12f * Sine(T, 47.f, Pitch, 140.f);
+				return Strike(T, 0.003f, 28.f) * Flutter * (1.19f * Noise.Air + 0.61f * Noise.Band)
+					+ 0.35f * Strike(T, 0.010f, 22.f) * Sine(T, 388.f, Pitch, -1370.f)
+					+ 0.61f * Strike(T - 0.021f, 0.0014f, 121.f) * Noise.Air
+					+ 0.53f * Strike(T - 0.042f, 0.0016f, 111.f) * (Noise.Band + 0.38f * Noise.Air)
+					+ 0.41f * Strike(T - 0.096f, 0.0013f, 135.f) * Noise.Air;
+			}
+			case ESfx::WeaponNotes:
+			{
+				// A pitched pluck, then a fifth. The variation ratios pick a chord tone.
+				const float Tail = T - 0.029f;
+				return Strike(T, 0.0027f, 25.f) * (0.78f * Sine(T, 523.25f, Pitch) + 0.15f * Sine(T, 1569.75f, Pitch))
+					+ Strike(Tail, 0.0039f, 23.f) * (0.75f * Sine(Tail, 783.99f, Pitch) + 0.23f * Sine(Tail, 1567.98f, Pitch))
+					+ 0.18f * Strike(T, 0.002f, 92.f) * Noise.Band;
+			}
+			case ESfx::WeaponWrench:
+				// Handle swish with a close pair of inharmonic, fast-decaying steel modes.
+				return Strike(T, 0.011f, 35.f) * (0.68f * Noise.Band + 0.30f * Noise.Air)
+					+ 0.71f * Bell(T - 0.021f, 725.f, Pitch, 57.f)
+					+ 0.31f * Bell(T - 0.032f, 1327.f, Pitch, 93.f);
+			case ESfx::WeaponSonic:
+			{
+				// Two quick pressure fronts with a restrained, low midrange resonance.
+				const float Second = T - 0.054f;
+				return Strike(T, 0.006f, 37.f) * (0.95f * Sine(T, 147.f, Pitch, -580.f) + 0.46f * Noise.Low)
+					+ Strike(Second, 0.005f, 36.f) * (0.66f * Sine(Second, 219.f, Pitch, -800.f) + 0.47f * Noise.Band)
+					+ 0.22f * Strike(T, 0.012f, 22.f) * Sine(T, 435.f, Pitch, -1230.f);
+			}
+			case ESfx::WeaponDirective:
+			{
+				// Overdriven small horn with fixed formants and a broken-up envelope.
+				const float Chatter = 0.69f + 0.31f * Sine(T, 42.f, Pitch, -130.f);
+				return Strike(T, 0.007f, 29.f) * Chatter * (0.72f * Sine(T, 636.f, Pitch, 1340.f)
+					+ 0.45f * Sine(T, 1530.f, Pitch, -2430.f) + 0.44f * Noise.Band)
+					+ 0.30f * Strike(T - 0.036f, 0.002f, 67.f) * Noise.Band;
+			}
+			case ESfx::WeaponHammer:
+				// Heavy low-mid knock plus grit and a short handle resonance after the swing.
+				return Strike(T, 0.012f, 33.f) * (0.69f * Noise.Band + 0.41f * Noise.Low)
+					+ Strike(T - 0.024f, 0.005f, 23.f) * (1.11f * Sine(T - 0.024f, 103.f, Pitch, -212.f)
+						+ 0.59f * Sine(T - 0.024f, 231.f, Pitch, -470.f) + 0.43f * Noise.Low)
+					+ 0.24f * Strike(T - 0.072f, 0.003f, 32.f) * Sine(T - 0.072f, 492.f, Pitch);
+			case ESfx::CoverRicochet:
+			{
+				// Hard contact followed by rapidly damped, inharmonic resonance and a stray grit tick.
+				const float Grit = T - 0.023f;
+				return Strike(T, 0.001f, 185.f) * (1.05f * Noise.Air + 0.63f * Noise.Band)
+					+ Strike(T, 0.0015f, 73.f) * (0.78f * Sine(T, 1840.f, Pitch, -10300.f)
+						+ 0.37f * Sine(T, 2875.f, Pitch, -13700.f))
+					+ 0.30f * Strike(Grit, 0.0014f, 147.f) * (0.68f * Noise.Band + 0.38f * Sine(Grit, 960.f, Pitch));
+			}
+			case ESfx::CoverSplash:
+			{
+				// Close, broad water slap followed by three sparse droplets of decreasing weight.
+				const float FirstDrop = T - 0.049f;
+				const float SecondDrop = T - 0.088f;
+				const float LastDrop = T - 0.132f;
+				return Strike(T, 0.0017f, 56.f) * (1.12f * Noise.Band + 0.94f * Noise.Air + 0.30f * Noise.Low)
+					+ 0.41f * Strike(T, 0.0037f, 63.f) * Sine(T, 242.f, Pitch, -2030.f)
+					+ 0.29f * Strike(FirstDrop, 0.0025f, 116.f) * (Sine(FirstDrop, 679.f, Pitch, 3400.f) + 0.38f * Noise.Band)
+					+ 0.17f * Strike(SecondDrop, 0.0021f, 135.f) * Sine(SecondDrop, 1130.f, Pitch, -4700.f)
+					+ 0.12f * Strike(LastDrop, 0.0016f, 155.f) * (Sine(LastDrop, 869.f, Pitch, 2900.f) + 0.40f * Noise.Air);
+			}
+			default:
+				return 0.f;
+			}
+		}
+	}
+
+	void Generate(ESfx Sfx, int32 Variation, TArray<int16>& OutPcm)
+	{
+		if (IsBossDefeatCue(Sfx))
+		{
+			WS2BossDefeatAudio::Build(OutPcm, SampleRate, Sfx == ESfx::BossDownMetal);
+			return;
+		}
+
+		const FClipLevel Clip = ClipLevel(Sfx);
+		if (Clip.Seconds <= 0.f)
+		{
+			OutPcm.Reset();
+			return;
+		}
+		constexpr float PitchRatios[VariationCount] = { 1.f, 0.956f, 1.047f };
+		constexpr float NoteRatios[VariationCount] = { 1.f, 1.25f, 1.5f };
+		const int32 Take = FMath::Clamp(Variation, 0, VariationCount - 1);
+		const float Pitch = Sfx == ESfx::WeaponNotes ? NoteRatios[Take] : PitchRatios[Take];
+		const int32 Samples = FMath::RoundToInt(Clip.Seconds * SampleRate);
+		uint32 NoiseState = 0x9E3779B9u ^ ((static_cast<uint32>(Sfx) + 1u) * 0x85EBCA6Bu)
+			^ (static_cast<uint32>(Take) * 0xC2B2AE35u);
+		float Low = 0.f;
+		float Mid = 0.f;
+		float Peak = 0.f;
+		TArray<float> Signal;
+		Signal.SetNumUninitialized(Samples);
+		for (int32 Index = 0; Index < Samples; ++Index)
+		{
+			const float Time = static_cast<float>(Index) / SampleRate;
+			NoiseState = 1664525u * NoiseState + 1013904223u;
+			const float White = static_cast<float>(NoiseState >> 8u) * (2.f / 16777215.f) - 1.f;
+			Low += (White - Low) * 0.075f;
+			Mid += (White - Mid) * 0.38f;
+			const FNoise Noise{ Low * 1.7f, (Mid - Low) * 1.5f, White - Mid };
+			const float Tail = FMath::Min(1.f, static_cast<float>(Samples - 1 - Index) / (SampleRate * 0.012f));
+			Signal[Index] = RenderSample(Sfx, Time, Pitch, Noise) * Tail;
+			Peak = FMath::Max(Peak, FMath::Abs(Signal[Index]));
+		}
+
+		const float Scale = Peak > 0.f ? Clip.Peak * 32767.f / Peak : 0.f;
+		OutPcm.SetNumUninitialized(Samples);
+		for (int32 Index = 0; Index < Samples; ++Index)
+		{
+			OutPcm[Index] = static_cast<int16>(FMath::RoundToInt(Signal[Index] * Scale));
+		}
+	}
+}

@@ -16,6 +16,7 @@ namespace WS2
 		int32 Pellets = 1;
 		float Spread = 0.f;
 		float Arc = 0.f;
+		float ConeRadians = 0.f;
 		float Pierce = 0.f;
 		float Knockback = 0.f;
 		float BlastRadius = 0.f;
@@ -49,6 +50,14 @@ namespace WS2
 		}
 	};
 
+	struct FHeroAbilityDef
+	{
+		FString Id;
+		FString Name;
+		FString Description;
+		float Cooldown = 0.f;
+	};
+
 	struct FHeroDef
 	{
 		FString Id;
@@ -60,6 +69,7 @@ namespace WS2
 		FString Hat;
 		FString Prop;
 		TMap<FString, float> Stats;
+		FHeroAbilityDef Ability;
 
 		float Stat(const FString& Key) const
 		{
@@ -140,6 +150,8 @@ namespace WS2
 		FString Id;
 		FString Name;
 		FString Unit;
+		float OfferAmount = 0.f;
+		FString OfferEffect;
 	};
 
 	struct FVatInfo

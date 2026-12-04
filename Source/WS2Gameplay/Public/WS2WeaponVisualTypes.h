@@ -1,0 +1,50 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "WS2WeaponVisualTypes.generated.h"
+
+UENUM()
+enum class EWS2WeaponStyle : uint8
+{
+	Brass, Scatter, Slug, Water, Sonic, Notes, Directive, Steel, Storm, Rail,
+	Plasma, Ember, Frost, Toxin, Gravity, Count
+};
+
+UENUM()
+enum class EWS2ProjectileSilhouette : uint8
+{
+	Family, Smg, Chaingun
+};
+
+UENUM()
+enum class EWS2WeaponFxKind : uint8
+{
+	Muzzle, Impact, Sweep, Beam, Link, Ring, Deflect, CoverSpark, CoverSplash, EnemyDefeat
+};
+
+USTRUCT()
+struct FWS2WeaponFx
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FVector2D Start = FVector2D::ZeroVector;
+	UPROPERTY() FVector2D End = FVector2D::ZeroVector;
+	UPROPERTY() float StartedAt = 0.f;
+	UPROPERTY() float Size = 0.f;
+	// Sweep angle in degrees, or the visual profile index for a tagged defeat cue.
+	UPROPERTY() float Aperture = 0.f;
+	UPROPERTY() float StartHeight = 72.f;
+	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
+	UPROPERTY() EWS2WeaponFxKind Kind = EWS2WeaponFxKind::Muzzle;
+};
+
+USTRUCT()
+struct FWS2WeaponFireView
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName WeaponId = NAME_None;
+	UPROPERTY() FVector2D Direction = FVector2D(1.0, 0.0);
+	UPROPERTY() float FiredAt = -1.f;
+	UPROPERTY() uint16 Sequence = 0;
+};

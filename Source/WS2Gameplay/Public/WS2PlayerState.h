@@ -22,5 +22,7 @@ public:
 	UPROPERTY(Replicated)
 	FString HeroName;
 
+	FString JoinHeroId;
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };

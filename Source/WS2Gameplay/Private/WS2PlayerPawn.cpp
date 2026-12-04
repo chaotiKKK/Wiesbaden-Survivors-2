@@ -5,22 +5,68 @@
 #include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "WS2HeroHandPose.h"
+#include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
 #include "WS2Arena.h"
+#include "WS2ArenaCamera.h"
 #include "WS2Audio.h"
 #include "WS2Crowd.h"
 #include "WS2GameMode.h"
+#include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
+#include "WS2SaveGame.h"
+#include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Player, Log, All);
 
 namespace
 {
+	using FStatMember = float AWS2PlayerPawn::*;
+
+	const TMap<FString, FStatMember>& PlayerStatMembers()
+	{
+		static const TMap<FString, FStatMember> Members = {
+			{TEXT("maxHp"), &AWS2PlayerPawn::MaxHp},
+			{TEXT("hpRegen"), &AWS2PlayerPawn::HpRegen},
+			{TEXT("lifesteal"), &AWS2PlayerPawn::LifestealPct},
+			{TEXT("dmgP"), &AWS2PlayerPawn::DamagePct},
+			{TEXT("melee"), &AWS2PlayerPawn::MeleePct},
+			{TEXT("ranged"), &AWS2PlayerPawn::RangedPct},
+			{TEXT("elem"), &AWS2PlayerPawn::ElementPct},
+			{TEXT("atkSpd"), &AWS2PlayerPawn::AttackSpeedPct},
+			{TEXT("crit"), &AWS2PlayerPawn::CritPct},
+			{TEXT("critDmg"), &AWS2PlayerPawn::CritDmgPct},
+			{TEXT("eng"), &AWS2PlayerPawn::Engineering},
+			{TEXT("range"), &AWS2PlayerPawn::RangePct},
+			{TEXT("armor"), &AWS2PlayerPawn::Armor},
+			{TEXT("dodge"), &AWS2PlayerPawn::DodgePct},
+			{TEXT("speed"), &AWS2PlayerPawn::SpeedPct},
+			{TEXT("luck"), &AWS2PlayerPawn::Luck},
+			{TEXT("harvest"), &AWS2PlayerPawn::Harvest},
+			{TEXT("xpGain"), &AWS2PlayerPawn::XpGainPct},
+			{TEXT("expSize"), &AWS2PlayerPawn::ExplosionSizePct},
+			{TEXT("pierce"), &AWS2PlayerPawn::PierceBonus},
+			{TEXT("bounce"), &AWS2PlayerPawn::BounceBonus},
+			{TEXT("knock"), &AWS2PlayerPawn::KnockbackPct},
+			{TEXT("abilityRank"), &AWS2PlayerPawn::AbilityRankBonus},
+			{TEXT("abilityCdMod"), &AWS2PlayerPawn::AbilityCooldownPoints}
+		};
+		return Members;
+	}
+
+	FStatMember FindStatMember(const FString& Id)
+	{
+		const FStatMember* Found = PlayerStatMembers().Find(Id);
+		return Found ? *Found : nullptr;
+	}
+
 	FLinearColor PlayerHex(const FString& Hex, const FLinearColor& Fallback)
 	{
 		FString Value = Hex.TrimStartAndEnd();
@@ -57,6 +103,13 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetCastShadow(false);
 
+	HeldWeapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldWeapon"));
+	HeldWeapon->SetupAttachment(Collision);
+	HeldWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeldWeapon->SetCanEverAffectNavigation(false);
+	HeldWeapon->SetCastShadow(false);
+	HeldWeapon->SetHiddenInGame(true);
+
 	for (int32 Slot = 0; Slot < 6; ++Slot)
 	{
 		const FName ComponentName(*FString::Printf(TEXT("Weapon%d"), Slot));
@@ -73,8 +126,21 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, HeroId);
 	DOREPLIFETIME(AWS2PlayerPawn, Hp);
 	DOREPLIFETIME(AWS2PlayerPawn, MaxHp);
+	DOREPLIFETIME(AWS2PlayerPawn, SpeedPct);
+	DOREPLIFETIME(AWS2PlayerPawn, AbilityRankBonus);
+	DOREPLIFETIME(AWS2PlayerPawn, AbilityCooldownPoints);
+	DOREPLIFETIME(AWS2PlayerPawn, HeroAbilityCue);
+	DOREPLIFETIME(AWS2PlayerPawn, EvadeReadyAt);
+	DOREPLIFETIME(AWS2PlayerPawn, EvadeMotionEndAt);
+	DOREPLIFETIME(AWS2PlayerPawn, EvadeCue);
+	DOREPLIFETIME(AWS2PlayerPawn, HeroAbilityReadyAt);
+	DOREPLIFETIME(AWS2PlayerPawn, HeroAbilityCooldownLength);
+	DOREPLIFETIME(AWS2PlayerPawn, HeroAbilityLastEmergencyWave);
+	DOREPLIFETIME(AWS2PlayerPawn, AbilityMoveBonus);
+	DOREPLIFETIME(AWS2PlayerPawn, AbilityMoveUntil);
 	DOREPLIFETIME(AWS2PlayerPawn, AimDir);
 	DOREPLIFETIME(AWS2PlayerPawn, bDown);
+	DOREPLIFETIME(AWS2PlayerPawn, WeaponFireView);
 }
 
 void AWS2PlayerPawn::BeginPlay()
@@ -86,6 +152,8 @@ void AWS2PlayerPawn::BeginPlay()
 
 	ApplyHeroStats(SelectedHeroId.IsEmpty() ? TEXT("leonidas") : SelectedHeroId);
 	BuildVisual();
+	LastBodyPoseLocation = GetActorLocation();
+	UpdateWeaponPresentation();
 	NetVerifyStartLocation = GetActorLocation();
 
 	UE_LOG(LogWS2Player, Display, TEXT("Player ready: hero=%s hp=%.0f weapon=%s vat=%s clips=%d authority=%d"),
@@ -107,7 +175,10 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	HeroId = Hero ? Hero->Id : TEXT("leonidas");
 	SelectedHeroId = HeroId;
 
-	MaxHp = 100.f + (Hero ? Hero->Stat(TEXT("maxHp")) * 10.f : 0.f);
+	const float AuthoredHp = Hero ? Hero->Stat(TEXT("maxHp")) : 0.f;
+	// Positive heroic health tiers keep the original bonus. Negative values are
+	// actual health penalties, so the low-health roster still spawns alive.
+	MaxHp = FMath::Max(1.f, 100.f + (AuthoredHp >= 0.f ? AuthoredHp * 10.f : AuthoredHp));
 	Hp = bResetHealth ? MaxHp : FMath::Min(Hp, MaxHp);
 	HpRegen = Hero ? Hero->Stat(TEXT("hpRegen")) * 0.4f : 0.f;
 	AttackSpeedPct = Hero ? Hero->Stat(TEXT("atkSpd")) : 0.f;
@@ -116,7 +187,13 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	CritPct = Hero ? Hero->Stat(TEXT("crit")) : 0.f;
 	RangePct = Hero ? Hero->Stat(TEXT("range")) : 0.f;
 	Armor = Hero ? Hero->Stat(TEXT("armor")) : 0.f;
-	SpeedPct = Hero ? Hero->Stat(TEXT("speed")) : 0.f;
+	if (HasAuthority())
+	{
+		SpeedPct = Hero ? Hero->Stat(TEXT("speed")) : 0.f;
+		ResetHeroAbility();
+		AbilityRankBonus = Hero ? Hero->Stat(TEXT("abilityRank")) : 0.f;
+		AbilityCooldownPoints = Hero ? Hero->Stat(TEXT("abilityCdMod")) : 0.f;
+	}
 	CritDmgPct = Hero ? Hero->Stat(TEXT("critDmg")) : 0.f;
 	MeleePct = Hero ? Hero->Stat(TEXT("melee")) : 0.f;
 	ElementPct = Hero ? Hero->Stat(TEXT("elem")) : 0.f;
@@ -142,12 +219,33 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	{
 		const FString StartWeapon = Hero && !Hero->StartWeapon.IsEmpty() ? Hero->StartWeapon : TEXT("pistol");
 		Weapon->SetWeapon(StartWeapon);
+		if (HasAuthority())
+		{
+			WeaponFireView.WeaponId = FName(*StartWeapon);
+			WeaponFireView.FiredAt = -1.f;
+		}
 	}
+}
+
+bool AWS2PlayerPawn::CanBuyWeapon(const FString& WeaponId, int32 Tier) const
+{
+	if (WeaponId.IsEmpty())
+	{
+		return false;
+	}
+	for (const UWS2WeaponComponent* Candidate : Weapons)
+	{
+		if (Candidate && Candidate->GetWeaponId() == WeaponId)
+		{
+			return Tier > Candidate->GetTier();
+		}
+	}
+	return true;
 }
 
 UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId, int32 Tier)
 {
-	if (WeaponId.IsEmpty())
+	if (!CanBuyWeapon(WeaponId, Tier))
 	{
 		return nullptr;
 	}
@@ -155,10 +253,7 @@ UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId,
 	{
 		if (Candidate && Candidate->GetWeaponId() == WeaponId)
 		{
-			if (Tier >= Candidate->GetTier())
-			{
-				Candidate->SetWeapon(WeaponId, Tier);
-			}
+			Candidate->SetWeapon(WeaponId, Tier);
 			return Candidate;
 		}
 	}
@@ -174,6 +269,8 @@ UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId,
 	if (Weapon)
 	{
 		Weapon->SetWeapon(WeaponId, Tier);
+		WeaponFireView.WeaponId = FName(*WeaponId);
+		WeaponFireView.FiredAt = -1.f;
 		UE_LOG(LogWS2Player, Display, TEXT("weapon slots full: replaced slot 1 with %s T%d"), *WeaponId, Tier + 1);
 	}
 	return Weapon;
@@ -185,6 +282,7 @@ void AWS2PlayerPawn::BuildVisual()
 	const WS2::FHeroDef* Hero = Db.FindHero(HeroId);
 
 	UStaticMesh* HeroMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Heroes/Slice/SM_Leonidas.SM_Leonidas"));
+	const bool bSlice = HeroMesh != nullptr;
 	if (!HeroMesh)
 	{
 		HeroMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Heroes/SM_Leonidas.SM_Leonidas"));
@@ -211,10 +309,25 @@ void AWS2PlayerPawn::BuildVisual()
 	}
 
 	HeroVat = Db.FindVat(TEXT("SM_Leonidas"));
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2VAT.M_WS2VAT")))
+	BodyCarryLocation = Body->GetRelativeLocation();
+	UTexture2D* Atlas = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/VAT/SM_Leonidas_VAT.SM_Leonidas_VAT"));
+	static const bool bOldVat = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyherovat"));
+	UMaterialInterface* Base = nullptr;
+	if (!bOldVat && bSlice && Atlas && HeroVat && HeroVat->Frames == WS2HeroHandPose::FrameCount
+		&& HeroVat->AtlasWidth == WS2HeroHandPose::AtlasWidth && Atlas->GetSizeX() == WS2HeroHandPose::AtlasWidth
+		&& Atlas->GetSizeY() == WS2HeroHandPose::FrameCount)
+	{
+		// The cooked local-to-world VAT material also works for a single static mesh.
+		Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT"));
+	}
+	bHeroHandPose = Base != nullptr;
+	if (!Base)
+	{
+		Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2VAT.M_WS2VAT"));
+	}
+	if (Base)
 	{
 		BodyMid = UMaterialInstanceDynamic::Create(Base, Body);
-		UTexture* Atlas = LoadObject<UTexture>(nullptr, TEXT("/Game/Art/VAT/SM_Leonidas_VAT.SM_Leonidas_VAT"));
 		if (Atlas)
 		{
 			BodyMid->SetTextureParameterValue(TEXT("VAT"), Atlas);
@@ -224,8 +337,12 @@ void AWS2PlayerPawn::BuildVisual()
 		FLinearColor Tint = Color * 0.55f;
 		Tint.A = 1.f;
 		BodyMid->SetVectorParameterValue(TEXT("Color"), Tint);
-		BodyMid->SetVectorParameterValue(TEXT("VATExtent"),
-			HeroVat ? HeroVat->Extent : FVector(70.f, 70.f, 140.f));
+		FVector Extent = HeroVat ? HeroVat->Extent : FVector(70.f, 70.f, 140.f);
+		if (bHeroHandPose)
+		{
+			Extent.Y = -Extent.Y;
+		}
+		BodyMid->SetVectorParameterValue(TEXT("VATExtent"), Extent);
 		BodyMid->SetScalarParameterValue(TEXT("VATFrames"), HeroVat ? static_cast<float>(HeroVat->Frames) : 44.f);
 		BodyMid->SetScalarParameterValue(TEXT("VATFps"), HeroVat ? HeroVat->Fps : 24.f);
 		BodyMid->SetScalarParameterValue(TEXT("VATRandomize"), 0.f);
@@ -234,7 +351,8 @@ void AWS2PlayerPawn::BuildVisual()
 		{
 			Body->SetMaterial(Slot, BodyMid);
 		}
-		SetHeroClip(TEXT("idle"));
+		HeroClip.Reset();
+		SetHeroClip(TEXT("idle"), bHeroHandPose ? HeroLocomotionFrame(false) : INDEX_NONE);
 	}
 }
 
@@ -319,30 +437,6 @@ void AWS2PlayerPawn::ServerFireOnce_Implementation()
 	}
 }
 
-void AWS2PlayerPawn::SetHeroClip(const FString& Clip)
-{
-	if (!BodyMid || Clip == HeroClip)
-	{
-		return;
-	}
-
-	HeroClip = Clip;
-	const FIntPoint Range = HeroVat ? HeroVat->Clip(Clip, FIntPoint(0, HeroVat->Frames)) : FIntPoint(0, 16);
-	BodyMid->SetScalarParameterValue(TEXT("VATStart"), static_cast<float>(Range.X));
-	BodyMid->SetScalarParameterValue(TEXT("VATCount"), static_cast<float>(Range.Y));
-}
-
-void AWS2PlayerPawn::PlayAttackAnim()
-{
-	if (!HasAuthority())
-	{
-		return;
-	}
-	AttackAnimLeft = 0.42f;
-	SetHeroClip(TEXT("attack"));
-	MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::Shot), GetActorLocation());
-}
-
 void AWS2PlayerPawn::MulticastPlaySfx_Implementation(uint8 Sfx, FVector Location)
 {
 	WS2Audio::Play(GetWorld(), static_cast<WS2Audio::ESfx>(Sfx), Location, 0.5f, this);
@@ -351,6 +445,21 @@ void AWS2PlayerPawn::MulticastPlaySfx_Implementation(uint8 Sfx, FVector Location
 void AWS2PlayerPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	// The controller can pause while this frame's actor ticks are already queued.
+	if (GetWorld()->IsPaused())
+	{
+		return;
+	}
+	const AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
+	if (NetState && NetState->Outcome != EWS2RunOutcome::InProgress)
+	{
+		InputVector = FVector2D::ZeroVector;
+		bEvadeRequested = false;
+		FinishEvade(TEXT("outcome"));
+		UpdateBodyPresentation(DeltaSeconds, false, true);
+		return;
+	}
 
 	if (!HasAuthority())
 	{
@@ -368,14 +477,15 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		// The client sends its axis vector once per frame and lets the server
-		// simulate movement; only the facing is interpolated locally from the
-		// replicated aim direction.
+		// Keep the RPC in screen axes; prediction and authority apply the same
+		// basis before moving or recording the world-space evade heading.
 		if (IsLocallyControlled())
 		{
-			if (InputVector.SizeSquared() > 0.0001f)
+			const FVector2D Direction = AWS2ArenaCamera::ScreenToWorldMovement(InputVector);
+			ConsumeEvadeInput(Direction);
+			if (!IsEvading() && Direction.SizeSquared() > 0.0001f)
 			{
-				ApplyMovementStep(DeltaSeconds, InputVector);
+				ApplyMovementStep(DeltaSeconds, Direction);
 			}
 			ServerSetInput(InputVector.Y, InputVector.X);
 			InputVector = FVector2D::ZeroVector;
@@ -392,17 +502,16 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 					*GetName(), MoveDistance, *GetActorLocation().ToCompactString()));
 			}
 		}
-		if (Body && AimDir.SizeSquared() > 0.01f)
-		{
-			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(AimDir.Y, AimDir.X));
-			Body->SetRelativeRotation(FRotator(0.f, Yaw, 0.f));
-		}
+		UpdateBodyPresentation(DeltaSeconds, IsEvading(), NetState && NetState->bShopOpen);
+		UpdateWeaponPresentation();
 		return;
 	}
 
 	AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
-	if (!GameMode)
+	if (!GameMode || GameMode->HasFinishedRun())
 	{
+		FinishEvade(TEXT("outcome"));
+		UpdateBodyPresentation(DeltaSeconds, false, true);
 		return;
 	}
 
@@ -414,8 +523,27 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 			RemoteInput = FVector2D::ZeroVector;
 		}
 	}
-	const FVector2D Direction = IsLocallyControlled() ? InputVector : RemoteInput;
-	ApplyMovementStep(DeltaSeconds, Direction);
+	StepEvadeProof(DeltaSeconds);
+	const bool bLocal = IsLocallyControlled();
+	const FVector2D Direction = AWS2ArenaCamera::ScreenToWorldMovement(bLocal ? InputVector : RemoteInput);
+	if (bLocal)
+	{
+		ConsumeEvadeInput(Direction);
+	}
+	const AWS2Arena* EvadeArena = GameMode->GetArena();
+	if (bDown || GameMode->IsShopOpen() || !EvadeArena)
+	{
+		FinishEvade(TEXT("interrupted"));
+	}
+	const bool bEvadeStep = IsEvading();
+	if (bEvadeStep)
+	{
+		AdvanceEvade(DeltaSeconds, *EvadeArena);
+	}
+	else
+	{
+		ApplyMovementStep(DeltaSeconds, Direction);
+	}
 	if (GameMode->IsNetVerifyActive() && !bNetVerifyMoveLogged)
 	{
 		const float MoveDistance = FVector::Dist2D(GetActorLocation(), NetVerifyStartLocation);
@@ -433,37 +561,30 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 		}
 	}
 
-	if (HpRegen > 0.f && !bDown)
+	if (HpRegen > 0.f && !bDown && !GameMode->IsManualWaveBreak())
 	{
+		const float BeforeRegen = Hp;
 		Hp = FMath::Min(MaxHp, Hp + HpRegen * DeltaSeconds);
+		if (RegenProofElapsed >= 0.f)
+		{
+			RegenProofElapsed += DeltaSeconds;
+			RegenProofAmount += Hp - BeforeRegen;
+			if (RegenProofElapsed >= 2.f)
+			{
+				const FString Marker = FString::Printf(TEXT("STAT REGEN PROOF rate=%.3f dt=%.3f healed=%.3f hp=%.3f maxHp=%.3f"),
+					HpRegen, RegenProofElapsed, RegenProofAmount, Hp, MaxHp);
+				UE_LOG(LogWS2Player, Display, TEXT("%s"), *Marker);
+				WS2PackageTrace::Write(Marker);
+				RegenProofElapsed = -1.f;
+			}
+		}
 	}
 
 	FindTarget();
+	TickHeroAbility(*GameMode);
 
-	// Clip switching: attack overrides locomotion, run overrides idle.
-	if (AttackAnimLeft > 0.f)
-	{
-		AttackAnimLeft = FMath::Max(0.f, AttackAnimLeft - DeltaSeconds);
-		if (AttackAnimLeft <= 0.f)
-		{
-			SetHeroClip(bWasMoving ? TEXT("run") : TEXT("idle"));
-		}
-	}
-	else
-	{
-		const bool bMoving = Direction.SizeSquared() > 0.01f;
-		if (bMoving != bWasMoving)
-		{
-			bWasMoving = bMoving;
-			SetHeroClip(bMoving ? TEXT("run") : TEXT("idle"));
-		}
-	}
-
-	if (Body)
-	{
-		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(AimDir.Y, AimDir.X));
-		Body->SetRelativeRotation(FRotator(0.f, Yaw, 0.f));
-	}
+	UpdateBodyPresentation(DeltaSeconds, bEvadeStep, GameMode->IsShopOpen() || !EvadeArena);
+	UpdateWeaponPresentation();
 
 	InputVector = FVector2D::ZeroVector;
 }
@@ -478,6 +599,13 @@ void AWS2PlayerPawn::FindTarget()
 
 	FVector2D Target;
 	const FVector2D ArenaPos = GetArenaPos();
+	if (const TOptional<FVector2D>& GripDir = WS2HeroHandPose::ProofDirection();
+		GripDir.IsSet() && GetNetMode() == NM_Standalone)
+	{
+		AimDir = GripDir.GetValue();
+		AimTarget = ArenaPos + AimDir * 320.0;
+		return;
+	}
 	if (GameMode->GetCrowd()->FindNearestEnemy(ArenaPos, 1400.f, Target))
 	{
 		AimTarget = Target;
@@ -504,14 +632,17 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	}
 	if (!Arena && GetWorld())
 	{
-		for (TActorIterator<AWS2Arena> It(GetWorld()); It; ++It)
+		const TActorIterator<AWS2Arena> It(GetWorld());
+		if (It)
 		{
 			Arena = *It;
-			break;
 		}
 	}
 
-	float Speed = 430.f * (1.f + SpeedPct / 100.f) * (bDown ? 0.35f : 1.f);
+	const bool bMoving = Direction.SizeSquared() > 0.01f;
+	LastAbilityMove = bMoving ? Direction.GetSafeNormal() : FVector2D::ZeroVector;
+	const float AbilitySpeed = AbilityMoveUntil > 0.f && HeroAbilityNow() < AbilityMoveUntil ? AbilityMoveBonus : 0.f;
+	float Speed = 430.f * FMath::Max(0.1f, 1.f + (SpeedPct + AbilitySpeed) / 100.f) * (bDown ? 0.35f : 1.f);
 	if (Arena)
 	{
 		Speed *= Arena->GetSpeedMultiplierAt(Arena->WorldToArena(GetPos2D()));
@@ -534,36 +665,129 @@ void AWS2PlayerPawn::ApplyItemStats(const TMap<FString, float>& Stats)
 	}
 	for (const TPair<FString, float>& Pair : Stats)
 	{
-		const FString& Key = Pair.Key;
-		const float Value = Pair.Value;
-		if (Key == TEXT("speed")) SpeedPct += Value;
-		else if (Key == TEXT("atkSpd")) AttackSpeedPct += Value;
-		else if (Key == TEXT("armor")) Armor += Value;
-		else if (Key == TEXT("maxHp")) { MaxHp += Value; Hp = FMath::Min(MaxHp, Hp + Value); }
-		else if (Key == TEXT("hpRegen")) HpRegen += Value;
-		else if (Key == TEXT("range")) RangePct += Value;
-		else if (Key == TEXT("crit")) CritPct += Value;
-		else if (Key == TEXT("eng")) Engineering += Value;
-		else if (Key == TEXT("luck")) Luck += Value;
-		else if (Key == TEXT("melee")) MeleePct += Value;
-		else if (Key == TEXT("ranged")) RangedPct += Value;
-		else if (Key == TEXT("dmgP")) DamagePct += Value;
-		else if (Key == TEXT("knock")) KnockbackPct += Value;
-		else if (Key == TEXT("dodge")) DodgePct += Value;
-		else if (Key == TEXT("critDmg")) CritDmgPct += Value;
-		else if (Key == TEXT("elem")) ElementPct += Value;
-		else if (Key == TEXT("expSize")) ExplosionSizePct += Value;
-		else if (Key == TEXT("harvest")) Harvest += Value;
-		else if (Key == TEXT("bounce")) BounceBonus += Value;
-		else if (Key == TEXT("pierce")) PierceBonus += Value;
-		else if (Key == TEXT("lifesteal")) LifestealPct += Value;
-		else if (Key == TEXT("xpGain")) XpGainPct += Value;
+		ApplyStat(Pair.Key, Pair.Value);
 	}
 }
 
-void AWS2PlayerPawn::ApplyContactDamage(float Amount)
+bool AWS2PlayerPawn::ApplyStat(const FString& Id, float Amount)
 {
-	if (!HasAuthority() || bDown || bInvulnerable || Amount <= 0.f)
+	const FStatMember Member = FindStatMember(Id);
+	if (!HasAuthority() || !Member || !FMath::IsFinite(Amount))
+	{
+		return false;
+	}
+
+	if (Member == &AWS2PlayerPawn::MaxHp)
+	{
+		const float PreviousMax = MaxHp;
+		MaxHp = FMath::Max(1.f, MaxHp + Amount);
+		Hp = bDown ? 0.f : FMath::Clamp(Hp + (MaxHp - PreviousMax), 1.f, MaxHp);
+	}
+	else
+	{
+		this->*Member += Amount;
+	}
+	return true;
+}
+
+float AWS2PlayerPawn::GetStatValue(const FString& Id) const
+{
+	const FStatMember Member = FindStatMember(Id);
+	return Member ? (this->*Member) : 0.f;
+}
+
+bool AWS2PlayerPawn::HasValidSoloCheckpointStats(const FWS2SoloPawnCheckpoint& Saved)
+{
+	if (Saved.Stats.Num() != PlayerStatMembers().Num())
+	{
+		return false;
+	}
+	for (const TPair<FString, float>& Stat : Saved.Stats)
+	{
+		if (!FindStatMember(Stat.Key) || !FMath::IsFinite(Stat.Value) || FMath::Abs(Stat.Value) > 100000.f)
+		{
+			return false;
+		}
+	}
+	const float SavedMaxHp = Saved.Stats.FindRef(TEXT("maxHp"));
+	return SavedMaxHp >= 1.f && Saved.Hp > 0.f && Saved.Hp <= SavedMaxHp;
+}
+
+void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
+{
+	Out.Hp = Hp;
+	Out.ArenaPosition = GetArenaPos();
+	Out.AimDirection = AimDir;
+	for (const TPair<FString, FStatMember>& Stat : PlayerStatMembers())
+	{
+		Out.Stats.Add(Stat.Key, this->*Stat.Value);
+	}
+	for (const UWS2WeaponComponent* Slot : Weapons)
+	{
+		FWS2SoloWeaponCheckpoint& Saved = Out.Weapons.AddDefaulted_GetRef();
+		Saved.Id = Slot->GetWeaponId();
+		Saved.Tier = Slot->GetTier();
+		Saved.Cooldown = FMath::Max(0.f, Slot->GetCheckpointCooldown());
+		Saved.Rng = Slot->GetCheckpointRandomState();
+	}
+	Out.AbilityCooldownLeft = FMath::Max(0.f, HeroAbilityReadyAt - HeroAbilityNow());
+	Out.AbilityCooldownLength = HeroAbilityCooldownLength;
+	Out.AbilityLastEmergencyWave = HeroAbilityLastEmergencyWave;
+	Out.EvadeCooldownLeft = GetEvadeCooldownLeft();
+}
+
+void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, AWS2Arena& Arena)
+{
+	for (const TPair<FString, FStatMember>& Stat : PlayerStatMembers())
+	{
+		this->*Stat.Value = Saved.Stats.FindChecked(Stat.Key);
+	}
+	Hp = Saved.Hp;
+	AimDir = Saved.AimDirection.GetSafeNormal();
+	FVector2D Position = Arena.ClampToBounds(Saved.ArenaPosition, Radius);
+	Arena.ResolveCircle(Position, Radius);
+	SetActorLocation(FVector(Arena.ArenaToWorld(Position), 42.0), false, nullptr, ETeleportType::TeleportPhysics);
+
+	for (int32 Index = 0; Index < Weapons.Num(); ++Index)
+	{
+		const FWS2SoloWeaponCheckpoint& SavedSlot = Saved.Weapons[Index];
+		UWS2WeaponComponent* Slot = Weapons[Index];
+		if (SavedSlot.Id.IsEmpty())
+		{
+			Slot->ClearWeapon();
+		}
+		else
+		{
+			Slot->SetWeapon(SavedSlot.Id, SavedSlot.Tier);
+		}
+		Slot->RestoreCheckpointTiming(SavedSlot.Cooldown, SavedSlot.Rng);
+	}
+	WeaponFireView.WeaponId = FName(*Weapons[0]->GetWeaponId());
+	UpdateWeaponPresentation();
+	const float Now = HeroAbilityNow();
+	HeroAbilityReadyAt = Now + Saved.AbilityCooldownLeft;
+	HeroAbilityCooldownLength = Saved.AbilityCooldownLength;
+	HeroAbilityLastEmergencyWave = Saved.AbilityLastEmergencyWave;
+	EvadeReadyAt = Now + Saved.EvadeCooldownLeft;
+}
+
+void AWS2PlayerPawn::BeginRegenProof()
+{
+	Hp = FMath::Min(Hp, MaxHp * 0.3f);
+	RegenProofElapsed = 0.f;
+	RegenProofAmount = 0.f;
+}
+
+void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, const FVector2D& TowardSource)
+{
+	if (!HasAuthority() || bDown || bInvulnerable || Amount <= 0.f ||
+		GetWorld()->GetTimeSeconds() < ReviveProtectionUntil ||
+		(AbilityProtectionUntil > 0.f && HeroAbilityNow() < AbilityProtectionUntil))
+	{
+		return;
+	}
+	AWS2GameMode* GameMode = GetWorld()->GetAuthGameMode<AWS2GameMode>();
+	if (GameMode && GameMode->HasFinishedRun())
 	{
 		return;
 	}
@@ -573,28 +797,105 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount)
 		return;
 	}
 
-	const float Mitigated = Amount * (100.f / (100.f + Armor * 12.f));
+	const float EffectiveArmor = Armor + (AbilityArmorUntil > 0.f && HeroAbilityNow() < AbilityArmorUntil ? AbilityArmorBonus : 0.f);
+	const float Reduction = 1.f - 1.f / (1.f + FMath::Abs(EffectiveArmor) * 0.12f);
+	const float Mitigated = Amount * (EffectiveArmor >= 0.f ? 1.f - Reduction : 1.f + Reduction);
+	const float Before = Hp;
 	Hp -= Mitigated;
+	if (Hp < Before)
+	{
+		ReportIncomingDamage(Kind, TowardSource, Before);
+	}
 
 	if (Hp <= 0.f)
 	{
+		if (TryEmergencyPower())
+		{
+			return;
+		}
 		Hp = 0.f;
 		bDown = true;
-		if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+		FinishEvade(TEXT("down"));
+		if (GameMode)
 		{
 			GameMode->OnPlayerDown(this);
 		}
 	}
 }
 
+void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before)
+{
+	static const bool bTraceDamage = [] {
+		int32 Requested = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2damagetrace="), Requested) && Requested > 0;
+	}();
+	const int32 Index = static_cast<int32>(Kind);
+	const bool bContinuous = Kind == EWS2IncomingDamage::Contact || Kind == EWS2IncomingDamage::Poison;
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Remaining = FMath::Max(0.f, Hp);
+	const float Taken = Before - Remaining;
+	const FVector2D Direction = TowardSource.GetSafeNormal();
+	const bool bShow = Now >= NextDamageCueAt[Index];
+	uint16 Sequence = 0;
+	if (bShow)
+	{
+		NextDamageCueAt[Index] = Now + (bContinuous ? 0.55 : 0.16);
+		if (++DamageCueSequence == 0)
+		{
+			++DamageCueSequence;
+		}
+		Sequence = DamageCueSequence;
+		const float Severity = FMath::Clamp(Taken / FMath::Max(0.2f * MaxHp, 1.f), 0.f, 1.f);
+		ClientShowDamageCue(static_cast<uint8>(Kind), Direction, Severity, Sequence);
+	}
+	if (bTraceDamage)
+	{
+		DamageTaken[Index] += Taken;
+		if (!bContinuous || bShow || Remaining == 0.f)
+		{
+			static constexpr const TCHAR* SourceNames[] = {
+				TEXT("unspecified"), TEXT("contact"), TEXT("melee"), TEXT("projectile"), TEXT("boss_charge"), TEXT("poison")
+			};
+			static_assert(UE_ARRAY_COUNT(SourceNames) == static_cast<int32>(EWS2IncomingDamage::Count));
+			const AWS2GameMode* GameMode = GetWorld()->GetAuthGameMode<AWS2GameMode>();
+			const UWS2WaveDirector* Director = GameMode ? GameMode->GetDirector() : nullptr;
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("PLAYER DAMAGE pawn=%s kind=%s wave=%d taken=%.5f total=%.2f before=%.5f after=%.5f dirX=%.3f dirY=%.3f evade=%d cue=%u"),
+				*GetName(), SourceNames[Index], Director ? Director->GetWave() : 0, Taken, DamageTaken[Index],
+				Before, Remaining, Direction.X, Direction.Y, IsEvading() ? 1 : 0, static_cast<uint32>(Sequence)));
+		}
+	}
+}
+
+void AWS2PlayerPawn::ClientShowDamageCue_Implementation(uint8 Kind, FVector2D TowardSource, float Severity, uint16 Sequence)
+{
+	if (IsLocallyControlled())
+	{
+		DamageCue = {TowardSource, GetWorld()->GetTimeSeconds(), Severity, Sequence, static_cast<EWS2IncomingDamage>(Kind)};
+	}
+}
+
 void AWS2PlayerPawn::Heal(float Amount)
 {
-	if (!HasAuthority() || Amount <= 0.f)
+	if (!HasAuthority() || bDown || Amount <= 0.f)
 	{
 		return;
 	}
-	bDown = false;
 	Hp = FMath::Min(MaxHp, Hp + Amount);
+}
+
+void AWS2PlayerPawn::ReviveAt(const FVector& Location)
+{
+	if (!HasAuthority() || !bDown)
+	{
+		return;
+	}
+	SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+	InputVector = RemoteInput = FVector2D::ZeroVector;
+	Hp = MaxHp;
+	bDown = false;
+	ReviveProtectionUntil = GetWorld()->GetTimeSeconds() + 1.25;
+	ForceNetUpdate();
 }
 
 FVector2D AWS2PlayerPawn::GetPos2D() const

@@ -1,4 +1,6 @@
 #include "WS2PlayerController.h"
+#include "WS2MusicSubsystem.h"
+#include "WS2ImpactMotionSettings.h"
 
 #include "Common/UdpSocketBuilder.h"
 #include "Components/DirectionalLightComponent.h"
@@ -10,7 +12,11 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/NetConnection.h"
+#include "GameFramework/InputSettings.h"
+#include "GameFramework/TouchInterface.h"
 #include "EngineUtils.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -24,17 +30,24 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/OutputDevice.h"
+#include "Net/UnrealNetwork.h"
+#include "SceneView.h"
 #include "HAL/FileManager.h"
 #include "SocketSubsystem.h"
 #include "Styling/CoreStyle.h"
+#include "UnrealClient.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSafeZone.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 #include "WS2ArenaCamera.h"
+#include "WS2CameraInputProof.h"
+#include "WS2Crowd.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2Hud.h"
@@ -42,13 +55,130 @@
 #include "WS2PlayerState.h"
 #include "WS2PackageTrace.h"
 #include "WS2SaveGame.h"
+#include "WS2TitleMenu.h"
 #include "WS2WaveDirector.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Net, Log, All);
 
 namespace
 {
-	FString GPendingJoinHero;
+	bool GStudioIntroShown = false;
+	FString GPendingManualLanTarget;
+
+	bool UseMobileTouchLayout()
+	{
+#if PLATFORM_ANDROID
+		return FPlatformMisc::SupportsTouchInput() && FPlatformMisc::GetUseVirtualJoysticks();
+#else
+		return false;
+#endif
+	}
+
+	bool IsAbilityCueActive(const FWS2AbilityCue& Cue, double ServerTime)
+	{
+		return Cue.EndTime > Cue.StartTime && ServerTime >= Cue.StartTime && ServerTime < Cue.EndTime;
+	}
+
+	bool IsBossWarningActive(const FWS2BossWarning& Warning, double ServerTime)
+	{
+		return Warning.Serial > 0 && !Warning.Ends.IsEmpty() && Warning.ImpactTime > Warning.StartTime &&
+			ServerTime >= Warning.StartTime && ServerTime < Warning.ImpactTime;
+	}
+
+	bool HasOnScreenPoint(const FWS2AbilityScreenPath& Path)
+	{
+		return Path.Points.ContainsByPredicate([](const FVector2f& Point) {
+			return FMath::IsWithinInclusive(Point.X, 0.f, 1.f) && FMath::IsWithinInclusive(Point.Y, 0.f, 1.f);
+		});
+	}
+
+	void BuildBossWarningWorldPaths(const FWS2BossWarning& Warning,
+		TFunctionRef<void(TConstArrayView<FVector>, bool)> AddPath)
+	{
+		const auto Ray = [&](const FVector& From, const FVector& End)
+		{
+			const FVector Points[] = { From, End };
+			AddPath(MakeArrayView(Points), false);
+		};
+
+		if (Warning.Style == EWS2BossWarningStyle::Charge)
+		{
+			const FVector End = Warning.Ends[0];
+			const FVector Delta = End - Warning.Origin;
+			const FVector Forward = Delta.GetSafeNormal2D();
+			if (Forward.IsNearlyZero())
+			{
+				return;
+			}
+			const FVector Side = FVector(-Forward.Y, Forward.X, 0.0) * Warning.HalfWidth;
+			Ray(Warning.Origin + Side, End + Side);
+			Ray(Warning.Origin - Side, End - Side);
+			constexpr int32 CapSegments = 8;
+			for (const bool bEnd : { false, true })
+			{
+				TArray<FVector, TInlineAllocator<CapSegments + 1>> Cap;
+				const FVector Center = bEnd ? End : Warning.Origin;
+				const FVector Outward = Forward * (bEnd ? Warning.HalfWidth : -Warning.HalfWidth);
+				for (int32 Step = 0; Step <= CapSegments; ++Step)
+				{
+					const double Angle = PI * Step / CapSegments;
+					Cap.Add(Center + Side * FMath::Cos(Angle) + Outward * FMath::Sin(Angle));
+				}
+				AddPath(Cap, false);
+			}
+			const double ArrowLength = FMath::Min(Delta.Size2D() * 0.12, Warning.HalfWidth * 0.65);
+			for (const double Fraction : { 0.46, 0.78 })
+			{
+				const FVector Tip = Warning.Origin + Delta * Fraction;
+				const FVector Base = Tip - Forward * ArrowLength;
+				const FVector Chevron[] = { Base + Side * 0.52, Tip, Base - Side * 0.52 };
+				AddPath(MakeArrayView(Chevron), true);
+			}
+			return;
+		}
+
+		if (Warning.Style == EWS2BossWarningStyle::Cross)
+		{
+			for (const FVector& End : Warning.Ends)
+			{
+				Ray(Warning.Origin, End);
+			}
+			return;
+		}
+
+		const bool bFan = Warning.Style == EWS2BossWarningStyle::Fan;
+		if (bFan)
+		{
+			Ray(Warning.Origin, Warning.Ends[0]);
+			if (Warning.Ends.Num() > 1)
+			{
+				Ray(Warning.Origin, Warning.Ends.Last());
+			}
+		}
+
+		// Every radial or scattered shot gets a mark so an omitted ray cannot
+		// look like a gap. Only a fan's interior highlights are abbreviated.
+		const int32 Marks = bFan ? FMath::Min(Warning.Ends.Num(), 7) : Warning.Ends.Num();
+		const bool bScatter = Warning.Style == EWS2BossWarningStyle::Scatter;
+		for (int32 Index = 0; Index < Marks; ++Index)
+		{
+			const int32 RayIndex = Index * Warning.Ends.Num() / Marks;
+			const FVector Delta = Warning.Ends[RayIndex] - Warning.Origin;
+			const double Length = Delta.Size2D();
+			if (Length <= UE_KINDA_SMALL_NUMBER)
+			{
+				continue;
+			}
+			const double Offset = bScatter ? 90.0 + 31.0 * (RayIndex % 3) : 116.0;
+			const double Start = FMath::Min(Length * 0.55, Offset);
+			const double MarkEnd = FMath::Min(Length, Start + FMath::Clamp(Length * 0.15, 24.0, 64.0));
+			const FVector Points[] = { Warning.Origin + Delta * (Start / Length),
+				Warning.Origin + Delta * (MarkEnd / Length) };
+			AddPath(MakeArrayView(Points), true);
+		}
+	}
+
+	bool GDirectLanJoinAttempted = false;
 	bool GTestLinkStarted = false;
 	bool GTestPauseStarted = false;
 	// A client that loses its LAN host is returned to the default map as a
@@ -110,6 +240,28 @@ namespace
 	bool IsLoopbackIp(const FString& Address)
 	{
 		return Address.StartsWith(TEXT("127.")) || Address == TEXT("localhost") || Address == TEXT("::1");
+	}
+
+	const FString& DirectLanJoinAddress()
+	{
+		static const FString Address = []
+		{
+			FString Value;
+			if (!FParse::Value(FCommandLine::Get(), TEXT("ws2join="), Value))
+			{
+				return FString();
+			}
+
+			FIPv4Address Parsed;
+			if (!FIPv4Address::Parse(Value, Parsed) || Parsed.ToString() != Value
+				|| Parsed.A == 0 || Parsed.A == 127 || Parsed.A >= 224 || (Parsed.A == 169 && Parsed.B == 254))
+			{
+				UE_LOG(LogWS2Net, Warning, TEXT("ws2join requires a routable IPv4 address"));
+				return FString();
+			}
+			return Value;
+		}();
+		return Address;
 	}
 
 	FString NormalizeIp(FString Address)
@@ -240,6 +392,7 @@ namespace
 			}
 
 			FIPv4Address BindAddress(0, 0, 0, 0);
+#if !PLATFORM_ANDROID
 			if (!HostIp.IsEmpty() && !IsLoopbackIp(HostIp))
 			{
 				FIPv4Address Parsed;
@@ -248,6 +401,7 @@ namespace
 					BindAddress = Parsed;
 				}
 			}
+#endif
 
 			Socket = FUdpSocketBuilder(TEXT("WS2LanBeacon"))
 				.AsNonBlocking()
@@ -608,17 +762,91 @@ namespace
 		}
 	}
 
+	TSharedRef<SWidget> MakeMusicToggle()
+	{
+		return SNew(SButton)
+			.HAlign(HAlign_Center)
+			.OnClicked_Lambda([]()
+			{
+				UWS2MusicSubsystem::SetMusicEnabled(!UWS2MusicSubsystem::IsMusicEnabled());
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock)
+				.Text_Lambda([]()
+				{
+					return FText::FromString(UWS2MusicSubsystem::IsMusicEnabled() ? TEXT("MUSIK AN") : TEXT("MUSIK AUS"));
+				})
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+			];
+	}
+
+	TSharedRef<SWidget> MakeImpactMotionControl()
+	{
+		return SNew(SBox)
+			.MinDesiredWidth(176.f)
+			[
+				SNew(SButton)
+				.HAlign(HAlign_Center)
+				.IsEnabled_Lambda([]() { return !WS2ImpactMotion::IsOverridden(); })
+				.OnClicked_Lambda([]()
+				{
+					WS2ImpactMotion::Cycle();
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock)
+					.Text_Lambda([]() { return FText::FromString(WS2ImpactMotion::Label()); })
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+				]
+			];
+	}
+
+#if PLATFORM_WINDOWS
+	TSharedRef<SWidget> MakeDisplayModeControl()
+	{
+		return SNew(SButton)
+			.HAlign(HAlign_Center)
+			.IsEnabled_Lambda([] { return GEngine && GEngine->GetGameUserSettings(); })
+			.OnClicked_Lambda([]()
+			{
+				if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+				{
+					const EWindowMode::Type Mode = Settings->GetFullscreenMode() == EWindowMode::Windowed
+						? EWindowMode::WindowedFullscreen : EWindowMode::Windowed;
+					Settings->SetFullscreenMode(Mode);
+					Settings->ApplyResolutionSettings(false);
+					Settings->ConfirmVideoMode();
+					Settings->SaveSettings();
+				}
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock)
+				.Text_Lambda([]()
+				{
+					const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+					return FText::FromString(Settings && Settings->GetFullscreenMode() != EWindowMode::Windowed
+						? TEXT("ANZEIGE: VOLLBILD") : TEXT("ANZEIGE: FENSTER"));
+				})
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+			];
+	}
+#endif
+
 	TSharedRef<SWidget> MakeLobbyMenu(const TSharedPtr<FWS2LobbyModel>& Lobby,
 		TFunction<void()> OnSolo, TFunction<void()> OnHost, TFunction<void(const FString&)> OnJoin,
-		TFunction<void()> OnDiscover)
+		TFunction<void()> OnDiscover, FSimpleDelegate OnBack, TSharedPtr<SButton>& InitialFocus)
 	{
 		const FLinearColor Accent(1.f, 0.82f, 0.32f, 1.f);
 		const FLinearColor Muted(0.56f, 0.66f, 0.77f, 1.f);
 		const FLinearColor Value(0.94f, 0.97f, 1.f, 1.f);
-		FString ProjectVersion = TEXT("0.2.0");
+		const bool bTouch = UseMobileTouchLayout();
+		const FMargin ButtonPadding = bTouch ? FMargin(9.f, 12.f) : FMargin(4.f, 2.f);
+		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
-		auto CycleRow = [Value](const TCHAR* Label, const TArray<FString>& Labels, int32* Index)
+		auto CycleRow = [Value, ButtonPadding](const TCHAR* Label, const TArray<FString>& Labels, int32* Index)
 		{
 			const TArray<FString>* LabelsPtr = &Labels;
 			return SNew(SHorizontalBox)
@@ -633,6 +861,7 @@ namespace
 				[
 					SNew(SButton)
 					.HAlign(HAlign_Center)
+					.ContentPadding(ButtonPadding)
 					.OnClicked_Lambda([Index, LabelsPtr]()
 					{
 						if (LabelsPtr->Num() > 0)
@@ -653,124 +882,152 @@ namespace
 				];
 		};
 
-		return SNew(SOverlay)
+		const TSharedRef<SWidget> Form =
+			SNew(SBox)
+			.WidthOverride(620.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 30))
+					.ColorAndOpacity(Accent)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+					.ColorAndOpacity(Muted)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					CycleRow(TEXT("HELD"), Lobby->HeroNames, &Lobby->HeroIndex)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					CycleRow(TEXT("ARENA"), Lobby->ArenaNames, &Lobby->ArenaIndex)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(TEXT("SOLO ODER LAN")))
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					.ColorAndOpacity(Muted)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
+					[
+						SAssignNew(InitialFocus, SButton)
+						.HAlign(HAlign_Center)
+						.ContentPadding(ButtonPadding)
+						.OnClicked_Lambda([OnSolo]() { OnSolo(); return FReply::Handled(); })
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("SOLO STARTEN")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+						]
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
+					[
+						SNew(SButton)
+						.HAlign(HAlign_Center)
+							.ContentPadding(ButtonPadding)
+						.OnClicked_Lambda([OnHost]() { OnHost(); return FReply::Handled(); })
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("LAN HOSTEN")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+						]
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
+				[
+					SNew(STextBlock)
+							.Text(FText::FromString(TEXT("IP BEITRETEN ODER LAN SUCHEN")))
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					.ColorAndOpacity(Muted)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
+					[
+						SNew(SEditableTextBox)
+						.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
+						.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SButton)
+						.HAlign(HAlign_Center)
+							.ContentPadding(ButtonPadding)
+						.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("VERBINDEN")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+					[
+						SNew(SButton)
+						.HAlign(HAlign_Center)
+							.ContentPadding(ButtonPadding)
+						.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("LAN SUCHEN")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+						]
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Message); })
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+					.ColorAndOpacity(Muted)
+					.AutoWrapText(true)
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 12.f, 0.f, 0.f)
+				[
+					SNew(SButton)
+					.ContentPadding(ButtonPadding)
+					.OnClicked_Lambda([OnBack]() { OnBack.ExecuteIfBound(); return FReply::Handled(); })
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("ZUM TITELMENÜ")))
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					]
+				]
+			];
+
+		TSharedRef<SWidget> Content = Form;
+		if (bTouch)
+		{
+			Content = SNew(SSafeZone)
+			[
+				SNew(SScrollBox)
+				+ SScrollBox::Slot()
+				[ Form ]
+			];
+		}
+
+		const TSharedRef<SWidget> LobbyScreen = SNew(SOverlay)
 			+ SOverlay::Slot()
 			[
 				SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 				.BorderBackgroundColor(FLinearColor(0.008f, 0.015f, 0.03f, 0.97f))
-				.Padding(FMargin(72.f, 48.f))
-				[
-					SNew(SBox)
-					.WidthOverride(620.f)
-					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("WIESBADEN SURVIVORS 2.0")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 30))
-							.ColorAndOpacity(Accent)
-						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
-							.ColorAndOpacity(Muted)
-						]
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							CycleRow(TEXT("HELD"), Lobby->HeroNames, &Lobby->HeroIndex)
-						]
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							CycleRow(TEXT("ARENA"), Lobby->ArenaNames, &Lobby->ArenaIndex)
-						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("SOLO ODER LAN")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
-							.ColorAndOpacity(Muted)
-						]
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
-							[
-								SNew(SButton)
-								.HAlign(HAlign_Center)
-								.OnClicked_Lambda([OnSolo]() { OnSolo(); return FReply::Handled(); })
-								[
-									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("SOLO STARTEN")))
-									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
-								]
-							]
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
-							[
-								SNew(SButton)
-								.HAlign(HAlign_Center)
-								.OnClicked_Lambda([OnHost]() { OnHost(); return FReply::Handled(); })
-								[
-									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("LAN HOSTEN")))
-									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
-								]
-							]
-						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
-						[
-							SNew(STextBlock)
-									.Text(FText::FromString(TEXT("IP BEITRETEN ODER LAN SUCHEN")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
-							.ColorAndOpacity(Muted)
-						]
-						+ SVerticalBox::Slot().AutoHeight()
-						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
-							[
-								SNew(SEditableTextBox)
-								.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
-								.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
-								.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
-							]
-							+ SHorizontalBox::Slot().AutoWidth()
-							[
-								SNew(SButton)
-								.HAlign(HAlign_Center)
-								.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
-								[
-									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("VERBINDEN")))
-									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
-								]
-							]
-							+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
-							[
-								SNew(SButton)
-								.HAlign(HAlign_Center)
-								.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
-								[
-									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("LAN SUCHEN")))
-									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
-								]
-							]
-						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
-						[
-							SNew(STextBlock)
-							.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Message); })
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
-							.ColorAndOpacity(Muted)
-							.AutoWrapText(true)
-						]
-					]
-				]
+				.Padding(bTouch ? FMargin(18.f, 12.f) : FMargin(72.f, 48.f))
+				[ Content ]
 			];
+		return WS2TitleMenu::WithBackNavigation(LobbyScreen, MoveTemp(OnBack));
 	}
 }
 
@@ -782,6 +1039,59 @@ AWS2PlayerController::AWS2PlayerController()
 	bEnableMouseOverEvents = false;
 }
 
+void AWS2PlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AWS2PlayerController, MaterialPickupTotal, COND_OwnerOnly);
+}
+
+int32 AWS2PlayerController::RecordMaterialPickup(int32 Amount)
+{
+	if (!HasAuthority() || Amount <= 0)
+	{
+		return MaterialPickupTotal;
+	}
+
+	MaterialPickupTotal += Amount;
+	if (IsLocalController())
+	{
+		OnRep_MaterialPickupTotal();
+	}
+	return MaterialPickupTotal;
+}
+
+void AWS2PlayerController::OnRep_MaterialPickupTotal()
+{
+	const int32 Amount = MaterialPickupTotal - LastMaterialPickupTotal;
+	LastMaterialPickupTotal = MaterialPickupTotal;
+	if (Amount <= 0)
+	{
+		return;
+	}
+
+	constexpr double ReceiptSeconds = 1.0;
+	const double Now = FPlatformTime::Seconds();
+	MaterialPickupBatch = (Now < MaterialPickupUntil ? MaterialPickupBatch : 0) + Amount;
+	MaterialPickupText = FText::AsCultureInvariant(FString::Printf(TEXT("+%d"), MaterialPickupBatch));
+	MaterialPickupUntil = Now + ReceiptSeconds;
+
+	static const bool bLootProof = []
+	{
+		int32 Value = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2lootproof="), Value) && Value > 0;
+	}();
+	if (bLootProof)
+	{
+		const AWS2PlayerState* CollectorState = GetPlayerState<AWS2PlayerState>();
+		const FString Marker = FString::Printf(
+			TEXT("MATERIAL RECEIPT role=%s playerId=%d amount=%d cumulative=%d slot=%d batch=%d"),
+			HasAuthority() ? TEXT("authority") : TEXT("client"), CollectorState ? CollectorState->GetPlayerId() : -1,
+			Amount, MaterialPickupTotal, CollectorState ? CollectorState->Slot : -1, MaterialPickupBatch);
+		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+		TraceNet(Marker);
+	}
+}
+
 void AWS2PlayerController::BeginPlay()
 {
 	Super::BeginPlay();
@@ -790,20 +1100,118 @@ void AWS2PlayerController::BeginPlay()
 		*FPaths::ProjectDir(), FPlatformProcess::ExecutablePath()));
 	TraceNet(TEXT("NETVERIFY TRACE START"));
 
-	HudState = MakeShared<FWS2RunState>();
 	SetInputMode(FInputModeGameOnly());
 	RefreshHudState();
-	if (!HasAuthority() && !GPendingJoinHero.IsEmpty())
-	{
-		PendingHero = GPendingJoinHero;
-		GPendingJoinHero.Reset();
-	}
 	FString CommandLineHero;
-	if (FParse::Value(FCommandLine::Get(), TEXT("ws2hero="), CommandLineHero) && !CommandLineHero.IsEmpty())
-	{
-		PendingHero = CommandLineHero;
-	}
+	FParse::Value(FCommandLine::Get(), TEXT("ws2hero="), CommandLineHero);
 	bNetVerify = AWS2GameMode::IsNetVerifyRequested();
+	FString RunOutcomeProofMode;
+	bRunOutcomeProof = IsLocalController() &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomeproof="), RunOutcomeProofMode) && !RunOutcomeProofMode.IsEmpty();
+	if (IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomeshot="), RunOutcomeScreenshotName))
+	{
+		if (FPaths::IsRelative(RunOutcomeScreenshotName))
+		{
+			UE_LOG(LogWS2Net, Warning, TEXT("ws2runoutcomeshot requires an absolute screenshot path"));
+			RunOutcomeScreenshotName.Reset();
+		}
+		else
+		{
+			FPaths::NormalizeFilename(RunOutcomeScreenshotName);
+		}
+	}
+	int32 AbilityNetProof = 0;
+	bNetAbilityProof = bNetVerify && GetNetMode() == NM_Client &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2abilitynetproof="), AbilityNetProof) && AbilityNetProof > 0;
+	if (bNetAbilityProof)
+	{
+		NetAbilityProofHero = CommandLineHero;
+	}
+	if (IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2abilityshots="), AbilityScreenshotName)
+		&& !AbilityScreenshotName.IsEmpty())
+	{
+		if (FPaths::IsRelative(AbilityScreenshotName))
+		{
+			UE_LOG(LogWS2Net, Warning, TEXT("ws2abilityshots requires an absolute screenshot path"));
+			AbilityScreenshotName.Reset();
+		}
+		else
+		{
+			FPaths::NormalizeFilename(AbilityScreenshotName);
+		}
+	}
+	if (IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2damageshot="), DamageScreenshotName)
+		&& !DamageScreenshotName.IsEmpty())
+	{
+		if (FPaths::IsRelative(DamageScreenshotName) || !FPaths::GetExtension(DamageScreenshotName).Equals(TEXT("png"), ESearchCase::IgnoreCase))
+		{
+			UE_LOG(LogWS2Net, Warning, TEXT("ws2damageshot requires an absolute PNG path"));
+			DamageScreenshotName.Reset();
+		}
+		else
+		{
+			FPaths::NormalizeFilename(DamageScreenshotName);
+		}
+	}
+	if (IsLocalController())
+	{
+		int32 BossWarningTrace = 0;
+		bBossWarningTrace = FParse::Value(FCommandLine::Get(), TEXT("ws2bosswarningtrace="), BossWarningTrace)
+			&& BossWarningTrace > 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2bosswarningshot="), BossWarningScreenshotName)
+			&& !BossWarningScreenshotName.IsEmpty())
+		{
+			if (FPaths::IsRelative(BossWarningScreenshotName))
+			{
+				UE_LOG(LogWS2Net, Warning, TEXT("ws2bosswarningshot requires an absolute screenshot path"));
+				BossWarningScreenshotName.Reset();
+			}
+			else
+			{
+				FPaths::NormalizeFilename(BossWarningScreenshotName);
+				FString Pattern;
+				if (FParse::Value(FCommandLine::Get(), TEXT("ws2bosswarningpattern="), Pattern) && !Pattern.IsEmpty())
+				{
+					BossWarningShotPattern = FName(*Pattern);
+				}
+			}
+		}
+	}
+	if (IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2locatorshot="), LocatorScreenshotName))
+	{
+		if (FPaths::IsRelative(LocatorScreenshotName))
+		{
+			UE_LOG(LogWS2Net, Warning, TEXT("ws2locatorshot requires an absolute screenshot path"));
+			LocatorScreenshotName.Reset();
+		}
+		else
+		{
+			FPaths::NormalizeFilename(LocatorScreenshotName);
+			FParse::Value(FCommandLine::Get(), TEXT("ws2locatorminenemies="), LocatorMinEnemies);
+			LocatorMinEnemies = FMath::Max(0, LocatorMinEnemies);
+			UE_LOG(LogWS2Net, Display, TEXT("LOCATOR CONFIG netmode=%d pawn=%s screenshot=%s"),
+				GetNetMode(), *GetNameSafe(GetPawn()), *LocatorScreenshotName);
+		}
+	}
+	int32 ShopProofRequest = 0;
+	bShopProofRequested = IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2shopproof="), ShopProofRequest) && ShopProofRequest > 0;
+	int32 NetStatRequest = 0;
+	bNetStatProof = IsLocalController() && !HasAuthority() && bNetVerify &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2netstatproof="), NetStatRequest) && NetStatRequest > 0;
+	if (bShopProofRequested && FParse::Value(FCommandLine::Get(), TEXT("ws2shopshots="), ShopProofScreenshotName) &&
+		!ShopProofScreenshotName.IsEmpty())
+	{
+		if (FPaths::IsRelative(ShopProofScreenshotName))
+		{
+			UE_LOG(LogWS2Net, Warning, TEXT("ws2shopshots requires an absolute screenshot path"));
+			ShopProofScreenshotName.Reset();
+		}
+		else
+		{
+			FPaths::NormalizeFilename(ShopProofScreenshotName);
+		}
+	}
+
 	if (FParse::Value(FCommandLine::Get(), TEXT("ws2netwindow="), NetVerifyWindow))
 	{
 		// A two-player proof needs more than the movement window: waves have to
@@ -822,6 +1230,10 @@ void AWS2PlayerController::BeginPlay()
 		NetVerifyWindow, GetPawn() ? *GetPawn()->GetName() : TEXT("none")));
 	int32 PauseVerifyRequest = 0;
 	bPauseVerify = FParse::Value(FCommandLine::Get(), TEXT("ws2pausetest="), PauseVerifyRequest) && PauseVerifyRequest > 0;
+	if (IsLocalController() && GetNetMode() == NM_Client)
+	{
+		GPendingManualLanTarget.Reset();
+	}
 
 	if (const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr)
 	{
@@ -831,9 +1243,45 @@ void AWS2PlayerController::BeginPlay()
 			return;
 		}
 	}
-	ShowMenu();
+	const FString& DirectJoin = DirectLanJoinAddress();
+	int32 AutoDiscover = 0;
+	int32 StartupProof = 0;
+	int32 StartupCoopProof = 0;
+	const bool bShowLobbyDirectly = !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bRunOutcomeProof
+		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
+		|| !GPendingManualLanTarget.IsEmpty()
+		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0)
+		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2shoptestsolo="), StartupProof) && StartupProof > 0)
+		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionlan="), StartupCoopProof) && StartupCoopProof > 0)
+		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), StartupCoopProof) && StartupCoopProof > 0);
+	if (IsLocalController())
+	{
+		if (bShowLobbyDirectly)
+		{
+			ShowMenu();
+		}
+		else if (!GStudioIntroShown && GetNetMode() == NM_Standalone)
+		{
+			ShowStudioIntro();
+		}
+		else
+		{
+			ShowTitleMenu();
+		}
+	}
 
-	if (bNetVerify && !GTestLinkStarted)
+	if (IsLocalController() && GetNetMode() == NM_Standalone && !GDirectLanJoinAttempted && !DirectJoin.IsEmpty())
+	{
+		GDirectLanJoinAttempted = true;
+		JoinLan(DirectJoin, CommandLineHero.IsEmpty() ? FString(TEXT("manni")) : CommandLineHero);
+		return;
+	}
+
+	int32 ShopLanProof = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionlan="), ShopLanProof);
+	int32 CadenceLanProof = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CadenceLanProof);
+	if ((bNetVerify || ShopLanProof > 0 || CadenceLanProof > 0 || bRunOutcomeProof) && !GTestLinkStarted)
 	{
 		int32 TestHost = 0;
 		FString TestJoin;
@@ -845,8 +1293,18 @@ void AWS2PlayerController::BeginPlay()
 		else if (FParse::Value(FCommandLine::Get(), TEXT("ws2testjoin="), TestJoin) && !TestJoin.IsEmpty())
 		{
 			GTestLinkStarted = true;
-			JoinLan(TestJoin, TEXT("manni"));
+			JoinLan(TestJoin, CommandLineHero.IsEmpty() ? FString(TEXT("manni")) : CommandLineHero);
 		}
+	}
+	int32 ShopSoloProof = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2shoptestsolo="), ShopSoloProof);
+	const bool bOutcomeSoloProof = RunOutcomeProofMode == TEXT("solo") || RunOutcomeProofMode == TEXT("victory");
+	if (IsLocalController() && HasAuthority() && !GTestLinkStarted && (ShopSoloProof > 0 || bOutcomeSoloProof))
+	{
+		GTestLinkStarted = true;
+		FString Arena = TEXT("warmerdamm");
+		FParse::Value(FCommandLine::Get(), TEXT("ws2arena="), Arena);
+		StartSolo(CommandLineHero.IsEmpty() ? FString(TEXT("manni")) : CommandLineHero, Arena);
 	}
 	if (bPauseVerify && !GTestPauseStarted)
 	{
@@ -865,9 +1323,25 @@ void AWS2PlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AWS2PlayerController::PickShopTwo);
 		InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AWS2PlayerController::PickShopThree);
 		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AWS2PlayerController::RerollShop);
-		InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AWS2PlayerController::TogglePause);
+		InputComponent->BindKey(EKeys::Zero, IE_Pressed, this, &AWS2PlayerController::SkipShop);
+		InputComponent->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AWS2PlayerController::PickShopOne);
+		InputComponent->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AWS2PlayerController::PickShopTwo);
+		InputComponent->BindKey(EKeys::Gamepad_DPad_Right, IE_Pressed, this, &AWS2PlayerController::PickShopThree);
+		InputComponent->BindKey(EKeys::Gamepad_DPad_Down, IE_Pressed, this, &AWS2PlayerController::RerollShop);
+		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &AWS2PlayerController::CancelShopOrLeaveRun);
+		InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AWS2PlayerController::EscapeOrPause);
+#if PLATFORM_ANDROID
+		InputComponent->BindKey(EKeys::Android_Back, IE_Pressed, this, &AWS2PlayerController::EscapeOrPause);
+#endif
 		InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AWS2PlayerController::TogglePause);
+		InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AWS2PlayerController::RestartFinishedRun);
+		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &AWS2PlayerController::RestartFinishedRun);
 		InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AWS2PlayerController::RequestFire);
+		InputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AWS2PlayerController::RequestEvade);
+		InputComponent->BindKey(EKeys::RightShift, IE_Pressed, this, &AWS2PlayerController::RequestEvade);
+		InputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AWS2PlayerController::RequestEvade);
+		InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &AWS2PlayerController::RequestAbility);
+		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AWS2PlayerController::RequestAbility);
 	}
 }
 
@@ -876,6 +1350,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	EnsureLocalView();
+	WS2CameraInputProof::Tick(*this, DeltaSeconds);
 	RefreshHudState();
 	if (HasAuthority())
 	{
@@ -895,17 +1370,133 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 		UE_LOG(LogWS2Net, Display, TEXT("CLIENT RUN state: wave=%d players=%d enemies=%d boss=%s"),
 			NetState->Wave, NetState->NumPlayers(), NetState->AliveEnemies, *NetState->BossName);
 	}
-	if (!HasAuthority() && !PendingHero.IsEmpty() && GetPawn())
+	static const int32 CadenceViewWave = []
 	{
-		ServerSetHero(PendingHero);
-		PendingHero.Reset();
+		int32 CoopProof = 0;
+		int32 Wave = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CoopProof) && CoopProof > 0)
+		{
+			FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadenceproof="), Wave);
+		}
+		return Wave;
+	}();
+	if (CadenceViewWave > 0 && !bLoggedCadenceWaveView && IsLocalController() && GetNetMode() == NM_Client &&
+		NetState && NetState->bRunStarted && NetState->bWaveActive && NetState->Wave == CadenceViewWave && NetState->NumPlayers() == 2)
+	{
+		bLoggedCadenceWaveView = true;
+		TraceNet(FString::Printf(TEXT("WAVE CADENCE VIEW role=CLIENT wave=%d players=2"), CadenceViewWave));
 	}
 	if (!bMenuVisible && !bHudCreated)
 	{
 		ShowHud(HudState);
 	}
+	UpdateHudOverlayInput();
+	UpdateMobileTouchControls(NetState);
+	UpdateRunOutcomeProof(NetState);
+	UpdateShopIntermissionNetProof(NetState);
 	UpdateNetVerify(DeltaSeconds);
 	UpdatePauseVerify();
+	if (!LocatorScreenshotName.IsEmpty())
+	{
+		CaptureLocalPlayerMarker(NetState);
+	}
+	if (bShopProofRequested)
+	{
+		CaptureLevelUpShop();
+	}
+	if (bNetStatProof)
+	{
+		UpdateNetStatProof();
+	}
+	if (bNetAbilityProof)
+	{
+		UpdateNetAbilityProof(NetState);
+	}
+	if (!AbilityScreenshotName.IsEmpty())
+	{
+		CaptureLocalAbilityCue(NetState);
+	}
+	if (!DamageScreenshotName.IsEmpty())
+	{
+		CaptureLocalDamageCue(NetState);
+	}
+	if (bBossWarningTrace || !BossWarningScreenshotName.IsEmpty())
+	{
+		UpdateBossWarningProof(NetState);
+	}
+}
+
+void AWS2PlayerController::UpdateNetAbilityProof(const AWS2GameState* NetState)
+{
+	const AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>();
+	const AWS2PlayerState* PS = GetPlayerState<AWS2PlayerState>();
+	if (!IsLocalController() || !IsValid(LocalPawn) || !PS || PS->Slot != 1 || bMenuVisible || !HudWidget.IsValid() ||
+		!HudState.IsValid() || !NetState || !NetState->bRunStarted || !NetState->bWaveActive ||
+		NetState->bShopOpen || NetState->Wave != 1 || NetState->NumPlayers() < 2 ||
+		(!NetAbilityProofHero.IsEmpty() && LocalPawn->HeroId != NetAbilityProofHero))
+	{
+		return;
+	}
+
+	const FWS2AbilityHudState& Ability = HudState->Ability;
+	if (!bNetAbilityProofInputSent)
+	{
+		if (Ability.bAvailable && !Ability.bPassive && Ability.CooldownLeft <= KINDA_SMALL_NUMBER && !LocalPawn->bDown)
+		{
+			bNetAbilityProofInputSent = true;
+			const FString Marker = FString::Printf(TEXT("ABILITY NET INPUT role=client playerId=%d"), PS->GetPlayerId());
+			UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+			TraceNet(Marker);
+			SendVerifyKey(EKeys::Q, true);
+			SendVerifyKey(EKeys::Q, false);
+		}
+		return;
+	}
+
+	if (Ability.CooldownLeft > KINDA_SMALL_NUMBER &&
+		IsAbilityCueActive(LocalPawn->GetHeroAbilityCue(), NetState->GetServerWorldTimeSeconds()))
+	{
+		bNetAbilityProof = false;
+		const FString Marker = FString::Printf(TEXT("ABILITY NET HUD role=client playerId=%d name=%s cooldown=%.3f cue=1"),
+			PS->GetPlayerId(), *Ability.Name, Ability.CooldownLeft);
+		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+		TraceNet(Marker);
+	}
+}
+
+void AWS2PlayerController::UpdateNetStatProof()
+{
+	const AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>();
+	const AWS2PlayerState* PS = GetPlayerState<AWS2PlayerState>();
+	if (!LocalPawn || !PS || !HudState.IsValid())
+	{
+		return;
+	}
+	if (NetStatProofRevision > 0)
+	{
+		if (FMath::IsNearlyEqual(LocalPawn->MaxHp - NetStatProofMaxHp, 10.f))
+		{
+			TraceNet(FString::Printf(TEXT("NETVERIFY CLIENT STAT REPLICATED slot=%d playerId=%d revision=%d hpMax=%.2f->%.2f"),
+				PS->Slot, PS->GetPlayerId(), NetStatProofRevision, NetStatProofMaxHp, LocalPawn->MaxHp));
+			bNetStatProof = false;
+		}
+		return;
+	}
+	if (!HudState->bShopOpen || !HudState->bLevelUp || HudState->ShopRevision <= 0 ||
+		!HudState->ShopOffers.IsValidIndex(2) || FScreenshotRequest::IsScreenshotRequested())
+	{
+		return;
+	}
+	const FWS2ShopOffer& Offer = HudState->ShopOffers[2];
+	if (Offer.Kind == TEXT("stat") && Offer.Id == TEXT("maxHp") && Offer.bAvailable && Offer.Cost <= HudState->Materials)
+	{
+		NetStatProofRevision = Offer.Revision;
+		NetStatProofMaxHp = LocalPawn->MaxHp;
+		TraceNet(FString::Printf(TEXT("NETVERIFY CLIENT STAT REQUEST id=%s slot=%d playerId=%d revision=%d cost=%d hpMax=%.2f"),
+			*Offer.Id, PS->Slot, PS->GetPlayerId(), NetStatProofRevision, Offer.Cost, NetStatProofMaxHp));
+		SendVerifyKey(EKeys::Three, true);
+		SendVerifyKey(EKeys::Three, false);
+	}
 }
 
 void AWS2PlayerController::RefreshHudState()
@@ -915,16 +1506,38 @@ void AWS2PlayerController::RefreshHudState()
 		HudState = MakeShared<FWS2RunState>();
 	}
 
-	if (const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr)
+	const int32 PreviousRun = HudState->RunSerial;
+	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	if (NetState)
 	{
 		const AWS2PlayerState* PS = GetPlayerState<AWS2PlayerState>();
 		NetState->BuildHudState(PS ? PS->Slot : 0, *HudState);
-		return;
 	}
-
-	if (const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	else if (const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
 		*HudState = GameMode->GetState();
+	}
+	if (PreviousRun > 0 && HudState->RunSerial > PreviousRun)
+	{
+		MaterialPickupUntil = 0.0;
+		MaterialPickupBatch = 0;
+	}
+	const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
+	HudState->bCanSkipShop = IsLocalController() && !HasRunOutcome() && GameMode && GameMode->IsManualShopIntermission();
+	HudState->bCanRestartRun = IsLocalController() && GameMode && HasRunOutcome() && !bLeavingFinishedRun;
+	HudState->Ability = {};
+	HudState->PresentedWeaponId = NAME_None;
+	HudState->bEvadeAvailable = false;
+	HudState->EvadeCooldownLeft = 0.f;
+	HudState->EvadeCooldownLength = 0.f;
+	if (const AWS2PlayerPawn* LocalPawn = IsLocalController() ? GetPawn<AWS2PlayerPawn>() : nullptr)
+	{
+		HudState->Ability = LocalPawn->GetHeroAbilityHud();
+		HudState->PresentedWeaponId = FName(*LocalPawn->GetPresentedWeaponId());
+		HudState->bEvadeAvailable = NetState && NetState->bRunStarted && NetState->bWaveActive &&
+			!NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress && !LocalPawn->bDown;
+		HudState->EvadeCooldownLeft = LocalPawn->GetEvadeCooldownLeft();
+		HudState->EvadeCooldownLength = AWS2PlayerPawn::EvadeCooldown;
 	}
 }
 
@@ -934,12 +1547,23 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 	{
 		HudState = InState;
 	}
-	if (!HudState.IsValid() || bHudCreated || bMenuVisible || !GEngine || !GEngine->GameViewport)
+	if (!IsLocalController() || !HudState.IsValid() || bHudCreated || bMenuVisible || !GEngine || !GEngine->GameViewport)
 	{
 		return;
 	}
 
-	HudWidget = SNew(SWS2Hud).State(HudState);
+	HudWidget = SNew(SWS2Hud)
+		.Visibility(UseMobileTouchLayout() ? EVisibility::SelfHitTestInvisible : EVisibility::Visible)
+		.MobileLayout(UseMobileTouchLayout())
+		.State(HudState)
+		.LocalPlayerMarker_UObject(this, &AWS2PlayerController::GetLocalPlayerMarkerPosition)
+		.MaterialPickup_UObject(this, &AWS2PlayerController::GetMaterialPickupText)
+		.OnPickShop_UObject(this, &AWS2PlayerController::PickShop)
+		.OnRerollShop_UObject(this, &AWS2PlayerController::RerollShop)
+		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
+		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
+		.OnLeaveRun_UObject(this, &AWS2PlayerController::LeaveFinishedRun)
+		.GatherAbilityPaths_UObject(this, &AWS2PlayerController::GatherAbilityCuePaths);
 	GEngine->GameViewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);
 	bHudCreated = true;
 
@@ -949,15 +1573,821 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 	}
 }
 
+void AWS2PlayerController::UpdateHudOverlayInput()
+{
+	if (!IsLocalController() || bMenuVisible || PauseWidget.IsValid())
+	{
+		return;
+	}
+	const bool bOverlayOpen = HasRunOutcome() || (HudState.IsValid() && HudState->bShopOpen);
+	if (bHudOverlayHasInput == bOverlayOpen)
+	{
+		return;
+	}
+	bHudOverlayHasInput = bOverlayOpen;
+	bShowMouseCursor = bOverlayOpen;
+	if (bOverlayOpen)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void AWS2PlayerController::ReleaseMobileTouchControls()
+{
+#if PLATFORM_ANDROID
+	if (MobileActionWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(MobileActionWidget.ToSharedRef());
+	}
+	MobileActionWidget.Reset();
+	// Hiding alone leaves the virtual joystick ticking with its captured pointer.
+	ActivateTouchInterface(nullptr);
+#endif
+}
+
+void AWS2PlayerController::CreateTouchInterface()
+{
+#if PLATFORM_ANDROID
+	// Client restart can recreate the engine interface independently of the HUD.
+	if (UseMobileTouchLayout() && (!MobileTouchActive.IsSet() || !MobileTouchActive.GetValue()))
+	{
+		return;
+	}
+#endif
+	Super::CreateTouchInterface();
+}
+
+void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetState)
+{
+#if PLATFORM_ANDROID
+	if (!IsLocalController() || !UseMobileTouchLayout() || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	const bool bActive = NetState && NetState->bRunStarted && GetPawn<AWS2PlayerPawn>() && HudWidget.IsValid()
+		&& !bMenuVisible && !PauseWidget.IsValid() && !NetState->bShopOpen && !HasRunOutcome();
+	if (MobileTouchActive.IsSet() && MobileTouchActive.GetValue() == bActive)
+	{
+		return;
+	}
+	MobileTouchActive = bActive;
+	if (!bActive)
+	{
+		ReleaseMobileTouchControls();
+		return;
+	}
+
+	if (!MobileTouchInterface)
+	{
+		const FSoftObjectPath DefaultInterface = GetDefault<UInputSettings>()->DefaultTouchInterface;
+		UTouchInterface* Template = Cast<UTouchInterface>(DefaultInterface.TryLoad());
+		if (Template && !Template->Controls.IsEmpty())
+		{
+			// Reuse the cooked engine touch textures and keep only the movement control.
+			MobileTouchInterface = DuplicateObject<UTouchInterface>(Template, this);
+			MobileTouchInterface->Controls.SetNum(1);
+			FTouchInputControl& Stick = MobileTouchInterface->Controls[0];
+			Stick.MainInputKey = EKeys::Gamepad_LeftX;
+			Stick.AltInputKey = EKeys::Gamepad_LeftY;
+			Stick.Center = FVector2D(0.15, 0.77);
+			Stick.bTreatAsButton = false;
+			MobileTouchInterface->bPreventRecenter = true;
+			MobileTouchInterface->ActivationDelay = 0.f;
+			MobileTouchInterface->StartupDelay = 0.f;
+			MobileTouchInterface->ActiveOpacity = 0.78f;
+			MobileTouchInterface->InactiveOpacity = 0.32f;
+		}
+		else
+		{
+			UE_LOG(LogWS2Net, Error, TEXT("Android movement touch interface unavailable: %s"), *DefaultInterface.ToString());
+		}
+	}
+	if (MobileTouchInterface)
+	{
+		ActivateTouchInterface(MobileTouchInterface);
+	}
+
+	MobileActionWidget = SNew(SSafeZone)
+		.Visibility(EVisibility::SelfHitTestInvisible)
+		[
+			SNew(SOverlay)
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(18.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)
+				[
+					SNew(SBox).MinDesiredWidth(96.f).MinDesiredHeight(48.f)
+					.Visibility(GetNetMode() == NM_Standalone ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed)
+					[
+						SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
+						.TouchMethod(EButtonTouchMethod::Down)
+						.OnClicked_Lambda([this] { TogglePause(); return FReply::Handled(); })
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("Pause"))) ]
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)
+					[
+						SNew(SBox).MinDesiredWidth(118.f).MinDesiredHeight(64.f)
+						[
+							SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							.TouchMethod(EButtonTouchMethod::Down)
+							.IsEnabled_Lambda([this] {
+								return HudState.IsValid() && HudState->bWaveActive && !HudState->bPlayerDown
+									&& HudState->Ability.bAvailable && !HudState->Ability.bPassive
+									&& HudState->Ability.CooldownLeft <= KINDA_SMALL_NUMBER;
+							})
+							.OnClicked_Lambda([this] { RequestAbility(); return FReply::Handled(); })
+							[ SNew(STextBlock).Text(FText::FromString(TEXT("Fähigkeit"))) ]
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SBox).MinDesiredWidth(118.f).MinDesiredHeight(64.f)
+						[
+							SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							.TouchMethod(EButtonTouchMethod::Down)
+							.IsEnabled_Lambda([this] {
+								return HudState.IsValid() && HudState->bEvadeAvailable
+									&& HudState->EvadeCooldownLeft <= KINDA_SMALL_NUMBER;
+							})
+							.OnClicked_Lambda([this] { RequestEvade(); return FReply::Handled(); })
+							[ SNew(STextBlock).Text(FText::FromString(TEXT("Ausweichen"))) ]
+						]
+					]
+				]
+			]
+		];
+	GEngine->GameViewport->AddViewportWidgetContent(MobileActionWidget.ToSharedRef(), 15);
+#endif
+}
+
+bool AWS2PlayerController::HasRunOutcome() const
+{
+	return HudState.IsValid() && HudState->Outcome != EWS2RunOutcome::InProgress;
+}
+
+void AWS2PlayerController::RestartFinishedRun()
+{
+	if (!HasAuthority() || !IsLocalController() || !HasRunOutcome() || bLeavingFinishedRun)
+	{
+		return;
+	}
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->RestartFinishedRun();
+	}
+}
+
+void AWS2PlayerController::LeaveFinishedRun()
+{
+	if (HasRunOutcome())
+	{
+		ReturnToTitle();
+	}
+}
+
+void AWS2PlayerController::ReturnToTitle()
+{
+	if (!IsLocalController() || bLeavingFinishedRun)
+	{
+		return;
+	}
+	bLeavingFinishedRun = true;
+	if (PauseWidget.IsValid())
+	{
+		HidePause();
+	}
+	StopLanDiscovery();
+	if (HasAuthority())
+	{
+		StopLanBeacon();
+	}
+	GLastNetClientAt = 0.0;
+	GReconnectDeadline = 0.0;
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Arena")), true);
+}
+
+void AWS2PlayerController::EscapeOrPause()
+{
+	if (HasRunOutcome() && !bPausedByMe)
+	{
+		LeaveFinishedRun();
+		return;
+	}
+	TogglePause();
+}
+
+void AWS2PlayerController::CancelShopOrLeaveRun()
+{
+	if (HasRunOutcome())
+	{
+		LeaveFinishedRun();
+		return;
+	}
+	SkipShop();
+}
+
+bool AWS2PlayerController::RefreshHiddenCaptureHud()
+{
+	if (FSlateApplication::IsInitialized() && FSlateApplication::Get().IsRenderingOffScreen() && GEngine && GEngine->GameViewport)
+	{
+		// Hidden-window Slate can retain its HUD construction values after travel.
+		GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+		HudWidget.Reset();
+		bHudCreated = false;
+		ShowHud(HudState);
+	}
+	return HudWidget.IsValid();
+}
+
+void AWS2PlayerController::CaptureLevelUpShop()
+{
+	if (!HudWidget.IsValid() || !HudState.IsValid() || !HudState->bShopOpen || !HudState->bLevelUp ||
+		HudState->ShopOffers.IsEmpty())
+	{
+		return;
+	}
+
+	if (!ShopProofScreenshotName.IsEmpty() && (FScreenshotRequest::IsScreenshotRequested() || !RefreshHiddenCaptureHud()))
+	{
+		return;
+	}
+
+	const FString Summary = HudWidget->GetShopProofSummary();
+	if (Summary.IsEmpty())
+	{
+		return;
+	}
+
+	bShopProofRequested = false;
+	UE_LOG(LogWS2Net, Display, TEXT("%s"), *Summary);
+	TraceNet(Summary);
+
+	if (!ShopProofScreenshotName.IsEmpty())
+	{
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(ShopProofScreenshotName), true);
+		const FString Marker = FString::Printf(TEXT("SHOP HUD SHOT REQUEST screenshot=%s"), *ShopProofScreenshotName);
+		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+		TraceNet(Marker);
+		FScreenshotRequest::RequestScreenshot(ShopProofScreenshotName, true, false);
+	}
+}
+
+void AWS2PlayerController::UpdateRunOutcomeProof(const AWS2GameState* NetState)
+{
+	if ((!bRunOutcomeProof && RunOutcomeScreenshotName.IsEmpty()) || !IsLocalController() || !NetState ||
+		!NetState->bRunStarted || !HudState.IsValid() || HudState->RunSerial <= 0)
+	{
+		return;
+	}
+	const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT") : (GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO"));
+	const EWS2RunOutcome Outcome = HudState->Outcome;
+	const TCHAR* OutcomeName = Outcome == EWS2RunOutcome::Defeat ? TEXT("defeat") :
+		(Outcome == EWS2RunOutcome::Victory ? TEXT("victory") : TEXT("in_progress"));
+	if (LastTracedRunSerial != HudState->RunSerial || LastTracedRunOutcome != Outcome)
+	{
+		LastTracedRunSerial = HudState->RunSerial;
+		LastTracedRunOutcome = Outcome;
+		const FString Marker = FString::Printf(TEXT("RUN OUTCOME VIEW role=%s run=%d outcome=%s wave=%d players=%d materials=%d"),
+			RoleName, HudState->RunSerial, OutcomeName, HudState->Wave, NetState->NumPlayers(), HudState->Materials);
+		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+		TraceNet(Marker);
+	}
+
+	const bool bRevivePending = Outcome == EWS2RunOutcome::InProgress && HudState->bPlayerDown && HudState->ReviveSecondsLeft > 0.f;
+	if (bLastTracedRevivePending != bRevivePending)
+	{
+		bLastTracedRevivePending = bRevivePending;
+		const FString Marker = FString::Printf(TEXT("RUN REVIVE VIEW role=%s run=%d pending=%d wave=%d players=%d"),
+			RoleName, HudState->RunSerial, bRevivePending ? 1 : 0, HudState->Wave, NetState->NumPlayers());
+		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+		TraceNet(Marker);
+	}
+
+	if (RunOutcomeScreenshotName.IsEmpty() || Outcome == EWS2RunOutcome::InProgress || !HudWidget.IsValid() ||
+		FScreenshotRequest::IsScreenshotRequested() || !RefreshHiddenCaptureHud())
+	{
+		return;
+	}
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(RunOutcomeScreenshotName), true);
+	const FString Marker = FString::Printf(TEXT("RUN OUTCOME SHOT role=%s run=%d outcome=%s screenshot=%s"),
+		RoleName, HudState->RunSerial, OutcomeName, *RunOutcomeScreenshotName);
+	UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+	TraceNet(Marker);
+	FScreenshotRequest::RequestScreenshot(RunOutcomeScreenshotName, true, false);
+	RunOutcomeScreenshotName.Reset();
+}
+
+FText AWS2PlayerController::GetMaterialPickupText() const
+{
+	return MaterialPickupUntil > 0.0 && FPlatformTime::Seconds() < MaterialPickupUntil
+		? MaterialPickupText : FText::GetEmpty();
+}
+
+TOptional<FVector2D> AWS2PlayerController::GetLocalPlayerMarkerPosition() const
+{
+	const APawn* LocalPawn = GetPawn();
+	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	if (!IsValid(LocalPawn) || !NetState || !NetState->bRunStarted || NetState->bShopOpen || HasRunOutcome() || PauseWidget.IsValid())
+	{
+		return {};
+	}
+
+	int32 Width = 0;
+	int32 Height = 0;
+	GetViewportSize(Width, Height);
+	FVector2D ScreenPosition;
+	if (Width <= 0 || Height <= 0 || !ProjectWorldLocationToScreen(LocalPawn->GetActorLocation(), ScreenPosition) ||
+		!FMath::IsWithinInclusive(ScreenPosition.X, 0.0, static_cast<double>(Width)) ||
+		!FMath::IsWithinInclusive(ScreenPosition.Y, 0.0, static_cast<double>(Height)))
+	{
+		return {};
+	}
+	return FVector2D(ScreenPosition.X / Width, ScreenPosition.Y / Height);
+}
+
+bool AWS2PlayerController::AppendLocalDamageCuePaths(const AWS2GameState& NetState, TArray<FWS2AbilityScreenPath>& Paths) const
+{
+	AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>();
+	const UWorld* World = GetWorld();
+	if (!IsLocalController() || !IsValid(LocalPawn) || !World || World->IsPaused() || bMenuVisible || PauseWidget.IsValid() ||
+		!NetState.bRunStarted || !NetState.bWaveActive || NetState.bShopOpen || HasRunOutcome() || LocalPawn->bDown)
+	{
+		return false;
+	}
+
+	constexpr double CueDuration = 0.38;
+	const FWS2PlayerDamageCue& Cue = LocalPawn->GetDamageCue();
+	const double Age = World->GetTimeSeconds() - Cue.ReceivedAt;
+	if (Cue.Sequence == 0 || Age < 0.0 || Age >= CueDuration)
+	{
+		return false;
+	}
+
+	int32 Width = 0;
+	int32 Height = 0;
+	GetViewportSize(Width, Height);
+	const FVector Anchor = LocalPawn->GetActorLocation();
+	FVector2D Center;
+	if (Width <= 0 || Height <= 0 || !ProjectWorldLocationToScreen(Anchor, Center) ||
+		!FMath::IsWithinInclusive(Center.X, 0.0, static_cast<double>(Width)) ||
+		!FMath::IsWithinInclusive(Center.Y, 0.0, static_cast<double>(Height)))
+	{
+		return false;
+	}
+
+	FVector2D Direction = FVector2D::ZeroVector;
+	FVector2D Source;
+	const bool bPoison = Cue.Kind == EWS2IncomingDamage::Poison;
+	if (!bPoison && !Cue.TowardSource.IsNearlyZero() && ProjectWorldLocationToScreen(
+		Anchor + FVector(Cue.TowardSource.X, Cue.TowardSource.Y, 0.0) * 64.0, Source))
+	{
+		Direction = (Source - Center).GetSafeNormal();
+	}
+	const bool bDirectional = !Direction.IsNearlyZero();
+	const double Phase = Age / CueDuration;
+	const float Severity = FMath::Clamp(Cue.Severity, 0.f, 1.f);
+	const float Opacity = (0.82f + 0.18f * Severity) * static_cast<float>(1.0 - FMath::SmoothStep(0.17, 1.0, Phase));
+	const double Scale = FMath::Clamp(Height / 900.0, 0.85, 1.5);
+	const double Radius = (36.0 + 4.0 * Severity + 6.0 * Phase) * Scale;
+	const FLinearColor Tint = bPoison ? FLinearColor(0.76f, 0.96f, 0.30f, Opacity)
+		: FLinearColor(1.f, 0.27f, 0.20f, Opacity);
+
+	const int32 FirstPath = Paths.Num();
+	const auto AddPath = [&](TConstArrayView<FVector2D> Points)
+	{
+		FWS2AbilityScreenPath Path;
+		Path.Tint = Tint;
+		Path.Points.Reserve(Points.Num());
+		for (const FVector2D& Point : Points)
+		{
+			Path.Points.Emplace(static_cast<float>((Center.X + Point.X) / Width),
+				static_cast<float>((Center.Y + Point.Y) / Height));
+		}
+		// bLocal identifies a hero ability or evade in the existing capture proof.
+		if (HasOnScreenPoint(Path))
+		{
+			Paths.Add(MoveTemp(Path));
+		}
+	};
+	const auto AddArc = [&](double Angle, double HalfSpan)
+	{
+		constexpr int32 Segments = 12;
+		TArray<FVector2D, TInlineAllocator<Segments + 1>> Points;
+		for (int32 Step = 0; Step <= Segments; ++Step)
+		{
+			const double Theta = Angle + HalfSpan * (2.0 * Step / Segments - 1.0);
+			Points.Emplace(FMath::Cos(Theta) * Radius, FMath::Sin(Theta) * Radius);
+		}
+		AddPath(Points);
+	};
+
+	if (bDirectional)
+	{
+		AddArc(FMath::Atan2(Direction.Y, Direction.X), 0.54);
+		const FVector2D Side(-Direction.Y, Direction.X);
+		const FVector2D Base = Direction * (Radius + 5.0 * Scale);
+		const FVector2D Chevron[] = { Base + Side * (6.0 * Scale), Direction * (Radius + 11.0 * Scale),
+			Base - Side * (6.0 * Scale) };
+		AddPath(MakeArrayView(Chevron));
+	}
+	else
+	{
+		AddArc(0.0, 0.75);
+		AddArc(PI, 0.75);
+	}
+
+	const int32 VisiblePaths = Paths.Num() - FirstPath;
+	static const bool bTraceDamage = [] {
+		int32 TraceDamage = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2damagetrace="), TraceDamage) && TraceDamage > 0;
+	}();
+	if (bTraceDamage && VisiblePaths > 0 && (LastDamageViewPawn.Get() != LocalPawn || LastDamageViewSequence != Cue.Sequence))
+	{
+		LastDamageViewPawn = LocalPawn;
+		LastDamageViewSequence = Cue.Sequence;
+		const TCHAR* TraceRole = GetNetMode() == NM_Client ? TEXT("CLIENT") : GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+		TraceNet(FString::Printf(TEXT("PLAYER DAMAGE VIEW role=%s wave=%d serial=%d kind=%d directional=%d paths=%d alpha=%.3f x=%.1f y=%.1f dirX=%.3f dirY=%.3f"),
+			TraceRole, NetState.Wave, Cue.Sequence, static_cast<int32>(Cue.Kind), bDirectional ? 1 : 0, VisiblePaths,
+			Opacity, Center.X, Center.Y, Direction.X, Direction.Y));
+	}
+	return bDirectional && VisiblePaths > 0;
+}
+
+void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths) const
+{
+	UWorld* World = GetWorld();
+	const AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
+	const AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>();
+	if (!NetState || !NetState->bRunStarted || World->IsPaused() || bMenuVisible || HasRunOutcome() || !IsValid(LocalPawn))
+	{
+		return;
+	}
+
+	AppendLocalDamageCuePaths(*NetState, Paths);
+	const double ServerTime = NetState->GetServerWorldTimeSeconds();
+	TArray<const FWS2AbilityCue*, TInlineAllocator<4>> ActiveCues;
+	if (NetState->bWaveActive && !NetState->bShopOpen)
+	{
+		for (TActorIterator<AWS2PlayerPawn> It(World); It; ++It)
+		{
+			const FWS2AbilityCue& Cue = It->GetHeroAbilityCue();
+			if (IsAbilityCueActive(Cue, ServerTime))
+			{
+				ActiveCues.Add(&Cue);
+			}
+			const FWS2AbilityCue& Evade = It->GetEvadeCue();
+			if (IsAbilityCueActive(Evade, ServerTime))
+			{
+				ActiveCues.Add(&Evade);
+			}
+		}
+	}
+	const bool bHasBossWarning = NetState->BossWarnings.ContainsByPredicate([ServerTime](const FWS2BossWarning& Warning) {
+		return IsBossWarningActive(Warning, ServerTime);
+	});
+	if (ActiveCues.IsEmpty() && !bHasBossWarning)
+	{
+		return;
+	}
+
+	const ULocalPlayer* LocalPlayer = GetLocalPlayer();
+	UGameViewportClient* ViewportClient = World->GetGameViewport();
+	FViewport* Viewport = ViewportClient ? ViewportClient->GetGameViewport() : nullptr;
+	FSceneViewProjectionData Projection;
+	if (!LocalPlayer || !Viewport || !LocalPlayer->GetProjectionData(Viewport, Projection))
+	{
+		return;
+	}
+	const FIntPoint Size = Viewport->GetSizeXY();
+	if (Size.X <= 0 || Size.Y <= 0)
+	{
+		return;
+	}
+	const FIntRect ViewRect = Projection.GetConstrainedViewRect();
+	const FMatrix ViewProjection = Projection.ComputeViewProjectionMatrix();
+	const FWS2AbilityCue* LocalCue = &LocalPawn->GetHeroAbilityCue();
+	const FWS2AbilityCue* LocalEvade = &LocalPawn->GetEvadeCue();
+	const auto AddProjectedPath = [&](TConstArrayView<FVector> WorldPoints, const FLinearColor& Tint,
+		bool bAccent, bool bLocal, int32 BossSerial)
+	{
+		FWS2AbilityScreenPath Path;
+		Path.Points.Reserve(WorldPoints.Num());
+		Path.Tint = Tint;
+		Path.bAccent = bAccent;
+		Path.bLocal = bLocal;
+		Path.BossSerial = BossSerial;
+		for (const FVector& Point : WorldPoints)
+		{
+			FVector2D Screen;
+			if (!FSceneView::ProjectWorldToScreen(Point, ViewRect, ViewProjection, Screen))
+			{
+				return;
+			}
+			Path.Points.Emplace(static_cast<float>(Screen.X / Size.X), static_cast<float>(Screen.Y / Size.Y));
+		}
+		Paths.Add(MoveTemp(Path));
+	};
+
+	for (const FWS2AbilityCue* ActiveCue : ActiveCues)
+	{
+		const FWS2AbilityCue& Cue = *ActiveCue;
+		const double Phase = (ServerTime - Cue.StartTime) / (Cue.EndTime - Cue.StartTime);
+		FLinearColor Tint = FLinearColor::FromSRGBColor(Cue.Tint);
+		Tint.A *= static_cast<float>(FMath::Clamp((1.0 - Phase) * 5.0, 0.0, 1.0));
+
+		auto AddPath = [&](TConstArrayView<FVector> WorldPoints, bool bAccent)
+		{
+			AddProjectedPath(WorldPoints, Tint, bAccent, ActiveCue == LocalCue || ActiveCue == LocalEvade, 0);
+		};
+
+		auto AddArc = [&](double Radius, double Begin, double Span, bool bSector, bool bAccent)
+		{
+			constexpr int32 Segments = 32;
+			TArray<FVector, TInlineAllocator<Segments + 3>> Points;
+			if (bSector)
+			{
+				Points.Add(Cue.Origin);
+			}
+			for (int32 Step = 0; Step <= Segments; ++Step)
+			{
+				const double Angle = Begin + Span * Step / Segments;
+				Points.Add(Cue.Origin + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.0));
+			}
+			if (bSector)
+			{
+				Points.Add(Cue.Origin);
+			}
+			AddPath(Points, bAccent);
+		};
+
+		if (Cue.Shape == EWS2AbilityCueShape::Cone)
+		{
+			const FVector Delta = Cue.Target - Cue.Origin;
+			const double Center = FMath::Atan2(Delta.Y, Delta.X);
+			const double HalfAngle = FMath::DegreesToRadians(static_cast<double>(Cue.Radius));
+			AddArc(Delta.Size2D(), Center - HalfAngle, 2.0 * HalfAngle, true, false);
+		}
+		else if (Cue.Shape == EWS2AbilityCueShape::Line)
+		{
+			const FVector Delta = Cue.Target - Cue.Origin;
+			const FVector Side = FVector(-Delta.Y, Delta.X, 0.0).GetSafeNormal() * Cue.Radius;
+			const FVector Points[] = { Cue.Origin + Side, Cue.Target + Side, Cue.Target - Side,
+				Cue.Origin - Side, Cue.Origin + Side };
+			AddPath(MakeArrayView(Points), false);
+		}
+		else if (Cue.Radius > 0.f)
+		{
+			AddArc(Cue.Radius, 0.0, 2.0 * PI, false, false);
+			if (Cue.Shape == EWS2AbilityCueShape::Field || Cue.Shape == EWS2AbilityCueShape::Burst)
+			{
+				const double InnerScale = Cue.Shape == EWS2AbilityCueShape::Field
+					? 0.78 + 0.06 * FMath::Sin(Phase * 4.0 * PI)
+					: FMath::Lerp(0.30, 0.92, Phase);
+				AddArc(Cue.Radius * InnerScale, 0.0, 2.0 * PI, false, true);
+			}
+		}
+	}
+
+	for (const FWS2BossWarning& Warning : NetState->BossWarnings)
+	{
+		if (!IsBossWarningActive(Warning, ServerTime))
+		{
+			continue;
+		}
+		const float Phase = static_cast<float>((ServerTime - Warning.StartTime) / (Warning.ImpactTime - Warning.StartTime));
+		const FLinearColor Amber(1.f, 0.42f, 0.075f, 0.82f);
+		const FLinearColor Red(1.f, 0.095f, 0.055f, 1.f);
+		const FLinearColor Tint = FMath::Lerp(Amber, Red, Phase);
+		BuildBossWarningWorldPaths(Warning, [&](TConstArrayView<FVector> WorldPoints, bool bAccent) {
+			AddProjectedPath(WorldPoints, Tint, bAccent, false, Warning.Serial);
+		});
+	}
+}
+
+void AWS2PlayerController::CaptureLocalDamageCue(const AWS2GameState* NetState)
+{
+	const AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>();
+	if (!NetState || !IsValid(LocalPawn) || !HudWidget.IsValid() || !HudState.IsValid() || FScreenshotRequest::IsScreenshotRequested())
+	{
+		return;
+	}
+	const FWS2PlayerDamageCue& Cue = LocalPawn->GetDamageCue();
+	if (Cue.Kind != EWS2IncomingDamage::EnemyMelee && Cue.Kind != EWS2IncomingDamage::Projectile)
+	{
+		return;
+	}
+	TArray<FWS2AbilityScreenPath> Paths;
+	if (!AppendLocalDamageCuePaths(*NetState, Paths) || Paths[0].Tint.A < 0.55f || !RefreshHiddenCaptureHud())
+	{
+		return;
+	}
+	const TCHAR* TraceRole = GetNetMode() == NM_Client ? TEXT("CLIENT") : GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+	TraceNet(FString::Printf(TEXT("PLAYER DAMAGE SHOT role=%s wave=%d serial=%d kind=%d alpha=%.3f screenshot=%s"),
+		TraceRole, NetState->Wave, Cue.Sequence, static_cast<int32>(Cue.Kind), Paths[0].Tint.A, *DamageScreenshotName));
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(DamageScreenshotName), true);
+	FScreenshotRequest::RequestScreenshot(DamageScreenshotName, true, false);
+	DamageScreenshotName.Reset();
+}
+
+void AWS2PlayerController::CaptureLocalAbilityCue(const AWS2GameState* NetState)
+{
+	const AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>();
+	const AWS2PlayerState* PS = GetPlayerState<AWS2PlayerState>();
+	if (!IsLocalController() || !IsValid(LocalPawn) || !PS || !HudState.IsValid() || !HudWidget.IsValid() ||
+		!NetState || FScreenshotRequest::IsScreenshotRequested() ||
+		!IsAbilityCueActive(LocalPawn->GetHeroAbilityCue(), NetState->GetServerWorldTimeSeconds()))
+	{
+		return;
+	}
+
+	TArray<FWS2AbilityScreenPath> Paths;
+	GatherAbilityCuePaths(Paths);
+	int32 LocalPaths = 0;
+	for (const FWS2AbilityScreenPath& Path : Paths)
+	{
+		if (Path.bLocal && HasOnScreenPoint(Path))
+		{
+			++LocalPaths;
+		}
+	}
+	if (LocalPaths == 0 || !RefreshHiddenCaptureHud())
+	{
+		return;
+	}
+
+	const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT")
+		: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+	const FString Marker = FString::Printf(
+		TEXT("ABILITY SHOT REQUEST role=%s playerId=%d name=%s shape=%d paths=%d cooldown=%.3f screenshot=%s"),
+		RoleName, PS->GetPlayerId(), *HudState->Ability.Name, static_cast<int32>(LocalPawn->GetHeroAbilityCue().Shape),
+		LocalPaths, HudState->Ability.CooldownLeft, *AbilityScreenshotName);
+	UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+	TraceNet(Marker);
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(AbilityScreenshotName), true);
+	FScreenshotRequest::RequestScreenshot(AbilityScreenshotName, true, false);
+	AbilityScreenshotName.Reset();
+}
+
+void AWS2PlayerController::UpdateBossWarningProof(const AWS2GameState* NetState)
+{
+	if (!IsLocalController() || !NetState || NetState->BossWarnings.IsEmpty() || !HudWidget.IsValid())
+	{
+		VisibleBossWarningSerial = 0;
+		return;
+	}
+
+	TArray<FWS2AbilityScreenPath> Paths;
+	GatherAbilityCuePaths(Paths);
+	const FWS2BossWarning* ShotWarning = nullptr;
+	int32 ShotPaths = 0;
+	const double ServerTime = NetState->GetServerWorldTimeSeconds();
+	const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT")
+		: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+	for (const FWS2BossWarning& Warning : NetState->BossWarnings)
+	{
+		int32 VisiblePaths = 0;
+		for (const FWS2AbilityScreenPath& Path : Paths)
+		{
+			if (Path.BossSerial == Warning.Serial && HasOnScreenPoint(Path))
+			{
+				++VisiblePaths;
+			}
+		}
+		if (!IsBossWarningActive(Warning, ServerTime) || VisiblePaths == 0)
+		{
+			continue;
+		}
+		if (bBossWarningTrace && !SeenBossWarningSerials.Contains(Warning.Serial))
+		{
+			SeenBossWarningSerials.Add(Warning.Serial);
+			const FString Marker = FString::Printf(
+				TEXT("BOSS WARNING VIEW role=%s serial=%d pattern=%s paths=%d remaining=%.3f"),
+				RoleName, Warning.Serial, *Warning.Pattern.ToString(), VisiblePaths, Warning.ImpactTime - ServerTime);
+			UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+			TraceNet(Marker);
+		}
+		if (!ShotWarning && !BossWarningScreenshotName.IsEmpty() &&
+			(BossWarningShotPattern.IsNone() || Warning.Pattern == BossWarningShotPattern))
+		{
+			ShotWarning = &Warning;
+			ShotPaths = VisiblePaths;
+		}
+	}
+
+	if (!ShotWarning)
+	{
+		VisibleBossWarningSerial = 0;
+		return;
+	}
+	if (ShotWarning->Serial != VisibleBossWarningSerial)
+	{
+		VisibleBossWarningSerial = ShotWarning->Serial;
+		BossWarningVisibleSince = ServerTime;
+		return;
+	}
+	const double Remaining = ShotWarning->ImpactTime - ServerTime;
+	if (ServerTime - BossWarningVisibleSince < 0.15 || Remaining < 0.075 ||
+		FScreenshotRequest::IsScreenshotRequested() || !RefreshHiddenCaptureHud())
+	{
+		return;
+	}
+	const FString Marker = FString::Printf(
+		TEXT("BOSS WARNING SHOT role=%s serial=%d pattern=%s paths=%d remaining=%.3f screenshot=%s"),
+		RoleName, ShotWarning->Serial, *ShotWarning->Pattern.ToString(), ShotPaths, Remaining, *BossWarningScreenshotName);
+	UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+	TraceNet(Marker);
+	static const bool bTraceBossVisual = FParse::Param(FCommandLine::Get(), TEXT("ws2bossvisualtrace"));
+	if (bTraceBossVisual)
+	{
+		for (TActorIterator<AWS2Crowd> It(GetWorld()); It; ++It)
+		{
+			It->TraceBossVisualForWarning(*this, *ShotWarning);
+		}
+	}
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(BossWarningScreenshotName), true);
+	FScreenshotRequest::RequestScreenshot(BossWarningScreenshotName, true, false);
+	BossWarningScreenshotName.Reset();
+}
+
+void AWS2PlayerController::CaptureLocalPlayerMarker(const AWS2GameState* NetState)
+{
+	// Offscreen Slate can paint the HUD only when a screenshot is already pending.
+	if (!IsLocalController() || !HudWidget.IsValid() || !HudState.IsValid() || !Cast<AWS2ArenaCamera>(GetViewTarget()) ||
+		!NetState || NetState->AliveEnemies < LocatorMinEnemies ||
+		((bNetVerify || (LocatorMinEnemies > 0 && GetNetMode() != NM_Standalone)) && NetState->NumPlayers() < 2) || FScreenshotRequest::IsScreenshotRequested())
+	{
+		LocatorReadySince = 0.0;
+		return;
+	}
+
+	const AWS2PlayerState* LocalPlayerState = GetPlayerState<AWS2PlayerState>();
+	const APawn* LocalPawn = GetPawn();
+	const TOptional<FVector2D> Position = GetLocalPlayerMarkerPosition();
+	if (!LocalPlayerState || !LocalPawn || !Position.IsSet())
+	{
+		LocatorReadySince = 0.0;
+		return;
+	}
+
+	// Let the first replicated arena state reach the HUD and scene before recording it.
+	const double Now = FPlatformTime::Seconds();
+	if (LocatorReadySince == 0.0)
+	{
+		LocatorReadySince = Now;
+	}
+	if (Now - LocatorReadySince < 0.5)
+	{
+		return;
+	}
+
+	if (!RefreshHiddenCaptureHud())
+	{
+		return;
+	}
+
+	const FString ShotName = MoveTemp(LocatorScreenshotName);
+	LocatorScreenshotName.Reset();
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(ShotName), true);
+	const TCHAR* TraceRole = GetNetMode() == NM_Standalone ? TEXT("SOLO") : (HasAuthority() ? TEXT("HOST") : TEXT("CLIENT"));
+	const FString Marker = FString::Printf(TEXT("LOCATOR SHOT REQUEST role=%s players=%d playerId=%d slot=%d pawn=%s world=%s viewport=%.4f,%.4f arena=%s enemies=%d screenshot=%s hudArena=%s hudEnemies=%d hudHero=%s"),
+		TraceRole, NetState->NumPlayers(), LocalPlayerState->GetPlayerId(), LocalPlayerState->Slot, *LocalPawn->GetName(),
+		*LocalPawn->GetActorLocation().ToCompactString(), Position->X, Position->Y, *NetState->ArenaId, NetState->AliveEnemies, *ShotName,
+		*HudState->ArenaName, HudState->AliveEnemies, *HudState->HeroName);
+	UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+	TraceNet(Marker);
+	FScreenshotRequest::RequestScreenshot(ShotName, true, false);
+}
+
 void AWS2PlayerController::ShowMenu()
 {
-	if (bMenuVisible || !GEngine || !GEngine->GameViewport)
+	if (!IsLocalController() || !GEngine || !GEngine->GameViewport)
 	{
 		return;
 	}
 
 	TSharedPtr<FWS2LobbyModel> Lobby = MakeShared<FWS2LobbyModel>();
 	GCurrentLobby = Lobby;
+	const FString& DirectJoin = DirectLanJoinAddress();
+	const FString FailedJoin = MoveTemp(GPendingManualLanTarget);
+	GPendingManualLanTarget.Reset();
+	if (!FailedJoin.IsEmpty())
+	{
+		Lobby->Address = FailedJoin;
+	}
+	else if (!DirectJoin.IsEmpty())
+	{
+		Lobby->Address = DirectJoin;
+	}
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
 	for (const WS2::FHeroDef& Hero : Db.Heroes)
@@ -995,9 +2425,18 @@ void AWS2PlayerController::ShowMenu()
 	Lobby->Message = FString::Printf(
 		TEXT("Host: LAN HOSTEN  -  Freunde finden den Host mit LAN SUCHEN oder tippen %s:7777 ein.\n%s\nSolo startet ohne Netzwerk; Joiner erhalten automatisch einen freien Helden-Slot."),
 		*LocalLanAddress(), *Record);
+	if (GetNetMode() == NM_Standalone && AWS2GameMode::LoadValidSoloCheckpoint())
+	{
+		Lobby->Message += TEXT("\nDer erste gespeicherte Wellenwechsel eines neuen Solo-Runs ersetzt den bisherigen Solo-Stand.");
+	}
+	if (!FailedJoin.IsEmpty())
+	{
+		Lobby->Message = TEXT("LAN-Verbindung fehlgeschlagen. Prüfe die Host-IP oder starte LAN SUCHEN.\n\n") + Lobby->Message;
+	}
 	UE_LOG(LogWS2Net, Display, TEXT("LAN lobby address: %s:7777"), *LocalLanAddress());
 
-	MenuWidget = MakeLobbyMenu(
+	TSharedPtr<SButton> InitialFocus;
+	const TSharedRef<SWidget> LobbyWidget = MakeLobbyMenu(
 		Lobby,
 		[this, Lobby]()
 		{
@@ -1019,16 +2458,16 @@ void AWS2PlayerController::ShowMenu()
 		[this]()
 		{
 			StartLanDiscovery(false);
-		});
+		},
+		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu), InitialFocus);
 
-	GEngine->GameViewport->AddViewportWidgetContent(MenuWidget.ToSharedRef(), 20);
-	bMenuVisible = true;
-	bShowMouseCursor = true;
-	SetInputMode(FInputModeUIOnly());
+	PresentMenu(LobbyWidget, InitialFocus.ToSharedRef());
 	UE_LOG(LogWS2Net, Display, TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,IP_JOIN heroes=%d arenas=%d address=%s"),
 		Lobby->HeroIds.Num(), Lobby->ArenaIds.Num(), *Lobby->Address);
-	TraceNet(FString::Printf(TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=0.2.0 heroes=%d arenas=%d address=%s"),
-		Lobby->HeroIds.Num(), Lobby->ArenaIds.Num(), *Lobby->Address));
+	FString ProjectVersion;
+	GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
+	TraceNet(FString::Printf(TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=%s heroes=%d arenas=%d address=%s"),
+		*ProjectVersion, Lobby->HeroIds.Num(), Lobby->ArenaIds.Num(), *Lobby->Address));
 
 	int32 AutoDiscover = 0;
 	const bool bAutoJoin = FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0;
@@ -1038,23 +2477,115 @@ void AWS2PlayerController::ShowMenu()
 	int32 TestHost = 0;
 	const bool bTestHost =
 		FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), TestHost) && TestHost > 0;
-	// A normal standalone client menu scans immediately and only fills the
-	// address; -ws2discover=1 additionally auto-joins.  Hosts, explicit joins
-	// and the proof host do not broadcast from the lobby.
-	if (!bExplicitJoin && !bTestHost && (bAutoJoin || GetNetMode() == NM_Standalone))
+	// Opening the lobby or playing solo leaves LAN sockets closed. The LAN
+	// search button and the explicit discovery switch opt into the beacon.
+	if (DirectJoin.IsEmpty() && !bExplicitJoin && !bTestHost && bAutoJoin)
 	{
-		if (bAutoJoin)
-		{
-			GTestLinkStarted = true;
-		}
-		StartLanDiscovery(bAutoJoin);
+		GTestLinkStarted = true;
+		StartLanDiscovery(true);
 	}
+}
 
-	if (bHudCreated && HudWidget.IsValid())
+void AWS2PlayerController::PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus)
+{
+	if (!IsLocalController() || !GEngine || !GEngine->GameViewport)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+		return;
+	}
+	UGameViewportClient* Viewport = GEngine->GameViewport;
+	if (MenuWidget.IsValid())
+	{
+		Viewport->RemoveViewportWidgetContent(MenuWidget.ToSharedRef());
+	}
+	MenuWidget = Screen;
+	Viewport->AddViewportWidgetContent(Screen, 20);
+	bMenuVisible = true;
+	bShowMouseCursor = true;
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Focus);
+	SetInputMode(Mode);
+	if (HudWidget.IsValid())
+	{
+		Viewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
 		HudWidget.Reset();
 		bHudCreated = false;
+	}
+}
+
+void AWS2PlayerController::ShowStudioIntro()
+{
+	GStudioIntroShown = true;
+	const TSharedRef<SWidget> Intro = WS2TitleMenu::MakeStudioIntro(
+		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+	PresentMenu(Intro, Intro);
+	TraceNet(TEXT("STARTUP studio"));
+}
+
+void AWS2PlayerController::ShowTitleMenu()
+{
+	StopLanDiscovery();
+	GCurrentLobby.Reset();
+	const UWS2SoloCheckpoint* Save = GetNetMode() == NM_Standalone ? AWS2GameMode::LoadValidSoloCheckpoint() : nullptr;
+	WS2TitleMenu::FTitleActions Actions;
+	Actions.OnStart = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowMenu);
+	Actions.OnLoad = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint);
+	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
+	Actions.OnExit = FSimpleDelegate::CreateWeakLambda(this, [this]()
+	{
+		TraceNet(TEXT("STARTUP quit"));
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	});
+	Actions.CanLoad = Save != nullptr;
+	if (Save)
+	{
+		const WS2::FDatabase& Db = WS2::FDatabase::Get();
+		const WS2::FHeroDef* Hero = Db.FindHero(Save->HeroId);
+		const WS2::FArenaDef* Arena = Db.FindArena(Save->ArenaId);
+		Actions.LoadStatus = FText::FromString(FString::Printf(TEXT("Welle %d  ·  %s  ·  %s"),
+			Save->NextWave, Hero ? *Hero->Name : *Save->HeroId, Arena ? *Arena->Name : *Save->ArenaId));
+	}
+	else
+	{
+		Actions.LoadStatus = FText::FromString(TEXT("Noch kein Solo-Spielstand"));
+	}
+	const WS2TitleMenu::FScreen Title = WS2TitleMenu::MakeTitle(Actions);
+	PresentMenu(Title.Widget, Title.InitialFocus);
+	TraceNet(FString::Printf(TEXT("STARTUP title canLoad=%d"), Save ? 1 : 0));
+}
+
+void AWS2PlayerController::ShowOptionsMenu()
+{
+	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+		[ MakeMusicToggle() ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[ MakeImpactMotionControl() ];
+#if PLATFORM_WINDOWS
+	Settings->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+	[
+		MakeDisplayModeControl()
+	];
+#endif
+	const WS2TitleMenu::FScreen Options = WS2TitleMenu::MakeOptions(
+		Settings, FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+	PresentMenu(Options.Widget, Options.InitialFocus);
+	TraceNet(TEXT("STARTUP options"));
+}
+
+void AWS2PlayerController::LoadSoloCheckpoint()
+{
+	if (!IsLocalController() || GetNetMode() != NM_Standalone)
+	{
+		return;
+	}
+	if (const UWS2SoloCheckpoint* Save = AWS2GameMode::LoadValidSoloCheckpoint())
+	{
+		TraceNet(FString::Printf(TEXT("STARTUP load wave=%d"), Save->NextWave));
+		StartSolo(Save->HeroId, Save->ArenaId, true);
+	}
+	else
+	{
+		ShowTitleMenu();
 	}
 }
 
@@ -1088,7 +2619,7 @@ void AWS2PlayerController::TogglePause()
 	}
 	// A client cannot pause the authoritative run, and a LAN host must not stop
 	// its friends' simulation. Pause is therefore a solo convenience only.
-	if (GetNetMode() != NM_Standalone)
+	if (HasRunOutcome() || GetNetMode() != NM_Standalone)
 	{
 		return;
 	}
@@ -1129,18 +2660,64 @@ void AWS2PlayerController::ShowPause()
 					[
 						SNew(STextBlock)
 						.Text(FText::FromString(TEXT("SOLO  -  ESC ODER BUTTON ZUM WEITERSPIELEN")))
+						.Visibility(UseMobileTouchLayout() ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
 						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
 						.ColorAndOpacity(FLinearColor(0.56f, 0.66f, 0.77f, 1.f))
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(SButton)
+						.ContentPadding(UseMobileTouchLayout() ? FMargin(18.f, 12.f) : FMargin(4.f, 2.f))
 						.OnClicked_Lambda([this]() { HidePause(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("WEITER")))
 							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
 						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 8.f, 0.f, 0.f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							MakeMusicToggle()
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+						[
+							MakeImpactMotionControl()
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 14.f, 0.f, 0.f)
+					[
+						SNew(SButton)
+						.ContentPadding(UseMobileTouchLayout() ? FMargin(16.f, 10.f) : FMargin(8.f, 5.f))
+						.OnClicked_Lambda([this]()
+						{
+							if (bConfirmReturnToTitle)
+							{
+								ReturnToTitle();
+							}
+							else
+							{
+								bConfirmReturnToTitle = true;
+							}
+							return FReply::Handled();
+						})
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this]() { return FText::FromString(bConfirmReturnToTitle
+								? TEXT("RUN VERLASSEN BESTÄTIGEN") : TEXT("ZUM TITELMENÜ")); })
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Visibility_Lambda([this]() { return bConfirmReturnToTitle ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+						.Text(FText::FromString(TEXT("Laden setzt an der letzten gespeicherten Welle an.")))
+						.AutoWrapText(true)
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+						.ColorAndOpacity(FLinearColor(0.56f, 0.66f, 0.77f, 1.f))
 					]
 				]
 			]
@@ -1152,6 +2729,7 @@ void AWS2PlayerController::ShowPause()
 
 void AWS2PlayerController::HidePause()
 {
+	bConfirmReturnToTitle = false;
 	if (PauseWidget.IsValid() && GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
@@ -1164,13 +2742,43 @@ void AWS2PlayerController::HidePause()
 	}
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
+	bHudOverlayHasInput = false;
+	UpdateHudOverlayInput();
 }
 
 void AWS2PlayerController::RequestFire()
 {
+	if (HasRunOutcome())
+	{
+		return;
+	}
 	if (AWS2PlayerPawn* LocalPawn = Cast<AWS2PlayerPawn>(GetPawn()))
 	{
 		LocalPawn->FireInput();
+	}
+}
+
+void AWS2PlayerController::RequestEvade()
+{
+	if (!IsLocalController() || bMenuVisible || PauseWidget.IsValid() || HasRunOutcome() || (HudState.IsValid() && HudState->bShopOpen))
+	{
+		return;
+	}
+	if (AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>())
+	{
+		LocalPawn->RequestEvade();
+	}
+}
+
+void AWS2PlayerController::RequestAbility()
+{
+	if (!IsLocalController() || bMenuVisible || PauseWidget.IsValid() || HasRunOutcome() || (HudState.IsValid() && HudState->bShopOpen))
+	{
+		return;
+	}
+	if (AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>())
+	{
+		LocalPawn->RequestHeroAbility();
 	}
 }
 
@@ -1263,6 +2871,10 @@ void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
 
 void AWS2PlayerController::UpdateHostLoss()
 {
+	if (bLeavingFinishedRun)
+	{
+		return;
+	}
 	const double Now = FPlatformTime::Seconds();
 	if (GetNetMode() == NM_Client)
 	{
@@ -1435,6 +3047,17 @@ void AWS2PlayerController::UpdateNetVerify(float DeltaSeconds)
 		SendVerifyKey(MoveKey, true);
 		UE_LOG(LogWS2Net, Display, TEXT("NETVERIFY %s KEY %s pressed move=1"), VerifyRole, *MoveKey.ToString());
 		TraceNet(FString::Printf(TEXT("NETVERIFY %s KEY %s pressed move=1"), VerifyRole, *MoveKey.ToString()));
+	}
+	if (!HasAuthority() && !bNetVerifyEvade && NetVerifyElapsed >= 2.1f)
+	{
+		bNetVerifyEvade = true;
+		int32 EvadeProof = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2evadenetproof="), EvadeProof) && EvadeProof > 0)
+		{
+			TraceNet(TEXT("EVADE INPUT role=CLIENT key=LeftShift"));
+			SendVerifyKey(EKeys::LeftShift, true);
+			SendVerifyKey(EKeys::LeftShift, false);
+		}
 	}
 	if (bNetVerifyKeyDown && !bNetVerifyKeyUp && NetVerifyElapsed >= 4.f)
 	{
@@ -1692,7 +3315,7 @@ void AWS2PlayerController::UpdatePauseVerify()
 	}
 }
 
-void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& ArenaId)
+void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume)
 {
 	HideMenu();
 	if (!HasAuthority())
@@ -1703,7 +3326,8 @@ void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& Arena
 
 	// Reload the arena with the lobby's choice. This also keeps solo and LAN
 	// hosting on the same initialization path, so hero and arena cannot diverge.
-	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s"), *ArenaId, *HeroId);
+	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s"),
+		*ArenaId, *HeroId, bResume ? TEXT("?ws2resume=1") : TEXT(""));
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
 }
 
@@ -1757,9 +3381,26 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 	{
 		Target += TEXT(":7777");
 	}
+	if (IsLocalController() && GetNetMode() == NM_Standalone && bMenuVisible && !bNetVerify
+		&& DirectLanJoinAddress().IsEmpty())
+	{
+		GPendingManualLanTarget = Target;
+	}
 	UE_LOG(LogWS2Net, Display, TEXT("LAN join target=%s hero=%s"), *Target, *HeroId);
 	WS2PackageTrace::Write(FString::Printf(TEXT("LAN JOIN target=%s hero=%s"), *Target, *HeroId));
-	GPendingJoinHero = HeroId;
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	Db.EnsureLoaded();
+	FString CommandLineHero;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2hero="), CommandLineHero);
+	const WS2::FHeroDef* Hero = Db.FindHero(CommandLineHero);
+	if (!Hero)
+	{
+		Hero = Db.FindHero(HeroId);
+	}
+	if (Hero)
+	{
+		Target += FString::Printf(TEXT("?hero=%s"), *Hero->Id);
+	}
 	HideMenu();
 	ClientTravel(Target, TRAVEL_Absolute);
 }
@@ -1831,69 +3472,71 @@ void AWS2PlayerController::ServerStartRun_Implementation()
 
 void AWS2PlayerController::PickShop(int32 Index)
 {
-	if (HasAuthority())
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome() || !HudState->ShopOffers.IsValidIndex(Index))
 	{
-		if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
-		{
-			if (GameMode->IsShopOpen())
-			{
-				GameMode->PickShop(Index, Cast<AWS2PlayerPawn>(GetPawn()));
-			}
-		}
 		return;
 	}
-	ServerPickShop(Index);
+	const FWS2ShopOffer& Offer = HudState->ShopOffers[Index];
+	if (Offer.bAlreadyEquipped)
+	{
+		return;
+	}
+	const int32 ExpectedRevision = Offer.Revision;
+	if (HasAuthority())
+	{
+		ServerPickShop_Implementation(Index, ExpectedRevision);
+		return;
+	}
+	ServerPickShop(Index, ExpectedRevision);
 }
 
-void AWS2PlayerController::ServerPickShop_Implementation(int32 Index)
+void AWS2PlayerController::ServerPickShop_Implementation(int32 Index, int32 ExpectedRevision)
 {
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
-		if (GameMode->IsShopOpen())
-		{
-			GameMode->PickShop(Index, Cast<AWS2PlayerPawn>(GetPawn()));
-		}
+		GameMode->PickShop(Index, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
 	}
 }
 
 void AWS2PlayerController::RerollShop()
 {
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome())
+	{
+		return;
+	}
 	if (HasAuthority())
+	{
+		ServerRerollShop_Implementation(HudState->ShopRevision);
+		return;
+	}
+	ServerRerollShop(HudState->ShopRevision);
+}
+
+void AWS2PlayerController::ServerRerollShop_Implementation(int32 ExpectedRevision)
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		if (IsValid(Cast<AWS2PlayerPawn>(GetPawn())))
+		{
+			GameMode->RerollShop(ExpectedRevision);
+		}
+	}
+}
+
+void AWS2PlayerController::SkipShop()
+{
+	if (HasAuthority() && IsLocalController() && !PauseWidget.IsValid() && !HasRunOutcome() && HudState.IsValid() && HudState->bShopOpen)
 	{
 		if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 		{
-			if (GameMode->IsShopOpen())
-			{
-				GameMode->RerollShop();
-			}
+			GameMode->SkipShop(HudState->ShopRevision);
 		}
-		return;
-	}
-	ServerRerollShop();
-}
-
-void AWS2PlayerController::ServerRerollShop_Implementation()
-{
-	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
-	{
-		if (GameMode->IsShopOpen())
-		{
-			GameMode->RerollShop();
-		}
-	}
-}
-
-void AWS2PlayerController::ServerSetHero_Implementation(const FString& HeroId)
-{
-	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
-	{
-		GameMode->SetPlayerHero(Cast<AWS2PlayerPawn>(GetPawn()), HeroId);
 	}
 }
 
 void AWS2PlayerController::EnsureLocalView()
 {
-	if (GetNetMode() == NM_DedicatedServer)
+	if (!IsLocalController())
 	{
 		return;
 	}
@@ -1904,8 +3547,9 @@ void AWS2PlayerController::EnsureLocalView()
 		{
 			if (AWS2ArenaCamera* Camera = GameMode->GetArenaCamera())
 			{
-				Camera->SetTargetPlayer(GameMode->GetPlayerPawn());
-				if (GetPawn() == GameMode->GetPlayerPawn())
+				AWS2PlayerPawn* ControlledPawn = GetPawn<AWS2PlayerPawn>();
+				Camera->SetTargetPlayer(ControlledPawn ? ControlledPawn : GameMode->GetPlayerPawn());
+				if (ControlledPawn && GetViewTarget() != Camera)
 				{
 					SetViewTarget(Camera);
 				}
@@ -1920,7 +3564,6 @@ void AWS2PlayerController::EnsureLocalView()
 			FVector(0.f, 0.f, 3200.f), FRotator(-89.5f, 0.f, 0.f)))
 		{
 			LocalCamera = Spawned;
-			SetViewTarget(Spawned);
 		}
 	}
 	if (AWS2ArenaCamera* Camera = LocalCamera.Get())
@@ -1931,6 +3574,16 @@ void AWS2PlayerController::EnsureLocalView()
 		{
 			LastArenaExtent = NetState->ArenaExtent;
 			Camera->SetArenaExtent(LastArenaExtent);
+		}
+		if (AActor* PreviousView = GetViewTarget(); PreviousView != Camera)
+		{
+			// ClientRestart may select the newly possessed pawn after this camera was created.
+			SetViewTarget(Camera);
+			if (!LocatorScreenshotName.IsEmpty())
+			{
+				UE_LOG(LogWS2Net, Display, TEXT("LOCATOR CAMERA role=CLIENT previous=%s active=%s pawn=%s"),
+					*GetNameSafe(PreviousView), *GetNameSafe(GetViewTarget()), *GetNameSafe(GetPawn()));
+			}
 		}
 	}
 	ShowClientLighting();
@@ -1968,6 +3621,10 @@ void AWS2PlayerController::ShowClientLighting()
 
 void AWS2PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (IsLocalController() && UseMobileTouchLayout())
+	{
+		ReleaseMobileTouchControls();
+	}
 	if (GEngine && GEngine->GameViewport)
 	{
 		if (HudWidget.IsValid())

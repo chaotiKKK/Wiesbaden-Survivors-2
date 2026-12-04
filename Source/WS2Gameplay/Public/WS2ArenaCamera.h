@@ -2,15 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WS2CameraImpactTypes.h"
 #include "WS2ArenaCamera.generated.h"
 
 class UCameraComponent;
 class AWS2PlayerPawn;
 
 /**
- * Framing rules lifted from the shipping game: the arena fits in frame, the
- * camera dollies out under pressure, leads slightly towards the aim, punches on
- * heavy hits and shakes directionally.
+ * Perspective camera with a stable vertical scale across window shapes.
+ * Follows the local player and makes room for threats inside the arena.
  */
 UCLASS()
 class WS2GAMEPLAY_API AWS2ArenaCamera : public AActor
@@ -23,11 +23,13 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	void SetTargetPlayer(AWS2PlayerPawn* InPlayer) { Player = InPlayer; }
-	void SetArenaExtent(const FVector2D& InExtent) { Extent = InExtent; CurrentHeight = ComputeHeight(0); }
-	void AddShake(const FVector2D& At, float Amount, float Duration);
-	void Punch(float Amount);
-	void SetBossTarget(bool bActive, const FVector2D& At, float HpPct);
+	void SetTargetPlayer(AWS2PlayerPawn* InPlayer);
+	void SetArenaExtent(const FVector2D& InExtent);
+	void ApplyCombatImpact(const FWS2CameraImpact& Impact, const APawn* LocalPawn);
+	void SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct);
+	/** Input X is screen right and input Y is screen up. */
+	static FVector2D ScreenToWorldMovement(const FVector2D& ScreenInput);
+	static FVector2D WorldToScreenMovement(const FVector2D& WorldInput);
 	bool IsBossFrame() const { return bBossFrame; }
 	int32 GetShakeCount() const { return ShakeCount; }
 	int32 GetPunchCount() const { return PunchCount; }
@@ -36,7 +38,7 @@ public:
 
 private:
 	float ComputeHeight(int32 AliveEnemies) const;
-	float FitHeight() const;
+	void RefreshViewportAspect();
 	const TCHAR* DensityBand(int32 AliveEnemies) const;
 
 	UPROPERTY()
@@ -49,15 +51,19 @@ private:
 
 	FVector2D Extent = FVector2D(1900.f, 1500.f);
 	float CurrentHeight = 3200.f;
-	float AimLead = 0.f;
-	float ShakeAmount = 0.f;
-	float ShakeTime = 0.f;
-	float ShakeDuration = 0.f;
-	FVector2D ShakeFrom = FVector2D::ZeroVector;
-	float PunchAmount = 0.f;
+	float ViewAspect = 16.f / 9.f;
+	FVector2D FrameCenter = FVector2D::ZeroVector;
+	FVector2D PreviousPlayerPosition = FVector2D::ZeroVector;
+	FVector2D Lead = FVector2D::ZeroVector;
+	float BossBlend = 0.f;
+	bool bFrameInitialized = false;
+	FWS2CameraImpact ActiveImpact;
+	double ImpactStartedAt = 0.0;
+	float ImpactDistanceScale = 0.f;
+	int32 LastImpactSequence = 0;
+	bool bImpactFrameTraced = false;
 	bool bBossFrame = false;
 	FVector2D BossPos = FVector2D::ZeroVector;
-	float BossHp = 0.f;
 	bool bLeadLogged = false;
 	FString LastBand = TEXT("");
 	int32 ShakeCount = 0;

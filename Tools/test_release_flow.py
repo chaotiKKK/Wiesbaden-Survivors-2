@@ -285,6 +285,19 @@ class ReleaseBuildCommandTests(unittest.TestCase):
         self.assertEqual(release_build.launcher_path(archive),
                          archive / "Windows" / "WiesbadenSurvivors2.exe")
 
+    def test_normalizes_flat_ue_archive_only_once(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive = Path(temp_dir).resolve()
+            (archive / "WiesbadenSurvivors2.exe").write_bytes(b"launcher")
+            (archive / "Engine").mkdir()
+            (archive / "Engine" / "runtime.dat").write_bytes(b"runtime")
+            launcher = release_build.normalize_windows_archive(archive)
+            self.assertEqual(launcher, release_build.launcher_path(archive))
+            self.assertEqual(launcher.read_bytes(), b"launcher")
+            self.assertEqual((launcher.parent / "Engine" / "runtime.dat").read_bytes(), b"runtime")
+            self.assertEqual(release_build.normalize_windows_archive(archive), launcher)
+            self.assertEqual(list(archive.iterdir()), [archive / "Windows"])
+
     def test_cli_help_documents_steps_and_budget(self):
         completed = subprocess.run(
             [sys.executable, str(TOOLS / "release_build.py"), "--help"],

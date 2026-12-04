@@ -1,11 +1,45 @@
 #include "WS2ArenaCamera.h"
 
 #include "Camera/CameraComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
+#include "HAL/PlatformTime.h"
+#include "WS2CameraImpact.h"
 #include "WS2GameState.h"
-#include "WS2GameMode.h"
+#include "WS2ImpactMotionSettings.h"
+#include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Cam, Log, All);
+
+namespace
+{
+	constexpr float ReferenceAspect = 16.f / 9.f;
+	constexpr float ReferenceHorizontalFov = 35.f;
+	constexpr double ArenaEdgeMargin = 105.0;
+	const FRotator ViewRotation(-89.5, 0.0, 0.0);
+	const FVector ViewForward = ViewRotation.Vector();
+	const FVector2D ScreenUp = FVector2D(ViewForward.X, ViewForward.Y).GetSafeNormal();
+	const FVector2D ScreenRight(-ScreenUp.Y, ScreenUp.X);
+
+	float VerticalHalfTangent()
+	{
+		static const float Tangent = FMath::Tan(FMath::DegreesToRadians(ReferenceHorizontalFov * 0.5f)) / ReferenceAspect;
+		return Tangent;
+	}
+
+	float BlendAmount(float DeltaSeconds, float Rate)
+	{
+		return 1.f - FMath::Exp(-Rate * DeltaSeconds);
+	}
+
+	double ConstrainCenter(double Center, double HalfArena, double HalfVisible, double PlayerPosition)
+	{
+		const double Limit = FMath::Max(0.0, HalfArena + ArenaEdgeMargin - HalfVisible);
+		const double SafeOffset = HalfVisible * 0.70;
+		return FMath::Clamp(FMath::Clamp(Center, -Limit, Limit), PlayerPosition - SafeOffset, PlayerPosition + SafeOffset);
+	}
+}
 
 AWS2ArenaCamera::AWS2ArenaCamera()
 {
@@ -16,8 +50,10 @@ AWS2ArenaCamera::AWS2ArenaCamera()
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Root);
-	Camera->SetFieldOfView(35.f);
+	Camera->SetFieldOfView(ReferenceHorizontalFov);
 	Camera->bConstrainAspectRatio = false;
+	Camera->bOverrideAspectRatioAxisConstraint = true;
+	Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
 	Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
 	Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
 	Camera->PostProcessSettings.MotionBlurAmount = 0.f;
@@ -39,40 +75,98 @@ void AWS2ArenaCamera::BeginPlay()
 {
 	Super::BeginPlay();
 	CurrentHeight = ComputeHeight(0);
-	SetActorRotation(FRotator(-89.5f, 0.f, 0.f));
+	SetActorRotation(ViewRotation);
 }
 
-float AWS2ArenaCamera::FitHeight() const
+FVector2D AWS2ArenaCamera::ScreenToWorldMovement(const FVector2D& ScreenInput)
 {
-	const float HalfFov = FMath::DegreesToRadians(35.f * 0.5f);
-	const float Fit = FMath::Max(Extent.Y, Extent.X / 1.7778f) * 0.5f / FMath::Tan(HalfFov);
-	return Fit * 1.06f;
+	return ScreenRight * ScreenInput.X + ScreenUp * ScreenInput.Y;
+}
+
+FVector2D AWS2ArenaCamera::WorldToScreenMovement(const FVector2D& WorldInput)
+{
+	return FVector2D(FVector2D::DotProduct(WorldInput, ScreenRight), FVector2D::DotProduct(WorldInput, ScreenUp));
+}
+
+void AWS2ArenaCamera::SetTargetPlayer(AWS2PlayerPawn* InPlayer)
+{
+	if (Player.Get() == InPlayer)
+	{
+		return;
+	}
+	if (AWS2PlayerPawn* Previous = Player.Get())
+	{
+		RemoveTickPrerequisiteActor(Previous);
+	}
+	Player = InPlayer;
+	if (InPlayer)
+	{
+		AddTickPrerequisiteActor(InPlayer);
+	}
+	bFrameInitialized = false;
+	Lead = FVector2D::ZeroVector;
+	BossBlend = 0.f;
+	bBossFrame = false;
+	ActiveImpact = {};
+}
+
+void AWS2ArenaCamera::SetArenaExtent(const FVector2D& InExtent)
+{
+	if (!InExtent.ContainsNaN() && InExtent.X > 0.0 && InExtent.Y > 0.0)
+	{
+		Extent = InExtent;
+		CurrentHeight = ComputeHeight(0);
+		bFrameInitialized = false;
+	}
+}
+
+void AWS2ArenaCamera::RefreshViewportAspect()
+{
+	const APlayerController* Controller = Cast<APlayerController>(Player->GetController());
+	int32 Width = 0;
+	int32 Height = 0;
+	if (Controller && Controller->IsLocalController())
+	{
+		Controller->GetViewportSize(Width, Height);
+	}
+	if (Width > 0 && Height > 0)
+	{
+		const float Aspect = static_cast<float>(Width) / Height;
+		if (!FMath::IsNearlyEqual(Aspect, ViewAspect))
+		{
+			ViewAspect = Aspect;
+			const float HalfFov = FMath::Atan(VerticalHalfTangent() * ViewAspect);
+			Camera->SetFieldOfView(2.f * FMath::RadiansToDegrees(HalfFov));
+		}
+	}
 }
 
 float AWS2ArenaCamera::ComputeHeight(int32 AliveEnemies) const
 {
-	float Height = FitHeight();
-
-	// Dolly out under pressure (source game: .16 / 1.06).
+	const double HorizontalHalfTangent = VerticalHalfTangent() * ReferenceAspect;
+	const double PanoramaWidth = FMath::Max(Extent.Y, Extent.X / ReferenceAspect);
+	// Preserve the familiar base scale at 16:9 and widen under pressure.
+	const float Height = PanoramaWidth * 0.53 / HorizontalHalfTangent;
 	const float Density = FMath::Clamp((AliveEnemies - 60.f) / 240.f, 0.f, 1.f);
-	Height *= 1.f + Density * 0.14f;
-	return Height;
+	return Height * (1.f + Density * 0.14f);
 }
 
-void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& At, float HpPct)
+void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct)
 {
 	if (bActive != bBossFrame)
 	{
 		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA boss-frame %s at (%.0f, %.0f) hp=%.0f%%"),
-			bActive ? TEXT("enter") : TEXT("exit"), At.X, At.Y, HpPct * 100.f);
+			bActive ? TEXT("enter") : TEXT("exit"), WorldPosition.X, WorldPosition.Y, HpPct * 100.f);
 		if (bActive)
 		{
 			++BossFrames;
 		}
 	}
 	bBossFrame = bActive;
-	BossPos = At;
-	BossHp = HpPct;
+	if (bBossFrame)
+	{
+		BossPos = WorldPosition;
+	}
 }
 
 const TCHAR* AWS2ArenaCamera::DensityBand(int32 AliveEnemies) const
@@ -93,11 +187,10 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		return;
 	}
 
-	AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
-	AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
-	const FWS2RunState& State = GameMode ? GameMode->GetState() : FWS2RunState();
-	const int32 Alive = NetState ? NetState->AliveEnemies : State.AliveEnemies;
-	if (!GameMode && NetState)
+	RefreshViewportAspect();
+	const AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
+	const int32 Alive = NetState ? NetState->AliveEnemies : 0;
+	if (GetNetMode() == NM_Client && NetState)
 	{
 		SetBossTarget(NetState->bBossAlive, NetState->BossWorldPos, NetState->BossHpPct);
 	}
@@ -111,86 +204,149 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		++DollyBands;
 	}
 
-	AimLead = FMath::FInterpTo(AimLead, 74.f, DeltaSeconds, 3.f);
-	const FVector2D Lead = Player->GetAimDir() * AimLead;
-	if (!bLeadLogged && AimLead > 60.f)
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.10f);
+	const FVector2D PlayerPosition = Player->GetPos2D();
+	const FVector2D MovementLead = bFrameInitialized && Dt > UE_SMALL_NUMBER
+		? ((PlayerPosition - PreviousPlayerPosition) * (0.18 / Dt)).GetClampedToMaxSize(78.0)
+		: FVector2D::ZeroVector;
+	PreviousPlayerPosition = PlayerPosition;
+	const FVector2D TargetLead = Player->bDown ? FVector2D::ZeroVector
+		: (Player->GetAimDir() * 58.0 + MovementLead).GetClampedToMaxSize(100.0);
+	Lead = FMath::Lerp(Lead, TargetLead, BlendAmount(Dt, 6.f));
+	if (!bLeadLogged && Lead.SizeSquared() > FMath::Square(32.0))
 	{
 		bLeadLogged = true;
-		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA aim-lead active offset=%.0f"), AimLead);
+		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA aim-lead active offset=%.0f"), Lead.Size());
 	}
 
-	// Boss framing: pull the pair (player + boss) into one shot instead of the
-	// whole arena, so the elite reads at the moment it matters.
-	float TargetHeight = ComputeHeight(Alive);
-	FVector2D Center = Player->GetPos2D() + Lead;
-	if (bBossFrame)
-	{
-		// Frame the pair without changing the zoom: the whole arena stays in shot,
-		// the elite is simply pulled towards the centre of the frame.
-		Center = (Player->GetPos2D() + BossPos) * 0.5f + Lead * 0.4f;
-	}
-	CurrentHeight = FMath::FInterpTo(CurrentHeight, TargetHeight, DeltaSeconds, 2.2f);
+	BossBlend = FMath::Lerp(BossBlend, bBossFrame ? 1.f : 0.f, BlendAmount(Dt, 4.f));
+	const float BaseHeight = ComputeHeight(Alive);
+	const FVector2D HalfTangent(VerticalHalfTangent(), VerticalHalfTangent() * ViewAspect);
+	const FVector2D Separation = BossPos - PlayerPosition;
+	const double PairHeight = FMath::Max(FMath::Abs(Separation.X) / HalfTangent.X,
+		FMath::Abs(Separation.Y) / HalfTangent.Y) * 0.68;
+	const double Dolly = FMath::Clamp(PairHeight - BaseHeight, 0.0, BaseHeight * 0.12);
+	CurrentHeight = FMath::Lerp(CurrentHeight, static_cast<float>(BaseHeight + Dolly * BossBlend), BlendAmount(Dt, 2.2f));
 
-	const float HalfHeight = FMath::Tan(FMath::DegreesToRadians(17.5f)) * CurrentHeight;
-	const float HalfWidth = HalfHeight * 1.7778f;
+	const FVector2D HalfVisible = HalfTangent * CurrentHeight;
+	const FVector2D DesiredCenter = PlayerPosition + Lead * (1.0 - BossBlend * 0.62) + Separation * (BossBlend * 0.44);
+	const FVector2D TargetCenter(
+		ConstrainCenter(DesiredCenter.X, Extent.X * 0.5, HalfVisible.X, PlayerPosition.X),
+		ConstrainCenter(DesiredCenter.Y, Extent.Y * 0.5, HalfVisible.Y, PlayerPosition.Y));
+	if (!bFrameInitialized)
+	{
+		FrameCenter = TargetCenter;
+		bFrameInitialized = true;
+	}
+	FrameCenter = FMath::Lerp(FrameCenter, TargetCenter, BlendAmount(Dt, 9.f));
 
-	if (Extent.X > HalfWidth * 2.f)
+	const double ImpactAge = FPlatformTime::Seconds() - ImpactStartedAt;
+	const WS2CameraImpact::FProfile& Impact = WS2CameraImpact::Profile(ActiveImpact.Kind);
+	const bool bActiveRun = NetState && NetState->RunSerial == ActiveImpact.RunSerial && !NetState->bShopOpen &&
+		(NetState->Outcome == EWS2RunOutcome::InProgress || ActiveImpact.Kind == EWS2CameraImpactKind::BossDown);
+	if (!bActiveRun || Player->bDown || ImpactAge >= Impact.Duration)
 	{
-		Center.X = FMath::Clamp(Center.X, HalfWidth, Extent.X - HalfWidth);
-	}
-	else
-	{
-		Center.X = Extent.X * 0.5f;
-	}
-
-	if (Extent.Y > HalfHeight * 2.f)
-	{
-		Center.Y = FMath::Clamp(Center.Y, HalfHeight, Extent.Y - HalfHeight);
-	}
-	else
-	{
-		Center.Y = Extent.Y * 0.5f;
+		ActiveImpact = {};
 	}
 
 	FVector2D Shake = FVector2D::ZeroVector;
-	if (ShakeTime > 0.f)
+	FVector2D Away = FVector2D::ZeroVector;
+	float Height = CurrentHeight;
+	if (ActiveImpact.Kind != EWS2CameraImpactKind::None)
 	{
-		ShakeTime = FMath::Max(0.f, ShakeTime - DeltaSeconds);
-		const float Falloff = ShakeDuration > 0.f ? ShakeTime / ShakeDuration : 0.f;
-		const FVector2D Away = (Player->GetPos2D() - ShakeFrom).GetSafeNormal();
-		const float Wobble = FMath::Sin(ShakeTime * 90.f) + FMath::Sin(ShakeTime * 37.f) * 0.5f;
-		Shake = (Away * ShakeAmount + FVector2D(Wobble, -Wobble) * ShakeAmount * 0.45f) * Falloff;
+		const double Falloff = FMath::Square(1.0 - ImpactAge / Impact.Duration);
+		const double Strength = Falloff * ImpactDistanceScale * WS2ImpactMotion::Scale();
+		Away = (PlayerPosition - FVector2D(ActiveImpact.WorldOrigin)).GetSafeNormal();
+		if (Away.IsNearlyZero())
+		{
+			Away = -ScreenUp;
+		}
+		const FVector2D Side(-Away.Y, Away.X);
+		const double Phase = ImpactAge * 14.0 * UE_TWO_PI;
+		Shake = (Away * (0.72 + FMath::Cos(Phase) * 0.28) + Side * (FMath::Sin(Phase) * 0.28)) *
+			(Strength * Impact.Shake);
+		Height *= 1.f - static_cast<float>(Strength * Impact.Punch * 0.07);
 	}
-
-	PunchAmount = FMath::Max(0.f, PunchAmount - DeltaSeconds * 2.5f);
-
-	const float Height = CurrentHeight * (1.f - PunchAmount * 0.07f);
-	const FVector World(
-		Center.X - Extent.X * 0.5f + Shake.X,
-		Center.Y - Extent.Y * 0.5f + Shake.Y,
-		Height);
+	const FVector2D Safety = HalfTangent * (FMath::Max(1.0, Height - Player->GetActorLocation().Z) * 0.82);
+	// Protect the player in the actual frame, including the active zoom and shake.
+	const auto KeepPlayerInFrame = [&](const FVector2D& Center)
+	{
+		return FVector2D(
+			FMath::Clamp(Center.X, PlayerPosition.X - Safety.X, PlayerPosition.X + Safety.X),
+			FMath::Clamp(Center.Y, PlayerPosition.Y - Safety.Y, PlayerPosition.Y + Safety.Y));
+	};
+	const FVector2D PresentCenter = KeepPlayerInFrame(FrameCenter + Shake);
+	const FVector2D PitchOffset(ViewForward.X * (Height / -ViewForward.Z), ViewForward.Y * (Height / -ViewForward.Z));
+	const FVector World(PresentCenter - PitchOffset, Height);
 
 	SetActorLocation(World);
-	SetActorRotation(FRotator(-89.5f, 0.f, 0.f));
-}
-
-void AWS2ArenaCamera::AddShake(const FVector2D& At, float Amount, float Duration)
-{
-	UE_LOG(LogWS2Cam, Display, TEXT("CAMERA shake amount=%.1f from=(%.0f, %.0f) duration=%.2f"),
-		Amount, At.X, At.Y, Duration);
-	++ShakeCount;
-	ShakeAmount = FMath::Max(ShakeAmount * 0.5f, Amount);
-	ShakeDuration = FMath::Max(0.05f, Duration);
-	ShakeTime = ShakeDuration;
-	ShakeFrom = At;
-}
-
-void AWS2ArenaCamera::Punch(float Amount)
-{
-	if (Amount > 0.f)
+	if (ActiveImpact.Kind != EWS2CameraImpactKind::None && !bImpactFrameTraced && WS2CameraImpact::TraceEnabled())
 	{
-		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA zoom-punch amount=%.2f"), Amount);
-		++PunchCount;
+		const FVector2D Motion = PresentCenter - KeepPlayerInFrame(FrameCenter);
+		const float Zoom = CurrentHeight - Height;
+		if (!Motion.IsNearlyZero() || Zoom > 0.f)
+		{
+			bImpactFrameTraced = true;
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMERA IMPACT FRAME role=%s id=%d kind=%s dx=%.2f dy=%.2f zoom=%.2f along=%.2f dilation=%.2f"),
+				WS2CameraImpact::Role(*GetWorld()), ActiveImpact.Sequence, Impact.Name, Motion.X, Motion.Y,
+				Zoom, FVector2D::DotProduct(Motion, Away), GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation()));
+		}
 	}
-	PunchAmount = FMath::Max(PunchAmount, Amount);
+}
+
+void AWS2ArenaCamera::ApplyCombatImpact(const FWS2CameraImpact& Impact, const APawn* LocalPawn)
+{
+	const WS2CameraImpact::FProfile& Profile = WS2CameraImpact::Profile(Impact.Kind);
+	const bool bTrace = WS2CameraImpact::TraceEnabled();
+	const auto Skip = [&](const TCHAR* Reason)
+	{
+		if (bTrace)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT SKIP role=%s id=%d kind=%s reason=%s"),
+				WS2CameraImpact::Role(*GetWorld()), Impact.Sequence, Profile.Name, Reason));
+		}
+	};
+	if (!Player.IsValid() || Player.Get() != LocalPawn || Player->bDown || Impact.Sequence <= LastImpactSequence)
+	{
+		Skip(TEXT("inactive"));
+		return;
+	}
+	LastImpactSequence = Impact.Sequence;
+	const float Preference = WS2ImpactMotion::Scale();
+	if (Preference <= 0.f)
+	{
+		Skip(TEXT("off"));
+		return;
+	}
+	const float DistanceScale = WS2CameraImpact::DistanceScale(
+		FVector2D::Distance(FVector2D(Impact.WorldOrigin), Player->GetPos2D()), Profile);
+	if (DistanceScale <= 0.f)
+	{
+		Skip(TEXT("far"));
+		return;
+	}
+
+	const double Now = FPlatformTime::Seconds();
+	const double Age = Now - ImpactStartedAt;
+	if (ActiveImpact.RunSerial == Impact.RunSerial && ActiveImpact.Kind > Impact.Kind &&
+		Age < WS2CameraImpact::Profile(ActiveImpact.Kind).Duration)
+	{
+		Skip(TEXT("priority"));
+		return;
+	}
+
+	ActiveImpact = Impact;
+	ImpactStartedAt = Now;
+	ImpactDistanceScale = DistanceScale;
+	bImpactFrameTraced = false;
+	ShakeCount += Profile.Shake > 0.f ? 1 : 0;
+	PunchCount += Profile.Punch > 0.f ? 1 : 0;
+	if (bTrace)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("CAMERA IMPACT APPLY role=%s id=%d kind=%s origin=(%.1f,%.1f) scale=%.3f"),
+			WS2CameraImpact::Role(*GetWorld()), Impact.Sequence, Profile.Name, Impact.WorldOrigin.X,
+			Impact.WorldOrigin.Y, DistanceScale * Preference));
+	}
 }

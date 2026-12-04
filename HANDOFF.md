@@ -1,173 +1,937 @@
 # Übergabe — WiesbadenSurvivors2
 
-Stand: **2026-11-28**, Branch `master`, HEAD `c2ea1a0`
-(`Add real LAN discovery and self-contained runtime helpers`), Tag `v0.2.0`
-(zeigt auf `60f0e43`, nicht auf HEAD).
-
-Diese Datei beschreibt den **echten Zustand dieses Checkouts**, nicht einen Plan.
-Verbindlich für alle Agents ist zusätzlich `AGENTS.md` (Hard Rules, Build- und
-LAN-Details). Vor dem ersten Befehl beides lesen. Befehle, die hier stehen, wurden
-in diesem Checkout ausgeführt; Logpfade sind relativ zum Repo-Root.
+Stand 2026-12-05. Checkout `master`, HEAD `9859205` (`Document the verified LAN, cache and release workflows`). Für Arbeitsregeln, Build und Asset-Import gilt `AGENTS.md`.
 
 ## Kurzfassung
 
-- **Nichts committet, nichts gepusht.** Der Arbeitsbaum enthält **28 Pfade**
-  (14 modifiziert, 14 untracked): alle Pfade der letzten Runde plus diese
-  Übergabedatei. `AGENTS.md`, `.codex/`, `.github/` und zehn neue
-  `Tools/`-Dateien existieren **nur lokal**. `HANDOFF.md` gehört in den
-  Doku-Commit (Gruppe 4) und bleibt bis zur Commit-Freigabe untracked.
-- Release `0.2.0-LevelUpProof` ist gebaut, gepackt und verifiziert (`Dist/`).
-- Alle Gates waren am 2026-11-28 grün (Belege unten). Der Cook lief mit
-  `UE-ZenDataPath` auf `Build/ue-cache/zen`, ohne `Failed to establish oplog`
-  und ohne HTTP 507.
-- Offen ist keine bekannte Codearbeit, sondern **Entscheidungen**: Commit-Freigabe,
-  Plattenplatz, Zwei-Geräte-Abnahme, CI-Lauf auf einem self-hosted Runner.
+- Die feste Windows-Installation zeigt beim Start das vorhandene Logo von Sebbo’s chaotiKKK Gamestudio und öffnet anschließend das Titelmenü. Ein echter Solo-Spielstand wurde im Händler gespeichert und nach einem Neustart ab Welle 2 geladen.
+- Der Kurpark hat einen neu modellierten Sandsteinplatz mit Kieswegen, Pflanztrögen, Brunnen, Pavillons und Zaun. Der Windows-Vergleich wurde bei gleicher Gegnerzahl und unverändertem Kollisionslayout aufgenommen. Waffenpartikel und Abschüsse verwenden neue Atlanten und zusätzliche räumliche Trümmer.
+- Die vier in der vorigen Übergabe vorgeschlagenen Commits sind lokal vorhanden. Im Arbeitsbaum liegen zusätzlich der Wegweiser, das Trefferfeedback, die lokale Spielermarkierung, die Client-Kamera, die Gegner- und Geschossdarstellung, der animierte Panzer, der neugestaltete Warme Damm mit Musikpavillon und Bodensignalen, das neue Beute- und Level-up-Feedback, die 16 Heldenfähigkeiten, die Vorwarnungen für Bossangriffe, der Shop als Wellenpause, das Rundenergebnis mit Koop-Neustart, der neue Spawnrhythmus, der priorisierte Gefechtsmix, die Hindernisnavigation sowie die animierten Modelle und angekündigten Nahkampfangriffe von Läufer und Schlurfer.
+- Der Ausweichschritt auf Shift oder der linken Schultertaste gehört ebenfalls zum lokalen Spielstand. Er hat einen eigenen HUD-Countdown und berücksichtigt Deckung.
+- Die Brut trägt ein eigenes animiertes Blender-Modell mit niedriger Silhouette und gegabelten Zangen.
+- Der Schütze hat ein eigenes animiertes Modell, eine feste Vorwarnbahn und Bolzen, die an Deckung stoppen.
+- Trefferformen werden mit dunkler Kontur oberhalb der Gegnermenge gezeichnet. Ihre Bildschirmanker folgen der Perspektive der Arenakamera.
+- Alle 14 unterschiedlichen Startwaffen haben ein eigenes in Unreal importiertes Modell und ein aus demselben Modell gerendertes HUD-Sprite. Jede Startwaffe hat einen eigenen Bewegungsverlauf. Projektilform, Flugspur und Effekte folgen der Waffenfamilie.
+- Elf Startwaffen mit Fernangriffen haben modellbezogene Austrittspunkte. Die drei Nahkampfwaffen haben eigene Nachschwünge. Geblockte Waffentreffer zeigen kurze Abpraller.
+- Hammer, Schraubenschlüssel, Nunchaku und Tesla lösen erst aus, wenn ein Gegner erreichbar ist. In der Reichweiten-Prüffassung hatten alle 84 beobachteten automatischen Startangriffe Kontakt.
+- Dienstpistole, MP und Kettenkanone haben unterscheidbare Projektilformen im Flug. Die MP hat zwei getrennte blau-graue Teile, die Kettenkanone einen breiteren Kopf mit durchgehendem bernsteinfarbenem Schweif.
+- Im Koop erreichen schwere Gefechtsimpulse beide lokalen Kameras. Ein Bossabschuss bekommt vor Shop oder Ergebnis einen kurzen Moment im Spielbild. Die Effektstärke lässt sich pro Rechner einstellen.
+- Der Shop zeigt größere Angebotskarten mit getrennten Preisen und Fehlbeträgen. Nach dem Schließen sehen beide Koop-Spieler einen Countdown zur nächsten Welle mit derselben Server-Startzeit.
+- GitHub-`master` und der bestehende Tag `v0.2.0` zeigen auf `60f0e43`. Der lokale `master` enthält elf weitere Commits.
+- Auch das frühere lokale Windows-Paket `0.2.0-LevelUpProof` wurde erneut auf Paket- und Dokumentationsintegrität geprüft. Die Zwei-PC-Abnahme und der erste echte GitHub-Actions-Lauf stehen aus.
+- Die Innenstadt hat drei sichtbare Dachfamilien, einen dunklen Pflasterplatz und gezeichnete Bodensignale für Gift, Tempo und bewegliche Sperren.
+- In der Innenstadt senken sich sichtbehindernde Dächer aus der jeweiligen Spielkamera ab und kehren danach zur ursprünglichen Höhe zurück. Der Gebäudegrundriss bleibt als Deckung sichtbar und wirksam.
+- Die Innenstadt-Bosse haben eigene farbige Modelle, eine auf Host und Client gleiche Ausrichtung und einen sichtbaren Ladepuls.
+- Bosse knicken beim Abschuss ein und sinken. Bruchstücke und ein unterbrochener Bodenring bleiben bis kurz vor Händler oder Ergebnis sichtbar.
+- Bossabschüsse haben einen eigenen Stein- oder Bronzeklang. Der Einschlag startet mit der Animation und erhält Vorrang im Gefechtsmix.
+- Bossabschüsse zahlen das im Katalog vorgesehene Material direkt in die gemeinsame Kasse. Der Solo-Prüflauf hat die regulären Wellen, Händlereinkäufe und den Endboss am Warmen Damm durchgehend gespielt.
+- Erlittener Schaden erhält eine kurze lokale Richtungsanzeige. Bodengeschosse von Spuckern, Kreiseln und älteren Schützen werden durch Deckung aufgehalten.
+- Der Spucker kündigt seine feste Bodenbahn an. Der Mörser zeigt den Einschlagkreis bereits vor dem Start der Granate. Host und Gast rendern beide Vorwarnungen aus gemeinsamen Serverkoordinaten und Zeiten.
+- Spucker und Mörser tragen eigene Blender-Modelle mit Laufanimation. Der Spucker senkt vor dem Schuss den Kopf, der Mörser duckt sich vor dem Start. Beide federn beim Abschuss zurück.
+- Das vollständige Windows-Paket heißt `0.2.0-CombatReadabilityPreview`. Das frisch gekochte und entpackt geprüfte ZIP enthält 24 Runtime-Dateien und hat 230.445.929 Byte. Die Datei `WiesbadenSurvivors2-0.2.0-CombatReadabilityPreview.zip.sha256` weist SHA-256 `f2aec93404b6211e81e5cf437ee7dbc5ea2f1c7da7feebfee1338cd2dc3c8f22` aus. Das Paket enthält die neuen Nahkampfkonturen, die Panzerausrichtung und den Direktbeitritt über die angegebene IPv4.
+- Die Prüffassung für die Waffeneffekte verwendet eine gemeinsame Kameraprojektion. In der dichten Welle sinkt das 95. Perzentil der CPU-Zeit für diesen Abschnitt auf rund 0,022 ms. Alle drei Trefferzeichen und der lokale Koop bis Welle 3 wurden erneut bestätigt. Siehe CPU-Zeit für Waffeneffekte bei 300 Gegnern.
+- Die Panzer tragen matte Stahlplatten, dunkle Kufen und kleine Kupferakzente. Ihre Wannen folgen mit eigener Drehgeschwindigkeit der Fahrtrichtung. Die Laufanimation dreht mit dem Modell.
+- Am Warmen Damm stehen fünf Schutzdächer mit Steinsockeln und elf bernsteinfarbene Promenadenlaternen.
+- Am Warmen Damm tragen beide beweglichen Sperren modellierte Pflanztröge mit einer Sandsteinkante entlang der Deckungsfläche.
+- Fliegende Spielerprojektile stoppen an Deckung. Das automatische Zielen berücksichtigt die freie Trefferbahn. Funken und Wasserspritzer zeichnen den Deckungskontakt.
+- Blaue Klammern und Verbindungen zeigen gegnerische Sanitäter und die geheilten Ziele. Solo, Host und Client wurden mit 300 Gegnern geprüft.
+- Sanitäter haben ein eigenes Blender-Modell mit markantem Rückenkasten, Laufanimation und einer kurz sichtbaren Körperbewegung bei wirksamer Heilung.
+- Das feinere Boss-Navigationsraster erfasst den engen Durchgang der beweglichen Innenstadt-Sperren. Der Marktturm hat ihn in einem lokalen Koop-Prüflauf mit regulären Boss-LP benutzt.
+- In der früheren `0.2.0-WeaponAudioPreview` wurden alle 42 Startwaffen-Klangvarianten, acht Bosswarnungen im Gefecht mit 300 Gegnern und beide Startwaffen im lokalen Koop bestätigt. Die reguläre erste Welle endete mit 21/21 Spawns.
 
-## Was fertig ist
+## Arbeitsbaum und lokale Commits
 
-| Thema | Zustand | Beleg |
+| Commit | Inhalt |
+| --- | --- |
+| `5726939` | Asset-Import für FBX, GLB und glTF, Maßeinheiten und LOD-Prüfungen |
+| `7932e9c` | LAN-Reconnect, Host-Verlust und Adresswechsel |
+| `b3bc155` | Release-Workflow, Build-Singletons und Zen-Cache-Planung |
+| `9859205` | Dokumentation und ursprüngliche Übergabe |
+
+## Verifizierte Belege
+
+| Prüfung | Ergebnis | Beleg |
 | --- | --- | --- |
-| LAN-Session mit Late Join, 100-s-Soak, Client-Kill und Reconnect | PASS, 190,8 s, echte Prozesse über `192.168.1.100:7777` | `Build/lan_final_normal.log` |
-| Host-Verlust, Host-Neustart und Adresswechsel | implementiert; Adresswechsel-Proof PASS, 165,0 s, 5/5 Wellen, Host 2 auf `192.168.1.150` | `Build/lan_final_address.log` |
-| Abort-/Phasen-Cleanup (Alias, Lease, Prozesse, Listener) | bewiesen: `abort_proof` PASS mit 10 Phasen, `phase_proofs` PASS; letzte Kette 10/10 Schritte Exit 0 inkl. zwei gestapelter Abbrüche | `Build/abort_proof.json`, `Build/phase_proofs.json`, `Build/chain_runs.log` |
-| Release-Wrapper: UBT-Mutex **und** AutomationTool-Singleton | echter Lauf: 3× `WAIT`, 210 s gewartet, dann `PASS buildcookrun` | `Build/release_cook_verify.log` (Wrapper), `Build/release_buildcookrun.log` (Step) |
-| Zen-Cache-Planung auf vollem Volume | `UE-ZenDataPath` auf `Build/ue-cache/zen`, Junction/INI/Registry unverändert, 0× 507 | `Build/release_cook_verify.log` |
-| Packaging + deterministische Archive + `--verify` | 24 Payload-Dateien (306,1 MiB; ZIP zusätzlich mit eigenem `SHA256SUMS.txt`), Exit 0 | `Build/package_after_cachefix.log` |
-| Release-CI-Preflight (Workflow, Actions, Kommandos, simuliertes Packaging, Docs) | `RELEASE_WORKFLOW_PREFLIGHT_OK` | `Build/gate_workflow2.log` |
-| Asset-Pipeline (FBX/GLB/glTF, Einheiten, LODs, Budgets) | Unit-Suiten grün | `Build/gate_units2.log` |
-| Doku-Hashes in README/AGENTS/RUNBOOK | 4 Artefakte + 4 Inline-Claims stimmen | `Build/gate_checkdocs3.log` |
+| Release-Archive und Dokumentation, erneut geprüft | Staging 33 Dateien, Runtime-ZIP 24, Debug 3, Engine Extras 6. Manifeste, Hashes und vier Inline-Angaben stimmen. | `python Tools/package_windows_release.py --verify`, `--check-docs` |
+| Release-CI-Preflight, erneut geprüft | `RELEASE_WORKFLOW_PREFLIGHT_OK` mit Action-Referenzen, PowerShell-Packagingprobe und Doku-Hashes | `python Tools/check_release_workflow.py` |
+| Unit-Suiten, erneut geprüft | 98 Tests grün, einschließlich LAN-Tools, Asset-Pipeline und Release-Ablauf | `python -m unittest Tools.test_lan_tools Tools.test_asset_pipeline Tools.test_release_flow` |
+| Lokale LAN-Session mit Late Join, 100-s-Soak, Prozessabbruch und Reconnect | `LAN SESSION PASS`, zwei Prozesse auf demselben PC, 190,8 s über die echte LAN-IPv4 | `Build/lan_final_normal.log` |
+| Lokaler Host-Wechsel auf zweite IPv4 | `LAN HOST ADDRESS CHANGE PASS`, 165,0 s, 5/5 Wellen | `Build/lan_final_address.log` |
+| Alias-, Lease-, Prozess- und Listener-Cleanup | Frühere Abbruch- und Phasen-Proofs bestanden | `Build/abort_proof.json`, `Build/phase_proofs.json`, `Build/chain_runs.log` |
+| Früherer Cook für `0.2.0-LevelUpProof` | `RELEASE_BUILD_OK`, 210 s Singleton-Wartezeit, Zen-Override auf `Build/ue-cache/zen` | `Build/release_cook_verify.log` |
+| Früheres Shipping-Paket `0.2.0-BossWarningsPreview` | Alle 24 Bossphasen und drei Abbruchfälle aus dem entpackten ZIP bestanden. | `Build/ws2_boss_warnings_shipping_matrix.trace` |
+| Fortschrittsregression am Warmen Damm aus demselben Shipping-ZIP | 20/20 Wellen und 11/11 Prüfungen für Stufenaufstieg, Shops und Kataloge bestanden. Der beschleunigte Prüfmodus lief unverwundbar und ohne Bosse. | `Build/ws2_boss_warnings_progression_shipping_warmerdamm.json` |
+| Früheres Shipping-Paket `0.2.0-ShopIntermissionPreview` | Regulärer Kauf und Überspringen im Solo. Im lokalen Koop ein Kauf mit korrekter Käuferzuordnung. | `Build/ws2_shop_shipping_buy.trace`, `Build/ws2_shop_shipping_skip.trace`, `Build/ws2_shop_shipping_lan_client.trace` |
+| Fortschrittsregression im selben Shop-Paket | 20/20 Wellen und 11/11 Fortschritts- und Katalogprüfungen. Beschleunigter Prüfbetrieb mit Unverwundbarkeit und ohne Bosse. | `Build/ws2_shop_intermission_progression_shipping_warmerdamm.json` |
+| Früheres Shipping-Paket `0.2.0-RunOutcomePreview` | Sechs Szenarien zur Wiederbelebung, zum Ergebnis und zum Neustart bestanden. | `Build/run-outcome/` |
+| Fortschritt und Endgegner im selben Windows-Paket | 20/20 Wellen, 12/12 Prüfungen. Die Thermalquelle durchlief alle drei Phasen und wurde besiegt. Der beschleunigte Lauf verwendete Prüfunverwundbarkeit und 600 Boss-LP. | `Build/ws2_run_outcome_boss_long_shipping_warmerdamm.json` |
+| Früheres Shipping-Paket `0.2.0-WaveCadencePreview` | Wellen 1, 8, 12 und 19 mit identischen Gegnerlisten je A/B-Paar. Im lokalen Koop passierten alle 71 Spawns der Welle 8 die Abstandskontrolle. | `Build/wave-cadence/windows-report.json`, `Build/wave-cadence/coop-report.json` |
+| Beschleunigter Fortschritt im selben Windows-Paket | 20/20 Wellen und 11/11 Fortschritts- und Shopprüfungen. Prüfunverwundbarkeit aktiv, Boss aus. | `Build/ws2_wave_cadence_progression_shipping_warmerdamm.json` |
+| Früheres Shipping-Paket `0.2.0-CombatMixPreview` | Prozessgebundener A/B-Mitschnitt, acht priorisierte Warnungen und drei Trefferklänge im dichten Gefecht. | `Build/combat-mix/windows-report.json` |
+| Cook, Archiv und entpacktes Shipping-Paket `0.2.0-EnemyNavigationPreview` | Navigationsvergleich an Pavillon und beweglicher Hecke, drei Trefferformen bei 293 bis 299 Gegnern, Trefferklänge bei aktivem Audiogerät und lokaler Koop bis Welle 3. | `Build/enemy-navigation/`, `Build/ws2_enemy_nav_lan_host.trace`, `Build/ws2_enemy_nav_lan_client.trace` |
+| Cook, Archiv und entpacktes Shipping-Paket `0.2.0-InfantryPreview` | Animationsphasen bei identischen Positionen, Trefferformen bei 296 bis 299 Gegnern und replizierte Blickrichtungen im lokalen Koop. | `Build/infantry/`, `Build/ws2_infantry_lan_host.trace`, `Build/ws2_infantry_lan_client.trace` |
+| Früheres Shipping-Paket `0.2.0-MeleePreview` | Angriffszeiten, Treffer und Ausweichen, Betäubungsabbruch, Kollisionskorrektur, Warnungen bei 300 Gegnern, reguläre Welle 1 und lokaler Koop bis Welle 3. | `Build/melee/` |
+| Früheres Shipping-Paket `0.2.0-EvadePreview2` | Sechs Fälle für Ausweichen, Deckung und Schaden. Normale und kritische Treffer sowie Blocks bei 289 bis 298 aktiven Gegnern. Reguläre Welle 1 mit 21/21 Spawns und verwundbarem Spieler. Client-Ausweichen und gemeinsamer Fortschritt bis Welle 3. | `Build/evade/` |
+| Früheres Shipping-Paket `0.2.0-SwarmPreview` | Brut-Mesh und zwei Laufphasen bei identischen 300 Gegnerpositionen. Drei Trefferformen bei 291 bis 298 aktiven Gegnern. Reguläre Welle 1 mit 21/21 Spawns und neuem Brut-Modell. Lokal bis Welle 3 mit demselben Mesh auf Host und Client. | `Build/swarm/` |
+| Früheres Shipping-Paket `0.2.0-ShooterPreview` | Fünf Schützenproben, sichtbare Schussbahn bei 297 Gegnern, drei Trefferformen sowie 36/36 Spawns in Welle 3. Replizierte Schussbahn auf Host und Client, beide bis Welle 3. | `Build/shooter/` |
+| Cook, Archiv und entpacktes Shipping-Paket `0.2.0-ImpactPreview` | 97 bis 100 Prozent der neuen Markerfarbe hinter dem Testkörper sichtbar, ohne messbaren Versatz. Drei Trefferformen bei 288 bis 298 Gegnern, reguläre Welle 1 mit 21/21 Spawns und Koop bis Welle 3. | `Build/impact/` |
+| Editor, Asset-Reload, Cook und entpacktes Shipping-Paket `0.2.0-ArmoryPreview` | 14/14 Startwaffen, 7 Projektilformen, 160/160 Waffenstufen, Trefferfeedback bei bis zu 298 aktiven Gegnern und Koop bis Welle 3. | `Build/armory/` |
+| Editor und entpacktes Shipping-Paket `0.2.0-CombatFramePreview` | Waffenressourcen werden beim Arenaaufbau aufgelöst. Frame-CSV mit korrigierter Uhr, fünf Waffenfamilien, drei Trefferformen im dichten Gefecht, 21/21 W1-Spawns und lokaler Koop bis Welle 3. | `Build/frame-times/` |
+| Editor und entpacktes Shipping-Paket `0.2.0-WeaponAudioPreview` | 42/42 aktuelle Varianten und 14/14 Legacy-Kontrollen im WASAPI-Mitschnitt. Bei 300 Gegnern acht hörbare Bosswarnungen mit 9 dB Absenkung der Gefechtsgruppe. Host und Client hörten beide Startwaffen bis Welle 3. Reguläre Welle 1 mit 21/21 Spawns. | `Build/weapon-audio/` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-StarterArsenalPreview` | 14/14 Startmodelle, elf Effektursprünge, sieben Projektilformen, 160/160 Waffenstufen, sichtbarer Nachschwung, Rückstoß und Blockabpraller. Die dichte Welle erreichte 300 Gegner. Der lokale Koop erreichte auf beiden Seiten Welle 3. | `Build/arsenal-feel/starter-arsenal-roster.json`, `starter-arsenal-emitter.json`, `starter-arsenal-weapon-matrix.json`, `starter-arsenal-buildcookrun.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-CameraControlsPreview` | Neun Eingabefälle je Bildformat in 1280 × 720, 1280 × 960 und 1260 × 540 bestanden. In allen drei Fällen lagen Spielfigur und Thermalquelle im sicheren Bildbereich. Die Trefferbildprüfung mit bis zu 300 Gegnern bestand. Der Host bestätigte im Kurpark einen vollständigen Ausweichschritt des Clients um 125 cm nach rechts. | `Build/camera-controls/native-input.json`, `dense.trace`, `coop-kurpark.json`, `buildcookrun.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-CoopImpactPreview` | Drei Kameraeinstellungen im lokalen Koop bis Welle 3, 300 Gegner im dichten Solo-Gefechtslauf und 21/21 Spawns in der regulären ersten Welle. | `Build/coop-impact/coop-camera.json`, `dense-check.json`, `standard-wave1.json`, `buildcookrun.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-ShopFlowPreview` | Nach dem Kurhaus-Koloss hatten Host und Client je drei übereinstimmende Karten, auch beim Lauf ohne Aufnahme-Flag. Die Bilder in 1280 × 720 und 1260 × 540 zeigen pro Auflösung dieselben Karten in beiden Ansichten. | `Build/shop-flow/boss-shop-720.json`, `boss-shop-wide.json`, `buildcookrun.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-InnenstadtPreview` | Im regulären A/B bei 1280 × 720 jeweils 3 aktive Gegner und 0,85 cm Abweichung der Kameraposition. Im dichten Lauf Peak 300 und drei bestätigte Trefferformen. Host und Client bauten dieselbe Innenstadt auf und zeichneten Welle 8 mit je 13 Gegnern. | `Build/innenstadt/visual-comparison.json`, `dense-hit-markers.json`, `coop-wave8.json`, `final-buildcookrun.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-BossEngagementPreview` | Welle 19 mit zwei lokalen Rollen zweimal bis zum Händler. Der durchgehende Koop-Prüflauf endete mit dem Marktturm-Sieg. Der isolierte Sprung in Welle 20 endete vor dem Sieg. Trefferfeedback bei bis zu 300 Gegnern. | `Build/boss-engagement/release-checks.json`, `release-buildcookrun.log`, `release-package-verify.log` |
+| Cook und entpacktes Shipping-Paket `0.2.0-BossArtPreview` | A/B bei 1280 × 720, gleiche Boss-Ausrichtung auf beiden Koop-Rollen, Warnungen mit 12 und 20 Schüssen bis zur tatsächlichen Auslösung. Durchgehender Koop-Sieg in Welle 20 und dichte Trefferprobe bei Peak 300. | `Build/city-boss-art/visual/report.json`, `sequence/report.json`, `dense/report.json` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-HealerPreview` | Jeweils 300 aktive Gegner. Acht Gegner gewinnen zusammen 89 LP, maximal vier Verbindungen. Host und Client melden dieselben Weltpositionen. Trefferformen sind bei 299 Gegnern für normal und kritisch sowie bei 286 für geblockt sichtbar. | `Build/healer/solo/report.json`, `coop/report.json`, `hit-feedback/report.json`, `package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-MarktturmPreview` | Die Automation reproduziert den alten Stillstand. Alle drei Fälle der Bossnavigation bestehen mit der Korrektur. Die Shipping-Prüfung misst 61,072 cm in 2,617 s in der Engstelle. Der lokale Koop endet mit dem Sieg in Welle 20. Die Trefferprüfung erreicht einen Höchststand von 300 Gegnern. | `Build/marktturm-routing/editor-red.log`, `editor-green.log`, `corridor/marktturm_corridor_report.json`, `sequence/report.json`, `hit-feedback/report.json`, `package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-MedicArtPreview` | 300 Sanitäter an identischen Simulationspositionen im A/B-Vergleich. Zwei feste Laufphasen sind im Bild verschieden. Solo, Host und Client zeigen die Heilbewegung in einer gemischten Szene mit 300 Gegnern. Normal- und Krit-Treffer erscheinen bei 299 Gegnern, der Block bei 292. | `Build/medic-art/model/report.json`, `solo/report.json`, `coop/report.json`, `hit-feedback/report.json`, `package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-CoverImpactPreview` | Fünf kontrollierte Schussfälle mit 300 Gegnern. Der durchschlagende Schuss trifft zwei Gegner und endet an Deckung. Solo, Host und Client zeigen gerichtete Funken und Wasserspritzer. Normal-, Krit- und Blockmarker bleiben in der dichten Welle sichtbar. Der beschleunigte lokale Koop-Lauf erreicht den Sieg in Welle 20. | `Build/cover-impact/editor-geometry.log`, `solo/report.json`, `coop/report.json`, `hit-feedback/report.json`, `sequence/report.json`, `package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-BossDefeatPreview` | Beide Innenstadt-Bosse vor Händler bzw. Sieg in je zwei Koop-Ansichten aufgenommen. Solo-Probe mit ausgeschalteten Kameraeffekten. Dichte Trefferprobe am Warmen Damm bei Peak 300. | `Build/boss-defeat/final-coop/report.json`, `final-solo/report.json`, `final-hit-feedback/report.json`, `package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-BossSoundPreview` | Zwei Bossklänge aus getrennten Windows-Audioaufnahmen von Host und Client erkannt. Händler nach Welle 19 und Sieg in Welle 20 bestätigt. Warmer Damm bei 300 Gegnern im Peak geprüft. | `Build/boss-sound/coop-audio/report.json`, `hit-feedback/report.json`, `package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-CitySightlinePreview` | Zwei Koop-Läufe mit voller Dachhöhe und mit Dachabsenkung zeigen Marktturm aus beiden Kameras. Die Prüfsumme der Blockgeometrie stimmt überein. Bossklänge mit adaptivem Score und Peak 300 Gegner am Warmen Damm erneut geprüft. | `Build/city-sightlines/coop/report.json`, `coop-audio/report.json`, `hit-feedback/report.json`, `package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-BossRewardsPreview` | Kurhaus +60 und Marktturm +200 einmalig und auf beiden Koop-Seiten bestätigt. Vollständiger Solo-Lauf am Warmen Damm mit 19 regulären Händlerentscheidungen und Thermalquelle mit 9.500 LP. Dichte Trefferprobe mit bis zu 300 Gegnern. | `Build/boss-reward/final/coop-rerun/report.json`, `Build/boss-reward/final/campaign/report.json`, `Build/boss-reward/final/hit-feedback/report.json`, `Build/boss-reward/package-verify.log` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-IncomingDamagePreview` | Spucker-Schuss an Deckung und auf freier Bahn geprüft. Beide verwundbaren Ranger-Läufe erreichten Welle 11. Die Richtungsanzeige war beim tatsächlichen Treffer sichtbar. Die dichte Gefechtsprobe erreichte 300 Gegner. | `Build/incoming-damage/cover/report.json`, `control/verified-report.json`, `adaptive/verified-report.json`, `dense-rerun/report.json` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-RangedWarningsPreview` | 9 geprüfte Treffer- und Deckungsfälle. Host und Gast zeigen 14 gleiche Spuckerbahnen und 7 gleiche Mörserziele. Der verwundbare Ranger erreichte den Prüfpunkt zu Beginn von Welle 11. | `Build/ranged-warnings/verified/native/report.json`, `spitter/report.json`, `mortar/report.json`, `campaign/report.json` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-RangedEnemyArtPreview` | Neue Modelle und Schrittphasen in je einer 300er-Gegnergruppe geprüft. 9 Treffer- und Deckungsfälle bestanden. Beide lokalen Koop-Rollen zeichnen Ausholen und Rückstoß. | `Build/ranged-enemy-art/verified/visual/ranged_art_report.json`, `native/report.json`, `spitter/report.json`, `mortar/report.json`, `dense/report.json` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-ParkCoverPreview` | Beide fahrenden Pflanztröge in zwei Bewegungsphasen geprüft. Schüsse durch die Mitte treffen die Deckung, Schüsse neben der Kante kommen vorbei. Dichter Trefferfeedback-Test und lokaler Koop-Spätbeitritt bestanden. | `Build/park-moving-planter/verified/visual-retry/park_cover_inspection.json`, `dense/report.json`, `coop-report.json` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-ParkPromenadePreview` | Fünf neue Schutzdächer und elf Laternen. 17 identische Kollisionsblöcke und gleiche Ausstattung bei Host und Gast. Drei unterscheidbare Trefferformen im Gefecht mit bis zu 300 Gegnern. | `Build/park-promenade/verified/visual/promenade-report.json`, `promenade-online-art.json`, `dense/report.json` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-TankFieldArmorPreview` | Matte Panzerlackierung mit identischer Geometrie, geprüften Animationsphasen, dichtem Trefferfeedback und übereinstimmender Materialbindung im lokalen Koop. | `Build/tank-field-armor/verified/visual/tank-paint-report.json`, `dense/report.json`, `coop-tank-paint.json` |
+| Editor, Cook und entpacktes Shipping-Paket `0.2.0-TankSteeringPreview` | 285 sichtbar projizierte Panzer in 16 Fahrtrichtungssektoren, weiterhin animierte Kufen und drei geprüfte Trefferformen in der gemischten 300er-Welle. 482 bestätigte Panzer-Snapshots im lokalen Koop. | `Build/tank-heading/verified/visual/tank-heading-report.json`, `dense/report.json`, `coop-tank-heading.json` |
+| Frischer Editor-, Shipping- und Cook-Lauf `0.2.0-CombatReadabilityPreview` | 14 Startwaffen mit HUD-Bildern, sieben Projektilformen, dichter Trefferbildtest, Nahkampfvergleich und zwei lokale Koop-Prüfungen. | `Build/combat-readability-release/extracted-package.json` und die Prüfberichte im selben Ordner |
 
-## Belege prüfen (schnell)
+Die vorhandenen Logs belegen frühere Cook- und LAN-Läufe. Paketprüfung, Unit-Suiten und Workflow-Preflight wurden für diese Übergabe erneut ausgeführt.
 
-```bash
-grep -a "LAN SESSION PASS" Build/lan_final_normal.log
-grep -a "LAN HOST ADDRESS CHANGE PASS" Build/lan_final_address.log
-grep -aE "PASS buildcookrun|PASS archive|RELEASE_BUILD_OK" Build/release_cook_verify.log
-grep -ac "WAIT  AutomationTool singleton" Build/release_cook_verify.log   # 3
-grep -a "data dir" Build/release_buildcookrun.log | head -1
-grep -acE "Failed to establish oplog|Insufficient Storage| 507" Build/release_buildcookrun.log   # muss 0 sein
-grep -a "DOC_ARTIFACTS_OK" Build/gate_checkdocs3.log
-grep -a "RELEASE_WORKFLOW_PREFLIGHT_OK" Build/gate_workflow2.log
-grep -aE "Ran 77 tests|^OK$" Build/gate_units2.log
-grep -aE "Ran 4 tests|^OK$" Build/final_suite.log
-grep -a "RUNNER_EXIT=0" Build/chain_runs.log | tail -1
+## Zwei-PC-LAN-Abnahme
+
+Der Host-Kandidat hat `192.168.1.100/24` per DHCP und Python 3.14.7. Zum Prüfzeitpunkt lauschte nichts auf TCP/UDP 7777 oder UDP 7779. Ein zweiter physischer Windows-PC für diese Abnahme ist noch nicht bestätigt. Die vorhandenen `Saved/WS2/two_*`-Berichte vom 27. November stammen aus einem Ein-PC-Lauf.
+
+Die BossArtPreview lief in zwei lokalen Prozessen per Loopback. Beide Rollen bestätigten dieselben Modelle und Warnursprünge. Der durchgehende Lauf zeigte nach Welle 19 den Händler und endete mit dem Marktturm-Sieg. Belege `Build/city-boss-art/visual/report.json` und `sequence/sequence_inspection_report.json`.
+
+Die frühere BossEngagementPreview wurde per Loopback auf einem Rechner getestet. Beide Welle-19-Läufe sahen dieselbe Radialwarnung und je drei Händlerkarten nach dem Abschuss. Ein durchgehender Prüflauf erreichte nach dem Händler auch den Marktturm-Sieg mit zwei Spielern und dem gleichen Abschussimpuls auf beiden Kameras. Beim isolierten Start in Welle 20 blieb der Marktturm während der Prüfdauer am Leben. Belege `Build/boss-engagement/coop/report.json`, `sequence/report.json` und `marktturm/report.json`.
+
+Die frühere InnenstadtPreview zeichnete Welle 8 im lokalen Loopback-Koop auf beiden Seiten mit zwei Spielern und 13 aktiven Gegnern. Host und Client luden alle zwölf neuen Dächer und meldeten den Geometrie-Digest `726509ab`. Im separaten Welle-19-Koop-Lauf blieb der Kurhaus-Koloss während der Prüfdauer in Phase 1. Dieser Lauf belegt die Begegnung und Warnungen. Der Übergang in den Händler bleibt in dieser Paketfassung offen. Belege `Build/innenstadt/coop-wave8.json` und `boss-shop-retry.json`.
+
+Die ShopFlowPreview zeigte nach dem Kurhaus-Koloss auf Host und Client dieselben drei Angebote. Der Test lief in zwei lokalen Prozessen und bestätigte die Karten auch beim normalen HUD-Lauf ohne Screenshot-Neuaufbau. Belege `Build/shop-flow/boss-shop-720.json` und `boss-shop-wide.json`.
+
+Die CoopImpactPreview durchlief drei Loopback-Szenarien mit voller, reduzierter und ausgeschalteter Kamerabewegung auf dem Client. Beide Rollen erreichten darin jeweils Welle 3. Der Host und die Teilnehmer mit aktivierter Bewegung wendeten die Impulse anhand derselben Ereignis-ID und Weltposition an. Bei ausgeschalteten Kameraeffekten blieb die Clientkamera für beide Prüfereignisse ruhig. Die Spielgeschwindigkeit lag während der Kameraimpulse auf Host und Client bei `1.00`. Beleg `Build/coop-impact/coop-camera.json`.
+
+Die CameraControlsPreview erreichte mit beiden Rollen im Kurpark und am Warmen Damm Welle 3 über Loopback. Im Kurpark schloss der Host den vom Client ausgelösten Ausweichschritt um 125 cm nach Bildschirmrechts ab. Am Warmen Damm erreichte dieselbe Eingabe den Host und wurde bei 0 cm freiem Weg abgelehnt. Belege `Build/camera-controls/coop-kurpark.json` und `coop-warmerdamm-blocked.json`.
+
+Die StarterArsenalPreview erreichte im lokalen Loopback-Koop auf beiden Seiten Welle 3 und Level 5. Für Dienstpistole und Löschwasserstrahl zeichneten beide Prozesse alle vier Mündungsframes und ihr Projektil. Der Abgleich über die Serverzeit fand 45 gemeinsame Pistolenereignisse und 77 gemeinsame Wasserereignisse mit identischen gemeldeten 3D-Ursprüngen. Belege `Build/arsenal-feel/starter-arsenal-coop.json` und der ergänzende Auswertungsbericht im selben Verzeichnis.
+
+In der früheren WeaponAudioPreview erreichten zwei Prozesse per Loopback Welle 3. Beide Mitschnitte enthalten Dienstpistole und Löschwasserstrahl, den beiden Startfiguren eindeutig zugeordnet. Belege `Build/weapon-audio/`. In der CombatFramePreview waren zusätzlich die Projektilformen und alle vier Frames beider Mündungseffekte auf beiden Seiten geprüft. In der früheren ImpactPreview bestätigten beide Rollen die Trefferprojektion und dieselbe Schussbahn. Dort durchliefen auch die Läuferwarnung und der Client-Ausweichschritt die Prüfpfade. Die UDP-Suche und der Direktbeitritt zwischen zwei physischen Geräten stehen vor Ort aus.
+
+Die TankSteeringPreview bestand den Direktbeitritt mit zwei lokalen Windows-Prozessen über `127.0.0.1:28544`. Der vorbereitete Welle-5-Abschnitt protokollierte bis zu drei Panzer gleichzeitig und je sechs tatsächlich gezeichnete Richtungssektoren pro Rolle. Für 482 unterschiedliche Panzer-Snapshots stimmten die Signaturen aus quantisierten Positionen und übertragenen Winkelbytes überein. Die separat protokollierte Netzabnahme meldete auf beiden Rollen zwei Spieler, Welle 3, Level 5 und Exit 0. Belege `Build/tank-heading/verified/coop-tank-heading.json` und `coop-report.json`.
+
+Aus der entpackten CombatReadabilityPreview verband sich der normale Client ohne automatische Suche zu `192.168.1.100:7777`. Der Host sah den Gast auf Slot 1 und der Client zeichnete die lokal gesteuerte Figur. Im getrennten Loopback-Prüflauf stimmten 456 unterschiedliche Panzer-Snapshots überein. Beide Pflanztröge lagen im gemeinsamen Windows-Zeitabgleich innerhalb der Toleranz. Belege `Build/combat-readability-release/direct-startup-retry/report.json`, `coop-report.json` und `coop/coop-tank-heading.json`.
+
+### Netzwerk und Firewall
+
+- Der feste Windows-Spielordner ist `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Spielen`. Für weitere lokale Updates den tatsächlichen Shipping-EXE-Pfad unter seinem `Windows/WiesbadenSurvivors2/Binaries/Win64/` beibehalten, damit Windows die Freigabe weiter zuordnet. Solo und die Startansicht öffnen keine automatische LAN-Suche. **LAN SUCHEN** und der ausdrückliche Startschalter `-ws2discover=1` starten die Suche bei Bedarf.
+- Am 4. Dezember um 23:27 Uhr wurde die einmalige Freigabe für diesen Shipping-Pfad mit `LAN_Setup.ps1 -PublicLan -LanIp 192.168.1.100` eingerichtet und durch `-CheckOnly` und `ActiveStore` bestätigt. Sie gilt für UDP 7777, TCP 7777 und UDP 7779, das Profil `Public`, die lokale IPv4 `192.168.1.100`, den Adapter `WLAN` und `LocalSubnet`. Die normale eingehende Standardaktion ist `Block` und `NotifyOnListen` ist weiterhin aktiv. Belege `Build/weapon-cover-audio-verified/firewall-check.log` und `firewall-active.json`.
+- Der danach gestartete Zwei-Prozess-Lauf auf diesem PC meldete die Listener `192.168.1.100:7777` und `192.168.1.100:7779`. Der Client fand den Host per UDP-Suche und trat über seine WLAN-IP bei. Beide erreichten gemeinsam Welle 4 und Level 6. Nach dem Lauf waren weiterhin genau die drei eingerichteten Regeln für den Spielpfad aktiv. Der Solo-Audiovergleich hatte in der älteren EXE noch zwei automatische LAN-Suchen. Die neue EXE startete die Solo-Runde ohne LAN-Suche. Belege `Build/weapon-cover-audio-verified/wifi-discovery-coop.json`, `firewall-after-network.json` und die nativen Audio-Traces.
+- Beide PCs benötigen Windows 10/11 mit DX12, dieselbe entpackte Runtime und erreichbare IPv4-Adressen im selben LAN/WLAN. Für den aktuellen Spielstand ist das `WiesbadenSurvivors2-0.2.0-CombatReadabilityPreview.zip`. Die ZIP-Prüfsumme identifiziert die Fassung, die Menüanzeige lautet `0.2.0`. Für die automatischen Rollen reichen Python und `Tools/run_packaged_mp_proof.py` zusätzlich zur Runtime.
+- Das WLAN des Host-Kandidaten verwendet das Profil `Public`. Die drei benannten LAN-Regeln für TCP und UDP 7777 sowie UDP 7779 sind an die Shipping-EXE von `LevelUpProof` gebunden und gelten für `Private,Domain` und `LocalSubnet`. Die beiden zusätzlichen Regeln für `Private,Public` betreffen nur TCP und UDP 7777 am älteren Pfad `Acceptance-AudioFinal` und erlauben jede Quelladresse. Die Regeln am 28. November anhand der tatsächlich hinterlegten Programmpfade geprüft. Am 4. Dezember hatte die tatsächlich getestete Shipping-EXE unter `F:/WS2-build-8bca0768/WeaponAudioPreview-extracted` zwei aktive eingehende Freigaben im Profil `Public`, je eine für TCP und UDP. Beide erlauben sämtliche Ports und Quelladressen. Die Freigaben einer anderen Entpackung und die Erreichbarkeit vom zweiten PC sind separat zu prüfen.
+- Beim Shipping-Pfad unter `F:/WS2-build-8bca0768/StarterArsenalPreview-extracted` meldete der aktive Firewallspeicher am 4. Dezember zwei eingeschaltete eingehende Blockregeln im Profil `Public`. Sie decken TCP und UDP für alle Ports und Quelladressen ab. Vor der Abnahme im vertrauenswürdigen LAN müssen die Regeln für den tatsächlich eingesetzten Pfad und das aktive Profil passen. Beleg `Build/arsenal-feel/firewall-local.json`.
+- Für den geprüften Shipping-Pfad der CameraControlsPreview meldet der aktive Firewallspeicher beim WLAN-Host `192.168.1.100` das Profil `Public` mit eingehender Standardaktion `Block`. Für diesen Programmpfad lieferte die Abfrage keine eigenen Eingangsregeln. Beleg `Build/camera-controls/firewall-local.json`.
+- Für den tatsächlich geprüften Shipping-Pfad der CoopImpactPreview meldete der aktive Firewallspeicher zwei eingehende Freigaben im Profil `Public`, je eine für TCP und UDP. Beide erlauben alle Ports und Quelladressen. Bei einer erneuten Entpackung ist der dann verwendete Programmpfad separat zu prüfen. Der Direktbeitritt und die UDP-Suche zwischen zwei PCs stehen aus. Beleg `Build/coop-impact/firewall-local.json`.
+- Für den finalen Shipping-Pfad der ShopFlowPreview meldete der aktive Firewallspeicher im Profil `Public` zwei eingehende Blockregeln, je eine für TCP und UDP. Beide gelten für sämtliche Ports und Quelladressen. Vor dem Zwei-PC-Lauf die Regeln für den eingesetzten Programmpfad prüfen und im vertrauten LAN auf Spiel-EXE, Testports und lokales Subnetz ausrichten. Beleg `Build/shop-flow/firewall-local.json`.
+- Für den geprüften Shipping-Pfad der InnenstadtPreview hat der aktive Firewallspeicher im Profil `Public` zwei eingehende Blockregeln für sämtliche Ports und Quelladressen, je eine für TCP und UDP. Beleg `Build/innenstadt/firewall-local.json`.
+- Für den geprüften Shipping-Pfad der BossEngagementPreview meldet ActiveStore im Profil `Public` je eine eingehende Freigabe für TCP und UDP. Beide erlauben alle Ports und Quelladressen. Beleg `Build/boss-engagement/release-firewall-local.json`.
+- Der geprüfte Shipping-Pfad der BossArtPreview meldet im Profil `Public` zwei eingehende Freigaben für alle Ports und Quelladressen, je eine für TCP und UDP. Beleg `Build/city-boss-art/firewall-final.json`.
+- Für den geprüften Shipping-Pfad der HealerPreview meldet ActiveStore im WLAN-Profil `Public` zwei eingehende Blockregeln für sämtliche Ports und Quelladressen, je eine für TCP und UDP. Beleg `Build/healer/firewall-local.json`. Vor dem Zwei-PC-Lauf die Regeln für den eingesetzten Programmpfad und das aktive Profil korrigieren.
+- Auch am geprüften Shipping-Pfad der MarktturmPreview findet ActiveStore im WLAN-Profil `Public` zwei aktive Blockregeln für sämtliche TCP- und UDP-Ports. Beleg `Build/marktturm-routing/firewall-local.json`.
+- Am geprüften Shipping-Pfad der MedicArtPreview sind im WLAN-Profil `Public` zwei eingehende Blockregeln für TCP und UDP aktiv. Beleg `Build/medic-art/firewall-local.json`.
+- Am geprüften Shipping-Pfad der CoverImpactPreview meldet ActiveStore im WLAN-Profil `Public` zwei eingehende Blockregeln für TCP und UDP, jeweils für alle Ports und Quelladressen. Beleg `Build/cover-impact/firewall-local.json`.
+- Am finalen Shipping-Pfad der BossDefeatPreview meldet ActiveStore im WLAN-Profil `Public` zwei aktive eingehende Blockregeln, je eine für TCP und UDP. Die eingehende Standardaktion lautet `Block`. Beleg `Build/boss-defeat/firewall-final.json`.
+- Am finalen Shipping-Pfad der BossSoundPreview meldet ActiveStore im WLAN-Profil `Public` zwei aktive eingehende Blockregeln, je eine für TCP und UDP. Die eingehende Standardaktion lautet `Block`. Beleg `Build/boss-sound/firewall-local.json`.
+- Am finalen Shipping-Pfad der CitySightlinePreview meldet ActiveStore im WLAN-Profil `Public` keine aktiven individuellen Eingangsregeln. Die eingehende Standardaktion lautet `Block`. Beleg `Build/city-sightlines/firewall-local.json`.
+- Am finalen Shipping-Pfad der BossRewardsPreview meldet ActiveStore im WLAN-Profil `Public` zwei aktive eingehende Blockregeln, je eine für TCP und UDP. Die eingehende Standardaktion lautet `Block`. Beleg `Build/boss-reward/final/firewall-local.json`.
+- Am Shipping-Pfad der IncomingDamagePreview meldet ActiveStore im WLAN-Profil Public keine aktive eingehende Programmregel für die Spiel-EXE. Die eingehende Standardaktion lautet Block. Beleg Build/incoming-damage/firewall-local.json.
+- Am Shipping-Pfad der RangedWarningsPreview meldet ActiveStore im WLAN-Profil `Public` zwei aktive eingehende Blockregeln für diese EXE, je eine für TCP und UDP. Die eingehende Standardaktion lautet `Block`. Beleg `Build/ranged-warnings/verified/firewall-local.json`.
+- Am Shipping-Pfad der RangedEnemyArtPreview hat ActiveStore im WLAN-Profil `Public` ebenfalls zwei aktive eingehende Blockregeln, je eine für TCP und UDP, beide für beliebige Ports. Die eingehende Standardaktion lautet `Block`. Beleg `Build/ranged-enemy-art/verified/firewall-local.json`.
+- Beim Shipping-Pfad der ParkCoverPreview meldete ActiveStore nach dem lokalen Koop-Test im WLAN-Profil `Public` zwei aktive eingehende Blockregeln für beliebige Ports, je eine für TCP und UDP. Die Host-Adresse war `192.168.1.100` und die eingehende Standardaktion lautete `Block`. Beleg `Build/park-moving-planter/verified/firewall-after-coop.json`.
+- Für die ParkPromenadePreview meldete ActiveStore nach dem lokalen Koop-Test ebenfalls je eine aktive TCP- und UDP-Blockregel für diesen Shipping-Pfad im WLAN-Profil `Public`. Host-IP `192.168.1.100`. Beleg `Build/park-promenade/verified/firewall-after-coop.json`.
+- Für die frühere TankFieldArmorPreview waren nach dem lokalen Koop im WLAN-Profil `Public` wieder eine eingehende TCP- und eine UDP-Blockregel für den Shipping-Pfad aktiv. Die Host-IP lautete `192.168.1.100`. Beleg `Build/tank-field-armor/verified/firewall-after-coop.json`.
+- Für die TankSteeringPreview bestätigt `ActiveStore` dieselben eingehenden TCP- und UDP-Blockregeln für den frisch entpackten Shipping-Pfad im WLAN-Profil `Public`. Die Host-IP lautet `192.168.1.100`. Beleg `Build/tank-heading/verified/firewall-after-coop.json`.
+- In der CombatReadabilityPreview übergibt `LAN_Play.ps1 -Join <Host-IPv4> -LanIp <Client-IPv4>` den konkreten Host auf UDP 7777. Die gewöhnliche Suche bleibt unter **LAN SUCHEN** erreichbar. `LAN_Setup.ps1 -CheckOnly -LanIp <lokale IPv4>` prüft die aktive Schnittstelle und die erwarteten Regeln für den tatsächlichen Shipping-Pfad, die Ports und `LocalSubnet`. Es meldet konkurrierende anwendungsbezogene Blockregeln. Am lokalen WLAN meldete die Prüfung für die neue Entpackung `FIREWALL_CHECK_INACTIVE_PROFILE` und Exit 1. Die mitgelieferten Freigaben gelten für `Private` und `Domain`. Beleg `Build/combat-readability-release/firewall-check.log`.
+- Für die lokale Waffenbewegungs-Prüffassung unter `F:/WS2-HitSpacing-8bca0768/Runtime-weapon-motion` meldete ActiveStore auf `192.168.1.100` das WLAN-Profil `Public`, die eingehende Standardaktion `Block` und keine aktive eingehende Programmregel für den Shipping-Pfad. Beleg `Build/weapon-motion-verified/final/firewall-local.json`.
+- Für die finale Waffenpartikel-Prüffassung unter `F:/WS2-HitSpacing-8bca0768/Runtime-impact-contact` meldete ActiveStore um 22:21 Uhr im Profil `Public` zwei eingeschaltete eingehende Programmblockregeln für TCP und UDP. Beide gelten für sämtliche Ports und Quelladressen. Die eingehende Standardaktion lautet `Block`. Beleg `Build/weapon-impact-readability-verified/firewall-local.json`.
+- Für die Abnahme den Pfad zur entpackten Shipping-EXE, das aktive Profil und alle drei Portregeln prüfen. Im vertrauten LAN die Freigaben auf die Spiel-EXE und `LocalSubnet` begrenzen. Beim optionalen Negativtest sämtliche wirksamen Freigaben für diese EXE prüfen und anschließend den Ausgangszustand wiederherstellen.
+
+- Für die Waffeneffekt-Prüffassung auf E: meldete ActiveStore um 22:33 Uhr zwei eingehende Programmblockregeln für TCP und UDP im aktiven WLAN-Profil `Public`. Beide gelten für sämtliche Ports und Quelladressen. Der lokale Loopback-Koop ist bestanden. Für die Abnahme von einem zweiten PC fehlen passende Regeln für die tatsächlich eingesetzte Spiel-EXE im vertrauenswürdigen LAN und der Test von UDP-Suche und Direktbeitritt auf den beiden Geräten. Belege `Build/weapon-effect-performance-verified/firewall-local.json` und `coop/report.json`.
+- Für die Prüffassung zur Waffenreichweite meldete ActiveStore um 22:54 Uhr auf `192.168.1.100` ebenfalls zwei eingehende Programmblockregeln für alle TCP- und UDP-Ports im aktiven WLAN-Profil `Public`. In zwei lokalen Koop-Läufen erreichten beide Rollen Welle 3, Level 6 und Exit 0. Beleg `Build/weapon-target-reach-verified/firewall-local.json`.
+- Für die jüngste Flugspur-Prüffassung meldete ActiveStore um 23:09 Uhr auf `192.168.1.100` zwei eingehende Programmblockregeln für TCP und UDP im aktiven WLAN-Profil `Public`. Die Abnahme zwischen zwei physischen Geräten steht aus. Im lokalen Loopback erreichten Host und Client in beiden Läufen Welle 3. Beleg `Build/weapon-projectile-signatures-verified/firewall-local.json`.
+
+### Abfolge auf beiden Geräten
+
+1. Frisch entpacktes Spiel starten, auf PC 1 **LAN HOSTEN**, auf PC 2 **LAN SUCHEN**. Im Client-Trace `LAN DISCOVER selected=<Host-IP>:7777` und danach gemeinsames Gameplay bestätigen. Das prüft die UDP-Discovery separat.
+2. Für den maschinenlesbaren Direktbeitritt auf beiden PCs `--exe` auf den jeweiligen entpackten Launcher setzen und die Rollen kurz nacheinander starten. Die Host-IP vorab verifizieren. `--peer` prüft den Direktbeitritt.
+
+   ```powershell
+   python Tools/run_packaged_mp_proof.py --role host --exe "<Host-Laufwerk>/Release-0.2.0-CombatReadabilityPreview/Windows/WiesbadenSurvivors2.exe" --bind-ip 192.168.1.100 --port 7777 --window 120 --report Saved/WS2/pc_host.json
+   python Tools/run_packaged_mp_proof.py --role client --exe "<Client-Laufwerk>/Release-0.2.0-CombatReadabilityPreview/Windows/WiesbadenSurvivors2.exe" --peer 192.168.1.100 --port 7777 --window 115 --report Saved/WS2/pc_client.json
+   ```
+
+3. Client-JSON und Trace zum Host kopieren, dort den Merge ausführen. Beide Rollen, Rechnerzuordnung und Traces archivieren. Der Merge prüft den gemeinsamen LAN-Endpunkt, zwei Spieler, Fortschritt und Exit 0/0. Die Rechnerzuordnung belegt den Ursprung der beiden Reports.
+
+   ```powershell
+   python Tools/run_packaged_mp_proof.py --merge Saved/WS2/pc_host.json Saved/WS2/pc_client.json --report Saved/WS2/pc_merge.json
+   ```
+
+4. Falls die Firewall-Wirkung zur Abnahme gehört, den Direktbeitritt mit zeitweise deaktivierten einschlägigen Freigaben von PC 2 wiederholen. Erwartet wird `TIMEOUT reason=no_peer` mit Exit 3. Nach Wiederherstellung muss derselbe Versuch gelingen. Details und Wiederherstellung in `Docs/LAN_VALIDATION_RUNBOOK.md`.
+
+## Studio-Intro, Titelmenü und Solo-Spielstand
+
+- `Content/Data/StudioLogo.png` enthält die vorhandene Studio-Vorlage im Originalformat. Der frisch gekochte Windows-Pak-Container enthält die PNG. Unreal zeigte sie im Startbild. Tasten, Gamepad, Klick und Touch überspringen das Intro. Es läuft pro Programmstart einmal und wechselt nach 3,5 Sekunden zum Titelmenü.
+- **Spiel starten** öffnet die Auswahl für Held, Arena, Solo und LAN. Über **Optionen** lassen sich Musik und Kameraeffekte einstellen. Windows bietet dort zusätzlich die Wahl zwischen Fenster und randlosem Vollbild. **Beenden** beendet das Spiel. In Optionen und Partienauswahl führt Zurück auch per Escape, Android-Zurück und Gamepad B zum Titel.
+- **Laden** setzt einen Solo-Lauf an einer Wellengrenze fort. Nach der Entscheidung beim Händler speichert das Spiel HP, Ausrüstung, permanente Werte, Material und EP. Die nächste Welle baut die Welt neu auf. Zwei abwechselnde Dateien, `WS2SoloRun.sav` und `WS2SoloRunBackup.sav`, halten den zuletzt lesbaren Stand verfügbar. Ein neuer Solo-Lauf ersetzt den bisherigen Stand beim ersten Speichern. LAN-Partien nutzen ihren laufenden Host-Zustand.
+- Die Windows-Abnahme startete im frischen Profil mit deaktiviertem Laden. Nach Welle 1 kaufte Leonidas den Sanitätskoffer für 42 Material und verließ den Lauf über die Pause. Ein frischer Prozess lud danach Kurpark und startete Welle 2 nach dem Vorlauf mit 237 LP, Level 3, 46 Material, 20 Kills und 4 EP. Die protokollierten Statwerte und Waffen-Slots stimmten überein. Das Titelmenü beendete beide Prüfläufe.
+- Der feste Startpfad bleibt `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Spielen/Windows/WiesbadenSurvivors2.exe`. Die 24 Runtime-Dateien sind verifiziert. Die Shipping-EXE hat SHA-256 `95b696b9d0c4ebc631f5e6dd76d02c70e5de9a4d3c1ec0d2a3f5264037d2df61`. Belege und Rücksicherung stehen unter `Build/start-menu-20261205/`.
+
+## Android mit Windows im LAN
+
+Der Android-Build verwendet dasselbe Unreal-Projekt und denselben LAN-Beitritt wie Windows. Das Android-Menü bietet **LAN SUCHEN** und den Direktbeitritt über die im Host-Menü angezeigte IPv4. Spielverkehr läuft über UDP 7777, die Suche über UDP 7779. Der bereitstehende Windows-Host startet über `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Spielen/Windows/WiesbadenSurvivors2.exe`. Zwei lokale Windows-Prozesse haben darüber per WLAN-IP gemeinsam Welle 4 und Level 6 erreicht. Windows und Android zur Geräteabnahme mit Spielversion 0.2.0 und UE 5.8.3 verwenden.
+
+Die Android-Konfiguration liegt in `Config/Android/AndroidEngine.ini`. Vorgesehen ist ein einzelnes ARM64-APK mit eingebetteten Spieldaten im Querformat. Der linke Touch-Stick bewegt die Figur. Rechts liegen Ausweichen und Heldenfähigkeit. Der Solo-Modus hat eine Pause-Taste. In Menüs, Shop und Ergebnisansicht gibt die Spielsteuerung die Touch-Eingabe frei.
+
+Unreal Turnkey meldete SDK 36, NDK r27c und JDK 21 für UE 5.8.3 als gültig. Der native Shipping-Build lief am 4. Dezember nach Korrektur von zwei Clang-Inkompatibilitäten durch. `llvm-readelf` meldete ein AArch64-ELF. Gradle erzeugte und signierte ein technisches Android-Prüfpaket. Das APK-Manifest enthält die Startaktivität und die Berechtigungen für Internet und WLAN-Multicast. Die Paketprüfung wies diese Datei wegen fehlender gekochter Spieldaten ab. Belege liegen unter `Build/android-lan-20261204/`.
+
+Nach dem Platzgewinn am 5. Dezember startete der vollständige ARM64-Paketbau mit über 35 GiB auf C:. Der erste Cook meldete beim Laden eines globalen Vulkan-Shaders aus dem bisherigen gemeinsamen DDC eine Leserate von 0,00 MiB/s. Der Wiederholungslauf verwendet über die Prozessvariable `UE-LocalDataCachePath` einen neuen lokalen DDC und behält den separaten Zen-Cache bei.
+
+```powershell
+python -B Tools/package_android.py --check --out C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Android
+python -B Tools/package_android.py --out C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Android
 ```
 
-Erwartete Marker: `LAN SESSION PASS`, `LAN HOST ADDRESS CHANGE PASS`,
-`PASS buildcookrun`, `RELEASE_BUILD_OK`, `DOC_ARTIFACTS_OK`,
-`RELEASE_WORKFLOW_PREFLIGHT_OK`, `Ran 77 tests … OK` (LAN-/Asset-Unit-Suiten),
-`Ran 21 tests … OK` (Release-Flow) und `Ran 4 tests … OK` (echte
-`Tools/test_lan_session.py`-Szenarien, ca. 10 min).
+Das ARM64-Paket der Titelmenü-Fassung wurde mit eingebetteten Spieldaten und gültiger Signatur erzeugt. Android Deploy sucht die OBB im Standard-Staging des Projekts. `Tools/package_android.py` belässt sie dort. Mit `--architecture both` erzeugt und prüft der Wrapper je eine APK für ARM64 und x86-64.
 
-## Arbeitsbaum (28 Pfade, exakt `git status --porcelain=v1`)
+Zur physischen Geräteabnahme Windows und Android aus derselben Release-Version verwenden. Ein Windows-Host und ein Android-Handy im selben WLAN prüfen den Direktbeitritt über die Host-IPv4 und die LAN-Suche getrennt. Danach Bewegung, Ausweichen, Heldenfähigkeit, Schüsse, gemeinsame Welle und erneuten Beitritt prüfen.
 
-**Entscheidung zu `HANDOFF.md`:** Diese Datei gehört in den Doku-Commit
-(Gruppe 4) und soll mit eingecheckt werden, damit der Verweis in `AGENTS.md`
-auch in einem frischen Clone funktioniert. Bis zur ausdrücklichen
-Commit-Freigabe bleibt sie untracked — deshalb ist sie der 28. Pfad.
+## Grafiküberarbeitung v0.3.0
 
-<!-- WORKTREE:BEGIN -->
-```text
- M .gitignore
- M Docs/LAN_VALIDATION_RUNBOOK.md
- M README.md
- M Source/WS2Gameplay/Private/WS2PlayerController.cpp
- M Source/WS2Gameplay/Private/WS2PlayerPawn.cpp
- M Source/WS2Gameplay/Public/WS2PackageTrace.h
- M Source/WS2Gameplay/Public/WS2PlayerController.h
- M Source/WS2Gameplay/WS2Gameplay.Build.cs
- M Tools/attach_asset_lods.py
- M Tools/import_assets.py
- M Tools/import_lods.py
- M Tools/package_windows_release.py
- M Tools/run_packaged_mp_proof.py
- M Tools/test_lan_tools.py
-?? .codex/
-?? .github/
-?? AGENTS.md
-?? HANDOFF.md
-?? Tools/asset_pipeline.py
-?? Tools/check_release_workflow.py
-?? Tools/lan_session_proof.py
-?? Tools/release_build.py
-?? Tools/test_asset_pipeline.py
-?? Tools/test_lan_session.py
-?? Tools/test_release_flow.py
-?? Tools/ue_cache_plan.py
-?? Tools/ue_import.py
-?? Tools/unreal_step.py
+- Die neue Kurpark-Textur liegt in `Art/Textures/Arena/Kurpark/`. Sieben in Blender erstellte Modelle liefern Pavillon, Brunnen, Bäume, Bänke, Laternen, Pflanztröge und Zaun. Gefahren und Tempozonen haben abgesetzte Bodenmarkierungen. Im Windows-A/B waren beidseits 282 Gegner sichtbar, bei einer Spitze von 300. Die 20 Kollisionsblöcke behielten in beiden Fassungen den Digest `28c6d610`.
+- Das Waffen-VFX verwendet dieselben Projektildaten mit helleren Kernen, weich auslaufenden Flugspuren und einem feineren 16-Felder-Atlas. Gunfire, Energie und Wasser haben eigene Funken, Splitter oder Tropfen. Die dichten Aufnahmen bestätigen die Wasserfontäne bei 300 Gegnern und den Deckungstreffer bei 298.
+- Reguläre Gegner, Exploder und Eliten haben eigene Abschussabläufe mit Lichtimpuls, Druckwelle, Trümmern und Staub. Sichtprüfungen im entpackten Build zeigten einen normalen Abschuss bei 299 Gegnern, den Exploder bei 289 und die Elite bei 298. Alle drei Läufe erreichten 300. Die Darstellung blieb auf maximal 14 gleichzeitige Abschüsse begrenzt.
+- Beim Kurhaus-Abschuss zeichnet der Boss 13 Bruchstücke, Staub und den unterbrochenen Bodenring. Die geprüfte Szene vergab einmalig 60 Material und 40 EP und öffnete nach Welle 19 den Händler. Die Art-Sichtprüfungen und Prüfbilder liegen unter `Build/visual-pass-20261205/`.
+
+## GitHub Actions
+
+GitHub-Abgleich am 4. Dezember um 22:34 Uhr für `chaotiKKK/Wiesbaden-Survivors-2`. Actions sind aktiviert. Die API meldete 0 Workflows, 0 Läufe und 0 registrierte Runner. `master` und der aufgelöste Tag `v0.2.0` zeigen auf `60f0e43`. `.github/workflows/windows-release.yml` liegt im lokalen Checkout, auf Remote-`master` fehlt sie. Der lokale Branch hat 11 zusätzliche Commits und Änderungen im Arbeitsbaum. Beleg `Build/weapon-effect-performance-verified/github-actions.json`.
+
+Für den ersten Lauf fehlen drei Dinge.
+
+1. Die freigegebene Workflow-Revision auf GitHub.
+2. Ein erreichbarer, registrierter Windows-x64-Runner mit den Labels `self-hosted`, `windows`, `x64`, `unreal-5.8`. Runner mindestens `2.327.1` für die eingesetzten Node-24-Actions. Im Runner-Dienstkonto prüfen: UE 5.8, MSVC und Windows SDK, Python ≥3.9 im PATH, Schreibrechte im Workspace, ausreichend Build- und Cache-Platz sowie Zugriff auf GitHub. `UE_ROOT` ist bei `C:/Program Files/Epic Games/UE_5.8` optional. Das Repository ist öffentlich. Für den Runner einen isolierten, dedizierten Rechner einplanen. [GitHub zur Härtung von Self-hosted Runnern](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
+3. Ein neuer freigegebener `v*`-Tag auf einer Revision mit dem Workflow. `v0.2.0` ist bereits veröffentlicht und bleibt auf `60f0e43`. Der Workflow ist ausschließlich taggetriggert. Ein erfolgreicher Lauf publiziert mit `draft: false` und `prerelease: false` einen regulären öffentlichen Release, auch mit Versionssuffix. Für einen Probe-Build ohne Veröffentlichung ist ein separater Build-only-Workflow oder ein Veröffentlichungsschalter nötig.
+
+Auf diesem Rechner sind UE 5.8.3, Python 3.14.7, Visual Studio 17.14 und Windows SDK 10.0.26100.0 installiert. Es lief kein Runner-Dienst. Die Werte gelten für die lokale Sitzung. Ausführung und Pfade im tatsächlichen Runner-Dienstkonto bleiben zu prüfen.
+
+## Plattenplatz
+
+Vor der TankFieldArmorPreview waren auf C: rund 2,45 GB frei. In den drei lokalen Prüfarchiven ParkPromenade, ParkCover und RangedEnemyArt teilen sich jetzt 79 bytegleiche Archivdateien ihre Daten per NTFS-Hardlink. Das gab rund 1,06 GiB frei. Alle 90 Archivdateien stimmten danach weiter mit den Staging-Prüfsummen überein. Alle 63 Dateien in den geprüften Entpackungen behielten ihre Datei-IDs. Beleg `Build/tank-field-armor/verified/archive-dedup.jsonl`.
+
+Nach der TankFieldArmorPreview waren auf C: noch rund 1,91 GB frei. Für die TankSteeringPreview gaben bytegleiche Hardlinks im TankFieldArmor-Archiv 341.712.896 Byte frei. NTFS-Komprimierung von sieben älteren Archiv-PDBs gab weitere 726.904.832 Byte frei. Pfade, Datei-IDs und SHA-256 blieben gültig. Die Protokolle mit Rückweg stehen in `Build/tank-heading/verified/archive-dedup.jsonl` und `archive-pdb-ntfs.jsonl`. Vor dem nächsten Cook den verfügbaren Cache-Platz erneut prüfen.
+
+Die RangedEnemyArtPreview nutzte für den Cook einen separaten Zen-Cache auf C: unter `work/EnemyArtZen`. Der reguläre Cache lag auf E: mit 0,3 GiB freiem Speicher. Der Wrapper setzte `UE-ZenDataPath` für den Cook.
+
+Für den Cook der RangedWarningsPreview wurden byteidentische Binärdateien und Cook-Container älterer Vorschauen verknüpft. Die Prüfsummen und betroffenen Pfade stehen in `Build/ranged-warnings/archive-space.json`.
+
+Vor dem Cook der BossArtPreview meldete der Cache-Plan rund 1,2 GiB auf E: und 4,1 GiB auf F:. Der Build nutzt `F:/WS2-build-8bca0768/zen` über `UE-ZenDataPath`. Das geprüfte Archiv der BossArtPreview liegt im Chat-Ausgabeordner. Die lokale Prüfausgabe liegt zusätzlich unter `F:/WS2-BossArt-Preview-8bca0768`. Drei frühere BossEngagement-Zwischenarchive wurden mit Prüfsummen nach `E:/WS2-BossEngagement-Scratch-8bca0768` verschoben. Beim Archivieren der BossArtPreview meldete Unreal Platzmangel. Vor dem Verpacken stimmten alle 30 Windows-Dateien des Archivs und des Stagings bytegenau per SHA-256 überein. Belege `Build/city-boss-art/staged-archive-comparison.json` und `package-verify.log`. Vor einem neuen Cook `python Tools/ue_cache_plan.py --zen-cache-dir F:/WS2-build-8bca0768/zen` wiederholen.
+
+Der BossSoundPreview-Cook nutzte den vorhandenen Zen-Cache auf F:. Nach einer Verbindungswiederholung hat IoStore alle Container erstellt. Staging, Archiv und Laufzeit-ZIP wurden per SHA-256 abgeglichen. Die lokalen Archivkopien, die sich identische Dateidaten teilen, stehen mit Pfaden und Prüfsummen in `work/ws2_boss_sound_archive_dedup.json`.
+
+Für den Nahkampf-Teststand wurden 40 bytegleiche Datei-Kopien der lokalen TankSteering-Artefakte per NTFS-Hardlink zusammengeführt. Der SHA-256-Abgleich von Archiv und Laufzeit bestand. Das machte auf C: 349.175.808 Byte frei. Die Laufzeitprobe kam mit dem bereits geprüften Cook aus. Beleg `Build/melee-outline/archive-dedup.jsonl`.
+
+Für den frischen Cook wurden auf F: durch NTFS-Komprimierung dreier archivierter Debug-Dateien und 120 bytegleiche Hardlinks zu geprüften gleichversionierten Archivdaten 341.659.648 Byte freigegeben. Der Cook verwendete den projektbezogenen Zen-Cache auf F: mit vorab gemessenen 2,28 GiB freiem Platz und archivierte getrennt auf D:. Die Protokolle stehen in `Build/combat-readability-release/ws2_archive_pdb_ntfs_F_20261204.jsonl` und `ws2_archive_static_dedup_F_20261204.jsonl`.
+
+Für die getrennte Trefferanzeige sparte die NTFS-Komprimierung einer älteren TankSteering-Archiv-PDB 103.858.176 Byte auf C:. Pfad, Datei-ID und SHA-256 blieben gültig. Von 572 Dateien des inaktiven Projekt-Zen-Caches liegt eine nach Pfad, Größe und SHA-256 geprüfte Kopie auf F:. C: enthält weiterhin die Quelle. Belege `Build/hit-spacing/ws2_tank_steering_archive_pdb_ntfs_20261204.jsonl` und `Build/hit-spacing/ws2_cold_project_zen_cache_offload_20261204.jsonl`.
+
+Vier ältere, inaktive Shipping-EXEs in den Build-Archiven wurden auf C: verlustfrei NTFS-komprimiert. Das sparte 237.412.352 Byte belegten Speicher. Pfad, Datei-ID, logische Größe, Linkanzahl und SHA-256 blieben gültig. Beleg `Build/weapon-motion-verified/archive-exes-ntfs.jsonl`.
+
+Acht bytegleiche Kopien in älteren C:-Build-Archiven teilen sich jetzt per NTFS-Hardlink ihre Dateidaten. Das gab 270.286.848 Byte frei. Der erneute SHA-256-Abgleich von 120 Dateien aus vier Archiven und allen betroffenen Staging-Prüfsummen bestand. Der Rückweg steht in `Build/weapon-effect-performance-verified/archive-hardlinks.jsonl`.
+
+Die frühere Shipping-EXE und PDB in `Dist/Package-0.2.0` teilen sich jetzt ihre bytegleichen Daten mit `Dist/Acceptance-AudioFinal`. Das gab 230.629.376 Byte frei. Alle vier Pfade wurden erneut gegen das ursprüngliche 0.2.0-ZIP verifiziert. Die Datei-IDs der Abnahmekopien sind im Rückwegprotokoll dokumentiert. Die frisch gebauten Binär- und Debugdateien wurden zusätzlich verlustfrei NTFS-komprimiert und erneut per SHA-256 abgeglichen. Der erste Laufzeit-Kopiervorgang brach bei vollem Laufwerk ab. Der bereits geschriebene Präfix wurde gegen die neue Shipping-EXE geprüft, die Kopie bytegenau fortgesetzt und das komplette Laufzeitmanifest verifiziert. Belege `Build/weapon-projectile-signatures-verified/archive-hardlinks.jsonl`, `build-compression.json`, `debug-compression.json` und `runtime-files.json`.
+
+## Spielgefühl und Art
+
+### Grundwaffen, Projektile und Effekte
+
+- Die 16 Figuren starten mit insgesamt 14 verschiedenen Waffen. Die beiden Blender-Dateien `Art/Source/starter_hardware.blend` und `Art/Source/starter_tools.blend` enthalten die 14 Originalmodelle. Die Generatoren `Art/scripts/build_starter_hardware.py` und `Art/scripts/build_starter_tools.py` erzeugen die FBX-Dateien unter `Art/Export/Weapons/Starter` und die 256 × 256 großen transparenten Sprites unter `Art/Textures/Weapons/Starter`. Weitere Katalogwaffen greifen auf ein Modell ihrer Familie zurück. Eigene HUD-Sprites sind für die 14 Startwaffen verfügbar.
+- `Tools/import_starter_weapons.py` bindet ein gemeinsames Vertexfarbenmaterial unter `/Game/Art/Weapons` und speichert 14 Meshes und 14 Texturen. Der getrennte Commandlet-Prüflauf lädt die Pakete erneut, prüft Modellmaße, LOD0, Materialslot und Texturwerte und liest den LOD0-Farbpuffer über den Unreal-FBX-Exporter. Die Meshes haben je 256 bis 644 Dreiecke und 6 bis 11 Farbtöne im importierten Puffer.
+- `Art/scripts/build_weapon_fx_atlas.py` und `Tools/import_weapon_fx.py` erzeugen und importieren 16 Spritezellen. Vier Frames je Mündungsblitz, Trefferfunken, Spritzer und Druckwelle. Wurf- und Schusskörper werden entlang der tatsächlichen Flugrichtung gezeichnet. Nahkampfbögen, Railstrahl, Tesla-Verbindungen und Flächenringe werden aus den Angriffspositionen erzeugt. Normale und kritische Treffer ergänzen die Marker um kurze Funken oder Spritzer. Die serverseitige Menge gleichzeitiger Effekte ist begrenzt.
+- Die Waffenbewegung nutzt die Angriffsrichtung und -zeit. Schnelle und schwere Schusswaffen haben verschiedene Rückläufe. Schall und Tesla schwingen kürzer nach. Hammer, Schraubenschlüssel und Nunchaku ziehen in einem Nahkampfbogen. Host und Clients verwenden dieselben serverseitigen Waffen- und Projektilzustände.
+- Der Datenimport rechnet Nahkampfbögen aus Bogenmaß in Grad um. Für Waffen mit `extras.cone` verwendet die Schussverteilung die Hälfte des vollen Kegels als Auslenkung nach links und rechts. `-ws2weaponvisualtrace` protokolliert Modelle, Projektilgeometrie und gezeichnete Animationsframes. `-ws2weaponfxshot=<absoluter Pfadstamm>` erfasst den ersten eingerahmten Effekt pro Typ.
+- Die Shipping-Matrix löste 160 von 160 Stufen aus sieben Angriffstypen aus. Die 28 Nahkampfstufen lagen gerundet bei 26 bis 160 Grad. Die 16 Kegelstufen verwendeten Halbbögen von 0,15 bis 1,57 rad. Das Aurasignal wurde ebenfalls gezeichnet. Im Einzeltest der 14 Startwaffen wurden sieben Projektilsilhouetten und bei jedem geprüften primären und Treffer-Effekt alle vier Frames protokolliert.
+- Der dichtere Gefechtstest lief bei 1280 × 720 offscreen, mit Prüfunverwundbarkeit und bis zu 300 Gegnern. Normaler Treffer, Block und Krit erschienen bei 298, 295 und 291 aktiven Gegnern. Die Aufnahmen und Traces liegen in `Build/armory/`. Die Performanceproben dort sind Messwerte für diese Konfiguration. Der niedrigste gemeldete Momentanwert lag bei 9,24 FPS. Ein separater Framezeit-Grenzwert wurde für diesen Lauf nicht angesetzt.
+- Das Runtime-ZIP enthält 24 Dateien und hat 219.782.327 Byte. SHA-256 `563e30c336ac6fdd542ab2d55b6f6cea9028397d789e12f892fcf0d3f0f5ecc1`. Staging-Manifest, die drei ZIP-Manifeste und die Prüfsumme des ausgegebenen Runtime-ZIPs wurden verifiziert. Die Waffenarbeit lief mit Blender und Unreal ohne weitere Meshy-Ausgaben.
+- Das Cook-Manifest der RangedEnemyArtPreview bestätigt alle 14 Paare aus Startmodell und HUD-Sprite, den Effektatlas, die beiden neuen Gegner mit ihren Animationsatlanten und den Wegweiser am Warmen Damm mit seinen drei Texturen. Beleg `Build/ranged-enemy-art/verified/cook-assets.json`.
+- In der entpackten RangedEnemyArtPreview liefen alle 14 Startwaffen einzeln mit ihrer regulären Startfigur am Warmen Damm. Unreal protokollierte alle 14 gehaltenen Modelle, sieben Projektilformen und die vier Frames jedes geprüften Angriffs- und Treffereffekts. Bildproben belegen Mündungsfeuer und Einschlag, Nahkampfbogen, Tesla-Verbindung und Railstrahl. Beleg `Build/ranged-enemy-art/verified/armory/report.json`.
+
+- In der entpackten TankSteeringPreview bestanden 14 von 14 Startwaffen mit ihren regulären Startfiguren. Die Laufzeitprüfung bestätigt die gehaltenen Modellpakete, sieben Projektilformen und die vier Frames aller geprüften Angriffs- und Treffereffekte. Beleg `Build/tank-heading/verified/armory/report.json`.
+
+### Flugspuren von Dienstpistole, MP und Kettenkanone
+
+- Die Dienstpistole zeichnet einen schmalen gelben Kern mit feinem Schweif. Die MP zeichnet zwei blau-graue Teile mit 7,5 cm Lücke in der lokalen Geometrie. Bei der Kettenkanone überlappen der breitere bernsteinfarbene Kern und der längere Schweif um 2 cm. Alle drei Varianten verwenden pro Projektil zwei Mesh-Instanzen. Der Host überträgt die Flugform im vorhandenen Projektil-Snapshot. Flugbahn, Treffer und Deckung verwenden die bisherigen Simulationsdaten der Waffenfamilie.
+- Der Vergleich aus derselben Shipping-EXE erfasste die reguläre erste Welle mit Manni, Blindgänger und Nova am Warmen Damm bei 1280 × 720 offscreen. Die Flugstrecken der neuen Aufnahmen lagen bei 98, 102 und 106,67 cm. Im Kontrolllauf `-ws2legacyprojectilelooks` zeichneten alle drei gelbe Dart-Spuren. Das Vergleichsblatt zeigt die nativen Ausschnitte bei identischer Vergrößerung. Im aktuellen MP-Bild trennen vier leere Pixelzeilen die beiden blauen Komponenten. Bei der Kettenkanone verbindet eine durchgehende warme Spur die beiden protokollierten Teile. Belege `Build/weapon-projectile-signatures-verified/native/projectile-shape-report.json`, `native/projectile-gap-connectivity.json`, `legacy/projectile-shape-report.json` und `projectile-before-after.png`.
+- In zwei lokalen Koop-Läufen spielte Manni mit der Dienstpistole auf dem Host. Blindgänger mit MP und Nova mit Kettenkanone spielten je einmal als Gast. Beide Prozesse zeichneten je zwei Mesh-Instanzen für die Dienstpistole und die jeweilige neue Flugform. In jedem Lauf stimmten 127 protokollierte Mündungsereignisse beider Ansichten überein. Beide Rollen erreichten Welle 3, Level 5 und Exit 0. Die fünf Unreal-Tests unter `WS2.Combat` bestanden. Belege `Build/weapon-projectile-signatures-verified/coop-projectile-shape-report.json` und `combat-automation.log`.
+- Die wiederholte Shipping-Prüfung bestätigte alle 14 gehaltenen Startwaffenmodelle und neun Projektilformen vor dem ersten Händlerkauf. Die Protokolle enthalten außerdem die gezeichneten Frames für Mündung und Treffer, Nahkampfbogen, Tesla-Verbindung und Railstrahl. Beleg `Build/weapon-projectile-signatures-verified/armory-report.json`.
+- Die Kettenkanone erreichte in der gemischten dichten Welle 301 Gegner. Normal und Krit erschienen bei 300 lebenden Gegnern, der Block bei 298. Die MP zeigte Normal und Krit bei 300 Gegnern im gemischten Lauf mit Peak 303. Bei gleicher MP zeigte der gezielte Schildberzerker-Lauf den Block bei 300 und den normalen Treffer bei 302 lebenden Gegnern. Sein Peak lag bei 322. Die MP-Abnahme verteilt die drei Trefferarten auf zwei getrennte Gefechte. Beide zeigen die blau-graue Flugform im nativen Trace. Die zusätzliche Löschwasser-Kontrolle erreichte Peak 300 und bestätigte Normal, Block und Krit bei 298, 293 und 290 Gegnern. Belege `Build/weapon-projectile-signatures-verified/dense-chaingun/report.json`, `dense-smg-marker-evidence.json` und `dense/report.json`.
+- Die neue lokale Prüffassung startet über `C:/Users/HP/Documents/Codex/2026-11-28/c-users-hp-config-freebuff-desktop/work/ws2_projectile_signatures_20261204/Runtime/Windows/WiesbadenSurvivors2.exe`. Die Shipping-EXE hat SHA-256 `432a14841ff58c7ac9ea90a68620e08926ff1a2c54ee6ad84fec78aa2d02c615`. Alle 24 Nutzdateien sind verifiziert. Das Spiel verwendet die bestehenden Cook-Daten der CombatReadabilityPreview. Beleg `Build/weapon-projectile-signatures-verified/runtime-files.json`.
+
+### Automatische Zielwahl nach Waffenreichweite
+
+- Nahkampfschläge, Auren und Kettenangriffe warten automatisch auf ein Ziel in Trefferreichweite. Nahkampfwaffen und Auren berücksichtigen die Außenkante des Gegnerkörpers. Der erste Teslasprung orientiert sich am Mittelpunkt des Ziels und an der tatsächlichen Sprungdistanz der Waffenstufe. Aurenradius und Sprungdistanz verwenden für Zielsuche und Schaden dieselbe Berechnung.
+- Frühere Shipping-Fassung am Warmen Damm mit vier regulären Startfiguren bis zum ersten Händlerkauf. Der Vorschlaghammer hatte 2 leere Angriffe bei 11 Auslösungen, der Schraubenschlüssel 3 bei 29, das Nunchaku 6 bei 32 und die Tesla-Spule 37 bei 59. Die Prüfung wertet serverseitige automatische Angriffe aus.
+- In der neuen Fassung hatten Vorschlaghammer, Schraubenschlüssel, Nunchaku und Tesla bei 10, 26, 26 und 22 Auslösungen jeweils null leere Angriffe. Geblockte Treffer zählen als Kontakt. Beide Fassungen liefen unter denselben Prüfoptionen, mit regulären Startwaffen, gemessenen Serverangriffen, automatischer Bewegung der Prüffigur und Prüfunverwundbarkeit. Für Auren wurde die gemeinsame Radiusberechnung im Code geprüft. Der Shipping-Lauf prüfte die vier genannten Startwaffen. Belege `Build/weapon-target-reach-verified/baseline-roster/report.json` und `candidate-roster/report.json`.
+- Die separate Welle erreichte 300 Gegner. Normaler Treffer, Block und Krit blieben bei 298, 283 und 276 lebenden Gegnern erkennbar. Die native Solo-Deckungsprobe bestätigte freie Bahnen, blockierte Bahnen und sichtbare Aufpralleffekte. Acht native Aufnahmen von Hammer und Tesla belegen Kontakt, Nachbewegung, Rückführung und Grundhaltung. Der ältere Bewegungsvergleich setzte bei beiden Waffen eine feste Montagehöhe voraus und meldete eine Abweichung. Die aktuelle Handmontage folgt dem animierten Helden. Der separate Bildabgleich prüfte die vier Phasen anhand der gleichzeitig protokollierten Posen und Bildschirmkoordinaten. Belege `Build/weapon-target-reach-verified/dense/report.json`, `cover/cover_report.json` und `attack-motion/reach-motion-captures.json`.
+- In zwei lokalen Koop-Läufen spielte Manni auf dem Host. Als Gast spielten einmal Petra mit Hammer und einmal Sebbo mit Tesla. Vor dem ersten Einkauf registrierte der Host beim Hammer 18 und bei Tesla 36 automatische Angriffe mit jeweils Kontakt. Host und Client zeichneten jeweils alle vier Effektframes des Hammers beziehungsweise der Tesla-Verbindung. Beide Rollen erreichten Welle 3 und Level 6. Belege `Build/weapon-target-reach-verified/coop/report-hammer.json` und `coop/report-tesla.json`.
+- Editor und Shipping wurden im Projekt gebaut. Alle fünf vorhandenen Unreal-Tests unter `WS2.Combat` bestanden. Die neue Prüffassung startet über `C:/Users/HP/Documents/Codex/2026-11-28/c-users-hp-config-freebuff-desktop/work/ws2_weapon_reach_20261204/Runtime/Windows/WiesbadenSurvivors2.exe`. Die Shipping-EXE hat SHA-256 `5344fe25ba43c6168f2e97961ec633db6f1af5ea0cc420a4c52ca7ff1ea88f14`. Die 23 übrigen Laufzeitdateien stammen per geprüftem NTFS-Hardlink aus dem bestehenden Cook der CombatReadabilityPreview. Belege `Build/weapon-target-reach-verified/combat-automation.log` und `runtime-files.json`.
+
+### Austrittspunkte, Nachschwung und Abpraller
+
+- Die Austrittspunkte entsprechen den Maßen der importierten Blender-Modelle in lokalen Zentimetern. Das schließt die Mitte der Zwillingsläufe, die Spulenspitzen und den seitlich versetzten Schalltrichter des Noten-Sturms ein. Der Rückstoß verändert den Austrittspunkt zusammen mit dem gehaltenen Modell. Railstrahl und erster Tesla-Bogen beginnen dort ebenfalls.
+- Die Projektildarstellung startet am Austrittspunkt. Ein nach zurückgelegter Strecke abklingender Versatz führt sie in die simulierte Flugbahn. Nahe Gegner können schon während des Übergangs getroffen werden. Der Server berechnet Treffer auf der simulierten Bahn ab dem Ursprung der Spielfigur. Der LAN-Snapshot trägt die gemeinsame 3D-Darstellungsposition in Zehntelzentimetern. Der Client übernimmt Projektiländerungen unabhängig vom Zustand der Gegnerliste. Beide LAN-Teilnehmer brauchen dieselbe Runtime.
+- Hammer, Schraubenschlüssel und Nunchaku treffen aus der Angriffsrichtung und schwingen unterschiedlich weit und lang nach. Die Körperanimation liest dieselbe serverseitige Angriffszeit wie die gehaltene Waffe. Fernangriffe geben dem Oberkörper einen kurzen Rückstoß über Stand- oder Laufanimation. Ausweichen und Spielunterbrechungen beenden den Nachschwung.
+- Normale und kritische Treffer setzen Funken beziehungsweise Spritzer auf die Einschlagseite. Blocks erhalten zwei kurze zurücklaufende Glanzstreifen zusätzlich zur Schildmarkierung. Die Effekte teilen sich das vorhandene Limit für Treffer pro Frame.
+- `-ws2weaponvisualtrace` protokolliert Austrittspunkt, Projektilstart, frühen Kontakt oder Übergabe an die Flugbahn sowie den Effektursprung. `-ws2weaponposetrace` protokolliert Angriffssequenz, Phase, VAT-Zeile und Erholung.
+- Blender 5.2 öffnete beide Quelldateien erneut und bestätigte 14 Meshes mit je einer Vertexfarbebene und einem Material. Das entpackte Windows-Paket zeichnete alle 14 Modelle. Der erste Leonidas-Einzellauf lieferte eine schwarze Arena unter dem HUD. Die Bildprüfung verwarf ihn. Die Wiederholung mit identischer Binärdatei und identischen Startoptionen bestand. Der Bericht hält beide Traces und ihre SHA-256-Werte fest.
+- Im entpackten Shipping-Paket erreichte der dichte Offscreen-Lauf mit Prüfunverwundbarkeit 300 Gegner. Farb- und Bildprüfung bestätigten den normalen Treffer bei 298 aktiven Gegnern, den Block bei 280 und den kritischen Treffer bei 288. Der neue Abpraller zeichnete jeweils zwei Glanzstreifen in allen vier beobachteten Animationsphasen. Die Dateien `hit_normal.png`, `hit_blocked.png`, `hit_critical.png` und `weapon_deflect.png` liegen in `Build/arsenal-feel/`.
+
+### Waffenbewegung nach Schuss und Kontakt
+
+Alle 14 Startwaffen haben eigene Verläufe für Rücklauf, Seitversatz, Höhe und Drehung sowie die Bewegung des Oberkörpers. Die Pistole kommt nach 130 ms zur Ruhe. Die Kettenkanone pendelt kurz seitlich und ist nach 105 ms wieder in ihrer Ausgangspose. Die Schrotflinte kippt bei 52 ms seitlich aus. Die Railgun bleibt bei 153 ms noch 8 cm entlang der Achse zurück. Beim Vorschlaghammer hebt sich der Griff im Nachschwung, der Schraubenschlüssel schlägt schnell seitlich durch, und das Nunchaku federt in Gegenrichtung zurück. Oberkörper und Waffe verwenden dieselbe Schusszeit. In den letzten 35 Prozent der Pose folgt die Grundrichtung der Startwaffen weich dem neuen Ziel. Während derselben Rückführung bleibt die Drehrichtung beim Wechsel über die rückwärtige Achse kontinuierlich.
+
+Die erste Pose und die lokale Mündung entsprechen der bisherigen Kontaktpose. Der Angriff löst weiter zum bisherigen Zeitpunkt aus. Die Bewegung läuft auf den vorhandenen Modellen und VAT-Zeilen. Die gehaltenen Modelle hängen weiterhin an der Spielfigur. Die anschließende Griffarbeit verwendet die rechte Hand aus der animierten Heldendarstellung. Ihre Quellen und Prüfungen stehen im folgenden Abschnitt.
+
+Editor und Shipping wurden im Projekt gebaut. Der Test `WS2.Combat.WeaponMotion.StarterSignatures` prüft die Kontaktpose, das Ende der Bewegung aller 14 Startwaffen und repräsentative Zwischenposen. In der alten Bewegung erkannte er fünf fehlende Eigenschaften. Die neue Bewegung bestand. Nach der Korrektur des Zielwechsels prüfte ein zusätzlicher Testfall die Rückführung bei einem Live-Zielwechsel von +179° auf −179° und das unveränderte Verhalten der übrigen Katalogwaffen. Der Test bestand im finalen Editor-Build. Beleg `Build/weapon-motion-verified/final/automation.log`. Ein erster Wiederholungslauf endete während der Testerkennung. Die Wiederholung mit separatem Editor-Profil und deaktiviertem Asset-Registry-Cache führte den Test aus und beendete ihn mit Exit 0. Die Negativkontrolle und der erste positive Editor-Lauf liegen in `Build/weapon-motion-verified/automation-legacy.log` und `automation-candidate-retry.log`. Im finalen Shipping-Lauf am Warmen Damm mit 300 Startgegnern waren normaler Treffer, Block und Krit bei 298, 286 und 289 lebenden Gegnern sichtbar. Der erste Lauf wurde verworfen, weil in der Nahaufnahme des ersten weißen Trefferstrichs 85 cyanfarbene Effektpixel und 31 weiße Markerpixel lagen. Der Trace meldete den ersten Block erst fünf Sekunden später. Die Wiederholung bestand mit derselben EXE und denselben Prüfschwellen. Belege `Build/weapon-motion-verified/final/dense-retry-1/report.json` und `dense-rejected/events.trace`.
+
+Der finale Shipping-Einzellauf prüfte 14 von 14 Startwaffen bei 84 vollständig erfassten Angriffssequenzen. In der gegnergestützten Grundkadenz erreichte die Kettenkanone in 64 von 64 protokollierten Abfolgen die Grundhaltung. Im archivierten alten Lauf war die Rückkehr bei 0 von 96 Abfolgen protokolliert. Die Prüfung deckt die normalen Startwerte ab. Gekaufte Angriffsgeschwindigkeit oder Novas temporärer Bonus können die Rückführung früher mit dem nächsten Angriff ablösen. Für vier Waffen sind je vier Spielszenen mit den tatsächlich gemessenen Zeitpunkten gespeichert. Ein zusätzlicher A/B-Lauf mit derselben Shipping-EXE verglich Nunchaku und Kettenkanone in insgesamt sieben Bildpaaren mit identischem Angriffszeitpunkt und Effektursprung. Bei 33,33 ms lag die Nunchaku-Spitze im Bild 15,53 Pixel von der alten Position entfernt. Beleg `Build/weapon-motion-verified/final/shipping-ab/ab-report.json`. Belege zum Einzellauf `Build/weapon-motion-verified/final/shipping/report.json` und `motion-comparison.png`.
+
+`-ws2legacyweaponmotion` schaltet für A/B-Aufnahmen auf den alten Bewegungsverlauf. `-ws2weaponmotiontrace` protokolliert die tatsächlich gesetzten Waffentransforms. Der Schalter `-ws2weaponmotionshots=<absoluter Dateistamm>` erfasst die erste Schuss- oder Schlagsequenz und protokolliert die Bildschirmkoordinaten von Körper, Griff und Mündung beziehungsweise Spitze.
+
+Der lokale Koop-Lauf mit zwei Shipping-Prozessen nutzte Manni mit Pistole auf dem Host und Leonidas mit Löschwasser auf dem Client. Beide Ansichten zeichneten beide Modelle, Projektilformen und die vier Frames der Mündungseffekte. Pro Ansicht wurden fünf vollständige Pistolen- und sechs vollständige Löschwasserbewegungen zugeordnet. Beide Rollen erreichten Welle 3 und endeten mit Exit 0. Die getrennten Laufzeitfenster protokollierten maximal Level 7 auf dem Host und Level 6 auf dem Client. Im ersten Versuch trugen beide Figuren Pistolen. Der Client beendete diesen Versuch vor Welle 3. Belege `Build/weapon-motion-verified/final/coop/report.json` und `coop-rejected/report.json`.
+
+Die lokale Prüffassung startet über `F:/WS2-HitSpacing-8bca0768/Runtime-weapon-motion/Windows/WiesbadenSurvivors2.exe`. Sie nutzt die geprüften Cook-Daten der CombatReadabilityPreview. Alle 24 Nutzdateien sind abgeglichen. Die SHA-256 der neuen Shipping-EXE lautet `46786a4ea262a9785099dc32a87831d14466568661adc968585a17758ce37337`. Der komplette ZIP-Paketstand steht unter Artefakte und Hashes. Für die Waffenbewegung fielen keine weiteren Meshy-Credits an.
+
+### Griffpunkt und Heldenanimation
+
+Unreal exportierte den tatsächlich importierten Heldenatlas mit 3.094 × 44 Pixeln erneut. Alle 136.136 RGBA-Texel entsprechen der Quell-PNG. Der Bake speichert Frame 0 in der unteren Bildzeile. Das bisherige Material las den Atlas von oben. Für die logische Kontaktzeile 38 verwendet die neue Darstellung daher die physische Texturzeile 5. Stand, Lauf und Angriff setzen die Texturzeile aus derselben Pose, aus der auch der Griff berechnet wird.
+
+Die beiden eindeutig identifizierten Punkte der rechten Hand liegen in den VAT-Spalten 0 und 1 des importierten LOD0. Der Waffenursprung sitzt auf ihrem Mittelpunkt. Die vorhandene Materialvariante rechnet den Helden-Versatz aus dem lokalen Raum in die Welt um. Die Körperausrichtung berücksichtigt die importierte Vorwärtsachse. Der sequenzgesteuerte Stoß bewegt die Figurendarstellung mit der Hand. Mündungsfeuer, Railstrahl und Tesla-Effekt starten an der Kontaktpose der Modellmündung. Die Reichweite und die Kollisionsbahn verwenden die bisherigen Simulationsdaten. Die Bindung führt die rechte Hand. Für beidhändige Modelle gibt es noch keine eigene linke Handbindung.
+
+Die Unreal-Tests für den importierten Atlas, die Waffenbewegung, den räumlichen Index und den Kontakt an Deckung bestanden. Im entpackten Spiel lösten alle 14 Startwaffen aus. Der Lauf protokolliert 14 gehaltene Modelle, elf geprüfte Mündungs- und Effektursprünge und sieben Projektilformen. Die reguläre dichte Welle erreichte 300 Gegner. Die Wiederholung zeichnete normalen Treffer, Block und Krit bei 298, 278 und 290 lebenden Gegnern. In 640 protokollierten sichtbaren Einzelbildern des Löschwasserlaufs betrug der gemessene Abstand zwischen dem Handpunkt und dem Griff 0,0000 cm auf der ausgegebenen Messgenauigkeit. Die erste Normal-Trefferaufnahme war überwiegend schwarz und ging nicht in die Bildabnahme ein. Belege `Build/hero-grip-verified/source-vs-unreal-reference.json`, `combat-automation.log`, `arsenal-smoke/report.json`, `dense-retry-1/report.json` und `dense/events.trace`.
+
+Der kontrollierte A/B-Test am Warmen Damm verwendete für Hammer und Dienstpistole je zwei feste Angriffsrichtungen und je zwei Läufe mit 300 Gegnern. Die Vergleiche paarten 16 Aufnahmen mit derselben logischen VAT-Zeile und demselben Angriffsalter. Im Trace lag die feste Halterung beim Hammer bis zu 50,881 Pixel und bei der Pistole bis zu 30,163 Pixel vom Handpunkt entfernt. Die gebundene Variante meldete in allen ausgewerteten Einzelbildern 0,000 Pixel. Bei beiden Pistolenrichtungen stimmten Modellmündung, sichtbarer Mündungseffekt und visueller Projektilstart überein. Simulationsursprung und Schussrichtung stimmten mit der festen Variante überein. Hammerbogen und sein Startzeitpunkt blieben in beiden Varianten gleich. Beleg `Build/hero-grip-verified/grip-ab/grip-ab-report.json`. Die Flags `-ws2legacygripmount`, `-ws2gripheading=0` beziehungsweise `90` und `-ws2griptrace` aktivieren die Vergleichsmessung. `-ws2legacyherovat` wählt den früheren Helden-VAT-Pfad.
+
+Im lokalen Koop mit zwei getrennten Shipping-Prozessen erreichten Host und Client Welle 3, Level 6 und Exit 0. Beide zeigten Pistole und Löschwasser mit gebundenem Griff. Der Host protokollierte 896 und der Client 1.173 sichtbare Griffmesswerte. Der gemessene Höchstabstand betrug auf beiden Seiten 0,0000 cm. Beleg `Build/hero-grip-verified/coop/report.json`. Die Abnahme zwischen zwei physischen PCs steht aus.
+
+Die lokale Prüffassung startet über `C:/Users/HP/Documents/Codex/2026-11-28/c-users-hp-config-freebuff-desktop/work/GripRuntime/Windows/WiesbadenSurvivors2.exe`. Die Shipping-EXE hat SHA-256 `40246b9c7d5552827c3b07409a62e71172a613cf177b5d0c61894cee19aad6e1`. Die geprüften 24 Nutzdateien bauen auf dem vorhandenen Cook der CombatReadabilityPreview auf. Beleg `Build/hero-grip-verified/runtime-files.json`. Für die Griffarbeit sind keine weiteren Meshy-Credits angefallen.
+
+### Einschläge an Deckung
+
+- Für fliegende Spielerprojektile prüft der Server die gesamte Strecke des Simulationsschritts gegen die aktuellen Positionen der Arena-Hindernisse. Die direkten Gegnertreffer werden entlang dieser Strecke in ihrer tatsächlichen Reihenfolge verarbeitet. Ein Projektil mit Durchschlag kann mehrere Gegner vor dem ersten Deckungskontakt treffen.
+- Automatische Projektilwaffen wählen unter den Zielen in Reichweite den nächsten Gegner, dessen Trefferfläche auf einer freien Bahn liegt. Der Einschlag hängt an der tatsächlichen Wandfläche. Ein kurzer bernsteinfarbener Fächer zeigt den Projektilkontakt. Der Löschstrahl erzeugt einen breiteren cyanfarbenen Spritzer. Beide Effekte werden mit der Richtung von der Wand weg über den bestehenden Netzwerkpfad übertragen.
+- `-ws2covertrace` protokolliert serverseitigen Kontaktpunkt und Flächennormale. `-ws2coverproof=1` führt die kontrollierte Spielprüfung aus. `-ws2weaponfxshot=<absoluter Pfadstamm>` erfasst im Prüflauf Aufnahmen der neuen Effekte. Die Unreal-Automation `WS2.Combat.ProjectileCover.SweptContact` prüft unter anderem dünne und bewegliche Sperren, Streifkontakte und den nächsten von mehreren Treffern. Beleg `Build/cover-impact/editor-geometry.log`.
+- Die fünf Fälle im entpackten Spiel nutzen 300 Gegner und eine echte Arenawand. Der schnelle Prüfschuss hat 340,525 cm Weg in einem Simulationsschritt mit einer 114,525 cm dicken Wand in der Bahn. Die freie Schussbahn und der Kontakt vor der Wand entziehen 8 LP. Beim Durchschlag verlieren beide vorderen Gegner je 8 LP, während der Gegner hinter der Wand volle LP behält. Die Koop-Rollen melden für beide Effekte dieselben Weltpositionen, Flächennormalen und Serverzeitstempel. Eine bewegliche Sperre traf beim ersten Versuchsaufbau früher auf die Schussbahn. Die wiederholbare Bildprobe hält die Geometrie für ihre fünf Vergleichsschüsse fest. Belege `Build/cover-impact/solo/report.json` und `coop/report.json`.
+- Die separate dichte Trefferprobe erreichte 300 Gegner. Normal, kritisch und geblockt waren bei 298, 299 und 289 aktiven Gegnern sichtbar. Der beschleunigte lokale Koop-Lauf mit Prüfausrüstung endete nach dem Händler in Welle 19 mit dem Sieg über den Marktturm. Beide Rollen zeichneten den Abschussimpuls. Belege `Build/cover-impact/hit-feedback/report.json` und `sequence/report.json`.
+
+### Klang beim Aufprall auf Deckung
+
+- Spielerprojektile wählen am tatsächlichen Deckungskontakt zwischen trockenem Abpraller und Wasserspritzer. Der trockene Klang hat einen frühen Klick und 116 ms metallischen Ausklang. Der 190 ms lange Wasserspritzer beginnt mit einem breiten Wasserstoß und drei nachlaufenden Tropfen. Pro Klang gibt es drei deterministische Varianten. Der Gefechtsmix priorisiert Gegnertreffer und Warnungen. Kontakte einer Art werden für die Audioübertragung im Abstand von mindestens 90 ms für harte Treffer und 110 ms für Wasser gebündelt. Die visuellen Kontakte werden je Projektil erzeugt.
+- Die Windows-Deckungsprobe bestätigte alle fünf Kollisionsfälle bei 300 Gegnern im Solo- und lokalen Koop-Lauf. Die prozessgebundenen WASAPI-Aufnahmen bestätigten den trockenen Kontakt, den Abpraller nach einem durchdringenden Gegnertreffer und den Wasserspritzer auf Host und Client. Die normierte Übereinstimmung mit den PCM-Vorlagen lag über alle drei Aufnahmen zwischen 0,728 und 0,978. Der Nachweis für den gleichzeitig hörbaren Gegnertreffer filtert nur in der Auswertung tiefe Frequenzen heraus. Die Hörprobe ist unverändert. Zwei Fälle ohne Deckungskontakt und die alte kontrollierte Shipping-Fassung blieben unter der Prüfschwelle. Belege `Build/weapon-cover-audio-verified/retry-solo/cover_audio_report.json`, `current-coop/cover_audio_report.json` und `baseline-solo/cover_audio_report.json`.
+- Das separate 300-Gegner-Gefecht mit Löschwasser am Warmen Damm protokollierte zwölf Deckungskontakte. Acht lösten einen Klang aus, vier kurze Wiederholungen wurden gebündelt. Normaler Treffer, Block und Krit blieben bei 298, 278 und 290 Gegnern sichtbar. Alle fünf vorhandenen Unreal-Kampftests bestanden. Belege `Build/weapon-cover-audio-verified/dense/report.json`, `dense/events.trace` und `combat-automation.log`.
+- Die geprüfte Windows-EXE im festen Spielordner hat SHA-256 `39f832975ff8d55deff42c2e11556fa6858334f01264abf82565e312e9b23142`. Die 24 abgeglichenen Nutzdateien verwenden den bestehenden Cook der CombatReadabilityPreview. Beleg `Build/weapon-cover-audio-verified/runtime-files.json`.
+
+### Waffenklang der Startausrüstung
+
+- 14 eigene prozedurale Klangprofile mit je drei deterministischen PCM16-Varianten bei 22.050 Hz. Die Takes dauern 68 bis 237 ms. Kurzes mechanisches Feedback begleitet die Pistole und MP. Die Schrotflinte hat einen breiteren Impuls, Tesla kurze Entladungen, der Löschwasserstrahl Ventil und Strömung, und der Vorschlaghammer einen tiefen Anschlag. Katalogwaffen ohne eigenes Profil verwenden den Klang ihrer Waffenfamilie. Die Klänge wurden lokal erzeugt.
+- Der Server sendet den gewählten Klang aus dem regulären Angriff. Auf der Autorität wird die PCM-Auswahl bei der Ausrüstung vorbereitet, auf dem Client beim Wechsel der sichtbaren Waffen-ID. Pro Figur teilen sich Schüsse über ihre Waffen hinweg 50 ms Mindestabstand. Die Gefechtsgruppe behält höchstens sechs Stimmen und wird für Warnsignale um 9 dB abgesenkt.
+- Im entpackten Paket lieferte `-ws2weaponaudioproof=3 -ws2quit=33 -ws2audiomixtrace=1` nacheinander alle 42 tatsächlichen Waffenangriffe. Jede aufgezeichnete Wellenform stimmt mit ihrer zugeordneten Quellvariante überein. Die normierte Korrelation lag zwischen 0,923 und 1,000. Der Kontrolllauf mit `-ws2audiomix=legacy` spielte bei allen 14 Waffen den bisherigen gemeinsamen Schussklang.
+- Die Gefechtsprobe erreichte 300 Gegner. Die Trefferformen erschienen bei 298 aktiven Gegnern für normale Treffer, 294 für Blocks und 291 für Krits. Alle acht Bosswarnungen waren mit beiden Pulsen im Mitschnitt zu sehen und lösten je eine Absenkung um 9 dB aus. Die Aufnahme erreichte −17,74 dBFS Spitze ohne Clipping oder gemeldete Aufzeichnungslücken. Der Loopback-Koop bestätigte Pistole und Löschwasserstrahl in beiden prozessgebundenen Mitschnitten bis Welle 3. Die Prüfung bindet beide Klänge an die Startfiguren, weil der Host im späteren Shop selbst einen zusätzlichen Löschwasserstrahl kaufen kann. Ein frischer Wiederholungslauf bestätigte die Zuordnung und Welle 3 auf beiden Seiten erneut.
+- Das Runtime-ZIP enthält 24 Dateien und hat 219.789.235 Byte. SHA-256 `b0fbbb8e0c82f92d4b55f528e4ba250dbecd8d2eed12ca069efde8fd6174ba26`. Staging-Manifest, die drei ZIP-Manifeste und die Prüfsumme der Runtime wurden geprüft. Die Hörprobe kombiniert je eine verifizierte Ausgabe aus dem Windows-Mitschnitt und hebt den Gesamtpegel einheitlich an.
+
+### Adaptiver Score am Warmen Damm
+
+- Ein eigenes 30-Sekunden-Stück bei 128 BPM liegt als vier synchrone Spuren in `Content/Data/Music/`. `Art/scripts/build_warmerdamm_music.py` reproduziert die PCM-Quellen. Der prozedurale Unreal-Stream hält alle Spuren auf einem gemeinsamen Abspielcursor.
+- Gegnerdichte und Bossstatus blenden Stimmen auf dem nächsten Beat ein. Shop und Solo-Pause nehmen den Puls mit kurzen Blenden zurück. Bosswarnungen können die Musik um 7,5 dB absenken. Gefechtsklänge und UI haben eigene Signalwege.
+- `MUSIK AN/AUS` ist im Hauptmenü und in der Solo-Pause verfügbar. Die Einstellung wird lokal gespeichert. `-ws2music=0` schaltet die Musik für einen Prüflauf ab. Die isolierte Waffen-Audio-Matrix bleibt ebenfalls ohne Musik, damit die Varianten vergleichbar bleiben.
+- Die prozessgebundene WASAPI-Prüfung der StarterArsenalPreview bestätigte alle sechs Arrangements und das Weiterlaufen über den Loop-Übergang. Die kleinste Korrelation mit den erwarteten Spuren lag bei 0,9964. In der dichten Welle lösten acht Bosswarnungen die Musikabsenkung aus. Über sieben auswertbare Zyklen maß der Mitschnitt rund −7,63 dB. Der Standardlauf bestätigte 21/21 Spawns in Welle 1 und den hörbaren Shop-Wechsel. Bei ausgeschalteter Musik erkannte der Mitschnitt 13 getrennte Löschwasser-Angriffe. Die echte Solo-Pause hielt den Pausenmix über 1,5 s. Belege `Build/arsenal-feel/starter-arsenal-music-fixture-dense.json` und `starter-arsenal-music-normal.json`.
+
+### Framezeiten beim Gefechtsstart
+
+- Im selben entpackten Armory-Paket erreichte der 720p-Offscreen-Lauf mit 300 Gegnern ohne Bildaufnahmen und Detailtrace ein Maximum von rund 8,0 ms nach dem vom damaligen Spiel gemeldeten Warmlauf. Mit drei Treffermarkern, Waffeneffekt-Aufnahmen und Detailtrace waren es 101,2 ms. Ein früherer Einzeltrace weist 107,49 ms zwischen zwei aufeinanderfolgenden Frame-Ereignissen aus, mit der Block-Aufnahme dazwischen. Das sichtbare Trefferfeedback blieb in den Bildläufen vollständig. Beleg `Build/frame-times/shipping-capture-ab.json`.
+- Ohne Screenshots fiel im Editor ein separater Frame mit 159,05 ms beim ersten regulären Wasserschuss auf. Der erstmals ausgeführte Aufbau der Effektkomponenten beanspruchte in diesem Frame 150,24 ms. Die gemeinsamen Waffenmaterialien und die drei Grundformen werden jetzt beim Arenaaufbau aufgelöst und als Unreal-Objektreferenzen gehalten. Individuelle Komponenten entstehen weiter erst beim Gebrauch. Im wiederholten Editorlauf lag der Effektaufbau maximal bei 0,253 ms und der gesamte zugehörige Frame bei 2,43 ms. Der Versuch mit 300 Gegnern lag beim Effektaufbau bei maximal 0,417 ms. Der Ladeabschnitt vor dem ersten Spieltick ist außerhalb dieser Zeitmessung. Belege `Build/frame-times/editor-before.json`, `editor-preloaded.json` und deren CSV-Dateien.
+- Die Startzeit wird als `double` gespeichert. Die vorherige Konvertierung der absoluten Plattformzeit zu `float` verschob den Zeitnullpunkt um bis zu rund eine Sekunde. Die direkten Scope- und Frameintervall-Differenzen der früheren Messungen wurden bereits in doppelter Genauigkeit erfasst.
+- Für kurze Solo- oder Host-Proben schreiben `-ws2frameproof -ws2quit=19` beim automatischen Beenden `Saved/WS2/frame_proof.csv`. Die CSV enthält Wandzeit pro Tick, aktive Gegner, bekannte Screenshot-Anforderungen und CPU-Zeiten für Navigation, Kollisionsauflösung, Projektilsimulation, Gegnerrendering, Komponentenaufbau und Trace-Schreibvorgänge. Verschachtelte Zeiten sind in den übergeordneten Spalten enthalten. Für reine Zeitmessungen `-ws2shot=-1` setzen und die separaten Screenshot- und Detailtrace-Optionen weglassen. Die kurze Messung erfasst den Einstieg der ersten Welle.
+
+- `0.2.0-CombatFramePreview` wurde gebaut, gepackt und entpackt geprüft. Der Effektaufbau beanspruchte in der Shipping-Messung höchstens 0,216 ms in Welle 1 und 0,133 ms im dichten Lauf. Nach zwei Sekunden lag das 99. Perzentil der Wandzeit pro Frame bei 2,70 bzw. 3,44 ms. Ein einzelner W1-Start enthielt 933,67 ms vor dem ersten Gegner und ein späteres Intervall von 126,08 ms. Die gemessenen Waffen-, Gegner- und Trace-Abschnitte wiesen in beiden Intervallen zusammen nur Bruchteile einer Millisekunde aus. Separater Spieleffekt-Bildlauf, vollständige Welle 1 und Loopback-Koop bestanden. Die Wiederholung im selben Shipping-Paket erreichte 80,29 ms während der ersten beiden Sekunden und 7,90 ms danach. Der 934-ms-Ausreißer trat dabei nicht erneut auf. Die 720p-Offscreen-Werte beziehen sich auf diesen Rechner. Beleg `Build/frame-times/shipping-w1-repeat.json`.
+- Das frühere Runtime-ZIP der CombatFramePreview enthält 24 Dateien und hat 219.785.812 Byte. SHA-256 `a2b2c1966ccb8706b26f3164acac24ab5940883b77eea8742dc3f09854afcdea`. Das Staging-Manifest, die drei ZIP-Manifeste und die Prüfsumme des ausgegebenen Runtime-ZIPs wurden verifiziert.
+
+### Framezeiten in der dichten Gegnerwelle
+
+- Das räumliche Gitter verwendet Zellpuffer bei jedem Neuaufbau erneut. Die Trennung und die abschließende Überlappungsmessung teilen sich ihren Abfragepuffer. Der neue Unreal-Test prüft die Reihenfolge über negative Zellkoordinaten, mehr als acht Gegner in einer Zelle und einen Reset mit erneut belegter Zelle. Er und die Deckungskollision `SweptContact` bestanden. Beleg `Build/combat-frame-pacing/pool-automation.log`.
+- Je zwei abwechselnde Läufe pro Fassung nutzten Leonidas am Warmen Damm bei 1280 × 720 offscreen, mit bis zu 300 Gegnern, Prüfunverwundbarkeit, ohne Ton und ohne Bildaufnahmen. Für Frames ab Sekunde 2 mit 280 bis 295 aktiven Gegnern sank der Median der auf dem Game Thread gemessenen Gegnertrennung von 0,604 auf 0,594 ms. Der Median der gesamten Framezeit lag bei 1,671 und 1,696 ms, das 99. Perzentil bei 2,269 und 2,377 ms. Ein Gewinn bei der gesamten Framezeit ist damit offen. Beleg `Build/combat-frame-pacing/interleaved-pool/report.json`.
+- Eine Variante mit Inline-Speicher pro Zelle wurde verworfen. Ein Lauf hatte eine Startspitze von rund 771 ms, der zweite lag beim Trennen in der Nähe der Kontrollläufe. Beleg `Build/combat-frame-pacing/interleaved/report.json`.
+- Die separate Bildprobe erreichte 300 Gegner. Normaler Treffer, Block und Krit erschienen bei 298, 291 und 289 aktiven Gegnern. Im lokalen Loopback-Koop bestätigten Host und Gast 421 unterschiedliche übereinstimmende Panzer-Snapshots. Belege `Build/combat-frame-pacing/pool-dense/report.json`, `pool-coop/coop-tank-heading.json` und `pool-coop-report.json`.
+- Editor und Shipping wurden im selben Checkout gebaut. Die Laufzeitprobe verwendet die neue Shipping-EXE mit SHA-256 `e7ee063c9c787e56722ada0f989882fc6c496bc891954d1fff5158c165e45445` und die bereits geprüften Daten der TankSteeringPreview. Die SHA-256-Liste bestätigt identische Bytes für alle 20 übrigen Dateien im Windows-Verzeichnis. Für einen frischen Cook fehlte der freie Cache-Platz. Beleg `Build/combat-frame-pacing/runtime-pool.json`.
+
+### CPU-Zeit für Waffeneffekte bei 300 Gegnern
+
+- Funken, Wasserspritzer und kurze Mündungsblitze verwenden pro Bild dieselbe Kameraprojektion für die Schutzflächen und Sprite-Eckpunkte. Die inverse Matrix entsteht bei Bedarf einmal je Bild. Der Renderer projiziert die Schutzflächen nur bei aktiven Einschlägen oder Mündungseffekten.
+- Der A/B-Vergleich umfasste vier abwechselnde Läufe mit beiden Projektionspfaden in derselben Shipping-EXE. Alle erreichten 300 Gegner in der Spitze. Die vergleichbaren Stichproben lagen ab Sekunde 2 bei 280 bis 295 aktiven Gegnern. Am Warmen Damm lief Leonidas bei 1280 × 720 im Offscreen-Modus auf einem Ryzen AI 7 350 mit Radeon 860M, mit Prüfunverwundbarkeit, ohne Ton und ohne Bildaufnahmen. Die alte Projektion maß 0,3177 und 0,1631 ms im 95. Perzentil der CPU-Zeit für Waffeneffekte. Die neue maß 0,0226 und 0,0217 ms. Im zweiten Paar lag das 95. Perzentil der gesamten Framezeit bei 2,00 und 2,01 ms. Der erste alte Lauf hatte zusätzlich ein 41-ms-Intervall. Belege `Build/weapon-effect-performance-verified/initial-projection-ab-report.json` und `frame-times/`.
+- Die Bildprobe meldete in beiden Szenen identische Positionen der Effekt-Sprites, Schutzflächen und Trefferzeichen. Im frühen Bild sind alle 18.984 Pixel im Wirkungsbereich einschließlich Rand gleich. Im dichten Bild sind fünf von sechs Sprite-Rechtecken pixelgleich. Im sechsten variierten 17 dunkle Pixel um bis zu zwei RGB-Kanalstufen. Alle drei Trefferzeichen und die Nahkampfwarnung waren pixelgleich. Der strenge Vollbildvergleich schlug in beiden Szenen fehl. Ein Kontrollpaar mit identischem Projektionspfad zeigte ebenfalls Unterschiede auf 2.050 und 3.387 Pixeln, vor allem im HUD und in der Arena. Belege `Build/weapon-effect-performance-verified/visual-pixel-localization.json`, `visual-aa-report.json` und `visual-without-taa-report.json`.
+- Die separate Gefechtsprobe erreichte ebenfalls 300 Gegner. Normaler Treffer, Block und Krit waren bei 298, 288 und 289 aktiven Gegnern erkennbar. Im lokalen Loopback-Koop erreichten Host und Client Welle 3, Level 6 und Exit 0. Beide zeigten die Mündung von Dienstpistole und Löschwasserstrahl sowie Wasser-Einschläge und protokollierten Verschiebungen und kompakte Effekte. Belege `Build/weapon-effect-performance-verified/dense/report.json` und `coop/report.json`.
+- Editor und Shipping wurden im Projekt gebaut. Alle fünf Unreal-Tests unter `WS2.Combat` bestanden. Die neue lokale Prüffassung startet über `E:/WS2-Performance-8bca0768/Runtime/Windows/WiesbadenSurvivors2.exe`. Die Shipping-EXE hat SHA-256 `96d301c688ec0c7c9877de79588b445a8d0ffeb029bbe3faf767504fb71d05cf`. Alle 24 Nutzdateien sind mit dem Manifest abgeglichen. Die EXE wurde auf E: verlustfrei NTFS-komprimiert, der logische Hash blieb gleich. Der Cook stammt aus der CombatReadabilityPreview. Belege `Build/weapon-effect-performance-verified/combat-automation.log`, `runtime-files.json` und `runtime-compression.json`. Es sind keine weiteren Meshy-Credits angefallen.
+
+### Wegweiser am Warmen Damm
+
+Der Wegweiser steht am Promenadenrand bei Weltkoordinaten `(-139,29; -615; 0) cm`. Er ersetzt dort eine Leuchte und hat keine Kollision. Die übrigen Arena-Objekte verwenden das Arena-Farbmaterial. Fehlt das Mesh, lädt der Aufstellcode die ursprüngliche Leuchte als Rückfall.
+
+- Quelle `Art/Export/Arena/Warmerdamm/SM_Warmerdamm_Wayfinder.glb`. Nach der Aufbereitung in Blender 5.2.1 hat das Mesh 2.508 Dreiecke, einen mittigen Bodenpivot und drei eingebettete PBR-Texturen. Unreal misst `100 × 48,583 × 89,902 cm`. Der Asset-Pfad lautet `/Game/Art/Arena/Warmerdamm/SM_Warmerdamm_Wayfinder`.
+- Meshy-Aufgaben `01a22250-d959-7776-835a-45ab52bf86a9` (`gpt-image-2`, 9 Credits) und `01a22251-d01d-765e-ab10-86a9383a809d` (`meshy-t2.5` mit `meshy-7`, 2K-PBR, 15 Credits). Verbrauch 24 von 2.000, verfügbar im Projektkontingent 1.976. Die Referenz wurde für das Projekt erzeugt.
+- Gezielter Import mit einer Quelle, 0 Fehlern und 0 Warnungen. Ein separater Unreal-Prozess hat Mesh, Bodenpivot, Material und drei referenzierte Texturen erneut geladen. Belege `Build/wayfinder_import_report.json` und `Build/wayfinder_asset_verified.json`.
+
+### Trefferfeedback unter Last
+
+Zwei frische D3D12-Solo-Läufe mit Leonidas am Warmen Damm. Der Proof-Modus startete Welle 1 mit 300 lebenden Gegnern, darunter 28 Gegnertypen, und aktivierte Unverwundbarkeit. Beide Läufe meldeten `Wayfinder=1` und beendeten sich regulär nach 24 s.
+
+| Lauf | Beobachtung |
+| --- | --- |
+| GPU-Aufnahme zur Welle, `Build/wayfinder_dense_wave.log` | Der Wegweiser und sein Kartenmotiv sind am linken Promenadenrand sichtbar. Der Frame bei 14 s zeigt 284 Gegner und Teile der Spielerfigur unter gegnerischen Meshes. Die Offscreen-Aufnahme ist 1280 × 720. |
+| Lauf ohne Screenshot, `Build/wayfinder_dense_wave_audio.log` und `Build/wayfinder_dense_wave_audio_trace.log` | Bei 18 s 256 lebende Gegner und 177 registrierte Treffer. Im gesamten Lauf 21 Hitstop-Aktivierungen von 20 ms und 72 Auslösungen des Trefferklangs an ein aktives, nicht stummes Audiogerät. Bei 23 s in Welle 2 insgesamt 210 Treffer. |
+
+Trefferklang und kritischer Hitstop sind technisch ausgelöst worden. In der dichten Gruppe bleibt die visuelle Reaktion schwer zu lesen. Im Ausgangsstand verwendete der Code denselben Skalierungsimpuls bei abgewehrten, normalen und kritischen Treffern. Die Zähler des Proof-Modus unterscheiden Block und HP-Schaden nicht. Dieser Ausgangsbefund führte zur Spielermarkierung und den getrennten Trefferformen im folgenden Abschnitt.
+
+Reproduktion aus dem Projektordner mit dem aktuellen Editor-Build. Logs und Traces vor jeder Wiederholung unter neuen Namen ablegen.
+
+```powershell
+$ue = 'C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe'
+$project = (Resolve-Path 'WiesbadenSurvivors2.uproject').Path
+$out = (Resolve-Path 'Build').Path
+& $ue $project 'L_Arena?autostart=1?arena=warmerdamm?hero=leonidas' -game -RenderOffscreen -unattended -nosplash -NoLiveCoding -NoVSync -ForceRes -ResX=1920 -ResY=1080 -ws2arena=warmerdamm -ws2full=1 -ws2alltypes=1 -ws2perf=272 -ws2invuln=1 -ws2shot=-1 -ws2quit=24 "-abslog=$out/wayfinder_dense_wave_repeat.log" "-ws2trace=$out/wayfinder_dense_wave_repeat_audio.log"
 ```
-<!-- WORKTREE:END -->
 
-Zählung: 14 × `M`, 14 × `??`, zusammen 28.
+Dieser ursprüngliche Wegweisertest lief aus dem Unreal-Checkout. Die späteren Shipping-Prüfungen stehen bei den jeweiligen Spielversionen.
 
-Vorschlag für thematische Commits (vor dem Stagen `git diff` lesen; README und
-`AGENTS.md` enthalten Abschnitte zu allen Themen, daher entweder passende Hunks
-stagen oder als letzten Doku-Commit führen). Die vier Gruppen enthalten zusammen
-genau die 28 Pfade aus der Liste oben, jeden genau einmal:
+### Spielermarkierung und Trefferformen
 
-1. **Asset-Pipeline + Meshy (8):** `.codex/`, `.gitignore`,
-   `Tools/asset_pipeline.py`, `Tools/attach_asset_lods.py`,
-   `Tools/import_assets.py`, `Tools/import_lods.py`,
-   `Tools/test_asset_pipeline.py`, `Tools/ue_import.py`.
-2. **LAN-Multiplayer (10):** `Docs/LAN_VALIDATION_RUNBOOK.md`,
-   `Source/WS2Gameplay/Private/WS2PlayerController.cpp`,
-   `Source/WS2Gameplay/Private/WS2PlayerPawn.cpp`,
-   `Source/WS2Gameplay/Public/WS2PackageTrace.h`,
-   `Source/WS2Gameplay/Public/WS2PlayerController.h`,
-   `Source/WS2Gameplay/WS2Gameplay.Build.cs`, `Tools/lan_session_proof.py`,
-   `Tools/run_packaged_mp_proof.py`, `Tools/test_lan_session.py`,
-   `Tools/test_lan_tools.py`.
-3. **Release-Pipeline + CI (7):** `.github/`,
-   `Tools/check_release_workflow.py`, `Tools/package_windows_release.py`,
-   `Tools/release_build.py`, `Tools/test_release_flow.py`,
-   `Tools/ue_cache_plan.py`, `Tools/unreal_step.py`.
-4. **Doku (3):** `AGENTS.md`, `HANDOFF.md`, `README.md`.
+Das lokale Slate-HUD markiert den eigenen Pawn mit einem hellen Pfeil und einer dunkel eingefassten offenen Kontur. Die Markierung liegt über der Gegnermenge und den normalen Statuskarten. Im Shop, in der Pause und beim Wechsel aus dem laufenden Spiel setzt sie aus. Im Koop rendert jeder lokale Controller die Markierung über seiner eigenen Figur. Der Client stellt die Arena-Kamera nach Unreals Wechsel zur Pawn-Ansicht beim Besitzwechsel wieder her.
 
-## Nächste Schritte
+Die Trefferform folgt dem tatsächlichen Ergebnis nach Schild und Rüstung. Zwei erhöhte cyanfarbene Balken zeigen einen ganz abgewehrten Treffer. Ein heller diagonaler Strich zeigt normalen HP-Schaden. Ein bernsteinfarbenes Kreuz und der vorhandene kurze Hitstop kennzeichnen einen kritischen Treffer. Schadensberechnung, Trefferklang und das Netzwerkfeld für den Trefferimpuls bleiben strukturell erhalten. Mehr als acht Marker pro Trefferart werden in einem Bild nicht gezeichnet. Tödliche Treffer behalten die bisherigen Kill-Signale.
 
-### P0 — Commit-Freigabe (Nutzerentscheidung)
+- Vergleich bei 14 s im selben 300-Gegner-Setup. Vorher bei 266 Gegnern kaum auszumachen, danach bei 265 Gegnern durch Pfeil und Kontur sofort lokalisierbar. Belege `Build/ws2_combat_before.log`, `Build/ws2_combat_final.log` und die Vorher-/Nachher-Bilder.
+- Synchronisierte Einzelaufnahmen zeigen normalen Treffer bei 298 Gegnern, Block mit zwei sichtbaren Balken bei 296 und Krit bei 290. Unreal protokolliert die Bildschirmposition und den Treffer-Typ in `Build/ws2_combat_final.log`. Bei 18 s im selben Lauf 10 abgewehrte, 135 normale und 23 kritische Trefferereignisse.
+- `-ws2hitfeedbacktrace` protokolliert die Rückmeldungen. `-ws2hitfeedbackshots=<absoluter Pfadstamm>` schreibt ein Bild je Trefferart. `-ws2locatorshot=<absoluter Pfadstamm>` fordert im Spiel eine HUD-Aufnahme an. Mit `-ws2netverify=1` wartet die HUD-Aufnahme auf zwei Spieler. Bilder am passenden Bildschirmort prüfen.
 
-Ohne ausdrückliche Freigabe **nicht committen und nicht pushen**. Der gesamte
-Fortschritt dieser Runde (Multiplayer-Härtung, Cache-/UAT-Pipeline, CI-Workflow,
-Doku) liegt als **28 Pfade inkl. `HANDOFF.md`** ungesichert im Arbeitsbaum. Wenn
-die Freigabe kommt: erst `git diff`/`git status` prüfen, dann die thematischen
-Commits oben; Commit-Footer wie im Repo üblich.
+Lokaler Koop-Test nach dem Kamera-Fix: zwei unabhängige rendernde Prozesse auf einem PC, jeweils `RESULT PASS`, zwei Spieler und Welle 3. Host markiert Slot 0, Client Slot 1. In beiden PNGs liegt der Pfeil an der protokollierten Position der eigenen Spielfigur. Der Client hat alle drei Ereignisformen gezeichnet. Belege `Build/ws2_combat_lan_camera_host.log`, `Build/ws2_combat_lan_camera_client.log` und die HUD-Aufnahmen aus demselben Lauf. Die Client-Aufnahme entstand unmittelbar beim Einstieg, während das HUD noch seine Anfangswerte zeigte.
 
-### P1 — Plattenplatz (Nutzerentscheidung)
+### Bildschirmsteuerung und Kameraführung
 
-Momentaufnahme 2026-11-28: `C:` **13 GiB** frei (der Cache-Plan meldet 12,1 GiB),
-`E:` 1,3 GiB (99–100 % belegt). Die Werte schwanken; vor einem Build
-`python Tools/ue_cache_plan.py` laufen lassen. Der Plan erkennt die Lage korrekt
-und lenkt den Cook nach `Build/ue-cache/zen` (12,1 GiB frei auf C:). Fällt C:
-unter die 4-GiB-Schwelle, gibt es kein Ziel mit Platz und der Build stoppt bewusst
-mit `FAIL  cache: …` (kein Build-Defekt).
+- Die Bewegungsachsen orientieren sich an der Arena-Ansicht. W und Pfeil hoch bewegen die Figur im Bild nach oben. D und Pfeil rechts bewegen sie nach rechts. Der linke Stick, die lokale Vorhersage im Koop und der Ausweichschritt verwenden dieselbe Zuordnung.
+- Die Kamera folgt der eigenen Figur mit geglättetem Vorlauf aus Blick- und Laufrichtung. Ihre Bildgrenzen berücksichtigen das aktuelle Fensterformat. Der vertikale Maßstab bleibt beim Wechsel vom normalen zum breiten Fenster gleich. Unter Gegnerdruck kann die Kamera weiter aufziehen. Die Begrenzung für die Spielfigur berücksichtigt auch den aktuellen Zoomimpuls und die Erschütterung.
+- Wenn ein Boss aktiv ist, verschiebt sich der Ausschnitt zum gemeinsamen Gefechtsbereich. Ein Boss am gegenüberliegenden Arenarand kann außerhalb des Bilds liegen. Die Kameras von Host und Client erhalten die Bossposition direkt aus den Weltkoordinaten der Gegnerverwaltung. Treffererschütterungen werden beim Übergang von der Arena zur Kamera auf Weltkoordinaten abgebildet.
+- `-ws2camerainputproof=1` speist Tastatur- und Stick-Ereignisse über Unreals normalen Eingabepfad ein. Der Prüflauf misst Bewegungsrichtung und Bildausschnitt anhand der tatsächlichen Sichtmatrix und setzt danach die Thermalquelle als Bossziel. Beim ersten 720p-Lauf stimmten alle neun Eingabefälle. Die Bossprüfung fand eine doppelte Koordinatenumrechnung, die das Ziel außerhalb des Bilds versetzte.
+- Die korrigierte Shipping-Fassung bestand alle 27 Eingabefälle in 16:9, 4:3 und 21:9. Der vertikale Maßstab wich zwischen den drei Formaten um weniger als 0,01 % ab. Die Thermalquelle lag in allen drei Läufen rund 320 cm von der Figur entfernt. Im 720p-Gefechtslauf waren normaler Treffer, Block und Krit bei 298, 294 und 278 aktiven Gegnern im Bild. Belege `Build/camera-controls/`. Die Stick-Ereignisse stammen aus dem Unreal-Prüflauf. Der Test mit physischem Controller steht aus.
+- Welle 1 lief regulär mit 21/21 Spawns. Je sechs Ausweichprüfungen bei 30 und 60 FPS bestanden. Der prozessgebundene Audio-Mitschnitt des dichten Bosswarnungs-Tests maß die Musikabsenkung bei −7,38 dB.
 
-Optionen (nur nach Entscheidung ausführen): C: entlasten, regenerierbare Caches
-löschen (`Build/ue-cache/zen` ≈ 0,4 GB, `Intermediate/`, `DerivedDataCache/`),
-alte `Dist/`-Stände entfernen oder den Zen-Cache dauerhaft auf ein Laufwerk mit
-Platz legen. **Nicht** die Junction umbiegen, `DefaultEngine.ini` oder die
-Registry ändern — dafür gibt es `UE-ZenDataPath` und `--zen-cache-dir`.
+### Kamerafeedback im Koop
 
-### P2 — Zwei-Geräte-Abnahme (nicht hier möglich)
+- Der Host bündelt gleichzeitige Treffer und Abschüsse zum jeweils stärksten Kameraereignis. Stärke und Weltposition bleiben dabei verbunden. Elite- und Bossabschüsse haben einen eigenen Impuls mit kurzem Zoom. Die Wirkung nimmt mit dem Abstand zur eigenen Figur ab. Beide Rollen verwenden denselben Ereignisursprung.
+- **KAMERAEFFEKTE VOLL**, **REDUZIERT** und **AUS** stehen neben der Musik im Hauptmenü und in der Solo-Pause. Die Stärke liegt bei 100, 40 beziehungsweise 0 Prozent und wird im lokalen Spielprofil gespeichert. `-ws2impactmotion=full|reduced|off` überschreibt die Einstellung nur für den laufenden Prüfprozess.
+- Im Solo zählt eine Echtzeitfrist für den kritischen Hitstop. Beim Bossabschuss lässt die Wellenlogik dem kurzen Kameraimpuls rund 0,39 s vor Shop oder Ergebnis. Beim Neustart übernimmt die Kamera die neue Figur ohne die bisherige Bossausrichtung.
+- Im Koop bleibt die Simulation während der Impulse bei normaler Geschwindigkeit. `-ws2cameraimpacttrace` protokolliert Versand, lokale Anwendung und erste sichtbare Kameraverschiebung. `-ws2cameraimpactproof=1` löst im Netzwerktest je einen Elite- und Bossabschuss aus. Dabei fällt im selben Frame jeweils ein gewöhnlicher Gegner an einer anderen Position.
+- In der dichten Warmer-Damm-Prüfung erreichte der Gegnerbestand 300. Die drei Einzelaufnahmen zeigen den normalen Treffer bei 298, den Krit bei 291 und den Block bei 282 aktiven Gegnern. Zehn vollständig gemessene Zeitstopps für normale kritische Treffer dauerten 20,1 bis 21,8 ms und kehrten jeweils zur normalen Spielgeschwindigkeit zurück. Ein Lauf mit einem schwarzen 3D-Bild beim frühen Screenshot wurde verworfen. Belege `Build/coop-impact/dense-check.json` und `hit-feedback.png`.
+- Im getrennten Audiolauf waren acht Bosswarnungen mit zugehöriger Musikabsenkung hörbar. Sieben auswertbare Zyklen ergaben −7,43 dB im prozessgebundenen WASAPI-Mitschnitt. Beleg `Build/coop-impact/dense-music.json`.
+- In der Innenstadt bestätigte das entpackte Spiel zwei echte Bossabschüsse. Gegen den Kurhaus-Koloss in Welle 19 zeigt der Solo-Trace den Kameraimpuls, das Ende des Zeitstopps und danach den Level-up-Shop. In Welle 20 folgt auf den Abschuss des Marktkirchen-Turms das Siegbild. Die Prüfläufe sprangen in die jeweilige Welle, verwendeten Ranger mit Testgegenständen, Unverwundbarkeit und 600 Boss-LP. Die ersten Läufe mit der Startausrüstung von Leonidas erreichten die Abschüsse im Zeitfenster nicht. Belege `Build/coop-impact/boss-shop.json` und `boss-victory.json`.
+- In der CoopImpactPreview zeigten beide Kameras gegen den Kurhaus-Koloss denselben Bossimpuls vor dem jeweiligen Auslösen des Shop-Tons. Der Client protokollierte Händlerkarten erst, wenn der Aufnahmepfad das HUD neu mit dem Spielzustand verband. Die ShopFlowPreview hält diese Bindung über `BeginPlay` hinweg. Im nativen Wiederholungslauf folgten bei beiden Rollen je drei Karten auf den Kameraimpuls. Belege `Build/shop-flow/before-native-hud.json` und `boss-shop-720.json`.
 
-`Docs/LAN_VALIDATION_RUNBOOK.md`: Host und Client starten
-`python Tools/run_packaged_mp_proof.py --role host|client`, danach `--merge` der
-beiden Reports. Nötig ist ein zweiter PC im selben WLAN/LAN. Das ist eine echte
-Außenprüfung, die diese Maschine nicht leisten kann.
+### Lesbares Trefferfeedback im Gedränge
 
-### P3 — Release-CI (nicht autorisiert)
+Trefferformen liegen im normalen Blickwinkel entlang ihrer Kamerastrahlen oberhalb der dicht gestaffelten Gegner. Die obere Fläche liegt bei mindestens 215 cm. Wenn die Zielgeometrie höher ist, liegt die Markierung 5 cm über ihrem bisherigen Anker. Länge, Breite und Position werden gemeinsam entlang der Sichtstrahlen skaliert. Die helle Füllung und die dunkle Kontur liegen auf getrennten Ebenen. Für andere Kamerawinkel gibt es eine Platzierung an der Referenzhöhe.
 
-`.github/workflows/windows-release.yml` ist statisch und mit simuliertem
-Packaging geprüft, lief aber nie auf GitHub: Es braucht einen self-hosted
-Windows-Runner mit Label `unreal-5.8`, `UE_ROOT`, Python 3.9+ und einen
-Tag-Push. **Nicht** ohne Freigabe pushen.
+Der helle Strich steht für normalen LP-Schaden, zwei cyanfarbene Balken für den Block und das bernsteinfarbene Kreuz für den Krit. Die drei Formen werden auf Host und Client aus der jeweiligen Trefferklassifizierung gezeichnet. Pro Typ sind bis zu acht Marker gleichzeitig sichtbar.
 
-### P4 — Optionale Härtung
+`-ws2impactproof=1 -ws2impactproofshots=<absoluter Dateistamm>` startet den kontrollierten Bildvergleich am Warmen Damm. `-ws2legacyhitfeedback` schaltet für den Vergleich auf die bisherige Darstellung. `-ws2hitfeedbacktrace` protokolliert im regulären Gefecht den Bildschirmanker und den Versatz.
 
-- LAN-Proof auf dem entpackten Runtime-ZIP: `python Tools/run_packaged_mp_proof.py --exe <pfad>`.
-- `python Tools/package_windows_release.py --check-reproducible` (deterministische Archive).
-- Die in `AGENTS.md` genannten Runner-Lücken bleiben bestehen, bis P2/P3 real liefen.
+Der Vergleich stellt pro Trefferform dieselbe Szene mit und ohne einen neutralen Vordergrundkörper von 190 cm Höhe dar. Kamera, Gegnerposition und Markierungsanker sind zwischen den beiden Renderpfaden gleich. Im Editor waren unter Verdeckung beim bisherigen Pfad keine farbigen Markerpixel messbar. Bei der neuen Darstellung blieben 129 von 130 Blockpixeln, 28 von 28 normalen Trefferpixeln und 79 von 83 Kritpixeln sichtbar. Der protokollierte Versatz betrug 0,0000 Pixel. Farbschwellen und Bildausschnitte stehen im Prüfreport. Beleg `Build/impact/editor-comparison.json`.
+
+Im entpackten Windows-Paket blieben unter derselben Verdeckung 180 von 180 Blockpixeln, 34 von 35 normalen Trefferpixeln und 104 von 106 Kritpixeln sichtbar. Beim bisherigen Pfad zählte die Auswertung unter Verdeckung in allen drei Fällen 0 Pixel. Der Bildschirmanker blieb in beiden Windows-Aufnahmen auf 0,0000 Pixel Versatz. Ein erster bildloser Offscreen-Lauf und ein GPU-Startabbruch wurden verworfen. Die ausgewerteten Aufnahmen stammen vom selben geprüften ZIP. Belege `Build/impact/windows-comparison.json` und `windows-comparison.png`.
+
+Im separaten gemischten Gefecht erreichte der Gegnerstand 300. Der Renderer zeichnet normalen Treffer, Block und Krit bei 298, 288 und 292 Gegnern auf. Im regulären Solo-Prüflauf erschienen alle 21 Gegner der ersten Welle bei verwundbarer Spielfigur. Der lokale Koop-Test erreichte Welle 3. Belege `Build/impact/windows-dense.json`, `windows-wave1.json` und `windows-coop.json`.
+
+### Gleichzeitige Trefferzeichen und Nahkampfwarnungen
+
+Die gelben Pixel in verworfenen früheren Normal-Trefferaufnahmen stammten von der Läuferwarnung. Der Trace setzte den ersten Krit später an. Bei benachbarten Trefferankern konnten sich die Zeichen zudem überlagern. Die Anzeige reserviert jetzt den lokalen Spielermarker, sichtbare Nahkampfwarnungen und bereits platzierte Trefferzeichen. Bei belegter Fläche prüft sie Versatzpositionen auf ihre tatsächlich projizierte Fläche. In 720p liegt die Obergrenze bei 32 Pixeln. Ein frei sichtbares Zeichen oder ein Zeichen ohne erreichbaren freien Platz bleibt an seinem Ziel. Form und Farbe entsprechen weiterhin dem Trefferergebnis.
+
+- Der kontrollierte Shipping-A/B-Vergleich am Warmen Damm setzte in beiden Varianten 300 Panzer und dieselben Gegnerpositionen ein. Bei Tick 30 waren 279 Panzer sichtbar, bei Tick 180 waren es 285. An beiden Zeitpunkten überlagerten sich im alten Pfad alle drei Trefferzeichen und die Läuferwarnung. Mit der neuen Platzierung blieben Strich, Blockbalken, Krit-Kreuz und Warnung getrennt. Ihre Spielwelt-Anker lagen in beiden Varianten gleich. Der größte Anzeigeversatz betrug 32 Pixel. Der erste alte Offscreenlauf zeigte eine unvollständig gerenderte Arena und ging nicht in die Messung ein. Belege `Build/hit-spacing-refined/visual/report.json` und `comparison.png`. Für den Vergleich schalten `-ws2impactcluster` die kontrollierte Szene und `-ws2legacyhitstack` die alte Platzierung ein. `-ws2hitspacingtrace` protokolliert die Positionen auch im regulären Spiel.
+- Der getrennte Shipping-Sololauf mit 300 Startgegnern zeigte einen normalen Treffer bei 298, einen Block bei 292 und einen Krit bei 289 lebenden Gegnern. Der Trace erfasste 1.621 verschobene Zeichen in Einzelbildern, maximal 28 Pixel, und in diesem Lauf keinen ungelösten Konflikt. Beim isolierten Verdeckungstest blieben 97,1 bis 100 Prozent der sichtbaren Markerpixel erhalten. Dessen maximale gemessene Ankerverschiebung lag bei 0,0001 Pixel. Belege `Build/hit-spacing-refined/dense/report.json` und `isolated/report.json`.
+
+- Im lokalen Koop mit zwei getrennten Shipping-Prozessen erreichten Host und Client Welle 3, Level 5 und 464 abgeglichene Gegnersnapshots. Beide verschoben normale Trefferzeichen, der Host in 510 protokollierten Einzelbildern und der Client in 32. Die verbleibenden als Konflikt protokollierten Anker lagen außerhalb des jeweiligen 720p-Bildes. Block und Krit wurden in diesem Koop-Ablauf nicht ausgelöst. Die zwei beweglichen Deckungselemente lagen in der nach monotoner Zeit ausgerichteten Messung in je 376 Zeitpaaren innerhalb der Toleranz. Belege `Build/hit-spacing-refined/coop/coop-tank-heading.json`, `coop/hit-spacing.json` und `coop-report.json`.
+
+Die lokale Prüffassung startet über `F:/WS2-HitSpacing-8bca0768/Runtime-refined/Windows/WiesbadenSurvivors2.exe`. Sie nutzt die geprüften Cook-Daten der CombatReadabilityPreview und eine neu gebaute Shipping-EXE mit SHA-256 `95f82f043042c53a4dabc21182a6d101d95f355a3f8549dfc77d526d21eedb82`. Die 24 Dateien der entpackten Prüffassung wurden abgeglichen. Der vollständige Paketstand steht unter Artefakte und Hashes. Für die Anzeigenarbeit fielen keine weiteren Meshy-Credits an.
+
+### Spritzer, Funken und Mündungsfeuer am Trefferzeichen
+
+Die ursprüngliche Normal-Trefferaufnahme enthielt einen erkennbaren weißen Strich. Im 17 × 17 Pixel großen Ausschnitt waren 31 weiße und 85 cyanfarbene Pixel messbar. Die damalige Zeile für den ersten Block lag später im Trace. Die kurze Wassermündung und der Wassereinschlag verwenden dieselbe Atlaszeile. Der frühere Trace erlaubte keine sichere Zuordnung des Cyanclusters zu einem der beiden Effekte. Belege `Build/weapon-motion-verified/final/dense-rejected/events.trace` und `hit_normal.png`.
+
+Die Grafik schützt die projizierten Formen der Trefferzeichen und laufende Nahkampfwarnungen. Der Einschlagskern bleibt am Kontaktpunkt. Bei einer Überlagerung wird er kleiner und gedämpft. Die zwei seitlichen Spritzer oder Funken können sich bis zu 24 Pixel bei 720p versetzen. Die tatsächlich projizierte Position entscheidet über Abstand und Bildrand. Mündungsflammen werden in einer engen Situation zur Mündung hin kürzer und schmaler. Host und Client ermitteln die Schutzflächen mit ihrer jeweiligen Kamera und der aktuellen Warnzeit. Effektursprung, Atlasbild und Lebensdauer folgen dem ursprünglichen Ereignis.
+
+Der kontrollierte Shipping-Vergleich am Warmen Damm nutzte dieselbe Binärdatei, Kamera und 300 Panzer in drei Aufnahmen je Zeitpunkt. In der dritten Aufnahme waren nur die beiden Effekt-Sprites ausgeblendet. In Tick 30 fielen die den Effekten zugeordneten Pixel über den Trefferzeichen von 15 auf 0. In Tick 180 fielen sie von 8 auf 4. Sowohl Wasser als auch Messingfunken blieben außerhalb der Schutzflächen sichtbar. Die Runner-Warnung behielt 708 beziehungsweise 604 Referenzpixel. Die Kontaktkerne bewegten sich auf höchstens 0,002 Pixel Messabweichung. Die größte Verschiebung eines Außenpartikels betrug 19,947 Pixel. Der erste alte Offscreenlauf zeigte eine unvollständig gerenderte Arena und ging nicht in die Messung ein. Prüfoptionen `-ws2impactcluster -ws2impactfxcluster`, Kontrolle `-ws2legacyimpactfx`, Bildreferenz `-ws2impactfxomit=all`. Belege `Build/weapon-impact-readability-verified/shipping/impact-fx-report.json` und `impact-fx-comparison.png`.
+
+Editor und Shipping wurden im Projekt gebaut. Alle fünf Unreal-Kampftests bestanden. `WS2.Combat.ImpactSprite.Clearance` prüft freie Positionen, kollidierende Formen, die projizierte Rückprüfung, Sättigung und den Bildrand. Beleg `Build/weapon-impact-readability-verified/combat-automation.log`.
+
+Im normalen Shipping-Gefecht mit 300 Startgegnern waren normaler Treffer, Block und Krit bei 298, 288 und 290 lebenden Gegnern erkennbar. Im Ausschnitt des Normalstrichs lagen 47 helle Markerpixel und keine cyanfarbenen Blockpixel. Der Trace erfasste in diesem Lauf alle drei Treffertypen ohne ungelösten Platzkonflikt zwischen Trefferzeichen. Die VFX-Auswertung erfasste 464 kollidierende Einschlag-Sprite- und 48 Mündungssprite-Proben. In engen Situationen blieben 185 kompakte, gedämpfte Einschlag-Sprites und 48 kompakte, gedämpfte Mündungs-Sprites in der Nähe ihrer ursprünglichen Form. Es handelt sich um Einzelbildproben und die Trace schreibt höchstens 512 kollidierende Sprite-Proben pro Prozess. Belege `Build/weapon-impact-readability-verified/dense/report.json` und `events.trace`.
+
+Im lokalen Koop auf demselben Rechner erreichten beide Shipping-Prozesse Welle 3 und endeten mit Exit 0. Beide zeigten Pistolen- und Löschwasser-Mündungseffekte sowie Wasser-Einschläge. Beide Renderer protokollierten Verschiebungen und kompakte Effekte. Die getrennten Laufzeitfenster endeten bei maximal Level 7 auf dem Host und Level 6 auf dem Client. Belege `Build/weapon-impact-readability-verified/coop/report.json` und `impact-statistics.json`.
+
+Die lokale Prüffassung startet über `F:/WS2-HitSpacing-8bca0768/Runtime-impact-contact/Windows/WiesbadenSurvivors2.exe`. SHA-256 der neuen Shipping-EXE ist `420890cb3c4b2a00ba8c1ef465e22bf82c5ecf4be0a24de5113637aa2785e6eb`. Der Stand nutzt den bereits geprüften Cook der CombatReadabilityPreview. Alle 24 Nutzdateien sind abgeglichen. Fünf vorhandene Cook-Container teilen sich die Dateidaten mit der geprüften älteren Laufzeit. Beleg `Build/weapon-impact-readability-verified/runtime-files.json`. Es sind keine weiteren Meshy-Credits angefallen.
+
+### Gegnerumrisse und feindliche Geschosse
+
+Normale Gegner werden gleichmäßig auf eine sichtbare Halbbreite von `max(1,25 × Kollisionsradius, 12 cm)` skaliert. Der Panzer geht von 42 auf 26,25 cm sichtbare Halbbreite bei einem Kollisionsradius von 21 cm. Die Brut geht von 30 auf 12 cm bei 8 cm Kollisionsradius. Bossdarstellung, Kollisionskreise, KI und Schadensberechnung verwenden ihre bestehenden Werte. `-ws2legacyenemyscale` schaltet für den Vergleich auf die alte Darstellung.
+
+Feindliche Geschosse haben eine korallrote Raute mit dunkler Kontur. Die Raute sitzt optisch vor gewöhnlichen Gegnern. Die Projektion beider Schichten hält die sichtbare Mitte und ihre maximale Breite auf den Sichtstrahlen der ursprünglichen Geschossebene. Die Kollision bleibt rund. Flugbahn, Schaden und LAN-Daten verwenden weiter dieselbe Simulation. `-ws2legacyenemyshot` aktiviert für Vergleichsläufe die bisherige Kugel.
+
+- A/B-Aufnahme mit demselben Editor-Build am Warmen Damm, beide PNGs bei 14,0 s, beide Läufe mit 300 Startgegnern. Die größte zusammenhängende Fläche der grauen Gegnerpalette im zentralen Messfenster fiel von 132.329 auf 24.183 Pixel, rund 81,7 %. Im ersten Bild waren 266 Gegner aktiv, im zweiten 272. Messfenster `x=390:965, y=124:600` bei 1280 × 720. Belege `Build/ws2_silhouette_legacy.log` und `Build/ws2_silhouette_candidate.log`.
+- Reguläre Welle ohne injizierte Gegner, 8 aktive Gegner im Bild bei 8 s. Spieler und einzelne Gegnertypen sind lesbar. Beleg `Build/ws2_silhouette_normal_candidate.log`.
+- Lokaler D3D12-Koop mit zwei Unreal-Prozessen und 276 aktiven Gegnern auf beiden Seiten. Host sieht Leonidas, Client Kiosk-Manni, jeweils mit eigener Markierung. Der Client meldete die drei Trefferformen und erreichte Welle 2. Der Screenshot zeigt den Warmen Damm und den replizierten Gegnerstand. Für diese Offscreen-Aufnahme baut der optionale Locator-Proof sein HUD aus dem aktuellen Modell neu auf. Belege `Build/ws2_silhouette_dense_release_host.log`, `Build/ws2_silhouette_dense_release_client.log` und beide Koop-PNGs.
+
+### Animierter Panzer
+
+Die erste Überarbeitung des Panzers führte `SM_TankArmored` mit vertieften Zwischenräumen, abgeschrägten Schultern und einer Gewichtsverlagerung nach vorn und hinten ein. Die Laufzeit bezieht Mesh, Atlas und Metadaten über denselben Schlüssel. Die sichtbare Halbbreite liegt bei 26,25 cm, der Kollisionsradius bei 21 cm. Der Panzer wird im regulären Wellenplan ab Welle 5 berücksichtigt.
+
+- Quelle `Art/Source/enemy_tank_armored.blend`. `Art/scripts/bake_tank_armored.py` exportiert 356 Dreiecke und lineare Vertex-Animationsdaten mit 204 Spalten und 24 Frames bei 24 FPS. Der Laufzyklus dauert eine Sekunde. Die Kufen behalten Bodenkontakt. Gegenüber dem ursprünglichen Panzer belegt die Blender-Standpose bei gleicher Breite rund 19 % weniger helle Fläche.
+- `Tools/import_armored_tank.py` ist der gezielte Import für das Paar. Mit `WS2_TANK_VERIFY_ONLY=1` und `WS2_TANK_IMPORT_REPORT` auf einen neuen absoluten JSON-Pfad prüft der Commandlet gespeicherte Assets. Import und anschließende Prüfung vom Datenträger bestätigten alle 1.068 gerenderten Dreiecksecken und 204 Atlas-Spalten, mit höchstens 0,049 Texel Abstand zur jeweiligen Spaltenmitte. Unreal importierte die Atlasdaten linear mit Nearest-Filter, ohne Mipmaps und mit Clamp. Eine FBX-Warnung zu Glättungsgruppen begleitete den erfolgreichen Import. Belege `Build/ws2_tank_import.log` und `Build/ws2_tank_persisted_verify.log`.
+- `-ws2legacytank` wählt das frühere Mesh mit zugehörigem Atlas. `-ws2tankframe=6` und `-ws2tankframe=18` fixieren jeweils eine Animationsphase. Für Einzelgegner kann zum Beispiel `-ws2perf=4 -ws2perfarchetype=tank` gesetzt werden. So lassen sich Panzer in der normalen Arena-Kamera vergleichen. Bei kaltem Editorstart wird die gespeicherte Importgröße geprüft, damit der laufende Texturbau keinen falschen Rückfall auf das frühere Modell auslöst. Die gepackte Fassung prüft die tatsächlichen Laufzeitabmessungen.
+- Derselbe Editor-Build rendert Phase 6 und 18 mit dem neuen Atlas sowie die frühere Form als Kontrolle. Beim 300-Gegner-Start sind nach 14 s 262 Gegner mit neuem Panzer und 267 mit früherem Panzer sichtbar. Im zentralen Ausschnitt `x=390:965, y=124:600` bei 1280 × 720 umfasst die größte zusammenhängende Fläche im untersuchten Grauton im neuen Bild 1.094 Pixel und im Kontrollbild 20.372 Pixel. Die Messung bezieht sich auf diese zwei Aufnahmen. Die neue Silhouette zeigt zwei sichtbare Zwischenräume. Belege `Build/ws2_tank_candidate_frame06.log`, `Build/ws2_tank_candidate_frame18.log`, `Build/ws2_tank_candidate_dense.log` und `Build/ws2_tank_control_dense.log`.
+- Im dichten Lauf zeichnete Unreal einen normalen Treffer bei 298, Krit bei 287 und Block bei 288 aktiven Gegnern. Ein beschleunigter Standardlauf mit regulärer Gegnerauswahl erreichte Welle 6. Beleg `Build/ws2_tank_candidate_wave05.log`.
+
+### Panzerlackierung und Kontrast in der Gegnerwelle
+
+- Das einfarbige Panzermaterial behandelte die Katalogfarbe als lineare RGB-Werte. Die flachen, nach oben gerichteten Platten erschienen dadurch sehr hell. In der gemischten 300er-Prüfwelle starten gezielt 69 Panzer, davon 68 als Teil des Lasttests und einer aus der vollständigen Gegnertypenliste. Regulär gehört der Panzer ab Welle 5 zur Gegnerauswahl.
+- `SM_TankFieldArmor` verwendet matte Schiefer- und Graphittöne, dunklere Kufen und kleine Kupfereinsätze. Die Blender-Quelle ist `Art/Source/enemy_tank_field_armor.blend`, der Generator `Art/scripts/bake_tank_field_armor.py`. Alle 204 Kontrollpunkte, Flächenecken und UV-Adressen entsprechen dem vorherigen Modell. Der 204 × 24 Pixel große Animationsatlas ist bytegleich. Die neue Palette hat 16 Farbtöne. Für die Arbeit fielen keine weiteren Meshy-Credits an.
+- `Tools/import_enemy_vat_variants.py` mit `WS2_ENEMY_VARIANT_TARGET=tank_paint` importiert das Paar. Die getrennte Prüfung las alle 1.068 gerenderten Dreiecksecken und 16 Farbtöne aus den gespeicherten Paketen. Beim FBX-Import meldete Unreal eine Glättungsgruppenwarnung, der getrennte Prüflauf meldete 0 Fehler und 0 Warnungen. Belege `Build/tank-field-armor/verified/import.json` und `verify.json`.
+- `-ws2legacytankpaint` schaltet auf die vorige einfarbige Variante mit derselben Geometrie und Laufanimation. `-ws2tankframe=0` und `-ws2tankframe=8` setzen feste Animationsphasen, `-ws2enemyvisualshots=<absoluter Pfadstamm>` protokolliert in der kontrollierten Welle auch die projizierten Panzermittelpunkte. Die neue Materialinstanz transformiert die lokalen Animationsversätze einmal mit der Modellgröße.
+- Der Bildvergleich startete drei kontrollierte Läufe mit je 300 Panzern. Die dichte Aufnahme enthielt in allen drei Läufen 285 ins Bild projizierte Panzer. Positionen und Projektionen stimmten pro Aufnahmetakt überein. Im untersuchten Bereich sank die Zahl der Pixel mit kodierter Helligkeit ab 145 und Kanalspreizung bis 42 von 167.138 auf 169. Der Median der bisherigen hellen Flächen sank auf derselben Pixelmenge von 170,02 auf 78,89. Die benachbarte, unveränderte Umgebung lag bei 47,81. Die getrennte Prüfung der neuen Lackierung in den Animationsphasen 0 und 8 fand sichtbare Änderungen an 78 getrennten Gegnerbereichen der dichten Aufnahme. Die erste Offscreen-Aufnahme der einfarbigen Kontrollvariante enthielt keine gerenderte Arena und wurde mit identischer EXE wiederholt. Beleg `Build/tank-field-armor/verified/visual/tank-paint-report.json`.
+- Die gemischte Prüfwelle am Warmen Damm erreichte 300 Gegner. Normaler Treffer, Block und kritischer Treffer wurden bei 298, 286 und 281 aktiven Gegnern im Bild bestätigt. Beleg `Build/tank-field-armor/verified/dense/report.json`.
+- Die isolierte fünfte Welle am Warmen Damm nutzte den regulären Spawnrhythmus und spielte mit Prüfunverwundbarkeit. Sie setzte in 25 s alle 52 geplanten Gegner ein, darunter vier Panzer. Beleg `Build/tank-field-armor/verified/standard-wave5/report.json`.
+- Im lokalen Koop nutzten Host und Gast nach dem Beitritt das neue Panzermesh mit Vertexfarbenmaterial. Der vorbereitete Welle-5-Abschnitt des Koop-Tests erzeugte einen Panzer im Host-Protokoll. Der separate Netzwerkstatus meldete auf beiden Rollen zwei Spieler und Exit 0. Belege `Build/tank-field-armor/verified/coop-tank-paint.json` und `coop-report.json`.
+
+### Panzerausrichtung und Animation beim Fahren
+
+- Die Wanne folgt der Bewegung, die nach der Arenakollision tatsächlich möglich ist, und dreht über den kürzesten Weg mit bis zu 240 Grad pro Sekunde. Die lokale Modellvorderseite zeigt entlang +Y. Die gemalte Panzerung und der Laufatlas bleiben in derselben Materialbindung und drehen gemeinsam mit dem Modell.
+- Der Bildvergleich nutzt je Lauf 300 Panzer am Warmen Damm mit identischen Spawnpositionen und Simulationsdaten. In der dichten Szene sind 285 Panzer ins Bild projiziert. Der Kontrollmodus `-ws2legacytankheading` zeigt alle Wannen entlang einer einzigen Achse. Beide Prüfphasen mit der neuen Drehung zeigen alle 16 protokollierten Richtungssektoren und 285 an der Fahrtrichtung ausgerichtete Vorderseiten. Zwischen den fixierten Phasen 0 und 8 zeigen 76 getrennte Bildbereiche lokale Animationsänderungen. Die erste Offscreen-Aufnahme der Kontrollvariante enthielt keine gerenderte Arena und wurde mit derselben EXE wiederholt. Beleg `Build/tank-heading/verified/visual/tank-heading-report.json`.
+- Die getrennte gemischte Prüfwelle erreichte 300 Gegner. Normaler Treffer, Block und kritischer Treffer wurden bei 298, 292 und 288 aktiven Gegnern im Bild bestätigt. Beleg `Build/tank-heading/verified/dense/report.json`.
+- Das Shipping-Cook-Manifest bestätigt 42 gezielt geprüfte Pakete. Darin enthalten sind alle 14 Paare aus Startwaffenmodell und HUD-Sprite, der Waffeneffektatlas, die beiden Ferngegner, der Panzer mit Laufatlas und der Wegweiser am Warmen Damm mit seinen Texturen. Beleg `Build/tank-heading/verified/cook-retained-assets.json`. Das Meshy-Budget beträgt weiter 1.976 von 2.000 Credits.
+- In der isolierten regulären Solo-Welle 5 mit Prüfunverwundbarkeit erschienen in 25 Sekunden alle 52 geplanten Gegner, darunter vier Panzer. Beleg `Build/tank-heading/verified/standard-wave5/report.json`.
+- Host und Gast nutzen das vorhandene komprimierte Winkelbyte. Die Kopplung von gesendeter und gezeichneter Richtung wurde in zwei lokalen Prozessen gegen dieselbe entpackte Shipping-EXE geprüft. Beide beweglichen Pflanztröge lagen in je 376 über die gemeinsame Windows-Uhr abgeglichenen Stichproben innerhalb der Toleranz. Die getrennte optionale Auswertung über geschätzte Serverzeit markierte je 96 Stichproben außerhalb der Toleranz. `-ws2tankheadingtrace` schreibt jeden erstmals erreichten Sektor je Arena-Instanz. Für den Winkelbeleg einen frischen Prozess starten. Belege `Build/tank-heading/verified/coop-tank-heading.json` und `coop-report.json`.
+
+### Lokaler Windows-Testbuild
+
+`0.2.0-TankMotionPreview` ist die frühere Vorschau mit animiertem Panzer, Wegweiser und neuem Trefferfeedback. Das Runtime-ZIP und seine SHA-256-Sidecar liegen in `Dist/` und in den Chat-Ausgaben. Geprüft wurden die 24 Runtime-Dateien sowie die separaten Debug- und Engine-Archive. Der entpackte Launcher startete den Warmen Damm mit 300 Startgegnern, band den neuen Panzer samt Atlas und zeichnete alle drei Trefferformen. Die Shipping-Aufnahme bei 11 s zeigt 275 aktive Gegner. Beleg `Build/ws2_tank_shipping.trace`.
+
+Direktbeitritt der entpackten Runtime über Loopback mit zwei lokalen Windows-Prozessen. Beide meldeten `RESULT PASS`, Welle 3 und Level 4. Die beiden HUD-Aufnahmen zeigen denselben Stand von 33 Gegnern und unterschiedliche lokale Spielerslots. Beide Prozesse banden den neuen Atlas. Belege `Build/ws2_tank_shipping_direct_host.trace` und `Build/ws2_tank_shipping_direct_client.trace`. Die Abnahme auf zwei physischen PCs und die Discovery zwischen den Geräten stehen noch aus.
+
+`0.2.0-ReadabilityPreview` ist weiterhin als frühere lokale Vorschau verfügbar. Deren Shipping-Aufnahme zeigt 278 Gegner und den Wegweiser. Beleg `Build/ws2_readability_shipping.trace`. Die veröffentlichten Release-Artefakte gehören zu einem eigenen Stand.
+
+### Frisch gekochter CombatReadability-Testbuild
+
+- UE 5.8.3 hat den aktuellen Checkout als Editor- und Shipping-Ziel gebaut und frisch für Windows gekocht. Das Paket wurde anhand aller 30 Windows-Staging-Dateien mit dem Build-Archiv abgeglichen. Der Packager bestätigte 24 Runtime-Dateien, drei Debug-Dateien, sechs Engine-Zusätze und die Prüfsummen aller drei ZIPs. AutomationTool hat den Zen-Dienst in der Staging-Phase neu gestartet und den laufenden Auftrag erfolgreich beendet. Belege `Build/combat-readability-release/cook.log` und `package-verify.log`.
+- Das Cook-Manifest bestätigte 42 gezielt geprüfte Pakete, darunter alle 14 Paare aus Startwaffenmodell und Sprite, den Effektatlas und die Wegweiserdateien. In der frisch entpackten Runtime waren alle 14 gehaltenen Waffenmodelle, sieben Projektilformen sowie sichtbare Startwaffen-Sprites im HUD zu sehen. Der Warme Damm meldete bei jedem dieser Läufe `wayfinder=1`. Die Ergänzungsprüfung bestätigte die Austrittspunkte, Waffenposen und Funken. Eine frühe Aufnahme mit nur gezeichnetem HUD wurde separat gespeichert und mit derselben EXE erfolgreich wiederholt. Belege `cook-assets.json`, `armory-accepted/report.json`, `armory-accepted/emitter-report.json` und `starter-hud-report.json` in `Build/combat-readability-release/`.
+- Die reproduzierte Trefferbildprobe bestätigte den normalen Treffer bei 298, den Block bei 283 und den kritischen Treffer bei 290 aktiven Gegnern. In früheren Aufnahmen dominierten gelbe Pixel im Ausschnitt des normalen Treffers; die Prüfschwellen blieben erhalten. Der Nahkampf-Bildvergleich in 720p bestätigte die identische Kapselprojektion und den höheren sichtbaren Anteil der Läuferkontur. Belege `Build/combat-readability-release/dense/report.json` und `melee-outline-720p/report.json`.
+- 98 Python-Tests und der lokale Workflow-Preflight bestanden. Die neue Paket-Firewall-Prüfung bestand je acht simulierte Fälle unter Windows PowerShell 5.1 und PowerShell 7, der Direktlauncher je 16. Der reale Direktbeitritt ist im LAN-Abschnitt verlinkt.
+
+### Innenstadt mit Gründerzeitdächern
+
+- Die Innenstadt verwendet drei in Blender gebaute Dächer mit Schiefer, Ziegeln und einem abgesenkten Innenhof. Sandsteinfassaden, Firste, Gauben und Schornsteine geben auch von der hohen Arenakamera Hinweise zur Orientierung. Der vorhandene Laufweg zwischen den Häuserblöcken bleibt auf derselben Kollisionsfläche.
+- Die Pflastertextur setzt einen ruhigeren Basaltboden um eine Sandsteinintarsie auf dem Zentralplatz. Gestrichelte Ränder mit Kreuz markieren Gift. Geschlossene Ränder mit Doppelwinkel markieren Tempofelder. Kurze Striche im Boden markieren den Weg der vorhandenen beweglichen Sperren.
+- Blender-Quelle `Art/Source/innenstadt_roofs.blend`, Exportgenerator `Art/scripts/build_innenstadt_roofs.py`, Bodengenerator `Art/scripts/gen_innenstadt_ground.py`. Der UE-Importer `Tools/import_innenstadt_dressing.py` lädt nur die drei FBX-Module und das 2048 × 2048 große Bodenbild. Ein separater Editor-Prozess hat Materialbindung, Bodenpivot und 12, 13 beziehungsweise 11 Vertexfarbtöne aus den gespeicherten Assets erneut geprüft. Die Helligkeit des Dachmaterials ist auf die hoch stehende Spielkamera abgestimmt. Import und kalter Wiederladevorgang liefen mit null Fehlern und null Warnungen. Belege `Build/innenstadt/calibrated-import.json` und `calibrated-reload.json`.
+- `-ws2legacycity` schaltet die bisherige Darstellung für Vergleichsläufe ein. `-ws2citytrace` dokumentiert die geladenen Dächer, das Bodenmaterial, den Geometrie-Digest und die Position der Kamera bei einer mit `-ws2shot` angeforderten Aufnahme. Beide Fassungen meldeten 20 Kollisionsblöcke, drei bewegliche Sperren, ein Giftfeld, zwei Tempofelder und den Digest `726509ab`. In der regulären Aufnahme stimmten Spielerposition und Kamerahöhe überein. Im dichten Paar lagen die Kameras 36,2 cm auseinander. Das dichte Bild dient als eigenständige Gefechtsaufnahme.
+- In der neuen dichten 720p-Prüfwelle erreichte der Gegnerbestand einen Peak von 300. Normale und kritische Treffer waren bei jeweils 299 aktiven Gegnern sichtbar, geblockte Treffer bei 289. Der Prüflauf verwendete Unverwundbarkeit. Belege `Build/innenstadt/dense-hit-markers.json` und `dense-hit-markers.trace`.
+
+### Kamerasicht in der Innenstadt
+
+- Die lokale Ansicht prüft fünf Sichtstrahlen pro Figur gegen die ursprünglichen Grenzen der gemalten Dächer. Die Prüfung umfasst die lokale Spielfigur, das dargestellte Bossmodell und den Zusammenbruch. Das sichtbare Dach senkt sich innerhalb von rund 0,08 s auf 18 cm ab, hält kurz und steigt wieder auf. Der farbige Grundriss bleibt sichtbar. Schüsse, Bewegung und Navigation verwenden die vollen Grundrisse.
+- Zwei beschleunigte lokale Koop-Läufe mit näher beieinanderstehenden Figuren erreichten den Händler nach Welle 19 und den Sieg in Welle 20. Bei Marktturm zeichnen beide Ansichten ein abgesenktes Dach. Die Dächer kehrten beim Szenenwechsel zur vollen Höhe zurück. Der Kontrolllauf verwendet `-ws2legacycitysightlines`. Der Fingerabdruck der Blockgeometrie ist in beiden Läufen `726509ab`. Die Bilder zeigen echte Spielmomente aus zwei Durchläufen mit unterschiedlichen Kamerapositionen. Beleg `Build/city-sightlines/coop/report.json`.
+- Die Windows-Audiomitschnitte bestätigten die Bossklänge und den adaptiven Score erneut. Am Warmen Damm waren bei Peak 300 der Normal-, Krit- und Blockmarker bei 298, 276 und 284 aktiven Gegnern im Bild. Belege `Build/city-sightlines/coop-audio/report.json` und `hit-feedback/report.json`.
+
+### Bossverfolgung und Einstieg in der Innenstadt
+
+- Der Kurhaus-Koloss mit 46 cm Körperradius und der Marktturm mit 60 cm verwenden beim normalen Verfolgen ein Navigationsfeld für den aktiven Bossradius. Wenn der Zielpunkt in einer zu engen Gasse liegt, sucht das Feld begehbare Stellen mit Sichtbezug auf mehreren Seiten. Dadurch kann der Boss die von seiner Position erreichbare Gassenmündung anlaufen. Seine angekündigten Angriffe und Anstürme verwenden weiterhin ihre beim Ansetzen gespeicherten Bahnen.
+- Der Einstieg des Kurhaus-Kolosses berücksichtigt die Stellung des Teams. Stehende Figuren haben am gewählten Punkt mindestens 320 cm Abstand. Die nächste steht höchstens 740 cm entfernt. Körperpuffer und die Fahrwege beweglicher Sperren bleiben frei. Sicht, freie Annäherungsstrecke und Abstand zu weiter entfernten Koop-Spielern gehen in die Wertung ein. Der Marktturm eröffnet das Finale am Zentralplatz. `BOSS ENTRY` nennt den Einstieg des Kolosses und die gemessenen Abstände. `-ws2bossnavtrace=1` protokolliert die tatsächlich ausgeführte Verfolgung.
+- Der Bossbalken zeigt den Namen und eine Phasenangabe. Die Unreal-Automation `WS2.Navigation.BossClearance` prüft die breite Route um Deckung, die Annäherung an eine Figur am Rand und die nahe Gassenmündung einer asymmetrischen Engstelle. Beide Fälle bestanden. Das alte Navigationsfeld scheiterte am Bossradius. Belege `Build/boss-engagement/editor-nav-red.log` und `editor-nav-release.log`.
+- Die Welle-19-Fälle verwendeten 600 Boss-LP und Prüfunverwundbarkeit. Bei den Solo-Warnungsaufnahmen blieb die Startausrüstung aktiv. Die gesonderten Abschlussszenarien verwendeten Prüfgegenstände. Beide Solo-Warnungsaufnahmen und der getrennte Solo-Übergang zum Händler bestanden. In beiden Koop-Prüfungen stand der gewählte Einstieg 621,6 und 712,7 cm von den Rollen entfernt. Der Koloss fand auch bei blockierter Direktlinie einen Weg. Belege `Build/boss-engagement/coop/report.json`, `solo_open/report.json` und `solo/report.json`.
+- Der durchgehende Koop-Prüflauf zeigte beiden Rollen die gleichen Händlerkarten in Welle 19 und beendete Welle 20 mit einem Sieg. Durch den beschleunigten Prüfmodus startete Welle 20 vor dem automatischen Kauf. Der Host kaufte vor dem Marktturm-Abschuss. Die beiden Auswertungen und Traces liegen in `Build/boss-engagement/sequence/`.
+- Der dichte Gefechtslauf aus diesem Archiv erreichte 300 Gegner. Normale und kritische Treffer waren bei jeweils 299 aktiven Gegnern sichtbar, der Block bei 289. Beleg `Build/boss-engagement/dense/report.json`.
+- Der Solo-Start zeigt die Wellenmeldung. Das Spiel hat die irreführende kurze Koop-Startmeldung entfernt.
+
+### Marktturm zwischen den beweglichen Sperren
+
+- Die beiden äußeren Sperren lassen im Überlappungsbereich 14 cm für die Position der Mitte eines 60-cm-Körpers frei. Die frühere 20-cm-Abtastung hatte dort keine Rasterzeile. In zwei älteren Koop-Protokollen blieb der Marktturm 4,21 beziehungsweise 4,71 s in der Engstelle stehen. Belege `Build/healer/boss-route-first/` und `boss-route-repeat/`.
+- Die Bossnavigation hat in der Innenstadt jetzt 10 cm Rasterabstand und sucht weiterhin mindestens 40 cm weit nach erreichbaren Wegpunkten. Die Bewegung muss den vollen Bossradius gegen die aktuellen Positionen der Sperren freihalten. Gewöhnliche Gegner verwenden in den vorhandenen Arenen das 20-cm-Raster.
+- Die gezielte Automation `WS2.Navigation.BossClearance.MovingWallGap` blieb vor der Korrektur außerhalb der geforderten 65 cm zum Spieler. Mit der Korrektur besteht auch die versetzte Variante. Die bisherigen Automationen für den breiten Weg um Deckung und für die Gassenmündung bestehen ebenfalls. Belege `Build/marktturm-routing/editor-red.log` und `editor-green.log`.
+- In der separaten Probe aus dem entpackten ZIP stieg das Koop-Team direkt in Welle 20 ein. Der Marktturm startete mit 27.000 LP und lief 61,072 cm seitlich durch die Engstelle, während die Direktlinie blockiert war. Die Aufzeichnung verfolgte den weiteren Weg zum südwestlichen Spieler. Beleg `Build/marktturm-routing/corridor/marktturm_corridor_report.json`.
+- Der beschleunigte lokale Koop-Prüflauf startete in Welle 19 mit Prüfausrüstung und endete nach dem Händler mit einem Sieg für zwei Spieler in Welle 20. Beide Kameras zeichneten das Abschussfeedback. Die getrennte dichte Trefferprobe mit Prüfunverwundbarkeit erreichte 300 Gegner. Normal- und Krit-Treffer waren bei 299 Gegnern sichtbar, der Block bei 286. Belege `Build/marktturm-routing/sequence/report.json` und `hit-feedback/report.json`.
+
+### Modelle und Ladebewegung der Innenstadt-Bosse
+
+- Der Kurhaus-Koloss hat einen vorgezogenen Bug, Sandsteinschultern und einen kleinen Bernsteinkern. Der Marktturm hat einen offenen Glockenstuhl, vier Basaltfüße und ein Zifferblatt. Die Blender-Quellen liegen unter `Art/Source/kurhaus_colossus.blend` und `Art/Source/marktturm_guardian.blend`. Die FBX-Dateien liegen unter `Art/Export/Bosses/Innenstadt/`.
+- Unreal verwendet 2.036 Dreiecke für den Koloss und 2.384 für den Marktturm. Beide Meshes haben einen mittigen Bodenpivot und genau einen Materialslot. Im getrennten Wiederladevorgang wurden 15 beziehungsweise 16 RGB-Farbtöne im LOD0 ausgelesen. Die Vertex-Alpha-Maske beschränkt den Leuchtpuls auf kleine Akzente. Import und Wiederladen verwenden `Tools/import_city_boss_art.py`. Belege `Build/city-boss-art/import.json` und `reload.json`.
+- Beide Modelle drehen sich zur Bewegung und richten sich beim Ansetzen auf die gespeicherte Angriffsrichtung aus. Host und Client lesen diese Ausrichtung aus demselben quantisierten Snapshot-Wert. Während der vorhandenen Warnzeit senkt sich das Modell leicht und sein Kern leuchtet stärker. `-ws2legacycitybosses` wählt die früheren Modelle. `-ws2bossvisualtrace` protokolliert Asset, Orientierung und Pose beim aufgenommenen Warnbild.
+- Im 720p-Solovergleich wurden beide Modelle beim selben Angriffsmuster und mit höchstens 0,98 cm Abstand zwischen den Warnursprüngen aufgenommen. Im lokalen Koop hatten Host und Client pro Boss denselben Warnursprung, denselben quantisierten Winkel und dieselbe Grundskalierung. Die beiden Bilder zeigen unterschiedliche Zeitpunkte derselben Ladebewegung. Der durchgehende Koop-Lauf setzte den automatischen Prüfkauf erst in Welle 20 ab und endete mit dem Sieg. Die dichte Probe zeichnete normal und kritisch bei jeweils 299 aktiven Gegnern sowie den Block bei 284. Belege `Build/city-boss-art/visual/report.json`, `sequence/report.json` und `dense/report.json`.
+
+### Zusammenbruch der Bosse
+
+- Der Host legt den Weltursprung und die anfängliche Ausrichtung beim tödlichen Treffer fest. Das noch gezeichnete Modell kippt über seinen Fußpunkt, knickt ein und sinkt über rund 0,32 s. Bei den Innenstadt-Modellen leuchtet der Kern kurz auf. Neun glühende Bruchstücke und ein unterbrochener Ring zeichnen den Abschussort. Der Effekt hat keine Kollision und verwendet die vorhandenen Bossmodelle.
+- Im beschleunigten lokalen Koop-Lauf mit Prüfausrüstung sehen Host und Client für Kurhaus und Marktturm jeweils denselben Ursprung und dieselbe Seriennummer. Nach Welle 19 öffnet sich der Händler, nach Welle 20 sehen beide den Sieg. Die Probe positioniert beide Figuren zu Beginn näher beieinander und nutzt die reguläre Spielkamera. Die beiden Innenstadt-Bosse wurden visuell geprüft. Beim Marktturm verdecken Dächer einen Teil des Modells. Ring und Bruchstücke bleiben in beiden Ansichten erkennbar. Beleg `Build/boss-defeat/final-coop/report.json`.
+- Solo bleibt der Kurhaus-Zusammenbruch mit Einstellung «Kameraeffekte aus» sichtbar. Der bestehende 0,22-s-Hitstop läuft dabei, der sichtbare Zusammenbruch nutzt Echtzeit. Beleg `Build/boss-defeat/final-solo/report.json`.
+- Die eigene dichte Probe am Warmen Damm erreicht 300 Gegner. Normaler Treffer, kritischer Treffer und Block waren bei 298, 275 und 284 aktiven Gegnern im Bild. Beleg `Build/boss-defeat/final-hit-feedback/report.json`.
+
+### Klang beim Bossabschuss
+
+- Kurhaus, Neroberg, Kochbrunnen und Thermalquelle nutzen einen kurzen Steinbruch mit tiefem Einschlag und auslaufendem Geröll. Marktturm, Bergbahn, Rogue-KI und Sirenenkollektiv verwenden den Bronzeklang mit einem ausklingenden Glockenkörper. Die zwei prozeduralen Quellen dauern 0,72 bzw. 0,86 s. Unreal wärmt beide Varianten vor dem Kampf vor.
+- Der lokale Spieler hört genau einen Bossklang beim selben replizierten Ereignis, das den sichtbaren Zusammenbruch einleitet. Der Gefechtsmix liegt für etwa 0,42 s um 9 dB tiefer und kehrt in etwa 0,24 s auf den ursprünglichen Pegel zurück. Normale Abschüsse verwenden weiter ihren bisherigen Klang.
+- In den getrennten WASAPI-Mitschnitten des lokalen Koop-Laufs wurden beide Klänge auf Host und Client erkannt. Die geringste normierte Vorlagenkorrelation war 0,660. Die Mitschnitte erreichten maximal -16,40 dBFS ohne Clipping. Die Musik war für die Klangmessung ausgeschaltet. Beleg `Build/boss-sound/coop-audio/report.json`.
+- Die dichte Probe am Warmen Damm erreichte 300 Gegner. Normaler Treffer, kritischer Treffer und Block waren bei 298, 293 und 294 aktiven Gegnern im Bild. Beleg `Build/boss-sound/hit-feedback/report.json`.
+
+- Der zweite Koop-Mitschnitt mit aktivem adaptivem Score bestätigte beide Bossklänge erneut. Die Musik wurde an beiden Abschusspunkten um 7,5 dB abgesenkt. Beleg `Build/boss-sound/coop-with-score/report.json`.
+
+### Heilimpuls der gegnerischen Sanitäter
+
+- Offene blaue Klammern markieren die Quelle. Unterbrochene, schmaler werdende Linien laufen zu den geheilten Gegnern und enden an einem Plus. Eine dunkelblaue Kontur hebt die Zeichnung von der Menge ab. Form und Farbe unterscheiden sie vom mintgrünen Heilkreis der Helden.
+- Der Server zeichnet einen Impuls nur bei einem tatsächlichen LP-Gewinn und überträgt ihn mit Zeitstempel und Weltpositionen. Die Heilung beträgt weiterhin bis zu 12 LP je berechtigtem Gegner im Umkreis von 260 cm zuzüglich Zielradius, mit 2,8 s zwischen den Versuchen. Ein Impuls dauert 0,46 s. Gezeichnet werden höchstens vier Verbindungen pro Impuls, zuerst zu Bossen und dann zu den nächsten Empfängern. Die Heilung erfasst alle berechtigten Gegner.
+- `-ws2healtrace` protokolliert Auslösung und Darstellung. `-ws2healproof=1` startet nach dem regulären Arena-Start eine kontrollierte Probe mit 300 Gegnern. `-ws2healshot=<absoluter PNG-Pfad>` erfasst eine dichte Szene mit sichtbarer Quelle und sichtbaren Zielen.
+- Im entpackten Spiel gewann der Kurhaus-Koloss 12 LP, der fast volle Gegner 5 LP. Die übrigen sechs verletzten Gegner gewannen je 12 LP. Die drei Kontrollen mit vollen LP, ausgeschaltet oder außerhalb der Reichweite blieben unverändert. Der Heilversuch ohne fehlende LP erzeugte keinen zweiten Impuls. Auf beiden Koop-Rollen wichen die Weltpositionen von Quelle und vier Zielen um 0,0 cm vom Servertrace ab. In den vollständigen 720p-Bildern bestätigte die Pixelauswertung vier Linien solo und mindestens zwei je Koop-Sicht. Zwei frühe Offscreen-Aufnahmen mit fehlender Arenadarstellung wurden verworfen. Belege `Build/healer/solo/report.json` und `Build/healer/coop/report.json`.
+- Der beschleunigte lokale Koop-Durchlauf erreichte in beiden Versuchen den Händler nach Welle 19 und den Marktturm in Welle 20. Im ersten Versuch blieb der Marktturm nach 55 s bei 498,8 LP hinter Deckung. Die Wiederholung endete mit dem Sieg für zwei Spieler, einschließlich des Kamerafeedbacks auf beiden Rollen. Belege `Build/healer/boss-route-first/report.json` und `Build/healer/boss-route-repeat/report.json`.
+
+### Eigenes Modell und Animation des Sanitäters
+
+- `SM_HealerMedic` hat einen elfenbeinfarbenen Rückenkasten mit einem indigofarbenen Kreuz, einen dunklen petrolfarbenen Körper und einen asymmetrisch getragenen Defibrillator. Das Kreuz liegt auf der Oberseite des Kastens, damit man die Rolle aus der Arenaperspektive vor dem Heilimpuls erkennt. Die Blender-Quelle liegt unter `Art/Source/enemy_healer_medic.blend`.
+- Das Modell verwendet 778 Dreiecke, einen Materialslot und 16 Eckfarben. Der Bewegungsatlas enthält 444 Spalten und 20 Laufphasen bei 24 Bildern pro Sekunde. Nach erneutem Öffnen der Quelldatei lagen alle 8.880 geprüften Positionen innerhalb von 0,83 mm zum Atlas. Unreal prüfte die Animationstextur und die Adressierung an 2.334 Dreiecksecken im Import und in einem getrennten Wiederladevorgang. Belege `Build/medic-art/import.json` und `reload.json`.
+- Die Laufdarstellung richtet sich nach der Bewegung im Spiel. Eine wirksame Heilung löst eine kurze Körperbewegung aus, deren Zustand vom Host an die Clients übertragen wird. `-ws2legacyhealerart` lädt das bisherige Modell für Vergleiche. `-ws2healerframe=N` hält einen Frame zur Sichtprüfung an, `-ws2healerarttrace` protokolliert Modell, Ausrichtung und Heilpose. Die Art-Arbeit lief in Blender und Unreal.
+- Am Warmen Damm stimmen die Positionsprüfsummen aller 300 Sanitäter an beiden Aufnahmezeitpunkten zwischen altem Modell, neuem Modell und den fixierten Laufphasen 0 und 8 überein. Alle 16 Richtungssektoren kommen im Lauf vor. Die separate Innenstadt-Probe zeigt die tatsächlich ausgelöste Heilung und die Pose am gemeldeten Quellpunkt in der Solo-, Host- und Client-Sicht. Pro Heilimpuls gewinnen acht Gegner zusammen 89 LP. Der Prüflauf verwarf frühe Offscreen-Bilder ohne vollständige Arena und wiederholte sie aus demselben Paket. Belege `Build/medic-art/model/report.json`, `solo/report.json` und `coop/report.json`.
+
+### Warmer Damm bei Abendlicht
+
+Ein Kiesrundweg mit Mittelachse, Steinterrassen und ruhigen Rasenflächen bildet den neuen Boden. Am Rand steht ein in Blender gebauter Musikpavillon aus Sandstein und verwittertem Kupfer. Das Einzelmesh hat 1.492 Dreiecke, sechs PBR-Materialien und einen Bodenpivot. Es besetzt den bereits vorhandenen Gebäudeblock neben dem Wegweiser. Alle anderen Bauplätze lassen sich am bisherigen Layout wiedererkennen.
+
+- Bodenkarte `Art/Textures/Arena/Warmerdamm/T_WS2WarmerdammGround.png`, 2048 × 1024. Regenerieren mit `Art/scripts/gen_warmerdamm_ground.py`, gezielt in Unreal importieren mit `Tools/import_warmerdamm_ground.py`. Das unbeleuchtete Material tastet die Karte aus Weltkoordinaten ab. Das setzt die aktuelle Arenagröße und den Weltursprung der Arena voraus.
+- Pavillonquelle `Art/Source/warmerdamm_music_pavilion.blend`, Export `Art/Export/Arena/Warmerdamm/SM_Warmerdamm_MusicPavilion.glb`. Gezielter Import mit `Tools/import_assets.py -ws2import=MusicPavilion`. Unreal bestätigte die Originalmaße 190 × 160 × 143 cm. Das Platzierungsskript skaliert die sichtbare Grundfläche auf das bestehende Baugrundstück. Belege `Build/ws2_park_ground_import_final.log` und `Build/ws2_park_pavilion_import.log`.
+- Gift ist durch einen unterbrochenen Rand mit Kreuz markiert. Beschleunigung hat einen geschlossenen Rand mit Doppelwinkel. Niedrige Hecken zeigen die beiden beweglichen Sperren, die Striche im Boden markieren ihre Bahn. Der Vergleichsschalter `-ws2legacypark` schaltet den Boden, die Kulissen und die Bodensignale zurück. Die beiden Varianten verwenden 17 Kollisionsblöcke, ein Giftfeld, sechs Tempofelder und zwei bewegliche Sperren. Logmarker `PARK DRESSING` und `PARK TELEGRAPHS`.
+- A/B im gleichen Editor-Build bei 1280 × 720. Reguläre Welle bei 8 s mit 9 bzw. 8 sichtbaren Gegnern. Dichte Welle bei 14 s mit 300 Startgegnern und 264 sichtbaren Gegnern im neuen Bild. Im neuen Lauf wurden normaler Treffer bei 298, Krit bei 290 und Block bei 284 aktiven Gegnern gezeichnet. In der regulären Aufnahme fiel das 90. Perzentil der encodierten Helligkeit in den beiden seitlichen Bildbereichen von 0,652 auf 0,337. Die Werte beziehen sich auf dieses A/B-Bildpaar. Belege `Build/ws2_park_legacy_normal.log`, `Build/ws2_park_candidate_normal.log`, `Build/ws2_park_legacy_dense.log` und `Build/ws2_park_candidate_dense.log`.
+- Eine zusätzliche Ansicht mit per Editor-Konsole erweitertem FOV zeigt das Giftfeld mit gestricheltem Rand und sämtliche sechs Tempofelder gleichzeitig. Beleg `Build/ws2_park_full_wide.log` und Übersichtsbild in den Chat-Ausgaben.
+
+Shipping-Build `0.2.0-WarmerDammDuskPreview` mit geprüften Dateien und Archiven in `Dist/`. Der laufende entpackte Build hat Boden, Pavillon und alle 194 Markierungen gebunden. Im dichten Lauf meldete er den neuen Panzer und alle drei Trefferformen. Die Aufnahme bei 11 s zeigt 273 aktive Gegner. Beleg `Build/ws2_park_shipping.trace`.
+
+Direktbeitritt mit zwei Prozessen aus dem entpackten Dusk-ZIP. Host und Client meldeten `RESULT PASS`, Welle 3 und Level 4. Beide luden Boden, Pavillon und Feldmarkierungen. Die beiden Aufnahmen zeigen 33 Gegner und getrennte Spielerslots. Belege `Build/ws2_park_shipping_direct_host.trace` und `Build/ws2_park_shipping_direct_client.trace`.
+
+### Schutzdächer und Laternen an der Promenade
+
+- Die fünf kleinen Schutzdächer bestehen aus einem sichtbaren Sandsteinsockel, einem eingerückten Schieferdach mit Stehfalzen, vier gusseisernen Stützen und einer Holzbank. Der Sockel wird auf die vorhandenen Deckungsrechtecke skaliert. Das Dach steht am 200 × 160 × 165 cm großen Blender-Modell auf jeder Seite mindestens 13,2 cm hinter der Sockelkante. Der Musikpavillon hat seinen eigenen Bauplatz.
+- An den elf Leuchtenplätzen stehen Jugendstillaternen mit bernsteinfarbenen Scheiben. Ihr mittiger Bodenpivot und ihre Maße von 45 × 45 × 334 cm entsprechen dem bisherigen Modell. Die Position und die Dekoration am Wegweiser liegen im vorhandenen Promenadenlayout.
+- Die editierbaren Quellen liegen in `Art/Source/warmerdamm_park_shelter.blend` und `Art/Source/warmerdamm_promenade_lamp.blend`. Schutzdach und Laterne haben 1.320 beziehungsweise 848 Dreiecke und je einen Materialslot. `Tools/import_warmerdamm_promenade.py` lädt die Exporte und bindet das bereits vorhandene Parkmaterial. Die getrennte Prüfung las die gespeicherten Meshes und die Vertexfarben erneut ein. Die anderen Parkpakete behielten ihre SHA-256-Werte. Belege `Build/park-promenade/verified/import.json` und `verify.json`. Es fielen keine weiteren Meshy-Credits an.
+- `-ws2legacypromenade` wählt die früheren Schutzdächer und Leuchten im Abendlicht. `-ws2promenadetrace` protokolliert die gebundenen Modelle und den Digest der Arenageometrie. Zusammen mit `-ws2parkcovertrace=<absoluter Pfadstamm>` zeichnet der Solo-Lauf die projizierten Bildgrenzen der Ausstattung auf.
+- Die Bildprobe bei 1280 × 720 hat nach rund 3 und 6 s jeweils ein vollständig sichtbares Schutzdach und zwei vollständig sichtbare Laternen verglichen. Eine frühe Offscreen-Aufnahme ohne gerenderte Arena wurde verworfen. Die Wiederholung verwendete dieselbe entpackte Shipping-EXE. In beiden Varianten stimmt der Digest `9af298b4` für die 17 Kollisionsblöcke, die Bewegungsbahnen und die Felder überein. Die Mesh-Grundrisse aller fünf Schutzdächer wurden an den zugehörigen Deckungsflächen gemessen. Alle elf dekorativen Lampen behielten ihre Position. Belege `Build/park-promenade/verified/visual/promenade-report.json` und die beiden Vergleichstafeln im selben Ordner.
+- Der lokale Gast trat nach 12,75 s bei. Host und Gast meldeten fünf Schutzdächer, elf Laternen, einen Musikpavillon, einen Wegweiser und zwei Pflanztröge. Beide erreichten Welle 3 und Level 4. In je 376 Messungen über die gemeinsame Windows-Uhr wich die Position der fahrenden Tröge um maximal 0,64 und 0,98 cm ab. Der ergänzende Abgleich über geschätzte Serverzeit lag erneut außerhalb seiner Toleranz. Belege `Build/park-promenade/verified/promenade-online-art.json` und `coop-report.json`.
+- Die dichte Welle erreichte 300 Gegner. Die Trefferformen wurden bei 298 aktiven Gegnern für den normalen Treffer, 293 für den Block und 290 für den kritischen Treffer bestätigt. Das Cook-Manifest enthält weiterhin alle 14 Paare aus Startwaffenmodell und HUD-Sprite und den Waffen-Effektatlas. Belege `Build/park-promenade/verified/dense/report.json` und `cook-retained-assets.json`.
+
+### Bewegliche Pflanztröge am Warmen Damm
+
+- Die zwei fahrenden Sperren im Abendlicht haben einen Sandsteintrog, eine geschnittene Eibenhecke und einen gusseisernen Unterbau. Die durchgehende Steinkante folgt dem vorhandenen Rechteck von 250 × 46 cm. Das Mesh reicht 58 cm über den Boden. Die übrigen Hecken verwenden ihr bisheriges Modell.
+- Die editierbare Quelle liegt in `Art/Source/warmerdamm_moving_planter.blend`. Der Generator `Art/scripts/build_warmerdamm_moving_planter.py` exportiert ein GLB mit 1.246 Dreiecken, einem Materialslot und 15 Vertexfarben. `Tools/import_warmerdamm_moving_planter.py` importiert das Mesh und das Arenamaterial. Ein zweiter Unreal-Prozess prüfte beide gespeicherten Assets, den Bodenpivot und die Prüfsummen der vier früheren Heckenpakete. Belege `Build/park-moving-planter/verified/import.json` und `verify.json`. Für den Trog fielen keine weiteren Meshy-Credits an.
+- `-ws2legacyparkplanters` wählt für die beiden Sperren die bisherige Hecke innerhalb desselben Parklayouts. `-ws2parkcovertrace=<absoluter Pfadstamm>` erfasst im Solo die sichtbaren Begrenzungen und die Kollision bei 3 und 6 s. Dabei prüft die Geschossgeometrie pro Sperre einen Kontakt durch die Mitte und eine freie Bahn knapp neben dem Ende.
+- Die erste Offscreen-Aufnahme zeigte nur das HUD und wurde verworfen. Die Wiederholung nutzte dieselbe entpackte Shipping-EXE. Der Prüfer richtete die Bildausschnitte an den jeweils projizierten Sperren aus und glich die Kollisionskoordinaten über den gemeldeten Phasenversatz von 13 ms ab. Die größte Abweichung der errechneten Basisrechtecke betrug 0,0364 cm. Beide Schussproben bestanden für jede Sperre in beiden Varianten und Phasen. Der Prüfbericht und beide Vergleichstafeln liegen in `Build/park-moving-planter/verified/visual-retry`.
+- Im Gefecht am Warmen Damm mit bis zu 300 Gegnern wurden normaler Treffer, Block und kritischer Treffer bei 298, 280 und 269 aktiven Gegnern im Bild bestätigt. Beleg `Build/park-moving-planter/verified/dense/report.json`.
+- Im lokalen Koop trat der Gast 12,69 s nach Host-Bereitschaft bei. Beide Rollen erreichten Welle 3 und Level 4. In je 376 Messungen über die gemeinsame Windows-Uhr lag die maximale Abweichung zwischen Host und Gast bei 0,79 und 1,23 cm. Sichtmodell und logisches Rechteck hatten auf beiden Seiten denselben Mittelpunkt. Der ergänzende Abgleich über geschätzte Serverzeit wich stärker ab und bestand dessen Toleranzprüfung nicht. Beleg `Build/park-moving-planter/verified/coop-report.json`.
+
+### Bewegliche Sperren bei spätem Koop-Beitritt
+
+Die Arena repliziert eine vom Host gemessene Phasenzeit für sämtliche beweglichen Sperren. Der Host schreibt seine simulierte Tickzeit fort. Der Client verwendet die letzte empfangene Phase und extrapoliert höchstens 100 ms. Sichtmodell und Kollisionsrechteck erhalten gemeinsam die daraus berechnete Position. Die Arena strebt bei beweglichen Sperren 20 Replikationsupdates pro Sekunde an.
+
+- Kontrollversuch und Wiederholung im Editor. Der Client wurde etwa 12 s nach Host-Freigabe gestartet und war einschließlich Startzeit nach etwa 25,5 s im Spiel. Im Ausgangslauf betrug die maximale Abweichung pro Sperre 181,44 und 262,70 cm. Nach der Korrektur lagen die Maxima bei 1,05 und 1,77 cm. Nachzeitraum 37,55 s mit 369 verglichenen Positionen pro Sperre. Sichtmodell und logisches Rechteck hatten auf beiden Seiten den gleichen Mittelpunkt auf Protokollgenauigkeit.
+- `-ws2wallsyncproof=1` schreibt pro Sperre Phase, geschätzte Unreal-Serverzeit sowie logischen und gerenderten Mittelpunkt. Der Loopback-Vergleich richtet beide Prozesse an der gemeinsamen monotonen Windows-Uhr aus. Diese Zeitwerte eignen sich nur für Prozesse auf demselben PC. Belege `Build/ws2_wall_before_host.trace`, `Build/ws2_wall_before_client.trace`, `Build/ws2_wall_after_host.trace` und `Build/ws2_wall_after_client.trace`.
+- Die Solopause ließ im früheren Dusk-Paket und im ersten Prüfbuild einen bereits eingeplanten Bewegungsschritt im Pausenframe durch. Figur und Sperren prüfen jetzt den aktiven Pausenzustand vor der Bewegung. Der erneute Solotest meldet `hold=PASS` mit Figurversatz und Weltzeitdifferenz jeweils 0,000 sowie `resume=PASS`. Die Sperren protokollierten während der 1,5 s Pause keine Aktualisierung. Beleg `Build/ws2_wall_solo_pause_fixed.trace`.
+- Den Shipping-Build `0.2.0-WarmerDammWallSyncPreview` aus dem entpackten Runtime-ZIP gestartet. Dokumentation des bestehenden Releases und Manifeste der neuen Archive stimmen. Im Solo-Gefecht mit 300 Startgegnern wurden Parkboden, Pavillon, Panzer und alle drei Trefferformen bestätigt. Die Aufnahme bei 11 s zeigt 261 aktive Gegner. Beleg `Build/ws2_wall_shipping.trace`.
+- Spätbeitritt aus demselben entpackten Shipping-Paket mit getrennten Benutzerverzeichnissen. Der Client trat 13,98 s nach Host-Freigabe bei. Host und Client meldeten `RESULT PASS` für zwei Spieler, Welle 3 und Level 5. In je 376 Messungen pro Sperre lagen die größten Abweichungen bei 1,11 und 1,51 cm. Die Sichtmodelle und Kollisionsrechtecke hatten in allen Messungen denselben Mittelpunkt. Belege `Build/ws2_wall_shipping_late_host.trace` und `Build/ws2_wall_shipping_late_client.trace`. Die physische Zwei-PC-Abnahme ist noch offen.
+
+### Beute und Level-up
+
+Material liegt als mintfarbene, sechseckige Marke im Gefecht. Funde ab vier Material werden um 22 % größer gezeichnet. Die Marke liegt optisch vor normalen Gegnern. Ihre Projektion folgt der bisherigen Beuteposition auf dem Bildschirm. `-ws2legacypickup` ruft die frühere grüne Scheibe für Vergleiche auf. Fehlt das Unreal-Mesh, verwendet die Darstellung ebenfalls die Scheibe.
+
+- Blender-Quelle `Art/Source/material_salvage.blend`, Generator `Art/scripts/gen_material_salvage.py`, Export `Art/Export/Props/SM_MaterialSalvage.glb`. Die 72 Dreiecke ergeben eine ungefähr 29 × 25 × 2,5 cm große Marke mit drei Materialien. Gezielter Import mit `Tools/import_assets.py -ws2import=MaterialSalvage`. Beleg `Build/ws2_loot_import.log`.
+- Material aus aufgesammelter Beute kommt in den gemeinsamen Vorrat. Neben dem Materialzähler sieht der einsammelnde Spieler eine Sekunde lang seinen persönlichen Zuwachs. Schnell aufeinanderfolgende Funde werden addiert. Der Client empfängt dafür seinen kumulierten Eigenanteil. Gegnerabschüsse liefern weiterhin die Erfahrung für den Levelaufstieg.
+- Die Auswahl zeigt Karten mit Preis, Wirkung und eventuellem Fehlbetrag. Wählen mit 1, 2 oder 3, neu würfeln mit R. Die Spiellogik prüft Deckung und Anwendbarkeit auf dem Host. Bei Ablauf wählt sie das erste ausführbare Angebot mit ausreichendem Material. Ist keines verfügbar, schließt die Auswahl ohne Kauf.
+- Im Paket `0.2.0-LootAndLevelupPreview` waren sechs der 24 direkten Statwerte spielwirksam. Die übrigen Karten waren gesperrt und konnten kein Material abbuchen. Der nächste Abschnitt dokumentiert die erweiterten Werte.
+- Das A/B im selben Editor-Build startete mit jeweils 300 Gegnern. Die Aufnahmen bei 8 s zeigen 281 Gegner mit der Beutemarke und 282 mit der früheren Scheibe. Im neuen Lauf zeichnete Unreal normalen Schaden bei 298 Gegnern, Block bei 293 und Krit bei 287. Der Audiotrace belegt 66 Beute- und 6 Level-up-Signale bei offenem, nicht stummem Audiokanal. Belege `Build/ws2_loot_v3_dense.log`, `Build/ws2_loot_v3_dense.audio.log` und `Build/ws2_loot_v3_legacy_dense.log`.
+- Die Level-up-Aufnahme zeigt zwei bezahlbare Angebote bei 168 Material. Die Waffe kostet 32, der Gegenstand 45. Die ausgegraute HP-Regeneration ist gesperrt. Die automatische Wahl kauft die Waffe für 32. `-ws2shopproof=1` protokolliert die Karten einschließlich ihrer Verfügbarkeit. Mit `-ws2shopshots=<absoluter Pfadstamm>` lässt sich das erste gefüllte Level-up-HUD aufnehmen.
+- Der Test `-ws2shopfundsproof=1` versucht einen Kauf für 32 bei Guthaben 0. Anschließend versucht er denselben Waffenrang ein zweites Mal bei Guthaben 57. Beide Käufe werden abgelehnt. Das Guthaben bleibt jeweils gleich und der Shop bleibt für eine andere Wahl offen. Der Ablauf bei Guthaben 0 schließt den Shop ohne Kauf. Beleg `Build/ws2_loot_v3_funds.log`.
+- `0.2.0-LootAndLevelupPreview` wurde für Windows Shipping gekocht und aus dem geprüften Runtime-ZIP gestartet. Die beiden 1280 × 720-Aufnahmen zeigen die dichte Welle mit 281 Gegnern und das gefüllte Level-up-HUD. Der Tracelauf bestätigt alle drei Trefferformen, den Park samt Pavillon, den animierten Panzer und die Beutemarken. Beleg `Build/ws2_loot_shipping.trace`.
+- Beim Direktbeitritt aus demselben Paket auf `127.0.0.1:7777` erreichten zwei getrennte Prozesse Welle 3 und Level 4. Beide zeichneten normale und größere Beutemarken und meldeten `RESULT PASS`. Ein Prüffund durch den Client erhöhte den gemeinsamen Vorrat von 83 auf 90. Die persönliche Gutschrift erschien nur im Client-HUD. Belege `Build/ws2_loot_shipping_direct_host.trace` und `Build/ws2_loot_shipping_direct_client.trace`.
+- Der beschleunigte Shipping-Regressionslauf am Warmen Damm erreichte 20 von 20 Wellen. Der Validator aus `Tools/run_packaged_proof.py` bestätigte alle elf Prüfungen. Der Bericht enthält vier Levelaufstiege und 19 Shop-Sitzungen. Die Katalogprüfung deckt 40 Waffen, 160 Waffenränge, 44 Gegenstände, 24 Statwerte und fünf Elemente ab. Sie prüft die Angebotsrotation. Die gesperrten Stat-Karten sind weiterhin im Katalog enthalten. Beleg `Build/ws2_loot_shipping_progression.json`.
+
+### Wirksame Level-up-Werte
+
+Spielwirkung und Beschreibung der direkten Stat-Karten verwenden die kanonischen IDs und Werte aus `Content/Data/stats.json`. Der Host stellt Materialpreis, Effekttext und Verfügbarkeit zusammen mit einer Angebotsrevision bereit. Eine Auswahl gilt für die angezeigte Revision und wirkt auf den Pawn des Käufers. Das Material bleibt ein gemeinsamer Vorrat.
+
+- Elf zusätzliche direkte Werte sind kaufbar. Das sind +1,5 LP Regeneration pro Sekunde, +5 % Lebensraub, je +12 % Nah- und Fernkampfschaden, +20 Elementarwert, +20 % auf den Krit-Multiplikator, +2 Rüstung, +7 Prozentpunkte Ausweichen, +25 % Explosionsradius, ein weiteres Projektilziel und +15 % Rückstoß. Die bisherigen sechs Werte behalten ihre Beträge.
+- Elementarwert verstärkt elementare Angriffe mit dem bisherigen Faktor 0,3. Lebensraub heilt den tatsächlichen Schützen anhand des nach Schild und Rüstung abgezogenen Gegnerlebens. Ein niedergeschlagener Schütze wird dadurch nicht wiederbelebt. Mehr Explosionsradius setzt einen vorhandenen Flächeneffekt voraus. Der zusätzliche Durchschlag wirkt bei gewöhnlichen Projektilen. Bewegungstempo wird dem Client für die Bewegungsvorhersage repliziert. Negative Rüstung erhöht erlittenen Schaden mit einer begrenzten Kurve.
+- Im Paket `0.2.0-StatChoicesPreview` waren Technik, Glück, Ernte, EP-Gewinn, Abpraller, Fähigkeitsstufe und Fähigkeits-CD als direkte Angebote gesperrt. Alle 24 Einträge bleiben in der Rotation. Der folgende Abschnitt dokumentiert die beiden neuen Fähigkeitskäufe.
+- Der Unreal-Prüflauf `-ws2statproof=1` hat an der ersten Level-up-Wahl 24 einzelne Käufe versucht. Bei 17 Angeboten änderte sich der richtige Pawn-Wert und der Vorrat fiel bei Preis 13 von 80 auf 67. Sieben Angebote ließen Wert und Vorrat gleich. Ein Aufruf mit alter Revision und einer ohne Käufer wurden ebenfalls abgewiesen. `-ws2statregenproof=1` kaufte danach HP-Regeneration und maß 3,001 wiederhergestellte LP in 2,001 Spielsekunden. Beleg `Build/ws2_stats_editor_final.audio.log`.
+- `-ws2statcombatproof=1` prüft Projektile über die normale Trefferverarbeitung. Ein Treffer, den der Schild vollständig abfing, heilte 0 LP. Bei einem Ziel mit 3 verbleibenden LP gab der Prüffaktor von 50 % dem Schützen 1,5 LP. Der näher am Einschlag stehende Mitspieler erhielt 0 LP. Durchschlag traf mit +1 zusätzlich das zweite Ziel. Der Explosionsvergleich traf das Ziel in 93 cm Entfernung nur bei vergrößertem Prüfradius (90 statt 60 cm). Beleg `Build/ws2_stats_editor_final.audio.log`.
+- Das entpackte Shipping-ZIP `0.2.0-StatChoicesPreview` hat den Katalog- und den Projektilprüflauf erneut bestanden. Beim Lauf mit 300 Startgegnern zeichnete es alle drei Trefferformen und nahm die echte Level-up-Wahl mit Angebotspreisen auf. Geprüft wurden auch die Dateimanifeste und der SHA-256 des separaten Runtime-ZIP. Beleg `Build/ws2_stats_shipping.trace`.
+- `-ws2netstatproof=1` prüfte in zwei lokalen Shipping-Prozessen die erste Level-up-Wahl. Der Client löste über Taste 3 den Kauf von +10 maximalen LP aus. Beide HUDs zeigten dieselben drei Preise. Der Host buchte 16 Material vom gemeinsamen Guthaben ab (126 auf 110), erhöhte die maximalen LP des Käufers von 218 auf 228 und behielt als Host 218 LP. Der Client sah den replizierten Wert 228. Beide Rollen meldeten `RESULT PASS` in Welle 3 auf Level 5. Belege `Build/ws2_stats_shipping_direct_host.trace` und `Build/ws2_stats_shipping_direct_client.trace`.
+- Der neue beschleunigte Shipping-Regressionslauf am Warmen Damm erreichte 20 von 20 Wellen mit vier Levelaufstiegen, 19 Shop-Sitzungen und elf bestandenen Prüfungen des bestehenden Validators. Der Katalogtest erfasst auch die sieben gesperrten Einträge als Karten in der Rotation. Beleg `Build/ws2_stats_progression_shipping_warmerdamm.json`. Die 98 Unit-Tests und der lokale Release-Preflight liefen erneut erfolgreich.
+
+### Heldenfähigkeiten
+
+`Q` oder die obere Aktionstaste auf dem Gamepad löst die Fähigkeit der gewählten Figur aus. Der Host entscheidet über Auslösung und Ziel. Während eines Shops, in der Pause, außerhalb einer aktiven Welle und im Down-Zustand ruht die aktive Eingabe. Ein HUD-Feld zeigt Name, Stufe und Abklingzeit. Farbige Kegel, Linien und Flächen zeigen am Boden, wo eine Fähigkeit wirkt. Koop synchronisiert den Effekt und die Zeitbasis über den Pawn und die Serverzeit.
+
+| Figur | Fähigkeit im Gefecht |
+| --- | --- |
+| Leonidas | Wasserfächer mit Schaden, Schub und Verlangsamung. |
+| Sylvia | Heilt nahe Verbündete und gibt kurz Rüstung und Schutz vor Giftfeldern. |
+| Sebbo | Sprintet in Bewegungsrichtung, ist kurz geschützt und betäubt nahe Gegner am Ziel. |
+| Ranger | Markiert Gegner im Fächer für fünf Sekunden erhöhten HP-Schaden. |
+| T.Boehmer | Beschleunigt verbündete Figuren im Umkreis und verlangsamt Gegner. |
+| Nova | Steigert für vier Sekunden eigenes Angriffstempo und Krit-Chance. |
+| Kleeblatt | Lässt Material fallen und zieht einen Kurzbonus für Heilung, Tempo oder Angriffstempo. |
+| Ingenieur | Platziert ein sechs Sekunden feuerndes Geschütz. Technik erhöht dessen Schaden. |
+| Cyborg | Passiver Notstrom fängt einen tödlichen Treffer höchstens einmal pro Welle ab. Er stellt Basis 30 % der maximalen LP wieder her und löst eine Elektro-Nova aus. |
+| Rockstar | Verursacht einen radialen Stoß und erhält kurz Bewegungstempo. |
+| Greta | Zieht Gegner mit wiederholten Impulsen in eine Fläche, bremst und beschädigt sie. |
+| Kiosk-Manni | Wirft eine Snack-Ladung mit Material, Heilung und Angriffstempo im Zielbereich. |
+| Ö | Betäubt und verlangsamt Gegner im Umkreis und verbessert das Angriffstempo naher Verbündeter. |
+| Blindgänger | Markiert eine Sprengfläche, die nach 0,82 s detoniert. |
+| Baustellen-Petra | Zieht ein einzelnes Ziel heran und löst eine Druckwelle am tatsächlich erreichten Ort aus. |
+| Kobra | Stürmt bis vor den Gegner. Der Aufprall betäubt und markiert Ziele. |
+
+- Je zusätzlicher Stufe kommen 18 % des Basiswerts zu den skalierenden Fähigkeitseffekten hinzu. Eine Cooldown-Karte multipliziert die nächste Abklingzeit mit 0,88 bis zur Untergrenze von 1,5 s. 19 der 24 direkten Stat-Karten sind damit aktiv. Technik, Glück, Ernte, EP-Gewinn und Abpraller sind als direkte Karten weiter gesperrt.
+- Der Heldenname wird beim Koop-Beitritt vor der Pawn-Erstellung auf dem Server aufgelöst. Die laufende Runde hat keinen Heldenwechsel, der Gesundheit, Fähigkeit oder Cooldown zurücksetzt. Nova, Cyborg und Blindgänger starteten zuvor wegen der Skalierung negativer LP-Modifikatoren mit negativem Maximalleben. Die negativen Autorenwerte werden jetzt als direkte LP-Abzüge berechnet, die positiven Boni behalten ihren früheren Betrag.
+- Der Editor-Prüflauf `-ws2abilityproof=1` bestätigte 16 Fähigkeiten und wies sämtliche unmittelbar wiederholten Versuche ab. Der Löschstrahl verursachte 36 LP vorn und 0 LP hinten. Eine gleiche Probe mit und ohne Rangermarke verursachte 27 und 20 LP. Sebbo legte 310 cm zurück und nahm beim gleichen Prüftreffer 0 statt 18 LP Schaden. Sylvia heilte 30 LP und gab 4 Rüstung. Cyborg fing einen tödlichen Treffer bei 30 % LP ab und blieb nach Ablauf des Cooldowns in derselben Welle gesperrt. Novas Rang-2-Probe erhöhte den Angriffstempo-Bonus von 80 auf 94,4 Prozentpunkte und verkürzte den Cooldown von 14 auf 12,32 s. Beleg `Build/ws2_abilities_v2_matrix.audio.log`.
+- Im dichten Editor-Lauf mit 300 Startgegnern erfasste der Löschstrahl 32 Ziele. Die ausgelöste Aufnahme zeigt den Wasserfächer bei 267 Gegnern und 9 s Abklingzeit. Der Fähigkeitsklang wurde bei offenem, nicht stummem Audiokanal ausgegeben. `-ws2abilityshots=<absoluter Pfadstamm>` erfasst den eigenen projizierten Fähigkeiteneffekt. Beleg `Build/ws2_abilities_v2_dense.audio.log`.
+- Das entpackte Windows-Shipping-ZIP bestand den dichten Gefechtslauf mit den bisherigen Trefferformen und Beuteeffekten. In einer getrennten Runde bestätigte es alle 16 Fähigkeiten. Die Kaufprüfung bestätigte 19 aktive und fünf gesperrte Stat-Karten. Stufe und Cooldown-Karte kosteten jeweils 13 Material in Welle 1. Belege `Build/ws2_abilities_shipping.trace` und `Build/ws2_abilities_shipping_matrix.trace`.
+- Der beschleunigte Regressionslauf aus der entpackten Fassung erreichte 20 von 20 Wellen. Der bisherige Validator meldete mit vier Levelaufstiegen und 19 Shop-Sitzungen elf bestandene Prüfungen. Die 98 Unit-Tests und der lokale Release-Preflight waren erneut erfolgreich. Beleg `Build/ws2_abilities_progression_shipping_warmerdamm.json`.
+- In zwei lokalen Shipping-Prozessen löste Blindgänger als Client den Sprengsatz per Q aus. Der Host protokollierte den Cast für denselben Spieler, und der Client zeichnete zwei projizierte Warnringe und 9,965 s Rest-Cooldown. Beide Rollen erreichten Welle 3 und Level 5. Die LAN-Testautomatik ersetzt den Gegnerbestand 0,6 s nach dem Beitritt. Erster und späterer Versuch belegen deshalb die Eingabe, Replikation, Warnfläche und Detonation, und meldeten in diesem Ablauf jeweils null Treffer. Belege `Build/ws2_abilities_shipping_direct_host.trace` und `Build/ws2_abilities_shipping_direct_client.trace`.
+- Den Sprengschaden getrennt in einer dichten Editor-Welle ohne LAN-Testautomatik geprüft. Die Warnfläche war bei 268 Gegnern sichtbar. Danach traf die tatsächliche Detonation 239 Ziele bei einem Radius von 299 cm. Beleg `Build/ws2_blast_dense_editor.audio.log`.
+
+### Vorwarnung bei Bossangriffen
+
+Der Host speichert Position, Richtungen und Zeitpunkt beim Ausholen. Derselbe Plan steuert die Bodenwarnung und den anschließenden Beschuss. Der Boss hält seine Position während der Vorwarnung. Wandert der Spieler aus einem gezielten Fächer, dreht die laufende Salve ihre Richtung nicht mit. Die Anzeige verwendet gestrichelte Bahnen in Bernstein und Rot und einen eigenen Warnklang.
+
+| Warnbild | Was anschließend auslöst | Vorlauf |
+| --- | --- | --- |
+| Radiale Richtungsmarken | Ring oder langsame Minen aus den markierten Richtungen | 0,62 s |
+| Fächer mit Randstrahlen | Gerichtete Salve im gespeicherten Fächer | 0,68 s |
+| Vier Achsen | Vier schnelle Projektile entlang den Richtungen | 0,72 s |
+| Gestaffelte Richtungsmarken | Streusalve entlang den vorab gewählten Richtungen | 0,74 s |
+| Korridor mit Richtungspfeilen und abgerundeten Enden | Ansturm bis zum freien Ende des Korridors. Berührung kann einmal pro Spieler Schaden verursachen. | 0,82 s |
+
+- Projektilzahlen, Geschwindigkeiten, Schaden und Beschwörungen folgen den bestehenden Mustern. Die historischen Namen `spiral` und `stoneRain` kündigen den tatsächlich implementierten schmalen Fächer beziehungsweise die Projektilstreuung an. `lasergrid`, `spireLasers` und `rails` feuern vier Projektile. Die Vorwarnung zeichnet deren Bahnen.
+- Phasenwechsel, Betäubung, Tod oder ein Arena-Reset entfernen eine noch nicht aufgelöste Warnung. Der Ansturm hält vor Hindernissen. Der Schwung kann höchstens einmal pro Spieler Kontakt auslösen. Der Host repliziert aktive Warnungen samt Seriennummer und Serverzeit. Die Warnung bleibt beim geöffneten Shop über dem Spielfeld sichtbar.
+- `-ws2bosswarningmatrix=1` prüfte die 24 Phasen aller acht Bosse. Zwischen Warnbeginn und Angriff vergingen 0,620 bis 0,821 Spielsekunden. Auf Protokollgenauigkeit stimmen Ursprung und Flugrichtung überein. Die Abbrüche durch Phasenwechsel, Betäubung und Tod erzeugten keinen Schuss derselben Warnung. Beleg `Build/ws2_boss_final_matrix.audio.log`.
+- Bei 300 Startgegnern zeigt die Aufnahme den Dampffächer der Thermalquelle bei 283 aktiven Gegnern. Zum Aufnahmezeitpunkt blieben 0,522 Spielsekunden. Danach feuerte die Phase nach insgesamt 0,682 s ihre 22 Projektile. Der Warnklang lief über einen aktiven Audiokanal. Beleg `Build/ws2_boss_final_dense.audio.log`.
+- `-ws2bosswarningchargeproof=1` platzierte Leonidas auf der angekündigten Bahn des Kurhaus-Kolosses. Der Ansturm zog ohne Prüfunverwundbarkeit genau einmal 22 LP ab. Die LP fielen von 80 auf 58. Beleg `Build/ws2_boss_charge_contact.audio.log`.
+- Das entpackte Shipping-ZIP bestand dieselbe Bossmatrix mit 24 Phasen und drei Abbrüchen. Der dichte Shipping-Sololauf hat zudem die Trefferformen, Beute und Shop-Anzeige geprüft. Belege `Build/ws2_boss_warnings_shipping_matrix.trace` und `Build/ws2_boss_warnings_shipping.trace`.
+- Im lokalen Shipping-Koop zeichneten Host und Client dieselbe Vorwarnung der Thermalquelle mit Seriennummer 1 und je neun Bildschirmbahnen. Beim Erstellen der Bilder blieben 0,525 s beim Host und 0,526 s beim Client. Der Host feuerte nach 0,683 s die 22 angekündigten Projektile. Beide Prozesse beendeten die Prüfung mit `NETVERIFY … RESULT PASS`. Belege `Build/ws2_boss_warnings_shipping_direct_retry_host.trace` und `Build/ws2_boss_warnings_shipping_direct_retry_client.trace`.
+
+### Shop zwischen regulären Wellen
+
+Der alte Stand startete Welle 2 bei geöffnetem Shop. Ohne Eingabe kaufte er danach einen Medi-Blaster für 32 Material. Der reguläre Vergleichslauf am Warmen Damm begann den Shop mit 95 Material und endete nach dem automatischen Kauf mit 63. Beleg `Build/ws2_shop_before_editor.trace`.
+
+- Der reguläre Shop hält den nächsten Wellenstart an, bis jemand ein Angebot kauft oder der Host **Weiter ohne Kauf** wählt. Bei einem Kauf prüft der Host erneut Angebot, Revision und gemeinsame Kasse. Die Figur, die den Kauf auslöst, erhält die Verbesserung. Im Solo erscheint dieselbe Option zum Überspringen.
+- Angebote und Aktionen sind anklickbar. Die Zahlentasten `1`–`3` wählen ein Angebot, `R` zieht neue Angebote zum angezeigten Materialpreis und `0` setzt die Runde beim Host oder im Solo ohne Kauf fort. Unbezahlbare Karten bleiben sichtbar.
+- Während der Pause zwischen den Wellen setzt Bodenschaden aus. Passive Regeneration setzt erst mit der nächsten Welle wieder ein. Der automatisierte Prüfbetrieb mit `-ws2auto` behält seinen eigenen Takt.
+- Die aktuellen Angebote nutzen breitere Karten mit größeren Namen und Effekten. Preis und Fehlbetrag stehen in eigenen Zeilen. Die Kaufbestätigung nennt im Koop den Käufer, die Verbesserung und den Materialabzug.
+- Nach einem regulären Kauf oder **Weiter ohne Kauf** kündigt das HUD die kommende Welle an. Der Host setzt die Startzeit 1,5 s nach der Entscheidung. Gäste berechnen ihren Countdown aus derselben replizierten Serverzeit. Das Shopfenster gibt vorher das Spielfeld frei und die Figuren können sich neu positionieren. Währenddessen läuft die beendete Welle nicht weiter.
+- Die finale ShopFlowPreview hielt den regulären Shop in den Prüfläufen mindestens 10,5 s offen. Der Solo-Kauf zog 22 von 93 Material ab. Beim Überspringen blieben 93 erhalten. Der Kauf des Koop-Clients zog einmalig 42 von 83 Material ab und wurde Slot 1 zugeordnet. In allen drei Fällen lief der 1,5-s-Vorlauf bis zum einmaligen Start von Welle 2. Der Client zeigte die Server-Deadline im eigenen HUD. Belege `Build/shop-flow/solo-buy.trace`, `solo-skip.trace`, `regular-coop-buy.json` und `regular-coop-client.trace`.
+- Die Kaufquittung im 720p-Bild zeigt Kiosk-Manni, den Feuerwehrhelm und 22 Material Abzug zusammen mit dem Countdown. Im separaten Null-Material-Test blieben alle drei Angebote lesbar und die Fehlbeträge standen neben den Preisen. Belege `Build/shop-flow/solo-buy-countdown.png`, `shortage.png` und `shortage.json`.
+- Im regulären Editor-Lauf warteten Kauf und Überspringen jeweils 10,502 Spielsekunden. Das Überspringen ließ den Vorrat bei 94. Der Kauf zog 22 von 95 Material ab. Der Wellenstartzähler blieb in beiden Läufen bei genau einem Start von Welle 2. Belege `Build/ws2_shop_editor_skip.trace` und `Build/ws2_shop_editor_buy.trace`.
+- Der Shipping-Regenerationsprüfstand setzte beim Öffnen 154,50 LP und eine Regeneration von 3 LP/s. Nach 10,501 Spielsekunden im Shop standen weiter 154,50 LP und 95 Material. Nach dem kostenlosen Überspringen blieb das Material gleich. Eine Spielsekunde nach dem Start von Welle 2 standen 157,50 LP. Beleg `Build/ws2_shop_shipping_skip.trace`.
+- Im entpackten Windows-Paket zog der Solo-Kauf im regulären Lauf 22 von 95 Material ab. Im lokalen Koop blieb der Shop nach dem Überspringversuch des Clients 10,501 Spielsekunden bei 90 Material offen. Der anschließende Kauf per Taste `2` ging an Slot 1 und zog 42 Material für den Sanikoffer ab. Beide Rollen erreichten Welle 2. Belege `Build/ws2_shop_shipping_buy.trace`, `Build/ws2_shop_shipping_lan_host.trace` und `Build/ws2_shop_shipping_lan_client.trace`.
+
+### Bossmaterial und vollständige Kampagne
+
+- Eine Waffe gleicher oder niedrigerer Stufe als die bereits ausgerüstete Waffe ist für den jeweiligen Käufer mit „Bereits ausgerüstet“ markiert. Im normalen lokalen Koop war dieselbe Nunchaku-Karte beim Host gesperrt und für den Gast kaufbar. Der Host behielt bei der Ablehnung sein Material. Der Gast kaufte einmalig für 32 Material. Welle 2 startete nach dem Countdown. Beleg `Build/boss-reward/final/buyer-rerun/report.json`.
+- Ein bestätigter Bossabschuss bucht die vorgesehene Belohnung in die gemeinsame Kasse und setzt eine kurze Materialmeldung. Normale Gegner hinterlassen Material in der Arena. Kurhaus brachte im beschleunigten lokalen Koop-Prüflauf +60 Material. Beim Händler sahen beide Spieler 154 Material. Der Kauf erfolgte vor Welle 20. Der Marktturm zahlte +200 und beide Endansichten meldeten 298 Material. Die Kassenabrechnung umfasst auch gewöhnliche Material-Pickups. Beleg `Build/boss-reward/final/coop-rerun/report.json`.
+- Der vollständige Lauf am Warmen Damm startete bei Welle 1 und gewann Welle 20 nach 11:14 Minuten ab Programmstart. Er spielte 570 Spielsekunden in den 19 regulären Zeitwellen und besiegte die Thermalquelle mit 9.500 LP in allen drei Phasen. Der Testpilot verwendete Prüfunverwundbarkeit, eine kleine Bewegungsrunde und 19 Käufe bei 19 Entscheidungen. Jede nächste Welle wartete auf die Händlerentscheidung und den regulären Vorlauf von 1,5 s. Beleg `Build/boss-reward/final/campaign/report.json`.
+- Der getrennte Durchlauf mit verwundbarem Ranger endete in Welle 9 mit einer Niederlage. Beleg `Build/boss-reward/final/vulnerable/run.json`.
+- Die dichte Probe am Warmen Damm erreichte 300 Gegner. Normaler Treffer, kritischer Treffer und Block waren bei 298, 291 und 293 aktiven Gegnern im Bild. Belege `Build/boss-reward/final/hit-feedback/report.json`.
+- Der eigenständige Solo-Prüfpfad `-ws2campaignproof -ws2campaignproofmove -ws2shoptestsolo=1 -ws2wavecadencetrace=1 -ws2bossdefeattrace` nutzt die normalen Shopaktionen und Wellenzeiten. Für vergleichbare reguläre Zeiten bleiben `-ws2auto` und `-ws2quit` aus.
+
+### Wiederbelebung und Rundenergebnis
+
+- Solange mindestens ein anderer Spieler steht, läuft für die ausgeschaltete Figur ein persönlicher Countdown von 3,2 Sekunden. Der Host gibt nach der Wiederbelebung volle LP und 1,25 Sekunden Schutz. Herkömmliche Heilung, Stufenaufstieg und automatische oder manuelle Waffen können den ausgeschalteten Zustand nicht aufheben.
+- Fällt der letzte Spieler, stoppt der Host den Wellenfortschritt und storniert ausstehende Wiederbelebungen. Das Ergebnis bleibt mit Arena, Welle, besiegten Gegnern und Level sichtbar. Im Solo und auf dem Host startet **Erneut spielen** einen frischen Versuch. Gäste bleiben verbunden und behalten Helden und Spielerslot. Ausrüstung, LP, Kills, Level und Materialvorrat gehen auf den Ausgangsstand zurück.
+- Siege und Niederlagen eines vollständigen Runs zählen einmal für das lokale Profil. Im Profil wird ein Arenaabschluss erst bei einem Sieg gesetzt. Der Bericht eines siegreichen Runs wird auch bei einem sofortigen Neustart geschrieben.
+- Im Editor bestand die Einzelwiederbelebung nach 3,203 Spielsekunden mit 212 LP und abgefangenem Schaden. Beim gestaffelten Ausfall in Welle 4 lagen 0,802 Sekunden zwischen den letzten beiden Ausfällen. Die Team-Niederlage blieb über 4,803 Sekunden stabil. Im getrennten Timer-Szenario endete der Versuch 0,399 Sekunden vor Ablauf von Welle 20 als Niederlage. Der Solo-Kontrolllauf bestand den Sieg am Zeitlimit. Für die beiden Timer-Szenarien lief Welle 20 beschleunigt und ohne Boss.
+- Im entpackten Windows-Paket erfolgte die Einzelwiederbelebung nach 3,201 Sekunden. Der vollständige Team-Ausfall 0,397 Sekunden vor Ende von Welle 20 blieb eine Niederlage. Host und Client sahen dieselbe Niederlage und Lauf 2 in Welle 1 mit 80 Material, Level 1, 0 XP und 0 Kills. Der schnelle Solo-Neustart nach einem Sieg erfolgte nach 0,801 Sekunden. Beide Ergebnisdateien hielten den Abschluss von 20 Wellen fest. Belege unter `Build/run-outcome/`.
+- Der erste Endgegnerlauf erreichte Phase 3 vor dem Zeitlimit von 120 Sekunden. Mit verlängertem Zeitlimit endete der Lauf nach einem tatsächlichen Sieg über die Thermalquelle in Welle 20 mit 180 besiegten Gegnern und Level 17. Die drei Phasen stehen im Bericht, der Host protokollierte `RUN OUTCOME ... outcome=victory`. Belege `Build/ws2_run_outcome_boss_long_shipping_warmerdamm.json` und `.trace`. Der Prüflauf setzte den Boss auf 600 LP und verwendete Unverwundbarkeit.
+
+### Eigene Treffer und gegnerische Bodengeschosse
+
+- Die betroffene Spielfigur zeigt beim Schadenseingang einen kurzen Bogen mit Richtungspfeil. Gift hat zwei gelbgrüne Bögen. Die Markierung blendet innerhalb von 0,38 s aus. Mit `-ws2damagetrace=1` erfasst der Server die Schadensquelle und das lokale HUD die dargestellte Richtung. `-ws2damageshot=<Pfad.png>` erfasst einen sichtbaren Nahkampf- oder Projektiltreffer.
+- Die Flugbahnen gewöhnlicher Bodengeschosse prüfen den ersten Treffer entlang ihrer Strecke. Der Spucker-Schuss wurde am Hindernis abgefangen und erzeugte einen Funken. Im offenen Korridor zog derselbe Angriff 6 LP ab. Der Mörser traf über dieselbe Deckung für 10 LP. Der eigenständige Prüffall läuft mit `-ws2shoptestsolo=1 -ws2enemycoverproof`. Beleg `Build/incoming-damage/cover/report.json`.
+- Beide verwundbaren Ranger-Läufe erreichten den Prüfpunkt zu Beginn von Welle 11. Sie verwendeten dieselbe automatische Grundroute und reguläre Wellenzeiten. Die Ausweichautomatik erhielt im zweiten Lauf keine geeignete Nahkampfwarnung. In Welle 9 erlitten die Ranger 75 bis 92 LP Projektilschaden. Belege `Build/incoming-damage/control/verified-report.json` und `Build/incoming-damage/adaptive/verified-report.json`.
+- In einer eigenen Prüfsituation mit 64 Läufern trat der verwundbare Ranger nach sichtbarer Warnung zur Seite. Der Server bestätigte den regulären Ausweichstart. Der Angriff verfehlte den Ranger. Zusätzlich bestanden alle sechs Einzelprüfungen für den Ausweichschritt, darunter der Stopp an einer dünnen Wand, die Abklingzeit und der Vergleich zwischen Stehenbleiben und Ausweichen bei einem Läuferangriff. Belege `Build/incoming-damage/evade/report.json` und `Build/incoming-damage/evade-mechanics-verified/result.json`.
+- Normale Treffer, Block und Krit blieben in der dichten Warmer-Damm-Probe getrennt erkennbar. Sie erschienen bei 298, 292 und 293 Gegnern. Beleg `Build/incoming-damage/dense-rerun/report.json`.
+
+### Spuckerbahn und Mörsereinschlag
+
+- Der Spucker fixiert die hellgrüne Schussbahn 0,38 s vor dem Schuss. Der bisherige Treffer zieht 6 LP ab. Seitliches Ausweichen aus der Bahn hält die Figur unverletzt. Deckung fängt das Bodengeschoss ab, auch wenn sie erst nach dem Abschuss in die Bahn rückt.
+- Der Mörser legt vor dem Abschuss einen festen orangefarbenen Zielkreis mit 74 cm Radius an. Ein innerer Bogen zeigt die verbleibende Zeit. Nach 0,34 s startet die Granate. Sie fliegt 1,35 s über Deckung und verursacht 10 LP Schaden im angekündigten Bereich. Wer die Fläche verlässt, bleibt unverletzt. Betäubung oder Abschuss des Mörsers brechen das Ausholen ab. Eine bereits gestartete Granate fliegt bis zum Einschlag.
+- Der integrierte Einzeltest bestätigte 9 Fälle mit ungepanzertem, verwundbarem Ranger. Der lokale Koop bestätigte gleiche Startpunkte, Zielpunkte und Zeiten für 14 Spuckerbahnen und 7 Mörserangriffe. Belege `Build/ranged-warnings/verified/native/report.json`, `Build/ranged-warnings/verified/spitter/report.json` und `Build/ranged-warnings/verified/mortar/report.json`.
+- Der verwundbare Ranger mit automatischer Bewegung erreichte den Prüfpunkt zu Beginn von Welle 11. Der reguläre Lauf protokollierte bis dahin 28 abgefeuerte Spucker-Geschosse und 29 Mörsereinschläge. In Welle 9 summierte sich der Projektilschaden auf 74 LP. In dieser Welle wurden 4 Spucker-Geschosse und 10 Mörsereinschläge protokolliert. Beleg `Build/ranged-warnings/verified/campaign/report.json`.
+- Die dichte Probe am Warmen Damm erreichte 300 Gegner. Normaler Treffer, Block und Krit erschienen bei 298, 293 und 292 Gegnern. Beleg `Build/ranged-warnings/verified/dense/report.json`.
+
+### Modelle und Bewegung von Spucker und Mörser
+
+- Der Spucker hat vier Gelenkbeine, einen grünen Rückentank und einen asymmetrischen Kiefer. Das Modell hat 788 Dreiecke und 428 Animationsspalten. Der Mörser hat eine kupferfarbene Panzerung, vier in diagonalen Paaren laufende Beine und ein offenes, nach oben gerichtetes Rohr. Sein Modell hat 736 Dreiecke und 424 Animationsspalten. Die editierbaren Quellen liegen in `Art/Source/enemy_spitter_reservoir.blend` und `Art/Source/enemy_mortar.blend`. Beide Gangzyklen haben 20 Frames bei 24 Bildern pro Sekunde.
+- `Tools/import_enemy_vat_variants.py` importiert mit `WS2_ENEMY_VARIANT_TARGET=ranged_art` beide Meshes und die zugehörigen Vertex-Animationsatlanten. Der getrennte Prüfprozess bestätigte Bodenpivot, Material, Dreiecke und die UV-Adressierung pro Flächenecke. Der erste Import meldete für beide FBX-Dateien fehlende Glättungsgruppen. Der Prüflauf lud beide Pakete mit 0 Fehlern und 0 Warnungen. Belege `Build/ranged-enemy-art/verified/import.json` und `verify.json`.
+- Die Gegner richten das Modell an ihrer Blickrichtung aus. Das Ausholen folgt dem serverseitigen Start der Vorwarnung. Der Rückstoß beginnt mit dem Abschuss und klingt über 0,28 s aus. Der Client übernimmt die quantisierte Körperpose im vorhandenen Gegnersnapshot. Für die neuen Modelle fielen 0 weitere Meshy-Credits an.
+- Im entpackten Shipping-Paket bestanden alle neun Treffer- und Deckungsfälle. Host und Gast auf demselben PC zeichneten beide Körperposen und dieselben Bahnen und Ziele für 14 Spucker- und acht Mörserangriffe. Belege `Build/ranged-enemy-art/verified/native/report.json`, `spitter/report.json` und `mortar/report.json`.
+- Die Bildprobe bei 1280 × 720 startete je Art 300 Gegner. In der dichten Aufnahme projizierten 249 Spucker und 255 Mörser ins Bild. Alle wurden mit ihrer tatsächlichen Blickrichtung an den Renderer übergeben. Vergleichsläufe hielten Positionen und Kamera für das bisherige Modell, das neue Modell und die Animationsframes 0 und 8 gleich. Beide Schrittphasen ergaben messbar andere Bildpunkte an den Gegnerkörpern. Prüfbericht und Tafeln liegen unter `Build/ranged-enemy-art/verified/visual`.
+- Für eine Vergleichsaufnahme `-ws2perf=300 -ws2perfarchetype=spitter` oder `-ws2perfarchetype=mortar` und `-ws2enemyvisualshots=<absoluter Pfadstamm>` setzen. `-ws2legacyrangedart` wählt die früheren Modelle. `-ws2spitterframe=8` und `-ws2mortarframe=8` fixieren je eine Schrittphase. `-ws2rangedarttrace` protokolliert den vom Renderer verwendeten Körperwinkel beim Ausholen und Rückstoß.
+- Die dichte Probe am Warmen Damm erreichte 300 Gegner. Die drei Marker wurden bei 298 aktiven Gegnern für den normalen Treffer, 293 für den Block und 266 für den kritischen Treffer bestätigt. Beleg `Build/ranged-enemy-art/verified/dense/report.json`.
+
+### Rhythmus regulärer Gegnerwellen
+
+- `WS2WaveCadence.cpp` verteilt die geplante Gegnerliste über die verfügbare Spielzeit. Zwei Abschnitte mit wenigen neuen Gegnern wechseln mit dichteren Schüben. Der Schlussansturm erhält je nach Welle 19 bis 20 % der Liste. Vor dem Abpfiff bleiben zwischen 4,5 und 6,5 Sekunden, in denen bereits erschienene Gegner weiter angreifen können. Bosswellen und beschleunigte Prüfläufe verwenden ihren etablierten Zeitplan.
+- Der Host prüft den endgültigen Spawn-Ort nach der Kollisionskorrektur. Er muss in freier Arena und mehr als 620 cm von jeder stehenden Figur entfernt liegen. Bleibt die begrenzte Suche erfolglos, bleibt der Gegner in der Warteschlange und der Host versucht die Platzierung nach 0,18 Spielsekunden erneut. Die Positionssuche hat einen eigenen Zufallsstrom und beeinflusst die Reihenfolge der Gegnerliste nicht.
+- Im Editor-A/B am Warmen Damm erschienen in beiden Varianten dieselben 21 Gegner in identischer Reihenfolge. Der letzte Gegner erschien nach 9,831 beziehungsweise 16,501 Sekunden in der 21-Sekunden-Welle. Beim Abpfiff waren in beiden Varianten fünf Gegner aktiv. Die Spawnzeiten messen das Eintreffen von Verstärkung. Der Restbestand und die laufende Simulation bestimmen, wie viel Druck vor Ort bleibt.
+- Im entpackten Windows-Paket startete Welle 1 regulär und ohne Unverwundbarkeit. Die Prüfvorrichtung setzte Wellen 8, 12 und 19 einzeln mit Prüfunverwundbarkeit an. Die Dauer lief jeweils in ungekürzter Spielzeit. Der A/B-Vergleich nutzte dieselbe Binärdatei mit `-ws2wavecadence=legacy` beziehungsweise `standard`, `-ws2wavecadencetrace=1` und `-ws2wavecadenceproof=<Welle>`. Verglichen wurden vollständige geordnete Gegnerlisten und die tatsächlich ausgeführten Spawns.
+
+| Welle | Dauer | Gegner je Lauf | Letzter Spawn bisher | Letzter Spawn neu |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 21 s | 21 | 9,910 s | 16,501 s |
+| 8 | 28 s | 71 | 18,593 s | 23,240 s |
+| 12 | 32 s | 99 | 14,144 s | 26,562 s |
+| 19 | 39 s | 152 | 12,542 s | 32,500 s |
+
+Im Koop-Prüfstand lagen Host und Client zu Beginn der Welle 8 rund 12,55 m auseinander. Der kleinste Abstand einer der 71 Platzierungen zur jeweils näheren Figur betrug 620,064 cm. Beide Figuren blieben für den Test unverwundbar. Die Prüfung bestätigte 28 volle Spielsekunden bis zum Wellenende, eine leere Warteschlange und die replizierte Welle 8 am Client. Rohtraces und Berichte liegen unter `Build/wave-cadence/`.
+
+### Gefechtsmix
+
+- Der Welt-Mixer priorisiert Kampfgeräusche, Rückmeldungen und Warnsignale getrennt. Pro Gruppe laufen höchstens sechs, fünf beziehungsweise drei von ihm verwaltete Stimmen. Jede prozedurale Stimme endet nach ihrer Clipdauer plus 35 ms Puffer. Die drei Klangvarianten pro Ereignis werden je Spielwelt wiederverwendet. Ein Neustart im selben Koop räumt noch laufende Stimmen und alte Absenkungen auf.
+- Normale Treffer, Blocks und Krits verwenden die Klassifizierung nach Schild und Rüstung. Krits haben einen eigenen Sendetakt. Die Bosswarnung der Thermalquelle hat zwei kurze Pulse. Warnungen senken auch laufende Schüsse, Treffer und Abschüsse um 9 dB. Nach der Haltezeit erholt sich die Kampfgruppe über 240 ms.
+- `-ws2audiomix=legacy` verwendet den bisherigen Klangpfad für den Vergleich. `-ws2audiomixtrace=1` ergänzt die Paket-Traces um Lautstärke, Gruppe und Aufnahmezeit. Die A/B-Aufnahme greift gezielt den jeweiligen Windows-Spielprozess und seine Kinder ab. Das isolierte Testprofil setzt die Lautstärke bei fehlendem Fokus auf 1, damit die verdeckte Aufnahme den Mixer tatsächlich hören kann.
+- Beide Windows-Aufnahmen starteten mit 300 Gegnern und aktivierter Unverwundbarkeit. An protokollierten Auslösezeitpunkten sank das 95. Perzentil der aktiven Unreal-Stimmen von 32 auf 4. Die acht Warnungen senkten die Kampfgruppe um 9 dB. Der neue Mix löste sieben Block- und zehn Krit-Signale bei laufendem Audiogerät aus. Seine Aufnahme erreichte −18,22 dBFS Spitze. Beide Mitschnitte enthielten keine übersteuerten Samples und keine gemeldeten Aufzeichnungslücken. Belege `Build/combat-mix/windows-report.json` und Paket-Traces.
+- Der PCM-Abgleich fand im Windows-Mitschnitt alle acht neuen Warnungen mit beiden Pulsen und der jeweils protokollierten Klangvariante. Der Versatz zwischen Spiel- und Aufnahmedaten wurde über einen unabhängig erkannten Fähigkeitsklang kalibriert. Der 6,15-Sekunden-Hörvergleich beginnt mit dem bisherigen Mix und spielt danach den neuen bei den jeweils aufgezeichneten Pegeln. Beleg `Build/combat-mix/warning-waveform-report.json`.
+- Im lokalen Koop zeichneten Host und Client dieselbe Warnfläche, spielten den Warnton bei offenem Audiogerät und senkten ihre Kampfgruppe um 9 dB. Beide Rollen erreichten Welle 3. Belege `Build/ws2_combat_audio_shipping_lan_host.trace` und `Build/ws2_combat_audio_shipping_lan_client.trace`.
+
+### Gegnernavigation an Hindernissen
+
+Gewöhnliche Bodengegner nutzen gemeinsame Routenfelder für ihr aktuelles Spielerziel. Die Felder haben auf den vorhandenen Arenen 20 cm Rasterabstand und zwei Radienstufen. Jeder gewählte Schritt prüft die aktuellen Rechtecke der Hindernisse und endet am nächsten Wegpunkt. Die Änderung greift beim Zulaufen auf den Spieler. Flugrouten, Umkreisen, Ausweichen, Teleportation und angesetzte Angriffe folgen ihren jeweiligen Bewegungsregeln.
+
+Im Editor liefen je 32 Läufer mit identischen Startpositionen zehn Simulationssekunden gegen dieselbe Arena-Geometrie. Gemessen wurden die Querung des Hindernisses und die Annäherung auf höchstens 105 cm.
+
+| Hindernis | Umrundet, bisher → neu | Bis auf 105 cm, bisher → neu | Erste Annäherung, bisher → neu |
+| --- | --- | --- | --- |
+| Musikpavillon | 1 → 32 | 1 → 25 | 4,75 → 2,27 s |
+| Bewegliche Hecke | 32 → 32 | 21 → 30 | 6,57 → 3,15 s |
+
+Die Hecke verschob sich in beiden Läufen um bis zu 119,10 cm. Der Prüfstand registrierte bei beiden Hindernissen null Durchdringungen der Kollisionsgrenzen. Ein getrenntes Geometriemodell prüfte auch den Eckfall und eine echte Labortür bei zwei Simulationsschrittgrößen. Berichte und Rohtraces liegen unter `Build/enemy-navigation/`.
+
+Im entpackten Windows-Shipping-Paket kamen am Pavillon 32 statt 1 Läufer bis auf 105 cm an den Spieler heran. An der beweglichen Hecke waren es 31 statt 21. Die erste Annäherung sank am Pavillon von 4,77 auf 2,27 s und an der Hecke von 6,50 auf 2,70 s. Bei einer Heckenbewegung von bis zu 119,47 cm protokollierte der Prüfstand für beide Hindernisse null Durchdringungen. Beleg `Build/enemy-navigation/windows-obstructions.json`.
+
+Die Szenarien lassen sich am Warmen Damm mit `-ws2invuln=1`, `-ws2enemynavproof=1` für den Pavillon beziehungsweise `-ws2enemynavproof=moving` für die Hecke starten. `-ws2legacyenemynav` aktiviert das alte Verhalten im Vergleichslauf. Die Zeilen `ENEMY NAV START` und `ENEMY NAV RESULT` kennzeichnen die Messung.
+
+Im dichten Editor-Lauf blieb der Warme-Damm-Wegweiser geladen. Der Lauf erreichte 301 gleichzeitig lebende Gegner und zeichnete eine Warnphase der Thermalquelle. Das entpackte Windows-Paket zeichnete den normalen Treffer und den Krit bei 299 Gegnern sowie den Block bei 293 Gegnern. Beide Tests verwendeten Leonidas mit aktiver Prüfunverwundbarkeit. Belege `Build/enemy-navigation/editor-dense.json` und `Build/enemy-navigation/windows-dense.json`.
+
+Ein weiterer Lauf desselben Windows-Pakets protokollierte bei aktivem Audiogerät 62 normale Trefferklänge, drei Block-Klänge, zehn Krit-Klänge und acht Bosswarnungen. Der prozessgebundene WASAPI-Mitschnitt dauerte 25,92 s und erreichte −17,43 dBFS Spitze ohne übersteuerte Samples oder gemeldete Lücken. Belege `Build/enemy-navigation/windows-audio.json`, `windows-audio.trace` und `windows-audio.wav` im selben Ordner.
+
+### Läufer und Schlurfer
+
+Der Läufer ist nach vorn geneigt und trägt eine ziegelrote Jacke mit asymmetrischer Schulter. Der Schlurfer ist breiter, trägt eine oliv-ockerfarbene Arbeitsjacke und setzt seine Stiefel unterschiedlich auf. Beide Blender-Quellen enthalten die vollständige Bewegungsschleife. Die Assets wurden lokal und ohne weitere Meshy-Credits erstellt.
+
+| Gegner | Mesh | Geometrie | Atlas | Bewegung |
+| --- | --- | --- | --- | --- |
+| Läufer | `SM_RunnerFeral` | 636 Dreiecke, ein Materialslot | 344 × 20 | 20 Frames bei 30 fps |
+| Schlurfer | `SM_WalkerWeathered` | 693 Dreiecke, ein Materialslot | 377 × 24 | 24 Frames bei 18 fps |
+
+Das GPU-Material übernimmt die Eckfarben aus Blender und dreht den animierten Versatz mit der Gegnerinstanz. Die Ausrichtung folgt der tatsächlich zurückgelegten Strecke. Der Host sendet die Richtung als quantisiertes Byte im Gegner-Snapshot. Der Laufzeit-Loader lädt das neue Modell zusammen mit seinem Atlas und Material und fällt bei einem fehlenden Paar auf das bisherige Modell zurück. Die Spielradien betragen 11 cm für den Läufer und 14 cm für den Schlurfer.
+
+Nach dem Import wurden Mesh, Textur und Material in einem getrennten Editor-Prozess neu geladen. Die OBJ-Ausgabe bestätigte alle 344 beziehungsweise 377 UV0-Atlasadressen. Der Editor-A/B prüfte exakt 300 Gegner mit je 75 Läufern und Schlurfern an identischen Positionen bei Simulationsschritt 30 und 180. In der zweiten Aufnahme lagen alle 150 im Sichtfeld. Der gesteuerte Bildvergleich pausierte Spawns und Waffenfeuer. Belege `Build/infantry/asset-verify.json` und `Build/infantry/editor-ab.json`.
+
+`-ws2legacyinfantry` lädt die bisherigen Modelle für einen A/B-Lauf. `-ws2infantryframe=<Nummer>` stoppt die Schleife bei einem bestimmten Atlas-Frame. Mit `-ws2enemyvisualshots=<absoluter Dateistamm>` und `-ws2perf=300` lassen sich die Bilder im unverwundbaren Solo-Prüfbetrieb reproduzieren.
+
+Im entpackten Windows-Paket bestätigte der wiederholte A/B die gleichen 300 Positionen für beide Modellvarianten, mit je 75 Läufern und Schlurfern im zweiten Bild. Eine frühe Aufnahme mit schwarzem Spielfeld wurde verworfen. Der Prüfhelfer kontrolliert jetzt auch, dass die Arena im Bild tatsächlich gerendert wurde. Atlas-Frame 0 und 8 zeigten bei denselben 300 Positionen die unterschiedlichen Posen.
+
+Der getrennte Gefechtslauf mit aktiven Waffen zeichnete Normal- und Krit-Treffer bei 299 Gegnern und den Block bei 296. Der lokale Direktbeitritt bestätigte die Richtungsdaten auf dem Client, die gemeinsame Bosswarnung sowie Welle 3 mit zwei Spielern. Belege `Build/infantry/windows-ab.json`, `Build/infantry/windows-poses.json`, `Build/infantry/windows-dense.json` und `Build/ws2_infantry_lan_client.trace`.
+
+### Brut
+
+Die Brut ist der schnellste Gegnertyp der regulären ersten Welle. Beim geprüften Start stellte sie sieben von 21 Gegnern. Ihre bisherige helle Rundform ähnelte im dichten Bild der Beute. Das neue Modell `SM_SwarmBrood` hat einen flachen rostbraunen Panzer, zwei gegabelte Zangen und sechs Beine mit abwechselnden Bodenkontakten. Die Ausrichtung folgt der tatsächlichen Bewegung, im Koop über die vorhandenen replizierten Blickwinkel. Kollisionsradius und sichtbare Halbbreite betragen 8 beziehungsweise 12 cm.
+
+Die Blender-Quelle ist `Art/Source/enemy_swarm_brood.blend`. Das Modell verwendet 576 Dreiecke und einen Materialslot mit Eckfarben. Der lineare Bewegungsatlas hat 322 Spalten und 20 Frames bei 36 fps. Ein zweiter Blender-Prozess prüfte alle 6.440 Positionen aus der gespeicherten Szene gegen den Atlas. Unreal importierte das Paar mit `WS2_ENEMY_VARIANT_TARGET=swarm` und lud es in einem getrennten Prozess erneut. Der LOD0-Export bestätigte sämtliche 322 Atlasadressen an 1.728 Dreiecksecken. Für dieses Blender-Modell fielen keine weiteren Meshy-Credits an.
+
+`-ws2legacyswarm` lädt die bisherige Brut für den Vergleich. `-ws2swarmframe=<Nummer>` fixiert eine Phase des neuen Modells. Fehlt das neue Mesh oder sein Atlas, lädt der Laufzeit-Loader die bisherige Brut.
+
+Der Editor-A/B lief am Warmen Damm mit 300 Gegnern an identischen Positionen. Bei Tick 180 lagen die Mittelpunkte aller 75 Brut-Instanzen im Sichtfeld. Die helle Rundform verschwand aus der Vergleichsaufnahme. In den dichtesten Gruppen überlagern sich einzelne kleine Gegner weiterhin. Der Vergleich pausiert Spawns und Waffenfeuer. Die regulären Wellen behalten ihre eigenen Gegnerlisten. Belege `Build/swarm/editor-ab.json` und `Build/swarm/asset-verify.json`.
+
+Der Vergleich aus dem entpackten Windows-Paket bestätigte identische Positionen für alle 300 Gegner und zeigte dasselbe Modell in zwei getrennten Animationsphasen. Der erste Windows-Bildlauf zeichnete das HUD über einer schwarzen Welt. Die Bildprüfung wies ihn ab. Die Wiederholung aus demselben ZIP lieferte vollständige Aufnahmen für beide Varianten und beide Animationsphasen. Im getrennten Lauf mit aktiven Waffen wurde das neue Brut-Modell gebunden. Normaler Treffer, Block und Krit wurden bei 298, 295 und 291 Gegnern gezeichnet. Belege `Build/swarm/windows-ab-poses.json` und `Build/swarm/windows-dense.json`.
+
+Die reguläre erste Welle mit verwundbarer Figur platzierte 21 Gegner, darunter sieben Brut-Instanzen. Im lokalen Koop luden beide Prozesse das Brut-Mesh samt Atlas und erreichten Welle 3 auf Level 4. Der Rollenvergleich prüfte die Asset-Bindung. Eine artspezifische Messung der Brut-Blickwinkel im Netz steht aus. Belege `Build/swarm/windows-wave1.json`, `Build/swarm/windows-coop.json` und die beiden Rollen-Traces.
+
+### Nahkampfangriffe von Läufer und Schlurfer
+
+Läufer und Schlurfer kündigen ihre Treffer mit einer festen Fläche am Boden an. Der Läufer hat eine kurze, rosarote Warnung mit schmaler Kapsel. Der Schlurfer holt länger aus und hat eine breitere, lilafarbene Kapsel. Nach dem Start bleiben Angriffsfläche und Blickrichtung fest, auch bei einer kleinen seitlichen Verschiebung. Beim Auslösen zählen der Spielerkörper in der markierten Fläche und freie Sicht zur ursprünglichen Angriffsposition. Aktuelle Mauern und bewegliche Hecken können die Achse beim Ansetzen kürzen und Treffer beim Auslösen abschirmen.
+
+| Gegner | Vorwarnung | Länge × Breite im freien Raum | Schaden vor Rüstung | Erholungszeit nach dem Schlag |
+| --- | --- | --- | --- | --- |
+| Läufer | 0,29 s | 79 × 24 cm | 6 LP | 0,78 s |
+| Schlurfer | 0,52 s | 70 × 46 cm | 8 LP | 1,05 s |
+
+Pro Ziel bereiten höchstens zwei Gegner gleichzeitig einen Angriff vor. Zwischen Starts für dieselbe Figur liegen mindestens 0,18 s. Bei Tod, Betäubung, Verlust des Ziels oder starker Verschiebung des Gegners wird die Warnung entfernt. Der Host entscheidet über Treffer und repliziert die festgelegte Kapsel sowie die Auslösezeit.
+
+Der Editor-Einzeltest setzte dieselbe Figur erneut bei 80 LP in eine freie Bahn. Der alte Kontaktpfad verringerte die LP im ersten Simulationsschritt. Im neuen Pfad verursachten Läufer und Schlurfer jeweils einen Treffer nach der Vorwarnung. Die seitliche Bewegung außerhalb der Läuferkapsel und die Betäubung des Schlurfers ließen die 80 LP erhalten. Belege `Build/melee/editor-report.json` und `Build/melee/editor-candidate.trace`.
+
+Ein nativer Test derselben Geometrieimplementierung bestand drei Profil-, acht Kapsel- und 13 Hindernisfälle. Er prüfte auch die Berührung an Kante und Ecke sowie die aktuelle Position eines verschobenen Blockers. Beleg `Build/melee/geometry-tests.log`.
+
+Ein zusätzlicher Editor-Versuch setzte während der Vorwarnung kurz einen seitlichen Kollisionsblock. Die laufende Simulationskorrektur verschob den Läufer um 3,00 cm. Die Abweichung der Blickrichtung betrug 0,00 Grad. Die Warnfläche blieb gleich und der Angriff löste den vorgesehenen Einzeltreffer aus. Belege `Build/melee/editor-facing.json` und `Build/melee/editor-facing-engine-marker.txt`.
+
+`-ws2legacymelee` schaltet für einen Vergleich auf den alten Kontaktpfad. `-ws2meleeproof=1` aktiviert den Einzeltest. `-ws2meleetrace=1` protokolliert echte Start-, Ansichts-, Treffer- und Abbruchmarker. Die ursprüngliche Kontaktlogik führt Angriffe der übrigen normalen Gegnertypen aus.
+
+Im entpackten Windows-Paket bestanden der Einzeltest und die seitliche Kollisionsprüfung erneut. Im dichten Gefecht entstanden 83 sichtbare Nahkampfwarnungen. Der Prüfstand erfasste die Läuferwarnung bei 300 und die Schlurferwarnung bei 297 lebenden Gegnern. Die Messung bestätigte maximal zwei angesetzte Angriffe auf dieselbe Figur und alle drei bisherigen Trefferformen. Belege `Build/melee/windows-report.json` und `Build/melee/windows-dense.json`.
+
+Die reguläre erste Welle lief mit verwundbarem Spieler über 21 Sekunden und platzierte alle 21 geplanten Gegner. Zwei lokale Prozesse erreichten im normalen Koop-Prüflauf Welle 3 und bestätigten zwei übereinstimmende Läuferwarnungen. Ein zweiter Lauf mit einer gezielt gestarteten Schlurfergruppe bestätigte drei gemeinsame Schlurfer- und zwei Läuferwarnungen. Beide Rollen erreichten erneut Welle 3. Belege `Build/melee/windows-wave1.json`, `Build/melee/windows-coop.json` und `Build/melee/windows-coop-walker.json`.
+
+### Nahkampfwarnungen im dichten Gefecht
+
+- Die Läuferwarnung ist korallenfarben und zeigt einen Richtungspfeil. Die violette Schlurferwarnung zeigt zwei Innenbalken. Die Farblinie misst je nach Restzeit 5,8 bis 7,4 cm und hat eine dunkle Einfassung. Bei einer ausreichend hohen Perspektivkamera liegt die Kontur auf 207 cm entlang derselben Strahlen wie der geprüfte Bodenumriss. Unterhalb dieser Kamerahöhe verwendet sie die tiefer liegende Ebene. Der Abgleich betrifft normale Gegnerkörper und die Spielerkamera am Warmen Damm.
+- Je zwei feste Takte mit 300 Panzern wurden in 1280 × 720 und 1920 × 1080 wiederholt. Die Vergleichsschalter `-ws2meleeoutlineproof` und `-ws2legacymeleeoutline` verwenden dieselben Gegnerpositionen und Kamera sowie die Kapselprofile mit 35 Prozent abgelaufener Vorwarnzeit. In der dichteren Aufnahme stieg beim Läufer der Anteil der erkannten Konturabschnitte bei 720p von 70 auf 93 Prozent, bei 1080p von 73 auf 98 Prozent. Die Schlurferkontur war in dieser Aufnahme durchgehend und gewann an sichtbarer Strichbreite. Die protokollierte Konturprojektion stimmte an allen Messpunkten überein. Belege `Build/melee-outline/visual-720p/inspection-report.json` und `visual-1080p/inspection-report.json`.
+- Im Gefecht mit aktiver Bewegung und Waffen erschienen die regulären Warnungen bei 300 bzw. 296 Gegnern. Der unabhängige Einzeltest bestätigte die Treffer mit 6 und 8 LP, das Ausweichen aus der Läuferkapsel, den Abbruch durch Betäubung und 0 Grad Richtungsabweichung bei 3 cm seitlicher Korrektur. Ein früher Einzel-Screenshot zeigte nur das HUD. Die Bildprüfung wies ihn ab, und der Logiktest lief aus derselben EXE getrennt erfolgreich durch. Belege `Build/melee-outline/live/report.json` und `logic/report.json`.
+- Zwei lokale Prozesse erreichten Welle 3, Level 5 und meldeten 77 übereinstimmende Nahkampfwarnungen beider Typen. Der erste Koop-Test endete auf dem Gast während der Händlerpause, bestätigte aber einen autoritativen Ausweichschritt von 125 cm auf freier Bahn. Im längeren Lauf wies der Host die ausgelöste Eingabe an Deckung korrekt bei 0 cm freiem Weg ab. Beleg `Build/melee-outline/coop/report.json`.
+- Editor und Shipping wurden im selben Checkout gebaut. Die Bild- und Spielproben verwendeten die Shipping-EXE `a1d5fbc440d6b6b1055680ef933ee9bfad840fb278fb799f15a26bb09efd66cf` mit den bereits geprüften Daten der TankSteeringPreview. Die SHA-256-Liste bestätigt die übrigen 20 Windows-Dateien. Die integrierte Bildauswertung wurde nach Korrektur des Grafikexports aus denselben unveränderten Aufnahmen erneut ausgeführt. Beleg `Build/melee-outline/runtime-files.json`.
+
+### Ausweichschritt
+
+Shift oder die linke Schultertaste lösen einen gerichteten Ausweichschritt aus. Er nutzt die aktuelle Bewegungsrichtung und im Stand die letzte Eingaberichtung. In freier Bahn legt die Figur bis zu 125 cm in 0,18 s zurück. Der Schritt bremst zum Ende hin und stoppt vor Deckung. Bei weniger als 18 cm freier Bahn kann der Spieler nach einem Positionswechsel sofort neu ansetzen. Schaden wirkt während der gesamten Bewegung. Das HUD zeigt die 1,6 s Abklingzeit als Balken und Countdown. Eine kurze türkise Spur zeichnet den Weg.
+
+Der Host prüft Richtung, Abklingzeit und Kollision mit den aktuellen Arenagrenzen und Hindernissen. Der Client erhält Bewegung, Spur und Zeitpunkt der nächsten Nutzung vom Host. Im ersten lokalen Koop-Lauf ergab die synchronisierte Clientzeit kurz 1,64 s angezeigte Restzeit. Die Anzeige ist nun auf 1,6 s begrenzt.
+
+Im Unreal-Test bei 30 und 60 FPS bestanden je sechs Fälle. Der Schritt legte 125 cm in freier Bahn und 62 cm bis zur dünnen Prüfmauer zurück. Bei etwa 8 cm Abstand begann nur die normale Bewegung. Ein zweiter Tastendruck während der Erholung hatte keinen Effekt. Danach waren erneut 125 cm möglich. Beim identischen Läuferangriff sank Leonidas im Stand von 80 auf 74 LP. Mit Ausweichschritt behielt er 80 LP und lag bei der Auslösung 79 cm außerhalb der Trefferfläche. Ein separater echter Kontakttreffer während des Schritts kostete 7 LP. `-ws2evadeproof=1 -ws2meleetrace=1` aktiviert die Einzelprüfung.
+
+Im entpackten Windows-Paket bestanden dieselben sechs Fälle. Der gesonderte dichte Lauf mit Prüfunverwundbarkeit erreichte 300 Gegner und zeichnete den normalen Treffer bei 298, den Block bei 295 und den Krit bei 289 Gegnern. Die Läuferwarnung war bei 300 und die Schlurferwarnung bei 297 Gegnern sichtbar. Der Wegweiser ist auf den Unreal-Aufnahmen am linken Promenadenrand zu sehen. In einem weiteren Lauf protokollierte der Audiomischer 60 normale Trefferklänge, sieben Block-Klänge und zehn kritische Trefferklänge. Der prozessgebundene Mitschnitt dauerte 24,59 s ohne übersteuerte Samples oder Aufzeichnungslücken. Belege `Build/evade/windows-dense.json`, `windows-dense-*.png` und `windows-audio.json`.
+
+Die reguläre Welle 1 platzierte alle 21 Gegner. Der lokale Koop-Test benutzte den echten Shift-Eingabepfad und bestätigte die korrigierte Anzeige beim Client. Die linke Schultertaste ist belegt und steht für einen Test mit physischem Gamepad noch aus. Belege `Build/evade/windows-report.json`, `windows-wave1.json`, `windows-coop.json` und die beiden Rollen-Traces.
+
+### Schütze ab Welle 3
+
+Der Schütze richtet sich auf eine feste Bahn aus und hält während der 0,44 s Vorwarnzeit an. Zwei gestrichelte bernsteinfarbene Linien mit Pfeilspitzen kennzeichnen die Flugbahn. Der Bolzen behält während des Flugs die angekündigte Richtung. Er fliegt mit 300 cm/s, verursacht beim Treffer 6 LP Schaden und reicht höchstens 720 cm weit. Die Warnbahn endet an der ersten Deckung in diesem Bereich. Neu in die Bahn geschobene Sperren stoppen den fliegenden Bolzen. Betäubung, Tod, Zielverlust oder starke Verschiebung des Schützen brechen die Vorwarnung ab. Pro Spielfigur dürfen maximal zwei Schützen gleichzeitig ansetzen.
+
+Das Modell `SM_ShooterLookout` hat asymmetrisch gepolsterte Schultern, ein sandfarbenes Visier und einen breiten dunkelblauen Bolzenprojektor. Im Blender-Modell laufen die Füße, während die Arme die Ausrichtung des Projektors halten. `Art/Source/enemy_shooter_lookout.blend` enthält 584 Dreiecke und einen Materialslot. Der Bewegungsatlas umfasst 320 Spalten und 20 Frames bei 24 fps. Unreal prüfte alle Atlasadressen an 1.752 Dreiecksecken und lud die gespeicherten Assets erneut. Es fielen keine weiteren Meshy-Credits an.
+
+`-ws2shooterproof=1 -ws2shootertrace=1` aktiviert die kontrollierte Einzelprüfung. `-ws2shooterdenseshot=<absoluter PNG-Pfad>` fordert eine Aufnahme einer sichtbaren Warnbahn im dichten Kampf an. `-ws2legacyshooter` verwendet den früheren unmittelbaren Schuss für einen Verhaltensvergleich. `-ws2legacyshooterart` wählt das frühere Mesh für den Bildvergleich.
+
+Im Editor und im entpackten Windows-Paket bestanden je fünf Fälle auf der gleichen 210-cm-Bahn. Im Stand traf der Bolzen einmal für 6 LP. Beim seitlichen Ausweichen lief er an der Figur vorbei. Eine 2 cm dicke Sperre, die erst nach Abschuss in die Bahn kam, stoppte ihn. Betäubung und Deckung vor Beginn verhinderten den Abschuss. Im gemischten Gefecht war die Warnbahn bei 297 aktiven Gegnern sichtbar. Normaler Treffer, Block und Krit wurden bei 298, 290 und 287 Gegnern gezeichnet. Im Welle-3-Prüflauf mit Unverwundbarkeit erschienen alle 36 Gegner des regulären Plans, darunter sechs Schützen. Belege `Build/shooter/editor-proof.json`, `windows-proof.json`, `windows-dense.json` und `windows-wave3.json`.
+
+Im lokalen Koop stimmten die Bahnkoordinaten und die serverseitige Abschusszeit bis auf die protokollierte Genauigkeit überein. Die erste Sichtung protokollierte 0,440 s Restzeit beim Host und 0,481 s beim Client. Die Restzeit beruht auf der jeweiligen Schätzung der Serverzeit. Der Prüflauf platzierte dazu gezielt einen Schützen nach dem Beitritt. Belege `Build/shooter/windows-coop.json` und die beiden Rollen-Traces.
+
+Ein gesonderter Lasttest startete mit 300 Schützen. Bei bis zu 305 aktiven Gegnern setzte der Host 49 Warnungen an. Der Test erreichte das Limit von zwei gleichzeitig angekündigten Schüssen pro Spielfigur. Beleg `Build/shooter/windows-saturation.json`.
 
 ## Rebuild-Runbook (falls sich Code ändert)
 
@@ -207,13 +971,12 @@ Erwartet: `PASS buildcookrun`, `PASS archive`, `RELEASE_BUILD_OK`,
 `DOC_ARTIFACTS_OK`, `RELEASE_WORKFLOW_PREFLIGHT_OK`, `OK`,
 `LAN SESSION PASS`, `LAN HOST ADDRESS CHANGE PASS`, Exit 0.
 
-**Doku-Hashes:** `--check-docs` prüft nur die `DIST_ARTIFACTS`-Blöcke in
-`README.md`, `AGENTS.md`, `Docs/LAN_VALIDATION_RUNBOOK.md` sowie vier
-Inline-Claims in `README.md`. Nach jedem Repackage alle vier Werte (drei ZIPs +
-`.sha256`) in den drei Blöcken ersetzen, die vier README-Claims und den
-Download-Hash im README-Prosa-Text nachziehen. Ein Temp-Helfer dafür lag unter
-`%TEMP%\ws2_update_dist_docs.py`; er ist **nicht** Teil des Repos und kann
-verschwinden. `--check-docs` nennt jede Abweichung mit Datei und beiden Werten.
+**Doku-Hashes.** `--check-docs` prüft die Werte des dokumentierten Release in
+`README.md`, `AGENTS.md` und `Docs/LAN_VALIDATION_RUNBOOK.md` sowie vier
+Inline-Angaben in `README.md`. Beim Ersatz des dokumentierten Pakets dort die
+drei ZIP-Hashes, die Hashdatei und die Download-Angaben nachziehen.
+Lokale Vorschauen bekommen einen eigenen Versionsnamen und eine eigene Sidecar.
+`--check-docs` nennt jede Abweichung mit Datei und beiden Werten.
 
 ## Fallen und Grenzen
 
@@ -248,9 +1011,10 @@ verschwinden. `--check-docs` nennt jede Abweichung mit Datei und beiden Werten.
 
 ## Artefakte und Hashes
 
-`HANDOFF.md` dupliziert bewusst keine Dateigrößen oder SHA-256-Werte; sie würden
-nach dem nächsten Repackage veralten, ohne dass `--check-docs` sie prüft. Die
-geprüfte Quelle ist die `DIST_ARTIFACTS`-Tabelle in `README.md` (identisch in
+Das aktuelle Paket ist `WiesbadenSurvivors2-0.2.0-CombatReadabilityPreview.zip` und die zugehörige Datei `WiesbadenSurvivors2-0.2.0-CombatReadabilityPreview.zip.sha256`. SHA-256 der entpackten Shipping-EXE ist `22ba251ffaadf8a68abc2620ff7b51c7e7bde1ef87797e33f0956ec306229632`. Der SHA-256-Abgleich von Windows-Staging und Build-Archiv steht in `Build/combat-readability-release/stage-vs-archive.json`. Die drei ZIP-Manifeste, der kombinierte Hash-Nachweis und die separat entpackte Runtime stehen im Bericht `Build/combat-readability-release/extracted-package.json`.
+
+Bei lokalen Vorschaupaketen ist die jeweils beigelegte `.zip.sha256` maßgeblich.
+Die geprüfte Quelle für die reguläre Distribution ist die `DIST_ARTIFACTS`-Tabelle in `README.md` (identisch in
 `AGENTS.md` und `Docs/LAN_VALIDATION_RUNBOOK.md`) sowie der echte Inhalt von
 `Dist/`.
 
@@ -259,28 +1023,18 @@ python Tools/package_windows_release.py --check-docs   # drei Doku-Tabellen + RE
 python Tools/package_windows_release.py --verify       # Manifeste, Payload-Hashes und die äußere .sha256
 ```
 
-Nach einem Repackage beide Befehle laufen lassen und die Werte in den drei
-geprüften Dokumenten nachziehen. `HANDOFF.md` bleibt dadurch ein reiner Verweis
-und kann nicht unbemerkt veralten.
+Bei einem neuen lokalen Vorschaupaket `--verify` zusätzlich mit dessen
+`--release-dir`, `--release-name` und `--version` ausführen und die
+`<Runtime-ZIP>.sha256` mitliefern.
 
 ## Prompt für Codex (kopieren)
 
-Codex im Repo-Root starten (`codex`, oder nicht-interaktiv `codex exec "…"`), dann
-den folgenden Text als erste Nachricht einfügen:
-
 ```text
-Du übernimmst WiesbadenSurvivors2 in diesem Checkout. Lies zuerst AGENTS.md und
-HANDOFF.md vollständig, dann git status --porcelain und die dort genannten
-Beleg-Logs. Fasse in fünf Zeilen den Stand zusammen und schlage die nächsten drei
-konkreten Schritte vor.
-
-Regeln: nichts committen oder pushen ohne ausdrückliche Freigabe; keine Tests,
-Skips oder Assertions abschwächen; Zen-Junction, DefaultEngine.ini und
-Epic-Games\Zen-Registry nicht ändern; fremde Unreal-Builds nicht beenden;
-Content/Art nicht als Testnebenwirkung neu schreiben.
-
-Offene Entscheidungen: Commit-Freigabe für die 28 Pfade (inkl. HANDOFF.md),
-Platz auf C:/E:, Zwei-Geräte-LAN-Abnahme, CI-Lauf auf self-hosted Runner.
-Beginne mit der Bestandsaufnahme, nicht mit einem Rebuild. Frage nur nach, wenn
-eine Entscheidung die Arbeit wirklich blockiert.
+Lies AGENTS.md und HANDOFF.md. Prüfe zuerst Git-Status und aktuelle Belege.
+Für LAN zwei physische PCs mit derselben Runtime einsetzen und Discovery
+sowie Direktbeitritt dokumentieren. Vor dem Firewall-Negativtest die Regeln
+für das aktive Profil und mögliche überlappende Freigaben prüfen.
+Der Tag-Workflow veröffentlicht einen öffentlichen Release. Runner-Setup,
+Push und Tag gemäß Freigabe behandeln. Commit nur mit ausdrücklicher Freigabe.
+Fremde Unreal-Builds laufen lassen und Content/Art nur gezielt importieren.
 ```

@@ -1,0 +1,330 @@
+#include "WS2AudioMix.h"
+
+#include "Components/AudioComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "HAL/PlatformTime.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "WS2AudioPalette.h"
+#include "WS2PackageTrace.h"
+
+namespace
+{
+	constexpr int32 NumVariations = WS2Audio::Palette::VariationCount;
+	constexpr int32 TakesFor(WS2Audio::ESfx Cue)
+	{
+		return WS2Audio::IsBossDefeatCue(Cue) ? 1 : NumVariations;
+	}
+
+	constexpr float CombatDuckDb = -9.f;
+	constexpr float MasterGainDb = -3.f;
+	constexpr double RecoverySeconds = 0.24;
+	constexpr double GenericShotInterval = 0.075;
+	constexpr double WeaponShotInterval = 0.050;
+
+	float LinearGain(float Decibels)
+	{
+		return FMath::Pow(10.f, Decibels / 20.f);
+	}
+
+	void TraceMix(WS2Audio::ESfx Sfx, const TCHAR* Bus, float GainDb, int32 Variation, int32 Active,
+		const TCHAR* Action, double Time, const AActor* Source = nullptr, const TCHAR* Reason = TEXT("none"),
+		int32 BusActive = INDEX_NONE)
+	{
+		static const bool bTrace = []
+		{
+			int32 Requested = 0;
+			return FParse::Value(FCommandLine::Get(), TEXT("ws2audiomixtrace="), Requested) && Requested > 0;
+		}();
+		if (bTrace)
+		{
+			const FString SourceName = Source ? Source->GetName() : TEXT("world");
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("AUDIO MIX sfx=%s bus=%s gainDb=%.2f variation=%d active=%d action=%s time=%.6f source=%s reason=%s busActive=%d"),
+				WS2Audio::Detail::CueName(Sfx), Bus, GainDb, Variation, Active, Action, Time,
+				*SourceName, Reason, BusActive));
+		}
+	}
+}
+
+UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESfx Sfx)
+{
+	using WS2Audio::ESfx;
+	switch (Sfx)
+	{
+	case ESfx::Shot:          return {EBus::Combat,  -6.f, GenericShotInterval, 16.f};
+	case ESfx::WeaponSmg:
+	case ESfx::WeaponChaingun: return {EBus::Combat, -7.f, WeaponShotInterval, 16.f};
+	case ESfx::WeaponRail:
+	case ESfx::WeaponTesla:
+	case ESfx::WeaponNotes:
+	case ESfx::WeaponSonic:
+	case ESfx::WeaponDirective: return {EBus::Combat, -6.f, WeaponShotInterval, 16.f};
+	case ESfx::WeaponPistol:
+	case ESfx::WeaponShotgun:
+	case ESfx::WeaponSniper:
+	case ESfx::WeaponWater:
+	case ESfx::WeaponNunchaku:
+	case ESfx::WeaponWrench:
+	case ESfx::WeaponHammer: return {EBus::Combat, -5.f, WeaponShotInterval, 16.f};
+	case ESfx::CoverRicochet: return {EBus::Combat, -6.f, 0.075, 19.f};
+	case ESfx::CoverSplash:   return {EBus::Combat, -5.f, 0.090, 19.f};
+	case ESfx::Hit:           return {EBus::Combat,  -4.f, 0.058, 24.f};
+	case ESfx::HitBlocked:    return {EBus::Combat,  -2.f, 0.085, 32.f};
+	case ESfx::Kill:          return {EBus::Combat,  -5.f, 0.115, 26.f};
+	case ESfx::HitCritical:   return {EBus::Feedback, 1.f, 0.095, 56.f};
+	case ESfx::Pickup:        return {EBus::Feedback,-6.f, 0.100, 37.f};
+	case ESfx::LevelUp:       return {EBus::Feedback,-1.f, 0.180, 64.f};
+	case ESfx::Wave:          return {EBus::Feedback,-2.f, 0.200, 52.f};
+	case ESfx::Shop:          return {EBus::Feedback,-3.f, 0.125, 45.f};
+	case ESfx::Ability:       return {EBus::Feedback,-1.f, 0.120, 60.f};
+	case ESfx::AbilityImpact: return {EBus::Feedback, 0.f, 0.135, 66.f};
+	case ESfx::Revive:        return {EBus::Alert,   -1.f, 0.150, 76.f};
+	case ESfx::Boss:          return {EBus::Alert,    0.f, 0.300, 83.f, 0.50};
+	case ESfx::Down:          return {EBus::Alert,    0.f, 0.180, 90.f, 0.42};
+	case ESfx::Win:           return {EBus::Alert,    0.f, 0.250, 92.f, 0.50};
+	case ESfx::BossWarning:   return {EBus::Alert,    2.f, 0.125, 96.f, 0.44};
+	case ESfx::BossDownStone:
+	case ESfx::BossDownMetal: return {EBus::Alert,    1.f, 0.240, 98.f, 0.42};
+	case ESfx::Defeat:        return {EBus::Alert,    0.f, 0.300, 100.f, 0.58};
+	default:                  return {EBus::Combat,  -6.f, 0.100, 15.f};
+	}
+}
+
+const TCHAR* UWS2AudioMixSubsystem::BusName(EBus Bus)
+{
+	switch (Bus)
+	{
+	case EBus::Alert: return TEXT("alert");
+	case EBus::Feedback: return TEXT("feedback");
+	default: return TEXT("combat");
+	}
+}
+
+void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, float Volume, const AActor* Source)
+{
+	UWorld* World = GetWorld();
+	if (!World || Volume <= 0.f)
+	{
+		return;
+	}
+	const FCuePolicy Policy = GetPolicy(Sfx);
+	const double Now = FPlatformTime::Seconds();
+	const uint8 Key = static_cast<uint8>(Sfx);
+	RemoveExpired(Now);
+	const TCHAR* Bus = BusName(Policy.Bus);
+
+	const bool bWeaponShot = Sfx == WS2Audio::ESfx::Shot || WS2Audio::Detail::IsWeaponCue(Sfx);
+	const FObjectKey Owner(Source);
+	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(Owner) : LastPlayed.Find(Key);
+	if (Last && Now - *Last < Policy.Interval)
+	{
+		TraceMix(Sfx, Bus, Policy.GainDb + MasterGainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
+			Source, bWeaponShot ? TEXT("owner_cadence") : TEXT("cue_cadence"));
+		return;
+	}
+
+	int32 BusCount = 0;
+	int32 WeakestVoice = INDEX_NONE;
+	for (int32 Index = 0; Index < Voices.Num(); ++Index)
+	{
+		const FActiveVoice& Voice = Voices[Index];
+		if (Voice.Bus == Policy.Bus)
+		{
+			++BusCount;
+			if (WeakestVoice == INDEX_NONE || Voice.Priority < Voices[WeakestVoice].Priority)
+			{
+				WeakestVoice = Index;
+			}
+		}
+	}
+	const int32 BusLimit = Policy.Bus == EBus::Combat ? 6 : (Policy.Bus == EBus::Feedback ? 5 : 3);
+	if (BusCount >= BusLimit)
+	{
+		if (Voices[WeakestVoice].Priority >= Policy.Priority)
+		{
+			TraceMix(Sfx, Bus, Policy.GainDb + MasterGainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
+				Source, TEXT("voice_budget"), BusCount);
+			return;
+		}
+		if (UAudioComponent* OldComponent = Voices[WeakestVoice].Component.Get())
+		{
+			OldComponent->Stop();
+		}
+		Voices.RemoveAtSwap(WeakestVoice);
+		--BusCount;
+	}
+
+	int32& NextTake = NextVariation.FindOrAdd(Key);
+	const int32 Variation = NextTake;
+	NextTake = (NextTake + 1) % TakesFor(Sfx);
+	const bool bCanPlay = WS2Audio::Detail::HasPlaybackDevice(*World);
+	const TArray<int16>* Pcm = bCanPlay ? &GetClip(Sfx, Variation) : nullptr;
+	if (Pcm && Pcm->IsEmpty())
+	{
+		return;
+	}
+
+	if (Policy.DuckHold > 0.0)
+	{
+		const double NextDuckUntil = Now + Policy.DuckHold;
+		const bool bChangingDuck = CombatGainDb >= -0.01f || NextDuckUntil > DuckUntil;
+		DuckCue = Sfx;
+		DuckUntil = FMath::Max(DuckUntil, NextDuckUntil);
+		ApplyCombatGain(CombatDuckDb);
+		if (bChangingDuck)
+		{
+			TraceMix(Sfx, TEXT("combat"), CombatDuckDb, INDEX_NONE, Voices.Num(), TEXT("duck"), Now, Source);
+		}
+	}
+
+	const float GainDb = Policy.GainDb + MasterGainDb;
+	const float BaseGain = FMath::Clamp(Volume, 0.f, 1.f) * LinearGain(GainDb);
+	const float AppliedGain = Policy.Bus == EBus::Combat ? BaseGain * LinearGain(CombatGainDb) : BaseGain;
+	if (Pcm)
+	{
+		USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
+		Wave->SetSampleRate(WS2Audio::Palette::SampleRate);
+		Wave->NumChannels = 1;
+		Wave->Duration = static_cast<float>(Pcm->Num()) / WS2Audio::Palette::SampleRate;
+		Wave->bLooping = false;
+		Wave->Priority = Policy.Priority;
+		Wave->bBypassVolumeScaleForPriority = Policy.Bus == EBus::Alert;
+		Wave->QueueAudio(reinterpret_cast<const uint8*>(Pcm->GetData()), Pcm->Num() * sizeof(int16));
+		UAudioComponent* Component = Location.IsNearlyZero()
+			? UGameplayStatics::SpawnSound2D(World, Wave, AppliedGain)
+			: UGameplayStatics::SpawnSoundAtLocation(World, Wave, Location, FRotator::ZeroRotator, AppliedGain);
+		if (Component)
+		{
+			// Procedural voices provide silence after their queue empties, so retire the component explicitly.
+			Voices.Add({Component, Policy.Bus, Now + Wave->Duration + 0.035, BaseGain, Policy.Priority});
+			++BusCount;
+		}
+	}
+	if (bWeaponShot)
+	{
+		LastWeaponByOwner.Add(Owner, Now);
+		for (auto It = LastWeaponByOwner.CreateIterator(); It; ++It)
+		{
+			if (Now - It.Value() >= GenericShotInterval)
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
+	else
+	{
+		LastPlayed.Add(Key, Now);
+	}
+	TraceMix(Sfx, Bus, GainDb + (Policy.Bus == EBus::Combat ? CombatGainDb : 0.f),
+		Variation, Voices.Num(), TEXT("play"), Now, Source, TEXT("none"), BusCount);
+	WS2Audio::Detail::TraceTrigger(*World, Sfx, Location, AppliedGain, Source);
+}
+
+const TArray<int16>& UWS2AudioMixSubsystem::GetClip(WS2Audio::ESfx Cue, int32 Variation)
+{
+	const int32 Key = static_cast<uint8>(Cue) * NumVariations + Variation;
+	TArray<int16>& Pcm = ClipCache.FindOrAdd(Key);
+	if (Pcm.IsEmpty())
+	{
+		WS2Audio::Palette::Generate(Cue, Variation, Pcm);
+	}
+	return Pcm;
+}
+
+void UWS2AudioMixSubsystem::PrimeCue(WS2Audio::ESfx Cue)
+{
+	for (int32 Variation = 0; Variation < TakesFor(Cue); ++Variation)
+	{
+		GetClip(Cue, Variation);
+	}
+}
+
+void UWS2AudioMixSubsystem::RemoveExpired(double Now)
+{
+	for (int32 Index = Voices.Num() - 1; Index >= 0; --Index)
+	{
+		FActiveVoice& Voice = Voices[Index];
+		UAudioComponent* Component = Voice.Component.Get();
+		if (!Component || Now >= Voice.EndsAt)
+		{
+			if (Component)
+			{
+				Component->Stop();
+			}
+			Voices.RemoveAtSwap(Index);
+		}
+	}
+}
+
+void UWS2AudioMixSubsystem::ApplyCombatGain(float GainDb)
+{
+	if (FMath::IsNearlyEqual(GainDb, CombatGainDb, 0.2f) && GainDb != 0.f && GainDb != CombatDuckDb)
+	{
+		return;
+	}
+	CombatGainDb = GainDb;
+	const float DuckGain = LinearGain(GainDb);
+	for (const FActiveVoice& Voice : Voices)
+	{
+		if (Voice.Bus == EBus::Combat)
+		{
+			if (UAudioComponent* Component = Voice.Component.Get())
+			{
+				Component->SetVolumeMultiplier(Voice.BaseGain * DuckGain);
+			}
+		}
+	}
+}
+
+void UWS2AudioMixSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	const double Now = FPlatformTime::Seconds();
+	RemoveExpired(Now);
+	if (CombatGainDb < 0.f && Now >= DuckUntil)
+	{
+		const float Recovery = static_cast<float>(FMath::Clamp((Now - DuckUntil) / RecoverySeconds, 0.0, 1.0));
+		ApplyCombatGain(CombatDuckDb * (1.f - Recovery));
+		if (Recovery >= 1.f)
+		{
+			TraceMix(DuckCue, TEXT("combat"), 0.f, INDEX_NONE, Voices.Num(), TEXT("restore"), Now);
+		}
+	}
+}
+
+bool UWS2AudioMixSubsystem::IsTickable() const
+{
+	return !Voices.IsEmpty() || CombatGainDb < 0.f;
+}
+
+TStatId UWS2AudioMixSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UWS2AudioMixSubsystem, STATGROUP_Tickables);
+}
+
+void UWS2AudioMixSubsystem::ResetVoices()
+{
+	for (const FActiveVoice& Voice : Voices)
+	{
+		if (UAudioComponent* Component = Voice.Component.Get())
+		{
+			Component->Stop();
+		}
+	}
+	Voices.Reset();
+	LastPlayed.Reset();
+	LastWeaponByOwner.Reset();
+	NextVariation.Reset();
+	CombatGainDb = 0.f;
+	DuckUntil = 0.0;
+}
+
+void UWS2AudioMixSubsystem::Deinitialize()
+{
+	ResetVoices();
+	Super::Deinitialize();
+}

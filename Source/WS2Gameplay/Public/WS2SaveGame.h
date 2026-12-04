@@ -29,3 +29,95 @@ public:
 	UPROPERTY()
 	bool bArenaCleared = false;
 };
+
+USTRUCT()
+struct FWS2SoloWeaponCheckpoint
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Id;
+	UPROPERTY()
+	int32 Tier = 0;
+	UPROPERTY()
+	float Cooldown = 0.f;
+	UPROPERTY()
+	uint64 Rng = 0;
+};
+
+USTRUCT()
+struct FWS2SoloPawnCheckpoint
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	float Hp = 0.f;
+	UPROPERTY()
+	FVector2D ArenaPosition = FVector2D::ZeroVector;
+	UPROPERTY()
+	FVector2D AimDirection = FVector2D(1.0, 0.0);
+	UPROPERTY()
+	TMap<FString, float> Stats;
+	UPROPERTY()
+	TArray<FWS2SoloWeaponCheckpoint> Weapons;
+	UPROPERTY()
+	float AbilityCooldownLeft = 0.f;
+	UPROPERTY()
+	float AbilityCooldownLength = 0.f;
+	UPROPERTY()
+	int32 AbilityLastEmergencyWave = INDEX_NONE;
+	UPROPERTY()
+	float EvadeCooldownLeft = 0.f;
+};
+
+/** Local Solo state after a completed wave and its shop decision. */
+UCLASS()
+class WS2GAMEPLAY_API UWS2SoloCheckpoint : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	static constexpr int32 CurrentVersion = 1;
+	bool IsValidForCurrentData() const;
+
+	UPROPERTY()
+	int32 Version = 0;
+	UPROPERTY()
+	int64 Generation = 0;
+	UPROPERTY()
+	FGuid RunId;
+	UPROPERTY()
+	FString ArenaId;
+	UPROPERTY()
+	FString HeroId;
+	UPROPERTY()
+	int32 NextWave = 0;
+	UPROPERTY()
+	int32 Materials = 0;
+	UPROPERTY()
+	int32 Kills = 0;
+	UPROPERTY()
+	int32 Level = 0;
+	UPROPERTY()
+	int32 Xp = 0;
+	UPROPERTY()
+	int32 XpNext = 0;
+	UPROPERTY()
+	int32 Rerolls = 0;
+	UPROPERTY()
+	int32 ShopRevision = 0;
+	UPROPERTY()
+	int32 ItemsApplied = 0;
+	UPROPERTY()
+	int32 LevelUpShops = 0;
+	UPROPERTY()
+	int32 PeakEnemies = 0;
+	UPROPERTY()
+	FString ShopPicks;
+	UPROPERTY()
+	uint64 RosterRng = 0;
+	UPROPERTY()
+	uint64 PlacementRng = 0;
+	UPROPERTY()
+	FWS2SoloPawnCheckpoint Pawn;
+};

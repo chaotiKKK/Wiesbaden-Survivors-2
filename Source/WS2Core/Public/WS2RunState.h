@@ -1,16 +1,173 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WS2RunState.generated.h"
+
+UENUM()
+enum class EWS2RunOutcome : uint8
+{
+	InProgress,
+	Defeat,
+	Victory
+};
+
+UENUM()
+enum class EWS2AbilityCueShape : uint8
+{
+	Ring,
+	Cone,
+	Line,
+	Field,
+	Burst
+};
+
+/** Timed world-space geometry owned by the casting pawn. */
+USTRUCT()
+struct WS2CORE_API FWS2AbilityCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	EWS2AbilityCueShape Shape = EWS2AbilityCueShape::Ring;
+
+	UPROPERTY()
+	FVector Origin = FVector::ZeroVector;
+
+	UPROPERTY()
+	FVector Target = FVector::ZeroVector;
+
+	UPROPERTY()
+	FColor Tint = FColor::White;
+
+	// Cone half-angle in degrees, line half-width or circular radius in world units.
+	UPROPERTY()
+	float Radius = 0.f;
+
+	UPROPERTY()
+	float StartTime = 0.f;
+
+	UPROPERTY()
+	float EndTime = 0.f;
+};
+
+UENUM()
+enum class EWS2BossWarningStyle : uint8
+{
+	Ring,
+	Fan,
+	Cross,
+	Scatter,
+	Charge
+};
+
+/** Real launch paths and impact time for one authoritative boss attack. */
+USTRUCT()
+struct WS2CORE_API FWS2BossWarning
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Serial = 0;
+
+	UPROPERTY()
+	int32 Phase = 0;
+
+	UPROPERTY()
+	EWS2BossWarningStyle Style = EWS2BossWarningStyle::Ring;
+
+	UPROPERTY()
+	FName Pattern;
+
+	UPROPERTY()
+	FVector Origin = FVector::ZeroVector;
+
+	UPROPERTY()
+	TArray<FVector> Ends;
+
+	UPROPERTY()
+	float HalfWidth = 0.f;
+
+	UPROPERTY()
+	float StartTime = 0.f;
+
+	UPROPERTY()
+	float ImpactTime = 0.f;
+};
+
+struct FWS2AbilityHudState
+{
+	FString Name;
+	FString Description;
+	float CooldownLeft = 0.f;
+	float CooldownTotal = 0.f;
+	int32 Rank = 1;
+	bool bPassive = false;
+	bool bAvailable = false;
+	bool bSpentThisWave = false;
+};
+
+/** Authoritative shop card, in the order offered to every player. */
+USTRUCT()
+struct WS2CORE_API FWS2ShopOffer
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Kind = TEXT("stat");
+
+	UPROPERTY()
+	FString Id;
+
+	UPROPERTY()
+	FString Label;
+
+	UPROPERTY()
+	FString Effect;
+
+	UPROPERTY()
+	float Amount = 0.f;
+
+	UPROPERTY()
+	int32 Tier = 0;
+
+	UPROPERTY()
+	int32 Cost = 0;
+
+	UPROPERTY()
+	int32 Revision = 0;
+
+	UPROPERTY()
+	bool bAvailable = true;
+
+	// Set only on the current buyer's HUD copy.
+	bool bAlreadyEquipped = false;
+
+	bool operator==(const FWS2ShopOffer& Other) const
+	{
+		return Kind.Equals(Other.Kind, ESearchCase::CaseSensitive)
+			&& Id.Equals(Other.Id, ESearchCase::CaseSensitive)
+			&& Label.Equals(Other.Label, ESearchCase::CaseSensitive)
+			&& Effect.Equals(Other.Effect, ESearchCase::CaseSensitive)
+			&& Amount == Other.Amount && Tier == Other.Tier
+			&& Cost == Other.Cost && Revision == Other.Revision && bAvailable == Other.bAvailable
+			&& bAlreadyEquipped == Other.bAlreadyEquipped;
+	}
+};
 
 /** Snapshot both the simulation and the Slate HUD read from. */
 struct FWS2RunState
 {
+	EWS2RunOutcome Outcome = EWS2RunOutcome::InProgress;
+	int32 RunSerial = 0;
+	float ReviveSecondsLeft = 0.f;
+	bool bCanRestartRun = false;
 	float Hp = 100.f;
 	float MaxHp = 100.f;
 	float HpRegen = 0.f;
 
 	int32 Wave = 1;
 	float WaveTimeLeft = 0.f;
+	float WaveStartCountdown = -1.f;
 	float WaveDuration = 20.f;
 	bool bWaveActive = false;
 
@@ -31,14 +188,22 @@ struct FWS2RunState
 
 	FString ArenaName = TEXT("KURPARK");
 	FString WeaponName = TEXT("Dienstpistole");
+	FName PresentedWeaponId = NAME_None;
 	FString Status = TEXT("");
 	FString HeroName = TEXT("Leonidas");
+	FWS2AbilityHudState Ability;
+	bool bEvadeAvailable = false;
+	float EvadeCooldownLeft = 0.f;
+	float EvadeCooldownLength = 0.f;
 
 	// Shop / level-up flow -------------------------------------------------
 	bool bShopOpen = false;
 	bool bLevelUp = false;
-	TArray<FString> ShopOffers;
+	bool bCanSkipShop = false;
+	int32 ShopRevision = 0;
+	TArray<FWS2ShopOffer> ShopOffers;
 	FString ShopHint = TEXT("");
+	int32 GetShopRerollCost() const { return 5 + Wave * 2; }
 	FString Toast = TEXT("");
 	float ToastTime = 0.f;
 

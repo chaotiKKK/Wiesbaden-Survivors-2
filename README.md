@@ -1,8 +1,14 @@
-# Wiesbaden Survivors 2.0 (v0.2.0)
+# Wiesbaden Survivors 2.0 (v0.3.0)
 
 Top-down arena roguelite built in Unreal Engine 5.8. Seven Wiesbaden-inspired arenas, 28 enemy archetypes, eight three-phase bosses, 40 weapons with 160 tiers, 44 items and a wave/shop loop. A normal run is **20 waves** and ends with the arena's boss phase table.
 
-## Windows build (v0.2.0)
+## Downloads
+
+The [v0.3.0 release](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.3.0) provides the Windows runtime ZIP, Android APKs for ARM64 and x86-64, and SHA-256 checksums. Extract the complete Windows ZIP and run `Windows/WiesbadenSurvivors2.exe`. On Android choose the APK for your device's architecture. A supported Vulkan driver or OpenGL ES 3.2 is required. For LAN co-op, use the same release on both devices and connect them to the same network.
+
+The game opens with the studio intro and a title menu. **Spiel starten** opens the Solo and LAN lobby. **Laden** resumes a Solo run after its last committed wave break. The options menu contains music and camera effects, plus display mode on Windows. The Kurpark uses new Blender scenery and a textured courtyard. Weapon effects, enemy defeats and boss collapses have new particle layers.
+
+## Historical Windows package (v0.2.0)
 
 The download is `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.zip` (SHA-256 `B005F9ED38FCA1AF627720F073D017B98C2820B7E1CCAC023117148B26D20B73`). It is the runtime-only archive: extract it and run `WiesbadenSurvivors2.exe` from the extracted folder. The PDB and optional engine DLLs are in `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-debug-symbols.zip` and `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof-engine-extras.zip`; neither is needed to play. `Dist/WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256` covers all three archives. This hash is for the final rebuilt package; rebuilds change it.
 
@@ -17,7 +23,7 @@ For development, open `WiesbadenSurvivors2.uproject` in the UE 5.8 editor or bui
 For the whole local release build (Shipping, Editor and `BuildCookRun` into `Dist/Release-<version>`), use the wrapper:
 
 ```text
-python Tools/release_build.py --version 0.2.0
+python Tools/release_build.py --version 0.3.0
 ```
 
 It issues exactly the commands above and survives a busy machine: when UnrealBuildTool reports `A conflicting instance of Global\UnrealBuildTool_Mutex_…` (another Unreal project is building), the step waits a bounded time and retries, printing a `WAIT` line that names the mutex instead of repeating AutomationTool's misleading `Error_SDKNotFound`. `--budget-seconds` caps the wait per step; if it expires the step fails with the mutex cause. A run without a conflict is never retried. Each step streams its output: every line goes to the console and to `Build/release-<step>.log` (one header per attempt) as it arrives, so a long cook is visible and memory stays flat; only marker/error lines and the tail are kept for classification. A step counts as passed only with exit code 0 **and** a real success marker (`BUILD SUCCESSFUL` or `Result: Succeeded`) **and** no failure banner — exit 0 without a marker fails. The tag workflow calls this same entry point and checks `RELEASE_BUILD_OK` in the streamed `Build/ci_*.log`, so CI and a local release behave identically.
@@ -134,9 +140,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -CheckOnly
 ```
 
-`LAN_Play.ps1` in the same folder starts the game with an explicit interface
-(`-Host -LanIp <host-ip>` or `-Join <host-ip> -LanIp <client-ip>`) when the
-automatic adapter choice is wrong. Double-clicking `Tools\WS2_LAN_Setup.cmd`
+`LAN_Play.ps1` in the same folder starts the host menu on the specified interface
+with `-Host -LanIp <host-ip>`. On the client, `-Join <host-ip> -LanIp <client-ip>`
+connects directly to the given host IPv4 on port 7777. Use **LAN SUCHEN** in the
+game menu for broadcast discovery. Double-clicking `Tools\WS2_LAN_Setup.cmd`
 performs the same steps and requests administrator rights through UAC.  The helper resolves the release launcher to
 the actual listening process
 (`...\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe`),

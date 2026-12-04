@@ -100,6 +100,29 @@ def launcher_path(archive_dir: Path) -> Path:
     return Path(archive_dir) / "Windows" / "WiesbadenSurvivors2.exe"
 
 
+def normalize_windows_archive(archive_dir: Path) -> Path:
+    """Keep the Windows subdirectory expected by the archive and LAN tools."""
+    archive_dir = archive_dir.resolve()
+    launcher = launcher_path(archive_dir)
+    if launcher.is_file() or not (archive_dir / launcher.name).is_file():
+        return launcher
+
+    entries = list(archive_dir.iterdir())
+    windows = launcher.parent
+    windows.mkdir()
+    moved = []
+    try:
+        for entry in entries:
+            entry.rename(windows / entry.name)
+            moved.append(entry)
+    except OSError:
+        for entry in reversed(moved):
+            (windows / entry.name).rename(entry)
+        windows.rmdir()
+        raise
+    return launcher
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Build the Windows release targets with a bounded UBT-mutex retry.")
@@ -173,7 +196,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 1
 
     if "buildcookrun" in planned:
-        launcher = launcher_path(archive_dir)
+        try:
+            launcher = normalize_windows_archive(archive_dir)
+        except OSError as error:
+            print(f"FAIL  archive: could not normalize the Windows package: {error}")
+            return 1
         if not launcher.is_file():
             print("FAIL  archive: BuildCookRun reported success but %s is missing" % launcher)
             return 1

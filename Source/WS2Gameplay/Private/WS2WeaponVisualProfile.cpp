@@ -1,0 +1,264 @@
+#include "WS2WeaponVisualProfile.h"
+
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+namespace
+{
+	using EStyle = EWS2WeaponStyle;
+	using ECue = WS2Audio::ESfx;
+	using FPose = WS2WeaponVisual::FAttackPose;
+
+	struct FPoseKey
+	{
+		float Time;
+		FPose Pose;
+	};
+
+	struct FAttackTrack
+	{
+		float Duration;
+		FPoseKey Accent;
+		FPoseKey Return;
+	};
+
+	struct FStarter
+	{
+		EStyle Style;
+		ECue Cue;
+		FVector Emitter;
+		FAttackTrack Motion;
+	};
+
+	const TMap<FString, FStarter>& Starters()
+	{
+		static const TMap<FString, FStarter> Profiles = {
+			// Emitters use imported local centimeters. Motion keys are seconds from contact.
+			// Each pose lists back/side/lift (cm), weapon pitch/yaw/roll, then body pitch/roll (degrees).
+			{ TEXT("pistol"), { EStyle::Brass, ECue::WeaponPistol, {25.3, 0.0, 8.6},
+				{0.130f, {0.026f, {5.4f, 0.9f, 1.4f, 8.f, -2.f, -1.5f, 4.5f, -1.6f}},
+					{0.078f, {0.6f, -0.5f, 0.f, -2.f, 1.f, 0.5f, 0.4f, 0.3f}}} } },
+			{ TEXT("smg"), { EStyle::Brass, ECue::WeaponSmg, {35.1, 0.0, 7.4},
+				{0.110f, {0.024f, {4.f, 1.2f, 0.4f, 5.f, 2.f, 2.f, 2.8f, -1.4f}},
+					{0.061f, {1.f, -0.9f, 0.f, -1.f, -2.f, -1.2f, 0.5f, 0.4f}}} } },
+			{ TEXT("shotgun"), { EStyle::Scatter, ECue::WeaponShotgun, {52.9, 0.0, 8.4},
+				{0.245f, {0.052f, {12.f, 4.f, 3.f, 13.f, 7.f, 4.f, 11.f, -3.4f}},
+					{0.137f, {3.f, -1.6f, 0.f, -4.f, -4.f, -2.f, 2.f, 1.f}}} } },
+			{ TEXT("chaingun"), { EStyle::Brass, ECue::WeaponChaingun, {42.6, 0.0, 7.9},
+				{0.105f, {0.024f, {7.f, 2.8f, 0.2f, 3.f, 6.f, 2.f, 6.f, -2.7f}},
+					{0.070f, {2.f, -2.8f, 0.f, 0.f, -6.f, -2.f, 2.f, 1.5f}}} } },
+			{ TEXT("sniper"), { EStyle::Slug, ECue::WeaponSniper, {62.9, 0.0, 7.8},
+				{0.290f, {0.070f, {12.f, -1.6f, 1.1f, 8.f, -3.f, -1.5f, 8.f, -2.8f}},
+					{0.171f, {5.f, 0.7f, 0.f, 2.f, 1.f, 0.f, 3.f, 0.3f}}} } },
+			{ TEXT("railgun"), { EStyle::Rail, ECue::WeaponRail, {58.3, 0.0, 8.8},
+				{0.310f, {0.065f, {17.f, 0.3f, 0.7f, 3.f, 0.6f, 0.f, 9.f, -1.f}},
+					{0.153f, {8.f, -0.25f, 0.f, 1.f, -0.4f, 0.f, 4.f, 0.f}}} } },
+			{ TEXT("loeschwasser"), { EStyle::Water, ECue::WeaponWater, {31.2, 0.0, 7.6},
+				{0.200f, {0.047f, {8.f, -2.f, 0.f, 5.f, -4.f, -3.f, 5.2f, -1.2f}},
+					{0.120f, {5.f, 1.f, 0.f, 2.f, 2.f, 1.f, 2.f, 0.7f}}} } },
+			{ TEXT("nunchaku"), { EStyle::Steel, ECue::WeaponNunchaku, FVector::ZeroVector,
+				{0.220f, {0.055f, {-2.f, 5.f, 7.f, -8.f, 71.f, 9.f, 1.f, -5.f}},
+					{0.120f, {1.f, -3.f, 3.f, 5.f, -26.f, -5.f, 0.5f, 3.f}}} } },
+			{ TEXT("tesla"), { EStyle::Storm, ECue::WeaponTesla, {39.9, 0.0, 5.6},
+				{0.170f, {0.045f, {4.5f, 2.8f, 2.f, 5.f, 12.f, 6.f, 5.f, 4.f}},
+					{0.110f, {1.f, -2.f, 0.f, -2.f, -8.f, -4.f, 1.f, -2.f}}} } },
+			{ TEXT("musiknoten"), { EStyle::Notes, ECue::WeaponNotes, {40.4, -2.7, 5.1},
+				{0.170f, {0.046f, {3.f, -2.f, 3.2f, 7.f, -10.f, -4.f, 3.f, -3.f}},
+					{0.104f, {-1.f, 1.5f, 0.6f, 0.f, 7.f, 3.f, 0.f, 1.2f}}} } },
+			{ TEXT("wrench"), { EStyle::Steel, ECue::WeaponWrench, FVector::ZeroVector,
+				{0.250f, {0.067f, {-3.f, 5.f, 4.f, -7.f, 43.f, 7.f, 1.5f, -4.f}},
+					{0.144f, {0.f, 2.f, 1.f, -2.f, 18.f, 2.f, 0.5f, -1.f}}} } },
+			{ TEXT("sonic"), { EStyle::Sonic, ECue::WeaponSonic, {36.6, 0.0, 2.7},
+				{0.170f, {0.037f, {5.f, 2.f, 2.6f, 7.f, 9.f, 2.f, 5.f, 3.f}},
+					{0.097f, {-1.f, 0.6f, 0.3f, -1.f, -2.f, -1.f, 1.f, -1.f}}} } },
+			{ TEXT("ratschlaege"), { EStyle::Directive, ECue::WeaponDirective, {36.5, 0.0, 6.4},
+				{0.180f, {0.040f, {5.f, 1.5f, 1.f, 5.f, 5.f, 4.f, 4.f, 2.f}},
+					{0.108f, {-2.f, -1.f, 0.2f, -2.f, -2.f, -1.f, 0.f, -0.8f}}} } },
+			{ TEXT("hammer"), { EStyle::Steel, ECue::WeaponHammer, FVector::ZeroVector,
+				{0.340f, {0.105f, {-4.f, 6.f, 16.f, -16.f, 62.f, 9.f, 3.f, -8.f}},
+					{0.218f, {3.f, 2.f, 3.f, 5.f, 28.f, 3.f, -1.f, -3.f}}} } }
+		};
+		return Profiles;
+	}
+
+	bool IsHeavy(EStyle Style)
+	{
+		return Style == EStyle::Scatter || Style == EStyle::Slug || Style == EStyle::Rail;
+	}
+
+	bool UseStarterMotion()
+	{
+		static const bool bOldMotion = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyweaponmotion"));
+		return !bOldMotion;
+	}
+
+	FPose BlendPose(const FPoseKey& A, const FPoseKey& B, float Age)
+	{
+		const float Alpha = FMath::SmoothStep(A.Time, B.Time, Age);
+		return {
+			FMath::Lerp(A.Pose.Back, B.Pose.Back, Alpha),
+			FMath::Lerp(A.Pose.Side, B.Pose.Side, Alpha),
+			FMath::Lerp(A.Pose.Lift, B.Pose.Lift, Alpha),
+			FMath::Lerp(A.Pose.Pitch, B.Pose.Pitch, Alpha),
+			FMath::Lerp(A.Pose.Yaw, B.Pose.Yaw, Alpha),
+			FMath::Lerp(A.Pose.Roll, B.Pose.Roll, Alpha),
+			FMath::Lerp(A.Pose.BodyPitch, B.Pose.BodyPitch, Alpha),
+			FMath::Lerp(A.Pose.BodyRoll, B.Pose.BodyRoll, Alpha)
+		};
+	}
+}
+
+const WS2WeaponVisual::FStyle& WS2WeaponVisual::Profile(EWS2WeaponStyle Style)
+{
+	static const FStyle Profiles[] = {
+		{TEXT("brass"), TEXT("pistol"), FLinearColor(1.0f, 0.70f, 0.26f), {21, 4.5}, 25.f, ECue::WeaponPistol},
+		{TEXT("scatter"), TEXT("shotgun"), FLinearColor(1.0f, 0.84f, 0.53f), {9, 6}, 8.f, ECue::WeaponShotgun},
+		{TEXT("slug"), TEXT("sniper"), FLinearColor(1.0f, 0.93f, 0.76f), {31, 6}, 48.f, ECue::WeaponSniper},
+		{TEXT("water"), TEXT("loeschwasser"), FLinearColor(0.10f, 0.82f, 0.93f), {19, 7.8}, 21.f, ECue::WeaponWater},
+		{TEXT("sonic"), TEXT("sonic"), FLinearColor(0.72f, 0.47f, 1.f), {8, 20}, 8.f, ECue::WeaponSonic},
+		{TEXT("notes"), TEXT("musiknoten"), FLinearColor(0.85f, 0.66f, 1.f), {11, 18}, 12.f, ECue::WeaponNotes},
+		{TEXT("directive"), TEXT("ratschlaege"), FLinearColor(0.97f, 0.94f, 0.77f), {16, 9}, 13.f, ECue::WeaponDirective},
+		{TEXT("steel"), TEXT("wrench"), FLinearColor(0.92f, 0.96f, 1.f), {12, 6}, 10.f, ECue::WeaponWrench},
+		{TEXT("storm"), TEXT("tesla"), FLinearColor(0.31f, 0.77f, 1.f), {16, 10}, 21.f, ECue::WeaponTesla},
+		{TEXT("rail"), TEXT("railgun"), FLinearColor(0.28f, 0.98f, 0.75f), {25, 4.5}, 32.f, ECue::WeaponRail},
+		{TEXT("plasma"), TEXT("railgun"), FLinearColor(0.48f, 0.94f, 0.77f), {15, 11}, 19.f, ECue::WeaponRail},
+		{TEXT("ember"), TEXT("loeschwasser"), FLinearColor(1.f, 0.47f, 0.14f), {15, 11}, 22.f, ECue::WeaponWater},
+		{TEXT("frost"), TEXT("tesla"), FLinearColor(0.61f, 0.87f, 1.f), {16, 10}, 19.f, ECue::WeaponTesla},
+		{TEXT("toxin"), TEXT("tesla"), FLinearColor(0.72f, 0.94f, 0.37f), {13, 10}, 15.f, ECue::WeaponSonic},
+		{TEXT("gravity"), TEXT("sonic"), FLinearColor(0.64f, 0.43f, 0.97f), {12, 12}, 15.f, ECue::WeaponSonic},
+	};
+	static_assert(UE_ARRAY_COUNT(Profiles) == static_cast<int32>(EWS2WeaponStyle::Count));
+	return Profiles[FMath::Clamp(static_cast<int32>(Style), 0, static_cast<int32>(EWS2WeaponStyle::Count) - 1)];
+}
+
+EWS2WeaponStyle WS2WeaponVisual::StyleFor(const FString& Id, const FString& Kind, const FString& Element)
+{
+	if (const FStarter* Starter = Starters().Find(Id)) return Starter->Style;
+	if (Kind == TEXT("melee")) return EStyle::Steel;
+	if (Kind == TEXT("hitscan")) return EStyle::Rail;
+	if (Kind == TEXT("chain")) return EStyle::Storm;
+	if (Element == TEXT("fire") || Id == TEXT("flamer")) return EStyle::Ember;
+	if (Element == TEXT("ice") || Id == TEXT("frost")) return EStyle::Frost;
+	if (Element == TEXT("poison") || Id == TEXT("spore")) return EStyle::Toxin;
+	if (Element == TEXT("shock")) return EStyle::Storm;
+	if (Id == TEXT("gravgun") || Kind == TEXT("aura")) return EStyle::Gravity;
+	if (Id == TEXT("plasma") || Id == TEXT("photon") || Kind == TEXT("charge")) return EStyle::Plasma;
+	if (Id == TEXT("shredder") || Id == TEXT("schrottkanone")) return EStyle::Scatter;
+	return EStyle::Brass;
+}
+
+FString WS2WeaponVisual::ModelId(const FString& Id, EWS2WeaponStyle Style)
+{
+	return Starters().Contains(Id) ? Id : FString(Profile(Style).FallbackModel);
+}
+
+FVector WS2WeaponVisual::EmitterLocal(const FString& Id, EWS2WeaponStyle Style)
+{
+	const FStarter* Starter = Starters().Find(ModelId(Id, Style));
+	return Starter ? Starter->Emitter : FVector::ZeroVector;
+}
+
+float WS2WeaponVisual::AttackDuration(const FString& Id, EWS2WeaponStyle Style, bool bSwing)
+{
+	if (const FStarter* Starter = UseStarterMotion() ? Starters().Find(Id) : nullptr)
+	{
+		return Starter->Motion.Duration;
+	}
+	if (bSwing)
+	{
+		return Id == TEXT("hammer") ? 0.34f : Id == TEXT("nunchaku") ? 0.22f : 0.25f;
+	}
+	return IsHeavy(Style) ? 0.22f : 0.16f;
+}
+
+WS2WeaponVisual::FAttackPose WS2WeaponVisual::AttackPose(
+	const FString& Id, EWS2WeaponStyle Style, bool bSwing, float Age)
+{
+	const bool bHeavy = IsHeavy(Style);
+	const bool bResonant = Style == EStyle::Storm || Style == EStyle::Sonic || Style == EStyle::Notes;
+	const float Weight = bHeavy ? 1.f : 0.55f;
+	// Contact is also the pose used to place the authoritative muzzle, beam and link origins.
+	const FPose Contact = bSwing ? FPose{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 4.f, 0.f}
+		: FPose{bHeavy ? 14.f : 6.f, 0.f, 0.f, bHeavy ? 12.f : 5.f, 0.f, 0.f, 10.f * Weight,
+			bResonant ? 0.f : -3.1f * Weight};
+	if (Age <= 0.f)
+	{
+		return Contact;
+	}
+	if (const FStarter* Starter = UseStarterMotion() ? Starters().Find(Id) : nullptr)
+	{
+		const FAttackTrack& Track = Starter->Motion;
+		if (Age <= Track.Accent.Time)
+		{
+			return BlendPose({0.f, Contact}, Track.Accent, Age);
+		}
+		if (Age <= Track.Return.Time)
+		{
+			return BlendPose(Track.Accent, Track.Return, Age);
+		}
+		return BlendPose(Track.Return, {Track.Duration, {}}, Age);
+	}
+
+	const float Phase = FMath::Min(Age / AttackDuration(Id, Style, bSwing), 1.f);
+	const float Kick = FMath::Square(1.f - Phase);
+	if (bSwing)
+	{
+		const float Sweep = FMath::Sin(Phase * static_cast<float>(UE_PI));
+		const float Pulse = Sweep * (1.f - Phase);
+		const bool bHammer = Id == TEXT("hammer");
+		const float SweepAngle = bHammer ? 70.f : Id == TEXT("nunchaku") ? 83.f : 52.f;
+		const float FollowThrough = Phase < 1.f ? FMath::Sin(FMath::Pow(Phase, bHammer ? 0.84f : 0.61f) * UE_PI) : 0.f;
+		return {0.f, 0.f, (bHammer ? 20.f : 8.f) * Pulse, -13.f * Pulse, SweepAngle * FollowThrough, 0.f,
+			Contact.BodyPitch * Kick, -4.f * Sweep * Kick};
+	}
+	const float Oscillation = bResonant ? FMath::Sin(Phase * 4.f * static_cast<float>(UE_PI)) * Kick : 0.f;
+	return {Contact.Back * Kick, 0.f, 0.f, Contact.Pitch * Kick, Oscillation * 12.f, 0.f,
+		Contact.BodyPitch * Kick, bResonant ? Oscillation * 6.f : Contact.BodyRoll * Kick};
+}
+
+FVector2D WS2WeaponVisual::RecoveryFacing(const FString& Id, const FVector2D& FiredDirection, const FVector2D& AimDirection, float Phase,
+	TOptional<double>& UnwrappedTurn)
+{
+	const FVector2D Aim = AimDirection.IsNearlyZero() ? FVector2D(1.0, 0.0) : AimDirection.GetSafeNormal();
+	if (Phase >= 1.f)
+	{
+		UnwrappedTurn.Reset();
+		return Aim;
+	}
+	const FVector2D Fired = FiredDirection.IsNearlyZero() ? Aim : FiredDirection.GetSafeNormal();
+	if (Phase <= 0.65f || !UseStarterMotion() || !Starters().Contains(Id))
+	{
+		UnwrappedTurn.Reset();
+		return Fired;
+	}
+	const double Turn = FMath::RadiansToDegrees(FMath::Atan2(
+		FVector2D::CrossProduct(Fired, Aim), FVector2D::DotProduct(Fired, Aim)));
+	// Follow the same angular branch as the current return when the target crosses behind the firing direction.
+	const double Previous = UnwrappedTurn.Get(Turn);
+	UnwrappedTurn = Previous + FMath::FindDeltaAngleDegrees(FMath::UnwindDegrees(Previous), Turn);
+	return Fired.GetRotated(UnwrappedTurn.GetValue() * FMath::SmoothStep(0.65f, 1.f, Phase));
+}
+
+WS2Audio::ESfx WS2WeaponVisual::SoundFor(const FString& Id, EWS2WeaponStyle Style)
+{
+	if (const FStarter* Starter = Starters().Find(Id))
+	{
+		return Starter->Cue;
+	}
+	return Profile(Style).Cue;
+}
+
+float WS2WeaponVisual::Lifetime(EWS2WeaponFxKind Kind)
+{
+	switch (Kind)
+	{
+	case EWS2WeaponFxKind::Muzzle: return 0.15f;
+	case EWS2WeaponFxKind::Impact: return 0.23f;
+	case EWS2WeaponFxKind::Deflect: return 0.16f;
+	case EWS2WeaponFxKind::Sweep: return 0.24f;
+	case EWS2WeaponFxKind::Beam: return 0.20f;
+	case EWS2WeaponFxKind::Link: return 0.24f;
+	case EWS2WeaponFxKind::EnemyDefeat: return 0.72f;
+	default: return 0.30f;
+	}
+}

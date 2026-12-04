@@ -33,6 +33,13 @@ public:
 	const FString& GetWeaponId() const { return WeaponId; }
 	const WS2::FWeaponDef* GetDef() const { return Def; }
 	int32 GetTier() const { return Tier; }
+	float GetCheckpointCooldown() const { return Cooldown; }
+	uint64 GetCheckpointRandomState() const { return Rng.State; }
+	void RestoreCheckpointTiming(float InCooldown, uint64 InRandomState)
+	{
+		Cooldown = InCooldown;
+		Rng.State = InRandomState;
+	}
 	FString GetDisplayName() const { return Def ? Def->Name : FString(TEXT("-")); }
 	FString GetLastBehavior() const { return LastBehavior; }
 	float GetRange() const;

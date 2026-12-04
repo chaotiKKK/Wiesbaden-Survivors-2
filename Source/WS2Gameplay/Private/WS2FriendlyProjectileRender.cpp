@@ -1,0 +1,314 @@
+#include "WS2Crowd.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "UnrealClient.h"
+#include "WS2Arena.h"
+#include "WS2HitMarkerPlacement.h"
+#include "WS2PackageTrace.h"
+#include "WS2WeaponVisualProfile.h"
+
+namespace
+{
+	using EStyle = EWS2WeaponStyle;
+	using ESilhouette = EWS2ProjectileSilhouette;
+
+	constexpr int32 MaxParts = 3;
+	constexpr int32 StyleCount = static_cast<int32>(EStyle::Count);
+	constexpr double ProjectileFaceZ = 103.0;
+
+	struct FProjectilePart
+	{
+		FVector2D Offset;
+		FVector2D Size;
+		double YawOffset = 0.0;
+		float Brightness = 1.f;
+		bool bRounded = false;
+	};
+
+	struct FProjectileLook
+	{
+		const TCHAR* Shape;
+		TArray<FProjectilePart, TInlineAllocator<MaxParts>> Parts;
+		TOptional<FLinearColor> Tint;
+	};
+
+	FProjectileLook MakeProjectileLook(EStyle Style, const WS2WeaponVisual::FStyle& Profile)
+	{
+		const double Length = Profile.BodySize.X;
+		const double Width = FMath::Max(Profile.BodySize.Y, 6.0);
+		const double Trail = Profile.TailLength;
+		const auto Wake = [Length, Trail](double WakeWidth, float Brightness)
+		{
+			// A shallow ellipsoid has a tapered silhouette at any heading.
+			return FProjectilePart{{-(Length + Trail) * 0.40, 0.0}, {Trail * 1.13, WakeWidth}, 0.0, Brightness, true};
+		};
+
+		switch (Style)
+		{
+		case EStyle::Scatter:
+			return {TEXT("pellet"), {Wake(3.8, 0.46f), {{0, 0}, {Length, Width}, 0, 1.25f, true}}};
+		case EStyle::Slug:
+			return {TEXT("slug"), {Wake(5.3, 0.64f), {{0, 0}, {Length * 1.10, Width}, 0, 1.52f, true}}};
+		case EStyle::Water:
+			return {TEXT("drop"), {Wake(Width * 0.64, 0.50f), {{2, 0}, {Length, Width}, 0, 1.12f, true},
+				{{5, -Width * 0.18}, {Length * 0.47, Width * 0.26}, -11, 1.72f, true}}};
+		case EStyle::Sonic:
+			return {TEXT("wave"), {{{-9, 0}, {Trail, 5}, 0, 0.50f, false},
+				{{1, -Width * 0.27}, {Width * 0.72, 4}, 50, 1.36f, false},
+				{{1, Width * 0.27}, {Width * 0.72, 4}, -50, 1.36f, false}}};
+		case EStyle::Notes:
+			return {TEXT("note"), {{{-5, -Width * 0.19}, {Length, Width * 0.52}, 0, 1.17f, true},
+				{{-1, Width * 0.12}, {4, Width * 0.86}, 0, 1.22f, false},
+				{{3.5, Width * 0.48}, {Trail, 4.5}, -8, 1.19f, false}}};
+		case EStyle::Directive:
+			return {TEXT("tag"), {Wake(4.5, 0.55f), {{0, 0}, {Length, Width}, 0, 1.15f, false},
+				{{3, 0}, {3.5, Width * 0.83}, 0, 0.43f, false}}};
+		case EStyle::Steel:
+			return {TEXT("shard"), {Wake(4.5, 0.49f), {{0, 0}, {Length * 0.9, Width}, 25, 1.20f, false}}};
+		case EStyle::Storm:
+			return {TEXT("arc"), {{{-Trail * 0.58, 3}, {Trail * 0.95, 4}, -14, 0.63f, false},
+				{{-4, -3}, {Length * 0.85, 4}, 26, 0.94f, false},
+				{{3, 0}, {Length * 0.65, Width * 0.67}, -17, 1.48f, false}}};
+		case EStyle::Rail:
+			return {TEXT("rail"), {{{-Trail * 0.56, 0}, {Trail * 1.34, 9}, 0, 0.64f, true},
+				{{1, 0}, {Length * 1.25, Width * 0.77}, 0, 1.63f, true}}};
+		case EStyle::Plasma:
+			return {TEXT("pulse"), {Wake(6, 0.52f), {{0, 0}, {Length, Width}, 45, 1.00f, false},
+				{{1, 0}, {Length * 0.63, Width * 0.63}, 45, 1.48f, false}}};
+		case EStyle::Ember:
+			return {TEXT("ember"), {Wake(7.5, 0.68f), {{1, 0}, {Length, Width}, 9, 1.30f, true},
+				{{3.5, -Width * 0.12}, {Length * 0.40, Width * 0.33}, 9, 1.66f, true}}};
+		case EStyle::Frost:
+			return {TEXT("crystal"), {Wake(4, 0.55f), {{0, 0}, {Length, Width * 0.73}, 32, 1.30f, false}}};
+		case EStyle::Toxin:
+			return {TEXT("spore"), {Wake(4.5, 0.53f), {{1, 0}, {Length, Width}, 0, 1.26f, true}}};
+		case EStyle::Gravity:
+			return {TEXT("gravity"), {Wake(6.5, 0.48f), {{0, 0}, {Length * 1.2, Width * 1.2}, 0, 1.24f, true},
+				{{0, 0}, {Length * 0.53, Width * 0.53}, 0, 0.55f, true}}};
+		default:
+			return {TEXT("dart"), {Wake(4.1, 0.56f), {{1.5, 0}, {Length * 1.07, Width * 0.90}, 0, 1.45f, true}}};
+		}
+	}
+
+	int32 ProjectileLookIndex(EStyle Style, ESilhouette Silhouette)
+	{
+		if (Style == EStyle::Brass)
+		{
+			if (Silhouette == ESilhouette::Smg)
+			{
+				return StyleCount;
+			}
+			if (Silhouette == ESilhouette::Chaingun)
+			{
+				return StyleCount + 1;
+			}
+		}
+		return static_cast<int32>(Style);
+	}
+
+	const FProjectileLook& ProjectileLook(int32 Index)
+	{
+		static const TArray<FProjectileLook, TInlineAllocator<StyleCount + 2>> Looks = []
+		{
+			TArray<FProjectileLook, TInlineAllocator<StyleCount + 2>> Result;
+			for (int32 Index = 0; Index < StyleCount; ++Index)
+			{
+				const EStyle IndexStyle = static_cast<EStyle>(Index);
+				Result.Add(MakeProjectileLook(IndexStyle, WS2WeaponVisual::Profile(IndexStyle)));
+			}
+			Result.Add({TEXT("pulse"), {{{-19, 0}, {15, 4.5}, 0, 0.63f, true},
+				{{2, 0}, {14, 7}, 0, 1.42f, true}}, FLinearColor(0.52f, 0.69f, 1.f)});
+			Result.Add({TEXT("ember"), {{{-21, 0}, {34, 6}, 0, 0.67f, true},
+				{{2, 0}, {17, 10}, 0, 1.43f, true}}, FLinearColor(1.f, 0.46f, 0.15f)});
+			return Result;
+		}();
+		return Looks[Index];
+	}
+
+	struct FProjectileShotView
+	{
+		FBox2D Bounds{ForceInit};
+		TArray<FVector2D, TInlineAllocator<2>> Centers;
+
+		void AddPart(const APlayerController& Controller, const FVector& Center, const FVector2D& Size, double Heading)
+		{
+			const FVector2D Along = FVector2D(0.5 * Size.X, 0.0).GetRotated(Heading);
+			const FVector2D Across = FVector2D(0.0, 0.5 * Size.Y).GetRotated(Heading);
+			FVector2D Pixel;
+			if (!Controller.ProjectWorldLocationToScreen(Center, Pixel))
+			{
+				return;
+			}
+			for (const FVector2D& Offset : {Along + Across, Along - Across, -Along + Across, -Along - Across})
+			{
+				FVector2D Corner;
+				if (!Controller.ProjectWorldLocationToScreen(Center + FVector(Offset, 0.0), Corner))
+				{
+					return;
+				}
+				Bounds += Corner;
+			}
+			Centers.Add(Pixel);
+		}
+	};
+}
+
+void AWS2Crowd::ClearWeaponProjectileRender()
+{
+	for (const auto& Pair : WeaponProjectileLayers)
+	{
+		if (UInstancedStaticMeshComponent* Layer = Pair.Value.Get(); Layer && Layer->GetInstanceCount() > 0)
+		{
+			Layer->ClearInstances();
+		}
+	}
+}
+
+FVector AWS2Crowd::ProjectileViewPosition(const FProjectile& Projectile) const
+{
+	const FVector CollisionCenter(Arena->ArenaToWorld(Projectile.Pos), WS2WeaponVisual::ProjectileFlightHeight);
+	return CollisionCenter + Projectile.LaunchOffset * Projectile.LaunchWeight();
+}
+
+void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
+	EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof)
+{
+	if (World.ContainsNaN() || !FMath::IsFinite(Radius) || Radius <= 0.f || !FMath::IsFinite(Heading))
+	{
+		return;
+	}
+
+	if (Style >= EStyle::Count)
+	{
+		Style = EStyle::Brass;
+	}
+	static const bool bLegacyLook = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyprojectilelooks"));
+	const int32 LookIndex = ProjectileLookIndex(Style, bLegacyLook ? ESilhouette::Family : Silhouette);
+	const WS2WeaponVisual::FStyle& Profile = WS2WeaponVisual::Profile(Style);
+	const FProjectileLook& Look = ProjectileLook(LookIndex);
+	const double SizeScale = FMath::Clamp(static_cast<double>(Radius) / 9.0, 0.86, 1.55);
+	const double WrappedHeading = FMath::UnwindDegrees(static_cast<double>(Heading));
+	const FVector2D Forward = FVector2D(1.0, 0.0).GetRotated(WrappedHeading);
+	const FVector2D Side(-Forward.Y, Forward.X);
+
+	static const FString ShotStem = []
+	{
+		FString Value;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2projectileshot="), Value);
+		return Value;
+	}();
+	const APlayerController* ProofView = nullptr;
+	double Travel = 0.0;
+	if (!ShotStem.IsEmpty() && Style == EStyle::Brass && FlightProof && FlightProof->LaunchProgressPerSecond > 0.f
+		&& FlightProof->LaunchProgress < 1.f && FlightProof->LaunchWeight() <= 0.5
+		&& !CapturedPlayerProjectileLooks.Contains(LookIndex) && !FScreenshotRequest::IsScreenshotRequested()
+		&& GetNetMode() == NM_Standalone)
+	{
+		// During the muzzle blend, progress is proportional to the distance on the simulated path.
+		Travel = FlightProof->Vel.Size() * FlightProof->LaunchProgress / FlightProof->LaunchProgressPerSecond;
+		if (Travel >= 60.0)
+		{
+			ProofView = GetWorld()->GetFirstPlayerController();
+		}
+	}
+	TOptional<FProjectileShotView> ShotView;
+	if (ProofView)
+	{
+		ShotView.Emplace();
+	}
+	int32 Submitted = 0;
+	for (int32 Index = 0; Index < Look.Parts.Num(); ++Index)
+	{
+		const FProjectilePart& Part = Look.Parts[Index];
+		const int32 Key = LookIndex * MaxParts + Index;
+		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindRef(Key).Get();
+		if (!Layer)
+		{
+			const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::ProjectileLayerSetup);
+			UStaticMesh* Shape = Part.bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get();
+			if (!Shape)
+			{
+				continue;
+			}
+
+			Layer = NewObject<UInstancedStaticMeshComponent>(this);
+			Layer->SetMobility(EComponentMobility::Movable);
+			Layer->SetupAttachment(Root);
+			Layer->SetStaticMesh(Shape);
+			Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Layer->SetCanEverAffectNavigation(false);
+			Layer->SetCastShadow(false);
+			if (UMaterialInterface* Base = WeaponRenderColor.Get())
+			{
+				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Layer))
+				{
+					const float Heat = FMath::Clamp((Part.Brightness - 1.13f) * 1.15f, 0.f, 0.67f);
+					FLinearColor Tint = FMath::Lerp(Look.Tint.Get(Profile.Tint), FLinearColor::White, Heat)
+						* Part.Brightness;
+					Tint.A = 1.f;
+					Mid->SetVectorParameterValue(TEXT("Color"), Tint);
+					Layer->SetMaterial(0, Mid);
+				}
+			}
+			AddInstanceComponent(Layer);
+			Layer->RegisterComponent();
+			WeaponProjectileLayers.Add(Key, Layer);
+		}
+
+		const FVector2D Offset = (Forward * Part.Offset.X + Side * Part.Offset.Y) * SizeScale;
+		const FVector Reference = World + FVector(Offset, 0.0);
+		const double Depth = Part.bRounded ? 4.0 : 2.5;
+		const WS2HitMarkerPlacement::FBarPlacement Placement =
+			WS2HitMarkerPlacement::Place(Reference, Camera, ProjectileFaceZ + 3.0 * Index, Depth);
+		const FVector2D PlanarSize = Part.Size * (SizeScale * Placement.Scale);
+		const double PartHeading = WrappedHeading + Part.YawOffset;
+		Layer->AddInstance(FTransform(FRotator(0.0, PartHeading, 0.0), Placement.Center,
+			FVector(PlanarSize, Depth) * 0.01), false);
+		if (ProofView)
+		{
+			ShotView->AddPart(*ProofView, Placement.Center, PlanarSize, PartHeading);
+		}
+		++Submitted;
+	}
+
+	static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
+	if (bTrace && Submitted > 0 && !TracedPlayerProjectileLooks.Contains(LookIndex))
+	{
+		TracedPlayerProjectileLooks.Add(LookIndex);
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WEAPON PROJECTILE VIEW role=%s family=%s shape=%s count=%d heading=%.1f x=%.1f y=%.1f"),
+			HasAuthority() ? TEXT("authority") : TEXT("client"), Profile.Family, Look.Shape,
+			Submitted, WrappedHeading, World.X, World.Y));
+	}
+
+	if (ProofView && ShotView->Centers.Num() == 2 && Look.Parts.Num() == 2)
+	{
+		FVector2D Screen;
+		int32 Width = 0;
+		int32 Height = 0;
+		ProofView->GetViewportSize(Width, Height);
+		const FBox2D Bounds = ShotView->Bounds.ExpandBy(4.0);
+		if (Bounds.Min.X >= 45.0 && Bounds.Min.Y >= 45.0 &&
+			Bounds.Max.X <= Width - 45.0 && Bounds.Max.Y <= Height - 45.0 &&
+			ProofView->ProjectWorldLocationToScreen(World, Screen))
+		{
+			const FVector2D& Tail = ShotView->Centers[0];
+			const FVector2D& Head = ShotView->Centers[1];
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WEAPON PROJECTILE SHOT role=authority family=%s shape=%s count=%d travel=%.2f weight=%.3f ")
+				TEXT("heading=%.2f origin=(%.2f,%.2f,%.2f) screen=(%.2f,%.2f) rect=%d,%d,%d,%d parts=%.2f,%.2f;%.2f,%.2f"),
+				Profile.Family, Look.Shape, Submitted, Travel, FlightProof->LaunchWeight(), WrappedHeading,
+				World.X, World.Y, World.Z, Screen.X, Screen.Y,
+				FMath::FloorToInt(Bounds.Min.X), FMath::FloorToInt(Bounds.Min.Y),
+				FMath::CeilToInt(Bounds.Max.X), FMath::CeilToInt(Bounds.Max.Y), Tail.X, Tail.Y, Head.X, Head.Y));
+			CapturedPlayerProjectileLooks.Add(LookIndex);
+			WS2FrameProbe::RecordScreenshotRequest();
+			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%s.png"), *ShotStem, Look.Shape), false, false);
+		}
+	}
+}

@@ -1,0 +1,159 @@
+#include "WS2Crowd.h"
+
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "UnrealClient.h"
+#include "WS2Arena.h"
+#include "WS2Audio.h"
+#include "WS2AudioMix.h"
+#include "WS2CameraImpact.h"
+#include "WS2GameState.h"
+#include "WS2PackageTrace.h"
+
+namespace
+{
+	constexpr double CollapseDuration = 0.32;
+	constexpr double CueLifetime = CollapseDuration + 0.10;
+	constexpr double CaptureAge = 0.13;
+
+	WS2Audio::ESfx DefeatSound(const FString& Boss)
+	{
+		const bool bMetallic = Boss == TEXT("marktturm") || Boss == TEXT("bergbahn") ||
+			Boss == TEXT("rogueki") || Boss == TEXT("sirenkollektiv");
+		return bMetallic ? WS2Audio::ESfx::BossDownMetal : WS2Audio::ESfx::BossDownStone;
+	}
+
+	double SynchronizedTime(UWorld& World)
+	{
+		const AWS2GameState* State = World.GetGameState<AWS2GameState>();
+		return State ? State->GetServerWorldTimeSeconds() : World.GetTimeSeconds();
+	}
+
+	const FString& DefeatShotStem()
+	{
+		static const FString Stem = []
+		{
+			FString Value;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2bossdefeatshot="), Value);
+			return Value;
+		}();
+		return Stem;
+	}
+
+	bool TraceDefeat()
+	{
+		static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2bossdefeattrace"));
+		return bTrace || !DefeatShotStem().IsEmpty();
+	}
+}
+
+void AWS2Crowd::PublishBossDefeat(const FEnemy& Enemy)
+{
+	if (!Arena)
+	{
+		return;
+	}
+
+	const FVector2D Position = Arena->ArenaToWorld(Enemy.Pos);
+	const float Yaw = PaintedBossMeshes.Contains(Enemy.BossIndex)
+		? Enemy.VisualYaw : ElapsedTime * 12.f;
+	BossDefeatCue.WorldOrigin = FVector(FMath::GridSnap(Position.X, 0.1), FMath::GridSnap(Position.Y, 0.1), 0.0);
+	BossDefeatCue.StartedAt = SynchronizedTime(*GetWorld());
+	BossDefeatCue.Serial = ++NextBossDefeatSerial;
+	BossDefeatCue.BossIndex = static_cast<uint8>(Enemy.BossIndex);
+	BossDefeatCue.FacingYaw = FRotator::CompressAxisToByte(Yaw);
+	// Ship the cue with the crowd snapshot that removes the living boss.
+	NetSnapshotTimer = 0.05f;
+	if (TraceDefeat())
+	{
+		const FString& Boss = WS2::FDatabase::Get().Bosses[Enemy.BossIndex].Id;
+		const FVector& Origin = BossDefeatCue.WorldOrigin;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("BOSS DEFEAT CUE serial=%u boss=%s origin=(%.1f,%.1f,%.1f) started=%.3f"),
+			BossDefeatCue.Serial, *Boss, Origin.X, Origin.Y, Origin.Z, BossDefeatCue.StartedAt));
+	}
+}
+
+bool AWS2Crowd::UpdateBossDefeat()
+{
+	if (bBossDefeatVisible)
+	{
+		ClearBossDefeatRender();
+		bBossDefeatVisible = false;
+	}
+	if (BossDefeatCue.Serial == 0)
+	{
+		return false;
+	}
+
+	UWorld& World = *GetWorld();
+	const double Now = FPlatformTime::Seconds();
+	if (ViewedBossDefeatSerial != BossDefeatCue.Serial)
+	{
+		ViewedBossDefeatSerial = BossDefeatCue.Serial;
+		const double NetworkAge = HasAuthority() ? 0.0 : SynchronizedTime(World) - BossDefeatCue.StartedAt;
+		// Once started, use elapsed real time so solo hit-stop doesn't stretch the collapse.
+		BossDefeatPlaybackStartedAt = Now - FMath::Clamp(NetworkAge, 0.0, CollapseDuration);
+		if (NetworkAge < CollapseDuration && World.GetNetMode() != NM_DedicatedServer)
+		{
+			const FString& Boss = WS2::FDatabase::Get().Bosses[BossDefeatCue.BossIndex].Id;
+			const WS2Audio::ESfx Sfx = DefeatSound(Boss);
+			const FVector& Origin = BossDefeatCue.WorldOrigin;
+			WS2Audio::Play(&World, Sfx, Origin, 0.74f);
+			if (TraceDefeat())
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("BOSS DEFEAT SOUND role=%s serial=%u boss=%s sfx=%s origin=(%.1f,%.1f,%.1f)"),
+					WS2CameraImpact::Role(World), BossDefeatCue.Serial, *Boss, WS2Audio::Detail::CueName(Sfx),
+					Origin.X, Origin.Y, Origin.Z));
+			}
+		}
+	}
+	const double Age = Now - BossDefeatPlaybackStartedAt;
+	if (Age >= CueLifetime && HasAuthority())
+	{
+		BossDefeatCue = {};
+	}
+	if (Age >= CollapseDuration || World.GetNetMode() == NM_DedicatedServer)
+	{
+		return false;
+	}
+
+	const float Progress = static_cast<float>(Age / CollapseDuration);
+	const int32 Fragments = DrawBossDefeat(BossDefeatCue, Progress);
+	bBossDefeatVisible = Fragments != INDEX_NONE;
+	if (!bBossDefeatVisible || !TraceDefeat())
+	{
+		return false;
+	}
+
+	const FString& Boss = WS2::FDatabase::Get().Bosses[BossDefeatCue.BossIndex].Id;
+	const FVector& Origin = BossDefeatCue.WorldOrigin;
+	const TCHAR* RoleName = WS2CameraImpact::Role(World);
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("BOSS DEFEAT FRAME role=%s serial=%u boss=%s origin=(%.1f,%.1f,%.1f) age=%.3f pose=%.3f fragments=%d"),
+		RoleName, BossDefeatCue.Serial, *Boss, Origin.X, Origin.Y, Origin.Z, Age, Progress, Fragments));
+
+	if (Age < CaptureAge || DefeatShotStem().IsEmpty() || CapturedBossDefeatSerial == BossDefeatCue.Serial)
+	{
+		return false;
+	}
+	const APlayerController* Controller = World.GetFirstPlayerController();
+	FVector2D Screen;
+	if (!Controller || !Controller->IsLocalController() ||
+		!Controller->ProjectWorldLocationToScreen(Origin + FVector(0.0, 0.0, 90.0), Screen))
+	{
+		return false;
+	}
+
+	const FString Shot = FString::Printf(TEXT("%s_%s.png"), *DefeatShotStem(), *Boss);
+	CapturedBossDefeatSerial = BossDefeatCue.Serial;
+	FScreenshotRequest::RequestScreenshot(Shot, true, false);
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("BOSS DEFEAT SHOT role=%s serial=%u boss=%s origin=(%.1f,%.1f,%.1f) age=%.3f pose=%.3f fragments=%d screen=(%.1f,%.1f) screenshot=%s"),
+		RoleName, BossDefeatCue.Serial, *Boss, Origin.X, Origin.Y, Origin.Z, Age, Progress, Fragments, Screen.X, Screen.Y, *Shot));
+	return true;
+}

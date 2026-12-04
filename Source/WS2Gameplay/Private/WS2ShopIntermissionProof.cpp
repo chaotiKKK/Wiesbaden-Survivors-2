@@ -1,0 +1,239 @@
+#include "WS2GameMode.h"
+
+#include "Engine/World.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "WS2GameState.h"
+#include "WS2PackageTrace.h"
+#include "WS2PlayerController.h"
+#include "WS2PlayerPawn.h"
+#include "WS2WaveDirector.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogWS2ShopIntermissionProof, Log, All);
+
+namespace
+{
+	enum EShopIntermissionProofPhase : uint8
+	{
+		AwaitingFirstShop,
+		ObservingShop,
+		AwaitingWaveCountdown,
+		AwaitingWaveTwo,
+		ProofComplete
+	};
+
+	constexpr double HoldSeconds = 10.5;
+	constexpr double FirstShopTimeout = 60.0;
+	constexpr double ContinuationTimeout = 8.0;
+	constexpr double ExpectedCountdown = 1.5;
+	constexpr double ClockTolerance = 0.01;
+	constexpr float WaveTwoObservation = 1.f;
+
+	void WriteShopIntermissionProof(const FString& Marker)
+	{
+		UE_LOG(LogWS2ShopIntermissionProof, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	}
+}
+
+void AWS2GameMode::TickShopIntermissionProof()
+{
+	static const FString RequestedMode = []
+	{
+		FString Mode;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionproof="), Mode);
+		return Mode;
+	}();
+	if (RequestedMode.IsEmpty() || ShopIntermissionProofPhase == ProofComplete || !bRunStarted || !Director)
+	{
+		return;
+	}
+
+	const bool bBuy = RequestedMode == TEXT("buy");
+	const bool bSkip = RequestedMode == TEXT("skip");
+	static const bool bCheckRegen = FParse::Param(FCommandLine::Get(), TEXT("ws2intermissionregencheck"));
+	const TCHAR* Mode = bBuy ? TEXT("buy") : (bSkip ? TEXT("skip") : TEXT("invalid"));
+	const double Now = GetWorld()->GetTimeSeconds();
+	const int32 Wave = Director->GetWave();
+	const bool bActive = Director->IsWaveActive();
+	const double Held = ShopIntermissionProofOpenedAt >= 0.0 ? Now - ShopIntermissionProofOpenedAt : 0.0;
+	const auto Finish = [&](bool bPass, const TCHAR* Reason)
+	{
+		WriteShopIntermissionProof(FString::Printf(
+			TEXT("SHOP INTERMISSION PROOF RESULT mode=%s result=%s reason=%s wave=%d active=%d open=%d elapsed=%.3f revision=%d waveTwoStarts=%d materials=%d hp=%.2f regenCheck=%d"),
+			Mode, bPass ? TEXT("PASS") : TEXT("FAIL"), Reason, Director->GetWave(), Director->IsWaveActive() ? 1 : 0,
+			bShopOpen ? 1 : 0, Held, ShopIntermissionProofRevision, ShopIntermissionProofWaveTwoStarts,
+			State.Materials, IsValid(PlayerPawn) ? PlayerPawn->Hp : 0.f, bCheckRegen ? 1 : 0));
+		ShopIntermissionProofPhase = ProofComplete;
+	};
+	if ((!bBuy && !bSkip) || bProofMode || !NetState)
+	{
+		Finish(false, TEXT("invalid_mode_or_automated_run"));
+		return;
+	}
+
+	if (ShopIntermissionProofPhase == AwaitingFirstShop)
+	{
+		if (ShopEvents.IsEmpty() && Wave == 1 && Now <= FirstShopTimeout)
+		{
+			return;
+		}
+		if (ShopEvents.Num() != 1 || ShopEvents[0].Wave != 1 || !bShopOpen || Wave != 1 || bActive ||
+			ShopOffers.IsEmpty() || !IsValid(PlayerPawn) || PlayerPawn->bDown)
+		{
+			Finish(false, TEXT("first_shop_not_reached"));
+			return;
+		}
+		ShopIntermissionProofOpenedAt = Now;
+		ShopIntermissionProofWallet = State.Materials;
+		ShopIntermissionProofRevision = State.ShopRevision;
+		if (bCheckRegen)
+		{
+			PlayerPawn->Hp = PlayerPawn->MaxHp * 0.75f;
+			PlayerPawn->HpRegen = 3.f;
+		}
+		ShopIntermissionProofHp = PlayerPawn->Hp;
+		ShopIntermissionProofPhase = ObservingShop;
+		WriteShopIntermissionProof(FString::Printf(
+			TEXT("SHOP INTERMISSION PROOF OPEN mode=%s wave=1 active=0 open=1 materials=%d revision=%d hp=%.2f invulnerable=%d"),
+			Mode, State.Materials, State.ShopRevision, PlayerPawn->Hp, PlayerPawn->bInvulnerable ? 1 : 0));
+		return;
+	}
+
+	if (ShopIntermissionProofPhase == ObservingShop)
+	{
+		if (!bShopOpen || Wave != 1 || bActive || ShopEvents.Num() != 1 || ShopIntermissionProofWaveTwoStarts != 0 ||
+			NetState->NextWaveStartsAt != 0.0)
+		{
+			Finish(false, TEXT("shop_closed_or_wave_advanced_early"));
+			return;
+		}
+		if (State.Materials != ShopIntermissionProofWallet || State.ShopRevision != ShopIntermissionProofRevision)
+		{
+			Finish(false, TEXT("shop_mutated_without_input"));
+			return;
+		}
+		if (!IsValid(PlayerPawn) || PlayerPawn->bDown || PlayerPawn->Hp < ShopIntermissionProofHp)
+		{
+			Finish(false, TEXT("player_damaged_during_shop"));
+			return;
+		}
+		if (bCheckRegen && !FMath::IsNearlyEqual(PlayerPawn->Hp, ShopIntermissionProofHp))
+		{
+			Finish(false, TEXT("passive_regen_advanced_during_shop"));
+			return;
+		}
+		ShopIntermissionProofHp = PlayerPawn->Hp;
+		if (Held < HoldSeconds)
+		{
+			return;
+		}
+
+		AWS2PlayerController* Controller = PlayerPawn->GetController<AWS2PlayerController>();
+		if (!Controller || !Controller->IsLocalController())
+		{
+			Finish(false, TEXT("no_local_shop_controller"));
+			return;
+		}
+		WriteShopIntermissionProof(FString::Printf(
+			TEXT("SHOP INTERMISSION PROOF HELD mode=%s elapsed=%.3f wave=1 active=0 open=1 materials=%d hp=%.2f invulnerable=%d"),
+			Mode, Held, State.Materials, PlayerPawn->Hp, PlayerPawn->bInvulnerable ? 1 : 0));
+
+		if (bBuy)
+		{
+			// Pick an available non-weapon card to avoid already-owned loadout tiers.
+			const int32 Card = ShopOffers.IndexOfByPredicate([&](const FWS2ShopOffer& Offer)
+			{
+				return Offer.Kind != TEXT("weapon") && Offer.bAvailable && Offer.Cost > 0 &&
+					Offer.Cost <= State.Materials && Offer.Revision == ShopIntermissionProofRevision;
+			});
+			if (Card == INDEX_NONE)
+			{
+				Finish(false, TEXT("no_affordable_card"));
+				return;
+			}
+			ShopIntermissionProofExpectedCost = ShopOffers[Card].Cost;
+			Controller->PickShop(Card);
+		}
+		else
+		{
+			Controller->SkipShop();
+		}
+		if (bShopOpen || ShopEvents.Num() != 1 || State.Materials != ShopIntermissionProofWallet - ShopIntermissionProofExpectedCost ||
+			(bBuy && ShopEvents[0].Pick.IsEmpty()))
+		{
+			Finish(false, TEXT("action_did_not_close_shop_or_charge_exact_cost"));
+			return;
+		}
+		ShopIntermissionProofHp = PlayerPawn->Hp;
+		ShopIntermissionProofDeadline = Now + ExpectedCountdown;
+		ShopIntermissionProofPhase = AwaitingWaveCountdown;
+		WriteShopIntermissionProof(FString::Printf(
+			TEXT("SHOP INTERMISSION PROOF ACTION mode=%s revision=%d open=0 before=%d after=%d cost=%d"),
+			Mode, ShopIntermissionProofRevision, ShopIntermissionProofWallet, State.Materials,
+			ShopIntermissionProofExpectedCost));
+		return;
+	}
+
+	if (bShopOpen || ShopEvents.Num() != 1 || ShopIntermissionProofWaveTwoStarts > 1 || Wave > 2)
+	{
+		Finish(false, TEXT("unexpected_shop_or_wave_after_action"));
+		return;
+	}
+	if (bActive && Now + ClockTolerance < ShopIntermissionProofDeadline)
+	{
+		Finish(false, TEXT("wave_started_before_countdown_deadline"));
+		return;
+	}
+	if (Now < ShopIntermissionProofDeadline && !bActive)
+	{
+		FWS2RunState CountdownHud;
+		NetState->BuildHudState(0, CountdownHud);
+		const double Remaining = NetState->NextWaveStartsAt - NetState->GetServerWorldTimeSeconds();
+		if (Wave != 1 || CountdownHud.Wave != 1 || CountdownHud.bWaveActive || CountdownHud.bShopOpen ||
+			!FMath::IsNearlyEqual(NetState->NextWaveStartsAt, ShopIntermissionProofDeadline, ClockTolerance) ||
+			CountdownHud.WaveStartCountdown < 0.f ||
+			!FMath::IsNearlyEqual(static_cast<double>(CountdownHud.WaveStartCountdown), FMath::Max(0.0, Remaining), ClockTolerance))
+		{
+			Finish(false, TEXT("countdown_missing_or_invalid_in_hud"));
+			return;
+		}
+		if (CountdownHud.AliveEnemies != 0 || !IsValid(PlayerPawn) || PlayerPawn->bDown ||
+			!FMath::IsNearlyEqual(PlayerPawn->Hp, ShopIntermissionProofHp))
+		{
+			Finish(false, TEXT("combat_or_health_changed_during_countdown"));
+			return;
+		}
+		if (ShopIntermissionProofPhase == AwaitingWaveCountdown)
+		{
+			ShopIntermissionProofPhase = AwaitingWaveTwo;
+			WriteShopIntermissionProof(FString::Printf(
+				TEXT("SHOP INTERMISSION PROOF COUNTDOWN mode=%s targetWave=2 now=%.6f deadline=%.6f hud=%.3f active=0 enemies=0"),
+				Mode, Now, NetState->NextWaveStartsAt, CountdownHud.WaveStartCountdown));
+		}
+	}
+	else if (ShopIntermissionProofPhase == AwaitingWaveCountdown)
+	{
+		Finish(false, TEXT("wave_countdown_not_observed"));
+		return;
+	}
+
+	if (Wave == 2 && bActive && ShopIntermissionProofWaveTwoStarts == 1 &&
+		Director->GetWaveDuration() - Director->GetWaveTimeLeft() >= WaveTwoObservation)
+	{
+		FWS2RunState CombatHud;
+		NetState->BuildHudState(0, CombatHud);
+		if (NetState->NextWaveStartsAt != 0.0 || CombatHud.WaveStartCountdown >= 0.f)
+		{
+			Finish(false, TEXT("countdown_persisted_after_wave_start"));
+			return;
+		}
+		const bool bResumedRegen = !bCheckRegen ||
+			(IsValid(PlayerPawn) && PlayerPawn->Hp >= ShopIntermissionProofHp + 2.f);
+		Finish(bResumedRegen, bResumedRegen ? TEXT("shop_held_and_wave_two_started_once") : TEXT("passive_regen_did_not_resume"));
+	}
+	else if (Held >= HoldSeconds + ContinuationTimeout)
+	{
+		Finish(false, TEXT("wave_two_did_not_resume"));
+	}
+}

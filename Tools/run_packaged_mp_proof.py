@@ -243,7 +243,7 @@ def firewall_rule_present():
     script = (
         "$names = @('WS2 LAN UDP 7777','WS2 LAN UDP 7779 (discovery)'); "
         "$found = 0; foreach ($n in $names) { $rules = @(Get-NetFirewallRule "
-        "-DisplayName $n -ErrorAction SilentlyContinue); "
+        "-DisplayName @($n, ($n + ' (public LAN)')) -ErrorAction SilentlyContinue); "
         "if ($rules | Where-Object { $_.Enabled -eq 'True' -and "
         "$_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }) { $found++ } }; "
         "if ($found -eq $names.Count) { 'FOUND' } else { 'MISSING' }"
@@ -268,11 +268,9 @@ def firewall_rule_present():
 def print_firewall_status():
     present = firewall_rule_present()
     if present is True:
-        print("firewall: inbound UDP 7777/7779 rules found (private profile).")
+        print("firewall: named WS2 UDP rules found. LAN_Setup.ps1 -CheckOnly checks the executable and active profile.")
     elif present is False:
-        print("firewall: NO inbound UDP 7777/7779 rules found. For a second device, run LAN_Setup.ps1 as admin or add:")
-        print('  netsh advfirewall firewall add rule name="WS2 LAN UDP 7777" dir=in action=allow protocol=udp localport=7777 profile=private remoteip=localsubnet')
-        print('  netsh advfirewall firewall add rule name="WS2 LAN UDP 7779 (discovery)" dir=in action=allow protocol=udp localport=7779 profile=private remoteip=localsubnet')
+        print("firewall: no named WS2 UDP rules found. Run LAN_Setup.ps1 for the game executable and local network.")
     else:
         print("firewall: could not query rules; if a second device cannot join, run LAN_Setup.ps1 as admin")
 

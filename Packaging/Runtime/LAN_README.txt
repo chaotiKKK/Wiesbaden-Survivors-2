@@ -2,15 +2,15 @@ WIESBADEN SURVIVORS 2.0 - LAN / WLAN KOOP
 =========================================
 
 Dieses Verzeichnis ist die entpackte Runtime-Version. Starte
-WiesbadenSurvivors2.exe direkt hier; du brauchst keinen Editor und keine
-zusaetzliche Installation.
+WiesbadenSurvivors2.exe direkt hier. Fuer spaetere Spielversionen denselben
+Installationsordner verwenden, damit die Freigabe am EXE-Pfad greift.
 
 1. HOSTEN (ein PC im selben WLAN/LAN)
 
    - WiesbadenSurvivors2.exe starten.
    - Im Menue LAN HOSTEN waehlen.
    - Im Menue steht die erkannte Adresse, z. B. 192.168.1.100:7777.
-   - Windows-Firewall beim ersten Start fuer private Netzwerke erlauben.
+   - Die Firewall einmal vor dem ersten LAN-Start einrichten, siehe Punkt 3.
    - Ports: UDP und TCP 7777 fuer das Spiel, UDP 7779 fuer die LAN-Suche.
      Die LAN-Suche ist ein Broadcast; ohne die UDP-7779-Regel finden andere
      Geraete den Host nicht automatisch.
@@ -25,7 +25,7 @@ zusaetzliche Installation.
    - Beide Geraete muessen im selben Subnetz sein. VPNs oder ein als
      "Oeffentlich" markiertes Netzwerk koennen die Suche blockieren.
 
-3. FIREWALL EINRICHTEN (Windows, einmal pro PC)
+3. FIREWALL EINRICHTEN (einmal pro festem Spielpfad)
 
    PowerShell in diesem Ordner oeffnen:
 
@@ -36,13 +36,17 @@ zusaetzliche Installation.
    fuer UDP/TCP 7777 und UDP 7779 an (nur lokales Subnetz). Es fragt nach
    Administratorrechten. Nur pruefen, ohne etwas zu aendern:
 
-     powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -CheckOnly
+     powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -CheckOnly -LanIp 192.168.1.100
 
-   Manuell (falls das Skript nicht verwendet werden soll):
+   Fuer ein bekanntes lokales Netz mit dem Windows-Profil Oeffentlich:
 
-     netsh advfirewall firewall add rule name="WS2 LAN UDP 7777" dir=in action=allow protocol=udp localport=7777 profile=private remoteip=localsubnet
-     netsh advfirewall firewall add rule name="WS2 LAN TCP 7777" dir=in action=allow protocol=tcp localport=7777 profile=private remoteip=localsubnet
-     netsh advfirewall firewall add rule name="WS2 LAN UDP 7779 (discovery)" dir=in action=allow protocol=udp localport=7779 profile=private remoteip=localsubnet
+     powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Setup.ps1 -PublicLan -LanIp 192.168.1.100
+
+   Die eigene LAN-IP fuer -LanIp einsetzen. Der Schalter -PublicLan
+   beschraenkt die Freigabe auf diese Adresse, ihren Adapter, das lokale
+   Subnetz und die drei Spielports. Mit -CheckOnly -PublicLan -LanIp
+   lassen sich diese Regeln am aktiven Adapter pruefen. Fuer Solo ist
+   die Einrichtung unnoetig. Die Suche startet ueber LAN SUCHEN.
 
 4. SCHNELLSTART MIT RICHTIGER SCHNITTSTELLE
 
@@ -53,13 +57,16 @@ zusaetzliche Installation.
      # Host: Menue mit der gewuenschten Schnittstelle starten
      powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Play.ps1 -Host -LanIp 192.168.1.100
 
-     # Client: Suche ueber die gewuenschte Schnittstelle, automatisch beitreten
+     # Client: Dem angegebenen Host ueber die gewuenschte Schnittstelle direkt beitreten
      powershell -NoProfile -ExecutionPolicy Bypass -File .\LAN_Play.ps1 -Join 192.168.1.100 -LanIp 192.168.1.50
 
    Die gleichen Schalter direkt an das Spiel:
 
      WiesbadenSurvivors2.exe -multihome=192.168.1.100
-     WiesbadenSurvivors2.exe -ws2lanip=192.168.1.50 -ws2discover=1
+     WiesbadenSurvivors2.exe -multihome=192.168.1.50 -ws2lanip=192.168.1.50 -ws2join=192.168.1.100
+
+   Fuer die automatische Host-Suche LAN SUCHEN im Menue waehlen oder
+   WiesbadenSurvivors2.exe -ws2lanip=192.168.1.50 -ws2discover=1 starten.
 
    -multihome bindet den Host an diese Adresse. -ws2lanip bindet die
    LAN-Suche des Clients an diese Adresse. Ohne Angabe wird die erste
@@ -87,6 +94,6 @@ zusaetzliche Installation.
    - Auf dem Host UDP 7777 und UDP 7779 erlaubt? LAN_Setup.ps1 -CheckOnly.
    - Host im Menue wirklich auf LAN HOSTEN? Erst dann laeuft der Beacon.
    - Client und Host nicht ueber VPN verbunden?
-   - Firewallprofil "Privat" aktiv? Bei "Oeffentlich" die Regeln fuer dieses
-     Profil ergaenzen oder das Netzwerk als privat markieren.
+   - Firewallprofil "Privat" aktiv? In einem bekannten lokalen Netz mit
+     Profil "Oeffentlich" die eingeschraenkte Regel aus Punkt 3 pruefen.
    - Als letzte Rueckfallebene die Host-IP direkt eintragen und VERBINDEN.
