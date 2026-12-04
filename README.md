@@ -4,7 +4,7 @@ Top-down arena roguelite built in Unreal Engine 5.8. Seven Wiesbaden-inspired ar
 
 ## Downloads
 
-The [v0.3.0 release](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.3.0) provides the Windows runtime ZIP, Android APKs for ARM64 and x86-64, and SHA-256 checksums. Extract the complete Windows ZIP and run `Windows/WiesbadenSurvivors2.exe`. On Android choose the APK for your device's architecture. A supported Vulkan driver or OpenGL ES 3.2 is required. For LAN co-op, use the same release on both devices and connect them to the same network.
+The [v0.3.0 release](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.3.0) provides the Windows runtime ZIP, Android preview APKs for ARM64 and x86-64, and SHA-256 checksums. Extract the complete Windows ZIP and run `Windows/WiesbadenSurvivors2.exe`. On Android choose the APK for your device's architecture. A supported Vulkan driver or OpenGL ES 3.2 is required. Android device acceptance and Windows–Android LAN verification are pending. To try LAN co-op, use the same release on both devices and connect them to the same network.
 
 The game opens with the studio intro and a title menu. **Spiel starten** opens the Solo and LAN lobby. **Laden** resumes a Solo run after its last committed wave break. The options menu contains music and camera effects, plus display mode on Windows. The Kurpark uses new Blender scenery and a textured courtyard. Weapon effects, enemy defeats and boss collapses have new particle layers.
 

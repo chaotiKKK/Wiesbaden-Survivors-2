@@ -1,13 +1,13 @@
 # Übergabe — WiesbadenSurvivors2
 
-Stand 2026-12-05. Checkout `master`, HEAD `9859205` (`Document the verified LAN, cache and release workflows`). Für Arbeitsregeln, Build und Asset-Import gilt `AGENTS.md`.
+Stand 2026-12-05. Release `v0.3.0` auf `master`. Für Arbeitsregeln, Build und Asset-Import gilt `AGENTS.md`.
 
 ## Kurzfassung
 
 - Die feste Windows-Installation zeigt beim Start das vorhandene Logo von Sebbo’s chaotiKKK Gamestudio und öffnet anschließend das Titelmenü. Ein echter Solo-Spielstand wurde im Händler gespeichert und nach einem Neustart ab Welle 2 geladen.
 - Der Kurpark hat einen neu modellierten Sandsteinplatz mit Kieswegen, Pflanztrögen, Brunnen, Pavillons und Zaun. Der Windows-Vergleich wurde bei gleicher Gegnerzahl und unverändertem Kollisionslayout aufgenommen. Waffenpartikel und Abschüsse verwenden neue Atlanten und zusätzliche räumliche Trümmer.
-- Die vier in der vorigen Übergabe vorgeschlagenen Commits sind lokal vorhanden. Im Arbeitsbaum liegen zusätzlich der Wegweiser, das Trefferfeedback, die lokale Spielermarkierung, die Client-Kamera, die Gegner- und Geschossdarstellung, der animierte Panzer, der neugestaltete Warme Damm mit Musikpavillon und Bodensignalen, das neue Beute- und Level-up-Feedback, die 16 Heldenfähigkeiten, die Vorwarnungen für Bossangriffe, der Shop als Wellenpause, das Rundenergebnis mit Koop-Neustart, der neue Spawnrhythmus, der priorisierte Gefechtsmix, die Hindernisnavigation sowie die animierten Modelle und angekündigten Nahkampfangriffe von Läufer und Schlurfer.
-- Der Ausweichschritt auf Shift oder der linken Schultertaste gehört ebenfalls zum lokalen Spielstand. Er hat einen eigenen HUD-Countdown und berücksichtigt Deckung.
+- Der Release enthält den Wegweiser, das Trefferfeedback, die lokale Spielermarkierung, die Client-Kamera, die Gegner- und Geschossdarstellung, den animierten Panzer, den Warmen Damm mit Musikpavillon und Bodensignalen, das Beute- und Level-up-Feedback, die 16 Heldenfähigkeiten, Bosswarnungen, den Shop als Wellenpause, das Rundenergebnis mit Koop-Neustart, den Spawnrhythmus, den priorisierten Gefechtsmix sowie die Hindernisnavigation und angekündigten Nahkampfangriffe von Läufer und Schlurfer.
+- Der Ausweichschritt auf Shift oder der linken Schultertaste hat einen eigenen HUD-Countdown und berücksichtigt Deckung.
 - Die Brut trägt ein eigenes animiertes Blender-Modell mit niedriger Silhouette und gegabelten Zangen.
 - Der Schütze hat ein eigenes animiertes Modell, eine feste Vorwarnbahn und Bolzen, die an Deckung stoppen.
 - Trefferformen werden mit dunkler Kontur oberhalb der Gegnermenge gezeichnet. Ihre Bildschirmanker folgen der Perspektive der Arenakamera.
@@ -17,8 +17,8 @@ Stand 2026-12-05. Checkout `master`, HEAD `9859205` (`Document the verified LAN,
 - Dienstpistole, MP und Kettenkanone haben unterscheidbare Projektilformen im Flug. Die MP hat zwei getrennte blau-graue Teile, die Kettenkanone einen breiteren Kopf mit durchgehendem bernsteinfarbenem Schweif.
 - Im Koop erreichen schwere Gefechtsimpulse beide lokalen Kameras. Ein Bossabschuss bekommt vor Shop oder Ergebnis einen kurzen Moment im Spielbild. Die Effektstärke lässt sich pro Rechner einstellen.
 - Der Shop zeigt größere Angebotskarten mit getrennten Preisen und Fehlbeträgen. Nach dem Schließen sehen beide Koop-Spieler einen Countdown zur nächsten Welle mit derselben Server-Startzeit.
-- GitHub-`master` und der bestehende Tag `v0.2.0` zeigen auf `60f0e43`. Der lokale `master` enthält elf weitere Commits.
-- Auch das frühere lokale Windows-Paket `0.2.0-LevelUpProof` wurde erneut auf Paket- und Dokumentationsintegrität geprüft. Die Zwei-PC-Abnahme und der erste echte GitHub-Actions-Lauf stehen aus.
+- Der Tag `v0.2.0` bleibt auf `60f0e43`. Windows und die Android-Vorschau für ARM64 und x86-64 verwenden den gemeinsamen Versionsstand `0.3.0`. [GitHub-Release v0.3.0](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.3.0)
+- Die Abnahmen mit zwei physischen Windows-PCs sowie mit Windows und einem Android-Gerät stehen aus. Der GitHub-Workflow ist auf `master` aktiv und benötigt einen registrierten Windows-Runner.
 - Die Innenstadt hat drei sichtbare Dachfamilien, einen dunklen Pflasterplatz und gezeichnete Bodensignale für Gift, Tempo und bewegliche Sperren.
 - In der Innenstadt senken sich sichtbehindernde Dächer aus der jeweiligen Spielkamera ab und kehren danach zur ursprünglichen Höhe zurück. Der Gebäudegrundriss bleibt als Deckung sichtbar und wirksam.
 - Die Innenstadt-Bosse haben eigene farbige Modelle, eine auf Host und Client gleiche Ausrichtung und einen sichtbaren Ladepuls.
@@ -39,7 +39,7 @@ Stand 2026-12-05. Checkout `master`, HEAD `9859205` (`Document the verified LAN,
 - Das feinere Boss-Navigationsraster erfasst den engen Durchgang der beweglichen Innenstadt-Sperren. Der Marktturm hat ihn in einem lokalen Koop-Prüflauf mit regulären Boss-LP benutzt.
 - In der früheren `0.2.0-WeaponAudioPreview` wurden alle 42 Startwaffen-Klangvarianten, acht Bosswarnungen im Gefecht mit 300 Gegnern und beide Startwaffen im lokalen Koop bestätigt. Die reguläre erste Welle endete mit 21/21 Spawns.
 
-## Arbeitsbaum und lokale Commits
+## Relevante Commits
 
 | Commit | Inhalt |
 | --- | --- |
@@ -47,6 +47,8 @@ Stand 2026-12-05. Checkout `master`, HEAD `9859205` (`Document the verified LAN,
 | `7932e9c` | LAN-Reconnect, Host-Verlust und Adresswechsel |
 | `b3bc155` | Release-Workflow, Build-Singletons und Zen-Cache-Planung |
 | `9859205` | Dokumentation und ursprüngliche Übergabe |
+| `ed53b65` | Spielstand, Grafik und Release-Vorbereitung für v0.3.0 |
+| `63a04f2` | Eindeutige private C++-Symbole für den regulären Unity-Release-Build aus einem sauberen Git-Checkout |
 
 ## Verifizierte Belege
 
@@ -54,7 +56,7 @@ Stand 2026-12-05. Checkout `master`, HEAD `9859205` (`Document the verified LAN,
 | --- | --- | --- |
 | Release-Archive und Dokumentation, erneut geprüft | Staging 33 Dateien, Runtime-ZIP 24, Debug 3, Engine Extras 6. Manifeste, Hashes und vier Inline-Angaben stimmen. | `python Tools/package_windows_release.py --verify`, `--check-docs` |
 | Release-CI-Preflight, erneut geprüft | `RELEASE_WORKFLOW_PREFLIGHT_OK` mit Action-Referenzen, PowerShell-Packagingprobe und Doku-Hashes | `python Tools/check_release_workflow.py` |
-| Unit-Suiten, erneut geprüft | 98 Tests grün, einschließlich LAN-Tools, Asset-Pipeline und Release-Ablauf | `python -m unittest Tools.test_lan_tools Tools.test_asset_pipeline Tools.test_release_flow` |
+| Unit-Suiten, erneut geprüft | 100 Tests grün, einschließlich LAN-Tools, Asset-Pipeline und Release-Ablauf | `python -m unittest Tools.test_lan_tools Tools.test_asset_pipeline Tools.test_release_flow` |
 | Lokale LAN-Session mit Late Join, 100-s-Soak, Prozessabbruch und Reconnect | `LAN SESSION PASS`, zwei Prozesse auf demselben PC, 190,8 s über die echte LAN-IPv4 | `Build/lan_final_normal.log` |
 | Lokaler Host-Wechsel auf zweite IPv4 | `LAN HOST ADDRESS CHANGE PASS`, 165,0 s, 5/5 Wellen | `Build/lan_final_address.log` |
 | Alias-, Lease-, Prozess- und Listener-Cleanup | Frühere Abbruch- und Phasen-Proofs bestanden | `Build/abort_proof.json`, `Build/phase_proofs.json`, `Build/chain_runs.log` |
@@ -190,13 +192,13 @@ Aus der entpackten CombatReadabilityPreview verband sich der normale Client ohne
 - **Spiel starten** öffnet die Auswahl für Held, Arena, Solo und LAN. Über **Optionen** lassen sich Musik und Kameraeffekte einstellen. Windows bietet dort zusätzlich die Wahl zwischen Fenster und randlosem Vollbild. **Beenden** beendet das Spiel. In Optionen und Partienauswahl führt Zurück auch per Escape, Android-Zurück und Gamepad B zum Titel.
 - **Laden** setzt einen Solo-Lauf an einer Wellengrenze fort. Nach der Entscheidung beim Händler speichert das Spiel HP, Ausrüstung, permanente Werte, Material und EP. Die nächste Welle baut die Welt neu auf. Zwei abwechselnde Dateien, `WS2SoloRun.sav` und `WS2SoloRunBackup.sav`, halten den zuletzt lesbaren Stand verfügbar. Ein neuer Solo-Lauf ersetzt den bisherigen Stand beim ersten Speichern. LAN-Partien nutzen ihren laufenden Host-Zustand.
 - Die Windows-Abnahme startete im frischen Profil mit deaktiviertem Laden. Nach Welle 1 kaufte Leonidas den Sanitätskoffer für 42 Material und verließ den Lauf über die Pause. Ein frischer Prozess lud danach Kurpark und startete Welle 2 nach dem Vorlauf mit 237 LP, Level 3, 46 Material, 20 Kills und 4 EP. Die protokollierten Statwerte und Waffen-Slots stimmten überein. Das Titelmenü beendete beide Prüfläufe.
-- Der feste Startpfad bleibt `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Spielen/Windows/WiesbadenSurvivors2.exe`. Die 24 Runtime-Dateien sind verifiziert. Die Shipping-EXE hat SHA-256 `95b696b9d0c4ebc631f5e6dd76d02c70e5de9a4d3c1ec0d2a3f5264037d2df61`. Belege und Rücksicherung stehen unter `Build/start-menu-20261205/`.
+- Die Titelmenü-Fassung wurde zuerst als v0.2.0 installiert und beim Wechsel auf v0.3.0 gesichert. Der feste Startpfad für das aktuelle Spiel lautet `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Spielen/Windows/WiesbadenSurvivors2.exe`. Die Prüfbelege der Titelfassung stehen unter `Build/start-menu-20261205/`.
 
 ## Android mit Windows im LAN
 
-Der Android-Build verwendet dasselbe Unreal-Projekt und denselben LAN-Beitritt wie Windows. Das Android-Menü bietet **LAN SUCHEN** und den Direktbeitritt über die im Host-Menü angezeigte IPv4. Spielverkehr läuft über UDP 7777, die Suche über UDP 7779. Der bereitstehende Windows-Host startet über `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Spielen/Windows/WiesbadenSurvivors2.exe`. Zwei lokale Windows-Prozesse haben darüber per WLAN-IP gemeinsam Welle 4 und Level 6 erreicht. Windows und Android zur Geräteabnahme mit Spielversion 0.2.0 und UE 5.8.3 verwenden.
+Der Android-Build verwendet dasselbe Unreal-Projekt und denselben LAN-Beitritt wie Windows. Das Android-Menü bietet **LAN SUCHEN** und den Direktbeitritt über die im Host-Menü angezeigte IPv4. Spielverkehr läuft über UDP 7777, die Suche über UDP 7779. Zwei lokale Windows-Prozesse der Titelfassung haben per WLAN-IP gemeinsam Welle 4 und Level 6 erreicht. Zur Geräteabnahme beide Plattformen mit v0.3.0 verwenden.
 
-Die Android-Konfiguration liegt in `Config/Android/AndroidEngine.ini`. Vorgesehen ist ein einzelnes ARM64-APK mit eingebetteten Spieldaten im Querformat. Der linke Touch-Stick bewegt die Figur. Rechts liegen Ausweichen und Heldenfähigkeit. Der Solo-Modus hat eine Pause-Taste. In Menüs, Shop und Ergebnisansicht gibt die Spielsteuerung die Touch-Eingabe frei.
+Die Android-Konfiguration liegt in `Config/Android/AndroidEngine.ini`. Pro Gerätearchitektur gibt es eine APK mit eingebetteten Spieldaten im Querformat. Der linke Touch-Stick bewegt die Figur. Rechts liegen Ausweichen und Heldenfähigkeit. Der Solo-Modus hat eine Pause-Taste. In Menüs, Shop und Ergebnisansicht gibt die Spielsteuerung die Touch-Eingabe frei.
 
 Unreal Turnkey meldete SDK 36, NDK r27c und JDK 21 für UE 5.8.3 als gültig. Der native Shipping-Build lief am 4. Dezember nach Korrektur von zwei Clang-Inkompatibilitäten durch. `llvm-readelf` meldete ein AArch64-ELF. Gradle erzeugte und signierte ein technisches Android-Prüfpaket. Das APK-Manifest enthält die Startaktivität und die Berechtigungen für Internet und WLAN-Multicast. Die Paketprüfung wies diese Datei wegen fehlender gekochter Spieldaten ab. Belege liegen unter `Build/android-lan-20261204/`.
 
@@ -209,7 +211,7 @@ python -B Tools/package_android.py --out C:/Users/HP/Documents/Codex/WiesbadenSu
 
 Das ARM64-Paket der Titelmenü-Fassung wurde mit eingebetteten Spieldaten und gültiger Signatur erzeugt. Android Deploy sucht die OBB im Standard-Staging des Projekts. `Tools/package_android.py` belässt sie dort. Mit `--architecture both` erzeugt und prüft der Wrapper je eine APK für ARM64 und x86-64.
 
-Zur physischen Geräteabnahme Windows und Android aus derselben Release-Version verwenden. Ein Windows-Host und ein Android-Handy im selben WLAN prüfen den Direktbeitritt über die Host-IPv4 und die LAN-Suche getrennt. Danach Bewegung, Ausweichen, Heldenfähigkeit, Schüsse, gemeinsame Welle und erneuten Beitritt prüfen.
+Die Android-Pakete sind eine Vorschau. Die Vorabtests im Emulator endeten vor dem Titel. Die ARM64-Tests trafen auf inkompatible Grafikpfade. Die native x86-64-Vorabfassung initialisierte Grafik und Ton und beendete sich dann selbst. Ein Windows-Host und ein physisches Android-Gerät im selben WLAN müssen den Direktbeitritt über die Host-IPv4 und die LAN-Suche getrennt prüfen. Danach Bewegung, Ausweichen, Heldenfähigkeit, Schüsse, gemeinsame Welle und erneuten Beitritt prüfen.
 
 ## Grafiküberarbeitung v0.3.0
 
@@ -220,13 +222,9 @@ Zur physischen Geräteabnahme Windows und Android aus derselben Release-Version 
 
 ## GitHub Actions
 
-GitHub-Abgleich am 4. Dezember um 22:34 Uhr für `chaotiKKK/Wiesbaden-Survivors-2`. Actions sind aktiviert. Die API meldete 0 Workflows, 0 Läufe und 0 registrierte Runner. `master` und der aufgelöste Tag `v0.2.0` zeigen auf `60f0e43`. `.github/workflows/windows-release.yml` liegt im lokalen Checkout, auf Remote-`master` fehlt sie. Der lokale Branch hat 11 zusätzliche Commits und Änderungen im Arbeitsbaum. Beleg `Build/weapon-effect-performance-verified/github-actions.json`.
+GitHub meldete am 5. Dezember den Windows-Release-Workflow auf `master` als aktiv und null registrierte Runner. Der Workflow startet bei Push eines `v*`-Tags. Die auf dem Entwicklungsrechner geprüften Pakete können unabhängig davon am Tag veröffentlicht werden. Der manuelle Windows-Download trägt das Suffix `-Windows.zip`.
 
-Für den ersten Lauf fehlen drei Dinge.
-
-1. Die freigegebene Workflow-Revision auf GitHub.
-2. Ein erreichbarer, registrierter Windows-x64-Runner mit den Labels `self-hosted`, `windows`, `x64`, `unreal-5.8`. Runner mindestens `2.327.1` für die eingesetzten Node-24-Actions. Im Runner-Dienstkonto prüfen: UE 5.8, MSVC und Windows SDK, Python ≥3.9 im PATH, Schreibrechte im Workspace, ausreichend Build- und Cache-Platz sowie Zugriff auf GitHub. `UE_ROOT` ist bei `C:/Program Files/Epic Games/UE_5.8` optional. Das Repository ist öffentlich. Für den Runner einen isolierten, dedizierten Rechner einplanen. [GitHub zur Härtung von Self-hosted Runnern](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
-3. Ein neuer freigegebener `v*`-Tag auf einer Revision mit dem Workflow. `v0.2.0` ist bereits veröffentlicht und bleibt auf `60f0e43`. Der Workflow ist ausschließlich taggetriggert. Ein erfolgreicher Lauf publiziert mit `draft: false` und `prerelease: false` einen regulären öffentlichen Release, auch mit Versionssuffix. Für einen Probe-Build ohne Veröffentlichung ist ein separater Build-only-Workflow oder ein Veröffentlichungsschalter nötig.
+Der Job benötigt einen erreichbaren Windows-x64-Runner mit den Labels `self-hosted`, `windows`, `x64`, `unreal-5.8`. Die eingesetzten Node-24-Actions benötigen Runner-Version 2.327.1 oder neuer. Das Runner-Dienstkonto braucht UE 5.8, MSVC, Windows SDK, Python ≥3.9 im PATH, Schreibrechte im Workspace, ausreichend Build- und Cache-Platz sowie Zugriff auf GitHub. `UE_ROOT` ist bei Installation in `C:/Program Files/Epic Games/UE_5.8` optional. Für das öffentliche Repository ist ein isolierter, dedizierter Rechner vorgesehen. [GitHub zur Härtung von Self-hosted Runnern](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
 
 Auf diesem Rechner sind UE 5.8.3, Python 3.14.7, Visual Studio 17.14 und Windows SDK 10.0.26100.0 installiert. Es lief kein Runner-Dienst. Die Werte gelten für die lokale Sitzung. Ausführung und Pfade im tatsächlichen Runner-Dienstkonto bleiben zu prüfen.
 
