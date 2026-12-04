@@ -14,15 +14,15 @@ namespace
 	constexpr float Windup = 0.44f;
 	constexpr float SpitterWindup = 0.38f;
 	constexpr float Cadence = 1.9f;
-	constexpr float StartGap = 0.16f;
+	constexpr float ShooterStartGap = 0.16f;
 	constexpr float BoltSpeed = 300.f;
 	constexpr float BoltDamage = 6.f;
 	constexpr float BoltRadius = 9.f;
-	constexpr double MaxAnchorDrift = 24.0;
+	constexpr double ShooterMaxAnchorDrift = 24.0;
 	constexpr int32 MaxLanes = 6;
 	constexpr int32 MaxLanesPerPlayer = 2;
 
-	bool IsStanding(const AWS2PlayerPawn* Pawn)
+	bool IsStandingShooterTarget(const AWS2PlayerPawn* Pawn)
 	{
 		return IsValid(Pawn) && !Pawn->bDown;
 	}
@@ -84,11 +84,11 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 			ClearShooterCue(Enemy);
 			return false;
 		}
-		if (bInterrupted || !IsStanding(Enemy.ShooterTarget.Get()) ||
-			FVector2D::DistSquared(Enemy.Pos, Active->Start) > FMath::Square(MaxAnchorDrift))
+		if (bInterrupted || !IsStandingShooterTarget(Enemy.ShooterTarget.Get()) ||
+			FVector2D::DistSquared(Enemy.Pos, Active->Start) > FMath::Square(ShooterMaxAnchorDrift))
 		{
 			const TCHAR* Reason = bInterrupted ? TEXT("stun") :
-				!IsStanding(Enemy.ShooterTarget.Get()) ? TEXT("target") : TEXT("displaced");
+				!IsStandingShooterTarget(Enemy.ShooterTarget.Get()) ? TEXT("target") : TEXT("displaced");
 			CancelEnemyShooter(Enemy, Reason);
 			return false;
 		}
@@ -123,7 +123,7 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 		return true;
 	}
 
-	if (bInterrupted || Enemy.FireTimer > 0.f || !IsStanding(Target) || ShooterCues.Num() >= MaxLanes)
+	if (bInterrupted || Enemy.FireTimer > 0.f || !IsStandingShooterTarget(Target) || ShooterCues.Num() >= MaxLanes)
 	{
 		return false;
 	}
@@ -172,7 +172,7 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 	Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Aim.Y, Aim.X));
 	FMeleeCadence& TargetCadence = ShooterCadences.FindOrAdd(TargetKey);
 	++TargetCadence.Pending;
-	TargetCadence.NextStartAt = Now + StartGap;
+	TargetCadence.NextStartAt = Now + ShooterStartGap;
 	ForceNetUpdate();
 	if (TraceLane(Cue.bSpitter))
 	{
@@ -194,7 +194,7 @@ bool AWS2Crowd::AdvanceShooterBolt(FEnemyShot& Shot, float DeltaSeconds)
 	AWS2PlayerPawn* Victim = nullptr;
 	for (AWS2PlayerPawn* Target : Players)
 	{
-		if (!IsStanding(Target))
+		if (!IsStandingShooterTarget(Target))
 		{
 			continue;
 		}

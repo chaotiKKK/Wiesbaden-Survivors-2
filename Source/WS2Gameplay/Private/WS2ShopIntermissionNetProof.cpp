@@ -17,7 +17,7 @@ namespace
 		HoldingShop,
 		AwaitingPayment,
 		AwaitingNextWave,
-		Finished
+		NetShopProofFinished
 	};
 
 	constexpr double HoldSeconds = 10.5;
@@ -41,7 +41,7 @@ void AWS2PlayerController::UpdateShopIntermissionNetProof(const AWS2GameState* N
 		int32 Requested = 0;
 		return FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionlan="), Requested) && Requested > 0;
 	}();
-	if (!bRequested || bNetVerify || ShopNetProofStage == Finished || !IsLocalController() || HasAuthority() ||
+	if (!bRequested || bNetVerify || ShopNetProofStage == NetShopProofFinished || !IsLocalController() || HasAuthority() ||
 		!NetState || !NetState->bRunStarted || !HudState.IsValid())
 	{
 		return;
@@ -57,7 +57,7 @@ void AWS2PlayerController::UpdateShopIntermissionNetProof(const AWS2GameState* N
 			TEXT("SHOP INTERMISSION NET RESULT result=%s reason=%s players=%d wave=%d active=%d open=%d revision=%d before=%d after=%d cost=%d elapsed=%.3f"),
 			bPass ? TEXT("PASS") : TEXT("FAIL"), Reason, Players, NetState->Wave, NetState->bWaveActive ? 1 : 0,
 			NetState->bShopOpen ? 1 : 0, ShopNetProofRevision, ShopNetProofMaterials, NetState->Materials, ShopNetProofCost, Elapsed));
-		ShopNetProofStage = Finished;
+		ShopNetProofStage = NetShopProofFinished;
 	};
 	const auto HasCountdownHud = [&]
 	{

@@ -19,7 +19,7 @@ namespace
 
 	// Match ResolveCircle's strict overlap. Travelling along a face or brushing a
 	// corner is legal, while a ray starting inside enters at distance zero.
-	bool ClipOpenAxis(double Origin, double Direction, double Minimum, double Maximum, double& Entry, double& Exit)
+	bool ClipEvadeOpenAxis(double Origin, double Direction, double Minimum, double Maximum, double& Entry, double& Exit)
 	{
 		if (Direction == 0.0)
 		{
@@ -65,8 +65,8 @@ double WS2EvadePath::ClearDistance(const AWS2Arena& Arena, const FVector2D& Star
 	{
 		double Entry = 0.0;
 		double Exit = Clear;
-		if (ClipOpenAxis(Start.X, Heading.X, Block.Min.X - CollisionRadius, Block.Max.X + CollisionRadius, Entry, Exit) &&
-			ClipOpenAxis(Start.Y, Heading.Y, Block.Min.Y - CollisionRadius, Block.Max.Y + CollisionRadius, Entry, Exit))
+		if (ClipEvadeOpenAxis(Start.X, Heading.X, Block.Min.X - CollisionRadius, Block.Max.X + CollisionRadius, Entry, Exit) &&
+			ClipEvadeOpenAxis(Start.Y, Heading.Y, Block.Min.Y - CollisionRadius, Block.Max.Y + CollisionRadius, Entry, Exit))
 		{
 			Clear = Entry;
 		}

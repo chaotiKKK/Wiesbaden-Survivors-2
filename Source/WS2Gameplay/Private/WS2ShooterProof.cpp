@@ -21,7 +21,7 @@ namespace
 	constexpr float ExpectedDamage = 6.f;
 	constexpr float ExpectedWindup = 0.44f;
 	constexpr double Gap = 210.0;
-	constexpr double ShotRadius = 9.0;
+	constexpr double ShooterProofShotRadius = 9.0;
 	constexpr double ShotSpeed = 300.0;
 	constexpr double FullTravel = 720.0;
 	constexpr double BlockAt = 110.0;
@@ -92,7 +92,7 @@ namespace
 				{
 					const FVector2D Target = Origin + Direction * Gap;
 					if (!IsOpen(Arena, Target, PlayerRadius) ||
-						WS2EvadePath::ClearDistance(Arena, Origin, Direction, FullTravel, ShotRadius) < FullTravel - 0.02)
+						WS2EvadePath::ClearDistance(Arena, Origin, Direction, FullTravel, ShooterProofShotRadius) < FullTravel - 0.02)
 					{
 						continue;
 					}
@@ -300,7 +300,7 @@ void AWS2Crowd::StepShooterProof(float Dt)
 	{
 		const FVector2D ToTarget = Fixture.Lane.Player - Enemy.Pos;
 		if (!ShooterCues.IsEmpty() || !EnemyProjectiles.IsEmpty() || Fixture.DamageEvents != 0 ||
-			WS2EvadePath::ClearDistance(*Arena, Enemy.Pos, ToTarget.GetSafeNormal(), ToTarget.Size(), ShotRadius) >= ToTarget.Size() - 1.0)
+			WS2EvadePath::ClearDistance(*Arena, Enemy.Pos, ToTarget.GetSafeNormal(), ToTarget.Size(), ShooterProofShotRadius) >= ToTarget.Size() - 1.0)
 		{
 			FinishCase(false, TEXT("covered_enemy_fired_or_left_cover"));
 		}
@@ -372,7 +372,7 @@ void AWS2Crowd::StepShooterProof(float Dt)
 		{
 			Fixture.ExpectedPawn = Fixture.Lane.Sidestep;
 			MovePawn(*Arena, *Pawn, Fixture.ExpectedPawn);
-			Clearance = SidestepDistance - ShotRadius - Pawn->GetRadius();
+			Clearance = SidestepDistance - ShooterProofShotRadius - Pawn->GetRadius();
 		}
 		else
 		{
@@ -393,7 +393,7 @@ void AWS2Crowd::StepShooterProof(float Dt)
 			!Bolt->Vel.GetSafeNormal().Equals(Fixture.Lane.Direction, 0.001) ||
 			!(Offset - Fixture.Lane.Direction * Travel).IsNearlyZero(0.05) ||
 			!FMath::IsNearlyEqual(Fixture.BoltSpeed, ShotSpeed, 0.02) ||
-			!FMath::IsNearlyEqual(Fixture.BoltRadius, ShotRadius, 0.02) ||
+			!FMath::IsNearlyEqual(Fixture.BoltRadius, ShooterProofShotRadius, 0.02) ||
 			Travel < Fixture.BoltTravel || Travel > FullTravel + 0.03)
 		{
 			FinishCase(false, TEXT("bolt_did_not_match_warning_axis"));
@@ -446,8 +446,8 @@ void AWS2Crowd::StepShooterProof(float Dt)
 	const bool bRelease = Fixture.CueGoneAt >= Cue.FireAt &&
 		Fixture.BoltSeenAt - Cue.FireAt >= 0.f && Fixture.BoltSeenAt - Cue.FireAt < 0.14f;
 	const bool bStop = Case != EProofCase::Intercept || (Fixture.bReacted &&
-		Fixture.BoltTravel <= BlockAt - ShotRadius + 0.03 &&
-		BlockAt - ShotRadius - Fixture.BoltTravel <= ShotSpeed * FMath::Max(Dt, 0.05f) + 0.1);
+		Fixture.BoltTravel <= BlockAt - ShooterProofShotRadius + 0.03 &&
+		BlockAt - ShooterProofShotRadius - Fixture.BoltTravel <= ShotSpeed * FMath::Max(Dt, 0.05f) + 0.1);
 	const bool bPass = bHealth && bRelease && bStop && (bHold || Fixture.bReacted);
 	FinishCase(bPass, bPass ? TEXT("expected_bolt_and_health") : TEXT("wrong_bolt_lifetime_or_health"));
 }

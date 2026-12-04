@@ -18,7 +18,7 @@ namespace
 {
 	constexpr float MusicVolume = 0.34f;
 	constexpr double FixtureModeSeconds = 5.0;
-	constexpr TCHAR SettingsSection[] = TEXT("WS2.Audio");
+	constexpr TCHAR MusicSettingsSection[] = TEXT("WS2.Audio");
 	constexpr TCHAR MusicSetting[] = TEXT("MusicEnabled");
 
 	bool& MusicPreference()
@@ -28,7 +28,7 @@ namespace
 			bool bStored = true;
 			if (GConfig)
 			{
-				GConfig->GetBool(SettingsSection, MusicSetting, bStored, GGameUserSettingsIni);
+				GConfig->GetBool(MusicSettingsSection, MusicSetting, bStored, GGameUserSettingsIni);
 			}
 			return bStored;
 		}();
@@ -98,7 +98,7 @@ void UWS2MusicSubsystem::SetMusicEnabled(bool bEnabled)
 	MusicPreference() = bEnabled;
 	if (GConfig)
 	{
-		GConfig->SetBool(SettingsSection, MusicSetting, bEnabled, GGameUserSettingsIni);
+		GConfig->SetBool(MusicSettingsSection, MusicSetting, bEnabled, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }

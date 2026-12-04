@@ -19,10 +19,10 @@ namespace
 		ObservingShop,
 		AwaitingWaveCountdown,
 		AwaitingWaveTwo,
-		ProofComplete
+		ShopIntermissionProofComplete
 	};
 
-	constexpr double HoldSeconds = 10.5;
+	constexpr double ShopIntermissionHoldSeconds = 10.5;
 	constexpr double FirstShopTimeout = 60.0;
 	constexpr double ContinuationTimeout = 8.0;
 	constexpr double ExpectedCountdown = 1.5;
@@ -44,7 +44,7 @@ void AWS2GameMode::TickShopIntermissionProof()
 		FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionproof="), Mode);
 		return Mode;
 	}();
-	if (RequestedMode.IsEmpty() || ShopIntermissionProofPhase == ProofComplete || !bRunStarted || !Director)
+	if (RequestedMode.IsEmpty() || ShopIntermissionProofPhase == ShopIntermissionProofComplete || !bRunStarted || !Director)
 	{
 		return;
 	}
@@ -64,7 +64,7 @@ void AWS2GameMode::TickShopIntermissionProof()
 			Mode, bPass ? TEXT("PASS") : TEXT("FAIL"), Reason, Director->GetWave(), Director->IsWaveActive() ? 1 : 0,
 			bShopOpen ? 1 : 0, Held, ShopIntermissionProofRevision, ShopIntermissionProofWaveTwoStarts,
 			State.Materials, IsValid(PlayerPawn) ? PlayerPawn->Hp : 0.f, bCheckRegen ? 1 : 0));
-		ShopIntermissionProofPhase = ProofComplete;
+		ShopIntermissionProofPhase = ShopIntermissionProofComplete;
 	};
 	if ((!bBuy && !bSkip) || bProofMode || !NetState)
 	{
@@ -124,7 +124,7 @@ void AWS2GameMode::TickShopIntermissionProof()
 			return;
 		}
 		ShopIntermissionProofHp = PlayerPawn->Hp;
-		if (Held < HoldSeconds)
+		if (Held < ShopIntermissionHoldSeconds)
 		{
 			return;
 		}
@@ -232,7 +232,7 @@ void AWS2GameMode::TickShopIntermissionProof()
 			(IsValid(PlayerPawn) && PlayerPawn->Hp >= ShopIntermissionProofHp + 2.f);
 		Finish(bResumedRegen, bResumedRegen ? TEXT("shop_held_and_wave_two_started_once") : TEXT("passive_regen_did_not_resume"));
 	}
-	else if (Held >= HoldSeconds + ContinuationTimeout)
+	else if (Held >= ShopIntermissionHoldSeconds + ContinuationTimeout)
 	{
 		Finish(false, TEXT("wave_two_did_not_resume"));
 	}

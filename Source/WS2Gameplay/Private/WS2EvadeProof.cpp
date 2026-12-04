@@ -19,11 +19,11 @@ namespace
 	enum class ECase : uint8 { Open, WallClip, Blocked, Cooldown, RunnerHold, RunnerEscape };
 	enum class EStage : uint8 { Setup, Traverse, RepeatPress, Recharge, Rearmed, RunnerCue, RunnerImpact };
 
-	constexpr ECase Cases[] = {ECase::Open, ECase::WallClip, ECase::Blocked,
+	constexpr ECase EvadeProofCases[] = {ECase::Open, ECase::WallClip, ECase::Blocked,
 		ECase::Cooldown, ECase::RunnerHold, ECase::RunnerEscape};
 	const TCHAR* const CaseNames[] = {TEXT("open"), TEXT("wall_clip"), TEXT("blocked"),
 		TEXT("cooldown"), TEXT("runner_hold"), TEXT("runner_escape")};
-	constexpr float StartingHealth = 80.f;
+	constexpr float EvadeProofStartingHealth = 80.f;
 	constexpr float FullDistance = 125.f;
 	constexpr float ClipDistance = 62.f;
 	constexpr float BlockedDistance = 8.f;
@@ -216,7 +216,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
-	const ECase Case = Cases[Proof.CaseIndex];
+	const ECase Case = EvadeProofCases[Proof.CaseIndex];
 	const TCHAR* Name = CaseNames[Proof.CaseIndex];
 	const bool bRunner = Case == ECase::RunnerHold || Case == ECase::RunnerEscape;
 	const bool bActive = IsEvading();
@@ -237,7 +237,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 			Proof.First.Distance, Proof.First.Lateral, Proof.First.bSawActive ? 1 : 0, Proof.First.Duration,
 			Proof.First.InitialCooldown, Proof.RepeatCooldown, Proof.bRecovered ? 1 : 0, Proof.Rearmed.Distance,
 			Proof.Cue.Serial, CueMargin(Proof.Cue, At, GetRadius()), Hp, Proof.bExposed ? 1 : 0));
-		if (!bPass || ++Proof.CaseIndex == UE_ARRAY_COUNT(Cases))
+		if (!bPass || ++Proof.CaseIndex == UE_ARRAY_COUNT(EvadeProofCases))
 		{
 			EvadeProofTrace(FString::Printf(TEXT("EVADE PROOF SUMMARY cases=%d result=%s"),
 				Proof.CaseIndex, bPass ? TEXT("PASS") : TEXT("FAIL")));
@@ -267,7 +267,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 	};
 	if (!Proof.bInitialized)
 	{
-		if (bDown || bInvulnerable || MaxHp < StartingHealth || DodgePct != 0.f || HpRegen != 0.f || Armor != 0.f)
+		if (bDown || bInvulnerable || MaxHp < EvadeProofStartingHealth || DodgePct != 0.f || HpRegen != 0.f || Armor != 0.f)
 		{
 			Finish(false, TEXT("requires_vulnerable_player"));
 			return;
@@ -313,7 +313,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 		}
 		const FVector2D World = Arena->ArenaToWorld(Proof.First.Start);
 		SetActorLocation(FVector(World, GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
-		Hp = StartingHealth;
+		Hp = EvadeProofStartingHealth;
 		Proof.StartedAt = Now;
 		const FVector2D RunnerAt = bRunner ? Proof.RunnerAt : FVector2D::ZeroVector;
 		EvadeProofTrace(FString::Printf(TEXT("EVADE PROOF START case=%s at=%.4f px=%.3f py=%.3f ex=%.3f ey=%.3f"),
@@ -360,7 +360,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 			const double FinalMargin = CueMargin(Cue, At + Proof.Side * FullDistance, GetRadius());
 			EvadeProofTrace(FString::Printf(TEXT("EVADE PROOF CUE case=%s serial=%d lead=%.4f due=%.4f ")
 				TEXT("width=%.3f initialMargin=%.3f"), Name, Cue.Serial, Lead, Cue.ResolveAt, Cue.HalfWidth, InitialMargin));
-			if (InitialMargin > 0.0 || FinalMargin <= 16.0 || Lead < 0.20f || Hp != StartingHealth)
+			if (InitialMargin > 0.0 || FinalMargin <= 16.0 || Lead < 0.20f || Hp != EvadeProofStartingHealth)
 			{
 				Finish(false, TEXT("unsafe_runner_comparison"));
 				return;
@@ -384,7 +384,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 			const bool bPass = Crowd->GetAliveCount() == 1 && !bActive && Proof.First.Lateral <= 0.5
 				&& Proof.First.bSawActive == bEscape
 				&& FMath::IsNearlyEqual(Proof.First.Distance, bEscape ? double(FullDistance) : 0.0, double(DistanceTolerance))
-				&& FMath::IsNearlyEqual(Hp, bEscape ? StartingHealth : StartingHealth - 6.f, 0.025f)
+				&& FMath::IsNearlyEqual(Hp, bEscape ? EvadeProofStartingHealth : EvadeProofStartingHealth - 6.f, 0.025f)
 				&& (bEscape ? CueMargin(Proof.Cue, At, GetRadius()) > 16.0 : CueMargin(Proof.Cue, At, GetRadius()) <= 0.0);
 			Finish(bPass, bEscape ? TEXT("escaped_runner_capsule") : TEXT("held_in_runner_capsule"));
 		}
@@ -429,7 +429,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 	if (Case == ECase::Open && bActive && !Proof.bExposed)
 	{
 		ApplyContactDamage(Exposure);
-		Proof.bExposed = FMath::IsNearlyEqual(Hp, StartingHealth - Exposure, 0.025f);
+		Proof.bExposed = FMath::IsNearlyEqual(Hp, EvadeProofStartingHealth - Exposure, 0.025f);
 		if (!Proof.bExposed)
 		{
 			Finish(false, TEXT("damage_rejected_during_evade"));
@@ -441,7 +441,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 	}
 	if (Case == ECase::Blocked)
 	{
-		Finish(!Travel.bSawActive && Travel.InitialCooldown <= KINDA_SMALL_NUMBER && Hp == StartingHealth,
+		Finish(!Travel.bSawActive && Travel.InitialCooldown <= KINDA_SMALL_NUMBER && Hp == EvadeProofStartingHealth,
 			TEXT("insufficient_clearance"));
 		return;
 	}
@@ -453,7 +453,7 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 	if (bRearmed)
 	{
 		Proof.bRecovered = true;
-		Finish(Hp == StartingHealth, TEXT("repeat_rejected_then_rearmed"));
+		Finish(Hp == EvadeProofStartingHealth, TEXT("repeat_rejected_then_rearmed"));
 		return;
 	}
 	if (Case == ECase::Cooldown)
@@ -467,6 +467,6 @@ void AWS2PlayerPawn::StepEvadeProof(float Dt)
 	const bool bPass = Case == ECase::Open
 		? Proof.bExposed && Travel.Duration >= 0.13f && Travel.Duration <= 0.23f
 			&& Travel.InitialCooldown >= 1.53f && Travel.InitialCooldown <= 1.61f
-		: Hp == StartingHealth;
+		: Hp == EvadeProofStartingHealth;
 	Finish(bPass, Case == ECase::Open ? TEXT("full_step_takes_damage") : TEXT("thin_wall_stopped_step"));
 }
