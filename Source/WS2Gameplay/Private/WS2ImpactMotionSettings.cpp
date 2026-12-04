@@ -18,13 +18,13 @@ namespace
 		{TEXT("reduced"), TEXT("KAMERAEFFEKTE REDUZIERT"), 0.40f},
 		{TEXT("off"), TEXT("KAMERAEFFEKTE AUS"), 0.f},
 	};
-	constexpr int32 ModeCount = UE_ARRAY_COUNT(Modes);
+	constexpr int32 ImpactMotionModeCount = UE_ARRAY_COUNT(Modes);
 	constexpr TCHAR SettingsSection[] = TEXT("WS2.Presentation");
 	constexpr TCHAR SettingsKey[] = TEXT("ImpactMotion");
 
 	int32 FindMode(const FString& Value)
 	{
-		for (int32 Index = 0; Index < ModeCount; ++Index)
+		for (int32 Index = 0; Index < ImpactMotionModeCount; ++Index)
 		{
 			if (Value.Equals(Modes[Index].ConfigValue, ESearchCase::IgnoreCase))
 			{
@@ -88,7 +88,7 @@ void WS2ImpactMotion::Cycle()
 	}
 
 	int32& Index = Preference();
-	Index = (Index + 1) % ModeCount;
+	Index = (Index + 1) % ImpactMotionModeCount;
 	if (GConfig)
 	{
 		GConfig->SetString(SettingsSection, SettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);

@@ -18,7 +18,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Audio, Log, All);
 
 namespace
 {
-	constexpr int32 SampleRate = WS2Audio::Palette::SampleRate;
+	constexpr int32 PlaybackPcmSampleRate = WS2Audio::Palette::SampleRate;
 
 	bool UsesLegacyMix()
 	{
@@ -70,7 +70,7 @@ namespace
 	{
 		if (WS2Audio::IsBossDefeatCue(Sfx))
 		{
-			WS2BossDefeatAudio::Build(OutPcm, SampleRate, Sfx == WS2Audio::ESfx::BossDownMetal);
+			WS2BossDefeatAudio::Build(OutPcm, PlaybackPcmSampleRate, Sfx == WS2Audio::ESfx::BossDownMetal);
 			return;
 		}
 		if (WS2Audio::IsCoverImpactCue(Sfx))
@@ -80,13 +80,13 @@ namespace
 		}
 
 		const FVoice Voice = VoiceFor(Sfx);
-		const int32 Samples = FMath::Max(1, FMath::RoundToInt(Voice.Duration * SampleRate));
+		const int32 Samples = FMath::Max(1, FMath::RoundToInt(Voice.Duration * PlaybackPcmSampleRate));
 		OutPcm.SetNumUninitialized(Samples);
 
 		float Phase = 0.f;
 		for (int32 Index = 0; Index < Samples; ++Index)
 		{
-			const float T = Index / static_cast<float>(SampleRate);
+			const float T = Index / static_cast<float>(PlaybackPcmSampleRate);
 			const float Alpha = Index / static_cast<float>(Samples);
 			float Frequency = FMath::Lerp(Voice.StartFreq, Voice.EndFreq, Alpha);
 			if (Voice.bArpeggio)
@@ -95,7 +95,7 @@ namespace
 				static const float Ratios[] = { 1.f, 1.25f, 1.5f, 2.f };
 				Frequency = Voice.StartFreq * Ratios[Step];
 			}
-			Phase += 2.f * PI * Frequency / SampleRate;
+			Phase += 2.f * PI * Frequency / PlaybackPcmSampleRate;
 
 			const float Attack = FMath::Min(1.f, T * 70.f);
 			const float Release = FMath::Pow(FMath::Max(0.f, 1.f - Alpha), 1.35f);
@@ -203,9 +203,9 @@ static void PlayLegacy(UWorld* World, WS2Audio::ESfx Sfx, const FVector& Locatio
 	}
 
 	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>();
-	Wave->SetSampleRate(SampleRate);
+	Wave->SetSampleRate(PlaybackPcmSampleRate);
 	Wave->NumChannels = 1;
-	Wave->Duration = static_cast<float>(Pcm.Num()) / SampleRate;
+	Wave->Duration = static_cast<float>(Pcm.Num()) / PlaybackPcmSampleRate;
 	Wave->SoundGroup = SOUNDGROUP_Default;
 	Wave->bLooping = false;
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16));

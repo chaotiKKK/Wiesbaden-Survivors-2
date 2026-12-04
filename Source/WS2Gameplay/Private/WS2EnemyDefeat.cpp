@@ -35,7 +35,7 @@ namespace
 		bool bPressure;
 	};
 
-	const FDefeatLook Looks[] =
+	const FDefeatLook EnemyDefeatLooks[] =
 	{
 		{TEXT("ordinary"), {1.38f, 0.79f, 0.41f}, {0.14f, 0.11f, 0.084f}, {0.22f, 0.19f, 0.14f}, 2.0, 0.96, 4, false},
 		{TEXT("armored"), {1.73f, 1.09f, 0.48f}, {0.16f, 0.13f, 0.103f}, {0.27f, 0.26f, 0.23f}, 2.9, 1.34, 6, true},
@@ -43,7 +43,7 @@ namespace
 		{TEXT("arcane"), {0.46f, 1.35f, 1.10f}, {0.09f, 0.16f, 0.143f}, {0.15f, 0.30f, 0.27f}, 2.6, 1.30, 5, true},
 		{TEXT("elite"), {1.87f, 1.36f, 0.61f}, {0.20f, 0.15f, 0.088f}, {0.38f, 0.28f, 0.15f}, 3.3, 1.56, 7, true}
 	};
-	static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EDefeatProfile::Elite) + 1);
+	static_assert(UE_ARRAY_COUNT(EnemyDefeatLooks) == static_cast<int32>(EDefeatProfile::Elite) + 1);
 	constexpr int32 MaxDefeatCues = 14;
 	constexpr int32 DefeatDataFloats = 3;
 	constexpr float ProgressCapture = 0.16f;
@@ -139,7 +139,7 @@ void AWS2Crowd::InitEnemyDefeatMeshes()
 
 	UMaterialInterface* Atlas = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/FX/M_WS2EnemyDefeat.M_WS2EnemyDefeat"));
 	const bool bCanDrawCards = Atlas && WeaponRenderPlane;
-	for (const FDefeatLook& Look : Looks)
+	for (const FDefeatLook& Look : EnemyDefeatLooks)
 	{
 		EnemyDefeatFragments.Add(MakeDefeatLayer(*this, *WeaponRenderCube, *WeaponRenderColor, Look.Fragment, false, 0));
 		EnemyDefeatLight.Add(bCanDrawCards ? MakeDefeatLayer(*this, *WeaponRenderPlane, *Atlas, Look.Light, true, 0) : nullptr);
@@ -180,7 +180,7 @@ void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& De
 		++EnemyDefeatTraceCount;
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("ENEMY DEFEAT CUE profile=%s enemy=%s origin=(%.2f,%.2f) started=%.5f active=%d"),
-			Looks[static_cast<int32>(Profile)].Name, *Def.Id, Cue.Start.X, Cue.Start.Y,
+			EnemyDefeatLooks[static_cast<int32>(Profile)].Name, *Def.Id, Cue.Start.X, Cue.Start.Y,
 			Cue.StartedAt, ActiveEnemyDefeats.Num()));
 	}
 }
@@ -222,8 +222,8 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			continue;
 		}
 		const float T = FMath::Max(0.f, static_cast<float>(Age / Life));
-		const int32 Profile = FMath::Clamp(static_cast<int32>(Effect.Aperture), 0, static_cast<int32>(UE_ARRAY_COUNT(Looks)) - 1);
-		const FDefeatLook& Look = Looks[Profile];
+		const int32 Profile = FMath::Clamp(static_cast<int32>(Effect.Aperture), 0, static_cast<int32>(UE_ARRAY_COUNT(EnemyDefeatLooks)) - 1);
+		const FDefeatLook& Look = EnemyDefeatLooks[Profile];
 		UInstancedStaticMeshComponent* Light = EnemyDefeatLight[Profile];
 		UInstancedStaticMeshComponent* Dust = EnemyDefeatDust[Profile];
 		UInstancedStaticMeshComponent* Fragments = EnemyDefeatFragments[Profile];

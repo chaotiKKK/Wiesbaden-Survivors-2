@@ -11,7 +11,7 @@ namespace
 {
 	constexpr int32 MaxMeleeCues = 8;
 	constexpr int32 MaxPendingPerPlayer = 2;
-	constexpr float StartGap = 0.18f;
+	constexpr float MeleeCadenceStartGap = 0.18f;
 	constexpr double MaxAnchorDrift = 26.0;
 
 	const TCHAR* KindName(EWS2MeleeKind Kind)
@@ -187,7 +187,7 @@ bool AWS2Crowd::UpdateEnemyMelee(FEnemy& Enemy, AWS2PlayerPawn* Target, float No
 	Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Aim.Y, Aim.X));
 	FMeleeCadence& Cadence = MeleeCadences.FindOrAdd(TargetKey);
 	++Cadence.Pending;
-	Cadence.NextStartAt = Now + StartGap;
+	Cadence.NextStartAt = Now + MeleeCadenceStartGap;
 	ForceNetUpdate();
 	if (TraceMelee())
 	{

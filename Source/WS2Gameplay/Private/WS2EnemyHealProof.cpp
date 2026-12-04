@@ -21,7 +21,7 @@ namespace
 		float MissingHp;
 	};
 
-	const FHealProofTarget Targets[] = {
+	const FHealProofTarget HealProofTargets[] = {
 		{FVector2D(-142, -88), 20.f}, // Boss
 		{FVector2D(88, 13), 5.f},    // Partial heal
 		{FVector2D(30, 95), 14.f},
@@ -110,7 +110,7 @@ bool AWS2Crowd::StepHealProof()
 	{
 		return FVector2D::DistSquared(A, Center) < FVector2D::DistSquared(B, Center);
 	});
-	TArray<FVector2D, TInlineAllocator<UE_ARRAY_COUNT(Targets)>> TargetPositions;
+	TArray<FVector2D, TInlineAllocator<UE_ARRAY_COUNT(HealProofTargets)>> TargetPositions;
 	const FVector2D* Origin = Candidates.FindByPredicate([&](const FVector2D& Position)
 	{
 		if (!IsOpenHealProofPosition(*Arena, Position, Medic->Radius + 10.f))
@@ -118,10 +118,10 @@ bool AWS2Crowd::StepHealProof()
 			return false;
 		}
 		TargetPositions.Reset();
-		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Targets); ++Index)
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(HealProofTargets); ++Index)
 		{
 			const float Radius = Index == 0 ? Boss->Radius : Walker->Radius;
-			const bool bDistant = Index == UE_ARRAY_COUNT(Targets) - 1;
+			const bool bDistant = Index == UE_ARRAY_COUNT(HealProofTargets) - 1;
 			const double MinRadius = Index == 0 ? 125.0 : bDistant ? 315.0 : 78.0;
 			const double MaxRadius = bDistant ? 450.0 : 248.0;
 			FVector2D BestPosition;
@@ -129,7 +129,7 @@ bool AWS2Crowd::StepHealProof()
 			for (const FVector2D& Offset : LocalOffsets)
 			{
 				const double DistanceSquared = Offset.SizeSquared();
-				const double ErrorSquared = FVector2D::DistSquared(Offset, Targets[Index].Offset);
+				const double ErrorSquared = FVector2D::DistSquared(Offset, HealProofTargets[Index].Offset);
 				if (DistanceSquared < FMath::Square(MinRadius) || DistanceSquared > FMath::Square(MaxRadius)
 					|| ErrorSquared >= BestErrorSquared)
 				{
@@ -186,9 +186,9 @@ bool AWS2Crowd::StepHealProof()
 	{
 		return Fail(TEXT("missing-medic"));
 	}
-	int32 Slots[UE_ARRAY_COUNT(Targets)];
-	float HpBefore[UE_ARRAY_COUNT(Targets)];
-	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Targets); ++Index)
+	int32 Slots[UE_ARRAY_COUNT(HealProofTargets)];
+	float HpBefore[UE_ARRAY_COUNT(HealProofTargets)];
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(HealProofTargets); ++Index)
 	{
 		const FVector2D Position = TargetPositions[Index];
 		Slots[Index] = Index == 0 ? SpawnBoss(*Boss, Position, 1.f, true) : SpawnEnemy(*Walker, Position, false, true);
@@ -197,7 +197,7 @@ bool AWS2Crowd::StepHealProof()
 			return Fail(TEXT("missing-target"));
 		}
 		FEnemy& Enemy = Enemies[Slots[Index]];
-		Enemy.Hp = Enemy.MaxHp - Targets[Index].MissingHp;
+		Enemy.Hp = Enemy.MaxHp - HealProofTargets[Index].MissingHp;
 		HpBefore[Index] = Enemy.Hp;
 	}
 
@@ -253,7 +253,7 @@ bool AWS2Crowd::StepHealProof()
 	const int32 Links = HealCues.Num() == 1 ? HealCues[0].Recipients.Num() : INDEX_NONE;
 	const int32 Serial = NextHealCueSerial;
 	int32 Healed = 0;
-	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Targets); ++Index)
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(HealProofTargets); ++Index)
 	{
 		Healed += Enemies[Slots[Index]].Hp > HpBefore[Index] ? 1 : 0;
 	}

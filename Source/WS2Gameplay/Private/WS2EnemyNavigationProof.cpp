@@ -17,9 +17,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2EnemyNavigationProof, Log, All);
 
 namespace
 {
-	constexpr int32 Rows = 8;
+	constexpr int32 NavigationProofRows = 8;
 	constexpr int32 Columns = 4;
-	constexpr int32 EnemyCount = Rows * Columns;
+	constexpr int32 EnemyCount = NavigationProofRows * Columns;
 	constexpr float ObservationSeconds = 10.f;
 	constexpr double NearDistance = 105.0;
 	constexpr float CollisionTolerance = 0.5f;
@@ -131,7 +131,7 @@ namespace
 
 				OutStarts.Reset();
 				const double Pitch = 2.0 * EnemyRadius + 5.0;
-				for (int32 Row = 0; Row < Rows; ++Row)
+				for (int32 Row = 0; Row < NavigationProofRows; ++Row)
 				{
 					for (int32 Column = 0; Column < Columns; ++Column)
 					{
