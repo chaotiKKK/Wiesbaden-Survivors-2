@@ -28,4 +28,4 @@ jobs:
           python-version: '3.14'
 
       - name: Asset-, Release- und LAN-Werkzeuge prüfen
-        run: python -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_lan_tools
+        run: python -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_lan_tools Tools.test_lan_lobby_proof

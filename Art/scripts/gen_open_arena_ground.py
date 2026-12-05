@@ -9,6 +9,7 @@ from PIL import Image
 
 SIZE = 1024
 OUTPUT = Path(__file__).resolve().parents[1] / "Textures" / "Arena" / "OpenGround"
+NEROBERG_STONE_SOURCE = OUTPUT / "Sources" / "rock_weathered_10.png"
 SURFACES = {
     # Width and height in Unreal centimetres, centre colour, rim colour, slab size.
     "rheinufer": (2100, 1350, (62, 72, 81), (99, 99, 91), (58, 38), 4915),
@@ -82,6 +83,15 @@ def bake_surface(arena, spec, output):
     else:
         stone_inlay = stroke(boundary - 176.0, 1.8) * side_detail
         canvas += (stone_inlay * 8.0)[..., None]
+
+    if arena == "neroberg":
+        # Preserve the existing slab layout while adding a subtle CC0 stone
+        # grain. Source provenance and checksums are recorded beside the image.
+        with Image.open(NEROBERG_STONE_SOURCE) as stone_source:
+            reduced = stone_source.convert("L").resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+        stone = np.asarray(reduced, dtype=np.float32).copy()
+        stone -= stone.mean()
+        canvas += (np.clip(stone, -35.0, 35.0) * 0.12)[..., None]
 
     pixels = np.rint(np.clip(canvas, 0.0, 255.0)).astype(np.uint8)
     Image.fromarray(pixels).save(output / f"T_WS2_{arena}.png", optimize=True)

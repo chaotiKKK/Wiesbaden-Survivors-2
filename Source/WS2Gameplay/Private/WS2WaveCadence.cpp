@@ -31,13 +31,16 @@ namespace WS2::WaveCadence
 			return 0.f;
 		}
 
-		const float First = FMath::Min(Duration, 0.35f);
+		// Give the opening telegraph enough time to read before the first group.
+		const float First = FMath::Min(Duration, 1.f);
 		if (Ordinal <= 0 || Count == 1)
 		{
 			return First;
 		}
 
-		const float TravelTime = FMath::Clamp(Duration * 0.145f, 3.8f, 5.4f);
+		// Keep the end of the wave active while still giving new arrivals time
+		// to enter combat before the timed cleanup removes remaining enemies.
+		const float TravelTime = FMath::Clamp(Duration * 0.10f, 2.f, 3.8f);
 		const float Last = FMath::Max(First, Duration - TravelTime);
 		if (Ordinal >= Count - 1)
 		{
@@ -63,10 +66,11 @@ namespace WS2::WaveCadence
 		return Last;
 	}
 
-	int32 BeatSize(int32 Wave, int32 BeatIndex)
+	int32 BeatSize(int32 /*Wave*/, int32 BeatIndex)
 	{
-		const int32 Base = 2 + FMath::Clamp((Wave - 1) / 7, 0, 2);
-		return Base + (BeatIndex % 3 == 1 ? 1 : 0);
+		// Cap individual bursts at five to keep placement, warning replication,
+		// and rendering bounded on Android even in the final waves.
+		return 4 + (BeatIndex % 3 == 1 ? 1 : 0);
 	}
 
 	FVector2D EntrancePoint(const FVector2D& Extent, int32 Side, double Depth, double Lateral)

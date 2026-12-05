@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "AnimSequencerInstance.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -82,7 +83,11 @@ void AWS2PlayerPawn::BuildHeroRig()
 	{
 		Height = FMath::Clamp(Mesh->GetImportedBounds().BoxExtent.Z * 1.44, 99.0, 156.0);
 	}
+	// A replicated hero selection can replace one rig with another. Destroy
+	// the old instance first so its tracks cannot retain the previous skeleton.
+	HeroRig->SetAnimInstanceClass(nullptr);
 	HeroRig->SetSkeletalMeshAsset(bReady ? Mesh : nullptr);
+	HeroRigTimeline = bReady ? Timeline : nullptr;
 	HeroRig->SetVisibility(bReady);
 	HeroRig->SetComponentTickEnabled(bReady);
 	Body->SetVisibility(!bReady);
@@ -96,10 +101,27 @@ void AWS2PlayerPawn::BuildHeroRig()
 	HeroRigBaseLocation = FVector(0.0, 0.0, (Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale);
 	HeroRig->SetRelativeLocation(HeroRigBaseLocation);
 	HeroRig->SetRelativeScale3D(FVector(Scale));
-	HeroRig->PlayAnimation(Timeline, false);
-	HeroRig->SetPlayRate(0.f);
+	// Each track samples a different part of the same imported timeline. The
+	// sequencer instance blends the evaluated skeletal poses, not their times.
+	HeroRig->SetAnimInstanceClass(UAnimSequencerInstance::StaticClass());
+	if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
+	{
+		Anim->UpdateAnimTrack(Timeline, 0, 0.f, 1.f, false);
+	}
+	else if (HeroRig->IsRegistered())
+	{
+		// Keep the previous single-node presentation if the native blend
+		// instance could not be initialized on this device.
+		HeroRig->PlayAnimation(Timeline, false);
+		HeroRig->SetPlayRate(0.f);
+	}
 	HeroLocomotionClock = 0.f;
 	HeroRigBlendTime = 0.f;
+	HeroRunWeight = 0.f;
+	HeroAttackWeight = 0.f;
+	HeroEvadeWeight = 0.f;
+	HeroAttackTime = 50.f / 24.f;
+	HeroEvadeTime = 75.f / 24.f;
 	WS2PackageTrace::Write(FString::Printf(TEXT("HERO RIG hero=%s mesh=%s clip=%s height=%.1f grip=%d source=%s"),
 		*HeroId, *GetNameSafe(Mesh), *GetNameSafe(Timeline), Height, HeroRig->GetBoneIndex(WeaponGripBone(*HeroRig)),
 		bMeshy ? TEXT("meshy") : TEXT("blender")));
@@ -108,27 +130,47 @@ void AWS2PlayerPawn::BuildHeroRig()
 void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
 	bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds)
 {
-	UAnimSingleNodeInstance* Anim = HeroRig->GetSingleNodeInstance();
-	if (!HeroRig->GetSkeletalMeshAsset() || !Anim)
+	if (!HeroRig->GetSkeletalMeshAsset() || !HeroRigTimeline)
 	{
 		return;
 	}
 
-	HeroLocomotionClock += DeltaSeconds * (bMoving ? 1.55f : 0.72f);
-	HeroRigBlendTime = bEvading ? FMath::Min(0.67f, HeroRigBlendTime + DeltaSeconds * 3.17f) : 0.f;
-	const float Cycle = FMath::Fmod(HeroLocomotionClock, 23.f / 24.f);
-	float PoseTime = bMoving ? 25.f / 24.f + Cycle : Cycle;
+	const float Dt = FMath::Max(0.f, DeltaSeconds);
+	const float CycleLength = 23.f / 24.f;
+	HeroLocomotionClock = FMath::Fmod(HeroLocomotionClock + Dt * (bMoving ? 1.55f : 0.72f), CycleLength);
+	HeroRigBlendTime = bEvading ? FMath::Min(0.67f, HeroRigBlendTime + Dt * 3.17f) : 0.f;
+	const float Cycle = HeroLocomotionClock;
 	if (bEvading)
 	{
-		PoseTime = 75.f / 24.f + HeroRigBlendTime;
+		HeroEvadeTime = 75.f / 24.f + HeroRigBlendTime;
 	}
-	else if (bAttack)
+	if (bAttack && !bEvading)
 	{
-		PoseTime = 50.f / 24.f + AttackPhase * 23.f / 24.f;
+		HeroAttackTime = 50.f / 24.f + FMath::Clamp(AttackPhase, 0.f, 1.f) * CycleLength;
 	}
 
 	HeroRig->SetRelativeTransform(RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion));
-	Anim->SetPosition(PoseTime, false);
+	if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
+	{
+		// Keep some locomotion visible during a running attack. While standing,
+		// the full attack can play; evade remains a full-body action.
+		constexpr float BlendSpeed = 8.f;
+		HeroRunWeight = FMath::FInterpConstantTo(HeroRunWeight, bMoving ? 1.f : 0.f, Dt, BlendSpeed);
+		const float AttackTarget = bAttack && !bEvading ? (bMoving ? 0.72f : 1.f) : 0.f;
+		HeroAttackWeight = FMath::FInterpConstantTo(HeroAttackWeight, AttackTarget, Dt, BlendSpeed);
+		HeroEvadeWeight = FMath::FInterpConstantTo(HeroEvadeWeight, bEvading ? 1.f : 0.f, Dt, BlendSpeed);
+		const float ActionAvailable = 1.f - HeroEvadeWeight;
+		const float LocomotionWeight = ActionAvailable * (1.f - HeroAttackWeight);
+		Anim->UpdateAnimTrack(HeroRigTimeline, 0, Cycle, LocomotionWeight * (1.f - HeroRunWeight), false);
+		Anim->UpdateAnimTrack(HeroRigTimeline, 1, 25.f / 24.f + Cycle, LocomotionWeight * HeroRunWeight, false);
+		Anim->UpdateAnimTrack(HeroRigTimeline, 2, HeroAttackTime, ActionAvailable * HeroAttackWeight, false);
+		Anim->UpdateAnimTrack(HeroRigTimeline, 3, HeroEvadeTime, HeroEvadeWeight, false);
+	}
+	else if (UAnimSingleNodeInstance* SingleNodeAnim = HeroRig->GetSingleNodeInstance())
+	{
+		const float PoseTime = bEvading ? HeroEvadeTime : (bAttack ? HeroAttackTime : (bMoving ? 25.f / 24.f + Cycle : Cycle));
+		SingleNodeAnim->SetPosition(PoseTime, false);
+	}
 }
 
 TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const

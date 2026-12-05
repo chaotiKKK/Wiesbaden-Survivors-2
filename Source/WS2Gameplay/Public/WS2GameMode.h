@@ -6,6 +6,7 @@
 #include "WS2Data.h"
 #include "WS2RunState.h"
 #include "WS2FrameProbe.h"
+#include "WS2IntermissionQueue.h"
 #include "WS2GameMode.generated.h"
 
 class AWS2Arena;
@@ -48,8 +49,8 @@ public:
 	void SetFrameTag(const FString& Tag) { CurrentFrameTag = Tag; }
 	void OpenShop(bool bLevelUp);
 	bool PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
-	void RerollShop(int32 ExpectedRevision);
-	void SkipShop(int32 ExpectedRevision);
+	void RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
+	void SkipShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
 	bool IsShopOpen() const { return bShopOpen; }
 	bool IsManualShopIntermission() const { return bShopOpen && !bProofMode; }
 	bool IsManualWaveBreak() const { return !bProofMode && (bShopOpen || NextWaveStartsAt > 0.0); }
@@ -92,6 +93,7 @@ public:
 	AWS2PlayerPawn* GetPlayerPawn() const { return PlayerPawn; }
 
 private:
+	friend class FWS2IntermissionIntegrationTest;
 	static constexpr int32 StartingMaterials = 80;
 	void SpawnWorld();
 	void EnsurePlayerForController(APlayerController* Controller);
@@ -109,6 +111,11 @@ private:
 	void SpawnNetVerifyTargets();
 	void LogPerformance(float RealTime);
 	void BuildShopOffers();
+	void InitializeShopSessions();
+	void AddMerchantParticipant(AWS2PlayerPawn* Pawn);
+	void SyncHostShopView();
+	void AdvanceRewardRound();
+	void PruneIntermissionPlayers();
 	void RunStatShopProof();
 	void TrackShopOffers();
 	FString DescribeOffersJson() const;
@@ -189,6 +196,15 @@ private:
 	int32 PerfRequest = 0;
 	int32 InvulnRequest = 0;
 
+	struct FPersonalShop
+	{
+		TArray<FWS2ShopOffer> Offers;
+		int32 Revision = 0;
+		bool bDone = false;
+	};
+	TMap<AWS2PlayerPawn*, FPersonalShop> PersonalShops;
+	FWS2IntermissionQueue<TWeakObjectPtr<AWS2PlayerPawn>> RewardQueue;
+	int32 ShopRevisionCounter = 0;
 	TArray<FWS2ShopOffer> ShopOffers;
 	bool bShopOpen = false;
 	bool bLevelUpShop = false;

@@ -26,6 +26,7 @@
 #include "WS2GameState.h"
 #include "WS2HitMarkerPlacement.h"
 #include "WS2PackageTrace.h"
+#include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2ProjectileCover.h"
 
@@ -36,6 +37,12 @@ static TAutoConsoleVariable<int32> CVarNoVat(
 
 namespace
 {
+	int64 SaturatingPickupSum(int64 Current, int64 Amount)
+	{
+		check(Current >= 0 && Amount >= 0);
+		return Current > MAX_int64 - Amount ? MAX_int64 : Current + Amount;
+	}
+
 	constexpr float TankTurnRate = 240.f;
 
 	bool TraceTankHeadingEnabled()
@@ -418,6 +425,7 @@ void AWS2Crowd::AddPlayer(AWS2PlayerPawn* InPlayer)
 
 void AWS2Crowd::RemovePlayer(AWS2PlayerPawn* InPlayer)
 {
+	ForgetExpiredPickupOwner(InPlayer);
 	Players.Remove(InPlayer);
 	for (FEnemy& Enemy : Enemies)
 	{
@@ -1707,15 +1715,56 @@ bool AWS2Crowd::HitBullseyeTarget(int32 Slot, uint64 Life, const FVector2D& From
 	return true;
 }
 
+void AWS2Crowd::CreditPickup(AWS2PlayerPawn* Collector, int64 Amount)
+{
+	if (!HasAuthority() || !IsValid(GameMode) || GameMode->HasFinishedRun() || Amount <= 0)
+	{
+		return;
+	}
+	// Both the shared bank and individual receipt counter are int32. Pay at
+	// most their remaining representable capacity and never wrap either one.
+	const int64 BankRoom = FMath::Clamp<int64>(
+		static_cast<int64>(MAX_int32) - GameMode->GetState().Materials, 0, MAX_int32);
+	int32 Payable = static_cast<int32>(FMath::Min(Amount, BankRoom));
+	if (Payable <= 0)
+	{
+		return;
+	}
+	AWS2PlayerController* Controller = IsValid(Collector)
+		? Collector->GetController<AWS2PlayerController>() : nullptr;
+	if (IsValid(Controller))
+	{
+		const int64 ReceiptRoom = FMath::Clamp<int64>(
+			static_cast<int64>(MAX_int32) - Controller->RecordMaterialPickup(0), 0, MAX_int32);
+		const int32 Attributed = static_cast<int32>(FMath::Min<int64>(Payable, ReceiptRoom));
+		if (Attributed > 0)
+		{
+			GameMode->CollectMaterials(Collector, Attributed);
+			Payable -= Attributed;
+		}
+	}
+	if (Payable > 0 && IsValid(GameMode) && !GameMode->HasFinishedRun())
+	{
+		// With no surviving controller, the material still belongs to the
+		// shared bank, but should not be attributed to a different player.
+		GameMode->CollectMaterials(nullptr, Payable);
+	}
+}
+
 void AWS2Crowd::ClearCompletedWave(bool bKeepBossDefeat)
 {
-	if (HasAuthority() && GameMode)
+	if (HasAuthority() && IsValid(GameMode))
 	{
+		for (const TPair<TWeakObjectPtr<AWS2PlayerPawn>, int64>& Credit : ExpiredPickupCredits)
+		{
+			CreditPickup(Credit.Key.Get(), Credit.Value);
+		}
+		CreditPickup(nullptr, UnattributedExpiredPickupCredits);
 		for (const FPickup& Pickup : Pickups)
 		{
 			// Use the same nearest-player attribution as a normal pickup. The
 			// shared material bank is still credited if no pawn remains valid.
-			GameMode->CollectMaterials(NearestPlayer(Pickup.Pos), Pickup.Amount);
+			CreditPickup(NearestPlayer(Pickup.Pos), Pickup.Amount);
 		}
 	}
 	ClearAll(bKeepBossDefeat);
@@ -1748,6 +1797,8 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 	Projectiles.Reset();
 	EnemyProjectiles.Reset();
 	Pickups.Reset();
+	ExpiredPickupCredits.Reset();
+	UnattributedExpiredPickupCredits = 0;
 	AliveCount = 0;
 	MeleeCadences.Reset();
 	MeleeCues.Reset();
@@ -3177,6 +3228,42 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 	}
 }
 
+void AWS2Crowd::ForgetExpiredPickupOwner(AWS2PlayerPawn* LeavingPlayer)
+{
+	if (!LeavingPlayer)
+	{
+		return;
+	}
+	const TWeakObjectPtr<AWS2PlayerPawn> Key(LeavingPlayer);
+	if (const int64* Pending = ExpiredPickupCredits.Find(Key))
+	{
+		UnattributedExpiredPickupCredits = SaturatingPickupSum(UnattributedExpiredPickupCredits, *Pending);
+		ExpiredPickupCredits.Remove(Key);
+	}
+}
+
+void AWS2Crowd::PreserveExpiredPickup(AWS2PlayerPawn* Nearest, int32 Amount)
+{
+	if (!HasAuthority() || Amount <= 0)
+	{
+		return;
+	}
+	// Drop attribution for disconnected or destroyed pawns without retaining
+	// their objects. This also keeps the map bounded by the current roster.
+	for (auto It = ExpiredPickupCredits.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			UnattributedExpiredPickupCredits = SaturatingPickupSum(UnattributedExpiredPickupCredits, It.Value());
+			It.RemoveCurrent();
+		}
+	}
+	int64& Credit = IsValid(Nearest)
+		? ExpiredPickupCredits.FindOrAdd(TWeakObjectPtr<AWS2PlayerPawn>(Nearest))
+		: UnattributedExpiredPickupCredits;
+	Credit = SaturatingPickupSum(Credit, Amount);
+}
+
 void AWS2Crowd::UpdatePickups(float Dt)
 {
 	for (int32 Index = Pickups.Num() - 1; Index >= 0; --Index)
@@ -3186,6 +3273,11 @@ void AWS2Crowd::UpdatePickups(float Dt)
 		AWS2PlayerPawn* Nearest = NearestPlayer(Pickup.Pos);
 		if (!Nearest)
 		{
+			if (Pickup.Life <= 0.f)
+			{
+				PreserveExpiredPickup(nullptr, Pickup.Amount);
+				Pickups.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+			}
 			continue;
 		}
 		const FVector2D PlayerPos = Nearest->GetArenaPos();
@@ -3199,10 +3291,7 @@ void AWS2Crowd::UpdatePickups(float Dt)
 
 		if (Dist < 55.f)
 		{
-			if (GameMode)
-			{
-				GameMode->CollectMaterials(Nearest, Pickup.Amount);
-			}
+			CreditPickup(Nearest, Pickup.Amount);
 			if (Arena && GetWorld() && GetWorld()->GetTimeSeconds() - LastPickupSfxTime > 0.075f)
 			{
 				LastPickupSfxTime = GetWorld()->GetTimeSeconds();
@@ -3215,6 +3304,7 @@ void AWS2Crowd::UpdatePickups(float Dt)
 
 		if (Pickup.Life <= 0.f)
 		{
+			PreserveExpiredPickup(Nearest, Pickup.Amount);
 			Pickups.RemoveAtSwap(Index, 1, EAllowShrinking::No);
 		}
 	}

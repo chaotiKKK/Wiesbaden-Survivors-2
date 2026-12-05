@@ -7,6 +7,7 @@
 #include "WS2GameMode.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WaveCadence.h"
+#include "WS2WaveSpawnPlacementPolicy.h"
 
 bool UWS2WaveDirector::TryChooseInnenstadtBossEntry(const AWS2Arena& Arena, const AWS2Crowd& Crowd,
 	float Radius, FBossEntry& OutEntry) const
@@ -151,21 +152,33 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const TArray<AWS2PlayerPawn*>& Players = GameMode->GetPlayerPawns();
 	constexpr float PlanningClearance = 98.f;
-	constexpr double PreferredDistance = 458.0;
-	constexpr int32 SamplesPerFlank = 7;
+	constexpr double PreferredDistance = 510.0;
+	constexpr int32 NearSamplesPerFlank = 7;
+	constexpr int32 SamplesPerFlank = NearSamplesPerFlank + 3;
 
 	TArray<FVector2D, TInlineAllocator<4>> StandingPositions;
+	TArray<FVector2D, TInlineAllocator<4>> ViewingPositions;
 	for (const AWS2PlayerPawn* Pawn : Players)
 	{
-		if (IsValid(Pawn) && !Pawn->bDown)
+		if (IsValid(Pawn))
 		{
-			StandingPositions.Add(Pawn->GetArenaPos());
+			ViewingPositions.Add(Pawn->GetArenaPos());
+			if (!Pawn->bDown) StandingPositions.Add(Pawn->GetArenaPos());
 		}
 	}
 	if (StandingPositions.IsEmpty())
 	{
 		return false;
 	}
+	// Client cameras are local-only. Approximate a wide, density-zoomed view
+	// around every pawn; favor (never require) points outside every estimate.
+	// Small arenas or separated co-op players can cover the entire arena.
+	const FVector2D Extent = Arena.GetExtent();
+	constexpr double ReferenceAspect = 16.0 / 9.0;
+	const double Panorama = FMath::Max(Extent.Y, Extent.X / ReferenceAspect);
+	const double HalfVertical = Panorama * 0.53 / ReferenceAspect * 1.14;
+	const FVector2D ConservativeHalfView(HalfVertical, HalfVertical * (21.0 / 9.0));
+	constexpr double CameraLeadMargin = 100.0;
 
 	const int32 FirstFlank = (Wave + 3 * SpawnBeatIndex + SpawnBeatAttempt) % 4;
 	for (int32 Index = 0; Index < Count; ++Index)
@@ -191,7 +204,8 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 			for (int32 Sample = 0; Sample < SamplesPerFlank; ++Sample)
 			{
 				const double Angle = (Entry.Side * 90.0 + PlacementRng.Range(-41.f, 41.f)) * UE_PI / 180.0;
-				const double Distance = PlacementRng.Range(386.f, 640.f);
+				const double Distance = Sample < NearSamplesPerFlank
+					? PlacementRng.Range(386.f, 640.f) : PlacementRng.Range(640.f, 1040.f);
 				Entry.Position = Focus + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * Distance;
 				if (AdjacentToPending())
 				{
@@ -205,7 +219,13 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 					continue;
 				}
 				const bool bOpenApproach = WS2EnemyMelee::IsClear(Arena, Entry.Position, Focus);
-				const double Score = FMath::Abs(Distance - PreferredDistance)
+				int32 EstimatedViews = 0;
+				for (const FVector2D& Viewer : ViewingPositions)
+				{
+					if (!WS2::SpawnPlacement::OutsideEstimatedView(Entry.Position, Viewer,
+						ConservativeHalfView, CameraLeadMargin + Entry.Radius)) ++EstimatedViews;
+				}
+				const double Score = WS2::SpawnPlacement::VisibilityPenalty(EstimatedViews) + FMath::Abs(Distance - PreferredDistance)
 					+ FlankIndex * 56.0 + (bOpenApproach ? 0.0 : 135.0);
 				if (Score < BestScore)
 				{

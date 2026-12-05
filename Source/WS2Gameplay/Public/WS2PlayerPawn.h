@@ -8,6 +8,7 @@
 #include "WS2PlayerPawn.generated.h"
 
 class UCameraComponent;
+class UAnimSequence;
 class USphereComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
@@ -175,6 +176,7 @@ public:
 	bool bNetVerifyInputLogged = false;
 
 private:
+	friend class FWS2HeroRunAttackContinuityTest;
 	void ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before);
 
 	UFUNCTION(Client, Unreliable)
@@ -234,6 +236,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> HeroRig = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroRigTimeline = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HeldWeapon;
@@ -324,6 +329,11 @@ private:
 	FVector HeroRigBaseLocation = FVector::ZeroVector;
 	float HeroLocomotionClock = 0.f;
 	float HeroRigBlendTime = 0.f;
+	float HeroRunWeight = 0.f;
+	float HeroAttackWeight = 0.f;
+	float HeroEvadeWeight = 0.f;
+	float HeroAttackTime = 50.f / 24.f;
+	float HeroEvadeTime = 75.f / 24.f;
 	bool bHeroHandPose = false;
 	FString HeroClip;
 	int32 HeroPinnedFrame = INDEX_NONE;

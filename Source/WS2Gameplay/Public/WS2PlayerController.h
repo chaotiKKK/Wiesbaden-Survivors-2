@@ -72,6 +72,9 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void ServerRerollShop(int32 ExpectedRevision);
 
+	UFUNCTION(Server, Reliable)
+	void ServerReadyShop(int32 ExpectedRevision);
+
 
 private:
 	UFUNCTION()
@@ -80,6 +83,8 @@ private:
 	void RefreshHudState();
 	void PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus);
 	void ShowStudioIntro();
+	void ShowLanWaitingLobby();
+	void UpdateLanLobbyNetProof(const AWS2GameState* NetState);
 	void ShowTitleMenu();
 	void ShowOptionsMenu();
 	void CloseRunOptions();
@@ -190,6 +195,7 @@ private:
 	FVector2D LastArenaExtent = FVector2D::ZeroVector;
 	bool bHudCreated = false;
 	bool bMenuVisible = false;
+	bool bLanWaitingLobbyShown = false;
 	bool bClientLightsSpawned = false;
 	bool bLoggedRunState = false;
 	bool bLoggedCadenceWaveView = false;

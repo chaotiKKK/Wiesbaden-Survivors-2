@@ -163,6 +163,17 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 
 	if (LocalPlayer)
 	{
+		if (bShopOpen)
+		{
+			OutState.ShopOffers = LocalPlayer->PersonalShopOffers;
+			OutState.ShopRevision = LocalPlayer->ShopOfferRevision;
+			OutState.bCanSkipShop = !bLevelUp && !LocalPlayer->bShopDone;
+			if (LocalPlayer->bShopDone)
+			{
+				OutState.ShopHint = TEXT("WARTEN AUF DIE ANDEREN SPIELER");
+				for (FWS2ShopOffer& Offer : OutState.ShopOffers) Offer.bAvailable = false;
+			}
+		}
 		if (bShopOpen && LocalPlayer->ShopOfferRevision == OutState.ShopRevision)
 		{
 			const int32 Count = FMath::Min(OutState.ShopOffers.Num(), FWS2CoopPlayer::ShopWeaponMaskCapacity);

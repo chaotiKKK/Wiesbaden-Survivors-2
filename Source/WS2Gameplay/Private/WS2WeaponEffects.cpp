@@ -20,7 +20,9 @@
 namespace
 {
 	constexpr int32 MaxWeaponEffects = 96;
-	constexpr int32 MaxImpactsPerFrame = 8;
+	// A full twelve-dart ultimate can land in one frame. Leave room for that
+	// volley and a few simultaneous co-op hits while keeping mobile work bounded.
+	constexpr int32 MaxImpactsPerFrame = 16;
 	constexpr int32 MaxAccentParticles = 64;
 	constexpr int32 WeaponLayerStride = 48;
 	constexpr int32 EffectTraceStride = 64;

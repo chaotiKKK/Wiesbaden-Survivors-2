@@ -8,10 +8,13 @@ Alles Gute zum Geburtstag, Sylvia! Diese Edition ist dir gewidmet. Über Wiesbad
 
 ### Das ist neu seit 0.5.0
 
-- **Material zum Wellenende:** Nach einer erfolgreich abgeschlossenen regulären Welle oder Bosswelle wird noch vorhandenes Material automatisch der gemeinsamen Kasse gutgeschrieben. Bereits verfallene Gegenstände zählen nicht mit. Wiederholtes Aufräumen vergibt keine zusätzlichen Erfahrungspunkte oder Abschüsse.
+- **Gemeinsam aufsteigen:** Jeder Spieler wählt seine kostenlosen Charakterwerte selbst aus – auch wenn in einer Welle mehrere Stufen erreicht werden. Danach folgt ein eigener Händler für Waffen und Gegenstände. Jeder kauft und meldet sich selbst fertig; das Material bleibt eine gemeinsame Kasse.
+- **LAN-Wartelobby:** Wer eine LAN-Partie eröffnet, wartet zunächst in der Lobby. Sobald mindestens ein Mitspieler beigetreten ist, startet der Gastgeber die Runde.
+- **Flüssigere Figuren und mehr Wucht:** Lauf-, Angriffs- und Ausweichbewegungen werden ineinander überblendet. Größere Gegnergruppen, zusätzliche Treffer und facettierte Bruchstücke sollen die Kämpfe lebendiger machen.
+- **Material zum Wellenende:** Nach einer erfolgreich abgeschlossenen regulären Welle oder Bosswelle werden noch nicht eingesammelte Materialstücke der gemeinsamen Kasse gutgeschrieben – auch wenn sie während der Welle bereits vom Boden verschwunden sind. Wiederholtes Aufräumen vergibt keine zusätzlichen Erfahrungspunkte oder Abschüsse.
 - **Warmer Damm:** Der Arenaboden nutzt eine aufbereitete Grastextur aus einer hochauflösenden CC0-Quelle. Quellenangaben und Lizenz sind im Projekt dokumentiert.
 - **Titelmenü:** Die vier Hauptaktionen tragen neue, mit Meshy gestaltete Rahmen in Petrol und Türkis. Die Beschriftung bleibt separat und gut lesbar.
-- **Größere mobile Statistik:** Breitere Karten und größere Schrift machen die Statistikübersicht besser lesbar. Die eingestellte Schriftgröße wird berücksichtigt; die Gruppenliste erscheint ab zwei Spielern.
+- **Größere mobile Statistik:** Breitere Karten und größere Schrift machen die Statistikübersicht besser lesbar. Die eingestellte Schriftgröße wird berücksichtigt; die Gruppenliste erscheint ab zwei Spielern. Der Menüknopf wurde weiter nach unten versetzt.
 - **Mehr Deutsch:** Beschriftungen für Statistik, Händler, LAN-Lobby und Waffen wurden weiter eingedeutscht.
 
 ### Das Wiesbadener Team
@@ -34,4 +37,4 @@ Die folgenden Bilder stammen aus der veröffentlichten Version **0.5.0** und zei
 
 - **Windows:** Das ZIP vollständig entpacken und `Windows\WiesbadenSurvivors2.exe` starten. Die LAN-Hilfe liegt im entpackten Ordner.
 - **Android:** Die APK auf einem passenden ARM64-Gerät öffnen und installieren.
-- **Zusammen spielen:** Beide Geräte benötigen dieselbe Spielversion und eine Verbindung zum selben lokalen Netzwerk. Eine Person eröffnet die Partie; die andere sucht sie im LAN oder tritt über die lokale IPv4-Adresse bei.
+- **Zusammen spielen:** Beide Geräte benötigen dieselbe Spielversion und eine Verbindung zum selben lokalen Netzwerk. Eine Person eröffnet die Wartelobby; die andere sucht sie im LAN oder tritt über die lokale IPv4-Adresse bei. Sind mindestens zwei Spieler in der Lobby, startet der Gastgeber die Partie.

@@ -382,6 +382,8 @@ public:
 	const TArray<FBossRuntime>& GetBossRuntimes() const { return BossRuntimes; }
 
 private:
+	friend class FWS2ExpiredWavePickupTest;
+	friend class FWS2VolleyImpactBudgetTest;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
 	static constexpr double RangedRecoilDuration = 0.28;
 
@@ -441,6 +443,9 @@ private:
 	void UpdateProjectiles(float Dt);
 	void UpdateEnemyProjectiles(float Dt);
 	void UpdatePickups(float Dt);
+	void CreditPickup(AWS2PlayerPawn* Collector, int64 Amount);
+	void PreserveExpiredPickup(AWS2PlayerPawn* Nearest, int32 Amount);
+	void ForgetExpiredPickupOwner(AWS2PlayerPawn* LeavingPlayer);
 	void UpdateRender();
 	void UpdateNetSnapshot();
 	void BeginClientEnemySnapshot();
@@ -511,6 +516,9 @@ private:
 	uint32 NextProjectileVisualId = 0;
 	TArray<FEnemyShot> EnemyProjectiles;
 	TArray<FPickup> Pickups;
+	// Bounded by active players, not by the number of expired drops.
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, int64> ExpiredPickupCredits;
+	int64 UnattributedExpiredPickupCredits = 0;
 	FWS2SpatialGrid Grid;
 	FWS2Rng Rng;
 
@@ -720,6 +728,8 @@ private:
 	AWS2Arena* Arena = nullptr;
 	TWeakObjectPtr<AWS2Arena> LocalSightlineArena;
 	AWS2PlayerPawn* Player = nullptr;
+	// GC tracks this pointer and clears it when a destroyed game mode is freed.
+	UPROPERTY(Transient)
 	AWS2GameMode* GameMode = nullptr;
 	TArray<AWS2PlayerPawn*> Players;
 	TSharedPtr<FWS2EnemyNavigation> EnemyNavigation;

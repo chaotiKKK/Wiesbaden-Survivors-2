@@ -692,7 +692,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.IsEnabled_Lambda([this]
 								{
-									return State.IsValid() && OnRerollShop.IsBound() && State->Materials >= State->GetShopRerollCost();
+									return State.IsValid() && !State->bLevelUp && State->bCanSkipShop && OnRerollShop.IsBound() && State->Materials >= State->GetShopRerollCost();
 								})
 								.AccessibleText_Lambda([this] { return ShopRerollText(); })
 								.OnClicked_Lambda([this] { OnRerollShop.ExecuteIfBound(); return FReply::Handled(); })
@@ -710,11 +710,11 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return State.IsValid() && State->bCanSkipShop && OnSkipShop.IsBound()
 									? EVisibility::Visible : EVisibility::Collapsed; })
-								.AccessibleText(FText::FromString(TEXT("Weiter ohne Kauf")))
+								.AccessibleText(FText::FromString(TEXT("Fertig")))
 								.OnClicked_Lambda([this] { OnSkipShop.ExecuteIfBound(); return FReply::Handled(); })
 								[
 									SNew(STextBlock)
-									.Text(FText::FromString(bMobileLayout ? TEXT("Weiter ohne Kauf") : TEXT("0  ·  Weiter ohne Kauf")))
+									.Text(FText::FromString(bMobileLayout ? TEXT("Fertig") : TEXT("0  ·  Weiter ohne Kauf")))
 									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 									.ColorAndOpacity(AccentColor)
 			]

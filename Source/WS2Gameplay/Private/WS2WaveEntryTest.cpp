@@ -20,10 +20,36 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		EntrancePoint(Extent, 2, Depth, Lateral).Equals(FVector2D(1010.0, 1400.0)));
 	TestTrue(TEXT("West gate uses the near X rim and its Y offset"),
 		EntrancePoint(Extent, 3, Depth, Lateral).Equals(FVector2D(100.0, 810.0)));
-	TestEqual(TEXT("Opening wave starts with a pair"), BeatSize(1, 0), 2);
-	TestEqual(TEXT("Alternate beats on the opening wave use a trio"), BeatSize(1, 1), 3);
+	TestEqual(TEXT("Opening wave starts with a group of four"), BeatSize(1, 0), 4);
+	TestEqual(TEXT("Alternate beats on the opening wave use five"), BeatSize(1, 1), 5);
 	TestEqual(TEXT("Final timed waves open with four"), BeatSize(19, 0), 4);
 	TestEqual(TEXT("Final timed waves support up to five at an entry"), BeatSize(19, 1), 5);
+	TestEqual(TEXT("Empty queues have no scheduled time"), ScheduledSpawnTime(0, 0, 20.f, 1), 0.f);
+	TestEqual(TEXT("Zero-length waves have no scheduled time"), ScheduledSpawnTime(0, 26, 0.f, 1), 0.f);
+	TestTrue(TEXT("Opening arrival happens about one second in"),
+		FMath::IsNearlyEqual(ScheduledSpawnTime(0, 26, 20.f, 1), 1.f));
+	const float Final = ScheduledSpawnTime(25, 26, 20.f, 1);
+	TestTrue(TEXT("Final arrival sustains pressure but leaves time for its warning"), Final >= 18.f && Final <= 19.36f);
+	for (const float Duration : {1.f, 20.f, 45.f})
+	{
+		for (const int32 Wave : {1, 8, 19})
+		{
+			for (const int32 Count : {1, 2, 26, 120})
+			{
+				float Previous = 0.f;
+				for (int32 Ordinal = 0; Ordinal < Count; ++Ordinal)
+				{
+					const float Time = ScheduledSpawnTime(Ordinal, Count, Duration, Wave);
+					if (Time < Previous || Time < 0.f || Time > Duration)
+					{
+						AddError(FString::Printf(TEXT("Unordered or out-of-bounds spawn: wave=%d count=%d ordinal=%d"), Wave, Count, Ordinal));
+						return false;
+					}
+					Previous = Time;
+				}
+			}
+		}
+	}
 	return true;
 }
 #endif

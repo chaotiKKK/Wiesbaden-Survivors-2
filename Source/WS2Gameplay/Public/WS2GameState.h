@@ -60,6 +60,12 @@ struct FWS2CoopPlayer
 
 	UPROPERTY()
 	uint8 ShopBlockedWeaponMask = 0;
+
+	UPROPERTY()
+	bool bShopDone = false;
+
+	UPROPERTY()
+	TArray<FWS2ShopOffer> PersonalShopOffers;
 };
 
 USTRUCT()

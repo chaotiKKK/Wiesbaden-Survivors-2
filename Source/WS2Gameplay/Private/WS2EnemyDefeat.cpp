@@ -37,11 +37,11 @@ namespace
 
 	const FDefeatLook EnemyDefeatLooks[] =
 	{
-		{TEXT("ordinary"), {1.38f, 0.79f, 0.41f}, {0.14f, 0.11f, 0.084f}, {0.22f, 0.19f, 0.14f}, 2.0, 0.96, 4, false},
-		{TEXT("armored"), {1.73f, 1.09f, 0.48f}, {0.16f, 0.13f, 0.103f}, {0.27f, 0.26f, 0.23f}, 2.9, 1.34, 6, true},
-		{TEXT("volatile"), {1.95f, 0.63f, 0.24f}, {0.19f, 0.10f, 0.062f}, {0.33f, 0.18f, 0.10f}, 3.8, 1.51, 7, true},
-		{TEXT("arcane"), {0.46f, 1.35f, 1.10f}, {0.09f, 0.16f, 0.143f}, {0.15f, 0.30f, 0.27f}, 2.6, 1.30, 5, true},
-		{TEXT("elite"), {1.87f, 1.36f, 0.61f}, {0.20f, 0.15f, 0.088f}, {0.38f, 0.28f, 0.15f}, 3.3, 1.56, 7, true}
+		{TEXT("ordinary"), {1.38f, 0.79f, 0.41f}, {0.14f, 0.11f, 0.084f}, {0.22f, 0.19f, 0.14f}, 2.0, 0.96, 6, false},
+		{TEXT("armored"), {1.73f, 1.09f, 0.48f}, {0.16f, 0.13f, 0.103f}, {0.27f, 0.26f, 0.23f}, 2.9, 1.34, 7, true},
+		{TEXT("volatile"), {1.95f, 0.63f, 0.24f}, {0.19f, 0.10f, 0.062f}, {0.33f, 0.18f, 0.10f}, 3.8, 1.51, 8, true},
+		{TEXT("arcane"), {0.46f, 1.35f, 1.10f}, {0.09f, 0.16f, 0.143f}, {0.15f, 0.30f, 0.27f}, 2.6, 1.30, 6, true},
+		{TEXT("elite"), {1.87f, 1.36f, 0.61f}, {0.20f, 0.15f, 0.088f}, {0.38f, 0.28f, 0.15f}, 3.3, 1.56, 8, true}
 	};
 	static_assert(UE_ARRAY_COUNT(EnemyDefeatLooks) == static_cast<int32>(EDefeatProfile::Elite) + 1);
 	constexpr int32 MaxDefeatCues = 14;
@@ -111,6 +111,21 @@ namespace
 		}
 	}
 
+	void AddBlendedDust(UInstancedStaticMeshComponent* Layer, const FVector& Position, double Heading,
+		const FVector2D& Size, float Progress, float Opacity)
+	{
+		// The four-frame atlas is point-selected by the material. Crossfade two
+		// adjacent frames so that a slowly expanding puff does not jump in steps.
+		const float Frame = FMath::Clamp(Progress, 0.f, 1.f) * 3.f;
+		const int32 First = FMath::FloorToInt(Frame);
+		const float Blend = Frame - First;
+		AddDefeatCard(Layer, Position, Heading, Size, 1, (First + 0.5f) * 0.25f, Opacity * (1.f - Blend));
+		if (First < 3 && Blend > 0.015f)
+		{
+			AddDefeatCard(Layer, Position, Heading, Size, 1, (First + 1.5f) * 0.25f, Opacity * Blend);
+		}
+	}
+
 	const FString& DefeatShotStem()
 	{
 		static const FString Stem = []
@@ -139,9 +154,14 @@ void AWS2Crowd::InitEnemyDefeatMeshes()
 
 	UMaterialInterface* Atlas = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/FX/M_WS2EnemyDefeat.M_WS2EnemyDefeat"));
 	const bool bCanDrawCards = Atlas && WeaponRenderPlane;
+	UStaticMesh* ShardMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+	if (!ShardMesh)
+	{
+		ShardMesh = WeaponRenderCube;
+	}
 	for (const FDefeatLook& Look : EnemyDefeatLooks)
 	{
-		EnemyDefeatFragments.Add(MakeDefeatLayer(*this, *WeaponRenderCube, *WeaponRenderColor, Look.Fragment, false, 0));
+		EnemyDefeatFragments.Add(MakeDefeatLayer(*this, *ShardMesh, *WeaponRenderColor, Look.Fragment, false, 0));
 		EnemyDefeatLight.Add(bCanDrawCards ? MakeDefeatLayer(*this, *WeaponRenderPlane, *Atlas, Look.Light, true, 0) : nullptr);
 		EnemyDefeatDust.Add(bCanDrawCards ? MakeDefeatLayer(*this, *WeaponRenderPlane, *Atlas, Look.Dust, true, -1) : nullptr);
 	}
@@ -261,7 +281,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 				+ FVector(0.0, 0.0, 6.0 + Radius * 0.38 * Push);
 			const float DustOpacity = (Look.bPressure ? 0.69f : 0.57f)
 				* FMath::SmoothStep(0.0f, 0.17f, T) * Shrink;
-			AddDefeatCard(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), 1, T, DustOpacity);
+			AddBlendedDust(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
 		}
 
 		for (int32 Index = 0; Index < Look.Shards; ++Index)
@@ -274,10 +294,13 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Z = 3.0 + Effect.StartHeight * (1.f - T) + MaxLift * Arc;
 			const FVector Position = Origin + Direction * (Radius * 0.21 + Reach * Push) + FVector(0.0, 0.0, Z);
 			const double Length = Radius * Random.FRandRange(0.33f, 0.63f) * Shrink;
+			const double Width = Random.FRandRange(0.30f, 0.54f);
 			if (Length > 0.85)
 			{
 				const FRotator Spin(21.0 + T * 208.0, Yaw + T * 74.0, -27.0 + T * 131.0);
-				Fragments->AddInstance(FTransform(Spin, Position, FVector(Length, Length * 0.53, Length * 0.41) * 0.01), true);
+				// The faceted, narrow cone reads as a splinter while tumbling; vary
+				// proportions deterministically for the same cue on host and guests.
+				Fragments->AddInstance(FTransform(Spin, Position, FVector(Length * Width, Length * 0.40, Length * 1.10) * 0.01), true);
 			}
 			if (Index % 2 == 0 && T < 0.48f)
 			{

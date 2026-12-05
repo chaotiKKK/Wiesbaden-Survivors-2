@@ -1,0 +1,58 @@
+import unittest
+
+from Tools import run_lan_lobby_proof as proof
+
+
+class LobbyProofEvidenceTests(unittest.TestCase):
+    def test_requires_both_roles_and_ordered_start_gates(self):
+        host = ["LOBBYPROOF HOST_ALONE_REJECTED", "LOBBYPROOF HOST_WAIT_PASS",
+                "LOBBYPROOF GUEST_REJECTED", "LOBBYPROOF HOST_START_ACCEPTED",
+                "LOBBYPROOF HOST_RUN_PASS"]
+        guest = ["LOBBYPROOF GUEST_ATTEMPT", "LOBBYPROOF CLIENT_RUN_PASS"]
+        self.assertTrue(proof.evidence_from_lines(host, guest)["pass"])
+        self.assertFalse(proof.evidence_from_lines(host, guest[:1])["pass"])
+        self.assertFalse(proof.evidence_from_lines(host[1:], guest)["pass"])
+        self.assertFalse(proof.evidence_from_lines(host[::-1], guest)["pass"])
+        self.assertFalse(proof.evidence_from_lines(host + ["LOBBYPROOF FAIL premature"], guest)["pass"])
+
+    def test_partial_or_fake_success_is_not_a_pass(self):
+        host = ["LOBBYPROOF HOST_ALONE_REJECTED", "LOBBYPROOF HOST_WAIT_PASS",
+                "LOBBYPROOF GUEST_REJECTED", "LOBBYPROOF HOST_START_ACCEPTED",
+                "LOBBYPROOF HOST_RUN_PASS"]
+        self.assertFalse(proof.evidence_from_lines(host, ["CLIENT_RUN_PASS"])["pass"])
+
+    def test_listener_must_be_owned_only_by_our_host(self):
+        self.assertTrue(proof.owned_by_host(["UDP 127.0.0.1:27777 *:* 1234"], 1234, 27777))
+        self.assertFalse(proof.owned_by_host([], 1234, 27777))
+        self.assertFalse(proof.owned_by_host(["UDP 0.0.0.0:27777 *:* 1234"], 1234, 27777))
+        self.assertFalse(proof.owned_by_host(["UDP 127.0.0.1:27777 *:* 99"], 1234, 27777))
+        self.assertFalse(proof.owned_by_host(["UDP 127.0.0.1:27777 *:* 1234", "UDP 127.0.0.1:27777 *:* 99"], 1234, 27777))
+
+    def test_proof_port_cannot_reuse_live_game_or_beacon(self):
+        self.assertTrue(proof.valid_test_port(27777))
+        for port in (0, 7777, 7779, 65536):
+            self.assertFalse(proof.valid_test_port(port))
+
+    def test_trace_confirms_isolated_role_directory(self):
+        from pathlib import Path
+        lines = ["LOBBYPROOF USERDIR role=host path=F:/proof/host-user/ saved=F:/proof/host-user/Saved/"]
+        self.assertTrue(proof.has_userdir(lines, "host", Path("F:/proof/host-user")))
+        self.assertFalse(proof.has_userdir(lines, "client", Path("F:/proof/host-user")))
+        self.assertFalse(proof.has_userdir(lines, "host", Path("F:/proof/client-user")))
+
+    def test_shop_proof_requires_two_choices_both_purchases_and_ready(self):
+        host = ["SHOPINDPROOF HOST_TWO_LEVELS_QUEUED", "SHOPINDPROOF HOST_LEVEL_PICK",
+                "SHOPINDPROOF HOST_WAITS_FOR_GUEST", "SHOPINDPROOF HOST_LEVEL_PICK",
+                "SHOPINDPROOF HOST_MERCHANT_OPEN", "SHOPINDPROOF HOST_MERCHANT_BUY",
+                "SHOPINDPROOF HOST_READY", "SHOPINDPROOF HOST_PASS"]
+        guest = ["SHOPINDPROOF GUEST_LEVEL_PICK", "SHOPINDPROOF GUEST_LEVEL_PICK",
+                 "SHOPINDPROOF GUEST_MERCHANT_OPEN", "SHOPINDPROOF GUEST_MERCHANT_BUY",
+                 "SHOPINDPROOF GUEST_READY", "SHOPINDPROOF GUEST_PASS"]
+        self.assertTrue(proof.shop_evidence_from_lines(host, guest)["pass"])
+        self.assertFalse(proof.shop_evidence_from_lines(host, guest[1:])["pass"])
+        self.assertFalse(proof.shop_evidence_from_lines(host, guest[:-1])["pass"])
+        self.assertFalse(proof.shop_evidence_from_lines(host + ["SHOPINDPROOF FAIL choice"], guest)["pass"])
+
+
+if __name__ == "__main__":
+    unittest.main()

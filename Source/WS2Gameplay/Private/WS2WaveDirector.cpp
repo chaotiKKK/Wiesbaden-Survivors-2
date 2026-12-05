@@ -274,7 +274,9 @@ int32 UWS2WaveDirector::PickEnemyDefIndex()
 
 void UWS2WaveDirector::BuildSpawnQueue()
 {
-	const int32 Count = 10 + Wave * 7;
+	// The normal cadence feeds groups throughout the wave. Keep the existing
+	// accelerated/proof pacing unchanged so its timing is independently stable.
+	const int32 Count = (bUseCadence ? 19 : 10) + Wave * 7;
 	Queue.Reserve(Count);
 	for (int32 i = 0; i < Count; ++i)
 	{
