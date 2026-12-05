@@ -3298,8 +3298,9 @@ void AWS2PlayerController::ShowOptionsMenu()
 				return FText::FromString(FString::Printf(TEXT("Farbkorrektur  ·  %s"), ColorVisionLabel(WS2Settings::ColorVision())));
 			}), FSimpleDelegate::CreateLambda([]
 			{
-				constexpr int32 Modes = static_cast<int32>(EColorVisionDeficiency::Tritanope) + 1;
-				WS2Settings::SetColorVision(static_cast<EColorVisionDeficiency>((static_cast<int32>(WS2Settings::ColorVision()) + 1) % Modes));
+				constexpr int32 ColorVisionModeCount = static_cast<int32>(EColorVisionDeficiency::Tritanope) + 1;
+				WS2Settings::SetColorVision(static_cast<EColorVisionDeficiency>(
+					(static_cast<int32>(WS2Settings::ColorVision()) + 1) % ColorVisionModeCount));
 			}), bTouch)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 17.f, 0.f, 8.f)

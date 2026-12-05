@@ -87,8 +87,8 @@ namespace
 			const double Edge = FMath::Min(48.0, Size.X * 0.08);
 			const double StartX = FMath::Max(Edge, (Size.X - TextSize.X) * 0.5);
 			const double Speed = FMath::Clamp(Size.X * 0.067, 55.0, 100.0);
-			const double Gap = FMath::Max(118.0, Size.X * 0.21);
-			const double Repeat = TextSize.X + Gap;
+			const double CaptionSpacing = FMath::Max(118.0, Size.X * 0.21);
+			const double Repeat = TextSize.X + CaptionSpacing;
 			const double Travel = FMath::Max(0.0, Elapsed - 2.2) * Speed;
 			const double X = FMath::Fmod(StartX - Travel, Repeat);
 			const double Y = (Size.Y - TextSize.Y) * 0.5 + 2.0;
