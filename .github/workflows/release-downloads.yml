@@ -29,8 +29,12 @@ jobs:
           android="WiesbadenSurvivors2-${version}-Android-arm64.apk"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --pattern "$windows" --pattern "$android" --pattern SHA256SUMS.txt
-          grep -Fx "$(sha256sum --binary "$windows")" SHA256SUMS.txt
-          grep -Fx "$(sha256sum --binary "$android")" SHA256SUMS.txt
+          sed 's/\r$//' SHA256SUMS.txt > release-checksums.txt
+          for asset in "$windows" "$android"; do
+            digest="$(sha256sum --binary "$asset")"
+            digest="${digest%% *}"
+            grep -Fx -e "$digest  $asset" -e "$digest *$asset" release-checksums.txt
+          done
           unzip -tq "$windows"
           unzip -tq "$android"
           echo "Windows-ZIP und Android-APK stimmen mit den veröffentlichten Prüfsummen überein." >> "$GITHUB_STEP_SUMMARY"
