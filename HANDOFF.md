@@ -53,6 +53,8 @@ Der auf GitHub gehostete Workflow hat die öffentliche Windows-ZIP und Android-A
 
 Am Entwicklungscommit `64448ca` wurde derselbe Downloadprüfworkflow erneut für den veröffentlichten Tag v0.5.0 gestartet und bestand. Er prüft die veröffentlichten 0.5.0-Dateien, nicht die 0.5.1-Pakete. [Actions-Lauf auf dem neuen Commit](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47512567991)
 
+Für Pushes auf `master`, Pull Requests und manuelle Starts führt `.github/workflows/python-tests.yml` die Werkzeugtests auf einem GitHub-gehosteten Windows-Rechner aus. Der erste Lauf deckte versteckte Abhängigkeiten von einem lokalen Spielpaket und einem Windows-Kurzpfad auf. Nach deren Korrektur bestand der [Lauf für Commit `7b1b5d1`](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47515260827) mit 112 Tests. Dieser Workflow benötigt keinen Unreal-Runner und prüft keinen Engine-Build.
+
 Der Windows-Buildjob steht in der Warteschlange. Er braucht einen registrierten Windows-Runner mit dem Label `unreal-5.8`. Zum Prüftermin hatte dieses Repository keinen selbstgehosteten Runner. [Unreal-Windows-Buildjob](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47498338436)
 
 ## Frühere Geburtstagsfassung 0.4.0
