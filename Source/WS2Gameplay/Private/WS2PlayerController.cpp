@@ -908,10 +908,11 @@ namespace
 		}
 	}
 
-	TSharedRef<SWidget> MakeMusicToggle()
+	TSharedRef<SWidget> MakeMusicToggle(bool bLargeTouchTarget = false)
 	{
 		return SNew(SButton)
 			.HAlign(HAlign_Center)
+			.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
 			.OnClicked_Lambda([]()
 			{
 				UWS2MusicSubsystem::SetMusicEnabled(!UWS2MusicSubsystem::IsMusicEnabled());
@@ -923,17 +924,18 @@ namespace
 				{
 					return FText::FromString(UWS2MusicSubsystem::IsMusicEnabled() ? TEXT("MUSIK AN") : TEXT("MUSIK AUS"));
 				})
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", bLargeTouchTarget ? 20 : 11))
 			];
 	}
 
-	TSharedRef<SWidget> MakeImpactMotionControl()
+	TSharedRef<SWidget> MakeImpactMotionControl(bool bLargeTouchTarget = false)
 	{
 		return SNew(SBox)
-			.MinDesiredWidth(176.f)
+			.MinDesiredWidth(bLargeTouchTarget ? 360.f : 176.f)
 			[
 				SNew(SButton)
 				.HAlign(HAlign_Center)
+				.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
 				.IsEnabled_Lambda([]() { return !WS2ImpactMotion::IsOverridden(); })
 				.OnClicked_Lambda([]()
 				{
@@ -943,7 +945,7 @@ namespace
 				[
 					SNew(STextBlock)
 					.Text_Lambda([]() { return FText::FromString(WS2ImpactMotion::Label()); })
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", bLargeTouchTarget ? 20 : 11))
 				]
 			];
 	}
@@ -3055,11 +3057,12 @@ void AWS2PlayerController::ShowTitleMenu()
 
 void AWS2PlayerController::ShowOptionsMenu()
 {
+	const bool bTouch = UseMobileTouchLayout();
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
-		[ MakeMusicToggle() ]
+		[ MakeMusicToggle(bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight()
-		[ MakeImpactMotionControl() ];
+		[ MakeImpactMotionControl(bTouch) ];
 #if PLATFORM_WINDOWS
 	Settings->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 	[
