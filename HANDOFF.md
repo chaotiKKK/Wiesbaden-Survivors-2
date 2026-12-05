@@ -1,8 +1,37 @@
 # Übergabe — WiesbadenSurvivors2
 
-Stand 2026-12-05. Der Veröffentlichungskandidat ist die Geburtstagsedition `v0.4.0`. Das frühere lokale Testpaketpaar 0.3.4 und seine Belege bleiben als Referenz dokumentiert. Für Arbeitsregeln, Build und Asset-Import gilt `AGENTS.md`.
+Stand 2026-12-05. Die Geburtstagsedition 0.5.0 wird für Windows x64 und Android ARM64 mit der freigegebenen Unreal Engine 5.8.3 gebaut. Android nutzt Paket-ID `de.wiesbadensurvivors.ws2` und Versionscode 8. Für Build und Asset-Import gilt `AGENTS.md`.
 
-## Geburtstagsedition 0.4.0
+## Geburtstagsedition 0.5.0
+
+- **Oberfläche.** Titelmenü, Lobby, Optionen, Pause, Händler und Touch-Aktionen teilen die Blau-, Petrol- und Türkistöne. Die größere Schrift stammt aus Atkinson Hyperlegible Next. Die Optionen bieten vier Schriftgrößen bis 135 %, drei Lautstärken, Farbkorrektur, Kameraeffekte und neu belegbare Tastatur- und Gamepad-Aktionen.
+- **Titelbild.** Über Wiesbaden fliegen UFOs. Links bleiben Neroberg, Russische Kapelle und Nerobergbahn zu sehen. Leonidas, Sylvia und Sebastian stehen im Vordergrund. Unten links steht Version 0.5.0 über dem animierten Geburtstagslaufband.
+- **Figuren.** Leonidas, Sylvia, Sebastian und Ranger verwenden Meshy-Modelle mit 2K-PBR-Texturen. Blender reduzierte jedes Modell von 110.000 auf 11.800 Dreiecke und kombinierte Meshy-Laufanimationen mit eigenen Posen für Leerlauf, Angriff und Ausweichen. Die vier Modelle und Rigs nutzten 140 Credits. Mit dem früheren Wegweiser sind 164 des freigegebenen Kontingents von 2.000 Credits verbraucht.
+- **Arenen und Kampf.** Die ersten beiden Wellen enthalten je einen UFO-Aufklärer. Gegner kommen mit Vorwarnung von mehreren Flanken. Der Löschwasserstrahl ist durchgehend gestaltet, Sylvias zwölf Darts haben 1,5 s Nachladezeit und treffen bei der Ultimativfähigkeit gemeinsam als Bullseye. Draußen ziehen Wolken durch, im Kurpark bewegen sich ausgewählte Kronen und die Brunnenfontänen.
+- **Texturauswahl.** Auflösung, Materialkarten und Lizenzangaben für Boden, Gelände und Mauerwerk stehen in [Docs/Arena-Texturauswahl.md](Docs/Arena-Texturauswahl.md). Das Rechercheergebnis ist für die nächste Arenaüberarbeitung dokumentiert.
+
+Die öffentlichen [Release-Notizen](Docs/Release/v0.5.0/NOTIZEN.md) enthalten die direkten Downloads und Screenshots von Titelmenü und vier Arenen. Die Blender-Ansicht zeigt die vier Meshy-Figuren aus der Nähe.
+
+### Paketnachweis und Geräteprüfung
+
+Die signierte Android-APK und das Windows-ZIP wurden aus demselben Stand mit Unreal Engine 5.8.3 gebaut. Das Prüfskript hat die 24 Einträge des Windows-Laufzeitpakets und 19 gemeinsame Spieldateien geprüft. Für die Dateien und Prüfbelege gilt lokal `F:/WiesbadenSurvivors2-Geburtstagsedition-0.5.0-Release`.
+
+| Paket | SHA-256 |
+| --- | --- |
+| Windows x64 | `b4085ad021fa1a37bb323a80ba586c4273109c36d6d89f3523966f7efb9a5d23` |
+| Android ARM64 | `d142fde36b0e54b228de04cacf8463317aea0452ba32d27ca4bde71e4c119959` |
+
+Die APK auf dem physischen Poco F7 Pro hat denselben SHA-256-Wert wie die Release-Datei. Geprüft wurden der Start, die Titel- und Lobbyansicht, 135 % Schriftgröße und die Auswahl der Grün-Sehschwäche-Korrektur. Alle drei Lautstärke-Prozentwerte blieben vollständig sichtbar.
+
+Der Windows-Gast fand den Poco-Host automatisch im WLAN. Beide spielten im Kurpark bis Welle 4 und Level 7. Der Gast empfing replizierte Gegner und Projektile und beendete sich regulär. Auf dem Poco blieb die Runde bei geöffnetem Spielmenü aktiv. Der Spieler gelangte durch drei Händlerpausen und konnte das Spiel über das Menü beenden. Belege liegen unter `LAN/suche/` und `Poco-F7-Pro/`. Dazu bestanden im finalen Quellstand 112 Python- und 15 Unreal-Tests.
+
+Der Dichtelauf des Windows-Shipping-Builds dokumentiert normale Treffer bei 297, Blocks bei 294 und kritische Treffer bei 289 aktiven Gegnern. Leonidas' Waffengriff sitzt am Handknochen. Sylvias Ultimativfähigkeit zeigte zwölf fliegende Darts und zwölf Bullseye-Treffer bei 304 Gegnern. Der reguläre Spawn-Test erfasste 56 vorangekündigte Eintritte aus vier Richtungen. Der UFO-Test protokollierte 42 Warnungen und 38 abgefeuerte Laser. Die Läufe endeten mit Rückgabecode 0. Die Bilder und Ereignisse liegen unter `I:/WS2-0.5.0-Shipping-Pruefbelege`.
+
+Für den Zwei-PC-Test fehlt ein zweiter physischer Windows-PC. Beim Hosting unter Windows kann `LAN_Setup.ps1` die Regeln einmal pro festem Spielpfad für das lokale Subnetz einrichten. Im Testnetz ist das Windows-Profil „Öffentlich“ aktiv. Der mitgelieferte Parameter `-PublicLan` begrenzt die Freigabe auf den gewählten Adapter und die lokale Adresse.
+
+Der Windows-Build in GitHub Actions benötigt einen registrierten Windows-Runner mit dem Label `unreal-5.8`. Zum Prüftermin hatte dieses Repository keinen selbstgehosteten Runner. Der separate Actions-Workflow für die veröffentlichte ZIP und APK läuft auf einem von GitHub bereitgestellten Ubuntu-Runner.
+
+## Frühere Geburtstagsfassung 0.4.0
 
 Die Fassung für Windows x64 und Android ARM64 wird wie freigegeben mit Unreal Engine 5.8.3 gebaut. Das Android-Paket behält die Paket-ID `de.wiesbadensurvivors.ws2` und verwendet Versionscode 7. Das Titelmenü zeigt die Widmung „gewidmet Sylvia Majewski aka SAM84, zum Geburtstag 05.Dezember 2026“ als Laufband. Der vollständige Satz ist für Bildschirmleseprogramme hinterlegt. In der kleinen Darstellung bleibt der untere Rand für das Laufband reserviert.
 
@@ -48,6 +77,7 @@ Im WASAPI-Mitschnitt des Windows-Development-Builds wurden alle drei Aufnahmen w
 
 ## Unreal Engine 5.9 Preview
 
+- Der Quellstand der Geburtstagsedition liegt als isoliertes Paar unter `F:/WS2-UE59-Vergleich/AVBOIT` und `F:/WS2-UE59-Vergleich/Standard`. Die neue Installation nach `F:/Epic-Unreal/UE_5.9` verwendet das lokale Epic-Manifest für Build 60738873 und die offiziellen CDN-Dateien für Windows x64 und Android ARM64. Der Download und die Laufzeitabnahme waren beim Paketbau mit 5.8.3 noch offen. [Epic-Installationsdokumentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine)
 - Die beiden Projektkopien unter `work/ws2_ue59_20261205/AVBOIT` und `work/ws2_ue59_20261205/Standard` im Codex-Arbeitsordner sind auf 5.9 eingestellt. Der Dateivergleich prüfte je 611 Dateien einschließlich der Windows-LAN-Hilfsskripte. Der einzige Unterschied zwischen den Kopien ist `r.OIT.Method` in `Config/Windows/WindowsEngine.ini`. Beide Profile verwenden DirectX 12 mit SM6 und enthalten die Quellen für den nativen Android-Ladebildschirm sowie die aktualisierte Bodentextur am Warmen Damm. [Epic-Ankündigung zu Preview 2](https://forums.unrealengine.com/t/preview-2-unreal-engine-5-9-preview/2852840)
 - AVBOIT zielt auf überlappende halbtransparente Bodenzonen, Staub und Abschusspartikel. Betroffen sind unter anderem die Materialien aus `Tools/import_arena_zone_overlays.py`, `Tools/import_enemy_defeat_fx.py` und `Tools/build_boss_collapse_dust.py`. Android behält die mobile Transparenzsortierung. [Epic-Dokumentation zu AVBOIT](https://dev.epicgames.com/documentation/unreal-engine/adaptive-voxelbased-order-independent-transparency-in-unreal-engine)
 - Der Epic Launcher führt `5.9.0-60738873` als unvollständig. Die frühere Launcher-Auswahl umfasste 126.086.454.155 Byte. Die Prüfung des lokalen Epic-Manifests hat die kleinere Auswahl für Windows x64 und Android ARM64 bestätigt. Editor, Engine-Metadaten und Build-Skripte fehlen im Installationsordner. Die 5.9-Kopien sind noch ohne Editor-Build, Shader-Cook und Laufzeittests.
