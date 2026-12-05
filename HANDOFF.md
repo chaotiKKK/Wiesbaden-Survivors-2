@@ -51,7 +51,7 @@ Zwei Instanzen aus dem veröffentlichten Windows-ZIP bestanden den Test auf dems
 
 Der auf GitHub gehostete Workflow hat die öffentliche Windows-ZIP und Android-APK heruntergeladen und beide SHA-256-Prüfsummen und Archivstrukturen bestätigt. [Bestandener Actions-Lauf](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47498883820)
 
-Am Entwicklungscommit `64448ca` wurde derselbe Downloadprüfworkflow erneut für den veröffentlichten Tag v0.5.0 gestartet und bestand. Er prüft die veröffentlichten 0.5.0-Dateien, nicht die noch zu bauenden 0.5.1-Pakete. [Actions-Lauf auf dem neuen Commit](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47512567991)
+Am Entwicklungscommit `64448ca` wurde derselbe Downloadprüfworkflow erneut für den veröffentlichten Tag v0.5.0 gestartet und bestand. Er prüft die veröffentlichten 0.5.0-Dateien, nicht die 0.5.1-Pakete. [Actions-Lauf auf dem neuen Commit](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47512567991)
 
 Der Windows-Buildjob steht in der Warteschlange. Er braucht einen registrierten Windows-Runner mit dem Label `unreal-5.8`. Zum Prüftermin hatte dieses Repository keinen selbstgehosteten Runner. [Unreal-Windows-Buildjob](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47498338436)
 

@@ -1,0 +1,31 @@
+name: Python-Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Python-Tests unter Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: Quellcode auschecken
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Python einrichten
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Asset-, Release- und LAN-Werkzeuge prüfen
+        run: python -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_lan_tools
