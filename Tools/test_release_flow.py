@@ -355,7 +355,7 @@ class ReleaseBuildCommandTests(unittest.TestCase):
             stage = folder / "preview"
             with patch.object(stage_ue59_preview, "PROJECT", project):
                 staged_project = stage_ue59_preview.stage_preview(stage, "avboit")
-            self.assertEqual(staged_project.parent, stage)
+            self.assertEqual(staged_project.parent, stage.resolve())
             self.assertEqual((stage / helper.relative_to(source)).read_bytes(), helper.read_bytes())
 
     def test_preview_reads_the_runtime_cvar_not_the_startup_config(self):

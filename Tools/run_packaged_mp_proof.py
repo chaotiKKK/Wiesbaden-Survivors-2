@@ -879,10 +879,6 @@ limits:
         return merge_side_reports(args)
 
     if args.role:
-        exe = resolve_executable(args)
-        if not exe.is_file():
-            print("FAIL: packaged executable missing: %s" % exe, file=sys.stderr)
-            return 1
         if args.role == "client":
             peer_ip = (args.peer or "").strip()
             if not peer_ip:
@@ -895,6 +891,12 @@ limits:
                       "Pass the host's LAN IPv4 (from `ipconfig` on the host) as --peer." % peer_ip,
                       file=sys.stderr)
                 return 1
+
+        exe = resolve_executable(args)
+        if not exe.is_file():
+            print("FAIL: packaged executable missing: %s" % exe, file=sys.stderr)
+            return 1
+        if args.role == "client":
             # A joining client never binds the port, and on a shared machine the
             # host role may already own it: no local port/process gate here.
             return run_role_client(args, peer_ip)

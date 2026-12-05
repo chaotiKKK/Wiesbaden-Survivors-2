@@ -419,18 +419,20 @@ FIREWALL_CHECK_FAILED
                          [None, "192.168.0.10"])
 
     def test_peer_mode_requires_peer(self):
-        completed = subprocess.run(
-            [sys.executable, str(ROOT / "Tools" / "run_packaged_mp_proof.py"),
-             "--role", "client"],
-            capture_output=True, text=True, timeout=30)
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / "Tools" / "run_packaged_mp_proof.py"),
+                 "--exe", str(Path(tmp) / "missing.exe"), "--role", "client"],
+                capture_output=True, text=True, timeout=30)
         self.assertEqual(completed.returncode, 1)
         self.assertIn("--peer", completed.stderr)
 
     def test_peer_mode_rejects_loopback(self):
-        completed = subprocess.run(
-            [sys.executable, str(ROOT / "Tools" / "run_packaged_mp_proof.py"),
-             "--role", "client", "--peer", "127.0.0.1"],
-            capture_output=True, text=True, timeout=30)
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / "Tools" / "run_packaged_mp_proof.py"),
+                 "--exe", str(Path(tmp) / "missing.exe"), "--role", "client", "--peer", "127.0.0.1"],
+                capture_output=True, text=True, timeout=30)
         self.assertEqual(completed.returncode, 1)
         self.assertIn("loopback", completed.stderr.lower())
 
