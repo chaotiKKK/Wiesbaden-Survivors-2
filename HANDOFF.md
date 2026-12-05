@@ -81,10 +81,10 @@ Im WASAPI-Mitschnitt des Windows-Development-Builds wurden alle drei Aufnahmen w
 
 ## Unreal Engine 5.9 Preview
 
-- Der Quellstand der Geburtstagsedition liegt als isoliertes Paar unter `F:/WS2-UE59-Vergleich/AVBOIT` und `F:/WS2-UE59-Vergleich/Standard`. Die neue Installation nach `F:/Epic-Unreal/UE_5.9` verwendet das lokale Epic-Manifest für Build 60738873 und die offiziellen CDN-Dateien für Windows x64 und Android ARM64. Der Download und die Laufzeitabnahme waren beim Paketbau mit 5.8.3 noch offen. [Epic-Installationsdokumentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine)
-- Die beiden Projektkopien unter `work/ws2_ue59_20261205/AVBOIT` und `work/ws2_ue59_20261205/Standard` im Codex-Arbeitsordner sind auf 5.9 eingestellt. Der Dateivergleich prüfte je 611 Dateien einschließlich der Windows-LAN-Hilfsskripte. Der einzige Unterschied zwischen den Kopien ist `r.OIT.Method` in `Config/Windows/WindowsEngine.ini`. Beide Profile verwenden DirectX 12 mit SM6 und enthalten die Quellen für den nativen Android-Ladebildschirm sowie die aktualisierte Bodentextur am Warmen Damm. [Epic-Ankündigung zu Preview 2](https://forums.unrealengine.com/t/preview-2-unreal-engine-5-9-preview/2852840)
+- Der Quellstand der Geburtstagsedition liegt als isoliertes Paar unter `F:/WS2-UE59-Vergleich/AVBOIT` und `F:/WS2-UE59-Vergleich/Standard`. Der Dateivergleich prüfte je 881 Dateien, bevor die Editor- und Laufzeitprüfung begann. Die Installation unter `F:/Epic-Unreal/UE_5.9` enthält die Epic-Komponenten für Windows x64 und Android ARM64 aus Build 60738873. Alle 253.706 Installationsdateien wurden mit dem lokalen Epic-Manifest abgeglichen. Der Android-Werkzeugcheck bestand mit NDK r27c, Android SDK 36 und JDK 21. [Epic-Installationsdokumentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine)
+- Beide Profile verwenden DirectX 12 mit SM6. Der einzige Konfigurationsunterschied ist `r.OIT.Method` in `Config/Windows/WindowsEngine.ini`. Die älteren Projektkopien unter `work/ws2_ue59_20261205/` dokumentieren den früheren Vergleichsstand. [Epic-Ankündigung zu Preview 2](https://forums.unrealengine.com/t/preview-2-unreal-engine-5-9-preview/2852840)
 - AVBOIT zielt auf überlappende halbtransparente Bodenzonen, Staub und Abschusspartikel. Betroffen sind unter anderem die Materialien aus `Tools/import_arena_zone_overlays.py`, `Tools/import_enemy_defeat_fx.py` und `Tools/build_boss_collapse_dust.py`. Android behält die mobile Transparenzsortierung. [Epic-Dokumentation zu AVBOIT](https://dev.epicgames.com/documentation/unreal-engine/adaptive-voxelbased-order-independent-transparency-in-unreal-engine)
-- Der Epic Launcher führt `5.9.0-60738873` als unvollständig. Die frühere Launcher-Auswahl umfasste 126.086.454.155 Byte. Die Prüfung des lokalen Epic-Manifests hat die kleinere Auswahl für Windows x64 und Android ARM64 bestätigt. Editor, Engine-Metadaten und Build-Skripte fehlen im Installationsordner. Die 5.9-Kopien sind noch ohne Editor-Build, Shader-Cook und Laufzeittests.
+- Die frühere Launcher-Installation auf C: war unvollständig und hätte in der gewählten Konfiguration 126.086.454.155 Byte benötigt. Für die schlankere Installation auf F: sind die Windows-x64- und Android-ARM64-Komponenten aus dem Epic-Manifest gewählt.
 - Windows- und Android-Buildskripte prüfen bei numerischer `EngineAssociation` die tatsächliche Haupt- und Nebenversion in `Engine/Build/Build.version`. Eine unvollständige Installation und ein explizit angegebener 5.8-Pfad wurden aus der 5.9-Kopie jeweils abgewiesen. Beleg für die Dateiprüfung `Build/enemy-motion-20261205/ue59-staging-verification.json`.
 
 ### Geprüfter Platzbedarf
@@ -109,24 +109,28 @@ Für jeden Szenenlauf verknüpft der Auswerter die Ereignisse aus Unreal Insight
 Für den lokalen Lauf nach vollständiger 5.9-Installation aus dem Quellprojekt zuerst die AVBOIT-Kopie wie oben erzeugen. Das Skript wechselt `r.OIT.Method` für die beiden Starts über `-dpcvars` und protokolliert den effektiven Wert.
 
 ```powershell
-python -B ../WS2-UE59-AVBOIT/Tools/release_build.py --version UE59Preview --step editor
-python -B Tools/run_ue59_comparison.py --project ../WS2-UE59-AVBOIT/WiesbadenSurvivors2.uproject --out Build/ue59-preview
+python -B "F:/WS2-UE59-Vergleich/AVBOIT/Tools/release_build.py" --version UE59Preview --step editor --ue-root "F:/Epic-Unreal/UE_5.9"
+python -B Tools/run_ue59_comparison.py --project "F:/WS2-UE59-Vergleich/AVBOIT/WiesbadenSurvivors2.uproject" --out "F:/WS2-UE59-Vergleich/Abnahme-Neu" --ue-root "F:/Epic-Unreal/UE_5.9"
 ```
 
 Der Workflow braucht einen registrierten Windows-x64-Runner mit den Labels `unreal-5.9` und `gpu`, Zugriff auf eine D3D12-SM6-GPU und Unreal Insights. Bei abweichendem Installationspfad setzt die Repository-Variable `UE59_ROOT` den Enginepfad. GitHub zeigt den manuellen Start an, sobald die Workflowdatei im Standardbranch liegt. Die bisherige Windows-Veröffentlichung bleibt ein eigener Job. [Manueller Start in GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
-Die lokale Referenz unter 5.8.3/D3D12 SM6 lieferte 15 bestandene Unreal-Tests, Bullseye bei 304 Gegnern und beide Bossaufnahmen. Die erneute Auswertung der Originaltraces zählte 1.739 Standard-Transluzenzereignisse am Warmen Damm und 3.974 in der Innenstadt auf `GPU0-Graphics0`. Beide Referenztraces bestehen das Standardkriterium und scheitern am AVBOIT-Kriterium. Belege `Build/ue59-runner-20261205/local-verification.json` und `Build/ue59-gpu-pass-20261205/reference-verification.json`. Der tatsächliche 5.9-Rendervergleich, Windows- und Android-Cooks sowie die LAN-Abnahme bleiben offen.
+Die lokale Referenz unter 5.8.3/D3D12 SM6 lieferte 15 bestandene Unreal-Tests, Bullseye bei 304 Gegnern und beide Bossaufnahmen. Die erneute Auswertung der Originaltraces zählte 1.739 Standard-Transluzenzereignisse am Warmen Damm und 3.974 in der Innenstadt auf `GPU0-Graphics0`. Belege `Build/ue59-runner-20261205/local-verification.json` und `Build/ue59-gpu-pass-20261205/reference-verification.json`.
+
+Der Vergleich unter 5.9 Preview 2 bestand auf der NVIDIA GeForce RTX 5070 Laptop GPU. Der Development-Editor kompilierte nach der Typkorrektur im Projektil-Trace und die 15 Unreal-Tests bestanden. Beide Renderprofile zeichneten den Bullseye, den Zerfall des Kurhauses und den Zerfall des Marktturms auf. Auf `GPU0-Graphics0` lagen 4.656 AVBOIT-Ereignisse am Warmen Damm und 9.082 in der Innenstadt vor. Der Median lag auf dieser Warteschlange in beiden Szenen bei 0,023 ms. Auf `GPU0-Compute0` lagen die AVBOIT-Mediane bei 0,713 ms und 0,608 ms. Auf der Grafik-Warteschlange lag der Median der gesamten Transluzenz am Warmen Damm bei 0,084 ms mit AVBOIT und 0,030 ms im Standardprofil. In der Innenstadt waren es 0,092 ms und 0,030 ms. Bilder, Timer und Einstellungen stehen unter `F:/WS2-UE59-Vergleich/Abnahme`.
 
 ### Windows- und Android-Testpakete
 
 Im manuellen 5.9-Workflow baut die Option `build_test_packages` nach dem Grafikvergleich ein Windows-x64-ZIP und ein signiertes Android-ARM64-APK aus derselben Vorschaukopie. Der zusätzliche Lauf benötigt die 5.9-Android-Komponente, das Android-SDK und -NDK in den von Unreal erwarteten Versionen sowie JDK 21. Das Actions-Artefakt enthält beide Pakete, die Prüfsummen, den Stand der Baueingaben und den Prüfbericht.
 
 ```powershell
-python -B ../WS2-UE59-AVBOIT/Tools/package_lan_pair.py --check --out Build/ue59-lan-pair
-python -B ../WS2-UE59-AVBOIT/Tools/package_lan_pair.py --out Build/ue59-lan-pair
+python -B "F:/WS2-UE59-Vergleich/AVBOIT/Tools/package_lan_pair.py" --check --out "F:/WS2-UE59-Vergleich/Paket-Preflight" --ue-root "F:/Epic-Unreal/UE_5.9"
+python -B "F:/WS2-UE59-Vergleich/AVBOIT/Tools/package_lan_pair.py" --out "F:/WS2-UE59-Vergleich/Pakete" --ue-root "F:/Epic-Unreal/UE_5.9"
 ```
 
-Der Paketprüfer verifiziert die Laufzeitdateien im ZIP, beide Versionsangaben, die APK-Signatur, ARM64 und die Android-LAN-Berechtigungen. Er extrahiert die Spieldaten aus den gekochten Paketen und vergleicht sie bytegenau mit `Content/Data`. Der Modus `--verify-windows-zip` mit `--verify-android-apk` prüfte das vorhandene Paar 0.3.4 unter 5.8.3 erfolgreich mit 24 Windows-Laufzeitdateien und 14 gemeinsamen Spieldateien. Der Bericht liegt im Codex-Arbeitsordner unter `work/ws2_ue59_pair_20261205/verify-034/paired-package-verification.json`. Der lokale 5.9-Paketvorlauf endet an der unvollständigen Engine-Installation. Workflowstart und Geräteabnahme stehen aus.
+Der Paketprüfer verifiziert die Laufzeitdateien im ZIP, beide Versionsangaben, die APK-Signatur, ARM64 und die Android-LAN-Berechtigungen. Er extrahiert die Spieldaten aus den gekochten Paketen und vergleicht sie bytegenau mit `Content/Data`. Der Modus `--verify-windows-zip` mit `--verify-android-apk` prüfte das vorhandene Paar 0.3.4 unter 5.8.3 erfolgreich mit 24 Windows-Laufzeitdateien und 14 gemeinsamen Spieldateien. Der Bericht liegt im Codex-Arbeitsordner unter `work/ws2_ue59_pair_20261205/verify-034/paired-package-verification.json`. Der lokale 5.9-Paketvorlauf hat die Build-Werkzeuge erfolgreich geprüft.
+
+Das 5.9-Testpaar unter `F:/WS2-UE59-Vergleich/Windows-Android-Pakete` besteht aus dem Windows-x64-ZIP und einer signierten ARM64-APK. Der Paketprüfer bestätigte 24 Windows-Laufzeitdateien und 19 gemeinsame Spieldateien. Der Windows-Shipping-Build zeigte zwölf Bullseye-Treffer bei 302 Gegnern und endete regulär. Der Beleg liegt unter `F:/WS2-UE59-Vergleich/Shipping-Pruefbelege/darts`. Für die Android-Geräteprüfung der Vorschau und den Zwei-PC-Test fehlen die Geräte.
 
 ## Entwicklungsvorschau 0.3.3 unter Unreal Engine 5.8.3
 
