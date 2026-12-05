@@ -1,0 +1,34 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Interfaces/IPv4/IPv4Endpoint.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "WS2LanReconnectClientSubsystem.generated.h"
+
+class UNetConnection;
+
+// Holds only the local player's most recent LAN ticket. Never a saved or reflected field.
+UCLASS()
+class UWS2LanReconnectClientSubsystem final : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	FString GetAddress() const;
+	bool BeginAttempt(const FString& Address);
+	const FString* GetClaimToken(UNetConnection* Connection, const FGuid& RunId) const;
+	void Remember(UNetConnection* Connection, const FGuid& RunId, const FString& Token);
+	bool CompleteAttempt(bool bRestored);
+	void Clear();
+
+private:
+	struct FTicket
+	{
+		FIPv4Endpoint Endpoint;
+		FGuid RunId;
+		FString Token;
+	};
+
+	TOptional<FTicket> Ticket;
+	bool bAttemptPending = false;
+};

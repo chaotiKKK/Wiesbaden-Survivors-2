@@ -67,6 +67,11 @@ private:
 		int32 Side = INDEX_NONE;
 		uint32 Serial = 0;
 		float Radius = 0.f;
+		double ApproachLimit = 0.0;
+		double PlannedDistance = 0.0;
+		double PlannedShortfall = 0.0;
+		double PlannedRemaining = 0.0;
+		bool bPlannedOpen = false;
 	};
 
 	void BuildSpawnQueue();
@@ -77,8 +82,9 @@ private:
 		FBossEntry& OutEntry) const;
 	bool CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Crowd, const FSpawnEntry& Entry,
 		float ExtraClearance, float& OutNearest, int32& OutStanding) const;
-	bool TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count);
+	bool TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count, float SecondsAfterWarning);
 	void TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float Elapsed);
+	void TraceDroppedSpawn(const FSpawnEntry& Entry, const TCHAR* Reason) const;
 	void ClearSpawnBeat(const TCHAR* DropReason = nullptr);
 	bool StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd);
 	void TraceCadenceEnd(int32 Alive, const TCHAR* Reason) const;
@@ -101,6 +107,7 @@ private:
 	int32 WaveQueueSize = 0;
 	bool bUseCadence = false;
 	bool bTraceCadence = false;
+	bool bTraceWaveApproach = false;
 	bool bCadenceFixtureStarted = false;
 	bool bActive = false;
 	bool bSliceComplete = false;

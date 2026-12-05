@@ -12,6 +12,11 @@ public class WS2Gameplay : ModuleRules
 			"WS2Core", "WS2UI"
 		});
 		PrivateDependencyModuleNames.AddRange(new string[] { "AudioExtensions", "AnimGraphRuntime" });
+		if (Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Android)
+		{
+			PrivateDependencyModuleNames.Add("OpenSSL");
+			PrivateDefinitions.Add("WS2_WITH_RECONNECT_CSPRNG=1");
+		}
 
 		if (Target.Platform == UnrealTargetPlatform.Android)
 		{

@@ -167,7 +167,7 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 		const FWS2NetEnemy& Enemy = NetEnemies.Rows[Index];
 		const FPose Pose = Interpolate(EnemyBlendOrigins[Index], ClientEnemyPose(Enemy), Alpha);
 		RenderEnemy(FVector2D(Pose.Position), Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
-			Enemy.Flash, Pose.Heading, Enemy.HealPose, Enemy.RangedPose, Index, Camera, &Enemy);
+			Enemy.Flash, Enemy.HitFeedbackHeading, Pose.Heading, Enemy.HealPose, Enemy.RangedPose, Index, Camera, &Enemy);
 		if (bTraceFacing && !Enemy.bBoss && FacingEnemyMeshes.Contains(Enemy.DefIndex))
 		{
 			++FacingCount;

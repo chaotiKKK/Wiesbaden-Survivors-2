@@ -298,9 +298,9 @@ float WS2WeaponVisual::Lifetime(EWS2WeaponFxKind Kind)
 
 namespace
 {
-	// A burst continues feeding the jet for most of a normal firing cycle.
-	// The tail then advances with the same speed as the front.
-	constexpr float WaterPulseSeconds = 0.24f;
+	// Keep consecutive standard shots connected at the nozzle.
+	// Once feeding stops, the tail follows the front at projectile speed.
+	constexpr float WaterPulseSeconds = 0.32f;
 }
 
 float WS2WeaponVisual::Lifetime(const FWS2WeaponFx& Effect)

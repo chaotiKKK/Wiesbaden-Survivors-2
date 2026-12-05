@@ -30,6 +30,11 @@ namespace WS2WeaponVisual
 		float BodyRoll = 0.f;
 	};
 
+	inline FRotator HeldRotation(double AimYaw, const FAttackPose& Pose)
+	{
+		return FRotator(Pose.Pitch, AimYaw + Pose.Yaw, Pose.Roll);
+	}
+
 	struct FWaterJetSpan
 	{
 		double Tail;

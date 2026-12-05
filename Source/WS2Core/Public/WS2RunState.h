@@ -3,6 +3,11 @@
 #include "CoreMinimal.h"
 #include "WS2RunState.generated.h"
 
+namespace WS2
+{
+	inline constexpr int32 MerchantOfferCount = 4;
+}
+
 UENUM()
 enum class EWS2RunOutcome : uint8
 {
@@ -109,7 +114,24 @@ struct FWS2AbilityHudState
 	bool bSpentThisWave = false;
 };
 
-/** Authoritative shop card, in the order offered to every player. */
+USTRUCT()
+struct WS2CORE_API FWS2ShopWeaponSlot
+{
+	GENERATED_BODY()
+
+	static constexpr int32 Count = 6;
+
+	UPROPERTY()
+	FString Label;
+
+	UPROPERTY()
+	int32 Tier = INDEX_NONE;
+
+	UPROPERTY()
+	int32 Refund = 0;
+};
+
+/** Authoritative shop card in the order offered to its buyer. */
 USTRUCT()
 struct WS2CORE_API FWS2ShopOffer
 {
@@ -134,6 +156,9 @@ struct WS2CORE_API FWS2ShopOffer
 	int32 Tier = 0;
 
 	UPROPERTY()
+	int32 CurrentWeaponTier = INDEX_NONE;
+
+	UPROPERTY()
 	int32 Cost = 0;
 
 	UPROPERTY()
@@ -141,6 +166,12 @@ struct WS2CORE_API FWS2ShopOffer
 
 	UPROPERTY()
 	bool bAvailable = true;
+
+	UPROPERTY()
+	bool bSynergyWeapon = false;
+
+	UPROPERTY()
+	bool bReserved = false;
 
 	// Set only on the current buyer's HUD copy.
 	bool bAlreadyEquipped = false;
@@ -151,8 +182,9 @@ struct WS2CORE_API FWS2ShopOffer
 			&& Id.Equals(Other.Id, ESearchCase::CaseSensitive)
 			&& Label.Equals(Other.Label, ESearchCase::CaseSensitive)
 			&& Effect.Equals(Other.Effect, ESearchCase::CaseSensitive)
-			&& Amount == Other.Amount && Tier == Other.Tier
+			&& Amount == Other.Amount && Tier == Other.Tier && CurrentWeaponTier == Other.CurrentWeaponTier
 			&& Cost == Other.Cost && Revision == Other.Revision && bAvailable == Other.bAvailable
+			&& bSynergyWeapon == Other.bSynergyWeapon && bReserved == Other.bReserved
 			&& bAlreadyEquipped == Other.bAlreadyEquipped;
 	}
 };
@@ -176,6 +208,7 @@ struct FWS2RunState
 
 	int32 Kills = 0;
 	int32 Materials = 0;
+	bool bPersonalMaterials = false;
 	int32 Level = 1;
 	int32 Xp = 0;
 	int32 XpNext = 6;
@@ -208,6 +241,7 @@ struct FWS2RunState
 	bool bWaitingForShopPeers = false;
 	int32 ShopRevision = 0;
 	TArray<FWS2ShopOffer> ShopOffers;
+	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
 	FString ShopHint = TEXT("");
 	int32 GetShopRerollCost() const { return 5 + Wave * 2; }
 	FString Toast = TEXT("");

@@ -14,6 +14,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/NetConnection.h"
@@ -38,6 +39,7 @@
 #include "HAL/FileManager.h"
 #include "SocketSubsystem.h"
 #include "Styling/CoreStyle.h"
+#include "TimerManager.h"
 #include "UnrealClient.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -47,6 +49,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -61,6 +64,7 @@
 #include "WS2InterfaceStyle.h"
 #include "WS2LanLobbyRules.h"
 #include "WS2LanLobbyNetProof.h"
+#include "WS2LanReconnectClientSubsystem.h"
 #include "WS2ShopIndependentNetProof.h"
 #include "WS2Settings.h"
 #include "WS2PlayerPawn.h"
@@ -80,6 +84,25 @@ namespace
 {
 	bool GStudioIntroShown = false;
 	FString GPendingManualLanTarget;
+
+	FText CombatKeyLabel(const FKey& Key)
+	{
+		static const TPair<FKey, const TCHAR*> Labels[] = {
+			{ EKeys::LeftShift, TEXT("Umschalt L") }, { EKeys::SpaceBar, TEXT("Leertaste") },
+			{ EKeys::Gamepad_FaceButton_Top, TEXT("Pad oben") }, { EKeys::Gamepad_FaceButton_Left, TEXT("Pad links") },
+			{ EKeys::Gamepad_LeftShoulder, TEXT("Schulter L") }, { EKeys::Gamepad_RightShoulder, TEXT("Schulter R") },
+			{ EKeys::Gamepad_LeftTrigger, TEXT("Trigger L") }, { EKeys::Gamepad_RightTrigger, TEXT("Trigger R") },
+			{ EKeys::Gamepad_LeftThumbstick, TEXT("Stick L") }, { EKeys::Gamepad_RightThumbstick, TEXT("Stick R") }
+		};
+		for (const TPair<FKey, const TCHAR*>& Label : Labels)
+		{
+			if (Key == Label.Key)
+			{
+				return FText::FromString(Label.Value);
+			}
+		}
+		return Key.GetDisplayName(false);
+	}
 
 	const WS2::FHeroDef* FindStandalonePreviewHero(ENetMode NetMode)
 	{
@@ -1108,9 +1131,9 @@ namespace
 		const FLinearColor Muted = WS2InterfaceStyle::Muted;
 		const FLinearColor Value(0.94f, 0.97f, 1.f, 1.f);
 		const bool bTouch = UseMobileTouchLayout();
-		const FMargin ButtonPadding = bTouch ? FMargin(22.f, 26.f) : FMargin(4.f, 2.f);
-		const float HelperSize = bTouch ? 23.f : 13.f;
-		const float ButtonSize = bTouch ? 31.f : 15.f;
+		const FMargin ButtonPadding = bTouch ? FMargin(22.f, 26.f) : FMargin(13.f, 9.f);
+		const float HelperSize = bTouch ? 23.f : 16.f;
+		const float ButtonSize = bTouch ? 31.f : 18.f;
 		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
@@ -1153,70 +1176,95 @@ namespace
 				];
 		};
 
+		auto HeroButton = [Lobby, ButtonPadding, ButtonSize](const TCHAR* Label, const TCHAR* Tooltip, int32 Direction)
+		{
+			return SNew(SButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.ContentPadding(ButtonPadding)
+				.HAlign(HAlign_Center)
+				.ToolTipText(FText::FromString(Tooltip))
+				.OnClicked_Lambda([Lobby, Direction]()
+				{
+					const int32 Count = Lobby->HeroIds.Num();
+					if (Count > 0)
+					{
+						Lobby->HeroIndex = (Lobby->HeroIndex + Count + Direction) % Count;
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(Label))
+					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+				];
+		};
+
+		const TSharedRef<SWidget> Preview =
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.10f, 0.30f, 0.37f, 1.f))
+			.Padding(2.f)
+			[
+				SNew(SWS2HeroPreview)
+				.World(World)
+				.TouchLayout(bTouch)
+				.HeroId_Lambda([Lobby]() -> FString
+				{
+					return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : FString();
+				})
+			];
+
 		const TSharedRef<SWidget> Form =
 			SNew(SBox)
-			.WidthOverride(bTouch ? 1180.f : 740.f)
+			.WidthOverride(bTouch ? 830.f : 620.f)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
-					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 48.f : 32.f); })
+					.Text(FText::FromString(TEXT("SPIELFIGUR")))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Accent)
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 8.f)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
-					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
-					.ColorAndOpacity(Muted)
+					.Text_Lambda([Lobby]()
+					{
+						return Lobby->HeroNames.IsValidIndex(Lobby->HeroIndex)
+							? FText::FromString(Lobby->HeroNames[Lobby->HeroIndex]) : FText::GetEmpty();
+					})
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 39.f : 29.f); })
+					.ColorAndOpacity(Value)
+					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 22.f, 0.f)
-				[
-					SNew(SBorder)
-					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-					.BorderBackgroundColor(FLinearColor(0.10f, 0.30f, 0.37f, 1.f))
-					.Padding(2.f)
-					[
-						SNew(SWS2HeroPreview)
-						.World(World)
-						.TouchLayout(bTouch)
-						.HeroId_Lambda([Lobby]() -> FString
-						{
-							return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : FString();
-						})
-					]
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
+					[ HeroButton(TEXT("ZURÜCK"), TEXT("Vorherige Spielfigur"), -1) ]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
+					[ HeroButton(TEXT("WEITER"), TEXT("Nächste Spielfigur"), 1) ]
 				]
-				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()
-					[ CycleRow(TEXT("HELD"), Lobby->HeroNames, &Lobby->HeroIndex) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
-					[
-						SNew(STextBlock)
-						.Text_Lambda([Lobby]()
+					SNew(STextBlock)
+					.Text_Lambda([Lobby]()
+					{
+						const WS2::FDatabase& Db = WS2::FDatabase::Get();
+						const WS2::FHeroDef* Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex)
+							? Db.FindHero(Lobby->HeroIds[Lobby->HeroIndex]) : nullptr;
+						if (!Hero)
 						{
-							const WS2::FDatabase& Db = WS2::FDatabase::Get();
-							const WS2::FHeroDef* Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex)
-								? Db.FindHero(Lobby->HeroIds[Lobby->HeroIndex]) : nullptr;
-							if (!Hero)
-							{
-								return FText::GetEmpty();
-							}
-							const WS2::FWeaponDef* Weapon = Db.FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon);
-							return FText::FromString(FString::Printf(TEXT("Startwaffe %s\nFähigkeit %s"),
-								Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name));
-						})
-						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
-						.ColorAndOpacity(Muted)
-						.AutoWrapText(true)
-					]
-				]
+							return FText::GetEmpty();
+						}
+						const WS2::FWeaponDef* Weapon = Db.FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon);
+						return FText::FromString(FString::Printf(TEXT("Startwaffe %s\nFähigkeit %s"),
+							Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name));
+					})
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+					.ColorAndOpacity(Muted)
+					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 				[
@@ -1330,7 +1378,39 @@ namespace
 		[
 			SNew(SScrollBox)
 			+ SScrollBox::Slot().HAlign(HAlign_Center)
-			[ Form ]
+			[
+				SNew(SBox)
+				.WidthOverride(bTouch ? 1160.f : 1080.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 48.f : 42.f); })
+						.ColorAndOpacity(Accent)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
+						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+						.ColorAndOpacity(Muted)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SWrapBox)
+						.UseAllottedSize(true)
+						.PreferredSize(bTouch ? 1160.f : 1080.f)
+						.InnerSlotPadding(FVector2D(28.0, 20.0))
+						.HAlign(HAlign_Center)
+						+ SWrapBox::Slot().VAlign(VAlign_Top)
+						[ Preview ]
+						+ SWrapBox::Slot().VAlign(VAlign_Top).FillEmptySpace(true)
+						[ Form ]
+					]
+				]
+			]
 		];
 
 		const TSharedRef<SWidget> LobbyScreen = SNew(SOverlay)
@@ -1580,7 +1660,9 @@ void AWS2PlayerController::BeginPlay()
 	int32 AutoDiscover = 0;
 	int32 StartupProof = 0;
 	int32 StartupCoopProof = 0;
-	const bool bShowLobbyDirectly = !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bRunOutcomeProof
+	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	const bool bCanRejoin = IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && !Reconnect->GetAddress().IsEmpty();
+	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bRunOutcomeProof
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
 		|| !GPendingManualLanTarget.IsEmpty()
 		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0)
@@ -1656,6 +1738,7 @@ void AWS2PlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AWS2PlayerController::PickShopOne);
 		InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AWS2PlayerController::PickShopTwo);
 		InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AWS2PlayerController::PickShopThree);
+		InputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AWS2PlayerController::PickShopFour);
 		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AWS2PlayerController::RerollShop);
 		InputComponent->BindKey(EKeys::Zero, IE_Pressed, this, &AWS2PlayerController::SkipShop);
 		InputComponent->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AWS2PlayerController::PickShopOne);
@@ -1793,7 +1876,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	}
 	if (bShopProofRequested)
 	{
-		CaptureLevelUpShop();
+		CaptureShopProof();
 	}
 	if (bNetStatProof)
 	{
@@ -1903,7 +1986,7 @@ void AWS2PlayerController::RefreshHudState()
 	if (NetState)
 	{
 		const AWS2PlayerState* PS = GetPlayerState<AWS2PlayerState>();
-		NetState->BuildHudState(PS ? PS->Slot : 0, *HudState);
+		NetState->BuildHudState(PS ? PS->Slot : INDEX_NONE, *HudState);
 	}
 	else if (const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
@@ -1961,14 +2044,14 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.AbilityShortcut_Lambda([]
 		{
 			using EBinding = WS2Settings::EBinding;
-			return FText::Format(FText::FromString(TEXT("{0} / {1}")), WS2Settings::Key(EBinding::Ability).GetDisplayName(false),
-				WS2Settings::Key(EBinding::PadAbility).GetDisplayName(false));
+			return FText::Format(FText::FromString(TEXT("{0} / {1}")), CombatKeyLabel(WS2Settings::Key(EBinding::Ability)),
+				CombatKeyLabel(WS2Settings::Key(EBinding::PadAbility)));
 		})
 		.EvadeShortcut_Lambda([]
 		{
 			using EBinding = WS2Settings::EBinding;
-			return FText::Format(FText::FromString(TEXT("{0} / {1}")), WS2Settings::Key(EBinding::Evade).GetDisplayName(false),
-				WS2Settings::Key(EBinding::PadEvade).GetDisplayName(false));
+			return FText::Format(FText::FromString(TEXT("{0} / {1}")), CombatKeyLabel(WS2Settings::Key(EBinding::Evade)),
+				CombatKeyLabel(WS2Settings::Key(EBinding::PadEvade)));
 		})
 		.MovementShortcut_Lambda([]
 		{
@@ -1978,7 +2061,9 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 				WS2Settings::Key(EBinding::MoveDown).GetDisplayName(false), WS2Settings::Key(EBinding::MoveRight).GetDisplayName(false));
 		})
 		.OnPickShop_UObject(this, &AWS2PlayerController::PickShop)
+		.OnRecycleShopWeapon_UObject(this, &AWS2PlayerController::RecycleShopWeapon)
 		.OnRerollShop_UObject(this, &AWS2PlayerController::RerollShop)
+		.OnToggleShopReservation_UObject(this, &AWS2PlayerController::ToggleShopReservation)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
 		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
 		.OnLeaveRun_UObject(this, &AWS2PlayerController::LeaveFinishedRun)
@@ -2200,11 +2285,21 @@ void AWS2PlayerController::LeaveFinishedRun()
 
 void AWS2PlayerController::ReturnToTitle()
 {
+	BeginLocalDeparture(false);
+}
+
+void AWS2PlayerController::BeginLocalDeparture(bool bQuitGame)
+{
 	if (!IsLocalController() || bLeavingFinishedRun)
 	{
 		return;
 	}
 	bLeavingFinishedRun = true;
+	bQuitOnDeparture = bQuitGame;
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
+	}
 	if (PauseWidget.IsValid())
 	{
 		HidePause();
@@ -2216,7 +2311,77 @@ void AWS2PlayerController::ReturnToTitle()
 	}
 	GLastNetClientAt = 0.0;
 	GReconnectDeadline = 0.0;
-	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Arena")), true);
+	if (GetNetMode() == NM_Client && HasLiveServerLink())
+	{
+		bLanDeparturePending = true;
+		GetWorldTimerManager().SetTimer(LanDepartureTimer, this, &AWS2PlayerController::FinishLocalDeparture, 0.75f, false);
+		ServerAbandonReconnect();
+		return;
+	}
+	FinishLocalDeparture();
+}
+
+void AWS2PlayerController::FinishLocalDeparture()
+{
+	bLanDeparturePending = false;
+	GetWorldTimerManager().ClearTimer(LanDepartureTimer);
+	if (bQuitOnDeparture)
+	{
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	}
+	else
+	{
+		UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Arena")), true);
+	}
+}
+
+UWS2LanReconnectClientSubsystem* AWS2PlayerController::GetLanReconnectClient() const
+{
+	UWorld* World = GetWorld();
+	UGameInstance* Instance = World ? World->GetGameInstance() : nullptr;
+	return Instance ? Instance->GetSubsystem<UWS2LanReconnectClientSubsystem>() : nullptr;
+}
+
+void AWS2PlayerController::ClientAcknowledgeReconnectAbandon_Implementation()
+{
+	if (bLanDeparturePending)
+	{
+		FinishLocalDeparture();
+	}
+}
+
+void AWS2PlayerController::ClientReceiveReconnectCredential_Implementation(FGuid RunId, const FString& Token)
+{
+	if (GetNetMode() == NM_Client && IsLocalController() && !bNetVerify && !bLeavingFinishedRun)
+	{
+		if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+		{
+			Reconnect->Remember(GetNetConnection(), RunId, Token);
+		}
+	}
+}
+
+void AWS2PlayerController::ClientRequestReconnectClaim_Implementation(FGuid RunId)
+{
+	if (GetNetMode() != NM_Client || !IsLocalController() || bLeavingFinishedRun)
+	{
+		return;
+	}
+	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	const FString* Token = Reconnect ? Reconnect->GetClaimToken(GetNetConnection(), RunId) : nullptr;
+	ServerClaimReconnect(Token ? RunId : FGuid(), Token ? *Token : FString());
+}
+
+void AWS2PlayerController::ClientReconnectClaimResult_Implementation(bool bRestored)
+{
+	if (GetNetMode() == NM_Client && IsLocalController() && !bLeavingFinishedRun)
+	{
+		UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+		if (Reconnect && Reconnect->CompleteAttempt(bRestored))
+		{
+			TraceNet(bRestored ? TEXT("LAN SESSION RESUME result=restored") : TEXT("LAN SESSION RESUME result=fresh"));
+		}
+	}
 }
 
 void AWS2PlayerController::EscapeOrPause()
@@ -2252,9 +2417,10 @@ bool AWS2PlayerController::RefreshHiddenCaptureHud()
 	return HudWidget.IsValid();
 }
 
-void AWS2PlayerController::CaptureLevelUpShop()
+void AWS2PlayerController::CaptureShopProof()
 {
-	if (!HudWidget.IsValid() || !HudState.IsValid() || !HudState->bShopOpen || !HudState->bLevelUp ||
+	static const bool bCaptureMerchant = FParse::Param(FCommandLine::Get(), TEXT("ws2shopmerchantproof"));
+	if (!HudWidget.IsValid() || !HudState.IsValid() || !HudState->bShopOpen || HudState->bLevelUp == bCaptureMerchant ||
 		HudState->ShopOffers.IsEmpty())
 	{
 		return;
@@ -2601,7 +2767,6 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 		};
 
-		bool bAnyCenterVisible = false;
 		const FWS2WaveSpawnWarning* EdgeWarning = nullptr;
 		FVector2D EdgeOrigin;
 		const FVector2D ViewCenter = PixelView.GetCenter();
@@ -2625,11 +2790,11 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 				}
 			}
 			FVector2D Screen;
-			if (!bDrawIngress || !FSceneView::ProjectWorldToScreen(Warning.Origin, ViewRect, ViewProjection, Screen))
+			if (!bDrawIngress || !FSceneView::ProjectWorldToScreen(Warning.Origin, ViewRect, ViewProjection, Screen)
+				|| BossWarningScreen::ContainsPoint(PixelView, Screen))
 			{
 				continue;
 			}
-			bAnyCenterVisible |= BossWarningScreen::ContainsPoint(PixelView, Screen);
 			const double DistanceSq = (Screen - ViewCenter).SizeSquared();
 			if (DistanceSq < EdgeDistanceSq)
 			{
@@ -2639,9 +2804,9 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 		}
 
-		// A beat outside the camera gets one directional tell. Individual glyphs mark the exact spawn points in view.
+		// Mark the nearest offscreen approach even if another member of the beat is visible.
 		BossWarningScreen::FIngressChevron Arrow;
-		if (!bAnyCenterVisible && EdgeWarning &&
+		if (EdgeWarning &&
 			BossWarningScreen::PlaceIngressChevron(EdgeOrigin, ViewCenter, PixelView, ViewCenter, Unit, Arrow))
 		{
 			FWS2AbilityScreenPath Path;
@@ -3160,6 +3325,8 @@ void AWS2PlayerController::ShowMenu()
 	const FString& DirectJoin = DirectLanJoinAddress();
 	const FString FailedJoin = MoveTemp(GPendingManualLanTarget);
 	GPendingManualLanTarget.Reset();
+	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	const FString ResumeAddress = Reconnect ? Reconnect->GetAddress() : FString();
 	if (!FailedJoin.IsEmpty())
 	{
 		Lobby->Address = FailedJoin;
@@ -3167,6 +3334,10 @@ void AWS2PlayerController::ShowMenu()
 	else if (!DirectJoin.IsEmpty())
 	{
 		Lobby->Address = DirectJoin;
+	}
+	else if (!ResumeAddress.IsEmpty())
+	{
+		Lobby->Address = ResumeAddress;
 	}
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
@@ -3214,6 +3385,10 @@ void AWS2PlayerController::ShowMenu()
 	if (!FailedJoin.IsEmpty())
 	{
 		Lobby->Message = TEXT("LAN-Verbindung fehlgeschlagen. Prüfe die IP des Gastgebers oder starte LAN SUCHEN.\n\n") + Lobby->Message;
+	}
+	else if (!ResumeAddress.IsEmpty())
+	{
+		Lobby->Message = TEXT("Verbindung verloren. Wähle VERBINDEN, um zur laufenden Partie zurückzukehren, solange dein Platz reserviert ist.\n\n") + Lobby->Message;
 	}
 	UE_LOG(LogWS2Net, Display, TEXT("LAN lobby address: %s:7777"), *LocalLanAddress());
 
@@ -3422,6 +3597,10 @@ void AWS2PlayerController::ShowTitleMenu()
 {
 	WS2Settings::Save();
 	StopLanDiscovery();
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
+	}
 	GCurrentLobby.Reset();
 	const UWS2SoloCheckpoint* Save = GetNetMode() == NM_Standalone ? AWS2GameMode::LoadValidSoloCheckpoint() : nullptr;
 	WS2TitleMenu::FTitleActions Actions;
@@ -3690,7 +3869,7 @@ void AWS2PlayerController::ShowPause()
 	Actions.OnExit = FSimpleDelegate::CreateWeakLambda(this, [this]
 	{
 		TraceNet(TEXT("RUN MENU quit"));
-		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+		BeginLocalDeparture(true);
 	});
 
 	const WS2TitleMenu::FScreen Menu = WS2TitleMenu::MakeRunMenu(Actions);
@@ -3815,7 +3994,17 @@ void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
 		// silently continuing in a solo world the vanished host left behind.
 		if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
 		{
-			Lobby->Message = TEXT("Verbindung zum Gastgeber verloren. LAN SUCHEN oder über die IP erneut VERBINDEN.");
+			const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+			const FString ResumeAddress = Reconnect ? Reconnect->GetAddress() : FString();
+			if (!ResumeAddress.IsEmpty())
+			{
+				Lobby->Address = ResumeAddress;
+				Lobby->Message = TEXT("Verbindung verloren. Über VERBINDEN kannst du deinen Platz in der laufenden Partie zurückholen.");
+			}
+			else
+			{
+				Lobby->Message = TEXT("Verbindung zum Gastgeber verloren. LAN SUCHEN oder über die IP erneut VERBINDEN.");
+			}
 		}
 		return;
 	}
@@ -3919,6 +4108,32 @@ void AWS2PlayerController::UpdateHostLoss()
 	}
 	if (GLastNetClientAt <= 0.0)
 	{
+#if !UE_BUILD_SHIPPING
+		// The loopback runner drops only the guest relay until this same client returns to its lobby.
+		static bool bReconnectProofTriggered = false;
+		if (!bReconnectProofTriggered && IsLocalController() && bMenuVisible && !bNetVerify
+			&& WS2LanLobbyNetProof::IsRequested() && FParse::Param(FCommandLine::Get(), TEXT("ws2reconnectproof")))
+		{
+			int32 Port = 0;
+			FString UserDir;
+			const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+			const FString SavedDir = FPaths::ProjectSavedDir();
+			if (Reconnect && FParse::Value(FCommandLine::Get(), TEXT("Port="), Port)
+				&& Port >= 1024 && Port <= 65535 && Port != 7777 && Port != 7779
+				&& FParse::Value(FCommandLine::Get(), TEXT("UserDir="), UserDir) && !UserDir.IsEmpty()
+				&& FPaths::IsSamePath(UserDir, FPaths::ProjectUserDir()) && FPaths::IsUnderDirectory(SavedDir, UserDir)
+				&& IFileManager::Get().FileExists(*FPaths::Combine(SavedDir, TEXT("WS2ReconnectProof.rejoin"))))
+			{
+				const FString Address = FString::Printf(TEXT("127.0.0.1:%d"), Port);
+				if (Reconnect->GetAddress() == Address)
+				{
+					bReconnectProofTriggered = true;
+					TraceNet(FString::Printf(TEXT("RECONNECTPROOF CLIENT_TRIGGER endpoint=%s"), *Address));
+					JoinLan(Address, FString());
+				}
+			}
+		}
+#endif
 		return;
 	}
 	// Let the engine finish travelling back to the default map first. A failed
@@ -4307,6 +4522,10 @@ void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& Arena
 		return;
 	}
 
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
+	}
 	// Reload the arena with the lobby's choice. This also keeps solo and LAN
 	// hosting on the same initialization path, so hero and arena cannot diverge.
 	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s"),
@@ -4331,6 +4550,10 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	if (!HasAuthority())
 	{
 		return;
+	}
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
 	}
 	if (MenuWidget.IsValid() && GEngine && GEngine->GameViewport)
 	{
@@ -4409,6 +4632,11 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 	if (!Hero)
 	{
 		Hero = Db.FindHero(HeroId);
+	}
+	UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	if (!bNetVerify && IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && Reconnect->BeginAttempt(Target))
+	{
+		Target += TEXT("?ws2reconnect=1");
 	}
 	if (Hero)
 	{
@@ -4505,7 +4733,8 @@ void AWS2PlayerController::ServerStartRun_Implementation()
 
 void AWS2PlayerController::PickShop(int32 Index)
 {
-	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome() || !HudState->ShopOffers.IsValidIndex(Index))
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome() || !HudState->ShopOffers.IsValidIndex(Index)
+		|| (HudWidget.IsValid() && HudWidget->IsShopInventoryOpen()))
 	{
 		return;
 	}
@@ -4533,7 +4762,8 @@ void AWS2PlayerController::ServerPickShop_Implementation(int32 Index, int32 Expe
 
 void AWS2PlayerController::RerollShop()
 {
-	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome())
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome()
+		|| (HudWidget.IsValid() && HudWidget->IsShopInventoryOpen()))
 	{
 		return;
 	}
@@ -4543,6 +4773,41 @@ void AWS2PlayerController::RerollShop()
 		return;
 	}
 	ServerRerollShop(HudState->ShopRevision);
+}
+
+void AWS2PlayerController::ToggleShopReservation(int32 Index)
+{
+	if (!IsLocalController() || PauseWidget.IsValid() || HasRunOutcome() || !HudState.IsValid()
+		|| !HudState->bShopOpen || HudState->bLevelUp || !HudState->bCanSkipShop
+		|| !HudState->ShopOffers.IsValidIndex(Index)) return;
+	const int32 Revision = HudState->ShopOffers[Index].Revision;
+	if (HasAuthority()) ServerToggleShopReservation_Implementation(Index, Revision);
+	else ServerToggleShopReservation(Index, Revision);
+}
+
+void AWS2PlayerController::ServerToggleShopReservation_Implementation(int32 Index, int32 ExpectedRevision)
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->ToggleShopReservation(Index, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
+	}
+}
+
+void AWS2PlayerController::RecycleShopWeapon(int32 Slot)
+{
+	if (!IsLocalController() || PauseWidget.IsValid() || HasRunOutcome() || !HudState.IsValid()
+		|| !HudState->bShopOpen || !HudState->bCanSkipShop || !HudState->ShopWeaponSlots.IsValidIndex(Slot)
+		|| HudState->ShopWeaponSlots[Slot].Refund <= 0) return;
+	if (HasAuthority()) ServerRecycleShopWeapon_Implementation(Slot, HudState->ShopRevision);
+	else ServerRecycleShopWeapon(Slot, HudState->ShopRevision);
+}
+
+void AWS2PlayerController::ServerRecycleShopWeapon_Implementation(int32 Slot, int32 ExpectedRevision)
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->RecycleShopWeapon(Slot, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
+	}
 }
 
 void AWS2PlayerController::ServerRerollShop_Implementation(int32 ExpectedRevision)

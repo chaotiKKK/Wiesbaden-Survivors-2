@@ -58,6 +58,16 @@ namespace WS2
 		float Cooldown = 0.f;
 	};
 
+	struct FHeroSynergyDef
+	{
+		FString WeaponClass;
+		int32 RequiredCount = 0;
+		FString Description;
+		TMap<FString, float> Stats;
+
+		bool IsConfigured() const { return !WeaponClass.IsEmpty() && RequiredCount > 0 && !Stats.IsEmpty(); }
+	};
+
 	struct FHeroDef
 	{
 		FString Id;
@@ -70,6 +80,7 @@ namespace WS2
 		FString Prop;
 		TMap<FString, float> Stats;
 		FHeroAbilityDef Ability;
+		FHeroSynergyDef Synergy;
 
 		float Stat(const FString& Key) const
 		{

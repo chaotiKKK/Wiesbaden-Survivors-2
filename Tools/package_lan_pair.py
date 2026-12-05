@@ -21,7 +21,7 @@ from release_build import BUILD_VERSION, PROJECT, find_ue_root
 
 ROOT = PROJECT.parent
 GAME_SETTINGS = "/Script/EngineSettings.GeneralProjectSettings"
-ANDROID_SETTINGS = "/Script/AndroidRuntimeSettings.AndroidRuntimeSettings"
+ANDROID_SETTINGS = package_android.ANDROID_SETTINGS
 WINDOWS_PAK_FOLDER = "Windows/WiesbadenSurvivors2/Content/Paks/"
 RUNTIME_ROOT = "WiesbadenSurvivors2"
 
@@ -56,10 +56,13 @@ def run_tool(name: str, args: list[str]) -> None:
     subprocess.run([sys.executable, "-B", str(ROOT / "Tools" / name), *args], cwd=ROOT, check=True)
 
 
-def build_packages(out: Path, engine: Path, version: str, cache_root: Path) -> tuple[Path, Path]:
+def build_packages(out: Path, engine: Path, version: str, cache_root: Path, *,
+                   android_qa: bool = False) -> tuple[Path, Path]:
     before = input_snapshot(ROOT)
     android_out = out / "Android"
     android_args = ["--ue-root", str(engine), "--out", str(android_out), "--zen-cache", str(cache_root / "Android")]
+    if android_qa:
+        android_args.append("--android-qa")
     run_tool("package_android.py", ["--check", *android_args])
     run_tool("package_android.py", android_args)
 
@@ -86,7 +89,8 @@ def single_file(entries: list[str], prefix: str, suffix: str) -> str:
     return candidates[0]
 
 
-def verify_android(apk: Path, engine: Path, version: str, android_code: str) -> dict:
+def verify_android(apk: Path, engine: Path, version: str, android_code: str, *,
+                   expected_package: str = package_android.RELEASE_PACKAGE) -> dict:
     versions = json.loads((engine / "Engine/Config/Android/Android_SDK.json").read_text(encoding="utf-8-sig"))
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
                or Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk")
@@ -94,7 +98,8 @@ def verify_android(apk: Path, engine: Path, version: str, android_code: str) -> 
     java = package_android.find_java_home(None)
     if java is None or not package_android.is_jdk_21(java):
         raise RuntimeError("A JDK 21 is required to verify the Android APK signature.")
-    result = package_android.verify_apk(apk, tools / "aapt2.exe", tools / "lib/apksigner.jar", java, "arm64")
+    result = package_android.verify_apk(apk, tools / "aapt2.exe", tools / "lib/apksigner.jar", java, "arm64",
+                                        expected_package=expected_package)
     if result["version"] != version or result["version_code"] != android_code:
         raise RuntimeError(f"The Android APK reports {result['version']} ({result['version_code']}), "
                            f"expected {version} ({android_code}).")
@@ -128,7 +133,8 @@ def assert_same_data(kind: str, expected: dict[str, str], actual: dict[str, str]
         raise RuntimeError(f"{kind} game data differs from this project: {', '.join(different)}")
 
 
-def verify_pair(archive: Path, apk: Path, engine: Path, version: str, code: str, out: Path) -> dict:
+def verify_pair(archive: Path, apk: Path, engine: Path, version: str, code: str, out: Path, *,
+                expected_package: str = package_android.RELEASE_PACKAGE) -> dict:
     with zipfile.ZipFile(archive) as windows_zip:
         entries = windows.read_manifest(windows_zip, windows.RUNTIME_MANIFEST)
     launched_exe = "Windows/WiesbadenSurvivors2/Binaries/Win64/WiesbadenSurvivors2-Win64-Shipping.exe"
@@ -136,7 +142,7 @@ def verify_pair(archive: Path, apk: Path, engine: Path, version: str, code: str,
     if not required <= entries.keys():
         raise RuntimeError(f"Windows runtime is missing files: {', '.join(sorted(required - entries.keys()))}.")
     count, _, size = windows.verify_archive(archive, ROOT, sorted(entries), windows.RUNTIME_MANIFEST)
-    android = verify_android(apk, engine, version, code)
+    android = verify_android(apk, engine, version, code, expected_package=expected_package)
     expected = data_files(ROOT / "Content/Data")
     with tempfile.TemporaryDirectory(prefix="ws2-paired-data-", dir=out) as temporary:
         temp = Path(temporary)
@@ -178,12 +184,15 @@ def main() -> int:
     parser.add_argument("--ue-root", help="Engine installation for this project's EngineAssociation")
     parser.add_argument("--zen-cache-dir", type=Path, help="Parent of the platform-specific Zen cache folders")
     parser.add_argument("--check", action="store_true", help="Check project, engine and Android tooling without building")
+    parser.add_argument("--android-qa", action="store_true", help="Build or verify the isolated side-by-side Android test app")
     parser.add_argument("--verify-windows-zip", type=Path, help="Existing Windows ZIP to verify")
     parser.add_argument("--verify-android-apk", type=Path, help="Existing Android APK to verify")
     args = parser.parse_args()
     if bool(args.verify_windows_zip) != bool(args.verify_android_apk) or (args.check and args.verify_windows_zip):
         parser.error("Pass both existing packages for verification, or use --check before building.")
     try:
+        expected_package = package_android.QA_PACKAGE if args.android_qa else package_android.RELEASE_PACKAGE
+        package_android.validate_android_project(PROJECT, expected_package)
         version, code = version_contract(ROOT)
         engine = find_ue_root(args.ue_root)
         out = args.out.resolve()
@@ -191,8 +200,11 @@ def main() -> int:
         if out.exists():
             raise FileExistsError(out)
         if args.check:
-            run_tool("package_android.py", ["--check", "--ue-root", str(engine), "--out", str(out / "Android"),
-                                           "--zen-cache", str(cache_root / "Android")])
+            android_args = ["--check", "--ue-root", str(engine), "--out", str(out / "Android"),
+                            "--zen-cache", str(cache_root / "Android")]
+            if args.android_qa:
+                android_args.append("--android-qa")
+            run_tool("package_android.py", android_args)
             print(f"LAN_PAIR_PREFLIGHT_OK {version}")
             return 0
         out.mkdir(parents=True)
@@ -200,8 +212,8 @@ def main() -> int:
         if args.verify_windows_zip:
             archive, apk = args.verify_windows_zip.resolve(strict=True), args.verify_android_apk.resolve(strict=True)
         else:
-            archive, apk = build_packages(out, engine, version, cache_root)
-        receipt = verify_pair(archive, apk, engine, version, code, out)
+            archive, apk = build_packages(out, engine, version, cache_root, android_qa=args.android_qa)
+        receipt = verify_pair(archive, apk, engine, version, code, out, expected_package=expected_package)
         if not args.verify_windows_zip:
             for file, kind in ((archive, "windows"), (apk, "android")):
                 file.with_name(file.name + ".sha256").write_text(

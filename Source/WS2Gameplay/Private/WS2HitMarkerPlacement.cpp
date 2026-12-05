@@ -1,5 +1,25 @@
 #include "WS2HitMarkerPlacement.h"
 
+uint8 WS2HitMarkerPlacement::EncodeHeading(const FVector2D& Incoming)
+{
+	if (Incoming.ContainsNaN() || Incoming.IsNearlyZero())
+	{
+		return 0;
+	}
+	const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Incoming.Y, Incoming.X));
+	return static_cast<uint8>(1 + FMath::RoundToInt(FRotator::ClampAxis(Yaw) * (255.0 / 360.0)) % 255);
+}
+
+WS2HitMarkerPlacement::FNormalMarker WS2HitMarkerPlacement::NormalMarker(uint8 Heading, double Size, float Strength)
+{
+	check(Heading != 0);
+	const FVector2D Forward = FVector2D(1.0, 0.0).GetRotated((Heading - 1) * (360.0 / 255.0));
+	const FVector2D Side(-Forward.Y, Forward.X);
+	const FVector2D Tail = Forward * (-Size * 0.44);
+	const FVector2D Gap = Side * (Size * (0.26 + 0.14 * Strength));
+	return {Forward * (Size * (0.34 + 0.07 * Strength)), Tail - Gap, Tail + Gap};
+}
+
 WS2HitMarkerPlacement::FBarPlacement WS2HitMarkerPlacement::Place(const FVector& Reference,
 	const FVector& Camera, double TopZ, double Depth)
 {

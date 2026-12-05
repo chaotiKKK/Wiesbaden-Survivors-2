@@ -3,6 +3,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "WS2PackageTrace.h"
 
 namespace
@@ -10,10 +12,31 @@ namespace
 	constexpr int32 SprayPerFountain = 36;
 	constexpr int32 RingsPerFountain = 3;
 	constexpr int32 CloudCount = 3;
+	constexpr double AtmosphereStep = 1.0 / 30.0;
 
 	UMaterialInterface* AtmosphereMaterial(const TCHAR* Name)
 	{
 		return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Art/Invasion/%s.%s"), Name, Name));
+	}
+
+	FTransform RimCloudBand(const FVector2D& Extent, int32 Index, double Seconds)
+	{
+		// The camera looks towards +X. Use its far edge and both side edges,
+		// with only the soft fringe coming over the outer walking lane.
+		const bool bFarEdge = Index == 0;
+		const double AlongExtent = bFarEdge ? Extent.Y : Extent.X;
+		const double AcrossExtent = bFarEdge ? Extent.X : Extent.Y;
+		const double Length = AlongExtent * (0.46 + 0.055 * Index);
+		const double Depth = FMath::Clamp(AcrossExtent * 0.11, 104.0, 186.0);
+		const double Loop = AlongExtent + Length + 80.0;
+		constexpr double Offset[CloudCount] = {0.52, 0.27, 0.65};
+		const double Along = FMath::Fmod(Seconds * (21.0 + 5.0 * Index) + Offset[Index] * Loop, Loop) - Loop * 0.5;
+		const double Breeze = 9.0 * FMath::Sin(Seconds * 0.29 + Index * 1.41);
+		const double Edge = AcrossExtent * 0.5 + Depth * 0.5 - FMath::Min(48.0, AcrossExtent * 0.031) + Breeze;
+		const FVector Location = bFarEdge ? FVector(Edge, -Along, 86.0)
+			: FVector(Along, Index == 1 ? Edge : -Edge, 82.0 + Index * 7.0);
+		return FTransform(FRotator(0.0, bFarEdge ? 90.0 : 0.0, 0.0), Location,
+			FVector(Length * 0.01, Depth * 0.01, 1.0));
 	}
 }
 
@@ -47,7 +70,10 @@ void AWS2Arena::RegisterLivingDressing(UStaticMeshComponent& Component, const FS
 	{
 		UMaterialInstanceDynamic* Wind = UMaterialInstanceDynamic::Create(Base, &Component);
 		Wind->SetVectorParameterValue(TEXT("Color"), bPaintedTree ? FLinearColor::White : PieceTint(Piece));
-		Wind->SetScalarParameterValue(TEXT("TreeHeight"), WorldBounds.Max.Z);
+		// Let more of the selected Kurpark crowns sway while the lower trunk
+		// remains below the material's displacement ramp.
+		const float WindHeight = static_cast<float>(WorldBounds.Max.Z * (Def.Id == TEXT("kurpark") ? 0.88 : 1.0));
+		Wind->SetScalarParameterValue(TEXT("TreeHeight"), WindHeight);
 		Wind->SetScalarParameterValue(TEXT("WindPhase"), Relative.X * .009 + Relative.Y * .019);
 		for (int32 Slot = 0; Slot < Component.GetNumMaterials(); ++Slot)
 		{
@@ -94,8 +120,8 @@ void AWS2Arena::BuildAtmosphere()
 			Shadow->SetVectorParameterValue(TEXT("CloudTint"), FLinearColor(.025f, .046f, .082f));
 			Shadow->SetScalarParameterValue(TEXT("Density"), 0.20f);
 			UMaterialInstanceDynamic* Haze = UMaterialInstanceDynamic::Create(Base, this);
-			Haze->SetVectorParameterValue(TEXT("CloudTint"), FLinearColor(.19f, .26f, .38f));
-			Haze->SetScalarParameterValue(TEXT("Density"), 0.43f);
+			Haze->SetVectorParameterValue(TEXT("CloudTint"), FLinearColor(.26f, .37f, .53f));
+			Haze->SetScalarParameterValue(TEXT("Density"), 0.55f);
 			RimClouds = AddAmbientLayer(TEXT("RimClouds"), Plane, Haze, 0);
 			CloudShadows = AddAmbientLayer(TEXT("CloudShadows"), Plane, Shadow, -4);
 			if (RimClouds && CloudShadows)
@@ -115,7 +141,7 @@ void AWS2Arena::BuildAtmosphere()
 		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2Color.M_WS2Color")))
 		{
 			UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Base, this);
-			Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(.51f, .87f, .94f));
+			Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(.56f, .93f, 1.f));
 			WaterDrops = AddAmbientLayer(TEXT("FountainDrops"), Drop, Paint, 0);
 		}
 		WaterRipples = AddAmbientLayer(TEXT("FountainRipples"), Plane, AtmosphereMaterial(TEXT("M_InvasionRipple")), 0);
@@ -142,19 +168,27 @@ void AWS2Arena::AnimateAtmosphere(double Seconds)
 	{
 		return;
 	}
-	NextAtmosphereUpdate = Seconds + 1.0 / 30.0;
+	static const bool bTraceMotion = FParse::Param(FCommandLine::Get(), TEXT("ws2ambiencemotiontrace"));
+	const bool bTraceSample = bTraceMotion && Seconds < 90.0 &&
+		FMath::FloorToInt(Seconds * 2.0) != FMath::FloorToInt((NextAtmosphereUpdate - AtmosphereStep) * 2.0);
+	NextAtmosphereUpdate = Seconds + AtmosphereStep;
+	FVector FarCloud = FVector::ZeroVector;
 	if (RimClouds && CloudShadows)
 	{
+		const FVector2D Extent = GetExtent();
 		for (int32 Index = 0; Index < CloudCount; ++Index)
 		{
+			const FTransform Rim = RimCloudBand(Extent, Index, Seconds);
+			RimClouds->UpdateInstanceTransform(Index, Rim, false, Index == CloudCount - 1);
+			if (bTraceSample && Index == 0)
+			{
+				FarCloud = Rim.GetLocation();
+			}
 			const double Width = Def.W * (.34 + .07 * Index);
 			const double Drift = FMath::Fmod(Seconds * (18.0 + 5.0 * Index) + (Index + .32) * Def.W / 3.0,
 				Def.W + Width * 2.0) - Def.W * .5 - Width;
 			const FRotator Facing(0.0, -9.0 + 13.0 * Index, 0.0);
 			const FVector Scale(Width * .01, Width * .0054, 1.0);
-			const double Rim = (Index % 2 == 0 ? 1.0 : -1.0) * (Def.H * .52 + 133.0);
-			RimClouds->UpdateInstanceTransform(Index, FTransform(Facing, FVector(Drift, Rim, 158.0), Scale),
-				false, Index == CloudCount - 1);
 			CloudShadows->UpdateInstanceTransform(Index, FTransform(Facing,
 				FVector(Drift, (Index - 1) * Def.H * .24, -2.0), Scale * 1.35),
 				false, Index == CloudCount - 1);
@@ -178,8 +212,10 @@ void AWS2Arena::AnimateAtmosphere(double Seconds)
 				const FVector2D XY = FVector2D(Basin.BasinCenter) + Direction * (Reach * T);
 				const double DeltaZ = Basin.BasinCenter.Z - Basin.Nozzle + 4.0 * Rise * (1.0 - 2.0 * T);
 				const FRotator Heading = FVector(Direction * Reach, DeltaZ).Rotation();
-				const double Width = FMath::Lerp(.041, .016, T);
-				const double Length = FMath::Lerp(.14, .062, T);
+				// The same droplets overlap briefly near the outlet, then separate
+				// into a finer spray as each stream nears the basin.
+				const double Width = FMath::Lerp(.061, .026, T);
+				const double Length = FMath::Lerp(.19, .092, T);
 				SprayTransforms[Site * SprayPerFountain + Drop] =
 					FTransform(Heading, FVector(XY, Z), FVector(Length, Width, Width));
 			}
@@ -203,5 +239,13 @@ void AWS2Arena::AnimateAtmosphere(double Seconds)
 	if (WaterRipples)
 	{
 		WaterRipples->BatchUpdateInstancesTransforms(0, RippleTransforms, false, true);
+	}
+	if (bTraceSample && (RimClouds || WaterDrops))
+	{
+		const FVector Spray = SprayTransforms.IsEmpty() ? FVector::ZeroVector : SprayTransforms[0].GetLocation();
+		const double RippleWidth = RippleTransforms.IsEmpty() ? 0.0 : RippleTransforms[0].GetScale3D().X * 100.0;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("ARENA AMBIENCE MOTION arena=%s time=%.3f rimCloud=(%.1f,%.1f,%.1f) spray=(%.1f,%.1f,%.1f) rippleWidth=%.1f crowns=%d"),
+			*Def.Id, Seconds, FarCloud.X, FarCloud.Y, FarCloud.Z, Spray.X, Spray.Y, Spray.Z, RippleWidth, SwayingTrees));
 	}
 }

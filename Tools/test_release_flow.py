@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,6 +31,7 @@ ROOT = TOOLS.parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import package_android  # noqa: E402
 import package_lan_pair  # noqa: E402
 import release_build  # noqa: E402
 import run_ue59_comparison  # noqa: E402
@@ -358,6 +360,117 @@ class ReleaseBuildCommandTests(unittest.TestCase):
             self.assertEqual(staged_project.parent, stage.resolve())
             self.assertEqual((stage / helper.relative_to(source)).read_bytes(), helper.read_bytes())
 
+    def test_android_qa_stage_changes_only_the_copy_and_keeps_game_version(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            source = root / "source"
+            android = source / "Config/Android/AndroidEngine.ini"
+            android.parent.mkdir(parents=True)
+            original = ("[/Script/AndroidRuntimeSettings.AndroidRuntimeSettings]\n"
+                        "PackageName=de.wiesbadensurvivors.ws2\n"
+                        "ApplicationDisplayName=Wiesbaden Survivors 2\n"
+                        "VersionDisplayName=0.5.2\nStoreVersion=10\n"
+                        "bUseExternalFilesDir=false\n[SystemSettings]\nt.MaxFPS=60\n")
+            android.write_text(original, encoding="utf-8")
+            project = source / "WiesbadenSurvivors2.uproject"
+            project.write_text('{"EngineAssociation": "5.8"}', encoding="utf-8")
+            version = source / "Config/DefaultGame.ini"
+            version.write_text("[/Script/EngineSettings.GeneralProjectSettings]\nProjectVersion=0.5.2\n",
+                               encoding="utf-8")
+            with patch.object(stage_ue59_preview, "PROJECT", project):
+                default = stage_ue59_preview.stage_preview(root / "default", "standard")
+                qa = stage_ue59_preview.stage_preview(root / "qa", "standard", android_qa=True)
+            self.assertEqual(android.read_text(encoding="utf-8"), original)
+            self.assertEqual((default.parent / android.relative_to(source)).read_text(encoding="utf-8"), original)
+            staged = (qa.parent / android.relative_to(source)).read_text(encoding="utf-8")
+            self.assertIn("PackageName=de.wiesbadensurvivors.ws2.qa\n", staged)
+            self.assertIn("ApplicationDisplayName=Wiesbaden Survivors 2 (Test)\n", staged)
+            self.assertIn("bUseExternalFilesDir=true\n", staged)
+            self.assertIn("t.MaxFPS=60\n", staged)
+            self.assertEqual(package_lan_pair.version_contract(qa.parent), ("0.5.2", "10"))
+
+    def test_android_qa_requires_an_explicit_id_and_app_scoped_storage(self):
+        with tempfile.TemporaryDirectory() as work:
+            project = Path(work) / "WiesbadenSurvivors2.uproject"
+            config = project.parent / "Config/Android/AndroidEngine.ini"
+            config.parent.mkdir(parents=True)
+            base = ("[/Script/AndroidRuntimeSettings.AndroidRuntimeSettings]\n"
+                    "PackageName=de.wiesbadensurvivors.ws2.qa\n"
+                    "ApplicationDisplayName=Wiesbaden Survivors 2 (Test)\n")
+            config.write_text(base + "bUseExternalFilesDir=false\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "PackageName.*de.wiesbadensurvivors.ws2"):
+                package_android.validate_android_project(project, "de.wiesbadensurvivors.ws2")
+            with self.assertRaisesRegex(ValueError, "bUseExternalFilesDir=true"):
+                package_android.validate_android_project(project, "de.wiesbadensurvivors.ws2.qa")
+            config.write_text(base + "bUseExternalFilesDir=true\n", encoding="utf-8")
+            package_android.validate_android_project(project, "de.wiesbadensurvivors.ws2.qa")
+
+    def test_android_verifier_rejects_wrong_id_and_requires_packaged_qa_storage(self):
+        with tempfile.TemporaryDirectory() as work:
+            apk = Path(work) / "test.apk"
+            obb = io.BytesIO()
+            with zipfile.ZipFile(obb, "w") as archive:
+                archive.writestr("WiesbadenSurvivors2/Content/Paks/Game.pak", b"cooked")
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("lib/arm64-v8a/libUnreal.so", b"native")
+                archive.writestr("assets/main.obb.png", obb.getvalue())
+
+            def run(args, **_kwargs):
+                if "badging" in args:
+                    stdout = (f"package: name='{app_id}' versionCode='10' versionName='0.5.2'\n"
+                              "launchable-activity: name='com.epicgames.unreal.SplashActivity'\n"
+                              "uses-permission: name='android.permission.INTERNET'\n"
+                              "uses-permission: name='android.permission.CHANGE_WIFI_MULTICAST_STATE'\n")
+                elif "xmltree" in args:
+                    stdout = ('A: http://schemas.android.com/apk/res/android:name(0x01010003)='
+                              '"com.epicgames.unreal.GameActivity.bUseExternalFilesDir"\n'
+                              f'A: http://schemas.android.com/apk/res/android:value(0x01010024)={storage}\n')
+                else:
+                    stdout = "signed"
+                return subprocess.CompletedProcess(args, 0, stdout, "")
+
+            tools = (Path("aapt2"), Path("apksigner.jar"), Path("jdk"), "arm64")
+            with patch.object(package_android.subprocess, "run", side_effect=run):
+                app_id, storage = "de.wiesbadensurvivors.ws2.qa", "false"
+                with self.assertRaisesRegex(RuntimeError, "application identity"):
+                    package_android.verify_apk(apk, *tools)
+                with self.assertRaisesRegex(RuntimeError, "bUseExternalFilesDir=true"):
+                    package_android.verify_apk(apk, *tools, expected_package=app_id)
+                storage = "true"
+                self.assertEqual(package_android.verify_apk(apk, *tools, expected_package=app_id)["package"], app_id)
+                app_id = "de.wiesbadensurvivors.ws2"
+                self.assertEqual(package_android.verify_apk(apk, *tools)["package"], app_id)
+                with self.assertRaisesRegex(RuntimeError, "application identity"):
+                    package_android.verify_apk(apk, *tools, expected_package=app_id + ".qa")
+
+    def test_pair_qa_mode_reaches_build_and_apk_verification(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            android = root / "Config/Android/AndroidEngine.ini"
+            android.parent.mkdir(parents=True)
+            android.write_text("[/Script/AndroidRuntimeSettings.AndroidRuntimeSettings]\n"
+                               "PackageName=de.wiesbadensurvivors.ws2.qa\n"
+                               "ApplicationDisplayName=Wiesbaden Survivors 2 (Test)\n"
+                               "bUseExternalFilesDir=true\nVersionDisplayName=0.5.2\nStoreVersion=10\n",
+                               encoding="utf-8")
+            (root / "Config/DefaultGame.ini").write_text(
+                "[/Script/EngineSettings.GeneralProjectSettings]\nProjectVersion=0.5.2\n", encoding="utf-8",
+            )
+            output = root / "output"
+            windows, apk = root / "Windows.zip", root / "Android.apk"
+            receipt = {"windows": {"sha256": "windows"}, "android": {"sha256": "android"},
+                       "shared_game_data_sha256": {}}
+            with (patch.object(package_lan_pair, "ROOT", root),
+                  patch.object(package_lan_pair, "PROJECT", root / "WiesbadenSurvivors2.uproject"),
+                  patch.object(package_lan_pair, "find_ue_root", return_value=root / "Engine"),
+                  patch.object(package_lan_pair, "build_packages", return_value=(windows, apk)) as build,
+                  patch.object(package_lan_pair, "verify_pair", return_value=receipt) as verify,
+                  patch.object(sys, "argv", ["package_lan_pair.py", "--android-qa", "--out", str(output)]),
+                  contextlib.redirect_stdout(io.StringIO())):
+                self.assertEqual(package_lan_pair.main(), 0)
+            self.assertTrue(build.call_args.kwargs["android_qa"])
+            self.assertEqual(verify.call_args.kwargs["expected_package"], "de.wiesbadensurvivors.ws2.qa")
+
     def test_preview_reads_the_runtime_cvar_not_the_startup_config(self):
         log = (
             'LogConfig: Set CVar [[r.OIT.Method:1]]\n'
@@ -401,6 +514,74 @@ class ReleaseBuildCommandTests(unittest.TestCase):
             capture_output=True, text=True, timeout=60)
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("--version", completed.stderr)
+
+
+def _wave_trace(*events: str) -> str:
+    return "\n".join(f"[qa] {event}" for event in events)
+
+
+_WAVE_JOIN = "PLAYER JOIN slot=0 name=PC hero=sylvia pawn=Pawn players=1"
+_WAVE_RUN = "RUN START players=1 full=1 arena=warmerdamm hero=Sylvia"
+_WAVE_START = "WAVE CADENCE START mode=standard wave=1 duration=21.000 queued=2 rosterHash=6105fc0d"
+_WAVE_WARNINGS = [
+    "WAVE SPAWN WARNING wave=1 beat=0 serial=1 side=3 starts=0.401 arrival=1.040 x=-461.7 y=82.7",
+    "WAVE SPAWN WARNING wave=1 beat=0 serial=2 side=1 starts=0.401 arrival=1.040 x=573.8 y=146.7",
+]
+_WAVE_RELEASES = [
+    "WAVE SPAWN RELEASE wave=1 beat=0 serial=1 side=3 time=1.041 x=-461.7 y=82.7 nearest=539.513 standing=1",
+    "WAVE CADENCE SPAWN mode=standard wave=1 t=1.041 index=1 id=runner alive=1 nearest=539.513 standing=1",
+    "WAVE SPAWN RELEASE wave=1 beat=0 serial=2 side=1 time=1.041 x=573.8 y=146.7 nearest=500.802 standing=1",
+    "WAVE CADENCE SPAWN mode=standard wave=1 t=1.041 index=2 id=runner alive=2 nearest=500.802 standing=1",
+]
+_WAVE_EDGE = "WAVE SPAWN VIEW role=SOLO wave=1 serial=2 paths=1 starts=0.401 arrival=1.040 mode=edge"
+_WAVE_WORLD = "WAVE SPAWN VIEW role=SOLO wave=1 serial=1 paths=3 starts=0.401 arrival=1.040 mode=world"
+
+
+class WaveCadenceProofTest(unittest.TestCase):
+    def test_wave_launch_uses_a_single_authoritative_autostart(self):
+        args = run_ue59_comparison.wave_trial_arguments("warmerdamm", "sylvia")
+        self.assertIn("L_Arena?autostart=1?arena=warmerdamm?hero=sylvia", args)
+        self.assertNotIn("-ws2shoptestsolo=1", args)
+        self.assertIn("-ws2wavecadence=standard", args)
+
+    def test_rejects_retravel_using_a_different_hero(self):
+        observed = _wave_trace(
+            _WAVE_JOIN, _WAVE_START, _WAVE_RUN, _WAVE_JOIN.replace("sylvia", "manni"), _WAVE_START,
+            _WAVE_RUN.replace("Sylvia", "Kiosk-Manni"), *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES,
+        )
+        with self.assertRaisesRegex(RuntimeError, "expected one solo run"):
+            run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+
+    def test_rejects_wrong_authority_hero_even_if_title_preview_is_sylvia(self):
+        observed = _wave_trace(
+            _WAVE_JOIN.replace("sylvia", "manni"), _WAVE_START, _WAVE_RUN.replace("Sylvia", "Kiosk-Manni"),
+            "HERO PREVIEW hero=sylvia mesh=SK_Sylvia", *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES,
+        )
+        with self.assertRaisesRegex(RuntimeError, "authority hero.*manni"):
+            run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+
+    def test_counts_edge_fallback_without_claiming_visible_world_warning(self):
+        observed = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES)
+        report = run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+        self.assertEqual(report["viewCounts"], {"edge": 1, "world": 0})
+        self.assertEqual(report["mixedViewBeats"], [])
+        self.assertEqual(report["released"], 2)
+        self.assertEqual(report["firstReleaseSeconds"], 1.041)
+
+    def test_counts_both_warning_modes_for_a_beat_when_observed(self):
+        observed = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, *_WAVE_WARNINGS, _WAVE_EDGE, _WAVE_WORLD, *_WAVE_RELEASES)
+        report = run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+        self.assertEqual(report["viewCounts"], {"edge": 1, "world": 1})
+        self.assertEqual(report["mixedViewBeats"], [0])
+
+    def test_requires_full_roster_release_and_warning_lead(self):
+        partial = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES[:2])
+        with self.assertRaisesRegex(RuntimeError, "released roster"):
+            run_ue59_comparison.wave_scene_evidence(partial, "warmerdamm", "sylvia")
+        no_lead = _WAVE_WARNINGS[0].replace("starts=0.401", "starts=1.040")
+        late_warning = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, no_lead, _WAVE_WARNINGS[1], _WAVE_EDGE, *_WAVE_RELEASES)
+        with self.assertRaisesRegex(RuntimeError, "warning lead"):
+            run_ue59_comparison.wave_scene_evidence(late_warning, "warmerdamm", "sylvia")
 
 
 if __name__ == "__main__":

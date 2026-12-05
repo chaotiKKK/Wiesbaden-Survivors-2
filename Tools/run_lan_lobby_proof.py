@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import subprocess
 import time
 
@@ -36,7 +37,23 @@ def evidence_from_lines(host: list[str], client: list[str]) -> dict:
     return {"pass": all(checks.values()), "checks": checks}
 
 
-def shop_evidence_from_lines(host: list[str], client: list[str]) -> dict:
+def wallet_receipt(lines: list[str], role: str) -> dict[str, int] | None:
+    receipt = re.compile(
+        rf"SHOPINDPROOF {role}_WALLET buyer_before=(?P<buyer_before>\d+) "
+        r"buyer_after=(?P<buyer_after>\d+) cost=(?P<cost>\d+) "
+        r"peer_before=(?P<peer_before>\d+) peer_after=(?P<peer_after>\d+)$"
+    )
+    matches = [match for line in lines if (match := receipt.search(line))]
+    if len(matches) != 1:
+        return None
+    values = {name: int(value) for name, value in matches[0].groupdict().items()}
+    if (values["cost"] <= 0 or values["buyer_before"] - values["cost"] != values["buyer_after"]
+            or values["peer_before"] != values["peer_after"]):
+        return None
+    return values
+
+
+def shop_evidence_from_lines(host: list[str], client: list[str], *, guest_buys_first: bool = False) -> dict:
     def contains_order(lines: list[str], markers: tuple[str, ...]) -> bool:
         cursor = 0
         for line in lines:
@@ -44,14 +61,23 @@ def shop_evidence_from_lines(host: list[str], client: list[str]) -> dict:
                 cursor += 1
         return cursor == len(markers)
 
+    host_wallet = wallet_receipt(host, "HOST")
+    guest_wallet = wallet_receipt(client, "GUEST")
+    first, second = (guest_wallet, host_wallet) if guest_buys_first else (host_wallet, guest_wallet)
+    same_balances = (first is not None and second is not None
+                     and first["peer_after"] == second["buyer_before"]
+                     and first["buyer_after"] == second["peer_before"])
     checks = {
         "host_two_levels_and_merchant": contains_order(host, ("HOST_TWO_LEVELS_QUEUED", "HOST_LEVEL_PICK",
-            "HOST_WAITS_FOR_GUEST", "HOST_LEVEL_PICK", "HOST_MERCHANT_OPEN", "HOST_MERCHANT_BUY", "HOST_READY", "HOST_PASS")),
+            "HOST_WAITS_FOR_GUEST", "HOST_LEVEL_PICK", "HOST_MERCHANT_OPEN", "HOST_MERCHANT_BUY", "HOST_WALLET", "HOST_READY", "HOST_PASS")),
         "guest_two_levels_and_merchant": contains_order(client, ("GUEST_LEVEL_PICK", "GUEST_LEVEL_PICK",
-            "GUEST_MERCHANT_OPEN", "GUEST_MERCHANT_BUY", "GUEST_READY", "GUEST_PASS")),
+            "GUEST_MERCHANT_OPEN", "GUEST_MERCHANT_BUY", "GUEST_WALLET", "GUEST_READY", "GUEST_PASS")),
+        "both_purchases_preserve_peer_material": same_balances,
         "no_shop_failure_marker": not any("SHOPINDPROOF FAIL" in line for line in host + client),
     }
-    return {"pass": all(checks.values()), "checks": checks}
+    return {"pass": all(checks.values()), "checks": checks,
+            "first_buyer": "guest" if guest_buys_first else "host",
+            "wallets": {"host": host_wallet, "guest": guest_wallet}}
 
 
 def read_lines(path: Path) -> list[str]:
@@ -97,7 +123,10 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--port", type=int, default=27777)
     parser.add_argument("--shop-independent", action="store_true", help="Continue into two personal rewards and the merchant")
+    parser.add_argument("--guest-buys-first", action="store_true", help="reverse merchant order in --shop-independent")
     args = parser.parse_args()
+    if args.guest_buys_first and not args.shop_independent:
+        parser.error("--guest-buys-first requires --shop-independent")
     exe, project, out = args.exe.resolve(), args.project.resolve(), args.out_dir.resolve()
     if not exe.is_file() or not project.is_file():
         parser.error("editor executable or project does not exist")
@@ -118,6 +147,8 @@ def main() -> int:
               "-UDPMESSAGING_TRANSPORT_ENABLE=false"]
     if args.shop_independent:
         common.append("-ws2shopindependentproof=1")
+        if args.guest_buys_first:
+            common.append("-ws2shopguestfirst")
     roles = {
         "host": [*common, "-MULTIHOME=127.0.0.1", "-ws2testhost=1", f"-UserDir={userdirs['host']}",
                  f"-ws2trace={traces['host']}", f"-abslog={out / 'host.log'}"],
@@ -166,7 +197,7 @@ def main() -> int:
                     raise RuntimeError("client did not confirm its isolated user directory")
                 if not args.shop_independent:
                     break
-                shop = shop_evidence_from_lines(host, client)
+                shop = shop_evidence_from_lines(host, client, guest_buys_first=args.guest_buys_first)
                 report["shop"] = shop
                 report["pass"] = shop["pass"]
                 if shop["pass"]:

@@ -3,6 +3,7 @@
 Run in UnrealEditor-Cmd with -run=pythonscript and this file as -script.
 WS2_WEAPON_ART_VERIFY=1 checks saved packages without writing asset files.
 WS2_WEAPON_ART_IMPORT=dart adds only the new dart pair using the existing weapon paint.
+WS2_WEAPON_ART_REPLACE=loeschwasser or sniper updates just that starter mesh and icon.
 WS2_WEAPON_ART_REPORT optionally names a fresh absolute JSON path outside the project.
 """
 
@@ -214,21 +215,25 @@ def main():
 
     verify_only = os.environ.get("WS2_WEAPON_ART_VERIFY") == "1"
     import_only = os.environ.get("WS2_WEAPON_ART_IMPORT")
+    replace_only = os.environ.get("WS2_WEAPON_ART_REPLACE")
     require(import_only in (None, "dart") and not (verify_only and import_only),
             "WS2_WEAPON_ART_IMPORT only supports dart in import mode")
-    use_saved_material = verify_only or import_only is not None
-    mode = "verify" if verify_only else "import-dart" if import_only else "import"
+    require(replace_only in (None, "loeschwasser", "sniper") and not (replace_only and (verify_only or import_only)),
+            "WS2_WEAPON_ART_REPLACE only supports loeschwasser or sniper without another mode")
+    use_saved_material = verify_only or import_only is not None or replace_only is not None
+    mode = "verify" if verify_only else f"replace-{replace_only}" if replace_only else "import-dart" if import_only else "import"
     report = {"result": "FAIL", "mode": mode, "assets": {}, "saved": []}
     assets = unreal.EditorAssetLibrary
     try:
         sources = read_sources()
-        if import_only:
-            sources = {import_only: sources[import_only]}
+        selected = replace_only or import_only
+        if selected:
+            sources = {selected: sources[selected]}
         packages = [MATERIAL_PATH]
         for _, _, mesh_path, sprite_path in sources.values():
             packages.extend((mesh_path, sprite_path))
         for package in packages:
-            if verify_only or (use_saved_material and package == MATERIAL_PATH):
+            if verify_only or replace_only or (use_saved_material and package == MATERIAL_PATH):
                 require(asset_file(package).is_file(), f"Missing saved starter package: {package}")
             else:
                 require(not asset_file(package).exists() and not assets.does_asset_exist(package),
@@ -243,10 +248,16 @@ def main():
                 mesh = assets.load_asset(mesh_path)
                 sprite = assets.load_asset(sprite_path)
             else:
-                mesh = import_target(fbx, mesh_path, mesh_import_options())
+                if replace_only:
+                    saved_mesh = assets.load_asset(mesh_path)
+                    require(isinstance(saved_mesh, unreal.StaticMesh) and saved_mesh.get_material(0) == material,
+                            f"Refusing to replace an unmanaged starter mesh: {mesh_path}")
+                    require(isinstance(assets.load_asset(sprite_path), unreal.Texture2D),
+                            f"Refusing to replace an unmanaged starter sprite: {sprite_path}")
+                mesh = import_target(fbx, mesh_path, mesh_import_options(), replace_existing=bool(replace_only))
                 require(isinstance(mesh, unreal.StaticMesh), f"Starter FBX import failed: {fbx}")
                 mesh.set_material(0, material)
-                sprite = import_target(png, sprite_path)
+                sprite = import_target(png, sprite_path, replace_existing=bool(replace_only))
                 require(isinstance(sprite, unreal.Texture2D), f"Starter sprite import failed: {png}")
                 for key, value in settings.items():
                     sprite.set_editor_property(key, value)

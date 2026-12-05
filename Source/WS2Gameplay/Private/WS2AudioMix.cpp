@@ -3,14 +3,20 @@
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "WS2AudioPalette.h"
+#include "WS2ImpactAudio.h"
 #include "WS2PackageTrace.h"
 #include "WS2Settings.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#endif
 
 namespace
 {
@@ -33,7 +39,7 @@ namespace
 
 	void TraceMix(WS2Audio::ESfx Sfx, const TCHAR* Bus, float GainDb, int32 Variation, int32 Active,
 		const TCHAR* Action, double Time, const AActor* Source = nullptr, const TCHAR* Reason = TEXT("none"),
-		int32 BusActive = INDEX_NONE)
+		int32 BusActive = INDEX_NONE, bool bOwnWeapon = false, float Priority = 0.f)
 	{
 		static const bool bTrace = []
 		{
@@ -44,9 +50,9 @@ namespace
 		{
 			const FString SourceName = Source ? Source->GetName() : TEXT("world");
 			WS2PackageTrace::Write(FString::Printf(
-				TEXT("AUDIO MIX sfx=%s bus=%s gainDb=%.2f variation=%d active=%d action=%s time=%.6f source=%s reason=%s busActive=%d"),
+				TEXT("AUDIO MIX sfx=%s bus=%s gainDb=%.2f variation=%d active=%d action=%s time=%.6f source=%s reason=%s busActive=%d ownWeapon=%d priority=%.1f"),
 				WS2Audio::Detail::CueName(Sfx), Bus, GainDb, Variation, Active, Action, Time,
-				*SourceName, Reason, BusActive));
+				*SourceName, Reason, BusActive, bOwnWeapon ? 1 : 0, Priority));
 		}
 	}
 }
@@ -74,6 +80,9 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::WeaponHammer: return {EBus::Combat, -5.f, WeaponShotInterval, 16.f};
 	case ESfx::CoverRicochet: return {EBus::Combat, -6.f, 0.075, 19.f};
 	case ESfx::CoverSplash:   return {EBus::Combat, -5.f, 0.090, 19.f};
+	case ESfx::HitHeavy:
+	case ESfx::HitMelee:
+	case ESfx::HitElectric:
 	case ESfx::Hit:           return {EBus::Combat,  -4.f, 0.058, 24.f};
 	case ESfx::HitBlocked:    return {EBus::Combat,  -2.f, 0.085, 32.f};
 	case ESfx::Kill:          return {EBus::Combat,  -5.f, 0.115, 26.f};
@@ -116,12 +125,15 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	const FCuePolicy Policy = GetPolicy(Sfx);
 	const double Now = FPlatformTime::Seconds();
 	const uint8 Key = static_cast<uint8>(Sfx);
+	const uint8 CadenceKey = static_cast<uint8>(WS2Audio::Detail::HitCadenceCue(Sfx));
 	RemoveExpired(Now);
 	const TCHAR* Bus = BusName(Policy.Bus);
 
 	const bool bWeaponShot = Sfx == WS2Audio::ESfx::Shot || WS2Audio::Detail::IsWeaponCue(Sfx);
+	const APawn* Shooter = bWeaponShot ? Cast<APawn>(Source) : nullptr;
+	const bool bOwnWeapon = Shooter && Shooter->IsPlayerControlled() && Shooter->IsLocallyControlled();
 	const FObjectKey Owner(Source);
-	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(Owner) : LastPlayed.Find(Key);
+	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(Owner) : LastPlayed.Find(CadenceKey);
 	if (Last && Now - *Last < Policy.Interval)
 	{
 		TraceMix(Sfx, Bus, Policy.GainDb + MasterGainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
@@ -130,26 +142,41 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	}
 
 	int32 BusCount = 0;
-	int32 WeakestVoice = INDEX_NONE;
-	for (int32 Index = 0; Index < Voices.Num(); ++Index)
+	int32 OwnWeaponVoices = 0;
+	for (const FActiveVoice& Voice : Voices)
 	{
-		const FActiveVoice& Voice = Voices[Index];
 		if (Voice.Bus == Policy.Bus)
 		{
 			++BusCount;
-			if (WeakestVoice == INDEX_NONE || Voice.Priority < Voices[WeakestVoice].Priority)
-			{
-				WeakestVoice = Index;
-			}
+			OwnWeaponVoices += Voice.bOwnWeapon ? 1 : 0;
 		}
 	}
+	const float VoicePriority = WS2Audio::Detail::CombatVoicePriority(
+		Policy.Priority, bOwnWeapon, OwnWeaponVoices + 1);
 	const int32 BusLimit = Policy.Bus == EBus::Combat ? 6 : (Policy.Bus == EBus::Feedback ? 5 : 3);
 	if (BusCount >= BusLimit)
 	{
-		if (Voices[WeakestVoice].Priority >= Policy.Priority)
+		int32 WeakestVoice = INDEX_NONE;
+		float WeakestPriority = TNumericLimits<float>::Max();
+		for (int32 Index = 0; Index < Voices.Num(); ++Index)
+		{
+			const FActiveVoice& Voice = Voices[Index];
+			if (Voice.Bus != Policy.Bus)
+			{
+				continue;
+			}
+			const float Priority = WS2Audio::Detail::CombatVoicePriority(Voice.Priority, Voice.bOwnWeapon, OwnWeaponVoices);
+			if (Priority < WeakestPriority)
+			{
+				WeakestVoice = Index;
+				WeakestPriority = Priority;
+			}
+		}
+
+		if (WeakestVoice == INDEX_NONE || WeakestPriority >= VoicePriority)
 		{
 			TraceMix(Sfx, Bus, Policy.GainDb + MasterGainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
-				Source, TEXT("voice_budget"), BusCount);
+				Source, TEXT("voice_budget"), BusCount, bOwnWeapon, VoicePriority);
 			return;
 		}
 		if (UAudioComponent* OldComponent = Voices[WeakestVoice].Component.Get())
@@ -194,7 +221,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 		Wave->NumChannels = 1;
 		Wave->Duration = static_cast<float>(Pcm->Num()) / WS2Audio::Palette::SampleRate;
 		Wave->bLooping = false;
-		Wave->Priority = Policy.Priority;
+		Wave->Priority = VoicePriority;
 		Wave->bBypassVolumeScaleForPriority = Policy.Bus == EBus::Alert;
 		Wave->QueueAudio(reinterpret_cast<const uint8*>(Pcm->GetData()), Pcm->Num() * sizeof(int16));
 		UAudioComponent* Component = Location.IsNearlyZero()
@@ -203,7 +230,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 		if (Component)
 		{
 			// Procedural voices provide silence after their queue empties, so retire the component explicitly.
-			Voices.Add({Component, Policy.Bus, Now + Wave->Duration + 0.035, BaseGain, Policy.Priority});
+			Voices.Add({Component, Policy.Bus, Now + Wave->Duration + 0.035, BaseGain, Policy.Priority, bOwnWeapon});
 			++BusCount;
 		}
 	}
@@ -220,10 +247,10 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	}
 	else
 	{
-		LastPlayed.Add(Key, Now);
+		LastPlayed.Add(CadenceKey, Now);
 	}
 	TraceMix(Sfx, Bus, GainDb + (Policy.Bus == EBus::Combat ? CombatGainDb : 0.f),
-		Variation, Voices.Num(), TEXT("play"), Now, Source, TEXT("none"), BusCount);
+		Variation, Voices.Num(), TEXT("play"), Now, Source, TEXT("none"), BusCount, bOwnWeapon, VoicePriority);
 	WS2Audio::Detail::TraceTrigger(*World, Sfx, Location, AppliedGain, Source);
 }
 
@@ -338,3 +365,65 @@ void UWS2AudioMixSubsystem::Deinitialize()
 	ResetVoices();
 	Super::Deinitialize();
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2CombatVoiceBudgetTest, "WS2.Combat.Audio.LocalWeaponVoice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2CombatVoiceBudgetTest::RunTest(const FString& Parameters)
+{
+	using WS2Audio::Detail::CombatVoicePriority;
+	constexpr float Shot = 16.f;
+	constexpr float Hit = 24.f;
+	constexpr float Kill = 26.f;
+	constexpr float Block = 32.f;
+	const float Protected = CombatVoicePriority(Shot, true, 1);
+	TestTrue(TEXT("a first or last local shot outranks an ordinary impact or kill"), Protected > Hit && Protected > Kill);
+	TestTrue(TEXT("a shield still outranks the local shot"), CombatVoicePriority(Block, false, 1) > Protected);
+	TestEqual(TEXT("extra simultaneous local shots use their normal priority"), CombatVoicePriority(Shot, true, 2), Shot);
+	TestEqual(TEXT("teammate shots retain their original priority"), CombatVoicePriority(Shot, false, 1), Shot);
+	TestEqual(TEXT("world feedback keeps its original priority"), CombatVoicePriority(Hit, false, 1), Hit);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ImpactFamilyAudioTest, "WS2.Combat.Audio.ImpactFamilyRouting",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ImpactFamilyAudioTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2Audio;
+	using Detail::WeaponContactCue;
+	using Detail::HitCadenceCue;
+
+	TestTrue(TEXT("shotgun, rifle and chain gun use the heavy contact"),
+		WeaponContactCue(EWS2WeaponStyle::Scatter) == ESfx::HitHeavy &&
+		WeaponContactCue(EWS2WeaponStyle::Slug) == ESfx::HitHeavy &&
+		WeaponContactCue(EWS2WeaponStyle::Brass, EWS2ProjectileSilhouette::Chaingun) == ESfx::HitHeavy);
+	TestTrue(TEXT("melee and electrical hits have distinct contacts"),
+		WeaponContactCue(EWS2WeaponStyle::Steel) == ESfx::HitMelee &&
+		WeaponContactCue(EWS2WeaponStyle::Storm) == ESfx::HitElectric &&
+		WeaponContactCue(EWS2WeaponStyle::Rail) == ESfx::HitElectric);
+	TestTrue(TEXT("standard light and unprofiled hits use the generic sound"),
+		WeaponContactCue(EWS2WeaponStyle::Brass, EWS2ProjectileSilhouette::Smg) == ESfx::Hit &&
+		WeaponContactCue(EWS2WeaponStyle::Water) == ESfx::Hit &&
+		WeaponContactCue(EWS2WeaponStyle::Count) == ESfx::Hit);
+	TestTrue(TEXT("blocks and crits keep their own budgets"),
+		HitCadenceCue(ESfx::HitBlocked) == ESfx::HitBlocked &&
+		HitCadenceCue(ESfx::HitCritical) == ESfx::HitCritical);
+
+	TArray<TArray<int16>> ContactClips;
+	for (const ESfx Cue : { ESfx::HitHeavy, ESfx::HitMelee, ESfx::HitElectric, ESfx::Hit })
+	{
+		TestTrue(TEXT("normal contacts share the original cadence"), HitCadenceCue(Cue) == ESfx::Hit);
+		for (int32 Variation = 0; Variation < Palette::VariationCount; ++Variation)
+		{
+			TArray<int16> Clip;
+			Palette::Generate(Cue, Variation, Clip);
+			TestTrue(TEXT("contact takes are short and distinct"), Clip.Num() > 0 &&
+				Clip.Num() <= FMath::RoundToInt(0.112f * Palette::SampleRate) && !ContactClips.Contains(Clip));
+			ContactClips.Add(MoveTemp(Clip));
+		}
+	}
+	return true;
+}
+#endif

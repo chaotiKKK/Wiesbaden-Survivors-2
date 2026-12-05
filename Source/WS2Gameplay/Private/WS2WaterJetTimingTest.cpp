@@ -40,6 +40,9 @@ bool FWS2WaterJetTimingTest::RunTest(const FString& Parameters)
 		FMath::IsNearlyEqual(Starter.WaterTravelSeconds, 0.5f));
 	TestTrue(TEXT("after 100 ms the front is only one fifth along the visual path"),
 		FMath::IsNearlyEqual(WaterJetSpan(Starter, 0.1f).Front, 0.2, 1.e-6));
+	const FWaterJetSpan BeforeNextShot = WaterJetSpan(Starter, 0.30f);
+	TestTrue(TEXT("the standard firing cadence keeps the jet fed at the nozzle"),
+		BeforeNextShot.Tail == 0.0 && FMath::IsNearlyEqual(BeforeNextShot.Front, 0.60, 1.e-6));
 	const FWaterJetSpan Midair = WaterJetSpan(Starter, 0.36f);
 	TestTrue(TEXT("after release, the wet segment advances as a bounded pulse"),
 		Midair.Tail > 0.0 && Midair.Front > Midair.Tail && Midair.Front < 1.0);

@@ -44,7 +44,10 @@ namespace WS2Audio
 		BossDownMetal,
 		CoverRicochet,
 		CoverSplash,
-		WeaponDart
+		WeaponDart,
+		HitHeavy,
+		HitMelee,
+		HitElectric
 	};
 
 	constexpr bool IsBossDefeatCue(ESfx Sfx)

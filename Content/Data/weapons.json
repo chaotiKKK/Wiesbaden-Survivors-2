@@ -1401,7 +1401,7 @@
         "speed": 480,
         "crit": 0.1,
         "critDmg": 1.9,
-        "price": 12,
+        "price": 28,
         "element": "",
         "extras": {
           "pierce": 1,
@@ -1415,7 +1415,7 @@
         "speed": 520,
         "crit": 0.12,
         "critDmg": 2,
-        "price": 24,
+        "price": 54,
         "element": "",
         "extras": {
           "pierce": 2,
@@ -1429,7 +1429,7 @@
         "speed": 560,
         "crit": 0.14,
         "critDmg": 2.2,
-        "price": 50,
+        "price": 112,
         "element": "",
         "extras": {
           "pierce": 3,
@@ -1443,7 +1443,7 @@
         "speed": 620,
         "crit": 0.17,
         "critDmg": 2.4,
-        "price": 100,
+        "price": 224,
         "element": "",
         "extras": {
           "pierce": 4,
