@@ -338,7 +338,7 @@
   },
   {
     "id": "medgun",
-    "name": "Medi-Blaster",
+    "name": "Medi-Strahler",
     "classes": [
       "gun",
       "medical",
@@ -723,7 +723,7 @@
     },
     "unlockDefault": true,
     "unlock": null,
-    "special": "Skaliert mit Technik und schleudert bei jedem Treffer Reparaturfunken auf Gegner.",
+    "special": "Technik verstärkt den Schlag. Jeder Treffer schleudert Reparaturfunken auf Gegner.",
     "tiers": [
       {
         "tier": 0,
@@ -785,7 +785,7 @@
   },
   {
     "id": "chopper",
-    "name": "Chopper",
+    "name": "Rundumhacker",
     "classes": [
       "blade",
       "heavy"
@@ -797,7 +797,7 @@
     },
     "unlockDefault": true,
     "unlock": null,
-    "special": "Rotierender Rundumschlag mit korrigierter Reichweitenkurve.",
+    "special": "Ein rotierender Rundumschlag trifft Gegner in der Nähe.",
     "tiers": [
       {
         "tier": 0,
@@ -1007,7 +1007,7 @@
   },
   {
     "id": "railgun",
-    "name": "Railgun",
+    "name": "Schienenkanone",
     "classes": [
       "gun",
       "heavy"
@@ -1081,7 +1081,7 @@
   },
   {
     "id": "plasma",
-    "name": "Plasma Caster",
+    "name": "Plasmawerfer",
     "classes": [
       "elemental",
       "explosive"
@@ -1095,7 +1095,7 @@
     "unlock": {
       "key": "elemDmgRun",
       "need": 500,
-      "text": "Füge 500 Elementarschaden in einem Run zu"
+      "text": "Füge 500 Elementarschaden in einer Runde zu"
     },
     "special": "Plasma-Explosion beim Aufschlag (Radius 60/75/90/120).",
     "tiers": [
@@ -1159,7 +1159,7 @@
   },
   {
     "id": "sonic",
-    "name": "Sonic Blaster",
+    "name": "Schallkanone",
     "classes": [
       "gun",
       "support"
@@ -2085,7 +2085,7 @@
   },
   {
     "id": "gravgun",
-    "name": "Gravity Gun",
+    "name": "Schwerkraftkanone",
     "classes": [
       "heavy",
       "explosive"
@@ -2100,7 +2100,7 @@
     "unlock": {
       "key": "pulled",
       "need": 500,
-      "text": "Ziehe 500 Gegner mit der Gravity Gun an"
+      "text": "Ziehe 500 Gegner mit der Schwerkraftkanone an"
     },
     "special": "Erzeugt ein Gravitationszentrum, das Gegner heranzieht und zerquetscht.",
     "tiers": [
@@ -2164,7 +2164,7 @@
   },
   {
     "id": "tesla",
-    "name": "Tesla Coil",
+    "name": "Teslaspule",
     "classes": [
       "elemental",
       "support"
@@ -2181,7 +2181,7 @@
       "need": 1,
       "text": "Treffe 10 Gegner mit einer einzigen Kette"
     },
-    "special": "Kettenblitz springt auf 3/4/5/7 Gegner über — Partikelblitz mit Funkenflug. Skaliert mit Elementar und Technik.",
+    "special": "Kettenblitze springen auf 3/4/5/7 Gegner über. Elementarschaden und Technik verstärken den Angriff.",
     "tiers": [
       {
         "tier": 0,
@@ -2243,7 +2243,7 @@
   },
   {
     "id": "frost",
-    "name": "Frost Cannon",
+    "name": "Frostkanone",
     "classes": [
       "gun",
       "medieval"
@@ -2325,7 +2325,7 @@
   },
   {
     "id": "spore",
-    "name": "Spore Launcher",
+    "name": "Sporenwerfer",
     "classes": [
       "primitive",
       "explosive"
@@ -2408,7 +2408,7 @@
   },
   {
     "id": "photon",
-    "name": "Photon Rifle",
+    "name": "Photonengewehr",
     "classes": [
       "precise",
       "gun"
@@ -2482,7 +2482,7 @@
   },
   {
     "id": "arc",
-    "name": "Arc Thrower",
+    "name": "Lichtbogenwerfer",
     "classes": [
       "elemental",
       "heavy"
@@ -2564,7 +2564,7 @@
   },
   {
     "id": "needle",
-    "name": "Needle Gun",
+    "name": "Heilnadelwerfer",
     "classes": [
       "precise",
       "medical"
@@ -2579,7 +2579,7 @@
     "unlock": {
       "key": "needleHeal",
       "need": 500,
-      "text": "Heile 500 HP mit der Needle Gun"
+      "text": "Heile 500 LP mit dem Heilnadelwerfer"
     },
     "special": "Heilnadeln: 1–5 HP Heilung pro Treffer.",
     "tiers": [
@@ -2639,7 +2639,7 @@
   },
   {
     "id": "vortex",
-    "name": "Vortex Cannon",
+    "name": "Wirbelkanone",
     "classes": [
       "support",
       "explosive"
@@ -2718,7 +2718,7 @@
   },
   {
     "id": "starfall",
-    "name": "Starfall Bow",
+    "name": "Sternenbogen",
     "classes": [
       "medieval",
       "precise"

@@ -305,7 +305,7 @@ namespace
 		TAttribute<TOptional<FVector2D>> ViewportPosition;
 	};
 
-	TSharedRef<SWidget> StatRow(const FString& Label, TAttribute<FText> Value,
+	TSharedRef<SWidget> StatRow(bool bMobile, const FString& Label, TAttribute<FText> Value,
 		TAttribute<FText> Pickup = TAttribute<FText>())
 	{
 		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox)
@@ -313,14 +313,14 @@ namespace
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(Label))
-				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+				.Font_Lambda([bMobile] { return WS2InterfaceStyle::Font(bMobile ? 24.f : 11.f, false); })
 				.ColorAndOpacity(LabelColor)
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
 				SNew(STextBlock)
 				.Text(Value)
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+				.Font_Lambda([bMobile] { return WS2InterfaceStyle::Font(bMobile ? 26.f : 15.f); })
 				.ColorAndOpacity(ValueColor)
 			];
 		if (Pickup.IsSet())
@@ -331,9 +331,16 @@ namespace
 				.Text(Pickup)
 				.Visibility_Lambda([Pickup] { return Pickup.Get(FText::GetEmpty()).IsEmpty()
 					? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+				.Font_Lambda([bMobile] { return WS2InterfaceStyle::Font(bMobile ? 22.f : 13.f); })
 				.ColorAndOpacity(RewardColor)
 			];
+		}
+		if (bMobile)
+		{
+			// Long values or a large text preference must stay inside the fixed HUD card.
+			return SNew(SScaleBox).HAlign(HAlign_Left).VAlign(VAlign_Center)
+				.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+				[ Row ];
 		}
 		return Row;
 	}
@@ -415,11 +422,24 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			[ WeaponLabel ];
 	}
 
+	// Keep long arena names and wave captions within the mobile card at every
+	// text preference; desktop retains its original centered text widgets.
+	const auto FitMobileCenterLabel = [this](const TSharedRef<SWidget>& Label) -> TSharedRef<SWidget>
+	{
+		if (bMobileLayout)
+		{
+			return SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+				.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+				[ Label ];
+		}
+		return Label;
+	};
+
 	const TSharedRef<SWidget> Cards = SNew(SOverlay)
 		// ----------------------------------------------------------- top left
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 312.f : 360.f)
+			SNew(SBox).WidthOverride(360.f)
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
@@ -455,12 +475,14 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 					[
-						StatRow(TEXT("LEVEL"), TAttribute<FText>::CreateLambda([this] { return LevelText(); }))
+						StatRow(bMobileLayout, TEXT("LEVEL"), TAttribute<FText>::CreateLambda([this] { return LevelText(); }))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return PartyText(); })
+						.Visibility_Lambda([this] { return State.IsValid() && State->PartyLines.Num() > 1
+							? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 						.AutoWrapText(bMobileLayout)
 						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f, false); })
 						.ColorAndOpacity(LabelColor)
@@ -540,22 +562,22 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		// --------------------------------------------------------- top center
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, bMobileLayout ? 12.f : 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 210.f : 360.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 300.f : 360.f)
 			[
 				Card(SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
 					[
-						SNew(STextBlock)
+						FitMobileCenterLabel(SNew(STextBlock)
 						.Text_Lambda([this] { return ArenaText(); })
 						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f, false); })
-						.ColorAndOpacity(LabelColor)
+						.ColorAndOpacity(LabelColor))
 					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
 					[
-						SNew(STextBlock)
+						FitMobileCenterLabel(SNew(STextBlock)
 						.Text_Lambda([this] { return WaveText(); })
 						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 27.f : 22.f); })
-						.ColorAndOpacity(ValueColor)
+						.ColorAndOpacity(ValueColor))
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
@@ -574,18 +596,17 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		// ---------------------------------------------------------- top right
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 210.f : 230.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 310.f : 230.f)
 			[
 				Card(SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("GEGNER"), TAttribute<FText>::CreateLambda([this] { return EnemyText(); })) ]
+					+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("GEGNER"), TAttribute<FText>::CreateLambda([this] { return EnemyText(); })) ]
+					+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("BESIEGT"), TAttribute<FText>::CreateLambda([this] { return KillsText(); })) ]
+					+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("MATERIAL"), TAttribute<FText>::CreateLambda([this] { return MaterialsText(); }), InArgs._MaterialPickup) ]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(SBox).Visibility(bMobileLayout ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
-						[ StatRow(TEXT("SPITZE"), TAttribute<FText>::CreateLambda([this] { return PeakEnemyText(); })) ]
+						SNew(SBox).Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
+						[ StatRow(false, TEXT("FPS"), TAttribute<FText>::CreateLambda([this] { return FpsText(); })) ]
 					]
-					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("KILLS"), TAttribute<FText>::CreateLambda([this] { return KillsText(); })) ]
-					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("MATERIAL"), TAttribute<FText>::CreateLambda([this] { return MaterialsText(); }), InArgs._MaterialPickup) ]
-					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("FPS"), TAttribute<FText>::CreateLambda([this] { return FpsText(); })) ]
 				)
 			]
 		]
@@ -869,7 +890,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							SNew(STextBlock)
 							.Visibility_Lambda([this] { return State.IsValid() && !State->bCanRestartRun
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-							.Text(FText::FromString(TEXT("Warte auf den Host.")))
+							.Text(FText::FromString(TEXT("Warte auf den Gastgeber.")))
 							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 14.f, false); })
 							.ColorAndOpacity(LabelColor)
 						]
@@ -1263,8 +1284,9 @@ FText SWS2Hud::EnemyText() const
 	{
 		return FText::GetEmpty();
 	}
-	return bMobileLayout ? FText::AsNumber(State->AliveEnemies)
-		: FText::FromString(FString::Printf(TEXT("%d  (peak %d)"), State->AliveEnemies, State->PeakEnemies));
+	return bMobileLayout
+		? FText::FromString(FString::Printf(TEXT("%d / %d max"), State->AliveEnemies, State->PeakEnemies))
+		: FText::FromString(FString::Printf(TEXT("%d  (max. %d)"), State->AliveEnemies, State->PeakEnemies));
 }
 
 FText SWS2Hud::PeakEnemyText() const
@@ -1310,7 +1332,7 @@ FText SWS2Hud::ShopTitleText() const
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(State->bLevelUp ? TEXT("Level-up") : TEXT("Shop"));
+	return FText::FromString(State->bLevelUp ? TEXT("Stufenaufstieg") : TEXT("Händler"));
 }
 
 FText SWS2Hud::ShopRerollText() const

@@ -382,7 +382,7 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		{
 			bActive = false;
 			TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("boss"));
-			Crowd->ClearAll(/*bKeepBossDefeat=*/true);
+			Crowd->ClearCompletedWave(/*bKeepBossDefeat=*/true);
 			Queue.Reset();
 			bBossWave = false;
 			GameMode->OnWaveCleared(true);
@@ -397,7 +397,7 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		bActive = false;
 		ClearSpawnBeat(TEXT("wave_end"));
 		TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("timer"));
-		Crowd->ClearAll();
+		Crowd->ClearCompletedWave();
 		Queue.Reset();
 		if (GameMode)
 		{

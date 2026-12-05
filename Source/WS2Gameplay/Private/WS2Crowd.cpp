@@ -1707,6 +1707,20 @@ bool AWS2Crowd::HitBullseyeTarget(int32 Slot, uint64 Life, const FVector2D& From
 	return true;
 }
 
+void AWS2Crowd::ClearCompletedWave(bool bKeepBossDefeat)
+{
+	if (HasAuthority() && GameMode)
+	{
+		for (const FPickup& Pickup : Pickups)
+		{
+			// Use the same nearest-player attribution as a normal pickup. The
+			// shared material bank is still credited if no pawn remains valid.
+			GameMode->CollectMaterials(NearestPlayer(Pickup.Pos), Pickup.Amount);
+		}
+	}
+	ClearAll(bKeepBossDefeat);
+}
+
 void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 {
 	if (!bKeepBossDefeat)

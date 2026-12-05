@@ -1168,7 +1168,7 @@ namespace
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("SOLO ODER LAN")))
+					.Text(FText::FromString(TEXT("ALLEIN ODER LAN")))
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Muted)
 				]
@@ -1184,7 +1184,7 @@ namespace
 						.OnClicked_Lambda([OnSolo]() { OnSolo(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("SOLO STARTEN")))
+							.Text(FText::FromString(TEXT("ALLEIN STARTEN")))
 							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 						]
 					]
@@ -1197,7 +1197,7 @@ namespace
 						.OnClicked_Lambda([OnHost]() { OnHost(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("LAN HOSTEN")))
+							.Text(FText::FromString(TEXT("LAN ERÖFFNEN")))
 							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 						]
 					]
@@ -3131,19 +3131,19 @@ void AWS2PlayerController::ShowMenu()
 	FString Record = TEXT("Noch kein Rekord");
 	if (UWS2SaveGame* Save = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0)))
 	{
-		Record = FString::Printf(TEXT("Rekord: Welle %d / %d Kills / %d Runs"),
+		Record = FString::Printf(TEXT("Rekord: Welle %d / %d besiegt / %d Runden"),
 			Save->BestWave, Save->BestKills, Save->Runs);
 	}
 	Lobby->Message = FString::Printf(
-		TEXT("Host: LAN HOSTEN  -  Freunde finden den Host mit LAN SUCHEN oder tippen %s:7777 ein.\n%s\nSolo startet ohne Netzwerk; Joiner erhalten automatisch einen freien Helden-Slot."),
+		TEXT("Gastgeber: LAN ERÖFFNEN. Freunde finden die Runde mit LAN SUCHEN oder geben %s:7777 ein.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
 		*LocalLanAddress(), *Record);
 	if (GetNetMode() == NM_Standalone && AWS2GameMode::LoadValidSoloCheckpoint())
 	{
-		Lobby->Message += TEXT("\nDer erste gespeicherte Wellenwechsel eines neuen Solo-Runs ersetzt den bisherigen Solo-Stand.");
+		Lobby->Message += TEXT("\nDer erste gespeicherte Wellenwechsel einer neuen Einzelrunde ersetzt den bisherigen Einzelspielstand.");
 	}
 	if (!FailedJoin.IsEmpty())
 	{
-		Lobby->Message = TEXT("LAN-Verbindung fehlgeschlagen. Prüfe die Host-IP oder starte LAN SUCHEN.\n\n") + Lobby->Message;
+		Lobby->Message = TEXT("LAN-Verbindung fehlgeschlagen. Prüfe die IP des Gastgebers oder starte LAN SUCHEN.\n\n") + Lobby->Message;
 	}
 	UE_LOG(LogWS2Net, Display, TEXT("LAN lobby address: %s:7777"), *LocalLanAddress());
 
@@ -3259,7 +3259,7 @@ void AWS2PlayerController::ShowTitleMenu()
 	}
 	else
 	{
-		Actions.LoadStatus = FText::FromString(TEXT("Noch kein Solo-Spielstand"));
+		Actions.LoadStatus = FText::FromString(TEXT("Noch kein Einzelspielstand"));
 	}
 	const WS2TitleMenu::FScreen Title = WS2TitleMenu::MakeTitle(Actions);
 	PresentMenu(Title.Widget, Title.InitialFocus);
@@ -3630,7 +3630,7 @@ void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
 		// silently continuing in a solo world the vanished host left behind.
 		if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
 		{
-			Lobby->Message = TEXT("Verbindung zum LAN-Host verloren. LAN SUCHEN oder die Host-IP erneut VERBINDEN.");
+			Lobby->Message = TEXT("Verbindung zum Gastgeber verloren. LAN SUCHEN oder über die IP erneut VERBINDEN.");
 		}
 		return;
 	}
@@ -3661,7 +3661,7 @@ void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
 	GReconnectScans = 1;
 	if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
 	{
-		Lobby->Message = TEXT("Verbindung zum LAN-Host verloren - suche den Host im LAN ...");
+		Lobby->Message = TEXT("Verbindung zum Gastgeber verloren – suche die Runde im LAN …");
 	}
 	StartLanDiscovery(true);
 }
@@ -4227,7 +4227,7 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 			{
 				Lobby->Address = Target;
-				Lobby->Message = FString::Printf(TEXT("LAN-Host gefunden: %s (%s). VERBINDEN druecken."), *Target, *Arena);
+				Lobby->Message = FString::Printf(TEXT("LAN-Runde gefunden: %s (%s). VERBINDEN drücken."), *Target, *Arena);
 			}
 			if (bAutoJoin)
 			{
@@ -4242,7 +4242,7 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 			WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER timeout waited=%.1f"), DiscoveryWindow));
 			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 			{
-				Lobby->Message = TEXT("Kein LAN-Host gefunden. Auf dem Host LAN HOSTEN starten; Firewall UDP 7777/7779 pruefen oder IP eintragen.");
+				Lobby->Message = TEXT("Keine LAN-Runde gefunden. Beim Gastgeber LAN ERÖFFNEN wählen, Firewall UDP 7777/7779 prüfen oder IP eintragen.");
 			}
 		});
 

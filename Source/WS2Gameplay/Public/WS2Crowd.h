@@ -210,6 +210,8 @@ public:
 	/** One-line render self-check: instance totals, mesh and material actually bound. */
 	FString RenderDiag() const;
 	void ClearAll(bool bKeepBossDefeat = false);
+	/** Collect outstanding materials before a successfully completed wave is cleared. */
+	void ClearCompletedWave(bool bKeepBossDefeat = false);
 	void ResetForRun();
 	void SpawnPickupAt(const FVector2D& Position, int32 Amount);
 	int32 GetPickupCount() const { return HasAuthority() ? Pickups.Num() : NetPickups.Num(); }

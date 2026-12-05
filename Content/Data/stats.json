@@ -152,7 +152,7 @@
   },
   {
     "id": "abilityCdMod",
-    "name": "Fähigkeits-Cooldown",
+    "name": "Fähigkeits-Abklingzeit",
     "unit": "%",
     "offerAmount": 12,
     "offerEffect": "−{amount} % Abklingzeit der Heldenfähigkeit"

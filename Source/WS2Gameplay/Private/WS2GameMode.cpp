@@ -1082,7 +1082,7 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	State.bShopOpen = bShopOpen;
 	State.bLevelUp = bLevelUpShop;
 	State.ShopOffers = ShopOffers;
-	State.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  REROLL") : FString();
+	State.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  NEUE ANGEBOTE") : FString();
 	if (State.ToastTime > 0.f)
 	{
 		State.ToastTime = FMath::Max(0.f, State.ToastTime - DeltaSeconds);
@@ -1528,7 +1528,7 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision)
 	{
 		ShopTimer = FMath::Max(ShopTimer, 0.6f);
 	}
-	State.Status = FString::Printf(TEXT("REROLL %d  (-%d)"), RerollCount, Cost);
+	State.Status = FString::Printf(TEXT("NEUE ANGEBOTE %d  (-%d)"), RerollCount, Cost);
 	UE_LOG(LogWS2, Display, TEXT("REROLL %d bought for %d mats (wave=%d offers=%d)"),
 		RerollCount, Cost, State.Wave, ShopOffers.Num());
 }

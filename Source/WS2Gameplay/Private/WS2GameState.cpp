@@ -140,7 +140,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.bLevelUp = bLevelUp;
 	OutState.ShopOffers = ShopOffers;
 	OutState.ShopRevision = ShopOffers.IsEmpty() ? 0 : ShopOffers[0].Revision;
-	OutState.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  REROLL") : FString();
+	OutState.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  NEUE ANGEBOTE") : FString();
 
 	OutState.PartyLines.Reset(Players.Num());
 	const FWS2CoopPlayer* LocalPlayer = nullptr;
@@ -155,11 +155,11 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			*Player.PlayerName,
 			Player.Hp,
 			Player.MaxHp,
-			Player.bDown ? TEXT("  DOWN") : TEXT("")));
+			Player.bDown ? TEXT("  K. o.") : TEXT("")));
 	}
 	OutState.MetaText = BestWave > 0
-		? FString::Printf(TEXT("REKORD  Welle %d  -  %d Kills  -  %d Runs"), BestWave, BestKills, TotalRuns)
-		: FString::Printf(TEXT("NOCH KEIN REKORD  -  %d Runs"), TotalRuns);
+		? FString::Printf(TEXT("REKORD  Welle %d  -  %d besiegt  -  %d Runden"), BestWave, BestKills, TotalRuns)
+		: FString::Printf(TEXT("NOCH KEIN REKORD  -  %d Runden"), TotalRuns);
 
 	if (LocalPlayer)
 	{

@@ -33,7 +33,7 @@
         "atkSpd": 12,
         "ranged": 8
       },
-      "text": "3× Gun: +12% Angriffstempo, +8 Fernkampf"
+      "text": "3× Schusswaffen: +12% Angriffstempo, +8 Fernkampf"
     }
   },
   {
@@ -70,7 +70,7 @@
         "hpRegen": 3,
         "lifesteal": 10
       },
-      "text": "2× Medical: +3 HP-Reg, +10% Lebensraub"
+      "text": "2× Medizin: +3 LP-Regeneration, +10% Lebensraub"
     }
   },
   {
@@ -96,9 +96,9 @@
     "startWeapon": "tesla",
     "ability": {
       "id": "phasendash",
-      "name": "Phasen-Dash",
+      "name": "Phasenstoß",
       "cd": 5,
-      "desc": "Dash in Bewegungsrichtung mit kurzem Schutzfenster. Am Ziel betäubt eine Schockwelle nahe Gegner."
+      "desc": "Kurzer Vorstoß in Bewegungsrichtung mit Schutzfenster. Am Ziel betäubt eine Schockwelle nahe Gegner."
     },
     "synergy": {
       "cls": "support",
@@ -107,7 +107,7 @@
         "eng": 12,
         "atkSpd": 8
       },
-      "text": "2× Support: +12 Technik, +8% Tempo"
+      "text": "2× Unterstützung: +12 Technik, +8% Tempo"
     }
   },
   {
@@ -143,7 +143,7 @@
         "crit": 8,
         "critDmg": 25
       },
-      "text": "2× Precise: +8% Krit, +25% Krit-Schaden"
+      "text": "2× Präzision: +8% Krit, +25% Krit-Schaden"
     },
     "unlock": null
   },
@@ -180,7 +180,7 @@
         "elem": 12,
         "armor": 2
       },
-      "text": "2× Elemental: +12 Elementarschaden, +2 Rüstung"
+      "text": "2× Elementar: +12 Elementarschaden, +2 Rüstung"
     }
   },
   {
@@ -216,7 +216,7 @@
       "stats": {
         "dmgP": 15
       },
-      "text": "2× Heavy: +15% Schaden"
+      "text": "2× Schwer: +15% Schaden"
     }
   },
   {
@@ -225,7 +225,7 @@
     "role": "Glückspilz",
     "col": "#8dff5c",
     "col2": "#3d8f2a",
-    "desc": "Setzt alles auf Fundstücke. Der Shop ist seine wahre Waffe.",
+    "desc": "Setzt alles auf Fundstücke. Der Händler ist seine wahre Waffe.",
     "skin": {
       "build": "kid",
       "head": "#f2d5b0",
@@ -251,7 +251,7 @@
         "luck": 20,
         "harvest": 3
       },
-      "text": "2× Primitive: +20 Glück, +3 Ernte"
+      "text": "2× Urzeit: +20 Glück, +3 Ernte"
     }
   },
   {
@@ -286,7 +286,7 @@
       "stats": {
         "eng": 15
       },
-      "text": "3× Support: +15 Technik"
+      "text": "3× Unterstützung: +15 Technik"
     }
   },
   {
@@ -322,7 +322,7 @@
       "stats": {
         "elem": 15
       },
-      "text": "2× Elemental: +15 Elementarschaden"
+      "text": "2× Elementar: +15 Elementarschaden"
     },
     "unlock": {
       "key": "lowHpWaves",
@@ -336,7 +336,7 @@
     "role": "Gitarrist",
     "col": "#ff8a3d",
     "col2": "#ffe45c",
-    "desc": "Leonidas mit E-Gitarre. Jeder Riff ist eine Schallwelle, jeder Kill ein Solo.",
+    "desc": "Leonidas mit E-Gitarre. Jedes Riff ist eine Schallwelle, jeder besiegte Gegner ein Solo.",
     "skin": {
       "build": "normal",
       "head": "#f2d5b0",
@@ -365,12 +365,12 @@
         "atkSpd": 10,
         "dmgP": 8
       },
-      "text": "2× Support: +10% Tempo, +8% Schaden"
+      "text": "2× Unterstützung: +10% Tempo, +8% Schaden"
     },
     "unlock": {
       "key": "wavesWon",
       "need": 1,
-      "text": "Gewinne einen Run (Welle 20)"
+      "text": "Gewinne eine Runde (Welle 20)"
     }
   },
   {
@@ -407,7 +407,7 @@
         "hpRegen": 2,
         "lifesteal": 8
       },
-      "text": "2× Medical: +2 HP-Reg, +8% Lebensraub"
+      "text": "2× Medizin: +2 LP-Regeneration, +8% Lebensraub"
     },
     "unlock": null
   },
@@ -445,7 +445,7 @@
         "luck": 20,
         "harvest": 3
       },
-      "text": "2× Primitive: +20 Glück, +3 Ernte"
+      "text": "2× Urzeit: +20 Glück, +3 Ernte"
     },
     "unlock": null
   },
@@ -485,7 +485,7 @@
         "atkSpd": 10,
         "range": 12
       },
-      "text": "2× Support: +10% Tempo, +12% Reichweite"
+      "text": "2× Unterstützung: +10% Tempo, +12% Reichweite"
     },
     "unlock": null
   },
@@ -523,7 +523,7 @@
       "stats": {
         "dmgP": 15
       },
-      "text": "2× Heavy: +15% Schaden"
+      "text": "2× Schwer: +15% Schaden"
     },
     "unlock": null
   },
@@ -562,7 +562,7 @@
         "melee": 12,
         "armor": 2
       },
-      "text": "2× Blunt: +12 Nahkampf, +2 Rüstung"
+      "text": "2× Stumpf: +12 Nahkampf, +2 Rüstung"
     },
     "unlock": null
   },
@@ -600,7 +600,7 @@
         "ranged": 10,
         "crit": 6
       },
-      "text": "2× Precise: +10 Fernkampf, +6% Krit"
+      "text": "2× Präzision: +10 Fernkampf, +6% Krit"
     },
     "unlock": null
   }

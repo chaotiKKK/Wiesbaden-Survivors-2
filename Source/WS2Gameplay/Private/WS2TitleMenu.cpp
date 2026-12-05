@@ -189,17 +189,73 @@ namespace
 	}
 
 
+	// This texture belongs only to the main title navigation. Keep both the
+	// transient texture and the button styles alive for every Slate widget that
+	// refers to them; the other menus keep their existing interface style.
+	struct FTitleButtonSurfaces
+	{
+		TStrongObjectPtr<UTexture2D> Texture;
+		FButtonStyle Primary;
+		FButtonStyle Secondary;
+
+		FTitleButtonSurfaces()
+		{
+			const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI/Meshy_Title_Button.png"));
+			if (FPaths::FileExists(Path))
+			{
+				Texture.Reset(FImageUtils::ImportFileAsTexture2D(Path));
+			}
+			if (!Texture.IsValid())
+			{
+				UE_LOG(LogTemp, Display, TEXT("WS2 TITLE BUTTON fallback=rounded"));
+				return;
+			}
+			UE_LOG(LogTemp, Display, TEXT("WS2 TITLE BUTTON source=meshy size=%dx%d mode=image"),
+				Texture->GetSizeX(), Texture->GetSizeY());
+
+			// Scale the complete artwork so the modelled frame remains visible.
+			const auto Surface = [this](const FLinearColor& Tint)
+			{
+				return FSlateImageBrush(Texture.Get(), FVector2D(240.f, 72.f), FSlateColor(Tint));
+			};
+			const auto MakeStyle = [&Surface](bool bPrimary)
+			{
+				FButtonStyle Style = WS2InterfaceStyle::Button(bPrimary);
+				Style.SetNormal(Surface(bPrimary ? FLinearColor(1.f, 1.f, 1.f) : FLinearColor(0.78f, 0.88f, 0.90f)))
+					.SetHovered(Surface(FLinearColor(1.15f, 1.15f, 1.15f)))
+					.SetPressed(Surface(FLinearColor(0.65f, 0.80f, 0.82f)))
+					.SetDisabled(Surface(FLinearColor(0.35f, 0.42f, 0.44f)))
+					.SetNormalForeground(TitleText).SetHoveredForeground(FLinearColor::White)
+					.SetPressedForeground(TitleText).SetDisabledForeground(TitleMuted);
+				return Style;
+			};
+			Primary = MakeStyle(true);
+			Secondary = MakeStyle(false);
+		}
+	};
+
+	FTitleButtonSurfaces& TitleButtonSurfaces()
+	{
+		static FTitleButtonSurfaces Surfaces;
+		return Surfaces;
+	}
+
 	TSharedRef<SButton> ActionButton(const TCHAR* Label, const FSimpleDelegate& OnActivate, bool bPrimary = false,
-		const TAttribute<bool>& Enabled = TAttribute<bool>(true), const TAttribute<FText>& LabelOverride = {})
+		const TAttribute<bool>& Enabled = TAttribute<bool>(true), const TAttribute<FText>& LabelOverride = {},
+		bool bTitleSurface = false)
 	{
 		const TAttribute<FText> Caption = LabelOverride.IsSet() ? LabelOverride : TAttribute<FText>(FText::FromString(Label));
+		FTitleButtonSurfaces* Surfaces = bTitleSurface ? &TitleButtonSurfaces() : nullptr;
+		const bool bHasTitleSurface = Surfaces && Surfaces->Texture.IsValid();
+		const FButtonStyle& Style = bHasTitleSurface
+			? (bPrimary ? Surfaces->Primary : Surfaces->Secondary) : WS2InterfaceStyle::Button(bPrimary);
 		return SNew(SButton)
-			.ButtonStyle(&WS2InterfaceStyle::Button(bPrimary))
+			.ButtonStyle(&Style)
 			.IsEnabled(Enabled)
 			.IsFocusable(true)
 			.HAlign(HAlign_Left)
 			.VAlign(VAlign_Center)
-			.ContentPadding(FMargin(TitleUsesTouchLayout() ? 30.f : 17.f, 0.f))
+			.ContentPadding(FMargin(bHasTitleSurface ? 72.f : (TitleUsesTouchLayout() ? 30.f : 17.f), 0.f))
 			.AccessibleText(Caption)
 			.OnClicked_Lambda([OnActivate]
 			{
@@ -209,10 +265,10 @@ namespace
 			[
 				SNew(STextBlock)
 				.Text(Caption)
-				.Font_Lambda([bPrimary] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 36.f : 22.f, true, !bPrimary); })
-				.ShadowOffset(bPrimary ? FVector2D::ZeroVector : FVector2D(0.0, 2.0))
+				.Font_Lambda([bPrimary, bHasTitleSurface] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 36.f : 22.f, true, bHasTitleSurface || !bPrimary); })
+				.ShadowOffset(bPrimary && !bHasTitleSurface ? FVector2D::ZeroVector : FVector2D(0.0, 2.0))
 				.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.68f))
-				.ColorAndOpacity(bPrimary ? TitleInk : TitleText)
+				.ColorAndOpacity(bPrimary && !bHasTitleSurface ? TitleInk : TitleText)
 			];
 	}
 
@@ -618,12 +674,31 @@ TSharedRef<SWidget> WS2TitleMenu::WithBackNavigation(const TSharedRef<SWidget>& 
 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 {
-	const TSharedRef<SButton> Start = ActionButton(TEXT("Spiel starten"), Actions.OnStart, true);
-	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad);
-	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions);
-	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit);
+	const TSharedRef<SButton> Start = ActionButton(TEXT("Spiel starten"), Actions.OnStart, true, true, {}, true);
+	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
+	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
+	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {}, true);
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	const bool bTouch = TitleUsesTouchLayout();
+	const TSharedRef<STextBlock> CityHeading = SNew(STextBlock)
+		.Text(FText::FromString(TEXT("WIESBADEN"))).ShadowOffset(FVector2D(1.0, 3.0))
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 64.f : 50.f); })
+		.ColorAndOpacity(TitleText);
+	const TSharedRef<STextBlock> GameHeading = SNew(STextBlock)
+		.Text(FText::FromString(TEXT("SURVIVORS 2"))).ShadowOffset(FVector2D(1.0, 3.0))
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 56.f : 44.f); })
+		.ColorAndOpacity(TitleAccent);
+	TSharedRef<SWidget> CityHeadingSlot = CityHeading;
+	TSharedRef<SWidget> GameHeadingSlot = GameHeading;
+	if (!bTouch)
+	{
+		// Large text must fit the fixed-width desktop navigation without
+		// shrinking the buttons or changing the existing mobile layout.
+		CityHeadingSlot = SNew(SScaleBox).HAlign(HAlign_Left).VAlign(VAlign_Center)
+			.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)[ CityHeading ];
+		GameHeadingSlot = SNew(SScaleBox).HAlign(HAlign_Left).VAlign(VAlign_Center)
+			.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)[ GameHeading ];
+	}
 
 	const TSharedRef<SWidget> Navigation = SNew(SSafeZone)
 			.Padding(FMargin(bTouch ? 24.f : 44.f, 19.f))
@@ -637,15 +712,11 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(STextBlock).Text(FText::FromString(TEXT("WIESBADEN"))).ShadowOffset(FVector2D(1.0, 3.0))
-							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 64.f : 50.f); })
-							.ColorAndOpacity(TitleText)
+							CityHeadingSlot
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
 						[
-							SNew(STextBlock).Text(FText::FromString(TEXT("SURVIVORS 2"))).ShadowOffset(FVector2D(1.0, 3.0))
-							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 56.f : 44.f); })
-							.ColorAndOpacity(TitleAccent)
+							GameHeadingSlot
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 0.f, 0.f, 16.f)
 						[

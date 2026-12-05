@@ -11,6 +11,11 @@ ARENA_X = 1950.0
 ARENA_Y = 1450.0
 PIXELS_X = 2048
 PIXELS_Y = 1024
+GRASS_SOURCE = (
+    Path(__file__).resolve().parents[1]
+    / "Textures" / "Arena" / "Warmerdamm" / "Sources"
+    / "DirtyGrassSeamless_COLOR.jpg"
+)
 
 
 def octave(rng, nx, ny):
@@ -67,6 +72,15 @@ def build_ground(output):
     grass_shade = light * 10.0 + moss * 13.0 + turf * 16.0 + grit * 11.0 + grain * 1.4
     grass = np.array([55, 75, 58], dtype=np.float32) + grass_shade[..., None]
     grass += np.clip(turf * 1.45 + clover * 0.70, 0.0, 0.70)[..., None] * [10.0, 6.0, -4.0]
+
+    # Detail stays inside the existing grass region. The tiled CC0 photograph
+    # contributes fine variation while the authored palette keeps combat legible.
+    with Image.open(GRASS_SOURCE) as source:
+        detail = np.asarray(source.convert("RGB").resize((512, 512), Image.Resampling.LANCZOS),
+                            dtype=np.float32)
+    detail -= detail.mean(axis=(0, 1), keepdims=True)
+    detail = np.tile(detail, (2, 4, 1))
+    grass += np.clip(detail, -52.0, 52.0) * np.array([0.19, 0.22, 0.16], dtype=np.float32)
 
     axis = ARENA_Y * 0.5 + 36.0 * np.sin(x * (2.0 * np.pi / ARENA_X) - 0.28)
     promenade = np.abs(y - axis)

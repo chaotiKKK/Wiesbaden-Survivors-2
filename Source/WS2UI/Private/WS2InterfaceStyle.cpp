@@ -3,7 +3,9 @@
 #include "CoreMinimal.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Fonts/CompositeFont.h"
+#include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
 
@@ -11,6 +13,24 @@ namespace
 {
 	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
 	constexpr TCHAR TextScaleKey[] = TEXT("TextPercent");
+
+#if !UE_BUILD_SHIPPING
+	TOptional<int32> ProofTextPreference()
+	{
+		static const TOptional<int32> Proof = []() -> TOptional<int32>
+		{
+			int32 Value = 0;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2textpercentproof="), Value))
+			{
+				const int32 Clamped = FMath::Clamp(Value, 90, 135);
+				UE_LOG(LogTemp, Display, TEXT("WS2 TEXT PERCENT PROOF requested=%d applied=%d (not saved)"), Value, Clamped);
+				return Clamped;
+			}
+			return TOptional<int32>();
+		}();
+		return Proof;
+	}
+#endif
 
 	int32& TextPreference()
 	{
@@ -69,7 +89,7 @@ FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)
 		}
 		return TSharedPtr<const FCompositeFont>(Font);
 	}();
-	const float Size = Points * TextPreference() / 100.f;
+	const float Size = Points * TextPercent() / 100.f;
 	const FName Face = bBold ? TEXT("Bold") : TEXT("Regular");
 	FSlateFontInfo Result = Typeface ? FSlateFontInfo(Typeface, Size, Face)
 		: FCoreStyle::GetDefaultFontStyle(Face, Size);
@@ -83,11 +103,23 @@ FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)
 
 int32 WS2InterfaceStyle::TextPercent()
 {
+#if !UE_BUILD_SHIPPING
+	if (const TOptional<int32> Proof = ProofTextPreference())
+	{
+		return Proof.GetValue();
+	}
+#endif
 	return TextPreference();
 }
 
 void WS2InterfaceStyle::SetTextPercent(int32 Percent)
 {
+#if !UE_BUILD_SHIPPING
+	if (ProofTextPreference().IsSet())
+	{
+		return;
+	}
+#endif
 	const int32 Desired = FMath::Clamp(Percent, 90, 135);
 	if (TextPreference() != Desired)
 	{
