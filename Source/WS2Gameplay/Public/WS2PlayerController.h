@@ -39,6 +39,7 @@ public:
 	virtual void SetupInputComponent() override;
 
 	void PickShop(int32 Index);
+	void RecycleShopWeapon(int32 Slot);
 	void PickShopOne() { PickShop(0); }
 	void PickShopTwo() { PickShop(1); }
 	void PickShopThree() { PickShop(2); }
@@ -68,6 +69,9 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerPickShop(int32 Index, int32 ExpectedRevision);
+
+	UFUNCTION(Server, Reliable)
+	void ServerRecycleShopWeapon(int32 Slot, int32 ExpectedRevision);
 
 	UFUNCTION(Server, Reliable)
 	void ServerRerollShop(int32 ExpectedRevision);

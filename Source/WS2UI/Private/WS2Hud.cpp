@@ -49,10 +49,21 @@ namespace
 	constexpr int32 ShopSlotCount = 3;
 
 
-	FString DescribeWeaponOffer(const WS2::FWeaponTier& Tier)
+	FString FormatCooldown(float Cooldown)
 	{
-		FString Seconds = FString::Printf(TEXT("%.2f"), Tier.Cooldown);
+		FString Seconds = FString::Printf(TEXT("%.2f"), Cooldown);
 		Seconds.ReplaceInline(TEXT("."), TEXT(","));
+		return Seconds;
+	}
+
+	FString DescribeWeaponOffer(const WS2::FWeaponTier& Tier, const WS2::FWeaponTier* Current)
+	{
+		const FString Seconds = FormatCooldown(Tier.Cooldown);
+		if (Current)
+		{
+			return FString::Printf(TEXT("Basisschaden %.0f auf %.0f\nTakt %s auf %s s"),
+				Current->Damage, Tier.Damage, *FormatCooldown(Current->Cooldown), *Seconds);
+		}
 		return FString::Printf(TEXT("%.0f Basisschaden  ·  %s s Takt"), Tier.Damage, *Seconds);
 	}
 
@@ -408,6 +419,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	EvadeShortcut = InArgs._EvadeShortcut;
 	MovementShortcut = InArgs._MovementShortcut;
 	OnPickShop = InArgs._OnPickShop;
+	OnRecycleShopWeapon = InArgs._OnRecycleShopWeapon;
 	OnRerollShop = InArgs._OnRerollShop;
 	OnSkipShop = InArgs._OnSkipShop;
 	OnRestartRun = InArgs._OnRestartRun;
@@ -653,7 +665,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			.HAlign(HAlign_Center).VAlign(VAlign_Bottom)
 			.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
 			.Visibility_Lambda([this] { return State.IsValid() && !HasRunResult() && State->bShopOpen &&
-				(State->bWaitingForShopPeers || !State->ShopOffers.IsEmpty())
+				(State->bWaitingForShopPeers || !State->ShopOffers.IsEmpty() || !State->ShopWeaponSlots.IsEmpty())
 				? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 			[
 				SNew(SBox).WidthOverride(bMobileLayout ? 1350.f : 1180.f)
@@ -695,11 +707,31 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 13.f, 0.f, 12.f)
 						[
 							SNew(SHorizontalBox)
-							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers
+							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && !IsShopInventoryOpen()
 								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)[ ShopOfferCard(0) ]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f)[ ShopOfferCard(1) ]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)[ ShopOfferCard(2) ]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f)
+						[
+							SNew(SVerticalBox)
+							.Visibility_Lambda([this] { return IsShopInventoryOpen()
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(0)]
+								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(1)]
+								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(2)]
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(3)]
+								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(4)]
+								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(5)]
+							]
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
@@ -711,6 +743,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								SNew(SButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
+								.Visibility_Lambda([this] { return IsShopInventoryOpen() ? EVisibility::Collapsed : EVisibility::Visible; })
 								.IsEnabled_Lambda([this]
 								{
 									return State.IsValid() && !State->bLevelUp && State->bCanSkipShop && OnRerollShop.IsBound() && State->Materials >= State->GetShopRerollCost();
@@ -722,6 +755,32 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 									.Text_Lambda([this] { return ShopRerollText(); })
 									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 									.ColorAndOpacity(ValueColor)
+								]
+							]
+							+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f)
+							[
+								SNew(SButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
+								.Visibility_Lambda([this] { return State.IsValid() && !State->ShopWeaponSlots.IsEmpty()
+									? EVisibility::Visible : EVisibility::Collapsed; })
+								.AccessibleText_Lambda([this] { return FText::FromString(IsShopInventoryOpen() ? TEXT("Angebote") : TEXT("Waffenplätze")); })
+								.OnClicked_Lambda([this]
+								{
+									if (State.IsValid())
+									{
+										const bool bClose = IsShopInventoryOpen();
+										InventoryRun = bClose ? INDEX_NONE : State->RunSerial;
+										InventoryWave = bClose ? INDEX_NONE : State->Wave;
+										PendingRecycleSlot = PendingRecycleRevision = INDEX_NONE;
+									}
+									return FReply::Handled();
+								})
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this] { return FText::FromString(IsShopInventoryOpen() ? TEXT("Angebote") : TEXT("Waffenplätze")); })
+									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
+									.ColorAndOpacity(AccentColor)
 								]
 							]
 							+ SHorizontalBox::Slot().AutoWidth().HAlign(HAlign_Right)
@@ -997,10 +1056,11 @@ TSharedRef<SWidget> SWS2Hud::AbilityCard()
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f).VAlign(VAlign_Center)
 				[
 					SNew(STextBlock)
 					.Text_Lambda([this] { return AbilityNameText(); })
+					.AutoWrapText(true)
 					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 13.f); })
 					.ColorAndOpacity(ValueColor)
 				]
@@ -1062,7 +1122,7 @@ TSharedRef<SWidget> SWS2Hud::EvadeCard()
 		.Text_Lambda([this] {
 			return bMobileLayout ? EvadeStateText()
 				: FText::Format(FText::FromString(TEXT("{0}  ·  {1}")),
-					EvadeShortcut.Get(FText::FromString(TEXT("Shift / LB"))), EvadeStateText());
+					EvadeShortcut.Get(FText::FromString(TEXT("Umschalt L / Schulter L"))), EvadeStateText());
 		})
 		.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f); })
 		.ColorAndOpacity_Lambda([this] {
@@ -1072,40 +1132,29 @@ TSharedRef<SWidget> SWS2Hud::EvadeCard()
 		.Percent_Lambda([this] { return EvadeCharge(); })
 		.FillColorAndOpacity(RewardColor);
 
-	TSharedRef<SHorizontalBox> Header = SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-		[ Name ];
-	if (!bMobileLayout)
-	{
-		Header->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f)
+	const TSharedRef<SWidget> Content = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SBox).WidthOverride(56.f).HeightOverride(4.f)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f).VAlign(VAlign_Center)
+			[ Name ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[ Status ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+		[
+			SNew(SBox).HeightOverride(4.f)
 			[ Charge ]
 		];
-	}
-	Header->AddSlot().AutoWidth().VAlign(VAlign_Center)
-	[ Status ];
 
-	TSharedRef<SWidget> Content = Header;
-	if (bMobileLayout)
-	{
-		Content = SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()
-			[ Header ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
-			[
-				SNew(SBox).HeightOverride(4.f)
-				[ Charge ]
-			];
-	}
 	return SNew(SBorder)
 		.Visibility_Lambda([this] {
 			return State.IsValid() && State->bEvadeAvailable ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 		})
 		.AccessibleParams(FAccessibleWidgetData(TAttribute<FText>::CreateLambda([this] {
-			return FText::Format(
-				FText::FromString(bMobileLayout ? TEXT("Ausweichen, {0}")
-					: TEXT("Ausweichen, Umschalttaste oder linke Schultertaste, {0}")), EvadeStateText());
+			return bMobileLayout ? FText::Format(FText::FromString(TEXT("Ausweichen, {0}")), EvadeStateText())
+				: FText::Format(FText::FromString(TEXT("Ausweichen, {0}, {1}")),
+					EvadeShortcut.Get(FText::FromString(TEXT("Umschalt L / Schulter L"))), EvadeStateText());
 		}), TAttribute<FText>(), false))
 		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.BorderBackgroundColor(ShopTile)
@@ -1154,7 +1203,7 @@ FText SWS2Hud::AbilityStateText() const
 		? FText::FromString(FString::Printf(TEXT("%d s"), FMath::CeilToInt(Cooldown)))
 		: FText::FromString(TEXT("Bereit"));
 	return FText::Format(FText::FromString(TEXT("{0}  ·  {1}")),
-		AbilityShortcut.Get(FText::FromString(TEXT("Q / Y"))), Status);
+		AbilityShortcut.Get(FText::FromString(TEXT("Q / Pad oben"))), Status);
 }
 
 float SWS2Hud::AbilityCharge() const
@@ -1357,7 +1406,79 @@ FText SWS2Hud::ShopTitleText() const
 	{
 		return FText::FromString(TEXT("Warten auf Mitspieler …"));
 	}
+	if (IsShopInventoryOpen()) return FText::FromString(TEXT("Waffenplätze"));
 	return FText::FromString(State->bLevelUp ? TEXT("Stufenaufstieg") : TEXT("Händler"));
+}
+
+bool SWS2Hud::IsShopInventoryOpen() const
+{
+	return State.IsValid() && State->bShopOpen && State->bCanSkipShop && !State->ShopWeaponSlots.IsEmpty()
+		&& State->RunSerial == InventoryRun && State->Wave == InventoryWave;
+}
+
+FText SWS2Hud::ShopInventorySlotTitle(int32 Slot) const
+{
+	if (!State.IsValid() || !State->ShopWeaponSlots.IsValidIndex(Slot)) return FText::GetEmpty();
+	const FWS2ShopWeaponSlot& Weapon = State->ShopWeaponSlots[Slot];
+	if (Weapon.Tier == INDEX_NONE) return FText::FromString(FString::Printf(TEXT("Platz %d · frei"), Slot + 1));
+	return FText::FromString(FString::Printf(TEXT("%s · Stufe %d"), *Weapon.Label, Weapon.Tier + 1));
+}
+
+FText SWS2Hud::ShopInventorySlotAction(int32 Slot) const
+{
+	if (!State.IsValid() || !State->ShopWeaponSlots.IsValidIndex(Slot)) return FText::GetEmpty();
+	const FWS2ShopWeaponSlot& Weapon = State->ShopWeaponSlots[Slot];
+	if (Slot == 0) return FText::FromString(TEXT("Primärwaffe · geschützt"));
+	if (Weapon.Refund <= 0) return FText::GetEmpty();
+	const bool bConfirming = PendingRecycleSlot == Slot && PendingRecycleRevision == State->ShopRevision;
+	return FText::FromString(FString::Printf(TEXT("%s · +%d Material"), bConfirming ? TEXT("Bestätigen") : TEXT("Zerlegen"), Weapon.Refund));
+}
+
+TSharedRef<SWidget> SWS2Hud::ShopInventorySlot(int32 Slot)
+{
+	return SNew(SBox).Padding(5.f).MinDesiredHeight(bMobileLayout ? 94.f : 64.f)
+	[
+		SNew(SButton)
+		.ButtonStyle(&WS2InterfaceStyle::Button())
+		.ContentPadding(bMobileLayout ? FMargin(13.f, 11.f) : FMargin(10.f, 7.f))
+		.IsEnabled_Lambda([this, Slot]
+		{
+			return IsShopInventoryOpen() && State->ShopWeaponSlots.IsValidIndex(Slot)
+				&& State->ShopWeaponSlots[Slot].Refund > 0 && OnRecycleShopWeapon.IsBound();
+		})
+		.AccessibleText_Lambda([this, Slot]
+		{
+			return FText::FromString(ShopInventorySlotTitle(Slot).ToString() + TEXT(". ") + ShopInventorySlotAction(Slot).ToString());
+		})
+		.OnClicked_Lambda([this, Slot]
+		{
+			if (IsShopInventoryOpen() && State->ShopWeaponSlots.IsValidIndex(Slot) && State->ShopWeaponSlots[Slot].Refund > 0)
+			{
+				const bool bConfirmed = PendingRecycleSlot == Slot && PendingRecycleRevision == State->ShopRevision;
+				PendingRecycleSlot = bConfirmed ? INDEX_NONE : Slot;
+				PendingRecycleRevision = bConfirmed ? INDEX_NONE : State->ShopRevision;
+				if (bConfirmed) OnRecycleShopWeapon.ExecuteIfBound(Slot);
+			}
+			return FReply::Handled();
+		})
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).AutoWrapText(true)
+				.Text_Lambda([this, Slot] { return ShopInventorySlotTitle(Slot); })
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 23.f : 18.f); })
+				.ColorAndOpacity(ValueColor)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+			[
+				SNew(STextBlock).AutoWrapText(true)
+				.Text_Lambda([this, Slot] { return ShopInventorySlotAction(Slot); })
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 15.f); })
+				.ColorAndOpacity(AccentColor)
+			]
+		]
+	];
 }
 
 FText SWS2Hud::ShopRerollText() const
@@ -1399,13 +1520,17 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 
 			if (Offer.Kind == TEXT("weapon"))
 			{
-				Card.Kind = FText::FromString(FString::Printf(TEXT("WAFFE · STUFE %d"), Offer.Tier + 1));
+				Card.Kind = FText::FromString(Offer.CurrentWeaponTier != INDEX_NONE
+					? FString::Printf(TEXT("AUSBAU · STUFE %d AUF %d"), Offer.CurrentWeaponTier + 1, Offer.Tier + 1)
+					: FString::Printf(TEXT("WAFFE · STUFE %d"), Offer.Tier + 1));
 				if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id))
 				{
 					Card.Title = FText::FromString(Weapon->Name);
 					if (Offer.Effect.IsEmpty() && Weapon->Tiers.IsValidIndex(Offer.Tier))
 					{
-						Card.Effect = FText::FromString(DescribeWeaponOffer(Weapon->Tiers[Offer.Tier]));
+						const WS2::FWeaponTier* Current = Weapon->Tiers.IsValidIndex(Offer.CurrentWeaponTier)
+							? &Weapon->Tiers[Offer.CurrentWeaponTier] : nullptr;
+						Card.Effect = FText::FromString(DescribeWeaponOffer(Weapon->Tiers[Offer.Tier], Current));
 					}
 				}
 			}

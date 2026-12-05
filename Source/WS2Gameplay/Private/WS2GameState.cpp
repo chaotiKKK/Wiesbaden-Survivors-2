@@ -139,6 +139,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.bShopOpen = bShopOpen;
 	OutState.bLevelUp = bLevelUp;
 	OutState.ShopOffers = ShopOffers;
+	OutState.ShopWeaponSlots.Reset();
 	OutState.ShopRevision = ShopOffers.IsEmpty() ? 0 : ShopOffers[0].Revision;
 	OutState.bWaitingForShopPeers = false;
 
@@ -168,6 +169,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			OutState.ShopOffers = LocalPlayer->PersonalShopOffers;
 			OutState.ShopRevision = LocalPlayer->ShopOfferRevision;
 			OutState.bCanSkipShop = !bLevelUp && !LocalPlayer->bShopDone;
+			if (OutState.bCanSkipShop) OutState.ShopWeaponSlots = LocalPlayer->ShopWeaponSlots;
 			if (!bLevelUp && !LocalPlayer->bShopDone && LocalPlayer->bShopWeaponSlotsFull)
 			{
 				OutState.ShopHint = TEXT("Waffenplätze belegt. Aufwertungen bleiben möglich.");

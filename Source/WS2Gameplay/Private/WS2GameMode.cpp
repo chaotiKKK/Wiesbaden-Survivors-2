@@ -1197,6 +1197,14 @@ void AWS2GameMode::UpdateNetState()
 			const FPersonalShop* Personal = PersonalShops.Find(Pawn);
 			Row.bShopDone = !Personal || Personal->bDone;
 			Row.bShopWeaponSlotsFull = !bLevelUpShop && !Pawn->HasFreeWeaponSlot();
+			if (!bLevelUpShop && !Row.bShopDone)
+			{
+				Row.ShopWeaponSlots.Reserve(FWS2ShopWeaponSlot::Count);
+				for (int32 Slot = 0; Slot < FWS2ShopWeaponSlot::Count; ++Slot)
+				{
+					Row.ShopWeaponSlots.Add(Pawn->DescribeShopWeaponSlot(Slot));
+				}
+			}
 			Row.PersonalShopOffers = Personal ? Personal->Offers : ShopOffers;
 			Row.ShopOfferRevision = Personal ? Personal->Revision : State.ShopRevision;
 			const int32 Count = FMath::Min(Row.PersonalShopOffers.Num(), FWS2CoopPlayer::ShopWeaponMaskCapacity);
@@ -1252,6 +1260,9 @@ void AWS2GameMode::RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal)
 		Personal.MerchantRerolls, Starter, [Pawn](const WS2::FWeaponDef& Weapon, int32 Tier)
 	{
 		return Pawn->CanBuyWeapon(Weapon.Id, Tier);
+	}, [Pawn](const WS2::FWeaponDef& Weapon)
+	{
+		return Pawn->GetOwnedWeaponTier(Weapon.Id);
 	}));
 }
 
@@ -1592,6 +1603,29 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
 	State.Status = FString::Printf(TEXT("NEUE ANGEBOTE %d  (-%d)"), RerollCount, Cost);
 	UE_LOG(LogWS2, Display, TEXT("REROLL %d bought for %d mats (wave=%d offers=%d)"),
 		RerollCount, Cost, State.Wave, ShopOffers.Num());
+}
+
+bool AWS2GameMode::RecycleShopWeapon(int32 Slot, AWS2PlayerPawn* Buyer, int32 ExpectedRevision)
+{
+	if (!bShopOpen || bLevelUpShop || HasFinishedRun() || !IsValid(Buyer) || !PlayerPawns.Contains(Buyer)) return false;
+	FPersonalShop* Personal = PersonalShops.Find(Buyer);
+	if (!Personal || Personal->bDone || ExpectedRevision != Personal->Revision) return false;
+
+	const FWS2ShopWeaponSlot Equipped = Buyer->DescribeShopWeaponSlot(Slot);
+	if (Equipped.Refund <= 0 || State.Materials > MAX_int32 - Equipped.Refund || !Buyer->RecycleSecondaryWeapon(Slot)) return false;
+
+	State.Materials += Equipped.Refund;
+	Personal->Revision = ++ShopRevisionCounter;
+	for (FWS2ShopOffer& Offer : Personal->Offers)
+	{
+		Offer.Revision = Personal->Revision;
+		if (Offer.Kind == TEXT("weapon")) Offer.CurrentWeaponTier = Buyer->GetOwnedWeaponTier(Offer.Id);
+	}
+	SyncHostShopView();
+	AddToast(FString::Printf(TEXT("%s zerlegt · +%d Material"), *Equipped.Label, Equipped.Refund));
+	WS2PackageTrace::Write(FString::Printf(TEXT("SHOP weapon recycled slot=%d tier=%d refund=%d revision=%d"),
+		Slot, Equipped.Tier, Equipped.Refund, Personal->Revision));
+	return true;
 }
 
 void AWS2GameMode::SkipShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
@@ -2344,7 +2378,7 @@ FString AWS2GameMode::BuildShopPoolProofJson() const
 			for (int32 Reroll = 0; Reroll < 4; ++Reroll)
 			{
 				const TArray<FWS2ShopOffer> Offers = WS2MerchantDraw::Draw(Db, RunId, Wave, 0, Reroll, nullptr,
-					[](const WS2::FWeaponDef&, int32) { return true; });
+					[](const WS2::FWeaponDef&, int32) { return true; }, [](const WS2::FWeaponDef&) { return INDEX_NONE; });
 				for (const FWS2ShopOffer& Offer : Offers)
 				{
 					if (Offer.Kind == TEXT("item")) ReachItems.Add(Offer.Id);

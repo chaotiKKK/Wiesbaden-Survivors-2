@@ -8,10 +8,26 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from package_android import ANDROID_SETTINGS, QA_DISPLAY_NAME, QA_PACKAGE
 from release_build import PROJECT
 
 
-def stage_preview(destination: Path, renderer: str) -> Path:
+def configure_android_qa(staged: Path) -> None:
+    path = staged / "Config/Android/AndroidEngine.ini"
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    start = lines.index(f"[{ANDROID_SETTINGS}]") + 1
+    end = next((index for index in range(start, len(lines)) if lines[index].lstrip().startswith("[")), len(lines))
+    settings = {
+        "packagename": f"PackageName={QA_PACKAGE}",
+        "applicationdisplayname": f"ApplicationDisplayName={QA_DISPLAY_NAME}",
+        "buseexternalfilesdir": "bUseExternalFilesDir=true",
+    }
+    remaining = [line for line in lines[start:end] if line.partition("=")[0].strip().lower() not in settings]
+    lines[start:end] = [*settings.values(), *remaining]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def stage_preview(destination: Path, renderer: str, *, android_qa: bool = False) -> Path:
     source = PROJECT.parent.resolve()
     destination = destination.resolve()
     if destination == source or source in destination.parents:
@@ -46,6 +62,8 @@ def stage_preview(destination: Path, renderer: str) -> Path:
                 f"r.OIT.Method={method}\n"
                 "r.AVBOIT.NonNanite=1\n"
             )
+        if android_qa:
+            configure_android_qa(staged)
         staged.rename(destination)
     return destination / PROJECT.name
 
@@ -55,9 +73,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True, help="New directory outside the source checkout")
     parser.add_argument("--renderer", choices=("avboit", "standard"), default="avboit",
                         help="Windows rendering profile for the preview copy")
+    parser.add_argument("--android-qa", action="store_true", help="Use an isolated Android package ID and app-scoped storage")
     args = parser.parse_args()
     try:
-        project = stage_preview(args.out, args.renderer)
+        project = stage_preview(args.out, args.renderer, android_qa=args.android_qa)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Could not stage UE 5.9 Preview: {error}\n")
     print(f"UE 5.9 Preview project ({args.renderer}): {project}")

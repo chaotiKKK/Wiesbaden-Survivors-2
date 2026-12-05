@@ -101,7 +101,7 @@ void SWS2HeroPreview::Construct(const FArguments& InArgs)
 	bTouchLayout = InArgs._TouchLayout;
 	PreviewBrush.DrawAs = ESlateBrushDrawType::Image;
 	PreviewBrush.ImageType = ESlateBrushImageType::FullColor;
-	const float Size = bTouchLayout ? 244.f : 280.f;
+	const float Size = bTouchLayout ? 264.f : 412.f;
 	ForceVolatile(true);
 	ChildSlot
 	[
@@ -186,14 +186,14 @@ bool SWS2HeroPreview::CreateStage()
 	PostProcess.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
 	PostProcess.AutoExposureApplyPhysicalCameraExposure = false;
 	PostProcess.bOverride_AutoExposureBias = true;
-	PostProcess.AutoExposureBias = 0.35f;
+	PostProcess.AutoExposureBias = -0.10f;
 	PostProcess.bOverride_VignetteIntensity = true;
 	PostProcess.VignetteIntensity = 0.32f;
 	Camera->ShowOnlyActors.Add(LocalStage);
 	UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(Camera, NAME_None, RF_Transient);
 	Target->RenderTargetFormat = RTF_RGBA8;
 	Target->ClearColor = FLinearColor(0.008f, 0.020f, 0.032f, 1.0f);
-	const int32 Resolution = bTouchLayout ? 320 : 384;
+	const int32 Resolution = bTouchLayout ? 320 : 512;
 	Target->InitAutoFormat(Resolution, Resolution);
 	Camera->TextureTarget = Target;
 	Camera->RegisterComponent();
@@ -212,9 +212,9 @@ bool SWS2HeroPreview::CreateStage()
 			FTransform(FRotator::ZeroRotator, FVector(0.0, 0.0, -5.0), FVector(0.76, 0.76, 0.075)),
 			FLinearColor(0.038f, 0.11f, 0.14f));
 	}
-	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewKey"), FVector(145.0, 45.0, 160.0), FLinearColor(1.0f, 0.92f, 0.84f), 26.f);
+	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewKey"), FVector(145.0, 45.0, 160.0), FLinearColor(1.0f, 0.92f, 0.84f), 17.f);
 	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewFill"), FVector(110.0, -100.0, 115.0), FLinearColor(0.78f, 0.90f, 1.0f), 10.f);
-	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewRim"), FVector(-90.0, 75.0, 145.0), FLinearColor(0.44f, 0.89f, 1.0f), 13.f);
+	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewRim"), FVector(-90.0, 75.0, 145.0), FLinearColor(0.44f, 0.89f, 1.0f), 11.f);
 	return true;
 }
 
@@ -256,6 +256,14 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	Model->SetSkeletalMeshAsset(Mesh);
 	ApplyMeshyHeroMaterial(*Model);
 	ModelForwardYaw = GetModelForwardYaw(*Mesh);
+	if (USceneCaptureComponent2D* Camera = Capture.Get())
+	{
+		const FVector OrbitDirection = FVector(230.f, 110.f, 0.f).GetSafeNormal();
+		const double Distance = Height * 0.60 / FMath::Tan(FMath::DegreesToRadians(Camera->FOVAngle * 0.5f));
+		const FVector Position = OrbitDirection * Distance + FVector(0.0, 0.0, Height * 0.65);
+		Camera->SetRelativeLocation(Position);
+		Camera->SetRelativeRotation((FVector(0.0, 0.0, Height * 0.51) - Position).Rotation());
+	}
 	Model->SetRelativeScale3D(FVector(Scale));
 	Model->SetRelativeLocation(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale);
 	Model->SetVisibility(true);

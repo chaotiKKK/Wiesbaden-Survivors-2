@@ -83,6 +83,9 @@ public:
 	void ApplyHeroStats(const FString& HeroId, bool bResetHealth = true);
 	bool HasFreeWeaponSlot() const;
 	EWS2WeaponPurchaseBlock GetWeaponPurchaseBlock(const FString& WeaponId, int32 Tier) const;
+	int32 GetOwnedWeaponTier(const FString& WeaponId) const;
+	FWS2ShopWeaponSlot DescribeShopWeaponSlot(int32 Slot) const;
+	bool RecycleSecondaryWeapon(int32 Slot);
 	/** New weapons need an empty slot. An owned weapon requires a strictly higher tier. */
 	bool CanBuyWeapon(const FString& WeaponId, int32 Tier) const
 	{

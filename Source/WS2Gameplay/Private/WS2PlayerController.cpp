@@ -47,6 +47,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -80,6 +81,25 @@ namespace
 {
 	bool GStudioIntroShown = false;
 	FString GPendingManualLanTarget;
+
+	FText CombatKeyLabel(const FKey& Key)
+	{
+		static const TPair<FKey, const TCHAR*> Labels[] = {
+			{ EKeys::LeftShift, TEXT("Umschalt L") }, { EKeys::SpaceBar, TEXT("Leertaste") },
+			{ EKeys::Gamepad_FaceButton_Top, TEXT("Pad oben") }, { EKeys::Gamepad_FaceButton_Left, TEXT("Pad links") },
+			{ EKeys::Gamepad_LeftShoulder, TEXT("Schulter L") }, { EKeys::Gamepad_RightShoulder, TEXT("Schulter R") },
+			{ EKeys::Gamepad_LeftTrigger, TEXT("Trigger L") }, { EKeys::Gamepad_RightTrigger, TEXT("Trigger R") },
+			{ EKeys::Gamepad_LeftThumbstick, TEXT("Stick L") }, { EKeys::Gamepad_RightThumbstick, TEXT("Stick R") }
+		};
+		for (const TPair<FKey, const TCHAR*>& Label : Labels)
+		{
+			if (Key == Label.Key)
+			{
+				return FText::FromString(Label.Value);
+			}
+		}
+		return Key.GetDisplayName(false);
+	}
 
 	const WS2::FHeroDef* FindStandalonePreviewHero(ENetMode NetMode)
 	{
@@ -1108,9 +1128,9 @@ namespace
 		const FLinearColor Muted = WS2InterfaceStyle::Muted;
 		const FLinearColor Value(0.94f, 0.97f, 1.f, 1.f);
 		const bool bTouch = UseMobileTouchLayout();
-		const FMargin ButtonPadding = bTouch ? FMargin(22.f, 26.f) : FMargin(4.f, 2.f);
-		const float HelperSize = bTouch ? 23.f : 13.f;
-		const float ButtonSize = bTouch ? 31.f : 15.f;
+		const FMargin ButtonPadding = bTouch ? FMargin(22.f, 26.f) : FMargin(13.f, 9.f);
+		const float HelperSize = bTouch ? 23.f : 16.f;
+		const float ButtonSize = bTouch ? 31.f : 18.f;
 		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
@@ -1153,70 +1173,95 @@ namespace
 				];
 		};
 
+		auto HeroButton = [Lobby, ButtonPadding, ButtonSize](const TCHAR* Label, const TCHAR* Tooltip, int32 Direction)
+		{
+			return SNew(SButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.ContentPadding(ButtonPadding)
+				.HAlign(HAlign_Center)
+				.ToolTipText(FText::FromString(Tooltip))
+				.OnClicked_Lambda([Lobby, Direction]()
+				{
+					const int32 Count = Lobby->HeroIds.Num();
+					if (Count > 0)
+					{
+						Lobby->HeroIndex = (Lobby->HeroIndex + Count + Direction) % Count;
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(Label))
+					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+				];
+		};
+
+		const TSharedRef<SWidget> Preview =
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.10f, 0.30f, 0.37f, 1.f))
+			.Padding(2.f)
+			[
+				SNew(SWS2HeroPreview)
+				.World(World)
+				.TouchLayout(bTouch)
+				.HeroId_Lambda([Lobby]() -> FString
+				{
+					return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : FString();
+				})
+			];
+
 		const TSharedRef<SWidget> Form =
 			SNew(SBox)
-			.WidthOverride(bTouch ? 1180.f : 740.f)
+			.WidthOverride(bTouch ? 830.f : 620.f)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
-					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 48.f : 32.f); })
+					.Text(FText::FromString(TEXT("SPIELFIGUR")))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Accent)
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 8.f)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
-					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
-					.ColorAndOpacity(Muted)
+					.Text_Lambda([Lobby]()
+					{
+						return Lobby->HeroNames.IsValidIndex(Lobby->HeroIndex)
+							? FText::FromString(Lobby->HeroNames[Lobby->HeroIndex]) : FText::GetEmpty();
+					})
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 39.f : 29.f); })
+					.ColorAndOpacity(Value)
+					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 22.f, 0.f)
-				[
-					SNew(SBorder)
-					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-					.BorderBackgroundColor(FLinearColor(0.10f, 0.30f, 0.37f, 1.f))
-					.Padding(2.f)
-					[
-						SNew(SWS2HeroPreview)
-						.World(World)
-						.TouchLayout(bTouch)
-						.HeroId_Lambda([Lobby]() -> FString
-						{
-							return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : FString();
-						})
-					]
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
+					[ HeroButton(TEXT("ZURÜCK"), TEXT("Vorherige Spielfigur"), -1) ]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
+					[ HeroButton(TEXT("WEITER"), TEXT("Nächste Spielfigur"), 1) ]
 				]
-				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()
-					[ CycleRow(TEXT("HELD"), Lobby->HeroNames, &Lobby->HeroIndex) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
-					[
-						SNew(STextBlock)
-						.Text_Lambda([Lobby]()
+					SNew(STextBlock)
+					.Text_Lambda([Lobby]()
+					{
+						const WS2::FDatabase& Db = WS2::FDatabase::Get();
+						const WS2::FHeroDef* Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex)
+							? Db.FindHero(Lobby->HeroIds[Lobby->HeroIndex]) : nullptr;
+						if (!Hero)
 						{
-							const WS2::FDatabase& Db = WS2::FDatabase::Get();
-							const WS2::FHeroDef* Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex)
-								? Db.FindHero(Lobby->HeroIds[Lobby->HeroIndex]) : nullptr;
-							if (!Hero)
-							{
-								return FText::GetEmpty();
-							}
-							const WS2::FWeaponDef* Weapon = Db.FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon);
-							return FText::FromString(FString::Printf(TEXT("Startwaffe %s\nFähigkeit %s"),
-								Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name));
-						})
-						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
-						.ColorAndOpacity(Muted)
-						.AutoWrapText(true)
-					]
-				]
+							return FText::GetEmpty();
+						}
+						const WS2::FWeaponDef* Weapon = Db.FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon);
+						return FText::FromString(FString::Printf(TEXT("Startwaffe %s\nFähigkeit %s"),
+							Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name));
+					})
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+					.ColorAndOpacity(Muted)
+					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 				[
@@ -1330,7 +1375,39 @@ namespace
 		[
 			SNew(SScrollBox)
 			+ SScrollBox::Slot().HAlign(HAlign_Center)
-			[ Form ]
+			[
+				SNew(SBox)
+				.WidthOverride(bTouch ? 1160.f : 1080.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 48.f : 42.f); })
+						.ColorAndOpacity(Accent)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
+						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+						.ColorAndOpacity(Muted)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SWrapBox)
+						.UseAllottedSize(true)
+						.PreferredSize(bTouch ? 1160.f : 1080.f)
+						.InnerSlotPadding(FVector2D(28.0, 20.0))
+						.HAlign(HAlign_Center)
+						+ SWrapBox::Slot().VAlign(VAlign_Top)
+						[ Preview ]
+						+ SWrapBox::Slot().VAlign(VAlign_Top).FillEmptySpace(true)
+						[ Form ]
+					]
+				]
+			]
 		];
 
 		const TSharedRef<SWidget> LobbyScreen = SNew(SOverlay)
@@ -1961,14 +2038,14 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.AbilityShortcut_Lambda([]
 		{
 			using EBinding = WS2Settings::EBinding;
-			return FText::Format(FText::FromString(TEXT("{0} / {1}")), WS2Settings::Key(EBinding::Ability).GetDisplayName(false),
-				WS2Settings::Key(EBinding::PadAbility).GetDisplayName(false));
+			return FText::Format(FText::FromString(TEXT("{0} / {1}")), CombatKeyLabel(WS2Settings::Key(EBinding::Ability)),
+				CombatKeyLabel(WS2Settings::Key(EBinding::PadAbility)));
 		})
 		.EvadeShortcut_Lambda([]
 		{
 			using EBinding = WS2Settings::EBinding;
-			return FText::Format(FText::FromString(TEXT("{0} / {1}")), WS2Settings::Key(EBinding::Evade).GetDisplayName(false),
-				WS2Settings::Key(EBinding::PadEvade).GetDisplayName(false));
+			return FText::Format(FText::FromString(TEXT("{0} / {1}")), CombatKeyLabel(WS2Settings::Key(EBinding::Evade)),
+				CombatKeyLabel(WS2Settings::Key(EBinding::PadEvade)));
 		})
 		.MovementShortcut_Lambda([]
 		{
@@ -1978,6 +2055,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 				WS2Settings::Key(EBinding::MoveDown).GetDisplayName(false), WS2Settings::Key(EBinding::MoveRight).GetDisplayName(false));
 		})
 		.OnPickShop_UObject(this, &AWS2PlayerController::PickShop)
+		.OnRecycleShopWeapon_UObject(this, &AWS2PlayerController::RecycleShopWeapon)
 		.OnRerollShop_UObject(this, &AWS2PlayerController::RerollShop)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
 		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
@@ -2601,7 +2679,6 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 		};
 
-		bool bAnyCenterVisible = false;
 		const FWS2WaveSpawnWarning* EdgeWarning = nullptr;
 		FVector2D EdgeOrigin;
 		const FVector2D ViewCenter = PixelView.GetCenter();
@@ -2625,11 +2702,11 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 				}
 			}
 			FVector2D Screen;
-			if (!bDrawIngress || !FSceneView::ProjectWorldToScreen(Warning.Origin, ViewRect, ViewProjection, Screen))
+			if (!bDrawIngress || !FSceneView::ProjectWorldToScreen(Warning.Origin, ViewRect, ViewProjection, Screen)
+				|| BossWarningScreen::ContainsPoint(PixelView, Screen))
 			{
 				continue;
 			}
-			bAnyCenterVisible |= BossWarningScreen::ContainsPoint(PixelView, Screen);
 			const double DistanceSq = (Screen - ViewCenter).SizeSquared();
 			if (DistanceSq < EdgeDistanceSq)
 			{
@@ -2639,9 +2716,9 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 		}
 
-		// A beat outside the camera gets one directional tell. Individual glyphs mark the exact spawn points in view.
+		// Mark the nearest offscreen approach even if another member of the beat is visible.
 		BossWarningScreen::FIngressChevron Arrow;
-		if (!bAnyCenterVisible && EdgeWarning &&
+		if (EdgeWarning &&
 			BossWarningScreen::PlaceIngressChevron(EdgeOrigin, ViewCenter, PixelView, ViewCenter, Unit, Arrow))
 		{
 			FWS2AbilityScreenPath Path;
@@ -4505,7 +4582,8 @@ void AWS2PlayerController::ServerStartRun_Implementation()
 
 void AWS2PlayerController::PickShop(int32 Index)
 {
-	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome() || !HudState->ShopOffers.IsValidIndex(Index))
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome() || !HudState->ShopOffers.IsValidIndex(Index)
+		|| (HudWidget.IsValid() && HudWidget->IsShopInventoryOpen()))
 	{
 		return;
 	}
@@ -4533,7 +4611,8 @@ void AWS2PlayerController::ServerPickShop_Implementation(int32 Index, int32 Expe
 
 void AWS2PlayerController::RerollShop()
 {
-	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome())
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome()
+		|| (HudWidget.IsValid() && HudWidget->IsShopInventoryOpen()))
 	{
 		return;
 	}
@@ -4543,6 +4622,23 @@ void AWS2PlayerController::RerollShop()
 		return;
 	}
 	ServerRerollShop(HudState->ShopRevision);
+}
+
+void AWS2PlayerController::RecycleShopWeapon(int32 Slot)
+{
+	if (!IsLocalController() || PauseWidget.IsValid() || HasRunOutcome() || !HudState.IsValid()
+		|| !HudState->bShopOpen || !HudState->bCanSkipShop || !HudState->ShopWeaponSlots.IsValidIndex(Slot)
+		|| HudState->ShopWeaponSlots[Slot].Refund <= 0) return;
+	if (HasAuthority()) ServerRecycleShopWeapon_Implementation(Slot, HudState->ShopRevision);
+	else ServerRecycleShopWeapon(Slot, HudState->ShopRevision);
+}
+
+void AWS2PlayerController::ServerRecycleShopWeapon_Implementation(int32 Slot, int32 ExpectedRevision)
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->RecycleShopWeapon(Slot, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
+	}
 }
 
 void AWS2PlayerController::ServerRerollShop_Implementation(int32 ExpectedRevision)

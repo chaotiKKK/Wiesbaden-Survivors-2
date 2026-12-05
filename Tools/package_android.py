@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import configparser
 import contextlib
 import hashlib
 import json
@@ -20,6 +21,24 @@ from release_build import PROJECT, RUN_UAT, find_ue_root
 
 ABIS = {"arm64": "arm64-v8a", "x64": "x86_64"}
 ARCHITECTURES = {"arm64": ("arm64",), "x64": ("x64",), "both": ("arm64", "x64")}
+ANDROID_SETTINGS = "/Script/AndroidRuntimeSettings.AndroidRuntimeSettings"
+RELEASE_PACKAGE = "de.wiesbadensurvivors.ws2"
+QA_PACKAGE = RELEASE_PACKAGE + ".qa"
+QA_DISPLAY_NAME = "Wiesbaden Survivors 2 (Test)"
+
+
+def validate_android_project(project: Path, expected_package: str) -> None:
+    path = project.parent / "Config/Android/AndroidEngine.ini"
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    with path.open(encoding="utf-8-sig") as stream:
+        config.read_file(stream)
+    if config.get(ANDROID_SETTINGS, "PackageName", fallback="") != expected_package:
+        raise ValueError(f"Expected PackageName={expected_package} in {path}")
+    if expected_package == QA_PACKAGE:
+        if config.get(ANDROID_SETTINGS, "bUseExternalFilesDir", fallback="").lower() != "true":
+            raise ValueError(f"Android QA requires bUseExternalFilesDir=true in {path}")
+        if config.get(ANDROID_SETTINGS, "ApplicationDisplayName", fallback="") != QA_DISPLAY_NAME:
+            raise ValueError(f"Expected ApplicationDisplayName={QA_DISPLAY_NAME} in {path}")
 
 
 def is_jdk_21(java: Path) -> bool:
@@ -56,7 +75,8 @@ def android_environment(sdk: Path, ndk: Path, java: Path):
                 os.environ[key] = value
 
 
-def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: str) -> dict:
+def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: str, *,
+               expected_package: str = RELEASE_PACKAGE) -> dict:
     abi = ABIS[architecture]
     with zipfile.ZipFile(apk) as bundle:
         names = set(bundle.namelist())
@@ -84,8 +104,19 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
             raise RuntimeError(f"Missing Android LAN permission {permission}")
     package = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",
                         manifest, re.MULTILINE)
-    if not package or package[1] != "de.wiesbadensurvivors.ws2" or "launchable-activity:" not in manifest:
-        raise RuntimeError("Unexpected launchable Android application identity")
+    if not package or package[1] != expected_package or "launchable-activity:" not in manifest:
+        raise RuntimeError(f"Unexpected launchable Android application identity (expected {expected_package})")
+    if expected_package == QA_PACKAGE:
+        xml = subprocess.run(
+            [str(aapt), "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        storage = re.findall(
+            r'(?m)^\s*A: [^\n]*:name\([^)]*\)="com\.epicgames\.unreal\.GameActivity\.bUseExternalFilesDir"'
+            r'[^\n]*\n\s*A: [^\n]*:value\([^)]*\)=(\S+)', xml,
+        )
+        if storage != ["true"]:
+            raise RuntimeError("Android QA APK requires bUseExternalFilesDir=true in its manifest")
     with apk.open("rb") as stream:
         checksum = hashlib.file_digest(stream, "sha256").hexdigest()
     return {
@@ -108,9 +139,15 @@ def main() -> int:
     parser.add_argument("--texture-format", choices=("ETC2", "ASTC"), default="ETC2")
     parser.add_argument("--zen-cache", type=Path, help="Writable Zen cache directory on the build volume")
     parser.add_argument("--check", action="store_true", help="Inspect prerequisites without starting Unreal")
+    parser.add_argument("--android-qa", action="store_true", help="Build the isolated side-by-side Android test app")
     args = parser.parse_args()
 
     project = args.project.resolve(strict=True)
+    expected_package = QA_PACKAGE if args.android_qa else RELEASE_PACKAGE
+    try:
+        validate_android_project(project, expected_package)
+    except (OSError, configparser.Error, ValueError) as error:
+        parser.exit(1, f"Could not validate Android package configuration: {error}\n")
     ue = find_ue_root(args.ue_root, project=project)
     output = args.out.resolve()
     versions = json.loads((ue / "Engine/Config/Android/Android_SDK.json").read_text(encoding="utf-8-sig"))
@@ -143,6 +180,7 @@ def main() -> int:
         missing.append(f"Zen cache needs {ue_cache_plan.format_gib(ue_cache_plan.DEFAULT_MIN_FREE_BYTES)} free on {cache_dir}")
     plan = {"engine": str(ue), "project": str(project), "sdk": str(sdk), "ndk": str(ndk), "jdk": str(java) if java else None,
             "architecture": args.architecture, "configuration": args.configuration, "texture_format": args.texture_format,
+            "expected_package": expected_package,
             "free_bytes": disk, "blocking_prerequisites": missing}
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if missing or args.check:
@@ -172,7 +210,7 @@ def main() -> int:
         if len(matches) != 1:
             raise RuntimeError(f"Expected exactly one packaged Android executable for {arch}")
         source = matches[0]
-        package = verify_apk(source, aapt, signer, java, arch)
+        package = verify_apk(source, aapt, signer, java, arch, expected_package=expected_package)
         destination = output / f"WiesbadenSurvivors2-Android-{arch}.apk"
         package["apk"] = str(destination)
         verified.append((source, destination, package))

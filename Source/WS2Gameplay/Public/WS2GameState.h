@@ -69,6 +69,9 @@ struct FWS2CoopPlayer
 
 	UPROPERTY()
 	TArray<FWS2ShopOffer> PersonalShopOffers;
+
+	UPROPERTY()
+	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
 };
 
 USTRUCT()

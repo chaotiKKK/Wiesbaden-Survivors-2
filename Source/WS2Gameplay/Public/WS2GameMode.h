@@ -49,6 +49,7 @@ public:
 	void SetFrameTag(const FString& Tag) { CurrentFrameTag = Tag; }
 	void OpenShop(bool bLevelUp);
 	bool PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
+	bool RecycleShopWeapon(int32 Slot, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
 	void RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
 	void SkipShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
 	bool IsShopOpen() const { return bShopOpen; }

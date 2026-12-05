@@ -473,9 +473,11 @@ private:
 	void TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount, bool bLegacy);
 	bool DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, const FVector2D& Fallback,
 		float PushDistance) const;
-	void KillEnemy(int32 Index);
+	void KillEnemy(int32 Index, const FVector2D& FinalBlow = FVector2D::ZeroVector,
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
 	void InitEnemyDefeatMeshes();
-	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def);
+	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def, const FVector2D& FinalBlow,
+		EWS2WeaponStyle Style);
 	void RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects);
 	void PublishBossDefeat(const FEnemy& Enemy);
 	static bool IsMetallicBossDefeat(int32 BossIndex);
@@ -486,7 +488,7 @@ private:
 	float DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
 		const FString& Element = FString(), float SlowTime = 0.f, float BurnDps = 0.f,
 		float StunTime = 0.f, float ArmorPierce = 0.f, bool bPeriodic = false,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FProjectile* Projectile = nullptr);
 
 	UInstancedStaticMeshComponent* EnsureEnemyMesh(int32 DefIndex);
 	UInstancedStaticMeshComponent* EnsureBossMesh(int32 BossDefIndex);

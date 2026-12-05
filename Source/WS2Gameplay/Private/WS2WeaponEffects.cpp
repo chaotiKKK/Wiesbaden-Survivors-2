@@ -486,6 +486,8 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const FVector2D Side(-Direction.Y, Direction.X);
 		const bool bImpact = Fx.Kind == EWS2WeaponFxKind::Impact;
 		const bool bMuzzle = Fx.Kind == EWS2WeaponFxKind::Muzzle;
+		const bool bDartContact = (bImpact || Fx.Kind == EWS2WeaponFxKind::Deflect)
+			&& Fx.Aperture == static_cast<float>(EWS2ProjectileSilhouette::Dart);
 		const TCHAR* Family = WS2WeaponVisual::Profile(Fx.Style).Family;
 		const bool bOmitImpact = bLayoutFixture && bImpact && (Omit == TEXT("all") || Omit == Family);
 		const TConstArrayView<FBox2D> Guards(Protected.GetData(), bMuzzle ? MuzzleGuardCount : Protected.Num());
@@ -682,31 +684,48 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		}
 		case EWS2WeaponFxKind::Impact:
 		{
-			const bool bFluid = Fx.Style == EWS2WeaponStyle::Water;
 			const double Size = Fx.Size * FMath::Lerp(1.0, 1.23, Motion);
-			Sprite(Fx.Start, bFluid ? 2 : 1, Heading, Size, Size);
+			FParticleFan Fan = ParticleFan(Fx.Style);
+			if (bDartContact)
+			{
+				// Pinpoint contact at the dart tip, followed by two short splitting glints.
+				Sprite(Fx.Start, 1, Heading, Size * 0.78, Size * 0.38, Fx.StartHeight);
+				Fan = {25.0, 31.0, 13.0, 15.0, 2.45, 2};
+				EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 43.0, 0.78, 1.32));
+				break;
+			}
+			const int32 StyleRow = MuzzleRow(Fx.Style);
+			const int32 ContactRow = StyleRow == 0 ? 1 : StyleRow;
+			const bool bFluid = Fx.Style == EWS2WeaponStyle::Water;
+			const bool bPressure = ContactRow == 3;
+			Sprite(Fx.Start, ContactRow, Heading, Size * (bPressure ? 1.15 : 1.0), Size, Fx.StartHeight);
+			const double Travel = 1.0 - FMath::Square(1.0 - Motion);
 			for (const double Sign : {-1.0, 1.0})
 			{
-				const double Travel = 1.0 - FMath::Square(1.0 - Motion);
 				const FVector2D Drift = (Direction * (bFluid ? 0.52 : 0.8) + Side * Sign) * Travel * Size * 0.68;
-				Sprite(Fx.Start + Drift, bFluid ? 2 : 1, Heading + Sign * (bFluid ? 53.0 : 34.0),
-					Size * 0.50, Size * (bFluid ? 0.42 : 0.27));
+				Sprite(Fx.Start + Drift, ContactRow, Heading + Sign * (bFluid ? 53.0 : 34.0),
+					Size * 0.50, Size * (bFluid ? 0.42 : 0.27), Fx.StartHeight + Travel * (bFluid ? 14.0 : 4.0));
 			}
-			EmitFan(ParticleFan(Fx.Style), ReferenceHeight, FMath::Clamp(Size / 48.0, 0.72, 1.35));
+			EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 48.0, 0.72, 1.35));
 			break;
 		}
 		case EWS2WeaponFxKind::Deflect:
 		{
-			// A shallow contact flare throws two short glints back towards the shooter.
-			const double Travel = 4.0 + Motion * Fx.Size;
+			// Follow the reflected flight vector of a glancing strike.
+			const bool bWater = Fx.Style == EWS2WeaponStyle::Water;
+			const double Travel = 4.0 + Motion * Fx.Size * (bDartContact ? 1.32 : 1.0);
+			const double Spread = bDartContact ? 13.0 : bWater ? 65.0 : 36.0;
 			for (const double Sign : {-1.0, 1.0})
 			{
-				const FVector2D Ricochet = Direction.GetRotated(Sign * 44.0);
+				const FVector2D Ricochet = Direction.GetRotated(Sign * Spread);
 				const FVector2D End = Fx.Start + Ricochet * Travel;
-				const FVector2D Tail = End - Ricochet * FMath::Lerp(12.0, 2.5, Motion);
-				const double Height = ReferenceHeight + 44.0 * Motion * (1.0 - Motion);
-				Segment(Tail, End, FMath::Lerp(4.0, 1.2, Motion), false, Height, Height);
-				Segment(FMath::Lerp(Tail, End, 0.31), End, FMath::Lerp(2.15, 0.65, Motion), true, Height, Height);
+				const FVector2D Tail = End - Ricochet * FMath::Lerp(bDartContact ? 19.0 : 12.0, 2.5, Motion);
+				const double Height = Fx.StartHeight + 44.0 * Motion * (1.0 - Motion);
+				Segment(Tail, End, FMath::Lerp(bWater ? 6.0 : 4.0, 1.2, Motion), false, Height, Height);
+				if (!bWater)
+				{
+					Segment(FMath::Lerp(Tail, End, 0.31), End, FMath::Lerp(2.15, 0.65, Motion), true, Height, Height, true);
+				}
 			}
 			break;
 		}
@@ -875,10 +894,10 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		if (bTrace && !TracedWeaponEffects.Contains(TraceKey))
 		{
 			TracedWeaponEffects.Add(TraceKey);
-			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f flight=%.5f"),
+			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f flight=%.5f dart=%d heading=%.2f"),
 				HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind),
 				WS2WeaponVisual::Profile(Fx.Style).Family, Row, Frame, Submitted, Fx.Size, Fx.Aperture,
-				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt, Fx.WaterTravelSeconds));
+				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt, Fx.WaterTravelSeconds, bDartContact ? 1 : 0, Heading));
 		}
 		if (!ShotStem.IsEmpty() && Motion >= 0.15f && Motion <= 0.68f && !CapturedWeaponEffectKinds.Contains(Kind)
 			&& !FScreenshotRequest::IsScreenshotRequested())

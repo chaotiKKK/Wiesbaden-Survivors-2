@@ -121,7 +121,7 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 	HeldWeapon->SetCastShadow(false);
 	HeldWeapon->SetHiddenInGame(true);
 
-	for (int32 Slot = 0; Slot < 6; ++Slot)
+	for (int32 Slot = 0; Slot < FWS2ShopWeaponSlot::Count; ++Slot)
 	{
 		const FName ComponentName(*FString::Printf(TEXT("Weapon%d"), Slot));
 		UWS2WeaponComponent* NewWeapon = CreateDefaultSubobject<UWS2WeaponComponent>(ComponentName);
@@ -259,14 +259,44 @@ EWS2WeaponPurchaseBlock AWS2PlayerPawn::GetWeaponPurchaseBlock(const FString& We
 	{
 		return EWS2WeaponPurchaseBlock::InvalidOffer;
 	}
-	for (const UWS2WeaponComponent* Candidate : Weapons)
+	const int32 OwnedTier = GetOwnedWeaponTier(WeaponId);
+	if (OwnedTier != INDEX_NONE)
 	{
-		if (Candidate && Candidate->GetWeaponId() == WeaponId)
-		{
-			return Tier > Candidate->GetTier() ? EWS2WeaponPurchaseBlock::None : EWS2WeaponPurchaseBlock::AlreadyEquipped;
-		}
+		return Tier > OwnedTier ? EWS2WeaponPurchaseBlock::None : EWS2WeaponPurchaseBlock::AlreadyEquipped;
 	}
 	return HasFreeWeaponSlot() ? EWS2WeaponPurchaseBlock::None : EWS2WeaponPurchaseBlock::SlotsFull;
+}
+
+int32 AWS2PlayerPawn::GetOwnedWeaponTier(const FString& WeaponId) const
+{
+	if (WeaponId.IsEmpty()) return INDEX_NONE;
+	for (const UWS2WeaponComponent* Candidate : Weapons)
+	{
+		if (Candidate && Candidate->GetWeaponId() == WeaponId) return Candidate->GetTier();
+	}
+	return INDEX_NONE;
+}
+
+FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
+{
+	FWS2ShopWeaponSlot Result;
+	const UWS2WeaponComponent* Equipped = Weapons.IsValidIndex(Slot) ? Weapons[Slot] : nullptr;
+	if (Equipped && Equipped->GetDef() && !Equipped->GetWeaponId().IsEmpty())
+	{
+		Result.Label = Equipped->GetDef()->Name;
+		Result.Tier = Equipped->GetTier();
+		// A secondary always yields less than the lowest merchant price for its tier.
+		if (Slot > 0) Result.Refund = 6 + 4 * FMath::Clamp(Result.Tier, 0, 3);
+	}
+	return Result;
+}
+
+bool AWS2PlayerPawn::RecycleSecondaryWeapon(int32 Slot)
+{
+	if (!HasAuthority() || Slot <= 0 || !Weapons.IsValidIndex(Slot) || !Weapons[Slot]
+		|| Weapons[Slot]->GetWeaponId().IsEmpty()) return false;
+	Weapons[Slot]->ClearWeapon();
+	return true;
 }
 
 UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId, int32 Tier)

@@ -8,6 +8,7 @@
 #include "WS2PlayerPawn.h"
 #include "WS2WaveCadence.h"
 #include "WS2WaveSpawnPlacementPolicy.h"
+#include "WS2CombatCameraFraming.h"
 
 bool UWS2WaveDirector::TryChooseInnenstadtBossEntry(const AWS2Arena& Arena, const AWS2Crowd& Crowd,
 	float Radius, FBossEntry& OutEntry) const
@@ -170,15 +171,12 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 	{
 		return false;
 	}
-	// Client cameras are local-only. Approximate a wide, density-zoomed view
-	// around every pawn; favor (never require) points outside every estimate.
-	// Small arenas or separated co-op players can cover the entire arena.
-	const FVector2D Extent = Arena.GetExtent();
-	constexpr double ReferenceAspect = 16.0 / 9.0;
-	const double Panorama = FMath::Max(Extent.Y, Extent.X / ReferenceAspect);
-	const double HalfVertical = Panorama * 0.53 / ReferenceAspect * 1.14;
-	const FVector2D ConservativeHalfView(HalfVertical, HalfVertical * (21.0 / 9.0));
-	constexpr double CameraLeadMargin = 100.0;
+	// Client cameras are local-only. Plan for a wide viewport and some growth
+	// during the warning. Small arenas or separated players can cover every spawn.
+	const bool bBoss = Crowd.HasBossAlive();
+	const int32 ForecastAlive = Crowd.GetAliveCount() + Count + 8;
+	const FVector2D ConservativeHalfView = WS2::CombatFraming::EstimatedHalfView(Arena.GetExtent(), ForecastAlive, bBoss);
+	const double CameraLeadMargin = bBoss ? 180.0 : 100.0;
 
 	const int32 FirstFlank = (Wave + 3 * SpawnBeatIndex + SpawnBeatAttempt) % 4;
 	for (int32 Index = 0; Index < Count; ++Index)

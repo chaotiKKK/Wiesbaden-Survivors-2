@@ -6,6 +6,7 @@
 #include "WS2GameState.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
+#include "WS2SaveGame.h"
 #include "WS2WeaponComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2IntermissionIntegrationTest, "WS2.Network.Intermission.IndividualRewardsAndShop",
@@ -87,7 +88,7 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
 
     UWS2WeaponComponent* Primary = A->GetWeapon();
     if (!TestNotNull(TEXT("host primary slot"), Primary)) { World->DestroyWorld(false); return false; }
-    Primary->SetWeapon(TEXT("dart"), 0);
+    A->ApplyHeroStats(TEXT("sylvia"));
     for (const TCHAR* Id : {TEXT("pistol"), TEXT("smg"), TEXT("shotgun"), TEXT("knife"), TEXT("spear")})
     {
         TestNotNull(TEXT("weapon fits into the remaining slots"), A->AddOrUpgradeWeapon(Id, 0));
@@ -110,23 +111,66 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("rejected weapon purchase leaves shared wallet alone"), Mode->State.Materials, WalletBeforeDeniedWeapon);
     TestEqual(TEXT("rejected purchase preserves primary darts"), Primary->GetWeaponId(), FString(TEXT("dart")));
 
-    FullSlotOffer.Id = TEXT("dart");
-    FullSlotOffer.Tier = 1;
-    const int32 UpgradeCost = FullSlotOffer.Cost;
+    Mode->State.Wave = 4;
+    const int32 GuestRevisionBeforeUpgrade = ShopB->Revision;
+    Mode->RefillMerchant(A, *ShopA);
+    const int32 UpgradeIndex = ShopA->Offers.IndexOfByPredicate([](const FWS2ShopOffer& Offer)
+    {
+        return Offer.Id == TEXT("dart") && Offer.Tier == 1;
+    });
+    const int32 HostItemIndex = ShopA->Offers.IndexOfByPredicate([](const FWS2ShopOffer& Offer) { return Offer.Kind == TEXT("item"); });
+    if (!TestTrue(TEXT("merchant draw offers darts and gear with a full loadout"),
+        UpgradeIndex != INDEX_NONE && HostItemIndex != INDEX_NONE))
+    {
+        World->DestroyWorld(false); return false;
+    }
+    const int32 UpgradeCost = ShopA->Offers[UpgradeIndex].Cost;
     Mode->UpdateNetState();
     Net->BuildHudState(0, HostHud);
-    TestTrue(TEXT("full loadout keeps the existing-weapon upgrade available"),
-        HostHud.ShopOffers.IsValidIndex(0) && HostHud.ShopOffers[0].bAvailable);
-    TestTrue(TEXT("host buys an in-place dart upgrade"), Mode->PickShop(0, A, ShopA->Revision));
+    TestTrue(TEXT("full loadout shows an eligible upgrade with the buyer's current tier"),
+        HostHud.ShopOffers.IsValidIndex(UpgradeIndex) && HostHud.ShopOffers[UpgradeIndex].bAvailable
+        && HostHud.ShopOffers[UpgradeIndex].CurrentWeaponTier == 0);
+    TestTrue(TEXT("host buys an in-place dart upgrade"), Mode->PickShop(UpgradeIndex, A, ShopA->Revision));
     TestTrue(TEXT("upgraded darts stay in the original primary slot"), A->GetWeapon() == Primary
         && Primary->GetWeaponId() == TEXT("dart") && Primary->GetTier() == 1);
     TestEqual(TEXT("weapon upgrade charges its price once"), Mode->State.Materials, WalletBeforeDeniedWeapon - UpgradeCost);
+    TestEqual(TEXT("a host's weapon upgrade keeps the guest's revision"), ShopB->Revision, GuestRevisionBeforeUpgrade);
+
+    Mode->UpdateNetState();
+    Net->BuildHudState(0, HostHud);
+    if (!TestTrue(TEXT("the host sees all six weapon slots"), HostHud.ShopWeaponSlots.Num() == 6))
+    {
+        World->DestroyWorld(false); return false;
+    }
+    TestEqual(TEXT("primary slot cannot be recycled"), HostHud.ShopWeaponSlots[0].Refund, 0);
+    const int32 Refund = HostHud.ShopWeaponSlots[1].Refund;
+    const int32 RecycleRevision = ShopA->Revision;
+    const int32 WalletBeforeRecycle = Mode->State.Materials;
+    const FString GuestWeapon = B->GetWeapon()->GetWeaponId();
+    const auto GuestOffersBeforeRecycle = ShopB->Offers;
+    TestTrue(TEXT("recyclable secondary has a material value"), Refund > 0);
+    TestFalse(TEXT("primary recycle refused"), Mode->RecycleShopWeapon(0, A, RecycleRevision));
+    TestFalse(TEXT("peer cannot use host revision"), Mode->RecycleShopWeapon(1, B, RecycleRevision));
+    TestTrue(TEXT("host recycles a secondary"), Mode->RecycleShopWeapon(1, A, RecycleRevision));
+    TestEqual(TEXT("recycle credits displayed refund exactly once"), Mode->State.Materials, WalletBeforeRecycle + Refund);
+    TestTrue(TEXT("secondary slot is available and primary stays"), A->HasFreeWeaponSlot() && Primary->GetWeaponId() == TEXT("dart"));
+    TestFalse(TEXT("stale recycle refused"), Mode->RecycleShopWeapon(1, A, RecycleRevision));
+    TestFalse(TEXT("empty secondary refused"), Mode->RecycleShopWeapon(1, A, ShopA->Revision));
+    TestEqual(TEXT("failed recycle does not credit materials"), Mode->State.Materials, WalletBeforeRecycle + Refund);
+    TestTrue(TEXT("recycle preserves peer inventory, offers and revision"), B->GetWeapon()->GetWeaponId() == GuestWeapon
+        && ShopB->Offers == GuestOffersBeforeRecycle && ShopB->Revision == GuestRevisionBeforeUpgrade);
+    FWS2SoloPawnCheckpoint RecycledInventory;
+    A->CaptureSoloCheckpoint(RecycledInventory);
+    TestTrue(TEXT("checkpoint captures the free secondary and upgraded primary"), RecycledInventory.Weapons.Num() == 6
+        && RecycledInventory.Weapons[0].Id == TEXT("dart") && RecycledInventory.Weapons[0].Tier == 1
+        && RecycledInventory.Weapons[1].Id.IsEmpty());
+    Mode->State.Wave = 1;
 
     const int32 RevA = ShopA->Revision, RevB = ShopB->Revision;
-    const int32 WalletBefore = Mode->State.Materials, Cost = ShopA->Offers[1].Cost;
-    TestTrue(TEXT("host buys an item"), Mode->PickShop(1, A, RevA));
+    const int32 WalletBefore = Mode->State.Materials, Cost = ShopA->Offers[HostItemIndex].Cost;
+    TestTrue(TEXT("host buys an item"), Mode->PickShop(HostItemIndex, A, RevA));
     TestEqual(TEXT("shared wallet charged once"), Mode->State.Materials, WalletBefore - Cost);
-    TestFalse(TEXT("duplicate purchase rejected"), Mode->PickShop(1, A, RevA));
+    TestFalse(TEXT("duplicate purchase rejected"), Mode->PickShop(HostItemIndex, A, RevA));
     TestEqual(TEXT("duplicate does not charge"), Mode->State.Materials, WalletBefore - Cost);
     TestTrue(TEXT("guest's own offer still available"), Mode->PickShop(1, B, RevB));
     AWS2PlayerPawn* Late = World->SpawnActor<AWS2PlayerPawn>(FVector(2000, 0, 0), FRotator::ZeroRotator);

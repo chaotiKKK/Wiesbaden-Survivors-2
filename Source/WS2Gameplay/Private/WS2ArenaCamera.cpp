@@ -8,6 +8,7 @@
 #include "Misc/CString.h"
 #include "Misc/Parse.h"
 #include "WS2CameraImpact.h"
+#include "WS2CombatCameraFraming.h"
 #include "WS2GameState.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2PackageTrace.h"
@@ -17,17 +18,22 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Cam, Log, All);
 
 namespace
 {
-	constexpr float ReferenceAspect = 16.f / 9.f;
-	constexpr float ReferenceHorizontalFov = 35.f;
+	using namespace WS2::CombatFraming;
 	constexpr double ArenaEdgeMargin = 105.0;
 	constexpr double BossFramePlayerSpace = 0.75;
 	constexpr double BossFrameTopSpace = 0.36;
 	constexpr double BossFrameBottomSpace = 0.48;
 	constexpr double BossFrameSideSpace = 0.58;
-	constexpr double DefaultDownwardPitch = 89.5;
-	const FVector ReferenceViewForward = FRotator(-DefaultDownwardPitch, 0.0, 0.0).Vector();
+	constexpr double BossOverviewPitch = 81.0;
+	const FVector ReferenceViewForward = FRotator(-LegacyPitch, 0.0, 0.0).Vector();
 	const FVector2D ScreenUp = FVector2D(ReferenceViewForward.X, ReferenceViewForward.Y).GetSafeNormal();
 	const FVector2D ScreenRight(-ScreenUp.Y, ScreenUp.X);
+
+	bool UseLegacyFraming()
+	{
+		static const bool bLegacy = FParse::Param(FCommandLine::Get(), TEXT("ws2legacycombatcamera"));
+		return bLegacy;
+	}
 
 	const FRotator& GetViewRotation()
 	{
@@ -40,63 +46,12 @@ namespace
 				const double DownwardPitch = FMath::Abs(FCString::Atod(*PitchArgument));
 				if (FMath::IsFinite(DownwardPitch) && DownwardPitch > 0.0)
 				{
-					return FRotator(-FMath::Clamp(DownwardPitch, 78.0, DefaultDownwardPitch), 0.0, 0.0);
+					return FRotator(-FMath::Clamp(DownwardPitch, GameplayPitch, LegacyPitch), 0.0, 0.0);
 				}
 			}
-			return FRotator(-DefaultDownwardPitch, 0.0, 0.0);
+			return FRotator(UseLegacyFraming() ? -LegacyPitch : -GameplayPitch, 0.0, 0.0);
 		}();
 		return Rotation;
-	}
-
-	const FVector& GetViewForward()
-	{
-		static const FVector Forward = GetViewRotation().Vector();
-		return Forward;
-	}
-
-	struct FAxisReach
-	{
-		double Negative;
-		double Positive;
-		double EdgeNegative;
-		double EdgePositive;
-	};
-
-	struct FFrameReach
-	{
-		FAxisReach X;
-		FAxisReach Y;
-	};
-
-	FFrameReach GetFrameReach(const FVector2D& HalfTangent, double Height, double PlaneZ = 0.0)
-	{
-		const double DistanceAbovePlane = FMath::Max(1.0, Height - PlaneZ);
-		if (GetViewRotation().Pitch == -DefaultDownwardPitch)
-		{
-			const FVector2D HalfVisible = HalfTangent * DistanceAbovePlane;
-			return {{ HalfVisible.X, HalfVisible.X, HalfVisible.X, HalfVisible.X },
-				{ HalfVisible.Y, HalfVisible.Y, HalfVisible.Y, HalfVisible.Y }};
-		}
-
-		// Intersect the top and bottom camera rays with a horizontal plane. The camera
-		// position is offset so that its center ray still hits the chosen ground point.
-		const FVector& Forward = GetViewForward();
-		const double Down = -Forward.Z;
-		const double Across = Forward.X;
-		const double NearDepth = DistanceAbovePlane / (Down + HalfTangent.X * Across);
-		const double FarDepth = DistanceAbovePlane / (Down - HalfTangent.X * Across);
-		const double GroundOffset = Height * Across / Down;
-		const double NearReach = GroundOffset - NearDepth * (Across - HalfTangent.X * Down);
-		const double FarReach = FarDepth * (Across + HalfTangent.X * Down) - GroundOffset;
-		const double NarrowSide = NearDepth * HalfTangent.Y;
-		const double WideSide = FarDepth * HalfTangent.Y;
-		return {{ NearReach, FarReach, NearReach, FarReach }, { NarrowSide, NarrowSide, WideSide, WideSide }};
-	}
-
-	float VerticalHalfTangent()
-	{
-		static const float Tangent = FMath::Tan(FMath::DegreesToRadians(ReferenceHorizontalFov * 0.5f)) / ReferenceAspect;
-		return Tangent;
 	}
 
 	float BlendAmount(float DeltaSeconds, float Rate)
@@ -135,7 +90,7 @@ AWS2ArenaCamera::AWS2ArenaCamera()
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Root);
-	Camera->SetFieldOfView(ReferenceHorizontalFov);
+	Camera->SetFieldOfView(ReferenceFov);
 	Camera->bConstrainAspectRatio = false;
 	Camera->bOverrideAspectRatioAxisConstraint = true;
 	Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
@@ -162,7 +117,7 @@ void AWS2ArenaCamera::BeginPlay()
 	CurrentHeight = ComputeHeight(0);
 	const FRotator& Rotation = GetViewRotation();
 	SetActorRotation(Rotation);
-	if (Rotation.Pitch != -DefaultDownwardPitch)
+	if (Rotation.Pitch != (UseLegacyFraming() ? -LegacyPitch : -GameplayPitch))
 	{
 		WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA PITCH PREVIEW pitch=%.2f"), Rotation.Pitch));
 	}
@@ -234,12 +189,7 @@ void AWS2ArenaCamera::RefreshViewportAspect()
 
 float AWS2ArenaCamera::ComputeHeight(int32 AliveEnemies) const
 {
-	const double HorizontalHalfTangent = VerticalHalfTangent() * ReferenceAspect;
-	const double PanoramaWidth = FMath::Max(Extent.Y, Extent.X / ReferenceAspect);
-	// Preserve the familiar base scale at 16:9 and widen under pressure.
-	const float Height = PanoramaWidth * 0.53 / HorizontalHalfTangent;
-	const float Density = FMath::Clamp((AliveEnemies - 60.f) / 240.f, 0.f, 1.f);
-	return Height * (1.f + Density * 0.14f);
+	return static_cast<float>(WS2::CombatFraming::Height(Extent, AliveEnemies, BossBlend, UseLegacyFraming()));
 }
 
 void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct)
@@ -322,20 +272,25 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 	const FVector2D BossTarget = bHoldDefeatFrame ? BossDefeatPosition : BossPos;
 	BossBlend = FMath::Lerp(BossBlend, bTrackBoss ? 1.f : 0.f, BlendAmount(Dt, 4.f));
 	const float BaseHeight = ComputeHeight(Alive);
+	// Level the view slightly while the boss dolly backs out, so the camera
+	// can also move towards the enemy without losing the player at the near edge.
+	FRotator ViewRotation = GetViewRotation();
+	ViewRotation.Pitch = FMath::Lerp(ViewRotation.Pitch, FMath::Min(ViewRotation.Pitch, -BossOverviewPitch), static_cast<double>(BossBlend));
+	const FVector ViewForward = ViewRotation.Vector();
 	const FVector2D HalfTangent(VerticalHalfTangent(), VerticalHalfTangent() * ViewAspect);
 	const FVector2D Separation = BossTarget - PlayerPosition;
 	const double BossVerticalSpace = Separation.X >= 0.0 ? BossFrameTopSpace : BossFrameBottomSpace;
-	const FFrameReach UnitReach = GetFrameReach(HalfTangent, 1.0);
+	const FFrameReach UnitReach = GroundReach(HalfTangent, 1.0, 0.0, ViewForward);
 	const double PairVerticalReach = Separation.X >= 0.0
 		? UnitReach.X.Negative * BossFramePlayerSpace + UnitReach.X.Positive * BossVerticalSpace
 		: UnitReach.X.Positive * BossFramePlayerSpace + UnitReach.X.Negative * BossVerticalSpace;
 	const double PairHeight = FMath::Max(
 		FMath::Abs(Separation.X) / PairVerticalReach,
 		FMath::Abs(Separation.Y) / (UnitReach.Y.Positive * (BossFramePlayerSpace + BossFrameSideSpace)));
-	const double Dolly = FMath::Clamp(PairHeight - BaseHeight, 0.0, BaseHeight * 0.12);
+	const double Dolly = FMath::Clamp(PairHeight - BaseHeight, 0.0, BaseHeight * BossExtraHeight);
 	CurrentHeight = FMath::Lerp(CurrentHeight, static_cast<float>(BaseHeight + Dolly * BossBlend), BlendAmount(Dt, 2.2f));
 
-	const FFrameReach FrameReach = GetFrameReach(HalfTangent, CurrentHeight);
+	const FFrameReach FrameReach = GroundReach(HalfTangent, CurrentHeight, 0.0, ViewForward);
 	const FVector2D DesiredCenter = PlayerPosition + Lead * (1.0 - BossBlend * 0.62) + Separation * (BossBlend * 0.44);
 	FVector2D TargetCenter(
 		ConstrainCenter(DesiredCenter.X, Extent.X * 0.5, FrameReach.X, PlayerPosition.X),
@@ -382,7 +337,7 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 			(Strength * Impact.Shake);
 		Height *= 1.f - static_cast<float>(Strength * Impact.Punch * 0.07);
 	}
-	const FFrameReach Safety = GetFrameReach(HalfTangent * 0.82, Height, Player->GetActorLocation().Z);
+	const FFrameReach Safety = GroundReach(HalfTangent * 0.82, Height, Player->GetActorLocation().Z, ViewForward);
 	// Protect the player in the actual frame, including the active zoom and shake.
 	const auto KeepPlayerInFrame = [&](const FVector2D& Center)
 	{
@@ -391,11 +346,10 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 			FMath::Clamp(Center.Y, PlayerPosition.Y - Safety.Y.Positive, PlayerPosition.Y + Safety.Y.Negative));
 	};
 	const FVector2D PresentCenter = KeepPlayerInFrame(FrameCenter + Shake);
-	const FVector& ViewForward = GetViewForward();
 	const FVector2D PitchOffset(ViewForward.X * (Height / -ViewForward.Z), ViewForward.Y * (Height / -ViewForward.Z));
 	const FVector World(PresentCenter - PitchOffset, Height);
 
-	SetActorLocation(World);
+	SetActorLocationAndRotation(World, ViewRotation);
 	if (ActiveImpact.Kind != EWS2CameraImpactKind::None && !bImpactFrameTraced && WS2CameraImpact::TraceEnabled())
 	{
 		const FVector2D Motion = PresentCenter - KeepPlayerInFrame(FrameCenter);

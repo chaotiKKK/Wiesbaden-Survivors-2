@@ -29,6 +29,7 @@
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2ProjectileCover.h"
+#include "WS2WeaponImpactPlacement.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Crowd, Log, All);
 
@@ -3027,7 +3028,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			Projectile.Hits.Add(Candidate);
 			float RemovedHp = DamageEnemy(Candidate, Projectile.Damage, Projectile.bCrit, Direction, Projectile.Knockback,
 				Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, Projectile.StunTime,
-				Projectile.ArmorPierce, false, Projectile.Style);
+				Projectile.ArmorPierce, false, Projectile.Style, &Projectile);
 
 			float* DamageDealt = Projectile.Lifesteal > 0.f ? &RemovedHp : nullptr;
 			if (Projectile.Chain > 0.f)
@@ -3040,7 +3041,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			{
 				EmitWeaponFx(EWS2WeaponFxKind::Ring, Projectile.Style, EnemyOrigin, EnemyOrigin, Projectile.BlastRadius);
 				DamageArea(EnemyOrigin, Projectile.BlastRadius, Projectile.Damage * 0.6f, false,
-					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f, DamageDealt);
+					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f, DamageDealt, Projectile.Style);
 			}
 			if (DamageDealt && RemovedHp > 0.f)
 			{
@@ -3324,7 +3325,8 @@ void AWS2Crowd::SpawnPickupAt(const FVector2D& Position, int32 Amount)
 }
 
 float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
-	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce, bool bPeriodic, EWS2WeaponStyle Style)
+	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce, bool bPeriodic,
+	EWS2WeaponStyle Style, const FProjectile* Projectile)
 {
 	if (!Enemies.IsValidIndex(Index))
 	{
@@ -3364,8 +3366,20 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		const bool bCriticalImpact = Feedback == EWS2ImpactFeedback::Critical;
 		const bool bBlocked = Feedback == EWS2ImpactFeedback::Blocked;
 		const FVector2D Contact = Enemy.Pos - Dir * FMath::Min(Enemy.Radius * 0.55f, 20.f);
-		EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
-			Contact, Contact + Dir * (bBlocked ? -30.f : 30.f), bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f));
+		if (Projectile)
+		{
+			const WS2WeaponImpactPlacement::FContact Surface = WS2WeaponImpactPlacement::ProjectileContact(
+				Enemy.Pos, Enemy.Radius, Projectile->Pos, Dir);
+			const FVector Impact(Arena->ArenaToWorld(Surface.Point), ProjectileViewPosition(*Projectile).Z);
+			EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
+				Surface.Point, Surface.Point + (bBlocked ? Surface.Ricochet : Dir) * 30.f,
+				bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f), static_cast<float>(Projectile->Silhouette), &Impact);
+		}
+		else
+		{
+			EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
+				Contact, Contact + Dir * (bBlocked ? -30.f : 30.f), bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f));
+		}
 		if (bCriticalImpact)
 		{
 			PendingCameraImpact.Offer(EWS2CameraImpactKind::Critical, Contact);
@@ -3406,12 +3420,12 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	}
 	if (Enemy.Hp <= 0.f)
 	{
-		KillEnemy(Index);
+		KillEnemy(Index, Dir, Style);
 	}
 	return RemovedHp;
 }
 
-void AWS2Crowd::KillEnemy(int32 Index)
+void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponStyle Style)
 {
 	if (!Enemies.IsValidIndex(Index))
 	{
@@ -3478,7 +3492,7 @@ void AWS2Crowd::KillEnemy(int32 Index)
 	}
 
 	const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
-	PublishEnemyDefeat(Enemy, Def);
+	PublishEnemyDefeat(Enemy, Def, FinalBlow, Style);
 	if (KillCounts.IsValidIndex(Enemy.DefIndex))
 	{
 		++KillCounts[Enemy.DefIndex];

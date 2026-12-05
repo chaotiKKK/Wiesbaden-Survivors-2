@@ -4,6 +4,27 @@
 
 #include "Misc/AutomationTest.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ProjectileImpactContactTest, "WS2.Combat.ImpactSprite.ProjectileContact",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ProjectileImpactContactTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2WeaponImpactPlacement;
+	const FVector2D Center(100.0, 60.0);
+	const FVector2D Flight(1.0, 0.0);
+	const FContact Glance = ProjectileContact(Center, 20.0, Center + FVector2D(-15.0, 20.0), Flight);
+	TestTrue(TEXT("A glancing strike marks the entered side of the enemy collider"),
+		Glance.Point.Equals(Center + FVector2D(-12.0, 16.0), 0.001));
+	TestTrue(TEXT("A glancing block ricochets off the surface normal"),
+		Glance.Ricochet.Equals(FVector2D(0.28, 0.96), 0.001));
+	const FContact Direct = ProjectileContact(Center, 20.0, Center + FVector2D(-25.0, 0.0), Flight);
+	TestTrue(TEXT("A square block returns to the shooter"), Direct.Ricochet.Equals(-Flight));
+	const FContact Overlap = ProjectileContact(Center, 20.0, Center + FVector2D(10.0, 0.0), Flight);
+	TestTrue(TEXT("A projectile starting on the far side still draws an entering face"),
+		Overlap.Point.Equals(Center - FVector2D(20.0, 0.0)) && Overlap.Ricochet.Equals(-Flight));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WeaponImpactPlacementTest, "WS2.Combat.ImpactSprite.Clearance",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

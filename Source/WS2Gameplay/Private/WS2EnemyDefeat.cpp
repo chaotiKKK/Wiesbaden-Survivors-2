@@ -167,7 +167,8 @@ void AWS2Crowd::InitEnemyDefeatMeshes()
 	}
 }
 
-void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def)
+void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def, const FVector2D& FinalBlow,
+	EWS2WeaponStyle Style)
 {
 	if (!HasAuthority() || !Arena)
 	{
@@ -189,8 +190,9 @@ void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& De
 
 	FWS2WeaponFx& Cue = ActiveEnemyDefeats.AddDefaulted_GetRef();
 	Cue.Kind = EWS2WeaponFxKind::EnemyDefeat;
+	Cue.Style = Style;
 	Cue.Start = Arena->ArenaToWorld(Enemy.Pos);
-	Cue.End = Cue.Start + FVector2D(1.0, 0.0).GetRotated(Enemy.VisualYaw);
+	Cue.End = Cue.Start + FinalBlow.GetSafeNormal();
 	Cue.StartedAt = GetWorld()->GetTimeSeconds();
 	Cue.Aperture = static_cast<float>(Profile);
 	Cue.Size = Enemy.Radius;
@@ -199,9 +201,10 @@ void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& De
 	{
 		++EnemyDefeatTraceCount;
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("ENEMY DEFEAT CUE profile=%s enemy=%s origin=(%.2f,%.2f) started=%.5f active=%d"),
+			TEXT("ENEMY DEFEAT CUE profile=%s enemy=%s origin=(%.2f,%.2f) started=%.5f active=%d impulse=(%.3f,%.3f) family=%s"),
 			EnemyDefeatLooks[static_cast<int32>(Profile)].Name, *Def.Id, Cue.Start.X, Cue.Start.Y,
-			Cue.StartedAt, ActiveEnemyDefeats.Num()));
+			Cue.StartedAt, ActiveEnemyDefeats.Num(), Cue.End.X - Cue.Start.X, Cue.End.Y - Cue.Start.Y,
+			Style < EWS2WeaponStyle::Count ? WS2WeaponVisual::Profile(Style).Family : TEXT("untyped")));
 	}
 }
 
@@ -249,10 +252,17 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 		UInstancedStaticMeshComponent* Fragments = EnemyDefeatFragments[Profile];
 		const double Radius = FMath::Clamp(static_cast<double>(Effect.Size), 8.0, 42.0);
 		const FVector Origin(Effect.Start, 0.0);
-		const FVector2D Travel = Effect.End - Effect.Start;
-		const double Heading = FMath::RadiansToDegrees(FMath::Atan2(Travel.Y, Travel.X));
 		const uint32 Seed = HashCombineFast(GetTypeHash(Effect.Start), GetTypeHash(Effect.StartedAt));
 		FRandomStream Random(static_cast<int32>(Seed));
+		const FVector2D Travel = (Effect.End - Effect.Start).GetSafeNormal();
+		const FVector Blow(Travel, 0.0);
+		const double Heading = Travel.IsNearlyZero() ? static_cast<double>(Seed % 360u)
+			: FMath::RadiansToDegrees(FMath::Atan2(Travel.Y, Travel.X));
+		const bool bHeavy = Profile == static_cast<int32>(EDefeatProfile::Armored) || Profile == static_cast<int32>(EDefeatProfile::Elite);
+		const bool bWet = Effect.Style == EWS2WeaponStyle::Water;
+		const bool bHeavyBlow = Effect.Style == EWS2WeaponStyle::Steel || Effect.Style == EWS2WeaponStyle::Slug
+			|| Effect.Style == EWS2WeaponStyle::Rail || Effect.Style == EWS2WeaponStyle::Scatter;
+		const double Carry = bHeavyBlow ? 0.89 : bWet ? 0.42 : 0.64;
 		const float Push = 1.f - FMath::Pow(1.f - T, 2.7f);
 		const float Shrink = 1.f - FMath::SmoothStep(0.61f, 1.f, T);
 
@@ -277,27 +287,33 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Yaw = Heading + (Index + Random.FRandRange(-0.2f, 0.2f)) * (360.0 / Plumes);
 			const FVector Air = FRotator(0.0, Yaw, 0.0).Vector();
 			const double Puff = Radius * Random.FRandRange(2.2f, 3.3f) * (0.50 + Push);
-			const FVector Position = Origin + Air * Radius * (0.37 + Push * Look.Reach * 0.53)
-				+ FVector(0.0, 0.0, 6.0 + Radius * 0.38 * Push);
+			const FVector Position = Origin + (Air * (0.37 + Push * Look.Reach * 0.53) + Blow * (Push * Carry)) * Radius
+				+ FVector(0.0, 0.0, 6.0 + Radius * (bWet ? 0.18 : 0.38) * Push);
 			const float DustOpacity = (Look.bPressure ? 0.69f : 0.57f)
-				* FMath::SmoothStep(0.0f, 0.17f, T) * Shrink;
+				* (bWet ? 0.53f : 1.f) * FMath::SmoothStep(0.0f, 0.17f, T) * Shrink;
 			AddBlendedDust(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
 		}
 
 		for (int32 Index = 0; Index < Look.Shards; ++Index)
 		{
 			const double Yaw = Heading + (Index + Random.FRandRange(-0.32f, 0.32f)) * (360.0 / Look.Shards);
-			const FVector Direction = FRotator(0.0, Yaw, 0.0).Vector();
+			const FVector Radial = FRotator(0.0, Yaw, 0.0).Vector();
 			const double Reach = Radius * Look.Reach * Random.FRandRange(0.54f, 1.0f);
 			const double MaxLift = Radius * Look.Lift * Random.FRandRange(0.67f, 1.29f);
-			const double Arc = 4.0 * T * (1.0 - T);
-			const double Z = 3.0 + Effect.StartHeight * (1.f - T) + MaxLift * Arc;
-			const FVector Position = Origin + Direction * (Radius * 0.21 + Reach * Push) + FVector(0.0, 0.0, Z);
-			const double Length = Radius * Random.FRandRange(0.33f, 0.63f) * Shrink;
+			const double LandAt = bHeavy ? 0.58 : 0.71;
+			const double Flight = FMath::Min(1.0, T / LandAt);
+			const double Bounce = FMath::Clamp((T - LandAt) / 0.24, 0.0, 1.0);
+			const double Length = Radius * Random.FRandRange(0.33f, bHeavy ? 0.76f : 0.63f) * Shrink;
+			const double Z = FMath::Max(3.0, Length * 0.55) + Effect.StartHeight * (1.0 - Flight) + MaxLift *
+				(4.0 * Flight * (1.0 - Flight) + 0.36 * Bounce * (1.0 - Bounce));
+			const FVector Dispersal = (Radial + Blow * Carry) * (Reach * Push);
+			const FVector Position = Origin + Radial * (Radius * 0.21) + Dispersal + FVector(0.0, 0.0, Z);
 			const double Width = Random.FRandRange(0.30f, 0.54f);
 			if (Length > 0.85)
 			{
-				const FRotator Spin(21.0 + T * 208.0, Yaw + T * 74.0, -27.0 + T * 131.0);
+				const double Tumble = LandAt * Flight + Bounce * 0.14;
+				const FRotator Spin(FMath::Lerp(21.0 + Tumble * 208.0, 12.0, FMath::SmoothStep(0.66, 1.0, Bounce)),
+					Yaw + Tumble * 74.0, -27.0 + Tumble * 131.0);
 				// The faceted, narrow cone reads as a splinter while tumbling; vary
 				// proportions deterministically for the same cue on host and guests.
 				Fragments->AddInstance(FTransform(Spin, Position, FVector(Length * Width, Length * 0.40, Length * 1.10) * 0.01), true);
@@ -305,7 +321,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			if (Index % 2 == 0 && T < 0.48f)
 			{
 				const double Spark = Radius * (1.34 - T * 1.54);
-				AddDefeatCard(Light, Position + Direction * Radius * 0.36, Yaw,
+				AddDefeatCard(Light, Position + Radial * Radius * 0.36, Yaw,
 					FVector2D(Spark, Spark * 0.30), 3, T / 0.48f, 0.71f * (1.f - T * 2.08f));
 			}
 		}
@@ -314,9 +330,10 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 		{
 			TraceEnemyDefeatVisuals.Add(Seed);
 			WS2PackageTrace::Write(FString::Printf(
-				TEXT("ENEMY DEFEAT DRAW role=%s profile=%s origin=(%.2f,%.2f) started=%.5f age=%.3f layers=%s shards=%d"),
+				TEXT("ENEMY DEFEAT DRAW role=%s profile=%s origin=(%.2f,%.2f) started=%.5f age=%.3f layers=%s shards=%d impulse=(%.3f,%.3f) family=%s"),
 				HasAuthority() ? TEXT("host") : TEXT("client"), Look.Name, Origin.X, Origin.Y, Effect.StartedAt,
-				Age, Light && Dust ? TEXT("cards+geometry") : TEXT("geometry"), Look.Shards));
+				Age, Light && Dust ? TEXT("cards+geometry") : TEXT("geometry"), Look.Shards, Travel.X, Travel.Y,
+				Effect.Style < EWS2WeaponStyle::Count ? WS2WeaponVisual::Profile(Effect.Style).Family : TEXT("untyped")));
 		}
 		const uint8 ShotBit = static_cast<uint8>(1 << Profile);
 		if (T >= ProgressCapture && T <= 0.56f && !(CapturedEnemyDefeatProfiles & ShotBit)
