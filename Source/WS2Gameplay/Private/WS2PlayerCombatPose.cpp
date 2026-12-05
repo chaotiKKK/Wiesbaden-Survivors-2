@@ -15,6 +15,12 @@
 namespace
 {
 	const FName HeroGripBone(TEXT("grip_r"));
+	const FName MeshyHandBone(TEXT("RightHand"));
+
+	FName WeaponGripBone(const USkeletalMeshComponent& Rig)
+	{
+		return Rig.GetBoneIndex(HeroGripBone) != INDEX_NONE ? HeroGripBone : MeshyHandBone;
+	}
 
 	FTransform RigPose(const FVector& Location, const FVector& Scale, const FVector2D& Facing,
 		const WS2WeaponVisual::FAttackPose& Motion)
@@ -95,7 +101,7 @@ void AWS2PlayerPawn::BuildHeroRig()
 	HeroLocomotionClock = 0.f;
 	HeroRigBlendTime = 0.f;
 	WS2PackageTrace::Write(FString::Printf(TEXT("HERO RIG hero=%s mesh=%s clip=%s height=%.1f grip=%d source=%s"),
-		*HeroId, *GetNameSafe(Mesh), *GetNameSafe(Timeline), Height, HeroRig->GetBoneIndex(HeroGripBone),
+		*HeroId, *GetNameSafe(Mesh), *GetNameSafe(Timeline), Height, HeroRig->GetBoneIndex(WeaponGripBone(*HeroRig)),
 		bMeshy ? TEXT("meshy") : TEXT("blender")));
 }
 
@@ -127,11 +133,23 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 
 TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const
 {
-	if (!HeroRig->GetSkeletalMeshAsset() || HeroRig->GetBoneIndex(HeroGripBone) == INDEX_NONE)
+	const USkeletalMesh* Mesh = HeroRig->GetSkeletalMeshAsset();
+	if (!Mesh)
 	{
 		return {};
 	}
-	const FVector Local = HeroRig->GetSocketTransform(HeroGripBone, RTS_Component).GetLocation();
+	const FName Grip = WeaponGripBone(*HeroRig);
+	if (HeroRig->GetBoneIndex(Grip) == INDEX_NONE)
+	{
+		return {};
+	}
+	const FVector Local = HeroRig->GetSocketTransform(Grip, RTS_Component).GetLocation();
+	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
+	const FBox Reachable = Bounds.GetBox().ExpandBy(Bounds.BoxExtent.Z * 0.5);
+	if (!Reachable.IsInsideOrOn(Local))
+	{
+		return {};
+	}
 	return RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion).TransformPosition(Local);
 }
 

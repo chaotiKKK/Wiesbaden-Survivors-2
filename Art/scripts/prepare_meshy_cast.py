@@ -91,20 +91,6 @@ def capture_running(path, target):
     return motion, action.name
 
 
-def add_grip(rig, joints, size):
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.mode_set(mode="EDIT")
-    hand = rig.data.edit_bones[joints["right_hand"]]
-    grip = rig.data.edit_bones.new("grip_r")
-    palm = hand.tail - hand.head
-    length = max(palm.length, 0.045 * size)
-    grip.head = hand.head + palm.normalized() * length * .53
-    grip.tail = grip.head + Vector((0, -0.07 * size, 0))
-    grip.parent = hand
-    grip.use_deform = False
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-
 def aim_segment(rig, a, b, goal):
     arm, joint = rig.pose.bones[a], rig.pose.bones[b]
     forward = joint.head - arm.head
@@ -270,9 +256,6 @@ def main():
     reset_pose(rig)
     raw, triangles_final = simplify(meshes, rig)
     paint = export_pbr(meshes, folder)
-    size = rig.data.bones[joints["head"]].head_local.z - min(
-        bone.head_local.z for bone in rig.data.bones)
-    add_grip(rig, joints, size)
     bake_actions(rig, joints, running, hero)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in (*meshes, rig):
