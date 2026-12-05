@@ -1,6 +1,158 @@
 # Übergabe — WiesbadenSurvivors2
 
-Stand 2026-12-05. Release `v0.3.0` auf `master`. Für Arbeitsregeln, Build und Asset-Import gilt `AGENTS.md`.
+Stand 2026-12-05. Der Veröffentlichungskandidat ist die Geburtstagsedition `v0.4.0`. Das frühere lokale Testpaketpaar 0.3.4 und seine Belege bleiben als Referenz dokumentiert. Für Arbeitsregeln, Build und Asset-Import gilt `AGENTS.md`.
+
+## Geburtstagsedition 0.4.0
+
+Die Fassung für Windows x64 und Android ARM64 wird wie freigegeben mit Unreal Engine 5.8.3 gebaut. Das Android-Paket behält die Paket-ID `de.wiesbadensurvivors.ws2` und verwendet Versionscode 7. Das Titelmenü zeigt die Widmung „gewidmet Sylvia Majewski aka SAM84, zum Geburtstag 05.Dezember 2026“ als Laufband. Der vollständige Satz ist für Bildschirmleseprogramme hinterlegt. In der kleinen Darstellung bleibt der untere Rand für das Laufband reserviert.
+
+Der Titelhintergrund `Content/Data/BirthdaySkyline.jpg` zeigt Wiesbaden als Comic-Panorama vom Rhein aus. Links stehen Neroberg, Russische Kapelle mit fünf goldenen Kuppeln und Nerobergbahn. Rechts davon folgen Marktkirche, Kurhaus und die Spiegelungen im Rhein. Laser mit Funkenimpulsen laufen hinter der Navigation. Auf Android sind die Titel-Schaltflächen 74 statt 52 Slate-Einheiten hoch. Das Menü passt sich der verfügbaren Fläche an.
+
+Die deutschen Release-Notizen mit beiden direkten Downloads und der Bildergalerie liegen in `Docs/Release/v0.4.0/NOTIZEN.md`. `.github/workflows/release-downloads.yml` lädt beide veröffentlichten Dateien von GitHub herunter und prüft SHA-256 und Archivstruktur. Der Windows-Build in GitHub Actions verwendet weiterhin den Unreal-Runner mit dem Label `unreal-5.8`. Am 5. Dezember war für das Repository kein selbstgehosteter Runner registriert.
+
+Der vorangegangene 0.4.0-Kandidat mit gezeichneter Silhouette bestätigte die automatische LAN-Suche vom Windows-Gast zum Poco F7 Pro im WLAN. Beide Figuren erreichten in Welle 1 Level 3, mit replizierten Gegnern und Projektilen. Die Verbindung zwischen zwei physischen Windows-PCs bleibt offen. Der finale Comic-Kandidat ergänzt die Hintergrundgrafik und verwendet dieselbe Spiel- und LAN-Logik.
+
+## Lokales Testpaketpaar 0.3.4
+
+Die Pakete liegen in `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-0.3.4-LAN-Test`. Windows ist als `WiesbadenSurvivors2-0.3.4-Windows-x64.zip` mit 24 geprüften Laufzeitdateien vorhanden. Android liegt als `Android/WiesbadenSurvivors2-Android-arm64.apk` mit Versionscode 6 vor. Die neue Fassung enthält den Boden am Warmen Damm, die beiden Boss-Zerfälle mit abgestuften Staub- und Funkenfarben, die Kameraänderung beim Bossabschuss und das zuletzt geprüfte mobile HUD.
+
+Beide Shipping-Builds stammen aus demselben Stand aus 550 Konfigurations-, Content- und Quelldateien. Alle 14 aus den Paketen extrahierten Spieldateien stimmen bytegenau mit der Quelle überein. Das Android-APK behält seine Paket-ID und das Signaturzertifikat der Version 0.3.3. Der Windows-Pakettest zeigte Studio-Logo, Titelmenü und Optionen und endete über Beenden regulär. Die dichte Solo-Probe bestätigte Sylvias zwölf Einzelwürfe, 1,5 s Nachladen und den Bullseye mit zwölf Darts bei 301 aktiven Gegnern. Belege liegen neben den Paketen unter `paired-package-verification.json` und `Pruefbelege/`.
+
+Im lokalen Windows-Koop bestanden der normale Lauf und der verlängerte Dichtelauf mit zwei Spielprozessen und einem Loopback-Proxy. Der Proxy simulierte 40 ms Verzögerung je Richtung bei 2 % eingestelltem Paketverlust. Der Gast sah im Dichtelauf mindestens 250 gleichzeitig replizierte Gegner. Elf zuvor verfolgte Gegner wurden entfernt und erschienen anschließend in keinem weiteren Frame. Im kurzen Dichtelauf war bis zum Gast-Exit kein Ende eines beobachteten Gegners erfasst worden. Die Abnahme verwendet daher den 32-s-Gastlauf. Beide positiv geprüften Rollen beendeten sich regulär.
+
+Die erneute Solo-Trefferprobe mit Leonidas verwendete den Shipping-Stand 0.3.4. Alle 21 Dateien des Windows-Spielordners waren bytegleich mit ihren ZIP-Einträgen. Im synthetischen Dichtelauf erreichten beide Auflösungen 300 Gegner. Die Aufnahmen in 1280 × 720 zeigen den normalen Treffer bei 298, den kritischen bei 274 und den Block bei 287 aktiven Gegnern. In 960 × 540 waren es 298, 250 und 292. Die drei Formen sind in beiden Auflösungen im Bild und im Trace belegt. Beide Läufe endeten regulär. Die Tonspur war für diese Grafikprüfung deaktiviert. Beleg `Build/ws2-034-dense-hits-20261205/hit-feedback-verification.json`.
+
+Der Windows-ZIP enthält die vorhandenen LAN-Hilfsskripte. Die Freigabe auf einem Windows-PC ist an den festen Pfad der tatsächlichen Spiel-EXE gebunden. Die Abnahme zwischen zwei physischen Windows-PCs steht weiter aus.
+
+Der Direktbeitritt über WLAN bestand mit dem physischen Poco F7 Pro unter Android 16 als Host und dem Windows-Shipping-Build als Gast. Das signierte APK 0.3.4 mit Versionscode 6 stimmt bytegenau mit dem auf dem Poco installierten APK überein. Studio-Intro, Titel, Optionen und Lobby waren sichtbar. Beide Figuren spielten im Kurpark gemeinsam von Welle 1, Level 3 bis Welle 2, Level 5. Windows empfing replizierte Gegner und bis zu 22 Projektile. Auf dem Poco wurden Bewegung per Touch und die Auslösung des Löschstrahls beobachtet. Nach dem Verlassen trat Windows der weiterlaufenden Partie in Welle 3, Level 6 wieder bei. Der lange Waffenname bricht auf dem Gerät mitten im Wort um. Die LAN-Suche und Windows als Host mit dem Poco als Gast sind auf diesem Paketpaar noch offen. Belege im Codex-Arbeitsordner unter `work/ws2_poco_034_20261205/physical-lan-verification.json`.
+
+## Trefferzeichen auf kleinen Bildflächen
+
+Im aktuellen Entwicklungsstand wächst der normale Trefferstrich unterhalb von 720 Pixeln Bildhöhe. Die Darstellung verwendet die vergrößerte Fläche schon bei der Abstandsprüfung zu anderen Zeichen und zur Angriffswarnung. Der Skalierungsfaktor ist auf 1,45 begrenzt.
+
+Der Vergleich am Warmen Damm verwendete je 300 Panzer und dieselben Gegnerpositionen bei Tick 30 und 180. In 960 × 540 stieg die sichtbare helle Fläche des Strichs von 21 auf 39 und von 24 auf 49 Pixel. Strich, Blockbalken, Krit-Kreuz und gegnerische Warnung waren in beiden Aufnahmen getrennt. In 1280 × 720 ergab der Vergleich für alle drei Zeichen dieselben protokollierten Positionen und Abmessungen sowie unverändert 43 und 48 helle Pixel für den Strich. Die Aufnahmen und `candidate-comparison.json` liegen unter `Build/compact-hit-feedback-20261205/`.
+
+Der Code wurde mit Unreal Engine 5.8.3 als Windows-Development-Editor kompiliert und liegt in beiden 5.9-Profilen. Die Paketprüfung oben beschreibt den Stand des vorhandenen 0.3.4-Paketpaars.
+
+Das mobile HUD zeigt den Waffennamen jetzt einzeilig neben dem Symbol. Der Balken für Ausweichen steht unter Name und Status. Die Windows-Vorschau des mobilen Layouts zeigt Leonidas' „Löschwasserstrahl“ in 1280 × 576, Sylvias „Dartpfeile“ in 960 × 432 und das „Scharfschützengewehr“ in 640 × 360 jeweils vollständig. Die Arenavorschau erreichte dabei rund 300 Gegner. Die Aufnahmen liegen unter `Build/mobile-hud-fit-20261205/`. Eine erneute Prüfung mit einem aus diesem Stand gebauten APK auf dem Poco steht aus.
+
+## Titel- und Spielmusik
+
+„Steel and Nerve“ läuft ab dem Studio-Intro und im Titelmenü in Schleife. Im Arenarun beginnt „Laser Like Tie Fighter“. Nach Ende des Stücks folgt die längere Fassung aus `Laser Like Tie Fighter (1).mp3`. Die Fassungen wechseln sich bis zum Ende des Runs ab.
+
+Die drei Quellen wurden als Stereo mit 48 kHz auf rund −16 LUFS eingepegelt und als streambare Unreal-SoundWaves unter `Content/Art/Audio/Music/` importiert. Die Arena-Musik liegt im Shop 5 dB und in der Pause 9 dB leiser. Während einer Bosswarnung senkt der Spielmix die Musik um mindestens 7,5 dB ab. Der vorhandene Musikschalter gilt für Titel und Arena.
+
+`Tools/import_user_music.py` importiert die vorbereiteten WAV-Dateien aus `WS2_MUSIC_WAV_DIR`. Für den Export aus den MP3s wurde nur die Tonspur übernommen. Die Pegelkorrektur beträgt in Wiedergabereihenfolge +0,33 dB, −1,32 dB und −1,17 dB. Die Ein- und Ausblendungen im WAV dauern 40 und 200 ms. Die Assets liegen im für Windows und Android vorgesehenen Cook-Verzeichnis `Art`. Beide lokalen 5.9-Profile enthalten bytegleiche Kopien des Musik- und HUD-Stands. Das vorhandene Testpaketpaar 0.3.4 wurde vor dieser Änderung gebaut.
+
+Im WASAPI-Mitschnitt des Windows-Development-Builds wurden alle drei Aufnahmen wiedererkannt. Der Spielmix wechselte nach 240,495 s in die zweite Arena-Fassung. Die mittlere Absenkung im Bosswarnungsfenster betrug 7,47 dB. Die stummgeschaltete Probe blieb unter −90 dBFS. Beleg `Build/user-music-mix-20261205/verification.json`.
+
+## Unreal Engine 5.9 Preview
+
+- Die beiden Projektkopien unter `work/ws2_ue59_20261205/AVBOIT` und `work/ws2_ue59_20261205/Standard` im Codex-Arbeitsordner sind auf 5.9 eingestellt. Der Dateivergleich prüfte je 611 Dateien einschließlich der Windows-LAN-Hilfsskripte. Der einzige Unterschied zwischen den Kopien ist `r.OIT.Method` in `Config/Windows/WindowsEngine.ini`. Beide Profile verwenden DirectX 12 mit SM6 und enthalten die Quellen für den nativen Android-Ladebildschirm sowie die aktualisierte Bodentextur am Warmen Damm. [Epic-Ankündigung zu Preview 2](https://forums.unrealengine.com/t/preview-2-unreal-engine-5-9-preview/2852840)
+- AVBOIT zielt auf überlappende halbtransparente Bodenzonen, Staub und Abschusspartikel. Betroffen sind unter anderem die Materialien aus `Tools/import_arena_zone_overlays.py`, `Tools/import_enemy_defeat_fx.py` und `Tools/build_boss_collapse_dust.py`. Android behält die mobile Transparenzsortierung. [Epic-Dokumentation zu AVBOIT](https://dev.epicgames.com/documentation/unreal-engine/adaptive-voxelbased-order-independent-transparency-in-unreal-engine)
+- Der Epic Launcher führt `5.9.0-60738873` als unvollständig. Die frühere Launcher-Auswahl umfasste 126.086.454.155 Byte. Die Prüfung des lokalen Epic-Manifests hat die kleinere Auswahl für Windows x64 und Android ARM64 bestätigt. Editor, Engine-Metadaten und Build-Skripte fehlen im Installationsordner. Die 5.9-Kopien sind noch ohne Editor-Build, Shader-Cook und Laufzeittests.
+- Windows- und Android-Buildskripte prüfen bei numerischer `EngineAssociation` die tatsächliche Haupt- und Nebenversion in `Engine/Build/Build.version`. Eine unvollständige Installation und ein explizit angegebener 5.8-Pfad wurden aus der 5.9-Kopie jeweils abgewiesen. Beleg für die Dateiprüfung `Build/enemy-motion-20261205/ue59-staging-verification.json`.
+
+### Geprüfter Platzbedarf
+
+Der Epic BuildPatchTool-Abgleich für den Build `5.9.0-60738873` ergibt für den Kerneditor mit Windows x64 33,91 GiB und mit Android ARM64 44,02 GiB an Dateiinhalt. Der direkte Download für beide Ziele umfasst 14,97 GiB. Bei einer schrittweisen Installation kann Android laut Manifest mit einem Download von 2,16 GiB zum Kerneditor ergänzt werden. Der Kerneditor enthält die Windows-Buildwerkzeuge und Unreal Insights. Die Android-Komponente liefert die nativen Android-Binärdateien.
+
+Der USB-Datenbereich `I:` hat 58,59 GiB frei und verteilt Dateien in 128-KiB-Einheiten. Damit würden der Kerneditor rund 59,75 GiB und beide Zielplattformen rund 72,05 GiB belegen. Auf einem NTFS-Ziel mit 4-KiB-Einheiten liegt die Dateibelegung für Windows und Android bei rund 44,59 GiB vor Dateisystemmetadaten, Installationszwischenständen und Build-Caches. Die optionale Einbindung einer virtuellen Festplatte erfordert Windows-Administratorrechte. Auf C: sind nach der transparenten NTFS-Komprimierung von zwölf erzeugten Dateien rund 4,20 GiB frei. Ihre SHA-256-Prüfsummen stimmen vor und nach der Komprimierung überein. Ein separates NTFS-Ziel mit rund 60 GiB freiem Platz bietet Raum für die schlanke Installation und ihre Build-Daten. Belege `Build/ue59-install-20261205/engine-install-capacity.json` und `Build/ue59-install-20261205/preview-workspace-compression.json`. [Epic-Installationsoptionen](https://dev.epicgames.com/documentation/unreal-engine/install-unreal-engine) · [Microsoft zu virtuellen Festplatten](https://learn.microsoft.com/en-us/windows/win32/api/virtdisk/nf-virtdisk-attachvirtualdisk)
+
+Die Profile lassen sich aus einem aktuellen Checkout neu erzeugen. Das Ziel muss ein neuer Ordner außerhalb des Checkouts sein.
+
+```powershell
+python -B Tools/stage_ue59_preview.py --out ../WS2-UE59-AVBOIT --renderer avboit
+python -B Tools/stage_ue59_preview.py --out ../WS2-UE59-Standard --renderer standard
+```
+
+### Reproduzierbarer Transparenzvergleich
+
+Der manuelle Workflow `.github/workflows/ue59-transparency-preview.yml` baut einen Development-Editor und prüft beide Transparenzmodi mit demselben Build und Grafikadapter. Er führt die native `WS2.`-Suite aus, liest D3D12 mit SM6 und die tatsächlichen Rendererwerte aus dem Laufzeitprotokoll und nimmt beide Szenen in 1280 × 720 auf. Am Warmen Damm muss Sylvias Bullseye mit zwölf Darts bei mindestens 300 Gegnern erscheinen. In der Innenstadt müssen Kurhaus und Marktturm mit ihren Trümmern im Bild erscheinen. Die Aufnahmen, GPU-Traces, CSV-Exporte und `comparison.json` landen im Actions-Artefakt.
+
+Für jeden Szenenlauf verknüpft der Auswerter die Ereignisse aus Unreal Insights mit den GPU-Warteschlangen und den als GPU markierten Timern. Er zählt Ereignisse mit positiver Dauer und meldet Anzahl, Median und Maximum je Pass und Warteschlange in `gpu-pass-evidence.json`. Das Standardprofil braucht einen gemessenen Transluzenzpass und darf keinen gemessenen AVBOIT-Pass enthalten. Das AVBOIT-Profil braucht einen gemessenen AVBOIT-Pass. Die Bildpaare dienen anschließend der Sichtprüfung. [Unreal Insights CSV-Export](https://dev.epicgames.com/community/learning/knowledge-base/lwx6/unreal-engine-unreal-insights-automated-trace-analysis-and-csv-export)
+
+Für den lokalen Lauf nach vollständiger 5.9-Installation aus dem Quellprojekt zuerst die AVBOIT-Kopie wie oben erzeugen. Das Skript wechselt `r.OIT.Method` für die beiden Starts über `-dpcvars` und protokolliert den effektiven Wert.
+
+```powershell
+python -B ../WS2-UE59-AVBOIT/Tools/release_build.py --version UE59Preview --step editor
+python -B Tools/run_ue59_comparison.py --project ../WS2-UE59-AVBOIT/WiesbadenSurvivors2.uproject --out Build/ue59-preview
+```
+
+Der Workflow braucht einen registrierten Windows-x64-Runner mit den Labels `unreal-5.9` und `gpu`, Zugriff auf eine D3D12-SM6-GPU und Unreal Insights. Bei abweichendem Installationspfad setzt die Repository-Variable `UE59_ROOT` den Enginepfad. GitHub zeigt den manuellen Start an, sobald die Workflowdatei im Standardbranch liegt. Die bisherige Windows-Veröffentlichung bleibt ein eigener Job. [Manueller Start in GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+Die lokale Referenz unter 5.8.3/D3D12 SM6 lieferte 15 bestandene Unreal-Tests, Bullseye bei 304 Gegnern und beide Bossaufnahmen. Die erneute Auswertung der Originaltraces zählte 1.739 Standard-Transluzenzereignisse am Warmen Damm und 3.974 in der Innenstadt auf `GPU0-Graphics0`. Beide Referenztraces bestehen das Standardkriterium und scheitern am AVBOIT-Kriterium. Belege `Build/ue59-runner-20261205/local-verification.json` und `Build/ue59-gpu-pass-20261205/reference-verification.json`. Der tatsächliche 5.9-Rendervergleich, Windows- und Android-Cooks sowie die LAN-Abnahme bleiben offen.
+
+### Windows- und Android-Testpakete
+
+Im manuellen 5.9-Workflow baut die Option `build_test_packages` nach dem Grafikvergleich ein Windows-x64-ZIP und ein signiertes Android-ARM64-APK aus derselben Vorschaukopie. Der zusätzliche Lauf benötigt die 5.9-Android-Komponente, das Android-SDK und -NDK in den von Unreal erwarteten Versionen sowie JDK 21. Das Actions-Artefakt enthält beide Pakete, die Prüfsummen, den Stand der Baueingaben und den Prüfbericht.
+
+```powershell
+python -B ../WS2-UE59-AVBOIT/Tools/package_lan_pair.py --check --out Build/ue59-lan-pair
+python -B ../WS2-UE59-AVBOIT/Tools/package_lan_pair.py --out Build/ue59-lan-pair
+```
+
+Der Paketprüfer verifiziert die Laufzeitdateien im ZIP, beide Versionsangaben, die APK-Signatur, ARM64 und die Android-LAN-Berechtigungen. Er extrahiert die Spieldaten aus den gekochten Paketen und vergleicht sie bytegenau mit `Content/Data`. Der Modus `--verify-windows-zip` mit `--verify-android-apk` prüfte das vorhandene Paar 0.3.4 unter 5.8.3 erfolgreich mit 24 Windows-Laufzeitdateien und 14 gemeinsamen Spieldateien. Der Bericht liegt im Codex-Arbeitsordner unter `work/ws2_ue59_pair_20261205/verify-034/paired-package-verification.json`. Der lokale 5.9-Paketvorlauf endet an der unvollständigen Engine-Installation. Workflowstart und Geräteabnahme stehen aus.
+
+## Entwicklungsvorschau 0.3.3 unter Unreal Engine 5.8.3
+
+- Der Gast rendert Gegner zwischen bestätigten Serverpositionen und interpoliert ihre Ausrichtung. Im lokalen Windows-Koop wurden 18 Gegner über ihre Lebens-ID verfolgt. Zwölf endeten im geprüften Ausschnitt und keiner davon erschien erneut. Das 95. Perzentil der Bewegung pro Bild lag bei 0,97 cm gegenüber 7,32 cm für dieselben Bilder mit gehaltenen Serverpositionen.
+- Im dichten lokalen Koop mit simulierten 40 ms Verzögerung je Richtung und 2 % eingestelltem Paketverlust bestätigte der Gast bis zu 300 Gegner. Die größten gemessenen Positionsschritte lagen bei 18,02 cm gegenüber 48,93 cm für dieselben Bilder mit gehaltenen Serverpositionen. Host und Gast beendeten beide LAN-Läufe regulär.
+- Rheinufer, Forschungslabor, Neroberg und Schlachthof verwenden eigene Stein-, Metall- und Lampenvarianten. Der Materialvergleich bestätigte in allen vier Arenen dieselbe freie Mitte, dieselbe erste Gegnerzusammensetzung und dieselben ersten Spawnpositionen. Die Varianten greifen auch bei importierten LOD-Materialslots.
+- Sylvias Bullseye zeigte bei beiden Auflösungen einen Einschlag mit zwölf Darts. Der Schriftzug blieb frei von Spielermarkierung und Trefferring. Die Aufnahmen entstanden bei 303 Gegnern in 1280 × 720 und bei 302 Gegnern in 640 × 360. Beleg `Build/enemy-motion-20261205/bullseye.json`.
+- Der Windows-Shipping-Build bestand 15 native Unreal-Tests. Das ZIP mit 24 Laufzeitdateien ist gegen die getestete Staging-Fassung geprüft. Die Berichte und Prüfsummen liegen unter `Build/enemy-motion-20261205/`.
+- Das Android-Shipping-Paket für ARM64 hat Version 0.3.3 und Versionscode 5. Signatur, eingebettete Spieldaten und die Android-Berechtigungen für LAN und Multicast wurden geprüft. 14 Dateien unter `Content/Data` stimmen zwischen dem Android-APK, dem Windows-PAK und der Quelle bytegenau überein. Belege `Build/enemy-motion-20261205/android-package.json` und `Build/enemy-motion-20261205/paired-data-verification.json`.
+- Das exakte ARM64-APK ließ sich im Android-36-Emulator mit ARM64-Übersetzung installieren. Beim Start mit Lavapipe konnte Unreal kein Vulkan-Gerät auswählen. Beim zweiten Lauf mit der NVIDIA-GPU des Hosts beendete sich die App während der Initialisierung mit `EXIT_SELF`. Beide Läufe endeten vor dem Titelmenü. Belege `Build/enemy-motion-20261205/android-emulator-vulkan-dialog.png` und `Build/enemy-motion-20261205/android-emulator-hostgpu-exit.txt`.
+- Das neuere 0.3.3-APK im Ordner `WiesbadenSurvivors2-Android-0.3.3-StudioLogo` zeigt Sebbo’s chaotiKKK Gamestudio bereits im nativen Android-Ladebildschirm. Der Unreal-Android-Build übernimmt das vorhandene Studiobild und blendet den Überspringen-Hinweis bis zum Spielintro aus. Der native Start wurde im Emulator mit 2400 × 1080 und 1280 × 720 aufgenommen. Die fünf gekochten Spielcontainer und die ARM64-Spielbibliothek stimmen bytegenau mit der ersten 0.3.3-APK überein. Nach dem Ladebild trat im Emulator erneut der Vulkan-Fehler auf. Prüfsumme, Ressourcenprüfung und Aufnahmen liegen als `android-studio-logo-*` unter `Build/enemy-motion-20261205/`.
+- Der native x86-64-Diagnosebuild reproduzierte den Android-Abbruch nach dem Laden von `L_Arena` und dem lokalen Login. `AWS2PlayerController::BeginPlay` rief für eine Diagnosezeile `FPlatformProcess::ExecutablePath` auf, das auf Android mit einem fatalen Fehler endet. Der Controller berechnet die Zeile nur bei aktivierter Paketspur und verwendet auf Android den implementierten Programmnamen. Die Korrektur wurde für Windows Editor, Android ARM64 Shipping und Android x86-64 Development kompiliert. Das signierte Ersatz-APK liegt im Ordner `WiesbadenSurvivors2-Android-0.3.3-StartupFix`. Die fünf gekochten Spielcontainer sind identisch zur Logo-Fassung. Im korrigierten ARM64-Lauf reagierte der Emulator nach dem Ladebild auch auf einfache ADB-Befehle nicht mehr. Die Verifikation bis zum Titel und der Windows–Android-Beitritt stehen aus. Belege `Build/enemy-motion-20261205/android-startup-before-fix.log`, `android-startup-fix-package.json` und `android-startup-fix-content.json`.
+- Die Gegenprobe mit dem korrigierten **nativen x86-64-Development-Build** lud `L_Arena`, erzeugte den lokalen Spieler und schloss `FEngineLoop::Init` ab. Der Lauf protokollierte anschließend 116 Spielbilder. Der Host wurde danach neu gestartet, bevor ein Bild des Titelmenüs und der LAN-Beitritt erfasst werden konnten. Belege `Build/enemy-motion-20261205/android-startup-after-fix-x64.log` und `android-startup-x64-development-package.json`.
+- Die Gegenprobe mit Software-Vulkan und `-AllowSoftwareRendering` verband den Android-x86-64-Gast mit dem Windows-Shipping-Host über `10.0.2.2:7777` im Emulator. Windows protokollierte Sylvia im zweiten Slot. Android empfing zwei Spieler, Gegner, Projektile und den gemeinsamen Fortschritt von Welle 3, Level 6 bis Welle 5, Level 9. Die aktivierte Android-Paketspur schrieb den Startheader mit dem Programmnamen. Die erste Aufnahme zeigte einen Darstellungsfehler im Android-Ladebildschirm. Der alte Hintergrund meldete durch seine untere Abdeckung internen Abstand, sodass Android das Spiel auf 1280 × 88 Pixel begrenzte. Belege `Build/enemy-motion-20261205/android-crossplay-client-x64.log`, `android-crossplay-windows-host.log` und `android-crossplay-package-trace.log`.
+- Die Korrektur des Ladebildschirms zeichnet die Abdeckung als Ebene ohne Innenabstand. Der neue x86-64-Diagnosebuild protokollierte und zeigte Titelmenü, Optionen und das Koop-Spiel in 1280 × 720. Der Windows-Host nahm Sylvia erneut als zweiten Spieler auf. Auf dem Android-Gast stieg der gemeinsame Stand von Welle 4, Level 7 bis Welle 5, Level 9. Projektile und der Windows-Spieler waren auf Android sichtbar. Der Test lief auf einem PC mit einem Android-Emulator. Bericht und Aufnahmen liegen als `android-full-viewport-*` unter `Build/enemy-motion-20261205/`.
+- Die ARM64-Vorstufe 0.3.3 mit korrigiertem Ladebildschirm liegt in `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Android-0.3.3-FullViewport`. AAPT bestätigte den Ladebildschirm ohne Innenabstand. Die korrigierte native Bibliothek und die fünf Spielcontainer entsprechen bytegenau dem ARM64-Startfix. Belege `Build/enemy-motion-20261205/android-full-viewport-arm64-package.json` und `android-full-viewport-arm64-apk.json`.
+- Das Android-HUD gibt der Waffenzeile einen kleineren Sprite und Platz für den vollständigen Namen. Rechts stehen aktive Gegner und Höchststand in getrennten Zeilen. Der mittlere Wellenblock zeigt während der Welle die Zeit und während des Einkaufs den Händlerstatus. Die Aufnahmen am Warmen Damm zeigen Sylvias `Dartpfeile` und beide Gegnerzahlen bei 304 aktiven Gegnern in 1280 × 720 und bei 302 in 960 × 540. Der kompakte Lauf erreichte laut Engine-Protokoll 306 aktive Gegner. Belege `Build/enemy-motion-20261205/android-mobile-hud-visual.json` und `android-mobile-hud-dense-*`. Die Laufzeitaufnahmen stammen aus dem x86-64-Diagnosebuild mit Software-Vulkan.
+- Das aktuelle signierte ARM64-APK für den Geräteversuch liegt in `C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Android-0.3.3-LesbaresHUD`. Es enthält das angepasste HUD sowie die bisherigen Start- und Bildschirmkorrekturen. Die fünf Spielcontainer entsprechen bytegenau der FullViewport-Fassung. Belege `Build/enemy-motion-20261205/android-mobile-hud-arm64-package.json` und `android-mobile-hud-arm64-apk.json`.
+
+### Boden am Warmen Damm
+
+Die neue Textur trennt Rasen, Kies und Sandstein mit eigenen Strukturen. Der Kies ist in den Laufspuren verdichtet, die Wegränder gehen unregelmäßig in den Rasen über, und die Terrassen haben einzeln getönte Platten mit abgesetzten Fugen. Das bestehende Material liest weiterhin eine 2048 × 1024 große Farbtextur. Die Form der Wege und der freie Innenraum folgen dem bestehenden Arenalayout.
+
+Der direkte Vorher-Nachher-Vergleich im Windows-Entwicklungsmodus unter UE 5.8.3 bestätigt denselben Arena-Digest `2963a409`, vier freie Einläufe und dieselben ersten fünf Spawnpositionen. Die dichte Probe zeigt Sylvias Bullseye mit zwölf Darts bei 303 aktiven Gegnern in 1280 × 720. Die Belege liegen unter `Build/warmerdamm-ground-20261205/` als `park-before.png`, `park-after.png`, `park-bullseye.png` und `verification.json`. Beide 5.9-Profile enthalten dieselbe neue Texturdatei. Die bestehenden 0.3.3-Pakete enthalten den vorherigen Bodenstand.
+
+Die nächste Fassung ergänzt die Kieswege um segmentierte Sandsteinkanten mit schmalem Kontaktschatten. Sie backt warmes Streulicht unter den sieben vorhandenen Randlaternen in dieselbe Farbtextur. Die Oberflächenmitte lag im Bildvergleich im Mittel bei einer Abweichung von weniger als einem halben RGB-Tonwert pro Kanal. Beide Läufe nutzten die Standardwelle und protokollierten denselben Arena-Digest, vier freie Einläufe und dieselben fünf ersten Spawnpositionen. In der dichten Szene sind Sylvias Bullseye und seine zwölf Darts bei 302 aktiven Gegnern belegt. Der Unreal-Import aktualisierte die Farbtextur. Die SHA-256 des Materials ist vor und nach dem Import identisch. Belege `Build/warmerdamm-lantern-light-20261205/verification.json` und die dortigen Aufnahmen. Beide 5.9-Profile enthalten die Fassung. Der Windows-Test verwendete den Entwicklungs-Editor 5.8.3.
+
+### Boss-Zerfälle in der Innenstadt
+
+Der Kurhaus-Koloss wirft sandfarbenen Staub und helle kurze Funken. Beim Marktturm breitet sich eine kühlere Staubwolke aus, begleitet von längeren orangefarbenen Funken und stahlfarbenen Splittern. Beide verwenden das vorhandene transparente Staubmaterial und bringen die Wolke während des Zerfalls sichtbar über die Silhouette hinaus. Bei der Aufnahme zeichneten beide Bosse je 13 Trümmerstücke, 16 Funken und neun Staubwolken.
+
+Der Windows-Entwicklungsbuild mit Unreal 5.8.3 und DX12 SM6 bestand 15 native Tests. Die Solo-Aufnahmen wurden bei jeweils rund 0,13 s nach dem Treffer verglichen. Im lokalen Koop bestätigten Host und Gast für beide Bosse denselben Effektursprung, dieselbe Ereignis-ID und jeweils eine Sound-Auslösung. In der Host-Aufnahme liegt der Kurhaus-Zerfall am oberen Bildschirmrand und wird teilweise vom Wellen-HUD verdeckt. Die 5.9-Vorschaukopien enthalten die Änderungen. Der Transparenz-Prüflauf verlangt jetzt auch sichtbare Trümmer-, Funken- und Staubinstanzen in den Bossaufnahmen. Die aktuellen Prüfungen stammen aus dem Entwicklungsbuild. Belege liegen unter `Build/boss-presentation-20261205/` als `boss-vergleich.png`, `solo-verification.json` und `coop-verification.json`.
+
+### Kamera am Ende eines Bosskampfs
+
+Die Kamera berücksichtigt beim Verfolgen eines Bosses die Position der eigenen Figur und die obere HUD-Zone. Sie verfolgt den gemeldeten Abschussort bis zum Ende des Zerfalls weiter und geht fließend in die Spielerführung über. Passt das Paar auf einer Achse außerhalb der vorgesehenen Kameragrenzen, greift dort die normale Spielerführung. Die Einstellung für Kameraeffekte steuert weiterhin die Trefferimpulse.
+
+Im wiederholten lokalen Koop mit zwei Windows-Prozessen lag der Kurhaus-Zerfall beim Host in 1280 × 720 bei Y = 224,6 Pixeln. Die Referenzaufnahme lag bei Y = 97,3 Pixeln und überlappte das Wellen-HUD. In 960 × 540 lag der Zerfall bei Y = 165,8 Pixeln. Host und Gast zeigten in beiden Auflösungen die eigene Figur und je beide Boss-Zerfälle im Bild. Beim 720p-Lauf waren die Kameraeffekte ausgeschaltet, beim 540p-Lauf reduziert. Die Belege liegen unter `Build/boss-framing-20261205/` als `kurhaus-kamera-vergleich.png` und `framing-verification.json`. Beide lokalen UE-5.9-Kopien enthalten die Kameraänderung. Der Laufzeitnachweis stammt aus dem Windows-Entwicklungsbuild mit UE 5.8.3.
+
+### LAN-Test mit physischen Geräten
+
+Zwei getrennte Windows-PCs mit demselben Paket verbinden und Host sowie Gast im selben privaten LAN starten. Für die Abnahme von Windows und Android gilt das oben dokumentierte Paar 0.3.4. Der physische Direktbeitritt mit Android als Host ist geprüft. Offen sind die Gegenrichtung und die LAN-Suche. Die breite lokale LAN-Testsuite erreichte ihre Socket-Tests in diesem Lauf wegen fehlender Administratorrechte für die Wiederherstellung eines Netzwerkadapters nicht.
+
+### GitHub Actions
+
+`Tools/check_release_workflow.py` meldete `RELEASE_WORKFLOW_PREFLIGHT_OK`. Der Release-Job für `v0.3.0` ist weiterhin in der Warteschlange. Die Runner-API meldete null registrierte Runner. Der bestehende Job braucht `self-hosted, windows, x64, unreal-5.8`. Für einen 5.9-Lauf braucht es eine vollständige 5.9-Installation auf dem Runner und eine dazu passende Workflow-Konfiguration. [GitHub-Actions-Lauf](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47450824947)
+
+## Entwicklungsvorschau 0.3.2
+
+- Alle sieben Arenen haben eine offene Kampfmitte und vier je 320 cm breite Einlaufachsen. Gebäude, Deckung, Gift und Tempofelder liegen am Rand. Die bisher beweglichen Pflanztröge am Warmen Damm stehen jetzt fest. Der Wegweiser und der Musikpavillon bleiben Teil der Arena.
+- Rheinufer, Forschungslabor, Neroberg und Schlachthof verwenden neue, eigene Bodentexturen. Die Quellbilder lassen sich mit `python -B Art/scripts/gen_open_arena_ground.py` reproduzieren. `Tools/import_open_arena_ground.py` importiert und prüft die vier Materialien und Texturen im Unreal-Editor.
+- In regulären Zeitwellen rücken Gegner in Gruppen über wechselnde Einlaufachsen an. Markierungen zeigen die geplanten Positionen 0,64 s vor dem Eintreffen. Liegt die ganze Gruppe außerhalb der Kamera, erscheint ein Richtungspfeil. Der Host prüft den Abstand zu den Spielern unmittelbar vor dem Spawn und setzt unsichere Ankünfte neu an.
+- Im entpackten Windows-Paket starteten die ersten Gruppen in **7 von 7** Arenen. In jeder Arena bestätigte die Messung die freie Mitte, alle vier Einlaufachsen, eine geladene Bodenoberfläche und null bewegliche Sperren. Beleg `Build/open-arena-20261205/arena-report.json`.
+- Am Warmen Damm erreichte Welle 1 solo und im lokalen Koop **21 von 21** geplante Spawns. Host und Gast zeichneten neun Warnungen mit denselben IDs und Serverzeiten. In 17 Fällen fand der Spawn mit zwei stehenden Spielern statt. Beide Prozesse beendeten sich regulär und meldeten denselben Arena-Digest `2963a409`. Beleg `Build/open-arena-20261205/wave-report.json`.
+- Die isolierte reguläre Welle 8 setzte im Forschungslabor und am Rheinufer jeweils **71 von 71** geplanten Gegnern ein. Sieben blockierte Warnpositionen im Labor und drei am Rheinufer wurden vor dem Eintreffen verworfen und die zugehörigen Gegner neu eingeplant. Beleg `Build/open-arena-20261205/late-wave-report.json`.
+- Der Bullseye-Schriftzug weicht bei Platzmangel neben den Trefferring aus. Im entpackten Windows-Paket blieb er bei 1280 × 720 und 640 × 360 vollständig sichtbar und frei von Spielermarkierung und Trefferring. Beide Aufnahmen entstanden bei 301 gleichzeitig aktiven Gegnern. Beleg `Build/open-arena-20261205/bullseye-report.json`.
+- Der LAN-Gast interpoliert die sichtbare Flugbahn eigener und verbündeter Projektile zwischen bestätigten Serverständen. Die Trefferwertung liegt beim Host. Im lokalen Windows-Koop bewegten sich Darts in 4.667 gemessenen Bildpaaren weiter, während sich ihre zuletzt empfangene Position zwischen den beiden Bildern nicht änderte. Der Host bestätigte den Bullseye-Einschlag mit zwölf Darts einmalig und beide Prozesse beendeten sich regulär. Beleg `Build/open-arena-20261205/dart-lan-report.json`.
+- Das Windows-ZIP enthält 24 Laufzeitdateien. Das passende APK für ARM64 meldet Version 0.3.2 und Versionscode 4. Signatur und eingebettete Spieldaten sind geprüft. Die Abnahme mit zwei physischen Windows-PCs sowie mit Windows und einem Android-Gerät steht aus. Belege `Build/open-arena-20261205/WiesbadenSurvivors2-0.3.2-OpenArenaPreview.sha256` und `android-package.json`.
+- Die native Suite besteht 13 von 13 Unreal-Tests. Die Python-Suiten für LAN, Assets und Release bestehen 100 von 100 Tests. Beleg `Build/open-arena-20261205/unreal-native-suite.log`.
+- Der lokale GitHub-Actions-Preflight meldet `RELEASE_WORKFLOW_PREFLIGHT_OK`. Das Repository hatte am 5. Dezember 2026 null registrierte Runner. Der Build für den veröffentlichten Tag `v0.3.0` wartet auf einen Runner mit `self-hosted, windows, x64, unreal-5.8`. [GitHub-Actions-Lauf](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47450824947)
 
 ## Kurzfassung
 
@@ -11,7 +163,7 @@ Stand 2026-12-05. Release `v0.3.0` auf `master`. Für Arbeitsregeln, Build und A
 - Die Brut trägt ein eigenes animiertes Blender-Modell mit niedriger Silhouette und gegabelten Zangen.
 - Der Schütze hat ein eigenes animiertes Modell, eine feste Vorwarnbahn und Bolzen, die an Deckung stoppen.
 - Trefferformen werden mit dunkler Kontur oberhalb der Gegnermenge gezeichnet. Ihre Bildschirmanker folgen der Perspektive der Arenakamera.
-- Alle 14 unterschiedlichen Startwaffen haben ein eigenes in Unreal importiertes Modell und ein aus demselben Modell gerendertes HUD-Sprite. Jede Startwaffe hat einen eigenen Bewegungsverlauf. Projektilform, Flugspur und Effekte folgen der Waffenfamilie.
+- Alle 15 unterschiedlichen Startwaffen haben ein eigenes in Unreal importiertes Modell und ein aus demselben Modell gerendertes HUD-Sprite. Jede Startwaffe hat einen eigenen Bewegungsverlauf. Projektilform, Flugspur und Effekte folgen der Waffenfamilie.
 - Elf Startwaffen mit Fernangriffen haben modellbezogene Austrittspunkte. Die drei Nahkampfwaffen haben eigene Nachschwünge. Geblockte Waffentreffer zeigen kurze Abpraller.
 - Hammer, Schraubenschlüssel, Nunchaku und Tesla lösen erst aus, wenn ein Gegner erreichbar ist. In der Reichweiten-Prüffassung hatten alle 84 beobachteten automatischen Startangriffe Kontakt.
 - Dienstpistole, MP und Kettenkanone haben unterscheidbare Projektilformen im Flug. Die MP hat zwei getrennte blau-graue Teile, die Kettenkanone einen breiteren Kopf mit durchgehendem bernsteinfarbenem Schweif.
@@ -38,6 +190,16 @@ Stand 2026-12-05. Release `v0.3.0` auf `master`. Für Arbeitsregeln, Build und A
 - Sanitäter haben ein eigenes Blender-Modell mit markantem Rückenkasten, Laufanimation und einer kurz sichtbaren Körperbewegung bei wirksamer Heilung.
 - Das feinere Boss-Navigationsraster erfasst den engen Durchgang der beweglichen Innenstadt-Sperren. Der Marktturm hat ihn in einem lokalen Koop-Prüflauf mit regulären Boss-LP benutzt.
 - In der früheren `0.2.0-WeaponAudioPreview` wurden alle 42 Startwaffen-Klangvarianten, acht Bosswarnungen im Gefecht mit 300 Gegnern und beide Startwaffen im lokalen Koop bestätigt. Die reguläre erste Welle endete mit 21/21 Spawns.
+
+## Entwicklungsvorschau 0.3.1
+
+- Sylvia startet mit Dartpfeilen. Ihre Primärwaffe wirft zwölf einzelne Pfeile und lädt danach 1,5 s nach. Das HUD zeigt Restbestand und Nachladefortschritt. Das Blender-Modell ist im Griff und als Flugprojektil sichtbar. Bei der Freigabe wählt Unreal eine von drei kurzen Wurfklangvarianten.
+- Bullseye wirft unabhängig vom normalen Magazin zwölf Pfeile gleichzeitig auf ein Ziel. Die Fähigkeit hat 15 s Abklingzeit. Der Host erfasst die zwölf Treffer als einen gemeinsamen Schadensvorgang. Am Einschlag erscheinen Zielringe und `BULLSEYE`. Wenn ein Verbündeter das ursprüngliche Ziel vor dem Einschlag besiegt, kann die Salve beim nächsten erreichbaren Ziel landen.
+- Der Solo-Lauf am Warmen Damm erreichte 306 Gegner in der Spitze. Er bestätigte 48 Einzelwürfe in vier vollständigen Magazinen, drei Nachladezyklen von rund 1,50 s und den Bullseye-Einschlag nach 0,28 s. Beim Einschlag waren 302 Gegner aktiv. Der lokale Koop-Lauf verwendete zwei Windows-Prozesse auf demselben Rechner. Gast-Sylvia löste die Fähigkeit aus, der Host wertete einmal zwölf Treffer und beide Ansichten zeichneten den Flug und den Einschlag. Belege `Build/sylvia-darts-20261205/solo-report.json` und `lan-report.json`.
+- Neue Sylvia-Spielstände speichern Magazinstand und Nachladezeit. Ältere Sylvia-Spielstände mit Nunchaku als Startwaffe erhalten im ersten Slot den Dart auf derselben Waffenstufe. Greta und die übrigen Waffenslots behalten ihre Katalogzuordnung. Alle elf nativen WS2-Automationstests sind bestanden.
+- Die Windows-Vorschau enthält ein geprüftes ZIP mit 24 Laufzeitdateien. Die passende Android-Vorschau für ARM64 meldet Version 0.3.1 und Versionscode 3. Signatur und eingebettete Spieldaten sind geprüft. Windows und Android zur Geräteabnahme mit demselben Stand verwenden. Belege `Build/sylvia-darts-20261205/WiesbadenSurvivors2-0.3.1-SylviaDartsPreview.sha256` und `android-package.json`.
+- Gift und Tempo zeichnen strukturierte, transparente Bodenflächen. Rand und Symbol unterscheiden die beiden Bereiche. Der Windows-A/B-Vergleich erreichte am Warmen Damm, in der Innenstadt und im Kurpark je 300 Gegner. Die jeweiligen Geometrie-Digests stimmten zwischen den Darstellungen überein. Beleg `Build/sylvia-darts-20261205/zone-ab.json`.
+- Ring- und Streuschusswarnungen zeigen bis zu drei Pfeile für aus dem Bildrand eintretende Bahnen. Die Randpfeile liegen oberhalb der HUD-Karten. Im Windows-Paket zeigte der Kurhaus-Koloss drei Randpfeile, danach lösten alle zwölf Schüsse bei unverändertem Ursprung und Winkel aus. Die Kontrollaufnahme mit sichtbarem Boss zeigte die regulären zwölf Warnstriche. Belege `Build/sylvia-darts-20261205/boss-ingress.json` und `boss-normal.json`.
 
 ## Relevante Commits
 
@@ -211,7 +373,7 @@ python -B Tools/package_android.py --out C:/Users/HP/Documents/Codex/WiesbadenSu
 
 Das ARM64-Paket der Titelmenü-Fassung wurde mit eingebetteten Spieldaten und gültiger Signatur erzeugt. Android Deploy sucht die OBB im Standard-Staging des Projekts. `Tools/package_android.py` belässt sie dort. Mit `--architecture both` erzeugt und prüft der Wrapper je eine APK für ARM64 und x86-64.
 
-Die Android-Pakete sind eine Vorschau. Die Vorabtests im Emulator endeten vor dem Titel. Die ARM64-Tests trafen auf inkompatible Grafikpfade. Die native x86-64-Vorabfassung initialisierte Grafik und Ton und beendete sich dann selbst. Ein Windows-Host und ein physisches Android-Gerät im selben WLAN müssen den Direktbeitritt über die Host-IPv4 und die LAN-Suche getrennt prüfen. Danach Bewegung, Ausweichen, Heldenfähigkeit, Schüsse, gemeinsame Welle und erneuten Beitritt prüfen.
+Die beschriebenen Emulatorergebnisse gehören zu älteren Vorabpaketen. Der Gerätestart und der gemeinsame WLAN-Lauf des signierten ARM64-Pakets 0.3.4 stehen im Abschnitt `Lokales Testpaketpaar 0.3.4`. Für die Gegenrichtung mit Windows als Host sind der Direktbeitritt über die Host-IPv4 und die LAN-Suche getrennt zu prüfen.
 
 ## Grafiküberarbeitung v0.3.0
 
@@ -691,7 +853,7 @@ Spielwirkung und Beschreibung der direkten Stat-Karten verwenden die kanonischen
 | Figur | Fähigkeit im Gefecht |
 | --- | --- |
 | Leonidas | Wasserfächer mit Schaden, Schub und Verlangsamung. |
-| Sylvia | Heilt nahe Verbündete und gibt kurz Rüstung und Schutz vor Giftfeldern. |
+| Sylvia | Bullseye wirft zwölf Dartpfeile gleichzeitig auf ein Ziel und markiert den Einschlag. |
 | Sebbo | Sprintet in Bewegungsrichtung, ist kurz geschützt und betäubt nahe Gegner am Ziel. |
 | Ranger | Markiert Gegner im Fächer für fünf Sekunden erhöhten HP-Schaden. |
 | T.Boehmer | Beschleunigt verbündete Figuren im Umkreis und verlangsamt Gegner. |

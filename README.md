@@ -1,12 +1,16 @@
-# Wiesbaden Survivors 2.0 (v0.3.0)
+# Wiesbaden Survivors 2 · Geburtstagsedition
 
-Top-down arena roguelite built in Unreal Engine 5.8. Seven Wiesbaden-inspired arenas, 28 enemy archetypes, eight three-phase bosses, 40 weapons with 160 tiers, 44 items and a wave/shop loop. A normal run is **20 waves** and ends with the arena's boss phase table.
+**[Für Windows herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.4.0/WiesbadenSurvivors2-0.4.0-Windows-x64.zip)** · **[Für Android herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.4.0/WiesbadenSurvivors2-0.4.0-Android-arm64.apk)** · [Release mit Screenshots](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.4.0)
 
-## Downloads
+Ein Arena-Roguelite aus der Vogelperspektive mit sieben Schauplätzen nach Wiesbadener Vorbild, 28 Gegnertypen und acht Bossen mit jeweils drei Phasen. Überlebe 20 Wellen, rüste dich in den Pausen aus und spiele allein oder im lokalen Netzwerk. Die Geburtstagsedition für Sylvia (SAM84) wurde mit Unreal Engine 5.8.3 gebaut.
 
-The [v0.3.0 release](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.3.0) provides the Windows runtime ZIP, Android preview APKs for ARM64 and x86-64, and SHA-256 checksums. Extract the complete Windows ZIP and run `Windows/WiesbadenSurvivors2.exe`. On Android choose the APK for your device's architecture. A supported Vulkan driver or OpenGL ES 3.2 is required. Android device acceptance and Windows–Android LAN verification are pending. To try LAN co-op, use the same release on both devices and connect them to the same network.
+Sylvia startet mit Dartpfeilen. Sie wirft zwölf einzeln und lädt 1,5 Sekunden nach. Ihr Bullseye feuert alle zwölf zugleich auf dasselbe Ziel. In den Arenen steht die Deckung am Rand. Die Gegner rücken in angekündigten Gruppen nach.
 
-The game opens with the studio intro and a title menu. **Spiel starten** opens the Solo and LAN lobby. **Laden** resumes a Solo run after its last committed wave break. The options menu contains music and camera effects, plus display mode on Windows. The Kurpark uses new Blender scenery and a textured courtyard. Weapon effects, enemy defeats and boss collapses have new particle layers.
+## Starten und gemeinsam spielen
+
+Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.exe` starten. Unter Android die APK auf einem ARM64-Gerät mit Vulkan oder OpenGL ES 3.2 installieren. Für LAN-Koop brauchen beide Geräte Version 0.4.0 und dasselbe lokale Netzwerk.
+
+Im Titelmenü öffnet **Spiel starten** die Solo- und LAN-Lobby. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. In den Optionen lassen sich Musik, Kameraeffekte und unter Windows der Anzeigemodus einstellen.
 
 ## Historical Windows package (v0.2.0)
 
@@ -265,7 +269,7 @@ The client trace `Build/audiofinal_client.log` contains its own triggered `shot`
 Every completed arena writes `arena_<arena>.json`: the editor writes it to `<project>/Saved/WS2/`, a packaged build to `%LOCALAPPDATA%/WiesbadenSurvivors2/Saved/WS2/` (a staged build maps its saved folder to the user's app data). Besides waves, kills, bosses and frame stats it carries two proof blocks:
 
 - `levelUps` — `count`, `finalLevel`, `levelUpShops`, `shopOpens`, `pendingAtEnd` and one row per shop session with `wave`, `level`, `levelUp`, the presented `offers` (`weapon:<id>@T<n>`, `item:<id>`, `stat:<id>`) and the chosen `pick`.
-- `shopPool` — the pool sizes (`weapons`, `tiers`, `items`, `stats`, `elements`), the expected sizes (`40/160/44/24/5`), `complete`, the counts that the offer generator can actually reach (`offerable`), `fullPoolOfferable` and what the run really offered (`offeredInRun`). `offerable` is measured by sweeping the same deterministic seed used by `BuildShopOffers()` (wave 1-32, level 0-48, reroll 0-12), not by trusting the data files.
+- `shopPool` — the pool sizes (`weapons`, `tiers`, `items`, `stats`, `elements`), the expected sizes (`41/164/44/24/5`), `complete`, the counts that the offer generator can actually reach (`offerable`), `fullPoolOfferable` and what the run really offered (`offeredInRun`). `offerable` is measured by sweeping the same deterministic seed used by `BuildShopOffers()` (wave 1-32, level 0-48, reroll 0-12), not by trusting the data files.
 
 A level-up reward spends its third slot on a stat, so weapons, tiers, items, stats and elements are all genuinely offered; previously the stat branch was unreachable because both item slots always filled the list. `-ws2noboss=1` now really skips the arena bosses (the flag was parsed but never used), which lets the 20-wave proof runs finish on the wave clock.
 
