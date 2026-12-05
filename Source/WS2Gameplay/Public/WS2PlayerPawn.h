@@ -30,6 +30,14 @@ enum class EWS2IncomingDamage : uint8
 	Count
 };
 
+enum class EWS2WeaponPurchaseBlock : uint8
+{
+	None,
+	AlreadyEquipped,
+	SlotsFull,
+	InvalidOffer
+};
+
 struct FWS2PlayerDamageCue
 {
 	FVector2D TowardSource = FVector2D::ZeroVector;
@@ -73,9 +81,14 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlaySfx(uint8 Sfx, FVector Location);
 	void ApplyHeroStats(const FString& HeroId, bool bResetHealth = true);
-	/** A new weapon fits into the loadout. An owned weapon requires a strictly higher tier. */
-	bool CanBuyWeapon(const FString& WeaponId, int32 Tier) const;
-	/** Adds a weapon or upgrades a matching weapon. Returns null if the current tier is equal or higher. */
+	bool HasFreeWeaponSlot() const;
+	EWS2WeaponPurchaseBlock GetWeaponPurchaseBlock(const FString& WeaponId, int32 Tier) const;
+	/** New weapons need an empty slot. An owned weapon requires a strictly higher tier. */
+	bool CanBuyWeapon(const FString& WeaponId, int32 Tier) const
+	{
+		return GetWeaponPurchaseBlock(WeaponId, Tier) == EWS2WeaponPurchaseBlock::None;
+	}
+	/** Adds to an empty slot or upgrades a matching weapon in place. */
 	UWS2WeaponComponent* AddOrUpgradeWeapon(const FString& WeaponId, int32 Tier);
 	UWS2WeaponComponent* GetWeapon() const { return Weapon; }
 	/** Direct player fire input; the server remains the firing authority. */
@@ -327,6 +340,8 @@ private:
 	const WS2::FVatInfo* HeroVat = nullptr;
 	FVector BodyCarryLocation = FVector::ZeroVector;
 	FVector HeroRigBaseLocation = FVector::ZeroVector;
+	FDelegateHandle FinalizedGripHandle;
+	int32 FinalizedGripTraceCount = 0;
 	float HeroLocomotionClock = 0.f;
 	float HeroRigBlendTime = 0.f;
 	float HeroRunWeight = 0.f;

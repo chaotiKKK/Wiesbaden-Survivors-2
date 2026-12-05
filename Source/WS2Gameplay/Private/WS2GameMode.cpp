@@ -25,6 +25,7 @@
 #include "WS2Crowd.h"
 #include "WS2EvadePath.h"
 #include "WS2GameState.h"
+#include "WS2MerchantDraw.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
@@ -87,6 +88,22 @@ namespace
 			Offer.Effect = Stat.OfferEffect.Replace(TEXT("{amount}"), *Amount);
 		}
 		return Offer;
+	}
+
+	TArray<FWS2ShopOffer> DrawLevelRewardOffers(const WS2::FDatabase& Db, int32 Wave, int32 Seed)
+	{
+		TArray<FWS2ShopOffer> Offers;
+		Offers.Reserve(3);
+		for (int32 Offset = 0; Offset < Db.Stats.Num() && Offers.Num() < 3; ++Offset)
+		{
+			FWS2ShopOffer Offer = BuildStatOffer(Db.Stats[(Seed + Offset) % Db.Stats.Num()], Wave);
+			if (Offer.bAvailable)
+			{
+				Offer.Cost = 0;
+				Offers.Add(MoveTemp(Offer));
+			}
+		}
+		return Offers;
 	}
 }
 
@@ -413,6 +430,7 @@ void AWS2GameMode::StartRun()
 	RewardQueue.Reset();
 	PersonalShops.Reset();
 	PendingLevelUps = 0;
+	SoloRunId = Resume ? Resume->RunId : FGuid::NewGuid();
 	bRunStarted = true;
 	State.RunSerial = ++RunSerial;
 	bProfileCommitted = false;
@@ -435,10 +453,6 @@ void AWS2GameMode::StartRun()
 		if (Resume)
 		{
 			RestoreSoloCheckpoint(*Resume);
-		}
-		else if (CanUseSoloCheckpoint())
-		{
-			SoloRunId = FGuid::NewGuid();
 		}
 		Director->StartSlice(AllTypesRequest > 0, BossHpScale, ProofBossHp, bProofMode && !bForceFullRun, ShouldSpawnBoss(), Resume);
 		if (Resume)
@@ -1085,7 +1099,8 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	State.bShopOpen = bShopOpen;
 	State.bLevelUp = bLevelUpShop;
 	State.ShopOffers = ShopOffers;
-	State.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  NEUE ANGEBOTE") : FString();
+	State.ShopHint = bShopOpen && !bLevelUpShop && IsValid(PlayerPawn) && !PlayerPawn->HasFreeWeaponSlot()
+		? TEXT("Waffenplätze belegt. Aufwertungen bleiben möglich.") : TEXT("");
 	if (State.ToastTime > 0.f)
 	{
 		State.ToastTime = FMath::Max(0.f, State.ToastTime - DeltaSeconds);
@@ -1181,15 +1196,23 @@ void AWS2GameMode::UpdateNetState()
 		{
 			const FPersonalShop* Personal = PersonalShops.Find(Pawn);
 			Row.bShopDone = !Personal || Personal->bDone;
+			Row.bShopWeaponSlotsFull = !bLevelUpShop && !Pawn->HasFreeWeaponSlot();
 			Row.PersonalShopOffers = Personal ? Personal->Offers : ShopOffers;
 			Row.ShopOfferRevision = Personal ? Personal->Revision : State.ShopRevision;
 			const int32 Count = FMath::Min(Row.PersonalShopOffers.Num(), FWS2CoopPlayer::ShopWeaponMaskCapacity);
 			for (int32 OfferIndex = 0; OfferIndex < Count; ++OfferIndex)
 			{
-				const FWS2ShopOffer& Offer = Row.PersonalShopOffers[OfferIndex];
-				if (Offer.Kind == TEXT("weapon") && !Pawn->CanBuyWeapon(Offer.Id, Offer.Tier))
+				FWS2ShopOffer& Offer = Row.PersonalShopOffers[OfferIndex];
+				if (Offer.Kind != TEXT("weapon")) continue;
+				const EWS2WeaponPurchaseBlock Block = Pawn->GetWeaponPurchaseBlock(Offer.Id, Offer.Tier);
+				if (Block == EWS2WeaponPurchaseBlock::AlreadyEquipped)
 				{
 					Row.ShopBlockedWeaponMask |= static_cast<uint8>(1u << OfferIndex);
+				}
+				else if (Block != EWS2WeaponPurchaseBlock::None)
+				{
+					Offer.bAvailable = false;
+					if (Block == EWS2WeaponPurchaseBlock::SlotsFull) Offer.Effect = TEXT("Waffenplätze belegt.");
 				}
 			}
 		}
@@ -1202,80 +1225,45 @@ void AWS2GameMode::UpdateNetState()
 	}
 }
 
-void AWS2GameMode::BuildShopOffers()
+void AWS2GameMode::BuildLevelRewardOffers()
 {
-	WS2::FDatabase& Db = WS2::FDatabase::Get();
-	ShopOffers.Reset(3);
-	ShopRevisionCounter = FMath::Max(ShopRevisionCounter, State.ShopRevision);
-	State.ShopRevision = ++ShopRevisionCounter;
-	if (!bPoolLogged)
-	{
-		bPoolLogged = true;
-		UE_LOG(LogWS2, Display, TEXT("SHOP POOL READY weapons=%d tiers=%d items=%d stats=%d elements=%d"),
-			ShopPoolWeapons, ShopPoolTiers, ShopPoolItems, ShopPoolStats, Db.Elements.Num());
-	}
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const int32 Seed = State.Wave * 31 + State.Level * 7 + RerollCount * 101 + PendingLevelUps * 53;
+	ShopOffers = DrawLevelRewardOffers(Db, State.Wave, Seed);
+}
 
-	const int32 Seed = State.Wave * 31 + State.Level * 7 + RerollCount * 101
-		+ (bLevelUpShop ? PendingLevelUps * 53 : 0);
-	if (!bLevelUpShop && Db.Weapons.Num() > 0)
-	{
-		const WS2::FWeaponDef& Weapon = Db.Weapons[Seed % Db.Weapons.Num()];
-		const int32 TierIndex = (Seed + State.Level) % FMath::Max(1, Weapon.Tiers.Num());
+void AWS2GameMode::SetPersonalOffers(FPersonalShop& Personal, TArray<FWS2ShopOffer> Offers)
+{
+	Personal.Revision = ++ShopRevisionCounter;
+	for (FWS2ShopOffer& Offer : Offers) Offer.Revision = Personal.Revision;
+	Personal.Offers = MoveTemp(Offers);
+	TrackShopOffers(Personal.Offers);
+}
 
-		FWS2ShopOffer Offer;
-		Offer.Kind = TEXT("weapon");
-		Offer.Id = Weapon.Id;
-		Offer.Tier = TierIndex;
-		Offer.Label = Weapon.Name;
-		Offer.Cost = 12 + TierIndex * 6 + State.Wave * 2;
-		ShopOffers.Add(Offer);
-	}
-
-	// Merchant cards are weapons and items; level rewards are generated below.
-	const int32 ItemSlots = bLevelUpShop ? 0 : 2;
-	for (int32 Slot = 0; Slot < ItemSlots && Db.Items.Num() > 0; ++Slot)
+void AWS2GameMode::RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal)
+{
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FHeroDef* Hero = Db.FindHero(Pawn->HeroId);
+	const WS2::FWeaponDef* Starter = Hero ? Db.FindWeapon(Hero->StartWeapon) : nullptr;
+	const AController* Controller = Pawn->GetController();
+	const AWS2PlayerState* PlayerState = Controller ? Controller->GetPlayerState<AWS2PlayerState>() : nullptr;
+	const int32 Slot = PlayerState && PlayerState->Slot >= 0 ? PlayerState->Slot : PlayerPawns.IndexOfByKey(Pawn);
+	SetPersonalOffers(Personal, WS2MerchantDraw::Draw(Db, SoloRunId, FMath::Max(1, State.Wave), Slot,
+		Personal.MerchantRerolls, Starter, [Pawn](const WS2::FWeaponDef& Weapon, int32 Tier)
 	{
-		const WS2::FItemDef& Item = Db.Items[(Seed * (Slot + 2) + Slot * 17) % Db.Items.Num()];
-		FWS2ShopOffer Offer;
-		Offer.Kind = TEXT("item");
-		Offer.Id = Item.Id;
-		Offer.Label = Item.Name;
-		Offer.Cost = FMath::Max(8, Item.Price);
-		ShopOffers.Add(Offer);
-	}
-
-	if (bLevelUpShop && Db.Stats.Num() > 0)
-	{
-		// Only usable character stats are legal level rewards; never charge materials.
-		for (int32 Offset = 0; Offset < Db.Stats.Num() && ShopOffers.Num() < 3; ++Offset)
-		{
-			FWS2ShopOffer Offer = BuildStatOffer(Db.Stats[(Seed + Offset) % Db.Stats.Num()], State.Wave);
-			if (Offer.bAvailable)
-			{
-				Offer.Cost = 0;
-				ShopOffers.Add(Offer);
-			}
-		}
-	}
-
-	for (FWS2ShopOffer& Offer : ShopOffers)
-	{
-		Offer.Revision = State.ShopRevision;
-	}
-	TrackShopOffers();
+		return Pawn->CanBuyWeapon(Weapon.Id, Tier);
+	}));
 }
 
 void AWS2GameMode::InitializeShopSessions()
 {
 	PersonalShops.Reset();
-	const TArray<FWS2ShopOffer> InitialOffers = ShopOffers;
 	for (AWS2PlayerPawn* Pawn : PlayerPawns)
 	{
 		if (!IsValid(Pawn) || (bLevelUpShop && !RewardQueue.Needs(TWeakObjectPtr<AWS2PlayerPawn>(Pawn)))) continue;
 		FPersonalShop& Personal = PersonalShops.Add(Pawn);
-		Personal.Revision = ++ShopRevisionCounter;
-		Personal.Offers = InitialOffers;
-		for (FWS2ShopOffer& Offer : Personal.Offers) Offer.Revision = Personal.Revision;
+		if (bLevelUpShop) SetPersonalOffers(Personal, ShopOffers);
+		else RefillMerchant(Pawn, Personal);
 	}
 	SyncHostShopView();
 }
@@ -1286,10 +1274,8 @@ void AWS2GameMode::AddMerchantParticipant(AWS2PlayerPawn* Pawn)
 	// merchant phase the newcomer receives an independent, fully stocked shop
 	// and participates in the same ready-or-disconnect rule as everyone else.
 	if (!bShopOpen || bLevelUpShop || !IsValid(Pawn) || PersonalShops.Contains(Pawn)) return;
-	BuildShopOffers();
 	FPersonalShop& Personal = PersonalShops.Add(Pawn);
-	Personal.Offers = ShopOffers;
-	Personal.Revision = State.ShopRevision;
+	RefillMerchant(Pawn, Personal);
 	SyncHostShopView();
 }
 
@@ -1333,10 +1319,10 @@ void AWS2GameMode::PruneIntermissionPlayers()
 	}
 }
 
-void AWS2GameMode::TrackShopOffers()
+void AWS2GameMode::TrackShopOffers(const TArray<FWS2ShopOffer>& Offers)
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
-	for (const FWS2ShopOffer& Offer : ShopOffers)
+	for (const FWS2ShopOffer& Offer : Offers)
 	{
 		if (Offer.Kind == TEXT("weapon"))
 		{
@@ -1361,12 +1347,12 @@ void AWS2GameMode::TrackShopOffers()
 	}
 }
 
-FString AWS2GameMode::DescribeOffersJson() const
+FString AWS2GameMode::DescribeOffersJson(const TArray<FWS2ShopOffer>& Offers) const
 {
 	FString Out;
-	for (int32 i = 0; i < ShopOffers.Num(); ++i)
+	for (int32 i = 0; i < Offers.Num(); ++i)
 	{
-		const FWS2ShopOffer& Offer = ShopOffers[i];
+		const FWS2ShopOffer& Offer = Offers[i];
 		FString Token;
 		if (Offer.Kind == TEXT("weapon"))
 		{
@@ -1394,7 +1380,15 @@ void AWS2GameMode::OpenShop(bool bLevelUp)
 	SetFrameTag(bLevelUp ? TEXT("levelup-shop") : TEXT("shop-open"));
 	bShopOpen = true;
 	bLevelUpShop = bLevelUp;
-	BuildShopOffers();
+	ShopOffers.Reset(3);
+	ShopRevisionCounter = FMath::Max(ShopRevisionCounter, State.ShopRevision);
+	if (!bPoolLogged)
+	{
+		bPoolLogged = true;
+		UE_LOG(LogWS2, Display, TEXT("SHOP POOL READY weapons=%d tiers=%d items=%d stats=%d elements=%d"),
+			ShopPoolWeapons, ShopPoolTiers, ShopPoolItems, ShopPoolStats, WS2::FDatabase::Get().Elements.Num());
+	}
+	if (bLevelUp) BuildLevelRewardOffers();
 	InitializeShopSessions();
 	ShopTimer = !bProofMode ? 0.f : (AutoRequest > 0 ? 1.4f : 9.f);
 	State.Status.Reset();
@@ -1409,7 +1403,7 @@ void AWS2GameMode::OpenShop(bool bLevelUp)
 	Event.Wave = State.Wave;
 	Event.Level = State.Level;
 	Event.bLevelUp = bLevelUp;
-	Event.OffersJson = DescribeOffersJson();
+	Event.OffersJson = DescribeOffersJson(ShopOffers);
 	ShopEvents.Add(Event);
 	if (bLevelUp)
 	{
@@ -1489,17 +1483,76 @@ void AWS2GameMode::OpenShop(bool bLevelUp)
 		}
 	}
 
-	int32 LegacyStatShopProof = 0;
-	if (bLevelUp && FParse::Value(FCommandLine::Get(), TEXT("ws2statproof="), LegacyStatShopProof) && LegacyStatShopProof > 0)
+	int32 StatShopProof = 0;
+	if (bLevelUp && LevelUpShops == 1 && GetNetMode() == NM_Standalone &&
+		FParse::Value(FCommandLine::Get(), TEXT("ws2statproof="), StatShopProof) && StatShopProof > 0)
 	{
-		UE_LOG(LogWS2, Warning, TEXT("Legacy stat-shop proof is incompatible with personal offers; use the new co-op acceptance test."));
+		RunStatShopProof();
 	}
-
 }
 
 void AWS2GameMode::RunStatShopProof()
 {
-	UE_LOG(LogWS2, Warning, TEXT("Legacy stat-shop proof cannot validate personal offers."));
+	const auto Write = [](const FString& Marker)
+	{
+		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	};
+	const FPersonalShop* Personal = PersonalShops.Find(PlayerPawn);
+	if (!bShopOpen || !bLevelUpShop || !IsValid(PlayerPawn) || PlayerPawns.Num() != 1 ||
+		!Personal || Personal->bDone || Personal->Revision <= 0 || Personal->Offers.Num() != 3 ||
+		PendingLevelUps <= 0 || !RewardQueue.Needs(TWeakObjectPtr<AWS2PlayerPawn>(PlayerPawn)))
+	{
+		Write(TEXT("SHOP STAT PROOF RESULT result=FAIL reason=no_personal_reward"));
+		return;
+	}
+	const int32 Revision = Personal->Revision;
+	TSet<FString> OfferIds;
+	for (const FWS2ShopOffer& Card : Personal->Offers)
+	{
+		if (Card.Kind != TEXT("stat") || Card.Id.IsEmpty() || OfferIds.Contains(Card.Id) ||
+			!Card.bAvailable || Card.Cost != 0 || Card.Revision != Revision ||
+			!FMath::IsFinite(Card.Amount) || Card.Amount <= 0.f)
+		{
+			Write(TEXT("SHOP STAT PROOF RESULT result=FAIL reason=invalid_personal_offer"));
+			return;
+		}
+		OfferIds.Add(Card.Id);
+	}
+
+	constexpr int32 Choice = 0;
+	const FWS2ShopOffer Offer = Personal->Offers[Choice];
+	const int32 BeforeMaterials = State.Materials;
+	const int32 BeforePending = PendingLevelUps;
+	const float BeforeValue = PlayerPawn->GetStatValue(Offer.Id);
+	const bool bStaleApplied = PickShop(Choice, PlayerPawn, Revision - 1);
+	const bool bMissingBuyerApplied = PickShop(Choice, nullptr, Revision);
+	const bool bGuardsHeld = !bStaleApplied && !bMissingBuyerApplied && bShopOpen && bLevelUpShop &&
+		PendingLevelUps == BeforePending && State.Materials == BeforeMaterials &&
+		FMath::IsNearlyEqual(PlayerPawn->GetStatValue(Offer.Id), BeforeValue);
+	Write(FString::Printf(TEXT("SHOP STAT GUARD stale=%d missingBuyer=%d open=%d before=%d after=%d"),
+		bStaleApplied ? 1 : 0, bMissingBuyerApplied ? 1 : 0, bShopOpen ? 1 : 0, BeforeMaterials, State.Materials));
+	if (!bGuardsHeld)
+	{
+		Write(TEXT("SHOP STAT PROOF RESULT result=FAIL reason=invalid_request_changed_reward"));
+		return;
+	}
+
+	// Taking the only player's reward creates a new phase and invalidates Personal.
+	const bool bApplied = PickShop(Choice, PlayerPawn, Revision);
+	const float AfterValue = PlayerPawn->GetStatValue(Offer.Id);
+	const bool bReplayApplied = PickShop(Choice, PlayerPawn, Revision);
+	const FPersonalShop* Next = PersonalShops.Find(PlayerPawn);
+	const bool bAdvanced = bShopOpen && PendingLevelUps == BeforePending - 1 &&
+		bLevelUpShop == (PendingLevelUps > 0) && Next && !Next->bDone && Next->Revision > Revision;
+	const bool bPass = bApplied && !bReplayApplied && bAdvanced && State.Materials == BeforeMaterials &&
+		FMath::IsNearlyEqual(AfterValue, BeforeValue + Offer.Amount) &&
+		FMath::IsNearlyEqual(PlayerPawn->GetStatValue(Offer.Id), AfterValue);
+	Write(FString::Printf(TEXT("SHOP STAT PROOF id=%s amount=%.2f cost=%d applied=%d before=%d after=%d pawnBefore=%.2f pawnAfter=%.2f replay=%d advanced=%d"),
+		*Offer.Id, Offer.Amount, Offer.Cost, bApplied ? 1 : 0, BeforeMaterials, State.Materials,
+		BeforeValue, AfterValue, bReplayApplied ? 1 : 0, bAdvanced ? 1 : 0));
+	Write(FString::Printf(TEXT("SHOP STAT PROOF RESULT result=%s reason=%s"),
+		bPass ? TEXT("PASS") : TEXT("FAIL"), bPass ? TEXT("personal_reward_once") : TEXT("reward_outcome_mismatch")));
 }
 
 void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
@@ -1519,14 +1572,13 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
 	}
 	State.Materials -= Cost;
 	++RerollCount;
-	BuildShopOffers();
-	Personal->Offers = ShopOffers;
-	Personal->Revision = State.ShopRevision;
+	++Personal->MerchantRerolls;
+	RefillMerchant(Buyer, *Personal);
 	SyncHostShopView();
 	if (ShopEvents.Num() > 0)
 	{
 		FShopEvent& Event = ShopEvents.Last();
-		const FString Rerolled = DescribeOffersJson();
+		const FString Rerolled = DescribeOffersJson(Personal->Offers);
 		if (!Event.OffersJson.IsEmpty() && !Rerolled.IsEmpty())
 		{
 			Event.OffersJson += TEXT(", ");
@@ -1596,12 +1648,17 @@ bool AWS2GameMode::PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRe
 	}
 	const APlayerController* Controller = Buyer->GetController<APlayerController>();
 	const AWS2PlayerState* PlayerState = Controller ? Controller->GetPlayerState<AWS2PlayerState>() : nullptr;
-	if (Offer.Kind == TEXT("weapon") && !Buyer->CanBuyWeapon(Offer.Id, Offer.Tier))
+	const EWS2WeaponPurchaseBlock WeaponBlock = Offer.Kind == TEXT("weapon")
+		? Buyer->GetWeaponPurchaseBlock(Offer.Id, Offer.Tier) : EWS2WeaponPurchaseBlock::None;
+	if (WeaponBlock != EWS2WeaponPurchaseBlock::None)
 	{
-		AddToast(TEXT("BEREITS AUSGERÜSTET"), 2.f);
+		const bool bFull = WeaponBlock == EWS2WeaponPurchaseBlock::SlotsFull;
+		const bool bOwned = WeaponBlock == EWS2WeaponPurchaseBlock::AlreadyEquipped;
+		AddToast(bFull ? TEXT("WAFFENPLÄTZE BELEGT") : (bOwned ? TEXT("BEREITS AUSGERÜSTET") : TEXT("ANGEBOT NICHT VERFÜGBAR")), 2.f);
+		const TCHAR* Reason = bFull ? TEXT("weapon_slots_full") : (bOwned ? TEXT("already_equipped") : TEXT("invalid_weapon"));
 		const FString Marker = FString::Printf(
-			TEXT("SHOP pick denied reason=already_equipped index=%d id=%s tier=%d revision=%d buyerSlot=%d materials=%d"),
-			Index, *Offer.Id, Offer.Tier, ExpectedRevision, PlayerState ? PlayerState->Slot : INDEX_NONE, State.Materials);
+			TEXT("SHOP pick denied reason=%s index=%d id=%s tier=%d revision=%d buyerSlot=%d materials=%d"),
+			Reason, Index, *Offer.Id, Offer.Tier, ExpectedRevision, PlayerState ? PlayerState->Slot : INDEX_NONE, State.Materials);
 		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
 		WS2PackageTrace::Write(Marker);
 		return false;
@@ -2271,46 +2328,39 @@ FString AWS2GameMode::BuildLevelUpsJson() const
 
 FString AWS2GameMode::BuildShopPoolProofJson() const
 {
-	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
 
-	// The level-up reward screen draws from the complete database through the
-	// same deterministic seed as BuildShopOffers(). Sweeping the run's wave /
-	// level / reroll space shows that every pool entry can be presented, and
-	// therefore that the whole pool is offerable - not just the pool sizes.
-	TSet<int32> ReachWeapons;
-	TSet<int32> ReachTiers;
-	TSet<int32> ReachItems;
-	TSet<int32> ReachStats;
+	// Exercise actual offer generation across reproducible runs with empty inventories.
+	TSet<FString> ReachWeapons;
+	TSet<FString> ReachTiers;
+	TSet<FString> ReachItems;
+	TSet<FString> ReachStats;
 	TSet<FString> ReachElements;
-	for (int32 Wave = 1; Wave <= 32; ++Wave)
+	for (uint32 Sample = 1; Sample <= 64; ++Sample)
 	{
-		for (int32 Level = 0; Level <= 48; ++Level)
+		const FGuid RunId(Sample, 0x9E3779B9u, 0x85EBCA6Bu, Sample ^ 0xC2B2AE35u);
+		for (int32 Wave = 1; Wave <= 20; ++Wave)
 		{
-			for (int32 Reroll = 0; Reroll <= 12; ++Reroll)
+			for (int32 Reroll = 0; Reroll < 4; ++Reroll)
 			{
-				const int32 Seed = Wave * 31 + Level * 7 + Reroll * 101;
-				if (Db.Weapons.Num() > 0)
+				const TArray<FWS2ShopOffer> Offers = WS2MerchantDraw::Draw(Db, RunId, Wave, 0, Reroll, nullptr,
+					[](const WS2::FWeaponDef&, int32) { return true; });
+				for (const FWS2ShopOffer& Offer : Offers)
 				{
-					const int32 WeaponIndex = Seed % Db.Weapons.Num();
-					const WS2::FWeaponDef& Weapon = Db.Weapons[WeaponIndex];
-					const int32 TierIndex = (Seed + Level) % FMath::Max(1, Weapon.Tiers.Num());
-					ReachWeapons.Add(WeaponIndex);
-					ReachTiers.Add(WeaponIndex * 1000 + TierIndex);
-					if (Weapon.Tiers.IsValidIndex(TierIndex) && !Weapon.Tiers[TierIndex].Element.IsEmpty())
+					if (Offer.Kind == TEXT("item")) ReachItems.Add(Offer.Id);
+					else if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id))
 					{
-						ReachElements.Add(Weapon.Tiers[TierIndex].Element);
+						ReachWeapons.Add(Offer.Id);
+						ReachTiers.Add(FString::Printf(TEXT("%s@T%d"), *Offer.Id, Offer.Tier + 1));
+						if (!Weapon->Tiers[Offer.Tier].Element.IsEmpty()) ReachElements.Add(Weapon->Tiers[Offer.Tier].Element);
 					}
-				}
-				for (int32 Slot = 0; Slot < 2 && Db.Items.Num() > 0; ++Slot)
-				{
-					ReachItems.Add((Seed * (Slot + 2) + Slot * 17) % Db.Items.Num());
-				}
-				if (Db.Stats.Num() > 0)
-				{
-					ReachStats.Add(Seed % Db.Stats.Num());
 				}
 			}
 		}
+	}
+	for (int32 Level = 1; Level <= Db.Stats.Num(); ++Level)
+	{
+		for (const FWS2ShopOffer& Offer : DrawLevelRewardOffers(Db, 1, 31 + Level * 7 + 53)) ReachStats.Add(Offer.Id);
 	}
 
 	const int32 PoolWeapons = Db.Weapons.Num();
@@ -2330,7 +2380,7 @@ FString AWS2GameMode::BuildShopPoolProofJson() const
 		TEXT("  \"expected\": { \"weapons\": %d, \"tiers\": %d, \"items\": 44, \"stats\": 24, \"elements\": 5 },\n")
 		TEXT("  \"complete\": %s,\n")
 		TEXT("  \"offerable\": { \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d },\n")
-		TEXT("  \"offerableMethod\": \"BuildShopOffers seed sweep (wave 1-32, level 0-48, reroll 0-12)\",\n")
+		TEXT("  \"offerableMethod\": \"Actual draws: 64 run IDs, waves 1-20, rerolls 0-3; one wave of level-reward seeds\",\n")
 		TEXT("  \"fullPoolOfferable\": %s,\n")
 		TEXT("  \"offeredInRun\": { \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d } }"),
 		PoolWeapons, PoolTiers, PoolItems, PoolStats, PoolElements,

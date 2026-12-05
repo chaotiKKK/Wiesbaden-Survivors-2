@@ -140,7 +140,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.bLevelUp = bLevelUp;
 	OutState.ShopOffers = ShopOffers;
 	OutState.ShopRevision = ShopOffers.IsEmpty() ? 0 : ShopOffers[0].Revision;
-	OutState.ShopHint = bShopOpen ? TEXT("1 / 2 / 3  -  WAHL    R  -  NEUE ANGEBOTE") : FString();
+	OutState.bWaitingForShopPeers = false;
 
 	OutState.PartyLines.Reset(Players.Num());
 	const FWS2CoopPlayer* LocalPlayer = nullptr;
@@ -168,9 +168,13 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			OutState.ShopOffers = LocalPlayer->PersonalShopOffers;
 			OutState.ShopRevision = LocalPlayer->ShopOfferRevision;
 			OutState.bCanSkipShop = !bLevelUp && !LocalPlayer->bShopDone;
+			if (!bLevelUp && !LocalPlayer->bShopDone && LocalPlayer->bShopWeaponSlotsFull)
+			{
+				OutState.ShopHint = TEXT("Waffenplätze belegt. Aufwertungen bleiben möglich.");
+			}
 			if (LocalPlayer->bShopDone)
 			{
-				OutState.ShopHint = TEXT("WARTEN AUF DIE ANDEREN SPIELER");
+				OutState.bWaitingForShopPeers = true;
 				for (FWS2ShopOffer& Offer : OutState.ShopOffers) Offer.bAvailable = false;
 			}
 		}

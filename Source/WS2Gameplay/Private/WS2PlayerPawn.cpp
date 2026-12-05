@@ -245,20 +245,28 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	}
 }
 
-bool AWS2PlayerPawn::CanBuyWeapon(const FString& WeaponId, int32 Tier) const
+bool AWS2PlayerPawn::HasFreeWeaponSlot() const
 {
-	if (WeaponId.IsEmpty())
+	return Weapons.ContainsByPredicate([](const UWS2WeaponComponent* Slot)
 	{
-		return false;
+		return Slot && Slot->GetWeaponId().IsEmpty();
+	});
+}
+
+EWS2WeaponPurchaseBlock AWS2PlayerPawn::GetWeaponPurchaseBlock(const FString& WeaponId, int32 Tier) const
+{
+	if (WeaponId.IsEmpty() || Tier < 0)
+	{
+		return EWS2WeaponPurchaseBlock::InvalidOffer;
 	}
 	for (const UWS2WeaponComponent* Candidate : Weapons)
 	{
 		if (Candidate && Candidate->GetWeaponId() == WeaponId)
 		{
-			return Tier > Candidate->GetTier();
+			return Tier > Candidate->GetTier() ? EWS2WeaponPurchaseBlock::None : EWS2WeaponPurchaseBlock::AlreadyEquipped;
 		}
 	}
-	return true;
+	return HasFreeWeaponSlot() ? EWS2WeaponPurchaseBlock::None : EWS2WeaponPurchaseBlock::SlotsFull;
 }
 
 UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId, int32 Tier)
@@ -284,15 +292,7 @@ UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId,
 			return Candidate;
 		}
 	}
-	if (Weapon)
-	{
-		Weapon->SetWeapon(WeaponId, Tier);
-		WeaponFireView.WeaponId = FName(*WeaponId);
-		WeaponFireView.FiredAt = -1.f;
-		WeaponFireView.bDartWindup = false;
-		UE_LOG(LogWS2Player, Display, TEXT("weapon slots full: replaced slot 1 with %s T%d"), *WeaponId, Tier + 1);
-	}
-	return Weapon;
+	return nullptr;
 }
 
 void AWS2PlayerPawn::RefreshDartMagazineView()

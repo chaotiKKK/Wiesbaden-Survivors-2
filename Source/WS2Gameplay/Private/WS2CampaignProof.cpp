@@ -177,13 +177,18 @@ void AWS2GameMode::TickCampaignProof()
 
 	const int32 Wave = Director->GetWave();
 	const bool bNeedsSustain = PlayerPawn->Hp < PlayerPawn->MaxHp * 0.6f;
+	const bool bReward = bLevelUpShop;
+	// Retain the campaign probe's one paid purchase per intermission. The
+	// merchant now stays open after buying, so confirm readiness separately.
+	const bool bMerchantPurchased = !bReward && !ShopEvents.IsEmpty() && !ShopEvents.Last().Pick.IsEmpty();
 	TArray<int32, TInlineAllocator<3>> Tried;
 	while (bShopOpen && State.ShopRevision == CampaignProofShopRevision)
 	{
 		const int32 Before = State.Materials;
+		const int32 PendingBefore = PendingLevelUps;
 		int32 Choice = INDEX_NONE;
 		int32 BestScore = MIN_int32;
-		for (int32 Index = 0; Index < ShopOffers.Num(); ++Index)
+		for (int32 Index = 0; !bMerchantPurchased && Index < ShopOffers.Num(); ++Index)
 		{
 			const FWS2ShopOffer& Offer = ShopOffers[Index];
 			if (!Offer.bAvailable || Offer.Revision != CampaignProofShopRevision || Offer.Cost < 0 ||
@@ -203,7 +208,13 @@ void AWS2GameMode::TickCampaignProof()
 
 		const FWS2ShopOffer* Offer = ShopOffers.IsValidIndex(Choice) ? &ShopOffers[Choice] : nullptr;
 		const int32 Cost = Offer ? Offer->Cost : 0;
-		const TCHAR* Action = Offer ? TEXT("buy") : TEXT("skip");
+		if (bReward && !Offer)
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF SHOP FAIL wave=%d revision=%d reason=no_usable_reward"), Wave, CampaignProofShopRevision));
+			return;
+		}
+		const TCHAR* Action = bReward ? TEXT("reward") : (Offer ? TEXT("buy") : TEXT("skip"));
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("CAMPAIGN PROOF SHOP wave=%d revision=%d action=%s index=%d kind=%s id=%s cost=%d before=%d hp=%.2f time=%.3f"),
 			Wave, CampaignProofShopRevision, Action, Choice, Offer ? *Offer->Kind : TEXT("none"),
@@ -217,7 +228,22 @@ void AWS2GameMode::TickCampaignProof()
 			Controller->SkipShop();
 		}
 
-		const bool bApplied = !bShopOpen && State.Materials == Before - Cost && NextWaveStartsAt > Now;
+		bool bApplied = false;
+		if (bReward)
+		{
+			bApplied = bShopOpen && Cost == 0 && State.Materials == Before && PendingLevelUps == PendingBefore - 1 &&
+				State.ShopRevision > CampaignProofShopRevision && bLevelUpShop == (PendingLevelUps > 0) && NextWaveStartsAt <= 0.0;
+		}
+		else if (Choice != INDEX_NONE)
+		{
+			bApplied = bShopOpen && !bLevelUpShop && Cost > 0 && State.Materials == Before - Cost &&
+				State.ShopRevision > CampaignProofShopRevision && ShopOffers.IsValidIndex(Choice) &&
+				!ShopOffers[Choice].bAvailable && NextWaveStartsAt <= 0.0;
+		}
+		else
+		{
+			bApplied = !bShopOpen && State.Materials == Before && NextWaveStartsAt > Now;
+		}
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("CAMPAIGN PROOF RECEIPT wave=%d revision=%d action=%s result=%s cost=%d before=%d after=%d hp=%.2f time=%.3f next=%.3f"),
 			Wave, CampaignProofShopRevision, Action, bApplied ? TEXT("applied") : TEXT("rejected"),

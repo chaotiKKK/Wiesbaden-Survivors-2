@@ -6,6 +6,7 @@
 #include "WS2GameState.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
+#include "WS2WeaponComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2IntermissionIntegrationTest, "WS2.Network.Intermission.IndividualRewardsAndShop",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -56,6 +57,12 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("host chooses"), Mode->PickShop(0, A, RevA));
         TestEqual(TEXT("host stat changed once"), A->GetStatValue(OfferA.Id), BeforeA + OfferA.Amount);
         TestFalse(TEXT("duplicate host choice rejected"), Mode->PickShop(0, A, RevA));
+        Mode->UpdateNetState();
+        FWS2RunState HostRewardHud, GuestRewardHud;
+        Net->BuildHudState(0, HostRewardHud);
+        Net->BuildHudState(1, GuestRewardHud);
+        TestTrue(TEXT("host sees waiting state after choosing a reward"), HostRewardHud.bWaitingForShopPeers);
+        TestFalse(TEXT("guest can still choose without a waiting state"), GuestRewardHud.bWaitingForShopPeers);
         TestTrue(TEXT("guest can still choose"), Mode->bLevelUpShop && Mode->PickShop(0, B, RevB));
         TestEqual(TEXT("guest stat changed once"), B->GetStatValue(OfferB.Id), BeforeB + OfferB.Amount);
         TestFalse(TEXT("old guest choice rejected after transition"), Mode->PickShop(0, B, RevB));
@@ -68,6 +75,53 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
     {
         World->DestroyWorld(false); return false;
     }
+    const int32 HostBeforeReroll = ShopA->Revision;
+    const int32 GuestBeforeReroll = ShopB->Revision;
+    const int32 WalletBeforeReroll = Mode->State.Materials;
+    Mode->RerollShop(GuestBeforeReroll, B);
+    TestEqual(TEXT("reroll charges the published cost once"), Mode->State.Materials, WalletBeforeReroll - Mode->State.GetShopRerollCost());
+    TestEqual(TEXT("guest reroll preserves host revision"), ShopA->Revision, HostBeforeReroll);
+    TestEqual(TEXT("host has not used a personal reroll"), ShopA->MerchantRerolls, 0);
+    TestEqual(TEXT("guest used one personal reroll"), ShopB->MerchantRerolls, 1);
+    TestTrue(TEXT("guest receives a new merchant revision"), ShopB->Revision > GuestBeforeReroll);
+
+    UWS2WeaponComponent* Primary = A->GetWeapon();
+    if (!TestNotNull(TEXT("host primary slot"), Primary)) { World->DestroyWorld(false); return false; }
+    Primary->SetWeapon(TEXT("dart"), 0);
+    for (const TCHAR* Id : {TEXT("pistol"), TEXT("smg"), TEXT("shotgun"), TEXT("knife"), TEXT("spear")})
+    {
+        TestNotNull(TEXT("weapon fits into the remaining slots"), A->AddOrUpgradeWeapon(Id, 0));
+    }
+    TestFalse(TEXT("all six host slots are occupied"), A->HasFreeWeaponSlot());
+
+    // The card was prepared before the last slot filled. Validate both the HUD copy
+    // and a request using the still-current server offer.
+    FWS2ShopOffer& FullSlotOffer = ShopA->Offers[0];
+    FullSlotOffer.Id = TEXT("hammer");
+    FullSlotOffer.Tier = 0;
+    Mode->UpdateNetState();
+    FWS2RunState HostHud;
+    Net->BuildHudState(0, HostHud);
+    TestTrue(TEXT("full loadout is explained in the shop"), HostHud.ShopHint.Contains(TEXT("Waffenplätze belegt")));
+    TestTrue(TEXT("outdated new-weapon card is disabled without an already-owned label"),
+        HostHud.ShopOffers.IsValidIndex(0) && !HostHud.ShopOffers[0].bAvailable && !HostHud.ShopOffers[0].bAlreadyEquipped);
+    const int32 WalletBeforeDeniedWeapon = Mode->State.Materials;
+    TestFalse(TEXT("full host loadout rejects new weapon purchase"), Mode->PickShop(0, A, ShopA->Revision));
+    TestEqual(TEXT("rejected weapon purchase leaves shared wallet alone"), Mode->State.Materials, WalletBeforeDeniedWeapon);
+    TestEqual(TEXT("rejected purchase preserves primary darts"), Primary->GetWeaponId(), FString(TEXT("dart")));
+
+    FullSlotOffer.Id = TEXT("dart");
+    FullSlotOffer.Tier = 1;
+    const int32 UpgradeCost = FullSlotOffer.Cost;
+    Mode->UpdateNetState();
+    Net->BuildHudState(0, HostHud);
+    TestTrue(TEXT("full loadout keeps the existing-weapon upgrade available"),
+        HostHud.ShopOffers.IsValidIndex(0) && HostHud.ShopOffers[0].bAvailable);
+    TestTrue(TEXT("host buys an in-place dart upgrade"), Mode->PickShop(0, A, ShopA->Revision));
+    TestTrue(TEXT("upgraded darts stay in the original primary slot"), A->GetWeapon() == Primary
+        && Primary->GetWeaponId() == TEXT("dart") && Primary->GetTier() == 1);
+    TestEqual(TEXT("weapon upgrade charges its price once"), Mode->State.Materials, WalletBeforeDeniedWeapon - UpgradeCost);
+
     const int32 RevA = ShopA->Revision, RevB = ShopB->Revision;
     const int32 WalletBefore = Mode->State.Materials, Cost = ShopA->Offers[1].Cost;
     TestTrue(TEXT("host buys an item"), Mode->PickShop(1, A, RevA));

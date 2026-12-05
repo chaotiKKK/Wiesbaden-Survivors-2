@@ -65,6 +65,9 @@ struct FWS2CoopPlayer
 	bool bShopDone = false;
 
 	UPROPERTY()
+	bool bShopWeaponSlotsFull = false;
+
+	UPROPERTY()
 	TArray<FWS2ShopOffer> PersonalShopOffers;
 };
 

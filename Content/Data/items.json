@@ -302,8 +302,9 @@
     "r": 3,
     "price": 80,
     "stats": {
-      "dmgP": 18,
-      "elem": 15
+      "dmgP": 8,
+      "elem": 15,
+      "abilityRank": 1
     },
     "fl": "Blitzt bläulich."
   },
@@ -420,9 +421,10 @@
     "r": 4,
     "price": 135,
     "stats": {
-      "atkSpd": 25,
+      "atkSpd": 12,
       "dodge": 10,
-      "xpGain": 20
+      "xpGain": 20,
+      "abilityCdMod": 24
     },
     "fl": "Zwei Sekunden Vorsprung, immer."
   },

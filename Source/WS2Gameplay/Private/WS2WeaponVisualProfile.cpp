@@ -295,3 +295,39 @@ float WS2WeaponVisual::Lifetime(EWS2WeaponFxKind Kind)
 	default: return 0.30f;
 	}
 }
+
+namespace
+{
+	// A burst continues feeding the jet for most of a normal firing cycle.
+	// The tail then advances with the same speed as the front.
+	constexpr float WaterPulseSeconds = 0.24f;
+}
+
+float WS2WeaponVisual::Lifetime(const FWS2WeaponFx& Effect)
+{
+	return Effect.Kind == EWS2WeaponFxKind::WaterJet && Effect.WaterTravelSeconds > 0.f
+		? Effect.WaterTravelSeconds + WaterPulseSeconds : Lifetime(Effect.Kind);
+}
+
+float WS2WeaponVisual::WaterJetTravelTime(double Distance, float ProjectileSpeed)
+{
+	if (!FMath::IsFinite(Distance) || !FMath::IsFinite(ProjectileSpeed) || ProjectileSpeed <= 0.f)
+	{
+		return 0.f;
+	}
+	// An immediate cover hit remains a projectile-driven cue. Limit it to
+	// the default flight life of the primary spray's uncharged projectiles.
+	return static_cast<float>(FMath::Clamp(Distance / FMath::Max(1.f, ProjectileSpeed), 0.001, 1.8));
+}
+
+WS2WeaponVisual::FWaterJetSpan WS2WeaponVisual::WaterJetSpan(const FWS2WeaponFx& Effect, float Age)
+{
+	if (Effect.WaterTravelSeconds <= 0.f)
+	{
+		return {0.0, FMath::Clamp(static_cast<double>(Age) / Lifetime(EWS2WeaponFxKind::WaterJet) * 4.8, 0.0, 1.0)};
+	}
+	return {
+		FMath::Clamp((static_cast<double>(Age) - WaterPulseSeconds) / Effect.WaterTravelSeconds, 0.0, 1.0),
+		FMath::Clamp(static_cast<double>(Age) / Effect.WaterTravelSeconds, 0.0, 1.0)
+	};
+}

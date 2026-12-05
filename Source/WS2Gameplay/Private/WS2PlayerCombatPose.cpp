@@ -5,12 +5,14 @@
 #include "AnimSequencerInstance.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "CoreGlobals.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "WS2PackageTrace.h"
 #include "WS2HeroHandPose.h"
+#include "WS2HeroRigMaterial.h"
 #include "WS2WeaponVisualProfile.h"
 
 namespace
@@ -21,6 +23,27 @@ namespace
 	FName WeaponGripBone(const USkeletalMeshComponent& Rig)
 	{
 		return Rig.GetBoneIndex(HeroGripBone) != INDEX_NONE ? HeroGripBone : MeshyHandBone;
+	}
+
+	TOptional<FVector> ReadGripInRigSpace(const USkeletalMeshComponent& Rig)
+	{
+		const USkeletalMesh* Mesh = Rig.GetSkeletalMeshAsset();
+		if (!Mesh)
+		{
+			return {};
+		}
+		const FName Grip = WeaponGripBone(Rig);
+		if (Rig.GetBoneIndex(Grip) == INDEX_NONE)
+		{
+			return {};
+		}
+		const FVector Local = Rig.GetSocketTransform(Grip, RTS_Component).GetLocation();
+		const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
+		if (!Bounds.GetBox().ExpandBy(Bounds.BoxExtent.Z * 0.5).IsInsideOrOn(Local))
+		{
+			return {};
+		}
+		return Local;
 	}
 
 	FTransform RigPose(const FVector& Location, const FVector& Scale, const FVector2D& Facing,
@@ -85,8 +108,14 @@ void AWS2PlayerPawn::BuildHeroRig()
 	}
 	// A replicated hero selection can replace one rig with another. Destroy
 	// the old instance first so its tracks cannot retain the previous skeleton.
+	if (FinalizedGripHandle.IsValid())
+	{
+		HeroRig->UnregisterOnBoneTransformsFinalizedDelegate(FinalizedGripHandle);
+		FinalizedGripHandle.Reset();
+	}
 	HeroRig->SetAnimInstanceClass(nullptr);
 	HeroRig->SetSkeletalMeshAsset(bReady ? Mesh : nullptr);
+	ApplyMeshyHeroMaterial(*HeroRig);
 	HeroRigTimeline = bReady ? Timeline : nullptr;
 	HeroRig->SetVisibility(bReady);
 	HeroRig->SetComponentTickEnabled(bReady);
@@ -114,6 +143,40 @@ void AWS2PlayerPawn::BuildHeroRig()
 		// instance could not be initialized on this device.
 		HeroRig->PlayAnimation(Timeline, false);
 		HeroRig->SetPlayRate(0.f);
+	}
+	static const bool bOldMount = FParse::Param(FCommandLine::Get(), TEXT("ws2legacygripmount"));
+	if (!bOldMount)
+	{
+		// The pawn's tick changes the animation inputs. Their evaluated pose is
+		// available here, after the skeletal component has finalized its bones.
+		FinalizedGripHandle = HeroRig->RegisterOnBoneTransformsFinalizedDelegate(
+			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateWeakLambda(this, [this]
+			{
+				if (IsActorBeingDestroyed() || !HeroRig->IsRegistered() || !HeldWeapon->IsRegistered()
+					|| HeldWeapon->bHiddenInGame || !HeldWeapon->GetStaticMesh())
+				{
+					return;
+				}
+				const TOptional<FVector> Hand = ReadGripInRigSpace(*HeroRig);
+				if (!Hand.IsSet())
+				{
+					return;
+				}
+				const FVector HandWorld = HeroRig->GetComponentTransform().TransformPosition(Hand.GetValue());
+				const FVector PriorGrip = HeldWeapon->GetComponentLocation();
+				// Update the hand anchor only. Facing and recoil are authored by the weapon path.
+				HeldWeapon->SetWorldLocation(HandWorld);
+				static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2finalgriptrace"));
+				if (bTrace && WeaponFireView.FiredAt >= 0.f && FinalizedGripTraceCount < 240)
+				{
+					++FinalizedGripTraceCount;
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("HERO GRIP FINAL role=%s hero=%s weapon=%s seq=%d frame=%llu before=%.4f after=%.4f"),
+						HasAuthority() ? TEXT("authority") : TEXT("client"), *HeroId, *GetPresentedWeaponId(),
+						WeaponFireView.Sequence, GFrameCounter,
+						FVector::Distance(HandWorld, PriorGrip), FVector::Distance(HandWorld, HeldWeapon->GetComponentLocation())));
+				}
+			}));
 	}
 	HeroLocomotionClock = 0.f;
 	HeroRigBlendTime = 0.f;
@@ -175,24 +238,12 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 
 TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const
 {
-	const USkeletalMesh* Mesh = HeroRig->GetSkeletalMeshAsset();
-	if (!Mesh)
+	const TOptional<FVector> Local = ReadGripInRigSpace(*HeroRig);
+	if (!Local.IsSet())
 	{
 		return {};
 	}
-	const FName Grip = WeaponGripBone(*HeroRig);
-	if (HeroRig->GetBoneIndex(Grip) == INDEX_NONE)
-	{
-		return {};
-	}
-	const FVector Local = HeroRig->GetSocketTransform(Grip, RTS_Component).GetLocation();
-	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
-	const FBox Reachable = Bounds.GetBox().ExpandBy(Bounds.BoxExtent.Z * 0.5);
-	if (!Reachable.IsInsideOrOn(Local))
-	{
-		return {};
-	}
-	return RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion).TransformPosition(Local);
+	return RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion).TransformPosition(Local.GetValue());
 }
 
 int32 AWS2PlayerPawn::HeroLocomotionFrame(bool bMoving) const

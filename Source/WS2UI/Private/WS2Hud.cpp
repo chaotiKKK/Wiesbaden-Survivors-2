@@ -1,4 +1,5 @@
 #include "WS2Hud.h"
+#include "WS2AbilityTuning.h"
 #include "WS2InterfaceStyle.h"
 
 #include "WS2Data.h"
@@ -62,6 +63,12 @@ namespace
 		{
 			if (const float* Value = Item.Stats.Find(Stat.Id))
 			{
+				if (Stat.Id == TEXT("abilityCdMod") && *Value > 0.f)
+				{
+					const float Reduction = 100.f * (1.f - WS2AbilityTuning::CooldownFactor(*Value));
+					Effects.Add(FString::Printf(TEXT("bis zu %.0f %% weniger Abklingzeit"), Reduction));
+					continue;
+				}
 				Effects.Add(FString::Printf(TEXT("%+.0f%s %s"), *Value, *Stat.Unit, *Stat.Name));
 			}
 		}
@@ -645,7 +652,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			SNew(SScaleBox)
 			.HAlign(HAlign_Center).VAlign(VAlign_Bottom)
 			.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
-			.Visibility_Lambda([this] { return State.IsValid() && !HasRunResult() && State->bShopOpen && !State->ShopOffers.IsEmpty()
+			.Visibility_Lambda([this] { return State.IsValid() && !HasRunResult() && State->bShopOpen &&
+				(State->bWaitingForShopPeers || !State->ShopOffers.IsEmpty())
 				? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 			[
 				SNew(SBox).WidthOverride(bMobileLayout ? 1350.f : 1180.f)
@@ -675,9 +683,20 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ColorAndOpacity(ValueColor)
 							]
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && !State->ShopHint.IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return State.IsValid() ? FText::FromString(State->ShopHint) : FText::GetEmpty(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
+							.ColorAndOpacity(LabelColor)
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 13.f, 0.f, 12.f)
 						[
 							SNew(SHorizontalBox)
+							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)[ ShopOfferCard(0) ]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f)[ ShopOfferCard(1) ]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)[ ShopOfferCard(2) ]
@@ -685,6 +704,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
 							SNew(SHorizontalBox)
+							.Visibility_Lambda([this] { return State.IsValid() && !State->bLevelUp && !State->bWaitingForShopPeers
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Left)
 							[
 								SNew(SButton)
@@ -714,7 +735,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.OnClicked_Lambda([this] { OnSkipShop.ExecuteIfBound(); return FReply::Handled(); })
 								[
 									SNew(STextBlock)
-									.Text(FText::FromString(bMobileLayout ? TEXT("Fertig") : TEXT("0  ·  Weiter ohne Kauf")))
+									.Text(FText::FromString(bMobileLayout ? TEXT("Fertig") : TEXT("0  ·  Fertig")))
 									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 									.ColorAndOpacity(AccentColor)
 			]
@@ -1268,7 +1289,7 @@ FText SWS2Hud::TimerText() const
 	}
 	if (State->bShopOpen && !State->bWaveActive)
 	{
-		return bMobileLayout ? FText::FromString(TEXT("Händler"))
+		return bMobileLayout ? FText::FromString(State->bLevelUp ? TEXT("Stufenaufstieg") : TEXT("Händler"))
 			: FText::FromString(FString::Printf(TEXT("Vorbereitung auf Welle %d"), State->Wave + 1));
 	}
 	if (bMobileLayout)
@@ -1331,6 +1352,10 @@ FText SWS2Hud::ShopTitleText() const
 	if (!State.IsValid())
 	{
 		return FText::GetEmpty();
+	}
+	if (State->bWaitingForShopPeers)
+	{
+		return FText::FromString(TEXT("Warten auf Mitspieler …"));
 	}
 	return FText::FromString(State->bLevelUp ? TEXT("Stufenaufstieg") : TEXT("Händler"));
 }

@@ -4236,7 +4236,7 @@ void AWS2Crowd::UpdateRender()
 	TracePickupVisual(RichCount);
 	ActiveWeaponFx.RemoveAll([Now](const FWS2WeaponFx& Fx)
 	{
-		return Now - Fx.StartedAt >= WS2WeaponVisual::Lifetime(Fx.Kind);
+		return Now - Fx.StartedAt >= WS2WeaponVisual::Lifetime(Fx);
 	});
 	RenderWeaponEffects(ActiveWeaponFx);
 	ActiveEnemyDefeats.RemoveAll([Now](const FWS2WeaponFx& Effect)

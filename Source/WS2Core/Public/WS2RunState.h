@@ -205,6 +205,7 @@ struct FWS2RunState
 	bool bShopOpen = false;
 	bool bLevelUp = false;
 	bool bCanSkipShop = false;
+	bool bWaitingForShopPeers = false;
 	int32 ShopRevision = 0;
 	TArray<FWS2ShopOffer> ShopOffers;
 	FString ShopHint = TEXT("");

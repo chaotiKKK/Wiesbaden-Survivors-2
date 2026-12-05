@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2AbilityTuning.h"
 
 #include "GameFramework/GameStateBase.h"
 #include "WS2Arena.h"
@@ -70,7 +71,7 @@ float AWS2PlayerPawn::HeroAbilityNow() const
 
 float AWS2PlayerPawn::HeroAbilityBaseCooldown(const WS2::FHeroAbilityDef& Ability) const
 {
-	return FMath::Max(1.5f, Ability.Cooldown * FMath::Pow(0.88f, FMath::Max(0.f, AbilityCooldownPoints) / 12.f));
+	return FMath::Max(1.5f, Ability.Cooldown * WS2AbilityTuning::CooldownFactor(AbilityCooldownPoints));
 }
 
 FWS2AbilityHudState AWS2PlayerPawn::GetHeroAbilityHud() const

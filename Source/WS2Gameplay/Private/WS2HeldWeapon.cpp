@@ -115,9 +115,12 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 		Hand = MakeHeroVisualPose(Facing, Motion).TransformPosition(WS2HeroHandPose::LocalHand(Frame, HeroVat->Extent));
 	}
 	const FTransform Pose = HeldWeaponPose(Body, Facing, Motion, Hand);
-	HeldWeapon->SetRelativeTransform(Pose);
 	const FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
-	const FVector World = HeldWeapon->GetComponentTransform().TransformPosition(Local);
+	// Sampling the shot's contact pose must not overwrite the visible grip set
+	// by the current animation. The held model lives under the pawn root.
+	const USceneComponent* Parent = HeldWeapon->GetAttachParent();
+	const FTransform ParentTransform = Parent ? Parent->GetComponentTransform() : GetActorTransform();
+	const FVector World = ParentTransform.TransformPosition(Pose.TransformPosition(Local));
 	if (TraceWeaponPresentation())
 	{
 		const FName Key(*Id);

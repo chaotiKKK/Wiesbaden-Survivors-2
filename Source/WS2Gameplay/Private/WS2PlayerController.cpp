@@ -56,6 +56,7 @@
 #include "WS2Dart.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
+#include "WS2HeroPreview.h"
 #include "WS2Hud.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2LanLobbyRules.h"
@@ -79,6 +80,17 @@ namespace
 {
 	bool GStudioIntroShown = false;
 	FString GPendingManualLanTarget;
+
+	const WS2::FHeroDef* FindStandalonePreviewHero(ENetMode NetMode)
+	{
+		FString HeroId;
+		if (NetMode != NM_Standalone || !FParse::Value(FCommandLine::Get(), TEXT("ws2heropreview="), HeroId) || HeroId.IsEmpty())
+		{
+			return nullptr;
+		}
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		return Db.EnsureLoaded() ? Db.FindHero(HeroId) : nullptr;
+	}
 
 	bool UseMobileTouchLayout()
 	{
@@ -1088,7 +1100,7 @@ namespace
 	}
 #endif
 
-	TSharedRef<SWidget> MakeLobbyMenu(const TSharedPtr<FWS2LobbyModel>& Lobby,
+	TSharedRef<SWidget> MakeLobbyMenu(UWorld* World, const TSharedPtr<FWS2LobbyModel>& Lobby,
 		TFunction<void()> OnSolo, TFunction<void()> OnHost, TFunction<void(const FString&)> OnJoin,
 		TFunction<void()> OnDiscover, FSimpleDelegate OnBack, TSharedPtr<SButton>& InitialFocus)
 	{
@@ -1143,7 +1155,7 @@ namespace
 
 		const TSharedRef<SWidget> Form =
 			SNew(SBox)
-			.WidthOverride(bTouch ? 1180.f : 620.f)
+			.WidthOverride(bTouch ? 1180.f : 740.f)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
@@ -1162,9 +1174,51 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					CycleRow(TEXT("HELD"), Lobby->HeroNames, &Lobby->HeroIndex)
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 22.f, 0.f)
+				[
+					SNew(SBorder)
+					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.BorderBackgroundColor(FLinearColor(0.10f, 0.30f, 0.37f, 1.f))
+					.Padding(2.f)
+					[
+						SNew(SWS2HeroPreview)
+						.World(World)
+						.TouchLayout(bTouch)
+						.HeroId_Lambda([Lobby]() -> FString
+						{
+							return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : FString();
+						})
+					]
 				]
-				+ SVerticalBox::Slot().AutoHeight()
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[ CycleRow(TEXT("HELD"), Lobby->HeroNames, &Lobby->HeroIndex) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Lobby]()
+						{
+							const WS2::FDatabase& Db = WS2::FDatabase::Get();
+							const WS2::FHeroDef* Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex)
+								? Db.FindHero(Lobby->HeroIds[Lobby->HeroIndex]) : nullptr;
+							if (!Hero)
+							{
+								return FText::GetEmpty();
+							}
+							const WS2::FWeaponDef* Weapon = Db.FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon);
+							return FText::FromString(FString::Printf(TEXT("Startwaffe %s\nFähigkeit %s"),
+								Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name));
+						})
+						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+						.ColorAndOpacity(Muted)
+						.AutoWrapText(true)
+					]
+				]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 				[
 					CycleRow(TEXT("ARENA"), Lobby->ArenaNames, &Lobby->ArenaIndex)
 				]
@@ -1272,16 +1326,12 @@ namespace
 				]
 			];
 
-		TSharedRef<SWidget> Content = Form;
-		if (bTouch)
-		{
-			Content = SNew(SSafeZone)
-			[
-				SNew(SScrollBox)
-				+ SScrollBox::Slot().HAlign(HAlign_Center)
-				[ Form ]
-			];
-		}
+		const TSharedRef<SWidget> Content = SNew(SSafeZone)
+		[
+			SNew(SScrollBox)
+			+ SScrollBox::Slot().HAlign(HAlign_Center)
+			[ Form ]
+		];
 
 		const TSharedRef<SWidget> LobbyScreen = SNew(SOverlay)
 			+ SOverlay::Slot()
@@ -1379,6 +1429,12 @@ void AWS2PlayerController::BeginPlay()
 
 	SetInputMode(FInputModeGameOnly());
 	RefreshHudState();
+	if (IsLocalController() && FindStandalonePreviewHero(GetNetMode()))
+	{
+		ShowMenu();
+		return;
+	}
+
 	FString CommandLineHero;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2hero="), CommandLineHero);
 	bNetVerify = AWS2GameMode::IsNetVerifyRequested();
@@ -3124,9 +3180,11 @@ void AWS2PlayerController::ShowMenu()
 		Lobby->ArenaIds.Add(Arena.Id);
 		Lobby->ArenaNames.Add(Arena.Name);
 	}
+	const WS2::FHeroDef* PreviewHero = FindStandalonePreviewHero(GetNetMode());
+	const FString InitialHeroId = PreviewHero ? PreviewHero->Id : FString(TEXT("leonidas"));
 	for (int32 Index = 0; Index < Lobby->HeroIds.Num(); ++Index)
 	{
-		if (Lobby->HeroIds[Index] == TEXT("leonidas"))
+		if (Lobby->HeroIds[Index] == InitialHeroId)
 		{
 			Lobby->HeroIndex = Index;
 			break;
@@ -3161,7 +3219,7 @@ void AWS2PlayerController::ShowMenu()
 
 	TSharedPtr<SButton> InitialFocus;
 	const TSharedRef<SWidget> LobbyWidget = MakeLobbyMenu(
-		Lobby,
+		GetWorld(), Lobby,
 		[this, Lobby]()
 		{
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
@@ -3203,7 +3261,7 @@ void AWS2PlayerController::ShowMenu()
 		FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), TestHost) && TestHost > 0;
 	// Opening the lobby or playing solo leaves LAN sockets closed. The LAN
 	// search button and the explicit discovery switch opt into the beacon.
-	if (DirectJoin.IsEmpty() && !bExplicitJoin && !bTestHost && bAutoJoin)
+	if (!PreviewHero && DirectJoin.IsEmpty() && !bExplicitJoin && !bTestHost && bAutoJoin)
 	{
 		GTestLinkStarted = true;
 		StartLanDiscovery(true);

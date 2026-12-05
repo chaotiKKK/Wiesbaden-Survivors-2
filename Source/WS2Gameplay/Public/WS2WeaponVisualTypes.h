@@ -36,6 +36,9 @@ struct FWS2WeaponFx
 	UPROPERTY() float StartHeight = 72.f;
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 	UPROPERTY() EWS2WeaponFxKind Kind = EWS2WeaponFxKind::Muzzle;
+	// Time for a projectile-driven water front to reach the end of its traced path.
+	// Zero keeps the existing animation for the area ability and all other cues.
+	UPROPERTY() float WaterTravelSeconds = 0.f;
 };
 
 USTRUCT()

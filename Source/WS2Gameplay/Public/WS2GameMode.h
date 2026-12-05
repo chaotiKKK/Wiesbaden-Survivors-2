@@ -110,15 +110,18 @@ private:
 	void NetVerifyTick(float RealTime);
 	void SpawnNetVerifyTargets();
 	void LogPerformance(float RealTime);
-	void BuildShopOffers();
+	struct FPersonalShop;
+	void BuildLevelRewardOffers();
+	void RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal);
+	void SetPersonalOffers(FPersonalShop& Personal, TArray<FWS2ShopOffer> Offers);
 	void InitializeShopSessions();
 	void AddMerchantParticipant(AWS2PlayerPawn* Pawn);
 	void SyncHostShopView();
 	void AdvanceRewardRound();
 	void PruneIntermissionPlayers();
 	void RunStatShopProof();
-	void TrackShopOffers();
-	FString DescribeOffersJson() const;
+	void TrackShopOffers(const TArray<FWS2ShopOffer>& Offers);
+	FString DescribeOffersJson(const TArray<FWS2ShopOffer>& Offers) const;
 	FString BuildLevelUpsJson() const;
 	FString BuildShopPoolProofJson() const;
 	void RunWeaponMatrix();
@@ -200,6 +203,7 @@ private:
 	{
 		TArray<FWS2ShopOffer> Offers;
 		int32 Revision = 0;
+		int32 MerchantRerolls = 0;
 		bool bDone = false;
 	};
 	TMap<AWS2PlayerPawn*, FPersonalShop> PersonalShops;

@@ -208,7 +208,7 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 }
 
 void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
-	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin)
+	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin, float WaterProjectileSpeed)
 {
 	if (!HasAuthority() || !Arena || Style >= EWS2WeaponStyle::Count || From.ContainsNaN() || To.ContainsNaN())
 	{
@@ -238,10 +238,34 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	Fx.End = Arena->ArenaToWorld(To);
 	if (Kind == EWS2WeaponFxKind::WaterJet)
 	{
+		const bool bProjectileJet = FMath::IsFinite(WaterProjectileSpeed) && WaterProjectileSpeed > 0.f;
+		const FVector2D Shot = To - From;
+		const FVector2D ShotDirection = Shot.GetSafeNormal();
+		double TravelDistance = Shot.Size();
 		WS2ProjectileCover::FHit Cut;
-		if (WS2ProjectileCover::FirstContact(Arena->WorldToArena(Fx.Start), To, 3.0f, Arena->Blocks, Cut))
+		if (bProjectileJet && WS2ProjectileCover::FirstContact(From, To, WS2ProjectileCover::FriendlyRadius(0.f), Arena->Blocks, Cut))
+		{
+			// The collider reaches the radius-expanded face before the rendered
+			// water reaches the true face. Use that time for both to meet there.
+			TravelDistance *= Cut.Time;
+			Fx.End = Arena->ArenaToWorld(Cut.Point);
+		}
+		if (WS2ProjectileCover::FirstContact(Arena->WorldToArena(Fx.Start), Arena->WorldToArena(Fx.End), 3.0f, Arena->Blocks, Cut))
 		{
 			Fx.End = Arena->ArenaToWorld(Cut.Point);
+			// The nozzle can sit closer to a block than the collision origin.
+			// Keep the art clipped to its first visible face in that case, too.
+			TravelDistance = FMath::Min(TravelDistance, FMath::Max(0.0, FVector2D::DotProduct(Cut.Point - From, ShotDirection)));
+		}
+		if (bProjectileJet)
+		{
+			Fx.WaterTravelSeconds = WS2WeaponVisual::WaterJetTravelTime(TravelDistance, WaterProjectileSpeed);
+			// A protruding nozzle can be past the first collider hit. Keep the
+			// real cover splash, but do not draw a jet back toward the shooter.
+			if (FVector2D::DotProduct(Fx.End - Fx.Start, ShotDirection) <= 0.0)
+			{
+				Fx.End = Fx.Start;
+			}
 		}
 	}
 	Fx.StartedAt = GetWorld()->GetTimeSeconds();
@@ -447,7 +471,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			continue;
 		}
 		const float Age = Now - Fx.StartedAt;
-		const float Progress = Age / WS2WeaponVisual::Lifetime(Fx.Kind);
+		const float Progress = Age / WS2WeaponVisual::Lifetime(Fx);
 		if (Fx.Style >= EWS2WeaponStyle::Count || Progress < -0.28f || Progress >= 1.f)
 		{
 			continue;
@@ -728,9 +752,14 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		case EWS2WeaponFxKind::WaterJet:
 		{
 			// A pressure front grows from the nozzle, with a bright braided core,
-			// a broken veil of spray and a low splash where the water breaks up.
-			const double Span = FVector2D::Distance(Fx.Start, Fx.End);
-			const double Reach = FMath::Min(1.0, Motion * 4.8);
+			// and a broken veil of spray that follows the projectile-driven front.
+			const bool bProjectileJet = Fx.WaterTravelSeconds > 0.f;
+			const WS2WeaponVisual::FWaterJetSpan Wet = WS2WeaponVisual::WaterJetSpan(Fx, Age);
+			const double Span = Delta.Size();
+			if (Wet.Front <= Wet.Tail || Span < UE_SMALL_NUMBER)
+			{
+				break;
+			}
 			const double Flow = 1.0 - 0.65 * FMath::SmoothStep(0.61, 1.0, static_cast<double>(Motion));
 			const double Width = FMath::Clamp(static_cast<double>(Fx.Size), 14.0, 42.0);
 			const double Spread = FMath::DegreesToRadians(FMath::Clamp(static_cast<double>(Fx.Aperture), 6.0, 85.0));
@@ -748,11 +777,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				return CenterAt(T) + Side * (FMath::Sin(T * 24.0 - Motion * 31.0 + Phase)
 					* Width * (0.09 + T * 0.13));
 			};
-			constexpr int32 Sections = 9;
+			const int32 Sections = bProjectileJet ? 6 : 9;
 			for (int32 Section = 0; Section < Sections; ++Section)
 			{
-				const double A = Section * Reach / Sections;
-				const double B = (Section + 1) * Reach / Sections;
+				const double A = FMath::Lerp(Wet.Tail, Wet.Front, static_cast<double>(Section) / Sections);
+				const double B = FMath::Lerp(Wet.Tail, Wet.Front, static_cast<double>(Section + 1) / Sections);
 				const double Pulse = 0.94 + 0.06 * FMath::Sin(B * 21.0 - Motion * 32.0);
 				const double Band = Width * Pulse * Flow * FMath::Lerp(0.52, 1.12, B);
 				Segment(CenterAt(A), CenterAt(B), Band, false, HeightAt(A), HeightAt(B));
@@ -760,10 +789,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				Segment(StrandAt(A, UE_PI), StrandAt(B, UE_PI), Band * 0.11, true,
 					HeightAt(A) + 1.3, HeightAt(B) + 1.3, true);
 			}
-			for (int32 Drop = 0; Drop < 10; ++Drop)
+			const int32 Drops = bProjectileJet ? 7 : 10;
+			for (int32 Drop = 0; Drop < Drops; ++Drop)
 			{
 				const double Phase = FMath::Fmod(Motion * 2.25 + Drop * 0.318, 1.0);
-				const double Ahead = Reach * FMath::Lerp(0.35, 1.0, Phase);
+				const double Ahead = FMath::Lerp(Wet.Tail, Wet.Front, FMath::Lerp(0.35, 1.0, Phase));
 				const double SideSign = Drop % 2 == 0 ? -1.0 : 1.0;
 				const double Fling = FMath::Tan(Spread * 0.32) * Span * Phase * Phase * (0.27 + 0.12 * (Drop % 4));
 				const FVector2D Tip = CenterAt(Ahead) + Side * SideSign * (Width * 0.38 + Fling);
@@ -771,7 +801,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				Segment(Tip - Drift, Tip, FMath::Lerp(5.5, 1.8, Phase) * Flow, Phase < 0.56,
 					HeightAt(Ahead) + 24.0 * Phase * (1.0 - Phase), HeightAt(Ahead), true);
 			}
-			if (Reach >= 0.97)
+			// Only the area ability has an authored endpoint splash. Primary
+			// splashes come from actual enemy or cover contacts.
+			if (!bProjectileJet && Wet.Front >= 0.97)
 			{
 				const double FoamSize = (32.0 + 35.0 * Motion) * Width / 24.0;
 				Sprite(Fx.End, 2, Heading, FoamSize, FoamSize * 0.71, 20.0);
@@ -843,10 +875,10 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		if (bTrace && !TracedWeaponEffects.Contains(TraceKey))
 		{
 			TracedWeaponEffects.Add(TraceKey);
-			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f"),
+			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f flight=%.5f"),
 				HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind),
 				WS2WeaponVisual::Profile(Fx.Style).Family, Row, Frame, Submitted, Fx.Size, Fx.Aperture,
-				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt));
+				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt, Fx.WaterTravelSeconds));
 		}
 		if (!ShotStem.IsEmpty() && Motion >= 0.15f && Motion <= 0.68f && !CapturedWeaponEffectKinds.Contains(Kind)
 			&& !FScreenshotRequest::IsScreenshotRequested())
