@@ -8,6 +8,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
+#include "Sound/SoundWave.h"
 #include "WS2AudioMix.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
@@ -17,6 +18,15 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Music, Log, All);
 namespace
 {
 	constexpr float MusicVolume = 0.34f;
+	constexpr float TitleMusicVolume = 0.46f;
+	constexpr int32 TitleTrack = 0;
+	constexpr int32 FirstArenaTrack = 1;
+	constexpr int32 SecondArenaTrack = 2;
+	const TCHAR* const RecordedTracks[] = {
+		TEXT("/Game/Art/Audio/Music/SW_WS2Title_SteelAndNerve.SW_WS2Title_SteelAndNerve"),
+		TEXT("/Game/Art/Audio/Music/SW_WS2Arena_LaserLikeTieFighter.SW_WS2Arena_LaserLikeTieFighter"),
+		TEXT("/Game/Art/Audio/Music/SW_WS2Arena_LaserLikeTieFighterAlt.SW_WS2Arena_LaserLikeTieFighterAlt")
+	};
 	constexpr double FixtureModeSeconds = 5.0;
 	constexpr TCHAR MusicSettingsSection[] = TEXT("WS2.Audio");
 	constexpr TCHAR MusicSetting[] = TEXT("MusicEnabled");
@@ -129,16 +139,6 @@ TStatId UWS2MusicSubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(UWS2MusicSubsystem, STATGROUP_Tickables);
 }
 
-void UWS2MusicSubsystem::OnWorldBeginPlay(UWorld& InWorld)
-{
-	Super::OnWorldBeginPlay(InWorld);
-	if (MusicAllowedByCommandLine() && IsMusicEnabled() && InWorld.GetNetMode() != NM_DedicatedServer &&
-		WS2Audio::Detail::HasPlaybackDevice(InWorld))
-	{
-		PrepareWave();
-	}
-}
-
 void UWS2MusicSubsystem::OnWorldEndPlay(UWorld& InWorld)
 {
 	bEndingWorld = true;
@@ -179,7 +179,7 @@ bool UWS2MusicSubsystem::PrepareWave()
 
 void UWS2MusicSubsystem::StopPlayback(bool bFade)
 {
-	if (!bFade)
+	if (!bFade || Playback)
 	{
 		if (UAudioComponent* Retiring = FadingPlayback.Get())
 		{
@@ -207,6 +207,115 @@ void UWS2MusicSubsystem::StopPlayback(bool bFade)
 	}
 	bWarningDucked = false;
 	CurrentRunSerial = INDEX_NONE;
+	RecordedTrackIndex = INDEX_NONE;
+	RecordedGainDb = 0.f;
+}
+
+bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double Now)
+{
+	const bool bTitle = !State || !State->bRunStarted;
+	const int32 RunSerial = bTitle ? INDEX_NONE : State->RunSerial;
+	if (!bTitle && (RunSerial <= 0 || State->Outcome != EWS2RunOutcome::InProgress))
+	{
+		StopPlayback(true);
+		return true;
+	}
+
+	const bool bSameContext = RecordedTrackIndex != INDEX_NONE && CurrentRunSerial == RunSerial;
+	const bool bPlaying = bSameContext && Playback && Playback->IsPlaying();
+	const int32 ArenaTrack = bSameContext && RecordedTrackIndex == FirstArenaTrack ? SecondArenaTrack : FirstArenaTrack;
+	int32 Track = bTitle ? TitleTrack : ArenaTrack;
+	if (bPlaying)
+	{
+		Track = RecordedTrackIndex;
+	}
+
+	const UWS2AudioMixSubsystem* Mix = GetWorld()->GetSubsystem<UWS2AudioMixSubsystem>();
+	const bool bDuck = !bTitle && Mix && Mix->IsCombatDucked();
+	float GainDb = 0.f;
+	if (!bTitle)
+	{
+		if (UGameplayStatics::IsGamePaused(GetWorld()))
+		{
+			GainDb = -9.f;
+		}
+		else if (State->bShopOpen && !State->bWaveActive)
+		{
+			GainDb = -5.f;
+		}
+		if (bDuck)
+		{
+			GainDb = FMath::Min(GainDb, -7.5f);
+		}
+	}
+	const float Gain = FMath::Pow(10.f, GainDb / 20.f);
+
+	if (!bPlaying)
+	{
+		USoundWave* TrackWave = nullptr;
+		const int32 Candidates[] = {Track, Track == FirstArenaTrack ? SecondArenaTrack : FirstArenaTrack};
+		for (int32 Index = 0; Index < (bTitle ? 1 : UE_ARRAY_COUNT(Candidates)); ++Index)
+		{
+			Track = Candidates[Index];
+			if (MissingTracks.Contains(Track))
+			{
+				continue;
+			}
+			if (Now < RetryAt)
+			{
+				return true;
+			}
+			TrackWave = LoadObject<USoundWave>(nullptr, RecordedTracks[Track], nullptr, LOAD_NoWarn);
+			if (TrackWave)
+			{
+				break;
+			}
+			MissingTracks.Add(Track);
+			UE_LOG(LogWS2Music, Warning, TEXT("Music track unavailable: %s"), RecordedTracks[Track]);
+		}
+		if (!TrackWave)
+		{
+			if (RecordedTrackIndex != INDEX_NONE)
+			{
+				StopPlayback(true);
+			}
+			return false;
+		}
+
+		StopPlayback(true);
+		Playback = UGameplayStatics::CreateSound2D(GetWorld(), TrackWave, bTitle ? TitleMusicVolume : MusicVolume);
+		if (!Playback)
+		{
+			RetryAt = Now + 1.0;
+			return true;
+		}
+		Playback->SetUISound(true);
+		Playback->FadeIn(0.35f, Gain);
+		RecordedTrackIndex = Track;
+		CurrentRunSerial = RunSerial;
+		RecordedGainDb = GainDb;
+		if (TraceMusic())
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("MUSIC TRACK context=%s track=%s seconds=%.3f gainDb=%.2f time=%.6f run=%d"),
+				bTitle ? TEXT("title") : TEXT("arena"), *TrackWave->GetName(), TrackWave->Duration, GainDb, Now, RunSerial));
+		}
+	}
+	else if (RecordedGainDb != GainDb)
+	{
+		Playback->AdjustVolume(GainDb < RecordedGainDb ? 0.18f : 0.45f, Gain);
+		RecordedGainDb = GainDb;
+	}
+	if (bWarningDucked != bDuck)
+	{
+		bWarningDucked = bDuck;
+		if (TraceMusic())
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("MUSIC DUCK active=%d gainDb=%.2f time=%.6f"),
+				bDuck ? 1 : 0, GainDb, Now));
+		}
+	}
+	return true;
 }
 
 bool UWS2MusicSubsystem::StartPlayback(const AWS2GameState& State, EWS2ScoreMode Mode, double Now, bool bFixture)
@@ -285,8 +394,20 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 		return;
 	}
 	const AWS2GameState* State = World->GetGameState<AWS2GameState>();
+	if (!IsMusicEnabled())
+	{
+		StopPlayback(true);
+		return;
+	}
+	const bool bFixture = IsFixtureRequested(World);
+	const double Now = FPlatformTime::Seconds();
+	if (!bFixture && TickRecordedMusic(State, Now))
+	{
+		return;
+	}
+
 	// The start flag can be visible before the first populated game-state snapshot.
-	if (!IsMusicEnabled() || !State || !State->bRunStarted || State->RunSerial <= 0 ||
+	if (!State || !State->bRunStarted || State->RunSerial <= 0 ||
 		State->Outcome != EWS2RunOutcome::InProgress)
 	{
 		StopPlayback(true);
@@ -297,8 +418,6 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 	{
 		StopPlayback(false);
 	}
-	const bool bFixture = IsFixtureRequested(World);
-	const double Now = FPlatformTime::Seconds();
 	const EWS2ScoreMode Desired = bFixture ? FixtureMode(Playback ? Now - StartedAt : 0.0) : GetGameModeForScore(*State);
 	if (!Playback && !StartPlayback(*State, Desired, Now, bFixture))
 	{

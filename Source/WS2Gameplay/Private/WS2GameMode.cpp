@@ -2298,20 +2298,23 @@ FString AWS2GameMode::BuildShopPoolProofJson() const
 	const int32 PoolItems = Db.Items.Num();
 	const int32 PoolStats = Db.Stats.Num();
 	const int32 PoolElements = Db.Elements.Num();
-	const bool bComplete = PoolWeapons == 40 && PoolTiers == 160 && PoolItems == 44 && PoolStats == 24 && PoolElements == 5;
+	constexpr int32 ExpectedWeapons = 41;
+	constexpr int32 ExpectedTiers = 164;
+	const bool bComplete = PoolWeapons == ExpectedWeapons && PoolTiers == ExpectedTiers &&
+		PoolItems == 44 && PoolStats == 24 && PoolElements == 5;
 	const bool bOfferable = ReachWeapons.Num() == PoolWeapons && ReachTiers.Num() == PoolTiers &&
 		ReachItems.Num() == PoolItems && ReachStats.Num() == PoolStats && ReachElements.Num() == PoolElements;
 
 	return FString::Printf(
 		TEXT("{ \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d,\n")
-		TEXT("  \"expected\": { \"weapons\": 40, \"tiers\": 160, \"items\": 44, \"stats\": 24, \"elements\": 5 },\n")
+		TEXT("  \"expected\": { \"weapons\": %d, \"tiers\": %d, \"items\": 44, \"stats\": 24, \"elements\": 5 },\n")
 		TEXT("  \"complete\": %s,\n")
 		TEXT("  \"offerable\": { \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d },\n")
 		TEXT("  \"offerableMethod\": \"BuildShopOffers seed sweep (wave 1-32, level 0-48, reroll 0-12)\",\n")
 		TEXT("  \"fullPoolOfferable\": %s,\n")
 		TEXT("  \"offeredInRun\": { \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d } }"),
 		PoolWeapons, PoolTiers, PoolItems, PoolStats, PoolElements,
-		bComplete ? TEXT("true") : TEXT("false"),
+		ExpectedWeapons, ExpectedTiers, bComplete ? TEXT("true") : TEXT("false"),
 		ReachWeapons.Num(), ReachTiers.Num(), ReachItems.Num(), ReachStats.Num(), ReachElements.Num(),
 		bOfferable ? TEXT("true") : TEXT("false"),
 		OfferedWeaponIds.Num(), OfferedTiers.Num(), OfferedItemIds.Num(), OfferedStatIds.Num(), OfferedElements.Num());

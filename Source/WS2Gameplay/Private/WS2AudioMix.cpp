@@ -63,6 +63,7 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::WeaponNotes:
 	case ESfx::WeaponSonic:
 	case ESfx::WeaponDirective: return {EBus::Combat, -6.f, WeaponShotInterval, 16.f};
+	case ESfx::WeaponDart:    return {EBus::Combat, -5.f, WeaponShotInterval, 16.f};
 	case ESfx::WeaponPistol:
 	case ESfx::WeaponShotgun:
 	case ESfx::WeaponSniper:

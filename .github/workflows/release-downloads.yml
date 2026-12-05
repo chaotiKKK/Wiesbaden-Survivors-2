@@ -1,0 +1,36 @@
+name: Release-Downloads prüfen
+run-name: Downloads für ${{ inputs.tag }} prüfen
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Veröffentlichter Versions-Tag, zum Beispiel v0.4.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Windows und Android von GitHub herunterladen und prüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${RELEASE_TAG#v}"
+          windows="WiesbadenSurvivors2-${version}-Windows-x64.zip"
+          android="WiesbadenSurvivors2-${version}-Android-arm64.apk"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$windows" --pattern "$android" --pattern SHA256SUMS.txt
+          grep -Fx "$(sha256sum --binary "$windows")" SHA256SUMS.txt
+          grep -Fx "$(sha256sum --binary "$android")" SHA256SUMS.txt
+          unzip -tq "$windows"
+          unzip -tq "$android"
+          echo "Windows-ZIP und Android-APK stimmen mit den veröffentlichten Prüfsummen überein." >> "$GITHUB_STEP_SUMMARY"

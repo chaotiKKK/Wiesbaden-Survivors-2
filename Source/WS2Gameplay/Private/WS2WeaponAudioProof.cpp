@@ -15,7 +15,7 @@ void AWS2GameMode::TickWeaponAudioProof(float RealTime)
 	static const TCHAR* WeaponIds[] = {
 		TEXT("pistol"), TEXT("smg"), TEXT("shotgun"), TEXT("chaingun"), TEXT("sniper"), TEXT("railgun"),
 		TEXT("loeschwasser"), TEXT("nunchaku"), TEXT("tesla"), TEXT("musiknoten"), TEXT("wrench"),
-		TEXT("sonic"), TEXT("ratschlaege"), TEXT("hammer")
+		TEXT("sonic"), TEXT("ratschlaege"), TEXT("hammer"), TEXT("dart")
 	};
 	constexpr int32 WeaponCount = UE_ARRAY_COUNT(WeaponIds);
 	const int32 Count = WeaponCount * WeaponAudioProofTakes;

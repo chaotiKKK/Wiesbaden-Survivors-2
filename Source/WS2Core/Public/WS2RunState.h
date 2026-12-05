@@ -18,7 +18,9 @@ enum class EWS2AbilityCueShape : uint8
 	Cone,
 	Line,
 	Field,
-	Burst
+	Burst,
+	DartVolley,
+	Bullseye
 };
 
 /** Timed world-space geometry owned by the casting pawn. */
@@ -189,6 +191,8 @@ struct FWS2RunState
 	FString ArenaName = TEXT("KURPARK");
 	FString WeaponName = TEXT("Dienstpistole");
 	FName PresentedWeaponId = NAME_None;
+	int32 DartRounds = INDEX_NONE;
+	float DartReloadLeft = 0.f;
 	FString Status = TEXT("");
 	FString HeroName = TEXT("Leonidas");
 	FWS2AbilityHudState Ability;

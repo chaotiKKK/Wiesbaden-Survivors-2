@@ -60,14 +60,25 @@ private:
 		bool bVisible = false;
 	};
 
+	struct FSpawnEntry
+	{
+		FVector2D Position = FVector2D::ZeroVector;
+		int32 DefIndex = INDEX_NONE;
+		uint32 Serial = 0;
+		float Radius = 0.f;
+	};
+
 	void BuildSpawnQueue();
 	int32 PickEnemyDefIndex();
 	void SpawnRoster();
 	void SpawnArenaBoss(int32 BossOrdinal);
 	bool TryChooseInnenstadtBossEntry(const AWS2Arena& Arena, const AWS2Crowd& Crowd, float Radius,
 		FBossEntry& OutEntry) const;
-	bool TryChooseSpawnPosition(AWS2Arena& Arena, float Radius, FVector2D& OutPosition,
-		float& OutNearest, int32& OutStanding);
+	bool CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Crowd, const FSpawnEntry& Entry,
+		float ExtraClearance, float& OutNearest, int32& OutStanding) const;
+	bool TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count);
+	void TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float Elapsed);
+	void ClearSpawnBeat(const TCHAR* DropReason = nullptr);
 	bool StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd);
 	void TraceCadenceEnd(int32 Alive, const TCHAR* Reason) const;
 	void SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2PlayerPawn& PrimaryPlayer);
@@ -81,7 +92,12 @@ private:
 	float WaveTimer = 0.f;
 	float WaveDuration = 20.f;
 	float SpawnTimer = 0.f;
-	float NextSpawnDue = 0.f;
+	double PendingSpawnAt = 0.0;
+	double PendingSpawnStartedAt = 0.0;
+	uint32 NextSpawnWarningSerial = 0;
+	int32 SpawnBeatIndex = 0;
+	int32 SpawnBeatAttempt = 0;
+	int32 PendingSpawnSide = INDEX_NONE;
 	int32 WaveQueueSize = 0;
 	bool bUseCadence = false;
 	bool bTraceCadence = false;
@@ -100,4 +116,5 @@ private:
 	float ProofBossHp = 0.f;
 	TArray<int32> BossDefIndices;
 	TArray<int32> Queue;
+	TArray<FSpawnEntry, TInlineAllocator<5>> PendingSpawns;
 };

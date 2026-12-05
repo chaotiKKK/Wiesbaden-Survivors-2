@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/NetSerialization.h"
 #include "GameFramework/GameStateBase.h"
 #include "WS2CameraImpactTypes.h"
 #include "WS2RunState.h"
@@ -59,6 +60,18 @@ struct FWS2CoopPlayer
 
 	UPROPERTY()
 	uint8 ShopBlockedWeaponMask = 0;
+};
+
+USTRUCT()
+struct FWS2WaveSpawnWarning
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FVector_NetQuantize10 Origin = FVector::ZeroVector;
+	UPROPERTY() double StartsAt = 0.0;
+	UPROPERTY() double ArrivesAt = 0.0;
+	UPROPERTY() uint32 Serial = 0;
+	UPROPERTY() float Radius = 0.f;
 };
 
 /**
@@ -147,6 +160,9 @@ public:
 
 	UPROPERTY(Replicated)
 	TArray<FWS2BossWarning> BossWarnings;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2WaveSpawnWarning> SpawnWarnings;
 
 	UPROPERTY(Replicated)
 	FString ArenaName = TEXT("KURPARK");

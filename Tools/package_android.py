@@ -110,8 +110,8 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="Inspect prerequisites without starting Unreal")
     args = parser.parse_args()
 
-    ue = find_ue_root(args.ue_root)
     project = args.project.resolve(strict=True)
+    ue = find_ue_root(args.ue_root, project=project)
     output = args.out.resolve()
     versions = json.loads((ue / "Engine/Config/Android/Android_SDK.json").read_text(encoding="utf-8-sig"))
     sdk = (args.sdk or Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")

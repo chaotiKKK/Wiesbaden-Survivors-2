@@ -24,6 +24,12 @@ bool FWS2SoloCheckpointSerialization::RunTest(const FString& Parameters)
 	Weapon.Tier = 2;
 	Weapon.Cooldown = 0.35f;
 	Weapon.Rng = 501;
+	FWS2SoloWeaponCheckpoint& Dart = Save->Pawn.Weapons.AddDefaulted_GetRef();
+	Dart.Id = TEXT("dart");
+	Dart.Cooldown = 0.75f;
+	Dart.Rng = 722;
+	Dart.DartRoundsRemaining = 0;
+	Save->Pawn.bHasDartStarterRules = true;
 	Save->RosterRng = 77123;
 
 	TArray<uint8> Bytes;
@@ -40,9 +46,14 @@ bool FWS2SoloCheckpointSerialization::RunTest(const FString& Parameters)
 		&& Copy->ArenaId == Save->ArenaId && Copy->HeroId == Save->HeroId);
 	TestTrue(TEXT("Progress survives"), Copy->NextWave == 3 && Copy->Materials == 39 && Copy->RosterRng == 77123);
 	TestTrue(TEXT("Stats and exact weapon state survive"), Copy->Pawn.Hp == 52.75f
-		&& Copy->Pawn.Stats.FindRef(TEXT("maxHp")) == 112.f && Copy->Pawn.Weapons.Num() == 1
+		&& Copy->Pawn.Stats.FindRef(TEXT("maxHp")) == 112.f && Copy->Pawn.Weapons.Num() == 2
 		&& Copy->Pawn.Weapons[0].Id == TEXT("pistol") && Copy->Pawn.Weapons[0].Tier == 2
 		&& Copy->Pawn.Weapons[0].Cooldown == 0.35f && Copy->Pawn.Weapons[0].Rng == 501);
+	TestTrue(TEXT("A partially elapsed reload and the current starter rules survive"),
+		Copy->Pawn.bHasDartStarterRules && Copy->Pawn.Weapons.Num() == 2 && Copy->Pawn.Weapons[1].Id == TEXT("dart")
+		&& Copy->Pawn.Weapons[1].DartRoundsRemaining == 0 && Copy->Pawn.Weapons[1].Cooldown == 0.75f);
+	TestTrue(TEXT("Legacy checkpoint defaults leave the Dart magazine unspecified"),
+		!FWS2SoloPawnCheckpoint{}.bHasDartStarterRules && FWS2SoloWeaponCheckpoint{}.DartRoundsRemaining == INDEX_NONE);
 	TestFalse(TEXT("A partial checkpoint cannot be offered for loading"), Copy->IsValidForCurrentData());
 	TestFalse(TEXT("A default or obsolete in-memory checkpoint cannot load"), NewObject<UWS2SoloCheckpoint>()->IsValidForCurrentData());
 	return true;

@@ -2,7 +2,9 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Containers/StaticArray.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -26,6 +28,181 @@ namespace
 	constexpr const TCHAR* MovingPlanterPiece = TEXT("MovingPlanter");
 	constexpr const TCHAR* ParkShelterPiece = TEXT("ParkShelter");
 	constexpr const TCHAR* PromenadeLampPiece = TEXT("PromenadeLamp");
+	constexpr double ArenaWallThickness = 70.0;
+	constexpr double OpenEntranceHalfWidth = 160.0;
+	constexpr double OpenPawnClearance = 34.0;
+
+	enum class ERimSide : uint8 { North, East, South, West };
+
+	struct FRimPiece
+	{
+		ERimSide Side;
+		double Along;
+		double Setback;
+		double Width;
+		double Depth;
+		float Height;
+		const TCHAR* Piece;
+		bool bCover = false;
+	};
+
+	const FRimPiece KurparkRim[] = {
+		{ERimSide::North, .23, 167, 274, 138, 175, TEXT("Pavilion")},
+		{ERimSide::North, .77, 165, 247, 124, 160, TEXT("Pavilion")},
+		{ERimSide::South, .22, 151, 145, 117, 42, TEXT("Fountain"), true},
+		{ERimSide::South, .78, 159, 159, 122, 48, TEXT("Fountain"), true},
+		{ERimSide::West, .25, 148, 88, 88, 130, TEXT("Tree"), true},
+		{ERimSide::West, .73, 137, 124, 58, 48, TEXT("Bench"), true},
+		{ERimSide::East, .25, 136, 125, 58, 48, TEXT("Bench"), true},
+		{ERimSide::East, .75, 146, 91, 88, 130, TEXT("Tree"), true},
+	};
+
+	const FRimPiece InnenstadtRim[] = {
+		{ERimSide::North, .19, 151, 265, 144, 255, TEXT("RoofSlate")},
+		{ERimSide::North, .80, 153, 243, 145, 224, TEXT("RoofTile")},
+		{ERimSide::South, .20, 149, 230, 141, 205, TEXT("RoofCourt")},
+		{ERimSide::South, .80, 152, 270, 147, 226, TEXT("RoofSlate")},
+		{ERimSide::West, .25, 129, 128, 62, 60, TEXT("Planter"), true},
+		{ERimSide::West, .74, 144, 144, 94, 135, TEXT("Gate"), true},
+		{ERimSide::East, .25, 142, 128, 90, 135, TEXT("Gate"), true},
+		{ERimSide::East, .75, 128, 128, 63, 60, TEXT("Planter"), true},
+	};
+
+	const FRimPiece RheinuferRim[] = {
+		{ERimSide::North, .22, 142, 214, 115, 150, TEXT("Kiosk")},
+		{ERimSide::North, .75, 148, 187, 131, 146, TEXT("Kiosk")},
+		{ERimSide::South, .23, 143, 318, 100, 43, TEXT("Ponton")},
+		{ERimSide::South, .79, 156, 210, 120, 213, TEXT("Crane")},
+		{ERimSide::West, .26, 126, 91, 65, 81, TEXT("Bollard"), true},
+		{ERimSide::West, .74, 130, 116, 72, 81, TEXT("Bollard"), true},
+		{ERimSide::East, .25, 129, 118, 71, 81, TEXT("Bollard"), true},
+		{ERimSide::East, .74, 126, 88, 66, 81, TEXT("Bollard"), true},
+	};
+
+	const FRimPiece LaborRim[] = {
+		{ERimSide::North, .20, 162, 162, 133, 195, TEXT("Tank")},
+		{ERimSide::North, .81, 162, 172, 140, 205, TEXT("Tank")},
+		{ERimSide::South, .20, 147, 213, 106, 164, TEXT("LabWall")},
+		{ERimSide::South, .80, 148, 208, 112, 163, TEXT("LabWall")},
+		{ERimSide::West, .25, 131, 132, 72, 68, TEXT("Console"), true},
+		{ERimSide::West, .74, 138, 150, 88, 71, TEXT("Pipe"), true},
+		{ERimSide::East, .26, 133, 113, 81, 72, TEXT("Crate"), true},
+		{ERimSide::East, .75, 132, 130, 71, 68, TEXT("Console"), true},
+	};
+
+	const FRimPiece NerobergRim[] = {
+		{ERimSide::North, .24, 152, 215, 125, 105, TEXT("Vista")},
+		{ERimSide::North, .76, 205, 265, 265, 244, TEXT("Monopteros")},
+		{ERimSide::South, .24, 163, 253, 140, 155, TEXT("Funicular")},
+		{ERimSide::South, .78, 148, 142, 111, 174, TEXT("Pine")},
+		{ERimSide::West, .25, 137, 160, 68, 59, TEXT("Rail"), true},
+		{ERimSide::West, .74, 140, 112, 88, 140, TEXT("Pine"), true},
+		{ERimSide::East, .25, 128, 157, 74, 58, TEXT("Rail"), true},
+		{ERimSide::East, .74, 142, 128, 89, 138, TEXT("Pine"), true},
+	};
+
+	const FRimPiece WarmerDammRim[] = {
+		{ERimSide::North, .23, 167, 269, 145, 143, TEXT("MusicPavilion")},
+		{ERimSide::North, .78, 158, 238, 129, 158, ParkShelterPiece},
+		{ERimSide::South, .23, 156, 214, 123, 151, ParkShelterPiece},
+		{ERimSide::South, .78, 158, 232, 127, 156, ParkShelterPiece},
+		{ERimSide::West, .25, 133, 166, 52, 50, MovingPlanterPiece, true},
+		{ERimSide::West, .74, 142, 125, 90, 36, TEXT("Pond"), true},
+		{ERimSide::East, .25, 143, 122, 90, 34, TEXT("Pond"), true},
+		{ERimSide::East, .74, 133, 166, 52, 50, MovingPlanterPiece, true},
+	};
+
+	const FRimPiece SchlachthofRim[] = {
+		{ERimSide::North, .19, 162, 277, 153, 244, TEXT("Hall")},
+		{ERimSide::North, .79, 147, 173, 129, 174, TEXT("Boiler")},
+		{ERimSide::South, .21, 148, 184, 130, 171, TEXT("Boiler")},
+		{ERimSide::South, .80, 161, 280, 151, 239, TEXT("Hall")},
+		{ERimSide::West, .27, 128, 139, 73, 57, TEXT("Trough"), true},
+		{ERimSide::West, .75, 133, 91, 79, 91, TEXT("Hook"), true},
+		{ERimSide::East, .25, 134, 101, 82, 91, TEXT("Hook"), true},
+		{ERimSide::East, .73, 129, 139, 73, 59, TEXT("Trough"), true},
+	};
+
+	TConstArrayView<FRimPiece> RimFor(const FString& ArenaId)
+	{
+		if (ArenaId == TEXT("innenstadt")) return MakeArrayView(InnenstadtRim);
+		if (ArenaId == TEXT("rheinufer")) return MakeArrayView(RheinuferRim);
+		if (ArenaId == TEXT("labor")) return MakeArrayView(LaborRim);
+		if (ArenaId == TEXT("neroberg")) return MakeArrayView(NerobergRim);
+		if (ArenaId == TEXT("warmerdamm")) return MakeArrayView(WarmerDammRim);
+		if (ArenaId == TEXT("schlachthof")) return MakeArrayView(SchlachthofRim);
+		return MakeArrayView(KurparkRim);
+	}
+
+	bool UsesLegacyArenaLayout(const FString& ArenaId)
+	{
+		const TCHAR* Args = FCommandLine::Get();
+		int32 WallProof = 0;
+		FString ParkCoverProof;
+		FString NavigationProof;
+		return FParse::Param(Args, TEXT("ws2legacyarenalayout"))
+			|| (FParse::Value(Args, TEXT("ws2wallsyncproof="), WallProof) && WallProof > 0)
+			|| (ArenaId == TEXT("warmerdamm")
+				&& (FParse::Value(Args, TEXT("ws2parkcovertrace="), ParkCoverProof)
+					|| FParse::Value(Args, TEXT("ws2enemynavproof="), NavigationProof)
+					|| FParse::Param(Args, TEXT("ws2legacyparkplanters"))
+					|| FParse::Param(Args, TEXT("ws2legacypromenade"))));
+	}
+
+	void ApplyLegacyArenaCounts(WS2::FArenaDef& Def)
+	{
+		struct FLegacyCounts
+		{
+			const TCHAR* Id;
+			int32 Buildings, Cover, Poison, Speed, Moving;
+		};
+		// Keep the published moving-cover and historical A/B fixtures reproducible.
+		const FLegacyCounts Previous[] = {
+			{TEXT("kurpark"), 5, 10, 2, 3, 1},
+			{TEXT("innenstadt"), 14, 14, 1, 2, 3},
+			{TEXT("rheinufer"), 4, 8, 3, 5, 2},
+			{TEXT("labor"), 18, 6, 4, 2, 4},
+			{TEXT("neroberg"), 2, 6, 1, 4, 2},
+			{TEXT("warmerdamm"), 6, 9, 1, 6, 2},
+			{TEXT("schlachthof"), 16, 12, 4, 2, 3},
+		};
+		for (const FLegacyCounts& Counts : Previous)
+		{
+			if (Def.Id == Counts.Id)
+			{
+				Def.Buildings = Counts.Buildings;
+				Def.Cover = Counts.Cover;
+				Def.Poison = Counts.Poison;
+				Def.SpeedField = Counts.Speed;
+				Def.MovingWalls = Counts.Moving;
+				break;
+			}
+		}
+	}
+
+	FBox2D OpenCourt(const FVector2D& Extent)
+	{
+		const FVector2D Inset(Extent.X * .22, Extent.Y * .23);
+		return FBox2D(Inset, Extent - Inset);
+	}
+
+	TStaticArray<FBox2D, 4> OpenEntrances(const FVector2D& Extent)
+	{
+		const FBox2D Court = OpenCourt(Extent);
+		const FVector2D Half = Extent * .5;
+		const double InnerWall = ArenaWallThickness + OpenPawnClearance;
+		return {
+			FBox2D({Half.X - OpenEntranceHalfWidth, InnerWall}, {Half.X + OpenEntranceHalfWidth, Court.Min.Y}),
+			FBox2D({Court.Max.X, Half.Y - OpenEntranceHalfWidth}, {Extent.X - InnerWall, Half.Y + OpenEntranceHalfWidth}),
+			FBox2D({Half.X - OpenEntranceHalfWidth, Court.Max.Y}, {Half.X + OpenEntranceHalfWidth, Extent.Y - InnerWall}),
+			FBox2D({InnerWall, Half.Y - OpenEntranceHalfWidth}, {Court.Min.X, Half.Y + OpenEntranceHalfWidth}),
+		};
+	}
+
+	bool TouchesZone(const FBox2D& Box, const FVector2D& Center, double Radius)
+	{
+		return FVector2D::DistSquared(Box.GetClosestPointTo(Center), Center) < FMath::Square(Radius);
+	}
 
 	bool TracePromenade()
 	{
@@ -172,6 +349,14 @@ AWS2Arena::AWS2Arena()
 void AWS2Arena::Configure(const WS2::FArenaDef& InDef)
 {
 	Def = InDef;
+	if (HasAuthority())
+	{
+		bLegacyArenaLayout = UsesLegacyArenaLayout(Def.Id);
+	}
+	if (bLegacyArenaLayout)
+	{
+		ApplyLegacyArenaCounts(Def);
+	}
 	KitName = KitNameFor(Def.Id);
 	bConfigured = true;
 	NetArenaId = Def.Id;
@@ -180,6 +365,7 @@ void AWS2Arena::Configure(const WS2::FArenaDef& InDef)
 void AWS2Arena::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AWS2Arena, bLegacyArenaLayout);
 	DOREPLIFETIME(AWS2Arena, NetArenaId);
 	DOREPLIFETIME(AWS2Arena, MovingWallPhase);
 }
@@ -223,9 +409,7 @@ void AWS2Arena::BeginPlay()
 	{
 		if (WS2::FDatabase::Get().EnsureLoaded() && WS2::FDatabase::Get().Arenas.Num() > 0)
 		{
-			Def = WS2::FDatabase::Get().Arenas[0];
-			KitName = KitNameFor(Def.Id);
-			bConfigured = true;
+			Configure(WS2::FDatabase::Get().Arenas[0]);
 		}
 	}
 
@@ -241,7 +425,7 @@ void AWS2Arena::Build()
 
 	const float W = Def.W;
 	const float H = Def.H;
-	const float WallThickness = 70.f;
+	const float WallThickness = static_cast<float>(ArenaWallThickness);
 
 	// floor ------------------------------------------------------------------
 	Ground = NewObject<UStaticMeshComponent>(this, TEXT("Ground"));
@@ -296,6 +480,12 @@ void AWS2Arena::Build()
 		GroundSurface = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Game/Art/Arena/Innenstadt/M_WS2InnenstadtGround.M_WS2InnenstadtGround"));
 	}
+	else if (!bLegacyArenaLayout && (Def.Id == TEXT("rheinufer") || Def.Id == TEXT("labor")
+		|| Def.Id == TEXT("neroberg") || Def.Id == TEXT("schlachthof")))
+	{
+		const FString GroundPath = FString::Printf(TEXT("/Game/Art/Arena/OpenGround/M_WS2_%s.M_WS2_%s"), *Def.Id, *Def.Id);
+		GroundSurface = LoadObject<UMaterialInterface>(nullptr, *GroundPath);
+	}
 	if (GroundSurface)
 	{
 		Ground->SetMaterial(0, GroundSurface);
@@ -305,11 +495,32 @@ void AWS2Arena::Build()
 	const FKitSpec Spec = SpecFor(Def.Id);
 	const bool bCourtyard = HasKurparkCourtyard(Def.Id, Ground);
 	UStaticMesh* Fence = bCourtyard ? LoadKitMesh(TEXT("CourtyardFence")) : nullptr;
-	const FString PerimeterPiece = Fence ? FString() : Spec.Perimeter;
+	const FString PerimeterPiece = bLegacyArenaLayout && !Fence ? Spec.Perimeter : FString();
 	AddBlock(FVector2D(0.f, 0.f), FVector2D(W, WallThickness), false, 190.f, PerimeterPiece);
 	AddBlock(FVector2D(0.f, H - WallThickness), FVector2D(W, H), false, 190.f, PerimeterPiece);
 	AddBlock(FVector2D(0.f, 0.f), FVector2D(WallThickness, H), false, 190.f, PerimeterPiece);
 	AddBlock(FVector2D(W - WallThickness, 0.f), FVector2D(W, H), false, 190.f, PerimeterPiece);
+	const auto ForEachBoundarySection = [&](auto AddSection)
+	{
+		const double Mid = WallThickness * 0.5;
+		const double Entrance = OpenEntranceHalfWidth + 18.0;
+		const auto AddSide = [&](const FVector2D& From, const FVector2D& To)
+		{
+			if (bLegacyArenaLayout)
+			{
+				AddSection(From, To);
+				return;
+			}
+			const FVector2D Center = (From + To) * .5;
+			const FVector2D Gap = (To - From).GetSafeNormal() * Entrance;
+			AddSection(From, Center - Gap);
+			AddSection(Center + Gap, To);
+		};
+		AddSide({0.0, Mid}, {W, Mid});
+		AddSide({0.0, H - Mid}, {W, H - Mid});
+		AddSide({Mid, WallThickness}, {Mid, H - WallThickness});
+		AddSide({W - Mid, WallThickness}, {W - Mid, H - WallThickness});
+	};
 	if (Fence)
 	{
 		UInstancedStaticMeshComponent* FencePanels = NewObject<UInstancedStaticMeshComponent>(this, TEXT("KurparkFencePanels"));
@@ -334,15 +545,30 @@ void AWS2Arena::Build()
 				FencePanels->AddInstance(FTransform(FRotator(0.0, Yaw, 0.0), FVector(Center, 0.0), Scale), false);
 			}
 		};
-		const float Inset = WallThickness * 0.5f;
-		AddFenceSide({0.0, Inset}, {W, Inset});
-		AddFenceSide({0.0, H - Inset}, {W, H - Inset});
-		AddFenceSide({Inset, WallThickness}, {Inset, H - WallThickness});
-		AddFenceSide({W - Inset, WallThickness}, {W - Inset, H - WallThickness});
+		ForEachBoundarySection(AddFenceSide);
 		KitCounts.Add(TEXT("CourtyardFence"), FencePanels->GetInstanceCount());
 	}
+	else if (!bLegacyArenaLayout)
+	{
+		ForEachBoundarySection([&](const FVector2D& From, const FVector2D& To)
+		{
+			const FVector2D Delta = To - From;
+			const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
+			const int32 Count = FMath::Max(1, FMath::RoundToInt(Delta.Size() / 215.0));
+			const FVector2D Step = Delta / Count;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				AddKit(Spec.Perimeter, From + Step * (Index + .5),
+					{Step.Size(), ArenaWallThickness}, 1.f, static_cast<float>(Yaw), PieceTint(Spec.Perimeter), 112.f);
+			}
+		});
+	}
 
-	if (Def.Theme == TEXT("eng"))
+	if (!bLegacyArenaLayout)
+	{
+		BuildOpenArenaLayout();
+	}
+	else if (Def.Theme == TEXT("eng"))
 	{
 		BuildStreetLayout();
 	}
@@ -364,6 +590,11 @@ void AWS2Arena::Build()
 	}
 
 	AddArenaMods();
+	TraceOpenRimMaterials();
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2openarenatrace")))
+	{
+		TraceOpenArena(GroundSurface != nullptr);
+	}
 
 	if (!MovingWalls.IsEmpty())
 	{
@@ -458,6 +689,179 @@ void AWS2Arena::TraceInnenstadtDressing(bool bAuthored, bool bGroundLoaded) cons
 		RoleName, bAuthored ? TEXT("authored") : TEXT("legacy"), Blocks.Num(), GetLayoutDigest(), bGroundLoaded ? 1 : 0,
 		KitCounts.FindRef(TEXT("RoofSlate")), KitCounts.FindRef(TEXT("RoofTile")), KitCounts.FindRef(TEXT("RoofCourt")),
 		PoisonPools.Num(), SpeedFields.Num(), MovingWalls.Num()));
+}
+
+void AWS2Arena::BuildOpenArenaLayout()
+{
+	const FVector2D Extent = GetExtent();
+	const FVector2D Center = GetCenter();
+	const FKitSpec Spec = SpecFor(Def.Id);
+	const bool bDuskPark = UseWarmerDammDusk(Def.Id);
+	const bool bCityDressing = UseInnenstadtDressing(Def.Id);
+	const auto IsSide = [](ERimSide Side)
+	{
+		return Side == ERimSide::East || Side == ERimSide::West;
+	};
+	const auto AtRim = [&](ERimSide Side, double Along, double Setback) -> FVector2D
+	{
+		switch (Side)
+		{
+		case ERimSide::North: return {Along, Setback};
+		case ERimSide::East: return {Extent.X - Setback, Along};
+		case ERimSide::South: return {Along, Extent.Y - Setback};
+		case ERimSide::West: return {Setback, Along};
+		}
+		return Center;
+	};
+	const auto RimYaw = [](ERimSide Side)
+	{
+		switch (Side)
+		{
+		case ERimSide::North: return 0.f;
+		case ERimSide::East: return 90.f;
+		case ERimSide::South: return 180.f;
+		case ERimSide::West: return -90.f;
+		}
+		return 0.f;
+	};
+
+	if (Def.Id == TEXT("kurpark") && !HasKurparkCourtyard(Def.Id, Ground))
+	{
+		AddKit(TEXT("Plaza"), Center, OpenCourt(Extent).GetSize(), 1.f, 0.f, PieceTint(TEXT("Plaza")));
+	}
+
+	for (const FRimPiece& Row : RimFor(Def.Id))
+	{
+		const bool bSide = IsSide(Row.Side);
+		const FVector2D Pos = AtRim(Row.Side, Row.Along * (bSide ? Extent.Y : Extent.X), Row.Setback);
+		const FVector2D Half = (bSide ? FVector2D(Row.Depth, Row.Width) : FVector2D(Row.Width, Row.Depth)) * .5;
+		FString Piece = Row.Piece;
+		if (!bCityDressing && Piece.StartsWith(TEXT("Roof")))
+		{
+			Piece = Spec.Building;
+		}
+		if (!bDuskPark && (Piece == TEXT("MusicPavilion") || Piece == ParkShelterPiece || Piece == MovingPlanterPiece))
+		{
+			Piece = Row.bCover ? Spec.Perimeter : Spec.Building;
+		}
+		AddBlock(Pos - Half, Pos + Half, Row.bCover, Row.Height, Piece, RimYaw(Row.Side));
+	}
+
+	const FString Lamp = bDuskPark && LoadKitMesh(PromenadeLampPiece) ? PromenadeLampPiece : *Spec.Lamp;
+	for (ERimSide Side : {ERimSide::North, ERimSide::East, ERimSide::South, ERimSide::West})
+	{
+		const double Mid = IsSide(Side) ? Center.Y : Center.X;
+		for (double Direction : {-1.0, 1.0})
+		{
+			const FVector2D Pos = AtRim(Side, Mid + Direction * (OpenEntranceHalfWidth + 64.0), 104.0);
+			const bool bWayfinder = Def.Id == TEXT("warmerdamm") && Side == ERimSide::North && Direction < 0.0;
+			if (!bWayfinder || !AddKit(TEXT("Wayfinder"), Pos, FVector2D::ZeroVector, 1.f, 0.f, FLinearColor::White))
+			{
+				AddKit(Lamp, Pos, FVector2D::ZeroVector, 1.f, RimYaw(Side), PieceTint(Lamp));
+			}
+		}
+	}
+}
+
+void AWS2Arena::TraceOpenArena(bool bGroundLoaded) const
+{
+	const FBox2D Court = OpenCourt(GetExtent());
+	const auto Entrances = OpenEntrances(GetExtent());
+	const auto IsClear = [&](const FBox2D& Area)
+	{
+		if (OverlapsAny(Area.Min, Area.Max, OpenPawnClearance))
+		{
+			return false;
+		}
+		for (const FPoisonPool& Pool : PoisonPools)
+		{
+			if (TouchesZone(Area, Pool.Center, Pool.Radius))
+			{
+				return false;
+			}
+		}
+		for (const FSpeedField& Field : SpeedFields)
+		{
+			if (TouchesZone(Area, Field.Center, Field.Radius))
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+
+	uint32 EntranceMask = 0;
+	for (int32 Index = 0; Index < Entrances.Num(); ++Index)
+	{
+		if (IsClear(Entrances[Index]))
+		{
+			EntranceMask |= 1u << Index;
+		}
+	}
+	const TCHAR* TraceRole = GetNetMode() == NM_Client ? TEXT("client") : (GetNetMode() == NM_Standalone ? TEXT("solo") : TEXT("host"));
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("ARENA OPEN arena=%s role=%s layout=%s centerClear=%d entranceMask=%02x moving=%d blocks=%d ")
+		TEXT("poison=%d speed=%d digest=%08x center=(%.0f,%.0f,%.0f,%.0f) ground=%d wayfinder=%d landmark=%d"),
+		*Def.Id, TraceRole, bLegacyArenaLayout ? TEXT("legacy") : TEXT("open"), IsClear(Court) ? 1 : 0,
+		EntranceMask, MovingWalls.Num(), Blocks.Num(), PoisonPools.Num(), SpeedFields.Num(), GetLayoutDigest(),
+		Court.Min.X, Court.Min.Y, Court.Max.X, Court.Max.Y, bGroundLoaded ? 1 : 0, KitCounts.FindRef(TEXT("Wayfinder")),
+		KitCounts.FindRef(RimFor(Def.Id)[0].Piece) + KitCounts.FindRef(TEXT("MusicPavilion"))
+			+ KitCounts.FindRef(TEXT("Monopteros")) + KitCounts.FindRef(TEXT("CourtyardPavilion"))));
+}
+
+TOptional<FVector2D> AWS2Arena::FindOpenRimZone(float& Radius, int32 Index) const
+{
+	const FVector2D Extent = GetExtent();
+	const FBox2D Court = OpenCourt(Extent);
+	const auto Entrances = OpenEntrances(Extent);
+	const FVector2D Corners[] = {{.13, .13}, {.87, .87}, {.87, .13}, {.13, .87}};
+	const FVector2D Preferred = Corners[Index % UE_ARRAY_COUNT(Corners)] * Extent;
+	for (; Radius >= 60.f; Radius -= 12.f)
+	{
+		const double Margin = ArenaWallThickness + Radius + 9.0;
+		TOptional<FVector2D> Best;
+		double BestDistance = TNumericLimits<double>::Max();
+		for (double Y = Margin; Y <= Extent.Y - Margin; Y += 32.0)
+		{
+			for (double X = Margin; X <= Extent.X - Margin; X += 32.0)
+			{
+				const FVector2D Candidate(X, Y);
+				const double Distance = FVector2D::DistSquared(Candidate, Preferred);
+				const double Clearance = Radius + 9.0;
+				if (Distance >= BestDistance || TouchesZone(Court, Candidate, Clearance))
+				{
+					continue;
+				}
+				bool bBlocked = false;
+				for (const FBox2D& Entrance : Entrances)
+				{
+					bBlocked |= TouchesZone(Entrance, Candidate, Clearance);
+				}
+				for (const FBlock& Block : Blocks)
+				{
+					bBlocked |= TouchesZone({Block.Min, Block.Max}, Candidate, Clearance);
+				}
+				for (const FPoisonPool& Pool : PoisonPools)
+				{
+					bBlocked |= FVector2D::DistSquared(Candidate, Pool.Center) < FMath::Square(Radius + Pool.Radius + 18.0);
+				}
+				for (const FSpeedField& Field : SpeedFields)
+				{
+					bBlocked |= FVector2D::DistSquared(Candidate, Field.Center) < FMath::Square(Radius + Field.Radius + 18.0);
+				}
+				if (!bBlocked)
+				{
+					Best = Candidate;
+					BestDistance = Distance;
+				}
+			}
+		}
+		if (Best.IsSet())
+		{
+			return Best;
+		}
+	}
+	return {};
 }
 
 void AWS2Arena::BuildKurparkLayout()
@@ -786,36 +1190,82 @@ void AWS2Arena::AddArenaMods()
 	const bool bCityDressing = UseInnenstadtDressing(Def.Id);
 	const bool bCourtyard = HasKurparkCourtyard(Def.Id, Ground);
 	const bool bTelegraphs = bDuskPark || bCityDressing || bCourtyard;
-	UStaticMesh* MarkMesh = bTelegraphs
+
+	static const bool bLegacyZones = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyzones"));
+	const bool bLegacyDressing = (bWarmerDamm && !bDuskPark)
+		|| (Def.Id == TEXT("innenstadt") && !bCityDressing)
+		|| (Def.Id == TEXT("kurpark") && !bCourtyard);
+	UStaticMesh* OverlayPlane = Ground ? Ground->GetStaticMesh() : nullptr;
+	UMaterialInterface* OverlayMaterial = nullptr;
+	if (!bLegacyZones && !bLegacyDressing && OverlayPlane && (Def.Poison > 0 || Def.SpeedField > 0))
+	{
+		OverlayMaterial = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Art/Arena/Zones/M_WS2ArenaZoneOverlay.M_WS2ArenaZoneOverlay"));
+	}
+	UTexture2D* PoisonTexture = OverlayMaterial && Def.Poison > 0
+		? LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/Arena/Zones/T_WS2PoisonOverlay.T_WS2PoisonOverlay")) : nullptr;
+	UTexture2D* SpeedTexture = OverlayMaterial && Def.SpeedField > 0
+		? LoadObject<UTexture2D>(nullptr, TEXT("/Game/Art/Arena/Zones/T_WS2SpeedOverlay.T_WS2SpeedOverlay")) : nullptr;
+
+	UStaticMesh* MarkMesh = bTelegraphs || PoisonTexture || SpeedTexture
 		? LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")) : nullptr;
 	UMaterialInterface* MarkMaterial = MarkMesh ? LoadColorMaterial() : nullptr;
 
-	const auto CreateMarks = [this, MarkMesh, MarkMaterial](const TCHAR* Name, const FLinearColor& Color)
+	const auto CreateLayer = [this](const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material)
 		-> UInstancedStaticMeshComponent*
 	{
-		if (!MarkMaterial)
+		if (!Mesh || !Material)
 		{
 			return nullptr;
 		}
-		UInstancedStaticMeshComponent* Marks = NewObject<UInstancedStaticMeshComponent>(this, Name);
-		Marks->SetMobility(EComponentMobility::Movable);
-		Marks->SetupAttachment(Root);
-		AddInstanceComponent(Marks);
-		Marks->SetStaticMesh(MarkMesh);
-		Marks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Marks->SetCastShadow(false);
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(MarkMaterial, Marks);
-		Mid->SetVectorParameterValue(TEXT("Color"), Color);
-		Marks->SetMaterial(0, Mid);
-		Marks->RegisterComponent();
+		UInstancedStaticMeshComponent* Layer = NewObject<UInstancedStaticMeshComponent>(this, Name);
+		Layer->SetMobility(EComponentMobility::Movable);
+		Layer->SetupAttachment(Root);
+		AddInstanceComponent(Layer);
+		Layer->SetStaticMesh(Mesh);
+		Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Layer->SetCastShadow(false);
+		Layer->SetMaterial(0, UMaterialInstanceDynamic::Create(Material, Layer));
+		return Layer;
+	};
+	const auto CreateMarks = [&](bool bVisible, const TCHAR* Name, const FLinearColor& Color)
+		-> UInstancedStaticMeshComponent*
+	{
+		UInstancedStaticMeshComponent* Marks = bVisible ? CreateLayer(Name, MarkMesh, MarkMaterial) : nullptr;
+		if (Marks)
+		{
+			CastChecked<UMaterialInstanceDynamic>(Marks->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), Color);
+			Marks->RegisterComponent();
+		}
 		return Marks;
 	};
-	UInstancedStaticMeshComponent* PoisonMarks = CreateMarks(bCityDressing ? TEXT("CityPoisonMarks") : TEXT("ParkPoisonMarks"),
-		FLinearColor(0.33f, 0.40f, 0.10f));
-	UInstancedStaticMeshComponent* SpeedMarks = CreateMarks(bCityDressing ? TEXT("CitySpeedMarks") : TEXT("ParkSpeedMarks"),
-		FLinearColor(0.13f, 0.34f, 0.43f));
-	UInstancedStaticMeshComponent* TrackMarks = CreateMarks(bCityDressing ? TEXT("CityWallTracks") : TEXT("ParkWallTracks"),
-		FLinearColor(0.15f, 0.14f, 0.085f));
+	const auto CreateOverlay = [&](const TCHAR* Name, UTexture2D* Texture, int32 Priority)
+		-> UInstancedStaticMeshComponent*
+	{
+		UInstancedStaticMeshComponent* Overlay = Texture ? CreateLayer(Name, OverlayPlane, OverlayMaterial) : nullptr;
+		if (Overlay)
+		{
+			CastChecked<UMaterialInstanceDynamic>(Overlay->GetMaterial(0))->SetTextureParameterValue(TEXT("ZoneOverlay"), Texture);
+			Overlay->TranslucencySortPriority = Priority;
+			Overlay->RegisterComponent();
+		}
+		return Overlay;
+	};
+	UInstancedStaticMeshComponent* PoisonOverlay = CreateOverlay(TEXT("PoisonGroundOverlay"), PoisonTexture, 1);
+	UInstancedStaticMeshComponent* SpeedOverlay = CreateOverlay(TEXT("SpeedGroundOverlay"), SpeedTexture, 0);
+	UInstancedStaticMeshComponent* PoisonMarks = CreateMarks(bTelegraphs || PoisonOverlay,
+		bCityDressing ? TEXT("CityPoisonMarks") : TEXT("ParkPoisonMarks"), FLinearColor(0.33f, 0.40f, 0.10f));
+	UInstancedStaticMeshComponent* SpeedMarks = CreateMarks(bTelegraphs || SpeedOverlay,
+		bCityDressing ? TEXT("CitySpeedMarks") : TEXT("ParkSpeedMarks"), FLinearColor(0.13f, 0.34f, 0.43f));
+	UInstancedStaticMeshComponent* TrackMarks = CreateMarks(bTelegraphs && Def.MovingWalls > 0,
+		bCityDressing ? TEXT("CityWallTracks") : TEXT("ParkWallTracks"), FLinearColor(0.15f, 0.14f, 0.085f));
+
+	const auto AddOverlay = [this](UInstancedStaticMeshComponent& Layer, const FVector2D& Center, float Radius, float Z)
+	{
+		const float Scale = Radius / 50.f;
+		Layer.AddInstance(FTransform(FQuat::Identity, FVector(ArenaToWorld(Center), Z),
+			FVector(Scale, Scale, 1.f)), false);
+	};
 
 	const auto AddMark = [this](UInstancedStaticMeshComponent& Marks, const FVector2D& From,
 		const FVector2D& To, double Width, double Z)
@@ -845,13 +1295,30 @@ void AWS2Arena::AddArenaMods()
 	for (int32 i = 0; i < Def.Poison; ++i)
 	{
 		FPoisonPool Pool;
-		Pool.Radius = Rng.Range(130.f, 210.f);
-		Pool.Center = FVector2D(Rng.Range(Pool.Radius + 120.f, W - Pool.Radius - 120.f),
-			Rng.Range(Pool.Radius + 120.f, H - Pool.Radius - 120.f));
+		if (bLegacyArenaLayout)
+		{
+			Pool.Radius = Rng.Range(130.f, 210.f);
+			Pool.Center = FVector2D(Rng.Range(Pool.Radius + 120.f, W - Pool.Radius - 120.f),
+				Rng.Range(Pool.Radius + 120.f, H - Pool.Radius - 120.f));
+		}
+		else
+		{
+			Pool.Radius = 98.f;
+			const TOptional<FVector2D> Center = FindOpenRimZone(Pool.Radius, i);
+			if (!Center.IsSet())
+			{
+				continue;
+			}
+			Pool.Center = Center.GetValue();
+		}
 		Pool.Dps = 3.f + i * 0.8f;
 		PoisonPools.Add(Pool);
 		const FLinearColor Fill = PoisonMarks ? FLinearColor(0.047f, 0.071f, 0.032f) : FLinearColor(0.02f, 0.18f, 0.055f);
-		if (!bCourtyard || !PoisonMarks)
+		if (PoisonOverlay)
+		{
+			AddOverlay(*PoisonOverlay, Pool.Center, Pool.Radius, -1.5f);
+		}
+		else if (!bCourtyard || !PoisonMarks)
 		{
 			HazardMeshes.Add(AddDisc(Pool.Center, Pool.Radius, Fill, -2.f));
 		}
@@ -870,13 +1337,30 @@ void AWS2Arena::AddArenaMods()
 	for (int32 i = 0; i < Def.SpeedField; ++i)
 	{
 		FSpeedField Field;
-		Field.Radius = Rng.Range(110.f, 170.f);
-		Field.Center = FVector2D(Rng.Range(Field.Radius + 120.f, W - Field.Radius - 120.f),
-			Rng.Range(Field.Radius + 120.f, H - Field.Radius - 120.f));
+		if (bLegacyArenaLayout)
+		{
+			Field.Radius = Rng.Range(110.f, 170.f);
+			Field.Center = FVector2D(Rng.Range(Field.Radius + 120.f, W - Field.Radius - 120.f),
+				Rng.Range(Field.Radius + 120.f, H - Field.Radius - 120.f));
+		}
+		else
+		{
+			Field.Radius = 87.f;
+			const TOptional<FVector2D> Center = FindOpenRimZone(Field.Radius, i + 2);
+			if (!Center.IsSet())
+			{
+				continue;
+			}
+			Field.Center = Center.GetValue();
+		}
 		Field.Multiplier = 1.25f + 0.08f * i;
 		SpeedFields.Add(Field);
 		const FLinearColor Fill = SpeedMarks ? FLinearColor(0.031f, 0.057f, 0.070f) : FLinearColor(0.015f, 0.075f, 0.16f);
-		if (!bCourtyard || !SpeedMarks)
+		if (SpeedOverlay)
+		{
+			AddOverlay(*SpeedOverlay, Field.Center, Field.Radius, -2.f);
+		}
+		else if (!bCourtyard || !SpeedMarks)
 		{
 			HazardMeshes.Add(AddDisc(Field.Center, Field.Radius, Fill, -1.f));
 		}
@@ -957,6 +1441,18 @@ void AWS2Arena::AddArenaMods()
 		}
 	}
 
+	static const bool bTraceZones = FParse::Param(FCommandLine::Get(), TEXT("ws2zonetrace"));
+	if (bTraceZones)
+	{
+		const int32 ZoneLayerCount = (PoisonOverlay ? PoisonOverlay->GetInstanceCount() : 0)
+			+ (SpeedOverlay ? SpeedOverlay->GetInstanceCount() : 0);
+		const int32 Zones = PoisonPools.Num() + SpeedFields.Num();
+		const TCHAR* Style = ZoneLayerCount == 0 ? TEXT("legacy") : (ZoneLayerCount == Zones ? TEXT("overlay") : TEXT("mixed"));
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("ARENA ZONES arena=%s style=%s poison=%d speed=%d digest=%08x layers=%d"),
+			*Def.Id, Style, PoisonPools.Num(), SpeedFields.Num(), GetLayoutDigest(), ZoneLayerCount));
+	}
+
 	if (bWarmerDamm)
 	{
 		const FString Line = FString::Printf(
@@ -969,7 +1465,7 @@ void AWS2Arena::AddArenaMods()
 	}
 }
 
-void AWS2Arena::AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover, float Height, const FString& Piece)
+void AWS2Arena::AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover, float Height, const FString& Piece, float Yaw)
 {
 	FBlock Block;
 	Block.Min = Min;
@@ -977,10 +1473,11 @@ void AWS2Arena::AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover
 	Block.bCover = bCover;
 	Blocks.Add(Block);
 
-	const FVector2D Size = Max - Min;
+	const FVector2D Footprint = Max - Min;
+	const FVector2D Size = FMath::Abs(Yaw) == 90.f ? FVector2D(Footprint.Y, Footprint.X) : Footprint;
 	const FVector2D Center = (Min + Max) * 0.5f;
 	UStaticMeshComponent* Comp = Piece.IsEmpty() ? nullptr
-		: AddKit(Piece, Center, Size, 1.f, 0.f, PieceTint(Piece), Height);
+		: AddKit(Piece, Center, Size, 1.f, Yaw, PieceTint(Piece), Height);
 	Blocks.Last().Visual = Comp;
 	if (Comp && Piece.StartsWith(TEXT("Roof")) && UseInnenstadtDressing(Def.Id))
 	{
@@ -1058,7 +1555,9 @@ UStaticMeshComponent* AWS2Arena::AddKit(const FString& Piece, const FVector2D& C
 	}
 
 	Comp->SetRelativeScale3D(Scale);
-	Comp->SetRelativeLocation(FVector(Center.X - Def.W * 0.5f, Center.Y - Def.H * 0.5f, 0.f));
+	const double GroundZ = bLegacyArenaLayout ? 0.0
+		: (Mesh->GetBounds().BoxExtent.Z - Mesh->GetBounds().Origin.Z) * Scale.Z;
+	Comp->SetRelativeLocation(FVector(Center.X - Def.W * 0.5f, Center.Y - Def.H * 0.5f, GroundZ));
 	Comp->SetRelativeRotation(FRotator(0.f, Yaw, 0.f));
 
 	const bool bDuskPark = UseWarmerDammDusk(Def.Id);
@@ -1067,7 +1566,7 @@ UStaticMeshComponent* AWS2Arena::AddKit(const FString& Piece, const FVector2D& C
 	const bool bAuthoredMaterial = (KitName == TEXT("Warmerdamm")
 		&& (Piece == TEXT("Wayfinder") || (bDuskPark && bPaintedParkPiece)))
 		|| (UseInnenstadtDressing(Def.Id) && Piece.StartsWith(TEXT("Roof"))) || MeshPiece != Piece;
-	const bool bUseArenaTint = !bAuthoredMaterial;
+	const bool bUseArenaTint = !bAuthoredMaterial && !ApplyOpenRimMaterials(*Comp, Piece);
 	if (UMaterialInterface* BaseMat = bUseArenaTint ? LoadColorMaterial() : nullptr)
 	{
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(BaseMat, Comp);

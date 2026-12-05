@@ -1,7 +1,8 @@
-"""Import or verify the 14 authored WiesbadenSurvivors2 starter weapon assets.
+"""Import or verify the authored WiesbadenSurvivors2 starter weapon assets.
 
 Run in UnrealEditor-Cmd with -run=pythonscript and this file as -script.
 WS2_WEAPON_ART_VERIFY=1 checks saved packages without writing asset files.
+WS2_WEAPON_ART_IMPORT=dart adds only the new dart pair using the existing weapon paint.
 WS2_WEAPON_ART_REPORT optionally names a fresh absolute JSON path outside the project.
 """
 
@@ -26,7 +27,9 @@ from ue_import import fbx_options
 WEAPON_IDS = (
     "pistol", "smg", "shotgun", "chaingun", "sniper", "railgun", "loeschwasser",
     "nunchaku", "tesla", "musiknoten", "wrench", "sonic", "ratschlaege", "hammer",
+    "dart",
 )
+RETAINED_WEAPON_IDS = {"nunchaku"}
 WEAPONS_FOLDER = "/Game/Art/Weapons"
 STARTER_FOLDER = f"{WEAPONS_FOLDER}/Starter"
 MATERIAL_NAME = "M_WS2WeaponPaint"
@@ -43,8 +46,9 @@ def asset_file(package_path):
 def read_sources():
     roster = json.loads((PROJECT / "Content/Data/characters.json").read_text(encoding="utf-8-sig"))
     starters = {hero["startWeapon"] for hero in roster}
+    covered = starters | RETAINED_WEAPON_IDS
     expected = set(WEAPON_IDS)
-    require(starters == expected, f"Starter roster differs: missing={expected - starters}, new={starters - expected}")
+    require(covered == expected, f"Starter roster differs: missing={expected - covered}, new={covered - expected}")
 
     sources = {}
     for weapon in WEAPON_IDS:
@@ -163,7 +167,7 @@ def verify_render_colors(mesh, package):
     return len(swatches)
 
 
-def verify_mesh(mesh, material, package):
+def verify_mesh(mesh, material, package, weapon):
     require(isinstance(mesh, unreal.StaticMesh), f"Missing starter static mesh: {package}")
     require(mesh.get_num_lods() == 1, f"{package} must contain one authored LOD")
     triangles = mesh.get_num_triangles(0)
@@ -175,7 +179,11 @@ def verify_mesh(mesh, material, package):
     box = mesh.get_bounding_box()
     minimum = [box.min.x, box.min.y, box.min.z]
     maximum = [box.max.x, box.max.y, box.max.z]
-    require(-33 <= minimum[0] <= -5 and 22 <= maximum[0] <= 67 and maximum[0] > abs(minimum[0]),
+    if weapon == "dart":
+        valid_length = -17 <= minimum[0] <= -14 and 12 <= maximum[0] <= 15
+    else:
+        valid_length = -33 <= minimum[0] <= -5 and 22 <= maximum[0] <= 67 and maximum[0] > abs(minimum[0])
+    require(valid_length,
             f"{package} has an invalid grip origin or forward axis: {minimum} to {maximum} cm")
     for axis in (1, 2):
         require(-25 <= minimum[axis] < 0 < maximum[axis] <= 25,
@@ -205,24 +213,30 @@ def main():
         report_path.parent.mkdir(parents=True, exist_ok=True)
 
     verify_only = os.environ.get("WS2_WEAPON_ART_VERIFY") == "1"
-    mode = "verify" if verify_only else "import"
+    import_only = os.environ.get("WS2_WEAPON_ART_IMPORT")
+    require(import_only in (None, "dart") and not (verify_only and import_only),
+            "WS2_WEAPON_ART_IMPORT only supports dart in import mode")
+    use_saved_material = verify_only or import_only is not None
+    mode = "verify" if verify_only else "import-dart" if import_only else "import"
     report = {"result": "FAIL", "mode": mode, "assets": {}, "saved": []}
     assets = unreal.EditorAssetLibrary
     try:
         sources = read_sources()
+        if import_only:
+            sources = {import_only: sources[import_only]}
         packages = [MATERIAL_PATH]
         for _, _, mesh_path, sprite_path in sources.values():
             packages.extend((mesh_path, sprite_path))
         for package in packages:
-            if verify_only:
+            if verify_only or (use_saved_material and package == MATERIAL_PATH):
                 require(asset_file(package).is_file(), f"Missing saved starter package: {package}")
             else:
                 require(not asset_file(package).exists() and not assets.does_asset_exist(package),
                         f"Starter package already exists. Verify with WS2_WEAPON_ART_VERIFY=1: {package}")
 
-        material = assets.load_asset(MATERIAL_PATH) if verify_only else build_material()
+        material = assets.load_asset(MATERIAL_PATH) if use_saved_material else build_material()
         report["material"] = verify_material(material)
-        loaded = [(MATERIAL_PATH, material)]
+        loaded = [] if use_saved_material else [(MATERIAL_PATH, material)]
         settings = sprite_settings()
         for weapon, (fbx, png, mesh_path, sprite_path) in sources.items():
             if verify_only:
@@ -240,7 +254,7 @@ def main():
             report["assets"][weapon] = {
                 "fbxSha256": digest(fbx),
                 "spriteSha256": digest(png),
-                "mesh": verify_mesh(mesh, material, mesh_path),
+                "mesh": verify_mesh(mesh, material, mesh_path, weapon),
                 "sprite": verify_sprite(sprite, settings, sprite_path),
             }
             loaded.extend(((mesh_path, mesh), (sprite_path, sprite)))

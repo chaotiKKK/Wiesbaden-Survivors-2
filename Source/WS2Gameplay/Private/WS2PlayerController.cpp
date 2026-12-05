@@ -26,6 +26,7 @@
 #include "HAL/IConsoleManager.h"
 #include "IPAddress.h"
 #include "Kismet/GameplayStatics.h"
+#include "Math/Box2D.h"
 #include "Misc/Parse.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
@@ -48,6 +49,7 @@
 #include "WS2ArenaCamera.h"
 #include "WS2CameraInputProof.h"
 #include "WS2Crowd.h"
+#include "WS2Dart.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2Hud.h"
@@ -57,6 +59,10 @@
 #include "WS2SaveGame.h"
 #include "WS2TitleMenu.h"
 #include "WS2WaveDirector.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Net, Log, All);
 
@@ -85,6 +91,41 @@ namespace
 			ServerTime >= Warning.StartTime && ServerTime < Warning.ImpactTime;
 	}
 
+	bool IsWaveSpawnWarningActive(const FWS2WaveSpawnWarning& Warning, double ServerTime)
+	{
+		return Warning.Serial != 0 && ServerTime >= Warning.StartsAt && ServerTime < Warning.ArrivesAt;
+	}
+
+	FLinearColor WaveSpawnWarningTint(const FWS2WaveSpawnWarning& Warning, double ServerTime)
+	{
+		const double Age = ServerTime - Warning.StartsAt;
+		const double Pulse = 0.5 - 0.5 * FMath::Cos(Age * (5.0 * PI));
+		return FLinearColor(0.73f, 0.53f, 1.0f, static_cast<float>(0.62 + 0.31 * Pulse));
+	}
+
+	void BuildWaveSpawnWorldPaths(const FWS2WaveSpawnWarning& Warning, double ServerTime,
+		TFunctionRef<void(TConstArrayView<FVector>, bool)> AddPath)
+	{
+		const double Phase = (ServerTime - Warning.StartsAt) / (Warning.ArrivesAt - Warning.StartsAt);
+		const double Radius = Warning.Radius * FMath::Lerp(1.25, 1.0, Phase);
+		for (int32 Quadrant = 0; Quadrant < 4; ++Quadrant)
+		{
+			FVector Arc[5];
+			const double Middle = (Quadrant + 0.5) * PI / 2.0;
+			for (int32 Step = 0; Step < UE_ARRAY_COUNT(Arc); ++Step)
+			{
+				const double Angle = Middle + (Step - 2) * 0.20;
+				Arc[Step] = Warning.Origin + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0) * Radius;
+			}
+			AddPath(MakeArrayView(Arc), false);
+		}
+		const double Tick = Radius * (0.25 + 0.12 * Phase);
+		const FVector Diamond[] = {Warning.Origin + FVector(Tick, 0.0, 0.0),
+			Warning.Origin + FVector(0.0, Tick, 0.0), Warning.Origin + FVector(-Tick, 0.0, 0.0),
+			Warning.Origin + FVector(0.0, -Tick, 0.0), Warning.Origin + FVector(Tick, 0.0, 0.0)};
+		AddPath(MakeArrayView(Diamond), true);
+	}
+
 	bool HasOnScreenPoint(const FWS2AbilityScreenPath& Path)
 	{
 		return Path.Points.ContainsByPredicate([](const FVector2f& Point) {
@@ -92,13 +133,117 @@ namespace
 		});
 	}
 
+	namespace BossWarningScreen
+	{
+		constexpr int32 ChevronPointCount = 3;
+
+		bool SupportsIngress(EWS2BossWarningStyle Style)
+		{
+			return Style == EWS2BossWarningStyle::Ring || Style == EWS2BossWarningStyle::Scatter;
+		}
+
+		bool ContainsPoint(const FBox2D& View, const FVector2D& Point)
+		{
+			return FMath::IsWithinInclusive(Point.X, View.Min.X, View.Max.X) &&
+				FMath::IsWithinInclusive(Point.Y, View.Min.Y, View.Max.Y);
+		}
+
+		bool ClipSegment(const FVector2D& From, const FVector2D& To, const FBox2D& View,
+			FVector2D& Entry, FVector2D& Exit)
+		{
+			const FVector2D Delta = To - From;
+			if (From.ContainsNaN() || To.ContainsNaN() || Delta.IsNearlyZero())
+			{
+				return false;
+			}
+
+			double StartFraction = 0.0;
+			double EndFraction = 1.0;
+			for (int32 Axis = 0; Axis < 2; ++Axis)
+			{
+				if (FMath::IsNearlyZero(Delta[Axis]))
+				{
+					if (!FMath::IsWithinInclusive(From[Axis], View.Min[Axis], View.Max[Axis]))
+					{
+						return false;
+					}
+					continue;
+				}
+
+				double Near = (View.Min[Axis] - From[Axis]) / Delta[Axis];
+				double Far = (View.Max[Axis] - From[Axis]) / Delta[Axis];
+				if (Near > Far)
+				{
+					Swap(Near, Far);
+				}
+				StartFraction = FMath::Max(StartFraction, Near);
+				EndFraction = FMath::Min(EndFraction, Far);
+				if (EndFraction <= StartFraction)
+				{
+					return false;
+				}
+			}
+
+			Entry = From + Delta * StartFraction;
+			Exit = From + Delta * EndFraction;
+			return true;
+		}
+
+		bool SegmentOverlaps(const FVector2D& From, const FVector2D& To, const FBox2D& View)
+		{
+			FVector2D Entry, Exit;
+			return ClipSegment(From, To, View, Entry, Exit);
+		}
+
+		struct FIngressChevron
+		{
+			FVector2D Left;
+			FVector2D Tip;
+			FVector2D Right;
+			double DistanceSquared = 0.0;
+		};
+
+		bool PlaceIngressChevron(const FVector2D& From, const FVector2D& To, const FBox2D& View,
+			const FVector2D& Player, double Unit, FIngressChevron& Arrow)
+		{
+			// Leave room for both wings at corners and for the HUD stroke around the shape.
+			const FVector2D Inset(24.0 * Unit, 24.0 * Unit);
+			const FBox2D SafeView(View.Min + Inset, View.Max - Inset);
+			if (ContainsPoint(View, From) || SafeView.Min.X >= SafeView.Max.X || SafeView.Min.Y >= SafeView.Max.Y)
+			{
+				return false;
+			}
+
+			FVector2D Entry, Exit;
+			if (!ClipSegment(From, To, SafeView, Entry, Exit))
+			{
+				return false;
+			}
+			const FVector2D Inward = Exit - Entry;
+			const double Length = Inward.Size();
+			if (Length < 9.0 * Unit)
+			{
+				return false;
+			}
+
+			const FVector2D Forward = Inward / Length;
+			const FVector2D Wing = FVector2D(-Forward.Y, Forward.X) * (7.0 * Unit);
+			Arrow.Left = Entry + Wing;
+			Arrow.Right = Entry - Wing;
+			Arrow.Tip = Entry + Forward * FMath::Min(Length, 16.0 * Unit);
+			const FVector2D Nearest = FMath::ClosestPointOnSegment2D(Player, Entry, Exit);
+			Arrow.DistanceSquared = (Player - Nearest).SizeSquared();
+			return true;
+		}
+	}
+
 	void BuildBossWarningWorldPaths(const FWS2BossWarning& Warning,
-		TFunctionRef<void(TConstArrayView<FVector>, bool)> AddPath)
+		TFunctionRef<void(TConstArrayView<FVector>, bool, const FVector*)> AddPath)
 	{
 		const auto Ray = [&](const FVector& From, const FVector& End)
 		{
 			const FVector Points[] = { From, End };
-			AddPath(MakeArrayView(Points), false);
+			AddPath(MakeArrayView(Points), false, nullptr);
 		};
 
 		if (Warning.Style == EWS2BossWarningStyle::Charge)
@@ -124,7 +269,7 @@ namespace
 					const double Angle = PI * Step / CapSegments;
 					Cap.Add(Center + Side * FMath::Cos(Angle) + Outward * FMath::Sin(Angle));
 				}
-				AddPath(Cap, false);
+				AddPath(Cap, false, nullptr);
 			}
 			const double ArrowLength = FMath::Min(Delta.Size2D() * 0.12, Warning.HalfWidth * 0.65);
 			for (const double Fraction : { 0.46, 0.78 })
@@ -132,7 +277,7 @@ namespace
 				const FVector Tip = Warning.Origin + Delta * Fraction;
 				const FVector Base = Tip - Forward * ArrowLength;
 				const FVector Chevron[] = { Base + Side * 0.52, Tip, Base - Side * 0.52 };
-				AddPath(MakeArrayView(Chevron), true);
+				AddPath(MakeArrayView(Chevron), true, nullptr);
 			}
 			return;
 		}
@@ -160,6 +305,7 @@ namespace
 		// look like a gap. Only a fan's interior highlights are abbreviated.
 		const int32 Marks = bFan ? FMath::Min(Warning.Ends.Num(), 7) : Warning.Ends.Num();
 		const bool bScatter = Warning.Style == EWS2BossWarningStyle::Scatter;
+		const bool bHasIngress = BossWarningScreen::SupportsIngress(Warning.Style);
 		for (int32 Index = 0; Index < Marks; ++Index)
 		{
 			const int32 RayIndex = Index * Warning.Ends.Num() / Marks;
@@ -174,7 +320,7 @@ namespace
 			const double MarkEnd = FMath::Min(Length, Start + FMath::Clamp(Length * 0.15, 24.0, 64.0));
 			const FVector Points[] = { Warning.Origin + Delta * (Start / Length),
 				Warning.Origin + Delta * (MarkEnd / Length) };
-			AddPath(MakeArrayView(Points), true);
+			AddPath(MakeArrayView(Points), true, bHasIngress ? &Warning.Ends[RayIndex] : nullptr);
 		}
 	}
 
@@ -1096,8 +1242,16 @@ void AWS2PlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 	EnsurePackageTrace();
-	TraceNet(FString::Printf(TEXT("TRACE HEADER package=%s exe=%s"),
-		*FPaths::ProjectDir(), FPlatformProcess::ExecutablePath()));
+	if (GPackageTrace.IsValid())
+	{
+#if PLATFORM_WINDOWS
+		const TCHAR* Executable = FPlatformProcess::ExecutablePath();
+#else
+		// Android reports the executable name and has no ExecutablePath implementation.
+		const TCHAR* Executable = FPlatformProcess::ExecutableName(false);
+#endif
+		TraceNet(FString::Printf(TEXT("TRACE HEADER package=%s exe=%s"), *FPaths::ProjectDir(), Executable));
+	}
 	TraceNet(TEXT("NETVERIFY TRACE START"));
 
 	SetInputMode(FInputModeGameOnly());
@@ -1424,6 +1578,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	{
 		UpdateBossWarningProof(NetState);
 	}
+	CaptureDartAbility(NetState);
 }
 
 void AWS2PlayerController::UpdateNetAbilityProof(const AWS2GameState* NetState)
@@ -1527,6 +1682,8 @@ void AWS2PlayerController::RefreshHudState()
 	HudState->bCanRestartRun = IsLocalController() && GameMode && HasRunOutcome() && !bLeavingFinishedRun;
 	HudState->Ability = {};
 	HudState->PresentedWeaponId = NAME_None;
+	HudState->DartRounds = INDEX_NONE;
+	HudState->DartReloadLeft = 0.f;
 	HudState->bEvadeAvailable = false;
 	HudState->EvadeCooldownLeft = 0.f;
 	HudState->EvadeCooldownLength = 0.f;
@@ -1534,6 +1691,8 @@ void AWS2PlayerController::RefreshHudState()
 	{
 		HudState->Ability = LocalPawn->GetHeroAbilityHud();
 		HudState->PresentedWeaponId = FName(*LocalPawn->GetPresentedWeaponId());
+		HudState->DartRounds = LocalPawn->GetDartRoundsRemaining();
+		HudState->DartReloadLeft = LocalPawn->GetDartReloadSecondsLeft();
 		HudState->bEvadeAvailable = NetState && NetState->bRunStarted && NetState->bWaveActive &&
 			!NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress && !LocalPawn->bDown;
 		HudState->EvadeCooldownLeft = LocalPawn->GetEvadeCooldownLeft();
@@ -1552,9 +1711,13 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		return;
 	}
 
+	bool bMobileHud = UseMobileTouchLayout();
+#if !UE_BUILD_SHIPPING
+	bMobileHud = bMobileHud || FParse::Param(FCommandLine::Get(), TEXT("ws2mobilehudproof"));
+#endif
 	HudWidget = SNew(SWS2Hud)
-		.Visibility(UseMobileTouchLayout() ? EVisibility::SelfHitTestInvisible : EVisibility::Visible)
-		.MobileLayout(UseMobileTouchLayout())
+		.Visibility(bMobileHud ? EVisibility::SelfHitTestInvisible : EVisibility::Visible)
+		.MobileLayout(bMobileHud)
 		.State(HudState)
 		.LocalPlayerMarker_UObject(this, &AWS2PlayerController::GetLocalPlayerMarkerPosition)
 		.MaterialPickup_UObject(this, &AWS2PlayerController::GetMaterialPickupText)
@@ -2023,7 +2186,7 @@ bool AWS2PlayerController::AppendLocalDamageCuePaths(const AWS2GameState& NetSta
 	return bDirectional && VisiblePaths > 0;
 }
 
-void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths) const
+void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths, EWS2AbilityPathLayer PathLayer) const
 {
 	UWorld* World = GetWorld();
 	const AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
@@ -2033,10 +2196,15 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 		return;
 	}
 
-	AppendLocalDamageCuePaths(*NetState, Paths);
+	const bool bDrawWorld = PathLayer != EWS2AbilityPathLayer::ScreenEdge;
+	const bool bDrawIngress = PathLayer != EWS2AbilityPathLayer::World;
+	if (bDrawWorld)
+	{
+		AppendLocalDamageCuePaths(*NetState, Paths);
+	}
 	const double ServerTime = NetState->GetServerWorldTimeSeconds();
 	TArray<const FWS2AbilityCue*, TInlineAllocator<4>> ActiveCues;
-	if (NetState->bWaveActive && !NetState->bShopOpen)
+	if (bDrawWorld && NetState->bWaveActive && !NetState->bShopOpen)
 	{
 		for (TActorIterator<AWS2PlayerPawn> It(World); It; ++It)
 		{
@@ -2052,10 +2220,14 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 		}
 	}
-	const bool bHasBossWarning = NetState->BossWarnings.ContainsByPredicate([ServerTime](const FWS2BossWarning& Warning) {
-		return IsBossWarningActive(Warning, ServerTime);
+	const bool bHasBossWarning = NetState->BossWarnings.ContainsByPredicate([ServerTime, bDrawWorld](const FWS2BossWarning& Warning) {
+		return (bDrawWorld || BossWarningScreen::SupportsIngress(Warning.Style)) && IsBossWarningActive(Warning, ServerTime);
 	});
-	if (ActiveCues.IsEmpty() && !bHasBossWarning)
+	const bool bHasSpawnWarning = NetState->bWaveActive && !NetState->bShopOpen &&
+		NetState->SpawnWarnings.ContainsByPredicate([ServerTime](const FWS2WaveSpawnWarning& Warning) {
+			return IsWaveSpawnWarningActive(Warning, ServerTime);
+		});
+	if (ActiveCues.IsEmpty() && !bHasBossWarning && !bHasSpawnWarning)
 	{
 		return;
 	}
@@ -2075,11 +2247,27 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 	}
 	const FIntRect ViewRect = Projection.GetConstrainedViewRect();
 	const FMatrix ViewProjection = Projection.ComputeViewProjectionMatrix();
+	const FVector2D PixelSize(Size.X, Size.Y);
+	const FBox2D PixelView(FVector2D(ViewRect.Min.X, ViewRect.Min.Y), FVector2D(ViewRect.Max.X, ViewRect.Max.Y));
+	const FBox2D NormalizedView(PixelView.Min / PixelSize, PixelView.Max / PixelSize);
+	const auto Normalize = [&PixelSize](const FVector2D& Screen)
+	{
+		return FVector2f(Screen / PixelSize);
+	};
+	const double Unit = FMath::Clamp(Size.Y / 900.0, 0.85, 1.5);
 	const FWS2AbilityCue* LocalCue = &LocalPawn->GetHeroAbilityCue();
 	const FWS2AbilityCue* LocalEvade = &LocalPawn->GetEvadeCue();
 	const auto AddProjectedPath = [&](TConstArrayView<FVector> WorldPoints, const FLinearColor& Tint,
-		bool bAccent, bool bLocal, int32 BossSerial)
+		bool bAccent, bool bLocal, int32 BossSerial, bool bRequireVisible = false) -> bool
 	{
+		if (!bDrawWorld)
+		{
+			FVector2D From, To;
+			return WorldPoints.Num() == 2
+				&& FSceneView::ProjectWorldToScreen(WorldPoints[0], ViewRect, ViewProjection, From)
+				&& FSceneView::ProjectWorldToScreen(WorldPoints[1], ViewRect, ViewProjection, To)
+				&& BossWarningScreen::SegmentOverlaps(From, To, PixelView);
+		}
 		FWS2AbilityScreenPath Path;
 		Path.Points.Reserve(WorldPoints.Num());
 		Path.Tint = Tint;
@@ -2091,12 +2279,98 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			FVector2D Screen;
 			if (!FSceneView::ProjectWorldToScreen(Point, ViewRect, ViewProjection, Screen))
 			{
-				return;
+				return false;
 			}
-			Path.Points.Emplace(static_cast<float>(Screen.X / Size.X), static_cast<float>(Screen.Y / Size.Y));
+			Path.Points.Add(Normalize(Screen));
+		}
+		if (BossSerial > 0 || bRequireVisible)
+		{
+			bool bVisible = false;
+			for (int32 Index = 1; Index < Path.Points.Num() && !bVisible; ++Index)
+			{
+				bVisible = BossWarningScreen::SegmentOverlaps(FVector2D(Path.Points[Index - 1]),
+					FVector2D(Path.Points[Index]), NormalizedView);
+			}
+			if (!bVisible)
+			{
+				return false;
+			}
 		}
 		Paths.Add(MoveTemp(Path));
+		return true;
 	};
+
+	if (bHasSpawnWarning)
+	{
+		static const bool bTraceWaveSpawns = [] {
+			int32 Trace = 0;
+			return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencetrace="), Trace) && Trace > 0;
+		}();
+		const auto TraceSpawnView = [&](const FWS2WaveSpawnWarning& Warning, bool bEdge, int32 PathCount)
+		{
+			const uint64 DrawKey = (static_cast<uint64>(Warning.Serial) << 1) | (bEdge ? 1ull : 0ull);
+			if (bTraceWaveSpawns && !SeenSpawnWarningViews.Contains(DrawKey))
+			{
+				SeenSpawnWarningViews.Add(DrawKey);
+				const TCHAR* Role = GetNetMode() == NM_Client ? TEXT("CLIENT")
+					: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("WAVE SPAWN VIEW role=%s wave=%d serial=%u paths=%d starts=%.3f arrival=%.3f mode=%s"),
+					Role, NetState->Wave, Warning.Serial, PathCount, Warning.StartsAt, Warning.ArrivesAt,
+					bEdge ? TEXT("edge") : TEXT("world")));
+			}
+		};
+
+		bool bAnyCenterVisible = false;
+		const FWS2WaveSpawnWarning* EdgeWarning = nullptr;
+		FVector2D EdgeOrigin;
+		const FVector2D ViewCenter = PixelView.GetCenter();
+		double EdgeDistanceSq = TNumericLimits<double>::Max();
+		for (const FWS2WaveSpawnWarning& Warning : NetState->SpawnWarnings)
+		{
+			if (!IsWaveSpawnWarningActive(Warning, ServerTime))
+			{
+				continue;
+			}
+			const FLinearColor Tint = WaveSpawnWarningTint(Warning, ServerTime);
+			if (bDrawWorld)
+			{
+				const int32 FirstPath = Paths.Num();
+				BuildWaveSpawnWorldPaths(Warning, ServerTime, [&](TConstArrayView<FVector> Points, bool bAccent) {
+					AddProjectedPath(Points, Tint, bAccent, false, 0, true);
+				});
+				if (Paths.Num() > FirstPath)
+				{
+					TraceSpawnView(Warning, false, Paths.Num() - FirstPath);
+				}
+			}
+			FVector2D Screen;
+			if (!bDrawIngress || !FSceneView::ProjectWorldToScreen(Warning.Origin, ViewRect, ViewProjection, Screen))
+			{
+				continue;
+			}
+			bAnyCenterVisible |= BossWarningScreen::ContainsPoint(PixelView, Screen);
+			const double DistanceSq = (Screen - ViewCenter).SizeSquared();
+			if (DistanceSq < EdgeDistanceSq)
+			{
+				EdgeWarning = &Warning;
+				EdgeOrigin = Screen;
+				EdgeDistanceSq = DistanceSq;
+			}
+		}
+
+		// A beat outside the camera gets one directional tell. Individual glyphs mark the exact spawn points in view.
+		BossWarningScreen::FIngressChevron Arrow;
+		if (!bAnyCenterVisible && EdgeWarning &&
+			BossWarningScreen::PlaceIngressChevron(EdgeOrigin, ViewCenter, PixelView, ViewCenter, Unit, Arrow))
+		{
+			FWS2AbilityScreenPath Path;
+			Path.Tint = WaveSpawnWarningTint(*EdgeWarning, ServerTime);
+			Path.Points = {Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right)};
+			Paths.Add(MoveTemp(Path));
+			TraceSpawnView(*EdgeWarning, true, 1);
+		}
+	}
 
 	for (const FWS2AbilityCue* ActiveCue : ActiveCues)
 	{
@@ -2130,7 +2404,73 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			AddPath(Points, bAccent);
 		};
 
-		if (Cue.Shape == EWS2AbilityCueShape::Cone)
+		if (Cue.Shape == EWS2AbilityCueShape::DartVolley)
+		{
+			FVector2D Start, Target;
+			if (!FSceneView::ProjectWorldToScreen(Cue.Origin, ViewRect, ViewProjection, Start)
+				|| !FSceneView::ProjectWorldToScreen(Cue.Target, ViewRect, ViewProjection, Target))
+			{
+				continue;
+			}
+
+			const FVector2D TravelDirection = (Target - Start).GetSafeNormal();
+			const FVector2D Ahead = TravelDirection.IsNearlyZero() ? FVector2D(0.0, -1.0) : TravelDirection;
+			const FVector2D Side(-Ahead.Y, Ahead.X);
+			const double Travel = FMath::Clamp(Phase, 0.0, 1.0);
+			const double Spread = FMath::Sin(Travel * UE_DOUBLE_PI * 0.5) * 55.0 * Unit;
+			const FLinearColor Fletching(0.96f, 0.12f, 0.20f, 1.f);
+			const FLinearColor Shaft(1.f, 0.75f, 0.36f, 1.f);
+			const auto DartStroke = [&](TConstArrayView<FVector2D> Pixels, const FLinearColor& Color, bool bAccent)
+			{
+				FWS2AbilityScreenPath& Stroke = Paths.AddDefaulted_GetRef();
+				Stroke.Tint = Color;
+				Stroke.bAccent = bAccent;
+				for (const FVector2D& Pixel : Pixels)
+				{
+					Stroke.Points.Add(Normalize(Pixel));
+				}
+			};
+			for (int32 Index = 0; Index < WS2Dart::MagazineSize; ++Index)
+			{
+				const double Lane = 2.0 * Index / (WS2Dart::MagazineSize - 1) - 1.0;
+				const FVector2D Tip = FMath::Lerp(Start, Target, Travel) + Side * Lane * Spread;
+				const FVector2D Tail = Tip - Ahead * (17.0 * Unit);
+				const FVector2D ShaftPoints[] = { Tail, Tip };
+				const FVector2D FlightPoints[] = { Tail + Side * (3.4 * Unit),
+					Tail + Ahead * (5.0 * Unit), Tail - Side * (3.4 * Unit) };
+				DartStroke(MakeArrayView(ShaftPoints), Shaft, false);
+				DartStroke(MakeArrayView(FlightPoints), Fletching, false);
+			}
+		}
+		else if (Cue.Shape == EWS2AbilityCueShape::Bullseye)
+		{
+			const int32 OuterRingIndex = Paths.Num();
+			AddArc(Cue.Radius, 0.0, UE_TWO_PI, false, false);
+			FBox2D RingBounds(ForceInit);
+			if (Paths.IsValidIndex(OuterRingIndex))
+			{
+				for (const FVector2f& Point : Paths[OuterRingIndex].Points)
+				{
+					RingBounds += FVector2D(Point);
+				}
+			}
+			AddArc(Cue.Radius * 0.67, 0.0, UE_TWO_PI, false, true);
+			AddArc(Cue.Radius * 0.27, 0.0, UE_TWO_PI, false, false);
+			FVector2D Anchor;
+			if (FSceneView::ProjectWorldToScreen(Cue.Origin, ViewRect, ViewProjection, Anchor)
+				&& BossWarningScreen::ContainsPoint(PixelView, Anchor))
+			{
+				const double MarginX = FMath::Min(61.0 * Unit, PixelView.GetSize().X * 0.5);
+				Anchor.X = FMath::Clamp(Anchor.X, PixelView.Min.X + MarginX, PixelView.Max.X - MarginX);
+				Anchor.Y = FMath::Max(PixelView.Min.Y + 29.0 * Unit, Anchor.Y - (22.0 + 14.0 * Phase) * Unit);
+				FWS2AbilityScreenPath& Word = Paths.AddDefaulted_GetRef();
+				Word.Label = TEXT("BULLSEYE");
+				Word.Tint = FLinearColor(1.f, 0.90f, 0.66f, Tint.A);
+				Word.LabelSubjectBounds = RingBounds;
+				Word.Points.Add(Normalize(Anchor));
+			}
+		}
+		else if (Cue.Shape == EWS2AbilityCueShape::Cone)
 		{
 			const FVector Delta = Cue.Target - Cue.Origin;
 			const double Center = FMath::Atan2(Delta.Y, Delta.X);
@@ -2158,6 +2498,12 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 		}
 	}
 
+	FVector2D PlayerScreen;
+	if (bHasBossWarning && bDrawIngress
+		&& !FSceneView::ProjectWorldToScreen(LocalPawn->GetActorLocation(), ViewRect, ViewProjection, PlayerScreen))
+	{
+		PlayerScreen = PixelView.GetCenter();
+	}
 	for (const FWS2BossWarning& Warning : NetState->BossWarnings)
 	{
 		if (!IsBossWarningActive(Warning, ServerTime))
@@ -2168,9 +2514,137 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 		const FLinearColor Amber(1.f, 0.42f, 0.075f, 0.82f);
 		const FLinearColor Red(1.f, 0.095f, 0.055f, 1.f);
 		const FLinearColor Tint = FMath::Lerp(Amber, Red, Phase);
-		BuildBossWarningWorldPaths(Warning, [&](TConstArrayView<FVector> WorldPoints, bool bAccent) {
-			AddProjectedPath(WorldPoints, Tint, bAccent, false, Warning.Serial);
+		using BossWarningScreen::FIngressChevron;
+		TArray<FIngressChevron, TInlineAllocator<16>> Ingress;
+		FVector2D BossScreen;
+		const bool bOffscreen = bDrawIngress && BossWarningScreen::SupportsIngress(Warning.Style) &&
+			FSceneView::ProjectWorldToScreen(Warning.Origin, ViewRect, ViewProjection, BossScreen) &&
+			!BossWarningScreen::ContainsPoint(PixelView, BossScreen);
+		if (!bDrawWorld && !bOffscreen)
+		{
+			continue;
+		}
+		BuildBossWarningWorldPaths(Warning, [&](TConstArrayView<FVector> WorldPoints, bool bAccent, const FVector* RayEnd)
+		{
+			if (AddProjectedPath(WorldPoints, Tint, bAccent, false, Warning.Serial) || !bOffscreen || !RayEnd)
+			{
+				return;
+			}
+			FVector2D EndScreen;
+			FIngressChevron Arrow;
+			if (FSceneView::ProjectWorldToScreen(*RayEnd, ViewRect, ViewProjection, EndScreen) &&
+				BossWarningScreen::PlaceIngressChevron(BossScreen, EndScreen, PixelView, PlayerScreen, Unit, Arrow))
+			{
+				Ingress.Add(Arrow);
+			}
 		});
+
+		// Prefer lanes near the local player. Keep the outlines distinct when nearby rays converge.
+		Ingress.StableSort([](const FIngressChevron& A, const FIngressChevron& B)
+		{
+			return A.DistanceSquared < B.DistanceSquared;
+		});
+		constexpr int32 MaxIngress = 3;
+		TArray<FVector2D, TInlineAllocator<MaxIngress>> DrawnTips;
+		for (const FIngressChevron& Arrow : Ingress)
+		{
+			if (DrawnTips.ContainsByPredicate([&](const FVector2D& Tip)
+				{ return (Tip - Arrow.Tip).SizeSquared() < FMath::Square(16.0 * Unit); }))
+			{
+				continue;
+			}
+
+			FWS2AbilityScreenPath Path;
+			Path.Tint = Tint;
+			Path.bAccent = true;
+			Path.BossSerial = Warning.Serial;
+			Path.Points = { Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right) };
+			Paths.Add(MoveTemp(Path));
+			DrawnTips.Add(Arrow.Tip);
+			if (DrawnTips.Num() == MaxIngress)
+			{
+				break;
+			}
+		}
+	}
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2BossWarningIngressTest, "WS2.Boss.Warning.ViewportIngress",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2BossWarningIngressTest::RunTest(const FString& Parameters)
+{
+	using namespace BossWarningScreen;
+	const FBox2D View(FVector2D(0.0, 0.0), FVector2D(640.0, 480.0));
+	FIngressChevron Arrow;
+	TestTrue(TEXT("A lane crosses the viewport even with both endpoints outside"),
+		SegmentOverlaps(FVector2D(-70.0, 180.0), FVector2D(710.0, 180.0), View));
+	TestFalse(TEXT("A parallel lane outside the viewport is invisible"),
+		SegmentOverlaps(FVector2D(-70.0, -20.0), FVector2D(710.0, -20.0), View));
+	TestFalse(TEXT("A single corner touch has no visible segment"),
+		SegmentOverlaps(FVector2D(-20.0, 20.0), FVector2D(20.0, -20.0), View));
+	TestTrue(TEXT("A crossing from the left has an inward pointing chevron"),
+		PlaceIngressChevron(FVector2D(-70.0, 180.0), FVector2D(710.0, 180.0), View,
+			FVector2D(320.0, 180.0), 1.0, Arrow) &&
+		Arrow.Tip.X > Arrow.Left.X && Arrow.Tip.X > Arrow.Right.X && FMath::IsNearlyZero(Arrow.DistanceSquared));
+	TestTrue(TEXT("A diagonal entry retains the stroke margin at both edges"),
+		PlaceIngressChevron(FVector2D(-40.0, -40.0), FVector2D(250.0, 250.0), View,
+			FVector2D(320.0, 180.0), 1.0, Arrow) &&
+		Arrow.Left.X > 12.0 && Arrow.Left.Y > 12.0 && Arrow.Right.X > 12.0 && Arrow.Right.Y > 12.0);
+	TestFalse(TEXT("A source inside the viewport keeps its ordinary warning"),
+		PlaceIngressChevron(FVector2D(100.0, 180.0), FVector2D(710.0, 180.0), View,
+			FVector2D(320.0, 180.0), 1.0, Arrow));
+	TestFalse(TEXT("A lane that stays in the margin cannot place a readable chevron"),
+		PlaceIngressChevron(FVector2D(-70.0, 12.0), FVector2D(710.0, 12.0), View,
+			FVector2D(320.0, 180.0), 1.0, Arrow));
+
+	return true;
+}
+#endif
+
+void AWS2PlayerController::CaptureDartAbility(const AWS2GameState* NetState)
+{
+	static const FString Stem = []
+	{
+		FString Value;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2dartshots="), Value);
+		return FPaths::IsRelative(Value) ? FString() : Value;
+	}();
+	if (Stem.IsEmpty() || (bDartFlightCaptured && bBullseyeCaptured) || !NetState || !IsLocalController()
+		|| bMenuVisible || NetState->bShopOpen || FScreenshotRequest::IsScreenshotRequested())
+	{
+		return;
+	}
+
+	const double Now = NetState->GetServerWorldTimeSeconds();
+	for (TActorIterator<AWS2PlayerPawn> It(GetWorld()); It; ++It)
+	{
+		const FWS2AbilityCue& Cue = It->GetHeroAbilityCue();
+		if (!IsAbilityCueActive(Cue, Now))
+		{
+			continue;
+		}
+		const double Age = Now - Cue.StartTime;
+		const bool bFlight = Cue.Shape == EWS2AbilityCueShape::DartVolley && !bDartFlightCaptured
+			&& Age >= WS2Dart::VolleyFlightSeconds * 0.45;
+		const bool bImpact = Cue.Shape == EWS2AbilityCueShape::Bullseye && !bBullseyeCaptured && Age >= 0.06;
+		if (!bFlight && !bImpact)
+		{
+			continue;
+		}
+		bDartFlightCaptured |= bFlight;
+		bBullseyeCaptured |= bImpact;
+		const FString Filename = Stem + (bFlight ? TEXT("_flug.png") : TEXT("_bullseye.png"));
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Filename), true);
+		FScreenshotRequest::RequestScreenshot(Filename, true, false);
+		const TCHAR* CaptureRole = GetNetMode() == NM_Client ? TEXT("CLIENT")
+			: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("DART VISUAL SHOT phase=%s role=%s count=%d alive=%d t=%.3f screenshot=%s"),
+			bFlight ? TEXT("flight") : TEXT("bullseye"), CaptureRole, WS2Dart::MagazineSize,
+			NetState->AliveEnemies, Now, *Filename));
+		return;
 	}
 }
 
@@ -2211,7 +2685,7 @@ void AWS2PlayerController::CaptureLocalAbilityCue(const AWS2GameState* NetState)
 	}
 
 	TArray<FWS2AbilityScreenPath> Paths;
-	GatherAbilityCuePaths(Paths);
+	GatherAbilityCuePaths(Paths, EWS2AbilityPathLayer::World);
 	int32 LocalPaths = 0;
 	for (const FWS2AbilityScreenPath& Path : Paths)
 	{
@@ -2247,20 +2721,37 @@ void AWS2PlayerController::UpdateBossWarningProof(const AWS2GameState* NetState)
 	}
 
 	TArray<FWS2AbilityScreenPath> Paths;
-	GatherAbilityCuePaths(Paths);
+	GatherAbilityCuePaths(Paths, EWS2AbilityPathLayer::All);
 	const FWS2BossWarning* ShotWarning = nullptr;
 	int32 ShotPaths = 0;
+	int32 ShotIngress = 0;
+	static const bool bIngressOnly = FParse::Param(FCommandLine::Get(), TEXT("ws2bosswarningingressonly"));
 	const double ServerTime = NetState->GetServerWorldTimeSeconds();
 	const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT")
 		: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+	const auto TraceIngress = [&](const FWS2BossWarning& Warning, int32 Count, const TCHAR* Source)
+	{
+		const FString Marker = FString::Printf(
+			TEXT("BOSS WARNING INGRESS role=%s serial=%d pattern=%s chevrons=%d source=%s"),
+			RoleName, Warning.Serial, *Warning.Pattern.ToString(), Count, Source);
+		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+		TraceNet(Marker);
+	};
 	for (const FWS2BossWarning& Warning : NetState->BossWarnings)
 	{
 		int32 VisiblePaths = 0;
+		int32 IngressPaths = 0;
 		for (const FWS2AbilityScreenPath& Path : Paths)
 		{
-			if (Path.BossSerial == Warning.Serial && HasOnScreenPoint(Path))
+			if (Path.BossSerial == Warning.Serial)
 			{
 				++VisiblePaths;
+				// Ring and scatter trajectories store two-point marks. Only their ingress paths are chevrons.
+				if (BossWarningScreen::SupportsIngress(Warning.Style) && Path.bAccent &&
+					Path.Points.Num() == BossWarningScreen::ChevronPointCount)
+				{
+					++IngressPaths;
+				}
 			}
 		}
 		if (!IsBossWarningActive(Warning, ServerTime) || VisiblePaths == 0)
@@ -2275,12 +2766,17 @@ void AWS2PlayerController::UpdateBossWarningProof(const AWS2GameState* NetState)
 				RoleName, Warning.Serial, *Warning.Pattern.ToString(), VisiblePaths, Warning.ImpactTime - ServerTime);
 			UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
 			TraceNet(Marker);
+			if (IngressPaths > 0)
+			{
+				TraceIngress(Warning, IngressPaths, TEXT("view"));
+			}
 		}
-		if (!ShotWarning && !BossWarningScreenshotName.IsEmpty() &&
+		if (!ShotWarning && !BossWarningScreenshotName.IsEmpty() && (!bIngressOnly || IngressPaths > 0) &&
 			(BossWarningShotPattern.IsNone() || Warning.Pattern == BossWarningShotPattern))
 		{
 			ShotWarning = &Warning;
 			ShotPaths = VisiblePaths;
+			ShotIngress = IngressPaths;
 		}
 	}
 
@@ -2306,6 +2802,10 @@ void AWS2PlayerController::UpdateBossWarningProof(const AWS2GameState* NetState)
 		RoleName, ShotWarning->Serial, *ShotWarning->Pattern.ToString(), ShotPaths, Remaining, *BossWarningScreenshotName);
 	UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
 	TraceNet(Marker);
+	if (ShotIngress > 0 && (bBossWarningTrace || bIngressOnly))
+	{
+		TraceIngress(*ShotWarning, ShotIngress, TEXT("shot"));
+	}
 	static const bool bTraceBossVisual = FParse::Param(FCommandLine::Get(), TEXT("ws2bossvisualtrace"));
 	if (bTraceBossVisual)
 	{

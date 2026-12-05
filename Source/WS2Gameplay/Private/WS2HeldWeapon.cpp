@@ -64,16 +64,41 @@ FVector2D AWS2PlayerPawn::ResolveWeaponFacing(const FString& Id, float Phase)
 	return WS2WeaponVisual::RecoveryFacing(Id, WeaponFireView.Direction, AimDir, Phase, WeaponRecoveryTurn);
 }
 
+void AWS2PlayerPawn::PrepareDartThrow(const FVector2D& Direction, float Delay)
+{
+	WeaponFireView.WeaponId = FName(TEXT("dart"));
+	WeaponFireView.Direction = Direction;
+	WeaponFireView.FiredAt = HeroAbilityNow() + Delay;
+	WeaponFireView.bDartWindup = true;
+	++WeaponFireView.Sequence;
+	ForceNetUpdate();
+}
+
+void AWS2PlayerPawn::CancelDartThrow()
+{
+	if (WeaponFireView.bDartWindup)
+	{
+		WeaponFireView.bDartWindup = false;
+		WeaponFireView.FiredAt = -1.f;
+		ForceNetUpdate();
+	}
+}
+
 void AWS2PlayerPawn::PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
+	const bool bFinishDartThrow = WeaponFireView.bDartWindup && Id == TEXT("dart");
 	WeaponFireView.WeaponId = FName(*Id);
 	WeaponFireView.Direction = Direction.IsNearlyZero() ? AimDir : Direction;
 	WeaponFireView.FiredAt = HeroAbilityNow();
-	++WeaponFireView.Sequence;
+	WeaponFireView.bDartWindup = false;
+	if (!bFinishDartThrow)
+	{
+		++WeaponFireView.Sequence;
+	}
 	ForceNetUpdate();
 	MulticastPlaySfx(static_cast<uint8>(WS2WeaponVisual::SoundFor(Id, Style)), GetActorLocation());
 }
@@ -120,9 +145,8 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	{
 		LoadedWeaponLook = Key;
 		const FString ModelId = WS2WeaponVisual::ModelId(Id, Style);
-		const FString Asset = FString::Printf(TEXT("SM_WS2Starter_%s"), *ModelId);
 		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr,
-			*FString::Printf(TEXT("/Game/Art/Weapons/Starter/%s.%s"), *Asset, *Asset));
+			*WS2WeaponVisual::StarterMeshPath(ModelId));
 		HeldWeapon->SetStaticMesh(Mesh);
 		if (!HasAuthority() && Def)
 		{
@@ -136,13 +160,14 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		}
 	}
 	const bool bHideHeldWeapon = bDown || HeldWeapon->GetStaticMesh() == nullptr;
-	HeldWeapon->SetHiddenInGame(bHideHeldWeapon);
-
 	const float Age = HeroAbilityNow() - WeaponFireView.FiredAt;
 	const bool bSwing = Kind == TEXT("melee");
 	const float Duration = WS2WeaponVisual::AttackDuration(Id, Style, bSwing);
 	const bool bRecent = WeaponFireView.FiredAt >= 0.f && WeaponFireView.FiredAt != InterruptedFireAt && Age >= -0.07f &&
 		Age < Duration;
+	const bool bDartInFlight = Id == TEXT("dart") && bRecent && !WeaponFireView.bDartWindup && Age >= 0.f && Age < 0.044f;
+	const bool bDartReloading = Id == TEXT("dart") && WeaponFireView.bDartReloading;
+	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bDartReloading);
 	if (bHideHeldWeapon)
 	{
 		return;

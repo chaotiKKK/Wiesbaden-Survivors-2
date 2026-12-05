@@ -21,6 +21,7 @@ namespace
 		bool bCharge = false;
 		FString Demo;
 		float DemoDelay = -1.f;
+		float DemoOffsetX = 315.f;
 
 		FBossProofOptions()
 		{
@@ -32,6 +33,11 @@ namespace
 			if (FParse::Value(FCommandLine::Get(), TEXT("ws2bosswarningdemodelay="), DemoDelay) && !FMath::IsFinite(DemoDelay))
 			{
 				DemoDelay = -1.f;
+			}
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2bosswarningdemooffsetx="), DemoOffsetX)
+				&& !FMath::IsFinite(DemoOffsetX))
+			{
+				DemoOffsetX = 315.f;
 			}
 		}
 	};
@@ -117,7 +123,8 @@ void AWS2Crowd::StepBossWarningProof()
 	// A real spawned boss enters its selected phase via UpdateBoss's HP thresholds.
 	auto SpawnFixture = [&](const WS2::FBossDef& Boss, int32 PhaseIndex)
 	{
-		const FVector2D At = Target->GetArenaPos() + FVector2D(315.f, -135.f);
+		const float OffsetX = bMatrix ? 315.f : FMath::Clamp(Options.DemoOffsetX, -850.f, 850.f);
+		const FVector2D At = Target->GetArenaPos() + FVector2D(OffsetX, -135.f);
 		BossProofSlot = SpawnBoss(Boss, At, 1.f);
 		if (!Enemies.IsValidIndex(BossProofSlot))
 		{

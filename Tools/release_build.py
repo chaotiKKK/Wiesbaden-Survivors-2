@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import os
 import re
 import sys
@@ -41,35 +42,36 @@ PROJECT = ROOT / "WiesbadenSurvivors2.uproject"
 BUILD_BAT = Path("Engine/Build/BatchFiles/Build.bat")
 RUN_UAT = Path("Engine/Build/BatchFiles/RunUAT.bat")
 EDITOR_CMD = Path("Engine/Binaries/Win64/UnrealEditor-Cmd.exe")
+BUILD_VERSION = Path("Engine/Build/Build.version")
+ENGINE_VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+")
 VERSION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 STEPS = ("shipping", "editor", "buildcookrun")
 
 
-def find_ue_root(explicit: Optional[str] = None) -> Path:
-    """First candidate that contains Build.bat, RunUAT.bat and UnrealEditor-Cmd.exe."""
-    candidates: List[Path] = []
-    if explicit:
-        candidates.append(Path(explicit))
-    if os.environ.get("UE_ROOT"):
-        candidates.append(Path(os.environ["UE_ROOT"]))
-    program_files = os.environ.get("ProgramFiles")
-    if program_files:
-        candidates.append(Path(program_files) / "Epic Games" / "UE_5.8")
-    candidates.append(Path("C:/Program Files/Epic Games/UE_5.8"))
+def find_ue_root(explicit: Optional[str] = None, *, project: Path = PROJECT) -> Path:
+    """Resolve the requested installation and verify the project's engine version."""
+    descriptor = json.loads(project.read_text(encoding="utf-8-sig"))
+    association = descriptor.get("EngineAssociation", "")
+    expected = association if ENGINE_VERSION_PATTERN.fullmatch(association) else None
+    requested = explicit or os.environ.get("UE_ROOT")
+    if requested:
+        candidate = Path(requested).resolve()
+    else:
+        program_files = Path(os.environ.get("ProgramFiles", "C:/Program Files"))
+        candidate = program_files / "Epic Games" / f"UE_{expected or '5.8'}"
 
-    seen = set()
-    for candidate in candidates:
-        key = str(candidate).lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        if (candidate / BUILD_BAT).is_file() and (candidate / RUN_UAT).is_file() \
-                and (candidate / EDITOR_CMD).is_file():
-            return candidate.resolve()
-    raise SystemExit(
-        "Unreal Engine 5.8 was not found. Pass --ue-root or set UE_ROOT to the "
-        "engine root that contains Engine/Build/BatchFiles/Build.bat."
-    )
+    required = (BUILD_BAT, RUN_UAT, EDITOR_CMD, BUILD_VERSION)
+    missing = [entry.as_posix() for entry in required if not (candidate / entry).is_file()]
+    if missing:
+        raise SystemExit(f"Unreal installation at {candidate} is incomplete. Missing: {', '.join(missing)}")
+    try:
+        version = json.loads((candidate / BUILD_VERSION).read_text(encoding="utf-8-sig"))
+        actual = f"{version['MajorVersion']}.{version['MinorVersion']}"
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise SystemExit(f"Cannot read Unreal Engine version at {candidate / BUILD_VERSION}: {error}") from error
+    if expected and actual != expected:
+        raise SystemExit(f"{project.name} requires Unreal Engine {expected}, but {candidate} reports {actual}.")
+    return candidate
 
 
 def shipping_command(ue_root: Path, project: Path = PROJECT) -> List[str]:

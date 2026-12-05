@@ -15,6 +15,7 @@ Covered here:
 """
 import contextlib
 import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -22,13 +23,17 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import package_lan_pair  # noqa: E402
 import release_build  # noqa: E402
+import run_ue59_comparison  # noqa: E402
+import stage_ue59_preview  # noqa: E402
 import unreal_step  # noqa: E402
 
 MUTEX_LOG = (
@@ -254,6 +259,37 @@ class UnrealStepRetryTests(unittest.TestCase):
 
 
 class ReleaseBuildCommandTests(unittest.TestCase):
+    def test_paired_package_reports_changed_and_missing_cooked_data(self):
+        source = {"arenas.json": "original-arena-hash", "weapons.json": "original-weapon-hash"}
+        cooked = {"arenas.json": "changed-arena-hash", "extra.json": "extra-data-hash"}
+        expected = r"Android game data differs.*arenas\.json, extra\.json, weapons\.json"
+        with self.assertRaisesRegex(RuntimeError, expected):
+            package_lan_pair.assert_same_data("Android", source, cooked)
+
+    def test_preview_project_rejects_an_explicit_older_engine(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            project = root / "WiesbadenSurvivors2.uproject"
+            project.write_text('{"EngineAssociation": "5.9"}', encoding="utf-8")
+            engine = root / "UE_5.9"
+            for entry in (release_build.BUILD_BAT, release_build.RUN_UAT, release_build.EDITOR_CMD):
+                tool = engine / entry
+                tool.parent.mkdir(parents=True, exist_ok=True)
+                tool.touch()
+            build_version = engine / "Engine/Build/Build.version"
+            build_version.write_text(json.dumps({"MajorVersion": 5, "MinorVersion": 8}), encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "requires Unreal Engine 5.9.*reports 5.8"):
+                release_build.find_ue_root(str(engine), project=project)
+            build_version.write_text(json.dumps({"MajorVersion": 5, "MinorVersion": 9}), encoding="utf-8")
+            self.assertEqual(release_build.find_ue_root(str(engine), project=project), engine.resolve())
+
+    def test_incomplete_explicit_engine_does_not_fall_back_to_environment(self):
+        with tempfile.TemporaryDirectory() as work:
+            missing = Path(work) / "incomplete"
+            with patch.dict("os.environ", {"UE_ROOT": str(missing.parent / "other")}):
+                with self.assertRaisesRegex(SystemExit, "incomplete.*Build.bat"):
+                    release_build.find_ue_root(str(missing))
+
     def test_shipping_command_matches_the_documented_target(self):
         command = release_build.shipping_command(Path("C:/UE_5.8"))
         self.assertEqual(command[1:4], ["WiesbadenSurvivors2", "Win64", "Shipping"])
@@ -305,6 +341,59 @@ class ReleaseBuildCommandTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         for needle in ("--version", "--step", "--budget-seconds", "--ue-root"):
             self.assertIn(needle, completed.stdout)
+
+    def test_preview_stages_the_lan_runtime_helpers_for_packaging(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            source = folder / "source"
+            helpers = source / "Packaging" / "Runtime"
+            helpers.mkdir(parents=True)
+            helper = helpers / "LAN_Setup.ps1"
+            helper.write_text("# existing runtime helper\n", encoding="utf-8")
+            project = source / "WiesbadenSurvivors2.uproject"
+            project.write_text('{"EngineAssociation": "5.8"}\n', encoding="utf-8")
+            stage = folder / "preview"
+            with patch.object(stage_ue59_preview, "PROJECT", project):
+                staged_project = stage_ue59_preview.stage_preview(stage, "avboit")
+            self.assertEqual(staged_project.parent, stage)
+            self.assertEqual((stage / helper.relative_to(source)).read_bytes(), helper.read_bytes())
+
+    def test_preview_reads_the_runtime_cvar_not_the_startup_config(self):
+        log = (
+            'LogConfig: Set CVar [[r.OIT.Method:1]]\n'
+            '[2026.12.05-03.23.09:295][  0]r.OIT.Method = "0"      LastSetBy: DeviceProfile\n'
+        )
+        self.assertEqual(run_ue59_comparison.cvar(log, "r.OIT.Method"), 0)
+        with self.assertRaisesRegex(RuntimeError, "conflicting runtime CVar"):
+            run_ue59_comparison.cvar(log + 'r.OIT.Method = "1"      LastSetBy: Console\n', "r.OIT.Method")
+
+    def test_preview_requires_measured_avboit_on_a_gpu_track(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "gpu-threads.csv").write_text(
+                "Id,Name,Group\n42,GPU0-Graphics0,GPU\n7,RenderThread 0,Rendering\n", encoding="utf-8")
+            (root / "gpu-timer-index.csv").write_text(
+                "Id,Type,Name\n1,GPU,RenderTranslucency\n2,CPU,AVBOIT Setup\n3,GPU,AVBOIT BuildVoxels\n",
+                encoding="utf-8")
+            events = root / "transparency-events.csv"
+            samples = ("ThreadId,TimerId,StartTime,EndTime\n"
+                       "42,1,1.0,1.001\n7,2,1.0,1.002\n42,3,1.0,1.0\n")
+            events.write_text(samples, encoding="utf-8")
+            standard = run_ue59_comparison.transparency_gpu_evidence(root)
+            self.assertEqual(standard["avboitPasses"], [])
+            run_ue59_comparison.require_transparency_profile(0, standard)
+            with self.assertRaisesRegex(RuntimeError, "No measured AVBOIT GPU pass"):
+                run_ue59_comparison.require_transparency_profile(1, standard)
+
+            events.write_text(samples + "42,3,1.1,1.102\n42,3,1.2,1.204\n", encoding="utf-8")
+            avboit = run_ue59_comparison.transparency_gpu_evidence(root)
+            run_ue59_comparison.require_transparency_profile(1, avboit)
+            self.assertEqual(avboit["avboitPasses"], ["AVBOIT BuildVoxels"])
+            measured = avboit["passes"]["GPU0-Graphics0"]["AVBOIT BuildVoxels"]
+            self.assertEqual(measured["samples"], 2)
+            self.assertAlmostEqual(measured["medianMs"], 3.0)
+            with self.assertRaisesRegex(RuntimeError, "standard profile measured an AVBOIT GPU pass"):
+                run_ue59_comparison.require_transparency_profile(0, avboit)
 
     def test_cli_rejects_an_unsafe_version(self):
         completed = subprocess.run(

@@ -35,19 +35,20 @@ public:
 	int32 GetTier() const { return Tier; }
 	float GetCheckpointCooldown() const { return Cooldown; }
 	uint64 GetCheckpointRandomState() const { return Rng.State; }
-	void RestoreCheckpointTiming(float InCooldown, uint64 InRandomState)
-	{
-		Cooldown = InCooldown;
-		Rng.State = InRandomState;
-	}
+	void RestoreCheckpointTiming(float InCooldown, uint64 InRandomState, int32 InDartRounds = INDEX_NONE);
+	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
 	FString GetDisplayName() const { return Def ? Def->Name : FString(TEXT("-")); }
 	FString GetLastBehavior() const { return LastBehavior; }
 	float GetRange() const;
 
 	/** Fires once regardless of cooldown; the content proof uses this on every tier row. */
 	bool FireProofOnce();
+	void FireFromInput();
 
 private:
+	void StartDartThrow(const FVector2D& From, const FVector2D& Target, bool bFromInput);
+	void CancelDartThrow();
+	void RefreshDartMagazineView() const;
 	void FireAt(const FVector2D& From, const FVector2D& Target, bool bFromInput = false);
 
 	FString WeaponId;
@@ -56,6 +57,9 @@ private:
 	bool bAutoEquipDefault = true;
 
 	float Cooldown = 0.f;
+	int32 DartRoundsRemaining = INDEX_NONE;
+	TOptional<FVector2D> PendingDartDirection;
+	bool bManualDartThrow = false;
 	FString LastBehavior;
 	FWS2Rng Rng;
 

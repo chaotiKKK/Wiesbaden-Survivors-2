@@ -141,6 +141,8 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, AimDir);
 	DOREPLIFETIME(AWS2PlayerPawn, bDown);
 	DOREPLIFETIME(AWS2PlayerPawn, WeaponFireView);
+	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, DartRoundsRemaining, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, DartReloadReadyAt, COND_OwnerOnly);
 }
 
 void AWS2PlayerPawn::BeginPlay()
@@ -218,11 +220,16 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	if (Weapon)
 	{
 		const FString StartWeapon = Hero && !Hero->StartWeapon.IsEmpty() ? Hero->StartWeapon : TEXT("pistol");
+		if (bResetHealth && StartWeapon == TEXT("dart") && Weapon->GetWeaponId() == StartWeapon)
+		{
+			Weapon->ClearWeapon();
+		}
 		Weapon->SetWeapon(StartWeapon);
 		if (HasAuthority())
 		{
 			WeaponFireView.WeaponId = FName(*StartWeapon);
 			WeaponFireView.FiredAt = -1.f;
+			WeaponFireView.bDartWindup = false;
 		}
 	}
 }
@@ -271,9 +278,42 @@ UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId,
 		Weapon->SetWeapon(WeaponId, Tier);
 		WeaponFireView.WeaponId = FName(*WeaponId);
 		WeaponFireView.FiredAt = -1.f;
+		WeaponFireView.bDartWindup = false;
 		UE_LOG(LogWS2Player, Display, TEXT("weapon slots full: replaced slot 1 with %s T%d"), *WeaponId, Tier + 1);
 	}
 	return Weapon;
+}
+
+void AWS2PlayerPawn::RefreshDartMagazineView()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	int32 Remaining = INDEX_NONE;
+	float ReadyAt = 0.f;
+	for (const UWS2WeaponComponent* Slot : Weapons)
+	{
+		if (Slot && Slot->GetDartRoundsRemaining() != INDEX_NONE)
+		{
+			Remaining = Slot->GetDartRoundsRemaining();
+			ReadyAt = Remaining == 0 ? HeroAbilityNow() + Slot->GetCheckpointCooldown() : 0.f;
+			break;
+		}
+	}
+	if (Remaining != DartRoundsRemaining || !FMath::IsNearlyEqual(ReadyAt, DartReloadReadyAt))
+	{
+		DartRoundsRemaining = Remaining;
+		DartReloadReadyAt = ReadyAt;
+		WeaponFireView.bDartReloading = Remaining == 0;
+		ForceNetUpdate();
+	}
+}
+
+float AWS2PlayerPawn::GetDartReloadSecondsLeft() const
+{
+	return DartRoundsRemaining == 0 ? FMath::Max(0.f, DartReloadReadyAt - HeroAbilityNow()) : 0.f;
 }
 
 void AWS2PlayerPawn::BuildVisual()
@@ -425,7 +465,7 @@ void AWS2PlayerPawn::FireInput()
 	}
 	if (Weapon)
 	{
-		Weapon->FireProofOnce();
+		Weapon->FireFromInput();
 	}
 }
 
@@ -433,7 +473,7 @@ void AWS2PlayerPawn::ServerFireOnce_Implementation()
 {
 	if (HasAuthority() && Weapon)
 	{
-		Weapon->FireProofOnce();
+		Weapon->FireFromInput();
 	}
 }
 
@@ -718,6 +758,7 @@ void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
 	Out.Hp = Hp;
 	Out.ArenaPosition = GetArenaPos();
 	Out.AimDirection = AimDir;
+	Out.bHasDartStarterRules = true;
 	for (const TPair<FString, FStatMember>& Stat : PlayerStatMembers())
 	{
 		Out.Stats.Add(Stat.Key, this->*Stat.Value);
@@ -729,6 +770,7 @@ void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
 		Saved.Tier = Slot->GetTier();
 		Saved.Cooldown = FMath::Max(0.f, Slot->GetCheckpointCooldown());
 		Saved.Rng = Slot->GetCheckpointRandomState();
+		Saved.DartRoundsRemaining = Slot->GetDartRoundsRemaining();
 	}
 	Out.AbilityCooldownLeft = FMath::Max(0.f, HeroAbilityReadyAt - HeroAbilityNow());
 	Out.AbilityCooldownLength = HeroAbilityCooldownLength;
@@ -748,6 +790,9 @@ void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, 
 	Arena.ResolveCircle(Position, Radius);
 	SetActorLocation(FVector(Arena.ArenaToWorld(Position), 42.0), false, nullptr, ETeleportType::TeleportPhysics);
 
+	const bool bMigrateSylviaStarter = !Saved.bHasDartStarterRules && HeroId == TEXT("sylvia")
+		&& Saved.Weapons[0].Id == TEXT("nunchaku")
+		&& !Saved.Weapons.ContainsByPredicate([](const FWS2SoloWeaponCheckpoint& Slot) { return Slot.Id == TEXT("dart"); });
 	for (int32 Index = 0; Index < Weapons.Num(); ++Index)
 	{
 		const FWS2SoloWeaponCheckpoint& SavedSlot = Saved.Weapons[Index];
@@ -758,11 +803,13 @@ void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, 
 		}
 		else
 		{
-			Slot->SetWeapon(SavedSlot.Id, SavedSlot.Tier);
+			Slot->SetWeapon(Index == 0 && bMigrateSylviaStarter ? FString(TEXT("dart")) : SavedSlot.Id, SavedSlot.Tier);
 		}
-		Slot->RestoreCheckpointTiming(SavedSlot.Cooldown, SavedSlot.Rng);
+		Slot->RestoreCheckpointTiming(SavedSlot.Cooldown, SavedSlot.Rng, SavedSlot.DartRoundsRemaining);
 	}
 	WeaponFireView.WeaponId = FName(*Weapons[0]->GetWeaponId());
+	WeaponFireView.FiredAt = -1.f;
+	WeaponFireView.bDartWindup = false;
 	UpdateWeaponPresentation();
 	const float Now = HeroAbilityNow();
 	HeroAbilityReadyAt = Now + Saved.AbilityCooldownLeft;

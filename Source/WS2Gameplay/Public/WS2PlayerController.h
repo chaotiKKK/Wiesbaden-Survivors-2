@@ -12,6 +12,7 @@ class AWS2GameState;
 class AWS2PlayerPawn;
 class UTouchInterface;
 struct FWS2AbilityScreenPath;
+enum class EWS2AbilityPathLayer : uint8;
 
 UCLASS()
 class WS2GAMEPLAY_API AWS2PlayerController : public APlayerController
@@ -93,10 +94,11 @@ private:
 	void CancelShopOrLeaveRun();
 	FText GetMaterialPickupText() const;
 	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;
-	void GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths) const;
+	void GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths, EWS2AbilityPathLayer PathLayer) const;
 	bool AppendLocalDamageCuePaths(const AWS2GameState& NetState, TArray<FWS2AbilityScreenPath>& Paths) const;
 	void CaptureLocalDamageCue(const AWS2GameState* NetState);
 	void CaptureLocalAbilityCue(const AWS2GameState* NetState);
+	void CaptureDartAbility(const AWS2GameState* NetState);
 	void UpdateBossWarningProof(const AWS2GameState* NetState);
 	void CaptureLocalPlayerMarker(const AWS2GameState* NetState);
 	void CaptureLevelUpShop();
@@ -168,9 +170,12 @@ private:
 	FString BossWarningScreenshotName;
 	FName BossWarningShotPattern;
 	TSet<int32> SeenBossWarningSerials;
+	mutable TSet<uint64> SeenSpawnWarningViews;
 	double BossWarningVisibleSince = 0.0;
 	int32 VisibleBossWarningSerial = 0;
 	bool bBossWarningTrace = false;
+	bool bDartFlightCaptured = false;
+	bool bBullseyeCaptured = false;
 
 	FString LocatorScreenshotName;
 	int32 LocatorMinEnemies = 0;

@@ -12,7 +12,7 @@ namespace WS2Audio::Detail
 {
 	constexpr bool IsWeaponCue(ESfx Cue)
 	{
-		return Cue >= ESfx::WeaponPistol && Cue <= ESfx::WeaponHammer;
+		return (Cue >= ESfx::WeaponPistol && Cue <= ESfx::WeaponHammer) || Cue == ESfx::WeaponDart;
 	}
 	bool HasPlaybackDevice(const UWorld& World);
 	const TCHAR* CueName(ESfx Sfx);

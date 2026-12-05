@@ -1,0 +1,218 @@
+#include "WS2Crowd.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/World.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "WS2GameMode.h"
+#include "WS2PackageTrace.h"
+
+namespace
+{
+	bool EnemyMotionTraceEnabled()
+	{
+		static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2enemymotiontrace"));
+		return bTrace;
+	}
+
+	constexpr int32 MaxTracedEnemyLives = 8;
+}
+
+WS2SnapshotMotion::FPose AWS2Crowd::ClientEnemyPose(const FWS2NetEnemy& Enemy) const
+{
+	const bool bTracksHeading = Enemy.bBoss
+		? PaintedBossMeshes.Contains(Enemy.BossIndex) : FacingEnemyMeshes.Contains(Enemy.DefIndex);
+	return {Enemy.WorldPos, bTracksHeading ? FRotator::DecompressAxisFromByte(Enemy.FacingYaw) : 0.0};
+}
+
+void AWS2Crowd::BeginClientEnemySnapshot()
+{
+	using namespace WS2SnapshotMotion;
+	bClientEnemySnapshotPending = false;
+	EnemyBlendDuration = BlendDuration(PreviousEnemySampleAt, NetEnemies.SampleAt);
+	PreviousEnemySampleAt = NetEnemies.SampleAt;
+	EnemyBlendAge = 0.0;
+
+	ClientSnapshotLives.Reset();
+	EnemyBlendOrigins.Reset(NetEnemies.Rows.Num());
+	for (const FWS2NetEnemy& Enemy : NetEnemies.Rows)
+	{
+		ClientSnapshotLives.Add(Enemy.Life);
+		const FClientEnemyTrack* Track = ClientEnemyTracks.Find(Enemy.Life);
+		EnemyBlendOrigins.Add(EnemyBlendOrigin(ClientEnemyPose(Enemy), Track ? &Track->Displayed : nullptr));
+	}
+
+	TArray<int32> Retired;
+	for (auto& Pair : ClientEnemyMeshes)
+	{
+		FClientEnemyMesh& Batch = Pair.Value;
+		Retired.Reset();
+		for (int32 Index = Batch.Lives.Num() - 1; Index >= 0; --Index)
+		{
+			if (!ClientSnapshotLives.Contains(Batch.Lives[Index]))
+			{
+				Retired.Add(Index);
+			}
+		}
+		if (Retired.IsEmpty())
+		{
+			continue;
+		}
+		if (Retired.Num() == Batch.Lives.Num() || !Pair.Key->RemoveInstances(Retired, true))
+		{
+			Pair.Key->ClearInstances();
+			for (uint64 Life : Batch.Lives)
+			{
+				ClientEnemyTracks.Remove(Life);
+			}
+			Batch.Lives.Reset();
+			Batch.Transforms.Reset();
+			continue;
+		}
+		// The ISM and the CPU buffers remove the same descending indices by swapping the tail.
+		for (int32 Index : Retired)
+		{
+			ClientEnemyTracks.Remove(Batch.Lives[Index]);
+			Batch.Lives.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+			Batch.Transforms.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+			if (Batch.Lives.IsValidIndex(Index))
+			{
+				ClientEnemyTracks.FindChecked(Batch.Lives[Index]).InstanceIndex = Index;
+			}
+		}
+	}
+
+	if (EnemyMotionTraceEnabled())
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		for (auto It = TracedEnemyMotionLives.CreateIterator(); It; ++It)
+		{
+			if (!ClientSnapshotLives.Contains(It.Key()))
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("ENEMY MOTION LIFE frame=%llu time=%.6f snapshot=%.6f life=%llu def=%d phase=retire"),
+					GFrameCounter, Now, NetEnemies.SampleAt, It.Key(), It.Value()));
+				It.RemoveCurrent();
+			}
+		}
+		WS2PackageTrace::Write(FString::Printf(TEXT("ENEMY MOTION SNAPSHOT time=%.6f snapshot=%.6f alive=%d"),
+			Now, NetEnemies.SampleAt, NetEnemies.Rows.Num()));
+	}
+}
+
+int32 AWS2Crowd::SubmitClientEnemyBody(UInstancedStaticMeshComponent& Mesh, const FWS2NetEnemy& Enemy,
+	const FTransform& Transform, float VisualYaw)
+{
+	FClientEnemyMesh& Batch = ClientEnemyMeshes.FindOrAdd(&Mesh);
+	FClientEnemyTrack& Track = ClientEnemyTracks.FindOrAdd(Enemy.Life);
+	if (Track.InstanceIndex == INDEX_NONE)
+	{
+		Mesh.SetRemoveSwap();
+		const int32 Index = Mesh.AddInstance(Transform, false);
+		if (Index == INDEX_NONE)
+		{
+			ClientEnemyTracks.Remove(Enemy.Life);
+			return INDEX_NONE;
+		}
+		Track.Mesh = &Mesh;
+		Track.InstanceIndex = Index;
+		Batch.Lives.Add(Enemy.Life);
+		Batch.Transforms.Add(Transform);
+		if (EnemyMotionTraceEnabled() && TracedEnemyMotionLives.Num() < MaxTracedEnemyLives
+			&& !TracedEnemyMotionLives.Contains(Enemy.Life))
+		{
+			TracedEnemyMotionLives.Add(Enemy.Life, Enemy.DefIndex);
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("ENEMY MOTION LIFE frame=%llu time=%.6f snapshot=%.6f life=%llu def=%d phase=born"),
+				GFrameCounter, GetWorld()->GetTimeSeconds(), NetEnemies.SampleAt, Enemy.Life, Enemy.DefIndex));
+		}
+	}
+	else
+	{
+		FTransform& Existing = Batch.Transforms[Track.InstanceIndex];
+		if (!Existing.Equals(Transform, UE_SMALL_NUMBER))
+		{
+			Existing = Transform;
+			Batch.bTransformsDirty = true;
+		}
+	}
+	const FVector Location = Transform.GetLocation();
+	Track.Displayed = {FVector(Location.X, Location.Y, 0.0), VisualYaw};
+	return Track.InstanceIndex;
+}
+
+void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
+{
+	using namespace WS2SnapshotMotion;
+	const bool bNewSnapshot = bClientEnemySnapshotPending;
+	const bool bTrace = EnemyMotionTraceEnabled();
+	if (bNewSnapshot)
+	{
+		BeginClientEnemySnapshot();
+	}
+	else if (NetEnemies.Rows.IsEmpty() || (EnemyBlendAge >= EnemyBlendDuration && !bTrace))
+	{
+		return;
+	}
+
+	ClearHitFeedbackMeshes();
+	EnemyBlendAge = FMath::Min(EnemyBlendAge + DeltaSeconds, EnemyBlendDuration);
+	const double Alpha = Progress(EnemyBlendAge, EnemyBlendDuration);
+	const FVector Camera = GetCueProjectionOrigin();
+	const bool bTraceFacing = bNewSnapshot && !bNetVerifyVisualFacingLogged && AWS2GameMode::IsNetVerifyRequested();
+	uint16 FacingMask = 0;
+	int32 FacingCount = 0;
+	for (int32 Index = 0; Index < NetEnemies.Rows.Num(); ++Index)
+	{
+		const FWS2NetEnemy& Enemy = NetEnemies.Rows[Index];
+		const FPose Pose = Interpolate(EnemyBlendOrigins[Index], ClientEnemyPose(Enemy), Alpha);
+		RenderEnemy(FVector2D(Pose.Position), Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
+			Enemy.Flash, Pose.Heading, Enemy.HealPose, Enemy.RangedPose, Index, Camera, &Enemy);
+		if (bTraceFacing && !Enemy.bBoss && FacingEnemyMeshes.Contains(Enemy.DefIndex))
+		{
+			++FacingCount;
+			FacingMask |= 1 << (Enemy.FacingYaw / 16);
+		}
+	}
+	for (auto& Pair : ClientEnemyMeshes)
+	{
+		FClientEnemyMesh& Batch = Pair.Value;
+		if (Batch.bTransformsDirty && !Batch.Transforms.IsEmpty())
+		{
+			Pair.Key->BatchUpdateInstancesTransforms(0, Batch.Transforms, false, false, true);
+			Batch.bTransformsDirty = false;
+		}
+	}
+	if (bTraceFacing && FacingCount >= 3 && (FacingMask & (FacingMask - 1)) != 0)
+	{
+		bNetVerifyVisualFacingLogged = true;
+		WS2PackageTrace::Write(FString::Printf(TEXT("ENEMY VISUAL NET role=client submitted=%d facingMask=%04x"),
+			FacingCount, FacingMask));
+	}
+
+	if (bTrace)
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		for (int32 Index = 0; Index < NetEnemies.Rows.Num(); ++Index)
+		{
+			const FWS2NetEnemy& Enemy = NetEnemies.Rows[Index];
+			const FClientEnemyTrack* Track = ClientEnemyTracks.Find(Enemy.Life);
+			FTransform Submitted;
+			if (!Track || !TracedEnemyMotionLives.Contains(Enemy.Life)
+				|| !Track->Mesh->GetInstanceTransform(Track->InstanceIndex, Submitted, false))
+			{
+				continue;
+			}
+			const FPose Target = ClientEnemyPose(Enemy);
+			const FPose& Origin = EnemyBlendOrigins[Index];
+			const FVector Shown = Submitted.GetLocation();
+			const bool bTank = !Enemy.bBoss && Enemy.DefIndex == TankMeshDefIndex && FacingEnemyMeshes.Contains(Enemy.DefIndex);
+			const double ShownYaw = FMath::UnwindDegrees(Submitted.Rotator().Yaw + (bTank ? 90.0 : 0.0));
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("ENEMY MOTION SAMPLE frame=%llu time=%.6f snapshot=%.6f life=%llu def=%d shown=(%.3f,%.3f) target=(%.3f,%.3f) from=(%.3f,%.3f) alpha=%.3f yaw=%.3f targetYaw=%.3f fromYaw=%.3f"),
+				GFrameCounter, Now, NetEnemies.SampleAt, Enemy.Life, Enemy.DefIndex, Shown.X, Shown.Y,
+				Target.Position.X, Target.Position.Y, Origin.Position.X, Origin.Position.Y,
+				Alpha, ShownYaw, Target.Heading, Origin.Heading));
+		}
+	}
+}

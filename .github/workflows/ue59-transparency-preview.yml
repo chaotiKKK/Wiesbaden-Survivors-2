@@ -1,0 +1,109 @@
+name: Unreal 5.9 transparency preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_test_packages:
+        description: Build matching Windows x64 and Android ARM64 test packages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ue59-transparency-preview
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: [self-hosted, windows, x64, unreal-5.9, gpu]
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: powershell
+    env:
+      UE_ROOT: ${{ vars.UE59_ROOT }}
+      EVIDENCE: Build/ue59-preview-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Stage and build the Unreal 5.9 Development editor
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidencePath = New-Item -ItemType Directory -Path $env:EVIDENCE -Force
+          $previewPath = Join-Path $env:RUNNER_TEMP "ws2-ue59-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $previewProject = Join-Path $previewPath 'WiesbadenSurvivors2.uproject'
+          & python -B Tools/stage_ue59_preview.py --out $previewPath --renderer avboit
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage the Unreal 5.9 project.' }
+
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "WS2_UE59_PROJECT=$previewProject`n", $utf8)
+          $editorBuildScript = Join-Path $previewPath 'Tools/release_build.py'
+          $buildLog = Join-Path $evidencePath.FullName 'editor-build.log'
+          & python -B $editorBuildScript --version UE59Preview --step editor |
+            Tee-Object -FilePath $buildLog | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "Unreal 5.9 Editor build failed. See $buildLog." }
+          if (-not (Select-String -Quiet -SimpleMatch 'RELEASE_BUILD_OK' -LiteralPath $buildLog)) {
+            throw 'The Unreal 5.9 Editor build did not report success.'
+          }
+
+      - name: Run WS2 automation and capture both renderer profiles
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $captures = Join-Path (Resolve-Path -LiteralPath $env:EVIDENCE).Path 'comparison'
+          & python -B Tools/run_ue59_comparison.py --project $env:WS2_UE59_PROJECT --out $captures
+          if ($LASTEXITCODE -ne 0) { throw 'Unreal 5.9 automation or capture failed.' }
+
+      - name: Build and verify Windows and Android test packages
+        if: inputs.build_test_packages
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $previewPath = Split-Path -Parent $env:WS2_UE59_PROJECT
+          $pairPath = Join-Path (Resolve-Path -LiteralPath $env:EVIDENCE).Path 'lan-pair'
+          $zenPath = Join-Path $env:RUNNER_TEMP 'WS2-UE59-Zen'
+          $pairLog = Join-Path (Split-Path -Parent $pairPath) 'lan-pair.log'
+          & python -B (Join-Path $previewPath 'Tools/package_lan_pair.py') --out $pairPath --zen-cache-dir $zenPath |
+            Tee-Object -FilePath $pairLog | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Unreal 5.9 LAN test package build or verification failed.' }
+
+      - name: Upload Windows and Android test packages
+        if: inputs.build_test_packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: ue59-lan-test-packages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.EVIDENCE }}/lan-pair/*.zip
+            ${{ env.EVIDENCE }}/lan-pair/*.zip.sha256
+            ${{ env.EVIDENCE }}/lan-pair/Android/*.apk
+            ${{ env.EVIDENCE }}/lan-pair/Android/*.apk.sha256
+            ${{ env.EVIDENCE }}/lan-pair/paired-package-verification.json
+            ${{ env.EVIDENCE }}/lan-pair/package-inputs.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload preview evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ue59-transparency-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.EVIDENCE }}/editor-build.log
+            ${{ env.EVIDENCE }}/lan-pair.log
+            ${{ env.EVIDENCE }}/comparison/**/*.json
+            ${{ env.EVIDENCE }}/comparison/**/game.log
+            ${{ env.EVIDENCE }}/comparison/**/console.log
+            ${{ env.EVIDENCE }}/comparison/**/insights*.log
+            ${{ env.EVIDENCE }}/comparison/**/gpu-timers.csv
+            ${{ env.EVIDENCE }}/comparison/**/gpu-threads.csv
+            ${{ env.EVIDENCE }}/comparison/**/gpu-timer-index.csv
+            ${{ env.EVIDENCE }}/comparison/**/transparency-events.csv
+            ${{ env.EVIDENCE }}/comparison/**/events.trace
+            ${{ env.EVIDENCE }}/comparison/**/*.png
+            ${{ env.EVIDENCE }}/comparison/**/*.utrace
+          if-no-files-found: warn
+          retention-days: 7

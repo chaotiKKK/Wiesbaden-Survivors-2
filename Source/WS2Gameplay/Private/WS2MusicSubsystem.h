@@ -18,7 +18,6 @@ public:
 	static void SetMusicEnabled(bool bEnabled);
 	static bool IsFixtureRequested(const UWorld* World);
 
-	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void OnWorldEndPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -32,6 +31,7 @@ protected:
 private:
 	bool PrepareWave();
 	void StopPlayback(bool bFade);
+	bool TickRecordedMusic(const AWS2GameState* State, double Now);
 	bool StartPlayback(const AWS2GameState& State, EWS2ScoreMode Mode, double Now, bool bFixture);
 	EWS2ScoreMode GetGameModeForScore(const AWS2GameState& State) const;
 	void TraceMode(const AWS2GameState& State, double Now, bool bFixture) const;
@@ -43,11 +43,14 @@ private:
 	TObjectPtr<UAudioComponent> Playback;
 
 	TWeakObjectPtr<UAudioComponent> FadingPlayback;
+	TSet<int32> MissingTracks;
 
 	bool bLoadFailed = false;
 	bool bEndingWorld = false;
 	bool bWarningDucked = false;
 	int32 CurrentRunSerial = INDEX_NONE;
+	int32 RecordedTrackIndex = INDEX_NONE;
+	float RecordedGainDb = 0.f;
 	double StartedAt = 0.0;
 	double RetryAt = 0.0;
 	EWS2ScoreMode CurrentMode = EWS2ScoreMode::Calm;

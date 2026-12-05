@@ -3,11 +3,14 @@
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 #include "ImageUtils.h"
 #include "Input/Events.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
+#include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/Images/SImage.h"
@@ -33,6 +36,99 @@ namespace
 	const FLinearColor TitleText(0.91f, 0.93f, 0.91f, 1.f);
 	const FLinearColor TitleMuted(0.56f, 0.64f, 0.70f, 1.f);
 	const TCHAR* const StudioName = TEXT("sebbos chaotiKKK game studios");
+	const FText BirthdayDedication = FText::FromString(
+		TEXT("gewidmet Sylvia Majewski aka SAM84, zum Geburtstag 05.Dezember 2026"));
+
+	class SWS2BirthdayTicker : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2BirthdayTicker) {}
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments&)
+		{
+			Font = FCoreStyle::GetDefaultFontStyle("Bold", 18);
+			Caption = BirthdayDedication.ToString();
+			SetVisibility(EVisibility::HitTestInvisible);
+			SetClipping(EWidgetClipping::ClipToBoundsAlways);
+#if WITH_ACCESSIBILITY
+			SetAccessibleBehavior(EAccessibleBehavior::Custom, BirthdayDedication);
+#endif
+			RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2BirthdayTicker::Animate));
+		}
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(0.0, 46.0); }
+
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			const FVector2D Size = Geometry.GetLocalSize();
+			if (Size.X <= 1.0)
+			{
+				return Layer;
+			}
+			const FVector2D TextSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Caption, Font);
+			const double Edge = FMath::Min(28.0, Size.X * 0.08);
+			const double StartX = FMath::Max(Edge, (Size.X - TextSize.X) * 0.5);
+			const double Speed = FMath::Clamp(Size.X * 0.085, 62.0, 112.0);
+			const double Span = Size.X + TextSize.X + Edge;
+			// Start at a readable position, then give every word time to cross the full width.
+			const double Travel = FMath::Max(0.0, Elapsed - 1.65) * Speed;
+			const double X = Size.X + Edge - FMath::Fmod(Size.X + Edge - StartX + Travel, Span);
+			const double Y = (Size.Y - TextSize.Y) * 0.5 + 2.0;
+			FSlateDrawElement::MakeText(Elements, Layer,
+				Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2D(X, Y))),
+				Caption, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 0.88f, 0.70f));
+
+			// Fade the passing text into the matte strip before it reaches either screen edge.
+			const FLinearColor Matte(0.021f, 0.030f, 0.044f);
+			const FLinearColor ClearMatte(Matte.R, Matte.G, Matte.B, 0.f);
+			const FVector2D Left(Edge, Size.Y);
+			FSlateDrawElement::MakeGradient(Elements, Layer + 1,
+				Geometry.ToPaintGeometry(Left, FSlateLayoutTransform()),
+				{ {FVector2f::ZeroVector, Matte}, {FVector2f(Left), ClearMatte} }, Orient_Vertical);
+			FSlateDrawElement::MakeGradient(Elements, Layer + 1,
+				Geometry.ToPaintGeometry(Left, FSlateLayoutTransform(FVector2D(Size.X - Edge, 0.0))),
+				{ {FVector2f::ZeroVector, ClearMatte}, {FVector2f(Left), Matte} }, Orient_Vertical);
+			return Layer + 1;
+		}
+
+	private:
+		EActiveTimerReturnType Animate(double, float DeltaTime)
+		{
+			Elapsed += DeltaTime;
+			Invalidate(EInvalidateWidgetReason::Paint);
+			return EActiveTimerReturnType::Continue;
+		}
+
+		FSlateFontInfo Font;
+		FString Caption;
+		double Elapsed = 0.0;
+	};
+
+	TSharedRef<SWidget> BirthdayTicker()
+	{
+		const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+		return SNew(SBorder)
+			.BorderImage(White)
+			.BorderBackgroundColor(FLinearColor(0.021f, 0.030f, 0.044f))
+			.Padding(0.f)
+			.Visibility(EVisibility::HitTestInvisible)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SBox).HeightOverride(1.5f)
+					[
+						SNew(SImage).Image(White).ColorAndOpacity(FLinearColor(0.75f, 0.47f, 0.22f, 0.72f))
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SSafeZone).PadTop(false)[ SNew(SWS2BirthdayTicker) ]
+				]
+			];
+	}
 
 	const FButtonStyle& TitleButtonStyle(bool bPrimary)
 	{
@@ -300,12 +396,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit);
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 
-	const TSharedRef<SWidget> Menu = SNew(SOverlay)
-		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
-		+ SOverlay::Slot()
-		[
-			SNew(SSafeZone)
+	const TSharedRef<SWidget> Navigation = SNew(SSafeZone)
 			.Padding(FMargin(30.f, 20.f))
+			.PadBottom(false)
 			[
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
 				.HAlign(HAlign_Left).VAlign(VAlign_Center)
@@ -356,7 +449,14 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						]
 					]
 				]
-			]
+			];
+	const TSharedRef<SWidget> Menu = SNew(SOverlay)
+		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
+		+ SOverlay::Slot()
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().FillHeight(1.f)[ Navigation ]
+			+ SVerticalBox::Slot().AutoHeight()[ BirthdayTicker() ]
 		];
 	return {Menu, Start};
 }

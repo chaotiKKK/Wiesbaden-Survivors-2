@@ -1,3 +1,4 @@
+using System.IO;
 using UnrealBuildTool;
 
 public class WS2Gameplay : ModuleRules
@@ -11,5 +12,10 @@ public class WS2Gameplay : ModuleRules
 			"WS2Core", "WS2UI"
 		});
 		PrivateDependencyModuleNames.Add("AudioExtensions");
+
+		if (Target.Platform == UnrealTargetPlatform.Android)
+		{
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "Android/WS2StudioSplash_UPL.xml"));
+		}
 	}
 }

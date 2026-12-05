@@ -13,7 +13,7 @@ enum class EWS2WeaponStyle : uint8
 UENUM()
 enum class EWS2ProjectileSilhouette : uint8
 {
-	Family, Smg, Chaingun
+	Family, Smg, Chaingun, Dart
 };
 
 UENUM()
@@ -47,4 +47,6 @@ struct FWS2WeaponFireView
 	UPROPERTY() FVector2D Direction = FVector2D(1.0, 0.0);
 	UPROPERTY() float FiredAt = -1.f;
 	UPROPERTY() uint16 Sequence = 0;
+	UPROPERTY() bool bDartWindup = false;
+	UPROPERTY() bool bDartReloading = false;
 };

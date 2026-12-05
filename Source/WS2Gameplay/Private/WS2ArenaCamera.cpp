@@ -17,6 +17,10 @@ namespace
 	constexpr float ReferenceAspect = 16.f / 9.f;
 	constexpr float ReferenceHorizontalFov = 35.f;
 	constexpr double ArenaEdgeMargin = 105.0;
+	constexpr double BossFramePlayerSpace = 0.75;
+	constexpr double BossFrameTopSpace = 0.36;
+	constexpr double BossFrameBottomSpace = 0.48;
+	constexpr double BossFrameSideSpace = 0.58;
 	const FRotator ViewRotation(-89.5, 0.0, 0.0);
 	const FVector ViewForward = ViewRotation.Vector();
 	const FVector2D ScreenUp = FVector2D(ViewForward.X, ViewForward.Y).GetSafeNormal();
@@ -38,6 +42,17 @@ namespace
 		const double Limit = FMath::Max(0.0, HalfArena + ArenaEdgeMargin - HalfVisible);
 		const double SafeOffset = HalfVisible * 0.70;
 		return FMath::Clamp(FMath::Clamp(Center, -Limit, Limit), PlayerPosition - SafeOffset, PlayerPosition + SafeOffset);
+	}
+
+	double ConstrainBossCenter(double Center, double HalfArena, double HalfVisible, double PlayerPosition,
+		double BossPosition, double NegativeBossSpace, double PositiveBossSpace)
+	{
+		const double Limit = FMath::Max(0.0, HalfArena + ArenaEdgeMargin - HalfVisible);
+		const double PlayerSpace = HalfVisible * BossFramePlayerSpace;
+		const double MinCenter = FMath::Max3(-Limit, PlayerPosition - PlayerSpace, BossPosition - HalfVisible * PositiveBossSpace);
+		const double MaxCenter = FMath::Min3(Limit, PlayerPosition + PlayerSpace, BossPosition + HalfVisible * NegativeBossSpace);
+		// If the pair cannot fit, keep the normal player-follow frame on this axis.
+		return MinCenter <= MaxCenter ? FMath::Clamp(Center, MinCenter, MaxCenter) : Center;
 	}
 }
 
@@ -106,6 +121,7 @@ void AWS2ArenaCamera::SetTargetPlayer(AWS2PlayerPawn* InPlayer)
 	bFrameInitialized = false;
 	Lead = FVector2D::ZeroVector;
 	BossBlend = 0.f;
+	BossDefeatFrameUntil = 0.0;
 	bBossFrame = false;
 	ActiveImpact = {};
 }
@@ -169,6 +185,12 @@ void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& WorldPosition
 	}
 }
 
+void AWS2ArenaCamera::HoldBossDefeatFrame(const FVector2D& WorldPosition, double Seconds)
+{
+	BossDefeatPosition = WorldPosition;
+	BossDefeatFrameUntil = FPlatformTime::Seconds() + Seconds;
+}
+
 const TCHAR* AWS2ArenaCamera::DensityBand(int32 AliveEnemies) const
 {
 	if (AliveEnemies < 60)
@@ -219,26 +241,40 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA aim-lead active offset=%.0f"), Lead.Size());
 	}
 
-	BossBlend = FMath::Lerp(BossBlend, bBossFrame ? 1.f : 0.f, BlendAmount(Dt, 4.f));
+	const bool bHoldDefeatFrame = FPlatformTime::Seconds() < BossDefeatFrameUntil &&
+		NetState && NetState->bRunStarted && !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
+	const bool bTrackBoss = !Player->bDown && (bBossFrame || bHoldDefeatFrame);
+	const FVector2D BossTarget = bHoldDefeatFrame ? BossDefeatPosition : BossPos;
+	BossBlend = FMath::Lerp(BossBlend, bTrackBoss ? 1.f : 0.f, BlendAmount(Dt, 4.f));
 	const float BaseHeight = ComputeHeight(Alive);
 	const FVector2D HalfTangent(VerticalHalfTangent(), VerticalHalfTangent() * ViewAspect);
-	const FVector2D Separation = BossPos - PlayerPosition;
-	const double PairHeight = FMath::Max(FMath::Abs(Separation.X) / HalfTangent.X,
-		FMath::Abs(Separation.Y) / HalfTangent.Y) * 0.68;
+	const FVector2D Separation = BossTarget - PlayerPosition;
+	const double BossVerticalSpace = Separation.X >= 0.0 ? BossFrameTopSpace : BossFrameBottomSpace;
+	const double PairHeight = FMath::Max(
+		FMath::Abs(Separation.X) / (HalfTangent.X * (BossFramePlayerSpace + BossVerticalSpace)),
+		FMath::Abs(Separation.Y) / (HalfTangent.Y * (BossFramePlayerSpace + BossFrameSideSpace)));
 	const double Dolly = FMath::Clamp(PairHeight - BaseHeight, 0.0, BaseHeight * 0.12);
 	CurrentHeight = FMath::Lerp(CurrentHeight, static_cast<float>(BaseHeight + Dolly * BossBlend), BlendAmount(Dt, 2.2f));
 
 	const FVector2D HalfVisible = HalfTangent * CurrentHeight;
 	const FVector2D DesiredCenter = PlayerPosition + Lead * (1.0 - BossBlend * 0.62) + Separation * (BossBlend * 0.44);
-	const FVector2D TargetCenter(
+	FVector2D TargetCenter(
 		ConstrainCenter(DesiredCenter.X, Extent.X * 0.5, HalfVisible.X, PlayerPosition.X),
 		ConstrainCenter(DesiredCenter.Y, Extent.Y * 0.5, HalfVisible.Y, PlayerPosition.Y));
+	if (bTrackBoss)
+	{
+		// The wave HUD occupies the top of the frame. Reserve extra room on that side.
+		TargetCenter.X = ConstrainBossCenter(TargetCenter.X, Extent.X * 0.5, HalfVisible.X, PlayerPosition.X,
+			BossTarget.X, BossFrameBottomSpace, BossFrameTopSpace);
+		TargetCenter.Y = ConstrainBossCenter(TargetCenter.Y, Extent.Y * 0.5, HalfVisible.Y, PlayerPosition.Y,
+			BossTarget.Y, BossFrameSideSpace, BossFrameSideSpace);
+	}
 	if (!bFrameInitialized)
 	{
 		FrameCenter = TargetCenter;
 		bFrameInitialized = true;
 	}
-	FrameCenter = FMath::Lerp(FrameCenter, TargetCenter, BlendAmount(Dt, 9.f));
+	FrameCenter = FMath::Lerp(FrameCenter, TargetCenter, BlendAmount(Dt, bTrackBoss ? 12.f : 9.f));
 
 	const double ImpactAge = FPlatformTime::Seconds() - ImpactStartedAt;
 	const WS2CameraImpact::FProfile& Impact = WS2CameraImpact::Profile(ActiveImpact.Kind);

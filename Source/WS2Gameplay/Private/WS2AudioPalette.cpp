@@ -53,6 +53,7 @@ namespace WS2Audio::Palette
 			case ESfx::WeaponSonic:     return { 0.168f, 0.42f };
 			case ESfx::WeaponDirective: return { 0.133f, 0.42f };
 			case ESfx::WeaponHammer:    return { 0.218f, 0.52f };
+			case ESfx::WeaponDart:      return { 0.104f, 0.38f };
 			case ESfx::CoverRicochet:   return { 0.116f, 0.41f };
 			case ESfx::CoverSplash:     return { 0.190f, 0.43f };
 			default:                  return { 0.f, 0.f };
@@ -207,6 +208,16 @@ namespace WS2Audio::Palette
 				return Strike(T, 0.024f, 20.f) * (0.80f * Noise.Air + 0.64f * Noise.Band)
 					+ 0.33f * Strike(T, 0.022f, 28.f) * Sine(T, 387.f, Pitch, -1580.f)
 					+ Strike(T - 0.057f, 0.0018f, 75.f) * (0.51f * Noise.Band + 0.47f * Sine(T - 0.057f, 619.f, Pitch));
+			case ESfx::WeaponDart:
+			{
+				// The hand and flights move first. End the gesture with a dry, close tack.
+				const float Tack = T - (0.026f + 0.13f * (Pitch - 1.f));
+				const float Swish = Strike(T, 0.009f, 72.f) * (0.31f * Noise.Air + 0.22f * Noise.Band
+					+ 0.08f * Sine(T, 2050.f, Pitch, -15000.f));
+				return Swish + Strike(Tack, 0.0014f, 120.f) * (0.66f * Noise.Band + 0.25f * Noise.Air
+					+ 0.69f * Sine(Tack, 1260.f, Pitch, -9700.f) + 0.26f * Sine(Tack, 2310.f, Pitch, -20400.f))
+					+ 0.34f * Strike(Tack, 0.0017f, 102.f) * (Sine(Tack, 570.f, Pitch, -1500.f) + 0.20f * Noise.Low);
+			}
 			case ESfx::WeaponTesla:
 			{
 				// Unsteady arc gates shape a bright spark bed and three asymmetrical breakers.
@@ -296,6 +307,7 @@ namespace WS2Audio::Palette
 		}
 		constexpr float PitchRatios[VariationCount] = { 1.f, 0.956f, 1.047f };
 		constexpr float NoteRatios[VariationCount] = { 1.f, 1.25f, 1.5f };
+		constexpr float DartPeakRatios[VariationCount] = { 1.f, 0.91f, 1.06f };
 		const int32 Take = FMath::Clamp(Variation, 0, VariationCount - 1);
 		const float Pitch = Sfx == ESfx::WeaponNotes ? NoteRatios[Take] : PitchRatios[Take];
 		const int32 Samples = FMath::RoundToInt(Clip.Seconds * SampleRate);
@@ -319,7 +331,8 @@ namespace WS2Audio::Palette
 			Peak = FMath::Max(Peak, FMath::Abs(Signal[Index]));
 		}
 
-		const float Scale = Peak > 0.f ? Clip.Peak * 32767.f / Peak : 0.f;
+		const float TargetPeak = Sfx == ESfx::WeaponDart ? Clip.Peak * DartPeakRatios[Take] : Clip.Peak;
+		const float Scale = Peak > 0.f ? TargetPeak * 32767.f / Peak : 0.f;
 		OutPcm.SetNumUninitialized(Samples);
 		for (int32 Index = 0; Index < Samples; ++Index)
 		{

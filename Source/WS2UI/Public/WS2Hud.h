@@ -12,12 +12,21 @@ struct FWS2AbilityScreenPath
 {
 	TArray<FVector2f> Points;
 	FLinearColor Tint = FLinearColor::White;
+	FString Label;
+	FBox2D LabelSubjectBounds = FBox2D(ForceInit);
 	bool bAccent = false;
 	bool bLocal = false;
 	int32 BossSerial = 0;
 };
 
-DECLARE_DELEGATE_OneParam(FWS2GatherAbilityPaths, TArray<FWS2AbilityScreenPath>&);
+enum class EWS2AbilityPathLayer : uint8
+{
+	World,
+	ScreenEdge,
+	All
+};
+
+DECLARE_DELEGATE_TwoParams(FWS2GatherAbilityPaths, TArray<FWS2AbilityScreenPath>&, EWS2AbilityPathLayer);
 DECLARE_DELEGATE_OneParam(FWS2PickShop, int32);
 
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
@@ -58,6 +67,7 @@ private:
 	FText MaterialsText() const;
 	FText KillsText() const;
 	FText EnemyText() const;
+	FText PeakEnemyText() const;
 	FText FpsText() const;
 	FText ArenaText() const;
 	FText HeroText() const;

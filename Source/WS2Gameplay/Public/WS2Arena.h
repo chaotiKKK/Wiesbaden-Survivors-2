@@ -7,6 +7,7 @@
 #include "WS2Arena.generated.h"
 
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class APlayerController;
 
 /**
@@ -101,19 +102,25 @@ private:
 
 	void RememberCityRoof(UStaticMeshComponent& Mesh, int32 BlockIndex);
 	void Build();
+	void BuildOpenArenaLayout();
 	void BuildKurparkLayout();
 	void BuildStreetLayout();
 	void BuildPromenadeLayout();
 	void BuildRoomLayout();
 	void BuildBossLayout();
 	void AddArenaMods();
+	TOptional<FVector2D> FindOpenRimZone(float& Radius, int32 Index) const;
 	uint32 GetLayoutDigest() const;
 	void TraceInnenstadtDressing(bool bAuthored, bool bGroundLoaded) const;
-	void AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover, float Height, const FString& Piece);
+	void TraceOpenArena(bool bGroundLoaded) const;
+	void AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover, float Height, const FString& Piece,
+		float Yaw = 0.f);
 	bool OverlapsAny(const FVector2D& Min, const FVector2D& Max, float Padding) const;
 
 	UStaticMeshComponent* AddKit(const FString& Piece, const FVector2D& Center, const FVector2D& Size,
 		float UniformScale, float Yaw, const FLinearColor& Tint, float TargetHeight = 0.f);
+	bool ApplyOpenRimMaterials(UStaticMeshComponent& Component, const FString& Piece);
+	void TraceOpenRimMaterials() const;
 	UStaticMesh* LoadKitMesh(const FString& Piece);
 	UStaticMeshComponent* AddDisc(const FVector2D& Center, float Radius, const FLinearColor& Color, float Z);
 	void ApplyMovingWallPhase(double PhaseTime);
@@ -125,6 +132,14 @@ private:
 	TMap<FString, UStaticMesh*> KitMeshes;
 	TMap<FString, int32> KitCounts;
 
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UMaterialInstanceDynamic>> RimMaterialInstances;
+
+	int32 RimPaintedMeshes = 0;
+	int32 RimPaintedSlots = 0;
+	int32 RimPaintedLamps = 0;
+	int32 RimFallbackMeshes = 0;
+
 	WS2::FArenaDef Def;
 	FString KitName;
 	bool bConfigured = false;
@@ -135,6 +150,9 @@ private:
 	TArray<FPoisonPool> PoisonPools;
 	TArray<FSpeedField> SpeedFields;
 	TArray<FMovingWall> MovingWalls;
+
+	UPROPERTY(Replicated)
+	bool bLegacyArenaLayout = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_NetArenaId)
 	FString NetArenaId;

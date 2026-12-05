@@ -6,6 +6,7 @@
 namespace WS2WeaponVisual
 {
 	inline constexpr double ProjectileFlightHeight = 42.0;
+	inline constexpr float DartWindupSeconds = 0.065f;
 
 	struct FStyle
 	{
@@ -32,6 +33,7 @@ namespace WS2WeaponVisual
 	const FStyle& Profile(EWS2WeaponStyle Style);
 	EWS2WeaponStyle StyleFor(const FString& Id, const FString& Kind, const FString& Element);
 	FString ModelId(const FString& Id, EWS2WeaponStyle Style);
+	FString StarterMeshPath(const FString& ModelId);
 	FVector EmitterLocal(const FString& Id, EWS2WeaponStyle Style);
 	float AttackDuration(const FString& Id, EWS2WeaponStyle Style, bool bSwing);
 	FAttackPose AttackPose(const FString& Id, EWS2WeaponStyle Style, bool bSwing, float Age);

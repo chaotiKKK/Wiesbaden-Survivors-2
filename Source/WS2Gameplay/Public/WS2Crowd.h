@@ -10,6 +10,7 @@
 #include "WS2Math.h"
 #include "WS2RunState.h"
 #include "WS2ShooterTypes.h"
+#include "WS2SnapshotMotion.h"
 #include "WS2WeaponVisualTypes.h"
 #include "WS2Crowd.generated.h"
 
@@ -36,9 +37,9 @@ struct FWS2NetEnemy
 {
 	GENERATED_BODY()
 
-	UPROPERTY() FVector2D WorldPos = FVector2D::ZeroVector;
+	UPROPERTY() FVector_NetQuantize10 WorldPos = FVector::ZeroVector;
+	UPROPERTY() uint64 Life = 0;
 	UPROPERTY() float Radius = 12.f;
-	// Keep the reflected float for compatibility with the original LAN snapshot.
 	UPROPERTY() float Flash = 0.f;
 	UPROPERTY() int32 DefIndex = 0;
 	UPROPERTY() int32 BossIndex = -1;
@@ -47,6 +48,15 @@ struct FWS2NetEnemy
 	UPROPERTY() uint8 FacingYaw = 0;
 	UPROPERTY() uint8 HealPose = 0;
 	UPROPERTY() uint8 RangedPose = 0;
+};
+
+USTRUCT()
+struct FWS2NetEnemySnapshot
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TArray<FWS2NetEnemy> Rows;
+	UPROPERTY() double SampleAt = 0.0;
 };
 
 USTRUCT()
@@ -67,10 +77,20 @@ struct FWS2NetProjectile
 	GENERATED_BODY()
 
 	UPROPERTY() FVector_NetQuantize10 ViewPos = FVector::ZeroVector;
+	UPROPERTY() uint32 VisualId = 0;
 	UPROPERTY() float Radius = 8.f;
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 	UPROPERTY() EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
 	UPROPERTY() uint8 Heading = 0;
+};
+
+USTRUCT()
+struct FWS2NetProjectileSnapshot
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TArray<FWS2NetProjectile> Rows;
+	UPROPERTY() double SampleAt = 0.0;
 };
 
 USTRUCT()
@@ -144,6 +164,11 @@ public:
 
 	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
 		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false) const;
+	bool FindBullseyeTarget(const FVector2D& From, float MaxRange, int32& OutSlot,
+		uint64& OutLife, FVector2D& OutPosition) const;
+	bool GetBullseyeTarget(int32 Slot, uint64 Life, FVector2D& OutPosition) const;
+	bool HitBullseyeTarget(int32 Slot, uint64 Life, const FVector2D& From, float VolleyDamage,
+		FVector2D& OutPosition, float& OutDamageDealt);
 
 	/** Each returns bodies hit and can add the enemy HP removed to a shared accumulator. */
 	int32 DamageArc(const FVector2D& From, const FVector2D& Dir, float Range, float ArcDegrees,
@@ -173,7 +198,7 @@ public:
 	void MulticastPlaySfx(uint8 Sfx, FVector Location);
 
 	int32 GetAliveCount() const { return HasAuthority() ? AliveCount : NetAliveCount; }
-	int32 GetProjectileCount() const { return HasAuthority() ? Projectiles.Num() : NetProjectiles.Num(); }
+	int32 GetProjectileCount() const { return HasAuthority() ? Projectiles.Num() : NetProjectiles.Rows.Num(); }
 	int32 GetEnemyProjectileCount() const { return HasAuthority() ? EnemyProjectiles.Num() : NetShots.Num(); }
 	int32 GetPeakEnemies() const { return PeakEnemies; }
 	int32 GetProjectileFires() const { return ProjectileFires; }
@@ -222,6 +247,7 @@ public:
 
 	struct FEnemy
 	{
+		uint64 Life = 0;
 		FVector2D Pos = FVector2D::ZeroVector;
 		FVector2D Vel = FVector2D::ZeroVector;
 		FVector2D ChargeDir = FVector2D::ZeroVector;
@@ -299,6 +325,7 @@ public:
 		float Lifesteal = 0.f;
 		float ArmorPierce = 0.f;
 		TWeakObjectPtr<AWS2PlayerPawn> Shooter;
+		uint32 VisualId = 0;
 		int32 PierceLeft = 0;
 		bool bCrit = false;
 		FString Element;
@@ -412,13 +439,19 @@ private:
 	void UpdatePickups(float Dt);
 	void UpdateRender();
 	void UpdateNetSnapshot();
-	void RenderNetSnapshot();
+	void BeginClientEnemySnapshot();
+	void RenderClientEnemies(float DeltaSeconds);
+	void RenderNetGroundObjects();
+	WS2SnapshotMotion::FPose ClientEnemyPose(const FWS2NetEnemy& Enemy) const;
+	int32 SubmitClientEnemyBody(UInstancedStaticMeshComponent& Mesh, const FWS2NetEnemy& Enemy,
+		const FTransform& Transform, float VisualYaw);
 	void TraceTankSnapshot(const TCHAR* TraceRole) const;
 	bool StepHitFeedbackProof(float DeltaSeconds);
 	void InitHitFeedbackMeshes();
 	void ClearHitFeedbackMeshes();
 	void RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
-		bool bBoss, float Flash, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera);
+		bool bBoss, float Flash, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
+		const FWS2NetEnemy* ClientRow = nullptr);
 	uint8 GetRangedPose(const FEnemy& Enemy, double Now) const;
 	void TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
 		float VisualYaw, float RenderYaw, float Cast, bool bAuthored);
@@ -434,6 +467,7 @@ private:
 	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def);
 	void RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects);
 	void PublishBossDefeat(const FEnemy& Enemy);
+	static bool IsMetallicBossDefeat(int32 BossIndex);
 	bool UpdateBossDefeat();
 	void UpdateLocalCitySightlines(float DeltaSeconds, bool bBossDefeatShot);
 	void ClearBossDefeatRender();
@@ -448,8 +482,10 @@ private:
 	void LoadWeaponRenderAssets();
 	void ClearWeaponProjectileRender();
 	FVector ProjectileViewPosition(const FProjectile& Projectile) const;
+	void RenderClientProjectiles(float DeltaSeconds);
 	void RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
-		EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof = nullptr);
+		EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof = nullptr,
+		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr);
 	void RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects);
 	void EnsureEnemyShotMeshes();
 	void ClearEnemyShotMeshes();
@@ -463,7 +499,11 @@ private:
 
 	TArray<FEnemy> Enemies;
 	TArray<int32> FreeSlots;
+	uint64 NextEnemyLife = 0;
+	int32 FindNearestEnemyIndex(const FVector2D& From, float MaxRange,
+		float ProjectileClearance, bool bMeasureToEnemyEdge) const;
 	TArray<FProjectile> Projectiles;
+	uint32 NextProjectileVisualId = 0;
 	TArray<FEnemyShot> EnemyProjectiles;
 	TArray<FPickup> Pickups;
 	FWS2SpatialGrid Grid;
@@ -675,18 +715,50 @@ private:
 	float NetSnapshotTimer = 0.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_NetSnapshot)
-	TArray<FWS2NetEnemy> NetEnemies;
+	FWS2NetEnemySnapshot NetEnemies;
+
+	struct FClientEnemyTrack
+	{
+		WS2SnapshotMotion::FPose Displayed;
+		UInstancedStaticMeshComponent* Mesh = nullptr;
+		int32 InstanceIndex = INDEX_NONE;
+	};
+
+	struct FClientEnemyMesh
+	{
+		TArray<uint64> Lives;
+		TArray<FTransform> Transforms;
+		bool bTransformsDirty = false;
+	};
+
+	TMap<uint64, FClientEnemyTrack> ClientEnemyTracks;
+	TMap<UInstancedStaticMeshComponent*, FClientEnemyMesh> ClientEnemyMeshes;
+	TSet<uint64> ClientSnapshotLives;
+	TArray<WS2SnapshotMotion::FPose> EnemyBlendOrigins;
+	TMap<uint64, int32> TracedEnemyMotionLives;
+	double PreviousEnemySampleAt = 0.0;
+	double EnemyBlendDuration = 0.0;
+	double EnemyBlendAge = 0.0;
+	bool bClientEnemySnapshotPending = false;
+	bool bNetGroundObjectsDirty = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_NetProjectiles)
-	TArray<FWS2NetProjectile> NetProjectiles;
+	FWS2NetProjectileSnapshot NetProjectiles;
+
+	TMap<uint32, WS2SnapshotMotion::FPose> DisplayedProjectilePoses;
+	TArray<WS2SnapshotMotion::FPose> ProjectileBlendOrigins;
+	TMap<int32, TArray<FTransform>> ClientProjectileLayers;
+	double PreviousProjectileSampleAt = 0.0;
+	double ProjectileBlendDuration = 0.0;
+	double ProjectileBlendAge = 0.0;
 
 	UPROPERTY(Replicated)
 	TArray<FWS2WeaponFx> NetWeaponFx;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing = OnRep_NetGroundObjects)
 	TArray<FWS2NetEnemyShot> NetShots;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing = OnRep_NetGroundObjects)
 	TArray<FWS2NetPickup> NetPickups;
 
 	UPROPERTY(Replicated)
@@ -697,6 +769,9 @@ private:
 
 	UFUNCTION()
 	void OnRep_NetProjectiles();
+
+	UFUNCTION()
+	void OnRep_NetGroundObjects();
 
 	float ElapsedTime = 0.f;
 	int32 AliveCount = 0;

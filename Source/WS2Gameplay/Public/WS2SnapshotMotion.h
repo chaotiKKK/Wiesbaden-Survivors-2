@@ -1,0 +1,38 @@
+#pragma once
+
+#include "Math/UnrealMathUtility.h"
+#include "Math/Vector.h"
+
+namespace WS2SnapshotMotion
+{
+	inline constexpr double SnapshotInterval = 0.05;
+
+	struct FPose
+	{
+		FVector Position = FVector::ZeroVector;
+		double Heading = 0.0;
+	};
+
+	inline double BlendDuration(double PreviousAt, double SampleAt)
+	{
+		return PreviousAt > 0.0 ? FMath::Clamp(SampleAt - PreviousAt, 0.0, SnapshotInterval) : 0.0;
+	}
+
+	inline double Progress(double Age, double Duration)
+	{
+		return Duration > 0.0 ? FMath::Clamp(Age / Duration, 0.0, 1.0) : 1.0;
+	}
+
+	inline FPose Interpolate(const FPose& From, const FPose& To, double Alpha)
+	{
+		return {FMath::Lerp(From.Position, To.Position, Alpha),
+			FMath::UnwindDegrees(From.Heading + FMath::FindDeltaAngleDegrees(From.Heading, To.Heading) * Alpha)};
+	}
+
+	inline FPose EnemyBlendOrigin(const FPose& Target, const FPose* Displayed)
+	{
+		constexpr double MaxContinuousStep = 96.0;
+		return Displayed && FVector::DistSquared(Displayed->Position, Target.Position) <= FMath::Square(MaxContinuousStep)
+			? *Displayed : Target;
+	}
+}

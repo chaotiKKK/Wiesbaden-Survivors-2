@@ -27,6 +27,7 @@ public:
 	void SetArenaExtent(const FVector2D& InExtent);
 	void ApplyCombatImpact(const FWS2CameraImpact& Impact, const APawn* LocalPawn);
 	void SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct);
+	void HoldBossDefeatFrame(const FVector2D& WorldPosition, double Seconds);
 	/** Input X is screen right and input Y is screen up. */
 	static FVector2D ScreenToWorldMovement(const FVector2D& ScreenInput);
 	static FVector2D WorldToScreenMovement(const FVector2D& WorldInput);
@@ -64,6 +65,8 @@ private:
 	bool bImpactFrameTraced = false;
 	bool bBossFrame = false;
 	FVector2D BossPos = FVector2D::ZeroVector;
+	FVector2D BossDefeatPosition = FVector2D::ZeroVector;
+	double BossDefeatFrameUntil = 0.0;
 	bool bLeadLogged = false;
 	FString LastBand = TEXT("");
 	int32 ShakeCount = 0;

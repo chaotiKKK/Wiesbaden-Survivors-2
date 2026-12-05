@@ -1,4 +1,4 @@
-"""Build the seven original hand-held tool and sound props for WS2."""
+"""Build the original hand-held tools, sound props and dart for WS2."""
 
 import argparse
 from array import array
@@ -26,6 +26,7 @@ PALETTE = {
     "ceramic": "DED2AF", "blue": "43BFED", "blue_white": "A7F3FF",
     "purple": "865D9F", "plum": "4F385D", "lilac": "D1ACDC",
     "orange": "C66C3D", "rust": "834537", "apricot": "E29568",
+    "flight_red": "CA3D3B", "flight_light": "E86D52", "flight_shadow": "8C2C36",
 }
 SCREEN_SIZE = 256
 CAMERA_DIRECTION = Vector((-0.36, -0.72, 1.50)).normalized()
@@ -242,9 +243,59 @@ def hammer():
     return p
 
 
+def dart():
+    prop = Prop()
+
+    def knurl(index):
+        return "amber" if index % 2 == 0 else "brass"
+
+    # Local +X is the point. Keep the throwing pinch on the knurled barrel at the origin.
+    profile = (
+        (-.155, .0036, "flight_shadow"), (-.148, .0052, "flight_red"),
+        (-.135, .0052, "dark_red"), (-.127, .0045, "iron"),
+        (-.067, .0045, "steel"), (-.057, .0081, "iron"),
+        (-.049, .0105, "dark_brass"), (-.037, .0132, "brass"),
+        (-.025, .0142, knurl), (-.016, .0127, "dark_brass"),
+        (-.011, .0142, knurl), (.003, .0142, "amber"),
+        (.010, .0127, "dark_brass"), (.015, .0142, knurl),
+        (.031, .0142, "brass"), (.040, .0123, "amber"),
+        (.053, .0105, "brass"), (.066, .0070, "edge"),
+        (.074, .0042, "steel"), (.117, .0028, "edge"),
+        (.135, .0005, "edge"),
+    )
+    prop.tube([(x, 0, 0, radius, radius) for x, radius, _ in profile],
+              [color for _, _, color in profile[:-1]], "edge", 10)
+
+    # A shallow crease and swatches distinguish the four thin molded flights under oblique light.
+    outline = [(-.154, .0035), (-.055, .0048), (-.102, .028), (-.126, .048),
+               (-.146, .046), (-.154, .027)]
+    colors = ("flight_shadow", "flight_red", "flight_light", "flight_light", "flight_red", "flight_red")
+    for quarter in range(4):
+        angle = pi / 8 + quarter * pi / 2
+        outward = Vector((0, cos(angle), sin(angle)))
+        across = Vector((0, -sin(angle), cos(angle)))
+        first = len(prop.points)
+        sides = len(outline)
+        for sign in (-1, 1):
+            prop.points.extend(Vector((x, 0, 0)) + radius * outward + sign * .0009 * across
+                               for x, radius in outline)
+        for index in range(sides):
+            following = (index + 1) % sides
+            prop.face((first + index, first + following, first + sides + following, first + sides + index),
+                      "flight_shadow")
+        for face, sign in enumerate((-1, 1)):
+            ridge = len(prop.points)
+            prop.points.append(Vector((-.124, 0, 0)) + .019 * outward + sign * .0024 * across)
+            for index, color in enumerate(colors):
+                current = first + face * sides + index
+                following = first + face * sides + (index + 1) % sides
+                prop.face((current, following, ridge) if sign > 0 else (following, current, ridge), color)
+    return prop
+
+
 MODELS = {
     "nunchaku": nunchaku, "tesla": tesla, "musiknoten": musiknoten, "wrench": wrench,
-    "sonic": sonic, "ratschlaege": ratschlaege, "hammer": hammer,
+    "sonic": sonic, "ratschlaege": ratschlaege, "hammer": hammer, "dart": dart,
 }
 
 
@@ -353,6 +404,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)
+    parser.add_argument("--weapon", choices=MODELS, help="Build and publish a single weapon's FBX and sprite")
     opts = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     root, evidence = opts.project.resolve(), opts.evidence.resolve()
     if not (root / "WiesbadenSurvivors2.uproject").is_file():
@@ -392,15 +444,17 @@ def main():
     camera.data.type = "ORTHO"
     scene.camera = camera
 
-    models = [make_object(identity, definition(), material, prop_collection) for identity, definition in MODELS.items()]
+    identities = (opts.weapon,) if opts.weapon else tuple(MODELS)
+    models = [make_object(identity, MODELS[identity](), material, prop_collection) for identity in identities]
     staged = []
     report = {}
-    for identity, (obj, triangles) in zip(MODELS, models, strict=True):
+    for identity, (obj, triangles) in zip(identities, models, strict=True):
         fbx = evidence / f"{obj.name}.fbx"
         png = evidence / f"T_WS2Starter_{identity}.png"
         swatches = export_and_verify(obj, triangles, fbx)
         size = [(min(v.co[i] for v in obj.data.vertices), max(v.co[i] for v in obj.data.vertices)) for i in range(3)]
-        if not -.15 <= size[0][0] < 0 < .18 <= size[0][1] <= .55:
+        rear_limit, forward_min = (-.17, .12) if identity == "dart" else (-.15, .18)
+        if not rear_limit <= size[0][0] < 0 < forward_min <= size[0][1] <= .55:
             raise ValueError(f"{obj.name} violates the grip or forward bounds: {size}")
         for other, _ in models:
             other.hide_render = other is not obj
@@ -415,16 +469,20 @@ def main():
         staged.extend([(fbx, "Art/Export/Weapons/Starter"), (png, "Art/Textures/Weapons/Starter")])
         print(f"WS2_STARTER_TOOL_OK {identity} triangles={len(triangles)} palette={swatches} alpha={coverage}", flush=True)
 
-    for index, (obj, _) in enumerate(models):
-        obj.hide_render = False
-        obj.location = ((index % 4) * .72 - 1.07, (.5 - index // 4) * .60, 0.0)
-    camera.location = CAMERA_DIRECTION * 4.0
-    camera.rotation_euler = (-CAMERA_DIRECTION).to_track_quat("-Z", "Y").to_euler()
-    camera.data.ortho_scale = 3.6
-    scene.render.filepath = "//starter_tools.png"
-    source = evidence / "starter_tools.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=str(source), compress=True)
-    staged.append((source, "Art/Source"))
+    if opts.weapon:
+        scene.render.filepath = f"//T_WS2Starter_{opts.weapon}.png"
+        bpy.ops.wm.save_as_mainfile(filepath=str(evidence / f"starter_{opts.weapon}.blend"), compress=True)
+    else:
+        for index, (obj, _) in enumerate(models):
+            obj.hide_render = False
+            obj.location = ((index % 4) * .72 - 1.07, (.5 - index // 4) * .60, 0.0)
+        camera.location = CAMERA_DIRECTION * 4.0
+        camera.rotation_euler = (-CAMERA_DIRECTION).to_track_quat("-Z", "Y").to_euler()
+        camera.data.ortho_scale = 3.6
+        scene.render.filepath = "//starter_tools.png"
+        source = evidence / "starter_tools.blend"
+        bpy.ops.wm.save_as_mainfile(filepath=str(source), compress=True)
+        staged.append((source, "Art/Source"))
     for path, relative_dir in staged:
         destination = root / relative_dir / path.name
         destination.parent.mkdir(parents=True, exist_ok=True)

@@ -61,6 +61,11 @@ public:
 	void ReviveAt(const FVector& Location);
 	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
 	void PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	void PrepareDartThrow(const FVector2D& Direction, float Delay);
+	void CancelDartThrow();
+	void RefreshDartMagazineView();
+	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
+	float GetDartReloadSecondsLeft() const;
 	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
 	FString GetPresentedWeaponId() const;
 	UFUNCTION(NetMulticast, Unreliable)
@@ -228,6 +233,12 @@ private:
 	UPROPERTY(Replicated)
 	FWS2WeaponFireView WeaponFireView;
 
+	UPROPERTY(Replicated)
+	int32 DartRoundsRemaining = INDEX_NONE;
+
+	UPROPERTY(Replicated)
+	float DartReloadReadyAt = 0.f;
+
 	FName LoadedWeaponLook = NAME_None;
 	TSet<FName> TracedWeaponEmitters;
 
@@ -285,13 +296,15 @@ private:
 	double ReviveProtectionUntil = 0.0;
 	float AbilityPoisonUntil = 0.f;
 
-	enum class EAbilityEmitter : uint8 { None, Turret, DelayedBlast, Pull };
+	enum class EAbilityEmitter : uint8 { None, Turret, DelayedBlast, Pull, Bullseye };
 	EAbilityEmitter AbilityEmitter = EAbilityEmitter::None;
 	FVector2D AbilityEmitterOrigin = FVector2D::ZeroVector;
 	float AbilityEmitterNext = 0.f;
 	float AbilityEmitterEnd = 0.f;
 	float AbilityEmitterPower = 0.f;
 	float AbilityEmitterRadius = 0.f;
+	int32 BullseyeTargetSlot = INDEX_NONE;
+	uint64 BullseyeTargetLife = 0;
 	int32 HeroAbilitySequence = 0;
 	int32 HeroAbilityLastEffect = 0;
 

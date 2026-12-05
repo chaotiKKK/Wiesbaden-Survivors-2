@@ -8,7 +8,7 @@
 namespace
 {
 	constexpr int32 FragmentCount = 13;
-	constexpr int32 SparkCount = 9;
+	constexpr int32 SparkCount = 16;
 	constexpr int32 DustPuffs = 9;
 	constexpr int32 RingSegments = 24;
 	constexpr double LiveBossHeight = 20.0;
@@ -127,6 +127,15 @@ int32 AWS2Crowd::DrawBossDefeat(const FWS2BossDefeatCue& Cue, float Progress)
 		}
 	}
 
+	const bool bMetallic = IsMetallicBossDefeat(Cue.BossIndex);
+	const FLinearColor FragmentTint = bMetallic ? FLinearColor(0.27f, 0.30f, 0.34f) : FLinearColor(0.45f, 0.31f, 0.19f);
+	const FLinearColor SparkTint = bMetallic ? FLinearColor(3.15f, 1.16f, 0.31f) : FLinearColor(1.92f, 1.32f, 0.63f);
+	const FLinearColor RingTint = bMetallic ? FLinearColor(0.64f, 0.31f, 0.13f) : FLinearColor(0.53f, 0.34f, 0.18f);
+	const float RingLight = 1.f - 0.72f * FMath::SmoothStep(0.06f, 0.84f, Progress);
+	CastChecked<UMaterialInstanceDynamic>(BossDefeatFragments->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), FragmentTint);
+	CastChecked<UMaterialInstanceDynamic>(BossDefeatSparks->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), SparkTint);
+	CastChecked<UMaterialInstanceDynamic>(BossDefeatRing->GetMaterial(0))->SetVectorParameterValue(TEXT("Color"), RingTint * RingLight);
+
 	const double Radius = FMath::Max(Bounds.BoxExtent.X, Bounds.BoxExtent.Y) * *BaseScale;
 	const double Fade = 1.0 - FMath::SmoothStep(0.59f, 1.f, Progress);
 	FRandomStream Random(static_cast<int32>(Cue.Serial));
@@ -150,42 +159,46 @@ int32 AWS2Crowd::DrawBossDefeat(const FWS2BossDefeatCue& Cue, float Progress)
 	FRandomStream SparkRandom(static_cast<int32>(Cue.Serial ^ 0x37b5u));
 	for (int32 Index = 0; Index < SparkCount; ++Index)
 	{
-		const double Life = SparkRandom.FRandRange(0.18f, 0.38f);
+		const double Life = SparkRandom.FRandRange(0.42f, 0.67f);
 		const double Flight = Progress / Life;
 		const FVector2D Direction(FRotator(0.0, Facing + SparkRandom.FRandRange(0.f, 360.f), 0.0).Vector());
-		const double Speed = SparkRandom.FRandRange(0.75f, 1.9f);
-		const double Peak = SparkRandom.FRandRange(37.f, 93.f);
+		const double Speed = SparkRandom.FRandRange(0.78f, bMetallic ? 1.78f : 1.42f);
+		const double Peak = SparkRandom.FRandRange(23.f, bMetallic ? 78.f : 55.f);
 		if (Flight >= 1.0)
 		{
 			continue;
 		}
-		const FVector Velocity(Direction * Radius * Speed, Peak * (1.4 - 2.4 * Flight));
-		const FVector Position = Origin + FVector(Direction * (Radius * 0.27 + Flight * Radius * Speed),
-			19.0 + Peak * Flight * (1.4 - 0.75 * Flight));
-		const double Brightness = FMath::Square(1.0 - Flight);
+		const double Push = Flight * (1.55 - 0.55 * Flight);
+		const FVector Velocity(Direction * Radius * Speed * (1.55 - 1.10 * Flight), Peak * (1.55 - 3.10 * Flight));
+		const FVector Position = Origin + FVector(Direction * Radius * (0.50 + Push * Speed),
+			19.0 + Peak * Flight * (1.55 - 1.55 * Flight));
+		const double FadeSpark = 1.0 - FMath::SmoothStep(0.44, 1.0, Flight);
+		const double Thickness = (bMetallic ? 0.035 : 0.029) * FadeSpark;
 		BossDefeatSparks->AddInstance(FTransform(Velocity.Rotation(), Position,
-			FVector(0.30 * Brightness + 0.03, 0.023 * Brightness, 0.023 * Brightness)), true);
+			FVector((bMetallic ? 0.46 : 0.34) * FadeSpark, Thickness, Thickness)), true);
 	}
 
 	if (BossDefeatDust)
 	{
-		const float Opacity = 0.57f * FMath::SmoothStep(0.04f, 0.24f, Progress)
-			* (1.f - FMath::SmoothStep(0.47f, 1.f, Progress));
-		if (UMaterialInstanceDynamic* Dust = Cast<UMaterialInstanceDynamic>(BossDefeatDust->GetMaterial(0)))
-		{
-			Dust->SetScalarParameterValue(TEXT("Opacity"), Opacity);
-		}
-		const double Spread = FMath::SmoothStep(0.03f, 0.87f, Progress);
+		const float Opacity = 0.79f * FMath::SmoothStep(0.04f, 0.23f, Progress)
+			* (1.f - FMath::SmoothStep(0.41f, 1.f, Progress));
+		UMaterialInstanceDynamic* Dust = CastChecked<UMaterialInstanceDynamic>(BossDefeatDust->GetMaterial(0));
+		Dust->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+		Dust->SetVectorParameterValue(TEXT("Tint"),
+			bMetallic ? FLinearColor(0.25f, 0.34f, 0.45f) : FLinearColor(0.52f, 0.36f, 0.23f));
+		const double Spread = 1.0 - FMath::Square(1.0 - Progress);
 		FRandomStream DustRandom(static_cast<int32>(Cue.Serial ^ 0x4eedu));
 		for (int32 Index = 0; Index < DustPuffs && Opacity > 0.008f; ++Index)
 		{
 			const double Heading = Facing + (Index + DustRandom.FRandRange(-0.28f, 0.28f)) * (360.0 / DustPuffs);
-			const double Drift = Radius * DustRandom.FRandRange(0.50f, 1.12f) * Spread;
+			// Lead with a ground-hugging burst that clears the collapsing silhouette.
+			const double Drift = Radius * (0.44 + Spread * DustRandom.FRandRange(0.72f, 1.16f));
 			const FVector Position = Origin + FRotator(0.0, Heading, 0.0).Vector() * Drift
-				+ FVector(0.0, 0.0, 8.0 + Index * 0.35 + Spread * 42.0);
-			const double Size = Radius * (0.25 + Spread * DustRandom.FRandRange(0.60f, 1.14f)) * 0.01;
+				+ FVector(0.0, 0.0, 9.0 + Index * 0.7 + Spread * (bMetallic ? 26.0 : 17.0));
+			const double Size = Radius * (0.44 + Spread * DustRandom.FRandRange(0.86f, 1.36f)) * 0.01;
+			const double Flatten = DustRandom.FRandRange(0.69f, 0.96f);
 			BossDefeatDust->AddInstance(FTransform(FRotator(0.0, Heading + 32.0 * Spread, 0.0), Position,
-				FVector(Size, Size * 0.71, 1.0)), true);
+				FVector(Size, Size * Flatten, 1.0)), true);
 		}
 	}
 

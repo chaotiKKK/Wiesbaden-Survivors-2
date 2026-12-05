@@ -3,6 +3,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
 #include "WS2Arena.h"
+#include "WS2Dart.h"
 #include "WS2Data.h"
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
@@ -97,6 +98,12 @@ bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 	for (const FWS2SoloWeaponCheckpoint& Slot : Pawn.Weapons)
 	{
 		if (Slot.Rng == 0 || !FiniteNonnegative(Slot.Cooldown))
+		{
+			return false;
+		}
+		if (Slot.DartRoundsRemaining != INDEX_NONE && (Slot.Id != TEXT("dart")
+			|| Slot.DartRoundsRemaining < 0 || Slot.DartRoundsRemaining > WS2Dart::MagazineSize
+			|| (Slot.DartRoundsRemaining == 0 && Slot.Cooldown > WS2Dart::ReloadSeconds)))
 		{
 			return false;
 		}

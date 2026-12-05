@@ -47,7 +47,7 @@
       "build": "normal",
       "head": "#ffd7a1",
       "hat": "pony",
-      "prop": "nunchaku",
+      "prop": "none",
       "chest": "#fff"
     },
     "stats": {
@@ -56,12 +56,12 @@
       "luck": 15,
       "dmgP": -10
     },
-    "startWeapon": "nunchaku",
+    "startWeapon": "dart",
     "ability": {
-      "id": "heilaura",
-      "name": "Heilaura",
-      "cd": 12,
-      "desc": "Heilt nahe Teammitglieder und gewährt kurz Rüstung und Schutz vor Giftfeldern."
+      "id": "bullseye",
+      "name": "Bullseye",
+      "cd": 15,
+      "desc": "Wirft zwölf Dartpfeile gleichzeitig ins Bullseye eines Gegners."
     },
     "synergy": {
       "cls": "medical",

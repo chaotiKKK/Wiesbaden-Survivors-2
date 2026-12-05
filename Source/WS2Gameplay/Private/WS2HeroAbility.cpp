@@ -4,6 +4,7 @@
 #include "WS2Arena.h"
 #include "WS2Audio.h"
 #include "WS2Crowd.h"
+#include "WS2Dart.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
@@ -17,7 +18,7 @@ namespace
 	enum class EHeroPower : uint8
 	{
 		None, Water, Heal, Dash, Mark, Rave, Overdrive, Fortune, Turret,
-		Emergency, Chord, Pull, Kiosk, Walla, Blast, Hook, Arrest
+		Emergency, Chord, Pull, Kiosk, Walla, Blast, Hook, Arrest, Bullseye
 	};
 
 	EHeroPower GetPower(const FString& Id)
@@ -30,7 +31,8 @@ namespace
 			{TEXT("notstrom"), EHeroPower::Emergency}, {TEXT("powerchord"), EHeroPower::Chord},
 			{TEXT("schiedsgericht"), EHeroPower::Pull}, {TEXT("kiosk"), EHeroPower::Kiosk},
 			{TEXT("walla"), EHeroPower::Walla}, {TEXT("sprengsatz"), EHeroPower::Blast},
-			{TEXT("kralle"), EHeroPower::Hook}, {TEXT("festnahme"), EHeroPower::Arrest}
+			{TEXT("kralle"), EHeroPower::Hook}, {TEXT("festnahme"), EHeroPower::Arrest},
+			{TEXT("bullseye"), EHeroPower::Bullseye}
 		};
 		const EHeroPower* Power = Powers.Find(Id);
 		return Power ? *Power : EHeroPower::None;
@@ -101,6 +103,8 @@ void AWS2PlayerPawn::ResetHeroAbility()
 	AbilityMoveUntil = AbilityAttackUntil = AbilityCritUntil = AbilityArmorUntil = 0.f;
 	AbilityProtectionUntil = AbilityPoisonUntil = 0.f;
 	AbilityEmitter = EAbilityEmitter::None;
+	BullseyeTargetSlot = INDEX_NONE;
+	BullseyeTargetLife = 0;
 	HeroAbilitySequence = HeroAbilityLastEffect = 0;
 }
 
@@ -269,6 +273,28 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		});
 		Ring(EWS2AbilityCueShape::Field, At, 460.f, Mint, 0.87f);
 		break;
+	case EHeroPower::Bullseye:
+	{
+		constexpr float Range = 720.f;
+		FVector2D Target;
+		if (!Crowd->FindBullseyeTarget(At, Range, BullseyeTargetSlot, BullseyeTargetLife, Target))
+		{
+			return false;
+		}
+		Emit(EAbilityEmitter::Bullseye, At, WS2Dart::VolleyFlightSeconds,
+			WS2Dart::VolleyFlightSeconds + 0.6f, WS2Dart::MagazineSize * 8.f * Scale, Range);
+		SetHeroAbilityCue(EWS2AbilityCueShape::DartVolley, At, Target, 42.f, Gold,
+			WS2Dart::VolleyFlightSeconds, *Arena);
+		const FVector2D Direction = (Target - At).GetSafeNormal();
+		HeroAbilityCue.Origin = GetWeaponEmitterWorld(TEXT("dart"), Direction, EWS2WeaponStyle::Brass);
+		PlayWeaponAttack(TEXT("dart"), Direction, EWS2WeaponStyle::Brass);
+		Crowd->RegisterShot(WS2Dart::MagazineSize);
+		Effect = WS2Dart::MagazineSize;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("DART VOLLEY CAST serial=%d count=%d target=%d time=%.3f x=%.1f y=%.1f"),
+			HeroAbilitySequence + 1, Effect, BullseyeTargetSlot, Now, Target.X, Target.Y));
+		break;
+	}
 	case EHeroPower::Dash:
 	{
 		const FVector2D Heading = LastAbilityMove.IsNearlyZero() ? Aim : LastAbilityMove;
@@ -429,12 +455,60 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 		AbilityEmitter = EAbilityEmitter::None;
 		return;
 	}
-	if (Now < AbilityEmitterNext || !GameMode.GetDirector() || !GameMode.GetDirector()->IsWaveActive() || GameMode.IsShopOpen())
+	if (!GameMode.GetDirector() || !GameMode.GetDirector()->IsWaveActive() || GameMode.IsShopOpen())
 	{
 		return;
 	}
 
 	const FVector2D At = AbilityEmitterOrigin;
+	if (AbilityEmitter == EAbilityEmitter::Bullseye)
+	{
+		FVector2D Target;
+		bool bHasTarget = Crowd->GetBullseyeTarget(BullseyeTargetSlot, BullseyeTargetLife, Target);
+		if (!bHasTarget)
+		{
+			// A co-op partner can finish the original target during the flight.
+			bHasTarget = Crowd->FindBullseyeTarget(At, AbilityEmitterRadius, BullseyeTargetSlot, BullseyeTargetLife, Target);
+		}
+
+		if (Now < AbilityEmitterNext)
+		{
+			if (bHasTarget)
+			{
+				const FVector UpdatedTarget = CueWorld(*Arena, Target);
+				if (FVector::DistSquared(UpdatedTarget, HeroAbilityCue.Target) > FMath::Square(8.0))
+				{
+					HeroAbilityCue.Target = UpdatedTarget;
+					ForceNetUpdate();
+				}
+			}
+			return;
+		}
+
+		AbilityEmitter = EAbilityEmitter::None;
+		float DamageDealt = 0.f;
+		if (!bHasTarget || !Crowd->HitBullseyeTarget(BullseyeTargetSlot, BullseyeTargetLife, At, AbilityEmitterPower,
+			Target, DamageDealt))
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("DART VOLLEY CANCEL serial=%d reason=no_target"), HeroAbilitySequence));
+			return;
+		}
+
+		SetHeroAbilityCue(EWS2AbilityCueShape::Bullseye, Target, Target, 39.f, FColor(255, 95, 92),
+			WS2Dart::BullseyeSeconds, *Arena);
+		ForceNetUpdate();
+		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::AbilityImpact), HeroAbilityCue.Origin);
+		GameMode.QueueCameraImpact(Target, EWS2CameraImpactKind::Ability);
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("DART VOLLEY IMPACT serial=%d darts=%d target=%d time=%.3f damage=%.2f x=%.1f y=%.1f"),
+			HeroAbilitySequence, WS2Dart::MagazineSize, BullseyeTargetSlot, Now, DamageDealt, Target.X, Target.Y));
+		return;
+	}
+	if (Now < AbilityEmitterNext)
+	{
+		return;
+	}
+
 	const FVector2D DefaultDirection(1.f, 0.f);
 	if (AbilityEmitter == EAbilityEmitter::Turret)
 	{
@@ -566,6 +640,18 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 		{
 			Report(FString::Printf(TEXT("ABILITY HEAL PROOF gain=%.2f armor=%.2f poisonProtected=%d"),
 				Hp - MaxHp * 0.45f, AbilityArmorBonus, IsProtectedFromPoison() ? 1 : 0));
+		}
+		else if (Power == EHeroPower::Bullseye)
+		{
+			const int32 HitsBefore = Crowd->GetProjectileHits();
+			const float FrontBefore = EnemyHp(Front);
+			const float BackBefore = EnemyHp(Back);
+			TickHeroAbility(GameMode);
+			const float EarlyLoss = FrontBefore - EnemyHp(Front) + BackBefore - EnemyHp(Back);
+			AbilityEmitterNext = HeroAbilityNow();
+			TickHeroAbility(GameMode);
+			Report(FString::Printf(TEXT("ABILITY BULLSEYE PROOF darts=%d earlyLoss=%.2f frontLoss=%.2f rearLoss=%.2f"),
+				Crowd->GetProjectileHits() - HitsBefore, EarlyLoss, FrontBefore - EnemyHp(Front), BackBefore - EnemyHp(Back)));
 		}
 		else if (Power == EHeroPower::Emergency)
 		{

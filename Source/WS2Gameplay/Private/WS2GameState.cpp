@@ -91,6 +91,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, BossPhase);
 	DOREPLIFETIME(AWS2GameState, BossWorldPos);
 	DOREPLIFETIME(AWS2GameState, BossWarnings);
+	DOREPLIFETIME(AWS2GameState, SpawnWarnings);
 	DOREPLIFETIME(AWS2GameState, ArenaName);
 	DOREPLIFETIME(AWS2GameState, ArenaId);
 	DOREPLIFETIME(AWS2GameState, ArenaMods);

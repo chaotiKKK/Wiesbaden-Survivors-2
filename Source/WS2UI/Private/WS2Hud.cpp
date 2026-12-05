@@ -1,12 +1,20 @@
 #include "WS2Hud.h"
 
 #include "WS2Data.h"
+#include "WS2Dart.h"
 
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/Texture2D.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
+#include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Accessibility/SlateWidgetAccessibleTypes.h"
 #include "Widgets/Images/SImage.h"
@@ -70,16 +78,64 @@ namespace
 		return FString::Join(Effects, TEXT("  ·  "));
 	}
 
+	FVector2D PlayerMarkerAnchor(const FVector2D& Position, const FVector2D& Size, double Unit)
+	{
+		const double MarginX = FMath::Min(24.0 * Unit, Size.X * 0.5);
+		const double MarginY = FMath::Min(33.0 * Unit, Size.Y * 0.5);
+		return FVector2D(FMath::Clamp(Position.X * Size.X, MarginX, Size.X - MarginX),
+			FMath::Clamp(Position.Y * Size.Y, MarginY, Size.Y - MarginY));
+	}
+
+	FBox2D PlaceBullseyeLabel(const FBox2D& View, const FBox2D& Impact, const FBox2D& Marker,
+		const FVector2D& TextSize, double Gap)
+	{
+		const FVector2D Half = TextSize * 0.5;
+		const FVector2D Center = Impact.GetCenter();
+		const FVector2D Choices[] = {
+			{Center.X, Impact.Min.Y - Gap - Half.Y},
+			{Center.X, Impact.Max.Y + Gap + Half.Y},
+			{Impact.Max.X + Gap + Half.X, Center.Y},
+			{Impact.Min.X - Gap - Half.X, Center.Y},
+		};
+		const FVector2D MinCenter = View.Min + Half;
+		const FVector2D MaxCenter(FMath::Max(MinCenter.X, View.Max.X - Half.X),
+			FMath::Max(MinCenter.Y, View.Max.Y - Half.Y));
+		double LeastOverlap = TNumericLimits<double>::Max();
+		FBox2D Best;
+		for (const FVector2D& Choice : Choices)
+		{
+			const FVector2D Fit(FMath::Clamp(Choice.X, MinCenter.X, MaxCenter.X),
+				FMath::Clamp(Choice.Y, MinCenter.Y, MaxCenter.Y));
+			const FBox2D Label(Fit - Half, Fit + Half);
+			const double Overlap = Label.Overlap(Impact).GetArea()
+				+ (Marker.bIsValid ? 2.0 * Label.Overlap(Marker).GetArea() : 0.0);
+			if (Overlap < LeastOverlap)
+			{
+				Best = Label;
+				LeastOverlap = Overlap;
+			}
+			if (Overlap <= 0.0)
+			{
+				break;
+			}
+		}
+		return Best;
+	}
+
 	class SWS2AbilityTelegraphs final : public SLeafWidget
 	{
 	public:
 		SLATE_BEGIN_ARGS(SWS2AbilityTelegraphs) {}
 			SLATE_EVENT(FWS2GatherAbilityPaths, GatherAbilityPaths)
+			SLATE_ARGUMENT(EWS2AbilityPathLayer, PathLayer)
+			SLATE_ATTRIBUTE(TOptional<FVector2D>, LocalPlayerMarker)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			GatherAbilityPaths = InArgs._GatherAbilityPaths;
+			PathLayer = InArgs._PathLayer;
+			LocalPlayerMarker = InArgs._LocalPlayerMarker;
 			ForceVolatile(true);
 		}
 
@@ -90,7 +146,7 @@ namespace
 			FSlateWindowElementList& DrawElements, int32 Layer, const FWidgetStyle&, bool) const override
 		{
 			TArray<FWS2AbilityScreenPath> Paths;
-			GatherAbilityPaths.ExecuteIfBound(Paths);
+			GatherAbilityPaths.ExecuteIfBound(Paths, PathLayer);
 			const FVector2f Size(Geometry.GetLocalSize());
 			const float DpiScale = Geometry.GetAccumulatedLayoutTransform().GetScale();
 			const float Unit = FMath::Clamp(Size.Y * DpiScale / 900.f, 0.85f, 1.5f) / DpiScale;
@@ -100,6 +156,42 @@ namespace
 				for (FVector2f& Point : Path.Points)
 				{
 					Point = FVector2f(Point.X * Size.X, Point.Y * Size.Y);
+				}
+				if (!Path.Label.IsEmpty() && !Path.Points.IsEmpty())
+				{
+					FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", FMath::RoundToInt(19.f * Unit));
+					Font.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt(2.f * Unit));
+					Font.OutlineSettings.OutlineColor = FLinearColor(0.012f, 0.02f, 0.032f, Path.Tint.A);
+					const FVector2D TextSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Path.Label, Font);
+					FVector2D TopLeft = FVector2D(Path.Points[0]) - FVector2D(TextSize.X * 0.5, TextSize.Y);
+					if (Path.Label == TEXT("BULLSEYE"))
+					{
+						const FVector2D ViewSize(Size);
+						const double Inset = FMath::Min(6.0 * Unit, 0.25 * FMath::Min(ViewSize.X, ViewSize.Y));
+						const FVector2D Padding(Inset, Inset);
+						const FBox2D View(Padding, ViewSize - Padding);
+						const TOptional<FVector2D> PlayerPosition = LocalPlayerMarker.Get(TOptional<FVector2D>());
+						FBox2D Marker(ForceInit);
+						if (PlayerPosition.IsSet())
+						{
+							const FVector2D Anchor = PlayerMarkerAnchor(PlayerPosition.GetValue(), ViewSize, Unit);
+							Marker = FBox2D(Anchor + FVector2D(-27.0, -36.0) * Unit,
+								Anchor + FVector2D(27.0, 23.0) * Unit);
+						}
+						const FBox2D& Subject = Path.LabelSubjectBounds;
+						const FVector2D Anchor = FVector2D(Path.Points[0]) + FVector2D(0.0, 22.0 * Unit);
+						const FBox2D Impact = Subject.bIsValid
+							? FBox2D(Subject.Min * ViewSize, Subject.Max * ViewSize) : FBox2D(Anchor, Anchor);
+						const double Outline = Font.OutlineSettings.OutlineSize;
+						const FBox2D Label = PlaceBullseyeLabel(View, Impact, Marker,
+							TextSize + FVector2D(Outline * 2.0, Outline * 2.0), 5.0 * Unit);
+						TopLeft = Label.Min + FVector2D(Outline, Outline);
+						TraceBullseyeLayout(View, Label, Impact, Marker, DpiScale);
+					}
+					FSlateDrawElement::MakeText(DrawElements, Layer + 1,
+						Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TopLeft)),
+						Path.Label, Font, ESlateDrawEffect::NoPixelSnapping, Path.Tint);
+					continue;
 				}
 				const bool bBossWarning = Path.BossSerial > 0;
 				const float Opacity = Path.Tint.A * (Path.bAccent && !bBossWarning ? 0.58f : 1.f);
@@ -123,7 +215,50 @@ namespace
 			return Paths.IsEmpty() ? Layer : Layer + 1;
 		}
 
+		void TraceBullseyeLayout(const FBox2D& View, const FBox2D& Label, const FBox2D& Impact,
+			const FBox2D& Marker, double DpiScale) const
+		{
+			static const FString TracePath = []
+			{
+				FString Path;
+				FParse::Value(FCommandLine::Get(), TEXT("ws2bullseyelayout="), Path);
+				if (!Path.IsEmpty())
+				{
+					IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+				}
+				return Path;
+			}();
+			if (TracePath.IsEmpty())
+			{
+				return;
+			}
+			const double Now = FPlatformTime::Seconds();
+			if (Now < NextLayoutTrace)
+			{
+				return;
+			}
+			NextLayoutTrace = Now + 0.12;
+			const auto PixelBounds = [DpiScale](const FBox2D& Box)
+			{
+				return FString::Printf(TEXT("%.1f,%.1f,%.1f,%.1f"), Box.Min.X * DpiScale, Box.Min.Y * DpiScale,
+					Box.Max.X * DpiScale, Box.Max.Y * DpiScale);
+			};
+			const bool bFits = View.Min.X <= Label.Min.X && View.Min.Y <= Label.Min.Y
+				&& Label.Max.X <= View.Max.X && Label.Max.Y <= View.Max.Y;
+			const FString Line = FString::Printf(
+				TEXT("BULLSEYE LAYOUT frame=%llu time=%.6f view=%s label=%s impact=%s marker=%s fits=%d markerOverlap=%d impactOverlap=%d\n"),
+				static_cast<uint64>(GFrameCounter), Now, *PixelBounds(View), *PixelBounds(Label), *PixelBounds(Impact),
+				Marker.bIsValid ? *PixelBounds(Marker) : TEXT("none"), bFits ? 1 : 0,
+				Marker.bIsValid && Label.Overlap(Marker).GetArea() > 0.0 ? 1 : 0,
+				Label.Overlap(Impact).GetArea() > 0.0 ? 1 : 0);
+			FFileHelper::SaveStringToFile(Line, *TracePath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+				&IFileManager::Get(), EFileWrite::FILEWRITE_Append);
+		}
+
 		FWS2GatherAbilityPaths GatherAbilityPaths;
+		EWS2AbilityPathLayer PathLayer = EWS2AbilityPathLayer::World;
+		TAttribute<TOptional<FVector2D>> LocalPlayerMarker;
+		mutable double NextLayoutTrace = 0.0;
 	};
 
 	class SWS2PlayerMarker final : public SLeafWidget
@@ -154,11 +289,7 @@ namespace
 			const FVector2f Size(Geometry.GetLocalSize());
 			const float DpiScale = Geometry.GetAccumulatedLayoutTransform().GetScale();
 			const float Unit = FMath::Clamp(Size.Y * DpiScale / 900.f, 0.85f, 1.5f) / DpiScale;
-			const float MarginX = FMath::Min(24.f * Unit, Size.X * 0.5f);
-			const float MarginY = FMath::Min(33.f * Unit, Size.Y * 0.5f);
-			const FVector2f Anchor(
-				FMath::Clamp(static_cast<float>(Position->X) * Size.X, MarginX, Size.X - MarginX),
-				FMath::Clamp(static_cast<float>(Position->Y) * Size.Y, MarginY, Size.Y - MarginY));
+			const FVector2f Anchor(PlayerMarkerAnchor(Position.GetValue(), FVector2D(Size), Unit));
 			const FPaintGeometry PaintGeometry = Geometry.ToPaintGeometry();
 			auto DrawKeylined = [&](TArray<FVector2f> Points, const FLinearColor& Color, float Thickness)
 			{
@@ -275,11 +406,27 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	OnRestartRun = InArgs._OnRestartRun;
 	OnLeaveRun = InArgs._OnLeaveRun;
 
+	const TSharedRef<STextBlock> WeaponLabel = SNew(STextBlock)
+		.Text(this, &SWS2Hud::WeaponText)
+		.AutoWrapText(!bMobileLayout)
+		.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+		.ColorAndOpacity(ValueColor);
+	TSharedRef<SWidget> WeaponLabelSlot = WeaponLabel;
+	if (bMobileLayout)
+	{
+		WeaponLabelSlot = SNew(SScaleBox)
+			.HAlign(HAlign_Left)
+			.VAlign(VAlign_Center)
+			.Stretch(EStretch::ScaleToFitX)
+			.StretchDirection(EStretchDirection::DownOnly)
+			[ WeaponLabel ];
+	}
+
 	const TSharedRef<SWidget> Cards = SNew(SOverlay)
 		// ----------------------------------------------------------- top left
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 210.f : 360.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 248.f : 360.f)
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
@@ -336,28 +483,63 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
 					[
 						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 1.f, 12.f, 1.f)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(bMobileLayout ? FMargin(0.f) : FMargin(0.f, 1.f, 12.f, 1.f))
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("WAFFE")))
+							.Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
 							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
 							.ColorAndOpacity(LabelColor)
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 						[
-							SNew(STextBlock)
-							.Text(this, &SWS2Hud::WeaponText)
-							.AutoWrapText(true)
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
-							.ColorAndOpacity(ValueColor)
+							WeaponLabelSlot
 						]
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
 						[
-							SNew(SImage)
-							.Image(this, &SWS2Hud::WeaponSpriteBrush)
-							.Visibility(EVisibility::HitTestInvisible)
+							SNew(SBox)
+							.WidthOverride(bMobileLayout ? FOptionalSize(36.f) : FOptionalSize())
+							.HeightOverride(bMobileLayout ? FOptionalSize(36.f) : FOptionalSize())
+							.Visibility_Lambda([this] { return bMobileLayout && !WeaponSpriteBrush()
+								? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							[
+								SNew(SImage).Image(this, &SWS2Hud::WeaponSpriteBrush)
+							]
 						]
 					]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 2.f)
+						[
+							SNew(SVerticalBox)
+							.Visibility_Lambda([this] { return State.IsValid() && State->DartRounds != INDEX_NONE
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
+							[
+								SNew(STextBlock)
+								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+								.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->DartReloadLeft > 0.f
+									? FLinearColor(1.f, 0.70f, 0.37f) : FLinearColor(1.f, 0.82f, 0.74f); })
+								.Text_Lambda([this] {
+									if (!State.IsValid()) { return FText::GetEmpty(); }
+									return State->DartReloadLeft > 0.f ? FText::FromString(TEXT("Darts · Nachladen"))
+										: FText::FromString(FString::Printf(TEXT("Darts · %d/%d"), State->DartRounds, WS2Dart::MagazineSize));
+								})
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(SBox).HeightOverride(4.f)
+								[
+									SNew(SProgressBar)
+									.FillColorAndOpacity_Lambda([this] { return State.IsValid() && State->DartReloadLeft > 0.f
+										? FLinearColor(1.f, 0.57f, 0.19f) : FLinearColor(0.82f, 0.16f, 0.25f); })
+									.Percent_Lambda([this] {
+										if (!State.IsValid()) { return 0.f; }
+										return State->DartReloadLeft > 0.f
+											? 1.f - FMath::Clamp(State->DartReloadLeft / WS2Dart::ReloadSeconds, 0.f, 1.f)
+											: FMath::Clamp(static_cast<float>(State->DartRounds) / WS2Dart::MagazineSize, 0.f, 1.f);
+									})
+								]
+							]
+						]
 				)
 			]
 		]
@@ -399,10 +581,15 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		// ---------------------------------------------------------- top right
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 151.f : 230.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 174.f : 230.f)
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("GEGNER"), TAttribute<FText>::CreateLambda([this] { return EnemyText(); })) ]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SBox).Visibility(bMobileLayout ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
+						[ StatRow(TEXT("SPITZE"), TAttribute<FText>::CreateLambda([this] { return PeakEnemyText(); })) ]
+					]
 					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("KILLS"), TAttribute<FText>::CreateLambda([this] { return KillsText(); })) ]
 					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("MATERIAL"), TAttribute<FText>::CreateLambda([this] { return MaterialsText(); }), InArgs._MaterialPickup) ]
 					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("FPS"), TAttribute<FText>::CreateLambda([this] { return FpsText(); })) ]
@@ -579,6 +766,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		[
 			SNew(SWS2AbilityTelegraphs)
 			.GatherAbilityPaths(InArgs._GatherAbilityPaths)
+			.PathLayer(EWS2AbilityPathLayer::World)
+			.LocalPlayerMarker(InArgs._LocalPlayerMarker)
 			.Visibility(EVisibility::HitTestInvisible)
 		]
 
@@ -590,6 +779,13 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		]
 		+ SOverlay::Slot(2)
 		[ CardLayer ]
+		+ SOverlay::Slot(3)
+		[
+			SNew(SWS2AbilityTelegraphs)
+			.GatherAbilityPaths(InArgs._GatherAbilityPaths)
+			.PathLayer(EWS2AbilityPathLayer::ScreenEdge)
+			.Visibility(EVisibility::HitTestInvisible)
+		]
 	];
 }
 
@@ -822,6 +1018,49 @@ float SWS2Hud::EvadeCharge() const
 
 TSharedRef<SWidget> SWS2Hud::EvadeCard()
 {
+	const TSharedRef<SWidget> Name = SNew(STextBlock)
+		.Text(FText::FromString(TEXT("Ausweichen")))
+		.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+		.ColorAndOpacity(ValueColor);
+	const TSharedRef<SWidget> Status = SNew(STextBlock)
+		.Text_Lambda([this] {
+			return bMobileLayout ? EvadeStateText()
+				: FText::Format(FText::FromString(TEXT("Shift / LB  ·  {0}")), EvadeStateText());
+		})
+		.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+		.ColorAndOpacity_Lambda([this] {
+			return FSlateColor(EvadeCharge() >= 1.f ? RewardColor : LabelColor);
+		});
+	const TSharedRef<SWidget> Charge = SNew(SProgressBar)
+		.Percent_Lambda([this] { return EvadeCharge(); })
+		.FillColorAndOpacity(RewardColor);
+
+	TSharedRef<SHorizontalBox> Header = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+		[ Name ];
+	if (!bMobileLayout)
+	{
+		Header->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f)
+		[
+			SNew(SBox).WidthOverride(56.f).HeightOverride(4.f)
+			[ Charge ]
+		];
+	}
+	Header->AddSlot().AutoWidth().VAlign(VAlign_Center)
+	[ Status ];
+
+	TSharedRef<SWidget> Content = Header;
+	if (bMobileLayout)
+	{
+		Content = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[ Header ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+			[
+				SNew(SBox).HeightOverride(4.f)
+				[ Charge ]
+			];
+	}
 	return SNew(SBorder)
 		.Visibility_Lambda([this] {
 			return State.IsValid() && State->bEvadeAvailable ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
@@ -834,39 +1073,7 @@ TSharedRef<SWidget> SWS2Hud::EvadeCard()
 		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.BorderBackgroundColor(ShopTile)
 		.Padding(FMargin(8.f, 5.f))
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-			[
-				SNew(STextBlock)
-				.Text(FText::FromString(TEXT("Ausweichen")))
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
-				.ColorAndOpacity(ValueColor)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f)
-			[
-				SNew(SBox)
-				.WidthOverride(bMobileLayout ? 34.f : 56.f)
-				.HeightOverride(4.f)
-				[
-					SNew(SProgressBar)
-					.Percent_Lambda([this] { return EvadeCharge(); })
-					.FillColorAndOpacity(RewardColor)
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				SNew(STextBlock)
-				.Text_Lambda([this] {
-					return bMobileLayout ? EvadeStateText()
-						: FText::Format(FText::FromString(TEXT("Shift / LB  ·  {0}")), EvadeStateText());
-				})
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
-				.ColorAndOpacity_Lambda([this] {
-					return FSlateColor(EvadeCharge() >= 1.f ? RewardColor : LabelColor);
-				})
-			]
-		];
+		[ Content ];
 }
 
 FText SWS2Hud::AbilityNameText() const
@@ -1023,7 +1230,7 @@ FText SWS2Hud::WaveText() const
 	{
 		return FText::FromString(FString::Printf(TEXT("WELLE %d"), State->Wave + 1));
 	}
-	return FText::FromString(State->bShopOpen && !State->bWaveActive
+	return FText::FromString(!bMobileLayout && State->bShopOpen && !State->bWaveActive
 		? FString::Printf(TEXT("WELLE %d GESCHAFFT"), State->Wave)
 		: FString::Printf(TEXT("WELLE %d"), State->Wave));
 }
@@ -1043,14 +1250,29 @@ FText SWS2Hud::TimerText() const
 	}
 	if (State->bShopOpen && !State->bWaveActive)
 	{
-		return FText::FromString(FString::Printf(TEXT("Vorbereitung auf Welle %d"), State->Wave + 1));
+		return bMobileLayout ? FText::FromString(TEXT("Händler"))
+			: FText::FromString(FString::Printf(TEXT("Vorbereitung auf Welle %d"), State->Wave + 1));
+	}
+	if (bMobileLayout)
+	{
+		return FText::FromString(FString::Printf(TEXT("%.0f s"), FMath::CeilToFloat(State->WaveTimeLeft)));
 	}
 	return FText::FromString(FString::Printf(TEXT("%.0f s  |  %d Gegner aktiv"), FMath::CeilToFloat(State->WaveTimeLeft), State->AliveEnemies));
 }
 
 FText SWS2Hud::EnemyText() const
 {
-	return State.IsValid() ? FText::FromString(FString::Printf(TEXT("%d  (peak %d)"), State->AliveEnemies, State->PeakEnemies)) : FText::GetEmpty();
+	if (!State.IsValid())
+	{
+		return FText::GetEmpty();
+	}
+	return bMobileLayout ? FText::AsNumber(State->AliveEnemies)
+		: FText::FromString(FString::Printf(TEXT("%d  (peak %d)"), State->AliveEnemies, State->PeakEnemies));
+}
+
+FText SWS2Hud::PeakEnemyText() const
+{
+	return State.IsValid() ? FText::AsNumber(State->PeakEnemies) : FText::GetEmpty();
 }
 
 FText SWS2Hud::KillsText() const

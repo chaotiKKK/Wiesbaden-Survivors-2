@@ -148,6 +148,7 @@ namespace
 		case WS2Audio::ESfx::BossDownMetal: return TEXT("boss_down_metal");
 		case WS2Audio::ESfx::CoverRicochet: return TEXT("cover_ricochet");
 		case WS2Audio::ESfx::CoverSplash: return TEXT("cover_splash");
+		case WS2Audio::ESfx::WeaponDart: return TEXT("weapon_dart");
 		default: return TEXT("unknown");
 		}
 	}

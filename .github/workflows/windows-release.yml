@@ -230,12 +230,25 @@ jobs:
             Build/ci_*.log
           if-no-files-found: ignore
 
+      - name: Detect existing release notes
+        id: release_metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tags = & gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not read the existing GitHub releases."
+          }
+          $create = -not ($tags -ccontains $env:GITHUB_REF_NAME)
+          "create=$($create.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
-          name: Wiesbaden Survivors 2 ${{ env.VERSION }}
-          generate_release_notes: true
+          name: ${{ steps.release_metadata.outputs.create == 'true' && format('Wiesbaden Survivors 2 {0}', env.VERSION) || '' }}
+          generate_release_notes: ${{ steps.release_metadata.outputs.create == 'true' }}
           draft: false
           prerelease: false
           fail_on_unmatched_files: true

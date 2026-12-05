@@ -1,10 +1,12 @@
 #include "WS2WaveDirector.h"
 
+#include "Engine/World.h"
 #include "Misc/Crc.h"
 #include "WS2Arena.h"
 #include "WS2Crowd.h"
 #include "WS2Data.h"
 #include "WS2GameMode.h"
+#include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2SaveGame.h"
@@ -20,6 +22,7 @@ namespace
 	constexpr float FirstArrival = 0.35f;
 	constexpr float MinArrivalSeparation = 0.08f;
 	constexpr float UnsafePlacementRetry = 0.18f;
+	constexpr float SpawnWarningLead = 0.64f;
 }
 
 UWS2WaveDirector::UWS2WaveDirector()
@@ -29,6 +32,7 @@ UWS2WaveDirector::UWS2WaveDirector()
 
 void UWS2WaveDirector::StopRun(bool bCompleted)
 {
+	ClearSpawnBeat(TEXT("run_stop"));
 	bActive = false;
 	bSliceComplete = bCompleted;
 	WaveTimer = 0.f;
@@ -110,6 +114,9 @@ void UWS2WaveDirector::SpawnRoster()
 void UWS2WaveDirector::StartWave(int32 InWave)
 {
 	GameMode = Cast<AWS2GameMode>(GetOwner());
+	ClearSpawnBeat(TEXT("wave_restart"));
+	SpawnBeatIndex = 0;
+	SpawnBeatAttempt = 0;
 	Wave = FMath::Max(1, InWave);
 	if (Wave > MaxWaves)
 	{
@@ -141,15 +148,19 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	WaveDuration = FMath::Clamp(20.f + Wave, 20.f, 40.f) * PaceScale;
 	WaveTimer = WaveDuration;
 	SpawnTimer = FirstArrival;
-	NextSpawnDue = FirstArrival;
-	static const bool bLegacyCadenceRequested = []
+	static const FString CadenceRequest = []
 	{
 		FString Requested;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadence="), Requested) &&
-			Requested.Equals(TEXT("legacy"), ESearchCase::IgnoreCase);
+		FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadence="), Requested);
+		return Requested;
 	}();
-	bUseCadence = GameMode && !GameMode->UsesAutomatedPacing() && !bLegacyCadenceRequested &&
-		!bBossWave && PaceScale >= 1.f;
+	const bool bForceStandard = CadenceRequest.Equals(TEXT("standard"), ESearchCase::IgnoreCase);
+	bUseCadence = GameMode && (bForceStandard || !GameMode->UsesAutomatedPacing()) &&
+		!CadenceRequest.Equals(TEXT("legacy"), ESearchCase::IgnoreCase) && !bBossWave && PaceScale >= 1.f;
+	if (bUseCadence)
+	{
+		SpawnTimer = 0.f;
+	}
 	bActive = true;
 	Queue.Reset();
 	BuildSpawnQueue();
@@ -375,6 +386,7 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 	{
 		// Timed waves close at the horn and remove remaining enemies.
 		bActive = false;
+		ClearSpawnBeat(TEXT("wave_end"));
 		TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("timer"));
 		Crowd->ClearAll();
 		Queue.Reset();
@@ -386,7 +398,14 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		return;
 	}
 
-	SpawnWhenReady(*Arena, *Crowd, *Player);
+	if (bUseCadence)
+	{
+		TickSpawnBeat(*Arena, *Crowd, WaveDuration - GetWaveTimeLeft());
+	}
+	else
+	{
+		SpawnWhenReady(*Arena, *Crowd, *Player);
+	}
 }
 
 bool UWS2WaveDirector::StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd)
@@ -443,62 +462,190 @@ bool UWS2WaveDirector::StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd)
 	return true;
 }
 
+void UWS2WaveDirector::ClearSpawnBeat(const TCHAR* DropReason)
+{
+	if (bTraceCadence && DropReason)
+	{
+		for (const FSpawnEntry& Entry : PendingSpawns)
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WAVE SPAWN DROP wave=%d beat=%d serial=%u side=%d reason=%s"),
+				Wave, SpawnBeatIndex, Entry.Serial, PendingSpawnSide, DropReason));
+		}
+	}
+	PendingSpawns.Reset();
+	PendingSpawnAt = 0.0;
+	PendingSpawnStartedAt = 0.0;
+	PendingSpawnSide = INDEX_NONE;
+	UWorld* World = GetWorld();
+	AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
+	if (NetState && !NetState->SpawnWarnings.IsEmpty())
+	{
+		NetState->SpawnWarnings.Reset();
+		NetState->ForceNetUpdate();
+	}
+}
+
+void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float Elapsed)
+{
+	AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
+	if (!NetState || Queue.IsEmpty())
+	{
+		return;
+	}
+	const double Now = NetState->GetServerWorldTimeSeconds();
+	const int32 RemainingCapacity = MaxAliveEnemies - Crowd.GetAliveCount();
+	const int32 AlreadySpawned = WaveQueueSize - Queue.Num();
+	if (PendingSpawns.IsEmpty())
+	{
+		const int32 Wanted = FMath::Min3(WS2::WaveCadence::BeatSize(Wave, SpawnBeatIndex), Queue.Num(), RemainingCapacity);
+		const int32 ScheduledOrdinal = AlreadySpawned == 0 ? 0 : AlreadySpawned + Wanted / 2;
+		const float Due = WS2::WaveCadence::ScheduledSpawnTime(ScheduledOrdinal, WaveQueueSize, WaveDuration, Wave);
+		if (SpawnTimer > 0.f || Wanted <= 0 || Elapsed + SpawnWarningLead < Due || Elapsed + SpawnWarningLead >= WaveDuration)
+		{
+			return;
+		}
+		if (!TryPlanSpawnBeat(Arena, Crowd, Wanted))
+		{
+			++SpawnBeatAttempt;
+			SpawnTimer = UnsafePlacementRetry;
+			if (bTraceCadence)
+			{
+				WS2PackageTrace::Write(FString::Printf(TEXT("WAVE SPAWN DEFER wave=%d beat=%d t=%.3f reason=placement"),
+					Wave, SpawnBeatIndex, Elapsed));
+			}
+			return;
+		}
+
+		PendingSpawnStartedAt = Now;
+		PendingSpawnAt = Now + SpawnWarningLead;
+		for (FSpawnEntry& Entry : PendingSpawns)
+		{
+			Entry.Serial = ++NextSpawnWarningSerial;
+			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);
+			FWS2WaveSpawnWarning& Warning = NetState->SpawnWarnings.AddDefaulted_GetRef();
+			Warning.Origin = FVector(WorldPos, 8.0);
+			Warning.StartsAt = PendingSpawnStartedAt;
+			Warning.ArrivesAt = PendingSpawnAt;
+			Warning.Serial = Entry.Serial;
+			Warning.Radius = FMath::Clamp(Entry.Radius + 17.f, 26.f, 50.f);
+			if (bTraceCadence)
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("WAVE SPAWN WARNING wave=%d beat=%d serial=%u side=%d starts=%.3f arrival=%.3f x=%.1f y=%.1f"),
+					Wave, SpawnBeatIndex, Entry.Serial, PendingSpawnSide, PendingSpawnStartedAt, PendingSpawnAt,
+					WorldPos.X, WorldPos.Y));
+			}
+		}
+		NetState->ForceNetUpdate();
+		return;
+	}
+
+	if (Now < PendingSpawnAt)
+	{
+		return;
+	}
+	if (RemainingCapacity < PendingSpawns.Num())
+	{
+		ClearSpawnBeat(TEXT("capacity"));
+		SpawnTimer = UnsafePlacementRetry;
+		return;
+	}
+
+	struct FReleaseDistances
+	{
+		float Nearest;
+		int32 Standing;
+	};
+	TArray<FReleaseDistances, TInlineAllocator<5>> Distances;
+	for (const FSpawnEntry& Entry : PendingSpawns)
+	{
+		FReleaseDistances& Distance = Distances.AddDefaulted_GetRef();
+		if (!CanPlaceSpawn(Arena, Crowd, Entry, 0.f, Distance.Nearest, Distance.Standing))
+		{
+			ClearSpawnBeat(TEXT("unsafe"));
+			++SpawnBeatAttempt;
+			SpawnTimer = UnsafePlacementRetry;
+			return;
+		}
+	}
+
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	int32 Released = 0;
+	for (const FSpawnEntry& Entry : PendingSpawns)
+	{
+		const WS2::FEnemyDef& Def = Db.EnemyByIndex(Entry.DefIndex);
+		if (Crowd.SpawnEnemy(Def, Entry.Position, false, true) == INDEX_NONE)
+		{
+			break;
+		}
+		if (bTraceCadence)
+		{
+			const FReleaseDistances& Distance = Distances[Released];
+			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WAVE SPAWN RELEASE wave=%d beat=%d serial=%u side=%d time=%.3f x=%.1f y=%.1f nearest=%.3f standing=%d"),
+				Wave, SpawnBeatIndex, Entry.Serial, PendingSpawnSide, Now, WorldPos.X, WorldPos.Y,
+				Distance.Nearest, Distance.Standing));
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WAVE CADENCE SPAWN mode=standard wave=%d t=%.3f index=%d id=%s alive=%d nearest=%.3f standing=%d"),
+				Wave, Elapsed, AlreadySpawned + Released + 1, *Def.Id, Crowd.GetAliveCount(), Distance.Nearest, Distance.Standing));
+		}
+		++Released;
+	}
+	const bool bComplete = Released == PendingSpawns.Num();
+	if (Released > 0)
+	{
+		Queue.RemoveAt(0, Released, EAllowShrinking::No);
+		PendingSpawns.RemoveAt(0, Released, EAllowShrinking::No);
+	}
+	ClearSpawnBeat(bComplete ? nullptr : TEXT("spawn_failed"));
+	if (Released > 0)
+	{
+		++SpawnBeatIndex;
+		SpawnBeatAttempt = 0;
+	}
+	SpawnTimer = bComplete ? MinArrivalSeparation : UnsafePlacementRetry;
+}
+
 void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2PlayerPawn& PrimaryPlayer)
 {
 	const float Elapsed = WaveDuration - GetWaveTimeLeft();
-	if (Queue.IsEmpty() || SpawnTimer > 0.f || Crowd.GetAliveCount() >= MaxAliveEnemies ||
-		(bUseCadence && Elapsed < NextSpawnDue))
+	if (Queue.IsEmpty() || SpawnTimer > 0.f || Crowd.GetAliveCount() >= MaxAliveEnemies)
 	{
 		return;
 	}
 
 	const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Queue[0]);
+	const FVector2D PlayerPos = PrimaryPlayer.GetArenaPos();
 	FVector2D SpawnPos = Arena.GetCenter();
+	for (int32 Try = 0; Try < 12; ++Try)
+	{
+		SpawnPos = Arena.GetRandomOpenPoint(Rng, Def.Radius);
+		if (FVector2D::Distance(SpawnPos, PlayerPos) > 620.f)
+		{
+			break;
+		}
+	}
 	float Nearest = 0.f;
 	int32 Standing = 0;
-	if (bUseCadence)
+	if (bTraceCadence)
 	{
-		if (!TryChooseSpawnPosition(Arena, Def.Radius, SpawnPos, Nearest, Standing))
+		Nearest = TNumericLimits<float>::Max();
+		for (const AWS2PlayerPawn* Pawn : GameMode->GetPlayerPawns())
 		{
-			SpawnTimer = UnsafePlacementRetry;
-			if (bTraceCadence)
+			if (IsValid(Pawn) && !Pawn->bDown)
 			{
-				WS2PackageTrace::Write(FString::Printf(TEXT("WAVE CADENCE DEFER wave=%d t=%.3f id=%s standing=%d"),
-					Wave, Elapsed, *Def.Id, Standing));
+				++Standing;
+				Nearest = FMath::Min(Nearest, static_cast<float>(FVector2D::Distance(SpawnPos, Pawn->GetArenaPos())));
 			}
-			return;
+		}
+		if (Standing == 0)
+		{
+			Nearest = 0.f;
 		}
 	}
-	else
-	{
-		const FVector2D PlayerPos = PrimaryPlayer.GetArenaPos();
-
-		for (int32 Try = 0; Try < 12; ++Try)
-		{
-			SpawnPos = Arena.GetRandomOpenPoint(Rng, Def.Radius);
-			if (FVector2D::Distance(SpawnPos, PlayerPos) > 620.f)
-			{
-				break;
-			}
-		}
-		if (bTraceCadence)
-		{
-			Nearest = TNumericLimits<float>::Max();
-			for (const AWS2PlayerPawn* Pawn : GameMode->GetPlayerPawns())
-			{
-				if (IsValid(Pawn) && !Pawn->bDown)
-				{
-					++Standing;
-					Nearest = FMath::Min(Nearest, static_cast<float>(FVector2D::Distance(SpawnPos, Pawn->GetArenaPos())));
-				}
-			}
-			if (Standing == 0)
-			{
-				Nearest = 0.f;
-			}
-		}
-	}
-	const int32 SpawnIndex = Crowd.SpawnEnemy(Def, SpawnPos, false, bUseCadence);
+	const int32 SpawnIndex = Crowd.SpawnEnemy(Def, SpawnPos);
 	if (SpawnIndex == INDEX_NONE)
 	{
 		SpawnTimer = UnsafePlacementRetry;
@@ -506,16 +653,12 @@ void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2Pl
 	}
 	Queue.RemoveAt(0, 1, EAllowShrinking::No);
 	const int32 Spawned = WaveQueueSize - Queue.Num();
-	SpawnTimer = bUseCadence ? MinArrivalSeparation : FMath::Max(MinArrivalSeparation, 0.5f - Wave * 0.03f);
-	if (bUseCadence && !Queue.IsEmpty())
-	{
-		NextSpawnDue = WS2::WaveCadence::ScheduledSpawnTime(Spawned, WaveQueueSize, WaveDuration, Wave);
-	}
+	SpawnTimer = FMath::Max(MinArrivalSeparation, 0.5f - Wave * 0.03f);
 	if (bTraceCadence)
 	{
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("WAVE CADENCE SPAWN mode=%s wave=%d t=%.3f index=%d id=%s alive=%d nearest=%.3f standing=%d"),
-			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, Elapsed, Spawned, *Def.Id, Crowd.GetAliveCount(), Nearest, Standing));
+			TEXT("WAVE CADENCE SPAWN mode=legacy wave=%d t=%.3f index=%d id=%s alive=%d nearest=%.3f standing=%d"),
+			Wave, Elapsed, Spawned, *Def.Id, Crowd.GetAliveCount(), Nearest, Standing));
 	}
 }
 

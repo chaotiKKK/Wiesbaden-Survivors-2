@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PACKAGE = ROOT / "Dist" / "Release-0.2.0-LevelUpProof" / "Windows" / "WiesbadenSurvivors2.exe"
-EXPECTED_POOL = {"weapons": 40, "tiers": 160, "items": 44, "stats": 24, "elements": 5}
+EXPECTED_POOL = {"weapons": 41, "tiers": 164, "items": 44, "stats": 24, "elements": 5}
 
 
 def candidate_paths(arena):
@@ -78,11 +78,12 @@ def validate(report):
     check("level-up sessions with wave/level/levelUp/offers/pick", session_ok, "%d sessions" % len(events))
     check("stat offers in level-up shops > 0", stat_offers > 0, stat_offers)
     pool_sizes = {key: pool.get(key) for key in EXPECTED_POOL}
-    check("shopPool sizes 40/160/44/24/5", pool_sizes == EXPECTED_POOL, pool_sizes)
+    pool_label = "/".join(str(size) for size in EXPECTED_POOL.values())
+    check(f"shopPool sizes {pool_label}", pool_sizes == EXPECTED_POOL, pool_sizes)
     check("shopPool.complete", pool.get("complete") is True, pool.get("complete"))
     check("shopPool.fullPoolOfferable", pool.get("fullPoolOfferable") is True, pool.get("fullPoolOfferable"))
     check(
-        "shopPool.offerable 40/160/44/24/5",
+        f"shopPool.offerable {pool_label}",
         pool.get("offerable") == EXPECTED_POOL,
         pool.get("offerable"),
     )

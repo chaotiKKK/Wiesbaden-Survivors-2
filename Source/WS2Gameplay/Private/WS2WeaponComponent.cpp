@@ -3,12 +3,15 @@
 #include "WS2HeroHandPose.h"
 
 #include "WS2Crowd.h"
+#include "WS2Dart.h"
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
 #include "WS2ProjectileCover.h"
 #include "WS2WeaponVisualProfile.h"
 #include "WS2PlayerPawn.h"
 #include "GameFramework/PlayerState.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Weapon, Log, All);
 
@@ -22,6 +25,22 @@ namespace
 	float ChainRange(const WS2::FWeaponTier& Tier)
 	{
 		return Tier.ChainRange > 0.f ? Tier.ChainRange : 170.f;
+	}
+
+	bool TraceDarts()
+	{
+		static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2darttrace"));
+		return bTrace;
+	}
+
+	void TraceDartReload(const AWS2PlayerPawn& Pawn, const TCHAR* Phase, int32 Rounds)
+	{
+		if (TraceDarts())
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("DART RELOAD pawn=%s phase=%s remaining=%d duration=%.3f at=%.6f"),
+				*Pawn.GetName(), Phase, Rounds, WS2Dart::ReloadSeconds, Pawn.GetWorld()->GetTimeSeconds()));
+		}
 	}
 }
 
@@ -46,22 +65,26 @@ void UWS2WeaponComponent::BeginPlay()
 
 void UWS2WeaponComponent::ClearWeapon()
 {
+	CancelDartThrow();
 	WeaponId.Reset();
 	Def = nullptr;
 	Tier = 0;
 	Cooldown = 0.f;
+	DartRoundsRemaining = INDEX_NONE;
 	LastBehavior.Reset();
+	RefreshDartMagazineView();
 }
 
 void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 {
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
+	const bool bHadDarts = DartRoundsRemaining != INDEX_NONE;
+	const FString PreviousId = WeaponId;
 
 	Def = Db.FindWeapon(InWeaponId);
 	WeaponId = InWeaponId;
 	Tier = FMath::Max(0, InTier);
-	Cooldown = 0.f;
 
 	if (!Def)
 	{
@@ -76,6 +99,14 @@ void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 		}
 	}
 
+	if (WeaponId != PreviousId || !bHadDarts)
+	{
+		CancelDartThrow();
+		Cooldown = 0.f;
+		DartRoundsRemaining = Def && WeaponId == TEXT("dart") ? WS2Dart::MagazineSize : INDEX_NONE;
+		RefreshDartMagazineView();
+	}
+
 	const WS2::FWeaponTier* TierData = Def && Def->Tiers.Num() > 0 ? &Def->GetTier(Tier) : nullptr;
 	if (TierData && OwnerPawn && OwnerPawn->HasAuthority())
 	{
@@ -85,6 +116,47 @@ void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 	UE_LOG(LogWS2Weapon, Display, TEXT("Weapon set: %s (tier %d/%d, kind=%s, element=%s)"),
 		Def ? *Def->Name : TEXT("none"), Tier + 1, Def ? Def->Tiers.Num() : 0,
 		Def ? *Def->Kind : TEXT("-"), TierData && !TierData->Element.IsEmpty() ? *TierData->Element : TEXT("none"));
+}
+
+void UWS2WeaponComponent::RestoreCheckpointTiming(float InCooldown, uint64 InRandomState, int32 InDartRounds)
+{
+	CancelDartThrow();
+	Cooldown = InCooldown;
+	Rng.State = InRandomState;
+	if (DartRoundsRemaining != INDEX_NONE)
+	{
+		DartRoundsRemaining = InDartRounds == INDEX_NONE ? WS2Dart::MagazineSize : InDartRounds;
+	}
+	RefreshDartMagazineView();
+}
+
+void UWS2WeaponComponent::RefreshDartMagazineView() const
+{
+	if (AWS2PlayerPawn* Pawn = Cast<AWS2PlayerPawn>(GetOwner()))
+	{
+		Pawn->RefreshDartMagazineView();
+	}
+}
+
+void UWS2WeaponComponent::StartDartThrow(const FVector2D& From, const FVector2D& Target, bool bFromInput)
+{
+	const FVector2D Direction = (Target - From).GetSafeNormal();
+	PendingDartDirection = Direction.IsNearlyZero() ? OwnerPawn->GetAimDir() : Direction;
+	bManualDartThrow = bFromInput;
+	Cooldown = WS2WeaponVisual::DartWindupSeconds;
+	OwnerPawn->PrepareDartThrow(PendingDartDirection.GetValue(), Cooldown);
+}
+
+void UWS2WeaponComponent::CancelDartThrow()
+{
+	if (PendingDartDirection.IsSet())
+	{
+		PendingDartDirection.Reset();
+		if (OwnerPawn)
+		{
+			OwnerPawn->CancelDartThrow();
+		}
+	}
 }
 
 float UWS2WeaponComponent::GetRange() const
@@ -102,7 +174,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		OwnerPawn = Cast<AWS2PlayerPawn>(GetOwner());
 	}
-	if (!OwnerPawn || !OwnerPawn->HasAuthority() || OwnerPawn->bDown)
+	if (!OwnerPawn || !OwnerPawn->HasAuthority())
 	{
 		// Auto-fire is server-authoritative; remote clients see the replicated
 		// projectiles and hit flashes instead of running a second simulation.
@@ -114,11 +186,46 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	if (!Def || !GameMode || GameMode->HasFinishedRun() || GameMode->IsWeaponAudioProofActive() || Def->Tiers.IsEmpty())
 	{
+		CancelDartThrow();
 		return;
 	}
 
-	Cooldown -= DeltaTime;
-	if (Cooldown > 0.f)
+	const bool bDart = DartRoundsRemaining != INDEX_NONE;
+	if (bDart)
+	{
+		Cooldown = FMath::Max(0.f, Cooldown - DeltaTime);
+		if (DartRoundsRemaining == 0 && Cooldown == 0.f)
+		{
+			DartRoundsRemaining = WS2Dart::MagazineSize;
+			RefreshDartMagazineView();
+			TraceDartReload(*OwnerPawn, TEXT("ready"), DartRoundsRemaining);
+		}
+		if (OwnerPawn->bDown || GameMode->IsShopOpen())
+		{
+			CancelDartThrow();
+			return;
+		}
+		if (PendingDartDirection.IsSet())
+		{
+			if (Cooldown == 0.f)
+			{
+				const FVector2D From = OwnerPawn->GetArenaPos();
+				const FVector2D Direction = PendingDartDirection.GetValue();
+				PendingDartDirection.Reset();
+				FireAt(From, From + Direction, bManualDartThrow);
+			}
+			return;
+		}
+	}
+	else
+	{
+		if (OwnerPawn->bDown)
+		{
+			return;
+		}
+		Cooldown -= DeltaTime;
+	}
+	if (DartRoundsRemaining == 0 || Cooldown > (bDart ? WS2WeaponVisual::DartWindupSeconds : 0.f))
 	{
 		return;
 	}
@@ -133,7 +240,15 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (const TOptional<FVector2D>& GripDir = WS2HeroHandPose::ProofDirection();
 		GripDir.IsSet() && GetWorld()->GetNetMode() == NM_Standalone)
 	{
-		FireAt(From, From + GripDir.GetValue() * 320.0, true);
+		const FVector2D Target = From + GripDir.GetValue() * 320.0;
+		if (bDart)
+		{
+			StartDartThrow(From, Target, true);
+		}
+		else
+		{
+			FireAt(From, Target, true);
+		}
 		return;
 	}
 	FVector2D Target;
@@ -163,12 +278,42 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		return;
 	}
 
-	FireAt(From, Target);
+	if (bDart)
+	{
+		StartDartThrow(From, Target, false);
+	}
+	else
+	{
+		FireAt(From, Target);
+	}
+}
+
+void UWS2WeaponComponent::FireFromInput()
+{
+	if (DartRoundsRemaining == INDEX_NONE)
+	{
+		FireProofOnce();
+		return;
+	}
+	if (DartRoundsRemaining <= 0 || Cooldown > WS2WeaponVisual::DartWindupSeconds || PendingDartDirection.IsSet()
+		|| !OwnerPawn || !OwnerPawn->HasAuthority() || OwnerPawn->bDown || !GameMode || GameMode->HasFinishedRun()
+		|| GameMode->IsShopOpen() || GetWorld()->IsPaused())
+	{
+		return;
+	}
+	if (AWS2Crowd* Crowd = GameMode->GetCrowd())
+	{
+		const FVector2D From = OwnerPawn->GetArenaPos();
+		FVector2D Target = From + OwnerPawn->GetAimDir() * 320.f;
+		Crowd->FindNearestEnemy(From, 2500.f, Target);
+		StartDartThrow(From, Target, true);
+	}
 }
 
 bool UWS2WeaponComponent::FireProofOnce()
 {
-	if (!OwnerPawn || OwnerPawn->bDown || !Def || Def->Tiers.IsEmpty() || !GameMode || GameMode->HasFinishedRun())
+	if (!OwnerPawn || OwnerPawn->bDown || !Def || Def->Tiers.IsEmpty() || !GameMode || GameMode->HasFinishedRun()
+		|| DartRoundsRemaining == 0)
 	{
 		return false;
 	}
@@ -181,6 +326,7 @@ bool UWS2WeaponComponent::FireProofOnce()
 	const FVector2D From = OwnerPawn->GetArenaPos();
 	FVector2D Target = From + OwnerPawn->GetAimDir() * 320.f;
 	Crowd->FindNearestEnemy(From, 2500.f, Target);
+	CancelDartThrow();
 	Cooldown = 0.f;
 	FireAt(From, Target, true);
 	return true;
@@ -210,6 +356,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 
 	const float Lifesteal = FMath::Max(0.f, TierData.Lifesteal + OwnerPawn->GetLifestealPct());
 	const FString& Kind = Def->Kind;
+	const bool bDart = DartRoundsRemaining != INDEX_NONE;
 	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
 	LastBehavior = Kind;
 	int32 Hits = 0;
@@ -259,8 +406,8 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	{
 		const bool bCone = Kind == TEXT("cone");
 		const bool bCharge = Kind == TEXT("charge");
-		const int32 Pellets = bCone ? FMath::Max(3, TierData.Pellets) : TierData.Pellets;
-		const float Spread = bCone && TierData.ConeRadians > 0.f ? TierData.ConeRadians * 0.5f
+		const int32 Pellets = bDart ? 1 : bCone ? FMath::Max(3, TierData.Pellets) : TierData.Pellets;
+		const float Spread = bDart ? 0.f : bCone && TierData.ConeRadians > 0.f ? TierData.ConeRadians * 0.5f
 			: (bCone ? FMath::Max(0.35f, TierData.Spread) : TierData.Spread);
 		const float Speed = bCharge ? TierData.Speed * 1.15f : TierData.Speed;
 		const float Pierce = bCharge ? FMath::Max(99.f, TierData.Pierce)
@@ -276,9 +423,16 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			Silhouette = EWS2ProjectileSilhouette::Chaingun;
 		}
+		else if (bDart)
+		{
+			Silhouette = EWS2ProjectileSilhouette::Dart;
+		}
 		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
-		const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
-		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
+		if (!bDart)
+		{
+			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
+			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
+		}
 		Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
 			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
@@ -314,4 +468,21 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 
 	const float AttackSpeed = 1.f + OwnerPawn->GetAttackSpeedPct() / 100.f;
 	Cooldown = FMath::Max(0.04f, TierData.Cooldown / AttackSpeed);
+	if (bDart)
+	{
+		--DartRoundsRemaining;
+		if (TraceDarts())
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("DART THROW pawn=%s weapon=dart ordinal=%d remaining=%d pellets=%d at=%.6f"),
+				*OwnerPawn->GetName(), WS2Dart::MagazineSize - DartRoundsRemaining, DartRoundsRemaining,
+				Hits, GetWorld()->GetTimeSeconds()));
+		}
+		if (DartRoundsRemaining == 0)
+		{
+			Cooldown = WS2Dart::ReloadSeconds;
+			TraceDartReload(*OwnerPawn, TEXT("start"), DartRoundsRemaining);
+		}
+		RefreshDartMagazineView();
+	}
 }

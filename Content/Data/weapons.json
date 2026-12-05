@@ -3036,5 +3036,68 @@
         }
       }
     ]
+  },
+  {
+    "id": "dart",
+    "name": "Dartpfeile",
+    "classes": [
+      "precise",
+      "medical"
+    ],
+    "type": "projectile",
+    "color": "#f17786",
+    "scaling": {
+      "ranged": 0.5,
+      "hpRegen": 0.35
+    },
+    "unlockDefault": true,
+    "unlock": null,
+    "special": "Zwölf schnelle Einzelwürfe, dann 1,5 s Nachladen. Lebensregeneration erhöht den Schaden.",
+    "tiers": [
+      {
+        "tier": 0,
+        "damage": 5,
+        "cooldown": 0.2,
+        "speed": 475,
+        "crit": 0.08,
+        "critDmg": 1.65,
+        "price": 14,
+        "element": "",
+        "extras": {}
+      },
+      {
+        "tier": 1,
+        "damage": 8,
+        "cooldown": 0.19,
+        "speed": 520,
+        "crit": 0.09,
+        "critDmg": 1.75,
+        "price": 30,
+        "element": "",
+        "extras": {}
+      },
+      {
+        "tier": 2,
+        "damage": 13,
+        "cooldown": 0.18,
+        "speed": 565,
+        "crit": 0.1,
+        "critDmg": 1.9,
+        "price": 62,
+        "element": "",
+        "extras": {}
+      },
+      {
+        "tier": 3,
+        "damage": 21,
+        "cooldown": 0.17,
+        "speed": 620,
+        "crit": 0.12,
+        "critDmg": 2.1,
+        "price": 124,
+        "element": "",
+        "extras": {}
+      }
+    ]
   }
 ]

@@ -62,4 +62,21 @@ namespace WS2::WaveCadence
 		}
 		return Last;
 	}
+
+	int32 BeatSize(int32 Wave, int32 BeatIndex)
+	{
+		const int32 Base = 2 + FMath::Clamp((Wave - 1) / 7, 0, 2);
+		return Base + (BeatIndex % 3 == 1 ? 1 : 0);
+	}
+
+	FVector2D EntrancePoint(const FVector2D& Extent, int32 Side, double Depth, double Lateral)
+	{
+		switch (Side)
+		{
+		case 0: return FVector2D(Extent.X * 0.5 + Lateral, Depth);
+		case 1: return FVector2D(Extent.X - Depth, Extent.Y * 0.5 + Lateral);
+		case 2: return FVector2D(Extent.X * 0.5 + Lateral, Extent.Y - Depth);
+		default: return FVector2D(Depth, Extent.Y * 0.5 + Lateral);
+		}
+	}
 }

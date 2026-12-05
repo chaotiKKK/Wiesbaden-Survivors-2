@@ -43,6 +43,8 @@ struct FWS2SoloWeaponCheckpoint
 	float Cooldown = 0.f;
 	UPROPERTY()
 	uint64 Rng = 0;
+	UPROPERTY()
+	int32 DartRoundsRemaining = INDEX_NONE;
 };
 
 USTRUCT()
@@ -68,6 +70,9 @@ struct FWS2SoloPawnCheckpoint
 	int32 AbilityLastEmergencyWave = INDEX_NONE;
 	UPROPERTY()
 	float EvadeCooldownLeft = 0.f;
+	// Legacy checkpoints predate Sylvia's Dart starter and keep the default false.
+	UPROPERTY()
+	bool bHasDartStarterRules = false;
 };
 
 /** Local Solo state after a completed wave and its shop decision. */

@@ -35,6 +35,7 @@ namespace
 		const TCHAR* Shape;
 		TArray<FProjectilePart, TInlineAllocator<MaxParts>> Parts;
 		TOptional<FLinearColor> Tint;
+		bool bAuthoredDart = false;
 	};
 
 	FProjectileLook MakeProjectileLook(EStyle Style, const WS2WeaponVisual::FStyle& Profile)
@@ -97,6 +98,10 @@ namespace
 
 	int32 ProjectileLookIndex(EStyle Style, ESilhouette Silhouette)
 	{
+		if (Silhouette == ESilhouette::Dart)
+		{
+			return StyleCount + 2;
+		}
 		if (Style == EStyle::Brass)
 		{
 			if (Silhouette == ESilhouette::Smg)
@@ -113,9 +118,9 @@ namespace
 
 	const FProjectileLook& ProjectileLook(int32 Index)
 	{
-		static const TArray<FProjectileLook, TInlineAllocator<StyleCount + 2>> Looks = []
+		static const TArray<FProjectileLook, TInlineAllocator<StyleCount + 3>> Looks = []
 		{
-			TArray<FProjectileLook, TInlineAllocator<StyleCount + 2>> Result;
+			TArray<FProjectileLook, TInlineAllocator<StyleCount + 3>> Result;
 			for (int32 Index = 0; Index < StyleCount; ++Index)
 			{
 				const EStyle IndexStyle = static_cast<EStyle>(Index);
@@ -125,6 +130,7 @@ namespace
 				{{2, 0}, {14, 7}, 0, 1.42f, true}}, FLinearColor(0.52f, 0.69f, 1.f)});
 			Result.Add({TEXT("ember"), {{{-21, 0}, {34, 6}, 0, 0.67f, true},
 				{{2, 0}, {17, 10}, 0, 1.43f, true}}, FLinearColor(1.f, 0.46f, 0.15f)});
+			Result.Add({TEXT("fletched_dart"), {{{0, 0}, {29.0, 9.0}}}, {}, true});
 			return Result;
 		}();
 		return Looks[Index];
@@ -175,8 +181,86 @@ FVector AWS2Crowd::ProjectileViewPosition(const FProjectile& Projectile) const
 	return CollisionCenter + Projectile.LaunchOffset * Projectile.LaunchWeight();
 }
 
+void AWS2Crowd::OnRep_NetProjectiles()
+{
+	using namespace WS2SnapshotMotion;
+	ProjectileBlendDuration = BlendDuration(PreviousProjectileSampleAt, NetProjectiles.SampleAt);
+	PreviousProjectileSampleAt = NetProjectiles.SampleAt;
+	ProjectileBlendAge = 0.0;
+	ProjectileBlendOrigins.Reset(NetProjectiles.Rows.Num());
+	for (const FWS2NetProjectile& Row : NetProjectiles.Rows)
+	{
+		// Rows are compacted by the authority. Match the shot, then carry forward what was actually drawn.
+		const FPose* Previous = DisplayedProjectilePoses.Find(Row.VisualId);
+		ProjectileBlendOrigins.Add(Previous ? *Previous : FPose{Row.ViewPos, FRotator::DecompressAxisFromByte(Row.Heading)});
+	}
+	if (NetProjectiles.Rows.IsEmpty())
+	{
+		DisplayedProjectilePoses.Reset();
+		ClearWeaponProjectileRender();
+	}
+}
+
+void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
+{
+	using namespace WS2SnapshotMotion;
+	if (NetProjectiles.Rows.IsEmpty() || NetProjectiles.Rows.Num() != ProjectileBlendOrigins.Num())
+	{
+		return;
+	}
+
+	for (auto& Pair : ClientProjectileLayers)
+	{
+		Pair.Value.Reset();
+	}
+	DisplayedProjectilePoses.Reset();
+	ProjectileBlendAge = FMath::Min(ProjectileBlendAge + DeltaSeconds, ProjectileBlendDuration);
+	const double Alpha = Progress(ProjectileBlendAge, ProjectileBlendDuration);
+	const FVector Camera = GetCueProjectionOrigin();
+	static const bool bTraceMotion = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilemotiontrace"));
+	for (int32 Index = 0; Index < NetProjectiles.Rows.Num(); ++Index)
+	{
+		const FWS2NetProjectile& Row = NetProjectiles.Rows[Index];
+		const FPose& Origin = ProjectileBlendOrigins[Index];
+		const FPose Target{Row.ViewPos, FRotator::DecompressAxisFromByte(Row.Heading)};
+		const FPose Pose = Interpolate(Origin, Target, Alpha);
+		DisplayedProjectilePoses.Add(Row.VisualId, Pose);
+		RenderWeaponProjectile(Pose.Position, Row.Radius, Row.Style, Row.Silhouette, Pose.Heading,
+			Camera, nullptr, &ClientProjectileLayers);
+		if (bTraceMotion && Row.Silhouette == EWS2ProjectileSilhouette::Dart)
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("PROJECTILE MOTION frame=%llu time=%.6f id=%u style=dart shown=(%.3f,%.3f,%.3f) target=(%.3f,%.3f,%.3f) from=(%.3f,%.3f,%.3f) alpha=%.3f"),
+				GFrameCounter, GetWorld()->GetTimeSeconds(), Row.VisualId,
+				Pose.Position.X, Pose.Position.Y, Pose.Position.Z,
+				Target.Position.X, Target.Position.Y, Target.Position.Z,
+				Origin.Position.X, Origin.Position.Y, Origin.Position.Z, Alpha));
+		}
+	}
+
+	for (const auto& Pair : ClientProjectileLayers)
+	{
+		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindChecked(Pair.Key).Get();
+		const TArray<FTransform>& Instances = Pair.Value;
+		if (Layer->GetInstanceCount() != Instances.Num())
+		{
+			Layer->ClearInstances();
+			if (!Instances.IsEmpty())
+			{
+				Layer->AddInstances(Instances, false, false, false);
+			}
+		}
+		else if (!Instances.IsEmpty())
+		{
+			// Transform changes already queue an instance-data update in UE 5.8.
+			Layer->BatchUpdateInstancesTransforms(0, Instances, false, false, true);
+		}
+	}
+}
+
 void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
-	EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof)
+	EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof,
+	TMap<int32, TArray<FTransform>>* FrameLayers)
 {
 	if (World.ContainsNaN() || !FMath::IsFinite(Radius) || Radius <= 0.f || !FMath::IsFinite(Heading))
 	{
@@ -230,7 +314,9 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		if (!Layer)
 		{
 			const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::ProjectileLayerSetup);
-			UStaticMesh* Shape = Part.bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get();
+			UStaticMesh* Shape = Look.bAuthoredDart
+				? LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(TEXT("dart")))
+				: Part.bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get();
 			if (!Shape)
 			{
 				continue;
@@ -243,7 +329,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Layer->SetCanEverAffectNavigation(false);
 			Layer->SetCastShadow(false);
-			if (UMaterialInterface* Base = WeaponRenderColor.Get())
+			if (UMaterialInterface* Base = Look.bAuthoredDart ? nullptr : WeaponRenderColor.Get())
 			{
 				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Layer))
 				{
@@ -262,13 +348,21 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 
 		const FVector2D Offset = (Forward * Part.Offset.X + Side * Part.Offset.Y) * SizeScale;
 		const FVector Reference = World + FVector(Offset, 0.0);
-		const double Depth = Part.bRounded ? 4.0 : 2.5;
+		const double Depth = Look.bAuthoredDart ? 0.0 : Part.bRounded ? 4.0 : 2.5;
 		const WS2HitMarkerPlacement::FBarPlacement Placement =
 			WS2HitMarkerPlacement::Place(Reference, Camera, ProjectileFaceZ + 3.0 * Index, Depth);
-		const FVector2D PlanarSize = Part.Size * (SizeScale * Placement.Scale);
+		const FVector2D PlanarSize = Part.Size * ((Look.bAuthoredDart ? 1.0 : SizeScale) * Placement.Scale);
 		const double PartHeading = WrappedHeading + Part.YawOffset;
-		Layer->AddInstance(FTransform(FRotator(0.0, PartHeading, 0.0), Placement.Center,
-			FVector(PlanarSize, Depth) * 0.01), false);
+		const FVector Scale = Look.bAuthoredDart ? FVector(Placement.Scale) : FVector(PlanarSize, Depth) * 0.01;
+		const FTransform Transform(FRotator(0.0, PartHeading, 0.0), Placement.Center, Scale);
+		if (FrameLayers)
+		{
+			FrameLayers->FindOrAdd(Key).Add(Transform);
+		}
+		else
+		{
+			Layer->AddInstance(Transform, false);
+		}
 		if (ProofView)
 		{
 			ShotView->AddPart(*ProofView, Placement.Center, PlanarSize, PartHeading);
@@ -286,7 +380,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			Submitted, WrappedHeading, World.X, World.Y));
 	}
 
-	if (ProofView && ShotView->Centers.Num() == 2 && Look.Parts.Num() == 2)
+	if (ProofView && ShotView->Centers.Num() == Look.Parts.Num() && (Look.Parts.Num() == 2 || Look.bAuthoredDart))
 	{
 		FVector2D Screen;
 		int32 Width = 0;
@@ -297,8 +391,13 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			Bounds.Max.X <= Width - 45.0 && Bounds.Max.Y <= Height - 45.0 &&
 			ProofView->ProjectWorldLocationToScreen(World, Screen))
 		{
-			const FVector2D& Tail = ShotView->Centers[0];
-			const FVector2D& Head = ShotView->Centers[1];
+			FVector2D Tail = ShotView->Centers[0];
+			FVector2D Head = ShotView->Centers.Last();
+			if (Look.bAuthoredDart)
+			{
+				ProofView->ProjectWorldLocationToScreen(World - FVector(Forward * 15.5, 0.0), Tail);
+				ProofView->ProjectWorldLocationToScreen(World + FVector(Forward * 13.5, 0.0), Head);
+			}
 			WS2PackageTrace::Write(FString::Printf(
 				TEXT("WEAPON PROJECTILE SHOT role=authority family=%s shape=%s count=%d travel=%.2f weight=%.3f ")
 				TEXT("heading=%.2f origin=(%.2f,%.2f,%.2f) screen=(%.2f,%.2f) rect=%d,%d,%d,%d parts=%.2f,%.2f;%.2f,%.2f"),

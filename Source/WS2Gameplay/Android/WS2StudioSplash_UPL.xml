@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+	<resourceCopies>
+		<copyFile src="$S(ProjectDir)/Content/Data/StudioLogo.png"
+		          dst="$S(BuildDir)/res/drawable-xxxhdpi/ws2_studio_logo.png" />
+		<copyFile src="$S(PluginDir)/res/drawable/splashscreen_l.xml"
+		          dst="$S(BuildDir)/res/drawable/splashscreen_l.xml" />
+	</resourceCopies>
+</root>

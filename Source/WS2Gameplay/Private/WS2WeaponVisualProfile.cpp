@@ -59,6 +59,9 @@ namespace
 			{ TEXT("nunchaku"), { EStyle::Steel, ECue::WeaponNunchaku, FVector::ZeroVector,
 				{0.220f, {0.055f, {-2.f, 5.f, 7.f, -8.f, 71.f, 9.f, 1.f, -5.f}},
 					{0.120f, {1.f, -3.f, 3.f, 5.f, -26.f, -5.f, 0.5f, 3.f}}} } },
+			{ TEXT("dart"), { EStyle::Brass, ECue::WeaponDart, FVector::ZeroVector,
+				{0.120f, {0.035f, {-11.f, -6.f, -2.f, -15.f, 14.f, -11.f, -8.f, 4.f}},
+					{0.086f, {1.f, 3.f, 3.f, 6.f, -7.f, 4.f, 2.f, -2.f}}} } },
 			{ TEXT("tesla"), { EStyle::Storm, ECue::WeaponTesla, {39.9, 0.0, 5.6},
 				{0.170f, {0.045f, {4.5f, 2.8f, 2.f, 5.f, 12.f, 6.f, 5.f, 4.f}},
 					{0.110f, {1.f, -2.f, 0.f, -2.f, -8.f, -4.f, 1.f, -2.f}}} } },
@@ -152,6 +155,11 @@ FString WS2WeaponVisual::ModelId(const FString& Id, EWS2WeaponStyle Style)
 	return Starters().Contains(Id) ? Id : FString(Profile(Style).FallbackModel);
 }
 
+FString WS2WeaponVisual::StarterMeshPath(const FString& Id)
+{
+	return FString::Printf(TEXT("/Game/Art/Weapons/Starter/SM_WS2Starter_%s.SM_WS2Starter_%s"), *Id, *Id);
+}
+
 FVector WS2WeaponVisual::EmitterLocal(const FString& Id, EWS2WeaponStyle Style)
 {
 	const FStarter* Starter = Starters().Find(ModelId(Id, Style));
@@ -174,6 +182,30 @@ float WS2WeaponVisual::AttackDuration(const FString& Id, EWS2WeaponStyle Style, 
 WS2WeaponVisual::FAttackPose WS2WeaponVisual::AttackPose(
 	const FString& Id, EWS2WeaponStyle Style, bool bSwing, float Age)
 {
+	if (Id == TEXT("dart"))
+	{
+		const FAttackTrack& Track = Starters().FindChecked(Id).Motion;
+		const FPoseKey Draw{-0.035f, {9.f, 5.f, 11.f, 31.f, -32.f, 16.f, 7.f, -8.f}};
+		const FPoseKey Release{0.f, {-8.f, -1.f, 6.f, 0.f, 0.f, 0.f, -9.f, 4.f}};
+		if (Age <= Draw.Time)
+		{
+			return BlendPose({-DartWindupSeconds, {}}, Draw, Age);
+		}
+		if (Age <= Release.Time)
+		{
+			return BlendPose(Draw, Release, Age);
+		}
+		if (Age <= Track.Accent.Time)
+		{
+			return BlendPose(Release, Track.Accent, Age);
+		}
+		if (Age <= Track.Return.Time)
+		{
+			return BlendPose(Track.Accent, Track.Return, Age);
+		}
+		return BlendPose(Track.Return, {Track.Duration, {}}, Age);
+	}
+
 	const bool bHeavy = IsHeavy(Style);
 	const bool bResonant = Style == EStyle::Storm || Style == EStyle::Sonic || Style == EStyle::Notes;
 	const float Weight = bHeavy ? 1.f : 0.55f;

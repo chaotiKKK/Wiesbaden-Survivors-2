@@ -3,6 +3,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "WS2Dart.h"
+#include "WS2WeaponComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WeaponMotionTest, "WS2.Combat.WeaponMotion.StarterSignatures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -43,6 +45,15 @@ bool FWS2WeaponMotionTest::RunTest(const FString& Parameters)
 	}
 
 	const FAttackPose Pistol = AttackPose(TEXT("pistol"), EStyle::Brass, false, 0.070f);
+	const FString DartId(TEXT("dart"));
+	const FAttackPose DartDraw = AttackPose(DartId, EStyle::Brass, false, -0.035f);
+	const FAttackPose DartRelease = AttackPose(DartId, EStyle::Brass, false, 0.f);
+	const FAttackPose DartRest = AttackPose(DartId, EStyle::Brass, false, AttackDuration(DartId, EStyle::Brass, false));
+	TestTrue(TEXT("Dart is pinched at its own mesh origin and swings forward into release"),
+		ModelId(DartId, EStyle::Brass) == DartId && EmitterLocal(DartId, EStyle::Brass).IsNearlyZero()
+		&& DartDraw.Back > 5.f && DartRelease.Back < -3.f && DartDraw.Yaw < DartRelease.Yaw
+		&& DartRest.Back == 0.f && DartRest.Lift == 0.f && DartRest.BodyRoll == 0.f);
+
 	const FAttackPose Chaingun = AttackPose(TEXT("chaingun"), EStyle::Brass, false, 0.070f);
 	TestTrue(TEXT("Kettenkanone settles within the starter cadence while the pistol slows to a stop"),
 		AttackDuration(TEXT("chaingun"), EStyle::Brass, false) < 0.110f
@@ -85,6 +96,28 @@ bool FWS2WeaponMotionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Catalogue weapons outside the starter set keep their existing facing"),
 		RecoveryFacing(TEXT("other"), East, RightTarget, 0.9f, Turn).Equals(East, 1e-6)
 		&& RecoveryFacing(TEXT("other"), East, RightTarget, 1.f, Turn).Equals(RightTarget, 1e-6));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2DartMagazineCheckpoint, "WS2.Combat.Dart.MagazineCheckpoint",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2DartMagazineCheckpoint::RunTest(const FString& Parameters)
+{
+	UWS2WeaponComponent* Slot = NewObject<UWS2WeaponComponent>();
+	Slot->SetWeapon(TEXT("dart"));
+	TestEqual(TEXT("An equipped dart weapon begins with twelve throws"), Slot->GetDartRoundsRemaining(), WS2Dart::MagazineSize);
+	Slot->RestoreCheckpointTiming(1.25f, 723, 0);
+	Slot->SetWeapon(TEXT("dart"), 1);
+	TestTrue(TEXT("A tier upgrade preserves an interrupted reload and its random state"),
+		Slot->GetDartRoundsRemaining() == 0 && Slot->GetCheckpointCooldown() == 1.25f
+		&& Slot->GetCheckpointRandomState() == 723 && Slot->GetTier() == 1);
+	Slot->ClearWeapon();
+	TestEqual(TEXT("An empty slot exposes no dart magazine"), Slot->GetDartRoundsRemaining(), INDEX_NONE);
+	Slot->SetWeapon(TEXT("dart"));
+	Slot->RestoreCheckpointTiming(0.20f, 900);
+	TestTrue(TEXT("Legacy data restores a full dart magazine with the saved attack cooldown"),
+		Slot->GetDartRoundsRemaining() == WS2Dart::MagazineSize && Slot->GetCheckpointCooldown() == 0.20f);
 	return true;
 }
 
