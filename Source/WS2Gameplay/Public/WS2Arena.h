@@ -6,6 +6,8 @@
 #include "WS2Math.h"
 #include "WS2Arena.generated.h"
 
+class UInstancedStaticMeshComponent;
+class UMaterialInterface;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class APlayerController;
@@ -109,6 +111,11 @@ private:
 	void BuildRoomLayout();
 	void BuildBossLayout();
 	void AddArenaMods();
+	void BuildAtmosphere();
+	void AnimateAtmosphere(double Seconds);
+	void RegisterLivingDressing(UStaticMeshComponent& Component, const FString& Piece, bool bPaintedTree);
+	UInstancedStaticMeshComponent* AddAmbientLayer(FName Name, UStaticMesh* Mesh, UMaterialInterface* Material,
+		int32 SortPriority);
 	TOptional<FVector2D> FindOpenRimZone(float& Radius, int32 Index) const;
 	uint32 GetLayoutDigest() const;
 	void TraceInnenstadtDressing(bool bAuthored, bool bGroundLoaded) const;
@@ -139,6 +146,30 @@ private:
 	int32 RimPaintedSlots = 0;
 	int32 RimPaintedLamps = 0;
 	int32 RimFallbackMeshes = 0;
+
+	struct FFountain
+	{
+		FVector BasinCenter = FVector::ZeroVector;
+		double BasinRadius = 0.0;
+		double Nozzle = 0.0;
+	};
+	TArray<FFountain, TInlineAllocator<4>> Fountains;
+	TArray<FTransform> SprayTransforms;
+	TArray<FTransform> RippleTransforms;
+	int32 SwayingTrees = 0;
+	double NextAtmosphereUpdate = 0.0;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> WaterDrops;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> WaterRipples;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> RimClouds;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> CloudShadows;
 
 	WS2::FArenaDef Def;
 	FString KitName;

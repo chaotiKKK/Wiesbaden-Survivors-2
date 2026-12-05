@@ -10,6 +10,7 @@
 #include "Sound/SoundWaveProcedural.h"
 #include "WS2AudioPalette.h"
 #include "WS2PackageTrace.h"
+#include "WS2Settings.h"
 
 namespace
 {
@@ -184,7 +185,8 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 
 	const float GainDb = Policy.GainDb + MasterGainDb;
 	const float BaseGain = FMath::Clamp(Volume, 0.f, 1.f) * LinearGain(GainDb);
-	const float AppliedGain = Policy.Bus == EBus::Combat ? BaseGain * LinearGain(CombatGainDb) : BaseGain;
+	const float AppliedGain = BaseGain * WS2Settings::EffectsGain()
+		* (Policy.Bus == EBus::Combat ? LinearGain(CombatGainDb) : 1.f);
 	if (Pcm)
 	{
 		USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
@@ -261,9 +263,9 @@ void UWS2AudioMixSubsystem::RemoveExpired(double Now)
 	}
 }
 
-void UWS2AudioMixSubsystem::ApplyCombatGain(float GainDb)
+void UWS2AudioMixSubsystem::ApplyCombatGain(float GainDb, bool bUserGainChanged)
 {
-	if (FMath::IsNearlyEqual(GainDb, CombatGainDb, 0.2f) && GainDb != 0.f && GainDb != CombatDuckDb)
+	if (!bUserGainChanged && FMath::IsNearlyEqual(GainDb, CombatGainDb, 0.2f) && GainDb != 0.f && GainDb != CombatDuckDb)
 	{
 		return;
 	}
@@ -271,11 +273,12 @@ void UWS2AudioMixSubsystem::ApplyCombatGain(float GainDb)
 	const float DuckGain = LinearGain(GainDb);
 	for (const FActiveVoice& Voice : Voices)
 	{
-		if (Voice.Bus == EBus::Combat)
+		const bool bCombat = Voice.Bus == EBus::Combat;
+		if (bCombat || bUserGainChanged)
 		{
 			if (UAudioComponent* Component = Voice.Component.Get())
 			{
-				Component->SetVolumeMultiplier(Voice.BaseGain * DuckGain);
+				Component->SetVolumeMultiplier(Voice.BaseGain * UserGain * (bCombat ? DuckGain : 1.f));
 			}
 		}
 	}
@@ -286,6 +289,12 @@ void UWS2AudioMixSubsystem::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	const double Now = FPlatformTime::Seconds();
 	RemoveExpired(Now);
+	const float DesiredUserGain = WS2Settings::EffectsGain();
+	if (DesiredUserGain != UserGain)
+	{
+		UserGain = DesiredUserGain;
+		ApplyCombatGain(CombatGainDb, true);
+	}
 	if (CombatGainDb < 0.f && Now >= DuckUntil)
 	{
 		const float Recovery = static_cast<float>(FMath::Clamp((Now - DuckUntil) / RecoverySeconds, 0.0, 1.0));

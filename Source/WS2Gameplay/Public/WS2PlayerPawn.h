@@ -9,6 +9,7 @@
 
 class UCameraComponent;
 class USphereComponent;
+class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UWS2WeaponComponent;
 class AWS2Arena;
@@ -190,6 +191,10 @@ private:
 	FTransform MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
 	void UpdateBodyPresentation(float DeltaSeconds, bool bEvading, bool bGameplaySuspended);
 	void BuildVisual();
+	void BuildHeroRig();
+	void UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
+		bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds);
+	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
 	void UpdateWeaponPresentation();
 	FVector2D ResolveWeaponFacing(const FString& Id, float Phase);
 	void ApplyMovementStep(float DeltaSeconds, const FVector2D& Direction);
@@ -226,6 +231,9 @@ private:
 
 	UPROPERTY()
 	UStaticMeshComponent* Body = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> HeroRig = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HeldWeapon;
@@ -313,6 +321,9 @@ private:
 
 	const WS2::FVatInfo* HeroVat = nullptr;
 	FVector BodyCarryLocation = FVector::ZeroVector;
+	FVector HeroRigBaseLocation = FVector::ZeroVector;
+	float HeroLocomotionClock = 0.f;
+	float HeroRigBlendTime = 0.f;
 	bool bHeroHandPose = false;
 	FString HeroClip;
 	int32 HeroPinnedFrame = INDEX_NONE;

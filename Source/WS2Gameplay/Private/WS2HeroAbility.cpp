@@ -261,9 +261,14 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	switch (Power)
 	{
 	case EHeroPower::Water:
+	{
 		Effect = Crowd->ApplyAbilityImpact(At, Aim, 350.f, 86.f, 36.f * Scale, 2.8f, 0.f, 78.f * Scale, 0.f, 0.f);
-		SetHeroAbilityCue(EWS2AbilityCueShape::Cone, At, At + Aim * 350.f, 43.f, Blue, 0.46f, *Arena);
+		const FVector Emitter = GetWeaponEmitterWorld(TEXT("loeschwasser"), Aim, EWS2WeaponStyle::Water);
+		const FVector2D Target = At + Aim * 350.f;
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::WaterJet, EWS2WeaponStyle::Water, At, Target, 38.f, 86.f, &Emitter);
+		SetHeroAbilityCue(EWS2AbilityCueShape::WaterJet, At, Target, 43.f, Blue, 0.46f, *Arena);
 		break;
+	}
 	case EHeroPower::Heal:
 		Effect = Team(At, 460.f, [&](AWS2PlayerPawn& Ally)
 		{

@@ -100,6 +100,7 @@ struct FWS2NetEnemyShot
 
 	UPROPERTY() FVector2D WorldPos = FVector2D::ZeroVector;
 	UPROPERTY() float Radius = 10.f;
+	UPROPERTY() FVector2D LaserDirection = FVector2D::ZeroVector;
 };
 
 USTRUCT()
@@ -345,6 +346,7 @@ public:
 		double DistanceLeft = 0.0;
 		int32 ShooterSerial = 0;
 		bool bBlockedByCover = false;
+		bool bSaucerLaser = false;
 	};
 
 	struct FPickup
@@ -490,7 +492,8 @@ private:
 	void EnsureEnemyShotMeshes();
 	void ClearEnemyShotMeshes();
 	FVector GetCueProjectionOrigin() const;
-	void RenderEnemyShot(const FVector2D& World, float Radius, const FVector& ProjectionOrigin);
+	void RenderEnemyShot(const FVector2D& World, float Radius, const FVector& ProjectionOrigin,
+		const FVector2D& LaserDirection);
 	UInstancedStaticMeshComponent* EnsurePickupMesh();
 	void RenderPickup(const FVector2D& World, bool bRich, const FVector& ProjectionOrigin);
 	void TracePickupVisual(int32 RichCount);
@@ -591,6 +594,7 @@ private:
 	int32 HealerMeshDefIndex = INDEX_NONE;
 	int32 MortarMeshDefIndex = INDEX_NONE;
 	int32 TankMeshDefIndex = INDEX_NONE;
+	int32 SaucerMeshDefIndex = INDEX_NONE;
 	uint8 TracedRangedBodyPhases = 0;
 	uint16 TracedTankHeadingBins = 0;
 	double NextHealerIdleTraceAt = 0.0;
@@ -660,6 +664,12 @@ private:
 
 	UPROPERTY()
 	UInstancedStaticMeshComponent* EnemyShotOutlineMesh = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> SaucerLaserShell = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> SaucerLaserCore = nullptr;
 
 	UPROPERTY()
 	UInstancedStaticMeshComponent* PickupMesh = nullptr;

@@ -40,6 +40,9 @@ public:
 		SLATE_ARGUMENT(TSharedPtr<FWS2RunState>, State)
 		SLATE_ATTRIBUTE(TOptional<FVector2D>, LocalPlayerMarker)
 		SLATE_ATTRIBUTE(FText, MaterialPickup)
+		SLATE_ATTRIBUTE(FText, AbilityShortcut)
+		SLATE_ATTRIBUTE(FText, EvadeShortcut)
+		SLATE_ATTRIBUTE(FText, MovementShortcut)
 		SLATE_EVENT(FWS2GatherAbilityPaths, GatherAbilityPaths)
 		SLATE_EVENT(FWS2PickShop, OnPickShop)
 		SLATE_EVENT(FSimpleDelegate, OnRerollShop)
@@ -111,6 +114,9 @@ private:
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> WeaponSprites;
 
 	TSharedPtr<FWS2RunState> State;
+	TAttribute<FText> AbilityShortcut;
+	TAttribute<FText> EvadeShortcut;
+	TAttribute<FText> MovementShortcut;
 	bool bMobileLayout = false;
 	FWS2PickShop OnPickShop;
 	FSimpleDelegate OnRerollShop;

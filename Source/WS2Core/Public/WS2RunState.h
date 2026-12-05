@@ -20,7 +20,8 @@ enum class EWS2AbilityCueShape : uint8
 	Field,
 	Burst,
 	DartVolley,
-	Bullseye
+	Bullseye,
+	WaterJet
 };
 
 /** Timed world-space geometry owned by the casting pawn. */

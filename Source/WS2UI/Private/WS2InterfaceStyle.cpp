@@ -1,0 +1,101 @@
+#include "WS2InterfaceStyle.h"
+
+#include "CoreMinimal.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Fonts/CompositeFont.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Paths.h"
+#include "Styling/CoreStyle.h"
+
+namespace
+{
+	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
+	constexpr TCHAR TextScaleKey[] = TEXT("TextPercent");
+
+	int32& TextPreference()
+	{
+		static int32 Percent = []
+		{
+			int32 Saved = 100;
+			if (GConfig)
+			{
+				GConfig->GetInt(InterfaceSection, TextScaleKey, Saved, GGameUserSettingsIni);
+			}
+			return FMath::Clamp(Saved, 90, 135);
+		}();
+		return Percent;
+	}
+}
+
+const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
+{
+	const auto Surface = [](const FLinearColor& Fill, const FLinearColor& Border)
+	{
+		return FSlateRoundedBoxBrush(Fill, 8.f, Border, 1.65f);
+	};
+	static const FButtonStyle Primary = FButtonStyle()
+		.SetNormal(Surface(FLinearColor(.29f, .78f, .84f), FLinearColor(.53f, .93f, .97f)))
+		.SetHovered(Surface(FLinearColor(.52f, .93f, .95f), FLinearColor(.75f, 1.f, .99f)))
+		.SetPressed(Surface(FLinearColor(.19f, .62f, .70f), FLinearColor(.34f, .86f, .93f)))
+		.SetDisabled(Surface(FLinearColor(.06f, .115f, .15f), FLinearColor(.11f, .23f, .27f)))
+		.SetNormalForeground(Ink).SetHoveredForeground(Ink).SetPressedForeground(Ink)
+		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+	static const FButtonStyle Secondary = FButtonStyle()
+		.SetNormal(Surface(FLinearColor(.022f, .105f, .153f), FLinearColor(.12f, .34f, .43f)))
+		.SetHovered(Surface(FLinearColor(.048f, .183f, .243f), FLinearColor(.27f, .75f, .82f)))
+		.SetPressed(Surface(FLinearColor(.015f, .082f, .127f), FLinearColor(.13f, .46f, .56f)))
+		.SetDisabled(Surface(FLinearColor(.025f, .051f, .073f), FLinearColor(.07f, .14f, .19f)))
+		.SetNormalForeground(Text).SetHoveredForeground(Text).SetPressedForeground(Text)
+		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+	return bPrimary ? Primary : Secondary;
+}
+
+FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)
+{
+	static const TSharedPtr<const FCompositeFont> Typeface = []
+	{
+		const FString Root = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/Fonts"));
+		const FString Regular = FPaths::Combine(Root, TEXT("AtkinsonHyperlegibleNext-Regular.ttf"));
+		const FString Bold = FPaths::Combine(Root, TEXT("AtkinsonHyperlegibleNext-Bold.ttf"));
+		TSharedPtr<FCompositeFont> Font;
+		if (FPaths::FileExists(Regular) && FPaths::FileExists(Bold))
+		{
+			Font = MakeShared<FCompositeFont>(TEXT("Regular"), Regular, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+			Font->DefaultTypeface.Fonts.Emplace(TEXT("Bold"), Bold, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+			if (const FCompositeFont* CoreFont = FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 16.f).GetCompositeFont())
+			{
+				Font->FallbackTypeface.Typeface.Fonts = CoreFont->DefaultTypeface.Fonts;
+			}
+		}
+		return TSharedPtr<const FCompositeFont>(Font);
+	}();
+	const float Size = Points * TextPreference() / 100.f;
+	const FName Face = bBold ? TEXT("Bold") : TEXT("Regular");
+	FSlateFontInfo Result = Typeface ? FSlateFontInfo(Typeface, Size, Face)
+		: FCoreStyle::GetDefaultFontStyle(Face, Size);
+	if (bOutline)
+	{
+		Result.OutlineSettings.OutlineSize = Size >= 29.f ? 2 : 1;
+		Result.OutlineSettings.OutlineColor = FLinearColor(0.003f, 0.008f, 0.018f, 0.94f);
+	}
+	return Result;
+}
+
+int32 WS2InterfaceStyle::TextPercent()
+{
+	return TextPreference();
+}
+
+void WS2InterfaceStyle::SetTextPercent(int32 Percent)
+{
+	const int32 Desired = FMath::Clamp(Percent, 90, 135);
+	if (TextPreference() != Desired)
+	{
+		TextPreference() = Desired;
+		if (GConfig)
+		{
+			GConfig->SetInt(InterfaceSection, TextScaleKey, Desired, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+}

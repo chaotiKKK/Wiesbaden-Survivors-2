@@ -107,8 +107,8 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 {
 	const FVector2D Facing = Direction.IsNearlyZero() ? FVector2D(1.0, 0.0) : Direction.GetSafeNormal();
 	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, false, 0.f);
-	TOptional<FVector> Hand;
-	if (bHeroHandPose && UseAnimatedGrip())
+	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion);
+	if (!Hand.IsSet() && bHeroHandPose && UseAnimatedGrip())
 	{
 		const int32 Frame = HeroLocomotionFrame(MovingPoseLeft > 0.f);
 		// FireAt computes effects before publishing the new attack sequence, so use its contact pose.
@@ -176,8 +176,8 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	const float Phase = bRecent ? FMath::Clamp(Age / Duration, 0.f, 1.f) : 1.f;
 	const FVector2D Facing = ResolveWeaponFacing(Id, Phase);
 	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
-	TOptional<FVector> Hand;
-	if (bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
+	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion);
+	if (!Hand.IsSet() && bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
 	{
 		Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
 	}

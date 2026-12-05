@@ -51,6 +51,7 @@ private:
 	int32 CurrentRunSerial = INDEX_NONE;
 	int32 RecordedTrackIndex = INDEX_NONE;
 	float RecordedGainDb = 0.f;
+	float UserGain = 1.f;
 	double StartedAt = 0.0;
 	double RetryAt = 0.0;
 	EWS2ScoreMode CurrentMode = EWS2ScoreMode::Calm;

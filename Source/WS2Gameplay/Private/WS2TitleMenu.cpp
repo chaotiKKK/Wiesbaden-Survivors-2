@@ -1,6 +1,6 @@
 #include "WS2TitleMenu.h"
+#include "WS2InterfaceStyle.h"
 
-#include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
 #include "Fonts/FontMeasure.h"
@@ -9,6 +9,7 @@
 #include "Input/Events.h"
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
@@ -33,10 +34,11 @@
 namespace
 {
 	const FLinearColor TitleInk(0.012f, 0.020f, 0.034f, 1.f);
-	const FLinearColor TitlePanel(0.027f, 0.041f, 0.063f, 0.96f);
-	const FLinearColor TitleGold(1.f, 0.72f, 0.32f, 1.f);
+	const FLinearColor TitlePanel(0.019f, 0.056f, 0.087f, 0.97f);
+	const FLinearColor TitleAccent = WS2InterfaceStyle::Accent;
+	const FLinearColor TickerMatte(0.006f, 0.028f, 0.060f);
 	const FLinearColor TitleText(0.91f, 0.93f, 0.91f, 1.f);
-	const FLinearColor TitleMuted(0.56f, 0.64f, 0.70f, 1.f);
+	const FLinearColor TitleMuted = WS2InterfaceStyle::Muted;
 	const TCHAR* const StudioName = TEXT("sebbos chaotiKKK game studios");
 	const FText BirthdayDedication = FText::FromString(
 		TEXT("gewidmet Sylvia Majewski aka SAM84, zum Geburtstag 05.Dezember 2026"));
@@ -60,7 +62,6 @@ namespace
 
 		void Construct(const FArguments&)
 		{
-			Font = FCoreStyle::GetDefaultFontStyle("Bold", 18);
 			Caption = BirthdayDedication.ToString();
 			SetVisibility(EVisibility::HitTestInvisible);
 			SetClipping(EWidgetClipping::ClipToBoundsAlways);
@@ -70,7 +71,7 @@ namespace
 			RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2BirthdayTicker::Animate));
 		}
 
-		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(0.0, 46.0); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(0.0, TitleUsesTouchLayout() ? 63.0 : 46.0); }
 
 		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
 			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
@@ -80,30 +81,70 @@ namespace
 			{
 				return Layer;
 			}
+			const FSlateFontInfo Font = WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 27.f : 19.f, true, true);
 			const FVector2D TextSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Caption, Font);
-			const double Edge = FMath::Min(28.0, Size.X * 0.08);
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+			const double Edge = FMath::Min(48.0, Size.X * 0.08);
 			const double StartX = FMath::Max(Edge, (Size.X - TextSize.X) * 0.5);
-			const double Speed = FMath::Clamp(Size.X * 0.085, 62.0, 112.0);
-			const double Span = Size.X + TextSize.X + Edge;
-			// Start at a readable position, then give every word time to cross the full width.
-			const double Travel = FMath::Max(0.0, Elapsed - 1.65) * Speed;
-			const double X = Size.X + Edge - FMath::Fmod(Size.X + Edge - StartX + Travel, Span);
+			const double Speed = FMath::Clamp(Size.X * 0.067, 55.0, 100.0);
+			const double Gap = FMath::Max(118.0, Size.X * 0.21);
+			const double Repeat = TextSize.X + Gap;
+			const double Travel = FMath::Max(0.0, Elapsed - 2.2) * Speed;
+			const double X = FMath::Fmod(StartX - Travel, Repeat);
 			const double Y = (Size.Y - TextSize.Y) * 0.5 + 2.0;
-			FSlateDrawElement::MakeText(Elements, Layer,
-				Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2D(X, Y))),
-				Caption, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 0.88f, 0.70f));
+			const FLinearColor Sea(0.010f, 0.095f, 0.132f);
+			FSlateDrawElement::MakeGradient(Elements, Layer, Geometry.ToPaintGeometry(),
+				{{FVector2f::ZeroVector, TickerMatte}, {FVector2f(Size.X * 0.51, 0.f), Sea},
+				 {FVector2f(Size.X, 0.f), TickerMatte}}, Orient_Vertical);
 
-			// Fade the passing text into the matte strip before it reaches either screen edge.
-			const FLinearColor Matte(0.021f, 0.030f, 0.044f);
-			const FLinearColor ClearMatte(Matte.R, Matte.G, Matte.B, 0.f);
-			const FVector2D Left(Edge, Size.Y);
+			const double Shine = FMath::Fmod(Elapsed * Size.X * 0.19, Size.X * 1.36) - Size.X * 0.18;
+			const double RailHalf = Size.X * 0.17;
 			FSlateDrawElement::MakeGradient(Elements, Layer + 1,
-				Geometry.ToPaintGeometry(Left, FSlateLayoutTransform()),
-				{ {FVector2f::ZeroVector, Matte}, {FVector2f(Left), ClearMatte} }, Orient_Vertical);
-			FSlateDrawElement::MakeGradient(Elements, Layer + 1,
-				Geometry.ToPaintGeometry(Left, FSlateLayoutTransform(FVector2D(Size.X - Edge, 0.0))),
-				{ {FVector2f::ZeroVector, ClearMatte}, {FVector2f(Left), Matte} }, Orient_Vertical);
-			return Layer + 1;
+				Geometry.ToPaintGeometry(FVector2D(RailHalf * 2.0, 2.5), FSlateLayoutTransform(FVector2D(Shine - RailHalf, 0.0))),
+				{{FVector2f::ZeroVector, FLinearColor(0.09f, 0.50f, 0.68f, 0.f)},
+				 {FVector2f(RailHalf, 0.f), FLinearColor(0.44f, 1.0f, 0.96f, 0.96f)},
+				 {FVector2f(RailHalf * 2.0, 0.f), FLinearColor(0.09f, 0.50f, 0.68f, 0.f)}}, Orient_Vertical);
+			for (int32 Spark = 0; Spark < 12; ++Spark)
+			{
+				const double At = FMath::Fmod((Spark + 1) * Size.X * 0.083 + Elapsed * (13.0 + Spark), Size.X);
+				const double Above = 6.0 + FMath::Fmod(Spark * 8.7 + Elapsed * (7.5 + Spark % 3), Size.Y - 12.0);
+				const float Alpha = 0.18f + 0.10f * FMath::Sin(Elapsed * 2.5 + Spark);
+				const double Width = Spark % 4 == 0 ? 2.8 : 1.4;
+				FSlateDrawElement::MakeBox(Elements, Layer + 1,
+					Geometry.ToPaintGeometry(FVector2D(Width, Width), FSlateLayoutTransform(FVector2D(At, Above))),
+					White, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.24f, 0.90f, 0.97f, Alpha));
+			}
+
+			const auto DrawCaption = [&](double At)
+			{
+				const float Highlight = static_cast<float>(FMath::Clamp(1.0 - FMath::Abs(At + TextSize.X * 0.5 - Shine)
+					/ FMath::Max(1.0, Size.X * 0.58), 0.0, 1.0));
+				const FLinearColor Tint = FMath::Lerp(FLinearColor(0.54f, 0.92f, 0.96f), FLinearColor(0.83f, 1.0f, 0.99f), Highlight);
+				FSlateDrawElement::MakeText(Elements, Layer + 2,
+					Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2D(At, Y + 2.0))),
+					Caption, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.002f, 0.010f, 0.034f, 0.92f));
+				FSlateDrawElement::MakeText(Elements, Layer + 3,
+					Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2D(At, Y))),
+					Caption, Font, ESlateDrawEffect::NoPixelSnapping, Tint);
+			};
+			if (X > 0.0 && X - Repeat + TextSize.X > 0.0)
+			{
+				DrawCaption(X - Repeat);
+			}
+			for (double At = X; At < Size.X; At += Repeat)
+			{
+				DrawCaption(At);
+			}
+
+			const FLinearColor ClearMatte = TickerMatte.CopyWithNewOpacity(0.f);
+			const FVector2D FadeSize(Edge, Size.Y);
+			FSlateDrawElement::MakeGradient(Elements, Layer + 4,
+				Geometry.ToPaintGeometry(FadeSize, FSlateLayoutTransform()),
+				{{FVector2f::ZeroVector, TickerMatte}, {FVector2f(FadeSize), ClearMatte}}, Orient_Vertical);
+			FSlateDrawElement::MakeGradient(Elements, Layer + 4,
+				Geometry.ToPaintGeometry(FadeSize, FSlateLayoutTransform(FVector2D(Size.X - Edge, 0.0))),
+				{{FVector2f::ZeroVector, ClearMatte}, {FVector2f(FadeSize), TickerMatte}}, Orient_Vertical);
+			return Layer + 4;
 		}
 
 	private:
@@ -114,65 +155,52 @@ namespace
 			return EActiveTimerReturnType::Continue;
 		}
 
-		FSlateFontInfo Font;
 		FString Caption;
 		double Elapsed = 0.0;
 	};
 
 	TSharedRef<SWidget> BirthdayTicker()
 	{
-		const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
-		return SNew(SBorder)
-			.BorderImage(White)
-			.BorderBackgroundColor(FLinearColor(0.021f, 0.030f, 0.044f))
-			.Padding(0.f)
-			.Visibility(EVisibility::HitTestInvisible)
+		const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+		FString Version;
+		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
 			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
+				SNew(SSafeZone).PadTop(false).PadBottom(false)
 				[
-					SNew(SBox).HeightOverride(1.5f)
+					SNew(SBorder).BorderImage(White).BorderBackgroundColor(TickerMatte.CopyWithNewOpacity(0.93f))
+					.Padding(FMargin(TitleUsesTouchLayout() ? 22.f : 16.f, 4.f, 20.f, 5.f))
 					[
-						SNew(SImage).Image(White).ColorAndOpacity(FLinearColor(0.75f, 0.47f, 0.22f, 0.72f))
+						SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Version %s"), *Version)))
+						.Font_Lambda([] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 20.f : 14.f, true, true); })
+						.ColorAndOpacity(FLinearColor(0.52f, 0.88f, 0.98f))
 					]
 				]
-				+ SVerticalBox::Slot().AutoHeight()
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBorder).Padding(0.f).BorderImage(White).BorderBackgroundColor(TickerMatte)
+				.Visibility(EVisibility::HitTestInvisible)
 				[
-					SNew(SSafeZone).PadTop(false)[ SNew(SWS2BirthdayTicker) ]
+					SNew(SSafeZone).PadTop(false)[SNew(SWS2BirthdayTicker)]
 				]
 			];
 	}
 
-	const FButtonStyle& TitleButtonStyle(bool bPrimary)
-	{
-		static const FButtonStyle Primary = FButtonStyle()
-			.SetNormal(FSlateColorBrush(FLinearColor(0.91f, 0.57f, 0.21f, 1.f)))
-			.SetHovered(FSlateColorBrush(FLinearColor(1.f, 0.75f, 0.32f, 1.f)))
-			.SetPressed(FSlateColorBrush(FLinearColor(0.73f, 0.42f, 0.13f, 1.f)))
-			.SetDisabled(FSlateColorBrush(FLinearColor(0.22f, 0.24f, 0.28f, 1.f)))
-			.SetNormalPadding(FMargin(0.f))
-			.SetPressedPadding(FMargin(0.f));
-		static const FButtonStyle Secondary = FButtonStyle()
-			.SetNormal(FSlateColorBrush(FLinearColor(0.070f, 0.10f, 0.14f, 1.f)))
-			.SetHovered(FSlateColorBrush(FLinearColor(0.15f, 0.17f, 0.19f, 1.f)))
-			.SetPressed(FSlateColorBrush(FLinearColor(0.045f, 0.061f, 0.085f, 1.f)))
-			.SetDisabled(FSlateColorBrush(FLinearColor(0.037f, 0.052f, 0.070f, 1.f)))
-			.SetNormalPadding(FMargin(0.f))
-			.SetPressedPadding(FMargin(0.f));
-		return bPrimary ? Primary : Secondary;
-	}
 
 	TSharedRef<SButton> ActionButton(const TCHAR* Label, const FSimpleDelegate& OnActivate, bool bPrimary = false,
-		const TAttribute<bool>& Enabled = TAttribute<bool>(true))
+		const TAttribute<bool>& Enabled = TAttribute<bool>(true), const TAttribute<FText>& LabelOverride = {})
 	{
+		const TAttribute<FText> Caption = LabelOverride.IsSet() ? LabelOverride : TAttribute<FText>(FText::FromString(Label));
 		return SNew(SButton)
-			.ButtonStyle(&TitleButtonStyle(bPrimary))
+			.ButtonStyle(&WS2InterfaceStyle::Button(bPrimary))
 			.IsEnabled(Enabled)
 			.IsFocusable(true)
 			.HAlign(HAlign_Left)
 			.VAlign(VAlign_Center)
-			.ContentPadding(FMargin(TitleUsesTouchLayout() ? 22.f : 17.f, 0.f))
-			.AccessibleText(FText::FromString(Label))
+			.ContentPadding(FMargin(TitleUsesTouchLayout() ? 30.f : 17.f, 0.f))
+			.AccessibleText(Caption)
 			.OnClicked_Lambda([OnActivate]
 			{
 				OnActivate.ExecuteIfBound();
@@ -180,26 +208,19 @@ namespace
 			})
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(Label))
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", TitleUsesTouchLayout() ? 23 : 18))
+				.Text(Caption)
+				.Font_Lambda([bPrimary] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 36.f : 22.f, true, !bPrimary); })
+				.ShadowOffset(bPrimary ? FVector2D::ZeroVector : FVector2D(0.0, 2.0))
+				.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.68f))
 				.ColorAndOpacity(bPrimary ? TitleInk : TitleText)
 			];
 	}
 
 	TSharedRef<SWidget> ButtonRow(const TSharedRef<SButton>& Button)
 	{
-		return SNew(SBox).MinDesiredHeight(TitleUsesTouchLayout() ? 74.f : 56.f)[ Button ];
+		return SNew(SBox).MinDesiredHeight(TitleUsesTouchLayout() ? 124.f : 58.f)[ Button ];
 	}
 
-	TSharedRef<SWidget> AmberRule()
-	{
-		return SNew(SBox).WidthOverride(78.f).HeightOverride(2.f)
-			[
-				SNew(SBorder)
-				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-				.BorderBackgroundColor(TitleGold)
-			];
-	}
 
 	class SWS2TitleBackdrop : public SLeafWidget
 	{
@@ -225,6 +246,12 @@ namespace
 			}
 			if (bAnimate)
 			{
+				const FString CloudPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("InvasionCloud.png"));
+				CloudTexture.Reset(FImageUtils::ImportFileAsTexture2D(CloudPath));
+				if (CloudTexture.IsValid())
+				{
+					CloudBrush = MakeUnique<FSlateImageBrush>(CloudTexture.Get(), FVector2D(512.0, 256.0));
+				}
 				RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2TitleBackdrop::Advance));
 			}
 		}
@@ -306,7 +333,7 @@ namespace
 					Rect(X - W * 0.62, Base, W * 1.24, 0.342 - Base, Sandstone);
 					Line({{X - W, Base}, {X - W, Base - 0.021}, {X - W * 0.56, Base - 0.033},
 						{X, Base - 0.048}, {X + W * 0.56, Base - 0.033}, {X + W, Base - 0.021}, {X + W, Base}},
-						TitleGold, 2.5f);
+						FLinearColor(1.f, .72f, .32f), 2.5f);
 					Line({{X, Base - 0.049}, {X, Base - 0.066}}, WindowLight, 1.5f);
 					Line({{X - W * 0.30, Base - 0.060}, {X + W * 0.30, Base - 0.060}}, WindowLight, 1.2f);
 					Rect(X - 0.002, 0.350, 0.004, 0.028, WindowLight.CopyWithNewOpacity(0.73f));
@@ -329,7 +356,7 @@ namespace
 				Rect(0.755, 0.596, 0.211, River - 0.596, Sandstone);
 				Rect(0.808, 0.552, 0.105, River - 0.552, FLinearColor(0.44f, 0.32f, 0.26f));
 				Line({{0.804, 0.562}, {0.860, 0.510}, {0.917, 0.562}, {0.804, 0.562}},
-					TitleGold.CopyWithNewOpacity(0.82f), 2.0f);
+					FLinearColor(1.f, .72f, .32f, .82f), 2.0f);
 				for (int32 Pillar = 0; Pillar < 6; ++Pillar)
 				{
 					Rect(0.819 + 0.015 * Pillar, 0.568, 0.0045, 0.127, WindowLight.CopyWithNewOpacity(0.64f));
@@ -350,7 +377,7 @@ namespace
 				const FVector2D TextureSize(BackdropBrush->GetImageSize());
 				const double Scale = FMath::Max(Size.X / TextureSize.X, Size.Y / TextureSize.Y);
 				const FVector2D CoverSize = TextureSize * Scale;
-				const FVector2D Offset = (Size - CoverSize) * 0.5;
+				const FVector2D Offset = (Size - CoverSize) * FVector2D(0.5, 0.30);
 				FSlateDrawElement::MakeBox(Elements, Layer + 3,
 					Geometry.ToPaintGeometry(CoverSize, FSlateLayoutTransform(Offset)),
 					BackdropBrush.Get(), ESlateDrawEffect::None, FLinearColor(0.89f, 0.89f, 0.94f));
@@ -358,10 +385,34 @@ namespace
 
 			if (bAnimate)
 			{
-				const FVector2D Origins[] = { {0.04, 0.16}, {1.01, 0.18}, {0.68, -0.02} };
-				const FVector2D Impacts[] = { {0.77, 0.42}, {0.47, 0.48}, {0.93, 0.37} };
-				const FLinearColor BeamColors[] = { FLinearColor(0.20f, 0.85f, 1.f), FLinearColor(1.f, 0.40f, 0.20f),
-					FLinearColor(0.54f, 0.57f, 1.f) };
+				const FVector2D ArtSize = BackdropBrush ? FVector2D(BackdropBrush->GetImageSize()) : Size;
+				const double Fit = FMath::Max(Size.X / ArtSize.X, Size.Y / ArtSize.Y);
+				const FVector2D Cover = ArtSize * Fit;
+				const FVector2D Origin = (Size - Cover) * FVector2D(0.5, 0.30);
+				const auto Locate = [&](double X, double Y)
+				{
+					return (Origin + Cover * FVector2D(X, Y)) / Size;
+				};
+				if (CloudBrush)
+				{
+					for (int32 Index = 0; Index < 4; ++Index)
+					{
+						const double Drift = FMath::Fmod(Elapsed * (0.008 + 0.002 * Index) + Index * 0.34, 1.62) - 0.38;
+						const double Width = 0.36 + Index * 0.026;
+						const FVector2D Span = Cover * FVector2D(Width, Width * 0.58);
+						const FVector2D Position = Origin + Cover * FVector2D(Drift, -0.07 + Index * 0.039);
+						const float Glow = 0.10f + 0.065f * FMath::Square(FMath::Sin(Elapsed * 0.71 + Index));
+						const FLinearColor Tint = Index % 2 == 0 ? FLinearColor(0.22f, 0.41f, 0.66f, Glow)
+							: FLinearColor(0.61f, 0.30f, 0.66f, Glow);
+						FSlateDrawElement::MakeBox(Elements, Layer + 4,
+							Geometry.ToPaintGeometry(Span, FSlateLayoutTransform(Position)),
+							CloudBrush.Get(), ESlateDrawEffect::NoPixelSnapping, Tint);
+					}
+				}
+				const FVector2D Origins[] = {Locate(.563, .157), Locate(.721, .200), Locate(.867, .127)};
+				const FVector2D Impacts[] = {Locate(.621, .369), Locate(.687, .337), Locate(.791, .301)};
+				const FLinearColor BeamColors[] = {FLinearColor(.91f, .27f, 1.f), FLinearColor(.64f, .36f, 1.f),
+					FLinearColor(1.f, .30f, .87f)};
 				for (int32 Beam = 0; Beam < UE_ARRAY_COUNT(Origins); ++Beam)
 				{
 					const double Phase = FMath::Fmod(Elapsed + 1.35 * Beam, 4.65);
@@ -412,6 +463,8 @@ namespace
 		double Elapsed = 0.0;
 		TStrongObjectPtr<UTexture2D> BackdropTexture;
 		TUniquePtr<FSlateImageBrush> BackdropBrush;
+		TStrongObjectPtr<UTexture2D> CloudTexture;
+		TUniquePtr<FSlateImageBrush> CloudBrush;
 	};
 
 	class SWS2StudioMark : public SLeafWidget
@@ -435,8 +488,8 @@ namespace
 				FSlateDrawElement::MakeLines(Elements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Points),
 					ESlateDrawEffect::None, Tint, true, Thickness);
 			};
-			MarkLine({{5, 39}, {24, 20}, {35, 29}, {49, 12}, {66, 30}}, TitleGold, 3.2f);
-			MarkLine({{5, 48}, {24, 29}, {35, 38}, {49, 21}, {66, 39}}, TitleGold, 2.0f);
+			MarkLine({{5, 39}, {24, 20}, {35, 29}, {49, 12}, {66, 30}}, TitleAccent, 3.2f);
+			MarkLine({{5, 48}, {24, 29}, {35, 38}, {49, 21}, {66, 39}}, TitleAccent, 2.0f);
 			MarkLine({{5, 53}, {66, 53}}, FLinearColor(0.45f, 0.48f, 0.49f, 1.f), 1.0f);
 			return Layer;
 		}
@@ -579,23 +632,28 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
 				.HAlign(HAlign_Left).VAlign(VAlign_Center)
 				[
-					SNew(SBox).WidthOverride(bTouch ? 535.f : 420.f)
+					SNew(SBox).WidthOverride(bTouch ? 744.f : 420.f)
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(STextBlock).Text(FText::FromString(TEXT("WIESBADEN")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 48))
+							SNew(STextBlock).Text(FText::FromString(TEXT("WIESBADEN"))).ShadowOffset(FVector2D(1.0, 3.0))
+							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 64.f : 50.f); })
 							.ColorAndOpacity(TitleText)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
 						[
-							SNew(STextBlock).Text(FText::FromString(TEXT("SURVIVORS 2")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 43))
-							.ColorAndOpacity(TitleGold)
+							SNew(STextBlock).Text(FText::FromString(TEXT("SURVIVORS 2"))).ShadowOffset(FVector2D(1.0, 3.0))
+							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 56.f : 44.f); })
+							.ColorAndOpacity(TitleAccent)
 						]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 0.f, 0.f, 17.f)
-						[ AmberRule() ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 0.f, 0.f, 16.f)
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("GEBURTSTAGSEDITION")))
+							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 16.f); })
+							.ShadowOffset(FVector2D(0.0, 2.0))
+							.ColorAndOpacity(FLinearColor(.45f, .91f, .99f))
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(Start) ]
 						+ SVerticalBox::Slot().AutoHeight()
@@ -609,9 +667,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 								return LoadStatus.Get(FText::GetEmpty()).IsEmpty()
 									? EVisibility::Collapsed : EVisibility::HitTestInvisible;
 							})
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
+							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 14.f, false); })
 							.ColorAndOpacity(TitleMuted)
-								.WrapTextAt(bTouch ? 514.f : 400.f)
+							.WrapTextAt(bTouch ? 710.f : 400.f)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f, 0.f, 7.f)
 						[ ButtonRow(Options) ]
@@ -620,7 +678,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 15.f, 0.f, 0.f)
 						[
 							SNew(STextBlock).Text(FText::FromString(StudioName))
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
+							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 14.f, false); })
 							.ColorAndOpacity(TitleMuted)
 						]
 					]
@@ -639,6 +697,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack)
 {
+	const bool bTouch = TitleUsesTouchLayout();
 	const TSharedRef<SButton> Back = ActionButton(TEXT("Zurück"), OnBack);
 	const TSharedRef<SWidget> Menu = SNew(SWS2BackNavigation).OnBack(MoveTemp(OnBack))
 		[
@@ -647,34 +706,102 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Setti
 			+ SOverlay::Slot()
 			[
 				SNew(SSafeZone)
-				.Padding(FMargin(25.f, 18.f))
+				.Padding(FMargin(bTouch ? 26.f : 48.f, 18.f))
 				[
-					SNew(SScrollBox)
-					.ScrollBarVisibility(EVisibility::Collapsed)
-					+ SScrollBox::Slot().HAlign(HAlign_Left)
+					SNew(SOverlay)
+					+ SOverlay::Slot().HAlign(bTouch ? HAlign_Center : HAlign_Left)
 					[
-						SNew(SBorder)
-						.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-						.BorderBackgroundColor(TitlePanel)
-						.Padding(FMargin(22.f, 17.f))
+						SNew(SBox).WidthOverride(bTouch ? 1120.f : 720.f)
 						[
-							SNew(SVerticalBox)
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+							SNew(SBorder)
+							.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+							.BorderBackgroundColor(TitlePanel)
+							.Padding(bTouch ? FMargin(29.f, 20.f) : FMargin(24.f))
 							[
-								SNew(STextBlock).Text(FText::FromString(TEXT("Optionen")))
-								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 34))
-								.ColorAndOpacity(TitleText)
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 17.f)
+								[
+									SNew(SHorizontalBox)
+									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+									[
+										SNew(STextBlock).Text(FText::FromString(TEXT("Optionen")))
+										.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 52.f : 38.f); })
+										.ColorAndOpacity(TitleAccent)
+									]
+									+ SHorizontalBox::Slot().AutoWidth()
+									[
+										SNew(SBox).MinDesiredWidth(bTouch ? 190.f : 118.f)
+										[ ButtonRow(Back) ]
+									]
+								]
+								+ SVerticalBox::Slot().FillHeight(1.f)
+								[
+									SNew(SScrollBox)
+									+ SScrollBox::Slot().Padding(0.f, 4.f, 16.f, 16.f)
+									[ Settings ]
+								]
 							]
-							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 0.f, 0.f, 18.f)
-							[ AmberRule() ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 17.f)
-							[ Settings ]
-							+ SVerticalBox::Slot().AutoHeight()
-							[ ButtonRow(Back) ]
 						]
 					]
 				]
 			]
 		];
 	return {Menu, Back};
+}
+
+WS2TitleMenu::FScreen WS2TitleMenu::MakeRunMenu(const FRunActions& Actions)
+{
+	const bool bTouch = TitleUsesTouchLayout();
+	const TSharedRef<SButton> Resume = ActionButton(TEXT("Weiterspielen"), Actions.OnResume, true);
+	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions);
+	const TSharedRef<SButton> Title = ActionButton(TEXT("Zum Titelmenü"), Actions.OnTitle, false, true, Actions.TitleLabel);
+	const TSharedRef<SButton> Exit = ActionButton(TEXT("Spiel beenden"), Actions.OnExit);
+	const TSharedRef<SWidget> Screen = SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.005f, 0.01f, 0.026f, 0.67f))
+			.Padding(0.f)
+		]
+		+ SOverlay::Slot()
+		[
+			SNew(SSafeZone)
+			.Padding(FMargin(20.f))
+			[
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+				[
+					SNew(SBox).WidthOverride(bTouch ? 770.f : 440.f)
+					[
+						SNew(SBorder)
+						.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+						.BorderBackgroundColor(TitlePanel)
+						.Padding(bTouch ? FMargin(29.f) : FMargin(22.f))
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(Actions.bNetworkGame ? TEXT("Spielmenü") : TEXT("Pause")))
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 51.f : 34.f); })
+								.ColorAndOpacity(TitleAccent)
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+							[
+								SNew(STextBlock)
+								.Visibility(Actions.bNetworkGame ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
+								.Text(FText::FromString(TEXT("Deine LAN-Partie läuft weiter.")))
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 16.f, false); })
+								.ColorAndOpacity(TitleMuted)
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ ButtonRow(Resume) ]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ ButtonRow(Options) ]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ ButtonRow(Title) ]
+							+ SVerticalBox::Slot().AutoHeight()[ ButtonRow(Exit) ]
+						]
+					]
+				]
+			]
+		];
+	return { WithBackNavigation(Screen, Actions.OnResume), Resume };
 }

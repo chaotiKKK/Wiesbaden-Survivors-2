@@ -1,4 +1,5 @@
 #include "WS2Hud.h"
+#include "WS2InterfaceStyle.h"
 
 #include "WS2Data.h"
 #include "WS2Dart.h"
@@ -35,28 +36,17 @@ namespace
 {
 	const FLinearColor LabelColor(0.56f, 0.66f, 0.77f, 1.f);
 	const FLinearColor ValueColor(0.94f, 0.97f, 1.f, 1.f);
-	const FLinearColor AccentColor(1.f, 0.82f, 0.32f, 1.f);
-	const FLinearColor PanelColor(0.01f, 0.02f, 0.035f, 0.62f);
-	const FLinearColor ShopPanel(0.013f, 0.022f, 0.038f, 0.96f);
-	const FLinearColor ShopTile(0.036f, 0.056f, 0.082f, 1.f);
-	const FLinearColor ShopKey(0.14f, 0.105f, 0.051f, 1.f);
+	const FLinearColor AccentColor = WS2InterfaceStyle::Accent;
+	const FLinearColor PanelColor(0.008f, 0.033f, 0.066f, 0.75f);
+	const FLinearColor ShopPanel(0.009f, 0.037f, 0.064f, 0.97f);
+	const FLinearColor ShopTile(0.025f, 0.090f, 0.132f, 1.f);
+	const FLinearColor ShopKey(0.022f, 0.143f, 0.178f, 1.f);
 	const FLinearColor RewardColor(0.48f, 0.90f, 0.69f, 1.f);
 	const FLinearColor ShortageColor(1.f, 0.62f, 0.53f, 1.f);
 	const FLinearColor ResultShade(0.005f, 0.014f, 0.023f, 0.72f);
 	const FLinearColor ResultPanelColor(0.015f, 0.027f, 0.042f, 0.99f);
 	constexpr int32 ShopSlotCount = 3;
 
-	const FButtonStyle& ShopButtonStyle()
-	{
-		static const FButtonStyle Style = FButtonStyle(FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("Button"))
-			.SetNormal(FSlateColorBrush(ShopTile))
-			.SetHovered(FSlateColorBrush(FLinearColor(0.084f, 0.123f, 0.169f, 1.f)))
-			.SetPressed(FSlateColorBrush(FLinearColor(0.12f, 0.1f, 0.054f, 1.f)))
-			.SetDisabled(FSlateColorBrush(FLinearColor(0.026f, 0.04f, 0.061f, 1.f)))
-			.SetNormalPadding(FMargin(0.f))
-			.SetPressedPadding(FMargin(0.f));
-		return Style;
-	}
 
 	FString DescribeWeaponOffer(const WS2::FWeaponTier& Tier)
 	{
@@ -400,6 +390,9 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 {
 	State = InArgs._State;
 	bMobileLayout = InArgs._MobileLayout;
+	AbilityShortcut = InArgs._AbilityShortcut;
+	EvadeShortcut = InArgs._EvadeShortcut;
+	MovementShortcut = InArgs._MovementShortcut;
 	OnPickShop = InArgs._OnPickShop;
 	OnRerollShop = InArgs._OnRerollShop;
 	OnSkipShop = InArgs._OnSkipShop;
@@ -409,7 +402,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	const TSharedRef<STextBlock> WeaponLabel = SNew(STextBlock)
 		.Text(this, &SWS2Hud::WeaponText)
 		.AutoWrapText(!bMobileLayout)
-		.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+		.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 15.f); })
 		.ColorAndOpacity(ValueColor);
 	TSharedRef<SWidget> WeaponLabelSlot = WeaponLabel;
 	if (bMobileLayout)
@@ -426,14 +419,14 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		// ----------------------------------------------------------- top left
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 248.f : 360.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 312.f : 360.f)
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return HeroText(); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 19))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 19.f); })
 						.ColorAndOpacity(AccentColor)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 2.f)
@@ -449,7 +442,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return HpText(); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 13.f, false); })
 						.ColorAndOpacity(ValueColor)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
@@ -469,7 +462,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						SNew(STextBlock)
 						.Text_Lambda([this] { return PartyText(); })
 						.AutoWrapText(bMobileLayout)
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f, false); })
 						.ColorAndOpacity(LabelColor)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
@@ -477,7 +470,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						SNew(STextBlock)
 						.Text_Lambda([this] { return MetaText(); })
 						.AutoWrapText(bMobileLayout)
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 10.f, false); })
 						.ColorAndOpacity(FLinearColor(0.58f, 0.72f, 0.58f, 0.9f))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
@@ -488,7 +481,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("WAFFE")))
 							.Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f, false); })
 							.ColorAndOpacity(LabelColor)
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
@@ -515,7 +508,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 							[
 								SNew(STextBlock)
-								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f); })
 								.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->DartReloadLeft > 0.f
 									? FLinearColor(1.f, 0.70f, 0.37f) : FLinearColor(1.f, 0.82f, 0.74f); })
 								.Text_Lambda([this] {
@@ -547,28 +540,28 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		// --------------------------------------------------------- top center
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, bMobileLayout ? 12.f : 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 174.f : 360.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 210.f : 360.f)
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return ArenaText(); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f, false); })
 						.ColorAndOpacity(LabelColor)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return WaveText(); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 22))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 27.f : 22.f); })
 						.ColorAndOpacity(ValueColor)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return TimerText(); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 12.f, false); })
 						.ColorAndOpacity_Lambda([this]
 						{
 							return FSlateColor(State.IsValid() && State->WaveStartCountdown >= 0.f ? AccentColor : LabelColor);
@@ -581,7 +574,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		// ---------------------------------------------------------- top right
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 174.f : 230.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 210.f : 230.f)
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()[ StatRow(TEXT("GEGNER"), TAttribute<FText>::CreateLambda([this] { return EnemyText(); })) ]
@@ -608,7 +601,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this] { return BossText(); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 15.f); })
 						.ColorAndOpacity(FLinearColor(1.f, 0.45f, 0.35f, 1.f))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
@@ -634,7 +627,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			.Visibility_Lambda([this] { return State.IsValid() && !HasRunResult() && State->bShopOpen && !State->ShopOffers.IsEmpty()
 				? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 			[
-				SNew(SBox).WidthOverride(bMobileLayout ? 768.f : 1180.f)
+				SNew(SBox).WidthOverride(bMobileLayout ? 1350.f : 1180.f)
 				[
 					SNew(SBorder)
 					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -649,7 +642,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							[
 								SNew(STextBlock)
 								.Text_Lambda([this] { return ShopTitleText(); })
-								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 27))
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 33.f : 27.f); })
 								.ColorAndOpacity(AccentColor)
 							]
 							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
@@ -657,7 +650,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								SNew(STextBlock)
 								.Text_Lambda([this] { return FText::FromString(FString::Printf(TEXT("%d Material"),
 									State.IsValid() ? State->Materials : 0)); })
-								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 21))
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 26.f : 21.f); })
 								.ColorAndOpacity(ValueColor)
 							]
 						]
@@ -674,8 +667,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Left)
 							[
 								SNew(SButton)
-								.ButtonStyle(&ShopButtonStyle())
-								.ContentPadding(FMargin(14.f, 9.f))
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.IsEnabled_Lambda([this]
 								{
 									return State.IsValid() && OnRerollShop.IsBound() && State->Materials >= State->GetShopRerollCost();
@@ -685,23 +678,23 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								[
 									SNew(STextBlock)
 									.Text_Lambda([this] { return ShopRerollText(); })
-									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
+									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 									.ColorAndOpacity(ValueColor)
 								]
 							]
 							+ SHorizontalBox::Slot().AutoWidth().HAlign(HAlign_Right)
 							[
 								SNew(SButton)
-								.ButtonStyle(&ShopButtonStyle())
-								.ContentPadding(FMargin(14.f, 9.f))
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return State.IsValid() && State->bCanSkipShop && OnSkipShop.IsBound()
 									? EVisibility::Visible : EVisibility::Collapsed; })
 								.AccessibleText(FText::FromString(TEXT("Weiter ohne Kauf")))
 								.OnClicked_Lambda([this] { OnSkipShop.ExecuteIfBound(); return FReply::Handled(); })
 								[
 									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("0  ·  Weiter ohne Kauf")))
-									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
+									.Text(FText::FromString(bMobileLayout ? TEXT("Weiter ohne Kauf") : TEXT("0  ·  Weiter ohne Kauf")))
+									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 									.ColorAndOpacity(AccentColor)
 			]
 			]
@@ -720,14 +713,14 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			[
 				SNew(STextBlock)
 				.Text_Lambda([this] { return ToastText(); })
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 				.ColorAndOpacity(FLinearColor(0.65f, 1.f, 0.78f, 0.95f))
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 				SNew(STextBlock)
 				.Text_Lambda([this] { return StatusText(); })
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20))
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 25.f : 20.f); })
 				.ColorAndOpacity(FLinearColor(1.f, 0.88f, 0.44f, 0.95f))
 			]
 		]
@@ -736,9 +729,10 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(24.f, 0.f, 0.f, 24.f))
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("WASD / STICK  -  AUTO-FEUER  -  ARENA UEBERLEBEN")))
+			.Text_Lambda([this] { return FText::Format(FText::FromString(TEXT("{0} / Stick  ·  Automatisches Feuer  ·  Arena überleben")),
+				MovementShortcut.Get(FText::FromString(TEXT("WASD")))); })
 			.Visibility_Lambda([this] { return bMobileLayout || HasRunResult() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+			.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f, false); })
 			.ColorAndOpacity(LabelColor)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(18.f, 185.f, 18.f, 0.f))
@@ -826,7 +820,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 						[
 							SNew(STextBlock)
 							.Text_Lambda([this] { return ArenaText(); })
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 16))
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f, false); })
 							.ColorAndOpacity(LabelColor)
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 18.f)
@@ -837,7 +831,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 								return FText::FromString(State.IsValid() && State->Outcome == EWS2RunOutcome::Victory
 									? TEXT("Arena geschafft") : TEXT("Runde verloren"));
 							})
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 42))
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 52.f : 42.f); })
 							.ColorAndOpacity_Lambda([this] { return RunResultColor(); })
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 15.f)
@@ -876,7 +870,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							.Visibility_Lambda([this] { return State.IsValid() && !State->bCanRestartRun
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 							.Text(FText::FromString(TEXT("Warte auf den Host.")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 14.f, false); })
 							.ColorAndOpacity(LabelColor)
 						]
 						+ SVerticalBox::Slot().AutoHeight()
@@ -885,7 +879,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
 							[
 								SNew(SButton)
-								.ButtonStyle(&ShopButtonStyle())
+								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(FMargin(14.f, 12.f))
 								.Visibility_Lambda([this] { return State.IsValid() && State->bCanRestartRun && OnRestartRun.IsBound()
 									? EVisibility::Visible : EVisibility::Collapsed; })
@@ -896,7 +890,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							+ SHorizontalBox::Slot().FillWidth(1.f)
 							[
 								SNew(SButton)
-								.ButtonStyle(&ShopButtonStyle())
+								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(FMargin(14.f, 12.f))
 								.IsEnabled_Lambda([this] { return OnLeaveRun.IsBound(); })
 								.AccessibleText(FText::FromString(TEXT("Zum Hauptmenü")))
@@ -924,7 +918,7 @@ TSharedRef<SWidget> SWS2Hud::RevivePanel()
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(TEXT("Ausgeschaltet")))
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20))
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 25.f : 20.f); })
 				.ColorAndOpacity(ShortageColor)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
@@ -937,7 +931,7 @@ TSharedRef<SWidget> SWS2Hud::RevivePanel()
 						? FText::FromString(FString::Printf(TEXT("Wiederbelebung in %d,%d s"), TenthsLeft / 10, TenthsLeft % 10))
 						: FText::FromString(TEXT("Wiederbelebung …"));
 				})
-				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 15))
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 15.f, false); })
 				.ColorAndOpacity(ValueColor)
 			]
 		];
@@ -965,14 +959,14 @@ TSharedRef<SWidget> SWS2Hud::AbilityCard()
 				[
 					SNew(STextBlock)
 					.Text_Lambda([this] { return AbilityNameText(); })
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 13.f); })
 					.ColorAndOpacity(ValueColor)
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
 					SNew(STextBlock)
 					.Text_Lambda([this] { return AbilityStateText(); })
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f); })
 					.ColorAndOpacity_Lambda([this] {
 						return FSlateColor(AbilityCharge() >= 1.f && State.IsValid() && !State->bPlayerDown
 							? RewardColor : LabelColor);
@@ -1020,14 +1014,15 @@ TSharedRef<SWidget> SWS2Hud::EvadeCard()
 {
 	const TSharedRef<SWidget> Name = SNew(STextBlock)
 		.Text(FText::FromString(TEXT("Ausweichen")))
-		.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+		.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 13.f); })
 		.ColorAndOpacity(ValueColor);
 	const TSharedRef<SWidget> Status = SNew(STextBlock)
 		.Text_Lambda([this] {
 			return bMobileLayout ? EvadeStateText()
-				: FText::Format(FText::FromString(TEXT("Shift / LB  ·  {0}")), EvadeStateText());
+				: FText::Format(FText::FromString(TEXT("{0}  ·  {1}")),
+					EvadeShortcut.Get(FText::FromString(TEXT("Shift / LB"))), EvadeStateText());
 		})
-		.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+		.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f); })
 		.ColorAndOpacity_Lambda([this] {
 			return FSlateColor(EvadeCharge() >= 1.f ? RewardColor : LabelColor);
 		});
@@ -1113,9 +1108,11 @@ FText SWS2Hud::AbilityStateText() const
 		return Cooldown > KINDA_SMALL_NUMBER ? FText::FromString(FString::Printf(TEXT("%d s"), FMath::CeilToInt(Cooldown)))
 			: FText::FromString(TEXT("Bereit"));
 	}
-	return FText::FromString(Cooldown > KINDA_SMALL_NUMBER
-		? FString::Printf(TEXT("Q / Y  ·  %d s"), FMath::CeilToInt(Cooldown))
-		: FString(TEXT("Q / Y  ·  Bereit")));
+	const FText Status = Cooldown > KINDA_SMALL_NUMBER
+		? FText::FromString(FString::Printf(TEXT("%d s"), FMath::CeilToInt(Cooldown)))
+		: FText::FromString(TEXT("Bereit"));
+	return FText::Format(FText::FromString(TEXT("{0}  ·  {1}")),
+		AbilityShortcut.Get(FText::FromString(TEXT("Q / Y"))), Status);
 }
 
 float SWS2Hud::AbilityCharge() const
@@ -1463,7 +1460,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				}
 				return FText::FromString(MoveTemp(Description));
 			})
-			.ButtonStyle(&ShopButtonStyle())
+			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.OnClicked_Lambda([this, Index] { OnPickShop.ExecuteIfBound(Index); return FReply::Handled(); })
 		]
 		// Keep the labels readable when the button itself is disabled.
@@ -1489,7 +1486,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					[
 						SNew(STextBlock)
 						.Text(FText::AsNumber(Index + 1))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 15.f); })
 						.ColorAndOpacity(AccentColor)
 					]
 				]
@@ -1497,7 +1494,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				[
 					SNew(STextBlock)
 					.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Kind : FText::GetEmpty(); })
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 14.f); })
 					.ColorAndOpacity(LabelColor)
 				]
 			]
@@ -1505,9 +1502,9 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 			[
 				SNew(STextBlock)
 				.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Title : FText::GetEmpty(); })
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 23))
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 29.f : 23.f); })
 				.ColorAndOpacity(ValueColor)
-				.WrapTextAt(bMobileLayout ? 198.f : 326.f)
+				.WrapTextAt(bMobileLayout ? 358.f : 326.f)
 				.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
 			]
 			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 5.f, 0.f, 10.f)
@@ -1516,9 +1513,9 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				[
 					SNew(STextBlock)
 					.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Effect : FText::GetEmpty(); })
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 18))
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 18.f, false); })
 					.ColorAndOpacity(ValueColor)
-					.WrapTextAt(bMobileLayout ? 198.f : 326.f)
+					.WrapTextAt(bMobileLayout ? 358.f : 326.f)
 					.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
 				]
 			]
@@ -1534,14 +1531,14 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this, Index] { return ShopPriceText(Index); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 19))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 19.f); })
 						.ColorAndOpacity_Lambda([this, Index] { return ShopPriceColor(Index); })
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([this, Index] { return ShopShortageText(Index); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 						.ColorAndOpacity(ShortageColor)
 					]
 				]

@@ -12,6 +12,7 @@
 #include "WS2AudioMix.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
+#include "WS2Settings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Music, Log, All);
 
@@ -283,7 +284,7 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 		}
 
 		StopPlayback(true);
-		Playback = UGameplayStatics::CreateSound2D(GetWorld(), TrackWave, bTitle ? TitleMusicVolume : MusicVolume);
+		Playback = UGameplayStatics::CreateSound2D(GetWorld(), TrackWave, UserGain * (bTitle ? TitleMusicVolume : MusicVolume));
 		if (!Playback)
 		{
 			RetryAt = Now + 1.0;
@@ -329,7 +330,7 @@ bool UWS2MusicSubsystem::StartPlayback(const AWS2GameState& State, EWS2ScoreMode
 		Retiring->Stop();
 	}
 	FadingPlayback.Reset();
-	Playback = UGameplayStatics::CreateSound2D(GetWorld(), Wave, MusicVolume);
+	Playback = UGameplayStatics::CreateSound2D(GetWorld(), Wave, UserGain * MusicVolume);
 	if (!Playback)
 	{
 		RetryAt = Now + 1.0;
@@ -398,6 +399,15 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 	{
 		StopPlayback(true);
 		return;
+	}
+	const float DesiredUserGain = WS2Settings::MusicGain();
+	if (UserGain != DesiredUserGain)
+	{
+		UserGain = DesiredUserGain;
+		if (Playback)
+		{
+			Playback->SetVolumeMultiplier(UserGain * (RecordedTrackIndex == TitleTrack ? TitleMusicVolume : MusicVolume));
+		}
 	}
 	const bool bFixture = IsFixtureRequested(World);
 	const double Now = FPlatformTime::Seconds();

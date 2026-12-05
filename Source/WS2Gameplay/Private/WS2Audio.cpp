@@ -11,6 +11,7 @@
 #include "WS2AudioPalette.h"
 #include "WS2BossDefeatAudio.h"
 #include "WS2PackageTrace.h"
+#include "WS2Settings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
 
@@ -189,7 +190,7 @@ static void PlayLegacy(UWorld* World, WS2Audio::ESfx Sfx, const FVector& Locatio
 	}
 	LastPlayed.Add(Key, Now);
 
-	const float SafeVolume = FMath::Clamp(Volume, 0.f, 1.f);
+	const float SafeVolume = FMath::Clamp(Volume, 0.f, 1.f) * WS2Settings::EffectsGain();
 	if (!WS2Audio::Detail::HasPlaybackDevice(*World))
 	{
 		WS2Audio::Detail::TraceTrigger(*World, Sfx, Location, SafeVolume, Source);

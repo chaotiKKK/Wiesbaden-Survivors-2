@@ -107,7 +107,7 @@ bool UWS2WaveDirector::CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Cr
 	OutNearest = 0.f;
 	OutStanding = 0;
 
-	constexpr double StandingClearance = 620.0;
+	constexpr double StandingClearance = 268.0;
 	double NearestSq = TNumericLimits<double>::Max();
 	bool bAvoidDownedPawn = true;
 	for (const AWS2PlayerPawn* Pawn : GameMode->GetPlayerPawns())
@@ -149,84 +149,96 @@ bool UWS2WaveDirector::CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Cr
 bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count)
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
-	const FVector2D Extent = Arena.GetExtent();
-	const int32 FirstSide = (Wave + 3 * SpawnBeatIndex + SpawnBeatAttempt) % 4;
-	const double GateDrift = PlacementRng.Range(-22.f, 22.f);
-	const int32 FirstOffset = PlacementRng.RangeI(0, 4);
-	constexpr double Depths[] = {96.0, 155.0, 220.0, 280.0};
-	constexpr double Offsets[] = {0.0, -55.0, 55.0, -110.0, 110.0};
-	constexpr float PlanningClearance = 36.f;
-	for (int32 Lane = 0; Lane < 4; ++Lane)
+	const TArray<AWS2PlayerPawn*>& Players = GameMode->GetPlayerPawns();
+	constexpr float PlanningClearance = 98.f;
+	constexpr double PreferredDistance = 458.0;
+	constexpr int32 SamplesPerFlank = 7;
+
+	TArray<FVector2D, TInlineAllocator<4>> StandingPositions;
+	for (const AWS2PlayerPawn* Pawn : Players)
 	{
-		const int32 Side = (FirstSide + Lane) % 4;
-		TArray<FSpawnEntry, TInlineAllocator<5>> Group;
-		for (int32 Offset = 0; Offset < Count; ++Offset)
+		if (IsValid(Pawn) && !Pawn->bDown)
 		{
-			const int32 DefIndex = Queue[Offset];
-			const float Radius = Db.EnemyByIndex(DefIndex).Radius;
-			FSpawnEntry Entry;
-			Entry.DefIndex = DefIndex;
-			Entry.Radius = Radius;
-			bool bFound = false;
-			for (const double Depth : Depths)
+			StandingPositions.Add(Pawn->GetArenaPos());
+		}
+	}
+	if (StandingPositions.IsEmpty())
+	{
+		return false;
+	}
+
+	const int32 FirstFlank = (Wave + 3 * SpawnBeatIndex + SpawnBeatAttempt) % 4;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		FSpawnEntry Entry;
+		Entry.DefIndex = Queue[Index];
+		Entry.Radius = Db.EnemyByIndex(Entry.DefIndex).Radius;
+		const FVector2D Focus = StandingPositions[(SpawnBeatIndex + Index) % StandingPositions.Num()];
+		const int32 PreferredFlank = (FirstFlank + Index * 3) % 4;
+		const auto AdjacentToPending = [this, &Entry]
+		{
+			return PendingSpawns.ContainsByPredicate([&Entry](const FSpawnEntry& Other)
 			{
-				for (int32 Slot = 0; Slot < UE_ARRAY_COUNT(Offsets); ++Slot)
+				return FVector2D::DistSquared(Other.Position, Entry.Position) <
+					FMath::Square(Other.Radius + Entry.Radius + 64.0);
+			});
+		};
+		double BestScore = TNumericLimits<double>::Max();
+		FSpawnEntry Best;
+		for (int32 FlankIndex = 0; FlankIndex < 4; ++FlankIndex)
+		{
+			Entry.Side = (PreferredFlank + FlankIndex) % 4;
+			for (int32 Sample = 0; Sample < SamplesPerFlank; ++Sample)
+			{
+				const double Angle = (Entry.Side * 90.0 + PlacementRng.Range(-41.f, 41.f)) * UE_PI / 180.0;
+				const double Distance = PlacementRng.Range(386.f, 640.f);
+				Entry.Position = Focus + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * Distance;
+				if (AdjacentToPending())
 				{
-					const double Lateral = GateDrift + Offsets[(FirstOffset + Slot) % UE_ARRAY_COUNT(Offsets)];
-					Entry.Position = WS2::WaveCadence::EntrancePoint(Extent, Side, FMath::Max(Depth, Radius + 74.0), Lateral);
-					if (Group.ContainsByPredicate([&Entry](const FSpawnEntry& Other)
-						{ return FVector2D::DistSquared(Other.Position, Entry.Position) < FMath::Square(Other.Radius + Entry.Radius + 26.0); }))
-					{
-						continue;
-					}
-					float Nearest;
-					int32 Standing;
-					if (CanPlaceSpawn(Arena, Crowd, Entry, PlanningClearance, Nearest, Standing))
-					{
-						bFound = true;
-						break;
-					}
+					continue;
 				}
-				if (bFound)
+
+				float Nearest;
+				int32 Standing;
+				if (!CanPlaceSpawn(Arena, Crowd, Entry, PlanningClearance, Nearest, Standing))
 				{
+					continue;
+				}
+				const bool bOpenApproach = WS2EnemyMelee::IsClear(Arena, Entry.Position, Focus);
+				const double Score = FMath::Abs(Distance - PreferredDistance)
+					+ FlankIndex * 56.0 + (bOpenApproach ? 0.0 : 135.0);
+				if (Score < BestScore)
+				{
+					BestScore = Score;
+					Best = Entry;
+				}
+			}
+		}
+
+		if (Best.DefIndex == INDEX_NONE)
+		{
+			Entry.Side = INDEX_NONE;
+			for (int32 Attempt = 0; Attempt < 16; ++Attempt)
+			{
+				Entry.Position = Arena.GetRandomOpenPoint(PlacementRng, Entry.Radius);
+				float Nearest;
+				int32 Standing;
+				if (AdjacentToPending())
+				{
+					continue;
+				}
+				if (CanPlaceSpawn(Arena, Crowd, Entry, PlanningClearance, Nearest, Standing))
+				{
+					Best = Entry;
 					break;
 				}
 			}
-			if (!bFound)
-			{
-				break;
-			}
-			Group.Add(Entry);
 		}
-		if (Group.Num() > PendingSpawns.Num())
+		if (Best.DefIndex == INDEX_NONE)
 		{
-			PendingSpawns = MoveTemp(Group);
-			PendingSpawnSide = Side;
+			break;
 		}
-		if (PendingSpawns.Num() == Count)
-		{
-			return true;
-		}
+		PendingSpawns.Add(Best);
 	}
-	if (!PendingSpawns.IsEmpty())
-	{
-		return true;
-	}
-
-	// If players close all gates, warn a safe opening elsewhere and keep the remaining queue ordered.
-	FSpawnEntry Entry;
-	Entry.DefIndex = Queue[0];
-	Entry.Radius = Db.EnemyByIndex(Entry.DefIndex).Radius;
-	for (int32 Attempt = 0; Attempt < 16; ++Attempt)
-	{
-		Entry.Position = Arena.GetRandomOpenPoint(PlacementRng, Entry.Radius);
-		float Nearest;
-		int32 Standing;
-		if (CanPlaceSpawn(Arena, Crowd, Entry, PlanningClearance, Nearest, Standing))
-		{
-			PendingSpawns.Add(Entry);
-			return true;
-		}
-	}
-	return false;
+	return !PendingSpawns.IsEmpty();
 }

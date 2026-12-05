@@ -1,6 +1,7 @@
 #include "WS2PlayerPawn.h"
 
 #include "Components/SphereComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
@@ -102,6 +103,16 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 	Body->SetupAttachment(Collision);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetCastShadow(false);
+
+	HeroRig = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("HeroRig"));
+	HeroRig->SetupAttachment(Collision);
+	HeroRig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeroRig->SetCanEverAffectNavigation(false);
+	HeroRig->SetCastShadow(false);
+	HeroRig->SetVisibility(false);
+	HeroRig->bEnableUpdateRateOptimizations = false;
+	HeroRig->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	HeroRig->PrimaryComponentTick.bStartWithTickEnabled = false;
 
 	HeldWeapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldWeapon"));
 	HeldWeapon->SetupAttachment(Collision);
@@ -318,6 +329,7 @@ float AWS2PlayerPawn::GetDartReloadSecondsLeft() const
 
 void AWS2PlayerPawn::BuildVisual()
 {
+	BuildHeroRig();
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const WS2::FHeroDef* Hero = Db.FindHero(HeroId);
 

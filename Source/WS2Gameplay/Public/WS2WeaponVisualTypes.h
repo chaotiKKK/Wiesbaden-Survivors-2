@@ -19,7 +19,7 @@ enum class EWS2ProjectileSilhouette : uint8
 UENUM()
 enum class EWS2WeaponFxKind : uint8
 {
-	Muzzle, Impact, Sweep, Beam, Link, Ring, Deflect, CoverSpark, CoverSplash, EnemyDefeat
+	Muzzle, Impact, Sweep, Beam, Link, Ring, Deflect, CoverSpark, CoverSplash, EnemyDefeat, WaterJet
 };
 
 USTRUCT()
@@ -31,7 +31,7 @@ struct FWS2WeaponFx
 	UPROPERTY() FVector2D End = FVector2D::ZeroVector;
 	UPROPERTY() float StartedAt = 0.f;
 	UPROPERTY() float Size = 0.f;
-	// Sweep angle in degrees, or the visual profile index for a tagged defeat cue.
+	// Sweep/water spray angle in degrees, or the visual profile index for a tagged defeat cue.
 	UPROPERTY() float Aperture = 0.f;
 	UPROPERTY() float StartHeight = 72.f;
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;

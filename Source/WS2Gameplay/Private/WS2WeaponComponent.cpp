@@ -432,6 +432,12 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
+			if (Def->Id == TEXT("loeschwasser"))
+			{
+				const float Reach = FMath::Min(FMath::Max(125.f, static_cast<float>(Delta.Size()) + 34.f), GetRange());
+				Crowd->EmitWeaponFx(EWS2WeaponFxKind::WaterJet, EWS2WeaponStyle::Water, Muzzle,
+					From + Direction * Reach, 24.f + 2.5f * Tier, FMath::RadiansToDegrees(Spread * 2.f), &Emitter);
+			}
 		}
 		Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,

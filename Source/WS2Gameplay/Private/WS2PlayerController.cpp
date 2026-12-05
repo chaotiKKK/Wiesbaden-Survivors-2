@@ -1,4 +1,6 @@
 #include "WS2PlayerController.h"
+
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "WS2MusicSubsystem.h"
 #include "WS2ImpactMotionSettings.h"
 
@@ -39,6 +41,8 @@
 #include "UnrealClient.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SInputKeySelector.h"
+#include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
@@ -53,6 +57,8 @@
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2Hud.h"
+#include "WS2InterfaceStyle.h"
+#include "WS2Settings.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
 #include "WS2PackageTrace.h"
@@ -911,6 +917,7 @@ namespace
 	TSharedRef<SWidget> MakeMusicToggle(bool bLargeTouchTarget = false)
 	{
 		return SNew(SButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
 			.OnClicked_Lambda([]()
@@ -924,7 +931,7 @@ namespace
 				{
 					return FText::FromString(UWS2MusicSubsystem::IsMusicEnabled() ? TEXT("MUSIK AN") : TEXT("MUSIK AUS"));
 				})
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", bLargeTouchTarget ? 20 : 11))
+				.Font_Lambda([bLargeTouchTarget] { return WS2InterfaceStyle::Font(bLargeTouchTarget ? 28.f : 15.f); })
 			];
 	}
 
@@ -934,6 +941,7 @@ namespace
 			.MinDesiredWidth(bLargeTouchTarget ? 360.f : 176.f)
 			[
 				SNew(SButton)
+					.ButtonStyle(&WS2InterfaceStyle::Button())
 				.HAlign(HAlign_Center)
 				.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
 				.IsEnabled_Lambda([]() { return !WS2ImpactMotion::IsOverridden(); })
@@ -945,8 +953,102 @@ namespace
 				[
 					SNew(STextBlock)
 					.Text_Lambda([]() { return FText::FromString(WS2ImpactMotion::Label()); })
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", bLargeTouchTarget ? 20 : 11))
+					.Font_Lambda([bLargeTouchTarget] { return WS2InterfaceStyle::Font(bLargeTouchTarget ? 28.f : 15.f); })
 				]
+			];
+	}
+
+	TSharedRef<SWidget> SettingsHeading(const TCHAR* Label, bool bTouch)
+	{
+		return SNew(STextBlock).Text(FText::FromString(Label))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 32.f : 22.f); })
+			.ColorAndOpacity(WS2InterfaceStyle::Accent);
+	}
+
+	const FSliderStyle& VolumeSliderStyle(bool bTouch)
+	{
+		const auto MakeStyle = [](float Handle, float Track)
+		{
+			const FSlateRoundedBoxBrush Bar(FLinearColor(.20f, .40f, .48f), Track * .5f, FVector2D(40.f, Track));
+			const FSlateRoundedBoxBrush Knob(FLinearColor(.52f, .92f, .96f), Handle * .5f,
+				FLinearColor(.07f, .27f, .36f), 1.75f, FVector2D(Handle, Handle));
+			const FSlateRoundedBoxBrush Hover(FLinearColor(.76f, 1.f, .98f), Handle * .5f,
+				FLinearColor(.15f, .44f, .55f), 1.75f, FVector2D(Handle, Handle));
+			return FSliderStyle().SetNormalBarImage(Bar).SetHoveredBarImage(Bar).SetDisabledBarImage(Bar)
+				.SetNormalThumbImage(Knob).SetHoveredThumbImage(Hover).SetDisabledThumbImage(Knob).SetBarThickness(Track);
+		};
+		static const FSliderStyle Touch = MakeStyle(38.f, 11.f);
+		static const FSliderStyle Desktop = MakeStyle(22.f, 6.f);
+		return bTouch ? Touch : Desktop;
+	}
+
+	TSharedRef<SWidget> MakeVolumeRow(const TCHAR* Label, WS2Settings::EVolume Channel, bool bTouch)
+	{
+		const FText Caption = FText::FromString(Label);
+		const float TextSize = bTouch ? 27.f : 16.f;
+		return SNew(SBox).MinDesiredHeight(bTouch ? 72.f : 40.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).WidthOverride(bTouch ? 230.f : 144.f)
+					[
+						SNew(STextBlock).Text(Caption)
+						.Font_Lambda([TextSize] { return WS2InterfaceStyle::Font(TextSize); })
+					]
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(15.f, 0.f)
+				[
+					SNew(SSlider)
+					.Style(&VolumeSliderStyle(bTouch))
+					.AccessibleText(Caption)
+					.Value_Lambda([Channel] { return WS2Settings::Level(Channel); })
+					.StepSize(0.05f)
+					.OnValueChanged_Lambda([Channel](float Level) { WS2Settings::SetLevel(Channel, Level); })
+					.OnMouseCaptureEnd(FSimpleDelegate::CreateStatic(&WS2Settings::Save))
+					.OnControllerCaptureEnd(FSimpleDelegate::CreateStatic(&WS2Settings::Save))
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).WidthOverride(bTouch ? 155.f : 83.f)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Channel]
+						{
+							return FText::FromString(FString::Printf(TEXT("%d %%"), FMath::RoundToInt(100.f * WS2Settings::Level(Channel))));
+						})
+						.Font_Lambda([TextSize] { return WS2InterfaceStyle::Font(TextSize); })
+						.Justification(ETextJustify::Right)
+					]
+				]
+			];
+	}
+
+	const TCHAR* ColorVisionLabel(EColorVisionDeficiency Mode)
+	{
+		switch (Mode)
+		{
+		case EColorVisionDeficiency::Protanope: return TEXT("Rot-Sehschwäche");
+		case EColorVisionDeficiency::Deuteranope: return TEXT("Grün-Sehschwäche");
+		case EColorVisionDeficiency::Tritanope: return TEXT("Blau-Sehschwäche");
+		default: return TEXT("Standard");
+		}
+	}
+
+	TSharedRef<SWidget> MakeSettingControl(TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch)
+	{
+		return SNew(SButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Left)
+			.ContentPadding(bTouch ? FMargin(22.f, 25.f) : FMargin(12.f, 10.f))
+			.AccessibleText(Text)
+			.OnClicked_Lambda([OnActivate]
+			{
+				OnActivate.ExecuteIfBound();
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock).Text(Text)
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 16.f); })
+				.WrapTextAt(bTouch ? 920.f : 550.f)
 			];
 	}
 
@@ -954,6 +1056,7 @@ namespace
 	TSharedRef<SWidget> MakeDisplayModeControl()
 	{
 		return SNew(SButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.IsEnabled_Lambda([] { return GEngine && GEngine->GetGameUserSettings(); })
 			.OnClicked_Lambda([]()
@@ -986,15 +1089,17 @@ namespace
 		TFunction<void()> OnSolo, TFunction<void()> OnHost, TFunction<void(const FString&)> OnJoin,
 		TFunction<void()> OnDiscover, FSimpleDelegate OnBack, TSharedPtr<SButton>& InitialFocus)
 	{
-		const FLinearColor Accent(1.f, 0.82f, 0.32f, 1.f);
-		const FLinearColor Muted(0.56f, 0.66f, 0.77f, 1.f);
+		const FLinearColor Accent = WS2InterfaceStyle::Accent;
+		const FLinearColor Muted = WS2InterfaceStyle::Muted;
 		const FLinearColor Value(0.94f, 0.97f, 1.f, 1.f);
 		const bool bTouch = UseMobileTouchLayout();
-		const FMargin ButtonPadding = bTouch ? FMargin(9.f, 12.f) : FMargin(4.f, 2.f);
+		const FMargin ButtonPadding = bTouch ? FMargin(22.f, 26.f) : FMargin(4.f, 2.f);
+		const float HelperSize = bTouch ? 23.f : 13.f;
+		const float ButtonSize = bTouch ? 31.f : 15.f;
 		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
-		auto CycleRow = [Value, ButtonPadding](const TCHAR* Label, const TArray<FString>& Labels, int32* Index)
+		auto CycleRow = [Value, ButtonPadding, HelperSize, ButtonSize](const TCHAR* Label, const TArray<FString>& Labels, int32* Index)
 		{
 			const TArray<FString>* LabelsPtr = &Labels;
 			return SNew(SHorizontalBox)
@@ -1002,12 +1107,13 @@ namespace
 				[
 					SNew(STextBlock)
 					.Text(FText::FromString(Label))
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(FLinearColor(0.56f, 0.66f, 0.77f, 1.f))
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 				[
 					SNew(SButton)
+						.ButtonStyle(&WS2InterfaceStyle::Button())
 					.HAlign(HAlign_Center)
 					.ContentPadding(ButtonPadding)
 					.OnClicked_Lambda([Index, LabelsPtr]()
@@ -1024,7 +1130,9 @@ namespace
 						{
 							return FText::FromString(LabelsPtr->IsValidIndex(*Index) ? (*LabelsPtr)[*Index] : TEXT("-"));
 						})
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
+						.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+						.ShadowOffset(FVector2D(0.0, 2.0))
+						.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.62f))
 						.ColorAndOpacity(Value)
 					]
 				];
@@ -1032,21 +1140,21 @@ namespace
 
 		const TSharedRef<SWidget> Form =
 			SNew(SBox)
-			.WidthOverride(620.f)
+			.WidthOverride(bTouch ? 1180.f : 620.f)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(STextBlock)
 					.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 30))
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 48.f : 32.f); })
 					.ColorAndOpacity(Accent)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
 				[
 					SNew(STextBlock)
 					.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(Muted)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
@@ -1061,7 +1169,7 @@ namespace
 				[
 					SNew(STextBlock)
 					.Text(FText::FromString(TEXT("SOLO ODER LAN")))
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Muted)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
@@ -1070,25 +1178,27 @@ namespace
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
 					[
 						SAssignNew(InitialFocus, SButton)
+							.ButtonStyle(&WS2InterfaceStyle::Button())
 						.HAlign(HAlign_Center)
 						.ContentPadding(ButtonPadding)
 						.OnClicked_Lambda([OnSolo]() { OnSolo(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("SOLO STARTEN")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 						]
 					]
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
 					[
 						SNew(SButton)
+							.ButtonStyle(&WS2InterfaceStyle::Button())
 						.HAlign(HAlign_Center)
 							.ContentPadding(ButtonPadding)
 						.OnClicked_Lambda([OnHost]() { OnHost(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("LAN HOSTEN")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 						]
 					]
 				]
@@ -1096,7 +1206,7 @@ namespace
 				[
 					SNew(STextBlock)
 							.Text(FText::FromString(TEXT("IP BEITRETEN ODER LAN SUCHEN")))
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Muted)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
@@ -1107,30 +1217,33 @@ namespace
 						SNew(SEditableTextBox)
 						.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
 						.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+						.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
+						.Padding(bTouch ? FMargin(18.f, 12.f) : FMargin(4.f))
 					]
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
 						SNew(SButton)
+							.ButtonStyle(&WS2InterfaceStyle::Button())
 						.HAlign(HAlign_Center)
 							.ContentPadding(ButtonPadding)
 						.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("VERBINDEN")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 					[
 						SNew(SButton)
+							.ButtonStyle(&WS2InterfaceStyle::Button())
 						.HAlign(HAlign_Center)
 							.ContentPadding(ButtonPadding)
 						.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("LAN SUCHEN")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 						]
 					]
 				]
@@ -1138,19 +1251,20 @@ namespace
 				[
 					SNew(STextBlock)
 					.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Message); })
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(Muted)
 					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 12.f, 0.f, 0.f)
 				[
 					SNew(SButton)
+						.ButtonStyle(&WS2InterfaceStyle::Button())
 					.ContentPadding(ButtonPadding)
 					.OnClicked_Lambda([OnBack]() { OnBack.ExecuteIfBound(); return FReply::Handled(); })
 					[
 						SNew(STextBlock)
 						.Text(FText::FromString(TEXT("ZUM TITELMENÜ")))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+						.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 					]
 				]
 			];
@@ -1161,7 +1275,7 @@ namespace
 			Content = SNew(SSafeZone)
 			[
 				SNew(SScrollBox)
-				+ SScrollBox::Slot()
+				+ SScrollBox::Slot().HAlign(HAlign_Center)
 				[ Form ]
 			];
 		}
@@ -1171,7 +1285,7 @@ namespace
 			[
 				SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-				.BorderBackgroundColor(FLinearColor(0.008f, 0.015f, 0.03f, 0.97f))
+				.BorderBackgroundColor(FLinearColor(0.008f, 0.030f, 0.056f, 0.97f))
 				.Padding(bTouch ? FMargin(18.f, 12.f) : FMargin(72.f, 48.f))
 				[ Content ]
 			];
@@ -1243,6 +1357,10 @@ void AWS2PlayerController::OnRep_MaterialPickupTotal()
 void AWS2PlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	if (IsLocalController())
+	{
+		WS2Settings::ApplyColorVision();
+	}
 	EnsurePackageTrace();
 	if (GPackageTrace.IsValid())
 	{
@@ -1492,13 +1610,62 @@ void AWS2PlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AWS2PlayerController::TogglePause);
 		InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AWS2PlayerController::RestartFinishedRun);
 		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &AWS2PlayerController::RestartFinishedRun);
-		InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AWS2PlayerController::RequestFire);
-		InputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AWS2PlayerController::RequestEvade);
 		InputComponent->BindKey(EKeys::RightShift, IE_Pressed, this, &AWS2PlayerController::RequestEvade);
-		InputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AWS2PlayerController::RequestEvade);
-		InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &AWS2PlayerController::RequestAbility);
-		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AWS2PlayerController::RequestAbility);
+		using EBinding = WS2Settings::EBinding;
+		ConfiguredActionIndices.Init(INDEX_NONE, static_cast<int32>(EBinding::Count));
+		const auto Bind = [this](EBinding Binding, void (AWS2PlayerController::*Handler)())
+		{
+			ConfiguredActionIndices[static_cast<int32>(Binding)] = InputComponent->KeyBindings.Num();
+			InputComponent->BindKey(WS2Settings::Key(Binding), IE_Pressed, this, Handler);
+		};
+		Bind(EBinding::Fire, &AWS2PlayerController::RequestFire);
+		Bind(EBinding::Evade, &AWS2PlayerController::RequestEvade);
+		Bind(EBinding::Ability, &AWS2PlayerController::RequestAbility);
+		Bind(EBinding::PadEvade, &AWS2PlayerController::RequestEvade);
+		Bind(EBinding::PadAbility, &AWS2PlayerController::RequestAbility);
+		RefreshConfiguredKeys();
 	}
+}
+
+void AWS2PlayerController::RefreshConfiguredKeys()
+{
+	using EBinding = WS2Settings::EBinding;
+	if (InputComponent)
+	{
+		for (int32 Index = 0; Index < ConfiguredActionIndices.Num(); ++Index)
+		{
+			const int32 KeyIndex = ConfiguredActionIndices[Index];
+			if (InputComponent->KeyBindings.IsValidIndex(KeyIndex))
+			{
+				InputComponent->KeyBindings[KeyIndex].Chord = FInputChord(WS2Settings::Key(static_cast<EBinding>(Index)));
+			}
+		}
+	}
+	if (!PlayerInput)
+	{
+		return;
+	}
+	const FName Axes[] = { TEXT("MoveForward"), TEXT("MoveForward"), TEXT("MoveRight"), TEXT("MoveRight") };
+	const float Signs[] = { 1.f, -1.f, -1.f, 1.f };
+	if (AppliedMovementKeys.IsEmpty())
+	{
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Axes); ++Index)
+		{
+			AppliedMovementKeys.Add(WS2Settings::DefaultKey(static_cast<EBinding>(Index)));
+		}
+	}
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Axes); ++Index)
+	{
+		const FKey Desired = WS2Settings::Key(static_cast<EBinding>(Index));
+		if (Desired != AppliedMovementKeys[Index])
+		{
+			PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(Axes[Index], AppliedMovementKeys[Index], Signs[Index]));
+			PlayerInput->AddAxisMapping(FInputAxisKeyMapping(Axes[Index], Desired, Signs[Index]));
+			AppliedMovementKeys[Index] = Desired;
+		}
+	}
+	PlayerInput->FlushPressedKeys();
+	PlayerInput->ForceRebuildingKeyMaps();
 }
 
 void AWS2PlayerController::Tick(float DeltaSeconds)
@@ -1723,6 +1890,25 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.State(HudState)
 		.LocalPlayerMarker_UObject(this, &AWS2PlayerController::GetLocalPlayerMarkerPosition)
 		.MaterialPickup_UObject(this, &AWS2PlayerController::GetMaterialPickupText)
+		.AbilityShortcut_Lambda([]
+		{
+			using EBinding = WS2Settings::EBinding;
+			return FText::Format(FText::FromString(TEXT("{0} / {1}")), WS2Settings::Key(EBinding::Ability).GetDisplayName(false),
+				WS2Settings::Key(EBinding::PadAbility).GetDisplayName(false));
+		})
+		.EvadeShortcut_Lambda([]
+		{
+			using EBinding = WS2Settings::EBinding;
+			return FText::Format(FText::FromString(TEXT("{0} / {1}")), WS2Settings::Key(EBinding::Evade).GetDisplayName(false),
+				WS2Settings::Key(EBinding::PadEvade).GetDisplayName(false));
+		})
+		.MovementShortcut_Lambda([]
+		{
+			using EBinding = WS2Settings::EBinding;
+			return FText::Format(FText::FromString(TEXT("{0} {1} {2} {3}")),
+				WS2Settings::Key(EBinding::MoveUp).GetDisplayName(false), WS2Settings::Key(EBinding::MoveLeft).GetDisplayName(false),
+				WS2Settings::Key(EBinding::MoveDown).GetDisplayName(false), WS2Settings::Key(EBinding::MoveRight).GetDisplayName(false));
+		})
 		.OnPickShop_UObject(this, &AWS2PlayerController::PickShop)
 		.OnRerollShop_UObject(this, &AWS2PlayerController::RerollShop)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
@@ -1795,6 +1981,37 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 	{
 		return;
 	}
+	const bool bShowRunMenu = NetState && NetState->bRunStarted && !bMenuVisible
+		&& !PauseWidget.IsValid() && !HasRunOutcome();
+	if (bShowRunMenu && !MobileMenuWidget.IsValid())
+	{
+		MobileMenuWidget = SNew(SSafeZone)
+			.Visibility(EVisibility::SelfHitTestInvisible)
+			[
+				SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(18.f, 166.f, 20.f, 0.f))
+				[
+					SNew(SBox).MinDesiredWidth(184.f).MinDesiredHeight(83.f)
+					[
+						SNew(SButton)
+							.ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+						.TouchMethod(EButtonTouchMethod::Down)
+						.AccessibleText(FText::FromString(TEXT("Spielmenü öffnen")))
+						.OnClicked_Lambda([this] { TogglePause(); return FReply::Handled(); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("Menü")))
+							.Font_Lambda([] { return WS2InterfaceStyle::Font(31.f); })
+						]
+					]
+				]
+			];
+		GEngine->GameViewport->AddViewportWidgetContent(MobileMenuWidget.ToSharedRef(), 26);
+	}
+	else if (!bShowRunMenu && MobileMenuWidget.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(MobileMenuWidget.ToSharedRef());
+		MobileMenuWidget.Reset();
+	}
 	const bool bActive = NetState && NetState->bRunStarted && GetPawn<AWS2PlayerPawn>() && HudWidget.IsValid()
 		&& !bMenuVisible && !PauseWidget.IsValid() && !NetState->bShopOpen && !HasRunOutcome();
 	if (MobileTouchActive.IsSet() && MobileTouchActive.GetValue() == bActive)
@@ -1845,25 +2062,15 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(18.f))
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 10.f)
-				[
-					SNew(SBox).MinDesiredWidth(96.f).MinDesiredHeight(48.f)
-					.Visibility(GetNetMode() == NM_Standalone ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed)
-					[
-						SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
-						.TouchMethod(EButtonTouchMethod::Down)
-						.OnClicked_Lambda([this] { TogglePause(); return FReply::Handled(); })
-						[ SNew(STextBlock).Text(FText::FromString(TEXT("Pause"))) ]
-					]
-				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)
 					[
-						SNew(SBox).MinDesiredWidth(118.f).MinDesiredHeight(64.f)
+						SNew(SBox).MinDesiredWidth(162.f).MinDesiredHeight(91.f)
 						[
-							SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							SNew(SButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
 							.TouchMethod(EButtonTouchMethod::Down)
 							.IsEnabled_Lambda([this] {
 								return HudState.IsValid() && HudState->bWaveActive && !HudState->bPlayerDown
@@ -1871,21 +2078,24 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 									&& HudState->Ability.CooldownLeft <= KINDA_SMALL_NUMBER;
 							})
 							.OnClicked_Lambda([this] { RequestAbility(); return FReply::Handled(); })
-							[ SNew(STextBlock).Text(FText::FromString(TEXT("Fähigkeit"))) ]
+							[ SNew(STextBlock).Text(FText::FromString(TEXT("Fähigkeit")))
+								.Font_Lambda([] { return WS2InterfaceStyle::Font(24.f); }) ]
 						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
-						SNew(SBox).MinDesiredWidth(118.f).MinDesiredHeight(64.f)
+						SNew(SBox).MinDesiredWidth(174.f).MinDesiredHeight(91.f)
 						[
-							SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							SNew(SButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
 							.TouchMethod(EButtonTouchMethod::Down)
 							.IsEnabled_Lambda([this] {
 								return HudState.IsValid() && HudState->bEvadeAvailable
 									&& HudState->EvadeCooldownLeft <= KINDA_SMALL_NUMBER;
 							})
 							.OnClicked_Lambda([this] { RequestEvade(); return FReply::Handled(); })
-							[ SNew(STextBlock).Text(FText::FromString(TEXT("Ausweichen"))) ]
+							[ SNew(STextBlock).Text(FText::FromString(TEXT("Ausweichen")))
+								.Font_Lambda([] { return WS2InterfaceStyle::Font(24.f); }) ]
 						]
 					]
 				]
@@ -2487,7 +2697,7 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 				Cue.Origin - Side, Cue.Origin + Side };
 			AddPath(MakeArrayView(Points), false);
 		}
-		else if (Cue.Radius > 0.f)
+		else if (Cue.Radius > 0.f && Cue.Shape != EWS2AbilityCueShape::WaterJet)
 		{
 			AddArc(Cue.Radius, 0.0, 2.0 * PI, false, false);
 			if (Cue.Shape == EWS2AbilityCueShape::Field || Cue.Shape == EWS2AbilityCueShape::Burst)
@@ -3025,6 +3235,7 @@ void AWS2PlayerController::ShowStudioIntro()
 
 void AWS2PlayerController::ShowTitleMenu()
 {
+	WS2Settings::Save();
 	StopLanDiscovery();
 	GCurrentLobby.Reset();
 	const UWS2SoloCheckpoint* Save = GetNetMode() == NM_Standalone ? AWS2GameMode::LoadValidSoloCheckpoint() : nullptr;
@@ -3058,11 +3269,109 @@ void AWS2PlayerController::ShowTitleMenu()
 void AWS2PlayerController::ShowOptionsMenu()
 {
 	const bool bTouch = UseMobileTouchLayout();
+	const bool bFromRun = PauseWidget.IsValid();
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[ SettingsHeading(TEXT("Audio"), bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Gesamt"), WS2Settings::EVolume::Master, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
 		[ MakeMusicToggle(bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 8.f)
+		[ SettingsHeading(TEXT("Lesbarkeit und Farben"), bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[
+			MakeSettingControl(TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(FString::Printf(TEXT("Schriftgröße  ·  %d %%"), WS2InterfaceStyle::TextPercent()));
+			}), FSimpleDelegate::CreateLambda([]
+			{
+				const int32 Current = WS2InterfaceStyle::TextPercent();
+				WS2InterfaceStyle::SetTextPercent(Current < 100 ? 100 : Current < 115 ? 115 : Current < 135 ? 135 : 90);
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[
+			MakeSettingControl(TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(FString::Printf(TEXT("Farbkorrektur  ·  %s"), ColorVisionLabel(WS2Settings::ColorVision())));
+			}), FSimpleDelegate::CreateLambda([]
+			{
+				constexpr int32 Modes = static_cast<int32>(EColorVisionDeficiency::Tritanope) + 1;
+				WS2Settings::SetColorVision(static_cast<EColorVisionDeficiency>((static_cast<int32>(WS2Settings::ColorVision()) + 1) % Modes));
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 17.f, 0.f, 8.f)
+		[ SettingsHeading(TEXT("Bild und Bewegung"), bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight()
 		[ MakeImpactMotionControl(bTouch) ];
+	const TSharedRef<FText> BindingFeedback = MakeShared<FText>();
+	Settings->AddSlot().AutoHeight().Padding(0.f, 26.f, 0.f, 8.f)
+	[
+		SettingsHeading(TEXT("Tastatur und Gamepad"), bTouch)
+	];
+	using EBinding = WS2Settings::EBinding;
+	const TCHAR* BindingLabels[] = { TEXT("Bewegen vorwärts"), TEXT("Bewegen rückwärts"), TEXT("Bewegen links"),
+		TEXT("Bewegen rechts"), TEXT("Feuern"), TEXT("Ausweichen"), TEXT("Fähigkeit"),
+		TEXT("Gamepad: Ausweichen"), TEXT("Gamepad: Fähigkeit") };
+	static_assert(UE_ARRAY_COUNT(BindingLabels) == static_cast<int32>(EBinding::Count));
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(BindingLabels); ++Index)
+	{
+		const EBinding Binding = static_cast<EBinding>(Index);
+		const FText Caption = FText::FromString(BindingLabels[Index]);
+		Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				SNew(STextBlock).Text(Caption)
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 17.f); })
+				.AutoWrapText(true)
+			]
+			+ SHorizontalBox::Slot().FillWidth(0.82f)
+			[
+				SNew(SInputKeySelector)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.AccessibleText(Caption)
+				.Margin(bTouch ? FMargin(16.f, 21.f) : FMargin(10.f, 8.f))
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 16.f); })
+				.SelectedKey_Lambda([Binding] { return FInputChord(WS2Settings::Key(Binding)); })
+				.KeySelectionText(FText::FromString(TEXT("Taste drücken")))
+				.AllowModifierKeys(false)
+				.AllowGamepadKeys(Binding >= EBinding::PadEvade)
+				.EscapeKeys({ EKeys::Escape, EKeys::Android_Back })
+				.OnKeySelected(SInputKeySelector::FOnKeySelected::CreateWeakLambda(this, [this, Binding, BindingFeedback](const FInputChord& Chord)
+				{
+					if (WS2Settings::SetKey(Binding, Chord.Key))
+					{
+						RefreshConfiguredKeys();
+						*BindingFeedback = FText::FromString(TEXT("Tastenbelegung gespeichert."));
+					}
+					else
+					{
+						*BindingFeedback = FText::FromString(TEXT("Diese Taste ist für diese Aktion reserviert oder nicht verfügbar."));
+					}
+				}))
+			]
+		];
+	}
+	Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		SNew(STextBlock).Text_Lambda([BindingFeedback] { return *BindingFeedback; })
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+		.AutoWrapText(true)
+	];
+	Settings->AddSlot().AutoHeight()
+	[
+		MakeSettingControl(FText::FromString(TEXT("Standardtasten wiederherstellen")),
+			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback]
+			{
+				WS2Settings::ResetKeys();
+				RefreshConfiguredKeys();
+				*BindingFeedback = FText::FromString(TEXT("Standardtasten wiederhergestellt."));
+			}), bTouch)
+	];
 #if PLATFORM_WINDOWS
 	Settings->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 	[
@@ -3070,9 +3379,36 @@ void AWS2PlayerController::ShowOptionsMenu()
 	];
 #endif
 	const WS2TitleMenu::FScreen Options = WS2TitleMenu::MakeOptions(
-		Settings, FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
-	PresentMenu(Options.Widget, Options.InitialFocus);
+		Settings, bFromRun
+			? FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::CloseRunOptions)
+			: FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+	if (bFromRun && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
+		PauseWidget = Options.Widget;
+		bRunOptionsOpen = true;
+		GEngine->GameViewport->AddViewportWidgetContent(Options.Widget, 40);
+		FInputModeGameAndUI Mode;
+		Mode.SetWidgetToFocus(Options.InitialFocus).SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
+	}
+	else if (!bFromRun)
+	{
+		PresentMenu(Options.Widget, Options.InitialFocus);
+	}
 	TraceNet(TEXT("STARTUP options"));
+}
+
+void AWS2PlayerController::CloseRunOptions()
+{
+	WS2Settings::Save();
+	if (bRunOptionsOpen && PauseWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
+		PauseWidget.Reset();
+		bRunOptionsOpen = false;
+		ShowPause();
+	}
 }
 
 void AWS2PlayerController::LoadSoloCheckpoint()
@@ -3111,27 +3447,32 @@ void AWS2PlayerController::HideMenu()
 
 void AWS2PlayerController::TogglePause()
 {
-	if (bMenuVisible)
+	if (bMenuVisible || HasRunOutcome() || !GEngine || !GEngine->GameViewport)
 	{
 		return;
 	}
-	if (bPausedByMe)
+	if (PauseWidget.IsValid())
 	{
-		HidePause();
+		if (bRunOptionsOpen)
+		{
+			CloseRunOptions();
+		}
+		else
+		{
+			HidePause();
+		}
 		return;
 	}
-	// A client cannot pause the authoritative run, and a LAN host must not stop
-	// its friends' simulation. Pause is therefore a solo convenience only.
-	if (HasRunOutcome() || GetNetMode() != NM_Standalone)
+
+	// Only the local solo run can be paused. LAN clients and hosts share the
+	// same menu while the authoritative world continues playing.
+	if (GetNetMode() == NM_Standalone && !UGameplayStatics::IsGamePaused(this))
 	{
-		return;
+		bPausedByMe = SetPause(true);
 	}
-	if (!UGameplayStatics::IsGamePaused(this))
-	{
-		SetPause(true);
-		bPausedByMe = true;
-		ShowPause();
-	}
+	SetIgnoreMoveInput(true);
+	SetIgnoreLookInput(true);
+	ShowPause();
 }
 
 void AWS2PlayerController::ShowPause()
@@ -3141,103 +3482,55 @@ void AWS2PlayerController::ShowPause()
 		return;
 	}
 
-	PauseWidget = SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-		[
-			SNew(SBox).WidthOverride(360.f)
-			[
-				SNew(SBorder)
-				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-				.BorderBackgroundColor(FLinearColor(0.01f, 0.02f, 0.035f, 0.92f))
-				.Padding(FMargin(24.f, 18.f))
-				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-					[
-						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("PAUSE")))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 28))
-						.ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.32f, 1.f))
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 14.f)
-					[
-						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("SOLO  -  ESC ODER BUTTON ZUM WEITERSPIELEN")))
-						.Visibility(UseMobileTouchLayout() ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
-						.ColorAndOpacity(FLinearColor(0.56f, 0.66f, 0.77f, 1.f))
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-					[
-						SNew(SButton)
-						.ContentPadding(UseMobileTouchLayout() ? FMargin(18.f, 12.f) : FMargin(4.f, 2.f))
-						.OnClicked_Lambda([this]() { HidePause(); return FReply::Handled(); })
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("WEITER")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
-						]
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 8.f, 0.f, 0.f)
-					[
-						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-						[
-							MakeMusicToggle()
-						]
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
-						[
-							MakeImpactMotionControl()
-						]
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 14.f, 0.f, 0.f)
-					[
-						SNew(SButton)
-						.ContentPadding(UseMobileTouchLayout() ? FMargin(16.f, 10.f) : FMargin(8.f, 5.f))
-						.OnClicked_Lambda([this]()
-						{
-							if (bConfirmReturnToTitle)
-							{
-								ReturnToTitle();
-							}
-							else
-							{
-								bConfirmReturnToTitle = true;
-							}
-							return FReply::Handled();
-						})
-						[
-							SNew(STextBlock)
-							.Text_Lambda([this]() { return FText::FromString(bConfirmReturnToTitle
-								? TEXT("RUN VERLASSEN BESTÄTIGEN") : TEXT("ZUM TITELMENÜ")); })
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
-						]
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
-					[
-						SNew(STextBlock)
-						.Visibility_Lambda([this]() { return bConfirmReturnToTitle ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-						.Text(FText::FromString(TEXT("Laden setzt an der letzten gespeicherten Welle an.")))
-						.AutoWrapText(true)
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
-						.ColorAndOpacity(FLinearColor(0.56f, 0.66f, 0.77f, 1.f))
-					]
-				]
-			]
-		];
-	GEngine->GameViewport->AddViewportWidgetContent(PauseWidget.ToSharedRef(), 40);
+	WS2TitleMenu::FRunActions Actions;
+	Actions.bNetworkGame = GetNetMode() != NM_Standalone;
+	Actions.OnResume = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::HidePause);
+	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
+	Actions.OnTitle = FSimpleDelegate::CreateWeakLambda(this, [this]
+	{
+		if (bConfirmReturnToTitle)
+		{
+			ReturnToTitle();
+		}
+		else
+		{
+			bConfirmReturnToTitle = true;
+		}
+	});
+	Actions.TitleLabel = TAttribute<FText>::CreateLambda([this]
+	{
+		return FText::FromString(bConfirmReturnToTitle ? TEXT("Runde verlassen bestätigen") : TEXT("Zum Titelmenü"));
+	});
+	Actions.OnExit = FSimpleDelegate::CreateWeakLambda(this, [this]
+	{
+		TraceNet(TEXT("RUN MENU quit"));
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	});
+
+	const WS2TitleMenu::FScreen Menu = WS2TitleMenu::MakeRunMenu(Actions);
+	PauseWidget = Menu.Widget;
+	GEngine->GameViewport->AddViewportWidgetContent(Menu.Widget, 40);
 	bShowMouseCursor = true;
-	SetInputMode(FInputModeGameAndUI());
+	FInputModeGameAndUI Mode;
+	Mode.SetWidgetToFocus(Menu.InitialFocus).SetHideCursorDuringCapture(false);
+	SetInputMode(Mode);
+	TraceNet(FString::Printf(TEXT("RUN MENU open soloPaused=%d"), bPausedByMe));
 }
 
 void AWS2PlayerController::HidePause()
 {
 	bConfirmReturnToTitle = false;
-	if (PauseWidget.IsValid() && GEngine && GEngine->GameViewport)
+	bRunOptionsOpen = false;
+	if (PauseWidget.IsValid())
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
+		}
+		PauseWidget.Reset();
+		SetIgnoreMoveInput(false);
+		SetIgnoreLookInput(false);
 	}
-	PauseWidget.Reset();
 	if (bPausedByMe)
 	{
 		bPausedByMe = false;
@@ -4124,12 +4417,21 @@ void AWS2PlayerController::ShowClientLighting()
 
 void AWS2PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (IsLocalController())
+	{
+		WS2Settings::Save();
+	}
 	if (IsLocalController() && UseMobileTouchLayout())
 	{
 		ReleaseMobileTouchControls();
 	}
 	if (GEngine && GEngine->GameViewport)
 	{
+		if (MobileMenuWidget.IsValid())
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(MobileMenuWidget.ToSharedRef());
+			MobileMenuWidget.Reset();
+		}
 		if (HudWidget.IsValid())
 		{
 			GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());

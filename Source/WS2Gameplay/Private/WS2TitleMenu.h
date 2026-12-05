@@ -24,8 +24,19 @@ namespace WS2TitleMenu
 		TAttribute<FText> LoadStatus;
 	};
 
+	struct FRunActions
+	{
+		FSimpleDelegate OnResume;
+		FSimpleDelegate OnOptions;
+		FSimpleDelegate OnTitle;
+		FSimpleDelegate OnExit;
+		TAttribute<FText> TitleLabel;
+		bool bNetworkGame = false;
+	};
+
 	TSharedRef<SWidget> MakeStudioIntro(FSimpleDelegate OnSkip = {});
 	TSharedRef<SWidget> WithBackNavigation(const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack);
 	FScreen MakeTitle(const FTitleActions& Actions);
 	FScreen MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack);
+	FScreen MakeRunMenu(const FRunActions& Actions);
 }

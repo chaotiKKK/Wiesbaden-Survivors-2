@@ -291,6 +291,7 @@ float WS2WeaponVisual::Lifetime(EWS2WeaponFxKind Kind)
 	case EWS2WeaponFxKind::Beam: return 0.20f;
 	case EWS2WeaponFxKind::Link: return 0.24f;
 	case EWS2WeaponFxKind::EnemyDefeat: return 0.72f;
+	case EWS2WeaponFxKind::WaterJet: return 0.46f;
 	default: return 0.30f;
 	}
 }

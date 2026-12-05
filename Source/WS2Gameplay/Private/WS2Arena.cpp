@@ -590,6 +590,7 @@ void AWS2Arena::Build()
 	}
 
 	AddArenaMods();
+	BuildAtmosphere();
 	TraceOpenRimMaterials();
 	if (FParse::Param(FCommandLine::Get(), TEXT("ws2openarenatrace")))
 	{
@@ -1584,6 +1585,7 @@ UStaticMeshComponent* AWS2Arena::AddKit(const FString& Piece, const FVector2D& C
 		}
 	}
 
+	RegisterLivingDressing(*Comp, Piece, MeshPiece != Piece);
 	KitCounts.FindOrAdd(MeshPiece)++;
 	BlockMeshes.Add(Comp);
 	return Comp;
@@ -1777,6 +1779,10 @@ FString AWS2Arena::GetModSummary() const
 void AWS2Arena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		AnimateAtmosphere(GetWorld()->GetTimeSeconds());
+	}
 	if (MovingWalls.IsEmpty() || MovingWallPhase < 0.0 || GetWorld()->IsPaused())
 	{
 		return;

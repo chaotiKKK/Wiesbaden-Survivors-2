@@ -64,7 +64,7 @@ private:
 
 	static FCuePolicy GetPolicy(WS2Audio::ESfx Sfx);
 	static const TCHAR* BusName(EBus Bus);
-	void ApplyCombatGain(float GainDb);
+	void ApplyCombatGain(float GainDb, bool bUserGainChanged = false);
 	void RemoveExpired(double Now);
 	const TArray<int16>& GetClip(WS2Audio::ESfx Cue, int32 Variation);
 
@@ -74,6 +74,7 @@ private:
 	TArray<FActiveVoice> Voices;
 	double DuckUntil = 0.0;
 	float CombatGainDb = 0.f;
+	float UserGain = 1.f;
 	WS2Audio::ESfx DuckCue = WS2Audio::ESfx::BossWarning;
 	TMap<uint8, int32> NextVariation;
 };

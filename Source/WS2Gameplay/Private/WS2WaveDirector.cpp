@@ -289,6 +289,15 @@ void UWS2WaveDirector::BuildSpawnQueue()
 			}
 		}
 	}
+	if (bUseCadence && Wave <= 2 && Queue.Num() > 4)
+	{
+		const int32 Scout = WS2::FDatabase::Get().Enemies.IndexOfByPredicate(
+			[](const WS2::FEnemyDef& Enemy) { return Enemy.Id == TEXT("shooter"); });
+		if (Scout != INDEX_NONE)
+		{
+			Queue[Queue.Num() / 3] = Scout;
+		}
+	}
 }
 
 void UWS2WaveDirector::SpawnPerfHorde(int32 Count)
@@ -470,13 +479,12 @@ void UWS2WaveDirector::ClearSpawnBeat(const TCHAR* DropReason)
 		{
 			WS2PackageTrace::Write(FString::Printf(
 				TEXT("WAVE SPAWN DROP wave=%d beat=%d serial=%u side=%d reason=%s"),
-				Wave, SpawnBeatIndex, Entry.Serial, PendingSpawnSide, DropReason));
+				Wave, SpawnBeatIndex, Entry.Serial, Entry.Side, DropReason));
 		}
 	}
 	PendingSpawns.Reset();
 	PendingSpawnAt = 0.0;
 	PendingSpawnStartedAt = 0.0;
-	PendingSpawnSide = INDEX_NONE;
 	UWorld* World = GetWorld();
 	AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
 	if (NetState && !NetState->SpawnWarnings.IsEmpty())
@@ -533,7 +541,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			{
 				WS2PackageTrace::Write(FString::Printf(
 					TEXT("WAVE SPAWN WARNING wave=%d beat=%d serial=%u side=%d starts=%.3f arrival=%.3f x=%.1f y=%.1f"),
-					Wave, SpawnBeatIndex, Entry.Serial, PendingSpawnSide, PendingSpawnStartedAt, PendingSpawnAt,
+					Wave, SpawnBeatIndex, Entry.Serial, Entry.Side, PendingSpawnStartedAt, PendingSpawnAt,
 					WorldPos.X, WorldPos.Y));
 			}
 		}
@@ -585,7 +593,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);
 			WS2PackageTrace::Write(FString::Printf(
 				TEXT("WAVE SPAWN RELEASE wave=%d beat=%d serial=%u side=%d time=%.3f x=%.1f y=%.1f nearest=%.3f standing=%d"),
-				Wave, SpawnBeatIndex, Entry.Serial, PendingSpawnSide, Now, WorldPos.X, WorldPos.Y,
+				Wave, SpawnBeatIndex, Entry.Serial, Entry.Side, Now, WorldPos.X, WorldPos.Y,
 				Distance.Nearest, Distance.Standing));
 			WS2PackageTrace::Write(FString::Printf(
 				TEXT("WAVE CADENCE SPAWN mode=standard wave=%d t=%.3f index=%d id=%s alive=%d nearest=%.3f standing=%d"),

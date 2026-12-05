@@ -5,7 +5,7 @@
     "role": "Allrounder · Feuerwehr",
     "col": "#ffcf4a",
     "col2": "#e2564a",
-    "desc": "7 Jahre, lange Haare, Mitglied der freiwilligen Feuerwehr, verehrt die Polizei und will selbst Polizist werden. Spielt leidenschaftlich Gitarre.",
+    "desc": "Acht Jahre alt, lange blonde Haare und Feuerwehrmann im Wiesbadener Team. Mit seinem Löschstrahl hält er die Angreifer auf Abstand.",
     "skin": {
       "build": "kid",
       "head": "#f2d5b0",
@@ -24,7 +24,7 @@
       "id": "loeschstrahl",
       "name": "Löschstrahl",
       "cd": 9,
-      "desc": "Ein Wasserfächer drängt Gegner zurück und verlangsamt sie."
+      "desc": "Ein kräftiger Löschwasserstrahl drängt Gegner zurück und verlangsamt sie."
     },
     "synergy": {
       "cls": "gun",
@@ -39,10 +39,10 @@
   {
     "id": "sylvia",
     "name": "Sylvia",
-    "role": "Therapeutin · Support",
+    "role": "Alleskönnerin · Darts",
     "col": "#ff5d7a",
     "col2": "#ffd7a1",
-    "desc": "Sportliche Polin mit roten Haaren, arbeitet als Therapeutin. Emotionale Stütze des Teams — heilt, stützt, hält alle am Leben.",
+    "desc": "Sylvia weiß alles und kann alles. Sie hält das Team zusammen und trifft mit ihren Darts genau da, wo es zählt.",
     "skin": {
       "build": "normal",
       "head": "#ffd7a1",
@@ -75,11 +75,11 @@
   },
   {
     "id": "sebbo",
-    "name": "Sebbo",
-    "role": "Halbgott · Techno-Tüftler",
+    "name": "Sebastian",
+    "role": "IT-Fachinformatiker · Tüftler",
     "col": "#59e6ff",
     "col2": "#a06bff",
-    "desc": "Nachbar, Fachinformatiker, Philosoph und Halbgott mit technomagischen Fähigkeiten. Kein Klotz, sondern agiler Bastler: Gadgets, Drohnen, Ausweichmanöver.",
+    "desc": "Sebastian ist der ITler des Teams. Er geht mit Diagnosetechnik, einer Teslaspule und schnellen Ausweichmanövern gegen die Invasion vor.",
     "skin": {
       "build": "normal",
       "head": "#f2d5b0",

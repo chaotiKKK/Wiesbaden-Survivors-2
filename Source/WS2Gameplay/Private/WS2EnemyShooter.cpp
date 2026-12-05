@@ -108,7 +108,8 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 		Shot.DistanceLeft = Travel.Size();
 		Shot.ShooterSerial = Cue.Serial;
 		Shot.bBlockedByCover = Cue.bSpitter;
-		if (Cue.bSpitter)
+		Shot.bSaucerLaser = Enemy.DefIndex == SaucerMeshDefIndex;
+		if (Cue.bSpitter || Shot.bSaucerLaser)
 		{
 			Enemy.RangedRecoilUntil = Now + RangedRecoilDuration;
 		}

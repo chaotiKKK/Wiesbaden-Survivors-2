@@ -13,6 +13,7 @@
 #include "WS2Arena.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
+#include "WS2ProjectileCover.h"
 #include "WS2WeaponImpactPlacement.h"
 #include "WS2WeaponVisualProfile.h"
 
@@ -46,6 +47,7 @@ namespace
 		case EWS2WeaponFxKind::CoverSpark: return TEXT("coverspark");
 		case EWS2WeaponFxKind::CoverSplash: return TEXT("coversplash");
 		case EWS2WeaponFxKind::EnemyDefeat: return TEXT("enemydefeat");
+		case EWS2WeaponFxKind::WaterJet: return TEXT("waterjet");
 		}
 		return TEXT("unknown");
 	}
@@ -232,6 +234,14 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	Fx.Start = bAnchored ? FVector2D(*VisualOrigin) : Arena->ArenaToWorld(From);
 	Fx.StartHeight = bAnchored ? VisualOrigin->Z : ReferenceHeight;
 	Fx.End = Arena->ArenaToWorld(To);
+	if (Kind == EWS2WeaponFxKind::WaterJet)
+	{
+		WS2ProjectileCover::FHit Cut;
+		if (WS2ProjectileCover::FirstContact(Arena->WorldToArena(Fx.Start), To, 3.0f, Arena->Blocks, Cut))
+		{
+			Fx.End = Arena->ArenaToWorld(Cut.Point);
+		}
+	}
 	Fx.StartedAt = GetWorld()->GetTimeSeconds();
 	Fx.Size = Size;
 	Fx.Aperture = Aperture;
@@ -711,6 +721,59 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			Segment(Tip, Fx.End, Width * 0.94, false, TipHeight);
 			Segment(Fx.Start, Tip, Width * 0.46, true, Fx.StartHeight, TipHeight);
 			Segment(Tip, Fx.End, Width * 0.24, true, TipHeight);
+			break;
+		}
+		case EWS2WeaponFxKind::WaterJet:
+		{
+			// A pressure front grows from the nozzle, with a bright braided core,
+			// a broken veil of spray and a low splash where the water breaks up.
+			const double Span = FVector2D::Distance(Fx.Start, Fx.End);
+			const double Reach = FMath::Min(1.0, Motion * 4.8);
+			const double Flow = 1.0 - 0.65 * FMath::SmoothStep(0.61, 1.0, static_cast<double>(Motion));
+			const double Width = FMath::Clamp(static_cast<double>(Fx.Size), 14.0, 42.0);
+			const double Spread = FMath::DegreesToRadians(FMath::Clamp(static_cast<double>(Fx.Aperture), 6.0, 85.0));
+			const auto HeightAt = [&](double T)
+			{
+				return FMath::Lerp(static_cast<double>(Fx.StartHeight), 31.0, T * T) + 32.0 * T * (1.0 - T);
+			};
+			const auto CenterAt = [&](double T)
+			{
+				const double Ripple = FMath::Sin(T * 20.0 - Motion * 36.0) * Width * 0.21 * T;
+				return Fx.Start + Direction * (T * Span) + Side * Ripple;
+			};
+			const auto StrandAt = [&](double T, double Phase)
+			{
+				return CenterAt(T) + Side * (FMath::Sin(T * 24.0 - Motion * 31.0 + Phase)
+					* Width * (0.09 + T * 0.13));
+			};
+			constexpr int32 Sections = 9;
+			for (int32 Section = 0; Section < Sections; ++Section)
+			{
+				const double A = Section * Reach / Sections;
+				const double B = (Section + 1) * Reach / Sections;
+				const double Pulse = 0.94 + 0.06 * FMath::Sin(B * 21.0 - Motion * 32.0);
+				const double Band = Width * Pulse * Flow * FMath::Lerp(0.52, 1.12, B);
+				Segment(CenterAt(A), CenterAt(B), Band, false, HeightAt(A), HeightAt(B));
+				Segment(StrandAt(A, 0.0), StrandAt(B, 0.0), Band * 0.26, true, HeightAt(A) + 1.5, HeightAt(B) + 1.5);
+				Segment(StrandAt(A, UE_PI), StrandAt(B, UE_PI), Band * 0.11, true,
+					HeightAt(A) + 1.3, HeightAt(B) + 1.3, true);
+			}
+			for (int32 Drop = 0; Drop < 10; ++Drop)
+			{
+				const double Phase = FMath::Fmod(Motion * 2.25 + Drop * 0.318, 1.0);
+				const double Ahead = Reach * FMath::Lerp(0.35, 1.0, Phase);
+				const double SideSign = Drop % 2 == 0 ? -1.0 : 1.0;
+				const double Fling = FMath::Tan(Spread * 0.32) * Span * Phase * Phase * (0.27 + 0.12 * (Drop % 4));
+				const FVector2D Tip = CenterAt(Ahead) + Side * SideSign * (Width * 0.38 + Fling);
+				const FVector2D Drift = (Direction * (13.0 + 8.0 * Phase) + Side * SideSign * 7.0) * Flow;
+				Segment(Tip - Drift, Tip, FMath::Lerp(5.5, 1.8, Phase) * Flow, Phase < 0.56,
+					HeightAt(Ahead) + 24.0 * Phase * (1.0 - Phase), HeightAt(Ahead), true);
+			}
+			if (Reach >= 0.97)
+			{
+				const double FoamSize = (32.0 + 35.0 * Motion) * Width / 24.0;
+				Sprite(Fx.End, 2, Heading, FoamSize, FoamSize * 0.71, 20.0);
+			}
 			break;
 		}
 		case EWS2WeaponFxKind::Link:

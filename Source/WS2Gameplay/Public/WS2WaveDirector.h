@@ -64,6 +64,7 @@ private:
 	{
 		FVector2D Position = FVector2D::ZeroVector;
 		int32 DefIndex = INDEX_NONE;
+		int32 Side = INDEX_NONE;
 		uint32 Serial = 0;
 		float Radius = 0.f;
 	};
@@ -97,7 +98,6 @@ private:
 	uint32 NextSpawnWarningSerial = 0;
 	int32 SpawnBeatIndex = 0;
 	int32 SpawnBeatAttempt = 0;
-	int32 PendingSpawnSide = INDEX_NONE;
 	int32 WaveQueueSize = 0;
 	bool bUseCadence = false;
 	bool bTraceCadence = false;

@@ -82,6 +82,8 @@ private:
 	void ShowStudioIntro();
 	void ShowTitleMenu();
 	void ShowOptionsMenu();
+	void CloseRunOptions();
+	void RefreshConfiguredKeys();
 	void LoadSoloCheckpoint();
 	void UpdateHudOverlayInput();
 	void UpdateMobileTouchControls(const AWS2GameState* NetState);
@@ -127,6 +129,9 @@ private:
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
 	TSharedPtr<SWidget> MobileActionWidget;
+	TSharedPtr<SWidget> MobileMenuWidget;
+	TArray<int32> ConfiguredActionIndices;
+	TArray<FKey> AppliedMovementKeys;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTouchInterface> MobileTouchInterface;
@@ -189,6 +194,7 @@ private:
 	bool bLoggedRunState = false;
 	bool bLoggedCadenceWaveView = false;
 	bool bPausedByMe = false;
+	bool bRunOptionsOpen = false;
 	bool bConfirmReturnToTitle = false;
 	bool bNetVerify = false;
 	bool bNetVerifyStarted = false;

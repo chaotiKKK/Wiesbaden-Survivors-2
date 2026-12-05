@@ -37,7 +37,7 @@ namespace WS2::WaveCadence
 			return First;
 		}
 
-		const float TravelTime = FMath::Clamp(Duration * 0.17f, 4.5f, 6.5f);
+		const float TravelTime = FMath::Clamp(Duration * 0.145f, 3.8f, 5.4f);
 		const float Last = FMath::Max(First, Duration - TravelTime);
 		if (Ordinal >= Count - 1)
 		{

@@ -103,7 +103,7 @@ namespace
 
 		// Keep the authored outline readable at the far camera height while
 		// reserving most of the gap between physical neighbors for gameplay.
-		return FMath::Max(CollisionRadius * 1.25f, 12.f);
+		return FMath::Max(CollisionRadius * 1.58f, 18.f);
 	}
 
 	constexpr EWS2ImpactFeedback GetImpactFeedback(float Applied, bool bCrit)
@@ -548,13 +548,19 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	FString AssetKey;
 	UTexture* Atlas = nullptr;
 	UMaterialInterface* Base = VatMaterial();
-	UMaterialInterface* FacingBase = FacingVariant && !bLegacyFacing ? FacingVatMaterial() : nullptr;
-	UStaticMesh* Archetype = nullptr;
+	UStaticMesh* Saucer = bShooter && !bLegacyShooterArt
+		? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Invasion/SM_InvaderSaucer.SM_InvaderSaucer")) : nullptr;
+	if (Saucer)
+	{
+		SaucerMeshDefIndex = DefIndex;
+	}
+	UMaterialInterface* FacingBase = !Saucer && FacingVariant && !bLegacyFacing ? FacingVatMaterial() : nullptr;
+	UStaticMesh* Archetype = Saucer;
 	if (FacingBase)
 	{
 		Archetype = LoadPairedEnemyVat(FacingVariant, FacingBase, AssetKey, Atlas);
 	}
-	const bool bFacingAuthored = Archetype != nullptr;
+	const bool bFacingAuthored = FacingBase && Archetype;
 	bool bPaintedTank = false;
 	if (bTank && !bLegacyTank)
 	{
@@ -576,6 +582,10 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	const bool bArmoredTank = bTank && Archetype != nullptr;
 	static const bool bLegacyTankHeading = FParse::Param(FCommandLine::Get(), TEXT("ws2legacytankheading"));
 	if (bPaintedTank && !bLegacyTankHeading)
+	{
+		FacingEnemyMeshes.Add(DefIndex);
+	}
+	if (Saucer)
 	{
 		FacingEnemyMeshes.Add(DefIndex);
 	}
@@ -601,7 +611,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 
 	const FBoxSphereBounds ArchetypeBounds = Archetype->GetBounds();
 	const float MeshRadius = FMath::Max(ArchetypeBounds.BoxExtent.X, ArchetypeBounds.BoxExtent.Y);
-	const float VisualRadius = NormalEnemyVisualRadius(Def.Radius, UseLegacyEnemyVisualScale());
+	const float VisualRadius = Saucer ? 35.f : NormalEnemyVisualRadius(Def.Radius, UseLegacyEnemyVisualScale());
 	const float Scale = FMath::Clamp(VisualRadius / FMath::Max(1.f, MeshRadius), 0.02f, 20.f);
 	DefScale.Add(DefIndex, Scale);
 	UE_LOG(LogWS2Crowd, Display, TEXT("ENEMY VISUAL id=%s collisionR=%.2f visualR=%.2f"),
@@ -609,7 +619,11 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 
 	const WS2::FVatInfo* Vat = WS2::FDatabase::Get().FindVat(AssetKey);
 	int32 FixedFrame = INDEX_NONE;
-	if (Base)
+	if (Saucer)
+	{
+		WS2PackageTrace::Write(TEXT("INVASION SAUCER mesh=SM_InvaderSaucer"));
+	}
+	else if (Base)
 	{
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Mesh);
 		if (!Atlas)
@@ -851,6 +865,11 @@ void AWS2Crowd::EnsureEnemyShotMeshes()
 	}
 	EnemyShotMesh = CreateLayer(TEXT("EnemyShots"), Cube
 		? FLinearColor(1.f, 0.28f, 0.33f) : FLinearColor(1.f, 0.22f, 0.22f));
+	if (Cube)
+	{
+		SaucerLaserShell = CreateLayer(TEXT("SaucerLaserShell"), FLinearColor(0.76f, 0.045f, 0.83f));
+		SaucerLaserCore = CreateLayer(TEXT("SaucerLaserCore"), FLinearColor(1.f, 0.73f, 0.98f));
+	}
 	UE_LOG(LogWS2Crowd, Display, TEXT("ENEMY SHOT VISUAL shape=%s layers=%d worldZ=%.0f"),
 		Cube ? TEXT("diamond") : TEXT("sphere"), Cube ? 2 : 1, Cube ? EnemyShotCueHeight : LegacyEnemyShotHeight);
 }
@@ -864,6 +883,11 @@ void AWS2Crowd::ClearEnemyShotMeshes()
 	if (EnemyShotOutlineMesh && EnemyShotOutlineMesh->GetInstanceCount() > 0)
 	{
 		EnemyShotOutlineMesh->ClearInstances();
+	}
+	if (SaucerLaserShell && SaucerLaserShell->GetInstanceCount() > 0)
+	{
+		SaucerLaserShell->ClearInstances();
+		SaucerLaserCore->ClearInstances();
 	}
 }
 
@@ -884,8 +908,19 @@ FVector AWS2Crowd::GetCueProjectionOrigin() const
 		? Origin : FVector::ZeroVector;
 }
 
-void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVector& ProjectionOrigin)
+void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVector& ProjectionOrigin,
+	const FVector2D& LaserDirection)
 {
+	if (SaucerLaserShell && !LaserDirection.IsNearlyZero())
+	{
+		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(LaserDirection.Y, LaserDirection.X));
+		const FVector2D Center = World - 12.0 * LaserDirection;
+		const FRotator Rotation(0.0, Yaw, 0.0);
+		SaucerLaserShell->AddInstance(FTransform(Rotation, FVector(Center, 48.0), FVector(0.48, 0.132, 0.04)), false);
+		SaucerLaserCore->AddInstance(FTransform(Rotation, FVector(Center + 4.0 * LaserDirection, 51.0),
+			FVector(0.38, 0.045, 0.025)), false);
+		return;
+	}
 	if (!EnemyShotMesh)
 	{
 		return;
@@ -3472,7 +3507,7 @@ void AWS2Crowd::ClearHitFeedbackMeshes()
 
 uint8 AWS2Crowd::GetRangedPose(const FEnemy& Enemy, double Now) const
 {
-	if (!Enemy.bSpitter && !Enemy.bMortar)
+	if (!Enemy.bSpitter && !Enemy.bMortar && Enemy.DefIndex != SaucerMeshDefIndex)
 	{
 		return 0;
 	}
@@ -3488,7 +3523,7 @@ uint8 AWS2Crowd::GetRangedPose(const FEnemy& Enemy, double Now) const
 		const double Smooth = Progress * Progress * (3.0 - 2.0 * Progress);
 		return static_cast<uint8>(1 + FMath::RoundToInt(126.0 * Smooth));
 	};
-	if (Enemy.bSpitter && Enemy.ShooterSerial != 0)
+	if ((Enemy.bSpitter || Enemy.DefIndex == SaucerMeshDefIndex) && Enemy.ShooterSerial != 0)
 	{
 		if (const FWS2ShooterCue* Cue = ShooterCues.FindByPredicate(
 			[Serial = Enemy.ShooterSerial](const FWS2ShooterCue& Candidate) { return Candidate.Serial == Serial; }))
@@ -3537,6 +3572,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	const bool bHealer = !bBoss && DefIndex == HealerMeshDefIndex;
 	const bool bAuthored = !bBoss && FacingEnemyMeshes.Contains(DefIndex);
 	const bool bTurningTank = bAuthored && DefIndex == TankMeshDefIndex;
+	const bool bSaucer = !bBoss && DefIndex == SaucerMeshDefIndex;
 	const float Cast = bHealer && bAuthored ? HealPose / 255.f : 0.f;
 	const bool bRangedPose = bAuthored && RangedPose != 0;
 	const bool bRecoil = bRangedPose && RangedPose >= 128;
@@ -3545,7 +3581,9 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	const bool bMortar = bRangedPose && DefIndex == MortarMeshDefIndex;
 	const float Pitch = 10.f * Cast + (bMortar ? 3.f * Brace + 12.f * Recoil : -9.f * Brace + 13.f * Recoil);
 	const float HeightScale = 1.f - 0.08f * Windup - 0.075f * Cast - 0.14f * Brace - 0.055f * Recoil;
-	const FVector BodyCenter(World.X, World.Y, bBoss ? 20.f + 4.f * Windup : 0.f);
+	const double Hover = bSaucer ? 34.0 + 5.3 * FMath::Sin(GetWorld()->GetTimeSeconds() * 4.2 + World.X * 0.012)
+		- 7.0 * Brace + 2.0 * Recoil : 0.0;
+	const FVector BodyCenter(World.X, World.Y, bBoss ? 20.f + 4.f * Windup : Hover);
 	// Tank armor was baked with local +Y at the front. Other facing meshes use +X.
 	const float Yaw = bTurningTank ? VisualYaw - 90.f : (bBoss || bAuthored ? VisualYaw : 0.f);
 	const float WidthScale = 1.f + 0.025f * Windup + 0.08f * Brace;
@@ -4078,7 +4116,8 @@ void AWS2Crowd::UpdateRender()
 	ClearEnemyShotMeshes();
 	for (const FEnemyShot& Shot : EnemyProjectiles)
 	{
-		RenderEnemyShot(Arena->ArenaToWorld(Shot.Pos), Shot.Radius, ProjectionOrigin);
+		RenderEnemyShot(Arena->ArenaToWorld(Shot.Pos), Shot.Radius, ProjectionOrigin,
+			Shot.bSaucerLaser ? Shot.Vel.GetSafeNormal() : FVector2D::ZeroVector);
 	}
 
 	EnsurePickupMesh();
@@ -4170,6 +4209,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		FWS2NetEnemyShot Row;
 		Row.WorldPos = Arena->ArenaToWorld(Shot.Pos);
 		Row.Radius = Shot.Radius;
+		Row.LaserDirection = Shot.bSaucerLaser ? Shot.Vel.GetSafeNormal() : FVector2D::ZeroVector;
 		NetShots.Add(Row);
 	}
 
@@ -4260,7 +4300,7 @@ void AWS2Crowd::RenderNetGroundObjects()
 	ClearEnemyShotMeshes();
 	for (const FWS2NetEnemyShot& Shot : NetShots)
 	{
-		RenderEnemyShot(Shot.WorldPos, Shot.Radius, ProjectionOrigin);
+		RenderEnemyShot(Shot.WorldPos, Shot.Radius, ProjectionOrigin, Shot.LaserDirection);
 	}
 
 	if (PickupMesh)

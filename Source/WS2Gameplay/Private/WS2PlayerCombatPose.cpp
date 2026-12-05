@@ -1,12 +1,139 @@
 #include "WS2PlayerPawn.h"
 
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "WS2PackageTrace.h"
 #include "WS2HeroHandPose.h"
 #include "WS2WeaponVisualProfile.h"
+
+namespace
+{
+	const FName HeroGripBone(TEXT("grip_r"));
+
+	FTransform RigPose(const FVector& Location, const FVector& Scale, const FVector2D& Facing,
+		const WS2WeaponVisual::FAttackPose& Motion)
+	{
+		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+		const FVector2D Right(-Facing.Y, Facing.X);
+		const FVector2D Shift = -Facing * Motion.Back + Right * Motion.Side;
+		return FTransform(FRotator(Motion.BodyPitch, Yaw, Motion.BodyRoll),
+			Location + FVector(Shift, Motion.Lift), Scale);
+	}
+}
+
+void AWS2PlayerPawn::BuildHeroRig()
+{
+	const TCHAR* Name = *HeroId;
+	double Height = 0.0;
+	if (HeroId == TEXT("leonidas"))
+	{
+		Name = TEXT("Leonidas");
+		Height = 109.0;
+	}
+	else if (HeroId == TEXT("sylvia"))
+	{
+		Name = TEXT("Sylvia");
+		Height = 126.0;
+	}
+	else if (HeroId == TEXT("sebbo"))
+	{
+		Name = TEXT("Sebastian");
+		Height = 133.0;
+	}
+	USkeletalMesh* Mesh = nullptr;
+	UAnimSequence* Timeline = nullptr;
+	static const bool bLegacyRig = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyherovat"));
+	bool bMeshy = false;
+	if (!HeroId.IsEmpty() && !bLegacyRig && GetNetMode() != NM_DedicatedServer)
+	{
+		const FString LegacyRoot = TEXT("/Game/Art/Invasion");
+		const FString MeshyRoot = FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, Name);
+		const FString Package = FString::Printf(TEXT("SK_%s"), Name);
+		if (HeroId == TEXT("leonidas") || HeroId == TEXT("sylvia") || HeroId == TEXT("sebbo") ||
+			HeroId == TEXT("scharfschuetze"))
+		{
+			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"),
+				*MeshyRoot, *Package, *Package), nullptr, LOAD_NoWarn);
+			Timeline = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/%s_Anim.%s_Anim"),
+				*MeshyRoot, *Package, *Package), nullptr, LOAD_NoWarn);
+			bMeshy = Mesh && Timeline;
+		}
+		if (!bMeshy)
+		{
+			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *LegacyRoot, *Package, *Package));
+			Timeline = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/%s_Anim.%s_Anim"),
+				*LegacyRoot, *Package, *Package));
+		}
+	}
+	const bool bReady = Mesh && Timeline;
+	if (bReady && Height <= 0.0)
+	{
+		Height = FMath::Clamp(Mesh->GetImportedBounds().BoxExtent.Z * 1.44, 99.0, 156.0);
+	}
+	HeroRig->SetSkeletalMeshAsset(bReady ? Mesh : nullptr);
+	HeroRig->SetVisibility(bReady);
+	HeroRig->SetComponentTickEnabled(bReady);
+	Body->SetVisibility(!bReady);
+	if (!bReady)
+	{
+		return;
+	}
+
+	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
+	const double Scale = Height / FMath::Max(1.0, Bounds.BoxExtent.Z * 2.0);
+	HeroRigBaseLocation = FVector(0.0, 0.0, (Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale);
+	HeroRig->SetRelativeLocation(HeroRigBaseLocation);
+	HeroRig->SetRelativeScale3D(FVector(Scale));
+	HeroRig->PlayAnimation(Timeline, false);
+	HeroRig->SetPlayRate(0.f);
+	HeroLocomotionClock = 0.f;
+	HeroRigBlendTime = 0.f;
+	WS2PackageTrace::Write(FString::Printf(TEXT("HERO RIG hero=%s mesh=%s clip=%s height=%.1f grip=%d source=%s"),
+		*HeroId, *GetNameSafe(Mesh), *GetNameSafe(Timeline), Height, HeroRig->GetBoneIndex(HeroGripBone),
+		bMeshy ? TEXT("meshy") : TEXT("blender")));
+}
+
+void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
+	bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds)
+{
+	UAnimSingleNodeInstance* Anim = HeroRig->GetSingleNodeInstance();
+	if (!HeroRig->GetSkeletalMeshAsset() || !Anim)
+	{
+		return;
+	}
+
+	HeroLocomotionClock += DeltaSeconds * (bMoving ? 1.55f : 0.72f);
+	HeroRigBlendTime = bEvading ? FMath::Min(0.67f, HeroRigBlendTime + DeltaSeconds * 3.17f) : 0.f;
+	const float Cycle = FMath::Fmod(HeroLocomotionClock, 23.f / 24.f);
+	float PoseTime = bMoving ? 25.f / 24.f + Cycle : Cycle;
+	if (bEvading)
+	{
+		PoseTime = 75.f / 24.f + HeroRigBlendTime;
+	}
+	else if (bAttack)
+	{
+		PoseTime = 50.f / 24.f + AttackPhase * 23.f / 24.f;
+	}
+
+	HeroRig->SetRelativeTransform(RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion));
+	Anim->SetPosition(PoseTime, false);
+}
+
+TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const
+{
+	if (!HeroRig->GetSkeletalMeshAsset() || HeroRig->GetBoneIndex(HeroGripBone) == INDEX_NONE)
+	{
+		return {};
+	}
+	const FVector Local = HeroRig->GetSocketTransform(HeroGripBone, RTS_Component).GetLocation();
+	return RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion).TransformPosition(Local);
+}
 
 int32 AWS2PlayerPawn::HeroLocomotionFrame(bool bMoving) const
 {
@@ -118,6 +245,13 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 		: WS2WeaponVisual::FAttackPose{};
 	const FVector2D Facing = ResolveWeaponFacing(AttackId, Phase);
 	Body->SetRelativeTransform(MakeHeroVisualPose(Facing, Pose));
+	const bool bAbilityPose = bCanMove && !bEvading && HeroAbilityCue.EndTime > HeroAbilityCue.StartTime
+		&& HeroAbilityNow() >= HeroAbilityCue.StartTime
+		&& HeroAbilityNow() < HeroAbilityCue.EndTime;
+	const float AbilityPhase = bAbilityPose ? (HeroAbilityNow() - HeroAbilityCue.StartTime) / (HeroAbilityCue.EndTime - HeroAbilityCue.StartTime) : 0.f;
+	const float RigPhase = WeaponFireView.bDartWindup && bAttack ? FMath::GetMappedRangeValueClamped(
+		FVector2D(-0.07f, 0.0f), FVector2D(0.04f, 0.47f), Age) : (bAttack && AttackId == TEXT("dart") ? 0.47f + 0.53f * Phase : Phase);
+	UpdateHeroRig(Facing, Pose, bMoving, bEvading, bAttack || bAbilityPose, bAbilityPose ? AbilityPhase : RigPhase, DeltaSeconds);
 
 	static const bool bTracePose = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponposetrace"));
 	if (!bTracePose || FiredAt < 0.f || BodyPoseTraceCount >= 192)
