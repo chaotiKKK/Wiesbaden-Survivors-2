@@ -3,6 +3,34 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "WS2HitMarkerPlacement.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2NormalHitGlyphTest, "WS2.Combat.ImpactSprite.DirectionalNormalMarker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2NormalHitGlyphTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2HitMarkerPlacement;
+	const uint8 Right = EncodeHeading(FVector2D(1.0, 0.0));
+	const uint8 Left = EncodeHeading(FVector2D(-1.0, 0.0));
+	TestTrue(TEXT("East and west survive quantization with a distinct directionless code"),
+		Right != 0 && Left != 0 && Right != Left && EncodeHeading(FVector2D::ZeroVector) == 0);
+
+	const FNormalMarker RightHit = NormalMarker(Right, 20.0, 1.f);
+	const FNormalMarker LeftHit = NormalMarker(Left, 20.0, 1.f);
+	TestTrue(TEXT("A rightward strike has a forward tip and two trailing, separated arms"),
+		RightHit.Tip.X > 5.0 && RightHit.Left.X < -5.0 && RightHit.Right.X < -5.0
+		&& RightHit.Left.Y * RightHit.Right.Y < 0.0);
+	TestTrue(TEXT("Reversing the strike mirrors the cue around its contact anchor"),
+		LeftHit.Tip.Equals(-RightHit.Tip, 0.25)
+		&& LeftHit.Left.Equals(-RightHit.Left, 0.25)
+		&& LeftHit.Right.Equals(-RightHit.Right, 0.25));
+	const FNormalMarker Settled = NormalMarker(Right, 20.0, 0.1f);
+	TestTrue(TEXT("The impact opens before it settles while retaining a readable tail"),
+		FVector2D::Distance(RightHit.Left, RightHit.Right) > FVector2D::Distance(Settled.Left, Settled.Right)
+		&& FVector2D::Distance(Settled.Left, Settled.Right) >= 10.0);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ProjectileImpactContactTest, "WS2.Combat.ImpactSprite.ProjectileContact",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -80,6 +80,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, bWaveActive);
 	DOREPLIFETIME(AWS2GameState, Kills);
 	DOREPLIFETIME(AWS2GameState, Materials);
+	DOREPLIFETIME(AWS2GameState, bPersonalMaterials);
 	DOREPLIFETIME(AWS2GameState, AliveEnemies);
 	DOREPLIFETIME(AWS2GameState, PeakEnemies);
 	DOREPLIFETIME(AWS2GameState, Projectiles);
@@ -122,7 +123,8 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.WaveDuration = WaveDuration;
 	OutState.bWaveActive = bWaveActive;
 	OutState.Kills = Kills;
-	OutState.Materials = Materials;
+	OutState.bPersonalMaterials = bPersonalMaterials;
+	OutState.Materials = bPersonalMaterials ? 0 : Materials;
 	OutState.AliveEnemies = AliveEnemies;
 	OutState.PeakEnemies = PeakEnemies;
 	OutState.Projectiles = Projectiles;
@@ -138,9 +140,11 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.ToastTime = ToastTime;
 	OutState.bShopOpen = bShopOpen;
 	OutState.bLevelUp = bLevelUp;
-	OutState.ShopOffers = ShopOffers;
-	OutState.ShopWeaponSlots.Reset();
-	OutState.ShopRevision = ShopOffers.IsEmpty() ? 0 : ShopOffers[0].Revision;
+	if (!bPersonalMaterials && !ShopOffers.IsEmpty())
+	{
+		OutState.ShopOffers = ShopOffers;
+		OutState.ShopRevision = ShopOffers[0].Revision;
+	}
 	OutState.bWaitingForShopPeers = false;
 
 	OutState.PartyLines.Reset(Players.Num());
@@ -164,15 +168,21 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 
 	if (LocalPlayer)
 	{
+		if (bPersonalMaterials) OutState.Materials = LocalPlayer->MaterialBalance;
 		if (bShopOpen)
 		{
 			OutState.ShopOffers = LocalPlayer->PersonalShopOffers;
 			OutState.ShopRevision = LocalPlayer->ShopOfferRevision;
 			OutState.bCanSkipShop = !bLevelUp && !LocalPlayer->bShopDone;
-			if (OutState.bCanSkipShop) OutState.ShopWeaponSlots = LocalPlayer->ShopWeaponSlots;
-			if (!bLevelUp && !LocalPlayer->bShopDone && LocalPlayer->bShopWeaponSlotsFull)
+			if (OutState.bCanSkipShop)
 			{
-				OutState.ShopHint = TEXT("Waffenplätze belegt. Aufwertungen bleiben möglich.");
+				OutState.ShopWeaponSlots = LocalPlayer->ShopWeaponSlots;
+				OutState.ShopHint = LocalPlayer->ShopSynergyHint;
+				if (LocalPlayer->bShopWeaponSlotsFull)
+				{
+					if (!OutState.ShopHint.IsEmpty()) OutState.ShopHint += TEXT("\n");
+					OutState.ShopHint += TEXT("Waffenplätze belegt. Aufwertungen bleiben möglich.");
+				}
 			}
 			if (LocalPlayer->bShopDone)
 			{

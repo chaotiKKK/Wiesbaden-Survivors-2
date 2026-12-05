@@ -98,7 +98,7 @@
       "id": "phasendash",
       "name": "Phasenstoß",
       "cd": 5,
-      "desc": "Kurzer Vorstoß in Bewegungsrichtung mit Schutzfenster. Am Ziel betäubt eine Schockwelle nahe Gegner."
+      "desc": "Kurzer Vorstoß mit Schutzfenster. Am Ziel betäubt eine Schockwelle nahe Gegner. Zusätzliche Technik verlängert die Betäubung."
     },
     "synergy": {
       "cls": "support",

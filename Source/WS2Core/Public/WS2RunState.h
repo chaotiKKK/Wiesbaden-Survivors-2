@@ -3,6 +3,11 @@
 #include "CoreMinimal.h"
 #include "WS2RunState.generated.h"
 
+namespace WS2
+{
+	inline constexpr int32 MerchantOfferCount = 4;
+}
+
 UENUM()
 enum class EWS2RunOutcome : uint8
 {
@@ -162,6 +167,12 @@ struct WS2CORE_API FWS2ShopOffer
 	UPROPERTY()
 	bool bAvailable = true;
 
+	UPROPERTY()
+	bool bSynergyWeapon = false;
+
+	UPROPERTY()
+	bool bReserved = false;
+
 	// Set only on the current buyer's HUD copy.
 	bool bAlreadyEquipped = false;
 
@@ -173,6 +184,7 @@ struct WS2CORE_API FWS2ShopOffer
 			&& Effect.Equals(Other.Effect, ESearchCase::CaseSensitive)
 			&& Amount == Other.Amount && Tier == Other.Tier && CurrentWeaponTier == Other.CurrentWeaponTier
 			&& Cost == Other.Cost && Revision == Other.Revision && bAvailable == Other.bAvailable
+			&& bSynergyWeapon == Other.bSynergyWeapon && bReserved == Other.bReserved
 			&& bAlreadyEquipped == Other.bAlreadyEquipped;
 	}
 };
@@ -196,6 +208,7 @@ struct FWS2RunState
 
 	int32 Kills = 0;
 	int32 Materials = 0;
+	bool bPersonalMaterials = false;
 	int32 Level = 1;
 	int32 Xp = 0;
 	int32 XpNext = 6;

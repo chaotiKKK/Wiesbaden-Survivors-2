@@ -127,7 +127,17 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 		UWS2WeaponComponent* NewWeapon = CreateDefaultSubobject<UWS2WeaponComponent>(ComponentName);
 		NewWeapon->SetAutoEquipDefault(Slot == 0);
 		Weapons.Add(NewWeapon);
+
+		const FName CarryName(*FString::Printf(TEXT("CarriedWeapon%d"), Slot));
+		UStaticMeshComponent* Carry = CreateDefaultSubobject<UStaticMeshComponent>(CarryName);
+		Carry->SetupAttachment(Collision);
+		Carry->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Carry->SetCanEverAffectNavigation(false);
+		Carry->SetCastShadow(false);
+		Carry->SetHiddenInGame(true);
+		CarriedWeapons.Add(Carry);
 	}
+	LoadedCarriedWeaponIds.SetNum(CarriedWeapons.Num());
 	Weapon = Weapons.Num() > 0 ? Weapons[0] : nullptr;
 }
 
@@ -152,6 +162,7 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, AimDir);
 	DOREPLIFETIME(AWS2PlayerPawn, bDown);
 	DOREPLIFETIME(AWS2PlayerPawn, WeaponFireView);
+	DOREPLIFETIME(AWS2PlayerPawn, CarriedWeaponIds);
 	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, DartRoundsRemaining, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, DartReloadReadyAt, COND_OwnerOnly);
 }
@@ -188,6 +199,7 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	HeroId = Hero ? Hero->Id : TEXT("leonidas");
 	SelectedHeroId = HeroId;
 
+	AppliedWeaponSynergy.Reset();
 	const float AuthoredHp = Hero ? Hero->Stat(TEXT("maxHp")) : 0.f;
 	// Positive heroic health tiers keep the original bonus. Negative values are
 	// actual health penalties, so the low-health roster still spawns alive.
@@ -243,6 +255,7 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 			WeaponFireView.bDartWindup = false;
 		}
 	}
+	RefreshWeaponLoadout();
 }
 
 bool AWS2PlayerPawn::HasFreeWeaponSlot() const
@@ -277,6 +290,53 @@ int32 AWS2PlayerPawn::GetOwnedWeaponTier(const FString& WeaponId) const
 	return INDEX_NONE;
 }
 
+void AWS2PlayerPawn::RefreshWeaponLoadout()
+{
+	if (!HasAuthority()) return;
+
+	TArray<FName> NewWeaponIds;
+	NewWeaponIds.Reserve(Weapons.Num());
+	const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
+	const bool bConfigured = Hero && Hero->Synergy.IsConfigured();
+	WeaponSynergyCount = 0;
+	for (const UWS2WeaponComponent* Slot : Weapons)
+	{
+		const WS2::FWeaponDef* Def = Slot ? Slot->GetDef() : nullptr;
+		NewWeaponIds.Add(Def ? FName(*Def->Id) : NAME_None);
+		if (bConfigured && Def && Def->Classes.Contains(Hero->Synergy.WeaponClass)) ++WeaponSynergyCount;
+	}
+	if (CarriedWeaponIds != NewWeaponIds)
+	{
+		CarriedWeaponIds = MoveTemp(NewWeaponIds);
+		ForceNetUpdate();
+	}
+
+	if (bConfigured && WeaponSynergyCount >= Hero->Synergy.RequiredCount)
+	{
+		if (AppliedWeaponSynergy.IsEmpty())
+		{
+			for (const auto& Bonus : Hero->Synergy.Stats)
+			{
+				if (ApplyStat(Bonus.Key, Bonus.Value)) AppliedWeaponSynergy.Add(Bonus.Key, Bonus.Value);
+			}
+		}
+	}
+	else
+	{
+		for (const auto& Bonus : AppliedWeaponSynergy) ApplyStat(Bonus.Key, -Bonus.Value);
+		AppliedWeaponSynergy.Reset();
+	}
+
+	WeaponSynergyHint.Reset();
+	if (bConfigured)
+	{
+		WeaponSynergyHint = AppliedWeaponSynergy.IsEmpty()
+			? FString::Printf(TEXT("Heldenbonus %d/%d · %s"), WeaponSynergyCount, Hero->Synergy.RequiredCount,
+				*Hero->Synergy.Description)
+			: FString::Printf(TEXT("Heldenbonus aktiv · %s"), *Hero->Synergy.Description);
+	}
+}
+
 FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
 {
 	FWS2ShopWeaponSlot Result;
@@ -295,7 +355,14 @@ bool AWS2PlayerPawn::RecycleSecondaryWeapon(int32 Slot)
 {
 	if (!HasAuthority() || Slot <= 0 || !Weapons.IsValidIndex(Slot) || !Weapons[Slot]
 		|| Weapons[Slot]->GetWeaponId().IsEmpty()) return false;
+	if (WeaponFireView.WeaponId == FName(*Weapons[Slot]->GetWeaponId()))
+	{
+		WeaponFireView.WeaponId = FName(*Weapon->GetWeaponId());
+		WeaponFireView.FiredAt = -1.f;
+		WeaponFireView.bDartWindup = false;
+	}
 	Weapons[Slot]->ClearWeapon();
+	RefreshWeaponLoadout();
 	return true;
 }
 
@@ -310,6 +377,7 @@ UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId,
 		if (Candidate && Candidate->GetWeaponId() == WeaponId)
 		{
 			Candidate->SetWeapon(WeaponId, Tier);
+			RefreshWeaponLoadout();
 			return Candidate;
 		}
 	}
@@ -318,6 +386,7 @@ UWS2WeaponComponent* AWS2PlayerPawn::AddOrUpgradeWeapon(const FString& WeaponId,
 		if (Candidate && Candidate->GetWeaponId().IsEmpty())
 		{
 			Candidate->SetWeapon(WeaponId, Tier);
+			RefreshWeaponLoadout();
 			UE_LOG(LogWS2Player, Display, TEXT("weapon slot filled: %s T%d"), *WeaponId, Tier + 1);
 			return Candidate;
 		}
@@ -803,7 +872,7 @@ void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
 	Out.bHasDartStarterRules = true;
 	for (const TPair<FString, FStatMember>& Stat : PlayerStatMembers())
 	{
-		Out.Stats.Add(Stat.Key, this->*Stat.Value);
+		Out.Stats.Add(Stat.Key, (this->*Stat.Value) - AppliedWeaponSynergy.FindRef(Stat.Key));
 	}
 	for (const UWS2WeaponComponent* Slot : Weapons)
 	{
@@ -822,6 +891,7 @@ void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
 
 void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, AWS2Arena& Arena)
 {
+	AppliedWeaponSynergy.Reset();
 	for (const TPair<FString, FStatMember>& Stat : PlayerStatMembers())
 	{
 		this->*Stat.Value = Saved.Stats.FindChecked(Stat.Key);
@@ -849,6 +919,7 @@ void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, 
 		}
 		Slot->RestoreCheckpointTiming(SavedSlot.Cooldown, SavedSlot.Rng, SavedSlot.DartRoundsRemaining);
 	}
+	RefreshWeaponLoadout();
 	WeaponFireView.WeaponId = FName(*Weapons[0]->GetWeaponId());
 	WeaponFireView.FiredAt = -1.f;
 	WeaponFireView.bDartWindup = false;
@@ -867,9 +938,57 @@ void AWS2PlayerPawn::BeginRegenProof()
 	RegenProofAmount = 0.f;
 }
 
+void AWS2PlayerPawn::SetLanReconnectParked(bool bPark)
+{
+	if (!HasAuthority() || bLanReconnectParked == bPark) return;
+	bLanReconnectParked = bPark;
+	if (bPark)
+	{
+		ReconnectParkedAt = HeroAbilityNow();
+		InputVector = RemoteInput = LastAbilityMove = FVector2D::ZeroVector;
+		RemoteInputTimeout = 0.f;
+		bEvadeRequested = false;
+		FinishEvade(TEXT("lan_disconnect"));
+		bReconnectRestoreTick = IsActorTickEnabled();
+		bReconnectRestoreCollision = GetActorEnableCollision();
+		bReconnectRestoreHidden = IsHidden();
+		bReconnectRestoreRigTick = HeroRig && HeroRig->IsComponentTickEnabled();
+		SetActorTickEnabled(false);
+		SetActorEnableCollision(false);
+		SetActorHiddenInGame(true);
+		if (HeroRig) HeroRig->SetComponentTickEnabled(false);
+		ReconnectRestoreWeaponTicks.Reset(Weapons.Num());
+		for (UWS2WeaponComponent* Slot : Weapons)
+		{
+			ReconnectRestoreWeaponTicks.Add(Slot && Slot->IsComponentTickEnabled());
+			if (Slot) Slot->SetComponentTickEnabled(false);
+		}
+	}
+	else
+	{
+		const float ParkDuration = FMath::Max(0.f, HeroAbilityNow() - ReconnectParkedAt);
+		if (HeroAbilityReadyAt > ReconnectParkedAt) HeroAbilityReadyAt += ParkDuration;
+		if (EvadeReadyAt > ReconnectParkedAt) EvadeReadyAt += ParkDuration;
+		SetActorEnableCollision(bReconnectRestoreCollision);
+		SetActorHiddenInGame(bReconnectRestoreHidden);
+		if (HeroRig) HeroRig->SetComponentTickEnabled(bReconnectRestoreRigTick);
+		for (int32 Slot = 0; Slot < Weapons.Num(); ++Slot)
+		{
+			if (Weapons[Slot] && ReconnectRestoreWeaponTicks.IsValidIndex(Slot))
+			{
+				Weapons[Slot]->SetComponentTickEnabled(ReconnectRestoreWeaponTicks[Slot]);
+			}
+		}
+		ReconnectRestoreWeaponTicks.Reset();
+		RefreshDartMagazineView();
+		SetActorTickEnabled(bReconnectRestoreTick);
+	}
+	ForceNetUpdate();
+}
+
 void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, const FVector2D& TowardSource)
 {
-	if (!HasAuthority() || bDown || bInvulnerable || Amount <= 0.f ||
+	if (!HasAuthority() || bLanReconnectParked || bDown || bInvulnerable || Amount <= 0.f ||
 		GetWorld()->GetTimeSeconds() < ReviveProtectionUntil ||
 		(AbilityProtectionUntil > 0.f && HeroAbilityNow() < AbilityProtectionUntil))
 	{
@@ -966,7 +1085,7 @@ void AWS2PlayerPawn::ClientShowDamageCue_Implementation(uint8 Kind, FVector2D To
 
 void AWS2PlayerPawn::Heal(float Amount)
 {
-	if (!HasAuthority() || bDown || Amount <= 0.f)
+	if (!HasAuthority() || bLanReconnectParked || bDown || Amount <= 0.f)
 	{
 		return;
 	}

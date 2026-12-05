@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Styling/SlateBrush.h"
 #include "Widgets/SCompoundWidget.h"
+#include "WS2WeaponVisualTypes.h"
 
 class AActor;
 class USceneCaptureComponent2D;
@@ -39,12 +40,18 @@ private:
 	TWeakObjectPtr<UStaticMeshComponent> Weapon;
 	TAttribute<FString> HeroId;
 	FString ActiveHero;
+	FString WeaponId;
 	FName GripBone;
 	FSlateBrush PreviewBrush;
+	EWS2WeaponStyle WeaponStyle = EWS2WeaponStyle::Brass;
 	double ModelForwardYaw = 0.0;
 	double NextCaptureTime = 0.0;
 	double SelectedAt = 0.0;
+	float PreviewTimelineLength = 0.f;
+	int32 MotionTraceSamples = 0;
 	bool bTouchLayout = false;
 	bool bStageAttempted = false;
 	bool bHasModel = false;
+	bool bShowWeaponAction = false;
+	bool bMeleeWeapon = false;
 };

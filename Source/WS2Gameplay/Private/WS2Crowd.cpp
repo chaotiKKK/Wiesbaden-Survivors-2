@@ -25,6 +25,7 @@
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2HitMarkerPlacement.h"
+#include "WS2ImpactAudio.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
@@ -84,6 +85,12 @@ namespace
 	{
 		static const bool bLegacy = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyhitfeedback"));
 		return bLegacy;
+	}
+
+	bool UseDirectionalNormalHit()
+	{
+		static const bool bLegacyShape = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyhitglyph"));
+		return !bLegacyShape && !UseLegacyHitFeedback();
 	}
 
 	bool TraceImpactProof()
@@ -196,6 +203,60 @@ namespace
 			Cached = Found;
 		}
 		return Cached.Get();
+	}
+
+	enum class EThermalSurface : uint8 { Body, Trim, Fittings, Crown, Unknown };
+
+	EThermalSurface ThermalSurfaceFromSlot(const FString& Name)
+	{
+		// The FBX LODs append suffixes to the same four authored slots.
+		if (Name.StartsWith(TEXT("enemy_body"), ESearchCase::IgnoreCase)) return EThermalSurface::Body;
+		if (Name.StartsWith(TEXT("boss_trim"), ESearchCase::IgnoreCase)) return EThermalSurface::Trim;
+		if (Name.StartsWith(TEXT("enemy_glow"), ESearchCase::IgnoreCase)) return EThermalSurface::Fittings;
+		if (Name.StartsWith(TEXT("boss_core"), ESearchCase::IgnoreCase)) return EThermalSurface::Crown;
+		return EThermalSurface::Unknown;
+	}
+
+	UMaterialInterface* ApplyThermalBossSurface(UInstancedStaticMeshComponent& Mesh)
+	{
+#if !UE_BUILD_SHIPPING
+		static const bool bUseLegacyThermalBoss = FParse::Param(FCommandLine::Get(), TEXT("ws2legacythermalboss"));
+		if (bUseLegacyThermalBoss) return nullptr;
+#endif
+		if (!Mesh.GetStaticMesh()) return nullptr;
+		const TArray<FStaticMaterial>& Slots = Mesh.GetStaticMesh()->GetStaticMaterials();
+		if (Slots.IsEmpty()) return nullptr;
+		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, LOAD_NoWarn);
+		FLinearColor DefaultColor;
+		if (!Base || !Base->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)
+			|| !Base->GetShadingModels().HasShadingModel(MSM_DefaultLit)
+			|| !Base->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Color")), DefaultColor)) return nullptr;
+
+		// Shader and mesh sections already ship with the project. Reuse one skin
+		// per surface across the existing sections without adding another pass.
+		const FColor Palette[] = {
+			FColor(89, 116, 130), FColor(41, 54, 64), FColor(176, 111, 69), FColor(237, 170, 85)
+		};
+		static_assert(UE_ARRAY_COUNT(Palette) == static_cast<int32>(EThermalSurface::Unknown));
+		UMaterialInstanceDynamic* Materials[UE_ARRAY_COUNT(Palette)] = {};
+		for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+		{
+			EThermalSurface Surface = ThermalSurfaceFromSlot(Slots[Slot].MaterialSlotName.ToString());
+			if (Surface == EThermalSurface::Unknown) Surface = ThermalSurfaceFromSlot(Slots[Slot].ImportedMaterialSlotName.ToString());
+			if (Surface == EThermalSurface::Unknown) Surface = EThermalSurface::Body;
+			const int32 Index = static_cast<int32>(Surface);
+			UMaterialInstanceDynamic*& Material = Materials[Index];
+			if (!Material)
+			{
+				Material = UMaterialInstanceDynamic::Create(Base, &Mesh);
+				if (!Material) return nullptr;
+				Material->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(Palette[Index]));
+				Material->SetScalarParameterValue(TEXT("Roughness"), 0.63f);
+			}
+			Mesh.SetMaterial(Slot, Material);
+		}
+		return Base;
 	}
 
 	UMaterialInterface* VatMaterial()
@@ -368,6 +429,9 @@ void AWS2Crowd::BeginPlay()
 	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::BossDownMetal);
 	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::CoverRicochet);
 	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::CoverSplash);
+	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::HitHeavy);
+	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::HitMelee);
+	WS2Audio::PrimeCue(GetWorld(), WS2Audio::ESfx::HitElectric);
 	bTraceHitFeedback = FParse::Param(FCommandLine::Get(), TEXT("ws2hitfeedbacktrace"));
 	FParse::Value(FCommandLine::Get(), TEXT("ws2hitfeedbackshots="), HitFeedbackShotStem);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2enemyvisualshots="), EnemyVisualShotStem);
@@ -780,6 +844,8 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 	const float MeshRadius = FMath::Max(1.f, FMath::Max(Bounds.BoxExtent.X, Bounds.BoxExtent.Y));
 	const float VisualRadius = FMath::Max(Def.Radius * 2.4f, 100.f);
 	BossScale.Add(BossDefIndex, FMath::Clamp(VisualRadius / MeshRadius, 0.02f, 30.f));
+	const bool bThermalBoss = Def.Id == TEXT("thermalquelle");
+	UMaterialInterface* AppliedMaterial = bPainted ? BossPaint : nullptr;
 
 	if (bPainted)
 	{
@@ -788,18 +854,23 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 		Mesh->SetMaterial(0, BossPaint);
 		Mesh->SetNumCustomDataFloats(1);
 	}
-	else if (UMaterialInterface* Base = CrowdColorMaterial())
+	else
 	{
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Mesh);
-		FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(1.f, 0.7f, 0.3f));
-		Tint.A = 1.f;
-		Mid->SetVectorParameterValue(TEXT("Color"), Tint);
-		const int32 NumSlots = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetStaticMaterials().Num() : 0;
-		for (int32 Slot = 0; Slot < NumSlots; ++Slot)
+		if (bThermalBoss) AppliedMaterial = ApplyThermalBossSurface(*Mesh);
+		if (!AppliedMaterial)
 		{
-			Mesh->SetMaterial(Slot, Mid);
+			AppliedMaterial = CrowdColorMaterial();
+			if (AppliedMaterial)
+			{
+				UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(AppliedMaterial, Mesh);
+				FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(1.f, 0.7f, 0.3f));
+				Tint.A = 1.f;
+				Mid->SetVectorParameterValue(TEXT("Color"), Tint);
+				const int32 NumSlots = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetStaticMaterials().Num() : 0;
+				for (int32 Slot = 0; Slot < NumSlots; ++Slot) Mesh->SetMaterial(Slot, Mid);
+				BossMaterials.Add(Mid);
+			}
 		}
-		BossMaterials.Add(Mid);
 	}
 
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -810,14 +881,16 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 	const int32 MeshIndex = BossMeshes.Add(Mesh);
 	BossToMesh.Add(BossDefIndex, MeshIndex);
 	static const bool bTraceBossVisual = FParse::Param(FCommandLine::Get(), TEXT("ws2bossvisualtrace"));
-	if (bTraceBossVisual && (Def.Id == TEXT("kurhaus") || Def.Id == TEXT("marktturm")))
+	if (bTraceBossVisual && (bThermalBoss || Def.Id == TEXT("kurhaus") || Def.Id == TEXT("marktturm")))
 	{
 		const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT")
 			: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
+		const TCHAR* Style = bPainted ? TEXT("authored") : TEXT("legacy");
+		if (bThermalBoss && AppliedMaterial && AppliedMaterial != CrowdColorMaterial()) Style = TEXT("lit_slots");
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("BOSS VISUAL INIT role=%s boss=%s style=%s mesh=%s assetMaterial=%s loaded=%d baseScale=%.5f"),
-			RoleName, *Def.Id, bPainted ? TEXT("authored") : TEXT("legacy"), *GetPathNameSafe(Archetype),
-			*GetPathNameSafe(bPainted ? BossPaint : CrowdColorMaterial()), Archetype != nullptr, BossScale.FindRef(BossDefIndex)));
+			RoleName, *Def.Id, Style, *GetPathNameSafe(Archetype),
+			*GetPathNameSafe(AppliedMaterial), Archetype != nullptr, BossScale.FindRef(BossDefIndex)));
 	}
 	UE_LOG(LogWS2Crowd, Display, TEXT("boss archetype %s: mesh=%s phases=%d"),
 		*AssetKey, *GetNameSafe(Archetype), Def.Phases.Num());
@@ -1722,10 +1795,8 @@ void AWS2Crowd::CreditPickup(AWS2PlayerPawn* Collector, int64 Amount)
 	{
 		return;
 	}
-	// Both the shared bank and individual receipt counter are int32. Pay at
-	// most their remaining representable capacity and never wrap either one.
-	const int64 BankRoom = FMath::Clamp<int64>(
-		static_cast<int64>(MAX_int32) - GameMode->GetState().Materials, 0, MAX_int32);
+	// An individual balance at its limit must not block a teammate's payout.
+	const int64 BankRoom = GameMode->GetMaterialPayoutCapacity();
 	int32 Payable = static_cast<int32>(FMath::Min(Amount, BankRoom));
 	if (Payable <= 0)
 	{
@@ -1746,8 +1817,7 @@ void AWS2Crowd::CreditPickup(AWS2PlayerPawn* Collector, int64 Amount)
 	}
 	if (Payable > 0 && IsValid(GameMode) && !GameMode->HasFinishedRun())
 	{
-		// With no surviving controller, the material still belongs to the
-		// shared bank, but should not be attributed to a different player.
+		// The team receives the rest even when no controller can record it.
 		GameMode->CollectMaterials(nullptr, Payable);
 	}
 }
@@ -1773,6 +1843,10 @@ void AWS2Crowd::ClearCompletedWave(bool bKeepBossDefeat)
 
 void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 {
+	if (!WaveApproachObservations.IsEmpty())
+	{
+		AbortWaveApproaches();
+	}
 	if (!bKeepBossDefeat)
 	{
 		BossDefeatCue = {};
@@ -1934,6 +2008,10 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	{
 		RebuildGrid();
 		UpdateEnemies(Dt);
+		if (!WaveApproachObservations.IsEmpty())
+		{
+			SampleWaveApproaches();
+		}
 	}
 	if (GameMode && GameMode->HasFinishedRun())
 	{
@@ -3362,6 +3440,7 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		{
 			Enemy.HitFeedback = Feedback;
 			Enemy.HitFeedbackTime = HitFeedbackDuration;
+			Enemy.HitFeedbackHeading = Feedback == EWS2ImpactFeedback::Normal ? WS2HitMarkerPlacement::EncodeHeading(Dir) : 0;
 		}
 		const bool bCriticalImpact = Feedback == EWS2ImpactFeedback::Critical;
 		const bool bBlocked = Feedback == EWS2ImpactFeedback::Blocked;
@@ -3393,8 +3472,20 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		if (Arena && GetWorld() && GetWorld()->GetTimeSeconds() - LastImpactSfxTime > 0.085f)
 		{
 			LastImpactSfxTime = GetWorld()->GetTimeSeconds();
-			const WS2Audio::ESfx Cue = bCriticalImpact ? WS2Audio::ESfx::HitCritical :
-				(Feedback == EWS2ImpactFeedback::Blocked ? WS2Audio::ESfx::HitBlocked : WS2Audio::ESfx::Hit);
+			WS2Audio::ESfx Cue = WS2Audio::ESfx::Hit;
+			if (bCriticalImpact)
+			{
+				Cue = WS2Audio::ESfx::HitCritical;
+			}
+			else if (bBlocked)
+			{
+				Cue = WS2Audio::ESfx::HitBlocked;
+			}
+			else if (Feedback == EWS2ImpactFeedback::Normal)
+			{
+				const EWS2ProjectileSilhouette Silhouette = Projectile ? Projectile->Silhouette : EWS2ProjectileSilhouette::Family;
+				Cue = WS2Audio::Detail::WeaponContactCue(Style, Silhouette);
+			}
 			const FVector2D HitWorld = Arena->ArenaToWorld(Enemy.Pos);
 			MulticastPlaySfx(static_cast<uint8>(Cue), FVector(HitWorld.X, HitWorld.Y, 0.f));
 		}
@@ -3435,6 +3526,10 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 	if (!Enemy.bAlive)
 	{
 		return;
+	}
+	if (!WaveApproachObservations.IsEmpty())
+	{
+		FinishWaveApproachOnDeath(Index, Enemy.Life);
 	}
 	CancelBossWarning(Enemy, TEXT("death"));
 	CancelEnemyMelee(Enemy, TEXT("death"));
@@ -3661,7 +3756,7 @@ uint8 AWS2Crowd::GetRangedPose(const FEnemy& Enemy, double Now) const
 }
 
 void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
-	bool bBoss, float Flash, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
+	bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
 	const FWS2NetEnemy* ClientRow)
 {
 	const TArray<UInstancedStaticMeshComponent*>& Meshes = bBoss ? BossMeshes : EnemyMeshes;
@@ -3760,7 +3855,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		// Guard bars must clear nearby bodies as well as the target in a dense wave.
 		const double CueHeight = Feedback.Kind == EWS2ImpactFeedback::Blocked
 			? FMath::Max(BodyCueHeight, 170.0) : BodyCueHeight;
-		DrawHitFeedback(Feedback.Kind, Feedback.Strength, FVector(World.X, World.Y, CueHeight), Radius, Camera);
+		DrawHitFeedback(Feedback.Kind, Feedback.Strength, FVector(World.X, World.Y, CueHeight), Radius, Camera, HitFeedbackHeading);
 	}
 }
 
@@ -3873,7 +3968,7 @@ namespace
 }
 
 void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, const FVector& Reference,
-	float Radius, const FVector& Camera)
+	float Radius, const FVector& Camera, uint8 Heading)
 {
 	const int32 Index = static_cast<int32>(Feedback) - 1;
 	if (!HitFeedbackMeshes.IsValidIndex(Index) || HitFeedbackVisible[Index] >= MaxVisiblePerHitKind)
@@ -3883,6 +3978,7 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 
 	UInstancedStaticMeshComponent* Mesh = HitFeedbackMeshes[Index];
 	const bool bLegacy = UseLegacyHitFeedback();
+	const bool bDirectionalNormal = Feedback == EWS2ImpactFeedback::Normal && UseDirectionalNormalHit();
 	APlayerController* Controller = bLegacy ? nullptr : GetWorld()->GetFirstPlayerController();
 	int32 Width = 0;
 	int32 Height = 0;
@@ -3896,7 +3992,8 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 		? FMath::Clamp(HitFeedbackReferenceHeight / static_cast<float>(Height), 1.f, 1.45f) : 1.f;
 	const float Size = FMath::Clamp(Radius, 15.f, 36.f) * SizeScale;
 	const float Thickness = Feedback == EWS2ImpactFeedback::Blocked
-		? 4.f + 3.5f * Strength : (2.5f + 3.f * Strength) * SizeScale;
+		? 4.f + 3.5f * Strength : ((bDirectionalNormal ? 4.1f : 2.5f) + 3.f * Strength) * SizeScale;
+	const double OutlineRim = bDirectionalNormal ? 4.8 : 3.2;
 	const double RaisedFaceZ = FMath::Max(HitFeedbackFaceHeight, Reference.Z + 5.0);
 	const bool bCanRaise = !Camera.ContainsNaN() && Camera.Z - RaisedFaceZ >= 24.0;
 	const double FaceZ = bCanRaise ? RaisedFaceZ : Reference.Z;
@@ -3919,7 +4016,21 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 	}
 	else if (Feedback == EWS2ImpactFeedback::Normal)
 	{
-		Bars.Add({FVector2D::ZeroVector, -35.f, Size * (0.45f + 0.65f * Strength)});
+		if (bDirectionalNormal && Heading != 0)
+		{
+			const WS2HitMarkerPlacement::FNormalMarker Mark = WS2HitMarkerPlacement::NormalMarker(Heading, Size, Strength);
+			for (const FVector2D& Tail : {Mark.Left, Mark.Right})
+			{
+				const FVector2D Segment = Mark.Tip - Tail;
+				Bars.Add({(Mark.Tip + Tail) * 0.5,
+					static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Segment.Y, Segment.X))),
+					static_cast<float>(Segment.Size())});
+			}
+		}
+		else
+		{
+			Bars.Add({FVector2D::ZeroVector, -35.f, Size * (0.45f + 0.65f * Strength)});
+		}
 	}
 	else
 	{
@@ -3980,7 +4091,7 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 			}
 
 			FBox2D World(ForceInit);
-			const double Rim = HitFeedbackOutlineMesh ? 3.2 : 0.0;
+			const double Rim = HitFeedbackOutlineMesh ? OutlineRim : 0.0;
 			for (const FHitBar& Bar : Bars)
 			{
 				const double Angle = FMath::DegreesToRadians(static_cast<double>(Bar.Yaw));
@@ -4084,7 +4195,7 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 		};
 		if (HitFeedbackOutlineMesh)
 		{
-			Submit(*HitFeedbackOutlineMesh, FaceZ - 3.5, 3.2);
+			Submit(*HitFeedbackOutlineMesh, FaceZ - 3.5, OutlineRim);
 		}
 		Submit(*Mesh, FaceZ, 0.0);
 	};
@@ -4105,22 +4216,24 @@ void AWS2Crowd::DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, con
 		const FVector Marker = bLegacy ? Reference
 			: WS2HitMarkerPlacement::Place(Visual, ProjectionCamera, FaceZ, HitFeedbackDepth).Center
 				+ FVector(0.0, 0.0, HitFeedbackDepth * 0.5);
-		TraceHitFeedback(Index, Reference, Marker, Mesh->GetInstanceCount(), bLegacy);
+		TraceHitFeedback(Index, Reference, Marker, Mesh->GetInstanceCount(), bLegacy, Heading);
 	}
 }
 
-void AWS2Crowd::TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount, bool bLegacy)
+void AWS2Crowd::TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount,
+	bool bLegacy, uint8 Heading)
 {
 	const TCHAR* Names[HitFeedbackKindCount] = { TEXT("blocked"), TEXT("normal"), TEXT("critical") };
-	const TCHAR* Shapes[HitFeedbackKindCount] = { TEXT("guard-bars"), TEXT("impact-slash"), TEXT("critical-cross") };
+	const TCHAR* NormalShape = Heading != 0 && UseDirectionalNormalHit() ? TEXT("impact-chevron") : TEXT("impact-slash");
+	const TCHAR* Shapes[HitFeedbackKindCount] = { TEXT("guard-bars"), NormalShape, TEXT("critical-cross") };
 	const TCHAR* TraceRole = HasAuthority() ? TEXT("authority") : TEXT("client");
 
 	const bool bFirstDraw = bTraceHitFeedback && !bHitFeedbackLogged[Index];
 	if (bFirstDraw)
 	{
 		bHitFeedbackLogged[Index] = true;
-		const FString Line = FString::Printf(TEXT("HIT FEEDBACK DRAW role=%s kind=%s shape=%s instances=%d alive=%d"),
-			TraceRole, Names[Index], Shapes[Index], InstanceCount, GetAliveCount());
+		const FString Line = FString::Printf(TEXT("HIT FEEDBACK DRAW role=%s kind=%s shape=%s instances=%d alive=%d heading=%d"),
+			TraceRole, Names[Index], Shapes[Index], InstanceCount, GetAliveCount(), static_cast<int32>(Heading));
 		UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Line);
 		WS2PackageTrace::Write(Line);
 	}
@@ -4207,7 +4320,7 @@ void AWS2Crowd::UpdateRender()
 				? FRotator::DecompressAxisFromByte(FRotator::CompressAxisToByte(Yaw)) : ElapsedTime * 12.f;
 		}
 		RenderEnemy(World, Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
-			EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime), Yaw,
+			EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime), Enemy.HitFeedbackHeading, Yaw,
 			QuantizeHealPose(Now, Enemy.HealPoseUntil), GetRangedPose(Enemy, Now),
 			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin);
 	}
@@ -4284,6 +4397,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.Life = Enemy.Life;
 		Row.Radius = Enemy.Radius;
 		Row.Flash = EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime);
+		Row.HitFeedbackHeading = Enemy.HitFeedbackTime > 0.f ? Enemy.HitFeedbackHeading : 0;
 		Row.DefIndex = Enemy.DefIndex;
 		Row.BossIndex = Enemy.BossIndex;
 		Row.bBoss = Enemy.bBoss;

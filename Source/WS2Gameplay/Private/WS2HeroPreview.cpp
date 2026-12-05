@@ -11,8 +11,11 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Rendering/DrawElements.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
@@ -27,6 +30,22 @@ namespace
 	const FVector StageLocation(25000.0, 0.0, 0.0);
 	const FName GripSocket(TEXT("grip_r"));
 	const FName MeshyHand(TEXT("RightHand"));
+	constexpr float IdleClipEnd = 23.f / 24.f;
+	constexpr float IdlePlayRate = 0.72f;
+	constexpr float WeaponActionStart = 50.f / 24.f;
+	constexpr float WeaponActionEnd = 73.f / 24.f;
+	constexpr float WeaponContactAt = (WeaponActionEnd - WeaponActionStart) * 0.42f;
+
+	bool UsePreviewWeaponLighting()
+	{
+#if PLATFORM_ANDROID
+		const TConsoleVariableData<int32>* LocalLights =
+			IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.Mobile.Forward.EnableLocalLights"));
+		return LocalLights && LocalLights->GetValueOnGameThread() != 0;
+#else
+		return true;
+#endif
+	}
 
 	double GetModelForwardYaw(const USkeletalMesh& Mesh)
 	{
@@ -85,6 +104,7 @@ namespace
 		UPointLightComponent* Light = AddHeroPreviewComponent<UPointLightComponent>(Actor, Parent, Name);
 		Light->SetRelativeLocation(Position);
 		Light->SetCastShadows(false);
+		Light->SetLightingChannels(true, true, false);
 		Light->SetUseInverseSquaredFalloff(false);
 		Light->SetLightFalloffExponent(3.0f);
 		Light->SetAttenuationRadius(450.f);
@@ -162,8 +182,12 @@ bool SWS2HeroPreview::CreateStage()
 
 	UStaticMeshComponent* Held = AddHeroPreviewComponent<UStaticMeshComponent>(*LocalStage, *Root, TEXT("PreviewWeapon"));
 	ConfigureHeroPreviewMesh(*Held);
+	// The arena sun uses channel zero, even when the preview capture hides its geometry.
+	const bool bPreviewWeaponLighting = UsePreviewWeaponLighting();
+	Held->SetLightingChannels(!bPreviewWeaponLighting, bPreviewWeaponLighting, false);
 	Held->RegisterComponent();
 	Weapon = Held;
+	WS2PackageTrace::Write(FString::Printf(TEXT("HERO PREVIEW LIGHTING weaponChannel=%d"), bPreviewWeaponLighting ? 1 : 0));
 
 	USceneCaptureComponent2D* Camera = AddHeroPreviewComponent<USceneCaptureComponent2D>(*LocalStage, *Root, TEXT("PreviewCapture"));
 	Camera->SetRelativeLocation(FVector(230.0, 110.0, 83.0));
@@ -186,7 +210,9 @@ bool SWS2HeroPreview::CreateStage()
 	PostProcess.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
 	PostProcess.AutoExposureApplyPhysicalCameraExposure = false;
 	PostProcess.bOverride_AutoExposureBias = true;
-	PostProcess.AutoExposureBias = -0.10f;
+	PostProcess.AutoExposureBias = -0.60f;
+	PostProcess.bOverride_BloomIntensity = true;
+	PostProcess.BloomIntensity = 0.f;
 	PostProcess.bOverride_VignetteIntensity = true;
 	PostProcess.VignetteIntensity = 0.32f;
 	Camera->ShowOnlyActors.Add(LocalStage);
@@ -212,9 +238,9 @@ bool SWS2HeroPreview::CreateStage()
 			FTransform(FRotator::ZeroRotator, FVector(0.0, 0.0, -5.0), FVector(0.76, 0.76, 0.075)),
 			FLinearColor(0.038f, 0.11f, 0.14f));
 	}
-	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewKey"), FVector(145.0, 45.0, 160.0), FLinearColor(1.0f, 0.92f, 0.84f), 17.f);
-	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewFill"), FVector(110.0, -100.0, 115.0), FLinearColor(0.78f, 0.90f, 1.0f), 10.f);
-	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewRim"), FVector(-90.0, 75.0, 145.0), FLinearColor(0.44f, 0.89f, 1.0f), 11.f);
+	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewKey"), FVector(145.0, 45.0, 160.0), FLinearColor(1.0f, 0.92f, 0.84f), 8.f);
+	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewFill"), FVector(110.0, -100.0, 115.0), FLinearColor(0.78f, 0.90f, 1.0f), 4.5f);
+	AddHeroPreviewLight(*LocalStage, *Root, TEXT("PreviewRim"), FVector(-90.0, 75.0, 145.0), FLinearColor(0.44f, 0.89f, 1.0f), 5.f);
 	return true;
 }
 
@@ -267,21 +293,27 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	Model->SetRelativeScale3D(FVector(Scale));
 	Model->SetRelativeLocation(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale);
 	Model->SetVisibility(true);
+	PreviewTimelineLength = 0.f;
+	bShowWeaponAction = false;
+	MotionTraceSamples = 0;
 	if (UAnimSequence* Timeline = LoadObject<UAnimSequence>(nullptr,
 		*FString::Printf(TEXT("%s/%s_Anim.%s_Anim"), *Folder, *Package, *Package), nullptr, LOAD_NoWarn))
 	{
+		PreviewTimelineLength = Timeline->GetPlayLength();
 		Model->PlayAnimation(Timeline, false);
 		Model->SetPlayRate(0.f);
 	}
 	GripBone = Model->DoesSocketExist(GripSocket) ? GripSocket : MeshyHand;
 
-	const FString StartWeapon = Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon;
-	const WS2::FWeaponDef* Def = Database.FindWeapon(StartWeapon);
-	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(StartWeapon, Def ? Def->Kind : FString(),
+	WeaponId = Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon;
+	const WS2::FWeaponDef* Def = Database.FindWeapon(WeaponId);
+	WeaponStyle = WS2WeaponVisual::StyleFor(WeaponId, Def ? Def->Kind : FString(),
 		Def && !Def->Tiers.IsEmpty() ? Def->Tiers[0].Element : FString());
-	const FString WeaponPath = WS2WeaponVisual::StarterMeshPath(WS2WeaponVisual::ModelId(StartWeapon, Style));
+	bMeleeWeapon = Def && Def->Kind == TEXT("melee");
+	const FString WeaponPath = WS2WeaponVisual::StarterMeshPath(WS2WeaponVisual::ModelId(WeaponId, WeaponStyle));
 	Held->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *WeaponPath, nullptr, LOAD_NoWarn));
 	Held->SetVisibility(Held->GetStaticMesh() && Model->DoesSocketExist(GripBone));
+	bShowWeaponAction = Held->IsVisible() && PreviewTimelineLength >= WeaponActionEnd;
 	WS2PackageTrace::Write(FString::Printf(TEXT("HERO PREVIEW hero=%s mesh=%s weapon=%s grip=%s visible=%d material=%s forwardYaw=%.1f"),
 		*Id, *GetPathNameSafe(Mesh), *GetPathNameSafe(Held->GetStaticMesh()), *GripBone.ToString(), Held->IsVisible() ? 1 : 0,
 		*GetPathNameSafe(Model->GetMaterial(0)), ModelForwardYaw));
@@ -299,12 +331,50 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 	}
 	const double CameraYaw = Camera->GetRelativeLocation().Rotation().Yaw;
 	const double FacingYaw = CameraYaw - 18.0 + 8.0 * FMath::Sin(Seconds * 0.68f);
-	Model->SetRelativeRotation(FRotator(0.0, FacingYaw - ModelForwardYaw, 0.0));
-	Model->SetPosition(FMath::Fmod(Seconds * 0.72f, 23.f / 24.f), false);
+	bool bWeaponAction = false;
+	WS2WeaponVisual::FAttackPose WeaponPose;
+	if (PreviewTimelineLength > UE_SMALL_NUMBER)
+	{
+		const float IdleLength = FMath::Min(IdleClipEnd, PreviewTimelineLength);
+		const float IdleSeconds = 2.f * IdleLength / IdlePlayRate;
+		const float LoopSeconds = bShowWeaponAction
+			? FMath::Fmod(Seconds, IdleSeconds + WeaponActionEnd - WeaponActionStart) : Seconds;
+		bWeaponAction = bShowWeaponAction && LoopSeconds >= IdleSeconds;
+		const float PoseTime = bWeaponAction
+			? FMath::Min(WeaponActionStart + LoopSeconds - IdleSeconds, WeaponActionEnd)
+			: FMath::Fmod(LoopSeconds * IdlePlayRate, IdleLength);
+		if (bWeaponAction)
+		{
+			// Play the gameplay response when the raised arm reaches the contact pose.
+			const float Age = LoopSeconds - IdleSeconds - WeaponContactAt;
+			const float Windup = WeaponId == TEXT("dart") ? WS2WeaponVisual::DartWindupSeconds : 0.f;
+			if (Age >= -Windup)
+			{
+				WeaponPose = WS2WeaponVisual::AttackPose(WeaponId, WeaponStyle, bMeleeWeapon, Age);
+			}
+		}
+		Model->SetPosition(PoseTime, false);
+	}
+	Model->SetRelativeRotation(FRotator(WeaponPose.BodyPitch, FacingYaw - ModelForwardYaw, WeaponPose.BodyRoll));
 	Model->RefreshBoneTransforms();
 	if (Held->IsVisible())
 	{
-		Held->SetWorldLocationAndRotation(Model->GetSocketLocation(GripBone), FRotator(0.0, FacingYaw - 30.0, 0.0));
+		const FVector GripPosition = Model->GetSocketLocation(GripBone);
+		const double AimYaw = FacingYaw - 30.0;
+		Held->SetWorldLocationAndRotation(GripPosition, WS2WeaponVisual::HeldRotation(AimYaw, WeaponPose));
+		static const bool bTraceMotion = FParse::Param(FCommandLine::Get(), TEXT("ws2heromotiontrace"));
+		if (bTraceMotion && MotionTraceSamples < 96)
+		{
+			const FVector LocalGrip = Model->GetSocketTransform(GripBone, RTS_Component).GetLocation() * Model->GetComponentScale().Z;
+			const FRotator Mounted = Held->GetComponentRotation();
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("HERO PREVIEW MOTION hero=%s sample=%d t=%.3f phase=%s clip=%.3f yaw=%.2f gripLocal=(%.3f,%.3f,%.3f) "
+					"anchorError=%.4f weaponPitch=%.2f weaponYaw=%.2f weaponRoll=%.2f"),
+				*ActiveHero, ++MotionTraceSamples, Seconds, bWeaponAction ? TEXT("weapon") : TEXT("idle"),
+				Model->GetPosition(), FacingYaw, LocalGrip.X, LocalGrip.Y, LocalGrip.Z,
+				FVector::Distance(GripPosition, Held->GetComponentLocation()), Mounted.Pitch,
+				FMath::FindDeltaAngleDegrees(AimYaw, Mounted.Yaw), Mounted.Roll));
+		}
 	}
 	Camera->CaptureSceneDeferred();
 }

@@ -39,6 +39,9 @@ PALETTE = {
     "aqua": "4EB5BA",
     "foam": "A3E8D1",
     "brass": "C9AE6D",
+    "deep_teal": "27494B",
+    "field_ceramic": "425551",
+    "optic_glass": "43A6BE",
 }
 
 
@@ -95,14 +98,14 @@ class PaintMesh:
             rings = [list(reversed(ring)) for ring in rings]
         self.loft(rings, color, side or color, color)
 
-    def tube(self, sections, color, end=None, sides=8, y=0, z=0):
+    def tube(self, sections, color, end=None, sides=8, y=0, z=0, side=None):
         """Faceted ornamental barrel or cartridge pointing along +X."""
         rings = [
             [(x, y + ry * cos(tau * index / sides), z + rz * sin(tau * index / sides))
              for index in range(sides)]
             for x, ry, rz in sections
         ]
-        self.loft(rings, color, color, end or color)
+        self.loft(rings, color, side or color, end or color)
 
     def handle(self, edge="rubber", width=0.046):
         foot = [(-0.078, -width), (-0.007, -width), (0.018, width), (-0.066, width)]
@@ -178,20 +181,43 @@ def chaingun():
 def sniper():
     m = PaintMesh()
     m.handle("rubber", 0.042)
-    m.profile(((-0.282, -0.068), (-0.146, -0.063), (-0.020, -0.021), (-0.047, 0.027),
-               (-0.167, 0.047), (-0.281, 0.050)), 0.016, 0.096, "olive", "moss")
-    m.plate(-0.286, -0.245, -0.065, 0.053, 0.006, 0.099, "rubber")
-    m.profile(((-0.075, -0.058), (0.239, -0.054), (0.281, -0.024), (0.274, 0.026),
-               (0.190, 0.050), (-0.070, 0.056)), 0.016, 0.118, "olive", "moss")
-    m.tube([(0.216, 0.041, 0.038), (0.314, 0.025, 0.023),
-            (0.529, 0.019, 0.018), (0.566, 0.023, 0.022)], "graphite", "edge", z=0.078)
-    m.tube([(0.553, 0.031, 0.029), (0.611, 0.034, 0.031),
-            (0.629, 0.024, 0.024)], "iron", "graphite", z=0.078)
-    m.plate(-0.007, 0.053, -0.029, 0.029, 0.111, 0.153, "graphite")
-    m.plate(0.110, 0.148, -0.028, 0.028, 0.111, 0.156, "graphite")
-    m.tube([(-0.082, 0.030, 0.029), (-0.040, 0.025, 0.024), (0.106, 0.026, 0.024),
-            (0.165, 0.042, 0.038), (0.195, 0.037, 0.035)], "iron", "mint", z=0.164)
-    m.plate(0.024, 0.106, -0.013, 0.012, 0.187, 0.194, "mint")
+
+    # Separate the shoulder rest, cheek piece and optic in the top-down silhouette.
+    m.profile(((-0.281, -0.051), (-0.217, -0.063), (-0.151, -0.048), (-0.045, -0.021),
+               (-0.045, 0.021), (-0.151, 0.048), (-0.217, 0.063), (-0.281, 0.051)),
+              0.012, 0.077, "field_ceramic", "deep_teal")
+    m.profile(((-0.286, -0.055), (-0.262, -0.064), (-0.247, -0.050),
+               (-0.247, 0.050), (-0.262, 0.064), (-0.286, 0.055)),
+              0.006, 0.091, "rubber", "graphite")
+    m.plate(-0.235, -0.110, -0.043, 0.043, 0.073, 0.106, "graphite", "iron")
+
+    housing = ("graphite", "deep_teal", "field_ceramic", "graphite")
+    m.tube([(-0.084, 0.043, 0.040), (-0.039, 0.059, 0.051), (0.115, 0.059, 0.051),
+            (0.248, 0.046, 0.039), (0.306, 0.026, 0.026)],
+           "graphite", sides=8, z=0.073, side=lambda level, index: housing[level])
+    for sign in (-1, 1):
+        flank = ((0.006, 0.043), (0.071, 0.060), (0.202, 0.050),
+                 (0.240, 0.034), (0.111, 0.040), (0.049, 0.034))
+        m.profile(tuple((x, sign * y) for x, y in flank), 0.087, 0.106, "teal", "deep_teal")
+
+    jacket = ("deep_teal", "graphite", "iron", "graphite", "deep_teal")
+    m.tube([(0.244, 0.036, 0.033), (0.293, 0.035, 0.031), (0.333, 0.023, 0.023),
+            (0.392, 0.022, 0.022), (0.524, 0.020, 0.020), (0.564, 0.024, 0.023)],
+           "graphite", sides=8, z=0.078, side=lambda level, index: jacket[level])
+    crown = ("graphite", "iron", "deep_teal", "edge", "graphite", "rubber")
+    m.tube([(0.527, 0.024, 0.024), (0.555, 0.033, 0.030), (0.603, 0.031, 0.031),
+            (0.622, 0.026, 0.026), (0.629, 0.025, 0.025), (0.629, 0.016, 0.016),
+            (0.613, 0.013, 0.013)],
+           "graphite", sides=10, z=0.078, side=lambda level, index: crown[level])
+
+    for x in (-0.018, 0.112):
+        m.profile(((x, -0.027), (x + 0.036, -0.027), (x + 0.036, 0.027), (x, 0.027)),
+                  0.117, 0.161, "graphite", "iron")
+    optic = ("deep_teal", "iron", "graphite", "deep_teal", "teal", "graphite")
+    m.tube([(-0.091, 0.026, 0.025), (-0.074, 0.032, 0.030), (-0.032, 0.023, 0.023),
+            (0.095, 0.024, 0.023), (0.151, 0.042, 0.040), (0.190, 0.040, 0.039),
+            (0.187, 0.028, 0.028)],
+           "graphite", "optic_glass", sides=8, z=0.171, side=lambda level, index: optic[level])
     return m
 
 
@@ -218,20 +244,32 @@ def railgun():
 def loeschwasser():
     m = PaintMesh()
     m.handle("rubber", 0.043)
-    m.plate(-0.17, 0.135, -0.096, 0.096, -0.019, 0.138, "rescue", "rescue_edge")
-    m.plate(-0.133, 0.111, -0.050, 0.050, 0.138, 0.169, "iron", "edge")
-    m.plate(-0.110, 0.079, -0.035, 0.035, 0.169, 0.182, "bone")
-    for side in (-1, 1):
-        m.tube([(-0.112, 0.034, 0.040), (-0.063, 0.045, 0.050),
-                (0.129, 0.042, 0.048), (0.165, 0.031, 0.036)],
-               "aqua", "foam", sides=8, y=side * 0.107, z=0.073)
-        m.profile(((-0.012, side * 0.075), (0.014, side * 0.075), (0.018, side * 0.141),
-                   (-0.011, side * 0.142)), 0.089, 0.129, "brass")
-    m.tube([(0.116, 0.069, 0.052), (0.177, 0.060, 0.049),
-            (0.237, 0.048, 0.041)], "rescue", "brass", z=0.076)
-    m.tube([(0.208, 0.050, 0.045), (0.281, 0.078, 0.056),
-            (0.312, 0.073, 0.058)], "brass", "foam", sides=10, z=0.076)
-    m.plate(-0.158, -0.138, -0.062, 0.062, 0.110, 0.145, "bone")
+
+    # Short hose coupling and cast valve body. The hand stays at the old zero pivot.
+    rear = ("graphite", "brass", "rubber")
+    m.tube([(-0.170, 0.035, 0.035), (-0.155, 0.046, 0.046),
+            (-0.138, 0.046, 0.046), (-0.119, 0.037, 0.037)],
+           "graphite", sides=10, z=0.072, side=lambda level, index: rear[level])
+    body = ("iron", "rescue_edge", "rescue", "rescue", "iron", "graphite")
+    m.tube([(-0.129, 0.040, 0.038), (-0.102, 0.053, 0.049),
+            (-0.069, 0.061, 0.059), (0.046, 0.061, 0.059),
+            (0.099, 0.052, 0.047), (0.129, 0.047, 0.041), (0.158, 0.034, 0.033)],
+           "graphite", sides=10, z=0.072, side=lambda level, index: body[level])
+
+    # The mouth folds back to a recessed bore. The exit center stays at (31.2, 0, 7.6) cm.
+    nozzle = ("brass", "iron", "aqua", "iron", "graphite", "edge", "iron", "graphite", "graphite")
+    m.tube([(0.140, 0.038, 0.039), (0.165, 0.038, 0.039), (0.180, 0.034, 0.034),
+            (0.213, 0.034, 0.034), (0.248, 0.042, 0.042), (0.289, 0.055, 0.053),
+            (0.312, 0.051, 0.049), (0.312, 0.035, 0.034), (0.298, 0.030, 0.030),
+            (0.266, 0.025, 0.025)],
+           "graphite", sides=12, z=0.076, side=lambda level, index: nozzle[level])
+
+    m.plate(-0.094, -0.035, -0.032, 0.032, 0.116, 0.152, "graphite", "iron")
+    m.plate(-0.077, 0.072, -0.019, 0.019, 0.141, 0.177, "rescue_edge", "brass", cut=0.010)
+    for sign in (-1, 1):
+        m.profile(((-0.073, sign * 0.043), (0.044, sign * 0.043),
+                   (0.020, sign * 0.056), (-0.062, sign * 0.056)),
+                  0.094, 0.103, "aqua")
     return m
 
 
@@ -353,7 +391,10 @@ def digest(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--only", choices=WEAPONS, help="Bake a single candidate into the verification folder")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if args.only and not args.output_dir:
+        parser.error("--only requires a separate --output-dir for the candidate")
     project = Path(__file__).resolve().parents[2]
     if args.output_dir:
         output = args.output_dir.resolve()
@@ -401,7 +442,8 @@ def main():
 
     actors = []
     results = {}
-    for weapon_id, build in WEAPONS.items():
+    selected = {args.only: WEAPONS[args.only]} if args.only else WEAPONS
+    for weapon_id, build in selected.items():
         shape = build()
         name = f"SM_WS2Starter_{weapon_id}"
         actor = make_actor(name, shape, material)
@@ -444,7 +486,7 @@ def main():
             json.dumps({"weapons": results, "source_sha256": digest(path)}, indent=2) + "\n",
             encoding="utf-8",
         )
-    print("WS2_STARTER_HARDWARE_PASS seven matching meshes and transparent icons", flush=True)
+    print(f"WS2_STARTER_HARDWARE_PASS {len(results)} matching meshes and transparent icons", flush=True)
 
 
 if __name__ == "__main__":

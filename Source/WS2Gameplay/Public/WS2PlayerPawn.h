@@ -84,6 +84,8 @@ public:
 	bool HasFreeWeaponSlot() const;
 	EWS2WeaponPurchaseBlock GetWeaponPurchaseBlock(const FString& WeaponId, int32 Tier) const;
 	int32 GetOwnedWeaponTier(const FString& WeaponId) const;
+	int32 GetWeaponSynergyCount() const { return WeaponSynergyCount; }
+	const FString& GetWeaponSynergyHint() const { return WeaponSynergyHint; }
 	FWS2ShopWeaponSlot DescribeShopWeaponSlot(int32 Slot) const;
 	bool RecycleSecondaryWeapon(int32 Slot);
 	/** New weapons need an empty slot. An owned weapon requires a strictly higher tier. */
@@ -112,6 +114,7 @@ public:
 	FVector2D GetPos2D() const;
 	/** Player position in arena space (top-left origin), used by the simulation. */
 	FVector2D GetArenaPos() const;
+	void SetLanReconnectParked(bool bPark);
 	FVector2D GetAimDir() const { return AimDir; }
 	float GetRadius() const { return Radius; }
 	float GetAttackSpeedPct() const;
@@ -187,12 +190,23 @@ public:
 
 	bool bInvulnerable = false;
 	float RemoteInputTimeout = 0.f;
+	bool bLanReconnectParked = false;
+	bool bReconnectRestoreTick = false;
+	bool bReconnectRestoreCollision = false;
+	bool bReconnectRestoreHidden = false;
+	bool bReconnectRestoreRigTick = false;
+	TArray<bool> ReconnectRestoreWeaponTicks;
+	float ReconnectParkedAt = 0.f;
 	FVector NetVerifyStartLocation = FVector::ZeroVector;
 	bool bNetVerifyMoveLogged = false;
 	bool bNetVerifyInputLogged = false;
 
 private:
 	friend class FWS2HeroRunAttackContinuityTest;
+	void RefreshWeaponLoadout();
+	int32 WeaponSynergyCount = 0;
+	TMap<FString, float> AppliedWeaponSynergy;
+	FString WeaponSynergyHint;
 	void ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before);
 
 	UFUNCTION(Client, Unreliable)
@@ -214,6 +228,7 @@ private:
 		bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds);
 	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
 	void UpdateWeaponPresentation();
+	void UpdateCarriedWeaponPresentation(FName HeldKey);
 	FVector2D ResolveWeaponFacing(const FString& Id, float Phase);
 	void ApplyMovementStep(float DeltaSeconds, const FVector2D& Direction);
 	void ConsumeEvadeInput(const FVector2D& Direction);
@@ -259,6 +274,12 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HeldWeapon;
 
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> CarriedWeapons;
+
+	UPROPERTY(Replicated)
+	TArray<FName> CarriedWeaponIds;
+
 	UPROPERTY(Replicated)
 	FWS2WeaponFireView WeaponFireView;
 
@@ -269,6 +290,8 @@ private:
 	float DartReloadReadyAt = 0.f;
 
 	FName LoadedWeaponLook = NAME_None;
+	TArray<FName> LoadedCarriedWeaponIds;
+	FName WeaponCarryBone;
 	TSet<FName> TracedWeaponEmitters;
 
 	UPROPERTY()

@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WeaponVisualProfile.h"
@@ -72,6 +73,38 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the real skeleton keeps moving during a held attack"), LargestChange > 0.05);
 	TestTrue(TEXT("the attack changes the running pose independently of the control pawn"), LargestAttackDifference > 0.05);
+
+	Pawn->ApplyHeroStats(TEXT("sylvia"));
+	const FName ReserveName(TEXT("CarriedWeapon1"));
+	TestNotNull(TEXT("buy a secondary weapon"), Pawn->AddOrUpgradeWeapon(TEXT("shotgun"), 0));
+	Pawn->UpdateWeaponPresentation();
+	UStaticMeshComponent* Reserve = FindObjectFast<UStaticMeshComponent>(Pawn, ReserveName);
+	if (TestNotNull(TEXT("secondary has a physical carry mount"), Reserve))
+	{
+		TestTrue(TEXT("secondary is visible while the primary is in hand"),
+			!Reserve->bHiddenInGame && Reserve->GetStaticMesh() != nullptr);
+		const UStaticMesh* SecondaryMesh = Reserve->GetStaticMesh();
+		const FVector BeforeMove = Reserve->GetComponentLocation();
+		const FVector Translation(25.f, 18.f, 0.f);
+		Pawn->SetActorLocation(Pawn->GetActorLocation() + Translation);
+		Pawn->UpdateWeaponPresentation();
+		TestTrue(TEXT("the carry mount follows the moving pawn"),
+			Reserve->GetComponentLocation().Equals(BeforeMove + Translation, 0.05));
+		Pawn->PlayWeaponAttack(TEXT("shotgun"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Scatter);
+		Pawn->UpdateWeaponPresentation();
+		const UStaticMesh* FiredMesh = Pawn->HeldWeapon->GetStaticMesh();
+		TestTrue(TEXT("firing moves the mesh from the mount into the hand without a duplicate"),
+			Reserve->bHiddenInGame && FiredMesh == SecondaryMesh);
+		const auto* PrimaryMount = FindObjectFast<UStaticMeshComponent>(Pawn, FName(TEXT("CarriedWeapon0")));
+		TestTrue(TEXT("the primary is carried while the secondary is in hand"),
+			PrimaryMount && !PrimaryMount->bHiddenInGame && PrimaryMount->GetStaticMesh());
+		TestTrue(TEXT("recycle the last presented secondary"), Pawn->RecycleSecondaryWeapon(1));
+		Pawn->UpdateWeaponPresentation();
+		const UStaticMesh* ReequippedMesh = Pawn->HeldWeapon->GetStaticMesh();
+		TestTrue(TEXT("recycled weapon leaves the mount and the hand"),
+			Reserve->bHiddenInGame && Pawn->GetPresentedWeaponId() == TEXT("dart") &&
+			ReequippedMesh && ReequippedMesh != SecondaryMesh);
+	}
 	World->DestroyWorld(false);
 	return true;
 }

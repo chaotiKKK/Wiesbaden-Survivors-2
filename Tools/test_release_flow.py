@@ -516,5 +516,73 @@ class ReleaseBuildCommandTests(unittest.TestCase):
         self.assertIn("--version", completed.stderr)
 
 
+def _wave_trace(*events: str) -> str:
+    return "\n".join(f"[qa] {event}" for event in events)
+
+
+_WAVE_JOIN = "PLAYER JOIN slot=0 name=PC hero=sylvia pawn=Pawn players=1"
+_WAVE_RUN = "RUN START players=1 full=1 arena=warmerdamm hero=Sylvia"
+_WAVE_START = "WAVE CADENCE START mode=standard wave=1 duration=21.000 queued=2 rosterHash=6105fc0d"
+_WAVE_WARNINGS = [
+    "WAVE SPAWN WARNING wave=1 beat=0 serial=1 side=3 starts=0.401 arrival=1.040 x=-461.7 y=82.7",
+    "WAVE SPAWN WARNING wave=1 beat=0 serial=2 side=1 starts=0.401 arrival=1.040 x=573.8 y=146.7",
+]
+_WAVE_RELEASES = [
+    "WAVE SPAWN RELEASE wave=1 beat=0 serial=1 side=3 time=1.041 x=-461.7 y=82.7 nearest=539.513 standing=1",
+    "WAVE CADENCE SPAWN mode=standard wave=1 t=1.041 index=1 id=runner alive=1 nearest=539.513 standing=1",
+    "WAVE SPAWN RELEASE wave=1 beat=0 serial=2 side=1 time=1.041 x=573.8 y=146.7 nearest=500.802 standing=1",
+    "WAVE CADENCE SPAWN mode=standard wave=1 t=1.041 index=2 id=runner alive=2 nearest=500.802 standing=1",
+]
+_WAVE_EDGE = "WAVE SPAWN VIEW role=SOLO wave=1 serial=2 paths=1 starts=0.401 arrival=1.040 mode=edge"
+_WAVE_WORLD = "WAVE SPAWN VIEW role=SOLO wave=1 serial=1 paths=3 starts=0.401 arrival=1.040 mode=world"
+
+
+class WaveCadenceProofTest(unittest.TestCase):
+    def test_wave_launch_uses_a_single_authoritative_autostart(self):
+        args = run_ue59_comparison.wave_trial_arguments("warmerdamm", "sylvia")
+        self.assertIn("L_Arena?autostart=1?arena=warmerdamm?hero=sylvia", args)
+        self.assertNotIn("-ws2shoptestsolo=1", args)
+        self.assertIn("-ws2wavecadence=standard", args)
+
+    def test_rejects_retravel_using_a_different_hero(self):
+        observed = _wave_trace(
+            _WAVE_JOIN, _WAVE_START, _WAVE_RUN, _WAVE_JOIN.replace("sylvia", "manni"), _WAVE_START,
+            _WAVE_RUN.replace("Sylvia", "Kiosk-Manni"), *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES,
+        )
+        with self.assertRaisesRegex(RuntimeError, "expected one solo run"):
+            run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+
+    def test_rejects_wrong_authority_hero_even_if_title_preview_is_sylvia(self):
+        observed = _wave_trace(
+            _WAVE_JOIN.replace("sylvia", "manni"), _WAVE_START, _WAVE_RUN.replace("Sylvia", "Kiosk-Manni"),
+            "HERO PREVIEW hero=sylvia mesh=SK_Sylvia", *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES,
+        )
+        with self.assertRaisesRegex(RuntimeError, "authority hero.*manni"):
+            run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+
+    def test_counts_edge_fallback_without_claiming_visible_world_warning(self):
+        observed = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES)
+        report = run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+        self.assertEqual(report["viewCounts"], {"edge": 1, "world": 0})
+        self.assertEqual(report["mixedViewBeats"], [])
+        self.assertEqual(report["released"], 2)
+        self.assertEqual(report["firstReleaseSeconds"], 1.041)
+
+    def test_counts_both_warning_modes_for_a_beat_when_observed(self):
+        observed = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, *_WAVE_WARNINGS, _WAVE_EDGE, _WAVE_WORLD, *_WAVE_RELEASES)
+        report = run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
+        self.assertEqual(report["viewCounts"], {"edge": 1, "world": 1})
+        self.assertEqual(report["mixedViewBeats"], [0])
+
+    def test_requires_full_roster_release_and_warning_lead(self):
+        partial = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES[:2])
+        with self.assertRaisesRegex(RuntimeError, "released roster"):
+            run_ue59_comparison.wave_scene_evidence(partial, "warmerdamm", "sylvia")
+        no_lead = _WAVE_WARNINGS[0].replace("starts=0.401", "starts=1.040")
+        late_warning = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, no_lead, _WAVE_WARNINGS[1], _WAVE_EDGE, *_WAVE_RELEASES)
+        with self.assertRaisesRegex(RuntimeError, "warning lead"):
+            run_ue59_comparison.wave_scene_evidence(late_warning, "warmerdamm", "sylvia")
+
+
 if __name__ == "__main__":
     unittest.main()

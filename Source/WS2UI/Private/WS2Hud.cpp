@@ -46,7 +46,35 @@ namespace
 	const FLinearColor ShortageColor(1.f, 0.62f, 0.53f, 1.f);
 	const FLinearColor ResultShade(0.005f, 0.014f, 0.023f, 0.72f);
 	const FLinearColor ResultPanelColor(0.015f, 0.027f, 0.042f, 0.99f);
-	constexpr int32 ShopSlotCount = 3;
+	constexpr int32 ShopSlotCount = WS2::MerchantOfferCount;
+	constexpr float ShopMobileWidth = 1560.f;
+	constexpr float ShopDesktopWidth = 1180.f;
+	constexpr float ShopPanelInset = 20.f;
+	constexpr float ShopCardGap = 12.f;
+	constexpr float ShopCardTextInset = 16.f;
+
+	FLinearColor ShopRankColor(int32 Rank)
+	{
+		switch (Rank)
+		{
+		case 1: return FLinearColor(0.52f, 0.75f, 0.82f);
+		case 2: return FLinearColor(0.30f, 0.88f, 0.78f);
+		case 3: return FLinearColor(0.61f, 0.69f, 1.f);
+		case 4: return FLinearColor(1.f, 0.72f, 0.34f);
+		default: return LabelColor;
+		}
+	}
+
+	const TCHAR* ShopRarityName(int32 Rank)
+	{
+		switch (Rank)
+		{
+		case 2: return TEXT("UNGEWÖHNLICH");
+		case 3: return TEXT("SELTEN");
+		case 4: return TEXT("LEGENDÄR");
+		default: return TEXT("GEWÖHNLICH");
+		}
+	}
 
 
 	FString FormatCooldown(float Cooldown)
@@ -421,6 +449,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	OnPickShop = InArgs._OnPickShop;
 	OnRecycleShopWeapon = InArgs._OnRecycleShopWeapon;
 	OnRerollShop = InArgs._OnRerollShop;
+	OnToggleShopReservation = InArgs._OnToggleShopReservation;
 	OnSkipShop = InArgs._OnSkipShop;
 	OnRestartRun = InArgs._OnRestartRun;
 	OnLeaveRun = InArgs._OnLeaveRun;
@@ -668,12 +697,12 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				(State->bWaitingForShopPeers || !State->ShopOffers.IsEmpty() || !State->ShopWeaponSlots.IsEmpty())
 				? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 			[
-				SNew(SBox).WidthOverride(bMobileLayout ? 1350.f : 1180.f)
+				SNew(SBox).WidthOverride(bMobileLayout ? ShopMobileWidth : ShopDesktopWidth)
 				[
 					SNew(SBorder)
 					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 					.BorderBackgroundColor(ShopPanel)
-					.Padding(FMargin(20.f, 15.f))
+					.Padding(FMargin(ShopPanelInset, 15.f))
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
@@ -689,8 +718,13 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 							[
 								SNew(STextBlock)
-								.Text_Lambda([this] { return FText::FromString(FString::Printf(TEXT("%d Material"),
-									State.IsValid() ? State->Materials : 0)); })
+								.Text_Lambda([this]
+								{
+									if (!State.IsValid()) return FText::GetEmpty();
+									return FText::FromString(State->bPersonalMaterials
+										? FString::Printf(TEXT("Dein Material  %d"), State->Materials)
+										: FString::Printf(TEXT("%d Material"), State->Materials));
+								})
 								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 26.f : 21.f); })
 								.ColorAndOpacity(ValueColor)
 							]
@@ -701,17 +735,29 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Visibility_Lambda([this] { return State.IsValid() && !State->ShopHint.IsEmpty()
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 							.Text_Lambda([this] { return State.IsValid() ? FText::FromString(State->ShopHint) : FText::GetEmpty(); })
+								.AutoWrapText(true)
 							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
 							.ColorAndOpacity(LabelColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return ToastText().IsEmpty()
+								? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							.Text_Lambda([this] { return ToastText(); })
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 17.f); })
+							.ColorAndOpacity(RewardColor)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 13.f, 0.f, 12.f)
 						[
 							SNew(SHorizontalBox)
 							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && !IsShopInventoryOpen()
 								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)[ ShopOfferCard(0) ]
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f)[ ShopOfferCard(1) ]
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)[ ShopOfferCard(2) ]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(0) ]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(1) ]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(2) ]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f, 0.f, 0.f)[ ShopOfferCard(3) ]
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f)
 						[
@@ -746,7 +792,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.Visibility_Lambda([this] { return IsShopInventoryOpen() ? EVisibility::Collapsed : EVisibility::Visible; })
 								.IsEnabled_Lambda([this]
 								{
-									return State.IsValid() && !State->bLevelUp && State->bCanSkipShop && OnRerollShop.IsBound() && State->Materials >= State->GetShopRerollCost();
+									return State.IsValid() && !State->bLevelUp && State->bCanSkipShop && OnRerollShop.IsBound()
+										&& !AllShopOffersReserved() && State->Materials >= State->GetShopRerollCost();
 								})
 								.AccessibleText_Lambda([this] { return ShopRerollText(); })
 								.OnClicked_Lambda([this] { OnRerollShop.ExecuteIfBound(); return FReply::Handled(); })
@@ -809,7 +856,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 0.f, 42.f))
 		[
 			SNew(SVerticalBox)
-			.Visibility_Lambda([this] { return HasRunResult() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			.Visibility_Lambda([this] { return HasRunResult() || (State.IsValid() && State->bShopOpen)
+				? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 				SNew(STextBlock)
@@ -1303,6 +1351,23 @@ const FSlateBrush* SWS2Hud::WeaponSpriteBrush() const
 	return &Cached->Brush;
 }
 
+const FSlateBrush* SWS2Hud::ShopItemPortrait(FName Id) const
+{
+	if (const TUniquePtr<FWeaponSprite>* Cached = ItemPortraits.Find(Id))
+	{
+		return *Cached ? &(*Cached)->Brush : nullptr;
+	}
+	const FString Asset = TEXT("T_WS2Shop_") + Id.ToString();
+	const FString Path = FString::Printf(TEXT("/Game/Art/Shop/%s.%s"), *Asset, *Asset);
+	UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	TUniquePtr<FWeaponSprite>& Cached = ItemPortraits.Add(Id);
+	if (Texture)
+	{
+		Cached = MakeUnique<FWeaponSprite>(Texture);
+	}
+	return Cached ? &Cached->Brush : nullptr;
+}
+
 FText SWS2Hud::ArenaText() const
 {
 	return State.IsValid() ? FText::FromString(State->ArenaName) : FText::GetEmpty();
@@ -1354,9 +1419,7 @@ FText SWS2Hud::EnemyText() const
 	{
 		return FText::GetEmpty();
 	}
-	return bMobileLayout
-		? FText::FromString(FString::Printf(TEXT("%d / %d max"), State->AliveEnemies, State->PeakEnemies))
-		: FText::FromString(FString::Printf(TEXT("%d  (max. %d)"), State->AliveEnemies, State->PeakEnemies));
+	return FText::FromString(FString::Printf(TEXT("%d/%d max"), State->AliveEnemies, State->PeakEnemies));
 }
 
 FText SWS2Hud::PeakEnemyText() const
@@ -1487,11 +1550,19 @@ FText SWS2Hud::ShopRerollText() const
 	{
 		return FText::GetEmpty();
 	}
+	if (AllShopOffersReserved()) return FText::FromString(TEXT("Alle Angebote vorgemerkt"));
 	const int32 Cost = State->GetShopRerollCost();
 	const int32 Missing = Cost - State->Materials;
+	const FString Prefix = bMobileLayout ? FString() : TEXT("R  ·  ");
 	return FText::FromString(Missing > 0
-		? FString::Printf(TEXT("R  ·  Neue Angebote  ·  %d Material  ·  %d fehlen"), Cost, Missing)
-		: FString::Printf(TEXT("R  ·  Neue Angebote  ·  %d Material"), Cost));
+		? FString::Printf(TEXT("%sNeue Angebote  ·  %d Material  ·  %d fehlen"), *Prefix, Cost, Missing)
+		: FString::Printf(TEXT("%sNeue Angebote  ·  %d Material"), *Prefix, Cost));
+}
+
+bool SWS2Hud::AllShopOffersReserved() const
+{
+	if (!State.IsValid() || State->ShopOffers.Num() != ShopSlotCount) return false;
+	return !State->ShopOffers.ContainsByPredicate([](const FWS2ShopOffer& Offer) { return !Offer.bReserved; });
 }
 
 const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
@@ -1517,12 +1588,18 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 			Card.Cost = Offer.Cost;
 			Card.bAvailable = Offer.bAvailable;
 			Card.bAlreadyEquipped = Offer.bAlreadyEquipped;
+			Card.bReserved = Offer.bReserved;
 
 			if (Offer.Kind == TEXT("weapon"))
 			{
+				Card.Rank = Offer.Tier + 1;
 				Card.Kind = FText::FromString(Offer.CurrentWeaponTier != INDEX_NONE
 					? FString::Printf(TEXT("AUSBAU · STUFE %d AUF %d"), Offer.CurrentWeaponTier + 1, Offer.Tier + 1)
 					: FString::Printf(TEXT("WAFFE · STUFE %d"), Offer.Tier + 1));
+				if (Offer.bSynergyWeapon && Offer.CurrentWeaponTier == INDEX_NONE)
+				{
+					Card.Kind = FText::FromString(FString::Printf(TEXT("STUFE %d · PASSEND"), Offer.Tier + 1));
+				}
 				if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id))
 				{
 					Card.Title = FText::FromString(Weapon->Name);
@@ -1539,6 +1616,9 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 				Card.Kind = FText::FromString(TEXT("GEGENSTAND"));
 				if (const WS2::FItemDef* Item = Db.FindItem(Offer.Id))
 				{
+					Card.Rank = Item->Rarity;
+					Card.Portrait = ShopItemPortrait(FName(*Item->Id));
+					Card.Kind = FText::FromString(ShopRarityName(Card.Rank));
 					Card.Title = FText::FromString(Item->Name);
 					if (Offer.Effect.IsEmpty())
 					{
@@ -1566,7 +1646,7 @@ FText SWS2Hud::ShopPriceText(int32 Index) const
 	}
 	if (!Card->bAvailable)
 	{
-		return FText::FromString(Card->bAlreadyEquipped ? TEXT("Bereits ausgerüstet") : TEXT("Nicht verfügbar"));
+		return FText::FromString(Card->bAlreadyEquipped ? TEXT("Ausgerüstet") : TEXT("Nicht verfügbar"));
 	}
 	if (Card->Cost == INDEX_NONE)
 	{
@@ -1606,8 +1686,21 @@ FSlateColor SWS2Hud::ShopPriceColor(int32 Index) const
 TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 {
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
-	return SNew(SOverlay)
-		.Visibility_Lambda([this, Index] { return GetShopCard(Index) ? EVisibility::Visible : EVisibility::Collapsed; })
+	const float PortraitSize = bMobileLayout ? 132.f : 96.f;
+	const auto TextWidth = [this]
+	{
+		const int32 Columns = State.IsValid() && State->bLevelUp ? 3 : ShopSlotCount;
+		return ((bMobileLayout ? ShopMobileWidth : ShopDesktopWidth) - 2.f * ShopPanelInset
+			- (Columns - 1) * ShopCardGap) / Columns - 2.f * ShopCardTextInset;
+	};
+	// Wrap at word boundaries and fit individual long labels without shrinking the card.
+	const auto FitShopLabel = [](TSharedRef<SWidget> Text) -> TSharedRef<SWidget>
+	{
+		return SNew(SScaleBox).HAlign(HAlign_Left).VAlign(VAlign_Top)
+			.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+			[ Text ];
+	};
+	const auto Purchase = SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
 			SNew(SButton)
@@ -1636,7 +1729,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 			.OnClicked_Lambda([this, Index] { OnPickShop.ExecuteIfBound(Index); return FReply::Handled(); })
 		]
 		// Keep the labels readable when the button itself is disabled.
-		+ SOverlay::Slot().Padding(FMargin(16.f, 13.f))
+		+ SOverlay::Slot().Padding(FMargin(ShopCardTextInset, 13.f))
 		[
 			SNew(SVerticalBox)
 			.Visibility(EVisibility::HitTestInvisible)
@@ -1650,6 +1743,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					.BorderImage(White)
 					.Visibility_Lambda([this, Index]
 					{
+						if (bMobileLayout) return EVisibility::Collapsed;
 						const FShopCard* Card = GetShopCard(Index);
 						return Card && Card->bAvailable ? EVisibility::HitTestInvisible : EVisibility::Hidden;
 					})
@@ -1664,31 +1758,78 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(7.f, 0.f, 0.f, 0.f)
 				[
-					SNew(STextBlock)
-					.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Kind : FText::GetEmpty(); })
-					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 14.f); })
-					.ColorAndOpacity(LabelColor)
+					FitShopLabel(
+						SNew(STextBlock)
+						.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Kind : FText::GetEmpty(); })
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 14.f); })
+						.ColorAndOpacity_Lambda([this, Index]
+						{
+							const FShopCard* Card = GetShopCard(Index);
+							return FSlateColor(ShopRankColor(Card ? Card->Rank : 0));
+						}))
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
 			[
-				SNew(STextBlock)
-				.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Title : FText::GetEmpty(); })
-				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 29.f : 23.f); })
-				.ColorAndOpacity(ValueColor)
-				.WrapTextAt(bMobileLayout ? 358.f : 326.f)
-				.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+				SNew(SBox).HeightOverride(PortraitSize)
+				.Visibility_Lambda([this, Index]
+				{
+					const FShopCard* Card = GetShopCard(Index);
+					return Card && Card->Portrait ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+				})
+				[
+					SNew(SBorder).BorderImage(White).BorderBackgroundColor(ShopTile)
+					.HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(0.f)
+					[
+						SNew(SBox).WidthOverride(PortraitSize)
+						[
+							SNew(SImage).Image_Lambda([this, Index]
+							{
+								const FShopCard* Card = GetShopCard(Index);
+								return Card ? Card->Portrait : nullptr;
+							})
+						]
+					]
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				FitShopLabel(
+					SNew(STextBlock)
+					.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Title : FText::GetEmpty(); })
+					.Font_Lambda([this, Index, TextWidth]
+					{
+						const float BaseSize = bMobileLayout ? 29.f : 23.f;
+						const FSlateFontInfo Font = WS2InterfaceStyle::Font(BaseSize);
+						const FShopCard* Card = GetShopCard(Index);
+						const FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer();
+						if (!Card || !Renderer) return Font;
+						TArray<FString> Words;
+						Card->Title.ToString().ParseIntoArrayWS(Words);
+						const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
+						float Widest = 0.f;
+						for (const FString& Word : Words)
+						{
+							Widest = FMath::Max(Widest, static_cast<float>(Measure->Measure(Word, Font).X));
+						}
+						const float Available = TextWidth() - 6.f;
+						return Widest > Available ? WS2InterfaceStyle::Font(BaseSize * Available / Widest) : Font;
+					})
+					.ColorAndOpacity(ValueColor)
+					.WrapTextAt_Lambda(TextWidth)
+					.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping))
 			]
 			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 5.f, 0.f, 10.f)
 			[
 				SNew(SBox).MinDesiredHeight(52.f).VAlign(VAlign_Top)
 				[
-					SNew(STextBlock)
-					.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Effect : FText::GetEmpty(); })
-					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 18.f, false); })
-					.ColorAndOpacity(ValueColor)
-					.WrapTextAt(bMobileLayout ? 358.f : 326.f)
-					.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+					FitShopLabel(
+						SNew(STextBlock)
+						.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Effect : FText::GetEmpty(); })
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 18.f, false); })
+						.ColorAndOpacity(ValueColor)
+						.WrapTextAt_Lambda(TextWidth)
+						.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping))
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight()
@@ -1698,22 +1839,56 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				.BorderBackgroundColor(ShopPanel)
 				.Padding(FMargin(10.f, 5.f))
 				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-					[
-						SNew(STextBlock)
-						.Text_Lambda([this, Index] { return ShopPriceText(Index); })
-						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 19.f); })
-						.ColorAndOpacity_Lambda([this, Index] { return ShopPriceColor(Index); })
-					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
-					[
-						SNew(STextBlock)
-						.Text_Lambda([this, Index] { return ShopShortageText(Index); })
-						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
-						.ColorAndOpacity(ShortageColor)
-					]
+					FitShopLabel(
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this, Index] { return ShopPriceText(Index); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 19.f); })
+							.ColorAndOpacity_Lambda([this, Index] { return ShopPriceColor(Index); })
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this, Index] { return ShopShortageText(Index); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
+							.ColorAndOpacity(ShortageColor)
+						])
 				]
+			]
+		];
+	return SNew(SVerticalBox)
+		.Visibility_Lambda([this, Index] { return GetShopCard(Index) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+		+ SVerticalBox::Slot().FillHeight(1.f)[ Purchase ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		[
+			SNew(SButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.ContentPadding(bMobileLayout ? FMargin(9.f, 10.f) : FMargin(7.f, 5.f))
+			.ButtonColorAndOpacity_Lambda([this, Index]
+			{
+				const FShopCard* Card = GetShopCard(Index);
+				return FSlateColor(Card && Card->bReserved ? FLinearColor(0.65f, 1.f, 0.96f) : FLinearColor::White);
+			})
+			.HAlign(HAlign_Center)
+			.Visibility_Lambda([this, Index]
+			{
+				const FShopCard* Card = GetShopCard(Index);
+				return Card && !State->bLevelUp && (Card->bAvailable || Card->bReserved)
+					&& OnToggleShopReservation.IsBound() ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			.ToolTipText(FText::FromString(TEXT("Behält die Karte und ihren Preis bei neuen Angeboten und in der nächsten Kaufpause.")))
+			.OnClicked_Lambda([this, Index] { OnToggleShopReservation.ExecuteIfBound(Index); return FReply::Handled(); })
+			[
+				SNew(STextBlock)
+				.Text_Lambda([this, Index]
+				{
+					const FShopCard* Card = GetShopCard(Index);
+					return FText::FromString(Card && Card->bReserved ? TEXT("Vormerkung lösen") : TEXT("Vormerken"));
+				})
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
+				.ColorAndOpacity(AccentColor)
 			]
 		];
 }

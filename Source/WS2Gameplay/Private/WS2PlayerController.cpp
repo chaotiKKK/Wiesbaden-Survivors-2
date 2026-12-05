@@ -14,6 +14,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/NetConnection.h"
@@ -38,6 +39,7 @@
 #include "HAL/FileManager.h"
 #include "SocketSubsystem.h"
 #include "Styling/CoreStyle.h"
+#include "TimerManager.h"
 #include "UnrealClient.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -62,6 +64,7 @@
 #include "WS2InterfaceStyle.h"
 #include "WS2LanLobbyRules.h"
 #include "WS2LanLobbyNetProof.h"
+#include "WS2LanReconnectClientSubsystem.h"
 #include "WS2ShopIndependentNetProof.h"
 #include "WS2Settings.h"
 #include "WS2PlayerPawn.h"
@@ -1657,7 +1660,9 @@ void AWS2PlayerController::BeginPlay()
 	int32 AutoDiscover = 0;
 	int32 StartupProof = 0;
 	int32 StartupCoopProof = 0;
-	const bool bShowLobbyDirectly = !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bRunOutcomeProof
+	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	const bool bCanRejoin = IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && !Reconnect->GetAddress().IsEmpty();
+	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bRunOutcomeProof
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
 		|| !GPendingManualLanTarget.IsEmpty()
 		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0)
@@ -1733,6 +1738,7 @@ void AWS2PlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AWS2PlayerController::PickShopOne);
 		InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AWS2PlayerController::PickShopTwo);
 		InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AWS2PlayerController::PickShopThree);
+		InputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AWS2PlayerController::PickShopFour);
 		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AWS2PlayerController::RerollShop);
 		InputComponent->BindKey(EKeys::Zero, IE_Pressed, this, &AWS2PlayerController::SkipShop);
 		InputComponent->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AWS2PlayerController::PickShopOne);
@@ -1870,7 +1876,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	}
 	if (bShopProofRequested)
 	{
-		CaptureLevelUpShop();
+		CaptureShopProof();
 	}
 	if (bNetStatProof)
 	{
@@ -1980,7 +1986,7 @@ void AWS2PlayerController::RefreshHudState()
 	if (NetState)
 	{
 		const AWS2PlayerState* PS = GetPlayerState<AWS2PlayerState>();
-		NetState->BuildHudState(PS ? PS->Slot : 0, *HudState);
+		NetState->BuildHudState(PS ? PS->Slot : INDEX_NONE, *HudState);
 	}
 	else if (const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
@@ -2057,6 +2063,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.OnPickShop_UObject(this, &AWS2PlayerController::PickShop)
 		.OnRecycleShopWeapon_UObject(this, &AWS2PlayerController::RecycleShopWeapon)
 		.OnRerollShop_UObject(this, &AWS2PlayerController::RerollShop)
+		.OnToggleShopReservation_UObject(this, &AWS2PlayerController::ToggleShopReservation)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
 		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
 		.OnLeaveRun_UObject(this, &AWS2PlayerController::LeaveFinishedRun)
@@ -2278,11 +2285,21 @@ void AWS2PlayerController::LeaveFinishedRun()
 
 void AWS2PlayerController::ReturnToTitle()
 {
+	BeginLocalDeparture(false);
+}
+
+void AWS2PlayerController::BeginLocalDeparture(bool bQuitGame)
+{
 	if (!IsLocalController() || bLeavingFinishedRun)
 	{
 		return;
 	}
 	bLeavingFinishedRun = true;
+	bQuitOnDeparture = bQuitGame;
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
+	}
 	if (PauseWidget.IsValid())
 	{
 		HidePause();
@@ -2294,7 +2311,77 @@ void AWS2PlayerController::ReturnToTitle()
 	}
 	GLastNetClientAt = 0.0;
 	GReconnectDeadline = 0.0;
-	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Arena")), true);
+	if (GetNetMode() == NM_Client && HasLiveServerLink())
+	{
+		bLanDeparturePending = true;
+		GetWorldTimerManager().SetTimer(LanDepartureTimer, this, &AWS2PlayerController::FinishLocalDeparture, 0.75f, false);
+		ServerAbandonReconnect();
+		return;
+	}
+	FinishLocalDeparture();
+}
+
+void AWS2PlayerController::FinishLocalDeparture()
+{
+	bLanDeparturePending = false;
+	GetWorldTimerManager().ClearTimer(LanDepartureTimer);
+	if (bQuitOnDeparture)
+	{
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	}
+	else
+	{
+		UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Arena")), true);
+	}
+}
+
+UWS2LanReconnectClientSubsystem* AWS2PlayerController::GetLanReconnectClient() const
+{
+	UWorld* World = GetWorld();
+	UGameInstance* Instance = World ? World->GetGameInstance() : nullptr;
+	return Instance ? Instance->GetSubsystem<UWS2LanReconnectClientSubsystem>() : nullptr;
+}
+
+void AWS2PlayerController::ClientAcknowledgeReconnectAbandon_Implementation()
+{
+	if (bLanDeparturePending)
+	{
+		FinishLocalDeparture();
+	}
+}
+
+void AWS2PlayerController::ClientReceiveReconnectCredential_Implementation(FGuid RunId, const FString& Token)
+{
+	if (GetNetMode() == NM_Client && IsLocalController() && !bNetVerify && !bLeavingFinishedRun)
+	{
+		if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+		{
+			Reconnect->Remember(GetNetConnection(), RunId, Token);
+		}
+	}
+}
+
+void AWS2PlayerController::ClientRequestReconnectClaim_Implementation(FGuid RunId)
+{
+	if (GetNetMode() != NM_Client || !IsLocalController() || bLeavingFinishedRun)
+	{
+		return;
+	}
+	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	const FString* Token = Reconnect ? Reconnect->GetClaimToken(GetNetConnection(), RunId) : nullptr;
+	ServerClaimReconnect(Token ? RunId : FGuid(), Token ? *Token : FString());
+}
+
+void AWS2PlayerController::ClientReconnectClaimResult_Implementation(bool bRestored)
+{
+	if (GetNetMode() == NM_Client && IsLocalController() && !bLeavingFinishedRun)
+	{
+		UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+		if (Reconnect && Reconnect->CompleteAttempt(bRestored))
+		{
+			TraceNet(bRestored ? TEXT("LAN SESSION RESUME result=restored") : TEXT("LAN SESSION RESUME result=fresh"));
+		}
+	}
 }
 
 void AWS2PlayerController::EscapeOrPause()
@@ -2330,9 +2417,10 @@ bool AWS2PlayerController::RefreshHiddenCaptureHud()
 	return HudWidget.IsValid();
 }
 
-void AWS2PlayerController::CaptureLevelUpShop()
+void AWS2PlayerController::CaptureShopProof()
 {
-	if (!HudWidget.IsValid() || !HudState.IsValid() || !HudState->bShopOpen || !HudState->bLevelUp ||
+	static const bool bCaptureMerchant = FParse::Param(FCommandLine::Get(), TEXT("ws2shopmerchantproof"));
+	if (!HudWidget.IsValid() || !HudState.IsValid() || !HudState->bShopOpen || HudState->bLevelUp == bCaptureMerchant ||
 		HudState->ShopOffers.IsEmpty())
 	{
 		return;
@@ -3237,6 +3325,8 @@ void AWS2PlayerController::ShowMenu()
 	const FString& DirectJoin = DirectLanJoinAddress();
 	const FString FailedJoin = MoveTemp(GPendingManualLanTarget);
 	GPendingManualLanTarget.Reset();
+	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	const FString ResumeAddress = Reconnect ? Reconnect->GetAddress() : FString();
 	if (!FailedJoin.IsEmpty())
 	{
 		Lobby->Address = FailedJoin;
@@ -3244,6 +3334,10 @@ void AWS2PlayerController::ShowMenu()
 	else if (!DirectJoin.IsEmpty())
 	{
 		Lobby->Address = DirectJoin;
+	}
+	else if (!ResumeAddress.IsEmpty())
+	{
+		Lobby->Address = ResumeAddress;
 	}
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
@@ -3291,6 +3385,10 @@ void AWS2PlayerController::ShowMenu()
 	if (!FailedJoin.IsEmpty())
 	{
 		Lobby->Message = TEXT("LAN-Verbindung fehlgeschlagen. Prüfe die IP des Gastgebers oder starte LAN SUCHEN.\n\n") + Lobby->Message;
+	}
+	else if (!ResumeAddress.IsEmpty())
+	{
+		Lobby->Message = TEXT("Verbindung verloren. Wähle VERBINDEN, um zur laufenden Partie zurückzukehren, solange dein Platz reserviert ist.\n\n") + Lobby->Message;
 	}
 	UE_LOG(LogWS2Net, Display, TEXT("LAN lobby address: %s:7777"), *LocalLanAddress());
 
@@ -3499,6 +3597,10 @@ void AWS2PlayerController::ShowTitleMenu()
 {
 	WS2Settings::Save();
 	StopLanDiscovery();
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
+	}
 	GCurrentLobby.Reset();
 	const UWS2SoloCheckpoint* Save = GetNetMode() == NM_Standalone ? AWS2GameMode::LoadValidSoloCheckpoint() : nullptr;
 	WS2TitleMenu::FTitleActions Actions;
@@ -3767,7 +3869,7 @@ void AWS2PlayerController::ShowPause()
 	Actions.OnExit = FSimpleDelegate::CreateWeakLambda(this, [this]
 	{
 		TraceNet(TEXT("RUN MENU quit"));
-		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+		BeginLocalDeparture(true);
 	});
 
 	const WS2TitleMenu::FScreen Menu = WS2TitleMenu::MakeRunMenu(Actions);
@@ -3892,7 +3994,17 @@ void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
 		// silently continuing in a solo world the vanished host left behind.
 		if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
 		{
-			Lobby->Message = TEXT("Verbindung zum Gastgeber verloren. LAN SUCHEN oder über die IP erneut VERBINDEN.");
+			const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+			const FString ResumeAddress = Reconnect ? Reconnect->GetAddress() : FString();
+			if (!ResumeAddress.IsEmpty())
+			{
+				Lobby->Address = ResumeAddress;
+				Lobby->Message = TEXT("Verbindung verloren. Über VERBINDEN kannst du deinen Platz in der laufenden Partie zurückholen.");
+			}
+			else
+			{
+				Lobby->Message = TEXT("Verbindung zum Gastgeber verloren. LAN SUCHEN oder über die IP erneut VERBINDEN.");
+			}
 		}
 		return;
 	}
@@ -3996,6 +4108,32 @@ void AWS2PlayerController::UpdateHostLoss()
 	}
 	if (GLastNetClientAt <= 0.0)
 	{
+#if !UE_BUILD_SHIPPING
+		// The loopback runner drops only the guest relay until this same client returns to its lobby.
+		static bool bReconnectProofTriggered = false;
+		if (!bReconnectProofTriggered && IsLocalController() && bMenuVisible && !bNetVerify
+			&& WS2LanLobbyNetProof::IsRequested() && FParse::Param(FCommandLine::Get(), TEXT("ws2reconnectproof")))
+		{
+			int32 Port = 0;
+			FString UserDir;
+			const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+			const FString SavedDir = FPaths::ProjectSavedDir();
+			if (Reconnect && FParse::Value(FCommandLine::Get(), TEXT("Port="), Port)
+				&& Port >= 1024 && Port <= 65535 && Port != 7777 && Port != 7779
+				&& FParse::Value(FCommandLine::Get(), TEXT("UserDir="), UserDir) && !UserDir.IsEmpty()
+				&& FPaths::IsSamePath(UserDir, FPaths::ProjectUserDir()) && FPaths::IsUnderDirectory(SavedDir, UserDir)
+				&& IFileManager::Get().FileExists(*FPaths::Combine(SavedDir, TEXT("WS2ReconnectProof.rejoin"))))
+			{
+				const FString Address = FString::Printf(TEXT("127.0.0.1:%d"), Port);
+				if (Reconnect->GetAddress() == Address)
+				{
+					bReconnectProofTriggered = true;
+					TraceNet(FString::Printf(TEXT("RECONNECTPROOF CLIENT_TRIGGER endpoint=%s"), *Address));
+					JoinLan(Address, FString());
+				}
+			}
+		}
+#endif
 		return;
 	}
 	// Let the engine finish travelling back to the default map first. A failed
@@ -4384,6 +4522,10 @@ void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& Arena
 		return;
 	}
 
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
+	}
 	// Reload the arena with the lobby's choice. This also keeps solo and LAN
 	// hosting on the same initialization path, so hero and arena cannot diverge.
 	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s"),
@@ -4408,6 +4550,10 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	if (!HasAuthority())
 	{
 		return;
+	}
+	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
+	{
+		Reconnect->Clear();
 	}
 	if (MenuWidget.IsValid() && GEngine && GEngine->GameViewport)
 	{
@@ -4486,6 +4632,11 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 	if (!Hero)
 	{
 		Hero = Db.FindHero(HeroId);
+	}
+	UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	if (!bNetVerify && IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && Reconnect->BeginAttempt(Target))
+	{
+		Target += TEXT("?ws2reconnect=1");
 	}
 	if (Hero)
 	{
@@ -4622,6 +4773,24 @@ void AWS2PlayerController::RerollShop()
 		return;
 	}
 	ServerRerollShop(HudState->ShopRevision);
+}
+
+void AWS2PlayerController::ToggleShopReservation(int32 Index)
+{
+	if (!IsLocalController() || PauseWidget.IsValid() || HasRunOutcome() || !HudState.IsValid()
+		|| !HudState->bShopOpen || HudState->bLevelUp || !HudState->bCanSkipShop
+		|| !HudState->ShopOffers.IsValidIndex(Index)) return;
+	const int32 Revision = HudState->ShopOffers[Index].Revision;
+	if (HasAuthority()) ServerToggleShopReservation_Implementation(Index, Revision);
+	else ServerToggleShopReservation(Index, Revision);
+}
+
+void AWS2PlayerController::ServerToggleShopReservation_Implementation(int32 Index, int32 ExpectedRevision)
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->ToggleShopReservation(Index, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
+	}
 }
 
 void AWS2PlayerController::RecycleShopWeapon(int32 Slot)

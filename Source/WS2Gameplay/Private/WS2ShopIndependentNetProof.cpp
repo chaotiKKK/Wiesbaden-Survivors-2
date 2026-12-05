@@ -25,6 +25,7 @@ namespace
 		int32 LastLevelRevision = INDEX_NONE;
 		int32 MerchantRevision = INDEX_NONE;
 		int32 MerchantBefore = 0;
+		int32 PeerMerchantBefore = 0;
 		int32 MerchantCost = 0;
 		double GuestWaitStarted = 0.0;
 	};
@@ -68,7 +69,6 @@ void WS2ShopIndependentNetProof::Tick(AWS2PlayerController& Controller, const AW
 	if (bHost && !Proof.bInjected)
 	{
 		if (!Mode || Mode->GetPlayerPawns().Num() != 2) return;
-		Mode->AddMaterials(500);
 		Mode->AddKill(20); // Enough for two distinct level-up decisions.
 		Proof.bInjected = true;
 		Marker(TEXT("HOST_TWO_LEVELS_QUEUED"));
@@ -78,6 +78,7 @@ void WS2ShopIndependentNetProof::Tick(AWS2PlayerController& Controller, const AW
 	const FWS2CoopPlayer* Own = FindSlot(*State, PS->Slot);
 	const FWS2CoopPlayer* Guest = FindSlot(*State, 1);
 	if (!Host || !Own || !Guest) return;
+	const FWS2CoopPlayer* Peer = bHost ? Guest : Host;
 	FWS2RunState Hud;
 	State->BuildHudState(PS->Slot, Hud);
 
@@ -121,16 +122,20 @@ void WS2ShopIndependentNetProof::Tick(AWS2PlayerController& Controller, const AW
 			Proof.bSawMerchant = true;
 			Marker(bHost ? TEXT("HOST_MERCHANT_OPEN") : TEXT("GUEST_MERCHANT_OPEN"));
 		}
-		if (bGuest && !Host->bShopDone) return;
+		static const bool bGuestBuysFirst = FParse::Param(FCommandLine::Get(), TEXT("ws2shopguestfirst"));
+		const bool bBuysFirst = bGuest == bGuestBuysFirst;
+		if (!bBuysFirst && !Peer->bShopDone) return;
 		if (!Proof.bBought)
 		{
+			if (!Hud.bPersonalMaterials) { Fail(TEXT("missing_personal_material_balance")); return; }
 			const int32 Index = Hud.ShopOffers.IndexOfByPredicate([&Hud](const FWS2ShopOffer& Offer)
 			{
 				return Offer.Kind == TEXT("item") && Offer.bAvailable && Offer.Cost > 0 && Offer.Cost <= Hud.Materials;
 			});
 			if (Index == INDEX_NONE) { Fail(TEXT("no_affordable_item")); return; }
 			Proof.MerchantRevision = Hud.ShopRevision;
-			Proof.MerchantBefore = State->Materials;
+			Proof.MerchantBefore = Hud.Materials;
+			Proof.PeerMerchantBefore = Peer->MaterialBalance;
 			Proof.MerchantCost = Hud.ShopOffers[Index].Cost;
 			Proof.bBought = true;
 			Controller.PickShop(Index);
@@ -139,10 +144,18 @@ void WS2ShopIndependentNetProof::Tick(AWS2PlayerController& Controller, const AW
 		}
 		if (!Proof.bReady && Hud.ShopRevision != Proof.MerchantRevision)
 		{
-			if (State->Materials != Proof.MerchantBefore - Proof.MerchantCost)
+			if (Hud.Materials != Proof.MerchantBefore - Proof.MerchantCost)
 			{
 				Fail(TEXT("merchant_deduction_mismatch")); return;
 			}
+			if (Peer->MaterialBalance != Proof.PeerMerchantBefore)
+			{
+				Fail(TEXT("merchant_changed_peer_material")); return;
+			}
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("SHOPINDPROOF %s_WALLET buyer_before=%d buyer_after=%d cost=%d peer_before=%d peer_after=%d"),
+				bHost ? TEXT("HOST") : TEXT("GUEST"), Proof.MerchantBefore, Hud.Materials, Proof.MerchantCost,
+				Proof.PeerMerchantBefore, Peer->MaterialBalance));
 			Controller.SkipShop();
 			Proof.bReady = true;
 			Marker(bHost ? TEXT("HOST_READY") : TEXT("GUEST_READY"));

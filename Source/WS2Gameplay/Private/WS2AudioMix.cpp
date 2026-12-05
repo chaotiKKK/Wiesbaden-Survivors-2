@@ -10,6 +10,7 @@
 #include "Misc/Parse.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "WS2AudioPalette.h"
+#include "WS2ImpactAudio.h"
 #include "WS2PackageTrace.h"
 #include "WS2Settings.h"
 
@@ -79,6 +80,9 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::WeaponHammer: return {EBus::Combat, -5.f, WeaponShotInterval, 16.f};
 	case ESfx::CoverRicochet: return {EBus::Combat, -6.f, 0.075, 19.f};
 	case ESfx::CoverSplash:   return {EBus::Combat, -5.f, 0.090, 19.f};
+	case ESfx::HitHeavy:
+	case ESfx::HitMelee:
+	case ESfx::HitElectric:
 	case ESfx::Hit:           return {EBus::Combat,  -4.f, 0.058, 24.f};
 	case ESfx::HitBlocked:    return {EBus::Combat,  -2.f, 0.085, 32.f};
 	case ESfx::Kill:          return {EBus::Combat,  -5.f, 0.115, 26.f};
@@ -121,6 +125,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	const FCuePolicy Policy = GetPolicy(Sfx);
 	const double Now = FPlatformTime::Seconds();
 	const uint8 Key = static_cast<uint8>(Sfx);
+	const uint8 CadenceKey = static_cast<uint8>(WS2Audio::Detail::HitCadenceCue(Sfx));
 	RemoveExpired(Now);
 	const TCHAR* Bus = BusName(Policy.Bus);
 
@@ -128,7 +133,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	const APawn* Shooter = bWeaponShot ? Cast<APawn>(Source) : nullptr;
 	const bool bOwnWeapon = Shooter && Shooter->IsPlayerControlled() && Shooter->IsLocallyControlled();
 	const FObjectKey Owner(Source);
-	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(Owner) : LastPlayed.Find(Key);
+	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(Owner) : LastPlayed.Find(CadenceKey);
 	if (Last && Now - *Last < Policy.Interval)
 	{
 		TraceMix(Sfx, Bus, Policy.GainDb + MasterGainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
@@ -242,7 +247,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	}
 	else
 	{
-		LastPlayed.Add(Key, Now);
+		LastPlayed.Add(CadenceKey, Now);
 	}
 	TraceMix(Sfx, Bus, GainDb + (Policy.Bus == EBus::Combat ? CombatGainDb : 0.f),
 		Variation, Voices.Num(), TEXT("play"), Now, Source, TEXT("none"), BusCount, bOwnWeapon, VoicePriority);
@@ -378,6 +383,47 @@ bool FWS2CombatVoiceBudgetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("extra simultaneous local shots use their normal priority"), CombatVoicePriority(Shot, true, 2), Shot);
 	TestEqual(TEXT("teammate shots retain their original priority"), CombatVoicePriority(Shot, false, 1), Shot);
 	TestEqual(TEXT("world feedback keeps its original priority"), CombatVoicePriority(Hit, false, 1), Hit);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ImpactFamilyAudioTest, "WS2.Combat.Audio.ImpactFamilyRouting",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ImpactFamilyAudioTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2Audio;
+	using Detail::WeaponContactCue;
+	using Detail::HitCadenceCue;
+
+	TestTrue(TEXT("shotgun, rifle and chain gun use the heavy contact"),
+		WeaponContactCue(EWS2WeaponStyle::Scatter) == ESfx::HitHeavy &&
+		WeaponContactCue(EWS2WeaponStyle::Slug) == ESfx::HitHeavy &&
+		WeaponContactCue(EWS2WeaponStyle::Brass, EWS2ProjectileSilhouette::Chaingun) == ESfx::HitHeavy);
+	TestTrue(TEXT("melee and electrical hits have distinct contacts"),
+		WeaponContactCue(EWS2WeaponStyle::Steel) == ESfx::HitMelee &&
+		WeaponContactCue(EWS2WeaponStyle::Storm) == ESfx::HitElectric &&
+		WeaponContactCue(EWS2WeaponStyle::Rail) == ESfx::HitElectric);
+	TestTrue(TEXT("standard light and unprofiled hits use the generic sound"),
+		WeaponContactCue(EWS2WeaponStyle::Brass, EWS2ProjectileSilhouette::Smg) == ESfx::Hit &&
+		WeaponContactCue(EWS2WeaponStyle::Water) == ESfx::Hit &&
+		WeaponContactCue(EWS2WeaponStyle::Count) == ESfx::Hit);
+	TestTrue(TEXT("blocks and crits keep their own budgets"),
+		HitCadenceCue(ESfx::HitBlocked) == ESfx::HitBlocked &&
+		HitCadenceCue(ESfx::HitCritical) == ESfx::HitCritical);
+
+	TArray<TArray<int16>> ContactClips;
+	for (const ESfx Cue : { ESfx::HitHeavy, ESfx::HitMelee, ESfx::HitElectric, ESfx::Hit })
+	{
+		TestTrue(TEXT("normal contacts share the original cadence"), HitCadenceCue(Cue) == ESfx::Hit);
+		for (int32 Variation = 0; Variation < Palette::VariationCount; ++Variation)
+		{
+			TArray<int16> Clip;
+			Palette::Generate(Cue, Variation, Clip);
+			TestTrue(TEXT("contact takes are short and distinct"), Clip.Num() > 0 &&
+				Clip.Num() <= FMath::RoundToInt(0.112f * Palette::SampleRate) && !ContactClips.Contains(Clip));
+			ContactClips.Add(MoveTemp(Clip));
+		}
+	}
 	return true;
 }
 #endif

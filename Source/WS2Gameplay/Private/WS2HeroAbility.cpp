@@ -306,8 +306,11 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		const FVector2D Heading = LastAbilityMove.IsNearlyZero() ? Aim : LastAbilityMove;
 		const FVector2D End = MoveForAbility(At, Heading, 310.f, *Arena);
 		AbilityProtectionUntil = Now + 0.42f;
+		const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
+		const float BaseEngineering = Hero ? Hero->Stat(TEXT("eng")) : 0.f;
+		const float Stun = 1.1f + FMath::Clamp((Engineering - BaseEngineering) * 0.025f, 0.f, 0.5f);
 		Effect = FMath::RoundToInt(FVector2D::Distance(At, End))
-			+ Impact(End, 178.f, 27.f * Scale, 0.f, 1.1f);
+			+ Impact(End, 178.f, 27.f * Scale, 0.f, Stun);
 		Line(At, End, 30.f, Blue);
 		break;
 	}

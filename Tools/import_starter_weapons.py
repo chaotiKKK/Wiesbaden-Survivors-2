@@ -3,7 +3,7 @@
 Run in UnrealEditor-Cmd with -run=pythonscript and this file as -script.
 WS2_WEAPON_ART_VERIFY=1 checks saved packages without writing asset files.
 WS2_WEAPON_ART_IMPORT=dart adds only the new dart pair using the existing weapon paint.
-WS2_WEAPON_ART_REPLACE=loeschwasser updates just the authored lance mesh and icon.
+WS2_WEAPON_ART_REPLACE=loeschwasser or sniper updates just that starter mesh and icon.
 WS2_WEAPON_ART_REPORT optionally names a fresh absolute JSON path outside the project.
 """
 
@@ -218,10 +218,10 @@ def main():
     replace_only = os.environ.get("WS2_WEAPON_ART_REPLACE")
     require(import_only in (None, "dart") and not (verify_only and import_only),
             "WS2_WEAPON_ART_IMPORT only supports dart in import mode")
-    require(replace_only in (None, "loeschwasser") and not (replace_only and (verify_only or import_only)),
-            "WS2_WEAPON_ART_REPLACE only supports loeschwasser without another mode")
+    require(replace_only in (None, "loeschwasser", "sniper") and not (replace_only and (verify_only or import_only)),
+            "WS2_WEAPON_ART_REPLACE only supports loeschwasser or sniper without another mode")
     use_saved_material = verify_only or import_only is not None or replace_only is not None
-    mode = "verify" if verify_only else "replace-loeschwasser" if replace_only else "import-dart" if import_only else "import"
+    mode = "verify" if verify_only else f"replace-{replace_only}" if replace_only else "import-dart" if import_only else "import"
     report = {"result": "FAIL", "mode": mode, "assets": {}, "saved": []}
     assets = unreal.EditorAssetLibrary
     try:

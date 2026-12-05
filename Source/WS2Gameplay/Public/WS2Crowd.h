@@ -41,6 +41,7 @@ struct FWS2NetEnemy
 	UPROPERTY() uint64 Life = 0;
 	UPROPERTY() float Radius = 12.f;
 	UPROPERTY() float Flash = 0.f;
+	UPROPERTY() uint8 HitFeedbackHeading = 0;
 	UPROPERTY() int32 DefIndex = 0;
 	UPROPERTY() int32 BossIndex = -1;
 	UPROPERTY() bool bBoss = false;
@@ -141,6 +142,8 @@ public:
 	int32 GetPlayerCount() const { return Players.Num(); }
 
 	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false, bool bResolvedPosition = false);
+	void TrackWaveApproachRelease(int32 Wave, int32 Beat, uint32 WarningSerial, int32 EnemySlot, const FString& EnemyId);
+	void FinishWaveApproachAtHorn(int32 Wave);
 	FVector2D ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng);
 	int32 SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale, bool bResolvedPosition = false);
 	/** Spawns one of every requested enemy type in a ring; used by the roster proof. */
@@ -266,6 +269,7 @@ public:
 		double RangedRecoilUntil = 0.0;
 		float Armor = 0.f;
 		float HitFeedbackTime = 0.f;
+		uint8 HitFeedbackHeading = 0;
 		float SlowTime = 0.f;
 		float BurnTime = 0.f;
 		float BurnDps = 0.f;
@@ -461,7 +465,7 @@ private:
 	void InitHitFeedbackMeshes();
 	void ClearHitFeedbackMeshes();
 	void RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
-		bool bBoss, float Flash, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
+		bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
 		const FWS2NetEnemy* ClientRow = nullptr);
 	uint8 GetRangedPose(const FEnemy& Enemy, double Now) const;
 	void TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
@@ -469,8 +473,9 @@ private:
 	static bool TryLoadCityBossArt(const WS2::FBossDef& Def, UStaticMesh*& Mesh, UMaterialInterface*& Material);
 	void FaceCityBoss(FEnemy& Enemy, const FVector2D& Direction, float MaxTurn) const;
 	float GetBossWindup(const FVector2D& World, float Radius) const;
-	void DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, const FVector& Reference, float Radius, const FVector& Camera);
-	void TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount, bool bLegacy);
+	void DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, const FVector& Reference, float Radius, const FVector& Camera,
+		uint8 Heading = 0);
+	void TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount, bool bLegacy, uint8 Heading);
 	bool DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, const FVector2D& Fallback,
 		float PushDistance) const;
 	void KillEnemy(int32 Index, const FVector2D& FinalBlow = FVector2D::ZeroVector,
@@ -511,9 +516,36 @@ private:
 	UStaticMesh* LoadEnemyArchetype(const WS2::FEnemyDef& Def, FString& OutAssetKey) const;
 	UStaticMesh* LoadBossArchetype(const WS2::FBossDef& Def, FString& OutAssetKey) const;
 
+	struct FWaveApproachObservation
+	{
+		int32 Wave = 0;
+		int32 Beat = 0;
+		uint32 WarningSerial = 0;
+		int32 EnemySlot = INDEX_NONE;
+		uint64 Life = 0;
+		double Reach = 0.0;
+		double Closest = TNumericLimits<double>::Max();
+	};
+
+	struct FWaveApproachSample
+	{
+		FVector2D EnemyWorld = FVector2D::ZeroVector;
+		FVector2D PlayerWorld = FVector2D::ZeroVector;
+		double Distance = 0.0;
+		bool bClearInRange = false;
+	};
+
+	bool ReadWaveApproachSample(FWaveApproachObservation& Observation, FWaveApproachSample& Sample) const;
+	void WriteWaveApproachOutcome(const FWaveApproachObservation& Observation, double Time, const TCHAR* Status,
+		const FWaveApproachSample* Sample) const;
+	void SampleWaveApproaches();
+	void FinishWaveApproachOnDeath(int32 EnemySlot, uint64 Life);
+	void AbortWaveApproaches();
+
 	TArray<FEnemy> Enemies;
 	TArray<int32> FreeSlots;
 	uint64 NextEnemyLife = 0;
+	TArray<FWaveApproachObservation, TInlineAllocator<10>> WaveApproachObservations;
 	int32 FindNearestEnemyIndex(const FVector2D& From, float MaxRange,
 		float ProjectileClearance, bool bMeasureToEnemyEdge) const;
 	TArray<FProjectile> Projectiles;

@@ -44,14 +44,27 @@ class LobbyProofEvidenceTests(unittest.TestCase):
         host = ["SHOPINDPROOF HOST_TWO_LEVELS_QUEUED", "SHOPINDPROOF HOST_LEVEL_PICK",
                 "SHOPINDPROOF HOST_WAITS_FOR_GUEST", "SHOPINDPROOF HOST_LEVEL_PICK",
                 "SHOPINDPROOF HOST_MERCHANT_OPEN", "SHOPINDPROOF HOST_MERCHANT_BUY",
+                "SHOPINDPROOF HOST_WALLET buyer_before=80 buyer_after=8 cost=72 peer_before=80 peer_after=80",
                 "SHOPINDPROOF HOST_READY", "SHOPINDPROOF HOST_PASS"]
         guest = ["SHOPINDPROOF GUEST_LEVEL_PICK", "SHOPINDPROOF GUEST_LEVEL_PICK",
                  "SHOPINDPROOF GUEST_MERCHANT_OPEN", "SHOPINDPROOF GUEST_MERCHANT_BUY",
+                 "SHOPINDPROOF GUEST_WALLET buyer_before=80 buyer_after=66 cost=14 peer_before=8 peer_after=8",
                  "SHOPINDPROOF GUEST_READY", "SHOPINDPROOF GUEST_PASS"]
         self.assertTrue(proof.shop_evidence_from_lines(host, guest)["pass"])
         self.assertFalse(proof.shop_evidence_from_lines(host, guest[1:])["pass"])
         self.assertFalse(proof.shop_evidence_from_lines(host, guest[:-1])["pass"])
         self.assertFalse(proof.shop_evidence_from_lines(host + ["SHOPINDPROOF FAIL choice"], guest)["pass"])
+        no_receipt = [line for line in guest if "GUEST_WALLET" not in line]
+        self.assertFalse(proof.shop_evidence_from_lines(host, no_receipt)["pass"])
+        mischarged = [line.replace("peer_after=8", "peer_after=4") if "GUEST_WALLET" in line else line for line in guest]
+        self.assertFalse(proof.shop_evidence_from_lines(host, mischarged)["pass"])
+        misordered = [line.replace("peer_before=8 peer_after=8", "peer_before=80 peer_after=80") for line in guest]
+        self.assertFalse(proof.shop_evidence_from_lines(host, misordered)["pass"])
+
+        reverse_host = [line.replace("peer_before=80 peer_after=80", "peer_before=66 peer_after=66") for line in host]
+        reverse_guest = [line.replace("peer_before=8 peer_after=8", "peer_before=80 peer_after=80") for line in guest]
+        self.assertTrue(proof.shop_evidence_from_lines(reverse_host, reverse_guest, guest_buys_first=True)["pass"])
+        self.assertFalse(proof.shop_evidence_from_lines(reverse_host, reverse_guest)["pass"])
 
 
 if __name__ == "__main__":

@@ -4,6 +4,17 @@
 
 namespace WS2HitMarkerPlacement
 {
+	struct FNormalMarker
+	{
+		FVector2D Tip;
+		FVector2D Left;
+		FVector2D Right;
+	};
+
+	// Zero is reserved for damage without an incoming direction.
+	uint8 EncodeHeading(const FVector2D& Incoming);
+	FNormalMarker NormalMarker(uint8 Heading, double Size, float Strength);
+
 	struct FBarPlacement
 	{
 		FVector Center;
