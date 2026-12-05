@@ -108,9 +108,20 @@ namespace WS2Audio::Palette
 				return Strike(T, 0.003f, 37.f) * (0.78f * Sine(T, 138.f, Pitch, -790.f) + 0.56f * Noise.Low)
 					+ Strike(T, 0.002f, 76.f) * (0.70f * Noise.Band + 0.24f * Noise.Air);
 			case ESfx::Kill:
-				return Strike(T, 0.004f, 23.f) * (0.72f * Sine(T, 135.f, Pitch, -470.f) + 0.37f * Noise.Low)
-					+ Strike(T, 0.0015f, 42.f) * (0.55f * Noise.Band + 0.36f * Noise.Air)
-					+ Strike(T - 0.065f, 0.004f, 52.f) * (0.40f * Noise.Band + 0.26f * Noise.Air);
+			{
+				const float Slap = Strike(T, 0.0014f, 110.f) * (0.92f * Noise.Band + 0.52f * Noise.Air);
+				const float Mud = Strike(T, 0.0038f, 47.f) * (0.84f * Sine(T, 157.f, Pitch, -1680.f)
+					+ 0.29f * Sine(T, 286.f, Pitch, -3000.f) + 0.68f * Noise.Low);
+				const float Spray = Strike(T - 0.008f, 0.003f, 72.f) * (0.67f * Noise.Band + 0.28f * Noise.Air);
+				const auto Droplet = [&](float Offset, float Hertz)
+				{
+					const float Time = T - Offset;
+					return Strike(Time, 0.0018f, 138.f) * (0.49f * Noise.Band + 0.41f * Noise.Air
+						+ 0.27f * Sine(Time, Hertz, Pitch, -2400.f));
+				};
+				return Slap + Mud + Spray + 0.84f * Droplet(0.046f, 520.f)
+					+ 0.61f * Droplet(0.081f, 415.f) + 0.43f * Droplet(0.116f, 335.f);
+			}
 			case ESfx::Pickup:
 				return 0.74f * Bell(T, 743.f, Pitch, 26.f) + 0.40f * Bell(T - 0.052f, 1114.f, Pitch, 25.f);
 			case ESfx::LevelUp:

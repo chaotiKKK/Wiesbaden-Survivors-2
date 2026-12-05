@@ -665,6 +665,14 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatLight;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatDust;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatMarks;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> EnemyDefeatMarkOutline;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> EnemyDefeatGroundShade;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyDefeatGroundLight;
 	TSet<uint32> TraceEnemyDefeatVisuals;
 	int32 EnemyDefeatTraceCount = 0;
 	uint8 CapturedEnemyDefeatProfiles = 0;

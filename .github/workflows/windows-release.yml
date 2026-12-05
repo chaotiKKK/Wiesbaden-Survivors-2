@@ -5,6 +5,7 @@ on:
     tags:
       - "v*"
       - "!v0.5.3"  # Unreal 5.9 Family & Friends beta uses the verified paired packages.
+      - "!v0.5.4"  # Unreal 5.9 Family & Friends beta uses the verified paired packages.
 
 permissions:
   contents: write
