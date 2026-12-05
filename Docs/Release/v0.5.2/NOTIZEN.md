@@ -1,6 +1,5 @@
 **[Windows x64 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Windows-x64.zip)** · **[Android ARM64 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Android-arm64.apk)** · [SHA-256-Prüfsummen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/SHA256SUMS.txt)
 
-> **Entwurf:** Die Links sind für die geplante Veröffentlichung von Version 0.5.2 vorgesehen. Die Dateien stehen erst nach deren Veröffentlichung bereit.
 
 ## Geburtstagsedition · Version 0.5.2
 
@@ -21,20 +20,28 @@ Alles Gute zum Geburtstag, Sylvia! Diese Edition ist dir gewidmet. Über Wiesbad
 
 **Leonidas** ist acht Jahre alt, hat lange blonde Haare und hält die Gegner mit seinem Löschwasserstrahl auf Abstand. **Sylvia** weiß alles, kann alles und wirft zwölf Dartpfeile, bevor sie nachlädt. Mit ihrem Bullseye schickt sie alle zwölf gleichzeitig ins Ziel. **Sebastian**, der ITler, setzt auf Tesla-Angriffe und seinen Phasenstoß. **Ranger** ergänzt das Team mit seinem Scharfschützengewehr.
 
-Die folgenden Bilder stammen aus der veröffentlichten Version **0.5.0** und zeigen die Figuren und Schauplätze der Geburtstagsedition. Die nachfolgenden Änderungen an Titelmenü und Boden sind darin noch nicht zu sehen.
+Titelmenü und Arenabilder stammen aus dem Windows-Download dieser Version. Die vier Arenabilder zeigen kontrollierte Kampfszenen. Die Blender-Aufnahme darunter zeigt die vier eingesetzten Figuren aus der Nähe.
+
+![Titelmenü mit Wiesbadener Skyline und Geburtstagswidmung](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/titel.png)
 
 ![Leonidas, Sylvia, Sebastian und Ranger als 3D-Modelle in Blender](https://raw.githubusercontent.com/chaotiKKK/Wiesbaden-Survivors-2/v0.5.0/Docs/Release/v0.5.0/figuren.jpg)
 
 | **Leonidas · Kurpark** | **Sylvia · Warmer Damm** |
 | --- | --- |
-| ![Leonidas mit Löschwasser im Kurpark, Version 0.5.0](https://raw.githubusercontent.com/chaotiKKK/Wiesbaden-Survivors-2/v0.5.0/Docs/Release/v0.5.0/leonidas-kurpark.jpg) | ![Sylvia mit Darts am Warmen Damm, Version 0.5.0](https://raw.githubusercontent.com/chaotiKKK/Wiesbaden-Survivors-2/v0.5.0/Docs/Release/v0.5.0/sylvia-warmerdamm.jpg) |
+| ![Leonidas mit Löschwasser im Kurpark, Version 0.5.2](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/leonidas-kurpark.png) | ![Sylvia mit Darts am Warmen Damm, Version 0.5.2](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/sylvia-warmerdamm.png) |
 
 | **Sebastian · Innenstadt** | **Ranger · Rheinufer** |
 | --- | --- |
-| ![Sebastian mit Tesla-Ausrüstung in der Innenstadt, Version 0.5.0](https://raw.githubusercontent.com/chaotiKKK/Wiesbaden-Survivors-2/v0.5.0/Docs/Release/v0.5.0/sebastian-innenstadt.jpg) | ![Ranger mit Scharfschützengewehr am Rheinufer, Version 0.5.0](https://raw.githubusercontent.com/chaotiKKK/Wiesbaden-Survivors-2/v0.5.0/Docs/Release/v0.5.0/ranger-rheinufer.jpg) |
+| ![Sebastian mit Tesla-Ausrüstung in der Innenstadt, Version 0.5.2](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/sebastian-innenstadt.png) | ![Ranger mit Scharfschützengewehr am Rheinufer, Version 0.5.2](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/ranger-rheinufer.png) |
 
 ### Installation und LAN
 
 - **Windows:** Das ZIP vollständig entpacken und `Windows\WiesbadenSurvivors2.exe` starten. Die LAN-Hilfe liegt im entpackten Ordner.
 - **Android:** Die APK auf einem passenden ARM64-Gerät öffnen und installieren.
 - **Zusammen spielen:** Beide Geräte benötigen dieselbe Spielversion und eine Verbindung zum selben lokalen Netzwerk. Eine Person eröffnet die Wartelobby; die andere sucht sie im LAN oder tritt über die lokale IPv4-Adresse bei. Sind mindestens zwei Spieler in der Lobby, startet der Gastgeber die Partie.
+
+### Getestet
+
+Gebaut mit Unreal Engine 5.8.3. Ein Poco F7 Pro eröffnete die Wartelobby und startete die Partie nach dem Beitritt eines Windows-PCs über WLAN. Auf dem Poco wurden kostenlose Stufenbelohnungen, ein Kauf im separaten Händler und „Fertig“ bis zur zweiten Welle geprüft. Ein zusätzlicher Test auf einem PC belegte außerdem die unabhängigen Belohnungen und Einkäufe beider Spieler. Tests mit Windows als Gastgeber und mit zwei physischen Windows-PCs stehen für 0.5.2 noch aus.
+
+Auf Android kann bei 135 % Schriftgröße ein zusammengesetztes Wort in einer Belohnungskarte ungünstig umbrechen. Nach der eigenen Wahl bleiben die Karten deaktiviert, bis die anderen Spieler gewählt haben. Ein ausdrücklicher Wartehinweis fehlt in dieser Version.

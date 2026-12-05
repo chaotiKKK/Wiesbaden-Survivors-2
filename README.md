@@ -1,6 +1,6 @@
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Für Windows herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.0/WiesbadenSurvivors2-0.5.0-Windows-x64.zip)** · **[Für Android herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.0/WiesbadenSurvivors2-0.5.0-Android-arm64.apk)** · [Release mit Screenshots](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.0)
+**[Für Windows herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Windows-x64.zip)** · **[Für Android herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Android-arm64.apk)** · [Release mit Screenshots](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.2)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein oder im LAN-Koop, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet und wurde mit **Unreal Engine 5.8.3** gebaut.
 
@@ -8,9 +8,9 @@ Leonidas hält Gegner mit dem Löschwasserstrahl auf Abstand. Sylvia wirft zwöl
 
 ## Starten und gemeinsam spielen
 
-Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.exe` starten. Unter Android die APK auf einem ARM64-Gerät mit Vulkan oder OpenGL ES 3.2 installieren. Für LAN-Koop brauchen beide Geräte Version 0.5.0 und dasselbe lokale Netzwerk.
+Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.exe` starten. Unter Android die APK auf einem ARM64-Gerät mit Vulkan oder OpenGL ES 3.2 installieren. Für LAN-Koop brauchen beide Geräte Version 0.5.2 und dasselbe lokale Netzwerk.
 
-Im Titelmenü öffnet **Spiel starten** die Solo- und LAN-Lobby. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
+Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **LAN eröffnen** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
 
 ## Entwicklung und Tests
 

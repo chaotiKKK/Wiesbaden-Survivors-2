@@ -1,5 +1,17 @@
 # LAN-Abnahme für Wiesbaden Survivors 2
 
+## Geburtstagsedition 0.5.2
+
+Für die Abnahme beide Geräte im selben lokalen Netzwerk mit Version 0.5.2 starten. Das Windows-ZIP vollständig entpacken und die Prüfsumme mit `Get-FileHash -Algorithm SHA256` abgleichen. [Windows-ZIP](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Windows-x64.zip) · [Android-APK](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Android-arm64.apk) · [Prüfsummen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/SHA256SUMS.txt)
+
+1. Im Titelmenü **Spiel starten** öffnen. Der Gastgeber wählt Figur, Arena und **LAN eröffnen**. Allein bleibt **Partie starten** deaktiviert.
+2. Der Gast wählt seine Figur und sucht das Spiel über **LAN suchen** oder gibt die lokale IP des Hosts ein und tippt auf **Verbinden**. Sobald beide Figuren in der Wartelobby stehen, startet der Gastgeber.
+3. Beide spielen bis zur ersten Belohnungsphase. Jeder wählt pro erreichter Stufe selbst einen kostenlosen Charakterwert. Die erste Wahl darf weder die Auswahl des Mitspielers verbrauchen noch Material abziehen.
+4. Nach den Stufenwahlen erscheint der Händler. Beide Spieler können auf ihrer eigenen Auslage Waffen und Gegenstände kaufen. Die Materialkasse ist gemeinsam. Die nächste Welle beginnt, wenn alle aktiven Spieler **Fertig** gewählt haben.
+5. Den Gast nach einem gemeinsamen Wellenstart über **Menü** zum Titel zurückkehren lassen. Anschließend den erneuten Beitritt zur selben Partie und das Beenden auf beiden Geräten prüfen. Für eine vollständige Abnahme auch die Host-Rollen tauschen und den Lauf auf einem zweiten physischen Windows-PC wiederholen.
+
+Auf einem Windows-Gast ist keine eingehende Freigabe für einen neuen Host erforderlich. Falls Windows die Partie eröffnet, prüft das mitgelieferte `LAN_Setup.ps1 -CheckOnly` die Regel für die tatsächliche Shipping-EXE. Bei einem Update im selben Installationsordner gilt die vorhandene Regel weiter, solange der Pfad zur EXE gleich bleibt. Die kombinierte Windows–Poco-Abnahme und die Grenzen der geprüften Richtung stehen in der [Übergabe](../HANDOFF.md).
+
 ## Geburtstagsedition 0.5.0
 
 Der Test braucht zwei physische Windows-PCs im selben WLAN oder LAN. Beide entpacken das gleiche Windows-ZIP vollständig. Die SHA-256-Prüfsumme des ZIPs lässt sich mit `Get-FileHash -Algorithm SHA256` gegen die veröffentlichte Prüfsummenliste vergleichen. [Windows-ZIP](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.0/WiesbadenSurvivors2-0.5.0-Windows-x64.zip) · [SHA-256-Prüfsummen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.0/SHA256SUMS.txt)
