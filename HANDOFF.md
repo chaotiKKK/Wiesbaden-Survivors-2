@@ -10,7 +10,7 @@ Stand 2026-12-05. Die Geburtstagsedition 0.5.0 wird für Windows x64 und Android
 - **Arenen und Kampf.** Die ersten beiden Wellen enthalten je einen UFO-Aufklärer. Gegner kommen mit Vorwarnung von mehreren Flanken. Der Löschwasserstrahl ist durchgehend gestaltet, Sylvias zwölf Darts haben 1,5 s Nachladezeit und treffen bei der Ultimativfähigkeit gemeinsam als Bullseye. Draußen ziehen Wolken durch, im Kurpark bewegen sich ausgewählte Kronen und die Brunnenfontänen.
 - **Texturauswahl.** Auflösung, Materialkarten und Lizenzangaben für Boden, Gelände und Mauerwerk stehen in [Docs/Arena-Texturauswahl.md](Docs/Arena-Texturauswahl.md). Das Rechercheergebnis ist für die nächste Arenaüberarbeitung dokumentiert.
 
-Die öffentlichen [Release-Notizen](Docs/Release/v0.5.0/NOTIZEN.md) enthalten die direkten Downloads und Screenshots von Titelmenü und vier Arenen. Die Blender-Ansicht zeigt die vier Meshy-Figuren aus der Nähe.
+Die Geburtstagsedition wurde am 5. Dezember 2026 um 09:23 Uhr MEZ auf GitHub veröffentlicht. Die deutschen Release-Notizen enthalten direkte Downloads und Screenshots von Titelmenü und vier Arenen. Die Blender-Ansicht zeigt die vier Meshy-Figuren aus der Nähe. [Öffentlicher Release v0.5.0](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.0)
 
 ### Paketnachweis und Geräteprüfung
 
@@ -29,7 +29,11 @@ Der Dichtelauf des Windows-Shipping-Builds dokumentiert normale Treffer bei 297,
 
 Für den Zwei-PC-Test fehlt ein zweiter physischer Windows-PC. Beim Hosting unter Windows kann `LAN_Setup.ps1` die Regeln einmal pro festem Spielpfad für das lokale Subnetz einrichten. Im Testnetz ist das Windows-Profil „Öffentlich“ aktiv. Der mitgelieferte Parameter `-PublicLan` begrenzt die Freigabe auf den gewählten Adapter und die lokale Adresse.
 
-Der Windows-Build in GitHub Actions benötigt einen registrierten Windows-Runner mit dem Label `unreal-5.8`. Zum Prüftermin hatte dieses Repository keinen selbstgehosteten Runner. Der separate Actions-Workflow für die veröffentlichte ZIP und APK läuft auf einem von GitHub bereitgestellten Ubuntu-Runner.
+Zwei Instanzen aus dem veröffentlichten Windows-ZIP bestanden den Test auf demselben PC über dessen WLAN-Adresse. Der Host lauschte auf den Spiel- und Suchports. Der Gast trat per IP bei. Bewegung in beide Richtungen, gemeinsame Wellen und Level-Ups sowie beide regulären Exits wurden erfasst. Der Bericht liegt unter `LAN/Windows-zwei-Prozesse.json`.
+
+Der auf GitHub gehostete Workflow hat die öffentliche Windows-ZIP und Android-APK heruntergeladen und beide SHA-256-Prüfsummen und Archivstrukturen bestätigt. [Bestandener Actions-Lauf](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47498883820)
+
+Der Windows-Buildjob steht in der Warteschlange. Er braucht einen registrierten Windows-Runner mit dem Label `unreal-5.8`. Zum Prüftermin hatte dieses Repository keinen selbstgehosteten Runner. [Unreal-Windows-Buildjob](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47498338436)
 
 ## Frühere Geburtstagsfassung 0.4.0
 

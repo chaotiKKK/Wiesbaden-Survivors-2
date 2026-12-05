@@ -240,7 +240,7 @@ def compare(project: Path, engine: Path, out: Path, timeout: int) -> dict:
         if not executable.is_file():
             raise FileNotFoundError(executable)
     # Both profiles share one Development build on the same host and GPU.
-    command = [str(editor_cmd), str(project), "-NullRHI", "-ExecCmds=Automation RunTests WS2.",
+    command = [str(editor_cmd), str(project), "-NullRHI", "-ForceLogFlush", "-ExecCmds=Automation RunTests WS2.",
                "-TestExit=Automation Test Queue Empty"]
     automation = automation_results(run_engine(command, out / "automation", project.parent, timeout))
     variants = {}
