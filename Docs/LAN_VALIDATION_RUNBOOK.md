@@ -1,4 +1,17 @@
-# LAN Validation Runbook (Wiesbaden Survivors 2.0)
+# LAN-Abnahme für Wiesbaden Survivors 2
+
+## Geburtstagsedition 0.5.0
+
+Der Test braucht zwei physische Windows-PCs im selben WLAN oder LAN. Beide entpacken das gleiche Windows-ZIP vollständig. Die SHA-256-Prüfsumme des ZIPs lässt sich mit `Get-FileHash -Algorithm SHA256` gegen die veröffentlichte Prüfsummenliste vergleichen. [Windows-ZIP](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.0/WiesbadenSurvivors2-0.5.0-Windows-x64.zip) · [SHA-256-Prüfsummen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.0/SHA256SUMS.txt)
+
+1. Auf dem Host im entpackten Ordner `WiesbadenSurvivors2` vor dem ersten Spielstart einmal `LAN_Setup.ps1` ausführen. Der Helfer benötigt Administratorrechte, bindet die Freigabe an den Shipping-Pfad und begrenzt sie auf das lokale Subnetz. Im mitgelieferten `LAN_README.txt` steht die Variante `-PublicLan -LanIp` für ein bekanntes LAN mit dem Windows-Profil „Öffentlich“.
+2. Beide starten `Windows\WiesbadenSurvivors2.exe`. Der Host wählt unter **Spiel starten** einen Schauplatz und **LAN hosten**. Der Gast wählt **LAN suchen**. Wenn die automatische Suche im Netz ausfällt, trägt der Gast die auf dem Host angezeigte IPv4-Adresse ein und wählt **Verbinden**.
+3. Beide spielen durch mindestens zwei Wellen. Auf beiden Geräten sollen Bewegung, Gegner, Projektile, Wellen und Level-Ups übereinstimmen. In der Händlerpause geht es über **Weiter ohne Kauf** in die nächste Welle.
+4. Der Gast geht über **Menü** zum Titel und tritt derselben Partie erneut bei. Der Host beendet anschließend die Runde über **Menü**. Zum Abschluss die Rollen tauschen, damit beide Windows-PCs einmal als Host geprüft sind.
+
+Beim Update im selben Installationsordner gilt die einmal eingerichtete Regel weiter, solange der Pfad zur Shipping-EXE gleich bleibt. Der WLAN-Koop zwischen Windows und Poco F7 Pro sowie der Test mit zwei Windows-Instanzen auf einem PC sind bereits dokumentiert. [Aktuelle Übergabe](../HANDOFF.md)
+
+## Technischer Referenzlauf 0.2.0
 
 This runbook turns the single-machine LAN proof into a repeatable two-device
 acceptance procedure.  It covers firewall setup, SmartScreen, the split-role
