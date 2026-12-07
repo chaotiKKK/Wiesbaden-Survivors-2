@@ -115,6 +115,19 @@ void AWS2PlayerPawn::BuildHeroRig()
 	}
 	HeroRig->SetAnimInstanceClass(nullptr);
 	HeroRig->SetSkeletalMeshAsset(bReady ? Mesh : nullptr);
+	WeaponCarryBone = NAME_None;
+	if (bReady)
+	{
+		const FName CarryBones[] = {TEXT("Chest"), TEXT("Spine2"), TEXT("Spine_02"), TEXT("Spine1"), TEXT("Spine")};
+		for (const FName Bone : CarryBones)
+		{
+			if (HeroRig->GetBoneIndex(Bone) != INDEX_NONE)
+			{
+				WeaponCarryBone = Bone;
+				break;
+			}
+		}
+	}
 	ApplyMeshyHeroMaterial(*HeroRig);
 	HeroRigTimeline = bReady ? Timeline : nullptr;
 	HeroRig->SetVisibility(bReady);

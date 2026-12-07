@@ -5,9 +5,16 @@
 #include "WS2EnemyMelee.h"
 #include "WS2EvadePath.h"
 #include "WS2GameMode.h"
+#include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WaveCadence.h"
 #include "WS2WaveSpawnPlacementPolicy.h"
+#include "WS2CombatCameraFraming.h"
+
+namespace
+{
+	constexpr double StandingSpawnClearance = 268.0;
+}
 
 bool UWS2WaveDirector::TryChooseInnenstadtBossEntry(const AWS2Arena& Arena, const AWS2Crowd& Crowd,
 	float Radius, FBossEntry& OutEntry) const
@@ -108,7 +115,6 @@ bool UWS2WaveDirector::CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Cr
 	OutNearest = 0.f;
 	OutStanding = 0;
 
-	constexpr double StandingClearance = 268.0;
 	double NearestSq = TNumericLimits<double>::Max();
 	bool bAvoidDownedPawn = true;
 	for (const AWS2PlayerPawn* Pawn : GameMode->GetPlayerPawns())
@@ -131,7 +137,7 @@ bool UWS2WaveDirector::CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Cr
 		return false;
 	}
 	OutNearest = static_cast<float>(FMath::Sqrt(NearestSq));
-	if (!bAvoidDownedPawn || NearestSq <= FMath::Square(StandingClearance + ExtraClearance))
+	if (!bAvoidDownedPawn || NearestSq <= FMath::Square(StandingSpawnClearance + ExtraClearance))
 	{
 		return false;
 	}
@@ -147,7 +153,7 @@ bool UWS2WaveDirector::CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Cr
 	return !Crowd.FindNearestEnemy(Entry.Position, Entry.Radius + 12.f, Neighbor, -1.f, true);
 }
 
-bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count)
+bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count, float SecondsAfterWarning)
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const TArray<AWS2PlayerPawn*>& Players = GameMode->GetPlayerPawns();
@@ -170,22 +176,25 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 	{
 		return false;
 	}
-	// Client cameras are local-only. Approximate a wide, density-zoomed view
-	// around every pawn; favor (never require) points outside every estimate.
-	// Small arenas or separated co-op players can cover the entire arena.
-	const FVector2D Extent = Arena.GetExtent();
-	constexpr double ReferenceAspect = 16.0 / 9.0;
-	const double Panorama = FMath::Max(Extent.Y, Extent.X / ReferenceAspect);
-	const double HalfVertical = Panorama * 0.53 / ReferenceAspect * 1.14;
-	const FVector2D ConservativeHalfView(HalfVertical, HalfVertical * (21.0 / 9.0));
-	constexpr double CameraLeadMargin = 100.0;
+	// Client cameras are local-only. Plan for a wide viewport and some growth
+	// during the warning. Small arenas or separated players can cover every spawn.
+	const bool bBoss = Crowd.HasBossAlive();
+	const int32 ForecastAlive = Crowd.GetAliveCount() + Count + 8;
+	const FVector2D ConservativeHalfView = WS2::CombatFraming::EstimatedHalfView(Arena.GetExtent(), ForecastAlive, bBoss);
+	const double CameraLeadMargin = bBoss ? 180.0 : 100.0;
 
 	const int32 FirstFlank = (Wave + 3 * SpawnBeatIndex + SpawnBeatAttempt) % 4;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		FSpawnEntry Entry;
 		Entry.DefIndex = Queue[Index];
-		Entry.Radius = Db.EnemyByIndex(Entry.DefIndex).Radius;
+		const WS2::FEnemyDef& Enemy = Db.EnemyByIndex(Entry.DefIndex);
+		Entry.Radius = Enemy.Radius;
+		const bool bGroundContact = !Enemy.bFly && (Enemy.AI == TEXT("chase") || Enemy.AI == TEXT("tank"));
+		const WS2::SpawnPlacement::FLateContactWindow ContactWindow = WS2::SpawnPlacement::LateContactWindow(
+			bGroundContact, Queue.Num(), Enemy.Speed, Entry.Radius, SecondsAfterWarning);
+		const double NearMinimum = ContactWindow.IsActive() ? StandingSpawnClearance + PlanningClearance + 2.0 : 386.0;
+		const double NearMaximum = ContactWindow.NearSampleLimit(NearMinimum, 640.0);
 		const FVector2D Focus = StandingPositions[(SpawnBeatIndex + Index) % StandingPositions.Num()];
 		const int32 PreferredFlank = (FirstFlank + Index * 3) % 4;
 		const auto AdjacentToPending = [this, &Entry]
@@ -197,6 +206,7 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 			});
 		};
 		double BestScore = TNumericLimits<double>::Max();
+		double BestShortfall = TNumericLimits<double>::Max();
 		FSpawnEntry Best;
 		for (int32 FlankIndex = 0; FlankIndex < 4; ++FlankIndex)
 		{
@@ -205,7 +215,8 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 			{
 				const double Angle = (Entry.Side * 90.0 + PlacementRng.Range(-41.f, 41.f)) * UE_PI / 180.0;
 				const double Distance = Sample < NearSamplesPerFlank
-					? PlacementRng.Range(386.f, 640.f) : PlacementRng.Range(640.f, 1040.f);
+					? PlacementRng.Range(static_cast<float>(NearMinimum), static_cast<float>(NearMaximum))
+					: PlacementRng.Range(640.f, 1040.f);
 				Entry.Position = Focus + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * Distance;
 				if (AdjacentToPending())
 				{
@@ -227,8 +238,11 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 				}
 				const double Score = WS2::SpawnPlacement::VisibilityPenalty(EstimatedViews) + FMath::Abs(Distance - PreferredDistance)
 					+ FlankIndex * 56.0 + (bOpenApproach ? 0.0 : 135.0);
-				if (Score < BestScore)
+				// Among comparably reachable positions keep the existing visibility and flank preference.
+				const double Shortfall = ContactWindow.Shortfall(Distance, bOpenApproach);
+				if (Shortfall < BestShortfall || (Shortfall == BestShortfall && Score < BestScore))
 				{
+					BestShortfall = Shortfall;
 					BestScore = Score;
 					Best = Entry;
 				}
@@ -257,6 +271,27 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 		if (Best.DefIndex == INDEX_NONE)
 		{
 			break;
+		}
+		if ((bTraceCadence || bTraceWaveApproach) && ContactWindow.IsActive())
+		{
+			const double Distance = FVector2D::Distance(Focus, Best.Position);
+			const bool bOpen = WS2EnemyMelee::IsClear(Arena, Best.Position, Focus);
+			const double Shortfall = ContactWindow.Shortfall(Distance, bOpen);
+			if (bTraceCadence)
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("WAVE SPAWN APPROACH wave=%d beat=%d id=%s distance=%.1f limit=%.1f open=%d shortfall=%.1f remaining=%.3f"),
+					Wave, SpawnBeatIndex, *Enemy.Id, Distance, ContactWindow.DistanceLimit, bOpen ? 1 : 0,
+					Shortfall, SecondsAfterWarning));
+			}
+			if (bTraceWaveApproach)
+			{
+				Best.ApproachLimit = ContactWindow.DistanceLimit;
+				Best.PlannedDistance = Distance;
+				Best.PlannedShortfall = Shortfall;
+				Best.PlannedRemaining = SecondsAfterWarning;
+				Best.bPlannedOpen = bOpen;
+			}
 		}
 		PendingSpawns.Add(Best);
 	}

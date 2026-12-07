@@ -56,8 +56,8 @@ namespace
 		case EStyle::Slug:
 			return {TEXT("slug"), {Wake(5.3, 0.64f), {{0, 0}, {Length * 1.10, Width}, 0, 1.52f, true}}};
 		case EStyle::Water:
-			return {TEXT("drop"), {Wake(Width * 0.64, 0.50f), {{2, 0}, {Length, Width}, 0, 1.12f, true},
-				{{5, -Width * 0.18}, {Length * 0.47, Width * 0.26}, -11, 1.72f, true}}};
+			return {TEXT("drop"), {Wake(Width * 0.64, 0.45f), {{2, 0}, {Length, Width}, 0, 1.08f, true},
+				{{5, -Width * 0.18}, {Length * 0.39, Width * 0.25}, -11, 1.26f, true}}};
 		case EStyle::Sonic:
 			return {TEXT("wave"), {{{-9, 0}, {Trail, 5}, 0, 0.50f, false},
 				{{1, -Width * 0.27}, {Width * 0.72, 4}, 50, 1.36f, false},

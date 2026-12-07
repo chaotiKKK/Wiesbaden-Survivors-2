@@ -404,9 +404,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const bool bSprite = Row >= 0;
 		const bool bCoverImpact = IsCoverImpact(Kind);
 		const bool bSplash = Kind == EWS2WeaponFxKind::CoverSplash;
+		const bool bWaterJet = Kind == EWS2WeaponFxKind::WaterJet && Style == EWS2WeaponStyle::Water;
 		const int32 ColorFrame = (bCore ? 4 : 0) + Frame;
-		const int32 Key = bCoverImpact
-			? static_cast<int32>(EWS2WeaponStyle::Count) * WeaponLayerStride + (bSplash ? 8 : 0) + ColorFrame
+		const int32 SpecialLayerBase = static_cast<int32>(EWS2WeaponStyle::Count) * WeaponLayerStride;
+		const int32 Key = bCoverImpact ? SpecialLayerBase + (bSplash ? 8 : 0) + ColorFrame
+			: bWaterJet ? SpecialLayerBase + (bSprite ? 24 + Row * 4 + Frame : 16 + ColorFrame)
 			: static_cast<int32>(Style) * WeaponLayerStride
 				+ (bSprite ? (bMuted ? 24 : 0) + Row * 4 + Frame : 16 + ColorFrame);
 		if (const auto* Existing = WeaponFxLayers.Find(Key))
@@ -433,20 +435,24 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Material, Component);
 		const FLinearColor Tint = bCoverImpact
 			? (bSplash ? FLinearColor(0.055f, 0.72f, 1.0f) : FLinearColor(1.0f, 0.32f, 0.04f))
-			: WS2WeaponVisual::Profile(Style).Tint;
+			: bWaterJet ? (bSprite ? FLinearColor(0.62f, 0.84f, 0.90f) : FLinearColor(0.12f, 0.43f, 0.54f))
+				: WS2WeaponVisual::Profile(Style).Tint;
 		const float Strength = 1.f - Frame * 0.21f;
 		if (bSprite)
 		{
 			Mid->SetVectorParameterValue(TEXT("Tint"), Tint);
 			Mid->SetScalarParameterValue(TEXT("Row"), Row);
 			Mid->SetScalarParameterValue(TEXT("Frame"), Frame);
-			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bMuted ? 0.92f : 3.15f));
+			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bWaterJet ? 0.86f : bMuted ? 0.92f : 3.15f));
 		}
 		else
 		{
-			const float WhiteMix = Kind == EWS2WeaponFxKind::CoverSpark ? 0.41f : 0.68f;
+			const bool bWaterLayer = Style == EWS2WeaponStyle::Water || bSplash;
+			const float WhiteMix = bWaterJet ? 0.64f : bWaterLayer ? 0.34f : Kind == EWS2WeaponFxKind::CoverSpark ? 0.41f : 0.68f;
 			const FLinearColor Color = bCore ? FMath::Lerp(Tint, FLinearColor::White, WhiteMix) : Tint;
-			Mid->SetVectorParameterValue(TEXT("Color"), Color * Strength * (bCore ? 1.9f : 0.73f));
+			const float Intensity = bWaterJet ? (bCore ? 0.94f : 0.66f)
+				: bWaterLayer ? (bCore ? 1.20f : 0.82f) : (bCore ? 1.9f : 0.73f);
+			Mid->SetVectorParameterValue(TEXT("Color"), Color * Strength * Intensity);
 		}
 		Component->SetMaterial(0, Mid);
 		AddInstanceComponent(Component);
@@ -486,6 +492,8 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const FVector2D Side(-Direction.Y, Direction.X);
 		const bool bImpact = Fx.Kind == EWS2WeaponFxKind::Impact;
 		const bool bMuzzle = Fx.Kind == EWS2WeaponFxKind::Muzzle;
+		const bool bDartContact = (bImpact || Fx.Kind == EWS2WeaponFxKind::Deflect)
+			&& Fx.Aperture == static_cast<float>(EWS2ProjectileSilhouette::Dart);
 		const TCHAR* Family = WS2WeaponVisual::Profile(Fx.Style).Family;
 		const bool bOmitImpact = bLayoutFixture && bImpact && (Omit == TEXT("all") || Omit == Family);
 		const TConstArrayView<FBox2D> Guards(Protected.GetData(), bMuzzle ? MuzzleGuardCount : Protected.Num());
@@ -682,31 +690,48 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		}
 		case EWS2WeaponFxKind::Impact:
 		{
-			const bool bFluid = Fx.Style == EWS2WeaponStyle::Water;
 			const double Size = Fx.Size * FMath::Lerp(1.0, 1.23, Motion);
-			Sprite(Fx.Start, bFluid ? 2 : 1, Heading, Size, Size);
+			FParticleFan Fan = ParticleFan(Fx.Style);
+			if (bDartContact)
+			{
+				// Pinpoint contact at the dart tip, followed by two short splitting glints.
+				Sprite(Fx.Start, 1, Heading, Size * 0.78, Size * 0.38, Fx.StartHeight);
+				Fan = {25.0, 31.0, 13.0, 15.0, 2.45, 2};
+				EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 43.0, 0.78, 1.32));
+				break;
+			}
+			const int32 StyleRow = MuzzleRow(Fx.Style);
+			const int32 ContactRow = StyleRow == 0 ? 1 : StyleRow;
+			const bool bFluid = Fx.Style == EWS2WeaponStyle::Water;
+			const bool bPressure = ContactRow == 3;
+			Sprite(Fx.Start, ContactRow, Heading, Size * (bPressure ? 1.15 : 1.0), Size, Fx.StartHeight);
+			const double Travel = 1.0 - FMath::Square(1.0 - Motion);
 			for (const double Sign : {-1.0, 1.0})
 			{
-				const double Travel = 1.0 - FMath::Square(1.0 - Motion);
 				const FVector2D Drift = (Direction * (bFluid ? 0.52 : 0.8) + Side * Sign) * Travel * Size * 0.68;
-				Sprite(Fx.Start + Drift, bFluid ? 2 : 1, Heading + Sign * (bFluid ? 53.0 : 34.0),
-					Size * 0.50, Size * (bFluid ? 0.42 : 0.27));
+				Sprite(Fx.Start + Drift, ContactRow, Heading + Sign * (bFluid ? 53.0 : 34.0),
+					Size * 0.50, Size * (bFluid ? 0.42 : 0.27), Fx.StartHeight + Travel * (bFluid ? 14.0 : 4.0));
 			}
-			EmitFan(ParticleFan(Fx.Style), ReferenceHeight, FMath::Clamp(Size / 48.0, 0.72, 1.35));
+			EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 48.0, 0.72, 1.35));
 			break;
 		}
 		case EWS2WeaponFxKind::Deflect:
 		{
-			// A shallow contact flare throws two short glints back towards the shooter.
-			const double Travel = 4.0 + Motion * Fx.Size;
+			// Follow the reflected flight vector of a glancing strike.
+			const bool bWater = Fx.Style == EWS2WeaponStyle::Water;
+			const double Travel = 4.0 + Motion * Fx.Size * (bDartContact ? 1.32 : 1.0);
+			const double Spread = bDartContact ? 13.0 : bWater ? 65.0 : 36.0;
 			for (const double Sign : {-1.0, 1.0})
 			{
-				const FVector2D Ricochet = Direction.GetRotated(Sign * 44.0);
+				const FVector2D Ricochet = Direction.GetRotated(Sign * Spread);
 				const FVector2D End = Fx.Start + Ricochet * Travel;
-				const FVector2D Tail = End - Ricochet * FMath::Lerp(12.0, 2.5, Motion);
-				const double Height = ReferenceHeight + 44.0 * Motion * (1.0 - Motion);
-				Segment(Tail, End, FMath::Lerp(4.0, 1.2, Motion), false, Height, Height);
-				Segment(FMath::Lerp(Tail, End, 0.31), End, FMath::Lerp(2.15, 0.65, Motion), true, Height, Height);
+				const FVector2D Tail = End - Ricochet * FMath::Lerp(bDartContact ? 19.0 : 12.0, 2.5, Motion);
+				const double Height = Fx.StartHeight + 44.0 * Motion * (1.0 - Motion);
+				Segment(Tail, End, FMath::Lerp(bWater ? 6.0 : 4.0, 1.2, Motion), false, Height, Height);
+				if (!bWater)
+				{
+					Segment(FMath::Lerp(Tail, End, 0.31), End, FMath::Lerp(2.15, 0.65, Motion), true, Height, Height, true);
+				}
 			}
 			break;
 		}
@@ -751,8 +776,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		}
 		case EWS2WeaponFxKind::WaterJet:
 		{
-			// A pressure front grows from the nozzle, with a bright braided core,
-			// and a broken veil of spray that follows the projectile-driven front.
+			// The feed stays continuous while lighter streaks and drifting spray mark the flow.
 			const bool bProjectileJet = Fx.WaterTravelSeconds > 0.f;
 			const WS2WeaponVisual::FWaterJetSpan Wet = WS2WeaponVisual::WaterJetSpan(Fx, Age);
 			const double Span = Delta.Size();
@@ -769,27 +793,38 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			};
 			const auto CenterAt = [&](double T)
 			{
-				const double Ripple = FMath::Sin(T * 20.0 - Motion * 36.0) * Width * 0.21 * T;
+				const double Ripple = FMath::Sin(T * 15.0 - Motion * 30.0) * Width * 0.10 * T;
 				return Fx.Start + Direction * (T * Span) + Side * Ripple;
 			};
 			const auto StrandAt = [&](double T, double Phase)
 			{
 				return CenterAt(T) + Side * (FMath::Sin(T * 24.0 - Motion * 31.0 + Phase)
-					* Width * (0.09 + T * 0.13));
+					* Width * (0.035 + T * 0.105));
 			};
 			const int32 Sections = bProjectileJet ? 6 : 9;
 			for (int32 Section = 0; Section < Sections; ++Section)
 			{
-				const double A = FMath::Lerp(Wet.Tail, Wet.Front, static_cast<double>(Section) / Sections);
-				const double B = FMath::Lerp(Wet.Tail, Wet.Front, static_cast<double>(Section + 1) / Sections);
-				const double Pulse = 0.94 + 0.06 * FMath::Sin(B * 21.0 - Motion * 32.0);
-				const double Band = Width * Pulse * Flow * FMath::Lerp(0.52, 1.12, B);
+				// Layer sections slightly across their joins while keeping both ends on the simulated pulse.
+				const double A = FMath::Lerp(Wet.Tail, Wet.Front, FMath::Max(0.0, (Section - 0.12) / Sections));
+				const double B = FMath::Lerp(Wet.Tail, Wet.Front, FMath::Min(1.0, (Section + 1.12) / Sections));
+				const double Pulse = 0.96 + 0.04 * FMath::Sin(B * 18.0 - Motion * 27.0);
+				const double Band = Width * Pulse * Flow * FMath::Lerp(0.50, 0.97, B);
 				Segment(CenterAt(A), CenterAt(B), Band, false, HeightAt(A), HeightAt(B));
-				Segment(StrandAt(A, 0.0), StrandAt(B, 0.0), Band * 0.26, true, HeightAt(A) + 1.5, HeightAt(B) + 1.5);
-				Segment(StrandAt(A, UE_PI), StrandAt(B, UE_PI), Band * 0.11, true,
-					HeightAt(A) + 1.3, HeightAt(B) + 1.3, true);
+				if (bProjectileJet)
+				{
+					const double Sparkle = 0.5 + 0.5 * FMath::Sin(Section * 2.19 - Motion * 39.0);
+					const double Head = FMath::Lerp(A, B, FMath::Lerp(0.53, 0.89, Sparkle));
+					Segment(StrandAt(A, 0.0), StrandAt(Head, 0.0), Band * FMath::Lerp(0.13, 0.25, Sparkle),
+						true, HeightAt(A) + 1.5, HeightAt(Head) + 1.5);
+				}
+				else
+				{
+					Segment(StrandAt(A, 0.0), StrandAt(B, 0.0), Band * 0.21, true, HeightAt(A) + 1.5, HeightAt(B) + 1.5);
+					Segment(StrandAt(A, UE_PI), StrandAt(B, UE_PI), Band * 0.085, true,
+						HeightAt(A) + 1.3, HeightAt(B) + 1.3, true);
+				}
 			}
-			const int32 Drops = bProjectileJet ? 7 : 10;
+			const int32 Drops = bProjectileJet ? 9 : 10;
 			for (int32 Drop = 0; Drop < Drops; ++Drop)
 			{
 				const double Phase = FMath::Fmod(Motion * 2.25 + Drop * 0.318, 1.0);
@@ -797,9 +832,23 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				const double SideSign = Drop % 2 == 0 ? -1.0 : 1.0;
 				const double Fling = FMath::Tan(Spread * 0.32) * Span * Phase * Phase * (0.27 + 0.12 * (Drop % 4));
 				const FVector2D Tip = CenterAt(Ahead) + Side * SideSign * (Width * 0.38 + Fling);
-				const FVector2D Drift = (Direction * (13.0 + 8.0 * Phase) + Side * SideSign * 7.0) * Flow;
-				Segment(Tip - Drift, Tip, FMath::Lerp(5.5, 1.8, Phase) * Flow, Phase < 0.56,
+				const FVector2D Drift = (Direction * (7.0 + 6.0 * Phase) + Side * SideSign * 5.0) * Flow;
+				Segment(Tip - Drift, Tip, FMath::Lerp(5.7, 1.7, Phase) * Flow, Phase < 0.25,
 					HeightAt(Ahead) + 24.0 * Phase * (1.0 - Phase), HeightAt(Ahead), true);
+			}
+			if (bProjectileJet && (Wet.Front - Wet.Tail) * Span >= Width * 1.5)
+			{
+				for (int32 Puff = 0; Puff < 2 && AccentParticles < MaxAccentParticles; ++Puff)
+				{
+					const double Drift = FMath::Fmod(Motion * 1.95 + 0.51 * Puff, 1.0);
+					const double T = FMath::Lerp(Wet.Tail, Wet.Front, FMath::Lerp(0.48, 0.86, Drift));
+					const double Sign = Puff == 0 ? -1.0 : 1.0;
+					const int32 Before = Submitted;
+					Sprite(CenterAt(T) + Side * Sign * Width * FMath::Lerp(0.21, 0.67, Drift), 2,
+						Heading + Sign * 16.0, Width * FMath::Lerp(1.18, 2.42, Drift),
+						Width * FMath::Lerp(0.76, 1.48, Drift), HeightAt(T) + 8.0 * Drift);
+					AccentParticles += Submitted - Before;
+				}
 			}
 			// Only the area ability has an authored endpoint splash. Primary
 			// splashes come from actual enemy or cover contacts.
@@ -875,10 +924,10 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		if (bTrace && !TracedWeaponEffects.Contains(TraceKey))
 		{
 			TracedWeaponEffects.Add(TraceKey);
-			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f flight=%.5f"),
+			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f flight=%.5f dart=%d heading=%.2f"),
 				HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind),
 				WS2WeaponVisual::Profile(Fx.Style).Family, Row, Frame, Submitted, Fx.Size, Fx.Aperture,
-				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt, Fx.WaterTravelSeconds));
+				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt, Fx.WaterTravelSeconds, bDartContact ? 1 : 0, Heading));
 		}
 		if (!ShotStem.IsEmpty() && Motion >= 0.15f && Motion <= 0.68f && !CapturedWeaponEffectKinds.Contains(Kind)
 			&& !FScreenshotRequest::IsScreenshotRequested())

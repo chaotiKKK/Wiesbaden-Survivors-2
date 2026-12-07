@@ -31,7 +31,7 @@ struct FWS2WeaponFx
 	UPROPERTY() FVector2D End = FVector2D::ZeroVector;
 	UPROPERTY() float StartedAt = 0.f;
 	UPROPERTY() float Size = 0.f;
-	// Sweep/water spray angle in degrees, or the visual profile index for a tagged defeat cue.
+	// Sweep/water angle, defeat profile index, or projectile silhouette on contact.
 	UPROPERTY() float Aperture = 0.f;
 	UPROPERTY() float StartHeight = 72.f;
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;

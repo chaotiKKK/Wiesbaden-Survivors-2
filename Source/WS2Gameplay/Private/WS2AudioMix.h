@@ -14,6 +14,12 @@ namespace WS2Audio::Detail
 	{
 		return (Cue >= ESfx::WeaponPistol && Cue <= ESfx::WeaponHammer) || Cue == ESfx::WeaponDart;
 	}
+	// Protect only the first or last local shot when the combat bus is full.
+	// Generic impacts (24) and kills (26) give up a voice before a block (32).
+	constexpr float CombatVoicePriority(float BasePriority, bool bOwnWeapon, int32 OwnWeaponVoices)
+	{
+		return bOwnWeapon && OwnWeaponVoices == 1 && BasePriority < 28.f ? 28.f : BasePriority;
+	}
 	bool HasPlaybackDevice(const UWorld& World);
 	const TCHAR* CueName(ESfx Sfx);
 	void TraceTrigger(UWorld& World, ESfx Sfx, const FVector& Location, float Volume, const AActor* Source);
@@ -60,6 +66,7 @@ private:
 		double EndsAt;
 		float BaseGain;
 		float Priority;
+		bool bOwnWeapon;
 	};
 
 	static FCuePolicy GetPolicy(WS2Audio::ESfx Sfx);

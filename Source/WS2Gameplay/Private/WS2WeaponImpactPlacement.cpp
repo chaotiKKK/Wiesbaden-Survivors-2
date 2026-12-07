@@ -1,5 +1,19 @@
 #include "WS2WeaponImpactPlacement.h"
 
+WS2WeaponImpactPlacement::FContact WS2WeaponImpactPlacement::ProjectileContact(const FVector2D& EnemyCenter,
+	double EnemyRadius, const FVector2D& ProjectileCenter, const FVector2D& Incoming)
+{
+	const FVector2D Flight = Incoming.GetSafeNormal();
+	FVector2D Normal = (ProjectileCenter - EnemyCenter).GetSafeNormal();
+	if (Normal.IsNearlyZero() || FVector2D::DotProduct(Flight, Normal) > UE_DOUBLE_KINDA_SMALL_NUMBER)
+	{
+		// Initial overlap can leave the projectile center on the far side.
+		Normal = -Flight;
+	}
+	const FVector2D Ricochet = Flight - Normal * (2.0 * FVector2D::DotProduct(Flight, Normal));
+	return {EnemyCenter + Normal * EnemyRadius, Ricochet};
+}
+
 bool WS2WeaponImpactPlacement::Intersects(const FBox2D& Footprint, TConstArrayView<FBox2D> Protected)
 {
 	for (const FBox2D& Rect : Protected)

@@ -73,6 +73,14 @@ namespace WS2::WaveCadence
 		return 4 + (BeatIndex % 3 == 1 ? 1 : 0);
 	}
 
+	void RemoveReleasedFromQueue(TArray<int32>& Queue, TConstArrayView<int32> ReleasedIndices)
+	{
+		for (int32 Index = ReleasedIndices.Num() - 1; Index >= 0; --Index)
+		{
+			Queue.RemoveAt(ReleasedIndices[Index], 1, EAllowShrinking::No);
+		}
+	}
+
 	FVector2D EntrancePoint(const FVector2D& Extent, int32 Side, double Depth, double Lateral)
 	{
 		switch (Side)

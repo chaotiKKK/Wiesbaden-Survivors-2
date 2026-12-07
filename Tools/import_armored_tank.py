@@ -78,14 +78,14 @@ def read_sources(fbx, png, meta, asset=ASSET):
     return data
 
 
-def import_target(source, package, options=None):
+def import_target(source, package, options=None, *, replace_existing=False):
     folder, name = package.rsplit("/", 1)
     task = unreal.AssetImportTask()
     task.filename = str(source)
     task.destination_path = folder
     task.destination_name = name
     task.automated = True
-    task.replace_existing = False
+    task.replace_existing = replace_existing
     task.save = False
     if options is not None:
         task.options = options

@@ -19,6 +19,9 @@ struct FWS2CoopPlayer
 	int32 Slot = 0;
 
 	UPROPERTY()
+	int32 MaterialBalance = 0;
+
+	UPROPERTY()
 	FString PlayerName;
 
 	UPROPERTY()
@@ -68,7 +71,13 @@ struct FWS2CoopPlayer
 	bool bShopWeaponSlotsFull = false;
 
 	UPROPERTY()
+	FString ShopSynergyHint;
+
+	UPROPERTY()
 	TArray<FWS2ShopOffer> PersonalShopOffers;
+
+	UPROPERTY()
+	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
 };
 
 USTRUCT()
@@ -136,6 +145,9 @@ public:
 
 	UPROPERTY(Replicated)
 	int32 Materials = 0;
+
+	UPROPERTY(Replicated)
+	bool bPersonalMaterials = false;
 
 	UPROPERTY(Replicated)
 	int32 AliveEnemies = 0;

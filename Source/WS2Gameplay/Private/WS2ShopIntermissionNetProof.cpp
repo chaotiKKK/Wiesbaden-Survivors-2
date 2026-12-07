@@ -56,7 +56,7 @@ void AWS2PlayerController::UpdateShopIntermissionNetProof(const AWS2GameState* N
 		WriteShopNetProof(FString::Printf(
 			TEXT("SHOP INTERMISSION NET RESULT result=%s reason=%s players=%d wave=%d active=%d open=%d revision=%d before=%d after=%d cost=%d elapsed=%.3f"),
 			bPass ? TEXT("PASS") : TEXT("FAIL"), Reason, Players, NetState->Wave, NetState->bWaveActive ? 1 : 0,
-			NetState->bShopOpen ? 1 : 0, ShopNetProofRevision, ShopNetProofMaterials, NetState->Materials, ShopNetProofCost, Elapsed));
+			NetState->bShopOpen ? 1 : 0, ShopNetProofRevision, ShopNetProofMaterials, HudState->Materials, ShopNetProofCost, Elapsed));
 		ShopNetProofStage = NetShopProofFinished;
 	};
 	const auto HasCountdownHud = [&]
@@ -90,7 +90,7 @@ void AWS2PlayerController::UpdateShopIntermissionNetProof(const AWS2GameState* N
 		}
 		ShopNetProofOpenedAt = Now;
 		ShopNetProofRevision = HudState->ShopRevision;
-		ShopNetProofMaterials = NetState->Materials;
+		ShopNetProofMaterials = HudState->Materials;
 		ShopNetProofStage = HoldingShop;
 		WriteShopNetProof(FString::Printf(
 			TEXT("SHOP INTERMISSION NET OPEN players=2 wave=1 active=0 open=1 slot=%d playerId=%d canSkip=0 revision=%d materials=%d"),
@@ -110,7 +110,7 @@ void AWS2PlayerController::UpdateShopIntermissionNetProof(const AWS2GameState* N
 	{
 		if (NetState->Wave != 1 || NetState->bWaveActive || !NetState->bShopOpen || HudState->bCanSkipShop ||
 			NetState->NextWaveStartsAt != 0.0 || HudState->WaveStartCountdown >= 0.f ||
-			HudState->ShopRevision != ShopNetProofRevision || NetState->Materials != ShopNetProofMaterials)
+			HudState->ShopRevision != ShopNetProofRevision || HudState->Materials != ShopNetProofMaterials)
 		{
 			Finish(false, TEXT("shop_changed_after_client_skip_attempt"));
 			return;
@@ -149,7 +149,7 @@ void AWS2PlayerController::UpdateShopIntermissionNetProof(const AWS2GameState* N
 			Finish(false, TEXT("wave_resumed_before_payment_and_countdown_replicated"));
 			return;
 		}
-		if (!NetState->bShopOpen && NetState->Materials == ShopNetProofMaterials - ShopNetProofCost &&
+		if (!NetState->bShopOpen && HudState->Materials == ShopNetProofMaterials - ShopNetProofCost &&
 			CountdownRemaining > HudClockTolerance)
 		{
 			if (!HasCountdownHud())
@@ -161,7 +161,7 @@ void AWS2PlayerController::UpdateShopIntermissionNetProof(const AWS2GameState* N
 			ShopNetProofStage = AwaitingNextWave;
 			WriteShopNetProof(FString::Printf(
 				TEXT("SHOP INTERMISSION NET PAID players=2 wave=1 active=0 open=0 revision=%d before=%d after=%d cost=%d"),
-				ShopNetProofRevision, ShopNetProofMaterials, NetState->Materials, ShopNetProofCost));
+				ShopNetProofRevision, ShopNetProofMaterials, HudState->Materials, ShopNetProofCost));
 			WriteShopNetProof(FString::Printf(
 				TEXT("SHOP INTERMISSION NET COUNTDOWN players=2 targetWave=2 now=%.6f deadline=%.6f hud=%.3f active=0 enemies=0"),
 				Now, ShopNetProofDeadline, HudState->WaveStartCountdown));

@@ -30,6 +30,11 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		FMath::IsNearlyEqual(ScheduledSpawnTime(0, 26, 20.f, 1), 1.f));
 	const float Final = ScheduledSpawnTime(25, 26, 20.f, 1);
 	TestTrue(TEXT("Final arrival sustains pressure but leaves time for its warning"), Final >= 18.f && Final <= 19.36f);
+	TArray<int32> Queue = {12, 14, 14, 20, 33, 40};
+	const int32 Released[] = {0, 3};
+	RemoveReleasedFromQueue(Queue, Released);
+	TestTrue(TEXT("release leaves blocked entries and later entries in order, even with repeated enemy types"),
+		Queue == TArray<int32>{14, 14, 33, 40});
 	for (const float Duration : {1.f, 20.f, 45.f})
 	{
 		for (const int32 Wave : {1, 8, 19})

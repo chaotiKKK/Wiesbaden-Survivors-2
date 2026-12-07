@@ -208,6 +208,28 @@ namespace WS2
 				Hero.Ability.Cooldown = Num(*Ability, TEXT("cd"), 0.f);
 			}
 
+			const TSharedPtr<FJsonObject>* Synergy = nullptr;
+			if (Obj->TryGetObjectField(TEXT("synergy"), Synergy) && Synergy->IsValid())
+			{
+				Hero.Synergy.WeaponClass = Str(*Synergy, TEXT("cls"));
+				Hero.Synergy.RequiredCount = Int(*Synergy, TEXT("need"));
+				Hero.Synergy.Description = Str(*Synergy, TEXT("text"));
+				const TSharedPtr<FJsonObject>* Bonuses = nullptr;
+				if ((*Synergy)->TryGetObjectField(TEXT("stats"), Bonuses) && Bonuses->IsValid())
+				{
+					for (const auto& Pair : (*Bonuses)->Values)
+					{
+						float Amount = 0.f;
+						// Equipment bonuses are reversible and never heal by toggling max HP.
+						if (Pair.Key != TEXT("maxHp") && Pair.Value.IsValid()
+							&& Pair.Value->TryGetNumber(Amount) && FMath::IsFinite(Amount) && Amount != 0.f)
+						{
+							Hero.Synergy.Stats.Add(FString(Pair.Key), Amount);
+						}
+					}
+				}
+			}
+
 			const TSharedPtr<FJsonObject>* Skin = nullptr;
 			if (Obj->TryGetObjectField(TEXT("skin"), Skin) && Skin->IsValid())
 			{

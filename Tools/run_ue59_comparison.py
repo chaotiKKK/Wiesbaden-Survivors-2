@@ -126,6 +126,78 @@ def scene_evidence(arena: str, trace: str, directory: Path) -> dict:
     return result
 
 
+def solo_arena_url(arena: str, hero: str) -> str:
+    if not all(re.fullmatch(r"[a-z0-9_]+", value) for value in (arena, hero)):
+        raise ValueError("The arena and hero must be valid game data identifiers.")
+    return f"L_Arena?autostart=1?arena={arena}?hero={hero}"
+
+
+def wave_trial_arguments(arena: str, hero: str) -> list[str]:
+    # URL autostart already opens the match. The separate shop fixture would
+    # travel again from the title controller and can replace the selected hero.
+    return [solo_arena_url(arena, hero), "-game", "-ws2full=1", "-ws2invuln=1", "-ws2noboss=1",
+            "-ws2wavecadence=standard", "-ws2wavecadencetrace=1", "-ws2shot=6", "-ws2quit=24"]
+
+
+def wave_scene_evidence(trace: str, arena: str, hero: str) -> dict:
+    runs = re.findall(r"\] RUN START players=(\d+) full=\d+ arena=(\w+) hero=([^\r\n]+)", trace)
+    if len(runs) != 1 or runs[0][:2] != ("1", arena):
+        raise RuntimeError(f"Wave proof expected one solo run in {arena}; observed {runs}.")
+    joined = re.findall(r"\] PLAYER JOIN slot=0 name=\S+ hero=(\w+) pawn=\S+ players=1", trace)
+    if joined != [hero]:
+        raise RuntimeError(f"Wave proof expected authority hero {hero}; observed {joined}.")
+    starts = re.findall(r"\] WAVE CADENCE START mode=standard wave=1 duration=([\d.]+) queued=(\d+)", trace)
+    if len(starts) != 1:
+        raise RuntimeError("Wave proof expected one standard first-wave cadence.")
+    duration, queued = float(starts[0][0]), int(starts[0][1])
+    warnings = {
+        int(serial): (int(beat), float(start), float(arrival))
+        for beat, serial, start, arrival in re.findall(
+            r"\] WAVE SPAWN WARNING wave=1 beat=(\d+) serial=(\d+) side=\d+ starts=([\d.]+) arrival=([\d.]+)", trace)
+    }
+    releases = [(int(serial), float(at)) for serial, at in re.findall(
+        r"\] WAVE SPAWN RELEASE wave=1 beat=\d+ serial=(\d+) side=\d+ time=([\d.]+)", trace)]
+    roster = [(int(index), float(at), int(alive)) for at, index, alive in re.findall(
+        r"\] WAVE CADENCE SPAWN mode=standard wave=1 t=([\d.]+) index=(\d+) id=\S+ alive=(\d+)", trace)]
+    if queued <= 0 or len(releases) != queued or len({serial for serial, _ in releases}) != queued \
+            or [index for index, _, _ in roster] != list(range(1, queued + 1)):
+        raise RuntimeError(f"Wave proof released roster mismatch: {queued} queued, {len(releases)} released, {len(roster)} spawned.")
+
+    for serial, at in releases:
+        warning = warnings.get(serial)
+        if warning is None or warning[2] - warning[1] < 0.50 or at < warning[2] - 0.01 or at >= duration:
+            raise RuntimeError(f"Wave proof lacks valid warning lead for release {serial} at {at:.3f}s.")
+
+    views = {(int(serial), mode) for serial, paths, mode in re.findall(
+        r"\] WAVE SPAWN VIEW role=SOLO wave=1 serial=(\d+) paths=(\d+).*? mode=(edge|world)", trace)
+        if int(paths) > 0 and int(serial) in warnings}
+    if not views:
+        raise RuntimeError("Wave proof rendered no first-wave warning.")
+    modes_by_beat = defaultdict(set)
+    for serial, mode in views:
+        modes_by_beat[warnings[serial][0]].add(mode)
+    release_times = sorted({at for _, at in releases})
+    return {
+        "arena": arena, "authorityHero": hero, "durationSeconds": duration, "queued": queued, "released": len(releases),
+        "firstReleaseSeconds": release_times[0], "lastReleaseSeconds": release_times[-1],
+        "releasedInFirstFiveSeconds": sum(at < 5.0 for _, at in releases),
+        "largestReleaseGapSeconds": round(max((b - a for a, b in zip(release_times, release_times[1:])), default=0.0), 3),
+        "maxAliveAtRelease": max(alive for _, _, alive in roster),
+        "viewCounts": {mode: sum(view_mode == mode for _, view_mode in views) for mode in ("edge", "world")},
+        "mixedViewBeats": sorted(beat for beat, modes in modes_by_beat.items() if modes == {"edge", "world"}),
+    }
+
+
+def capture_wave(project: Path, editor: Path, out: Path, arena: str, hero: str, timeout: int) -> dict:
+    trace = out / "events.trace"
+    frame = out / "frame.png"
+    command = [str(editor), str(project), *wave_trial_arguments(arena, hero),
+               "-RenderOffscreen", "-d3d12", "-sm6", "-NoVSync", "-ForceRes", f"-ResX={WIDTH}", f"-ResY={HEIGHT}",
+               "-dpcvars=r.OIT.Method=1", f"-ws2trace={trace.as_posix()}", f"-ws2shotname={frame.as_posix()}"]
+    run_engine(command, out, project.parent, timeout)
+    return wave_scene_evidence(log_text(trace), arena, hero) | {"frame": image_receipt(frame)}
+
+
 def transparency_gpu_evidence(directory: Path) -> dict:
     with (directory / "gpu-threads.csv").open(encoding="utf-8-sig", newline="") as stream:
         queues = {row["Id"]: row["Name"] for row in csv.DictReader(stream) if row["Group"] == "GPU"}
@@ -202,7 +274,7 @@ def capture(project: Path, editor: Path, insights: Path, out: Path, arena: str, 
     gpu_trace = out / "gpu.utrace"
     settings = ["r.OIT.Method", "r.AVBOIT.Support", "r.AVBOIT.NonNanite", "r.AntiAliasingMethod"]
     command = [
-        str(editor), str(project), f"L_Arena?autostart=1?arena={arena}?hero={hero}", "-game",
+        str(editor), str(project), solo_arena_url(arena, hero), "-game",
         "-RenderOffscreen", "-d3d12", "-sm6", "-NoVSync", "-ForceRes", f"-ResX={WIDTH}", f"-ResY={HEIGHT}",
         f"-dpcvars=r.OIT.Method={mode}",
         f"-ExecCmds=DisableAllScreenMessages,{','.join(settings)}",
@@ -211,7 +283,7 @@ def capture(project: Path, editor: Path, insights: Path, out: Path, arena: str, 
         "-ws2zonetrace", "-ws2shot=-1", f"-ws2trace={trace.as_posix()}",
     ]
     if arena == "warmerdamm":
-        command += ["-ws2perf=300", "-ws2shoptestsolo=1", "-ws2abilityautocast=6", "-ws2verifydarts",
+        command += ["-ws2perf=300", "-ws2abilityautocast=6", "-ws2verifydarts",
                     "-ws2darttrace", "-ws2quit=12", f"-ws2dartshots={(out / 'dart').as_posix()}"]
     else:
         command += ["-ws2wavecadenceproof=19", "-ws2shopproof=1", "-ws2bossproof=1", "-ws2items=1",
@@ -262,6 +334,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True, help="fresh results directory")
     parser.add_argument("--ue-root", help="engine root override")
     parser.add_argument("--process-timeout", type=int, default=900, help="seconds per Unreal process")
+    parser.add_argument("--wave-proof", metavar="HERO", help="capture only the first standard solo wave with this hero ID")
+    parser.add_argument("--wave-arena", default="warmerdamm", help="arena ID for --wave-proof")
     args = parser.parse_args()
     project, out = args.project.resolve(), args.out.resolve()
     try:
@@ -273,11 +347,17 @@ def main() -> int:
         if shutil.disk_usage(out.parent).free < 4 * 1024**3:
             raise RuntimeError(f"The evidence volume needs 4 GiB free: {out.parent}")
         out.mkdir()
-        result = compare(project, engine, out, args.process_timeout)
-        (out / "comparison.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        if args.wave_proof:
+            editor = (engine / EDITOR_CMD).with_name("UnrealEditor.exe")
+            result = capture_wave(project, editor, out / "wave", args.wave_arena, args.wave_proof, args.process_timeout)
+            report_name, marker = "wave-proof.json", "WS2_WAVE_PROOF_OK"
+        else:
+            result = compare(project, engine, out, args.process_timeout)
+            report_name, marker = "comparison.json", "UE59_CAPTURE_SET_OK"
+        (out / report_name).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"UE 5.9 comparison failed: {error}\n")
-    print(f"UE59_CAPTURE_SET_OK {out / 'comparison.json'}")
+    print(f"{marker} {out / report_name}")
     return 0
 
 

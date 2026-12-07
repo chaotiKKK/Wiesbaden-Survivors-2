@@ -10,6 +10,7 @@
 #include "WS2AudioMix.h"
 #include "WS2AudioPalette.h"
 #include "WS2BossDefeatAudio.h"
+#include "WS2ImpactAudio.h"
 #include "WS2PackageTrace.h"
 #include "WS2Settings.h"
 #include "Kismet/GameplayStatics.h"
@@ -116,6 +117,9 @@ namespace
 		{
 		case WS2Audio::ESfx::Shot: return TEXT("shot");
 		case WS2Audio::ESfx::Hit: return TEXT("hit");
+		case WS2Audio::ESfx::HitHeavy: return TEXT("hit_heavy");
+		case WS2Audio::ESfx::HitMelee: return TEXT("hit_melee");
+		case WS2Audio::ESfx::HitElectric: return TEXT("hit_electric");
 		case WS2Audio::ESfx::Kill: return TEXT("kill");
 		case WS2Audio::ESfx::Pickup: return TEXT("pickup");
 		case WS2Audio::ESfx::LevelUp: return TEXT("levelup");
@@ -168,6 +172,7 @@ const TCHAR* WS2Audio::Detail::CueName(ESfx Sfx)
 static void PlayLegacy(UWorld* World, WS2Audio::ESfx Sfx, const FVector& Location, float Volume, const AActor* Source)
 {
 	using WS2Audio::ESfx;
+	Sfx = WS2Audio::Detail::HitCadenceCue(Sfx);
 	if (WS2Audio::Detail::IsWeaponCue(Sfx))
 	{
 		Sfx = ESfx::Shot;
@@ -282,8 +287,9 @@ void WS2Audio::Play(UWorld* World, ESfx Sfx, const FVector& Location, float Volu
 
 void WS2Audio::PrimeCue(UWorld* World, ESfx Sfx)
 {
-	if (!World || World->GetNetMode() == NM_DedicatedServer ||
-		(!Detail::IsWeaponCue(Sfx) && !IsBossDefeatCue(Sfx) && !IsCoverImpactCue(Sfx)) ||
+	const bool bHasPrimedClips = Detail::IsWeaponCue(Sfx) || IsBossDefeatCue(Sfx)
+		|| IsCoverImpactCue(Sfx) || Detail::IsStyledHitCue(Sfx);
+	if (!World || World->GetNetMode() == NM_DedicatedServer || !bHasPrimedClips ||
 		UsesLegacyMix() || !Detail::HasPlaybackDevice(*World))
 	{
 		return;

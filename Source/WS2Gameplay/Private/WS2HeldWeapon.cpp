@@ -1,6 +1,8 @@
 #include "WS2PlayerPawn.h"
 
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "UnrealClient.h"
@@ -29,7 +31,7 @@ namespace
 		const WS2WeaponVisual::FAttackPose& Pose, const TOptional<FVector>& Hand)
 	{
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
-		const FRotator Rotation(Pose.Pitch, Yaw + Pose.Yaw, Pose.Roll);
+		const FRotator Rotation = WS2WeaponVisual::HeldRotation(Yaw, Pose);
 		if (Hand.IsSet() && UseAnimatedGrip())
 		{
 			return FTransform(Rotation, Hand.GetValue());
@@ -43,6 +45,22 @@ namespace
 		return FTransform(Rotation,
 			FVector(At.X, At.Y, FMath::Clamp(Top * 0.58, 32.0, 86.0) + Pose.Lift));
 	}
+
+	struct FCarryMount
+	{
+		FVector Offset;
+		FRotator Angle;
+	};
+
+	const FCarryMount WeaponMounts[] = {
+		{FVector(-5.0, -24.0, -20.0), FRotator(14.0, 83.0, -20.0)},
+		{FVector(-22.0, 17.0, 10.0), FRotator(58.0, 35.0, 0.0)},
+		{FVector(-22.0, -17.0, 8.0), FRotator(54.0, -35.0, 0.0)},
+		{FVector(-28.0, 1.0, 1.0), FRotator(75.0, 4.0, 0.0)},
+		{FVector(-12.0, 25.0, -17.0), FRotator(16.0, 83.0, 0.0)},
+		{FVector(-24.0, -19.0, -12.0), FRotator(-26.0, -40.0, 0.0)},
+	};
+	static_assert(UE_ARRAY_COUNT(WeaponMounts) == FWS2ShopWeaponSlot::Count);
 }
 
 FString AWS2PlayerPawn::GetPresentedWeaponId() const
@@ -50,6 +68,10 @@ FString AWS2PlayerPawn::GetPresentedWeaponId() const
 	if (!WeaponFireView.WeaponId.IsNone())
 	{
 		return WeaponFireView.WeaponId.ToString();
+	}
+	if (!CarriedWeaponIds.IsEmpty() && !CarriedWeaponIds[0].IsNone())
+	{
+		return CarriedWeaponIds[0].ToString();
 	}
 	return Weapon ? Weapon->GetWeaponId() : FString();
 }
@@ -138,6 +160,10 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 
 void AWS2PlayerPawn::UpdateWeaponPresentation()
 {
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
 	const FString Id = GetPresentedWeaponId();
 	const FName Key(*Id);
 	const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Id);
@@ -171,6 +197,7 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	const bool bDartInFlight = Id == TEXT("dart") && bRecent && !WeaponFireView.bDartWindup && Age >= 0.f && Age < 0.044f;
 	const bool bDartReloading = Id == TEXT("dart") && WeaponFireView.bDartReloading;
 	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bDartReloading);
+	UpdateCarriedWeaponPresentation(Key);
 	if (bHideHeldWeapon)
 	{
 		return;
@@ -283,5 +310,72 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 					FString::Printf(TEXT("%s_%s_%d.png"), *ShotBase, *Id, Stage), false, false);
 			}
 		}
+	}
+}
+
+void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(FName HeldKey)
+{
+	TOptional<FTransform> Torso;
+	for (int32 Slot = 0; Slot < CarriedWeapons.Num(); ++Slot)
+	{
+		UStaticMeshComponent* Carry = CarriedWeapons[Slot];
+		const FName Id = CarriedWeaponIds.IsValidIndex(Slot) ? CarriedWeaponIds[Slot] : NAME_None;
+		if (Id != LoadedCarriedWeaponIds[Slot])
+		{
+			LoadedCarriedWeaponIds[Slot] = Id;
+			const FString ModelWeaponId = Id.IsNone() ? FString() : Id.ToString();
+			const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(ModelWeaponId);
+			UStaticMesh* Mesh = nullptr;
+			if (Def)
+			{
+				const FString Element = Def->Tiers.IsEmpty() ? FString() : Def->Tiers[0].Element;
+				const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(ModelWeaponId, Def->Kind, Element);
+				const FString Model = WS2WeaponVisual::ModelId(ModelWeaponId, Style);
+				Mesh = LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(Model));
+			}
+			Carry->SetStaticMesh(Mesh);
+			if (TraceWeaponPresentation())
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("WEAPON CARRY role=%s pawn=%s slot=%d id=%s asset=%s"),
+					HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(), Slot,
+					*Id.ToString(), *GetPathNameSafe(Mesh)));
+			}
+		}
+
+		const UStaticMesh* Mesh = Carry->GetStaticMesh();
+		const bool bVisible = !bDown && Mesh && Id != HeldKey;
+		Carry->SetHiddenInGame(!bVisible);
+		if (!bVisible)
+		{
+			continue;
+		}
+		if (!Torso.IsSet())
+		{
+			const USkeletalMesh* RigMesh = HeroRig->GetSkeletalMeshAsset();
+			if (RigMesh)
+			{
+				const double Height = RigMesh->GetImportedBounds().BoxExtent.Z * 2.0 * HeroRig->GetComponentScale().Z;
+				const FVector Origin = WeaponCarryBone.IsNone()
+					? GetActorLocation() + HeroRig->GetUpVector() * (Height * 0.69)
+					: HeroRig->GetSocketLocation(WeaponCarryBone);
+				Torso.Emplace(HeroRig->GetComponentQuat(), Origin, FVector(FMath::Clamp(Height / 115.0, 0.8, 1.35)));
+			}
+			else
+			{
+				const double Height = Body->Bounds.BoxExtent.Z * 2.0;
+				const FVector Origin = Body->Bounds.Origin + Body->GetUpVector() * (Height * 0.18);
+				const FQuat Facing = Body->GetComponentQuat() * FRotator(0.0, bHeroHandPose ? 90.0 : 0.0, 0.0).Quaternion();
+				Torso.Emplace(Facing, Origin, FVector(FMath::Clamp(Height / 115.0, 0.8, 1.35)));
+			}
+		}
+		const FTransform& Frame = Torso.GetValue();
+		const FCarryMount& Mount = WeaponMounts[Slot];
+		const FBoxSphereBounds Bounds = Mesh->GetBounds();
+		const double Length = Bounds.BoxExtent.GetMax() * 2.0;
+		const double Scale = Frame.GetScale3D().Z * FMath::Min(0.84, 36.0 / FMath::Max(Length, 1.0));
+		const FQuat Rotation = Frame.GetRotation() * Mount.Angle.Quaternion();
+		const FVector Center = Frame.TransformPosition(Mount.Offset);
+		Carry->SetWorldTransform(FTransform(Rotation, Center - Rotation.RotateVector(Bounds.Origin * Scale), FVector(Scale)));
 	}
 }

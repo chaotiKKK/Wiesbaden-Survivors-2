@@ -18,6 +18,7 @@ class UWS2WaveDirector;
 class UWS2WeaponComponent;
 class UWS2SaveGame;
 class UWS2SoloCheckpoint;
+class AWS2PlayerController;
 
 UCLASS()
 class WS2GAMEPLAY_API AWS2GameMode : public AGameModeBase
@@ -34,10 +35,15 @@ public:
 		const FString& Options, const FString& Portal) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
+	bool TryParkLanReconnectPawn(AWS2PlayerController* Controller);
+	void ClaimLanReconnect(AWS2PlayerController* Controller, const FGuid& RunId, const FString& Token);
+	void AbandonLanReconnect(AWS2PlayerController* Controller);
 
 	void AddKill(int32 Xp);
 	void AddBossKill(const FString& BossId, int32 Material, int32 Xp);
 	void AddMaterials(int32 Amount);
+	int32 GetMaterialBalance(const AWS2PlayerPawn* Pawn) const;
+	int32 GetMaterialPayoutCapacity() const;
 	void CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount);
 	void OnPlayerDown(AWS2PlayerPawn* DownedPawn);
 	void OnWaveCleared(bool bBossDefeated = false);
@@ -49,7 +55,9 @@ public:
 	void SetFrameTag(const FString& Tag) { CurrentFrameTag = Tag; }
 	void OpenShop(bool bLevelUp);
 	bool PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
+	bool RecycleShopWeapon(int32 Slot, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
 	void RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
+	bool ToggleShopReservation(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
 	void SkipShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
 	bool IsShopOpen() const { return bShopOpen; }
 	bool IsManualShopIntermission() const { return bShopOpen && !bProofMode; }
@@ -98,10 +106,17 @@ private:
 	void SpawnWorld();
 	void EnsurePlayerForController(APlayerController* Controller);
 	void SpawnPlayerForController(APlayerController* Controller, int32 Slot, const FString& HeroId);
+	bool HasActiveLanReconnectRun() const;
+	void IssueLanReconnectCredential(APlayerController* Controller);
+	void TickLanReconnect(double Now);
+	void ResolveLanReconnectAsFresh(AWS2PlayerController* Controller, const TCHAR* Reason);
+	void TraceLanReconnect(const TCHAR* Event, const AWS2PlayerPawn* Pawn, int32 Slot, const TCHAR* Reason = TEXT("")) const;
 	FVector SpawnLocationForSlot(int32 Slot) const;
 	FString HeroForSlot(int32 Slot) const;
 	void UpdateState(float DeltaSeconds);
 	void UpdateNetState();
+	int32& MutableMaterialBalance(AWS2PlayerPawn* Pawn);
+	void SyncMaterialView();
 	void CheckAutomation(float RealTime);
 	void TickWeaponAudioProof(float RealTime);
 	void TickShopIntermissionProof();
@@ -206,7 +221,24 @@ private:
 		int32 MerchantRerolls = 0;
 		bool bDone = false;
 	};
+	struct FParkedLanPlayer
+	{
+		TWeakObjectPtr<AWS2PlayerPawn> Pawn;
+		FGuid RunId;
+		int32 Slot = INDEX_NONE;
+		double ExpiresAt = 0.0;
+		double ReviveSecondsLeft = -1.0;
+		uint32 MerchantPhase = 0;
+		bool bHasMerchant = false;
+		FPersonalShop Merchant;
+	};
+	TMap<TWeakObjectPtr<APlayerController>, FString> ActiveLanReconnectCredentials;
+	TMap<TWeakObjectPtr<APlayerController>, double> PendingLanReconnectClaims;
+	TMap<FString, FParkedLanPlayer> ParkedLanReconnectPlayers;
+	uint32 CurrentMerchantPhase = 0;
 	TMap<AWS2PlayerPawn*, FPersonalShop> PersonalShops;
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TMap<int32, FWS2ShopOffer>> ShopReservations;
+	TMap<TWeakObjectPtr<const AWS2PlayerPawn>, int32> PersonalMaterialBalances;
 	FWS2IntermissionQueue<TWeakObjectPtr<AWS2PlayerPawn>> RewardQueue;
 	int32 ShopRevisionCounter = 0;
 	TArray<FWS2ShopOffer> ShopOffers;

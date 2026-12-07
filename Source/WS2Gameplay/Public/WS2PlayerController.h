@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/TimerHandle.h"
 #include "GameFramework/PlayerController.h"
 #include "WS2RunState.h"
 #include "WS2PlayerController.generated.h"
@@ -11,6 +12,7 @@ class AWS2ArenaCamera;
 class AWS2GameState;
 class AWS2PlayerPawn;
 class UTouchInterface;
+class UWS2LanReconnectClientSubsystem;
 struct FWS2AbilityScreenPath;
 enum class EWS2AbilityPathLayer : uint8;
 
@@ -25,6 +27,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void PawnLeavingGame() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	void ShowHud(const TSharedPtr<FWS2RunState>& InState);
@@ -36,13 +39,34 @@ public:
 	void RequestEvade();
 	int32 RecordMaterialPickup(int32 Amount);
 
+	UFUNCTION(Client, Reliable)
+	void ClientReceiveReconnectCredential(FGuid RunId, const FString& Token);
+
+	UFUNCTION(Client, Reliable)
+	void ClientRequestReconnectClaim(FGuid RunId);
+
+	UFUNCTION(Client, Reliable)
+	void ClientReconnectClaimResult(bool bRestored);
+
+	UFUNCTION(Server, Reliable)
+	void ServerClaimReconnect(FGuid RunId, const FString& Token);
+
+	UFUNCTION(Server, Reliable)
+	void ServerAbandonReconnect();
+
+	UFUNCTION(Client, Reliable)
+	void ClientAcknowledgeReconnectAbandon();
+
 	virtual void SetupInputComponent() override;
 
 	void PickShop(int32 Index);
+	void RecycleShopWeapon(int32 Slot);
 	void PickShopOne() { PickShop(0); }
 	void PickShopTwo() { PickShop(1); }
 	void PickShopThree() { PickShop(2); }
+	void PickShopFour() { PickShop(3); }
 	void RerollShop();
+	void ToggleShopReservation(int32 Index);
 	void SkipShop();
 
 	UFUNCTION(Exec)
@@ -70,7 +94,12 @@ protected:
 	void ServerPickShop(int32 Index, int32 ExpectedRevision);
 
 	UFUNCTION(Server, Reliable)
+	void ServerRecycleShopWeapon(int32 Slot, int32 ExpectedRevision);
+
+	UFUNCTION(Server, Reliable)
 	void ServerRerollShop(int32 ExpectedRevision);
+	UFUNCTION(Server, Reliable)
+	void ServerToggleShopReservation(int32 Index, int32 ExpectedRevision);
 
 	UFUNCTION(Server, Reliable)
 	void ServerReadyShop(int32 ExpectedRevision);
@@ -97,6 +126,9 @@ private:
 	void RestartFinishedRun();
 	void LeaveFinishedRun();
 	void ReturnToTitle();
+	void BeginLocalDeparture(bool bQuitGame);
+	void FinishLocalDeparture();
+	UWS2LanReconnectClientSubsystem* GetLanReconnectClient() const;
 	void EscapeOrPause();
 	void CancelShopOrLeaveRun();
 	FText GetMaterialPickupText() const;
@@ -108,7 +140,7 @@ private:
 	void CaptureDartAbility(const AWS2GameState* NetState);
 	void UpdateBossWarningProof(const AWS2GameState* NetState);
 	void CaptureLocalPlayerMarker(const AWS2GameState* NetState);
-	void CaptureLevelUpShop();
+	void CaptureShopProof();
 	bool RefreshHiddenCaptureHud();
 	void EnsureLocalView();
 	void ShowClientLighting();
@@ -142,6 +174,9 @@ private:
 	TObjectPtr<UTouchInterface> MobileTouchInterface;
 
 	TOptional<bool> MobileTouchActive;
+	FTimerHandle LanDepartureTimer;
+	bool bLanDeparturePending = false;
+	bool bQuitOnDeparture = false;
 
 	// A cumulative receipt retains every collected unit when replication coalesces several pickups.
 	UPROPERTY(ReplicatedUsing = OnRep_MaterialPickupTotal)

@@ -10,6 +10,14 @@ DEST = "/Game/Art/Invasion"
 ASSETS = ue.EditorAssetLibrary
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 MATERIALS = ue.MaterialEditingLibrary
+INSTANCE_USAGE = ue.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES
+SAUCER_FINISHES = {
+    "SaucerTitanium": ((69, 84, 121), 0.42, 0.53),
+    "SaucerGraphite": ((30, 35, 54), 0.21, 0.60),
+    "SaucerCanopy": ((104, 85, 173), 0.08, 0.38),
+    "SaucerPilot": ((111, 185, 143), 0.0, 0.64),
+    "SaucerEyes": ((26, 18, 38), 0.0, 0.50),
+}
 
 
 def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_materials=True):
@@ -63,26 +71,92 @@ def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_mate
     return report
 
 
-def add_emission(mesh, name, value):
+def saucer_slot(mesh, name):
     slots = mesh.get_editor_property("static_materials")
     matching = [i for i, slot in enumerate(slots)
                 if name.casefold() in str(slot.get_editor_property("imported_material_slot_name")).casefold()
                 or name.casefold() in str(slot.get_editor_property("material_slot_name")).casefold()]
     if len(matching) != 1:
         raise RuntimeError(f"Expected {name} in the saucer slots: {slots}")
+    return matching[0]
+
+
+def add_emission(mesh, name, value):
+    slot = saucer_slot(mesh, name)
     asset = f"M_{name}Glow"
     material = ASSETS.load_asset(f"{DEST}/{asset}") if ASSETS.does_asset_exist(f"{DEST}/{asset}") else (
         TOOLS.create_asset(asset, DEST, ue.Material, ue.MaterialFactoryNew()))
     MATERIALS.delete_all_material_expressions(material)
     material.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT)
+    MATERIALS.set_base_material_usage(material, INSTANCE_USAGE)
     tint = MATERIALS.create_material_expression(material, ue.MaterialExpressionConstant3Vector, -280, 100)
     tint.set_editor_property("constant", ue.LinearColor(*value))
     MATERIALS.connect_material_property(tint, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
     MATERIALS.recompile_material(material)
-    mesh.set_material(matching[0], material)
+    mesh.set_material(slot, material)
 
 
+def linear_channel(byte):
+    srgb = byte / 255.0
+    return srgb / 12.92 if srgb <= 0.04045 else ((srgb + 0.055) / 1.055) ** 2.4
 
+
+def paint_saucer(mesh):
+    if not isinstance(mesh, ue.StaticMesh):
+        raise RuntimeError("The authored saucer mesh is required")
+    surfaces = []
+    for name, finish in SAUCER_FINISHES.items():
+        slot = saucer_slot(mesh, name)
+        material = ASSETS.load_asset(f"{DEST}/{name}")
+        if not isinstance(material, ue.Material) or mesh.get_material(slot) != material:
+            raise RuntimeError(f"Expected the existing ship material {name} in slot {slot}")
+        surfaces.append((name, slot, material, finish))
+    glows = {}
+    for name in ("SaucerPlasma", "SaucerEmitter"):
+        glow = mesh.get_material(saucer_slot(mesh, name))
+        expected = f"{DEST}/M_{name}Glow.M_{name}Glow"
+        if not isinstance(glow, ue.Material) or glow.get_path_name() != expected:
+            raise RuntimeError(f"Expected independent emission surface {expected}")
+        glows[name] = glow
+
+    report = []
+    for name, slot, material, (rgb, metallic, roughness) in surfaces:
+        material.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_DEFAULT_LIT)
+        MATERIALS.set_base_material_usage(material, INSTANCE_USAGE)
+        MATERIALS.delete_all_material_expressions(material)
+        color = MATERIALS.create_material_expression(material, ue.MaterialExpressionConstant3Vector, -380, -200)
+        color.set_editor_property("constant", ue.LinearColor(*(linear_channel(x) for x in rgb), 1.0))
+        inputs = [(ue.MaterialProperty.MP_BASE_COLOR, color)]
+        for index, (prop, value) in enumerate(((ue.MaterialProperty.MP_METALLIC, metallic),
+                                               (ue.MaterialProperty.MP_ROUGHNESS, roughness))):
+            node = MATERIALS.create_material_expression(material, ue.MaterialExpressionConstant, -380, index * 130)
+            node.set_editor_property("r", value)
+            inputs.append((prop, node))
+        for prop, node in inputs:
+            if not MATERIALS.connect_material_property(node, "", prop):
+                raise RuntimeError(f"Could not wire {prop} in {name}")
+        MATERIALS.recompile_material(material)
+        if MATERIALS.get_material_property_input_node(material, ue.MaterialProperty.MP_BASE_COLOR) != color:
+            raise RuntimeError(f"Base color is not connected in {name}")
+        report.append({"slot": slot, "material": name, "baseColorSrgb": rgb, "metallic": metallic, "roughness": roughness})
+    for _, _, material, _ in surfaces:
+        if not ASSETS.save_loaded_asset(material, only_if_is_dirty=False):
+            raise RuntimeError(f"Could not save {material.get_name()}")
+    for glow in glows.values():
+        if not MATERIALS.has_material_usage(glow, INSTANCE_USAGE):
+            MATERIALS.set_base_material_usage(glow, INSTANCE_USAGE)
+            MATERIALS.recompile_material(glow)
+            if not ASSETS.save_loaded_asset(glow, only_if_is_dirty=False):
+                raise RuntimeError(f"Could not save {glow.get_name()}")
+    return {
+        "mesh": mesh.get_path_name(),
+        "finishes": report,
+        "emissionSlots": {name: glow.get_path_name() for name, glow in glows.items()},
+        "emissionInstanced": {
+            name: bool(MATERIALS.has_material_usage(glow, INSTANCE_USAGE))
+            for name, glow in glows.items()
+        },
+    }
 
 def load_pbr_texture(source, folder, tag):
     name = f"T_{tag}"
@@ -152,7 +226,12 @@ ASSETS.make_directory(DEST)
 command = ue.SystemLibrary.get_command_line().lower()
 supporting = "-ws2supportingrigs" in command
 meshy = "-ws2meshycast" in command
-if meshy:
+saucer_palette = "-ws2saucerpalette" in command
+if sum((supporting, meshy, saucer_palette)) > 1:
+    raise RuntimeError("Choose one Invasion import mode")
+if saucer_palette:
+    results = [paint_saucer(ASSETS.load_asset(f"{DEST}/SM_InvaderSaucer"))]
+elif meshy:
     results = meshy_cast()
 elif supporting:
     roster = json.loads((ROOT / "Content/Data/characters.json").read_text(encoding="utf-8"))
@@ -164,8 +243,11 @@ else:
     ship = ASSETS.load_asset(f"{DEST}/SM_InvaderSaucer")
     add_emission(ship, "SaucerPlasma", (.48, .037, .76, 1.0))
     add_emission(ship, "SaucerEmitter", (1.05, .32, .88, 1.0))
-ASSETS.save_directory(DEST, only_if_is_dirty=True, recursive=True)
-suffix = "meshy" if meshy else ("roster" if supporting else "base")
+    results.append(paint_saucer(ship))
+if not saucer_palette:
+    ASSETS.save_directory(DEST, only_if_is_dirty=True, recursive=True)
+suffix = "saucer-palette" if saucer_palette else "meshy" if meshy else "roster" if supporting else "base"
 report = ROOT / "Build" / f"invasion-{suffix}-import.json"
+report.parent.mkdir(parents=True, exist_ok=True)
 report.write_text(json.dumps(results, indent=2), encoding="utf-8")
 ue.log(f"WS2 INVASION IMPORT {report}")

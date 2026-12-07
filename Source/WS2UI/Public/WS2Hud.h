@@ -45,6 +45,8 @@ public:
 		SLATE_ATTRIBUTE(FText, MovementShortcut)
 		SLATE_EVENT(FWS2GatherAbilityPaths, GatherAbilityPaths)
 		SLATE_EVENT(FWS2PickShop, OnPickShop)
+		SLATE_EVENT(FWS2PickShop, OnToggleShopReservation)
+		SLATE_EVENT(FWS2PickShop, OnRecycleShopWeapon)
 		SLATE_EVENT(FSimpleDelegate, OnRerollShop)
 		SLATE_EVENT(FSimpleDelegate, OnSkipShop)
 		SLATE_EVENT(FSimpleDelegate, OnRestartRun)
@@ -53,6 +55,7 @@ public:
 
 	void Construct(const FArguments& InArgs);
 	FString GetShopProofSummary() const;
+	bool IsShopInventoryOpen() const;
 
 private:
 	struct FShopCard
@@ -60,9 +63,12 @@ private:
 		FText Title;
 		FText Kind;
 		FText Effect;
+		const FSlateBrush* Portrait = nullptr;
+		int32 Rank = 0;
 		int32 Cost = INDEX_NONE;
 		bool bAvailable = true;
 		bool bAlreadyEquipped = false;
+		bool bReserved = false;
 	};
 	FText WaveText() const;
 	FText TimerText() const;
@@ -94,11 +100,16 @@ private:
 	FText BossText() const;
 	FText ShopTitleText() const;
 	FText ShopRerollText() const;
+	bool AllShopOffersReserved() const;
 	FText ShopPriceText(int32 Index) const;
 	FText ShopShortageText(int32 Index) const;
 	FSlateColor ShopPriceColor(int32 Index) const;
 	const FShopCard* GetShopCard(int32 Index) const;
+	const FSlateBrush* ShopItemPortrait(FName Id) const;
 	TSharedRef<SWidget> ShopOfferCard(int32 Index);
+	TSharedRef<SWidget> ShopInventorySlot(int32 Slot);
+	FText ShopInventorySlotTitle(int32 Slot) const;
+	FText ShopInventorySlotAction(int32 Slot) const;
 	mutable TArray<FWS2ShopOffer> CachedShopRows;
 	mutable TArray<FShopCard> CachedShopCards;
 	FText ToastText() const;
@@ -112,13 +123,20 @@ private:
 		FSlateImageBrush Brush;
 	};
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> WeaponSprites;
+	mutable TMap<FName, TUniquePtr<FWeaponSprite>> ItemPortraits;
 
 	TSharedPtr<FWS2RunState> State;
 	TAttribute<FText> AbilityShortcut;
 	TAttribute<FText> EvadeShortcut;
 	TAttribute<FText> MovementShortcut;
 	bool bMobileLayout = false;
+	int32 InventoryRun = INDEX_NONE;
+	int32 InventoryWave = INDEX_NONE;
+	int32 PendingRecycleSlot = INDEX_NONE;
+	int32 PendingRecycleRevision = INDEX_NONE;
 	FWS2PickShop OnPickShop;
+	FWS2PickShop OnToggleShopReservation;
+	FWS2PickShop OnRecycleShopWeapon;
 	FSimpleDelegate OnRerollShop;
 	FSimpleDelegate OnSkipShop;
 	FSimpleDelegate OnRestartRun;
