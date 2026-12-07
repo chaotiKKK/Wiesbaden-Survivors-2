@@ -1,0 +1,37 @@
+name: Reassemble standalone mod package
+
+on:
+  push:
+    branches:
+      - codex-mod-transfer-472570182
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mod-release-transfer-472570182
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch and run the pinned release transfer scripts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in release-transfer.py mod-delta.py; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/$script?ref=$GITHUB_SHA" --jq '.content' \
+              | base64 --decode > "$RUNNER_TEMP/$script"
+          done
+          for python in "$(command -v python3.14 || true)" "$RUNNER_TOOL_CACHE"/Python/3.14.*/x64/bin/python3.14; do
+            if [[ -x "$python" ]] && "$python" -c 'from compression import zstd; assert hasattr(zstd.ZstdDict, "as_prefix")'; then
+              "$python" "$RUNNER_TEMP/mod-delta.py"
+              exit 0
+            fi
+          done
+          echo 'Python 3.14 with Zstandard prefix support is unavailable.' >&2
+          exit 1
