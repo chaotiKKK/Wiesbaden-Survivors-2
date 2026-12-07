@@ -45,6 +45,29 @@ if not transfer.completed_asset(remote, target):
         transfer.upload_verified_file(github, output, target.name, target.length, target.digest, remote.get(target.name))
 if not transfer.completed_asset(github.assets(), target):
     raise SystemExit('Original Windows package missing after upload')
+
+android = transfer.Asset('android', 'WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk',
+                         266730170, '0a978ab30800aff4a1555c10178bce495e782522422e7bd9bdec10b1fc6cb2ed')
+remote = github.assets()
+if not transfer.completed_asset(remote, android):
+    with TemporaryDirectory(dir=os.environ['RUNNER_TEMP']) as scratch:
+        scratch = Path(scratch)
+        delta = transfer.reconstruct(github, remote, transfer.ASSETS[2], scratch)
+        base = scratch / 'baseline.apk'
+        github.request('GET', f'{transfer.API}/releases/assets/845819562', {200}, destination=base)
+        baseline = base.read_bytes()
+        if len(baseline) != 240951077 or sha256(baseline).hexdigest() != '2a8e57a4e4bd1009a4857e6364523ad04c49a4e640a68d56b1ba6e0eb412d88e':
+            raise SystemExit('Android baseline checksum mismatch')
+        prefix = zstd.ZstdDict(baseline, is_raw=True).as_prefix
+        restored = zstd.decompress(delta.read_bytes(), zstd_dict=prefix, options={zstd.DecompressionParameter.window_log_max: 30})
+        if len(restored) != android.length or sha256(restored).hexdigest() != android.digest:
+            raise SystemExit('Reconstructed Android checksum mismatch')
+        output = scratch / android.name
+        output.write_bytes(restored)
+        del baseline, prefix, restored
+        transfer.upload_verified_file(github, output, android.name, android.length, android.digest, remote.get(android.name))
+if not transfer.completed_asset(github.assets(), android):
+    raise SystemExit('Original Android package missing after upload')
 transfer.verify_or_create_tag(github)
 github.draft()
-print('Original Windows ZIP verified in the draft. SHA-256 matches the tested local package.')
+print('Original Windows ZIP and Android test APK verified in the draft. SHA-256 values match the local packages.')

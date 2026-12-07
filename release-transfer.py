@@ -52,13 +52,16 @@ ASSETS = (
           '0e1a8b2ce622b89a5936b007b8180a0586ba1fd6ec3145a329c54b3188d1d6c9'),
     Asset('windows-final', 'windows-final.zst', 36302971,
           'db9c904a7a6e7c5c0d2ae2a32215ec9e5bd17586ea40321a6ab13a9670df9cdb'),
+    Asset('android-delta', 'android-strong.zst', 100250444,
+          'd130b85c0a90d3e81c07039f53a65bbe8d38348f75ee393fc98f6f13b6156b82'),
 )
 
 
 def part_layout(asset):
-    for index, offset in enumerate(range(0, asset.length, PART_BYTES), 1):
+    chunk_bytes = 8 * 1024 * 1024 if asset.platform == 'android-delta' else PART_BYTES
+    for index, offset in enumerate(range(0, asset.length, chunk_bytes), 1):
         name = f'tmp-beta1-{RELEASE_ID}-{asset.platform}-{index:03d}.part'
-        yield Part(name, offset, min(PART_BYTES, asset.length - offset))
+        yield Part(name, offset, min(chunk_bytes, asset.length - offset))
 
 
 def plan_parts(asset, path):
