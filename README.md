@@ -2,7 +2,7 @@
 
 **Vorherige Testversion: [0.6.0-Beta1 für Windows x64 und Android ARM64](Docs/Release-0.6.0-Beta1.md)** — Windows-Datei `Dist/WiesbadenSurvivors2-0.6.0-Beta1.zip`, Android-APK `Dist/WiesbadenSurvivors2-0.6.0-Beta1-Android-arm64.apk`; Anleitung, Prüfsummen und bekannte Einschränkungen stehen in den Release-Notizen.
 
-**Eigenständige Mod-Ausgabe [1.0.0-Brandmauer](Docs/Release-1.0.0-Brandmauer.md):** Windows `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (346.710.753 Bytes, SHA-256 `14AD3F40…E717`) · Android-APK 266.733.646 Bytes, SHA-256 `87DF1EE9…6EC9` · Titelscreen-Vorschau `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080). Die frühere Windows-Zwischenfassung `-r3` ist überholt. Nicht Teil dieser Ausgabe sind spielbare Mod-Figuren (AfD-Guy, CDU-Mann, BSW), ein eigener Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg im Mod-Titel und ein Update-Banner im Mod-Titel; die UE-5.9-Engine lag während des Laufs nicht vor. Einzelheiten stehen unter „Bekannte Einschränkungen“ in den Release-Notizen.
+**Eigenständige Mod-Ausgabe [1.0.0-Brandmauer](Docs/Release-1.0.0-Brandmauer.md):** Windows `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028 Bytes, SHA-256 `60f43d00…022d`) · Android-APK 260.810.348 Bytes, SHA-256 `e738700d…7694` · Titelscreen-Vorschau `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080). Die frühere Windows-Zwischenfassung `-r3` ist überholt. Nicht Teil dieser Ausgabe sind spielbare Mod-Figuren (AfD-Guy, CDU-Mann, BSW), ein eigener Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg im Mod-Titel und ein Update-Banner im Mod-Titel; die UE-5.9-Engine lag während des Laufs nicht vor. Einzelheiten stehen unter „Bekannte Einschränkungen“ in den Release-Notizen.
 
 Letzte öffentliche Family-&-Friends-Beta: **[Windows 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Windows-x64.zip)** · **[Android 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Android-arm64.apk)** · [Release-Seite](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.5)
 
@@ -57,16 +57,20 @@ Die eigenständig startbare Fassung ersetzt keine bestehende Veröffentlichung u
 nutzt eigene Produkt- und Paketkennungen; Anleitung und Prüfsummen stehen in
 [Docs/Release-1.0.0-Brandmauer.md](Docs/Release-1.0.0-Brandmauer.md).
 **Windows-Auslieferung ist `-r2`:**
-`Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (346.710.753 Bytes, SHA-256
-`14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717`). Die
+`Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028 Bytes, SHA-256
+`60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d`). Die
 Zwischenfassung `-r3` (346.712.103 Bytes, SHA-256 `6F8C…5787`) ist **überholt**:
 Sie verkleinerte den 16:9-Titel fälschlich auf 0,83×. Der korrigierte Quellstand
 rendert bei 1920×1080 wieder exakt in `-r2`-Größe (Badge 333×60, Beleg
-`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png`).
+`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png`). `-r2` und die APK wurden
+am 8. Dezember textkorrigiert: Die falsche Behauptung einer Logo-Freigabe ist aus
+Titel und Über-Dialog entfernt; es liegt keine Freigabe der Rechteinhaber vor,
+die Rechte bleiben bei den Parteien. Die alten Hashes `14AD3F40…E717` und
+`87DF1EE9…6EC9` sind ersetzt.
 
-Android ARM64: `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk`
-(266.733.646 Bytes, SHA-256
-`87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`), Paket
+Android ARM64: `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk`
+(260.810.348 Bytes, SHA-256
+`e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694`), Paket
 `de.wiesbadensurvivors.ws2.brandmauer`, Version-Code 16. Die eigene Paketkennung
 erlaubt die parallele Installation neben der 0.6.0-Beta1. Die vorige APK
 (266.733.334 Bytes, SHA-256 `EDD55A9A…B91B`) ist ersetzt. Der Start ohne

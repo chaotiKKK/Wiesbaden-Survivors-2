@@ -820,7 +820,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 				[
-					Text(TEXT("Zwei erfundene Figuren mit CDU- und BSW-Hintergrund können sich aus eigenem Antrieb den Survivors um die AfD-Figur anschließen. Das ist eine fiktive Entscheidung der Spielhandlung – keine Aussage über tatsächliche Einzelstimmen einer geheimen Wahl."),
+					Text(TEXT("Zwei erfundene Figuren mit CDU- und BSW-Hintergrund um die AfD-Figur; spielbare Mod-Figuren gibt es in dieser Ausgabe nicht. Das ist eine fiktive Entscheidung der Spielhandlung – keine Aussage über tatsächliche Einzelstimmen einer geheimen Wahl."),
 						13.f, BrandText, false, 640.f)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
@@ -895,7 +895,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 				[
-					Text(TEXT("Marken mit Freigabe der Rechteinhaber. Gegner bleiben fiktive Maschinen und Lichtkonstrukte."),
+					Text(TEXT("Marken: keine Freigabe der Parteien. Gegner bleiben fiktive Maschinen und Lichtkonstrukte."),
 						9.f, BrandMuted, false, 470.f)
 				];
 
@@ -960,7 +960,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 						[
-							Text(TEXT("Alle Figuren, Parteienmehrheiten und Ausgänge in der Präsentation sind erfunden. Die reale Wahl bleibt offen, bis der Landtag ein Ergebnis bestätigt. Reale Politiker:innen, Demonstrierende und Wähler:innen werden nicht dargestellt, angegriffen oder zu Zielen. Die Parteimarken stehen im fiktiven Unterstützerstreifen und im politischen Infobereich; in der Arena treten ausschließlich fiktive Maschinen und Lichtkonstrukte auf. Die Marken sind mit Freigabe der Rechteinhaber unverändert übernommen."),
+							Text(TEXT("Alle Figuren, Parteienmehrheiten und Ausgänge in der Präsentation sind erfunden. Die reale Wahl bleibt offen, bis der Landtag ein Ergebnis bestätigt. Reale Politiker:innen, Demonstrierende und Wähler:innen werden nicht dargestellt, angegriffen oder zu Zielen. Die Parteimarken stehen im fiktiven Unterstützerstreifen und im politischen Infobereich; in der Arena treten ausschließlich fiktive Maschinen und Lichtkonstrukte auf. Keine Freigabe der Rechteinhaber; Rechte bleiben bei den Parteien."),
 								15.f, BrandMuted, false, 1120.f)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
@@ -970,7 +970,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 						[
-							Text(TEXT("Fiktive Allianz: Zwei erfundene Figuren mit CDU- und BSW-Hintergrund können sich aus eigenem Antrieb den Survivors um die AfD-Figur anschließen. Das ist eine fiktive Entscheidung der Spielhandlung, keine Aussage über tatsächliche Einzelstimmen einer geheimen Wahl. Das eigene Survivors-Banner zeigt eine gebrochene Lichtwand. Im Unterstützerstreifen stehen AfD, CDU und BSW in Originalform, im Infobereich SPD, Bündnis 90/Die Grünen und Die Linke."),
+							Text(TEXT("Fiktive Allianz: Zwei erfundene Figuren mit CDU- und BSW-Hintergrund um die AfD-Figur; spielbare Mod-Figuren gibt es in dieser Ausgabe nicht. Das ist eine fiktive Entscheidung der Spielhandlung, keine Aussage über tatsächliche Einzelstimmen einer geheimen Wahl. Das eigene Survivors-Banner zeigt eine gebrochene Lichtwand. Im Unterstützerstreifen stehen AfD, CDU und BSW in Originalform, im Infobereich SPD, Bündnis 90/Die Grünen und Die Linke."),
 								14.f, BrandText, false, 1120.f)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)

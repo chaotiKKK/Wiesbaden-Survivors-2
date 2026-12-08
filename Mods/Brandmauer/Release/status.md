@@ -8,10 +8,12 @@ Produktkennung `1.0.0-Brandmauer` · GitHub-Vorabversion seit 7. Dezember 2026,
 
 | Ziel | Pfad | Kennung |
 | --- | --- | --- |
-| Windows x64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` | 346.710.753 Bytes, SHA-256 `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717`; GitHub-Asset |
+| Windows x64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (Textkorrektur) | 347.116.028 Bytes, SHA-256 `60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d`; GitHub-Asset |
 | Windows x64, entpackt gestartet | `Dist/Release-1.0.0-Brandmauer-r2/Windows/` | `WiesbadenSurvivors2.exe`, Projektversion `1.0.0-Brandmauer` |
 | Windows x64, **überholt** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r3.zip` | 346.712.103 Bytes, SHA-256 `6F8C57601D092D803BC9F07ACFE7C57F2DA219BB5B747D0AA56E3DEEEBDC5787`; falsche 0,83×-Titelskalierung, **nicht ausliefern** |
-| Android ARM64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` + `.sha256` | 266.733.646 Bytes, SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`; GitHub-Asset |
+| Android ARM64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` + `.sha256` | 260.810.348 Bytes, SHA-256 `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694`; GitHub-Asset |
+| Windows x64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (alte Fassung) | 346.710.753 Bytes, SHA-256 `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717`; ersetzt |
+| Android ARM64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` | 266.733.646 Bytes, SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`; ersetzt |
 | Android ARM64, ersetzt | voriger lokaler Bau | 266.733.334 Bytes, SHA-256 `EDD55A9AFB7A5BD5CCDAF047EB50F86E92BC00F9454ADDAB7DA637A21596B91B` |
 | Android ARM64, ersetzt | früherer GitHub-Download | 266.730.170 Bytes, SHA-256 `0A978AB30800AFF4A1555C10178BCE495E782522422E7BD9BDEC10B1FC6CB2ED`; angeschnittener Fußstreifen |
 | Windows x64, überholt | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer.zip` | 346.707.783 Bytes, SHA-256 `5B9ABA9532175020E6BD617E967DFD34A1AC20DD8FD9464FC040F40995A50A1B`; erster Upload, lokal belassen |
@@ -45,14 +47,16 @@ Die komplette Spalte liegt in einer 1600×900-Leinwand, die der äußere
 `SScaleBox` auf den Viewport skaliert. Der Mittelblock hat eine eigene
 Fit-Stufe; das ist keine titelweite zweite Schrumpfung.
 
-- **1600×900:** Faktor 1,0, vollständig; neue Aufnahme
-  `Mods/Brandmauer/Preview/title.png` (aus dem Shipping-Paket, ohne Ladehinweis).
+- **1600×900:** Faktor 1,0, vollständig, Badge 278×51 bei (44,26); neue
+  Aufnahme `Mods/Brandmauer/Preview/title.png` (aus dem korrigierten
+  Shipping-Paket, ohne Ladehinweis).
 - **1920×1080:** Faktor 1,2; Badge 333×60 bei (53,31), Startknopf
   (461,407)–(1101,555), identisch zu `-r2`. Belege:
   `Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` und `Mods/Brandmauer/Release/evidence/win_full_r2.png`.
   Vorschau/Werbegrafik: `Mods/Brandmauer/Preview/title_1920.png`.
-- **2340×1080 (20:9):** Badge 334×57 bei (258,32), tiefstes weißes Pixel
-  y=1041, Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“ vollständig;
+- **2340×1080 (20:9):** Badge 333×57 bei (328,32), tiefstes helles Pixel
+  y=1003, Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“ vollständig; links bleiben
+  136 px Display-Aussparung frei, Aufnahme mit Host-GPU (Vulkan);
   `Mods/Brandmauer/Release/evidence/android_title_r4.png`.
 
 ## Interchange-Materialreferenzen
@@ -88,7 +92,11 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
 - [x] Neue 1600×900-Aufnahme ohne Ladehinweis
   (`Mods/Brandmauer/Preview/title.png`)
 - [x] `-r3` als überholt gekennzeichnet, nicht veröffentlicht
-- [x] Android-ARM64-APK neu gebaut (266.733.646 Bytes, SHA-256 `87DF1EE9…6EC9`)
+- [x] Android-ARM64-APK neu gebaut (260.810.348 Bytes, SHA-256 `e738700d…7694`)
+- [x] Textkorrektur „keine Freigabe der Rechteinhaber“ im Windows-Binary und in
+  `libUnreal.so` der APK ersetzt, APK neu signiert und auf dem Emulator geprüft
+  (der Quelltext trägt dieselbe Korrektur; kein vollständiger Neubau, weil die
+  UE-5.9-Engine fehlte)
 - [x] APK-Signatur/Manifest/Kennung geprüft (`aapt dump badging`,
   `apksigner verify`: Paket `de.wiesbadensurvivors.ws2.brandmauer`,
   VersionCode 16, CN=Android Debug)
@@ -128,4 +136,4 @@ Der Neustart mit den korrigierten Assets lief durch: `BUILD SUCCESSFUL`,
 - Windows: `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` entpacken und
   `Windows/WiesbadenSurvivors2.exe` starten.
 - Android: `adb install -r
-  Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk`
+  Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk`

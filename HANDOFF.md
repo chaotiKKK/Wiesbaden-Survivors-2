@@ -2,7 +2,7 @@
 
 Stand 8. Dezember 2026. **Das Basisspiel 0.6.0-Beta1 ist seit 15:04 Uhr MEZ als GitHub-Vorabversion für Windows x64 und Android ARM64 veröffentlicht.** Beide Dateien in `Dist` stimmen mit den veröffentlichten SHA-256-Prüfsummen überein. Testanleitung, Änderungen und Einschränkungen stehen in den [Release-Notizen](Docs/Release-0.6.0-Beta1.md). [GitHub-Release 0.6.0-Beta1](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.6.0-Beta1)
 
-**Abgleich mit Freebuff `hggtgzu`.** Der Chat „Potato-Spielstil beobachten und kopieren“ dokumentiert zuletzt die Paketierung der eigenständigen Mod-Ausgabe. Der Hauptcheckout enthält den weiterentwickelten Mod-Quellstand und startet mit der aktuellen Konfiguration standardmäßig `1.0.0-Brandmauer` inklusive Maschinen-Skins. Die Mod-Ausgabe ist seit 19:28 Uhr MEZ als eigene GitHub-Vorabversion verfügbar. Auslieferung ist das Windows-ZIP `-r2` und die neu gebaute Android-APK (266.733.646 Bytes, SHA-256 `87DF1EE9…6EC9`), beide jetzt auf GitHub. Die `-r3`-Zwischenfassung ist überholt und wird nicht veröffentlicht. Der Stand ist unten und in [Mods/Brandmauer/Release/status.md](Mods/Brandmauer/Release/status.md) belegt. [GitHub-Release 1.0.0-Brandmauer](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.0.0-Brandmauer)
+**Abgleich mit Freebuff `hggtgzu`.** Der Chat „Potato-Spielstil beobachten und kopieren“ dokumentiert zuletzt die Paketierung der eigenständigen Mod-Ausgabe. Der Hauptcheckout enthält den weiterentwickelten Mod-Quellstand und startet mit der aktuellen Konfiguration standardmäßig `1.0.0-Brandmauer` inklusive Maschinen-Skins. Die Mod-Ausgabe ist seit 19:28 Uhr MEZ als eigene GitHub-Vorabversion verfügbar. Auslieferung ist das Windows-ZIP `-r2` und die neu gebaute Android-APK (260.810.348 Bytes, SHA-256 `e738700d…7694`), beide jetzt auf GitHub. Die `-r3`-Zwischenfassung ist überholt und wird nicht veröffentlicht. Der Stand ist unten und in [Mods/Brandmauer/Release/status.md](Mods/Brandmauer/Release/status.md) belegt. [GitHub-Release 1.0.0-Brandmauer](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.0.0-Brandmauer)
 
 Die Geburtstagsedition 0.5.2 erschien am 5. Dezember 2026 um 14:33 Uhr MEZ für Windows x64 und Android ARM64. Der Git-Tag verweist auf den getesteten Commit 92a21d024c5238d40508e5b67d3e512c1c44816d. Die Android-Paket-ID lautet de.wiesbadensurvivors.ws2 und der Versionscode ist 10. Das Release verwendet Unreal Engine 5.8.3. [Deutsche Release-Notizen und Screenshots](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.2) · [Windows-ZIP](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Windows-x64.zip) · [Android-APK](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.2/WiesbadenSurvivors2-0.5.2-Android-arm64.apk)
 
@@ -1634,17 +1634,17 @@ Fremde Unreal-Builds laufen lassen und Content/Art nur gezielt importieren.
 
 Separate Produktkennung und getrennte Staging- und Downloadpfade für das
 Basisspiel 0.6.0-Beta1 und die Mod-Ausgabe. **Windows-Auslieferung ist `-r2`:**
-`Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (346.710.753 Bytes, SHA-256
-`14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717`). Die
+`Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028 Bytes, SHA-256
+`60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d`). Die
 Zwischenfassung `-r3` (346.712.103 Bytes, SHA-256 `6F8C…5787`) ist **überholt**:
 Sie verkleinerte den 16:9-Titel auf 0,83× und wird nicht ausgeliefert. Der
 korrigierte Shipping-Build rendert bei 1920×1080 wieder exakt in `-r2`-Größe
 (Badge 333×60 bei (53,31), Startknopf (461,407)–(1101,555); Beleg
-`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` gegen `Mods/Brandmauer/Release/evidence/win_full_r2.png`).
+`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` gegen `Mods/Brandmauer/Release/evidence/win_full_r2.png`). Die r2 und die APK wurden am 8. Dezember textkorrigiert: Die falsche Behauptung einer Logo-Freigabe ist aus Titel und Über-Dialog entfernt; es liegt keine Freigabe der Rechteinhaber vor, die Rechte bleiben bei den Parteien. Die alten Hashes `14AD3F40…E717` und `87DF1EE9…6EC9` sind ersetzt.
 
 Android:
-`Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` (266.733.646 Bytes,
-SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`),
+`Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` (260.810.348 Bytes,
+SHA-256 `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694`),
 Paket `de.wiesbadensurvivors.ws2.brandmauer`, Versionscode 16, minSdk 26,
 targetSdk 36. Die vorige lokale APK (266.733.334 Bytes, SHA-256 `EDD55A9A…B91B`)
 und die frühere GitHub-APK (266.730.170 Bytes, SHA-256 `0A978AB3…B2ED`) sind

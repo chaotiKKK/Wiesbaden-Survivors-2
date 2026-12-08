@@ -15,16 +15,24 @@ Der Quellstand wurde anschließend so korrigiert, dass 16:9 wieder exakt die
 
 | Datei | Bytes | SHA-256 | Status |
 | --- | --- | --- | --- |
-| `WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (Windows x64) | 346.710.753 | `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717` | **Windows-Auslieferung**, GitHub-Asset |
-| `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` | 266.733.646 | `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9` | **Android-Auslieferung**, GitHub-Asset |
+| `WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (Windows x64, Textkorrektur) | 347.116.028 | `60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d` | **Windows-Auslieferung**, GitHub-Asset |
+| `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` (Textkorrektur) | 260.810.348 | `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694` | **Android-Auslieferung**, GitHub-Asset |
+| `WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (vor Textkorrektur) | 346.710.753 | `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717` | **ersetzt** durch die korrigierte `-r2` |
+| `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` (vor Textkorrektur) | 266.733.646 | `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9` | **ersetzt** durch die `-r4`-APK |
 | `WiesbadenSurvivors2-1.0.0-Brandmauer-r3.zip` (Windows, falsche 0,83×-Skalierung) | 346.712.103 | `6F8C57601D092D803BC9F07ACFE7C57F2DA219BB5B747D0AA56E3DEEEBDC5787` | **überholt**, nicht verwenden, nicht veröffentlichen |
 | `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` (voriger Build) | 266.733.334 | `EDD55A9AFB7A5BD5CCDAF047EB50F86E92BC00F9454ADDAB7DA637A21596B91B` | **ersetzt** durch die APK oben |
 | GitHub-APK vom 7. Dezember (vor dem Layoutfix) | 266.730.170 | `0A978AB30800AFF4A1555C10178BCE495E782522422E7BD9BDEC10B1FC6CB2ED` | **ersetzt** durch die APK oben |
 | `WiesbadenSurvivors2-1.0.0-Brandmauer.zip` (erster Upload) | 346.707.783 | `5B9ABA9532175020E6BD617E967DFD34A1AC20DD8FD9464FC040F40995A50A1B` | **überholt** durch `-r2`; Datei bleibt lokal |
 
 Die `.sha256`-Datei neben der APK enthält denselben Wert im Format
-`<Hash> *<Dateiname>`. `sha256sum -c` bestätigt sie. Auf dem Release liegen
-`-r2`, die neue APK und die aktualisierte `SHA256SUMS.txt`.
+`<Hash> *<Dateiname>`. `sha256sum -c` bestätigt sie. Auf dem Release liegen die
+korrigierte `-r2`, die neue `-r4`-APK und die aktualisierte `SHA256SUMS.txt`.
+
+Die Textkorrektur entfernt die falsche Behauptung einer Logo-Freigabe aus dem
+Titel und dem Über-Dialog. Sie wurde direkt im ausgelieferten Binärstand ersetzt
+und anschließend neu gepackt bzw. neu signiert, weil die UE-5.9-Engine in diesem
+Lauf nicht installiert war; ein vollständiger C++-Neubau war deshalb nicht
+möglich. Der Quelltext enthält dieselbe Korrektur für künftige Builds.
 
 ## Inhalte
 
@@ -55,14 +63,18 @@ Titels, keine zweite unabhängige Schrumpfstufe.
 
 Damit gilt:
 
-- **1600×900:** Faktor 1,0, Eins-zu-eins-Layout. Beleg
-  `Mods/Brandmauer/Preview/title.png` (neu aufgenommen aus dem Shipping-Paket).
+- **1600×900:** Faktor 1,0, Eins-zu-eins-Layout; Badge 278×51 bei (44,26).
+  Beleg `Mods/Brandmauer/Preview/title.png` (neu aufgenommen aus dem
+  korrigierten Shipping-Paket).
 - **1920×1080 (16:9):** Faktor 1,2. Badge „FIKTIVES SZENARIO“ misst 333×60 bei
   (53,31), der Startknopf liegt bei (461,407)–(1101,555) – identisch zu `-r2`
   (`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` gegen `Mods/Brandmauer/Release/evidence/win_full_r2.png`).
-- **2340×1080 (20:9 Android):** Badge 334×57 bei (258,32), tiefstes weißes
-  Pixel bei y=1041 (38 px Rand), Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“
-  vollständig (`Mods/Brandmauer/Release/evidence/android_title_r4.png`).
+- **2340×1080 (20:9 Android):** Badge 333×57 bei (328,32), tiefstes helles
+  Pixel bei y=1003 (77 px Rand), Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“
+  vollständig (`Mods/Brandmauer/Release/evidence/android_title_r4.png`). Der
+  API-36-Emulator hat links eine 136 px breite Display-Aussparung; der Titel
+  hält diesen Safe-Area-Streifen frei. Die Aufnahme entstand mit Host-GPU
+  (Vulkan).
 
 `Mods/Brandmauer/Preview/title_1920.png` ist die frische 1920×1080-Aufnahme
 ohne Ladehinweis und dient als Werbegrafik. Die frühere 1600×900-Aufnahme mit
@@ -79,7 +91,7 @@ angeschnittenem Text und „Preparing Shaders“ ist ersetzt.
 Installation:
 
 ```text
-adb install -r WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk
+adb install -r WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk
 ```
 
 ## Windows-Start
