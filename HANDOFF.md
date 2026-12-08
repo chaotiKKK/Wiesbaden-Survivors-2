@@ -77,14 +77,20 @@ Tonwiedergaben bei geöffnetem Effektkanal ausgelöst. Die Musik war während
 dieser Messung ausgeschaltet.
 [Angriffsprotokoll](D:/WS2-1.1.4-Messer-und-Saege/Abnahme/bericht.json)
 
-Zur Family-&-Friends-Vorabversion gehören beide geprüften Pakete, die
-SHA-256-Datei und drei Screenshots. Der Tag `v1.1.4` gehört zum Release-Zweig
-`ws2/unified-playtest-20261208`. Der bestehende Windows-Workflow verwendet
-einen selbstgehosteten Unreal-5.8-Runner. Für die lokal gebauten
-Unreal-5.9-Pakete gibt es auf GitHub einen eigenen Download- und Prüfsummenlauf.
+Die Family-&-Friends-Vorabversion wurde am 8. Dezember 2026 um 16:56 Uhr MEZ
+mit beiden Paketen, der SHA-256-Datei und drei Screenshots veröffentlicht.
+Der Tag `v1.1.4` verweist auf den getesteten Commit `864bb53` im Release-Zweig
+`ws2/unified-playtest-20261208`. Die Python-Tests und die vollständige
+Downloadprüfung bestanden auf GitHub. Der bestehende Windows-Workflow
+verwendet einen selbstgehosteten Unreal-5.8-Runner und wurde für diesen Tag
+abgebrochen. Die Pakete stammen aus dem lokalen Unreal-5.9-Build.
+Auf H: (GTA) liegen beide Pakete mit Prüfsummen unter `H:/Release-1.1.4`.
+Die Kopien stimmen per SHA-256 mit den geprüften Paketen überein.
 [Release-Notizen](Docs/Release/v1.1.4/NOTIZEN.md) ·
 [GitHub-Release](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.4) ·
-[Downloadprüfung](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/workflows/release-downloads.yml)
+[Python-Tests](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/48093818979) ·
+[Downloadprüfung](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/48099777041) ·
+[Windows-Workflow](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/48093788851)
 
 ## Gemeinsame Testversion 1.1.3
 
