@@ -14,7 +14,9 @@ Leonidas hält Gegner mit dem Löschwasserstrahl auf Abstand. Sylvia wirft zwöl
 
 Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.exe` starten. Unter Android die APK auf einem ARM64-Gerät mit Vulkan oder OpenGL ES 3.2 installieren. Für LAN-Koop brauchen beide Geräte dieselbe Version und dasselbe lokale Netzwerk.
 
-Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **LAN eröffnen** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
+Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **LAN eröffnen** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
+
+Der Brandmauer-Mod-Titel bietet in dieser Ausgabe nur **Wahl-Gewand starten**, **Über den Mod** und **Beenden**. Eine Figurenauswahl, ein LAN-Einstieg und ein Update-Banner sind dort nicht enthalten; die Startfigur und der Solo-/LAN-Einstieg bleiben beim Basisspiel.
 
 ## Entwicklung und Tests
 

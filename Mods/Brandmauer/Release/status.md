@@ -30,7 +30,12 @@ korrigierte Quellstand rendert bei 1920×1080 in der vorgesehenen `-r2`-Größe.
 Getrennt von der veröffentlichten `0.6.0-Beta1`: eigene Version, eigene
 Android-Paketkennung, eigene Staging- und Downloadpfade.
 
-## Buildumgebung
+## Buildumgebung (historisch)
+
+Für diese Ausgabe war `F:/Epic-Unreal/UE_5.9` nicht verfügbar; der Lauf nutzte
+den vorhandenen Shipping-Binärstand und ersetzte die Textstellen direkt in den
+Binärdateien. Die folgenden Pfade dokumentieren die frühere Buildumgebung, nicht
+den Lauf vom 8. Dezember.
 
 - Engine: `F:/Epic-Unreal/UE_5.9` (`Tools/release_build.py`,
   `Tools/package_windows_release.py`, `Tools/package_android.py`)
