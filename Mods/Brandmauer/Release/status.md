@@ -94,8 +94,9 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
 - [x] Windows-Paket entpackt gestartet: Titel und Solo-Lauf (mit `-r2`)
 - [x] Titel-Layout korrigiert: 1600×900-Leinwand, viewport-abhängige Skalierung,
   Mittelblock als einzige Fit-Stufe
-- [x] Windows-Shipping aus dem korrigierten Stand gebaut und in einer
-  `-r2`-Paketkopie gestartet: 1920×1080 exakt in `-r2`-Größe
+- [x] Windows-Shipping für den Layoutfix aus dem korrigierten Stand gebaut;
+  die finale `-r2` wurde danach textgepatcht und neu gepackt, nicht neu
+  kompiliert. In der Paketkopie gestartet: 1920×1080 exakt in `-r2`-Größe
   (`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png`)
 - [x] Neue 1600×900-Aufnahme ohne Ladehinweis
   (`Mods/Brandmauer/Preview/title.png`)
