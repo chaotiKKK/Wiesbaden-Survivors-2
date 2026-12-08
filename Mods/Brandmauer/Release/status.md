@@ -13,17 +13,16 @@ Produktkennung `1.0.0-Brandmauer` · GitHub-Vorabversion seit 7. Dezember 2026,
 | Windows x64, **überholt** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r3.zip` | 346.712.103 Bytes, SHA-256 `6F8C57601D092D803BC9F07ACFE7C57F2DA219BB5B747D0AA56E3DEEEBDC5787`; falsche 0,83×-Titelskalierung, **nicht ausliefern** |
 | Android ARM64, korrigierter Kandidat | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` | 260.810.348 Bytes, SHA-256 `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694` |
 | Windows x64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (alte Fassung) | 346.710.753 Bytes, SHA-256 `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717`; ersetzt |
-| Android ARM64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` | 266.733.646 Bytes, SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`; GitHub-Download beim Abgleich |
+| Android ARM64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` | 266.733.646 Bytes, SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`; aus dem Release entfernt |
 | Android ARM64, ersetzt | voriger lokaler Bau | 266.733.334 Bytes, SHA-256 `EDD55A9AFB7A5BD5CCDAF047EB50F86E92BC00F9454ADDAB7DA637A21596B91B` |
 | Android ARM64, ersetzt | früherer GitHub-Download | 266.730.170 Bytes, SHA-256 `0A978AB30800AFF4A1555C10178BCE495E782522422E7BD9BDEC10B1FC6CB2ED`; angeschnittener Fußstreifen |
 | Windows x64, überholt | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer.zip` | 346.707.783 Bytes, SHA-256 `5B9ABA9532175020E6BD617E967DFD34A1AC20DD8FD9464FC040F40995A50A1B`; erster Upload, lokal belassen |
 
-Am 8. Dezember um 04:49 Uhr MEZ listete GitHub die ältere APK
-(`87df1ee9…6ec9`) und die dazugehörige `SHA256SUMS.txt`. Der Upload des
-korrigierten Windows-ZIPs war zu diesem Zeitpunkt aktiv. Die lokale
-`-r2.sha256` nennt noch den alten ZIP-Hash `14ad3f40…e717`. Für die
-korrigierten Pakete gelten die oben direkt aus beiden Dateien ermittelten
-SHA-256-Werte.
+Der GitHub-Release listet nach der Prüfung am 8. Dezember genau die
+korrigierte `-r2`, die `r4`-APK und die neue `SHA256SUMS.txt`; die alte APK
+und die alte Summendatei sind entfernt. Beide Pakete wurden heruntergeladen
+und mit `sha256sum -c SHA256SUMS.txt` als `OK` bestätigt. Die lokale
+`-r2.sha256` nennt den neuen ZIP-Hash `60f43d00…022d`.
 
 Die Zwischenfassung `-r3` verkleinerte den Titel auf 16:9 um 0,83×. Der
 korrigierte Quellstand rendert bei 1920×1080 in der vorgesehenen `-r2`-Größe.

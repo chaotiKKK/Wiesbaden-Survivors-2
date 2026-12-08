@@ -15,10 +15,10 @@ Der Quellstand wurde anschließend so korrigiert, dass 16:9 wieder exakt die
 
 | Datei | Bytes | SHA-256 | Status |
 | --- | --- | --- | --- |
-| `WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (Windows x64, Textkorrektur) | 347.116.028 | `60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d` | Lokal verifiziert |
-| `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` (Textkorrektur) | 260.810.348 | `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694` | Lokal verifiziert |
+| `WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (Windows x64, Textkorrektur) | 347.116.028 | `60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d` | **GitHub-Asset**, heruntergeladen und per `sha256sum -c` geprüft |
+| `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` (Textkorrektur) | 260.810.348 | `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694` | **GitHub-Asset**, heruntergeladen und per `sha256sum -c` geprüft |
 | `WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (vor Textkorrektur) | 346.710.753 | `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717` | **ersetzt** durch die korrigierte `-r2` |
-| `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` (vor Textkorrektur) | 266.733.646 | `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9` | GitHub-Download beim Abgleich |
+| `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` (vor Textkorrektur) | 266.733.646 | `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9` | **aus dem Release entfernt** |
 | `WiesbadenSurvivors2-1.0.0-Brandmauer-r3.zip` (Windows, falsche 0,83×-Skalierung) | 346.712.103 | `6F8C57601D092D803BC9F07ACFE7C57F2DA219BB5B747D0AA56E3DEEEBDC5787` | **überholt**, nicht verwenden, nicht veröffentlichen |
 | `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` (voriger Build) | 266.733.334 | `EDD55A9AFB7A5BD5CCDAF047EB50F86E92BC00F9454ADDAB7DA637A21596B91B` | **ersetzt** durch die APK oben |
 | GitHub-APK vom 7. Dezember (vor dem Layoutfix) | 266.730.170 | `0A978AB30800AFF4A1555C10178BCE495E782522422E7BD9BDEC10B1FC6CB2ED` | **ersetzt** durch die APK oben |
