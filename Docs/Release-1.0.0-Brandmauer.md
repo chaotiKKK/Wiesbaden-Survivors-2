@@ -24,10 +24,13 @@ Der Quellstand wurde anschließend so korrigiert, dass 16:9 wieder exakt die
 | GitHub-APK vom 7. Dezember (vor dem Layoutfix) | 266.730.170 | `0A978AB30800AFF4A1555C10178BCE495E782522422E7BD9BDEC10B1FC6CB2ED` | **ersetzt** durch die APK oben |
 | `WiesbadenSurvivors2-1.0.0-Brandmauer.zip` (erster Upload) | 346.707.783 | `5B9ABA9532175020E6BD617E967DFD34A1AC20DD8FD9464FC040F40995A50A1B` | **überholt** durch `-r2`; Datei bleibt lokal |
 
-Am 8. Dezember um 04:49 Uhr MEZ listete der GitHub-Release die ältere
-Android-APK und eine ältere `SHA256SUMS.txt`. Der Windows-Upload lief zu
-diesem Zeitpunkt. Die Prüfsummen der beiden korrigierten lokalen Pakete
-stehen in der Tabelle. [Paketstatus](../Mods/Brandmauer/Release/status.md)
+Der GitHub-Release `v1.0.0-Brandmauer` bietet nach der Prüfung am 8. Dezember
+genau drei Assets: `WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028
+Bytes, SHA-256 `60f43d00…022d`), `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk`
+(260.810.348 Bytes, SHA-256 `e738700d…7694`) und `SHA256SUMS.txt` (234 Bytes).
+Die alte APK und die alte Summendatei sind entfernt. Beide Pakete wurden
+heruntergeladen; `sha256sum -c SHA256SUMS.txt` meldet für beide `OK`.
+[Paketstatus](../Mods/Brandmauer/Release/status.md)
 
 Die Textkorrektur entfernt die falsche Behauptung einer Logo-Freigabe aus dem
 Titel und dem Über-Dialog. Sie wurde direkt im ausgelieferten Binärstand ersetzt

@@ -112,8 +112,11 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
   (`Mods/Brandmauer/Release/android_solo_proof_r4.log`)
 - [x] Release-Dokumente mit Prüfsummen und Belegen
   (`Docs/Release-1.0.0-Brandmauer.md`, README, HANDOFF)
-- [ ] Korrigiertes Windows-ZIP, APK und aktuelle `SHA256SUMS.txt` auf GitHub
-  anhand ihrer Asset-Hashes bestätigen
+- [x] GitHub-Release am 8. Dezember geprüft: genau `-r2` (347.116.028 Bytes,
+  SHA-256 `60f43d00…022d`), APK `r4` (260.810.348 Bytes, SHA-256
+  `e738700d…7694`) und `SHA256SUMS.txt` (234 Bytes); alte APK und alte
+  Summendatei entfernt. Beide Pakete heruntergeladen und mit
+  `sha256sum -c SHA256SUMS.txt` als `OK` bestätigt.
 - [!] Kein ARM64-Hardwaregerät angeschlossen; Geräteprüfung nur im Emulator
 - [!] Arena-Screenshot weiterhin nicht möglich: `adb exec-out screencap` nach dem
   Kartenwechsel Timeout (Exit 124, 90–120 s), Host-Vulkan blockiert die Aufnahme

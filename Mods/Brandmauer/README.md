@@ -78,8 +78,8 @@ Die Gegner-KI, Trefferboxen und Wellen bleiben die des Originals; die Skins
   `/Game/Art/Brandmauer/<slug>` in den Editor.
 - `Mods/Brandmauer/Preview/`: aktuelle Titelaufnahmen aus dem Shipping-Paket –
   `title.png` (1600×900), `title_1920.png` (1920×1080, Werbegrafik),
-  `android_title_2340x1080.png` (20:9) –, `packaged_r2_title_1920.png` als
-  Referenz, Lauf-Stills und OBS-Kulissen.
+  `android_title_2340x1080.png` (20:9) sowie Lauf-Stills und OBS-Kulissen. Die
+  früheren Aufnahmen mit dem falschen Freigabe-Satz sind entfernt.
 - `Mods/Brandmauer/Release/android_solo_proof_r4.log`: Logcat-Auszug des
   Android-Solo-Starts (Development-APK, gleicher Quellstand) mit Kartenladen,
   Welle 1 und sechs `BRANDMAUER SKIN`-Zeilen.

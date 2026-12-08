@@ -1659,7 +1659,12 @@ Fußstreifen und Chip (`Mods/Brandmauer/Release/evidence/android_title_r4.png`).
 Solo-Start auf Android per Development-Logcat belegt
 (`Mods/Brandmauer/Release/android_solo_proof_r4.log`: `L_Arena?autostart=1`, Welle 1 mit 67
 Gegnern, `CLIENT RUN wave=1 players=1`, sechs `BRANDMAUER SKIN`-Zeilen).
-GitHub bietet `-r2`, die neue APK und die aktualisierte `SHA256SUMS.txt` an.
+Der GitHub-Release bietet nach der Prüfung am 8. Dezember genau drei Assets:
+`WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028 Bytes, SHA-256
+`60f43d00…022d`), `WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk`
+(260.810.348 Bytes, SHA-256 `e738700d…7694`) und `SHA256SUMS.txt` (234 Bytes).
+Beide Pakete wurden heruntergeladen; `sha256sum -c SHA256SUMS.txt` meldet `OK`.
+Die alte APK und die alte Summendatei sind entfernt.
 Details in `Docs/Release-1.0.0-Brandmauer.md` und
 `Mods/Brandmauer/Release/status.md`.
 [GitHub-Prüfsummen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.0.0-Brandmauer/SHA256SUMS.txt)
