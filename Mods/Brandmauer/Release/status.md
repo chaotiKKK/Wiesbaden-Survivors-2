@@ -8,22 +8,25 @@ Produktkennung `1.0.0-Brandmauer` · GitHub-Vorabversion seit 7. Dezember 2026,
 
 | Ziel | Pfad | Kennung |
 | --- | --- | --- |
-| Windows x64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (Textkorrektur) | 347.116.028 Bytes, SHA-256 `60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d`; GitHub-Asset |
+| Windows x64, korrigierter Kandidat | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (Textkorrektur) | 347.116.028 Bytes, SHA-256 `60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d` |
 | Windows x64, entpackt gestartet | `Dist/Release-1.0.0-Brandmauer-r2/Windows/` | `WiesbadenSurvivors2.exe`, Projektversion `1.0.0-Brandmauer` |
 | Windows x64, **überholt** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r3.zip` | 346.712.103 Bytes, SHA-256 `6F8C57601D092D803BC9F07ACFE7C57F2DA219BB5B747D0AA56E3DEEEBDC5787`; falsche 0,83×-Titelskalierung, **nicht ausliefern** |
-| Android ARM64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` + `.sha256` | 260.810.348 Bytes, SHA-256 `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694`; GitHub-Asset |
+| Android ARM64, korrigierter Kandidat | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64-r4.apk` | 260.810.348 Bytes, SHA-256 `e738700d0518b806bada57b95525f1d71c574a8fc1b526728bdff82193ee7694` |
 | Windows x64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (alte Fassung) | 346.710.753 Bytes, SHA-256 `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717`; ersetzt |
-| Android ARM64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` | 266.733.646 Bytes, SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`; ersetzt |
+| Android ARM64, vor Textkorrektur | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` | 266.733.646 Bytes, SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`; GitHub-Download beim Abgleich |
 | Android ARM64, ersetzt | voriger lokaler Bau | 266.733.334 Bytes, SHA-256 `EDD55A9AFB7A5BD5CCDAF047EB50F86E92BC00F9454ADDAB7DA637A21596B91B` |
 | Android ARM64, ersetzt | früherer GitHub-Download | 266.730.170 Bytes, SHA-256 `0A978AB30800AFF4A1555C10178BCE495E782522422E7BD9BDEC10B1FC6CB2ED`; angeschnittener Fußstreifen |
 | Windows x64, überholt | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer.zip` | 346.707.783 Bytes, SHA-256 `5B9ABA9532175020E6BD617E967DFD34A1AC20DD8FD9464FC040F40995A50A1B`; erster Upload, lokal belassen |
 
-GitHub bietet jetzt `-r2`, die neue Android-APK und die aktualisierte
-[`SHA256SUMS.txt`](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.0.0-Brandmauer/SHA256SUMS.txt)
-an. Die `-r3`-Fassung ist ausdrücklich überholt: Sie entstand aus einem
-Zwischenstand, der den Titel auf 16:9 um 0,83× verkleinerte. Der korrigierte
-Quellstand rendert bei 1920×1080 wieder exakt in `-r2`-Größe; deshalb bleibt `-r2`
-das Windows-Paket und es gibt kein neues Windows-ZIP.
+Am 8. Dezember um 04:49 Uhr MEZ listete GitHub die ältere APK
+(`87df1ee9…6ec9`) und die dazugehörige `SHA256SUMS.txt`. Der Upload des
+korrigierten Windows-ZIPs war zu diesem Zeitpunkt aktiv. Die lokale
+`-r2.sha256` nennt noch den alten ZIP-Hash `14ad3f40…e717`. Für die
+korrigierten Pakete gelten die oben direkt aus beiden Dateien ermittelten
+SHA-256-Werte.
+
+Die Zwischenfassung `-r3` verkleinerte den Titel auf 16:9 um 0,83×. Der
+korrigierte Quellstand rendert bei 1920×1080 in der vorgesehenen `-r2`-Größe.
 
 Getrennt von der veröffentlichten `0.6.0-Beta1`: eigene Version, eigene
 Android-Paketkennung, eigene Staging- und Downloadpfade.
@@ -52,7 +55,8 @@ Fit-Stufe; das ist keine titelweite zweite Schrumpfung.
   Shipping-Paket, ohne Ladehinweis).
 - **1920×1080:** Faktor 1,2; Badge 333×60 bei (53,31), Startknopf
   (461,407)–(1101,555), identisch zu `-r2`. Belege:
-  `Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` und `Mods/Brandmauer/Release/evidence/win_full_r2.png`.
+  Belege `Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` und
+  `Mods/Brandmauer/Release/evidence/win_full_r2.png`.
   Vorschau/Werbegrafik: `Mods/Brandmauer/Preview/title_1920.png`.
 - **2340×1080 (20:9):** Badge 333×57 bei (328,32), tiefstes helles Pixel
   y=1003, Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“ vollständig; links bleiben
@@ -108,7 +112,8 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
   (`Mods/Brandmauer/Release/android_solo_proof_r4.log`)
 - [x] Release-Dokumente mit Prüfsummen und Belegen
   (`Docs/Release-1.0.0-Brandmauer.md`, README, HANDOFF)
-- [x] Neue APK und aktualisierte `SHA256SUMS.txt` auf GitHub veröffentlicht
+- [ ] Korrigiertes Windows-ZIP, APK und aktuelle `SHA256SUMS.txt` auf GitHub
+  anhand ihrer Asset-Hashes bestätigen
 - [!] Kein ARM64-Hardwaregerät angeschlossen; Geräteprüfung nur im Emulator
 - [!] Arena-Screenshot weiterhin nicht möglich: `adb exec-out screencap` nach dem
   Kartenwechsel Timeout (Exit 124, 90–120 s), Host-Vulkan blockiert die Aufnahme
