@@ -1,0 +1,35 @@
+{
+  "imported": [
+    {
+      "name": "AfD",
+      "asset": "/Game/Art/Brandmauer/Logos/T_AfD",
+      "width": 512
+    },
+    {
+      "name": "CDU",
+      "asset": "/Game/Art/Brandmauer/Logos/T_CDU",
+      "width": 512
+    },
+    {
+      "name": "BSW",
+      "asset": "/Game/Art/Brandmauer/Logos/T_BSW",
+      "width": 512
+    },
+    {
+      "name": "SPD",
+      "asset": "/Game/Art/Brandmauer/Logos/T_SPD",
+      "width": 512
+    },
+    {
+      "name": "Gruene",
+      "asset": "/Game/Art/Brandmauer/Logos/T_Gruene",
+      "width": 512
+    },
+    {
+      "name": "DieLinke",
+      "asset": "/Game/Art/Brandmauer/Logos/T_DieLinke",
+      "width": 512
+    }
+  ],
+  "failed": []
+}
