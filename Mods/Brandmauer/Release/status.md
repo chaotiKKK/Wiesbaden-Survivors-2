@@ -49,11 +49,11 @@ Fit-Stufe; das ist keine titelweite zweite Schrumpfung.
   `Mods/Brandmauer/Preview/title.png` (aus dem Shipping-Paket, ohne Ladehinweis).
 - **1920×1080:** Faktor 1,2; Badge 333×60 bei (53,31), Startknopf
   (461,407)–(1101,555), identisch zu `-r2`. Belege:
-  `Build/shots/win16_fix_1to0.png` und `Build/shots/win_full_r2.png`.
+  `Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` und `Mods/Brandmauer/Release/evidence/win_full_r2.png`.
   Vorschau/Werbegrafik: `Mods/Brandmauer/Preview/title_1920.png`.
 - **2340×1080 (20:9):** Badge 334×57 bei (258,32), tiefstes weißes Pixel
   y=1041, Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“ vollständig;
-  `Build/shots/android_title_r4.png`.
+  `Mods/Brandmauer/Release/evidence/android_title_r4.png`.
 
 ## Interchange-Materialreferenzen
 
@@ -84,7 +84,7 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
   Mittelblock als einzige Fit-Stufe
 - [x] Windows-Shipping aus dem korrigierten Stand gebaut und in einer
   `-r2`-Paketkopie gestartet: 1920×1080 exakt in `-r2`-Größe
-  (`Build/shots/win16_fix_1to0.png`)
+  (`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png`)
 - [x] Neue 1600×900-Aufnahme ohne Ladehinweis
   (`Mods/Brandmauer/Preview/title.png`)
 - [x] `-r3` als überholt gekennzeichnet, nicht veröffentlicht
@@ -93,17 +93,25 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
   `apksigner verify`: Paket `de.wiesbadensurvivors.ws2.brandmauer`,
   VersionCode 16, CN=Android Debug)
 - [x] Geräteprüfung Android (Emulator): Release-APK installiert (`Success`),
-  argumentloser Start, vollständiges Titelbild (`Build/shots/android_title_r4.png`)
+  argumentloser Start, vollständiges Titelbild (`Mods/Brandmauer/Release/evidence/android_title_r4.png`)
 - [x] Solo-Start belegt (Development-Build, gleicher Quellstand):
   `LoadMap L_Arena?autostart=1`, Welle 1 mit 67 Gegnern,
   `CLIENT RUN wave=1 players=1`, 6× `BRANDMAUER SKIN`
-  (`Build/android_solo_proof_r4.log`)
+  (`Mods/Brandmauer/Release/android_solo_proof_r4.log`)
 - [x] Release-Dokumente mit Prüfsummen und Belegen
   (`Docs/Release-1.0.0-Brandmauer.md`, README, HANDOFF)
 - [x] Neue APK und aktualisierte `SHA256SUMS.txt` auf GitHub veröffentlicht
 - [!] Kein ARM64-Hardwaregerät angeschlossen; Geräteprüfung nur im Emulator
 - [!] Arena-Screenshot weiterhin nicht möglich: `adb exec-out screencap` nach dem
   Kartenwechsel Timeout (Exit 124, 90–120 s), Host-Vulkan blockiert die Aufnahme
+- [!] Der Solo-Beleg ist ein Lade-/Wellennachweis, keine Spielbarkeitsmessung:
+  Logcat meldet etwa 1,0 fps im Emulator
+- [!] Nicht enthalten: spielbare Figuren AfD-Guy, CDU-Mann und BSW, ein eigener
+  Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg und ein Update-Banner
+  im Mod-Titel. Die UE-5.9-Engine lag in diesem Lauf nicht vor, daher kein neuer
+  C++-Build.
+- [!] Die Parteimarken sind Originale; eine Freigabe der Rechteinhaber liegt
+  nicht vor (siehe `Docs/Release-1.0.0-Brandmauer.md`, „Marken und Rechte“)
 
 ## Android-Abbruch 17:32:36
 

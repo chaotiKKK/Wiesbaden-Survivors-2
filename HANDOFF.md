@@ -1,6 +1,6 @@
 # Übergabe — WiesbadenSurvivors2
 
-Stand 7. Dezember 2026. **Das Basisspiel 0.6.0-Beta1 ist seit 15:04 Uhr MEZ als GitHub-Vorabversion für Windows x64 und Android ARM64 veröffentlicht.** Beide Dateien in `Dist` stimmen mit den veröffentlichten SHA-256-Prüfsummen überein. Testanleitung, Änderungen und Einschränkungen stehen in den [Release-Notizen](Docs/Release-0.6.0-Beta1.md). [GitHub-Release 0.6.0-Beta1](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.6.0-Beta1)
+Stand 8. Dezember 2026. **Das Basisspiel 0.6.0-Beta1 ist seit 15:04 Uhr MEZ als GitHub-Vorabversion für Windows x64 und Android ARM64 veröffentlicht.** Beide Dateien in `Dist` stimmen mit den veröffentlichten SHA-256-Prüfsummen überein. Testanleitung, Änderungen und Einschränkungen stehen in den [Release-Notizen](Docs/Release-0.6.0-Beta1.md). [GitHub-Release 0.6.0-Beta1](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.6.0-Beta1)
 
 **Abgleich mit Freebuff `hggtgzu`.** Der Chat „Potato-Spielstil beobachten und kopieren“ dokumentiert zuletzt die Paketierung der eigenständigen Mod-Ausgabe. Der Hauptcheckout enthält den weiterentwickelten Mod-Quellstand und startet mit der aktuellen Konfiguration standardmäßig `1.0.0-Brandmauer` inklusive Maschinen-Skins. Die Mod-Ausgabe ist seit 19:28 Uhr MEZ als eigene GitHub-Vorabversion verfügbar. Auslieferung ist das Windows-ZIP `-r2` und die neu gebaute Android-APK (266.733.646 Bytes, SHA-256 `87DF1EE9…6EC9`), beide jetzt auf GitHub. Die `-r3`-Zwischenfassung ist überholt und wird nicht veröffentlicht. Der Stand ist unten und in [Mods/Brandmauer/Release/status.md](Mods/Brandmauer/Release/status.md) belegt. [GitHub-Release 1.0.0-Brandmauer](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.0.0-Brandmauer)
 
@@ -1640,7 +1640,7 @@ Zwischenfassung `-r3` (346.712.103 Bytes, SHA-256 `6F8C…5787`) ist **überholt
 Sie verkleinerte den 16:9-Titel auf 0,83× und wird nicht ausgeliefert. Der
 korrigierte Shipping-Build rendert bei 1920×1080 wieder exakt in `-r2`-Größe
 (Badge 333×60 bei (53,31), Startknopf (461,407)–(1101,555); Beleg
-`Build/shots/win16_fix_1to0.png` gegen `Build/shots/win_full_r2.png`).
+`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` gegen `Mods/Brandmauer/Release/evidence/win_full_r2.png`).
 
 Android:
 `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` (266.733.646 Bytes,
@@ -1652,10 +1652,10 @@ ersetzt. Der Titel liegt in einer 1600×900-Leinwand, die auf den Viewport
 skaliert; bei 1600×900 rendert er 1,0 und vollständig
 (`Mods/Brandmauer/Preview/title.png`), bei 1920×1080 wie `-r2`
 (`Mods/Brandmauer/Preview/title_1920.png`), auf 2340×1080 mit vollständigem
-Fußstreifen und Chip (`Build/shots/android_title_r4.png`).
+Fußstreifen und Chip (`Mods/Brandmauer/Release/evidence/android_title_r4.png`).
 
 Solo-Start auf Android per Development-Logcat belegt
-(`Build/android_solo_proof_r4.log`: `L_Arena?autostart=1`, Welle 1 mit 67
+(`Mods/Brandmauer/Release/android_solo_proof_r4.log`: `L_Arena?autostart=1`, Welle 1 mit 67
 Gegnern, `CLIENT RUN wave=1 players=1`, sechs `BRANDMAUER SKIN`-Zeilen).
 GitHub bietet `-r2`, die neue APK und die aktualisierte `SHA256SUMS.txt` an.
 Details in `Docs/Release-1.0.0-Brandmauer.md` und

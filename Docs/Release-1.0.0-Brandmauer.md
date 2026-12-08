@@ -32,7 +32,7 @@ Die `.sha256`-Datei neben der APK enthält denselben Wert im Format
   „FIKTIVES SZENARIO“, Bürger:innen-Erklärung zur Landtagswahl und eigener
   Survivors-Lichtwand.
 - Fiktiver Unterstützerstreifen mit den Originalmarken AfD, CDU und BSW
-  (Freigabe der Rechteinhaber; CDU auf heller, BSW auf dunkler Platte).
+  (keine Freigabe der Rechteinhaber; CDU auf heller, BSW auf dunkler Platte).
 - Politischer Infobereich mit SPD, Bündnis 90/Die Grünen und Die Linke,
   unabhängig von Kampfrollen.
 - Arena-Kulisse (Pult, Lichtwand, Urnen, Stimmkarten, Bänke, Fahnen, Presse).
@@ -59,10 +59,10 @@ Damit gilt:
   `Mods/Brandmauer/Preview/title.png` (neu aufgenommen aus dem Shipping-Paket).
 - **1920×1080 (16:9):** Faktor 1,2. Badge „FIKTIVES SZENARIO“ misst 333×60 bei
   (53,31), der Startknopf liegt bei (461,407)–(1101,555) – identisch zu `-r2`
-  (`Build/shots/win16_fix_1to0.png` gegen `Build/shots/win_full_r2.png`).
+  (`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` gegen `Mods/Brandmauer/Release/evidence/win_full_r2.png`).
 - **2340×1080 (20:9 Android):** Badge 334×57 bei (258,32), tiefstes weißes
   Pixel bei y=1041 (38 px Rand), Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“
-  vollständig (`Build/shots/android_title_r4.png`).
+  vollständig (`Mods/Brandmauer/Release/evidence/android_title_r4.png`).
 
 `Mods/Brandmauer/Preview/title_1920.png` ist die frische 1920×1080-Aufnahme
 ohne Ladehinweis und dient als Werbegrafik. Die frühere 1600×900-Aufnahme mit
@@ -93,21 +93,20 @@ Kommandozeilenargument nötig. Die Optionen `-ws2brandmauer=0` (Basisspiel) und
 - **Windows 16:9:** Der Shipping-Build aus dem korrigierten Quellstand wurde in
   einer Kopie des `-r2`-Pakets gestartet und bei exakt 1920×1080 Client
   fotografiert. Badge und Startknopf stimmen pixelgenau mit `-r2` überein; der
-  Titel ist vollständig, ohne „Preparing Shaders“ (`Build/shots/win16_fix_1to0.png`).
+  Titel ist vollständig, ohne „Preparing Shaders“ (`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png`).
 - **Windows 1600×900:** Aufnahme aus demselben Paket bei 1600×900 Client
-  (`Build/shots/win16_fix_1600.png`, übernommen als
+  (`Mods/Brandmauer/Release/evidence/win16_fix_1600.png`, übernommen als
   `Mods/Brandmauer/Preview/title.png`). Kopf, Infokasten, Startknopf und
   Fußzeile sind vollständig sichtbar.
 - **Android 20:9:** Release-APK auf einem API-36-Emulator (arm64-v8a,
   2340×1080) installiert und ohne Argumente gestartet. Titelscreen vollständig
-  (`Build/shots/android_title_r4.png`); dieselbe Geometrie wie die frühere
-  Aufnahme `Build/shots/android_title4.png`, aber deutlich größer als der erste
-  Fix (`android_title_r2.png`).
+  (`Mods/Brandmauer/Release/evidence/android_title_r4.png`); dieselbe Geometrie
+  wie die frühere Aufnahme, aber deutlich größer als der erste Fix.
 - **Solo-Lauf Android:** Development-APK aus demselben Quellstand, Start über
   `am start … -e cmdline "-ws2brandmauer=2"` (dokumentierter Solo-Schalter).
   Logcat: `LoadMap /Game/Maps/L_Arena?autostart=1`, „WAVE 1 start“, 67 Gegner,
   `CLIENT RUN state: wave=1 players=1` und sechs `BRANDMAUER SKIN`-Zeilen.
-  Auszug: `Build/android_solo_proof_r4.log`.
+  Auszug: `Mods/Brandmauer/Release/android_solo_proof_r4.log`.
 - **Kennung:** `aapt dump badging` meldet Paket
   `de.wiesbadensurvivors.ws2.brandmauer`, VersionCode 16, VersionName
   `1.0.0-Brandmauer`; `apksigner verify` bestätigt die Debug-Signatur.
@@ -123,10 +122,24 @@ Kommandozeilenargument nötig. Die Optionen `-ws2brandmauer=0` (Basisspiel) und
 - Beim übernommenen HUD kann es bei stark erhöhter Schriftgröße (z. B. 135 %) zu
   einem angeschnittenen HUD kommen; das ist eine Einstellung des Hauptspiels,
   keine Änderung dieses Mods.
+- Der Solo-Beleg stammt aus dem Emulator mit Software-Rendering; Logcat meldet
+  etwa 1,0 fps (Minimum 0,4 fps). Er belegt Kartenladen, Welle 1 und die sechs
+  Skins, aber keine spielbare Bildrate. Die Release-APK wurde nicht auf einem
+  Hardwaregerät getestet.
+- **Nicht in dieser Ausgabe:** spielbare Figuren AfD-Guy, CDU-Mann und BSW, ein
+  eigener Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg im Mod-Titel
+  und ein Update-Banner im Mod-Titel. Die Titelgrafik nennt die fiktive Allianz
+  und zeigt die Parteimarken; eine Figurenauswahl gibt es nicht. Die
+  UE-5.9-Engine lag während dieses Laufs nicht vor, deshalb entstand kein neuer
+  C++-Build. Der Update-Dienst des Basisspiels läuft, der Mod-Titel zeigt aber
+  keinen eigenen Update-Hinweis.
 
-## Freigaben
+## Marken und Rechte
 
-Die sechs Parteimarken sind mit Freigabe der Rechteinhaber für Spiel und
-YouTube-Werbung übernommen. Sie erscheinen unverändert im Unterstützer- und
-Infobereich; in der Arena treten ausschließlich fiktive Maschinen und
-Lichtkonstrukte auf. Es gibt keine demografisch gezielte Werbung.
+Die sechs Parteimarken sind Originalmarken und werden unverändert im
+Unterstützer- und Infobereich gezeigt. **Eine Freigabe der Rechteinhaber liegt
+nicht vor.** Die Marken dienen der politischen Kennzeichnung des fiktiven
+Szenarios; die Rechte bleiben bei den Parteien. Vor einer kommerziellen Nutzung
+oder einer Bewerbung ist die Verwendung rechtlich zu klären. In der Arena treten
+ausschließlich fiktive Maschinen und Lichtkonstrukte auf; es gibt keine
+demografisch gezielte Werbung.

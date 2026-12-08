@@ -33,7 +33,10 @@ der Mod liest und schreibt keine Save-Slots.
 Die sechs Originalmarken (AfD, CDU, BSW, SPD, Bündnis 90/Die Grünen, Die Linke)
 liegen als geprüfte PNG-Originale in `Mods/Brandmauer/Assets/Logos` und wurden
 unverändert als UI-Texturen importiert (`/Game/Art/Brandmauer/Logos/T_<Name>`).
-Die Freigabe der Rechteinhaber für Spiel und YouTube-Werbung liegt vor.
+**Eine Freigabe der Rechteinhaber liegt nicht vor.** Die Marken dienen der
+politischen Kennzeichnung des fiktiven Szenarios; die Rechte bleiben bei den
+Parteien. Vor einer kommerziellen Nutzung oder Bewerbung ist die Verwendung
+rechtlich zu klären.
 
 - **Unterstützerstreifen (fiktiv):** AfD, CDU und BSW in Originalform; CDU steht
   auf einer hellen Platte, BSW auf einer dunklen, damit die Originalfarben lesbar

@@ -1,8 +1,8 @@
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Neue Testversion: [0.6.0-Beta1 für Windows x64 und Android ARM64](Docs/Release-0.6.0-Beta1.md)** — Windows-Datei `Dist/WiesbadenSurvivors2-0.6.0-Beta1.zip`, Android-APK `Dist/WiesbadenSurvivors2-0.6.0-Beta1-Android-arm64.apk`; Anleitung, Prüfsummen und bekannte Einschränkungen stehen in den Release-Notizen.
+**Vorherige Testversion: [0.6.0-Beta1 für Windows x64 und Android ARM64](Docs/Release-0.6.0-Beta1.md)** — Windows-Datei `Dist/WiesbadenSurvivors2-0.6.0-Beta1.zip`, Android-APK `Dist/WiesbadenSurvivors2-0.6.0-Beta1-Android-arm64.apk`; Anleitung, Prüfsummen und bekannte Einschränkungen stehen in den Release-Notizen.
 
-**Eigenständige Mod-Ausgabe [1.0.0-Brandmauer](Docs/Release-1.0.0-Brandmauer.md):** Windows `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (346.710.753 Bytes, SHA-256 `14AD3F40…E717`) · Android-APK 266.733.646 Bytes, SHA-256 `87DF1EE9…6EC9` · Titelscreen-Vorschau `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080). Die frühere Windows-Zwischenfassung `-r3` ist überholt.
+**Eigenständige Mod-Ausgabe [1.0.0-Brandmauer](Docs/Release-1.0.0-Brandmauer.md):** Windows `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (346.710.753 Bytes, SHA-256 `14AD3F40…E717`) · Android-APK 266.733.646 Bytes, SHA-256 `87DF1EE9…6EC9` · Titelscreen-Vorschau `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080). Die frühere Windows-Zwischenfassung `-r3` ist überholt. Nicht Teil dieser Ausgabe sind spielbare Mod-Figuren (AfD-Guy, CDU-Mann, BSW), ein eigener Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg im Mod-Titel und ein Update-Banner im Mod-Titel; die UE-5.9-Engine lag während des Laufs nicht vor. Einzelheiten stehen unter „Bekannte Einschränkungen“ in den Release-Notizen.
 
 Letzte öffentliche Family-&-Friends-Beta: **[Windows 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Windows-x64.zip)** · **[Android 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Android-arm64.apk)** · [Release-Seite](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.5)
 
@@ -62,7 +62,7 @@ nutzt eigene Produkt- und Paketkennungen; Anleitung und Prüfsummen stehen in
 Zwischenfassung `-r3` (346.712.103 Bytes, SHA-256 `6F8C…5787`) ist **überholt**:
 Sie verkleinerte den 16:9-Titel fälschlich auf 0,83×. Der korrigierte Quellstand
 rendert bei 1920×1080 wieder exakt in `-r2`-Größe (Badge 333×60, Beleg
-`Build/shots/win16_fix_1to0.png`).
+`Mods/Brandmauer/Release/evidence/win16_fix_1to0.png`).
 
 Android ARM64: `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk`
 (266.733.646 Bytes, SHA-256
@@ -72,9 +72,9 @@ erlaubt die parallele Installation neben der 0.6.0-Beta1. Die vorige APK
 (266.733.334 Bytes, SHA-256 `EDD55A9A…B91B`) ist ersetzt. Der Start ohne
 Kommandozeilenargumente öffnet den Titelbildschirm; der Solo-Lauf auf Android lädt
 die Arena (Welle 1 mit 67 Gegnern, sechs `BRANDMAUER SKIN`-Zeilen, Beleg
-`Build/android_solo_proof_r4.log`). Der Titel liegt in einer 1600×900-Leinwand,
+`Mods/Brandmauer/Release/android_solo_proof_r4.log`). Der Titel liegt in einer 1600×900-Leinwand,
 die auf den Viewport skaliert; auf 20:9 bleiben Fußstreifen und Chip vollständig
-(`Build/shots/android_title_r4.png`). Die Vorschauen
+(`Mods/Brandmauer/Release/evidence/android_title_r4.png`). Die Vorschauen
 `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080)
 stammen aus dem Shipping-Paket, ohne Ladehinweis. Touch-Steuerung nutzt die
 vorhandenen virtuellen Joysticks und Aktionsknöpfe.

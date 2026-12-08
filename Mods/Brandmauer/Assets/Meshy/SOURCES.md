@@ -4,10 +4,12 @@ Alle Modelle wurden über die Meshy-API v2 erzeugt (`meshy-t2.5`, Smart Topology
 niedriges Gesichtsbudget) und als GLB **und** FBX heruntergeladen. Der API-Key ist
 nicht Teil dieses Repos; er wird zur Laufzeit aus der lokalen Codex-Konfiguration gelesen.
 
-Die Modelle sind erfunden. Es sind keine realen Personen, keine Parteilogos und keine
-Parteisymbole enthalten. AfD, CDU und BSW erscheinen ausschließlich als normale
-Textlabels, bis eine Nutzung der Originalmarken als Spielebranding geklärt ist
-(Quelle Erscheinungsbild: <https://www.afd.de/erscheinungsbild/>, Handbuch S. 7).
+Die 3D-Modelle sind erfunden und enthalten keine realen Personen, keine
+Parteilogos und keine Parteisymbole. Die separate Titel- und UI-Grafik nutzt die
+Originalmarken AfD, CDU und BSW; **eine Freigabe der Rechteinhaber liegt dafür
+nicht vor.** Die Rechte bleiben bei den Parteien. Vor einer kommerziellen Nutzung
+oder Bewerbung ist die Verwendung rechtlich zu klären (Quelle Erscheinungsbild:
+<https://www.afd.de/erscheinungsbild/>, Handbuch S. 7).
 
 | Asset | Verwendung | Status | GLB | FBX | Meshy-Task | Credits |
 | --- | --- | --- | --- | --- | --- | --- |
