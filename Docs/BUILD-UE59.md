@@ -308,10 +308,14 @@ FAIL  project disk     15,6 GiB frei auf C:, Minimum 20 GiB
 WARN  git state        Arbeitsbaum nicht clean (erwartet vor dem Commit)
 ```
 
-Belegt durch echte Läufe in dieser Sitzung: Editor-Target, Shipping-Target,
-`BuildCookRun` (Cook 1.297 Pakete, Stage, Pak, Archive) und der ARM64-APK-Bau.
-Der Cook lief auf D:, die Zwischenstände (`Intermediate`, `Saved`, `Build`)
-liegen auf C: — genau dort fehlt Platz.
+Belegt durch echte Läufe: Editor-Target und Shipping-Target übersetzen, für
+1.1.6 lief `BuildCookRun` mehrfach bis `RELEASE_BUILD_OK` (zuletzt nach
+`D:/WS2-1.1.6-Build`, Paket in `Dist/`), und der ARM64-APK-Bau lieferte eine
+signierte APK. Der jüngste Cook blieb dagegen bei 915 von 1.297 Paketen stehen,
+weil der Rechner nach dem Emulator-Versuch keine neuen Grafikprozesse mehr
+startet; das ist kein Platzproblem, sondern der Treiberzustand. Der Cook lief
+auf D:, die Zwischenstände (`Intermediate`, `Saved`, `Build`) liegen auf C: —
+genau dort fehlt Platz.
 
 ### Was tatsächlich fehlt: nur Platz auf C:
 

@@ -69,7 +69,7 @@ im Editor-Lauf.
 Paket: Sandbox-Kopie, Feed mit **beiden** Plattformdateien (der Dienst verlangt
 Paare), Download über Loopback, Prüfung von Größe und SHA-256, Entpacken über
 die Installation und ein zweiter Start, der keinen weiteren Download mehr
-auslösen darf. Der Dienst akzeptiert dafür zwei Schalter, die ein normaler
+auslösen darf. Der Dienst akzeptiert dafür drei Schalter, die ein normaler
 Spielstart nie setzt:
 
 - `-ws2updateapi=` (schon vorher für QA vorhanden),
@@ -89,8 +89,8 @@ ab und war zuletzt rot.
 - Nicht erneut gelaufen: die Automationstests nach der Wurzel-Härtung. Ein
   hängender Cook-Prozess hält `UnrealEditor-WS2Core.dll`, deshalb lässt sich
   der Editor auf diesem Rechner nicht mehr linken oder starten. Die Tests davor
-  waren 6/6 grün, der Fehlschlag `WS2.Update.PairedRelease` ist die Ursache der
-  Härtung und nicht ihr Ergebnis.
+  liefen 5 von 6 grün; rot war `WS2.Update.PairedRelease` – genau der Fall, den
+  die Härtung schließt. Nach der Härtung ist die Suite nicht erneut gelaufen.
 - Nicht gelaufen: der Ende-zu-Ende-Lauf der Simulation. Neu gestartete
   Spielprozesse bleiben nach dem Emulator-Versuch bei 274 MB ohne Log und ohne
   `Saved/` stehen (GPU-Treiber), ältere Instanzen lassen sich nicht mehr

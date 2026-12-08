@@ -321,11 +321,9 @@ namespace WS2Update
 		// here (not derived from the feed) so a mirror cannot redirect the update;
 		// the test-only override replaces it with a loopback root.
 		const FString Root = TEXT("https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/");
-		const FString TagPath = FString(TEXT("/releases/tag/")) + Release.Tag;
 		const FString Version = DisplayVersion(Release.Tag);
 		if (!ParseVersion(Version).bValid
-			|| !Release.Url.StartsWith(Root, ESearchCase::IgnoreCase)
-			|| !Release.Url.EndsWith(TagPath, ESearchCase::CaseSensitive))
+			|| !Release.Url.Equals(Root + TEXT("tag/") + Release.Tag, ESearchCase::CaseSensitive))
 		{
 			return;
 		}

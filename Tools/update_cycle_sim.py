@@ -15,20 +15,21 @@ packages (bDownloadPairedUpdates=True): a Windows zip and the Android APK.
 Steps, each asserted and written to update-report.json:
 
     1. stage     copy the packaged build into a sandbox
-    2. check     1.1.5 against a v1.1.6 feed: the real service parses the GitHub
-                 payload, compares versions and starts the download
-    3. download  wait for the staged package, verify size and SHA-256 exactly as
-                 the game does
-    4. install   close the game and unpack the package over the installation
-    5. restart   run again as the real 1.1.6 build against the same feed; no new
-                 download proves the installed side now reports 1.1.6
+    2. check     old version against a newer feed: the real service parses the
+                 GitHub payload, compares versions and starts the download
+    3. download  wait for the staged package, verify size and SHA-256 as the
+                 game does
+    4. install   close the game and unpack the package over the installation;
+                 the binaries must really change
+    5. restart   run the installed build against the same feed: it must reach the
+                 feed again (liveness) and must not download anything (current)
 
 Usage:
 
     py -3 Tools/update_cycle_sim.py \
         --install D:/WS2-1.1.6-Build2/Release-1.1.6/Windows \
         --apk D:/WS2-Android-1.1.6/WiesbadenSurvivors2-Android-arm64.apk \
-        --work D:/WS2-Update-Sim
+        --work D:/WS2-Update-Sim --from 1.1.5 --to 1.1.6
 """
 from __future__ import annotations
 
@@ -43,12 +44,10 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-VERSION_BEFORE = "1.1.5"
-VERSION_AFTER = "1.1.6"
 PRODUCT = "WiesbadenSurvivors2"
-WINDOWS_NAME = f"{PRODUCT}-{VERSION_AFTER}-Windows-x64.zip"
-ANDROID_NAME = f"{PRODUCT}-Android-arm64.apk"
 GITHUB = "https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases"
+WINDOWS_SUFFIX = "-Windows-x64.zip"
+ANDROID_SUFFIX = "-Android-arm64.apk"
 
 
 def sha256(path: Path) -> str:
@@ -93,46 +92,48 @@ def serve(files: dict[str, Path]) -> tuple[HTTPServer, dict]:
     return server, state
 
 
-def write_version(app: Path, version: str) -> Path:
-    """The packaged build reads ProjectVersion from its user config, so one
-    package can play the installed (1.1.5) side of the rehearsal."""
-    ini = app / PRODUCT / "Saved" / "Config" / "Windows" / "Game.ini"
-    ini.parent.mkdir(parents=True, exist_ok=True)
-    ini.write_text("[/Script/EngineSettings.GeneralProjectSettings]\n"
-                   f"ProjectVersion={version}\n", encoding="utf-8")
-    return ini
-
-
 def staged(root: Path, name: str) -> list[Path]:
-    return [p for p in root.rglob(name) if p.is_file()]
+    return [p for p in root.rglob(name) if p.is_file()] if root.exists() else []
+
+
+def binary_of(app: Path) -> Path:
+    return app / PRODUCT / "Binaries" / "Win64" / f"{PRODUCT}-Win64-Shipping.exe"
 
 
 def launch(app: Path, endpoint: str, download_base: str, local_version: str | None) -> subprocess.Popen:
-    # Headless: the rehearsal needs the tick loop and the HTTP service only, and
-    # -nullrhi keeps it working on machines without a usable GPU.
-    # Start the Shipping binary directly: the small launcher stub in front of it
-    # waits on the child and can hang when old instances are still around.
-    binary = app / PRODUCT / "Binaries" / "Win64" / f"{PRODUCT}-Win64-Shipping.exe"
-    if not binary.is_file():
-        binary = app / f"{PRODUCT}.exe"
+    # Headless: only the tick loop and the HTTP service are needed, and -nullrhi
+    # keeps the run alive on machines without a usable GPU.
     command = [
-        str(binary), "-nullrhi", "-unattended", "-NoSound", "-nop4",
+        str(binary_of(app)), "-nullrhi", "-unattended", "-NoSound", "-nop4",
         f"-ws2updateapi={endpoint}", f"-ws2updatedlbase={download_base}",
     ]
     if local_version:
         command.append(f"-ws2localversion={local_version}")
+    if not binary_of(app).is_file():
+        command[0] = str(app / f"{PRODUCT}.exe")
     return subprocess.Popen(command, cwd=app, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL,
                             creationflags=subprocess.CREATE_NO_WINDOW)
 
 
-def stop(process: subprocess.Popen) -> None:
-    """The launcher starts a separate Shipping process; kill both or the next
-    sandbox copy cannot replace the locked binaries."""
-    for command in (["taskkill", "/F", "/T", "/PID", str(process.pid)],
-                    ["taskkill", "/F", "/IM", f"{PRODUCT}-Win64-Shipping.exe"],
-                    ["taskkill", "/F", "/IM", f"{PRODUCT}.exe"]):
-        subprocess.run(command, capture_output=True, text=True, errors="replace")
+def sandbox_pids(app: Path) -> list[int]:
+    """Only processes whose image lives in this sandbox, never the user's game."""
+    script = ("Get-CimInstance Win32_Process -Filter \"name='%s-Win64-Shipping.exe'\" | "
+              "Where-Object { $_.ExecutablePath -like '%s*' } | "
+              "Select-Object -ExpandProperty ProcessId" % (PRODUCT, str(app).replace("'", "''")))
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-Command", script],
+                            capture_output=True, text=True, errors="replace")
+    return [int(line) for line in result.stdout.split() if line.strip().isdigit()]
+
+
+def stop(process: subprocess.Popen, app: Path) -> None:
+    # Collect the sandbox PIDs before the parent dies, then stop both the launcher
+    # tree and its Shipping child.
+    for pid in sandbox_pids(app):
+        subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True,
+                       text=True, errors="replace")
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True,
+                   text=True, errors="replace")
     try:
         process.wait(timeout=30)
     except subprocess.TimeoutExpired:
@@ -146,17 +147,23 @@ def main() -> int:
     parser.add_argument("--install", type=Path, required=True, help="staged Shipping folder")
     parser.add_argument("--apk", type=Path, help="Android APK served as the paired package")
     parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--from", dest="version_from", default="1.1.5")
+    parser.add_argument("--to", dest="version_to", default="1.1.6")
     parser.add_argument("--timeout", type=float, default=420.0)
     args = parser.parse_args()
 
     work = args.work.resolve()
     if work.exists():
+        if not any(part.lower().startswith("ws2-update") for part in work.parts):
+            parser.error(f"refusing to delete {work}: name it ws2-update-*")
         shutil.rmtree(work)
     work.mkdir(parents=True)
     app = work / "app"
-    archive = work / WINDOWS_NAME
+    version = args.version_to
+    archive = work / f"{PRODUCT}-{version}{WINDOWS_SUFFIX}"
+    apk_name = f"{PRODUCT}{ANDROID_SUFFIX}"
 
-    report = {"version_before": VERSION_BEFORE, "version_after": VERSION_AFTER,
+    report = {"version_before": args.version_from, "version_after": version,
               "steps": [], "ok": False}
 
     def step(name: str, ok: bool, **fields) -> bool:
@@ -169,76 +176,80 @@ def main() -> int:
         for item in args.install.rglob("*"):
             if item.is_file() and "Saved" not in item.relative_to(args.install).parts:
                 bundle.write(item, item.relative_to(args.install))
+    archive_hash, archive_size = sha256(archive), archive.stat().st_size
     print("staging", args.install, "->", app, flush=True)
     shutil.copytree(args.install, app)
-    ini = write_version(app, VERSION_BEFORE)
-    ok = step("stage", ini.is_file(),
-              detail=f"{len(list(app.iterdir()))} top-level entries, labelled {VERSION_BEFORE}")
+    ok = step("stage", binary_of(app).is_file(), detail=f"installed side is {args.version_from}")
 
-    files = {WINDOWS_NAME: archive}
+    files = {archive.name: archive}
     if args.apk:
-        files[ANDROID_NAME] = args.apk
+        files[apk_name] = args.apk
     server, state = serve(files)
     port = server.server_port
-    download_base = f"http://127.0.0.1:{port}/download/v{VERSION_AFTER}/"
-
-    assets = []
-    for name, path in files.items():
-        assets.append({"name": name,
-                       "browser_download_url": download_base + name,
-                       "digest": "sha256:" + sha256(path),
-                       "size": path.stat().st_size})
+    download_base = f"http://127.0.0.1:{port}/download/v{version}/"
+    assets = [{"name": name,
+               "browser_download_url": download_base + name,
+               "digest": "sha256:" + sha256(path),
+               "size": path.stat().st_size} for name, path in files.items()]
     state["feed"] = json.dumps([{
-        "tag_name": "v" + VERSION_AFTER,
-        "html_url": f"{GITHUB}/tag/v{VERSION_AFTER}",
+        "tag_name": "v" + version,
+        "html_url": f"{GITHUB}/tag/v{version}",
         "draft": False,
-        "name": f"WS2 {VERSION_AFTER}",
+        "name": f"WS2 {version}",
         "assets": assets,
     }]).encode()
     endpoint = f"http://127.0.0.1:{port}/releases"
     report["feed"] = {"endpoint": endpoint, "download_base": download_base,
                       "assets": [{"name": a["name"], "size": a["size"]} for a in assets]}
 
-    process = launch(app, endpoint, download_base, VERSION_BEFORE)
+    process = launch(app, endpoint, download_base, args.version_from)
     package = None
-    apk_copy = None
+    signed = False
     deadline = time.time() + args.timeout
     while time.time() < deadline:
-        found = staged(app / PRODUCT / "Saved", WINDOWS_NAME)
+        found = staged(app / PRODUCT / "Saved", archive.name)
         if found:
             package = found[0]
-            if package.stat().st_size == archive.stat().st_size:
+            if package.stat().st_size == archive_size:
                 break
-        apk_copy = apk_copy or (staged(app / PRODUCT / "Saved", ANDROID_NAME) or [None])[0]
+        signed = signed or any(h.endswith("/" + archive.name) for h in state["hits"])
         time.sleep(2)
-    ok &= step("check", endpoint in state["hits"] or "/releases" in state["hits"],
-               detail=f"requests: {state['hits'][:4]}")
+    # A release is only accepted when its package is actually requested.
+    ok &= step("check", "/releases" in state["hits"] and (signed or package is not None),
+               detail=f"{len(state['hits'])} requests, package requested: {signed or package is not None}")
     ok &= step("download", package is not None,
                detail=str(package) if package else "no staged package appeared")
     if package is None:
-        stop(process)
+        stop(process, app)
         report["requests"] = state["hits"]
         (work / "update-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return 1
     staged_digest = sha256(package)
-    ok &= step("verify", staged_digest == sha256(archive),
+    ok &= step("verify", staged_digest == archive_hash,
                detail=f"sha256 {staged_digest[:24]}… size {package.stat().st_size}")
-    ok &= step("paired", apk_copy is not None,
-               detail=f"android package staged: {apk_copy.name if apk_copy else 'no'}")
-    stop(process)
+    ok &= step("paired", bool(staged(app / PRODUCT / "Saved", apk_name)),
+               detail="android package staged as well")
+    stop(process, app)
 
+    before_binary = binary_of(app).stat()
+    before = (before_binary.st_size, before_binary.st_mtime_ns)
     with zipfile.ZipFile(archive) as bundle:
         entries = len(bundle.namelist())
         bundle.extractall(app)
-    ok &= step("install", True, detail=f"unpacked {entries} entries over the installation")
+    after_binary = binary_of(app).stat()
+    after = (after_binary.st_size, after_binary.st_mtime_ns)
+    ok &= step("install", after != before, detail=f"{entries} entries unpacked, binary replaced: {after != before}")
 
-    before = len(staged(app / PRODUCT / "Saved", WINDOWS_NAME))
+    before_count = len(staged(app / PRODUCT / "Saved", archive.name))
+    hits_before = len(state["hits"])
     process = launch(app, endpoint, download_base, None)
     time.sleep(50)
-    after = len(staged(app / PRODUCT / "Saved", WINDOWS_NAME))
-    stop(process)
-    ok &= step("restart", after == before,
-               detail=f"{after} staged packages after restart (was {before})")
+    hits_after = len(state["hits"])
+    after_count = len(staged(app / PRODUCT / "Saved", archive.name))
+    stop(process, app)
+    reached_feed = hits_after > hits_before
+    ok &= step("restart", reached_feed and after_count == before_count,
+               detail=f"feed reached: {reached_feed}, new packages: {after_count - before_count}")
 
     report["ok"] = bool(ok)
     report["requests"] = state["hits"]

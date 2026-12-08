@@ -2179,7 +2179,7 @@ unverändert nur für `-r2`/`-r4`.
 
 - `Docs/Konzepte/1.2.0-Konzept.md` beschreibt Brainstorming, drei Säulen
   (AI-Integration, Blender-Pipeline, Wellen/Waffen) und den priorisierten
-  Maßnahmenkatalog mit 29 PT und Abnahmekriterien je Punkt.
+  Maßnahmenkatalog mit 28 PT und Abnahmekriterien je Punkt.
 - `Tools/update_cycle_sim.py` fährt den Update-Weg 1.1.5 → 1.1.6 gegen das echte
   Paket: Loopback-Feed mit beiden Plattformdateien, SHA-256-Prüfung, Entpacken,
   Neustart ohne zweiten Download. Neue Schalter im Dienst:
