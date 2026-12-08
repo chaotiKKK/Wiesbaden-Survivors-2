@@ -63,7 +63,13 @@ namespace WS2Update
 	WS2CORE_API bool ShouldShowNotice(const FString& LocalVersion, const FString& RemoteTag, const FString& DismissedTag);
 
 	/** Parses GitHub's /releases array; drafts and entries without tag/url are skipped, an empty array is a valid empty feed. */
-	WS2CORE_API bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError);
+/**
+ * Parses the GitHub release list. AssetRootOverride replaces the repository
+ * download root and exists only for the loopback update rehearsal, so a local
+ * server can hand out the real package without weakening the shipped check.
+ */
+	WS2CORE_API bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError,
+		const FString& AssetRootOverride = FString());
 
 	/**
 	 * Picks the highest release of the local product line strictly newer than

@@ -1,5 +1,145 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Wächter-Silhouette (8. Dezember 2026, nach 1.1.5)
+
+Der Wächter (`sentinel`, KI `sentinel`, Form `eye`) trug im Gefecht denselben
+runden Körper wie die übrige Menge. Aus der Arenakamera war er nur als weitere
+lachsfarbene Kugel zu erkennen; in der dichten Testwelle mit 252 Wächtern gab es
+keinen Anhaltspunkt, wo die langsamen Strahlschützen stehen.
+
+Der Wächter hat jetzt eine eigene Hülle: vier getrennte Panzerplatten um ein
+achteckiges Linsengehäuse mit heller Linse, 272 Dreiecke, drei Materialplätze
+(Rumpf, Zierrat, Linse), die zur Laufzeit einzeln eingefärbt werden. Rumpf tief
+rot, Zierrat fast schwarz, Linse bernsteinfarben – der Kontrast trägt bis zur
+kleinsten Darstellung, in der die Hülle nur rund dreißig Pixel breit ist. Im
+Brandmauer-Stand wird der Rumpf messingfarben, damit die Maschine zur dortigen
+Besetzung passt. Die vier Platten drehen sich langsam (22 Grad je Sekunde), damit
+die Hülle im Stand nicht wie ein Aufkleber wirkt; die Drehung ist reine
+Darstellung und ändert keine Zielrichtung.
+
+Die Farbwahl ist bewusst getroffen: Die Abschussmarker leuchten mit
+HDR-Werten um `(1.85, 0.16, 0.10)`, der Spielerring ist weiß. Eine weiße Linse
+hätte mit dem Spieler konkurriert, eine gesättigte rote Hülle mit den Markern.
+Deshalb trägt die Hülle ein dunkles Rot und die Linse Bernstein; im dichten Lauf
+bleibt der Spieler der hellste Punkt.
+
+Geändert wird ausschließlich die Darstellung. Trefferradius, Rüstung 6,
+Tempo 30 und der Strahlangriff bleiben unverändert; fehlt das Asset, fällt der
+Wächter auf den bisherigen Körper zurück. Die übrigen Gegner nutzen weiterhin
+ihren bisherigen Pfad.
+
+Belege: [vorher](D:/WS2-Sentinel-20261208/vorher/sentinel-vorher.png) stammt aus
+dem ausgelieferten `1.1.5`-Paket, [nachher](D:/WS2-Sentinel-20261208/nachher3/sentinel-nachher3.png)
+aus dem Editor-Build dieses Stands; beide mit denselben Abnahmeflags
+(`-ws2perf=250 -ws2perfarchetype=sentinel -ws2shooterdenseshot`), 252 Wächter,
+1440 × 810. Der Lauf vom 8. Dezember 2026, 18:55 Uhr, meldet im Trace
+`SENTINEL SHELL mesh=/Game/Art/Enemies/SM_SentinelShell slots=3 scale=0.576
+visualR=26.86`.
+
+Im gemischten Lauf (`-ws2perf=250`, 229 von 251 Gegnern gleichzeitig) steht der
+Wächter als rotes Plattenkreuz zwischen den grauen Soldaten und den gelben
+Schwärmlingen und ist auf den ersten Blick zu finden; der Spielerring bleibt der
+hellste Punkt. Bei 255 Wächtern gleichzeitig dominieren die roten Platten das
+Bild - eine Lastprobe, keine normale Welle; dort stehen wenige Wächter neben
+Soldaten und Schwärmlingen.
+[Gemischte Welle](D:/WS2-Sentinel-20261208/gemischt-250/user/Saved/Screenshots/WindowsEditor/WS2_kurpark.png)
+
+## Updateprüfung im Spiel (8. Dezember 2026)
+
+Der Dienst prüft beim Aufbau des Titelmenüs einmal, lädt bei einem Treffer das
+passende Paket (`bDownloadPairedUpdates=True`), prüft die SHA-256 und bietet es
+im Banner an. Belegt am gepackten Windows-Paket:
+
+- Lokaler Feed über `-ws2updateapi=http://127.0.0.1:<port>/releases` mit Tag
+  `v1.1.7`: Banner `UPDATE  Version 1.1.7 …`, Knopf und `AUSBLENDEN`, Version
+  `1.1.6` unten links (`D:/WS2-Update-20261208/v1.1.7/title.png`).
+- Feed mit `v1.1.5`: kein Banner (`…/v1.1.5/title.png`).
+- Echter Endpunkt ohne Override: `WS2 UPDATE check local=1.1.6
+  endpoint=https://api.github.com/repos/chaotiKKK/Wiesbaden-Survivors-2/releases?per_page=20`
+  → `status=current` (Editor-Lauf, `C:/Users/HP/AppData/Local/Temp/ws2-update-editor.log`).
+- Seitenverhältnis des Pocos (2712 × 1220), gerendert mit 1356 × 610 über
+  `-ws2mobiletitleproof`: Touch-Layout, Banner und Knöpfe passen ohne
+  Abschneiden (`D:/WS2-Mobile-20261208/title-touch.png`,
+  `D:/WS2-Update-20261208/v1.1.8-mobile/title.png`). Das ist eine Layoutprobe im
+  Editor, kein Lauf der APK.
+- Automationsfamilie `WS2.Update` (6 Tests) besteht.
+
+Der Bannerknopf hieß immer `UPDATE ÖFFNEN`, auch wenn er nach einem
+fehlgeschlagenen Download erneut lädt. `UWS2UpdateService::GetActionLabel()`
+liefert jetzt `WIRD GELADEN …`, `ERNEUT VERSUCHEN` oder `UPDATE ÖFFNEN`, und der
+Fehlertext wiederholt den Hinweis nicht mehr.
+
+Für Android liegt die Gegenstelle in `Source/WS2Gameplay/Android/WS2StudioSplash_UPL.xml`:
+`AndroidThunkJava_WS2ExportUpdate` startet den Systemdialog „Dokument erstellen“
+und kopiert die geprüfte APK dorthin. Die Methode steckt in der gebauten APK
+(`classes14.dex`).
+
+## Poco-Prüfung (8. Dezember 2026)
+
+Das Poco hing zu Beginn der Sitzung an USB (`adb`-Serie `f030379a`, Modell
+`24117RK2CG`), fiel aber vor der Installation ab und meldete sich auch nach
+`adb kill-server` nicht zurück. Ein Lauf auf dem Gerät ist deshalb **nicht**
+belegt.
+
+Ersatzweise ein Emulator: eigenes AVD `ws2-qa-116` (Android 36, x86_64,
+1080 × 2340, 8 GB Daten). Die x64-APK installiert dort (`Success`), die
+`GameActivity` startet und bleibt im Fokus, aber es kam kein Bild: `screencap`
+lief mit Host-GPU in einen Timeout und mit `swiftshader_indirect` antwortete die
+Shell nicht mehr. Ein Android-Lauf bleibt damit offen. Geprüft wurde am Paket selbst: `aapt dump badging`
+(`de.wiesbadensurvivors.ws2`, `1.1.6`, Code 23, minSdk 26, targetSdk 36),
+APK-Signatur v2, nur `arm64-v8a`, Update-Methode im Dex, `SM_SentinelShell` im
+eingebetteten OBB.
+
+## Paketstand `1.1.6` (Windows)
+
+`py -3 Tools/release_build.py --version 1.1.6 --step buildcookrun --dist
+D:/WS2-1.1.6-Build` hat ein Windows-Paket gebaut (`RELEASE_BUILD_OK`, Exit 0) und
+im Paket selbst geprüft:
+`SENTINEL SHELL mesh=/Game/Art/Enemies/SM_SentinelShell slots=3 scale=0.576
+visualR=26.86` aus einer Shipping-Ausführung mit 255 Wächtern, dazu eine
+Aufnahme, auf der die Plattenkreuze mit bernsteinfarbener Linse gezeichnet sind
+([gepackter Lauf](D:/WS2-Sentinel-20261208/gepackt2/user/Saved/Screenshots/Windows/WS2_kurpark.png)).
+Der Cook läuft über `+DirectoriesToAlwaysCook=(Path="Art")` in
+`Config/DefaultGame.ini`.
+
+Für Android baut `py -3 Tools/package_android.py --out D:/WS2-Android-1.1.6
+--architecture arm64 --configuration Shipping` ein signiertes APK
+(`de.wiesbadensurvivors.ws2`, 1.1.6, Versionscode 23, v2-Signatur, 267 MB,
+SHA-256 `4b4104b2…3ef1`, rund 14 min). `assets/main.obb.png` im APK enthält
+`SM_SentinelShell` - der Wächter ist also auch dort mitgekocht.
+
+| Paket | Datei |
+| --- | --- |
+| Windows | `D:/WS2-1.1.6-Build/Dist/WiesbadenSurvivors2-1.1.6.zip` (423 MB, SHA-256 `B0B4EEDC…585CD`) |
+| Windows Symbole | `…-debug-symbols.zip`, `…-engine-extras.zip` |
+| Android | `D:/WS2-Android-1.1.6/WiesbadenSurvivors2-Android-arm64.apk` (SHA-256 `4b4104b2…3ef1`) |
+
+Beide Pakete sind **lokal und nicht veröffentlicht**. Solange kein Release mit
+Tag `1.1.6` existiert, vergleicht die Updateprüfung weiter gegen `1.1.5` und
+bietet dieses Paket niemandem an.
+
+Werkzeuge: `Tools/build_sentinel_shell.py` (Blender, schreibt
+`Art/Export/Enemies/SM_SentinelShell.fbx`) und `Tools/import_sentinel_shell.py`
+(Unreal, kopflos, drei Materialplätze, Bericht in `Saved/WS2/sentinel_hull.json`).
+
+Welche Gegnertypen die Hülle tragen, merkt sich `SentinelHullDefs` (ein Set statt
+eines einzelnen Index): bekäme ein zweiter Typ `ai=sentinel`, dreht sich seine
+Hülle ebenfalls. Ein vierter Materialplatz erbt die Zierrat-Farbe statt der
+Körperfarbe, damit kein Teil lachsfarben wird.
+
+Der Massenimport `Tools/import_assets.py` verwarf FBX-Materialien und hätte die
+drei Plätze bei einem gewöhnlichen Lauf still auf einen reduziert. Deshalb kennt
+`Tools/ue_import.py` jetzt `import_materials`, und `MULTI_SLOT_MESHES` in
+`import_assets.py` nennt die Meshes, deren Plätze erhalten bleiben müssen. Der Automationstest `WS2.Enemies.SentinelHull` prüft drei Plätze, eine LOD-Stufe,
+die flache Form und 150 bis 600 Dreiecke, damit ein solcher Rückfall auffällt
+statt nur anders auszusehen; die Dreieckszahl ist bewusst ein Bereich, damit ein
+Artdurchlauf den Platzvertrag nicht bricht.
+
+Der Quellstand trägt jetzt `1.1.6` (Android `StoreVersion` 23) mit
+[Release-Notizen](Docs/Release/v1.1.6/NOTIZEN.md). Die veröffentlichten
+`1.1.5`-Pakete für Windows und Android bleiben unverändert; das Windows-Paket
+`1.1.6` oben ist ein lokaler Prüfbau, kein Release.
+
 ## Gemeinsame Testversion 1.1.5
 
 Windows x64 und Android ARM64 wurden mit Unreal Engine 5.9.0 Preview 2 gebaut.
@@ -2034,3 +2174,24 @@ Originale. Windows und Android führen beide die Kennung `1.0.0-Brandmauer`. Ein
 neuer Build ist blockiert, weil UE 5.9 fehlt (`UE59_BUILD_ENV_BLOCKED`; damals
 22,6 GiB, aktuell rund 22 GiB frei auf `C:`); die veröffentlichten Hashes gelten
 unverändert nur für `-r2`/`-r4`.
+
+## Konzept 1.2.0, Update-Probe und Umgebungsbefund (8. Dezember 2026)
+
+- `Docs/Konzepte/1.2.0-Konzept.md` beschreibt Brainstorming, drei Säulen
+  (AI-Integration, Blender-Pipeline, Wellen/Waffen) und den priorisierten
+  Maßnahmenkatalog mit 29 PT und Abnahmekriterien je Punkt.
+- `Tools/update_cycle_sim.py` fährt den Update-Weg 1.1.5 → 1.1.6 gegen das echte
+  Paket: Loopback-Feed mit beiden Plattformdateien, SHA-256-Prüfung, Entpacken,
+  Neustart ohne zweiten Download. Neue Schalter im Dienst:
+  `-ws2updatedlbase=` (nur Loopback/HTTPS) und `-ws2localversion=` (Testseite).
+- `WS2UpdateCheck.cpp` prüft Paket-URLs wieder gegen die **feste**
+  Repository-Wurzel; die Ableitung aus der Feed-Seite erlaubte einen fremden
+  Owner. `WS2.Update.PairedRelease` deckt genau das ab.
+- `Docs/BUILD-UE59.md` Abschnitt 8 hält den gemessenen Ist-Zustand fest: Engine,
+  VS, MSVC, SDK, JDK und NDK sind vollständig; offen ist nur der Platz auf `C:`
+  (15,6 GiB frei, Minimum 20 GiB).
+- Blockiert auf diesem Rechner: ein hängender Cook-Prozess hält
+  `UnrealEditor-WS2Core.dll`, neue Spielprozesse bleiben ohne Log bei 274 MB
+  stehen. Die Automationstests nach der Härtung und der Ende-zu-Ende-Lauf der
+  Simulation brauchen einen Neustart; die Befehle stehen in
+  `Docs/Release/v1.1.6/NOTIZEN.md`.

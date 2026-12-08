@@ -27,6 +27,8 @@ public:
 	void CheckNow(bool bManual = false);
 	FText GetCheckStatusText() const;
 	FText GetDownloadLabel() const;
+	/** Caption of the banner button: open the verified package, retry, or loading. */
+	FText GetActionLabel() const;
 	bool HandleDownloadAction();
 
 	bool IsUpdateAvailable() const { return Notice.bUpdateAvailable; }

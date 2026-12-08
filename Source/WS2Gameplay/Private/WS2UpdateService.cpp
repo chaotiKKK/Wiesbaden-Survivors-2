@@ -167,6 +167,14 @@ void UWS2UpdateService::EnsureStarted(const FString& InLocalVersion)
 	}
 	bStarted = true;
 	LocalVersion = InLocalVersion;
+	// Rehearsal hook: lets the update test make one installation play the older
+	// side of an update without a second cook. Only a test run passes this.
+	FString LocalOverride;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2localversion="), LocalOverride)
+		&& !LocalOverride.IsEmpty())
+	{
+		LocalVersion = LocalOverride;
+	}
 #if PLATFORM_WINDOWS || PLATFORM_ANDROID
 	GConfig->GetBool(TEXT("WS2.Update"), TEXT("bDownloadPairedUpdates"), bDownloadPairedUpdates, GGameIni);
 #endif
@@ -243,9 +251,25 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 		return;
 	}
 
+	// Rehearsal hook: the update test serves the real package from loopback so the
+	// shipped download, digest and staging code runs against a controlled feed.
+	FString AssetRoot;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2updatedlbase="), AssetRoot) && !AssetRoot.IsEmpty())
+	{
+		if (!AssetRoot.EndsWith(TEXT("/")))
+		{
+			AssetRoot += TEXT("/");
+		}
+		if (!WS2Update::IsAllowedEndpoint(AssetRoot))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("WS2 UPDATE download base rejected reason=insecure url=%s"), *AssetRoot);
+			AssetRoot.Reset();
+		}
+	}
+
 	TArray<WS2Update::FRelease> Releases;
 	FString Error;
-	if (!WS2Update::ParseReleases(Response->GetContentAsString(), Releases, Error))
+	if (!WS2Update::ParseReleases(Response->GetContentAsString(), Releases, Error, AssetRoot))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("WS2 UPDATE check rejected reason=%s"), *Error);
 		return;
@@ -393,6 +417,23 @@ FText UWS2UpdateService::GetCheckStatusText() const
 		: NSLOCTEXT("WS2.Update", "Current", "Deine Version ist aktuell.");
 }
 
+FText UWS2UpdateService::GetActionLabel() const
+{
+	if (!bDownloadPairedUpdates || !Notice.bUpdateAvailable)
+	{
+		return FText::GetEmpty();
+	}
+	if (bVerifyingSavedPackage || DownloadRequest.IsValid())
+	{
+		return NSLOCTEXT("WS2.Update", "ActionLoading", "WIRD GELADEN …");
+	}
+	if (bDownloadFailed || DownloadedPath.IsEmpty())
+	{
+		return NSLOCTEXT("WS2.Update", "ActionRetry", "ERNEUT VERSUCHEN");
+	}
+	return NSLOCTEXT("WS2.Update", "ActionOpen", "UPDATE ÖFFNEN");
+}
+
 FText UWS2UpdateService::GetDownloadLabel() const
 {
 	if (!bDownloadPairedUpdates || !Notice.bUpdateAvailable)
@@ -410,7 +451,7 @@ FText UWS2UpdateService::GetDownloadLabel() const
 	}
 	if (bDownloadFailed)
 	{
-		return FText::FromString(FString::Printf(TEXT("Version %s konnte nicht geladen werden. Erneut versuchen."), *Tag));
+		return FText::FromString(FString::Printf(TEXT("Version %s konnte nicht geladen werden."), *Tag));
 	}
 	if (DownloadedPath.IsEmpty())
 	{

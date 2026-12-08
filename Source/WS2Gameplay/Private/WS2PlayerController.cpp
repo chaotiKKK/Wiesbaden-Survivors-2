@@ -4047,6 +4047,10 @@ void AWS2PlayerController::ShowTitleMenu()
 		{
 			return Service.IsValid() ? Service->GetCheckStatusText() : FText::GetEmpty();
 		});
+		Actions.UpdateActionLabel = TAttribute<FText>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{
+			return Service.IsValid() ? Service->GetActionLabel() : FText::GetEmpty();
+		});
 		Actions.OnOpenUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::OpenUpdateRelease);
 		Actions.OnDismissUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::DismissUpdate);
 	}

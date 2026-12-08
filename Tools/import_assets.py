@@ -33,6 +33,11 @@ PROJECT = os.path.abspath(os.path.join(PROJECT, "..")) if PROJECT.endswith("Bina
 EXPORT_ROOT = os.path.join(PROJECT, "Art", "Export")
 REPORT = os.path.join(PROJECT, "Saved", "WS2", "import_report.json")
 
+# Meshes whose authored parts are tinted separately at runtime. The bulk
+# importer drops FBX materials by design, which collapses these into a single
+# slot, so they have to opt in or the extra parts lose their colour.
+MULTI_SLOT_MESHES = {"SM_SentinelShell"}
+
 report = {"imported": [], "failed": [], "warnings": [], "material": None,
           "dryRun": False, "filter": None, "planned": [], "skipped": 0}
 
@@ -154,7 +159,9 @@ def main():
             continue
 
         try:
-            result = ue_import.import_mesh(entry["source"], entry["destination"])
+            result = ue_import.import_mesh(
+                entry["source"], entry["destination"],
+                import_materials=entry["assetName"] in MULTI_SLOT_MESHES)
         except Exception as error:  # noqa: BLE001 - surface the reason, never hide it
             report["failed"].append(f"{entry['relative']}: {error}")
             log(f"FAILED {entry['relative']}: {error}")

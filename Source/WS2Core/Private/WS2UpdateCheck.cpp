@@ -315,11 +315,17 @@ namespace WS2Update
 			|| !DisplayVersion(RemoteTag).Equals(DisplayVersion(DismissedTag), ESearchCase::IgnoreCase);
 	}
 
-	static void ReadPairedPackages(const FJsonObject& Object, FRelease& Release)
+	static void ReadPairedPackages(const FJsonObject& Object, FRelease& Release, const FString& AssetRootOverride)
 	{
+		// Only this repository may deliver packages. The download root is fixed
+		// here (not derived from the feed) so a mirror cannot redirect the update;
+		// the test-only override replaces it with a loopback root.
 		const FString Root = TEXT("https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/");
+		const FString TagPath = FString(TEXT("/releases/tag/")) + Release.Tag;
 		const FString Version = DisplayVersion(Release.Tag);
-		if (!ParseVersion(Version).bValid || !Release.Url.Equals(Root + TEXT("tag/") + Release.Tag, ESearchCase::CaseSensitive))
+		if (!ParseVersion(Version).bValid
+			|| !Release.Url.StartsWith(Root, ESearchCase::IgnoreCase)
+			|| !Release.Url.EndsWith(TagPath, ESearchCase::CaseSensitive))
 		{
 			return;
 		}
@@ -338,7 +344,9 @@ namespace WS2Update
 			return;
 		}
 		const FString Prefix = FString(TEXT("WiesbadenSurvivors2-")) + Version;
-		const FString DownloadRoot = Root + TEXT("download/") + Release.Tag + TEXT("/");
+		const FString DownloadRoot = AssetRootOverride.IsEmpty()
+			? Root + TEXT("download/") + Release.Tag + TEXT("/")
+			: AssetRootOverride;
 		for (const TSharedPtr<FJsonValue>& Value : *Assets)
 		{
 			const TSharedPtr<FJsonObject>* Asset = nullptr;
@@ -376,7 +384,8 @@ namespace WS2Update
 		}
 	}
 
-	bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError)
+	bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError,
+		const FString& AssetRootOverride)
 	{
 		OutReleases.Reset();
 		OutError.Reset();
@@ -415,7 +424,7 @@ namespace WS2Update
 				// Only hand a GitHub HTTPS page to the platform launcher.
 				continue;
 			}
-			ReadPairedPackages(**Object, Release);
+			ReadPairedPackages(**Object, Release, AssetRootOverride);
 			OutReleases.Add(MoveTemp(Release));
 		}
 		// An empty array (or one with only drafts/pageless entries) is a valid

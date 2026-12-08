@@ -673,6 +673,9 @@ private:
 	int32 MortarMeshDefIndex = INDEX_NONE;
 	int32 TankMeshDefIndex = INDEX_NONE;
 	int32 SaucerMeshDefIndex = INDEX_NONE;
+	/** Waechter with the authored hull: the plates scan, so the body is not static. */
+	/** Enemy defs that actually received the authored Waechter hull (scan animation gate). */
+	TSet<int32> SentinelHullDefs;
 	uint8 TracedRangedBodyPhases = 0;
 	uint16 TracedTankHeadingBins = 0;
 	double NextHealerIdleTraceAt = 0.0;

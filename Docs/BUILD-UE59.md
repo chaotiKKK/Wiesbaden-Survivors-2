@@ -286,3 +286,57 @@ bereinigt werden.
 3. Erst danach `python Tools/release_build.py --version <version> --step shipping`
    starten. Ein Build ist noch keine Veröffentlichung; Upload bleibt separat
    freigabepflichtig.
+
+## 8. Verifizierter Stand am 8. Dezember 2026 (Release 1.1.6)
+
+Die Abschnitte 1–7 sind der historische Befund **vor** der Wiederherstellung.
+Für 1.1.6 wurde die Umgebung erneut gemessen; C++ wird seither durchgehend
+gebaut. Die frühere Aussage „nur Blueprints, C++-Toolchain fehlt“ war falsch.
+
+```text
+py -3 Tools/check_ue59_build_env.py --ue-root D:/Epic-Unreal/UE_5.9 --android
+
+PASS  engine files     Build.bat, RunUAT.bat, UnrealEditor-Cmd.exe, UnrealBuildTool.dll
+PASS  engine version   5.9.0 (Changelist 60738873)
+PASS  bundled .NET     10.0.203
+PASS  Visual Studio    17.14.37614.0 (Community)
+PASS  MSVC             14.44.35207
+PASS  Windows SDK      10.0.26100
+PASS  Android JDK      OpenJDK 21.0.12
+PASS  Android SDK/NDK  android-36, NDK 27.2.12479018
+FAIL  project disk     15,6 GiB frei auf C:, Minimum 20 GiB
+WARN  git state        Arbeitsbaum nicht clean (erwartet vor dem Commit)
+```
+
+Belegt durch echte Läufe in dieser Sitzung: Editor-Target, Shipping-Target,
+`BuildCookRun` (Cook 1.297 Pakete, Stage, Pak, Archive) und der ARM64-APK-Bau.
+Der Cook lief auf D:, die Zwischenstände (`Intermediate`, `Saved`, `Build`)
+liegen auf C: — genau dort fehlt Platz.
+
+### Was tatsächlich fehlt: nur Platz auf C:
+
+Keine VS-Workload und keine UE-Komponente blockiert einen C++-Build. Offen ist
+allein der Platz, den der Checker als `FAIL project disk` meldet:
+
+1. Auf C: mindestens **20 GiB** freimachen (Ziel 25 GiB). Schnellste Hebel:
+   `Intermediate/`, `Saved/Logs`, `Saved/Shaders`, alte `Dist/`-Ordner und
+   `%LOCALAPPDATA%\UnrealEngine\Common` (DDC) prüfen und löschen. Der DDC wird
+   bei Bedarf neu erzeugt.
+2. Alternativ die Caches auf D: legen: `--zen-cache-dir D:/Epic-Unreal/ZenCache`
+   (macht `release_build.py` bereits) und für den Editor
+   `-DDC=InstalledDerivedDataBackendGraph` mit Pfad auf D:.
+3. Danach muss der Checker `UE59_BUILD_ENV_OK` melden; erst das ist die
+   Freigabe für den nächsten Release-Build.
+
+### Optional, nicht erforderlich
+
+| Komponente | Wofür | Größe | Nötig? |
+|---|---|---|---|
+| VS „C++ Profiling Tools“ | ETW/Unreal Insights auf CPU-Spuren | ~1 GB | nein |
+| VS „Windows SDK Debugging Tools“ | Crash-Dumps auswerten | ~0,5 GB | nein |
+| VS „Unreal Engine installer“-Workload | nur wenn VS die Engine verwalten soll | klein | nein, Engine liegt unter D: |
+| UE „Engine Source“ | in Engine-Code debuggen | ~4,5 GB | nein |
+| UE „Editor symbols for debugging“ | Engine-Stack lesbar | ~30 GB | nein, und bei 37 GiB frei auf D: zu teuer |
+| UE „Starter Content“/„Templates“ | Beispielinhalte | ~1 GB | nein, Projekt hat eigenen Content |
+| UE „Android“ | ARM64-APK | bereits installiert | erledigt |
+| Epic-Launcher-Anmeldung | Engine-Updates | — | nur für 5.10+ |

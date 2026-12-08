@@ -29,6 +29,8 @@ namespace WS2TitleMenu
 		FSimpleDelegate OnCheckUpdate;
 		TAttribute<FText> UpdateCheckStatus;
 		FSimpleDelegate OnOpenUpdate;
+		/** Button caption of the update banner: open, retry or loading. */
+		TAttribute<FText> UpdateActionLabel;
 		FSimpleDelegate OnDismissUpdate;
 		bool bBeta2Unlocked = false;
 		TAttribute<bool> CanLoad{true};

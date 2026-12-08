@@ -732,6 +732,24 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 		}
 	}
 
+	// Waechter (sentinel): the shipped eye body read as one more salmon sphere
+	// inside a dense wave, so the sentinel gets an authored flat hull instead of
+	// the generic eye. Only the visual changes - collision, armour and the beam
+	// keep using Def untouched. The three authored slots are tinted below in the
+	// order the hull was built with (Tools/build_sentinel_shell.py): hull, trim,
+	// lens. A missing asset falls back to the previous body, so an uncooked build
+	// still renders something readable.
+	UStaticMesh* SentinelHull = Def.AI == TEXT("sentinel")
+		? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Enemies/SM_SentinelShell.SM_SentinelShell"))
+		: nullptr;
+	if (SentinelHull)
+	{
+		Archetype = SentinelHull;
+		Base = nullptr;
+		FacingEnemyMeshes.Remove(DefIndex);
+		SentinelHullDefs.Add(DefIndex);
+	}
+
 	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
 	Mesh->SetMobility(EComponentMobility::Movable);
 	Mesh->SetupAttachment(Root);
@@ -759,6 +777,14 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	DefScale.Add(DefIndex, Scale);
 	UE_LOG(LogWS2Crowd, Display, TEXT("ENEMY VISUAL id=%s collisionR=%.2f visualR=%.2f"),
 		*Def.Id, Def.Radius, MeshRadius * Scale);
+	if (SentinelHull)
+	{
+		const FString Hull = FString::Printf(
+			TEXT("SENTINEL SHELL mesh=%s slots=%d scale=%.3f visualR=%.2f"),
+			*GetPathNameSafe(SentinelHull), SentinelHull->GetStaticMaterials().Num(), Scale, MeshRadius * Scale);
+		UE_LOG(LogWS2Crowd, Display, TEXT("%s"), *Hull);
+		WS2PackageTrace::Write(Hull);
+	}
 
 	const WS2::FVatInfo* Vat = WS2::FDatabase::Get().FindVat(AssetKey);
 	int32 FixedFrame = INDEX_NONE;
@@ -840,14 +866,31 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	else if (UMaterialInterface* ColorBase = CrowdColorMaterial())
 	{
 		Base = ColorBase;
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ColorBase, Mesh);
-		Mid->SetVectorParameterValue(TEXT("Color"), CrowdHex(Def.Color, FLinearColor(0.9f, 0.3f, 0.35f)));
 		const int32 NumSlots = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetStaticMaterials().Num() : 0;
+		const FLinearColor BodyTint = CrowdHex(Def.Color, FLinearColor(0.9f, 0.3f, 0.35f));
+		// Value contrast is what survives at the arena camera distance, where the
+		// hull is only about thirty pixels wide. In the Brandmauer line the hull
+		// turns brass so the machine still belongs to the mod's cast. The lens
+		// stays amber on purpose: the kill markers are HDR red and the player ring
+		// is white, so a white lens would compete with both.
+		const FLinearColor SentinelColors[] = {
+			bBrandmauer ? FLinearColor(0.46f, 0.27f, 0.07f) : FLinearColor(0.52f, 0.075f, 0.045f),
+			FLinearColor(0.035f, 0.030f, 0.035f),
+			FLinearColor(1.0f, 0.66f, 0.22f),
+		};
+		const int32 PaletteSize = UE_ARRAY_COUNT(SentinelColors);
 		for (int32 Slot = 0; Slot < NumSlots; ++Slot)
 		{
+			// A part beyond the authored palette borrows the trim colour instead of
+			// falling back to the enemy's body tint, which would paint the hull salmon.
+			const FLinearColor SlotTint = SentinelHull
+				? SentinelColors[Slot < PaletteSize ? Slot : 1]
+				: BodyTint;
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ColorBase, Mesh);
+			Mid->SetVectorParameterValue(TEXT("Color"), SlotTint);
 			Mesh->SetMaterial(Slot, Mid);
+			EnemyMaterials.Add(Mid);
 		}
-		EnemyMaterials.Add(Mid);
 	}
 
 	if (bModSkin && Archetype)
@@ -4061,6 +4104,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	const bool bAuthored = !bBoss && FacingEnemyMeshes.Contains(DefIndex);
 	const bool bTurningTank = bAuthored && DefIndex == TankMeshDefIndex;
 	const bool bSaucer = !bBoss && DefIndex == SaucerMeshDefIndex;
+	const bool bSentinel = !bBoss && SentinelHullDefs.Contains(DefIndex);
 	const float Cast = bHealer && bAuthored ? HealPose / 255.f : 0.f;
 	const bool bRangedPose = bAuthored && RangedPose != 0;
 	const bool bRecoil = bRangedPose && RangedPose >= 128;
@@ -4073,7 +4117,10 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		- 7.0 * Brace + 2.0 * Recoil : 0.0;
 	const FVector BodyCenter(World.X, World.Y, bBoss ? 20.f + 4.f * Windup : Hover);
 	// Tank armor was baked with local +Y at the front. Other facing meshes use +X.
-	const float Yaw = bTurningTank ? VisualYaw - 90.f : (bBoss || bAuthored ? VisualYaw : 0.f);
+	// The Waechter's plates scan slowly so the authored hull never reads as a
+	// decal that was dropped on the floor. Visual only: nothing aims with it.
+	const float Yaw = bSentinel ? FMath::Fmod(GetWorld()->GetTimeSeconds() * 22.f, 360.f)
+		: bTurningTank ? VisualYaw - 90.f : (bBoss || bAuthored ? VisualYaw : 0.f);
 	const float WidthScale = 1.f + 0.025f * Windup + 0.08f * Brace;
 	const FVector BodyScale = FVector(Scale) * FVector(WidthScale, WidthScale, HeightScale);
 	const FTransform Transform(FRotator(Pitch, Yaw, 0.f), BodyCenter, BodyScale);

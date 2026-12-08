@@ -171,6 +171,7 @@ namespace
 		const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 		const FSimpleDelegate OpenAction = Actions.OnOpenUpdate;
 		const FSimpleDelegate DismissAction = Actions.OnDismissUpdate;
+		const TAttribute<FText> ActionLabel = Actions.UpdateActionLabel;
 		return SNew(SBorder)
 			.BorderImage(White)
 			.BorderBackgroundColor(FLinearColor(0.031f, 0.098f, 0.125f, 0.97f))
@@ -205,7 +206,13 @@ namespace
 								return FReply::Handled();
 							})
 							[
-								SNew(STextBlock).Text(FText::FromString(TEXT("UPDATE ÖFFNEN")))
+								// The same button opens the verified package or retries a failed
+								// download, so its caption has to follow that state.
+								SNew(STextBlock).Text_Lambda([ActionLabel]
+								{
+									const FText Value = ActionLabel.Get(FText::GetEmpty());
+									return Value.IsEmpty() ? FText::FromString(TEXT("UPDATE ÖFFNEN")) : Value;
+								})
 								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 12.f); })
 							]
 						]

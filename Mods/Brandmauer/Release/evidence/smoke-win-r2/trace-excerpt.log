@@ -1,0 +1,29 @@
+[2026-12-08 11:37:55 pid=7124 pkg=../../../WiesbadenSurvivors2/] POSTLOGIN WS2PlayerController_2147482399 local=1 worldReady=0 players=0
+[2026-12-08 11:37:55 pid=7124 pkg=../../../WiesbadenSurvivors2/] STARTUP brandmauer visualmod=1
+[2026-12-08 11:37:55 pid=7124 pkg=../../../WiesbadenSurvivors2/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-08 11:38:12 pid=7124 pkg=../../../WiesbadenSurvivors2/] POSTLOGIN WS2PlayerController_2147482142 local=1 worldReady=0 players=0
+[2026-12-08 11:38:12 pid=7124 pkg=../../../WiesbadenSurvivors2/] AUDIO TRIGGER sfx=wave type=5 frame=3038 source=world loc=0.0,0.0,0.0 volume=0.28 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=16809091.933278
+[2026-12-08 11:38:12 pid=7124 pkg=../../../WiesbadenSurvivors2/] WAVE CLOCK mode=timed seconds=20.00 wave=1 bossPhase=0 timed=1 boss=0 directorTimed=1
+[2026-12-08 11:38:34 pid=7124 pkg=../../../WiesbadenSurvivors2/] AUDIO TRIGGER sfx=shop type=8 frame=14963 source=world loc=0.0,0.0,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=16809113.930304
+[2026-12-08 11:38:34 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP intermission wave=1 revision=1 materials=104
+[2026-12-08 11:38:34 pid=7124 pkg=../../../WiesbadenSurvivors2/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-08 11:38:40 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP pick=[0] kind=stat id=speed tier=0 cost=0 (level=5 dmg=+4% speed=+0% items=0) materials=104 buyerSlot=0
+[2026-12-08 11:38:40 pid=7124 pkg=../../../WiesbadenSurvivors2/] AUDIO TRIGGER sfx=shop type=8 frame=18547 source=world loc=0.0,0.0,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=16809119.913690
+[2026-12-08 11:38:40 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP intermission wave=1 revision=2 materials=104
+[2026-12-08 11:38:41 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP pick=[0] kind=stat id=critDmg tier=0 cost=0 (level=5 dmg=+4% speed=+0% items=0) materials=104 buyerSlot=0
+[2026-12-08 11:38:41 pid=7124 pkg=../../../WiesbadenSurvivors2/] AUDIO TRIGGER sfx=shop type=8 frame=19535 source=world loc=0.0,0.0,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=16809121.550331
+[2026-12-08 11:38:41 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP intermission wave=1 revision=3 materials=104
+[2026-12-08 11:38:43 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP pick=[0] kind=stat id=melee tier=0 cost=0 (level=5 dmg=+4% speed=+0% items=0) materials=104 buyerSlot=0
+[2026-12-08 11:38:43 pid=7124 pkg=../../../WiesbadenSurvivors2/] AUDIO TRIGGER sfx=shop type=8 frame=20470 source=world loc=0.0,0.0,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=16809123.181320
+[2026-12-08 11:38:43 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP intermission wave=1 revision=4 materials=104
+[2026-12-08 11:38:45 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP pick=[0] kind=stat id=abilityCdMod tier=0 cost=0 (level=5 dmg=+4% speed=+0% items=0) materials=104 buyerSlot=0
+[2026-12-08 11:38:45 pid=7124 pkg=../../../WiesbadenSurvivors2/] AUDIO TRIGGER sfx=shop type=8 frame=21440 source=world loc=0.0,0.0,0.0 volume=0.25 channelOpen=0 audioDevice=0 soundEnabled=0 outputDevices=0 audioTime=0.000 activeSources=0 muted=0 time=16809124.809017
+[2026-12-08 11:38:45 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP intermission wave=1 revision=5 materials=104
+[2026-12-08 11:38:46 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP pick=[0] kind=weapon id=medgun tier=0 cost=11 (level=5 dmg=+4% speed=+0% items=0) materials=93 buyerSlot=0
+[2026-12-08 11:38:48 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP pick=[1] kind=item id=adrenalin tier=0 cost=68 (level=5 dmg=+4% speed=+18% items=1) materials=25 buyerSlot=0
+[2026-12-08 11:38:56 pid=7124 pkg=../../../WiesbadenSurvivors2/] SHOP player ready wave=1 revision=10
+[2026-12-08 11:38:56 pid=7124 pkg=../../../WiesbadenSurvivors2/] SOLO CHECKPOINT saved arena=innenstadt hero=leonidas next=2 materials=18 kills=58 level=5 xp=6 hp=156.23999 stats=c9f4b374 weapons=loeschwasser:0|medgun:0|:0|:0|:0|:0|
+[2026-12-08 11:38:56 pid=7124 pkg=../../../WiesbadenSurvivors2/] WAVE START PREP run=1 wave=2 seconds=1.500 deadline=43.777
+[2026-12-08 11:38:56 pid=7124 pkg=../../../WiesbadenSurvivors2/] WAVE CLOCK mode=countdown seconds=1.49 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-08 11:38:57 pid=7124 pkg=../../../WiesbadenSurvivors2/] RUN MENU open soloPaused=1
+[2026-12-08 11:39:00 pid=7124 pkg=../../../WiesbadenSurvivors2/] RUN MENU quit

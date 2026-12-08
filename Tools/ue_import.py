@@ -31,12 +31,13 @@ def log(message):
     unreal.log(f"[WS2 meshimport] {message}")
 
 
-def fbx_options(chained_lods=True):
+def fbx_options(chained_lods=True, import_materials=False):
+    """FBX import options. `import_materials` keeps one slot per authored part."""
     options = unreal.FbxImportUI()
     options.import_mesh = True
     options.import_as_skeletal = False
     options.import_animations = False
-    options.import_materials = False
+    options.import_materials = import_materials
     options.import_textures = False
     options.static_mesh_import_data.combine_meshes = True
     options.static_mesh_import_data.generate_lightmap_u_vs = True
@@ -97,7 +98,7 @@ def mesh_extent(asset_path):
             round(box.max.z - box.min.z, 3)]
 
 
-def import_mesh(source, destination, chained_lods=True):
+def import_mesh(source, destination, chained_lods=True, import_materials=False):
     """Import one FBX/GLB/glTF file into `destination`.
 
     Returns the imported object paths, the final mesh path, the glTF
@@ -116,7 +117,7 @@ def import_mesh(source, destination, chained_lods=True):
     task.save = True
     task.replace_existing = True
     if fmt == "fbx":
-        task.options = fbx_options(chained_lods)
+        task.options = fbx_options(chained_lods, import_materials)
     else:
         # Interchange picks the glTF translator from the extension; destination_name
         # names the mesh inside the scene import.
