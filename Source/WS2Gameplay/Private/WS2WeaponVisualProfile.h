@@ -48,4 +48,5 @@ namespace WS2WeaponVisual
 	float Lifetime(EWS2WeaponFxKind Kind);
 	float Lifetime(const FWS2WeaponFx& Effect);
 	double WaterJetFront(const FWS2WeaponFx& Effect, float Age);
+	FVector2D WaterHoseCenter(const FWS2WeaponFx& Effect, const FVector2D& Nozzle, const FVector2D& End, double Now, double Along);
 }

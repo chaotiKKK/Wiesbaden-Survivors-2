@@ -14,12 +14,25 @@
 #include "WS2PackageTrace.h"
 #include "WS2Settings.h"
 
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#endif
+
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Music, Log, All);
 
 namespace
 {
 	constexpr float MusicVolume = 0.34f;
 	constexpr float TitleMusicVolume = 0.46f;
+	constexpr float SawMusicDuckDb = -5.5f;
+	constexpr float WarningMusicDuckDb = -7.5f;
+	constexpr float SawMusicAttack = 0.035f;
+	constexpr float SawMusicRelease = 0.22f;
+
+	float CombatMusicGainDb(float ContextGainDb, bool bWarning, bool bSawFocus)
+	{
+		return FMath::Min3(ContextGainDb, bWarning ? WarningMusicDuckDb : 0.f, bSawFocus ? SawMusicDuckDb : 0.f);
+	}
 	constexpr int32 TitleTrack = 0;
 	constexpr int32 FirstArenaTrack = 1;
 	constexpr int32 SecondArenaTrack = 2;
@@ -54,7 +67,8 @@ namespace
 			int32 WeaponIsolation = 0;
 			FParse::Value(FCommandLine::Get(), TEXT("ws2music="), Music);
 			FParse::Value(FCommandLine::Get(), TEXT("ws2weaponaudioproof="), WeaponIsolation);
-			return Music > 0 && WeaponIsolation == 0;
+			const bool bProofWithMusic = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponaudiomusic"));
+			return Music > 0 && (WeaponIsolation == 0 || bProofWithMusic);
 		}();
 		return bAllowed;
 	}
@@ -207,12 +221,26 @@ void UWS2MusicSubsystem::StopPlayback(bool bFade)
 		Wave = nullptr;
 	}
 	bWarningDucked = false;
+	bSawDucked = false;
 	CurrentRunSerial = INDEX_NONE;
 	RecordedTrackIndex = INDEX_NONE;
 	RecordedGainDb = 0.f;
 }
 
-bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double Now)
+void UWS2MusicSubsystem::RecordSawFocus(bool bSawFocus, float GainDb, double Now)
+{
+	if (bSawDucked != bSawFocus)
+	{
+		bSawDucked = bSawFocus;
+		if (TraceMusic())
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("MUSIC SAW active=%d gainDb=%.2f time=%.6f"),
+				bSawFocus ? 1 : 0, GainDb, Now));
+		}
+	}
+}
+
+bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double Now, bool bSawFocus)
 {
 	const bool bTitle = !State || !State->bRunStarted;
 	const int32 RunSerial = bTitle ? INDEX_NONE : State->RunSerial;
@@ -244,10 +272,7 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 		{
 			GainDb = -5.f;
 		}
-		if (bDuck)
-		{
-			GainDb = FMath::Min(GainDb, -7.5f);
-		}
+		GainDb = CombatMusicGainDb(GainDb, bDuck, bSawFocus);
 	}
 	const float Gain = FMath::Pow(10.f, GainDb / 20.f);
 
@@ -304,9 +329,15 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 	}
 	else if (RecordedGainDb != GainDb)
 	{
-		Playback->AdjustVolume(GainDb < RecordedGainDb ? 0.18f : 0.45f, Gain);
+		float AdjustSeconds = GainDb < RecordedGainDb ? 0.18f : 0.45f;
+		if (bSawFocus != bSawDucked)
+		{
+			AdjustSeconds = bSawFocus ? SawMusicAttack : SawMusicRelease;
+		}
+		Playback->AdjustVolume(AdjustSeconds, Gain);
 		RecordedGainDb = GainDb;
 	}
+	RecordSawFocus(bSawFocus, GainDb, Now);
 	if (bWarningDucked != bDuck)
 	{
 		bWarningDucked = bDuck;
@@ -411,7 +442,9 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 	}
 	const bool bFixture = IsFixtureRequested(World);
 	const double Now = FPlatformTime::Seconds();
-	if (!bFixture && TickRecordedMusic(State, Now))
+	const UWS2AudioMixSubsystem* Mix = World->GetSubsystem<UWS2AudioMixSubsystem>();
+	const bool bSawFocus = !bFixture && State && State->bRunStarted && Mix && Mix->IsSawFocused(Now);
+	if (!bFixture && TickRecordedMusic(State, Now, bSawFocus))
 	{
 		return;
 	}
@@ -440,7 +473,13 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 		TraceMode(*State, Now, bFixture);
 	}
 
-	const UWS2AudioMixSubsystem* Mix = World->GetSubsystem<UWS2AudioMixSubsystem>();
+	if (bSawFocus != bSawDucked)
+	{
+		const float SawGainDb = bSawFocus ? SawMusicDuckDb : 0.f;
+		Playback->AdjustVolume(bSawFocus ? SawMusicAttack : SawMusicRelease, FMath::Pow(10.f, SawGainDb / 20.f));
+		RecordSawFocus(bSawFocus, SawGainDb, Now);
+	}
+
 	const bool bDuck = !bFixture && Mix && Mix->IsCombatDucked();
 	if (bWarningDucked != bDuck)
 	{
@@ -453,3 +492,17 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 		}
 	}
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2SawMusicFocusTest, "WS2.Combat.Audio.SawMusicFocus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2SawMusicFocusTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Arena music yields briefly to the local saw"), CombatMusicGainDb(0.f, false, true), SawMusicDuckDb);
+	TestEqual(TEXT("Music returns to the normal arena level"), CombatMusicGainDb(0.f, false, false), 0.f);
+	TestEqual(TEXT("The boss warning remains stronger than the saw focus"), CombatMusicGainDb(0.f, true, true), WarningMusicDuckDb);
+	TestEqual(TEXT("The lower pause level is preserved during either cue"), CombatMusicGainDb(-9.f, true, true), -9.f);
+	return true;
+}
+#endif

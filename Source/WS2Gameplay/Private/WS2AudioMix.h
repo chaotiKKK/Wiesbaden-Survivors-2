@@ -51,6 +51,7 @@ public:
 	void PrimeCue(WS2Audio::ESfx Cue);
 	void ResetVoices();
 	bool IsCombatDucked() const { return CombatGainDb < -0.5f; }
+	bool IsSawFocused(double Now) const { return Now < SawFocusUntil; }
 
 private:
 	enum class EBus : uint8

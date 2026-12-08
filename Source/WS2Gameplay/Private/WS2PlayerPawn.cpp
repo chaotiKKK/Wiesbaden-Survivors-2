@@ -1040,6 +1040,21 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, c
 		return;
 	}
 
+	switch (Kind)
+	{
+	case EWS2IncomingDamage::Contact:
+	case EWS2IncomingDamage::EnemyMelee:
+		Amount *= 1.45f;
+		break;
+	case EWS2IncomingDamage::Projectile:
+		Amount *= 1.5f;
+		break;
+	case EWS2IncomingDamage::BossCharge:
+		Amount *= 1.25f;
+		break;
+	default:
+		break;
+	}
 	const float EffectiveArmor = Armor + (AbilityArmorUntil > 0.f && HeroAbilityNow() < AbilityArmorUntil ? AbilityArmorBonus : 0.f);
 	const float Reduction = 1.f - 1.f / (1.f + FMath::Abs(EffectiveArmor) * 0.12f);
 	const float Mitigated = Amount * (EffectiveArmor >= 0.f ? 1.f - Reduction : 1.f + Reduction);

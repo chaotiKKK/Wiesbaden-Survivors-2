@@ -1,5 +1,46 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Gemeinsame Testversion 1.1.5
+
+Windows x64 und Android ARM64 wurden mit Unreal Engine 5.9.0 Preview 2 gebaut.
+Die Paketprüfung bestätigte 73 identische Spieldateien und die Windows-ZIP-
+Übereinstimmung mit dem Staging. Android verwendet dieselbe Paket-ID und
+Signatur wie 1.1.4 mit erhöhtem APK-Code 22. Für diesen Lauf wurde kein
+physisches Android-Gerät eingesetzt.
+
+Im Windows-Paket lösten alle 172 Stufen von 43 Waffen im Waffentest aus.
+Der Kurpark-Lastlauf zeigte Bodenwarnungen für Rundumsalven und bestätigte
+32 Warnungen vor potenziellen Salven sowie 30 abgefeuerte Salven. Der
+Treffertest bestätigte 9 LP für einen Spuckertreffer und 15 LP für einen
+Mörsertreffer. Ausweichen und vollständige Deckung verhinderten den Schaden.
+Der neue Wasserverlauf beginnt an der Düse und berücksichtigt die Flugzeit.
+Der native Test bestätigt das Nachziehen nach einer seitlichen Bewegung.
+Die manuelle Updatesuche löste im Paket eine zweite Abfrage aus und zeigte
+bei einer gültigen Antwort ohne neuere Version den aktuellen Stand an.
+
+[Release-Notizen](Docs/Release/v1.1.5/NOTIZEN.md) ·
+[GitHub-Vorabversion](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.5) ·
+[Paketprüfung](D:/WS2-1.1.5-Release-20261208/paired-package-verification.json) ·
+[Updatesuche](D:/WS2-1.1.5-Abnahme/Hauptmenue/update-suche.png) ·
+[Zielordner auf H: (GTA)](H:/Release-1.1.5)
+
+## Lokaler Entwicklungsstand nach 1.1.4
+
+Bei einem eigenen Kettensägenangriff senkt der Audiomix die Arenamusik kurz
+um 5,5 dB ab. Die Musik läuft weiter und kehrt nach dem Hieb weich zur
+eingestellten Lautstärke zurück. Bosswarnungen und die niedrigere
+Pausenlautstärke behalten Vorrang. Der Test im Kurpark startete mit 300
+Gegnern und bestätigte bei drei Sägehieben die Absenkung, die Rückkehr zur
+Ausgangslautstärke und einen lückenlosen Tonmitschnitt mit Arenamusik.
+Drei native Audiotests bestanden. In Brandmauer sind zwei Namenskonflikte
+behoben. Der Unreal-5.9-Editor-Build bestand mit zusammengefassten
+Quelldateien und deaktivierter adaptiver Unity-Ausnahme für geänderte Dateien.
+Die Änderungen liegen im lokalen Entwicklungsstand. Windows- und
+Android-Pakete der Geburtstagsedition bleiben auf dem geprüften Stand 1.1.4.
+[Hörprobe](D:/WS2-Saege-Musik-20261208/Tonabnahme/Saegenprobe.wav) ·
+[Messbericht](D:/WS2-Saege-Musik-20261208/Tonabnahme/bericht.json) ·
+[Editor-Build](D:/WS2-Saege-Musik-20261208/Unity-Build-Endstand.log)
+
 ## Fire TV Stick
 
 Amazon führt den Fire TV Stick 4K Max von 2023 und den 4K Plus von 2025 mit

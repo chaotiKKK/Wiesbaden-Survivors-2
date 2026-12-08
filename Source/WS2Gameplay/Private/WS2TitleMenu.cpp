@@ -777,6 +777,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {}, true);
 	const TSharedRef<SButton> Credits = ActionButton(TEXT("Mitwirkende"), Actions.OnCredits);
+	const TSharedRef<SButton> CheckUpdate = ActionButton(TEXT("Nach Updates suchen"), Actions.OnCheckUpdate,
+		false, Actions.OnCheckUpdate.IsBound());
+	const TAttribute<FText> UpdateCheckStatus = Actions.UpdateCheckStatus;
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	TSharedRef<SWidget> StartModes = bTouch
 		? StaticCastSharedRef<SWidget>(SNew(SHorizontalBox)
@@ -849,6 +852,20 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f, 0.f, 7.f)
 						[ ButtonRow(Options) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+						[ ButtonRow(CheckUpdate) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 5.f)
+						[
+							SNew(STextBlock).Text(UpdateCheckStatus)
+							.Visibility_Lambda([UpdateCheckStatus]
+							{
+								return UpdateCheckStatus.Get(FText::GetEmpty()).IsEmpty()
+									? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+							})
+							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 14.f, false); })
+							.ColorAndOpacity(TitleMuted)
+							.WrapTextAt(bTouch ? 710.f : 400.f)
+						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[ ButtonRow(Exit) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)

@@ -309,6 +309,7 @@ float WS2WeaponVisual::Lifetime(EWS2WeaponFxKind Kind)
 	case EWS2WeaponFxKind::Link: return 0.24f;
 	case EWS2WeaponFxKind::EnemyDefeat: return 0.72f;
 	case EWS2WeaponFxKind::WaterJet: return 0.46f;
+	case EWS2WeaponFxKind::LaserOrbit: return 0.27f;
 	default: return 0.30f;
 	}
 }
@@ -320,6 +321,23 @@ float WS2WeaponVisual::Lifetime(const FWS2WeaponFx& Effect)
 		return 0.49f;
 	}
 	return Effect.WaterHoseSeconds > 0.f ? Effect.WaterHoseSeconds : Lifetime(Effect.Kind);
+}
+
+FVector2D WS2WeaponVisual::WaterHoseCenter(const FWS2WeaponFx& Effect, const FVector2D& Nozzle,
+	const FVector2D& End, double Now, double Along)
+{
+	const FVector2D Straight = FMath::Lerp(Nozzle, End, Along);
+	const double SpanSeconds = FMath::Min(0.18, FVector2D::Distance(Effect.Start, Effect.End) / 2800.0);
+	const double SampleInterval = Effect.HoseSampleAt - Effect.PreviousHoseAt;
+	if (SampleInterval <= UE_SMALL_NUMBER)
+	{
+		return Straight;
+	}
+	const double Blend = FMath::Clamp((Now - SpanSeconds * Along - Effect.PreviousHoseAt) / SampleInterval, 0.0, 1.0);
+	const FVector2D PreviousCenter = FMath::Lerp(Effect.PreviousHoseStart, Effect.PreviousHoseEnd, Along);
+	const FVector2D CurrentCenter = FMath::Lerp(Effect.Start, Effect.End, Along);
+	const FVector2D Offset = (PreviousCenter - CurrentCenter).GetClampedToMaxSize(128.0);
+	return Straight + Offset * ((1.0 - Blend) * FMath::SmoothStep(0.0, 0.46, Along));
 }
 
 double WS2WeaponVisual::WaterJetFront(const FWS2WeaponFx& Effect, float Age)

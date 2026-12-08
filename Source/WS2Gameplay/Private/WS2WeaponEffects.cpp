@@ -24,7 +24,7 @@ namespace
 	// A full twelve-dart ultimate can land in one frame. Leave room for that
 	// volley and a few simultaneous co-op hits while keeping mobile work bounded.
 	constexpr int32 MaxImpactsPerFrame = 16;
-	constexpr int32 MaxAccentParticles = 64;
+	constexpr int32 MaxAccentParticles = 48;
 	constexpr int32 WeaponLayerStride = 48;
 	constexpr int32 EffectTraceStride = 64;
 	constexpr double WeaponFxHeight = 122.0;
@@ -52,6 +52,7 @@ namespace
 		case EWS2WeaponFxKind::EnemyDefeat: return TEXT("enemydefeat");
 		case EWS2WeaponFxKind::WaterJet: return TEXT("waterjet");
 		case EWS2WeaponFxKind::CrateBurst: return TEXT("crateburst");
+		case EWS2WeaponFxKind::LaserOrbit: return TEXT("laserorbit");
 		}
 		return TEXT("unknown");
 	}
@@ -302,6 +303,15 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 	if (Now - Stream->StartedAt >= Stream->WaterHoseSeconds)
 	{
 		Stream->StartedAt = Now;
+		Stream->PreviousHoseAt = Now;
+		Stream->HoseSampleAt = Now;
+	}
+	else if (Now > Stream->HoseSampleAt)
+	{
+		Stream->PreviousHoseStart = Stream->Start;
+		Stream->PreviousHoseEnd = Stream->End;
+		Stream->PreviousHoseAt = Stream->HoseSampleAt;
+		Stream->HoseSampleAt = Now;
 	}
 	Stream->Start = FVector2D(Nozzle);
 	Stream->StartHeight = Nozzle.Z;
@@ -489,7 +499,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			Mid->SetVectorParameterValue(TEXT("Tint"), Tint);
 			Mid->SetScalarParameterValue(TEXT("Row"), Row);
 			Mid->SetScalarParameterValue(TEXT("Frame"), Frame);
-			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bWaterJet ? 0.86f : bMuted ? 0.92f : 3.15f));
+			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bWaterJet ? 0.86f : bMuted ? 0.78f : 2.45f));
 		}
 		else
 		{
@@ -497,7 +507,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const float WhiteMix = bWaterJet ? 0.64f : bWaterLayer ? 0.34f : Kind == EWS2WeaponFxKind::CoverSpark ? 0.41f : 0.68f;
 			const FLinearColor Color = bCore ? FMath::Lerp(Tint, FLinearColor::White, WhiteMix) : Tint;
 			const float Intensity = bWaterJet ? (bCore ? 0.94f : 0.66f)
-				: bWaterLayer ? (bCore ? 1.20f : 0.82f) : (bCore ? 1.9f : 0.73f);
+				: bWaterLayer ? (bCore ? 1.20f : 0.82f) : (bCore ? 1.52f : 0.62f);
 			Mid->SetVectorParameterValue(TEXT("Color"), Color * Strength * Intensity);
 		}
 		Component->SetMaterial(0, Mid);
@@ -517,8 +527,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 
 	int32 AccentParticles = 0;
 	static const FString HoseId = TEXT("loeschwasser");
-	for (FWS2WeaponFx Fx : Effects)
+	for (const FWS2WeaponFx& ReplicatedFx : Effects)
 	{
+		FWS2WeaponFx Fx = ReplicatedFx;
 		if (Fx.Kind == EWS2WeaponFxKind::EnemyDefeat)
 		{
 			continue;
@@ -529,6 +540,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		{
 			continue;
 		}
+		const AWS2Arena* HoseArena = nullptr;
 		if (Fx.WaterHoseSeconds > 0.f)
 		{
 			if (!IsValid(Fx.WaterHoseOwner) || Fx.WaterHoseOwner->bDown)
@@ -545,12 +557,12 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			{
 				continue;
 			}
-			const AWS2Arena* RenderArena = GetLocalRenderArena();
+			HoseArena = GetLocalRenderArena();
 			WS2ProjectileCover::FHit Cut;
-			if (RenderArena && WS2ProjectileCover::FirstContact(RenderArena->WorldToArena(Fx.Start),
-				RenderArena->WorldToArena(Fx.End), 0.f, RenderArena->Blocks, Cut))
+			if (HoseArena && WS2ProjectileCover::FirstContact(HoseArena->WorldToArena(Fx.Start),
+				HoseArena->WorldToArena(Fx.End), 0.f, HoseArena->Blocks, Cut))
 			{
-				Fx.End = RenderArena->ArenaToWorld(Cut.Point);
+				Fx.End = HoseArena->ArenaToWorld(Cut.Point);
 			}
 		}
 		const float Motion = FMath::Clamp(Progress, 0.f, 1.f);
@@ -750,19 +762,19 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const int32 SpriteRow = MuzzleRow(Fx.Style);
 			const bool bPressure = SpriteRow == 3;
 			const bool bFluid = SpriteRow == 2;
-			const double Length = FMath::Lerp(bFluid ? 38.0 : bPressure ? 36.0 : 29.0, 23.0, Motion);
+			const double Length = FMath::Lerp(bFluid ? 27.0 : bPressure ? 29.0 : 23.0, 13.0, Motion);
 			Sprite(Fx.Start + Direction * (Length * 0.32 + Motion * 7.0),
-				SpriteRow, Heading, Length, Length * (bPressure ? 0.76 : 0.54), Fx.StartHeight);
+				SpriteRow, Heading, Length, Length * (bPressure ? 0.57 : 0.42), Fx.StartHeight);
 			FParticleFan Fan = ParticleFan(Fx.Style);
 			Fan.Count = FMath::Min(2, Fan.Count);
 			Fan.SpreadDegrees *= bPressure ? 0.78 : 0.44;
 			Fan.Width *= 0.68;
-			EmitFan(Fan, Fx.StartHeight, bFluid ? 0.64 : 0.57);
+			EmitFan(Fan, Fx.StartHeight, bFluid ? 0.56 : 0.49);
 			break;
 		}
 		case EWS2WeaponFxKind::Impact:
 		{
-			const double Size = Fx.Size * FMath::Lerp(1.0, 1.23, Motion);
+			const double Size = Fx.Size * FMath::Lerp(0.74, 0.91, Motion);
 			FParticleFan Fan = ParticleFan(Fx.Style);
 			if (bDartContact)
 			{
@@ -776,15 +788,14 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const int32 ContactRow = StyleRow == 0 ? 1 : StyleRow;
 			const bool bFluid = Fx.Style == EWS2WeaponStyle::Water;
 			const bool bPressure = ContactRow == 3;
-			Sprite(Fx.Start, ContactRow, Heading, Size * (bPressure ? 1.15 : 1.0), Size, Fx.StartHeight);
+			Sprite(Fx.Start, ContactRow, Heading, Size * (bPressure ? 1.08 : 1.0), Size * (bFluid ? 0.85 : 0.68), Fx.StartHeight);
 			const double Travel = 1.0 - FMath::Square(1.0 - Motion);
-			for (const double Sign : {-1.0, 1.0})
-			{
-				const FVector2D Drift = (Direction * (bFluid ? 0.52 : 0.8) + Side * Sign) * Travel * Size * 0.68;
-				Sprite(Fx.Start + Drift, ContactRow, Heading + Sign * (bFluid ? 53.0 : 34.0),
-					Size * 0.50, Size * (bFluid ? 0.42 : 0.27), Fx.StartHeight + Travel * (bFluid ? 14.0 : 4.0));
-			}
-			EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 48.0, 0.72, 1.35));
+			const double Sign = (GetTypeHash(Fx.StartedAt) & 1u) == 0 ? -1.0 : 1.0;
+			const FVector2D Drift = (Direction * (bFluid ? 0.52 : 0.8) + Side * Sign) * Travel * Size * 0.60;
+			Sprite(Fx.Start + Drift, ContactRow, Heading + Sign * (bFluid ? 53.0 : 34.0),
+				Size * 0.43, Size * (bFluid ? 0.34 : 0.22), Fx.StartHeight + Travel * (bFluid ? 14.0 : 4.0));
+			Fan.Count = FMath::Min(Fan.Count, 3);
+			EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 48.0, 0.60, 1.08));
 			break;
 		}
 		case EWS2WeaponFxKind::Deflect:
@@ -799,7 +810,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				const FVector2D End = Fx.Start + Ricochet * Travel;
 				const FVector2D Tail = End - Ricochet * FMath::Lerp(bDartContact ? 19.0 : 12.0, 2.5, Motion);
 				const double Height = Fx.StartHeight + 44.0 * Motion * (1.0 - Motion);
-				Segment(Tail, End, FMath::Lerp(bWater ? 6.0 : 4.0, 1.2, Motion), false, Height, Height);
+				Segment(Tail, End, FMath::Lerp(bWater ? 4.7 : 3.1, 0.9, Motion), false, Height, Height);
 				if (!bWater)
 				{
 					Segment(FMath::Lerp(Tail, End, 0.31), End, FMath::Lerp(2.15, 0.65, Motion), true, Height, Height, true);
@@ -816,12 +827,12 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Travel = 1.0 - FMath::Square(1.0 - Motion);
 			const double Spread = bSplash ? 76.0 : 57.0;
 			const double Length = bSplash ? FMath::Lerp(15.0, 5.0, Motion) : FMath::Lerp(11.0, 3.5, Motion);
-			const double Width = bSplash ? FMath::Lerp(7.5, 2.8, Motion) : FMath::Lerp(5.2, 1.9, Motion);
+			const double Width = bSplash ? FMath::Lerp(5.4, 1.8, Motion) : FMath::Lerp(3.9, 1.2, Motion);
 			const FVector2D Contact = Fx.Start + Direction * 1.2;
 			const double Height = Fx.StartHeight;
-			for (int32 Ray = -2; Ray <= 2; ++Ray)
+			for (int32 Ray = -1; Ray <= 1; ++Ray)
 			{
-				const double Angle = Ray * 0.5;
+				const double Angle = Ray * 0.85;
 				const FVector2D Out = Direction.GetRotated(Angle * Spread);
 				const double Distance = 8.0 + Reach * Travel * (1.0 - 0.30 * FMath::Abs(Angle));
 				const FVector2D End = Contact + Out * Distance;
@@ -831,15 +842,15 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 					Width * 0.43, true, Height, Height);
 			}
 			FParticleFan Fan = ParticleFan(bSplash ? EWS2WeaponStyle::Water : EWS2WeaponStyle::Brass);
-			Fan.Count = 3;
-			EmitFan(Fan, Height, Reach / 52.0);
+			Fan.Count = 2;
+			EmitFan(Fan, Height, Reach / 56.0);
 			break;
 		}
 		case EWS2WeaponFxKind::Beam:
 		{
 			if (Fx.Style == EWS2WeaponStyle::Toxin)
 			{
-				const double Width = FMath::Lerp(6.6, 1.4, Motion);
+				const double Width = FMath::Lerp(4.5, 0.95, Motion);
 				const double Length = Delta.Size();
 				const double BrightStart = FMath::Min(Length, 15.0);
 				for (const double EyeSide : {-1.0, 1.0})
@@ -853,11 +864,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				}
 				break;
 			}
-			const double Width = FMath::Lerp(8.0, 1.55, Motion);
+			const double Width = FMath::Lerp(5.4, 1.05, Motion);
 			const FVector2D Tip = FMath::Lerp(Fx.Start, Fx.End, 0.79);
 			const double TipHeight = FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.79);
 			Segment(Fx.Start, Tip, Width * 1.8, false, Fx.StartHeight, TipHeight);
-			Segment(Tip, Fx.End, Width * 0.94, false, TipHeight);
+			Segment(Tip, Fx.End, Width * 0.78, false, TipHeight);
 			Segment(Fx.Start, Tip, Width * 0.46, true, Fx.StartHeight, TipHeight);
 			Segment(Tip, Fx.End, Width * 0.24, true, TipHeight);
 			break;
@@ -866,7 +877,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		{
 			// The feed stays continuous while lighter streaks and drifting spray mark the flow.
 			const bool bHose = Fx.WaterHoseSeconds > 0.f;
-			const double Front = WS2WeaponVisual::WaterJetFront(Fx, Age);
+			double Front = WS2WeaponVisual::WaterJetFront(Fx, Age);
 			const double Span = Delta.Size();
 			if (Front <= 0.0 || Span < UE_SMALL_NUMBER)
 			{
@@ -877,7 +888,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				: 1.0 - 0.65 * FMath::SmoothStep(0.61, 1.0, static_cast<double>(Motion));
 			const double PhaseTime = bHose ? FMath::Fmod(static_cast<double>(Age) * 2.4, 12.0)
 				: static_cast<double>(Motion);
-			const double Width = FMath::Clamp(static_cast<double>(Fx.Size) * 0.77, 12.0, 32.0);
+			const double Width = FMath::Clamp(static_cast<double>(Fx.Size) * 0.67, 10.0, 28.0);
 			const double FlowAngle = PhaseTime * 2.0 * UE_PI;
 			const double Spread = FMath::DegreesToRadians(FMath::Clamp(static_cast<double>(Fx.Aperture), 6.0, 85.0));
 			const auto HeightAt = [&](double T)
@@ -887,14 +898,33 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const auto CenterAt = [&](double T)
 			{
 				const double Ripple = FMath::Sin(T * 15.0 - FlowAngle) * Width * 0.10 * T;
-				return Fx.Start + Direction * (T * Span) + Side * Ripple;
+				const FVector2D Center = bHose
+					? WS2WeaponVisual::WaterHoseCenter(ReplicatedFx, Fx.Start, Fx.End, Now, T)
+					: FMath::Lerp(Fx.Start, Fx.End, T);
+				return Center + Side * Ripple;
 			};
+			const int32 Sections = bHose ? 7 : 9;
+			if (HoseArena && ReplicatedFx.HoseSampleAt > ReplicatedFx.PreviousHoseAt)
+			{
+				FVector2D Previous = HoseArena->WorldToArena(CenterAt(0.0));
+				for (int32 Section = 1; Section <= Sections; ++Section)
+				{
+					const double EndT = Front * Section / Sections;
+					const FVector2D Next = HoseArena->WorldToArena(CenterAt(EndT));
+					WS2ProjectileCover::FHit Cover;
+					if (WS2ProjectileCover::FirstContact(Previous, Next, 0.f, HoseArena->Blocks, Cover))
+					{
+						Front *= (Section - 1 + Cover.Time) / Sections;
+						break;
+					}
+					Previous = Next;
+				}
+			}
 			const auto StrandAt = [&](double T, double Phase)
 			{
 				return CenterAt(T) + Side * (FMath::Sin(T * 24.0 - FlowAngle + Phase)
 					* Width * (0.035 + T * 0.105));
 			};
-			const int32 Sections = bHose ? 7 : 9;
 			for (int32 Section = 0; Section < Sections; ++Section)
 			{
 				// Layer sections slightly across their joins while keeping both ends on the simulated pulse.
@@ -917,7 +947,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 						HeightAt(A) + 1.3, HeightAt(B) + 1.3, true);
 				}
 			}
-			const int32 Drops = bHose ? 7 : 10;
+			const int32 Drops = bHose ? 5 : 8;
 			for (int32 Drop = 0; Drop < Drops; ++Drop)
 			{
 				const double Phase = FMath::Fmod(PhaseTime + Drop * 0.318, 1.0);
@@ -931,7 +961,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			}
 			if (bHose && Front * Span >= Width * 1.5)
 			{
-				for (int32 Puff = 0; Puff < 2 && AccentParticles < MaxAccentParticles; ++Puff)
+				for (int32 Puff = 0; Puff < 1 && AccentParticles < MaxAccentParticles; ++Puff)
 				{
 					const double Drift = FMath::Fmod(PhaseTime + 0.51 * Puff, 1.0);
 					const double T = Front * FMath::Lerp(0.48, 0.86, Drift);
@@ -955,7 +985,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		case EWS2WeaponFxKind::Link:
 		{
 			const double Span = FVector2D::Distance(Fx.Start, Fx.End);
-			const double Break = FMath::Min(25.0, Span * 0.12);
+			const double Break = FMath::Min(17.0, Span * 0.08);
 			const double Phase = FMath::Sin((Motion * 2.15 + 0.18) * UE_PI);
 			const FVector2D Joints[] = {Fx.Start, FMath::Lerp(Fx.Start, Fx.End, 0.27) + Side * Break * Phase,
 				FMath::Lerp(Fx.Start, Fx.End, 0.63) - Side * Break * Phase * 0.68, Fx.End};
@@ -963,8 +993,8 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.63), ReferenceHeight};
 			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Joints) - 1; ++Index)
 			{
-				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(8.5, 2.3, Motion), false, Heights[Index], Heights[Index + 1]);
-				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(2.6, 0.9, Motion), true, Heights[Index], Heights[Index + 1]);
+				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(5.4, 1.45, Motion), false, Heights[Index], Heights[Index + 1]);
+				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(1.9, 0.65, Motion), true, Heights[Index], Heights[Index + 1]);
 			}
 			break;
 		}
@@ -980,31 +1010,62 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				const double AlongArc = Index / double(Pieces);
 				const FVector2D B = Fx.Start + Direction.GetRotated(FMath::Lerp(Start, End, AlongArc)) * Fx.Size;
 				const double Taper = FMath::Lerp(0.42, 1.0, AlongArc);
-				Segment(A, B, FMath::Lerp(11.5, 2.4, Motion) * Taper, false);
-				Segment(A, B, FMath::Lerp(4.0, 0.9, Motion) * Taper, true);
+				Segment(A, B, FMath::Lerp(7.1, 1.55, Motion) * Taper, false);
+				Segment(A, B, FMath::Lerp(2.6, 0.72, Motion) * Taper, true);
 				A = B;
 			}
 			break;
 		}
 		case EWS2WeaponFxKind::Ring:
 		{
-			const double Diameter = Fx.Size * 2.0 * FMath::Lerp(0.67, 1.0, Motion);
-			Sprite(Fx.Start, 3, 0.0, Diameter, Diameter);
+			const double Radius = Fx.Size * FMath::Lerp(0.72, 1.0, Motion);
+			const double Width = FMath::Lerp(4.3, 1.5, Motion);
+			for (int32 Quadrant = 0; Quadrant < 4; ++Quadrant)
+			{
+				const double StartAngle = Quadrant * 90.0 + Motion * 12.0;
+				FVector2D Previous = Fx.Start + FVector2D(Radius, 0.0).GetRotated(StartAngle);
+				for (int32 Piece = 1; Piece <= 4; ++Piece)
+				{
+					const FVector2D Next = Fx.Start + FVector2D(Radius, 0.0).GetRotated(StartAngle + 16.0 * Piece);
+					Segment(Previous, Next, Width, Piece == 3, 14.0, 14.0);
+					Previous = Next;
+				}
+			}
+			break;
+		}
+		case EWS2WeaponFxKind::LaserOrbit:
+		{
+			// Two narrow cutting arcs at the actual aura radius.
+			const double Radius = Fx.Size;
+			const double Angle = FMath::Fmod(Now * 480.0, 360.0);
+			for (int32 Arm = 0; Arm < 2; ++Arm)
+			{
+				const double Head = Angle + Arm * 180.0;
+				FVector2D Previous = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 43.0);
+				for (int32 Piece = 1; Piece <= 5; ++Piece)
+				{
+					const double Along = Piece / 5.0;
+					const FVector2D Next = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 43.0 * (1.0 - Along));
+					const double Width = FMath::Lerp(1.0, 3.2, Along) * FMath::Lerp(1.0, 0.60, Motion);
+					Segment(Previous, Next, Width, Piece == 5, 23.0, 23.0);
+					Previous = Next;
+				}
+			}
 			break;
 		}
 		case EWS2WeaponFxKind::CrateBurst:
 		{
-			const double Diameter = Fx.Size * FMath::Lerp(0.82, 1.86, Motion);
+			const double Diameter = Fx.Size * FMath::Lerp(0.66, 1.28, Motion);
 			Sprite(Fx.Start, 3, 0.0, Diameter, Diameter, Fx.StartHeight);
-			for (int32 Index = 0; Index < 8; ++Index)
+			for (int32 Index = 0; Index < 6; ++Index)
 			{
-				const double FragmentHeading = Index * 45.0 + 13.0;
+				const double FragmentHeading = Index * 60.0 + 13.0;
 				const FVector2D Travel = FVector2D(1.0, 0.0).GetRotated(FragmentHeading);
 				const double Reach = Fx.Size * (0.50 + 0.06 * (Index % 4));
 				const FVector2D End = Fx.Start + Travel * (7.0 + Reach * Motion);
 				const double Height = Fx.StartHeight + FMath::Sin(UE_PI * Motion) * (12.0 + 5.0 * (Index % 3));
 				Segment(End - Travel * FMath::Lerp(16.0, 5.0, Motion), End,
-					FMath::Lerp(7.0, 2.0, Motion), Index % 3 == 0, Height - 3.0, Height);
+					FMath::Lerp(4.8, 1.35, Motion), Index % 3 == 0, Height - 3.0, Height);
 			}
 			break;
 		}

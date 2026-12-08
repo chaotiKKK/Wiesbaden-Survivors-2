@@ -26,6 +26,8 @@ namespace WS2TitleMenu
 		FSimpleDelegate OnVersionShortcut;
 		TAttribute<EVisibility> UpdateVisibility;
 		TAttribute<FText> UpdateLabel;
+		FSimpleDelegate OnCheckUpdate;
+		TAttribute<FText> UpdateCheckStatus;
 		FSimpleDelegate OnOpenUpdate;
 		FSimpleDelegate OnDismissUpdate;
 		bool bBeta2Unlocked = false;

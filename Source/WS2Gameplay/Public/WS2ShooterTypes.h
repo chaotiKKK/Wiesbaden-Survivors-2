@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "WS2ShooterTypes.generated.h"
 
-/** Fixed bolt lane in arena coordinates, timed on the server world clock. */
+/** Locked bolt lane or burst direction in arena coordinates, timed on the server world clock. */
 USTRUCT()
 struct FWS2ShooterCue
 {
@@ -15,6 +15,7 @@ struct FWS2ShooterCue
 	UPROPERTY() float StartedAt = 0.f;
 	UPROPERTY() float FireAt = 0.f;
 	UPROPERTY() bool bSpitter = false;
+	UPROPERTY() uint8 BurstCount = 0;
 };
 
 /** The locked ground target and timing also drive the shell's local flight animation. */

@@ -11,8 +11,9 @@
 
 namespace
 {
-	constexpr float Windup = 0.44f;
-	constexpr float SpitterWindup = 0.38f;
+	constexpr float Windup = 0.56f;
+	constexpr float SpitterWindup = 0.50f;
+	constexpr float BurstWindup = 0.62f;
 	constexpr float Cadence = 1.9f;
 	constexpr float ShooterStartGap = 0.16f;
 	constexpr float BoltSpeed = 300.f;
@@ -75,6 +76,13 @@ void AWS2Crowd::CancelEnemyShooter(FEnemy& Enemy, const TCHAR* Reason)
 
 bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float Now, bool bInterrupted)
 {
+	const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
+	const bool bBomber = Def.AI == TEXT("bomber");
+	const bool bSentinel = Def.AI == TEXT("sentinel");
+	const bool bSpiral = Def.AI == TEXT("spiral");
+	const bool bSiren = Def.AI == TEXT("siren");
+	const uint8 BurstCount = bSentinel ? 8 : bSiren ? 10 : bSpiral ? 5 : 0;
+	const float Speed = bBomber ? 260.f : BoltSpeed;
 	if (Enemy.ShooterSerial != 0)
 	{
 		const FWS2ShooterCue* Active = ShooterCues.FindByPredicate(
@@ -99,15 +107,33 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 
 		const FWS2ShooterCue Cue = *Active;
 		const FVector2D Travel = Cue.End - Cue.Start;
+		if (Cue.BurstCount > 0)
+		{
+			const FLinearColor Color(FColor::FromHex(Def.Color));
+			const FVector2D Direction = Travel.GetSafeNormal();
+			for (int32 Index = 0; Index < Cue.BurstCount; ++Index)
+			{
+				FireEnemyShot(Cue.Start, Direction.GetRotated(Index * 360.0 / Cue.BurstCount),
+					bSentinel ? 240.f : 220.f, FMath::Max(5.f, Def.Xp * 2.f), Color, 8.f, true);
+			}
+			Enemy.RangedRecoilUntil = Now + RangedRecoilDuration;
+			ClearShooterCue(Enemy);
+			if (TraceLane(false))
+			{
+				WS2PackageTrace::Write(FString::Printf(TEXT("SHOOTER BURST serial=%d shots=%d time=%.3f"),
+					Cue.Serial, Cue.BurstCount, Now));
+			}
+			return true;
+		}
 		FEnemyShot& Shot = EnemyProjectiles.AddDefaulted_GetRef();
 		Shot.Pos = Cue.Start;
-		Shot.Vel = Travel.GetSafeNormal() * BoltSpeed;
+		Shot.Vel = Travel.GetSafeNormal() * Speed;
 		Shot.Life = EnemyProjectileLifetime;
 		Shot.Radius = BoltRadius;
-		Shot.Damage = BoltDamage;
+		Shot.Damage = bBomber ? FMath::Max(6.f, Def.Xp * 2.f + Def.Dmg) : BoltDamage;
 		Shot.DistanceLeft = Travel.Size();
 		Shot.ShooterSerial = Cue.Serial;
-		Shot.bBlockedByCover = Cue.bSpitter;
+		Shot.bBlockedByCover = Cue.bSpitter || bBomber;
 		Shot.bSaucerLaser = Enemy.DefIndex == SaucerMeshDefIndex;
 		if (Cue.bSpitter || Shot.bSaucerLaser)
 		{
@@ -135,7 +161,7 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 		return false;
 	}
 	const FVector2D Offset = Target->GetArenaPos() - Enemy.Pos;
-	const double MaxDistance = BoltSpeed * EnemyProjectileLifetime;
+	const double MaxDistance = BurstCount > 0 ? (bSentinel ? 820.0 : 700.0) : Speed * EnemyProjectileLifetime;
 	const double Distance = Offset.Size();
 	if (Distance < BoltRadius || Distance > MaxDistance)
 	{
@@ -143,7 +169,11 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 	}
 	const FVector2D Aim = Offset / Distance;
 	double Clear = MaxDistance;
-	if (Enemy.bSpitter)
+	if (BurstCount > 0)
+	{
+		Clear = 142.0;
+	}
+	else if (Enemy.bSpitter || bBomber)
 	{
 		WS2ProjectileCover::FHit Cover;
 		if (WS2ProjectileCover::FirstContact(Enemy.Pos, Enemy.Pos + Aim * MaxDistance, BoltRadius, Arena->Blocks, Cover))
@@ -155,7 +185,7 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 	{
 		Clear = WS2EvadePath::ClearDistance(*Arena, Enemy.Pos, Aim, MaxDistance, BoltRadius);
 	}
-	if (Clear + 0.01 < Distance)
+	if (BurstCount == 0 && Clear + 0.01 < Distance)
 	{
 		return false;
 	}
@@ -165,11 +195,12 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 	Cue.Start = Enemy.Pos;
 	Cue.End = Cue.Start + Aim * Clear;
 	Cue.StartedAt = Now;
-	Cue.FireAt = Now + (Enemy.bSpitter ? SpitterWindup : Windup);
+	Cue.FireAt = Now + (BurstCount > 0 ? BurstWindup : Enemy.bSpitter ? SpitterWindup : Windup);
 	Cue.bSpitter = Enemy.bSpitter;
+	Cue.BurstCount = BurstCount;
 	Enemy.ShooterSerial = Cue.Serial;
 	Enemy.ShooterTarget = TargetKey;
-	Enemy.FireTimer = Cadence;
+	Enemy.FireTimer = bSentinel ? 3.0f : BurstCount > 0 ? 2.4f : Cadence;
 	Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Aim.Y, Aim.X));
 	FMeleeCadence& TargetCadence = ShooterCadences.FindOrAdd(TargetKey);
 	++TargetCadence.Pending;
@@ -178,10 +209,10 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 	if (TraceLane(Cue.bSpitter))
 	{
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("%s START serial=%d start=%.2f,%.2f end=%.2f,%.2f begun=%.3f fire=%.3f active=%d targetActive=%d alive=%d"),
+			TEXT("%s START serial=%d start=%.2f,%.2f end=%.2f,%.2f begun=%.3f fire=%.3f active=%d targetActive=%d alive=%d burst=%d"),
 			Cue.bSpitter ? TEXT("SPITTER") : TEXT("SHOOTER"), Cue.Serial,
 			Cue.Start.X, Cue.Start.Y, Cue.End.X, Cue.End.Y, Cue.StartedAt, Cue.FireAt,
-			ShooterCues.Num(), TargetCadence.Pending, AliveCount));
+			ShooterCues.Num(), TargetCadence.Pending, AliveCount, Cue.BurstCount));
 	}
 	return true;
 }
@@ -189,7 +220,7 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 bool AWS2Crowd::AdvanceShooterBolt(FEnemyShot& Shot, float DeltaSeconds)
 {
 	const FVector2D Aim = Shot.Vel.GetSafeNormal();
-	const double Requested = FMath::Min(Shot.DistanceLeft, BoltSpeed * static_cast<double>(FMath::Min(Shot.Life, DeltaSeconds)));
+	const double Requested = FMath::Min(Shot.DistanceLeft, Shot.Vel.Size() * static_cast<double>(FMath::Min(Shot.Life, DeltaSeconds)));
 	const double Clear = WS2EvadePath::ClearDistance(*Arena, Shot.Pos, Aim, Requested, Shot.Radius);
 	double ImpactAt = Clear;
 	AWS2PlayerPawn* Victim = nullptr;

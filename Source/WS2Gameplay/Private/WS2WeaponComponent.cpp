@@ -462,7 +462,9 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	{
 		const float Radius = AuraRadius(GetRange());
 		Crowd->RegisterShot();
-		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Ring, Style, From, From, Radius);
+		const bool bLaserOrbit = Def->Id == TEXT("laserzirkel");
+		Crowd->EmitWeaponFx(bLaserOrbit ? EWS2WeaponFxKind::LaserOrbit : EWS2WeaponFxKind::Ring,
+			bLaserOrbit ? EWS2WeaponStyle::Rail : Style, From, From, Radius);
 		Hits = Crowd->DamageArea(From, Radius, Damage, bCrit, TierData.Element, TierData.SlowTime,
 			TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style);
 		LastBehavior = FString::Printf(TEXT("aura radius=%.0f hits=%d"), Radius, Hits);

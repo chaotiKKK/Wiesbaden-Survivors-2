@@ -21,7 +21,7 @@ enum class EWS2ProjectileSilhouette : uint8
 UENUM()
 enum class EWS2WeaponFxKind : uint8
 {
-	Muzzle, Impact, Sweep, Beam, Link, Ring, Deflect, CoverSpark, CoverSplash, EnemyDefeat, WaterJet, CrateBurst
+	Muzzle, Impact, Sweep, Beam, Link, Ring, Deflect, CoverSpark, CoverSplash, EnemyDefeat, WaterJet, CrateBurst, LaserOrbit
 };
 
 USTRUCT()
@@ -44,6 +44,10 @@ struct FWS2WeaponFx
 	// A maintained stream uses its owner's rendered nozzle and one shared lifetime.
 	UPROPERTY() TObjectPtr<AWS2PlayerPawn> WaterHoseOwner = nullptr;
 	UPROPERTY() float WaterHoseSeconds = 0.f;
+	UPROPERTY() FVector2D PreviousHoseStart = FVector2D::ZeroVector;
+	UPROPERTY() FVector2D PreviousHoseEnd = FVector2D::ZeroVector;
+	UPROPERTY() float PreviousHoseAt = 0.f;
+	UPROPERTY() float HoseSampleAt = 0.f;
 };
 
 USTRUCT()

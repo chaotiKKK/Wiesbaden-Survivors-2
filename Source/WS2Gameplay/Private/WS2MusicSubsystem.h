@@ -31,7 +31,8 @@ protected:
 private:
 	bool PrepareWave();
 	void StopPlayback(bool bFade);
-	bool TickRecordedMusic(const AWS2GameState* State, double Now);
+	bool TickRecordedMusic(const AWS2GameState* State, double Now, bool bSawFocus);
+	void RecordSawFocus(bool bSawFocus, float GainDb, double Now);
 	bool StartPlayback(const AWS2GameState& State, EWS2ScoreMode Mode, double Now, bool bFixture);
 	EWS2ScoreMode GetGameModeForScore(const AWS2GameState& State) const;
 	void TraceMode(const AWS2GameState& State, double Now, bool bFixture) const;
@@ -48,6 +49,7 @@ private:
 	bool bLoadFailed = false;
 	bool bEndingWorld = false;
 	bool bWarningDucked = false;
+	bool bSawDucked = false;
 	int32 CurrentRunSerial = INDEX_NONE;
 	int32 RecordedTrackIndex = INDEX_NONE;
 	float RecordedGainDb = 0.f;

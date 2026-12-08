@@ -531,7 +531,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			{
 				const double Yaw = Heading + (Index + Random.FRandRange(-0.2f, 0.2f)) * (360.0 / Plumes);
 				const FVector Air = FRotator(0.0, Yaw, 0.0).Vector();
-				const double Puff = Radius * Random.FRandRange(2.2f, 3.3f) * (0.50 + Push);
+				const double Puff = Radius * Random.FRandRange(1.65f, 2.55f) * (0.50 + Push);
 				const FVector Position = Origin + (Air * (0.37 + Push * Look.Reach * 0.53) + Blow * (Push * Carry)) * Radius
 					+ FVector(0.0, 0.0, 6.0 + Radius * (bWet ? 0.18 : 0.38) * Push);
 				const float DustOpacity = (Look.bPressure ? 0.69f : 0.57f)
@@ -551,7 +551,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 				const double Bounce = FMath::Clamp((T - LandAt) / 0.19, 0.0, 1.0);
 				const double Length = FMath::Max(12.0, Radius * Random.FRandRange(0.70f, Look.bPlated ? 1.34f : 1.19f))
 					* FragmentFade * (bCorroded ? 0.45 : 1.0);
-				const double Width = Random.FRandRange(0.62f, 0.89f);
+				const double Width = Random.FRandRange(0.47f, 0.73f);
 				const double Settled = FMath::SmoothStep(0.45, 1.0, Bounce);
 				const double Tumble = LandAt * Flight + Bounce * 0.13;
 				const FRotator Spin(FMath::Lerp(21.0 + Tumble * 208.0, Look.bPlated ? 6.0 : 79.0, Settled),

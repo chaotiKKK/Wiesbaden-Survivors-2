@@ -334,7 +334,8 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 	{
 		const FProjectilePart& Part = Look.Parts[Index];
 		// Head parts stay legible while the low-intensity wake takes less screen space.
-		const double ReadabilityScale = Look.AuthoredMesh ? 1.0 : Part.Brightness < 0.80f ? 0.61 : 0.78;
+		const bool bWake = !Look.AuthoredMesh && Part.Brightness < 0.80f;
+		const double ReadabilityScale = Look.AuthoredMesh ? 1.0 : bWake ? 0.48 : 0.76;
 		const int32 Key = LookIndex * MaxParts + Index;
 		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindRef(Key).Get();
 		if (!Layer)
@@ -361,7 +362,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 				{
 					const float Heat = FMath::Clamp((Part.Brightness - 1.13f) * 1.15f, 0.f, 0.67f);
 					FLinearColor Tint = FMath::Lerp(Look.Tint.Get(Profile.Tint), FLinearColor::White, Heat)
-						* Part.Brightness;
+						* (Part.Brightness * (bWake ? 0.82f : 1.0f));
 					Tint.A = 1.f;
 					Mid->SetVectorParameterValue(TEXT("Color"), Tint);
 					Layer->SetMaterial(0, Mid);
@@ -377,7 +378,9 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		const double Depth = Look.AuthoredMesh ? 0.0 : Part.bRounded ? 4.0 : 2.5;
 		const WS2HitMarkerPlacement::FBarPlacement Placement =
 			WS2HitMarkerPlacement::Place(Reference, Camera, ProjectileFaceZ + 3.0 * Index, Depth);
-		const FVector2D PlanarSize = Part.Size * ((Look.AuthoredMesh ? 1.0 : SizeScale * ReadabilityScale) * Placement.Scale);
+		const FVector2D WidthTaper(1.0, bWake ? 0.68 : 0.85);
+		const FVector2D PlanarSize = (Part.Size * WidthTaper) *
+			((Look.AuthoredMesh ? 1.0 : SizeScale * ReadabilityScale) * Placement.Scale);
 		const double PartHeading = WrappedHeading + Part.YawOffset;
 		const FVector Scale = Look.AuthoredMesh ? FVector(Placement.Scale) : FVector(PlanarSize, Depth) * 0.01;
 		const double Pitch = Look.AuthoredMesh ? FMath::Clamp(FlightPitch, -35.f, 35.f) : 0.0;

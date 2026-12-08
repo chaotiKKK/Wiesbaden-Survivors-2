@@ -1095,9 +1095,9 @@ void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVec
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(LaserDirection.Y, LaserDirection.X));
 		const FVector2D Center = World - 12.0 * LaserDirection;
 		const FRotator Rotation(0.0, Yaw, 0.0);
-		SaucerLaserShell->AddInstance(FTransform(Rotation, FVector(Center, 48.0), FVector(0.48, 0.132, 0.04)), false);
+		SaucerLaserShell->AddInstance(FTransform(Rotation, FVector(Center, 48.0), FVector(0.34, 0.096, 0.03)), false);
 		SaucerLaserCore->AddInstance(FTransform(Rotation, FVector(Center + 4.0 * LaserDirection, 51.0),
-			FVector(0.38, 0.045, 0.025)), false);
+			FVector(0.28, 0.033, 0.02)), false);
 		return;
 	}
 	if (!EnemyShotMesh)
@@ -1308,7 +1308,8 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	static const bool bLegacyShooter = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyshooter"));
 	Enemy.bSpitter = Def.Id == TEXT("spitter");
 	Enemy.bMortar = Def.Id == TEXT("mortar");
-	Enemy.bTelegraphedShooter = (Def.Id == TEXT("shooter") && !bLegacyShooter) || Enemy.bSpitter;
+	Enemy.bTelegraphedShooter = (Def.AI == TEXT("ranged") && (Def.Id != TEXT("shooter") || !bLegacyShooter))
+			|| Def.AI == TEXT("bomber") || Def.AI == TEXT("sentinel") || Def.AI == TEXT("siren") || Def.AI == TEXT("spiral");
 	Enemy.bTrackVisualFacing = Enemy.bTrackVisualFacing || Enemy.bSpitter || Enemy.bMortar;
 	static const bool bLegacyMelee = FParse::Param(FCommandLine::Get(), TEXT("ws2legacymelee"));
 	if (!bLegacyMelee)
@@ -2343,7 +2344,7 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		}
 		const bool bMeleeWindup = Enemy.MeleeKind != EWS2MeleeKind::None
 			&& UpdateEnemyMelee(Enemy, TargetPlayer, Now, bWeaponShocked || bAbilityStunned);
-		const bool bShooterWindup = Enemy.bTelegraphedShooter
+		const bool bShooterWindup = !Enemy.bBoss && Enemy.bTelegraphedShooter
 			&& UpdateEnemyShooter(Enemy, TargetPlayer, Now, bWeaponShocked || bAbilityStunned);
 		const bool bMortarWindup = Enemy.bMortar
 			&& UpdateEnemyMortar(Enemy, TargetPlayer, Now, bWeaponShocked || bAbilityStunned);
@@ -2538,34 +2539,12 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	const FVector2D Dir = (PlayerPos - Enemy.Pos).GetSafeNormal();
 	const FLinearColor Color = CrowdHex(Def.Color, FLinearColor(1.f, 0.3f, 0.3f));
 
-	if (!Enemy.bTelegraphedShooter && (Def.AI == TEXT("ranged") || Def.AI == TEXT("bomber")) &&
+	if (!Enemy.bTelegraphedShooter && Def.AI == TEXT("ranged") &&
 		Enemy.FireTimer <= 0.f && Dist < 760.f)
 	{
 		const float Damage = FMath::Max(6.f, Def.Xp * 2.f + Def.Dmg);
-		const float Speed = Def.AI == TEXT("bomber") ? 260.f : 300.f;
-		FireEnemyShot(Enemy.Pos, Dir, Speed, Damage, Color, 9.f, Def.AI == TEXT("ranged"));
+		FireEnemyShot(Enemy.Pos, Dir, 300.f, Damage, Color, 9.f, true);
 		Enemy.FireTimer = 1.9f;
-	}
-	else if (Def.AI == TEXT("sentinel") && Enemy.FireTimer <= 0.f && Dist < 820.f)
-	{
-		for (int32 i = 0; i < 8; ++i)
-		{
-			const float Angle = i / 8.f * 2.f * PI + ElapsedTime;
-			FireEnemyShot(Enemy.Pos, FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)), 240.f,
-				FMath::Max(5.f, Def.Xp * 2.f), Color, 8.f);
-		}
-		Enemy.FireTimer = 3.0f;
-	}
-	else if ((Def.AI == TEXT("siren") || Def.AI == TEXT("spiral")) && Enemy.FireTimer <= 0.f && Dist < 700.f)
-	{
-		const int32 Shots = Def.AI == TEXT("siren") ? 10 : 5;
-		for (int32 i = 0; i < Shots; ++i)
-		{
-			const float Angle = i / static_cast<float>(Shots) * 2.f * PI + ElapsedTime * 1.5f;
-			FireEnemyShot(Enemy.Pos, FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)), 220.f,
-				FMath::Max(5.f, Def.Xp * 2.f), Color, 8.f, Def.AI == TEXT("spiral"));
-		}
-		Enemy.FireTimer = 2.4f;
 	}
 	else if (Def.AI == TEXT("summoner") && Enemy.AbilityTimer <= 0.f)
 	{

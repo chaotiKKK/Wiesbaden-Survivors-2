@@ -4038,6 +4038,15 @@ void AWS2PlayerController::ShowTitleMenu()
 	{
 		Actions.UpdateVisibility = TAttribute<EVisibility>::CreateLambda([this] { return UpdateBannerVisibility(); });
 		Actions.UpdateLabel = TAttribute<FText>::CreateLambda([this] { return UpdateBannerLabel(); });
+		Actions.OnCheckUpdate = FSimpleDelegate::CreateWeakLambda(this, [this]
+		{
+			DismissedUpdateTag.Reset();
+			WS2CheckForUpdates();
+		});
+		Actions.UpdateCheckStatus = TAttribute<FText>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{
+			return Service.IsValid() ? Service->GetCheckStatusText() : FText::GetEmpty();
+		});
 		Actions.OnOpenUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::OpenUpdateRelease);
 		Actions.OnDismissUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::DismissUpdate);
 	}
@@ -4194,7 +4203,7 @@ void AWS2PlayerController::WS2CheckForUpdates()
 	{
 		TraceNet(TEXT("UPDATE manual check"));
 		Updates->EnsureStarted(RunningVersion());
-		Updates->CheckNow();
+		Updates->CheckNow(true);
 	}
 }
 

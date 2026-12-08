@@ -1,12 +1,10 @@
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**1.1.1 ist als lokale Windows- und Android-Testversion gebaut.** Leonidas' Wasserstrahl hat abgestuften Druck, und die ersten Koop-Wellen bringen mehr Gegner. Brandmauer ist im Hauptmenü verfügbar. Die Übergabe enthält die Paketlinks und Testnachweise. [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
+**[Windows x64 1.1.5 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.5/WiesbadenSurvivors2-1.1.5-Windows-x64.zip)** · **[Android ARM64 1.1.5 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.5/WiesbadenSurvivors2-1.1.5-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.5/NOTIZEN.md)
 
-**Vorherige Testversion: [0.6.0-Beta1 für Windows x64 und Android ARM64](Docs/Release-0.6.0-Beta1.md)** — Windows-Datei `Dist/WiesbadenSurvivors2-0.6.0-Beta1.zip`, Android-APK `Dist/WiesbadenSurvivors2-0.6.0-Beta1-Android-arm64.apk`; Anleitung, Prüfsummen und bekannte Einschränkungen stehen in den Release-Notizen.
-
-**Eigenständige Mod-Ausgabe [1.0.0-Brandmauer](Docs/Release-1.0.0-Brandmauer.md):** Windows `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028 Bytes, SHA-256 `60f43d00…022d`) · Android-APK 260.810.348 Bytes, SHA-256 `e738700d…7694` · Titelscreen-Vorschau `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080). Die frühere Windows-Zwischenfassung `-r3` ist überholt. Nicht in den veröffentlichten Paketen `-r2`/`-r4` enthalten sind spielbare Mod-Figuren (AfD-Guy, CDU-Mann, BSW), ein eigener Brandmauer-Eintrag im Hauptmenü und ein LAN-/Koop-Einstieg im Mod-Titel. Die Release-Notizen beschreiben die Eigenschaften dieser veröffentlichten Pakete.
-
-Letzte öffentliche Family-&-Friends-Beta: **[Windows 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Windows-x64.zip)** · **[Android 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Android-arm64.apk)** · [Release-Seite](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.5)
+Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
+schlankere Waffeneffekte und eine manuelle Updatesuche im Hauptmenü.
+[Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein oder im LAN-Koop, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
 
@@ -18,7 +16,7 @@ Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.ex
 
 Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **LAN eröffnen** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
 
-Im Entwicklungsstand 1.1.0 öffnen Spieler über **Brandmauer** die Wahlchronik und den Einsatz mit Solo- und LAN-Auswahl. Die Einzelspielstände des Modus liegen in eigenen Slots. Beide Titel nutzen denselben Update-Download für das jeweilige Plattformpaket.
+Über **Brandmauer** öffnen Spieler die Wahlchronik und den Einsatz mit Solo- und LAN-Auswahl. Die Einzelspielstände des Modus liegen in eigenen Slots. **Nach Updates suchen** prüft im Hauptmenü die verfügbaren Windows- und Android-Pakete.
 
 ## Entwicklung und Tests
 

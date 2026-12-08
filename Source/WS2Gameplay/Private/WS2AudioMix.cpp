@@ -223,7 +223,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 		}
 	}
 
-	if (bOwnSaw && bCanPlay)
+	if (bOwnSaw && bCanPlay && WS2Settings::EffectsGain() > 0.f)
 	{
 		SawFocusUntil = Now + SawFocusSeconds;
 		ApplyVoiceGains(CombatGainDb, SawMaskDb);

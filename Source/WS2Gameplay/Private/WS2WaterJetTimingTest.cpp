@@ -47,6 +47,21 @@ bool FWS2WaterJetTimingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a pressure tick refreshes the same stream"), Crowd->ActiveWeaponFx.Num(), 1);
 	TestEqual(TEXT("flow animation is not restarted by a pressure tick"), Crowd->ActiveWeaponFx.Last().StartedAt, StartedAt);
 
+	FWS2WeaponFx MotionSample;
+	MotionSample.Start = FVector2D(0.0, 80.0);
+	MotionSample.End = FVector2D(420.0, 80.0);
+	MotionSample.PreviousHoseStart = FVector2D::ZeroVector;
+	MotionSample.PreviousHoseEnd = FVector2D(420.0, 0.0);
+	MotionSample.HoseSampleAt = 3.f;
+	MotionSample.PreviousHoseAt = 2.85f;
+	const FVector2D LiveNozzle(0.0, 98.0);
+	TestEqual(TEXT("moving spray is pinned to the live nozzle"),
+		WaterHoseCenter(MotionSample, LiveNozzle, MotionSample.End, 3.0, 0.0), LiveNozzle);
+	TestTrue(TEXT("water already in flight retains its previous path when the nozzle moves"),
+		WaterHoseCenter(MotionSample, LiveNozzle, MotionSample.End, 3.0, 0.85).Y < 48.0);
+	TestEqual(TEXT("the head catches up after the travel time"),
+		WaterHoseCenter(MotionSample, LiveNozzle, MotionSample.End, 3.20, 1.0), MotionSample.End);
+
 	AWS2Arena::FBlock Wall;
 	Wall.Min = FVector2D(210.0, -30.0);
 	Wall.Max = FVector2D(220.0, 30.0);

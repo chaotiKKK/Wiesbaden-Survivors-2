@@ -24,7 +24,8 @@ class UWS2UpdateService final : public UGameInstanceSubsystem
 
 public:
 	void EnsureStarted(const FString& InLocalVersion);
-	void CheckNow();
+	void CheckNow(bool bManual = false);
+	FText GetCheckStatusText() const;
 	FText GetDownloadLabel() const;
 	bool HandleDownloadAction();
 
@@ -53,5 +54,7 @@ private:
 	bool bVerifyingSavedPackage = false;
 	bool bStarted = false;
 	bool bInFlight = false;
+	bool bShowCheckStatus = false;
+	bool bCheckSucceeded = false;
 	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> HttpRequest;
 };

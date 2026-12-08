@@ -21,13 +21,13 @@
 #include "Misc/Parse.h"
 #include "WS2GameState.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogWS2Arena, Log, All);
+DEFINE_LOG_CATEGORY_STATIC(LogWS2BrandmauerArena, Log, All);
 
 namespace
 {
 	const FLinearColor Gold(1.0f, 0.74f, 0.34f);
 	const FLinearColor DeepTeal(0.055f, 0.20f, 0.21f);
-	const FLinearColor Cloth(0.30f, 0.10f, 0.11f);
+	const FLinearColor BannerFabric(0.30f, 0.10f, 0.11f);
 	const FLinearColor Parchment(0.93f, 0.87f, 0.70f);
 	const FLinearColor Walnut(0.115f, 0.072f, 0.046f);
 	const FLinearColor Brass(0.62f, 0.44f, 0.18f);
@@ -202,7 +202,7 @@ void AWS2Arena::BuildBrandmauerDressing()
 		const double X = Inset + Span * (Index + 0.5) / 6.0;
 		UStaticMeshComponent* Banner = AddBrandmauerProp(TEXT("cloth_banner"),
 			TEXT("/Engine/BasicShapes/Plane.Plane"), FVector2D(X, 96.0), 0.45f, 0.f, 210.f,
-			Index % 2 == 0 ? DeepTeal : Cloth);
+			Index % 2 == 0 ? DeepTeal : BannerFabric);
 		if (Banner)
 		{
 			Banner->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
@@ -239,11 +239,11 @@ void AWS2Arena::BuildBrandmauerDressing()
 		++BrandmauerEnemySkins;
 	}
 
-	UE_LOG(LogWS2Arena, Display,
+	UE_LOG(LogWS2BrandmauerArena, Display,
 		TEXT("BRANDMAUER DRESSING arena=%s props=%d panels=%d banners=%d urns=%d skins=%d"),
 		*Def.Id, BrandmauerProps.Num(), LightWallPanels.Num(), Banners.Num(),
 		static_cast<int32>(UE_ARRAY_COUNT(Urns)), BrandmauerEnemySkins);
-	UE_LOG(LogWS2Arena, Display, TEXT("BRANDMAUER MESHES loaded=[%s] fallback=[%s]"),
+	UE_LOG(LogWS2BrandmauerArena, Display, TEXT("BRANDMAUER MESHES loaded=[%s] fallback=[%s]"),
 		*FString::Join(BrandmauerLoadedMeshes, TEXT(",")), *FString::Join(BrandmauerFallbackProps, TEXT(",")));
 }
 

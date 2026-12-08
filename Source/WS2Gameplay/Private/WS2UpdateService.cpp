@@ -184,16 +184,18 @@ void UWS2UpdateService::EnsureStarted(const FString& InLocalVersion)
 	CheckNow();
 }
 
-void UWS2UpdateService::CheckNow()
+void UWS2UpdateService::CheckNow(bool bManual)
 {
+	bShowCheckStatus |= bManual;
 	if (bInFlight)
 	{
 		return;
 	}
-	if (DisabledByCommandLine())
+	bCheckSucceeded = false;
+	if (DisabledByCommandLine() || !WS2Update::ParseVersion(LocalVersion).bValid)
 	{
 		// The exec handler must not bypass the documented opt-out.
-		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE check skipped reason=ws2noupdate"));
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE check skipped reason=disabled-or-no-version"));
 		return;
 	}
 	if (!FHttpModule::Get().IsHttpEnabled())
@@ -252,6 +254,7 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 	// A valid answer is authoritative: a feed that is empty or no longer newer
 	// must not keep the banner alive after a manual re-check.
 	WS2Update::ApplyCheckResult(Releases, LocalVersion, Notice, bDownloadPairedUpdates);
+	bCheckSucceeded = true;
 	if (bDownloadPairedUpdates && Notice.bUpdateAvailable)
 	{
 		StartDownload();
@@ -369,6 +372,25 @@ void UWS2UpdateService::FinishDownload(FHttpRequestPtr Request, FHttpResponsePtr
 	{
 		StartDownload();
 	}
+}
+
+FText UWS2UpdateService::GetCheckStatusText() const
+{
+	if (!bShowCheckStatus)
+	{
+		return FText::GetEmpty();
+	}
+	if (bInFlight)
+	{
+		return NSLOCTEXT("WS2.Update", "Checking", "Suche nach Updates …");
+	}
+	if (!bCheckSucceeded)
+	{
+		return NSLOCTEXT("WS2.Update", "Unavailable", "Updatesuche fehlgeschlagen. Erneut versuchen.");
+	}
+	return Notice.bUpdateAvailable
+		? NSLOCTEXT("WS2.Update", "Found", "Neue Version gefunden.")
+		: NSLOCTEXT("WS2.Update", "Current", "Deine Version ist aktuell.");
 }
 
 FText UWS2UpdateService::GetDownloadLabel() const

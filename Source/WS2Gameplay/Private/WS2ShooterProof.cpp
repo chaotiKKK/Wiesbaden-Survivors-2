@@ -18,8 +18,8 @@ namespace
 	enum class EProofCase : uint8 { Hold, Sidestep, Intercept, Stun, Covered };
 	constexpr const TCHAR* CaseNames[] = {TEXT("hold"), TEXT("sidestep"), TEXT("intercept"), TEXT("stun"), TEXT("covered")};
 	constexpr float StartingHealth = 80.f;
-	constexpr float ExpectedDamage = 6.f;
-	constexpr float ExpectedWindup = 0.44f;
+	constexpr float ExpectedDamage = 9.f;
+	constexpr float ExpectedWindup = 0.56f;
 	constexpr double Gap = 210.0;
 	constexpr double ShooterProofShotRadius = 9.0;
 	constexpr double ShotSpeed = 300.0;

@@ -430,7 +430,7 @@ bool AWS2Crowd::StepEnemyProjectileCoverProof()
 		const bool bPlacedAtCover = ActiveWeaponFx.IsValidIndex(SparkIndex)
 			&& ActiveWeaponFx[SparkIndex].Start.Equals(Arena->ArenaToWorld(Site.Face), 0.1);
 		const bool bPassed = EnemyProjectiles.IsEmpty()
-			&& FMath::IsNearlyEqual(HpLost, bShouldStop ? 0.f : Damage)
+			&& FMath::IsNearlyEqual(HpLost, bShouldStop ? 0.f : Damage * 1.5f)
 			&& Sparks == (bShouldStop ? 1 : 0) && (!bShouldStop || bPlacedAtCover);
 		WS2PackageTrace::Write(FString::Printf(TEXT("ENEMY COVER PROOF CASE name=%s result=%s id=%s hpLost=%.3f damage=%.3f sparks=%d remaining=%d flight=%.3f"),
 			Name, bPassed ? TEXT("PASS") : TEXT("FAIL"), *Spitter->Id, HpLost, Damage, Sparks, EnemyProjectiles.Num(), Flight));
@@ -554,7 +554,7 @@ bool AWS2Crowd::StepEnemyProjectileCoverProof()
 		}
 		const FWS2ShooterCue Cue = ShooterCues[0];
 		if (Cue.Serial <= 0 || !Cue.bSpitter || Enemy.ShooterSerial != Cue.Serial ||
-			!FMath::IsNearlyEqual(Cue.StartedAt, Now, 0.001f) || !FMath::IsNearlyEqual(Cue.FireAt - Cue.StartedAt, 0.38f, 0.001f) ||
+			!FMath::IsNearlyEqual(Cue.StartedAt, Now, 0.001f) || !FMath::IsNearlyEqual(Cue.FireAt - Cue.StartedAt, 0.50f, 0.001f) ||
 			!Cue.Start.Equals(From, 0.01) || !(Cue.End - Cue.Start).GetSafeNormal().Equals(Aim, 0.001))
 		{
 			return Fail(TEXT("lane_geometry_or_windup_wrong"));
@@ -621,7 +621,7 @@ bool AWS2Crowd::StepEnemyProjectileCoverProof()
 		const bool bSparkAtFace = ActiveWeaponFx.IsValidIndex(SparkIndex)
 			&& ActiveWeaponFx[SparkIndex].Start.Equals(Arena->ArenaToWorld(ExpectedCoverFace), 0.1);
 		const float HpLost = Pawn.MaxHp - Pawn.Hp;
-		const bool bPassed = EnemyProjectiles.IsEmpty() && FMath::IsNearlyEqual(HpLost, Case == ESpitterProofCase::Hold ? 6.f : 0.f)
+		const bool bPassed = EnemyProjectiles.IsEmpty() && FMath::IsNearlyEqual(HpLost, Case == ESpitterProofCase::Hold ? 9.f : 0.f)
 			&& Sparks == (bExpectSpark ? 1 : 0) && (!bExpectSpark || bSparkAtFace);
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("ENEMY AIM PROOF CASE name=%s result=%s serial=%d hpLost=%.3f warning=%.3f remaining=%d sparks=%d"),
@@ -702,7 +702,7 @@ bool AWS2Crowd::StepEnemyProjectileCoverProof()
 		AdvanceMortarCues(Cue.ImpactAt + 1.0);
 		const int32 Sparks = Algo::CountIf(ActiveWeaponFx, IsCoverSpark) - SparksBefore;
 		const bool bPassed = MortarCues.IsEmpty() && EnemyProjectiles.IsEmpty() && Sparks == 0 && bNoRepeat &&
-			FMath::IsNearlyEqual(HpLost, bExit ? 0.f : 10.f) && FMath::IsNearlyEqual(Pawn.MaxHp - Pawn.Hp, HpLost);
+			FMath::IsNearlyEqual(HpLost, bExit ? 0.f : 15.f) && FMath::IsNearlyEqual(Pawn.MaxHp - Pawn.Hp, HpLost);
 		if (bExit)
 		{
 			WS2PackageTrace::Write(FString::Printf(

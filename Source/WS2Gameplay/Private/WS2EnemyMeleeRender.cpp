@@ -78,7 +78,7 @@ namespace
 	};
 
 	bool BuildShooterLane(const FMeleeCueProjection& Projection, const FVector2D& Start, const FVector2D& End,
-		double Progress, TArray<FTransform>& Outline, TArray<FTransform>& Tint)
+		double Progress, uint8 BurstCount, TArray<FTransform>& Outline, TArray<FTransform>& Tint)
 	{
 		const FVector2D Path = End - Start;
 		const double Length = Path.Size();
@@ -88,38 +88,32 @@ namespace
 		}
 
 		const FVector2D Forward = Path / Length;
-		const FVector2D Across(-Forward.Y, Forward.X);
-		const double Stroke = FMath::Min(FMath::Lerp(4.4, 5.4, Progress * Progress), Length * 0.20);
-		const double BorderWidth = FMath::Min(Stroke + 2.4, Length * 0.38);
-		const auto AddStroke = [&](const FVector2D& From, const FVector2D& To)
+		const double Width = FMath::Min(FMath::Lerp(6.6, 9.0, Progress * Progress), Length * 0.24);
+		const auto Stroke = [&](const FVector2D& From, const FVector2D& To, double Scale)
 		{
-			Projection.AddBar(Outline, From, To, BorderWidth, ShooterAlertFaceZ - 2.0, false);
-			Projection.AddBar(Tint, From, To, Stroke, ShooterAlertFaceZ, false);
+			Projection.AddBar(Outline, From, To, Width * Scale + 4.0, ShooterAlertFaceZ - 2.0, false);
+			Projection.AddBar(Tint, From, To, Width * Scale, ShooterAlertFaceZ, false);
 		};
 
-		// The two rails and their dark edges fit within the 9 cm bolt radius.
-		const FVector2D RailOffset = Across * 4.8;
-		const int32 DashCount = FMath::Clamp(FMath::CeilToInt32(Length / 56.0), 1, 16);
-		const double DashCell = Length / DashCount;
-		for (int32 Dash = 0; Dash < DashCount; ++Dash)
+		if (BurstCount > 0)
 		{
-			const FVector2D From = Start + Forward * (DashCell * (Dash + 0.12));
-			const FVector2D To = Start + Forward * (DashCell * (Dash + 0.88));
-			AddStroke(From + RailOffset, To + RailOffset);
-			AddStroke(From - RailOffset, To - RailOffset);
+			// Each spoke marks the initial path of one of the emitted bolts.
+			for (int32 Index = 0; Index < BurstCount; ++Index)
+			{
+				const FVector2D Ray = Path.GetRotated(Index * 360.0 / BurstCount);
+				Stroke(Start + Ray * 0.36, Start + Ray, 0.73);
+			}
+			return true;
 		}
 
-		const int32 ArrowCount = FMath::Clamp(FMath::FloorToInt32(Length / 136.0), 1, 5);
-		const double ArrowCell = Length / (ArrowCount + 1);
-		const double ArrowDepth = FMath::Min(11.0, ArrowCell * 0.30);
-		const FVector2D Wing = Across * FMath::Min(4.6, ArrowDepth * 0.66);
-		for (int32 Arrow = 1; Arrow <= ArrowCount; ++Arrow)
-		{
-			const FVector2D Tip = Start + Forward * (ArrowCell * (Arrow + Progress * 0.24));
-			const FVector2D Rear = Tip - Forward * ArrowDepth;
-			AddStroke(Rear + Wing, Tip);
-			AddStroke(Rear - Wing, Tip);
-		}
+		Stroke(Start + Path * 0.015, End, 1.0);
+		const FVector2D Across(-Forward.Y, Forward.X);
+		const double ArrowDepth = FMath::Min(17.0, Length * 0.12);
+		const FVector2D Tip = Start + Path * FMath::Lerp(0.57, 0.77, Progress);
+		const FVector2D Rear = Tip - Forward * ArrowDepth;
+		const FVector2D Wing = Across * FMath::Min(8.0, ArrowDepth * 0.60);
+		Stroke(Rear + Wing, Tip, 0.7);
+		Stroke(Rear - Wing, Tip, 0.7);
 		return true;
 	}
 
@@ -460,14 +454,14 @@ void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
 	TArray<FTransform> Outline;
 	TArray<FTransform> Amber;
 	TArray<FTransform> Lime;
-	Outline.Reserve(Cues.Num() * 42);
+	Outline.Reserve(Cues.Num() * 10);
 	const int32 SpitterCount = static_cast<int32>(Algo::CountIf(Cues, [](const FWS2ShooterCue& Cue) { return Cue.bSpitter; }));
-	Amber.Reserve((Cues.Num() - SpitterCount) * 42);
-	Lime.Reserve(SpitterCount * 42);
+	Amber.Reserve((Cues.Num() - SpitterCount) * 10);
+	Lime.Reserve(SpitterCount * 3);
 	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
 	const FVector2D Extent = Arena ? Arena->GetExtent()
 		: State && State->bRunStarted ? State->ArenaExtent : FVector2D::ZeroVector;
-	const bool bCombatView = HasAuthority() || (State && State->bRunStarted && State->bWaveActive &&
+	const bool bCombatView = HasAuthority() || (State && State->bRunStarted &&
 		!State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress);
 	const bool bCanPlace = bCombatView && Extent.X > 0.0 && Extent.Y > 0.0;
 	const double Now = HasAuthority() ? GetWorld()->GetTimeSeconds()
@@ -512,7 +506,7 @@ void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
 		const FVector2D Start = Cue.Start - Offset;
 		const FVector2D End = Cue.End - Offset;
 		const double Progress = 1.0 - FMath::Clamp(Remaining / Duration, 0.0, 1.0);
-		if (!BuildShooterLane(Projection, Start, End, Progress, Outline, Cue.bSpitter ? Lime : Amber))
+		if (!BuildShooterLane(Projection, Start, End, Progress, Cue.BurstCount, Outline, Cue.bSpitter ? Lime : Amber))
 		{
 			continue;
 		}
@@ -607,7 +601,7 @@ void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)
 	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
 	const FVector2D Extent = Arena ? Arena->GetExtent()
 		: State && State->bRunStarted ? State->ArenaExtent : FVector2D::ZeroVector;
-	const bool bCombatView = HasAuthority() || (State && State->bRunStarted && State->bWaveActive &&
+	const bool bCombatView = HasAuthority() || (State && State->bRunStarted &&
 		!State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress);
 	const bool bCanPlace = bCombatView && Extent.X > 0.0 && Extent.Y > 0.0;
 	const FVector2D Offset = Extent * 0.5;
