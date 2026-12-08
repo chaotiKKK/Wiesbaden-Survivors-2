@@ -26,6 +26,8 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("The opening roster stays at fifty on the short clock"), StandardRosterPicks(1, 20.f, 1), 50);
 	TestTrue(TEXT("Two players face more arrivals before packs"), StandardRosterPicks(1, 20.f, 2) >= 70);
+	TestEqual(TEXT("Two players attract eighty opening picks"), StandardRosterPicks(1, 20.f, 2), 80);
+	TestEqual(TEXT("The additional co-op opening pressure fades by wave five"), StandardRosterPicks(5, 40.f, 2), 112);
 	TestEqual(TEXT("Out-of-range inputs clamp to the full four-player final wave"),
 		StandardRosterPicks(99, 999.f, 9), 955);
 	TestEqual(TEXT("Proof slices keep their roster because their clock did not grow"),

@@ -29,6 +29,7 @@ public:
 	AWS2GameMode();
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void InitGameState() override;
 	virtual void StartPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId,
@@ -69,7 +70,8 @@ public:
 
 	/** Starts the shared wave/boss run. Clients call the server RPC on their controller. */
 	void StartRun();
-	static UWS2SoloCheckpoint* LoadValidSoloCheckpoint();
+	static UWS2SoloCheckpoint* LoadValidSoloCheckpoint(bool bBrandmauer = false);
+	bool IsBrandmauerMatch() const { return bBrandmauer; }
 	void RestartFinishedRun();
 	bool IsRunStarted() const { return bRunStarted; }
 	bool HasFinishedRun() const { return State.Outcome != EWS2RunOutcome::InProgress; }
@@ -319,6 +321,7 @@ private:
 	FString StartupOptions;
 	FString RequestedHeroId;
 	bool bAutostart = false;
+	bool bBrandmauer = false;
 	bool bLanContinuationRun = false;
 	bool bProofMode = false;
 	bool bWaitForDiscovery = false;

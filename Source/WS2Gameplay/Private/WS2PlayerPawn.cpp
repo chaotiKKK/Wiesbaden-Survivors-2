@@ -213,9 +213,7 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 
 	AppliedWeaponSynergy.Reset();
 	const float AuthoredHp = Hero ? Hero->Stat(TEXT("maxHp")) : 0.f;
-	// Positive heroic health tiers keep the original bonus. Negative values are
-	// actual health penalties, so the low-health roster still spawns alive.
-	MaxHp = FMath::Max(1.f, 100.f + (AuthoredHp >= 0.f ? AuthoredHp * 10.f : AuthoredHp));
+	MaxHp = FMath::Max(1.f, 100.f + AuthoredHp);
 	Hp = bResetHealth ? MaxHp : FMath::Min(Hp, MaxHp);
 	HpRegen = Hero ? Hero->Stat(TEXT("hpRegen")) * 0.4f : 0.f;
 	AttackSpeedPct = Hero ? Hero->Stat(TEXT("atkSpd")) : 0.f;

@@ -39,6 +39,49 @@ und anschließend neu gepackt bzw. neu signiert, weil die UE-5.9-Engine in diese
 Lauf nicht installiert war; ein vollständiger C++-Neubau war deshalb nicht
 möglich. Der Quelltext enthält dieselbe Korrektur für künftige Builds.
 
+## Quellstand nach `-r2`/`-r4` (8. Dezember 2026)
+
+Der Quelltext enthält mehrere Nachbesserungen, die in den veröffentlichten
+Paketen `-r2` und `-r4` noch nicht enthalten sind, weil die UE-5.9-Engine in
+diesem Lauf fehlt:
+
+- **Update-Hinweis im Mod-Titel.** Der Mod-Titel nutzt jetzt denselben
+  `UWS2UpdateService`, dieselbe Versionsprüfung und denselben
+  `WS2.Update/DismissedTag` wie der Basistitel. Ein neuer GitHub-Release
+  erscheint als Banner mit **RELEASE ÖFFNEN** und **AUSBLENDEN**. Das ist eine
+  Update-Prüfung mit bewusstem Download; kein stilles Selbst-Update.
+- **Produktlinien im Update-Feed.** Basis- und Brandmauer-Releases liegen im
+  selben GitHub-Feed. Die Auswahl berücksichtigt nur Tags derselben Linie:
+  Der Mod-Titel (`1.0.0-Brandmauer`) sieht keine Basis-Releases, der Basistitel
+  keine Brandmauer-Releases. Der Automationstest `WS2.Update.ReleaseSelection`
+  enthält dafür einen gemischten Feed; ausgeführt werden konnte er ohne UE 5.9
+  noch nicht.
+- **Rote Gegnerkill-Effekte.** Die vier Kill-Markerstriche, die Bodenwelle und
+  der Splash (Kern, Rim, Funken, Splitter) liegen jetzt in einer roten
+  Crimson-/Scarlet-Palette. Die bestehende Mengenbegrenzung
+  (`MaxDefeatCues=14`, `MaxDefeatGroundSparks=3`) bleibt erhalten; alle Kills
+  erhalten eine Bodenwelle, und die Marker bleiben etwas länger lesbar.
+- **Bulletflug und Impact.** Die vorhandenen Projektil-Trails sowie Muzzle- und
+  Impact-Karten bleiben unverändert; sie sind bereits gedeckelt
+  (`MaxWeaponEffects=96`, `MaxImpactsPerFrame=16`). Die neuen Kill-Effekte
+  laufen getrennt davon und bleiben auf `MaxDefeatCues=14` begrenzt.
+- **Meshy und Marken.** Die 3D-Assets stammen weiterhin aus der vorhandenen
+  Meshy-Charge (`Mods/Brandmauer/Assets/Meshy/`); neue Meshy-Aufträge waren
+  ohne `MESHY_API_KEY` nicht möglich. Die Parteimarken sind Originale und
+  keine Meshy-Generierungen.
+- **Einheitliche Kennung.** `Config/DefaultGame.ini` und
+  `Config/Android/AndroidEngine.ini` führen beide `1.0.0-Brandmauer`; die
+  Android-Paketkennung bleibt `de.wiesbadensurvivors.ws2.brandmauer`.
+
+Ein neues Windows-ZIP oder eine neue APK ist damit **nicht** entstanden. Ohne
+vollständige UE-5.9-Engine und ohne freien Bauspeicher ist der C++-/Cook-Lauf
+blockiert; die unten genannten Hashes gelten ausschließlich für die
+veröffentlichten Pakete `-r2`/`-r4`. Die 16:9-Aufnahme stammt aus einem
+separaten Shipping-Build, der Android-Solo-Lauf aus einer Development-APK; beide
+sind unten so gekennzeichnet und belegen den damaligen Layout-/Startstand, nicht
+die neuen Update-/Kill-Änderungen. Vor einer Auslieferung muss der Quellstand auf
+UE 5.9 gebaut, gepackt und erneut gesmoket werden.
+
 ## Inhalte
 
 - Titelscreen „Einreißen der Brandmauer“ mit klar lesbarem Hinweis
@@ -108,6 +151,16 @@ Kommandozeilenargument nötig. Die Optionen `-ws2brandmauer=0` (Basisspiel) und
 
 ## Belege und Prüfungen
 
+- **Windows-Smoke-Test der exakten `-r2` (2026-12-08):** Kaltstart aus dem
+  ZIP, Titel → echter OS-Mausklick (`SendInput`) auf den Startknopf → Welle 1
+  → Shop/Checkpoint → Pause → Beenden, Exit 0; 19/19 Checks bestanden
+  (Gesamturteil: **BESTANDEN**). Der Klick traf das Button-Zentrum `(655,435)`
+  im Client, aktivierte das Spiel und setzte den Cursor zurück;
+  `startMethod: click`, kein Enter-Fallback. Bericht und Belege:
+  [Release-Smoke-Windows-r2.md](Release-Smoke-Windows-r2.md),
+  [smoke-report.json](../Mods/Brandmauer/Release/evidence/smoke-win-r2/smoke-report.json).
+  „Preparing Shaders“ ist bewusst nicht vorhanden (Titel vollständig;
+  sichtbarer Ladehinweis damit N/A).
 - **Windows 16:9:** Der Shipping-Build aus dem korrigierten Quellstand wurde in
   einer Kopie des `-r2`-Pakets gestartet und bei exakt 1920×1080 Client
   fotografiert. Badge und Startknopf stimmen pixelgenau mit `-r2` überein; der
@@ -116,8 +169,9 @@ Kommandozeilenargument nötig. Die Optionen `-ws2brandmauer=0` (Basisspiel) und
   (`Mods/Brandmauer/Release/evidence/win16_fix_1600.png`, übernommen als
   `Mods/Brandmauer/Preview/title.png`). Kopf, Infokasten, Startknopf und
   Fußzeile sind vollständig sichtbar.
-- **Android 20:9:** Release-APK auf einem API-36-Emulator (arm64-v8a,
-  2340×1080) installiert und ohne Argumente gestartet. Titelscreen vollständig
+- **Android 20:9:** Release-APK auf einem API-36-Emulator (x86_64 mit
+  NDK-Translation der `arm64-v8a`-Bibliotheken, 2340×1080) installiert und ohne
+  Argumente gestartet. Titelscreen vollständig
   (`Mods/Brandmauer/Release/evidence/android_title_r4.png`); dieselbe Geometrie
   wie die frühere Aufnahme, aber deutlich größer als der erste Fix.
 - **Solo-Lauf Android:** Development-APK aus demselben Quellstand, Start über
@@ -131,8 +185,12 @@ Kommandozeilenargument nötig. Die Optionen `-ws2brandmauer=0` (Basisspiel) und
 
 ## Bekannte Einschränkungen
 
-- Ein ARM64-Hardwaregerät stand nicht zur Verfügung; die Geräteprüfung lief auf
-  einem API-36-Emulator mit `arm64-v8a`.
+- Ein ARM64-Hardwaregerät stand nicht zur Verfügung. Die Geräteprüfung lief auf
+  einem API-36-**x86_64**-Emulator, der die `arm64-v8a`-Bibliotheken über die
+  NDK-Translation (`libndk_translation.so`) ausführt. `arm64-v8a` bezeichnet dort
+  die Ziel-ABI der APK, nicht die Ausführungsumgebung (Beleg:
+  `ro.product.model=sdk_gphone64_x86_64` in `Build/android_solo_logcat_r4.txt`).
+  Testplan und Restgrenze: [Android-ARM64-Abnahme](Android-ARM64-Abnahme.md).
 - Ein Bildschirmfoto der laufenden Arena war auf dem Emulator nicht zu gewinnen:
   `adb exec-out screencap -p` lief nach dem Kartenwechsel in einen Timeout
   (Exit 124 nach 90–120 s); der Host-Vulkan blockiert die Aufnahme. Der
@@ -145,13 +203,13 @@ Kommandozeilenargument nötig. Die Optionen `-ws2brandmauer=0` (Basisspiel) und
   1,0 fps (Minimum 0,4 fps). Er belegt Kartenladen, Welle 1 und die sechs Skins,
   aber keine spielbare Bildrate. Die Release-APK wurde nicht auf einem
   Hardwaregerät getestet.
-- **Nicht in dieser Ausgabe:** spielbare Figuren AfD-Guy, CDU-Mann und BSW, ein
-  eigener Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg im Mod-Titel
-  und ein Update-Banner im Mod-Titel. Die Titelgrafik nennt die fiktive Allianz
-  und zeigt die Parteimarken; eine Figurenauswahl gibt es nicht. Die
-  UE-5.9-Engine lag während dieses Laufs nicht vor, deshalb entstand kein neuer
-  C++-Build. Der Update-Dienst des Basisspiels läuft, der Mod-Titel zeigt aber
-  keinen eigenen Update-Hinweis.
+- **In `-r2`/`-r4` noch nicht enthalten:** spielbare Figuren AfD-Guy, CDU-Mann
+  und BSW, ein eigener Brandmauer-Eintrag im Hauptmenü und ein LAN-/Koop-Einstieg
+  im Mod-Titel. Die Titelgrafik nennt die fiktive Allianz und zeigt die
+  Parteimarken; eine Figurenauswahl gibt es nicht. Der Quellstand enthält
+  inzwischen den Update-Hinweis im Mod-Titel und die roten Kill-Effekte; die
+  veröffentlichten Pakete wurden davor gebaut. Die UE-5.9-Engine lag während
+  dieses Laufs nicht vor, deshalb entstand kein neuer C++-Build.
 
 ## Marken und Rechte
 

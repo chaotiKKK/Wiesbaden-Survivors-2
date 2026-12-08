@@ -35,12 +35,6 @@ namespace WS2WeaponVisual
 		return FRotator(Pose.Pitch, AimYaw + Pose.Yaw, Pose.Roll);
 	}
 
-	struct FWaterJetSpan
-	{
-		double Tail;
-		double Front;
-	};
-
 	const FStyle& Profile(EWS2WeaponStyle Style);
 	EWS2WeaponStyle StyleFor(const FString& Id, const FString& Kind, const FString& Element);
 	FString ModelId(const FString& Id, EWS2WeaponStyle Style);
@@ -53,6 +47,5 @@ namespace WS2WeaponVisual
 	WS2Audio::ESfx SoundFor(const FString& Id, EWS2WeaponStyle Style);
 	float Lifetime(EWS2WeaponFxKind Kind);
 	float Lifetime(const FWS2WeaponFx& Effect);
-	float WaterJetTravelTime(double Distance, float ProjectileSpeed);
-	FWaterJetSpan WaterJetSpan(const FWS2WeaponFx& Effect, float Age);
+	double WaterJetFront(const FWS2WeaponFx& Effect, float Age);
 }

@@ -1550,7 +1550,7 @@ void AWS2PlayerController::BeginPlay()
 		ShowBrandmauerObs(BrandmauerObs);
 		return;
 	}
-	if (IsLocalController() && WS2Brandmauer::RequestLevel() > 0)
+	if (IsLocalController() && GetNetMode() == NM_Standalone && WS2Brandmauer::RequestLevel() > 0)
 	{
 		if (WS2Brandmauer::RequestLevel() >= 2)
 		{
@@ -1559,6 +1559,7 @@ void AWS2PlayerController::BeginPlay()
 				// -ws2brandmauer=2: skip the title and start the real themed run
 				// directly. The static guard stops this from looping after OpenLevel.
 				WS2Brandmauer::MarkRunStarted();
+				bSelectedBrandmauer = true;
 				StartSolo(WS2Brandmauer::ModHeroId(), WS2Brandmauer::ModArenaId());
 				return;
 			}
@@ -1901,6 +1902,17 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 		CloseLanChat();
 		HideMenu();
 	}
+	if (IsLocalController() && NetState && NetState->bRunStarted && NetState->bBrandmauer &&
+		!bMenuVisible && !BrandmauerBadge.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		const TWeakObjectPtr<AWS2PlayerController> WeakThis(this);
+		BrandmauerBadge = WS2Brandmauer::MakeRunBadge(TAttribute<int32>::CreateLambda([WeakThis]
+		{
+			const AWS2PlayerController* PC = WeakThis.Get();
+			return PC && PC->HudState.IsValid() ? PC->HudState->Wave : 0;
+		}));
+		GEngine->GameViewport->AddViewportWidgetContent(BrandmauerBadge.ToSharedRef(), 12);
+	}
 	UpdateLanLobbyNetProof(NetState);
 	WS2ShopIndependentNetProof::Tick(*this, NetState);
 	static const int32 CadenceViewWave = []
@@ -2191,15 +2203,6 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.GatherAbilityPaths_UObject(this, &AWS2PlayerController::GatherAbilityCuePaths);
 	GEngine->GameViewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);
 	bHudCreated = true;
-	if (WS2Brandmauer::IsActive() && WS2Brandmauer::HasStartedRun())
-	{
-		if (!BrandmauerBadge.IsValid())
-		{
-			BrandmauerBadge = WS2Brandmauer::MakeRunBadge();
-			GEngine->GameViewport->AddViewportWidgetContent(BrandmauerBadge.ToSharedRef(), 12);
-		}
-	}
-
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
 		GameMode->SetFrameTag(TEXT("hud-rebuild"));
@@ -3656,6 +3659,10 @@ void AWS2PlayerController::ShowMenu()
 	}
 	for (const WS2::FArenaDef& Arena : Db.Arenas)
 	{
+		if (bSelectedBrandmauer && Arena.Id != WS2Brandmauer::ModArenaId())
+		{
+			continue;
+		}
 		Lobby->ArenaIds.Add(Arena.Id);
 		Lobby->ArenaNames.Add(Arena.Name);
 	}
@@ -3690,7 +3697,11 @@ void AWS2PlayerController::ShowMenu()
 	Lobby->Message = FString::Printf(
 		TEXT("Gastgeber: LAN ERÖFFNEN. Freunde finden die Runde mit LAN SUCHEN oder geben %s:7777 ein.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
 		*LocalLanAddress(), *Record);
-	if (GetNetMode() == NM_Standalone && AWS2GameMode::LoadValidSoloCheckpoint())
+	if (bSelectedBrandmauer)
+	{
+		Lobby->Message = TEXT("BRANDMAUER · Einsatz in der Innenstadt\n\n") + Lobby->Message;
+	}
+	if (GetNetMode() == NM_Standalone && AWS2GameMode::LoadValidSoloCheckpoint(bSelectedBrandmauer))
 	{
 		Lobby->Message += TEXT("\nDer erste gespeicherte Wellenwechsel einer neuen Einzelrunde ersetzt den bisherigen Einzelspielstand.");
 	}
@@ -3728,7 +3739,11 @@ void AWS2PlayerController::ShowMenu()
 		{
 			StartLanDiscovery(false);
 		},
-		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu), InitialFocus);
+		FSimpleDelegate::CreateWeakLambda(this, [this]
+		{
+			if (bSelectedBrandmauer) { ShowBrandmauer(); }
+			else { ShowTitleMenu(); }
+		}), InitialFocus);
 
 	PresentMenu(LobbyWidget, InitialFocus.ToSharedRef());
 	UE_LOG(LogWS2Net, Display, TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,IP_JOIN heroes=%d arenas=%d address=%s"),
@@ -3797,20 +3812,41 @@ void AWS2PlayerController::ShowStudioIntro()
 
 void AWS2PlayerController::ShowBrandmauer()
 {
+	bSelectedBrandmauer = true;
+	StopLanDiscovery();
+	WS2Brandmauer::FUpdateActions UpdateActions;
+	if (UWS2UpdateService* UpdateService = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWS2UpdateService>() : nullptr)
+	{
+		// Both titles use the same release and download state.
+		if (GConfig)
+		{
+			GConfig->GetString(TEXT("WS2.Update"), TEXT("DismissedTag"), DismissedUpdateTag, GGameUserSettingsIni);
+		}
+		UpdateService->EnsureStarted(RunningVersion());
+		UpdateActions.Visibility = TAttribute<EVisibility>::CreateLambda([this] { return UpdateBannerVisibility(); });
+		UpdateActions.Label = TAttribute<FText>::CreateLambda([this] { return UpdateBannerLabel(); });
+		UpdateActions.OnOpen = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::OpenUpdateRelease);
+		UpdateActions.OnDismiss = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::DismissUpdate);
+	}
 	const TSharedRef<SWidget> Screen = WS2Brandmauer::MakeScreen(
 		FSimpleDelegate::CreateWeakLambda(this, [this]
 		{
-			// Start the normal single-player run; only the presentation is modded.
 			WS2Brandmauer::MarkRunStarted();
-			StartSolo(WS2Brandmauer::ModHeroId(), WS2Brandmauer::ModArenaId());
+			ShowMenu();
 		}),
 		FSimpleDelegate::CreateWeakLambda(this, [this]
 		{
-			UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
-		}));
+			WS2Brandmauer::MarkRunStarted();
+			ShowTitleMenu();
+		}),
+		UpdateActions,
+		AWS2GameMode::LoadValidSoloCheckpoint(true)
+			? FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint) : FSimpleDelegate());
 	PresentMenu(Screen, Screen);
-	TraceNet(TEXT("STARTUP brandmauer visualmod=1"));
-	UE_LOG(LogWS2Net, Display, TEXT("BRANDMAUER title screen shown; beta saves untouched"));
+	TraceNet(FString::Printf(TEXT("STARTUP brandmauer visualmod=1 updateBanner=%d"),
+		UpdateActions.Visibility.IsBound() ? 1 : 0));
+	UE_LOG(LogWS2Net, Display, TEXT("BRANDMAUER title screen shown; update banner=%d"),
+		UpdateActions.Visibility.IsBound() ? 1 : 0);
 }
 
 void AWS2PlayerController::ShowBrandmauerObs(const FString& Kind)
@@ -3858,7 +3894,11 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 			{
 				const AWS2GameState* State = GetState();
 				const int32 Count = State ? State->NumPlayers() : 0;
-				const FString Arena = State && !State->ArenaName.IsEmpty() ? State->ArenaName : TEXT("Wiesbaden");
+				FString Arena = State && !State->ArenaName.IsEmpty() ? State->ArenaName : TEXT("Wiesbaden");
+				if (State && State->bBrandmauer)
+				{
+					Arena = TEXT("Brandmauer · ") + Arena;
+				}
 				const FString Status = Count < 2 ? TEXT("Warte auf mindestens einen Mitspieler …") :
 					(bHost ? TEXT("Bereit. Du kannst die Partie starten.") : TEXT("Warte, bis der Gastgeber startet …"));
 				return FText::FromString(FString::Printf(TEXT("Arena: %s\nSpieler: %d / 4\n%s"), *Arena, Count, *Status));
@@ -3938,6 +3978,7 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 
 void AWS2PlayerController::ShowTitleMenu()
 {
+	bSelectedBrandmauer = false;
 	WS2Settings::Save();
 	StopLanDiscovery();
 	if (UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient())
@@ -3959,6 +4000,7 @@ void AWS2PlayerController::ShowTitleMenu()
 	}
 	WS2TitleMenu::FTitleActions Actions;
 	Actions.OnStart = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowMenu);
+	Actions.OnBrandmauer = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowBrandmauer);
 	Actions.OnLoad = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint);
 	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
 	Actions.OnCredits = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowCreditsMenu);
@@ -4048,6 +4090,14 @@ FText AWS2PlayerController::UpdateBannerLabel() const
 	{
 		return FText::GetEmpty();
 	}
+	if (const UWS2UpdateService* Update = GetGameInstance()->GetSubsystem<UWS2UpdateService>())
+	{
+		const FText DownloadLabel = Update->GetDownloadLabel();
+		if (!DownloadLabel.IsEmpty())
+		{
+			return DownloadLabel;
+		}
+	}
 	const FString Tag = WS2Update::DisplayVersion(Release->Tag);
 	if (!CachedUpdateLabelTag.Equals(Tag))
 	{
@@ -4092,6 +4142,13 @@ void AWS2PlayerController::OpenUpdateRelease()
 	{
 		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE open ignored reason=no-release"));
 		return;
+	}
+	if (UWS2UpdateService* Update = GetGameInstance()->GetSubsystem<UWS2UpdateService>())
+	{
+		if (Update->HandleDownloadAction())
+		{
+			return;
+		}
 	}
 	if (Release->Url.IsEmpty())
 	{
@@ -4306,7 +4363,7 @@ void AWS2PlayerController::LoadSoloCheckpoint()
 	{
 		return;
 	}
-	if (const UWS2SoloCheckpoint* Save = AWS2GameMode::LoadValidSoloCheckpoint())
+	if (const UWS2SoloCheckpoint* Save = AWS2GameMode::LoadValidSoloCheckpoint(bSelectedBrandmauer))
 	{
 		TraceNet(FString::Printf(TEXT("STARTUP load wave=%d"), Save->NextWave));
 		StartSolo(Save->HeroId, Save->ArenaId, true);
@@ -5052,8 +5109,9 @@ void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& Arena
 	}
 	// Reload the arena with the lobby's choice. This also keeps solo and LAN
 	// hosting on the same initialization path, so hero and arena cannot diverge.
-	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s"),
-		*ArenaId, *HeroId, bResume ? TEXT("?ws2resume=1") : TEXT(""));
+	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s%s"),
+		*ArenaId, *HeroId, bResume ? TEXT("?ws2resume=1") : TEXT(""),
+		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""));
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
 }
 
@@ -5115,8 +5173,9 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	int32 AutomatedHost = 0;
 	const bool bAutomatedHost = !WS2LanLobbyNetProof::IsRequested() &&
 		FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), AutomatedHost) && AutomatedHost > 0;
-	const FString Options = FString::Printf(TEXT("listen?autostart=%d?arena=%s?hero=%s"),
-		bAutomatedHost ? 1 : 0, *ArenaId, *HeroId);
+	const FString Options = FString::Printf(TEXT("listen?autostart=%d?arena=%s?hero=%s%s"),
+		bAutomatedHost ? 1 : 0, *ArenaId, *HeroId,
+		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""));
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
 }
 
@@ -5479,10 +5538,15 @@ void AWS2PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		{
 			GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
 		}
+		if (BrandmauerBadge.IsValid())
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(BrandmauerBadge.ToSharedRef());
+		}
 	}
 	HudWidget.Reset();
 	MenuWidget.Reset();
 	PauseWidget.Reset();
+	BrandmauerBadge.Reset();
 	StopLanDiscovery();
 	if (LocalCamera.IsValid())
 	{

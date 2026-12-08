@@ -283,13 +283,14 @@ def verify_archive(path, release, files, manifest_name):
         # staging folder named on the command line: an old archive and an old
         # staging folder would validate against each other.  Every member has
         # to match the staged file byte for byte as well.
-        staged_release = Path(release)
-        for relative, digest in entries.items():
-            staged = staged_release / relative
-            if not staged.is_file():
-                raise SystemExit("%s: staged file missing for %s" % (path.name, relative))
-            if sha256_file(staged) != digest:
-                raise SystemExit("%s: staged hash mismatch for %s" % (path.name, relative))
+        if release is not None:
+            staged_release = Path(release)
+            for relative, digest in entries.items():
+                staged = staged_release / relative
+                if not staged.is_file():
+                    raise SystemExit("%s: staged file missing for %s" % (path.name, relative))
+                if sha256_file(staged) != digest:
+                    raise SystemExit("%s: staged hash mismatch for %s" % (path.name, relative))
         return len(files), sum(info.file_size for info in archive.infolist()), path.stat().st_size
 
 

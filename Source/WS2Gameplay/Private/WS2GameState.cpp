@@ -71,6 +71,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AWS2GameState, bRunStarted);
+	DOREPLIFETIME_CONDITION(AWS2GameState, bBrandmauer, COND_InitialOnly);
 	DOREPLIFETIME(AWS2GameState, Outcome);
 	DOREPLIFETIME(AWS2GameState, RunSerial);
 	DOREPLIFETIME(AWS2GameState, Wave);

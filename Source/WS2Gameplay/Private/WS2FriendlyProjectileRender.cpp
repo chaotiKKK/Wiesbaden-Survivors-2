@@ -195,15 +195,19 @@ FVector AWS2Crowd::ProjectileViewPosition(const FProjectile& Projectile) const
 void AWS2Crowd::OnRep_NetProjectiles()
 {
 	using namespace WS2SnapshotMotion;
-	ProjectileBlendDuration = BlendDuration(PreviousProjectileSampleAt, NetProjectiles.SampleAt);
+	const double ArrivalAt = GetWorld()->GetTimeSeconds();
+	ProjectileBlendDuration = BlendDuration(PreviousProjectileSampleAt, NetProjectiles.SampleAt,
+		PreviousProjectileArrivalAt, ArrivalAt);
 	PreviousProjectileSampleAt = NetProjectiles.SampleAt;
+	PreviousProjectileArrivalAt = ArrivalAt;
 	ProjectileBlendAge = 0.0;
 	ProjectileBlendOrigins.Reset(NetProjectiles.Rows.Num());
 	for (const FWS2NetProjectile& Row : NetProjectiles.Rows)
 	{
 		// Rows are compacted by the authority. Match the shot, then carry forward what was actually drawn.
 		const FPose* Previous = DisplayedProjectilePoses.Find(Row.VisualId);
-		ProjectileBlendOrigins.Add(Previous ? *Previous : FPose{Row.ViewPos, FRotator::DecompressAxisFromByte(Row.Heading)});
+		ProjectileBlendOrigins.Add(Previous ? *Previous : FPose{Row.ViewPos,
+			FRotator::DecompressAxisFromByte(Row.Heading), FMath::UnwindDegrees(FRotator::DecompressAxisFromByte(Row.Pitch))});
 	}
 	if (NetProjectiles.Rows.IsEmpty())
 	{
@@ -233,13 +237,12 @@ void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
 	{
 		const FWS2NetProjectile& Row = NetProjectiles.Rows[Index];
 		const FPose& Origin = ProjectileBlendOrigins[Index];
-		const FPose Target{Row.ViewPos, FRotator::DecompressAxisFromByte(Row.Heading)};
+		const FPose Target{Row.ViewPos, FRotator::DecompressAxisFromByte(Row.Heading),
+			FMath::UnwindDegrees(FRotator::DecompressAxisFromByte(Row.Pitch))};
 		const FPose Pose = Interpolate(Origin, Target, Alpha);
 		DisplayedProjectilePoses.Add(Row.VisualId, Pose);
-		const FVector Segment = Target.Position - Origin.Position;
-		const float Pitch = FMath::RadiansToDegrees(FMath::Atan2(Segment.Z, Segment.Size2D()));
 		RenderWeaponProjectile(Pose.Position, Row.Radius, Row.Style, Row.Silhouette, Pose.Heading,
-			Camera, nullptr, &ClientProjectileLayers, Pitch);
+			Camera, nullptr, &ClientProjectileLayers, Pose.Pitch);
 		if (bTraceMotion && Row.Silhouette == EWS2ProjectileSilhouette::Dart)
 		{
 			WS2PackageTrace::Write(FString::Printf(

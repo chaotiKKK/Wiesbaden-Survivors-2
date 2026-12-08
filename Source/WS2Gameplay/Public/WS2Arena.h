@@ -30,6 +30,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	void Configure(const WS2::FArenaDef& InDef);
+	void EnableBrandmauerDressing() { bBrandmauer = true; }
 	void ResetForRun();
 	bool ResolveCircle(FVector2D& Pos, float Radius) const;
 	FVector2D ClampToBounds(const FVector2D& Pos, float Radius) const;
@@ -136,7 +137,7 @@ private:
 	 * or wave changes. Called from Build() when the optional mod start is active.
 	 */
 	void BuildBrandmauerDressing();
-	void AnimateBrandmauerDressing(double Seconds);
+	void AnimateBrandmauerDressing(double Seconds, float DeltaSeconds);
 	UStaticMeshComponent* AddBrandmauerProp(const FString& Slug, const TCHAR* Fallback,
 		const FVector2D& Center, float Scale, float Yaw, float Z, const FLinearColor& Tint);
 
@@ -149,7 +150,7 @@ private:
 	TArray<FString> BrandmauerLoadedMeshes;
 	TArray<FString> BrandmauerFallbackProps;
 	int32 BrandmauerEnemySkins = 0;
-	double BrandmauerSeconds = 0.0;
+	double BrandmauerBreach = 0.0;
 	void ApplyMovingWallPhase(double PhaseTime);
 	void TraceMovingWalls(double PhaseTime);
 	void TraceParkCover(double PhaseTime);
@@ -204,6 +205,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bLegacyArenaLayout = false;
+
+	UPROPERTY(Replicated)
+	bool bBrandmauer = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_NetArenaId)
 	FString NetArenaId;

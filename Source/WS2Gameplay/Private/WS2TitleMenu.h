@@ -18,6 +18,7 @@ namespace WS2TitleMenu
 	struct FTitleActions
 	{
 		FSimpleDelegate OnStart;
+		FSimpleDelegate OnBrandmauer;
 		FSimpleDelegate OnLoad;
 		FSimpleDelegate OnOptions;
 		FSimpleDelegate OnCredits;

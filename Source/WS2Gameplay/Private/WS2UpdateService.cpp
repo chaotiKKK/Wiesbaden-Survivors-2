@@ -1,9 +1,154 @@
 #include "WS2UpdateService.h"
 
+#include "Async/Async.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "HttpModule.h"
+#include "Internationalization/Text.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Guid.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Misc/ScopeLock.h"
+#include "Serialization/Archive.h"
+
+#if WITH_DEV_AUTOMATION_TESTS && (PLATFORM_WINDOWS || PLATFORM_ANDROID)
+#include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#endif
+
+#if PLATFORM_ANDROID
+#include "Android/AndroidApplication.h"
+#include "Android/AndroidJNI.h"
+#endif
+
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+THIRD_PARTY_INCLUDES_START
+#pragma push_macro("UI")
+#undef UI
+#define UI WS2OpenSSLUI
+#include <openssl/evp.h>
+#pragma pop_macro("UI")
+THIRD_PARTY_INCLUDES_END
+#endif
+
+namespace
+{
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+	bool MatchesUpdateDigest(EVP_MD_CTX* Context, const FString& Expected)
+	{
+		uint8 Bytes[32];
+		uint32 Length = 0;
+		return Context && EVP_DigestFinal_ex(Context, Bytes, &Length) == 1 && Length == UE_ARRAY_COUNT(Bytes)
+			&& BytesToHex(Bytes, Length).Equals(Expected, ESearchCase::IgnoreCase);
+	}
+#endif
+
+	bool VerifySavedPackage(const FString& Path, const WS2Update::FPackage& Package)
+	{
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+		TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Path));
+		if (!File || File->TotalSize() != Package.Size)
+		{
+			return false;
+		}
+		EVP_MD_CTX* Context = EVP_MD_CTX_new();
+		ON_SCOPE_EXIT { EVP_MD_CTX_free(Context); };
+		if (!Context || EVP_DigestInit_ex(Context, EVP_sha256(), nullptr) != 1)
+		{
+			return false;
+		}
+		TArray<uint8> Buffer;
+		Buffer.SetNumUninitialized(256 * 1024);
+		for (int64 Left = Package.Size; Left > 0;)
+		{
+			const int64 Length = FMath::Min(Left, static_cast<int64>(Buffer.Num()));
+			File->Serialize(Buffer.GetData(), Length);
+			if (File->IsError() || EVP_DigestUpdate(Context, Buffer.GetData(), static_cast<size_t>(Length)) != 1)
+			{
+				return false;
+			}
+			Left -= Length;
+		}
+		return MatchesUpdateDigest(Context, Package.Sha256);
+#else
+		return false;
+#endif
+	}
+}
+
+class FWS2UpdateArchive final : public FArchive
+{
+public:
+	FWS2UpdateArchive(const FString& InPath, int64 InSize)
+		: Path(InPath), ExpectedSize(InSize)
+	{
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+		SetIsSaving(true);
+		Digest = EVP_MD_CTX_new();
+		if (Digest && EVP_DigestInit_ex(Digest, EVP_sha256(), nullptr) == 1)
+		{
+			Writer.Reset(IFileManager::Get().CreateFileWriter(*Path));
+		}
+#endif
+	}
+
+	~FWS2UpdateArchive() override
+	{
+		Writer.Reset();
+		IFileManager::Get().Delete(*Path, false, false, true);
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+		EVP_MD_CTX_free(Digest);
+#endif
+	}
+
+	bool IsReady() const { return Writer.IsValid(); }
+
+	virtual void Serialize(void* Data, int64 Size) override
+	{
+		FScopeLock Guard(&Lock);
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+		if (Writer && Size >= 0 && Size <= ExpectedSize - Received &&
+			EVP_DigestUpdate(Digest, Data, static_cast<size_t>(Size)) == 1)
+		{
+			Writer->Serialize(Data, Size);
+			if (!Writer->IsError())
+			{
+				Received += Size;
+				return;
+			}
+		}
+#endif
+		SetError();
+	}
+
+	bool Commit(const FString& ExpectedDigest, const FString& Destination)
+	{
+		FScopeLock Guard(&Lock);
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+		const bool bVerified = Writer && !IsError() && Received == ExpectedSize &&
+			MatchesUpdateDigest(Digest, ExpectedDigest);
+		const bool bClosed = Writer && Writer->Close();
+		Writer.Reset();
+		return bVerified && bClosed && IFileManager::Get().Move(*Destination, *Path, true, false, false, true);
+#else
+		return false;
+#endif
+	}
+
+private:
+	FString Path;
+	int64 ExpectedSize = 0;
+	int64 Received = 0;
+	FCriticalSection Lock;
+	TUniquePtr<FArchive> Writer;
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+	EVP_MD_CTX* Digest = nullptr;
+#endif
+};
 
 namespace
 {
@@ -22,6 +167,9 @@ void UWS2UpdateService::EnsureStarted(const FString& InLocalVersion)
 	}
 	bStarted = true;
 	LocalVersion = InLocalVersion;
+#if PLATFORM_WINDOWS || PLATFORM_ANDROID
+	GConfig->GetBool(TEXT("WS2.Update"), TEXT("bDownloadPairedUpdates"), bDownloadPairedUpdates, GGameIni);
+#endif
 	if (DisabledByCommandLine())
 	{
 		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE check skipped reason=ws2noupdate"));
@@ -103,9 +251,184 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 
 	// A valid answer is authoritative: a feed that is empty or no longer newer
 	// must not keep the banner alive after a manual re-check.
-	WS2Update::ApplyCheckResult(Releases, LocalVersion, Notice);
+	WS2Update::ApplyCheckResult(Releases, LocalVersion, Notice, bDownloadPairedUpdates);
+	if (bDownloadPairedUpdates && Notice.bUpdateAvailable)
+	{
+		StartDownload();
+	}
 	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE check local=%s status=%s tag=%s url=%s"),
 		*LocalVersion, Notice.bUpdateAvailable ? TEXT("update") : TEXT("current"), *Notice.Release.Tag, *Notice.Release.Url);
+}
+
+namespace
+{
+	const WS2Update::FPackage& PackageForPlatform(const WS2Update::FRelease& Release)
+	{
+#if PLATFORM_ANDROID
+		return Release.Android;
+#else
+		return Release.Windows;
+#endif
+	}
+}
+
+void UWS2UpdateService::StartDownload()
+{
+	if (DownloadRequest || bVerifyingSavedPackage || !Notice.bUpdateAvailable)
+	{
+		return;
+	}
+	const WS2Update::FPackage& Package = PackageForPlatform(Notice.Release);
+	if (!Package.IsValid() || (DownloadDigest == Package.Sha256 && !DownloadedPath.IsEmpty() &&
+		IFileManager::Get().FileExists(*DownloadedPath)))
+	{
+		return;
+	}
+	bDownloadFailed = false;
+	DownloadDigest = Package.Sha256;
+	DownloadedPath.Reset();
+	DownloadProgress = 0;
+	const FString Folder = FPaths::ProjectPersistentDownloadDir() / TEXT("Updates");
+	const FString SavedPath = Folder / Package.Name;
+	if (IFileManager::Get().FileSize(*SavedPath) == Package.Size)
+	{
+		bVerifyingSavedPackage = true;
+		const TWeakObjectPtr<UWS2UpdateService> WeakThis(this);
+		Async(EAsyncExecution::ThreadPool, [WeakThis, Package, Folder, SavedPath]
+		{
+			const bool bVerified = VerifySavedPackage(SavedPath, Package);
+			AsyncTask(ENamedThreads::GameThread, [WeakThis, Package, Folder, SavedPath, bVerified]
+			{
+				UWS2UpdateService* Self = WeakThis.Get();
+				if (!Self || !Self->bStarted)
+				{
+					return;
+				}
+				Self->bVerifyingSavedPackage = false;
+				const WS2Update::FPackage& Current = PackageForPlatform(Self->Notice.Release);
+				if (!Self->Notice.bUpdateAvailable || Current.Sha256 != Package.Sha256 || Current.Url != Package.Url)
+				{
+					Self->StartDownload();
+				}
+				else if (bVerified)
+				{
+					Self->DownloadedPath = SavedPath;
+					UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE package result=reused"));
+				}
+				else
+				{
+					Self->BeginDownload(Package, Folder);
+				}
+			});
+		});
+		return;
+	}
+	BeginDownload(Package, Folder);
+}
+
+void UWS2UpdateService::BeginDownload(const WS2Update::FPackage& Package, const FString& Folder)
+{
+	IFileManager::Get().MakeDirectory(*Folder, true);
+	const FString TemporaryName = Package.Name + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".part");
+	DownloadStream = MakeShared<FWS2UpdateArchive>(Folder / TemporaryName, Package.Size);
+	DownloadRequest = FHttpModule::Get().CreateRequest();
+	DownloadRequest->SetURL(Package.Url);
+	DownloadRequest->SetVerb(TEXT("GET"));
+	DownloadRequest->SetActivityTimeout(45.f);
+	DownloadRequest->SetTimeout(3600.f);
+	DownloadRequest->SetHeader(TEXT("User-Agent"), TEXT("WiesbadenSurvivors2"));
+	DownloadRequest->OnRequestProgress64().BindWeakLambda(this, [this, Size = Package.Size](FHttpRequestPtr, uint64, uint64 Received)
+	{
+		DownloadProgress = static_cast<int32>(FMath::Clamp(Received * 100.0 / Size, 0.0, 99.0));
+	});
+	DownloadRequest->OnProcessRequestComplete().BindUObject(this, &UWS2UpdateService::FinishDownload);
+	if (!DownloadStream->IsReady() ||
+		!DownloadRequest->SetResponseBodyReceiveStream(StaticCastSharedRef<FArchive>(DownloadStream.ToSharedRef())) ||
+		!DownloadRequest->ProcessRequest())
+	{
+		DownloadRequest.Reset();
+		DownloadStream.Reset();
+		bDownloadFailed = true;
+	}
+}
+
+void UWS2UpdateService::FinishDownload(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected)
+{
+	const WS2Update::FPackage& Package = PackageForPlatform(Notice.Release);
+	const bool bCurrent = Notice.bUpdateAvailable && DownloadDigest == Package.Sha256 &&
+		Request->GetURL() == Package.Url;
+	const FString Destination = FPaths::ProjectPersistentDownloadDir() / TEXT("Updates") / Package.Name;
+	const bool bVerified = bCurrent && bConnected && Response && Response->GetResponseCode() == 200 &&
+		DownloadStream && DownloadStream->Commit(Package.Sha256, Destination);
+	DownloadStream.Reset();
+	DownloadRequest.Reset();
+	DownloadedPath = bVerified ? Destination : FString();
+	bDownloadFailed = bCurrent && !bVerified;
+	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE package result=%s"), bVerified ? TEXT("verified") : TEXT("unavailable"));
+	if (!bCurrent && Notice.bUpdateAvailable)
+	{
+		StartDownload();
+	}
+}
+
+FText UWS2UpdateService::GetDownloadLabel() const
+{
+	if (!bDownloadPairedUpdates || !Notice.bUpdateAvailable)
+	{
+		return FText::GetEmpty();
+	}
+	const FString Tag = WS2Update::DisplayVersion(Notice.Release.Tag);
+	if (bVerifyingSavedPackage)
+	{
+		return FText::FromString(FString::Printf(TEXT("Gespeichertes Paket %s wird geprüft"), *Tag));
+	}
+	if (DownloadRequest)
+	{
+		return FText::FromString(FString::Printf(TEXT("Version %s wird geladen (%d %%)"), *Tag, DownloadProgress));
+	}
+	if (bDownloadFailed)
+	{
+		return FText::FromString(FString::Printf(TEXT("Version %s konnte nicht geladen werden. Erneut versuchen."), *Tag));
+	}
+	if (DownloadedPath.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+#if PLATFORM_ANDROID
+	return FText::FromString(FString::Printf(TEXT("Version %s geprüft. APK speichern."), *Tag));
+#else
+	return FText::FromString(FString::Printf(TEXT("Version %s geprüft. Downloadordner öffnen."), *Tag));
+#endif
+}
+
+bool UWS2UpdateService::HandleDownloadAction()
+{
+	if (!bDownloadPairedUpdates)
+	{
+		return false;
+	}
+	if (DownloadedPath.IsEmpty() || !IFileManager::Get().FileExists(*DownloadedPath))
+	{
+		StartDownload();
+		return true;
+	}
+	const FString LocalPath = IFileManager::Get().ConvertToAbsolutePathForExternalAppForRead(*DownloadedPath);
+#if PLATFORM_ANDROID
+	if (JNIEnv* Env = FAndroidApplication::GetJavaEnv())
+	{
+		const jmethodID Export = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
+			"AndroidThunkJava_WS2ExportUpdate", "(Ljava/lang/String;Ljava/lang/String;)V", false);
+		jstring Source = Env->NewStringUTF(TCHAR_TO_UTF8(*LocalPath));
+		const FString FileName = FPaths::GetCleanFilename(LocalPath);
+		jstring Name = Env->NewStringUTF(TCHAR_TO_UTF8(*FileName));
+		FJavaWrapper::CallVoidMethod(Env, FJavaWrapper::GameActivityThis, Export, Source, Name);
+		Env->DeleteLocalRef(Source);
+		Env->DeleteLocalRef(Name);
+	}
+#elif PLATFORM_WINDOWS
+	FPlatformProcess::ExploreFolder(*FPaths::GetPath(LocalPath));
+#endif
+	return true;
 }
 
 FString UWS2UpdateService::BuildEndpoint() const
@@ -130,10 +453,67 @@ bool UWS2UpdateService::DisabledByCommandLine()
 
 void UWS2UpdateService::Deinitialize()
 {
+	bStarted = false;
 	if (HttpRequest.IsValid())
 	{
+		HttpRequest->OnProcessRequestComplete().Unbind();
 		HttpRequest->CancelRequest();
 		HttpRequest.Reset();
 	}
+	if (DownloadRequest)
+	{
+		DownloadRequest->OnProcessRequestComplete().Unbind();
+		DownloadRequest->OnRequestProgress64().Unbind();
+		DownloadRequest->CancelRequest();
+		DownloadRequest.Reset();
+	}
+	DownloadStream.Reset();
 	Super::Deinitialize();
 }
+
+#if WITH_DEV_AUTOMATION_TESTS && (PLATFORM_WINDOWS || PLATFORM_ANDROID)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2UpdateArchiveTest, "WS2.Update.VerifiedArchive",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2UpdateArchiveTest::RunTest(const FString& Parameters)
+{
+	const FString Path = FPaths::ProjectSavedDir() / (TEXT("WS2Update-") + FGuid::NewGuid().ToString());
+	const FString Temporary = Path + TEXT(".part");
+	const FString Verified = Path + TEXT(".zip");
+	const FString Digest = TEXT("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+	uint8 Bytes[] = {'a', 'b', 'c'};
+	{
+		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes));
+		if (!TestTrue(TEXT("an archive can be staged"), Archive.IsReady()))
+		{
+			return false;
+		}
+		Archive.Serialize(Bytes, 1);
+		Archive.Serialize(Bytes + 1, 2);
+		TestTrue(TEXT("matched SHA-256 commits the file"), Archive.Commit(Digest, Verified));
+		WS2Update::FPackage Cached;
+		Cached.Size = UE_ARRAY_COUNT(Bytes);
+		Cached.Sha256 = Digest;
+		TestTrue(TEXT("a verified existing download can be reused"), VerifySavedPackage(Verified, Cached));
+		FString Data;
+		TestTrue(TEXT("commit preserves content and removes the partial path"),
+			FFileHelper::LoadFileToString(Data, *Verified) && Data == TEXT("abc") && !IFileManager::Get().FileExists(*Temporary));
+	}
+	{
+		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes));
+		Archive.Serialize(Bytes, 2);
+		TestFalse(TEXT("truncated response cannot replace the verified file"), Archive.Commit(Digest, Verified));
+	}
+	{
+		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes));
+		Bytes[0] = 'x';
+		Archive.Serialize(Bytes, UE_ARRAY_COUNT(Bytes));
+		TestFalse(TEXT("wrong digest cannot replace the verified file"), Archive.Commit(Digest, Verified));
+	}
+	FString Preserved;
+	TestTrue(TEXT("invalid retries leave the verified download intact"),
+		FFileHelper::LoadFileToString(Preserved, *Verified) && Preserved == TEXT("abc"));
+	IFileManager::Get().Delete(*Verified, false, false, true);
+	return true;
+}
+#endif

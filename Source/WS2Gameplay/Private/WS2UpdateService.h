@@ -6,6 +6,8 @@
 #include "WS2UpdateCheck.h"
 #include "WS2UpdateService.generated.h"
 
+class FWS2UpdateArchive;
+
 /**
  * Asks GitHub for the project's releases once per session and remembers the
  * newest one that is newer than this build.
@@ -23,6 +25,8 @@ class UWS2UpdateService final : public UGameInstanceSubsystem
 public:
 	void EnsureStarted(const FString& InLocalVersion);
 	void CheckNow();
+	FText GetDownloadLabel() const;
+	bool HandleDownloadAction();
 
 	bool IsUpdateAvailable() const { return Notice.bUpdateAvailable; }
 	const WS2Update::FRelease& GetAvailableRelease() const { return Notice.Release; }
@@ -31,11 +35,22 @@ public:
 
 private:
 	void HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
+	void StartDownload();
+	void BeginDownload(const WS2Update::FPackage& Package, const FString& Folder);
+	void FinishDownload(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
 	FString BuildEndpoint() const;
 	static bool DisabledByCommandLine();
 
 	FString LocalVersion;
 	WS2Update::FNoticeState Notice;
+	FString DownloadDigest;
+	FString DownloadedPath;
+	TSharedPtr<FWS2UpdateArchive> DownloadStream;
+	FHttpRequestPtr DownloadRequest;
+	int32 DownloadProgress = 0;
+	bool bDownloadPairedUpdates = false;
+	bool bDownloadFailed = false;
+	bool bVerifyingSavedPackage = false;
 	bool bStarted = false;
 	bool bInFlight = false;
 	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> HttpRequest;

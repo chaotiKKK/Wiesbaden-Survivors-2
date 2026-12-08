@@ -4,6 +4,7 @@
 #include "Misc/AutomationTest.h"
 #include "WS2Arena.h"
 #include "WS2Crowd.h"
+#include "WS2PlayerPawn.h"
 #include "WS2WeaponVisualProfile.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WaterJetTimingTest, "WS2.Combat.WeaponEffects.WaterJetTiming",
@@ -28,57 +29,38 @@ bool FWS2WaterJetTimingTest::RunTest(const FString& Parameters)
 	const FVector2D Origin = FVector2D::ZeroVector;
 	const FVector2D Target(350.0, 0.0);
 	const FVector Nozzle(Arena->ArenaToWorld(FVector2D(35.0, 0.0)), 42.0);
-	const auto FireJet = [&](float Speed, const FVector& VisualOrigin)
+	AWS2PlayerPawn* Pawn = World->SpawnActor<AWS2PlayerPawn>();
+	if (!TestNotNull(TEXT("hose owner"), Pawn))
 	{
-		Crowd->EmitWeaponFx(EWS2WeaponFxKind::WaterJet, EWS2WeaponStyle::Water, Origin, Target,
-			24.f, 17.f, &VisualOrigin, Speed);
-		return Crowd->ActiveWeaponFx.Last();
-	};
-	const FWS2WeaponFx Starter = FireJet(700.f, Nozzle);
-	TestTrue(TEXT("the cue still starts at the physical nozzle"), Starter.Start.Equals(FVector2D(Nozzle)));
-	TestTrue(TEXT("350 units at 700 units per second take 0.5 seconds"),
-		FMath::IsNearlyEqual(Starter.WaterTravelSeconds, 0.5f));
-	TestTrue(TEXT("after 100 ms the front is only one fifth along the visual path"),
-		FMath::IsNearlyEqual(WaterJetSpan(Starter, 0.1f).Front, 0.2, 1.e-6));
-	const FWaterJetSpan BeforeNextShot = WaterJetSpan(Starter, 0.30f);
-	TestTrue(TEXT("the standard firing cadence keeps the jet fed at the nozzle"),
-		BeforeNextShot.Tail == 0.0 && FMath::IsNearlyEqual(BeforeNextShot.Front, 0.60, 1.e-6));
-	const FWaterJetSpan Midair = WaterJetSpan(Starter, 0.36f);
-	TestTrue(TEXT("after release, the wet segment advances as a bounded pulse"),
-		Midair.Tail > 0.0 && Midair.Front > Midair.Tail && Midair.Front < 1.0);
-	TestTrue(TEXT("the front arrives at the nominal impact time and the tail remains behind"),
-		WaterJetSpan(Starter, 0.5f).Front == 1.0 && WaterJetSpan(Starter, 0.5f).Tail < 1.0);
-	TestTrue(TEXT("the jet is retained until its tail clears the endpoint"),
-		FMath::IsNearlyEqual(WaterJetSpan(Starter, Lifetime(Starter)).Tail, 1.0, 1.e-6));
-	TestTrue(TEXT("weapon speed upgrades move both the simulation and the visible front faster"),
-		FMath::IsNearlyEqual(FireJet(1000.f, Nozzle).WaterTravelSeconds, 0.35f));
+		World->DestroyWorld(false);
+		return false;
+	}
+	const FVector2D End = Crowd->SustainWaterHose(*Pawn, Nozzle, Target, 0.30f, 20.f);
+	TestEqual(TEXT("clear space keeps the requested reach"), End, Target);
+	TestEqual(TEXT("the stream starts at the physical nozzle"), Crowd->ActiveWeaponFx.Last().Start, FVector2D(Nozzle));
+	const FWS2WeaponFx& Initial = Crowd->ActiveWeaponFx.Last();
+	TestTrue(TEXT("the front reaches full length smoothly"), WaterJetFront(Initial, 0.09f) == 1.0);
+	TestTrue(TEXT("a fresh stream grows in from the nozzle"), WaterJetFront(Initial, 0.02f) < 1.0);
+	TestTrue(TEXT("no gaps between pressure ticks"), Lifetime(Initial) > 0.30f);
+	const float StartedAt = Initial.StartedAt;
+	Crowd->SustainWaterHose(*Pawn, Nozzle, Target + FVector2D(10.0, 0.0), 0.30f, 20.f);
+	TestEqual(TEXT("a pressure tick refreshes the same stream"), Crowd->ActiveWeaponFx.Num(), 1);
+	TestEqual(TEXT("flow animation is not restarted by a pressure tick"), Crowd->ActiveWeaponFx.Last().StartedAt, StartedAt);
 
 	AWS2Arena::FBlock Wall;
 	Wall.Min = FVector2D(210.0, -30.0);
 	Wall.Max = FVector2D(220.0, 30.0);
 	Arena->Blocks.Add(Wall);
-	const FWS2WeaponFx Clipped = FireJet(700.f, Nozzle);
-	TestTrue(TEXT("the jet ends on the true cover face when the radius-expanded collider reaches it"),
-		Clipped.End.Equals(Arena->ArenaToWorld(FVector2D(210.0, 0.0))) &&
-		FMath::IsNearlyEqual(Clipped.WaterTravelSeconds, 201.f / 700.f));
+	const FVector2D Clipped = Crowd->SustainWaterHose(*Pawn, Nozzle, Target, 0.30f, 20.f);
+	TestTrue(TEXT("pressure damage and the visual stream terminate at the same cover face"),
+		FMath::IsNearlyEqual(Clipped.X, Wall.Min.X) &&
+		Crowd->ActiveWeaponFx[0].End.Equals(Arena->ArenaToWorld(Clipped)));
+	TestTrue(TEXT("cover produces a wet impact"), Crowd->ActiveWeaponFx.Last().Kind == EWS2WeaponFxKind::CoverSplash);
 
-	const FVector BeyondFace(Arena->ArenaToWorld(FVector2D(225.0, 0.0)), 42.0);
-	const FWS2WeaponFx Protruding = FireJet(700.f, BeyondFace);
-	TestTrue(TEXT("a nozzle beyond cover never sends the visual jet back toward the player"),
-		Protruding.End.Equals(Protruding.Start));
-
-	const FWS2WeaponFx Ability = FireJet(0.f, Nozzle);
-	TestTrue(TEXT("untimed area ability retains its rapid full-spray animation"),
-		Ability.WaterTravelSeconds == 0.f && FMath::IsNearlyEqual(Lifetime(Ability), 0.46f) &&
-		WaterJetSpan(Ability, 0.1f).Front == 1.0);
-
-	Arena->Blocks[0].Min = FVector2D(100.0, 10.0);
-	Arena->Blocks[0].Max = FVector2D(110.0, 30.0);
-	const FVector OffsetNozzle(Arena->ArenaToWorld(FVector2D(35.0, 28.0)), 42.0);
-	const FWS2WeaponFx NozzleClipped = FireJet(700.f, OffsetNozzle);
-	TestTrue(TEXT("the visual ray also respects cover that misses the centerline collider"),
-		FMath::IsNearlyEqual(Arena->WorldToArena(NozzleClipped.End).X, 100.0) &&
-		FMath::IsNearlyEqual(NozzleClipped.WaterTravelSeconds, 100.f / 700.f));
+	Crowd->EmitWeaponFx(EWS2WeaponFxKind::WaterJet, EWS2WeaponStyle::Water, Origin, Target, 38.f, 86.f, &Nozzle);
+	const FWS2WeaponFx& Ability = Crowd->ActiveWeaponFx.Last();
+	TestTrue(TEXT("a legacy one-shot water cue still expires normally"),
+		Ability.WaterHoseSeconds == 0.f && FMath::IsNearlyEqual(Lifetime(Ability), 0.46f));
 	World->DestroyWorld(false);
 	return true;
 }

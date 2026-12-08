@@ -1,5 +1,309 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Fire TV Stick
+
+Amazon führt den Fire TV Stick 4K Max von 2023 und den 4K Plus von 2025 mit
+Fire OS 8 und 32-Bit-App-Schnittstelle. Der installierte Unreal-5.9-Android-
+Build kennt ARM64 und x64. Die signierte Spiel-APK enthält `arm64-v8a`.
+Der Fire TV Stick 4K Select von 2025 sowie Fire TV Stick HD und 4K der dritten
+Generation von 2026 verwenden Vega OS. Für dessen native Apps stellt Amazon
+ein eigenes SDK bereit.
+[4K Max](https://www.developer.amazon.com/docs/device-specs/device-specifications-fire-tv-streaming-media-player?v=ftvstick4kmax_gen2_16) ·
+[4K Plus](https://www.developer.amazon.com/docs/device-specs/device-specifications-fire-tv-streaming-media-player?v=ftvstick4kplus) ·
+[4K Select](https://www.developer.amazon.com/docs/device-specs/device-specifications-fire-tv-streaming-media-player?v=ftvstick4kselect) ·
+[Amazon-Geräteübersicht](https://www.developer.amazon.com/docs/device-specs/identify-fire-tv-devices) ·
+[Epic zu 32 Bit](https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-and-software-specifications-for-unreal-engine) ·
+[Vega SDK](https://www.developer.amazon.com/docs/vega-native/2.0/vega-overview)
+
+Der gemeldete Fire TV Stick mit Fire OS 7.7.1.8 lässt sich über den Präfix
+`G071EL` der 3. Generation von 2020 zuordnen. Amazon dokumentiert für dieses
+Modell Fire OS 7 und eine 32-Bit-App-Schnittstelle. Die aktuelle ARM64-APK
+ist mit dieser Schnittstelle inkompatibel. Für dieses Modell kommt lokales
+Streaming vom Windows-PC über Steam Link oder Moonlight infrage. Das Gerät
+war bei der Prüfung per ADB nicht erreichbar. App-Verfügbarkeit, Controller
+und die Übertragung müssen am Stick geprüft werden.
+[Kennungszuordnung](https://gist.github.com/rw-r-r-0644/ac0a80c858130ac67210bf1306bc13ca) ·
+[Amazon zur 3. Generation](https://developer.amazon.com/docs/device-specs/device-specifications-fire-tv-streaming-media-player?v=ftvstickgen3) ·
+[Valve zu Fire TV](https://store.steampowered.com/remoteplay) ·
+[Moonlight für Fire OS](https://github.com/moonlight-stream/moonlight-android)
+
+## Gemeinsame Testversion 1.1.4
+
+Das Abschussfeedback kann bis zu 28 Orte gleichzeitig markieren. In einer
+dichten Salve teilen sich nahe Abschüsse derselben Gegner- und Trefferart
+einen roten Marker und einen stärkeren Bodenspritzer. Der Effekt bleibt am
+ersten Abschussort und behält seinen Zeitablauf. Maximal zwölf Abschussorte
+gleichzeitig erhalten zusätzlich Bruchstücke, Staub und Funken. Davon sind
+neun für gewöhnliche Gegner verfügbar. Der Abschussklang wird weiterhin am
+Audio-Ausgabegerät abgespielt.
+
+Im Kurpark auf dem Poco F7 Pro traf Blindgängers Sprengsatz im Ausgangslauf
+295 Gegner. 1.1.3 zeichnete 14 einzelne Marker samt Spritzern. Im Lauf mit
+1.1.4 traf der Sprengsatz 293 Gegner. Die 28 sichtbaren Marker standen für
+250 Abschüsse. Der Extremtest lud jeweils 300 Schwarmgegner als Lastfall.
+Der WLAN-Lauf mit dem Poco als Gastgeber traf 257 Gegner. Am Windows-Gast
+erschienen kompakte Bodenspritzer und Gruppenmarker mit bis zu 13 Abschüssen
+pro Marker. Die Einzeleffekte können bei einem engen Massenabschuss weiterhin
+auf der Bildschirmfläche überlappen.
+[Vorher auf dem Poco](D:/WS2-Abschussfeedback-20261208/Marker-Poco-1.1.3/salve.png) ·
+[Nachher auf dem Poco](D:/WS2-Abschussfeedback-20261208/Marker-Poco-1.1.4/salve.png) ·
+[Ausgangsmessung](D:/WS2-Abschussfeedback-20261208/Marker-Poco-1.1.3/marker-messung.json) ·
+[Vergleichsmessung](D:/WS2-Abschussfeedback-20261208/Marker-Poco-1.1.4/marker-messung.json) ·
+[WLAN-Gastmessung](D:/WS2-Abschussfeedback-20261208/Marker-Poco-1.1.4-LAN/gast-messung.json)
+
+Windows x64 und Android ARM64 wurden mit Unreal Engine 5.9.0 Preview 2 gebaut.
+Die Paketprüfung bestätigte 73 identische Spieldateien und beide Prüfsummen.
+Das Poco installierte APK-Code 21 bei unveränderter Paket-ID und
+Erstinstallationszeit. Fünf gezielte Unreal-Tests bestanden. Die Python-Suite
+meldete 148 Tests mit einem Skip. Im Gegenlauf lauschte Windows am bereits
+freigegebenen WLAN-Pfad auf UDP 7777. Das Poco trat per Direktverbindung als
+Leonidas bei und der Windows-Host meldete zwei Spieler im Kurpark. Die
+Firewallprüfung bestätigte die bestehenden drei lokalen Regeln. Die 30
+Dateien der neuen Windows-Installation stimmen mit dem Staging überein. Die
+vorherige Installation wurde unter `D:/WS2-1.1.4-WLAN-Gegenlauf/Windows-vor-1.1.4`
+gesichert und per SHA-256 abgeglichen.
+[Windows-Spielordner](C:/Users/HP/Documents/Codex/WiesbadenSurvivors2-Spielen/Windows) ·
+[WLAN-Gegenlauf](D:/WS2-1.1.4-WLAN-Gegenlauf/bericht.json) ·
+[Firewallprüfung](D:/WS2-1.1.4-WLAN-Gegenlauf/firewall-check.log)
+[Windows-ZIP](D:/WS2-1.1.4-Pakete-20261208/WiesbadenSurvivors2-1.1.4-Windows-x64.zip) ·
+[Android-APK](D:/WS2-1.1.4-Pakete-20261208/WiesbadenSurvivors2-1.1.4-Android-arm64.apk) ·
+[Prüfsummen](D:/WS2-1.1.4-Pakete-20261208/SHA256SUMS.txt) ·
+[Unreal-Tests](D:/WS2-Abschussfeedback-20261208/Marker-Regression-nachher/game.log)
+
+Im paketierten Windows-Spiel bestanden alle sechs Messer- und
+Kettensägenangriffe. Der Test erfasste bis zu 300 gleichzeitig aktive Gegner
+beim Messer und 284 bei der Säge. Für beide Waffen wurden je drei
+Tonwiedergaben bei geöffnetem Effektkanal ausgelöst. Die Musik war während
+dieser Messung ausgeschaltet.
+[Angriffsprotokoll](D:/WS2-1.1.4-Messer-und-Saege/Abnahme/bericht.json)
+
+Zur Family-&-Friends-Vorabversion gehören beide geprüften Pakete, die
+SHA-256-Datei und drei Screenshots. Der Tag `v1.1.4` gehört zum Release-Zweig
+`ws2/unified-playtest-20261208`. Der bestehende Windows-Workflow verwendet
+einen selbstgehosteten Unreal-5.8-Runner. Für die lokal gebauten
+Unreal-5.9-Pakete gibt es auf GitHub einen eigenen Download- und Prüfsummenlauf.
+[Release-Notizen](Docs/Release/v1.1.4/NOTIZEN.md) ·
+[GitHub-Release](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.4) ·
+[Downloadprüfung](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/workflows/release-downloads.yml)
+
+## Gemeinsame Testversion 1.1.3
+
+Leonidas' Fähigkeit Löschstrahl nutzt dieselbe durchgehende Schlauchgeometrie
+wie seine Startwaffe. Der Strahl setzt an der animierten Düse an und endet an
+der ersten Deckung. Die Fähigkeit verteilt ihre Wirkung auf drei Drucktakte
+mit abnehmender Stärke hinter dem ersten Ziel. Bis zu vier Gegner je Takt
+werden getroffen. Die normalen Waffenangriffe warten, bis der Druck nachlässt.
+Der bestehende Neun-Sekunden-Cooldown bleibt erhalten.
+
+Der direkte Vorher-nachher-Test zeigt am vorderen Ziel 36,00 LP Verlust in einem
+Treffer in 1.1.2 und dreimal 12,00 LP in 1.1.3. Das Ziel hinter der Spielfigur
+blieb ungetroffen. Zeitmessungen mit den fertigen Windows- und Android-Paketen
+erfassten je drei Drucktakte mit rund 0,15 s Abstand und null Wasserprojektile.
+Die getrennten Bildläufe zeigen den Strahl bei 286 aktiven Gegnern unter
+Windows und bei 285 auf dem Poco F7 Pro. Beim Android-Bildlauf verzögerte die
+interne Bildschirmaufnahme die Ausführung. In der Zeitmessung ohne Aufnahme
+liefen alle drei Takte. Das Poco aktualisierte das Basisspiel auf APK-Code 20
+bei gleichem Paketnamen und unveränderter Erstinstallationszeit.
+[Windows-ZIP](D:/WS2-1.1.3-Pakete-20261208/WiesbadenSurvivors2-1.1.3-Windows-x64.zip) ·
+[Android-APK](D:/WS2-1.1.3-Pakete-20261208/WiesbadenSurvivors2-1.1.3-Android-arm64.apk) ·
+[Prüfsummen](D:/WS2-1.1.3-Pakete-20261208/SHA256SUMS.txt) ·
+[Windows-Kampfbild](D:/WS2-Abschussfeedback-20261208/Windows-1.1.3/kraftstrahl.png) ·
+[Android-Kampfbild](D:/WS2-Abschussfeedback-20261208/Poco-1.1.3/kraftstrahl.png) ·
+[Windows-Zeitmessung](D:/WS2-Abschussfeedback-20261208/Windows-1.1.3/bericht.json) ·
+[Android-Zeitmessung](D:/WS2-Abschussfeedback-20261208/Poco-1.1.3/bericht.json)
+
+Vier gezielte Unreal-Tests bestanden. Die Python-Suite meldete 148 Tests mit
+einem Skip. Beim Abschussfeedback zeigte der reproduzierte 1.1.2-Lastfall
+51 Abschussereignisse im selben Takt, davon wurden 14 gezeichnet. Dieser
+Lastfall führte zur Überarbeitung des Effektbudgets in 1.1.4.
+[Unreal-Tests](D:/WS2-Abschussfeedback-20261208/Unreal-Tests/game.log) ·
+[Messung des Abschussbudgets](D:/WS2-Abschussfeedback-20261208/Ausgang/burst-baseline.json)
+
+Im WLAN lud das Poco als Gastgeber zu Brandmauer ein. Der Windows-Gast trat
+bei, zeigte den replizierten Wasserstrahl und spielte mit Leonidas und
+Kiosk-Manni Welle 1. In der Android-Aufnahme befindet sich die von Leonidas
+manuell ausgelöste Fähigkeit in der Abklingzeit. Für diese Version stehen der
+WLAN-Gegenlauf mit Windows als Host und die GitHub-Veröffentlichung aus.
+[WLAN-Kampf](D:/WS2-Abschussfeedback-20261208/WLAN-1.1.3/kampf.png) ·
+[Windows-Gastprotokoll](D:/WS2-Abschussfeedback-20261208/WLAN-1.1.3/guest.trace)
+
+## Gemeinsame Testversion 1.1.2
+
+Windows x64 und Android ARM64 wurden mit Unreal Engine 5.9.0 Preview 2 gebaut.
+Beide SHA-256-Prüfsummen wurden gegen die fertigen Pakete bestätigt. Der
+Paketprüfer bestätigte 73 identische Spieldateien. Das Poco F7 Pro aktualisierte
+das Basisspiel von APK-Code 18 auf 19. Paket-ID und Zeitpunkt der
+Erstinstallation blieben gleich.
+[Windows-ZIP](D:/WS2-1.1.2-Pakete-20261208/WiesbadenSurvivors2-1.1.2-Windows-x64.zip) ·
+[Android-APK](D:/WS2-1.1.2-Pakete-20261208/WiesbadenSurvivors2-1.1.2-Android-arm64.apk) ·
+[Prüfsummen](D:/WS2-1.1.2-Pakete-20261208/SHA256SUMS.txt) ·
+[Paketprüfung](D:/WS2-1.1.2-Pakete-20261208/paired-package-verification.json)
+
+Die beiden Paketfassungen spielten zusammen per WLAN. Das Poco richtete die
+Brandmauer-Lobby mit Sylvia ein und Windows trat mit Leonidas bei. Die Partie
+endete in Welle 1 mit bis zu 45 gleichzeitig aktiven Gegnern und 33 Abschüssen.
+Die Windows-Aufzeichnung erfasste bei 12 Dartpfeilen Zwischenpositionen auf
+der Höhenachse. In 1.213 auswertbaren gegnerischen Bewegungsintervallen lag
+die größte Pause nach Ende der Überblendung bei 6,34 ms.
+[LAN-Lobby](D:/WS2-Kampf-20261208/WLAN-Paket-1.1.2/lobby-zwei-spieler.png) ·
+[Dartflug](D:/WS2-Kampf-20261208/WLAN-Paket-1.1.2/dart-motion.json) ·
+[Gegnerbewegung](D:/WS2-Kampf-20261208/WLAN-Paket-1.1.2/guest-holds.json)
+
+Die Python-Suite meldete 148 Tests mit einem Skip. Offen sind der Gegenlauf
+mit Windows als WLAN-Host, längere Koop-Partien mit beiden Paketfassungen und
+die Veröffentlichung auf GitHub.
+
+## Messung der LAN-Gastansicht
+
+Im Brandmauer-Einsatz „Innenstadt“ war das unveränderte Poco mit 1.1.1 der
+WLAN-Gastgeber. Windows lief als Gast mit 1280 × 720 im Offscreen-Modus.
+Beide Läufe spielten die erste Welle mit derselben Figur und Eingabefolge.
+Die Spitzenlast lag bei 38 beziehungsweise 31 Gegnern. Die Auswertung zählt
+nur aufeinanderfolgende Positionsupdates mit Bewegung in ähnlicher Richtung.
+
+| Windows-Gast | Updates | Überblendung mindestens 8 ms vor dem nächsten Update beendet | Median zwischen empfangenen Gegnerupdates |
+| --- | ---: | ---: | ---: |
+| 1.1.1 aus dem unveränderten Paket | 1.961 | 580 (29,58 %) | 61,63 ms |
+| Vergleichsbuild mit korrigierter Überblendung | 2.098 | 33 (1,57 %) | 60,97 ms |
+
+Gegner und Spielergeschosse behalten zwischen Positionsupdates einen
+Zeitpuffer von einem 60-Hz-Bild. Die Überblendung endet spätestens nach
+100 ms an der bestätigten Position. Höhe und Flugneigung der Geschosse
+laufen ebenfalls über diesen Zeitraum. Der Regressionstest für beobachtete
+WLAN-Abstände schlug vor der Korrektur fehl. Danach bestanden die drei Tests
+für Gegnerbewegung, Projektilbewegung und Löschwasser.
+[Ausgangsmessung](D:/WS2-Kampf-20261208/WLAN-Gast-1.1.1/pose-holds-before.json) ·
+[Vergleichsmessung](D:/WS2-Kampf-20261208/WLAN-Gast-Vergleich/pose-holds-after.json) ·
+[Regressionstests](D:/WS2-Kampf-20261208/WLAN-Gast-1.1.1/Regression-nachher/game.log)
+
+## Gemeinsame Testversion 1.1.1
+
+Figuren erhalten ihren eingetragenen Startbonus in Lebenspunkten. Leonidas
+beginnt mit 110 LP, Bollwerk mit 125 LP. Der Wasserstrahl bleibt durchgehend
+sichtbar, verteilt seine Wirkung aber nur auf die vier vordersten Ziele.
+Schaden, Rückstoß und Verlangsamung nehmen hinter dem ersten Treffer ab.
+In Welle 1 erhält der Zweier-Koop 80 statt 72 Gegnerauswahlen vor Packmitgliedern.
+Der zusätzliche Druck läuft bis Welle 5 aus. Die Vorwarnung für den Einlauf
+bleibt bei 0,64 Sekunden.
+
+Windows und Android wurden mit UE 5.9.0 Preview 2 gebaut. Der Paketprüfer
+bestätigte 73 identische Spieldateien und die Windows-ZIP-Mitglieder gegen
+das Staging-Verzeichnis. Das Poco F7 Pro aktualisierte 1.1.0 auf 1.1.1
+(Code 18) mit unveränderter Paket-ID und Erstinstallationszeit. Im dichten
+Kurpark-Lasttest hielten der sichtbare Strahl und die Aufprallspritzer bei
+bis zu 300 Gegnern zusammen. 47 protokollierte Drucktakte lösten höchstens
+vier Treffer pro Takt und null Wasserprojektile aus.
+[Windows-ZIP](D:/WS2-1.1.1-Pakete-20261208/WiesbadenSurvivors2-1.1.1-Windows-x64.zip) ·
+[Android-APK](D:/WS2-1.1.1-Pakete-20261208/WiesbadenSurvivors2-1.1.1-Android-arm64.apk) ·
+[Prüfsummen](D:/WS2-1.1.1-Pakete-20261208/SHA256SUMS.txt) ·
+[Poco-Gefecht](D:/WS2-Kampf-20261208/Poco-1.1.1/dichte-welle.png)
+
+Am Warmen Damm erreichte der automatisierte Windows-Bewegungs- und
+Ausweichtest ohne Unverwundbarkeit in beiden Versionen Welle 2. In beiden
+Läufen erschienen in der ersten Welle alle 67 geplanten Gegner. Bei Ablauf
+waren in 1.1.0 noch 18 Gegner aktiv, in 1.1.1 noch 31. Zwei Windows-Prozesse
+bestätigten die getrennte Belohnung und persönliche Händlerkasse der 1.1.1.
+Sechs gezielte Unreal-Tests bestanden. Die Python-Suite lief mit 148 Tests
+und einem Skip durch.
+[Unreal-Tests](D:/WS2-Kampf-20261208/Regression-Nachher/results.json) ·
+[Windows-Gefecht](D:/WS2-Kampf-20261208/Bewegte-Startwelle-1.1.1/welle1.png) ·
+[Koop-Test](D:/WS2-Kampf-20261208/Koop-1.1.1/report.json)
+
+Abnahmegrenzen dieser Fassung sind ein längerer realer Windows–Android-Koop
+und der manuelle Eindruck von Kamerabewegung, Stößen und Audio im Kampf.
+Die Arbeitskopie bindet ihre erzeugten Verzeichnisse `Intermediate`,
+`Saved/StagedBuilds` und `Binaries` über Verknüpfungen nach
+`D:/WS2-Unreal-Ausgaben-20261208` ein. Die verschobenen Dateien wurden per
+SHA-256 geprüft. Der Projekt-Vorabcheck bestand danach mit 20,8 GiB frei auf C:.
+
+## Gemeinsame Testversion 1.1.0
+
+Unreal Engine **5.9.0 Preview 2**, Changelist 60738873, wurde am 8. Dezember
+2026 auf `D:/Epic-Unreal/UE_5.9` eingerichtet. Epic bestätigte die Installation
+mit Windows x64 und Android. Der Download von Red Dead Redemption 2 lief
+anschließend weiter. Die Vorabchecks für Engine, Android-Toolchain und beide
+Spielpakete bestanden. Der Editor-Build bestand nach Korrektur eines
+gleichnamigen Parameters. Zehn native Unreal-Tests bestanden,
+darunter Wahlchronik, Strahlverlauf und Deckung, Waffenhaltung, LAN-Flugneigung
+und gespeicherte bzw. unvollständige Update-Dateien. Android ARM64 wurde mit
+ETC2 gebaut. Beide Pakete sind lokal verfügbar. Die Prüfung des korrigierten
+Paars bestätigt 73 identische Spieldateien und gleicht jedes Windows-ZIP-Mitglied
+mit dem Staging-Verzeichnis ab. Die Python-Suite lief mit 148 Tests und einem
+Skip durch. Der korrigierte Stand bestand anschließend erneut alle zehn
+gezielten Unreal-Tests.
+[Windows-ZIP](D:/WS2-1.1.0-Pakete-Korrigiert-20261208/WiesbadenSurvivors2-1.1.0-Windows-x64.zip) ·
+[Android-APK](D:/WS2-1.1.0-Pakete-Korrigiert-20261208/WiesbadenSurvivors2-1.1.0-Android-arm64.apk) ·
+[Prüfsummen](D:/WS2-1.1.0-Pakete-Korrigiert-20261208/SHA256SUMS.txt) ·
+[Paketprüfung](D:/WS2-1.1.0-Pakete-Korrigiert-20261208/paired-package-verification.json) ·
+[Unreal-Testliste](D:/WS2-1.1.0-Pruefung-20261208/Automation-Endstand/results.json)
+
+Die Arbeitskopie `ws2/unified-playtest-20261208` führt Basisspiel und
+Brandmauer zusammen. Die Wahlchronik zeigt die beiden Wahlgänge vom
+8. Dezember 2026 mit **41** und **44** Stimmen für Ulrich Siegmund.
+Im fiktiven Einsatz markieren Auszählung und Lichtbruch die ersten beiden
+Wellen. Die vorhandenen Meshy-Kulissen sind eingebunden.
+
+Windows und Android verwenden dieselbe Projektversion. Die signierte APK
+aktualisierte das Basisspiel `0.6.0-Beta1` (Versionscode 15) auf dem Poco F7 Pro
+per `adb install -r` auf 1.1.0 (Code 17). Paket-ID und Zeitpunkt der
+Erstinstallation blieben gleich. Beide APKs verwenden `bUseExternalFilesDir=true`.
+Titel, Brandmauer und das Spielmenü im laufenden Einsatz ließen sich per Touch öffnen.
+[Android-Hauptmenü](D:/WS2-1.1.0-Pruefung-20261208/Poco-Final/title.png) ·
+[Spielmenü im Koop](D:/WS2-1.1.0-Pruefung-20261208/WLAN-Windows-Poco/poco-spielmenue.png) ·
+[Wahlchronik auf Windows](D:/WS2-1.1.0-Pruefung-20261208/Wahlchronik-Final/wahlchronik.jpg)
+
+Der Update-Dienst sucht ein vollständiges Paketpaar und prüft das heruntergeladene
+Plattformpaket mit dem GitHub-SHA-256. Eine Windows-Entwicklungsinstanz mit
+simulierter Installationsversion 0.5.4 lud das echte Windows-ZIP 0.5.5 mit
+387.802.105 Bytes automatisch von GitHub und bestätigte die Prüfsumme.
+[Download-Testbericht](D:/WS2-1.1.0-Pruefung-20261208/Update-Download-GitHub/bericht.json) ·
+[Mod-Beschreibung](Mods/Brandmauer/README.md)
+
+Über WLAN fand Windows das Poco als Gastgeber. Beide warteten in der Lobby,
+spielten Brandmauer bis Welle 2 und wählten jeweils fünf eigene Belohnungen.
+Windows erwarb einen Schraubenschlüssel für 10 Material, das Poco eine
+Kettensäge für 14. Beide Käufe wurden dem jeweiligen Spieler berechnet.
+Nach der Rückkehr des Poco ins Titelmenü setzte Windows die Runde solo in Welle 3 fort.
+[WLAN-Testbericht](D:/WS2-1.1.0-Pruefung-20261208/WLAN-Windows-Poco/bericht.json) ·
+[Windows-Loopback](D:/WS2-1.1.0-Pruefung-20261208/Windows-LAN-Final/report.json)
+
+In der Gegenrichtung fand das Poco die Windows-Runde über die LAN-Suche.
+Die Windows-Firewall blockierte den Beitritt beim neuen EXE-Pfad im als
+öffentlich eingestuften WLAN. Der paketierte Assistent `LAN_Setup.ps1`
+unterstützt eine einmalige Freigabe am festen Installationspfad mit
+Subnetz- und Portbegrenzung. Für die Abnahme fehlen der Gegenlauf nach dieser
+Einrichtung und der APK-Download aus 1.1.0 mit einem veröffentlichten Nachfolgepaket.
+
+Der GitHub-Windows-Lauf der vorherigen Version wartet auf einen
+Self-hosted Runner. Bei der Abfrage am 8. Dezember war für das Repository
+kein Runner registriert. Der Release-Workflow fordert weiter `unreal-5.8`.
+Der vorhandene Preview-Workflow benötigt `windows`, `x64`, `unreal-5.9`,
+`gpu` und die Repositoryvariable `UE59_ROOT`. Ein gemeinsamer automatisierter
+Paketlauf braucht zusätzlich die Android-Toolchain und die Release-Signatur
+auf dem Runner.
+[GitHub Actions](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/47988624703)
+
+### Run-and-Gun im Entwicklungsstand
+
+Leonidas' reguläre Schlauchwaffe hält einen sichtbaren Wasserstrahl an der
+gerenderten Düse. Der Host berechnet die Treffertakte, bremst getroffene Gegner
+und schneidet Wasser an der ersten Deckung ab. Der LAN-Gast bekommt die
+anhaltende Strahlgeometrie und übernimmt die Neigung ballistischer Geschosse
+aus denselben Flugzuständen wie der Host. Die Wasserprobe prüft auch
+Aufprall-Spritzer und zusammenhängende Darstellung zwischen den Treffertakten.
+Im Kurpark mit bis zu 300 Gegnern lief der Strahl zwischen den Treffertakten
+auf Windows und dem Poco weiter. Windows zeichnete 67 Drucktakte und 818
+Trefferereignisse auf, das Poco 62 Drucktakte und 794 Trefferereignisse im
+aufgezeichneten Abschnitt. Beide Läufe hatten null Wasserprojektile. In beiden
+Aufnahmen sind Abschussmarkierungen und der Strahl sichtbar. Die Mixer-Traces
+bestätigen Wasser-, Aufprall- und Abschussklang. Am Poco bestätigte der
+Koop-Mitschnitt auch die Kettensäge bei aktivem Audiogerät. Die subjektive
+Hörabnahme im Gefecht steht aus.
+[Windows-Kampfaufnahme](D:/WS2-1.1.0-Pruefung-20261208/Wasser-Windows-Final/kampf.png) ·
+[Poco-Kampfaufnahme](D:/WS2-1.1.0-Pruefung-20261208/Poco-Final/dichte-welle-b.png) ·
+[Windows-Testbericht](D:/WS2-1.1.0-Pruefung-20261208/Wasser-Windows-Final/results.json) ·
+[Poco-Testbericht](D:/WS2-1.1.0-Pruefung-20261208/Poco-Final/dichte-welle.json)
+
 Stand 8. Dezember 2026. **Das Basisspiel 0.6.0-Beta1 ist seit dem 7. Dezember um 15:04 Uhr MEZ als GitHub-Vorabversion für Windows x64 und Android ARM64 veröffentlicht.** Beide Dateien in `Dist` stimmen mit den veröffentlichten SHA-256-Prüfsummen überein. Testanleitung, Änderungen und Einschränkungen stehen in den [Release-Notizen](Docs/Release-0.6.0-Beta1.md). [GitHub-Release 0.6.0-Beta1](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.6.0-Beta1)
 
 **Abgleich mit Freebuff `hggtgzu` am 8. Dezember.** Der Chat „Potato-Spielstil beobachten und kopieren“ dokumentiert die Paketierung der eigenständigen Mod-Ausgabe, standardmäßig sichtbare Maschinen-Skins und die Reparatur von drei fehlenden Materialreferenzen. Die beiden Quelldateien im Freebuff-Projektordner stammen noch aus dem frühen Abstimmungsprototyp. Der Hauptcheckout, `origin/master` und der Release-Tag `v1.0.0-Brandmauer` zeigen nach dem abgeschlossenen Upload auf denselben aktuellen Release-Commit; die Prüfung erfolgte am 8. Dezember mit `git rev-parse HEAD` und `git ls-remote`. Dort startet die aktuelle Konfiguration direkt in `1.0.0-Brandmauer` mit Maschinen-Skins.
@@ -56,9 +360,10 @@ Der Entwicklungsstand meldet im Titelmenü, sobald auf GitHub eine Fassung neuer
 
 - **Quelle und Takt.** Beim Start der Sitzung fragt `UWS2UpdateService` einmal pro Sitzung die öffentliche Release-Liste `https://api.github.com/repos/chaotiKKK/Wiesbaden-Survivors-2/releases?per_page=20` ab: ein Versuch, 10 s Zeitlimit, höchstens 2 Mio. Bytes Antwort. Entwürfe bleiben außen vor, Vorabfassungen zählen mit. Fehler (offline, HTTP-Fehler, unbrauchbares JSON) landen nur im Log; das Spiel bleibt unverändert spielbar.
 - **Vergleich.** `WS2Update` (WS2Core) liest die lokale Fassung aus `ProjectVersion` (`0.6.0-Beta1`) und vergleicht numerisch, danach die Vorabkennung: `0.6.0-Beta1 < 0.6.0-Beta2 < 0.6.0 < 0.6.1 < 0.6.10`. Nur Seiten unter `https://github.com/…` werden angenommen.
+- **Produktlinie.** Basis- und Brandmauer-Releases liegen im selben GitHub-Feed. `SelectNewest` nimmt nur Tags derselben Linie: Der Mod-Titel (`1.0.0-Brandmauer`) sieht keine Basis-Releases, der Basistitel keine Brandmauer-Releases. Der gemischte Feed-Test ist am 8. Dezember ergänzt worden; ohne UE 5.9 konnte er noch nicht ausgeführt werden.
 - **Anzeige.** Ein Banner sitzt zwischen Menü und Versions-/Tickerleiste: `UPDATE  Version 0.6.1 ist verfügbar`, dazu **RELEASE ÖFFNEN** (Browser) und **AUSBLENDEN**. AUSBLENDEN merkt den Tag dauerhaft in `[WS2.Update] DismissedTag` in `GameUserSettings.ini`, damit dieselbe Fassung nicht wiederholt stört; die nächste Fassung erscheint wieder. Der Startknopf behält den Fokus, ohne Treffer klappt das Banner vollständig ein. Der Hinweis sitzt im Titelmenü: Wer direkt einen Spielstand lädt, sieht ihn beim nächsten Titelbesuch.
 - **Schalter.** `-ws2noupdate` schaltet die Prüfung ab; `-ws2updateapi=<url>` ersetzt die Quelle für Tests (HTTPS oder lokales HTTP). `WS2CheckForUpdates` prüft erneut, `WS2OpenUpdatePage` öffnet die Release-Seite. Für Abnahmeläufe rufen `-ws2dismissat=<s>`, `-ws2openat=<s>` und `-ws2recheckat=<s>` (nur Nicht-Shipping) zeitgesteuert exakt `DismissUpdate`, `OpenUpdateRelease` bzw. eine erneute Prüfung auf; ohne diese Schalter ändert sich nichts.
-- **Geprüft.** Editor-Build unter Unreal 5.9; die Automation-Tests `WS2.Update.VersionComparison`, `WS2.Update.ReleaseSelection`, `WS2.Update.NoticeState` und `WS2.Update.EndpointPolicy` bestehen (Versionsordnung inklusive `Beta2 < Beta10`, Entwürfe, fehlende Release-Seiten, mehrere neuere Releases, kaputtes und Nicht-Array-JSON, leere lokale Fassung, Hinweisregel mit gemerktem Tag). Laufzeitproben im Spiel (960×540, Ersatz-Feed):
+- **Geprüft (Stand vor dem 8. Dezember).** Editor-Build unter Unreal 5.9; die Automation-Tests `WS2.Update.VersionComparison`, `WS2.Update.ReleaseSelection`, `WS2.Update.NoticeState` und `WS2.Update.EndpointPolicy` bestehen (Versionsordnung inklusive `Beta2 < Beta10`, Entwürfe, fehlende Release-Seiten, mehrere neuere Releases, kaputtes und Nicht-Array-JSON, leere lokale Fassung, Hinweisregel mit gemerktem Tag). Der am 8. Dezember ergänzte Produktlinien-Test war in diesem Lauf noch nicht enthalten. Laufzeitproben im Spiel (960×540, Ersatz-Feed):
   - **AUSBLENDEN**, über den dev-Schalter ausgelöst: Log `WS2 UPDATE dismiss tag=0.7.0-Beta1`; danach steht `[WS2.Update] DismissedTag=0.7.0-Beta1` in `GameUserSettings.ini`, und das Banner ist im laufenden Menü eingeklappt (`SeamDismissed.png`). Ein Neustart mit demselben Feed zeigt trotz `status=update` kein Banner (`SeamRestartHidden2.png`); ein Feed mit `v0.7.1-Beta1` bringt es zurück (`SeamNewerTag.png`). Die Einstellungsdatei wurde am Ende auf den Ausgangsstand zurückgesetzt. Logzeilen und der beobachtete INI-Stand liegen neben den Screenshots in `Saved/Screenshots/WindowsEditor/UpdateSeamProof.txt`.
   - **Erneute Prüfung.** Ein gültiger Feed ohne neueren Stand – auch ein leerer oder nur gefilterter Feed – entfernt den Hinweis jetzt sofort. Lauf mit `-ws2recheckat=8`: erster Abruf `status=update tag=v0.7.0-Beta1` (Banner in `StaleBefore.png` bei 8 s), zweiter Abruf `status=current` (kein Banner in `StaleReset.png` bei 14 s). Der neue Lauf belegt das Entfernen; ein Lauf mit dem alten Code wurde nicht wiederholt. Ein weiterer Lauf gegen den finalen Build lieferte beim zweiten Abruf `[]`; Log `status=current` und `EmptyReset.png` ohne Banner belegen auch den leeren Feed end-to-end. Die Zustandsregel liegt als reine Funktion `WS2Update::ApplyCheckResult` vor und ist mit `WS2.Update.NoticeState` (neuer Tag, älterer Tag, leerer Feed, erneuter neuer Tag) gepinnt.
   - **URL-Policy.** `WS2Update::IsAllowedEndpoint` lässt HTTPS überall und HTTP nur für `127.0.0.1`, `localhost` oder `[::1]` zu; Userinfo, Lookalike-Hosts, leere oder ungültige Bracket-Hosts, fehlende Hosts und andere Schemata werden abgewiesen. Der Test `WS2.Update.EndpointPolicy` deckt unter anderem `http://192.168.1.10`, `http://127.0.0.1.example`, `http://[::1]example.com`, `https://[]`, `https://[x]`, `https://[:::]`, `https://[1::2::3]` sowie Ports außerhalb 1–65535 ab.
@@ -66,6 +371,7 @@ Der Entwicklungsstand meldet im Titelmenü, sobald auf GitHub eine Fassung neuer
   - Der echte GitHub-Abruf meldet `status=current`; das Titelmenü bleibt dabei ohne Banner (`UpdateCurrent.png`).
   - Weitere Belege im selben Ordner: `UpdateLateFeed.png`, `UpdateAfterRefactor.png` und `UpdateCacheCheck.png` (Banner bei sofortiger und bei 8 s verzögerter Antwort), `UpdateDismissed2.png` (vorab gesetzter Tag hält das Banner aus).
   - Zwei Laufzeitfehler fielen dabei auf und sind behoben: `DisplayVersion` wird nun auch auf den gemerkten Tag angewendet (ein `v`-Präfix verhinderte das Ausblenden), und `CheckNow` respektiert `-ws2noupdate`.
+  - **Brandmauer-Mod-Titel (Quellstand).** Er bindet denselben Dienst seit dem 8. Dezember an; die Produktlinienfilterung verhindert, dass Basis- und Mod-Releases sich gegenseitig angeboten werden. Ein Paket-/Laufzeitnachweis dafür fehlt ohne UE 5.9.
 
 ## 3fach AAA: Treffergewicht, Spieler-Treffer und Bildschirm-Feedback
 
@@ -1668,3 +1974,16 @@ Die alte APK und die alte Summendatei sind entfernt.
 Details in `Docs/Release-1.0.0-Brandmauer.md` und
 `Mods/Brandmauer/Release/status.md`.
 [GitHub-Prüfsummen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.0.0-Brandmauer/SHA256SUMS.txt)
+
+**Quellstand-Nachbesserung (noch nicht in `-r2`/`-r4`):** Der Mod-Titel ist an
+den vorhandenen `UWS2UpdateService` angebunden und zeigt bei einem neueren
+GitHub-Release dasselbe Banner mit Release-Link und Ausblenden wie der
+Basistitel; der `WS2.Update/DismissedTag` wird geteilt. Die Gegnerkill-Effekte
+liegen jetzt durchgehend in Rot: vier Marker, eine Bodenwelle für alle Kills und
+ein Splash aus Kern, Rim, Funken und Splittern. Die Caps bleiben bei 14 Cues und
+3 Bodensparken. Die 3D-Assets stammen weiterhin aus der vorhandenen Meshy-Charge;
+neue Meshy-Aufträge waren ohne Key nicht möglich, und die Parteimarken sind
+Originale. Windows und Android führen beide die Kennung `1.0.0-Brandmauer`. Ein
+neuer Build ist blockiert, weil UE 5.9 fehlt (`UE59_BUILD_ENV_BLOCKED`; damals
+22,6 GiB, aktuell rund 22 GiB frei auf `C:`); die veröffentlichten Hashes gelten
+unverändert nur für `-r2`/`-r4`.

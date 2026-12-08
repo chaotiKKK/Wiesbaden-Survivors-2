@@ -1,5 +1,6 @@
 #include "WS2Crowd.h"
 
+#include "Algo/Count.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -40,21 +41,35 @@ namespace
 
 	const FDefeatLook EnemyDefeatLooks[] =
 	{
-		{TEXT("ordinary"), {2.30f, 1.36f, 0.58f}, {0.21f, 0.14f, 0.086f}, {0.44f, 0.28f, 0.17f}, 2.74, 1.23, 8, false},
-		{TEXT("armored"), {1.73f, 1.09f, 0.48f}, {0.16f, 0.13f, 0.103f}, {0.27f, 0.34f, 0.41f}, 2.9, 1.34, 7, true, true},
-		{TEXT("volatile"), {1.95f, 0.63f, 0.24f}, {0.19f, 0.10f, 0.062f}, {0.33f, 0.18f, 0.10f}, 3.8, 1.51, 8, true},
-		{TEXT("arcane"), {0.46f, 1.35f, 1.10f}, {0.09f, 0.16f, 0.143f}, {0.15f, 0.30f, 0.27f}, 2.6, 1.30, 6, true},
-		{TEXT("elite"), {1.87f, 1.36f, 0.61f}, {0.20f, 0.15f, 0.088f}, {0.45f, 0.31f, 0.18f}, 3.3, 1.56, 8, true, true},
-		{TEXT("corroded"), {0.84f, 1.86f, 0.33f}, {0.20f, 0.41f, 0.09f}, {0.24f, 0.63f, 0.15f}, 1.55, 1.9, 7, false}
+		{TEXT("ordinary"), {2.30f, 0.24f, 0.10f}, {0.24f, 0.11f, 0.08f}, {0.58f, 0.16f, 0.10f}, 2.74, 1.23, 8, false},
+		{TEXT("armored"), {2.05f, 0.18f, 0.09f}, {0.20f, 0.10f, 0.09f}, {0.42f, 0.19f, 0.18f}, 2.9, 1.34, 7, true, true},
+		{TEXT("volatile"), {2.55f, 0.30f, 0.06f}, {0.28f, 0.09f, 0.04f}, {0.62f, 0.14f, 0.06f}, 3.8, 1.51, 8, true},
+		{TEXT("arcane"), {1.95f, 0.15f, 0.18f}, {0.20f, 0.08f, 0.12f}, {0.50f, 0.10f, 0.16f}, 2.6, 1.30, 6, true},
+		{TEXT("elite"), {2.65f, 0.28f, 0.07f}, {0.30f, 0.10f, 0.06f}, {0.72f, 0.20f, 0.09f}, 3.3, 1.56, 8, true, true},
+		{TEXT("corroded"), {1.70f, 0.24f, 0.06f}, {0.24f, 0.14f, 0.06f}, {0.48f, 0.24f, 0.08f}, 1.55, 1.9, 7, false}
 	};
 	static_assert(UE_ARRAY_COUNT(EnemyDefeatLooks) == static_cast<int32>(EDefeatProfile::Corroded) + 1);
-	constexpr int32 MaxDefeatCues = 14;
+	constexpr int32 MaxDefeatCues = 28;
+	constexpr int32 MaxDetailedDefeats = 12;
+	constexpr int32 MaxOrdinaryDetailedDefeats = 9;
+	constexpr float DefeatMergeWindow = 0.06f;
+	constexpr float DefeatMarkerHeadStart = 0.16f;
 	constexpr int32 DefeatDataFloats = 3;
 	constexpr float ProgressCapture = 0.16f;
 	constexpr int32 DefeatMarkBars = 4;
 	constexpr int32 DefeatFixedGroundCards = 4;
 	constexpr int32 MaxDefeatGroundSparks = 3;
 	static_assert(DefeatFixedGroundCards + MaxDefeatGroundSparks == 7);
+
+	// Kill feedback is deliberately red across every profile: the X marker and
+	// the ground splash must read as one event even when debris and silhouette
+	// differ. Values above 1 are intentional HDR tints for the unlit cards.
+	const FLinearColor DefeatMarkRed(1.85f, 0.16f, 0.10f);
+	const FLinearColor DefeatMarkEliteRed(2.45f, 0.24f, 0.07f);
+	const FLinearColor DefeatGroundRed(1.65f, 0.10f, 0.07f);
+	const FLinearColor DefeatGroundEliteRed(2.20f, 0.17f, 0.05f);
+	const FLinearColor DefeatMarkOutlineRed(0.06f, 0.004f, 0.006f);
+	const FLinearColor DefeatGroundShadeRed(0.035f, 0.008f, 0.010f);
 
 	struct FDefeatCueTiming
 	{
@@ -67,7 +82,7 @@ namespace
 
 	FDefeatCueTiming DefeatCueTiming(float Age, bool bElite, float MotionScale)
 	{
-		const float MarkScale = 1.f - FMath::SmoothStep(bElite ? 0.19f : 0.16f, bElite ? 0.34f : 0.28f, Age);
+		const float MarkScale = 1.f - FMath::SmoothStep(bElite ? 0.26f : 0.22f, bElite ? 0.42f : 0.36f, Age);
 		const float Splash = FMath::Clamp(Age / (bElite ? 0.48f : 0.41f), 0.f, 1.f);
 		const float UnspentSpread = 1.f - FMath::Clamp(Age / 0.19f, 0.f, 1.f);
 		const float Spread = 1.f - UnspentSpread * UnspentSpread;
@@ -184,7 +199,7 @@ namespace
 
 	int32 AddGroundDefeatSplash(UInstancedStaticMeshComponent* Shade, UInstancedStaticMeshComponent* Light,
 		const FVector& Origin, const FVector& Travel, double Heading, double Radius, bool bElite,
-		float MotionScale, const FDefeatCueTiming& Timing, uint32 Seed)
+		bool bDetailed, double ClusterScale, float MotionScale, const FDefeatCueTiming& Timing, uint32 Seed)
 	{
 		if (!Shade || !Light || Timing.SplashOpacity <= 0.015f)
 		{
@@ -193,7 +208,8 @@ namespace
 		const float Progress = Timing.SplashProgress;
 		const double Spread = FMath::Lerp(0.80, static_cast<double>(Timing.SplashSpread), static_cast<double>(MotionScale));
 		const float PatternAge = MotionScale > 0.f ? Progress : 0.27f;
-		const double Length = FMath::Clamp(Radius * (bElite ? 8.6 : 8.0), 102.0, 202.0) * (0.59 + 0.52 * Spread);
+		const double Length = FMath::Clamp(Radius * (bElite ? 8.6 : 8.0), 102.0, 202.0)
+			* (0.59 + 0.52 * Spread) * ClusterScale;
 		const double Width = Length * (bElite ? 0.80 : 0.76);
 		const FVector Along = Travel.IsNearlyZero() ? FRotator(0.0, Heading, 0.0).Vector() : Travel;
 		const FVector Across(-Along.Y, Along.X, 0.0);
@@ -207,10 +223,14 @@ namespace
 		};
 		// A dark irregular rim separates the wet shape from pale paving. The two colored lobes break its symmetry.
 		int32 Cards = Place(Shade, Floor, 3.6, Heading - 19.0, Length, Width, 1, PatternAge, 1.f);
-		Cards += Place(Shade, Floor - Along * (Length * 0.04), 4.0, Heading + 26.0,
-			Length * 1.12, Width * 1.13, 2, PatternAge, 0.86f);
 		Cards += Place(Light, Floor + Across * (Width * 0.08), 5.0, Heading + 13.0,
 			Length * 0.80, Width * 0.79, 1, PatternAge, 0.96f - 0.24f * Progress);
+		if (!bDetailed)
+		{
+			return Cards;
+		}
+		Cards += Place(Shade, Floor - Along * (Length * 0.04), 4.0, Heading + 26.0,
+			Length * 1.12, Width * 1.13, 2, PatternAge, 0.86f);
 		Cards += Place(Light, Floor + Along * (Length * 0.24) - Across * (Width * 0.20), 5.4, Heading - 29.0,
 			Length * 0.62, Width * 0.53, 1, PatternAge, 0.82f - 0.22f * Progress);
 
@@ -275,17 +295,17 @@ void AWS2Crowd::InitEnemyDefeatMeshes()
 		EnemyDefeatDust.Add(bCanDrawCards ? MakeDefeatLayer(*this, *WeaponRenderPlane, *Atlas, Look.Dust, true, -1) : nullptr);
 	}
 	EnemyDefeatMarkOutline = MakeDefeatLayer(*this, *WeaponRenderCube, *WeaponRenderColor,
-		FLinearColor(0.013f, 0.017f, 0.025f), false, 0);
+		DefeatMarkOutlineRed, false, 0);
 	EnemyDefeatMarks.Add(MakeDefeatLayer(*this, *WeaponRenderCube, *WeaponRenderColor,
-		FLinearColor(0.80f, 0.94f, 1.06f), false, 0));
+		DefeatMarkRed, false, 0));
 	EnemyDefeatMarks.Add(MakeDefeatLayer(*this, *WeaponRenderCube, *WeaponRenderColor,
-		FLinearColor(1.14f, 0.73f, 0.25f), false, 0));
+		DefeatMarkEliteRed, false, 0));
 	EnemyDefeatGroundShade = bCanDrawCards ? MakeDefeatLayer(*this, *WeaponRenderPlane, *Atlas,
-		FLinearColor(0.021f, 0.027f, 0.035f), true, 2) : nullptr;
+		DefeatGroundShadeRed, true, 2) : nullptr;
 	EnemyDefeatGroundLight.Add(bCanDrawCards ? MakeDefeatLayer(*this, *WeaponRenderPlane, *Atlas,
-		FLinearColor(0.11f, 1.68f, 1.28f), true, 3) : nullptr);
+		DefeatGroundRed, true, 3) : nullptr);
 	EnemyDefeatGroundLight.Add(bCanDrawCards ? MakeDefeatLayer(*this, *WeaponRenderPlane, *Atlas,
-		FLinearColor(1.83f, 0.78f, 0.22f), true, 3) : nullptr);
+		DefeatGroundEliteRed, true, 3) : nullptr);
 }
 
 void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def, const FVector2D& FinalBlow,
@@ -300,20 +320,7 @@ void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& De
 	{
 		Profile = EDefeatProfile::Corroded;
 	}
-	if (ActiveEnemyDefeats.Num() == MaxDefeatCues)
-	{
-		const int32 Ordinary = ActiveEnemyDefeats.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
-		{
-			return Effect.Aperture == static_cast<float>(EDefeatProfile::Ordinary);
-		});
-		if (Ordinary == INDEX_NONE && Profile == EDefeatProfile::Ordinary)
-		{
-			return;
-		}
-		ActiveEnemyDefeats.RemoveAt(Ordinary == INDEX_NONE ? 0 : Ordinary, EAllowShrinking::No);
-	}
-
-	FWS2WeaponFx& Cue = ActiveEnemyDefeats.AddDefaulted_GetRef();
+	FWS2WeaponFx Cue;
 	Cue.Kind = EWS2WeaponFxKind::EnemyDefeat;
 	Cue.Style = Style;
 	Cue.Start = Arena->ArenaToWorld(Enemy.Pos);
@@ -322,15 +329,78 @@ void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& De
 	Cue.Aperture = static_cast<float>(Profile);
 	Cue.Size = Enemy.Radius;
 	Cue.StartHeight = Def.bFly ? 28.f : 0.f;
-	if (TraceEnemyDefeat() && EnemyDefeatTraceCount < 240)
+	const FDefeatLook& Look = EnemyDefeatLooks[static_cast<int32>(Profile)];
+	const auto TraceCue = [&](const FWS2WeaponFx* Visible)
 	{
-		++EnemyDefeatTraceCount;
-		WS2PackageTrace::Write(FString::Printf(
-			TEXT("ENEMY DEFEAT CUE profile=%s enemy=%s origin=(%.2f,%.2f) started=%.5f active=%d impulse=(%.3f,%.3f) family=%s"),
-			EnemyDefeatLooks[static_cast<int32>(Profile)].Name, *Def.Id, Cue.Start.X, Cue.Start.Y,
-			Cue.StartedAt, ActiveEnemyDefeats.Num(), Cue.End.X - Cue.Start.X, Cue.End.Y - Cue.Start.Y,
-			Style < EWS2WeaponStyle::Count ? WS2WeaponVisual::Profile(Style).Family : TEXT("untyped")));
+		if (TraceEnemyDefeat() && EnemyDefeatTraceCount < 240)
+		{
+			++EnemyDefeatTraceCount;
+			const FVector2D Mark = Visible ? Visible->Start : Cue.Start;
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("ENEMY DEFEAT CUE profile=%s enemy=%s origin=(%.2f,%.2f) started=%.5f active=%d impulse=(%.3f,%.3f) family=%s marker=(%.2f,%.2f) markerStarted=%.5f groupCount=%d"),
+				Look.Name, *Def.Id, Cue.Start.X, Cue.Start.Y, Cue.StartedAt, ActiveEnemyDefeats.Num(),
+				Cue.End.X - Cue.Start.X, Cue.End.Y - Cue.Start.Y,
+				Style < EWS2WeaponStyle::Count ? WS2WeaponVisual::Profile(Style).Family : TEXT("untyped"),
+				Mark.X, Mark.Y, Visible ? Visible->StartedAt : Cue.StartedAt, Visible ? Visible->DefeatCount : 0));
+		}
+	};
+
+	if (!Look.bPressure && ActiveEnemyDefeats.Num() >= MaxOrdinaryDetailedDefeats)
+	{
+		// Once the rich-effect budget fills, overlapping defeats can share a wet mark.
+		// Keep the anchor and animation start fixed as new bodies enter the same burst.
+		FWS2WeaponFx* Nearest = nullptr;
+		double BestDistanceSquared = FMath::Square(36.0);
+		for (FWS2WeaponFx& Existing : ActiveEnemyDefeats)
+		{
+			if (Existing.Aperture != Cue.Aperture || Existing.Style != Cue.Style || Existing.StartHeight != Cue.StartHeight
+				|| Cue.StartedAt - Existing.StartedAt > DefeatMergeWindow || Existing.DefeatCount == MAX_uint8)
+			{
+				continue;
+			}
+			const double DistanceSquared = FVector2D::DistSquared(Existing.Start, Cue.Start);
+			if (DistanceSquared < BestDistanceSquared)
+			{
+				Nearest = &Existing;
+				BestDistanceSquared = DistanceSquared;
+			}
+		}
+		if (Nearest)
+		{
+			++Nearest->DefeatCount;
+			TraceCue(Nearest);
+			return;
+		}
 	}
+
+	if (ActiveEnemyDefeats.Num() >= MaxDefeatCues)
+	{
+		int32 Replace = ActiveEnemyDefeats.IndexOfByPredicate([&Cue, &Look](const FWS2WeaponFx& Existing)
+		{
+			const FDefeatLook& ExistingLook = EnemyDefeatLooks[static_cast<int32>(Existing.Aperture)];
+			return !ExistingLook.bPressure && (Look.bPressure || Cue.StartedAt - Existing.StartedAt >= DefeatMarkerHeadStart);
+		});
+		if (Replace == INDEX_NONE && Look.bPressure)
+		{
+			Replace = ActiveEnemyDefeats.IndexOfByPredicate([&Cue](const FWS2WeaponFx& Existing)
+			{
+				return Cue.StartedAt - Existing.StartedAt >= DefeatMarkerHeadStart;
+			});
+		}
+		if (Replace == INDEX_NONE)
+		{
+			TraceCue(nullptr);
+			return;
+		}
+		ActiveEnemyDefeats.RemoveAt(Replace, EAllowShrinking::No);
+	}
+	const int32 DetailLimit = Look.bPressure ? MaxDetailedDefeats : MaxOrdinaryDetailedDefeats;
+	Cue.bDetailedDefeat = Algo::CountIf(ActiveEnemyDefeats, [](const FWS2WeaponFx& Existing)
+	{
+		return Existing.bDetailedDefeat;
+	}) < static_cast<SIZE_T>(DetailLimit);
+	ActiveEnemyDefeats.Add(Cue);
+	TraceCue(&ActiveEnemyDefeats.Last());
 }
 
 void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
@@ -365,7 +435,6 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 	const UWorld& World = *GetWorld();
 	const AGameStateBase* State = World.GetGameState();
 	const double Now = State ? State->GetServerWorldTimeSeconds() : World.GetTimeSeconds();
-	const float Life = WS2WeaponVisual::Lifetime(EWS2WeaponFxKind::EnemyDefeat);
 	const float MotionScale = WS2ImpactMotion::Scale();
 	FVector CameraLocation = FVector::ZeroVector;
 	FRotator ViewRotation(-90.0, 0.0, 0.0);
@@ -388,6 +457,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			continue;
 		}
 		const double Age = Now - Effect.StartedAt;
+		const float Life = WS2WeaponVisual::Lifetime(Effect);
 		if (Age < -0.07 || Age >= Life)
 		{
 			continue;
@@ -411,105 +481,116 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 		const FDefeatCueTiming Timing = DefeatCueTiming(static_cast<float>(Age), bElite, MotionScale);
 		const FVector MarkOrigin = Origin + FVector(0.0, 0.0, 56.0 + Effect.StartHeight)
 			+ View.GetScaledAxis(EAxis::Z) * (17.0 + Radius * 0.43);
+		const double ClusterStrength = FMath::Clamp((static_cast<double>(Effect.DefeatCount) - 1.0) * 0.25, 0.0, 1.0);
 		const double MarkSize = FMath::Clamp(Radius * (bElite ? 2.34 : 2.12), 34.0, bElite ? 62.0 : 53.0)
-			* MarkScreenScale * Timing.MarkScale;
+			* MarkScreenScale * Timing.MarkScale * FMath::Lerp(1.0, 1.10, ClusterStrength);
 		const int32 Palette = bElite ? 1 : 0;
 		const int32 MarkBars = AddDefeatMark(EnemyDefeatMarkOutline.Get(), EnemyDefeatMarks[Palette].Get(),
 			View, MarkOrigin, MarkSize);
 		const int32 SplashCards = AddGroundDefeatSplash(EnemyDefeatGroundShade.Get(), EnemyDefeatGroundLight[Palette].Get(),
-			Origin, Blow, Heading, Radius, bElite, MotionScale, Timing, Seed);
-		const FBox FragmentBounds = Fragments->GetStaticMesh()->GetBoundingBox();
-		const bool bWet = Effect.Style == EWS2WeaponStyle::Water;
-		const bool bHeavyBlow = Effect.Style == EWS2WeaponStyle::Steel || Effect.Style == EWS2WeaponStyle::Slug
-			|| Effect.Style == EWS2WeaponStyle::Rail || Effect.Style == EWS2WeaponStyle::Scatter;
-		const double Carry = bHeavyBlow ? 0.89 : bWet ? 0.42 : 0.64;
-		const float Push = 1.f - FMath::Pow(1.f - T, 2.7f);
-		const float Shrink = 1.f - FMath::SmoothStep(0.61f, 1.f, T);
-
-		const float CoreAge = T / 0.30f;
-		const double Core = FMath::Max(54.0, Radius * (Look.bPressure ? 3.9 : 3.65));
-		const FVector BurstCenter = Origin + FVector(0.0, 0.0, 36.0 + Effect.StartHeight * (1.f - T));
-		const bool bBurstCore = AddDefeatCard(Light, BurstCenter, Heading,
-			FVector2D(Core * (0.87 + Push * 0.74), Core * (0.79 + Push * 0.60)), 0, CoreAge,
-			1.f - FMath::SmoothStep(0.13f, 1.f, CoreAge));
-
-		const float RimAge = T / 0.42f;
-		const double RimSize = Core * (0.93 + 1.80 * Push * MotionScale);
-		const bool bBurstRim = AddDefeatCard(Light, BurstCenter - FVector(0.0, 0.0, 1.0), Heading,
-			FVector2D(RimSize, RimSize), 2, RimAge,
-			0.86f * (1.f - FMath::SmoothStep(0.09f, 1.f, RimAge)));
-
-		if (Look.bPressure)
+			Origin, Blow, Heading, Radius, bElite, Effect.bDetailedDefeat, FMath::Lerp(1.0, 1.24, ClusterStrength),
+			MotionScale, Timing, Seed);
+		bool bBurstCore = false;
+		bool bBurstRim = false;
+		int32 ShardsDrawn = 0;
+		if (Effect.bDetailedDefeat)
 		{
+			const FBox FragmentBounds = Fragments->GetStaticMesh()->GetBoundingBox();
+			const bool bWet = Effect.Style == EWS2WeaponStyle::Water;
+			const bool bHeavyBlow = Effect.Style == EWS2WeaponStyle::Steel || Effect.Style == EWS2WeaponStyle::Slug
+				|| Effect.Style == EWS2WeaponStyle::Rail || Effect.Style == EWS2WeaponStyle::Scatter;
+			const double Carry = bHeavyBlow ? 0.89 : bWet ? 0.42 : 0.64;
+			const float Push = 1.f - FMath::Pow(1.f - T, 2.7f);
+			const float Shrink = 1.f - FMath::SmoothStep(0.61f, 1.f, T);
+
+			const float CoreAge = T / 0.30f;
+			const double Core = FMath::Max(54.0, Radius * (Look.bPressure ? 3.9 : 3.65));
+			const FVector BurstCenter = Origin + FVector(0.0, 0.0, 36.0 + Effect.StartHeight * (1.f - T));
+			bBurstCore = AddDefeatCard(Light, BurstCenter, Heading,
+				FVector2D(Core * (0.87 + Push * 0.74), Core * (0.79 + Push * 0.60)), 0, CoreAge,
+				1.f - FMath::SmoothStep(0.13f, 1.f, CoreAge));
+
+			const float RimAge = T / 0.42f;
+			const double RimSize = Core * (0.93 + 1.80 * Push * MotionScale);
+			bBurstRim = AddDefeatCard(Light, BurstCenter - FVector(0.0, 0.0, 1.0), Heading,
+				FVector2D(RimSize, RimSize), 2, RimAge,
+				0.86f * (1.f - FMath::SmoothStep(0.09f, 1.f, RimAge)));
+
+			// Every kill gets a red ground shockwave. Pressure profiles push it
+			// farther and brighter, but ordinary and corroded kills must not look
+			// flat next to them.
 			const float WaveAge = T / 0.66f;
-			const double Diameter = Radius * (2.1 + Look.Reach * 1.84 * Push);
+			const double Diameter = Radius * (2.1 + Look.Reach * (Look.bPressure ? 1.84 : 1.35) * Push);
+			const float WaveOpacity = (Look.bPressure ? 0.58f : 0.36f)
+				* (1.f - FMath::SmoothStep(0.0f, 1.f, WaveAge));
 			AddDefeatCard(Light, Origin + FVector(0.0, 0.0, 5.0), Heading + 13.0,
-				FVector2D(Diameter, Diameter), 2, WaveAge,
-				0.58f * (1.f - FMath::SmoothStep(0.0f, 1.f, WaveAge)));
-		}
+				FVector2D(Diameter, Diameter), 2, WaveAge, WaveOpacity);
 
-		const int32 Plumes = Look.bPressure ? 3 : 2;
-		for (int32 Index = 0; Index < Plumes; ++Index)
-		{
-			const double Yaw = Heading + (Index + Random.FRandRange(-0.2f, 0.2f)) * (360.0 / Plumes);
-			const FVector Air = FRotator(0.0, Yaw, 0.0).Vector();
-			const double Puff = Radius * Random.FRandRange(2.2f, 3.3f) * (0.50 + Push);
-			const FVector Position = Origin + (Air * (0.37 + Push * Look.Reach * 0.53) + Blow * (Push * Carry)) * Radius
-				+ FVector(0.0, 0.0, 6.0 + Radius * (bWet ? 0.18 : 0.38) * Push);
-			const float DustOpacity = (Look.bPressure ? 0.69f : 0.57f)
-				* (bWet ? 0.53f : 1.f) * FMath::SmoothStep(0.0f, 0.17f, T) * Shrink;
-			AddBlendedDust(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
-		}
-
-		const float FragmentFade = 1.f - FMath::SmoothStep(bCorroded ? 0.15f : 0.76f, bCorroded ? 0.65f : 1.f, T);
-		for (int32 Index = 0; Index < Look.Shards; ++Index)
-		{
-			const double Yaw = Heading + (Index + Random.FRandRange(-0.32f, 0.32f)) * (360.0 / Look.Shards);
-			const FVector Radial = FRotator(0.0, Yaw, 0.0).Vector();
-			const double Reach = Radius * Look.Reach * Random.FRandRange(0.60f, 1.0f) * MotionScale;
-			const double MaxLift = Radius * Look.Lift * Random.FRandRange(0.67f, 1.29f);
-			const double LandAt = Look.bPlated ? 0.57 : 0.70;
-			const double Flight = FMath::Min(1.0, T / LandAt);
-			const double Bounce = FMath::Clamp((T - LandAt) / 0.19, 0.0, 1.0);
-			const double Length = FMath::Max(12.0, Radius * Random.FRandRange(0.70f, Look.bPlated ? 1.34f : 1.19f))
-				* FragmentFade * (bCorroded ? 0.45 : 1.0);
-			const double Width = Random.FRandRange(0.62f, 0.89f);
-			const double Settled = FMath::SmoothStep(0.45, 1.0, Bounce);
-			const double Tumble = LandAt * Flight + Bounce * 0.13;
-			const FRotator Spin(FMath::Lerp(21.0 + Tumble * 208.0, Look.bPlated ? 6.0 : 79.0, Settled),
-				Yaw + Tumble * 74.0, FMath::Lerp(-27.0 + Tumble * 131.0, 4.0, Settled));
-			const FVector Scale = (Look.bPlated ? FVector(1.26, Width, 0.65) : FVector(Width, Width * 0.86, 1.10))
-				* (Length * 0.01);
-			FTransform Fragment(Spin, FVector::ZeroVector, Scale);
-			const double Airborne = (Effect.StartHeight + Radius * 0.85) * (1.0 - Flight) + MaxLift *
-				(4.0 * Flight * (1.0 - Flight) + 0.36 * Bounce * (1.0 - Bounce));
-			const double AboveGround = 1.0 - FragmentBounds.TransformBy(Fragment).Min.Z + Airborne;
-			const double Slide = 1.0 - FMath::Pow(1.0 - Flight, 3.0);
-			const FVector Dispersal = (Radial + Blow * Carry) * (Reach * (0.88 * Slide + 0.12 * Bounce));
-			const FVector Position = Origin + Radial * (Radius * 0.21) + Dispersal + FVector(0.0, 0.0, AboveGround);
-			if (Length > 0.85)
+			const int32 Plumes = Look.bPressure ? 3 : 2;
+			for (int32 Index = 0; Index < Plumes; ++Index)
 			{
-				Fragment.SetTranslation(Position);
-				Fragments->AddInstance(Fragment, true);
+				const double Yaw = Heading + (Index + Random.FRandRange(-0.2f, 0.2f)) * (360.0 / Plumes);
+				const FVector Air = FRotator(0.0, Yaw, 0.0).Vector();
+				const double Puff = Radius * Random.FRandRange(2.2f, 3.3f) * (0.50 + Push);
+				const FVector Position = Origin + (Air * (0.37 + Push * Look.Reach * 0.53) + Blow * (Push * Carry)) * Radius
+					+ FVector(0.0, 0.0, 6.0 + Radius * (bWet ? 0.18 : 0.38) * Push);
+				const float DustOpacity = (Look.bPressure ? 0.69f : 0.57f)
+					* (bWet ? 0.53f : 1.f) * FMath::SmoothStep(0.0f, 0.17f, T) * Shrink;
+				AddBlendedDust(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
 			}
-			if (T < 0.36f && (Index % 2 == 0 || T < 0.16f))
+
+			const float FragmentFade = 1.f - FMath::SmoothStep(bCorroded ? 0.15f : 0.76f, bCorroded ? 0.65f : 1.f, T);
+			for (int32 Index = 0; Index < Look.Shards; ++Index)
 			{
-				const double Spark = FMath::Max(14.0, Radius * 1.65) * (1.0 - T);
-				AddDefeatCard(Light, Position + Radial * Radius * 0.46, Yaw,
-					FVector2D(Spark, Spark * 0.43), 3, T / 0.36f,
-					0.97f * (1.f - FMath::SmoothStep(0.08f, 0.36f, T)));
+				const double Yaw = Heading + (Index + Random.FRandRange(-0.32f, 0.32f)) * (360.0 / Look.Shards);
+				const FVector Radial = FRotator(0.0, Yaw, 0.0).Vector();
+				const double Reach = Radius * Look.Reach * Random.FRandRange(0.60f, 1.0f) * MotionScale;
+				const double MaxLift = Radius * Look.Lift * Random.FRandRange(0.67f, 1.29f);
+				const double LandAt = Look.bPlated ? 0.57 : 0.70;
+				const double Flight = FMath::Min(1.0, T / LandAt);
+				const double Bounce = FMath::Clamp((T - LandAt) / 0.19, 0.0, 1.0);
+				const double Length = FMath::Max(12.0, Radius * Random.FRandRange(0.70f, Look.bPlated ? 1.34f : 1.19f))
+					* FragmentFade * (bCorroded ? 0.45 : 1.0);
+				const double Width = Random.FRandRange(0.62f, 0.89f);
+				const double Settled = FMath::SmoothStep(0.45, 1.0, Bounce);
+				const double Tumble = LandAt * Flight + Bounce * 0.13;
+				const FRotator Spin(FMath::Lerp(21.0 + Tumble * 208.0, Look.bPlated ? 6.0 : 79.0, Settled),
+					Yaw + Tumble * 74.0, FMath::Lerp(-27.0 + Tumble * 131.0, 4.0, Settled));
+				const FVector Scale = (Look.bPlated ? FVector(1.26, Width, 0.65) : FVector(Width, Width * 0.86, 1.10))
+					* (Length * 0.01);
+				FTransform Fragment(Spin, FVector::ZeroVector, Scale);
+				const double Airborne = (Effect.StartHeight + Radius * 0.85) * (1.0 - Flight) + MaxLift *
+					(4.0 * Flight * (1.0 - Flight) + 0.36 * Bounce * (1.0 - Bounce));
+				const double AboveGround = 1.0 - FragmentBounds.TransformBy(Fragment).Min.Z + Airborne;
+				const double Slide = 1.0 - FMath::Pow(1.0 - Flight, 3.0);
+				const FVector Dispersal = (Radial + Blow * Carry) * (Reach * (0.88 * Slide + 0.12 * Bounce));
+				const FVector Position = Origin + Radial * (Radius * 0.21) + Dispersal + FVector(0.0, 0.0, AboveGround);
+				if (Length > 0.85)
+				{
+					Fragment.SetTranslation(Position);
+					ShardsDrawn += Fragments->AddInstance(Fragment, true) != INDEX_NONE ? 1 : 0;
+				}
+				if (T < 0.36f && (Index % 2 == 0 || T < 0.16f))
+				{
+					const double Spark = FMath::Max(14.0, Radius * 1.65) * (1.0 - T);
+					AddDefeatCard(Light, Position + Radial * Radius * 0.46, Yaw,
+						FVector2D(Spark, Spark * 0.43), 3, T / 0.36f,
+						0.97f * (1.f - FMath::SmoothStep(0.08f, 0.36f, T)));
+				}
 			}
 		}
 
-		if (TraceEnemyDefeat() && TraceEnemyDefeatVisuals.Num() < 240 && !TraceEnemyDefeatVisuals.Contains(Seed))
+		const uint32 TraceKey = HashCombineFast(Seed, GetTypeHash(Effect.DefeatCount));
+		if (TraceEnemyDefeat() && TraceEnemyDefeatVisuals.Num() < 240 && !TraceEnemyDefeatVisuals.Contains(TraceKey))
 		{
-			TraceEnemyDefeatVisuals.Add(Seed);
+			TraceEnemyDefeatVisuals.Add(TraceKey);
 			WS2PackageTrace::Write(FString::Printf(
-				TEXT("ENEMY DEFEAT DRAW role=%s profile=%s origin=(%.2f,%.2f) started=%.5f age=%.3f layers=%s shards=%d impulse=(%.3f,%.3f) family=%s mesh=%s killMarkBars=%d groundSplashCards=%d popCore=%d popRim=%d"),
+				TEXT("ENEMY DEFEAT DRAW role=%s profile=%s origin=(%.2f,%.2f) started=%.5f age=%.3f layers=%s shards=%d impulse=(%.3f,%.3f) family=%s mesh=%s palette=red killMarkBars=%d groundSplashCards=%d popCore=%d popRim=%d groupCount=%d detailed=%d"),
 				HasAuthority() ? TEXT("host") : TEXT("client"), Look.Name, Origin.X, Origin.Y, Effect.StartedAt,
-				Age, Light && Dust ? TEXT("cards+geometry") : TEXT("geometry"), Look.Shards, Travel.X, Travel.Y,
+				Age, Light && Dust ? TEXT("cards+geometry") : TEXT("geometry"), ShardsDrawn, Travel.X, Travel.Y,
 				Effect.Style < EWS2WeaponStyle::Count ? WS2WeaponVisual::Profile(Effect.Style).Family : TEXT("untyped"),
-				*Fragments->GetStaticMesh()->GetName(), MarkBars, SplashCards, bBurstCore ? 1 : 0, bBurstRim ? 1 : 0));
+				*Fragments->GetStaticMesh()->GetName(), MarkBars, SplashCards, bBurstCore ? 1 : 0, bBurstRim ? 1 : 0,
+				Effect.DefeatCount, Effect.bDetailedDefeat ? 1 : 0));
 		}
 		const uint8 ShotBit = static_cast<uint8>(1 << Profile);
 		if (T >= ProgressCapture && T <= 0.56f && !(CapturedEnemyDefeatProfiles & ShotBit)
@@ -526,7 +607,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 					FVector2D MarkScreen = FVector2D::ZeroVector;
 					Local->ProjectWorldLocationToScreen(MarkOrigin, MarkScreen);
 					WS2PackageTrace::Write(FString::Printf(
-						TEXT("ENEMY DEFEAT SHOT role=%s profile=%s age=%.3f screen=(%.1f,%.1f) screenshot=%s started=%.5f markScreen=(%.1f,%.1f) killMarkBars=%d groundSplashCards=%d alive=%d"),
+						TEXT("ENEMY DEFEAT SHOT role=%s profile=%s age=%.3f screen=(%.1f,%.1f) screenshot=%s started=%.5f markScreen=(%.1f,%.1f) palette=red killMarkBars=%d groundSplashCards=%d alive=%d"),
 						HasAuthority() ? TEXT("host") : TEXT("client"), Look.Name, Age, Screen.X, Screen.Y, *Shot,
 						Effect.StartedAt, MarkScreen.X, MarkScreen.Y, MarkBars, SplashCards, GetAliveCount()));
 				}

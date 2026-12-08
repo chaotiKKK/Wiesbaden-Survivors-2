@@ -1,8 +1,10 @@
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
+**1.1.1 ist als lokale Windows- und Android-Testversion gebaut.** Leonidas' Wasserstrahl hat abgestuften Druck, und die ersten Koop-Wellen bringen mehr Gegner. Brandmauer ist im Hauptmenü verfügbar. Die Übergabe enthält die Paketlinks und Testnachweise. [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
+
 **Vorherige Testversion: [0.6.0-Beta1 für Windows x64 und Android ARM64](Docs/Release-0.6.0-Beta1.md)** — Windows-Datei `Dist/WiesbadenSurvivors2-0.6.0-Beta1.zip`, Android-APK `Dist/WiesbadenSurvivors2-0.6.0-Beta1-Android-arm64.apk`; Anleitung, Prüfsummen und bekannte Einschränkungen stehen in den Release-Notizen.
 
-**Eigenständige Mod-Ausgabe [1.0.0-Brandmauer](Docs/Release-1.0.0-Brandmauer.md):** Windows `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028 Bytes, SHA-256 `60f43d00…022d`) · Android-APK 260.810.348 Bytes, SHA-256 `e738700d…7694` · Titelscreen-Vorschau `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080). Die frühere Windows-Zwischenfassung `-r3` ist überholt. Nicht Teil dieser Ausgabe sind spielbare Mod-Figuren (AfD-Guy, CDU-Mann, BSW), ein eigener Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg im Mod-Titel und ein Update-Banner im Mod-Titel; die UE-5.9-Engine lag während des Laufs nicht vor. Einzelheiten stehen unter „Bekannte Einschränkungen“ in den Release-Notizen.
+**Eigenständige Mod-Ausgabe [1.0.0-Brandmauer](Docs/Release-1.0.0-Brandmauer.md):** Windows `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` (347.116.028 Bytes, SHA-256 `60f43d00…022d`) · Android-APK 260.810.348 Bytes, SHA-256 `e738700d…7694` · Titelscreen-Vorschau `Mods/Brandmauer/Preview/title.png` (1600×900) und `title_1920.png` (1920×1080). Die frühere Windows-Zwischenfassung `-r3` ist überholt. Nicht in den veröffentlichten Paketen `-r2`/`-r4` enthalten sind spielbare Mod-Figuren (AfD-Guy, CDU-Mann, BSW), ein eigener Brandmauer-Eintrag im Hauptmenü und ein LAN-/Koop-Einstieg im Mod-Titel. Die Release-Notizen beschreiben die Eigenschaften dieser veröffentlichten Pakete.
 
 Letzte öffentliche Family-&-Friends-Beta: **[Windows 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Windows-x64.zip)** · **[Android 0.5.5](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v0.5.5/WiesbadenSurvivors2-0.5.5-Android-arm64.apk)** · [Release-Seite](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.5.5)
 
@@ -16,12 +18,13 @@ Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.ex
 
 Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **LAN eröffnen** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
 
-Der Brandmauer-Mod-Titel bietet in dieser Ausgabe nur **Wahl-Gewand starten**, **Über den Mod** und **Beenden**. Eine Figurenauswahl, ein LAN-Einstieg und ein Update-Banner sind dort nicht enthalten; die Startfigur und der Solo-/LAN-Einstieg bleiben beim Basisspiel.
+Im Entwicklungsstand 1.1.0 öffnen Spieler über **Brandmauer** die Wahlchronik und den Einsatz mit Solo- und LAN-Auswahl. Die Einzelspielstände des Modus liegen in eigenen Slots. Beide Titel nutzen denselben Update-Download für das jeweilige Plattformpaket.
 
 ## Entwicklung und Tests
 
 - Das Projekt läuft mit **Unreal Engine 5.9.0** (`WiesbadenSurvivors2.uproject` → `EngineAssociation 5.9`). Windows benötigt die C++-Werkzeuge von Visual Studio 2022. Für Android braucht der Paketbau ein von Unreal unterstütztes SDK, NDK und JDK.
-- Der Windows-Build entsteht mit `python Tools/release_build.py --version <version>`; liegt die Engine nicht unter `Program Files`, zeigt `UE_ROOT` oder `--ue-root` darauf. Gepackt wird mit `python Tools/package_windows_release.py --release-dir <staging> --version <version>`.
+- Der Windows-Build entsteht mit `python Tools/release_build.py --version <version>`; liegt die Engine nicht unter `Program Files`, zeigt `UE_ROOT` oder `--ue-root` darauf. Gepackt wird mit `python Tools/package_windows_release.py --release-dir <staging> --version <version>`. Die Wiederherstellung der UE-5.9-Umgebung und die reproduzierbaren Shipping-Schritte stehen in [Docs/BUILD-UE59.md](Docs/BUILD-UE59.md); `python Tools/check_ue59_build_env.py` prüft die Voraussetzungen read-only.
+- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` prüft read-only, ob ein echtes ARM64-Ziel angeschlossen ist.
 - Der lokale Paketbau verwendet `python Tools/package_lan_pair.py --out <neuer Zielordner>`. Das Skript erstellt und überprüft das Windows-ZIP und die signierte Android-APK aus demselben Quellstand.
 - [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Ergebnisse zur LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Aktuelle Übergabe](HANDOFF.md)
 - [Historische Build- und Testprotokolle der Version 0.2.0](Docs/Release/v0.2.0/TECHNISCHES-ARCHIV.md)

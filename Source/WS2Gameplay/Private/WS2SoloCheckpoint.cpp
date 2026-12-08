@@ -16,7 +16,12 @@
 namespace
 {
 	constexpr int32 MaxLanContinuationBytes = 8192;
-	const TCHAR* const CheckpointSlots[] = { TEXT("WS2SoloRun"), TEXT("WS2SoloRunBackup") };
+	const TCHAR* CheckpointSlot(bool bBrandmauer, int32 Index)
+	{
+		static const TCHAR* const BaseSlots[] = { TEXT("WS2SoloRun"), TEXT("WS2SoloRunBackup") };
+		static const TCHAR* const BrandmauerSlots[] = { TEXT("WS2BrandmauerRun"), TEXT("WS2BrandmauerRunBackup") };
+		return bBrandmauer ? BrandmauerSlots[Index] : BaseSlots[Index];
+	}
 
 	UWS2SoloCheckpoint* ReadCheckpoint(const TCHAR* Slot)
 	{
@@ -31,13 +36,13 @@ namespace
 		return nullptr;
 	}
 
-	UWS2SoloCheckpoint* ReadNewestCheckpoint(int32& OutIndex)
+	UWS2SoloCheckpoint* ReadNewestCheckpoint(bool bBrandmauer, int32& OutIndex)
 	{
 		OutIndex = INDEX_NONE;
 		UWS2SoloCheckpoint* Newest = nullptr;
-		for (int32 Index = 0; Index < UE_ARRAY_COUNT(CheckpointSlots); ++Index)
+		for (int32 Index = 0; Index < 2; ++Index)
 		{
-			UWS2SoloCheckpoint* Candidate = ReadCheckpoint(CheckpointSlots[Index]);
+			UWS2SoloCheckpoint* Candidate = ReadCheckpoint(CheckpointSlot(bBrandmauer, Index));
 			if (Candidate && (!Newest || Candidate->Generation > Newest->Generation))
 			{
 				Newest = Candidate;
@@ -160,10 +165,10 @@ UWS2SoloCheckpoint* UWS2SoloCheckpoint::ReadLanContinuation(const TArray<uint8>&
 	return !Archive.IsError() && Reader.AtEnd() && Save->bLanContinuation && Save->IsValidForCurrentData() ? Save : nullptr;
 }
 
-UWS2SoloCheckpoint* AWS2GameMode::LoadValidSoloCheckpoint()
+UWS2SoloCheckpoint* AWS2GameMode::LoadValidSoloCheckpoint(bool bBrandmauer)
 {
 	int32 SlotIndex = INDEX_NONE;
-	return ReadNewestCheckpoint(SlotIndex);
+	return ReadNewestCheckpoint(bBrandmauer, SlotIndex);
 }
 
 void AWS2GameMode::SaveSoloCheckpoint()
@@ -176,7 +181,7 @@ void AWS2GameMode::SaveSoloCheckpoint()
 	}
 
 	int32 CurrentSlot = INDEX_NONE;
-	const UWS2SoloCheckpoint* Previous = ReadNewestCheckpoint(CurrentSlot);
+	const UWS2SoloCheckpoint* Previous = ReadNewestCheckpoint(bBrandmauer, CurrentSlot);
 	UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
 	Save->Version = UWS2SoloCheckpoint::CurrentVersion;
 	Save->Generation = Previous ? Previous->Generation + 1 : 1;
@@ -200,7 +205,7 @@ void AWS2GameMode::SaveSoloCheckpoint()
 	PlayerPawn->CaptureSoloCheckpoint(Save->Pawn);
 
 	// Retain the previous generation until the new file is committed.
-	const TCHAR* Target = CheckpointSlots[CurrentSlot == 0 ? 1 : 0];
+	const TCHAR* Target = CheckpointSlot(bBrandmauer, CurrentSlot == 0 ? 1 : 0);
 	if (Save->IsValidForCurrentData() && UGameplayStatics::SaveGameToSlot(Save, Target, 0))
 	{
 		TraceCheckpoint(TEXT("saved"), *Save, Save->Pawn);
@@ -242,15 +247,15 @@ void AWS2GameMode::ClearOwnedSoloCheckpoint()
 		return;
 	}
 	int32 LatestIndex = INDEX_NONE;
-	const UWS2SoloCheckpoint* Latest = ReadNewestCheckpoint(LatestIndex);
+	const UWS2SoloCheckpoint* Latest = ReadNewestCheckpoint(bBrandmauer, LatestIndex);
 	if (!Latest || Latest->RunId != SoloRunId)
 	{
 		return;
 	}
-	const TCHAR* Backup = CheckpointSlots[1 - LatestIndex];
+	const TCHAR* Backup = CheckpointSlot(bBrandmauer, 1 - LatestIndex);
 	if (UGameplayStatics::DoesSaveGameExist(Backup, 0) && !UGameplayStatics::DeleteGameInSlot(Backup, 0))
 	{
 		return;
 	}
-	UGameplayStatics::DeleteGameInSlot(CheckpointSlots[LatestIndex], 0);
+	UGameplayStatics::DeleteGameInSlot(CheckpointSlot(bBrandmauer, LatestIndex), 0);
 }

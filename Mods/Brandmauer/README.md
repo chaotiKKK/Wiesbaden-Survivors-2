@@ -1,32 +1,38 @@
-# Einreißen der Brandmauer — optionaler Wahl-Skin für Wiesbaden Survivors 2
+# Einreißen der Brandmauer
 
-**FIKTIVES SZENARIO.** Dieser Mod ist reine Präsentation. Er verändert keinen
-Spielmodus, keine Gegner-KI, keine Wellen, keine Waffen, keine Trefferwerte und
-keine Bosse. Er legt ein Wahl-Gewand über das bestehende Arena-Shooter-Spiel:
-gleiche Bewegung, gleiche Waffen, gleiche Gegner, gleiche Wellen, gleiche Drops,
-gleiche Level-ups, gleicher Händler, gleiche Bosse, gleiche Spielmodi.
+Ab Wiesbaden Survivors 2 **1.1.0** öffnet **Brandmauer** im Hauptmenü den
+zusätzlichen Einsatz. Im Menü **Einsatz starten** lässt sich eine Solorunde
+beginnen oder im LAN gemeinsam die Wiesbadener Innenstadt verteidigen. Ein
+erreichter Wellenwechsel wird im Solo-Einsatz unter **Einsatz laden** angeboten.
+Das Basisspiel hat eigene Einzelspielstände. Im LAN legt der Gastgeber den
+Einsatz für die gesamte Gruppe fest.
 
-Reale Politiker:innen, Demonstrierende und Wähler:innen sind keine Kampfziele und
-kommen im Spiel nicht als Figuren vor. Die sechs Originalmarken stehen im
-fiktiven Unterstützer- und Infobereich des Titels. Die fiktiven Maschinen und
-Lichtkonstrukte in der Arena tragen eigene Abzeichen.
+## Wahlchronik
 
-## Start
+Bei der Landtagswahl am 6. September 2026 gewann die AfD 39 von 83 Mandaten.
+Am 8. Dezember wählte der Landtag in Magdeburg den Ministerpräsidenten.
+Ulrich Siegmund erhielt im ersten Wahlgang 41 Stimmen. Bei einer erforderlichen
+Mehrheit von 42 Stimmen führte das zum zweiten Wahlgang. Dort wurde er mit
+44 Stimmen gewählt. Tamara Zieschang (CDU) und Eva von Angern (Die Linke)
+kandidierten ebenfalls. Die einzelnen Stimmabgaben waren geheim.
+[Bundeswahlleiterin](https://www.bundeswahlleiterin.de/service/landtagswahlen/land-15.html) · [Landtag](https://www.landtag.sachsen-anhalt.de/artikel/wahl-des-ministerpraesidenten-am-8-dezember-2026-1) · [Associated Press](https://apnews.com/article/germany-far-right-alternative-for-germany-afd-85c284538c12f85fe6049dab4bfa8ac2)
 
-Die eigenständige Mod-Ausgabe öffnet ihren Titelscreen beim normalen Start.
+## Fiktiver Einsatz in Wiesbaden
 
-| Flag | Wirkung |
+In der ersten Welle, **Auszählung**, rücken die Automaten bevorzugt frontal an.
+In der zweiten Welle, **Lichtbruch**, öffnet sich die Lichtwand, und die Gegner
+rücken bevorzugt von zwei Flanken an. Spawnwarnungen kündigen die Angriffe an.
+Ab Welle drei spielt das **Nachspiel** mit der regulären Wellenfolge. Die
+Wahlchronik steht im Mod-Titel. Spielfiguren und Gegner sind Teil der
+erfundenen Wiesbadener Handlung.
+
+| Startparameter für Tests | Wirkung |
 | --- | --- |
-| *(nichts)* | Öffnet den animierten Mod-Titel. Die Maschinen-Skins sind standardmäßig aktiv. |
-| `-ws2brandmauer=0` | Öffnet das Basisspiel ohne Wahl-Gewand. |
-| `-ws2brandmauer=1` | Zeigt den animierten Titelscreen. „WAHL-GEWAND STARTEN“ startet einen **echten Solo-Lauf** (`leonidas` / `innenstadt`). |
-| `-ws2brandmauer=2` | Überspringt den Titelscreen und startet direkt einen echten Lauf im Wahl-Gewand (Solo, `leonidas` / `innenstadt`, Autostart). |
-| `-ws2brandmauerskins=0` | Schaltet beim aktiven Mod für einen Vergleich auf die ursprünglichen Gegnermodelle um. |
-| `-ws2brandmauerobs=plenum` | OBS/Streaming-Kulisse: neutrales Plenum ohne Text, ohne Interaktion. |
-| `-ws2brandmauerobs=ballot` | OBS/Streaming-Kulisse: Nahaufnahme von Urne und Stimmkarten. |
-
-Die Beta-Spielstände (`0.6.0-Beta1`) und Release-Pakete werden nicht angefasst;
-der Mod liest und schreibt keine Save-Slots.
+| `-ws2brandmauer=1` | Öffnet direkt den Mod-Titel. |
+| `-ws2brandmauer=2` | Startet einen Solo-Lauf in der Innenstadt mit Leonidas. |
+| `-ws2brandmauerskins=0` | Schaltet beim aktiven Mod auf die ursprünglichen Gegnermodelle um. |
+| `-ws2brandmauerobs=plenum` | Zeigt die neutrale Plenumskulisse. |
+| `-ws2brandmauerobs=ballot` | Zeigt Urne und Stimmkarten im Nahbild. |
 
 ## Parteimarken
 
@@ -50,7 +56,7 @@ rechtlich zu klären.
 
 Nur Texturen, Modelle, visuelle Effekte, Arena-Deko und den Titelscreen:
 
-1. **Parlamentsarena** (Deko über der bestehenden Arena): Pult in der Mitte,
+1. **Parlamentsarena** (Deko über der bestehenden Arena): Pult am Rand,
    leuchtende Lichtwand an der Nordkante, Bänke entlang der Seitenränder,
    Deckenlichtkränze, Pressetribüne.
 2. **Wahlurne und Stimmkarten**, separat importierbar.
@@ -60,8 +66,7 @@ Nur Texturen, Modelle, visuelle Effekte, Arena-Deko und den Titelscreen:
 6. **Gegner-Skins**: Messing-Automaten und Lichtkonstrukte als Farbpalette.
 7. Umgebungsrequisiten: Rednerpult, Urne, Bänke, Kronleuchter, Pressetribüne.
 
-Die Gegner-KI, Trefferboxen und Wellen bleiben die des Originals; die Skins
-ändern nur die Farbe der vorhandenen Körper.
+Die ersten beiden Wellen verwenden eigene Anmarschrichtungen innerhalb der vorhandenen Spawnlogik.
 
 ## Dateien
 

@@ -10,6 +10,23 @@
 #include "WS2GameState.h"
 #include "WS2PlayerPawn.h"
 
+AWS2Arena* AWS2Crowd::GetLocalRenderArena()
+{
+	if (Arena)
+	{
+		return Arena;
+	}
+	if (!LocalRenderArena.IsValid())
+	{
+		const TActorIterator<AWS2Arena> It(GetWorld());
+		if (It)
+		{
+			LocalRenderArena = *It;
+		}
+	}
+	return LocalRenderArena.Get();
+}
+
 void AWS2Crowd::UpdateLocalCitySightlines(float DeltaSeconds, bool bBossDefeatShot)
 {
 	UWorld& World = *GetWorld();
@@ -19,22 +36,7 @@ void AWS2Crowd::UpdateLocalCitySightlines(float DeltaSeconds, bool bBossDefeatSh
 		return;
 	}
 
-	if (Arena)
-	{
-		LocalSightlineArena = Arena;
-	}
-	if (!LocalSightlineArena.IsValid())
-	{
-		for (TActorIterator<AWS2Arena> It(&World); It; ++It)
-		{
-			if (It->HasCitySightlineRoofs())
-			{
-				LocalSightlineArena = *It;
-				break;
-			}
-		}
-	}
-	AWS2Arena* City = LocalSightlineArena.Get();
+	AWS2Arena* City = GetLocalRenderArena();
 	if (!City || !City->HasCitySightlineRoofs())
 	{
 		return;

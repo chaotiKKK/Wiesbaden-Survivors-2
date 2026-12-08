@@ -120,6 +120,9 @@ public:
 	bool bRunStarted = false;
 
 	UPROPERTY(Replicated)
+	bool bBrandmauer = false;
+
+	UPROPERTY(Replicated)
 	EWS2RunOutcome Outcome = EWS2RunOutcome::InProgress;
 
 	UPROPERTY(Replicated)

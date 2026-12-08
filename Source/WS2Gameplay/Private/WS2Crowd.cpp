@@ -23,7 +23,6 @@
 #include "UnrealClient.h"
 #include "WS2Arena.h"
 #include "WS2Audio.h"
-#include "WS2BrandmauerScreen.h"
 #include "WS2EnemyNavigation.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
@@ -454,6 +453,8 @@ void AWS2Crowd::BeginPlay()
 void AWS2Crowd::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AWS2Crowd, bBrandmauer, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(AWS2Crowd, bBrandmauerSkins, COND_InitialOnly);
 	DOREPLIFETIME(AWS2Crowd, NetEnemies);
 	DOREPLIFETIME(AWS2Crowd, NetProjectiles);
 	DOREPLIFETIME(AWS2Crowd, NetWeaponFx);
@@ -684,7 +685,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 	// AI and waves keep using the shipping enemy definition untouched.
 	bool bModSkin = false;
 	FLinearColor ModSkinTint(0.72f, 0.58f, 0.34f);
-	if (WS2Brandmauer::UseEnemySkins())
+	if (bBrandmauerSkins)
 	{
 		const TCHAR* SkinSlug = bTank ? nullptr
 			: Def.Id == TEXT("swarm") ? TEXT("splitter_runner")
@@ -783,7 +784,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 		}
 		FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(0.9f, 0.3f, 0.35f)) * 0.65f;
 		Tint.A = 1.f;
-		if (WS2Brandmauer::IsActive() && WS2Brandmauer::HasStartedRun())
+		if (bBrandmauer)
 		{
 			// Mod skin: the horde reads as brass voting automatons and abstract
 			// light constructs. Only the colour changes; AI, hitboxes and waves
@@ -2694,10 +2695,34 @@ int32 AWS2Crowd::DamageArc(const FVector2D& From, const FVector2D& Dir, float Ra
 
 int32 AWS2Crowd::DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
 	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
-	float* DamageDealt, EWS2WeaponStyle Style)
+	float* DamageDealt, EWS2WeaponStyle Style, float Knockback, float HalfWidth, bool bRespectCover, float CoverSafePush)
 {
-	int32 Hits = 0;
+	struct FLineTarget
+	{
+		int32 EnemyIndex;
+		float Distance;
+	};
+	constexpr float WaterPressure[] = {1.f, 0.72f, 0.50f, 0.32f};
+	constexpr int32 PressureSlots = UE_ARRAY_COUNT(WaterPressure);
+	const bool bWaterPressure = Style == EWS2WeaponStyle::Water;
+	TArray<FLineTarget, TInlineAllocator<PressureSlots>> FrontTargets;
 	const FVector2D Aim = Dir.GetSafeNormal();
+	int32 Hits = 0;
+	bool bMoved = false;
+	const auto ApplyLineHit = [&](int32 Index, float Strength)
+	{
+		const float RemovedHp = DamageEnemy(Index, Damage * Strength, bCrit, Aim, Knockback * Strength,
+			Element, SlowTime * Strength, BurnDps, StunTime, ArmorPierce, false, Style);
+		if (DamageDealt)
+		{
+			*DamageDealt += RemovedHp;
+		}
+		if (CoverSafePush > 0.f && Arena && Enemies[Index].bAlive)
+		{
+			bMoved |= DisplaceAbilityEnemy(Enemies[Index], From, Aim, CoverSafePush * Strength);
+		}
+		++Hits;
+	};
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 	{
 		FEnemy& Enemy = Enemies[Index];
@@ -2707,21 +2732,47 @@ int32 AWS2Crowd::DamageLine(const FVector2D& From, const FVector2D& Dir, float R
 		}
 		const FVector2D Delta = Enemy.Pos - From;
 		const float Along = FVector2D::DotProduct(Delta, Aim);
-		if (Along < 0.f || Along > Range)
+		if (Along < 0.f || Along > Range ||
+			(FrontTargets.Num() == PressureSlots && Along >= FrontTargets.Last().Distance))
 		{
 			continue;
 		}
 		const FVector2D Perp = Delta - Aim * Along;
-		if (Perp.Size() > 28.f + Enemy.Radius)
+		if (Perp.SizeSquared() > FMath::Square(HalfWidth + Enemy.Radius))
 		{
 			continue;
 		}
-		const float RemovedHp = DamageEnemy(Index, Damage, bCrit, Aim, 0.f, Element, SlowTime, BurnDps, StunTime, ArmorPierce, false, Style);
-		if (DamageDealt)
+		WS2ProjectileCover::FHit Cut;
+		if (bRespectCover && Arena && WS2ProjectileCover::FirstContact(From, Enemy.Pos, 0.f, Arena->Blocks, Cut))
 		{
-			*DamageDealt += RemovedHp;
+			continue;
 		}
-		++Hits;
+		if (!bWaterPressure)
+		{
+			ApplyLineHit(Index, 1.f);
+			continue;
+		}
+
+		// Keep the nearest targets in depth order without allocating or using
+		// the enemy pool's insertion order to decide who absorbs the jet.
+		int32 InsertAt = FrontTargets.Num();
+		while (InsertAt > 0 && FrontTargets[InsertAt - 1].Distance > Along)
+		{
+			--InsertAt;
+		}
+		if (FrontTargets.Num() == PressureSlots)
+		{
+			FrontTargets.Pop(EAllowShrinking::No);
+		}
+		FrontTargets.Insert(FLineTarget{Index, Along}, InsertAt);
+	}
+	for (int32 Index = 0; Index < FrontTargets.Num(); ++Index)
+	{
+		ApplyLineHit(FrontTargets[Index].EnemyIndex, WaterPressure[Index]);
+	}
+	if (bMoved)
+	{
+		RebuildGrid();
 	}
 	return Hits;
 }
@@ -2797,7 +2848,7 @@ bool AWS2Crowd::DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, con
 
 int32 AWS2Crowd::ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius,
 	float ArcDegrees, float Damage, float SlowSeconds, float StunSeconds, float PushDistance,
-	float MarkSeconds, float MarkBonus)
+	float MarkSeconds, float MarkBonus, bool bRespectCover)
 {
 	if (!HasAuthority() || !Arena || Origin.ContainsNaN() || Direction.ContainsNaN() ||
 		!FMath::IsFinite(Radius) || !FMath::IsFinite(ArcDegrees) || !FMath::IsFinite(Damage) ||
@@ -2834,6 +2885,15 @@ int32 AWS2Crowd::ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Di
 			FVector2D::DotProduct(Offset, Aim) < CosHalfArc * FMath::Sqrt(DistanceSquared)))
 		{
 			continue;
+		}
+
+		if (bRespectCover)
+		{
+			WS2ProjectileCover::FHit Cut;
+			if (WS2ProjectileCover::FirstContact(Origin, Enemy.Pos, 0.f, Arena->Blocks, Cut))
+			{
+				continue;
+			}
 		}
 
 		bool bAffected = Damage > 0.f;
@@ -3725,6 +3785,10 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		Enemy.BurnDps = FMath::Max(Enemy.BurnDps, NextDps);
 	}
 	else if (Element == TEXT("ice")) { Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowTime > 0.f ? SlowTime : 1.6f); }
+	else if (Element.IsEmpty() && Style == EWS2WeaponStyle::Water && SlowTime > 0.f)
+	{
+		Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowTime);
+	}
 	else if (Element == TEXT("shock")) { Enemy.ShockTime = FMath::Max(Enemy.ShockTime, StunTime > 0.f ? StunTime : 0.35f); }
 	else if (Element == TEXT("poison"))
 	{
@@ -4563,10 +4627,8 @@ void AWS2Crowd::UpdateRender()
 	{
 		const FVector World = ProjectileViewPosition(Projectile);
 		const float Heading = FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X));
-		const float Pitch = FMath::RadiansToDegrees(FMath::Atan2(
-			static_cast<double>(Projectile.RiseSpeed - Projectile.Gravity * Projectile.FlightSeconds), Projectile.Vel.Size()));
 		RenderWeaponProjectile(World, Projectile.Radius, Projectile.Style, Projectile.Silhouette, Heading,
-			ProjectionOrigin, &Projectile, nullptr, Pitch);
+			ProjectionOrigin, &Projectile, nullptr, Projectile.FlightPitch());
 		if (bTraceLaunch && Projectile.LaunchProgress >= 1.f && Projectile.LaunchProgressPerSecond > 0.f &&
 			!TracedProjectileSettledStyles.Contains(Projectile.Style))
 		{
@@ -4602,7 +4664,7 @@ void AWS2Crowd::UpdateRender()
 	RenderWeaponEffects(ActiveWeaponFx);
 	ActiveEnemyDefeats.RemoveAll([Now](const FWS2WeaponFx& Effect)
 	{
-		return Now - Effect.StartedAt >= WS2WeaponVisual::Lifetime(Effect.Kind);
+		return Now - Effect.StartedAt >= WS2WeaponVisual::Lifetime(Effect);
 	});
 	RenderEnemyDefeats(ActiveEnemyDefeats);
 }
@@ -4657,14 +4719,32 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.Style = Projectile.Style;
 		Row.Silhouette = Projectile.Silhouette;
 		Row.Heading = FRotator::CompressAxisToByte(FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X)));
+		Row.Pitch = FRotator::CompressAxisToByte(Projectile.FlightPitch());
 		NetProjectiles.Rows.Add(Row);
 	}
 
-	const int32 FirstEffect = FMath::Max(0, ActiveWeaponFx.Num() + ActiveEnemyDefeats.Num() - 64);
-	NetWeaponFx.Reset(ActiveWeaponFx.Num() - FirstEffect + ActiveEnemyDefeats.Num());
-	for (int32 Index = FirstEffect; Index < ActiveWeaponFx.Num(); ++Index)
+	NetWeaponFx.Reset(64);
+	for (const FWS2WeaponFx& Effect : ActiveWeaponFx)
 	{
-		NetWeaponFx.Add(ActiveWeaponFx[Index]);
+		if (Effect.WaterHoseSeconds > 0.f)
+		{
+			NetWeaponFx.Add(Effect);
+		}
+	}
+	// Keep connected streams even if a dense wave fills the transient budget.
+	int32 SkipTransient = FMath::Max(0, ActiveWeaponFx.Num() + ActiveEnemyDefeats.Num() - 64);
+	for (const FWS2WeaponFx& Effect : ActiveWeaponFx)
+	{
+		if (Effect.WaterHoseSeconds > 0.f)
+		{
+			continue;
+		}
+		if (SkipTransient > 0)
+		{
+			--SkipTransient;
+			continue;
+		}
+		NetWeaponFx.Add(Effect);
 	}
 	// Defeat cues share the visual snapshot budget and arrive with the removal of the living enemy.
 	NetWeaponFx.Append(ActiveEnemyDefeats);

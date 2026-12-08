@@ -27,6 +27,7 @@
 #include "WS2Crowd.h"
 #include "WS2EvadePath.h"
 #include "WS2GameState.h"
+#include "WS2BrandmauerScreen.h"
 #include "WS2LanReconnectClientSubsystem.h"
 #include "WS2MerchantDraw.h"
 #include "WS2PlayerController.h"
@@ -125,6 +126,7 @@ void AWS2GameMode::InitGame(const FString& MapName, const FString& Options, FStr
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 	StartupOptions = Options;
+	bBrandmauer = UGameplayStatics::ParseOption(Options, TEXT("ws2theme")) == TEXT("brandmauer");
 
 	const FString AutoOption = UGameplayStatics::ParseOption(Options, TEXT("autostart"));
 	bAutostart = AutoOption == TEXT("1") || AutoOption.Equals(TEXT("true"), ESearchCase::IgnoreCase);
@@ -137,6 +139,15 @@ void AWS2GameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	if (!HeroOption.IsEmpty())
 	{
 		RequestedHeroId = HeroOption;
+	}
+}
+
+void AWS2GameMode::InitGameState()
+{
+	Super::InitGameState();
+	if (AWS2GameState* SessionState = GetGameState<AWS2GameState>())
+	{
+		SessionState->bBrandmauer = bBrandmauer;
 	}
 }
 
@@ -201,6 +212,7 @@ void AWS2GameMode::StartPlay()
 		}
 		bLanContinuationRun = PendingSoloCheckpoint != nullptr;
 		bAutostart = bLanContinuationRun;
+		bBrandmauer = PendingSoloCheckpoint && PendingSoloCheckpoint->bBrandmauer;
 		if (PendingSoloCheckpoint)
 		{
 			ArenaId = PendingSoloCheckpoint->ArenaId;
@@ -209,7 +221,7 @@ void AWS2GameMode::StartPlay()
 	}
 	else if (UGameplayStatics::ParseOption(StartupOptions, TEXT("ws2resume")) == TEXT("1") && GetNetMode() == NM_Standalone)
 	{
-		PendingSoloCheckpoint = CanUseSoloCheckpoint() ? LoadValidSoloCheckpoint() : nullptr;
+		PendingSoloCheckpoint = CanUseSoloCheckpoint() ? LoadValidSoloCheckpoint(bBrandmauer) : nullptr;
 		if (PendingSoloCheckpoint)
 		{
 			ArenaId = PendingSoloCheckpoint->ArenaId;
@@ -239,6 +251,7 @@ void AWS2GameMode::StartPlay()
 	if (NetState)
 	{
 		NetState->ArenaId = ArenaId;
+		NetState->bBrandmauer = bBrandmauer;
 		NetState->ArenaName = State.ArenaName;
 		NetState->ArenaExtent = Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f);
 		NetState->ArenaMods = State.ArenaMods;
@@ -652,10 +665,19 @@ void AWS2GameMode::SpawnWorld()
 
 	const FTransform Identity = FTransform::Identity;
 	Arena = GetWorld()->SpawnActorDeferred<AWS2Arena>(AWS2Arena::StaticClass(), Identity);
+	if (bBrandmauer)
+	{
+		Arena->EnableBrandmauerDressing();
+	}
 	Arena->Configure(*ArenaDef);
 	Arena->FinishSpawning(Identity);
 
-	Crowd = GetWorld()->SpawnActor<AWS2Crowd>(AWS2Crowd::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+	Crowd = GetWorld()->SpawnActorDeferred<AWS2Crowd>(AWS2Crowd::StaticClass(), Identity);
+	if (Crowd)
+	{
+		Crowd->ConfigureBrandmauer(bBrandmauer, bBrandmauer && WS2Brandmauer::UseEnemySkins());
+		Crowd->FinishSpawning(Identity);
+	}
 	Camera = GetWorld()->SpawnActor<AWS2ArenaCamera>(AWS2ArenaCamera::StaticClass(), FVector(0.f, 0.f, 3200.f), FRotator(-89.5f, 0.f, 0.f));
 
 	// Lighting: the blockout materials carry emissive, but lit materials and the
@@ -2366,6 +2388,7 @@ bool AWS2GameMode::MakeLanContinuation(AWS2PlayerController*& Recipient, TArray<
 		Save->Version = UWS2SoloCheckpoint::CurrentVersion;
 		Save->Generation = 1;
 		Save->bLanContinuation = true;
+		Save->bBrandmauer = bBrandmauer;
 		Save->RunId = SoloRunId;
 		Save->ArenaId = ArenaId;
 		Save->HeroId = Pawn->HeroId;
@@ -2566,6 +2589,14 @@ void AWS2GameMode::OnWaveStarted(int32 Wave, float Duration)
 	State.WaveDuration = Duration;
 	State.WaveTimeLeft = Duration;
 	State.Status = FString::Printf(TEXT("WELLE %d"), Wave);
+	if (bBrandmauer)
+	{
+		const TCHAR* Briefing = WS2Brandmauer::BriefingForWave(Wave);
+		if (*Briefing)
+		{
+			AddToast(Briefing, 4.f);
+		}
+	}
 	UE_LOG(LogWS2, Display, TEXT("WAVE %d start: %.0fs duration"), Wave, Duration);
 	if (NetState)
 	{

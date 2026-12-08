@@ -72,7 +72,9 @@ def build_packages(out: Path, engine: Path, version: str, cache_root: Path, *,
     runtime, _, _ = windows.split_payload(stage)
     archive = out / f"WiesbadenSurvivors2-{version}-Windows-x64.zip"
     windows.write_archive(archive, stage, runtime, windows.RUNTIME_MANIFEST, windows.manifest_text(stage, runtime))
-    return archive, android_out / "WiesbadenSurvivors2-Android-arm64.apk"
+    apk = out / f"WiesbadenSurvivors2-{version}-Android-arm64.apk"
+    shutil.copyfile(android_out / "WiesbadenSurvivors2-Android-arm64.apk", apk)
+    return archive, apk
 
 
 def single_file(entries: list[str], prefix: str, suffix: str) -> str:
@@ -127,14 +129,15 @@ def assert_same_data(kind: str, expected: dict[str, str], actual: dict[str, str]
 
 
 def verify_pair(archive: Path, apk: Path, engine: Path, version: str, code: str, out: Path, *,
-                expected_package: str = package_android.RELEASE_PACKAGE) -> dict:
+                expected_package: str = package_android.RELEASE_PACKAGE,
+                windows_stage: Path | None = None) -> dict:
     with zipfile.ZipFile(archive) as windows_zip:
         entries = windows.read_manifest(windows_zip, windows.RUNTIME_MANIFEST)
     launched_exe = "Windows/WiesbadenSurvivors2/Binaries/Win64/WiesbadenSurvivors2-Win64-Shipping.exe"
     required = {launched_exe, "Windows/WiesbadenSurvivors2.exe", *windows.RUNTIME_HELPERS}
     if not required <= entries.keys():
         raise RuntimeError(f"Windows runtime is missing files: {', '.join(sorted(required - entries.keys()))}.")
-    count, _, size = windows.verify_archive(archive, ROOT, sorted(entries), windows.RUNTIME_MANIFEST)
+    count, _, size = windows.verify_archive(archive, windows_stage, sorted(entries), windows.RUNTIME_MANIFEST)
     android = verify_android(apk, engine, version, code, expected_package=expected_package)
     expected = data_files(ROOT / "Content/Data")
     with tempfile.TemporaryDirectory(prefix="ws2-paired-data-", dir=out) as temporary:
@@ -180,9 +183,12 @@ def main() -> int:
     parser.add_argument("--android-qa", action="store_true", help="Build or verify the isolated side-by-side Android test app")
     parser.add_argument("--verify-windows-zip", type=Path, help="Existing Windows ZIP to verify")
     parser.add_argument("--verify-android-apk", type=Path, help="Existing Android APK to verify")
+    parser.add_argument("--windows-stage", type=Path, help="Compare an existing ZIP to its staged Windows build")
     args = parser.parse_args()
     if bool(args.verify_windows_zip) != bool(args.verify_android_apk) or (args.check and args.verify_windows_zip):
         parser.error("Pass both existing packages for verification, or use --check before building.")
+    if args.windows_stage and not args.verify_windows_zip:
+        parser.error("--windows-stage requires the two existing packages.")
     try:
         expected_package = package_android.QA_PACKAGE if args.android_qa else package_android.RELEASE_PACKAGE
         package_android.validate_android_project(PROJECT, expected_package)
@@ -204,13 +210,19 @@ def main() -> int:
         windows.RELEASE_NAME = RUNTIME_ROOT
         if args.verify_windows_zip:
             archive, apk = args.verify_windows_zip.resolve(strict=True), args.verify_android_apk.resolve(strict=True)
+            stage = args.windows_stage.resolve(strict=True) if args.windows_stage else None
         else:
             archive, apk = build_packages(out, engine, version, cache_root, android_qa=args.android_qa)
-        receipt = verify_pair(archive, apk, engine, version, code, out, expected_package=expected_package)
+            stage = out / "WindowsStage" / f"Release-{version}"
+        receipt = verify_pair(archive, apk, engine, version, code, out, expected_package=expected_package,
+                              windows_stage=stage)
         if not args.verify_windows_zip:
+            checksums = []
             for file, kind in ((archive, "windows"), (apk, "android")):
-                file.with_name(file.name + ".sha256").write_text(
-                    f"{receipt[kind]['sha256']} *{file.name}\n", encoding="ascii", newline="\n")
+                line = f"{receipt[kind]['sha256']} *{file.name}\n"
+                file.with_name(file.name + ".sha256").write_text(line, encoding="ascii", newline="\n")
+                checksums.append(line)
+            (out / "SHA256SUMS.txt").write_text("".join(checksums), encoding="ascii", newline="\n")
         evidence = out / "paired-package-verification.json"
         evidence.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         print(f"LAN_PAIR_VERIFIED {version} data={len(receipt['shared_game_data_sha256'])}: {evidence}")

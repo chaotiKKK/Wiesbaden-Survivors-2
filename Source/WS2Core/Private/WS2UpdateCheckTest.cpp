@@ -32,6 +32,12 @@ bool FWS2UpdateVersionTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("dismissed tag with v prefix still matches"), ShouldShowNotice(TEXT("0.6.0"), TEXT("0.6.1"), TEXT("v0.6.1")));
 	TestTrue(TEXT("next release returns after dismissal"), ShouldShowNotice(TEXT("0.6.0"), TEXT("0.6.2"), TEXT("0.6.1")));
 	TestTrue(TEXT("fresh release shows"), ShouldShowNotice(TEXT("0.6.0-Beta1"), TEXT("0.6.0-Beta2"), TEXT("")));
+	TestFalse(TEXT("Brandmauer release is not a base notice"),
+		ShouldShowNotice(TEXT("0.6.0-Beta1"), TEXT("v1.0.0-Brandmauer"), TEXT("")));
+	TestFalse(TEXT("base release is not a Brandmauer notice"),
+		ShouldShowNotice(TEXT("1.0.0-Brandmauer"), TEXT("v9.0.0"), TEXT("")));
+	TestTrue(TEXT("newer Brandmauer release shows to the mod"),
+		ShouldShowNotice(TEXT("1.0.0-Brandmauer"), TEXT("v1.0.1-Brandmauer"), TEXT("")));
 	return true;
 }
 
@@ -70,6 +76,32 @@ bool FWS2UpdateReleaseTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("multi-release feed parses"), ParseReleases(TwoNewer, NewerReleases, Error));
 	TestTrue(TEXT("highest of several newer releases wins"), SelectNewest(NewerReleases, TEXT("0.6.0"), Newest));
 	TestEqual(TEXT("highest tag selected"), Newest.Tag, FString(TEXT("v0.7.0")));
+
+	const FString MixedFeed = TEXT(R"([
+		{"tag_name":"v1.0.0-Brandmauer","html_url":"https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.0.0-Brandmauer","draft":false},
+		{"tag_name":"v0.7.0","html_url":"https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v0.7.0","draft":false},
+		{"tag_name":"v1.0.1-Brandmauer","html_url":"https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.0.1-Brandmauer","draft":false}
+	])");
+	TArray<FRelease> Mixed;
+	TestTrue(TEXT("mixed feed parses"), ParseReleases(MixedFeed, Mixed, Error));
+	TestTrue(TEXT("base build finds its own newest release"), SelectNewest(Mixed, TEXT("0.6.0-Beta1"), Newest));
+	TestEqual(TEXT("base build ignores Brandmauer"), Newest.Tag, FString(TEXT("v0.7.0")));
+	TestTrue(TEXT("mod build finds its own newest release"), SelectNewest(Mixed, TEXT("1.0.0-Brandmauer"), Newest));
+	TestEqual(TEXT("mod build ignores base releases"), Newest.Tag, FString(TEXT("v1.0.1-Brandmauer")));
+
+	TArray<FRelease> BrandmauerOnly;
+	TestTrue(TEXT("Brandmauer-only feed parses"), ParseReleases(TEXT(R"([
+		{"tag_name":"v9.0.0-Brandmauer","html_url":"https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v9.0.0-Brandmauer","draft":false}
+	])"), BrandmauerOnly, Error));
+	TestFalse(TEXT("base build ignores a Brandmauer-only feed"),
+		SelectNewest(BrandmauerOnly, TEXT("0.6.0-Beta1"), Newest));
+
+	TArray<FRelease> BaseOnly;
+	TestTrue(TEXT("base-only feed parses"), ParseReleases(TEXT(R"([
+		{"tag_name":"v9.0.0","html_url":"https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v9.0.0","draft":false}
+	])"), BaseOnly, Error));
+	TestFalse(TEXT("mod build ignores a base-only feed"),
+		SelectNewest(BaseOnly, TEXT("1.0.0-Brandmauer"), Newest));
 
 	TArray<FRelease> Broken;
 	FString BrokenError;
@@ -154,4 +186,38 @@ bool FWS2UpdateEndpointTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("uppercase display prefix"), DisplayVersion(TEXT("V0.6.0-Beta1")), FString(TEXT("0.6.0-Beta1")));
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2PairedReleaseTest, "WS2.Update.PairedRelease",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2PairedReleaseTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2Update;
+	const FString Hash = FString::ChrN(64, TEXT('a'));
+	const FString Url = TEXT("https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/");
+	const auto Asset = [&Hash, &Url](const TCHAR* Name)
+	{
+		return FString::Printf(TEXT(R"({"name":"%s","size":42,"digest":"sha256:%s","browser_download_url":"%sdownload/v1.2.0/%s"})"),
+			Name, *Hash, *Url, Name);
+	};
+	const FString Feed = FString::Printf(TEXT(R"([{"tag_name":"v1.2.0","html_url":"%stag/v1.2.0","assets":[%s,%s]},
+		{"tag_name":"v1.3.0","html_url":"%stag/v1.3.0","assets":[]}])"),
+		*Url, *Asset(TEXT("WiesbadenSurvivors2-1.2.0-Windows-x64.zip")),
+		*Asset(TEXT("WiesbadenSurvivors2-1.2.0-Android-arm64.apk")), *Url);
+	TArray<FRelease> Releases;
+	FRelease Result;
+	FString Error;
+	TestTrue(TEXT("paired feed parses"), ParseReleases(Feed, Releases, Error));
+	TestTrue(TEXT("an incomplete newer upload is skipped"), SelectNewest(Releases, TEXT("1.1.0"), Result, true));
+	TestEqual(TEXT("latest complete pair"), Result.Tag, FString(TEXT("v1.2.0")));
+	TestEqual(TEXT("digest is retained"), Result.Android.Sha256, Hash);
+	TestTrue(TEXT("legacy notice can still show an incomplete release"), SelectNewest(Releases, TEXT("0.6.0"), Result));
+	TestEqual(TEXT("legacy latest tag"), Result.Tag, FString(TEXT("v1.3.0")));
+	Releases.Reset();
+	TestTrue(TEXT("wrong origin feed parses"), ParseReleases(
+		Feed.Replace(TEXT("github.com/chaotiKKK/"), TEXT("github.com/another-owner/")), Releases, Error));
+	TestFalse(TEXT("files from another GitHub repository are rejected"), SelectNewest(Releases, TEXT("1.1.0"), Result, true));
+	return true;
+}
+
 #endif

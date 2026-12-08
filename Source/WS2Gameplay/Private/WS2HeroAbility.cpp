@@ -11,11 +11,20 @@
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
 #include "WS2WaveDirector.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Ability, Log, All);
 
 namespace
 {
+	const FString WaterHoseId = TEXT("loeschwasser");
+	constexpr float WaterAbilityRange = 350.f;
+	constexpr float WaterAbilityRadius = 30.f;
+	constexpr float WaterAbilityInterval = 0.15f;
+	constexpr int32 WaterAbilityTickCount = 3;
+	constexpr float WaterAbilityPoseSeconds = 0.54f;
+
 	enum class EHeroPower : uint8
 	{
 		None, Water, Heal, Dash, Mark, Rave, Overdrive, Fortune, Turret,
@@ -69,6 +78,11 @@ float AWS2PlayerPawn::HeroAbilityNow() const
 	return State ? static_cast<float>(State->GetServerWorldTimeSeconds()) : (World ? World->GetTimeSeconds() : 0.f);
 }
 
+bool AWS2PlayerPawn::HasWaterAbilityPressure() const
+{
+	return HeroAbilityCue.Shape == EWS2AbilityCueShape::WaterJet && HeroAbilityNow() < HeroAbilityCue.EndTime;
+}
+
 float AWS2PlayerPawn::HeroAbilityBaseCooldown(const WS2::FHeroAbilityDef& Ability) const
 {
 	return FMath::Max(1.5f, Ability.Cooldown * WS2AbilityTuning::CooldownFactor(AbilityCooldownPoints));
@@ -104,6 +118,7 @@ void AWS2PlayerPawn::ResetHeroAbility()
 	AbilityMoveUntil = AbilityAttackUntil = AbilityCritUntil = AbilityArmorUntil = 0.f;
 	AbilityProtectionUntil = AbilityPoisonUntil = 0.f;
 	AbilityEmitter = EAbilityEmitter::None;
+	WaterAbilityTicksLeft = 0;
 	BullseyeTargetSlot = INDEX_NONE;
 	BullseyeTargetLife = 0;
 	HeroAbilitySequence = HeroAbilityLastEffect = 0;
@@ -263,11 +278,12 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	{
 	case EHeroPower::Water:
 	{
-		Effect = Crowd->ApplyAbilityImpact(At, Aim, 350.f, 86.f, 36.f * Scale, 2.8f, 0.f, 78.f * Scale, 0.f, 0.f);
-		const FVector Emitter = GetWeaponEmitterWorld(TEXT("loeschwasser"), Aim, EWS2WeaponStyle::Water);
-		const FVector2D Target = At + Aim * 350.f;
-		Crowd->EmitWeaponFx(EWS2WeaponFxKind::WaterJet, EWS2WeaponStyle::Water, At, Target, 38.f, 86.f, &Emitter);
-		SetHeroAbilityCue(EWS2AbilityCueShape::WaterJet, At, Target, 43.f, Blue, 0.46f, *Arena);
+		SetHeroAbilityCue(EWS2AbilityCueShape::WaterJet, At, At + Aim * WaterAbilityRange,
+			WaterAbilityRadius, Blue, WaterAbilityPoseSeconds, *Arena);
+		PlayWeaponAttack(WaterHoseId, Aim, EWS2WeaponStyle::Water);
+		Emit(EAbilityEmitter::Water, At, 0.f, WaterAbilityPoseSeconds, Scale, WaterAbilityRange);
+		WaterAbilityTicksLeft = WaterAbilityTickCount;
+		Effect = ApplyWaterAbilityPressure(*Crowd, *Arena);
 		break;
 	}
 	case EHeroPower::Heal:
@@ -460,7 +476,10 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	HeroAbilityCooldownLength = HeroAbilityBaseCooldown(*Ability);
 	HeroAbilityReadyAt = Now + HeroAbilityCooldownLength;
 	ForceNetUpdate();
-	MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::Ability), HeroAbilityCue.Origin);
+	if (Power != EHeroPower::Water)
+	{
+		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::Ability), HeroAbilityCue.Origin);
+	}
 	const AWS2PlayerState* OwnerState = GetPlayerState<AWS2PlayerState>();
 	const FString Marker = FString::Printf(TEXT("ABILITY CAST id=%s hero=%s playerId=%d slot=%d passive=%d cooldown=%.3f effect=%d"),
 		*Ability->Id, *HeroId, OwnerState ? OwnerState->GetPlayerId() : INDEX_NONE, OwnerState ? OwnerState->Slot : INDEX_NONE,
@@ -468,6 +487,38 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	UE_LOG(LogWS2Ability, Display, TEXT("%s"), *Marker);
 	WS2PackageTrace::Write(Marker);
 	return true;
+}
+
+int32 AWS2PlayerPawn::ApplyWaterAbilityPressure(AWS2Crowd& Crowd, const AWS2Arena& Arena)
+{
+	const FVector2D Aim = WeaponFireView.Direction;
+	const FVector Nozzle = GetWeaponEmitterWorld(WaterHoseId, Aim, EWS2WeaponStyle::Water);
+	const FVector2D Start = Arena.WorldToArena(FVector2D(Nozzle));
+	const FVector2D Target = Start + Aim * AbilityEmitterRadius;
+	const FVector2D End = Crowd.SustainWaterHose(*this, Nozzle, Target, WaterAbilityInterval, WaterAbilityRadius);
+	const float Reach = FVector2D::Distance(Start, End);
+	const float Damage = 36.f * AbilityEmitterPower / WaterAbilityTickCount;
+	const float Push = 78.f * AbilityEmitterPower / WaterAbilityTickCount;
+	const int32 Hits = Reach > 1.f ? Crowd.DamageLine(Start, Aim, Reach, Damage, false, FString(),
+		2.8f, 0.f, 0.f, 0.f, nullptr, EWS2WeaponStyle::Water, 0.f, WaterAbilityRadius * 0.68f,
+		/*bRespectCover=*/true, Push) : 0;
+	if (WaterAbilityTicksLeft == WaterAbilityTickCount - 1)
+	{
+		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::WeaponWater), GetActorLocation());
+	}
+	AbilityEmitterNext = HeroAbilityNow() + WaterAbilityInterval;
+	const int32 PressureTick = WaterAbilityTickCount - --WaterAbilityTicksLeft;
+	if (WaterAbilityTicksLeft == 0)
+	{
+		AbilityEmitter = EAbilityEmitter::None;
+	}
+	static const bool bTraceHose = FParse::Param(FCommandLine::Get(), TEXT("ws2hosetrace"));
+	if (bTraceHose)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("WATER ABILITY pressure=%d time=%.4f reach=%.1f cover=%d hits=%d projectile=0"),
+			PressureTick, HeroAbilityNow(), Reach, !End.Equals(Target, 0.1) ? 1 : 0, Hits));
+	}
+	return Hits;
 }
 
 void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
@@ -535,6 +586,12 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 	}
 	if (Now < AbilityEmitterNext)
 	{
+		return;
+	}
+
+	if (AbilityEmitter == EAbilityEmitter::Water)
+	{
+		HeroAbilityLastEffect += ApplyWaterAbilityPressure(*Crowd, *Arena);
 		return;
 	}
 
@@ -622,6 +679,7 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 
 		const EHeroPower Power = GetPower(Hero.Ability.Id);
 		const bool bPassive = Power == EHeroPower::Emergency;
+		const int32 ShotsBeforeAbility = Crowd->GetProjectileFires();
 		bool bAccepted = false;
 		if (bPassive)
 		{
@@ -644,8 +702,23 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 		};
 		if (Power == EHeroPower::Water)
 		{
-			Report(FString::Printf(TEXT("ABILITY WATER PROOF frontLoss=%.2f rearLoss=%.2f"),
-				TargetDef.Hp - EnemyHp(Front), TargetDef.Hp - EnemyHp(Back)));
+			const float AfterFirst = EnemyHp(Front);
+			TickHeroAbility(GameMode);
+			const bool bWaitsForPressure = FMath::IsNearlyEqual(EnemyHp(Front), AfterFirst);
+			AbilityEmitterNext = HeroAbilityNow();
+			TickHeroAbility(GameMode);
+			const float AfterSecond = EnemyHp(Front);
+			AbilityEmitterNext = HeroAbilityNow();
+			TickHeroAbility(GameMode);
+			const float AfterThird = EnemyHp(Front);
+			AbilityEmitterNext = HeroAbilityNow();
+			TickHeroAbility(GameMode);
+			const bool bThreePressureTicks = bWaitsForPressure && AfterFirst < TargetDef.Hp
+				&& AfterSecond < AfterFirst && AfterThird < AfterSecond && FMath::IsNearlyEqual(EnemyHp(Front), AfterThird);
+			Report(FString::Printf(TEXT("ABILITY WATER PROOF frontLoss=%.2f rearLoss=%.2f firstLoss=%.2f secondLoss=%.2f thirdLoss=%.2f timedPressure=%d projectiles=%d"),
+				TargetDef.Hp - EnemyHp(Front), TargetDef.Hp - EnemyHp(Back), TargetDef.Hp - AfterFirst,
+				AfterFirst - AfterSecond, AfterSecond - AfterThird, bThreePressureTicks ? 1 : 0,
+				Crowd->GetProjectileFires() - ShotsBeforeAbility));
 		}
 		else if (Power == EHeroPower::Mark)
 		{

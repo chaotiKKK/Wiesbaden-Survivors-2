@@ -1,6 +1,5 @@
 #include "WS2Arena.h"
 
-#include "WS2BrandmauerScreen.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -368,6 +367,7 @@ void AWS2Arena::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AWS2Arena, bLegacyArenaLayout);
+	DOREPLIFETIME_CONDITION(AWS2Arena, bBrandmauer, COND_InitialOnly);
 	DOREPLIFETIME(AWS2Arena, NetArenaId);
 	DOREPLIFETIME(AWS2Arena, MovingWallPhase);
 }
@@ -593,7 +593,7 @@ void AWS2Arena::Build()
 
 	AddArenaMods();
 	BuildAtmosphere();
-	if (WS2Brandmauer::IsActive() && WS2Brandmauer::HasStartedRun())
+	if (bBrandmauer)
 	{
 		BuildBrandmauerDressing();
 	}
@@ -1788,7 +1788,7 @@ void AWS2Arena::Tick(float DeltaSeconds)
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		AnimateAtmosphere(GetWorld()->GetTimeSeconds());
-		AnimateBrandmauerDressing(GetWorld()->GetTimeSeconds());
+		AnimateBrandmauerDressing(GetWorld()->GetTimeSeconds(), DeltaSeconds);
 	}
 	if (MovingWalls.IsEmpty() || MovingWallPhase < 0.0 || GetWorld()->IsPaused())
 	{

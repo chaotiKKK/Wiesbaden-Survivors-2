@@ -83,6 +83,7 @@ struct FWS2NetProjectile
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 	UPROPERTY() EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
 	UPROPERTY() uint8 Heading = 0;
+	UPROPERTY() uint8 Pitch = 0;
 };
 
 USTRUCT()
@@ -170,8 +171,9 @@ public:
 		const FVector* VisualOrigin = nullptr, EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family,
 		const FVector2D* AimPoint = nullptr);
 	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
-		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr,
-		float WaterProjectileSpeed = 0.f);
+		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr);
+	FVector2D SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
+		float PressureInterval, float Radius);
 
 	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
 		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false) const;
@@ -188,13 +190,15 @@ public:
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
 	int32 DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
 		const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
-		float* DamageDealt = nullptr, EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
+		float* DamageDealt = nullptr, EWS2WeaponStyle Style = EWS2WeaponStyle::Count,
+		float Knockback = 0.f, float HalfWidth = 28.f, bool bRespectCover = false, float CoverSafePush = 0.f);
 	int32 DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit, const FString& Element,
 		float SlowTime, float BurnDps, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, bool bRespectCover = false, float Knockback = 0.f);
 	/** Ability rings and cones affect live enemy bodies on the authority. MarkBonus is fractional. */
 	int32 ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius, float ArcDegrees,
-		float Damage, float SlowSeconds, float StunSeconds, float PushDistance, float MarkSeconds, float MarkBonus);
+		float Damage, float SlowSeconds, float StunSeconds, float PushDistance, float MarkSeconds, float MarkBonus,
+		bool bRespectCover = false);
 	bool ApplyAbilityHook(const FVector2D& From, const FVector2D& Target, float Damage, float StunSeconds,
 		float PullDistance, FVector2D& OutPosition);
 
@@ -218,6 +222,12 @@ public:
 	float GetWorstOverlap() const { return WorstOverlap; }
 	int32 GetOverlapPairs() const { return OverlapPairs; }
 	/** One-line render self-check: instance totals, mesh and material actually bound. */
+	void ConfigureBrandmauer(bool bTheme, bool bSkins)
+	{
+		bBrandmauer = bTheme;
+		bBrandmauerSkins = bSkins;
+	}
+
 	FString RenderDiag() const;
 	void ClearAll(bool bKeepBossDefeat = false);
 	/** Collect outstanding materials before a successfully completed wave is cleared. */
@@ -327,6 +337,12 @@ public:
 		float FlightSeconds = 0.f;
 		float LaunchProgress = 1.f;
 		float LaunchProgressPerSecond = 0.f;
+		double FlightPitch() const
+		{
+			return FMath::RadiansToDegrees(FMath::Atan2(
+				static_cast<double>(RiseSpeed - Gravity * FlightSeconds), Vel.Size()));
+		}
+
 		double LaunchWeight() const
 		{
 			const double Progress = LaunchProgress;
@@ -403,6 +419,7 @@ private:
 	friend class FWS2BossPartyDamageTest;
 	friend class FWS2VolleyImpactBudgetTest;
 	friend class FWS2WaterJetTimingTest;
+	friend class FWS2EnemyDefeatBudgetTest;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
 	static constexpr double RangedRecoilDuration = 0.28;
 
@@ -518,6 +535,7 @@ private:
 		EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof = nullptr,
 		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr, float FlightPitch = 0.f);
 	void RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects);
+	AWS2Arena* GetLocalRenderArena();
 	void EnsureEnemyShotMeshes();
 	void ClearEnemyShotMeshes();
 	FVector GetCueProjectionOrigin() const;
@@ -710,6 +728,7 @@ private:
 	UPROPERTY()
 	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> WeaponFxLayers;
 	TSet<uint32> TracedMuzzleEvents;
+	UPROPERTY(Transient)
 	TArray<FWS2WeaponFx> ActiveWeaponFx;
 	TArray<FWS2WeaponFx> ActiveEnemyDefeats;
 	UPROPERTY()
@@ -791,7 +810,7 @@ private:
 	static constexpr int32 MaxOverlapPasses = 16;
 
 	AWS2Arena* Arena = nullptr;
-	TWeakObjectPtr<AWS2Arena> LocalSightlineArena;
+	TWeakObjectPtr<AWS2Arena> LocalRenderArena;
 	AWS2PlayerPawn* Player = nullptr;
 	// GC tracks this pointer and clears it when a destroyed game mode is freed.
 	UPROPERTY(Transient)
@@ -800,6 +819,12 @@ private:
 	TSharedPtr<FWS2EnemyNavigation> EnemyNavigation;
 	float NextBossNavigationTraceAt = 0.f;
 	float NetSnapshotTimer = 0.f;
+
+	UPROPERTY(Replicated)
+	bool bBrandmauer = false;
+
+	UPROPERTY(Replicated)
+	bool bBrandmauerSkins = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_NetSnapshot)
 	FWS2NetEnemySnapshot NetEnemies;
@@ -837,6 +862,7 @@ private:
 	TArray<WS2SnapshotMotion::FPose> ProjectileBlendOrigins;
 	TMap<int32, TArray<FTransform>> ClientProjectileLayers;
 	double PreviousProjectileSampleAt = 0.0;
+	double PreviousProjectileArrivalAt = 0.0;
 	double ProjectileBlendDuration = 0.0;
 	double ProjectileBlendAge = 0.0;
 

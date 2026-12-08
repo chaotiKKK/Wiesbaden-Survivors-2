@@ -1,0 +1,316 @@
+{
+  "result": "PASS",
+  "checkedAt": "2026-12-08T12:03:58",
+  "package": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\exact\\Release-1.0.0-Brandmauer-r2\\Windows\\WiesbadenSurvivors2.exe",
+  "packageFolder": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\exact\\Release-1.0.0-Brandmauer-r2",
+  "zip": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Dist\\WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip",
+  "zipSha256": "60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d",
+  "filesChecked": 24,
+  "exitCode": 0,
+  "startMethod": "click",
+  "clickMode": "real",
+  "click": {
+    "mode": "SendInput",
+    "clientPoint": [
+      655,
+      435
+    ],
+    "clicked": true,
+    "ok": true,
+    "foregroundBefore": 1772480,
+    "idleMsBefore": 22000,
+    "foregroundAttempt1": {
+      "before": 1772480,
+      "attached": true,
+      "set": false,
+      "after": 1772480,
+      "ok": false
+    },
+    "foregroundAttempt2": {
+      "before": 1772480,
+      "attached": true,
+      "set": false,
+      "after": 1772480,
+      "ok": false
+    },
+    "foregroundAttempt3": {
+      "before": 1772480,
+      "attached": true,
+      "set": false,
+      "after": 1772480,
+      "ok": false
+    },
+    "foreground": false,
+    "foregroundDeferred": true,
+    "screenPoint": [
+      815,
+      496
+    ],
+    "windowFromPoint": 99551222,
+    "windowFromPointRoot": 99551222,
+    "cursorBefore": [
+      1617,
+      896
+    ],
+    "sendInputMove": 1,
+    "cursorAtTarget": [
+      815,
+      496
+    ],
+    "sendInputDown": 1,
+    "sendInputUp": 1,
+    "foregroundAfterClick": 99551222,
+    "clickActivatedWindow": true,
+    "cursorRestoreSend": 1,
+    "cursorAfterRestore": [
+      1617,
+      896
+    ],
+    "cursorRestored": true
+  },
+  "clickFallback": null,
+  "findings": [],
+  "durationSeconds": 67.0,
+  "client": [
+    1600,
+    900
+  ],
+  "command": [
+    "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\exact\\Release-1.0.0-Brandmauer-r2\\Windows\\WiesbadenSurvivors2.exe",
+    "-game",
+    "-windowed",
+    "-ResX=1600",
+    "-ResY=900",
+    "-nosound",
+    "-log",
+    "-ws2trace=C:/Users/HP/.config/freebuff-desktop/local-projects/8bca0768-4b09-46b6-a759-12c2f59f0cf8/Build/smoke-r2/trace.log",
+    "-UserDir=C:/Users/HP/.config/freebuff-desktop/local-projects/8bca0768-4b09-46b6-a759-12c2f59f0cf8/Build/smoke-r2/user"
+  ],
+  "userDir": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\user",
+  "save": {
+    "path": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\user\\Saved\\SaveGames\\WS2SoloRun.sav",
+    "bytes": 5308,
+    "mtime": 1796726336.4089594
+  },
+  "loadingHint": {
+    "state": "absent_by_design",
+    "visibleHint": false,
+    "text": "Preparing Shaders",
+    "note": "Release-Doku: Preparing Shaders bewusst entfernt; Titel vollstaendig. Ein sichtbarer Ladehinweis ist damit N/A, nicht positiv beobachtet.",
+    "evidence": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\native\\01-title.png",
+    "evidenceRelative": "01-title.png"
+  },
+  "evidence": {
+    "folder": "Mods/Brandmauer/Release/evidence/smoke-win-r2",
+    "bootFrames": "00-boot-frames.png",
+    "title": "01-title.png",
+    "wave1": "02-wave1.png",
+    "shopLevelup": "03-shop-levelup.png",
+    "shop": "03-shop.png",
+    "pause": "04-pause.png",
+    "save": "WS2SoloRun.sav",
+    "report": "smoke-report.json",
+    "trace": "trace.log",
+    "traceExcerpt": "trace-excerpt.log"
+  },
+  "shots": {
+    "title": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\01-title.png",
+    "wave1": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\02-wave1.png",
+    "shopLevelup": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\03-shop-levelup.png",
+    "shop": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\03-shop.png",
+    "pause": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\04-pause.png"
+  },
+  "checks": [
+    {
+      "check": "ZIP-SHA-256 = veroeffentlichte -r2",
+      "pass": true,
+      "detail": "60f43d001dea74f60ff61f171dbbfb99de49c0cd59c676dc9773c6c44961022d",
+      "finding": false
+    },
+    {
+      "check": "ZIP-SHA256SUMS vollstaendig",
+      "pass": true,
+      "detail": "24/24",
+      "finding": false
+    },
+    {
+      "check": "Titelmarker im Trace",
+      "pass": true,
+      "detail": "trace",
+      "finding": false
+    },
+    {
+      "check": "Titelbild vorhanden",
+      "pass": true,
+      "detail": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\01-title.png",
+      "finding": false
+    },
+    {
+      "check": "Startknopf aktiviert (Titel -> Welle 1)",
+      "pass": true,
+      "detail": {
+        "method": "click",
+        "title": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\01-title.png"
+      },
+      "finding": false
+    },
+    {
+      "check": "Startknopf per echtem OS-Klick",
+      "pass": true,
+      "detail": {
+        "method": "click",
+        "fallback": null,
+        "click": {
+          "mode": "SendInput",
+          "clientPoint": [
+            655,
+            435
+          ],
+          "clicked": true,
+          "ok": true,
+          "foregroundBefore": 1772480,
+          "idleMsBefore": 22000,
+          "foregroundAttempt1": {
+            "before": 1772480,
+            "attached": true,
+            "set": false,
+            "after": 1772480,
+            "ok": false
+          },
+          "foregroundAttempt2": {
+            "before": 1772480,
+            "attached": true,
+            "set": false,
+            "after": 1772480,
+            "ok": false
+          },
+          "foregroundAttempt3": {
+            "before": 1772480,
+            "attached": true,
+            "set": false,
+            "after": 1772480,
+            "ok": false
+          },
+          "foreground": false,
+          "foregroundDeferred": true,
+          "screenPoint": [
+            815,
+            496
+          ],
+          "windowFromPoint": 99551222,
+          "windowFromPointRoot": 99551222,
+          "cursorBefore": [
+            1617,
+            896
+          ],
+          "sendInputMove": 1,
+          "cursorAtTarget": [
+            815,
+            496
+          ],
+          "sendInputDown": 1,
+          "sendInputUp": 1,
+          "foregroundAfterClick": 99551222,
+          "clickActivatedWindow": true,
+          "cursorRestoreSend": 1,
+          "cursorAfterRestore": [
+            1617,
+            896
+          ],
+          "cursorRestored": true
+        }
+      },
+      "finding": false
+    },
+    {
+      "check": "Welle-1-Marker im Trace",
+      "pass": true,
+      "detail": "trace",
+      "finding": false
+    },
+    {
+      "check": "Wellenbild vorhanden",
+      "pass": true,
+      "detail": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\02-wave1.png",
+      "finding": false
+    },
+    {
+      "check": "Shop nach Welle 1 im Trace",
+      "pass": true,
+      "detail": "trace",
+      "finding": false
+    },
+    {
+      "check": "Shopbild vorhanden",
+      "pass": true,
+      "detail": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\03-shop.png",
+      "finding": false
+    },
+    {
+      "check": "Pausenmenue im Trace",
+      "pass": true,
+      "detail": "trace",
+      "finding": false
+    },
+    {
+      "check": "Pausenbild vorhanden",
+      "pass": true,
+      "detail": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\04-pause.png",
+      "finding": false
+    },
+    {
+      "check": "Beenden-Marker im Trace",
+      "pass": true,
+      "detail": "trace",
+      "finding": false
+    },
+    {
+      "check": "Spielprozess Exit 0",
+      "pass": true,
+      "detail": 0,
+      "finding": false
+    },
+    {
+      "check": "kein Fatal/Assert im Trace",
+      "pass": true,
+      "detail": "trace",
+      "finding": false
+    },
+    {
+      "check": "Solo-Spielstand geschrieben",
+      "pass": true,
+      "detail": {
+        "path": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\user\\Saved\\SaveGames\\WS2SoloRun.sav",
+        "bytes": 5308,
+        "mtime": 1796726336.4089594
+      },
+      "finding": false
+    },
+    {
+      "check": "Titel vollstaendig / Preparing Shaders bewusst abwesend",
+      "pass": true,
+      "detail": {
+        "state": "absent_by_design",
+        "visibleHint": false,
+        "text": "Preparing Shaders",
+        "note": "Release-Doku: Preparing Shaders bewusst entfernt; Titel vollstaendig. Ein sichtbarer Ladehinweis ist damit N/A, nicht positiv beobachtet.",
+        "evidence": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\native\\01-title.png",
+        "evidenceRelative": "01-title.png"
+      },
+      "finding": false
+    },
+    {
+      "check": "natives Titelbild gesichert",
+      "pass": true,
+      "detail": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\native\\01-title.png",
+      "finding": false
+    },
+    {
+      "check": "natives Wellenbild gesichert",
+      "pass": true,
+      "detail": "C:\\Users\\HP\\.config\\freebuff-desktop\\local-projects\\8bca0768-4b09-46b6-a759-12c2f59f0cf8\\Build\\smoke-r2\\shots\\native\\02-wave1.png",
+      "finding": false
+    }
+  ],
+  "failed": []
+}

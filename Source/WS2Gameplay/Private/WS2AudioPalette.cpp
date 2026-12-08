@@ -48,7 +48,7 @@ namespace WS2Audio::Palette
 			case ESfx::WeaponChaingun:  return { 0.091f, 0.39f };
 			case ESfx::WeaponSniper:    return { 0.237f, 0.50f };
 			case ESfx::WeaponRail:      return { 0.158f, 0.47f };
-			case ESfx::WeaponWater:     return { 0.213f, 0.39f };
+			case ESfx::WeaponWater:     return { 0.36f, 0.34f };
 			case ESfx::WeaponNunchaku:  return { 0.153f, 0.39f };
 			case ESfx::WeaponTesla:     return { 0.185f, 0.44f };
 			case ESfx::WeaponNotes:     return { 0.224f, 0.46f };
@@ -229,11 +229,12 @@ namespace WS2Audio::Palette
 			}
 			case ESfx::WeaponWater:
 			{
-				// Valve pop, then turbulent spray with uneven flow and a falling bubble tone.
-				const float Flow = 0.72f + 0.15f * Sine(T, 28.f, Pitch, -61.f) + 0.13f * Sine(T, 57.f, Pitch, 110.f);
-				return Strike(T, 0.003f, 100.f) * (0.54f * Noise.Low + 0.33f * Sine(T, 223.f, Pitch, -2600.f))
-					+ Strike(T, 0.020f, 14.f) * Flow * (1.03f * Noise.Band + 0.75f * Noise.Air + 0.27f * Noise.Low)
-					+ 0.25f * Strike(T - 0.048f, 0.009f, 30.f) * Sine(T - 0.048f, 346.f, Pitch, -2160.f);
+				// Overlapping pressure cues retain the rush between damage ticks.
+				const float Envelope = FMath::SmoothStep(0.f, 0.045f, T)
+					* (1.f - FMath::SmoothStep(0.25f, 0.36f, T));
+				const float Turbulence = 0.82f + 0.11f * Sine(T, 13.f, Pitch, -9.f)
+					+ 0.07f * Sine(T, 36.f, Pitch, 26.f);
+				return Envelope * Turbulence * (0.95f * Noise.Band + 0.44f * Noise.Air + 0.42f * Noise.Low);
 			}
 			case ESfx::WeaponNunchaku:
 				// Air on the downstroke and the dry click of the joint, even on a miss.

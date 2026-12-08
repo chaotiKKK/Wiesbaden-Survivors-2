@@ -6,4 +6,68 @@
 		<copyFile src="$S(PluginDir)/res/drawable/splashscreen_l.xml"
 		          dst="$S(BuildDir)/res/drawable/splashscreen_l.xml" />
 	</resourceCopies>
+	<gameActivityClassAdditions>
+		<insert><![CDATA[
+	private static final int WS2_UPDATE_EXPORT_REQUEST = 0x5753;
+	private String ws2UpdateExportPath;
+
+	public void AndroidThunkJava_WS2ExportUpdate(String path, String name)
+	{
+		runOnUiThread(() -> {
+			if (ws2UpdateExportPath != null)
+				return;
+			try
+			{
+				ws2UpdateExportPath = path;
+				Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+				picker.addCategory(Intent.CATEGORY_OPENABLE);
+				picker.setType("application/vnd.android.package-archive");
+				picker.putExtra(Intent.EXTRA_TITLE, name);
+				startActivityForResult(picker, WS2_UPDATE_EXPORT_REQUEST);
+			}
+			catch (RuntimeException error)
+			{
+				ws2UpdateExportPath = null;
+				android.widget.Toast.makeText(this, "Dateiauswahl konnte nicht geöffnet werden.", android.widget.Toast.LENGTH_LONG).show();
+			}
+		});
+	}
+
+	private void ws2FinishUpdateExport(int resultCode, Intent data)
+	{
+		final String path = ws2UpdateExportPath;
+		ws2UpdateExportPath = null;
+		if (resultCode != RESULT_OK || data == null || data.getData() == null || path == null)
+			return;
+		final android.net.Uri target = data.getData();
+		new Thread(() -> {
+			String result;
+			try (java.io.InputStream input = new java.io.FileInputStream(path);
+			     java.io.OutputStream output = getContentResolver().openOutputStream(target, "w"))
+			{
+				if (output == null)
+					throw new java.io.IOException("No document stream");
+				byte[] buffer = new byte[128 * 1024];
+				for (int read; (read = input.read(buffer)) != -1;)
+					output.write(buffer, 0, read);
+				result = "Geprüfte APK gespeichert.";
+			}
+			catch (java.io.IOException | SecurityException error)
+			{
+				try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), target); }
+				catch (java.io.FileNotFoundException | RuntimeException ignored) {}
+				result = "APK konnte nicht gespeichert werden.";
+			}
+			final String message = result;
+			runOnUiThread(() -> android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show());
+		}, "WS2UpdateExport").start();
+	}
+		]]></insert>
+	</gameActivityClassAdditions>
+	<gameActivityOnActivityResultAdditions>
+		<insert><![CDATA[
+	if (requestCode == WS2_UPDATE_EXPORT_REQUEST)
+		ws2FinishUpdateExport(resultCode, data);
+		]]></insert>
+	</gameActivityOnActivityResultAdditions>
 </root>

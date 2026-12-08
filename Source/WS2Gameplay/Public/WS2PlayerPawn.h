@@ -73,12 +73,14 @@ public:
 	void ReviveAt(const FVector& Location);
 	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
 	void PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	bool HasWaterAbilityPressure() const;
 	void PrepareDartThrow(const FVector2D& Direction, float Delay);
 	void CancelDartThrow();
 	void RefreshDartMagazineView();
 	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
 	float GetDartReloadSecondsLeft() const;
 	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	TOptional<FVector> GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const;
 	FVector GetEyeBeamOrigin(const FVector2D& Direction) const;
 	FString GetPresentedWeaponId() const;
 	bool GetActiveBladeEdge(FVector& Grip, FVector& Tip, float& Opacity, bool& bSaw) const;
@@ -250,6 +252,7 @@ private:
 
 	void ResetHeroAbility();
 	void TickHeroAbility(AWS2GameMode& GameMode);
+	int32 ApplyWaterAbilityPressure(AWS2Crowd& Crowd, const AWS2Arena& Arena);
 	bool TryHeroAbility(AWS2GameMode& GameMode, bool bPassive);
 	bool TryEmergencyPower();
 	float HeroAbilityNow() const;
@@ -365,8 +368,9 @@ private:
 	double ReviveProtectionUntil = 0.0;
 	float AbilityPoisonUntil = 0.f;
 
-	enum class EAbilityEmitter : uint8 { None, Turret, DelayedBlast, Pull, Bullseye };
+	enum class EAbilityEmitter : uint8 { None, Turret, DelayedBlast, Pull, Bullseye, Water };
 	EAbilityEmitter AbilityEmitter = EAbilityEmitter::None;
+	int32 WaterAbilityTicksLeft = 0;
 	FVector2D AbilityEmitterOrigin = FVector2D::ZeroVector;
 	float AbilityEmitterNext = 0.f;
 	float AbilityEmitterEnd = 0.f;

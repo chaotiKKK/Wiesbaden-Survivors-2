@@ -4,6 +4,8 @@
 
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
+#include "HAL/PlatformProcess.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Input/Reply.h"
@@ -21,10 +23,12 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SLeafWidget.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -43,8 +47,8 @@ namespace
 
 	const TCHAR* const FictionLabelText = TEXT("FIKTIVES SZENARIO");
 	const TCHAR* const CivicExplainerText =
-		TEXT("Im Landtag stimmen Abgeordnete über den Regierungschef ab. "
-			 "Diese Partie ist eine fiktive Übertragung: dieselben Wellen, Waffen und Bosse, nur im Wahl-Gewand. "
+		TEXT("Im Landtag wählen Abgeordnete den Regierungschef in geheimer Abstimmung. "
+			 "Den Verlauf findest du in der Wahlchronik. Der Einsatz in Wiesbaden ist fiktiv. "
 			 "Reale Politiker:innen, Demonstrierende und Wähler:innen sind keine Ziele.");
 
 	const FSlateBrush* WhiteBrush()
@@ -523,7 +527,7 @@ namespace
 		return SNew(SButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button(bPrimary))
 			.IsFocusable(true)
-			.ContentPadding(FMargin(50.f, 11.f))
+			.ContentPadding(FMargin(37.f, 13.f))
 			.HAlign(HAlign_Center)
 			.VAlign(VAlign_Center)
 			.OnClicked_Lambda([Action]
@@ -532,7 +536,29 @@ namespace
 				return FReply::Handled();
 			})
 			[
-				Text(Label, 20.f, bPrimary ? BrandInk : BrandText, true)
+				Text(Label, 25.f, bPrimary ? BrandInk : BrandText, true)
+			];
+	}
+
+	/** Compact update action that still meets the 1600x900 title's touch scale. */
+	TSharedRef<SWidget> BannerButton(const FString& Label, FSimpleDelegate Action, bool bPrimary)
+	{
+		return SNew(SBox).MinDesiredHeight(36.f)
+			[
+				SNew(SButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button(bPrimary))
+				.IsFocusable(true)
+				.ContentPadding(FMargin(13.f, 5.f))
+				.HAlign(HAlign_Center)
+				.VAlign(VAlign_Center)
+				.OnClicked_Lambda([Action]
+				{
+					Action.ExecuteIfBound();
+					return FReply::Handled();
+				})
+				[
+					Text(Label, 12.f, bPrimary ? BrandInk : BrandText, true)
+				]
 			];
 	}
 
@@ -540,16 +566,26 @@ namespace
 	{
 	public:
 		SLATE_BEGIN_ARGS(SBrandmauerScreen)
-			: _OnStart(), _OnQuit()
+			: _OnStart(), _OnQuit(), _UpdateVisibility(), _UpdateLabel(), _OnOpenUpdate(), _OnDismissUpdate()
 		{}
 			SLATE_EVENT(FSimpleDelegate, OnStart)
 			SLATE_EVENT(FSimpleDelegate, OnQuit)
+			SLATE_EVENT(FSimpleDelegate, OnLoad)
+			SLATE_ATTRIBUTE(EVisibility, UpdateVisibility)
+			SLATE_ATTRIBUTE(FText, UpdateLabel)
+			SLATE_EVENT(FSimpleDelegate, OnOpenUpdate)
+			SLATE_EVENT(FSimpleDelegate, OnDismissUpdate)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			OnStart = InArgs._OnStart;
 			OnQuit = InArgs._OnQuit;
+			OnLoad = InArgs._OnLoad;
+			UpdateVisibility = InArgs._UpdateVisibility;
+			UpdateLabel = InArgs._UpdateLabel;
+			OnOpenUpdate = InArgs._OnOpenUpdate;
+			OnDismissUpdate = InArgs._OnDismissUpdate;
 			ChildSlot
 			[
 				SNew(SOverlay)
@@ -574,12 +610,24 @@ namespace
 			Refresh();
 		}
 
+		virtual bool SupportsKeyboardFocus() const override { return true; }
+
+		virtual FReply OnFocusReceived(const FGeometry&, const FFocusEvent&) override
+		{
+			return InitialAction ? FReply::Handled().SetUserFocus(InitialAction.ToSharedRef()) : FReply::Handled();
+		}
+
 	private:
 		void Refresh()
 		{
 			if (Content.IsValid())
 			{
+				const bool bRefocus = HasFocusedDescendants() && FSlateApplication::IsInitialized();
 				Content->SetContent(bAbout ? BuildAbout() : BuildTitle());
+				if (bRefocus && InitialAction)
+				{
+					FSlateApplication::Get().SetKeyboardFocus(InitialAction.ToSharedRef(), EFocusCause::SetDirectly);
+				}
 			}
 		}
 
@@ -592,12 +640,12 @@ namespace
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(18.f, 0.f)
 				[
-					Text(TEXT("WIESBADEN SURVIVORS 2  ·  EINREISSEN DER BRANDMAUER  ·  EIGENSTÄNDIGE AUSGABE"),
+					Text(TEXT("WIESBADEN SURVIVORS 2  ·  EINREISSEN DER BRANDMAUER"),
 						14.f, BrandMuted, true)
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					Text(TEXT("WAHLNACHT  ·  16:9"), 14.f, BrandGold, true)
+					Text(TEXT("08. DEZEMBER 2026"), 14.f, BrandGold, true)
 				];
 		}
 
@@ -616,22 +664,23 @@ namespace
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						Text(TEXT("FIKTIVES SZENARIO · KEINE REALE WAHLPROGNOSE"), 13.f, BrandGold, true)
+						Text(TEXT("FIKTIVER EINSATZ · HISTORISCHE WAHLCHRONIK"), 13.f, BrandGold, true)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
 					[
-						Text(TEXT("Das Spiel nimmt keine reale Entscheidung vorweg. Reale Politiker:innen, Demonstrierende und Wähler:innen sind keine Ziele. Die Marken stehen im Unterstützer- und Infobereich; in der Arena treten fiktive Maschinen und Lichtkonstrukte auf."),
+						Text(TEXT("Die Wahlchronik führt nach Magdeburg. Der Einsatz spielt in Wiesbaden. Gegner sind Automaten und Lichtkonstrukte."),
 							12.f, BrandMuted, false, 1330.f)
 					]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(20.f, 0.f, 0.f, 0.f)
 				[
-											Text(TEXT("MOD-PRODUKT  ·  1.0.0"), 12.f, BrandMuted, true)
+											Text(TEXT("EINSATZ  ·  WIESBADEN"), 12.f, BrandMuted, true)
 				];
 		}
 
 		TSharedRef<SWidget> BuildTitle()
 		{
+			InitialAction = ActionButton(TEXT("EINSATZ STARTEN"), OnStart, true);
 			// Frosted panel: the chamber glows through it, the copy stays crisp.
 			const TSharedRef<SWidget> Left = SNew(SBox).WidthOverride(880.f)
 				[
@@ -665,7 +714,7 @@ namespace
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						Text(TEXT("Dieselbe Arena. Dasselbe Spiel.\nEin neues Wahl-Gewand."), 23.f, BrandText, true)
+						Text(TEXT("Nach der Durchsage aus Magdeburg\nfällt in Wiesbaden die Lichtwand."), 23.f, BrandText, true)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 12.f)
 					[
@@ -677,7 +726,7 @@ namespace
 							SNew(SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight()
 							[
-								Text(TEXT("SO FUNKTIONIERT DER LANDTAG"), 13.f, BrandTeal, true)
+								Text(TEXT("DIE WAHL IM LANDTAG"), 13.f, BrandTeal, true)
 							]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 							[
@@ -687,11 +736,11 @@ namespace
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 					[
-						ActionButton(TEXT("WAHL-GEWAND STARTEN"), OnStart, true)
+						InitialAction.ToSharedRef()
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 					[
-						ActionButton(TEXT("ÜBER DEN MOD"), FSimpleDelegate::CreateLambda([this]
+						ActionButton(TEXT("WAHLCHRONIK UND EINSATZ"), FSimpleDelegate::CreateLambda([this]
 						{
 							bAbout = true;
 							Refresh();
@@ -699,7 +748,22 @@ namespace
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						ActionButton(TEXT("BEENDEN"), OnQuit, false)
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)
+						[
+							ActionButton(TEXT("HAUPTMENÜ"), OnQuit, false)
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)
+						[
+							SNew(SBox).Visibility(OnLoad.IsBound() ? EVisibility::Visible : EVisibility::Collapsed)
+							[
+								ActionButton(TEXT("EINSATZ LADEN"), OnLoad, false)
+							]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
+					[
+						BuildUpdateBanner()
 					]
 				]
 				];
@@ -714,15 +778,16 @@ namespace
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("AUS DER NACHT"), 14.f, BrandGold, true)
+							Text(TEXT("HISTORISCH  ·  MAGDEBURG"), 14.f, BrandGold, true)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 						[
-							Text(TEXT("23:47"), 52.f, BrandWhite, true)
+							Text(FString::Printf(TEXT("%d / %d"), WS2Brandmauer::FirstBallotVotes,
+								WS2Brandmauer::SecondBallotVotes), 52.f, BrandWhite, true)
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("Der Landtag tritt zusammen."), 17.f, BrandText)
+							Text(TEXT("Ulrich Siegmund (AfD) im zweiten Wahlgang gewählt."), 17.f, BrandText, false, 330.f)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 10.f)
 						[
@@ -733,11 +798,11 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("DIE BRANDMAUER"), 13.f, BrandMuted, true)
+							Text(TEXT("FIKTION  ·  WIESBADEN"), 13.f, BrandMuted, true)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
 						[
-							Text(TEXT("Eine symbolische Lichtwand. Sie beginnt zu brechen, während die Nacht fortschreitet."),
+							Text(TEXT("Leonidas, Sylvia und der Rest des Teams rücken aus. Automaten überlaufen die Innenstadt, während die Lichtwand aufbricht."),
 								15.f, BrandText, false, 330.f)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
@@ -759,7 +824,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 						[
-							Text(TEXT("Bewegung, Waffen, Gegner-KI, Wellen, Drops, Level-ups, Händler und Bosse bleiben unverändert."),
+							Text(TEXT("Halte die erste Welle aus und bereite dich in der Pause auf den Durchbruch vor."),
 								13.f, BrandMuted, false, 330.f)
 						]
 					]
@@ -923,8 +988,134 @@ namespace
 				];
 		}
 
+		/**
+		 * The same public GitHub release feed as the base title, shown inside the
+		 * mod's own left panel. The accent is red so it belongs to the kill-feedback
+		 * language without competing with the gold start action.
+		 */
+		TSharedRef<SWidget> BuildUpdateBanner()
+		{
+			if (!UpdateVisibility.IsBound())
+			{
+				return SNew(SBox).Visibility(EVisibility::Collapsed);
+			}
+			const FSimpleDelegate OpenAction = OnOpenUpdate;
+			const FSimpleDelegate DismissAction = OnDismissUpdate;
+			return SNew(SBorder)
+				.BorderImage(WhiteBrush())
+				.BorderBackgroundColor(FLinearColor(0.055f, 0.020f, 0.014f, 0.96f))
+				.Padding(FMargin(0.f))
+				.Visibility(UpdateVisibility)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill)
+					[
+						SNew(SBox).WidthOverride(4.f)
+						[
+							SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandRed)
+						]
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(14.f, 8.f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							Text(TEXT("UPDATE VERFÜGBAR"), 11.f, BrandGold, true)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text(UpdateLabel)
+							.Font(FontFor(12.5f, false))
+							.ColorAndOpacity(BrandText)
+							.AutoWrapText(true)
+							.WrapTextAt(500.f)
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+					[
+						BannerButton(TEXT("UPDATE ÖFFNEN"), OpenAction, true)
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(7.f, 0.f, 8.f, 0.f)
+					[
+						BannerButton(TEXT("AUSBLENDEN"), DismissAction, false)
+					]
+				];
+		}
+
+		TSharedRef<SWidget> BuildBallot(const TCHAR* Title, int32 Votes, const TCHAR* Outcome, const FLinearColor& Color)
+		{
+			constexpr float BarHeight = 12.f;
+			constexpr float Majority = static_cast<float>(WS2Brandmauer::MajorityVotes) / WS2Brandmauer::ChamberSeats;
+			const float VoteShare = static_cast<float>(Votes) / WS2Brandmauer::ChamberSeats;
+			return SNew(SBorder)
+				.BorderImage(WhiteBrush()).BorderBackgroundColor(BrandPanelDeep).Padding(18.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						Text(Title, 16.f, BrandMuted, true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
+					[
+						Text(FString::Printf(TEXT("%d / %d"), Votes, WS2Brandmauer::ChamberSeats), 46.f, Color, true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 11.f)
+					[
+						SNew(SBox).HeightOverride(BarHeight)
+						[
+							SNew(SOverlay)
+							+ SOverlay::Slot()
+							[
+								SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandPanel)
+							]
+							+ SOverlay::Slot()
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().FillWidth(VoteShare)
+								[
+									SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Color)
+								]
+								+ SHorizontalBox::Slot().FillWidth(1.f - VoteShare)
+								[
+									SNullWidget::NullWidget
+								]
+							]
+							+ SOverlay::Slot()
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().FillWidth(Majority)
+								[
+									SNullWidget::NullWidget
+								]
+								+ SHorizontalBox::Slot().AutoWidth()
+								[
+									SNew(SBox).WidthOverride(3.f)
+									[
+										SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandWhite)
+									]
+								]
+								+ SHorizontalBox::Slot().FillWidth(1.f - Majority)
+								[
+									SNullWidget::NullWidget
+								]
+							]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						Text(Outcome, 17.f, BrandText, true)
+					]
+				];
+		}
+
 		TSharedRef<SWidget> BuildAbout()
 		{
+			InitialAction = ActionButton(TEXT("ZURÜCK ZUM TITEL"), FSimpleDelegate::CreateLambda([this]
+			{
+				bAbout = false;
+				Refresh();
+			}), false);
 			return SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(44.f, 26.f, 44.f, 0.f)
 				[
@@ -932,61 +1123,68 @@ namespace
 				]
 				+ SVerticalBox::Slot().FillHeight(1.f).Padding(140.f, 20.f, 140.f, 10.f)
 				[
-					SNew(SBorder)
-					.BorderImage(WhiteBrush())
-					.BorderBackgroundColor(BrandPanel)
-					.Padding(34.f)
+					SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandPanel).Padding(24.f)
 					[
+						SNew(SScrollBox).Clipping(EWidgetClipping::ClipToBounds)
+						+ SScrollBox::Slot().Padding(0.f, 0.f, 9.f, 0.f)
+						[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("ÜBER DIESEN MOD"), 40.f, BrandWhite, true)
+							Text(TEXT("WAHLCHRONIK"), 42.f, BrandWhite, true)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 12.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 16.f)
 						[
-							SNew(SBox).HeightOverride(2.f)
-							[
-								SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(BrandGold)
-							]
+							Text(TEXT("MAGDEBURG · 8. DEZEMBER 2026 · WAHL DES MINISTERPRÄSIDENTEN VON SACHSEN-ANHALT"),
+								16.f, BrandTeal, true)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+						[
+							Text(TEXT("Bei der Landtagswahl am 6. September gewann die AfD 39 der 83 Sitze."),
+								18.f, BrandText)
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("Eigenständige Mod-Ausgabe neben der 0.6.0-Beta1."), 21.f, BrandGold, true)
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
+							[
+								BuildBallot(TEXT("ERSTER WAHLGANG"), WS2Brandmauer::FirstBallotVotes,
+									TEXT("Ulrich Siegmund (AfD) · Eine Stimme fehlt"), BrandGold)
+							]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)
+							[
+								BuildBallot(TEXT("ZWEITER WAHLGANG"), WS2Brandmauer::SecondBallotVotes,
+									TEXT("Ulrich Siegmund (AfD) · Gewählt"), BrandTeal)
+							]
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 13.f, 0.f, 0.f)
 						[
-							Text(TEXT("Der Mod ersetzt ausschließlich das Wahl-Gewand: den animierten 16:9-Titelscreen, die Arena-Kulisse mit Bänken, Pult, Wahlurnen, Stofffahnen und Lichtwand sowie die Kennzeichnung im Spiel. Bewegung, Waffen, Gegner-KI, Wellen, Treffer, Drops, Level-ups, Händler, Bosse und Spielmodi bleiben die des Hauptspiels."),
-								16.f, BrandText, false, 1120.f)
+							Text(TEXT("Die weiße Marke zeigt die Mehrheit bei 42 Stimmen. Tamara Zieschang (CDU) und Eva von Angern (Die Linke) kandidierten ebenfalls. Die einzelnen Stimmen bleiben geheim."),
+								18.f, BrandText, false, 1200.f)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 						[
-							Text(TEXT("Alle Figuren, Parteienmehrheiten und Ausgänge in der Präsentation sind erfunden. Die reale Wahl bleibt offen, bis der Landtag ein Ergebnis bestätigt. Reale Politiker:innen, Demonstrierende und Wähler:innen werden nicht dargestellt, angegriffen oder zu Zielen. Die Parteimarken stehen im fiktiven Unterstützerstreifen und im politischen Infobereich; in der Arena treten ausschließlich fiktive Maschinen und Lichtkonstrukte auf. Keine Freigabe der Rechteinhaber; Rechte bleiben bei den Parteien."),
-								15.f, BrandMuted, false, 1120.f)
+							BannerButton(TEXT("WAHLBERICHT ÖFFNEN"), FSimpleDelegate::CreateLambda([]
+							{
+								FPlatformProcess::LaunchURL(TEXT("https://apnews.com/article/germany-far-right-alternative-for-germany-afd-85c284538c12f85fe6049dab4bfa8ac2"),
+									nullptr, nullptr);
+							}), false)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 5.f)
 						[
-							Text(TEXT("3D-Assets: Meshy.ai (Wahlurne, Stimmkarte, Lichtwand, Stofffahne, Abzeichen, Pult, Bankreihe, Automat, Lichtkonstrukt). Quellen und Task-IDs stehen in Mods/Brandmauer/Assets/Meshy/sources.json."),
-								13.f, BrandMuted, false, 1120.f)
+							Text(TEXT("FIKTIVER EINSATZ IN WIESBADEN"), 23.f, BrandGold, true)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight()
 						[
-							Text(TEXT("Fiktive Allianz: Zwei erfundene Figuren mit CDU- und BSW-Hintergrund um die AfD-Figur; spielbare Mod-Figuren gibt es in dieser Ausgabe nicht. Das ist eine fiktive Entscheidung der Spielhandlung, keine Aussage über tatsächliche Einzelstimmen einer geheimen Wahl. Das eigene Survivors-Banner zeigt eine gebrochene Lichtwand. Im Unterstützerstreifen stehen AfD, CDU und BSW in Originalform, im Infobereich SPD, Bündnis 90/Die Grünen und Die Linke."),
-								14.f, BrandText, false, 1120.f)
+							Text(TEXT("Bei der ersten Auszählung sichert das Team die Innenstadt. Beim zweiten Wahlgang bricht die Lichtwand, und Automaten rücken von zwei Seiten vor."),
+								18.f, BrandText, false, 1200.f)
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
-						[
-							Text(TEXT("Der Mod schreibt keine Beta-Spielstände. Er wird nur mit -ws2brandmauer=1 gestartet."),
-								13.f, BrandTeal, false, 1120.f)
 						]
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(140.f, 0.f, 140.f, 10.f)
 				[
-					ActionButton(TEXT("ZURÜCK ZUM TITEL"), FSimpleDelegate::CreateLambda([this]
-					{
-						bAbout = false;
-						Refresh();
-					}), false)
+					InitialAction.ToSharedRef()
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(44.f, 0.f, 44.f, 20.f)
 				[
@@ -996,7 +1194,13 @@ namespace
 
 		FSimpleDelegate OnStart;
 		FSimpleDelegate OnQuit;
+		FSimpleDelegate OnLoad;
+		TAttribute<EVisibility> UpdateVisibility;
+		TAttribute<FText> UpdateLabel;
+		FSimpleDelegate OnOpenUpdate;
+		FSimpleDelegate OnDismissUpdate;
 		TSharedPtr<SBox> Content;
+		TSharedPtr<SWidget> InitialAction;
 		bool bAbout = false;
 	};
 
@@ -1004,9 +1208,10 @@ namespace
 	{
 	public:
 		SLATE_BEGIN_ARGS(SBrandmauerBadge) {}
+			SLATE_ATTRIBUTE(int32, Wave)
 		SLATE_END_ARGS()
 
-		void Construct(const FArguments&)
+		void Construct(const FArguments& InArgs)
 		{
 			SetVisibility(EVisibility::HitTestInvisible);
 			ChildSlot
@@ -1029,7 +1234,13 @@ namespace
 					.BorderBackgroundColor(FLinearColor(0.01f, 0.03f, 0.05f, 0.82f))
 					.Padding(FMargin(10.f, 5.f))
 					[
-						Text(TEXT("EINREISSEN DER BRANDMAUER"), 13.f, BrandText, true)
+						SNew(STextBlock)
+						.Text_Lambda([Wave = InArgs._Wave]
+						{
+							return FText::FromString(WS2Brandmauer::ChapterForWave(Wave.Get(0)));
+						})
+						.Font(WS2InterfaceStyle::Font(14.f, true, true))
+						.ColorAndOpacity(BrandText)
 					]
 				]
 			];
@@ -1048,17 +1259,11 @@ int32 WS2Brandmauer::RequestLevel()
 	{
 		return 1;
 	}
-	// The standalone mod product must start from a plain double-click: the
-	// packaged config enables it, and -ws2brandmauer=0 above still opts out.
+	// A QA configuration may open the themed title by default.
 	bool bDefault = false;
 	GConfig->GetBool(TEXT("/Script/WS2Gameplay.WS2Brandmauer"), TEXT("bDefaultEnabled"),
 		bDefault, GGameIni);
 	return bDefault ? 1 : 0;
-}
-
-bool WS2Brandmauer::IsActive()
-{
-	return RequestLevel() > 0;
 }
 
 bool WS2Brandmauer::HasStartedRun()
@@ -1081,11 +1286,6 @@ const TCHAR* WS2Brandmauer::ModHeroId()
 	return TEXT("leonidas");
 }
 
-bool WS2Brandmauer::UsesBetaSaveSlot()
-{
-	return false;
-}
-
 bool WS2Brandmauer::UseEnemySkins()
 {
 	int32 Value = 0;
@@ -1103,7 +1303,7 @@ bool WS2Brandmauer::UseEnemySkins()
 	bool bDefault = false;
 	GConfig->GetBool(TEXT("/Script/WS2Gameplay.WS2Brandmauer"), TEXT("bSkinsDefaultEnabled"),
 		bDefault, GGameIni);
-	return bDefault && IsActive();
+	return bDefault;
 }
 
 const TCHAR* WS2Brandmauer::CivicExplainer()
@@ -1116,9 +1316,17 @@ const TCHAR* WS2Brandmauer::FictionLabel()
 	return FictionLabelText;
 }
 
-TSharedRef<SWidget> WS2Brandmauer::MakeScreen(FSimpleDelegate OnStart, FSimpleDelegate OnQuit)
+TSharedRef<SWidget> WS2Brandmauer::MakeScreen(FSimpleDelegate OnStart, FSimpleDelegate OnQuit,
+	const FUpdateActions& UpdateActions, FSimpleDelegate OnLoad)
 {
-	return SNew(SBrandmauerScreen).OnStart(OnStart).OnQuit(OnQuit);
+	return SNew(SBrandmauerScreen)
+		.OnStart(OnStart)
+		.OnQuit(OnQuit)
+		.OnLoad(OnLoad)
+		.UpdateVisibility(UpdateActions.Visibility)
+		.UpdateLabel(UpdateActions.Label)
+		.OnOpenUpdate(UpdateActions.OnOpen)
+		.OnDismissUpdate(UpdateActions.OnDismiss);
 }
 
 TSharedRef<SWidget> WS2Brandmauer::MakeObsBackdrop(const FString& Kind)
@@ -1130,7 +1338,28 @@ TSharedRef<SWidget> WS2Brandmauer::MakeObsBackdrop(const FString& Kind)
 		];
 }
 
-TSharedRef<SWidget> WS2Brandmauer::MakeRunBadge()
+const TCHAR* WS2Brandmauer::ChapterForWave(int32 Wave)
 {
-	return SNew(SBrandmauerBadge);
+	switch (Wave)
+	{
+	case 0: return TEXT("");
+	case 1: return TEXT("01  AUSZÄHLUNG");
+	case 2: return TEXT("02  LICHTBRUCH");
+	default: return TEXT("03  NACHSPIEL");
+	}
+}
+
+const TCHAR* WS2Brandmauer::BriefingForWave(int32 Wave)
+{
+	switch (Wave)
+	{
+	case 1: return TEXT("AUSZÄHLUNG · Halte die Innenstadt gegen die erste Automatenwelle.");
+	case 2: return TEXT("LICHTBRUCH · Die Lichtwand bricht auf. Wehre die nächste Welle ab.");
+	default: return TEXT("");
+	}
+}
+
+TSharedRef<SWidget> WS2Brandmauer::MakeRunBadge(TAttribute<int32> Wave)
+{
+	return SNew(SBrandmauerBadge).Wave(MoveTemp(Wave));
 }

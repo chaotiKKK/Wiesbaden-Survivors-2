@@ -30,6 +30,25 @@ korrigierte Quellstand rendert bei 1920×1080 in der vorgesehenen `-r2`-Größe.
 Getrennt von der veröffentlichten `0.6.0-Beta1`: eigene Version, eigene
 Android-Paketkennung, eigene Staging- und Downloadpfade.
 
+## Quellstand 8. Dezember 2026 (nicht in `-r2`/`-r4`)
+
+- [x] Quelländerung: Mod-Titel an `UWS2UpdateService` angebunden: gleiche
+  Versionsprüfung, gleicher `WS2.Update/DismissedTag`, Banner mit **RELEASE
+  ÖFFNEN** und **AUSBLENDEN**; kein stilles Selbst-Update.
+- [x] Quelländerung: Produktlinienfilter im Update-Feed: Der Mod-Titel sieht nur
+  `Brandmauer`-Releases, der Basistitel nur Basis-Releases; gemischter Testfall
+  ergänzt, Ausführung ohne UE 5.9 offen.
+- [x] Quelländerung: Gegnerkill-Palette auf Rot/Crimson umgestellt: vier Marker,
+  Bodenwelle für alle Kills, Splash-Kern/Rim/Funken; Caps `MaxDefeatCues=14` und
+  `MaxDefeatGroundSparks=3` unverändert.
+- [ ] Bulletflug/Impact: vorhandene Trails und Muzzle-/Impact-Karten im
+  Quelltext geprüft; Caps `MaxWeaponEffects=96` und `MaxImpactsPerFrame=16`
+  unverändert; Laufzeit-/Sichtprüfung offen.
+- [x] Windows- und Android-Kennung weiterhin `1.0.0-Brandmauer`.
+- [ ] Neubau/Paketierung: blockiert, UE 5.9 fehlt
+  (`UE59_BUILD_ENV_BLOCKED`, nur rund 22 GiB frei auf `C:`).
+- [ ] Sichtprüfung/Paket-Smoke der neuen Effekte und des Banners: offen.
+
 ## Buildumgebung (historisch)
 
 Für diese Ausgabe war `F:/Epic-Unreal/UE_5.9` nicht verfügbar; der Lauf nutzte
@@ -92,6 +111,12 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
 - [x] Editor-/Shipping-Build Windows
 - [x] Cook + Stage Windows, ZIP + Prüfsummen (`-r2`, Materialfix)
 - [x] Windows-Paket entpackt gestartet: Titel und Solo-Lauf (mit `-r2`)
+- [x] Windows-Smoke-Test der exakten `-r2`: Kaltstart, Titel, echter
+  OS-Mausklick (`SendInput`) auf den Startknopf, Welle 1, Shop/Checkpoint,
+  Pause/Beenden, Exit 0; 19/19 Checks, Gesamturteil **BESTANDEN**;
+  `startMethod: click`, kein Enter-Fallback, Cursor zurückgesetzt;
+  sichtbarer Ladehinweis N/A (`Docs/Release-Smoke-Windows-r2.md`,
+  `Mods/Brandmauer/Release/evidence/smoke-win-r2/smoke-report.json`)
 - [x] Titel-Layout korrigiert: 1600×900-Leinwand, viewport-abhängige Skalierung,
   Mittelblock als einzige Fit-Stufe
 - [x] Windows-Shipping für den Layoutfix aus dem korrigierten Stand gebaut;
@@ -123,15 +148,19 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
   `e738700d…7694`) und `SHA256SUMS.txt` (234 Bytes); alte APK und alte
   Summendatei entfernt. Beide Pakete heruntergeladen und mit
   `sha256sum -c SHA256SUMS.txt` als `OK` bestätigt.
-- [!] Kein ARM64-Hardwaregerät angeschlossen; Geräteprüfung nur im Emulator
+- [!] Kein ARM64-Hardwaregerät angeschlossen; Geräteprüfung nur im Emulator.
+  Der Lauf war ein API-36-**x86_64**-Emulator mit NDK-Translation, also keine
+  ARM64-Ausführung. Testplan:
+  [Android-ARM64-Abnahme](../../../Docs/Android-ARM64-Abnahme.md)
 - [!] Arena-Screenshot weiterhin nicht möglich: `adb exec-out screencap` nach dem
   Kartenwechsel Timeout (Exit 124, 90–120 s), Host-Vulkan blockiert die Aufnahme
 - [!] Der Solo-Beleg ist ein Lade-/Wellennachweis, keine Spielbarkeitsmessung:
   Logcat meldet etwa 1,0 fps im Emulator
-- [!] Nicht enthalten: spielbare Figuren AfD-Guy, CDU-Mann und BSW, ein eigener
-  Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg und ein Update-Banner
-  im Mod-Titel. Die UE-5.9-Engine lag in diesem Lauf nicht vor, daher kein neuer
-  C++-Build.
+- [!] In den Paketen `-r2`/`-r4` nicht enthalten: spielbare Figuren AfD-Guy,
+  CDU-Mann und BSW, ein eigener Brandmauer-Eintrag im Hauptmenü und ein
+  LAN-/Koop-Einstieg. Der Quellstand enthält den Update-Hinweis im Mod-Titel und
+  die roten Kill-Effekte, aber die Pakete wurden davor gebaut. Die UE-5.9-Engine
+  lag in diesem Lauf nicht vor, daher kein neuer C++-Build.
 - [!] Die Parteimarken sind Originale; eine Freigabe der Rechteinhaber liegt
   nicht vor (siehe `Docs/Release-1.0.0-Brandmauer.md`, „Marken und Rechte“)
 

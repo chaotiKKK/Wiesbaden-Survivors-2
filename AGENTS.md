@@ -41,10 +41,14 @@ Layout:
 - `Art/Export` — mesh sources per group (`Heroes/`, `Enemies/`, `Bosses/`,
   `Props/`, `Arena/<Kit>/`, `LODChains/`); imported into `/Game/Art/<same path>`
 - `Tools/` — import, verification, packaging, LAN acceptance and firewall tools
-- `Docs/` — `LAN_VALIDATION_RUNBOOK.md`, `LAN_RESILIENCE_RESULTS.md`
+- `Docs/` — `BUILD-UE59.md`, `Android-ARM64-Abnahme.md`, `LAN_VALIDATION_RUNBOOK.md`,
+  `LAN_RESILIENCE_RESULTS.md`
 
-Engine: `C:/Program Files/Epic Games/UE_5.8` (override with the `UE_ROOT`
-repository variable on CI).
+Engine: **UE 5.9** (this checkout requires 5.9). Set `UE_ROOT`/`--ue-root` to the
+installation; the current restore target and exact build steps are in
+`Docs/BUILD-UE59.md`. The `UE_5.8` reference in the historical release sections
+is not the target for this checkout. The GitHub release workflow is still on
+`unreal-5.8`; do not use it as evidence of a 5.9 build.
 
 ## Builds
 
@@ -83,8 +87,8 @@ real marker (`BUILD SUCCESSFUL` or `Result: Succeeded`) **and** no `BUILD FAILED
 exit 0 without a marker is a failure. Reference commands:
 
 ```text
-"C:/Program Files/Epic Games/UE_5.8/Engine/Build/BatchFiles/Build.bat" WiesbadenSurvivors2Editor Win64 Development -Project="<absolute path>/WiesbadenSurvivors2.uproject"
-"C:/Program Files/Epic Games/UE_5.8/Engine/Build/BatchFiles/Build.bat" WiesbadenSurvivors2 Win64 Shipping -Project="<absolute path>/WiesbadenSurvivors2.uproject"
+"D:/Epic-Unreal/UE_5.9/Engine/Build/BatchFiles/Build.bat" WiesbadenSurvivors2Editor Win64 Development -Project="<absolute path>/WiesbadenSurvivors2.uproject"
+"D:/Epic-Unreal/UE_5.9/Engine/Build/BatchFiles/Build.bat" WiesbadenSurvivors2 Win64 Shipping -Project="<absolute path>/WiesbadenSurvivors2.uproject"
 ```
 
 The cook's Zen cache lives in `[Zen.AutoLaunch] DataPath` and may sit on a full
@@ -139,7 +143,7 @@ The packager must have run before the preflight.
 `Saved/WS2/import_report.json`. Run it inside the editor:
 
 ```text
-"C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" WiesbadenSurvivors2.uproject -run=pythonscript -script="Tools/import_assets.py" -unattended -nosplash -nullrhi -nosound
+"D:/Epic-Unreal/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" WiesbadenSurvivors2.uproject -run=pythonscript -script="Tools/import_assets.py" -unattended -nosplash -nullrhi -nosound
 ```
 
 - `-ws2import=<text>` imports only sources whose `Art/Export` path contains

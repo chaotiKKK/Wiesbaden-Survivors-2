@@ -183,7 +183,14 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 	const FVector2D ConservativeHalfView = WS2::CombatFraming::EstimatedHalfView(Arena.GetExtent(), ForecastAlive, bBoss);
 	const double CameraLeadMargin = bBoss ? 180.0 : 100.0;
 
-	const int32 FirstFlank = (Wave + 3 * SpawnBeatIndex + SpawnBeatAttempt) % 4;
+	const bool bOpeningChamber = GameMode->IsBrandmauerMatch() && Wave <= 2 && SpawnBeatIndex < 3;
+	// In the first chapter the machines favour the front. During the breach
+	// they approach from opposing flanks. Every placement keeps the normal
+	// visibility, distance and safety scoring across all four sides.
+	const int32 FirstFlank = bOpeningChamber
+		? (Wave == 1 ? 0 : 1 + 2 * (SpawnBeatIndex % 2))
+		: (Wave + 3 * SpawnBeatIndex + SpawnBeatAttempt) % 4;
+	const int32 FlankStride = bOpeningChamber ? (Wave == 1 ? 0 : 2) : 3;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		FSpawnEntry Entry;
@@ -196,7 +203,7 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 		const double NearMinimum = ContactWindow.IsActive() ? StandingSpawnClearance + PlanningClearance + 2.0 : 386.0;
 		const double NearMaximum = ContactWindow.NearSampleLimit(NearMinimum, 640.0);
 		const FVector2D Focus = StandingPositions[(SpawnBeatIndex + Index) % StandingPositions.Num()];
-		const int32 PreferredFlank = (FirstFlank + Index * 3) % 4;
+		const int32 PreferredFlank = (FirstFlank + Index * FlankStride) % 4;
 		const auto AdjacentToPending = [this, &Entry]
 		{
 			return PendingSpawns.ContainsByPredicate([&Entry](const FSpawnEntry& Other)

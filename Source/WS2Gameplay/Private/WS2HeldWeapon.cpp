@@ -243,6 +243,15 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 	return World;
 }
 
+TOptional<FVector> AWS2PlayerPawn::GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const
+{
+	if (!HeldWeapon || LoadedWeaponLook != FName(*Id) || !HeldWeapon->IsVisible())
+	{
+		return {};
+	}
+	return HeldWeapon->GetComponentTransform().TransformPosition(WS2WeaponVisual::EmitterLocal(Id, Style));
+}
+
 void AWS2PlayerPawn::UpdateWeaponPresentation()
 {
 	if (GetNetMode() == NM_DedicatedServer)

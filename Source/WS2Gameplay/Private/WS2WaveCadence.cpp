@@ -109,8 +109,12 @@ namespace WS2::WaveCadence
 	{
 		// Picks, not enemies: the director's pack rule turns a swarm or runner
 		// pick into one or two arrivals, so the queue can be a little longer.
-		const int32 SoloCount = 43 + FMath::Clamp(Wave, 1, 20) * 7;
-		const float PartyPressure = 1.f + 0.44f * (FMath::Clamp(PlayerCount, 1, 4) - 1);
+		const int32 WaveIndex = FMath::Clamp(Wave, 1, CampaignWaves);
+		const int32 SoloCount = 43 + WaveIndex * 7;
+		// Extra players gain a second starter weapon immediately. Feed the first
+		// four waves more arrivals per teammate, then rejoin the regular ramp.
+		const float OpeningPressure = 0.16f * FMath::Max(0, 5 - WaveIndex) / 4.f;
+		const float PartyPressure = 1.f + (0.44f + OpeningPressure) * (FMath::Clamp(PlayerCount, 1, 4) - 1);
 		// Short waves keep the roster they were tuned with; anything longer than
 		// the reference window gets the count the old density needs. The duration
 		// is clamped to the final wave, so the formula is bounded by itself and

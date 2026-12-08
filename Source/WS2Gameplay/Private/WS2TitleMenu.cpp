@@ -205,7 +205,7 @@ namespace
 								return FReply::Handled();
 							})
 							[
-								SNew(STextBlock).Text(FText::FromString(bTouch ? TEXT("ÖFFNEN") : TEXT("RELEASE ÖFFNEN")))
+								SNew(STextBlock).Text(FText::FromString(TEXT("UPDATE ÖFFNEN")))
 								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 12.f); })
 							]
 						]
@@ -770,13 +770,21 @@ TSharedRef<SWidget> WS2TitleMenu::WithBackNavigation(const TSharedRef<SWidget>& 
 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 {
-	const TSharedRef<SButton> Start = ActionButton(TEXT("Spiel starten"), Actions.OnStart, true, true, {}, true);
+	const bool bTouch = TitleUsesTouchLayout();
+	const TSharedRef<SButton> Start = ActionButton(TEXT("Spiel starten"), Actions.OnStart, true, true, {}, !bTouch);
+	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {}, !bTouch);
 	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
 	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {}, true);
 	const TSharedRef<SButton> Credits = ActionButton(TEXT("Mitwirkende"), Actions.OnCredits);
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
-	const bool bTouch = TitleUsesTouchLayout();
+	TSharedRef<SWidget> StartModes = bTouch
+		? StaticCastSharedRef<SWidget>(SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)[ButtonRow(Start)]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)[ButtonRow(Brandmauer)])
+		: StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)[ButtonRow(Start)]
+		+ SVerticalBox::Slot().AutoHeight()[ButtonRow(Brandmauer)]);
 	const TSharedRef<STextBlock> CityHeading = SNew(STextBlock)
 		.Text(FText::FromString(TEXT("WIESBADEN"))).ShadowOffset(FVector2D(1.0, 3.0))
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 64.f : 50.f); })
@@ -823,7 +831,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 							.ColorAndOpacity(FLinearColor(.45f, .91f, .99f))
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
-						[ ButtonRow(Start) ]
+						[ StartModes ]
 						+ SVerticalBox::Slot().AutoHeight()
 						[ ButtonRow(Load) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)

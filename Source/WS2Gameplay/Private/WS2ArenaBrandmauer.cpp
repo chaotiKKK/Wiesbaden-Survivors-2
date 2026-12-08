@@ -19,7 +19,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
-#include "WS2BrandmauerScreen.h"
+#include "WS2GameState.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Arena, Log, All);
 
@@ -104,12 +104,11 @@ void AWS2Arena::BuildBrandmauerDressing()
 	const FVector2D Extent = GetExtent();
 	const FVector2D Center = GetCenter();
 	const double Inset = 300.0;
-	BrandmauerSeconds = 0.0;
+	BrandmauerBreach = 0.0;
 
-	// 1. Speaker's podium at the centre of the chamber. Sits under the player
-	//    spawn ring, so it reads as a landmark without blocking movement.
+	// Keep the podium and fixed scenery outside the main fighting space.
 	AddBrandmauerProp(TEXT("env_podium"), TEXT("/Engine/BasicShapes/Cube.Cube"),
-		Center, 0.22f, 0.f, 0.f, Walnut);
+		FVector2D(Center.X, 285.0), 0.22f, 0.f, 0.f, Walnut);
 
 	// 2. Light wall: a row of glowing panels along the north rim, the symbolic
 	//    "Brandmauer". Panels are animated apart in Tick.
@@ -248,7 +247,7 @@ void AWS2Arena::BuildBrandmauerDressing()
 		*FString::Join(BrandmauerLoadedMeshes, TEXT(",")), *FString::Join(BrandmauerFallbackProps, TEXT(",")));
 }
 
-void AWS2Arena::AnimateBrandmauerDressing(double Seconds)
+void AWS2Arena::AnimateBrandmauerDressing(double Seconds, float DeltaSeconds)
 {
 	if (BrandmauerProps.Num() == 0)
 	{
@@ -257,6 +256,11 @@ void AWS2Arena::AnimateBrandmauerDressing(double Seconds)
 	// Slow, repeatable ten-second cycle; no flashes and no high-frequency motion.
 	const double Phase = FMath::Fmod(Seconds, 10.0) / 10.0;
 	const double Breath = 0.5 - 0.5 * FMath::Cos(Phase * 2.0 * PI);
+
+	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
+	const double TargetBreach = State && State->bRunStarted && State->Wave >= 2 ? 1.0 : 0.0;
+	BrandmauerBreach = FMath::FInterpConstantTo(BrandmauerBreach, TargetBreach,
+		static_cast<double>(DeltaSeconds), 0.42);
 
 	for (int32 Index = 0; Index < LightWallPanels.Num(); ++Index)
 	{
@@ -267,7 +271,12 @@ void AWS2Arena::AnimateBrandmauerDressing(double Seconds)
 		}
 		const double Side = Index < LightWallPanels.Num() / 2 ? -1.0 : 1.0;
 		const FVector Base = LightWallBase[Index];
-		Panel->SetRelativeLocation(Base + FVector(Side * Breath * 26.0, 0.0, 0.0));
+		const double Rank = FMath::Abs(Index - LightWallPanels.Num() / 2);
+		const double Break = FMath::Clamp(BrandmauerBreach * 1.65 - Rank * 0.16, 0.0, 1.0);
+		const double SmoothBreak = Break * Break * (3.0 - 2.0 * Break);
+		Panel->SetRelativeLocation(Base + FVector(Side * (Breath * 9.0 + SmoothBreak * (84.0 + Rank * 24.0)),
+			0.0, -SmoothBreak * (25.0 + Rank * 7.0)));
+		Panel->SetRelativeRotation(FRotator(0.0, Side * SmoothBreak * 26.0, Side * SmoothBreak * 11.0));
 	}
 
 	for (int32 Index = 0; Index < Banners.Num(); ++Index)

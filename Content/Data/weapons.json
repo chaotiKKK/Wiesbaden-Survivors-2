@@ -1238,7 +1238,7 @@
       "elemental",
       "support"
     ],
-    "type": "cone",
+    "type": "stream",
     "color": "#59e6ff",
     "scaling": {
       "ranged": 0.45,
@@ -1246,7 +1246,7 @@
     },
     "unlockDefault": true,
     "unlock": null,
-    "special": "Leonidas Hochdruckstrahl: langer, schmaler Wasserstrahl über die ganze Arena — löscht Brände, verlangsamt und drückt Gegner weg.",
+    "special": "Ein zusammenhängender Hochdruckstrahl. Die vorderen Gegner werden zurückgedrängt, dahinter fällt der Druck ab. An Deckung spritzt das Wasser auf.",
     "tiers": [
       {
         "tier": 0,
@@ -1258,7 +1258,7 @@
         "price": 26,
         "element": "",
         "extras": {
-          "cone": 0.3
+          "knock": 90
         }
       },
       {
@@ -1271,7 +1271,7 @@
         "price": 52,
         "element": "",
         "extras": {
-          "cone": 0.34
+          "knock": 110
         }
       },
       {
@@ -1284,7 +1284,7 @@
         "price": 104,
         "element": "",
         "extras": {
-          "cone": 0.38
+          "knock": 130
         }
       },
       {
@@ -1297,7 +1297,7 @@
         "price": 208,
         "element": "",
         "extras": {
-          "cone": 0.44
+          "knock": 155
         }
       }
     ]

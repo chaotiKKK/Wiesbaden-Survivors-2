@@ -20,6 +20,7 @@ public class WS2Gameplay : ModuleRules
 
 		if (Target.Platform == UnrealTargetPlatform.Android)
 		{
+			PrivateDependencyModuleNames.AddRange(new[] { "ApplicationCore", "Launch" });
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "Android/WS2StudioSplash_UPL.xml"));
 		}
 	}

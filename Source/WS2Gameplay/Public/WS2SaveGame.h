@@ -95,6 +95,8 @@ public:
 	UPROPERTY()
 	bool bLanContinuation = false;
 	UPROPERTY()
+	bool bBrandmauer = false;
+	UPROPERTY()
 	FGuid RunId;
 	UPROPERTY()
 	FString ArenaId;

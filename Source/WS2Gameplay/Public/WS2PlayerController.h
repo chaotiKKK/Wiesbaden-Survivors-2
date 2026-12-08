@@ -331,6 +331,7 @@ private:
 	FVector2D LastArenaExtent = FVector2D::ZeroVector;
 	bool bHudCreated = false;
 	bool bMenuVisible = false;
+	bool bSelectedBrandmauer = false;
 	bool bLanWaitingLobbyShown = false;
 	bool bClientLightsSpawned = false;
 	bool bLoggedCadenceWaveView = false;

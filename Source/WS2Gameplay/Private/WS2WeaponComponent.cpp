@@ -141,6 +141,10 @@ void UWS2WeaponComponent::RefreshDartMagazineView() const
 
 void UWS2WeaponComponent::StartDartThrow(const FVector2D& From, const FVector2D& Target, bool bFromInput)
 {
+	if (OwnerPawn->HasWaterAbilityPressure())
+	{
+		return;
+	}
 	const FVector2D Direction = (Target - From).GetSafeNormal();
 	PendingDartDirection = Direction.IsNearlyZero() ? OwnerPawn->GetAimDir() : Direction;
 	bManualDartThrow = bFromInput;
@@ -259,8 +263,9 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bAura = Kind == TEXT("aura");
 	const bool bChain = Kind == TEXT("chain");
 	const bool bGiftblick = Def->Id == TEXT("giftblick");
-	const bool bProjectile = !bMelee && !bAura && !bChain && Kind != TEXT("hitscan");
-	const float Clearance = bGiftblick ? 2.f : bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
+	const bool bHose = Kind == TEXT("stream");
+	const bool bProjectile = !bMelee && !bAura && !bChain && !bHose && Kind != TEXT("hitscan");
+	const float Clearance = bGiftblick || bHose ? 2.f : bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
 	const float Range = GetRange();
 	float TargetRange = Range * 1.4f;
 	if (bMelee || bGiftblick)
@@ -315,7 +320,7 @@ void UWS2WeaponComponent::FireFromInput()
 bool UWS2WeaponComponent::FireProofOnce()
 {
 	if (!OwnerPawn || OwnerPawn->bDown || !Def || Def->Tiers.IsEmpty() || !GameMode || GameMode->HasFinishedRun()
-		|| DartRoundsRemaining == 0)
+		|| DartRoundsRemaining == 0 || OwnerPawn->HasWaterAbilityPressure())
 	{
 		return false;
 	}
@@ -337,7 +342,8 @@ bool UWS2WeaponComponent::FireProofOnce()
 void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target, bool bFromInput)
 {
 	AWS2Crowd* Crowd = GameMode ? GameMode->GetCrowd() : nullptr;
-	if (!Crowd || !Def || Def->Tiers.IsEmpty() || !OwnerPawn || OwnerPawn->bDown || GameMode->HasFinishedRun())
+	if (!Crowd || !Def || Def->Tiers.IsEmpty() || !OwnerPawn || OwnerPawn->bDown || GameMode->HasFinishedRun()
+		|| OwnerPawn->HasWaterAbilityPressure())
 	{
 		return;
 	}
@@ -360,6 +366,8 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	const FString& Kind = Def->Kind;
 	const bool bDart = DartRoundsRemaining != INDEX_NONE;
 	const bool bCrate = Def->Id == TEXT("getraenkekisten");
+	const float AttackSpeed = 1.f + OwnerPawn->GetAttackSpeedPct() / 100.f;
+	const float AttackInterval = FMath::Max(0.04f, TierData.Cooldown / AttackSpeed);
 	const bool bGiftblick = Def->Id == TEXT("giftblick");
 	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
 	LastBehavior = Kind;
@@ -407,6 +415,37 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			WS2PackageTrace::Write(FString::Printf(TEXT("GIFTBLICK hero=%s eyesZ=%.1f range=%.1f hits=%d"),
 				*OwnerPawn->HeroId, VisualOrigin.Z, Range, Hits));
+		}
+	}
+	else if (Kind == TEXT("stream"))
+	{
+		const AWS2Arena* Arena = GameMode->GetArena();
+		if (!Arena)
+		{
+			return;
+		}
+		const FVector Nozzle = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
+		const FVector2D Start = Arena->WorldToArena(FVector2D(Nozzle));
+		const FVector2D ToTarget = Target - Start;
+		const FVector2D Aim = FVector2D::DotProduct(ToTarget, Direction) > 0.0 ? ToTarget.GetSafeNormal() : Direction;
+		const float Width = 18.f + Tier * 2.f;
+		const FVector2D End = Crowd->SustainWaterHose(*OwnerPawn, Nozzle, Start + Aim * (GetRange() * 1.4f),
+			AttackInterval, Width);
+		Crowd->RegisterShot();
+		const float Reach = FVector2D::Distance(Start, End);
+		if (Reach > 1.f)
+		{
+			Hits = Crowd->DamageLine(Start, Aim, Reach, Damage, bCrit, TierData.Element,
+				FMath::Max(TierData.SlowTime, 0.45f), TierData.Burn, TierData.Stun, TierData.ArmorPierce,
+				DamageDealt, Style, Knockback, Width * 0.68f, /*bRespectCover=*/true);
+			Crowd->RegisterHit(Hits);
+		}
+		LastBehavior = FString::Printf(TEXT("stream range=%.1f hits=%d"), Reach, Hits);
+		static const bool bTraceHose = FParse::Param(FCommandLine::Get(), TEXT("ws2hosetrace"));
+		if (bTraceHose)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("WATER HOSE pressure=%.3f reach=%.1f hits=%d projectile=0"),
+				AttackInterval, Reach, Hits));
 		}
 	}
 	else if (Kind == TEXT("hitscan"))
@@ -475,12 +514,6 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
-			if (Def->Id == TEXT("loeschwasser"))
-			{
-				const float Reach = FMath::Min(FMath::Max(125.f, static_cast<float>(Delta.Size()) + 34.f), GetRange() * 1.4f);
-				Crowd->EmitWeaponFx(EWS2WeaponFxKind::WaterJet, EWS2WeaponStyle::Water, From,
-					From + Direction * Reach, 24.f + 2.5f * Tier, FMath::RadiansToDegrees(Spread * 2.f), &Emitter, Speed);
-			}
 		}
 		Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
@@ -522,8 +555,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			From.X, From.Y, Target.X, Target.Y));
 	}
 
-	const float AttackSpeed = 1.f + OwnerPawn->GetAttackSpeedPct() / 100.f;
-	Cooldown = FMath::Max(0.04f, TierData.Cooldown / AttackSpeed);
+	Cooldown = AttackInterval;
 	if (bDart)
 	{
 		--DartRoundsRemaining;

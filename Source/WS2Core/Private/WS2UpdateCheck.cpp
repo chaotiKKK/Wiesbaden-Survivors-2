@@ -7,6 +7,21 @@
 
 namespace
 {
+	bool IsBrandmauerTag(const FString& Tag)
+	{
+		return Tag.Contains(TEXT("Brandmauer"), ESearchCase::IgnoreCase);
+	}
+
+	/**
+	 * The repository publishes the base game and the standalone mod in one feed.
+	 * The tag suffix is the product marker: a base build must never be offered a
+	 * Brandmauer release, and the mod must never be offered a base release.
+	 */
+	bool IsSameProductLine(const FString& LocalVersion, const FString& RemoteTag)
+	{
+		return IsBrandmauerTag(LocalVersion) == IsBrandmauerTag(RemoteTag);
+	}
+
 	bool IsDigits(const FString& Text)
 	{
 		if (Text.IsEmpty())
@@ -292,12 +307,73 @@ namespace WS2Update
 
 	bool ShouldShowNotice(const FString& LocalVersion, const FString& RemoteTag, const FString& DismissedTag)
 	{
-		if (!IsNewer(LocalVersion, RemoteTag))
+		if (!IsSameProductLine(LocalVersion, RemoteTag) || !IsNewer(LocalVersion, RemoteTag))
 		{
 			return false;
 		}
 		return DismissedTag.IsEmpty()
 			|| !DisplayVersion(RemoteTag).Equals(DisplayVersion(DismissedTag), ESearchCase::IgnoreCase);
+	}
+
+	static void ReadPairedPackages(const FJsonObject& Object, FRelease& Release)
+	{
+		const FString Root = TEXT("https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/");
+		const FString Version = DisplayVersion(Release.Tag);
+		if (!ParseVersion(Version).bValid || !Release.Url.Equals(Root + TEXT("tag/") + Release.Tag, ESearchCase::CaseSensitive))
+		{
+			return;
+		}
+		for (const TCHAR Ch : Release.Tag)
+		{
+			if (!(Ch >= TEXT('0') && Ch <= TEXT('9')) && !(Ch >= TEXT('A') && Ch <= TEXT('Z')) &&
+				!(Ch >= TEXT('a') && Ch <= TEXT('z')) && Ch != TEXT('.') && Ch != TEXT('-'))
+			{
+				return;
+			}
+		}
+
+		const TArray<TSharedPtr<FJsonValue>>* Assets = nullptr;
+		if (!Object.TryGetArrayField(TEXT("assets"), Assets) || !Assets)
+		{
+			return;
+		}
+		const FString Prefix = FString(TEXT("WiesbadenSurvivors2-")) + Version;
+		const FString DownloadRoot = Root + TEXT("download/") + Release.Tag + TEXT("/");
+		for (const TSharedPtr<FJsonValue>& Value : *Assets)
+		{
+			const TSharedPtr<FJsonObject>* Asset = nullptr;
+			FPackage Package;
+			FString Digest;
+			if (!Value || !Value->TryGetObject(Asset) || !Asset || !Asset->IsValid() ||
+				!(*Asset)->TryGetStringField(TEXT("name"), Package.Name) ||
+				!(*Asset)->TryGetStringField(TEXT("browser_download_url"), Package.Url) ||
+				!(*Asset)->TryGetStringField(TEXT("digest"), Digest) ||
+				!(*Asset)->TryGetNumberField(TEXT("size"), Package.Size) ||
+				Package.Size <= 0 || Package.Size > 2ll * 1024 * 1024 * 1024 ||
+				!Package.Url.Equals(DownloadRoot + Package.Name, ESearchCase::CaseSensitive) ||
+				!Digest.RemoveFromStart(TEXT("sha256:")) || Digest.Len() != 64)
+			{
+				continue;
+			}
+			bool bHex = true;
+			for (const TCHAR Ch : Digest)
+			{
+				bHex &= FChar::IsHexDigit(Ch);
+			}
+			if (!bHex)
+			{
+				continue;
+			}
+			Package.Sha256 = MoveTemp(Digest);
+			if (Package.Name == Prefix + TEXT("-Windows-x64.zip"))
+			{
+				Release.Windows = MoveTemp(Package);
+			}
+			else if (Package.Name == Prefix + TEXT("-Android-arm64.apk"))
+			{
+				Release.Android = MoveTemp(Package);
+			}
+		}
 	}
 
 	bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError)
@@ -339,6 +415,7 @@ namespace WS2Update
 				// Only hand a GitHub HTTPS page to the platform launcher.
 				continue;
 			}
+			ReadPairedPackages(**Object, Release);
 			OutReleases.Add(MoveTemp(Release));
 		}
 		// An empty array (or one with only drafts/pageless entries) is a valid
@@ -346,13 +423,14 @@ namespace WS2Update
 		return true;
 	}
 
-	bool SelectNewest(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease)
+	bool SelectNewest(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages)
 	{
 		bool bFound = false;
 		FVersion Best;
 		for (const FRelease& Release : Releases)
 		{
-			if (!IsNewer(LocalVersion, Release.Tag))
+			if ((bRequirePairedPackages && (!Release.Windows.IsValid() || !Release.Android.IsValid())) ||
+				!IsSameProductLine(LocalVersion, Release.Tag) || !IsNewer(LocalVersion, Release.Tag))
 			{
 				continue;
 			}
@@ -371,10 +449,10 @@ namespace WS2Update
 		return bFound;
 	}
 
-	void ApplyCheckResult(const TArray<FRelease>& Releases, const FString& LocalVersion, FNoticeState& State)
+	void ApplyCheckResult(const TArray<FRelease>& Releases, const FString& LocalVersion, FNoticeState& State, bool bRequirePairedPackages)
 	{
 		FRelease Newest;
-		State.bUpdateAvailable = SelectNewest(Releases, LocalVersion, Newest);
+		State.bUpdateAvailable = SelectNewest(Releases, LocalVersion, Newest, bRequirePairedPackages);
 		State.Release = State.bUpdateAvailable ? Newest : FRelease();
 	}
 

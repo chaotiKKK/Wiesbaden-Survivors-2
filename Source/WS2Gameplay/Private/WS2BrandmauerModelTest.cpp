@@ -3,11 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "WS2BrandmauerScreen.h"
 
-/**
- * The mod is presentation-only, so its contract is: a visible fiction marker,
- * a kid-friendly civic explanation, and a themed arena that already exists in
- * the shipping data. The run itself is the normal game and is not tested here.
- */
+/** Protect the historical numbers and the fictional chapter sequence. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2BrandmauerModTest, "WS2.Brandmauer.Mod.Contract",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -24,7 +20,17 @@ bool FWS2BrandmauerModTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("modded arena exists in the shipping data"), WS2Brandmauer::ModArenaId(), FString(TEXT("innenstadt")));
 	TestEqual(TEXT("modded hero is a shipping hero"), WS2Brandmauer::ModHeroId(), FString(TEXT("leonidas")));
-	TestTrue(TEXT("no save slot is touched"), WS2Brandmauer::UsesBetaSaveSlot() == false);
+	TestEqual(TEXT("first ballot misses the threshold by one"), WS2Brandmauer::FirstBallotVotes,
+		WS2Brandmauer::MajorityVotes - 1);
+	TestEqual(TEXT("second ballot reaches the majority"), WS2Brandmauer::SecondBallotVotes,
+		WS2Brandmauer::MajorityVotes + 2);
+	TestEqual(TEXT("no chapter in the waiting lobby"), FString(WS2Brandmauer::ChapterForWave(0)), FString());
+	TestEqual(TEXT("first wave opens the first chapter"), FString(WS2Brandmauer::ChapterForWave(1)),
+		FString(TEXT("01  AUSZÄHLUNG")));
+	TestEqual(TEXT("second wave opens the breach"), FString(WS2Brandmauer::ChapterForWave(2)),
+		FString(TEXT("02  LICHTBRUCH")));
+	TestEqual(TEXT("the rest of the run is the fictional aftermath"), FString(WS2Brandmauer::ChapterForWave(12)),
+		FString(TEXT("03  NACHSPIEL")));
 	return true;
 }
 

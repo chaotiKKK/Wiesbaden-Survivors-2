@@ -35,17 +35,22 @@ bool FWS2WeaponMotionTest::RunTest(const FString& Parameters)
 		const float Duration = AttackDuration(Starter.Id, Starter.Style, Starter.bSwing);
 		const FAttackPose Contact = AttackPose(Starter.Id, Starter.Style, Starter.bSwing, 0.f);
 		const FAttackPose Rest = AttackPose(Starter.Id, Starter.Style, Starter.bSwing, Duration);
-		const float ExpectedBack = Starter.bSwing ? 0.f : Starter.bHeavyContact ? 14.f : 6.f;
-		const float ExpectedPitch = Starter.bSwing ? 0.f : Starter.bHeavyContact ? 12.f : 5.f;
+		const bool bHose = Starter.Style == EStyle::Water;
+		const float ExpectedBack = bHose ? 3.1f : Starter.bSwing ? 0.f : Starter.bHeavyContact ? 14.f : 6.f;
+		const float ExpectedPitch = bHose ? -1.3f : Starter.bSwing ? 0.f : Starter.bHeavyContact ? 12.f : 5.f;
 		TestTrue(FString::Printf(TEXT("%s keeps its contact transform and emitter"), Starter.Id),
 			FMath::IsNearlyEqual(Contact.Back, ExpectedBack) && FMath::IsNearlyEqual(Contact.Pitch, ExpectedPitch)
-			&& Contact.Side == 0.f && Contact.Lift == 0.f && Contact.Yaw == 0.f && Contact.Roll == 0.f);
+			&& Contact.Side == 0.f && FMath::IsNearlyEqual(Contact.Lift, bHose ? 1.1f : 0.f)
+			&& Contact.Yaw == 0.f && Contact.Roll == 0.f);
 		TestTrue(FString::Printf(TEXT("%s returns both meshes to neutral"), Starter.Id),
 			Rest.Back == 0.f && Rest.Side == 0.f && Rest.Lift == 0.f && Rest.Pitch == 0.f && Rest.Yaw == 0.f
 			&& Rest.Roll == 0.f && Rest.BodyPitch == 0.f && Rest.BodyRoll == 0.f);
 	}
 
 	const FAttackPose Pistol = AttackPose(TEXT("pistol"), EStyle::Brass, false, 0.070f);
+	const FAttackPose Hose = AttackPose(TEXT("loeschwasser"), EStyle::Water, false, 0.21f);
+	TestTrue(TEXT("The hose holds a braced pressure pose through the sweep"),
+		Hose.Back > 2.5f && Hose.Back < 4.5f && FMath::Abs(Hose.Pitch) < 3.f && Hose.BodyPitch > 3.f);
 	const FString DartId(TEXT("dart"));
 	const FAttackPose DartDraw = AttackPose(DartId, EStyle::Brass, false, -0.035f);
 	const FAttackPose DartRelease = AttackPose(DartId, EStyle::Brass, false, 0.f);

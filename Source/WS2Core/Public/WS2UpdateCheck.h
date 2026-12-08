@@ -21,10 +21,22 @@ namespace WS2Update
 		bool bValid = false;
 	};
 
+	struct FPackage
+	{
+		FString Name;
+		FString Url;
+		FString Sha256;
+		int64 Size = 0;
+
+		bool IsValid() const { return Size > 0 && !Sha256.IsEmpty(); }
+	};
+
 	struct FRelease
 	{
 		FString Tag;
 		FString Url;
+		FPackage Windows;
+		FPackage Android;
 	};
 
 	/** The service's whole notice state: one valid feed answer decides it. */
@@ -43,17 +55,24 @@ namespace WS2Update
 	/** True only when both versions parse and Remote is strictly newer than Local. */
 	WS2CORE_API bool IsNewer(const FString& LocalVersion, const FString& RemoteTag);
 
-	/** The banner rule: newer than this build and not the release the player already postponed. */
+	/**
+	 * The banner rule: newer than this build, from the same product line, and not
+	 * the release the player already postponed. Product-line tags contain
+	 * "Brandmauer" for the mod; base releases do not.
+	 */
 	WS2CORE_API bool ShouldShowNotice(const FString& LocalVersion, const FString& RemoteTag, const FString& DismissedTag);
 
 	/** Parses GitHub's /releases array; drafts and entries without tag/url are skipped, an empty array is a valid empty feed. */
 	WS2CORE_API bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError);
 
-	/** Picks the highest release strictly newer than LocalVersion; drafts never win. */
-	WS2CORE_API bool SelectNewest(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease);
+	/**
+	 * Picks the highest release of the local product line strictly newer than
+	 * LocalVersion; drafts and the other product line never win.
+	 */
+	WS2CORE_API bool SelectNewest(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages = false);
 
 	/** Replaces State with the answer: a valid feed without a newer release clears it. */
-	WS2CORE_API void ApplyCheckResult(const TArray<FRelease>& Releases, const FString& LocalVersion, FNoticeState& State);
+	WS2CORE_API void ApplyCheckResult(const TArray<FRelease>& Releases, const FString& LocalVersion, FNoticeState& State, bool bRequirePairedPackages = false);
 
 	/** "v0.6.0-Beta1" -> "0.6.0-Beta1"; leaves other text untouched. */
 	WS2CORE_API FString DisplayVersion(const FString& Tag);

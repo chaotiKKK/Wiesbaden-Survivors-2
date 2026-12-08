@@ -54,8 +54,8 @@ namespace
 				{0.335f, {0.049f, {21.f, 0.3f, 1.2f, 5.f, 0.6f, 0.f, 11.f, -1.f}},
 					{0.153f, {8.f, -0.25f, 0.f, 1.f, -0.4f, 0.f, 4.f, 0.f}}} } },
 			{ TEXT("loeschwasser"), { EStyle::Water, ECue::WeaponWater, {31.2, 0.0, 7.6},
-				{0.220f, {0.042f, {10.f, -2.f, 0.8f, 4.5f, -4.f, -3.f, 6.5f, -1.2f}},
-					{0.120f, {5.f, 1.f, 0.f, 2.f, 2.f, 1.f, 2.f, 0.7f}}} } },
+				{0.320f, {0.060f, {3.8f, -0.5f, 1.4f, -2.0f, 0.8f, -1.4f, 4.8f, -0.4f}},
+					{0.230f, {3.2f, 0.4f, 1.3f, -1.3f, 0.1f, 0.8f, 4.1f, -0.25f}}} } },
 			{ TEXT("nunchaku"), { EStyle::Steel, ECue::WeaponNunchaku, FVector::ZeroVector,
 				{0.220f, {0.055f, {-2.f, 5.f, 7.f, -8.f, 71.f, 9.f, 1.f, -5.f}},
 					{0.120f, {1.f, -3.f, 3.f, 5.f, -26.f, -5.f, 0.5f, 3.f}}} } },
@@ -221,6 +221,7 @@ WS2WeaponVisual::FAttackPose WS2WeaponVisual::AttackPose(
 	const float Weight = bHeavy ? 1.f : 0.55f;
 	// Contact is also the pose used to place the authoritative muzzle, beam and link origins.
 	const FPose Contact = Id == TEXT("getraenkekisten") ? FPose{-13.f, -2.f, 18.f, -8.f, 0.f, 0.f, -10.f, 3.f}
+		: Id == TEXT("loeschwasser") ? FPose{3.1f, 0.f, 1.1f, -1.3f, 0.f, 0.f, 4.f, 0.f}
 		: bSwing ? FPose{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 4.f, 0.f}
 		: FPose{bHeavy ? 14.f : 6.f, 0.f, 0.f, bHeavy ? 12.f : 5.f, 0.f, 0.f, 10.f * Weight,
 			bResonant ? 0.f : -3.1f * Weight};
@@ -312,38 +313,17 @@ float WS2WeaponVisual::Lifetime(EWS2WeaponFxKind Kind)
 	}
 }
 
-namespace
-{
-	// Keep consecutive standard shots connected at the nozzle.
-	// Once feeding stops, the tail follows the front at projectile speed.
-	constexpr float WaterPulseSeconds = 0.32f;
-}
-
 float WS2WeaponVisual::Lifetime(const FWS2WeaponFx& Effect)
 {
-	return Effect.Kind == EWS2WeaponFxKind::WaterJet && Effect.WaterTravelSeconds > 0.f
-		? Effect.WaterTravelSeconds + WaterPulseSeconds : Lifetime(Effect.Kind);
+	if (Effect.Kind == EWS2WeaponFxKind::EnemyDefeat && !Effect.bDetailedDefeat)
+	{
+		return 0.49f;
+	}
+	return Effect.WaterHoseSeconds > 0.f ? Effect.WaterHoseSeconds : Lifetime(Effect.Kind);
 }
 
-float WS2WeaponVisual::WaterJetTravelTime(double Distance, float ProjectileSpeed)
+double WS2WeaponVisual::WaterJetFront(const FWS2WeaponFx& Effect, float Age)
 {
-	if (!FMath::IsFinite(Distance) || !FMath::IsFinite(ProjectileSpeed) || ProjectileSpeed <= 0.f)
-	{
-		return 0.f;
-	}
-	// An immediate cover hit remains a projectile-driven cue. Limit it to
-	// the default flight life of the primary spray's uncharged projectiles.
-	return static_cast<float>(FMath::Clamp(Distance / FMath::Max(1.f, ProjectileSpeed), 0.001, 1.8));
-}
-
-WS2WeaponVisual::FWaterJetSpan WS2WeaponVisual::WaterJetSpan(const FWS2WeaponFx& Effect, float Age)
-{
-	if (Effect.WaterTravelSeconds <= 0.f)
-	{
-		return {0.0, FMath::Clamp(static_cast<double>(Age) / Lifetime(EWS2WeaponFxKind::WaterJet) * 4.8, 0.0, 1.0)};
-	}
-	return {
-		FMath::Clamp((static_cast<double>(Age) - WaterPulseSeconds) / Effect.WaterTravelSeconds, 0.0, 1.0),
-		FMath::Clamp(static_cast<double>(Age) / Effect.WaterTravelSeconds, 0.0, 1.0)
-	};
+	const double Rise = Effect.WaterHoseSeconds > 0.f ? 0.075 : 0.095;
+	return FMath::SmoothStep(0.0, Rise, static_cast<double>(Age));
 }
