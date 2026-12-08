@@ -1,0 +1,20 @@
+[
+  {
+    "baseline": "WiesbadenSurvivors2-1.1.4-Windows-x64.zip",
+    "baseline_sha256": "5329ea5eb3e35173097dc838515dd8068a14d011f2626a7416b5c1267c282d9f",
+    "patch": "transfer-v1.1.5-Windows-x64.zip.zst",
+    "patch_sha256": "ef96b150ba38b02d01b96144978e5bd1d9a464b40e87b905a3840d95630f7454",
+    "target": "WiesbadenSurvivors2-1.1.5-Windows-x64.zip",
+    "target_sha256": "8a49e6c32ba6d008ef7f8ac1a764f50e9902ad103034f24de677319a9c0a3cce",
+    "target_bytes": 423822776
+  },
+  {
+    "baseline": "WiesbadenSurvivors2-1.1.4-Android-arm64.apk",
+    "baseline_sha256": "8d8ad13c10c5e1cc69d303cc6c021895bd75891d5ccb9ee1392216a0285b5868",
+    "patch": "transfer-v1.1.5-Android-arm64.apk.zst",
+    "patch_sha256": "2ae05ba0f0a110a4bd108ae151d20e5d7946af6c3944d0fe7cf77f703350e1ff",
+    "target": "WiesbadenSurvivors2-1.1.5-Android-arm64.apk",
+    "target_sha256": "c6c6c852e75bf0f83c3eccd176e9b069adbb829efa36da040d9e054a1810e0f1",
+    "target_bytes": 266781909
+  }
+]

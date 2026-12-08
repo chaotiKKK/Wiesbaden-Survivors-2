@@ -1,0 +1,20 @@
+name: Getestete Pakete für 1.1.5 übertragen
+on:
+  push:
+    branches: [codex-ws2-transfer-1.1.5]
+permissions:
+  contents: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python -B assemble.py
+        env:
+          GH_TOKEN: ${{ github.token }}
