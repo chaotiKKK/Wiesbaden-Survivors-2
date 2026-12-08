@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
 import ws2_common as W
 
-NAMES = {"leonidas": "Leonidas", "sylvia": "Sylvia", "sebastian": "Sebastian", "ranger": "scharfschuetze"}
+NAMES = {"leonidas": "Leonidas", "sylvia": "Sylvia", "sebastian": "Sebastian", "ranger": "scharfschuetze", "marleen": "marleen"}
 HERO_TRIANGLES = 11800
 
 
@@ -162,6 +162,11 @@ def bake_actions(rig, joints, running, hero):
                     if primary and hero == "Sylvia":
                         upper_attack.z = .12
                         lower_attack.z = .70 - 1.16 * phase
+                    if hero == "marleen":
+                        pull = math.sin(math.pi * min(phase / .42, 1.0))
+                        upper_attack.y = -.82 + (.78 if primary else .37) * pull
+                        upper_attack.z = -.26 + .85 * pull
+                        lower_attack.z = .22 + .95 * pull - .66 * phase
                     if not primary and hero == "Sebastian":
                         lower_attack.z = .64
                         lower_attack.x = -.52
@@ -193,7 +198,7 @@ def image_in_input(socket, depth=0):
     return None
 
 
-def export_pbr(meshes, folder):
+def export_pbr(meshes, folder, require_pbr=True, texture_size=2048):
     materials = {mat for mesh in meshes for mat in mesh.data.materials if mat}
     if len(materials) != 1:
         raise ValueError(f"Expected a single atlas for mobile, found {len(materials)} materials")
@@ -201,9 +206,12 @@ def export_pbr(meshes, folder):
     bsdf = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
     textures = {"Base": image_in_input(bsdf.inputs["Base Color"]), "Normal": image_in_input(bsdf.inputs["Normal"]),
                 "ORM": image_in_input(bsdf.inputs["Roughness"]) or image_in_input(bsdf.inputs["Metallic"])}
-    if not textures["Base"] or not textures["Normal"] or not textures["ORM"]:
-        raise ValueError(f"Meshy asset did not keep its PBR textures: {textures}")
+    if not textures["Base"] or (require_pbr and not all(textures.values())):
+        raise ValueError(f"Meshy asset did not keep its required textures: {textures}")
+    textures = {tag: image for tag, image in textures.items() if image}
     for tag, image in textures.items():
+        if tuple(image.size) != (texture_size, texture_size):
+            image.scale(texture_size, texture_size)
         path = folder / f"T_{tag}.png"
         image.filepath_raw = str(path)
         image.file_format = "PNG"
@@ -255,7 +263,7 @@ def main():
     running, clip = capture_running(source / "run.glb", rig)
     reset_pose(rig)
     raw, triangles_final = simplify(meshes, rig)
-    paint = export_pbr(meshes, folder)
+    paint = export_pbr(meshes, folder, require_pbr=hero != "marleen")
     bake_actions(rig, joints, running, hero)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in (*meshes, rig):
@@ -273,4 +281,5 @@ def main():
     print(json.dumps(report), flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()
