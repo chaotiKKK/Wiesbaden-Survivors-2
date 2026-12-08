@@ -58,8 +58,8 @@ Fit-Stufe; das ist keine titelweite zweite Schrumpfung.
   Aufnahme `Mods/Brandmauer/Preview/title.png` (aus dem korrigierten
   Shipping-Paket, ohne Ladehinweis).
 - **1920×1080:** Faktor 1,2; Badge 333×60 bei (53,31), Startknopf
-  (461,407)–(1101,555), identisch zu `-r2`. Belege:
-  Belege `Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` und
+  (461,407)–(1101,555), identisch zu `-r2`. Belege
+  `Mods/Brandmauer/Release/evidence/win16_fix_1to0.png` und
   `Mods/Brandmauer/Release/evidence/win_full_r2.png`.
   Vorschau/Werbegrafik: `Mods/Brandmauer/Preview/title_1920.png`.
 - **2340×1080 (20:9):** Badge 333×57 bei (328,32), tiefstes helles Pixel
@@ -100,7 +100,8 @@ Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
 - [x] Neue 1600×900-Aufnahme ohne Ladehinweis
   (`Mods/Brandmauer/Preview/title.png`)
 - [x] `-r3` als überholt gekennzeichnet, nicht veröffentlicht
-- [x] Android-ARM64-APK neu gebaut (260.810.348 Bytes, SHA-256 `e738700d…7694`)
+- [x] Android-ARM64-APK nach dem Bibliothekspatch neu gepackt und signiert
+  (260.810.348 Bytes, SHA-256 `e738700d…7694`); kein neuer C++-Build
 - [x] Textkorrektur „keine Freigabe der Rechteinhaber“ im Windows-Binary und in
   `libUnreal.so` der APK ersetzt, APK neu signiert und auf dem Emulator geprüft
   (der Quelltext trägt dieselbe Korrektur; kein vollständiger Neubau, weil die

@@ -9,7 +9,8 @@ Veröffentlichung wird nicht überschrieben.
 `-r2` und die Android-APK `-r4`. Die Windows-Zwischenfassung `-r3` ist **überholt** und wird
 nicht ausgeliefert: Sie verkleinerte den Titel auf 16:9 fälschlich auf 0,83×.
 Der Quellstand wurde anschließend so korrigiert, dass 16:9 wieder exakt die
-`-r2`-Größe zeigt; ein neues Windows-ZIP war dafür nicht nötig.
+`-r2`-Größe zeigt; für diesen Layoutfix war kein neues Windows-ZIP nötig. Die
+spätere Textkorrektur verlangte dann ein neu gepacktes `-r2`.
 
 ## Auslieferungsstand
 
@@ -139,9 +140,10 @@ Kommandozeilenargument nötig. Die Optionen `-ws2brandmauer=0` (Basisspiel) und
 - Beim übernommenen HUD kann es bei stark erhöhter Schriftgröße (z. B. 135 %) zu
   einem angeschnittenen HUD kommen; das ist eine Einstellung des Hauptspiels,
   keine Änderung dieses Mods.
-- Der Solo-Beleg stammt aus dem Emulator mit Software-Rendering; Logcat meldet
-  etwa 1,0 fps (Minimum 0,4 fps). Er belegt Kartenladen, Welle 1 und die sechs
-  Skins, aber keine spielbare Bildrate. Die Release-APK wurde nicht auf einem
+- Der Solo-Beleg stammt aus dem Emulator (Development-Build); der
+  Titel-Screenshot wurde mit Host-GPU (Vulkan) aufgenommen. Logcat meldet etwa
+  1,0 fps (Minimum 0,4 fps). Er belegt Kartenladen, Welle 1 und die sechs Skins,
+  aber keine spielbare Bildrate. Die Release-APK wurde nicht auf einem
   Hardwaregerät getestet.
 - **Nicht in dieser Ausgabe:** spielbare Figuren AfD-Guy, CDU-Mann und BSW, ein
   eigener Brandmauer-Eintrag im Hauptmenü, ein LAN-/Koop-Einstieg im Mod-Titel
