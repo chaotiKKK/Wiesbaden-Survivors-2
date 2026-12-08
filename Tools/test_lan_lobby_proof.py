@@ -40,6 +40,21 @@ class LobbyProofEvidenceTests(unittest.TestCase):
         self.assertFalse(proof.has_userdir(lines, "client", Path("F:/proof/host-user")))
         self.assertFalse(proof.has_userdir(lines, "host", Path("F:/proof/client-user")))
 
+    def test_host_exit_requires_clean_departure_and_the_same_wave_running_again(self):
+        host = ["LOBBYPROOF HOST_RUN_PASS", "LAN HOST CONTINUATION sent", "LAN HOST CONTINUATION acknowledged"]
+        guest = ["LOBBYPROOF CLIENT_RUN_PASS", "LAN HOST CONTINUATION accepted",
+                 "LAN HOST CONTINUATION resumed wave=3 materials=46",
+                 "WAVE CADENCE START mode=standard wave=3 duration=21.000"]
+        result = proof.continuation_evidence_from_lines(host, guest, 0)
+        self.assertTrue(result["pass"])
+        self.assertEqual((result["resumed_wave"], result["materials"]), (3, 46))
+        self.assertFalse(proof.continuation_evidence_from_lines(host, guest, None)["pass"])
+        self.assertFalse(proof.continuation_evidence_from_lines(host[:-1], guest, 0)["pass"])
+        self.assertFalse(proof.continuation_evidence_from_lines(host, guest[:-1], 0)["pass"])
+        self.assertFalse(proof.continuation_evidence_from_lines(host, [guest[-1], *guest[:-1]], 0)["pass"])
+        wrong_wave = [*guest[:-1], guest[-1].replace("wave=3", "wave=4")]
+        self.assertFalse(proof.continuation_evidence_from_lines(host, wrong_wave, 0)["pass"])
+
     def test_shop_proof_requires_two_choices_both_purchases_and_ready(self):
         host = ["SHOPINDPROOF HOST_TWO_LEVELS_QUEUED", "SHOPINDPROOF HOST_LEVEL_PICK",
                 "SHOPINDPROOF HOST_WAITS_FOR_GUEST", "SHOPINDPROOF HOST_LEVEL_PICK",

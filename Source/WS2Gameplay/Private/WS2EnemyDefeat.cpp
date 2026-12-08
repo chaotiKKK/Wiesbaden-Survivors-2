@@ -22,7 +22,7 @@ namespace
 {
 	enum class EDefeatProfile : uint8
 	{
-		Ordinary, Armored, Volatile, Arcane, Elite
+		Ordinary, Armored, Volatile, Arcane, Elite, Corroded
 	};
 
 	struct FDefeatLook
@@ -40,13 +40,14 @@ namespace
 
 	const FDefeatLook EnemyDefeatLooks[] =
 	{
-		{TEXT("ordinary"), {1.38f, 0.79f, 0.41f}, {0.14f, 0.11f, 0.084f}, {0.29f, 0.23f, 0.18f}, 2.0, 0.96, 6, false},
+		{TEXT("ordinary"), {2.30f, 1.36f, 0.58f}, {0.21f, 0.14f, 0.086f}, {0.44f, 0.28f, 0.17f}, 2.74, 1.23, 8, false},
 		{TEXT("armored"), {1.73f, 1.09f, 0.48f}, {0.16f, 0.13f, 0.103f}, {0.27f, 0.34f, 0.41f}, 2.9, 1.34, 7, true, true},
 		{TEXT("volatile"), {1.95f, 0.63f, 0.24f}, {0.19f, 0.10f, 0.062f}, {0.33f, 0.18f, 0.10f}, 3.8, 1.51, 8, true},
 		{TEXT("arcane"), {0.46f, 1.35f, 1.10f}, {0.09f, 0.16f, 0.143f}, {0.15f, 0.30f, 0.27f}, 2.6, 1.30, 6, true},
-		{TEXT("elite"), {1.87f, 1.36f, 0.61f}, {0.20f, 0.15f, 0.088f}, {0.45f, 0.31f, 0.18f}, 3.3, 1.56, 8, true, true}
+		{TEXT("elite"), {1.87f, 1.36f, 0.61f}, {0.20f, 0.15f, 0.088f}, {0.45f, 0.31f, 0.18f}, 3.3, 1.56, 8, true, true},
+		{TEXT("corroded"), {0.84f, 1.86f, 0.33f}, {0.20f, 0.41f, 0.09f}, {0.24f, 0.63f, 0.15f}, 1.55, 1.9, 7, false}
 	};
-	static_assert(UE_ARRAY_COUNT(EnemyDefeatLooks) == static_cast<int32>(EDefeatProfile::Elite) + 1);
+	static_assert(UE_ARRAY_COUNT(EnemyDefeatLooks) == static_cast<int32>(EDefeatProfile::Corroded) + 1);
 	constexpr int32 MaxDefeatCues = 14;
 	constexpr int32 DefeatDataFloats = 3;
 	constexpr float ProgressCapture = 0.16f;
@@ -294,7 +295,11 @@ void AWS2Crowd::PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& De
 	{
 		return;
 	}
-	const EDefeatProfile Profile = DefeatProfile(Def, Enemy.bElite);
+	EDefeatProfile Profile = DefeatProfile(Def, Enemy.bElite);
+	if (Style == EWS2WeaponStyle::Toxin && (Profile == EDefeatProfile::Ordinary || Profile == EDefeatProfile::Arcane))
+	{
+		Profile = EDefeatProfile::Corroded;
+	}
 	if (ActiveEnemyDefeats.Num() == MaxDefeatCues)
 	{
 		const int32 Ordinary = ActiveEnemyDefeats.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
@@ -402,6 +407,7 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 		const double Heading = Travel.IsNearlyZero() ? static_cast<double>(Seed % 360u)
 			: FMath::RadiansToDegrees(FMath::Atan2(Travel.Y, Travel.X));
 		const bool bElite = Profile == static_cast<int32>(EDefeatProfile::Elite);
+		const bool bCorroded = Profile == static_cast<int32>(EDefeatProfile::Corroded);
 		const FDefeatCueTiming Timing = DefeatCueTiming(static_cast<float>(Age), bElite, MotionScale);
 		const FVector MarkOrigin = Origin + FVector(0.0, 0.0, 56.0 + Effect.StartHeight)
 			+ View.GetScaledAxis(EAxis::Z) * (17.0 + Radius * 0.43);
@@ -420,11 +426,18 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 		const float Push = 1.f - FMath::Pow(1.f - T, 2.7f);
 		const float Shrink = 1.f - FMath::SmoothStep(0.61f, 1.f, T);
 
-		const float CoreAge = T / 0.26f;
-		const double Core = Radius * (Look.bPressure ? 3.25 : 2.72);
-		AddDefeatCard(Light, Origin + FVector(0.0, 0.0, 22.0 + Effect.StartHeight * (1.f - T)),
-			Heading, FVector2D(Core * (1.0 + T), Core * 0.85), 0, CoreAge,
-			0.96f * (1.f - FMath::SmoothStep(0.03f, 1.f, CoreAge)));
+		const float CoreAge = T / 0.30f;
+		const double Core = FMath::Max(54.0, Radius * (Look.bPressure ? 3.9 : 3.65));
+		const FVector BurstCenter = Origin + FVector(0.0, 0.0, 36.0 + Effect.StartHeight * (1.f - T));
+		const bool bBurstCore = AddDefeatCard(Light, BurstCenter, Heading,
+			FVector2D(Core * (0.87 + Push * 0.74), Core * (0.79 + Push * 0.60)), 0, CoreAge,
+			1.f - FMath::SmoothStep(0.13f, 1.f, CoreAge));
+
+		const float RimAge = T / 0.42f;
+		const double RimSize = Core * (0.93 + 1.80 * Push * MotionScale);
+		const bool bBurstRim = AddDefeatCard(Light, BurstCenter - FVector(0.0, 0.0, 1.0), Heading,
+			FVector2D(RimSize, RimSize), 2, RimAge,
+			0.86f * (1.f - FMath::SmoothStep(0.09f, 1.f, RimAge)));
 
 		if (Look.bPressure)
 		{
@@ -448,17 +461,18 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			AddBlendedDust(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
 		}
 
-		const float FragmentFade = 1.f - FMath::SmoothStep(0.76f, 1.f, T);
+		const float FragmentFade = 1.f - FMath::SmoothStep(bCorroded ? 0.15f : 0.76f, bCorroded ? 0.65f : 1.f, T);
 		for (int32 Index = 0; Index < Look.Shards; ++Index)
 		{
 			const double Yaw = Heading + (Index + Random.FRandRange(-0.32f, 0.32f)) * (360.0 / Look.Shards);
 			const FVector Radial = FRotator(0.0, Yaw, 0.0).Vector();
-			const double Reach = Radius * Look.Reach * Random.FRandRange(0.54f, 1.0f);
+			const double Reach = Radius * Look.Reach * Random.FRandRange(0.60f, 1.0f) * MotionScale;
 			const double MaxLift = Radius * Look.Lift * Random.FRandRange(0.67f, 1.29f);
 			const double LandAt = Look.bPlated ? 0.57 : 0.70;
 			const double Flight = FMath::Min(1.0, T / LandAt);
 			const double Bounce = FMath::Clamp((T - LandAt) / 0.19, 0.0, 1.0);
-			const double Length = Radius * Random.FRandRange(0.46f, Look.bPlated ? 0.98f : 0.79f) * FragmentFade;
+			const double Length = FMath::Max(12.0, Radius * Random.FRandRange(0.70f, Look.bPlated ? 1.34f : 1.19f))
+				* FragmentFade * (bCorroded ? 0.45 : 1.0);
 			const double Width = Random.FRandRange(0.62f, 0.89f);
 			const double Settled = FMath::SmoothStep(0.45, 1.0, Bounce);
 			const double Tumble = LandAt * Flight + Bounce * 0.13;
@@ -467,10 +481,10 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			const FVector Scale = (Look.bPlated ? FVector(1.26, Width, 0.65) : FVector(Width, Width * 0.86, 1.10))
 				* (Length * 0.01);
 			FTransform Fragment(Spin, FVector::ZeroVector, Scale);
-			const double Airborne = Effect.StartHeight * (1.0 - Flight) + MaxLift *
+			const double Airborne = (Effect.StartHeight + Radius * 0.85) * (1.0 - Flight) + MaxLift *
 				(4.0 * Flight * (1.0 - Flight) + 0.36 * Bounce * (1.0 - Bounce));
 			const double AboveGround = 1.0 - FragmentBounds.TransformBy(Fragment).Min.Z + Airborne;
-			const double Slide = 1.0 - FMath::Pow(1.0 - Flight, 2.1);
+			const double Slide = 1.0 - FMath::Pow(1.0 - Flight, 3.0);
 			const FVector Dispersal = (Radial + Blow * Carry) * (Reach * (0.88 * Slide + 0.12 * Bounce));
 			const FVector Position = Origin + Radial * (Radius * 0.21) + Dispersal + FVector(0.0, 0.0, AboveGround);
 			if (Length > 0.85)
@@ -478,11 +492,12 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 				Fragment.SetTranslation(Position);
 				Fragments->AddInstance(Fragment, true);
 			}
-			if (Index % 2 == 0 && T < 0.48f)
+			if (T < 0.36f && (Index % 2 == 0 || T < 0.16f))
 			{
-				const double Spark = Radius * (1.34 - T * 1.54);
-				AddDefeatCard(Light, Position + Radial * Radius * 0.36, Yaw,
-					FVector2D(Spark, Spark * 0.30), 3, T / 0.48f, 0.71f * (1.f - T * 2.08f));
+				const double Spark = FMath::Max(14.0, Radius * 1.65) * (1.0 - T);
+				AddDefeatCard(Light, Position + Radial * Radius * 0.46, Yaw,
+					FVector2D(Spark, Spark * 0.43), 3, T / 0.36f,
+					0.97f * (1.f - FMath::SmoothStep(0.08f, 0.36f, T)));
 			}
 		}
 
@@ -490,11 +505,11 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 		{
 			TraceEnemyDefeatVisuals.Add(Seed);
 			WS2PackageTrace::Write(FString::Printf(
-				TEXT("ENEMY DEFEAT DRAW role=%s profile=%s origin=(%.2f,%.2f) started=%.5f age=%.3f layers=%s shards=%d impulse=(%.3f,%.3f) family=%s mesh=%s killMarkBars=%d groundSplashCards=%d"),
+				TEXT("ENEMY DEFEAT DRAW role=%s profile=%s origin=(%.2f,%.2f) started=%.5f age=%.3f layers=%s shards=%d impulse=(%.3f,%.3f) family=%s mesh=%s killMarkBars=%d groundSplashCards=%d popCore=%d popRim=%d"),
 				HasAuthority() ? TEXT("host") : TEXT("client"), Look.Name, Origin.X, Origin.Y, Effect.StartedAt,
 				Age, Light && Dust ? TEXT("cards+geometry") : TEXT("geometry"), Look.Shards, Travel.X, Travel.Y,
 				Effect.Style < EWS2WeaponStyle::Count ? WS2WeaponVisual::Profile(Effect.Style).Family : TEXT("untyped"),
-				*Fragments->GetStaticMesh()->GetName(), MarkBars, SplashCards));
+				*Fragments->GetStaticMesh()->GetName(), MarkBars, SplashCards, bBurstCore ? 1 : 0, bBurstRim ? 1 : 0));
 		}
 		const uint8 ShotBit = static_cast<uint8>(1 << Profile);
 		if (T >= ProgressCapture && T <= 0.56f && !(CapturedEnemyDefeatProfiles & ShotBit)

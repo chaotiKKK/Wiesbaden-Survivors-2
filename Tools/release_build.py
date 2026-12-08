@@ -54,16 +54,18 @@ def find_ue_root(explicit: Optional[str] = None, *, project: Path = PROJECT) -> 
     association = descriptor.get("EngineAssociation", "")
     expected = association if ENGINE_VERSION_PATTERN.fullmatch(association) else None
     requested = explicit or os.environ.get("UE_ROOT")
+    required = (BUILD_BAT, RUN_UAT, EDITOR_CMD, BUILD_VERSION)
     if requested:
         candidate = Path(requested).resolve()
     else:
         program_files = Path(os.environ.get("ProgramFiles", "C:/Program Files"))
         candidate = program_files / "Epic Games" / f"UE_{expected or '5.8'}"
 
-    required = (BUILD_BAT, RUN_UAT, EDITOR_CMD, BUILD_VERSION)
     missing = [entry.as_posix() for entry in required if not (candidate / entry).is_file()]
     if missing:
-        raise SystemExit(f"Unreal installation at {candidate} is incomplete. Missing: {', '.join(missing)}")
+        raise SystemExit(
+            f"Unreal installation at {candidate} is incomplete. Missing: {', '.join(missing)}\n"
+            "Point at the right installation with --ue-root <engine root> or UE_ROOT.")
     try:
         version = json.loads((candidate / BUILD_VERSION).read_text(encoding="utf-8-sig"))
         actual = f"{version['MajorVersion']}.{version['MinorVersion']}"
@@ -95,7 +97,10 @@ def buildcookrun_command(ue_root: Path, archive_dir: Path, project: Path = PROJE
 
 
 def archive_dir_for(version: str, dist: Optional[Path] = None) -> Path:
-    return (Path(dist) if dist else ROOT / "Dist") / ("Release-%s" % version)
+    # UAT resolves a relative -archivedirectory against its own working
+    # directory (the engine root), so a relative --dist would write the archive
+    # under the engine installation.  Resolve it here, at the boundary.
+    return ((Path(dist) if dist else ROOT / "Dist") / ("Release-%s" % version)).resolve()
 
 
 def launcher_path(archive_dir: Path) -> Path:

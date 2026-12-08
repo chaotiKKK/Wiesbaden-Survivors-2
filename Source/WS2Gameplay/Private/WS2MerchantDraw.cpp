@@ -104,6 +104,7 @@ TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGui
 	TArray<FWeaponCandidate, TInlineAllocator<48>> Weapons;
 	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
 	{
+		if (!Weapon.RequiredHero.IsEmpty() && Weapon.RequiredHero != Bias.HeroId) continue;
 		const int32 OwnedTier = GetOwnedTier(Weapon);
 		if (Weapon.Tiers.IsEmpty() || (OwnedTier == INDEX_NONE && Wave < TierThreeWave
 			&& Weapon.Tiers[0].Price > EarlyWeaponPriceCeiling)) continue;
@@ -160,7 +161,12 @@ TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGui
 	}
 	if (!Upgrade) Upgrade = DrawWeapon(true, nullptr);
 	if (Upgrade) AddWeapon(*Upgrade);
-	if (const FWeaponCandidate* Other = DrawWeapon(false, Upgrade)) AddWeapon(*Other);
+	const FWeaponCandidate* Other = Wave == 1 && Reroll == 0 ? Weapons.FindByPredicate([](const FWeaponCandidate& Candidate)
+	{
+		return Candidate.OwnedTier == INDEX_NONE && !Candidate.Def->RequiredHero.IsEmpty();
+	}) : nullptr;
+	if (!Other) Other = DrawWeapon(false, Upgrade);
+	if (Other) AddWeapon(*Other);
 
 	// An upgrade and an alternate weapon each take one slot when eligible.
 	// Gear fills the remaining slots, including when no weapon can be bought.

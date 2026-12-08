@@ -75,6 +75,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, RunSerial);
 	DOREPLIFETIME(AWS2GameState, Wave);
 	DOREPLIFETIME(AWS2GameState, WaveTimeLeft);
+	DOREPLIFETIME(AWS2GameState, WaveClock);
 	DOREPLIFETIME(AWS2GameState, NextWaveStartsAt);
 	DOREPLIFETIME(AWS2GameState, WaveDuration);
 	DOREPLIFETIME(AWS2GameState, bWaveActive);
@@ -116,10 +117,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.RunSerial = RunSerial;
 	OutState.Wave = Wave;
 	OutState.WaveTimeLeft = WaveTimeLeft;
-	if (NextWaveStartsAt > 0.0)
-	{
-		OutState.WaveStartCountdown = static_cast<float>(FMath::Max(0.0, NextWaveStartsAt - GetServerWorldTimeSeconds()));
-	}
+	OutState.Clock = WaveClock;
 	OutState.WaveDuration = WaveDuration;
 	OutState.bWaveActive = bWaveActive;
 	OutState.Kills = Kills;
@@ -187,6 +185,10 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			if (LocalPlayer->bShopDone)
 			{
 				OutState.bWaitingForShopPeers = true;
+				if (!bLevelUp && NumPlayers() > 1)
+				{
+					OutState.ShopHint = TEXT("Geh zum Mitspieler. Y auf Tastatur oder Gamepad gibt eine Schelle.");
+				}
 				for (FWS2ShopOffer& Offer : OutState.ShopOffers) Offer.bAvailable = false;
 			}
 		}

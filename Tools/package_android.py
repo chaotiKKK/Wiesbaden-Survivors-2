@@ -22,9 +22,12 @@ from release_build import PROJECT, RUN_UAT, find_ue_root
 ABIS = {"arm64": "arm64-v8a", "x64": "x86_64"}
 ARCHITECTURES = {"arm64": ("arm64",), "x64": ("x64",), "both": ("arm64", "x64")}
 ANDROID_SETTINGS = "/Script/AndroidRuntimeSettings.AndroidRuntimeSettings"
+GAME_SETTINGS = "/Script/EngineSettings.GeneralProjectSettings"
 RELEASE_PACKAGE = "de.wiesbadensurvivors.ws2"
 QA_PACKAGE = RELEASE_PACKAGE + ".qa"
 QA_DISPLAY_NAME = "Wiesbaden Survivors 2 (Test)"
+FINGERPRINT = "android-build-fingerprint.json"
+VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?")
 
 
 def validate_android_project(project: Path, expected_package: str) -> None:
@@ -39,6 +42,130 @@ def validate_android_project(project: Path, expected_package: str) -> None:
             raise ValueError(f"Android QA requires bUseExternalFilesDir=true in {path}")
         if config.get(ANDROID_SETTINGS, "ApplicationDisplayName", fallback="") != QA_DISPLAY_NAME:
             raise ValueError(f"Expected ApplicationDisplayName={QA_DISPLAY_NAME} in {path}")
+
+
+def android_version_contract(project: Path) -> tuple[str, str]:
+    """Return the project version and Android store code, requiring them to agree."""
+    android = configparser.ConfigParser(interpolation=None, strict=False)
+    with (project.parent / "Config/Android/AndroidEngine.ini").open(encoding="utf-8-sig") as stream:
+        android.read_file(stream)
+    game = configparser.ConfigParser(interpolation=None, strict=False)
+    with (project.parent / "Config/DefaultGame.ini").open(encoding="utf-8-sig") as stream:
+        game.read_file(stream)
+    version = game.get(GAME_SETTINGS, "ProjectVersion", fallback="").strip()
+    display = android.get(ANDROID_SETTINGS, "VersionDisplayName", fallback="").strip()
+    code = android.get(ANDROID_SETTINGS, "StoreVersion", fallback="").strip()
+    if (VERSION_PATTERN.fullmatch(version) is None or version != display
+            or not code.isdecimal() or int(code) < 1):
+        raise ValueError(
+            f"Inconsistent Android version: project {version!r}, display {display!r}, store {code!r}"
+        )
+    return version, code
+
+
+def android_sdk_contract(project: Path) -> tuple[str, str]:
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    with (project.parent / "Config/Android/AndroidEngine.ini").open(encoding="utf-8-sig") as stream:
+        config.read_file(stream)
+    minimum = config.get(ANDROID_SETTINGS, "MinSDKVersion", fallback="").strip()
+    target = config.get(ANDROID_SETTINGS, "TargetSDKVersion", fallback="").strip()
+    if not minimum.isdecimal() or not target.isdecimal():
+        raise ValueError(f"Expected numeric MinSDKVersion/TargetSDKVersion in {project.parent}/Config/Android/AndroidEngine.ini")
+    return minimum, target
+
+
+def sha256_file(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def tree_sha256(root: Path, base: Path) -> str:
+    digest = hashlib.sha256()
+    if not base.is_dir():
+        return digest.hexdigest()
+    for path in sorted(base.rglob("*")):
+        if not path.is_file():
+            continue
+        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+    return digest.hexdigest()
+
+
+def engine_version(engine: Path) -> str:
+    try:
+        data = json.loads((engine / "Engine/Build/Build.version").read_text(encoding="utf-8-sig"))
+        return f"{data['MajorVersion']}.{data['MinorVersion']}.{data['PatchVersion']}"
+    except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+        return ""
+
+
+def ndk_revision(ndk: Path) -> str:
+    try:
+        properties = (ndk / "source.properties").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    match = re.search(r"^Pkg\.Revision\s*=\s*(\S+)", properties, re.MULTILINE)
+    return match.group(1) if match else ""
+
+
+def android_input_fingerprint(project: Path, architecture: str, version: str, version_code: str,
+                             package_name: str, texture_format: str, configuration: str,
+                             engine: Path, sdk: Path, ndk: Path, java: Path) -> dict:
+    """Describe the exact source, content, engine and binary state of a package."""
+    root = project.parent
+    digest = hashlib.sha256()
+    for folder in ("Config", "Source", "Plugins"):
+        base = root / folder
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+    digest.update(project.name.encode("utf-8"))
+    with project.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    content = root / "Content"
+    content_mtime = max((path.stat().st_mtime_ns for path in content.rglob("*")
+                         if path.is_file()), default=0) if content.is_dir() else 0
+    binary = root / f"Binaries/Android/WiesbadenSurvivors2-Android-Shipping-{architecture}.so"
+    return {
+        "version": version, "version_code": version_code, "architecture": architecture,
+        "package": package_name, "texture_format": texture_format,
+        "configuration": configuration, "engine_version": engine_version(engine),
+        "sdk": str(sdk), "ndk_version": ndk_revision(ndk), "jdk": str(java),
+        "code_sha256": digest.hexdigest(), "content_sha256": tree_sha256(root, content),
+        "content_mtime_ns": content_mtime,
+        "binary_sha256": sha256_file(binary) if binary.is_file() else "",
+        "binary_mtime_ns": binary.stat().st_mtime_ns if binary.is_file() else 0,
+    }
+
+
+def fingerprint_problems(output: Path, expected: dict) -> list[str]:
+    path = output / FINGERPRINT
+    if not path.is_file():
+        return [f"missing {path}; run a full build before using --skip-build or --skip-cook"]
+    try:
+        recorded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"invalid {path}: {error}"]
+    keys = ("version", "version_code", "architecture", "package", "texture_format",
+            "configuration", "engine_version", "sdk", "ndk_version", "jdk",
+            "code_sha256", "content_sha256", "content_mtime_ns", "binary_sha256", "binary_mtime_ns")
+    return [f"{path} differs in {key}: {recorded.get(key)!r} != {expected[key]!r}"
+            for key in keys if recorded.get(key) != expected[key]]
+
+
+def write_fingerprint(output: Path, fingerprint: dict) -> Path:
+    path = output / FINGERPRINT
+    path.write_text(json.dumps(fingerprint, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def is_jdk_21(java: Path) -> bool:
@@ -64,6 +191,9 @@ def find_java_home(configured: Path | None) -> Path | None:
 def android_environment(sdk: Path, ndk: Path, java: Path):
     variables = {"ANDROID_HOME": sdk, "ANDROID_SDK_ROOT": sdk, "NDKROOT": ndk, "JAVA_HOME": java}
     previous = {key: os.environ.get(key) for key in variables}
+    # Unreal's generated AFS task calls plain `gradlew.bat`; Windows refuses to
+    # resolve executables from the current directory while this variable is set.
+    previous_cwd_exe = os.environ.pop("NoDefaultCurrentDirectoryInExePath", None)
     os.environ.update({key: str(value) for key, value in variables.items()})
     try:
         yield
@@ -73,10 +203,15 @@ def android_environment(sdk: Path, ndk: Path, java: Path):
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
+        if previous_cwd_exe is not None:
+            os.environ["NoDefaultCurrentDirectoryInExePath"] = previous_cwd_exe
 
 
 def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: str, *,
-               expected_package: str = RELEASE_PACKAGE) -> dict:
+               expected_package: str = RELEASE_PACKAGE, expected_version: str | None = None,
+               expected_version_code: str | None = None, expected_min_sdk: str | None = None,
+               expected_target_sdk: str | None = None, staged_paks: Path | None = None,
+               require_v2: bool = False) -> dict:
     abi = ABIS[architecture]
     with zipfile.ZipFile(apk) as bundle:
         names = set(bundle.namelist())
@@ -87,14 +222,36 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
         if game_data not in names:
             raise RuntimeError("The Android package does not embed its cooked game data")
         with bundle.open(game_data) as embedded, zipfile.ZipFile(embedded) as cooked:
+            entries = cooked.infolist()
             if not any("/content/paks/" in entry.filename.lower()
                        and entry.filename.lower().endswith(".pak") and entry.file_size > 0
-                       for entry in cooked.infolist()):
+                       for entry in entries):
                 raise RuntimeError("The embedded game data contains no cooked content package")
+            if staged_paks is not None:
+                for suffix in (".pak", ".ucas", ".utoc"):
+                    matches = [entry for entry in entries
+                               if Path(entry.filename).name.lower().startswith("wiesbadensurvivors2")
+                               and Path(entry.filename).name.lower().endswith(suffix)]
+                    if len(matches) != 1:
+                        raise RuntimeError(
+                            f"Expected one embedded WiesbadenSurvivors2 {suffix}, found {len(matches)}"
+                        )
+                    entry = matches[0]
+                    staged = staged_paks / Path(entry.filename).name
+                    if not staged.is_file():
+                        raise RuntimeError(f"The staged Android cook is missing {staged.name}")
+                    with cooked.open(entry) as stream:
+                        embedded_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+                    with staged.open("rb") as stream:
+                        staged_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+                    if embedded_hash != staged_hash:
+                        raise RuntimeError(f"Embedded {entry.filename} differs from the staged Android cook")
     signed = subprocess.run(
         [str(java / "bin/java.exe"), "-jar", str(signer), "verify", "--verbose", str(apk)],
         check=True, capture_output=True, text=True,
     )
+    if require_v2 and "Verified using v2 scheme (APK Signature Scheme v2): true" not in signed.stdout:
+        raise RuntimeError("The Android APK is not signed with APK Signature Scheme v2")
     manifest = subprocess.run(
         [str(aapt), "dump", "badging", str(apk)], check=True, capture_output=True, text=True,
     ).stdout
@@ -106,6 +263,18 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
                         manifest, re.MULTILINE)
     if not package or package[1] != expected_package or "launchable-activity:" not in manifest:
         raise RuntimeError(f"Unexpected launchable Android application identity (expected {expected_package})")
+    if expected_version is not None and package[3] != expected_version:
+        raise RuntimeError(f"Android APK reports {package[3]}, expected version {expected_version}")
+    if expected_version_code is not None and package[2] != expected_version_code:
+        raise RuntimeError(f"Android APK reports version code {package[2]}, expected {expected_version_code}")
+    minimum = re.search(r"^minSdkVersion:'([0-9]+)'", manifest, re.MULTILINE)
+    if expected_min_sdk is not None and (minimum is None or minimum.group(1) != expected_min_sdk):
+        raise RuntimeError(f"Android APK reports minSdkVersion {minimum.group(1) if minimum else 'missing'}, "
+                           f"expected {expected_min_sdk}")
+    target = re.search(r"^targetSdkVersion:'([0-9]+)'", manifest, re.MULTILINE)
+    if expected_target_sdk is not None and (target is None or target.group(1) != expected_target_sdk):
+        raise RuntimeError(f"Android APK reports targetSdkVersion {target.group(1) if target else 'missing'}, "
+                           f"expected {expected_target_sdk}")
     if expected_package == QA_PACKAGE:
         xml = subprocess.run(
             [str(aapt), "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)],
@@ -139,13 +308,21 @@ def main() -> int:
     parser.add_argument("--texture-format", choices=("ETC2", "ASTC"), default="ETC2")
     parser.add_argument("--zen-cache", type=Path, help="Writable Zen cache directory on the build volume")
     parser.add_argument("--check", action="store_true", help="Inspect prerequisites without starting Unreal")
+    parser.add_argument("--skip-build", action="store_true", help="Stage existing Android binaries; retry after a passed build")
+    parser.add_argument("--skip-cook", action="store_true", help="Stage the existing Android cook; retry after a passed cook")
     parser.add_argument("--android-qa", action="store_true", help="Build the isolated side-by-side Android test app")
+    parser.add_argument("--package", default=RELEASE_PACKAGE,
+                        help="Expected Android application id; the mod product uses its own so both install side by side")
     args = parser.parse_args()
 
     project = args.project.resolve(strict=True)
-    expected_package = QA_PACKAGE if args.android_qa else RELEASE_PACKAGE
+    expected_package = QA_PACKAGE if args.android_qa else args.package.strip()
+    if not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+)+", expected_package):
+        parser.exit(1, f"Invalid Android package name: {expected_package!r}\n")
     try:
         validate_android_project(project, expected_package)
+        expected_version, expected_code = android_version_contract(project)
+        expected_min_sdk, expected_target_sdk = android_sdk_contract(project)
     except (OSError, configparser.Error, ValueError) as error:
         parser.exit(1, f"Could not validate Android package configuration: {error}\n")
     ue = find_ue_root(args.ue_root, project=project)
@@ -161,6 +338,8 @@ def main() -> int:
     architectures = ARCHITECTURES[args.architecture]
     engine_binaries = [ue / "Engine/Binaries/Android" / f"UnrealGame-Android-Shipping-{arch}.so"
                        for arch in architectures]
+    project_binaries = [project.parent / "Binaries/Android" / f"WiesbadenSurvivors2-Android-Shipping-{arch}.so"
+                        for arch in architectures]
     required = (
         sdk / "platforms" / versions["platforms"] / "android.jar",
         sdk / "cmake" / versions["cmake"] / "bin/cmake.exe",
@@ -168,6 +347,25 @@ def main() -> int:
         ndk / "toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe", *engine_binaries,
     )
     missing = [str(path) for path in required if not path.is_file()]
+    if args.skip_build:
+        missing.extend(str(path) for path in project_binaries if not path.is_file())
+    if args.skip_cook:
+        cook_dir = project.parent / "Saved/Cooked" / f"Android_{args.texture_format}"
+        # UAT stages the paks from this project store; the store, not a pak
+        # directory, is the reusable cook input.
+        cooked_inputs = (cook_dir / "ue.projectstore",)
+        missing.extend(str(path) for path in cooked_inputs if not path.exists())
+        manifest = cook_dir / "zenfs.manifest"
+        if manifest.is_file():
+            server = re.search(r"^ServerRoot=(.+)$", manifest.read_text(encoding="utf-8", errors="replace"),
+                               re.MULTILINE)
+            if server and Path(server.group(1).strip()).resolve() != ue.resolve():
+                missing.append(f"{manifest} targets {server.group(1).strip()}, expected {ue}")
+    fingerprint = android_input_fingerprint(project, args.architecture, expected_version, expected_code,
+                                            expected_package, args.texture_format, args.configuration,
+                                            ue, sdk, ndk, java)
+    if args.skip_build or args.skip_cook:
+        missing.extend(fingerprint_problems(output, fingerprint))
     if java is None or not is_jdk_21(java):
         missing.append("Set --java or JAVA_HOME to an installed JDK 21")
     cache_dir = (args.zen_cache or output.parent / "WS2-Android-Zen").resolve()
@@ -180,22 +378,27 @@ def main() -> int:
         missing.append(f"Zen cache needs {ue_cache_plan.format_gib(ue_cache_plan.DEFAULT_MIN_FREE_BYTES)} free on {cache_dir}")
     plan = {"engine": str(ue), "project": str(project), "sdk": str(sdk), "ndk": str(ndk), "jdk": str(java) if java else None,
             "architecture": args.architecture, "configuration": args.configuration, "texture_format": args.texture_format,
-            "expected_package": expected_package,
+            "expected_package": expected_package, "expected_version": expected_version,
+            "expected_version_code": expected_code, "expected_min_sdk": expected_min_sdk,
+            "expected_target_sdk": expected_target_sdk,
             "free_bytes": disk, "blocking_prerequisites": missing}
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if missing or args.check:
         return int(bool(missing))
 
-    output.mkdir(parents=True)
+    # The output directory also holds the previous build log and package
+    # receipt; a rebuild must reuse it instead of failing on FileExistsError.
+    output.mkdir(parents=True, exist_ok=True)
     cache = ue_cache_plan.plan(ue, project, cache_dir=cache_dir)
     archive = output / "archive"
     # Android deployment resolves the OBB from the project's default staging directory.
     command = [str(ue / RUN_UAT), "BuildCookRun", f"-project={project}", "-noP4",
                "-platform=Android", f"-clientarchitecture={'+'.join(architectures)}",
-               f"-clientconfig={args.configuration}", f"-cookflavor={args.texture_format}",
-               "-build", "-cook", "-stage", "-pak", "-package", "-archive",
-               f"-archivedirectory={archive}",
-               "-unattended", "-utf8output"]
+               f"-clientconfig={args.configuration}", f"-cookflavor={args.texture_format}"]
+    command.append("-skipbuild" if args.skip_build else "-build")
+    command.append("-skipcook" if args.skip_cook else "-cook")
+    command += ["-stage", "-pak", "-package", "-archive", f"-archivedirectory={archive}",
+                "-unattended", "-utf8output"]
     with android_environment(sdk, ndk, java), ue_cache_plan.applied(cache):
         result = unreal_step.run_step(command, output / "android-build.log")
     print(unreal_step.format_result("Android BuildCookRun", result))
@@ -210,16 +413,25 @@ def main() -> int:
         if len(matches) != 1:
             raise RuntimeError(f"Expected exactly one packaged Android executable for {arch}")
         source = matches[0]
-        package = verify_apk(source, aapt, signer, java, arch, expected_package=expected_package)
+        staged_paks = project.parent / "Saved/StagedBuilds" / f"Android_{args.texture_format}" / "WiesbadenSurvivors2/Content/Paks"
+        package = verify_apk(source, aapt, signer, java, arch, expected_package=expected_package,
+                             expected_version=expected_version, expected_version_code=expected_code,
+                             expected_min_sdk=expected_min_sdk, expected_target_sdk=expected_target_sdk,
+                             staged_paks=staged_paks, require_v2=True)
         destination = output / f"WiesbadenSurvivors2-Android-{arch}.apk"
         package["apk"] = str(destination)
         verified.append((source, destination, package))
     for source, destination, _ in verified:
+        destination.unlink(missing_ok=True)
         source.rename(destination)
         print(f"Android package verified: {destination}")
     files = [package for _, _, package in verified]
     details = files[0] if len(files) == 1 else {"packages": files}
     (output / "android-package.json").write_text(json.dumps({**plan, **details}, indent=2) + "\n", encoding="utf-8")
+    final_fingerprint = android_input_fingerprint(project, args.architecture, expected_version, expected_code,
+                                                  expected_package, args.texture_format, args.configuration,
+                                                  ue, sdk, ndk, java)
+    write_fingerprint(output, final_fingerprint)
     return 0
 
 

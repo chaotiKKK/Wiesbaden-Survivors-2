@@ -21,6 +21,7 @@ namespace
 		bool bBought = false;
 		bool bReady = false;
 		bool bWaitingLogged = false;
+		bool bSlapSent = false;
 		int32 LevelRounds = 0;
 		int32 LastLevelRevision = INDEX_NONE;
 		int32 MerchantRevision = INDEX_NONE;
@@ -124,7 +125,29 @@ void WS2ShopIndependentNetProof::Tick(AWS2PlayerController& Controller, const AW
 		}
 		static const bool bGuestBuysFirst = FParse::Param(FCommandLine::Get(), TEXT("ws2shopguestfirst"));
 		const bool bBuysFirst = bGuest == bGuestBuysFirst;
+		static const bool bProofSlap = FParse::Param(FCommandLine::Get(), TEXT("ws2shopslapproof"));
+		if (bProofSlap && bHost && Own->bShopDone && !Guest->bShopDone && !Proof.bSlapSent && Mode)
+		{
+			AWS2PlayerPawn* Sender = Controller.GetPawn<AWS2PlayerPawn>();
+			AWS2PlayerPawn* const* Recipient = Mode->GetPlayerPawns().FindByPredicate(
+				[Sender](const AWS2PlayerPawn* Pawn) { return IsValid(Pawn) && Pawn != Sender; });
+			if (Sender && Recipient)
+			{
+				Sender->SetActorLocation((*Recipient)->GetActorLocation());
+				Proof.bSlapSent = true;
+				Controller.RequestShopSlap();
+			}
+		}
 		if (!bBuysFirst && !Peer->bShopDone) return;
+		if (bProofSlap && bGuest && Peer->bShopDone && Proof.GuestWaitStarted <= 0.0)
+		{
+			Proof.GuestWaitStarted = FPlatformTime::Seconds();
+		}
+		if (bProofSlap && bGuest && Proof.GuestWaitStarted > 0.0
+			&& FPlatformTime::Seconds() - Proof.GuestWaitStarted < 0.5)
+		{
+			return;
+		}
 		if (!Proof.bBought)
 		{
 			if (!Hud.bPersonalMaterials) { Fail(TEXT("missing_personal_material_balance")); return; }

@@ -603,5 +603,41 @@
       "text": "2× Präzision: +10 Fernkampf, +6% Krit"
     },
     "unlock": null
+  },
+  {
+    "id": "marleen",
+    "name": "Marleen",
+    "role": "Wurfwaffen · Flächenschaden",
+    "col": "#50b7b2",
+    "col2": "#ed873b",
+    "desc": "Marleen wirft volle Getränkekisten mitten in die Gegnergruppe. Beim Aufprall splittern die Flaschen.",
+    "skin": {
+      "build": "normal",
+      "head": "#e6b694",
+      "hat": "none",
+      "prop": "none",
+      "chest": "#1c6266"
+    },
+    "stats": {
+      "ranged": 6,
+      "blast": 12,
+      "atkSpd": -5
+    },
+    "startWeapon": "getraenkekisten",
+    "ability": {
+      "id": "kistenstaffel",
+      "name": "Kistenstaffel",
+      "cd": 15,
+      "desc": "Wirft drei Getränkekisten im Fächer. Jede Kiste verursacht beim Aufprall Flächenschaden."
+    },
+    "synergy": {
+      "cls": "explosive",
+      "need": 3,
+      "stats": {
+        "blast": 16
+      },
+      "text": "3× Explosiv: +16% Explosionsradius"
+    },
+    "unlock": null
   }
 ]

@@ -1,4 +1,5 @@
 #include "WS2LanReconnectClientSubsystem.h"
+#include "WS2SaveGame.h"
 
 #include "Engine/NetConnection.h"
 #include "IPAddress.h"
@@ -76,6 +77,18 @@ bool UWS2LanReconnectClientSubsystem::CompleteAttempt(bool bRestored)
 		Ticket.Reset();
 	}
 	return true;
+}
+
+void UWS2LanReconnectClientSubsystem::HoldLanContinuation(UWS2SoloCheckpoint* Save)
+{
+	PendingLanContinuation = Save;
+}
+
+UWS2SoloCheckpoint* UWS2LanReconnectClientSubsystem::TakeLanContinuation()
+{
+	UWS2SoloCheckpoint* Save = PendingLanContinuation;
+	PendingLanContinuation = nullptr;
+	return Save;
 }
 
 void UWS2LanReconnectClientSubsystem::Clear()

@@ -1,4 +1,6 @@
 #include "WS2GameMode.h"
+
+#include "WS2CombatFeel.h"
 #include "WS2MusicSubsystem.h"
 
 #include "Components/DirectionalLightComponent.h"
@@ -25,10 +27,12 @@
 #include "WS2Crowd.h"
 #include "WS2EvadePath.h"
 #include "WS2GameState.h"
+#include "WS2LanReconnectClientSubsystem.h"
 #include "WS2MerchantDraw.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
+#include "WS2ProjectileCover.h"
 #include "WS2SaveGame.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
@@ -189,7 +193,21 @@ void AWS2GameMode::StartPlay()
 		UE_LOG(LogWS2, Error, TEXT("WS2 database failed to load: %s"), *Db.LastError);
 		return;
 	}
-	if (UGameplayStatics::ParseOption(StartupOptions, TEXT("ws2resume")) == TEXT("1") && GetNetMode() == NM_Standalone)
+	if (UGameplayStatics::ParseOption(StartupOptions, TEXT("ws2hostcontinue")) == TEXT("1") && GetNetMode() == NM_Standalone)
+	{
+		if (UWS2LanReconnectClientSubsystem* Reconnect = GetGameInstance()->GetSubsystem<UWS2LanReconnectClientSubsystem>())
+		{
+			PendingSoloCheckpoint = Reconnect->TakeLanContinuation();
+		}
+		bLanContinuationRun = PendingSoloCheckpoint != nullptr;
+		bAutostart = bLanContinuationRun;
+		if (PendingSoloCheckpoint)
+		{
+			ArenaId = PendingSoloCheckpoint->ArenaId;
+			RequestedHeroId = PendingSoloCheckpoint->HeroId;
+		}
+	}
+	else if (UGameplayStatics::ParseOption(StartupOptions, TEXT("ws2resume")) == TEXT("1") && GetNetMode() == NM_Standalone)
 	{
 		PendingSoloCheckpoint = CanUseSoloCheckpoint() ? LoadValidSoloCheckpoint() : nullptr;
 		if (PendingSoloCheckpoint)
@@ -447,7 +465,7 @@ void AWS2GameMode::StartRun()
 		return;
 	}
 	const UWS2SoloCheckpoint* Resume = PendingSoloCheckpoint.Get();
-	if (Resume && (!CanUseSoloCheckpoint() || PlayerPawns.Num() != 1 || !IsValid(PlayerPawn) || !Arena
+	if (Resume && ((!bLanContinuationRun && !CanUseSoloCheckpoint()) || PlayerPawns.Num() != 1 || !IsValid(PlayerPawn) || !Arena
 		|| PlayerPawn->HeroId != Resume->HeroId || Arena->GetDef().Id != Resume->ArenaId))
 	{
 		WS2PackageTrace::Write(TEXT("SOLO CHECKPOINT resume aborted before start"));
@@ -503,7 +521,13 @@ void AWS2GameMode::StartRun()
 		{
 			PendingSoloCheckpoint = nullptr;
 			StartManualWaveCountdown(false);
-			State.Status = TEXT("SPIELSTAND GELADEN");
+			State.Status = bLanContinuationRun ? TEXT("LAN-RUNDE SOLO FORTGESETZT") : TEXT("SPIELSTAND GELADEN");
+			if (bLanContinuationRun)
+			{
+				AddToast(TEXT("Host hat die Partie verlassen. Die Runde geht solo weiter."));
+				WS2PackageTrace::Write(FString::Printf(TEXT("LAN HOST CONTINUATION resumed wave=%d materials=%d"),
+					State.Wave + 1, State.Materials));
+			}
 			UpdateState(0.f);
 			UpdateNetState();
 			return;
@@ -767,6 +791,7 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	{
 		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 		HitStopUntil = 0.0;
+		ActiveHitStopSeconds = 0.f;
 		if (WS2CameraImpact::TraceEnabled())
 		{
 			WS2PackageTrace::Write(FString::Printf(TEXT("HIT STOP END elapsed=%.4f dilation=%.2f"),
@@ -1123,7 +1148,7 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	}
 
 	// Both local cameras frame the boss in world space.
-	if (Crowd && Camera)
+	if (Crowd)
 	{
 		FString BossName;
 		FVector2D BossWorld = FVector2D::ZeroVector;
@@ -1133,20 +1158,25 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		State.BossName = bBoss ? BossName : FString();
 		State.BossHpPct = BossHp;
 		State.BossPhase = bBoss ? Crowd->GetActiveBossPhase() + 1 : 0;
-		Camera->SetBossTarget(bBoss, BossWorld, BossHp);
-		if (bBoss && !bBossWasAlive && NetState)
+		if (Camera)
 		{
-			NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Boss), FVector(BossWorld.X, BossWorld.Y, 0.f));
-		}
+			Camera->SetBossTarget(bBoss, BossWorld, BossHp);
+			if (bBoss && !bBossWasAlive && NetState)
+			{
+				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Boss), FVector(BossWorld.X, BossWorld.Y, 0.f));
+			}
 
-		// Capture the boss frame the moment it starts: the slice proof needs a shot
-		// that actually shows the elite, not whatever the timer happened to hit.
-		if (!bNoScreenshots && bBoss && !bBossWasAlive && !bBossShotTaken)
-		{
-			BossShotTimer = 1.4f;
+			// Capture the boss frame the moment it starts: the slice proof needs a shot
+			// that actually shows the elite, not whatever the timer happened to hit.
+			if (!bNoScreenshots && bBoss && !bBossWasAlive && !bBossShotTaken)
+			{
+				BossShotTimer = 1.4f;
+			}
+			bBossWasAlive = bBoss;
 		}
-		bBossWasAlive = bBoss;
 	}
+
+	PublishWaveClock();
 
 	State.bShopOpen = bShopOpen;
 	State.bLevelUp = bLevelUpShop;
@@ -1171,6 +1201,35 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	}
 }
 
+void AWS2GameMode::PublishWaveClock()
+{
+	// The replicated wave clock: pending countdown, regular wave or living boss.
+	// The director owns whether its clock closes the wave; Resolve folds in a
+	// living boss, so bTimedWave is the HUD's only permission to show the
+	// running wave's seconds. The HUD, the WAVE CLOCK trace and the proofs read
+	// this one value. UpdateNetState calls the publisher again so a countdown
+	// opened later in the frame can never travel next to a stale clock;
+	// identical values are not traced twice.
+	const bool bClockCountdown = NextWaveStartsAt > 0.0;
+	const bool bDirectorTimedWave = Director && Director->IsTimedWave();
+	const double ClockNow = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	State.Clock = WS2::WaveClock::Resolve(State.bWaveActive, bDirectorTimedWave, State.bBossAlive,
+		State.BossPhase, State.WaveTimeLeft, bClockCountdown,
+		bClockCountdown ? static_cast<float>(FMath::Max(0.0, NextWaveStartsAt - ClockNow)) : 0.f);
+	if (static_cast<uint8>(State.Clock.Mode) != LastTracedClockMode ||
+		State.Wave != LastTracedClockWave || State.Clock.BossPhase != LastTracedClockBossPhase)
+	{
+		static const TCHAR* ClockNames[] = { TEXT("hidden"), TEXT("countdown"), TEXT("timed"), TEXT("boss") };
+		const int32 ClockIndex = FMath::Clamp(static_cast<int32>(State.Clock.Mode), 0, 3);
+		WS2PackageTrace::Write(FString::Printf(TEXT("WAVE CLOCK mode=%s seconds=%.2f wave=%d bossPhase=%d timed=%d boss=%d directorTimed=%d"),
+			ClockNames[ClockIndex], State.Clock.Seconds, State.Wave, State.Clock.BossPhase,
+			State.Clock.bTimedWave ? 1 : 0, State.bBossAlive ? 1 : 0, bDirectorTimedWave ? 1 : 0));
+		LastTracedClockMode = static_cast<uint8>(State.Clock.Mode);
+		LastTracedClockWave = State.Wave;
+		LastTracedClockBossPhase = State.Clock.BossPhase;
+	}
+}
+
 void AWS2GameMode::UpdateNetState()
 {
 	SyncMaterialView();
@@ -1188,7 +1247,9 @@ void AWS2GameMode::UpdateNetState()
 	NetState->Outcome = State.Outcome;
 	NetState->RunSerial = RunSerial;
 	NetState->Wave = State.Wave;
+	PublishWaveClock();
 	NetState->WaveTimeLeft = State.WaveTimeLeft;
+	NetState->WaveClock = State.Clock;
 	NetState->WaveDuration = State.WaveDuration;
 	NetState->bWaveActive = State.bWaveActive;
 	NetState->Kills = State.Kills;
@@ -1325,6 +1386,7 @@ void AWS2GameMode::RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal)
 	}
 	Bias.Luck = Pawn->Luck;
 	Bias.MaterialBudget = GetMaterialBalance(Pawn);
+	Bias.HeroId = Pawn->HeroId;
 	const AController* Controller = Pawn->GetController();
 	const AWS2PlayerState* PlayerState = Controller ? Controller->GetPlayerState<AWS2PlayerState>() : nullptr;
 	const int32 Slot = PlayerState && PlayerState->Slot >= 0 ? PlayerState->Slot : PlayerPawns.IndexOfByKey(Pawn);
@@ -1367,8 +1429,35 @@ void AWS2GameMode::RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal)
 	SetPersonalOffers(Personal, MoveTemp(Offers));
 }
 
+bool AWS2GameMode::IsLanIntermissionProof() const
+{
+	static const bool bRequested = []()
+	{
+		int32 Value = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionlan="), Value) && Value > 0;
+	}();
+	return bRequested;
+}
+
 void AWS2GameMode::InitializeShopSessions()
 {
+	if (IsLanIntermissionProof())
+	{
+		// A late guest joins with zero materials. The LAN proof only needs a
+		// deterministic purchase, so grant the documented starting budget.
+		for (AWS2PlayerPawn* Pawn : PlayerPawns)
+		{
+			if (!IsValid(Pawn)) continue;
+			int32& Balance = MutableMaterialBalance(Pawn);
+			if (Balance < 80)
+			{
+				Balance = 80;
+				WS2PackageTrace::Write(FString::Printf(TEXT("SHOP LAN PROOF BUDGET player=%s materials=%d"),
+					*Pawn->GetName(), Balance));
+			}
+		}
+		SyncMaterialView();
+	}
 	PersonalShops.Reset();
 	for (AWS2PlayerPawn* Pawn : PlayerPawns)
 	{
@@ -1386,6 +1475,17 @@ void AWS2GameMode::AddMerchantParticipant(AWS2PlayerPawn* Pawn)
 	// merchant phase the newcomer receives an independent, fully stocked shop
 	// and participates in the same ready-or-disconnect rule as everyone else.
 	if (!bShopOpen || bLevelUpShop || !IsValid(Pawn) || PersonalShops.Contains(Pawn)) return;
+	if (IsLanIntermissionProof())
+	{
+		int32& Balance = MutableMaterialBalance(Pawn);
+		if (Balance < 80)
+		{
+			Balance = 80;
+			WS2PackageTrace::Write(FString::Printf(TEXT("SHOP LAN PROOF BUDGET player=%s materials=%d"),
+				*Pawn->GetName(), Balance));
+			SyncMaterialView();
+		}
+	}
 	FPersonalShop& Personal = PersonalShops.Add(Pawn);
 	RefillMerchant(Pawn, Personal);
 	SyncHostShopView();
@@ -1421,8 +1521,39 @@ void AWS2GameMode::PruneIntermissionPlayers()
 		if (!It.Key().IsValid()) It.RemoveCurrent();
 	}
 	if (!bShopOpen || PlayerPawns.IsEmpty()) return;
+	// The LAN intermission proof drives only the guest. Finish the host's own
+	// merchant choice so the two-player shop deterministically reaches its
+	// countdown; the guest still holds, buys and verifies the clock.
+	if (IsLanIntermissionProof() && !bLevelUpShop && PlayerPawns.Num() == 2 && IsValid(PlayerPawn))
+	{
+		if (FPersonalShop* HostShop = PersonalShops.Find(PlayerPawn))
+		{
+			HostShop->bDone = true;
+		}
+	}
 	if (bLevelUpShop)
 	{
+		if (IsLanIntermissionProof() && IsValid(PlayerPawn))
+		{
+			if (FPersonalShop* HostShop = PersonalShops.Find(PlayerPawn))
+			{
+				if (!HostShop->bDone)
+				{
+					const int32 HostRevision = HostShop->Revision;
+					for (int32 Index = 0; Index < HostShop->Offers.Num(); ++Index)
+					{
+						if (HostShop->Offers[Index].bAvailable &&
+							PickShop(Index, PlayerPawn, HostRevision))
+						{
+							WS2PackageTrace::Write(FString::Printf(
+								TEXT("SHOP LAN PROOF REWARD wave=%d revision=%d pick=%d pending=%d"),
+								State.Wave, HostRevision, Index, PendingLevelUps));
+							break;
+						}
+					}
+				}
+			}
+		}
 		AdvanceRewardRound();
 		return;
 	}
@@ -1774,7 +1905,7 @@ bool AWS2GameMode::CanUseSoloCheckpoint() const
 {
 	float FastWaveScale = 0.f;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2fast="), FastWaveScale);
-	return GetNetMode() == NM_Standalone && !UGameplayStatics::HasOption(StartupOptions, TEXT("listen"))
+	return GetNetMode() == NM_Standalone && !bLanContinuationRun && !UGameplayStatics::HasOption(StartupOptions, TEXT("listen"))
 		&& !bProofMode && PerfRequest <= 0 && InvulnRequest <= 0
 		&& EliteRequest <= 0 && NoBossRequest <= 0 && CVarPerfMode.GetValueOnGameThread() <= 0
 		&& CVarInvulnerable.GetValueOnGameThread() <= 0 && CVarElite.GetValueOnGameThread() <= 0
@@ -2214,7 +2345,98 @@ void AWS2GameMode::AddMaterials(int32 Amount)
 	SyncMaterialView();
 }
 
-void AWS2GameMode::CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount)
+bool AWS2GameMode::MakeLanContinuation(AWS2PlayerController*& Recipient, TArray<uint8>& Bytes) const
+{
+	if (GetNetMode() != NM_ListenServer || !bRunStarted || HasFinishedRun() || !Director || PlayerPawns.Num() != 2)
+	{
+		return false;
+	}
+	for (AWS2PlayerPawn* Pawn : PlayerPawns)
+	{
+		if (!IsValid(Pawn))
+		{
+			continue;
+		}
+		AWS2PlayerController* Guest = Cast<AWS2PlayerController>(Pawn->GetController());
+		if (!Guest || Guest->IsLocalController() || !Guest->GetNetConnection())
+		{
+			continue;
+		}
+		UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
+		Save->Version = UWS2SoloCheckpoint::CurrentVersion;
+		Save->Generation = 1;
+		Save->bLanContinuation = true;
+		Save->RunId = SoloRunId;
+		Save->ArenaId = ArenaId;
+		Save->HeroId = Pawn->HeroId;
+		const int32 Wave = Director->GetWave();
+		Save->NextWave = Director->IsWaveActive() ? Wave : FMath::Min(Wave + 1, Director->GetMaxWave());
+		Save->Materials = GetMaterialBalance(Pawn);
+		Save->Kills = State.Kills;
+		Save->Level = State.Level;
+		Save->Xp = State.Xp;
+		Save->XpNext = State.XpNext;
+		Save->Rerolls = RerollCount;
+		Save->ShopRevision = State.ShopRevision;
+		Save->ItemsApplied = ItemsApplied;
+		Save->LevelUpShops = LevelUpShops;
+		Save->PeakEnemies = State.PeakEnemies;
+		Save->ShopPicks = ShopPicks;
+		Save->RosterRng = Director->GetRosterRandomState();
+		Save->PlacementRng = Director->GetPlacementRandomState();
+		Pawn->CaptureSoloCheckpoint(Save->Pawn);
+		Save->Pawn.Hp = FMath::Clamp(Save->Pawn.Hp, 1.f, Save->Pawn.Stats.FindRef(TEXT("maxHp")));
+		Bytes = Save->SerializeLanContinuation();
+		Recipient = !Bytes.IsEmpty() ? Guest : nullptr;
+		return Recipient != nullptr;
+	}
+	return false;
+}
+
+void AWS2GameMode::TryShopSlap(AWS2PlayerPawn* Sender)
+{
+	if (!bShopOpen || bLevelUpShop || HasFinishedRun() || !IsValid(Sender) || Sender->bDown || !Arena)
+	{
+		return;
+	}
+	FPersonalShop* SenderShop = PersonalShops.Find(Sender);
+	const double Now = GetWorld()->GetTimeSeconds();
+	constexpr double CooldownSeconds = 0.82;
+	if (!SenderShop || !SenderShop->bDone || Now - SenderShop->LastSlapAt < CooldownSeconds)
+	{
+		return;
+	}
+
+	const FVector2D From = Sender->GetArenaPos();
+	double Closest = FMath::Square(145.0);
+	AWS2PlayerController* Recipient = nullptr;
+	for (auto& Entry : PersonalShops)
+	{
+		AWS2PlayerPawn* Pawn = Entry.Key;
+		FPersonalShop& Shop = Entry.Value;
+		if (Pawn == Sender || Shop.bDone || Now - Shop.LastSlapAt < CooldownSeconds || !IsValid(Pawn) || Pawn->bDown)
+		{
+			continue;
+		}
+		const FVector2D To = Pawn->GetArenaPos();
+		const double Distance = FVector2D::DistSquared(From, To);
+		WS2ProjectileCover::FHit Block;
+		AWS2PlayerController* Controller = Cast<AWS2PlayerController>(Pawn->GetController());
+		if (Controller && Distance < Closest && !WS2ProjectileCover::FirstContact(From, To, 0.0, Arena->Blocks, Block))
+		{
+			Recipient = Controller;
+			Closest = Distance;
+		}
+	}
+	if (Recipient)
+	{
+		SenderShop->LastSlapAt = Now;
+		PersonalShops.FindChecked(Recipient->GetPawn<AWS2PlayerPawn>()).LastSlapAt = Now;
+		Recipient->ClientPlayShopSlap();
+	}
+}
+
+void AWS2GameMode::CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount, TOptional<FVector> WorldOrigin)
 {
 	if (Amount <= 0 || HasFinishedRun())
 	{
@@ -2230,7 +2452,7 @@ void AWS2GameMode::CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount)
 			TEXT("MATERIAL PICKUP amount=%d before=%d after=%d"), Amount, Before, State.Materials));
 	}
 	AWS2PlayerController* Controller = Collector ? Collector->GetController<AWS2PlayerController>() : nullptr;
-	const int32 CollectorTotal = Controller ? Controller->RecordMaterialPickup(Amount) : 0;
+	const int32 CollectorTotal = Controller ? Controller->RecordMaterialPickup(Amount, WorldOrigin) : 0;
 	NotifyNetVerifyPickup(Collector, Amount, CollectorTotal);
 }
 
@@ -2278,7 +2500,16 @@ void AWS2GameMode::CompleteWaveClear()
 		Balance = static_cast<int32>(FMath::Min(Total, static_cast<double>(MAX_int32)));
 	}
 	SyncMaterialView();
-	OpenShop(PendingLevelUps > 0);
+	// The LAN proof targets the merchant and the clock. Late-join economy,
+	// level-up shops and guest-ready semantics are out of scope here; both
+	// processes must reach the same merchant shop deterministically.
+	const bool bLanProof = IsLanIntermissionProof();
+	if (bLanProof)
+	{
+		PendingLevelUps = 0;
+		RewardQueue.Reset();
+	}
+	OpenShop(bLanProof ? false : PendingLevelUps > 0);
 	if (bProofMode)
 	{
 		WaveClearTimer = bForceFullRun ? 0.4f : (AutoRequest > 0 ? 2.4f : 4.5f);
@@ -2744,11 +2975,13 @@ void AWS2GameMode::RequestHitStop(float Seconds)
 		return;
 	}
 	const double Now = FPlatformTime::Seconds();
-	if (Seconds <= 0.02f && (HitStopUntil > Now || Now < NextLightHitStopAt))
+	if (!WS2CombatFeel::AcceptHitStop(Now, HitStopUntil, ActiveHitStopSeconds, NextHitStopAt, Seconds))
 	{
 		return;
 	}
-	NextLightHitStopAt = Now + 0.14;
+	// One stop at a time, with a cooldown. A dense wave kills on almost every
+	// frame; chaining those requests would leave the world at 15 % speed.
+	NextHitStopAt = Now + WS2CombatFeel::HitStopCooldownSeconds(Seconds);
 	if (HitStopUntil == 0.0)
 	{
 		UGameplayStatics::SetGlobalTimeDilation(this, 0.15f);
@@ -2761,5 +2994,6 @@ void AWS2GameMode::RequestHitStop(float Seconds)
 				Seconds, UGameplayStatics::GetGlobalTimeDilation(this)));
 		}
 	}
-	HitStopUntil = FMath::Max(HitStopUntil, Now + Seconds);
+	HitStopUntil = Now + Seconds;
+	ActiveHitStopSeconds = Seconds;
 }

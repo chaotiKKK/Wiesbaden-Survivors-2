@@ -2,6 +2,7 @@
 
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -9,6 +10,12 @@
 
 namespace WS2
 {
+	bool IsBeta2Build()
+	{
+		bool bAvailable = false;
+		return GConfig && GConfig->GetBool(TEXT("WS2.Beta2"), TEXT("Available"), bAvailable, GGameIni) && bAvailable;
+	}
+
 	namespace
 	{
 		bool LoadJsonArray(const FString& File, TArray<TSharedPtr<FJsonValue>>& Out, FString& OutError)
@@ -107,6 +114,7 @@ namespace WS2
 			Weapon.Kind = Str(Obj, TEXT("type"));
 			Weapon.Color = Str(Obj, TEXT("color"));
 			Weapon.Special = Str(Obj, TEXT("special"));
+			Weapon.RequiredHero = Str(Obj, TEXT("requiredHero"));
 			Weapon.bUnlockDefault = Bool(Obj, TEXT("unlockDefault"), false);
 
 			const TArray<TSharedPtr<FJsonValue>>* Classes = nullptr;
@@ -251,6 +259,16 @@ namespace WS2
 				}
 			}
 			Heroes.Add(Hero);
+		}
+		if (IsBeta2Build())
+		{
+			if (const FHeroDef* Leonidas = FindHero(TEXT("leonidas")))
+			{
+				FHeroDef Akanusak = *Leonidas;
+				Akanusak.Id = TEXT("akanusak");
+				Akanusak.Name = TEXT("Akanusak");
+				Heroes.Add(MoveTemp(Akanusak));
+			}
 		}
 
 		// ------------------------------------------------------------- enemies

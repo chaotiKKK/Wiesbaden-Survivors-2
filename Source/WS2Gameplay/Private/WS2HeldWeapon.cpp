@@ -1,5 +1,6 @@
 #include "WS2PlayerPawn.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -8,6 +9,7 @@
 #include "UnrealClient.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "WS2GameState.h"
 #include "WS2HeroHandPose.h"
 #include "WS2PackageTrace.h"
 #include "WS2WeaponComponent.h"
@@ -46,6 +48,79 @@ namespace
 			FVector(At.X, At.Y, FMath::Clamp(Top * 0.58, 32.0, 86.0) + Pose.Lift));
 	}
 
+	void PresentExposedBlade(const FString& Id, UStaticMeshComponent& Weapon, const FVector& Torso,
+		APlayerController& View, float Phase, int8& TurnSide)
+	{
+		const FVector Grip = Weapon.GetComponentLocation();
+		FVector2D GripPixel;
+		FVector2D TorsoPixel;
+		if (!View.ProjectWorldLocationToScreen(Grip, GripPixel) || !View.ProjectWorldLocationToScreen(Torso, TorsoPixel))
+		{
+			return;
+		}
+
+		// Choose a follow-through away from the torso in the actual local view.
+		// The hand origin and the authority's hit arc are independent of this turn.
+		const FVector2D Gap = GripPixel - TorsoPixel;
+		const FVector2D Outward = Gap.SizeSquared() >= 16.0 ? Gap.GetSafeNormal() : FVector2D(0.94, 0.342);
+		const double Length = Weapon.GetStaticMesh()->GetBoundingBox().Max.X * Weapon.GetComponentScale().X;
+		const FRotator Original = Weapon.GetComponentRotation();
+		const auto FacingScore = [&](const FRotator& Rotation, FVector2D& Tip)
+		{
+			if (!View.ProjectWorldLocationToScreen(Grip + Rotation.Vector() * Length, Tip))
+			{
+				return -1.0;
+			}
+			return FVector2D::DotProduct((Tip - GripPixel).GetSafeNormal(), Outward);
+		};
+		FVector2D OriginalTip = GripPixel;
+		const double Before = FacingScore(Original, OriginalTip);
+		FRotator Presented = Original;
+		const double FollowThrough = 1.0 - FMath::SmoothStep(0.68, 1.0, static_cast<double>(Phase));
+		const double Visibility = FMath::SmoothStep(0.0, 0.95, 0.32 - Before);
+		if (Visibility > 0.0)
+		{
+			constexpr double MaximumTurn = 104.0;
+			if (TurnSide == 0)
+			{
+				FVector2D Candidate;
+				const double Left = FacingScore(FRotator(Original.Pitch, Original.Yaw - MaximumTurn, Original.Roll), Candidate);
+				const double Right = FacingScore(FRotator(Original.Pitch, Original.Yaw + MaximumTurn, Original.Roll), Candidate);
+				TurnSide = Right >= Left ? 1 : -1;
+			}
+			Presented.Yaw += TurnSide * MaximumTurn * FMath::Sqrt(Visibility) * FollowThrough;
+		}
+		const double FaceTurn = Id == TEXT("kettensaege") ? 23.0 : 13.0;
+		Presented.Roll += FaceTurn * FollowThrough;
+		Weapon.SetWorldRotation(Presented);
+
+		static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2bladevisibilitytrace"));
+		if (!bTrace)
+		{
+			return;
+		}
+		FVector2D TipPixel = GripPixel;
+		const double After = FacingScore(Presented, TipPixel);
+		const AWS2GameState* State = View.GetWorld()->GetGameState<AWS2GameState>();
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("BLADE VIEW id=%s phase=%.3f alive=%d before=%.3f after=%.3f grip=(%.1f,%.1f) body=(%.1f,%.1f) tip=(%.1f,%.1f)"),
+			*Id, Phase, State ? State->AliveEnemies : 0, Before, After,
+			GripPixel.X, GripPixel.Y, TorsoPixel.X, TorsoPixel.Y, TipPixel.X, TipPixel.Y));
+		static const FString ShotStem = []
+		{
+			FString Value;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2bladeshots="), Value);
+			return Value;
+		}();
+		static TSet<FString> Captured;
+		if (!ShotStem.IsEmpty() && !Captured.Contains(Id) && Phase >= 0.22f && Phase <= 0.62f
+			&& After >= 0.36 && Before < 0.28 && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			Captured.Add(Id);
+			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%s.png"), *ShotStem, *Id), true, false);
+		}
+	}
+
 	struct FCarryMount
 	{
 		FVector Offset;
@@ -82,6 +157,7 @@ FVector2D AWS2PlayerPawn::ResolveWeaponFacing(const FString& Id, float Phase)
 	{
 		WeaponFacingSequence = WeaponFireView.Sequence;
 		WeaponRecoveryTurn.Reset();
+		BladePresentationSide = 0;
 	}
 	return WS2WeaponVisual::RecoveryFacing(Id, WeaponFireView.Direction, AimDir, Phase, WeaponRecoveryTurn);
 }
@@ -123,6 +199,15 @@ void AWS2PlayerPawn::PlayWeaponAttack(const FString& Id, const FVector2D& Direct
 	}
 	ForceNetUpdate();
 	MulticastPlaySfx(static_cast<uint8>(WS2WeaponVisual::SoundFor(Id, Style)), GetActorLocation());
+}
+
+FVector AWS2PlayerPawn::GetEyeBeamOrigin(const FVector2D& Direction) const
+{
+	const FName Head(TEXT("Head"));
+	const FVector Location = HeroRig->GetBoneIndex(Head) != INDEX_NONE
+		? HeroRig->GetSocketLocation(Head) + FVector(0.0, 0.0, 7.0)
+		: GetActorLocation() + FVector(0.0, 0.0, 89.0);
+	return Location + FVector(Direction.GetSafeNormal(), 0.0) * 9.0;
 }
 
 FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style)
@@ -196,10 +281,14 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		Age < Duration;
 	const bool bDartInFlight = Id == TEXT("dart") && bRecent && !WeaponFireView.bDartWindup && Age >= 0.f && Age < 0.044f;
 	const bool bDartReloading = Id == TEXT("dart") && WeaponFireView.bDartReloading;
-	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bDartReloading);
+	const bool bCrateReleased = Id == TEXT("getraenkekisten") && bRecent && Age >= 0.f && Age < 0.30f;
+	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bDartReloading || bCrateReleased);
+	BladeForegroundView.Reset();
+	BladeEdgeOpacity = 0.f;
 	UpdateCarriedWeaponPresentation(Key);
 	if (bHideHeldWeapon)
 	{
+		UpdateBladeForeground();
 		return;
 	}
 
@@ -212,6 +301,17 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
 	}
 	HeldWeapon->SetRelativeTransform(HeldWeaponPose(Body, Facing, Motion, Hand));
+	if (bRecent && (Id == TEXT("knife") || Id == TEXT("kettensaege")))
+	{
+		if (APlayerController* View = GetWorld()->GetFirstPlayerController(); View && View->IsLocalController())
+		{
+			const FVector Torso = HeroRig->GetSkeletalMeshAsset() ? HeroRig->Bounds.Origin : Body->Bounds.Origin;
+			PresentExposedBlade(Id, *HeldWeapon, Torso, *View, Phase, BladePresentationSide);
+			BladeForegroundView = View;
+			BladeEdgeOpacity = FMath::SmoothStep(0.02f, 0.16f, Phase) * (1.f - FMath::SmoothStep(0.67f, 0.98f, Phase));
+		}
+	}
+	UpdateBladeForeground();
 
 	static const bool bTraceMotion = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponmotiontrace"));
 	if (bTraceMotion && WeaponFireView.FiredAt >= 0.f && WeaponFireView.Sequence <= 6
@@ -313,6 +413,71 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	}
 }
 
+bool AWS2PlayerPawn::GetActiveBladeEdge(FVector& Grip, FVector& Tip, float& Opacity, bool& bSaw) const
+{
+	const UStaticMesh* Mesh = HeldWeapon->GetStaticMesh();
+	if (BladeEdgeOpacity <= 0.f || !Mesh || HeldWeapon->bHiddenInGame)
+	{
+		return false;
+	}
+
+	const FTransform Transform = HeldWeapon->GetComponentTransform();
+	Grip = Transform.GetLocation();
+	Tip = Transform.TransformPosition(FVector(Mesh->GetBoundingBox().Max.X, 0.0, 0.0));
+	Opacity = BladeEdgeOpacity;
+	bSaw = WeaponFireView.WeaponId == FName(TEXT("kettensaege"));
+	return true;
+}
+
+void AWS2PlayerPawn::UpdateBladeForeground()
+{
+	APlayerController* View = BladeForegroundView.Get();
+	UStaticMesh* Mesh = HeldWeapon->GetStaticMesh();
+	if (!View || !Mesh || !View->PlayerCameraManager || View->PlayerCameraManager->IsOrthographic()
+		|| HeldWeapon->bHiddenInGame)
+	{
+		HeldWeapon->SetVisibility(true);
+		BladeForeground->SetHiddenInGame(true);
+		return;
+	}
+
+	const FTransform Grip = HeldWeapon->GetComponentTransform();
+	const FVector Camera = View->PlayerCameraManager->GetCameraLocation();
+	const FVector Anchor = Grip.GetLocation();
+	constexpr double ForegroundHeight = 235.0;
+	if (Camera.Z <= ForegroundHeight + 40.0 || Anchor.Z >= ForegroundHeight)
+	{
+		HeldWeapon->SetVisibility(true);
+		BladeForeground->SetHiddenInGame(true);
+		return;
+	}
+
+	// A uniform transform about the eye preserves the screen position of
+	// every vertex, including the hand pivot. Only presentation depth changes.
+	const double Scale = (Camera.Z - ForegroundHeight) / (Camera.Z - Anchor.Z);
+	const FVector NearAnchor = Camera + (Anchor - Camera) * Scale;
+	if (BladeForeground->GetStaticMesh() != Mesh)
+	{
+		BladeForeground->SetStaticMesh(Mesh);
+	}
+	BladeForeground->SetWorldTransform(FTransform(Grip.GetRotation(), NearAnchor, Grip.GetScale3D() * Scale));
+	HeldWeapon->SetVisibility(false);
+	BladeForeground->SetHiddenInGame(false);
+
+	static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2bladevisibilitytrace"));
+	if (bTrace)
+	{
+		FVector2D Hand;
+		FVector2D Foreground;
+		if (View->ProjectWorldLocationToScreen(Anchor, Hand) && View->ProjectWorldLocationToScreen(NearAnchor, Foreground))
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("BLADE FOREGROUND id=%s errorPx=%.4f physicalZ=%.1f presentationZ=%.1f"),
+				*GetPresentedWeaponId(), FVector2D::Distance(Hand, Foreground), Anchor.Z, NearAnchor.Z));
+		}
+	}
+}
+
 void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(FName HeldKey)
 {
 	TOptional<FTransform> Torso;
@@ -326,7 +491,7 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(FName HeldKey)
 			const FString ModelWeaponId = Id.IsNone() ? FString() : Id.ToString();
 			const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(ModelWeaponId);
 			UStaticMesh* Mesh = nullptr;
-			if (Def)
+			if (Def && Id != FName(TEXT("giftblick")))
 			{
 				const FString Element = Def->Tiers.IsEmpty() ? FString() : Def->Tiers[0].Element;
 				const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(ModelWeaponId, Def->Kind, Element);
@@ -357,7 +522,7 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(FName HeldKey)
 			{
 				const double Height = RigMesh->GetImportedBounds().BoxExtent.Z * 2.0 * HeroRig->GetComponentScale().Z;
 				const FVector Origin = WeaponCarryBone.IsNone()
-					? GetActorLocation() + HeroRig->GetUpVector() * (Height * 0.69)
+					? VisualAnchor->GetComponentLocation() + HeroRig->GetUpVector() * (Height * 0.69)
 					: HeroRig->GetSocketLocation(WeaponCarryBone);
 				Torso.Emplace(HeroRig->GetComponentQuat(), Origin, FVector(FMath::Clamp(Height / 115.0, 0.8, 1.35)));
 			}

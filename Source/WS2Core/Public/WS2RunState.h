@@ -189,6 +189,115 @@ struct WS2CORE_API FWS2ShopOffer
 	}
 };
 
+/** Which clock the HUD shows; the server owns the value. */
+UENUM()
+enum class EWS2WaveClockMode : uint8
+{
+	Hidden,
+	Countdown,
+	Timed,
+	Boss
+};
+
+/**
+ * Replicated wave clock: one source for the HUD, the trace and the proofs.
+ * Mode is the display selector; bTimedWave is the only permission to show the
+ * running wave's remaining seconds. It is false in a pre-wave countdown and
+ * whenever a boss owns the fight, so no consumer can render stale wave
+ * seconds. Resolve always emits bTimedWave == (Mode == Timed).
+ */
+USTRUCT()
+struct WS2CORE_API FWS2WaveClock
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	EWS2WaveClockMode Mode = EWS2WaveClockMode::Hidden;
+
+	/** Seconds left in a countdown or a timed wave; always zero in boss mode. */
+	UPROPERTY()
+	float Seconds = 0.f;
+
+	/** One-based boss phase while the boss clock runs, otherwise zero. */
+	UPROPERTY()
+	int32 BossPhase = 0;
+
+	/** True only while the HUD may show the running wave's seconds; false in a countdown or boss fight. */
+	UPROPERTY()
+	bool bTimedWave = false;
+};
+
+namespace WS2::WaveClock
+{
+	/**
+	 * Resolves the one clock HUD, trace and proofs read. bDirectorTimedWave
+	 * comes verbatim from UWS2WaveDirector::IsTimedWave(); on top of that a
+	 * living boss always owns its fight, so even a fixture boss the director
+	 * did not spawn suppresses the countdown. The resolved bTimedWave is the
+	 * only permission to render the running wave's seconds: while it is false
+	 * during a live wave the clock reports boss mode with zero seconds, never a
+	 * countdown that can stick at 0 s. A pending pre-wave countdown is its own
+	 * display mode and keeps its own seconds.
+	 */
+	inline FWS2WaveClock Resolve(bool bWaveActive, bool bDirectorTimedWave, bool bBossAlive,
+		int32 BossPhase, float WaveTimeLeft, bool bHasCountdown, float CountdownSeconds)
+	{
+		FWS2WaveClock Clock;
+		Clock.bTimedWave = bWaveActive && bDirectorTimedWave && !bBossAlive;
+		if (bWaveActive && !Clock.bTimedWave)
+		{
+			Clock.Mode = EWS2WaveClockMode::Boss;
+			Clock.BossPhase = FMath::Max(0, BossPhase);
+			Clock.Seconds = 0.f;
+			return Clock;
+		}
+		if (bHasCountdown)
+		{
+			Clock.Mode = EWS2WaveClockMode::Countdown;
+			Clock.Seconds = FMath::Max(0.f, CountdownSeconds);
+			return Clock;
+		}
+		if (Clock.bTimedWave)
+		{
+			Clock.Mode = EWS2WaveClockMode::Timed;
+			Clock.Seconds = FMath::Max(0.f, WaveTimeLeft);
+		}
+		return Clock;
+	}
+
+	/** The single HUD formatting owner; the automation test drives this directly. */
+	inline FString FormatHud(const FWS2WaveClock& Clock, int32 Wave, bool bShopOpen, bool bWaveActive,
+		bool bLevelUp, bool bMobileLayout, int32 AliveEnemies)
+	{
+		if (Clock.Mode == EWS2WaveClockMode::Boss)
+		{
+			return Clock.BossPhase > 0
+				? FString::Printf(TEXT("BOSSKAMPF · PHASE %d"), Clock.BossPhase)
+				: FString(TEXT("BOSSKAMPF"));
+		}
+		if (Clock.Mode == EWS2WaveClockMode::Countdown)
+		{
+			const int32 Seconds = FMath::CeilToInt(Clock.Seconds);
+			return Seconds > 0
+				? FString::Printf(TEXT("Start in %d s"), Seconds)
+				: FString(TEXT("Startet …"));
+		}
+		if (bShopOpen && !bWaveActive)
+		{
+			return bMobileLayout
+				? FString(bLevelUp ? TEXT("Stufenaufstieg") : TEXT("Händler"))
+				: FString::Printf(TEXT("Vorbereitung auf Welle %d"), Wave + 1);
+		}
+		if (Clock.Mode != EWS2WaveClockMode::Timed || !Clock.bTimedWave)
+		{
+			return FString();
+		}
+		return bMobileLayout
+			? FString::Printf(TEXT("%.0f s"), FMath::CeilToFloat(Clock.Seconds))
+			: FString::Printf(TEXT("%.0f s  |  %d Gegner aktiv"), FMath::CeilToFloat(Clock.Seconds), AliveEnemies);
+	}
+}
+
 /** Snapshot both the simulation and the Slate HUD read from. */
 struct FWS2RunState
 {
@@ -202,7 +311,7 @@ struct FWS2RunState
 
 	int32 Wave = 1;
 	float WaveTimeLeft = 0.f;
-	float WaveStartCountdown = -1.f;
+	FWS2WaveClock Clock;
 	float WaveDuration = 20.f;
 	bool bWaveActive = false;
 

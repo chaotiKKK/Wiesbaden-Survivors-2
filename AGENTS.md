@@ -25,7 +25,7 @@ changing anything.
 
 ## Project
 
-Unreal Engine 5.8 top-down arena roguelite: 7 arenas, 28 enemy archetypes, 8
+Unreal Engine 5.9 top-down arena roguelite: 7 arenas, 28 enemy archetypes, 8
 three-phase bosses, 40 weapons/160 tiers, 44 items, 20 waves per run, LAN co-op.
 `WiesbadenSurvivors2.uproject` declares the modules `WS2Core`, `WS2Gameplay`,
 `WS2UI` and enables `PythonScriptPlugin` (the `Tools/` scripts run inside the
@@ -317,14 +317,22 @@ Generating an asset:
   blocks with the real `Dist` files and fails on any mismatch; the release
   preflight runs the same check. `--check-reproducible` copies the staged
   release to another path, changes every mtime, repacks it and requires the
-  same archive hashes as `Dist`.
+  same archive hashes as `Dist`. `--verify`, `--check-docs` and
+  `--check-reproducible` all describe the version `Dist` holds: without
+  `--version` they read `ProjectVersion` from `Config/DefaultGame.ini` (falling
+  back to the newest complete release in `Dist`) and expect the staged folder
+  `Release-<version>`. When the staging lives outside the repo, point
+  `WS2_RELEASE_DIR` at it, pass `--release-dir`, or write the path into the
+  untracked `Tools/release_paths.local.json` so the argument-free gates work on
+  that machine; a folder for another version fails loudly instead of verifying
+  an old release.
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-B005F9ED38FCA1AF627720F073D017B98C2820B7E1CCAC023117148B26D20B73  210144923  WiesbadenSurvivors2-0.2.0-LevelUpProof.zip
-A878C94E97494DF30D2DA51B2AD8A4A2BC1818682B36E0EF9B4CD24940B6EB4C   62987813  WiesbadenSurvivors2-0.2.0-LevelUpProof-debug-symbols.zip
-417D36D7FAE2567E000C6D9432E94858DA02E7529322C7FFE4ACB8195BBC1063   21818369  WiesbadenSurvivors2-0.2.0-LevelUpProof-engine-extras.zip
-168DB4FD6D279D797732CC22DD6E2065503EF35D56640F0C26B5B26B88DBBCC3        355  WiesbadenSurvivors2-0.2.0-LevelUpProof.sha256
+8C27111A450AB9157C2232255997A8F4450DFBE4BF8F26E2C442F63CB5C65B5E  321644842  WiesbadenSurvivors2-0.6.0-Beta1.zip
+4D7A2E22CACB7EAD18D27619DEA09B8E2FC297BE14EEB12ECE5536F7628C7770   73645974  WiesbadenSurvivors2-0.6.0-Beta1-debug-symbols.zip
+69D781EA9FE6BA89B3F73519EBE435F6A0BFA77913CE8CBE19F3B37BAF4CA4E6   21828451  WiesbadenSurvivors2-0.6.0-Beta1-engine-extras.zip
+3EF1474CA49E2EC2E6FF67E366D2C9B06841B6EAE791F026F85D68AEDF1C3C10        334  WiesbadenSurvivors2-0.6.0-Beta1.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

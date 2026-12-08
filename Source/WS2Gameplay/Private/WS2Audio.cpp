@@ -51,7 +51,7 @@ namespace
 		{
 		case WS2Audio::ESfx::Shot:     return { 980.f, 260.f, 0.075f, 0.28f, 0.32f, true, false };
 		case WS2Audio::ESfx::Hit:      return { 300.f, 90.f, 0.055f, 0.42f, 0.30f, false, false };
-		case WS2Audio::ESfx::Kill:     return { 640.f, 90.f, 0.17f, 0.30f, 0.36f, false, false };
+		case WS2Audio::ESfx::Kill:     return { 430.f, 105.f, 0.13f, 0.24f, 0.48f, false, false };
 		case WS2Audio::ESfx::Pickup:   return { 760.f, 1320.f, 0.14f, 0.04f, 0.34f, false, false };
 		case WS2Audio::ESfx::LevelUp:  return { 523.f, 1046.f, 0.38f, 0.02f, 0.38f, false, true };
 		case WS2Audio::ESfx::Wave:     return { 130.f, 260.f, 0.48f, 0.06f, 0.34f, false, false };
@@ -120,6 +120,9 @@ namespace
 		case WS2Audio::ESfx::HitHeavy: return TEXT("hit_heavy");
 		case WS2Audio::ESfx::HitMelee: return TEXT("hit_melee");
 		case WS2Audio::ESfx::HitElectric: return TEXT("hit_electric");
+		case WS2Audio::ESfx::CrateBreak: return TEXT("crate_break");
+		case WS2Audio::ESfx::WeaponKnife: return TEXT("weapon_knife");
+		case WS2Audio::ESfx::WeaponChainsaw: return TEXT("weapon_chainsaw");
 		case WS2Audio::ESfx::Kill: return TEXT("kill");
 		case WS2Audio::ESfx::Pickup: return TEXT("pickup");
 		case WS2Audio::ESfx::LevelUp: return TEXT("levelup");

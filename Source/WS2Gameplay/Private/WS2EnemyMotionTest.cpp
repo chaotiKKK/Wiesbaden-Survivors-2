@@ -30,6 +30,16 @@ bool FWS2EnemyMotionTest::RunTest(const FString& Parameters)
 	const FPose Settled = Interpolate(Visible, Confirmed, Progress(0.12, Duration));
 	TestTrue(TEXT("Late packets cannot make an enemy extrapolate past its latest position"),
 		Settled.Position.Equals(Confirmed.Position) && FMath::IsNearlyEqual(Settled.Heading, Confirmed.Heading));
+	TestTrue(TEXT("An ordinary packet keeps the original smoothing window"),
+		FMath::IsNearlyEqual(EnemyBlendDuration(2.0, 2.05, 5.0, 5.04), 0.05));
+	TestTrue(TEXT("A delayed packet continues past the former fifty-millisecond stop"),
+		Progress(0.055, EnemyBlendDuration(2.0, 2.05, 5.0, 5.08)) < 0.75);
+	TestTrue(TEXT("A lost packet cannot leave an enemy trailing for several ticks"),
+		FMath::IsNearlyEqual(EnemyBlendDuration(2.0, 2.25, 5.0, 5.25), 0.10));
+	TestTrue(TEXT("Locally displayed teammate stays at the previous rendered position as a packet arrives"),
+		PawnBlendOrigin(Confirmed.Position, Visible.Position).Equals(Visible.Position));
+	TestTrue(TEXT("A teammate teleport snaps directly to the new location"),
+		PawnBlendOrigin(Confirmed.Position, Distant.Position).Equals(Confirmed.Position));
 	return true;
 }
 

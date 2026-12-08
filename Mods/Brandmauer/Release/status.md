@@ -1,0 +1,123 @@
+# Release-Status — Wiesbaden Survivors 2: Einreißen der Brandmauer
+
+Produktkennung `1.0.0-Brandmauer` · GitHub-Vorabversion seit 7. Dezember 2026,
+19:28 Uhr MEZ, aktualisiert am 8. Dezember 2026.
+[Release und Downloads](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.0.0-Brandmauer)
+
+## Zielpakete
+
+| Ziel | Pfad | Kennung |
+| --- | --- | --- |
+| Windows x64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` | 346.710.753 Bytes, SHA-256 `14AD3F404DC03A7A08960E7BD0656F348A5CDE48D26C53D6F353DC797292E717`; GitHub-Asset |
+| Windows x64, entpackt gestartet | `Dist/Release-1.0.0-Brandmauer-r2/Windows/` | `WiesbadenSurvivors2.exe`, Projektversion `1.0.0-Brandmauer` |
+| Windows x64, **überholt** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r3.zip` | 346.712.103 Bytes, SHA-256 `6F8C57601D092D803BC9F07ACFE7C57F2DA219BB5B747D0AA56E3DEEEBDC5787`; falsche 0,83×-Titelskalierung, **nicht ausliefern** |
+| Android ARM64, **Auslieferung** | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk` + `.sha256` | 266.733.646 Bytes, SHA-256 `87DF1EE99B9B6AE1B9B47EE4F4FB8061F7709B1A6C3B7574219F22AD72FC6EC9`; GitHub-Asset |
+| Android ARM64, ersetzt | voriger lokaler Bau | 266.733.334 Bytes, SHA-256 `EDD55A9AFB7A5BD5CCDAF047EB50F86E92BC00F9454ADDAB7DA637A21596B91B` |
+| Android ARM64, ersetzt | früherer GitHub-Download | 266.730.170 Bytes, SHA-256 `0A978AB30800AFF4A1555C10178BCE495E782522422E7BD9BDEC10B1FC6CB2ED`; angeschnittener Fußstreifen |
+| Windows x64, überholt | `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer.zip` | 346.707.783 Bytes, SHA-256 `5B9ABA9532175020E6BD617E967DFD34A1AC20DD8FD9464FC040F40995A50A1B`; erster Upload, lokal belassen |
+
+GitHub bietet jetzt `-r2`, die neue Android-APK und die aktualisierte
+[`SHA256SUMS.txt`](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.0.0-Brandmauer/SHA256SUMS.txt)
+an. Die `-r3`-Fassung ist ausdrücklich überholt: Sie entstand aus einem
+Zwischenstand, der den Titel auf 16:9 um 0,83× verkleinerte. Der korrigierte
+Quellstand rendert bei 1920×1080 wieder exakt in `-r2`-Größe; deshalb bleibt `-r2`
+das Windows-Paket und es gibt kein neues Windows-ZIP.
+
+Getrennt von der veröffentlichten `0.6.0-Beta1`: eigene Version, eigene
+Android-Paketkennung, eigene Staging- und Downloadpfade.
+
+## Buildumgebung
+
+- Engine: `F:/Epic-Unreal/UE_5.9` (`Tools/release_build.py`,
+  `Tools/package_windows_release.py`, `Tools/package_android.py`)
+- Zen-/Cook-Cache: `D:/UE-Cache/1.0.0-Brandmauer`
+- Android: SDK `C:/Users/HP/AppData/Local/Android/Sdk`, NDK 27.2.12479018, JDK 21
+- Compilerpriorität: `Tools/raise_compiler_priority.ps1` hebt `cl.exe`/`link.exe`
+  für Release-Builds auf Normal
+- Start ohne Kommandozeile: `[/Script/WS2Gameplay.WS2Brandmauer]
+  bDefaultEnabled=True`, Skins über `bSkinsDefaultEnabled=True`
+- Touch: bestehende Android-Touchsteuerung (`DefaultVirtualJoysticks`, virtuelle
+  Aktionsbuttons, Touch-Menüs)
+
+## Titelscreen
+
+Die komplette Spalte liegt in einer 1600×900-Leinwand, die der äußere
+`SScaleBox` auf den Viewport skaliert. Der Mittelblock hat eine eigene
+Fit-Stufe; das ist keine titelweite zweite Schrumpfung.
+
+- **1600×900:** Faktor 1,0, vollständig; neue Aufnahme
+  `Mods/Brandmauer/Preview/title.png` (aus dem Shipping-Paket, ohne Ladehinweis).
+- **1920×1080:** Faktor 1,2; Badge 333×60 bei (53,31), Startknopf
+  (461,407)–(1101,555), identisch zu `-r2`. Belege:
+  `Build/shots/win16_fix_1to0.png` und `Build/shots/win_full_r2.png`.
+  Vorschau/Werbegrafik: `Mods/Brandmauer/Preview/title_1920.png`.
+- **2340×1080 (20:9):** Badge 334×57 bei (258,32), tiefstes weißes Pixel
+  y=1041, Fußstreifen und Chip „MOD-PRODUKT · 1.0.0“ vollständig;
+  `Build/shots/android_title_r4.png`.
+
+## Interchange-Materialreferenzen
+
+Ursache der sechs `LoadErrors`: Die glTF-/Interchange-Importe der drei
+Gegner-Skins verwiesen auf `…/<slug>/Materials/<slug>_material_0`, die nie
+erzeugt wurden. Neu angelegt als eigenständige Flat-Color-Materialien (Duplikate
+von `/Game/Art/M_WS2Color`):
+
+- `/Game/Art/Brandmauer/splitter_runner/Materials/splitter_runner_material_0`
+- `/Game/Art/Brandmauer/shield_automaton/Materials/shield_automaton_material_0`
+- `/Game/Art/Brandmauer/light_core/Materials/light_core_material_0`
+
+Geprüft in einem echten Development-Lauf: **0** `LoadErrors` mit
+`…/Brandmauer`, **6** `BRANDMAUER SKIN`-Zeilen ohne `-ws2brandmauerskins`
+(Default-Aktivierung bestätigt). Berichte:
+`Build/fix_brandmauer_mesh_materials.json`,
+`Build/create_brandmauer_interchange_materials.json`.
+
+## Schritte
+
+- [x] Produktversion, Android-Paketkennung und Default-Aktivierung gesetzt
+- [x] Materialreferenzen bereinigt (drei Materialpakete, LoadError-frei)
+- [x] Skins ohne Kommandozeile standardmäßig aktiv (Log-Beleg)
+- [x] Editor-/Shipping-Build Windows
+- [x] Cook + Stage Windows, ZIP + Prüfsummen (`-r2`, Materialfix)
+- [x] Windows-Paket entpackt gestartet: Titel und Solo-Lauf (mit `-r2`)
+- [x] Titel-Layout korrigiert: 1600×900-Leinwand, viewport-abhängige Skalierung,
+  Mittelblock als einzige Fit-Stufe
+- [x] Windows-Shipping aus dem korrigierten Stand gebaut und in einer
+  `-r2`-Paketkopie gestartet: 1920×1080 exakt in `-r2`-Größe
+  (`Build/shots/win16_fix_1to0.png`)
+- [x] Neue 1600×900-Aufnahme ohne Ladehinweis
+  (`Mods/Brandmauer/Preview/title.png`)
+- [x] `-r3` als überholt gekennzeichnet, nicht veröffentlicht
+- [x] Android-ARM64-APK neu gebaut (266.733.646 Bytes, SHA-256 `87DF1EE9…6EC9`)
+- [x] APK-Signatur/Manifest/Kennung geprüft (`aapt dump badging`,
+  `apksigner verify`: Paket `de.wiesbadensurvivors.ws2.brandmauer`,
+  VersionCode 16, CN=Android Debug)
+- [x] Geräteprüfung Android (Emulator): Release-APK installiert (`Success`),
+  argumentloser Start, vollständiges Titelbild (`Build/shots/android_title_r4.png`)
+- [x] Solo-Start belegt (Development-Build, gleicher Quellstand):
+  `LoadMap L_Arena?autostart=1`, Welle 1 mit 67 Gegnern,
+  `CLIENT RUN wave=1 players=1`, 6× `BRANDMAUER SKIN`
+  (`Build/android_solo_proof_r4.log`)
+- [x] Release-Dokumente mit Prüfsummen und Belegen
+  (`Docs/Release-1.0.0-Brandmauer.md`, README, HANDOFF)
+- [x] Neue APK und aktualisierte `SHA256SUMS.txt` auf GitHub veröffentlicht
+- [!] Kein ARM64-Hardwaregerät angeschlossen; Geräteprüfung nur im Emulator
+- [!] Arena-Screenshot weiterhin nicht möglich: `adb exec-out screencap` nach dem
+  Kartenwechsel Timeout (Exit 124, 90–120 s), Host-Vulkan blockiert die Aufnahme
+
+## Android-Abbruch 17:32:36
+
+Der erste Android-Cook (Start 17:24:41) wurde um ca. 17:30 vom Agenten beendet,
+um vor dem Neustart die drei Materialpakete anzulegen; UAT meldete danach
+`UnrealEditor-Cmd ExitCode=-1` / `ExitCode=25 (Error_UnknownCookFailure)`.
+Es war kein Compiler- oder Cook-Fehler: die arm64-Kompilierung war fertig, der
+Cook stand bei „Compiling global changed shaders for platform Android_ETC2“.
+Der Neustart mit den korrigierten Assets lief durch: `BUILD SUCCESSFUL`,
+`BuildCookRun` Exit 0, anschließend `ANDROID_ARTIFACT_OK` für die ARM64-APK.
+
+## Startpfade
+
+- Windows: `Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-r2.zip` entpacken und
+  `Windows/WiesbadenSurvivors2.exe` starten.
+- Android: `adb install -r
+  Dist/WiesbadenSurvivors2-1.0.0-Brandmauer-Android-arm64.apk`

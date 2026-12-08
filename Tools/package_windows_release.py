@@ -47,6 +47,8 @@ For a tag-driven build whose staged folder and archives use the tag version:
 """
 
 import argparse
+import configparser
+import json
 import hashlib
 import os
 import re
@@ -277,14 +279,26 @@ def verify_archive(path, release, files, manifest_name):
                     actual.update(chunk)
             if actual.hexdigest() != digest:
                 raise SystemExit("%s: hash mismatch for %s" % (path.name, relative))
+        # The manifest alone cannot prove that the archive belongs to the
+        # staging folder named on the command line: an old archive and an old
+        # staging folder would validate against each other.  Every member has
+        # to match the staged file byte for byte as well.
+        staged_release = Path(release)
+        for relative, digest in entries.items():
+            staged = staged_release / relative
+            if not staged.is_file():
+                raise SystemExit("%s: staged file missing for %s" % (path.name, relative))
+            if sha256_file(staged) != digest:
+                raise SystemExit("%s: staged hash mismatch for %s" % (path.name, relative))
         return len(files), sum(info.file_size for info in archive.infolist()), path.stat().st_size
 
 
-def archive_paths(dist):
+def archive_paths(dist, version=None):
+    version = VERSION if version is None else version
     return (
-        dist / ("WiesbadenSurvivors2-%s.zip" % VERSION),
-        dist / ("WiesbadenSurvivors2-%s-debug-symbols.zip" % VERSION),
-        dist / ("WiesbadenSurvivors2-%s-engine-extras.zip" % VERSION),
+        dist / ("WiesbadenSurvivors2-%s.zip" % version),
+        dist / ("WiesbadenSurvivors2-%s-debug-symbols.zip" % version),
+        dist / ("WiesbadenSurvivors2-%s-engine-extras.zip" % version),
     )
 
 
@@ -353,6 +367,50 @@ def verify_staged_manifest(release):
     return len(files)
 
 
+def complete_release_version(dist, version):
+    """True when ``Dist`` holds all four archives for ``version``."""
+    return all(path.is_file() for path in
+               archive_paths(dist, version) + (dist / ("WiesbadenSurvivors2-%s.sha256" % version),))
+
+
+def configured_project_version():
+    """``ProjectVersion`` from Config/DefaultGame.ini, or None."""
+    parser = configparser.RawConfigParser(strict=False, interpolation=None)
+    try:
+        parser.read(str(ROOT / "Config" / "DefaultGame.ini"), encoding="utf-8-sig")
+    except (configparser.Error, OSError):
+        return None
+    # UE sections keep their leading slash; compare loosely so a formatting
+    # change in the ini cannot silently disable the lookup.
+    for section in parser.sections():
+        if section.lstrip("/").lower() != "script/enginesettings.generalprojectsettings":
+            continue
+        for option in parser.options(section):
+            if option.lower() == "projectversion":
+                return parser.get(section, option).strip() or None
+    return None
+
+
+def newest_packaged_version(dist=None):
+    """Version the docs describe: the configured one, else the newest complete release."""
+    dist = Path(dist) if dist else DEFAULT_DIST
+    configured = configured_project_version()
+    if configured and complete_release_version(dist, configured):
+        return configured
+    prefix, suffix = "WiesbadenSurvivors2-", ".zip"
+    newest = None
+    for main in dist.glob(prefix + "*" + suffix):
+        name = main.name
+        if "-debug-symbols" in name or "-engine-extras" in name:
+            continue
+        version = name[len(prefix):-len(suffix)]
+        if not version or not complete_release_version(dist, version):
+            continue
+        if newest is None or main.stat().st_mtime > newest[1]:
+            newest = (version, main.stat().st_mtime)
+    return newest[0] if newest else None
+
+
 def dist_artifact_files(dist=None):
     dist = Path(dist) if dist else DEFAULT_DIST
     return list(archive_paths(dist)) + [dist / ("WiesbadenSurvivors2-%s.sha256" % VERSION)]
@@ -361,6 +419,15 @@ def dist_artifact_files(dist=None):
 DOC_ARTIFACT_BEGIN = "<!-- DIST_ARTIFACTS:BEGIN -->"
 DOC_ARTIFACT_END = "<!-- DIST_ARTIFACTS:END -->"
 DOCUMENTED_FILES = ("README.md", "AGENTS.md", "Docs/LAN_VALIDATION_RUNBOOK.md")
+# Release notes repeat the archive hashes for the tester.  A version listed here
+# must ship its notes: a missing file fails the gate instead of being skipped.
+RELEASE_NOTES = {"0.6.0-Beta1": "Docs/Release-0.6.0-Beta1.md"}
+
+
+def release_notes_for(version):
+    """Documented files that become mandatory for one release version."""
+    name = RELEASE_NOTES.get(version)
+    return (ROOT / name,) if name else ()
 
 
 def documented_artifacts(path):
@@ -416,7 +483,11 @@ def documented_inline_claims(path):
 def check_documented_artifacts(documents=None, dist=None):
     """Every documented hash/size must match the real artifact; returns problems."""
     dist = Path(dist) if dist else DEFAULT_DIST
-    documents = [Path(item) for item in (documents or [ROOT / name for name in DOCUMENTED_FILES])]
+    if documents:
+        documents = [Path(item) for item in documents]
+    else:
+        documents = [ROOT / name for name in DOCUMENTED_FILES]
+        documents += list(release_notes_for(VERSION))
     artifacts = dist_artifact_files(dist)
     actual = {}
     problems = []
@@ -539,15 +610,40 @@ def package_release(release, dist):
     return runtime, debug, extras, archives, outer
 
 
+def local_staging_override(path=None):
+    """Return the staging path from Tools/release_paths.local.json, if present.
+
+    The file stays untracked (see .gitignore); it lets the gates run without
+    arguments on a machine whose staged build lives outside the repository.
+    """
+    path = Path(path) if path is not None else Path(__file__).resolve().parent / "release_paths.local.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit("cannot read %s: %s" % (path, exc))
+    staging = data.get("staging") if isinstance(data, dict) else None
+    if staging is not None and not isinstance(staging, str):
+        raise SystemExit("%s: 'staging' must be a path string" % path)
+    if isinstance(staging, str) and not staging.strip():
+        return None
+    return staging or None
+
+
 def main():
     global RELEASE_NAME, VERSION
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE)
+    parser.add_argument("--release-dir", type=Path, default=None,
+                        help="staged release folder; defaults to Dist/Release-<version>, then "
+                             "to 'staging' in Tools/release_paths.local.json when that "
+                             "untracked file exists")
     parser.add_argument("--dist-dir", type=Path, default=DEFAULT_DIST)
-    parser.add_argument("--release-name", default=RELEASE_NAME,
-                        help="ZIP root folder (default: %(default)s)")
-    parser.add_argument("--version", default=VERSION,
-                        help="archive version suffix (default: %(default)s)")
+    parser.add_argument("--release-name", default=None,
+                        help="ZIP root folder (default: Release-<version>)")
+    parser.add_argument("--version", default=None,
+                        help="archive version suffix; --check-docs infers the newest "
+                             "complete release in Dist when it is omitted (default: %s)" % VERSION)
     parser.add_argument("--verify", action="store_true", help="verify existing archives only")
     parser.add_argument("--check-docs", action="store_true",
                         help="compare the documented DIST_ARTIFACTS hashes/sizes and inline "
@@ -558,30 +654,47 @@ def main():
                              "mtimes and require the same archive hashes as Dist")
     args = parser.parse_args()
 
-    RELEASE_NAME = args.release_name.strip()
-    VERSION = args.version.strip()
+    # Every mode describes the release Dist actually holds.  A bare
+    # ``--verify`` or ``--check-reproducible`` must never silently keep checking
+    # an older hard-coded version, and a default staging path that belongs to a
+    # different version has to fail loudly instead of reporting a false green.
+    if args.version is not None:
+        VERSION = args.version.strip()
+    else:
+        VERSION = newest_packaged_version() or VERSION
+    RELEASE_NAME = (args.release_name or "Release-%s" % VERSION).strip()
     if not re.fullmatch(r"[A-Za-z0-9._-]+", RELEASE_NAME):
         parser.error("--release-name must be a single safe path component")
     if not re.fullmatch(r"[A-Za-z0-9._-]+", VERSION):
         parser.error("--version must contain only letters, digits, dot, underscore or hyphen")
 
     if args.check_docs:
-        problems = check_documented_artifacts()
+        documents = [ROOT / name for name in DOCUMENTED_FILES]
+        documents += list(release_notes_for(VERSION))
+        problems = check_documented_artifacts(documents=documents)
         if problems:
             for problem in problems:
                 print("DOC_ARTIFACTS_FAILED: %s" % problem, file=sys.stderr)
             return 1
-        claims = sum(len(documented_inline_claims(document))
-                     for document in (ROOT / name for name in DOCUMENTED_FILES))
+        claims = sum(len(documented_inline_claims(document)) for document in documents)
         print("PASS  docs  %d Dist artifacts match %s; %d inline claims match"
-              % (len(dist_artifact_files()), ", ".join(DOCUMENTED_FILES), claims))
+              % (len(dist_artifact_files()), ", ".join(str(document.relative_to(ROOT))
+                                                        for document in documents), claims))
         print("DOC_ARTIFACTS_OK")
         return 0
 
-    release = args.release_dir.resolve()
+    staging = (args.release_dir or os.environ.get("WS2_RELEASE_DIR")
+               or local_staging_override() or (DEFAULT_DIST / RELEASE_NAME))
+    release = Path(staging).resolve()
     dist = args.dist_dir.resolve()
     if not (release / "Windows").is_dir():
-        raise SystemExit("staged release not found: %s" % release)
+        raise SystemExit("staged release %s not found (%s); pass --release-dir, set "
+                         "WS2_RELEASE_DIR, or write Tools/release_paths.local.json for the "
+                         "staging of version %s" % (RELEASE_NAME, release, VERSION))
+    if release.name != RELEASE_NAME:
+        raise SystemExit("staged release %s does not belong to version %s (expected folder %s); "
+                         "pass --release-name/--version for the release Dist holds"
+                         % (release, VERSION, RELEASE_NAME))
 
     if args.verify:
         staged = verify_staged_manifest(release)

@@ -61,9 +61,10 @@ void AWS2PlayerPawn::BuildHeroRig()
 {
 	const TCHAR* Name = *HeroId;
 	double Height = 0.0;
-	if (HeroId == TEXT("leonidas"))
+	const bool bAkanusak = HeroId == TEXT("akanusak");
+	if (HeroId == TEXT("leonidas") || bAkanusak)
 	{
-		Name = TEXT("Leonidas");
+		Name = bAkanusak ? TEXT("Akanusak") : TEXT("Leonidas");
 		Height = 109.0;
 	}
 	else if (HeroId == TEXT("sylvia"))
@@ -83,10 +84,10 @@ void AWS2PlayerPawn::BuildHeroRig()
 	if (!HeroId.IsEmpty() && !bLegacyRig && GetNetMode() != NM_DedicatedServer)
 	{
 		const FString LegacyRoot = TEXT("/Game/Art/Invasion");
-		const FString MeshyRoot = FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, Name);
+		const FString MeshyRoot = bAkanusak ? TEXT("/Game/Beta2/Akanusak") : FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, Name);
 		const FString Package = FString::Printf(TEXT("SK_%s"), Name);
-		if (HeroId == TEXT("leonidas") || HeroId == TEXT("sylvia") || HeroId == TEXT("sebbo") ||
-			HeroId == TEXT("scharfschuetze"))
+		if (HeroId == TEXT("leonidas") || bAkanusak || HeroId == TEXT("sylvia") || HeroId == TEXT("sebbo") ||
+			HeroId == TEXT("scharfschuetze") || HeroId == TEXT("marleen"))
 		{
 			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"),
 				*MeshyRoot, *Package, *Package), nullptr, LOAD_NoWarn);
@@ -179,6 +180,10 @@ void AWS2PlayerPawn::BuildHeroRig()
 				const FVector PriorGrip = HeldWeapon->GetComponentLocation();
 				// Update the hand anchor only. Facing and recoil are authored by the weapon path.
 				HeldWeapon->SetWorldLocation(HandWorld);
+				if (BladeForegroundView.IsValid())
+				{
+					UpdateBladeForeground();
+				}
 				static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2finalgriptrace"));
 				if (bTrace && WeaponFireView.FiredAt >= 0.f && FinalizedGripTraceCount < 240)
 				{
@@ -312,7 +317,7 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 		return;
 	}
 
-	const FVector Location = GetActorLocation();
+	const FVector Location = VisualAnchor->GetComponentLocation();
 	const double DistanceSquared = FVector::DistSquared2D(Location, LastBodyPoseLocation);
 	LastBodyPoseLocation = Location;
 	// Remote transforms can arrive on any render tick. Briefly keep the

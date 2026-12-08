@@ -1,0 +1,111 @@
+#include "WS2RunState.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WaveClockTest, "WS2.HUD.WaveClock.Modes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2WaveClockTest::RunTest(const FString& Parameters)
+{
+	using WS2::WaveClock::Resolve;
+	const auto Mode = [](const FWS2WaveClock& Clock)
+	{
+		return static_cast<uint8>(Clock.Mode);
+	};
+
+	// A pending countdown owns the frame before the wave; it is not a timed wave.
+	const FWS2WaveClock Countdown = Resolve(false, true, false, 0, 0.f, true, 3.4f);
+	TestEqual(TEXT("A pending wave shows the countdown"), Mode(Countdown),
+		static_cast<uint8>(EWS2WaveClockMode::Countdown));
+	TestEqual(TEXT("The countdown carries its seconds"), Countdown.Seconds, 3.4f);
+	TestFalse(TEXT("A pending countdown is not a timed wave"), Countdown.bTimedWave);
+
+	// A living boss replaces the countdown even if one is still pending.
+	const FWS2WaveClock CountdownBoss = Resolve(true, false, true, 1, 0.f, true, 0.2f);
+	TestEqual(TEXT("A living boss wins over a pending countdown"), Mode(CountdownBoss),
+		static_cast<uint8>(EWS2WaveClockMode::Boss));
+	TestEqual(TEXT("The boss clock keeps its phase while the countdown is pending"), CountdownBoss.BossPhase, 1);
+	TestEqual(TEXT("A boss fight carries no wave seconds"), CountdownBoss.Seconds, 0.f);
+	TestFalse(TEXT("A boss fight is not a timed wave"), CountdownBoss.bTimedWave);
+
+	// The living boss owns the clock for as long as it fights; the 90 s value
+	// from the director's fallback timer must not leak into the display.
+	const FWS2WaveClock Boss = Resolve(true, false, true, 2, 89.6f, false, 0.f);
+	TestEqual(TEXT("A living boss replaces the wave countdown"), Mode(Boss),
+		static_cast<uint8>(EWS2WaveClockMode::Boss));
+	TestEqual(TEXT("The boss clock carries the phase"), Boss.BossPhase, 2);
+	TestEqual(TEXT("The boss clock drops the director's remaining wave time"), Boss.Seconds, 0.f);
+	TestFalse(TEXT("A living boss withholds the running-wave permission"), Boss.bTimedWave);
+
+	// The director can already say its clock does not close the wave before the
+	// crowd registers the boss; that frame must still not count down.
+	const FWS2WaveClock BossBeforeCrowd = Resolve(true, false, false, 0, 89.6f, false, 0.f);
+	TestEqual(TEXT("A director boss wave shows the boss clock before the crowd sees it"), Mode(BossBeforeCrowd),
+		static_cast<uint8>(EWS2WaveClockMode::Boss));
+	TestEqual(TEXT("A director boss wave keeps no stale seconds"), BossBeforeCrowd.Seconds, 0.f);
+	TestFalse(TEXT("A director boss wave withholds the running-wave permission"), BossBeforeCrowd.bTimedWave);
+
+	// A boss the director did not spawn (warning fixture) still owns the display.
+	const FWS2WaveClock FixtureBoss = Resolve(true, true, true, 2, 12.f, false, 0.f);
+	TestEqual(TEXT("A living fixture boss replaces the timed clock"), Mode(FixtureBoss),
+		static_cast<uint8>(EWS2WaveClockMode::Boss));
+	TestFalse(TEXT("A living fixture boss withholds the running-wave permission"), FixtureBoss.bTimedWave);
+	TestEqual(TEXT("A living fixture boss keeps no stale seconds"), FixtureBoss.Seconds, 0.f);
+
+	// A regular wave keeps its remaining time and owns the permission to show it.
+	const FWS2WaveClock Timed = Resolve(true, true, false, 0, 42.3f, false, 0.f);
+	TestEqual(TEXT("A regular wave shows the time left"), Mode(Timed),
+		static_cast<uint8>(EWS2WaveClockMode::Timed));
+	TestEqual(TEXT("The timed clock carries the remaining seconds"), Timed.Seconds, 42.3f);
+	TestTrue(TEXT("A regular wave grants the running-wave permission"), Timed.bTimedWave);
+
+	// Nothing runs between runs.
+	const FWS2WaveClock Hidden = Resolve(false, true, false, 0, 12.f, false, 0.f);
+	TestEqual(TEXT("An inactive run hides the clock"), Mode(Hidden),
+		static_cast<uint8>(EWS2WaveClockMode::Hidden));
+	TestFalse(TEXT("An inactive run withholds the running-wave permission"), Hidden.bTimedWave);
+
+	// Guard rails: negative input clamps at zero.
+	const FWS2WaveClock Clamped = Resolve(true, true, false, 0, -5.f, false, 0.f);
+	TestEqual(TEXT("Negative wave time clamps to zero"), Clamped.Seconds, 0.f);
+
+	// The HUD text is the player-visible face of the same clock.
+	const auto Hud = [](const FWS2WaveClock& Clock, int32 Wave, bool bShopOpen, bool bWaveActive,
+		bool bLevelUp, bool bMobileLayout, int32 AliveEnemies)
+	{
+		return WS2::WaveClock::FormatHud(Clock, Wave, bShopOpen, bWaveActive, bLevelUp, bMobileLayout, AliveEnemies);
+	};
+	TestEqual(TEXT("The HUD names the boss phase"), Hud(Boss, 1, false, true, false, false, 0),
+		FString(TEXT("BOSSKAMPF · PHASE 2")));
+	TestEqual(TEXT("The HUD names a boss fight without a phase"), Hud(BossBeforeCrowd, 1, false, true, false, false, 0),
+		FString(TEXT("BOSSKAMPF")));
+	TestFalse(TEXT("A boss fight never renders zero seconds"),
+		Hud(Boss, 1, false, true, false, false, 0).Contains(TEXT("0 s")));
+	TestFalse(TEXT("A director boss wave never renders zero seconds"),
+		Hud(BossBeforeCrowd, 1, false, true, false, false, 0).Contains(TEXT("0 s")));
+	TestFalse(TEXT("A fixture boss never renders zero seconds"),
+		Hud(FixtureBoss, 1, false, true, false, false, 0).Contains(TEXT("0 s")));
+	TestEqual(TEXT("The HUD counts down in whole seconds"), Hud(Countdown, 1, false, false, false, false, 0),
+		FString(TEXT("Start in 4 s")));
+	TestEqual(TEXT("The HUD shows timed seconds and enemies"),
+		Hud(Timed, 1, false, true, false, false, 7), FString(TEXT("43 s  |  7 Gegner aktiv")));
+	TestEqual(TEXT("The mobile HUD shows timed seconds"), Hud(Timed, 1, false, true, false, true, 7),
+		FString(TEXT("43 s")));
+	TestEqual(TEXT("The HUD names the merchant preparation"), Hud(Timed, 2, true, false, false, false, 0),
+		FString(TEXT("Vorbereitung auf Welle 3")));
+	TestEqual(TEXT("The HUD names a mobile level-up"), Hud(Timed, 1, true, false, true, true, 0),
+		FString(TEXT("Stufenaufstieg")));
+	TestEqual(TEXT("The HUD hides an inactive clock"), Hud(Hidden, 1, false, false, false, false, 0),
+		FString());
+
+	// Even a malformed copy cannot leak seconds without the permission.
+	FWS2WaveClock StaleSeconds;
+	StaleSeconds.Mode = EWS2WaveClockMode::Timed;
+	StaleSeconds.Seconds = 0.f;
+	TestEqual(TEXT("Timed text requires the running-wave permission"),
+		Hud(StaleSeconds, 1, false, true, false, false, 0), FString());
+
+	return true;
+}
+#endif

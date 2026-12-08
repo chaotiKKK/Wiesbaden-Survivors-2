@@ -141,11 +141,16 @@ public:
 	AWS2PlayerPawn* NearestPlayer(const FVector2D& From) const;
 	int32 GetPlayerCount() const { return Players.Num(); }
 
-	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false, bool bResolvedPosition = false);
+	/** Pure enemy armor mitigation, exposed so a balance regression cannot hide in DamageEnemy. */
+	static float MitigateEnemyDamage(float Damage, float Armor, float ArmorPierce);
+
+	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false,
+		bool bResolvedPosition = false, float HealthScale = 1.f, float DamageScale = 1.f);
 	void TrackWaveApproachRelease(int32 Wave, int32 Beat, uint32 WarningSerial, int32 EnemySlot, const FString& EnemyId);
 	void FinishWaveApproachAtHorn(int32 Wave);
 	FVector2D ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng);
-	int32 SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale, bool bResolvedPosition = false);
+	int32 SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale,
+		bool bResolvedPosition = false, float DamageScale = 1.f);
 	/** Spawns one of every requested enemy type in a ring; used by the roster proof. */
 	int32 SpawnRoster(const FVector2D& Center, float RingRadius);
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const;
@@ -162,7 +167,8 @@ public:
 		float BlastRadius, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 		float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
 		AWS2PlayerPawn* Shooter = nullptr, float ExplosionRadiusScale = 1.f, EWS2WeaponStyle Style = EWS2WeaponStyle::Brass,
-		const FVector* VisualOrigin = nullptr, EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family);
+		const FVector* VisualOrigin = nullptr, EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family,
+		const FVector2D* AimPoint = nullptr);
 	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
 		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr,
 		float WaterProjectileSpeed = 0.f);
@@ -185,7 +191,7 @@ public:
 		float* DamageDealt = nullptr, EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
 	int32 DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit, const FString& Element,
 		float SlowTime, float BurnDps, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, bool bRespectCover = false, float Knockback = 0.f);
 	/** Ability rings and cones affect live enemy bodies on the authority. MarkBonus is fractional. */
 	int32 ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius, float ArcDegrees,
 		float Damage, float SlowSeconds, float StunSeconds, float PushDistance, float MarkSeconds, float MarkBonus);
@@ -264,6 +270,7 @@ public:
 		float Radius = 12.f;
 		float Speed = 100.f;
 		float Damage = 6.f;
+		float DamageScale = 1.f;
 		float VisualYaw = 0.f;
 		double HealPoseUntil = 0.0;
 		double RangedRecoilUntil = 0.0;
@@ -273,6 +280,7 @@ public:
 		float SlowTime = 0.f;
 		float BurnTime = 0.f;
 		float BurnDps = 0.f;
+		EWS2WeaponStyle BurnStyle = EWS2WeaponStyle::Count;
 		float ShockTime = 0.f;
 		float AbilityStunTime = 0.f;
 		float AbilityMarkTime = 0.f;
@@ -313,6 +321,10 @@ public:
 		FVector2D Pos = FVector2D::ZeroVector;
 		FVector2D Vel = FVector2D::ZeroVector;
 		FVector LaunchOffset = FVector::ZeroVector;
+		float LaunchHeight = -1.f;
+		float RiseSpeed = 0.f;
+		float Gravity = 0.f;
+		float FlightSeconds = 0.f;
 		float LaunchProgress = 1.f;
 		float LaunchProgressPerSecond = 0.f;
 		double LaunchWeight() const
@@ -388,6 +400,7 @@ public:
 
 private:
 	friend class FWS2ExpiredWavePickupTest;
+	friend class FWS2BossPartyDamageTest;
 	friend class FWS2VolleyImpactBudgetTest;
 	friend class FWS2WaterJetTimingTest;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
@@ -440,7 +453,7 @@ private:
 	void CaptureEnemyVisualProof();
 	void FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
 		const FLinearColor& Color, float Radius = 10.f, bool bBlockedByCover = false);
-	void SummonForBoss(const FVector2D& Origin, const FString& SummonId);
+	void SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale);
 	void ResolveOverlaps();
 	void ResolveOverlapsOnce(TArray<int32>& Neighbors);
 	FVector2D DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS2Rng& PositionRng);
@@ -449,7 +462,7 @@ private:
 	void UpdateProjectiles(float Dt);
 	void UpdateEnemyProjectiles(float Dt);
 	void UpdatePickups(float Dt);
-	void CreditPickup(AWS2PlayerPawn* Collector, int64 Amount);
+	void CreditPickup(AWS2PlayerPawn* Collector, int64 Amount, TOptional<FVector> WorldOrigin = {});
 	void PreserveExpiredPickup(AWS2PlayerPawn* Nearest, int32 Amount);
 	void ForgetExpiredPickupOwner(AWS2PlayerPawn* LeavingPlayer);
 	void UpdateRender();
@@ -503,7 +516,7 @@ private:
 	void RenderClientProjectiles(float DeltaSeconds);
 	void RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
 		EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof = nullptr,
-		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr);
+		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr, float FlightPitch = 0.f);
 	void RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects);
 	void EnsureEnemyShotMeshes();
 	void ClearEnemyShotMeshes();
@@ -562,6 +575,7 @@ private:
 	{
 		FVector2D Origin = FVector2D::ZeroVector;
 		FString Id;
+		float DamageScale = 1.f;
 	};
 	TArray<FBossSummonRequest, TInlineAllocator<4>> BossSummons;
 	int32 NextBossWarningSerial = 0;
@@ -653,6 +667,13 @@ private:
 	int32 BossProofObservedSerial = 0;
 	float BossProofStageAt = 0.f;
 	bool bBossProofComplete = false;
+	/** Ticks the matrix observed the replicated boss clock while a fixture lived. */
+	int32 BossProofClockBossTicks = 0;
+	/** The matrix waits one frame for the clock to return to Timed after the last fixture. */
+	bool bBossProofAwaitingClockReturn = false;
+	float BossProofClockReturnDeadline = 0.f;
+	int32 BossProofReportedPhases = 0;
+	int32 BossProofReportedAborts = 0;
 
 	UPROPERTY()
 	USceneComponent* Root = nullptr;
@@ -803,6 +824,7 @@ private:
 	TArray<WS2SnapshotMotion::FPose> EnemyBlendOrigins;
 	TMap<uint64, int32> TracedEnemyMotionLives;
 	double PreviousEnemySampleAt = 0.0;
+	double PreviousEnemyArrivalAt = 0.0;
 	double EnemyBlendDuration = 0.0;
 	double EnemyBlendAge = 0.0;
 	bool bClientEnemySnapshotPending = false;

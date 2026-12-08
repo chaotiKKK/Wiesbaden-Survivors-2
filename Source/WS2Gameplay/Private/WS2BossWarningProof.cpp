@@ -7,6 +7,7 @@
 #include "WS2Arena.h"
 #include "WS2Data.h"
 #include "WS2GameMode.h"
+#include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WaveDirector.h"
@@ -105,6 +106,33 @@ void AWS2Crowd::StepBossWarningProof()
 		return;
 	}
 
+	if (bBossProofAwaitingClockReturn)
+	{
+		const AWS2GameState* Replicated = GameMode->GetNetState();
+		const float WaitNow = GetWorld()->GetTimeSeconds();
+		if (Replicated && Replicated->WaveClock.Mode == EWS2WaveClockMode::Timed)
+		{
+			WriteBossProof(FString::Printf(
+				TEXT("BOSS WARNING MATRIX RESULT result=PASS phases=%d aborts=%d reason=complete clockBossTicks=%d clockReturn=1"),
+				BossProofReportedPhases, BossProofReportedAborts, BossProofClockBossTicks));
+			bBossProofAwaitingClockReturn = false;
+			bBossProofComplete = true;
+			if (UWS2WaveDirector* Director = GameMode->GetDirector()) Director->SetComponentTickEnabled(true);
+			return;
+		}
+		if (WaitNow > BossProofClockReturnDeadline)
+		{
+			WriteBossProof(FString::Printf(
+				TEXT("BOSS WARNING MATRIX RESULT result=FAIL phases=%d aborts=%d reason=clock_did_not_return_to_timed clockBossTicks=%d clockReturn=0"),
+				BossProofReportedPhases, BossProofReportedAborts, BossProofClockBossTicks));
+			bBossProofAwaitingClockReturn = false;
+			bBossProofComplete = true;
+			if (UWS2WaveDirector* Director = GameMode->GetDirector()) Director->SetComponentTickEnabled(true);
+			return;
+		}
+		return;
+	}
+
 	UWS2WaveDirector* Director = GameMode->GetDirector();
 	if (!Director || !Director->IsWaveActive())
 	{
@@ -118,6 +146,14 @@ void AWS2Crowd::StepBossWarningProof()
 	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
+	if (Enemies.IsValidIndex(BossProofSlot) && Enemies[BossProofSlot].bAlive)
+	{
+		const AWS2GameState* Replicated = GameMode->GetNetState();
+		if (Replicated && Replicated->WaveClock.Mode == EWS2WaveClockMode::Boss)
+		{
+			++BossProofClockBossTicks;
+		}
+	}
 	const TArray<WS2::FBossDef>& Bosses = WS2::FDatabase::Get().Bosses;
 
 	// A real spawned boss enters its selected phase via UpdateBoss's HP thresholds.
@@ -298,8 +334,26 @@ void AWS2Crowd::StepBossWarningProof()
 
 	auto Finish = [&](const TCHAR* Result, const TCHAR* Reason)
 	{
-		WriteBossProof(FString::Printf(TEXT("BOSS WARNING MATRIX RESULT result=%s phases=%d aborts=%d reason=%s"),
-			Result, FMath::Min(BossProofCase, PhaseCount), FMath::Max(0, AbortIndex), Reason));
+		// A single Boss tick would also satisfy "seen once"; require a sustained
+		// boss-phase clock before proving the return to Timed.
+		const bool bClockPass = BossProofClockBossTicks >= 100;
+		const bool bOriginalPass = FCString::Strcmp(Result, TEXT("PASS")) == 0;
+		if (bMatrix && bOriginalPass && bClockPass)
+		{
+			// The last fixture is gone; prove the replicated clock leaves Boss on
+			// the next update instead of only having seen Boss once.
+			BossProofReportedPhases = FMath::Min(BossProofCase, PhaseCount);
+			BossProofReportedAborts = FMath::Max(0, AbortIndex);
+			BossProofClockReturnDeadline = Now + 2.f;
+			bBossProofAwaitingClockReturn = true;
+			ClearAll();
+			BossRuntimes.Reset();
+			// Keep the director frozen so the wave cannot expire before Timed shows.
+			return;
+		}
+		WriteBossProof(FString::Printf(TEXT("BOSS WARNING MATRIX RESULT result=%s phases=%d aborts=%d reason=%s clockBossTicks=%d clockReturn=0"),
+			(bOriginalPass && bClockPass) ? TEXT("PASS") : TEXT("FAIL"), FMath::Min(BossProofCase, PhaseCount), FMath::Max(0, AbortIndex),
+			(bOriginalPass && !bClockPass) ? TEXT("clock_not_boss") : Reason, BossProofClockBossTicks));
 		ClearAll();
 		BossRuntimes.Reset();
 		Director->SetComponentTickEnabled(true);

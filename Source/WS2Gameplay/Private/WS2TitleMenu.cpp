@@ -1,10 +1,12 @@
 #include "WS2TitleMenu.h"
+#include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
 
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Input/Events.h"
 #include "InputCoreTypes.h"
@@ -159,11 +161,102 @@ namespace
 		double Elapsed = 0.0;
 	};
 
-	TSharedRef<SWidget> BirthdayTicker()
+	TSharedRef<SWidget> UpdateBanner(const WS2TitleMenu::FTitleActions& Actions)
+	{
+		if (!Actions.UpdateVisibility.IsBound())
+		{
+			return SNullWidget::NullWidget;
+		}
+		const bool bTouch = TitleUsesTouchLayout();
+		const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+		const FSimpleDelegate OpenAction = Actions.OnOpenUpdate;
+		const FSimpleDelegate DismissAction = Actions.OnDismissUpdate;
+		return SNew(SBorder)
+			.BorderImage(White)
+			.BorderBackgroundColor(FLinearColor(0.031f, 0.098f, 0.125f, 0.97f))
+			.Padding(FMargin(bTouch ? 20.f : 16.f, bTouch ? 10.f : 7.f))
+			.Visibility(Actions.UpdateVisibility)
+			[
+				SNew(SSafeZone).PadTop(false).PadBottom(false)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("UPDATE")))
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 15.f, true, true); })
+						.ColorAndOpacity(TitleAccent)
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(12.f, 0.f, 8.f, 0.f)
+					[
+						SNew(STextBlock).Text(Actions.UpdateLabel)
+						.AutoWrapText(true)
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 13.f, false); })
+						.ColorAndOpacity(TitleText)
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SBox).MinDesiredHeight(bTouch ? 64.f : 34.f)
+						[
+							SNew(SButton).ButtonStyle(&WS2InterfaceStyle::Button(true))
+							.ContentPadding(FMargin(bTouch ? 18.f : 12.f, bTouch ? 10.f : 5.f))
+							.OnClicked_Lambda([OpenAction]
+							{
+								OpenAction.ExecuteIfBound();
+								return FReply::Handled();
+							})
+							[
+								SNew(STextBlock).Text(FText::FromString(bTouch ? TEXT("ÖFFNEN") : TEXT("RELEASE ÖFFNEN")))
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 12.f); })
+							]
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+					[
+						SNew(SBox).MinDesiredHeight(bTouch ? 64.f : 34.f).VAlign(VAlign_Center)
+						[
+							SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
+							.ContentPadding(FMargin(bTouch ? 10.f : 6.f, 0.f))
+							.OnClicked_Lambda([DismissAction]
+							{
+								DismissAction.ExecuteIfBound();
+								return FReply::Handled();
+							})
+							[
+								SNew(STextBlock).Text(FText::FromString(TEXT("AUSBLENDEN")))
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 13.f); })
+								.ColorAndOpacity(TitleMuted)
+							]
+						]
+					]
+				]
+			];
+	}
+
+	TSharedRef<SWidget> BirthdayTicker(const WS2TitleMenu::FTitleActions& Actions)
 	{
 		const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 		FString Version;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
+		const FText Caption = FText::FromString(FString::Printf(TEXT("Version %s%s"),
+			*Version, Actions.bBeta2Unlocked ? TEXT(" · Beta 2") : TEXT("")));
+		TSharedRef<SWidget> VersionLabel = SNew(STextBlock).Text(Caption)
+			.Font_Lambda([] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 20.f : 14.f, true, true); })
+			.ColorAndOpacity(FLinearColor(0.52f, 0.88f, 0.98f));
+		if (Actions.OnVersionShortcut.IsBound())
+		{
+			const TSharedRef<WS2Beta2::FVersionTaps> Taps = MakeShared<WS2Beta2::FVersionTaps>();
+			VersionLabel = SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
+				.ContentPadding(0.f)
+				.OnClicked_Lambda([Taps, Shortcut = Actions.OnVersionShortcut]
+				{
+					if (Taps->Press(FPlatformTime::Seconds()))
+					{
+						Shortcut.ExecuteIfBound();
+					}
+					return FReply::Handled();
+				})
+				[VersionLabel];
+		}
 		return SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
 			[
@@ -172,9 +265,7 @@ namespace
 					SNew(SBorder).BorderImage(White).BorderBackgroundColor(TickerMatte.CopyWithNewOpacity(0.93f))
 					.Padding(FMargin(TitleUsesTouchLayout() ? 22.f : 16.f, 4.f, 20.f, 5.f))
 					[
-						SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Version %s"), *Version)))
-						.Font_Lambda([] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 20.f : 14.f, true, true); })
-						.ColorAndOpacity(FLinearColor(0.52f, 0.88f, 0.98f))
+						VersionLabel
 					]
 				]
 			]
@@ -290,7 +381,12 @@ namespace
 			SetVisibility(EVisibility::HitTestInvisible);
 			SetClipping(EWidgetClipping::ClipToBoundsAlways);
 			bAnimate = Args._Animate;
-			const FString ImagePath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("BirthdaySkyline.jpg"));
+			const FString DataPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"));
+			FString ImagePath = FPaths::Combine(DataPath, TEXT("BirthdaySkyline_Marleen.png"));
+			if (!FPaths::FileExists(ImagePath))
+			{
+				ImagePath = FPaths::Combine(DataPath, TEXT("BirthdaySkyline.jpg"));
+			}
 			if (FPaths::FileExists(ImagePath))
 			{
 				BackdropTexture.Reset(FImageUtils::ImportFileAsTexture2D(ImagePath));
@@ -678,6 +774,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
 	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {}, true);
+	const TSharedRef<SButton> Credits = ActionButton(TEXT("Mitwirkende"), Actions.OnCredits);
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	const bool bTouch = TitleUsesTouchLayout();
 	const TSharedRef<STextBlock> CityHeading = SNew(STextBlock)
@@ -746,11 +843,20 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						[ ButtonRow(Options) ]
 						+ SVerticalBox::Slot().AutoHeight()
 						[ ButtonRow(Exit) ]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 15.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
 						[
-							SNew(STextBlock).Text(FText::FromString(StudioName))
-							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 14.f, false); })
-							.ColorAndOpacity(TitleMuted)
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(STextBlock).Text(FText::FromString(StudioName))
+									.AutoWrapText(true)
+									.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 14.f, false); })
+									.ColorAndOpacity(TitleMuted)
+							]
+							+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
+							[
+								SNew(SBox).MinDesiredHeight(bTouch ? 72.f : 42.f)[ Credits ]
+							]
 						]
 					]
 				]
@@ -761,12 +867,13 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().FillHeight(1.f)[ Navigation ]
-			+ SVerticalBox::Slot().AutoHeight()[ BirthdayTicker() ]
+			+ SVerticalBox::Slot().AutoHeight()[ UpdateBanner(Actions) ]
+			+ SVerticalBox::Slot().AutoHeight()[ BirthdayTicker(Actions) ]
 		];
 	return {Menu, Start};
 }
 
-WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack)
+static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack)
 {
 	const bool bTouch = TitleUsesTouchLayout();
 	const TSharedRef<SButton> Back = ActionButton(TEXT("Zurück"), OnBack);
@@ -795,7 +902,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Setti
 									SNew(SHorizontalBox)
 									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 									[
-										SNew(STextBlock).Text(FText::FromString(TEXT("Optionen")))
+										SNew(STextBlock).Text(Heading)
 										.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 52.f : 38.f); })
 										.ColorAndOpacity(TitleAccent)
 									]
@@ -809,7 +916,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Setti
 								[
 									SNew(SScrollBox)
 									+ SScrollBox::Slot().Padding(0.f, 4.f, 16.f, 16.f)
-									[ Settings ]
+									[ Content ]
 								]
 							]
 						]
@@ -818,6 +925,35 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Setti
 			]
 		];
 	return {Menu, Back};
+}
+
+WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack)
+{
+	return MakeTitlePage(FText::FromString(TEXT("Optionen")), Settings, MoveTemp(OnBack));
+}
+
+WS2TitleMenu::FScreen WS2TitleMenu::MakeCredits(FSimpleDelegate OnBack)
+{
+	const bool bTouch = TitleUsesTouchLayout();
+	const auto CreditName = [bTouch](const TCHAR* Name)
+	{
+		return SNew(STextBlock).Text(FText::FromString(Name))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 35.f : 26.f, false); })
+			.ColorAndOpacity(TitleText);
+	};
+	return MakeTitlePage(FText::FromString(TEXT("Mitwirkende")),
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 16.f)
+		[
+			SNew(STextBlock).Text(FText::FromString(TEXT("Betatester")))
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 29.f : 21.f); })
+				.ColorAndOpacity(TitleAccent)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ CreditName(TEXT("1. Marleen")) ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[ CreditName(TEXT("2. S.A.M.")) ],
+		MoveTemp(OnBack));
 }
 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeRunMenu(const FRunActions& Actions)

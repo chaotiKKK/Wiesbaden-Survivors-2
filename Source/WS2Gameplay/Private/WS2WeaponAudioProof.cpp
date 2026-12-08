@@ -1,6 +1,8 @@
 #include "WS2GameMode.h"
 
 #include "HAL/PlatformTime.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WeaponComponent.h"
@@ -12,12 +14,22 @@ void AWS2GameMode::TickWeaponAudioProof(float RealTime)
 		return;
 	}
 
-	static const TCHAR* WeaponIds[] = {
+	static const TCHAR* const StarterIds[] = {
 		TEXT("pistol"), TEXT("smg"), TEXT("shotgun"), TEXT("chaingun"), TEXT("sniper"), TEXT("railgun"),
 		TEXT("loeschwasser"), TEXT("nunchaku"), TEXT("tesla"), TEXT("musiknoten"), TEXT("wrench"),
 		TEXT("sonic"), TEXT("ratschlaege"), TEXT("hammer"), TEXT("dart")
 	};
-	constexpr int32 WeaponCount = UE_ARRAY_COUNT(WeaponIds);
+	static const TCHAR* const MeleeIds[] = {TEXT("knife"), TEXT("kettensaege")};
+#if !UE_BUILD_SHIPPING
+	static const bool bGaze = FParse::Param(FCommandLine::Get(), TEXT("ws2giftblickproof"));
+#else
+	constexpr bool bGaze = false;
+#endif
+	static const TCHAR* const GazeIds[] = {TEXT("giftblick")};
+	static const bool bMelee = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponaudiomelee"));
+	const TArrayView<const TCHAR* const> WeaponIds = bGaze ? TArrayView<const TCHAR* const>(GazeIds) : bMelee
+		? TArrayView<const TCHAR* const>(MeleeIds) : TArrayView<const TCHAR* const>(StarterIds);
+	const int32 WeaponCount = WeaponIds.Num();
 	const int32 Count = WeaponCount * WeaponAudioProofTakes;
 	if (WeaponAudioProofIndex >= Count)
 	{
@@ -26,7 +38,14 @@ void AWS2GameMode::TickWeaponAudioProof(float RealTime)
 
 	const TCHAR* Id = WeaponIds[WeaponAudioProofIndex % WeaponCount];
 	bool bFired = false;
-	if (UWS2WeaponComponent* Weapon = PlayerPawn->GetWeapon())
+	if (bGaze)
+	{
+		if (UWS2WeaponComponent* Secondary = PlayerPawn->AddOrUpgradeWeapon(Id, WeaponAudioProofIndex))
+		{
+			bFired = PlayerPawn->GetWeapon()->GetWeaponId() == TEXT("dart") && Secondary->FireProofOnce();
+		}
+	}
+	else if (UWS2WeaponComponent* Weapon = PlayerPawn->GetWeapon())
 	{
 		Weapon->SetWeapon(Id, 0);
 		bFired = Weapon->GetWeaponId() == Id && Weapon->FireProofOnce();

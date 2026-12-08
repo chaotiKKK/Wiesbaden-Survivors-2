@@ -258,11 +258,12 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	{
 		return false;
 	}
-	const FString Name = Id == TEXT("leonidas") ? TEXT("Leonidas") : Id == TEXT("sebbo") ? TEXT("Sebastian") :
+	const bool bAkanusak = Id == TEXT("akanusak");
+	const FString Name = bAkanusak ? TEXT("Akanusak") : Id == TEXT("leonidas") ? TEXT("Leonidas") : Id == TEXT("sebbo") ? TEXT("Sebastian") :
 		Id == TEXT("sylvia") ? TEXT("Sylvia") : Id;
 	const FString Package = FString::Printf(TEXT("SK_%s"), *Name);
 	const FString LegacyRoot = TEXT("/Game/Art/Invasion");
-	FString Folder = FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, *Name);
+	FString Folder = bAkanusak ? TEXT("/Game/Beta2/Akanusak") : FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, *Name);
 	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Folder, *Package, *Package), nullptr, LOAD_NoWarn);
 	if (!Mesh)
 	{
@@ -276,7 +277,7 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 		return false;
 	}
 	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
-	const double Height = Id == TEXT("leonidas") ? 109.0 : Id == TEXT("sebbo") ? 133.0 : 126.0;
+	const double Height = bAkanusak || Id == TEXT("leonidas") ? 109.0 : Id == TEXT("sebbo") ? 133.0 : 126.0;
 	const double Scale = Height / FMath::Max(1.0, Bounds.BoxExtent.Z * 2.0);
 	Model->SetAnimInstanceClass(nullptr);
 	Model->SetSkeletalMeshAsset(Mesh);

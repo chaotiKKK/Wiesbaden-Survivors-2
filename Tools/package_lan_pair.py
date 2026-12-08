@@ -7,7 +7,6 @@ import configparser
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -34,14 +33,8 @@ def ini_value(path: Path, section: str, key: str) -> str:
 
 
 def version_contract(root: Path) -> tuple[str, str]:
-    windows_version = ini_value(root / "Config/DefaultGame.ini", GAME_SETTINGS, "ProjectVersion")
-    android = root / "Config/Android/AndroidEngine.ini"
-    android_version = ini_value(android, ANDROID_SETTINGS, "VersionDisplayName")
-    android_code = ini_value(android, ANDROID_SETTINGS, "StoreVersion")
-    if (re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", windows_version) is None
-            or windows_version != android_version or not android_code.isdecimal() or int(android_code) < 1):
-        raise ValueError(f"Inconsistent test versions: Windows {windows_version}, Android {android_version} ({android_code}).")
-    return windows_version, android_code
+    """Use the same project/Android version contract as the standalone APK."""
+    return package_android.android_version_contract(root / PROJECT.name)
 
 
 def input_snapshot(root: Path) -> dict[str, str]:

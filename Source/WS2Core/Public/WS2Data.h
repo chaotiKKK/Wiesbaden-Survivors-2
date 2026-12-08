@@ -4,6 +4,8 @@
 
 namespace WS2
 {
+	WS2CORE_API bool IsBeta2Build();
+
 	struct FWeaponTier
 	{
 		int32 Tier = 0;
@@ -41,6 +43,7 @@ namespace WS2
 		FString Kind;
 		FString Color;
 		FString Special;
+		FString RequiredHero;
 		bool bUnlockDefault = false;
 		TArray<FWeaponTier> Tiers;
 

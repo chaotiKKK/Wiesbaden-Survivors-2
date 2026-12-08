@@ -9,6 +9,128 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WaveEntryTest, "WS2.Combat.WaveEntry.RimBea
 bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 {
 	using namespace WS2::WaveCadence;
+	// The pre-change wave 9 reference: 106 picks over the old 40 s cap.
+	constexpr int32 ReferencePicks = 106;
+	constexpr float ReferenceSeconds = 40.f;
+
+	// The clock closes every wave except a boss wave whose boss was spawned.
+	TestTrue(TEXT("A regular wave is closed by its clock"), IsTimedWave(false, false));
+	TestTrue(TEXT("A boss wave without its boss is closed by its clock"), IsTimedWave(true, false));
+	TestTrue(TEXT("A non-boss wave ignores the boss flag"), IsTimedWave(false, true));
+	TestFalse(TEXT("A boss wave with its boss ends on the boss"), IsTimedWave(true, true));
+
+	TestEqual(TEXT("The director queues the standard picks through the cadence"),
+		QueuePicks(9, 60.f, 1, true, false), 159);
+	TestEqual(TEXT("Accelerated runs keep the legacy roster"), QueuePicks(9, 60.f, 1, false, false), 73);
+	TestEqual(TEXT("Boss waves queue nothing"), QueuePicks(9, 60.f, 1, true, true), 0);
+
+	TestEqual(TEXT("The opening roster stays at fifty on the short clock"), StandardRosterPicks(1, 20.f, 1), 50);
+	TestTrue(TEXT("Two players face more arrivals before packs"), StandardRosterPicks(1, 20.f, 2) >= 70);
+	TestEqual(TEXT("Out-of-range inputs clamp to the full four-player final wave"),
+		StandardRosterPicks(99, 999.f, 9), 955);
+	TestEqual(TEXT("Proof slices keep their roster because their clock did not grow"),
+		StandardRosterPicks(5, 40.f, 1), 78);
+
+	// The roster follows the wave clock: the old formula was tuned against 40 s,
+	// so a 60 s wave has to feed 1.5x the arrivals instead of stretching the
+	// same crowd over the longer window.
+	TestEqual(TEXT("The 60 s regular cap keeps the old per-second density"), StandardRosterPicks(9, 60.f, 1), 159);
+	TestEqual(TEXT("The final queue feeds the old pick count over its full length"), StandardRosterPicks(20, 90.f, 1), 412);
+	// Queue picks, not spawned enemies: the 320-alive cap and the warning lead
+	// throttle real arrivals (the observed W20 run spawned 315, not 412).
+	TestTrue(TEXT("The final queue keeps the old picks-per-second density"),
+		StandardRosterPicks(20, 90.f, 1) / 90.f >= 183.f / 40.f - 0.01f);
+
+	// No ramp wave may be emptier per second than the one before it, for any
+	// player count and without a cap that would thin the four-player final wave
+	// out. Waves 1-5 keep their authored opening dip (2,5 -> 1,95 enemies/s),
+	// which predates the clock change and is what onboarding is tuned on.
+	for (int32 Players = 1; Players <= 4; ++Players)
+	{
+		float PreviousDensity = 0.f;
+		for (int32 LateWave = 5; LateWave <= 20; ++LateWave)
+		{
+			const float Duration = WaveDurationSeconds(LateWave, 20);
+			const float Density = static_cast<float>(StandardRosterPicks(LateWave, Duration, Players)) / Duration;
+			if (Density < PreviousDensity - 0.01f)
+			{
+				AddError(FString::Printf(TEXT("%d players, wave %d thins out: %.3f enemies/s after %.3f"),
+					Players, LateWave, Density, PreviousDensity));
+				return false;
+			}
+			PreviousDensity = Density;
+		}
+	}
+
+	// And the beat tempo stays put: the extra arrivals are fed at the same
+	// average spacing as the old 40 s wave instead of condensing into fewer beats.
+	const auto MeanArrivalGap = [](int32 Count, float Duration, int32 Wave)
+	{
+		const float First = ScheduledSpawnTime(0, Count, Duration, Wave);
+		const float Last = ScheduledSpawnTime(Count - 1, Count, Duration, Wave);
+		return (Last - First) / FMath::Max(1, Count - 1);
+	};
+	TestTrue(TEXT("The longer clock keeps the old arrival tempo"),
+		FMath::IsNearlyEqual(MeanArrivalGap(StandardRosterPicks(9, 60.f, 1), 60.f, 9),
+			MeanArrivalGap(ReferencePicks, ReferenceSeconds, 9), 0.02f));
+
+	// Spacing per enemy is not the whole story: a doubled beat size would keep it
+	// and still halve the beats, so the beat tempo itself has to hold. The picks
+	// are fed in groups of four or five, exactly as the director does.
+	const auto BeatsIn = [](int32 Count)
+	{
+		int32 Beats = 0;
+		while (Count > 0)
+		{
+			Count -= FMath::Min(BeatSize(0, Beats), Count);
+			++Beats;
+		}
+		return Beats;
+	};
+	const float OldBeatTempo = ReferenceSeconds / BeatsIn(ReferencePicks);
+	const float NewBeatTempo = 60.f / BeatsIn(StandardRosterPicks(9, 60.f, 1));
+	TestTrue(TEXT("The longer clock keeps the beat tempo, not only the per-enemy spacing"),
+		FMath::IsNearlyEqual(NewBeatTempo, OldBeatTempo, 0.1f));
+	TestTrue(TEXT("Co-op and advancing waves both raise combat endurance"),
+		EnemyHealthScale(5, 2) > EnemyHealthScale(5, 1) && EnemyHealthScale(5, 1) > EnemyHealthScale(1, 1));
+	TestTrue(TEXT("Early opponent hits do more damage"), EnemyDamageScale(1, 1) >= 1.15f);
+	TestEqual(TEXT("The opening wave runs twenty seconds"), WaveDurationSeconds(1, 20), 20.f);
+	TestEqual(TEXT("Wave eight runs fifty-five seconds"), WaveDurationSeconds(8, 20), 55.f);
+	TestEqual(TEXT("The regular clock caps at sixty seconds"), WaveDurationSeconds(9, 20), 60.f);
+	TestEqual(TEXT("Late regular waves keep the sixty-second cap"), WaveDurationSeconds(19, 20), 60.f);
+	TestEqual(TEXT("The final window of a full campaign is ninety seconds"), WaveDurationSeconds(20, 20), 90.f);
+	TestEqual(TEXT("A short proof slice keeps a shorter clock"), WaveDurationSeconds(5, 5), 40.f);
+	TestEqual(TEXT("A nine-wave proof slice stays under the regular cap"), WaveDurationSeconds(9, 9), 60.f);
+	// The measured balance pass lowered the final health scale from 10.53 to
+	// 4.64; keep the endurance intent and pin the new curve against drift.
+	TestTrue(TEXT("Late arrivals survive much longer than the opening"), EnemyHealthScale(20, 1) >= 4.6f);
+	TestTrue(TEXT("The measured pass caps the final health scale"), EnemyHealthScale(20, 1) <= 4.7f);
+	TestTrue(TEXT("Late hits hurt more than opening hits"), EnemyDamageScale(20, 1) >= 1.7f);
+	TestTrue(TEXT("Co-op and advancing waves both raise incoming damage"),
+		EnemyDamageScale(5, 2) > EnemyDamageScale(5, 1) && EnemyDamageScale(5, 1) > EnemyDamageScale(1, 1));
+	TestTrue(TEXT("Party health rises for co-op"), PartyHealthScale(4) > PartyHealthScale(1));
+	TestTrue(TEXT("Four-player party health uses the 1.27 ramp"),
+		FMath::IsNearlyEqual(PartyHealthScale(4), 1.27f, 0.001f));
+	TestTrue(TEXT("Bosses use the same co-op ramp"),
+		FMath::IsNearlyEqual(BossHealthScale(1.f, 4), 1.27f, 0.001f));
+	TestTrue(TEXT("An explicit boss scale still stacks with the party ramp"),
+		FMath::IsNearlyEqual(BossHealthScale(0.5f, 4), 0.635f, 0.001f));
+	TestTrue(TEXT("Boss damage uses the boss-health party ramp for one, two and four players"),
+		FMath::IsNearlyEqual(BossDamageScale(1), 1.f, 0.001f) &&
+		FMath::IsNearlyEqual(BossDamageScale(2), 1.09f, 0.001f) &&
+		FMath::IsNearlyEqual(BossDamageScale(4), 1.27f, 0.001f));
+	TestTrue(TEXT("Boss damage and boss HP share exactly one co-op ramp"),
+		FMath::IsNearlyEqual(BossDamageScale(4), BossHealthScale(1.f, 4), 0.001f));
+
+	// The assigned bosses take the final waves, in phase order. Wave 5 is a
+	// regular wave; an empty boss list never turns a wave into a boss wave.
+	TestEqual(TEXT("One assigned boss takes the final wave"), BossWaveOrdinal(20, 20, 1), 0);
+	TestEqual(TEXT("Two assigned bosses split the last two waves"), BossWaveOrdinal(19, 20, 2), 0);
+	TestEqual(TEXT("The second boss closes the final wave"), BossWaveOrdinal(20, 20, 2), 1);
+	TestEqual(TEXT("Wave 5 is regular with one assigned boss"), BossWaveOrdinal(5, 20, 1), INDEX_NONE);
+	TestEqual(TEXT("A five-wave proof slice ends on its boss"), BossWaveOrdinal(5, 5, 1), 0);
+	TestEqual(TEXT("A nine-wave proof slice ends on its boss"), BossWaveOrdinal(9, 9, 1), 0);
+	TestEqual(TEXT("A wave without an assigned boss is not a boss wave"), BossWaveOrdinal(20, 20, 0), INDEX_NONE);
 	const FVector2D Extent(1900.0, 1500.0);
 	const double Depth = 100.0;
 	const double Lateral = 60.0;
@@ -31,7 +153,7 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	const float Final = ScheduledSpawnTime(25, 26, 20.f, 1);
 	TestTrue(TEXT("Final arrival sustains pressure but leaves time for its warning"), Final >= 18.f && Final <= 19.36f);
 	TArray<int32> Queue = {12, 14, 14, 20, 33, 40};
-	const int32 Released[] = {0, 3};
+	const TArray<int32> Released = {0, 3};
 	RemoveReleasedFromQueue(Queue, Released);
 	TestTrue(TEXT("release leaves blocked entries and later entries in order, even with repeated enemy types"),
 		Queue == TArray<int32>{14, 14, 33, 40});

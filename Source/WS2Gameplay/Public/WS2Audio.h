@@ -47,7 +47,10 @@ namespace WS2Audio
 		WeaponDart,
 		HitHeavy,
 		HitMelee,
-		HitElectric
+		HitElectric,
+		CrateBreak,
+		WeaponKnife,
+		WeaponChainsaw
 	};
 
 	constexpr bool IsBossDefeatCue(ESfx Sfx)

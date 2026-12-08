@@ -7,6 +7,54 @@ namespace WS2::WaveCadence
 	/** Returns the wave-relative release time for the zero-based index in the authored queue. */
 	float ScheduledSpawnTime(int32 Ordinal, int32 Count, float Duration, int32 Wave);
 
+	/**
+	 * Brotato-class wave clock: 20 s, +5 s per wave, 60 s cap; only the full
+	 * 20-wave campaign gets the 90 s final wave. The final window is nominal:
+	 * a boss final wave ignores it, shows the boss clock instead and ends on the
+	 * boss's death, and the timed path closes it at that length only when no boss
+	 * appears or in the bossless run-outcome proof, which uses it as a real
+	 * timed window. A shorter proof slice always keeps the regular cap.
+	 */
+	float WaveDurationSeconds(int32 Wave, int32 MaxWave);
+
+	/** One owner of the co-op health ramp for regular enemies and bosses. */
+	float PartyHealthScale(int32 PlayerCount);
+
+	/**
+	 * How many picks a wave feeds; the director's pack rule turns a swarm or
+	 * runner pick into one or two arrivals. The count follows the wave clock:
+	 * the formula was tuned against a 40 s wave, so a longer wave gets
+	 * proportionally more picks and keeps its enemies-per-second pressure
+	 * instead of stretching the same crowd thinner. Bounded by the 90 s final
+	 * wave and four players. These are queue picks, not spawned enemies: the
+	 * 320-alive cap and the warning lead still throttle arrivals.
+	 */
+	int32 StandardRosterPicks(int32 Wave, float DurationSeconds, int32 PlayerCount);
+
+	/** Assigned-boss ordinal for this wave, or INDEX_NONE on a regular wave. */
+	int32 BossWaveOrdinal(int32 Wave, int32 MaxWave, int32 BossCount);
+
+	/** Boss HP scale on top of the same party ramp as regular enemies. */
+	float BossHealthScale(float BaseScale, int32 PlayerCount);
+
+	/** Boss damage uses the same party ramp as boss HP, including phases and summons. */
+	float BossDamageScale(int32 PlayerCount);
+
+	/**
+	 * Whether the wave clock really closes this wave: a boss wave whose boss was
+	 * spawned ends on its boss instead. The one owner of the condition, so the
+	 * director and its test agree.
+	 */
+	bool IsTimedWave(bool bBossWave, bool bBossSpawned);
+
+	/**
+	 * What the director queues for a wave: nothing on boss waves (they end when
+	 * the boss dies), the standard picks on the Brotato clock, the legacy count
+	 * on accelerated or proof runs. One decision, so all three paths are tested.
+	 */
+	int32 QueuePicks(int32 Wave, float DurationSeconds, int32 PlayerCount, bool bCadence, bool bBossWave);
+	float EnemyHealthScale(int32 Wave, int32 PlayerCount);
+	float EnemyDamageScale(int32 Wave, int32 PlayerCount);
 	int32 BeatSize(int32 Wave, int32 BeatIndex);
 	/** Remove the successfully released queue positions, listed in ascending order. */
 	void RemoveReleasedFromQueue(TArray<int32>& Queue, TConstArrayView<int32> ReleasedIndices);

@@ -10,6 +10,7 @@ namespace WS2MerchantDraw
 		FString SynergyClass;
 		float Luck = 0.f;
 		int32 MaterialBudget = MAX_int32;
+		FString HeroId;
 	};
 
 	// Draws are independent of session revisions and other players' rerolls.

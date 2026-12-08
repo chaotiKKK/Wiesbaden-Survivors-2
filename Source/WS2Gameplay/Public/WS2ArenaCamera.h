@@ -25,6 +25,9 @@ public:
 
 	void SetTargetPlayer(AWS2PlayerPawn* InPlayer);
 	void SetArenaExtent(const FVector2D& InExtent);
+	void PlayShopSlapShake();
+	/** Kicks the frame for one local player hit; severity comes from the damage cue. */
+	void PlayPlayerHurtShake(float Severity);
 	void ApplyCombatImpact(const FWS2CameraImpact& Impact, const APawn* LocalPawn);
 	void SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct);
 	void HoldBossDefeatFrame(const FVector2D& WorldPosition, double Seconds);
@@ -60,6 +63,9 @@ private:
 	bool bFrameInitialized = false;
 	FWS2CameraImpact ActiveImpact;
 	double ImpactStartedAt = 0.0;
+	double ShopSlapStartedAt = -1.0;
+	double PlayerHurtStartedAt = -1.0;
+	float PlayerHurtSeverity = 0.f;
 	float ImpactDistanceScale = 0.f;
 	int32 LastImpactSequence = 0;
 	bool bImpactFrameTraced = false;

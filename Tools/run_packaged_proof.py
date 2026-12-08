@@ -24,7 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PACKAGE = ROOT / "Dist" / "Release-0.2.0-LevelUpProof" / "Windows" / "WiesbadenSurvivors2.exe"
-EXPECTED_POOL = {"weapons": 41, "tiers": 164, "items": 44, "stats": 24, "elements": 5}
+EXPECTED_POOL = {"weapons": 42, "tiers": 168, "items": 44, "stats": 24, "elements": 5}
+REFERENCE_POOL = EXPECTED_POOL | {"weapons": 41, "tiers": 164}
 
 
 def candidate_paths(arena):
@@ -57,7 +58,7 @@ def find_result(arena, started, timeout=25.0):
         time.sleep(1.0)
 
 
-def validate(report):
+def validate(report, expected_pool=EXPECTED_POOL):
     checks = []
     level_ups = report.get("levelUps", {})
     pool = report.get("shopPool", {})
@@ -77,14 +78,14 @@ def validate(report):
     check("levelUps.levelUpShops > 0", level_ups.get("levelUpShops", 0) > 0, level_ups.get("levelUpShops", 0))
     check("level-up sessions with wave/level/levelUp/offers/pick", session_ok, "%d sessions" % len(events))
     check("stat offers in level-up shops > 0", stat_offers > 0, stat_offers)
-    pool_sizes = {key: pool.get(key) for key in EXPECTED_POOL}
-    pool_label = "/".join(str(size) for size in EXPECTED_POOL.values())
-    check(f"shopPool sizes {pool_label}", pool_sizes == EXPECTED_POOL, pool_sizes)
+    pool_sizes = {key: pool.get(key) for key in expected_pool}
+    pool_label = "/".join(str(size) for size in expected_pool.values())
+    check(f"shopPool sizes {pool_label}", pool_sizes == expected_pool, pool_sizes)
     check("shopPool.complete", pool.get("complete") is True, pool.get("complete"))
     check("shopPool.fullPoolOfferable", pool.get("fullPoolOfferable") is True, pool.get("fullPoolOfferable"))
     check(
         f"shopPool.offerable {pool_label}",
-        pool.get("offerable") == EXPECTED_POOL,
+        pool.get("offerable") == expected_pool,
         pool.get("offerable"),
     )
     check("shopPool.offerableMethod present", bool(pool.get("offerableMethod")), pool.get("offerableMethod"))
@@ -154,7 +155,8 @@ def main():
         return 1
 
     report = json.loads(result_path.read_text(encoding="utf-8"))
-    checks = validate(report)
+    expected_pool = REFERENCE_POOL if exe.resolve() == DEFAULT_PACKAGE.resolve() else EXPECTED_POOL
+    checks = validate(report, expected_pool)
     failed = [c for c in checks if not c["pass"]]
     for item in checks:
         print("%s  %s  (%s)" % ("PASS" if item["pass"] else "FAIL", item["check"], item["detail"]))

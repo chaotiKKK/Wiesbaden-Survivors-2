@@ -60,10 +60,11 @@ void AWS2GameMode::TickShopIntermissionProof()
 	const auto Finish = [&](bool bPass, const TCHAR* Reason)
 	{
 		WriteShopIntermissionProof(FString::Printf(
-			TEXT("SHOP INTERMISSION PROOF RESULT mode=%s result=%s reason=%s wave=%d active=%d open=%d elapsed=%.3f revision=%d waveTwoStarts=%d materials=%d hp=%.2f regenCheck=%d"),
+			TEXT("SHOP INTERMISSION PROOF RESULT mode=%s result=%s reason=%s wave=%d active=%d open=%d elapsed=%.3f revision=%d waveTwoStarts=%d materials=%d hp=%.2f regenCheck=%d clockSamples=%d clockDrops=%d"),
 			Mode, bPass ? TEXT("PASS") : TEXT("FAIL"), Reason, Director->GetWave(), Director->IsWaveActive() ? 1 : 0,
 			bShopOpen ? 1 : 0, Held, ShopIntermissionProofRevision, ShopIntermissionProofWaveTwoStarts,
-			State.Materials, IsValid(PlayerPawn) ? PlayerPawn->Hp : 0.f, bCheckRegen ? 1 : 0));
+			State.Materials, IsValid(PlayerPawn) ? PlayerPawn->Hp : 0.f, bCheckRegen ? 1 : 0,
+			ShopIntermissionProofClockSamples, ShopIntermissionProofClockDrops));
 		ShopIntermissionProofPhase = ShopIntermissionProofComplete;
 	};
 	if ((!bBuy && !bSkip) || bProofMode || !NetState)
@@ -78,12 +79,35 @@ void AWS2GameMode::TickShopIntermissionProof()
 		{
 			return;
 		}
-		if (ShopEvents.Num() != 1 || ShopEvents[0].Wave != 1 || !bShopOpen || Wave != 1 || bActive ||
+		// A pending level-up opens its own reward shop before the merchant phase.
+		// Take the free reward deterministically so every run reaches the same
+		// merchant shop instead of stalling on a shop that cannot be skipped.
+		if (bShopOpen && bLevelUpShop)
+		{
+			if (IsValid(PlayerPawn) && Now >= ShopIntermissionProofNextAutoPickAt)
+			{
+				ShopIntermissionProofNextAutoPickAt = Now + 0.25;
+				int32 Picked = INDEX_NONE;
+				for (int32 Index = 0; Index < ShopOffers.Num() && Picked == INDEX_NONE; ++Index)
+				{
+					if (PickShop(Index, PlayerPawn, State.ShopRevision))
+					{
+						Picked = Index;
+					}
+				}
+				WriteShopIntermissionProof(FString::Printf(
+					TEXT("SHOP INTERMISSION PROOF LEVELUP mode=%s revision=%d picked=%d pending=%d open=%d"),
+					Mode, State.ShopRevision, Picked, PendingLevelUps, bShopOpen ? 1 : 0));
+			}
+			return;
+		}
+		if (!bShopOpen || bLevelUpShop || ShopEvents.IsEmpty() || ShopEvents.Last().Wave != 1 || Wave != 1 || bActive ||
 			ShopOffers.IsEmpty() || !IsValid(PlayerPawn) || PlayerPawn->bDown)
 		{
 			Finish(false, TEXT("first_shop_not_reached"));
 			return;
 		}
+		ShopIntermissionProofEventsAtOpen = ShopEvents.Num();
 		ShopIntermissionProofOpenedAt = Now;
 		ShopIntermissionProofWallet = State.Materials;
 		ShopIntermissionProofRevision = State.ShopRevision;
@@ -102,8 +126,8 @@ void AWS2GameMode::TickShopIntermissionProof()
 
 	if (ShopIntermissionProofPhase == ObservingShop)
 	{
-		if (!bShopOpen || Wave != 1 || bActive || ShopEvents.Num() != 1 || ShopIntermissionProofWaveTwoStarts != 0 ||
-			NetState->NextWaveStartsAt != 0.0)
+		if (!bShopOpen || bLevelUpShop || Wave != 1 || bActive || ShopEvents.Num() != ShopIntermissionProofEventsAtOpen ||
+			ShopIntermissionProofWaveTwoStarts != 0 || NetState->NextWaveStartsAt != 0.0)
 		{
 			Finish(false, TEXT("shop_closed_or_wave_advanced_early"));
 			return;
@@ -159,8 +183,10 @@ void AWS2GameMode::TickShopIntermissionProof()
 		{
 			Controller->SkipShop();
 		}
-		if (bShopOpen || ShopEvents.Num() != 1 || State.Materials != ShopIntermissionProofWallet - ShopIntermissionProofExpectedCost ||
-			(bBuy && ShopEvents[0].Pick.IsEmpty()))
+		if (bShopOpen || ShopEvents.Num() != ShopIntermissionProofEventsAtOpen ||
+			State.Materials != ShopIntermissionProofWallet - ShopIntermissionProofExpectedCost ||
+			(bBuy && (ShopIntermissionProofEventsAtOpen <= 0 ||
+				ShopEvents[ShopIntermissionProofEventsAtOpen - 1].Pick.IsEmpty())))
 		{
 			Finish(false, TEXT("action_did_not_close_shop_or_charge_exact_cost"));
 			return;
@@ -168,6 +194,9 @@ void AWS2GameMode::TickShopIntermissionProof()
 		ShopIntermissionProofHp = PlayerPawn->Hp;
 		ShopIntermissionProofDeadline = Now + ExpectedCountdown;
 		ShopIntermissionProofPhase = AwaitingWaveCountdown;
+		ShopIntermissionProofLastClockSeconds = -1.f;
+		ShopIntermissionProofClockSamples = 0;
+		ShopIntermissionProofClockDrops = 0;
 		WriteShopIntermissionProof(FString::Printf(
 			TEXT("SHOP INTERMISSION PROOF ACTION mode=%s revision=%d open=0 before=%d after=%d cost=%d"),
 			Mode, ShopIntermissionProofRevision, ShopIntermissionProofWallet, State.Materials,
@@ -175,7 +204,7 @@ void AWS2GameMode::TickShopIntermissionProof()
 		return;
 	}
 
-	if (bShopOpen || ShopEvents.Num() != 1 || ShopIntermissionProofWaveTwoStarts > 1 || Wave > 2)
+	if (bShopOpen || ShopEvents.Num() != ShopIntermissionProofEventsAtOpen || ShopIntermissionProofWaveTwoStarts > 1 || Wave > 2)
 	{
 		Finish(false, TEXT("unexpected_shop_or_wave_after_action"));
 		return;
@@ -190,14 +219,39 @@ void AWS2GameMode::TickShopIntermissionProof()
 		FWS2RunState CountdownHud;
 		NetState->BuildHudState(0, CountdownHud);
 		const double Remaining = NetState->NextWaveStartsAt - NetState->GetServerWorldTimeSeconds();
+		const double Expected = FMath::Max(0.0, Remaining);
+		const float Seconds = CountdownHud.Clock.Seconds;
+		const float Lower = static_cast<float>(Expected - ClockTolerance);
+		const float Upper = static_cast<float>(Expected + ClockTolerance);
 		if (Wave != 1 || CountdownHud.Wave != 1 || CountdownHud.bWaveActive || CountdownHud.bShopOpen ||
 			!FMath::IsNearlyEqual(NetState->NextWaveStartsAt, ShopIntermissionProofDeadline, ClockTolerance) ||
-			CountdownHud.WaveStartCountdown < 0.f ||
-			!FMath::IsNearlyEqual(static_cast<double>(CountdownHud.WaveStartCountdown), FMath::Max(0.0, Remaining), ClockTolerance))
+			CountdownHud.Clock.Mode != EWS2WaveClockMode::Countdown ||
+			Seconds <= 0.f || Seconds < Lower || Seconds > Upper ||
+			Seconds > static_cast<float>(ExpectedCountdown + ClockTolerance))
 		{
 			Finish(false, TEXT("countdown_missing_or_invalid_in_hud"));
 			return;
 		}
+		// The same clock value the HUD reads must fall as the deadline approaches.
+		if (ShopIntermissionProofLastClockSeconds >= 0.f &&
+			Seconds > ShopIntermissionProofLastClockSeconds + 0.02f)
+		{
+			Finish(false, TEXT("countdown_clock_increased"));
+			return;
+		}
+		if (ShopIntermissionProofLastClockSeconds >= 0.f &&
+			Seconds < ShopIntermissionProofLastClockSeconds - 0.001f)
+		{
+			++ShopIntermissionProofClockDrops;
+		}
+		if (ShopIntermissionProofClockSamples == 0)
+		{
+			WriteShopIntermissionProof(FString::Printf(
+				TEXT("SHOP INTERMISSION PROOF CLOCK mode=countdown seconds=%.3f remaining=%.3f lower=%.3f upper=%.3f samples=%d drops=%d"),
+				Seconds, Expected, Lower, Upper, ShopIntermissionProofClockSamples + 1, ShopIntermissionProofClockDrops));
+		}
+		ShopIntermissionProofLastClockSeconds = Seconds;
+		++ShopIntermissionProofClockSamples;
 		if (CountdownHud.AliveEnemies != 0 || !IsValid(PlayerPawn) || PlayerPawn->bDown ||
 			!FMath::IsNearlyEqual(PlayerPawn->Hp, ShopIntermissionProofHp))
 		{
@@ -208,8 +262,9 @@ void AWS2GameMode::TickShopIntermissionProof()
 		{
 			ShopIntermissionProofPhase = AwaitingWaveTwo;
 			WriteShopIntermissionProof(FString::Printf(
-				TEXT("SHOP INTERMISSION PROOF COUNTDOWN mode=%s targetWave=2 now=%.6f deadline=%.6f hud=%.3f active=0 enemies=0"),
-				Mode, Now, NetState->NextWaveStartsAt, CountdownHud.WaveStartCountdown));
+				TEXT("SHOP INTERMISSION PROOF COUNTDOWN mode=%s targetWave=2 now=%.6f deadline=%.6f clock=%.3f samples=%d drops=%d active=0 enemies=0"),
+				Mode, Now, NetState->NextWaveStartsAt, CountdownHud.Clock.Seconds,
+				ShopIntermissionProofClockSamples, ShopIntermissionProofClockDrops));
 		}
 	}
 	else if (ShopIntermissionProofPhase == AwaitingWaveCountdown)
@@ -223,14 +278,24 @@ void AWS2GameMode::TickShopIntermissionProof()
 	{
 		FWS2RunState CombatHud;
 		NetState->BuildHudState(0, CombatHud);
-		if (NetState->NextWaveStartsAt != 0.0 || CombatHud.WaveStartCountdown >= 0.f)
+		if (NetState->NextWaveStartsAt != 0.0 || CombatHud.Clock.Mode == EWS2WaveClockMode::Countdown)
 		{
 			Finish(false, TEXT("countdown_persisted_after_wave_start"));
 			return;
 		}
+		const bool bTimedClock = CombatHud.Clock.Mode == EWS2WaveClockMode::Timed &&
+			CombatHud.Clock.bTimedWave &&
+			CombatHud.Clock.Seconds > 0.f &&
+			CombatHud.Clock.Seconds <= Director->GetWaveDuration() + 1.f &&
+			!WS2::WaveClock::FormatHud(CombatHud.Clock, CombatHud.Wave, CombatHud.bShopOpen,
+				CombatHud.bWaveActive, CombatHud.bLevelUp, false, CombatHud.AliveEnemies).IsEmpty();
 		const bool bResumedRegen = !bCheckRegen ||
 			(IsValid(PlayerPawn) && PlayerPawn->Hp >= ShopIntermissionProofHp + 2.f);
-		Finish(bResumedRegen, bResumedRegen ? TEXT("shop_held_and_wave_two_started_once") : TEXT("passive_regen_did_not_resume"));
+		const bool bClockDecreased = ShopIntermissionProofClockDrops > 0;
+		const bool bPass = bResumedRegen && bClockDecreased && bTimedClock;
+		Finish(bPass, bPass ? TEXT("shop_held_and_wave_two_started_once")
+			: (!bTimedClock ? TEXT("wave_two_clock_not_timed")
+				: (bClockDecreased ? TEXT("passive_regen_did_not_resume") : TEXT("clock_never_decreased"))));
 	}
 	else if (Held >= ShopIntermissionHoldSeconds + ContinuationTimeout)
 	{

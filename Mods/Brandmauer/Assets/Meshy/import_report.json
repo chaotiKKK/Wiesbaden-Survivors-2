@@ -1,0 +1,210 @@
+{
+  "imported": [
+    {
+      "slug": "automaton_enemy",
+      "asset": "/Game/Art/Brandmauer\\automaton_enemy",
+      "objects": [
+        "/Game/Art/Brandmauer/automaton_enemy.automaton_enemy"
+      ],
+      "extentCm": [
+        47.8,
+        28.52,
+        95.21
+      ],
+      "bytes": 2990644,
+      "task_id": "01a250af-d25b-758f-b3f0-fe8a5b2f74fb"
+    },
+    {
+      "slug": "ballot_box",
+      "asset": "/Game/Art/Brandmauer\\ballot_box",
+      "objects": [
+        "/Game/Art/Brandmauer/ballot_box.ballot_box"
+      ],
+      "extentCm": [
+        87.84,
+        59.03,
+        95.12
+      ],
+      "bytes": 1663944,
+      "task_id": "01a250aa-161e-708c-b31c-e5800ed30194"
+    },
+    {
+      "slug": "ballot_card",
+      "asset": "/Game/Art/Brandmauer\\ballot_card",
+      "objects": [
+        "/Game/Art/Brandmauer/ballot_card.ballot_card"
+      ],
+      "extentCm": [
+        87.35,
+        58.06,
+        95.12
+      ],
+      "bytes": 2322420,
+      "task_id": "01a250ab-2038-75f8-a078-19b349aa2850"
+    },
+    {
+      "slug": "cloth_banner",
+      "asset": "/Game/Art/Brandmauer\\cloth_banner",
+      "objects": [
+        "/Game/Art/Brandmauer/cloth_banner.cloth_banner"
+      ],
+      "extentCm": [
+        58.11,
+        4.0,
+        95.12
+      ],
+      "bytes": 2557568,
+      "task_id": "01a250ad-9a10-7418-8658-d22533f40002"
+    },
+    {
+      "slug": "emblem_shield",
+      "asset": "/Game/Art/Brandmauer\\emblem_shield",
+      "objects": [
+        "/Game/Art/Brandmauer/emblem_shield.emblem_shield"
+      ],
+      "extentCm": [
+        70.07,
+        7.81,
+        95.02
+      ],
+      "bytes": 2340164,
+      "task_id": "01a250ae-9d3f-736e-b7ed-969e29b90aeb"
+    },
+    {
+      "slug": "env_bench",
+      "asset": "/Game/Art/Brandmauer\\env_bench",
+      "objects": [
+        "/Game/Art/Brandmauer/env_bench.env_bench"
+      ],
+      "extentCm": [
+        94.97,
+        38.96,
+        36.52
+      ],
+      "bytes": 2940280,
+      "task_id": "01a250b4-6d58-77e5-9c00-2baff47644fa"
+    },
+    {
+      "slug": "env_chandelier",
+      "asset": "/Game/Art/Brandmauer\\env_chandelier",
+      "objects": [
+        "/Game/Art/Brandmauer/env_chandelier.env_chandelier"
+      ],
+      "extentCm": [
+        94.73,
+        41.89,
+        95.02
+      ],
+      "bytes": 2137148,
+      "task_id": "01a250b5-459c-7456-be54-e929b2732a9a"
+    },
+    {
+      "slug": "env_podium",
+      "asset": "/Game/Art/Brandmauer\\env_podium",
+      "objects": [
+        "/Game/Art/Brandmauer/env_podium.env_podium"
+      ],
+      "extentCm": [
+        62.4,
+        51.86,
+        95.17
+      ],
+      "bytes": 1998840,
+      "task_id": "01a250b2-5188-7147-98bc-70b428952bfc"
+    },
+    {
+      "slug": "env_press_tower",
+      "asset": "/Game/Art/Brandmauer\\env_press_tower",
+      "objects": [
+        "/Game/Art/Brandmauer/env_press_tower.env_press_tower"
+      ],
+      "extentCm": [
+        31.2,
+        31.49,
+        95.02
+      ],
+      "bytes": 2612120,
+      "task_id": "01a250b6-7ba8-75f7-8fb5-31fabddd054e"
+    },
+    {
+      "slug": "light_construct",
+      "asset": "/Game/Art/Brandmauer\\light_construct",
+      "objects": [
+        "/Game/Art/Brandmauer/light_construct.light_construct"
+      ],
+      "extentCm": [
+        95.75,
+        95.12,
+        90.14
+      ],
+      "bytes": 2720400,
+      "task_id": "01a250b1-27df-720d-8e68-42aa56f118c5"
+    },
+    {
+      "slug": "light_core",
+      "asset": "/Game/Art/Brandmauer\\light_core",
+      "objects": [
+        "/Game/Art/Brandmauer/light_core/Textures/light_core_texture_0.light_core_texture_0",
+        "/Game/Art/Brandmauer/light_core/Materials/light_core_material_0.light_core_material_0",
+        "/Game/Art/Brandmauer/light_core/StaticMeshes/light_core.light_core"
+      ],
+      "extentCm": null,
+      "bytes": 3019164,
+      "task_id": "01a250dc-10bc-76a6-aa0b-a19526f3d856"
+    },
+    {
+      "slug": "light_wall",
+      "asset": "/Game/Art/Brandmauer\\light_wall",
+      "objects": [
+        "/Game/Art/Brandmauer/light_wall.light_wall"
+      ],
+      "extentCm": [
+        95.51,
+        95.17,
+        75.83
+      ],
+      "bytes": 1605332,
+      "task_id": "01a250ac-3b55-76c9-bdf1-5b43c209cd61"
+    },
+    {
+      "slug": "parliament_arena",
+      "asset": "/Game/Art/Brandmauer\\parliament_arena",
+      "objects": [
+        "/Game/Art/Brandmauer/parliament_arena.parliament_arena"
+      ],
+      "extentCm": [
+        94.97,
+        54.1,
+        10.69
+      ],
+      "bytes": 4050756,
+      "task_id": "01a250a9-3482-70e4-a8d4-bb3be8bcd787"
+    },
+    {
+      "slug": "shield_automaton",
+      "asset": "/Game/Art/Brandmauer\\shield_automaton",
+      "objects": [
+        "/Game/Art/Brandmauer/shield_automaton/Textures/shield_automaton_texture_0.shield_automaton_texture_0",
+        "/Game/Art/Brandmauer/shield_automaton/Materials/shield_automaton_material_0.shield_automaton_material_0",
+        "/Game/Art/Brandmauer/shield_automaton/StaticMeshes/shield_automaton.shield_automaton"
+      ],
+      "extentCm": null,
+      "bytes": 4321272,
+      "task_id": "01a250da-d4e1-7383-8cae-19909d9cd512"
+    },
+    {
+      "slug": "splitter_runner",
+      "asset": "/Game/Art/Brandmauer\\splitter_runner",
+      "objects": [
+        "/Game/Art/Brandmauer/splitter_runner/Textures/splitter_runner_texture_0.splitter_runner_texture_0",
+        "/Game/Art/Brandmauer/splitter_runner/Materials/splitter_runner_material_0.splitter_runner_material_0",
+        "/Game/Art/Brandmauer/splitter_runner/StaticMeshes/splitter_runner.splitter_runner"
+      ],
+      "extentCm": null,
+      "bytes": 3615760,
+      "task_id": "01a250d8-fd95-77d6-97e7-5cf48d9437ab"
+    }
+  ],
+  "failed": [],
+  "destination": "/Game/Art/Brandmauer"
+}

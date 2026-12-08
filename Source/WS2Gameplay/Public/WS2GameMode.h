@@ -44,7 +44,9 @@ public:
 	void AddMaterials(int32 Amount);
 	int32 GetMaterialBalance(const AWS2PlayerPawn* Pawn) const;
 	int32 GetMaterialPayoutCapacity() const;
-	void CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount);
+	void TryShopSlap(AWS2PlayerPawn* Sender);
+	bool MakeLanContinuation(AWS2PlayerController*& Recipient, TArray<uint8>& Bytes) const;
+	void CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount, TOptional<FVector> WorldOrigin = {});
 	void OnPlayerDown(AWS2PlayerPawn* DownedPawn);
 	void OnWaveCleared(bool bBossDefeated = false);
 	void OnWaveStarted(int32 Wave, float Duration);
@@ -93,6 +95,8 @@ public:
 	};
 
 	const FWS2RunState& GetState() const { return State; }
+	/** Replicated snapshot the HUD and proofs read on the server and on clients. */
+	AWS2GameState* GetNetState() const { return NetState; }
 	TSharedPtr<FWS2RunState> GetHudState() const { return HudState; }
 	AWS2Arena* GetArena() const { return Arena; }
 	AWS2Crowd* GetCrowd() const { return Crowd; }
@@ -102,7 +106,7 @@ public:
 
 private:
 	friend class FWS2IntermissionIntegrationTest;
-	static constexpr int32 StartingMaterials = 80;
+	static constexpr int32 StartingMaterials = 46;
 	void SpawnWorld();
 	void EnsurePlayerForController(APlayerController* Controller);
 	void SpawnPlayerForController(APlayerController* Controller, int32 Slot, const FString& HeroId);
@@ -114,6 +118,8 @@ private:
 	FVector SpawnLocationForSlot(int32 Slot) const;
 	FString HeroForSlot(int32 Slot) const;
 	void UpdateState(float DeltaSeconds);
+	/** Resolves the replicated wave clock incl. bTimedWave and traces mode/wave/phase changes. */
+	void PublishWaveClock();
 	void UpdateNetState();
 	int32& MutableMaterialBalance(AWS2PlayerPawn* Pawn);
 	void SyncMaterialView();
@@ -134,6 +140,8 @@ private:
 	void SyncHostShopView();
 	void AdvanceRewardRound();
 	void PruneIntermissionPlayers();
+	/** True while the two-process LAN shop proof runs. */
+	bool IsLanIntermissionProof() const;
 	void RunStatShopProof();
 	void TrackShopOffers(const TArray<FWS2ShopOffer>& Offers);
 	FString DescribeOffersJson(const TArray<FWS2ShopOffer>& Offers) const;
@@ -180,6 +188,10 @@ private:
 
 	TSharedPtr<FWS2RunState> HudState;
 	FWS2RunState State;
+	/** One trace line per clock-mode change; 255 forces the first one. */
+	uint8 LastTracedClockMode = 255;
+	int32 LastTracedClockWave = -1;
+	int32 LastTracedClockBossPhase = -1;
 
 	// Keep the absolute platform clock in double precision until taking the elapsed time.
 	double RealStartTime = 0.0;
@@ -202,7 +214,8 @@ private:
 	bool bPendingOutcomeCleanup = false;
 	double HitStopUntil = 0.0;
 	double HitStopStartedAt = 0.0;
-	double NextLightHitStopAt = 0.0;
+	float ActiveHitStopSeconds = 0.f;
+	double NextHitStopAt = 0.0;
 	double LastCameraImpactAt = -1.0;
 	int32 CameraImpactSequence = 0;
 	EWS2CameraImpactKind LastCameraImpactKind = EWS2CameraImpactKind::None;
@@ -216,6 +229,7 @@ private:
 
 	struct FPersonalShop
 	{
+		double LastSlapAt = -10.0;
 		TArray<FWS2ShopOffer> Offers;
 		int32 Revision = 0;
 		int32 MerchantRerolls = 0;
@@ -253,6 +267,11 @@ private:
 	int32 ShopIntermissionProofWaveTwoStarts = 0;
 	float ShopIntermissionProofHp = 0.f;
 	uint8 ShopIntermissionProofPhase = 0;
+	int32 ShopIntermissionProofEventsAtOpen = 0;
+	double ShopIntermissionProofNextAutoPickAt = 0.0;
+	float ShopIntermissionProofLastClockSeconds = -1.f;
+	int32 ShopIntermissionProofClockSamples = 0;
+	int32 ShopIntermissionProofClockDrops = 0;
 	int32 CampaignProofShopRevision = INDEX_NONE;
 	double CampaignProofShopOpenedAt = -1.0;
 	bool bCampaignProofAnnounced = false;
@@ -300,6 +319,7 @@ private:
 	FString StartupOptions;
 	FString RequestedHeroId;
 	bool bAutostart = false;
+	bool bLanContinuationRun = false;
 	bool bProofMode = false;
 	bool bWaitForDiscovery = false;
 	bool bForceFullRun = false;

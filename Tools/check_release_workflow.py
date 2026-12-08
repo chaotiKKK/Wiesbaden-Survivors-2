@@ -669,6 +669,23 @@ def check_documented_artifacts() -> None:
           "match the packaged Dist artifacts")
 
 
+def check_android_artifact() -> None:
+    """When an Android APK is present, run the matching release gate."""
+    packages = sorted((ROOT / "Dist").glob("WiesbadenSurvivors2-*-Android-arm64.apk"))
+    if not packages:
+        return
+    completed = subprocess.run(
+        [sys.executable, str(ROOT / "Tools" / "check_android_release.py")],
+        cwd=str(ROOT), capture_output=True, text=True, timeout=300,
+    )
+    output = ((completed.stdout or "") + (completed.stderr or "")).strip()
+    require(completed.returncode == 0,
+            "Android artifact gate failed:\n%s" % output)
+    require("ANDROID_ARTIFACT_OK" in output,
+            "check_android_release.py did not print ANDROID_ARTIFACT_OK")
+    print("PASS android: APK, receipt, sidecar and release notes match")
+
+
 def main() -> int:
     require(WORKFLOW_PATH.is_file(), "workflow file is missing: %s" % WORKFLOW_PATH)
     workflow = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -696,6 +713,7 @@ def main() -> int:
     for label, lines in result["checks"].items():
         print("PASS checksum: %s (%d lines)" % (label, lines))
     check_documented_artifacts()
+    check_android_artifact()
     print("RELEASE_WORKFLOW_PREFLIGHT_OK")
     return 0
 

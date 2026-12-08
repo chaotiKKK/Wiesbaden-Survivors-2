@@ -19,7 +19,7 @@ namespace
 	enum class EHeroPower : uint8
 	{
 		None, Water, Heal, Dash, Mark, Rave, Overdrive, Fortune, Turret,
-		Emergency, Chord, Pull, Kiosk, Walla, Blast, Hook, Arrest, Bullseye
+		Emergency, Chord, Pull, Kiosk, Walla, Blast, Hook, Arrest, Bullseye, CrateVolley
 	};
 
 	EHeroPower GetPower(const FString& Id)
@@ -33,7 +33,7 @@ namespace
 			{TEXT("schiedsgericht"), EHeroPower::Pull}, {TEXT("kiosk"), EHeroPower::Kiosk},
 			{TEXT("walla"), EHeroPower::Walla}, {TEXT("sprengsatz"), EHeroPower::Blast},
 			{TEXT("kralle"), EHeroPower::Hook}, {TEXT("festnahme"), EHeroPower::Arrest},
-			{TEXT("bullseye"), EHeroPower::Bullseye}
+			{TEXT("bullseye"), EHeroPower::Bullseye}, {TEXT("kistenstaffel"), EHeroPower::CrateVolley}
 		};
 		const EHeroPower* Power = Powers.Find(Id);
 		return Power ? *Power : EHeroPower::None;
@@ -299,6 +299,26 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("DART VOLLEY CAST serial=%d count=%d target=%d time=%.3f x=%.1f y=%.1f"),
 			HeroAbilitySequence + 1, Effect, BullseyeTargetSlot, Now, Target.X, Target.Y));
+		break;
+	}
+	case EHeroPower::CrateVolley:
+	{
+		constexpr auto Style = EWS2WeaponStyle::Ember;
+		FVector2D Target = At + Aim * 240.f;
+		Crowd->FindNearestEnemy(At, 310.f, Target);
+		const FVector2D Offset = Target - At;
+		const FVector2D Direction = Offset.IsNearlyZero() ? Aim : Offset.GetSafeNormal();
+		const FVector Emitter = GetWeaponEmitterWorld(TEXT("getraenkekisten"), Direction, Style);
+		for (const double Side : {-74.0, 0.0, 74.0})
+		{
+			const FVector2D Landing = At + Direction * FMath::Max(100.0, Offset.Size())
+				+ FVector2D(-Direction.Y, Direction.X) * Side;
+			Crowd->SpawnProjectileEx(At, (Landing - At).GetSafeNormal(), 17.f * Scale, 456.f,
+				1, 0.f, 0.f, false, 32.f, 67.f, TEXT("boom"), 0.f, 0.f, 0.f, 0.f, 150.f, 0.f, 0.f,
+				this, GetExplosionSizeMultiplier(), Style, &Emitter, EWS2ProjectileSilhouette::Crate, &Landing);
+			++Effect;
+		}
+		PlayWeaponAttack(TEXT("getraenkekisten"), Direction, Style);
 		break;
 	}
 	case EHeroPower::Dash:

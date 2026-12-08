@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Isolated two-process lobby flow proof; never touches an existing host.
 
-Run only after the repository's Unreal validation preflight. This proof uses
-an exclusive loopback UDP test port and no LAN discovery. It never connects to
-an existing listener and does not prove a physical LAN.
+Run after the repository's applicable validation preflight. This proof can
+launch the editor game or a packaged Windows runtime. It uses an exclusive
+loopback UDP test port and no LAN discovery. It never connects to an existing
+listener and does not prove a physical LAN.
 """
 from __future__ import annotations
 
@@ -20,10 +21,10 @@ HOST_MARKERS = ("HOST_ALONE_REJECTED", "HOST_WAIT_PASS", "GUEST_REJECTED",
 CLIENT_MARKERS = ("GUEST_ATTEMPT", "CLIENT_RUN_PASS")
 
 
-def ordered(lines: list[str], markers: tuple[str, ...]) -> bool:
+def ordered(lines: list[str], markers: tuple[str, ...], *, prefix: str = "LOBBYPROOF ") -> bool:
     position = 0
     for line in lines:
-        if position < len(markers) and f"LOBBYPROOF {markers[position]}" in line:
+        if position < len(markers) and f"{prefix}{markers[position]}" in line:
             position += 1
     return position == len(markers)
 
@@ -35,6 +36,26 @@ def evidence_from_lines(host: list[str], client: list[str]) -> dict:
         "no_failure_marker": not any("LOBBYPROOF FAIL" in line for line in host + client),
     }
     return {"pass": all(checks.values()), "checks": checks}
+
+
+def continuation_evidence_from_lines(host: list[str], client: list[str], host_exit: int | None) -> dict:
+    accepted_at = next((index for index, line in enumerate(client)
+                        if "LAN HOST CONTINUATION accepted" in line), len(client))
+    resumed_at = len(client)
+    wave = materials = None
+    pattern = re.compile(r"LAN HOST CONTINUATION resumed wave=(\d+) materials=(\d+)$")
+    for index in range(accepted_at + 1, len(client)):
+        if match := pattern.search(client[index]):
+            wave, materials = map(int, match.groups())
+            resumed_at = index
+            break
+    checks = {
+        "host_sent_and_acknowledged": ordered(host, ("sent", "acknowledged"), prefix="LAN HOST CONTINUATION "),
+        "host_exited_cleanly": host_exit == 0,
+        "guest_restarted_wave": wave is not None and any(
+            f"WAVE CADENCE START mode=standard wave={wave} " in line for line in client[resumed_at + 1:]),
+    }
+    return {"pass": all(checks.values()), "checks": checks, "resumed_wave": wave, "materials": materials}
 
 
 def wallet_receipt(lines: list[str], role: str) -> dict[str, int] | None:
@@ -54,13 +75,6 @@ def wallet_receipt(lines: list[str], role: str) -> dict[str, int] | None:
 
 
 def shop_evidence_from_lines(host: list[str], client: list[str], *, guest_buys_first: bool = False) -> dict:
-    def contains_order(lines: list[str], markers: tuple[str, ...]) -> bool:
-        cursor = 0
-        for line in lines:
-            if cursor < len(markers) and f"SHOPINDPROOF {markers[cursor]}" in line:
-                cursor += 1
-        return cursor == len(markers)
-
     host_wallet = wallet_receipt(host, "HOST")
     guest_wallet = wallet_receipt(client, "GUEST")
     first, second = (guest_wallet, host_wallet) if guest_buys_first else (host_wallet, guest_wallet)
@@ -68,10 +82,12 @@ def shop_evidence_from_lines(host: list[str], client: list[str], *, guest_buys_f
                      and first["peer_after"] == second["buyer_before"]
                      and first["buyer_after"] == second["peer_before"])
     checks = {
-        "host_two_levels_and_merchant": contains_order(host, ("HOST_TWO_LEVELS_QUEUED", "HOST_LEVEL_PICK",
-            "HOST_WAITS_FOR_GUEST", "HOST_LEVEL_PICK", "HOST_MERCHANT_OPEN", "HOST_MERCHANT_BUY", "HOST_WALLET", "HOST_READY", "HOST_PASS")),
-        "guest_two_levels_and_merchant": contains_order(client, ("GUEST_LEVEL_PICK", "GUEST_LEVEL_PICK",
-            "GUEST_MERCHANT_OPEN", "GUEST_MERCHANT_BUY", "GUEST_WALLET", "GUEST_READY", "GUEST_PASS")),
+        "host_two_levels_and_merchant": ordered(host, ("HOST_TWO_LEVELS_QUEUED", "HOST_LEVEL_PICK",
+            "HOST_WAITS_FOR_GUEST", "HOST_LEVEL_PICK", "HOST_MERCHANT_OPEN", "HOST_MERCHANT_BUY", "HOST_WALLET", "HOST_READY", "HOST_PASS"),
+            prefix="SHOPINDPROOF "),
+        "guest_two_levels_and_merchant": ordered(client, ("GUEST_LEVEL_PICK", "GUEST_LEVEL_PICK",
+            "GUEST_MERCHANT_OPEN", "GUEST_MERCHANT_BUY", "GUEST_WALLET", "GUEST_READY", "GUEST_PASS"),
+            prefix="SHOPINDPROOF "),
         "both_purchases_preserve_peer_material": same_balances,
         "no_shop_failure_marker": not any("SHOPINDPROOF FAIL" in line for line in host + client),
     }
@@ -117,19 +133,27 @@ def has_userdir(lines: list[str], role: str, userdir: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", type=Path, required=True, help="UnrealEditor-Cmd.exe")
-    parser.add_argument("--project", type=Path, required=True)
+    parser.add_argument("--exe", type=Path, required=True, help="editor or packaged game executable")
+    runtime = parser.add_mutually_exclusive_group(required=True)
+    runtime.add_argument("--project", type=Path, help="Unreal project for the editor game")
+    runtime.add_argument("--packaged", action="store_true", help="run an existing packaged Windows game")
     parser.add_argument("--out-dir", type=Path, required=True, help="new, empty evidence directory")
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--port", type=int, default=27777)
-    parser.add_argument("--shop-independent", action="store_true", help="Continue into two personal rewards and the merchant")
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--shop-independent", action="store_true", help="Continue into two personal rewards and the merchant")
+    scenario.add_argument("--host-exit", action="store_true", help="Check that the guest continues solo after the host leaves")
     parser.add_argument("--guest-buys-first", action="store_true", help="reverse merchant order in --shop-independent")
+    parser.add_argument("--shop-slap", action="store_true", help="check the waiting host's slap reaches the guest")
     args = parser.parse_args()
     if args.guest_buys_first and not args.shop_independent:
         parser.error("--guest-buys-first requires --shop-independent")
-    exe, project, out = args.exe.resolve(), args.project.resolve(), args.out_dir.resolve()
-    if not exe.is_file() or not project.is_file():
-        parser.error("editor executable or project does not exist")
+    if args.shop_slap and (not args.shop_independent or args.guest_buys_first):
+        parser.error("--shop-slap requires --shop-independent with the host buying first")
+    exe, out = args.exe.resolve(), args.out_dir.resolve()
+    project = args.project.resolve() if args.project is not None else None
+    if not exe.is_file() or (project is not None and not project.is_file()):
+        parser.error("executable or project does not exist")
     if not valid_test_port(args.port):
         parser.error("proof port must be 1024..65535 and must not be 7777 or 7779")
     if out.exists() and any(out.iterdir()):
@@ -142,13 +166,18 @@ def main() -> int:
     userdirs = {role: out / f"{role}-user" for role in ("host", "client")}
     for userdir in userdirs.values():
         userdir.mkdir()
-    common = [str(project), "-game", "-nullrhi", "-ddc=InstalledNoZenLocalFallback", "-unattended", "-nosplash", "-nosound",
-              "-ws2lobbyproof=1", "-ws2invuln=1", f"-Port={args.port}",
-              "-UDPMESSAGING_TRANSPORT_ENABLE=false"]
+    common = [str(project), "-game", "-ddc=InstalledNoZenLocalFallback"] if project else []
+    common.extend(["-RenderOffscreen", "-nullrhi", "-unattended", "-nosplash", "-nosound",
+                   "-ws2lobbyproof=1", "-ws2invuln=1", f"-Port={args.port}",
+                   "-UDPMESSAGING_TRANSPORT_ENABLE=false"])
     if args.shop_independent:
         common.append("-ws2shopindependentproof=1")
         if args.guest_buys_first:
             common.append("-ws2shopguestfirst")
+        if args.shop_slap:
+            common.append("-ws2shopslapproof")
+    if args.host_exit:
+        common.extend(["-ws2hostexitproof", "-ws2wavecadencetrace=1"])
     roles = {
         "host": [*common, "-MULTIHOME=127.0.0.1", "-ws2testhost=1", f"-UserDir={userdirs['host']}",
                  f"-ws2trace={traces['host']}", f"-abslog={out / 'host.log'}"],
@@ -156,10 +185,14 @@ def main() -> int:
                    f"-ws2trace={traces['client']}", f"-abslog={out / 'client.log'}"],
     }
     processes: dict[str, subprocess.Popen] = {}
-    report: dict = {"pass": False, "limits": ["Same machine, loopback and null renderer; no real WLAN or visual acceptance."]}
+    report: dict = {
+        "pass": False, "runtime": "packaged" if args.packaged else "editor",
+        "executable": str(exe), "port": args.port,
+        "limits": ["Same machine, loopback and null renderer; no real WLAN or visual acceptance."],
+    }
     try:
         def launch(role: str) -> subprocess.Popen:
-            return subprocess.Popen([str(exe), *roles[role]], cwd=str(ROOT),
+            return subprocess.Popen([str(exe), *roles[role]], cwd=str(exe.parent if args.packaged else ROOT),
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
@@ -195,22 +228,35 @@ def main() -> int:
             if report["pass"]:
                 if not has_userdir(client, "client", userdirs["client"]):
                     raise RuntimeError("client did not confirm its isolated user directory")
-                if not args.shop_independent:
+                if args.host_exit:
+                    continuation = continuation_evidence_from_lines(host, client, processes["host"].poll())
+                    report["continuation"] = continuation
+                    report["pass"] = continuation["pass"] and processes["client"].poll() is None
+                elif args.shop_independent:
+                    shop = shop_evidence_from_lines(host, client, guest_buys_first=args.guest_buys_first)
+                    report["shop"] = shop
+                    report["pass"] = shop["pass"]
+                    if args.shop_slap:
+                        received = any("SHOP SLAP accepted by recipient" in line for line in client)
+                        shop["checks"]["guest_received_slap"] = received
+                        report["pass"] = shop["pass"] = shop["pass"] and received
+                    if not shop["checks"]["no_shop_failure_marker"]:
+                        raise RuntimeError("one role reported an independent-shop failure")
+                if report["pass"]:
                     break
-                shop = shop_evidence_from_lines(host, client, guest_buys_first=args.guest_buys_first)
-                report["shop"] = shop
-                report["pass"] = shop["pass"]
-                if shop["pass"]:
-                    break
-                if not shop["checks"]["no_shop_failure_marker"]:
-                    raise RuntimeError("one role reported an independent-shop failure")
             if not report["checks"]["no_failure_marker"]:
                 raise RuntimeError("one role reported a lobby failure")
-            if any(process.poll() is not None for process in processes.values()):
+            host_exit = processes["host"].poll()
+            if processes["client"].poll() is not None or (
+                    host_exit is not None and not (args.host_exit and host_exit == 0)):
                 raise RuntimeError("a proof process exited before both passed")
             time.sleep(0.2)
         else:
-            raise TimeoutError("both roles did not reach gameplay in time")
+            if args.shop_slap and "shop" in report and not report["shop"]["checks"]["guest_received_slap"]:
+                raise TimeoutError("guest did not confirm the slap")
+            if args.host_exit:
+                raise TimeoutError("guest did not confirm solo continuation")
+            raise TimeoutError("the requested lobby or shop proof did not finish in time")
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         report["pass"] = False
         report["error"] = str(error)

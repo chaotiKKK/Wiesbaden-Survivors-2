@@ -2,7 +2,9 @@
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "WS2MusicSubsystem.h"
+#include "WS2UpdateService.h"
 #include "WS2ImpactMotionSettings.h"
+#include "WS2Audio.h"
 
 #include "Common/UdpSocketBuilder.h"
 #include "Components/DirectionalLightComponent.h"
@@ -27,6 +29,7 @@
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformProcess.h"
 #include "IPAddress.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/Box2D.h"
@@ -54,6 +57,7 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 #include "WS2ArenaCamera.h"
+#include "WS2BrandmauerScreen.h"
 #include "WS2CameraInputProof.h"
 #include "WS2Crowd.h"
 #include "WS2Dart.h"
@@ -82,6 +86,13 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Net, Log, All);
 
 namespace
 {
+	bool IsBeta2ProfileUnlocked()
+	{
+		bool bUnlocked = false;
+		return WS2::IsBeta2Build() && GConfig
+			&& GConfig->GetBool(TEXT("WS2.Beta2"), TEXT("Unlocked"), bUnlocked, GGameUserSettingsIni) && bUnlocked;
+	}
+
 	bool GStudioIntroShown = false;
 	FString GPendingManualLanTarget;
 
@@ -1437,28 +1448,30 @@ AWS2PlayerController::AWS2PlayerController()
 void AWS2PlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME_CONDITION(AWS2PlayerController, MaterialPickupTotal, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AWS2PlayerController, MaterialPickupReceipt, COND_OwnerOnly);
 }
 
-int32 AWS2PlayerController::RecordMaterialPickup(int32 Amount)
+int32 AWS2PlayerController::RecordMaterialPickup(int32 Amount, TOptional<FVector> WorldOrigin)
 {
 	if (!HasAuthority() || Amount <= 0)
 	{
-		return MaterialPickupTotal;
+		return MaterialPickupReceipt.Total;
 	}
 
-	MaterialPickupTotal += Amount;
+	MaterialPickupReceipt.Total += Amount;
+	MaterialPickupReceipt.bHasWorldOrigin = WorldOrigin.IsSet();
+	MaterialPickupReceipt.WorldOrigin = WorldOrigin.Get(FVector::ZeroVector);
 	if (IsLocalController())
 	{
-		OnRep_MaterialPickupTotal();
+		OnRep_MaterialPickupReceipt();
 	}
-	return MaterialPickupTotal;
+	return MaterialPickupReceipt.Total;
 }
 
-void AWS2PlayerController::OnRep_MaterialPickupTotal()
+void AWS2PlayerController::OnRep_MaterialPickupReceipt()
 {
-	const int32 Amount = MaterialPickupTotal - LastMaterialPickupTotal;
-	LastMaterialPickupTotal = MaterialPickupTotal;
+	const int32 Amount = MaterialPickupReceipt.Total - LastMaterialPickupTotal;
+	LastMaterialPickupTotal = MaterialPickupReceipt.Total;
 	if (Amount <= 0)
 	{
 		return;
@@ -1469,6 +1482,20 @@ void AWS2PlayerController::OnRep_MaterialPickupTotal()
 	MaterialPickupBatch = (Now < MaterialPickupUntil ? MaterialPickupBatch : 0) + Amount;
 	MaterialPickupText = FText::AsCultureInvariant(FString::Printf(TEXT("+%d"), MaterialPickupBatch));
 	MaterialPickupUntil = Now + ReceiptSeconds;
+	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	if (HudWidget.IsValid() && MaterialPickupReceipt.bHasWorldOrigin && NetState && NetState->bRunStarted
+		&& !NetState->bShopOpen && !HasRunOutcome() && !PauseWidget.IsValid() && !bMenuVisible)
+	{
+		TOptional<FVector2D> Position = ProjectHudPosition(MaterialPickupReceipt.WorldOrigin);
+		if (!Position.IsSet())
+		{
+			Position = GetLocalPlayerMarkerPosition();
+		}
+		if (Position.IsSet())
+		{
+			HudWidget->AddMaterialFlight(Position.GetValue(), Amount);
+		}
+	}
 
 	static const bool bLootProof = []
 	{
@@ -1481,7 +1508,7 @@ void AWS2PlayerController::OnRep_MaterialPickupTotal()
 		const FString Marker = FString::Printf(
 			TEXT("MATERIAL RECEIPT role=%s playerId=%d amount=%d cumulative=%d slot=%d batch=%d"),
 			HasAuthority() ? TEXT("authority") : TEXT("client"), CollectorState ? CollectorState->GetPlayerId() : -1,
-			Amount, MaterialPickupTotal, CollectorState ? CollectorState->Slot : -1, MaterialPickupBatch);
+			Amount, MaterialPickupReceipt.Total, CollectorState ? CollectorState->Slot : -1, MaterialPickupBatch);
 		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
 		TraceNet(Marker);
 	}
@@ -1493,6 +1520,13 @@ void AWS2PlayerController::BeginPlay()
 	if (IsLocalController())
 	{
 		WS2Settings::ApplyColorVision();
+		if (UWS2UpdateService* Updates = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWS2UpdateService>() : nullptr)
+		{
+			Updates->EnsureStarted(RunningVersion());
+		}
+#if !UE_BUILD_SHIPPING
+		ScheduleUpdateSeams();
+#endif
 	}
 	EnsurePackageTrace();
 	if (GPackageTrace.IsValid())
@@ -1509,6 +1543,32 @@ void AWS2PlayerController::BeginPlay()
 
 	SetInputMode(FInputModeGameOnly());
 	RefreshHudState();
+	FString BrandmauerObs;
+	if (IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2brandmauerobs="), BrandmauerObs)
+		&& !BrandmauerObs.IsEmpty())
+	{
+		ShowBrandmauerObs(BrandmauerObs);
+		return;
+	}
+	if (IsLocalController() && WS2Brandmauer::RequestLevel() > 0)
+	{
+		if (WS2Brandmauer::RequestLevel() >= 2)
+		{
+			if (!WS2Brandmauer::HasStartedRun())
+			{
+				// -ws2brandmauer=2: skip the title and start the real themed run
+				// directly. The static guard stops this from looping after OpenLevel.
+				WS2Brandmauer::MarkRunStarted();
+				StartSolo(WS2Brandmauer::ModHeroId(), WS2Brandmauer::ModArenaId());
+				return;
+			}
+		}
+		else if (!WS2Brandmauer::HasStartedRun())
+		{
+			ShowBrandmauer();
+			return;
+		}
+	}
 	if (IsLocalController() && FindStandalonePreviewHero(GetNetMode()))
 	{
 		ShowMenu();
@@ -1704,7 +1764,11 @@ void AWS2PlayerController::BeginPlay()
 		if (HasAuthority() && FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), TestHost) && TestHost > 0)
 		{
 			GTestLinkStarted = true;
-			HostLan(TEXT("manni"), TEXT("kurpark"));
+			// The automated host can exercise any arena; product hosting still
+			// uses the lobby's arena choice.
+			FString TestArena = TEXT("kurpark");
+			FParse::Value(FCommandLine::Get(), TEXT("ws2arena="), TestArena);
+			HostLan(TEXT("manni"), TestArena);
 		}
 		else if (FParse::Value(FCommandLine::Get(), TEXT("ws2testjoin="), TestJoin) && !TestJoin.IsEmpty())
 		{
@@ -1740,11 +1804,11 @@ void AWS2PlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AWS2PlayerController::PickShopThree);
 		InputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AWS2PlayerController::PickShopFour);
 		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AWS2PlayerController::RerollShop);
+		InputComponent->BindKey(EKeys::T, IE_Pressed, this, &AWS2PlayerController::OpenLanChat);
 		InputComponent->BindKey(EKeys::Zero, IE_Pressed, this, &AWS2PlayerController::SkipShop);
-		InputComponent->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AWS2PlayerController::PickShopOne);
-		InputComponent->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AWS2PlayerController::PickShopTwo);
-		InputComponent->BindKey(EKeys::Gamepad_DPad_Right, IE_Pressed, this, &AWS2PlayerController::PickShopThree);
-		InputComponent->BindKey(EKeys::Gamepad_DPad_Down, IE_Pressed, this, &AWS2PlayerController::RerollShop);
+		InputComponent->BindKey(EKeys::Y, IE_Pressed, this, &AWS2PlayerController::RequestShopSlap).bConsumeInput = false;
+		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this,
+			&AWS2PlayerController::RequestShopSlap).bConsumeInput = false;
 		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &AWS2PlayerController::CancelShopOrLeaveRun);
 		InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AWS2PlayerController::EscapeOrPause);
 #if PLATFORM_ANDROID
@@ -1834,16 +1898,11 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	}
 	if (NetState && NetState->bRunStarted && bMenuVisible)
 	{
+		CloseLanChat();
 		HideMenu();
 	}
 	UpdateLanLobbyNetProof(NetState);
 	WS2ShopIndependentNetProof::Tick(*this, NetState);
-	if (NetState && NetState->bRunStarted && !bLoggedRunState)
-	{
-		bLoggedRunState = true;
-		UE_LOG(LogWS2Net, Display, TEXT("CLIENT RUN state: wave=%d players=%d enemies=%d boss=%s"),
-			NetState->Wave, NetState->NumPlayers(), NetState->AliveEnemies, *NetState->BossName);
-	}
 	static const int32 CadenceViewWave = []
 	{
 		int32 CoopProof = 0;
@@ -1854,17 +1913,75 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 		}
 		return Wave;
 	}();
+	static const int32 CadenceViewPlayers = []
+	{
+		int32 CoopProof = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CoopProof) && CoopProof > 0
+			? FMath::Max(2, CoopProof) : 2;
+	}();
+	// The first wave and the proof target are the two states worth a client
+	// trace; ordinary wave changes stay out of the production log.
+	static int32 LastLoggedRunWave = 0;
+	const bool bLogRunState = NetState && NetState->bRunStarted &&
+		(NetState->Wave == 1 || (CadenceViewWave > 0 && NetState->Wave == CadenceViewWave));
+	if (bLogRunState && NetState->Wave != LastLoggedRunWave)
+	{
+		LastLoggedRunWave = NetState->Wave;
+		UE_LOG(LogWS2Net, Display, TEXT("CLIENT RUN state: wave=%d players=%d enemies=%d boss=%s"),
+			NetState->Wave, NetState->NumPlayers(), NetState->AliveEnemies, *NetState->BossName);
+	}
 	if (CadenceViewWave > 0 && !bLoggedCadenceWaveView && IsLocalController() && GetNetMode() == NM_Client &&
-		NetState && NetState->bRunStarted && NetState->bWaveActive && NetState->Wave == CadenceViewWave && NetState->NumPlayers() == 2)
+		NetState && NetState->bRunStarted && NetState->bWaveActive && NetState->Wave == CadenceViewWave &&
+		NetState->NumPlayers() == CadenceViewPlayers)
 	{
 		bLoggedCadenceWaveView = true;
-		TraceNet(FString::Printf(TEXT("WAVE CADENCE VIEW role=CLIENT wave=%d players=2"), CadenceViewWave));
+		TraceNet(FString::Printf(TEXT("WAVE CADENCE VIEW role=CLIENT wave=%d players=%d"),
+			CadenceViewWave, CadenceViewPlayers));
 	}
 	if (!bMenuVisible && !bHudCreated)
 	{
 		ShowHud(HudState);
 	}
+	// A new incoming-damage cue drives the screen wash; direction stays with the
+	// projected damage arc. Only the local pawn produces cues, so co-op partners
+	// never flash their team-mate's screen.
+	if (IsLocalController() && HudWidget.IsValid())
+	{
+		if (const AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>())
+		{
+			const FWS2PlayerDamageCue& Cue = LocalPawn->GetDamageCue();
+			if (Cue.Sequence != LastHurtHudSequence)
+			{
+				LastHurtHudSequence = Cue.Sequence;
+				if (Cue.Severity > 0.f)
+				{
+					// The projected damage arc already owns direction and source colour;
+					// the wash only adds weight in the same colour.
+					FLinearColor Tint(0.86f, 0.06f, 0.05f);
+					switch (Cue.Kind)
+					{
+					case EWS2IncomingDamage::Poison:
+						Tint = FLinearColor(0.16f, 0.62f, 0.18f);
+						break;
+					case EWS2IncomingDamage::Projectile:
+						Tint = FLinearColor(0.95f, 0.42f, 0.12f);
+						break;
+					case EWS2IncomingDamage::BossCharge:
+						Tint = FLinearColor(0.95f, 0.10f, 0.55f);
+						break;
+					case EWS2IncomingDamage::EnemyMelee:
+						Tint = FLinearColor(0.95f, 0.22f, 0.16f);
+						break;
+					default:
+						break;
+					}
+					HudWidget->PlayHurtFlash(Cue.Severity, Tint);
+				}
+			}
+		}
+	}
 	UpdateHudOverlayInput();
+	UpdateLanChat(NetState);
 	UpdateMobileTouchControls(NetState);
 	UpdateRunOutcomeProof(NetState);
 	UpdateShopIntermissionNetProof(NetState);
@@ -1996,6 +2113,10 @@ void AWS2PlayerController::RefreshHudState()
 	{
 		MaterialPickupUntil = 0.0;
 		MaterialPickupBatch = 0;
+		if (HudWidget.IsValid())
+		{
+			HudWidget->ClearMaterialFlights();
+		}
 	}
 	const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
 	HudState->bCanSkipShop = HudState->bCanSkipShop && IsLocalController() && !HasRunOutcome();
@@ -2070,6 +2191,14 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.GatherAbilityPaths_UObject(this, &AWS2PlayerController::GatherAbilityCuePaths);
 	GEngine->GameViewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);
 	bHudCreated = true;
+	if (WS2Brandmauer::IsActive() && WS2Brandmauer::HasStartedRun())
+	{
+		if (!BrandmauerBadge.IsValid())
+		{
+			BrandmauerBadge = WS2Brandmauer::MakeRunBadge();
+			GEngine->GameViewport->AddViewportWidgetContent(BrandmauerBadge.ToSharedRef(), 12);
+		}
+	}
 
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
@@ -2079,11 +2208,19 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 
 void AWS2PlayerController::UpdateHudOverlayInput()
 {
-	if (!IsLocalController() || bMenuVisible || PauseWidget.IsValid())
+	if (!IsLocalController() || bMenuVisible || PauseWidget.IsValid() || bLanChatOpen)
 	{
 		return;
 	}
 	const bool bOverlayOpen = HasRunOutcome() || (HudState.IsValid() && HudState->bShopOpen);
+	if (bOverlayOpen && HudWidget.IsValid() && GetLocalPlayer() && FSlateApplication::IsInitialized())
+	{
+		const int32 UserIndex = FSlateApplication::Get().GetUserIndexForController(GetLocalPlayer()->GetControllerId());
+		if (UserIndex >= 0)
+		{
+			HudWidget->UpdateOverlayFocus(UserIndex);
+		}
+	}
 	if (bHudOverlayHasInput == bOverlayOpen)
 	{
 		return;
@@ -2166,7 +2303,7 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 		MobileMenuWidget.Reset();
 	}
 	const bool bActive = NetState && NetState->bRunStarted && GetPawn<AWS2PlayerPawn>() && HudWidget.IsValid()
-		&& !bMenuVisible && !PauseWidget.IsValid() && !NetState->bShopOpen && !HasRunOutcome();
+		&& !bMenuVisible && !PauseWidget.IsValid() && !NetState->bShopOpen && !HasRunOutcome() && !bLanChatOpen;
 	if (MobileTouchActive.IsSet() && MobileTouchActive.GetValue() == bActive)
 	{
 		return;
@@ -2318,6 +2455,20 @@ void AWS2PlayerController::BeginLocalDeparture(bool bQuitGame)
 		ServerAbandonReconnect();
 		return;
 	}
+	if (GetNetMode() == NM_ListenServer)
+	{
+		AWS2GameMode* GameMode = GetWorld()->GetAuthGameMode<AWS2GameMode>();
+		AWS2PlayerController* Guest = nullptr;
+		TArray<uint8> Bytes;
+		if (GameMode && GameMode->MakeLanContinuation(Guest, Bytes))
+		{
+			Guest->OutgoingLanContinuation = FGuid::NewGuid();
+			Guest->ClientReceiveLanContinuation(Guest->OutgoingLanContinuation, Bytes);
+			GetWorldTimerManager().SetTimer(LanDepartureTimer, this, &AWS2PlayerController::FinishLocalDeparture, 2.5f, false);
+			WS2PackageTrace::Write(TEXT("LAN HOST CONTINUATION sent"));
+			return;
+		}
+	}
 	FinishLocalDeparture();
 }
 
@@ -2340,6 +2491,46 @@ UWS2LanReconnectClientSubsystem* AWS2PlayerController::GetLanReconnectClient() c
 	UWorld* World = GetWorld();
 	UGameInstance* Instance = World ? World->GetGameInstance() : nullptr;
 	return Instance ? Instance->GetSubsystem<UWS2LanReconnectClientSubsystem>() : nullptr;
+}
+
+void AWS2PlayerController::ClientReceiveLanContinuation_Implementation(FGuid TransferId, const TArray<uint8>& Bytes)
+{
+	if (GetNetMode() != NM_Client || !IsLocalController() || bLeavingFinishedRun || !TransferId.IsValid())
+	{
+		return;
+	}
+	UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
+	UWS2SoloCheckpoint* Save = UWS2SoloCheckpoint::ReadLanContinuation(Bytes);
+	if (!Reconnect || !Save)
+	{
+		return;
+	}
+	Reconnect->Clear();
+	Reconnect->HoldLanContinuation(Save);
+	bLeavingFinishedRun = true;
+	ServerAcknowledgeLanContinuation(TransferId);
+	GetWorldTimerManager().SetTimer(LanContinuationTimer, this, &AWS2PlayerController::ContinueLanAsSolo, 0.24f, false);
+	WS2PackageTrace::Write(TEXT("LAN HOST CONTINUATION accepted"));
+}
+
+void AWS2PlayerController::ServerAcknowledgeLanContinuation_Implementation(FGuid TransferId)
+{
+	if (!TransferId.IsValid() || TransferId != OutgoingLanContinuation || GetNetMode() != NM_ListenServer)
+	{
+		return;
+	}
+	OutgoingLanContinuation.Invalidate();
+	AWS2PlayerController* Host = Cast<AWS2PlayerController>(GetWorld()->GetFirstPlayerController());
+	if (Host && Host->IsLocalController() && Host->bLeavingFinishedRun)
+	{
+		Host->GetWorldTimerManager().SetTimer(Host->LanDepartureTimer, Host, &AWS2PlayerController::FinishLocalDeparture, 0.85f, false);
+		WS2PackageTrace::Write(TEXT("LAN HOST CONTINUATION acknowledged"));
+	}
+}
+
+void AWS2PlayerController::ContinueLanAsSolo()
+{
+	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, TEXT("ws2hostcontinue=1"));
 }
 
 void AWS2PlayerController::ClientAcknowledgeReconnectAbandon_Implementation()
@@ -2399,9 +2590,48 @@ void AWS2PlayerController::CancelShopOrLeaveRun()
 	if (HasRunOutcome())
 	{
 		LeaveFinishedRun();
-		return;
 	}
-	SkipShop();
+	else if (HudWidget.IsValid())
+	{
+		HudWidget->CloseShopInventory();
+	}
+}
+
+void AWS2PlayerController::RequestShopSlap()
+{
+	if (IsLocalController() && !bMenuVisible && !PauseWidget.IsValid() && HudState.IsValid()
+		&& HudState->bShopOpen && !HudState->bLevelUp && HudState->bWaitingForShopPeers)
+	{
+		ServerRequestShopSlap();
+	}
+}
+
+void AWS2PlayerController::ServerRequestShopSlap_Implementation()
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->TryShopSlap(GetPawn<AWS2PlayerPawn>());
+	}
+}
+
+void AWS2PlayerController::ClientPlayShopSlap_Implementation()
+{
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2shopslapproof")))
+	{
+		WS2PackageTrace::Write(TEXT("SHOP SLAP accepted by recipient"));
+	}
+	if (HudWidget.IsValid())
+	{
+		HudWidget->PlayShopSlapFlash();
+	}
+	if (AWS2ArenaCamera* Camera = Cast<AWS2ArenaCamera>(GetViewTarget()))
+	{
+		Camera->PlayShopSlapShake();
+	}
+	if (const APawn* LocalPawn = GetPawn())
+	{
+		WS2Audio::Play(GetWorld(), WS2Audio::ESfx::HitMelee, LocalPawn->GetActorLocation(), 0.65f);
+	}
 }
 
 bool AWS2PlayerController::RefreshHiddenCaptureHud()
@@ -2511,11 +2741,16 @@ TOptional<FVector2D> AWS2PlayerController::GetLocalPlayerMarkerPosition() const
 		return {};
 	}
 
+	return ProjectHudPosition(LocalPawn->GetActorLocation());
+}
+
+TOptional<FVector2D> AWS2PlayerController::ProjectHudPosition(const FVector& WorldPosition) const
+{
 	int32 Width = 0;
 	int32 Height = 0;
 	GetViewportSize(Width, Height);
 	FVector2D ScreenPosition;
-	if (Width <= 0 || Height <= 0 || !ProjectWorldLocationToScreen(LocalPawn->GetActorLocation(), ScreenPosition) ||
+	if (Width <= 0 || Height <= 0 || !ProjectWorldLocationToScreen(WorldPosition, ScreenPosition) ||
 		!FMath::IsWithinInclusive(ScreenPosition.X, 0.0, static_cast<double>(Width)) ||
 		!FMath::IsWithinInclusive(ScreenPosition.Y, 0.0, static_cast<double>(Height)))
 	{
@@ -2632,6 +2867,64 @@ bool AWS2PlayerController::AppendLocalDamageCuePaths(const AWS2GameState& NetSta
 	return bDirectional && VisiblePaths > 0;
 }
 
+void AWS2PlayerController::AppendLocalBladePath(const AWS2PlayerPawn& LocalPawn, TArray<FWS2AbilityScreenPath>& Paths) const
+{
+	FVector GripWorld;
+	FVector TipWorld;
+	float Opacity;
+	bool bSaw;
+	if (!LocalPawn.GetActiveBladeEdge(GripWorld, TipWorld, Opacity, bSaw))
+	{
+		return;
+	}
+	const TOptional<FVector2D> Grip = ProjectHudPosition(GripWorld);
+	const TOptional<FVector2D> Tip = ProjectHudPosition(TipWorld);
+	if (!Grip.IsSet() || !Tip.IsSet())
+	{
+		return;
+	}
+
+	int32 Width = 0;
+	int32 Height = 0;
+	GetViewportSize(Width, Height);
+	const FVector2D Pixels(Width, Height);
+	const FVector2D Delta = (Tip.GetValue() - Grip.GetValue()) * Pixels;
+	const double Length = Delta.Size();
+	if (Length < 4.0)
+	{
+		return;
+	}
+	const double Unit = FMath::Clamp(Height / 900.0, 0.85, 1.5);
+	const FVector2D Side(Delta.Y / Length, -Delta.X / Length);
+	const auto Edge = [&](double Along, double Across)
+	{
+		return FVector2f(Grip.GetValue() + (Delta * Along + Side * Across * Unit) / Pixels);
+	};
+
+	// A thin keyline over world effects keeps the cutting edge visible.
+	// Its ends follow the rendered weapon, without enlarging the hit arc.
+	FWS2AbilityScreenPath& EdgePath = Paths.AddDefaulted_GetRef();
+	if (bSaw)
+	{
+		EdgePath.Tint = FLinearColor(1.f, 0.73f, 0.34f, Opacity);
+		EdgePath.Points = { Edge(0.34, 3.8), Edge(0.84, 3.8), Edge(0.96, 2.8), Edge(1.0, 0.0),
+			Edge(0.95, -2.6), Edge(0.84, -3.2), Edge(0.44, -3.2) };
+	}
+	else
+	{
+		EdgePath.Tint = FLinearColor(0.56f, 0.97f, 1.f, Opacity);
+		EdgePath.Points = { Edge(0.30, 2.6), Edge(0.75, 2.6), Edge(1.0, 0.0), Edge(0.56, -1.9) };
+	}
+
+	static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2bladevisibilitytrace"));
+	if (bTrace)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("BLADE EDGE id=%s start=(%.1f,%.1f) tip=(%.1f,%.1f) opacity=%.2f"),
+			bSaw ? TEXT("kettensaege") : TEXT("knife"), Grip.GetValue().X * Width, Grip.GetValue().Y * Height,
+			Tip.GetValue().X * Width, Tip.GetValue().Y * Height, Opacity));
+	}
+}
+
 void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths, EWS2AbilityPathLayer PathLayer) const
 {
 	UWorld* World = GetWorld();
@@ -2639,6 +2932,15 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 	const AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>();
 	if (!NetState || !NetState->bRunStarted || World->IsPaused() || bMenuVisible || HasRunOutcome() || !IsValid(LocalPawn))
 	{
+		return;
+	}
+
+	if (PathLayer == EWS2AbilityPathLayer::LocalBlade)
+	{
+		if (!NetState->bShopOpen && !PauseWidget.IsValid())
+		{
+			AppendLocalBladePath(*LocalPawn, Paths);
+		}
 		return;
 	}
 
@@ -3341,10 +3643,16 @@ void AWS2PlayerController::ShowMenu()
 	}
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
+	const WS2::FHeroDef* Akanusak = IsBeta2ProfileUnlocked() ? Db.FindHero(TEXT("akanusak")) : nullptr;
 	for (const WS2::FHeroDef& Hero : Db.Heroes)
 	{
-		Lobby->HeroIds.Add(Hero.Id);
-		Lobby->HeroNames.Add(FString::Printf(TEXT("%s  -  %s"), *Hero.Name, *Hero.Role));
+		if (Hero.Id == TEXT("akanusak"))
+		{
+			continue;
+		}
+		const WS2::FHeroDef& Choice = Akanusak && Hero.Id == TEXT("leonidas") ? *Akanusak : Hero;
+		Lobby->HeroIds.Add(Choice.Id);
+		Lobby->HeroNames.Add(FString::Printf(TEXT("%s  -  %s"), *Choice.Name, *Choice.Role));
 	}
 	for (const WS2::FArenaDef& Arena : Db.Arenas)
 	{
@@ -3352,7 +3660,11 @@ void AWS2PlayerController::ShowMenu()
 		Lobby->ArenaNames.Add(Arena.Name);
 	}
 	const WS2::FHeroDef* PreviewHero = FindStandalonePreviewHero(GetNetMode());
-	const FString InitialHeroId = PreviewHero ? PreviewHero->Id : FString(TEXT("leonidas"));
+	FString InitialHeroId = PreviewHero ? PreviewHero->Id : FString(TEXT("leonidas"));
+	if (Akanusak && InitialHeroId == TEXT("leonidas"))
+	{
+		InitialHeroId = Akanusak->Id;
+	}
 	for (int32 Index = 0; Index < Lobby->HeroIds.Num(); ++Index)
 	{
 		if (Lobby->HeroIds[Index] == InitialHeroId)
@@ -3454,6 +3766,11 @@ void AWS2PlayerController::PresentMenu(const TSharedRef<SWidget>& Screen, const 
 	{
 		Viewport->RemoveViewportWidgetContent(MenuWidget.ToSharedRef());
 	}
+	if (BrandmauerBadge.IsValid())
+	{
+		Viewport->RemoveViewportWidgetContent(BrandmauerBadge.ToSharedRef());
+		BrandmauerBadge.Reset();
+	}
 	MenuWidget = Screen;
 	Viewport->AddViewportWidgetContent(Screen, 20);
 	bMenuVisible = true;
@@ -3476,6 +3793,32 @@ void AWS2PlayerController::ShowStudioIntro()
 		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
 	PresentMenu(Intro, Intro);
 	TraceNet(TEXT("STARTUP studio"));
+}
+
+void AWS2PlayerController::ShowBrandmauer()
+{
+	const TSharedRef<SWidget> Screen = WS2Brandmauer::MakeScreen(
+		FSimpleDelegate::CreateWeakLambda(this, [this]
+		{
+			// Start the normal single-player run; only the presentation is modded.
+			WS2Brandmauer::MarkRunStarted();
+			StartSolo(WS2Brandmauer::ModHeroId(), WS2Brandmauer::ModArenaId());
+		}),
+		FSimpleDelegate::CreateWeakLambda(this, [this]
+		{
+			UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+		}));
+	PresentMenu(Screen, Screen);
+	TraceNet(TEXT("STARTUP brandmauer visualmod=1"));
+	UE_LOG(LogWS2Net, Display, TEXT("BRANDMAUER title screen shown; beta saves untouched"));
+}
+
+void AWS2PlayerController::ShowBrandmauerObs(const FString& Kind)
+{
+	const TSharedRef<SWidget> Screen = WS2Brandmauer::MakeObsBackdrop(Kind);
+	PresentMenu(Screen, Screen);
+	TraceNet(FString::Printf(TEXT("STARTUP brandmauer obs=%s"), *Kind));
+	UE_LOG(LogWS2Net, Display, TEXT("BRANDMAUER OBS backdrop shown kind=%s"), *Kind);
 }
 
 void AWS2PlayerController::ShowLanWaitingLobby()
@@ -3602,11 +3945,35 @@ void AWS2PlayerController::ShowTitleMenu()
 		Reconnect->Clear();
 	}
 	GCurrentLobby.Reset();
+	UWS2UpdateService* UpdateService = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWS2UpdateService>() : nullptr;
+	if (UpdateService)
+	{
+		GConfig->GetString(TEXT("WS2.Update"), TEXT("DismissedTag"), DismissedUpdateTag, GGameUserSettingsIni);
+		UpdateService->EnsureStarted(RunningVersion());
+	}
+	const bool bBeta2Unlocked = IsBeta2ProfileUnlocked();
 	const UWS2SoloCheckpoint* Save = GetNetMode() == NM_Standalone ? AWS2GameMode::LoadValidSoloCheckpoint() : nullptr;
+	if (Save && Save->HeroId == TEXT("akanusak") && !bBeta2Unlocked)
+	{
+		Save = nullptr;
+	}
 	WS2TitleMenu::FTitleActions Actions;
 	Actions.OnStart = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowMenu);
 	Actions.OnLoad = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint);
 	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
+	Actions.OnCredits = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowCreditsMenu);
+	Actions.bBeta2Unlocked = bBeta2Unlocked;
+	if (WS2::IsBeta2Build() && GConfig)
+	{
+		Actions.OnVersionShortcut = FSimpleDelegate::CreateWeakLambda(this, [this]()
+		{
+			const bool bEnabled = !IsBeta2ProfileUnlocked();
+			GConfig->SetBool(TEXT("WS2.Beta2"), TEXT("Unlocked"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+			TraceNet(FString::Printf(TEXT("STARTUP beta2 enabled=%d"), bEnabled));
+			ShowTitleMenu();
+		});
+	}
 	Actions.OnExit = FSimpleDelegate::CreateWeakLambda(this, [this]()
 	{
 		TraceNet(TEXT("STARTUP quit"));
@@ -3625,9 +3992,166 @@ void AWS2PlayerController::ShowTitleMenu()
 	{
 		Actions.LoadStatus = FText::FromString(TEXT("Noch kein Einzelspielstand"));
 	}
+	if (UpdateService)
+	{
+		Actions.UpdateVisibility = TAttribute<EVisibility>::CreateLambda([this] { return UpdateBannerVisibility(); });
+		Actions.UpdateLabel = TAttribute<FText>::CreateLambda([this] { return UpdateBannerLabel(); });
+		Actions.OnOpenUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::OpenUpdateRelease);
+		Actions.OnDismissUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::DismissUpdate);
+	}
 	const WS2TitleMenu::FScreen Title = WS2TitleMenu::MakeTitle(Actions);
 	PresentMenu(Title.Widget, Title.InitialFocus);
 	TraceNet(FString::Printf(TEXT("STARTUP title canLoad=%d"), Save ? 1 : 0));
+}
+
+FString AWS2PlayerController::RunningVersion() const
+{
+	if (!CachedRunningVersion.IsEmpty())
+	{
+		return CachedRunningVersion;
+	}
+	FString Version;
+	if (GConfig)
+	{
+		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
+	}
+	CachedRunningVersion = Version;
+	return CachedRunningVersion;
+}
+
+const WS2Update::FRelease* AWS2PlayerController::FindAvailableUpdate() const
+{
+	const UWS2UpdateService* Updates = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWS2UpdateService>() : nullptr;
+	return Updates && Updates->IsUpdateAvailable() ? &Updates->GetAvailableRelease() : nullptr;
+}
+
+EVisibility AWS2PlayerController::UpdateBannerVisibility() const
+{
+	const WS2Update::FRelease* Release = FindAvailableUpdate();
+	if (!Release)
+	{
+		return EVisibility::Collapsed;
+	}
+	if (!CachedVisibilityTag.Equals(Release->Tag) || !CachedVisibilityDismissed.Equals(DismissedUpdateTag))
+	{
+		CachedVisibilityTag = Release->Tag;
+		CachedVisibilityDismissed = DismissedUpdateTag;
+		bCachedNoticeDue = WS2Update::ShouldShowNotice(RunningVersion(), Release->Tag, DismissedUpdateTag);
+	}
+	return bCachedNoticeDue ? EVisibility::Visible : EVisibility::Collapsed;
+}
+
+FText AWS2PlayerController::UpdateBannerLabel() const
+{
+	const WS2Update::FRelease* Release = FindAvailableUpdate();
+	if (!Release)
+	{
+		return FText::GetEmpty();
+	}
+	const FString Tag = WS2Update::DisplayVersion(Release->Tag);
+	if (!CachedUpdateLabelTag.Equals(Tag))
+	{
+		CachedUpdateLabelTag = Tag;
+		CachedUpdateLabel = FText::FromString(FString::Printf(TEXT("Version %s ist verfügbar"), *Tag));
+	}
+	return CachedUpdateLabel;
+}
+
+#if !UE_BUILD_SHIPPING
+void AWS2PlayerController::ScheduleUpdateSeams()
+{
+	float DismissAt = 0.f;
+	float OpenAt = 0.f;
+	float RecheckAt = 0.f;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2dismissat="), DismissAt);
+	FParse::Value(FCommandLine::Get(), TEXT("ws2openat="), OpenAt);
+	FParse::Value(FCommandLine::Get(), TEXT("ws2recheckat="), RecheckAt);
+	if (DismissAt <= 0.f && OpenAt <= 0.f && RecheckAt <= 0.f)
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE seams dismissAt=%.1f openAt=%.1f recheckAt=%.1f"), DismissAt, OpenAt, RecheckAt);
+	auto Schedule = [this](float At, FTimerDelegate Delegate)
+	{
+		if (At > 0.f)
+		{
+			FTimerHandle Handle;
+			GetWorldTimerManager().SetTimer(Handle, Delegate, At, false);
+		}
+	};
+	Schedule(DismissAt, FTimerDelegate::CreateUObject(this, &AWS2PlayerController::DismissUpdate));
+	Schedule(OpenAt, FTimerDelegate::CreateUObject(this, &AWS2PlayerController::OpenUpdateRelease));
+	Schedule(RecheckAt, FTimerDelegate::CreateWeakLambda(this, [this]() { WS2CheckForUpdates(); }));
+}
+#endif
+
+void AWS2PlayerController::OpenUpdateRelease()
+{
+	const WS2Update::FRelease* Release = FindAvailableUpdate();
+	if (!Release)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE open ignored reason=no-release"));
+		return;
+	}
+	if (Release->Url.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WS2 UPDATE open ignored reason=no-url tag=%s"), *Release->Tag);
+		return;
+	}
+	TraceNet(FString::Printf(TEXT("UPDATE open tag=%s"), *Release->Tag));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE open tag=%s url=%s"), *Release->Tag, *Release->Url);
+	FString LaunchError;
+	FPlatformProcess::LaunchURL(*Release->Url, nullptr, &LaunchError);
+	if (!LaunchError.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WS2 UPDATE open failed url=%s error=%s"), *Release->Url, *LaunchError);
+		TraceNet(FString::Printf(TEXT("UPDATE open failed error=%s"), *LaunchError));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE open handed off url=%s"), *Release->Url);
+	}
+}
+
+void AWS2PlayerController::DismissUpdate()
+{
+	const WS2Update::FRelease* Release = FindAvailableUpdate();
+	if (!Release)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE dismiss ignored reason=no-release"));
+		return;
+	}
+	DismissedUpdateTag = WS2Update::DisplayVersion(Release->Tag);
+	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE dismiss tag=%s"), *DismissedUpdateTag);
+	if (GConfig)
+	{
+		GConfig->SetString(TEXT("WS2.Update"), TEXT("DismissedTag"), *DismissedUpdateTag, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	TraceNet(FString::Printf(TEXT("UPDATE dismiss tag=%s"), *DismissedUpdateTag));
+}
+
+void AWS2PlayerController::WS2CheckForUpdates()
+{
+	if (UWS2UpdateService* Updates = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWS2UpdateService>() : nullptr)
+	{
+		TraceNet(TEXT("UPDATE manual check"));
+		Updates->EnsureStarted(RunningVersion());
+		Updates->CheckNow();
+	}
+}
+
+void AWS2PlayerController::WS2OpenUpdatePage()
+{
+	OpenUpdateRelease();
+}
+
+void AWS2PlayerController::ShowCreditsMenu()
+{
+	const WS2TitleMenu::FScreen Credits = WS2TitleMenu::MakeCredits(
+		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+	PresentMenu(Credits.Widget, Credits.InitialFocus);
+	TraceNet(TEXT("STARTUP credits"));
 }
 
 void AWS2PlayerController::ShowOptionsMenu()
@@ -4927,6 +5451,7 @@ void AWS2PlayerController::ShowClientLighting()
 
 void AWS2PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	RemoveLanChat();
 	if (IsLocalController())
 	{
 		WS2Settings::Save();

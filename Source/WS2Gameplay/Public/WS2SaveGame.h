@@ -84,11 +84,16 @@ class WS2GAMEPLAY_API UWS2SoloCheckpoint : public USaveGame
 public:
 	static constexpr int32 CurrentVersion = 1;
 	bool IsValidForCurrentData() const;
+	TArray<uint8> SerializeLanContinuation() const;
+	static UWS2SoloCheckpoint* ReadLanContinuation(const TArray<uint8>& Bytes);
 
 	UPROPERTY()
 	int32 Version = 0;
 	UPROPERTY()
 	int64 Generation = 0;
+
+	UPROPERTY()
+	bool bLanContinuation = false;
 	UPROPERTY()
 	FGuid RunId;
 	UPROPERTY()

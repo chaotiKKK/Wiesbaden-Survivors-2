@@ -2,6 +2,7 @@
 
 #include "WS2HeroHandPose.h"
 
+#include "WS2Audio.h"
 #include "WS2Crowd.h"
 #include "WS2Dart.h"
 #include "WS2GameMode.h"
@@ -257,11 +258,12 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bMelee = Kind == TEXT("melee");
 	const bool bAura = Kind == TEXT("aura");
 	const bool bChain = Kind == TEXT("chain");
+	const bool bGiftblick = Def->Id == TEXT("giftblick");
 	const bool bProjectile = !bMelee && !bAura && !bChain && Kind != TEXT("hitscan");
-	const float Clearance = bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
+	const float Clearance = bGiftblick ? 2.f : bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
 	const float Range = GetRange();
 	float TargetRange = Range * 1.4f;
-	if (bMelee)
+	if (bMelee || bGiftblick)
 	{
 		TargetRange = Range;
 	}
@@ -357,6 +359,8 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	const float Lifesteal = FMath::Max(0.f, TierData.Lifesteal + OwnerPawn->GetLifestealPct());
 	const FString& Kind = Def->Kind;
 	const bool bDart = DartRoundsRemaining != INDEX_NONE;
+	const bool bCrate = Def->Id == TEXT("getraenkekisten");
+	const bool bGiftblick = Def->Id == TEXT("giftblick");
 	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
 	LastBehavior = Kind;
 	int32 Hits = 0;
@@ -372,6 +376,38 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		Hits = Crowd->DamageArc(From, Direction, Range, Arc, Damage, bCrit, TierData.Element,
 			TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, Knockback, DamageDealt, Style);
 		LastBehavior = FString::Printf(TEXT("melee arc=%.0f range=%.0f hits=%d"), Arc, Range, Hits);
+	}
+	else if (bGiftblick)
+	{
+		const AWS2Arena* Arena = GameMode->GetArena();
+		if (!Arena)
+		{
+			return;
+		}
+		const FVector VisualOrigin = OwnerPawn->GetEyeBeamOrigin(Direction);
+		const FVector2D Eye = Arena->WorldToArena(FVector2D(VisualOrigin));
+		const FVector2D ToTarget = Target - Eye;
+		const FVector2D Gaze = ToTarget.IsNearlyZero() ? Direction : ToTarget.GetSafeNormal();
+		float Range = GetRange();
+		WS2ProjectileCover::FHit Block;
+		if (WS2ProjectileCover::FirstContact(Eye, Eye + Gaze * Range, 2.0, Arena->Blocks, Block))
+		{
+			Range *= static_cast<float>(Block.Time);
+		}
+		Crowd->RegisterShot();
+		if (Range > 1.f)
+		{
+			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, Eye, Eye + Gaze * Range, 0.f, 0.f, &VisualOrigin);
+			Hits = Crowd->DamageLine(Eye, Gaze, Range, Damage, bCrit, TierData.Element,
+				TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style);
+		}
+		LastBehavior = FString::Printf(TEXT("giftblick range=%.1f hits=%d"), Range, Hits);
+		static const bool bTraceGaze = FParse::Param(FCommandLine::Get(), TEXT("ws2giftblicktrace"));
+		if (bTraceGaze)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("GIFTBLICK hero=%s eyesZ=%.1f range=%.1f hits=%d"),
+				*OwnerPawn->HeroId, VisualOrigin.Z, Range, Hits));
+		}
 	}
 	else if (Kind == TEXT("hitscan"))
 	{
@@ -409,7 +445,10 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const int32 Pellets = bDart ? 1 : bCone ? FMath::Max(3, TierData.Pellets) : TierData.Pellets;
 		const float Spread = bDart ? 0.f : bCone && TierData.ConeRadians > 0.f ? TierData.ConeRadians * 0.5f
 			: (bCone ? FMath::Max(0.35f, TierData.Spread) : TierData.Spread);
-		const float Speed = bCharge ? TierData.Speed * 1.15f : TierData.Speed;
+		// The measured delay remains visible, but fast rounds read as rounds rather than slow streaks.
+		const bool bFastRound = !bDart && (Style == EWS2WeaponStyle::Brass || Style == EWS2WeaponStyle::Slug
+			|| Style == EWS2WeaponStyle::Scatter || Style == EWS2WeaponStyle::Rail);
+		const float Speed = TierData.Speed * (bFastRound ? 1.75f : bCharge ? 1.15f : 1.f);
 		const float Pierce = bCharge ? FMath::Max(99.f, TierData.Pierce)
 			: FMath::Max(0.f, TierData.Pierce + OwnerPawn->GetPierceBonus());
 		const float ExplosionRadiusScale = TierData.BlastRadius > 0.f
@@ -427,8 +466,12 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			Silhouette = EWS2ProjectileSilhouette::Dart;
 		}
+		if (bCrate)
+		{
+			Silhouette = EWS2ProjectileSilhouette::Crate;
+		}
 		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
-		if (!bDart)
+		if (!bDart && !bCrate)
 		{
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
@@ -442,7 +485,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
 			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
-			&Emitter, Silhouette);
+			&Emitter, Silhouette, &Target);
 		Hits = Pellets;
 		LastBehavior = FString::Printf(TEXT("%s pellets=%d spread=%.2f blast=%.0f element=%s"),
 			*Kind, Pellets, Spread, TierData.BlastRadius * ExplosionRadiusScale,
@@ -458,7 +501,14 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		OwnerPawn->Heal(TierData.Heal * Hits);
 	}
 
-	OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style);
+	if (bGiftblick)
+	{
+		OwnerPawn->MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::WeaponRail), OwnerPawn->GetActorLocation());
+	}
+	else
+	{
+		OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style);
+	}
 	if (GameMode && GameMode->IsNetVerifyActive())
 	{
 		const AController* Controller = OwnerPawn->GetController();

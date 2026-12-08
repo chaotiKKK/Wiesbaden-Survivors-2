@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Delegates/Delegate.h"
+#include "Layout/Visibility.h"
 #include "Misc/Attribute.h"
 
 class SWidget;
@@ -19,7 +20,14 @@ namespace WS2TitleMenu
 		FSimpleDelegate OnStart;
 		FSimpleDelegate OnLoad;
 		FSimpleDelegate OnOptions;
+		FSimpleDelegate OnCredits;
 		FSimpleDelegate OnExit;
+		FSimpleDelegate OnVersionShortcut;
+		TAttribute<EVisibility> UpdateVisibility;
+		TAttribute<FText> UpdateLabel;
+		FSimpleDelegate OnOpenUpdate;
+		FSimpleDelegate OnDismissUpdate;
+		bool bBeta2Unlocked = false;
 		TAttribute<bool> CanLoad{true};
 		TAttribute<FText> LoadStatus;
 	};
@@ -38,5 +46,6 @@ namespace WS2TitleMenu
 	TSharedRef<SWidget> WithBackNavigation(const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack);
 	FScreen MakeTitle(const FTitleActions& Actions);
 	FScreen MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack);
+	FScreen MakeCredits(FSimpleDelegate OnBack);
 	FScreen MakeRunMenu(const FRunActions& Actions);
 }

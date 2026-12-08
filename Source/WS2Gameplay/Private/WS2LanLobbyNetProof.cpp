@@ -136,7 +136,14 @@ void AWS2PlayerController::UpdateLanLobbyNetProof(const AWS2GameState* NetState)
 			{
 				WriteLobbyProofMarker(TEXT("FAIL invalid_host_transition")); Stage = 255; return;
 			}
-			WriteLobbyProofMarker(TEXT("HOST_RUN_PASS")); Stage = 255;
+			WriteLobbyProofMarker(TEXT("HOST_RUN_PASS"));
+			Stage = FParse::Param(FCommandLine::Get(), TEXT("ws2hostexitproof")) ? 5 : 255;
+			Since = Now;
+		}
+		else if (Stage == 5 && NetState->NumPlayers() == 2 && Now - Since >= 2.0)
+		{
+			Stage = 255;
+			BeginLocalDeparture(true);
 		}
 	}
 	else if (Stage == 0 && bLanWaitingLobbyShown && bMenuVisible && NetState->NumPlayers() == 2)

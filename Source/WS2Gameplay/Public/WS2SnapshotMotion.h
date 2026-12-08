@@ -18,6 +18,16 @@ namespace WS2SnapshotMotion
 		return PreviousAt > 0.0 ? FMath::Clamp(SampleAt - PreviousAt, 0.0, SnapshotInterval) : 0.0;
 	}
 
+	inline double EnemyBlendDuration(double PreviousSampleAt, double SampleAt, double PreviousArrivalAt, double ArrivalAt)
+	{
+		if (PreviousSampleAt <= 0.0 || SampleAt <= PreviousSampleAt)
+		{
+			return 0.0;
+		}
+		const double ArrivalInterval = PreviousArrivalAt > 0.0 ? ArrivalAt - PreviousArrivalAt : 0.0;
+		return FMath::Clamp(FMath::Max(SampleAt - PreviousSampleAt, ArrivalInterval), SnapshotInterval, 0.10);
+	}
+
 	inline double Progress(double Age, double Duration)
 	{
 		return Duration > 0.0 ? FMath::Clamp(Age / Duration, 0.0, 1.0) : 1.0;
@@ -34,5 +44,11 @@ namespace WS2SnapshotMotion
 		constexpr double MaxContinuousStep = 96.0;
 		return Displayed && FVector::DistSquared(Displayed->Position, Target.Position) <= FMath::Square(MaxContinuousStep)
 			? *Displayed : Target;
+	}
+
+	inline FVector PawnBlendOrigin(const FVector& Target, const FVector& Displayed)
+	{
+		constexpr double SnapDistance = 110.0;
+		return FVector::DistSquared(Displayed, Target) <= FMath::Square(SnapDistance) ? Displayed : Target;
 	}
 }

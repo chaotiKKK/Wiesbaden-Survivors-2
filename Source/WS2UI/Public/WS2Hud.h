@@ -6,6 +6,8 @@
 #include "Widgets/SCompoundWidget.h"
 #include "WS2RunState.h"
 
+class SButton;
+class STextBlock;
 class UTexture2D;
 
 struct FWS2AbilityScreenPath
@@ -23,6 +25,7 @@ enum class EWS2AbilityPathLayer : uint8
 {
 	World,
 	ScreenEdge,
+	LocalBlade,
 	All
 };
 
@@ -56,8 +59,45 @@ public:
 	void Construct(const FArguments& InArgs);
 	FString GetShopProofSummary() const;
 	bool IsShopInventoryOpen() const;
+	void AddMaterialFlight(FVector2D ViewportPosition, int32 Amount);
+	void ClearMaterialFlights();
+	void UpdateOverlayFocus(int32 UserIndex);
+	bool CloseShopInventory();
+	void PlayShopSlapFlash();
+	/** Starts the local player-hurt flash in the colour of the damage source. */
+	void PlayHurtFlash(float Severity, const FLinearColor& Tint);
 
 private:
+	struct FMaterialFlight
+	{
+		FVector2D ViewportPosition;
+		double StartedAt;
+		int32 Count;
+		mutable bool bTracedFlight = false;
+		mutable bool bTracedArrival = false;
+	};
+	int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	int32 PaintHurtOverlay(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const;
+	EActiveTimerReturnType AdvanceTransientEffects(double CurrentTime, float DeltaTime);
+	void RequestTransientPaint();
+	double ShopSlapFlashAt = -1.0;
+	FLinearColor HurtTint = FLinearColor(0.86f, 0.06f, 0.05f);
+	float HurtSeverity = 0.f;
+	double HurtStartedAt = -1.0;
+	TArray<FMaterialFlight, TInlineAllocator<8>> MaterialFlights;
+	TSharedPtr<STextBlock> MaterialCounter;
+	bool bTransientTimerActive = false;
+
+	TArray<TSharedPtr<SButton>> ShopPurchaseButtons;
+	TArray<TSharedPtr<SButton>> ShopReservationButtons;
+	TArray<TSharedPtr<SButton>> ShopInventoryButtons;
+	TSharedPtr<SButton> ShopRerollButton;
+	TSharedPtr<SButton> ShopInventoryToggle;
+	TSharedPtr<SButton> ShopReadyButton;
+	TSharedPtr<SButton> RestartRunButton;
+	TSharedPtr<SButton> LeaveRunButton;
+
 	struct FShopCard
 	{
 		FText Title;
@@ -82,6 +122,8 @@ private:
 	FText HeroText() const;
 	FText WeaponText() const;
 	const FSlateBrush* WeaponSpriteBrush() const;
+	const FSlateBrush* WeaponPortrait(FName Id) const;
+	const FSlateBrush* StatPortrait(FName Id) const;
 	FText StatusText() const;
 	FText LevelText() const;
 	FText AbilityNameText() const;
@@ -123,6 +165,7 @@ private:
 		FSlateImageBrush Brush;
 	};
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> WeaponSprites;
+	mutable TMap<FName, TUniquePtr<FWeaponSprite>> StatPortraits;
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> ItemPortraits;
 
 	TSharedPtr<FWS2RunState> State;

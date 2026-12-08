@@ -1,5 +1,7 @@
 #include "WS2Arena.h"
 
+#include "WS2BrandmauerScreen.h"
+
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/StaticArray.h"
@@ -591,6 +593,10 @@ void AWS2Arena::Build()
 
 	AddArenaMods();
 	BuildAtmosphere();
+	if (WS2Brandmauer::IsActive() && WS2Brandmauer::HasStartedRun())
+	{
+		BuildBrandmauerDressing();
+	}
 	TraceOpenRimMaterials();
 	if (FParse::Param(FCommandLine::Get(), TEXT("ws2openarenatrace")))
 	{
@@ -1782,6 +1788,7 @@ void AWS2Arena::Tick(float DeltaSeconds)
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		AnimateAtmosphere(GetWorld()->GetTimeSeconds());
+		AnimateBrandmauerDressing(GetWorld()->GetTimeSeconds());
 	}
 	if (MovingWalls.IsEmpty() || MovingWallPhase < 0.0 || GetWorld()->IsPaused())
 	{

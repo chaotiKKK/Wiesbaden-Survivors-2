@@ -35,7 +35,7 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
     Mode->PlayerPawns = {A, B};
     Mode->ControllerPawns.Add(Host, A);
     Mode->ControllerPawns.Add(Guest, B);
-    const WS2::FItemDef* ScarceItem = WS2::FDatabase::Get().FindItem(TEXT("sturmgewicht"));
+    const WS2::FItemDef* ScarceItem = WS2::FDatabase::Get().FindItem(TEXT("lupe"));
     if (!TestNotNull(TEXT("scarcity fixture item"), ScarceItem))
     {
         World->DestroyWorld(false); return false;
@@ -91,6 +91,9 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
         Card.Id = ScarceItem->Id;
         Card.Label = ScarceItem->Name;
         Card.Cost = ScarceItem->Price;
+        const int32 StartingBalance = Economy->StartingMaterials;
+        TestTrue(TEXT("one wallet can cover one offer but cannot cover both purchases"),
+            Card.Cost <= StartingBalance && Card.Cost * 2 > StartingBalance);
         auto& ShopA = Economy->PersonalShops.FindChecked(A);
         auto& ShopB = Economy->PersonalShops.FindChecked(B);
         Economy->SetPersonalOffers(ShopA, {Card});
@@ -110,15 +113,15 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("no temporary host budget or offers before slot assignment"),
             UnassignedHud.Materials == 0 && UnassignedHud.ShopOffers.IsEmpty());
         TestTrue(TEXT("both HUDs identify personal material"), FirstHud.bPersonalMaterials && SecondHud.bPersonalMaterials);
-        TestEqual(TEXT("first player starts with 80 personally spendable materials"), FirstHud.Materials, 80);
-        TestEqual(TEXT("second player starts with 80 personally spendable materials"), SecondHud.Materials, 80);
+        TestEqual(TEXT("first player gets the full personal starting balance"), FirstHud.Materials, StartingBalance);
+        TestEqual(TEXT("second player gets the full personal starting balance"), SecondHud.Materials, StartingBalance);
         TestTrue(TEXT("first player can buy their own offer"), Economy->PickShop(0, First, FirstRevision));
         TestFalse(TEXT("stale repeat does not charge the first player again"), Economy->PickShop(0, First, FirstRevision));
         Economy->UpdateNetState();
         EconomyNet->BuildHudState(FirstSlot, FirstHud);
         EconomyNet->BuildHudState(SecondSlot, SecondHud);
-        TestEqual(TEXT("first purchase debits only its owner"), FirstHud.Materials, 80 - Card.Cost);
-        TestEqual(TEXT("other player's purchasing power is independent"), SecondHud.Materials, 80);
+        TestEqual(TEXT("first purchase debits only its owner"), FirstHud.Materials, StartingBalance - Card.Cost);
+        TestEqual(TEXT("other player's purchasing power is independent"), SecondHud.Materials, StartingBalance);
         TestTrue(TEXT("both can buy under scarcity regardless of ordering"), Economy->PickShop(0, Second, SecondRevision));
     }
     Mode->bRunStarted = true;

@@ -2,15 +2,18 @@
 #include "WS2AbilityTuning.h"
 #include "WS2InterfaceStyle.h"
 
+#include "WS2CombatFeel.h"
 #include "WS2Data.h"
 #include "WS2Dart.h"
 
 #include "Brushes/SlateColorBrush.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
+#include "ImageUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -35,6 +38,12 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Hud, Log, All);
 
 namespace
 {
+	UTexture2D* LoadCatalogIcon(const TCHAR* Folder, const FString& Id)
+	{
+		const FString Filename = FPaths::ProjectContentDir() / TEXT("Data/Icons") / Folder / (Id.ToLower() + TEXT(".png"));
+		return FPaths::FileExists(Filename) ? FImageUtils::ImportFileAsTexture2D(Filename) : nullptr;
+	}
+
 	const FLinearColor LabelColor(0.56f, 0.66f, 0.77f, 1.f);
 	const FLinearColor ValueColor(0.94f, 0.97f, 1.f, 1.f);
 	const FLinearColor AccentColor = WS2InterfaceStyle::Accent;
@@ -43,6 +52,11 @@ namespace
 	const FLinearColor ShopTile(0.025f, 0.090f, 0.132f, 1.f);
 	const FLinearColor ShopKey(0.022f, 0.143f, 0.178f, 1.f);
 	const FLinearColor RewardColor(0.48f, 0.90f, 0.69f, 1.f);
+	constexpr double ShopSlapFlashSeconds = 0.23;
+	constexpr double MaterialOrbFlightSeconds = 0.39;
+	constexpr double MaterialOrbSpacingSeconds = 0.044;
+	constexpr double MaterialArrivalSeconds = 0.15;
+	constexpr int32 MaxMaterialFlights = 8;
 	const FLinearColor ShortageColor(1.f, 0.62f, 0.53f, 1.f);
 	const FLinearColor ResultShade(0.005f, 0.014f, 0.023f, 0.72f);
 	const FLinearColor ResultPanelColor(0.015f, 0.027f, 0.042f, 0.99f);
@@ -231,7 +245,8 @@ namespace
 				}
 				const bool bBossWarning = Path.BossSerial > 0;
 				const float Opacity = Path.Tint.A * (Path.bAccent && !bBossWarning ? 0.58f : 1.f);
-				const float Thickness = (bBossWarning ? (Path.bAccent ? 1.7f : 2.6f) : (Path.bAccent ? 1.1f : 2.f)) * Unit;
+				const float LineWidth = bBossWarning ? (Path.bAccent ? 1.7f : 2.6f) : (Path.bAccent ? 1.1f : 2.f);
+				const float Thickness = (PathLayer == EWS2AbilityPathLayer::LocalBlade ? 2.8f : LineWidth) * Unit;
 				const FLinearColor Edge(0.012f, 0.020f, 0.032f, Opacity);
 				Path.Tint.A = Opacity;
 				if (bBossWarning && !Path.bAccent)
@@ -352,8 +367,16 @@ namespace
 	};
 
 	TSharedRef<SWidget> StatRow(bool bMobile, const FString& Label, TAttribute<FText> Value,
-		TAttribute<FText> Pickup = TAttribute<FText>())
+		TAttribute<FText> Pickup = TAttribute<FText>(), TSharedPtr<STextBlock>* CounterWidget = nullptr)
 	{
+		TSharedRef<STextBlock> ValueText = SNew(STextBlock)
+			.Text(Value)
+			.Font_Lambda([bMobile] { return WS2InterfaceStyle::Font(bMobile ? 26.f : 15.f); })
+			.ColorAndOpacity(ValueColor);
+		if (CounterWidget)
+		{
+			*CounterWidget = ValueText;
+		}
 		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 1.f, 12.f, 1.f)
 			[
@@ -363,12 +386,7 @@ namespace
 				.ColorAndOpacity(LabelColor)
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-			[
-				SNew(STextBlock)
-				.Text(Value)
-				.Font_Lambda([bMobile] { return WS2InterfaceStyle::Font(bMobile ? 26.f : 15.f); })
-				.ColorAndOpacity(ValueColor)
-			];
+			[ ValueText ];
 		if (Pickup.IsSet())
 		{
 			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
@@ -439,6 +457,295 @@ namespace
 	}
 }
 
+void SWS2Hud::AddMaterialFlight(FVector2D ViewportPosition, int32 Amount)
+{
+	if (MaterialFlights.Num() == MaxMaterialFlights)
+	{
+		return;
+	}
+	const int32 OrbCount = Amount >= 5 ? 3 : FMath::Min(Amount, 2);
+	MaterialFlights.Add({ViewportPosition, FPlatformTime::Seconds(), OrbCount});
+	RequestTransientPaint();
+}
+
+void SWS2Hud::PlayShopSlapFlash()
+{
+	ShopSlapFlashAt = FPlatformTime::Seconds();
+	RequestTransientPaint();
+}
+
+void SWS2Hud::PlayHurtFlash(float Severity, const FLinearColor& Tint)
+{
+	HurtSeverity = FMath::Clamp(Severity, 0.f, 1.f);
+	HurtTint = Tint;
+	HurtStartedAt = FPlatformTime::Seconds();
+	RequestTransientPaint();
+}
+
+void SWS2Hud::RequestTransientPaint()
+{
+	if (!bTransientTimerActive)
+	{
+		bTransientTimerActive = true;
+		RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2Hud::AdvanceTransientEffects));
+	}
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+void SWS2Hud::ClearMaterialFlights()
+{
+	MaterialFlights.Reset();
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+EActiveTimerReturnType SWS2Hud::AdvanceTransientEffects(double, float)
+{
+	const double Now = FPlatformTime::Seconds();
+	MaterialFlights.RemoveAll([Now](const FMaterialFlight& Flight)
+	{
+		return Now - Flight.StartedAt >= MaterialOrbFlightSeconds
+			+ (Flight.Count - 1) * MaterialOrbSpacingSeconds + MaterialArrivalSeconds;
+	});
+	Invalidate(EInvalidateWidgetReason::Paint);
+	const bool bHurtFading = HurtStartedAt >= 0.0 && Now - HurtStartedAt < WS2CombatFeel::HurtFlashSeconds() + 0.2;
+	const bool bLowHealth = State.IsValid() && State->Hp > 0.f && !State->bShopOpen && !HasRunResult() &&
+		HpPercent() < WS2CombatFeel::LowHealthFraction();
+	bTransientTimerActive = !MaterialFlights.IsEmpty() || Now - ShopSlapFlashAt < ShopSlapFlashSeconds ||
+		bHurtFading || bLowHealth;
+	return bTransientTimerActive ? EActiveTimerReturnType::Continue : EActiveTimerReturnType::Stop;
+}
+
+int32 SWS2Hud::PaintHurtOverlay(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const
+{
+	if (!State.IsValid() || State->bShopOpen || HasRunResult())
+	{
+		return LayerId;
+	}
+	const FVector2D Size = Geometry.GetLocalSize();
+	if (Size.X <= 0.0 || Size.Y <= 0.0)
+	{
+		return LayerId;
+	}
+	const double Now = FPlatformTime::Seconds();
+	const WS2CombatFeel::FHurtView Hurt = WS2CombatFeel::HurtFeedback(
+		HurtSeverity, Now - HurtStartedAt, HpPercent(), Now);
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+	const FPaintGeometry Full = Geometry.ToPaintGeometry();
+	int32 Layer = LayerId;
+	if (Hurt.TintAlpha > 0.002f)
+	{
+		FSlateDrawElement::MakeBox(OutDrawElements, ++Layer, Full, White, ESlateDrawEffect::None,
+			HurtTint.CopyWithNewOpacity(Hurt.TintAlpha));
+	}
+	if (Hurt.Pulse > 0.002f)
+	{
+		// The heartbeat is a frame, not a wash: it stays readable next to the
+		// existing damage arcs, never hides the arena and stays red even when the
+		// last hit was poison, so danger does not inherit a damage-source colour.
+		const FLinearColor FrameTint(0.86f, 0.045f, 0.05f, 0.16f * Hurt.Pulse);
+		const double BandWidth = Size.X * 0.03;
+		const double BandHeight = Size.Y * 0.03;
+		const auto Band = [&](double X, double Y, double Width, double Height)
+		{
+			FSlateDrawElement::MakeBox(OutDrawElements, Layer + 1,
+				Geometry.ToPaintGeometry(FVector2f(static_cast<float>(Width), static_cast<float>(Height)),
+					FSlateLayoutTransform(FVector2f(static_cast<float>(X), static_cast<float>(Y)))),
+				White, ESlateDrawEffect::None, FrameTint);
+		};
+		Band(0.0, 0.0, Size.X, BandHeight);
+		Band(0.0, Size.Y - BandHeight, Size.X, BandHeight);
+		Band(0.0, 0.0, BandWidth, Size.Y);
+		Band(Size.X - BandWidth, 0.0, BandWidth, Size.Y);
+		Layer += 1;
+	}
+	// The down state belongs to the revive panel; a dark overlay here would sit on
+	// top of it and make the one readable message harder to read.
+	return Layer;
+}
+
+int32 SWS2Hud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	int32 BaseLayer = SCompoundWidget::OnPaint(
+		Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	const double Now = FPlatformTime::Seconds();
+	const double FlashAge = Now - ShopSlapFlashAt;
+	if (State.IsValid() && State->bShopOpen && FlashAge >= 0.0 && FlashAge < ShopSlapFlashSeconds)
+	{
+		const float Alpha = 0.43f * FMath::Square(1.f - static_cast<float>(FlashAge / ShopSlapFlashSeconds));
+		FSlateDrawElement::MakeBox(OutDrawElements, ++BaseLayer, AllottedGeometry.ToPaintGeometry(),
+			FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(1.f, 0.028f, 0.045f, Alpha));
+	}
+	BaseLayer = PaintHurtOverlay(OutDrawElements, AllottedGeometry, BaseLayer);
+	if (MaterialFlights.IsEmpty() || !MaterialCounter.IsValid() || !State.IsValid() || State->bShopOpen || HasRunResult())
+	{
+		return BaseLayer;
+	}
+
+	const FGeometry& CounterGeometry = MaterialCounter->GetCachedGeometry();
+	const FVector2D CounterSize(CounterGeometry.GetLocalSize().ComponentMin(MaterialCounter->GetDesiredSize()));
+	if (CounterSize.X <= 0.0 || CounterSize.Y <= 0.0)
+	{
+		return BaseLayer;
+	}
+	const FVector2D Destination(AllottedGeometry.AbsoluteToLocal(CounterGeometry.LocalToAbsolute(CounterSize * 0.5)));
+	const FVector2D Size = AllottedGeometry.GetLocalSize();
+	const float Dpi = AllottedGeometry.GetAccumulatedLayoutTransform().GetScale();
+	const float Unit = FMath::Clamp(static_cast<float>(Size.Y) * Dpi / 720.f, 0.78f, 1.65f) / Dpi;
+	const int32 Layer = BaseLayer + 1;
+	const FPaintGeometry Canvas = AllottedGeometry.ToPaintGeometry();
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+	const auto DrawOrb = [&](FVector2D Center, float Diameter, int32 OrbLayer, const FLinearColor& Color)
+	{
+		const FPaintGeometry Geometry = AllottedGeometry.ToPaintGeometry(FVector2f(Diameter, Diameter),
+			FSlateLayoutTransform(FVector2f(Center - FVector2D(Diameter * 0.5))));
+		FSlateDrawElement::MakeRotatedBox(OutDrawElements, OrbLayer, Geometry, White,
+			ESlateDrawEffect::NoPixelSnapping, UE_PI / 4.f, TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement, Color);
+	};
+
+	static const FString ShotPath = []
+	{
+		FString Value;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2materialshot="), Value);
+		return Value;
+	}();
+	static const bool bProof = FParse::Param(FCommandLine::Get(), TEXT("ws2materialflighttrace")) || !ShotPath.IsEmpty();
+	static bool bRequestedShot = false;
+	float Arrival = 0.f;
+	for (const FMaterialFlight& Flight : MaterialFlights)
+	{
+		const FVector2D Start = Flight.ViewportPosition * Size;
+		for (int32 Index = 0; Index < Flight.Count; ++Index)
+		{
+			const double Age = Now - Flight.StartedAt - Index * MaterialOrbSpacingSeconds;
+			if (Age < 0.0)
+			{
+				continue;
+			}
+			if (Age >= MaterialOrbFlightSeconds)
+			{
+				const float Pulse = 1.f - static_cast<float>((Age - MaterialOrbFlightSeconds) / MaterialArrivalSeconds);
+				Arrival = FMath::Max(Arrival, Pulse);
+				if (bProof && !Flight.bTracedArrival)
+				{
+					Flight.bTracedArrival = true;
+					UE_LOG(LogWS2Hud, Display, TEXT("MATERIAL HUD ARRIVAL target=(%.1f,%.1f) counter=\"%s\""),
+						Destination.X, Destination.Y, *MaterialCounter->GetText().ToString());
+				}
+				continue;
+			}
+
+			const auto PositionAt = [&](double T)
+			{
+				const double Travel = T * (0.65 + 0.35 * T);
+				const double Arc = 4.0 * T * (1.0 - T);
+				const FVector2D Lift((Index - 1) * Size.Y * 0.045, -Size.Y * (0.12 + Index * 0.026));
+				return FMath::Lerp(Start, Destination, Travel) + Lift * Arc;
+			};
+			const double Progress = Age / MaterialOrbFlightSeconds;
+			const FVector2D Position = PositionAt(Progress);
+			const FVector2D Tail = PositionAt(FMath::Max(0.0, Progress - 0.10));
+			const float OrbSize = Unit * FMath::Lerp(14.0f, 7.0f, static_cast<float>(Progress));
+			const FLinearColor Glow(0.21f, 1.f, 0.57f, 0.60f);
+			FSlateDrawElement::MakeLines(OutDrawElements, Layer, Canvas, {FVector2f(Tail), FVector2f(Position)},
+				ESlateDrawEffect::NoPixelSnapping, Glow, true, 3.5f * Unit);
+			DrawOrb(Position, OrbSize + 4.f * Unit, Layer + 1, FLinearColor(0.015f, 0.052f, 0.051f, 0.96f));
+			DrawOrb(Position, OrbSize, Layer + 2, FLinearColor(0.26f, 1.f, 0.62f, 1.f));
+			DrawOrb(Position - FVector2D(0.8, 1.3) * Unit, OrbSize * 0.40f, Layer + 3, FLinearColor(0.96f, 1.f, 0.78f, 1.f));
+			if (bProof && !Flight.bTracedFlight && Progress >= 0.32 && Progress < 0.69)
+			{
+				Flight.bTracedFlight = true;
+				UE_LOG(LogWS2Hud, Display, TEXT("MATERIAL HUD FLIGHT start=(%.1f,%.1f) orb=(%.1f,%.1f) target=(%.1f,%.1f) orbs=%d canvas=(%.1f,%.1f)"),
+					Start.X, Start.Y, Position.X, Position.Y, Destination.X, Destination.Y, Flight.Count, Size.X, Size.Y);
+				if (GFrameCounter >= 165 && !bRequestedShot && !ShotPath.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+				{
+					bRequestedShot = true;
+					FScreenshotRequest::RequestScreenshot(ShotPath, true, false);
+				}
+			}
+		}
+	}
+	if (Arrival > 0.f)
+	{
+		const FVector2f Center(Destination);
+		const float W = static_cast<float>(CounterSize.X * CounterGeometry.GetAccumulatedLayoutTransform().GetScale() / Dpi) * 0.5f;
+		const float H = static_cast<float>(CounterSize.Y * CounterGeometry.GetAccumulatedLayoutTransform().GetScale() / Dpi) * 0.5f;
+		const FVector2f Extent(W + (8.f - 4.f * Arrival) * Unit, H + (5.f - 4.f * Arrival) * Unit);
+		const FVector2f NW = Center - Extent;
+		const FVector2f SE = Center + Extent;
+		FSlateDrawElement::MakeLines(OutDrawElements, Layer + 3, Canvas, {NW, {SE.X, NW.Y}, SE, {NW.X, SE.Y}, NW},
+			ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.34f, 1.f, 0.64f, Arrival * 0.94f), true, 1.8f * Unit);
+	}
+	return Layer + 3;
+}
+
+void SWS2Hud::UpdateOverlayFocus(int32 UserIndex)
+{
+	if (!State.IsValid() || !FSlateApplication::IsInitialized())
+	{
+		return;
+	}
+	FSlateApplication& Slate = FSlateApplication::Get();
+	const TSharedPtr<SWidget> Focused = Slate.GetUserFocusedWidget(UserIndex);
+	TArray<TSharedPtr<SButton>, TInlineAllocator<12>> Candidates;
+	if (HasRunResult())
+	{
+		Candidates.Add(RestartRunButton);
+		Candidates.Add(LeaveRunButton);
+	}
+	else if (State->bShopOpen && !State->bWaitingForShopPeers)
+	{
+		if (IsShopInventoryOpen())
+		{
+			Candidates.Add(ShopInventoryToggle);
+			Candidates.Append(ShopInventoryButtons);
+		}
+		else
+		{
+			Candidates.Append(ShopPurchaseButtons);
+			if (!State->bLevelUp)
+			{
+				Candidates.Append(ShopReservationButtons);
+				Candidates.Add(ShopReadyButton);
+				Candidates.Add(ShopInventoryToggle);
+				Candidates.Add(ShopRerollButton);
+			}
+		}
+	}
+	const auto CanFocus = [](const TSharedPtr<SButton>& Button)
+	{
+		return Button.IsValid() && Button->GetVisibility().IsVisible() && Button->IsEnabled();
+	};
+	for (const TSharedPtr<SButton>& Button : Candidates)
+	{
+		if (Focused == Button && CanFocus(Button))
+		{
+			return;
+		}
+	}
+	for (const TSharedPtr<SButton>& Button : Candidates)
+	{
+		if (CanFocus(Button) && Slate.SetUserFocus(UserIndex, Button, EFocusCause::Navigation))
+		{
+			return;
+		}
+	}
+	if (Focused.IsValid() && HasUserFocusedDescendants(UserIndex))
+	{
+		Slate.SetUserFocusToGameViewport(UserIndex, EFocusCause::SetDirectly);
+	}
+}
+
+bool SWS2Hud::CloseShopInventory()
+{
+	if (!IsShopInventoryOpen())
+	{
+		return false;
+	}
+	InventoryRun = InventoryWave = PendingRecycleSlot = PendingRecycleRevision = INDEX_NONE;
+	return true;
+}
+
 void SWS2Hud::Construct(const FArguments& InArgs)
 {
 	State = InArgs._State;
@@ -453,6 +760,9 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	OnSkipShop = InArgs._OnSkipShop;
 	OnRestartRun = InArgs._OnRestartRun;
 	OnLeaveRun = InArgs._OnLeaveRun;
+	ShopPurchaseButtons.SetNum(ShopSlotCount);
+	ShopReservationButtons.SetNum(ShopSlotCount);
+	ShopInventoryButtons.SetNum(FWS2ShopWeaponSlot::Count);
 
 	const TSharedRef<STextBlock> WeaponLabel = SNew(STextBlock)
 		.Text(this, &SWS2Hud::WeaponText)
@@ -634,7 +944,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 12.f, false); })
 						.ColorAndOpacity_Lambda([this]
 						{
-							return FSlateColor(State.IsValid() && State->WaveStartCountdown >= 0.f ? AccentColor : LabelColor);
+							return FSlateColor(State.IsValid() && State->Clock.Mode == EWS2WaveClockMode::Countdown ? AccentColor : LabelColor);
 						})
 					]
 				)
@@ -649,7 +959,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("GEGNER"), TAttribute<FText>::CreateLambda([this] { return EnemyText(); })) ]
 					+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("BESIEGT"), TAttribute<FText>::CreateLambda([this] { return KillsText(); })) ]
-					+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("MATERIAL"), TAttribute<FText>::CreateLambda([this] { return MaterialsText(); }), InArgs._MaterialPickup) ]
+					+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("MATERIAL"), TAttribute<FText>::CreateLambda([this] { return MaterialsText(); }), InArgs._MaterialPickup, &MaterialCounter) ]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						SNew(SBox).Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
@@ -786,7 +1096,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Left)
 							[
-								SNew(SButton)
+								SAssignNew(ShopRerollButton, SButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return IsShopInventoryOpen() ? EVisibility::Collapsed : EVisibility::Visible; })
@@ -806,7 +1116,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 							+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f)
 							[
-								SNew(SButton)
+								SAssignNew(ShopInventoryToggle, SButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return State.IsValid() && !State->ShopWeaponSlots.IsEmpty()
@@ -814,12 +1124,10 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.AccessibleText_Lambda([this] { return FText::FromString(IsShopInventoryOpen() ? TEXT("Angebote") : TEXT("Waffenplätze")); })
 								.OnClicked_Lambda([this]
 								{
-									if (State.IsValid())
+									if (State.IsValid() && !CloseShopInventory())
 									{
-										const bool bClose = IsShopInventoryOpen();
-										InventoryRun = bClose ? INDEX_NONE : State->RunSerial;
-										InventoryWave = bClose ? INDEX_NONE : State->Wave;
-										PendingRecycleSlot = PendingRecycleRevision = INDEX_NONE;
+										InventoryRun = State->RunSerial;
+										InventoryWave = State->Wave;
 									}
 									return FReply::Handled();
 								})
@@ -832,7 +1140,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 							+ SHorizontalBox::Slot().AutoWidth().HAlign(HAlign_Right)
 							[
-								SNew(SButton)
+								SAssignNew(ShopReadyButton, SButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return State.IsValid() && State->bCanSkipShop && OnSkipShop.IsBound()
@@ -927,6 +1235,13 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			SNew(SWS2AbilityTelegraphs)
 			.GatherAbilityPaths(InArgs._GatherAbilityPaths)
 			.PathLayer(EWS2AbilityPathLayer::ScreenEdge)
+			.Visibility(EVisibility::HitTestInvisible)
+		]
+		+ SOverlay::Slot(4)
+		[
+			SNew(SWS2AbilityTelegraphs)
+			.GatherAbilityPaths(InArgs._GatherAbilityPaths)
+			.PathLayer(EWS2AbilityPathLayer::LocalBlade)
 			.Visibility(EVisibility::HitTestInvisible)
 		]
 	];
@@ -1027,7 +1342,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							SNew(SHorizontalBox)
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
 							[
-								SNew(SButton)
+								SAssignNew(RestartRunButton, SButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(FMargin(14.f, 12.f))
 								.Visibility_Lambda([this] { return State.IsValid() && State->bCanRestartRun && OnRestartRun.IsBound()
@@ -1038,7 +1353,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							]
 							+ SHorizontalBox::Slot().FillWidth(1.f)
 							[
-								SNew(SButton)
+								SAssignNew(LeaveRunButton, SButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(FMargin(14.f, 12.f))
 								.IsEnabled_Lambda([this] { return OnLeaveRun.IsBound(); })
@@ -1312,7 +1627,11 @@ SWS2Hud::FWeaponSprite::FWeaponSprite(UTexture2D* InTexture)
 
 const FSlateBrush* SWS2Hud::WeaponSpriteBrush() const
 {
-	const FName Id = State.IsValid() ? State->PresentedWeaponId : NAME_None;
+	return WeaponPortrait(State.IsValid() ? State->PresentedWeaponId : NAME_None);
+}
+
+const FSlateBrush* SWS2Hud::WeaponPortrait(FName Id) const
+{
 	if (Id.IsNone())
 	{
 		return nullptr;
@@ -1323,20 +1642,14 @@ const FSlateBrush* SWS2Hud::WeaponSpriteBrush() const
 	}
 
 	const FString Key = Id.ToString();
-	WS2::FDatabase& Db = WS2::FDatabase::Get();
-	if (!Db.EnsureLoaded())
-	{
-		return nullptr;
-	}
 	TUniquePtr<FWeaponSprite>& Cached = WeaponSprites.Add(Id);
-	if (!Db.Heroes.ContainsByPredicate([&Key](const WS2::FHeroDef& Hero) { return Hero.StartWeapon == Key; }))
-	{
-		return nullptr;
-	}
-
 	const FString Asset = TEXT("T_WS2Starter_") + Key;
 	const FString Path = FString::Printf(TEXT("/Game/Art/Weapons/Starter/%s.%s"), *Asset, *Asset);
-	UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UTexture2D* Texture = LoadCatalogIcon(TEXT("Weapons"), Key);
+	if (!Texture)
+	{
+		Texture = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
 	if (!Texture)
 	{
 		return nullptr;
@@ -1349,6 +1662,20 @@ const FSlateBrush* SWS2Hud::WeaponSpriteBrush() const
 		UE_LOG(LogWS2Hud, Display, TEXT("WEAPON HUD SPRITE id=%s asset=%s"), *Key, *Texture->GetPathName());
 	}
 	return &Cached->Brush;
+}
+
+const FSlateBrush* SWS2Hud::StatPortrait(FName Id) const
+{
+	if (const TUniquePtr<FWeaponSprite>* Cached = StatPortraits.Find(Id))
+	{
+		return *Cached ? &(*Cached)->Brush : nullptr;
+	}
+	TUniquePtr<FWeaponSprite>& Cached = StatPortraits.Add(Id);
+	if (UTexture2D* Texture = LoadCatalogIcon(TEXT("Stats"), Id.ToString()))
+	{
+		Cached = MakeUnique<FWeaponSprite>(Texture);
+	}
+	return Cached ? &Cached->Brush : nullptr;
 }
 
 const FSlateBrush* SWS2Hud::ShopItemPortrait(FName Id) const
@@ -1379,7 +1706,7 @@ FText SWS2Hud::WaveText() const
 	{
 		return FText::GetEmpty();
 	}
-	if (State->WaveStartCountdown >= 0.f)
+	if (State->Clock.Mode == EWS2WaveClockMode::Countdown)
 	{
 		return FText::FromString(FString::Printf(TEXT("WELLE %d"), State->Wave + 1));
 	}
@@ -1394,23 +1721,11 @@ FText SWS2Hud::TimerText() const
 	{
 		return FText::GetEmpty();
 	}
-	if (State->WaveStartCountdown >= 0.f)
-	{
-		const int32 Seconds = FMath::CeilToInt(State->WaveStartCountdown);
-		return Seconds > 0
-			? FText::FromString(FString::Printf(TEXT("Start in %d s"), Seconds))
-			: FText::FromString(TEXT("Startet …"));
-	}
-	if (State->bShopOpen && !State->bWaveActive)
-	{
-		return bMobileLayout ? FText::FromString(State->bLevelUp ? TEXT("Stufenaufstieg") : TEXT("Händler"))
-			: FText::FromString(FString::Printf(TEXT("Vorbereitung auf Welle %d"), State->Wave + 1));
-	}
-	if (bMobileLayout)
-	{
-		return FText::FromString(FString::Printf(TEXT("%.0f s"), FMath::CeilToFloat(State->WaveTimeLeft)));
-	}
-	return FText::FromString(FString::Printf(TEXT("%.0f s  |  %d Gegner aktiv"), FMath::CeilToFloat(State->WaveTimeLeft), State->AliveEnemies));
+	// Formatting lives in WS2::WaveClock::FormatHud, which renders running-wave
+	// seconds only when Clock.bTimedWave is set; the pre-wave countdown is a
+	// separate mode. The automation test pins both texts without the widget.
+	return FText::FromString(WS2::WaveClock::FormatHud(State->Clock, State->Wave, State->bShopOpen,
+		State->bWaveActive, State->bLevelUp, bMobileLayout, State->AliveEnemies));
 }
 
 FText SWS2Hud::EnemyText() const
@@ -1450,7 +1765,7 @@ FText SWS2Hud::StatusText() const
 FText SWS2Hud::BossText() const
 {
 	return State.IsValid()
-		? FText::FromString(FString::Printf(TEXT("%s  P%d  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f))
+		? FText::FromString(FString::Printf(TEXT("%s  ·  PHASE %d  ·  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f))
 		: FText::GetEmpty();
 }
 
@@ -1501,7 +1816,7 @@ TSharedRef<SWidget> SWS2Hud::ShopInventorySlot(int32 Slot)
 {
 	return SNew(SBox).Padding(5.f).MinDesiredHeight(bMobileLayout ? 94.f : 64.f)
 	[
-		SNew(SButton)
+		SAssignNew(ShopInventoryButtons[Slot], SButton)
 		.ButtonStyle(&WS2InterfaceStyle::Button())
 		.ContentPadding(bMobileLayout ? FMargin(13.f, 11.f) : FMargin(10.f, 7.f))
 		.IsEnabled_Lambda([this, Slot]
@@ -1593,6 +1908,7 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 			if (Offer.Kind == TEXT("weapon"))
 			{
 				Card.Rank = Offer.Tier + 1;
+				Card.Portrait = WeaponPortrait(FName(*Offer.Id));
 				Card.Kind = FText::FromString(Offer.CurrentWeaponTier != INDEX_NONE
 					? FString::Printf(TEXT("AUSBAU · STUFE %d AUF %d"), Offer.CurrentWeaponTier + 1, Offer.Tier + 1)
 					: FString::Printf(TEXT("WAFFE · STUFE %d"), Offer.Tier + 1));
@@ -1603,11 +1919,21 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 				if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id))
 				{
 					Card.Title = FText::FromString(Weapon->Name);
+					if (!Weapon->RequiredHero.IsEmpty() && Offer.CurrentWeaponTier == INDEX_NONE)
+					{
+						Card.Kind = FText::FromString(FString::Printf(TEXT("ZWEITWAFFE · STUFE %d"), Offer.Tier + 1));
+					}
 					if (Offer.Effect.IsEmpty() && Weapon->Tiers.IsValidIndex(Offer.Tier))
 					{
+						const WS2::FWeaponTier& Tier = Weapon->Tiers[Offer.Tier];
 						const WS2::FWeaponTier* Current = Weapon->Tiers.IsValidIndex(Offer.CurrentWeaponTier)
 							? &Weapon->Tiers[Offer.CurrentWeaponTier] : nullptr;
-						Card.Effect = FText::FromString(DescribeWeaponOffer(Weapon->Tiers[Offer.Tier], Current));
+						FString Effect = DescribeWeaponOffer(Tier, Current);
+						if (Weapon->Id == TEXT("giftblick"))
+						{
+							Effect += FString::Printf(TEXT("\nGift %.0f/s für 3 s"), Tier.Burn);
+						}
+						Card.Effect = FText::FromString(Effect);
 					}
 				}
 			}
@@ -1629,6 +1955,7 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 			else if (Offer.Kind == TEXT("stat"))
 			{
 				Card.Kind = FText::FromString(TEXT("STATWERT"));
+				Card.Portrait = StatPortrait(FName(*Offer.Id));
 			}
 		}
 	}
@@ -1703,7 +2030,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 	const auto Purchase = SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
-			SNew(SButton)
+			SAssignNew(ShopPurchaseButtons[Index], SButton)
 			.IsEnabled_Lambda([this, Index]
 			{
 				const FShopCard* Card = GetShopCard(Index);
@@ -1863,7 +2190,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 		+ SVerticalBox::Slot().FillHeight(1.f)[ Purchase ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
 		[
-			SNew(SButton)
+			SAssignNew(ShopReservationButtons[Index], SButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.ContentPadding(bMobileLayout ? FMargin(9.f, 10.f) : FMargin(7.f, 5.f))
 			.ButtonColorAndOpacity_Lambda([this, Index]

@@ -28,6 +28,7 @@ bool FWS2WeaponMotionTest::RunTest(const FString& Parameters)
 		{TEXT("sonic"), EStyle::Sonic, false, false}, {TEXT("musiknoten"), EStyle::Notes, false, false},
 		{TEXT("ratschlaege"), EStyle::Directive, false, false}, {TEXT("hammer"), EStyle::Steel, true, false},
 		{TEXT("wrench"), EStyle::Steel, true, false}, {TEXT("nunchaku"), EStyle::Steel, true, false},
+		{TEXT("knife"), EStyle::Steel, true, false}, {TEXT("kettensaege"), EStyle::Steel, true, false},
 	};
 	for (const FCase& Starter : Starters)
 	{
@@ -71,6 +72,17 @@ bool FWS2WeaponMotionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Three melee silhouettes have distinct controlled follow-throughs"),
 		Hammer.Lift > 14.f && Wrench.Lift < 6.f && Wrench.Yaw > 35.f
 		&& NunchakuFirstFrame.Yaw > 0.f && NunchakuFirstFrame.Yaw < 27.f && NunchakuRebound.Yaw < -20.f);
+
+	const FString KnifeId(TEXT("knife"));
+	const FString SawId(TEXT("kettensaege"));
+	const FAttackPose Knife = AttackPose(KnifeId, EStyle::Steel, true, 0.038f);
+	const FAttackPose Saw = AttackPose(SawId, EStyle::Steel, true, 0.037f);
+	TestTrue(TEXT("Knife and chainsaw keep their own mounted silhouette and contrasting strikes"),
+		ModelId(KnifeId, EStyle::Steel) == KnifeId && ModelId(SawId, EStyle::Steel) == SawId
+		&& Knife.Back < -8.f && Knife.Yaw > 16.f && Saw.Back < -4.f && FMath::Abs(Saw.Yaw) < 9.f
+		&& FMath::Abs(Saw.BodyPitch) > FMath::Abs(Knife.BodyPitch)
+		&& SoundFor(KnifeId, EStyle::Steel) != SoundFor(SawId, EStyle::Steel)
+		&& SoundFor(KnifeId, EStyle::Steel) != SoundFor(TEXT("wrench"), EStyle::Steel));
 
 	const FVector2D Fire = FVector2D(1.0, 0.0).GetRotated(170.0);
 	const FVector2D Aim = FVector2D(1.0, 0.0).GetRotated(-170.0);

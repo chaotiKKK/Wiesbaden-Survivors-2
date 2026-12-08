@@ -8,6 +8,7 @@
 #include "Misc/CString.h"
 #include "Misc/Parse.h"
 #include "WS2CameraImpact.h"
+#include "WS2CombatFeel.h"
 #include "WS2CombatCameraFraming.h"
 #include "WS2GameState.h"
 #include "WS2ImpactMotionSettings.h"
@@ -154,6 +155,7 @@ void AWS2ArenaCamera::SetTargetPlayer(AWS2PlayerPawn* InPlayer)
 	BossDefeatFrameUntil = 0.0;
 	bBossFrame = false;
 	ActiveImpact = {};
+	ShopSlapStartedAt = -1.0;
 }
 
 void AWS2ArenaCamera::SetArenaExtent(const FVector2D& InExtent)
@@ -337,6 +339,24 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 			(Strength * Impact.Shake);
 		Height *= 1.f - static_cast<float>(Strength * Impact.Punch * 0.07);
 	}
+	const double HurtAge = FPlatformTime::Seconds() - PlayerHurtStartedAt;
+	if (const float HurtStrength = WS2CombatFeel::HurtShakeStrength(PlayerHurtSeverity, HurtAge); HurtStrength > 0.f)
+	{
+		// A hit on the player kicks the frame sideways and slightly up, faster and
+		// shorter than a kill impact so it reads as damage rather than a reward.
+		const float Strength = HurtStrength * WS2ImpactMotion::Scale();
+		const FVector2D HurtRight(ScreenUp.Y, -ScreenUp.X);
+		Shake += (HurtRight * FMath::Sin(HurtAge * UE_TWO_PI * 17.0)
+			+ ScreenUp * (0.55f * FMath::Sin(HurtAge * UE_TWO_PI * 12.0))) * (24.0 * Strength);
+	}
+	const double SlapAge = FPlatformTime::Seconds() - ShopSlapStartedAt;
+	if (NetState && NetState->bShopOpen && SlapAge >= 0.0 && SlapAge < 0.26)
+	{
+		const double Strength = 21.0 * FMath::Square(1.0 - SlapAge / 0.26) * WS2ImpactMotion::Scale();
+		const FVector2D SlapRight(ScreenUp.Y, -ScreenUp.X);
+		Shake += (SlapRight * FMath::Sin(SlapAge * UE_TWO_PI * 11.0)
+			+ ScreenUp * (0.32 * FMath::Sin(SlapAge * UE_TWO_PI * 8.0))) * Strength;
+	}
 	const FFrameReach Safety = GroundReach(HalfTangent * 0.82, Height, Player->GetActorLocation().Z, ViewForward);
 	// Protect the player in the actual frame, including the active zoom and shake.
 	const auto KeepPlayerInFrame = [&](const FVector2D& Center)
@@ -363,6 +383,17 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 				Zoom, FVector2D::DotProduct(Motion, Away), GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation()));
 		}
 	}
+}
+
+void AWS2ArenaCamera::PlayShopSlapShake()
+{
+	ShopSlapStartedAt = FPlatformTime::Seconds();
+}
+
+void AWS2ArenaCamera::PlayPlayerHurtShake(float Severity)
+{
+	PlayerHurtStartedAt = FPlatformTime::Seconds();
+	PlayerHurtSeverity = FMath::Clamp(Severity, 0.f, 1.f);
 }
 
 void AWS2ArenaCamera::ApplyCombatImpact(const FWS2CameraImpact& Impact, const APawn* LocalPawn)

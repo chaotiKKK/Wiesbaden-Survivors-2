@@ -13,6 +13,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
+#include "GameFramework/PlayerController.h"
+
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
 #include "WS2Audio.h"
@@ -99,13 +101,16 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SetRootComponent(Collision);
 
+	VisualAnchor = CreateDefaultSubobject<USceneComponent>(TEXT("VisualAnchor"));
+	VisualAnchor->SetupAttachment(Collision);
+
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
-	Body->SetupAttachment(Collision);
+	Body->SetupAttachment(VisualAnchor);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetCastShadow(false);
 
 	HeroRig = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("HeroRig"));
-	HeroRig->SetupAttachment(Collision);
+	HeroRig->SetupAttachment(VisualAnchor);
 	HeroRig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HeroRig->SetCanEverAffectNavigation(false);
 	HeroRig->SetCastShadow(false);
@@ -115,11 +120,18 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 	HeroRig->PrimaryComponentTick.bStartWithTickEnabled = false;
 
 	HeldWeapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldWeapon"));
-	HeldWeapon->SetupAttachment(Collision);
+	HeldWeapon->SetupAttachment(VisualAnchor);
 	HeldWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HeldWeapon->SetCanEverAffectNavigation(false);
 	HeldWeapon->SetCastShadow(false);
 	HeldWeapon->SetHiddenInGame(true);
+
+	BladeForeground = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BladeForeground"));
+	BladeForeground->SetupAttachment(VisualAnchor);
+	BladeForeground->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BladeForeground->SetCanEverAffectNavigation(false);
+	BladeForeground->SetCastShadow(false);
+	BladeForeground->SetHiddenInGame(true);
 
 	for (int32 Slot = 0; Slot < FWS2ShopWeaponSlot::Count; ++Slot)
 	{
@@ -130,7 +142,7 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 
 		const FName CarryName(*FString::Printf(TEXT("CarriedWeapon%d"), Slot));
 		UStaticMeshComponent* Carry = CreateDefaultSubobject<UStaticMeshComponent>(CarryName);
-		Carry->SetupAttachment(Collision);
+		Carry->SetupAttachment(VisualAnchor);
 		Carry->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Carry->SetCanEverAffectNavigation(false);
 		Carry->SetCastShadow(false);
@@ -268,7 +280,8 @@ bool AWS2PlayerPawn::HasFreeWeaponSlot() const
 
 EWS2WeaponPurchaseBlock AWS2PlayerPawn::GetWeaponPurchaseBlock(const FString& WeaponId, int32 Tier) const
 {
-	if (WeaponId.IsEmpty() || Tier < 0)
+	const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(WeaponId);
+	if (WeaponId.IsEmpty() || Tier < 0 || (Def && !Def->RequiredHero.IsEmpty() && Def->RequiredHero != HeroId))
 	{
 		return EWS2WeaponPurchaseBlock::InvalidOffer;
 	}
@@ -593,6 +606,22 @@ void AWS2PlayerPawn::MulticastPlaySfx_Implementation(uint8 Sfx, FVector Location
 	WS2Audio::Play(GetWorld(), static_cast<WS2Audio::ESfx>(Sfx), Location, 0.5f, this);
 }
 
+void AWS2PlayerPawn::PostNetReceiveLocationAndRotation()
+{
+	const FVector PreviousVisual = VisualAnchor->GetComponentLocation();
+	Super::PostNetReceiveLocationAndRotation();
+	if (!HasActorBegunPlay() || IsLocallyControlled())
+	{
+		return;
+	}
+
+	const FVector Target = GetActorLocation();
+	LanVisualOrigin = WS2SnapshotMotion::PawnBlendOrigin(Target, PreviousVisual);
+	LanVisualBlendAge = 0.f;
+	bLanVisualBlendActive = !LanVisualOrigin.Equals(Target);
+	VisualAnchor->SetWorldLocation(LanVisualOrigin);
+}
+
 void AWS2PlayerPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -601,6 +630,14 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	if (GetWorld()->IsPaused())
 	{
 		return;
+	}
+	if (bLanVisualBlendActive)
+	{
+		constexpr float BlendSeconds = 0.050f;
+		LanVisualBlendAge += DeltaSeconds;
+		const double Alpha = IsLocallyControlled() ? 1.0 : WS2SnapshotMotion::Progress(LanVisualBlendAge, BlendSeconds);
+		VisualAnchor->SetWorldLocation(FMath::Lerp(LanVisualOrigin, GetActorLocation(), Alpha));
+		bLanVisualBlendActive = Alpha < 1.0;
 	}
 	const AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
 	if (NetState && NetState->Outcome != EWS2RunOutcome::InProgress)
@@ -1080,6 +1117,22 @@ void AWS2PlayerPawn::ClientShowDamageCue_Implementation(uint8 Kind, FVector2D To
 	if (IsLocallyControlled())
 	{
 		DamageCue = {TowardSource, GetWorld()->GetTimeSeconds(), Severity, Sequence, static_cast<EWS2IncomingDamage>(Kind)};
+		// The camera kicks on the same cue that drives the HUD flash, so the two
+		// arrive on the same frame and read as one hit. Damage over time (poison)
+		// shakes nothing: a kick every tick would wobble the arena for the whole
+		// duration, and touch damage only gets a muted kick.
+		const EWS2IncomingDamage DamageKind = static_cast<EWS2IncomingDamage>(Kind);
+		if (DamageKind != EWS2IncomingDamage::Poison)
+		{
+			const float ShakeSeverity = DamageKind == EWS2IncomingDamage::Contact ? Severity * 0.45f : Severity;
+			if (APlayerController* OwningController = Cast<APlayerController>(GetController()))
+			{
+				if (AWS2ArenaCamera* Camera = Cast<AWS2ArenaCamera>(OwningController->GetViewTarget()))
+				{
+					Camera->PlayPlayerHurtShake(ShakeSeverity);
+				}
+			}
+		}
 	}
 }
 

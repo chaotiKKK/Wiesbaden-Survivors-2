@@ -13,13 +13,13 @@ enum class EWS2WeaponStyle : uint8
 UENUM()
 enum class EWS2ProjectileSilhouette : uint8
 {
-	Family, Smg, Chaingun, Dart
+	Family, Smg, Chaingun, Dart, Crate
 };
 
 UENUM()
 enum class EWS2WeaponFxKind : uint8
 {
-	Muzzle, Impact, Sweep, Beam, Link, Ring, Deflect, CoverSpark, CoverSplash, EnemyDefeat, WaterJet
+	Muzzle, Impact, Sweep, Beam, Link, Ring, Deflect, CoverSpark, CoverSplash, EnemyDefeat, WaterJet, CrateBurst
 };
 
 USTRUCT()

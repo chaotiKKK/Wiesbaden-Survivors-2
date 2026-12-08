@@ -33,6 +33,7 @@ if str(TOOLS) not in sys.path:
 
 import package_android  # noqa: E402
 import package_lan_pair  # noqa: E402
+import package_windows_release  # noqa: E402
 import release_build  # noqa: E402
 import run_ue59_comparison  # noqa: E402
 import stage_ue59_preview  # noqa: E402
@@ -320,8 +321,15 @@ class ReleaseBuildCommandTests(unittest.TestCase):
     def test_archive_dir_and_launcher_follow_the_version(self):
         archive = release_build.archive_dir_for("1.2.3", Path("C:/repo/Dist"))
         self.assertEqual(archive, Path("C:/repo/Dist") / "Release-1.2.3")
+        self.assertTrue(archive.is_absolute())
         self.assertEqual(release_build.launcher_path(archive),
                          archive / "Windows" / "WiesbadenSurvivors2.exe")
+
+    def test_relative_dist_is_resolved_before_it_reaches_uat(self):
+        archive = release_build.archive_dir_for("1.2.3", Path("Dist"))
+        self.assertTrue(archive.is_absolute())
+        self.assertEqual(archive.name, "Release-1.2.3")
+        self.assertTrue(archive.as_posix().endswith("/Dist/Release-1.2.3"))
 
     def test_normalizes_flat_ue_archive_only_once(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -405,6 +413,24 @@ class ReleaseBuildCommandTests(unittest.TestCase):
             config.write_text(base + "bUseExternalFilesDir=true\n", encoding="utf-8")
             package_android.validate_android_project(project, "de.wiesbadensurvivors.ws2.qa")
 
+    def test_android_version_contract_requires_project_and_store_to_agree(self):
+        with tempfile.TemporaryDirectory() as work:
+            project = Path(work) / "WiesbadenSurvivors2.uproject"
+            game = project.parent / "Config/DefaultGame.ini"
+            android = project.parent / "Config/Android/AndroidEngine.ini"
+            game.parent.mkdir(parents=True)
+            android.parent.mkdir(parents=True)
+            game.write_text("[/Script/EngineSettings.GeneralProjectSettings]\nProjectVersion=0.5.2\n",
+                            encoding="utf-8")
+            android.write_text("[/Script/AndroidRuntimeSettings.AndroidRuntimeSettings]\n"
+                               "PackageName=de.wiesbadensurvivors.ws2\nVersionDisplayName=0.5.2\n"
+                               "StoreVersion=10\n", encoding="utf-8")
+            self.assertEqual(package_android.android_version_contract(project), ("0.5.2", "10"))
+            android.write_text(android.read_text(encoding="utf-8").replace(
+                "VersionDisplayName=0.5.2", "VersionDisplayName=0.5.3"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Inconsistent Android version"):
+                package_android.android_version_contract(project)
+
     def test_android_verifier_rejects_wrong_id_and_requires_packaged_qa_storage(self):
         with tempfile.TemporaryDirectory() as work:
             apk = Path(work) / "test.apk"
@@ -442,6 +468,85 @@ class ReleaseBuildCommandTests(unittest.TestCase):
                 self.assertEqual(package_android.verify_apk(apk, *tools)["package"], app_id)
                 with self.assertRaisesRegex(RuntimeError, "application identity"):
                     package_android.verify_apk(apk, *tools, expected_package=app_id + ".qa")
+                with self.assertRaisesRegex(RuntimeError, "expected version"):
+                    package_android.verify_apk(apk, *tools, expected_version="9.9.9")
+                with self.assertRaisesRegex(RuntimeError, "expected 99"):
+                    package_android.verify_apk(apk, *tools, expected_version_code="99")
+                with self.assertRaisesRegex(RuntimeError, "APK Signature Scheme v2"):
+                    package_android.verify_apk(apk, *tools, require_v2=True)
+
+    def test_android_verifier_matches_all_game_containers_with_staging(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            apk = root / "test.apk"
+            obb = io.BytesIO()
+            with zipfile.ZipFile(obb, "w") as archive:
+                for suffix in (".pak", ".ucas", ".utoc"):
+                    archive.writestr(
+                        f"WiesbadenSurvivors2/Content/Paks/WiesbadenSurvivors2-Android_ETC2{suffix}",
+                        b"cooked" + suffix.encode(),
+                    )
+                archive.writestr("WiesbadenSurvivors2/Content/Paks/global.utoc", b"global")
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("lib/arm64-v8a/libUnreal.so", b"native")
+                archive.writestr("assets/main.obb.png", obb.getvalue())
+            staged = root / "staged"
+            staged.mkdir()
+            for suffix in (".pak", ".ucas", ".utoc"):
+                (staged / f"WiesbadenSurvivors2-Android_ETC2{suffix}").write_bytes(b"cooked" + suffix.encode())
+
+            def run(args, **_kwargs):
+                if "badging" in args:
+                    stdout = ("package: name='de.wiesbadensurvivors.ws2' versionCode='10' versionName='0.5.2'\n"
+                              "launchable-activity: name='com.epicgames.unreal.SplashActivity'\n"
+                              "uses-permission: name='android.permission.INTERNET'\n"
+                              "uses-permission: name='android.permission.CHANGE_WIFI_MULTICAST_STATE'\n")
+                else:
+                    stdout = "signed"
+                return subprocess.CompletedProcess(args, 0, stdout, "")
+
+            tools = (Path("aapt2"), Path("apksigner.jar"), Path("jdk"), "arm64")
+            with patch.object(package_android.subprocess, "run", side_effect=run):
+                info = package_android.verify_apk(apk, *tools, expected_version="0.5.2",
+                                                  expected_version_code="10", staged_paks=staged)
+                self.assertEqual(info["version_code"], "10")
+                (staged / "WiesbadenSurvivors2-Android_ETC2.utoc").write_bytes(b"stale")
+                with self.assertRaisesRegex(RuntimeError, "differs from the staged"):
+                    package_android.verify_apk(apk, *tools, staged_paks=staged)
+
+    def test_android_fingerprint_rejects_changed_source_or_content(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            project = root / "WiesbadenSurvivors2.uproject"
+            project.write_text("{}", encoding="utf-8")
+            config = root / "Config/DefaultGame.ini"
+            content = root / "Content/a.uasset"
+            binary = root / "Binaries/Android/WiesbadenSurvivors2-Android-Shipping-arm64.so"
+            for path in (config, content, binary):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"x")
+            first = package_android.android_input_fingerprint(
+                project, "arm64", "0.5.2", "10", "de.wiesbadensurvivors.ws2", "ETC2",
+                "Shipping", root / "Engine", root / "Sdk", root / "Ndk", root / "Jdk")
+            output = root / "out"
+            output.mkdir()
+            self.assertTrue(any("missing" in problem
+                                for problem in package_android.fingerprint_problems(output, first)))
+            self.assertTrue(package_android.write_fingerprint(output, first).is_file())
+            self.assertEqual(package_android.fingerprint_problems(output, first), [])
+            config.write_text("[/Script/EngineSettings.GeneralProjectSettings]\nProjectVersion=0.5.3\n",
+                              encoding="utf-8")
+            second = package_android.android_input_fingerprint(
+                project, "arm64", "0.5.2", "10", "de.wiesbadensurvivors.ws2", "ETC2",
+                "Shipping", root / "Engine", root / "Sdk", root / "Ndk", root / "Jdk")
+            self.assertTrue(any("code_sha256" in problem
+                                for problem in package_android.fingerprint_problems(output, second)))
+            content.write_bytes(b"changed content")
+            third = package_android.android_input_fingerprint(
+                project, "arm64", "0.5.2", "10", "de.wiesbadensurvivors.ws2", "ETC2",
+                "Shipping", root / "Engine", root / "Sdk", root / "Ndk", root / "Jdk")
+            self.assertTrue(any("content_sha256" in problem
+                                for problem in package_android.fingerprint_problems(output, third)))
 
     def test_pair_qa_mode_reaches_build_and_apk_verification(self):
         with tempfile.TemporaryDirectory() as work:
@@ -582,6 +687,87 @@ class WaveCadenceProofTest(unittest.TestCase):
         late_warning = _wave_trace(_WAVE_JOIN, _WAVE_START, _WAVE_RUN, no_lead, _WAVE_WARNINGS[1], _WAVE_EDGE, *_WAVE_RELEASES)
         with self.assertRaisesRegex(RuntimeError, "warning lead"):
             run_ue59_comparison.wave_scene_evidence(late_warning, "warmerdamm", "sylvia")
+
+
+
+class ReleaseVersionInferenceTests(unittest.TestCase):
+    def test_newest_packaged_version_does_not_depend_on_the_module_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            version = "0.6.0-Beta1"
+            for name in ("WiesbadenSurvivors2-%s.zip" % version,
+                         "WiesbadenSurvivors2-%s-debug-symbols.zip" % version,
+                         "WiesbadenSurvivors2-%s-engine-extras.zip" % version,
+                         "WiesbadenSurvivors2-%s.sha256" % version):
+                (dist / name).write_bytes(b"x")
+            previous = package_windows_release.VERSION
+            try:
+                package_windows_release.VERSION = "0.2.0-LevelUpProof"
+                self.assertEqual(package_windows_release.newest_packaged_version(dist), version)
+            finally:
+                package_windows_release.VERSION = previous
+
+
+class ArchiveVerificationTests(unittest.TestCase):
+    def test_verify_rejects_an_archive_that_does_not_match_the_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            release = root / "release"
+            (release / "Windows").mkdir(parents=True)
+            staged = release / "Windows" / "game.exe"
+            staged.write_bytes(b"staged")
+            files = ["Windows/game.exe"]
+            archive = root / "payload.zip"
+            previous_name = package_windows_release.RELEASE_NAME
+            try:
+                package_windows_release.RELEASE_NAME = "Release-test"
+                package_windows_release.write_archive(
+                    archive, release, files, package_windows_release.RUNTIME_MANIFEST,
+                    package_windows_release.manifest_text(release, files))
+                package_windows_release.verify_archive(
+                    archive, release, files, package_windows_release.RUNTIME_MANIFEST)
+                staged.write_bytes(b"drifted")
+                with self.assertRaisesRegex(SystemExit, "staged hash mismatch"):
+                    package_windows_release.verify_archive(
+                        archive, release, files, package_windows_release.RUNTIME_MANIFEST)
+            finally:
+                package_windows_release.RELEASE_NAME = previous_name
+
+
+class ReleaseStagingOverrideTests(unittest.TestCase):
+    """The gates stay argument-free on machines whose staging lives outside the repo."""
+
+    def _write(self, directory, text):
+        path = Path(directory) / "release_paths.local.json"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_missing_file_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(package_windows_release.local_staging_override(Path(tmp) / "absent.json"))
+
+    def test_reads_the_staging_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, json.dumps({"staging": "F:/Builds/Release-0.6.0-Beta1"}))
+            self.assertEqual(package_windows_release.local_staging_override(path),
+                             "F:/Builds/Release-0.6.0-Beta1")
+
+    def test_empty_staging_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, json.dumps({"staging": "  "}))
+            self.assertIsNone(package_windows_release.local_staging_override(path))
+
+    def test_rejects_malformed_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, "{not json")
+            with self.assertRaisesRegex(SystemExit, "cannot read"):
+                package_windows_release.local_staging_override(path)
+
+    def test_rejects_a_non_string_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, json.dumps({"staging": 42}))
+            with self.assertRaisesRegex(SystemExit, "'staging' must be a path string"):
+                package_windows_release.local_staging_override(path)
 
 
 if __name__ == "__main__":

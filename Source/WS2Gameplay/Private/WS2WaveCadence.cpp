@@ -22,6 +22,45 @@ namespace WS2::WaveCadence
 			{0.87f, 0.81f, 0.80f},
 			{1.00f, 1.00f, 1.00f}
 		};
+
+		// Brotato-class pacing: every factor below is linear in the wave index,
+		// wave 1 is the base value and nothing compounds. The wave clock and the
+		// two endurance ramps are tuned here together.
+		constexpr float OpeningWaveSeconds = 20.f;
+		constexpr float WaveGrowthSeconds = 5.f;
+		constexpr float RegularCapSeconds = 60.f;
+		constexpr int32 CampaignWaves = 20;
+		constexpr float FinalWaveSeconds = 90.f;
+		constexpr float HealthBase = 1.22f;
+		// Measured 2026-12-06: 0.49 left Elite at 11.2 s T3 in wave 20; 0.18 reaches 4.5 s.
+		constexpr float HealthPerWave = 0.18f;
+		constexpr float DamageBase = 1.18f;
+		constexpr float DamagePerWave = 0.03f;
+		constexpr float PartyHealthStep = 0.09f;
+		constexpr float PartyDamageStep = 0.06f;
+		// The roster formula was tuned against a 40 s wave. The Brotato clock
+		// stretches late waves to 60 and 90 s; feeding the old count into the
+		// longer window would thin the fight out, so the roster grows with it.
+		// The cap this formula shipped with before the clock grew; the reported
+		// 183-over-60-vs-40 case pins it, the repo has no older baseline.
+		constexpr float RosterReferenceSeconds = 40.f;
+		// The opening waves keep their authored pacing: 2,5 enemies/s easing to
+		// 1,95/s by wave 5, which is the onboarding dip Brotato uses too. It
+		// predates the clock change; only the ramp after wave 5 must not thin out.
+	}
+
+	float WaveDurationSeconds(int32 Wave, int32 MaxWave)
+	{
+		const int32 Last = FMath::Max(1, MaxWave);
+		const int32 Index = FMath::Clamp(Wave, 1, Last);
+		// The final wave of the 20-wave campaign holds the longest fight,
+		// like Brotato's wave 20. A shorter proof slice always keeps the
+		// regular cap so its observation window still fits.
+		if (Last >= CampaignWaves && Index == Last)
+		{
+			return FinalWaveSeconds;
+		}
+		return FMath::Min(OpeningWaveSeconds + WaveGrowthSeconds * (Index - 1), RegularCapSeconds);
 	}
 
 	float ScheduledSpawnTime(int32 Ordinal, int32 Count, float Duration, int32 Wave)
@@ -64,6 +103,86 @@ namespace WS2::WaveCadence
 			PreviousShare = OfferedShare;
 		}
 		return Last;
+	}
+
+	int32 StandardRosterPicks(int32 Wave, float DurationSeconds, int32 PlayerCount)
+	{
+		// Picks, not enemies: the director's pack rule turns a swarm or runner
+		// pick into one or two arrivals, so the queue can be a little longer.
+		const int32 SoloCount = 43 + FMath::Clamp(Wave, 1, 20) * 7;
+		const float PartyPressure = 1.f + 0.44f * (FMath::Clamp(PlayerCount, 1, 4) - 1);
+		// Short waves keep the roster they were tuned with; anything longer than
+		// the reference window gets the count the old density needs. The duration
+		// is clamped to the final wave, so the formula is bounded by itself and
+		// needs no cap that could thin a late co-op wave out.
+		const float ClockPressure = FMath::Max(1.f, FMath::Clamp(DurationSeconds, 0.f, FinalWaveSeconds) /
+			RosterReferenceSeconds);
+		return FMath::Max(1, FMath::RoundToInt(SoloCount * PartyPressure * ClockPressure));
+	}
+
+	float PartyHealthScale(int32 PlayerCount)
+	{
+		// One owner for the co-op health step: regular enemies and bosses use
+		// the same party ramp, so a four-player finale is not easier than the
+		// trash around it. Boss damage uses the same ramp through
+		// BossDamageScale. ProofBossHp only substitutes boss HP; it does not
+		// alter the damage ramp chosen by the boss spawn party.
+		return 1.f + PartyHealthStep * (FMath::Clamp(PlayerCount, 1, 4) - 1);
+	}
+
+	float EnemyHealthScale(int32 Wave, int32 PlayerCount)
+	{
+		// Brotato-class endurance: health is linear in the wave (wave 1 is the
+		// base), so a late arrival survives long enough to be fought instead of
+		// popping the moment it enters the arena.
+		const float CampaignPressure = HealthBase + HealthPerWave * (FMath::Clamp(Wave, 1, 20) - 1);
+		return CampaignPressure * PartyHealthScale(PlayerCount);
+	}
+
+	float EnemyDamageScale(int32 Wave, int32 PlayerCount)
+	{
+		const float CampaignPressure = DamageBase + DamagePerWave * (FMath::Clamp(Wave, 1, 20) - 1);
+		return CampaignPressure * (1.f + PartyDamageStep * (FMath::Clamp(PlayerCount, 1, 4) - 1));
+	}
+
+	float BossHealthScale(float BaseScale, int32 PlayerCount)
+	{
+		// Bosses get the same party ramp as regular enemies; an explicit
+		// -ws2bosshpscale still sets their base scale.
+		return BaseScale * PartyHealthScale(PlayerCount);
+	}
+
+	float BossDamageScale(int32 PlayerCount)
+	{
+		// Boss damage follows boss HP exactly, not the slower regular-enemy
+		// damage step: a four-player boss hits as hard as its larger health bar
+		// demands. Boss phases and boss summons read this same owner.
+		return PartyHealthScale(PlayerCount);
+	}
+
+	bool IsTimedWave(bool bBossWave, bool bBossSpawned)
+	{
+		return !(bBossWave && bBossSpawned);
+	}
+
+	int32 QueuePicks(int32 Wave, float DurationSeconds, int32 PlayerCount, bool bCadence, bool bBossWave)
+	{
+		if (bBossWave)
+		{
+			return 0;
+		}
+		return bCadence ? StandardRosterPicks(Wave, DurationSeconds, PlayerCount) : 10 + Wave * 7;
+	}
+
+	int32 BossWaveOrdinal(int32 Wave, int32 MaxWave, int32 BossCount)
+	{
+		// The assigned bosses take the last waves, in phase order; this is the
+		// one owner of that schedule, so the director and its test agree.
+		const int32 Last = FMath::Max(1, MaxWave);
+		const int32 Count = FMath::Clamp(BossCount, 0, Last);
+		const int32 First = Last - Count + 1;
+		const int32 Index = FMath::Clamp(Wave, 1, Last);
+		return (Count > 0 && Index >= First) ? Index - First : INDEX_NONE;
 	}
 
 	int32 BeatSize(int32 /*Wave*/, int32 BeatIndex)

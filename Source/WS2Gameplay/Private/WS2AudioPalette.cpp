@@ -27,7 +27,7 @@ namespace WS2Audio::Palette
 			case ESfx::HitHeavy:      return { 0.107f, 0.45f };
 			case ESfx::HitMelee:      return { 0.112f, 0.45f };
 			case ESfx::HitElectric:   return { 0.108f, 0.41f };
-			case ESfx::Kill:          return { 0.205f, 0.49f };
+			case ESfx::Kill:          return { 0.172f, 0.65f };
 			case ESfx::Pickup:        return { 0.192f, 0.44f };
 			case ESfx::LevelUp:       return { 0.455f, 0.62f };
 			case ESfx::Wave:          return { 0.453f, 0.50f };
@@ -56,6 +56,9 @@ namespace WS2Audio::Palette
 			case ESfx::WeaponSonic:     return { 0.168f, 0.42f };
 			case ESfx::WeaponDirective: return { 0.133f, 0.42f };
 			case ESfx::WeaponHammer:    return { 0.218f, 0.52f };
+			case ESfx::CrateBreak:      return { 0.240f, 0.63f };
+			case ESfx::WeaponKnife:     return { 0.110f, 0.41f };
+			case ESfx::WeaponChainsaw:  return { 0.146f, 0.46f };
 			case ESfx::WeaponDart:      return { 0.104f, 0.38f };
 			case ESfx::CoverRicochet:   return { 0.116f, 0.41f };
 			case ESfx::CoverSplash:     return { 0.190f, 0.43f };
@@ -126,18 +129,19 @@ namespace WS2Audio::Palette
 					+ Strike(T - 0.027f, 0.0014f, 74.f) * (0.66f * Sine(T, 1680.f, Pitch, -11300.f) + 0.32f * Noise.Air);
 			case ESfx::Kill:
 			{
-				const float Slap = Strike(T, 0.0014f, 110.f) * (0.92f * Noise.Band + 0.52f * Noise.Air);
-				const float Mud = Strike(T, 0.0038f, 47.f) * (0.84f * Sine(T, 157.f, Pitch, -1680.f)
-					+ 0.29f * Sine(T, 286.f, Pitch, -3000.f) + 0.68f * Noise.Low);
-				const float Spray = Strike(T - 0.008f, 0.003f, 72.f) * (0.67f * Noise.Band + 0.28f * Noise.Air);
+				const float Pop = Strike(T, 0.0017f, 50.f) * (1.25f * Sine(T, 432.f, Pitch, -9100.f)
+					+ 0.43f * Sine(T, 806.f, Pitch, -17400.f) + 0.32f * Noise.Band);
+				const float WetBody = Strike(T - 0.006f, 0.0040f, 38.f) * (0.85f * Sine(T, 168.f, Pitch, -1150.f)
+					+ 0.76f * Noise.Low);
+				const float Slap = Strike(T, 0.0009f, 154.f) * (0.55f * Noise.Band + 0.56f * Noise.Air);
+				const float Spray = Strike(T - 0.016f, 0.004f, 46.f) * (0.60f * Noise.Band + 0.34f * Noise.Air);
 				const auto Droplet = [&](float Offset, float Hertz)
 				{
 					const float Time = T - Offset;
-					return Strike(Time, 0.0018f, 138.f) * (0.49f * Noise.Band + 0.41f * Noise.Air
-						+ 0.27f * Sine(Time, Hertz, Pitch, -2400.f));
+					return Strike(Time, 0.0018f, 124.f) * (0.52f * Noise.Band + 0.39f * Noise.Air
+						+ 0.30f * Sine(Time, Hertz, Pitch, -2400.f));
 				};
-				return Slap + Mud + Spray + 0.84f * Droplet(0.046f, 520.f)
-					+ 0.61f * Droplet(0.081f, 415.f) + 0.43f * Droplet(0.116f, 335.f);
+				return Pop + WetBody + Slap + Spray + 0.74f * Droplet(0.043f, 520.f) + 0.52f * Droplet(0.078f, 415.f);
 			}
 			case ESfx::Pickup:
 				return 0.74f * Bell(T, 743.f, Pitch, 26.f) + 0.40f * Bell(T - 0.052f, 1114.f, Pitch, 25.f);
@@ -236,6 +240,15 @@ namespace WS2Audio::Palette
 				return Strike(T, 0.024f, 20.f) * (0.80f * Noise.Air + 0.64f * Noise.Band)
 					+ 0.33f * Strike(T, 0.022f, 28.f) * Sine(T, 387.f, Pitch, -1580.f)
 					+ Strike(T - 0.057f, 0.0018f, 75.f) * (0.51f * Noise.Band + 0.47f * Sine(T - 0.057f, 619.f, Pitch));
+			case ESfx::CrateBreak:
+			{
+				const float Shards = T - 0.013f;
+				const float Bounce = T - 0.041f;
+				return Strike(T, 0.003f, 39.f) * (1.02f * Sine(T, 149.f, Pitch, -480.f) + 0.65f * Noise.Low)
+					+ Strike(Shards, 0.003f, 35.f) * (0.80f * Noise.Air + 0.42f * Noise.Band)
+					+ 0.49f * Bell(Shards, 2510.f, Pitch, 44.f) + 0.58f * Bell(Bounce, 3250.f, Pitch, 52.f)
+					+ 0.30f * Bell(T - 0.071f, 1920.f, Pitch, 58.f);
+			}
 			case ESfx::WeaponDart:
 			{
 				// The hand and flights move first. End the gesture with a dry, close tack.
@@ -292,6 +305,22 @@ namespace WS2Audio::Palette
 					+ Strike(T - 0.024f, 0.005f, 23.f) * (1.11f * Sine(T - 0.024f, 103.f, Pitch, -212.f)
 						+ 0.59f * Sine(T - 0.024f, 231.f, Pitch, -470.f) + 0.43f * Noise.Low)
 					+ 0.24f * Strike(T - 0.072f, 0.003f, 32.f) * Sine(T - 0.072f, 492.f, Pitch);
+			case ESfx::WeaponKnife:
+			{
+				const float Steel = T - 0.019f;
+				return Strike(T, 0.009f, 33.f) * (0.78f * Noise.Air + 0.48f * Noise.Band)
+					+ Strike(Steel, 0.002f, 83.f) * (0.48f * Noise.Band + 0.57f * Sine(Steel, 2250.f, Pitch, -21000.f))
+					+ 0.25f * Bell(Steel, 1470.f, Pitch, 57.f);
+			}
+			case ESfx::WeaponChainsaw:
+			{
+				const float Motor = 0.60f + 0.40f * Sine(T, 93.f, Pitch, 350.f);
+				const float Bite = Strike(T - 0.013f, 0.006f, 40.f);
+				return Strike(T, 0.010f, 17.f) * Motor * (0.68f * Sine(T, 186.f, Pitch, 2650.f)
+					+ 0.36f * Sine(T, 375.f, Pitch, 5250.f) + 0.41f * Noise.Low + 0.54f * Noise.Band)
+					+ Bite * (0.53f * Noise.Band + 0.45f * Noise.Air)
+					+ 0.23f * Strike(T - 0.048f, 0.004f, 48.f) * Noise.Band;
+			}
 			case ESfx::CoverRicochet:
 			{
 				// Hard contact followed by rapidly damped, inharmonic resonance and a stray grit tick.

@@ -16,10 +16,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Wave, Log, All);
 
 namespace
 {
+	// Soft performance cap for the wave queue; summoners spawned directly by
+	// other enemies can briefly push the alive count past it.
 	constexpr int32 MaxAliveEnemies = 320;
 	constexpr uint64 RosterSeed = 1984ull;
 	constexpr uint64 PlacementSeed = 0xBAE5461ull;
 	constexpr float FirstArrival = 0.35f;
+	// The only gate between two beats. At 80 ms it still feeds an 8-pick/s
+	// co-op wave, so the longer clock's added arrivals actually reach the arena.
 	constexpr float MinArrivalSeparation = 0.08f;
 	constexpr float UnsafePlacementRetry = 0.18f;
 	constexpr float SpawnWarningLead = 0.64f;
@@ -67,10 +71,11 @@ void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float I
 			BossDefIndices.Add(Index);
 		}
 	}
-	// Proof runs keep the five-wave slice. A normal run is the full 20-wave
-	// arena campaign; the assigned bosses close it out in their phase order.
+	// The arena's own boss data closes the run; a bossless arena (kurpark)
+	// simply has a timed final wave instead of inventing a generic boss.
+	// Proof runs keep at least five waves and one wave per assigned boss; a
+	// normal run is the full 20-wave campaign, closed by its assigned bosses.
 	MaxWaves = bShortRun ? FMath::Max(SliceWaves, 4 + BossDefIndices.Num()) : FullWaves;
-	BossFirstWave = FMath::Max(1, MaxWaves - BossDefIndices.Num() + 1);
 	bSliceComplete = false;
 	bBossWave = false;
 	bBossSpawned = false;
@@ -131,7 +136,8 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 		return;
 	}
 
-	bBossWave = bSpawnBoss && Wave >= BossFirstWave && (Wave - BossFirstWave) < BossDefIndices.Num();
+	const int32 BossOrdinal = WS2::WaveCadence::BossWaveOrdinal(Wave, MaxWaves, BossDefIndices.Num());
+	bBossWave = bSpawnBoss && BossOrdinal != INDEX_NONE;
 	bBossSpawned = false;
 	bBossAlive = false;
 
@@ -148,7 +154,12 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 			PaceScale = FMath::Clamp(1.f / FastValue, 0.1f, 1.f);
 		}
 	}
-	WaveDuration = FMath::Clamp(20.f + Wave, 20.f, 40.f) * PaceScale;
+	// Nominal Brotato clock for this wave (see WaveDurationSeconds, scaled by
+	// -ws2fast); IsTimedWave() owns whether the clock below closes the wave. The
+	// replicated clock folds that answer with a living boss into
+	// FWS2WaveClock::bTimedWave for the HUD. Proof slices keep their shorter
+	// windows.
+	WaveDuration = WS2::WaveCadence::WaveDurationSeconds(Wave, MaxWaves) * PaceScale;
 	WaveTimer = WaveDuration;
 	SpawnTimer = FirstArrival;
 	static const FString CadenceRequest = []
@@ -196,7 +207,7 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 
 	if (bBossWave)
 	{
-		SpawnArenaBoss(Wave - BossFirstWave);
+		SpawnArenaBoss(BossOrdinal);
 	}
 }
 
@@ -227,8 +238,11 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 		Arena->ResolveCircle(Pos, Boss.Radius);
 	}
 	if (GameMode) GameMode->SetFrameTag(TEXT("boss-spawn"));
-	const float UseScale = ProofBossHp > 0.f ? ProofBossHp / FMath::Max(1.f, Boss.Hp) : BossHpScale;
-	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry) != INDEX_NONE;
+	const int32 PartySize = GameMode ? FMath::Clamp(GameMode->GetPlayerPawns().Num(), 1, 4) : 1;
+	const float BossHpScaleWithParty = WS2::WaveCadence::BossHealthScale(BossHpScale, PartySize);
+	const float BossDamageScaleWithParty = WS2::WaveCadence::BossDamageScale(PartySize);
+	const float UseScale = ProofBossHp > 0.f ? ProofBossHp / FMath::Max(1.f, Boss.Hp) : BossHpScaleWithParty;
+	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry, BossDamageScaleWithParty) != INDEX_NONE;
 	bBossAlive = bBossSpawned;
 	if (bOpenEntry && bBossSpawned)
 	{
@@ -238,8 +252,8 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 			*Arena->GetDef().Id, *Boss.Id, Wave, Origin.X, Origin.Y, Boss.Radius, Entry.Approach, Entry.Distance,
 			Entry.bVisible, Entry.FarthestDistance, Entry.StandingPlayers, Entry.GridStep));
 	}
-	UE_LOG(LogWS2Wave, Display, TEXT("BOSS WAVE %d: %s enters at (%.0f,%.0f) hpScale=%.3f"),
-		Wave, *Boss.Name, Pos.X, Pos.Y, BossHpScale);
+	UE_LOG(LogWS2Wave, Display, TEXT("BOSS WAVE %d: %s enters at (%.0f,%.0f) hpScale=%.3f players=%d damageScale=%.3f"),
+		Wave, *Boss.Name, Pos.X, Pos.Y, UseScale, PartySize, BossDamageScaleWithParty);
 }
 
 int32 UWS2WaveDirector::PickEnemyDefIndex()
@@ -277,9 +291,17 @@ int32 UWS2WaveDirector::PickEnemyDefIndex()
 
 void UWS2WaveDirector::BuildSpawnQueue()
 {
-	// The normal cadence feeds groups throughout the wave. Keep the existing
-	// accelerated/proof pacing unchanged so its timing is independently stable.
-	const int32 Count = (bUseCadence ? 19 : 10) + Wave * 7;
+	// The whole pick decision lives in the cadence, so standard, accelerated and
+	// boss waves are one testable function. Boss waves queue nothing: they ignore
+	// the clock and end when the boss dies.
+	const int32 PlayerCount = GameMode ? FMath::Clamp(GameMode->GetPlayerPawns().Num(), 1, 4) : 1;
+	const int32 Count = WS2::WaveCadence::QueuePicks(Wave, WaveDuration,
+		PlayerCount, bUseCadence, bBossWave);
+	if (Count <= 0)
+	{
+		Queue.Reset();
+		return;
+	}
 	Queue.Reserve(Count);
 	for (int32 i = 0; i < Count; ++i)
 	{
@@ -355,6 +377,11 @@ void UWS2WaveDirector::SpawnPerfHorde(int32 Count)
 	}
 }
 
+bool UWS2WaveDirector::IsTimedWave() const
+{
+	return WS2::WaveCadence::IsTimedWave(bBossWave, bBossSpawned);
+}
+
 void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -372,6 +399,9 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		return;
 	}
 
+	// On a boss wave this only keeps the timed fallback alive; once the boss
+	// spawns IsTimedWave() turns false, and the replicated bTimedWave keeps
+	// these seconds off the HUD.
 	WaveTimer -= DeltaTime;
 	SpawnTimer -= DeltaTime;
 	if (StartCadenceFixture(*Arena, *Crowd))
@@ -379,7 +409,7 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		return;
 	}
 
-	if (bBossWave && bBossSpawned)
+	if (!IsTimedWave())
 	{
 		const bool bAlive = Crowd->HasBossAlive();
 		bBossAlive = bAlive;
@@ -394,7 +424,8 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 			UE_LOG(LogWS2Wave, Display, TEXT("Boss wave %d cleared: boss down"), Wave);
 			return;
 		}
-		// The active boss encounter runs until the boss dies.
+		// The active boss encounter runs until the boss dies; if no boss appeared,
+		// IsTimedWave() keeps the clock below in charge.
 	}
 	else if (WaveTimer <= 0.f)
 	{
@@ -434,31 +465,50 @@ bool UWS2WaveDirector::StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd)
 		FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadenceproof="), RequestedWave);
 		return RequestedWave;
 	}();
-	static const bool bCoopFixture = []
+	static const int32 CoopProofPlayers = []
 	{
 		int32 Requested = 0;
-		return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), Requested) && Requested > 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), Requested) && Requested > 0)
+		{
+			return Requested > 1 ? Requested : 2;
+		}
+		return 0;
 	}();
-	if (bCadenceFixtureStarted || TargetWave <= 1 || TargetWave > MaxWaves || Wave != 1 ||
-		WaveDuration - GetWaveTimeLeft() < 1.2f)
+	// Automated proof clients can join after wave 1; jump from any earlier
+	// wave once the expected party has arrived. Product waves never use this
+	// fixture, and a normal game still starts at wave 1.
+	if (bCadenceFixtureStarted || TargetWave <= 1 || Wave > TargetWave ||
+		(Wave == 1 && WaveDuration - GetWaveTimeLeft() < 1.2f))
 	{
 		return false;
 	}
-	if (bCoopFixture)
+	if (TargetWave > MaxWaves)
+	{
+		// A proof slice can name its own length (for example nine waves);
+		// product runs never reach this fixture and keep MaxWaves as authored.
+		MaxWaves = TargetWave;
+	}
+	if (CoopProofPlayers > 0)
 	{
 		const TArray<AWS2PlayerPawn*>& Players = GameMode->GetPlayerPawns();
-		if (Players.Num() != 2 || !IsValid(Players[0]) || !IsValid(Players[1]))
+		if (Players.Num() != CoopProofPlayers)
 		{
 			return false;
 		}
 		const bool bDefeatPair = FParse::Param(FCommandLine::Get(), TEXT("ws2bossdefeatpair"));
 		const FVector2D Offsets[] = {
 			bDefeatPair ? FVector2D(-170.f, -245.f) : FVector2D(-530.f, -285.f),
-			bDefeatPair ? FVector2D(160.f, 240.f) : FVector2D(575.f, 310.f)
+			bDefeatPair ? FVector2D(160.f, 240.f) : FVector2D(575.f, 310.f),
+			FVector2D(-530.f, 310.f),
+			FVector2D(575.f, -285.f)
 		};
 		for (int32 Index = 0; Index < Players.Num(); ++Index)
 		{
 			AWS2PlayerPawn* Pawn = Players[Index];
+			if (!IsValid(Pawn))
+			{
+				return false;
+			}
 			FVector2D Position = Arena.GetCenter() + Offsets[Index];
 			Arena.ResolveCircle(Position, Pawn->GetRadius());
 			const FVector2D WorldPosition = Arena.ArenaToWorld(Position);
@@ -467,8 +517,8 @@ bool UWS2WaveDirector::StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd)
 		}
 		if (bTraceCadence)
 		{
-			WS2PackageTrace::Write(FString::Printf(TEXT("WAVE CADENCE COOP wave=%d players=2 separation=%.3f"),
-				TargetWave, FVector2D::Distance(Players[0]->GetArenaPos(), Players[1]->GetArenaPos())));
+			WS2PackageTrace::Write(FString::Printf(TEXT("WAVE CADENCE COOP wave=%d players=%d separation=%.3f"),
+				TargetWave, Players.Num(), FVector2D::Distance(Players[0]->GetArenaPos(), Players[1]->GetArenaPos())));
 		}
 	}
 	bCadenceFixtureStarted = true;
@@ -521,6 +571,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 	const double Now = NetState->GetServerWorldTimeSeconds();
 	const int32 RemainingCapacity = MaxAliveEnemies - Crowd.GetAliveCount();
 	const int32 AlreadySpawned = WaveQueueSize - Queue.Num();
+	const int32 PartySize = GameMode->GetPlayerPawns().Num();
 	if (PendingSpawns.IsEmpty())
 	{
 		const int32 Wanted = FMath::Min3(WS2::WaveCadence::BeatSize(Wave, SpawnBeatIndex), Queue.Num(), RemainingCapacity);
@@ -603,7 +654,9 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			continue;
 		}
 		const WS2::FEnemyDef& Def = Db.EnemyByIndex(Entry.DefIndex);
-		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true);
+		const float HealthScale = WS2::WaveCadence::EnemyHealthScale(Wave, PartySize);
+		const float DamageScale = WS2::WaveCadence::EnemyDamageScale(Wave, PartySize);
+		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale);
 		if (EnemySlot == INDEX_NONE)
 		{
 			TraceDroppedSpawn(Entry, TEXT("spawn_failed"));

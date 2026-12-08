@@ -1,7 +1,9 @@
 #include "WS2SaveGame.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "WS2PlayerPawn.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2SoloCheckpointSerialization, "WS2.Run.SoloCheckpoint.Serialization",
@@ -56,6 +58,56 @@ bool FWS2SoloCheckpointSerialization::RunTest(const FString& Parameters)
 		!FWS2SoloPawnCheckpoint{}.bHasDartStarterRules && FWS2SoloWeaponCheckpoint{}.DartRoundsRemaining == INDEX_NONE);
 	TestFalse(TEXT("A partial checkpoint cannot be offered for loading"), Copy->IsValidForCurrentData());
 	TestFalse(TEXT("A default or obsolete in-memory checkpoint cannot load"), NewObject<UWS2SoloCheckpoint>()->IsValidForCurrentData());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2LanContinuationSerialization, "WS2.LAN.HostContinuation.Snapshot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2LanContinuationSerialization::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("LAN snapshot world"), World))
+	{
+		return false;
+	}
+	AWS2PlayerPawn* Survivor = World->SpawnActor<AWS2PlayerPawn>();
+	if (!TestNotNull(TEXT("surviving guest"), Survivor))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Survivor->ApplyHeroStats(TEXT("sylvia"));
+
+	UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
+	Save->Version = UWS2SoloCheckpoint::CurrentVersion;
+	Save->Generation = 1;
+	Save->RunId = FGuid::NewGuid();
+	Save->ArenaId = TEXT("warmerdamm");
+	Save->HeroId = TEXT("sylvia");
+	Save->NextWave = 1;
+	Save->Materials = 37;
+	Save->Kills = 5;
+	Save->Level = 1;
+	Save->Xp = 3;
+	Save->XpNext = 6;
+	Save->RosterRng = 77123;
+	Save->PlacementRng = 374817;
+	Survivor->CaptureSoloCheckpoint(Save->Pawn);
+	TestTrue(TEXT("A wave-one multiplayer recovery must carry an explicit continuation"), Save->SerializeLanContinuation().IsEmpty());
+	Save->bLanContinuation = true;
+	const TArray<uint8> Bytes = Save->SerializeLanContinuation();
+	const UWS2SoloCheckpoint* Copy = UWS2SoloCheckpoint::ReadLanContinuation(Bytes);
+	if (TestNotNull(TEXT("The complete authoritative guest snapshot round trips"), Copy))
+	{
+		TestTrue(TEXT("Guest loadout and wave progress survive"), Copy->NextWave == 1 && Copy->Materials == 37
+			&& Copy->Kills == 5 && Copy->Xp == 3 && Copy->Pawn.Weapons[0].Id == TEXT("dart")
+			&& Copy->Pawn.Weapons[0].DartRoundsRemaining == Save->Pawn.Weapons[0].DartRoundsRemaining);
+		TArray<uint8> Invalid = Bytes;
+		Invalid.Add(1);
+		TestNull(TEXT("Trailing upload data is rejected"), UWS2SoloCheckpoint::ReadLanContinuation(Invalid));
+	}
+	World->DestroyWorld(false);
 	return true;
 }
 #endif

@@ -130,6 +130,26 @@ private:
 	void TraceOpenRimMaterials() const;
 	UStaticMesh* LoadKitMesh(const FString& Piece);
 	UStaticMeshComponent* AddDisc(const FVector2D& Center, float Radius, const FLinearColor& Color, float Z);
+
+	/**
+	 * "Einreissen der Brandmauer" dressing. Visual only: no collision, no spawn
+	 * or wave changes. Called from Build() when the optional mod start is active.
+	 */
+	void BuildBrandmauerDressing();
+	void AnimateBrandmauerDressing(double Seconds);
+	UStaticMeshComponent* AddBrandmauerProp(const FString& Slug, const TCHAR* Fallback,
+		const FVector2D& Center, float Scale, float Yaw, float Z, const FLinearColor& Tint);
+
+	TArray<UStaticMeshComponent*> BrandmauerProps;
+	TArray<UStaticMeshComponent*> LightWallPanels;
+	TArray<FVector> LightWallBase;
+	TArray<UStaticMeshComponent*> Banners;
+	UInstancedStaticMeshComponent* BallotCards = nullptr;
+	UInstancedStaticMeshComponent* Benches = nullptr;
+	TArray<FString> BrandmauerLoadedMeshes;
+	TArray<FString> BrandmauerFallbackProps;
+	int32 BrandmauerEnemySkins = 0;
+	double BrandmauerSeconds = 0.0;
 	void ApplyMovingWallPhase(double PhaseTime);
 	void TraceMovingWalls(double PhaseTime);
 	void TraceParkCover(double PhaseTime);

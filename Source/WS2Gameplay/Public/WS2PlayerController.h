@@ -1,20 +1,40 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/NetSerialization.h"
 #include "Engine/TimerHandle.h"
 #include "GameFramework/PlayerController.h"
+#include "Layout/Visibility.h"
 #include "WS2RunState.h"
 #include "WS2PlayerController.generated.h"
 
 class SWidget;
 class SWS2Hud;
+class SEditableTextBox;
+class SScrollBox;
 class AWS2ArenaCamera;
 class AWS2GameState;
 class AWS2PlayerPawn;
 class UTouchInterface;
 class UWS2LanReconnectClientSubsystem;
 struct FWS2AbilityScreenPath;
+namespace WS2Update { struct FRelease; }
 enum class EWS2AbilityPathLayer : uint8;
+
+USTRUCT()
+struct FWS2MaterialPickupReceipt
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Total = 0;
+
+	UPROPERTY()
+	FVector_NetQuantize WorldOrigin = FVector::ZeroVector;
+
+	UPROPERTY()
+	bool bHasWorldOrigin = false;
+};
 
 UCLASS()
 class WS2GAMEPLAY_API AWS2PlayerController : public APlayerController
@@ -37,7 +57,7 @@ public:
 	void RequestFire();
 	void RequestAbility();
 	void RequestEvade();
-	int32 RecordMaterialPickup(int32 Amount);
+	int32 RecordMaterialPickup(int32 Amount, TOptional<FVector> WorldOrigin = {});
 
 	UFUNCTION(Client, Reliable)
 	void ClientReceiveReconnectCredential(FGuid RunId, const FString& Token);
@@ -68,6 +88,19 @@ public:
 	void RerollShop();
 	void ToggleShopReservation(int32 Index);
 	void SkipShop();
+	void RequestShopSlap();
+
+	UFUNCTION(Server, Unreliable)
+	void ServerRequestShopSlap();
+
+	UFUNCTION(Client, Unreliable)
+	void ClientPlayShopSlap();
+
+	UFUNCTION(Client, Reliable)
+	void ClientReceiveLanContinuation(FGuid TransferId, const TArray<uint8>& Bytes);
+
+	UFUNCTION(Server, Reliable)
+	void ServerAcknowledgeLanContinuation(FGuid TransferId);
 
 	UFUNCTION(Exec)
 	void WS2Perf(int32 Value);
@@ -83,6 +116,14 @@ public:
 
 	UFUNCTION(Exec)
 	void WS2Start();
+
+	/** Re-runs the GitHub release check; the banner updates when it returns. */
+	UFUNCTION(Exec)
+	void WS2CheckForUpdates();
+
+	/** Opens the release page of the newest known update in the browser. */
+	UFUNCTION(Exec)
+	void WS2OpenUpdatePage();
 
 protected:
 	virtual void CreateTouchInterface() override;
@@ -106,20 +147,37 @@ protected:
 
 
 private:
+	UFUNCTION(Server, Reliable)
+	void ServerSendLanChat(const FString& Text);
+
+	UFUNCTION(Client, Reliable)
+	void ClientReceiveLanChat(const FString& Sender, const FString& Text);
+
 	UFUNCTION()
-	void OnRep_MaterialPickupTotal();
+	void OnRep_MaterialPickupReceipt();
 
 	void RefreshHudState();
 	void PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus);
 	void ShowStudioIntro();
+	/** Optional visual mod start; only reached through -ws2brandmauer=1. */
+	void ShowBrandmauer();
+	/** Neutral OBS backdrop (plenum/ballot) for -ws2brandmauerobs=. */
+	void ShowBrandmauerObs(const FString& Kind);
 	void ShowLanWaitingLobby();
 	void UpdateLanLobbyNetProof(const AWS2GameState* NetState);
 	void ShowTitleMenu();
+	void ShowCreditsMenu();
 	void ShowOptionsMenu();
 	void CloseRunOptions();
 	void RefreshConfiguredKeys();
 	void LoadSoloCheckpoint();
 	void UpdateHudOverlayInput();
+	void UpdateLanChat(const AWS2GameState* NetState);
+	void OpenLanChat();
+	void CloseLanChat();
+	void RemoveLanChat();
+	void SendLanChat();
+	bool IsLanChatAvailable() const;
 	void UpdateMobileTouchControls(const AWS2GameState* NetState);
 	void ReleaseMobileTouchControls();
 	bool HasRunOutcome() const;
@@ -128,11 +186,32 @@ private:
 	void ReturnToTitle();
 	void BeginLocalDeparture(bool bQuitGame);
 	void FinishLocalDeparture();
+	void ContinueLanAsSolo();
 	UWS2LanReconnectClientSubsystem* GetLanReconnectClient() const;
+	const WS2Update::FRelease* FindAvailableUpdate() const;
+	void OpenUpdateRelease();
+	void DismissUpdate();
+#if !UE_BUILD_SHIPPING
+	/** Dev-only: -ws2dismissat / -ws2openat / -ws2recheckat at a fixed time. */
+	void ScheduleUpdateSeams();
+#endif
+	FString RunningVersion() const;
+	EVisibility UpdateBannerVisibility() const;
+	FText UpdateBannerLabel() const;
+
+	FString DismissedUpdateTag;
+	mutable FString CachedRunningVersion;
+	mutable FString CachedUpdateLabelTag;
+	mutable FText CachedUpdateLabel;
+	mutable FString CachedVisibilityTag;
+	mutable FString CachedVisibilityDismissed;
+	mutable bool bCachedNoticeDue = false;
 	void EscapeOrPause();
 	void CancelShopOrLeaveRun();
 	FText GetMaterialPickupText() const;
 	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;
+	void AppendLocalBladePath(const AWS2PlayerPawn& LocalPawn, TArray<FWS2AbilityScreenPath>& Paths) const;
+	TOptional<FVector2D> ProjectHudPosition(const FVector& WorldPosition) const;
 	void GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths, EWS2AbilityPathLayer PathLayer) const;
 	bool AppendLocalDamageCuePaths(const AWS2GameState& NetState, TArray<FWS2AbilityScreenPath>& Paths) const;
 	void CaptureLocalDamageCue(const AWS2GameState* NetState);
@@ -162,11 +241,23 @@ private:
 	void SendVerifyKey(const FKey& Key, bool bPressed);
 
 	TSharedPtr<SWidget> MenuWidget;
+	TSharedPtr<SWidget> BrandmauerBadge;
 	TSharedPtr<SWS2Hud> HudWidget;
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
 	TSharedPtr<SWidget> MobileActionWidget;
 	TSharedPtr<SWidget> MobileMenuWidget;
+	TSharedPtr<SWidget> LanChatWidget;
+	TSharedPtr<SEditableTextBox> LanChatInput;
+	TSharedPtr<SScrollBox> LanChatScroll;
+	TWeakPtr<SWidget> LanChatPreviousFocus;
+	TArray<FString> LanChatHistory;
+	FText LanChatTranscript;
+	FText LanChatLatest;
+	double LanChatLastReceivedAt = -1.0;
+	double LanChatLastSentAt = -1.0;
+	double LanChatLastAcceptedAt = -1.0;
+	bool bLanChatOpen = false;
 	TArray<int32> ConfiguredActionIndices;
 	TArray<FKey> AppliedMovementKeys;
 
@@ -177,10 +268,12 @@ private:
 	FTimerHandle LanDepartureTimer;
 	bool bLanDeparturePending = false;
 	bool bQuitOnDeparture = false;
+	FGuid OutgoingLanContinuation;
+	FTimerHandle LanContinuationTimer;
 
 	// A cumulative receipt retains every collected unit when replication coalesces several pickups.
-	UPROPERTY(ReplicatedUsing = OnRep_MaterialPickupTotal)
-	int32 MaterialPickupTotal = 0;
+	UPROPERTY(ReplicatedUsing = OnRep_MaterialPickupReceipt)
+	FWS2MaterialPickupReceipt MaterialPickupReceipt;
 
 	int32 LastMaterialPickupTotal = 0;
 	int32 MaterialPickupBatch = 0;
@@ -200,6 +293,13 @@ private:
 	int32 ShopNetProofMaterials = 0;
 	int32 ShopNetProofCost = 0;
 	uint8 ShopNetProofStage = 0;
+	/** Largest replicated countdown value the guest HUD received; proves the clock is fed. */
+	float ShopNetProofMaxClockSeconds = 0.f;
+	float ShopNetProofMinClockSeconds = 10.f;
+	float ShopNetProofLastClockSeconds = -1.f;
+	int32 ShopNetProofClockDrops = 0;
+	bool bShopNetProofClockWentBackwards = false;
+	double ShopNetProofNextReadyAt = 0.0;
 	bool bShopProofRequested = false;
 	FString ShopProofScreenshotName;
 	bool bNetStatProof = false;
@@ -212,6 +312,7 @@ private:
 	FString DamageScreenshotName;
 	mutable TWeakObjectPtr<AWS2PlayerPawn> LastDamageViewPawn;
 	mutable uint16 LastDamageViewSequence = 0;
+	uint16 LastHurtHudSequence = 0;
 	FString BossWarningScreenshotName;
 	FName BossWarningShotPattern;
 	TSet<int32> SeenBossWarningSerials;
@@ -232,7 +333,6 @@ private:
 	bool bMenuVisible = false;
 	bool bLanWaitingLobbyShown = false;
 	bool bClientLightsSpawned = false;
-	bool bLoggedRunState = false;
 	bool bLoggedCadenceWaveView = false;
 	bool bPausedByMe = false;
 	bool bRunOptionsOpen = false;

@@ -1,0 +1,42 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "WS2UpdateCheck.h"
+#include "WS2UpdateService.generated.h"
+
+/**
+ * Asks GitHub for the project's releases once per session and remembers the
+ * newest one that is newer than this build.
+ *
+ * Only the public release list of the configured repository is requested: no
+ * player data, no identifiers. The check never blocks the game thread, ignores
+ * anything that is not a GitHub HTTPS release page and simply stays quiet when
+ * offline.
+ */
+UCLASS()
+class UWS2UpdateService final : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	void EnsureStarted(const FString& InLocalVersion);
+	void CheckNow();
+
+	bool IsUpdateAvailable() const { return Notice.bUpdateAvailable; }
+	const WS2Update::FRelease& GetAvailableRelease() const { return Notice.Release; }
+
+	virtual void Deinitialize() override;
+
+private:
+	void HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
+	FString BuildEndpoint() const;
+	static bool DisabledByCommandLine();
+
+	FString LocalVersion;
+	WS2Update::FNoticeState Notice;
+	bool bStarted = false;
+	bool bInFlight = false;
+	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> HttpRequest;
+};

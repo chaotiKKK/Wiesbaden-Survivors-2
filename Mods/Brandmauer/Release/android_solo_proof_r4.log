@@ -1,0 +1,19 @@
+# Android-Solo-Beleg 1.0.0-Brandmauer (Development-APK, gleicher Quellstand)
+# APK: Build/Android-1.0.0-Brandmauer-dev/WiesbadenSurvivors2-Android-arm64.apk (313.402.456 Bytes)
+# Gerät: Android-Emulator ws2qa3 (API 36, arm64-v8a, 2340x1080)
+# Start: adb shell am start -n de.wiesbadensurvivors.ws2.brandmauer/com.epicgames.unreal.GameActivity -e cmdline "-ws2brandmauer=2"
+# Belegt: Kartenladen der Arena, Welle 1 mit 67 Gegnern, ein Spieler, sechs BRANDMAUER-SKIN-Zeilen.
+
+12-08 00:46:24.237 D/UE      ( 3502): [2026.12.08-00.46.24:237][  0]LogWS2Crowd: Display: BRANDMAUER SKIN id=swarm mesh=/Game/Art/Brandmauer/splitter_runner/StaticMeshes/splitter_runner.splitter_runner tint=(1.00,0.62,0.15)
+12-08 00:46:24.539 D/UE      ( 3502): [2026.12.08-00.46.24:539][  0]LogWS2Crowd: Display: BRANDMAUER SKIN id=tank mesh=/Game/Art/Brandmauer/shield_automaton/StaticMeshes/shield_automaton.shield_automaton tint=(0.55,0.35,0.15)
+12-08 00:46:24.608 D/UE      ( 3502): [2026.12.08-00.46.24:608][  0]LogWS2Crowd: Display: BRANDMAUER SKIN id=healer mesh=/Game/Art/Brandmauer/light_core/StaticMeshes/light_core.light_core tint=(0.15,0.95,1.00)
+12-08 00:46:27.770 D/UE      ( 3502): [2026.12.08-00.46.27:770][  0]LogLoad: Took 7.490359 seconds to LoadMap(/Game/Maps/L_Arena)
+12-08 00:46:31.317 D/UE      ( 3502): [2026.12.08-00.46.31:317][  0]LogLoad: LoadMap: /Game/Maps/L_Arena?autostart=1?arena=innenstadt?hero=leonidas
+12-08 00:46:35.512 D/UE      ( 3502): [2026.12.08-00.46.35:512][  0]LogWS2Crowd: Display: BRANDMAUER SKIN id=swarm mesh=/Game/Art/Brandmauer/splitter_runner/StaticMeshes/splitter_runner.splitter_runner tint=(1.00,0.62,0.15)
+12-08 00:46:35.740 D/UE      ( 3502): [2026.12.08-00.46.35:739][  0]LogWS2Crowd: Display: BRANDMAUER SKIN id=tank mesh=/Game/Art/Brandmauer/shield_automaton/StaticMeshes/shield_automaton.shield_automaton tint=(0.55,0.35,0.15)
+12-08 00:46:35.818 D/UE      ( 3502): [2026.12.08-00.46.35:818][  0]LogWS2Crowd: Display: BRANDMAUER SKIN id=healer mesh=/Game/Art/Brandmauer/light_core/StaticMeshes/light_core.light_core tint=(0.15,0.95,1.00)
+12-08 00:46:37.886 D/UE      ( 3502): [2026.12.08-00.46.37:886][  0]LogWS2: Display: WAVE 1 start: 20s duration
+12-08 00:46:37.938 D/UE      ( 3502): [2026.12.08-00.46.37:938][  0]LogWS2Wave: Display: Wave 1 start: 20.0s, 67 enemies queued, bossWave=0
+12-08 00:46:38.080 D/UE      ( 3502): [2026.12.08-00.46.38:080][  0]LogLoad: Took 6.762766 seconds to LoadMap(/Game/Maps/L_Arena)
+12-08 00:46:42.686 D/UE      ( 3502): [2026.12.08-00.46.42:686][  1]LogWS2Net: Display: CLIENT RUN state: wave=1 players=1 enemies=0 boss=
+12-08 00:46:44.945 D/UE      ( 3502): [2026.12.08-00.46.44:945][  3]LogWS2: Display: WS2 PERF t=3.1s arena=innenstadt avg=1.0fps min=0.4fps enemies=0 peak=0 projectiles=0 wave=1

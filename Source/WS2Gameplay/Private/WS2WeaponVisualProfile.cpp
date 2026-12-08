@@ -36,25 +36,25 @@ namespace
 			// Emitters use imported local centimeters. Motion keys are seconds from contact.
 			// Each pose lists back/side/lift (cm), weapon pitch/yaw/roll, then body pitch/roll (degrees).
 			{ TEXT("pistol"), { EStyle::Brass, ECue::WeaponPistol, {25.3, 0.0, 8.6},
-				{0.130f, {0.026f, {5.4f, 0.9f, 1.4f, 8.f, -2.f, -1.5f, 4.5f, -1.6f}},
+				{0.155f, {0.018f, {9.7f, 0.8f, 1.9f, 14.f, -2.f, -1.5f, 5.3f, -1.6f}},
 					{0.078f, {0.6f, -0.5f, 0.f, -2.f, 1.f, 0.5f, 0.4f, 0.3f}}} } },
 			{ TEXT("smg"), { EStyle::Brass, ECue::WeaponSmg, {35.1, 0.0, 7.4},
-				{0.110f, {0.024f, {4.f, 1.2f, 0.4f, 5.f, 2.f, 2.f, 2.8f, -1.4f}},
+				{0.108f, {0.019f, {6.1f, 1.9f, 1.1f, 9.f, 3.6f, 2.f, 3.6f, -1.4f}},
 					{0.061f, {1.f, -0.9f, 0.f, -1.f, -2.f, -1.2f, 0.5f, 0.4f}}} } },
 			{ TEXT("shotgun"), { EStyle::Scatter, ECue::WeaponShotgun, {52.9, 0.0, 8.4},
-				{0.245f, {0.052f, {12.f, 4.f, 3.f, 13.f, 7.f, 4.f, 11.f, -3.4f}},
+				{0.272f, {0.044f, {18.f, 4.7f, 4.6f, 19.f, 8.f, 4.f, 13.f, -3.4f}},
 					{0.137f, {3.f, -1.6f, 0.f, -4.f, -4.f, -2.f, 2.f, 1.f}}} } },
 			{ TEXT("chaingun"), { EStyle::Brass, ECue::WeaponChaingun, {42.6, 0.0, 7.9},
-				{0.105f, {0.024f, {7.f, 2.8f, 0.2f, 3.f, 6.f, 2.f, 6.f, -2.7f}},
+				{0.105f, {0.021f, {8.8f, 3.0f, 0.9f, 4.6f, 6.f, 2.f, 6.f, -2.7f}},
 					{0.070f, {2.f, -2.8f, 0.f, 0.f, -6.f, -2.f, 2.f, 1.5f}}} } },
 			{ TEXT("sniper"), { EStyle::Slug, ECue::WeaponSniper, {62.9, 0.0, 7.8},
-				{0.290f, {0.070f, {12.f, -1.6f, 1.1f, 8.f, -3.f, -1.5f, 8.f, -2.8f}},
+				{0.305f, {0.052f, {20.f, -1.6f, 2.8f, 15.f, -3.f, -1.5f, 11.f, -2.8f}},
 					{0.171f, {5.f, 0.7f, 0.f, 2.f, 1.f, 0.f, 3.f, 0.3f}}} } },
 			{ TEXT("railgun"), { EStyle::Rail, ECue::WeaponRail, {58.3, 0.0, 8.8},
-				{0.310f, {0.065f, {17.f, 0.3f, 0.7f, 3.f, 0.6f, 0.f, 9.f, -1.f}},
+				{0.335f, {0.049f, {21.f, 0.3f, 1.2f, 5.f, 0.6f, 0.f, 11.f, -1.f}},
 					{0.153f, {8.f, -0.25f, 0.f, 1.f, -0.4f, 0.f, 4.f, 0.f}}} } },
 			{ TEXT("loeschwasser"), { EStyle::Water, ECue::WeaponWater, {31.2, 0.0, 7.6},
-				{0.200f, {0.047f, {8.f, -2.f, 0.f, 5.f, -4.f, -3.f, 5.2f, -1.2f}},
+				{0.220f, {0.042f, {10.f, -2.f, 0.8f, 4.5f, -4.f, -3.f, 6.5f, -1.2f}},
 					{0.120f, {5.f, 1.f, 0.f, 2.f, 2.f, 1.f, 2.f, 0.7f}}} } },
 			{ TEXT("nunchaku"), { EStyle::Steel, ECue::WeaponNunchaku, FVector::ZeroVector,
 				{0.220f, {0.055f, {-2.f, 5.f, 7.f, -8.f, 71.f, 9.f, 1.f, -5.f}},
@@ -62,6 +62,9 @@ namespace
 			{ TEXT("dart"), { EStyle::Brass, ECue::WeaponDart, FVector::ZeroVector,
 				{0.120f, {0.035f, {-11.f, -6.f, -2.f, -15.f, 14.f, -11.f, -8.f, 4.f}},
 					{0.086f, {1.f, 3.f, 3.f, 6.f, -7.f, 4.f, 2.f, -2.f}}} } },
+			{ TEXT("getraenkekisten"), { EStyle::Ember, ECue::WeaponNunchaku, FVector::ZeroVector,
+				{0.36f, {0.071f, {-21.f, -8.f, 15.f, -29.f, 21.f, -16.f, -15.f, 7.f}},
+					{0.210f, {3.f, 5.f, -2.f, 8.f, -5.f, 3.f, 3.f, -2.f}}} } },
 			{ TEXT("tesla"), { EStyle::Storm, ECue::WeaponTesla, {39.9, 0.0, 5.6},
 				{0.170f, {0.045f, {4.5f, 2.8f, 2.f, 5.f, 12.f, 6.f, 5.f, 4.f}},
 					{0.110f, {1.f, -2.f, 0.f, -2.f, -8.f, -4.f, 1.f, -2.f}}} } },
@@ -71,6 +74,12 @@ namespace
 			{ TEXT("wrench"), { EStyle::Steel, ECue::WeaponWrench, FVector::ZeroVector,
 				{0.250f, {0.067f, {-3.f, 5.f, 4.f, -7.f, 43.f, 7.f, 1.5f, -4.f}},
 					{0.144f, {0.f, 2.f, 1.f, -2.f, 18.f, 2.f, 0.5f, -1.f}}} } },
+			{ TEXT("knife"), { EStyle::Steel, ECue::WeaponKnife, FVector::ZeroVector,
+				{0.167f, {0.038f, {-13.f, -3.f, 1.f, -5.f, 25.f, -14.f, -4.f, 3.f}},
+					{0.088f, {2.f, 3.f, 0.f, 4.f, -11.f, 6.f, 2.f, -1.f}}} } },
+			{ TEXT("kettensaege"), { EStyle::Steel, ECue::WeaponChainsaw, FVector::ZeroVector,
+				{0.142f, {0.037f, {-7.f, 2.f, 2.f, -9.f, 5.f, -3.f, -10.f, 2.f}},
+					{0.085f, {4.f, -1.f, 1.f, 6.f, -4.f, 4.f, -3.f, -2.f}}} } },
 			{ TEXT("sonic"), { EStyle::Sonic, ECue::WeaponSonic, {36.6, 0.0, 2.7},
 				{0.170f, {0.037f, {5.f, 2.f, 2.6f, 7.f, 9.f, 2.f, 5.f, 3.f}},
 					{0.097f, {-1.f, 0.6f, 0.3f, -1.f, -2.f, -1.f, 1.f, -1.f}}} } },
@@ -137,6 +146,7 @@ const WS2WeaponVisual::FStyle& WS2WeaponVisual::Profile(EWS2WeaponStyle Style)
 EWS2WeaponStyle WS2WeaponVisual::StyleFor(const FString& Id, const FString& Kind, const FString& Element)
 {
 	if (const FStarter* Starter = Starters().Find(Id)) return Starter->Style;
+	if (Id == TEXT("giftblick")) return EStyle::Toxin;
 	if (Kind == TEXT("melee")) return EStyle::Steel;
 	if (Kind == TEXT("hitscan")) return EStyle::Rail;
 	if (Kind == TEXT("chain")) return EStyle::Storm;
@@ -210,7 +220,8 @@ WS2WeaponVisual::FAttackPose WS2WeaponVisual::AttackPose(
 	const bool bResonant = Style == EStyle::Storm || Style == EStyle::Sonic || Style == EStyle::Notes;
 	const float Weight = bHeavy ? 1.f : 0.55f;
 	// Contact is also the pose used to place the authoritative muzzle, beam and link origins.
-	const FPose Contact = bSwing ? FPose{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 4.f, 0.f}
+	const FPose Contact = Id == TEXT("getraenkekisten") ? FPose{-13.f, -2.f, 18.f, -8.f, 0.f, 0.f, -10.f, 3.f}
+		: bSwing ? FPose{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 4.f, 0.f}
 		: FPose{bHeavy ? 14.f : 6.f, 0.f, 0.f, bHeavy ? 12.f : 5.f, 0.f, 0.f, 10.f * Weight,
 			bResonant ? 0.f : -3.1f * Weight};
 	if (Age <= 0.f)
@@ -282,9 +293,14 @@ WS2Audio::ESfx WS2WeaponVisual::SoundFor(const FString& Id, EWS2WeaponStyle Styl
 
 float WS2WeaponVisual::Lifetime(EWS2WeaponFxKind Kind)
 {
+	if (Kind == EWS2WeaponFxKind::CrateBurst)
+	{
+		return 0.43f;
+	}
+
 	switch (Kind)
 	{
-	case EWS2WeaponFxKind::Muzzle: return 0.15f;
+	case EWS2WeaponFxKind::Muzzle: return 0.105f;
 	case EWS2WeaponFxKind::Impact: return 0.23f;
 	case EWS2WeaponFxKind::Deflect: return 0.16f;
 	case EWS2WeaponFxKind::Sweep: return 0.24f;

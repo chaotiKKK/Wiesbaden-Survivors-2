@@ -1,0 +1,304 @@
+{
+  "assets": {
+    "parliament_arena": {
+      "slug": "parliament_arena",
+      "task_id": "01a250a9-3482-70e4-a8d4-bb3be8bcd787",
+      "prompt": "a stylised parliamentary plenary chamber arena diorama, semicircular tiered benches, central speaker podium, tall dark wood wall behind, warm golden spotlights, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "arena",
+      "note": "Arena-Kulisse (Plenarsaal)",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250a9-3482-70e4-a8d4-bb3be8bcd787/output/model.glb?Expires=4950201600&Signature=lPpnlSUHO6qNnXVvL61FPGF3Mtig~7cqtkEX9d6CITq0XBn5uCLdO6QjfVEwOY5NvasPK~WdUZ8BMHT8Gc0bwj2y0XQ2a6-zYSOIQ6meZZeJj6J81DKk3IUYe-4vOyWhbacV-YZEzA4jsbRGwm9Trn~BAFovLDAhzZrNpzjNeq2VDyWEZsYoHDXNzqiZh7WzHJAIbMZXTqrv7yuiFjGg1JslI4SCQloZwMmsBE0JWAfhe5Y3b1vaDWe8xjd1HvOR8SZ3aDpCblPDM4dmGerEf1eTyIWqG7hW1yhrTnUWTa9mMBxKquUSWBGVplmMopFRT9CxjrYMLOJoefkeaQo6uQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250a9-3482-70e4-a8d4-bb3be8bcd787/output/model.fbx?Expires=4950201600&Signature=Axh49Ln9AHsawZD1qLe5pFlVWjCRRu0AKn0D4cLdt7u4Od9cJHb5G~OJpqljl0wXhWFhPEEpWvFU5M~0imOw8iP1IEvbj8Zw-5dSIGhrdt-UBCsutBSN5BcHluZZY9lylB34y3FkTJBAugvzs0kVuNWRyJukqYf645y08fJnJHaVU-7bZOrnZvgv032eKHppanLmClon0DVh9Ql~I7bu6PkDQYxCWtkehy7gkdvRgIR3Ohk8A4K9qqK6Zl2UnMHQfjZ3E6Nj~dQZgGI2xb5yqopQiPdlWpTHFRhwpPB98mkhUQQ-uwpnTyegRlv5Gu27XgmxrXg~PPrMohdLLVacJQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250a9-3482-70e4-a8d4-bb3be8bcd787/output/preview.png?Expires=4950201600&Signature=kupVnvKRT6IxpiMXP3pewWwv1JzE7EXNinj1vvJiAlYWOM6acniXDkc62FUZd35P9elYBohopWrI4w-TWzQ~w75sZ03i9YX5jc1A2ZfohLldJECAgqUpiu6sOOH1mStlSO~VlpNndln1BVrhy0hePd2xdQlnyaVxMCOb12z8FLZ2Uw3hl9V4p1y-hJT8Iu~820WCgrBFeULFXf3Sj-QfZLCkzSWvp6h5uBPw9mxhySZzi6CehSeRUHz6r27bVmWE0WjvdkdwKPqXn35kgFkONaFae9NmLmJCGlmi68YOMamxh5upUl2N~rIZ8AwKR71ReUQBx67qAcbLgWV2OGXPvg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/parliament_arena.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/parliament_arena.fbx"
+      }
+    },
+    "ballot_box": {
+      "slug": "ballot_box",
+      "task_id": "01a250aa-161e-708c-b31c-e5800ed30194",
+      "prompt": "a stylised transparent parliamentary ballot box with a slot on top, warm brass frame, dark teal glass, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Wahlurne, separat importierbar",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250aa-161e-708c-b31c-e5800ed30194/output/model.glb?Expires=4950201600&Signature=pWaeEiFJy1GVx~7Dt1BUXif97ewcJJzMGwmpzvWk9u73x0TYjj5HJhJf90iHpH3HUQtq~PQzVqvLfgXdbd0DXmSRxf-L9egX0MvzvBYWRSewA9RuNG~McV2hTmVBCTh2iHG2jZTULJTxKgzttiwt3qSQIBodhhM7KkCl76SHS0oxEVLyd8WzOV30A7GYhFsAqUgZBEQgEGSp1KuwoJbfX6VBzpmUrbMOTpKsMf0ela1ByK~EDAE6cpuIelEft2gVqh6yRvKbXIXZVp5vQ8NfFow1kr296qTs26eG~E0kw9V1y3tefHjECGAioB6qxbTbDiAVjTjfD1WnhyFwfAxtrg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250aa-161e-708c-b31c-e5800ed30194/output/model.fbx?Expires=4950201600&Signature=eJfj7oLup8r3RfuR5WGzUXHZSyUy1SujhfyJ0QOLQV-Aw-yiybpvmupJZUK18n3czZW8bWXZ6Jv9v3ZNBIzrGjTSERRWuFj7wRO63aG~5QRZYuwLBuk9hua04QuVZ75AWGuzZ6ekq5RskvHsdKw~D57K~mdphx-4ZoH7GZdN03FZjbkkMD8ieuyIL3STC3FaOS76BeRuwwLrFknBNTTpEf3BY6WzbcgOyG9seHWMPmNOu965QGl09Yrt0l4m-1DMzVxUn6emLsFqmwEv1iIbpHvy7BcoVLKHc2HGtg4hwwAwP3lAkkwhWJfKEk8IFtJTXJn0D1jRu3VW1ANyY72lRw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250aa-161e-708c-b31c-e5800ed30194/output/preview.png?Expires=4950201600&Signature=mdc1RPD1RJnjjTqUN59RH-fGzEpvRU6Ph6tBR-mJdaT0X0FKzg5~AhLRaQOmoKtn0vQA9qQVW2cGdILXXpOq9uhZ1K-kLWsjsFtepCeBOPbmptZFh2w9yuIPKAtvAFnr0pqAgmbJOCj6yDehiA4fuoOBx39yVLyLWBLngps2SfcYf8ygWbtFAZQWL47iqXhkasIleFkt2TIX3pEYprPMeRVfF6vAvWxlbnliB8oRG2L8c9IfXFxtwd8QGcY2BFzeBLnOPIsgp-Xpv4JAkeWYvZoIbKWhUhTaR-msg9GV6m1G4VuKtbUWmxZqRr9Nn7JeJ7-p25fpWHw93P3st~KyxQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/ballot_box.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/ballot_box.fbx"
+      }
+    },
+    "ballot_card": {
+      "slug": "ballot_card",
+      "task_id": "01a250ab-2038-75f8-a078-19b349aa2850",
+      "prompt": "a stylised folded paper ballot card with a simple checkmark box, cream paper, gold printed border, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Stimmkarte, separat importierbar",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ab-2038-75f8-a078-19b349aa2850/output/model.glb?Expires=4950201600&Signature=WmwSB3mvEknNrH32a3gBr9mf-1ari7JAHh~sewSZh7y80LfVzqe-2nBHo-7j0rzo990Gf7UPwiYfd8diXB8ZAT9Miwi51iyQiX3N1zjuZ7~xLindidLButlhvCw0RpMpbIMb4eG5H8zTAdIwHquE5itfmYri2rnFWkEiAqGh7o-AZkFQLQy8YNh1vz7PK~f69T1rtvgWQ46ljeyVP9RkGYAE7a5Lcsv8KX0IpHdEuskLCNkfZ5URT62afjJh~r4-RM7i8wAX~qHYSwisVvLJS~zhVhXsjmPZX5QNDqKrOpOz94ui~5robAfv8WiYAo80s844kQozRHPgGUuSrMZJ6Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ab-2038-75f8-a078-19b349aa2850/output/model.fbx?Expires=4950201600&Signature=OqaVbBg0VtMwfEZafVqXmKo6SV6YCiSSvZBvIYNJu~IWScGLDR0dIzJ9KLdP4GXzGzcS3gnKToUlWJsk1ahA9cCVPV3r57VqdL4m3AuVfYUlLCH8pk7rGlQkyJX2ybMjHhSgpzxotQuYgU5B7RSR~1nU9W7p1NwICh4fM5Ltgn~ufouzyVF2S49XeIfhlG03MGGj5K7vhIB3XnuxHmbMpYAQbBM3dMk3UHJ4Wtu14jn7PXPTwj~g9Stj8LC2019kOjQUhdWGdd~3PhkKmZGURehMIR~ys-4zCyzuD5czkLgXHdUttSh1d42UIQ48l~7wilLEv5lf3HZ8Dr05JtFcJQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ab-2038-75f8-a078-19b349aa2850/output/preview.png?Expires=4950201600&Signature=Zv84nvNg9UM83m8-~n99DMTHEw2VWwMljB4gVXJH7Xei9KxVBogpl8M5kLhwQ65WSKPtElTzRbGGWH1xOgvNZYap6EJW6s2s7XexchgfPQAnH4r2fMQRLa-ypk~VaNkKaEpmGZUIIIXAfSn9HJgDfer-n0K9CnucUVb~bCyi7pF~SPirDhl41b3TroPUlAi1mFz2CnalAOOHeJHeUHiEM1FCsKTiq8~FalRMpW1Xr-9VyALXTpRFvfS70n9kDGuvFXDmIuUYYZHva6j73ou5ZG~R9TD7DodDXZcHAdmIukA~1hSkkry5errfmNpqrfVrCj61f64BPvVBuZc7dlSfbw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/ballot_card.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/ballot_card.fbx"
+      }
+    },
+    "light_wall": {
+      "slug": "light_wall",
+      "task_id": "01a250ac-3b55-76c9-bdf1-5b43c209cd61",
+      "prompt": "a stylised abstract wall made of vertical translucent light panels with a single bright crack running through the middle, amber glow, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "fx",
+      "note": "Lichtwand / Brandmauer",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ac-3b55-76c9-bdf1-5b43c209cd61/output/model.glb?Expires=4950201600&Signature=Q7w5tJTh8n79~NJu17J3dwI6vSBO-wVpAh9AgrH0Snkxcc00a~29SQ8NhdO-Z96lHs6wCzY4ZjHrrNfCHX-wyl48hKx5UYTu~4f9yhekt5IRTB1~j4FEIeWTFgIW2~OVFSYhBWTzEjYjXT6mr3O1YQVpVoRzXjOX9QX7OdcbGXhI2jX7RJStBbfr2NRxbJRvx~40UGcophKOk3QGSEZd619Soa3UKg26fAlWuLUy8k7hL01q8EcTdJU0WXWWEhtVISfCHtjUPUXw4WYSLuSN4PC1DxdmrCa8TtQZVy8KCe0uezsyrovmq7tQQBUN961e5R9UNY0nCDVrT91bxY04sA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ac-3b55-76c9-bdf1-5b43c209cd61/output/model.fbx?Expires=4950201600&Signature=VX41yXcgipxjAws~R7Mud3zcbEbt8bO-MhVV4cOiWgFtRukD2XBoCWJolp33tfDj3LbCZYgpHXedJlEW8eWdabFk6tzhDPvbL8iIOweC3Uo6wda~xvoNYTpxoW-IWoySYnJRoYStq7znNtlh~cztuioVq0bv-ierIBSHMyXrBUn0aG1WGistoiU4YJBKUaKtSN2DbCw3xMsOMjcOjZmz6ui~ooiOgf4kZJtUtcalLvG2KVd8FSZQAup2QQKpdDE~cOaem~S7rs73dUIgMpgxOI9QNOhgAcF0oKjbBg3RNgz5N9UemIL3dcHlS4q~1cGvRZiHokyyEoX96DhhkTvtZA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ac-3b55-76c9-bdf1-5b43c209cd61/output/preview.png?Expires=4950201600&Signature=RO24RbRewu9yjzEgtGPPFWCi1LdVBJjZIXlkYrp6gdUISewvQx~~UxfD7vLQ3PLiNEC1BfW0ucOyNcHe5ZNzfwEi4kFib~8aKn7xDJOvMzGlGdDJDJ1J7Pcv2yfAC2Ak1tPHr6Obs6w3ZnbGF9L9JACBTUC~0JCDf1ikMtANP6N26Qnk2aSOnXmlqh391VdKdXr~kYYM3jpp9gtE3wntpU7TjEGZkpnzMTwYV8AwFMOQEgfCVjZJkJUGEN3wqJAxlP4M7Cx0a0lRr~0Pee8hiP-pXp0QaH46oLrQTTPgUGUB9DgY~lXASPSeHv-p-EBblrfyEQUDbz~yEHyLZTZrhw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/light_wall.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/light_wall.fbx"
+      }
+    },
+    "cloth_banner": {
+      "slug": "cloth_banner",
+      "task_id": "01a250ad-9a10-7418-8658-d22533f40002",
+      "prompt": "a stylised hanging cloth banner on a brass pole with gentle folds and a plain shield shape, deep teal fabric with amber trim, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Stofffahne, animierbar",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ad-9a10-7418-8658-d22533f40002/output/model.glb?Expires=4950201600&Signature=OY3Uzm5l3f3XRRq5BH5VNeidEyTth13YzRF2vZpiB7fh~edzSzCGAWVthH-J9a9G8Q7n04xkSJ~yUQPX47OAL0DhFVGfMY5iZMusTKS1k3AhDv1U2~VkKjotFAQw2k38T~L0ShK-O986EW5Gm7aP7YKQjQWdM~C8~riFalVxUKS6gxXeqTs~dAPzFdcE53ymmLVxGLjPPMOPIaqlH1Hi~eU9oS2jI3dbU7vI5aqa3VYLt-MdbhlQnP9xLT~8ReNU~VIMNtluuLK4IdVtgowjm2vhjcubqld5o~ID34CE9zegpchXnFjfQOD0Id6T3BClkD5kg2hnlnQUfO70tKEslQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ad-9a10-7418-8658-d22533f40002/output/model.fbx?Expires=4950201600&Signature=UYTmcEfDZ6A76J6bgQ07hSsTo5~ZazuFOAsP5OY3oVl0wIspWuuCvEw~UEkJDTmbKZlcE8H5BferWbVpDYqqRDi0S~pJCIKef6OJj8iJLT4bA~A3bgE6qGaoY86sCUTUw2qLViFEttAZ96rNGm8xMW9E380DN7M-0YchEbe4ixKUuFOMWXTd7g9XS91CUnUq78nRBM8QjMXvlSPt~pF1SuBTJbC0ZWIFUg7ioTu9LCZNwfmuRWx~XncJEhBKXmVeFhFMCl-qqSpjdDvSyoaSLJWQvH06d9bDWEDEJP5SCrZwHqFaJVkZVoPZENQVtLqH6CnlmYR-NlxPkb1t2zv~nQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ad-9a10-7418-8658-d22533f40002/output/preview.png?Expires=4950201600&Signature=kLS5AtagUHyvlvxrrhHyjDCNK7pUgpKN02hoC3W2wq57KH7lLvPj7H~~-0SbMNGfrQ1x7ASE3umTs3covdKYKkK3y9r5~UHNLxcdCWc4c85Mq47~9b9llKT7Ev1gRAuFZx6DFK6o80~UGNcpwXZlnLrbIMWp4YhobMc8J1CTQjpyubcfEPy5wyXkt98dacobIacN9alquxmVjX7ua2kzKJ2Qdx~FKhJSd1zWYjD-0kMjCuDeZ9HS10jIXSC2lefZtKR6bHgu3N1gKaQFRyEBlgZSgLG96A5tmfUMUWTiyriWMcyfzEp3xe4tVrBu2jq-QIApOnrA8wwfMoD~ohY1Cg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/cloth_banner.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/cloth_banner.fbx"
+      }
+    },
+    "emblem_shield": {
+      "slug": "emblem_shield",
+      "task_id": "01a250ae-9d3f-736e-b7ed-969e29b90aeb",
+      "prompt": "a stylised fictional heraldic shield emblem, abstract five-panel gate symbol, amber and teal enamel, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Eigenes fiktives Zeichen",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ae-9d3f-736e-b7ed-969e29b90aeb/output/model.glb?Expires=4950201600&Signature=oDrib8hJaZqzj-Ib6L8oTjQak~LQiYQPdWZ7B-kQHhRfwBZJCO8AyQV2MBA1qPYVOO7vvE-xQUdIJmsbKScORVFGdYWSg0skYt4EPhJ4qLxkLXsKTsrh5LuZr2JNgeZhf0gQIqi47Ei0N09cpC3~zBXb10MfVNXnLS5YWoPfCGepihMLV9kiSqJomrmWvtjAuZHVQAu~T0I5CUddUgXvY3T2GR6g4ctvwoOpflcCKU2SY1LTe2gNLMRbtE48NcG64K3BikiEKFnvaRme-9ug~NU2IWgrD-c3Meyr8GdxS0MW7H97oCv5Bp-XDM7BtmlH5Mj5qkimaqbnp8RxyF9bcQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ae-9d3f-736e-b7ed-969e29b90aeb/output/model.fbx?Expires=4950201600&Signature=FvB~9LH~~0YaRharw1T62QX34pHm1p4zuJqgSemXJzPcCVKlUTDn5PxMiNMHNFpJNU3tryxhuguvcbRcpWKVon3OKoVPB0CjEZVrUpe7hh5X1uTf-zFU-sHa4MV4q1MMtHoFxC9tmaCc8sHlMtSlws4228fZCLY8i0sAa-P2siLkBfG4zbFPMaJplxkPk1mGEyC1CH5LdHKzVSNSI8AfWaMwkvolY2KxF48uTvYusmgUz7Kvtm70LfkksgEE1MS8Fp7zJXLeAUaRfcOP13x4SxlfMCmDkoF1m-MGHRCrDrS18VY0wHWv1fJuMU3K7RaML61PM-yP~9zsjSW2lTU0Yg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250ae-9d3f-736e-b7ed-969e29b90aeb/output/preview.png?Expires=4950201600&Signature=MX9z1mt-mZyolHeSlycudT7eTJxYVNxN944YgRwUgqOsn5aGU~aMOd7aVOvuwQJ8I8tzqEPLEKYnm~c5qkWOvGDXn-dxdDj-R5aN5lQyp72ugK0GuW2cz2ItjvoMRYxWXysZB0sdWtVdB3wAfwNzBfq~E0OA15-rvAZOzJwI7xUN23AWqKwz~eUP0cS0QHPxrZ9Hltz2~8uxrGBM9n5DawKEZC~vkaYaoAMWH6BiRGm4wXbjkJ9zU0dHSdwLjG-Tjup~J64ULKo~SZBtpNFUK9wAmqJtKVn5e0OMH2TTnNZ0xr9aP5cQInjnzDwXWnOxE3hVL77RDYMADLgWVILTCw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/emblem_shield.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/emblem_shield.fbx"
+      }
+    },
+    "automaton_enemy": {
+      "slug": "automaton_enemy",
+      "task_id": "01a250af-d25b-758f-b3f0-fe8a5b2f74fb",
+      "prompt": "a stylised boxy parliamentary voting automaton robot, brass casing, single glass eye, short stubby legs, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "enemy",
+      "note": "Gegner-Skin: Automat",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250af-d25b-758f-b3f0-fe8a5b2f74fb/output/model.glb?Expires=4950201600&Signature=pxygkCHcmhmMyk8MNTxdI6cXBwaO4R3tp7DlbhNKgtckozH~ZTa1DBV~P3dS~flGfBAnET6aE8CP2Bu5rwRzMDoSD2Y6g11g0Zc-IKWJtyOFvg8NBIQF~IDZS4E4STBAtE5rJY3GEPWVYQAO4AJ2qre9sUUkkBUWUM8CR70xfe0HX3PadllyllYzYygzc8eMAFFwQ120PPEhlugCL-4JtGpmTzHmXOtNK9jYVwqH7W7k7b4Tuk6pWXyhx1KCI3RwElyxVD0v0iPIgdiy11JqEt3rUp2BjCfLczJukNr2IEk3AQR7pBF2K5uQnMH9MvDRy0DOKBha~ph3wxAfCWlGWg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250af-d25b-758f-b3f0-fe8a5b2f74fb/output/model.fbx?Expires=4950201600&Signature=NiDHihQwsi5sK3rh4ytAUbNdaZjMf2UK~XEkb804RF2oOfnmy326QBjH3SvSbJJCaZySayAhGMSSehHwwTz7tuSekFkqCYl43DylAwOH2pnMwsNsxBKkZS3~eA2rcp0Bju9UyEROO-OMzLngUMx1iHvyCib55meaA0PWBlbYMMRkLzpmYQATQrfdgbi0ZhyKi-kWDdj5hMFeoQDgkFQ71t-pMfiITZc0JbIWzCt2GFprs5BjGzWliozyDmUzQhFzXDeYfBOHd98XbhpIW4vr0kFWyZFC~X68xz24ufOlIw9Ldf~e9q~jeujchPhBJlQbtg-CRzGv9RO-DG6ecig0lA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250af-d25b-758f-b3f0-fe8a5b2f74fb/output/preview.png?Expires=4950201600&Signature=opSRfJvs8CIRexti8xwcf2gPyVbfyIGRuxUyLgys4GvVM5EmxEEYerg7gs0UAQjn6fGfeTOOM6Y7oXNpwdCIz54h84n6s6C7-0DoSVYeXAS9HKuPew5ZF7ApyYmpsnIEuIr4PucGWKOJ-vWv2toPpfc7ynLP~9PZpaXRFgimhHBMBth-HvbdwWrQMfQ-hWpX2mJ9eM8h3xJh49-YQw2-~KYqDj22ob2j9MsQ5Aa3gxVnadux0vislec1AJxw419yaIE4vVf8L9fpLkADXtiGFuJZtfIqTsmOocEr7Bhg7af5p8B84THRKp4aN5KoeLquCyAU08YegYkRDHFXCDeJgQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/automaton_enemy.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/automaton_enemy.fbx"
+      }
+    },
+    "light_construct": {
+      "slug": "light_construct",
+      "task_id": "01a250b1-27df-720d-8e68-42aa56f118c5",
+      "prompt": "a stylised floating abstract light construct made of stacked glowing rings and shards, amber core, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "enemy",
+      "note": "Gegner-Skin: Lichtkonstrukt",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b1-27df-720d-8e68-42aa56f118c5/output/model.glb?Expires=4950201600&Signature=aoLQeEOrNSsatz274m8A6v01XWBY85fPbXAGsEB2KeYFT9nAvCQxwltIHgsl85flVkn8mm5mZK6Zjntff6NMaauy9Vg40xyTRe5Q7nqinn6PWlWwr4RrmH8koKK~3zE5LWsD43VgBGt6GO7ZA2BTvfyAhR3asWh7VkAaJsR-tJ-KNDRG0HOPHyts~DPd8ux41wbOq7sZM3mPsU6Ot6b5WDX78GnMhpiwLE6aw1jsHX1XAPsiqaOjdUS-z4Tfx4-sdLJs4TIo068s8soPySmlFUGTPcVYLC1LO1GobkH2bIMtmQIkYDqIf-x~3sLUAyoU1gi03sgouu1-lN1dxoXK8g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b1-27df-720d-8e68-42aa56f118c5/output/model.fbx?Expires=4950201600&Signature=EFE3DobD15vZXAMNH16MDDoXujnnbtpQCSW-nbtrWNax1EvbLgjA3oOm8PRKfL8qDLI~YYXAPr8pb4HuYR5la~asmkwGseCyvqx05nV~9Eh3uivHBK-5FGWwM0heHzilANYKdLdwh3gmPBVhx-MFR-vmTrTmH826lpuSYBBg~caMRM8XsEYC6Mi1Na9PU6I-u4522XElPyVhua1SAxiqbk4y1iaZWOmN0ys6x9eOn97L8MhUxpDTnQ6PBW2OJuYC3Y5vzOMWm88haA27rMTFHIqjGyut3PvVLD0w01NqHaMA~xRXECxey6MsbgelfaYiD6q8xLsT4n87ctuQ~RCSfw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b1-27df-720d-8e68-42aa56f118c5/output/preview.png?Expires=4950201600&Signature=NYVYGCqoBeTMOKaK5gH5-07fpEOWKvbHhWlLLG42fVidUoxmjlNBadsYUE8BLg5GZf2xH4vb49ehjSu1zEEkrt5Ej7lamxp3go6Z6tRoA88zdpgb0qJ2QTduFsVyNrCiCBZe2ODeIZjowsmXRTkscegoB3MEkfRrKZaCs9I5kOJ7ip9vnVf9vq01mTJIgL6LPP-POLj7EoM-Mog2gYm-ZxQPispA~ORt2oYQgnO4ZsKP-xoRM8DQqNb5lYRw1ZQJg0QIv8qQOO8vtIoQoSrZcncBq1O2hvPb7RZgR~cioEKQUO1HQJJXHInOFnTk~F3hdiQljT2KeZ260AIYDPKERg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/light_construct.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/light_construct.fbx"
+      }
+    },
+    "env_podium": {
+      "slug": "env_podium",
+      "task_id": "01a250b2-5188-7147-98bc-70b428952bfc",
+      "prompt": "a stylised parliamentary speaker podium with microphones and a carved front panel, dark wood and brass, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Umgebungsrequisite Pult",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b2-5188-7147-98bc-70b428952bfc/output/model.glb?Expires=4950201600&Signature=pRxxHnKmf5KWKF5jbjJ-hGucs6nb1NoY1gLmTE9wzm7SkxIiWYwHh75NSr~7t08NDkdSh8vAk0ZXyawqyJYqXg2Cow9OZxHa5Wgmy-mt8kIfDZ8OQJYbThzFX7vUq3stQcVAF53kzzq8QJGCnUTVFPXQ3EK6xao0kL7LZvrPASzkz-K0MQdtqbImbQFnvhhkdqAqZsLVAhhZ5n9Feq~DL~nGv7vHO6GXwPrNxZaoFWaYUI1NoBlh65wCDI9XH9xvOi71wA4RvZ4jskJBbv6h4TeT2KB16X8mDY18Y3tBt1qR9S5cJx5ZI5B~~smGmUFY3MDZKTs5zK99HkLpOsXY1Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b2-5188-7147-98bc-70b428952bfc/output/model.fbx?Expires=4950201600&Signature=Ub6rudfVydmcB9so9FOh0QHktkuovlxxnv-nWiBud6A3HWiDCTEa1dPBaoF~6JPGBd09AMX-7jokp5SnQMIYz59UPJcbsjgxY6laGxZ5KxV5gws5PCm0~-qGrkHY02Rp2mUkt0jEI0zRhgiwJ7a-xH4Lc19pKo8pF~LYQccjVozTAYWkRHY5ox7RHcu9GH~wR64yEmAbGCg7WvLA42KsvBN~~rdbJF9yZK0DLgLZgJLi69jHKfYmLW8bbFboBD0OVn1fwW~jnfnSMTdPd0Cbhy1H3UqTfIdpFW976t6XKteXXTxX~vmGwV2drcus~Vj4~SgmtIXKS0X3ktdt7KxrjQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b2-5188-7147-98bc-70b428952bfc/output/preview.png?Expires=4950201600&Signature=Q2Ww2Z5alSgX125~N4YarktFjladtNeJDz0hexmijhZKDVZbrhPdu02JDVCQ4AZqe~wCpFhSG8ahY78-u5XzmMZ0LAIaaPUHbi~UE0Up~BAg6hlnRdxM8ncraKE6NeiVSPxbooF8fF0n1YimFyF5fyxLh2mR88HxlLXFSS037TVHr-ZL8hpyy78qKUVkflRorlB0WK5SiMVsD5ZrncVtYXD4-aj76KhpNgQnpj5RMSAZ4xhWyFR1jT~C6bllkHYGY9qXRZhpNtJ8WHffCYq6ZjS1rXlyacSt8U7p1E1TS4N3QapDZsrn6WIFa8AwMyo9yfizhC3QHPrVe-8Eu-Cx7g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/env_podium.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/env_podium.fbx"
+      }
+    },
+    "env_bench": {
+      "slug": "env_bench",
+      "task_id": "01a250b4-6d58-77e5-9c00-2baff47644fa",
+      "prompt": "a stylised curved parliamentary bench row segment, dark green leather and wood, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Umgebungsrequisite Bankreihe",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b4-6d58-77e5-9c00-2baff47644fa/output/model.glb?Expires=4950201600&Signature=jpcFVVFEaT33vT7xdnYeZrgrCHuJJxAgnuLoIe6ouv5Deq3gR1yqEKfHuQ66Dk32IH49gNlciz2mUwjNUt77cf18fE3jSQlBLkU6buIooCH8zOuuKpwZ46rkR5EnHLI11WXyfsZYAY9WwTnGUYY-NiDvl59ncoM1RKRIaq-dw21~ubIcoRs~b3Og3IKOUHQ6Zty~PEophoB4Grq-DSzbSzQJa0p~RP16tpCucJcKyT4eX1rqfFQTy2WkfDTvcuWvc6W63WbbLf3UrPIG6Losn1B9dkNyiMmm2E~7jMxaLlpMy0nGrzxakWmX9OyGSTKrKVuhGGc~IJOyNkdJDBIUXQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b4-6d58-77e5-9c00-2baff47644fa/output/model.fbx?Expires=4950201600&Signature=FaxxII24nhu1LeizP-Efb-Qbngb9TaGvEHAoUC0rZ46YQ~emZ0W~H6Ph7UlS1pkk8aqPKfvYwPS7o7S7gOO8T5~1TPnF~1HuUti50lJZZu8BEcZTC4h3phvOZdBJdTvH7WDBfn426Hcn3Dkv378Ue~lRB02BCMMad8001Hl9ULRjvgh5teAAcbQYktHabnZLPWPOzaBtIejouokGoADwZmTFDsibdMJYqppJCvw7lU4wR2oI4ahnR8limPL5nqZgaqtqy3a8LnrUhpz4hUfvykGd-82F9Vk6LmBVCFu7If9ALHgaUCzKNkOiZQjrtgJmIN0Pl~9UgJoynD6hPOaG5w__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b4-6d58-77e5-9c00-2baff47644fa/output/preview.png?Expires=4950201600&Signature=N0KkO9Osyvu2SI0XcEx2Gb0Q~ZxPTnxeWldY0OG9SIio9Grd15JZ-0ipVcpRA4xPGE1s-J7pIcx-Bfi4G~PDchZaDPWTCf9hi58OQsoPYkSWig-H6bNBpwYwZFAFM1Sh7kIm7G0~X1JcNiqP8kTpBIawD-1I1pO7onDpDoisUzkeiGbspIKjEk~IjYdfox~jZKbDovPj~y~vPQrpkvY8Mcczvxh1K3bjtfcToRqoNsjCWRDkehZvpu19XO1J3mx73t7KK2pyaC7zUWh31LIpdZwd9OghhPm6MSnEEdRPBs5YP9XnAW-ygxBdEJzjSvlk0Xr8PR9E7df6wFTjKh95DA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/env_bench.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/env_bench.fbx"
+      }
+    },
+    "env_chandelier": {
+      "slug": "env_chandelier",
+      "task_id": "01a250b5-459c-7456-be54-e929b2732a9a",
+      "prompt": "a stylised modern parliamentary ceiling light ring, brass and frosted glass, warm glow, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Umgebungsrequisite Deckenleuchte",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b5-459c-7456-be54-e929b2732a9a/output/model.glb?Expires=4950201600&Signature=GYtD7pabBiijSMb9Z1rzy6qi1lfSwus6fFUuKpdrNaKNKx4GLbQQnOlSypejIUccPBL~f~HkKGTRUg9xdMhv56nCClftrTLUld1322JEMBoomCX8C6viaAAdovXzdzI2MC39BKX06LentrH4oJxD4qR1oItiNzRQQLGHktuRCZwrWId~rX84MtqDLoM7rmAwwnY-yJWEBQCHxj5~0zjeJQGdjqw8XdTHCbhhwrsylHz0qIVNa~W-d0Gaej4c9GK83YDv0qKf6ObH~r0YLm6UTMhfqEZNN2fDvodD15h3DtVOF9PQvOrUTItE7YAx~t9onXgffL5QNDt3tk7Bj1ldFA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b5-459c-7456-be54-e929b2732a9a/output/model.fbx?Expires=4950201600&Signature=qONs6A49VW63Z1D0rLog8f6GL-v158B~K2IoCBmib409QcULRgzTVMi4A80GjPSCtQI46TgMXMSxZhxarQmzy~CpmzUmWqK5P2zOX9XTyu0hHJlU7Hp61MBkWGIYB5wmsSDn1YkMAvcTZIyrVbInla2he54zRoxk15XA5adadY1dk~Dgkyr51bd-sFFDtmwHjWJjUH8J1sgtFO6frjras1eV7CxBsWy96Ewa3N09ov1Z-~zfv35EoBqptvfVOBV6czagBMblaI~Ps883uVP-YrPW82tfgoPNCD8-bXYDuJvl-P4phGGyiDgN7n5~45GNXuJ8I~2hXsYyGrUskA2Kxw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b5-459c-7456-be54-e929b2732a9a/output/preview.png?Expires=4950201600&Signature=jgCtv1dYnqeYc-QKuuBx-SxuBTF-Xn6vd8e4qmlbXpK3IW-PzCWdBiCzi0kcki8O37dTNjXo5VkxBjsq16X27fBuqGAcTA0~4NXj6QZwdKvzdAeKnO4cjlhG~a-o9MqntTjNVvQTGxG~ybuOk8hO12S9cAbMwiZlCqMVtNRzdEuanctbEyR-PAUYRCzZOBI0pRIz3QfV3HyFIXDZiadLXX3o0ZWcjH0Znr3-62fXiEIIwGOE8EfrU-kmHC34Ai1CWdwh0FS9o7851Y-EywlOkM6UXjJmhlvad3vpK3pumgN-85Y8PH2MevXBnZYSToR7rfzn8G8avMQaC~fSiyQSrw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/env_chandelier.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/env_chandelier.fbx"
+      }
+    },
+    "env_press_tower": {
+      "slug": "env_press_tower",
+      "task_id": "01a250b6-7ba8-75f7-8fb5-31fabddd054e",
+      "prompt": "a stylised press tribune tower with glass panels and a small antenna, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "prop",
+      "note": "Umgebungsrequisite Pressetribüne",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b6-7ba8-75f7-8fb5-31fabddd054e/output/model.glb?Expires=4950201600&Signature=HDWY8BAKkNDDHpyG8NgDpGdjDp1uUEt7ycgfi0rGhVga0zumffl7aiejtabrw9cmVph8Q7Gi6tg7lNz1eFEEAF4teJmKOHmZGar2D675y4fO09cReUM~0LQ6y18rybIUiqZd95ITSFC1KzQvBauCpIJW5RUtYNdlkgLzMyjBxV99q3DT4b8CM9RNDBjF14WrSDgLmycIzQLsInsq-1tBY8NRDSlI4M3oyXbRWD9MOhSwkNbNo1MKLA3txuboqSCLZ1Q-jKEl0~6Qx3co28qH8zrxQAeCVqgPgGkYFw~V1K-lSDNS0LJkfV-iS7ewBicCCP85ybsZCzucTMtk1d12VA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b6-7ba8-75f7-8fb5-31fabddd054e/output/model.fbx?Expires=4950201600&Signature=XmLJnyWFxkd3uJrrW5FwpYaIxF3yKQE1nLC~3roMwu5Tj-u3BclXuGCH6UQTJlmEYf9NmtddQ5vEcbo8VHMpDjJXs-oZQJ6SC8pOkHs1583OS9xukNc~o1jzYxEceC4Pfzms7aR1Q3lxPAbwRsIjr02jqcLIl6L4qoZIcsm43QuOG4v0LtmRp3agQ7CbbnEbmUv4gcKZ42Dmr45-AqjPWBNQrFoB~F3Rj6UStH983FRHqL4xvjlEnzplFXLRRCEjUaM6j-eBZKInO-lSw9X3sTKKZ0kSVYoqMP5VZg9NqthocXLrxDyC~dF7ADKUN-xwbA-nPXetyq~feZIKPtArbA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250b6-7ba8-75f7-8fb5-31fabddd054e/output/preview.png?Expires=4950201600&Signature=PqjMErwtGoaGCBevV2opSeJrdhTVcPI0bU~pWu9YNKIq~91hx23aZxY4X32oJcqo8eHzHTANzxpM2ONn6CXAPSTJkSo22xsXYwmMFx4~FNEtCKLaxhoUHp1PJHTyh6LjRv~J74ABzK4cPNmN-cTGRCd86~GRN~xuDMj54SndbRvtKgwvEydB8xugguHRRFpOMYz23d6f5lSdfU1g73n6EvFlsIX8II1TBDX1ipWdwO6y7-YrDw9ZrLA2qxCiEapdeyrptMo3uG25BUUDgu8BOgPQhSyj~o50rNWh1bFgrxWXWci9j2YoOZUydLuBes-21OPHvgmvl8-igQYtIFcBcA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/env_press_tower.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/env_press_tower.fbx"
+      }
+    },
+    "splitter_runner": {
+      "slug": "splitter_runner",
+      "task_id": "01a250d8-fd95-77d6-97e7-5cf48d9437ab",
+      "prompt": "a narrow fast splitter runner machine built from layered slate shards, thin angular legs, cracked stone plates, a single bright seam through the chest, stylised low-poly game enemy machine, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, no party symbols, centred, isolated on plain background",
+      "category": "enemy",
+      "note": "Gegner: Splitterläufer aus Schiefer",
+      "status": "SUCCEEDED",
+      "reuse": false,
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250d8-fd95-77d6-97e7-5cf48d9437ab/output/model.glb?Expires=4950201600&Signature=QA21rOMVMR2u9mNUi1bAtr6ibeUK5~lWe77g3lhqhRBV0Se15f91Zt7-QwvW68o5nUMDDOohzP1pdrmH~jBSZg6CY5uGowyqM60s3uI6NPxX8HSaFT9t2TW9cAYxCnbo~Pdlb028deG185P3o07kRSYpOpFrLIZ~j4~m~MB~Fdu8v8qaNaXvB~X2CkNOdKpDtgDCaA5yZMHu8J2dkJ8~02VNldf6MwiaG0puhpPR~Hitg-XejxcK0q5H-1MAiy5-~TMV-sTeXCRamlYEaQwzTp~-ztMUllbDcR7aD~ntUCCLpTNr9JXqrNM5hUXaUvO528xyIjX7gk6tuBFeYiJNHw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250d8-fd95-77d6-97e7-5cf48d9437ab/output/model.fbx?Expires=4950201600&Signature=gbyoIfYRG4fbQm~McLPWt72QtVnwpJnn9L0OacBg9E-KXlUxhGuP1199Pgb3fnll75DzLa3hRGqOVVX7YSbnJ19arY3Y4t8zjJuvpBfVYnh9TW-OSgnx7-Kt11-A7XCUquL75uWspLXe8BtzTB6PuYWWzvBECjybaZVR~LW8khtav-4A1m-gFk5c2~z6QZV5CurGlfeEEuGqamNLyLZE3WnboMlUcYxQRvXTaTBI1QAReempjwtRUDYn-RvGlDy~0o-C~fmn-qnUH9o~prVj8-~GSn15GHxEAav46Q892B2h7SZg09P8QIH3SFzecNzXMt6YjqW8Wm5ZSM3mmEnQ-Q__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/splitter_runner.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/splitter_runner.fbx"
+      }
+    },
+    "shield_automaton": {
+      "slug": "shield_automaton",
+      "task_id": "01a250da-d4e1-7383-8cae-19909d9cd512",
+      "prompt": "a wide shield automaton of riveted brass, broad rectangular casing, one huge round shield plate, short stubby legs, small glass visor, stylised low-poly game enemy machine, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, no party symbols, centred, isolated on plain background",
+      "category": "enemy",
+      "note": "Gegner: breiter Schildautomat aus Messing",
+      "status": "SUCCEEDED",
+      "reuse": false,
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250da-d4e1-7383-8cae-19909d9cd512/output/model.glb?Expires=4950201600&Signature=bXooEwkCkb~LmDNPJjOL9PHGoPvQQ~OULkr4BjZHA5PW3dk9B3aFJmTgCoODGb9qjEVjwUQysNQT~Ek2SbelxD2ebovr4HFwlS71ChsCRt8fq~7~Z2txyonzc~czCDappuLU5sOpLCZEk~p7ifRCiP-aVTgKlS1zwlqsVvn0T182jmBtCF1mK~tY-v1CGMMcbxakI~8kNIXg80moE0aDWMummPJ2yx7XMNeLJXMN0s9lDiJBKB0qGPr~bDdMGqVSbXBv~Bx6sPJ3jiQ3Nfr9FtDgbZVM7eeZCSKFQgKbEHHdR1eGRNOweeKLByyBVdKBmq4y7kaifNE1w7ScuDRuZQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250da-d4e1-7383-8cae-19909d9cd512/output/model.fbx?Expires=4950201600&Signature=TQwGczfErZLWc1cK4Q4~hje74rGdoOnnpCagKleYK6rRnc7eUEeqySrdm4hqO0Orj1WbbpnA9fzs1Mz0RZMvg5bufIYb1L4fQruQoEP3ExLxMG4vI4XjEZA5OEPY72hAOtaH2l9VvrU8yrsjSdfnIBhWMFddy9C8V8Z1ZYyKVqEFArsApTw5JSZqZ2thPeS7ZxdK-NnuD-wTCuU3n-DUhqN0WY3MTKOlAzkgsou6vXN-x6vzAJG-O2njIPCVW3OWaJNYKb6f8u4XvlDpJJPNCv-oC-Qazau2z1BYXMAu3SRthyfvgJP1MXPSmPglOVk~WaQp3o9rhFCuxleidzqMGQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/shield_automaton.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/shield_automaton.fbx"
+      }
+    },
+    "light_core": {
+      "slug": "light_core",
+      "task_id": "01a250dc-10bc-76a6-aa0b-a19526f3d856",
+      "prompt": "a floating abstract light core, glowing amber sphere caged by three asymmetrical rotating rings, no face, no limbs, stylised low-poly game enemy machine, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, no party symbols, centred, isolated on plain background",
+      "category": "enemy",
+      "note": "Gegner: schwebender Lichtkern mit asymmetrischen Ringen",
+      "status": "SUCCEEDED",
+      "reuse": false,
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250dc-10bc-76a6-aa0b-a19526f3d856/output/model.glb?Expires=4950201600&Signature=l~RMXKQMDVfVG-Hgt6vTs8Js91aYtmwogO8NpYI8iXBbwxfWOMGzrxNAaV1EIEoiz3FmQccT2Wg6u15hL~5Py9FA4LxFn3Jms5AFhBADVK5jh0AD9yq7YZrfwbTTAilzcJWAEwPkYegiqw9uSdyKHLPbB-okSV97HW2RNFhG7K9QO-ZdZSoyt1jzyd2mVUAgBZvzIs9Zio4V~bVqkvZsFWdoWYtikhVT2yLvbIA5b~Upbipr7ewDt2iQGfD-11594HtCJIXPjfd0cWTgIOSmk5kaKAsj21Bo22B0fF3xP6RWe6fJrSWaybA~0kupiS5pTG-lJotRmoIOmu0NrdlI1A__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a250dc-10bc-76a6-aa0b-a19526f3d856/output/model.fbx?Expires=4950201600&Signature=PeIaBYKgMIo7EWXNZYOuNjBg8ZgJXTZE03KmO-4iwUeUi~0OLPLgbrf0ncYvTsRA90QmQDmUOLxdxFktulwX9WG4z1C07pzIgHE8m9ei73fAVqLwA0sBJQDLKcVyyGDpYlxbYGuD1Y~u0W54mvMUPDdcVE94YG6oBG37bzCTp6TvYdiu97mStBAtMtKY-bGaMqQ8kmI0vidQIkSxRMwENyQTDRrttApS2EuXyHVR8jFtx-hXjAfzsoXNfgFWr2XNugNjUlKCKFknl14HFkNQU~vD0nlSY9ZbXPGVyGh-IyiXJ2oA5qJUhiUYmSPDT9IoaLHFYOPq4kT9IP3DzwfPDA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/light_core.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/light_core.fbx"
+      }
+    }
+  },
+  "note": "regenerated with meshy-t2.5 Smart Topology (game-asset face budget)",
+  "balance_before": {
+    "balance": 4575,
+    "monthly_credits": 3525,
+    "permanent_credits": 1050,
+    "monthly_resets_at": 1798389292000
+  },
+  "balance_after": {
+    "balance": 4350,
+    "monthly_credits": 3300,
+    "permanent_credits": 1050,
+    "monthly_resets_at": 1798389292000
+  },
+  "credits_spent": 45,
+  "generator": "Meshy API v2 /openapi/v2/text-to-3d, ai_model=meshy-7, texture_model=meshy-7"
+}

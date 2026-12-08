@@ -29,6 +29,12 @@ namespace
 	constexpr float CombatDuckDb = -9.f;
 	constexpr float MasterGainDb = -3.f;
 	constexpr double RecoverySeconds = 0.24;
+	constexpr float LocalSawBoostDb = 8.f;
+	constexpr float LocalSawVoicePriority = 31.5f;
+	constexpr float KillVoicePriority = 31.f;
+	constexpr float SawMaskDb = -6.5f;
+	constexpr double SawFocusSeconds = 0.15;
+	constexpr double SawRecoverySeconds = 0.10;
 	constexpr double GenericShotInterval = 0.075;
 	constexpr double WeaponShotInterval = 0.050;
 
@@ -71,6 +77,8 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::WeaponSonic:
 	case ESfx::WeaponDirective: return {EBus::Combat, -6.f, WeaponShotInterval, 16.f};
 	case ESfx::WeaponDart:    return {EBus::Combat, -5.f, WeaponShotInterval, 16.f};
+	case ESfx::WeaponKnife:   return {EBus::Combat, -5.f, WeaponShotInterval, 16.f};
+	case ESfx::WeaponChainsaw: return {EBus::Combat, -8.f, 0.073, 18.f};
 	case ESfx::WeaponPistol:
 	case ESfx::WeaponShotgun:
 	case ESfx::WeaponSniper:
@@ -80,12 +88,13 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::WeaponHammer: return {EBus::Combat, -5.f, WeaponShotInterval, 16.f};
 	case ESfx::CoverRicochet: return {EBus::Combat, -6.f, 0.075, 19.f};
 	case ESfx::CoverSplash:   return {EBus::Combat, -5.f, 0.090, 19.f};
+	case ESfx::CrateBreak:    return {EBus::Combat, -1.5f, 0.075, 25.f};
 	case ESfx::HitHeavy:
 	case ESfx::HitMelee:
 	case ESfx::HitElectric:
 	case ESfx::Hit:           return {EBus::Combat,  -4.f, 0.058, 24.f};
 	case ESfx::HitBlocked:    return {EBus::Combat,  -2.f, 0.085, 32.f};
-	case ESfx::Kill:          return {EBus::Combat,  -5.f, 0.115, 26.f};
+	case ESfx::Kill:          return {EBus::Combat,  -1.5f, 0.065, KillVoicePriority};
 	case ESfx::HitCritical:   return {EBus::Feedback, 1.f, 0.095, 56.f};
 	case ESfx::Pickup:        return {EBus::Feedback,-6.f, 0.100, 37.f};
 	case ESfx::LevelUp:       return {EBus::Feedback,-1.f, 0.180, 64.f};
@@ -132,11 +141,15 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	const bool bWeaponShot = Sfx == WS2Audio::ESfx::Shot || WS2Audio::Detail::IsWeaponCue(Sfx);
 	const APawn* Shooter = bWeaponShot ? Cast<APawn>(Source) : nullptr;
 	const bool bOwnWeapon = Shooter && Shooter->IsPlayerControlled() && Shooter->IsLocallyControlled();
+	const bool bOwnSaw = bOwnWeapon && Sfx == WS2Audio::ESfx::WeaponChainsaw;
+	const bool bCompetesWithSaw = WS2Audio::Detail::CompetesWithSaw(Sfx);
+	const float GainDb = Policy.GainDb + MasterGainDb + (bOwnSaw ? LocalSawBoostDb : 0.f);
+	const float BasePriority = bOwnSaw ? LocalSawVoicePriority : Policy.Priority;
 	const FObjectKey Owner(Source);
 	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(Owner) : LastPlayed.Find(CadenceKey);
 	if (Last && Now - *Last < Policy.Interval)
 	{
-		TraceMix(Sfx, Bus, Policy.GainDb + MasterGainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
+		TraceMix(Sfx, Bus, GainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
 			Source, bWeaponShot ? TEXT("owner_cadence") : TEXT("cue_cadence"));
 		return;
 	}
@@ -152,7 +165,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 		}
 	}
 	const float VoicePriority = WS2Audio::Detail::CombatVoicePriority(
-		Policy.Priority, bOwnWeapon, OwnWeaponVoices + 1);
+		BasePriority, bOwnWeapon, OwnWeaponVoices + 1);
 	const int32 BusLimit = Policy.Bus == EBus::Combat ? 6 : (Policy.Bus == EBus::Feedback ? 5 : 3);
 	if (BusCount >= BusLimit)
 	{
@@ -175,7 +188,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 
 		if (WeakestVoice == INDEX_NONE || WeakestPriority >= VoicePriority)
 		{
-			TraceMix(Sfx, Bus, Policy.GainDb + MasterGainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
+			TraceMix(Sfx, Bus, GainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
 				Source, TEXT("voice_budget"), BusCount, bOwnWeapon, VoicePriority);
 			return;
 		}
@@ -203,17 +216,22 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 		const bool bChangingDuck = CombatGainDb >= -0.01f || NextDuckUntil > DuckUntil;
 		DuckCue = Sfx;
 		DuckUntil = FMath::Max(DuckUntil, NextDuckUntil);
-		ApplyCombatGain(CombatDuckDb);
+		ApplyVoiceGains(CombatDuckDb, SawMaskGainDb);
 		if (bChangingDuck)
 		{
 			TraceMix(Sfx, TEXT("combat"), CombatDuckDb, INDEX_NONE, Voices.Num(), TEXT("duck"), Now, Source);
 		}
 	}
 
-	const float GainDb = Policy.GainDb + MasterGainDb;
+	if (bOwnSaw && bCanPlay)
+	{
+		SawFocusUntil = Now + SawFocusSeconds;
+		ApplyVoiceGains(CombatGainDb, SawMaskDb);
+	}
+	const float AttenuationDb = Policy.Bus == EBus::Combat
+		? WS2Audio::Detail::CombatAttenuation(CombatGainDb, SawMaskGainDb, bCompetesWithSaw) : 0.f;
 	const float BaseGain = FMath::Clamp(Volume, 0.f, 1.f) * LinearGain(GainDb);
-	const float AppliedGain = BaseGain * WS2Settings::EffectsGain()
-		* (Policy.Bus == EBus::Combat ? LinearGain(CombatGainDb) : 1.f);
+	const float AppliedGain = BaseGain * WS2Settings::EffectsGain() * LinearGain(AttenuationDb);
 	if (Pcm)
 	{
 		USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
@@ -230,7 +248,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 		if (Component)
 		{
 			// Procedural voices provide silence after their queue empties, so retire the component explicitly.
-			Voices.Add({Component, Policy.Bus, Now + Wave->Duration + 0.035, BaseGain, Policy.Priority, bOwnWeapon});
+			Voices.Add({Component, Policy.Bus, Now + Wave->Duration + 0.035, BaseGain, BasePriority, bOwnWeapon, bCompetesWithSaw});
 			++BusCount;
 		}
 	}
@@ -249,7 +267,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	{
 		LastPlayed.Add(CadenceKey, Now);
 	}
-	TraceMix(Sfx, Bus, GainDb + (Policy.Bus == EBus::Combat ? CombatGainDb : 0.f),
+	TraceMix(Sfx, Bus, GainDb + AttenuationDb,
 		Variation, Voices.Num(), TEXT("play"), Now, Source, TEXT("none"), BusCount, bOwnWeapon, VoicePriority);
 	WS2Audio::Detail::TraceTrigger(*World, Sfx, Location, AppliedGain, Source);
 }
@@ -290,22 +308,26 @@ void UWS2AudioMixSubsystem::RemoveExpired(double Now)
 	}
 }
 
-void UWS2AudioMixSubsystem::ApplyCombatGain(float GainDb, bool bUserGainChanged)
+void UWS2AudioMixSubsystem::ApplyVoiceGains(float AlertDb, float SawDb, bool bUserGainChanged)
 {
-	if (!bUserGainChanged && FMath::IsNearlyEqual(GainDb, CombatGainDb, 0.2f) && GainDb != 0.f && GainDb != CombatDuckDb)
+	const bool bAlertChanged = AlertDb != CombatGainDb;
+	const bool bSawChanged = SawDb != SawMaskGainDb;
+	if (!bUserGainChanged && !bAlertChanged && !bSawChanged)
 	{
 		return;
 	}
-	CombatGainDb = GainDb;
-	const float DuckGain = LinearGain(GainDb);
+	CombatGainDb = AlertDb;
+	SawMaskGainDb = SawDb;
 	for (const FActiveVoice& Voice : Voices)
 	{
 		const bool bCombat = Voice.Bus == EBus::Combat;
-		if (bCombat || bUserGainChanged)
+		if (bUserGainChanged || (bCombat && (bAlertChanged || Voice.bCompetesWithSaw)))
 		{
 			if (UAudioComponent* Component = Voice.Component.Get())
 			{
-				Component->SetVolumeMultiplier(Voice.BaseGain * UserGain * (bCombat ? DuckGain : 1.f));
+				const float DuckGain = bCombat
+					? LinearGain(WS2Audio::Detail::CombatAttenuation(AlertDb, SawDb, Voice.bCompetesWithSaw)) : 1.f;
+				Component->SetVolumeMultiplier(Voice.BaseGain * UserGain * DuckGain);
 			}
 		}
 	}
@@ -317,25 +339,30 @@ void UWS2AudioMixSubsystem::Tick(float DeltaTime)
 	const double Now = FPlatformTime::Seconds();
 	RemoveExpired(Now);
 	const float DesiredUserGain = WS2Settings::EffectsGain();
-	if (DesiredUserGain != UserGain)
-	{
-		UserGain = DesiredUserGain;
-		ApplyCombatGain(CombatGainDb, true);
-	}
+	const bool bUserGainChanged = DesiredUserGain != UserGain;
+	UserGain = DesiredUserGain;
+	float AlertDb = CombatGainDb;
+	float SawDb = SawMaskGainDb;
 	if (CombatGainDb < 0.f && Now >= DuckUntil)
 	{
 		const float Recovery = static_cast<float>(FMath::Clamp((Now - DuckUntil) / RecoverySeconds, 0.0, 1.0));
-		ApplyCombatGain(CombatDuckDb * (1.f - Recovery));
+		AlertDb = CombatDuckDb * (1.f - Recovery);
 		if (Recovery >= 1.f)
 		{
 			TraceMix(DuckCue, TEXT("combat"), 0.f, INDEX_NONE, Voices.Num(), TEXT("restore"), Now);
 		}
 	}
+	if (SawMaskGainDb < 0.f && Now >= SawFocusUntil)
+	{
+		const float Recovery = static_cast<float>(FMath::Clamp((Now - SawFocusUntil) / SawRecoverySeconds, 0.0, 1.0));
+		SawDb = SawMaskDb * (1.f - Recovery);
+	}
+	ApplyVoiceGains(AlertDb, SawDb, bUserGainChanged);
 }
 
 bool UWS2AudioMixSubsystem::IsTickable() const
 {
-	return !Voices.IsEmpty() || CombatGainDb < 0.f;
+	return !Voices.IsEmpty() || CombatGainDb < 0.f || SawMaskGainDb < 0.f;
 }
 
 TStatId UWS2AudioMixSubsystem::GetStatId() const
@@ -358,6 +385,8 @@ void UWS2AudioMixSubsystem::ResetVoices()
 	NextVariation.Reset();
 	CombatGainDb = 0.f;
 	DuckUntil = 0.0;
+	SawMaskGainDb = 0.f;
+	SawFocusUntil = 0.0;
 }
 
 void UWS2AudioMixSubsystem::Deinitialize()
@@ -383,6 +412,14 @@ bool FWS2CombatVoiceBudgetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("extra simultaneous local shots use their normal priority"), CombatVoicePriority(Shot, true, 2), Shot);
 	TestEqual(TEXT("teammate shots retain their original priority"), CombatVoicePriority(Shot, false, 1), Shot);
 	TestEqual(TEXT("world feedback keeps its original priority"), CombatVoicePriority(Hit, false, 1), Hit);
+	using namespace WS2Audio;
+	TestTrue(TEXT("Saw focus reduces ordinary combat voices while preserving blocks and the local saw"),
+		Detail::CompetesWithSaw(ESfx::HitMelee) && Detail::CompetesWithSaw(ESfx::Kill)
+		&& !Detail::CompetesWithSaw(ESfx::HitBlocked) && !Detail::CompetesWithSaw(ESfx::WeaponChainsaw)
+		&& Detail::CombatAttenuation(0.f, SawMaskDb, true) == SawMaskDb
+		&& Detail::CombatAttenuation(CombatDuckDb, SawMaskDb, true) == CombatDuckDb
+		&& Detail::CombatAttenuation(0.f, SawMaskDb, false) == 0.f
+		&& LocalSawVoicePriority > KillVoicePriority && LocalSawVoicePriority < Block);
 	return true;
 }
 

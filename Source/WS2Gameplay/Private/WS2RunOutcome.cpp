@@ -162,7 +162,8 @@ void AWS2GameMode::RestartFinishedRun()
 	HitStopCount = 0;
 	HitStopUntil = 0.0;
 	HitStopStartedAt = 0.0;
-	NextLightHitStopAt = 0.0;
+	ActiveHitStopSeconds = 0.f;
+	NextHitStopAt = 0.0;
 	LastCameraImpactAt = -1.0;
 	LastCameraImpactKind = EWS2CameraImpactKind::None;
 	PendingCameraImpact = {};

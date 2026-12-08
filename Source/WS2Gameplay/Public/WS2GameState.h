@@ -131,6 +131,10 @@ public:
 	UPROPERTY(Replicated)
 	float WaveTimeLeft = 0.f;
 
+	/** Server-owned clock incl. bTimedWave; HUD, WAVE CLOCK trace and proofs read it. */
+	UPROPERTY(Replicated)
+	FWS2WaveClock WaveClock;
+
 	UPROPERTY(Replicated)
 	double NextWaveStartsAt = 0.0;
 

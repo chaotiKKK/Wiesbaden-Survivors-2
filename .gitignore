@@ -37,3 +37,6 @@ Dist/
 
 # Python tool cache
 __pycache__/
+
+# Local staging path for the release gates (machine-specific)
+Tools/release_paths.local.json

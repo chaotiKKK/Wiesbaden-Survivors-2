@@ -50,6 +50,7 @@ namespace
 		case EWS2WeaponFxKind::CoverSplash: return TEXT("coversplash");
 		case EWS2WeaponFxKind::EnemyDefeat: return TEXT("enemydefeat");
 		case EWS2WeaponFxKind::WaterJet: return TEXT("waterjet");
+		case EWS2WeaponFxKind::CrateBurst: return TEXT("crateburst");
 		}
 		return TEXT("unknown");
 	}
@@ -679,13 +680,14 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const int32 SpriteRow = MuzzleRow(Fx.Style);
 			const bool bPressure = SpriteRow == 3;
 			const bool bFluid = SpriteRow == 2;
-			const double Length = FMath::Lerp(bFluid ? 61.0 : 53.0, 70.0, Motion);
-			Sprite(Fx.Start + Direction * (Length * (bPressure ? 0.28 : 0.33) + Motion * (bPressure ? 23.0 : 11.0)),
-				SpriteRow, Heading, Length, bPressure ? Length : Length * 0.66, Fx.StartHeight);
+			const double Length = FMath::Lerp(bFluid ? 38.0 : bPressure ? 36.0 : 29.0, 23.0, Motion);
+			Sprite(Fx.Start + Direction * (Length * 0.32 + Motion * 7.0),
+				SpriteRow, Heading, Length, Length * (bPressure ? 0.76 : 0.54), Fx.StartHeight);
 			FParticleFan Fan = ParticleFan(Fx.Style);
 			Fan.Count = FMath::Min(2, Fan.Count);
 			Fan.SpreadDegrees *= bPressure ? 0.78 : 0.44;
-			EmitFan(Fan, Fx.StartHeight, bFluid ? 0.92 : 0.78);
+			Fan.Width *= 0.68;
+			EmitFan(Fan, Fx.StartHeight, bFluid ? 0.64 : 0.57);
 			break;
 		}
 		case EWS2WeaponFxKind::Impact:
@@ -765,7 +767,23 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		}
 		case EWS2WeaponFxKind::Beam:
 		{
-			const double Width = FMath::Lerp(13.0, 1.9, Motion);
+			if (Fx.Style == EWS2WeaponStyle::Toxin)
+			{
+				const double Width = FMath::Lerp(6.6, 1.4, Motion);
+				const double Length = Delta.Size();
+				const double BrightStart = FMath::Min(Length, 15.0);
+				for (const double EyeSide : {-1.0, 1.0})
+				{
+					const FVector2D Eye = Fx.Start + Side * EyeSide * 4.7;
+					const FVector2D End = Fx.End + Side * EyeSide * 3.2;
+					const FVector2D GlowTip = Eye + Direction * BrightStart;
+					Segment(Eye, End, Width * 1.9, false, Fx.StartHeight);
+					Segment(Eye, End, Width * 0.68, true, Fx.StartHeight);
+					Segment(Eye, GlowTip, Width * 1.55, true, Fx.StartHeight, Fx.StartHeight);
+				}
+				break;
+			}
+			const double Width = FMath::Lerp(8.0, 1.55, Motion);
 			const FVector2D Tip = FMath::Lerp(Fx.Start, Fx.End, 0.79);
 			const double TipHeight = FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.79);
 			Segment(Fx.Start, Tip, Width * 1.8, false, Fx.StartHeight, TipHeight);
@@ -785,7 +803,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				break;
 			}
 			const double Flow = 1.0 - 0.65 * FMath::SmoothStep(0.61, 1.0, static_cast<double>(Motion));
-			const double Width = FMath::Clamp(static_cast<double>(Fx.Size), 14.0, 42.0);
+			const double Width = FMath::Clamp(static_cast<double>(Fx.Size) * 0.77, 12.0, 32.0);
 			const double Spread = FMath::DegreesToRadians(FMath::Clamp(static_cast<double>(Fx.Aperture), 6.0, 85.0));
 			const auto HeightAt = [&](double T)
 			{
@@ -897,6 +915,22 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		{
 			const double Diameter = Fx.Size * 2.0 * FMath::Lerp(0.67, 1.0, Motion);
 			Sprite(Fx.Start, 3, 0.0, Diameter, Diameter);
+			break;
+		}
+		case EWS2WeaponFxKind::CrateBurst:
+		{
+			const double Diameter = Fx.Size * FMath::Lerp(0.82, 1.86, Motion);
+			Sprite(Fx.Start, 3, 0.0, Diameter, Diameter, Fx.StartHeight);
+			for (int32 Index = 0; Index < 8; ++Index)
+			{
+				const double FragmentHeading = Index * 45.0 + 13.0;
+				const FVector2D Travel = FVector2D(1.0, 0.0).GetRotated(FragmentHeading);
+				const double Reach = Fx.Size * (0.50 + 0.06 * (Index % 4));
+				const FVector2D End = Fx.Start + Travel * (7.0 + Reach * Motion);
+				const double Height = Fx.StartHeight + FMath::Sin(UE_PI * Motion) * (12.0 + 5.0 * (Index % 3));
+				Segment(End - Travel * FMath::Lerp(16.0, 5.0, Motion), End,
+					FMath::Lerp(7.0, 2.0, Motion), Index % 3 == 0, Height - 3.0, Height);
+			}
 			break;
 		}
 		case EWS2WeaponFxKind::EnemyDefeat:

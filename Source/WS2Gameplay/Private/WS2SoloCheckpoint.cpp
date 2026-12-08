@@ -2,6 +2,9 @@
 
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+#include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 #include "WS2Arena.h"
 #include "WS2Dart.h"
 #include "WS2Data.h"
@@ -12,6 +15,7 @@
 
 namespace
 {
+	constexpr int32 MaxLanContinuationBytes = 8192;
 	const TCHAR* const CheckpointSlots[] = { TEXT("WS2SoloRun"), TEXT("WS2SoloRunBackup") };
 
 	UWS2SoloCheckpoint* ReadCheckpoint(const TCHAR* Slot)
@@ -19,7 +23,7 @@ namespace
 		if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
 		{
 			UWS2SoloCheckpoint* Save = Cast<UWS2SoloCheckpoint>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
-			if (Save && Save->IsValidForCurrentData())
+			if (Save && !Save->bLanContinuation && Save->IsValidForCurrentData())
 			{
 				return Save;
 			}
@@ -73,7 +77,7 @@ namespace
 bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 {
 	if (Version != CurrentVersion || !RunId.IsValid() || Generation <= 0 || Generation >= MAX_int64
-		|| NextWave < 2 || NextWave > UWS2WaveDirector::FullWaves || Materials < 0 || Kills < 0
+		|| NextWave < (bLanContinuation ? 1 : 2) || NextWave > UWS2WaveDirector::FullWaves || Materials < 0 || Kills < 0
 		|| Level < 1 || Level > 100000 || Xp < 0 || Xp >= XpNext || XpNext != (Level == 1 ? 6 : 6 + Level * 4)
 		|| Rerolls < 0 || Rerolls > 1000000 || ShopRevision < 0 || ShopRevision > 1000020 || ItemsApplied < 0
 		|| LevelUpShops < 0 || PeakEnemies < 0 || RosterRng == 0 || PlacementRng == 0)
@@ -89,7 +93,8 @@ bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 		|| !FiniteNonnegative(Pawn.AbilityCooldownLeft) || !FiniteNonnegative(Pawn.AbilityCooldownLength)
 		|| Pawn.AbilityCooldownLeft > Pawn.AbilityCooldownLength + 0.01f
 		|| !FiniteNonnegative(Pawn.EvadeCooldownLeft) || Pawn.EvadeCooldownLeft > AWS2PlayerPawn::EvadeCooldown
-		|| Pawn.AbilityLastEmergencyWave < INDEX_NONE || Pawn.AbilityLastEmergencyWave >= NextWave
+		|| Pawn.AbilityLastEmergencyWave < INDEX_NONE
+		|| Pawn.AbilityLastEmergencyWave > (bLanContinuation ? NextWave : NextWave - 1)
 		|| Pawn.Weapons.Num() != 6 || Pawn.Weapons[0].Id.IsEmpty())
 	{
 		return false;
@@ -123,6 +128,36 @@ bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 		WeaponIds.Add(Slot.Id);
 	}
 	return true;
+}
+
+TArray<uint8> UWS2SoloCheckpoint::SerializeLanContinuation() const
+{
+	TArray<uint8> Bytes;
+	if (bLanContinuation && IsValidForCurrentData())
+	{
+		FMemoryWriter Writer(Bytes);
+		FObjectAndNameAsStringProxyArchive Archive(Writer, false);
+		const_cast<UWS2SoloCheckpoint*>(this)->Serialize(Archive);
+		if (Archive.IsError() || Bytes.Num() > MaxLanContinuationBytes)
+		{
+			Bytes.Reset();
+		}
+	}
+	return Bytes;
+}
+
+UWS2SoloCheckpoint* UWS2SoloCheckpoint::ReadLanContinuation(const TArray<uint8>& Bytes)
+{
+	if (Bytes.IsEmpty() || Bytes.Num() > MaxLanContinuationBytes)
+	{
+		return nullptr;
+	}
+	FMemoryReader Reader(Bytes);
+	FObjectAndNameAsStringProxyArchive Archive(Reader, false);
+	Archive.ArMaxSerializeSize = MaxLanContinuationBytes;
+	UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
+	Save->Serialize(Archive);
+	return !Archive.IsError() && Reader.AtEnd() && Save->bLanContinuation && Save->IsValidForCurrentData() ? Save : nullptr;
 }
 
 UWS2SoloCheckpoint* AWS2GameMode::LoadValidSoloCheckpoint()

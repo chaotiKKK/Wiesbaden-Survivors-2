@@ -12,13 +12,23 @@ namespace WS2Audio::Detail
 {
 	constexpr bool IsWeaponCue(ESfx Cue)
 	{
-		return (Cue >= ESfx::WeaponPistol && Cue <= ESfx::WeaponHammer) || Cue == ESfx::WeaponDart;
+		return (Cue >= ESfx::WeaponPistol && Cue <= ESfx::WeaponHammer) || Cue == ESfx::WeaponDart
+			|| Cue == ESfx::WeaponKnife || Cue == ESfx::WeaponChainsaw;
 	}
 	// Protect only the first or last local shot when the combat bus is full.
 	// Generic impacts (24) and kills (26) give up a voice before a block (32).
 	constexpr float CombatVoicePriority(float BasePriority, bool bOwnWeapon, int32 OwnWeaponVoices)
 	{
 		return bOwnWeapon && OwnWeaponVoices == 1 && BasePriority < 28.f ? 28.f : BasePriority;
+	}
+	constexpr bool CompetesWithSaw(ESfx Cue)
+	{
+		return Cue == ESfx::Hit || Cue == ESfx::HitHeavy || Cue == ESfx::HitMelee || Cue == ESfx::HitElectric
+			|| Cue == ESfx::Kill || Cue == ESfx::CoverRicochet || Cue == ESfx::CoverSplash;
+	}
+	constexpr float CombatAttenuation(float AlertDb, float SawDb, bool bCompetesWithSaw)
+	{
+		return bCompetesWithSaw && SawDb < AlertDb ? SawDb : AlertDb;
 	}
 	bool HasPlaybackDevice(const UWorld& World);
 	const TCHAR* CueName(ESfx Sfx);
@@ -67,11 +77,12 @@ private:
 		float BaseGain;
 		float Priority;
 		bool bOwnWeapon;
+		bool bCompetesWithSaw;
 	};
 
 	static FCuePolicy GetPolicy(WS2Audio::ESfx Sfx);
 	static const TCHAR* BusName(EBus Bus);
-	void ApplyCombatGain(float GainDb, bool bUserGainChanged = false);
+	void ApplyVoiceGains(float AlertDb, float SawDb, bool bUserGainChanged = false);
 	void RemoveExpired(double Now);
 	const TArray<int16>& GetClip(WS2Audio::ESfx Cue, int32 Variation);
 
@@ -80,7 +91,9 @@ private:
 	TMap<int32, TArray<int16>> ClipCache;
 	TArray<FActiveVoice> Voices;
 	double DuckUntil = 0.0;
+	double SawFocusUntil = 0.0;
 	float CombatGainDb = 0.f;
+	float SawMaskGainDb = 0.f;
 	float UserGain = 1.f;
 	WS2Audio::ESfx DuckCue = WS2Audio::ESfx::BossWarning;
 	TMap<uint8, int32> NextVariation;

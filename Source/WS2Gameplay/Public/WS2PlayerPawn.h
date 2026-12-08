@@ -11,6 +11,7 @@ class UCameraComponent;
 class UAnimSequence;
 class USphereComponent;
 class USkeletalMeshComponent;
+class USceneComponent;
 class UStaticMeshComponent;
 class UWS2WeaponComponent;
 class AWS2Arena;
@@ -58,6 +59,7 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void PostNetReceiveLocationAndRotation() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -77,7 +79,9 @@ public:
 	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
 	float GetDartReloadSecondsLeft() const;
 	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	FVector GetEyeBeamOrigin(const FVector2D& Direction) const;
 	FString GetPresentedWeaponId() const;
+	bool GetActiveBladeEdge(FVector& Grip, FVector& Tip, float& Opacity, bool& bSaw) const;
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlaySfx(uint8 Sfx, FVector Location);
 	void ApplyHeroStats(const FString& HeroId, bool bResetHealth = true);
@@ -228,6 +232,7 @@ private:
 		bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds);
 	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
 	void UpdateWeaponPresentation();
+	void UpdateBladeForeground();
 	void UpdateCarriedWeaponPresentation(FName HeldKey);
 	FVector2D ResolveWeaponFacing(const FString& Id, float Phase);
 	void ApplyMovementStep(float DeltaSeconds, const FVector2D& Direction);
@@ -263,6 +268,13 @@ private:
 	USphereComponent* Collision = nullptr;
 
 	UPROPERTY()
+	TObjectPtr<USceneComponent> VisualAnchor;
+
+	FVector LanVisualOrigin = FVector::ZeroVector;
+	float LanVisualBlendAge = 0.f;
+	bool bLanVisualBlendActive = false;
+
+	UPROPERTY()
 	UStaticMeshComponent* Body = nullptr;
 
 	UPROPERTY()
@@ -273,6 +285,11 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HeldWeapon;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> BladeForeground;
+	TWeakObjectPtr<APlayerController> BladeForegroundView;
+	float BladeEdgeOpacity = 0.f;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CarriedWeapons;
@@ -387,6 +404,7 @@ private:
 	bool bBodySwing = false;
 	int32 WeaponFacingSequence = INDEX_NONE;
 	TOptional<double> WeaponRecoveryTurn;
+	int8 BladePresentationSide = 0;
 	int32 BodyPoseTraceSequence = INDEX_NONE;
 	int32 BodyPoseTraceStage = INDEX_NONE;
 	int32 BodyPoseTraceCount = 0;

@@ -80,6 +80,40 @@ bool FWS2MerchantDrawTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantGiftblickTest, "WS2.Gameplay.Merchant.SylviaGiftblick",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2MerchantGiftblickTest::RunTest(const FString& Parameters)
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("game data loaded"), Db.EnsureLoaded())) return false;
+	const WS2::FWeaponDef* Giftblick = Db.FindWeapon(TEXT("giftblick"));
+	const WS2::FWeaponDef* Darts = Db.FindWeapon(TEXT("dart"));
+	if (!TestNotNull(TEXT("Giftblick"), Giftblick) || !TestNotNull(TEXT("Darts"), Darts)) return false;
+	TestEqual(TEXT("Giftblick has four tiers"), Giftblick->Tiers.Num(), 4);
+	TestEqual(TEXT("Giftblick belongs to Sylvia"), Giftblick->RequiredHero, FString(TEXT("sylvia")));
+	const auto CanBuy = [Darts](const WS2::FWeaponDef& Weapon, int32 Tier) { return &Weapon != Darts || Tier > 0; };
+	const auto Owned = [Darts](const WS2::FWeaponDef& Weapon) { return &Weapon == Darts ? 0 : INDEX_NONE; };
+	const auto HasGiftblick = [](const TArray<FWS2ShopOffer>& Offers)
+	{
+		return Offers.ContainsByPredicate([](const FWS2ShopOffer& Offer) { return Offer.Id == TEXT("giftblick"); });
+	};
+	WS2MerchantDraw::FOfferBias Bias;
+	Bias.HeroId = TEXT("sylvia");
+	const FGuid Run(1, 2, 3, 4);
+	const TArray<FWS2ShopOffer> SylviaOffers = WS2MerchantDraw::Draw(Db, Run, 1, 0, 0, Darts, CanBuy, Owned, Bias);
+	const FWS2ShopOffer* FirstGiftblick = SylviaOffers.FindByPredicate(
+		[](const FWS2ShopOffer& Offer) { return Offer.Id == TEXT("giftblick"); });
+	if (TestNotNull(TEXT("Sylvia can choose Giftblick in her first shop"), FirstGiftblick))
+	{
+		TestEqual(TEXT("first Giftblick costs sixteen material"), FirstGiftblick->Cost, 16);
+	}
+	Bias.HeroId = TEXT("leonidas");
+	TestFalse(TEXT("Other heroes cannot draw Giftblick even when the caller says they can buy it"),
+		HasGiftblick(WS2MerchantDraw::Draw(Db, Run, 1, 0, 0, Darts, CanBuy, Owned, Bias)));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantWeaponPriceTest, "WS2.Gameplay.Merchant.WeaponPriceBands",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -89,9 +123,14 @@ bool FWS2MerchantWeaponPriceTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("game data loaded"), Db.EnsureLoaded())) return false;
 	const auto PriceAt = [&Db](const FString& Id, int32 Tier, int32 Wave)
 	{
+		WS2MerchantDraw::FOfferBias Bias;
+		if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Id))
+		{
+			Bias.HeroId = Weapon->RequiredHero;
+		}
 		const TArray<FWS2ShopOffer> Offers = WS2MerchantDraw::Draw(Db, FGuid(1, 2, 3, 4), Wave, 0, 0, nullptr,
 			[&Id, Tier](const WS2::FWeaponDef& Weapon, int32 CandidateTier) { return Weapon.Id == Id && CandidateTier == Tier; },
-			[](const WS2::FWeaponDef&) { return INDEX_NONE; });
+			[](const WS2::FWeaponDef&) { return INDEX_NONE; }, Bias);
 		const FWS2ShopOffer* Offer = Offers.FindByPredicate([](const FWS2ShopOffer& Card) { return Card.Kind == TEXT("weapon"); });
 		return Offer ? Offer->Cost : INDEX_NONE;
 	};

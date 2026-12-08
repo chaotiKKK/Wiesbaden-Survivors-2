@@ -29,8 +29,11 @@ void AWS2Crowd::BeginClientEnemySnapshot()
 {
 	using namespace WS2SnapshotMotion;
 	bClientEnemySnapshotPending = false;
-	EnemyBlendDuration = BlendDuration(PreviousEnemySampleAt, NetEnemies.SampleAt);
+	const double ArrivalAt = GetWorld()->GetTimeSeconds();
+	EnemyBlendDuration = WS2SnapshotMotion::EnemyBlendDuration(PreviousEnemySampleAt, NetEnemies.SampleAt,
+		PreviousEnemyArrivalAt, ArrivalAt);
 	PreviousEnemySampleAt = NetEnemies.SampleAt;
+	PreviousEnemyArrivalAt = ArrivalAt;
 	EnemyBlendAge = 0.0;
 
 	ClientSnapshotLives.Reset();

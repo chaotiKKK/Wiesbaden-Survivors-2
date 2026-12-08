@@ -1250,7 +1250,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 6,
+        "damage": 5,
         "cooldown": 0.3,
         "speed": 700,
         "crit": 0.07,
@@ -1263,7 +1263,7 @@
       },
       {
         "tier": 1,
-        "damage": 10,
+        "damage": 8,
         "cooldown": 0.28,
         "speed": 780,
         "crit": 0.08,
@@ -1779,7 +1779,7 @@
     },
     "unlockDefault": true,
     "unlock": null,
-    "special": "Läuft durch, solange der Finger am Gas bleibt. Sehr kurze Reichweite, dafür ein durchgehender Fleischwolf.",
+    "special": "Setzt mit kurzen, schnellen Schnitten nach und stößt Gegner zurück.",
     "tiers": [
       {
         "tier": 0,
@@ -3098,6 +3098,96 @@
         "element": "",
         "extras": {}
       }
+    ]
+  },
+  {
+    "id": "getraenkekisten",
+    "name": "Getränkekisten",
+    "classes": [
+      "explosive",
+      "primitive"
+    ],
+    "type": "projectile",
+    "color": "#f59939",
+    "scaling": {
+      "ranged": 0.65
+    },
+    "unlockDefault": true,
+    "unlock": null,
+    "special": "Fliegt im Bogen und zerbricht beim Auftreffen. Gegner in der Nähe nehmen Flächenschaden.",
+    "tiers": [
+      {
+        "tier": 0,
+        "damage": 15,
+        "cooldown": 1.08,
+        "speed": 445,
+        "crit": 0.04,
+        "critDmg": 1.6,
+        "price": 14,
+        "element": "boom",
+        "extras": {
+          "boom": 65,
+          "knock": 30
+        }
+      },
+      {
+        "tier": 1,
+        "damage": 22,
+        "cooldown": 1.0,
+        "speed": 470,
+        "crit": 0.05,
+        "critDmg": 1.6,
+        "price": 30,
+        "element": "boom",
+        "extras": {
+          "boom": 78,
+          "knock": 38
+        }
+      },
+      {
+        "tier": 2,
+        "damage": 32,
+        "cooldown": 0.92,
+        "speed": 495,
+        "crit": 0.06,
+        "critDmg": 1.6,
+        "price": 62,
+        "element": "boom",
+        "extras": {
+          "boom": 93,
+          "knock": 46
+        }
+      },
+      {
+        "tier": 3,
+        "damage": 46,
+        "cooldown": 0.86,
+        "speed": 525,
+        "crit": 0.07,
+        "critDmg": 1.6,
+        "price": 124,
+        "element": "boom",
+        "extras": {
+          "boom": 111,
+          "knock": 54
+        }
+      }
+    ]
+  },
+  {
+    "id": "giftblick",
+    "name": "Giftblick",
+    "requiredHero": "sylvia",
+    "classes": ["elemental", "precise"],
+    "type": "hitscan",
+    "color": "#adf447",
+    "unlockDefault": false,
+    "special": "Sylvias glühende Augen vergiften Aliens 3 Sekunden lang. Deckung stoppt den Doppelstrahl.",
+    "tiers": [
+      {"tier": 0, "damage": 8, "cooldown": 3.2, "crit": 0, "price": 28, "element": "poison", "extras": {"burn": 5}},
+      {"tier": 1, "damage": 12, "cooldown": 3.0, "crit": 0, "price": 60, "element": "poison", "extras": {"burn": 7}},
+      {"tier": 2, "damage": 17, "cooldown": 2.8, "crit": 0, "price": 126, "element": "poison", "extras": {"burn": 10}},
+      {"tier": 3, "damage": 24, "cooldown": 2.6, "crit": 0, "price": 260, "element": "poison", "extras": {"burn": 14}}
     ]
   }
 ]

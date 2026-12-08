@@ -13,9 +13,12 @@ class AWS2PlayerPawn;
 class UWS2SoloCheckpoint;
 
 /**
- * Wave pacing: 20-40 s waves, weighted enemy mix gated by minW, rising spawn
- * rate.  Each arena ends on its own boss wave(s); arenas with two assigned
- * bosses get one extra wave so both three-phase tables are played.
+ * Wave pacing: 20 s opening, +5 s per wave, 60 s cap, and a 90 s final wave
+ * only in the full 20-wave campaign; weighted enemy mix gated by minW, rising
+ * spawn rate.  Each arena ends on its own boss wave(s); arenas with two
+ * assigned bosses get one extra wave so both three-phase tables are played.
+ * An arena without an assigned boss falls back to the first database boss as
+ * its closing boss; bosses use the same party health ramp as regular enemies.
  */
 UCLASS(ClassGroup = (WS2), meta = (BlueprintSpawnableComponent))
 class WS2GAMEPLAY_API UWS2WaveDirector : public UActorComponent
@@ -47,6 +50,14 @@ public:
 	bool IsBossWave() const { return bBossWave; }
 	int32 GetQueuedCount() const { return Queue.Num(); }
 	int32 GetArenaBossCount() const { return BossDefIndices.Num(); }
+
+	/**
+	 * True while the wave clock closes this wave; false once a boss wave's
+	 * boss has spawned. The replicated clock folds this answer together with
+	 * a living boss into FWS2WaveClock::bTimedWave, so the HUD can never
+	 * invent a countdown.
+	 */
+	bool IsTimedWave() const;
 
 private:
 	struct FBossEntry
@@ -118,7 +129,6 @@ private:
 	bool bShortRun = true;
 	/** -ws2noboss=1 keeps the arena wave clock but leaves the bosses out. */
 	bool bSpawnBoss = true;
-	int32 BossFirstWave = SliceWaves;
 	float BossHpScale = 1.f;
 	float ProofBossHp = 0.f;
 	TArray<int32> BossDefIndices;
