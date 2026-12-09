@@ -642,7 +642,7 @@ def upload_assets(repo: str, tag: str, assets: Sequence[Asset], policy: RetryPol
                                % asset.name)
         # Always clobber: a retry after a broken transfer must replace the
         # partial asset, and --clobber makes the command repeatable.
-        args = ["release", "upload", tag, str(asset.path), "--repo", repo, "--clobber"]
+        args = ["gh", "release", "upload", tag, str(asset.path), "--repo", repo, "--clobber"]
         echo("UPLOAD %-52s %d bytes" % (asset.name, asset.size))
 
         state = {"failed_once": False}

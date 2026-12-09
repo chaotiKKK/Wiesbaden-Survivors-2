@@ -987,6 +987,7 @@ class ReleaseAllTests(unittest.TestCase):
                 patch.object(release_all, "run_with_retry", side_effect=fake_upload):
             release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
                                       False, echo=lambda _line: None)
+        self.assertEqual(uploads[0][0], "gh")
         self.assertIn("--clobber", uploads[0])
 
         complete = {"assets": [{"name": "a.zip", "size": 99, "state": "uploaded",
