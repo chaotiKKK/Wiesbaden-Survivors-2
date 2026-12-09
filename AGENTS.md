@@ -118,6 +118,7 @@ Editor target fails with unresolved `FIPv4Address`/socket symbols.
 
 ```text
 python -m unittest Tools.test_lan_tools -v          # LAN runners, proxy, firewall parsing, merge verdict
+python -m unittest Tools.test_android_update_install -v  # APK install contract + release gate
 python -m unittest Tools.test_asset_pipeline -v     # import formats, paths, LOD naming, glTF units
 python -m unittest Tools.test_lan_session -v        # real LAN session, host restart, host address change, host loss
                                                    # (~10 min; skips only without packaged build / LAN IPv4;

@@ -5,13 +5,266 @@
 		          dst="$S(BuildDir)/res/drawable-xxxhdpi/ws2_studio_logo.png" />
 		<copyFile src="$S(PluginDir)/res/drawable/splashscreen_l.xml"
 		          dst="$S(BuildDir)/res/drawable/splashscreen_l.xml" />
+		<copyFile src="$S(PluginDir)/res/xml/ws2_update_paths.xml"
+		          dst="$S(BuildDir)/res/xml/ws2_update_paths.xml" />
 	</resourceCopies>
+	<androidManifestUpdates>
+		<!-- The system installer receives the verified APK through a private
+		     content URI; no storage permission is requested or needed. -->
+		<addPermission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+		<addElements tag="application">
+			<provider
+				android:name="androidx.core.content.FileProvider"
+				android:authorities="${applicationId}.ws2update"
+				android:exported="false"
+				android:grantUriPermissions="true">
+				<meta-data
+					android:name="android.support.FILE_PROVIDER_PATHS"
+					android:resource="@xml/ws2_update_paths" />
+			</provider>
+		</addElements>
+	</androidManifestUpdates>
 	<gameActivityClassAdditions>
 		<insert><![CDATA[
 	private static final int WS2_UPDATE_EXPORT_REQUEST = 0x5753;
+	private static final int WS2_UPDATE_INSTALL_PERMISSION_REQUEST = 0x5754;
+	private static final String WS2_UPDATE_INSTALL_PREFS = "ws2_update_install";
+	private static final String WS2_UPDATE_INSTALL_PATH = "pending_path";
+	private static final String WS2_UPDATE_INSTALL_SETTINGS = "settings_pending";
 	private String ws2UpdateExportPath;
+	private String ws2UpdateInstallPath;
+	private boolean ws2UpdateInstallInFlight;
+
+	private android.content.SharedPreferences ws2UpdateInstallPrefs()
+	{
+		return getSharedPreferences(WS2_UPDATE_INSTALL_PREFS, android.content.Context.MODE_PRIVATE);
+	}
+
+	private void ws2UpdateClearPendingInstall()
+	{
+		ws2UpdateInstallPath = null;
+		ws2UpdateInstallPrefs().edit()
+			.remove(WS2_UPDATE_INSTALL_PATH)
+			.putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false)
+			.apply();
+	}
+
+	private static long ws2UpdateVersionCode(android.content.pm.PackageInfo info)
+	{
+		if (android.os.Build.VERSION.SDK_INT >= 28)
+			return info.getLongVersionCode();
+		return info.versionCode;
+	}
+
+	private static byte[] ws2UpdateSigner(android.content.pm.PackageInfo info)
+	{
+		android.content.pm.Signature[] signers = null;
+		if (android.os.Build.VERSION.SDK_INT >= 28 && info.signingInfo != null)
+		{
+			signers = info.signingInfo.getApkContentsSigners();
+			if (signers == null || signers.length == 0)
+				signers = info.signingInfo.getSigningCertificateHistory();
+		}
+		else
+		{
+			signers = info.signatures;
+		}
+		return signers != null && signers.length > 0 ? signers[0].toByteArray() : null;
+	}
+
+	private static boolean ws2UpdateSameSigner(android.content.pm.PackageInfo candidate,
+		android.content.pm.PackageInfo installed)
+	{
+		byte[] candidateSigner = ws2UpdateSigner(candidate);
+		byte[] installedSigner = ws2UpdateSigner(installed);
+		return candidateSigner != null && installedSigner != null
+			&& java.security.MessageDigest.isEqual(candidateSigner, installedSigner);
+	}
+
+	/**
+	 * Verifies a downloaded APK before the system installer sees it:
+	 * same application id, a higher version code and the installed signing key.
+	 * The SHA-256 of the payload was already checked by the game.
+	 *
+	 * Returns 0 when the install flow started, 3 when the file is missing and
+	 * 4 when the request was invalid. The remaining failures are reported on
+	 * the UI thread and never reach the installer.
+	 */
+	public int AndroidThunkJava_WS2InstallUpdate(final String path, final String name)
+	{
+		if (path == null || path.isEmpty())
+			return 4;
+		final java.io.File file = new java.io.File(path);
+		if (!file.isFile() || file.length() <= 0)
+			return 3;
+		ws2UpdateInstallPath = path;
+		ws2UpdateInstallPrefs().edit().putString(WS2_UPDATE_INSTALL_PATH, path).apply();
+		new Thread(() -> ws2CheckUpdatePackage(path, name), "WS2UpdateInstallCheck").start();
+		return 0;
+	}
+
+	private void ws2CheckUpdatePackage(final String path, final String name)
+	{
+		String error = null;
+		try
+		{
+			final android.content.pm.PackageManager manager = getPackageManager();
+			final int flags = android.os.Build.VERSION.SDK_INT >= 28
+				? android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+				: android.content.pm.PackageManager.GET_SIGNATURES;
+			final android.content.pm.PackageInfo candidate = manager.getPackageArchiveInfo(path, flags);
+			final android.content.pm.PackageInfo installed = manager.getPackageInfo(getPackageName(), flags);
+			if (candidate == null)
+				error = "Das geladene Paket ist keine gültige APK.";
+			else if (!getPackageName().equals(candidate.packageName))
+				error = "Das geladene Paket gehört nicht zu Wiesbaden Survivors 2.";
+			else if (ws2UpdateVersionCode(candidate) <= ws2UpdateVersionCode(installed))
+				error = "Das geladene Paket ist nicht neuer als die installierte Version.";
+			else if (!ws2UpdateSameSigner(candidate, installed))
+				error = "Das geladene Paket ist nicht mit dieser App signiert.";
+		}
+		catch (Exception failure)
+		{
+			error = "Das geladene Paket konnte nicht geprüft werden.";
+			android.util.Log.w("WS2UpdateInstall", "check failure path=" + path + " error=" + failure);
+		}
+		if (error != null)
+		{
+			ws2UpdateClearPendingInstall();
+			android.util.Log.w("WS2UpdateInstall", "rejected path=" + path + " reason=" + error);
+			final String message = error;
+			runOnUiThread(() -> android.widget.Toast.makeText(this, message,
+				android.widget.Toast.LENGTH_LONG).show());
+			return;
+		}
+		runOnUiThread(() -> ws2LaunchUpdateInstaller(path, name));
+	}
+
+	private void ws2LaunchUpdateInstaller(final String path, final String name)
+	{
+		if (ws2UpdateInstallInFlight)
+			return;
+		final java.io.File file = new java.io.File(path);
+		if (!file.isFile())
+		{
+			ws2UpdateClearPendingInstall();
+			android.widget.Toast.makeText(this, "Die geladene APK fehlt. Bitte erneut laden.",
+				android.widget.Toast.LENGTH_LONG).show();
+			return;
+		}
+		if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls())
+		{
+			ws2UpdateInstallPath = path;
+			// Commit before leaving the activity so a process kill while the
+			// settings screen is open cannot lose the resume path.
+			ws2UpdateInstallPrefs().edit()
+				.putString(WS2_UPDATE_INSTALL_PATH, path)
+				.putBoolean(WS2_UPDATE_INSTALL_SETTINGS, true)
+				.commit();
+			android.widget.Toast.makeText(this,
+				"Android erlaubt Installationen aus dieser App noch nicht. Erlaube „Unbekannte Apps installieren“ für Wiesbaden Survivors 2.",
+				android.widget.Toast.LENGTH_LONG).show();
+			try
+			{
+				final android.content.Intent settings = new android.content.Intent(
+					android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+					android.net.Uri.parse("package:" + getPackageName()));
+				startActivityForResult(settings, WS2_UPDATE_INSTALL_PERMISSION_REQUEST);
+				android.util.Log.i("WS2UpdateInstall", "unknown-sources settings opened package=" + getPackageName());
+			}
+			catch (RuntimeException missingSettings)
+			{
+				ws2UpdateInstallPrefs().edit().putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false).apply();
+				android.widget.Toast.makeText(this,
+					"Die Einstellung „Unbekannte Apps“ ist nicht verfügbar. Die APK wird stattdessen gespeichert.",
+					android.widget.Toast.LENGTH_LONG).show();
+				ws2SaveVerifiedApk(path, name);
+			}
+			return;
+		}
+		try
+		{
+			// Private authority, temporary read grant, no shared storage path.
+			final android.net.Uri apk = androidx.core.content.FileProvider.getUriForFile(this,
+				getPackageName() + ".ws2update", file);
+			final android.content.Intent install = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+			install.setDataAndType(apk, "application/vnd.android.package-archive");
+			install.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+			install.setClipData(android.content.ClipData.newRawUri("APK", apk));
+			ws2UpdateInstallInFlight = true;
+			startActivity(install);
+			ws2UpdateInstallPrefs().edit()
+				.remove(WS2_UPDATE_INSTALL_PATH)
+				.putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false)
+				.apply();
+			android.util.Log.i("WS2UpdateInstall", "installer opened path=" + path + " authority="
+				+ getPackageName() + ".ws2update");
+		}
+		catch (android.content.ActivityNotFoundException noInstaller)
+		{
+			ws2UpdateInstallInFlight = false;
+			android.util.Log.w("WS2UpdateInstall", "installer missing path=" + path);
+			android.widget.Toast.makeText(this,
+				"Kein Paketinstaller gefunden. Die APK wird stattdessen gespeichert.",
+				android.widget.Toast.LENGTH_LONG).show();
+			ws2SaveVerifiedApk(path, name);
+		}
+		catch (RuntimeException failure)
+		{
+			ws2UpdateInstallInFlight = false;
+			ws2UpdateClearPendingInstall();
+			android.util.Log.w("WS2UpdateInstall", "installer failed path=" + path + " error=" + failure);
+			android.widget.Toast.makeText(this,
+				"Die APK konnte nicht an den Installer übergeben werden. Der Knopf startet den Versuch erneut.",
+				android.widget.Toast.LENGTH_LONG).show();
+		}
+	}
+
+	private void ws2FinishUpdateInstallPermission()
+	{
+		ws2UpdateInstallPrefs().edit().putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false).apply();
+		String path = ws2UpdateInstallPath;
+		if (path == null || path.isEmpty())
+			path = ws2UpdateInstallPrefs().getString(WS2_UPDATE_INSTALL_PATH, null);
+		if (path == null || path.isEmpty())
+			return;
+		if (android.os.Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls())
+		{
+			ws2UpdateInstallPath = path;
+			final String pendingName = new java.io.File(path).getName();
+			ws2LaunchUpdateInstaller(path, pendingName);
+		}
+		else
+		{
+			android.util.Log.i("WS2UpdateInstall", "unknown-sources still blocked package=" + getPackageName());
+			android.widget.Toast.makeText(this,
+				"Installation bleibt gesperrt. Der Knopf UPDATE INSTALLIEREN öffnet die Einstellungen erneut.",
+				android.widget.Toast.LENGTH_LONG).show();
+		}
+	}
+
+	private void ws2ResumeUpdateInstall()
+	{
+		ws2UpdateInstallInFlight = false;
+		if (android.os.Build.VERSION.SDK_INT < 26)
+			return;
+		if (!ws2UpdateInstallPrefs().getBoolean(WS2_UPDATE_INSTALL_SETTINGS, false))
+			return;
+		final String path = ws2UpdateInstallPrefs().getString(WS2_UPDATE_INSTALL_PATH, null);
+		if (path == null || path.isEmpty() || !getPackageManager().canRequestPackageInstalls())
+			return;
+		ws2UpdateInstallPrefs().edit().putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false).apply();
+		ws2UpdateInstallPath = path;
+		final String pendingName = new java.io.File(path).getName();
+		runOnUiThread(() -> ws2LaunchUpdateInstaller(path, pendingName));
+	}
 
 	public void AndroidThunkJava_WS2ExportUpdate(String path, String name)
+	{
+		ws2SaveVerifiedApk(path, name);
+	}
+
+	private void ws2SaveVerifiedApk(String path, String name)
 	{
 		runOnUiThread(() -> {
 			if (ws2UpdateExportPath != null)
@@ -19,10 +272,10 @@
 			try
 			{
 				ws2UpdateExportPath = path;
-				Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-				picker.addCategory(Intent.CATEGORY_OPENABLE);
+				android.content.Intent picker = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+				picker.addCategory(android.content.Intent.CATEGORY_OPENABLE);
 				picker.setType("application/vnd.android.package-archive");
-				picker.putExtra(Intent.EXTRA_TITLE, name);
+				picker.putExtra(android.content.Intent.EXTRA_TITLE, name);
 				startActivityForResult(picker, WS2_UPDATE_EXPORT_REQUEST);
 			}
 			catch (RuntimeException error)
@@ -33,7 +286,7 @@
 		});
 	}
 
-	private void ws2FinishUpdateExport(int resultCode, Intent data)
+	private void ws2FinishUpdateExport(int resultCode, android.content.Intent data)
 	{
 		final String path = ws2UpdateExportPath;
 		ws2UpdateExportPath = null;
@@ -64,10 +317,32 @@
 	}
 		]]></insert>
 	</gameActivityClassAdditions>
+	<gameActivityOnCreateAdditions>
+		<insert><![CDATA[
+	if (savedInstanceState != null)
+	{
+		ws2UpdateInstallPath = savedInstanceState.getString("ws2UpdateInstallPath");
+		ws2UpdateInstallInFlight = savedInstanceState.getBoolean("ws2UpdateInstallInFlight", false);
+	}
+		]]></insert>
+	</gameActivityOnCreateAdditions>
+	<gameActivityOnSaveInstanceStateAdditions>
+		<insert><![CDATA[
+	outState.putString("ws2UpdateInstallPath", ws2UpdateInstallPath);
+	outState.putBoolean("ws2UpdateInstallInFlight", ws2UpdateInstallInFlight);
+		]]></insert>
+	</gameActivityOnSaveInstanceStateAdditions>
+	<gameActivityOnResumeAdditions>
+		<insert><![CDATA[
+	ws2ResumeUpdateInstall();
+		]]></insert>
+	</gameActivityOnResumeAdditions>
 	<gameActivityOnActivityResultAdditions>
 		<insert><![CDATA[
 	if (requestCode == WS2_UPDATE_EXPORT_REQUEST)
 		ws2FinishUpdateExport(resultCode, data);
+	if (requestCode == WS2_UPDATE_INSTALL_PERMISSION_REQUEST)
+		ws2FinishUpdateInstallPermission();
 		]]></insert>
 	</gameActivityOnActivityResultAdditions>
 </root>

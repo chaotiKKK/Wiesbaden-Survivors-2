@@ -32,6 +32,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=DEFAULT_DIST)
     parser.add_argument("--version", help="Release version; defaults to the newest Android receipt")
+    parser.add_argument("--require-installer", action=argparse.BooleanOptionalAction, default=None,
+                        help="Require REQUEST_INSTALL_PACKAGES and the FileProvider authority; "
+                             "default: on from 1.1.13, off for older releases")
     args = parser.parse_args()
 
     dist = args.dist.resolve()
@@ -116,11 +119,14 @@ def main() -> int:
         fail("JDK 21 is required to verify the Android APK identity")
     staged_paks = project.parent / "Saved/StagedBuilds" / f"Android_{texture}" / "WiesbadenSurvivors2/Content/Paks"
     expected_min_sdk, expected_target_sdk = package_android.android_sdk_contract(project)
+    require_installer = package_android.installer_required(version, args.require_installer)
+    print(f"ANDROID_INSTALLER_GATE {'on' if require_installer else 'off'} version={version}")
     package_android.verify_apk(
         apk, tools / "aapt2.exe", tools / "lib/apksigner.jar", java, arch,
         expected_package=package_name, expected_version=version,
         expected_version_code=str(receipt["version_code"]), expected_min_sdk=expected_min_sdk,
         expected_target_sdk=expected_target_sdk, staged_paks=staged_paks, require_v2=True,
+        require_installer=require_installer,
     )
 
     documents = [ROOT / "README.md", ROOT / "HANDOFF.md", ROOT / f"Docs/Release-{version}.md"]

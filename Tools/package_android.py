@@ -28,6 +28,9 @@ QA_PACKAGE = RELEASE_PACKAGE + ".qa"
 QA_DISPLAY_NAME = "Wiesbaden Survivors 2 (Test)"
 FINGERPRINT = "android-build-fingerprint.json"
 VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?")
+# The in-game APK installer ships with the release after 1.1.12. Older
+# artifacts stay verifiable without the provider and install permission.
+INSTALLER_MIN_VERSION = (1, 1, 13)
 
 
 def validate_android_project(project: Path, expected_package: str) -> None:
@@ -61,6 +64,18 @@ def android_version_contract(project: Path) -> tuple[str, str]:
             f"Inconsistent Android version: project {version!r}, display {display!r}, store {code!r}"
         )
     return version, code
+
+
+def installer_required(version: str, override: bool | None = None) -> bool:
+    """True when this release must carry the in-game APK installer.
+
+    The default starts with 1.1.13 so 1.1.12 artifacts stay verifiable without
+    a FileProvider. An explicit override lets an audit force or skip the gate.
+    """
+    if override is not None:
+        return override
+    numbers = [int(part) for part in re.findall(r"[0-9]+", version)]
+    return len(numbers) >= 3 and tuple(numbers[:3]) >= INSTALLER_MIN_VERSION
 
 
 def android_sdk_contract(project: Path) -> tuple[str, str]:
@@ -211,7 +226,7 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
                expected_package: str = RELEASE_PACKAGE, expected_version: str | None = None,
                expected_version_code: str | None = None, expected_min_sdk: str | None = None,
                expected_target_sdk: str | None = None, staged_paks: Path | None = None,
-               require_v2: bool = False) -> dict:
+               require_v2: bool = False, require_installer: bool = False) -> dict:
     abi = ABIS[architecture]
     with zipfile.ZipFile(apk) as bundle:
         names = set(bundle.namelist())
@@ -259,6 +274,8 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
     for permission in ("android.permission.INTERNET", "android.permission.CHANGE_WIFI_MULTICAST_STATE"):
         if permission not in permissions:
             raise RuntimeError(f"Missing Android LAN permission {permission}")
+    if require_installer and "android.permission.REQUEST_INSTALL_PACKAGES" not in permissions:
+        raise RuntimeError("Missing Android update-install permission android.permission.REQUEST_INSTALL_PACKAGES")
     package = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'",
                         manifest, re.MULTILINE)
     if not package or package[1] != expected_package or "launchable-activity:" not in manifest:
@@ -275,11 +292,19 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
     if expected_target_sdk is not None and (target is None or target.group(1) != expected_target_sdk):
         raise RuntimeError(f"Android APK reports targetSdkVersion {target.group(1) if target else 'missing'}, "
                            f"expected {expected_target_sdk}")
-    if expected_package == QA_PACKAGE:
+    if require_installer or expected_package == QA_PACKAGE:
         xml = subprocess.run(
             [str(aapt), "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)],
             check=True, capture_output=True, text=True,
         ).stdout
+    if require_installer:
+        authority = f"{expected_package}.ws2update"
+        authorities = set(re.findall(r':authorities\([^)]*\)="([^"]+)"', xml))
+        if authority not in authorities:
+            raise RuntimeError(f"Missing Android update FileProvider authority {authority}")
+        if "androidx.core.content.FileProvider" not in xml:
+            raise RuntimeError("The Android update FileProvider is not androidx.core.content.FileProvider")
+    if expected_package == QA_PACKAGE:
         storage = re.findall(
             r'(?m)^\s*A: [^\n]*:name\([^)]*\)="com\.epicgames\.unreal\.GameActivity\.bUseExternalFilesDir"'
             r'[^\n]*\n\s*A: [^\n]*:value\([^)]*\)=(\S+)', xml,
@@ -417,7 +442,7 @@ def main() -> int:
         package = verify_apk(source, aapt, signer, java, arch, expected_package=expected_package,
                              expected_version=expected_version, expected_version_code=expected_code,
                              expected_min_sdk=expected_min_sdk, expected_target_sdk=expected_target_sdk,
-                             staged_paks=staged_paks, require_v2=True)
+                             staged_paks=staged_paks, require_v2=True, require_installer=True)
         destination = output / f"WiesbadenSurvivors2-Android-{arch}.apk"
         package["apk"] = str(destination)
         verified.append((source, destination, package))
