@@ -96,6 +96,21 @@ void WS2ImpactMotion::Cycle()
 	}
 }
 
+void WS2ImpactMotion::Reset()
+{
+	if (IsOverridden())
+	{
+		return;
+	}
+	int32& Index = Preference();
+	Index = 0;
+	if (GConfig)
+	{
+		GConfig->SetString(SettingsSection, SettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
 bool WS2ImpactMotion::IsOverridden()
 {
 	return Override() != INDEX_NONE;

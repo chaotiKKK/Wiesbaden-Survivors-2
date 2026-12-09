@@ -38,5 +38,11 @@ namespace WS2Settings
 	FKey DefaultKey(EBinding Binding);
 	bool SetKey(EBinding Binding, const FKey& Value);
 	void ResetKeys();
+	/** German action name, shared by the settings list and the controls page. */
+	const TCHAR* BindingLabel(EBinding Binding);
+	/** Key name as the player should read it. */
+	FText KeyDisplay(EBinding Binding);
+	/** Volumes, colour vision and keys back to their shipped defaults. */
+	void ResetAll();
 	void Save();
 }

@@ -168,6 +168,7 @@ private:
 	void ShowTitleMenu();
 	void ShowCreditsMenu();
 	void ShowOptionsMenu();
+	void ShowControlsMenu();
 	void CloseRunOptions();
 	void RefreshConfiguredKeys();
 	void LoadSoloCheckpoint();

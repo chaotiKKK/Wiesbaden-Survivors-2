@@ -1014,6 +1014,22 @@ namespace
 			.ColorAndOpacity(WS2InterfaceStyle::Accent);
 	}
 
+	/** One titled panel per topic, so the page reads as sections and not as a list. */
+	TSharedRef<SWidget> SettingsCard(const TCHAR* Title, const TSharedRef<SWidget>& Body, bool bTouch)
+	{
+		return SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+			.BorderBackgroundColor(FLinearColor(0.028f, 0.082f, 0.113f, 0.62f))
+			.Padding(bTouch ? FMargin(24.f, 18.f) : FMargin(18.f, 14.f, 18.f, 12.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+				[ SettingsHeading(Title, bTouch) ]
+				+ SVerticalBox::Slot().AutoHeight()
+				[ Body ]
+			];
+	}
+
 	const FSliderStyle& VolumeSliderStyle(bool bTouch)
 	{
 		const auto MakeStyle = [](float Handle, float Track)
@@ -1102,7 +1118,7 @@ namespace
 	}
 
 #if PLATFORM_WINDOWS
-	TSharedRef<SWidget> MakeDisplayModeControl()
+	TSharedRef<SWidget> MakeDisplayModeControl(bool bTouch)
 	{
 		return SNew(SButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
@@ -1129,8 +1145,56 @@ namespace
 					return FText::FromString(Settings && Settings->GetFullscreenMode() != EWindowMode::Windowed
 						? TEXT("ANZEIGE: VOLLBILD") : TEXT("ANZEIGE: FENSTER"));
 				})
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 15.f); })
 			];
+	}
+
+	TSharedRef<SWidget> MakeVSyncControl(bool bTouch)
+	{
+		return MakeSettingControl(
+			TAttribute<FText>::CreateLambda([]()
+			{
+				const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+				return FText::FromString(FString::Printf(TEXT("V-Sync  ·  %s"),
+					Settings && Settings->IsVSyncEnabled() ? TEXT("AN") : TEXT("AUS")));
+			}),
+			FSimpleDelegate::CreateLambda([]()
+			{
+				UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+				if (!Settings)
+				{
+					return;
+				}
+				Settings->SetVSyncEnabled(!Settings->IsVSyncEnabled());
+				Settings->ApplySettings(false);
+				Settings->SaveSettings();
+			}), bTouch);
+	}
+
+	TSharedRef<SWidget> MakeFrameLimitControl(bool bTouch)
+	{
+		return MakeSettingControl(
+			TAttribute<FText>::CreateLambda([]()
+			{
+				const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+				const float Limit = Settings ? Settings->GetFrameRateLimit() : 0.f;
+				return FText::FromString(Limit <= 0.f
+					? TEXT("Bildrate  ·  UNBEGRENZT")
+					: FString::Printf(TEXT("Bildrate  ·  %d FPS"), FMath::RoundToInt(Limit)));
+			}),
+			FSimpleDelegate::CreateLambda([]()
+			{
+				UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+				if (!Settings)
+				{
+					return;
+				}
+				const float Current = Settings->GetFrameRateLimit();
+				const float Next = Current <= 0.f ? 60.f : Current < 90.f ? 120.f : Current < 130.f ? 144.f : 0.f;
+				Settings->SetFrameRateLimit(Next);
+				Settings->ApplySettings(false);
+				Settings->SaveSettings();
+			}), bTouch);
 	}
 #endif
 
@@ -4003,6 +4067,7 @@ void AWS2PlayerController::ShowTitleMenu()
 	Actions.OnBrandmauer = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowBrandmauer);
 	Actions.OnLoad = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint);
 	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
+	Actions.OnControls = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowControlsMenu);
 	Actions.OnCredits = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowCreditsMenu);
 	Actions.bBeta2Unlocked = bBeta2Unlocked;
 	if (WS2::IsBeta2Build() && GConfig)
@@ -4216,6 +4281,14 @@ void AWS2PlayerController::WS2OpenUpdatePage()
 	OpenUpdateRelease();
 }
 
+void AWS2PlayerController::ShowControlsMenu()
+{
+	const WS2TitleMenu::FScreen Controls = WS2TitleMenu::MakeControls(
+		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+	PresentMenu(Controls.Widget, Controls.InitialFocus);
+	TraceNet(TEXT("STARTUP controls"));
+}
+
 void AWS2PlayerController::ShowCreditsMenu()
 {
 	const WS2TitleMenu::FScreen Credits = WS2TitleMenu::MakeCredits(
@@ -4228,16 +4301,13 @@ void AWS2PlayerController::ShowOptionsMenu()
 {
 	const bool bTouch = UseMobileTouchLayout();
 	const bool bFromRun = PauseWidget.IsValid();
-	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
-		[ SettingsHeading(TEXT("Audio"), bTouch) ]
+	const TSharedRef<SWidget> AudioBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Gesamt"), WS2Settings::EVolume::Master, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
-		[ MakeMusicToggle(bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 8.f)
-		[ SettingsHeading(TEXT("Lesbarkeit und Farben"), bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[ MakeMusicToggle(bTouch) ];
+	const TSharedRef<SWidget> ReadBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
 			MakeSettingControl(TAttribute<FText>::CreateLambda([]
@@ -4249,7 +4319,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 				WS2InterfaceStyle::SetTextPercent(Current < 100 ? 100 : Current < 115 ? 115 : Current < 135 ? 135 : 90);
 			}), bTouch)
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		+ SVerticalBox::Slot().AutoHeight()
 		[
 			MakeSettingControl(TAttribute<FText>::CreateLambda([]
 			{
@@ -4260,26 +4330,30 @@ void AWS2PlayerController::ShowOptionsMenu()
 				WS2Settings::SetColorVision(static_cast<EColorVisionDeficiency>(
 					(static_cast<int32>(WS2Settings::ColorVision()) + 1) % ColorVisionModeCount));
 			}), bTouch)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 17.f, 0.f, 8.f)
-		[ SettingsHeading(TEXT("Bild und Bewegung"), bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight()
-		[ MakeImpactMotionControl(bTouch) ];
+		];
+	const TSharedRef<SVerticalBox> MotionBody = SNew(SVerticalBox);
+	MotionBody->AddSlot().AutoHeight()[ MakeImpactMotionControl(bTouch) ];
+#if PLATFORM_WINDOWS
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeDisplayModeControl(bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeVSyncControl(bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeFrameLimitControl(bTouch) ];
+#endif
+	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("LESBARKEIT UND FARBEN"), ReadBody, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("BILD UND BEWEGUNG"), MotionBody, bTouch) ];
 	const TSharedRef<FText> BindingFeedback = MakeShared<FText>();
-	Settings->AddSlot().AutoHeight().Padding(0.f, 26.f, 0.f, 8.f)
-	[
-		SettingsHeading(TEXT("Tastatur und Gamepad"), bTouch)
-	];
+	const TSharedRef<FText> ResetFeedback = MakeShared<FText>();
+	const TSharedRef<SVerticalBox> KeysBody = SNew(SVerticalBox);
 	using EBinding = WS2Settings::EBinding;
-	const TCHAR* BindingLabels[] = { TEXT("Bewegen vorwärts"), TEXT("Bewegen rückwärts"), TEXT("Bewegen links"),
-		TEXT("Bewegen rechts"), TEXT("Feuern"), TEXT("Ausweichen"), TEXT("Fähigkeit"),
-		TEXT("Gamepad: Ausweichen"), TEXT("Gamepad: Fähigkeit") };
-	static_assert(UE_ARRAY_COUNT(BindingLabels) == static_cast<int32>(EBinding::Count));
-	for (int32 Index = 0; Index < UE_ARRAY_COUNT(BindingLabels); ++Index)
+	for (int32 Index = 0; Index < static_cast<int32>(EBinding::Count); ++Index)
 	{
 		const EBinding Binding = static_cast<EBinding>(Index);
-		const FText Caption = FText::FromString(BindingLabels[Index]);
-		Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		const FText Caption = FText::FromString(WS2Settings::BindingLabel(Binding));
+		KeysBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
@@ -4315,13 +4389,13 @@ void AWS2PlayerController::ShowOptionsMenu()
 			]
 		];
 	}
-	Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	KeysBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
 		SNew(STextBlock).Text_Lambda([BindingFeedback] { return *BindingFeedback; })
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
 		.AutoWrapText(true)
 	];
-	Settings->AddSlot().AutoHeight()
+	KeysBody->AddSlot().AutoHeight()
 	[
 		MakeSettingControl(FText::FromString(TEXT("Standardtasten wiederherstellen")),
 			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback]
@@ -4331,12 +4405,37 @@ void AWS2PlayerController::ShowOptionsMenu()
 				*BindingFeedback = FText::FromString(TEXT("Standardtasten wiederhergestellt."));
 			}), bTouch)
 	];
-#if PLATFORM_WINDOWS
-	Settings->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+	Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 	[
-		MakeDisplayModeControl()
+		SettingsCard(TEXT("TASTATUR UND GAMEPAD"), KeysBody, bTouch)
 	];
-#endif
+	Settings->AddSlot().AutoHeight()
+	[
+		MakeSettingControl(FText::FromString(TEXT("Alle Einstellungen zurücksetzen")),
+			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback, ResetFeedback]
+			{
+				WS2Settings::ResetAll();
+				WS2InterfaceStyle::SetTextPercent(100);
+				WS2ImpactMotion::Reset();
+				if (UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+				{
+					User->SetVSyncEnabled(true);
+					User->SetFrameRateLimit(0.f);
+					User->ApplySettings(false);
+					User->SaveSettings();
+				}
+				RefreshConfiguredKeys();
+				*BindingFeedback = FText::FromString(TEXT("Alle Einstellungen stehen wieder auf Standard."));
+				*ResetFeedback = FText::FromString(TEXT("Zurückgesetzt: Audio, Lesbarkeit, Bild, Kamera und Tasten."));
+			}), bTouch)
+	];
+	Settings->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+	[
+		SNew(STextBlock).Text_Lambda([ResetFeedback] { return *ResetFeedback; })
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+		.ColorAndOpacity(WS2InterfaceStyle::Muted)
+		.AutoWrapText(true)
+	];
 	const WS2TitleMenu::FScreen Options = WS2TitleMenu::MakeOptions(
 		Settings, bFromRun
 			? FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::CloseRunOptions)
@@ -4443,6 +4542,20 @@ void AWS2PlayerController::ShowPause()
 
 	WS2TitleMenu::FRunActions Actions;
 	Actions.bNetworkGame = GetNetMode() != NM_Standalone;
+	const AWS2GameState* State = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	const int32 Players = State ? FMath::Max(1, State->NumPlayers()) : 1;
+	Actions.RunMode = FText::FromString(Actions.bNetworkGame
+		? FString::Printf(TEXT("LAN-KOOP  ·  %d SPIELER"), Players) : TEXT("SOLO"));
+	if (HudState.IsValid())
+	{
+		Actions.RunStatus = FText::FromString(FString::Printf(
+			TEXT("Welle %d  ·  %s  ·  Level %d  ·  %d Kills  ·  %d Material"),
+			HudState->Wave, *HudState->ArenaName, HudState->Level, HudState->Kills, HudState->Materials));
+	}
+	Actions.ControlHint = FText::FromString(FString::Printf(TEXT("%s feuern  ·  %s ausweichen  ·  %s Fähigkeit  ·  ESC Menü"),
+		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Fire).ToString(),
+		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Evade).ToString(),
+		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Ability).ToString()));
 	Actions.OnResume = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::HidePause);
 	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
 	Actions.OnTitle = FSimpleDelegate::CreateWeakLambda(this, [this]

@@ -275,6 +275,20 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 		return;
 	}
 
+	// Enough detail to explain a "current" answer without a debugger.
+	{
+		int32 WindowsCount = 0;
+		int32 AndroidCount = 0;
+		for (const WS2Update::FRelease& Entry : Releases)
+		{
+			WindowsCount += Entry.Windows.IsValid() ? 1 : 0;
+			AndroidCount += Entry.Android.IsValid() ? 1 : 0;
+		}
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE feed releases=%d windows=%d android=%d override=%s"),
+			Releases.Num(), WindowsCount, AndroidCount,
+			AssetRoot.IsEmpty() ? TEXT("none") : *AssetRoot);
+	}
+
 	// A valid answer is authoritative: a feed that is empty or no longer newer
 	// must not keep the banner alive after a manual re-check.
 	WS2Update::ApplyCheckResult(Releases, LocalVersion, Notice, bDownloadPairedUpdates);

@@ -1,6 +1,6 @@
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.5 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.5/WiesbadenSurvivors2-1.1.5-Windows-x64.zip)** · **[Android ARM64 1.1.5 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.5/WiesbadenSurvivors2-1.1.5-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.5/NOTIZEN.md)
+**[Windows x64 1.1.7 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.7/WiesbadenSurvivors2-1.1.7-Windows-x64.zip)** · **[Android ARM64 1.1.7 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.7/WiesbadenSurvivors2-1.1.7-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.7/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und eine manuelle Updatesuche im Hauptmenü.

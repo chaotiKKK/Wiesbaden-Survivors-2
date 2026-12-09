@@ -1,6 +1,7 @@
 #include "WS2TitleMenu.h"
 #include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
+#include "WS2Settings.h"
 
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
@@ -782,6 +783,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {}, !bTouch);
 	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
 	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
+	const TSharedRef<SButton> Controls = ActionButton(TEXT("Steuerung"), Actions.OnControls,
+		false, Actions.OnControls.IsBound(), {}, true);
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {}, true);
 	const TSharedRef<SButton> Credits = ActionButton(TEXT("Mitwirkende"), Actions.OnCredits);
 	const TSharedRef<SButton> CheckUpdate = ActionButton(TEXT("Nach Updates suchen"), Actions.OnCheckUpdate,
@@ -859,6 +862,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f, 0.f, 7.f)
 						[ ButtonRow(Options) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+						[ ButtonRow(Controls) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(CheckUpdate) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 5.f)
@@ -964,6 +969,68 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Setti
 	return MakeTitlePage(FText::FromString(TEXT("Optionen")), Settings, MoveTemp(OnBack));
 }
 
+WS2TitleMenu::FScreen WS2TitleMenu::MakeControls(FSimpleDelegate OnBack)
+{
+	const bool bTouch = TitleUsesTouchLayout();
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+	const auto KeyChip = [bTouch, White](const FText& Key) -> TSharedRef<SWidget>
+	{
+		return SNew(SBox).MinDesiredWidth(bTouch ? 250.f : 152.f).MinDesiredHeight(bTouch ? 60.f : 34.f)
+			[
+				SNew(SBorder).BorderImage(White)
+				.BorderBackgroundColor(FLinearColor(0.028f, 0.098f, 0.130f, 0.94f))
+				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				.Padding(FMargin(10.f, 3.f))
+				[
+					SNew(STextBlock).Text(Key)
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 16.f, true); })
+					.ColorAndOpacity(TitleText)
+				]
+			];
+	};
+	const auto Row = [bTouch, &KeyChip](const TCHAR* Label, WS2Settings::EBinding Binding) -> TSharedRef<SWidget>
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(0.f, 5.f)
+			[
+				SNew(STextBlock).Text(FText::FromString(Label))
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 17.f, false); })
+				.ColorAndOpacity(TitleText)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 5.f)
+			[ KeyChip(WS2Settings::KeyDisplay(Binding)) ];
+	};
+	const auto Heading = [bTouch](const TCHAR* Label) -> TSharedRef<SWidget>
+	{
+		return SNew(STextBlock).Text(FText::FromString(Label))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 28.f : 19.f); })
+			.ColorAndOpacity(TitleAccent);
+	};
+	TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
+	Body->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 6.f)[ Heading(TEXT("TASTATUR UND MAUS")) ];
+	for (int32 Index = 0; Index <= static_cast<int32>(WS2Settings::EBinding::Ability); ++Index)
+	{
+		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(Index);
+		Body->AddSlot().AutoHeight()[ Row(WS2Settings::BindingLabel(Binding), Binding) ];
+	}
+	Body->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 6.f)[ Heading(TEXT("GAMEPAD")) ];
+	for (int32 Index = static_cast<int32>(WS2Settings::EBinding::PadEvade);
+		Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
+	{
+		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(Index);
+		Body->AddSlot().AutoHeight()[ Row(WS2Settings::BindingLabel(Binding), Binding) ];
+	}
+	Body->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f)
+	[
+		SNew(STextBlock)
+		.Text(FText::FromString(TEXT("Tasten ändern: Optionen · Tastatur und Gamepad")))
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+		.ColorAndOpacity(TitleMuted)
+		.AutoWrapText(true)
+	];
+	return MakeTitlePage(FText::FromString(TEXT("Steuerung")), Body, MoveTemp(OnBack));
+}
+
 WS2TitleMenu::FScreen WS2TitleMenu::MakeCredits(FSimpleDelegate OnBack)
 {
 	const bool bTouch = TitleUsesTouchLayout();
@@ -1018,12 +1085,25 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeRunMenu(const FRunActions& Actions)
 						.Padding(bTouch ? FMargin(29.f) : FMargin(22.f))
 						[
 							SNew(SVerticalBox)
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
 							[
 								SNew(STextBlock)
 								.Text(FText::FromString(Actions.bNetworkGame ? TEXT("Spielmenü") : TEXT("Pause")))
 								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 51.f : 34.f); })
 								.ColorAndOpacity(TitleAccent)
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
+							[
+								SNew(STextBlock).Text(Actions.RunMode)
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 14.f, true, false); })
+								.ColorAndOpacity(TitleText)
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+							[
+								SNew(STextBlock).Text(Actions.RunStatus)
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 14.f, false, false); })
+								.ColorAndOpacity(TitleMuted)
+								.AutoWrapText(true)
 							]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
 							[
@@ -1037,6 +1117,13 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeRunMenu(const FRunActions& Actions)
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ ButtonRow(Options) ]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ ButtonRow(Title) ]
 							+ SVerticalBox::Slot().AutoHeight()[ ButtonRow(Exit) ]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+							[
+								SNew(STextBlock).Text(Actions.ControlHint)
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 13.f, false, false); })
+								.ColorAndOpacity(TitleMuted)
+								.AutoWrapText(true)
+							]
 						]
 					]
 				]

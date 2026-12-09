@@ -21,6 +21,7 @@ namespace WS2TitleMenu
 		FSimpleDelegate OnBrandmauer;
 		FSimpleDelegate OnLoad;
 		FSimpleDelegate OnOptions;
+		FSimpleDelegate OnControls;
 		FSimpleDelegate OnCredits;
 		FSimpleDelegate OnExit;
 		FSimpleDelegate OnVersionShortcut;
@@ -44,6 +45,12 @@ namespace WS2TitleMenu
 		FSimpleDelegate OnTitle;
 		FSimpleDelegate OnExit;
 		TAttribute<FText> TitleLabel;
+		/** "SOLO" or "LAN-KOOP · 3 SPIELER". */
+		TAttribute<FText> RunMode;
+		/** Wave, arena, level and loot for the paused run. */
+		TAttribute<FText> RunStatus;
+		/** Current keys, so the pause screen answers "how do I play?" itself. */
+		TAttribute<FText> ControlHint;
 		bool bNetworkGame = false;
 	};
 
@@ -51,6 +58,8 @@ namespace WS2TitleMenu
 	TSharedRef<SWidget> WithBackNavigation(const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack);
 	FScreen MakeTitle(const FTitleActions& Actions);
 	FScreen MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack);
+	/** Read-only key list, built from the live bindings. */
+	FScreen MakeControls(FSimpleDelegate OnBack);
 	FScreen MakeCredits(FSimpleDelegate OnBack);
 	FScreen MakeRunMenu(const FRunActions& Actions);
 }

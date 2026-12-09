@@ -166,6 +166,53 @@ FKey WS2Settings::Key(EBinding Binding)
 	return Preferences().Control[static_cast<uint8>(Binding)];
 }
 
+const TCHAR* WS2Settings::BindingLabel(EBinding Binding)
+{
+	static const TCHAR* const Labels[] = { TEXT("Bewegen vorwärts"), TEXT("Bewegen rückwärts"),
+		TEXT("Bewegen links"), TEXT("Bewegen rechts"), TEXT("Feuern"), TEXT("Ausweichen"),
+		TEXT("Fähigkeit"), TEXT("Gamepad: Ausweichen"), TEXT("Gamepad: Fähigkeit") };
+	static_assert(UE_ARRAY_COUNT(Labels) == static_cast<int32>(EBinding::Count));
+	return Labels[static_cast<uint8>(Binding)];
+}
+
+FText WS2Settings::KeyDisplay(EBinding Binding)
+{
+	const FKey Bound = Key(Binding);
+	const FString Name = Bound.GetFName().ToString();
+	// UE names keys in English; the rest of this screen is German.
+	struct FLabel { const TCHAR* Key; const TCHAR* German; };
+	static const FLabel Labels[] = {
+		{ TEXT("SpaceBar"), TEXT("Leertaste") },
+		{ TEXT("LeftShift"), TEXT("Umschalt links") },
+		{ TEXT("RightShift"), TEXT("Umschalt rechts") },
+		{ TEXT("LeftControl"), TEXT("Strg links") },
+		{ TEXT("Gamepad_LeftShoulder"), TEXT("Schulter links") },
+		{ TEXT("Gamepad_RightShoulder"), TEXT("Schulter rechts") },
+		{ TEXT("Gamepad_FaceButton_Bottom"), TEXT("Gamepad A") },
+		{ TEXT("Gamepad_FaceButton_Right"), TEXT("Gamepad B") },
+		{ TEXT("Gamepad_FaceButton_Left"), TEXT("Gamepad X") },
+		{ TEXT("Gamepad_FaceButton_Top"), TEXT("Gamepad Y") },
+	};
+	for (const FLabel& Entry : Labels)
+	{
+		if (Name == Entry.Key)
+		{
+			return FText::FromString(Entry.German);
+		}
+	}
+	return Bound.GetDisplayName();
+}
+
+void WS2Settings::ResetAll()
+{
+	SetLevel(EVolume::Master, 1.f);
+	SetLevel(EVolume::Music, 1.f);
+	SetLevel(EVolume::Effects, 1.f);
+	SetColorVision(EColorVisionDeficiency::NormalVision);
+	ResetKeys();
+	Save();
+}
+
 bool WS2Settings::SetKey(EBinding Binding, const FKey& Value)
 {
 	if (!IsAllowedKey(Binding, Value))
