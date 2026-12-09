@@ -60,4 +60,5 @@ Die Prüfsummen stehen auch in `SHA256SUMS.txt` am Release.
 Der Update-Dienst prüft wie bisher die feste Repository-Wurzel und verlangt ein
 Paketpaar aus Windows-ZIP und versionierter Android-APK. Der Rehearsal-Lauf
 nutzt die dokumentierten Schalter `-ws2updateapi=`, `-ws2updatedlbase=` und
-`-ws2localversion=`; die Ergebnisse stehen in `update-report.json`.
+`-ws2localversion=`; die Ergebnisse stehen im Arbeitsordner des Laufs unter
+`D:/WS2-Update-Sim/update-report.json`.
