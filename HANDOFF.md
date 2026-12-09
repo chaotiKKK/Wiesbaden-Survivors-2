@@ -8,6 +8,10 @@ getrennte Schritte. Die bestehende Figurenvorschau lässt sich im Quellcode
 mit Maus und Berührung drehen. Das Raster zeigt bisher Namen statt Porträts;
 Controller-Drehung und Kleidungsmasken fehlen. Für den neuen Code liegen
 noch kein Unreal-Build und keine Windows-/Android-Bedienprüfung vor.
+Das Hintergrundbild `Content/Data/BirthdaySkyline_Marleen.png` wurde im
+Arbeitszweig um Jasmin, Henry und Ulrike erweitert und an die bereitgestellten
+Vorlagen angepasst. Die tatsächliche Darstellung hinter dem Menü und auf
+Android ist noch zu prüfen; der ursprüngliche Hintergrund bleibt in Git.
 
 Die gewünschten neuen Figuren Jasmin mit Hund Henry und Ulrike sind noch
 nicht spielbar. Separate Meshy-/Blender-Arbeiten liegen unter
