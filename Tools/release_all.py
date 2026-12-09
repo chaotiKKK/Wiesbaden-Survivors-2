@@ -631,6 +631,7 @@ def upload_assets(repo: str, tag: str, assets: Sequence[Asset], policy: RetryPol
     if release is None:
         raise ReleaseError("release %s disappeared before the upload" % tag)
     published = release_assets(release)
+    state = {"failed_once": False}
     for asset in assets:
         current = published.get(asset.name)
         if current and int(current.get("size") or -1) == asset.size \
@@ -644,8 +645,6 @@ def upload_assets(repo: str, tag: str, assets: Sequence[Asset], policy: RetryPol
         # partial asset, and --clobber makes the command repeatable.
         args = ["gh", "release", "upload", tag, str(asset.path), "--repo", repo, "--clobber"]
         echo("UPLOAD %-52s %d bytes" % (asset.name, asset.size))
-
-        state = {"failed_once": False}
 
         def runner(item):
             # Test hook: the first attempt goes through a dead proxy, so the

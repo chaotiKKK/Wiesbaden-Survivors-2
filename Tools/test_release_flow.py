@@ -1000,7 +1000,8 @@ class ReleaseAllTests(unittest.TestCase):
             upload.assert_not_called()
 
     def test_fail_first_upload_uses_the_dead_proxy_only_once(self):
-        asset = release_all.Asset("a.zip", Path("x/a.zip"), "ab" * 32, 10)
+        assets = [release_all.Asset("a.zip", Path("x/a.zip"), "ab" * 32, 10),
+                  release_all.Asset("b.zip", Path("x/b.zip"), "cd" * 32, 11)]
         envs = []
 
         def fake_upload(command, *, timeout, env=None, **kwargs):
@@ -1014,11 +1015,12 @@ class ReleaseAllTests(unittest.TestCase):
         with patch.object(release_all, "get_release", return_value={"assets": []}), \
                 patch.object(release_all, "run_with_retry", side_effect=fake_retry), \
                 patch.object(release_all, "run_upload", side_effect=fake_upload):
-            release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
+            release_all.upload_assets("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
                                       False, fail_first=True, echo=lambda _line: None)
-        self.assertEqual(len(envs), 2)
+        self.assertEqual(len(envs), 4)
+        self.assertEqual(sum(1 for env in envs if env), 1)
         self.assertIn("HTTPS_PROXY", envs[0])
-        self.assertIsNone(envs[1])
+        self.assertTrue(all(env is None for env in envs[1:]))
 
     def test_github_remote_parsing(self):
         self.assertEqual(release_all.parse_github_slug(

@@ -19,7 +19,7 @@ Produktkennung `1.1.10`, Android `VersionDisplayName` 1.1.10 und `StoreVersion` 
 
 ## Prüfstand
 
-- 66 Tool-Tests bestehen, darunter der Retry-, Draft- und Prüfpfad.
+- 67 Tool-Tests bestehen, darunter der Retry-, Draft- und Prüfpfad.
 - Update-Simulation 1.1.9 → 1.1.10: 7 von 7 Schritten.
 - Der Release wird nach dem Publish erneut per API geprüft.
 
