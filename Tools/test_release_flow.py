@@ -34,6 +34,7 @@ if str(TOOLS) not in sys.path:
 import package_android  # noqa: E402
 import package_lan_pair  # noqa: E402
 import package_windows_release  # noqa: E402
+import release_all  # noqa: E402
 import release_build  # noqa: E402
 import run_ue59_comparison  # noqa: E402
 import stage_ue59_preview  # noqa: E402
@@ -768,6 +769,255 @@ class ReleaseStagingOverrideTests(unittest.TestCase):
             path = self._write(tmp, json.dumps({"staging": 42}))
             with self.assertRaisesRegex(SystemExit, "'staging' must be a path string"):
                 package_windows_release.local_staging_override(path)
+
+
+class ReleaseAllTests(unittest.TestCase):
+    """The one-command release: retries only network errors and checks every byte."""
+
+    def test_dns_and_server_errors_are_transient(self):
+        self.assertTrue(release_all.is_transient_network_error(
+            "dial tcp: lookup uploads.github.com: getaddrinfow: No such host is known."))
+        self.assertTrue(release_all.is_transient_network_error("HTTP 503: Service Unavailable"))
+        self.assertTrue(release_all.is_transient_network_error("read: connection reset by peer"))
+        self.assertFalse(release_all.is_transient_network_error("HTTP 401: Bad credentials"))
+        self.assertFalse(release_all.is_transient_network_error("HTTP 404: Not Found"))
+        self.assertFalse(release_all.is_transient_network_error("asset already exists"))
+
+    def test_retry_waits_then_succeeds(self):
+        remaining = [
+            subprocess.CompletedProcess([], 1, "", "getaddrinfo failed: no such host"),
+            subprocess.CompletedProcess([], 0, "ok", ""),
+        ]
+        calls, sleeps = [], []
+
+        def runner(command):
+            calls.append(list(command))
+            return remaining.pop(0)
+
+        result = release_all.run_with_retry(
+            ["gh", "release", "upload"], label="upload",
+            policy=release_all.RetryPolicy(attempts=3, first_delay=5, max_delay=10),
+            runner=runner, sleep=sleeps.append, echo=lambda _line: None)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sleeps, [5])
+
+    def test_upload_timeout_is_retried(self):
+        sleeps = []
+        remaining = [subprocess.TimeoutExpired(["gh"], 1),
+                     subprocess.CompletedProcess([], 0, "ok", "")]
+
+        def runner(command):
+            outcome = remaining.pop(0)
+            if isinstance(outcome, subprocess.TimeoutExpired):
+                raise outcome
+            return outcome
+
+        result = release_all.run_with_retry(
+            ["gh", "release", "upload"], label="upload", timeout=1,
+            policy=release_all.RetryPolicy(attempts=2, first_delay=5),
+            runner=runner, sleep=sleeps.append, echo=lambda _line: None)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(sleeps, [5])
+
+    def test_permanent_error_is_not_retried(self):
+        calls, sleeps = [], []
+
+        def runner(command):
+            calls.append(list(command))
+            return subprocess.CompletedProcess(command, 1, "", "HTTP 401: Bad credentials")
+
+        with self.assertRaisesRegex(release_all.ReleaseError, "401"):
+            release_all.run_with_retry(
+                ["gh", "release", "upload"], label="upload",
+                policy=release_all.RetryPolicy(attempts=4, first_delay=5),
+                runner=runner, sleep=sleeps.append, echo=lambda _line: None)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sleeps, [])
+
+    def test_network_error_stops_after_the_attempt_limit(self):
+        sleeps = []
+
+        def runner(command):
+            return subprocess.CompletedProcess(command, 1, "", "dial tcp: i/o timeout")
+
+        with self.assertRaisesRegex(release_all.ReleaseError, "3/3"):
+            release_all.run_with_retry(
+                ["gh", "release", "upload"], label="upload",
+                policy=release_all.RetryPolicy(attempts=3, first_delay=5, max_delay=10),
+                runner=runner, sleep=sleeps.append, echo=lambda _line: None)
+        self.assertEqual(sleeps, [5, 10])
+
+    def test_release_names_and_checksum_text_match_the_published_format(self):
+        names = release_all.network_asset_names("1.2.3")
+        self.assertEqual(names["windows_zip"], "WiesbadenSurvivors2-1.2.3-Windows-x64.zip")
+        self.assertEqual(names["android_apk"], "WiesbadenSurvivors2-1.2.3-Android-arm64.apk")
+        self.assertEqual(names["sums"], "SHA256SUMS.txt")
+        self.assertEqual(release_all.sidecar_text("x.zip", "AB"), "ab *x.zip\n")
+        self.assertEqual(
+            release_all.sums_text(("a.zip", "AA"), ("b.apk", "BB")),
+            "aa  a.zip\nbb  b.apk\n")
+
+    def test_asset_preparation_uses_release_names_and_writes_checksums(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            android = root / "android"
+            dist.mkdir()
+            android.mkdir()
+            (dist / "WiesbadenSurvivors2-9.9.9.zip").write_bytes(b"windows-zip")
+            (dist / "WiesbadenSurvivors2-9.9.9-debug-symbols.zip").write_bytes(b"symbols")
+            (dist / "WiesbadenSurvivors2-9.9.9-engine-extras.zip").write_bytes(b"extras")
+            (android / "WiesbadenSurvivors2-Android-arm64.apk").write_bytes(b"apk")
+            assets = release_all.prepare_upload_assets("9.9.9", dist, android)
+            by_name = {asset.name: asset for asset in assets}
+            self.assertEqual(set(by_name), set(release_all.network_asset_names("9.9.9").values()))
+            windows = by_name["WiesbadenSurvivors2-9.9.9-Windows-x64.zip"]
+            android_apk = by_name["WiesbadenSurvivors2-9.9.9-Android-arm64.apk"]
+            self.assertEqual(windows.sha256, release_all.sha256_file(windows.path))
+            self.assertEqual(android_apk.sha256, release_all.sha256_file(android_apk.path))
+            self.assertEqual(
+                (dist / "WiesbadenSurvivors2-9.9.9-Windows-x64.sha256").read_text(encoding="ascii"),
+                "%s *WiesbadenSurvivors2-9.9.9-Windows-x64.zip\n" % windows.sha256)
+            self.assertEqual(
+                (dist / "SHA256SUMS.txt").read_text(encoding="ascii"),
+                "%s  WiesbadenSurvivors2-9.9.9-Windows-x64.zip\n"
+                "%s  WiesbadenSurvivors2-9.9.9-Android-arm64.apk\n"
+                % (windows.sha256, android_apk.sha256))
+
+    def test_checksum_parser_accepts_both_separators_and_rejects_noise(self):
+        digest = "a" * 64
+        self.assertEqual(release_all.parse_checksums("%s  a.zip\n%s *b.apk\n" % (digest, digest)),
+                         {"a.zip": digest, "b.apk": digest})
+        with self.assertRaisesRegex(release_all.ReleaseError, "malformed"):
+            release_all.parse_checksums("not a checksum\n")
+
+    def test_previous_version_uses_the_newest_older_stable_tag(self):
+        tags = ["v1.1.6", "v1.1.7", "v1.1.8", "v1.1.9", "v1.2.0-beta", "nightly"]
+        self.assertEqual(release_all.previous_version("1.1.9", tags), "1.1.8")
+        self.assertEqual(release_all.previous_version("1.2.0-beta", tags), "1.1.9")
+        self.assertIsNone(release_all.previous_version("1.1.6", tags))
+
+    def test_store_version_is_read_from_the_previous_tag(self):
+        text = ("[/Script/AndroidRuntimeSettings.AndroidRuntimeSettings]\n"
+                "StoreVersion=26\n")
+        self.assertEqual(release_all.store_version_from_text(text), 26)
+        self.assertIsNone(release_all.store_version_from_text("[X]\nStoreVersion=abc\n"))
+
+    def test_version_pattern_rejects_build_metadata(self):
+        self.assertIsNotNone(release_all.VERSION_PATTERN.fullmatch("1.2.3"))
+        self.assertIsNotNone(release_all.VERSION_PATTERN.fullmatch("1.2.3-beta.1"))
+        self.assertIsNone(release_all.VERSION_PATTERN.fullmatch("1.2.3+meta"))
+
+    def test_asset_problems_name_every_difference(self):
+        asset = release_all.Asset("a.zip", Path("a.zip"), "ab" * 32, 10)
+        good = {"a.zip": {"name": "a.zip", "size": 10, "state": "uploaded",
+                          "digest": "sha256:" + "ab" * 32}}
+        self.assertEqual(release_all.asset_problems([asset], good), [])
+        missing = release_all.asset_problems([asset], {})
+        self.assertIn("missing", missing[0])
+        no_digest = release_all.asset_problems([asset], {"a.zip": {**good["a.zip"], "digest": None}})
+        self.assertTrue(any("no sha256 digest" in problem for problem in no_digest))
+        wrong = release_all.asset_problems([asset], {"a.zip": {**good["a.zip"], "size": 11}})
+        self.assertTrue(any("size" in problem for problem in wrong))
+
+    def test_create_uses_a_draft_and_recovers_a_lost_response(self):
+        draft = {"tag_name": "v9.9.9", "draft": True, "assets": []}
+        calls = []
+
+        def fake_gh(args, policy, timeout=180.0):
+            calls.append(list(args))
+
+        with patch.object(release_all, "get_release", side_effect=[None, draft]), \
+                patch.object(release_all, "gh", side_effect=fake_gh):
+            release = release_all.ensure_release("o/r", "v9.9.9", "9.9.9",
+                                                 release_all.RetryPolicy(), echo=lambda _line: None)
+        self.assertTrue(release["draft"])
+        self.assertIn("--draft", calls[0])
+
+        def lost_response(args, policy, timeout=180.0):
+            raise release_all.ReleaseError("release create failed: HTTP 422: already exists")
+
+        with patch.object(release_all, "get_release", side_effect=[None, draft]), \
+                patch.object(release_all, "gh", side_effect=lost_response):
+            release = release_all.ensure_release("o/r", "v9.9.9", "9.9.9",
+                                                 release_all.RetryPolicy(), echo=lambda _line: None)
+        self.assertTrue(release["draft"])
+
+    def test_publish_makes_the_draft_public(self):
+        calls = []
+
+        def fake_gh(args, policy, timeout=180.0):
+            calls.append(list(args))
+
+        with patch.object(release_all, "gh", side_effect=fake_gh), \
+                patch.object(release_all, "get_release",
+                             return_value={"draft": False, "assets": []}):
+            release_all.publish_release("o/r", "v9.9.9", release_all.RetryPolicy(),
+                                        echo=lambda _line: None)
+        self.assertIn("--draft=false", calls[0])
+
+    def test_upload_skips_matching_assets_and_allows_partial_ones(self):
+        asset = release_all.Asset("a.zip", Path("x/a.zip"), "ab" * 32, 10)
+        matching = {"assets": [{"name": "a.zip", "size": 10, "state": "uploaded",
+                                 "digest": "sha256:" + "ab" * 32}]}
+        calls = []
+        with patch.object(release_all, "get_release", return_value=matching), \
+                patch.object(release_all, "gh", side_effect=lambda *a, **k: calls.append(a)):
+            release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
+                                      False, echo=lambda _line: None)
+        self.assertEqual(calls, [])
+
+        partial = {"assets": [{"name": "a.zip", "size": 10, "state": "starter",
+                                "digest": ""}]}
+        uploads = []
+
+        def fake_upload(args, **kwargs):
+            uploads.append(list(args))
+
+        with patch.object(release_all, "get_release", return_value=partial), \
+                patch.object(release_all, "run_with_retry", side_effect=fake_upload):
+            release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
+                                      False, echo=lambda _line: None)
+        self.assertIn("--clobber", uploads[0])
+
+        complete = {"assets": [{"name": "a.zip", "size": 99, "state": "uploaded",
+                                 "digest": "sha256:" + "cd" * 32}]}
+        with patch.object(release_all, "get_release", return_value=complete), \
+                patch.object(release_all, "run_with_retry") as upload:
+            with self.assertRaisesRegex(release_all.ReleaseError, "--replace"):
+                release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
+                                          False, echo=lambda _line: None)
+            upload.assert_not_called()
+
+    def test_fail_first_upload_uses_the_dead_proxy_only_once(self):
+        asset = release_all.Asset("a.zip", Path("x/a.zip"), "ab" * 32, 10)
+        envs = []
+
+        def fake_upload(command, *, timeout, env=None, **kwargs):
+            envs.append(env)
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        def fake_retry(command, **kwargs):
+            kwargs["runner"](command)  # failed attempt
+            kwargs["runner"](command)  # retry
+
+        with patch.object(release_all, "get_release", return_value={"assets": []}), \
+                patch.object(release_all, "run_with_retry", side_effect=fake_retry), \
+                patch.object(release_all, "run_upload", side_effect=fake_upload):
+            release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
+                                      False, fail_first=True, echo=lambda _line: None)
+        self.assertEqual(len(envs), 2)
+        self.assertIn("HTTPS_PROXY", envs[0])
+        self.assertIsNone(envs[1])
+
+    def test_github_remote_parsing(self):
+        self.assertEqual(release_all.parse_github_slug(
+            "https://github.com/chaotiKKK/Wiesbaden-Survivors-2.git"),
+            "chaotiKKK/Wiesbaden-Survivors-2")
+        self.assertEqual(release_all.parse_github_slug(
+            "git@github.com:owner/repo.git"), "owner/repo")
+        self.assertIsNone(release_all.parse_github_slug("https://example.com/a/b"))
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ import lan_udp_proxy as proxy_module  # noqa: E402
 import run_packaged_mp_proof as mp  # noqa: E402
 import run_lan_resilience as resilience  # noqa: E402
 import lan_firewall_probe as probe  # noqa: E402
-from test_release_flow import ReleaseBuildCommandTests, UnrealStepRetryTests  # noqa: E402,F401
+from test_release_flow import ReleaseAllTests, ReleaseBuildCommandTests, UnrealStepRetryTests  # noqa: E402,F401
 
 
 class LanToolTests(unittest.TestCase):
