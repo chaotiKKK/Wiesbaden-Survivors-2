@@ -2,6 +2,7 @@
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "WS2MusicSubsystem.h"
+#include "WS2MenuAudio.h"
 #include "WS2UpdateService.h"
 #include "WS2VideoOptions.h"
 #include "WS2ImpactMotionSettings.h"
@@ -94,6 +95,17 @@ namespace
 			&& GConfig->GetBool(TEXT("WS2.Beta2"), TEXT("Unlocked"), bUnlocked, GGameUserSettingsIni) && bUnlocked;
 	}
 
+	FSimpleDelegate MenuAction(AWS2PlayerController* Controller, void (AWS2PlayerController::*Action)(),
+		WS2MenuAudio::ECue Cue = WS2MenuAudio::ECue::Confirm)
+	{
+		return FSimpleDelegate::CreateWeakLambda(Controller, [Controller, Action, Cue]
+		{
+			WS2MenuAudio::Play(Controller->GetWorld(), Cue);
+			(Controller->*Action)();
+		});
+	}
+
+	constexpr float StudioIntroSeconds = 3.5f;
 	bool GStudioIntroShown = false;
 	FString GPendingManualLanTarget;
 
@@ -3771,25 +3783,30 @@ void AWS2PlayerController::ShowMenu()
 		{
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
 			const FString Arena = Lobby->ArenaIds.IsValidIndex(Lobby->ArenaIndex) ? Lobby->ArenaIds[Lobby->ArenaIndex] : TEXT("kurpark");
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
 			StartSolo(Hero, Arena);
 		},
 		[this, Lobby]()
 		{
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
 			const FString Arena = Lobby->ArenaIds.IsValidIndex(Lobby->ArenaIndex) ? Lobby->ArenaIds[Lobby->ArenaIndex] : TEXT("kurpark");
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
 			HostLan(Hero, Arena);
 		},
 		[this, Lobby](const FString& Address)
 		{
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
 			JoinLan(Address, Hero);
 		},
 		[this]()
 		{
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
 			StartLanDiscovery(false);
 		},
 		FSimpleDelegate::CreateWeakLambda(this, [this]
 		{
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Back);
 			if (bSelectedBrandmauer) { ShowBrandmauer(); }
 			else { ShowTitleMenu(); }
 		}), InitialFocus);
@@ -3853,9 +3870,14 @@ void AWS2PlayerController::PresentMenu(const TSharedRef<SWidget>& Screen, const 
 void AWS2PlayerController::ShowStudioIntro()
 {
 	GStudioIntroShown = true;
+	if (UWS2MusicSubsystem* Music = GetWorld()->GetSubsystem<UWS2MusicSubsystem>())
+	{
+		Music->SetStudioIntroActive(true);
+	}
 	const TSharedRef<SWidget> Intro = WS2TitleMenu::MakeStudioIntro(
 		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
 	PresentMenu(Intro, Intro);
+	GetWorldTimerManager().SetTimer(StudioIntroTimer, this, &AWS2PlayerController::ShowTitleMenu, StudioIntroSeconds, false);
 	TraceNet(TEXT("STARTUP studio"));
 }
 
@@ -4027,6 +4049,12 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 
 void AWS2PlayerController::ShowTitleMenu()
 {
+	GetWorldTimerManager().ClearTimer(StudioIntroTimer);
+	if (UWS2MusicSubsystem* Music = GetWorld()->GetSubsystem<UWS2MusicSubsystem>())
+	{
+		Music->SetStudioIntroActive(false);
+		Music->SetLocalRunMenuOpen(false);
+	}
 	bSelectedBrandmauer = false;
 	WS2Settings::Save();
 	StopLanDiscovery();
@@ -4048,12 +4076,12 @@ void AWS2PlayerController::ShowTitleMenu()
 		Save = nullptr;
 	}
 	WS2TitleMenu::FTitleActions Actions;
-	Actions.OnStart = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowMenu);
-	Actions.OnBrandmauer = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowBrandmauer);
-	Actions.OnLoad = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint);
-	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
-	Actions.OnControls = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowControlsMenu);
-	Actions.OnCredits = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowCreditsMenu);
+	Actions.OnStart = MenuAction(this, &AWS2PlayerController::ShowMenu);
+	Actions.OnBrandmauer = MenuAction(this, &AWS2PlayerController::ShowBrandmauer);
+	Actions.OnLoad = MenuAction(this, &AWS2PlayerController::LoadSoloCheckpoint);
+	Actions.OnOptions = MenuAction(this, &AWS2PlayerController::ShowOptionsMenu, WS2MenuAudio::ECue::Select);
+	Actions.OnControls = MenuAction(this, &AWS2PlayerController::ShowControlsMenu, WS2MenuAudio::ECue::Select);
+	Actions.OnCredits = MenuAction(this, &AWS2PlayerController::ShowCreditsMenu, WS2MenuAudio::ECue::Select);
 	Actions.bBeta2Unlocked = bBeta2Unlocked;
 	if (WS2::IsBeta2Build() && GConfig)
 	{
@@ -4068,6 +4096,7 @@ void AWS2PlayerController::ShowTitleMenu()
 	}
 	Actions.OnExit = FSimpleDelegate::CreateWeakLambda(this, [this]()
 	{
+		WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Back);
 		TraceNet(TEXT("STARTUP quit"));
 		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 	});
@@ -4090,6 +4119,7 @@ void AWS2PlayerController::ShowTitleMenu()
 		Actions.UpdateLabel = TAttribute<FText>::CreateLambda([this] { return UpdateBannerLabel(); });
 		Actions.OnCheckUpdate = FSimpleDelegate::CreateWeakLambda(this, [this]
 		{
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
 			DismissedUpdateTag.Reset();
 			WS2CheckForUpdates();
 		});
@@ -4101,8 +4131,8 @@ void AWS2PlayerController::ShowTitleMenu()
 		{
 			return Service.IsValid() ? Service->GetActionLabel() : FText::GetEmpty();
 		});
-		Actions.OnOpenUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::OpenUpdateRelease);
-		Actions.OnDismissUpdate = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::DismissUpdate);
+		Actions.OnOpenUpdate = MenuAction(this, &AWS2PlayerController::OpenUpdateRelease);
+		Actions.OnDismissUpdate = MenuAction(this, &AWS2PlayerController::DismissUpdate, WS2MenuAudio::ECue::Back);
 	}
 	const WS2TitleMenu::FScreen Title = WS2TitleMenu::MakeTitle(Actions);
 	PresentMenu(Title.Widget, Title.InitialFocus);
@@ -4269,7 +4299,7 @@ void AWS2PlayerController::WS2OpenUpdatePage()
 void AWS2PlayerController::ShowControlsMenu()
 {
 	const WS2TitleMenu::FScreen Controls = WS2TitleMenu::MakeControls(
-		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+		MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back));
 	PresentMenu(Controls.Widget, Controls.InitialFocus);
 	TraceNet(TEXT("STARTUP controls"));
 }
@@ -4277,7 +4307,7 @@ void AWS2PlayerController::ShowControlsMenu()
 void AWS2PlayerController::ShowCreditsMenu()
 {
 	const WS2TitleMenu::FScreen Credits = WS2TitleMenu::MakeCredits(
-		FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+		MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back));
 	PresentMenu(Credits.Widget, Credits.InitialFocus);
 	TraceNet(TEXT("STARTUP credits"));
 }
@@ -4363,11 +4393,13 @@ void AWS2PlayerController::ShowOptionsMenu()
 				{
 					if (WS2Settings::SetKey(Binding, Chord.Key))
 					{
+						WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
 						RefreshConfiguredKeys();
 						*BindingFeedback = FText::FromString(TEXT("Tastenbelegung gespeichert."));
 					}
 					else
 					{
+						WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Unavailable);
 						*BindingFeedback = FText::FromString(TEXT("Diese Taste ist für diese Aktion reserviert oder nicht verfügbar."));
 					}
 				}))
@@ -4414,8 +4446,8 @@ void AWS2PlayerController::ShowOptionsMenu()
 	];
 	const WS2TitleMenu::FScreen Options = WS2TitleMenu::MakeOptions(
 		Settings, bFromRun
-			? FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::CloseRunOptions)
-			: FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowTitleMenu));
+			? MenuAction(this, &AWS2PlayerController::CloseRunOptions, WS2MenuAudio::ECue::Back)
+			: MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back));
 	if (bFromRun && GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
@@ -4487,6 +4519,7 @@ void AWS2PlayerController::TogglePause()
 	}
 	if (PauseWidget.IsValid())
 	{
+		WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Back);
 		if (bRunOptionsOpen)
 		{
 			CloseRunOptions();
@@ -4497,6 +4530,8 @@ void AWS2PlayerController::TogglePause()
 		}
 		return;
 	}
+
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
 
 	// Only the local solo run can be paused. LAN clients and hosts share the
 	// same menu while the authoritative world continues playing.
@@ -4538,8 +4573,8 @@ void AWS2PlayerController::ShowPause()
 		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Evade).ToString(),
 		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Ability).ToString()));
 #endif
-	Actions.OnResume = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::HidePause);
-	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
+	Actions.OnResume = MenuAction(this, &AWS2PlayerController::HidePause, WS2MenuAudio::ECue::Back);
+	Actions.OnOptions = MenuAction(this, &AWS2PlayerController::ShowOptionsMenu, WS2MenuAudio::ECue::Select);
 	Actions.OnTitle = FSimpleDelegate::CreateWeakLambda(this, [this]
 	{
 		if (bConfirmReturnToTitle)
@@ -4563,6 +4598,10 @@ void AWS2PlayerController::ShowPause()
 
 	const WS2TitleMenu::FScreen Menu = WS2TitleMenu::MakeRunMenu(Actions);
 	PauseWidget = Menu.Widget;
+	if (UWS2MusicSubsystem* Music = GetWorld()->GetSubsystem<UWS2MusicSubsystem>())
+	{
+		Music->SetLocalRunMenuOpen(true);
+	}
 	GEngine->GameViewport->AddViewportWidgetContent(Menu.Widget, 40);
 	bShowMouseCursor = true;
 	FInputModeGameAndUI Mode;
@@ -4573,6 +4612,10 @@ void AWS2PlayerController::ShowPause()
 
 void AWS2PlayerController::HidePause()
 {
+	if (UWS2MusicSubsystem* Music = GetWorld()->GetSubsystem<UWS2MusicSubsystem>())
+	{
+		Music->SetLocalRunMenuOpen(false);
+	}
 	bConfirmReturnToTitle = false;
 	bRunOptionsOpen = false;
 	if (PauseWidget.IsValid())
@@ -5432,6 +5475,7 @@ void AWS2PlayerController::PickShop(int32 Index)
 	const FWS2ShopOffer& Offer = HudState->ShopOffers[Index];
 	if (Offer.bAlreadyEquipped)
 	{
+		WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Unavailable);
 		return;
 	}
 	const int32 ExpectedRevision = Offer.Revision;
@@ -5447,7 +5491,19 @@ void AWS2PlayerController::ServerPickShop_Implementation(int32 Index, int32 Expe
 {
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
-		GameMode->PickShop(Index, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
+		const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
+		const bool bLevelUp = State && State->bLevelUp;
+		const bool bApplied = GameMode->PickShop(Index, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
+		ClientPlayShopChoice(bApplied, bLevelUp);
+	}
+}
+
+void AWS2PlayerController::ClientPlayShopChoice_Implementation(bool bApplied, bool bLevelUp)
+{
+	if (IsLocalController())
+	{
+		WS2MenuAudio::Play(GetWorld(), bApplied ? (bLevelUp ? WS2MenuAudio::ECue::Reward
+			: WS2MenuAudio::ECue::Purchase) : WS2MenuAudio::ECue::Unavailable);
 	}
 }
 

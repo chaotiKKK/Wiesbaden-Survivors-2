@@ -1,5 +1,36 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Menü-Audio in Unreal 5.9 (9. Dezember 2026)
+
+Die Audio-Änderungen liegen im Arbeitszweig `ws2/menu-audio` auf der Basis von
+`da6123c`. Das 3,5-Sekunden-Studiologo, Hauptmenü, Shop und Pause verwenden ein
+eigenes D-Moll-Motiv bei 112 BPM. Intro und Titel wechseln beim Schließen des
+Studio-Overlays. Pausenmusik läuft auch beim lokalen LAN-Menü, wo die Welt
+weiterspielt. Beim Verlassen von Shop oder Pause setzt der Arenatrack nahe am
+vorherigen Abspielpunkt fort.
+
+Die sechs kurzen Signale decken Auswahl, Bestätigung, Zurück, abgelehnte Aktion,
+Kauf und Stufenbelohnung ab. Der Kauf- bzw. Belohnungston hängt am Ergebnis des
+autoritativen Shop-Aufrufs und geht nur an den betreffenden Spieler. Die
+Lautstärke folgt den vorhandenen Reglern für Musik und Effekte.
+
+Die zehn 32-kHz-Quellen lassen sich mit
+`python Art/scripts/build_menu_audio.py <WAV-Zielordner>` reproduzieren.
+`Tools/import_menu_audio.py` liest den Ordner aus `WS2_MENU_AUDIO_WAV_DIR` und
+liegt unter UE 5.9 für einen erneuten Import bereit. Die Assets unter
+`Content/Art/Audio/Menu` wurden mit UE 5.9 importiert. Die PCM-Schleifengrenzen
+sind samplegleich. Die 26-Sekunden-Hörprobe misst −18,4 LUFS und −5,0 dBTP.
+
+Computer Use scheiterte beim Start der lokalen Laufzeit. Musik und Menüklänge
+wurden deshalb lokal komponiert. Der eigenständig gebaute Update-Kandidat
+`v1.1.11` basiert auf `da6123c`. Das Menü-Audio gehört zu einem Folgepaket. Der UE-5.9-Editor-Build hat die
+Audio- und Menüdateien kompiliert. Der Automationstest
+`WS2.Audio.MenuMusicContexts` sowie die Laufzeitproben für Studiologo → Titel,
+Pause → Arena und den geöffneten Shop bestanden. Der Auswahlsound hat während der
+Pause ausgelöst. Die Intro-Uhr liegt am PlayerController, damit der Übergang
+unabhängig vom Slate-Zeichentakt erfolgt. Audio in einem gepackten Android-Build
+und die Abstimmung auf den Lautsprechern des Poco bleiben offen.
+
 ## Wächter-Silhouette (8. Dezember 2026, nach 1.1.5)
 
 Der Wächter (`sentinel`, KI `sentinel`, Form `eye`) trug im Gefecht denselben

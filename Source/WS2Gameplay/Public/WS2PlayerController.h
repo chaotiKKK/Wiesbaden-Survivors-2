@@ -96,6 +96,9 @@ public:
 	UFUNCTION(Client, Unreliable)
 	void ClientPlayShopSlap();
 
+	UFUNCTION(Client, Unreliable)
+	void ClientPlayShopChoice(bool bApplied, bool bLevelUp);
+
 	UFUNCTION(Client, Reliable)
 	void ClientReceiveLanContinuation(FGuid TransferId, const TArray<uint8>& Bytes);
 
@@ -266,6 +269,7 @@ private:
 	TObjectPtr<UTouchInterface> MobileTouchInterface;
 
 	TOptional<bool> MobileTouchActive;
+	FTimerHandle StudioIntroTimer;
 	FTimerHandle LanDepartureTimer;
 	bool bLanDeparturePending = false;
 	bool bQuitOnDeparture = false;
