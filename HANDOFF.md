@@ -57,8 +57,9 @@ dessen Begrenzung für dichte Wellen erhalten.
 Vier vorbereitete Schrittklänge stehen in `D:/WS2-Schritte-20261209`. Die
 Originale stammen aus Kenney RPG Audio 1.0 unter CC0, Herkunft und SHA-256
 sind in `HERKUNFT.md` dokumentiert. Die mono-WAVs haben 32 kHz und −9 dBFS
-Peak. Auswahl nach Oberfläche, Bewegung, Charakter, Mischung und ein Spieltest
-sind noch offen. Die Dateien sind noch nicht in ein Spielpaket aufgenommen.
+Peak. Der Audiozweig enthält sie für die Bewegung des lokalen Spielers. Die
+Mischung, die Oberflächenzuordnung, der gepackte Android-Lauf und der
+LAN-Gegenlauf stehen noch aus.
 
 ## Menü-Audio Nachprüfung (9. Dezember 2026)
 
