@@ -21,6 +21,18 @@ einen bestätigten Kauf und eine Stufenbelohnung ausgelöst. Die GitHub-Version
 1.1.11 ist die Update-Testfassung. Die neue Musik und die Menüsignale sind
 für die nachfolgende Ausgabe vorbereitet.
 
+## Platzvorbereitung für einen weiteren Build (9. Dezember 2026)
+
+Auf E: wurden rund 3,5 GiB freigegeben, indem sieben einzelne Zwischenprodukte
+aus dem alten Pax-Aeterna-0.6.9-r4-Prüfstand per NTFS komprimiert wurden.
+Betroffen sind zwei PCH-Dateien, ein Gradle-Zwischenbundle und vier Gradle-
+Zwischenkopien von `libUnreal.so`. Vorher wurde geprüft, dass jede Datei nur
+einen Hardlink hat und der alte Prüfstand nicht aktiv ist. Nach der
+Komprimierung war die SHA-256 jeder Datei unverändert. E: hatte danach rund
+20,2 GiB frei. Für eine neue Quellkopie und einen vollständigen Paketbau ist
+mehr Reserve nötig; vor dem Bau erneut messen. Die Komprimierung ist mit
+`compact /u <Datei>` umkehrbar.
+
 ## Spieler-Schrittklänge (9. Dezember 2026)
 
 Vier SoundWave-Assets unter `Content/Art/Audio/Footsteps` stammen aus Kenney
