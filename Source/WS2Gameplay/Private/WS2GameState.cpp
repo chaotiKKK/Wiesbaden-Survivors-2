@@ -188,7 +188,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 				OutState.bWaitingForShopPeers = true;
 				if (!bLevelUp && NumPlayers() > 1)
 				{
-					OutState.ShopHint = TEXT("Geh zum Mitspieler. Y auf Tastatur oder Gamepad gibt eine Schelle.");
+					OutState.ShopHint = TEXT("Geh zum Mitspieler. Y (Tastatur/Gamepad), Mittlere Maustaste oder Touch-Y gibt eine Schelle.");
 				}
 				for (FWS2ShopOffer& Offer : OutState.ShopOffers) Offer.bAvailable = false;
 			}

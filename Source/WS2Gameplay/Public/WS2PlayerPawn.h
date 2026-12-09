@@ -65,6 +65,8 @@ public:
 
 	void MoveForward(float Value);
 	void MoveRight(float Value);
+	/** Replaces the screen-space move input for one frame (touch D-pad). */
+	void SetTouchMovement(const FVector2D& ScreenAxis);
 
 	void ApplyContactDamage(float Amount, EWS2IncomingDamage Kind = EWS2IncomingDamage::Unspecified,
 		const FVector2D& TowardSource = FVector2D::ZeroVector);

@@ -566,6 +566,13 @@ void AWS2PlayerPawn::MoveRight(float Value)
 	InputVector.X += Value;
 }
 
+void AWS2PlayerPawn::SetTouchMovement(const FVector2D& ScreenAxis)
+{
+	// Set, do not add: the touch D-pad is a full replacement for this frame and
+	// must not drift when a stick axis keeps calling MoveForward/MoveRight.
+	InputVector = ScreenAxis;
+}
+
 void AWS2PlayerPawn::ServerSetInput_Implementation(float Forward, float Right)
 {
 	RemoteInput = FVector2D(Right, Forward);
