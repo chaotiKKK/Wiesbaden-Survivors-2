@@ -392,9 +392,15 @@ def get_release(repo: str, tag: str, policy: RetryPolicy) -> Optional[dict]:
     try:
         output = gh(["api", "--method", "GET", path], policy)
     except ReleaseError as error:
-        if "http 404" in str(error).lower():
-            return None
-        raise
+        if "http 404" not in str(error).lower():
+            raise
+        # The tag endpoint hides drafts.  The release list returns them to a
+        # token with push access, which is exactly the token this tool needs.
+        releases = json.loads(gh(["api", "repos/%s/releases?per_page=100" % repo], policy))
+        for release in releases:
+            if release.get("tag_name") == tag:
+                return release
+        return None
     return json.loads(output)
 
 

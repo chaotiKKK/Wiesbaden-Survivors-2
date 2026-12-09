@@ -921,6 +921,14 @@ class ReleaseAllTests(unittest.TestCase):
         wrong = release_all.asset_problems([asset], {"a.zip": {**good["a.zip"], "size": 11}})
         self.assertTrue(any("size" in problem for problem in wrong))
 
+    def test_draft_release_is_found_through_the_release_list(self):
+        draft = {"tag_name": "v9.9.9", "draft": True, "assets": []}
+        with patch.object(release_all, "gh", side_effect=[
+                release_all.ReleaseError("gh api failed: HTTP 404"),
+                json.dumps([draft])]):
+            found = release_all.get_release("o/r", "v9.9.9", release_all.RetryPolicy())
+        self.assertEqual(found, draft)
+
     def test_create_uses_a_draft_and_recovers_a_lost_response(self):
         draft = {"tag_name": "v9.9.9", "draft": True, "assets": []}
         calls = []
