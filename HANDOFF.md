@@ -1,5 +1,174 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Figuren und Auswahl: Vorbereitung (9. Dezember 2026)
+
+Im separaten Zweig wird eine rasterförmige Figurenauswahl vorbereitet: Die
+Wahl der Figur und die Bestätigung vor Arena, Einzelspiel und LAN sind zwei
+getrennte Schritte. Die bestehende Figurenvorschau lässt sich im Quellcode
+mit Maus und Berührung drehen. Das Raster zeigt bisher Namen statt Porträts;
+Controller-Drehung und Kleidungsmasken fehlen. Für den neuen Code liegen
+noch kein Unreal-Build und keine Windows-/Android-Bedienprüfung vor.
+Das Hintergrundbild `Content/Data/BirthdaySkyline_Marleen.png` wurde im
+Arbeitszweig um Jasmin, Henry und Ulrike erweitert und an die bereitgestellten
+Vorlagen angepasst. Die tatsächliche Darstellung hinter dem Menü und auf
+Android ist noch zu prüfen; der ursprüngliche Hintergrund bleibt in Git.
+
+Die gewünschten neuen Figuren Jasmin mit Hund Henry und Ulrike sind noch
+nicht spielbar. Separate Meshy-/Blender-Arbeiten liegen unter
+`D:/WS2-Meshy-Jasmin-Henry-20261209`,
+`D:/WS2-Ulrike-Fotoreferenz-20261209` und
+`D:/WS2-Sebbo-Meshy-20261209`. Die Fotoentwürfe und Animationen müssen vor
+Integration auf Proportionen, Deformation, Performance, Material und
+Lizenz-/Herkunftsnachweise geprüft werden. Gameplay, Henrys serverseitige
+Zielwahl, LAN-Replikation und plattformübergreifendes Balancing fehlen.
+Foto-Vorlagen bleiben außerhalb des öffentlichen Repositorys.
+
+Freebuff arbeitet weiterhin in einem separaten Checkout; seine Änderungen
+erst nach bestätigter Übergabe prüfen und gezielt übernehmen. Ein neues
+Release mit diesen Änderungen ist nicht veröffentlicht.
+
+Die isolierte UE-5.9-Probe für vier Niagara-Sprites hat den Importlauf mit
+Ergebnis PASS beendet (`D:/WS2-UE59-Assetprobe-20261209/Evidence/niagara-import.json`).
+Es gab im Shaderprotokoll zwei Diagnosen zu Engine-Debugmaterialien. Ein
+sichtbarer Spieltest, Laufzeit- und Android-Nachweis stehen aus; die Effekte
+wurden nicht in das Spiel übernommen.
+
+## Release 1.1.11 und öffentlicher Update-Test (9. Dezember 2026)
+
+GitHub hat [1.1.11](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.11)
+um 18:05 Uhr veröffentlicht. Windows x64 und Android ARM64 wurden mit Unreal
+5.9 aus Commit `da6123c` gebaut. GitHub meldet für beide Plattformpakete
+dieselben SHA-256-Werte wie der lokale Build. Der erste Windows-Upload wurde
+nach HTTP 404 wiederholt.
+
+Die unveränderte Windows-Ausgabe 1.1.10 hat über ihren eingebauten Updater
+den öffentlichen Download für 1.1.11 gefunden und das ZIP mit korrekter
+SHA-256 in einem isolierten Profil gespeichert. Aus diesem ZIP wurde
+1.1.11 separat gestartet. Die Android-APK wurde öffentlich heruntergeladen
+und geprüft. Paketkennung und Signatur entsprechen 1.1.10, der Versionscode
+ist 28. Ein Test auf dem Poco und die Kopie auf H: bleiben wegen fehlender
+Geräteverbindung offen.
+
+Im separaten Audiozweig hat der UE-5.9-Lauf zusätzlich die Signale für
+einen bestätigten Kauf und eine Stufenbelohnung ausgelöst. Die GitHub-Version
+1.1.11 ist die Update-Testfassung. Die neue Musik und die Menüsignale sind
+für die nachfolgende Ausgabe vorbereitet.
+
+## Menüregler und Zerlegen (9. Dezember 2026)
+
+Die Lautstärkeschieber geben bei Änderung ein kurzes Auswahlsignal, höchstens
+einmal alle 150 ms. Die Signalstärke folgt dem Effekt- und Gesamtregler.
+Das Absenden der Zerlegen-Aktion im Shop löst ebenfalls ein Auswahlsignal aus.
+Die erste Stufe des Zerlegen-Dialogs hat weiterhin keinen eigenen Ton.
+Der Quellstand ist mit `git diff --check` geprüft. Ein UE-Build und ein
+Spieltest dieser Ergänzung stehen noch aus.
+
+## Platzvorbereitung für einen weiteren Build (9. Dezember 2026)
+
+Auf E: wurden rund 3,5 GiB freigegeben, indem neun einzelne Zwischenprodukte
+aus dem alten Pax-Aeterna-0.6.9-r4-Prüfstand per NTFS komprimiert wurden.
+Betroffen sind zwei PCH-Dateien, ein Gradle-Zwischenbundle und vier Gradle-
+Zwischenkopien von `libUnreal.so` und zwei Gradle-Symboltabellen. Vorher wurde geprüft, dass jede Datei nur
+einen Hardlink hat und der alte Prüfstand nicht aktiv ist. Nach der
+Komprimierung war die SHA-256 jeder Datei unverändert. E: hatte danach rund
+20,5 GiB frei. Für eine neue Quellkopie und einen vollständigen Paketbau ist
+mehr Reserve nötig; vor dem Bau erneut messen. Die Komprimierung ist mit
+`compact /u <Datei>` umkehrbar.
+
+## Spieler-Schrittklänge (9. Dezember 2026)
+
+Vier SoundWave-Assets unter `Content/Art/Audio/Footsteps` stammen aus Kenney
+RPG Audio 1.0, CC0 1.0. Die Original-OGGs wurden gegen die SHA-256-Angaben
+des [Spiegels](https://github.com/euuuuuuan/moonshard-warden-public/blob/897d26af64aab4003b057b3910a7118279b927d8/CREDITS.md)
+geprüft. [Originalquelle](https://kenney.nl/assets/rpg-audio).
+Die Quellen und Filterung sind in `D:/WS2-Schritte-20261209/HERKUNFT.md`
+festgehalten, der Import ist mit `Tools/import_footsteps.py` reproduzierbar.
+
+Der lokal gesteuerte Pawn spielt bei jeweils 140 cm akzeptierter Bewegung eine
+der vier Varianten. Stillstand, Blockade, Pause, Shop, Ausweichen und Down
+setzen den Zähler zurück. Die Signale nutzen den Effektlautstärkeregler. Der
+UE-5.9-Editor-Build und `WS2.Audio.FootstepCadence` bestanden. Im UE-5.9-
+Spieltest wurden alle vier Varianten bei laufender Bewegung ausgelöst; Beleg
+`outputs/ws2-audio/unreal59-footsteps-trace.log`. Dieser Lauf belegt die
+Auslösung auf dem lokalen Windows-Prüfstand. Ein Hörtest der Mischung, die
+Oberflächenzuordnung, der verpackte Android-Build und ein LAN-Gegenlauf stehen
+noch aus. Freebuffs Änderungen sind noch nicht in diesem Zweig.
+
+## Effektserie und Schrittklänge (9. Dezember 2026)
+
+Im separaten Prüfprojekt `D:/WS2-UE59-Assetprobe-20261209` wurden vier Niagara-
+Lightweight-Systeme für Funken, Mündungsfeuer, Staub und Abschuss-Splash
+angelegt, gespeichert und in einem zweiten UE-5.9-Lauf erneut geladen. Der
+Strukturbericht `Evidence/niagara-structure-reload.json` belegt zwölf Bilder
+im 4×3-Atlas, ein Drittel Sekunde Lebensdauer, einen Burst und die Ausrichtung
+des Spritzers parallel zum Boden. UE 5.9 verwendet am Sprite-Renderer
+`sub_image_blend`. Der Strukturtest läuft mit NullRHI und prüft keine Shader,
+keine sichtbare Wiedergabe und keinen Kampf. Der Bild- und Laufzeittest auf
+Windows und Android sowie die Integration in den gemeinsamen Stand stehen aus.
+Den Abschuss-Splash beim bestehenden replizierten Kill-Ereignis auslösen und
+dessen Begrenzung für dichte Wellen erhalten.
+
+Vier vorbereitete Schrittklänge stehen in `D:/WS2-Schritte-20261209`. Die
+Originale stammen aus Kenney RPG Audio 1.0 unter CC0, Herkunft und SHA-256
+sind in `HERKUNFT.md` dokumentiert. Die mono-WAVs haben 32 kHz und −9 dBFS
+Peak. Der Audiozweig enthält sie für die Bewegung des lokalen Spielers. Die
+Mischung, die Oberflächenzuordnung, der gepackte Android-Lauf und der
+LAN-Gegenlauf stehen noch aus.
+
+## Menü-Audio Nachprüfung (9. Dezember 2026)
+
+Lobby-Auswahl, Shop-Neuwürfeln, Reservieren, Weiter und weitere Optionen nutzen
+jetzt die Auswahl- oder Bestätigungsklänge über ihre gemeinsamen Aktionen für
+Maus, Touch und Controller. Der autoritativ ausgelöste Shop-Kaufklang wird
+zuverlässig an den jeweiligen Client übertragen.
+
+Die eigens für Shop und Pause gemischten Stücke erhalten keine zusätzliche
+Absenkung um 5 bzw. 9 dB. Bei Arenamusik als Ersatz bleiben die Absenkungen
+erhalten. Säge- und Warnungs-Ducking gelten weiterhin. Die finale Lautstärke auf
+Windows-Lautsprechern und dem Poco ist noch anzuhören.
+
+UE 5.9 hat die geänderten Editorquellen kompiliert. Der Automationstest
+`WS2.Audio.MenuMusicContexts` bestand mit zusätzlichen Pegelprüfungen. In
+separaten UE-5.9-Läufen wechselte das Studiologo ins Titelstück, die Pause
+spielte ihre eigene Musik und nach dem Schließen lief das Spiel weiter. Der
+Shop startete sein eigenes Stück. Beide neuen Tracks protokollierten 0 dB
+zusätzliche Kontextabsenkung.
+
+Der Niagara-Effektprüfstand wurde während des ersten Shaderdurchlaufs
+beendet, um Ressourcen für Freebuff und die Audioabnahme freizugeben. Ein
+fertiger Effekt- und Android-Spieltest steht aus.
+
+## Menü-Audio in Unreal 5.9 (9. Dezember 2026)
+
+Die Audio-Änderungen liegen im Arbeitszweig `ws2/menu-audio` auf der Basis von
+`da6123c`. Das 3,5-Sekunden-Studiologo, Hauptmenü, Shop und Pause verwenden ein
+eigenes D-Moll-Motiv bei 112 BPM. Intro und Titel wechseln beim Schließen des
+Studio-Overlays. Pausenmusik läuft auch beim lokalen LAN-Menü, wo die Welt
+weiterspielt. Beim Verlassen von Shop oder Pause setzt der Arenatrack nahe am
+vorherigen Abspielpunkt fort.
+
+Die sechs kurzen Signale decken Auswahl, Bestätigung, Zurück, abgelehnte Aktion,
+Kauf und Stufenbelohnung ab. Der Kauf- bzw. Belohnungston hängt am Ergebnis des
+autoritativen Shop-Aufrufs und geht nur an den betreffenden Spieler. Die
+Lautstärke folgt den vorhandenen Reglern für Musik und Effekte.
+
+Die zehn 32-kHz-Quellen lassen sich mit
+`python Art/scripts/build_menu_audio.py <WAV-Zielordner>` reproduzieren.
+`Tools/import_menu_audio.py` liest den Ordner aus `WS2_MENU_AUDIO_WAV_DIR` und
+liegt unter UE 5.9 für einen erneuten Import bereit. Die Assets unter
+`Content/Art/Audio/Menu` wurden mit UE 5.9 importiert. Die PCM-Schleifengrenzen
+sind samplegleich. Die 26-Sekunden-Hörprobe misst −18,4 LUFS und −5,0 dBTP.
+
+Computer Use scheiterte beim Start der lokalen Laufzeit. Musik und Menüklänge
+wurden deshalb lokal komponiert. Der eigenständig gebaute Update-Kandidat
+`v1.1.11` basiert auf `da6123c`. Das Menü-Audio gehört zu einem Folgepaket. Der UE-5.9-Editor-Build hat die
+Audio- und Menüdateien kompiliert. Der Automationstest
+`WS2.Audio.MenuMusicContexts` sowie die Laufzeitproben für Studiologo → Titel,
+Pause → Arena und den geöffneten Shop bestanden. Der Auswahlsound hat während der
+Pause ausgelöst. Die Intro-Uhr liegt am PlayerController, damit der Übergang
+unabhängig vom Slate-Zeichentakt erfolgt. Audio in einem gepackten Android-Build
+und die Abstimmung auf den Lautsprechern des Poco bleiben offen.
+
 ## Wächter-Silhouette (8. Dezember 2026, nach 1.1.5)
 
 Der Wächter (`sentinel`, KI `sentinel`, Form `eye`) trug im Gefecht denselben

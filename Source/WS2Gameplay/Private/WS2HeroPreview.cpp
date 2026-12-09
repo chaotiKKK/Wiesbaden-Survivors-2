@@ -12,6 +12,8 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
+#include "Input/Events.h"
+#include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -145,6 +147,61 @@ SWS2HeroPreview::~SWS2HeroPreview()
 	{
 		LocalStage->Destroy();
 	}
+}
+
+FReply SWS2HeroPreview::OnMouseButtonDown(const FGeometry&, const FPointerEvent& Event)
+{
+	if (Event.GetEffectingButton() != EKeys::LeftMouseButton) { return FReply::Unhandled(); }
+	bDragging = true;
+	DragPointerIndex = Event.GetPointerIndex();
+	LastPointerPosition = Event.GetScreenSpacePosition();
+	return FReply::Handled().CaptureMouse(AsShared());
+}
+
+FReply SWS2HeroPreview::OnMouseMove(const FGeometry&, const FPointerEvent& Event)
+{
+	if (!bDragging || DragPointerIndex != static_cast<int32>(Event.GetPointerIndex())) { return FReply::Unhandled(); }
+	const FVector2D Position = Event.GetScreenSpacePosition();
+	UserYaw = FMath::UnwindDegrees(UserYaw + (Position.X - LastPointerPosition.X) * 0.6);
+	LastPointerPosition = Position;
+	return FReply::Handled();
+}
+
+FReply SWS2HeroPreview::OnMouseButtonUp(const FGeometry&, const FPointerEvent& Event)
+{
+	if (!bDragging || Event.GetEffectingButton() != EKeys::LeftMouseButton) { return FReply::Unhandled(); }
+	bDragging = false;
+	DragPointerIndex = INDEX_NONE;
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+FReply SWS2HeroPreview::OnTouchStarted(const FGeometry&, const FPointerEvent& Event)
+{
+	if (bDragging) { return FReply::Unhandled(); }
+	bDragging = true;
+	DragPointerIndex = Event.GetPointerIndex();
+	LastPointerPosition = Event.GetScreenSpacePosition();
+	return FReply::Handled().CaptureMouse(AsShared());
+}
+
+FReply SWS2HeroPreview::OnTouchMoved(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+	return OnMouseMove(Geometry, Event);
+}
+
+FReply SWS2HeroPreview::OnTouchEnded(const FGeometry&, const FPointerEvent& Event)
+{
+	if (!bDragging || DragPointerIndex != static_cast<int32>(Event.GetPointerIndex())) { return FReply::Unhandled(); }
+	bDragging = false;
+	DragPointerIndex = INDEX_NONE;
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+void SWS2HeroPreview::OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent)
+{
+	bDragging = false;
+	DragPointerIndex = INDEX_NONE;
+	SCompoundWidget::OnMouseCaptureLost(CaptureLostEvent);
 }
 
 bool SWS2HeroPreview::CreateStage()
@@ -331,7 +388,7 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 		return;
 	}
 	const double CameraYaw = Camera->GetRelativeLocation().Rotation().Yaw;
-	const double FacingYaw = CameraYaw - 18.0 + 8.0 * FMath::Sin(Seconds * 0.68f);
+	const double FacingYaw = CameraYaw - 18.0 + UserYaw + 8.0 * FMath::Sin(Seconds * 0.68f);
 	bool bWeaponAction = false;
 	WS2WeaponVisual::FAttackPose WeaponPose;
 	if (PreviewTimelineLength > UE_SMALL_NUMBER)

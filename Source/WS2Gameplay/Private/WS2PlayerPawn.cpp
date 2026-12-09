@@ -14,10 +14,14 @@
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWave.h"
 
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
 #include "WS2Audio.h"
+#include "WS2AudioMix.h"
+#include "WS2Settings.h"
 #include "WS2Crowd.h"
 #include "WS2GameMode.h"
 #include "WS2EvadeFeel.h"
@@ -633,6 +637,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	// The controller can pause while this frame's actor ticks are already queued.
 	if (GetWorld()->IsPaused())
 	{
+		if (IsLocallyControlled())
+		{
+			FootstepCadence.Reset();
+		}
 		return;
 	}
 	if (bLanVisualBlendActive)
@@ -644,6 +652,11 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 		bLanVisualBlendActive = Alpha < 1.0;
 	}
 	const AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
+	if (IsLocallyControlled() && (IsEvading() || bDown || !NetState || !NetState->bRunStarted ||
+		NetState->bShopOpen || NetState->Outcome != EWS2RunOutcome::InProgress))
+	{
+		FootstepCadence.Reset();
+	}
 	if (NetState && NetState->Outcome != EWS2RunOutcome::InProgress)
 	{
 		InputVector = FVector2D::ZeroVector;
@@ -679,6 +692,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 			{
 				ApplyMovementStep(DeltaSeconds, Direction);
 			}
+			else
+			{
+				FootstepCadence.Reset();
+			}
 			ServerSetInput(InputVector.Y, InputVector.X);
 			InputVector = FVector2D::ZeroVector;
 		}
@@ -702,6 +719,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
 	if (!GameMode || GameMode->HasFinishedRun())
 	{
+		if (IsLocallyControlled())
+		{
+			FootstepCadence.Reset();
+		}
 		FinishEvade(TEXT("outcome"));
 		UpdateBodyPresentation(DeltaSeconds, false, true);
 		return;
@@ -732,6 +753,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	const bool bEvadeStep = IsEvading();
 	if (bEvadeStep)
 	{
+		if (bLocal)
+		{
+			FootstepCadence.Reset();
+		}
 		AdvanceEvade(DeltaSeconds, *EvadeArena);
 	}
 	else
@@ -834,6 +859,7 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	}
 
 	const bool bMoving = Direction.SizeSquared() > 0.01f;
+	const FVector2D PreviousPosition = GetPos2D();
 	LastAbilityMove = bMoving ? Direction.GetSafeNormal() : FVector2D::ZeroVector;
 	const float AbilitySpeed = AbilityMoveUntil > 0.f && HeroAbilityNow() < AbilityMoveUntil ? AbilityMoveBonus : 0.f;
 	float Speed = 430.f * FMath::Max(0.1f, 1.f + (SpeedPct + AbilitySpeed) / 100.f) * (bDown ? 0.35f : 1.f);
@@ -849,6 +875,55 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 		WorldPosition = Arena->ArenaToWorld(ArenaPosition);
 	}
 	SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f));
+	if (IsLocallyControlled())
+	{
+		UpdateFootsteps(PreviousPosition, bMoving, DeltaSeconds);
+	}
+}
+
+void AWS2PlayerPawn::UpdateFootsteps(const FVector2D& PreviousPosition, bool bMoving, float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	const AWS2GameState* State = World ? World->GetGameState<AWS2GameState>() : nullptr;
+	const bool bCanStep = IsLocallyControlled() && World && World->GetNetMode() != NM_DedicatedServer &&
+		State && State->bRunStarted && State->Outcome == EWS2RunOutcome::InProgress &&
+		!State->bShopOpen && !bDown && !IsEvading() && bMoving;
+	const float Distance = FVector2D::Distance(GetPos2D(), PreviousPosition);
+	if (!FootstepCadence.Advance(Distance, World ? World->GetTimeSeconds() : 0.0, DeltaSeconds, bCanStep))
+	{
+		return;
+	}
+
+	const float Gain = WS2Settings::EffectsGain();
+	if (Gain <= 0.f || !WS2Audio::Detail::HasPlaybackDevice(*World))
+	{
+		return;
+	}
+	if (!bFootstepSoundsLoaded)
+	{
+		bFootstepSoundsLoaded = true;
+		static const TCHAR* const Paths[] =
+		{
+			TEXT("/Game/Art/Audio/Footsteps/footstep00.footstep00"),
+			TEXT("/Game/Art/Audio/Footsteps/footstep02.footstep02"),
+			TEXT("/Game/Art/Audio/Footsteps/footstep06.footstep06"),
+			TEXT("/Game/Art/Audio/Footsteps/footstep09.footstep09")
+		};
+		for (const TCHAR* Path : Paths)
+		{
+			if (USoundWave* Wave = LoadObject<USoundWave>(nullptr, Path, nullptr, LOAD_NoWarn))
+			{
+				FootstepSounds.Add(Wave);
+			}
+		}
+	}
+	if (!FootstepSounds.IsEmpty())
+	{
+		USoundWave* Wave = FootstepSounds[NextFootstepSound % FootstepSounds.Num()];
+		NextFootstepSound = (NextFootstepSound + 1) % FootstepSounds.Num();
+		UGameplayStatics::PlaySound2D(World, Wave, 0.30f * Gain, 1.f, 0.f, nullptr, this, false);
+		WS2PackageTrace::Write(FString::Printf(TEXT("FOOTSTEP local=1 sound=%s gain=%.3f"), *Wave->GetName(), Gain));
+	}
 }
 
 void AWS2PlayerPawn::ApplyItemStats(const TMap<FString, float>& Stats)

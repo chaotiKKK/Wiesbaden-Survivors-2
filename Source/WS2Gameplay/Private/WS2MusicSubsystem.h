@@ -8,6 +8,16 @@
 class AWS2GameState;
 class UAudioComponent;
 
+enum class ERecordedContext : uint8
+{
+	None,
+	Studio,
+	Title,
+	Arena,
+	Shop,
+	Pause
+};
+
 UCLASS()
 class UWS2MusicSubsystem : public UTickableWorldSubsystem
 {
@@ -17,6 +27,8 @@ public:
 	static bool IsMusicEnabled();
 	static void SetMusicEnabled(bool bEnabled);
 	static bool IsFixtureRequested(const UWorld* World);
+	void SetStudioIntroActive(bool bActive) { bStudioIntroActive = bActive; }
+	void SetLocalRunMenuOpen(bool bOpen) { bLocalRunMenuOpen = bOpen; }
 
 	virtual void OnWorldEndPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
@@ -46,13 +58,21 @@ private:
 	TWeakObjectPtr<UAudioComponent> FadingPlayback;
 	TSet<int32> MissingTracks;
 
+	ERecordedContext RecordedContext = ERecordedContext::None;
+	bool bStudioIntroActive = false;
+	bool bLocalRunMenuOpen = false;
 	bool bLoadFailed = false;
 	bool bEndingWorld = false;
 	bool bWarningDucked = false;
 	bool bSawDucked = false;
 	int32 CurrentRunSerial = INDEX_NONE;
 	int32 RecordedTrackIndex = INDEX_NONE;
+	int32 ArenaResumeRun = INDEX_NONE;
+	int32 ArenaResumeTrack = INDEX_NONE;
+	float ArenaResumeSeconds = 0.f;
 	float RecordedGainDb = 0.f;
+	float TrackStartSeconds = 0.f;
+	double TrackStartedAt = 0.0;
 	float UserGain = 1.f;
 	double StartedAt = 0.0;
 	double RetryAt = 0.0;

@@ -24,6 +24,13 @@ public:
 	void Construct(const FArguments& InArgs);
 	virtual ~SWS2HeroPreview() override;
 	virtual void Tick(const FGeometry& AllottedGeometry, double CurrentTime, float DeltaTime) override;
+	virtual FReply OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnTouchStarted(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnTouchMoved(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnTouchEnded(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual void OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent) override;
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
 		const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId,
 		const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
@@ -45,6 +52,10 @@ private:
 	FSlateBrush PreviewBrush;
 	EWS2WeaponStyle WeaponStyle = EWS2WeaponStyle::Brass;
 	double ModelForwardYaw = 0.0;
+	double UserYaw = 0.0;
+	FVector2D LastPointerPosition = FVector2D::ZeroVector;
+	int32 DragPointerIndex = INDEX_NONE;
+	bool bDragging = false;
 	double NextCaptureTime = 0.0;
 	double SelectedAt = 0.0;
 	float PreviewTimelineLength = 0.f;

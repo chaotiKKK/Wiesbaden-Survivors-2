@@ -4,12 +4,14 @@
 #include "GameFramework/Pawn.h"
 #include "WS2Data.h"
 #include "WS2RunState.h"
+#include "WS2FootstepCadence.h"
 #include "WS2WeaponVisualTypes.h"
 #include "WS2PlayerPawn.generated.h"
 
 class UCameraComponent;
 class UAnimSequence;
 class USphereComponent;
+class USoundWave;
 class USkeletalMeshComponent;
 class USceneComponent;
 class UStaticMeshComponent;
@@ -247,6 +249,7 @@ private:
 	void UpdateCarriedWeaponPresentation(FName HeldKey);
 	FVector2D ResolveWeaponFacing(const FString& Id, float Phase);
 	void ApplyMovementStep(float DeltaSeconds, const FVector2D& Direction);
+	void UpdateFootsteps(const FVector2D& PreviousPosition, bool bMoving, float DeltaSeconds);
 	void ConsumeEvadeInput(const FVector2D& Direction);
 	void BeginEvade(const FVector2D& Direction);
 	void AdvanceEvade(float DeltaSeconds, const AWS2Arena& Arena);
@@ -333,6 +336,13 @@ private:
 
 	UPROPERTY()
 	UWS2WeaponComponent* Weapon = nullptr;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USoundWave>> FootstepSounds;
+
+	FWS2FootstepCadence FootstepCadence;
+	int32 NextFootstepSound = 0;
+	bool bFootstepSoundsLoaded = false;
 
 	FVector2D InputVector = FVector2D::ZeroVector;
 	FVector2D RemoteInput = FVector2D::ZeroVector;
