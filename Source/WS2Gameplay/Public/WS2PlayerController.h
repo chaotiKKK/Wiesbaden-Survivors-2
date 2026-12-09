@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Layout/Visibility.h"
 #include "WS2RunState.h"
+#include "WS2TouchControls.h"
 #include "WS2PlayerController.generated.h"
 
 class SWidget;
@@ -181,6 +182,11 @@ private:
 	bool IsLanChatAvailable() const;
 	void UpdateMobileTouchControls(const AWS2GameState* NetState);
 	void ReleaseMobileTouchControls();
+	/** Drops the overlay so the next tick rebuilds it from the saved layout. */
+	void RebuildMobileTouchControls();
+	void HandleTouchAction(WS2Touch::EAction Action, bool bPressed);
+	bool IsTouchActionEnabled(WS2Touch::EAction Action) const;
+	void ApplyTouchMovement();
 	bool HasRunOutcome() const;
 	void RestartFinishedRun();
 	void LeaveFinishedRun();
@@ -246,8 +252,13 @@ private:
 	TSharedPtr<SWS2Hud> HudWidget;
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
-	TSharedPtr<SWidget> MobileActionWidget;
+	TSharedPtr<SWidget> MobileTouchWidget;
 	TSharedPtr<SWidget> MobileMenuWidget;
+	WS2Touch::FLayout TouchLayout;
+	WS2Touch::FHoldState TouchHold;
+	TOptional<bool> MobileTouchShopMode;
+	bool bTouchLayoutLoaded = false;
+	bool bTouchDroveMove = false;
 	TSharedPtr<SWidget> LanChatWidget;
 	TSharedPtr<SEditableTextBox> LanChatInput;
 	TSharedPtr<SScrollBox> LanChatScroll;

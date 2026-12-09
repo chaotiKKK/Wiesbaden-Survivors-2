@@ -77,6 +77,7 @@
 #include "WS2PackageTrace.h"
 #include "WS2SaveGame.h"
 #include "WS2TitleMenu.h"
+#include "WS2TouchControls.h"
 #include "WS2WaveDirector.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -129,11 +130,7 @@ namespace
 
 	bool UseMobileTouchLayout()
 	{
-#if PLATFORM_ANDROID
-		return FPlatformMisc::SupportsTouchInput() && FPlatformMisc::GetUseVirtualJoysticks();
-#else
-		return false;
-#endif
+		return WS2Touch::IsTouchLayoutRequested();
 	}
 
 	bool IsAbilityCueActive(const FWS2AbilityCue& Cue, double ServerTime)
@@ -1859,6 +1856,9 @@ void AWS2PlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::Y, IE_Pressed, this, &AWS2PlayerController::RequestShopSlap).bConsumeInput = false;
 		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this,
 			&AWS2PlayerController::RequestShopSlap).bConsumeInput = false;
+		// Windows mouse shortcut for the same shop action; controller keys stay.
+		InputComponent->BindKey(WS2Touch::SlapMouseKey(), IE_Pressed, this,
+			&AWS2PlayerController::RequestShopSlap).bConsumeInput = false;
 		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &AWS2PlayerController::CancelShopOrLeaveRun);
 		InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AWS2PlayerController::EscapeOrPause);
 #if PLATFORM_ANDROID
@@ -1931,6 +1931,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 
 	EnsureLocalView();
 	WS2CameraInputProof::Tick(*this, DeltaSeconds);
+	ApplyTouchMovement();
 	RefreshHudState();
 	if (HasAuthority())
 	{
@@ -2293,15 +2294,28 @@ void AWS2PlayerController::UpdateHudOverlayInput()
 
 void AWS2PlayerController::ReleaseMobileTouchControls()
 {
-#if PLATFORM_ANDROID
-	if (MobileActionWidget.IsValid() && GEngine && GEngine->GameViewport)
+	const bool bHadControls = MobileTouchWidget.IsValid() || MobileTouchActive.IsSet() || bTouchDroveMove;
+	if (!bHadControls)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(MobileActionWidget.ToSharedRef());
+		return;
 	}
-	MobileActionWidget.Reset();
+	if (MobileTouchWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(MobileTouchWidget.ToSharedRef());
+	}
+	MobileTouchWidget.Reset();
+	MobileTouchShopMode.Reset();
+	TouchHold.Clear();
+	bTouchDroveMove = false;
+	if (AWS2PlayerPawn* TouchPawn = GetPawn<AWS2PlayerPawn>())
+	{
+		TouchPawn->SetTouchMovement(FVector2D::ZeroVector);
+	}
+#if PLATFORM_ANDROID
 	// Hiding alone leaves the virtual joystick ticking with its captured pointer.
 	ActivateTouchInterface(nullptr);
 #endif
+	MobileTouchActive.Reset();
 }
 
 void AWS2PlayerController::CreateTouchInterface()
@@ -2318,7 +2332,6 @@ void AWS2PlayerController::CreateTouchInterface()
 
 void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetState)
 {
-#if PLATFORM_ANDROID
 	if (!IsLocalController() || !UseMobileTouchLayout() || !GEngine || !GEngine->GameViewport)
 	{
 		return;
@@ -2354,97 +2367,205 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 		GEngine->GameViewport->RemoveViewportWidgetContent(MobileMenuWidget.ToSharedRef());
 		MobileMenuWidget.Reset();
 	}
-	const bool bActive = NetState && NetState->bRunStarted && GetPawn<AWS2PlayerPawn>() && HudWidget.IsValid()
-		&& !bMenuVisible && !PauseWidget.IsValid() && !NetState->bShopOpen && !HasRunOutcome() && !bLanChatOpen;
-	if (MobileTouchActive.IsSet() && MobileTouchActive.GetValue() == bActive)
-	{
-		return;
-	}
-	MobileTouchActive = bActive;
-	if (!bActive)
+	const bool bRunActive = NetState && NetState->bRunStarted && GetPawn<AWS2PlayerPawn>() && HudWidget.IsValid()
+		&& !bMenuVisible && !PauseWidget.IsValid() && !HasRunOutcome() && !bLanChatOpen;
+	if (!bRunActive)
 	{
 		ReleaseMobileTouchControls();
 		return;
 	}
 
-	if (!MobileTouchInterface)
+	if (!bTouchLayoutLoaded)
 	{
-		const FSoftObjectPath DefaultInterface = GetDefault<UInputSettings>()->DefaultTouchInterface;
-		UTouchInterface* Template = Cast<UTouchInterface>(DefaultInterface.TryLoad());
-		if (Template && !Template->Controls.IsEmpty())
+		TouchLayout = WS2Touch::Load();
+		bTouchLayoutLoaded = true;
+	}
+	if (!TouchLayout.bEnabled)
+	{
+		ReleaseMobileTouchControls();
+		return;
+	}
+
+	const bool bShopMode = NetState->bShopOpen;
+	if (bShopMode)
+	{
+		// The run clusters disappear when the shop opens; do not leave a finger
+		// state behind that would keep walking.
+		TouchHold.Clear();
+		ApplyTouchMovement();
+	}
+#if PLATFORM_ANDROID
+	// Keep the movement stick, but only while the shop is closed. The shop uses
+	// its own large Y button instead of the stick.
+	const bool bStickActive = !bShopMode;
+	if (!MobileTouchActive.IsSet() || MobileTouchActive.GetValue() != bStickActive)
+	{
+		MobileTouchActive = bStickActive;
+		if (bStickActive)
 		{
-			// Reuse the cooked engine touch textures and keep only the movement control.
-			MobileTouchInterface = DuplicateObject<UTouchInterface>(Template, this);
-			MobileTouchInterface->Controls.SetNum(1);
-			FTouchInputControl& Stick = MobileTouchInterface->Controls[0];
-			Stick.MainInputKey = EKeys::Gamepad_LeftX;
-			Stick.AltInputKey = EKeys::Gamepad_LeftY;
-			Stick.Center = FVector2D(0.15, 0.77);
-			Stick.bTreatAsButton = false;
-			MobileTouchInterface->bPreventRecenter = true;
-			MobileTouchInterface->ActivationDelay = 0.f;
-			MobileTouchInterface->StartupDelay = 0.f;
-			MobileTouchInterface->ActiveOpacity = 0.78f;
-			MobileTouchInterface->InactiveOpacity = 0.32f;
+			if (!MobileTouchInterface)
+			{
+				const FSoftObjectPath DefaultInterface = GetDefault<UInputSettings>()->DefaultTouchInterface;
+				UTouchInterface* Template = Cast<UTouchInterface>(DefaultInterface.TryLoad());
+				if (Template && !Template->Controls.IsEmpty())
+				{
+					// Reuse the cooked engine touch textures and keep only the movement control.
+					MobileTouchInterface = DuplicateObject<UTouchInterface>(Template, this);
+					MobileTouchInterface->Controls.SetNum(1);
+					FTouchInputControl& Stick = MobileTouchInterface->Controls[0];
+					Stick.MainInputKey = EKeys::Gamepad_LeftX;
+					Stick.AltInputKey = EKeys::Gamepad_LeftY;
+					Stick.Center = FVector2D(0.15, 0.77);
+					Stick.bTreatAsButton = false;
+					MobileTouchInterface->bPreventRecenter = true;
+					MobileTouchInterface->ActivationDelay = 0.f;
+					MobileTouchInterface->StartupDelay = 0.f;
+					MobileTouchInterface->ActiveOpacity = 0.78f;
+					MobileTouchInterface->InactiveOpacity = 0.32f;
+				}
+				else
+				{
+					UE_LOG(LogWS2Net, Error, TEXT("Android movement touch interface unavailable: %s"), *DefaultInterface.ToString());
+				}
+			}
+			if (MobileTouchInterface)
+			{
+				ActivateTouchInterface(MobileTouchInterface);
+			}
 		}
 		else
 		{
-			UE_LOG(LogWS2Net, Error, TEXT("Android movement touch interface unavailable: %s"), *DefaultInterface.ToString());
+			ActivateTouchInterface(nullptr);
 		}
 	}
-	if (MobileTouchInterface)
-	{
-		ActivateTouchInterface(MobileTouchInterface);
-	}
-
-	MobileActionWidget = SNew(SSafeZone)
-		.Visibility(EVisibility::SelfHitTestInvisible)
-		[
-			SNew(SOverlay)
-			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(18.f))
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 10.f, 0.f)
-					[
-						SNew(SBox).MinDesiredWidth(162.f).MinDesiredHeight(91.f)
-						[
-							SNew(SButton)
-								.ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
-							.TouchMethod(EButtonTouchMethod::Down)
-							.IsEnabled_Lambda([this] {
-								return HudState.IsValid() && HudState->bWaveActive && !HudState->bPlayerDown
-									&& HudState->Ability.bAvailable && !HudState->Ability.bPassive
-									&& HudState->Ability.CooldownLeft <= KINDA_SMALL_NUMBER;
-							})
-							.OnClicked_Lambda([this] { RequestAbility(); return FReply::Handled(); })
-							[ SNew(STextBlock).Text(FText::FromString(TEXT("Fähigkeit")))
-								.Font_Lambda([] { return WS2InterfaceStyle::Font(24.f); }) ]
-						]
-					]
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						SNew(SBox).MinDesiredWidth(174.f).MinDesiredHeight(91.f)
-						[
-							SNew(SButton)
-								.ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
-							.TouchMethod(EButtonTouchMethod::Down)
-							.IsEnabled_Lambda([this] {
-								return HudState.IsValid() && HudState->bEvadeAvailable
-									&& HudState->EvadeCooldownLeft <= KINDA_SMALL_NUMBER;
-							})
-							.OnClicked_Lambda([this] { RequestEvade(); return FReply::Handled(); })
-							[ SNew(STextBlock).Text(FText::FromString(TEXT("Ausweichen")))
-								.Font_Lambda([] { return WS2InterfaceStyle::Font(24.f); }) ]
-						]
-					]
-				]
-			]
-		];
-	GEngine->GameViewport->AddViewportWidgetContent(MobileActionWidget.ToSharedRef(), 15);
+#else
+	(void)bShopMode;
 #endif
+
+	if (!MobileTouchWidget.IsValid() || !MobileTouchShopMode.IsSet() || MobileTouchShopMode.GetValue() != bShopMode)
+	{
+		if (MobileTouchWidget.IsValid())
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(MobileTouchWidget.ToSharedRef());
+			MobileTouchWidget.Reset();
+		}
+		MobileTouchShopMode = bShopMode;
+		WS2Touch::FHandlers Handlers;
+		Handlers.OnAction = [this](WS2Touch::EAction Action, bool bPressed)
+		{
+			HandleTouchAction(Action, bPressed);
+		};
+		Handlers.IsEnabled = [this](WS2Touch::EAction Action)
+		{
+			return IsTouchActionEnabled(Action);
+		};
+		Handlers.IsShopMode = [bShopMode]() { return bShopMode; };
+		MobileTouchWidget = WS2Touch::MakeOverlay(TouchLayout, Handlers);
+		GEngine->GameViewport->AddViewportWidgetContent(MobileTouchWidget.ToSharedRef(), 15);
+	}
+}
+
+void AWS2PlayerController::RebuildMobileTouchControls()
+{
+	if (MobileTouchWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(MobileTouchWidget.ToSharedRef());
+	}
+	MobileTouchWidget.Reset();
+	MobileTouchShopMode.Reset();
+	TouchHold.Clear();
+	bTouchDroveMove = false;
+	TouchLayout = WS2Touch::Load();
+	bTouchLayoutLoaded = true;
+}
+
+void AWS2PlayerController::HandleTouchAction(WS2Touch::EAction Action, bool bPressed)
+{
+	using E = WS2Touch::EAction;
+	if (WS2Touch::IsMoveAction(Action))
+	{
+		if (bPressed)
+		{
+			TouchHold.Press(Action);
+		}
+		else
+		{
+			TouchHold.Release(Action);
+		}
+		ApplyTouchMovement();
+		return;
+	}
+	if (!bPressed || !IsTouchActionEnabled(Action))
+	{
+		return;
+	}
+	switch (Action)
+	{
+	case E::Fire:       RequestFire(); break;
+	case E::Ability:    RequestAbility(); break;
+	case E::Evade:      RequestEvade(); break;
+	case E::Slap:       RequestShopSlap(); break;
+	case E::ShopReroll: RerollShop(); break;
+	case E::ShopSkip:   SkipShop(); break;
+	case E::ShopClose:  CancelShopOrLeaveRun(); break;
+	case E::Pause:      TogglePause(); break;
+	default:            break;
+	}
+}
+
+bool AWS2PlayerController::IsTouchActionEnabled(WS2Touch::EAction Action) const
+{
+	using E = WS2Touch::EAction;
+	if (bMenuVisible || PauseWidget.IsValid() || bLanChatOpen || HasRunOutcome())
+	{
+		return false;
+	}
+	switch (Action)
+	{
+	case E::Slap:
+		return HudState.IsValid() && WS2Touch::SlapGate(HudState->bShopOpen,
+			HudState->bWaitingForShopPeers, HudState->bLevelUp, false, false);
+	case E::ShopReroll:
+	case E::ShopSkip:
+	case E::ShopClose:
+		return HudState.IsValid() && HudState->bShopOpen;
+	case E::Ability:
+		return HudState.IsValid() && HudState->bWaveActive && !HudState->bPlayerDown
+			&& HudState->Ability.bAvailable && !HudState->Ability.bPassive
+			&& HudState->Ability.CooldownLeft <= KINDA_SMALL_NUMBER;
+	case E::Evade:
+		return HudState.IsValid() && HudState->bEvadeAvailable
+			&& HudState->EvadeCooldownLeft <= KINDA_SMALL_NUMBER;
+	default:
+		return true;
+	}
+}
+
+void AWS2PlayerController::ApplyTouchMovement()
+{
+	const bool bBlocked = !IsLocalController() || bMenuVisible || PauseWidget.IsValid()
+		|| bLanChatOpen || HasRunOutcome();
+	if (bBlocked)
+	{
+		TouchHold.Clear();
+	}
+	AWS2PlayerPawn* TouchPawn = GetPawn<AWS2PlayerPawn>();
+	const FVector2D Axis = bBlocked ? FVector2D::ZeroVector : TouchHold.MoveAxis();
+	if (!Axis.IsNearlyZero())
+	{
+		if (TouchPawn)
+		{
+			TouchPawn->SetTouchMovement(Axis);
+			bTouchDroveMove = true;
+		}
+		return;
+	}
+	// One zero frame is enough to hand control back to the stick and keyboard.
+	if (bTouchDroveMove && TouchPawn)
+	{
+		TouchPawn->SetTouchMovement(FVector2D::ZeroVector);
+	}
+	bTouchDroveMove = false;
 }
 
 bool AWS2PlayerController::HasRunOutcome() const
@@ -4394,6 +4515,14 @@ void AWS2PlayerController::ShowOptionsMenu()
 	[
 		SettingsCard(TEXT("TASTATUR UND GAMEPAD"), KeysBody, bTouch)
 	];
+	if (UseMobileTouchLayout())
+	{
+		Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[
+			SettingsCard(TEXT("TOUCH-STEUERUNG"),
+				WS2Touch::MakeSettingsSection(bTouch, [this] { RebuildMobileTouchControls(); }), bTouch)
+		];
+	}
 	Settings->AddSlot().AutoHeight()
 	[
 		MakeSettingControl(FText::FromString(TEXT("Alle Einstellungen zurücksetzen")),
@@ -5623,7 +5752,7 @@ void AWS2PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		WS2Settings::Save();
 	}
-	if (IsLocalController() && UseMobileTouchLayout())
+	if (IsLocalController())
 	{
 		ReleaseMobileTouchControls();
 	}
