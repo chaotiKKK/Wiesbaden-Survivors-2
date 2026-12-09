@@ -15,8 +15,8 @@ Die Optionsseite ist jetzt in Karten gegliedert statt in eine lange Liste:
   wiederherstellen“.
 
 Neu ist **Alle Einstellungen zurücksetzen** am Seitenende. Ein Klick stellt
-Audio, Schriftgröße, Farbkorrektur, Kameraeffekte, V-Sync, Bildrate und Tasten
-auf die Standardwerte und meldet das auf dem Bildschirm.
+Audio samt Musikschalter, Schriftgröße, Farbkorrektur, Kameraeffekte, V-Sync,
+Bildrate und Tasten auf die Standardwerte und meldet das auf dem Bildschirm.
 
 ## Menüs
 
@@ -28,6 +28,8 @@ auf die Standardwerte und meldet das auf dem Bildschirm.
   den Stand der Runde (Welle, Arena, Level, Kills, Material) und die aktuellen
   Tasten für Feuern, Ausweichen und Fähigkeit. Damit beantwortet der
   Pausenbildschirm die Frage „wie spiele ich?“ ohne Umweg über die Optionen.
+  Auf Android nennt er statt der Tasten den Stick, das automatische Feuer und
+  die Knöpfe rechts.
 
 ## Prüfstand
 
@@ -36,8 +38,8 @@ auf die Standardwerte und meldet das auf dem Bildschirm.
   `WS2.Update`-Tests.
 - Das gepackte Windows-Spiel fragt den Test-Feed ab und meldet sich dabei als
   `WiesbadenSurvivors2/1.1.7`; die Abfrage läuft also aus dem Paket selbst.
-- Bildschirmfotos aus dem laufenden Spiel: `Saved/MenuProof/` (Titel, Optionen
-  oben und unten, Steuerung, Pause).
+- Bildschirmfotos aus dem gepackten 1.1.7-Build: `Saved/MenuProof/` (Titel,
+  Steuerung, Optionen, Pause; das Pausenbild zeigt Welle, Kills und Material).
 - Update-Weg 1.1.6 → 1.1.7 mit `Tools/update_cycle_sim.py` gegen das gepackte
   Windows-Paket: alle sieben Schritte bestehen (`stage`, `check`, `download`,
   `verify`, `paired`, `install`, `restart`), Exit 0. Der Lauf entpackt das
@@ -48,8 +50,10 @@ auf die Standardwerte und meldet das auf dem Bildschirm.
 
 | Plattform | Datei | Größe | SHA-256 |
 | --- | --- | --- | --- |
-| Windows x64 | `D:/WS2-1.1.7-Build/WiesbadenSurvivors2-1.1.7-Windows-x64.zip` | 423.838.616 B | `4645d49410112b2ae115bd8dd73ace2ed5e805cdf5c0e9b14f31399e1d999e53` |
-| Android ARM64 | `D:/WS2-Android-1.1.7/WiesbadenSurvivors2-Android-arm64.apk` | 266.807.689 B | `81d7a0a3d8c22dca561c8e7fbcfcb962e432b69bb37b0aaa61243b360b7e2a93` |
+| Windows x64 | `WiesbadenSurvivors2-1.1.7-Windows-x64.zip` | 423.838.978 B | `33f15ced89db9b1ed2d18a315c56b24cf86390dfa09a3c6882f463d4f24d1d47` |
+| Android ARM64 | `WiesbadenSurvivors2-1.1.7-Android-arm64.apk` | 266.810.925 B | `9dfa88f35bb7c761d9d34967a9b361384657ead03801cb494d53813b2d0b8368` |
+
+Die Prüfsummen stehen auch in `SHA256SUMS.txt` am Release.
 
 ## Updateprüfung
 

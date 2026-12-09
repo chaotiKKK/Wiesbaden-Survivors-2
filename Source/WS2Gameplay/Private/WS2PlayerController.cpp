@@ -4417,6 +4417,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 				WS2Settings::ResetAll();
 				WS2InterfaceStyle::SetTextPercent(100);
 				WS2ImpactMotion::Reset();
+				UWS2MusicSubsystem::SetMusicEnabled(true);
 				if (UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 				{
 					User->SetVSyncEnabled(true);
@@ -4548,14 +4549,20 @@ void AWS2PlayerController::ShowPause()
 		? FString::Printf(TEXT("LAN-KOOP  ·  %d SPIELER"), Players) : TEXT("SOLO"));
 	if (HudState.IsValid())
 	{
+		// Non-breaking spaces keep each label next to its value when the line
+		// wraps on a narrow screen.
 		Actions.RunStatus = FText::FromString(FString::Printf(
-			TEXT("Welle %d  ·  %s  ·  Level %d  ·  %d Kills  ·  %d Material"),
+			TEXT("Welle\u00A0%d  ·  %s  ·  Level\u00A0%d  ·  %d\u00A0Kills  ·  %d\u00A0Material"),
 			HudState->Wave, *HudState->ArenaName, HudState->Level, HudState->Kills, HudState->Materials));
 	}
+#if PLATFORM_ANDROID
+	Actions.ControlHint = FText::FromString(TEXT("Stick links bewegen  ·  Feuer automatisch  ·  Ausweichen und Fähigkeit rechts  ·  Menü oben rechts"));
+#else
 	Actions.ControlHint = FText::FromString(FString::Printf(TEXT("%s feuern  ·  %s ausweichen  ·  %s Fähigkeit  ·  ESC Menü"),
 		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Fire).ToString(),
 		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Evade).ToString(),
 		*WS2Settings::KeyDisplay(WS2Settings::EBinding::Ability).ToString()));
+#endif
 	Actions.OnResume = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::HidePause);
 	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
 	Actions.OnTitle = FSimpleDelegate::CreateWeakLambda(this, [this]
