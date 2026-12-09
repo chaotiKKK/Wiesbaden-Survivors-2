@@ -3,6 +3,7 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "WS2MusicSubsystem.h"
 #include "WS2UpdateService.h"
+#include "WS2VideoOptions.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2Audio.h"
 
@@ -1160,14 +1161,7 @@ namespace
 			}),
 			FSimpleDelegate::CreateLambda([]()
 			{
-				UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-				if (!Settings)
-				{
-					return;
-				}
-				Settings->SetVSyncEnabled(!Settings->IsVSyncEnabled());
-				Settings->ApplySettings(false);
-				Settings->SaveSettings();
+				WS2VideoOptions::ToggleVSync();
 			}), bTouch);
 	}
 
@@ -1184,16 +1178,7 @@ namespace
 			}),
 			FSimpleDelegate::CreateLambda([]()
 			{
-				UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-				if (!Settings)
-				{
-					return;
-				}
-				const float Current = Settings->GetFrameRateLimit();
-				const float Next = Current <= 0.f ? 60.f : Current < 90.f ? 120.f : Current < 130.f ? 144.f : 0.f;
-				Settings->SetFrameRateLimit(Next);
-				Settings->ApplySettings(false);
-				Settings->SaveSettings();
+				WS2VideoOptions::CycleFrameLimit();
 			}), bTouch);
 	}
 #endif
@@ -4414,17 +4399,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		MakeSettingControl(FText::FromString(TEXT("Alle Einstellungen zurücksetzen")),
 			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback, ResetFeedback]
 			{
-				WS2Settings::ResetAll();
-				WS2InterfaceStyle::SetTextPercent(100);
-				WS2ImpactMotion::Reset();
-				UWS2MusicSubsystem::SetMusicEnabled(true);
-				if (UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
-				{
-					User->SetVSyncEnabled(true);
-					User->SetFrameRateLimit(0.f);
-					User->ApplySettings(false);
-					User->SaveSettings();
-				}
+				WS2VideoOptions::ResetAll();
 				RefreshConfiguredKeys();
 				*BindingFeedback = FText::FromString(TEXT("Alle Einstellungen stehen wieder auf Standard."));
 				*ResetFeedback = FText::FromString(TEXT("Zurückgesetzt: Audio, Lesbarkeit, Bild, Kamera und Tasten."));

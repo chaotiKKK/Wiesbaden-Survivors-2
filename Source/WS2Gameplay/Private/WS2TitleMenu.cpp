@@ -952,6 +952,10 @@ static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRe
 								+ SVerticalBox::Slot().FillHeight(1.f)
 								[
 									SNew(SScrollBox)
+									// Keyboard and gamepad navigation must bring every card into
+									// view; without this the lower cards stay below the edge.
+									.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+									.NavigationDestination(EDescendantScrollDestination::Center)
 									+ SScrollBox::Slot().Padding(0.f, 4.f, 16.f, 16.f)
 									[ Content ]
 								]

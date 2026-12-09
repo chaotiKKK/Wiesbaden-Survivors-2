@@ -148,12 +148,52 @@ def click_real(hwnd, x, y):
 
 
 def place_onscreen(hwnd):
-    """Past runs left the window at a negative x, where real clicks can never land."""
-    user32.MoveWindow(hwnd, 60, 40, 1618, 945, True)
+    """Past runs left the window at a negative x, where real clicks can never land.
+
+    The window is put on the primary monitor, not at a fixed offset, because
+    multi-monitor desktops can start left of x=0."""
+    screen_w = user32.GetSystemMetrics(0)
+    screen_h = user32.GetSystemMetrics(1)
+    width = min(1600, max(640, screen_w - 80))
+    height = min(900, max(480, screen_h - 80))
+    user32.MoveWindow(hwnd, 40, 30, width, height, True)
     time.sleep(0.6)
     user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-    user32.SetForegroundWindow(hwnd)
+    force_foreground(hwnd)
     time.sleep(0.4)
+
+
+def force_foreground(hwnd):
+    """SetForegroundWindow fails while another app owns the input queue.
+
+    Attaching to the foreground thread lifts that restriction, so real keys and
+    wheel events reach the game window instead of the editor."""
+    foreground = user32.GetForegroundWindow()
+    if foreground == hwnd:
+        return True
+    current = ctypes.windll.kernel32.GetCurrentThreadId()
+    target = user32.GetWindowThreadProcessId(foreground, None)
+    attached = bool(user32.AttachThreadInput(current, target, True))
+    try:
+        user32.ShowWindow(hwnd, 9)
+        user32.SetForegroundWindow(hwnd)
+        user32.BringWindowToTop(hwnd)
+        user32.SetFocus(hwnd)
+    finally:
+        if attached:
+            user32.AttachThreadInput(current, target, False)
+    time.sleep(0.4)
+    return user32.GetForegroundWindow() == hwnd
+
+
+def wheel_real(hwnd, client_x, client_y, clicks):
+    """Real wheel input over the window; posted WM_MOUSEWHEEL is dropped by Slate."""
+    sx, sy = client_to_screen(hwnd, client_x, client_y)
+    user32.SetCursorPos(sx, sy)
+    time.sleep(0.2)
+    for _ in range(clicks):
+        user32.mouse_event(0x0800, 0, 0, ctypes.c_uint(-120).value, 0)
+        time.sleep(0.12)
 
 
 def capture_client_screen(hwnd, path):

@@ -1,0 +1,223 @@
+#include "Misc/AutomationTest.h"
+
+#include "WS2ImpactMotionSettings.h"
+#include "WS2InterfaceStyle.h"
+#include "WS2MusicSubsystem.h"
+#include "WS2Settings.h"
+#include "WS2VideoOptions.h"
+
+#include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Misc/ConfigCacheIni.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	UGameUserSettings* UserSettings()
+	{
+		return GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	}
+
+	/** Read the saved values the way a fresh start does, without touching the live one. */
+	UGameUserSettings* ReloadFromDisk()
+	{
+		GConfig->Flush(false, GGameUserSettingsIni);
+		UGameUserSettings* Fresh = NewObject<UGameUserSettings>(GetTransientPackage());
+		Fresh->LoadSettings(false);
+		return Fresh;
+	}
+
+	int32 RoundFps(float Value)
+	{
+		return FMath::RoundToInt(Value);
+	}
+
+	struct FOriginalOptions
+	{
+		float Master = 1.f;
+		float Music = 1.f;
+		float Effects = 1.f;
+		EColorVisionDeficiency Vision = EColorVisionDeficiency::NormalVision;
+		int32 TextPercent = 100;
+		FKey Keys[static_cast<int32>(WS2Settings::EBinding::Count)];
+		bool bMusic = true;
+		bool bVSync = true;
+		float FrameLimit = 0.f;
+		const TCHAR* MotionLabel = TEXT("");
+
+		void Capture()
+		{
+			Master = WS2Settings::Level(WS2Settings::EVolume::Master);
+			Music = WS2Settings::Level(WS2Settings::EVolume::Music);
+			Effects = WS2Settings::Level(WS2Settings::EVolume::Effects);
+			Vision = WS2Settings::ColorVision();
+			TextPercent = WS2InterfaceStyle::TextPercent();
+			for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
+			{
+				Keys[Index] = WS2Settings::Key(static_cast<WS2Settings::EBinding>(Index));
+			}
+			bMusic = UWS2MusicSubsystem::IsMusicEnabled();
+			MotionLabel = WS2ImpactMotion::Label();
+			if (const UGameUserSettings* User = UserSettings())
+			{
+				bVSync = User->IsVSyncEnabled();
+				FrameLimit = User->GetFrameRateLimit();
+			}
+		}
+
+		void Restore() const
+		{
+			WS2Settings::SetLevel(WS2Settings::EVolume::Master, Master);
+			WS2Settings::SetLevel(WS2Settings::EVolume::Music, Music);
+			WS2Settings::SetLevel(WS2Settings::EVolume::Effects, Effects);
+			WS2Settings::SetColorVision(Vision);
+			WS2InterfaceStyle::SetTextPercent(TextPercent);
+			for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
+			{
+				WS2Settings::SetKey(static_cast<WS2Settings::EBinding>(Index), Keys[Index]);
+			}
+			UWS2MusicSubsystem::SetMusicEnabled(bMusic);
+			if (UGameUserSettings* User = UserSettings())
+			{
+				User->SetVSyncEnabled(bVSync);
+				User->SetFrameRateLimit(FrameLimit);
+				User->ApplySettings(false);
+				User->SaveSettings();
+			}
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OptionsVSyncTest, "WS2.Options.VSyncToggle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OptionsVSyncTest::RunTest(const FString& Parameters)
+{
+	FOriginalOptions Original;
+	Original.Capture();
+
+	UGameUserSettings* User = UserSettings();
+	TestNotNull(TEXT("game user settings"), User);
+	if (!User)
+	{
+		Original.Restore();
+		return false;
+	}
+
+	User->SetVSyncEnabled(false);
+	User->ApplySettings(false);
+	User->SaveSettings();
+	TestFalse(TEXT("V-Sync starts off"), User->IsVSyncEnabled());
+
+	const bool bAfter = WS2VideoOptions::ToggleVSync();
+	TestTrue(TEXT("toggle reports on"), bAfter);
+	TestTrue(TEXT("live setting is on"), User->IsVSyncEnabled());
+
+	UGameUserSettings* Fresh = ReloadFromDisk();
+	TestTrue(TEXT("new start reads V-Sync on"), Fresh ? Fresh->IsVSyncEnabled() : false);
+
+	const bool bSecond = WS2VideoOptions::ToggleVSync();
+	TestFalse(TEXT("toggle reports off"), bSecond);
+	TestFalse(TEXT("live setting is off"), User->IsVSyncEnabled());
+	UGameUserSettings* FreshOff = ReloadFromDisk();
+	TestFalse(TEXT("new start reads V-Sync off"), FreshOff ? FreshOff->IsVSyncEnabled() : true);
+
+	Original.Restore();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OptionsFrameLimitTest, "WS2.Options.FrameLimitCycle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OptionsFrameLimitTest::RunTest(const FString& Parameters)
+{
+	FOriginalOptions Original;
+	Original.Capture();
+
+	UGameUserSettings* User = UserSettings();
+	TestNotNull(TEXT("game user settings"), User);
+	if (!User)
+	{
+		Original.Restore();
+		return false;
+	}
+
+	User->SetFrameRateLimit(60.f);
+	User->ApplySettings(false);
+	User->SaveSettings();
+	TestEqual(TEXT("engine starts at 60"), RoundFps(GEngine->GetMaxFPS()), 60);
+
+	const int32 Expected[] = { 120, 144, 0, 60 };
+	for (const int32 Next : Expected)
+	{
+		const float Applied = WS2VideoOptions::CycleFrameLimit();
+		TestEqual(TEXT("button reports the next step"), RoundFps(Applied), Next);
+		TestEqual(TEXT("engine limit follows the button"), RoundFps(GEngine->GetMaxFPS()), Next);
+		UGameUserSettings* Fresh = ReloadFromDisk();
+		TestEqual(TEXT("saved limit follows the button"), RoundFps(Fresh ? Fresh->GetFrameRateLimit() : -1.f), Next);
+	}
+
+	Original.Restore();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OptionsResetTest, "WS2.Options.ResetAllDefaults",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
+{
+	FOriginalOptions Original;
+	Original.Capture();
+
+	UGameUserSettings* User = UserSettings();
+	TestNotNull(TEXT("game user settings"), User);
+	if (!User)
+	{
+		Original.Restore();
+		return false;
+	}
+
+	// Move every group away from its default first.
+	WS2Settings::SetLevel(WS2Settings::EVolume::Master, .4f);
+	WS2Settings::SetLevel(WS2Settings::EVolume::Music, .3f);
+	WS2Settings::SetLevel(WS2Settings::EVolume::Effects, .5f);
+	WS2Settings::SetColorVision(EColorVisionDeficiency::Deuteranope);
+	WS2InterfaceStyle::SetTextPercent(135);
+	WS2ImpactMotion::Cycle();
+	WS2Settings::SetKey(WS2Settings::EBinding::Fire, EKeys::F);
+	UWS2MusicSubsystem::SetMusicEnabled(false);
+	User->SetVSyncEnabled(false);
+	User->SetFrameRateLimit(144.f);
+	User->ApplySettings(false);
+	User->SaveSettings();
+
+	TestEqual(TEXT("music is off before the reset"), UWS2MusicSubsystem::IsMusicEnabled(), false);
+	TestEqual(TEXT("camera effects moved"), FString(WS2ImpactMotion::Label()) != FString(TEXT("KAMERAEFFEKTE VOLL")), true);
+
+	WS2VideoOptions::ResetAll();
+
+	TestEqual(TEXT("master volume"), RoundFps(WS2Settings::Level(WS2Settings::EVolume::Master) * 100.f), 100);
+	TestEqual(TEXT("music volume"), RoundFps(WS2Settings::Level(WS2Settings::EVolume::Music) * 100.f), 100);
+	TestEqual(TEXT("effects volume"), RoundFps(WS2Settings::Level(WS2Settings::EVolume::Effects) * 100.f), 100);
+	TestEqual(TEXT("colour vision"), static_cast<int32>(WS2Settings::ColorVision()), static_cast<int32>(EColorVisionDeficiency::NormalVision));
+	TestEqual(TEXT("text size"), WS2InterfaceStyle::TextPercent(), 100);
+	TestEqual(TEXT("camera effects"), FString(WS2ImpactMotion::Label()), FString(TEXT("KAMERAEFFEKTE VOLL")));
+	TestTrue(TEXT("fire key"), WS2Settings::Key(WS2Settings::EBinding::Fire) == WS2Settings::DefaultKey(WS2Settings::EBinding::Fire));
+	TestTrue(TEXT("music is on"), UWS2MusicSubsystem::IsMusicEnabled());
+	TestTrue(TEXT("V-Sync is on"), User->IsVSyncEnabled());
+	TestEqual(TEXT("frame rate is unlimited"), RoundFps(User->GetFrameRateLimit()), 0);
+	TestEqual(TEXT("engine frame rate is unlimited"), RoundFps(GEngine->GetMaxFPS()), 0);
+
+	UGameUserSettings* Fresh = ReloadFromDisk();
+	TestTrue(TEXT("new start keeps V-Sync on"), Fresh ? Fresh->IsVSyncEnabled() : false);
+	TestEqual(TEXT("new start keeps unlimited"), RoundFps(Fresh ? Fresh->GetFrameRateLimit() : -1.f), 0);
+	bool bSavedMusic = false;
+	TestTrue(TEXT("music flag saved"), GConfig && GConfig->GetBool(TEXT("WS2.Audio"), TEXT("MusicEnabled"), bSavedMusic, GGameUserSettingsIni));
+	TestTrue(TEXT("saved music flag is on"), bSavedMusic);
+
+	Original.Restore();
+	return true;
+}
+
+#endif

@@ -223,7 +223,7 @@ def main() -> int:
     print("staging", args.install, "->", app, flush=True)
     shutil.copytree(args.install, app)
     ok = step("stage", binary_of(app).is_file(),
-              detail=f"packaged 1.1.6 build plays {args.version_from} (test override)")
+              detail=f"packaged build plays {args.version_from} (test override)")
 
     files = {archive.name: archive}
     if args.apk:
