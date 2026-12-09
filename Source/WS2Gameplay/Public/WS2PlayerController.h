@@ -96,7 +96,7 @@ public:
 	UFUNCTION(Client, Unreliable)
 	void ClientPlayShopSlap();
 
-	UFUNCTION(Client, Unreliable)
+	UFUNCTION(Client, Reliable)
 	void ClientPlayShopChoice(bool bApplied, bool bLevelUp);
 
 	UFUNCTION(Client, Reliable)

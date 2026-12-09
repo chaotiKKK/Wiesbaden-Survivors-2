@@ -976,14 +976,15 @@ namespace
 		}
 	}
 
-	TSharedRef<SWidget> MakeMusicToggle(bool bLargeTouchTarget = false)
+	TSharedRef<SWidget> MakeMusicToggle(UWorld* World, bool bLargeTouchTarget = false)
 	{
 		return SNew(SButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
-			.OnClicked_Lambda([]()
+			.OnClicked_Lambda([AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 			{
+				WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 				UWS2MusicSubsystem::SetMusicEnabled(!UWS2MusicSubsystem::IsMusicEnabled());
 				return FReply::Handled();
 			})
@@ -997,7 +998,7 @@ namespace
 			];
 	}
 
-	TSharedRef<SWidget> MakeImpactMotionControl(bool bLargeTouchTarget = false)
+	TSharedRef<SWidget> MakeImpactMotionControl(UWorld* World, bool bLargeTouchTarget = false)
 	{
 		return SNew(SBox)
 			.MinDesiredWidth(bLargeTouchTarget ? 360.f : 176.f)
@@ -1007,8 +1008,9 @@ namespace
 				.HAlign(HAlign_Center)
 				.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
 				.IsEnabled_Lambda([]() { return !WS2ImpactMotion::IsOverridden(); })
-				.OnClicked_Lambda([]()
+				.OnClicked_Lambda([AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 				{
+					WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 					WS2ImpactMotion::Cycle();
 					return FReply::Handled();
 				})
@@ -1113,13 +1115,14 @@ namespace
 		}
 	}
 
-	TSharedRef<SWidget> MakeSettingControl(TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch)
+	TSharedRef<SWidget> MakeSettingControl(UWorld* World, TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch)
 	{
 		return SNew(SButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Left)
 			.ContentPadding(bTouch ? FMargin(22.f, 25.f) : FMargin(12.f, 10.f))
 			.AccessibleText(Text)
-			.OnClicked_Lambda([OnActivate]
+			.OnClicked_Lambda([OnActivate, AudioWorld = TWeakObjectPtr<UWorld>(World)]
 			{
+				WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 				OnActivate.ExecuteIfBound();
 				return FReply::Handled();
 			})
@@ -1131,14 +1134,15 @@ namespace
 	}
 
 #if PLATFORM_WINDOWS
-	TSharedRef<SWidget> MakeDisplayModeControl(bool bTouch)
+	TSharedRef<SWidget> MakeDisplayModeControl(UWorld* World, bool bTouch)
 	{
 		return SNew(SButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.IsEnabled_Lambda([] { return GEngine && GEngine->GetGameUserSettings(); })
-			.OnClicked_Lambda([]()
+			.OnClicked_Lambda([AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 			{
+				WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 				if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 				{
 					const EWindowMode::Type Mode = Settings->GetFullscreenMode() == EWindowMode::Windowed
@@ -1162,9 +1166,9 @@ namespace
 			];
 	}
 
-	TSharedRef<SWidget> MakeVSyncControl(bool bTouch)
+	TSharedRef<SWidget> MakeVSyncControl(UWorld* World, bool bTouch)
 	{
-		return MakeSettingControl(
+		return MakeSettingControl(World,
 			TAttribute<FText>::CreateLambda([]()
 			{
 				const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
@@ -1177,9 +1181,9 @@ namespace
 			}), bTouch);
 	}
 
-	TSharedRef<SWidget> MakeFrameLimitControl(bool bTouch)
+	TSharedRef<SWidget> MakeFrameLimitControl(UWorld* World, bool bTouch)
 	{
-		return MakeSettingControl(
+		return MakeSettingControl(World,
 			TAttribute<FText>::CreateLambda([]()
 			{
 				const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
@@ -1209,7 +1213,7 @@ namespace
 		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
-		auto CycleRow = [Value, ButtonPadding, HelperSize, ButtonSize](const TCHAR* Label, const TArray<FString>& Labels, int32* Index)
+		auto CycleRow = [Value, ButtonPadding, HelperSize, ButtonSize, AudioWorld = TWeakObjectPtr<UWorld>(World)](const TCHAR* Label, const TArray<FString>& Labels, int32* Index)
 		{
 			const TArray<FString>* LabelsPtr = &Labels;
 			return SNew(SHorizontalBox)
@@ -1226,11 +1230,12 @@ namespace
 						.ButtonStyle(&WS2InterfaceStyle::Button())
 					.HAlign(HAlign_Center)
 					.ContentPadding(ButtonPadding)
-					.OnClicked_Lambda([Index, LabelsPtr]()
+					.OnClicked_Lambda([Index, LabelsPtr, AudioWorld]()
 					{
 						if (LabelsPtr->Num() > 0)
 						{
 							*Index = (*Index + 1) % LabelsPtr->Num();
+							WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 						}
 						return FReply::Handled();
 					})
@@ -1248,19 +1253,20 @@ namespace
 				];
 		};
 
-		auto HeroButton = [Lobby, ButtonPadding, ButtonSize](const TCHAR* Label, const TCHAR* Tooltip, int32 Direction)
+		auto HeroButton = [Lobby, ButtonPadding, ButtonSize, AudioWorld = TWeakObjectPtr<UWorld>(World)](const TCHAR* Label, const TCHAR* Tooltip, int32 Direction)
 		{
 			return SNew(SButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
 				.ContentPadding(ButtonPadding)
 				.HAlign(HAlign_Center)
 				.ToolTipText(FText::FromString(Tooltip))
-				.OnClicked_Lambda([Lobby, Direction]()
+				.OnClicked_Lambda([Lobby, Direction, AudioWorld]()
 				{
 					const int32 Count = Lobby->HeroIds.Num();
 					if (Count > 0)
 					{
 						Lobby->HeroIndex = (Lobby->HeroIndex + Count + Direction) % Count;
+						WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 					}
 					return FReply::Handled();
 				})
@@ -4321,11 +4327,11 @@ void AWS2PlayerController::ShowOptionsMenu()
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-		[ MakeMusicToggle(bTouch) ];
+		[ MakeMusicToggle(GetWorld(), bTouch) ];
 	const TSharedRef<SWidget> ReadBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
-			MakeSettingControl(TAttribute<FText>::CreateLambda([]
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
 			{
 				return FText::FromString(FString::Printf(TEXT("Schriftgröße  ·  %d %%"), WS2InterfaceStyle::TextPercent()));
 			}), FSimpleDelegate::CreateLambda([]
@@ -4336,7 +4342,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			MakeSettingControl(TAttribute<FText>::CreateLambda([]
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
 			{
 				return FText::FromString(FString::Printf(TEXT("Farbkorrektur  ·  %s"), ColorVisionLabel(WS2Settings::ColorVision())));
 			}), FSimpleDelegate::CreateLambda([]
@@ -4347,11 +4353,11 @@ void AWS2PlayerController::ShowOptionsMenu()
 			}), bTouch)
 		];
 	const TSharedRef<SVerticalBox> MotionBody = SNew(SVerticalBox);
-	MotionBody->AddSlot().AutoHeight()[ MakeImpactMotionControl(bTouch) ];
+	MotionBody->AddSlot().AutoHeight()[ MakeImpactMotionControl(GetWorld(), bTouch) ];
 #if PLATFORM_WINDOWS
-	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeDisplayModeControl(bTouch) ];
-	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeVSyncControl(bTouch) ];
-	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeFrameLimitControl(bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeDisplayModeControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeVSyncControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeFrameLimitControl(GetWorld(), bTouch) ];
 #endif
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
@@ -4414,7 +4420,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 	];
 	KeysBody->AddSlot().AutoHeight()
 	[
-		MakeSettingControl(FText::FromString(TEXT("Standardtasten wiederherstellen")),
+		MakeSettingControl(GetWorld(), FText::FromString(TEXT("Standardtasten wiederherstellen")),
 			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback]
 			{
 				WS2Settings::ResetKeys();
@@ -4428,7 +4434,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 	];
 	Settings->AddSlot().AutoHeight()
 	[
-		MakeSettingControl(FText::FromString(TEXT("Alle Einstellungen zurücksetzen")),
+		MakeSettingControl(GetWorld(), FText::FromString(TEXT("Alle Einstellungen zurücksetzen")),
 			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback, ResetFeedback]
 			{
 				WS2VideoOptions::ResetAll();
@@ -5514,6 +5520,7 @@ void AWS2PlayerController::RerollShop()
 	{
 		return;
 	}
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
 	if (HasAuthority())
 	{
 		ServerRerollShop_Implementation(HudState->ShopRevision);
@@ -5528,6 +5535,7 @@ void AWS2PlayerController::ToggleShopReservation(int32 Index)
 		|| !HudState->bShopOpen || HudState->bLevelUp || !HudState->bCanSkipShop
 		|| !HudState->ShopOffers.IsValidIndex(Index)) return;
 	const int32 Revision = HudState->ShopOffers[Index].Revision;
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
 	if (HasAuthority()) ServerToggleShopReservation_Implementation(Index, Revision);
 	else ServerToggleShopReservation(Index, Revision);
 }
@@ -5572,6 +5580,7 @@ void AWS2PlayerController::SkipShop()
 {
 	if (!IsLocalController() || PauseWidget.IsValid() || HasRunOutcome() || !HudState.IsValid()
 		|| !HudState->bShopOpen || !HudState->bCanSkipShop) return;
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
 	if (HasAuthority()) ServerReadyShop_Implementation(HudState->ShopRevision);
 	else ServerReadyShop(HudState->ShopRevision);
 }

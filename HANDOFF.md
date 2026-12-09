@@ -21,6 +21,29 @@ einen bestätigten Kauf und eine Stufenbelohnung ausgelöst. Die GitHub-Version
 1.1.11 ist die Update-Testfassung. Die neue Musik und die Menüsignale sind
 für die nachfolgende Ausgabe vorbereitet.
 
+## Menü-Audio Nachprüfung (9. Dezember 2026)
+
+Lobby-Auswahl, Shop-Neuwürfeln, Reservieren, Weiter und weitere Optionen nutzen
+jetzt die Auswahl- oder Bestätigungsklänge über ihre gemeinsamen Aktionen für
+Maus, Touch und Controller. Der autoritativ ausgelöste Shop-Kaufklang wird
+zuverlässig an den jeweiligen Client übertragen.
+
+Die eigens für Shop und Pause gemischten Stücke erhalten keine zusätzliche
+Absenkung um 5 bzw. 9 dB. Bei Arenamusik als Ersatz bleiben die Absenkungen
+erhalten. Säge- und Warnungs-Ducking gelten weiterhin. Die finale Lautstärke auf
+Windows-Lautsprechern und dem Poco ist noch anzuhören.
+
+UE 5.9 hat die geänderten Editorquellen kompiliert. Der Automationstest
+`WS2.Audio.MenuMusicContexts` bestand mit zusätzlichen Pegelprüfungen. In
+separaten UE-5.9-Läufen wechselte das Studiologo ins Titelstück, die Pause
+spielte ihre eigene Musik und nach dem Schließen lief das Spiel weiter. Der
+Shop startete sein eigenes Stück. Beide neuen Tracks protokollierten 0 dB
+zusätzliche Kontextabsenkung.
+
+Der Niagara-Effektprüfstand wurde während des ersten Shaderdurchlaufs
+beendet, um Ressourcen für Freebuff und die Audioabnahme freizugeben. Ein
+fertiger Effekt- und Android-Spieltest steht aus.
+
 ## Menü-Audio in Unreal 5.9 (9. Dezember 2026)
 
 Die Audio-Änderungen liegen im Arbeitszweig `ws2/menu-audio` auf der Basis von

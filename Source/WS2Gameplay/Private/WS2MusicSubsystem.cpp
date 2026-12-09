@@ -54,6 +54,19 @@ namespace
 		return bShop ? ERecordedContext::Shop : ERecordedContext::Arena;
 	}
 
+	float RecordedContextGainDb(ERecordedContext Context, int32 Track)
+	{
+		if (Context == ERecordedContext::Pause && Track != PauseTrack)
+		{
+			return -9.f;
+		}
+		if (Context == ERecordedContext::Shop && Track != ShopTrack)
+		{
+			return -5.f;
+		}
+		return 0.f;
+	}
+
 	bool IsTitleTrack(int32 Track)
 	{
 		return Track == TitleTrack || Track == NewTitleTrack || Track == StudioTrack;
@@ -322,20 +335,11 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 
 	const UWS2AudioMixSubsystem* Mix = GetWorld()->GetSubsystem<UWS2AudioMixSubsystem>();
 	const bool bDuck = !bTitle && Mix && Mix->IsCombatDucked();
-	float GainDb = 0.f;
-	if (!bTitle)
+	if (bPlaying)
 	{
-		if (bPaused)
-		{
-			GainDb = -9.f;
-		}
-		else if (bShop)
-		{
-			GainDb = -5.f;
-		}
-		GainDb = CombatMusicGainDb(GainDb, bDuck, bSawFocus);
+		Track = RecordedTrackIndex;
 	}
-	const float Gain = FMath::Pow(10.f, GainDb / 20.f);
+	float GainDb = CombatMusicGainDb(RecordedContextGainDb(Desired, Track), bDuck, bSawFocus);
 
 	if (!bPlaying)
 	{
@@ -369,6 +373,8 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 			return Desired == ERecordedContext::Studio;
 		}
 
+		// Loading may select the arena fallback, whose menu attenuation differs.
+		GainDb = CombatMusicGainDb(RecordedContextGainDb(Desired, Track), bDuck, bSawFocus);
 		StopPlayback(true);
 		Playback = UGameplayStatics::CreateSound2D(GetWorld(), TrackWave, UserGain * (IsTitleTrack(Track) ? TitleMusicVolume : MusicVolume));
 		if (!Playback)
@@ -384,7 +390,7 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 		{
 			ArenaResumeTrack = INDEX_NONE;
 		}
-		Playback->FadeIn(0.35f, Gain, TrackStartSeconds);
+		Playback->FadeIn(0.35f, FMath::Pow(10.f, GainDb / 20.f), TrackStartSeconds);
 		RecordedTrackIndex = Track;
 		RecordedContext = Desired;
 		CurrentRunSerial = RunSerial;
@@ -403,7 +409,7 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 		{
 			AdjustSeconds = bSawFocus ? SawMusicAttack : SawMusicRelease;
 		}
-		Playback->AdjustVolume(AdjustSeconds, Gain);
+		Playback->AdjustVolume(AdjustSeconds, FMath::Pow(10.f, GainDb / 20.f));
 		RecordedGainDb = GainDb;
 	}
 	RecordSawFocus(bSawFocus, GainDb, Now);
@@ -573,6 +579,11 @@ bool FWS2MenuMusicContextTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Shop uses its own loop"), ScoreContext(true, false, false, true) == ERecordedContext::Shop);
 	TestTrue(TEXT("Local pause takes precedence over shop, including LAN"), ScoreContext(true, false, true, true) == ERecordedContext::Pause);
 	TestTrue(TEXT("Leaving a menu restores the arena"), ScoreContext(true, false, false, false) == ERecordedContext::Arena);
+	TestEqual(TEXT("Dedicated shop track needs no extra attenuation"), RecordedContextGainDb(ERecordedContext::Shop, ShopTrack), 0.f);
+	TestEqual(TEXT("Dedicated pause track needs no extra attenuation"), RecordedContextGainDb(ERecordedContext::Pause, PauseTrack), 0.f);
+	TestEqual(TEXT("Shop arena fallback remains attenuated"), RecordedContextGainDb(ERecordedContext::Shop, FirstArenaTrack), -5.f);
+	TestEqual(TEXT("Pause arena fallback remains attenuated"), RecordedContextGainDb(ERecordedContext::Pause, SecondArenaTrack), -9.f);
+	TestEqual(TEXT("Warning still ducks dedicated shop music"), CombatMusicGainDb(RecordedContextGainDb(ERecordedContext::Shop, ShopTrack), true, false), WarningMusicDuckDb);
 	return true;
 }
 
