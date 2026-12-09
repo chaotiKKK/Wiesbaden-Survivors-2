@@ -18,3 +18,10 @@ Windows-ZIP und Android-APK stammen aus demselben Quellstand. Die Android-Paketk
 ### Prüfsummen
 
 `SHA256SUMS.txt` enthält die SHA-256-Werte beider Pakete. Die beiden `.sha256`-Dateien gehören direkt zum jeweiligen Download.
+
+### Geprüft
+
+- **Windows:** Das veröffentlichte ZIP wurde entpackt und gestartet. Der Titelschirm zeigt das neue Bild und die Version 1.1.12. Eine Runde lief bis Welle 2.
+- **Update von 1.1.11:** Mit einer lokalen Testablage wurden Erkennung, Download, SHA-256 und Neustart geprüft. Alle Schritte liefen durch.
+- **Android:** Die APK hat die Kennung `de.wiesbadensurvivors.ws2`, `versionCode` 29, dieselbe Signatur wie 1.1.11 und eine gültige v2-Signatur.
+- **Nicht geprüft:** Ein Lauf auf einem echten Android-Gerät. Es war kein Gerät angeschlossen.
