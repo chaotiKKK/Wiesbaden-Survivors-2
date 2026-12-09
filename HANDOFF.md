@@ -1,5 +1,34 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Figuren und Auswahl: Vorbereitung (9. Dezember 2026)
+
+Im separaten Zweig wird eine rasterförmige Figurenauswahl vorbereitet: Die
+Wahl der Figur und die Bestätigung vor Arena, Einzelspiel und LAN sind zwei
+getrennte Schritte. Die bestehende Figurenvorschau lässt sich im Quellcode
+mit Maus und Berührung drehen. Das Raster zeigt bisher Namen statt Porträts;
+Controller-Drehung und Kleidungsmasken fehlen. Für den neuen Code liegen
+noch kein Unreal-Build und keine Windows-/Android-Bedienprüfung vor.
+
+Die gewünschten neuen Figuren Jasmin mit Hund Henry und Ulrike sind noch
+nicht spielbar. Separate Meshy-/Blender-Arbeiten liegen unter
+`D:/WS2-Meshy-Jasmin-Henry-20261209`,
+`D:/WS2-Ulrike-Fotoreferenz-20261209` und
+`D:/WS2-Sebbo-Meshy-20261209`. Die Fotoentwürfe und Animationen müssen vor
+Integration auf Proportionen, Deformation, Performance, Material und
+Lizenz-/Herkunftsnachweise geprüft werden. Gameplay, Henrys serverseitige
+Zielwahl, LAN-Replikation und plattformübergreifendes Balancing fehlen.
+Foto-Vorlagen bleiben außerhalb des öffentlichen Repositorys.
+
+Freebuff arbeitet weiterhin in einem separaten Checkout; seine Änderungen
+erst nach bestätigter Übergabe prüfen und gezielt übernehmen. Ein neues
+Release mit diesen Änderungen ist nicht veröffentlicht.
+
+Die isolierte UE-5.9-Probe für vier Niagara-Sprites hat den Importlauf mit
+Ergebnis PASS beendet (`D:/WS2-UE59-Assetprobe-20261209/Evidence/niagara-import.json`).
+Es gab im Shaderprotokoll zwei Diagnosen zu Engine-Debugmaterialien. Ein
+sichtbarer Spieltest, Laufzeit- und Android-Nachweis stehen aus; die Effekte
+wurden nicht in das Spiel übernommen.
+
 ## Release 1.1.11 und öffentlicher Update-Test (9. Dezember 2026)
 
 GitHub hat [1.1.11](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.11)

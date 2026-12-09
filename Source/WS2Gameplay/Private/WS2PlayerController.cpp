@@ -55,6 +55,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SUniformGridPanel.h"
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -574,6 +575,9 @@ namespace
 		TArray<FString> ArenaNames;
 		int32 HeroIndex = 0;
 		int32 ArenaIndex = 0;
+		bool bHeroConfirmed = false;
+		TWeakPtr<SButton> HeroFocus;
+		TWeakPtr<SButton> ModeFocus;
 		FString Address = TEXT("127.0.0.1:7777");
 		FString Message;
 	};
@@ -1266,29 +1270,44 @@ namespace
 				];
 		};
 
-		auto HeroButton = [Lobby, ButtonPadding, ButtonSize, AudioWorld = TWeakObjectPtr<UWorld>(World)](const TCHAR* Label, const TCHAR* Tooltip, int32 Direction)
+		const TSharedRef<SUniformGridPanel> HeroGrid = SNew(SUniformGridPanel)
+			.SlotPadding(bTouch ? FMargin(5.f) : FMargin(3.f));
+		const int32 Columns = bTouch ? 2 : 3;
+		for (int32 Index = 0; Index < Lobby->HeroIds.Num(); ++Index)
 		{
-			return SNew(SButton)
+			const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(Lobby->HeroIds[Index]);
+			const FString Name = Hero ? Hero->Name : Lobby->HeroIds[Index];
+			TSharedPtr<SButton> Choice;
+			HeroGrid->AddSlot(Index % Columns, Index / Columns)
+			[
+				SAssignNew(Choice, SButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.ContentPadding(ButtonPadding)
+				.ContentPadding(bTouch ? FMargin(12.f, 24.f) : FMargin(10.f, 15.f))
 				.HAlign(HAlign_Center)
-				.ToolTipText(FText::FromString(Tooltip))
-				.OnClicked_Lambda([Lobby, Direction, AudioWorld]()
+				.ButtonColorAndOpacity_Lambda([Lobby, Index]() -> FSlateColor
 				{
-					const int32 Count = Lobby->HeroIds.Num();
-					if (Count > 0)
-					{
-						Lobby->HeroIndex = (Lobby->HeroIndex + Count + Direction) % Count;
-						WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
-					}
+					return Lobby->HeroIndex == Index ? FLinearColor(0.25f, 0.9f, 0.95f) : FLinearColor::White;
+				})
+				.OnClicked_Lambda([Lobby, Index, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
+				{
+					Lobby->HeroIndex = Index;
+					WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 					return FReply::Handled();
 				})
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(Label))
+					.Text(FText::FromString(Name))
 					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-				];
-		};
+					.AutoWrapText(true)
+				]
+			];
+			if (Index == Lobby->HeroIndex)
+			{
+				InitialFocus = Choice;
+				Lobby->HeroFocus = Choice;
+			}
+		}
+		TSharedPtr<SButton> ModeButton;
 
 		const TSharedRef<SWidget> Preview =
 			SNew(SBorder)
@@ -1329,13 +1348,20 @@ namespace
 					.ColorAndOpacity(Value)
 					.AutoWrapText(true)
 				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+				[
+					SNew(STextBlock)
+					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
+					.Text(FText::FromString(TEXT("Figur antippen oder auswählen · Vorschau durch Ziehen drehen")))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+					.ColorAndOpacity(Muted)
+					.AutoWrapText(true)
+				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
-					[ HeroButton(TEXT("ZURÜCK"), TEXT("Vorherige Spielfigur"), -1) ]
-					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
-					[ HeroButton(TEXT("WEITER"), TEXT("Nächste Spielfigur"), 1) ]
+					SNew(SBox)
+					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
+					[ HeroGrid ]
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
 				[
@@ -1350,13 +1376,77 @@ namespace
 							return FText::GetEmpty();
 						}
 						const WS2::FWeaponDef* Weapon = Db.FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon);
-						return FText::FromString(FString::Printf(TEXT("Startwaffe %s\nFähigkeit %s"),
-							Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name));
+						FString Details = FString::Printf(TEXT("Startwaffe: %s\nFähigkeit: %s"),
+							Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name);
+						if (Weapon && Weapon->Kind == TEXT("melee")) { Details += TEXT("\nKampfstil: Nahkampf"); }
+						else if (Weapon && (Weapon->Kind == TEXT("projectile") || Weapon->Kind == TEXT("hitscan")))
+						{ Details += TEXT("\nKampfstil: Fernkampf"); }
+						if (!Hero->Ability.Description.IsEmpty()) { Details += TEXT("\n") + Hero->Ability.Description; }
+						struct FStatLabel { const TCHAR* Key; const TCHAR* Label; };
+						const FStatLabel Labels[] = {{TEXT("maxHp"), TEXT("Leben")}, {TEXT("armor"), TEXT("Rüstung")},
+							{TEXT("dodge"), TEXT("Ausweichen")}, {TEXT("range"), TEXT("Reichweite")},
+							{TEXT("ranged"), TEXT("Fernkampf")}, {TEXT("melee"), TEXT("Nahkampf")},
+							{TEXT("speed"), TEXT("Tempo")}, {TEXT("dmgP"), TEXT("Schaden")},
+							{TEXT("luck"), TEXT("Glück")}, {TEXT("atkSpd"), TEXT("Angriffstempo")},
+							{TEXT("crit"), TEXT("Kritisch")}, {TEXT("hpRegen"), TEXT("Regeneration")},
+							{TEXT("eng"), TEXT("Technik")}, {TEXT("lifesteal"), TEXT("Lebensraub")},
+							{TEXT("harvest"), TEXT("Ernte")}, {TEXT("expSize"), TEXT("Explosionsgröße")}};
+						for (const FStatLabel& Label : Labels)
+						{
+							if (const float* Amount = Hero->Stats.Find(Label.Key); Amount && *Amount != 0.f)
+							{
+								Details += FString::Printf(TEXT("\n%s: %+.0f"), Label.Label, *Amount);
+							}
+						}
+						return FText::FromString(Details);
 					})
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(Muted)
 					.AutoWrapText(true)
 				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
+				[
+					SNew(SButton)
+					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
+					.IsEnabled_Lambda([Lobby] { return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex); })
+					.ButtonStyle(&WS2InterfaceStyle::Button())
+					.ContentPadding(ButtonPadding)
+					.HAlign(HAlign_Center)
+					.OnClicked_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
+					{
+						Lobby->bHeroConfirmed = true;
+						WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Confirm);
+						if (TSharedPtr<SButton> Focus = Lobby->ModeFocus.Pin()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
+						return FReply::Handled();
+					})
+					[ SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR BESTÄTIGEN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+				[
+					SNew(SButton)
+					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
+					.ButtonStyle(&WS2InterfaceStyle::Button())
+					.ContentPadding(ButtonPadding)
+					.OnClicked_Lambda([OnBack]() { OnBack.ExecuteIfBound(); return FReply::Handled(); })
+					[ SNew(STextBlock).Text(FText::FromString(TEXT("ZUM TITELMENÜ"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SVerticalBox)
+					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Visible : EVisibility::Collapsed; })
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+					[
+						SNew(SButton)
+						.ButtonStyle(&WS2InterfaceStyle::Button())
+						.ContentPadding(ButtonPadding)
+						.OnClicked_Lambda([Lobby]()
+						{
+							Lobby->bHeroConfirmed = false;
+							if (TSharedPtr<SButton> Focus = Lobby->HeroFocus.Pin()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
+							return FReply::Handled();
+						})
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR ÄNDERN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+					]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 				[
 					CycleRow(TEXT("ARENA"), Lobby->ArenaNames, &Lobby->ArenaIndex)
@@ -1373,7 +1463,7 @@ namespace
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
 					[
-						SAssignNew(InitialFocus, SButton)
+						SAssignNew(ModeButton, SButton)
 							.ButtonStyle(&WS2InterfaceStyle::Button())
 						.HAlign(HAlign_Center)
 						.ContentPadding(ButtonPadding)
@@ -1463,7 +1553,9 @@ namespace
 						.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 					]
 				]
+				]
 			];
+		Lobby->ModeFocus = ModeButton;
 
 		const TSharedRef<SWidget> Content = SNew(SSafeZone)
 		[
@@ -1513,7 +1605,15 @@ namespace
 				.Padding(bTouch ? FMargin(18.f, 12.f) : FMargin(72.f, 48.f))
 				[ Content ]
 			];
-		return WS2TitleMenu::WithBackNavigation(LobbyScreen, MoveTemp(OnBack));
+		return WS2TitleMenu::WithBackNavigation(LobbyScreen, FSimpleDelegate::CreateLambda([Lobby, OnBack]()
+		{
+			if (Lobby->bHeroConfirmed)
+			{
+				Lobby->bHeroConfirmed = false;
+				if (TSharedPtr<SButton> Focus = Lobby->HeroFocus.Pin()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
+			}
+			else { OnBack.ExecuteIfBound(); }
+		}));
 	}
 }
 
@@ -3736,6 +3836,23 @@ void AWS2PlayerController::ShowMenu()
 		const WS2::FHeroDef& Choice = Akanusak && Hero.Id == TEXT("leonidas") ? *Akanusak : Hero;
 		Lobby->HeroIds.Add(Choice.Id);
 		Lobby->HeroNames.Add(FString::Printf(TEXT("%s  -  %s"), *Choice.Name, *Choice.Role));
+	}
+	// Keep stable hero IDs and all other characters; only the menu order changes.
+	const FString PreferredHeroes[] = { Akanusak ? TEXT("akanusak") : TEXT("leonidas"),
+		TEXT("sylvia"), TEXT("ulrike"), TEXT("jasmin"), TEXT("sebbo") };
+	int32 TargetIndex = 0;
+	for (const FString& Id : PreferredHeroes)
+	{
+		const int32 Found = Lobby->HeroIds.Find(Id);
+		if (Found != INDEX_NONE)
+		{
+			const FString ChosenId = Lobby->HeroIds[Found];
+			const FString ChosenName = Lobby->HeroNames[Found];
+			Lobby->HeroIds.RemoveAt(Found);
+			Lobby->HeroNames.RemoveAt(Found);
+			Lobby->HeroIds.Insert(ChosenId, TargetIndex);
+			Lobby->HeroNames.Insert(ChosenName, TargetIndex++);
+		}
 	}
 	for (const WS2::FArenaDef& Arena : Db.Arenas)
 	{
