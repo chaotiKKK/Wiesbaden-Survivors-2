@@ -1,5 +1,26 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Release 1.1.11 und öffentlicher Update-Test (9. Dezember 2026)
+
+GitHub hat [1.1.11](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.11)
+um 18:05 Uhr veröffentlicht. Windows x64 und Android ARM64 wurden mit Unreal
+5.9 aus Commit `da6123c` gebaut. GitHub meldet für beide Plattformpakete
+dieselben SHA-256-Werte wie der lokale Build. Der erste Windows-Upload wurde
+nach HTTP 404 wiederholt.
+
+Die unveränderte Windows-Ausgabe 1.1.10 hat über ihren eingebauten Updater
+den öffentlichen Download für 1.1.11 gefunden und das ZIP mit korrekter
+SHA-256 in einem isolierten Profil gespeichert. Aus diesem ZIP wurde
+1.1.11 separat gestartet. Die Android-APK wurde öffentlich heruntergeladen
+und geprüft. Paketkennung und Signatur entsprechen 1.1.10, der Versionscode
+ist 28. Ein Test auf dem Poco und die Kopie auf H: bleiben wegen fehlender
+Geräteverbindung offen.
+
+Im separaten Audiozweig hat der UE-5.9-Lauf zusätzlich die Signale für
+einen bestätigten Kauf und eine Stufenbelohnung ausgelöst. Die GitHub-Version
+1.1.11 ist die Update-Testfassung. Die neue Musik und die Menüsignale sind
+für die nachfolgende Ausgabe vorbereitet.
+
 ## Menü-Audio in Unreal 5.9 (9. Dezember 2026)
 
 Die Audio-Änderungen liegen im Arbeitszweig `ws2/menu-audio` auf der Basis von
