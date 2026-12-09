@@ -54,6 +54,9 @@ void WS2VideoOptions::ResetAll()
 	{
 		User->SetVSyncEnabled(true);
 		User->SetFrameRateLimit(0.f);
+		// The window mode is part of "alle Einstellungen"; without this a
+		// windowed player would stay windowed after the reset.
+		User->SetFullscreenMode(UGameUserSettings::GetDefaultWindowMode());
 		User->ApplySettings(false);
 		User->SaveSettings();
 	}

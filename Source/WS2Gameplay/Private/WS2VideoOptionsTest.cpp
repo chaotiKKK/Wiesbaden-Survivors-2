@@ -28,7 +28,7 @@ namespace
 		return Fresh;
 	}
 
-	int32 RoundFps(float Value)
+	int32 Rounded(float Value)
 	{
 		return FMath::RoundToInt(Value);
 	}
@@ -44,7 +44,8 @@ namespace
 		bool bMusic = true;
 		bool bVSync = true;
 		float FrameLimit = 0.f;
-		const TCHAR* MotionLabel = TEXT("");
+		EWindowMode::Type WindowMode = EWindowMode::WindowedFullscreen;
+		FString MotionLabel;
 
 		void Capture()
 		{
@@ -63,6 +64,7 @@ namespace
 			{
 				bVSync = User->IsVSyncEnabled();
 				FrameLimit = User->GetFrameRateLimit();
+				WindowMode = User->GetFullscreenMode();
 			}
 		}
 
@@ -78,10 +80,15 @@ namespace
 				WS2Settings::SetKey(static_cast<WS2Settings::EBinding>(Index), Keys[Index]);
 			}
 			UWS2MusicSubsystem::SetMusicEnabled(bMusic);
+			for (int32 Try = 0; Try < 3 && MotionLabel != WS2ImpactMotion::Label(); ++Try)
+			{
+				WS2ImpactMotion::Cycle();
+			}
 			if (UGameUserSettings* User = UserSettings())
 			{
 				User->SetVSyncEnabled(bVSync);
 				User->SetFrameRateLimit(FrameLimit);
+				User->SetFullscreenMode(WindowMode);
 				User->ApplySettings(false);
 				User->SaveSettings();
 			}
@@ -146,16 +153,16 @@ bool FWS2OptionsFrameLimitTest::RunTest(const FString& Parameters)
 	User->SetFrameRateLimit(60.f);
 	User->ApplySettings(false);
 	User->SaveSettings();
-	TestEqual(TEXT("engine starts at 60"), RoundFps(GEngine->GetMaxFPS()), 60);
+	TestEqual(TEXT("engine starts at 60"), Rounded(GEngine->GetMaxFPS()), 60);
 
 	const int32 Expected[] = { 120, 144, 0, 60 };
 	for (const int32 Next : Expected)
 	{
 		const float Applied = WS2VideoOptions::CycleFrameLimit();
-		TestEqual(TEXT("button reports the next step"), RoundFps(Applied), Next);
-		TestEqual(TEXT("engine limit follows the button"), RoundFps(GEngine->GetMaxFPS()), Next);
+		TestEqual(TEXT("button reports the next step"), Rounded(Applied), Next);
+		TestEqual(TEXT("engine limit follows the button"), Rounded(GEngine->GetMaxFPS()), Next);
 		UGameUserSettings* Fresh = ReloadFromDisk();
-		TestEqual(TEXT("saved limit follows the button"), RoundFps(Fresh ? Fresh->GetFrameRateLimit() : -1.f), Next);
+		TestEqual(TEXT("saved limit follows the button"), Rounded(Fresh ? Fresh->GetFrameRateLimit() : -1.f), Next);
 	}
 
 	Original.Restore();
@@ -189,6 +196,9 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	UWS2MusicSubsystem::SetMusicEnabled(false);
 	User->SetVSyncEnabled(false);
 	User->SetFrameRateLimit(144.f);
+	const EWindowMode::Type AwayFromDefault = UGameUserSettings::GetDefaultWindowMode() == EWindowMode::Windowed
+		? EWindowMode::WindowedFullscreen : EWindowMode::Windowed;
+	User->SetFullscreenMode(AwayFromDefault);
 	User->ApplySettings(false);
 	User->SaveSettings();
 
@@ -197,21 +207,31 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 
 	WS2VideoOptions::ResetAll();
 
-	TestEqual(TEXT("master volume"), RoundFps(WS2Settings::Level(WS2Settings::EVolume::Master) * 100.f), 100);
-	TestEqual(TEXT("music volume"), RoundFps(WS2Settings::Level(WS2Settings::EVolume::Music) * 100.f), 100);
-	TestEqual(TEXT("effects volume"), RoundFps(WS2Settings::Level(WS2Settings::EVolume::Effects) * 100.f), 100);
+	TestEqual(TEXT("master volume"), Rounded(WS2Settings::Level(WS2Settings::EVolume::Master) * 100.f), 100);
+	TestEqual(TEXT("music volume"), Rounded(WS2Settings::Level(WS2Settings::EVolume::Music) * 100.f), 100);
+	TestEqual(TEXT("effects volume"), Rounded(WS2Settings::Level(WS2Settings::EVolume::Effects) * 100.f), 100);
 	TestEqual(TEXT("colour vision"), static_cast<int32>(WS2Settings::ColorVision()), static_cast<int32>(EColorVisionDeficiency::NormalVision));
 	TestEqual(TEXT("text size"), WS2InterfaceStyle::TextPercent(), 100);
 	TestEqual(TEXT("camera effects"), FString(WS2ImpactMotion::Label()), FString(TEXT("KAMERAEFFEKTE VOLL")));
-	TestTrue(TEXT("fire key"), WS2Settings::Key(WS2Settings::EBinding::Fire) == WS2Settings::DefaultKey(WS2Settings::EBinding::Fire));
+	for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
+	{
+		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(Index);
+		TestTrue(FString::Printf(TEXT("binding %d is back at its default"), Index),
+			WS2Settings::Key(Binding) == WS2Settings::DefaultKey(Binding));
+	}
+	TestEqual(TEXT("display mode is back at its default"),
+		static_cast<int32>(User->GetFullscreenMode()), static_cast<int32>(UGameUserSettings::GetDefaultWindowMode()));
 	TestTrue(TEXT("music is on"), UWS2MusicSubsystem::IsMusicEnabled());
 	TestTrue(TEXT("V-Sync is on"), User->IsVSyncEnabled());
-	TestEqual(TEXT("frame rate is unlimited"), RoundFps(User->GetFrameRateLimit()), 0);
-	TestEqual(TEXT("engine frame rate is unlimited"), RoundFps(GEngine->GetMaxFPS()), 0);
+	TestEqual(TEXT("frame rate is unlimited"), Rounded(User->GetFrameRateLimit()), 0);
+	TestEqual(TEXT("engine frame rate is unlimited"), Rounded(GEngine->GetMaxFPS()), 0);
 
 	UGameUserSettings* Fresh = ReloadFromDisk();
 	TestTrue(TEXT("new start keeps V-Sync on"), Fresh ? Fresh->IsVSyncEnabled() : false);
-	TestEqual(TEXT("new start keeps unlimited"), RoundFps(Fresh ? Fresh->GetFrameRateLimit() : -1.f), 0);
+	TestEqual(TEXT("new start keeps unlimited"), Rounded(Fresh ? Fresh->GetFrameRateLimit() : -1.f), 0);
+	TestEqual(TEXT("new start keeps the default display mode"),
+		static_cast<int32>(Fresh ? Fresh->GetFullscreenMode() : EWindowMode::Fullscreen),
+		static_cast<int32>(UGameUserSettings::GetDefaultWindowMode()));
 	bool bSavedMusic = false;
 	TestTrue(TEXT("music flag saved"), GConfig && GConfig->GetBool(TEXT("WS2.Audio"), TEXT("MusicEnabled"), bSavedMusic, GGameUserSettingsIni));
 	TestTrue(TEXT("saved music flag is on"), bSavedMusic);
