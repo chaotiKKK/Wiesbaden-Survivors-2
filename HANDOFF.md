@@ -21,6 +21,25 @@ einen bestätigten Kauf und eine Stufenbelohnung ausgelöst. Die GitHub-Version
 1.1.11 ist die Update-Testfassung. Die neue Musik und die Menüsignale sind
 für die nachfolgende Ausgabe vorbereitet.
 
+## Spieler-Schrittklänge (9. Dezember 2026)
+
+Vier SoundWave-Assets unter `Content/Art/Audio/Footsteps` stammen aus Kenney
+RPG Audio 1.0, CC0 1.0. Die Original-OGGs wurden gegen die SHA-256-Angaben
+des [Spiegels](https://github.com/euuuuuuan/moonshard-warden-public/blob/897d26af64aab4003b057b3910a7118279b927d8/CREDITS.md)
+geprüft. [Originalquelle](https://kenney.nl/assets/rpg-audio).
+Die Quellen und Filterung sind in `D:/WS2-Schritte-20261209/HERKUNFT.md`
+festgehalten, der Import ist mit `Tools/import_footsteps.py` reproduzierbar.
+
+Der lokal gesteuerte Pawn spielt bei jeweils 140 cm akzeptierter Bewegung eine
+der vier Varianten. Stillstand, Blockade, Pause, Shop, Ausweichen und Down
+setzen den Zähler zurück. Die Signale nutzen den Effektlautstärkeregler. Der
+UE-5.9-Editor-Build und `WS2.Audio.FootstepCadence` bestanden. Im UE-5.9-
+Spieltest wurden alle vier Varianten bei laufender Bewegung ausgelöst; Beleg
+`outputs/ws2-audio/unreal59-footsteps-trace.log`. Dieser Lauf belegt die
+Auslösung auf dem lokalen Windows-Prüfstand. Ein Hörtest der Mischung, die
+Oberflächenzuordnung, der verpackte Android-Build und ein LAN-Gegenlauf stehen
+noch aus. Freebuffs Änderungen sind noch nicht in diesem Zweig.
+
 ## Effektserie und Schrittklänge (9. Dezember 2026)
 
 Im separaten Prüfprojekt `D:/WS2-UE59-Assetprobe-20261209` wurden vier Niagara-
