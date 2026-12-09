@@ -21,6 +21,26 @@ einen bestätigten Kauf und eine Stufenbelohnung ausgelöst. Die GitHub-Version
 1.1.11 ist die Update-Testfassung. Die neue Musik und die Menüsignale sind
 für die nachfolgende Ausgabe vorbereitet.
 
+## Effektserie und Schrittklänge (9. Dezember 2026)
+
+Im separaten Prüfprojekt `D:/WS2-UE59-Assetprobe-20261209` wurden vier Niagara-
+Lightweight-Systeme für Funken, Mündungsfeuer, Staub und Abschuss-Splash
+angelegt, gespeichert und in einem zweiten UE-5.9-Lauf erneut geladen. Der
+Strukturbericht `Evidence/niagara-structure-reload.json` belegt zwölf Bilder
+im 4×3-Atlas, ein Drittel Sekunde Lebensdauer, einen Burst und die Ausrichtung
+des Spritzers parallel zum Boden. UE 5.9 verwendet am Sprite-Renderer
+`sub_image_blend`. Der Strukturtest läuft mit NullRHI und prüft keine Shader,
+keine sichtbare Wiedergabe und keinen Kampf. Der Bild- und Laufzeittest auf
+Windows und Android sowie die Integration in den gemeinsamen Stand stehen aus.
+Den Abschuss-Splash beim bestehenden replizierten Kill-Ereignis auslösen und
+dessen Begrenzung für dichte Wellen erhalten.
+
+Vier vorbereitete Schrittklänge stehen in `D:/WS2-Schritte-20261209`. Die
+Originale stammen aus Kenney RPG Audio 1.0 unter CC0, Herkunft und SHA-256
+sind in `HERKUNFT.md` dokumentiert. Die mono-WAVs haben 32 kHz und −9 dBFS
+Peak. Auswahl nach Oberfläche, Bewegung, Charakter, Mischung und ein Spieltest
+sind noch offen. Die Dateien sind noch nicht in ein Spielpaket aufgenommen.
+
 ## Menü-Audio Nachprüfung (9. Dezember 2026)
 
 Lobby-Auswahl, Shop-Neuwürfeln, Reservieren, Weiter und weitere Optionen nutzen
