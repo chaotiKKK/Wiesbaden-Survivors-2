@@ -32,6 +32,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
+#include "HAL/PlatformTime.h"
 #include "IPAddress.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/Box2D.h"
@@ -1062,10 +1063,12 @@ namespace
 		return bTouch ? Touch : Desktop;
 	}
 
-	TSharedRef<SWidget> MakeVolumeRow(const TCHAR* Label, WS2Settings::EVolume Channel, bool bTouch)
+	TSharedRef<SWidget> MakeVolumeRow(UWorld* World, const TCHAR* Label, WS2Settings::EVolume Channel, bool bTouch)
 	{
 		const FText Caption = FText::FromString(Label);
 		const float TextSize = bTouch ? 27.f : 16.f;
+		const TSharedRef<double> LastSoundAt = MakeShared<double>(-1.0);
+		const TWeakObjectPtr<UWorld> AudioWorld(World);
 		return SNew(SBox).MinDesiredHeight(bTouch ? 72.f : 40.f)
 			[
 				SNew(SHorizontalBox)
@@ -1084,7 +1087,17 @@ namespace
 					.AccessibleText(Caption)
 					.Value_Lambda([Channel] { return WS2Settings::Level(Channel); })
 					.StepSize(0.05f)
-					.OnValueChanged_Lambda([Channel](float Level) { WS2Settings::SetLevel(Channel, Level); })
+					.OnValueChanged_Lambda([Channel, AudioWorld, LastSoundAt](float Level)
+					{
+						const float Previous = WS2Settings::Level(Channel);
+						WS2Settings::SetLevel(Channel, Level);
+						const double Now = FPlatformTime::Seconds();
+						if (WS2Settings::Level(Channel) != Previous && (*LastSoundAt < 0.0 || Now - *LastSoundAt >= 0.15))
+						{
+							WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
+							*LastSoundAt = Now;
+						}
+					})
 					.OnMouseCaptureEnd(FSimpleDelegate::CreateStatic(&WS2Settings::Save))
 					.OnControllerCaptureEnd(FSimpleDelegate::CreateStatic(&WS2Settings::Save))
 				]
@@ -4323,9 +4336,9 @@ void AWS2PlayerController::ShowOptionsMenu()
 	const bool bTouch = UseMobileTouchLayout();
 	const bool bFromRun = PauseWidget.IsValid();
 	const TSharedRef<SWidget> AudioBody = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Gesamt"), WS2Settings::EVolume::Master, bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Gesamt"), WS2Settings::EVolume::Master, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[ MakeMusicToggle(GetWorld(), bTouch) ];
 	const TSharedRef<SWidget> ReadBody = SNew(SVerticalBox)
@@ -5553,6 +5566,7 @@ void AWS2PlayerController::RecycleShopWeapon(int32 Slot)
 	if (!IsLocalController() || PauseWidget.IsValid() || HasRunOutcome() || !HudState.IsValid()
 		|| !HudState->bShopOpen || !HudState->bCanSkipShop || !HudState->ShopWeaponSlots.IsValidIndex(Slot)
 		|| HudState->ShopWeaponSlots[Slot].Refund <= 0) return;
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
 	if (HasAuthority()) ServerRecycleShopWeapon_Implementation(Slot, HudState->ShopRevision);
 	else ServerRecycleShopWeapon(Slot, HudState->ShopRevision);
 }
