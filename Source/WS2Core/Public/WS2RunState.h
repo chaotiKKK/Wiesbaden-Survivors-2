@@ -342,6 +342,9 @@ struct FWS2RunState
 	bool bEvadeAvailable = false;
 	float EvadeCooldownLeft = 0.f;
 	float EvadeCooldownLength = 0.f;
+	float AdrenalineSecondsLeft = 0.f;
+	/** Full surge duration, so the HUD never re-reads the tuning for its bar. */
+	float AdrenalineLength = 0.f;
 
 	// Shop / level-up flow -------------------------------------------------
 	bool bShopOpen = false;

@@ -4,6 +4,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "WS2Arena.h"
+#include "WS2Audio.h"
+#include "WS2EvadeFeel.h"
 #include "WS2EvadePath.h"
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
@@ -41,6 +43,43 @@ float AWS2PlayerPawn::GetEvadeCooldownLeft() const
 bool AWS2PlayerPawn::IsEvading() const
 {
 	return HasAuthority() ? EvadeGoalDistance > 0.0 : EvadeMotionEndAt > HeroAbilityNow();
+}
+
+float AWS2PlayerPawn::GetAdrenalineSecondsLeft() const
+{
+	return HasAdrenaline() ? WS2EvadeFeel::RemainingSeconds(AdrenalineUntil, HeroAbilityNow()) : 0.f;
+}
+
+bool AWS2PlayerPawn::HasAdrenaline() const
+{
+	return WS2EvadeFeel::HasAdrenaline(AdrenalineUntil, HeroAbilityNow());
+}
+
+bool AWS2PlayerPawn::TryPerfectEvade(EWS2IncomingDamage Kind)
+{
+	if (Kind == EWS2IncomingDamage::Poison)
+	{
+		return false;
+	}
+	const double Now = HeroAbilityNow();
+	if (!IsEvading() || !WS2EvadeFeel::IsInvulnerable(EvadeStartedAt, Now))
+	{
+		return false;
+	}
+	if (!bEvadeRewarded)
+	{
+		bEvadeRewarded = true;
+		AdrenalineUntil = FMath::Max(AdrenalineUntil, static_cast<float>(Now) + WS2EvadeFeel::AdrenalineSeconds());
+		// The dash line turns gold only when the dodge actually absorbed a hit;
+		// the HUD card then carries the remaining surge time.
+		EvadeCue.Tint = FColor(255, 211, 106, 220);
+		EvadeCue.Radius = 13.f;
+		ForceNetUpdate();
+		// A dedicated rising cue separates the perfect dodge from a normal
+		// critical hit; the HUD banner confirms it at the same moment.
+		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::PerfectEvade), GetActorLocation());
+	}
+	return true;
 }
 
 void AWS2PlayerPawn::ConsumeEvadeInput(const FVector2D& Direction)
@@ -81,7 +120,9 @@ void AWS2PlayerPawn::BeginEvade(const FVector2D& Direction)
 		return;
 	}
 	const float Now = HeroAbilityNow();
-	if (Now < EvadeReadyAt || IsEvading() || Direction.ContainsNaN() ||
+	// The HUD clamps a tiny negative remainder to zero. Use the same tolerance
+	// here so a dash shown as ready cannot be rejected on a float boundary.
+	if (Now + KINDA_SMALL_NUMBER < EvadeReadyAt || IsEvading() || Direction.ContainsNaN() ||
 		Direction.SizeSquared() < 0.01 || Direction.SizeSquared() > 1.01)
 	{
 		return;
@@ -104,6 +145,8 @@ void AWS2PlayerPawn::BeginEvade(const FVector2D& Direction)
 	EvadeGoalDistance = Distance;
 	EvadeTravelled = 0.0;
 	EvadeElapsed = 0.f;
+	EvadeStartedAt = Now;
+	bEvadeRewarded = false;
 	EvadeReadyAt = Now + EvadeCooldown;
 	EvadeMotionEndAt = Now + EvadeDuration;
 	const FVector2D WorldStart = Arena->ArenaToWorld(Position);

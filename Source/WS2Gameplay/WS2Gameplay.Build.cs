@@ -11,7 +11,7 @@ public class WS2Gameplay : ModuleRules
 			"Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "Sockets", "Networking",
 			"WS2Core", "WS2UI"
 		});
-		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "AudioExtensions", "AnimGraphRuntime" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "AudioExtensions", "AnimGraphRuntime", "ImageWrapper" });
 		if (Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Android)
 		{
 			PrivateDependencyModuleNames.Add("OpenSSL");

@@ -68,6 +68,8 @@ public:
 
 	void ApplyContactDamage(float Amount, EWS2IncomingDamage Kind = EWS2IncomingDamage::Unspecified,
 		const FVector2D& TowardSource = FVector2D::ZeroVector);
+	/** Source multiplier applied before armor; shared with the evade proof. */
+	static float IncomingDamageMultiplier(EWS2IncomingDamage Kind);
 	const FWS2PlayerDamageCue& GetDamageCue() const { return DamageCue; }
 	void Heal(float Amount);
 	void ReviveAt(const FVector& Location);
@@ -79,6 +81,9 @@ public:
 	void RefreshDartMagazineView();
 	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
 	float GetDartReloadSecondsLeft() const;
+	/** True when the last reload proof captured the held weapon visible. */
+	bool WasReloadPoseCaptured() const { return bReloadPoseCaptured; }
+	void SetReloadPoseCaptured(bool bCaptured) { bReloadPoseCaptured = bCaptured; }
 	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
 	TOptional<FVector> GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const;
 	FVector GetEyeBeamOrigin(const FVector2D& Direction) const;
@@ -102,6 +107,7 @@ public:
 	/** Adds to an empty slot or upgrades a matching weapon in place. */
 	UWS2WeaponComponent* AddOrUpgradeWeapon(const FString& WeaponId, int32 Tier);
 	UWS2WeaponComponent* GetWeapon() const { return Weapon; }
+	const FWS2WeaponFireView& GetWeaponFireView() const { return WeaponFireView; }
 	/** Direct player fire input; the server remains the firing authority. */
 	void FireInput();
 	UFUNCTION(Server, Reliable)
@@ -114,6 +120,9 @@ public:
 	void RequestEvade();
 	float GetEvadeCooldownLeft() const;
 	bool IsEvading() const;
+	/** Remaining seconds of the perfect-dodge fire-rate surge, zero when inactive. */
+	float GetAdrenalineSecondsLeft() const;
+	bool HasAdrenaline() const;
 	const FWS2AbilityCue& GetEvadeCue() const { return EvadeCue; }
 	static constexpr float EvadeCooldown = 1.60f;
 
@@ -242,6 +251,8 @@ private:
 	void BeginEvade(const FVector2D& Direction);
 	void AdvanceEvade(float DeltaSeconds, const AWS2Arena& Arena);
 	void FinishEvade(const TCHAR* Reason);
+	/** Absorbs an avoidable hit during the dodge and arms the perfect-dodge surge once. */
+	bool TryPerfectEvade(EWS2IncomingDamage Kind);
 	void StepEvadeProof(float DeltaSeconds);
 
 	UFUNCTION(Server, Reliable)
@@ -309,6 +320,9 @@ private:
 	UPROPERTY(Replicated)
 	float DartReloadReadyAt = 0.f;
 
+	/** Verification-only: set when the reload-pose screenshot saw the held mesh. */
+	bool bReloadPoseCaptured = false;
+
 	FName LoadedWeaponLook = NAME_None;
 	TArray<FName> LoadedCarriedWeaponIds;
 	FName WeaponCarryBone;
@@ -335,6 +349,15 @@ private:
 	float EvadeMotionEndAt = 0.f;
 	UPROPERTY(ReplicatedUsing = OnRep_EvadeCue)
 	FWS2AbilityCue EvadeCue;
+
+	/** Server-only start of the current dash, used by the i-frame check. */
+	float EvadeStartedAt = 0.f;
+
+	/** Server end of the fire-rate surge granted by a perfect dodge. */
+	UPROPERTY(Replicated)
+	float AdrenalineUntil = 0.f;
+
+	bool bEvadeRewarded = false;
 
 	UPROPERTY(Replicated)
 	FVector2D AimDir = FVector2D(1.f, 0.f);

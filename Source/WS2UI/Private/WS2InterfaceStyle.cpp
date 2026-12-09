@@ -47,6 +47,11 @@ namespace
 	}
 }
 
+const FSlateBrush* WS2InterfaceStyle::ProgressFill()
+{
+	return FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+}
+
 const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
 {
 	const auto Surface = [](const FLinearColor& Fill, const FLinearColor& Border)

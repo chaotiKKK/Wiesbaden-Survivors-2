@@ -6,9 +6,12 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
 #include "UnrealClient.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "WS2Dart.h"
 #include "WS2GameState.h"
 #include "WS2HeroHandPose.h"
 #include "WS2PackageTrace.h"
@@ -290,8 +293,10 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		Age < Duration;
 	const bool bDartInFlight = Id == TEXT("dart") && bRecent && !WeaponFireView.bDartWindup && Age >= 0.f && Age < 0.044f;
 	const bool bDartReloading = Id == TEXT("dart") && WeaponFireView.bDartReloading;
+	const float ReloadProgress = bDartReloading
+		? 1.f - FMath::Clamp(GetDartReloadSecondsLeft() / WS2Dart::ReloadSeconds, 0.f, 1.f) : 0.f;
 	const bool bCrateReleased = Id == TEXT("getraenkekisten") && bRecent && Age >= 0.f && Age < 0.30f;
-	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bDartReloading || bCrateReleased);
+	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bCrateReleased);
 	BladeForegroundView.Reset();
 	BladeEdgeOpacity = 0.f;
 	UpdateCarriedWeaponPresentation(Key);
@@ -303,13 +308,43 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 
 	const float Phase = bRecent ? FMath::Clamp(Age / Duration, 0.f, 1.f) : 1.f;
 	const FVector2D Facing = ResolveWeaponFacing(Id, Phase);
-	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
+	const WS2WeaponVisual::FAttackPose Motion = bDartReloading
+		? WS2WeaponVisual::ReloadPose(Id, ReloadProgress)
+		: WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
 	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion);
 	if (!Hand.IsSet() && bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
 	{
 		Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
 	}
 	HeldWeapon->SetRelativeTransform(HeldWeaponPose(Body, Facing, Motion, Hand));
+#if !UE_BUILD_SHIPPING
+	// Verification-only: capture the visible magazine reload at its midpoint.
+	static const FString ReloadShotStem = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2reloadproofshot="), Value) && !Value.IsEmpty())
+		{
+			return FPaths::ConvertRelativePathToFull(Value);
+		}
+		return FString();
+	}();
+	static bool bReloadShotRequested = false;
+	if (!ReloadShotStem.IsEmpty() && !bReloadShotRequested && bDartReloading && IsLocallyControlled()
+		&& !FScreenshotRequest::IsScreenshotRequested())
+	{
+		const float Left = GetDartReloadSecondsLeft();
+		if (Left <= WS2Dart::ReloadSeconds * 0.62f && Left >= WS2Dart::ReloadSeconds * 0.38f)
+		{
+			bReloadShotRequested = true;
+			bReloadPoseCaptured = HeldWeapon->IsVisible();
+			const FString ShotPath = ReloadShotStem + TEXT(".png");
+			IFileManager::Get().MakeDirectory(*FPaths::GetPath(ShotPath), true);
+			FScreenshotRequest::RequestScreenshot(ShotPath, true, false);
+			WS2PackageTrace::Write(FString::Printf(TEXT("RELOAD PROOF SHOT path=%s left=%.3f visible=%d"),
+				*ShotPath, Left, bReloadPoseCaptured ? 1 : 0));
+		}
+	}
+#endif
 	if (bRecent && (Id == TEXT("knife") || Id == TEXT("kettensaege")))
 	{
 		if (APlayerController* View = GetWorld()->GetFirstPlayerController(); View && View->IsLocalController())

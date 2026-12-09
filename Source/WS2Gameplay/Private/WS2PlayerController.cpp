@@ -31,6 +31,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
+#include "HAL/PlatformTime.h"
 #include "IPAddress.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/Box2D.h"
@@ -41,6 +42,9 @@
 #include "Net/UnrealNetwork.h"
 #include "SceneView.h"
 #include "HAL/FileManager.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
 #include "SocketSubsystem.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
@@ -62,6 +66,7 @@
 #include "WS2CameraInputProof.h"
 #include "WS2Crowd.h"
 #include "WS2Dart.h"
+#include "WS2EvadeFeel.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2HeroPreview.h"
@@ -2003,6 +2008,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	{
 		ShowHud(HudState);
 	}
+	UpdateHudCapture();
 	// A new incoming-damage cue drives the screen wash; direction stays with the
 	// projected damage arc. Only the local pawn produces cues, so co-op partners
 	// never flash their team-mate's screen.
@@ -2152,6 +2158,11 @@ void AWS2PlayerController::UpdateNetStatProof()
 	}
 }
 
+float AWS2PlayerController::GetHudAdrenalineSecondsLeft() const
+{
+	return HudState.IsValid() ? HudState->AdrenalineSecondsLeft : 0.f;
+}
+
 void AWS2PlayerController::RefreshHudState()
 {
 	if (!HudState.IsValid())
@@ -2189,6 +2200,8 @@ void AWS2PlayerController::RefreshHudState()
 	HudState->bEvadeAvailable = false;
 	HudState->EvadeCooldownLeft = 0.f;
 	HudState->EvadeCooldownLength = 0.f;
+	HudState->AdrenalineSecondsLeft = 0.f;
+	HudState->AdrenalineLength = 0.f;
 	if (const AWS2PlayerPawn* LocalPawn = IsLocalController() ? GetPawn<AWS2PlayerPawn>() : nullptr)
 	{
 		HudState->Ability = LocalPawn->GetHeroAbilityHud();
@@ -2199,7 +2212,94 @@ void AWS2PlayerController::RefreshHudState()
 			!NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress && !LocalPawn->bDown;
 		HudState->EvadeCooldownLeft = LocalPawn->GetEvadeCooldownLeft();
 		HudState->EvadeCooldownLength = AWS2PlayerPawn::EvadeCooldown;
+		HudState->AdrenalineSecondsLeft = LocalPawn->GetAdrenalineSecondsLeft();
+		HudState->AdrenalineLength = WS2EvadeFeel::AdrenalineSeconds();
 	}
+#if !UE_BUILD_SHIPPING
+	// Verification-only HUD state: show every bar so one capture can check its color.
+	static const bool bAllBarsProof = FParse::Param(FCommandLine::Get(), TEXT("ws2hudallbars"));
+	if (bAllBarsProof)
+	{
+		HudState->DartRounds = WS2Dart::MagazineSize;
+		HudState->DartReloadLeft = 0.f;
+		HudState->bBossAlive = true;
+		HudState->BossName = TEXT("HUD-FARBPRÜFUNG");
+		HudState->BossHpPct = 0.60f;
+		HudState->BossPhase = 1;
+	}
+#endif
+}
+
+void AWS2PlayerController::UpdateHudCapture()
+{
+#if !UE_BUILD_SHIPPING
+	// Verification-only: one full-viewport capture after the HUD has painted.
+	// The all-bars and mobile layout switches are separate so the same path
+	// captures every combination at any resolution.
+	static const FString CapturePath = []()
+	{
+		FString Value;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("ws2hudshot="), Value) || Value.IsEmpty())
+		{
+			return FString();
+		}
+		return FPaths::ConvertRelativePathToFull(Value);
+	}();
+	if (CapturePath.IsEmpty() || bHudCaptureRequested || !HudWidget.IsValid() || !HudState.IsValid()
+		|| !HudState->bWaveActive || HudState->bShopOpen || HudState->bPlayerDown || HasRunOutcome())
+	{
+		return;
+	}
+	// Wait for the first performance sample. Before it, the FPS row shows the
+	// pre-sample zero and the capture is not a truthful HUD picture.
+	if (HudState->AvgFps < 1.f)
+	{
+		HudCaptureFirstSampleAt = -1.0;
+		HudCaptureReadyAt = -1.0;
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (HudCaptureFirstSampleAt < 0.0)
+	{
+		HudCaptureFirstSampleAt = Now;
+	}
+	// Wait for the second 5 s performance bucket. The first bucket still
+	// includes the shader warm-up hitch, so it is not a settled FPS value.
+	if (Now - HudCaptureFirstSampleAt < 5.5)
+	{
+		return;
+	}
+#if WITH_EDITOR
+	// Finish any shader warm-up before the capture. The engine draws its
+	// "Preparing Shaders" progress over the viewport while compilation runs.
+	if (!bHudCaptureShadersFinished)
+	{
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		bHudCaptureShadersFinished = true;
+	}
+#endif
+	if (HudCaptureReadyAt < 0.0)
+	{
+		HudCaptureReadyAt = FPlatformTime::Seconds();
+	}
+	// Let the HUD repaint with the live FPS value and the shader overlay clear.
+	if (FPlatformTime::Seconds() - HudCaptureReadyAt < 0.5 || FScreenshotRequest::IsScreenshotRequested())
+	{
+		return;
+	}
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(CapturePath), true);
+	FScreenshotRequest::RequestScreenshot(CapturePath, true, false);
+	bHudCaptureRequested = true;
+	const FIntPoint ViewportSize = GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport
+		? GEngine->GameViewport->Viewport->GetSizeXY() : FIntPoint(0, 0);
+	UE_LOG(LogWS2Net, Display, TEXT("HUD CAPTURE file=%s viewport=%dx%d wave=%d fps=%.0f allbars=%d mobile=%d"),
+		*CapturePath, ViewportSize.X, ViewportSize.Y, HudState->Wave, HudState->AvgFps,
+		FParse::Param(FCommandLine::Get(), TEXT("ws2hudallbars")) ? 1 : 0,
+		FParse::Param(FCommandLine::Get(), TEXT("ws2mobilehudproof")) ? 1 : 0);
+#endif
 }
 
 void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)

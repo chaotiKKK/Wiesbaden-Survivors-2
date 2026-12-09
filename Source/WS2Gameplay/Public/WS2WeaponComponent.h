@@ -34,11 +34,25 @@ public:
 	const WS2::FWeaponDef* GetDef() const { return Def; }
 	int32 GetTier() const { return Tier; }
 	float GetCheckpointCooldown() const { return Cooldown; }
+	/** Current shot interval after attack speed, the value the cooldown uses. */
+	float GetAttackInterval() const;
 	uint64 GetCheckpointRandomState() const { return Rng.State; }
 	void RestoreCheckpointTiming(float InCooldown, uint64 InRandomState, int32 InDartRounds = INDEX_NONE);
 	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
 	FString GetDisplayName() const { return Def ? Def->Name : FString(TEXT("-")); }
 	FString GetLastBehavior() const { return LastBehavior; }
+	/** Monotonic count of chaingun shots; the fire-rate proof measures cadence from it. */
+	uint64 GetShotSerial() const { return ShotSerial; }
+	float GetLastShotAt() const { return LastShotAt; }
+	/** Sustained-fire bloom in radians on top of the tier spread. */
+	float GetSpreadBloom() const { return SpreadBloom; }
+	float GetBaseSpread() const;
+	float GetEffectiveSpread() const;
+	float GetLastShotSpread() const { return LastShotSpread; }
+	float GetLastShotBloom() const { return LastShotBloom; }
+	static bool IsSpreadBloomEnabled();
+	/** The fire-rate proof pauses auto-fire to measure bloom recovery. */
+	void SetAutoFireEnabled(bool bEnabled) { bAutoFireEnabled = bEnabled; }
 	float GetRange() const;
 
 	/** Fires once regardless of cooldown; the content proof uses this on every tier row. */
@@ -50,6 +64,9 @@ private:
 	void CancelDartThrow();
 	void RefreshDartMagazineView() const;
 	void FireAt(const FVector2D& From, const FVector2D& Target, bool bFromInput = false);
+	float GetBloomPerShot() const;
+	float GetBloomMax() const;
+	void UpdateSpreadBloom(float DeltaTime);
 
 	FString WeaponId;
 	int32 Tier = 0;
@@ -57,6 +74,12 @@ private:
 	bool bAutoEquipDefault = true;
 
 	float Cooldown = 0.f;
+	float SpreadBloom = 0.f;
+	float LastShotSpread = 0.f;
+	float LastShotBloom = 0.f;
+	bool bAutoFireEnabled = true;
+	uint64 ShotSerial = 0;
+	float LastShotAt = 0.f;
 	int32 DartRoundsRemaining = INDEX_NONE;
 	TOptional<FVector2D> PendingDartDirection;
 	bool bManualDartThrow = false;

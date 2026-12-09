@@ -6,6 +6,7 @@
 #include "WS2Data.h"
 #include "WS2RunState.h"
 #include "WS2FrameProbe.h"
+#include "WS2FireRateProof.h"
 #include "WS2IntermissionQueue.h"
 #include "WS2GameMode.generated.h"
 
@@ -108,6 +109,7 @@ public:
 
 private:
 	friend class FWS2IntermissionIntegrationTest;
+	friend struct FWS2WeaponRateProof;
 	static constexpr int32 StartingMaterials = 46;
 	void SpawnWorld();
 	void EnsurePlayerForController(APlayerController* Controller);
@@ -127,6 +129,7 @@ private:
 	void SyncMaterialView();
 	void CheckAutomation(float RealTime);
 	void TickWeaponAudioProof(float RealTime);
+	void TickReloadProof(float RealTime);
 	void TickShopIntermissionProof();
 	void TickCampaignProof();
 	void TickRunOutcomeProof();
@@ -330,6 +333,13 @@ private:
 	int32 WeaponAudioProofIndex = 0;
 	int32 WeaponAudioProofFired = 0;
 	float WeaponAudioProofNextAt = 1.5f;
+	bool bReloadProof = false;
+	bool bReloadProofStarted = false;
+	bool bReloadProofFinished = false;
+	float ReloadProofStartedAt = -1.f;
+	float ReloadProofWaitUntil = -1.f;
+	/** Fire-rate proof state; the struct and WS2FireRateProof.cpp own the run. */
+	FWS2WeaponRateProof WeaponRateProof;
 	bool bWorldReady = false;
 	bool bRunStarted = false;
 	int32 RunSerial = 0;

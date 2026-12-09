@@ -125,6 +125,9 @@ public:
 	UFUNCTION(Exec)
 	void WS2OpenUpdatePage();
 
+	/** Read-only Adrenalin value from the local HUD state, for HUD/render proofs. */
+	float GetHudAdrenalineSecondsLeft() const;
+
 protected:
 	virtual void CreateTouchInterface() override;
 
@@ -157,6 +160,7 @@ private:
 	void OnRep_MaterialPickupReceipt();
 
 	void RefreshHudState();
+	void UpdateHudCapture();
 	void PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus);
 	void ShowStudioIntro();
 	/** Optional visual mod start; only reached through -ws2brandmauer=1. */
@@ -246,6 +250,10 @@ private:
 	TSharedPtr<SWS2Hud> HudWidget;
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
+	double HudCaptureFirstSampleAt = -1.0;
+	double HudCaptureReadyAt = -1.0;
+	bool bHudCaptureShadersFinished = false;
+	bool bHudCaptureRequested = false;
 	TSharedPtr<SWidget> MobileActionWidget;
 	TSharedPtr<SWidget> MobileMenuWidget;
 	TSharedPtr<SWidget> LanChatWidget;

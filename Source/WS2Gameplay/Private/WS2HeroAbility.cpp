@@ -1,5 +1,6 @@
 #include "WS2PlayerPawn.h"
 #include "WS2AbilityTuning.h"
+#include "WS2EvadeFeel.h"
 
 #include "GameFramework/GameStateBase.h"
 #include "WS2Arena.h"
@@ -117,6 +118,9 @@ void AWS2PlayerPawn::ResetHeroAbility()
 	HeroAbilityLastEmergencyWave = INDEX_NONE;
 	AbilityMoveUntil = AbilityAttackUntil = AbilityCritUntil = AbilityArmorUntil = 0.f;
 	AbilityProtectionUntil = AbilityPoisonUntil = 0.f;
+	AdrenalineUntil = 0.f;
+	EvadeStartedAt = 0.f;
+	bEvadeRewarded = false;
 	AbilityEmitter = EAbilityEmitter::None;
 	WaterAbilityTicksLeft = 0;
 	BullseyeTargetSlot = INDEX_NONE;
@@ -126,7 +130,8 @@ void AWS2PlayerPawn::ResetHeroAbility()
 
 float AWS2PlayerPawn::GetAttackSpeedPct() const
 {
-	return AttackSpeedPct + (AbilityAttackUntil > 0.f && HeroAbilityNow() < AbilityAttackUntil ? AbilityAttackBonus : 0.f);
+	const float Surge = HasAdrenaline() ? WS2EvadeFeel::AdrenalineAttackSpeedPct() : 0.f;
+	return AttackSpeedPct + Surge + (AbilityAttackUntil > 0.f && HeroAbilityNow() < AbilityAttackUntil ? AbilityAttackBonus : 0.f);
 }
 
 float AWS2PlayerPawn::GetCritPct() const

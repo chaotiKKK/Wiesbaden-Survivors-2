@@ -26,6 +26,7 @@
 #include "WS2Audio.h"
 #include "WS2Crowd.h"
 #include "WS2EvadePath.h"
+#include "WS2EvadeProof.h"
 #include "WS2GameState.h"
 #include "WS2BrandmauerScreen.h"
 #include "WS2LanReconnectClientSubsystem.h"
@@ -182,6 +183,17 @@ void AWS2GameMode::StartPlay()
 	int32 WeaponAudioProofRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2weaponaudioproof="), WeaponAudioProofRequest);
 	WeaponAudioProofTakes = GetNetMode() == NM_Standalone ? FMath::Clamp(WeaponAudioProofRequest, 0, 3) : 0;
+#if !UE_BUILD_SHIPPING
+	int32 ReloadProofRequest = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2reloadproof="), ReloadProofRequest);
+	bReloadProof = GetNetMode() == NM_Standalone && ReloadProofRequest > 0;
+	int32 WeaponRateProofRequest = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2weaponrateproof="), WeaponRateProofRequest);
+	WeaponRateProof.bRequested = GetNetMode() == NM_Standalone && WeaponRateProofRequest > 0;
+#else
+	bReloadProof = false;
+	WeaponRateProof.bRequested = false;
+#endif
 	FParse::Value(FCommandLine::Get(), TEXT("ws2shotname="), ScreenshotName);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2arena="), ArenaId);
 	if (ArenaId.IsEmpty())
@@ -193,7 +205,8 @@ void AWS2GameMode::StartPlay()
 		ArenaId = TEXT("kurpark");
 	}
 	bProofMode = AutoRequest > 0 || QuitRequest > 0 || AllTypesRequest > 0 || BossProofRequest > 0 ||
-		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify || IsWeaponAudioProofActive();
+		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify || IsWeaponAudioProofActive() || bReloadProof ||
+		WeaponRateProof.bRequested;
 	int32 DiscoveryRequest = 0;
 	bWaitForDiscovery =
 		FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), DiscoveryRequest) && DiscoveryRequest > 0;
@@ -913,6 +926,12 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 			// (for example two devices) short before the proof is written.
 			if ((AutoRequest > 0 || QuitRequest > 0) && !bNetVerify)
 			{
+#if !UE_BUILD_SHIPPING
+				if (WS2EvadeProof::ExitIfUnresolved())
+				{
+					return;
+				}
+#endif
 				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 			}
 		}
@@ -960,6 +979,8 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	}
 
 	TickWeaponAudioProof(RealTime);
+	TickReloadProof(RealTime);
+	WeaponRateProof.Tick(*this, RealTime);
 	TickShopIntermissionProof();
 	TickCampaignProof();
 	TickRunOutcomeProof();
@@ -1646,6 +1667,12 @@ FString AWS2GameMode::DescribeOffersJson(const TArray<FWS2ShopOffer>& Offers) co
 
 void AWS2GameMode::OpenShop(bool bLevelUp)
 {
+	// The fire-rate proof needs an uninterrupted cadence window. Keep the
+	// pending level-ups for after the measurement instead of opening the shop.
+	if (WeaponRateProof.IsMeasuring())
+	{
+		return;
+	}
 	++CurrentMerchantPhase;
 	SetFrameTag(bLevelUp ? TEXT("levelup-shop") : TEXT("shop-open"));
 	bShopOpen = true;
@@ -2252,6 +2279,12 @@ void AWS2GameMode::CheckAutomation(float RealTime)
 		WriteFrameProbe();
 		UE_LOG(LogWS2, Display, TEXT("WS2 auto-quit at %.1fs (avg %.1f fps, peak %d enemies)"),
 			RealTime, State.AvgFps, State.PeakEnemies);
+#if !UE_BUILD_SHIPPING
+		if (WS2EvadeProof::ExitIfUnresolved())
+		{
+			return;
+		}
+#endif
 		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 	}
 }
@@ -3002,6 +3035,12 @@ void AWS2GameMode::FlushCameraImpact(double Now)
 void AWS2GameMode::RequestHitStop(float Seconds)
 {
 	if (GetNetMode() != NM_Standalone || !bRunStarted || bShopOpen || HasFinishedRun() || Seconds <= 0.f)
+	{
+		return;
+	}
+	// The fire-rate proof measures weapon cadence; a hit-stop would pause the
+	// clock mid-measurement and stretch the recorded intervals.
+	if (WeaponRateProof.IsMeasuring())
 	{
 		return;
 	}
