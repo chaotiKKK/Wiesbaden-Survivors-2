@@ -53,8 +53,8 @@ Abschnitt überholt.
   Traces: `Evidence/jasmin_front_trace.log`,
   `Evidence/jasmin_quarter_trace.log`, `Evidence/ulrike_front_trace.log`,
   `Evidence/ulrike_quarter_trace.log` (`HERO RIG … source=meshy`),
-  `Evidence/Henry_close_trace.log` (`HENRY RIG … bones=66`, fünf
-  `HENRY PROOF clip=… rig=1`).
+  `Evidence/Henry_close_trace.log` (`HENRY RIG … bones=66`, genau fünf
+  `HENRY PROOF clip=… rig=1`, dazu fünf `HENRY SHOT screenshot=…`).
 - **Build:** `Result: Succeeded`, Exit 0; `Evidence/build_final.log`,
   Kamera-Zwischenstände `Evidence/build_front2.log` und
   `Evidence/build_quarter2.log`.

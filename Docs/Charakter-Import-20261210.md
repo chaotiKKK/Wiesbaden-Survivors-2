@@ -181,7 +181,8 @@ Hinweis: `height_cm` im JSON ist die **Asset-Höhe** (170/170/58,6 uu, aus
   `Evidence/Henry_Growl.png`, `Evidence/Henry_Lunge.png` (auch unter
   `Saved/Screenshots/Characters/`); Trace `Evidence/Henry_close_trace.log`:
   `HENRY RIG mesh=SK_Henry bones=66 clips=idle:1,walk:1,run:1,growl:1,lunge:1
-  height=58.6 scale=1.000` und fünf `HENRY PROOF clip=… rig=1`-Zeilen.
+  height=58.6 scale=1.000`, genau fünf `HENRY PROOF clip=… rig=1`-Zeilen
+  und fünf getrennte `HENRY SHOT screenshot=…`-Zeilen aus demselben Lauf.
 * Die Aufnahmen zeigen die importierten Figuren ohne T-Pose, ohne abgetrennte
   Glieder und mit Fußkontakt; Ulrikes Hals und Jasmins Kragen sind in Front-
   und Dreiviertelansicht sichtbar. Henrys fünf Posen sind unterscheidbar

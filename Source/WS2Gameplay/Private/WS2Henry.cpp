@@ -252,7 +252,7 @@ void AWS2Henry::UpdateClipProof(float Now)
 	const FString Shot = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Screenshots"), TEXT("Characters"),
 		FString::Printf(TEXT("Henry_%s"), Clip));
 	FScreenshotRequest::RequestScreenshot(Shot, true, false);
-	WS2PackageTrace::Write(FString::Printf(TEXT("HENRY PROOF screenshot=%s"), *Shot));
+	WS2PackageTrace::Write(FString::Printf(TEXT("HENRY SHOT screenshot=%s"), *Shot));
 	++ProofClipIndex;
 	NextProofAt = Now + 1.4f;
 }
