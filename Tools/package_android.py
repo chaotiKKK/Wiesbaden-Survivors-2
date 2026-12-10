@@ -222,6 +222,25 @@ def android_environment(sdk: Path, ndk: Path, java: Path):
             os.environ["NoDefaultCurrentDirectoryInExePath"] = previous_cwd_exe
 
 
+def manifest_provider_block(xml: str, class_name: str) -> str:
+    """Return the aapt2 xmltree block for the provider with this class."""
+    lines = xml.splitlines()
+    for index, line in enumerate(lines):
+        if "E: provider" not in line:
+            continue
+        indent = len(line) - len(line.lstrip())
+        block = [line]
+        for follow in lines[index + 1:]:
+            stripped = follow.lstrip()
+            if stripped.startswith("E: ") and len(follow) - len(stripped) <= indent:
+                break
+            block.append(follow)
+        text = "\n".join(block)
+        if class_name in text:
+            return text
+    return ""
+
+
 def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: str, *,
                expected_package: str = RELEASE_PACKAGE, expected_version: str | None = None,
                expected_version_code: str | None = None, expected_min_sdk: str | None = None,
@@ -302,8 +321,17 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
         authorities = set(re.findall(r':authorities\([^)]*\)="([^"]+)"', xml))
         if authority not in authorities:
             raise RuntimeError(f"Missing Android update FileProvider authority {authority}")
-        if "androidx.core.content.FileProvider" not in xml:
+        provider = manifest_provider_block(xml, "androidx.core.content.FileProvider")
+        if not provider:
             raise RuntimeError("The Android update FileProvider is not androidx.core.content.FileProvider")
+        if f':authorities(0x01010018)="{authority}"' not in provider:
+            raise RuntimeError(f"Missing Android update FileProvider authority {authority} in its provider block")
+        if not re.search(r":exported\([^)]*\)=false", provider):
+            raise RuntimeError("The Android update FileProvider must be exported=false")
+        if not re.search(r":grantUriPermissions\([^)]*\)=true", provider):
+            raise RuntimeError("The Android update FileProvider must grant temporary URI permissions")
+        if "android.support.FILE_PROVIDER_PATHS" not in provider:
+            raise RuntimeError("The Android update FileProvider has no FILE_PROVIDER_PATHS metadata")
     if expected_package == QA_PACKAGE:
         storage = re.findall(
             r'(?m)^\s*A: [^\n]*:name\([^)]*\)="com\.epicgames\.unreal\.GameActivity\.bUseExternalFilesDir"'

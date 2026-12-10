@@ -61,9 +61,22 @@ class AndroidUpdateInstallContractTest(unittest.TestCase):
         self.assertIn("getPackageArchiveInfo", self.java)
         self.assertIn("getPackageName().equals(candidate.packageName)", self.java)
         self.assertIn("ws2UpdateVersionCode(candidate) <= ws2UpdateVersionCode(installed)", self.java)
-        self.assertIn("MessageDigest.isEqual", self.java)
+        self.assertIn("ws2UpdateSignerSet", self.java)
+        self.assertIn("candidateSigners.equals(installedSigners)", self.java)
+        self.assertIn("getApkContentsSigners", self.java)
+        self.assertIn("getSigningCertificateHistory", self.java)
         self.assertIn("GET_SIGNING_CERTIFICATES", self.java)
         self.assertIn("GET_SIGNATURES", self.java)
+
+    def test_installer_only_accepts_the_apps_update_folder(self) -> None:
+        self.assertIn("ws2IsUpdatePath", self.java)
+        self.assertIn("getExternalFilesDir(null)", self.java)
+        self.assertIn("getFilesDir()", self.java)
+        self.assertIn("getCanonicalPath()", self.java)
+        self.assertIn("!ws2IsUpdatePath(path)", self.java)
+
+    def test_permission_return_and_resume_recheck_the_pending_package(self) -> None:
+        self.assertIn("ws2CheckUpdatePackage(path, pendingName)", self.java)
 
     def test_unknown_sources_permission_opens_settings_and_retries(self) -> None:
         self.assertIn("canRequestPackageInstalls", self.java)
@@ -185,10 +198,17 @@ class AndroidUpdateApkGateTest(unittest.TestCase):
         return run
 
     def test_release_gate_requires_install_permission_and_provider(self) -> None:
-        manifest = ('A: http://schemas.android.com/apk/res/android:name(0x01010003)='
+        manifest = ('E: provider (line=1)\n'
+                    '  A: http://schemas.android.com/apk/res/android:name(0x01010003)='
                     '"androidx.core.content.FileProvider"\n'
-                    'A: http://schemas.android.com/apk/res/android:authorities(0x01010018)='
-                    '"de.wiesbadensurvivors.ws2.ws2update"\n')
+                    '  A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false\n'
+                    '  A: http://schemas.android.com/apk/res/android:authorities(0x01010018)='
+                    '"de.wiesbadensurvivors.ws2.ws2update"\n'
+                    '  A: http://schemas.android.com/apk/res/android:grantUriPermissions(0x0101001b)=true\n'
+                    '    E: meta-data (line=2)\n'
+                    '      A: http://schemas.android.com/apk/res/android:name(0x01010003)='
+                    '"android.support.FILE_PROVIDER_PATHS"\n'
+                    '      A: http://schemas.android.com/apk/res/android:resource(0x01010025)=@0x7f0e0000\n')
         permission = "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'\n"
         tools = (Path("aapt2"), Path("apksigner.jar"), Path("jdk"), "arm64")
         with tempfile.TemporaryDirectory() as work:
@@ -203,6 +223,10 @@ class AndroidUpdateApkGateTest(unittest.TestCase):
                     package_android.verify_apk(apk, *tools, require_installer=True)
             with patch.object(package_android.subprocess, "run", side_effect=self._run(permission, "")):
                 with self.assertRaisesRegex(RuntimeError, "FileProvider authority"):
+                    package_android.verify_apk(apk, *tools, require_installer=True)
+            exposed = manifest.replace(":exported(0x01010010)=false", ":exported(0x01010010)=true")
+            with patch.object(package_android.subprocess, "run", side_effect=self._run(permission, exposed)):
+                with self.assertRaisesRegex(RuntimeError, "exported=false"):
                     package_android.verify_apk(apk, *tools, require_installer=True)
 
 

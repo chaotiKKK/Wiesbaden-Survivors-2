@@ -80,15 +80,16 @@ Worktree `D:/WS2-Android-Installer-20261209/WiesbadenSurvivors2`, Branch
 `ws2/android-installer-20261209` aus Tag `v1.1.12`. Nach der SHA-256-Prüfung
 öffnet `AndroidThunkJava_WS2InstallUpdate` die APK über eine private
 FileProvider-URI (`${applicationId}.ws2update`) mit temporärem Lesegrant im
-System-Paketinstaller. Vorher prüft Java Paket-ID, höheren `versionCode` und
-dasselbe Signaturzertifikat. Fehlt die Freigabe für unbekannte Apps, öffnet das
+System-Paketinstaller. Vorher prüft Java Paket-ID, höheren `versionCode`, den
+vollständigen Signatursatz und dass die Datei unter `Updates/` liegt. Fehlt die
+Freigabe für unbekannte Apps, öffnet das
 Spiel die passende Systemeinstellung und versucht es nach der Rückkehr erneut;
 Abbruch und Activity-Neustart setzen über `SharedPreferences` und
 `onSaveInstanceState` wieder auf. Ohne Installer bleibt der Speichern-Dialog als
 Rückweg. Windows öffnet weiter den Downloadordner.
 
 Details und Testplan: `Docs/Android-Update-Installation.md`. Statische Prüfung:
-`python -m unittest Tools.test_android_update_install -v` (11 Tests bestanden).
+`python -m unittest Tools.test_android_update_install -v` (13 Tests bestanden).
 Die Installer-Schranke in `Tools/check_android_release.py` gilt ohne Flag erst ab
 1.1.13, damit 1.1.12 weiter prüfbar bleibt. `--require-installer` erzwingt sie,
 `--no-require-installer` überspringt sie; der Lauf meldet
@@ -104,10 +105,12 @@ gebauten Manifest stehen `REQUEST_INSTALL_PACKAGES`, der private
 `de.wiesbadensurvivors.ws2.ws2update`, `exported=false` und
 `grantUriPermissions=true`; `res/xml/ws2_update_paths.xml` ist vorhanden. Die
 Signatur ist unverändert (Debug-Zertifikat `34ee8756…a1c9`, wie 1.1.12). Das
-Paket ist noch 1.1.12/Code 29 und daher nur ein Manifest-Beleg, kein
-Upgrade-Paket. Ein echter Upgrade-Test von 1.1.12 auf ein neues, signiertes APK
-mit `StoreVersion=30` steht aus: Am 9. Dezember war kein ARM64-Gerät per `adb`
-verbunden, das AVD `ws2-qa-116` ist x86_64.
+Paket ist noch 1.1.12/Code 29 und wurde **vor** der Signatursatz-, Pfad- und
+Re-Check-Härtung gebaut. Es ist daher nur ein Manifest-Beleg, kein
+Upgrade-Paket und kein Beleg für den neuen Java-Code. Der Quellstand steht jetzt
+auf 1.1.13/30. Ein echter Upgrade-Test von 1.1.12 auf ein neu gebautes,
+signiertes APK mit `StoreVersion=30` steht aus: Am 9. Dezember war kein
+ARM64-Gerät per `adb` verbunden, das AVD `ws2-qa-116` ist x86_64.
 
 ## Buildfenster und Lock-Gates (10. Dezember 2026)
 

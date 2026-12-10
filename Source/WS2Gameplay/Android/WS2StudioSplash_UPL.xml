@@ -56,7 +56,7 @@
 		return info.versionCode;
 	}
 
-	private static byte[] ws2UpdateSigner(android.content.pm.PackageInfo info)
+	private static java.util.Set<String> ws2UpdateSignerSet(android.content.pm.PackageInfo info)
 	{
 		android.content.pm.Signature[] signers = null;
 		if (android.os.Build.VERSION.SDK_INT >= 28 && info.signingInfo != null)
@@ -69,16 +69,48 @@
 		{
 			signers = info.signatures;
 		}
-		return signers != null && signers.length > 0 ? signers[0].toByteArray() : null;
+		final java.util.Set<String> result = new java.util.TreeSet<>();
+		if (signers != null)
+		{
+			for (android.content.pm.Signature signer : signers)
+			{
+				if (signer != null)
+					result.add(android.util.Base64.encodeToString(signer.toByteArray(),
+						android.util.Base64.NO_WRAP));
+			}
+		}
+		return result;
 	}
 
 	private static boolean ws2UpdateSameSigner(android.content.pm.PackageInfo candidate,
 		android.content.pm.PackageInfo installed)
 	{
-		byte[] candidateSigner = ws2UpdateSigner(candidate);
-		byte[] installedSigner = ws2UpdateSigner(installed);
-		return candidateSigner != null && installedSigner != null
-			&& java.security.MessageDigest.isEqual(candidateSigner, installedSigner);
+		final java.util.Set<String> candidateSigners = ws2UpdateSignerSet(candidate);
+		final java.util.Set<String> installedSigners = ws2UpdateSignerSet(installed);
+		return !candidateSigners.isEmpty() && candidateSigners.equals(installedSigners);
+	}
+
+	/** Only the app's own Updates folder may reach the installer or export picker. */
+	private boolean ws2IsUpdatePath(String path)
+	{
+		try
+		{
+			final String candidate = new java.io.File(path).getCanonicalPath();
+			final java.util.ArrayList<java.io.File> roots = new java.util.ArrayList<>();
+			final java.io.File external = getExternalFilesDir(null);
+			if (external != null)
+				roots.add(new java.io.File(external, "Updates"));
+			roots.add(new java.io.File(getFilesDir(), "Updates"));
+			for (java.io.File root : roots)
+			{
+				if (candidate.startsWith(root.getCanonicalPath() + java.io.File.separator))
+					return true;
+			}
+		}
+		catch (java.io.IOException ignored)
+		{
+		}
+		return false;
 	}
 
 	/**
@@ -92,7 +124,7 @@
 	 */
 	public int AndroidThunkJava_WS2InstallUpdate(final String path, final String name)
 	{
-		if (path == null || path.isEmpty())
+		if (path == null || path.isEmpty() || !ws2IsUpdatePath(path))
 			return 4;
 		final java.io.File file = new java.io.File(path);
 		if (!file.isFile() || file.length() <= 0)
@@ -105,6 +137,13 @@
 
 	private void ws2CheckUpdatePackage(final String path, final String name)
 	{
+		if (path == null || !ws2IsUpdatePath(path))
+		{
+			ws2UpdateClearPendingInstall();
+			runOnUiThread(() -> android.widget.Toast.makeText(this,
+				"Die APK liegt nicht im Update-Ordner.", android.widget.Toast.LENGTH_LONG).show());
+			return;
+		}
 		String error = null;
 		try
 		{
@@ -145,7 +184,7 @@
 		if (ws2UpdateInstallInFlight)
 			return;
 		final java.io.File file = new java.io.File(path);
-		if (!file.isFile())
+		if (!file.isFile() || !ws2IsUpdatePath(path))
 		{
 			ws2UpdateClearPendingInstall();
 			android.widget.Toast.makeText(this, "Die geladene APK fehlt. Bitte erneut laden.",
@@ -222,7 +261,7 @@
 
 	private void ws2FinishUpdateInstallPermission()
 	{
-		ws2UpdateInstallPrefs().edit().putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false).apply();
+		ws2UpdateInstallPrefs().edit().putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false).commit();
 		String path = ws2UpdateInstallPath;
 		if (path == null || path.isEmpty())
 			path = ws2UpdateInstallPrefs().getString(WS2_UPDATE_INSTALL_PATH, null);
@@ -232,7 +271,9 @@
 		{
 			ws2UpdateInstallPath = path;
 			final String pendingName = new java.io.File(path).getName();
-			ws2LaunchUpdateInstaller(path, pendingName);
+			// Re-check identity, version code and signer after the settings screen;
+			// the file must not be trusted only because it was checked once.
+			ws2CheckUpdatePackage(path, pendingName);
 		}
 		else
 		{
@@ -253,10 +294,12 @@
 		final String path = ws2UpdateInstallPrefs().getString(WS2_UPDATE_INSTALL_PATH, null);
 		if (path == null || path.isEmpty() || !getPackageManager().canRequestPackageInstalls())
 			return;
-		ws2UpdateInstallPrefs().edit().putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false).apply();
+		ws2UpdateInstallPrefs().edit().putBoolean(WS2_UPDATE_INSTALL_SETTINGS, false).commit();
 		ws2UpdateInstallPath = path;
 		final String pendingName = new java.io.File(path).getName();
-		runOnUiThread(() -> ws2LaunchUpdateInstaller(path, pendingName));
+		// A killed or resumed process must re-verify the pending file before
+		// handing it to the installer.
+		ws2CheckUpdatePackage(path, pendingName);
 	}
 
 	public void AndroidThunkJava_WS2ExportUpdate(String path, String name)
@@ -269,6 +312,12 @@
 		runOnUiThread(() -> {
 			if (ws2UpdateExportPath != null)
 				return;
+			if (path == null || !ws2IsUpdatePath(path))
+			{
+				android.widget.Toast.makeText(this, "Die APK liegt nicht im Update-Ordner.",
+					android.widget.Toast.LENGTH_LONG).show();
+				return;
+			}
 			try
 			{
 				ws2UpdateExportPath = path;

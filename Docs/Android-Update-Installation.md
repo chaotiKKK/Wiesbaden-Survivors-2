@@ -1,6 +1,7 @@
 # Android-Update: geprüfte APK im Paketinstaller öffnen
 
-Stand: 9. Dezember 2026, Worktree `ws2/android-installer-20261209` aus Tag `v1.1.12`.
+Stand: 10. Dezember 2026, Worktree `ws2/android-installer-20261209` aus Tag `v1.1.12`.
+Der Quellstand trägt jetzt `1.1.13` und Android `StoreVersion=30`.
 
 ## Verhalten
 
@@ -24,13 +25,16 @@ erreichbar ist.
 3. **Versionsfolge**: Der `versionCode` der APK muss größer sein als der
    installierte Code. Android lehnt gleiche oder niedrigere Codes selbst ab;
    das Spiel meldet es vorher verständlich.
-4. **Signatur**: Das Signaturzertifikat der APK muss mit dem der installierten
-   App übereinstimmen (`MessageDigest.isEqual`). Damit werden fremde APKs mit
-   gleicher Paket-ID abgewiesen.
-5. **Content-URI**: `androidx.core.content.FileProvider` liefert eine
+4. **Signatur**: Der vollständige Signatursatz der APK muss mit dem der
+   installierten App übereinstimmen. Der Vergleich nutzt alle Zertifikate, nicht
+   nur das erste. Damit werden fremde APKs mit gleicher Paket-ID abgewiesen.
+5. **Pfadzwang**: Die Datei muss kanonisch unter `getExternalFilesDir(null)/Updates`
+   oder `getFilesDir()/Updates` liegen. Andere Pfade und Symlink-Ausbrüche werden
+   abgelehnt; der Export-Dialog akzeptiert ebenfalls nur diesen Ordner.
+6. **Content-URI**: `androidx.core.content.FileProvider` liefert eine
    `content://`-URI. Der Provider ist `exported="false"`, erlaubt nur
    `grantUriPermissions` und gibt ausschließlich `Updates/` frei.
-6. **Temporäre Leserechte**: Der Installer-Intent trägt
+7. **Temporäre Leserechte**: Der Installer-Intent trägt
    `FLAG_GRANT_READ_URI_PERMISSION`; zusätzlich wird die URI als `ClipData`
    gesetzt, damit der Grant auch bei Installern mit ClipData-Auswertung gilt.
    Es gibt keinen `file://`-Pfad und keine Speicherberechtigung.
@@ -49,7 +53,8 @@ Manifest-Ergänzungen kommen aus
 Auf Android 8+ gilt zusätzlich die Freigabe pro App. Fehlt sie, zeigt das Spiel
 einen Hinweis und öffnet
 `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` für die eigene Paket-ID. Nach der
-Rückkehr prüft es `canRequestPackageInstalls()` erneut und öffnet den Installer
+Rückkehr prüft es `canRequestPackageInstalls()` erneut, prüft Paket-ID,
+`versionCode` und Signatursatz der Datei nochmals und öffnet den Installer
 automatisch, wenn die Freigabe erteilt wurde. Bleibt sie gesperrt, nennt der
 Toast den nächsten Schritt; der Bannerknopf startet denselben Weg erneut.
 
@@ -61,8 +66,9 @@ Toast den nächsten Schritt; der Bannerknopf startet denselben Weg erneut.
   wird nicht geöffnet. Ein Toast nennt den Grund; der Zustand wird verworfen.
 - **Kein Installer**: Rückfall auf den Speichern-Dialog.
 - **Abbruch im Installer**: Die geprüfte Datei bleibt liegen; ein erneuter Tipp
-  öffnet den Installer wieder (die SHA-256-Prüfung wird nicht wiederholt, weil
-  die Datei unverändert ist).
+  öffnet den Installer wieder. Vor jedem Öffnen prüft Java Paket-ID,
+  `versionCode` und Signatursatz erneut; die SHA-256-Prüfung bleibt beim
+  Download.
 - **Einstellungen / Activity-Neustart**: Der ausstehende Pfad und die
   Einstellungsmarke liegen in `SharedPreferences`; `onSaveInstanceState`
   sichert sie zusätzlich. `onResume` setzt den In-Flight-Schutz zurück und
@@ -81,9 +87,9 @@ angepasst.
   `Config/Android/AndroidEngine.ini` bleibt unverändert.
 - Derselbe Signaturschlüssel wie bei 1.1.12. Ein neuer Schlüssel würde jedes
   Update zu einer Neuinstallation machen.
-- `StoreVersion` muss für das nächste Paket größer als `29` sein (1.1.12 = 29),
-  und `VersionDisplayName`/`ProjectVersion` müssen übereinstimmen
-  (`Tools/package_android.py` prüft das).
+- Der Quellstand steht auf `StoreVersion=30` (1.1.12 = 29) und
+  `VersionDisplayName`/`ProjectVersion=1.1.13`; `Tools/package_android.py`
+  prüft die Übereinstimmung.
 - Die Veröffentlichung muss das Asset
   `WiesbadenSurvivors2-<Version>-Android-arm64.apk` mit
   `sha256:<Digest>` im GitHub-Release führen; der Feed-Parser akzeptiert nur
@@ -107,10 +113,11 @@ Content-URI mit temporärem Grant, Identitäts-/Versions-/Signaturprüfung,
 Einstellungs-Rückweg, Abbruch-/Fehler-/Wiederaufnahmepfade, der C++-Einstieg
 und das unveränderte Windows-Verhalten. Zusätzlich prüft der Test die neue
 Release-Schranke in `Tools/package_android.py`: Ein gebautes APK ohne
-`REQUEST_INSTALL_PACKAGES` oder ohne die erwartete Provider-Authority wird
-abgelehnt. Ergebnis im Worktree: 11 Tests bestanden.
+`REQUEST_INSTALL_PACKAGES`, ohne die erwartete Provider-Authority, mit
+`exported=true` oder ohne `FILE_PROVIDER_PATHS`-Metadaten wird abgelehnt.
+Ergebnis im Worktree: 13 Tests bestanden.
 
-Der neunte Test übersetzt den eingebetteten Java-Block mit JDK 21 gegen die
+Der Java-Compile-Test übersetzt den eingebetteten Block mit JDK 21 gegen die
 Android-API (`platforms/android-*/android.jar`). Damit sind Syntax,
 Methodensignaturen und die Lifecycle-Einfügungen geprüft; ein vollständiger
 UE-Android-Build war nicht Teil dieses Schritts.
@@ -152,9 +159,11 @@ Die Signatur ist unverändert: `CN=Android Debug`, Zertifikat-SHA-256
 mit dem veröffentlichten 1.1.12-APK.
 
 Dieses Paket ist ein **Manifest-Beleg**, kein neuer Release: Version und
-`versionCode` sind noch 1.1.12/29. Es kann eine installierte 1.1.12 nicht
-ersetzen, weil die Java-Schranke und Android denselben Code ablehnen. Für den
-Upgrade-Test zuerst Version und `StoreVersion` erhöhen und neu bauen.
+`versionCode` sind noch 1.1.12/29, und es wurde **vor** der Signatursatz-,
+Pfad- und Re-Check-Härtung gebaut. Es belegt daher nicht den aktuellen
+Java-Code. Der Quellstand steht jetzt auf 1.1.13/30. Ein neues APK muss im
+koordinierten Fenster gebaut werden; das alte Paket kann eine installierte
+1.1.12 nicht ersetzen.
 
 ## Offener realer Upgrade-Test
 
