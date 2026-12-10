@@ -10,6 +10,8 @@
 
 ## Das ist neu
 
+- **Neue Gesichter:** Jasmin und Ulrike sind mit überarbeiteten Figurenmodellen dabei; Jasmins Begleiter Henry bringt eigene Bewegungsanimationen mit.
+- **Musik und Menüs:** Neue Klänge für Studio-Intro, Hauptmenü, Pause, Shop und Menüaktionen.
 - **Gemeinsam in den Einsatz:** Überarbeitete Auswahl für Einzelspieler und Mehrspieler, Lobbychat mit Verlauf und ein kleines Wartespiel.
 - **Mehr Übersicht im Gefecht:** Sylvia bekommt besser sichtbare Dartspuren; Waffen zielen innerhalb ihrer Reichweite auf Gegner. Gleichzeitig sind höchstens drei Tauben in der gemeinsamen Arena aktiv.
 - **Anspruchsvollere Runden:** Überarbeitete Wellen-, Fortschritts- und Shop-Kurven sollen frühe Entscheidungen und Ausweichen wichtiger machen.
