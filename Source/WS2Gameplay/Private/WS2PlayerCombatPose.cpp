@@ -21,6 +21,15 @@ namespace
 	const FName HeroGripBone(TEXT("grip_r"));
 	const FName MeshyHandBone(TEXT("RightHand"));
 	const FName UeHandBone(TEXT("hand_r"));
+	constexpr float IdleMinLengthSeconds = 0.01f;
+
+	bool HasUsableIdle(const UAnimSequence* Idle)
+	{
+		// The one-frame walk-baked take is ~0.0417 s; an absent or empty take
+		// falls back to walk at a low rate. Keep this threshold in one place so
+		// BuildHeroRig and UpdateHeroRig cannot drift.
+		return Idle && Idle->GetPlayLength() > IdleMinLengthSeconds;
+	}
 
 	FName WeaponGripBone(const USkeletalMeshComponent& Rig)
 	{
@@ -198,7 +207,7 @@ void AWS2PlayerPawn::BuildHeroRig()
 		// one-frame walk-baked SK_*_Idle instead; it plays at a low rate while
 		// standing. Walk/run still select normally, and the walk fallback only
 		// applies if that idle take is missing or empty.
-		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.01f;
+		const bool bIdleUsable = HasUsableIdle(HeroIdleClip);
 		HeroCurrentClip = bIdleUsable ? HeroIdleClip : HeroWalkClip;
 		HeroRig->PlayAnimation(HeroCurrentClip, true);
 		HeroRig->SetPlayRate(bIdleUsable ? 0.8f : 0.25f);
@@ -356,7 +365,7 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 		// The humanoid candidates have no combined timeline and no authored
 		// attack/evade take. Walk/run carries the gait; a held attack keeps the
 		// current locomotion pose instead of freezing the rig.
-		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.01f;
+		const bool bIdleUsable = HasUsableIdle(HeroIdleClip);
 		UAnimSequence* Desired = bIdleUsable ? HeroIdleClip : HeroWalkClip;
 		if (bEvading)
 		{

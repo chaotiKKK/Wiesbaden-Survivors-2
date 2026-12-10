@@ -31,14 +31,16 @@ Abschnitt überholt.
   `Art/Export/Invasion/Meshy/Jasmin_Idle_v3.fbx` und
   `Art/Export/Invasion/Meshy/Ulrike_Idle_v3.fbx`;
   `Tools/import_character_idle.py` importiert ihn als
-  `SK_Jasmin_Idle`/`SK_Ulrike_Idle` (0,0417 s). Der Take ist nicht die
+  `SK_Jasmin_Idle`/`SK_Ulrike_Idle` (0,0417 s). Die Bake-Quellen
+  (`*_Candidate_v2.fbx`) und `Tools/bake_character_idle.py` liegen ebenfalls
+  im Repo. Der Take ist nicht die
   Ruhepose – der Test vergleicht `upperarm_r` gegen die Referenzpose. Im Stand
   läuft er mit Rate 0,8; der Walk-Fallback greift nur bei fehlendem oder
   höchstens 0,01 s langem Take. Kein Künstler-Idle.
 - **Automatisiert:** `WS2.Characters.CandidateAssets` Result `{Success}`,
   Exit 0, inklusive exakter Knochen (29/29/66), Höhen (170/170/58,6 uu), drei
   LODs (Vertexzahlen) und Idle-gegen-Ruhepose. Log
-  `Evidence/character_asset_test8.log`; Report `Evidence/Automation8/index.html`;
+  `Evidence/character_asset_test9.log`; Report `Evidence/Automation9/index.html`;
   Importbericht
   `Saved/WS2/character_import.json` mit `lods`.
 - **Laufzeitbelege:** `Evidence/jasmin_front_Final.png`,

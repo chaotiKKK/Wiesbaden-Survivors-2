@@ -40,14 +40,16 @@ CHARACTERS = [
         "source": os.path.join(STAGING, "Jasmin_Candidate_v2.fbx"),
         "destination": f"{ROOT}/Jasmin",
         "clips": {"idle": "Idle", "walk": "Walk", "run": "Run"},
-        "height_cm": 126.0,
+        "height_cm": 170.0,
+        "runtime_height_cm": 126.0,
     },
     {
         "name": "Ulrike",
         "source": os.path.join(STAGING, "Ulrike_Candidate_v2.fbx"),
         "destination": f"{ROOT}/Ulrike",
         "clips": {"idle": "Idle", "walk": "Walk", "run": "Run"},
-        "height_cm": 120.0,
+        "height_cm": 170.0,
+        "runtime_height_cm": 120.0,
     },
     {
         "name": "Henry",
@@ -55,6 +57,7 @@ CHARACTERS = [
         "destination": f"{ROOT}/Henry",
         "clips": {"idle": "Idle", "walk": "Walk", "run": "Run", "growl": "Growl", "lunge": "Lunge"},
         "height_cm": 58.6,
+        "runtime_height_cm": 58.6,
     },
 ]
 
@@ -116,7 +119,8 @@ def rename_to(path, target):
 def import_character(entry):
     name = entry["name"]
     record = {"name": name, "source": entry["source"], "destination": entry["destination"],
-              "clips": {}, "mesh": None, "skeleton": None, "bones": 0, "height_cm": entry["height_cm"]}
+              "clips": {}, "mesh": None, "skeleton": None, "bones": 0,
+              "height_cm": entry["height_cm"], "runtime_height_cm": entry["runtime_height_cm"]}
     if not os.path.isfile(entry["source"]):
         report["failed"].append(f"{name}: source missing: {entry['source']}")
         log(f"FAILED {name}: source missing")

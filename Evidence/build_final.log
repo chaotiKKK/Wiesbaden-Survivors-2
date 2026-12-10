@@ -2,7 +2,6 @@ Log file: C:\Users\HP\AppData\Local\UnrealBuildTool\Log.txt
 Executing up to 4 actions based on MaxProcessorCount override
 Using 'git status' to determine working set for adaptive non-unity build (D:\WS2-Candidate-20261210\WiesbadenSurvivors2).
 UbaSessionServer - Disable remote execution (remote sessions will finish current processes)
-Invalidating makefile for WiesbadenSurvivors2Editor (working set of source files changed)
 Warning: Plugin 'Fab' does not list plugin 'ToolsetRegistry' as a dependency, but module 'FabToolset' depends on module 'ToolsetRegistry'.
 Building WiesbadenSurvivors2Editor...
 ===== Toolchain Information =====
@@ -11,27 +10,18 @@ Using ISPC compiler (D:\Epic-Unreal\UE_5.9\Engine\Source\ThirdParty\Intel\ISPC\b
 Using Visual Studio 14.44.35229 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
 [Adaptive Build] Excluded from WS2Gameplay unity file: WS2PlayerCombatPose.cpp
 ===== End Toolchain Information =====
-Using Unreal Build Accelerator local executor to run 7 action(s)
+Using Unreal Build Accelerator local executor to run 4 action(s)
   CPU 8 physical cores, 16 logical cores
-  Memory 31.02 GB physical, 40.98 GB/127.02 GB committed
+  Memory 31.02 GB physical, 40.93 GB/127.02 GB committed
   UBA Storage capacity 40 GB
-[1/7] Compile [x64] WS2PlayerCombatPose.cpp
-[2/7] Compile [x64] Module.WS2Gameplay.2.cpp
-[3/7] Compile [x64] Module.WS2Gameplay.1.cpp
-[4/7] Compile [x64] Module.WS2Gameplay.3.cpp
-D:\WS2-Candidate-20261210\WiesbadenSurvivors2\Source\WS2Gameplay\Private\WS2Henry.cpp(49,2): warning C4996: 'AActor::NetUpdateFrequency': Public access to NetUpdateFrequency has been deprecated. Use SetNetUpdateFrequency() and GetNetUpdateFrequency() instead. - Please update your code to the new API before upgrading to the next release, otherwise your project will no longer compile.
-	NetUpdateFrequency = 20.f;
-	^
-D:\WS2-Candidate-20261210\WiesbadenSurvivors2\Source\WS2Gameplay\Private\WS2Henry.cpp(50,2): warning C4996: 'AActor::MinNetUpdateFrequency': Public access MinNetUpdateFrequency has been deprecated. Use SetMinNetUpdateFrequency() and GetMinNetUpdateFrequency() instead. - Please update your code to the new API before upgrading to the next release, otherwise your project will no longer compile.
-	MinNetUpdateFrequency = 10.f;
-	^
-[5/7] Link [x64] UnrealEditor-WS2Gameplay.lib
+[1/4] Compile [x64] WS2PlayerCombatPose.cpp
+[2/4] Link [x64] UnrealEditor-WS2Gameplay.lib
    Bibliothek "D:/WS2-Candidate-20261210/WiesbadenSurvivors2/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.lib" und Objekt "D:/WS2-Candidate-20261210/WiesbadenSurvivors2/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.exp" werden erstellt.
-[6/7] Link [x64] UnrealEditor-WS2Gameplay.dll
-[7/7] WriteMetadata WiesbadenSurvivors2Editor.target [NoUba]
+[3/4] Link [x64] UnrealEditor-WS2Gameplay.dll
+[4/4] WriteMetadata WiesbadenSurvivors2Editor.target [NoUba]
 
-Total time in Unreal Build Accelerator local executor: 15.38 seconds
+Total time in Unreal Build Accelerator local executor: 4.63 seconds
 Output binary: D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
 
 Result: Succeeded
-Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 11.0kb
+Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 8.3kb

@@ -22,7 +22,8 @@
       "mesh": "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin",
       "skeleton": "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin_Skeleton.SK_Jasmin_Skeleton",
       "bones": 29,
-      "height_cm": 126.0,
+      "height_cm": 170.0,
+      "runtime_height_cm": 126.0,
       "imported": [
         "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin_Skeleton",
         "/Game/Art/Invasion/Meshy/Jasmin/Material_0",
@@ -70,7 +71,8 @@
       "mesh": "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike",
       "skeleton": "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike_Skeleton.SK_Ulrike_Skeleton",
       "bones": 29,
-      "height_cm": 120.0,
+      "height_cm": 170.0,
+      "runtime_height_cm": 120.0,
       "imported": [
         "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike_Skeleton",
         "/Game/Art/Invasion/Meshy/Ulrike/Material_0",
@@ -127,6 +129,7 @@
       "skeleton": "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Skeleton.SK_Henry_Skeleton",
       "bones": 66,
       "height_cm": 58.6,
+      "runtime_height_cm": 58.6,
       "imported": [
         "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Skeleton",
         "/Game/Art/Invasion/Meshy/Henry/Material_0",

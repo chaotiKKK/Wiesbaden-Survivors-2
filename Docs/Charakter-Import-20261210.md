@@ -15,8 +15,10 @@ einer FBX pro Figur, damit Mesh, Skeleton und Clips dasselbe Skeleton teilen.
 Idle-Assets mit dem aus einem Walk-Frame gebackenen Stand-Take.
 Der Importbericht liegt unter `Saved/WS2/character_import.json`; er stammt aus
 demselben Lauf, der die Assets erzeugt hat (Lauf 4, `import_characters4.log`),
-und enthält die `lods`-Vertexzahlen. Er ist trotz `Saved/`-Ignore bewusst
-versioniert, damit der Nachweis im Repo bleibt.
+und enthält die `lods`-Vertexzahlen. Das frühere, irreführende `height_cm`
+(126/120 als Laufzeitziel) ist jetzt die Asset-Höhe aus `bounds`
+(170/170/58,6); das Laufzeitziel steht getrennt in `runtime_height_cm`. Er ist
+trotz `Saved/`-Ignore bewusst versioniert, damit der Nachweis im Repo bleibt.
 
 Der FBX-Import läuft mit `import_uniform_scale = 0.01`. Damit liegt das
 **Asset selbst** auf 170 uu (Jasmin/Ulrike) bzw. 58,6 uu (Henry), nicht erst
@@ -30,6 +32,13 @@ UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -unattended -nop4 -nosplash \
   -NoLiveCoding -ExecutePythonScript="Tools/import_characters_candidate.py"
 UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -unattended -nop4 -nosplash \
   -NoLiveCoding -ExecutePythonScript="Tools/import_character_idle.py"
+```
+
+Die Idle-FBX davor (optional, bereits im Repo):
+
+```
+"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b \
+  --python Tools/bake_character_idle.py
 ```
 
 Der zweite Lauf überschreibt nur `SK_Jasmin_Idle` und `SK_Ulrike_Idle`; der
@@ -89,6 +98,19 @@ eine nachträgliche Weltvergrößerung.
   der Walk-Fallback greift nur, wenn der Take fehlt oder höchstens 0,01 s
   lang ist. Der Take ist aus Walk gebacken und kein Künstler-Idle – das bleibt
   die dokumentierte Grenze.
+  Bake-Quellen im Repo: `Art/Export/Invasion/Meshy/Jasmin_Candidate_v2.fbx`
+  (SHA-256 `99dd4fa7…4715b`) und
+  `Art/Export/Invasion/Meshy/Ulrike_Candidate_v2.fbx` (`2f3fc027…7a87c`).
+  Reproduktion:
+
+  ```
+  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b \
+    --python Tools/bake_character_idle.py
+  ```
+
+  Das Skript schreibt die Ein-Frame-FBX nach `Art/Export/Invasion/Meshy`;
+  ein abweichender Byte-Hash ist möglich, weil Blender den FBX-Container neu
+  schreibt. Die Pose (ein Frame aus `|Walk`) ist die geprüfte Zusage.
 * Henry ist ein `USkeletalMeshComponent`-Actor mit fünf Clipzuständen; die
   Primitivfigur bleibt nur als Fallback, falls das Asset fehlt.
 * Der Grip fällt auf `hand_r` zurück, wenn weder `grip_r` noch `RightHand`
@@ -113,11 +135,12 @@ alle Takes, LOD1/LOD2 mit Vertex-Zahlen **und** dass der Idle-Take nicht die
 Ruhepose ist (`upperarm_r` gegen `GetRefBonePose`).
 
 * Ergebnis `Result={Success}`, Exit 0.
-* Log: `Evidence/character_asset_test8.log` (Original
-  `D:/WS2-Candidate-20261210/character_asset_test8.log`, Lauf nach dem letzten
+* Log: `Evidence/character_asset_test9.log` (Original
+  `D:/WS2-Candidate-20261210/character_asset_test9.log`, Lauf nach dem letzten
   Build mit LOD-Vertex- und Henry-Toleranz-Assertions).
-* Report: `Evidence/Automation8/index.html` (JSON daneben; Original unter
-  `Saved/WS2/Automation8/`).
+* Report: `Evidence/Automation9/index.html` (JSON daneben; Original unter
+  `Saved/WS2/Automation9/`): `succeeded=1`, `failed=0`, `warnings=0`,
+  `errors=0`.
 * Importbericht: `Saved/WS2/character_import.json`, 0 Fehler, mit
   `lods`-Zahlen aus dem Asset-Lauf.
 * Idle-Nachweis: `upperarm_r`-Rotation des Idle-Takes weicht von der
@@ -131,9 +154,9 @@ Gemessene Asset-Werte:
 | Ulrike | 29 | 170,0 uu | 15.480 / 5.203 / 2.998 |
 | Henry | 66 | 58,6 uu | 12.559 / 4.393 / 2.527 |
 
-Hinweis: `height_cm` im JSON ist das Laufzeitziel aus `BuildHeroRig`
-(Jasmin 126, Ulrike 120), nicht die Asset-Höhe. Die Asset-Höhe steht in
-`bounds` und im Test (170/170/58,6 uu).
+Hinweis: `height_cm` im JSON ist die **Asset-Höhe** (170/170/58,6 uu, aus
+`bounds`). Das frühere Laufzeitziel steht getrennt als `runtime_height_cm`
+(Jasmin 126, Ulrike 120, Henry 58,6).
 
 ### Laufzeit
 
