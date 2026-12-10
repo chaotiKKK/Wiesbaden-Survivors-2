@@ -445,8 +445,19 @@ void AWS2Arena::Build()
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(BaseMat, this);
 		const FLinearColor GroundColor = HexToColor(Def.Ground, FLinearColor(0.05f, 0.09f, 0.07f));
 		// The floor must stay readable under the HUD: lift the raw palette a little.
+		// Kontrast-Fix: Multiplikator angehoben (0.45/0.50/0.48) für bessere Lesbarkeit
+		// Commandline-Override: -ws2groundbrightness=<float> (Default 1.5)
+		static const float BrightnessMul = []()
+		{
+			FString BrightnessArg;
+			return FParse::Value(FCommandLine::Get(), TEXT("ws2groundbrightness="), BrightnessArg)
+				? FCString::Atof(*BrightnessArg)
+				: 1.5f;
+		}();
 		Mid->SetVectorParameterValue(TEXT("Color"),
-			FLinearColor(GroundColor.R * 0.30f, GroundColor.G * 0.34f, GroundColor.B * 0.32f, 1.f));
+			FLinearColor(GroundColor.R * 0.30f * BrightnessMul,
+				GroundColor.G * 0.34f * BrightnessMul,
+				GroundColor.B * 0.32f * BrightnessMul, 1.f));
 		Ground->SetMaterial(0, Mid);
 
 		UStaticMeshComponent* Backdrop = NewObject<UStaticMeshComponent>(this, TEXT("Backdrop"));
