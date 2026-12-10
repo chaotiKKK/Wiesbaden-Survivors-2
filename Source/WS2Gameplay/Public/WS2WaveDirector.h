@@ -85,6 +85,8 @@ private:
 		bool bPlannedOpen = false;
 	};
 
+	/** Alive cap for the current wave: the plan plus headroom, at least 320. */
+	int32 WaveAliveCap() const;
 	void BuildSpawnQueue();
 	int32 PickEnemyDefIndex();
 	void SpawnRoster();
@@ -95,10 +97,13 @@ private:
 		float ExtraClearance, float& OutNearest, int32& OutStanding) const;
 	bool TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count, float SecondsAfterWarning);
 	void TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float Elapsed);
-	void TraceDroppedSpawn(const FSpawnEntry& Entry, const TCHAR* Reason) const;
+	void TraceDroppedSpawn(const FSpawnEntry& Entry, const TCHAR* Reason);
 	void ClearSpawnBeat(const TCHAR* DropReason = nullptr);
 	bool StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd);
-	void TraceCadenceEnd(int32 Alive, const TCHAR* Reason) const;
+	void TraceCadenceEnd(int32 Alive, const TCHAR* Reason);
+	/** One line per queue entry that never spawned, so a leftover is traceable. */
+	void TraceWaveLeftovers(const TCHAR* Reason);
+	void ResetWaveCounters();
 	void SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2PlayerPawn& PrimaryPlayer);
 
 	AWS2GameMode* GameMode = nullptr;
@@ -116,6 +121,14 @@ private:
 	int32 SpawnBeatIndex = 0;
 	int32 SpawnBeatAttempt = 0;
 	int32 WaveQueueSize = 0;
+	// Measured per wave: the ledger must add up to WaveQueueSize, so a leftover
+	// can never hide inside a "spawned" number again.
+	int32 WaveReleased = 0;
+	int32 WaveDroppedUnsafe = 0;
+	int32 WaveDroppedCapacity = 0;
+	int32 WaveDroppedFailed = 0;
+	int32 WaveDroppedPending = 0;
+	double NextStallTraceAt = 0.0;
 	bool bUseCadence = false;
 	bool bTraceCadence = false;
 	bool bTraceWaveApproach = false;

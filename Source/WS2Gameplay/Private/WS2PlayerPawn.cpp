@@ -24,6 +24,7 @@
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
+#include "WS2Progression.h"
 #include "WS2SaveGame.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
@@ -329,7 +330,13 @@ void AWS2PlayerPawn::RefreshWeaponLoadout()
 		{
 			for (const auto& Bonus : Hero->Synergy.Stats)
 			{
-				if (ApplyStat(Bonus.Key, Bonus.Value)) AppliedWeaponSynergy.Add(Bonus.Key, Bonus.Value);
+				// Keep only the part that passed the ceiling: removing the synergy
+				// later must take back exactly what it gave, never more.
+				const float Before = GetStatValue(Bonus.Key);
+				if (ApplyStat(Bonus.Key, Bonus.Value))
+				{
+					AppliedWeaponSynergy.Add(Bonus.Key, GetStatValue(Bonus.Key) - Before);
+				}
 			}
 		}
 	}
@@ -878,16 +885,18 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f));
 }
 
-void AWS2PlayerPawn::ApplyItemStats(const TMap<FString, float>& Stats)
+int32 AWS2PlayerPawn::ApplyItemStats(const TMap<FString, float>& Stats)
 {
 	if (!HasAuthority())
 	{
-		return;
+		return 0;
 	}
+	int32 Applied = 0;
 	for (const TPair<FString, float>& Pair : Stats)
 	{
-		ApplyStat(Pair.Key, Pair.Value);
+		if (ApplyStat(Pair.Key, Pair.Value)) ++Applied;
 	}
+	return Applied;
 }
 
 bool AWS2PlayerPawn::ApplyStat(const FString& Id, float Amount)
@@ -897,6 +906,16 @@ bool AWS2PlayerPawn::ApplyStat(const FString& Id, float Amount)
 	{
 		return false;
 	}
+
+	// Every positive gain, from a level-up card, an item or the per-level bonus,
+	// passes the same ceiling. A gain that fits nowhere is refused so the shop
+	// never charges material for a card that does nothing.
+	const float Allowed = WS2::Progression::ClampGain(Id, GetStatValue(Id), Amount);
+	if (Amount > 0.f && Allowed <= 0.f)
+	{
+		return false;
+	}
+	Amount = Allowed;
 
 	if (Member == &AWS2PlayerPawn::MaxHp)
 	{
@@ -915,6 +934,17 @@ float AWS2PlayerPawn::GetStatValue(const FString& Id) const
 {
 	const FStatMember Member = FindStatMember(Id);
 	return Member ? (this->*Member) : 0.f;
+}
+
+int32 AWS2PlayerPawn::GetStatPickCount(const FString& Id) const
+{
+	const int32* Found = StatPickCounts.Find(Id);
+	return Found ? *Found : 0;
+}
+
+void AWS2PlayerPawn::NoteStatPick(const FString& Id)
+{
+	++StatPickCounts.FindOrAdd(Id);
 }
 
 bool AWS2PlayerPawn::HasValidSoloCheckpointStats(const FWS2SoloPawnCheckpoint& Saved)

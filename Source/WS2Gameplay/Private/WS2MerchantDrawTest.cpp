@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "WS2MerchantDraw.h"
+#include "WS2Progression.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantDrawTest, "WS2.Gameplay.Merchant.OfferProgression",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -242,7 +243,7 @@ bool FWS2MerchantItemLuckTest::RunTest(const FString& Parameters)
 			BiasedIds.Add(Biased[Slot].Id);
 			RareAtZero += BaseItem->Rarity >= 3;
 			RareWhenLucky += LuckyItem->Rarity >= 3;
-			bKeptPriceAndDistinctness &= Biased[Slot].Cost == FMath::Max(8, LuckyItem->Price);
+			bKeptPriceAndDistinctness &= Biased[Slot].Cost == WS2::Progression::ItemPriceAtWave(LuckyItem->Price, 4);
 			bKeptNeutralDraws &= Neutral[Slot].Id == Negative[Slot].Id && Neutral[Slot].Cost == Negative[Slot].Cost;
 		}
 		bKeptPriceAndDistinctness &= BiasedIds.Num() == WS2::MerchantOfferCount;
@@ -279,7 +280,9 @@ bool FWS2MerchantBudgetLuckTest::RunTest(const FString& Parameters)
 		const FGuid RunId(Sample, 59, 71, Sample ^ 13);
 		const auto Draw = [&Db, &RunId](float Luck, int32 Budget)
 		{
-			return WS2MerchantDraw::Draw(Db, RunId, 4, 0, 0, nullptr,
+			// Wave 1 keeps the catalog price, so the budget assertions test the
+			// weighting and not the wave-2 price growth.
+			return WS2MerchantDraw::Draw(Db, RunId, 1, 0, 0, nullptr,
 				[](const WS2::FWeaponDef&, int32) { return false; }, [](const WS2::FWeaponDef&) { return INDEX_NONE; },
 				{FString(), Luck, Budget});
 		};

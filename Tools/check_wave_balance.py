@@ -10,7 +10,8 @@ that consume them and the data tables, then checks:
 * every weapon tier can still hurt the highest armor in the roster (enemies
   and bosses), and the 15 % armor floor changes only hits that were below it,
 * a single late burst shot stays below a quarter of the 128 HP starter pool,
-* waves 1-3 keep their documented targets.
+* waves 1-3 keep their documented targets,
+* the alive cap covers the wave plan, so a wave cannot end with unspawned entries.
 
 A PASS proves the formulas and data, not a running match. Real play, render
 and LAN tests stay separate and are named as such in the report.
@@ -32,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CADENCE = ROOT / "Source/WS2Gameplay/Private/WS2WaveCadence.cpp"
 CROWD = ROOT / "Source/WS2Gameplay/Private/WS2Crowd.cpp"
 SHOOTER = ROOT / "Source/WS2Gameplay/Private/WS2EnemyShooter.cpp"
+DIRECTOR = ROOT / "Source/WS2Gameplay/Private/WS2WaveDirector.cpp"
 ENEMIES = ROOT / "Data/enemies.csv"
 BOSSES = ROOT / "Data/bosses.csv"
 WEAPONS = ROOT / "Data/weapons.csv"
@@ -205,6 +207,34 @@ def main() -> int:
     if "ArmorMinDamageShare" not in crowd_source:
         errors.append("armor damage floor is missing in WS2Crowd.cpp")
 
+    # 2b. The alive cap must follow the wave plan. The measured wave 20 plan is
+    #     444 entries; a fixed cap of 320 ended the wave with 125 unspawned
+    #     entries and 22 s without a spawn.
+    director_source = DIRECTOR.read_text(encoding="utf-8")
+    cap_constants = {}
+    for name in ("DefaultAliveCap", "AliveCapHeadroom", "MaxAliveCap"):
+        found = re.search(rf"constexpr int32 {name} = (\d+);", director_source)
+        if not found:
+            errors.append(f"WS2WaveDirector no longer defines {name}")
+        else:
+            cap_constants[name] = int(found.group(1))
+    if "WaveQueueSize + AliveCapHeadroom" not in director_source:
+        errors.append("alive cap does not follow the wave plan (fixed cap is back)")
+    if re.search(r"(?<![A-Za-z_])AliveCap\(\)", director_source):
+        errors.append("a spawn gate still uses a fixed AliveCap()")
+    wave20_plan = 444
+    if cap_constants.get("MaxAliveCap", 0) < wave20_plan:
+        errors.append(f"MaxAliveCap {cap_constants.get('MaxAliveCap')} cannot hold the wave 20 plan "
+                      f"({wave20_plan})")
+    if cap_constants:
+        cap_for_plan = max(cap_constants["DefaultAliveCap"],
+                           wave20_plan + cap_constants["AliveCapHeadroom"])
+        if cap_for_plan > cap_constants["MaxAliveCap"]:
+            errors.append(f"the wave 20 cap {cap_for_plan} exceeds MaxAliveCap "
+                          f"{cap_constants['MaxAliveCap']}")
+        if cap_constants["DefaultAliveCap"] >= wave20_plan:
+            errors.append("DefaultAliveCap already holds the wave 20 plan; the headroom is untested")
+
     # 3. The same formula must give the same result at 20 Hz and 60 Hz.
     dps = enemies["walker"]["dmg"] * curve.damage(3) * CONTACT_MULTIPLIER
     contact = {hz: contact_pool(dps, CONTACT_SECONDS, hz) for hz in TICK_RATES}
@@ -371,8 +401,9 @@ def main() -> int:
     else:
         lines.append("**PASS**: Kurve wächst, alle drei Volley-Stellen nutzen die Rampe, "
                      "20 Hz und 60 Hz liefern dasselbe Ergebnis, keine Waffenstufe wird "
-                     f"von Rüstung bis {roster_armor:.0f} neutralisiert, und die Untergrenze "
-                     "hebt nur Treffer unter ihr an.")
+                     f"von Rüstung bis {roster_armor:.0f} neutralisiert, die Untergrenze "
+                     "hebt nur Treffer unter ihr an, und der Alive-Cap folgt dem Wellenplan "
+                     "statt einer festen 320.")
     lines.append("")
     lines.append("Grenzen: berechnete Werte, kein Auto-Zielen, kein Trefferbild, keine "
                  "Android-Messung. Welle 1-3 im echten Lauf und LAN bleiben offen.")

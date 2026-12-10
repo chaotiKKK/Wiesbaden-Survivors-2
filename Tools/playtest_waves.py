@@ -34,6 +34,12 @@ DEFAULT_DAMAGE = ROOT / "Build/playtest_damage.trace.log"
 START_RE = re.compile(r"WAVE CADENCE START mode=(\w+) wave=(\d+) duration=([\d.]+) queued=(\d+)")
 SPAWN_RE = re.compile(r"WAVE CADENCE SPAWN mode=\w+ wave=(\d+).*?id=(\w+)")
 DROP_RE = re.compile(r"WAVE SPAWN DROP wave=(\d+).*?reason=(\w+)")
+END_RE = re.compile(
+    r"WAVE CADENCE END mode=(\w+) wave=(\d+) elapsed=([\d.]+) started=(\d+) spawned=(\d+) remaining=(\d+) "
+    r"retries=(\d+) unsafe=(\d+) capacity=(\d+) pending=(\d+) failed=(\d+) queued=(\d+) "
+    r"alive=(\d+) cap=(\d+) ok=(\d+) reason=(\w+)")
+LEFT_RE = re.compile(r"WAVE SPAWN LEFT wave=(\d+) reason=(\w+) index=(\d+) id=(\w+) queued=(\d+)")
+STALL_RE = re.compile(r"WAVE SPAWN STALL wave=(\d+) t=([\d.]+) alive=(\d+) queued=(\d+) cap=(\d+)")
 PAWN_DAMAGE_RE = re.compile(r"PLAYER DAMAGE pawn=\S+ kind=(\w+) wave=(\d+) taken=([0-9.]+)")
 CAMPAIGN_RE = re.compile(
     r"PLAYER DAMAGE pawn=\S+ kind=(\w+) wave=(\d+) taken=([0-9.]+).*?before=([0-9.]+)")
@@ -93,7 +99,8 @@ def ttk(hp: float, damage: float, cooldown: float, armor: float) -> float:
 
 
 def read_trace(path: Path) -> dict:
-    data: dict = {"starts": {}, "spawns": defaultdict(Counter), "drops": defaultdict(Counter)}
+    data: dict = {"starts": {}, "spawns": defaultdict(Counter), "drops": defaultdict(Counter),
+                  "ends": {}, "left": defaultdict(Counter), "stalls": defaultdict(list)}
     for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         match = START_RE.search(line)
         if match:
@@ -107,6 +114,26 @@ def read_trace(path: Path) -> dict:
         match = DROP_RE.search(line)
         if match:
             data["drops"][int(match.group(1))][match.group(2)] += 1
+            continue
+        match = END_RE.search(line)
+        if match:
+            data["ends"][int(match.group(2))] = {
+                "elapsed": float(match.group(3)), "started": int(match.group(4)),
+                "spawned": int(match.group(5)), "remaining": int(match.group(6)),
+                "retries": int(match.group(7)), "unsafe": int(match.group(8)),
+                "capacity": int(match.group(9)), "pending": int(match.group(10)),
+                "failed": int(match.group(11)), "alive": int(match.group(13)),
+                "cap": int(match.group(14)), "ok": int(match.group(15)),
+                "reason": match.group(16)}
+            continue
+        match = LEFT_RE.search(line)
+        if match:
+            data["left"][int(match.group(1))][match.group(4)] += 1
+            continue
+        match = STALL_RE.search(line)
+        if match:
+            data["stalls"][int(match.group(1))].append(
+                (float(match.group(2)), int(match.group(3)), int(match.group(4))))
     data["first_spawn"] = {name: min(wave for wave, counts in data["spawns"].items()
                                      if name in counts)
                            for name in {key for counts in data["spawns"].values() for key in counts}}
@@ -123,6 +150,28 @@ def print_trace(path: Path, data: dict) -> None:
         drops = ", ".join(f"{reason} {count}" for reason, count in sorted(data["drops"][wave].items())) or "-"
         types = ", ".join(f"{name} {count}" for name, count in sorted(data["spawns"][wave].items())) or "-"
         print(f"| {wave} | {mode} | {duration:.0f} s | {queued} | {spawn_total} | {drops} | {types} |")
+    if not data["ends"]:
+        return
+    print("\n### Abrechnung am Wellenende")
+    print("| Welle | Start | Spawn | Rest | Wiederholungen (unsicher/Cap) | Lebend | Cap | ok |")
+    print("|---|---|---|---|---|---|---|---|")
+    for wave in sorted(data["ends"]):
+        end = data["ends"][wave]
+        print(f"| {wave} | {end['started']} | {end['spawned']} | {end['remaining']} | "
+              f"{end['retries']} ({end['unsafe']}/{end['capacity']}) | {end['alive']} | {end['cap']} | "
+              f"{'ja' if end['ok'] else 'NEIN'} |")
+    for wave in sorted(data["left"]):
+        names = ", ".join(f"{name} {count}" for name, count in sorted(data["left"][wave].items()))
+        print(f"- Reste in Welle {wave} nach Typ: {names}")
+    for wave in sorted(data["stalls"]):
+        rows = data["stalls"][wave]
+        first = rows[0][0]
+        last = rows[-1][0]
+        print(f"- Rückstau Welle {wave}: {len(rows)} Sekunden, ab t = {first:.1f} s bis {last:.1f} s, "
+              f"lebend {rows[0][1]}, Rest {rows[-1][2]}")
+    broken = [wave for wave, end in data["ends"].items() if not end["ok"]]
+    print(f"\n**Abrechnung: {'PASS' if not broken else 'FAIL ' + str(broken)}** "
+          "(Start = Spawn + Rest; ein Drop bleibt in der Queue und wird erneut versucht)")
 
 
 def print_curve(base_h: float, per_h: float, base_d: float, per_d: float,

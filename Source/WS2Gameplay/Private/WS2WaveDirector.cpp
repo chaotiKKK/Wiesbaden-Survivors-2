@@ -16,9 +16,38 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Wave, Log, All);
 
 namespace
 {
-	// Soft performance cap for the wave queue; summoners spawned directly by
-	// other enemies can briefly push the alive count past it.
-	constexpr int32 MaxAliveEnemies = 320;
+	// Floor of the alive cap. A wave whose plan is larger gets a larger cap, see
+	// UWS2WaveDirector::WaveAliveCap.
+	constexpr int32 DefaultAliveCap = 320;
+	// The plan may just fit the cap; the headroom absorbs summoner adds.
+	constexpr int32 AliveCapHeadroom = 20;
+	constexpr int32 MaxAliveCap = 512;
+
+	// -ws2wavecap=N and -ws2wavequeue=N exist only to measure variants on one
+	// binary. 0 means "derive the cap from the wave plan".
+	int32 RequestedAliveCap()
+	{
+		static const int32 Requested = []()
+		{
+			int32 Value = 0;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2wavecap="), Value);
+			return FMath::Max(0, Value);
+		}();
+		return Requested;
+	}
+
+	// 0 keeps the authored roster. A positive value bounds the queue to what the
+	// alive cap can ever show, so no wave ends with entries it could not spawn.
+	int32 QueueCap()
+	{
+		static const int32 Requested = []()
+		{
+			int32 Value = 0;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2wavequeue="), Value);
+			return FMath::Max(0, Value);
+		}();
+		return Requested;
+	}
 	constexpr uint64 RosterSeed = 1984ull;
 	constexpr uint64 PlacementSeed = 0xBAE5461ull;
 	constexpr float FirstArrival = 0.35f;
@@ -27,6 +56,20 @@ namespace
 	constexpr float MinArrivalSeparation = 0.08f;
 	constexpr float UnsafePlacementRetry = 0.18f;
 	constexpr float SpawnWarningLead = 0.64f;
+
+}
+
+// The cap must cover the wave plan, otherwise the wave ends with entries it
+// could never spawn. Measured W20: 444 planned, 125 left and 22 s of stall at
+// cap 320; at cap 464 the same wave spawned 429 and kept its rhythm.
+int32 UWS2WaveDirector::WaveAliveCap() const
+{
+	if (const int32 Override = RequestedAliveCap(); Override > 0)
+	{
+		return FMath::Clamp(Override, 64, 1024);
+	}
+	return FMath::Clamp(FMath::Max(DefaultAliveCap, WaveQueueSize + AliveCapHeadroom),
+		DefaultAliveCap, MaxAliveCap);
 }
 
 UWS2WaveDirector::UWS2WaveDirector()
@@ -37,10 +80,24 @@ UWS2WaveDirector::UWS2WaveDirector()
 void UWS2WaveDirector::StopRun(bool bCompleted)
 {
 	ClearSpawnBeat(TEXT("run_stop"));
+	if (!Queue.IsEmpty())
+	{
+		TraceWaveLeftovers(TEXT("run_stop"));
+	}
 	bActive = false;
 	bSliceComplete = bCompleted;
 	WaveTimer = 0.f;
 	Queue.Reset();
+}
+
+void UWS2WaveDirector::ResetWaveCounters()
+{
+	WaveReleased = 0;
+	WaveDroppedUnsafe = 0;
+	WaveDroppedCapacity = 0;
+	WaveDroppedFailed = 0;
+	WaveDroppedPending = 0;
+	NextStallTraceAt = 0.0;
 }
 
 void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float InProofBossHp, bool bInShortRun,
@@ -177,6 +234,7 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	}
 	bActive = true;
 	Queue.Reset();
+	ResetWaveCounters();
 	BuildSpawnQueue();
 	WaveQueueSize = Queue.Num();
 
@@ -188,8 +246,9 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 			OrderedRoster += WS2::FDatabase::Get().EnemyByIndex(Index).Id + TEXT("|");
 		}
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("WAVE CADENCE START mode=%s wave=%d duration=%.3f queued=%d rosterHash=%08x"),
-			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, WaveDuration, WaveQueueSize, FCrc::StrCrc32(*OrderedRoster)));
+			TEXT("WAVE CADENCE START mode=%s wave=%d duration=%.3f queued=%d rosterHash=%08x cap=%d queuecap=%d"),
+			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, WaveDuration, WaveQueueSize, FCrc::StrCrc32(*OrderedRoster),
+			WaveAliveCap(), QueueCap()));
 	}
 
 	if (GameMode)
@@ -325,6 +384,12 @@ void UWS2WaveDirector::BuildSpawnQueue()
 			Queue[Queue.Num() / 3] = Scout;
 		}
 	}
+	if (const int32 Bound = QueueCap(); Bound > 0 && Queue.Num() > Bound)
+	{
+		// Measurement variant: the wave may offer no more arrivals than the arena
+		// can ever hold. The cut keeps the head of the seeded roster.
+		Queue.SetNum(Bound, EAllowShrinking::No);
+	}
 }
 
 void UWS2WaveDirector::SpawnPerfHorde(int32 Count)
@@ -416,6 +481,8 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		if (!bAlive)
 		{
 			bActive = false;
+			ClearSpawnBeat(TEXT("wave_end"));
+			TraceWaveLeftovers(TEXT("wave_end"));
 			TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("boss"));
 			Crowd->ClearCompletedWave(/*bKeepBossDefeat=*/true);
 			Queue.Reset();
@@ -436,6 +503,7 @@ void UWS2WaveDirector::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		{
 			Crowd->FinishWaveApproachAtHorn(Wave);
 		}
+		TraceWaveLeftovers(TEXT("wave_end"));
 		TraceCadenceEnd(Crowd->GetAliveCount(), TEXT("timer"));
 		Crowd->ClearCompletedWave();
 		Queue.Reset();
@@ -530,13 +598,49 @@ bool UWS2WaveDirector::StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd)
 	return true;
 }
 
-void UWS2WaveDirector::TraceDroppedSpawn(const FSpawnEntry& Entry, const TCHAR* Reason) const
+void UWS2WaveDirector::TraceDroppedSpawn(const FSpawnEntry& Entry, const TCHAR* Reason)
 {
+	const FString ReasonText(Reason ? Reason : TEXT("unknown"));
+	if (ReasonText == TEXT("unsafe"))
+	{
+		++WaveDroppedUnsafe;
+	}
+	else if (ReasonText == TEXT("capacity"))
+	{
+		++WaveDroppedCapacity;
+	}
+	else if (ReasonText == TEXT("spawn_failed"))
+	{
+		++WaveDroppedFailed;
+	}
+	else
+	{
+		++WaveDroppedPending;
+	}
 	if (bTraceCadence || (bTraceWaveApproach && Entry.ApproachLimit > 0.0))
 	{
+		const WS2::FDatabase& Db = WS2::FDatabase::Get();
+		const TCHAR* Id = Db.Enemies.IsValidIndex(Entry.DefIndex) ? *Db.EnemyByIndex(Entry.DefIndex).Id : TEXT("unknown");
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("WAVE SPAWN DROP wave=%d beat=%d serial=%u side=%d reason=%s"),
-			Wave, SpawnBeatIndex, Entry.Serial, Entry.Side, Reason));
+			TEXT("WAVE SPAWN DROP wave=%d beat=%d serial=%u side=%d id=%s reason=%s"),
+			Wave, SpawnBeatIndex, Entry.Serial, Entry.Side, Id, *ReasonText));
+	}
+}
+
+void UWS2WaveDirector::TraceWaveLeftovers(const TCHAR* Reason)
+{
+	if (!bTraceCadence)
+	{
+		return;
+	}
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	int32 Index = 0;
+	for (const int32 DefIndex : Queue)
+	{
+		const TCHAR* Id = Db.Enemies.IsValidIndex(DefIndex) ? *Db.EnemyByIndex(DefIndex).Id : TEXT("unknown");
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WAVE SPAWN LEFT wave=%d reason=%s index=%d id=%s queued=%d"),
+			Wave, Reason ? Reason : TEXT("unknown"), Index++, Id, Queue.Num()));
 	}
 }
 
@@ -569,8 +673,16 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		return;
 	}
 	const double Now = NetState->GetServerWorldTimeSeconds();
-	const int32 RemainingCapacity = MaxAliveEnemies - Crowd.GetAliveCount();
+	const int32 RemainingCapacity = WaveAliveCap() - Crowd.GetAliveCount();
 	const int32 AlreadySpawned = WaveQueueSize - Queue.Num();
+	if (bTraceCadence && RemainingCapacity <= 0 && Now >= NextStallTraceAt)
+	{
+		// The queue waits for kills; make that wait visible instead of silent.
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("WAVE SPAWN STALL wave=%d t=%.3f alive=%d queued=%d cap=%d"),
+			Wave, Elapsed, Crowd.GetAliveCount(), Queue.Num(), WaveAliveCap()));
+		NextStallTraceAt = Now + 1.0;
+	}
 	const int32 PartySize = GameMode->GetPlayerPawns().Num();
 	if (PendingSpawns.IsEmpty())
 	{
@@ -663,6 +775,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			continue;
 		}
 		Released.Add(Index);
+		++WaveReleased;
 		if (Entry.ApproachLimit > 0.0)
 		{
 			Crowd.TrackWaveApproachRelease(Wave, SpawnBeatIndex, Entry.Serial, EnemySlot, Def.Id);
@@ -697,7 +810,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2PlayerPawn& PrimaryPlayer)
 {
 	const float Elapsed = WaveDuration - GetWaveTimeLeft();
-	if (Queue.IsEmpty() || SpawnTimer > 0.f || Crowd.GetAliveCount() >= MaxAliveEnemies)
+	if (Queue.IsEmpty() || SpawnTimer > 0.f || Crowd.GetAliveCount() >= WaveAliveCap())
 	{
 		return;
 	}
@@ -748,13 +861,22 @@ void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2Pl
 	}
 }
 
-void UWS2WaveDirector::TraceCadenceEnd(int32 Alive, const TCHAR* Reason) const
+void UWS2WaveDirector::TraceCadenceEnd(int32 Alive, const TCHAR* Reason)
 {
 	if (bTraceCadence)
 	{
+		const int32 Dropped = WaveDroppedUnsafe + WaveDroppedCapacity + WaveDroppedFailed + WaveDroppedPending;
+		const int32 Remaining = Queue.Num();
+		// A dropped entry stays in the queue and is retried in a later beat, so a
+		// drop is not a loss. The ledger therefore closes when every started entry
+		// either spawned or is still queued. ok=0 means a counter is missing.
+		const int32 Accounted = WaveReleased + Remaining;
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("WAVE CADENCE END mode=%s wave=%d elapsed=%.3f spawned=%d queued=%d alive=%d reason=%s"),
+			TEXT("WAVE CADENCE END mode=%s wave=%d elapsed=%.3f started=%d spawned=%d remaining=%d ")
+			TEXT("retries=%d unsafe=%d capacity=%d pending=%d failed=%d queued=%d alive=%d cap=%d ok=%d reason=%s"),
 			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, WaveDuration - GetWaveTimeLeft(),
-			WaveQueueSize - Queue.Num(), Queue.Num(), Alive, Reason));
+			WaveQueueSize, WaveReleased, Remaining,
+			Dropped, WaveDroppedUnsafe, WaveDroppedCapacity, WaveDroppedPending, WaveDroppedFailed,
+			Remaining, Alive, WaveAliveCap(), Accounted == WaveQueueSize ? 1 : 0, Reason));
 	}
 }

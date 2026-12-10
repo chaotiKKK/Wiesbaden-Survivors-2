@@ -270,11 +270,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	// Automatic aiming stops at the weapon's own reach. Only the maintained stream
 	// keeps its longer solid reach, because its damage line ends where it is drawn.
 	float TargetRange = bHose ? Range * 1.4f : Range;
-	if (bMelee || bGiftblick)
-	{
-		TargetRange = Range;
-	}
-	else if (bAura)
+	if (bAura)
 	{
 		TargetRange = AuraRadius(Range);
 	}
