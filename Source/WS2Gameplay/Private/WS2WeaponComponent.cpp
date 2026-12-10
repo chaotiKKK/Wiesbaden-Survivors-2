@@ -313,7 +313,14 @@ void UWS2WeaponComponent::FireFromInput()
 	if (AWS2Crowd* Crowd = GameMode->GetCrowd())
 	{
 		const FVector2D From = OwnerPawn->GetArenaPos();
-		FVector2D Target = From + OwnerPawn->GetAimDir() * 320.f;
+		// A manual throw must not inherit the smoothed aim's lag, so the base
+		// direction uses the instantaneous movement direction.
+		FVector2D BaseDir = OwnerPawn->GetLastMoveDirection();
+		if (BaseDir.IsNearlyZero())
+		{
+			BaseDir = OwnerPawn->GetAimDir();
+		}
+		FVector2D Target = From + BaseDir * 320.f;
 		// A manual throw may lean on a target, but only one inside the weapon's reach.
 		Crowd->FindNearestEnemy(From, GetRange(), Target);
 		StartDartThrow(From, Target, true);
@@ -530,7 +537,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			&Emitter, Silhouette, &Target);
 		// The crowd may cap the request (for example the three-dove limit), so
 		// the reported hits and behaviour string use the doves that actually flew.
-		Hits = FMath::Max(0, Spawned);
+		Hits = Spawned;
 		LastBehavior = FString::Printf(TEXT("%s pellets=%d spawned=%d spread=%.2f blast=%.0f element=%s"),
 			*Kind, Pellets, Hits, Spread, TierData.BlastRadius * ExplosionRadiusScale,
 			TierData.Element.IsEmpty() ? TEXT("none") : *TierData.Element);

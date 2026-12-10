@@ -188,7 +188,7 @@ def check_auto_aim_reach() -> None:
     check("LastMoveDirection" in finder, "without a target in reach the aim follows the movement direction")
     check("MaxTurnDegreesPerSecond" in finder, "the aim turns at a limited rate instead of snapping sideways")
 
-    manual = weapon.split("void UWS2WeaponComponent::FireFromInput()", 1)[-1][:700]
+    manual = weapon.split("void UWS2WeaponComponent::FireFromInput()", 1)[-1][:1200]
     check("FindNearestEnemy(From, GetRange(), Target)" in manual,
           "a manual dart throw leans only on a target inside the weapon's reach")
 
