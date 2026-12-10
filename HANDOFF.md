@@ -74,6 +74,64 @@ Für Android liegt die Gegenstelle in `Source/WS2Gameplay/Android/WS2StudioSplas
 und kopiert die geprüfte APK dorthin. Die Methode steckt in der gebauten APK
 (`classes14.dex`).
 
+## APK-Installation aus dem Spiel (9. Dezember 2026)
+
+Worktree `D:/WS2-Android-Installer-20261209/WiesbadenSurvivors2`, Branch
+`ws2/android-installer-20261209` aus Tag `v1.1.12`. Nach der SHA-256-Prüfung
+öffnet `AndroidThunkJava_WS2InstallUpdate` die APK über eine private
+FileProvider-URI (`${applicationId}.ws2update`) mit temporärem Lesegrant im
+System-Paketinstaller. Vorher prüft Java Paket-ID, höheren `versionCode`, den
+vollständigen Signatursatz und dass die Datei unter `Updates/` liegt. Fehlt die
+Freigabe für unbekannte Apps, öffnet das
+Spiel die passende Systemeinstellung und versucht es nach der Rückkehr erneut;
+Abbruch und Activity-Neustart setzen über `SharedPreferences` und
+`onSaveInstanceState` wieder auf. Ohne Installer bleibt der Speichern-Dialog als
+Rückweg. Windows öffnet weiter den Downloadordner.
+
+Details und Testplan: `Docs/Android-Update-Installation.md`. Statische Prüfung:
+`python -m unittest Tools.test_android_update_install -v` (13 Tests bestanden).
+Die Installer-Schranke in `Tools/check_android_release.py` gilt ohne Flag erst ab
+1.1.13, damit 1.1.12 weiter prüfbar bleibt. `--require-installer` erzwingt sie,
+`--no-require-installer` überspringt sie; der Lauf meldet
+`ANDROID_INSTALLER_GATE on|off`.
+Gegenprobe am veröffentlichten 1.1.12-APK: ohne Schranke `PASS`, mit
+`--require-installer` `FAIL` wegen fehlendem `REQUEST_INSTALL_PACKAGES`.
+
+Das signierte ARM64-APK aus diesem Worktree wurde am 10. Dezember gebaut:
+`D:/WS2-Android-Installer-20261209/apk-proof-final/WiesbadenSurvivors2-Android-arm64.apk`
+(266.804.867 Bytes, SHA-256 `e341d988…f59c`, `BUILD SUCCESSFUL`, Exit 0). Im
+gebauten Manifest stehen `REQUEST_INSTALL_PACKAGES`, der private
+`androidx.core.content.FileProvider` mit Authority
+`de.wiesbadensurvivors.ws2.ws2update`, `exported=false` und
+`grantUriPermissions=true`; `res/xml/ws2_update_paths.xml` ist vorhanden. Die
+Signatur ist unverändert (Debug-Zertifikat `34ee8756…a1c9`, wie 1.1.12). Das
+Paket ist noch 1.1.12/Code 29 und wurde **vor** der Signatursatz-, Pfad- und
+Re-Check-Härtung gebaut. Es ist daher nur ein Manifest-Beleg, kein
+Upgrade-Paket und kein Beleg für den neuen Java-Code. Der Quellstand steht jetzt
+auf 1.1.13/30. Ein echter Upgrade-Test von 1.1.12 auf ein neu gebautes,
+signiertes APK mit `StoreVersion=30` steht aus: Am 9. Dezember war kein
+ARM64-Gerät per `adb` verbunden, das AVD `ws2-qa-116` ist x86_64.
+
+## Buildfenster und Lock-Gates (10. Dezember 2026)
+
+Bis zum exklusiven Fenster des Hauptchats wird kein weiterer Unreal-Build
+gestartet. Die Vorversuche des letzten Laufs scheiterten zuerst an
+`ConflictingInstance` (fremder UBT-Mutex) und dann an
+`Unable to build while Live Coding is active` (fremder `UnrealEditor.exe`).
+Es wurde kein fremder Prozess beendet; ein Wächter wartete auf eine freie
+Lücke, danach lief der Build durch. Der Manifest-Beleg ist mit dem vorhandenen
+APK bereits erbracht; das nächste Fenster ist nur für 1.1.13/30 und den
+Upgrade-Test nötig.
+
+Vor dem nächsten Start prüfen:
+
+- kein `UnrealEditor.exe` (Live Coding),
+- kein laufender `UnrealBuildTool`/`AutomationTool`/`dotnet`-Build,
+- D: frei genug (zuletzt 20 GiB; der Hauptchat nennt 17 GiB).
+
+Keine wiederholten oder parallelen Builds. Befehl und Ausgabe stehen in
+`Docs/Android-Update-Installation.md`.
+
 ## Poco-Prüfung (8. Dezember 2026)
 
 Das Poco hing zu Beginn der Sitzung an USB (`adb`-Serie `f030379a`, Modell

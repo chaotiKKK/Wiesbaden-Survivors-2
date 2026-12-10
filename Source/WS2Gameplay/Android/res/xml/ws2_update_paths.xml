@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the game's own download folder is exposed, and only through a
+     temporary read grant for the system package installer. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+	<external-files-path name="ws2_updates_external" path="Updates/" />
+	<files-path name="ws2_updates_internal" path="Updates/" />
+</paths>

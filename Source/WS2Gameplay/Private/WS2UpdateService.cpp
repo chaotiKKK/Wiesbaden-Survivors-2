@@ -445,7 +445,11 @@ FText UWS2UpdateService::GetActionLabel() const
 	{
 		return NSLOCTEXT("WS2.Update", "ActionRetry", "ERNEUT VERSUCHEN");
 	}
+#if PLATFORM_ANDROID
+	return NSLOCTEXT("WS2.Update", "ActionInstall", "UPDATE INSTALLIEREN");
+#else
 	return NSLOCTEXT("WS2.Update", "ActionOpen", "UPDATE ÖFFNEN");
+#endif
 }
 
 FText UWS2UpdateService::GetDownloadLabel() const
@@ -472,7 +476,7 @@ FText UWS2UpdateService::GetDownloadLabel() const
 		return FText::GetEmpty();
 	}
 #if PLATFORM_ANDROID
-	return FText::FromString(FString::Printf(TEXT("Version %s geprüft. APK speichern."), *Tag));
+	return FText::FromString(FString::Printf(TEXT("Version %s geprüft. APK installieren."), *Tag));
 #else
 	return FText::FromString(FString::Printf(TEXT("Version %s geprüft. Downloadordner öffnen."), *Tag));
 #endif
@@ -493,14 +497,28 @@ bool UWS2UpdateService::HandleDownloadAction()
 #if PLATFORM_ANDROID
 	if (JNIEnv* Env = FAndroidApplication::GetJavaEnv())
 	{
-		const jmethodID Export = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
-			"AndroidThunkJava_WS2ExportUpdate", "(Ljava/lang/String;Ljava/lang/String;)V", false);
-		jstring Source = Env->NewStringUTF(TCHAR_TO_UTF8(*LocalPath));
+		// 0 = installer or permission screen started, 3 = file vanished,
+		// 4 = invalid request. Identity, version code and signing key are
+		// checked on the Java side before the system installer is opened.
+		const jmethodID Install = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
+			"AndroidThunkJava_WS2InstallUpdate", "(Ljava/lang/String;Ljava/lang/String;)I", false);
 		const FString FileName = FPaths::GetCleanFilename(LocalPath);
+		jstring Source = Env->NewStringUTF(TCHAR_TO_UTF8(*LocalPath));
 		jstring Name = Env->NewStringUTF(TCHAR_TO_UTF8(*FileName));
-		FJavaWrapper::CallVoidMethod(Env, FJavaWrapper::GameActivityThis, Export, Source, Name);
+		const int32 Result = Install
+			? FJavaWrapper::CallIntMethod(Env, FJavaWrapper::GameActivityThis, Install, Source, Name)
+			: -1;
 		Env->DeleteLocalRef(Source);
 		Env->DeleteLocalRef(Name);
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE install result=%d path=%s"), Result, *LocalPath);
+		if (Result == 3)
+		{
+			// The verified file disappeared between the SHA-256 check and the
+			// handoff; download it again instead of offering a dead path.
+			DownloadedPath.Reset();
+			bDownloadFailed = false;
+			StartDownload();
+		}
 	}
 #elif PLATFORM_WINDOWS
 	FPlatformProcess::ExploreFolder(*FPaths::GetPath(LocalPath));
