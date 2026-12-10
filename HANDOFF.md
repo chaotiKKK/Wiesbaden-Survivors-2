@@ -40,7 +40,7 @@ Abschnitt überholt.
 - **Automatisiert:** `WS2.Characters.CandidateAssets` Result `{Success}`,
   Exit 0, inklusive exakter Knochen (29/29/66), Höhen (170/170/58,6 uu), drei
   LODs (Vertexzahlen) und Idle-gegen-Ruhepose. Log
-  `Evidence/character_asset_test9.log`; Report `Evidence/Automation9/index.html`;
+  `Evidence/character_asset_test10.log`; Report `Evidence/Automation10/index.html`;
   Importbericht
   `Saved/WS2/character_import.json` mit `lods`.
 - **Laufzeitbelege:** `Evidence/jasmin_front_Final.png`,

@@ -2,26 +2,26 @@ Log file: C:\Users\HP\AppData\Local\UnrealBuildTool\Log.txt
 Executing up to 4 actions based on MaxProcessorCount override
 Using 'git status' to determine working set for adaptive non-unity build (D:\WS2-Candidate-20261210\WiesbadenSurvivors2).
 UbaSessionServer - Disable remote execution (remote sessions will finish current processes)
+Invalidating makefile for WiesbadenSurvivors2Editor (working set of source files changed)
 Warning: Plugin 'Fab' does not list plugin 'ToolsetRegistry' as a dependency, but module 'FabToolset' depends on module 'ToolsetRegistry'.
 Building WiesbadenSurvivors2Editor...
 ===== Toolchain Information =====
 Using ISPC compiler (D:\Epic-Unreal\UE_5.9\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
   Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
 Using Visual Studio 14.44.35229 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
-[Adaptive Build] Excluded from WS2Gameplay unity file: WS2PlayerCombatPose.cpp
 ===== End Toolchain Information =====
 Using Unreal Build Accelerator local executor to run 4 action(s)
   CPU 8 physical cores, 16 logical cores
-  Memory 31.02 GB physical, 40.93 GB/127.02 GB committed
+  Memory 31.02 GB physical, 41.01 GB/127.02 GB committed
   UBA Storage capacity 40 GB
-[1/4] Compile [x64] WS2PlayerCombatPose.cpp
+[1/4] Compile [x64] Module.WS2Gameplay.4.cpp
 [2/4] Link [x64] UnrealEditor-WS2Gameplay.lib
    Bibliothek "D:/WS2-Candidate-20261210/WiesbadenSurvivors2/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.lib" und Objekt "D:/WS2-Candidate-20261210/WiesbadenSurvivors2/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.exp" werden erstellt.
 [3/4] Link [x64] UnrealEditor-WS2Gameplay.dll
 [4/4] WriteMetadata WiesbadenSurvivors2Editor.target [NoUba]
 
-Total time in Unreal Build Accelerator local executor: 4.63 seconds
+Total time in Unreal Build Accelerator local executor: 13.01 seconds
 Output binary: D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
 
 Result: Succeeded
-Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 8.3kb
+Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 9.7kb

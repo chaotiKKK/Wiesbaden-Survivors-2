@@ -135,11 +135,11 @@ alle Takes, LOD1/LOD2 mit Vertex-Zahlen **und** dass der Idle-Take nicht die
 Ruhepose ist (`upperarm_r` gegen `GetRefBonePose`).
 
 * Ergebnis `Result={Success}`, Exit 0.
-* Log: `Evidence/character_asset_test9.log` (Original
-  `D:/WS2-Candidate-20261210/character_asset_test9.log`, Lauf nach dem letzten
+* Log: `Evidence/character_asset_test10.log` (Original
+  `D:/WS2-Candidate-20261210/character_asset_test10.log`, Lauf nach dem letzten
   Build mit LOD-Vertex- und Henry-Toleranz-Assertions).
-* Report: `Evidence/Automation9/index.html` (JSON daneben; Original unter
-  `Saved/WS2/Automation9/`): `succeeded=1`, `failed=0`, `warnings=0`,
+* Report: `Evidence/Automation10/index.html` (JSON daneben; Original unter
+  `Saved/WS2/Automation10/`): `succeeded=1`, `failed=0`, `warnings=0`,
   `errors=0`.
 * Importbericht: `Saved/WS2/character_import.json`, 0 Fehler, mit
   `lods`-Zahlen aus dem Asset-Lauf.
