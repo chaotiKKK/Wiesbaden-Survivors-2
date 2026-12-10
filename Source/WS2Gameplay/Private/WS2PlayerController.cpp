@@ -617,6 +617,7 @@ namespace
 		bool bHeroConfirmed = false;
 		TWeakPtr<SButton> HeroFocus;
 		TWeakPtr<SButton> ModeFocus;
+		TWeakPtr<SButton> HostFocus;
 		FString Address = TEXT("127.0.0.1:7777");
 		FString Message;
 	};
@@ -1562,7 +1563,8 @@ namespace
 					{
 						Lobby->bHeroConfirmed = true;
 						WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Confirm);
-						if (TSharedPtr<SButton> Focus = Lobby->ModeFocus.Pin()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
+						const TSharedPtr<SButton> Focus = Lobby->Mode == 1 ? Lobby->HostFocus.Pin() : Lobby->ModeFocus.Pin();
+						if (Focus.IsValid()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
 						return FReply::Handled();
 					})
 					[ SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR BESTÄTIGEN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
@@ -1734,6 +1736,7 @@ namespace
 				]
 			];
 		Lobby->ModeFocus = ModeButton;
+		Lobby->HostFocus = HostFocus;
 
 		if (Lobby->bHeroConfirmed && Mode == WS2PlayMode::EMode::Multiplayer && HostFocus.IsValid())
 		{
