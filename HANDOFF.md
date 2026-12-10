@@ -43,7 +43,9 @@ Abschnitt überholt.
   LODs (Vertexzahlen) und Idle-gegen-Ruhepose. Log
   `Evidence/character_asset_test_final.log`; Report
   `Evidence/AutomationFinal/index.html`; Importbericht
-  `Saved/WS2/character_import.json` mit `lods`.
+  `Saved/WS2/character_import.json` mit `lods`. Unabhängige Prüfung:
+  `python Tools/check_character_evidence.py`; die 16 Engine-Smoke-Zeilen
+  vor `Initializing Engine`/`Test Started` sind in der Import-Doku belegt.
 - **Laufzeitbelege:** `Evidence/jasmin_front_Final.png`,
   `Evidence/jasmin_quarter_Final.png`, `Evidence/ulrike_front_Final.png`,
   `Evidence/ulrike_quarter_Final.png`; Henrys fünf Clips unter

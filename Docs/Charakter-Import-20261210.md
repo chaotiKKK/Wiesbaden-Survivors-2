@@ -171,7 +171,14 @@ Hinweis: `height_cm` im JSON ist die **Asset-Höhe** (170/170/58,6 uu, aus
 Unreal und prüft: Importbericht und Quellen, die exakten Assertions im Test,
 die drei Messwert-Tabellen, die FBX-Hashes, die Abwesenheit absoluter Pfade in
 der Importkette, genau einen Teststart/-abschluss, die Trace-Zählungen und die
-Screenshots. Der Lauf endet mit `PASS`; das Skript ändert keine Datei.
+Screenshots (auch die Kopien unter `Saved/Screenshots/Characters/`). Der Lauf
+endet mit `PASS`; das Skript ändert keine Datei.
+
+Allgemeine Build-/Release-Werkzeuge unter `Tools/` enthalten weiterhin lokale
+Engine-, Blender- oder Android-Installationspfade als Defaults. Das sind keine
+Character-Importquellen; der Verifier prüft alle Tools-Dateien gesondert auf
+Character-Staging-, `*_Candidate_v2`-, `*_Idle_v3`- und `WS2-Charakter`-Pfade
+und verlangt dort null Treffer.
 
 ### Einordnung der 16 Bootstrap-Zeilen
 
@@ -206,8 +213,9 @@ in der Tabelle dieser Doku als menschenlesbarer Nachweis. Würde der Test seine
 Erwartung aus dem Importbericht laden, könnte ein falscher Import seine eigene
 Prüfung definieren; die Assertions wären nicht mehr unabhängig. Eine
 Zusammenführung würde also die Prüfung schwächen. `Tools/check_character_evidence.py`
-vergleicht alle drei Kopien und die Hashes, ohne Assertions, Messwerte oder
-Bericht zu verändern.
+liest die Messwerte deshalb aus der Testquelle und der Doku und die Hashes aus
+der Doku; es hält keinen eigenen vierten Messwertbestand. Es vergleicht alle
+drei Kopien, ohne Assertions, Messwerte oder Bericht zu verändern.
 
 ### Laufzeit
 
