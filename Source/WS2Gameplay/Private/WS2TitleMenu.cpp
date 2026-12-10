@@ -702,7 +702,6 @@ namespace
 					[ Logo ]
 				]
 			];
-			RegisterActiveTimer(3.5f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2StudioIntro::FinishIntro));
 		}
 
 		virtual bool SupportsKeyboardFocus() const override { return true; }
@@ -721,12 +720,6 @@ namespace
 				Callback.ExecuteIfBound();
 			}
 			return FReply::Handled();
-		}
-
-		EActiveTimerReturnType FinishIntro(double, float)
-		{
-			Skip();
-			return EActiveTimerReturnType::Stop;
 		}
 
 		FSimpleDelegate OnSkip;

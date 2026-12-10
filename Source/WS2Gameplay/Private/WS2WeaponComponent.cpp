@@ -18,6 +18,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Weapon, Log, All);
 
 namespace
 {
+	constexpr float BloomPerShotScale = 0.22f;
+	constexpr float BloomPerShotMin = 0.012f;
+	constexpr float BloomPerShotMax = 0.05f;
+	constexpr float BloomMaxScale = 1.8f;
+	constexpr float BloomMaxMin = 0.09f;
+	constexpr float BloomMaxCap = 0.16f;
+	constexpr float BloomRecoveryDelay = 0.18f;
+	constexpr float BloomRecoverySeconds = 0.55f;
 	float AuraRadius(float WeaponRange)
 	{
 		return 220.f + WeaponRange * 0.25f;
@@ -32,6 +40,23 @@ namespace
 	{
 		static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2darttrace"));
 		return bTrace;
+	}
+
+	// Auto-aim fires at the target's current position. Slow projectiles need the
+	// predicted position instead, or a walking enemy is missed by a full body
+	// width at range. -ws2nolead restores the old point-blank aim for A/B runs.
+	bool LeadMovingTargets()
+	{
+		static const bool bLead = !FParse::Param(FCommandLine::Get(), TEXT("ws2nolead"));
+		return bLead;
+	}
+
+	// Gute Ratschläge and the other pierce weapons advertise follow-through
+	// hits. -ws2nopierceaim restores nearest-body targeting for A/B runs.
+	bool AimThroughPierceLines()
+	{
+		static const bool bLineAim = !FParse::Param(FCommandLine::Get(), TEXT("ws2nopierceaim"));
+		return bLineAim;
 	}
 
 	void TraceDartReload(const AWS2PlayerPawn& Pawn, const TCHAR* Phase, int32 Rounds)
@@ -64,6 +89,11 @@ void UWS2WeaponComponent::BeginPlay()
 	}
 }
 
+void UWS2WeaponComponent::ResetProofRandomStream()
+{
+	Rng = FWS2Rng(0xC0FFEEull);
+}
+
 void UWS2WeaponComponent::ClearWeapon()
 {
 	CancelDartThrow();
@@ -71,6 +101,11 @@ void UWS2WeaponComponent::ClearWeapon()
 	Def = nullptr;
 	Tier = 0;
 	Cooldown = 0.f;
+	SpreadBloom = 0.f;
+	LastShotSpread = 0.f;
+	LastShotBloom = 0.f;
+	LastShotAt = 0.f;
+	bAutoFireEnabled = true;
 	DartRoundsRemaining = INDEX_NONE;
 	LastBehavior.Reset();
 	RefreshDartMagazineView();
@@ -104,6 +139,11 @@ void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 	{
 		CancelDartThrow();
 		Cooldown = 0.f;
+		SpreadBloom = 0.f;
+		LastShotSpread = 0.f;
+		LastShotBloom = 0.f;
+		LastShotAt = 0.f;
+		bAutoFireEnabled = true;
 		DartRoundsRemaining = Def && WeaponId == TEXT("dart") ? WS2Dart::MagazineSize : INDEX_NONE;
 		RefreshDartMagazineView();
 	}
@@ -123,6 +163,10 @@ void UWS2WeaponComponent::RestoreCheckpointTiming(float InCooldown, uint64 InRan
 {
 	CancelDartThrow();
 	Cooldown = InCooldown;
+	SpreadBloom = 0.f;
+	LastShotSpread = 0.f;
+	LastShotBloom = 0.f;
+	bAutoFireEnabled = true;
 	Rng.State = InRandomState;
 	if (DartRoundsRemaining != INDEX_NONE)
 	{
@@ -171,6 +215,70 @@ float UWS2WeaponComponent::GetRange() const
 	return Base * Multiplier;
 }
 
+float UWS2WeaponComponent::GetAttackInterval() const
+{
+	if (!Def || Def->Tiers.IsEmpty())
+	{
+		return 0.f;
+	}
+	const float AttackSpeed = 1.f + (OwnerPawn ? OwnerPawn->GetAttackSpeedPct() / 100.f : 0.f);
+	return FMath::Max(0.04f, Def->GetTier(Tier).Cooldown / AttackSpeed);
+}
+
+bool UWS2WeaponComponent::IsSpreadBloomEnabled()
+{
+	static const bool bEnabled = !FParse::Param(FCommandLine::Get(), TEXT("ws2norecoilbloom"));
+	return bEnabled;
+}
+
+float UWS2WeaponComponent::GetBaseSpread() const
+{
+	if (!Def || Def->Tiers.IsEmpty() || DartRoundsRemaining != INDEX_NONE)
+	{
+		return 0.f;
+	}
+	const WS2::FWeaponTier& TierData = Def->GetTier(FMath::Clamp(Tier, 0, Def->Tiers.Num() - 1));
+	if (Def->Kind == TEXT("cone"))
+	{
+		return TierData.ConeRadians > 0.f ? TierData.ConeRadians * 0.5f : FMath::Max(0.35f, TierData.Spread);
+	}
+	return TierData.Spread;
+}
+
+float UWS2WeaponComponent::GetEffectiveSpread() const
+{
+	return GetBaseSpread() + SpreadBloom;
+}
+
+float UWS2WeaponComponent::GetBloomPerShot() const
+{
+	return FMath::Clamp(GetBaseSpread() * BloomPerShotScale, BloomPerShotMin, BloomPerShotMax);
+}
+
+float UWS2WeaponComponent::GetBloomMax() const
+{
+	return FMath::Clamp(GetBaseSpread() * BloomMaxScale, BloomMaxMin, BloomMaxCap);
+}
+
+void UWS2WeaponComponent::UpdateSpreadBloom(float DeltaTime)
+{
+	if (SpreadBloom <= 0.f)
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	if (Now - LastShotAt <= BloomRecoveryDelay)
+	{
+		return;
+	}
+	SpreadBloom = FMath::Max(0.f, SpreadBloom - (GetBloomMax() / BloomRecoverySeconds) * DeltaTime);
+}
+
 void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -192,6 +300,14 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (!Def || !GameMode || GameMode->HasFinishedRun() || GameMode->IsWeaponAudioProofActive() || Def->Tiers.IsEmpty())
 	{
 		CancelDartThrow();
+		return;
+	}
+
+	// Bloom recovers on the game clock even while auto-fire is paused for
+	// the proof's recovery measurement.
+	UpdateSpreadBloom(DeltaTime);
+	if (!bAutoFireEnabled)
+	{
 		return;
 	}
 
@@ -278,9 +394,48 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		TargetRange = ChainRange(TierData);
 	}
-	if (!Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura))
+	FVector2D TargetVelocity = FVector2D::ZeroVector;
+	const int32 PierceTargets = bMelee || bAura || bChain || bHose || bGiftblick || bDart
+		|| Def->Id == TEXT("getraenkekisten") ? 0
+		: FMath::Max(0.f, FMath::FloorToInt(TierData.Pierce + OwnerPawn->GetPierceBonus()));
+	const bool bPierceTarget = bProjectile && PierceTargets >= 1 && AimThroughPierceLines()
+		&& Crowd->FindBestPierceTarget(From, TargetRange, Clearance, PierceTargets, Target, &TargetVelocity);
+	if (!bPierceTarget && !Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura, &TargetVelocity))
 	{
 		return;
+	}
+
+	if (bProjectile && !bGiftblick && !bDart && Def->Id != TEXT("getraenkekisten") && LeadMovingTargets()
+		&& TargetVelocity.SizeSquared() > 1.0)
+	{
+		const EWS2WeaponStyle PredictStyle = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
+		const bool bCharge = Kind == TEXT("charge");
+		const bool bFastRound = PredictStyle == EWS2WeaponStyle::Brass || PredictStyle == EWS2WeaponStyle::Slug
+			|| PredictStyle == EWS2WeaponStyle::Scatter || PredictStyle == EWS2WeaponStyle::Rail;
+		const float ProjectileSpeed = TierData.Speed * (bFastRound ? 1.75f : bCharge ? 1.15f : 1.f);
+		if (ProjectileSpeed > 1.f)
+		{
+			const FVector2D ToTarget = Target - From;
+			const FVector2D AimDirection = ToTarget.GetSafeNormal();
+			const float FlightSeconds = FMath::Clamp(static_cast<float>(ToTarget.Size() / ProjectileSpeed), 0.f, 1.f);
+			FVector2D Lead = TargetVelocity * FlightSeconds;
+			if (bPierceTarget)
+			{
+				// Shift only along the firing line so the chosen pierce lane is kept.
+				Lead = AimDirection * FVector2D::DotProduct(Lead, AimDirection);
+			}
+			const FVector2D LeadTarget = Target + Lead.GetClampedToMaxSize(180.0);
+			FVector2D Probe = LeadTarget;
+			const AWS2Arena* Arena = GameMode->GetArena();
+			WS2ProjectileCover::FHit Wall;
+			const bool bLeadForward = FVector2D::DotProduct(LeadTarget - From, ToTarget) > 0.0;
+			const bool bLeadBlocked = !bLeadForward || (Arena && (Arena->ResolveCircle(Probe, Clearance)
+				|| WS2ProjectileCover::FirstContact(From, LeadTarget, Clearance, Arena->Blocks, Wall)));
+			if (!bLeadBlocked)
+			{
+				Target = LeadTarget;
+			}
+		}
 	}
 
 	if (bDart)
@@ -354,6 +509,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		return;
 	}
 
+	Crowd->BeginWeaponProofShot();
 	const WS2::FWeaponTier& TierData = Def->GetTier(Tier);
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const WS2::FElementDef* Element = TierData.Element.IsEmpty() ? nullptr : Db.FindElement(TierData.Element);
@@ -372,8 +528,12 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	const FString& Kind = Def->Kind;
 	const bool bDart = DartRoundsRemaining != INDEX_NONE;
 	const bool bCrate = Def->Id == TEXT("getraenkekisten");
-	const float AttackSpeed = 1.f + OwnerPawn->GetAttackSpeedPct() / 100.f;
-	const float AttackInterval = FMath::Max(0.04f, TierData.Cooldown / AttackSpeed);
+	const float AttackInterval = GetAttackInterval();
+	// Spread bloom applies to projectile shots only; the telemetry below is
+	// read by the fire-rate proof after every chaingun shot.
+	bool bApplyBloom = false;
+	float ShotSpread = TierData.Spread;
+	float ShotBloom = 0.f;
 	const bool bGiftblick = Def->Id == TEXT("giftblick");
 	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
 	LastBehavior = Kind;
@@ -490,8 +650,11 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const bool bCone = Kind == TEXT("cone");
 		const bool bCharge = Kind == TEXT("charge");
 		const int32 Pellets = bDart ? 1 : bCone ? FMath::Max(3, TierData.Pellets) : TierData.Pellets;
-		const float Spread = bDart ? 0.f : bCone && TierData.ConeRadians > 0.f ? TierData.ConeRadians * 0.5f
-			: (bCone ? FMath::Max(0.35f, TierData.Spread) : TierData.Spread);
+		const float Spread = GetBaseSpread();
+		bApplyBloom = !bDart && !bCrate && IsSpreadBloomEnabled();
+		ShotBloom = bApplyBloom ? SpreadBloom : 0.f;
+		const float EffectiveSpread = Spread + ShotBloom;
+		ShotSpread = EffectiveSpread;
 		// The measured delay remains visible, but fast rounds read as rounds rather than slow streaks.
 		const bool bFastRound = !bDart && (Style == EWS2WeaponStyle::Brass || Style == EWS2WeaponStyle::Slug
 			|| Style == EWS2WeaponStyle::Scatter || Style == EWS2WeaponStyle::Rail);
@@ -527,7 +690,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
 		}
-		const int32 Spawned = Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
+		const int32 Spawned = Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, EffectiveSpread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
 			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
 			&Emitter, Silhouette, &Target);
@@ -535,7 +698,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		// the reported hits and behaviour string use the doves that actually flew.
 		Hits = Spawned;
 		LastBehavior = FString::Printf(TEXT("%s pellets=%d spawned=%d spread=%.2f blast=%.0f element=%s"),
-			*Kind, Pellets, Hits, Spread, TierData.BlastRadius * ExplosionRadiusScale,
+			*Kind, Pellets, Hits, EffectiveSpread, TierData.BlastRadius * ExplosionRadiusScale,
 			TierData.Element.IsEmpty() ? TEXT("none") : *TierData.Element);
 	}
 
@@ -556,6 +719,19 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	{
 		OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style);
 	}
+	if (Def->Id == TEXT("chaingun"))
+	{
+		// The shared fire view can be overwritten by a hero ability or crate in
+		// the same frame; a dedicated serial keeps every chaingun shot countable.
+		++ShotSerial;
+	}
+	LastShotAt = OwnerPawn->GetWeaponFireView().FiredAt;
+	LastShotSpread = ShotSpread;
+	LastShotBloom = ShotBloom;
+	if (bApplyBloom)
+	{
+		SpreadBloom = FMath::Min(GetBloomMax(), SpreadBloom + GetBloomPerShot());
+	}
 	if (GameMode && GameMode->IsNetVerifyActive())
 	{
 		const AController* Controller = OwnerPawn->GetController();
@@ -569,7 +745,11 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			From.X, From.Y, Target.X, Target.Y));
 	}
 
-	Cooldown = AttackInterval;
+	// Carry the frame-boundary overshoot into the next cooldown so the
+	// long-run cadence matches AttackInterval at any frame rate. Cap the
+	// carry at one interval: a long hitch must not queue a burst of shots.
+	const float Overshoot = FMath::Clamp(-Cooldown, 0.f, AttackInterval);
+	Cooldown = AttackInterval - Overshoot;
 	if (bDart)
 	{
 		--DartRoundsRemaining;

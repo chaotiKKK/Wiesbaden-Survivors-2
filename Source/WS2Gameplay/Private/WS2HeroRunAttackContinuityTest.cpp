@@ -4,6 +4,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "WS2CharacterMotion.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WeaponVisualProfile.h"
 
@@ -73,6 +74,36 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the real skeleton keeps moving during a held attack"), LargestChange > 0.05);
 	TestTrue(TEXT("the attack changes the running pose independently of the control pawn"), LargestAttackDifference > 0.05);
+
+	// The firearm origin must not ride on the cosmetic lean. Pose the same
+	// skeleton twice: once leaned, once neutral. The visible rig moves, the
+	// authoritative grip and head origins stay put.
+	Pawn->VisualSpeed = WS2CharacterMotion::BaseMoveSpeed;
+	Pawn->VisualBob = 1.4f;
+	Pawn->VisualSway = 0.7f;
+	Pawn->VisualLeanPitch = -8.f;
+	Pawn->VisualLeanRoll = 5.f;
+	Pawn->UpdateHeroRig(FVector2D(1.f, 0.f), WS2WeaponVisual::FAttackPose{}, true, false, false, 0.f, 0.f);
+	Rig->TickAnimation(0.f, false);
+	Rig->RefreshBoneTransforms();
+	const FTransform LeanedPose = Rig->GetRelativeTransform();
+	const FVector LeanedEye = Pawn->GetEyeBeamOrigin(FVector2D(1.f, 0.f));
+	const FVector LeanedEmitter = Pawn->GetWeaponEmitterWorld(TEXT("dart"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Brass);
+
+	Pawn->VisualSpeed = WS2CharacterMotion::BaseMoveSpeed;
+	Pawn->VisualBob = 0.f;
+	Pawn->VisualSway = 0.f;
+	Pawn->VisualLeanPitch = 0.f;
+	Pawn->VisualLeanRoll = 0.f;
+	Pawn->UpdateHeroRig(FVector2D(1.f, 0.f), WS2WeaponVisual::FAttackPose{}, true, false, false, 0.f, 0.f);
+	Rig->TickAnimation(0.f, false);
+	Rig->RefreshBoneTransforms();
+	const FTransform NeutralPose = Rig->GetRelativeTransform();
+	TestFalse(TEXT("the cosmetic pose actually leans"), LeanedPose.Equals(NeutralPose, 0.01f));
+	TestTrue(TEXT("the eye beam ignores the cosmetic lean"),
+		LeanedEye.Equals(Pawn->GetEyeBeamOrigin(FVector2D(1.f, 0.f)), 0.01f));
+	TestTrue(TEXT("the weapon emitter ignores the cosmetic lean"),
+		LeanedEmitter.Equals(Pawn->GetWeaponEmitterWorld(TEXT("dart"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Brass), 0.01f));
 
 	Pawn->ApplyHeroStats(TEXT("sylvia"));
 	const FName ReserveName(TEXT("CarriedWeapon1"));

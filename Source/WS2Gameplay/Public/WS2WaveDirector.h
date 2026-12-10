@@ -95,9 +95,17 @@ private:
 		FBossEntry& OutEntry) const;
 	bool CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Crowd, const FSpawnEntry& Entry,
 		float ExtraClearance, float& OutNearest, int32& OutStanding) const;
+	/**
+	 * Real local-camera measurement for one arena position. Returns false when
+	 * no local camera exists (dedicated server, LAN client without a view).
+	 * ProjectWorldLocationToScreen uses the actual view, not the framing estimate.
+	 */
+	bool MeasureSpawnCamera(const FVector2D& ArenaPosition, bool& bOutBehind,
+		bool& bOutOnScreen, FVector2D& OutScreen, double MarginPixels = 0.0) const;
 	bool TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count, float SecondsAfterWarning);
 	void TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float Elapsed);
 	void TraceDroppedSpawn(const FSpawnEntry& Entry, const TCHAR* Reason);
+	void RecordSpawnedEnemy(int32 Side, float NearestDistance, int32 CameraState);
 	void ClearSpawnBeat(const TCHAR* DropReason = nullptr);
 	bool StartCadenceFixture(AWS2Arena& Arena, AWS2Crowd& Crowd);
 	void TraceCadenceEnd(int32 Alive, const TCHAR* Reason);
@@ -129,6 +137,20 @@ private:
 	int32 WaveDroppedFailed = 0;
 	int32 WaveDroppedPending = 0;
 	double NextStallTraceAt = 0.0;
+	// Actual released spawns of the current wave, counted for the per-wave
+	// distribution line: near/mid/far by nearest standing player and side 0-3.
+	int32 WaveSpawnedCount = 0;
+	int32 WaveSpawnBands[3] = { 0, 0, 0 };
+	int32 WaveSpawnSides[4] = { 0, 0, 0, 0 };
+	int32 WaveSpawnOtherSide = 0;
+	int32 WaveSpawnCameraOff = 0;
+	int32 WaveSpawnCameraOnScreen = 0;
+	int32 WaveSpawnCameraBehind = 0;
+	int32 WaveSpawnCameraUnavailable = 0;
+	int32 WaveCameraBlockedSides[4] = { 0, 0, 0, 0 };
+	int32 WaveCameraDeferred = 0;
+	int32 WaveUnsafeDrops = 0;
+	int32 KillsAtWaveStart = 0;
 	bool bUseCadence = false;
 	bool bTraceCadence = false;
 	bool bTraceWaveApproach = false;

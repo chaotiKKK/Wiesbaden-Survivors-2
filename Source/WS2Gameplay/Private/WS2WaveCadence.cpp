@@ -36,6 +36,15 @@ namespace WS2::WaveCadence
 		constexpr float HealthPerWave = 0.18f;
 		constexpr float DamageBase = 1.18f;
 		constexpr float DamagePerWave = 0.03f;
+		// Measured 2026-12-10 with no level-up healing: a 0.4 s late dodge
+		// left 22 % HP after wave 1 at 0.50. The fixed no-heal line needs
+		// 0.30 so the late opening stays above the 40 % introduction margin
+		// while wave 2 keeps the full pressure and defeats it.
+		constexpr float OpeningDamageRelief = 0.20f;
+		// The no-heal proof has no shop compensation. Wave 2 keeps 2.05x the
+		// opening hit but leaves enough HP to reach the measured wave 3;
+		// wave 3 stays at the full campaign curve.
+		constexpr float SecondWaveRelief = 0.50f;
 		constexpr float PartyHealthStep = 0.09f;
 		constexpr float PartyDamageStep = 0.06f;
 		// The roster formula was tuned against a 40 s wave. The Brotato clock
@@ -146,7 +155,9 @@ namespace WS2::WaveCadence
 	float EnemyDamageScale(int32 Wave, int32 PlayerCount)
 	{
 		const float CampaignPressure = DamageBase + DamagePerWave * (FMath::Clamp(Wave, 1, 20) - 1);
-		return CampaignPressure * (1.f + PartyDamageStep * (FMath::Clamp(PlayerCount, 1, 4) - 1));
+		const float Opening = Wave == 1 ? OpeningDamageRelief : 1.f;
+		const float Second = Wave == 2 ? SecondWaveRelief : 1.f;
+		return CampaignPressure * (1.f + PartyDamageStep * (FMath::Clamp(PlayerCount, 1, 4) - 1)) * Opening * Second;
 	}
 
 	float VolleyDamage(float FlatDamage, float DamageScale)

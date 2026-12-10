@@ -11,16 +11,22 @@
 #include "Materials/MaterialInterface.h"
 #include "WS2HeroHandPose.h"
 #include "WS2WeaponComponent.h"
+#include "WS2CharacterMotion.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWave.h"
 
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
 #include "WS2Audio.h"
+#include "WS2AudioMix.h"
+#include "WS2Settings.h"
 #include "WS2Crowd.h"
 #include "WS2GameMode.h"
+#include "WS2EvadeFeel.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
@@ -168,6 +174,7 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, EvadeReadyAt);
 	DOREPLIFETIME(AWS2PlayerPawn, EvadeMotionEndAt);
 	DOREPLIFETIME(AWS2PlayerPawn, EvadeCue);
+	DOREPLIFETIME(AWS2PlayerPawn, AdrenalineUntil);
 	DOREPLIFETIME(AWS2PlayerPawn, HeroAbilityReadyAt);
 	DOREPLIFETIME(AWS2PlayerPawn, HeroAbilityCooldownLength);
 	DOREPLIFETIME(AWS2PlayerPawn, HeroAbilityLastEmergencyWave);
@@ -191,6 +198,7 @@ void AWS2PlayerPawn::BeginPlay()
 	ApplyHeroStats(SelectedHeroId.IsEmpty() ? TEXT("leonidas") : SelectedHeroId);
 	BuildVisual();
 	LastBodyPoseLocation = GetActorLocation();
+	IdlePhaseOffset = FMath::Frac(static_cast<float>(GetUniqueID()) * 0.6180339f);
 	UpdateWeaponPresentation();
 	NetVerifyStartLocation = GetActorLocation();
 
@@ -436,13 +444,17 @@ void AWS2PlayerPawn::RefreshDartMagazineView()
 		DartRoundsRemaining = Remaining;
 		DartReloadReadyAt = ReadyAt;
 		WeaponFireView.bDartReloading = Remaining == 0;
+		// The fire view replicates to every observer; the owner-only ready time
+		// alone would leave a partner's held dart frozen at rest.
+		WeaponFireView.DartReloadEndsAt = Remaining == 0 ? ReadyAt : 0.f;
 		ForceNetUpdate();
 	}
 }
 
 float AWS2PlayerPawn::GetDartReloadSecondsLeft() const
 {
-	return DartRoundsRemaining == 0 ? FMath::Max(0.f, DartReloadReadyAt - HeroAbilityNow()) : 0.f;
+	return WeaponFireView.bDartReloading
+		? FMath::Max(0.f, WeaponFireView.DartReloadEndsAt - HeroAbilityNow()) : 0.f;
 }
 
 void AWS2PlayerPawn::BuildVisual()
@@ -642,6 +654,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	// The controller can pause while this frame's actor ticks are already queued.
 	if (GetWorld()->IsPaused())
 	{
+		if (IsLocallyControlled())
+		{
+			FootstepCadence.Reset();
+		}
 		return;
 	}
 	if (bLanVisualBlendActive)
@@ -653,6 +669,11 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 		bLanVisualBlendActive = Alpha < 1.0;
 	}
 	const AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
+	if (IsLocallyControlled() && (IsEvading() || bDown || !NetState || !NetState->bRunStarted ||
+		NetState->bShopOpen || NetState->Outcome != EWS2RunOutcome::InProgress))
+	{
+		FootstepCadence.Reset();
+	}
 	if (NetState && NetState->Outcome != EWS2RunOutcome::InProgress)
 	{
 		InputVector = FVector2D::ZeroVector;
@@ -688,6 +709,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 			{
 				ApplyMovementStep(DeltaSeconds, Direction);
 			}
+			else
+			{
+				FootstepCadence.Reset();
+			}
 			ServerSetInput(InputVector.Y, InputVector.X);
 			InputVector = FVector2D::ZeroVector;
 		}
@@ -711,6 +736,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
 	if (!GameMode || GameMode->HasFinishedRun())
 	{
+		if (IsLocallyControlled())
+		{
+			FootstepCadence.Reset();
+		}
 		FinishEvade(TEXT("outcome"));
 		UpdateBodyPresentation(DeltaSeconds, false, true);
 		return;
@@ -724,7 +753,9 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 			RemoteInput = FVector2D::ZeroVector;
 		}
 	}
+#if !UE_BUILD_SHIPPING
 	StepEvadeProof(DeltaSeconds);
+#endif
 	const bool bLocal = IsLocallyControlled();
 	const FVector2D Direction = AWS2ArenaCamera::ScreenToWorldMovement(bLocal ? InputVector : RemoteInput);
 	if (bLocal)
@@ -739,6 +770,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	const bool bEvadeStep = IsEvading();
 	if (bEvadeStep)
 	{
+		if (bLocal)
+		{
+			FootstepCadence.Reset();
+		}
 		AdvanceEvade(DeltaSeconds, *EvadeArena);
 	}
 	else
@@ -867,10 +902,11 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	}
 
 	const bool bMoving = Direction.SizeSquared() > 0.01f;
+	const FVector2D PreviousPosition = GetPos2D();
 	LastAbilityMove = bMoving ? Direction.GetSafeNormal() : FVector2D::ZeroVector;
 	LastMoveDirection = LastAbilityMove;
 	const float AbilitySpeed = AbilityMoveUntil > 0.f && HeroAbilityNow() < AbilityMoveUntil ? AbilityMoveBonus : 0.f;
-	float Speed = 430.f * FMath::Max(0.1f, 1.f + (SpeedPct + AbilitySpeed) / 100.f) * (bDown ? 0.35f : 1.f);
+	float Speed = WS2CharacterMotion::BaseMoveSpeed * FMath::Max(0.1f, 1.f + (SpeedPct + AbilitySpeed) / 100.f) * (bDown ? 0.35f : 1.f);
 	if (Arena)
 	{
 		Speed *= Arena->GetSpeedMultiplierAt(Arena->WorldToArena(GetPos2D()));
@@ -883,6 +919,55 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 		WorldPosition = Arena->ArenaToWorld(ArenaPosition);
 	}
 	SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f));
+	if (IsLocallyControlled())
+	{
+		UpdateFootsteps(PreviousPosition, bMoving, DeltaSeconds);
+	}
+}
+
+void AWS2PlayerPawn::UpdateFootsteps(const FVector2D& PreviousPosition, bool bMoving, float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	const AWS2GameState* State = World ? World->GetGameState<AWS2GameState>() : nullptr;
+	const bool bCanStep = IsLocallyControlled() && World && World->GetNetMode() != NM_DedicatedServer &&
+		State && State->bRunStarted && State->Outcome == EWS2RunOutcome::InProgress &&
+		!State->bShopOpen && !bDown && !IsEvading() && bMoving;
+	const float Distance = FVector2D::Distance(GetPos2D(), PreviousPosition);
+	if (!FootstepCadence.Advance(Distance, World ? World->GetTimeSeconds() : 0.0, DeltaSeconds, bCanStep))
+	{
+		return;
+	}
+
+	const float Gain = WS2Settings::EffectsGain();
+	if (Gain <= 0.f || !WS2Audio::Detail::HasPlaybackDevice(*World))
+	{
+		return;
+	}
+	if (!bFootstepSoundsLoaded)
+	{
+		bFootstepSoundsLoaded = true;
+		static const TCHAR* const Paths[] =
+		{
+			TEXT("/Game/Art/Audio/Footsteps/footstep00.footstep00"),
+			TEXT("/Game/Art/Audio/Footsteps/footstep02.footstep02"),
+			TEXT("/Game/Art/Audio/Footsteps/footstep06.footstep06"),
+			TEXT("/Game/Art/Audio/Footsteps/footstep09.footstep09")
+		};
+		for (const TCHAR* Path : Paths)
+		{
+			if (USoundWave* Wave = LoadObject<USoundWave>(nullptr, Path, nullptr, LOAD_NoWarn))
+			{
+				FootstepSounds.Add(Wave);
+			}
+		}
+	}
+	if (!FootstepSounds.IsEmpty())
+	{
+		USoundWave* Wave = FootstepSounds[NextFootstepSound % FootstepSounds.Num()];
+		NextFootstepSound = (NextFootstepSound + 1) % FootstepSounds.Num();
+		UGameplayStatics::PlaySound2D(World, Wave, 0.30f * Gain, 1.f, 0.f, nullptr, this, false);
+		WS2PackageTrace::Write(FString::Printf(TEXT("FOOTSTEP local=1 sound=%s gain=%.3f"), *Wave->GetName(), Gain));
+	}
 }
 
 int32 AWS2PlayerPawn::ApplyItemStats(const TMap<FString, float>& Stats)
@@ -1086,6 +1171,22 @@ void AWS2PlayerPawn::SetLanReconnectParked(bool bPark)
 	ForceNetUpdate();
 }
 
+float AWS2PlayerPawn::IncomingDamageMultiplier(EWS2IncomingDamage Kind)
+{
+	switch (Kind)
+	{
+	case EWS2IncomingDamage::Contact:
+	case EWS2IncomingDamage::EnemyMelee:
+		return 1.45f;
+	case EWS2IncomingDamage::Projectile:
+		return 1.5f;
+	case EWS2IncomingDamage::BossCharge:
+		return 1.25f;
+	default:
+		return 1.f;
+	}
+}
+
 void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, const FVector2D& TowardSource)
 {
 	if (!HasAuthority() || bLanReconnectParked || bDown || bInvulnerable || Amount <= 0.f ||
@@ -1100,26 +1201,17 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, c
 		return;
 	}
 
+	if (TryPerfectEvade(Kind))
+	{
+		return;
+	}
+
 	if (DodgePct > 0.f && FMath::FRand() * 100.f < FMath::Min(60.f, DodgePct))
 	{
 		return;
 	}
 
-	switch (Kind)
-	{
-	case EWS2IncomingDamage::Contact:
-	case EWS2IncomingDamage::EnemyMelee:
-		Amount *= 1.45f;
-		break;
-	case EWS2IncomingDamage::Projectile:
-		Amount *= 1.5f;
-		break;
-	case EWS2IncomingDamage::BossCharge:
-		Amount *= 1.25f;
-		break;
-	default:
-		break;
-	}
+	Amount *= IncomingDamageMultiplier(Kind);
 	const float EffectiveArmor = Armor + (AbilityArmorUntil > 0.f && HeroAbilityNow() < AbilityArmorUntil ? AbilityArmorBonus : 0.f);
 	const float Reduction = 1.f - 1.f / (1.f + FMath::Abs(EffectiveArmor) * 0.12f);
 	const float Mitigated = Amount * (EffectiveArmor >= 0.f ? 1.f - Reduction : 1.f + Reduction);
@@ -1138,12 +1230,23 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, c
 		}
 		Hp = 0.f;
 		bDown = true;
+		AdrenalineUntil = 0.f;
 		FinishEvade(TEXT("down"));
 		if (GameMode)
 		{
 			GameMode->OnPlayerDown(this);
 		}
 	}
+}
+
+double AWS2PlayerPawn::GetTotalDamageTaken() const
+{
+	double Total = 0.0;
+	for (const double Taken : DamageTaken)
+	{
+		Total += Taken;
+	}
+	return Total;
 }
 
 void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before)

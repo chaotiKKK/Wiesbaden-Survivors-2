@@ -39,6 +39,7 @@ import release_build  # noqa: E402
 import run_ue59_comparison  # noqa: E402
 import stage_ue59_preview  # noqa: E402
 import unreal_step  # noqa: E402
+import weapon_balance  # noqa: E402
 
 MUTEX_LOG = (
     'Running: dotnet.exe "UnrealBuildTool.dll" -Target="WiesbadenSurvivors2Editor Win64 Development"\n'
@@ -1029,6 +1030,82 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertEqual(release_all.parse_github_slug(
             "git@github.com:owner/repo.git"), "owner/repo")
         self.assertIsNone(release_all.parse_github_slug("https://example.com/a/b"))
+
+
+class WeaponBalanceGateTests(unittest.TestCase):
+    """Run the shipped-data balance caps inside the repository's Python gate.
+
+    This lives here because the CI entry point already collects this module;
+    the gate must not introduce a second test framework.
+    """
+
+    def test_weapon_balance_cli_passes(self):
+        command = [sys.executable, str(TOOLS / "weapon_balance.py"), "--check"]
+        result = subprocess.run(
+            command, cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(
+            result.returncode, 0,
+            "weapon_balance.py --check failed:\nstdout:\n%s\nstderr:\n%s"
+            % (result.stdout, result.stderr),
+        )
+        self.assertIn("PASS 43 weapons, 172 tiers", result.stdout)
+
+    def test_weapon_balance_rejects_empty_catalog(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "weapons.json"
+            path.write_text("[]", encoding="utf-8")
+            errors, rows = weapon_balance.audit(path)
+        self.assertEqual(rows, [])
+        self.assertTrue(
+            any("expected 43 weapons" in error for error in errors), errors)
+
+    def test_weapon_balance_rejects_reduced_catalog(self):
+        data = json.loads(
+            (ROOT / "Content" / "Data" / "weapons.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "weapons.json"
+            path.write_text(json.dumps(data[:1]), encoding="utf-8")
+            errors, rows = weapon_balance.audit(path)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(
+            any("expected 43 weapons" in error for error in errors), errors)
+
+    def test_weapon_balance_rejects_tier_band_outliers(self):
+        cases = ((0, 0.01, "low"), (0, 1000.0, "high"),
+                 (1, 0.01, "low"), (1, 1000.0, "high"),
+                 (2, 0.01, "low"), (2, 1000.0, "high"),
+                 (3, 0.01, "low"))
+        for index, damage, edge in cases:
+            with self.subTest(tier=index, edge=edge):
+                data = json.loads(
+                    (ROOT / "Content" / "Data" / "weapons.json").read_text(encoding="utf-8"))
+                weapon = next(item for item in data if item["id"] == "pistol")
+                tier = next(item for item in weapon["tiers"] if int(item["tier"]) == index)
+                tier["damage"] = damage
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "weapons.json"
+                    path.write_text(json.dumps(data), encoding="utf-8")
+                    errors, _ = weapon_balance.audit(path)
+                self.assertTrue(
+                    any(f"T{index}: raw DPS" in error and "outside guard" in error
+                        for error in errors),
+                    errors,
+                )
+
+    def test_weapon_balance_rejects_t3_outlier(self):
+        data = json.loads(
+            (ROOT / "Content" / "Data" / "weapons.json").read_text(encoding="utf-8"))
+        weapon = next(item for item in data if item["id"] == "leg_rheingold")
+        tier = next(item for item in weapon["tiers"] if int(item["tier"]) == 3)
+        tier["damage"] = 300.0
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "weapons.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            errors, _ = weapon_balance.audit(path)
+        self.assertTrue(
+            any("T3 raw DPS" in error and "cap" in error for error in errors),
+            errors,
+        )
 
 
 if __name__ == "__main__":

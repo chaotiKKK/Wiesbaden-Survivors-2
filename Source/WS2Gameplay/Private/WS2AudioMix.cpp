@@ -96,6 +96,7 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::HitBlocked:    return {EBus::Combat,  -2.f, 0.085, 32.f};
 	case ESfx::Kill:          return {EBus::Combat,  -1.5f, 0.065, KillVoicePriority};
 	case ESfx::HitCritical:   return {EBus::Feedback, 1.f, 0.095, 56.f};
+	case ESfx::PerfectEvade:  return {EBus::Feedback, 1.5f, 0.180, 74.f};
 	case ESfx::Pickup:        return {EBus::Feedback,-6.f, 0.100, 37.f};
 	case ESfx::LevelUp:       return {EBus::Feedback,-1.f, 0.180, 64.f};
 	case ESfx::Wave:          return {EBus::Feedback,-2.f, 0.200, 52.f};

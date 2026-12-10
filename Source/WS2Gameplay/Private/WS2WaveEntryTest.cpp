@@ -24,6 +24,10 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Accelerated runs keep the legacy roster"), QueuePicks(9, 60.f, 1, false, false), 73);
 	TestEqual(TEXT("Boss waves queue nothing"), QueuePicks(9, 60.f, 1, true, true), 0);
 
+	TestTrue(TEXT("Wave 1 is the gentler introduction"),
+		EnemyDamageScale(1, 1) < EnemyDamageScale(2, 1) * 0.75f);
+	TestTrue(TEXT("Wave 2 already carries the full campaign pressure"),
+		EnemyDamageScale(2, 1) > EnemyDamageScale(1, 1) * 1.3f);
 	TestEqual(TEXT("The opening roster stays at fifty on the short clock"), StandardRosterPicks(1, 20.f, 1), 50);
 	TestTrue(TEXT("Two players face more arrivals before packs"), StandardRosterPicks(1, 20.f, 2) >= 70);
 	TestEqual(TEXT("Two players attract eighty opening picks"), StandardRosterPicks(1, 20.f, 2), 80);
@@ -95,7 +99,14 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		FMath::IsNearlyEqual(NewBeatTempo, OldBeatTempo, 0.1f));
 	TestTrue(TEXT("Co-op and advancing waves both raise combat endurance"),
 		EnemyHealthScale(5, 2) > EnemyHealthScale(5, 1) && EnemyHealthScale(5, 1) > EnemyHealthScale(1, 1));
-	TestTrue(TEXT("Early opponent hits do more damage"), EnemyDamageScale(1, 1) >= 1.15f);
+	TestTrue(TEXT("The opening hit uses the measured 0.2 relief"),
+		FMath::IsNearlyEqual(EnemyDamageScale(1, 1), 0.236f, 0.01f));
+	TestTrue(TEXT("The no-heal proof pins wave 2 at 0.5 of the campaign curve"),
+		FMath::IsNearlyEqual(EnemyDamageScale(2, 1), 0.605f, 0.01f));
+	TestTrue(TEXT("Wave 2 stays far above the opening introduction"),
+		EnemyDamageScale(2, 1) > 1.25f * EnemyDamageScale(1, 1));
+	TestTrue(TEXT("Wave 3 keeps more pressure than wave 2"),
+		EnemyDamageScale(3, 1) > EnemyDamageScale(2, 1));
 	TestEqual(TEXT("The opening wave runs twenty seconds"), WaveDurationSeconds(1, 20), 20.f);
 	TestEqual(TEXT("Wave eight runs fifty-five seconds"), WaveDurationSeconds(8, 20), 55.f);
 	TestEqual(TEXT("The regular clock caps at sixty seconds"), WaveDurationSeconds(9, 20), 60.f);

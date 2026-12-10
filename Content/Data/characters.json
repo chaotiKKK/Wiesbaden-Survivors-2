@@ -639,5 +639,81 @@
       "text": "3× Explosiv: +16% Explosionsradius"
     },
     "unlock": null
+  },
+  {
+    "id": "jasmin",
+    "name": "Jasmin",
+    "role": "Comic-Heldin · Argumente",
+    "col": "#f4f4f4",
+    "col2": "#d94f8a",
+    "desc": "Jasmin löst jedes Problem mit Worten. Ihre Argumente treffen wie Schlagzeilen, und Henry passt auf, dass niemand widerspricht.",
+    "skin": {
+      "build": "slim",
+      "head": "#f2d5b0",
+      "hat": "pony",
+      "prop": "none",
+      "chest": "#f4f4f4"
+    },
+    "stats": {
+      "dmgP": 8,
+      "atkSpd": 6,
+      "luck": 4,
+      "maxHp": -5
+    },
+    "startWeapon": "ratschlaege",
+    "ability": {
+      "id": "schimpftirade",
+      "name": "Schimpftirade",
+      "cd": 12,
+      "desc": "Eine gut platzierte Standpauke: Argumente treffen alle Gegner im Umkreis, bremsen sie und hinterlassen eine Comic-Sprechblase."
+    },
+    "synergy": {
+      "cls": "support",
+      "need": 2,
+      "stats": {
+        "atkSpd": 8,
+        "dmgP": 6
+      },
+      "text": "2× Unterstützung: +8% Angriffstempo, +6% Schaden"
+    },
+    "unlock": null
+  },
+  {
+    "id": "ulrike",
+    "name": "Ulrike",
+    "role": "Alt-Hippie · Weisheit",
+    "col": "#d8a15a",
+    "col2": "#8a3f2a",
+    "desc": "Ulrike ist 72, wach und voller Geschichten. Sie spricht ruhig, trifft aber mitten ins Herz – und ihre Worte halten das Team zusammen.",
+    "skin": {
+      "build": "normal",
+      "head": "#f2d5b0",
+      "hat": "band",
+      "prop": "none",
+      "chest": "#8a3f2a"
+    },
+    "stats": {
+      "eng": 12,
+      "hpRegen": 2,
+      "range": 8,
+      "speed": -3
+    },
+    "startWeapon": "ratschlaege",
+    "ability": {
+      "id": "weisheit",
+      "name": "Weisheit",
+      "cd": 14,
+      "desc": "Ulrikes ruhige Worte stärken das Team und lassen Gegner in der Nähe innehalten."
+    },
+    "synergy": {
+      "cls": "support",
+      "need": 2,
+      "stats": {
+        "hpRegen": 3,
+        "range": 6
+      },
+      "text": "2× Unterstützung: +3 LP-Regeneration, +6 Reichweite"
+    },
+    "unlock": null
   }
 ]

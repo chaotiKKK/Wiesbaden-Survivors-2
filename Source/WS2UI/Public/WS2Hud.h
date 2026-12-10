@@ -6,8 +6,10 @@
 #include "Widgets/SCompoundWidget.h"
 #include "WS2RunState.h"
 
+class SBox;
 class SButton;
 class STextBlock;
+class SVerticalBox;
 class UTexture2D;
 
 struct FWS2AbilityScreenPath
@@ -79,15 +81,30 @@ private:
 	int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 	int32 PaintHurtOverlay(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const;
+	int32 PaintPerfectEvade(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId, double Now) const;
+	void WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeometry) const;
 	EActiveTimerReturnType AdvanceTransientEffects(double CurrentTime, float DeltaTime);
 	void RequestTransientPaint();
 	double ShopSlapFlashAt = -1.0;
 	FLinearColor HurtTint = FLinearColor(0.86f, 0.06f, 0.05f);
 	float HurtSeverity = 0.f;
 	double HurtStartedAt = -1.0;
+	mutable double PerfectEvadeBannerAt = -1.0;
+	mutable float LastAdrenalineSecondsLeft = -1.f;
 	TArray<FMaterialFlight, TInlineAllocator<8>> MaterialFlights;
 	TSharedPtr<STextBlock> MaterialCounter;
 	bool bTransientTimerActive = false;
+
+	// Test-only anchors for the rendered evade HUD check. The proof samples these
+	// actual widget rectangles; it does not scan for colours or text rows.
+	TSharedPtr<SBox> LayoutCard;
+	TSharedPtr<SVerticalBox> LayoutDodgeRow;
+	TSharedPtr<SBox> LayoutDodgeBar;
+	TSharedPtr<SVerticalBox> LayoutAdrenalineRow;
+	TSharedPtr<SBox> LayoutAdrenalineBar;
+	TSharedPtr<SBox> LayoutLevelRow;
+	TSharedPtr<SBox> LayoutWeaponRow;
+	mutable double NextLayoutTrace = 0.0;
 
 	TArray<TSharedPtr<SButton>> ShopPurchaseButtons;
 	TArray<TSharedPtr<SButton>> ShopReservationButtons;
@@ -132,6 +149,12 @@ private:
 	TSharedRef<SWidget> AbilityCard();
 	FText EvadeStateText() const;
 	float EvadeCharge() const;
+	FText AdrenalineStateText() const;
+	float AdrenalineCharge() const;
+	FText AdrenalineLabelText() const;
+	FSlateColor AdrenalineLabelColor() const;
+	FSlateColor AdrenalineCountdownColor() const;
+	bool IsAdrenalineUrgent() const;
 	TSharedRef<SWidget> EvadeCard();
 	bool HasRunResult() const;
 	FSlateColor RunResultColor() const;

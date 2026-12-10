@@ -6,9 +6,12 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
 #include "UnrealClient.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "WS2Dart.h"
 #include "WS2GameState.h"
 #include "WS2HeroHandPose.h"
 #include "WS2PackageTrace.h"
@@ -30,7 +33,8 @@ namespace
 	}
 
 	FTransform HeldWeaponPose(const UStaticMeshComponent* Body, const FVector2D& Facing,
-		const WS2WeaponVisual::FAttackPose& Pose, const TOptional<FVector>& Hand)
+		const WS2WeaponVisual::FAttackPose& Pose, const TOptional<FVector>& Hand,
+		const FTransform* StableBody = nullptr)
 	{
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
 		const FRotator Rotation = WS2WeaponVisual::HeldRotation(Yaw, Pose);
@@ -39,8 +43,12 @@ namespace
 			return FTransform(Rotation, Hand.GetValue());
 		}
 
+		const FVector BodyLocation = StableBody ? StableBody->GetLocation()
+			: (Body ? Body->GetRelativeLocation() : FVector::ZeroVector);
+		const FVector BodyScale = StableBody ? StableBody->GetScale3D()
+			: (Body ? Body->GetRelativeScale3D() : FVector::OneVector);
 		const double Top = Body && Body->GetStaticMesh()
-			? Body->GetRelativeLocation().Z + Body->GetStaticMesh()->GetBounds().BoxExtent.Z * Body->GetRelativeScale3D().Z
+			? BodyLocation.Z + Body->GetStaticMesh()->GetBounds().BoxExtent.Z * BodyScale.Z
 			: 68.0;
 		const FVector2D Right(-Facing.Y, Facing.X);
 		const FVector2D At = Facing * (12.0 - Pose.Back) + Right * (16.0 + Pose.Side);
@@ -204,9 +212,15 @@ void AWS2PlayerPawn::PlayWeaponAttack(const FString& Id, const FVector2D& Direct
 FVector AWS2PlayerPawn::GetEyeBeamOrigin(const FVector2D& Direction) const
 {
 	const FName Head(TEXT("Head"));
-	const FVector Location = HeroRig->GetBoneIndex(Head) != INDEX_NONE
-		? HeroRig->GetSocketLocation(Head) + FVector(0.0, 0.0, 7.0)
-		: GetActorLocation() + FVector(0.0, 0.0, 89.0);
+	FVector Location = GetActorLocation() + FVector(0.0, 0.0, 89.0);
+	if (HeroRig->GetBoneIndex(Head) != INDEX_NONE)
+	{
+		const FVector HeadLocal = HeroRig->GetSocketTransform(Head, RTS_Component).GetLocation();
+		const FTransform Stable = bStableHeroRigValid ? StableHeroRigTransform : HeroRig->GetRelativeTransform();
+		const FVector Anchor = VisualAnchor ? VisualAnchor->GetComponentTransform().TransformPosition(
+			Stable.TransformPosition(HeadLocal)) : Stable.TransformPosition(HeadLocal);
+		Location = Anchor + FVector(0.0, 0.0, 7.0);
+	}
 	return Location + FVector(Direction.GetSafeNormal(), 0.0) * 9.0;
 }
 
@@ -214,14 +228,17 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 {
 	const FVector2D Facing = Direction.IsNearlyZero() ? FVector2D(1.0, 0.0) : Direction.GetSafeNormal();
 	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, false, 0.f);
-	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion);
+	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion, false);
 	if (!Hand.IsSet() && bHeroHandPose && UseAnimatedGrip())
 	{
 		const int32 Frame = HeroLocomotionFrame(MovingPoseLeft > 0.f);
 		// FireAt computes effects before publishing the new attack sequence, so use its contact pose.
-		Hand = MakeHeroVisualPose(Facing, Motion).TransformPosition(WS2HeroHandPose::LocalHand(Frame, HeroVat->Extent));
+		Hand = MakeHeroVisualPose(Facing, Motion, false).TransformPosition(WS2HeroHandPose::LocalHand(Frame, HeroVat->Extent));
 	}
-	const FTransform Pose = HeldWeaponPose(Body, Facing, Motion, Hand);
+	// The VAT fallback has no rig hand. Sample the same stable body pose for the
+	// gameplay origin, not the leaned component that the player sees.
+	const FTransform StableBody = MakeHeroVisualPose(Facing, Motion, false);
+	const FTransform Pose = HeldWeaponPose(Body, Facing, Motion, Hand, &StableBody);
 	const FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
 	// Sampling the shot's contact pose must not overwrite the visible grip set
 	// by the current animation. The held model lives under the pawn root.
@@ -290,8 +307,10 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		Age < Duration;
 	const bool bDartInFlight = Id == TEXT("dart") && bRecent && !WeaponFireView.bDartWindup && Age >= 0.f && Age < 0.044f;
 	const bool bDartReloading = Id == TEXT("dart") && WeaponFireView.bDartReloading;
+	const float ReloadProgress = bDartReloading
+		? 1.f - FMath::Clamp(GetDartReloadSecondsLeft() / WS2Dart::ReloadSeconds, 0.f, 1.f) : 0.f;
 	const bool bCrateReleased = Id == TEXT("getraenkekisten") && bRecent && Age >= 0.f && Age < 0.30f;
-	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bDartReloading || bCrateReleased);
+	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bCrateReleased);
 	BladeForegroundView.Reset();
 	BladeEdgeOpacity = 0.f;
 	UpdateCarriedWeaponPresentation(Key);
@@ -303,13 +322,43 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 
 	const float Phase = bRecent ? FMath::Clamp(Age / Duration, 0.f, 1.f) : 1.f;
 	const FVector2D Facing = ResolveWeaponFacing(Id, Phase);
-	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
-	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion);
+	const WS2WeaponVisual::FAttackPose Motion = bDartReloading
+		? WS2WeaponVisual::ReloadPose(Id, ReloadProgress)
+		: WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
+	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion, true);
 	if (!Hand.IsSet() && bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
 	{
 		Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
 	}
 	HeldWeapon->SetRelativeTransform(HeldWeaponPose(Body, Facing, Motion, Hand));
+#if !UE_BUILD_SHIPPING
+	// Verification-only: capture the visible magazine reload at its midpoint.
+	static const FString ReloadShotStem = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2reloadproofshot="), Value) && !Value.IsEmpty())
+		{
+			return FPaths::ConvertRelativePathToFull(Value);
+		}
+		return FString();
+	}();
+	static bool bReloadShotRequested = false;
+	if (!ReloadShotStem.IsEmpty() && !bReloadShotRequested && bDartReloading && IsLocallyControlled()
+		&& !FScreenshotRequest::IsScreenshotRequested())
+	{
+		const float Left = GetDartReloadSecondsLeft();
+		if (Left <= WS2Dart::ReloadSeconds * 0.62f && Left >= WS2Dart::ReloadSeconds * 0.38f)
+		{
+			bReloadShotRequested = true;
+			bReloadPoseCaptured = HeldWeapon->IsVisible();
+			const FString ShotPath = ReloadShotStem + TEXT(".png");
+			IFileManager::Get().MakeDirectory(*FPaths::GetPath(ShotPath), true);
+			FScreenshotRequest::RequestScreenshot(ShotPath, true, false);
+			WS2PackageTrace::Write(FString::Printf(TEXT("RELOAD PROOF SHOT path=%s left=%.3f visible=%d"),
+				*ShotPath, Left, bReloadPoseCaptured ? 1 : 0));
+		}
+	}
+#endif
 	if (bRecent && (Id == TEXT("knife") || Id == TEXT("kettensaege")))
 	{
 		if (APlayerController* View = GetWorld()->GetFirstPlayerController(); View && View->IsLocalController())

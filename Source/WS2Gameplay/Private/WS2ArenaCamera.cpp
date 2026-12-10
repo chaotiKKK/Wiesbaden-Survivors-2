@@ -1,6 +1,8 @@
 #include "WS2ArenaCamera.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/PlatformTime.h"
@@ -14,6 +16,7 @@
 #include "WS2ImpactMotionSettings.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
+#include "WS2Henry.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Cam, Log, All);
 
@@ -382,6 +385,51 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 				WS2CameraImpact::Role(*GetWorld()), ActiveImpact.Sequence, Impact.Name, Motion.X, Motion.Y,
 				Zoom, FVector2D::DotProduct(Motion, Away), GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation()));
 		}
+	}
+
+	// Close-up proof view for the imported character review. The normal arena
+	// camera stays untouched unless this explicit debug switch is present.
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2charproof")))
+	{
+		const bool bHenryProof = FParse::Param(FCommandLine::Get(), TEXT("ws2henryproof"));
+		// The combat lens is a narrow 35-degree horizontal frame. Character
+		// proofs need a normal lens so the figure fits without being clipped.
+		Camera->SetFieldOfView(55.f);
+		FVector Target = Player->GetActorLocation() + FVector(0.0, 0.0, 68.0);
+		FVector View = Target + FVector(220.0, -220.0, 130.0);
+		// Derive the proof angles from the visible rig, not the pawn: the rig
+		// yaw follows the aim facing and can differ from the actor rotation.
+		// The rig mesh faces local +Y, so its right vector is the body front.
+		const USkeletalMeshComponent* Rig = Player->FindComponentByClass<USkeletalMeshComponent>();
+		const FVector Forward = Rig && Rig->IsVisible()
+			? Rig->GetRightVector() : Player->GetActorForwardVector();
+		if (!bHenryProof && FParse::Param(FCommandLine::Get(), TEXT("ws2charfront")))
+		{
+			View = Target + Forward * 280.0 + FVector(0.0, 0.0, 120.0);
+		}
+		else if (!bHenryProof && FParse::Param(FCommandLine::Get(), TEXT("ws2charquarter")))
+		{
+			View = Target + Forward.RotateAngleAxis(45.0, FVector::UpVector) * 280.0 + FVector(0.0, 0.0, 130.0);
+		}
+		if (bHenryProof)
+		{
+			for (TActorIterator<AWS2Henry> It(GetWorld()); It; ++It)
+			{
+				FVector Origin, ActorExtent;
+				It->GetActorBounds(false, Origin, ActorExtent);
+				Target = It->GetActorLocation() + FVector(0.0, 0.0, 26.0);
+				static uint64 LastLog = 0;
+				if (GFrameCounter - LastLog > 120)
+				{
+					LastLog = GFrameCounter;
+					UE_LOG(LogTemp, Display, TEXT("HENRY CAM actor=(%.1f,%.1f,%.1f) bounds=(%.1f,%.1f,%.1f) target=(%.1f,%.1f,%.1f)"),
+						Origin.X, Origin.Y, Origin.Z, ActorExtent.X, ActorExtent.Y, ActorExtent.Z, Target.X, Target.Y, Target.Z);
+				}
+				break;
+			}
+			View = Target + FVector(120.0, -190.0, 80.0);
+		}
+		SetActorLocationAndRotation(View, (Target - View).Rotation());
 	}
 }
 

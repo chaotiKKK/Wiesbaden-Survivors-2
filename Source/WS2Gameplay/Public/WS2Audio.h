@@ -50,7 +50,8 @@ namespace WS2Audio
 		HitElectric,
 		CrateBreak,
 		WeaponKnife,
-		WeaponChainsaw
+		WeaponChainsaw,
+		PerfectEvade
 	};
 
 	constexpr bool IsBossDefeatCue(ESfx Sfx)

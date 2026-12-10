@@ -4,12 +4,14 @@
 #include "GameFramework/Pawn.h"
 #include "WS2Data.h"
 #include "WS2RunState.h"
+#include "WS2FootstepCadence.h"
 #include "WS2WeaponVisualTypes.h"
 #include "WS2PlayerPawn.generated.h"
 
 class UCameraComponent;
 class UAnimSequence;
 class USphereComponent;
+class USoundWave;
 class USkeletalMeshComponent;
 class USceneComponent;
 class UStaticMeshComponent;
@@ -70,7 +72,10 @@ public:
 
 	void ApplyContactDamage(float Amount, EWS2IncomingDamage Kind = EWS2IncomingDamage::Unspecified,
 		const FVector2D& TowardSource = FVector2D::ZeroVector);
+	/** Source multiplier applied before armor; shared with the evade proof. */
+	static float IncomingDamageMultiplier(EWS2IncomingDamage Kind);
 	const FWS2PlayerDamageCue& GetDamageCue() const { return DamageCue; }
+	double GetTotalDamageTaken() const;
 	void Heal(float Amount);
 	void ReviveAt(const FVector& Location);
 	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
@@ -81,6 +86,9 @@ public:
 	void RefreshDartMagazineView();
 	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
 	float GetDartReloadSecondsLeft() const;
+	/** True when the last reload proof captured the held weapon visible. */
+	bool WasReloadPoseCaptured() const { return bReloadPoseCaptured; }
+	void SetReloadPoseCaptured(bool bCaptured) { bReloadPoseCaptured = bCaptured; }
 	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
 	TOptional<FVector> GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const;
 	FVector GetEyeBeamOrigin(const FVector2D& Direction) const;
@@ -104,6 +112,7 @@ public:
 	/** Adds to an empty slot or upgrades a matching weapon in place. */
 	UWS2WeaponComponent* AddOrUpgradeWeapon(const FString& WeaponId, int32 Tier);
 	UWS2WeaponComponent* GetWeapon() const { return Weapon; }
+	const FWS2WeaponFireView& GetWeaponFireView() const { return WeaponFireView; }
 	/** Direct player fire input; the server remains the firing authority. */
 	void FireInput();
 	UFUNCTION(Server, Reliable)
@@ -116,6 +125,9 @@ public:
 	void RequestEvade();
 	float GetEvadeCooldownLeft() const;
 	bool IsEvading() const;
+	/** Remaining seconds of the perfect-dodge fire-rate surge, zero when inactive. */
+	float GetAdrenalineSecondsLeft() const;
+	bool HasAdrenaline() const;
 	const FWS2AbilityCue& GetEvadeCue() const { return EvadeCue; }
 	static constexpr float EvadeCooldown = 1.60f;
 
@@ -238,22 +250,26 @@ private:
 	void FindTarget();
 	void SetHeroClip(const FString& Clip, int32 PinnedFrame = INDEX_NONE);
 	int32 HeroLocomotionFrame(bool bMoving) const;
-	FTransform MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
+	FTransform MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic = true) const;
 	void UpdateBodyPresentation(float DeltaSeconds, bool bEvading, bool bGameplaySuspended);
+	void UpdateVisualMotion(float DeltaSeconds, bool bMoving, bool bEvading, const FVector2D& Facing, float MeasuredSpeed);
 	void BuildVisual();
 	void BuildHeroRig();
 	void UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
 		bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds);
-	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
+	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic) const;
 	void UpdateWeaponPresentation();
 	void UpdateBladeForeground();
 	void UpdateCarriedWeaponPresentation(FName HeldKey);
 	FVector2D ResolveWeaponFacing(const FString& Id, float Phase);
 	void ApplyMovementStep(float DeltaSeconds, const FVector2D& Direction);
+	void UpdateFootsteps(const FVector2D& PreviousPosition, bool bMoving, float DeltaSeconds);
 	void ConsumeEvadeInput(const FVector2D& Direction);
 	void BeginEvade(const FVector2D& Direction);
 	void AdvanceEvade(float DeltaSeconds, const AWS2Arena& Arena);
 	void FinishEvade(const TCHAR* Reason);
+	/** Absorbs an avoidable hit during the dodge and arms the perfect-dodge surge once. */
+	bool TryPerfectEvade(EWS2IncomingDamage Kind);
 	void StepEvadeProof(float DeltaSeconds);
 
 	UFUNCTION(Server, Reliable)
@@ -298,6 +314,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> HeroRigTimeline = nullptr;
 
+	/** The delivered humanoid rigs ship as separate Idle/Walk/Run takes. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroIdleClip = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroWalkClip = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroRunClip = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroCurrentClip = nullptr;
+
+	bool bHeroSeparateClips = false;
+
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HeldWeapon;
 
@@ -321,6 +352,9 @@ private:
 	UPROPERTY(Replicated)
 	float DartReloadReadyAt = 0.f;
 
+	/** Verification-only: set when the reload-pose screenshot saw the held mesh. */
+	bool bReloadPoseCaptured = false;
+
 	FName LoadedWeaponLook = NAME_None;
 	TArray<FName> LoadedCarriedWeaponIds;
 	FName WeaponCarryBone;
@@ -331,6 +365,13 @@ private:
 
 	UPROPERTY()
 	UWS2WeaponComponent* Weapon = nullptr;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USoundWave>> FootstepSounds;
+
+	FWS2FootstepCadence FootstepCadence;
+	int32 NextFootstepSound = 0;
+	bool bFootstepSoundsLoaded = false;
 
 	FVector2D InputVector = FVector2D::ZeroVector;
 	FVector2D RemoteInput = FVector2D::ZeroVector;
@@ -351,6 +392,15 @@ private:
 	float EvadeMotionEndAt = 0.f;
 	UPROPERTY(ReplicatedUsing = OnRep_EvadeCue)
 	FWS2AbilityCue EvadeCue;
+
+	/** Server-only start of the current dash, used by the i-frame check. */
+	float EvadeStartedAt = 0.f;
+
+	/** Server end of the fire-rate surge granted by a perfect dodge. */
+	UPROPERTY(Replicated)
+	float AdrenalineUntil = 0.f;
+
+	bool bEvadeRewarded = false;
 
 	UPROPERTY(Replicated)
 	FVector2D AimDir = FVector2D(1.f, 0.f);
@@ -413,6 +463,24 @@ private:
 	float HeroAttackTime = 50.f / 24.f;
 	float HeroEvadeTime = 75.f / 24.f;
 	bool bHeroHandPose = false;
+	float VisualMotionTime = 0.f;
+	float VisualGaitPhase = 0.f;
+	float VisualSpeed = 0.f;
+	float VisualTurnRate = 0.f;
+	float VisualLeanRoll = 0.f;
+	float VisualLeanPitch = 0.f;
+	float VisualBob = 0.f;
+	float VisualSway = 0.f;
+	FTransform StableHeroRigTransform = FTransform::Identity;
+	bool bStableHeroRigValid = false;
+	float VisualFacingYaw = 0.f;
+	float StopSettleAge = -1.f;
+	float EvadeRecoveryAge = -1.f;
+	float IdlePhaseOffset = 0.f;
+	bool bVisualWasMoving = false;
+	bool bVisualWasEvading = false;
+	bool bVisualMotionReady = false;
+	bool bHeroGaitWasMoving = false;
 	FString HeroClip;
 	int32 HeroPinnedFrame = INDEX_NONE;
 	FVector LastBodyPoseLocation = FVector::ZeroVector;

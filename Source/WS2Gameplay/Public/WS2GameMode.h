@@ -6,6 +6,7 @@
 #include "WS2Data.h"
 #include "WS2RunState.h"
 #include "WS2FrameProbe.h"
+#include "WS2FireRateProof.h"
 #include "WS2IntermissionQueue.h"
 #include "WS2GameMode.generated.h"
 
@@ -13,6 +14,7 @@ class AWS2Arena;
 class AWS2Crowd;
 class AWS2ArenaCamera;
 class AWS2PlayerPawn;
+class AWS2Henry;
 class AWS2GameState;
 class UWS2WaveDirector;
 class UWS2WeaponComponent;
@@ -108,10 +110,14 @@ public:
 
 private:
 	friend class FWS2IntermissionIntegrationTest;
+	friend struct FWS2WeaponRateProof;
 	static constexpr int32 StartingMaterials = 46;
 	void SpawnWorld();
 	void EnsurePlayerForController(APlayerController* Controller);
 	void SpawnPlayerForController(APlayerController* Controller, int32 Slot, const FString& HeroId);
+	void SpawnHenryForPlayer(AWS2PlayerPawn* Pawn);
+	void DestroyHenrys();
+	void DestroyHenryFor(AWS2PlayerPawn* Pawn);
 	bool HasActiveLanReconnectRun() const;
 	void IssueLanReconnectCredential(APlayerController* Controller);
 	void TickLanReconnect(double Now);
@@ -127,6 +133,7 @@ private:
 	void SyncMaterialView();
 	void CheckAutomation(float RealTime);
 	void TickWeaponAudioProof(float RealTime);
+	void TickReloadProof(float RealTime);
 	void TickShopIntermissionProof();
 	void TickCampaignProof();
 	void TickRunOutcomeProof();
@@ -185,6 +192,9 @@ private:
 	void PruneInvalidPlayerPawns();
 
 	TArray<AWS2PlayerPawn*> PlayerPawns;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AWS2Henry>> Henrys;
 	TMap<APlayerController*, TWeakObjectPtr<AWS2PlayerPawn>> ControllerPawns;
 	TMap<AWS2PlayerPawn*, double> PlayerRespawnTimers;
 
@@ -277,6 +287,22 @@ private:
 	int32 CampaignProofShopRevision = INDEX_NONE;
 	double CampaignProofShopOpenedAt = -1.0;
 	bool bCampaignProofAnnounced = false;
+	int32 CampaignProofObservedWave = -1;
+	int32 CampaignProofWaveStartLogged = -1;
+	double CampaignProofDamageAtWaveStart = 0.0;
+	double CampaignProofMovementEpoch = -1.0;
+	double CampaignProofPendingEvadeAt = -1.0;
+	double CampaignProofPendingEvadeResolveAt = 0.0;
+	int32 CampaignProofPendingEvadeSerial = -1;
+	int32 CampaignProofPendingEvadeKind = -1;
+	FVector2D CampaignProofPendingEvadeHeading = FVector2D::ZeroVector;
+	int32 CampaignProofDangerWave = -1;
+	FString CampaignProofWeapon;
+	int32 CampaignProofWeaponTier = INDEX_NONE;
+	bool bCampaignProofFixedLoadout = false;
+	bool bCampaignProofScaling = false;
+	bool bCampaignProofDeterministic = false;
+	bool bCampaignProofLoadoutApplied = false;
 	int32 RunOutcomeProofStep = 0;
 	double RunOutcomeProofAt = 0.0;
 	double RunOutcomeProofStartedAt = 0.0;
@@ -330,6 +356,13 @@ private:
 	int32 WeaponAudioProofIndex = 0;
 	int32 WeaponAudioProofFired = 0;
 	float WeaponAudioProofNextAt = 1.5f;
+	bool bReloadProof = false;
+	bool bReloadProofStarted = false;
+	bool bReloadProofFinished = false;
+	float ReloadProofStartedAt = -1.f;
+	float ReloadProofWaitUntil = -1.f;
+	/** Fire-rate proof state; the struct and WS2FireRateProof.cpp own the run. */
+	FWS2WeaponRateProof WeaponRateProof;
 	bool bWorldReady = false;
 	bool bRunStarted = false;
 	int32 RunSerial = 0;

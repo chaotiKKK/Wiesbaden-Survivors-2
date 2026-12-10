@@ -260,6 +260,19 @@ WS2WeaponVisual::FAttackPose WS2WeaponVisual::AttackPose(
 		Contact.BodyPitch * Kick, bResonant ? Oscillation * 6.f : Contact.BodyRoll * Kick};
 }
 
+WS2WeaponVisual::FAttackPose WS2WeaponVisual::ReloadPose(const FString& Id, float Progress)
+{
+	if (Id != TEXT("dart"))
+	{
+		return {};
+	}
+	const float Phase = FMath::Clamp(Progress, 0.f, 1.f);
+	const float Raise = FMath::Sin(Phase * static_cast<float>(UE_PI));
+	// Turn the dart upward across the palm and back. The animated hand owns
+	// the grip location, so this pose is intentionally rotation-only.
+	return {0.f, 0.f, 0.f, -28.f * Raise, 38.f * Raise, 22.f * Raise, 0.f, 0.f};
+}
+
 FVector2D WS2WeaponVisual::RecoveryFacing(const FString& Id, const FVector2D& FiredDirection, const FVector2D& AimDirection, float Phase,
 	TOptional<double>& UnwrappedTurn)
 {

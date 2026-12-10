@@ -85,6 +85,14 @@ void AWS2Crowd::BeginClientEnemySnapshot()
 		}
 	}
 
+	for (auto It = EnemyGaits.CreateIterator(); It; ++It)
+	{
+		if (!ClientSnapshotLives.Contains(It.Key()))
+		{
+			It.RemoveCurrent();
+		}
+	}
+
 	if (EnemyMotionTraceEnabled())
 	{
 		const double Now = GetWorld()->GetTimeSeconds();
@@ -149,11 +157,28 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 	using namespace WS2SnapshotMotion;
 	const bool bNewSnapshot = bClientEnemySnapshotPending;
 	const bool bTrace = EnemyMotionTraceEnabled();
+	// A blend can end before a new body finishes its 0.25 s spawn rise. Keep
+	// rendering those bodies until the rise is done, even without a new
+	// snapshot, so the client never leaves a half-scaled body on screen.
+	bool bSpawnSettling = false;
+	if (!bNewSnapshot && GetWorld())
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		for (const TPair<uint64, FEnemyGaitState>& Pair : EnemyGaits)
+		{
+			if (Pair.Value.FirstSeenAt > 0.0 && Now - Pair.Value.FirstSeenAt < 0.25)
+			{
+				bSpawnSettling = true;
+				break;
+			}
+		}
+	}
 	if (bNewSnapshot)
 	{
 		BeginClientEnemySnapshot();
 	}
-	else if (NetEnemies.Rows.IsEmpty() || (EnemyBlendAge >= EnemyBlendDuration && !bTrace))
+	else if (NetEnemies.Rows.IsEmpty() ||
+		(EnemyBlendAge >= EnemyBlendDuration && !bTrace && !bSpawnSettling))
 	{
 		return;
 	}

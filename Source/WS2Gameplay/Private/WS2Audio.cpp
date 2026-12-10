@@ -64,6 +64,7 @@ namespace
 		case WS2Audio::ESfx::BossWarning: return { 112.f, 366.f, 0.34f, 0.14f, 0.48f, true, false };
 		case WS2Audio::ESfx::Defeat: return { 166.f, 47.f, 0.92f, 0.09f, 0.48f, false, false };
 		case WS2Audio::ESfx::Revive: return { 294.f, 586.f, 0.33f, 0.025f, 0.38f, false, false };
+		case WS2Audio::ESfx::PerfectEvade: return { 660.f, 1320.f, 0.26f, 0.02f, 0.42f, false, true };
 		default:                       return {};
 		}
 	}
@@ -157,6 +158,7 @@ namespace
 		case WS2Audio::ESfx::CoverRicochet: return TEXT("cover_ricochet");
 		case WS2Audio::ESfx::CoverSplash: return TEXT("cover_splash");
 		case WS2Audio::ESfx::WeaponDart: return TEXT("weapon_dart");
+		case WS2Audio::ESfx::PerfectEvade: return TEXT("perfect_evade");
 		default: return TEXT("unknown");
 		}
 	}

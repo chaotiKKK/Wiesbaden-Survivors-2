@@ -103,6 +103,9 @@ public:
 	void ClientPlayShopSlap();
 
 	UFUNCTION(Client, Reliable)
+	void ClientPlayShopChoice(bool bApplied, bool bLevelUp);
+
+	UFUNCTION(Client, Reliable)
 	void ClientReceiveLanContinuation(FGuid TransferId, const TArray<uint8>& Bytes);
 
 	UFUNCTION(Server, Reliable)
@@ -130,6 +133,9 @@ public:
 	/** Opens the release page of the newest known update in the browser. */
 	UFUNCTION(Exec)
 	void WS2OpenUpdatePage();
+
+	/** Read-only Adrenalin value from the local HUD state, for HUD/render proofs. */
+	float GetHudAdrenalineSecondsLeft() const;
 
 protected:
 	virtual void CreateTouchInterface() override;
@@ -163,6 +169,7 @@ private:
 	void OnRep_MaterialPickupReceipt();
 
 	void RefreshHudState();
+	void UpdateHudCapture();
 	void PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus);
 	void ShowStudioIntro();
 	/** Optional visual mod start; only reached through -ws2brandmauer=1. */
@@ -263,6 +270,10 @@ private:
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
 	TSharedPtr<SWidget> MobileTouchWidget;
+	double HudCaptureFirstSampleAt = -1.0;
+	double HudCaptureReadyAt = -1.0;
+	bool bHudCaptureShadersFinished = false;
+	bool bHudCaptureRequested = false;
 	TSharedPtr<SWidget> MobileMenuWidget;
 	WS2Touch::FLayout TouchLayout;
 	WS2Touch::FHoldState TouchHold;
@@ -290,6 +301,7 @@ private:
 	TObjectPtr<UTouchInterface> MobileTouchInterface;
 
 	TOptional<bool> MobileTouchActive;
+	FTimerHandle StudioIntroTimer;
 	FTimerHandle LanDepartureTimer;
 	bool bLanDeparturePending = false;
 	bool bQuitOnDeparture = false;

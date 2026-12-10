@@ -62,3 +62,4 @@ void AWS2GameMode::TickWeaponAudioProof(float RealTime)
 			WeaponAudioProofFired, Count, WeaponAudioProofFired == Count ? TEXT("PASS") : TEXT("FAIL")));
 	}
 }
+

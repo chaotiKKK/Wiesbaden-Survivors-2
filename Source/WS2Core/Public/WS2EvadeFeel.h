@@ -1,0 +1,29 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * Timing for the evade's defensive window and the perfect-dodge reward.
+ * The values live in one place so the pawn, the HUD and the native test
+ * describe the same mechanic.
+ */
+namespace WS2EvadeFeel
+{
+	/** How long the dash ignores avoidable damage, counted from its start. */
+	WS2CORE_API float InvulnerabilitySeconds();
+
+	/** How long a perfect dodge keeps the fire-rate surge. */
+	WS2CORE_API float AdrenalineSeconds();
+
+	/** Added attack speed while the surge is active. */
+	WS2CORE_API float AdrenalineAttackSpeedPct();
+
+	/** True only inside the invulnerability window of an evade that started at StartedAt. */
+	WS2CORE_API bool IsInvulnerable(double StartedAt, double Now);
+
+	/** True while the surge end time is still ahead. */
+	WS2CORE_API bool HasAdrenaline(double Until, double Now);
+
+	/** Whole and fractional seconds left on the surge, never negative. */
+	WS2CORE_API float RemainingSeconds(double Until, double Now);
+}

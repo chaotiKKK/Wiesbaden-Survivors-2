@@ -5,6 +5,7 @@
 #include "WS2CombatFeel.h"
 #include "WS2Data.h"
 #include "WS2Dart.h"
+#include "WS2EvadeFeel.h"
 
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/GameViewportClient.h"
@@ -96,6 +97,13 @@ namespace
 		FString Seconds = FString::Printf(TEXT("%.2f"), Cooldown);
 		Seconds.ReplaceInline(TEXT("."), TEXT(","));
 		return Seconds;
+	}
+
+	/** One decimal place, rounded up, with the German comma. */
+	FString FormatTenthsSeconds(float Seconds)
+	{
+		const int32 Tenths = FMath::CeilToInt(FMath::Max(0.f, Seconds) * 10.f);
+		return FString::Printf(TEXT("%d,%d s"), Tenths / 10, Tenths % 10);
 	}
 
 	FString DescribeWeaponOffer(const WS2::FWeaponTier& Tier, const WS2::FWeaponTier* Current)
@@ -317,11 +325,13 @@ namespace
 	public:
 		SLATE_BEGIN_ARGS(SWS2PlayerMarker) {}
 			SLATE_ATTRIBUTE(TOptional<FVector2D>, ViewportPosition)
+			SLATE_ATTRIBUTE(FString, SpeechText)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			ViewportPosition = InArgs._ViewportPosition;
+			SpeechText = InArgs._SpeechText;
 			ForceVolatile(true);
 		}
 
@@ -360,10 +370,59 @@ namespace
 				FLinearColor(0.82f, 0.91f, 1.f, 0.85f), 2.5f);
 			DrawKeylined({ {-12.f, -28.f}, {0.f, -18.f}, {12.f, -28.f} },
 				FLinearColor(1.f, 0.97f, 0.87f, 1.f), 3.5f);
+
+			const FString Speech = SpeechText.Get(FString());
+			if (!Speech.IsEmpty())
+			{
+				const FVector2D ViewSize(Size.X, Size.Y);
+				const FVector2D Player(Anchor.X, Anchor.Y);
+				const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", FMath::RoundToInt(15.f * Unit));
+				const FVector2D TextSize = FSlateApplication::Get().GetRenderer()
+					->GetFontMeasureService()->Measure(Speech, Font);
+				const float PadX = 12.f * Unit;
+				const float PadY = 7.f * Unit;
+				const FVector2D BubbleSize(TextSize.X + PadX * 2.f, TextSize.Y + PadY * 2.f);
+				FVector2D TopLeft(Player.X - BubbleSize.X * 0.5f, Player.Y - 34.f * Unit - BubbleSize.Y);
+				const bool bBelow = TopLeft.Y < 4.f * Unit;
+				if (bBelow)
+				{
+					TopLeft.Y = Player.Y + 24.f * Unit;
+				}
+				TopLeft.X = FMath::Clamp(TopLeft.X, 4.f * Unit,
+					FMath::Max(4.f * Unit, ViewSize.X - BubbleSize.X - 4.f * Unit));
+
+				const float TailHalf = 9.f * Unit;
+				const FVector2D TailBase(Player.X, bBelow ? TopLeft.Y : TopLeft.Y + BubbleSize.Y);
+				const FVector2D TailTip(Player.X, bBelow ? Player.Y + 8.f * Unit : Player.Y - 16.f * Unit);
+				const TArray<FVector2f> Tail = {
+					FVector2f(static_cast<float>(TailBase.X - TailHalf), static_cast<float>(TailBase.Y)),
+					FVector2f(static_cast<float>(TailTip.X), static_cast<float>(TailTip.Y)),
+					FVector2f(static_cast<float>(TailBase.X + TailHalf), static_cast<float>(TailBase.Y)) };
+				const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+				const FLinearColor Border(0.02f, 0.02f, 0.03f, 0.96f);
+				const FLinearColor Fill(1.f, 0.97f, 0.87f, 0.98f);
+				const int32 BubbleLayer = Layer + 2;
+				FSlateDrawElement::MakeLines(DrawElements, BubbleLayer, Geometry.ToPaintGeometry(), Tail,
+					ESlateDrawEffect::NoPixelSnapping, Border, true, 4.f * Unit);
+				FSlateDrawElement::MakeLines(DrawElements, BubbleLayer + 1, Geometry.ToPaintGeometry(), Tail,
+					ESlateDrawEffect::NoPixelSnapping, Fill, true, 2.f * Unit);
+				FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 2,
+					Geometry.ToPaintGeometry(BubbleSize, FSlateLayoutTransform(TopLeft)), White,
+					ESlateDrawEffect::None, Border);
+				FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 3,
+					Geometry.ToPaintGeometry(BubbleSize - FVector2D(4.f * Unit),
+						FSlateLayoutTransform(TopLeft + FVector2D(2.f * Unit))), White,
+					ESlateDrawEffect::None, Fill);
+				FSlateDrawElement::MakeText(DrawElements, BubbleLayer + 4,
+					Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TopLeft + FVector2D(PadX, PadY))),
+					Speech, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.03f, 0.02f, 0.03f));
+				return BubbleLayer + 5;
+			}
 			return Layer + 1;
 		}
 
 		TAttribute<TOptional<FVector2D>> ViewportPosition;
+		TAttribute<FString> SpeechText;
 	};
 
 	TSharedRef<SWidget> StatRow(bool bMobile, const FString& Label, TAttribute<FText> Value,
@@ -563,9 +622,92 @@ int32 SWS2Hud::PaintHurtOverlay(FSlateWindowElementList& OutDrawElements, const 
 	return Layer;
 }
 
+int32 SWS2Hud::PaintPerfectEvade(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry,
+	int32 LayerId, double Now) const
+{
+	// A perfect dodge is a discrete event, but the HUD only sees the Adrenalin
+	// clock. A jump of more than half a second is a new surge: the remaining
+	// time only falls, and the evade cooldown is longer than the jump window.
+	if (State.IsValid())
+	{
+		const float AdrenalineLeft = State->AdrenalineSecondsLeft;
+		if (LastAdrenalineSecondsLeft >= 0.f && AdrenalineLeft > LastAdrenalineSecondsLeft + 0.5f)
+		{
+			PerfectEvadeBannerAt = Now;
+		}
+		LastAdrenalineSecondsLeft = AdrenalineLeft;
+	}
+	if (!State.IsValid() || State->bShopOpen || State->bPlayerDown || HasRunResult()
+		|| PerfectEvadeBannerAt < 0.0)
+	{
+		return LayerId;
+	}
+	constexpr double BannerSeconds = 1.15;
+	constexpr double FadeSeconds = 0.25;
+	const double Age = Now - PerfectEvadeBannerAt;
+	if (Age < 0.0 || Age >= BannerSeconds)
+	{
+		return LayerId;
+	}
+	const FVector2D Size = Geometry.GetLocalSize();
+	if (Size.X <= 0.0 || Size.Y <= 0.0)
+	{
+		return LayerId;
+	}
+	const float Alpha = static_cast<float>(FMath::Clamp((BannerSeconds - Age) / FadeSeconds, 0.0, 1.0));
+	const float Dpi = Geometry.GetAccumulatedLayoutTransform().GetScale();
+	const float Unit = FMath::Clamp(static_cast<float>(Size.Y) * Dpi / 900.f, 0.85f, 1.5f) / Dpi;
+	const FString Text(TEXT("PERFEKT AUSGEWICHEN"));
+	const FSlateFontInfo Font = WS2InterfaceStyle::Font(22.f * Unit, true);
+	const FVector2D TextSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font);
+	if (TextSize.X <= 0.0 || TextSize.Y <= 0.0)
+	{
+		return LayerId;
+	}
+	const float PadX = 24.f * Unit;
+	const float PadY = 10.f * Unit;
+	const float BoxWidth = static_cast<float>(TextSize.X) + PadX * 2.f;
+	const float BoxHeight = static_cast<float>(TextSize.Y) + PadY * 2.f;
+	const float X = (static_cast<float>(Size.X) - BoxWidth) * 0.5f;
+	const float Y = FMath::Max(static_cast<float>(Size.Y) * 0.12f, 84.f * Unit);
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+	int32 Layer = LayerId;
+	FSlateDrawElement::MakeBox(OutDrawElements, ++Layer,
+		Geometry.ToPaintGeometry(FVector2D(BoxWidth, BoxHeight), FSlateLayoutTransform(FVector2D(X, Y))),
+		White, ESlateDrawEffect::None, WS2InterfaceStyle::Adrenaline.CopyWithNewOpacity(0.55f * Alpha));
+	FSlateDrawElement::MakeBox(OutDrawElements, ++Layer,
+		Geometry.ToPaintGeometry(FVector2D(BoxWidth - 4.f * Unit, BoxHeight - 4.f * Unit),
+			FSlateLayoutTransform(FVector2D(X + 2.f * Unit, Y + 2.f * Unit))),
+		White, ESlateDrawEffect::None, FLinearColor(0.012f, 0.02f, 0.032f, 0.92f * Alpha));
+	FSlateDrawElement::MakeText(OutDrawElements, ++Layer,
+		Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2D(X + PadX, Y + PadY))),
+		Text, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 0.90f, 0.64f, Alpha));
+	return Layer;
+}
+
 int32 SWS2Hud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
+#if !UE_BUILD_SHIPPING
+	static const FString HudLayoutPath = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2hudlayout="), Value) && !Value.IsEmpty())
+		{
+			IFileManager::Get().MakeDirectory(*FPaths::GetPath(Value), true);
+		}
+		return Value;
+	}();
+	if (!HudLayoutPath.IsEmpty())
+	{
+		const double LayoutNow = FPlatformTime::Seconds();
+		if (LayoutNow >= NextLayoutTrace)
+		{
+			NextLayoutTrace = LayoutNow + 0.1;
+			WriteHudLayoutTrace(HudLayoutPath, AllottedGeometry);
+		}
+	}
+#endif
 	int32 BaseLayer = SCompoundWidget::OnPaint(
 		Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
 	const double Now = FPlatformTime::Seconds();
@@ -577,6 +719,7 @@ int32 SWS2Hud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry
 			FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(1.f, 0.028f, 0.045f, Alpha));
 	}
 	BaseLayer = PaintHurtOverlay(OutDrawElements, AllottedGeometry, BaseLayer);
+	BaseLayer = PaintPerfectEvade(OutDrawElements, AllottedGeometry, BaseLayer, Now);
 	if (MaterialFlights.IsEmpty() || !MaterialCounter.IsValid() || !State.IsValid() || State->bShopOpen || HasRunResult())
 	{
 		return BaseLayer;
@@ -677,6 +820,47 @@ int32 SWS2Hud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry
 			ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.34f, 1.f, 0.64f, Arrival * 0.94f), true, 1.8f * Unit);
 	}
 	return Layer + 3;
+}
+
+void SWS2Hud::WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeometry) const
+{
+	// The screenshot is window-relative, but Slate absolute coordinates are
+	// desktop-relative. Remove the window origin so the proof can sample the
+	// capture directly.
+	FVector2D WindowOrigin = FVector2D::ZeroVector;
+	if (const TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(SharedThis(this)))
+	{
+		WindowOrigin = Window->GetPositionInScreen();
+	}
+	const auto Rect = [&WindowOrigin](const TSharedPtr<SWidget>& Widget)
+	{
+		if (!Widget.IsValid())
+		{
+			return FString(TEXT("none"));
+		}
+		const FGeometry& Geometry = Widget->GetCachedGeometry();
+		if (Geometry.GetLocalSize().X <= 0.f || Geometry.GetLocalSize().Y <= 0.f)
+		{
+			return FString(TEXT("none"));
+		}
+		const FVector2D Position = Geometry.LocalToAbsolute(FVector2D::ZeroVector) - WindowOrigin;
+		const FVector2D Size = Geometry.GetAbsoluteSize();
+		return FString::Printf(TEXT("%.2f,%.2f,%.2f,%.2f"), Position.X, Position.Y, Size.X, Size.Y);
+	};
+	// The rects are already window-relative; the capture root starts at 0,0.
+	const FVector2D RootPosition = FVector2D::ZeroVector;
+	const FVector2D RootSize = RootGeometry.GetAbsoluteSize();
+	const FString Line = FString::Printf(
+		TEXT("HUD LAYOUT root=%.2f,%.2f,%.2f,%.2f dpi=%.3f window=%.1f,%.1f card=%s dodgeRow=%s dodgeBar=%s ")
+		TEXT("adrenalineRow=%s adrenalineBar=%s levelRow=%s weaponRow=%s time=%.6f\n"),
+		RootPosition.X, RootPosition.Y, RootSize.X, RootSize.Y,
+		RootGeometry.GetAccumulatedLayoutTransform().GetScale(),
+		WindowOrigin.X, WindowOrigin.Y,
+		*Rect(LayoutCard), *Rect(LayoutDodgeRow), *Rect(LayoutDodgeBar),
+		*Rect(LayoutAdrenalineRow), *Rect(LayoutAdrenalineBar),
+		*Rect(LayoutLevelRow), *Rect(LayoutWeaponRow), FPlatformTime::Seconds());
+	FFileHelper::SaveStringToFile(Line, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+		&IFileManager::Get(), EFileWrite::FILEWRITE_Append);
 }
 
 void SWS2Hud::UpdateOverlayFocus(int32 UserIndex)
@@ -797,7 +981,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		// ----------------------------------------------------------- top left
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
 		[
-			SNew(SBox).WidthOverride(360.f)
+			SAssignNew(LayoutCard, SBox).WidthOverride(360.f)
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
@@ -812,6 +996,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						SNew(SBox).HeightOverride(9.f)
 						[
 							SNew(SProgressBar)
+							.FillImage(WS2InterfaceStyle::ProgressFill())
 							.Percent_Lambda([this] { return HpPercent(); })
 							.FillColorAndOpacity(FLinearColor(0.92f, 0.24f, 0.30f, 1.f))
 						]
@@ -833,7 +1018,10 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 					[
-						StatRow(bMobileLayout, TEXT("LEVEL"), TAttribute<FText>::CreateLambda([this] { return LevelText(); }))
+						SAssignNew(LayoutLevelRow, SBox)
+						[
+							StatRow(bMobileLayout, TEXT("LEVEL"), TAttribute<FText>::CreateLambda([this] { return LevelText(); }))
+						]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 					[
@@ -855,8 +1043,10 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
 					[
-						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(bMobileLayout ? FMargin(0.f) : FMargin(0.f, 1.f, 12.f, 1.f))
+						SAssignNew(LayoutWeaponRow, SBox)
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(bMobileLayout ? FMargin(0.f) : FMargin(0.f, 1.f, 12.f, 1.f))
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("WAFFE")))
@@ -878,6 +1068,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							[
 								SNew(SImage).Image(this, &SWS2Hud::WeaponSpriteBrush)
 							]
+						]
 						]
 					]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 2.f)
@@ -902,6 +1093,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								SNew(SBox).HeightOverride(4.f)
 								[
 									SNew(SProgressBar)
+									.FillImage(WS2InterfaceStyle::ProgressFill())
 									.FillColorAndOpacity_Lambda([this] { return State.IsValid() && State->DartReloadLeft > 0.f
 										? FLinearColor(1.f, 0.57f, 0.19f) : FLinearColor(0.82f, 0.16f, 0.25f); })
 									.Percent_Lambda([this] {
@@ -970,24 +1162,25 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		]
 
 		// --------------------------------------------------------- boss frame
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, bMobileLayout ? 106.f : 128.f, 0.f, 0.f))
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, bMobileLayout ? 160.f : 128.f, 0.f, 0.f))
 		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 310.f : 460.f)
+			SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 460.f)
 			.Visibility_Lambda([this] { return State.IsValid() && State->bBossAlive ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			[
 				Card(SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
 					[
-						SNew(STextBlock)
+						FitMobileCenterLabel(SNew(STextBlock)
 						.Text_Lambda([this] { return BossText(); })
 						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 15.f); })
-						.ColorAndOpacity(FLinearColor(1.f, 0.45f, 0.35f, 1.f))
+						.ColorAndOpacity(FLinearColor(1.f, 0.45f, 0.35f, 1.f)))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
 					[
 						SNew(SBox).HeightOverride(7.f)
 						[
 							SNew(SProgressBar)
+							.FillImage(WS2InterfaceStyle::ProgressFill())
 							.Percent_Lambda([this] { return BossPercent(); })
 							.FillColorAndOpacity(FLinearColor(1.f, 0.32f, 0.28f, 1.f))
 						]
@@ -1226,6 +1419,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		[
 			SNew(SWS2PlayerMarker)
 			.ViewportPosition(InArgs._LocalPlayerMarker)
+			.SpeechText_Lambda([this] { return State.IsValid() ? State->Ability.SpeechText : FString(); })
 			.Visibility(EVisibility::HitTestInvisible)
 		]
 		+ SOverlay::Slot(2)
@@ -1448,6 +1642,7 @@ TSharedRef<SWidget> SWS2Hud::AbilityCard()
 				})
 				[
 					SNew(SProgressBar)
+					.FillImage(WS2InterfaceStyle::ProgressFill())
 					.Percent_Lambda([this] { return AbilityCharge(); })
 					.FillColorAndOpacity(RewardColor)
 				]
@@ -1462,8 +1657,7 @@ FText SWS2Hud::EvadeStateText() const
 	{
 		return FText::FromString(TEXT("Bereit"));
 	}
-	const int32 TenthsLeft = FMath::CeilToInt(CooldownLeft * 10.f);
-	return FText::FromString(FString::Printf(TEXT("%d,%d s"), TenthsLeft / 10, TenthsLeft % 10));
+	return FText::FromString(FormatTenthsSeconds(CooldownLeft));
 }
 
 float SWS2Hud::EvadeCharge() const
@@ -1475,49 +1669,172 @@ float SWS2Hud::EvadeCharge() const
 	return FMath::Clamp(1.f - State->EvadeCooldownLeft / State->EvadeCooldownLength, 0.f, 1.f);
 }
 
+FText SWS2Hud::AdrenalineStateText() const
+{
+	return FText::FromString(FormatTenthsSeconds(State.IsValid() ? State->AdrenalineSecondsLeft : 0.f));
+}
+
+float SWS2Hud::AdrenalineCharge() const
+{
+	if (!State.IsValid())
+	{
+		return 0.f;
+	}
+	const float Length = State->AdrenalineLength > KINDA_SMALL_NUMBER
+		? State->AdrenalineLength : WS2EvadeFeel::AdrenalineSeconds();
+	return Length > KINDA_SMALL_NUMBER
+		? FMath::Clamp(State->AdrenalineSecondsLeft / Length, 0.f, 1.f)
+		: 0.f;
+}
+
+namespace
+{
+	FLinearColor AdrenalineUrgentTint()
+	{
+		const float Now = static_cast<float>(FPlatformTime::Seconds());
+		const float Pulse = 0.62f + 0.38f * (0.5f + 0.5f * FMath::Sin(Now * 18.f));
+		return FLinearColor(1.f, 0.20f, 0.07f, Pulse);
+	}
+}
+
+bool SWS2Hud::IsAdrenalineUrgent() const
+{
+	return State.IsValid() && State->AdrenalineSecondsLeft > KINDA_SMALL_NUMBER
+		&& State->AdrenalineSecondsLeft <= 0.65f;
+}
+
+FText SWS2Hud::AdrenalineLabelText() const
+{
+	return FText::FromString(IsAdrenalineUrgent() ? TEXT("LÄUFT AB") : TEXT("Adrenalin"));
+}
+
+FSlateColor SWS2Hud::AdrenalineLabelColor() const
+{
+	if (IsAdrenalineUrgent())
+	{
+		return FSlateColor(AdrenalineUrgentTint());
+	}
+	const bool bActive = State.IsValid() && State->AdrenalineSecondsLeft > KINDA_SMALL_NUMBER;
+	return FSlateColor(bActive ? WS2InterfaceStyle::Adrenaline
+		: FLinearColor(WS2InterfaceStyle::Adrenaline.R, WS2InterfaceStyle::Adrenaline.G,
+			WS2InterfaceStyle::Adrenaline.B, 0.55f));
+}
+
+FSlateColor SWS2Hud::AdrenalineCountdownColor() const
+{
+	if (IsAdrenalineUrgent())
+	{
+		return FSlateColor(AdrenalineUrgentTint());
+	}
+	if (!State.IsValid() || State->AdrenalineSecondsLeft <= KINDA_SMALL_NUMBER)
+	{
+		return LabelColor;
+	}
+	return FSlateColor(WS2InterfaceStyle::Adrenaline);
+}
+
 TSharedRef<SWidget> SWS2Hud::EvadeCard()
 {
-	const TSharedRef<SWidget> Name = SNew(STextBlock)
+	// Dodge cooldown and Adrenalin are two different timers. Each gets its own
+	// row and bar so the gold bar always shows the remaining surge time and the
+	// green bar always shows the dodge recharge.
+	const TSharedRef<SWidget> DodgeName = SNew(STextBlock)
 		.Text(FText::FromString(TEXT("Ausweichen")))
 		.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 13.f); })
 		.ColorAndOpacity(ValueColor);
-	const TSharedRef<SWidget> Status = SNew(STextBlock)
-		.Text_Lambda([this] {
-			return bMobileLayout ? EvadeStateText()
-				: FText::Format(FText::FromString(TEXT("{0}  ·  {1}")),
-					EvadeShortcut.Get(FText::FromString(TEXT("Umschalt L / Schulter L"))), EvadeStateText());
-		})
+	const TSharedRef<SWidget> DodgeStatus = SNew(STextBlock)
+		.Text_Lambda([this] { return EvadeStateText(); })
 		.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f); })
 		.ColorAndOpacity_Lambda([this] {
 			return FSlateColor(EvadeCharge() >= 1.f ? RewardColor : LabelColor);
 		});
-	const TSharedRef<SWidget> Charge = SNew(SProgressBar)
+	const TSharedRef<SWidget> DodgeCharge = SNew(SProgressBar)
 		.Percent_Lambda([this] { return EvadeCharge(); })
+		.FillImage(WS2InterfaceStyle::ProgressFill())
 		.FillColorAndOpacity(RewardColor);
-
-	const TSharedRef<SWidget> Content = SNew(SVerticalBox)
+	// The row keeps its place when the surge is over, so the card never jumps
+	// at the moment a perfect dodge starts or ends. The empty bar shows zero.
+	const TSharedRef<SVerticalBox> AdrenalineSection = SAssignNew(LayoutAdrenalineRow, SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f).VAlign(VAlign_Center)
-			[ Name ]
+			[
+				SNew(STextBlock)
+				.Text_Lambda([this] { return AdrenalineLabelText(); })
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 12.f, true); })
+				.ColorAndOpacity_Lambda([this] { return AdrenalineLabelColor(); })
+			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[ Status ]
+			[
+				SNew(STextBlock)
+				.Text_Lambda([this] { return AdrenalineStateText(); })
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 11.f); })
+				.ColorAndOpacity_Lambda([this] { return AdrenalineCountdownColor(); })
+			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 		[
-			SNew(SBox).HeightOverride(4.f)
-			[ Charge ]
+			SAssignNew(LayoutAdrenalineBar, SBox).HeightOverride(4.f)
+			[
+				SNew(SProgressBar)
+				.Percent_Lambda([this] { return AdrenalineCharge(); })
+				.FillImage(WS2InterfaceStyle::ProgressFill())
+				.FillColorAndOpacity_Lambda([this] {
+					return State.IsValid() && State->AdrenalineSecondsLeft > KINDA_SMALL_NUMBER
+						? FLinearColor(WS2InterfaceStyle::Adrenaline)
+						: FLinearColor(WS2InterfaceStyle::Adrenaline.R, WS2InterfaceStyle::Adrenaline.G,
+							WS2InterfaceStyle::Adrenaline.B, 0.35f);
+				})
+			]
 		];
+
+	// The key hint gets its own small line. The label and the cooldown then
+	// fit the card at every resolution and never clip at the border.
+	const TSharedRef<SVerticalBox> DodgeHeader = SAssignNew(LayoutDodgeRow, SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f).VAlign(VAlign_Center)
+			[ DodgeName ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[ DodgeStatus ]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock)
+			.Text_Lambda([this] {
+				return EvadeShortcut.Get(FText::FromString(TEXT("Umschalt L / Schulter L")));
+			})
+			.Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
+			.Font_Lambda([this] { return WS2InterfaceStyle::Font(11.f, false); })
+			.ColorAndOpacity(LabelColor)
+		];
+
+	const TSharedRef<SWidget> Content = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[ DodgeHeader ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+		[
+			SAssignNew(LayoutDodgeBar, SBox).HeightOverride(4.f)
+			[ DodgeCharge ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f, 0.f, 0.f)
+		[ AdrenalineSection ];
 
 	return SNew(SBorder)
 		.Visibility_Lambda([this] {
 			return State.IsValid() && State->bEvadeAvailable ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 		})
 		.AccessibleParams(FAccessibleWidgetData(TAttribute<FText>::CreateLambda([this] {
-			return bMobileLayout ? FText::Format(FText::FromString(TEXT("Ausweichen, {0}")), EvadeStateText())
+			FText Text = bMobileLayout ? FText::Format(FText::FromString(TEXT("Ausweichen, {0}")), EvadeStateText())
 				: FText::Format(FText::FromString(TEXT("Ausweichen, {0}, {1}")),
 					EvadeShortcut.Get(FText::FromString(TEXT("Umschalt L / Schulter L"))), EvadeStateText());
+			if (State.IsValid() && State->AdrenalineSecondsLeft > KINDA_SMALL_NUMBER)
+			{
+				Text = FText::Format(FText::FromString(TEXT("{0}, Adrenalin {1}")), Text, AdrenalineStateText());
+			}
+			return Text;
 		}), TAttribute<FText>(), false))
 		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.BorderBackgroundColor(ShopTile)

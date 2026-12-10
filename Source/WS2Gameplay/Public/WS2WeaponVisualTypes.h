@@ -61,4 +61,6 @@ struct FWS2WeaponFireView
 	UPROPERTY() uint16 Sequence = 0;
 	UPROPERTY() bool bDartWindup = false;
 	UPROPERTY() bool bDartReloading = false;
+	// Shared reload clock; non-zero while the magazine is empty.
+	UPROPERTY() float DartReloadEndsAt = 0.f;
 };

@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Audit weapon tier data for obvious balance outliers.
+
+The runtime reads Content/Data/weapons.json. Raw DPS counts every pellet at
+full hit; the report also shows a spread-adjusted value, but the guard uses
+fixed per-tier envelopes and the T3 rarity caps so a new outlier cannot slip
+in without a deliberate decision.
+
+Usage:
+  py -3 Tools/weapon_balance.py
+  py -3 Tools/weapon_balance.py --check
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WEAPONS = ROOT / "Content" / "Data" / "weapons.json"
+LEGENDARY_PREFIX = "leg_"
+NON_LEGENDARY_T3_CAP = 500.0
+LEGENDARY_T3_CAP = 1000.0
+EXPECTED_WEAPONS = 43
+EXPECTED_TIERS = 172
+# Measured hulls from the 9 December 2026 catalog, roughly 5-13% above the
+# current maximum. They freeze T0-T3 until a deliberate data change updates
+# this table together with the document and tests.
+TIER_BANDS = {
+    0: (2.0, 320.0),
+    1: (3.5, 500.0),
+    2: (5.5, 750.0),
+    3: (8.0, 1000.0),
+}
+
+
+def raw_dps(tier: dict) -> float:
+    pellets = max(1, int(tier.get("extras", {}).get("pellets", 1)))
+    return float(tier["damage"]) * pellets / float(tier["cooldown"])
+
+
+def spread_factor(tier: dict) -> float:
+    spread = float(tier.get("extras", {}).get("spread", 0.0))
+    return max(0.55, 1.0 - spread * 0.5)
+
+
+def audit(path: Path = WEAPONS) -> tuple[list[str], list[dict]]:
+    errors: list[str] = []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001 - report the file as the error
+        return [f"cannot read {path}: {exc}"], []
+    if not isinstance(data, list):
+        return ["weapons.json must be a list"], []
+
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for weapon in data:
+        wid = str(weapon.get("id", "<missing>"))
+        if wid in seen:
+            errors.append(f"{wid}: duplicate id")
+        seen.add(wid)
+
+        tiers = weapon.get("tiers", [])
+        if not isinstance(tiers, list) or len(tiers) != 4:
+            errors.append(f"{wid}: expected 4 tiers, found {len(tiers) if isinstance(tiers, list) else '?'}")
+
+        by_tier = {int(t.get("tier", -1)): t for t in tiers if isinstance(t, dict)}
+        for index in range(4):
+            tier = by_tier.get(index)
+            if tier is None:
+                errors.append(f"{wid}: missing tier {index}")
+                continue
+            try:
+                damage = float(tier["damage"])
+                cooldown = float(tier["cooldown"])
+                price = int(tier["price"])
+            except (KeyError, TypeError, ValueError):
+                errors.append(f"{wid} T{index}: invalid damage/cooldown/price")
+                continue
+            if damage <= 0.0:
+                errors.append(f"{wid} T{index}: damage must be positive")
+            if cooldown < 0.04:
+                errors.append(f"{wid} T{index}: cooldown {cooldown} is below the server clamp")
+            if price <= 0:
+                errors.append(f"{wid} T{index}: price must be positive")
+            dps = raw_dps(tier)
+            low, high = TIER_BANDS[index]
+            if dps < low or dps > high:
+                errors.append(
+                    f"{wid} T{index}: raw DPS {dps:.1f} outside guard {low:.1f}-{high:.1f}"
+                )
+
+        ordered = [by_tier[i] for i in range(4) if i in by_tier]
+        for lower, upper in zip(ordered, ordered[1:]):
+            if int(upper["price"]) < int(lower["price"]):
+                errors.append(f"{wid}: price drops at T{upper['tier']}")
+            if raw_dps(upper) < raw_dps(lower) - 1e-6:
+                errors.append(f"{wid}: raw DPS drops at T{upper['tier']}")
+
+        if 3 in by_tier:
+            t3 = by_tier[3]
+            dps = raw_dps(t3)
+            cap = LEGENDARY_T3_CAP if wid.startswith(LEGENDARY_PREFIX) else NON_LEGENDARY_T3_CAP
+            if dps > cap:
+                errors.append(f"{wid}: T3 raw DPS {dps:.1f} > cap {cap:.0f}")
+            rows.append(
+                {
+                    "id": wid,
+                    "dps": dps,
+                    "hit": dps * spread_factor(t3),
+                    "cap": cap,
+                    "legendary": wid.startswith(LEGENDARY_PREFIX),
+                }
+            )
+
+    if len(rows) != EXPECTED_WEAPONS:
+        errors.append(
+            f"expected {EXPECTED_WEAPONS} weapons with T3, found {len(rows)}"
+        )
+    if len(rows) * 4 != EXPECTED_TIERS:
+        errors.append(
+            f"expected {EXPECTED_TIERS} tiers, found {len(rows) * 4}"
+        )
+
+    rows.sort(key=lambda row: row["dps"], reverse=True)
+    return errors, rows
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Report and guard weapon tier balance bands.")
+    parser.add_argument("--check", action="store_true", help="print only errors and the summary")
+    parser.add_argument("--top", type=int, default=0, help="show only the strongest N rows")
+    args = parser.parse_args()
+
+    errors, rows = audit()
+    if not args.check:
+        print(f"{'id':<18} {'T3 raw':>8} {'T3 hit':>8} {'cap':>6}")
+        for row in rows[: args.top or len(rows)]:
+            print(f"{row['id']:<18} {row['dps']:8.1f} {row['hit']:8.1f} {row['cap']:6.0f}")
+        print()
+
+    if errors:
+        print(f"FAIL {len(errors)} error(s):")
+        for error in errors:
+            print(f"  - {error}")
+        return 1
+
+    print(f"PASS {len(rows)} weapons, {len(rows) * 4} tiers")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
