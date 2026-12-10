@@ -396,6 +396,14 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		Camera->SetFieldOfView(55.f);
 		FVector Target = Player->GetActorLocation() + FVector(0.0, 0.0, 68.0);
 		FVector View = Target + FVector(220.0, -220.0, 130.0);
+		if (!bHenryProof && FParse::Param(FCommandLine::Get(), TEXT("ws2charfront")))
+		{
+			View = Target + FVector(-260.0, 213.0, 120.0);
+		}
+		else if (!bHenryProof && FParse::Param(FCommandLine::Get(), TEXT("ws2charquarter")))
+		{
+			View = Target + FVector(-150.0, 260.0, 130.0);
+		}
 		if (bHenryProof)
 		{
 			for (TActorIterator<AWS2Henry> It(GetWorld()); It; ++It)

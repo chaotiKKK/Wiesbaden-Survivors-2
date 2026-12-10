@@ -197,10 +197,10 @@ void AWS2PlayerPawn::BuildHeroRig()
 		// The delivered stand file is a static rest pose and has no authored
 		// idle take. Use the walk take at a low rate while standing instead of
 		// exposing a T-pose; moving gait still selects walk/run normally.
-		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.1f;
+		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.01f;
 		HeroCurrentClip = bIdleUsable ? HeroIdleClip : HeroWalkClip;
 		HeroRig->PlayAnimation(HeroCurrentClip, true);
-		HeroRig->SetPlayRate(bIdleUsable ? 1.f : 0.25f);
+		HeroRig->SetPlayRate(bIdleUsable ? 0.8f : 0.25f);
 	}
 	else
 	{
@@ -355,7 +355,7 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 		// The humanoid candidates have no combined timeline and no authored
 		// attack/evade take. Walk/run carries the gait; a held attack keeps the
 		// current locomotion pose instead of freezing the rig.
-		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.1f;
+		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.01f;
 		UAnimSequence* Desired = bIdleUsable ? HeroIdleClip : HeroWalkClip;
 		if (bEvading)
 		{

@@ -11,17 +11,41 @@
 Zielordner: `/Game/Art/Invasion/Meshy/<Figur>/`. Das Importskript ist
 `Tools/import_characters_candidate.py`; es kombiniert die getrennten Takes in
 einer FBX pro Figur, damit Mesh, Skeleton und Clips dasselbe Skeleton teilen.
-Der Importbericht liegt unter `Saved/WS2/character_import.json`.
+`Tools/import_character_idle.py` überschreibt danach die zu kurzen
+Idle-Assets mit dem aus einem Walk-Frame gebackenen Stand-Take.
+Der Importbericht liegt unter `Saved/WS2/character_import.json`; er stammt aus
+demselben Lauf, der die Assets erzeugt hat (Lauf 4, `import_characters4.log`),
+und enthält die `lods`-Vertexzahlen. Er ist trotz `Saved/`-Ignore bewusst
+versioniert, damit der Nachweis im Repo bleibt.
 
 Der FBX-Import läuft mit `import_uniform_scale = 0.01`. Damit liegt das
 **Asset selbst** auf 170 uu (Jasmin/Ulrike) bzw. 58,6 uu (Henry), nicht erst
 nach der Laufzeit-Normierung. Die 42-Eck-Hilfskugel der Meshy-Szene wird beim
 Import verworfen; importiert wird `WS2_<Name>_Mesh`.
 
+Reproduktion (jeweils im Kandidatenwurzelverzeichnis):
+
+```
+UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -unattended -nop4 -nosplash \
+  -NoLiveCoding -ExecutePythonScript="Tools/import_characters_candidate.py"
+UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -unattended -nop4 -nosplash \
+  -NoLiveCoding -ExecutePythonScript="Tools/import_character_idle.py"
+```
+
+Der zweite Lauf überschreibt nur `SK_Jasmin_Idle` und `SK_Ulrike_Idle`; der
+Importbericht wird vom ersten Lauf geschrieben. Die früher gesetzten, aber
+wirkungslosen Optionen `automated_import_should_detect_import_type`,
+`import_mesh_lods`, `lod_number` und `auto_compute_lod_distances` sind entfernt;
+LODs entstehen bewusst erst danach über `RegenerateLOD`.
+
 ## Maßstab: 1.700 m
 
-Die **1.700-m-Fixdateien** werden importiert. Die 1.800-m-Kopien bleiben
-unverändert als Alternativen auf `D:/WS2-Charakter-Fix-20261209`.
+Die **1.700-m-Fixdateien** werden importiert. Die 1.800-m-Kopien liegen als
+vollständiger, benannter Alternativsatz unter
+`D:/WS2-Charakter-Fix-20261209/06-1.800-Alternativen/` (Jasmin und Ulrike,
+je Stand/Walking/Running/LOD1/LOD2; Faktor `1800/1700`, Hashes in
+`SHA256.txt`, Begründung in `README.md`). Verifiziert: Stand-Mesh-Höhe je
+1,800 m. Beide Varianten bleiben damit auffindbar; importiert ist 1.700 m.
 
 Technische Begründung gegen die bestehende Welt:
 
@@ -53,12 +77,15 @@ eine nachträgliche Weltvergrößerung.
 * Der Animationsmodus wird vor jedem `PlayAnimation` auf
   `EAnimationMode::AnimationSingleNode` gesetzt. Ohne diesen Schritt blieb
   Jasmin in der T-Pose.
-* **Idle-Ersatz:** Die gelieferte `*_Fix_Stand.glb` enthält **keine**
- Animationsspur (Blender: `ACTIONS []`), nur die Ruhepose. Der importierte
-  Idle-Take ist deshalb 0,042 s lang und entspricht der T-Pose. Im Spiel wird
-  im Stand der Walk-Take mit Rate 0,25 abgespielt, sobald der Idle-Take
-  kürzer als 0,1 s ist; beim Gehen/Laufen greift die normale Gait-Auswahl.
-  Das ist ein bewusster Fallback, kein verdeckter Rig-Fehler.
+* **Idle-Take:** Die gelieferte `*_Fix_Stand.glb` enthält **keine**
+  Animationsspur (Blender: `ACTIONS []`). `Tools/import_character_idle.py`
+  backt deshalb einen Frame aus dem Walk-Take als eigenen Stand-Take
+  (`SK_Jasmin_Idle`/`SK_Ulrike_Idle`, Länge 0,0417 s). Der Take ist **nicht**
+  die Ruhepose: Der Test vergleicht `upperarm_r` gegen `GetRefBonePose` und
+  verlangt eine Abweichung. Im Spiel läuft dieser Idle-Take mit Rate 0,8;
+  der Walk-Fallback greift nur, wenn der Take fehlt oder kürzer als 0,1 s ist.
+  Der Take ist aus Walk gebacken und kein Künstler-Idle – das bleibt die
+  dokumentierte Grenze.
 * Henry ist ein `USkeletalMeshComponent`-Actor mit fünf Clipzuständen; die
   Primitivfigur bleibt nur als Fallback, falls das Asset fehlt.
 * Der Grip fällt auf `hand_r` zurück, wenn weder `grip_r` noch `RightHand`
@@ -77,13 +104,20 @@ eine nachträgliche Weltvergrößerung.
 
 ### Automatisiert
 
-`WS2.Characters.CandidateAssets` prüft Mesh, Skeleton, Knochenzahl,
-Hand-/Kopfknochen, Asset-Höhe, alle Takes **und drei LODs**.
+`WS2.Characters.CandidateAssets` prüft Mesh, Skeleton, exakte Knochenzahl
+(29/29/66), Hand-/Kopfknochen, Asset-Höhe (170 ± 1 uu bzw. 58,6 ± 0,5 uu),
+alle Takes, LOD1/LOD2 mit Vertex-Zahlen **und** dass der Idle-Take nicht die
+Ruhepose ist (`upperarm_r` gegen `GetRefBonePose`).
 
 * Ergebnis `Result={Success}`, Exit 0.
-* Log: `D:/WS2-Candidate-20261210/character_asset_test4.log`.
-* Report: `Saved/WS2/Automation4/`.
-* Importbericht: `Saved/WS2/character_import.json`, 0 Fehler.
+* Log: `Evidence/character_asset_test8.log` (Original
+  `D:/WS2-Candidate-20261210/character_asset_test8.log`, Lauf nach dem letzten
+  Build mit LOD-Vertex- und Henry-Toleranz-Assertions).
+* Report: `Saved/WS2/Automation8/`.
+* Importbericht: `Saved/WS2/character_import.json`, 0 Fehler, mit
+  `lods`-Zahlen aus dem Asset-Lauf.
+* Idle-Nachweis: `upperarm_r`-Rotation des Idle-Takes weicht von der
+  Referenz-/Ruhepose ab; der Test akzeptiert keine T-Pose mehr.
 
 Gemessene Asset-Werte:
 
@@ -93,37 +127,49 @@ Gemessene Asset-Werte:
 | Ulrike | 29 | 170,0 uu | 15.480 / 5.203 / 2.998 |
 | Henry | 66 | 58,6 uu | 12.559 / 4.393 / 2.527 |
 
+Hinweis: `height_cm` im JSON ist das Laufzeitziel aus `BuildHeroRig`
+(Jasmin 126, Ulrike 120), nicht die Asset-Höhe. Die Asset-Höhe steht in
+`bounds` und im Test (170/170/58,6 uu).
+
 ### Laufzeit
 
-* Jasmin: `Evidence/Jasmin_Close_Final.png`, `Evidence/jasmin_close_final_runtime.log`.
-  Trace: `Evidence/jasmin_final_trace.log`: `HERO RIG hero=jasmin
-  mesh=SK_Jasmin clip=idle:SK_Jasmin_Idle,walk:SK_Jasmin_Walk,run:SK_Jasmin_Run
+* Jasmin von vorn: `Evidence/jasmin_front_Final.png`; Dreiviertel:
+  `Evidence/jasmin_quarter_Final.png`. Traces:
+  `Evidence/jasmin_front_trace.log` und `Evidence/jasmin_quarter_trace.log`:
+  `HERO RIG hero=jasmin mesh=SK_Jasmin
+  clip=idle:SK_Jasmin_Idle,walk:SK_Jasmin_Walk,run:SK_Jasmin_Run
   height=126.0 grip=hand_r source=meshy separateClips=1 clips=3`.
-* Ulrike: `Evidence/Ulrike_Close_Final.png`, `Evidence/ulrike_final_trace.log`:
+* Ulrike von vorn: `Evidence/ulrike_front_Final.png`; Dreiviertel:
+  `Evidence/ulrike_quarter_Final.png`. Traces:
+  `Evidence/ulrike_front_trace.log` und `Evidence/ulrike_quarter_trace.log`:
   `HERO RIG hero=ulrike mesh=SK_Ulrike
   clip=idle:SK_Ulrike_Idle,walk:SK_Ulrike_Walk,run:SK_Ulrike_Run height=120.0
   grip=hand_r source=meshy separateClips=1 clips=3`.
-* Henry: fünf Clips in `Saved/Screenshots/Characters/Henry_Idle|Walk|Run|Growl|
-  Lunge.png`; Trace `Evidence/Henry_close_trace.log`:
+* Henry: fünf Clips in `Evidence/Henry_Idle.png`,
+  `Evidence/Henry_Walk.png`, `Evidence/Henry_Run.png`,
+  `Evidence/Henry_Growl.png`, `Evidence/Henry_Lunge.png` (auch unter
+  `Saved/Screenshots/Characters/`); Trace `Evidence/Henry_close_trace.log`:
   `HENRY RIG mesh=SK_Henry bones=66 clips=idle:1,walk:1,run:1,growl:1,lunge:1
   height=58.6 scale=1.000` und fünf `HENRY PROOF clip=… rig=1`-Zeilen.
-* Alle Aufnahmen zeigen die Figuren ohne T-Pose, ohne abgetrennte Glieder und
-  mit Fußkontakt. Henrys fünf Posen sind in den Bildern unterscheidbar
+* Die Aufnahmen zeigen die importierten Figuren ohne T-Pose, ohne abgetrennte
+  Glieder und mit Fußkontakt; Ulrikes Hals und Jasmins Kragen sind in Front-
+  und Dreiviertelansicht sichtbar. Henrys fünf Posen sind unterscheidbar
   (Idle/Walk/Run/Growl/Lunge).
-* Der Beweislauf nutzt eine eigene 55°-Kamera (`-ws2charproof`); die
-  Spielkamera bleibt unverändert. Der fremde UE-Prozess und `D:/WS2-R114`
-  wurden nicht angefasst.
+* Der Beweislauf nutzt eine eigene 55°-Kamera (`-ws2charproof` plus
+  `-ws2charfront`/`-ws2charquarter`); die Spielkamera bleibt unverändert.
+  Der fremde UE-Prozess und `D:/WS2-R114` wurden nicht angefasst.
 
 ### Build
 
-`Result: Succeeded`, Exit 0, Log
-`D:/WS2-Candidate-20261210/build_lodtest.log`.
+`Result: Succeeded`, Exit 0. Log `Evidence/build_final.log`; die Kamera-
+Zwischenstände stehen in `Evidence/build_front2.log` und
+`Evidence/build_quarter2.log`. Originale unter `D:/WS2-Candidate-20261210/`.
 
 ## Offen / Grenzen
 
-* Ein Idle-Take mit echter Standanimation fehlt in den Quellen; der
-  Walk-Fallback ist dokumentiert und sichtbar geprüft, aber kein
-  Künstler-Idle.
+* Der Idle-Take ist aus einem Walk-Frame gebacken und kein Künstler-Idle;
+  die Quellen enthalten keine echte Standanimation. Der Walk-Fallback bleibt
+  nur für fehlende oder zu kurze Takes.
 * Die generierten LODs sind keine Bindung der separaten Quell-LOD-GLB; sie
   wurden in UE aus LOD0 erzeugt.
 * Kein Retarget auf das UE-Mannequin, kein Android-/Paketlauf in diesem

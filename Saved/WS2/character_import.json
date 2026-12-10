@@ -1,0 +1,160 @@
+{
+  "staging": "D:/WS2-Candidate-20261210/Staging",
+  "characters": [
+    {
+      "name": "Jasmin",
+      "source": "D:/WS2-Candidate-20261210/Staging\\Jasmin_Candidate_v2.fbx",
+      "destination": "/Game/Art/Invasion/Meshy/Jasmin",
+      "clips": {
+        "idle": {
+          "asset": "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin_Idle",
+          "length": 0.0417
+        },
+        "walk": {
+          "asset": "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin_Walk",
+          "length": 1.0
+        },
+        "run": {
+          "asset": "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin_Run",
+          "length": 0.625
+        }
+      },
+      "mesh": "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin",
+      "skeleton": "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin_Skeleton.SK_Jasmin_Skeleton",
+      "bones": 29,
+      "height_cm": 126.0,
+      "imported": [
+        "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin_Skeleton",
+        "/Game/Art/Invasion/Meshy/Jasmin/Material_0",
+        "/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin",
+        "/Game/Art/Invasion/Meshy/Jasmin/SK_JasminWS2_Jasmin_Rig_WS2_Jasmin_Rig_WS2_Jasmin_Rig_Idle",
+        "/Game/Art/Invasion/Meshy/Jasmin/SK_JasminWS2_Jasmin_Rig_WS2_Jasmin_Rig_WS2_Jasmin_Rig_Run",
+        "/Game/Art/Invasion/Meshy/Jasmin/SK_JasminWS2_Jasmin_Rig_WS2_Jasmin_Rig_WS2_Jasmin_Rig_Walk"
+      ],
+      "lods": [
+        15408,
+        5208,
+        2946
+      ],
+      "bounds": {
+        "box_extent": [
+          78.713,
+          14.581,
+          85.0
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          85.0
+        ]
+      }
+    },
+    {
+      "name": "Ulrike",
+      "source": "D:/WS2-Candidate-20261210/Staging\\Ulrike_Candidate_v2.fbx",
+      "destination": "/Game/Art/Invasion/Meshy/Ulrike",
+      "clips": {
+        "idle": {
+          "asset": "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike_Idle",
+          "length": 0.0417
+        },
+        "walk": {
+          "asset": "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike_Walk",
+          "length": 1.0
+        },
+        "run": {
+          "asset": "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike_Run",
+          "length": 0.625
+        }
+      },
+      "mesh": "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike",
+      "skeleton": "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike_Skeleton.SK_Ulrike_Skeleton",
+      "bones": 29,
+      "height_cm": 120.0,
+      "imported": [
+        "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike_Skeleton",
+        "/Game/Art/Invasion/Meshy/Ulrike/Material_0",
+        "/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike",
+        "/Game/Art/Invasion/Meshy/Ulrike/SK_UlrikeWS2_Ulrike_Rig_WS2_Ulrike_Rig_WS2_Ulrike_Rig_Idle",
+        "/Game/Art/Invasion/Meshy/Ulrike/SK_UlrikeWS2_Ulrike_Rig_WS2_Ulrike_Rig_WS2_Ulrike_Rig_Run",
+        "/Game/Art/Invasion/Meshy/Ulrike/SK_UlrikeWS2_Ulrike_Rig_WS2_Ulrike_Rig_WS2_Ulrike_Rig_Walk"
+      ],
+      "lods": [
+        15480,
+        5203,
+        2998
+      ],
+      "bounds": {
+        "box_extent": [
+          77.819,
+          18.302,
+          85.0
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          85.0
+        ]
+      }
+    },
+    {
+      "name": "Henry",
+      "source": "D:/WS2-Candidate-20261210/Staging\\Henry_Candidate_v2.fbx",
+      "destination": "/Game/Art/Invasion/Meshy/Henry",
+      "clips": {
+        "idle": {
+          "asset": "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Idle",
+          "length": 1.5833
+        },
+        "walk": {
+          "asset": "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Walk",
+          "length": 0.6667
+        },
+        "run": {
+          "asset": "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Run",
+          "length": 0.375
+        },
+        "growl": {
+          "asset": "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Growl",
+          "length": 1.25
+        },
+        "lunge": {
+          "asset": "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Lunge",
+          "length": 1.0833
+        }
+      },
+      "mesh": "/Game/Art/Invasion/Meshy/Henry/SK_Henry",
+      "skeleton": "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Skeleton.SK_Henry_Skeleton",
+      "bones": 66,
+      "height_cm": 58.6,
+      "imported": [
+        "/Game/Art/Invasion/Meshy/Henry/SK_Henry_Skeleton",
+        "/Game/Art/Invasion/Meshy/Henry/Material_0",
+        "/Game/Art/Invasion/Meshy/Henry/SK_Henry",
+        "/Game/Art/Invasion/Meshy/Henry/SK_HenryWS2_Henry_Rig_WS2_Henry_Rig_WS2_Henry_Rig_Growl",
+        "/Game/Art/Invasion/Meshy/Henry/SK_HenryWS2_Henry_Rig_WS2_Henry_Rig_WS2_Henry_Rig_Idle",
+        "/Game/Art/Invasion/Meshy/Henry/SK_HenryWS2_Henry_Rig_WS2_Henry_Rig_WS2_Henry_Rig_Lunge",
+        "/Game/Art/Invasion/Meshy/Henry/SK_HenryWS2_Henry_Rig_WS2_Henry_Rig_WS2_Henry_Rig_Run",
+        "/Game/Art/Invasion/Meshy/Henry/SK_HenryWS2_Henry_Rig_WS2_Henry_Rig_WS2_Henry_Rig_Walk"
+      ],
+      "lods": [
+        12559,
+        4393,
+        2527
+      ],
+      "bounds": {
+        "box_extent": [
+          28.128,
+          47.637,
+          29.3
+        ],
+        "origin": [
+          -0.024,
+          0.195,
+          29.3
+        ]
+      }
+    }
+  ],
+  "failed": []
+}

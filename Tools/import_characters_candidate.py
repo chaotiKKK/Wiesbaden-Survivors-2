@@ -82,16 +82,12 @@ def options():
     set_property(ui, "import_materials", True)
     set_property(ui, "import_textures", True)
     set_property(ui, "import_rigid_mesh", False)
-    set_property(ui, "automated_import_should_detect_import_type", True)
     set_property(ui, "mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
     mesh = ui.skeletal_mesh_import_data
     # The delivered FBX files carry a centimeter armature at 100x. Import at
     # 0.01 so the stored asset itself is 1.70 m / 58.6 cm, independent of the
     # runtime normalisation in BuildHeroRig and AWS2Henry::LoadSkeletalRig.
     set_property(mesh, "import_uniform_scale", 0.01)
-    set_property(mesh, "import_mesh_lods", True)
-    set_property(mesh, "lod_number", 4)
-    set_property(mesh, "auto_compute_lod_distances", True)
     set_property(mesh, "import_morph_targets", False)
     set_property(mesh, "update_skeleton_reference_pose", False)
     set_property(mesh, "use_t0_as_ref_pose", False)

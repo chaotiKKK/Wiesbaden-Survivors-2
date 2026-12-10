@@ -475,8 +475,8 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 				PoseTime = FMath::Min(WeaponActionStart + ActionElapsed, WeaponActionEnd);
 				// Play the gameplay response when the raised arm reaches the contact pose.
 				const float Age = ActionElapsed - WeaponContactAt;
-				const float Windup = WeaponId == TEXT("dart") ? WS2WeaponVisual::DartWindupSeconds : 0.f;
-				if (Age >= -Windup)
+				const float WindupSeconds = WeaponId == TEXT("dart") ? WS2WeaponVisual::DartWindupSeconds : 0.f;
+				if (Age >= -WindupSeconds)
 				{
 					WeaponPose = WS2WeaponVisual::AttackPose(WeaponId, WeaponStyle, bMeleeWeapon, Age);
 				}

@@ -18,34 +18,44 @@ Abschnitt überholt.
   Figurenziele (Jasmin 126, Ulrike 120) im selben Dokument.
 - Ergebnis: `/Game/Art/Invasion/Meshy/{Jasmin,Ulrike,Henry}` mit
   `SK_<Name>` und separaten Idle/Walk/Run-Takes; Henry zusätzlich Growl und
-  Lunge. Die 1.800-m-Kopien bleiben als Alternativen erhalten; Audio Welle 2,
-  Porträts/Titelbild und 1.1.13 werden nicht angefasst.
+  Lunge. Die 1.800-m-Kopien liegen vollständig unter
+  `D:/WS2-Charakter-Fix-20261209/06-1.800-Alternativen/` (zehn GLBs, Hashes,
+  README); Audio Welle 2, Porträts/Titelbild und 1.1.13 werden nicht angefasst.
 - Der Kandidat bindet die Meshes in `WS2PlayerPawn`/`WS2HeroPreview` und
   Henrys 66-Knochen-Rig samt fünf Clipzuständen in `AWS2Henry`.
 - Import v2: `import_uniform_scale=0.01`, echte Körper-Meshes statt der
   Meshy-Hilfskugel, **29 Knochen** bei Jasmin/Ulrike, **66** bei Henry,
   Asset-Höhen 170/170/58,6 uu. Drei LODs pro Mesh wurden in UE erzeugt.
-- **Idle-Fallback:** Die gelieferten Stand-GLBs haben keine Animationsspur;
-  der Idle-Take ist 0,042 s und damit die Ruhepose. Im Stand spielt der
-  Walk-Take mit Rate 0,25; beim Gehen/Laufen greift die normale Gait-Auswahl.
-  Das ist eine bewusste, dokumentierte Grenze der Quelle.
+- **Idle-Take:** Die Stand-GLBs haben keine Animationsspur;
+  `Tools/import_character_idle.py` backt einen Walk-Frame als eigenen Take
+  (`SK_Jasmin_Idle`/`SK_Ulrike_Idle`, 0,0417 s). Der Take ist nicht die
+  Ruhepose – der Test vergleicht `upperarm_r` gegen die Referenzpose. Im Stand
+  läuft er mit Rate 0,8; der Walk-Fallback greift nur bei fehlendem oder zu
+  kurzem Take. Kein Künstler-Idle.
 - **Automatisiert:** `WS2.Characters.CandidateAssets` Result `{Success}`,
-  Exit 0, inklusive drei LODs. Log
-  `D:/WS2-Candidate-20261210/character_asset_test4.log`; Report
-  `Saved/WS2/Automation4/`; Importbericht `Saved/WS2/character_import.json`.
-- **Laufzeitbelege:** `Evidence/Jasmin_Close_Final.png` und
-  `Evidence/Ulrike_Close_Final.png`; Henrys fünf Clips unter
-  `Saved/Screenshots/Characters/Henry_{Idle,Walk,Run,Growl,Lunge}.png`.
-  Traces: `Evidence/Henry_close_trace.log` (`HENRY RIG … bones=66 …`,
-  fünf `HENRY PROOF clip=… rig=1`), `Evidence/jasmin_final_trace.log` und
-  `Evidence/ulrike_final_trace.log` (`HERO RIG … grip=hand_r separateClips=1
-  clips=3`).
-- **Build:** `Result: Succeeded`, Exit 0,
-  `D:/WS2-Candidate-20261210/build_lodtest.log`.
-- **Grenzen:** Der Idle-Take ist kein Künstler-Idle; die LODs sind aus LOD0
-  generiert, nicht die separaten Quell-LOD-GLBs. Kein Android-/Paketlauf in
-  diesem Durchgang. Porträts, Titelbild, Audio Welle 2 und 1.1.13 blieben
-  unberührt.
+  Exit 0, inklusive exakter Knochen (29/29/66), Höhen (170/170/58,6 uu), drei
+  LODs (Vertexzahlen) und Idle-gegen-Ruhepose. Log
+  `Evidence/character_asset_test8.log`; Report `Saved/WS2/Automation8/`;
+  Importbericht
+  `Saved/WS2/character_import.json` mit `lods`.
+- **Laufzeitbelege:** `Evidence/jasmin_front_Final.png`,
+  `Evidence/jasmin_quarter_Final.png`, `Evidence/ulrike_front_Final.png`,
+  `Evidence/ulrike_quarter_Final.png`; Henrys fünf Clips unter
+  `Evidence/Henry_Idle.png`, `Evidence/Henry_Walk.png`,
+  `Evidence/Henry_Run.png`, `Evidence/Henry_Growl.png`,
+  `Evidence/Henry_Lunge.png` (auch in `Saved/Screenshots/Characters/`).
+  Traces: `Evidence/jasmin_front_trace.log`,
+  `Evidence/jasmin_quarter_trace.log`, `Evidence/ulrike_front_trace.log`,
+  `Evidence/ulrike_quarter_trace.log` (`HERO RIG … source=meshy`),
+  `Evidence/Henry_close_trace.log` (`HENRY RIG … bones=66`, fünf
+  `HENRY PROOF clip=… rig=1`).
+- **Build:** `Result: Succeeded`, Exit 0; `Evidence/build_final.log`,
+  Kamera-Zwischenstände `Evidence/build_front2.log` und
+  `Evidence/build_quarter2.log`.
+- **Grenzen:** Der Idle-Take ist aus Walk gebacken, kein Künstler-Idle; die
+  LODs sind aus LOD0 generiert, nicht die separaten Quell-LOD-GLBs. Kein
+  Android-/Paketlauf in diesem Durchgang. Porträts, Titelbild, Audio Welle 2
+  und 1.1.13 blieben unberührt.
 
 ## Release-Koordination 1.1.13 (10. Dezember 2026, 07:48)
 
@@ -261,8 +271,9 @@ zusammen. Der UE-5.9-Editor-Build ist grün
 **Historisch (9. Dezember 2026):** Die Meshy-/Blender-Assets waren noch nicht
 integriert. Die damalige Prüfung ergab: Jasmin/Ulrike hatten ein
 28-Knochen-Rig ohne `grip_r`/`RightHand`-Carry und getrennte Walk-/Run-Clips;
-Henry hatte kein Rig. Der Kandidat importiert 28 Knochen bei den Menschen,
-65 Knochen bei Henry, `hand_r` als Grip-Fallback und alle fünf Henry-Clips.
+Henry hatte kein Rig. Der Kandidat importiert inzwischen 29 Knochen bei den
+Menschen, 66 Knochen bei Henry, `hand_r` als Grip-Fallback und alle fünf
+Henry-Clips; diese Zeile beschreibt den Stand **vor** dem Import.
 Vor dem Import nötige Retarget-/Material-/LOD-Prüfungen sind im Kandidaten
 adressiert; Einzelheiten in `Docs/Charakter-Import-20261210.md`. Die
 Fotovorlagen bleiben außerhalb des öffentlichen Repositorys. Aus diesem
@@ -509,7 +520,11 @@ Welle-1-Schaden (`OpeningDamageRelief`). Die Hook-freie FPS-Messung bleibt
 unverändert. Die Gunplay-A/B-Bedingungen ändern sich nur in der Platzierung.
 Kein Commit/Push/Release.
 
-## Figuren und Auswahl: Vorbereitung (9. Dezember 2026)
+## Figuren und Auswahl: Vorbereitung (9. Dezember 2026) — historisch
+
+> **Historisch (9. Dezember 2026, vor dem Asset-Import):** Die Aussagen
+> „Jasmin/Ulrike sind noch nicht spielbar“ und „kein Henry-Rig“ sind überholt.
+> Der aktuelle Stand steht im Abschnitt „Kandidat …“ oben.
 
 Im separaten Zweig wird eine rasterförmige Figurenauswahl vorbereitet: Die
 Wahl der Figur und die Bestätigung vor Arena, Einzelspiel und LAN sind zwei
@@ -522,8 +537,9 @@ Arbeitszweig um Jasmin, Henry und Ulrike erweitert und an die bereitgestellten
 Vorlagen angepasst. Die tatsächliche Darstellung hinter dem Menü und auf
 Android ist noch zu prüfen; der ursprüngliche Hintergrund bleibt in Git.
 
-Die gewünschten neuen Figuren Jasmin mit Hund Henry und Ulrike sind noch
-nicht spielbar. Separate Meshy-/Blender-Arbeiten liegen unter
+**Historisch:** Die gewünschten neuen Figuren Jasmin mit Hund Henry und
+Ulrike waren zu diesem Zeitpunkt noch nicht spielbar. Separate
+Meshy-/Blender-Arbeiten liegen unter
 `D:/WS2-Meshy-Jasmin-Henry-20261209`,
 `D:/WS2-Ulrike-Fotoreferenz-20261209` und
 `D:/WS2-Sebbo-Meshy-20261209`. Die Fotoentwürfe und Animationen müssen vor
