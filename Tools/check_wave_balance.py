@@ -7,7 +7,8 @@ that consume them and the data tables, then checks:
 * the enemy damage curve grows from wave 1 to wave 20,
 * every flat enemy volley (bolt, ranged shot, burst) goes through that ramp,
 * contact damage and shooter cadence give the same result at 20 Hz and 60 Hz,
-* every weapon tier can still hurt the highest armor in the roster,
+* every weapon tier can still hurt the highest armor in the roster (enemies
+  and bosses), and the 15 % armor floor changes only hits that were below it,
 * a single late burst shot stays below a quarter of the 128 HP starter pool,
 * waves 1-3 keep their documented targets.
 
@@ -32,12 +33,12 @@ CADENCE = ROOT / "Source/WS2Gameplay/Private/WS2WaveCadence.cpp"
 CROWD = ROOT / "Source/WS2Gameplay/Private/WS2Crowd.cpp"
 SHOOTER = ROOT / "Source/WS2Gameplay/Private/WS2EnemyShooter.cpp"
 ENEMIES = ROOT / "Data/enemies.csv"
+BOSSES = ROOT / "Data/bosses.csv"
 WEAPONS = ROOT / "Data/weapons.csv"
 
 STARTER_POOL = 128.0
 SIREN_SHOT = 14.0
 BOLT = 6.0
-MAX_ROSTER_ARMOR = 12.0
 TICK_RATES = (20, 60)
 CONTACT_SECONDS = 3.0
 CONTACT_MULTIPLIER = 1.8
@@ -76,6 +77,13 @@ class Curve:
         effective = max(0.0, armor * (1.0 - min(max(pierce, 0.0), 0.9)))
         return max(damage * self.armor_floor, damage - effective * self.armor_scale)
 
+    def mitigate_without_floor(self, damage: float, armor: float, pierce: float = 0.0) -> float:
+        """The pre-change formula, kept only to measure what the floor changed."""
+        if damage <= 0.0:
+            return 0.0
+        effective = max(0.0, armor * (1.0 - min(max(pierce, 0.0), 0.9)))
+        return max(0.0, damage - effective * self.armor_scale)
+
 
 def wave_duration(wave: int, max_wave: int = 20) -> float:
     if max_wave >= 20 and wave == max_wave:
@@ -101,6 +109,14 @@ def read_enemies() -> dict[str, dict[str, float]]:
                 "armor": float(row["armor"] or 0.0),
                 "min_wave": float(row["minW"] or 1),
             }
+    return rows
+
+
+def read_boss_armor() -> list[float]:
+    rows = []
+    with BOSSES.open(encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            rows.append(float(row["armor"] or 0.0))
     return rows
 
 
@@ -158,7 +174,10 @@ def main() -> int:
 
     curve = Curve()
     enemies = read_enemies()
+    boss_armor = read_boss_armor()
     weapons = read_weapons()
+    roster_armor = max([row["armor"] for row in enemies.values()] + boss_armor)
+    roster_armors = sorted({0.0} | {row["armor"] for row in enemies.values()} | set(boss_armor))
     crowd_source = CROWD.read_text(encoding="utf-8")
     shooter_source = SHOOTER.read_text(encoding="utf-8")
     errors: list[str] = []
@@ -208,10 +227,45 @@ def main() -> int:
     # 5. Every weapon tier keeps a way to damage the highest armor.
     dead_tiers = []
     for weapon in weapons:
-        if curve.mitigate(weapon["damage"], MAX_ROSTER_ARMOR) <= 0.0:
+        if curve.mitigate(weapon["damage"], roster_armor) <= 0.0:
             dead_tiers.append(f"{weapon['id']} T{weapon['tier']}")
     if dead_tiers:
         errors.append("tiers neutralised by armor: " + ", ".join(dead_tiers))
+
+    # 5b. The floor may only lift, never nerf or over-buff, and armour must still
+    #     reward the big hit. This is the fairness claim, stated as numbers.
+    changed_tiers = []
+    for weapon in weapons:
+        legacy = curve.mitigate_without_floor(weapon["damage"], roster_armor)
+        kept = curve.mitigate(weapon["damage"], roster_armor)
+        if kept > weapon["damage"] + 1e-6:
+            errors.append(f"floor over-buffs {weapon['id']} T{weapon['tier']} above its raw hit")
+        if kept < legacy - 1e-6:
+            errors.append(f"floor nerfs {weapon['id']} T{weapon['tier']}")
+        if legacy >= weapon["damage"] * curve.armor_floor - 1e-6 and abs(kept - legacy) > 1e-6:
+            errors.append(f"floor touched {weapon['id']} T{weapon['tier']} above the floor")
+        if legacy < kept - 1e-6:
+            changed_tiers.append((weapon, legacy, kept))
+    if not changed_tiers:
+        errors.append(f"the {curve.armor_floor:.0%} floor changed no tier against armor {roster_armor:.0f}")
+
+    lightest, heaviest = weapons[0], weapons[0]
+    for weapon in weapons:
+        if weapon["damage"] < lightest["damage"]:
+            lightest = weapon
+        if weapon["damage"] > heaviest["damage"]:
+            heaviest = weapon
+    light_share = curve.mitigate(lightest["damage"], roster_armor) / lightest["damage"]
+    heavy_share = curve.mitigate(heaviest["damage"], roster_armor) / heaviest["damage"]
+    if not light_share < heavy_share:
+        errors.append(f"armor no longer rewards the heavy hit: {light_share:.1%} vs {heavy_share:.1%}")
+    # Armour must still separate light and heavy hits at every roster value.
+    shares = {armor: (curve.mitigate(lightest["damage"], armor) / lightest["damage"],
+                      curve.mitigate(heaviest["damage"], armor) / heaviest["damage"])
+              for armor in roster_armors}
+    for armor, (low, high) in shares.items():
+        if low > high + 1e-9:
+            errors.append(f"at armor {armor:.0f} the light hit keeps more than the heavy hit")
 
     # 6. Waves 1-3: every tier must be able to kill a wave 3 walker inside 60 s.
     walker_w3 = enemies["walker"]["hp"] * curve.health(3)
@@ -252,20 +306,51 @@ def main() -> int:
     lines.append(f"- Volley-Verbraucher im Quelltext: {volley_spots} (erwartet 3).")
     lines.append(f"- Rüstungs-Untergrenze: {curve.armor_floor:.0%} des Treffers "
                  f"(Faktor {curve.armor_scale:.2f} pro Rüstungspunkt).")
+    lines.append(f"- Höchste Rüstung im Bestand: {roster_armor:.0f} "
+                 f"(Gegner und Bosse; Rüstungswerte {', '.join(f'{a:.0f}' for a in roster_armors)}).")
     lines.append(f"- Sirenen-Schuss Welle 20: {siren_shot:.1f} "
                  f"({siren_shot / STARTER_POOL:.1%} von {STARTER_POOL:.0f} HP).")
     lines.append(f"- Bolt Welle 20: {bolt:.1f} ({bolt / STARTER_POOL:.1%} von {STARTER_POOL:.0f} HP).")
     lines.append(f"- Schützen-Salven in 19 s: {shots[20]} bei 20 Hz, {shots[60]} bei 60 Hz.")
     lines.append("")
+    lines.append("## Rüstungs-Untergrenze: was 15 % genau ändern")
+    lines.append("")
+    lines.append("| Rüstung | Stufen mit 0 Schaden ohne Untergrenze | davon mit Untergrenze 0 | "
+                 "kleinster Treffer (roh → nachher) | größter Treffer (roh → nachher) |")
+    lines.append("| ---: | ---: | ---: | --- | --- |")
+    for armor in roster_armors:
+        zero_before = sum(1 for weapon in weapons
+                          if curve.mitigate_without_floor(weapon["damage"], armor) <= 0.0)
+        zero_after = sum(1 for weapon in weapons if curve.mitigate(weapon["damage"], armor) <= 0.0)
+        lines.append(f"| {armor:.0f} | {zero_before} | {zero_after} | "
+                     f"{lightest['damage']:.0f} → {curve.mitigate(lightest['damage'], armor):.2f} | "
+                     f"{heaviest['damage']:.0f} → {curve.mitigate(heaviest['damage'], armor):.1f} |")
+    lines.append("")
+    lines.append(f"{len(weapons)} Waffenstufen geprüft. Untergrenze wirkt gegen Rüstung "
+                 f"{roster_armor:.0f} bei {len(changed_tiers)} Stufen:")
+    lines.append("")
+    lines.append(f"| Waffe | T | Treffer roh | ohne Untergrenze | mit {curve.armor_floor:.0%} | "
+                 "Anteil am Treffer | DPS mit Untergrenze |")
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for weapon, legacy, kept in sorted(changed_tiers, key=lambda row: row[0]["damage"]):
+        dps = weapon["pellets"] * kept / weapon["cooldown"]
+        lines.append(f"| {weapon['name']} | {weapon['tier']} | {weapon['damage']:.0f} | "
+                     f"{legacy:.2f} | {kept:.2f} | {kept / weapon['damage']:.0%} | {dps:.2f} |")
+    lines.append("")
+    lines.append(f"Kleinster Treffer gegen Rüstung {roster_armor:.0f} behält "
+                 f"{shares[roster_armor][0]:.0%}, größter {shares[roster_armor][1]:.0%}. "
+                 "Rüstung belohnt damit weiter den schweren Treffer.")
+    lines.append("")
+
     lines.append("## Waffen gegen Welle 3")
     lines.append("")
-    lines.append("| Waffe | T | Treffer nach Rüstung (12) | TTK Schlurfer W3 |")
+    lines.append(f"| Waffe | T | Treffer nach Rüstung ({roster_armor:.0f}) | TTK Schlurfer W3 |")
     lines.append("| --- | ---: | ---: | ---: |")
     sample = [row for row in weapons if row["id"] in {
         "loeschwasser", "pistol", "smg", "chaingun", "knife", "hammer", "sniper", "frost"}]
     for weapon in sample:
         lines.append(f"| {weapon['name']} | {weapon['tier']} | "
-                     f"{curve.mitigate(weapon['damage'], MAX_ROSTER_ARMOR):.2f} | "
+                     f"{curve.mitigate(weapon['damage'], roster_armor):.2f} | "
                      f"{ttk(weapon, walker_w3, enemies['walker']['armor'], curve):.1f} s |")
     lines.append("")
     lines.append(f"Wave-3-Schlurfer: {walker_w3:.1f} HP, Rüstung "
@@ -286,7 +371,8 @@ def main() -> int:
     else:
         lines.append("**PASS**: Kurve wächst, alle drei Volley-Stellen nutzen die Rampe, "
                      "20 Hz und 60 Hz liefern dasselbe Ergebnis, keine Waffenstufe wird "
-                     "von Rüstung neutralisiert.")
+                     f"von Rüstung bis {roster_armor:.0f} neutralisiert, und die Untergrenze "
+                     "hebt nur Treffer unter ihr an.")
     lines.append("")
     lines.append("Grenzen: berechnete Werte, kein Auto-Zielen, kein Trefferbild, keine "
                  "Android-Messung. Welle 1-3 im echten Lauf und LAN bleiben offen.")
