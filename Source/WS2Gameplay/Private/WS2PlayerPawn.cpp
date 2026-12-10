@@ -23,6 +23,7 @@
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
+#include "WS2Progression.h"
 #include "WS2SaveGame.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
@@ -870,6 +871,16 @@ bool AWS2PlayerPawn::ApplyStat(const FString& Id, float Amount)
 		return false;
 	}
 
+	// Every positive gain, from a level-up card, an item or the per-level bonus,
+	// passes the same ceiling. A gain that fits nowhere is refused so the shop
+	// never charges material for a card that does nothing.
+	const float Allowed = WS2::Progression::ClampGain(Id, GetStatValue(Id), Amount);
+	if (Amount > 0.f && Allowed <= 0.f)
+	{
+		return false;
+	}
+	Amount = Allowed;
+
 	if (Member == &AWS2PlayerPawn::MaxHp)
 	{
 		const float PreviousMax = MaxHp;
@@ -887,6 +898,17 @@ float AWS2PlayerPawn::GetStatValue(const FString& Id) const
 {
 	const FStatMember Member = FindStatMember(Id);
 	return Member ? (this->*Member) : 0.f;
+}
+
+int32 AWS2PlayerPawn::GetStatPickCount(const FString& Id) const
+{
+	const int32* Found = StatPickCounts.Find(Id);
+	return Found ? *Found : 0;
+}
+
+void AWS2PlayerPawn::NoteStatPick(const FString& Id)
+{
+	++StatPickCounts.FindOrAdd(Id);
 }
 
 bool AWS2PlayerPawn::HasValidSoloCheckpointStats(const FWS2SoloPawnCheckpoint& Saved)

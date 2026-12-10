@@ -30,6 +30,7 @@
 #include "WS2BrandmauerScreen.h"
 #include "WS2LanReconnectClientSubsystem.h"
 #include "WS2MerchantDraw.h"
+#include "WS2Progression.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
@@ -77,38 +78,14 @@ namespace
 		return Out;
 	}
 
-	FWS2ShopOffer BuildStatOffer(const WS2::FStatDef& Stat, int32 Wave)
+	// The level-up board and the amount of every card live in WS2Progression; this
+	// wrapper only supplies the buyer's pick history and current stat values.
+	TArray<FWS2ShopOffer> DrawLevelRewardOffers(const WS2::FDatabase& Db, int32 Wave, int32 Seed,
+		const AWS2PlayerPawn* Buyer)
 	{
-		FWS2ShopOffer Offer;
-		Offer.Id = Stat.Id;
-		Offer.Label = Stat.Name;
-		Offer.Amount = Stat.OfferAmount;
-		Offer.Cost = 10 + Wave * 3;
-		Offer.bAvailable = Offer.Amount > 0.f && !Stat.OfferEffect.IsEmpty();
-		Offer.Effect = TEXT("Statwert ohne aktive Spielwirkung");
-		if (Offer.bAvailable)
-		{
-			FString Amount = FString::SanitizeFloat(Offer.Amount, 0);
-			Amount.ReplaceInline(TEXT("."), TEXT(","));
-			Offer.Effect = Stat.OfferEffect.Replace(TEXT("{amount}"), *Amount);
-		}
-		return Offer;
-	}
-
-	TArray<FWS2ShopOffer> DrawLevelRewardOffers(const WS2::FDatabase& Db, int32 Wave, int32 Seed)
-	{
-		TArray<FWS2ShopOffer> Offers;
-		Offers.Reserve(3);
-		for (int32 Offset = 0; Offset < Db.Stats.Num() && Offers.Num() < 3; ++Offset)
-		{
-			FWS2ShopOffer Offer = BuildStatOffer(Db.Stats[(Seed + Offset) % Db.Stats.Num()], Wave);
-			if (Offer.bAvailable)
-			{
-				Offer.Cost = 0;
-				Offers.Add(MoveTemp(Offer));
-			}
-		}
-		return Offers;
+		const auto PriorPicks = [Buyer](const FString& Id) { return Buyer ? Buyer->GetStatPickCount(Id) : 0; };
+		const auto CurrentValue = [Buyer](const FString& Id) { return Buyer ? Buyer->GetStatValue(Id) : 0.f; };
+		return WS2::Progression::LevelOffers(Db, Wave, Seed, PriorPicks, CurrentValue);
 	}
 }
 
@@ -1384,7 +1361,7 @@ void AWS2GameMode::BuildLevelRewardOffers()
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const int32 Seed = State.Wave * 31 + State.Level * 7 + RerollCount * 101 + PendingLevelUps * 53;
-	ShopOffers = DrawLevelRewardOffers(Db, State.Wave, Seed);
+	ShopOffers = DrawLevelRewardOffers(Db, State.Wave, Seed, PlayerPawn);
 }
 
 void AWS2GameMode::SetPersonalOffers(FPersonalShop& Personal, TArray<FWS2ShopOffer> Offers)
@@ -1481,12 +1458,23 @@ void AWS2GameMode::InitializeShopSessions()
 		SyncMaterialView();
 	}
 	PersonalShops.Reset();
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const int32 LevelSeed = State.Wave * 31 + State.Level * 7 + RerollCount * 101 + PendingLevelUps * 53;
 	for (AWS2PlayerPawn* Pawn : PlayerPawns)
 	{
 		if (!IsValid(Pawn) || (bLevelUpShop && !RewardQueue.Needs(TWeakObjectPtr<AWS2PlayerPawn>(Pawn)))) continue;
 		FPersonalShop& Personal = PersonalShops.Add(Pawn);
-		if (bLevelUpShop) SetPersonalOffers(Personal, ShopOffers);
-		else RefillMerchant(Pawn, Personal);
+		if (bLevelUpShop)
+		{
+			// Same seed for everyone, so the same stat is offered, but the amount
+			// uses the buyer's own pick history and ceilings. A guest is not bound
+			// to the host's decay, and a maxed stat is only skipped for its owner.
+			SetPersonalOffers(Personal, DrawLevelRewardOffers(Db, State.Wave, LevelSeed, Pawn));
+		}
+		else
+		{
+			RefillMerchant(Pawn, Personal);
+		}
 	}
 	SyncHostShopView();
 }
@@ -2019,7 +2007,16 @@ bool AWS2GameMode::PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRe
 		++ItemsApplied;
 		Applied = FString::Printf(TEXT("item:%s"), *Offer.Id);
 	}
-	else if (Offer.Kind != TEXT("stat") || !Buyer->ApplyStat(Offer.Id, Offer.Amount))
+	else if (Offer.Kind == TEXT("stat"))
+	{
+		if (!Buyer->ApplyStat(Offer.Id, Offer.Amount))
+		{
+			return false;
+		}
+		// The next card of this stat is worth less (WS2Progression::PickAmount).
+		Buyer->NoteStatPick(Offer.Id);
+	}
+	else
 	{
 		return false;
 	}
@@ -2274,9 +2271,11 @@ void AWS2GameMode::AddKill(int32 Xp)
 		{
 			if (IsValid(Pawn))
 			{
-				Pawn->MaxHp += 6.f;
-				Pawn->Hp = Pawn->bDown ? 0.f : FMath::Min(Pawn->MaxHp, Pawn->Hp + 14.f);
-				Pawn->DamagePct += 1.f;
+				// Level gain, not a bypass: the +1 % damage is part of the same
+				// ceiling as every card, so 74 levels cannot reach +274 %.
+				Pawn->ApplyStat(TEXT("maxHp"), 6.f);
+				Pawn->Heal(8.f);
+				Pawn->ApplyStat(TEXT("dmgP"), 1.f);
 			}
 		}
 		std::vector<TWeakObjectPtr<AWS2PlayerPawn>> Eligible;
@@ -2842,7 +2841,7 @@ FString AWS2GameMode::BuildShopPoolProofJson() const
 	}
 	for (int32 Level = 1; Level <= Db.Stats.Num(); ++Level)
 	{
-		for (const FWS2ShopOffer& Offer : DrawLevelRewardOffers(Db, 1, 31 + Level * 7 + 53)) ReachStats.Add(Offer.Id);
+		for (const FWS2ShopOffer& Offer : DrawLevelRewardOffers(Db, 1, 31 + Level * 7 + 53, nullptr)) ReachStats.Add(Offer.Id);
 	}
 
 	const int32 PoolWeapons = Db.Weapons.Num();

@@ -145,6 +145,10 @@ public:
 	void ApplyItemStats(const TMap<FString, float>& Stats);
 	bool ApplyStat(const FString& Id, float Amount);
 	float GetStatValue(const FString& Id) const;
+	/** How many level-up cards this pawn already took for one stat. */
+	int32 GetStatPickCount(const FString& Id) const;
+	/** Notes one level-up card so the next one of the same stat is worth less. */
+	void NoteStatPick(const FString& Id);
 	void CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const;
 	void RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, AWS2Arena& Arena);
 	static bool HasValidSoloCheckpointStats(const FWS2SoloPawnCheckpoint& Saved);
@@ -214,6 +218,7 @@ private:
 	void RefreshWeaponLoadout();
 	int32 WeaponSynergyCount = 0;
 	TMap<FString, float> AppliedWeaponSynergy;
+	TMap<FString, int32> StatPickCounts;
 	FString WeaponSynergyHint;
 	void ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before);
 

@@ -1,6 +1,7 @@
 #include "WS2MerchantDraw.h"
 
 #include "WS2Math.h"
+#include "WS2Progression.h"
 
 namespace
 {
@@ -67,9 +68,11 @@ namespace
 		}
 	}
 
-	int32 ItemPrice(const WS2::FItemDef& Item)
+	int32 ItemPrice(const WS2::FItemDef& Item, int32 Wave)
 	{
-		return FMath::Max(8, Item.Price);
+		// Catalog gear gets dearer with the wave: 6,5 k unused material in the
+		// measured wave-20 run showed the old fixed prices as no sink at all.
+		return WS2::Progression::ItemPriceAtWave(Item.Price, Wave);
 	}
 
 	int32 ItemWeight(const WS2::FItemDef& Item, int32 Wave, int32 Luck, int32 Budget)
@@ -78,7 +81,7 @@ namespace
 			|| (Wave >= TierThreeWave && Item.Stats.FindRef(TEXT("abilityCdMod")) > 0.f);
 		const int32 BaseWeight = bAbilityMilestone ? 4 : 1;
 		if (Luck == 0) return BaseWeight;
-		const int32 RaritySteps = ItemPrice(Item) <= Budget ? FMath::Clamp(Item.Rarity, 1, 4) - 1 : 0;
+		const int32 RaritySteps = ItemPrice(Item, Wave) <= Budget ? FMath::Clamp(Item.Rarity, 1, 4) - 1 : 0;
 		return BaseWeight * (100 + Luck * RaritySteps);
 	}
 
@@ -174,7 +177,7 @@ TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGui
 	int32 Luck = FMath::IsFinite(Bias.Luck) ? FMath::RoundToInt(FMath::Clamp(Bias.Luck, 0.f, MaxItemLuck)) : 0;
 	if (Luck > 0 && !Db.Items.FindByPredicate([&Bias](const WS2::FItemDef& Item)
 	{
-		return Item.Rarity > 1 && ItemPrice(Item) <= Bias.MaterialBudget;
+		return Item.Rarity > 1 && ItemPrice(Item, Wave) <= Bias.MaterialBudget;
 	}))
 	{
 		Luck = 0; // Reuse the original seeded draw when all weights would gain the same scale.
@@ -200,7 +203,7 @@ TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGui
 			Offer.Kind = TEXT("item");
 			Offer.Id = Item.Id;
 			Offer.Label = Item.Name;
-			Offer.Cost = ItemPrice(Item);
+			Offer.Cost = ItemPrice(Item, Wave);
 			break;
 		}
 	}
