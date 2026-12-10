@@ -142,6 +142,11 @@ public:
 	AWS2PlayerPawn* NearestPlayer(const FVector2D& From) const;
 	int32 GetPlayerCount() const { return Players.Num(); }
 
+	/** User rule: at most three visible doves at once, shared by every shooter and both players. */
+	static constexpr int32 MaxVisibleDoves = 3;
+	/** Doves that are still flying on the authority; the cap is counted here, not per volley. */
+	int32 LiveDoveCount() const;
+
 	/** Pure enemy armor mitigation, exposed so a balance regression cannot hide in DamageEnemy. */
 	static float MitigateEnemyDamage(float Damage, float Armor, float ArmorPierce);
 
@@ -458,6 +463,20 @@ private:
 	bool StepHealProof();
 	bool StepProjectileCoverProof();
 	bool StepEnemyProjectileCoverProof();
+	/** -ws2doveproof: automated proof of the three-dove cap and of the weapon reach. */
+	void StepDoveProof(float DeltaSeconds);
+	bool bDoveProofRunning = false;
+	int32 DoveProofStage = 0;
+	double DoveProofStageAt = 0.0;
+	int32 DoveProofShooters = 0;
+	int32 DoveProofVolleys = 0;
+	int32 DoveProofSpawned = 0;
+	int32 DoveProofCapped = 0;
+	int32 DoveProofMaxLive = 0;
+	int32 DoveProofTargetSlot = INDEX_NONE;
+	float DoveProofRange = 0.f;
+	int32 DoveProofDummies[2] = {INDEX_NONE, INDEX_NONE};
+	FVector2D DoveProofShooterPos[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector};
 	void RenderHealCues(TConstArrayView<FWS2EnemyHealCue> Cues);
 	bool bEnemyProjectileCoverProofComplete = false;
 	int32 CoverProofCaseIndex = INDEX_NONE;

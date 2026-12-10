@@ -10,6 +10,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "WS2HeroHandPose.h"
+#include "WS2WeaponComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
@@ -799,14 +800,40 @@ void AWS2PlayerPawn::FindTarget()
 		AimTarget = ArenaPos + AimDir * 320.0;
 		return;
 	}
-	if (GameMode->GetCrowd()->FindNearestEnemy(ArenaPos, 1400.f, Target))
+	// Auto-aim stops at the weapon's own reach instead of a fixed 1400 units.
+	const float Reach = Weapon ? Weapon->GetRange() : 470.f;
+	FVector2D Desired = FVector2D::ZeroVector;
+	if (GameMode->GetCrowd()->FindNearestEnemy(ArenaPos, Reach, Target))
 	{
 		AimTarget = Target;
-		const FVector2D Delta = Target - ArenaPos;
-		if (Delta.SizeSquared() > 1.f)
-		{
-			AimDir = Delta.GetSafeNormal();
-		}
+		Desired = (Target - ArenaPos).GetSafeNormal();
+	}
+	else if (!LastMoveDirection.IsNearlyZero())
+	{
+		// Nothing in reach: the body and the held weapon follow the movement.
+		Desired = LastMoveDirection;
+		AimTarget = ArenaPos + Desired * 160.0;
+	}
+	if (Desired.IsNearlyZero())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double Step = LastAimAt < 0.0 ? 1.0 : FMath::Clamp(Now - LastAimAt, 0.0, 0.1);
+	LastAimAt = Now;
+	// A limited turn rate keeps a direct move from snapping the weapon sideways.
+	constexpr double MaxTurnDegreesPerSecond = 900.0;
+	const double MaxTurn = FMath::DegreesToRadians(MaxTurnDegreesPerSecond * Step);
+	const double FromAngle = FMath::Atan2(AimDir.Y, AimDir.X);
+	const double DeltaAngle = FMath::FindDeltaAngleRadians(FromAngle, FMath::Atan2(Desired.Y, Desired.X));
+	if (FMath::Abs(DeltaAngle) <= MaxTurn)
+	{
+		AimDir = Desired;
+	}
+	else
+	{
+		const double Turned = FromAngle + FMath::Sign(DeltaAngle) * MaxTurn;
+		AimDir = FVector2D(FMath::Cos(Turned), FMath::Sin(Turned));
 	}
 }
 
@@ -834,6 +861,7 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 
 	const bool bMoving = Direction.SizeSquared() > 0.01f;
 	LastAbilityMove = bMoving ? Direction.GetSafeNormal() : FVector2D::ZeroVector;
+	LastMoveDirection = LastAbilityMove;
 	const float AbilitySpeed = AbilityMoveUntil > 0.f && HeroAbilityNow() < AbilityMoveUntil ? AbilityMoveBonus : 0.f;
 	float Speed = 430.f * FMath::Max(0.1f, 1.f + (SpeedPct + AbilitySpeed) / 100.f) * (bDown ? 0.35f : 1.f);
 	if (Arena)

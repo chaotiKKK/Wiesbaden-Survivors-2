@@ -28,6 +28,8 @@ namespace
 		double YawOffset = 0.0;
 		float Brightness = 1.f;
 		bool bRounded = false;
+		/** Overrides the look's authored mesh for this part (dart body plus a plain streak). */
+		const TCHAR* OwnMesh = nullptr;
 	};
 
 	struct FProjectileLook
@@ -106,6 +108,10 @@ namespace
 		{
 			return StyleCount + 3;
 		}
+		if (Silhouette == ESilhouette::Dove)
+		{
+			return StyleCount + 4;
+		}
 		if (Style == EStyle::Brass)
 		{
 			if (Silhouette == ESilhouette::Smg)
@@ -122,9 +128,9 @@ namespace
 
 	const FProjectileLook& ProjectileLook(int32 Index)
 	{
-		static const TArray<FProjectileLook, TInlineAllocator<StyleCount + 4>> Looks = []
+		static const TArray<FProjectileLook, TInlineAllocator<StyleCount + 5>> Looks = []
 		{
-			TArray<FProjectileLook, TInlineAllocator<StyleCount + 4>> Result;
+			TArray<FProjectileLook, TInlineAllocator<StyleCount + 5>> Result;
 			for (int32 Index = 0; Index < StyleCount; ++Index)
 			{
 				const EStyle IndexStyle = static_cast<EStyle>(Index);
@@ -134,8 +140,16 @@ namespace
 				{{2, 0}, {14, 7}, 0, 1.42f, true}}, FLinearColor(0.52f, 0.69f, 1.f)});
 			Result.Add({TEXT("ember"), {{{-21, 0}, {34, 6}, 0, 0.67f, true},
 				{{2, 0}, {17, 10}, 0, 1.43f, true}}, FLinearColor(1.f, 0.46f, 0.15f)});
-			Result.Add({TEXT("fletched_dart"), {{{0, 0}, {29.0, 9.0}}}, {}, TEXT("dart")});
+			// Dart: the authored fletched body plus one short, faint streak. The streak keeps
+			// the flight line readable in top-down view without a cloud or a flare.
+			Result.Add({TEXT("fletched_dart"), {{{-14.0, 0.0}, {20.0, 3.4}, 0, 0.44f, true},
+				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}},
+				FLinearColor(1.f, 0.90f, 0.66f)});
 			Result.Add({TEXT("beverage_crate"), {{{0, 0}, {34.0, 25.0}}}, {}, TEXT("getraenkekisten")});
+			// Three doves share the whole arena, so each one reads as a slim bird, not a cloud.
+			Result.Add({TEXT("dove"), {{{-7.0, -5.6}, {13.0, 4.0}, -24, 0.62f, true},
+				{{-7.0, 5.6}, {13.0, 4.0}, 24, 0.62f, true},
+				{{1.5, 0.0}, {15.0, 6.6}, 0, 1.10f, true}}, FLinearColor(0.84f, 0.87f, 0.92f)});
 			return Result;
 		}();
 		return Looks[Index];
@@ -334,15 +348,17 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 	{
 		const FProjectilePart& Part = Look.Parts[Index];
 		// Head parts stay legible while the low-intensity wake takes less screen space.
-		const bool bWake = !Look.AuthoredMesh && Part.Brightness < 0.80f;
-		const double ReadabilityScale = Look.AuthoredMesh ? 1.0 : bWake ? 0.48 : 0.76;
+		const TCHAR* PartMesh = Part.OwnMesh ? Part.OwnMesh : Look.AuthoredMesh;
+		const bool bAuthoredPart = PartMesh != nullptr;
+		const bool bWake = Part.Brightness < 0.80f;
+		const double ReadabilityScale = bAuthoredPart ? 1.0 : bWake ? 0.48 : 0.76;
 		const int32 Key = LookIndex * MaxParts + Index;
 		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindRef(Key).Get();
 		if (!Layer)
 		{
 			const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::ProjectileLayerSetup);
-			UStaticMesh* Shape = Look.AuthoredMesh
-				? LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(Look.AuthoredMesh))
+			UStaticMesh* Shape = bAuthoredPart
+				? LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(PartMesh))
 				: Part.bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get();
 			if (!Shape)
 			{
@@ -356,7 +372,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Layer->SetCanEverAffectNavigation(false);
 			Layer->SetCastShadow(false);
-			if (UMaterialInterface* Base = Look.AuthoredMesh ? nullptr : WeaponRenderColor.Get())
+			if (UMaterialInterface* Base = bAuthoredPart ? nullptr : WeaponRenderColor.Get())
 			{
 				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Layer))
 				{
@@ -375,15 +391,15 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 
 		const FVector2D Offset = (Forward * Part.Offset.X + Side * Part.Offset.Y) * (SizeScale * ReadabilityScale);
 		const FVector Reference = World + FVector(Offset, 0.0);
-		const double Depth = Look.AuthoredMesh ? 0.0 : Part.bRounded ? 4.0 : 2.5;
+		const double Depth = bAuthoredPart ? 0.0 : Part.bRounded ? 4.0 : 2.5;
 		const WS2HitMarkerPlacement::FBarPlacement Placement =
 			WS2HitMarkerPlacement::Place(Reference, Camera, ProjectileFaceZ + 3.0 * Index, Depth);
 		const FVector2D WidthTaper(1.0, bWake ? 0.68 : 0.85);
 		const FVector2D PlanarSize = (Part.Size * WidthTaper) *
-			((Look.AuthoredMesh ? 1.0 : SizeScale * ReadabilityScale) * Placement.Scale);
+			((bAuthoredPart ? 1.0 : SizeScale * ReadabilityScale) * Placement.Scale);
 		const double PartHeading = WrappedHeading + Part.YawOffset;
-		const FVector Scale = Look.AuthoredMesh ? FVector(Placement.Scale) : FVector(PlanarSize, Depth) * 0.01;
-		const double Pitch = Look.AuthoredMesh ? FMath::Clamp(FlightPitch, -35.f, 35.f) : 0.0;
+		const FVector Scale = bAuthoredPart ? FVector(Placement.Scale) : FVector(PlanarSize, Depth) * 0.01;
+		const double Pitch = bAuthoredPart ? FMath::Clamp(FlightPitch, -35.f, 35.f) : 0.0;
 		// The crate tips forward as it descends. Its mesh pivot is the carry handle.
 		const bool bCrate = Silhouette == ESilhouette::Crate;
 		const FRotator Rotation(Pitch, PartHeading, bCrate ? 18.0 + FlightPitch * 0.28 : 0.0);

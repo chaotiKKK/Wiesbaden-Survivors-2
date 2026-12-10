@@ -267,7 +267,9 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bProjectile = !bMelee && !bAura && !bChain && !bHose && Kind != TEXT("hitscan");
 	const float Clearance = bGiftblick || bHose ? 2.f : bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
 	const float Range = GetRange();
-	float TargetRange = Range * 1.4f;
+	// Automatic aiming stops at the weapon's own reach. Only the maintained stream
+	// keeps its longer solid reach, because its damage line ends where it is drawn.
+	float TargetRange = bHose ? Range * 1.4f : Range;
 	if (bMelee || bGiftblick)
 	{
 		TargetRange = Range;
@@ -312,7 +314,8 @@ void UWS2WeaponComponent::FireFromInput()
 	{
 		const FVector2D From = OwnerPawn->GetArenaPos();
 		FVector2D Target = From + OwnerPawn->GetAimDir() * 320.f;
-		Crowd->FindNearestEnemy(From, 2500.f, Target);
+		// A manual throw may lean on a target, but only one inside the weapon's reach.
+		Crowd->FindNearestEnemy(From, GetRange(), Target);
 		StartDartThrow(From, Target, true);
 	}
 }
@@ -506,6 +509,10 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		else if (bDart)
 		{
 			Silhouette = EWS2ProjectileSilhouette::Dart;
+		}
+		else if (Def->Id == TEXT("taubenschwarm"))
+		{
+			Silhouette = EWS2ProjectileSilhouette::Dove;
 		}
 		if (bCrate)
 		{

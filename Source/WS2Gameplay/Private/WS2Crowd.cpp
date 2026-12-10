@@ -1808,6 +1808,38 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 	}
 	// The thrown body is wider than a bullet, while area damage starts at its landing point.
 	const float ContactRadius = bCrate ? 13.f : WS2ProjectileCover::FriendlyRadius(BlastRadius);
+	// Doves are a visible flock, not a pellet count. The hard limit is counted over
+	// every flying dove, so two players and repeated volleys share the same three.
+	int32 SpawnCount = FMath::Max(1, Pellets);
+	if (bDoveProofRunning)
+	{
+		++DoveProofVolleys;
+	}
+	if (Silhouette == EWS2ProjectileSilhouette::Dove)
+	{
+		const int32 Requested = SpawnCount;
+		const int32 Live = LiveDoveCount();
+		const int32 Budget = MaxVisibleDoves - Live;
+		static const bool bTraceDoves = FParse::Param(FCommandLine::Get(), TEXT("ws2dovetrace"));
+		if (bTraceDoves)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("DOVE CAP live=%d requested=%d budget=%d"),
+				Live, SpawnCount, FMath::Max(0, Budget)));
+		}
+		if (Budget <= 0)
+		{
+			if (bDoveProofRunning)
+			{
+				++DoveProofCapped;
+			}
+			return;
+		}
+		SpawnCount = FMath::Min(SpawnCount, Budget);
+		if (bDoveProofRunning && SpawnCount < Requested)
+		{
+			++DoveProofCapped;
+		}
+	}
 	FVector2D Start = From;
 	FVector2D BaseDir = NominalDir;
 	if (bPhysicalLaunch)
@@ -1834,7 +1866,7 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 			TEXT("WEAPON PROJECTILE LAUNCH role=authority family=%s phase=launch visual=(%.2f,%.2f,%.2f) collision=(%.2f,%.2f) weight=1.000"),
 			WS2WeaponVisual::Profile(Style).Family, VisualOrigin->X, VisualOrigin->Y, VisualOrigin->Z, Origin.X, Origin.Y));
 	}
-	for (int32 i = 0; i < FMath::Max(1, Pellets); ++i)
+	for (int32 i = 0; i < SpawnCount; ++i)
 	{
 		FProjectile Projectile;
 		Projectile.Pos = Start;
@@ -1904,6 +1936,20 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 		Projectiles.Add(MoveTemp(Projectile));
 		++ProjectileFires;
 	}
+	if (bDoveProofRunning)
+	{
+		DoveProofSpawned += SpawnCount;
+	}
+}
+
+int32 AWS2Crowd::LiveDoveCount() const
+{
+	int32 Count = 0;
+	for (const FProjectile& Projectile : Projectiles)
+	{
+		Count += Projectile.Silhouette == EWS2ProjectileSilhouette::Dove ? 1 : 0;
+	}
+	return Count;
 }
 
 bool AWS2Crowd::FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
@@ -2208,6 +2254,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	StepBossWarningProof();
 	StepEnemyMeleeProof(Dt);
 	StepShooterProof(Dt);
+	StepDoveProof(Dt);
 	const bool bCoverProof = StepEnemyProjectileCoverProof() || StepProjectileCoverProof();
 	if (!bCoverProof && !StepHealProof() && !StepHitFeedbackProof(Dt))
 	{
