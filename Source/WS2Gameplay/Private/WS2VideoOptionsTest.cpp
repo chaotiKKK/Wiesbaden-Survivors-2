@@ -60,9 +60,14 @@ namespace
 			{
 				if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name))
 				{
-					Variable->Set(Value, ECVF_SetByConsole);
-					const uint32 OtherFlags = static_cast<uint32>(Variable->GetFlags()) & ~static_cast<uint32>(ECVF_SetByMask);
-					Variable->SetFlags(static_cast<EConsoleVariableFlags>(OtherFlags | SetBy));
+					// Remove the test's override from CVar history rather than
+					// introducing a persistent SetByConsole history entry.
+					if (SetBy != static_cast<uint32>(ECVF_SetByGameOverride))
+					{
+						Variable->Unset(ECVF_SetByGameOverride);
+					}
+					Variable->ClearFlags(ECVF_SetByMask);
+					Variable->Set(Value, static_cast<EConsoleVariableFlags>(SetBy));
 				}
 			}
 		}
