@@ -1258,9 +1258,9 @@ namespace
 
 	// Graphics options that work on Windows and Android alike. Every click
 	// applies and saves through WS2VideoOptions, so the next start reads it.
-	TSharedRef<SWidget> MakeQualityControl(bool bTouch)
+	TSharedRef<SWidget> MakeQualityControl(UWorld* World, bool bTouch)
 	{
-		return MakeSettingControl(
+		return MakeSettingControl(World,
 			TAttribute<FText>::CreateLambda([]()
 			{
 				const UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr;
@@ -1270,9 +1270,9 @@ namespace
 			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::CycleQuality(); }), bTouch);
 	}
 
-	TSharedRef<SWidget> MakeResolutionScaleControl(bool bTouch)
+	TSharedRef<SWidget> MakeResolutionScaleControl(UWorld* World, bool bTouch)
 	{
-		return MakeSettingControl(
+		return MakeSettingControl(World,
 			TAttribute<FText>::CreateLambda([]()
 			{
 				return FText::FromString(FString::Printf(TEXT("Render-Skalierung  ·  %d %%"),
@@ -1281,9 +1281,9 @@ namespace
 			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::CycleResolutionScale(); }), bTouch);
 	}
 
-	TSharedRef<SWidget> MakePixelFilterControl(bool bTouch)
+	TSharedRef<SWidget> MakePixelFilterControl(UWorld* World, bool bTouch)
 	{
-		return MakeSettingControl(
+		return MakeSettingControl(World,
 			TAttribute<FText>::CreateLambda([]()
 			{
 				return FText::FromString(FString::Printf(TEXT("Pixelfilter  ·  %s"),
@@ -4936,9 +4936,9 @@ void AWS2PlayerController::ShowOptionsMenu()
 #endif
 	// Quality, render scale and the optional pixel filter are available on
 	// every platform; the engine clamps levels the device cannot hold.
-	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeQualityControl(bTouch) ];
-	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeResolutionScaleControl(bTouch) ];
-	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakePixelFilterControl(bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeQualityControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeResolutionScaleControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakePixelFilterControl(GetWorld(), bTouch) ];
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]
