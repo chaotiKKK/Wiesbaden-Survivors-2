@@ -26,12 +26,15 @@ Abschnitt überholt.
 - Import v2: `import_uniform_scale=0.01`, echte Körper-Meshes statt der
   Meshy-Hilfskugel, **29 Knochen** bei Jasmin/Ulrike, **66** bei Henry,
   Asset-Höhen 170/170/58,6 uu. Drei LODs pro Mesh wurden in UE erzeugt.
-- **Idle-Take:** Die Stand-GLBs haben keine Animationsspur;
-  `Tools/import_character_idle.py` backt einen Walk-Frame als eigenen Take
-  (`SK_Jasmin_Idle`/`SK_Ulrike_Idle`, 0,0417 s). Der Take ist nicht die
+- **Idle-Take:** Die Stand-GLBs haben keine Animationsspur. Ein gebackener
+  Walk-Frame liegt im Repo unter
+  `Art/Export/Invasion/Meshy/Jasmin_Idle_v3.fbx` und
+  `Art/Export/Invasion/Meshy/Ulrike_Idle_v3.fbx`;
+  `Tools/import_character_idle.py` importiert ihn als
+  `SK_Jasmin_Idle`/`SK_Ulrike_Idle` (0,0417 s). Der Take ist nicht die
   Ruhepose – der Test vergleicht `upperarm_r` gegen die Referenzpose. Im Stand
-  läuft er mit Rate 0,8; der Walk-Fallback greift nur bei fehlendem oder zu
-  kurzem Take. Kein Künstler-Idle.
+  läuft er mit Rate 0,8; der Walk-Fallback greift nur bei fehlendem oder
+  höchstens 0,01 s langem Take. Kein Künstler-Idle.
 - **Automatisiert:** `WS2.Characters.CandidateAssets` Result `{Success}`,
   Exit 0, inklusive exakter Knochen (29/29/66), Höhen (170/170/58,6 uu), drei
   LODs (Vertexzahlen) und Idle-gegen-Ruhepose. Log
@@ -279,7 +282,12 @@ adressiert; Einzelheiten in `Docs/Charakter-Import-20261210.md`. Die
 Fotovorlagen bleiben außerhalb des öffentlichen Repositorys. Aus diesem
 Figurenstand wurde kein neues Release erstellt.
 
-## Spielnachweise im laufenden Match (9. Dezember 2026)
+## Spielnachweise im laufenden Match (9. Dezember 2026) — historisch
+
+> **Historisch (9. Dezember 2026, vor dem Asset-Import):** Die hier genannten
+> fehlenden `SK_Jasmin`/`SK_Ulrike`-Meshes und die „Vorschau folgt“-Anzeige
+> sind überholt. Der aktuelle Kandidat bindet die importierten Meshes; siehe
+> „Kandidat …“ oben.
 
 Zwei lokal gestartete Windows-Matches aus dem Arbeitsbaum
 `C:/Users/HP/.codex/worktrees/ws2-figures-20261209/WiesbadenSurvivors2`
@@ -320,9 +328,10 @@ nach der Henry-Materialänderung ist grün (`Build/gate_editor_proof6.log`,
   (avg 144,1 fps, p99 75,7 fps, keine Screenshot-Anfragen).
 
 **Gefundene Punkte:**
-- `SK_Jasmin`/`SK_Ulrike`-Meshes und `_Anim` fehlen weiterhin; die
-  Figurenvorschau zeigt „Vorschau folgt“. Das ist der bereits dokumentierte
-  ausstehende 3D-Import, kein neuer Fehler.
+- **Historisch (9. Dezember 2026):** `SK_Jasmin`/`SK_Ulrike`-Meshes fehlten
+  damals; die Figurenvorschau zeigte „Vorschau folgt“. Der Kandidat importiert
+  die Meshes und bindet sie in der Vorschau. Die separaten `_Anim`-Assets
+  werden für den Einzel-Take-Pfad nicht mehr benötigt.
 - Henry-Material: `ApplyColors` bindet pro Teil ein MID auf
   `/Engine/BasicShapes/BasicShapeMaterial` und protokolliert Base, gebundenes
   Material und Farbe, z. B. `HENRY MATERIAL part=Body base=BasicShapeMaterial

@@ -21,9 +21,9 @@ door clearances. Henry is normalised to 58.6 cm at the same time. The source
 not imported because the repaired neck/foot pass is the 1.700 m set.
 
 The import stores the real body mesh (not the Meshy helper sphere) at a 0.01
-uniform scale, then generates three LOD levels from LOD0. The delivered stand
-takes have no animation keys; the runtime uses the walk take at a low rate as
-the standing fallback.
+uniform scale, then generates three LOD levels from LOD0. The stand takes have
+no animation keys; `Tools/import_character_idle.py` replaces the two human Idle
+assets with the committed walk-baked one-frame takes before runtime.
 """
 import json
 import os

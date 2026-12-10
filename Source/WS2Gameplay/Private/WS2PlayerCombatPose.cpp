@@ -194,9 +194,10 @@ void AWS2PlayerPawn::BuildHeroRig()
 		// SetAnimationMode is required here: setting only the instance class can
 		// leave the component in its reference pose until the first clip swap.
 		HeroRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-		// The delivered stand file is a static rest pose and has no authored
-		// idle take. Use the walk take at a low rate while standing instead of
-		// exposing a T-pose; moving gait still selects walk/run normally.
+		// The stand file has no authored idle take. The candidate ships a
+		// one-frame walk-baked SK_*_Idle instead; it plays at a low rate while
+		// standing. Walk/run still select normally, and the walk fallback only
+		// applies if that idle take is missing or empty.
 		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.01f;
 		HeroCurrentClip = bIdleUsable ? HeroIdleClip : HeroWalkClip;
 		HeroRig->PlayAnimation(HeroCurrentClip, true);

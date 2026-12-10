@@ -78,14 +78,17 @@ eine nachträgliche Weltvergrößerung.
   `EAnimationMode::AnimationSingleNode` gesetzt. Ohne diesen Schritt blieb
   Jasmin in der T-Pose.
 * **Idle-Take:** Die gelieferte `*_Fix_Stand.glb` enthält **keine**
-  Animationsspur (Blender: `ACTIONS []`). `Tools/import_character_idle.py`
-  backt deshalb einen Frame aus dem Walk-Take als eigenen Stand-Take
-  (`SK_Jasmin_Idle`/`SK_Ulrike_Idle`, Länge 0,0417 s). Der Take ist **nicht**
+  Animationsspur (Blender: `ACTIONS []`). Ein Walk-Frame wurde als
+  Ein-Frame-FBX gebacken und liegt im Repo unter
+  `Art/Export/Invasion/Meshy/Jasmin_Idle_v3.fbx` (SHA-256 `3d05ec98…d21f`)
+  und `Art/Export/Invasion/Meshy/Ulrike_Idle_v3.fbx` (`e6543cec…38ea`).
+  `Tools/import_character_idle.py` importiert diese Takes als
+  `SK_Jasmin_Idle`/`SK_Ulrike_Idle` (Länge 0,0417 s). Der Take ist **nicht**
   die Ruhepose: Der Test vergleicht `upperarm_r` gegen `GetRefBonePose` und
   verlangt eine Abweichung. Im Spiel läuft dieser Idle-Take mit Rate 0,8;
-  der Walk-Fallback greift nur, wenn der Take fehlt oder kürzer als 0,1 s ist.
-  Der Take ist aus Walk gebacken und kein Künstler-Idle – das bleibt die
-  dokumentierte Grenze.
+  der Walk-Fallback greift nur, wenn der Take fehlt oder höchstens 0,01 s
+  lang ist. Der Take ist aus Walk gebacken und kein Künstler-Idle – das bleibt
+  die dokumentierte Grenze.
 * Henry ist ein `USkeletalMeshComponent`-Actor mit fünf Clipzuständen; die
   Primitivfigur bleibt nur als Fallback, falls das Asset fehlt.
 * Der Grip fällt auf `hand_r` zurück, wenn weder `grip_r` noch `RightHand`

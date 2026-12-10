@@ -1,15 +1,16 @@
 """Replace the static human Idle takes with a one-frame walk-pose idle.
 
-The delivered stand GLBs have no animation keys. `make_idle_anim.py` bakes a
-single relaxed walk frame into an animation-only FBX; this script imports that
-take against the already imported skeleton, so mesh, materials and LODs stay
-untouched.
+The delivered stand GLBs have no animation keys. A one-frame walk pose was
+baked into the committed `Art/Export/Invasion/Meshy/<Name>_Idle_v3.fbx`; this
+script imports that take against the already imported skeleton, so mesh,
+materials and LODs stay untouched.
 """
 import os
 
 import unreal
 
-STAGING = "D:/WS2-Candidate-20261210/Staging"
+PROJECT = os.path.abspath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+STAGING = os.path.join(PROJECT, "Art", "Export", "Invasion", "Meshy")
 ROOT = "/Game/Art/Invasion/Meshy"
 
 
