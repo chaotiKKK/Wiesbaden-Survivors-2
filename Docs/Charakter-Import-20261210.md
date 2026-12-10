@@ -116,7 +116,8 @@ Ruhepose ist (`upperarm_r` gegen `GetRefBonePose`).
 * Log: `Evidence/character_asset_test8.log` (Original
   `D:/WS2-Candidate-20261210/character_asset_test8.log`, Lauf nach dem letzten
   Build mit LOD-Vertex- und Henry-Toleranz-Assertions).
-* Report: `Saved/WS2/Automation8/`.
+* Report: `Evidence/Automation8/index.html` (JSON daneben; Original unter
+  `Saved/WS2/Automation8/`).
 * Importbericht: `Saved/WS2/character_import.json`, 0 Fehler, mit
   `lods`-Zahlen aus dem Asset-Lauf.
 * Idle-Nachweis: `upperarm_r`-Rotation des Idle-Takes weicht von der
