@@ -1,4 +1,15 @@
-"""Import the authored WS2 intro, menu loops and short interface cues."""
+"""Import the authored WS2 intro, menu loops and short interface cues.
+
+The WAV files supply the content, TRACKS supplies the layout.  The asset
+names match /Game/Art/Audio/Menu, so an import replaces the existing assets
+in place.  That is destructive, therefore the script stops unless
+WS2_MENU_AUDIO_CONFIRM=1 is set.
+
+Environment variables:
+    WS2_MENU_AUDIO_WAV_DIR  folder that holds <name>.wav (required)
+    WS2_MENU_AUDIO_CONFIRM  "1" allows replacing existing assets
+    WS2_MENU_AUDIO_EXTRAS   "1" also imports EXTRA_TRACKS
+"""
 
 import os
 from pathlib import Path
@@ -18,13 +29,23 @@ TRACKS = (
     ("UI_Shop_Kauf", False, 1),
     ("UI_Belohnung", False, 1),
 )
+# Optional extras and alternates.  These are not referenced by the current
+# source; import them only after the code side picks them up.
+EXTRA_TRACKS = (
+    ("UI_Auswahl_02", False, 1),
+    ("UI_Auswahl_03", False, 1),
+    ("UI_Bestaetigen_02", False, 1),
+    ("UI_Bestaetigen_03", False, 1),
+    ("WS2_PickupMaterial", False, 1),
+    ("WS2_WaveStart", False, 1),
+    ("WS2_LevelUp", False, 1),
+)
 DESTINATION = "/Game/Art/Audio/Menu"
 
 
-def main():
-    source_dir = Path(os.environ["WS2_MENU_AUDIO_WAV_DIR"])
+def import_tracks(source_dir, tracks):
     tasks = []
-    for name, _, _ in TRACKS:
+    for name, _, _ in tracks:
         source = source_dir / f"{name}.wav"
         if not source.is_file():
             raise FileNotFoundError(source)
@@ -37,7 +58,7 @@ def main():
         tasks.append(task)
 
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
-    for (name, loop, channels), task in zip(TRACKS, tasks):
+    for (name, loop, channels), task in zip(tracks, tasks):
         path = f"{DESTINATION}/{name}.{name}"
         if list(task.imported_object_paths) != [path]:
             raise RuntimeError(f"Unreal did not import {path}: {list(task.imported_object_paths)}")
@@ -51,6 +72,15 @@ def main():
             raise RuntimeError(f"Unreal did not save {path}")
         duration = wave.get_editor_property("duration")
         unreal.log(f"WS2_MENU_AUDIO_IMPORTED path={path} seconds={duration:.3f} channels={channels} loop={loop}")
+
+
+def main():
+    if os.environ.get("WS2_MENU_AUDIO_CONFIRM") != "1":
+        raise RuntimeError("Set WS2_MENU_AUDIO_CONFIRM=1 to replace the existing menu audio")
+    source_dir = Path(os.environ["WS2_MENU_AUDIO_WAV_DIR"])
+    import_tracks(source_dir, TRACKS)
+    if os.environ.get("WS2_MENU_AUDIO_EXTRAS") == "1":
+        import_tracks(source_dir, EXTRA_TRACKS)
 
 
 if __name__ == "__main__":
