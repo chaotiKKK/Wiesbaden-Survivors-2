@@ -1789,7 +1789,7 @@ void AWS2Crowd::SpawnProjectile(const FVector2D& From, const FVector2D& Dir, flo
 		0.f, FString(), 0.f, 0.f, 0.f, 0.f, 150.f, 0.f, 0.f);
 }
 
-void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
+int32 AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
 	int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback,
 	float BlastRadius, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 	float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
@@ -1804,7 +1804,7 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 	const bool bCrate = Silhouette == EWS2ProjectileSilhouette::Crate;
 	if (bCrate && (!Arena || !AimPoint || AimPoint->ContainsNaN()))
 	{
-		return;
+		return 0;
 	}
 	// The thrown body is wider than a bullet, while area damage starts at its landing point.
 	const float ContactRadius = bCrate ? 13.f : WS2ProjectileCover::FriendlyRadius(BlastRadius);
@@ -1832,7 +1832,7 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 			{
 				++DoveProofCapped;
 			}
-			return;
+			return 0;
 		}
 		SpawnCount = FMath::Min(SpawnCount, Budget);
 		if (bDoveProofRunning && SpawnCount < Requested)
@@ -1940,6 +1940,7 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 	{
 		DoveProofSpawned += SpawnCount;
 	}
+	return SpawnCount;
 }
 
 int32 AWS2Crowd::LiveDoveCount() const

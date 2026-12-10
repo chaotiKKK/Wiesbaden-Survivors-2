@@ -168,7 +168,7 @@ public:
 
 	void SpawnProjectile(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
 		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback);
-	void SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
+	int32 SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
 		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback,
 		float BlastRadius, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 		float Chain, float ChainRange, float Lifesteal, float ArmorPierce,

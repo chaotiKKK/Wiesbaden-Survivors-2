@@ -122,7 +122,37 @@ der im Spiel selbst geschrieben wird:
 Startskript: `Tools/run_dove_proof.py` (Solo- und LAN-Phase, liest die
 `-ws2trace`-Dateien aus und gibt `DOVE_PROOF_OK` / `DOVE_PROOF_FAILED` aus).
 
-## 8. Testplan für das nächste freie Fenster
+## 8. Schaden je Sekunde unter der Drei-Tauben-Grenze
+
+Die Grenze ist eine Lesbarkeitsregel, nicht eine Schadensregel. Weil jede
+Auslösung 4 bis 6 Pellets anfordert, aber nur drei gleichzeitig fliegen dürfen,
+verliert die höhere Stufe rohen Schaden je Sekunde:
+
+| Stufe | Pellets angefordert | Schaden | Cooldown | DPS ohne Grenze | DPS mit Grenze | Änderung |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 3 | 9 | 0,62 s | 43,5 | 43,5 | 0 % |
+| 1 | 4 | 14 | 0,58 s | 96,6 | 72,4 | −25 % |
+| 2 | 5 | 23 | 0,54 s | 213,0 | 127,8 | −40 % |
+| 3 | 6 | 37 | 0,50 s | 444,0 | 222,0 | −50 % |
+
+Modell: `DPS = Schaden × min(Pellets, 3) / Cooldown`. Die Flugzeit der Tauben
+(0,4–0,6 s) ist kürzer als der Cooldown, deshalb begrenzt der Cooldown, nicht
+ die Flugzeit. Die Tauben zielen homing (3,2–4,2), treffen also auf bewegte
+ Ziele häufiger als starre Projektile; die Tabelle zeigt den Rohwert.
+
+Folge: Wer die höhere Stufe nicht schwächen will, muss den Schaden pro Taube
+oder den Cooldown nachjustieren (z. B. Stufe 3 Schaden 37 → 74 bei 3 Tauben,
+ oder Cooldown 0,50 → 0,25 s). Das ist eine Balance-Entscheidung, die hier
+ nicht ohne Nutzerfreigabe umgesetzt wird.
+
+Zusätzlich wurde ein Fehler behoben: `UWS2WeaponComponent::FireAt` setzte
+`Hits` und `LastBehavior` auf die angeforderten Pellets (`Pellets`), nicht auf
+die wirklich gespawnten Tauben. `SpawnProjectileEx` gibt jetzt die wirklich
+ gespawnte Anzahl zurück; `Hits` und `LastBehavior` (jetzt mit `spawned=`)
+ nutzen diesen Wert. Heilung über `TierData.Heal * Hits` skaliert damit nicht
+ mehr mit nicht-existenten Tauben.
+
+## 9. Testplan für das nächste freie Fenster
 
 ```text
 # 1. Speicher- und Prozess-Gate (nicht umgehen)
@@ -150,7 +180,7 @@ Abzunehmen ist dabei:
    ohne Wolke; die Ultimate zeigt zwölf Bahnen und einen Bullseye-Ring.
 5. Android: dieselben Punkte auf dem Gerät, Dauerbildrate vor/nach dem Vergleich.
 
-## 8. Übergabe
+## 10. Übergabe
 
 Die Änderungen liegen **uncommittet** im Arbeitsbaum (die Projektregel in `AGENTS.md`
 verbietet Commits ohne ausdrückliche Freigabe). Als Sicherung liegt ein Patch daneben:

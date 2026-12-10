@@ -524,13 +524,15 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
 		}
-		Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
+		const int32 Spawned = Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
 			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
 			&Emitter, Silhouette, &Target);
-		Hits = Pellets;
-		LastBehavior = FString::Printf(TEXT("%s pellets=%d spread=%.2f blast=%.0f element=%s"),
-			*Kind, Pellets, Spread, TierData.BlastRadius * ExplosionRadiusScale,
+		// The crowd may cap the request (for example the three-dove limit), so
+		// the reported hits and behaviour string use the doves that actually flew.
+		Hits = FMath::Max(0, Spawned);
+		LastBehavior = FString::Printf(TEXT("%s pellets=%d spawned=%d spread=%.2f blast=%.0f element=%s"),
+			*Kind, Pellets, Hits, Spread, TierData.BlastRadius * ExplosionRadiusScale,
 			TierData.Element.IsEmpty() ? TEXT("none") : *TierData.Element);
 	}
 

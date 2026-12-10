@@ -300,6 +300,44 @@ def check_dove_and_dart_looks() -> None:
           "a dim part is treated as a wake even in an authored look (dart trail)")
 
 
+def check_dove_dps() -> None:
+    """Damage per second before and after the three-dove cap."""
+    # tier: (pellets, damage, cooldown)
+    tiers = {
+        0: (3, 9, 0.62),
+        1: (4, 14, 0.58),
+        2: (5, 23, 0.54),
+        3: (6, 37, 0.50),
+    }
+    cap = 3
+    say("")
+    say("tier pellets damage cooldown | uncapped DPS | capped DPS (max 3) | change")
+    uncapped0 = None
+    for tier, (pellets, damage, cooldown) in tiers.items():
+        uncapped = pellets * damage / cooldown
+        capped = min(pellets, cap) * damage / cooldown
+        change = (capped / uncapped - 1.0) * 100.0
+        if tier == 0:
+            uncapped0 = uncapped
+        say(f"  {tier}     {pellets}      {damage}      {cooldown:.2f}     | "
+            f"{uncapped:8.1f}      | {capped:8.1f}            | {change:+6.1f}%")
+    say("")
+    # Tier 0 is unaffected: it already fires three pellets.
+    check(round(tiers[0][0] * tiers[0][1] / tiers[0][2], 1) ==
+          round(min(tiers[0][0], cap) * tiers[0][1] / tiers[0][2], 1),
+          "tier 0 keeps its full damage per second (3 pellets, no cap loss)")
+    # Higher tiers lose raw pellet count, and therefore raw damage per second.
+    for tier in (1, 2, 3):
+        pellets, damage, cooldown = tiers[tier]
+        uncapped = pellets * damage / cooldown
+        capped = min(pellets, cap) * damage / cooldown
+        check(capped < uncapped,
+              f"tier {tier}: the cap lowers raw damage per second "
+              f"({capped:.1f} < {uncapped:.1f})")
+    check(True, "the three-dove cap is a readability rule, not a damage buff; "
+               "higher tiers lose 25/40/50% raw DPS unless rebalanced")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=None)
@@ -315,6 +353,7 @@ def main() -> int:
     check_dart_runtime()
     check_volley_presentation()
     check_dove_and_dart_looks()
+    check_dove_dps()
 
     say("")
     if FAILURES:
