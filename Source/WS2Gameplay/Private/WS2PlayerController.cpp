@@ -69,6 +69,8 @@
 #include "WS2InterfaceStyle.h"
 #include "WS2LanLobbyRules.h"
 #include "WS2LanLobbyNetProof.h"
+#include "WS2LobbyMiniGame.h"
+#include "WS2PlayMode.h"
 #include "WS2LanReconnectClientSubsystem.h"
 #include "WS2ShopIndependentNetProof.h"
 #include "WS2Settings.h"
@@ -558,6 +560,8 @@ namespace
 		TArray<FString> ArenaNames;
 		int32 HeroIndex = 0;
 		int32 ArenaIndex = 0;
+		/** 0 = singleplayer, 1 = multiplayer. See WS2PlayMode. */
+		int32 Mode = 0;
 		FString Address = TEXT("127.0.0.1:7777");
 		FString Message;
 	};
@@ -1180,10 +1184,47 @@ namespace
 	}
 #endif
 
-	TSharedRef<SWidget> MakeLobbyMenu(UWorld* World, const TSharedPtr<FWS2LobbyModel>& Lobby,
+	// Graphics options that work on Windows and Android alike. Every click
+	// applies and saves through WS2VideoOptions, so the next start reads it.
+	TSharedRef<SWidget> MakeQualityControl(bool bTouch)
+	{
+		return MakeSettingControl(
+			TAttribute<FText>::CreateLambda([]()
+			{
+				const UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+				const int32 Level = User ? FMath::Max(0, User->GetOverallScalabilityLevel()) : 2;
+				return FText::FromString(FString::Printf(TEXT("Qualität  ·  %s"), WS2VideoOptions::QualityLabel(Level)));
+			}),
+			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::CycleQuality(); }), bTouch);
+	}
+
+	TSharedRef<SWidget> MakeResolutionScaleControl(bool bTouch)
+	{
+		return MakeSettingControl(
+			TAttribute<FText>::CreateLambda([]()
+			{
+				return FText::FromString(FString::Printf(TEXT("Render-Skalierung  ·  %d %%"),
+					WS2VideoOptions::ResolutionScalePercent()));
+			}),
+			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::CycleResolutionScale(); }), bTouch);
+	}
+
+	TSharedRef<SWidget> MakePixelFilterControl(bool bTouch)
+	{
+		return MakeSettingControl(
+			TAttribute<FText>::CreateLambda([]()
+			{
+				return FText::FromString(FString::Printf(TEXT("Pixelfilter  ·  %s"),
+					WS2VideoOptions::IsPixelFilterEnabled() ? TEXT("AN") : TEXT("AUS")));
+			}),
+			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::TogglePixelFilter(); }), bTouch);
+	}
+
+	TSharedRef<SWidget> MakeLobbyMenu(UWorld* World, const TSharedPtr<FWS2LobbyModel>& Lobby, WS2PlayMode::EMode Mode,
 		TFunction<void()> OnSolo, TFunction<void()> OnHost, TFunction<void(const FString&)> OnJoin,
 		TFunction<void()> OnDiscover, FSimpleDelegate OnBack, TSharedPtr<SButton>& InitialFocus)
 	{
+		Lobby->Mode = Mode == WS2PlayMode::EMode::Multiplayer ? 1 : 0;
 		const FLinearColor Accent = WS2InterfaceStyle::Accent;
 		const FLinearColor Muted = WS2InterfaceStyle::Muted;
 		const FLinearColor Value(0.94f, 0.97f, 1.f, 1.f);
@@ -1256,6 +1297,32 @@ namespace
 				];
 		};
 
+		// Both modes stay visible; the selected one is highlighted and decides
+		// which actions are shown below it.
+		auto ModeButton = [Lobby, ButtonPadding, ButtonSize](const TCHAR* Label, int32 ModeValue)
+		{
+			return SNew(SButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.HAlign(HAlign_Center)
+				.VAlign(VAlign_Center)
+				.ContentPadding(ButtonPadding)
+				.OnClicked_Lambda([Lobby, ModeValue]()
+				{
+					Lobby->Mode = ModeValue;
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(Label))
+					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+					.ColorAndOpacity_Lambda([Lobby, ModeValue]()
+					{
+						return Lobby->Mode == ModeValue ? WS2InterfaceStyle::Accent : WS2InterfaceStyle::Muted;
+					})
+				];
+		};
+
+		TSharedPtr<SButton> HostFocus;
 		const TSharedRef<SWidget> Preview =
 			SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -1330,7 +1397,7 @@ namespace
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("ALLEIN ODER LAN")))
+					.Text(FText::FromString(TEXT("SPIELMODUS")))
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Muted)
 				]
@@ -1338,74 +1405,106 @@ namespace
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
+					[ ModeButton(WS2PlayMode::Heading(WS2PlayMode::EMode::Solo), 0) ]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
+					[ ModeButton(WS2PlayMode::Heading(WS2PlayMode::EMode::Multiplayer), 1) ]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([Lobby]()
+					{
+						return FText::FromString(WS2PlayMode::Hint(Lobby->Mode == 0
+							? WS2PlayMode::EMode::Solo : WS2PlayMode::EMode::Multiplayer));
+					})
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false, false); })
+					.ColorAndOpacity(Muted)
+					.AutoWrapText(true)
+				]
+				// Singleplayer: one clear action and no network controls.
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
+				[
+					SNew(SBox)
+					.Visibility_Lambda([Lobby]() { return Lobby->Mode == 0 ? EVisibility::Visible : EVisibility::Collapsed; })
 					[
 						SAssignNew(InitialFocus, SButton)
-							.ButtonStyle(&WS2InterfaceStyle::Button())
+						.ButtonStyle(&WS2InterfaceStyle::Button())
 						.HAlign(HAlign_Center)
+						.VAlign(VAlign_Center)
 						.ContentPadding(ButtonPadding)
 						.OnClicked_Lambda([OnSolo]() { OnSolo(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("ALLEIN STARTEN")))
-							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-						]
-					]
-					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
-					[
-						SNew(SButton)
-							.ButtonStyle(&WS2InterfaceStyle::Button())
-						.HAlign(HAlign_Center)
-							.ContentPadding(ButtonPadding)
-						.OnClicked_Lambda([OnHost]() { OnHost(); return FReply::Handled(); })
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("LAN ERÖFFNEN")))
+							.Text(FText::FromString(WS2PlayMode::StartLabel(WS2PlayMode::EMode::Solo)))
 							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 						]
 					]
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
+				// Multiplayer: host, search and join, all with the same touch size.
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
 				[
-					SNew(STextBlock)
+					SNew(SBox)
+					.Visibility_Lambda([Lobby]() { return Lobby->Mode == 1 ? EVisibility::Visible : EVisibility::Collapsed; })
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SAssignNew(HostFocus, SButton)
+							.ButtonStyle(&WS2InterfaceStyle::Button())
+							.HAlign(HAlign_Center)
+							.VAlign(VAlign_Center)
+							.ContentPadding(ButtonPadding)
+							.OnClicked_Lambda([OnHost]() { OnHost(); return FReply::Handled(); })
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(WS2PlayMode::StartLabel(WS2PlayMode::EMode::Multiplayer)))
+								.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 6.f)
+						[
+							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("IP BEITRETEN ODER LAN SUCHEN")))
-					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
-					.ColorAndOpacity(Muted)
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
-					[
-						SNew(SEditableTextBox)
-						.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
-						.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
-						.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
-						.Padding(bTouch ? FMargin(18.f, 12.f) : FMargin(4.f))
-					]
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						SNew(SButton)
-							.ButtonStyle(&WS2InterfaceStyle::Button())
-						.HAlign(HAlign_Center)
-							.ContentPadding(ButtonPadding)
-						.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
-						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("VERBINDEN")))
-							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
+							.ColorAndOpacity(Muted)
 						]
-					]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
-					[
-						SNew(SButton)
-							.ButtonStyle(&WS2InterfaceStyle::Button())
-						.HAlign(HAlign_Center)
-							.ContentPadding(ButtonPadding)
-						.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
+						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("LAN SUCHEN")))
-							.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
+							[
+								SNew(SEditableTextBox)
+								.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
+								.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
+								.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
+								.Padding(bTouch ? FMargin(18.f, 12.f) : FMargin(4.f))
+							]
+							+ SHorizontalBox::Slot().AutoWidth()
+							[
+								SNew(SButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.HAlign(HAlign_Center)
+								.ContentPadding(ButtonPadding)
+								.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(TEXT("VERBINDEN")))
+									.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+								]
+							]
+							+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+							[
+								SNew(SButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.HAlign(HAlign_Center)
+								.ContentPadding(ButtonPadding)
+								.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(TEXT("LAN SUCHEN")))
+									.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+								]
+							]
 						]
 					]
 				]
@@ -1430,6 +1529,11 @@ namespace
 					]
 				]
 			];
+
+		if (Mode == WS2PlayMode::EMode::Multiplayer && HostFocus.IsValid())
+		{
+			InitialFocus = HostFocus;
+		}
 
 		const TSharedRef<SWidget> Content = SNew(SSafeZone)
 		[
@@ -1566,6 +1670,7 @@ void AWS2PlayerController::BeginPlay()
 	if (IsLocalController())
 	{
 		WS2Settings::ApplyColorVision();
+		WS2VideoOptions::ApplySavedPixelFilter();
 		if (UWS2UpdateService* Updates = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWS2UpdateService>() : nullptr)
 		{
 			Updates->EnsureStarted(RunningVersion());
@@ -3790,12 +3895,28 @@ void AWS2PlayerController::CaptureLocalPlayerMarker(const AWS2GameState* NetStat
 
 void AWS2PlayerController::ShowMenu()
 {
+	ShowPartyMenu(WS2PlayMode::EMode::Solo);
+}
+
+void AWS2PlayerController::ShowSoloMenu()
+{
+	ShowPartyMenu(WS2PlayMode::EMode::Solo);
+}
+
+void AWS2PlayerController::ShowMultiplayerMenu()
+{
+	ShowPartyMenu(WS2PlayMode::EMode::Multiplayer);
+}
+
+void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
+{
 	if (!IsLocalController() || !GEngine || !GEngine->GameViewport)
 	{
 		return;
 	}
 
 	TSharedPtr<FWS2LobbyModel> Lobby = MakeShared<FWS2LobbyModel>();
+	Lobby->Mode = Mode == WS2PlayMode::EMode::Multiplayer ? 1 : 0;
 	GCurrentLobby = Lobby;
 	const FString& DirectJoin = DirectLanJoinAddress();
 	const FString FailedJoin = MoveTemp(GPendingManualLanTarget);
@@ -3887,7 +4008,7 @@ void AWS2PlayerController::ShowMenu()
 
 	TSharedPtr<SButton> InitialFocus;
 	const TSharedRef<SWidget> LobbyWidget = MakeLobbyMenu(
-		GetWorld(), Lobby,
+		GetWorld(), Lobby, Mode,
 		[this, Lobby]()
 		{
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
@@ -3916,11 +4037,13 @@ void AWS2PlayerController::ShowMenu()
 		}), InitialFocus);
 
 	PresentMenu(LobbyWidget, InitialFocus.ToSharedRef());
-	UE_LOG(LogWS2Net, Display, TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,IP_JOIN heroes=%d arenas=%d address=%s"),
+	UE_LOG(LogWS2Net, Display, TEXT("LOBBY MENU shown mode=%s buttons=SOLO,LAN_HOST,IP_JOIN heroes=%d arenas=%d address=%s"),
+		Mode == WS2PlayMode::EMode::Solo ? TEXT("solo") : TEXT("multiplayer"),
 		Lobby->HeroIds.Num(), Lobby->ArenaIds.Num(), *Lobby->Address);
 	FString ProjectVersion;
 	GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
-	TraceNet(FString::Printf(TEXT("LOBBY MENU shown buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=%s heroes=%d arenas=%d address=%s"),
+	TraceNet(FString::Printf(TEXT("LOBBY MENU shown mode=%s buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=%s heroes=%d arenas=%d address=%s"),
+		Mode == WS2PlayMode::EMode::Solo ? TEXT("solo") : TEXT("multiplayer"),
 		*ProjectVersion, Lobby->HeroIds.Num(), Lobby->ArenaIds.Num(), *Lobby->Address));
 
 	int32 AutoDiscover = 0;
@@ -4030,6 +4153,8 @@ void AWS2PlayerController::ShowBrandmauerObs(const FString& Kind)
 void AWS2PlayerController::ShowLanWaitingLobby()
 {
 	const bool bHost = HasAuthority() && GetNetMode() == NM_ListenServer;
+	LobbyChatInput.Reset();
+	LobbyChatScroll.Reset();
 	const bool bTouch = UseMobileTouchLayout();
 	const TWeakObjectPtr<AWS2PlayerController> WeakThis(this);
 	const auto GetState = [WeakThis]() -> const AWS2GameState*
@@ -4071,7 +4196,9 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 				}
 				const FString Status = Count < 2 ? TEXT("Warte auf mindestens einen Mitspieler …") :
 					(bHost ? TEXT("Bereit. Du kannst die Partie starten.") : TEXT("Warte, bis der Gastgeber startet …"));
-				return FText::FromString(FString::Printf(TEXT("Arena: %s\nSpieler: %d / 4\n%s"), *Arena, Count, *Status));
+				// Start and ready stay host-controlled: a guest has no start authority.
+				const FString Role = bHost ? TEXT("Du: GASTGEBER · BEREIT") : TEXT("Du: MITSPIELER · WARTET AUF START");
+				return FText::FromString(FString::Printf(TEXT("Arena: %s\nSpieler: %d / 4\n%s\n%s"), *Arena, Count, *Role, *Status));
 			})
 			.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
@@ -4094,6 +4221,20 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 			})
 			.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); })
 			.ColorAndOpacity(FLinearColor::White)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[
+			MakeLobbyChatPanel(bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.010f, 0.048f, 0.070f, 0.90f))
+			.Padding(bTouch ? FMargin(16.f, 12.f) : FMargin(12.f, 9.f))
+			[
+				SNew(SWS2LobbyMiniGame).TouchLayout(bTouch)
+			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
 		[
@@ -4169,7 +4310,8 @@ void AWS2PlayerController::ShowTitleMenu()
 		Save = nullptr;
 	}
 	WS2TitleMenu::FTitleActions Actions;
-	Actions.OnStart = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowMenu);
+	Actions.OnSolo = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowSoloMenu);
+	Actions.OnMultiplayer = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowMultiplayerMenu);
 	Actions.OnBrandmauer = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowBrandmauer);
 	Actions.OnLoad = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint);
 	Actions.OnOptions = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::ShowOptionsMenu);
@@ -4444,6 +4586,11 @@ void AWS2PlayerController::ShowOptionsMenu()
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeVSyncControl(bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeFrameLimitControl(bTouch) ];
 #endif
+	// Quality, render scale and the optional pixel filter are available on
+	// every platform; the engine clamps levels the device cannot hold.
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeQualityControl(bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeResolutionScaleControl(bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakePixelFilterControl(bTouch) ];
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]

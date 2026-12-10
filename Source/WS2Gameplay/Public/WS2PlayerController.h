@@ -5,6 +5,8 @@
 #include "Engine/TimerHandle.h"
 #include "GameFramework/PlayerController.h"
 #include "Layout/Visibility.h"
+#include "WS2LanChatRules.h"
+#include "WS2PlayMode.h"
 #include "WS2RunState.h"
 #include "WS2TouchControls.h"
 #include "WS2PlayerController.generated.h"
@@ -52,7 +54,10 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	void ShowHud(const TSharedPtr<FWS2RunState>& InState);
+	/** Kept for existing callers; enters the party screen in singleplayer mode. */
 	void ShowMenu();
+	void ShowSoloMenu();
+	void ShowMultiplayerMenu();
 	void HideMenu();
 	void TogglePause();
 	void RequestFire();
@@ -165,6 +170,7 @@ private:
 	/** Neutral OBS backdrop (plenum/ballot) for -ws2brandmauerobs=. */
 	void ShowBrandmauerObs(const FString& Kind);
 	void ShowLanWaitingLobby();
+	void ShowPartyMenu(WS2PlayMode::EMode Mode);
 	void UpdateLanLobbyNetProof(const AWS2GameState* NetState);
 	void ShowTitleMenu();
 	void ShowCreditsMenu();
@@ -179,6 +185,10 @@ private:
 	void CloseLanChat();
 	void RemoveLanChat();
 	void SendLanChat();
+	/** Shared path for the in-game overlay and the lobby field. */
+	void SubmitLanChatText(const FString& Raw);
+	/** Readable, scrollable history plus input for the LAN waiting lobby. */
+	TSharedRef<SWidget> MakeLobbyChatPanel(bool bTouch);
 	bool IsLanChatAvailable() const;
 	void UpdateMobileTouchControls(const AWS2GameState* NetState);
 	void ReleaseMobileTouchControls();
@@ -262,8 +272,11 @@ private:
 	TSharedPtr<SWidget> LanChatWidget;
 	TSharedPtr<SEditableTextBox> LanChatInput;
 	TSharedPtr<SScrollBox> LanChatScroll;
+	/** Input and scroll box of the lobby chat; reused across menu rebuilds. */
+	TSharedPtr<SEditableTextBox> LobbyChatInput;
+	TSharedPtr<SScrollBox> LobbyChatScroll;
 	TWeakPtr<SWidget> LanChatPreviousFocus;
-	TArray<FString> LanChatHistory;
+	TArray<WS2LanChat::FLine> LanChatHistory;
 	FText LanChatTranscript;
 	FText LanChatLatest;
 	double LanChatLastReceivedAt = -1.0;

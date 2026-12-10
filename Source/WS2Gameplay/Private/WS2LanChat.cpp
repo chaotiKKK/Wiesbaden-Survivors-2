@@ -6,6 +6,8 @@
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerInput.h"
+#include "Misc/DateTime.h"
+#include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -22,7 +24,6 @@
 
 namespace
 {
-	constexpr int32 HistoryLength = 32;
 	constexpr double PreviewSeconds = 9.0;
 	const FLinearColor PanelColor(0.015f, 0.075f, 0.105f, 0.96f);
 }
@@ -121,6 +122,7 @@ void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 						SNew(SBox).HeightOverride(bTouch ? 136.f : 180.f)
 						[
 							SAssignNew(LanChatScroll, SScrollBox)
+							.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
 							+ SScrollBox::Slot()
 							[
 								SNew(STextBlock).Text_Lambda([this] { return LanChatTranscript; })
@@ -177,6 +179,134 @@ void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 		]
 	];
 	GEngine->GameViewport->AddViewportWidgetContent(LanChatWidget.ToSharedRef(), 32);
+}
+
+TSharedRef<SWidget> AWS2PlayerController::MakeLobbyChatPanel(bool bTouch)
+{
+	const float FontSize = bTouch ? 26.f : 17.f;
+	const float ButtonHeight = bTouch ? 64.f : 38.f;
+	const FMargin ButtonPadding(bTouch ? 16.f : 9.f, 3.f);
+	const auto Font = [FontSize] { return WS2InterfaceStyle::Font(FontSize); };
+
+	// The field is a member, so a late click or Enter always finds the live
+	// widget instead of a null copy taken before SAssignNew ran.
+	const auto Submit = [this]()
+	{
+		if (!LobbyChatInput.IsValid())
+		{
+			return;
+		}
+		SubmitLanChatText(LobbyChatInput->GetText().ToString());
+		LobbyChatInput->SetText(FText::GetEmpty());
+	};
+	const auto ActionButton = [ButtonHeight, ButtonPadding, Font](const TCHAR* Label, FOnClicked ClickHandler)
+	{
+		return SNew(SBox).MinDesiredHeight(ButtonHeight)
+		[
+			SNew(SButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.ContentPadding(ButtonPadding)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			.OnClicked(MoveTemp(ClickHandler))
+			[
+				SNew(STextBlock).Text(FText::FromString(Label)).Font_Lambda(Font)
+			]
+		];
+	};
+
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(PanelColor)
+			.Padding(bTouch ? FMargin(16.f, 12.f) : FMargin(12.f, 9.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("CHATVERLAUF")))
+						.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); })
+						.ColorAndOpacity(WS2InterfaceStyle::Accent)
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						ActionButton(TEXT("ANFANG"), FOnClicked::CreateWeakLambda(this, [this]
+						{
+							if (LobbyChatScroll.IsValid())
+							{
+								LobbyChatScroll->ScrollToStart();
+							}
+							return FReply::Handled();
+						}))
+					]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
+					[
+						ActionButton(TEXT("AKTUELL"), FOnClicked::CreateWeakLambda(this, [this]
+						{
+							if (LobbyChatScroll.IsValid())
+							{
+								LobbyChatScroll->ScrollToEnd();
+							}
+							return FReply::Handled();
+						}))
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SBox).HeightOverride(bTouch ? 250.f : 180.f)
+					[
+						SAssignNew(LobbyChatScroll, SScrollBox)
+						.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+						.NavigationDestination(EDescendantScrollDestination::Center)
+						+ SScrollBox::Slot()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this]()
+							{
+								return LanChatHistory.Num() == 0
+									? FText::FromString(TEXT("Noch keine Nachrichten. Der Verlauf bleibt beim Menüwechsel erhalten."))
+									: LanChatTranscript;
+							})
+							.AutoWrapText(true)
+							.Font_Lambda(Font)
+							.ColorAndOpacity(WS2InterfaceStyle::Text)
+						]
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f)
+					[
+						SAssignNew(LobbyChatInput, SEditableTextBox)
+						.HintText(FText::FromString(TEXT("Nachricht an die Lobby")))
+						.Font_Lambda(Font)
+						.ClearKeyboardFocusOnCommit(false)
+						.VirtualKeyboardTrigger(EVirtualKeyboardTrigger::OnAllFocusEvents)
+						.OnTextCommitted_Lambda([Submit](const FText&, ETextCommit::Type Commit)
+						{
+							if (Commit == ETextCommit::OnEnter)
+							{
+								Submit();
+							}
+						})
+					]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
+					[
+						ActionButton(TEXT("SENDEN"), FOnClicked::CreateWeakLambda(this, [Submit]
+						{
+							Submit();
+							return FReply::Handled();
+						}))
+					]
+				]
+			]
+		];
 }
 
 void AWS2PlayerController::OpenLanChat()
@@ -244,24 +374,36 @@ void AWS2PlayerController::RemoveLanChat()
 
 void AWS2PlayerController::SendLanChat()
 {
-	const double Now = FPlatformTime::Seconds();
-	if (!bLanChatOpen || !LanChatInput.IsValid() || !IsLanChatAvailable()
-		|| !WS2LanChat::MaySend(Now, LanChatLastSentAt))
+	if (!bLanChatOpen || !LanChatInput.IsValid())
 	{
 		return;
 	}
-	const FString Text = WS2LanChat::CleanText(LanChatInput->GetText().ToString());
+	SubmitLanChatText(LanChatInput->GetText().ToString());
+	LanChatInput->SetText(FText::GetEmpty());
+	if (!bMenuVisible)
+	{
+		CloseLanChat();
+	}
+}
+
+void AWS2PlayerController::SubmitLanChatText(const FString& Raw)
+{
+	if (!IsLanChatAvailable())
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (!WS2LanChat::MaySend(Now, LanChatLastSentAt))
+	{
+		return;
+	}
+	const FString Text = WS2LanChat::CleanText(Raw);
 	if (Text.IsEmpty())
 	{
 		return;
 	}
 	LanChatLastSentAt = Now;
 	ServerSendLanChat(Text);
-	LanChatInput->SetText(FText::GetEmpty());
-	if (!bMenuVisible)
-	{
-		CloseLanChat();
-	}
 }
 
 void AWS2PlayerController::ServerSendLanChat_Implementation(const FString& Text)
@@ -279,7 +421,7 @@ void AWS2PlayerController::ServerSendLanChat_Implementation(const FString& Text)
 		return;
 	}
 	LanChatLastAcceptedAt = Now;
-	FString Sender = WS2LanChat::CleanText(SenderState->GetPlayerName(), 24);
+	FString Sender = WS2LanChat::CleanText(SenderState->GetPlayerName(), WS2LanChat::MaxSenderLength);
 	if (Sender.IsEmpty())
 	{
 		Sender = FString::Printf(TEXT("Spieler %d"), FMath::Max(1, SenderState->Slot + 1));
@@ -296,17 +438,21 @@ void AWS2PlayerController::ServerSendLanChat_Implementation(const FString& Text)
 
 void AWS2PlayerController::ClientReceiveLanChat_Implementation(const FString& Sender, const FString& Text)
 {
-	const FString Line = FString::Printf(TEXT("%s: %s"), *Sender, *Text);
-	if (LanChatHistory.Num() == HistoryLength)
+	if (Text.IsEmpty())
 	{
-		LanChatHistory.RemoveAt(0, EAllowShrinking::No);
+		return;
 	}
-	LanChatHistory.Add(Line);
-	LanChatTranscript = FText::FromString(FString::Join(LanChatHistory, TEXT("\n")));
-	LanChatLatest = FText::FromString(Line);
+	const FString Time = FDateTime::Now().ToString(TEXT("%H:%M"));
+	WS2LanChat::Append(LanChatHistory, Sender, Text, Time);
+	LanChatTranscript = FText::FromString(WS2LanChat::FormatHistory(LanChatHistory));
+	LanChatLatest = FText::FromString(WS2LanChat::FormatLine(LanChatHistory.Last()));
 	LanChatLastReceivedAt = FPlatformTime::Seconds();
 	if (bLanChatOpen && LanChatScroll.IsValid())
 	{
 		LanChatScroll->ScrollToEnd();
+	}
+	if (LobbyChatScroll.IsValid())
+	{
+		LobbyChatScroll->ScrollToEnd();
 	}
 }

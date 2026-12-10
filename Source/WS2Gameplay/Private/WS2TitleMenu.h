@@ -17,7 +17,9 @@ namespace WS2TitleMenu
 
 	struct FTitleActions
 	{
-		FSimpleDelegate OnStart;
+		/** Direct entry: singleplayer and LAN are separate buttons on the title. */
+		FSimpleDelegate OnSolo;
+		FSimpleDelegate OnMultiplayer;
 		FSimpleDelegate OnBrandmauer;
 		FSimpleDelegate OnLoad;
 		FSimpleDelegate OnOptions;

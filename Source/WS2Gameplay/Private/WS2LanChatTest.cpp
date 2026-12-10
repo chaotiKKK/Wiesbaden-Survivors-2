@@ -22,6 +22,34 @@ bool FWS2LanChatTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("First line can be sent immediately"), MaySend(0.0, -1.0));
 	TestFalse(TEXT("Rapid repeat is blocked"), MaySend(5.1, 5.0));
 	TestTrue(TEXT("Sending resumes after the interval"), MaySend(5.0 + SendInterval, 5.0));
+
+	// The lobby history keeps sender, order and a readable prefix.
+	TArray<FLine> History;
+	Append(History, TEXT("Anna"), TEXT("Hallo"), TEXT("12:01"));
+	Append(History, TEXT("Ben"), TEXT("Bin bereit"), TEXT("12:02"));
+	TestEqual(TEXT("two lines stored"), History.Num(), 2);
+	TestEqual(TEXT("first sender kept"), History[0].Sender, FString(TEXT("Anna")));
+	TestEqual(TEXT("order kept"), History[1].Text, FString(TEXT("Bin bereit")));
+	TestEqual(TEXT("line shows time, sender and text"), FormatLine(History[1]),
+		FString(TEXT("[12:02] Ben: Bin bereit")));
+	Append(History, TEXT(""), TEXT("Ohne Namen"), FString());
+	TestEqual(TEXT("missing sender gets a fallback"), History[2].Sender, FString(TEXT("Spieler")));
+	TestEqual(TEXT("line without time stays readable"), FormatLine(History[2]),
+		FString(TEXT("Spieler: Ohne Namen")));
+	TestTrue(TEXT("history text joins in order"), FormatHistory(History).Find(TEXT("Anna: Hallo")) <
+		FormatHistory(History).Find(TEXT("Ben: Bin bereit")));
+
+	TArray<FLine> Bounded;
+	for (int32 Index = 0; Index < HistoryLimit + 6; ++Index)
+	{
+		Append(Bounded, TEXT("Anna"), FString::Printf(TEXT("Zeile %d"), Index), FString());
+	}
+	TestEqual(TEXT("history is capped"), Bounded.Num(), HistoryLimit);
+	TestEqual(TEXT("oldest lines are dropped"), Bounded[0].Text, FString(TEXT("Zeile 6")));
+	TestEqual(TEXT("newest line stays"), Bounded.Last().Text,
+		FString::Printf(TEXT("Zeile %d"), HistoryLimit + 5));
+	Append(Bounded, TEXT("Anna"), TEXT(""), FString());
+	TestEqual(TEXT("empty text is not stored"), Bounded.Num(), HistoryLimit);
 	return true;
 }
 #endif

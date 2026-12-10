@@ -779,7 +779,10 @@ TSharedRef<SWidget> WS2TitleMenu::WithBackNavigation(const TSharedRef<SWidget>& 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 {
 	const bool bTouch = TitleUsesTouchLayout();
-	const TSharedRef<SButton> Start = ActionButton(TEXT("Spiel starten"), Actions.OnStart, true, true, {}, !bTouch);
+	// The first screen answers "allein oder mit Freunden?" without a detour.
+	const TSharedRef<SButton> Solo = ActionButton(TEXT("EINZELSPIELER"), Actions.OnSolo, true, Actions.OnSolo.IsBound(), {}, !bTouch);
+	const TSharedRef<SButton> Multiplayer = ActionButton(TEXT("MEHRSPIELER · LAN"), Actions.OnMultiplayer,
+		false, Actions.OnMultiplayer.IsBound(), {}, !bTouch);
 	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {}, !bTouch);
 	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
 	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
@@ -792,11 +795,17 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TAttribute<FText> UpdateCheckStatus = Actions.UpdateCheckStatus;
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	TSharedRef<SWidget> StartModes = bTouch
-		? StaticCastSharedRef<SWidget>(SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)[ButtonRow(Start)]
-			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)[ButtonRow(Brandmauer)])
+		? StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)[ButtonRow(Solo)]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)[ButtonRow(Multiplayer)]
+			]
+			+ SVerticalBox::Slot().AutoHeight()[ButtonRow(Brandmauer)])
 		: StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)[ButtonRow(Start)]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)[ButtonRow(Solo)]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)[ButtonRow(Multiplayer)]
 		+ SVerticalBox::Slot().AutoHeight()[ButtonRow(Brandmauer)]);
 	const TSharedRef<STextBlock> CityHeading = SNew(STextBlock)
 		.Text(FText::FromString(TEXT("WIESBADEN"))).ShadowOffset(FVector2D(1.0, 3.0))
@@ -907,7 +916,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			+ SVerticalBox::Slot().AutoHeight()[ UpdateBanner(Actions) ]
 			+ SVerticalBox::Slot().AutoHeight()[ BirthdayTicker(Actions) ]
 		];
-	return {Menu, Start};
+	return {Menu, Solo};
 }
 
 static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack)

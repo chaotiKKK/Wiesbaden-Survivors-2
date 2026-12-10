@@ -8,6 +8,7 @@
 
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -45,6 +46,8 @@ namespace
 		bool bVSync = true;
 		float FrameLimit = 0.f;
 		EWindowMode::Type WindowMode = EWindowMode::WindowedFullscreen;
+		int32 Quality = 2;
+		int32 RenderScale = 100;
 		FString MotionLabel;
 
 		void Capture()
@@ -65,6 +68,8 @@ namespace
 				bVSync = User->IsVSyncEnabled();
 				FrameLimit = User->GetFrameRateLimit();
 				WindowMode = User->GetFullscreenMode();
+				Quality = FMath::Max(0, User->GetOverallScalabilityLevel());
+				RenderScale = FMath::RoundToInt(User->GetResolutionScaleNormalized() * 100.f);
 			}
 		}
 
@@ -89,6 +94,8 @@ namespace
 				User->SetVSyncEnabled(bVSync);
 				User->SetFrameRateLimit(FrameLimit);
 				User->SetFullscreenMode(WindowMode);
+				User->SetOverallScalabilityLevel(Quality);
+				User->SetResolutionScaleNormalized(RenderScale / 100.f);
 				User->ApplySettings(false);
 				User->SaveSettings();
 			}
@@ -235,7 +242,132 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	bool bSavedMusic = false;
 	TestTrue(TEXT("music flag saved"), GConfig && GConfig->GetBool(TEXT("WS2.Audio"), TEXT("MusicEnabled"), bSavedMusic, GGameUserSettingsIni));
 	TestTrue(TEXT("saved music flag is on"), bSavedMusic);
+	TestEqual(TEXT("quality is back at high"), FMath::Max(0, User->GetOverallScalabilityLevel()), 2);
+	TestEqual(TEXT("render scale is back at 100"), WS2VideoOptions::ResolutionScalePercent(), 100);
+	TestFalse(TEXT("pixel filter is off after the reset"), WS2VideoOptions::IsPixelFilterEnabled());
 
+	Original.Restore();
+	return true;
+}
+
+namespace
+{
+	int32 CVarValue(const TCHAR* Name)
+	{
+		const IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name);
+		return Variable ? Variable->GetInt() : -1;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OptionsQualityTest, "WS2.Options.QualityCycle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OptionsQualityTest::RunTest(const FString& Parameters)
+{
+	FOriginalOptions Original;
+	Original.Capture();
+	UGameUserSettings* User = UserSettings();
+	TestNotNull(TEXT("game user settings"), User);
+	if (!User)
+	{
+		Original.Restore();
+		return false;
+	}
+
+	const int32 StartLevel = 2;
+	User->SetOverallScalabilityLevel(StartLevel);
+	User->ApplySettings(false);
+	User->SaveSettings();
+
+	const int32 Expected[] = { 3, 0, 1, 2 };
+	for (const int32 Next : Expected)
+	{
+		TestEqual(TEXT("button reports the next quality level"), WS2VideoOptions::CycleQuality(), Next);
+		TestEqual(TEXT("live level follows the button"), FMath::Max(0, User->GetOverallScalabilityLevel()), Next);
+		UGameUserSettings* Fresh = ReloadFromDisk();
+		TestEqual(TEXT("saved level follows the button"),
+			Fresh ? FMath::Max(0, Fresh->GetOverallScalabilityLevel()) : -1, Next);
+	}
+	TestEqual(TEXT("quality label"), FString(WS2VideoOptions::QualityLabel(0)), FString(TEXT("NIEDRIG")));
+	TestEqual(TEXT("top quality label"), FString(WS2VideoOptions::QualityLabel(3)), FString(TEXT("EPISCH")));
+
+	Original.Restore();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OptionsResolutionTest, "WS2.Options.ResolutionScaleCycle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OptionsResolutionTest::RunTest(const FString& Parameters)
+{
+	FOriginalOptions Original;
+	Original.Capture();
+	UGameUserSettings* User = UserSettings();
+	TestNotNull(TEXT("game user settings"), User);
+	if (!User)
+	{
+		Original.Restore();
+		return false;
+	}
+
+	User->SetResolutionScaleNormalized(1.f);
+	User->ApplySettings(false);
+	User->SaveSettings();
+	TestEqual(TEXT("starts at 100 percent"), WS2VideoOptions::ResolutionScalePercent(), 100);
+
+	const int32 Expected[] = { 85, 70, 55, 100 };
+	for (const int32 Next : Expected)
+	{
+		TestEqual(TEXT("button reports the next scale"), WS2VideoOptions::CycleResolutionScale(), Next);
+		TestEqual(TEXT("live scale follows the button"), WS2VideoOptions::ResolutionScalePercent(), Next);
+		UGameUserSettings* Fresh = ReloadFromDisk();
+		TestEqual(TEXT("saved scale follows the button"),
+			Fresh ? FMath::RoundToInt(Fresh->GetResolutionScaleNormalized() * 100.f) : -1, Next);
+	}
+
+	Original.Restore();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OptionsPixelFilterTest, "WS2.Options.PixelFilter",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OptionsPixelFilterTest::RunTest(const FString& Parameters)
+{
+	FOriginalOptions Original;
+	Original.Capture();
+
+	const bool bWasEnabled = WS2VideoOptions::IsPixelFilterEnabled();
+	if (bWasEnabled)
+	{
+		WS2VideoOptions::TogglePixelFilter();
+	}
+	const int32 OriginalUpscale = CVarValue(TEXT("r.Upscale.Quality"));
+	const int32 OriginalAntiAliasing = CVarValue(TEXT("r.AntiAliasingMethod"));
+
+	TestTrue(TEXT("filter turns on"), WS2VideoOptions::TogglePixelFilter());
+	TestTrue(TEXT("filter is saved on"), WS2VideoOptions::IsPixelFilterEnabled());
+	TestEqual(TEXT("point sampling is live"), CVarValue(TEXT("r.Upscale.Quality")), 0);
+	TestEqual(TEXT("anti aliasing is off"), CVarValue(TEXT("r.AntiAliasingMethod")), 0);
+
+	TestFalse(TEXT("filter turns off"), WS2VideoOptions::TogglePixelFilter());
+	TestFalse(TEXT("filter is saved off"), WS2VideoOptions::IsPixelFilterEnabled());
+	TestEqual(TEXT("smooth upscale is live again"), CVarValue(TEXT("r.Upscale.Quality")), 3);
+	TestEqual(TEXT("project anti aliasing is back"), CVarValue(TEXT("r.AntiAliasingMethod")), 2);
+
+	// Restore the machine, not only the test values.
+	if (bWasEnabled && !WS2VideoOptions::IsPixelFilterEnabled())
+	{
+		WS2VideoOptions::TogglePixelFilter();
+	}
+	if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Upscale.Quality")))
+	{
+		Variable->Set(OriginalUpscale, ECVF_SetByConsole);
+	}
+	if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
+	{
+		Variable->Set(OriginalAntiAliasing, ECVF_SetByConsole);
+	}
 	Original.Restore();
 	return true;
 }

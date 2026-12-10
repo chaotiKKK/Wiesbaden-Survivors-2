@@ -7,6 +7,8 @@
 
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/ConfigCacheIni.h"
 
 namespace
 {
@@ -14,6 +16,43 @@ namespace
 	{
 		return GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	}
+
+	const TCHAR* GraphicsSection = TEXT("WS2.Graphics");
+	const TCHAR* PixelFilterKey = TEXT("PixelFilter");
+
+	// Off restores the project defaults: r.Upscale.Quality 3 and TAA (2).
+	constexpr int32 DefaultUpscaleQuality = 3;
+	constexpr int32 DefaultAntiAliasing = 2;
+
+	const int32 ResolutionSteps[] = { 100, 85, 70, 55 };
+
+	void SetCVar(const TCHAR* Name, int32 Value)
+	{
+		if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			Variable->Set(Value, ECVF_SetByGameSetting);
+		}
+	}
+
+	void ApplyPixelFilterCVars(bool bEnabled)
+	{
+		// A point-sampled upscale at a reduced render scale gives the crisp
+		// pixel look; the shader cost stays the same or drops.
+		SetCVar(TEXT("r.Upscale.Quality"), bEnabled ? 0 : DefaultUpscaleQuality);
+		SetCVar(TEXT("r.AntiAliasingMethod"), bEnabled ? 0 : DefaultAntiAliasing);
+	}
+}
+
+int32 WS2VideoOptions::ResolutionScalePercent()
+{
+	UGameUserSettings* User = Settings();
+	return User ? FMath::RoundToInt(User->GetResolutionScaleNormalized() * 100.f) : 100;
+}
+
+const TCHAR* WS2VideoOptions::QualityLabel(int32 Level)
+{
+	static const TCHAR* Labels[] = { TEXT("NIEDRIG"), TEXT("MITTEL"), TEXT("HOCH"), TEXT("EPISCH") };
+	return Labels[FMath::Clamp(Level, 0, 3)];
 }
 
 bool WS2VideoOptions::ToggleVSync()
@@ -44,16 +83,89 @@ float WS2VideoOptions::CycleFrameLimit()
 	return User->GetFrameRateLimit();
 }
 
+int32 WS2VideoOptions::CycleQuality()
+{
+	UGameUserSettings* User = Settings();
+	if (!User)
+	{
+		return 0;
+	}
+	const int32 Current = FMath::Max(0, User->GetOverallScalabilityLevel());
+	const int32 Next = (Current + 1) % 4;
+	User->SetOverallScalabilityLevel(Next);
+	User->ApplySettings(false);
+	User->SaveSettings();
+	return Next;
+}
+
+int32 WS2VideoOptions::CycleResolutionScale()
+{
+	UGameUserSettings* User = Settings();
+	if (!User)
+	{
+		return 100;
+	}
+	const int32 Current = FMath::RoundToInt(User->GetResolutionScaleNormalized() * 100.f);
+	const int32 StepCount = static_cast<int32>(UE_ARRAY_COUNT(ResolutionSteps));
+	int32 Index = 0;
+	int32 BestDistance = MAX_int32;
+	for (int32 Step = 0; Step < StepCount; ++Step)
+	{
+		const int32 Distance = FMath::Abs(ResolutionSteps[Step] - Current);
+		if (Distance < BestDistance)
+		{
+			BestDistance = Distance;
+			Index = Step;
+		}
+	}
+	const int32 Next = ResolutionSteps[(Index + 1) % StepCount];
+	User->SetResolutionScaleNormalized(Next / 100.f);
+	User->ApplySettings(false);
+	User->SaveSettings();
+	return Next;
+}
+
+bool WS2VideoOptions::IsPixelFilterEnabled()
+{
+	bool bEnabled = false;
+	return GConfig ? GConfig->GetBool(GraphicsSection, PixelFilterKey, bEnabled, GGameUserSettingsIni) && bEnabled : false;
+}
+
+bool WS2VideoOptions::TogglePixelFilter()
+{
+	const bool bEnabled = !IsPixelFilterEnabled();
+	if (GConfig)
+	{
+		GConfig->SetBool(GraphicsSection, PixelFilterKey, bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	ApplyPixelFilterCVars(bEnabled);
+	return bEnabled;
+}
+
+void WS2VideoOptions::ApplySavedPixelFilter()
+{
+	ApplyPixelFilterCVars(IsPixelFilterEnabled());
+}
+
 void WS2VideoOptions::ResetAll()
 {
 	WS2Settings::ResetAll();
 	WS2InterfaceStyle::SetTextPercent(100);
 	WS2ImpactMotion::Reset();
 	UWS2MusicSubsystem::SetMusicEnabled(true);
+	if (GConfig)
+	{
+		GConfig->SetBool(GraphicsSection, PixelFilterKey, false, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	ApplyPixelFilterCVars(false);
 	if (UGameUserSettings* User = Settings())
 	{
 		User->SetVSyncEnabled(true);
 		User->SetFrameRateLimit(0.f);
+		User->SetResolutionScaleNormalized(1.f);
+		User->SetOverallScalabilityLevel(2);
 		// The window mode is part of "alle Einstellungen"; without this a
 		// windowed player would stay windowed after the reset.
 		User->SetFullscreenMode(UGameUserSettings::GetDefaultWindowMode());

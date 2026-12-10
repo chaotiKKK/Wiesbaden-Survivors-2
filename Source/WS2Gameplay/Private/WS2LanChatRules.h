@@ -6,6 +6,18 @@ namespace WS2LanChat
 {
 	inline constexpr int32 MaxTextLength = 160;
 	inline constexpr double SendInterval = 0.45;
+	/** Bounded memory: 64 lines with at most 160 characters each. */
+	inline constexpr int32 HistoryLimit = 64;
+	/** Player names are cut to this length before they are shown. */
+	inline constexpr int32 MaxSenderLength = 24;
+
+	struct FLine
+	{
+		FString Sender;
+		FString Text;
+		/** Local clock at arrival, "HH:MM". Empty when unknown. */
+		FString Time;
+	};
 
 	inline FString CleanText(const FString& Input, int32 Limit = MaxTextLength)
 	{
@@ -52,5 +64,44 @@ namespace WS2LanChat
 	inline bool MaySend(double Now, double LastSent)
 	{
 		return LastSent < 0.0 || Now >= LastSent + SendInterval;
+	}
+
+	/** Appends one line and keeps the newest HistoryLimit entries. */
+	inline void Append(TArray<FLine>& History, const FString& Sender, const FString& Text, const FString& Time,
+		int32 Limit = HistoryLimit)
+	{
+		if (Text.IsEmpty() || Limit <= 0)
+		{
+			return;
+		}
+		const int32 Excess = History.Num() - Limit + 1;
+		if (Excess > 0)
+		{
+			History.RemoveAt(0, Excess, EAllowShrinking::No);
+		}
+		FLine& Line = History.AddDefaulted_GetRef();
+		Line.Sender = Sender.IsEmpty() ? FString(TEXT("Spieler")) : Sender;
+		Line.Text = Text;
+		Line.Time = Time;
+	}
+
+	/** One readable line: "[12:31] Name: text". */
+	inline FString FormatLine(const FLine& Line)
+	{
+		const FString Who = Line.Sender.IsEmpty() ? FString(TEXT("Spieler")) : Line.Sender;
+		return Line.Time.IsEmpty()
+			? FString::Printf(TEXT("%s: %s"), *Who, *Line.Text)
+			: FString::Printf(TEXT("[%s] %s: %s"), *Line.Time, *Who, *Line.Text);
+	}
+
+	inline FString FormatHistory(const TArray<FLine>& History)
+	{
+		TArray<FString> Lines;
+		Lines.Reserve(History.Num());
+		for (const FLine& Line : History)
+		{
+			Lines.Add(FormatLine(Line));
+		}
+		return FString::Join(Lines, TEXT("\n"));
 	}
 }
