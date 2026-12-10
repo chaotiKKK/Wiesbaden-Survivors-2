@@ -1,9 +1,9 @@
 {
-  "staging": "D:/WS2-Candidate-20261210/Staging",
+  "staging": "Art/Export/Invasion/Meshy",
   "characters": [
     {
       "name": "Jasmin",
-      "source": "D:/WS2-Candidate-20261210/Staging\\Jasmin_Candidate_v2.fbx",
+      "source": "Art/Export/Invasion/Meshy/Jasmin_Candidate_v2.fbx",
       "destination": "/Game/Art/Invasion/Meshy/Jasmin",
       "clips": {
         "idle": {
@@ -52,7 +52,7 @@
     },
     {
       "name": "Ulrike",
-      "source": "D:/WS2-Candidate-20261210/Staging\\Ulrike_Candidate_v2.fbx",
+      "source": "Art/Export/Invasion/Meshy/Ulrike_Candidate_v2.fbx",
       "destination": "/Game/Art/Invasion/Meshy/Ulrike",
       "clips": {
         "idle": {
@@ -101,7 +101,7 @@
     },
     {
       "name": "Henry",
-      "source": "D:/WS2-Candidate-20261210/Staging\\Henry_Candidate_v2.fbx",
+      "source": "Art/Export/Invasion/Meshy/Henry_Candidate_v2.fbx",
       "destination": "/Game/Art/Invasion/Meshy/Henry",
       "clips": {
         "idle": {

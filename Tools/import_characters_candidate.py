@@ -5,13 +5,14 @@ Run inside the editor:
     -script="Tools/import_characters_candidate.py"
 
 The source files are the reviewed outputs of the character-fix and Henry-rig
-jobs. They are combined to one FBX per character in the staging folder so the
-mesh, skeleton and all clips arrive in one import and share one skeleton:
+jobs. They are combined to one FBX per character in the repository Meshy
+folder so the mesh, skeleton and all clips arrive in one import and share one
+skeleton:
 
-  D:/WS2-Candidate-20261210/Staging/Jasmin_Candidate_v2.fbx  (Idle, Walk, Run)
-  D:/WS2-Candidate-20261210/Staging/Ulrike_Candidate_v2.fbx (Idle, Walk, Run)
-  D:/WS2-Candidate-20261210/Staging/Henry_Candidate_v2.fbx  (Idle, Walk, Run,
-                                                             Growl, Lunge)
+  Art/Export/Invasion/Meshy/Jasmin_Candidate_v2.fbx  (Idle, Walk, Run)
+  Art/Export/Invasion/Meshy/Ulrike_Candidate_v2.fbx (Idle, Walk, Run)
+  Art/Export/Invasion/Meshy/Henry_Candidate_v2.fbx  (Idle, Walk, Run,
+                                                      Growl, Lunge)
 
 The scale decision is 1.700 m for the adults. `BuildHeroRig` keeps the existing
 world targets (Jasmin 126, Ulrike 120) so the imported mesh does not change the
@@ -30,7 +31,8 @@ import os
 
 import unreal
 
-STAGING = "D:/WS2-Candidate-20261210/Staging"
+PROJECT = os.path.abspath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+STAGING = os.path.join(PROJECT, "Art", "Export", "Invasion", "Meshy")
 REPORT = os.path.join(unreal.Paths.project_saved_dir(), "WS2", "character_import.json")
 ROOT = "/Game/Art/Invasion/Meshy"
 

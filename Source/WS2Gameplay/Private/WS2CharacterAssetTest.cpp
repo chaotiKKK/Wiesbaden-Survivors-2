@@ -85,14 +85,16 @@ bool FWS2CharacterAssetTest::RunTest(const FString& Parameters)
 				if (Index == 0 && Character.Bones < 40)
 				{
 					const int32 ArmBone = Mesh->GetRefSkeleton().FindBoneIndex(TEXT("upperarm_r"));
-					if (ArmBone != INDEX_NONE)
+					if (!TestTrue(FString::Printf(TEXT("%s exposes upperarm_r for the idle proof"), Character.Name),
+						ArmBone != INDEX_NONE))
 					{
-						FTransform Pose;
-						Clip->GetBoneTransform(Pose, FSkeletonPoseBoneIndex(ArmBone), FAnimExtractContext(0.f), true);
-						const FTransform& Ref = Mesh->GetRefSkeleton().GetRefBonePose()[ArmBone];
-						TestTrue(FString::Printf(TEXT("%s idle is not the rest/T-pose"), Character.Name),
-							!Pose.GetRotation().Equals(Ref.GetRotation(), 0.01f));
+						continue;
 					}
+					FTransform Pose;
+					Clip->GetBoneTransform(Pose, FSkeletonPoseBoneIndex(ArmBone), FAnimExtractContext(0.f), true);
+					const FTransform& Ref = Mesh->GetRefSkeleton().GetRefBonePose()[ArmBone];
+					TestTrue(FString::Printf(TEXT("%s idle is not the rest/T-pose"), Character.Name),
+						!Pose.GetRotation().Equals(Ref.GetRotation(), 0.01f));
 				}
 			}
 		}

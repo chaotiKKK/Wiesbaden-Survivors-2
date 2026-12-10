@@ -20,6 +20,12 @@ und enthält die `lods`-Vertexzahlen. Das frühere, irreführende `height_cm`
 (170/170/58,6); das Laufzeitziel steht getrennt in `runtime_height_cm`. Er ist
 trotz `Saved/`-Ignore bewusst versioniert, damit der Nachweis im Repo bleibt.
 
+Die kombinierten Import-FBX liegen repo-lokal unter
+`Art/Export/Invasion/Meshy/`: `Jasmin_Candidate_v2.fbx`
+(`99dd4fa7…4715b`), `Ulrike_Candidate_v2.fbx` (`2f3fc027…7a87c`) und
+`Henry_Candidate_v2.fbx` (`5998bb05…324a8`). Der Importer liest keine
+absoluten Fremdpfade mehr.
+
 Der FBX-Import läuft mit `import_uniform_scale = 0.01`. Damit liegt das
 **Asset selbst** auf 170 uu (Jasmin/Ulrike) bzw. 58,6 uu (Henry), nicht erst
 nach der Laufzeit-Normierung. Die 42-Eck-Hilfskugel der Meshy-Szene wird beim
@@ -135,12 +141,10 @@ alle Takes, LOD1/LOD2 mit Vertex-Zahlen **und** dass der Idle-Take nicht die
 Ruhepose ist (`upperarm_r` gegen `GetRefBonePose`).
 
 * Ergebnis `Result={Success}`, Exit 0.
-* Log: `Evidence/character_asset_test10.log` (Original
-  `D:/WS2-Candidate-20261210/character_asset_test10.log`, Lauf nach dem letzten
-  Build mit LOD-Vertex- und Henry-Toleranz-Assertions).
-* Report: `Evidence/Automation10/index.html` (JSON daneben; Original unter
-  `Saved/WS2/Automation10/`): `succeeded=1`, `failed=0`, `warnings=0`,
-  `errors=0`.
+* Log: `Evidence/character_asset_test_final.log` (Lauf nach dem letzten
+  Build mit LOD-Vertex-, Idle- und Henry-Toleranz-Assertions).
+* Report: `Evidence/AutomationFinal/index.html` (JSON daneben):
+  `succeeded=1`, `failed=0`, `warnings=0`, `errors=0`.
 * Importbericht: `Saved/WS2/character_import.json`, 0 Fehler, mit
   `lods`-Zahlen aus dem Asset-Lauf.
 * Idle-Nachweis: `upperarm_r`-Rotation des Idle-Takes weicht von der
@@ -184,13 +188,16 @@ Hinweis: `height_cm` im JSON ist die **Asset-Höhe** (170/170/58,6 uu, aus
   (Idle/Walk/Run/Growl/Lunge).
 * Der Beweislauf nutzt eine eigene 55°-Kamera (`-ws2charproof` plus
   `-ws2charfront`/`-ws2charquarter`); die Spielkamera bleibt unverändert.
-  Der fremde UE-Prozess und `D:/WS2-R114` wurden nicht angefasst.
+  Die Kamera leitet die Blickachse aus dem sichtbaren Rig ab (Rig-Rechtsvektor
+  = Körperfront), damit „Front“ auch bei gedrehtem Ziel wirklich frontal ist;
+  „Dreiviertel“ liegt 45° daneben. Der fremde UE-Prozess und `D:/WS2-R114`
+  wurden nicht angefasst.
 
 ### Build
 
-`Result: Succeeded`, Exit 0. Log `Evidence/build_final.log`; die Kamera-
-Zwischenstände stehen in `Evidence/build_front2.log` und
-`Evidence/build_quarter2.log`. Originale unter `D:/WS2-Candidate-20261210/`.
+`Result: Succeeded`, Exit 0. Log `Evidence/build_final.log`, erzeugt aus dem
+finalen Quellstand. Die früheren Kamera-Zwischenstände bleiben in
+`Evidence/build_front2.log` und `Evidence/build_quarter2.log` als Historie.
 
 ## Offen / Grenzen
 

@@ -1,6 +1,7 @@
 #include "WS2ArenaCamera.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
@@ -396,13 +397,19 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		Camera->SetFieldOfView(55.f);
 		FVector Target = Player->GetActorLocation() + FVector(0.0, 0.0, 68.0);
 		FVector View = Target + FVector(220.0, -220.0, 130.0);
+		// Derive the proof angles from the visible rig, not the pawn: the rig
+		// yaw follows the aim facing and can differ from the actor rotation.
+		// The rig mesh faces local +Y, so its right vector is the body front.
+		const USkeletalMeshComponent* Rig = Player->FindComponentByClass<USkeletalMeshComponent>();
+		const FVector Forward = Rig && Rig->IsVisible()
+			? Rig->GetRightVector() : Player->GetActorForwardVector();
 		if (!bHenryProof && FParse::Param(FCommandLine::Get(), TEXT("ws2charfront")))
 		{
-			View = Target + FVector(-260.0, 213.0, 120.0);
+			View = Target + Forward * 280.0 + FVector(0.0, 0.0, 120.0);
 		}
 		else if (!bHenryProof && FParse::Param(FCommandLine::Get(), TEXT("ws2charquarter")))
 		{
-			View = Target + FVector(-150.0, 260.0, 130.0);
+			View = Target + Forward.RotateAngleAxis(45.0, FVector::UpVector) * 280.0 + FVector(0.0, 0.0, 130.0);
 		}
 		if (bHenryProof)
 		{

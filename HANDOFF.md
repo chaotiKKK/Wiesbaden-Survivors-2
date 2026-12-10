@@ -11,7 +11,8 @@ Abschnitt überholt.
   `ws2/characters-candidate-20261210` von `1b93111`, mit dem unveränderten
   Arbeitsstand des Figuren-Worktrees (Source/Content) als Ausgangsbasis.
 - Quellen: `D:/WS2-Charakter-Fix-20261209` (Jasmin/Ulrike) und
-  `D:/WS2-Henry-Rig-20261209` (Henry). SHA-256 und Importpfade in
+  `D:/WS2-Henry-Rig-20261209` (Henry). Die kombinierten Import-FBX liegen
+  repo-lokal unter `Art/Export/Invasion/Meshy/`; SHA-256 und Importpfade in
   `Docs/Charakter-Import-20261210.md`.
 - Maßstab: **1.700 m** für die Erwachsenen; Henry 0,586 m. Begründung gegen
   Kapsel (Radius 34), Gates (90–94 uu), Kamera und die bestehenden
@@ -40,8 +41,8 @@ Abschnitt überholt.
 - **Automatisiert:** `WS2.Characters.CandidateAssets` Result `{Success}`,
   Exit 0, inklusive exakter Knochen (29/29/66), Höhen (170/170/58,6 uu), drei
   LODs (Vertexzahlen) und Idle-gegen-Ruhepose. Log
-  `Evidence/character_asset_test10.log`; Report `Evidence/Automation10/index.html`;
-  Importbericht
+  `Evidence/character_asset_test_final.log`; Report
+  `Evidence/AutomationFinal/index.html`; Importbericht
   `Saved/WS2/character_import.json` mit `lods`.
 - **Laufzeitbelege:** `Evidence/jasmin_front_Final.png`,
   `Evidence/jasmin_quarter_Final.png`, `Evidence/ulrike_front_Final.png`,
