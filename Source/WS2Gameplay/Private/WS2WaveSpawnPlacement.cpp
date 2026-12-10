@@ -201,7 +201,9 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const TArray<AWS2PlayerPawn*>& Players = GameMode->GetPlayerPawns();
 	constexpr float PlanningClearance = 98.f;
-	constexpr double PreferredDistance = 510.0;
+	// The tighter combat framing lets attackers enter sooner, but all spawn
+	// candidates still obey the off-screen and player-clearance checks below.
+	constexpr double PreferredDistance = 480.0;
 	constexpr int32 NearSamplesPerFlank = 7;
 	constexpr int32 SamplesPerFlank = NearSamplesPerFlank + 3;
 

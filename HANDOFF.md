@@ -1,3 +1,8 @@
+# Übergabe – aktueller Stand 1.1.16
+
+Stand 10. Dezember 2026: 1.1.16 ist als nächster Release-Kandidat vorbereitet. Gegenüber 1.1.15: Laserzirkel und weitere Flächenwaffen abgeschwächt; Kamera näher und Spawn-Abstand angepasst; Titelmusik auf das bereitgestellte Steel and Nerve umgestellt; texturierte Böden per dezenter transparenter Bodenfläche aufgehellt. Die Bodenfläche verursacht einen zusätzlichen transparenten Drawcall.
+
+Die Werte und die Aufhellung sind noch nicht im Spiel, auf Android oder im LAN abgenommen. Der Laserzirkel zeigt zwei Bögen, beschädigt aber weiterhin eine volle Kreisfläche; eine serverautoritative, mit der Darstellung synchronisierte Trefferlogik ist offen. Der frühere Materialgraph-Ansatz liegt unverändert im separaten Codex-Worktree. Der Kandidat wurde auf Nutzerwunsch ohne zusätzliche Geräte-, Spiel-, LAN- und Update-Tests vorbereitet. Den tatsächlichen Veröffentlichungsstatus auf GitHub ablesen; dieser Text behauptet keinen erfolgreichen Release.
 # Übergabe — WiesbadenSurvivors2
 
 ## Kandidat: Figuren-Assets importiert (10. Dezember 2026, laufend)

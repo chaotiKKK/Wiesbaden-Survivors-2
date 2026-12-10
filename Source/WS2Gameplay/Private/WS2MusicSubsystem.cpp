@@ -327,7 +327,9 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 	switch (Desired)
 	{
 	case ERecordedContext::Studio: Track = StudioTrack; Alternate = INDEX_NONE; break;
-	case ERecordedContext::Title: Track = NewTitleTrack; Alternate = TitleTrack; break;
+	// The supplied song is the preferred title theme; do not fall back to the
+	// synthetic menu loop if the recording is unavailable.
+	case ERecordedContext::Title: Track = TitleTrack; Alternate = INDEX_NONE; break;
 	case ERecordedContext::Shop: Track = ShopTrack; Alternate = ArenaTrack; break;
 	case ERecordedContext::Pause: Track = PauseTrack; Alternate = ArenaTrack; break;
 	default: break;

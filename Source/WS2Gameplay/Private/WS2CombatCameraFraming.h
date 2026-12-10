@@ -35,8 +35,11 @@ namespace WS2::CombatFraming
 	{
 		const double PanoramaWidth = FMath::Max(Extent.Y, Extent.X / ReferenceAspect);
 		const double TacticalDensity = FMath::Clamp((Alive - 60.0) / 240.0, 0.0, 1.0);
-		const double NearView = bLegacy ? 0.0 : (1.0 - BossBlend) * (1.0 - FMath::SmoothStep(18.0, 125.0, static_cast<double>(Alive)));
-		const double ArenaShare = 0.53 * (1.0 + TacticalDensity * 0.14) - 0.11 * NearView;
+		// Keep the normal combat view closer for longer: characters fill more of
+		// small screens, while exceptionally dense waves and boss framing can
+		// still pull back to retain the space needed to react.
+		const double NearView = bLegacy ? 0.0 : (1.0 - BossBlend) * (1.0 - FMath::SmoothStep(18.0, 200.0, static_cast<double>(Alive)));
+		const double ArenaShare = 0.53 * (1.0 + TacticalDensity * 0.14) - 0.15 * NearView;
 		return PanoramaWidth * ArenaShare / (VerticalHalfTangent() * ReferenceAspect);
 	}
 

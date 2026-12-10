@@ -502,6 +502,35 @@ void AWS2Arena::Build()
 	if (GroundSurface)
 	{
 		Ground->SetMaterial(0, GroundSurface);
+
+		// Existing floor materials are unlit, so extra scene lighting cannot make
+		// them easier to read. Reuse the depth-tested zone material as one subtle
+		// translucent wash over the floor; meshes above it remain unaffected.
+		UMaterialInterface* WashMaterial = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Art/Arena/Zones/M_WS2ArenaZoneOverlay.M_WS2ArenaZoneOverlay"));
+		const uint8 WashPixel[] = {220, 228, 224, 36}; // BGRA, about 14% opacity
+		UTexture2D* WashTexture = WashMaterial ? UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8,
+			NAME_None, TConstArrayView64<uint8>(WashPixel, UE_ARRAY_COUNT(WashPixel))) : nullptr;
+		if (WashTexture)
+		{
+			WashTexture->NeverStream = true;
+			WashTexture->UpdateResource();
+			if (UMaterialInstanceDynamic* WashMid = UMaterialInstanceDynamic::Create(WashMaterial, this))
+			{
+				WashMid->SetTextureParameterValue(TEXT("ZoneOverlay"), WashTexture);
+				UStaticMeshComponent* FloorWash = NewObject<UStaticMeshComponent>(this, TEXT("GroundBrightnessWash"));
+				AddInstanceComponent(FloorWash);
+				FloorWash->SetupAttachment(Root);
+				FloorWash->SetStaticMesh(Ground->GetStaticMesh());
+				FloorWash->SetMaterial(0, WashMid);
+				FloorWash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				FloorWash->SetCastShadow(false);
+				FloorWash->TranslucencySortPriority = -1;
+				FloorWash->SetRelativeLocation(FVector(0.f, 0.f, -2.f));
+				FloorWash->SetRelativeScale3D(FVector(W / 100.f, H / 100.f, 1.f));
+				FloorWash->RegisterComponent();
+			}
+		}
 	}
 
 	// perimeter: the kit's own wall module, not a shared hedge ------------------
