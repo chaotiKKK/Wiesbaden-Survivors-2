@@ -149,6 +149,14 @@ namespace WS2::WaveCadence
 		return CampaignPressure * (1.f + PartyDamageStep * (FMath::Clamp(PlayerCount, 1, 4) - 1));
 	}
 
+	float VolleyDamage(float FlatDamage, float DamageScale)
+	{
+		// Shape, not balance: the flat base stays authored per enemy type, the
+		// scale is the wave/party ramp that contact hits already use. Negative
+		// or missing input must never heal the player.
+		return FMath::Max(0.f, FlatDamage) * FMath::Max(0.f, DamageScale);
+	}
+
 	float BossHealthScale(float BaseScale, int32 PlayerCount)
 	{
 		// Bosses get the same party ramp as regular enemies; an explicit

@@ -32,6 +32,7 @@
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2ProjectileCover.h"
+#include "WS2WaveCadence.h"
 #include "WS2WeaponImpactPlacement.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Crowd, Log, All);
@@ -50,6 +51,8 @@ namespace
 	constexpr float TankTurnRate = 240.f;
 	// Measured 2026-12-06: 0.5 made a 6-damage starter hit deal 0 against 12 armor.
 	constexpr float ArmorMitigationPerPoint = 0.30f;
+	// No tier is neutralised: low-damage weapons keep this share of their hit.
+	constexpr float ArmorMinDamageShare = 0.15f;
 
 	bool TraceTankHeadingEnabled()
 	{
@@ -2585,7 +2588,8 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	if (!Enemy.bTelegraphedShooter && Def.AI == TEXT("ranged") &&
 		Enemy.FireTimer <= 0.f && Dist < 760.f)
 	{
-		const float Damage = FMath::Max(6.f, Def.Xp * 2.f + Def.Dmg);
+		const float Damage = WS2::WaveCadence::VolleyDamage(
+			FMath::Max(6.f, Def.Xp * 2.f + Def.Dmg), Enemy.DamageScale);
 		FireEnemyShot(Enemy.Pos, Dir, 300.f, Damage, Color, 9.f, true);
 		Enemy.FireTimer = 1.9f;
 	}
@@ -3688,7 +3692,15 @@ void AWS2Crowd::SpawnPickupAt(const FVector2D& Position, int32 Amount)
 float AWS2Crowd::MitigateEnemyDamage(float Damage, float Armor, float ArmorPierce)
 {
 	const float EffectiveArmor = FMath::Max(0.f, Armor * (1.f - FMath::Clamp(ArmorPierce, 0.f, 0.9f)));
-	return Damage > 0.f ? FMath::Max(0.f, Damage - EffectiveArmor * ArmorMitigationPerPoint) : 0.f;
+	if (Damage <= 0.f)
+	{
+		return 0.f;
+	}
+	// Armor softens a hit but never neutralises a weapon completely: measured
+	// 2026-12-06, the low-damage tiers did exactly zero against tank, elite
+	// and colossus armor. The floor keeps every tier able to contribute.
+	const float Floor = Damage * ArmorMinDamageShare;
+	return FMath::Max(Floor, Damage - EffectiveArmor * ArmorMitigationPerPoint);
 }
 
 float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,

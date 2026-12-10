@@ -8,6 +8,7 @@
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2ProjectileCover.h"
+#include "WS2WaveCadence.h"
 
 namespace
 {
@@ -114,7 +115,9 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 			for (int32 Index = 0; Index < Cue.BurstCount; ++Index)
 			{
 				FireEnemyShot(Cue.Start, Direction.GetRotated(Index * 360.0 / Cue.BurstCount),
-					bSentinel ? 240.f : 220.f, FMath::Max(5.f, Def.Xp * 2.f), Color, 8.f, true);
+					bSentinel ? 240.f : 220.f,
+					WS2::WaveCadence::VolleyDamage(FMath::Max(5.f, Def.Xp * 2.f), Enemy.DamageScale),
+					Color, 8.f, true);
 			}
 			Enemy.RangedRecoilUntil = Now + RangedRecoilDuration;
 			ClearShooterCue(Enemy);
@@ -130,7 +133,8 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 		Shot.Vel = Travel.GetSafeNormal() * Speed;
 		Shot.Life = EnemyProjectileLifetime;
 		Shot.Radius = BoltRadius;
-		Shot.Damage = bBomber ? FMath::Max(6.f, Def.Xp * 2.f + Def.Dmg) : BoltDamage;
+		Shot.Damage = WS2::WaveCadence::VolleyDamage(
+			bBomber ? FMath::Max(6.f, Def.Xp * 2.f + Def.Dmg) : BoltDamage, Enemy.DamageScale);
 		Shot.DistanceLeft = Travel.Size();
 		Shot.ShooterSerial = Cue.Serial;
 		Shot.bBlockedByCover = Cue.bSpitter || bBomber;

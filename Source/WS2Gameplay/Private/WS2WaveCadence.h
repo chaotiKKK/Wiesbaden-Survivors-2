@@ -55,6 +55,15 @@ namespace WS2::WaveCadence
 	int32 QueuePicks(int32 Wave, float DurationSeconds, int32 PlayerCount, bool bCadence, bool bBossWave);
 	float EnemyHealthScale(int32 Wave, int32 PlayerCount);
 	float EnemyDamageScale(int32 Wave, int32 PlayerCount);
+
+	/**
+	 * One owner for every enemy hit that ships as a flat number: bolt, ranged
+	 * shot, siren/sentinel/spiral burst. Contact and melee already carry the
+	 * wave scale through Enemy.Damage; these volleys used to stay constant from
+	 * wave 3 to wave 20, which made late ranged pressure flat (measured
+	 * 2026-12-06 in Docs/Playtest-Wellen-1-20.md).
+	 */
+	float VolleyDamage(float FlatDamage, float DamageScale);
 	int32 BeatSize(int32 Wave, int32 BeatIndex);
 	/** Remove the successfully released queue positions, listed in ascending order. */
 	void RemoveReleasedFromQueue(TArray<int32>& Queue, TConstArrayView<int32> ReleasedIndices);
