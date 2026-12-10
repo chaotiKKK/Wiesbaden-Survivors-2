@@ -34,6 +34,40 @@ namespace
 		return FMath::RoundToInt(Value);
 	}
 
+	// Restore both the value and the priority: using SetByConsole for cleanup
+	// alone would prevent later user settings and scalability changes from working.
+	struct FCVarSnapshot
+	{
+		const TCHAR* Name = nullptr;
+		int32 Value = 0;
+		uint32 SetBy = 0;
+		bool bFound = false;
+
+		void Capture(const TCHAR* InName)
+		{
+			Name = InName;
+			if (const IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name))
+			{
+				Value = Variable->GetInt();
+				SetBy = static_cast<uint32>(Variable->GetFlags()) & static_cast<uint32>(ECVF_SetByMask);
+				bFound = true;
+			}
+		}
+
+		void Restore() const
+		{
+			if (bFound)
+			{
+				if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name))
+				{
+					Variable->Set(Value, ECVF_SetByConsole);
+					const uint32 OtherFlags = static_cast<uint32>(Variable->GetFlags()) & ~static_cast<uint32>(ECVF_SetByMask);
+					Variable->SetFlags(static_cast<EConsoleVariableFlags>(OtherFlags | SetBy));
+				}
+			}
+		}
+	};
+
 	struct FOriginalOptions
 	{
 		float Master = 1.f;
@@ -48,6 +82,9 @@ namespace
 		EWindowMode::Type WindowMode = EWindowMode::WindowedFullscreen;
 		int32 Quality = 2;
 		int32 RenderScale = 100;
+		bool bPixelFilter = false;
+		FCVarSnapshot Upscale;
+		FCVarSnapshot AntiAliasing;
 		FString MotionLabel;
 
 		void Capture()
@@ -62,6 +99,9 @@ namespace
 				Keys[Index] = WS2Settings::Key(static_cast<WS2Settings::EBinding>(Index));
 			}
 			bMusic = UWS2MusicSubsystem::IsMusicEnabled();
+			bPixelFilter = WS2VideoOptions::IsPixelFilterEnabled();
+			Upscale.Capture(TEXT("r.Upscale.Quality"));
+			AntiAliasing.Capture(TEXT("r.AntiAliasingMethod"));
 			MotionLabel = WS2ImpactMotion::Label();
 			if (const UGameUserSettings* User = UserSettings())
 			{
@@ -99,6 +139,12 @@ namespace
 				User->ApplySettings(false);
 				User->SaveSettings();
 			}
+			if (WS2VideoOptions::IsPixelFilterEnabled() != bPixelFilter)
+			{
+				WS2VideoOptions::TogglePixelFilter();
+			}
+			Upscale.Restore();
+			AntiAliasing.Restore();
 		}
 	};
 }
@@ -203,11 +249,13 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	UWS2MusicSubsystem::SetMusicEnabled(false);
 	User->SetVSyncEnabled(false);
 	User->SetFrameRateLimit(144.f);
+	User->SetResolutionScaleNormalized(.55f);
 	const EWindowMode::Type AwayFromDefault = UGameUserSettings::GetDefaultWindowMode() == EWindowMode::Windowed
 		? EWindowMode::WindowedFullscreen : EWindowMode::Windowed;
 	User->SetFullscreenMode(AwayFromDefault);
 	User->ApplySettings(false);
 	User->SaveSettings();
+	TestEqual(TEXT("render scale moved away before reset"), WS2VideoOptions::ResolutionScalePercent(), 55);
 
 	TestEqual(TEXT("music is off before the reset"), UWS2MusicSubsystem::IsMusicEnabled(), false);
 	TestEqual(TEXT("camera effects moved"), FString(WS2ImpactMotion::Label()) != FString(TEXT("KAMERAEFFEKTE VOLL")), true);
@@ -244,6 +292,8 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("saved music flag is on"), bSavedMusic);
 	TestEqual(TEXT("quality is back at high"), FMath::Max(0, User->GetOverallScalabilityLevel()), 2);
 	TestEqual(TEXT("render scale is back at 100"), WS2VideoOptions::ResolutionScalePercent(), 100);
+	TestEqual(TEXT("new start keeps the default render scale"),
+		Fresh ? FMath::RoundToInt(Fresh->GetResolutionScaleNormalized() * 100.f) : -1, 100);
 	TestFalse(TEXT("pixel filter is off after the reset"), WS2VideoOptions::IsPixelFilterEnabled());
 
 	Original.Restore();
@@ -342,8 +392,16 @@ bool FWS2OptionsPixelFilterTest::RunTest(const FString& Parameters)
 	{
 		WS2VideoOptions::TogglePixelFilter();
 	}
-	const int32 OriginalUpscale = CVarValue(TEXT("r.Upscale.Quality"));
-	const int32 OriginalAntiAliasing = CVarValue(TEXT("r.AntiAliasingMethod"));
+	// Reproduce a project-enforced default, as in DefaultEngine.ini. A normal
+	// GameSetting write has lower priority and must not silently fail here.
+	if (IConsoleVariable* AntiAliasing = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
+	{
+		AntiAliasing->ClearFlags(ECVF_SetByMask);
+		AntiAliasing->Set(2, ECVF_SetByProjectSetting);
+		TestEqual(TEXT("anti aliasing starts with project priority"),
+			static_cast<uint32>(AntiAliasing->GetFlags()) & static_cast<uint32>(ECVF_SetByMask),
+			static_cast<uint32>(ECVF_SetByProjectSetting));
+	}
 
 	TestTrue(TEXT("filter turns on"), WS2VideoOptions::TogglePixelFilter());
 	TestTrue(TEXT("filter is saved on"), WS2VideoOptions::IsPixelFilterEnabled());
@@ -355,19 +413,7 @@ bool FWS2OptionsPixelFilterTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("smooth upscale is live again"), CVarValue(TEXT("r.Upscale.Quality")), 3);
 	TestEqual(TEXT("project anti aliasing is back"), CVarValue(TEXT("r.AntiAliasingMethod")), 2);
 
-	// Restore the machine, not only the test values.
-	if (bWasEnabled && !WS2VideoOptions::IsPixelFilterEnabled())
-	{
-		WS2VideoOptions::TogglePixelFilter();
-	}
-	if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Upscale.Quality")))
-	{
-		Variable->Set(OriginalUpscale, ECVF_SetByConsole);
-	}
-	if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
-	{
-		Variable->Set(OriginalAntiAliasing, ECVF_SetByConsole);
-	}
+	// Restore the settings and the original CVar values/priorities together.
 	Original.Restore();
 	return true;
 }

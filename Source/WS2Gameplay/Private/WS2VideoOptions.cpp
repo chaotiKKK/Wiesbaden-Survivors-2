@@ -30,7 +30,9 @@ namespace
 	{
 		if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name))
 		{
-			Variable->Set(Value, ECVF_SetByGameSetting);
+			// Player-selectable overrides must outrank the project/device defaults,
+			// while still allowing an explicit developer console override.
+			Variable->Set(Value, ECVF_SetByGameOverride);
 		}
 	}
 
@@ -164,8 +166,10 @@ void WS2VideoOptions::ResetAll()
 	{
 		User->SetVSyncEnabled(true);
 		User->SetFrameRateLimit(0.f);
-		User->SetResolutionScaleNormalized(1.f);
 		User->SetOverallScalabilityLevel(2);
+		// Overall scalability also changes resolution quality. Apply the user's
+		// explicit 100% reset afterwards, or High leaves it at the preset value.
+		User->SetResolutionScaleNormalized(1.f);
 		// The window mode is part of "alle Einstellungen"; without this a
 		// windowed player would stay windowed after the reset.
 		User->SetFullscreenMode(UGameUserSettings::GetDefaultWindowMode());
