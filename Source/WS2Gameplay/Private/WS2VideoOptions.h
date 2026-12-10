@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+class UGameUserSettings;
+
 /**
  * The option buttons behind V-Sync, the frame-rate cycle, quality, render
  * scale, the pixel filter and "reset all".
@@ -20,6 +22,10 @@ namespace WS2VideoOptions
 
 	/** 0 low .. 3 epic, applied and saved. Returns the new level. */
 	int32 CycleQuality();
+
+	/** Uniform quality groups, independent of resolution; -1 means custom. */
+	int32 QualityLevel();
+	int32 QualityLevel(const UGameUserSettings* User);
 
 	/** 100 -> 85 -> 70 -> 55 -> 100 percent render scale. */
 	int32 CycleResolutionScale();

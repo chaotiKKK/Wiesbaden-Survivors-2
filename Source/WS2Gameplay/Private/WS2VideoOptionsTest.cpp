@@ -85,7 +85,7 @@ namespace
 		bool bVSync = true;
 		float FrameLimit = 0.f;
 		EWindowMode::Type WindowMode = EWindowMode::WindowedFullscreen;
-		int32 Quality = 2;
+		int32 QualityGroups[11] = { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 };
 		int32 RenderScale = 100;
 		bool bPixelFilter = false;
 		FCVarSnapshot Upscale;
@@ -113,7 +113,17 @@ namespace
 				bVSync = User->IsVSyncEnabled();
 				FrameLimit = User->GetFrameRateLimit();
 				WindowMode = User->GetFullscreenMode();
-				Quality = FMath::Max(0, User->GetOverallScalabilityLevel());
+				QualityGroups[0] = User->GetViewDistanceQuality();
+				QualityGroups[1] = User->GetAntiAliasingQuality();
+				QualityGroups[2] = User->GetShadowQuality();
+				QualityGroups[3] = User->GetGlobalIlluminationQuality();
+				QualityGroups[4] = User->GetReflectionQuality();
+				QualityGroups[5] = User->GetPostProcessingQuality();
+				QualityGroups[6] = User->GetTextureQuality();
+				QualityGroups[7] = User->GetVisualEffectQuality();
+				QualityGroups[8] = User->GetFoliageQuality();
+				QualityGroups[9] = User->GetShadingQuality();
+				QualityGroups[10] = User->GetLandscapeQuality();
 				RenderScale = FMath::RoundToInt(User->GetResolutionScaleNormalized() * 100.f);
 			}
 		}
@@ -139,7 +149,17 @@ namespace
 				User->SetVSyncEnabled(bVSync);
 				User->SetFrameRateLimit(FrameLimit);
 				User->SetFullscreenMode(WindowMode);
-				User->SetOverallScalabilityLevel(Quality);
+				User->SetViewDistanceQuality(QualityGroups[0]);
+				User->SetAntiAliasingQuality(QualityGroups[1]);
+				User->SetShadowQuality(QualityGroups[2]);
+				User->SetGlobalIlluminationQuality(QualityGroups[3]);
+				User->SetReflectionQuality(QualityGroups[4]);
+				User->SetPostProcessingQuality(QualityGroups[5]);
+				User->SetTextureQuality(QualityGroups[6]);
+				User->SetVisualEffectQuality(QualityGroups[7]);
+				User->SetFoliageQuality(QualityGroups[8]);
+				User->SetShadingQuality(QualityGroups[9]);
+				User->SetLandscapeQuality(QualityGroups[10]);
 				User->SetResolutionScaleNormalized(RenderScale / 100.f);
 				User->ApplySettings(false);
 				User->SaveSettings();
@@ -295,7 +315,10 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	bool bSavedMusic = false;
 	TestTrue(TEXT("music flag saved"), GConfig && GConfig->GetBool(TEXT("WS2.Audio"), TEXT("MusicEnabled"), bSavedMusic, GGameUserSettingsIni));
 	TestTrue(TEXT("saved music flag is on"), bSavedMusic);
-	TestEqual(TEXT("quality is back at high"), FMath::Max(0, User->GetOverallScalabilityLevel()), 2);
+	// UE's GetOverallScalabilityLevel includes resolution; the game's separate
+	// resolution selector must not turn a uniform High preset into "Low".
+	TestEqual(TEXT("quality groups are back at high"), WS2VideoOptions::QualityLevel(), 2);
+	TestEqual(TEXT("saved quality groups are back at high"), WS2VideoOptions::QualityLevel(Fresh), 2);
 	TestEqual(TEXT("render scale is back at 100"), WS2VideoOptions::ResolutionScalePercent(), 100);
 	TestEqual(TEXT("new start keeps the default render scale"),
 		Fresh ? FMath::RoundToInt(Fresh->GetResolutionScaleNormalized() * 100.f) : -1, 100);
@@ -331,18 +354,28 @@ bool FWS2OptionsQualityTest::RunTest(const FString& Parameters)
 
 	const int32 StartLevel = 2;
 	User->SetOverallScalabilityLevel(StartLevel);
+	User->SetResolutionScaleNormalized(.70f);
 	User->ApplySettings(false);
 	User->SaveSettings();
+	TestEqual(TEXT("quality ignores independently selected render scale"), WS2VideoOptions::QualityLevel(), 2);
+	TestEqual(TEXT("starting render scale"), WS2VideoOptions::ResolutionScalePercent(), 70);
 
 	const int32 Expected[] = { 3, 0, 1, 2 };
 	for (const int32 Next : Expected)
 	{
 		TestEqual(TEXT("button reports the next quality level"), WS2VideoOptions::CycleQuality(), Next);
-		TestEqual(TEXT("live level follows the button"), FMath::Max(0, User->GetOverallScalabilityLevel()), Next);
+		TestEqual(TEXT("all live quality groups follow the button"), WS2VideoOptions::QualityLevel(), Next);
+		TestEqual(TEXT("quality selection preserves live render scale"), WS2VideoOptions::ResolutionScalePercent(), 70);
 		UGameUserSettings* Fresh = ReloadFromDisk();
-		TestEqual(TEXT("saved level follows the button"),
-			Fresh ? FMath::Max(0, Fresh->GetOverallScalabilityLevel()) : -1, Next);
+		TestEqual(TEXT("all saved quality groups follow the button"), WS2VideoOptions::QualityLevel(Fresh), Next);
+		TestEqual(TEXT("quality selection preserves saved render scale"),
+			Fresh ? FMath::RoundToInt(Fresh->GetResolutionScaleNormalized() * 100.f) : -1, 70);
 	}
+	User->SetTextureQuality(1);
+	TestEqual(TEXT("mixed quality groups report custom"), WS2VideoOptions::QualityLevel(), -1);
+	TestEqual(TEXT("custom quality label"), FString(WS2VideoOptions::QualityLabel(-1)), FString(TEXT("INDIVIDUELL")));
+	TestEqual(TEXT("cycling a custom preset selects low"), WS2VideoOptions::CycleQuality(), 0);
+	TestEqual(TEXT("custom cycle still preserves render scale"), WS2VideoOptions::ResolutionScalePercent(), 70);
 	TestEqual(TEXT("quality label"), FString(WS2VideoOptions::QualityLabel(0)), FString(TEXT("NIEDRIG")));
 	TestEqual(TEXT("top quality label"), FString(WS2VideoOptions::QualityLabel(3)), FString(TEXT("EPISCH")));
 
@@ -365,19 +398,23 @@ bool FWS2OptionsResolutionTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	User->SetOverallScalabilityLevel(2);
 	User->SetResolutionScaleNormalized(1.f);
 	User->ApplySettings(false);
 	User->SaveSettings();
 	TestEqual(TEXT("starts at 100 percent"), WS2VideoOptions::ResolutionScalePercent(), 100);
+	TestEqual(TEXT("starts with high quality groups"), WS2VideoOptions::QualityLevel(), 2);
 
 	const int32 Expected[] = { 85, 70, 55, 100 };
 	for (const int32 Next : Expected)
 	{
 		TestEqual(TEXT("button reports the next scale"), WS2VideoOptions::CycleResolutionScale(), Next);
 		TestEqual(TEXT("live scale follows the button"), WS2VideoOptions::ResolutionScalePercent(), Next);
+		TestEqual(TEXT("render scale preserves live quality groups"), WS2VideoOptions::QualityLevel(), 2);
 		UGameUserSettings* Fresh = ReloadFromDisk();
 		TestEqual(TEXT("saved scale follows the button"),
 			Fresh ? FMath::RoundToInt(Fresh->GetResolutionScaleNormalized() * 100.f) : -1, Next);
+		TestEqual(TEXT("render scale preserves saved quality groups"), WS2VideoOptions::QualityLevel(Fresh), 2);
 	}
 
 	Original.Restore();

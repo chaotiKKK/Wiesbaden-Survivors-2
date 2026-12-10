@@ -1192,7 +1192,7 @@ namespace
 			TAttribute<FText>::CreateLambda([]()
 			{
 				const UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-				const int32 Level = User ? FMath::Max(0, User->GetOverallScalabilityLevel()) : 2;
+				const int32 Level = User ? WS2VideoOptions::QualityLevel(User) : 2;
 				return FText::FromString(FString::Printf(TEXT("Qualität  ·  %s"), WS2VideoOptions::QualityLabel(Level)));
 			}),
 			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::CycleQuality(); }), bTouch);

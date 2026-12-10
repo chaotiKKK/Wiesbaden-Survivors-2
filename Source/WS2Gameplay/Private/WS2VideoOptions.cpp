@@ -54,7 +54,42 @@ int32 WS2VideoOptions::ResolutionScalePercent()
 const TCHAR* WS2VideoOptions::QualityLabel(int32 Level)
 {
 	static const TCHAR* Labels[] = { TEXT("NIEDRIG"), TEXT("MITTEL"), TEXT("HOCH"), TEXT("EPISCH") };
+	if (Level < 0)
+	{
+		return TEXT("INDIVIDUELL");
+	}
 	return Labels[FMath::Clamp(Level, 0, 3)];
+}
+
+int32 WS2VideoOptions::QualityLevel(const UGameUserSettings* User)
+{
+	if (!User)
+	{
+		return -1;
+	}
+	// UE's overall preset also compares ResolutionQuality; the game exposes
+	// that independently, so compare every other scalability group instead.
+	const int32 Levels[] = {
+		User->GetViewDistanceQuality(), User->GetAntiAliasingQuality(),
+		User->GetShadowQuality(), User->GetGlobalIlluminationQuality(),
+		User->GetReflectionQuality(), User->GetPostProcessingQuality(),
+		User->GetTextureQuality(), User->GetVisualEffectQuality(),
+		User->GetFoliageQuality(), User->GetShadingQuality(), User->GetLandscapeQuality()
+	};
+	for (int32 Level : Levels)
+	{
+		if (Level != Levels[0])
+		{
+			return -1;
+		}
+	}
+	return Levels[0];
+}
+
+int32 WS2VideoOptions::QualityLevel()
+{
+	const UGameUserSettings* User = Settings();
+	return User ? QualityLevel(User) : 2;
 }
 
 bool WS2VideoOptions::ToggleVSync()
@@ -92,9 +127,11 @@ int32 WS2VideoOptions::CycleQuality()
 	{
 		return 0;
 	}
-	const int32 Current = FMath::Max(0, User->GetOverallScalabilityLevel());
-	const int32 Next = (Current + 1) % 4;
+	const int32 Current = QualityLevel(User);
+	const int32 Next = Current < 0 ? 0 : (Current + 1) % 4;
+	const float Resolution = User->GetResolutionScaleNormalized();
 	User->SetOverallScalabilityLevel(Next);
+	User->SetResolutionScaleNormalized(Resolution);
 	User->ApplySettings(false);
 	User->SaveSettings();
 	return Next;
