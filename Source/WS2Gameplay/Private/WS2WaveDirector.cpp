@@ -56,6 +56,8 @@ namespace
 	constexpr float MinArrivalSeparation = 0.08f;
 	constexpr float UnsafePlacementRetry = 0.18f;
 	constexpr float SpawnWarningLead = 0.64f;
+	constexpr float CatchUpLateSeconds = 1.0f;
+	constexpr float CatchUpWarningLead = 0.45f;
 
 }
 
@@ -689,11 +691,12 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		const int32 Wanted = FMath::Min3(WS2::WaveCadence::BeatSize(Wave, SpawnBeatIndex), Queue.Num(), RemainingCapacity);
 		const int32 ScheduledOrdinal = AlreadySpawned == 0 ? 0 : AlreadySpawned + Wanted / 2;
 		const float Due = WS2::WaveCadence::ScheduledSpawnTime(ScheduledOrdinal, WaveQueueSize, WaveDuration, Wave);
-		if (SpawnTimer > 0.f || Wanted <= 0 || Elapsed + SpawnWarningLead < Due || Elapsed + SpawnWarningLead >= WaveDuration)
+		const float Lead = Elapsed > Due + CatchUpLateSeconds ? CatchUpWarningLead : SpawnWarningLead;
+		if (SpawnTimer > 0.f || Wanted <= 0 || Elapsed + Lead < Due || Elapsed + Lead >= WaveDuration)
 		{
 			return;
 		}
-		if (!TryPlanSpawnBeat(Arena, Crowd, Wanted, GetWaveTimeLeft() - SpawnWarningLead))
+		if (!TryPlanSpawnBeat(Arena, Crowd, Wanted, GetWaveTimeLeft() - Lead))
 		{
 			++SpawnBeatAttempt;
 			SpawnTimer = UnsafePlacementRetry;
@@ -706,7 +709,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		}
 
 		PendingSpawnStartedAt = Now;
-		PendingSpawnAt = Now + SpawnWarningLead;
+		PendingSpawnAt = Now + Lead;
 		for (FSpawnEntry& Entry : PendingSpawns)
 		{
 			Entry.Serial = ++NextSpawnWarningSerial;
