@@ -95,17 +95,25 @@ Anteilen am Start-Pool.
 Der Bericht trennt ausdrücklich: Formel- und Datenprüfung, kein Auto-Zielen,
 kein Trefferbild, keine Android-Messung.
 
-**Engine-Stand:** Das Gate ist offen (47,4 GiB frei, `UE59_BUILD_ENV_OK`). Ein
-Build der geänderten Dateien war trotzdem nicht möglich: um 11:15 startete ein
-fremder echter Playtest im selben Arbeitsbaum (`-game`, PID 32904,
-`Build/playtest-20261210/`), und UnrealBuildTool bricht mit "Unable to build
-while Live Coding is active" ab, solange dieser Prozess die Modul-DLL hält.
-Der fremde Prozess wurde nicht beendet.
+**Ausgeführt (Engine, 10.12. 11:20–11:22):**
 
-**Nicht ausgeführt (Engine):** `Automation RunTests WS2.Combat.WaveEntry.VolleyScaling`,
-`WS2.Combat.Armor.Mitigation` und ein eigener Wellenlauf. Die laufende
-Modul-DLL stammt von 11:06 und enthält die Quelländerungen von 10:04; ob ein
-fremder Lauf sie schon ausübt, ist daraus nicht belegbar.
+- Gate: `UE59_BUILD_ENV_OK`, 47,4 GiB frei auf D:.
+- Von 11:15 bis 11:20 lief ein fremder echter Playtest im selben Arbeitsbaum
+  (`-game`, PID 32904). Solange er die Modul-DLL hielt, brach UnrealBuildTool mit
+  "Unable to build while Live Coding is active" ab. Der Prozess wurde nicht
+  beendet; nach seinem Ende um 11:20:30 war das Fenster frei.
+- Build: `Build.bat WiesbadenSurvivors2Editor Win64 Development` →
+  `Result: Succeeded`, 3 Unity-Blöcke neu kompiliert, `UnrealEditor-WS2Gameplay.dll`
+  gelinkt (37,8 s).
+- `Automation RunTests WS2.Combat.WaveEntry.VolleyScaling+WS2.Combat.Armor.Mitigation`
+  (`-nullrhi -unattended`): **2 Tests, 2 Erfolg, 0 Fehler, Exit 0**.
+  Bericht: `Build/AutomationReports/armor-floor/index.json`.
+- Die 16 Zeilen `LogAutomationTest: Error: Condition failed` beim Start stehen
+  auch im Lauf von 10:08 (16×) und kommen nicht aus diesen Tests.
+
+**Nicht ausgeführt:** ein eigener echter Wellenlauf mit Trefferbild. Der fremde
+Playtest endete in Welle 1 (20 Kills), also vor dem ersten gepanzerten Gegner
+(Panzer ab Welle 5). Er belegt die Untergrenze nicht.
 
 ## Offen
 
