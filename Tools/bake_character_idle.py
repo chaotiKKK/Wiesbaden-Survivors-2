@@ -1,9 +1,8 @@
 """Bake the one-frame walk-pose Idle takes for Jasmin and Ulrike.
 
-Run from the project root with Blender:
+Run from the project root with Blender 5.2 on PATH:
 
-  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b \
-    --python Tools/bake_character_idle.py
+  blender -b --python Tools/bake_character_idle.py
 
 The defaults read and write `Art/Export/Invasion/Meshy`. Use `--output-dir`
 after `--` to write to a temporary folder when checking the script without

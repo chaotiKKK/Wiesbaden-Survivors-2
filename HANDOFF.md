@@ -7,21 +7,21 @@ Dieser Abschnitt ist der **aktuelle** Stand für Jasmin, Ulrike und Henry.
 importiert“ behaupten, sind ausdrücklich **historisch** und durch diesen
 Abschnitt überholt.
 
-- Kandidat: `D:/WS2-Candidate-20261210/WiesbadenSurvivors2`, Branch
+- Kandidat: Projektwurzel `WiesbadenSurvivors2`, Branch
   `ws2/characters-candidate-20261210` von `1b93111`, mit dem unveränderten
   Arbeitsstand des Figuren-Worktrees (Source/Content) als Ausgangsbasis.
-- Quellen: `D:/WS2-Charakter-Fix-20261209` (Jasmin/Ulrike) und
-  `D:/WS2-Henry-Rig-20261209` (Henry). Die kombinierten Import-FBX liegen
-  repo-lokal unter `Art/Export/Invasion/Meshy/`; SHA-256 und Importpfade in
+- Quellen: externe Fix-/Rig-Arbeitskopien für Jasmin/Ulrike und Henry; sie
+  sind nicht Importquelle. Die kombinierten Import-FBX liegen repo-lokal unter
+  `Art/Export/Invasion/Meshy/`; SHA-256 und Importpfade in
   `Docs/Charakter-Import-20261210.md`.
 - Maßstab: **1.700 m** für die Erwachsenen; Henry 0,586 m. Begründung gegen
   Kapsel (Radius 34), Gates (90–94 uu), Kamera und die bestehenden
   Figurenziele (Jasmin 126, Ulrike 120) im selben Dokument.
 - Ergebnis: `/Game/Art/Invasion/Meshy/{Jasmin,Ulrike,Henry}` mit
   `SK_<Name>` und separaten Idle/Walk/Run-Takes; Henry zusätzlich Growl und
-  Lunge. Die 1.800-m-Kopien liegen vollständig unter
-  `D:/WS2-Charakter-Fix-20261209/06-1.800-Alternativen/` (zehn GLBs, Hashes,
-  README); Audio Welle 2, Porträts/Titelbild und 1.1.13 werden nicht angefasst.
+  Lunge. Die 1.800-m-Kopien liegen vollständig im externen, nicht
+  versionierten Archiv `06-1.800-Alternativen/` (zehn GLBs, Hashes, README);
+  Audio Welle 2, Porträts/Titelbild und 1.1.13 werden nicht angefasst.
 - Der Kandidat bindet die Meshes in `WS2PlayerPawn`/`WS2HeroPreview` und
   Henrys 66-Knochen-Rig samt fünf Clipzuständen in `AWS2Henry`.
 - Import v2: `import_uniform_scale=0.01`, echte Körper-Meshes statt der

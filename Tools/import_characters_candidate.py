@@ -18,7 +18,7 @@ The scale decision is 1.700 m for the adults. `BuildHeroRig` keeps the existing
 world targets (Jasmin 126, Ulrike 120) so the imported mesh does not change the
 collision radius (34 uu), camera framing (about 25 m above the plane) or the
 door clearances. Henry is normalised to 58.6 cm at the same time. The source
-1.800 m copies remain in D:/WS2-Charakter-Fix-20261209 as alternates; they are
+1.800 m copies remain outside this repository as untracked alternates; they are
 not imported because the repaired neck/foot pass is the 1.700 m set.
 
 The import stores the real body mesh (not the Meshy helper sphere) at a 0.01

@@ -2,26 +2,26 @@
 	"devices": [
 		{
 			"deviceName": "Omenbert",
-			"instance": "BCA7E7934FF12BDD31DA38BAE809B1DF",
-			"instanceName": "Omenbert-43868",
+			"instance": "7C77EE66446201C118154097BCD0E529",
+			"instanceName": "Omenbert-25144",
 			"platform": "WindowsEditor",
 			"oSVersion": "Windows 11 (26H2) [10.0.26300.9974] ",
 			"model": "Default",
 			"gPU": "AMD Radeon(TM) 860M Graphics",
 			"cPUModel": "AMD Ryzen AI 7 350 w/ Radeon 860M              ",
 			"rAMInGB": 32,
-			"renderMode": "D3D12_SM6",
-			"rHI": "D3D12 (SM6)",
+			"renderMode": "SM6",
+			"rHI": "",
 			"appInstanceLog": ""
 		}
 	],
-	"reportCreatedOn": "2026.12.10-10.15.29",
+	"reportCreatedOn": "2026.12.10-10.27.57",
 	"succeeded": 1,
 	"succeededWithWarnings": 0,
 	"failed": 0,
 	"notRun": 0,
 	"inProcess": 0,
-	"totalDuration": 0.15007999539375305,
+	"totalDuration": 0.51290130615234375,
 	"comparisonExported": false,
 	"comparisonExportDirectory": "",
 	"tests": [
@@ -31,10 +31,10 @@
 			"tags": [],
 			"state": "Success",
 			"deviceInstance": [
-				"BCA7E7934FF12BDD31DA38BAE809B1DF"
+				"7C77EE66446201C118154097BCD0E529"
 			],
-			"duration": 0.15007999539375305,
-			"dateTime": "2026.12.10-10.15.29",
+			"duration": 0.51290130615234375,
+			"dateTime": "2026.12.10-10.27.56",
 			"entries": [],
 			"warnings": 0,
 			"errors": 0,

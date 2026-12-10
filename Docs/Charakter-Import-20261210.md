@@ -40,11 +40,11 @@ UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -unattended -nop4 -nosplash \
   -NoLiveCoding -ExecutePythonScript="Tools/import_character_idle.py"
 ```
 
-Die Idle-FBX davor (optional, bereits im Repo):
+Die Idle-FBX davor (optional, bereits im Repo; Blender 5.2 muss im `PATH`
+liegen):
 
 ```
-"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b \
-  --python Tools/bake_character_idle.py
+blender -b --python Tools/bake_character_idle.py
 ```
 
 Der zweite Lauf überschreibt nur `SK_Jasmin_Idle` und `SK_Ulrike_Idle`; der
@@ -56,11 +56,11 @@ LODs entstehen bewusst erst danach über `RegenerateLOD`.
 ## Maßstab: 1.700 m
 
 Die **1.700-m-Fixdateien** werden importiert. Die 1.800-m-Kopien liegen als
-vollständiger, benannter Alternativsatz unter
-`D:/WS2-Charakter-Fix-20261209/06-1.800-Alternativen/` (Jasmin und Ulrike,
-je Stand/Walking/Running/LOD1/LOD2; Faktor `1800/1700`, Hashes in
-`SHA256.txt`, Begründung in `README.md`). Verifiziert: Stand-Mesh-Höhe je
-1,800 m. Beide Varianten bleiben damit auffindbar; importiert ist 1.700 m.
+vollständiger, benannter Alternativsatz im externen, nicht versionierten
+Archiv `06-1.800-Alternativen/` (Jasmin und Ulrike, je
+Stand/Walking/Running/LOD1/LOD2; Faktor `1800/1700`, Hashes in `SHA256.txt`,
+Begründung in `README.md`). Verifiziert: Stand-Mesh-Höhe je 1,800 m. Beide
+Varianten bleiben damit auffindbar; importiert ist 1.700 m.
 
 Technische Begründung gegen die bestehende Welt:
 
@@ -107,16 +107,19 @@ eine nachträgliche Weltvergrößerung.
   Bake-Quellen im Repo: `Art/Export/Invasion/Meshy/Jasmin_Candidate_v2.fbx`
   (SHA-256 `99dd4fa7…4715b`) und
   `Art/Export/Invasion/Meshy/Ulrike_Candidate_v2.fbx` (`2f3fc027…7a87c`).
-  Reproduktion:
+  Reproduktion (Blender 5.2 im `PATH`):
 
   ```
-  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b \
-    --python Tools/bake_character_idle.py
+  blender -b --python Tools/bake_character_idle.py
   ```
 
   Das Skript schreibt die Ein-Frame-FBX nach `Art/Export/Invasion/Meshy`;
   ein abweichender Byte-Hash ist möglich, weil Blender den FBX-Container neu
   schreibt. Die Pose (ein Frame aus `|Walk`) ist die geprüfte Zusage.
+  Reproduktionslauf am 2026-12-10: Exit 0, je ein Frame `(1.0, 1.0)`, je 28
+  Armature-Bones; die Ausgabe ging in einen temporären Ordner und die
+  committeten FBX blieben unverändert. Die Byte-Hashes der Ausgabe
+  (`78f7bdbc…921c` / `6b620229…2219`) weichen wie dokumentiert ab.
 * Henry ist ein `USkeletalMeshComponent`-Actor mit fünf Clipzuständen; die
   Primitivfigur bleibt nur als Fallback, falls das Asset fehlt.
 * Der Grip fällt auf `hand_r` zurück, wenn weder `grip_r` noch `RightHand`
@@ -162,6 +165,50 @@ Hinweis: `height_cm` im JSON ist die **Asset-Höhe** (170/170/58,6 uu, aus
 `bounds`). Das frühere Laufzeitziel steht getrennt als `runtime_height_cm`
 (Jasmin 126, Ulrike 120, Henry 58,6).
 
+### Evidence-Prüfung
+
+`python Tools/check_character_evidence.py` liest den committeten Stand ohne
+Unreal und prüft: Importbericht und Quellen, die exakten Assertions im Test,
+die drei Messwert-Tabellen, die FBX-Hashes, die Abwesenheit absoluter Pfade in
+der Importkette, genau einen Teststart/-abschluss, die Trace-Zählungen und die
+Screenshots. Der Lauf endet mit `PASS`; das Skript ändert keine Datei.
+
+### Einordnung der 16 Bootstrap-Zeilen
+
+Die rohe Datei `Evidence/character_asset_test_final.log` enthält 16 Zeilen
+`LogAutomationTest: Error: Condition failed`. Sie stehen **vor**
+`LogEngine: Initializing Engine...` und **vor** dem einzigen
+`Test Started. Name={CandidateAssets}`. Ihre Herkunft ist die
+Engine-Smoke-Suite: `LaunchEngineLoop.cpp` ruft beim Start
+`FAutomationTestFramework::RunSmokeTests()` auf (Aufruf bei
+`LaunchEngineLoop.cpp:4524-4528`, daneben `:4225`); diese Funktion führt alle
+Tests mit `SmokeFilter` aus und schreibt deren Diagnosen über
+`LogAutomationTest` (`AutomationTest.cpp:538-599`). Die fünf unmittelbar
+davorstehenden `LogTemp: Error test: …`-Zeilen stammen aus dem
+Engine-Smoke-Test `UnifiedErrorTest_StructuredLogSmoke`
+(`UnifiedErrorTests.cpp:973-997`) und belegen, dass die Smoke-Suite läuft.
+
+`WS2CharacterAssetTest.cpp` verwendet kein `CHECK`-Makro und erzeugt keine
+nackte `Condition failed`-Zeile; seine Fehler tragen benannte Meldungen. Die
+16 Zeilen können deshalb nicht aus `WS2.Characters.CandidateAssets` stammen.
+Der Automationsreport enthält genau diesen einen Test mit `state=Success`,
+`warnings=0`, `errors=0`. Das Prüfskript erzwingt zusätzlich: genau ein Start,
+genau ein Abschluss, alle 16 Zeilen vor dem Start und keine danach. Damit ist
+belegt, dass die Bootstrap-Diagnosen den Kandidatentest nicht verändern. Eine
+Aussage über den Zustand der fremden Engine-Smoke-Suite ist damit bewusst
+nicht verbunden.
+
+### Warum die Erwartungswerte dreifach stehen
+
+Die Werte stehen bewusst an drei Stellen: im Test als unabhängige
+Compile-Zeit-Assertion, im Importbericht als Messergebnis des Asset-Laufs und
+in der Tabelle dieser Doku als menschenlesbarer Nachweis. Würde der Test seine
+Erwartung aus dem Importbericht laden, könnte ein falscher Import seine eigene
+Prüfung definieren; die Assertions wären nicht mehr unabhängig. Eine
+Zusammenführung würde also die Prüfung schwächen. `Tools/check_character_evidence.py`
+vergleicht alle drei Kopien und die Hashes, ohne Assertions, Messwerte oder
+Bericht zu verändern.
+
 ### Laufzeit
 
 * Jasmin von vorn: `Evidence/jasmin_front_Final.png`; Dreiviertel:
@@ -191,8 +238,8 @@ Hinweis: `height_cm` im JSON ist die **Asset-Höhe** (170/170/58,6 uu, aus
   `-ws2charfront`/`-ws2charquarter`); die Spielkamera bleibt unverändert.
   Die Kamera leitet die Blickachse aus dem sichtbaren Rig ab (Rig-Rechtsvektor
   = Körperfront), damit „Front“ auch bei gedrehtem Ziel wirklich frontal ist;
-  „Dreiviertel“ liegt 45° daneben. Der fremde UE-Prozess und `D:/WS2-R114`
-  wurden nicht angefasst.
+  „Dreiviertel“ liegt 45° daneben. Der fremde UE-Prozess und der fremde
+  R114-Checkout wurden nicht angefasst.
 
 ### Build
 
