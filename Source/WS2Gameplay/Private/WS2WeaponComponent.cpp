@@ -42,6 +42,23 @@ namespace
 		return bTrace;
 	}
 
+	// Auto-aim fires at the target's current position. Slow projectiles need the
+	// predicted position instead, or a walking enemy is missed by a full body
+	// width at range. -ws2nolead restores the old point-blank aim for A/B runs.
+	bool LeadMovingTargets()
+	{
+		static const bool bLead = !FParse::Param(FCommandLine::Get(), TEXT("ws2nolead"));
+		return bLead;
+	}
+
+	// Gute Ratschläge and the other pierce weapons advertise follow-through
+	// hits. -ws2nopierceaim restores nearest-body targeting for A/B runs.
+	bool AimThroughPierceLines()
+	{
+		static const bool bLineAim = !FParse::Param(FCommandLine::Get(), TEXT("ws2nopierceaim"));
+		return bLineAim;
+	}
+
 	void TraceDartReload(const AWS2PlayerPawn& Pawn, const TCHAR* Phase, int32 Rounds)
 	{
 		if (TraceDarts())
@@ -70,6 +87,11 @@ void UWS2WeaponComponent::BeginPlay()
 	{
 		SetWeapon(TEXT("pistol"));
 	}
+}
+
+void UWS2WeaponComponent::ResetProofRandomStream()
+{
+	Rng = FWS2Rng(0xC0FFEEull);
 }
 
 void UWS2WeaponComponent::ClearWeapon()
@@ -374,9 +396,48 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		TargetRange = ChainRange(TierData);
 	}
-	if (!Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura))
+	FVector2D TargetVelocity = FVector2D::ZeroVector;
+	const int32 PierceTargets = bMelee || bAura || bChain || bHose || bGiftblick || bDart
+		|| Def->Id == TEXT("getraenkekisten") ? 0
+		: FMath::Max(0.f, FMath::FloorToInt(TierData.Pierce + OwnerPawn->GetPierceBonus()));
+	const bool bPierceTarget = bProjectile && PierceTargets >= 1 && AimThroughPierceLines()
+		&& Crowd->FindBestPierceTarget(From, TargetRange, Clearance, PierceTargets, Target, &TargetVelocity);
+	if (!bPierceTarget && !Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura, &TargetVelocity))
 	{
 		return;
+	}
+
+	if (bProjectile && !bGiftblick && !bDart && Def->Id != TEXT("getraenkekisten") && LeadMovingTargets()
+		&& TargetVelocity.SizeSquared() > 1.0)
+	{
+		const EWS2WeaponStyle PredictStyle = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
+		const bool bCharge = Kind == TEXT("charge");
+		const bool bFastRound = PredictStyle == EWS2WeaponStyle::Brass || PredictStyle == EWS2WeaponStyle::Slug
+			|| PredictStyle == EWS2WeaponStyle::Scatter || PredictStyle == EWS2WeaponStyle::Rail;
+		const float ProjectileSpeed = TierData.Speed * (bFastRound ? 1.75f : bCharge ? 1.15f : 1.f);
+		if (ProjectileSpeed > 1.f)
+		{
+			const FVector2D ToTarget = Target - From;
+			const FVector2D AimDirection = ToTarget.GetSafeNormal();
+			const float FlightSeconds = FMath::Clamp(static_cast<float>(ToTarget.Size() / ProjectileSpeed), 0.f, 1.f);
+			FVector2D Lead = TargetVelocity * FlightSeconds;
+			if (bPierceTarget)
+			{
+				// Shift only along the firing line so the chosen pierce lane is kept.
+				Lead = AimDirection * FVector2D::DotProduct(Lead, AimDirection);
+			}
+			const FVector2D LeadTarget = Target + Lead.GetClampedToMaxSize(180.0);
+			FVector2D Probe = LeadTarget;
+			const AWS2Arena* Arena = GameMode->GetArena();
+			WS2ProjectileCover::FHit Wall;
+			const bool bLeadForward = FVector2D::DotProduct(LeadTarget - From, ToTarget) > 0.0;
+			const bool bLeadBlocked = !bLeadForward || (Arena && (Arena->ResolveCircle(Probe, Clearance)
+				|| WS2ProjectileCover::FirstContact(From, LeadTarget, Clearance, Arena->Blocks, Wall)));
+			if (!bLeadBlocked)
+			{
+				Target = LeadTarget;
+			}
+		}
 	}
 
 	if (bDart)
@@ -442,6 +503,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		return;
 	}
 
+	Crowd->BeginWeaponProofShot();
 	const WS2::FWeaponTier& TierData = Def->GetTier(Tier);
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const WS2::FElementDef* Element = TierData.Element.IsEmpty() ? nullptr : Db.FindElement(TierData.Element);

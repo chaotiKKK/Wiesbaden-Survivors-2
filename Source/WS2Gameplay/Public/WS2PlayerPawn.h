@@ -73,6 +73,7 @@ public:
 	/** Source multiplier applied before armor; shared with the evade proof. */
 	static float IncomingDamageMultiplier(EWS2IncomingDamage Kind);
 	const FWS2PlayerDamageCue& GetDamageCue() const { return DamageCue; }
+	double GetTotalDamageTaken() const;
 	void Heal(float Amount);
 	void ReviveAt(const FVector& Location);
 	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
@@ -237,13 +238,14 @@ private:
 	void FindTarget();
 	void SetHeroClip(const FString& Clip, int32 PinnedFrame = INDEX_NONE);
 	int32 HeroLocomotionFrame(bool bMoving) const;
-	FTransform MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
+	FTransform MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic = true) const;
 	void UpdateBodyPresentation(float DeltaSeconds, bool bEvading, bool bGameplaySuspended);
+	void UpdateVisualMotion(float DeltaSeconds, bool bMoving, bool bEvading, const FVector2D& Facing, float MeasuredSpeed);
 	void BuildVisual();
 	void BuildHeroRig();
 	void UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
 		bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds);
-	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
+	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic) const;
 	void UpdateWeaponPresentation();
 	void UpdateBladeForeground();
 	void UpdateCarriedWeaponPresentation(FName HeldKey);
@@ -299,6 +301,21 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> HeroRigTimeline = nullptr;
+
+	/** The delivered humanoid rigs ship as separate Idle/Walk/Run takes. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroIdleClip = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroWalkClip = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroRunClip = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> HeroCurrentClip = nullptr;
+
+	bool bHeroSeparateClips = false;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HeldWeapon;
@@ -430,6 +447,24 @@ private:
 	float HeroAttackTime = 50.f / 24.f;
 	float HeroEvadeTime = 75.f / 24.f;
 	bool bHeroHandPose = false;
+	float VisualMotionTime = 0.f;
+	float VisualGaitPhase = 0.f;
+	float VisualSpeed = 0.f;
+	float VisualTurnRate = 0.f;
+	float VisualLeanRoll = 0.f;
+	float VisualLeanPitch = 0.f;
+	float VisualBob = 0.f;
+	float VisualSway = 0.f;
+	FTransform StableHeroRigTransform = FTransform::Identity;
+	bool bStableHeroRigValid = false;
+	float VisualFacingYaw = 0.f;
+	float StopSettleAge = -1.f;
+	float EvadeRecoveryAge = -1.f;
+	float IdlePhaseOffset = 0.f;
+	bool bVisualWasMoving = false;
+	bool bVisualWasEvading = false;
+	bool bVisualMotionReady = false;
+	bool bHeroGaitWasMoving = false;
 	FString HeroClip;
 	int32 HeroPinnedFrame = INDEX_NONE;
 	FVector LastBodyPoseLocation = FVector::ZeroVector;

@@ -1,6 +1,7 @@
 #include "WS2HeroPreview.h"
 
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "AnimationRuntime.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -19,8 +20,10 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
+#include "WS2CharacterMotion.h"
 #include "WS2Data.h"
 #include "WS2HeroRigMaterial.h"
 #include "WS2InterfaceStyle.h"
@@ -34,9 +37,13 @@ namespace
 	const FName MeshyHand(TEXT("RightHand"));
 	constexpr float IdleClipEnd = 23.f / 24.f;
 	constexpr float IdlePlayRate = 0.72f;
+	constexpr float RunClipStart = 25.f / 24.f;
+	constexpr float RunClipEnd = 48.f / 24.f;
 	constexpr float WeaponActionStart = 50.f / 24.f;
 	constexpr float WeaponActionEnd = 73.f / 24.f;
 	constexpr float WeaponContactAt = (WeaponActionEnd - WeaponActionStart) * 0.42f;
+	constexpr float RunInSeconds = 0.60f;
+	constexpr float RunLeanPitch = -7.f;
 
 	bool UsePreviewWeaponLighting()
 	{
@@ -52,8 +59,10 @@ namespace
 	double GetModelForwardYaw(const USkeletalMesh& Mesh)
 	{
 		const FReferenceSkeleton& Ref = Mesh.GetRefSkeleton();
-		const int32 Foot = Ref.FindBoneIndex(FName(TEXT("RightFoot")));
-		const int32 Toe = Ref.FindBoneIndex(FName(TEXT("RightToeBase")));
+		const int32 Foot = Ref.FindBoneIndex(FName(TEXT("RightFoot"))) != INDEX_NONE
+			? Ref.FindBoneIndex(FName(TEXT("RightFoot"))) : Ref.FindBoneIndex(FName(TEXT("foot_r")));
+		const int32 Toe = Ref.FindBoneIndex(FName(TEXT("RightToeBase"))) != INDEX_NONE
+			? Ref.FindBoneIndex(FName(TEXT("RightToeBase"))) : Ref.FindBoneIndex(FName(TEXT("ball_r")));
 		if (Foot == INDEX_NONE || Toe == INDEX_NONE)
 		{
 			return 0.0;
@@ -317,7 +326,7 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	}
 	const bool bAkanusak = Id == TEXT("akanusak");
 	const FString Name = bAkanusak ? TEXT("Akanusak") : Id == TEXT("leonidas") ? TEXT("Leonidas") : Id == TEXT("sebbo") ? TEXT("Sebastian") :
-		Id == TEXT("sylvia") ? TEXT("Sylvia") : Id;
+		Id == TEXT("sylvia") ? TEXT("Sylvia") : Id == TEXT("jasmin") ? TEXT("Jasmin") : Id == TEXT("ulrike") ? TEXT("Ulrike") : Id;
 	const FString Package = FString::Printf(TEXT("SK_%s"), *Name);
 	const FString LegacyRoot = TEXT("/Game/Art/Invasion");
 	FString Folder = bAkanusak ? TEXT("/Game/Beta2/Akanusak") : FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, *Name);
@@ -331,10 +340,15 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	{
 		Model->SetVisibility(false);
 		Held->SetVisibility(false);
+		const FLinearColor HeroTint = !Hero->Color.IsEmpty()
+			? FLinearColor(FColor::FromHex(Hero->Color)) : FLinearColor(0.10f, 0.30f, 0.37f);
+		MissingTint = FLinearColor(HeroTint.R * 0.28f, HeroTint.G * 0.28f, HeroTint.B * 0.28f, 0.85f);
+		MissingHint = FText::FromString(FString::Printf(TEXT("%s - Vorschau folgt"), *Hero->Name));
 		return false;
 	}
 	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
-	const double Height = bAkanusak || Id == TEXT("leonidas") ? 109.0 : Id == TEXT("sebbo") ? 133.0 : 126.0;
+	const double Height = bAkanusak || Id == TEXT("leonidas") ? 109.0 : Id == TEXT("sebbo") ? 133.0
+		: Id == TEXT("ulrike") ? 120.0 : Id == TEXT("jasmin") ? 126.0 : 126.0;
 	const double Scale = Height / FMath::Max(1.0, Bounds.BoxExtent.Z * 2.0);
 	Model->SetAnimInstanceClass(nullptr);
 	Model->SetSkeletalMeshAsset(Mesh);
@@ -349,19 +363,45 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 		Camera->SetRelativeRotation((FVector(0.0, 0.0, Height * 0.51) - Position).Rotation());
 	}
 	Model->SetRelativeScale3D(FVector(Scale));
-	Model->SetRelativeLocation(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale);
+	ModelBaseLocation = FVector(-Bounds.Origin.X, -Bounds.Origin.Y, Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale;
+	Model->SetRelativeLocation(ModelBaseLocation);
 	Model->SetVisibility(true);
 	PreviewTimelineLength = 0.f;
 	bShowWeaponAction = false;
 	MotionTraceSamples = 0;
+	bSeparateClips = false;
+	SeparateIdleClip.Reset();
+	SeparateWalkClip.Reset();
+	SeparateRunClip.Reset();
 	if (UAnimSequence* Timeline = LoadObject<UAnimSequence>(nullptr,
 		*FString::Printf(TEXT("%s/%s_Anim.%s_Anim"), *Folder, *Package, *Package), nullptr, LOAD_NoWarn))
 	{
 		PreviewTimelineLength = Timeline->GetPlayLength();
+		Model->SetAnimInstanceClass(nullptr);
 		Model->PlayAnimation(Timeline, false);
 		Model->SetPlayRate(0.f);
 	}
-	GripBone = Model->DoesSocketExist(GripSocket) ? GripSocket : MeshyHand;
+	else if (Id == TEXT("jasmin") || Id == TEXT("ulrike"))
+	{
+		auto LoadSeparate = [&Folder, &Package](const TCHAR* Suffix)
+		{
+			const FString Asset = FString::Printf(TEXT("%s_%s"), *Package, Suffix);
+			return LoadObject<UAnimSequence>(nullptr,
+				*FString::Printf(TEXT("%s/%s.%s"), *Folder, *Asset, *Asset), nullptr, LOAD_NoWarn);
+		};
+		SeparateIdleClip = LoadSeparate(TEXT("Idle"));
+		SeparateWalkClip = LoadSeparate(TEXT("Walk"));
+		SeparateRunClip = LoadSeparate(TEXT("Run"));
+		bSeparateClips = SeparateIdleClip.IsValid() && SeparateRunClip.IsValid();
+		if (bSeparateClips)
+		{
+			Model->SetAnimInstanceClass(UAnimSingleNodeInstance::StaticClass());
+			Model->PlayAnimation(SeparateRunClip.Get(), true);
+			Model->SetPlayRate(1.f);
+		}
+	}
+	GripBone = Model->DoesSocketExist(GripSocket) ? GripSocket
+		: (Model->GetBoneIndex(FName(TEXT("hand_r"))) != INDEX_NONE ? FName(TEXT("hand_r")) : MeshyHand);
 
 	WeaponId = Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon;
 	const WS2::FWeaponDef* Def = Database.FindWeapon(WeaponId);
@@ -370,11 +410,14 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	bMeleeWeapon = Def && Def->Kind == TEXT("melee");
 	const FString WeaponPath = WS2WeaponVisual::StarterMeshPath(WS2WeaponVisual::ModelId(WeaponId, WeaponStyle));
 	Held->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *WeaponPath, nullptr, LOAD_NoWarn));
-	Held->SetVisibility(Held->GetStaticMesh() && Model->DoesSocketExist(GripBone));
+	Held->SetVisibility(Held->GetStaticMesh() &&
+		(Model->DoesSocketExist(GripBone) || Model->GetBoneIndex(GripBone) != INDEX_NONE));
 	bShowWeaponAction = Held->IsVisible() && PreviewTimelineLength >= WeaponActionEnd;
 	WS2PackageTrace::Write(FString::Printf(TEXT("HERO PREVIEW hero=%s mesh=%s weapon=%s grip=%s visible=%d material=%s forwardYaw=%.1f"),
 		*Id, *GetPathNameSafe(Mesh), *GetPathNameSafe(Held->GetStaticMesh()), *GripBone.ToString(), Held->IsVisible() ? 1 : 0,
 		*GetPathNameSafe(Model->GetMaterial(0)), ModelForwardYaw));
+	MissingHint = FText::GetEmpty();
+	MissingTint = FLinearColor::White;
 	return true;
 }
 
@@ -390,30 +433,74 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 	const double CameraYaw = Camera->GetRelativeLocation().Rotation().Yaw;
 	const double FacingYaw = CameraYaw - 18.0 + UserYaw + 8.0 * FMath::Sin(Seconds * 0.68f);
 	bool bWeaponAction = false;
+	bool bRun = false;
+	float RunPhase = 0.f;
 	WS2WeaponVisual::FAttackPose WeaponPose;
 	if (PreviewTimelineLength > UE_SMALL_NUMBER)
 	{
 		const float IdleLength = FMath::Min(IdleClipEnd, PreviewTimelineLength);
 		const float IdleSeconds = 2.f * IdleLength / IdlePlayRate;
-		const float LoopSeconds = bShowWeaponAction
-			? FMath::Fmod(Seconds, IdleSeconds + WeaponActionEnd - WeaponActionStart) : Seconds;
-		bWeaponAction = bShowWeaponAction && LoopSeconds >= IdleSeconds;
-		const float PoseTime = bWeaponAction
-			? FMath::Min(WeaponActionStart + LoopSeconds - IdleSeconds, WeaponActionEnd)
-			: FMath::Fmod(LoopSeconds * IdlePlayRate, IdleLength);
-		if (bWeaponAction)
+		const bool bCanRun = PreviewTimelineLength >= RunClipEnd - UE_SMALL_NUMBER;
+		const float RunSeconds = bCanRun ? (RunClipEnd - RunClipStart) / WS2CharacterMotion::BaseRunPlayRate : 0.f;
+		const float ActionSeconds = bShowWeaponAction ? WeaponActionEnd - WeaponActionStart : 0.f;
+		const float LoopTotal = IdleSeconds + RunSeconds + ActionSeconds;
+		const float RunIn = bCanRun ? RunInSeconds : 0.f;
+		float PoseTime = 0.f;
+
+		if (bCanRun && Seconds < RunIn)
 		{
-			// Play the gameplay response when the raised arm reaches the contact pose.
-			const float Age = LoopSeconds - IdleSeconds - WeaponContactAt;
-			const float Windup = WeaponId == TEXT("dart") ? WS2WeaponVisual::DartWindupSeconds : 0.f;
-			if (Age >= -Windup)
+			bRun = true;
+			RunPhase = FMath::Fmod(Seconds * WS2CharacterMotion::BaseRunPlayRate, RunClipEnd - RunClipStart) / (RunClipEnd - RunClipStart);
+			PoseTime = RunClipStart + FMath::Min(Seconds * WS2CharacterMotion::BaseRunPlayRate, RunClipEnd - RunClipStart - 0.001f);
+		}
+		else
+		{
+			const float LoopSeconds = LoopTotal > UE_SMALL_NUMBER
+				? FMath::Fmod(Seconds - RunIn, LoopTotal) : 0.f;
+			if (LoopSeconds < IdleSeconds)
 			{
-				WeaponPose = WS2WeaponVisual::AttackPose(WeaponId, WeaponStyle, bMeleeWeapon, Age);
+				PoseTime = FMath::Fmod(LoopSeconds * IdlePlayRate, IdleLength);
+			}
+			else if (bCanRun && LoopSeconds < IdleSeconds + RunSeconds)
+			{
+				const float RunElapsed = LoopSeconds - IdleSeconds;
+				bRun = true;
+				RunPhase = FMath::Fmod(RunElapsed * WS2CharacterMotion::BaseRunPlayRate, RunClipEnd - RunClipStart) / (RunClipEnd - RunClipStart);
+				PoseTime = RunClipStart + FMath::Min(RunElapsed * WS2CharacterMotion::BaseRunPlayRate, RunClipEnd - RunClipStart - 0.001f);
+			}
+			else if (bShowWeaponAction)
+			{
+				bWeaponAction = true;
+				const float ActionElapsed = LoopSeconds - IdleSeconds - RunSeconds;
+				PoseTime = FMath::Min(WeaponActionStart + ActionElapsed, WeaponActionEnd);
+				// Play the gameplay response when the raised arm reaches the contact pose.
+				const float Age = ActionElapsed - WeaponContactAt;
+				const float Windup = WeaponId == TEXT("dart") ? WS2WeaponVisual::DartWindupSeconds : 0.f;
+				if (Age >= -Windup)
+				{
+					WeaponPose = WS2WeaponVisual::AttackPose(WeaponId, WeaponStyle, bMeleeWeapon, Age);
+				}
+			}
+			else
+			{
+				PoseTime = FMath::Fmod(FMath::Max(0.f, LoopSeconds - IdleSeconds - RunSeconds) * IdlePlayRate, IdleLength);
 			}
 		}
+
+		const float Lift = bRun ? WS2CharacterMotion::FootfallLift(RunPhase) * 1.2f : 0.f;
+		const float Sway = bRun ? WS2CharacterMotion::BodySway(RunPhase) * 0.55f : 0.f;
+		const double SwayRadians = FMath::DegreesToRadians(FacingYaw);
+		const FVector Lateral(-FMath::Sin(SwayRadians), FMath::Cos(SwayRadians), 0.0);
+		Model->SetRelativeLocation(ModelBaseLocation + Lateral * Sway + FVector(0.0, 0.0, Lift));
 		Model->SetPosition(PoseTime, false);
 	}
-	Model->SetRelativeRotation(FRotator(WeaponPose.BodyPitch, FacingYaw - ModelForwardYaw, WeaponPose.BodyRoll));
+	else
+	{
+		Model->SetRelativeLocation(ModelBaseLocation);
+	}
+	const double RunYawSway = bRun ? WS2CharacterMotion::BodySway(RunPhase) * 1.5 : 0.0;
+	Model->SetRelativeRotation(FRotator(WeaponPose.BodyPitch + (bRun ? RunLeanPitch : 0.f),
+		FacingYaw - ModelForwardYaw + RunYawSway, WeaponPose.BodyRoll));
 	Model->RefreshBoneTransforms();
 	if (Held->IsVisible())
 	{
@@ -428,7 +515,8 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 			WS2PackageTrace::Write(FString::Printf(
 				TEXT("HERO PREVIEW MOTION hero=%s sample=%d t=%.3f phase=%s clip=%.3f yaw=%.2f gripLocal=(%.3f,%.3f,%.3f) "
 					"anchorError=%.4f weaponPitch=%.2f weaponYaw=%.2f weaponRoll=%.2f"),
-				*ActiveHero, ++MotionTraceSamples, Seconds, bWeaponAction ? TEXT("weapon") : TEXT("idle"),
+				*ActiveHero, ++MotionTraceSamples, Seconds,
+				bWeaponAction ? TEXT("weapon") : (bRun ? TEXT("run") : TEXT("idle")),
 				Model->GetPosition(), FacingYaw, LocalGrip.X, LocalGrip.Y, LocalGrip.Z,
 				FVector::Distance(GripPosition, Held->GetComponentLocation()), Mounted.Pitch,
 				FMath::FindDeltaAngleDegrees(AimYaw, Mounted.Yaw), Mounted.Roll));
@@ -477,6 +565,18 @@ int32 SWS2HeroPreview::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 		FSlateDrawElement::MakeBox(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(),
 			&PreviewBrush, ESlateDrawEffect::NoBlending, FLinearColor::White);
 		return LayerId;
+	}
+	if (!MissingHint.IsEmpty())
+	{
+		if (const FSlateBrush* WhiteBrush = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+		{
+			FSlateDrawElement::MakeBox(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(),
+				WhiteBrush, ESlateDrawEffect::None, MissingTint);
+		}
+		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(),
+			MissingHint.ToString(), FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), bTouchLayout ? 24 : 18),
+			ESlateDrawEffect::NoPixelSnapping, FLinearColor::White);
+		return LayerId + 1;
 	}
 	return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
 }

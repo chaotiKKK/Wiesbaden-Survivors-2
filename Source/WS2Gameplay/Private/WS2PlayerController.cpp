@@ -134,6 +134,40 @@ namespace
 		return Key.GetDisplayName(false);
 	}
 
+	FString HeroDifficultyLabel(const FString& HeroId)
+	{
+		static const TMap<FString, int32> Ranks = {
+			{TEXT("leonidas"), 1}, {TEXT("sylvia"), 2}, {TEXT("ulrike"), 3},
+			{TEXT("jasmin"), 4}, {TEXT("sebbo"), 5}
+		};
+		const int32* Rank = Ranks.Find(HeroId);
+		if (!Rank)
+		{
+			return TEXT("Weitere Figur");
+		}
+		static const TCHAR* const Bands[] = { TEXT(""), TEXT("Einsteiger"), TEXT("Leicht"),
+			TEXT("Mittel"), TEXT("Anspruchsvoll"), TEXT("Experte") };
+		return FString::Printf(TEXT("Stufe %d · %s"), *Rank, Bands[FMath::Clamp(*Rank, 1, 5)]);
+	}
+
+	FString HeroCombatStyle(const WS2::FWeaponDef* Weapon)
+	{
+		if (!Weapon)
+		{
+			return TEXT("—");
+		}
+		if (Weapon->Kind == TEXT("melee"))
+		{
+			return TEXT("Nahkampf");
+		}
+		if (Weapon->Kind == TEXT("projectile") || Weapon->Kind == TEXT("hitscan") || Weapon->Kind == TEXT("beam")
+			|| Weapon->Kind == TEXT("chain") || Weapon->Kind == TEXT("aura"))
+		{
+			return TEXT("Fernkampf");
+		}
+		return TEXT("—");
+	}
+
 	const WS2::FHeroDef* FindStandalonePreviewHero(ENetMode NetMode)
 	{
 		FString HeroId;
@@ -1281,13 +1315,22 @@ namespace
 		{
 			const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(Lobby->HeroIds[Index]);
 			const FString Name = Hero ? Hero->Name : Lobby->HeroIds[Index];
+			const FString Role = Hero ? Hero->Role : FString();
+			const WS2::FWeaponDef* CardWeapon = Hero
+				? WS2::FDatabase::Get().FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon)
+				: nullptr;
+			const FString WeaponLine = FString::Printf(TEXT("Startwaffe: %s · %s"),
+				CardWeapon ? *CardWeapon->Name : TEXT("—"), *HeroCombatStyle(CardWeapon));
+			const FString Difficulty = HeroDifficultyLabel(Hero ? Hero->Id : Lobby->HeroIds[Index]);
+			const float CardNameSize = bTouch ? 27.f : 17.f;
+			const float CardInfoSize = bTouch ? 19.f : 12.f;
 			TSharedPtr<SButton> Choice;
 			HeroGrid->AddSlot(Index % Columns, Index / Columns)
 			[
 				SAssignNew(Choice, SButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.ContentPadding(bTouch ? FMargin(12.f, 24.f) : FMargin(10.f, 15.f))
-				.HAlign(HAlign_Center)
+				.ContentPadding(bTouch ? FMargin(12.f, 18.f) : FMargin(9.f, 10.f))
+				.HAlign(HAlign_Fill)
 				.ButtonColorAndOpacity_Lambda([Lobby, Index]() -> FSlateColor
 				{
 					return Lobby->HeroIndex == Index ? FLinearColor(0.25f, 0.9f, 0.95f) : FLinearColor::White;
@@ -1299,10 +1342,43 @@ namespace
 					return FReply::Handled();
 				})
 				[
-					SNew(STextBlock)
-					.Text(FText::FromString(Name))
-					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-					.AutoWrapText(true)
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Lobby, Index, Name]()
+						{
+							return FText::FromString(Lobby->HeroIndex == Index
+								? FString::Printf(TEXT("GEWÄHLT · %s"), *Name) : Name);
+						})
+						.Font_Lambda([CardNameSize] { return WS2InterfaceStyle::Font(CardNameSize); })
+						.ColorAndOpacity(Value)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(Role))
+						.Font_Lambda([CardInfoSize] { return WS2InterfaceStyle::Font(CardInfoSize, false); })
+						.ColorAndOpacity(Muted)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(WeaponLine))
+						.Font_Lambda([CardInfoSize] { return WS2InterfaceStyle::Font(CardInfoSize, false); })
+						.ColorAndOpacity(Value)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(Difficulty))
+						.Font_Lambda([CardInfoSize] { return WS2InterfaceStyle::Font(CardInfoSize, false); })
+						.ColorAndOpacity(Accent)
+						.AutoWrapText(true)
+					]
 				]
 			];
 			if (Index == Lobby->HeroIndex)
@@ -1386,6 +1462,8 @@ namespace
 						else if (Weapon && (Weapon->Kind == TEXT("projectile") || Weapon->Kind == TEXT("hitscan")))
 						{ Details += TEXT("\nKampfstil: Fernkampf"); }
 						if (!Hero->Ability.Description.IsEmpty()) { Details += TEXT("\n") + Hero->Ability.Description; }
+						if (!Hero->Synergy.Description.IsEmpty()) { Details += FString::Printf(TEXT("\nTeam-Bonus: %s"), *Hero->Synergy.Description); }
+						Details += FString::Printf(TEXT("\nSchwierigkeit: %s"), *HeroDifficultyLabel(Hero->Id));
 						struct FStatLabel { const TCHAR* Key; const TCHAR* Label; };
 						const FStatLabel Labels[] = {{TEXT("maxHp"), TEXT("Leben")}, {TEXT("armor"), TEXT("Rüstung")},
 							{TEXT("dodge"), TEXT("Ausweichen")}, {TEXT("range"), TEXT("Reichweite")},
@@ -1908,6 +1986,7 @@ void AWS2PlayerController::BeginPlay()
 	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
 	const bool bCanRejoin = IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && !Reconnect->GetAddress().IsEmpty();
 	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bRunOutcomeProof
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lobbyproof"))
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
 		|| !GPendingManualLanTarget.IsEmpty()
 		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0)

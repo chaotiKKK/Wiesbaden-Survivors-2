@@ -31,7 +31,7 @@ namespace
 
 	constexpr FProofCase RunnerHold = {TEXT("runner_hold"), TEXT("runner"), EWS2MeleeKind::Runner, EProofMove::Hold, 0.29f, 12.f, 55.f};
 	constexpr FProofCase WalkerHold = {TEXT("walker_hold"), TEXT("walker"), EWS2MeleeKind::Walker, EProofMove::Hold, 0.52f, 23.f, 24.f};
-	constexpr FProofCase Cases[] =
+	constexpr FProofCase MeleeCases[] =
 	{
 		RunnerHold,
 		{TEXT("runner_evade"), TEXT("runner"), EWS2MeleeKind::Runner, EProofMove::Evade, 0.29f, 12.f, 55.f},
@@ -242,8 +242,8 @@ void AWS2Crowd::StepEnemyMeleeProof(float Dt)
 	}
 
 	const TCHAR* Mode = bLegacy ? TEXT("legacy") : TEXT("candidate");
-	const int32 CaseCount = bLegacy ? UE_ARRAY_COUNT(LegacyCases) : UE_ARRAY_COUNT(Cases);
-	const FProofCase& Case = (bLegacy ? LegacyCases : Cases)[Fixture.CaseIndex];
+	const int32 CaseCount = bLegacy ? UE_ARRAY_COUNT(LegacyCases) : UE_ARRAY_COUNT(MeleeCases);
+	const FProofCase& Case = (bLegacy ? LegacyCases : MeleeCases)[Fixture.CaseIndex];
 	const float Now = GetWorld()->GetTimeSeconds();
 	AWS2PlayerPawn* Target = Fixture.Pawn.Get();
 	auto FinishCase = [&](bool bPass, const TCHAR* Reason)

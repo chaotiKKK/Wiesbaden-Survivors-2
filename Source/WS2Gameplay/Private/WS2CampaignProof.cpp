@@ -1,6 +1,7 @@
 #include "WS2GameMode.h"
 
 #include "Engine/World.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "WS2Arena.h"
@@ -12,6 +13,7 @@
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WaveDirector.h"
+#include "WS2WeaponComponent.h"
 
 namespace
 {
@@ -19,6 +21,19 @@ namespace
 	constexpr double MeleeEscapeWindowSeconds = 0.10;
 	constexpr double PreferredEvadeTravel = 110.0;
 	constexpr double MinimumEvadeTravel = 60.0;
+
+	void WriteWeaponStats(const AWS2Crowd* Crowd, const AWS2PlayerPawn* Pawn, const TCHAR* Stage)
+	{
+		if (!Crowd || !Pawn)
+		{
+			return;
+		}
+		const UWS2WeaponComponent* Weapon = Pawn->GetWeapon();
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("CAMPAIGN PROOF WEAPON STATS stage=%s weapon=%s tier=%d %s"),
+			Stage, Weapon ? *Weapon->GetWeaponId() : TEXT("none"), Weapon ? Weapon->GetTier() : -1,
+			*Crowd->WeaponProofDiag()));
+	}
 
 	struct FCampaignEvade
 	{
@@ -100,6 +115,16 @@ namespace
 void AWS2GameMode::TickCampaignProof()
 {
 	static const bool bRequested = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproof"));
+	if (bRequested && bRunStarted && HasFinishedRun())
+	{
+		WriteWeaponStats(Crowd, PlayerPawn, TEXT("END"));
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("CAMPAIGN PROOF END wave=%d hp=%.2f time=%.3f"),
+			Director ? Director->GetWave() : 0, PlayerPawn ? PlayerPawn->Hp : 0.f,
+			GetWorld()->GetTimeSeconds()));
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		return;
+	}
 	if (!bRequested || GetNetMode() != NM_Standalone || bProofMode || !bRunStarted ||
 		HasFinishedRun() || !Director || !Arena || !IsValid(PlayerPawn) || PlayerPawn->bDown)
 	{
@@ -112,16 +137,101 @@ void AWS2GameMode::TickCampaignProof()
 		return;
 	}
 
+	if (!bCampaignProofLoadoutApplied)
+	{
+		bCampaignProofLoadoutApplied = true;
+		if (UWS2WeaponComponent* Primary = PlayerPawn->GetWeapon())
+		{
+			if (!CampaignProofWeapon.IsEmpty())
+			{
+				int32 Tier = CampaignProofWeaponTier;
+				if (Tier < 0 && Primary->GetDef())
+				{
+					Tier = Primary->GetDef()->Tiers.Num() - 1;
+				}
+				Primary->SetWeapon(CampaignProofWeapon, FMath::Max(0, Tier));
+			}
+		}
+		if (UWS2WeaponComponent* Primary = PlayerPawn->GetWeapon())
+		{
+			Primary->ResetProofRandomStream();
+		}
+		if (Crowd)
+		{
+			Crowd->ResetWeaponProofStats();
+			Crowd->ResetProofRandomStream();
+		}
+		CampaignProofMovementEpoch = GetWorld()->GetTimeSeconds();
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("CAMPAIGN PROOF LOADOUT weapon=%s tier=%d fixed=%d deterministic=%d"),
+			PlayerPawn->GetWeapon() ? *PlayerPawn->GetWeapon()->GetWeaponId() : TEXT("none"),
+			PlayerPawn->GetWeapon() ? PlayerPawn->GetWeapon()->GetTier() : -1,
+			bCampaignProofFixedLoadout ? 1 : 0, bCampaignProofDeterministic ? 1 : 0));
+	}
+
 	static const bool bMove = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofmove"));
 	static const bool bEvade = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofevade"));
+	static const bool bNoBuy = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofnobuy"));
+	static const double EvadeDelay = [] {
+		double Value = 0.0;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofevadedelay="), Value);
+		return FMath::Clamp(Value, 0.0, 1.5);
+	}();
+	static const int32 LastWave = [] {
+		int32 Value = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofwaves="), Value);
+		return FMath::Max(0, Value);
+	}();
 	const double Now = GetWorld()->GetTimeSeconds();
+
+	const int32 CurrentWave = Director->GetWave();
+	if (CampaignProofObservedWave != CurrentWave)
+	{
+		if (CampaignProofObservedWave > 0)
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF WAVE END wave=%d time=%.3f hp=%.2f maxhp=%.2f damage=%.2f"),
+				CampaignProofObservedWave, Now, PlayerPawn->Hp, PlayerPawn->MaxHp,
+				PlayerPawn->GetTotalDamageTaken() - CampaignProofDamageAtWaveStart));
+			WriteWeaponStats(Crowd, PlayerPawn, TEXT("WAVE_END"));
+		}
+		CampaignProofObservedWave = CurrentWave;
+		CampaignProofDamageAtWaveStart = PlayerPawn->GetTotalDamageTaken();
+	}
+	if (CurrentWave > 0 && Director->IsWaveActive() && CampaignProofWaveStartLogged != CurrentWave)
+	{
+		CampaignProofWaveStartLogged = CurrentWave;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("CAMPAIGN PROOF WAVE START wave=%d time=%.3f hp=%.2f maxhp=%.2f"),
+			CurrentWave, Now, PlayerPawn->Hp, PlayerPawn->MaxHp));
+	}
+
+	if (LastWave > 0 && Director->GetWave() >= LastWave && !Director->IsWaveActive())
+	{
+		static bool bCompleteLogged = false;
+		if (!bCompleteLogged)
+		{
+			bCompleteLogged = true;
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF WAVE END wave=%d time=%.3f hp=%.2f maxhp=%.2f damage=%.2f"),
+				CurrentWave, Now, PlayerPawn->Hp, PlayerPawn->MaxHp,
+				PlayerPawn->GetTotalDamageTaken() - CampaignProofDamageAtWaveStart));
+			WriteWeaponStats(Crowd, PlayerPawn, TEXT("COMPLETE"));
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF COMPLETE wave=%d hp=%.2f time=%.3f"),
+				CurrentWave, PlayerPawn->Hp, Now));
+		}
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		return;
+	}
 	if (!bCampaignProofAnnounced)
 	{
 		bCampaignProofAnnounced = true;
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("CAMPAIGN PROOF START arena=%s wave=%d move=%d invulnerable=%d hp=%.2f time=%.3f"),
+			TEXT("CAMPAIGN PROOF START arena=%s wave=%d move=%d invulnerable=%d nobuy=%d delay=%.2f last=%d hp=%.2f time=%.3f"),
 			*Arena->GetDef().Id, Director->GetWave(), bMove ? 1 : 0,
-			PlayerPawn->bInvulnerable ? 1 : 0, PlayerPawn->Hp, Now));
+			PlayerPawn->bInvulnerable ? 1 : 0, bNoBuy ? 1 : 0, EvadeDelay, LastWave,
+			PlayerPawn->Hp, Now));
 		if (bMove && bEvade)
 		{
 			WS2PackageTrace::Write(TEXT("CAMPAIGN PROOF CONTROL evade=visible_melee"));
@@ -133,32 +243,78 @@ void AWS2GameMode::TickCampaignProof()
 		if (bMove)
 		{
 			// Follow the open centre of the promenade through the same axes as player input.
-			const double Angle = Now * 0.92;
+			const double Angle = (Now - (CampaignProofMovementEpoch >= 0.0 ? CampaignProofMovementEpoch : 0.0)) * 0.92;
 			FVector2D Target = Arena->GetCenter() + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * 182.0;
 			Arena->ResolveCircle(Target, PlayerPawn->GetRadius() + 10.f);
 			const FVector2D At = PlayerPawn->GetArenaPos();
 			FVector2D Intent = (Target - At).GetClampedToMaxSize(64.0) / 64.0;
 			FCampaignEvade Evade;
-			if (bEvade && IsValid(Crowd) && Director->IsWaveActive() &&
+			const int32 Wave = Director->GetWave();
+
+			// A late input fires at its due time even if the melee attack has
+			// already resolved. The hit lands, then the dash still starts.
+			if (CampaignProofPendingEvadeSerial >= 0 && Now >= CampaignProofPendingEvadeAt)
+			{
+				Controller->RequestEvade();
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("CAMPAIGN PROOF EVADE INPUT wave=%d serial=%d kind=%d clear=0.00 dx=%.3f dy=%.3f hp=%.2f time=%.3f remaining=%.3f late=1"),
+					Wave, CampaignProofPendingEvadeSerial, CampaignProofPendingEvadeKind,
+					CampaignProofPendingEvadeHeading.X, CampaignProofPendingEvadeHeading.Y,
+					PlayerPawn->Hp, Now, CampaignProofPendingEvadeResolveAt - Now));
+				CampaignProofPendingEvadeSerial = -1;
+				CampaignProofPendingEvadeAt = -1.0;
+			}
+
+			if (bEvade && CampaignProofPendingEvadeSerial < 0 && IsValid(Crowd) && Director->IsWaveActive() &&
 				!PlayerPawn->IsEvading() && PlayerPawn->GetEvadeCooldownLeft() <= 0.f)
 			{
 				Evade = ChooseMeleeEvade(*Arena, *Crowd, *Controller, At, PlayerPawn->GetRadius(), Intent, Now);
 				if (Evade.Cue)
 				{
 					Intent = Evade.Heading;
+					if (CampaignProofDangerWave != Wave)
+					{
+						CampaignProofDangerWave = Wave;
+						int32 SafePaths = 0;
+						for (int32 Index = 0; Index < 16; ++Index)
+						{
+							const double SampleAngle = 2.0 * PI * Index / 16.0;
+							const FVector2D Direction(FMath::Cos(SampleAngle), FMath::Sin(SampleAngle));
+							const double Clear = WS2EvadePath::ClearDistance(*Arena, At, Direction,
+								PreferredEvadeTravel, PlayerPawn->GetRadius());
+							if (Clear >= MinimumEvadeTravel && !WS2EnemyMelee::Contains(
+								Evade.Cue->Start, Evade.Cue->End, Evade.Cue->HalfWidth,
+								At + Direction * MinimumEvadeTravel, PlayerPawn->GetRadius()))
+							{
+								++SafePaths;
+							}
+						}
+						WS2PackageTrace::Write(FString::Printf(
+							TEXT("CAMPAIGN PROOF DANGER wave=%d time=%.3f serial=%d kind=%d remaining=%.3f safe_paths=%d chosen_clear=%.2f hp=%.2f"),
+							Wave, Now, Evade.Cue->Serial, static_cast<int32>(Evade.Cue->Kind),
+							Evade.Cue->ResolveAt - Now, SafePaths, Evade.ClearTravel, PlayerPawn->Hp));
+					}
+					if (EvadeDelay <= 0.0)
+					{
+						Controller->RequestEvade();
+						WS2PackageTrace::Write(FString::Printf(
+							TEXT("CAMPAIGN PROOF EVADE INPUT wave=%d serial=%d kind=%d clear=%.2f dx=%.3f dy=%.3f hp=%.2f time=%.3f remaining=%.3f late=0"),
+							Wave, Evade.Cue->Serial, static_cast<int32>(Evade.Cue->Kind), Evade.ClearTravel,
+							Evade.Heading.X, Evade.Heading.Y, PlayerPawn->Hp, Now, Evade.Cue->ResolveAt - Now));
+					}
+					else
+					{
+						CampaignProofPendingEvadeSerial = Evade.Cue->Serial;
+						CampaignProofPendingEvadeKind = static_cast<int32>(Evade.Cue->Kind);
+						CampaignProofPendingEvadeAt = Now + EvadeDelay;
+						CampaignProofPendingEvadeResolveAt = Evade.Cue->ResolveAt;
+						CampaignProofPendingEvadeHeading = Evade.Heading;
+					}
 				}
 			}
 			const FVector2D Screen = AWS2ArenaCamera::WorldToScreenMovement(Intent);
 			PlayerPawn->MoveForward(static_cast<float>(Screen.Y));
 			PlayerPawn->MoveRight(static_cast<float>(Screen.X));
-			if (Evade.Cue)
-			{
-				Controller->RequestEvade();
-				WS2PackageTrace::Write(FString::Printf(
-					TEXT("CAMPAIGN PROOF EVADE INPUT wave=%d serial=%d kind=%d clear=%.2f dx=%.3f dy=%.3f hp=%.2f time=%.3f remaining=%.3f"),
-					Director->GetWave(), Evade.Cue->Serial, static_cast<int32>(Evade.Cue->Kind), Evade.ClearTravel,
-					Evade.Heading.X, Evade.Heading.Y, PlayerPawn->Hp, Now, Evade.Cue->ResolveAt - Now));
-			}
 		}
 		return;
 	}
@@ -178,6 +334,8 @@ void AWS2GameMode::TickCampaignProof()
 	const int32 Wave = Director->GetWave();
 	const bool bNeedsSustain = PlayerPawn->Hp < PlayerPawn->MaxHp * 0.6f;
 	const bool bReward = bLevelUpShop;
+	// The balance comparison keeps the starter loadout: paid offers are skipped.
+	// Free level-up rewards still resolve, otherwise the next wave blocks.
 	// Retain the campaign probe's one paid purchase per intermission. The
 	// merchant now stays open after buying, so confirm readiness separately.
 	const bool bMerchantPurchased = !bReward && !ShopEvents.IsEmpty() && !ShopEvents.Last().Pick.IsEmpty();
@@ -191,7 +349,8 @@ void AWS2GameMode::TickCampaignProof()
 		for (int32 Index = 0; !bMerchantPurchased && Index < ShopOffers.Num(); ++Index)
 		{
 			const FWS2ShopOffer& Offer = ShopOffers[Index];
-			if (!Offer.bAvailable || Offer.Revision != CampaignProofShopRevision || Offer.Cost < 0 ||
+			if ((bNoBuy && !bReward) ||
+				!Offer.bAvailable || Offer.Revision != CampaignProofShopRevision || Offer.Cost < 0 ||
 				Offer.Cost > Before || Tried.Contains(Index) ||
 				(Offer.Kind == TEXT("weapon") && !PlayerPawn->CanBuyWeapon(Offer.Id, Offer.Tier)))
 			{

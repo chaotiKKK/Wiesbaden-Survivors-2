@@ -12,6 +12,7 @@
 #include "Misc/Parse.h"
 #include "WS2PackageTrace.h"
 #include "WS2HeroHandPose.h"
+#include "WS2CharacterMotion.h"
 #include "WS2HeroRigMaterial.h"
 #include "WS2WeaponVisualProfile.h"
 
@@ -19,10 +20,21 @@ namespace
 {
 	const FName HeroGripBone(TEXT("grip_r"));
 	const FName MeshyHandBone(TEXT("RightHand"));
+	const FName UeHandBone(TEXT("hand_r"));
 
 	FName WeaponGripBone(const USkeletalMeshComponent& Rig)
 	{
-		return Rig.GetBoneIndex(HeroGripBone) != INDEX_NONE ? HeroGripBone : MeshyHandBone;
+		// The delivered humans use the UE mannequin hand_r bone; older Meshy
+		// characters use RightHand. Prefer an authored socket when present.
+		const FName Candidates[] = {HeroGripBone, UeHandBone, MeshyHandBone};
+		for (const FName Candidate : Candidates)
+		{
+			if (Rig.GetBoneIndex(Candidate) != INDEX_NONE)
+			{
+				return Candidate;
+			}
+		}
+		return HeroGripBone;
 	}
 
 	TOptional<FVector> ReadGripInRigSpace(const USkeletalMeshComponent& Rig)
@@ -47,13 +59,14 @@ namespace
 	}
 
 	FTransform RigPose(const FVector& Location, const FVector& Scale, const FVector2D& Facing,
-		const WS2WeaponVisual::FAttackPose& Motion)
+		const WS2WeaponVisual::FAttackPose& Motion, float ExtraPitch = 0.f, float ExtraRoll = 0.f, float ExtraZ = 0.f)
 	{
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
 		const FVector2D Right(-Facing.Y, Facing.X);
 		const FVector2D Shift = -Facing * Motion.Back + Right * Motion.Side;
-		return FTransform(FRotator(Motion.BodyPitch, Yaw, Motion.BodyRoll),
-			Location + FVector(Shift, Motion.Lift), Scale);
+		FVector Posed = Location + FVector(Shift, Motion.Lift);
+		Posed.Z += ExtraZ;
+		return FTransform(FRotator(Motion.BodyPitch + ExtraPitch, Yaw, Motion.BodyRoll + ExtraRoll), Posed, Scale);
 	}
 }
 
@@ -77,8 +90,23 @@ void AWS2PlayerPawn::BuildHeroRig()
 		Name = TEXT("Sebastian");
 		Height = 133.0;
 	}
+	else if (HeroId == TEXT("jasmin"))
+	{
+		Name = TEXT("Jasmin");
+		Height = 126.0;
+	}
+	else if (HeroId == TEXT("ulrike"))
+	{
+		Name = TEXT("Ulrike");
+		Height = 120.0;
+	}
 	USkeletalMesh* Mesh = nullptr;
 	UAnimSequence* Timeline = nullptr;
+	HeroIdleClip = nullptr;
+	HeroWalkClip = nullptr;
+	HeroRunClip = nullptr;
+	HeroCurrentClip = nullptr;
+	bHeroSeparateClips = false;
 	static const bool bLegacyRig = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyherovat"));
 	bool bMeshy = false;
 	if (!HeroId.IsEmpty() && !bLegacyRig && GetNetMode() != NM_DedicatedServer)
@@ -87,22 +115,37 @@ void AWS2PlayerPawn::BuildHeroRig()
 		const FString MeshyRoot = bAkanusak ? TEXT("/Game/Beta2/Akanusak") : FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, Name);
 		const FString Package = FString::Printf(TEXT("SK_%s"), Name);
 		if (HeroId == TEXT("leonidas") || bAkanusak || HeroId == TEXT("sylvia") || HeroId == TEXT("sebbo") ||
+			HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike") ||
 			HeroId == TEXT("scharfschuetze") || HeroId == TEXT("marleen"))
 		{
 			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"),
 				*MeshyRoot, *Package, *Package), nullptr, LOAD_NoWarn);
 			Timeline = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/%s_Anim.%s_Anim"),
 				*MeshyRoot, *Package, *Package), nullptr, LOAD_NoWarn);
-			bMeshy = Mesh && Timeline;
+			bMeshy = Mesh != nullptr;
 		}
-		if (!bMeshy)
+		if (!Mesh)
 		{
 			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *LegacyRoot, *Package, *Package));
 			Timeline = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/%s_Anim.%s_Anim"),
 				*LegacyRoot, *Package, *Package));
 		}
+		if (!Timeline && (HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike")))
+		{
+			auto LoadSeparateClip = [&MeshyRoot, &Name](const TCHAR* Suffix)
+			{
+				const FString Asset = FString::Printf(TEXT("SK_%s_%s"), Name, Suffix);
+				return LoadObject<UAnimSequence>(nullptr,
+					*FString::Printf(TEXT("%s/%s.%s"), *MeshyRoot, *Asset, *Asset), nullptr, LOAD_NoWarn);
+			};
+			HeroIdleClip = LoadSeparateClip(TEXT("Idle"));
+			HeroWalkClip = LoadSeparateClip(TEXT("Walk"));
+			HeroRunClip = LoadSeparateClip(TEXT("Run"));
+			bHeroSeparateClips = Mesh && HeroIdleClip && HeroWalkClip && HeroRunClip;
+			bMeshy = bHeroSeparateClips;
+		}
 	}
-	const bool bReady = Mesh && Timeline;
+	const bool bReady = Mesh && (Timeline || bHeroSeparateClips);
 	if (bReady && Height <= 0.0)
 	{
 		Height = FMath::Clamp(Mesh->GetImportedBounds().BoxExtent.Z * 1.44, 99.0, 156.0);
@@ -144,19 +187,37 @@ void AWS2PlayerPawn::BuildHeroRig()
 	HeroRigBaseLocation = FVector(0.0, 0.0, (Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale);
 	HeroRig->SetRelativeLocation(HeroRigBaseLocation);
 	HeroRig->SetRelativeScale3D(FVector(Scale));
-	// Each track samples a different part of the same imported timeline. The
-	// sequencer instance blends the evaluated skeletal poses, not their times.
-	HeroRig->SetAnimInstanceClass(UAnimSequencerInstance::StaticClass());
-	if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
+	if (bHeroSeparateClips)
 	{
-		Anim->UpdateAnimTrack(Timeline, 0, 0.f, 1.f, false);
+		// The delivered humans ship three separate takes. A single-node instance
+		// plays the selected take directly; UpdateHeroRig swaps it by gait.
+		// SetAnimationMode is required here: setting only the instance class can
+		// leave the component in its reference pose until the first clip swap.
+		HeroRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		// The delivered stand file is a static rest pose and has no authored
+		// idle take. Use the walk take at a low rate while standing instead of
+		// exposing a T-pose; moving gait still selects walk/run normally.
+		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.1f;
+		HeroCurrentClip = bIdleUsable ? HeroIdleClip : HeroWalkClip;
+		HeroRig->PlayAnimation(HeroCurrentClip, true);
+		HeroRig->SetPlayRate(bIdleUsable ? 1.f : 0.25f);
 	}
-	else if (HeroRig->IsRegistered())
+	else
 	{
-		// Keep the previous single-node presentation if the native blend
-		// instance could not be initialized on this device.
-		HeroRig->PlayAnimation(Timeline, false);
-		HeroRig->SetPlayRate(0.f);
+		// Each track samples a different part of the same imported timeline. The
+		// sequencer instance blends the evaluated skeletal poses, not their times.
+		HeroRig->SetAnimInstanceClass(UAnimSequencerInstance::StaticClass());
+		if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
+		{
+			Anim->UpdateAnimTrack(Timeline, 0, 0.f, 1.f, false);
+		}
+		else if (HeroRig->IsRegistered())
+		{
+			// Keep the previous single-node presentation if the native blend
+			// instance could not be initialized on this device.
+			HeroRig->PlayAnimation(Timeline, false);
+			HeroRig->SetPlayRate(0.f);
+		}
 	}
 	static const bool bOldMount = FParse::Param(FCommandLine::Get(), TEXT("ws2legacygripmount"));
 	if (!bOldMount)
@@ -203,22 +264,36 @@ void AWS2PlayerPawn::BuildHeroRig()
 	HeroEvadeWeight = 0.f;
 	HeroAttackTime = 50.f / 24.f;
 	HeroEvadeTime = 75.f / 24.f;
-	WS2PackageTrace::Write(FString::Printf(TEXT("HERO RIG hero=%s mesh=%s clip=%s height=%.1f grip=%d source=%s"),
-		*HeroId, *GetNameSafe(Mesh), *GetNameSafe(Timeline), Height, HeroRig->GetBoneIndex(WeaponGripBone(*HeroRig)),
-		bMeshy ? TEXT("meshy") : TEXT("blender")));
+	const FString ClipTrace = bHeroSeparateClips
+		? FString::Printf(TEXT("idle:%s,walk:%s,run:%s"), *GetNameSafe(HeroIdleClip), *GetNameSafe(HeroWalkClip), *GetNameSafe(HeroRunClip))
+		: GetNameSafe(Timeline);
+	WS2PackageTrace::Write(FString::Printf(
+		TEXT("HERO RIG hero=%s mesh=%s clip=%s height=%.1f grip=%s source=%s separateClips=%d clips=%d"),
+		*HeroId, *GetNameSafe(Mesh), *ClipTrace, Height, *WeaponGripBone(*HeroRig).ToString(),
+		bMeshy ? TEXT("meshy") : TEXT("blender"), bHeroSeparateClips ? 1 : 0,
+		bHeroSeparateClips ? 3 : (Timeline ? 1 : 0)));
 }
 
 void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
 	bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds)
 {
-	if (!HeroRig->GetSkeletalMeshAsset() || !HeroRigTimeline)
+	if (!HeroRig->GetSkeletalMeshAsset() || (!HeroRigTimeline && !bHeroSeparateClips))
 	{
 		return;
 	}
 
 	const float Dt = FMath::Max(0.f, DeltaSeconds);
 	const float CycleLength = 23.f / 24.f;
-	HeroLocomotionClock = FMath::Fmod(HeroLocomotionClock + Dt * (bMoving ? 1.55f : 0.72f), CycleLength);
+	const bool bGaitMoving = bMoving || bEvading;
+	if (bGaitMoving && !bHeroGaitWasMoving)
+	{
+		// Start the run on the contact pose instead of mid-stride.
+		HeroLocomotionClock = 0.f;
+	}
+	bHeroGaitWasMoving = bGaitMoving;
+	HeroLocomotionClock = FMath::Fmod(HeroLocomotionClock +
+		Dt * WS2CharacterMotion::GaitPlayRate(bGaitMoving, bEvading ? FMath::Max(VisualSpeed, 694.f) : VisualSpeed),
+		CycleLength);
 	HeroRigBlendTime = bEvading ? FMath::Min(0.67f, HeroRigBlendTime + Dt * 3.17f) : 0.f;
 	const float Cycle = HeroLocomotionClock;
 	if (bEvading)
@@ -230,16 +305,88 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 		HeroAttackTime = 50.f / 24.f + FMath::Clamp(AttackPhase, 0.f, 1.f) * CycleLength;
 	}
 
-	HeroRig->SetRelativeTransform(RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion));
-	if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
+	const FVector2D FacingDir = Facing.GetSafeNormal();
+	const FVector2D Right(-FacingDir.Y, FacingDir.X);
+	const float ForwardDot = FVector2D::DotProduct(LastEvadeHeading, FacingDir);
+	const float RightDot = FVector2D::DotProduct(LastEvadeHeading, Right);
+	const float ExtraPitch = VisualLeanPitch + WS2CharacterMotion::EvadeLeanPitch(HeroEvadeWeight, ForwardDot);
+	const float ExtraRoll = VisualLeanRoll + WS2CharacterMotion::EvadeLeanRoll(HeroEvadeWeight, RightDot);
+	const FVector RigLocation = HeroRigBaseLocation + FVector(Right.X, Right.Y, 0.0) * VisualSway;
+	// Keep one pose without cosmetic lean. Gameplay emitters and the eye beam use
+	// this pose; only the rendered rig and the held weapon use the leaned one.
+	StableHeroRigTransform = RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion);
+	bStableHeroRigValid = true;
+	HeroRig->SetRelativeTransform(RigPose(RigLocation, HeroRig->GetRelativeScale3D(), Facing, Motion,
+		ExtraPitch, ExtraRoll, VisualBob));
+
+	// Dev proof: report the stable gameplay origins next to the leaned visual
+	// socket. The delta must grow with the cosmetic motion, while the stable
+	// values stay on the un-leaned pose.
+	static const bool bTraceOrigin = FParse::Param(FCommandLine::Get(), TEXT("ws2origintrace"));
+	static double LastOriginTraceAt = -1.0;
+	const double OriginNow = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (bTraceOrigin && OriginNow - LastOriginTraceAt >= 0.25)
+	{
+		LastOriginTraceAt = OriginNow;
+		const FVector2D TraceDir = Facing.GetSafeNormal();
+		const FVector Aim = FVector(TraceDir, 0.0) * 9.0;
+		const FName Head(TEXT("Head"));
+		const FVector StableEye = GetEyeBeamOrigin(TraceDir);
+		const FVector VisualEye = HeroRig->GetBoneIndex(Head) != INDEX_NONE
+			? HeroRig->GetSocketLocation(Head) + FVector(0.0, 0.0, 7.0) + Aim
+			: GetActorLocation() + FVector(0.0, 0.0, 89.0) + Aim;
+		const FTransform Anchor = VisualAnchor ? VisualAnchor->GetComponentTransform() : GetActorTransform();
+		const TOptional<FVector> StableGrip = HeroRigGrip(Facing, Motion, false);
+		const TOptional<FVector> VisualGrip = HeroRigGrip(Facing, Motion, true);
+		const FVector StableGripWorld = StableGrip.IsSet() ? Anchor.TransformPosition(StableGrip.GetValue()) : FVector::ZeroVector;
+		const FVector VisualGripWorld = VisualGrip.IsSet() ? Anchor.TransformPosition(VisualGrip.GetValue()) : FVector::ZeroVector;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("HERO ORIGIN pawn=%s eyeStable=(%.2f,%.2f,%.2f) eyeVisual=(%.2f,%.2f,%.2f) eyeDelta=%.3f "
+				"gripStable=(%.2f,%.2f,%.2f) gripVisual=(%.2f,%.2f,%.2f) gripDelta=%.3f bob=%.2f leanPitch=%.2f leanRoll=%.2f speed=%.1f moving=%d"),
+			*GetName(), StableEye.X, StableEye.Y, StableEye.Z, VisualEye.X, VisualEye.Y, VisualEye.Z,
+			FVector::Distance(StableEye, VisualEye), StableGripWorld.X, StableGripWorld.Y, StableGripWorld.Z,
+			VisualGripWorld.X, VisualGripWorld.Y, VisualGripWorld.Z,
+			StableGrip.IsSet() && VisualGrip.IsSet() ? FVector::Distance(StableGripWorld, VisualGripWorld) : -1.f,
+			VisualBob, VisualLeanPitch, VisualLeanRoll, VisualSpeed, bMoving ? 1 : 0));
+	}
+
+	if (bHeroSeparateClips)
+	{
+		// The humanoid candidates have no combined timeline and no authored
+		// attack/evade take. Walk/run carries the gait; a held attack keeps the
+		// current locomotion pose instead of freezing the rig.
+		const bool bIdleUsable = HeroIdleClip && HeroIdleClip->GetPlayLength() > 0.1f;
+		UAnimSequence* Desired = bIdleUsable ? HeroIdleClip : HeroWalkClip;
+		if (bEvading)
+		{
+			Desired = HeroRunClip ? HeroRunClip : HeroIdleClip;
+		}
+		else if (bMoving)
+		{
+			Desired = (VisualSpeed < 170.f && HeroWalkClip) ? HeroWalkClip : (HeroRunClip ? HeroRunClip : HeroIdleClip);
+		}
+		if (Desired)
+		{
+			if (HeroCurrentClip != Desired)
+			{
+				HeroCurrentClip = Desired;
+				HeroRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				HeroRig->PlayAnimation(Desired, true);
+			}
+			const float ReferenceSpeed = Desired == HeroWalkClip ? 140.f : 260.f;
+			const float PlayRate = !bGaitMoving && !bIdleUsable ? 0.25f
+				: (Desired == HeroIdleClip ? 0.8f : FMath::Clamp(VisualSpeed / ReferenceSpeed, 0.65f, 1.8f));
+			HeroRig->SetPlayRate(PlayRate);
+		}
+	}
+	else if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
 	{
 		// Keep some locomotion visible during a running attack. While standing,
 		// the full attack can play; evade remains a full-body action.
-		constexpr float BlendSpeed = 8.f;
-		HeroRunWeight = FMath::FInterpConstantTo(HeroRunWeight, bMoving ? 1.f : 0.f, Dt, BlendSpeed);
+		HeroRunWeight = FMath::FInterpConstantTo(HeroRunWeight, bMoving ? 1.f : 0.f, Dt, bMoving ? 10.f : 8.f);
 		const float AttackTarget = bAttack && !bEvading ? (bMoving ? 0.72f : 1.f) : 0.f;
-		HeroAttackWeight = FMath::FInterpConstantTo(HeroAttackWeight, AttackTarget, Dt, BlendSpeed);
-		HeroEvadeWeight = FMath::FInterpConstantTo(HeroEvadeWeight, bEvading ? 1.f : 0.f, Dt, BlendSpeed);
+		HeroAttackWeight = FMath::FInterpConstantTo(HeroAttackWeight, AttackTarget, Dt, bAttack ? 14.f : 8.f);
+		HeroEvadeWeight = WS2CharacterMotion::EvadeBlend(HeroEvadeWeight, bEvading, 22.f, 7.f, Dt);
 		const float ActionAvailable = 1.f - HeroEvadeWeight;
 		const float LocomotionWeight = ActionAvailable * (1.f - HeroAttackWeight);
 		Anim->UpdateAnimTrack(HeroRigTimeline, 0, Cycle, LocomotionWeight * (1.f - HeroRunWeight), false);
@@ -254,14 +401,28 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 	}
 }
 
-TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const
+TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic) const
 {
 	const TOptional<FVector> Local = ReadGripInRigSpace(*HeroRig);
 	if (!Local.IsSet())
 	{
 		return {};
 	}
-	return RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion).TransformPosition(Local.GetValue());
+	const FVector2D FacingDir = Facing.GetSafeNormal();
+	const FVector2D Right(-FacingDir.Y, FacingDir.X);
+	if (!bCosmetic)
+	{
+		const FTransform Stable = bStableHeroRigValid ? StableHeroRigTransform
+			: RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion);
+		return Stable.TransformPosition(Local.GetValue());
+	}
+	const float ExtraPitch = VisualLeanPitch + WS2CharacterMotion::EvadeLeanPitch(HeroEvadeWeight,
+		FVector2D::DotProduct(LastEvadeHeading, FacingDir));
+	const float ExtraRoll = VisualLeanRoll + WS2CharacterMotion::EvadeLeanRoll(HeroEvadeWeight,
+		FVector2D::DotProduct(LastEvadeHeading, Right));
+	const FVector RigLocation = HeroRigBaseLocation + FVector(Right.X, Right.Y, 0.0) * VisualSway;
+	return RigPose(RigLocation, HeroRig->GetRelativeScale3D(), Facing, Motion,
+		ExtraPitch, ExtraRoll, VisualBob).TransformPosition(Local.GetValue());
 }
 
 int32 AWS2PlayerPawn::HeroLocomotionFrame(bool bMoving) const
@@ -271,18 +432,26 @@ int32 AWS2PlayerPawn::HeroLocomotionFrame(bool bMoving) const
 	return Clip.X + static_cast<int32>(Frame % FMath::Max(Clip.Y, 1));
 }
 
-FTransform AWS2PlayerPawn::MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const
+FTransform AWS2PlayerPawn::MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic) const
 {
 	const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
 	FVector Location = BodyCarryLocation;
 	double VisualYaw = Yaw;
+	const FVector2D Right(-Facing.Y, Facing.X);
 	if (bHeroHandPose)
 	{
 		// The rig faces local +Y. Move the visual body through the recoil so its hand stays on the grip.
 		VisualYaw -= 90.0;
-		const FVector2D Right(-Facing.Y, Facing.X);
 		const FVector2D Shift = -Facing * Motion.Back + Right * Motion.Side;
 		Location += FVector(Shift.X, Shift.Y, Motion.Lift);
+	}
+	if (bCosmetic)
+	{
+		// Visual-only weight: the collision capsule and the aim direction never move.
+		Location += FVector(Right.X, Right.Y, 0.0) * VisualSway;
+		Location.Z += VisualBob;
+		return FTransform(FRotator(Motion.BodyPitch + VisualLeanPitch, VisualYaw, Motion.BodyRoll + VisualLeanRoll),
+			Location, Body->GetRelativeScale3D());
 	}
 	return FTransform(FRotator(Motion.BodyPitch, VisualYaw, Motion.BodyRoll), Location, Body->GetRelativeScale3D());
 }
@@ -310,6 +479,104 @@ void AWS2PlayerPawn::SetHeroClip(const FString& Clip, int32 PinnedFrame)
 	HeroPinnedFrame = PinnedFrame;
 }
 
+void AWS2PlayerPawn::UpdateVisualMotion(float DeltaSeconds, bool bMoving, bool bEvading, const FVector2D& Facing, float MeasuredSpeed)
+{
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.1f);
+	if (Dt <= 0.f)
+	{
+		return;
+	}
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+	if (!bVisualMotionReady)
+	{
+		bVisualMotionReady = true;
+		VisualFacingYaw = Yaw;
+	}
+	const float DeltaYaw = FMath::UnwindDegrees(Yaw - VisualFacingYaw);
+	VisualFacingYaw = Yaw;
+	VisualTurnRate = FMath::FInterpTo(VisualTurnRate, FMath::Clamp(DeltaYaw / Dt, -1080.f, 1080.f), Dt, 10.f);
+
+	VisualMotionTime += Dt;
+	const float PreviousSpeed = VisualSpeed;
+	const float TargetSpeed = (bMoving || bEvading) ? FMath::Min(MeasuredSpeed, 1000.f) : 0.f;
+	VisualSpeed = FMath::FInterpTo(VisualSpeed, TargetSpeed, Dt, (bMoving || bEvading) ? 12.f : 8.f);
+	const float Accel = FMath::Clamp((VisualSpeed - PreviousSpeed) / Dt, -3000.f, 3000.f);
+
+	const bool bGaitMoving = bMoving || bEvading;
+	const bool bWasMoving = bVisualWasMoving;
+	if (bGaitMoving && !bWasMoving)
+	{
+		// Start the run on the contact pose instead of mid-stride.
+		VisualGaitPhase = 0.f;
+	}
+	bVisualWasMoving = bGaitMoving;
+	VisualGaitPhase = WS2CharacterMotion::AdvancePhase(VisualGaitPhase,
+		WS2CharacterMotion::GaitPlayRate(bGaitMoving, bEvading ? FMath::Max(VisualSpeed, 694.f) : VisualSpeed), Dt);
+
+	if (bEvading)
+	{
+		EvadeRecoveryAge = -1.f;
+	}
+	else
+	{
+		if (bVisualWasEvading)
+		{
+			EvadeRecoveryAge = 0.f;
+		}
+		if (EvadeRecoveryAge >= 0.f)
+		{
+			EvadeRecoveryAge += Dt;
+			if (EvadeRecoveryAge >= 0.20f)
+			{
+				EvadeRecoveryAge = -1.f;
+			}
+		}
+	}
+	bVisualWasEvading = bEvading;
+
+	if (bGaitMoving)
+	{
+		StopSettleAge = -1.f;
+	}
+	else if (bWasMoving)
+	{
+		StopSettleAge = 0.f;
+	}
+	else if (StopSettleAge >= 0.f)
+	{
+		StopSettleAge += Dt;
+		if (StopSettleAge >= 0.24f)
+		{
+			StopSettleAge = -1.f;
+		}
+	}
+
+	const float SpeedAlpha = FMath::Clamp(VisualSpeed / WS2CharacterMotion::BaseMoveSpeed, 0.f, 1.f);
+	const float Stop = StopSettleAge >= 0.f ? WS2CharacterMotion::StopDip(StopSettleAge) : 0.f;
+	const float EvadeRecovery = EvadeRecoveryAge >= 0.f ? WS2CharacterMotion::StopDip(EvadeRecoveryAge, 0.20f) : 0.f;
+	const float TargetBob = WS2CharacterMotion::FootfallLift(VisualGaitPhase) * 1.25f * SpeedAlpha
+		+ WS2CharacterMotion::IdleSway(VisualMotionTime, IdlePhaseOffset) * 0.30f * (1.f - SpeedAlpha)
+		+ (bEvading ? 0.4f : 0.f) - Stop * 1.0f - EvadeRecovery * 0.8f;
+	VisualBob = FMath::FInterpTo(VisualBob, FMath::Clamp(TargetBob, -0.9f, 1.8f), Dt, 16.f);
+
+	const float TargetRoll = WS2CharacterMotion::TurnRoll(VisualTurnRate);
+	VisualLeanRoll = FMath::FInterpTo(VisualLeanRoll, TargetRoll, Dt, 9.f);
+	const float TargetPitch = WS2CharacterMotion::AccelerationPitch(Accel) - Stop * 2.2f - EvadeRecovery * 1.5f;
+	VisualLeanPitch = FMath::FInterpTo(VisualLeanPitch, TargetPitch, Dt, 8.f);
+	VisualSway = FMath::FInterpTo(VisualSway,
+		WS2CharacterMotion::BodySway(VisualGaitPhase) * 0.55f * SpeedAlpha, Dt, 14.f);
+
+	static const bool bTraceMotion = FParse::Param(FCommandLine::Get(), TEXT("ws2charactermotiontrace"));
+	if (bTraceMotion && FMath::Fmod(VisualMotionTime, 0.25f) < Dt)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("HERO MOTION role=%s pawn=%s hero=%s speed=%.1f gait=%.3f bob=%.2f pitch=%.2f roll=%.2f evade=%d moving=%d"),
+			HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(), *HeroId,
+			VisualSpeed, VisualGaitPhase, VisualBob, VisualLeanPitch, VisualLeanRoll,
+			bEvading ? 1 : 0, bMoving ? 1 : 0));
+	}
+}
+
 void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, bool bGameplaySuspended)
 {
 	if (GetNetMode() == NM_DedicatedServer || !Body)
@@ -320,6 +587,8 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 	const FVector Location = VisualAnchor->GetComponentLocation();
 	const double DistanceSquared = FVector::DistSquared2D(Location, LastBodyPoseLocation);
 	LastBodyPoseLocation = Location;
+	const float MeasuredSpeed = DeltaSeconds > KINDA_SMALL_NUMBER
+		? static_cast<float>(FMath::Sqrt(DistanceSquared) / DeltaSeconds) : 0.f;
 	// Remote transforms can arrive on any render tick. Briefly keep the
 	// run animation active between movement updates.
 	const double MoveThreshold = FMath::Max(0.1, 24.0 * FMath::Min(DeltaSeconds, 0.05f));
@@ -373,6 +642,7 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 		? WS2WeaponVisual::AttackPose(AttackId, BodyPoseStyle, bBodySwing, Age)
 		: WS2WeaponVisual::FAttackPose{};
 	const FVector2D Facing = ResolveWeaponFacing(AttackId, Phase);
+	UpdateVisualMotion(DeltaSeconds, bMoving, bEvading, Facing, MeasuredSpeed);
 	Body->SetRelativeTransform(MakeHeroVisualPose(Facing, Pose));
 	const bool bAbilityPose = bCanMove && !bEvading && HeroAbilityCue.EndTime > HeroAbilityCue.StartTime
 		&& HeroAbilityNow() >= HeroAbilityCue.StartTime

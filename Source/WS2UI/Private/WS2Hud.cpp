@@ -325,11 +325,13 @@ namespace
 	public:
 		SLATE_BEGIN_ARGS(SWS2PlayerMarker) {}
 			SLATE_ATTRIBUTE(TOptional<FVector2D>, ViewportPosition)
+			SLATE_ATTRIBUTE(FString, SpeechText)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			ViewportPosition = InArgs._ViewportPosition;
+			SpeechText = InArgs._SpeechText;
 			ForceVolatile(true);
 		}
 
@@ -368,10 +370,59 @@ namespace
 				FLinearColor(0.82f, 0.91f, 1.f, 0.85f), 2.5f);
 			DrawKeylined({ {-12.f, -28.f}, {0.f, -18.f}, {12.f, -28.f} },
 				FLinearColor(1.f, 0.97f, 0.87f, 1.f), 3.5f);
+
+			const FString Speech = SpeechText.Get(FString());
+			if (!Speech.IsEmpty())
+			{
+				const FVector2D ViewSize(Size.X, Size.Y);
+				const FVector2D Player(Anchor.X, Anchor.Y);
+				const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", FMath::RoundToInt(15.f * Unit));
+				const FVector2D TextSize = FSlateApplication::Get().GetRenderer()
+					->GetFontMeasureService()->Measure(Speech, Font);
+				const float PadX = 12.f * Unit;
+				const float PadY = 7.f * Unit;
+				const FVector2D BubbleSize(TextSize.X + PadX * 2.f, TextSize.Y + PadY * 2.f);
+				FVector2D TopLeft(Player.X - BubbleSize.X * 0.5f, Player.Y - 34.f * Unit - BubbleSize.Y);
+				const bool bBelow = TopLeft.Y < 4.f * Unit;
+				if (bBelow)
+				{
+					TopLeft.Y = Player.Y + 24.f * Unit;
+				}
+				TopLeft.X = FMath::Clamp(TopLeft.X, 4.f * Unit,
+					FMath::Max(4.f * Unit, ViewSize.X - BubbleSize.X - 4.f * Unit));
+
+				const float TailHalf = 9.f * Unit;
+				const FVector2D TailBase(Player.X, bBelow ? TopLeft.Y : TopLeft.Y + BubbleSize.Y);
+				const FVector2D TailTip(Player.X, bBelow ? Player.Y + 8.f * Unit : Player.Y - 16.f * Unit);
+				const TArray<FVector2f> Tail = {
+					FVector2f(static_cast<float>(TailBase.X - TailHalf), static_cast<float>(TailBase.Y)),
+					FVector2f(static_cast<float>(TailTip.X), static_cast<float>(TailTip.Y)),
+					FVector2f(static_cast<float>(TailBase.X + TailHalf), static_cast<float>(TailBase.Y)) };
+				const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+				const FLinearColor Border(0.02f, 0.02f, 0.03f, 0.96f);
+				const FLinearColor Fill(1.f, 0.97f, 0.87f, 0.98f);
+				const int32 BubbleLayer = Layer + 2;
+				FSlateDrawElement::MakeLines(DrawElements, BubbleLayer, Geometry.ToPaintGeometry(), Tail,
+					ESlateDrawEffect::NoPixelSnapping, Border, true, 4.f * Unit);
+				FSlateDrawElement::MakeLines(DrawElements, BubbleLayer + 1, Geometry.ToPaintGeometry(), Tail,
+					ESlateDrawEffect::NoPixelSnapping, Fill, true, 2.f * Unit);
+				FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 2,
+					Geometry.ToPaintGeometry(BubbleSize, FSlateLayoutTransform(TopLeft)), White,
+					ESlateDrawEffect::None, Border);
+				FSlateDrawElement::MakeBox(DrawElements, BubbleLayer + 3,
+					Geometry.ToPaintGeometry(BubbleSize - FVector2D(4.f * Unit),
+						FSlateLayoutTransform(TopLeft + FVector2D(2.f * Unit))), White,
+					ESlateDrawEffect::None, Fill);
+				FSlateDrawElement::MakeText(DrawElements, BubbleLayer + 4,
+					Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TopLeft + FVector2D(PadX, PadY))),
+					Speech, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.03f, 0.02f, 0.03f));
+				return BubbleLayer + 5;
+			}
 			return Layer + 1;
 		}
 
 		TAttribute<TOptional<FVector2D>> ViewportPosition;
+		TAttribute<FString> SpeechText;
 	};
 
 	TSharedRef<SWidget> StatRow(bool bMobile, const FString& Label, TAttribute<FText> Value,
@@ -1368,6 +1419,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		[
 			SNew(SWS2PlayerMarker)
 			.ViewportPosition(InArgs._LocalPlayerMarker)
+			.SpeechText_Lambda([this] { return State.IsValid() ? State->Ability.SpeechText : FString(); })
 			.Visibility(EVisibility::HitTestInvisible)
 		]
 		+ SOverlay::Slot(2)

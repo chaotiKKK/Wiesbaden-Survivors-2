@@ -29,7 +29,7 @@ namespace
 	enum class EHeroPower : uint8
 	{
 		None, Water, Heal, Dash, Mark, Rave, Overdrive, Fortune, Turret,
-		Emergency, Chord, Pull, Kiosk, Walla, Blast, Hook, Arrest, Bullseye, CrateVolley
+		Emergency, Chord, Pull, Kiosk, Walla, Blast, Hook, Arrest, Bullseye, CrateVolley, Speech, Wisdom
 	};
 
 	EHeroPower GetPower(const FString& Id)
@@ -43,7 +43,8 @@ namespace
 			{TEXT("schiedsgericht"), EHeroPower::Pull}, {TEXT("kiosk"), EHeroPower::Kiosk},
 			{TEXT("walla"), EHeroPower::Walla}, {TEXT("sprengsatz"), EHeroPower::Blast},
 			{TEXT("kralle"), EHeroPower::Hook}, {TEXT("festnahme"), EHeroPower::Arrest},
-			{TEXT("bullseye"), EHeroPower::Bullseye}, {TEXT("kistenstaffel"), EHeroPower::CrateVolley}
+			{TEXT("bullseye"), EHeroPower::Bullseye}, {TEXT("kistenstaffel"), EHeroPower::CrateVolley},
+			{TEXT("schimpftirade"), EHeroPower::Speech}, {TEXT("weisheit"), EHeroPower::Wisdom}
 		};
 		const EHeroPower* Power = Powers.Find(Id);
 		return Power ? *Power : EHeroPower::None;
@@ -101,6 +102,10 @@ FWS2AbilityHudState AWS2PlayerPawn::GetHeroAbilityHud() const
 		Status.Rank = 1 + FMath::Max(0, FMath::RoundToInt(AbilityRankBonus));
 		Status.CooldownLeft = FMath::Max(0.f, HeroAbilityReadyAt - HeroAbilityNow());
 		Status.CooldownTotal = Status.CooldownLeft > 0.f ? HeroAbilityCooldownLength : HeroAbilityBaseCooldown(*Ability);
+		if (!HeroAbilityCue.Text.IsEmpty() && HeroAbilityNow() < HeroAbilityCue.EndTime)
+		{
+			Status.SpeechText = HeroAbilityCue.Text;
+		}
 		if (Status.bPassive)
 		{
 			const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
@@ -169,6 +174,7 @@ bool AWS2PlayerPawn::TryEmergencyPower()
 void AWS2PlayerPawn::SetHeroAbilityCue(EWS2AbilityCueShape Shape, const FVector2D& Origin,
 	const FVector2D& Target, float Size, FColor Tint, float Length, const AWS2Arena& Arena)
 {
+	HeroAbilityCue.Text.Reset();
 	HeroAbilityCue.Shape = Shape;
 	HeroAbilityCue.Origin = CueWorld(Arena, Origin);
 	HeroAbilityCue.Target = CueWorld(Arena, Target);
@@ -472,6 +478,39 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		Line(At, End, 34.f, Blue);
 		break;
 	}
+	case EHeroPower::Speech:
+	{
+		// Jasmin argues in a short, readable burst. The cue text becomes the
+		// comic bubble drawn by the HUD near her; the damage stays server-side.
+		constexpr float Range = 330.f;
+		Effect = Impact(At, Range, 36.f * Scale, 2.6f, 0.65f, 72.f * Scale);
+		Effect += Team(At, Range, [&](AWS2PlayerPawn& Ally)
+		{
+			GrantBonus(Now, 12.f * Scale, 3.f, Ally.AbilityAttackBonus, Ally.AbilityAttackUntil);
+		});
+		PlayWeaponAttack(TEXT("ratschlaege"), Aim, EWS2WeaponStyle::Directive);
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, EWS2WeaponStyle::Directive, At,
+			At + Aim * Range, Range * 0.5f);
+		Ring(EWS2AbilityCueShape::Burst, At, Range, Magenta, 2.2f);
+		static const TCHAR* const Phrases[] = {
+			TEXT("Nervt!"), TEXT("Halt die Klappe!"), TEXT("Diskussion beendet!") };
+		HeroAbilityCue.Text = Phrases[HeroAbilitySequence % UE_ARRAY_COUNT(Phrases)];
+		break;
+	}
+	case EHeroPower::Wisdom:
+	{
+		// Ulrike's wisdom pulse supports the team and gently slows the crowd.
+		constexpr float Range = 430.f;
+		Effect = Impact(At, Range, 14.f * Scale, 3.5f, 0.f);
+		Effect += Team(At, Range, [&](AWS2PlayerPawn& Ally)
+		{
+			Ally.Heal(22.f * Scale);
+			GrantBonus(Now, 18.f * Scale, 5.f, Ally.AbilityArmorBonus, Ally.AbilityArmorUntil);
+			GrantBonus(Now, 26.f * Scale, 5.f, Ally.AbilityAttackBonus, Ally.AbilityAttackUntil);
+		});
+		Ring(EWS2AbilityCueShape::Field, At, Range, Mint, 2.f);
+		break;
+	}
 	default:
 		return false;
 	}
@@ -747,6 +786,17 @@ void AWS2PlayerPawn::RunHeroAbilityProof(AWS2GameMode& GameMode)
 		{
 			Report(FString::Printf(TEXT("ABILITY HEAL PROOF gain=%.2f armor=%.2f poisonProtected=%d"),
 				Hp - MaxHp * 0.45f, AbilityArmorBonus, IsProtectedFromPoison() ? 1 : 0));
+		}
+		else if (Power == EHeroPower::Speech)
+		{
+			Report(FString::Printf(TEXT("ABILITY SPEECH PROOF frontLoss=%.2f rearLoss=%.2f text=%s cueSeconds=%.2f"),
+				TargetDef.Hp - EnemyHp(Front), TargetDef.Hp - EnemyHp(Back), *HeroAbilityCue.Text,
+				HeroAbilityCue.EndTime - HeroAbilityCue.StartTime));
+		}
+		else if (Power == EHeroPower::Wisdom)
+		{
+			Report(FString::Printf(TEXT("ABILITY WISDOM PROOF heal=%.2f armor=%.2f attack=%.2f frontLoss=%.2f"),
+				Hp - MaxHp * 0.45f, AbilityArmorBonus, AbilityAttackBonus, TargetDef.Hp - EnemyHp(Front)));
 		}
 		else if (Power == EHeroPower::Bullseye)
 		{

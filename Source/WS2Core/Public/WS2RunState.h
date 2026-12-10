@@ -56,6 +56,10 @@ struct WS2CORE_API FWS2AbilityCue
 
 	UPROPERTY()
 	float EndTime = 0.f;
+
+	// Short comic phrase for the local HUD; empty for geometry-only cues.
+	UPROPERTY()
+	FString Text;
 };
 
 UENUM()
@@ -106,6 +110,8 @@ struct FWS2AbilityHudState
 {
 	FString Name;
 	FString Description;
+	// The local pawn's active speech cue, shown as a comic bubble near the player.
+	FString SpeechText;
 	float CooldownLeft = 0.f;
 	float CooldownTotal = 0.f;
 	int32 Rank = 1;

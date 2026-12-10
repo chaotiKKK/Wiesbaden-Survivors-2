@@ -1,5 +1,7 @@
 #include "WS2WaveDirector.h"
 
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "WS2Arena.h"
 #include "WS2Crowd.h"
 #include "WS2EnemyMelee.h"
@@ -153,6 +155,47 @@ bool UWS2WaveDirector::CanPlaceSpawn(const AWS2Arena& Arena, const AWS2Crowd& Cr
 	return !Crowd.FindNearestEnemy(Entry.Position, Entry.Radius + 12.f, Neighbor, -1.f, true);
 }
 
+bool UWS2WaveDirector::MeasureSpawnCamera(const FVector2D& ArenaPosition, bool& bOutBehind,
+	bool& bOutOnScreen, FVector2D& OutScreen, double MarginPixels) const
+{
+	bOutBehind = false;
+	bOutOnScreen = false;
+	OutScreen = FVector2D::ZeroVector;
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	const AWS2Arena* Arena = GameMode ? GameMode->GetArena() : nullptr;
+	if (!PC || !PC->IsLocalController() || !Arena)
+	{
+		return false;
+	}
+	int32 SizeX = 0;
+	int32 SizeY = 0;
+	PC->GetViewportSize(SizeX, SizeY);
+	if (SizeX <= 0 || SizeY <= 0)
+	{
+		return false;
+	}
+	const FVector2D World2D = Arena->ArenaToWorld(ArenaPosition);
+	const FVector WorldPos(World2D.X, World2D.Y, 8.0);
+	FVector CameraLocation;
+	FRotator CameraRotation;
+	PC->GetPlayerViewPoint(CameraLocation, CameraRotation);
+	bOutBehind = FVector::DotProduct(CameraRotation.Vector(), WorldPos - CameraLocation) <= 0.0;
+	FVector2D Screen;
+	if (!PC->ProjectWorldLocationToScreen(WorldPos, Screen, false))
+	{
+		// Behind the camera or outside the near plane; the dot test above decides.
+		return true;
+	}
+	OutScreen = Screen;
+	// A planning margin keeps the spawn clearly outside the frame; the release
+	// check uses margin 0 so the proof measures the actual frame edge.
+	const double Margin = FMath::Max(0.0, MarginPixels);
+	bOutOnScreen = Screen.X >= -Margin && Screen.Y >= -Margin &&
+		Screen.X <= static_cast<double>(SizeX) + Margin && Screen.Y <= static_cast<double>(SizeY) + Margin;
+	return true;
+}
+
 bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd, int32 Count, float SecondsAfterWarning)
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
@@ -237,13 +280,30 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 					continue;
 				}
 				const bool bOpenApproach = WS2EnemyMelee::IsClear(Arena, Entry.Position, Focus);
-				int32 EstimatedViews = 0;
-				for (const FVector2D& Viewer : ViewingPositions)
+				bool bCameraBehind = false;
+				bool bCameraOnScreen = false;
+				FVector2D CameraScreen;
+				const bool bCamera = MeasureSpawnCamera(Entry.Position, bCameraBehind, bCameraOnScreen, CameraScreen);
+				if (bCamera && (bCameraBehind || bCameraOnScreen))
 				{
-					if (!WS2::SpawnPlacement::OutsideEstimatedView(Entry.Position, Viewer,
-						ConservativeHalfView, CameraLeadMargin + Entry.Radius)) ++EstimatedViews;
+					++WaveCameraBlockedSides[Entry.Side];
+					continue;
 				}
-				const double Score = WS2::SpawnPlacement::VisibilityPenalty(EstimatedViews) + FMath::Abs(Distance - PreferredDistance)
+				int32 EstimatedViews = 0;
+				if (!bCamera)
+				{
+					// No local view (dedicated/LAN): keep the documented estimate.
+					for (const FVector2D& Viewer : ViewingPositions)
+					{
+						if (!WS2::SpawnPlacement::OutsideEstimatedView(Entry.Position, Viewer,
+							ConservativeHalfView, CameraLeadMargin + Entry.Radius)) ++EstimatedViews;
+					}
+				}
+				const double ViewPenalty = bCamera ? 0.0 : WS2::SpawnPlacement::VisibilityPenalty(EstimatedViews);
+				// Placement-only balance: the least-used released lane is cheaper.
+				// This keeps both off-screen flanks within one spawn of each other.
+				const double BalancePenalty = WaveSpawnSides[Entry.Side] * 30.0;
+				const double Score = ViewPenalty + BalancePenalty + FMath::Abs(Distance - PreferredDistance)
 					+ FlankIndex * 56.0 + (bOpenApproach ? 0.0 : 135.0);
 				// Among comparably reachable positions keep the existing visibility and flank preference.
 				const double Shortfall = ContactWindow.Shortfall(Distance, bOpenApproach);
@@ -262,6 +322,14 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 			for (int32 Attempt = 0; Attempt < 16; ++Attempt)
 			{
 				Entry.Position = Arena.GetRandomOpenPoint(PlacementRng, Entry.Radius);
+				bool bFallbackBehind = false;
+				bool bFallbackOnScreen = false;
+				FVector2D FallbackScreen;
+				if (MeasureSpawnCamera(Entry.Position, bFallbackBehind, bFallbackOnScreen, FallbackScreen)
+					&& (bFallbackBehind || bFallbackOnScreen))
+				{
+					continue;
+				}
 				float Nearest;
 				int32 Standing;
 				if (AdjacentToPending())
@@ -279,26 +347,16 @@ bool UWS2WaveDirector::TryPlanSpawnBeat(AWS2Arena& Arena, const AWS2Crowd& Crowd
 		{
 			break;
 		}
-		if ((bTraceCadence || bTraceWaveApproach) && ContactWindow.IsActive())
+		const double Distance = FVector2D::Distance(Focus, Best.Position);
+		const bool bOpen = WS2EnemyMelee::IsClear(Arena, Best.Position, Focus);
+		const double Shortfall = ContactWindow.Shortfall(Distance, bOpen);
+		if (bTraceWaveApproach && ContactWindow.IsActive())
 		{
-			const double Distance = FVector2D::Distance(Focus, Best.Position);
-			const bool bOpen = WS2EnemyMelee::IsClear(Arena, Best.Position, Focus);
-			const double Shortfall = ContactWindow.Shortfall(Distance, bOpen);
-			if (bTraceCadence)
-			{
-				WS2PackageTrace::Write(FString::Printf(
-					TEXT("WAVE SPAWN APPROACH wave=%d beat=%d id=%s distance=%.1f limit=%.1f open=%d shortfall=%.1f remaining=%.3f"),
-					Wave, SpawnBeatIndex, *Enemy.Id, Distance, ContactWindow.DistanceLimit, bOpen ? 1 : 0,
-					Shortfall, SecondsAfterWarning));
-			}
-			if (bTraceWaveApproach)
-			{
-				Best.ApproachLimit = ContactWindow.DistanceLimit;
-				Best.PlannedDistance = Distance;
-				Best.PlannedShortfall = Shortfall;
-				Best.PlannedRemaining = SecondsAfterWarning;
-				Best.bPlannedOpen = bOpen;
-			}
+			Best.ApproachLimit = ContactWindow.DistanceLimit;
+			Best.PlannedDistance = Distance;
+			Best.PlannedShortfall = Shortfall;
+			Best.PlannedRemaining = SecondsAfterWarning;
+			Best.bPlannedOpen = bOpen;
 		}
 		PendingSpawns.Add(Best);
 	}

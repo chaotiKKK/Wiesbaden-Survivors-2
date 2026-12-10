@@ -17,6 +17,10 @@ inline void ApplyMeshyHeroMaterial(USkeletalMeshComponent& Rig)
 			Material = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn);
 		}
 	}
-	// Clear the previous Meshy override when a legacy mesh is selected.
-	Rig.SetMaterial(0, Material);
+	// Keep the imported material when the folder has no Meshy override. Clearing
+	// the slot turned the newly imported character into the default gray mesh.
+	if (Material)
+	{
+		Rig.SetMaterial(0, Material);
+	}
 }

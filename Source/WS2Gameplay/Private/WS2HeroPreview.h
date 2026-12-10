@@ -9,6 +9,7 @@ class AActor;
 class USceneCaptureComponent2D;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+class UAnimSequence;
 class UWorld;
 
 // The menu owns the only reference to this widget and its local display stage.
@@ -49,6 +50,11 @@ private:
 	FString ActiveHero;
 	FString WeaponId;
 	FName GripBone;
+	TWeakObjectPtr<UAnimSequence> SeparateIdleClip;
+	TWeakObjectPtr<UAnimSequence> SeparateWalkClip;
+	TWeakObjectPtr<UAnimSequence> SeparateRunClip;
+	bool bSeparateClips = false;
+	FVector ModelBaseLocation = FVector::ZeroVector;
 	FSlateBrush PreviewBrush;
 	EWS2WeaponStyle WeaponStyle = EWS2WeaponStyle::Brass;
 	double ModelForwardYaw = 0.0;
@@ -65,4 +71,6 @@ private:
 	bool bHasModel = false;
 	bool bShowWeaponAction = false;
 	bool bMeleeWeapon = false;
+	FText MissingHint;
+	FLinearColor MissingTint = FLinearColor(0.10f, 0.30f, 0.37f, 0.85f);
 };

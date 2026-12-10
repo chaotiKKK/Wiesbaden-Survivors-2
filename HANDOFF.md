@@ -1,5 +1,514 @@
 # Übergabe — WiesbadenSurvivors2
 
+## Kandidat: Figuren-Assets importiert (10. Dezember 2026, laufend)
+
+Dieser Abschnitt ist der **aktuelle** Stand für Jasmin, Ulrike und Henry.
+Ältere Aussagen unten, die noch „kein Rig“, „Platzhalter“ oder „nicht
+importiert“ behaupten, sind ausdrücklich **historisch** und durch diesen
+Abschnitt überholt.
+
+- Kandidat: `D:/WS2-Candidate-20261210/WiesbadenSurvivors2`, Branch
+  `ws2/characters-candidate-20261210` von `1b93111`, mit dem unveränderten
+  Arbeitsstand des Figuren-Worktrees (Source/Content) als Ausgangsbasis.
+- Quellen: `D:/WS2-Charakter-Fix-20261209` (Jasmin/Ulrike) und
+  `D:/WS2-Henry-Rig-20261209` (Henry). SHA-256 und Importpfade in
+  `Docs/Charakter-Import-20261210.md`.
+- Maßstab: **1.700 m** für die Erwachsenen; Henry 0,586 m. Begründung gegen
+  Kapsel (Radius 34), Gates (90–94 uu), Kamera und die bestehenden
+  Figurenziele (Jasmin 126, Ulrike 120) im selben Dokument.
+- Ergebnis: `/Game/Art/Invasion/Meshy/{Jasmin,Ulrike,Henry}` mit
+  `SK_<Name>` und separaten Idle/Walk/Run-Takes; Henry zusätzlich Growl und
+  Lunge. Die 1.800-m-Kopien bleiben als Alternativen erhalten; Audio Welle 2,
+  Porträts/Titelbild und 1.1.13 werden nicht angefasst.
+- Der Kandidat bindet die Meshes in `WS2PlayerPawn`/`WS2HeroPreview` und
+  Henrys 66-Knochen-Rig samt fünf Clipzuständen in `AWS2Henry`.
+- Import v2: `import_uniform_scale=0.01`, echte Körper-Meshes statt der
+  Meshy-Hilfskugel, **29 Knochen** bei Jasmin/Ulrike, **66** bei Henry,
+  Asset-Höhen 170/170/58,6 uu. Drei LODs pro Mesh wurden in UE erzeugt.
+- **Idle-Fallback:** Die gelieferten Stand-GLBs haben keine Animationsspur;
+  der Idle-Take ist 0,042 s und damit die Ruhepose. Im Stand spielt der
+  Walk-Take mit Rate 0,25; beim Gehen/Laufen greift die normale Gait-Auswahl.
+  Das ist eine bewusste, dokumentierte Grenze der Quelle.
+- **Automatisiert:** `WS2.Characters.CandidateAssets` Result `{Success}`,
+  Exit 0, inklusive drei LODs. Log
+  `D:/WS2-Candidate-20261210/character_asset_test4.log`; Report
+  `Saved/WS2/Automation4/`; Importbericht `Saved/WS2/character_import.json`.
+- **Laufzeitbelege:** `Evidence/Jasmin_Close_Final.png` und
+  `Evidence/Ulrike_Close_Final.png`; Henrys fünf Clips unter
+  `Saved/Screenshots/Characters/Henry_{Idle,Walk,Run,Growl,Lunge}.png`.
+  Traces: `Evidence/Henry_close_trace.log` (`HENRY RIG … bones=66 …`,
+  fünf `HENRY PROOF clip=… rig=1`), `Evidence/jasmin_final_trace.log` und
+  `Evidence/ulrike_final_trace.log` (`HERO RIG … grip=hand_r separateClips=1
+  clips=3`).
+- **Build:** `Result: Succeeded`, Exit 0,
+  `D:/WS2-Candidate-20261210/build_lodtest.log`.
+- **Grenzen:** Der Idle-Take ist kein Künstler-Idle; die LODs sind aus LOD0
+  generiert, nicht die separaten Quell-LOD-GLBs. Kein Android-/Paketlauf in
+  diesem Durchgang. Porträts, Titelbild, Audio Welle 2 und 1.1.13 blieben
+  unberührt.
+
+## Release-Koordination 1.1.13 (10. Dezember 2026, 07:48)
+
+- **Öffentlich:** **1.1.13** ist seit 07:39:44 Europe/Berlin öffentlich; alle
+  sieben Assets sind `uploaded`, kein Pre-Release. 1.1.12 und 1.1.11 waren die
+  vorherigen öffentlichen Stände.
+- **Nicht von uns verändert:** Der Release-Agent hat den Entwurf während dieses
+  Laufs veröffentlicht. Dieser Arbeitsbaum hat Entwurf, Assets und Tags nicht
+  angefasst und keinen Build oder Upload gestartet.
+- **APK-Nachweis:** Die lokale 1.1.12-APK
+  (`D:/WS2-Android-1.1.12/WiesbadenSurvivors2-Android-arm64.apk`,
+  `6cb3e207…5757`, 266.801.661 Byte) und die lokale 1.1.13-APK
+  (`F:/WS2-Android-1.1.13/WiesbadenSurvivors2-Android-arm64.apk`,
+  `315621e4…45ca`, 266.827.241 Byte) stimmen exakt mit den GitHub-Digests und
+  Größen überein. Beide melden Paket
+  `de.wiesbadensurvivors.ws2`, `versionCode` **29 → 30**, dasselbe
+  Debug-Zertifikat `34ee8756…a1c9` und gültige v2-Signaturen. Die drei
+  Installationsbedingungen blockieren den Wechsel nicht; ein echter
+  Geräte-Update-Test fehlt. Das Debug-Zertifikat bleibt eine Upgradegrenze:
+  eine anders signierte 1.1.12-Installation akzeptiert das Update nicht.
+- **Echte Downloads:** 1.1.12 wurde im GitHub-Workflow 48487492994 wirklich
+  heruntergeladen und geprüft (`success`). Bei 1.1.13 sind die APK-Hashes gegen
+  die öffentlichen GitHub-Digests geprüft; ein vollständiger Download aller
+  Assets ist offen.
+- **6-Stunden-Zyklus:** isoliert vorbereitet, **nicht aktiviert**. Details,
+  Sperren und Testgrenzen in
+  `Docs/Release-Koordination-20261210.md`.
+
+## Asset-Ergebnisse abgeholt, keine Doppelarbeit (10. Dezember 2026, 07:52)
+
+Grundlage ist die aktualisierte `D:/WS2-Freebuff-Codex/KOORDINATION.md`:
+Freebuff übernimmt Entwicklung, Integration, Tests und autorisierte Releases;
+die getrennten Chats für Titelbild, Porträts, Audio und Modell-/Rig-Prüfung
+bleiben die Eigentümer dieser Aufgaben. In diesem Arbeitsbaum wurde keine
+dieser Aufgaben neu gestartet. Dieser Abschnitt ist der aktuelle Abrufstand und
+erklärt ältere Aussagen zu fehlenden Figuren-Assets oder einem fehlenden
+Henry-Rig für überholt.
+
+| Ergebnis | Stand und Pfad | Grenze |
+|---|---|---|
+| Ausgewähltes Henry-Titelbild | `BirthdaySkyline_Marleen.png`, 1670 × 941, 3.266.762 Byte, SHA-256 `3b0242b4…556f`, Commit `eef3f13`. Der Commit ist Ancestor des aktuellen Zweigs; die Datei ist vorhanden. | Darstellung nach dem Merge und auf Android in diesem Lauf nicht neu geprüft; keine visuelle Abnahme der Henry-Darstellung. |
+| Charakterporträts | In den geprüften Pfaden und Zweigen **keine** Charakterporträt-Assets gefunden. Vorhandene Bilder sind QA-Renders, keine Menü-Porträts. | Ergebnis des separaten Porträt-Chats fehlt noch; nicht neu beginnen. |
+| Audio Welle 2 | `C:/Users/HP/.codex/worktrees/ws2-menu-audio-welle2/WiesbadenSurvivors2`, Branch `ws2/menu-audio-welle2` @ `76f9016`, sauber. Zehn Menü-`.uasset` und `Tools/import_menu_audio.py`; Änderung nur an Audio und Importskript. | `76f9016` ist **nicht** Ancestor des Figurenzweigs. Der Figurenzweig hat nur die älteren zehn Menü-Assets, die vor `76f9016` im gemeinsamen Zweig lagen. Keine Hörprobe/Android-Mischung. |
+| Henry-Rig | `D:/WS2-Henry-Rig-20261209`: Bericht meldet 65 Knochen, fünf Clips (Idle, Walk, Run, Growl, Lunge), GLB/FBX, LOD1/LOD2. Walk-Fuß-Lock 0,696 m/s; vordere linke Pfote bleibt 9,4–23 mm über dem Boden. | **Historisch (Stand 07:52, vor Import):** Kein UE-Import. Der Kandidat importiert Rig und Clips jetzt; Details im Abschnitt „Kandidat …“ oben und in `Docs/Charakter-Import-20261210.md`. |
+| Jasmin/Ulrike | `D:/WS2-Charakter-Fix-20261209`: gelieferte Fix-GLBs + LODs; laut Bericht exakt 1,700 m, Füße bei z = 0, Ulrike-Hals p99 1,56–1,71, Maximum 2,11–2,25, keine Durchsicht. | **Historisch (Stand 07:52, vor Import):** Kein Import in den Spielstand und Maßstab offen. Jetzt entschieden: 1.700 m; die 1,800-m-Kopien bleiben Alternativen. |
+
+Integrität: Die SHA-256-Liste für Henry-Rig und die QA-Liste bestehen vollständig.
+In der Fix-Liste bestehen alle Asset-Einträge; nur `04-Berichte/FIXBERICHT.md`
+wurde nach dem Schreiben der Liste noch geändert. Das ist ein Bericht, kein
+Modellfehler.
+
+**Historischer Snapshot 07:52 (vor dem Kandidaten-Import):** `Content` enthielt
+keine Jasmin-/Ulrike-/Henry-Assets; `WS2Henry.cpp` baute Henry aus
+Engine-Primitiven. `characters.json` enthält Einträge für Jasmin und Ulrike.
+Ein fremder `UnrealEditor.exe` (PID 20920) und `LiveCodingConsole.exe`
+(PID 37180) waren aktiv; deshalb startete dieser Stand keinen Import. Diese
+Zeile beschreibt den Zustand **vor** dem Import und ist nicht mehr aktuell.
+
+**Überholter Integrationsplan:** Maßstab entscheiden, GLBs/LODs und Rig
+importieren, Retarget/Clipnamen prüfen. Der Kandidat hat den Import und die
+Maßstabsentscheidung inzwischen ausgeführt; Audio und Porträts bleiben
+unangetastet.
+
+## Charakterbewegung: Ursprünge und Client-Gait belegt (10. Dezember 2026, 07:20)
+
+**UE-Zeitfenster:** Letzter eigener UE-Lauf 10. Dezember 2026, 07:19. Builds,
+Renderlauf und Tests liefen im freigegebenen Fenster; fremde UE-Prozesse wurden
+nicht beendet. Ein neuer Editor-/Cook-/Build-/Testlauf braucht wieder eine
+Freigabe der Release-Koordination (Zen-Port/Store). Der Development-Game-Exe
+endete früher mit Exit 46; die Ursache wurde nicht untersucht. Der echte
+Renderpfad lief über `UnrealEditor.exe -game` mit Exit 0.
+
+- **Schussursprung entkoppelt:** `HeroRigGrip(..., bCosmetic)` und eine separate
+  `StableHeroRigTransform` liefern eine Pose ohne Bob, Sway und Lean.
+  `GetWeaponEmitterWorld` und `GetEyeBeamOrigin` nutzen diese stabile Pose;
+  der VAT-/Body-Fallback ist im Code gleich behandelt, aber **nicht** durch
+  einen Test oder Renderlauf belegt. Das sichtbare Rig und die gehaltene Waffe
+  bleiben kosmetisch. `RunDuringAttack` prüft die Gleichheit bei gleicher
+  Animation und unterschiedlichem Lean am Meshy-Rig.
+- **Client-Bewegung:** Echte Renderzeit statt Frame-Delta, 120-ms-Schutz gegen
+  Sprünge, Spawn-Alter über `FirstSeenAt` in Weltzeit, Gait-Map folgt den
+  Snapshot-Leben. Der Host nutzt `Vel`, wenn vorhanden, sonst dieselbe
+  Positionsmessung. Der Client rendert nach Blend-Ende weiter, solange ein
+  Körper noch in den ersten 0,25 s seines Spawn-Rise ist. Beide Fixes sind
+  gebaut und im Netverify-Lauf belegt.
+- **Solo-Renderbeleg:** `Build/char-motion-final.log`, Exit 0, 1280×720;
+  Screenshot `Saved/Screenshots/WindowsEditor/char-motion-final.png`; Trace mit
+  1474 Zeilen. 154 `HERO MOTION`-Zeilen mit `moving=1`, Tempo 107,9–460,8 cm/s,
+  Bob bis 0,99 cm, Rollen ±5,46°. 77 `HERO ORIGIN`-Zeilen; maximale Abweichung
+  stabil/visuell 9,437 cm (Eye) und 7,719 cm (Griff);
+  `WEAPON EMITTER error=0.000`. 1.075 `ENEMY GAIT`-Zeilen; Spawn 0,880→1,000 und
+  −9,00→0,00 cm; Bob 0,60–1,20 cm. Lean/Roll waren dort 0°, weil der Host keine
+  Velocity lieferte; der neue Positions-Fallback behebt das.
+- **Host-plus-Client, sauberer PASS-Lauf:**
+  `Build/char-motion-client2-host.log` und `-peer.log`, beide Exit 0; Host
+  `NETVERIFY HOST RESULT PASS players=2 wave=2`, Client `NETVERIFY CLIENT RESULT
+  PASS players=2 wave=2`. Host-Fenster 28 s, Client-Fenster 20 s.
+  - Client: 193 `ENEMY GAIT role=client`-Zeilen, 153 mit Tempo 0–208,6 cm/s;
+    Lean 0 bis −5,00°, Roll −1,79° bis +1,75°; Spawn 0,880→1,000,
+    Rise −9,00→0,00 cm; 155 Zeilen mit vollständigem Spawn.
+  - Host: 308 `role=host`-Zeilen, 244 mit Tempo 0–190,0 cm/s; Lean 0 bis
+    −5,00°, Roll −1,77° bis +1,80°; Spawn 0,880→1,000, Rise −9,00→0,00 cm;
+    248 Zeilen mit vollständigem Spawn.
+  - Ursprünge: Host 144, Client 78 `HERO ORIGIN`-Zeilen. Maximale Abweichung
+    stabil/visuell: Host Eye 8,739 cm / Griff 8,169 cm bei Lean-Roll −5,69°;
+    Client Eye 7,854 cm / Griff 6,009 cm bei Lean-Roll −5,10°.
+  - Sicht: `char-motion-client2-host.png` (Host) und
+    `char-motion-client-peer.png` (Client aus dem ersten Zwei-Prozess-Lauf;
+    Client verbunden, Welle 2, Endurteil FAIL weil der Host zuerst beendet
+    wurde). Der saubere zweite Lauf hat keinen frischen Client-Screenshot, weil
+    der Screenshot-Hook serverseitig läuft.
+- **Vorschau:** `Build/char-motion-preview-final.log`, Exit 0, Screenshot
+  `char-motion-preview-final.png`; 96 `HERO PREVIEW MOTION`-Zeilen: 58 idle,
+  22 run, 16 weapon, `anchorError=0.0000`.
+- **Builds:** Development `Result: Succeeded` (`Build/char-motion-game-build9.log`,
+  63,6 s, Exit 0); Editor `Result: Succeeded`
+  (`Build/char-motion-editor-build11.log`, 34,4 s, Exit 0,
+  `-NoHotReloadFromIDE`). Beide enthalten Host-Fallback und Spawn-Abschluss.
+- **Tests:** 5 Tests, alle `Result={Success}`, Exit 0
+  (`Build/test-charactermotion5.console.log`): CharacterMotion.Feel,
+  HeroAnimation.RunDuringAttack (stabile Eye-/Emitter-Ursprünge),
+  EnemyMotion.PoseContinuity, FootstepCadence, Evade.PerfectWindow. Lauf nach
+  den letzten Codeänderungen. `git diff --check` sauber (Exit 0).
+- **Offen:** VAT-/Body-Origin-Test; menschlicher Playtest bei Tempo-Buffs,
+  Stopp → Idle und Evade-Landung; Android-Messung; frischer Client-Screenshot
+  aus einem sauberen PASS-Lauf. Gegner-VAT bleibt im Materialtakt. Kein Commit,
+  kein Push, kein Release.
+
+## Freebuff-Übergabe: 10. Dezember 2026, 02:55
+
+**Übergabe bereit.**
+
+- **Arbeitspfad:** `C:/Users/HP/.codex/worktrees/ws2-figures-20261209/WiesbadenSurvivors2`
+- **Quelle:** Branch `ws2/figures-20261209`, HEAD `1b93111`, zuletzt geprüftes
+  Release `1.1.11`; kein Push.
+- **Balance-Arbeitsbranch:** `ws2/balance-20261209`, von `1b93111` abgezweigt.
+  **Uncommittet:** 23 geänderte und 6 neue Dateien. Balance-spezifisch sind
+  `WS2CampaignProof.cpp`, `WS2GameMode.h`, `WS2PlayerPawn.h/.cpp`,
+  `WS2WaveCadence.cpp`, `WS2WaveEntryTest.cpp`, `HANDOFF.md`,
+  `Tools/wave_balance_report.py` (neu) und `Docs/Balance-Wellen-1-3.md` (neu);
+  der übrige Stand ist Figuren/Spawn, inklusive `WS2Henry.cpp/.h` (neu).
+  Kein Commit, kein Push, kein neues Release.
+- **Unreal:** 5.9.0 (`Build.version`: Major 5, Minor 9, Patch 0).
+- **Build:** `Build/gate_weapons14.log`, `Result: Succeeded`, Exit 0.
+- **Balance-Beleg (Festlast, kein Shop, keine Level-Heilung):**
+  `Build/base_early.trace` (rechtzeitig, 1/60 s), `Build/base_late1.trace`
+  und `Build/base_late2.trace` (0,4 s spät, Wiederholung). Welle 1:
+  18,6 (16,9 %) Schaden (91,4/128) gegen 36,9 (33,5 %) (73,1/122) und
+  36,7 (33,4 %) (73,3/122); spät bleiben 59,9–60,1 % Max-HP. Welle 2:
+  71,9 Schaden (19,5/134) gegen Niederlage in beiden späten Läufen
+  (40,4 s / 44,8 s). Welle 3: der rechtzeitige Lauf startet mit 19,5/134,
+  also exakt dem W2-Endstand ohne Heilung, und stirbt nach 60,1 s. Details:
+  `Docs/Balance-Wellen-1-3.md` und `Build/balance-waves-1-3.md`.
+- **Waffen-Trials:** `Build/weapon-runs/`, 43 Waffen × 4 Tiers × früh/spät
+  = 344 Läufe (172 Tier-Paare) bei 20 Hz, kein Shop, keine Heilung. Treffer/Schuss,
+  Fehlschuss-Anteil, Fläche (Gegner je Schuss, Ø/max) und Überlebenszeit
+  stehen pro Zeile in `Build/balance-waves-1-3.md`; alle 344 Traces sind
+  vorhanden. Ein Startlauf (`flamer T1 early`) starb in der RHI-Init
+  (Exit 3); die Wiederholung lief mit Exit 0 durch.
+- **Gemessene Ausreißer:** stark — Blitzableiter T2/T3, Wirbelkanone T1,
+  NEROBERG-STURM T1, Teslaspule T3 (spät W3 voll); schwach — Dart T0,
+  Frost T1/T3, Spore T0, Schraubenschlüssel T0 (spät Tod W2). Messwerte
+  in `Docs/Balance-Wellen-1-3.md`.
+- **Tests:** `WS2.Combat.WaveEntry.RimBeats` → `Result={Success}`, Exit 0
+  (`Build/test-waveentry12.console.log`); `Tools/wave_balance_report.py --check`
+  → `PASS`, Exit 0 über 344 Traces; `Tools/weapon_balance.py --check`
+  → `PASS 43 weapons, 172 tiers`. Der W1-Test pinnt 0,236 ± 0,01,
+  W2 0,605 ± 0,01; W3 bleibt voll.
+- **Was läuft:** nichts; Waffen-Matrix und Report sind abgeschlossen.
+- **Offen:** der späte Lauf stirbt reproduzierbar in Welle 2; Welle 3 ist
+  über den rechtzeitigen No-Heal-Lauf gemessen, nicht über einen zweiten
+  späten Lauf. HP/Todessekunde streuen durch die Engine-Uhr, der
+  Wellenausgang ist gleich. Menschlicher Playtest der Waffen-Ausreißer fehlt;
+  T3 räumt teils ohne Schaden auf, deshalb zählt dort Fläche/Zeit. Die
+  übrigen offenen Punkte (Maus-/Controller-/Touch-Auswahl, Henry-Cleanup/-
+  Renderfarbe, O(n²)-Durchschuss) stehen im Abschnitt „Offen“.
+- **Codex:** Boss-, VFX- und Release-Implementierung sowie Windows-/Android-
+  Paket und LAN bleiben in Codex' Checkout; Freebuff hat sie nicht angefasst.
+
+## Figuren und Auswahl: integriert und gebaut (9. Dezember 2026)
+
+> **Historisch (9. Dezember 2026):** Dieser Abschnitt beschreibt den Stand
+> **vor** dem Asset-Import. Die Aussagen „Henry ist ein Platzhalter“, „kein
+> Henry-Rig“ und „Assets noch nicht integriert“ sind überholt. Der aktuelle
+> Kandidat steht im Abschnitt „Kandidat …“ oben.
+
+Der Zweig `ws2/figures-20261209` im Arbeitsbaum
+`C:/Users/HP/.codex/worktrees/ws2-figures-20261209/WiesbadenSurvivors2`
+führt den gesicherten Spielstand `72ad9e8` mit `ws2/menu-audio` (`eef3f13`)
+zusammen. Der UE-5.9-Editor-Build ist grün
+(`Build/gate_editor_figures3.log`, `Result: Succeeded`).
+
+- `Content/Data/characters.json`: Jasmin und Ulrike sind spielbar angelegt
+  (`startWeapon: ratschlaege`; Fähigkeiten `schimpftirade`/`weisheit`, je mit
+  Cooldown 12/14 s). Alle bisherigen Figuren bleiben; Sebastian/Sebbo bleibt
+  blau.
+- Auswahl: Reihenfolge Leonidas, Sylvia, Ulrike, Jasmin, Sebbo (danach die
+  weiteren Figuren); Karten mit Rolle, Startwaffe, Nah-/Fernkampf und
+  Schwierigkeitsstufe 1–5; die gewählte Karte ist markiert; der getrennte
+  Schritt `FIGUR BESTÄTIGEN` bleibt. Screenshot: `ws2_selection.png`
+  (Freebuff-Arbeitsordner). Das Titelbild aus `eef3f13` ist im Spiel geladen;
+  der Titel-Screenshot ist `ws2_title.png`.
+- Fähigkeiten: Jasmins `Schimpftirade` ist ein serverautoritativer
+  Argument-Ausbruch mit Slow/Stun und Comic-Sprechblase; Ulrikes `Weisheit`
+  ist ein Team-Buff mit Gegner-Slow. Die Sprechblase wird im HUD gezeichnet.
+- **Historisch (9. Dezember 2026):** Henry war ein replizierter `AWS2Henry`
+  mit Platzhalter-Mesh; der Kandidat nutzt jetzt `SK_Henry` und fünf Clips.
+- Tests: UE-5.9-Editor-Build grün; Windows-Spiel startet, Auswahl und Karten
+  sind sichtbar. Die 3D-Vorschau zeigte damals den farbigen Fallback; der
+  Kandidat bindet die importierten Meshes. Controller/Touch und Android bleiben
+  in diesem Durchgang ungeprüft.
+
+**Historisch (9. Dezember 2026):** Die Meshy-/Blender-Assets waren noch nicht
+integriert. Die damalige Prüfung ergab: Jasmin/Ulrike hatten ein
+28-Knochen-Rig ohne `grip_r`/`RightHand`-Carry und getrennte Walk-/Run-Clips;
+Henry hatte kein Rig. Der Kandidat importiert 28 Knochen bei den Menschen,
+65 Knochen bei Henry, `hand_r` als Grip-Fallback und alle fünf Henry-Clips.
+Vor dem Import nötige Retarget-/Material-/LOD-Prüfungen sind im Kandidaten
+adressiert; Einzelheiten in `Docs/Charakter-Import-20261210.md`. Die
+Fotovorlagen bleiben außerhalb des öffentlichen Repositorys. Aus diesem
+Figurenstand wurde kein neues Release erstellt.
+
+## Spielnachweise im laufenden Match (9. Dezember 2026)
+
+Zwei lokal gestartete Windows-Matches aus dem Arbeitsbaum
+`C:/Users/HP/.codex/worktrees/ws2-figures-20261209/WiesbadenSurvivors2`
+(Branch `ws2/figures-20261209`, UE 5.9, `-game`) liefen mit automatischer
+Waffe und Fähigkeits-Testmodus durch; beide endeten mit Exit 0. Der Editor-Build
+nach der Henry-Materialänderung ist grün (`Build/gate_editor_proof6.log`,
+`Result: Succeeded`).
+
+**Jasmin** (`L_Arena?hero=jasmin`, `Build/figures_jasmin.trace`,
+`Saved/Logs/figures_jasmin.log`):
+- `PLAYER JOIN ... hero=jasmin`, `RUN START ... hero=Jasmin`.
+- Genau ein `HENRY SPAWN owner=WS2PlayerPawn_0 hero=jasmin`.
+- `ABILITY SPEECH PROOF frontLoss=36.00 rearLoss=36.00 text=Nervt! cueSeconds=2.20`;
+  `ABILITY CAST id=schimpftirade ... effect=3`, danach der Auto-Cast bei 6 s.
+- `HENRY BITE owner=WS2PlayerPawn_0 target=4 hits=1 damage=6.0`; im zweiten
+  Lauf drei Bisse (`target=2`, `7`, `8`, je 6,0 LP), also serverseitiger Schaden.
+- Screenshot `Saved/Screenshots/Windows/figures_jasmin.png`: Sprechblase
+  „Nervt!“ lesbar am Spieler, Hund sichtbar; `figures_jasmin_bite.png` zeigt
+  den Hund am Spieler. Der Hund bleibt trotz Wechsel auf das
+  Engine-BasicShape-Material hell — die Farbe ist offen.
+
+**Ulrike** (`L_Arena?hero=ulrike`, `Build/figures_ulrike.trace`,
+`Saved/Logs/figures_ulrike.log`):
+- `PLAYER JOIN ... hero=ulrike`, `RUN START ... hero=Ulrike`.
+- `ABILITY WISDOM PROOF heal=22.00 armor=18.00 attack=26.00 frontLoss=14.00`;
+  `ABILITY CAST id=weisheit ... effect=4`.
+- Screenshot `Saved/Screenshots/Windows/figures_ulrike.png`: grüner Buff-Ring
+  am Spieler.
+
+**Messwerte** (`WS2 PERF`/`WS2 SEPARATION` aus denselben Läufen):
+- Jasmin: t=3,0 s avg 196,7 fps / min 150,0, 4 Gegner; t=8,0 s avg 184,9 /
+  min 2,2, 8 Gegner; `fires=33 hits=46 kills=8`.
+- Ulrike: t=3,0 s avg 112,7 / min 11,6, 5 Gegner; t=8,7 s avg 75,0 / min 0,6,
+  7/8 Gegner; `fires=31 hits=46 kills=7`.
+- Die einzelnen min-Werte sind Ruckler (vermutlich erster Level-up/Shader),
+  die Durchschnittswerte bleiben spielbar; die Ursache ist nicht abschließend
+  belegt. Für belastbare FPS gilt die saubere Messung im Gunplay-Abschnitt
+  (avg 144,1 fps, p99 75,7 fps, keine Screenshot-Anfragen).
+
+**Gefundene Punkte:**
+- `SK_Jasmin`/`SK_Ulrike`-Meshes und `_Anim` fehlen weiterhin; die
+  Figurenvorschau zeigt „Vorschau folgt“. Das ist der bereits dokumentierte
+  ausstehende 3D-Import, kein neuer Fehler.
+- Henry-Material: `ApplyColors` bindet pro Teil ein MID auf
+  `/Engine/BasicShapes/BasicShapeMaterial` und protokolliert Base, gebundenes
+  Material und Farbe, z. B. `HENRY MATERIAL part=Body base=BasicShapeMaterial
+  bound=MID_BasicShapeMaterial_0 color=(0.420,0.200,0.100)`. Im Screenshot
+  (`Saved/Screenshots/Windows/gunplayB30.png`, Ausschnitt
+  `Saved/Screenshots/Windows/henry_crop.jpg`)
+  bleibt der Hund trotzdem ein heller grau-weißer Blob. Die Behauptung
+  „Materialwechsel färbt Henry“ ist damit **nicht belegt**; die tatsächliche
+  Renderfarbe ist offen.
+- Die Kartenauswahl wurde über Testmodus/Hero-Parameter genutzt; Maus-Klick,
+  Controller-/Touch-Fokus und der getrennte `FIGUR BESTÄTIGEN`-Schritt wurden
+  nicht interaktiv durchgeklickt — offen.
+- Kein Boss in Welle 1; Boss-only-Bodenwarnungen wurden in diesen Läufen nicht
+  beobachtet (bestehende Tests decken sie ab).
+- **Release-Lage:** Auf `origin` existiert ein öffentliches Release `v1.1.12`
+  (annotierter Tag `33f9218`, Commit `4eda188`), das **nicht** aus diesem
+  Arbeitszweig stammt; dieser Zweig (HEAD `1b93111`) ist nicht darin enthalten.
+  Dieses Release wurde von diesem Lauf weder erzeugt noch verändert und bleibt
+  unangetastet. Das zuletzt von diesem Zweig geprüfte Release bleibt 1.1.11;
+  aus dem Figurenstand wurde kein neues Release erstellt. Keine Foto-Vorlagen
+  committet.
+
+## Kern-Gunplay: Durchschuss-Zielwahl und saubere FPS-Messung (9. Dezember 2026, Abend)
+
+**Gefundener Fehler aus den Läufen:** `Gute Ratschläge` (Startwaffe von Jasmin
+und Ulrike, `pierce` 1–4) feuerte immer auf den nächsten Körper. In den
+Match-Läufen kamen 25 Schüsse auf 25 Treffer (1,00 Treffer/Schuss); im dichten
+Lauf (Welle 2/3) 45 Schüsse auf 26 Treffer (57,8 %) bei 17 echten
+Fehlschüssen (Wand ohne Gegnertreffer). Die Waffe soll laut Beschreibung
+mehrere Gegner durchschlagen; die Zielwahl nutzte das aber fast nie.
+
+**Änderung (Waffenhandling):** `AWS2Crowd::FindBestPierceTarget` bewertet für
+jede lebende, sichtbare Zielkandidatin die Schusslinie und zählt die Körper,
+die auf derselben Linie dahinter liegen (max. 4, Radius- und Deckungsprüfung).
+Bei Gleichstand gewinnt der kürzere Weg; ohne Kandidatin greift die alte
+Nächster-Körper-Wahl. Zusätzlich zielt das Projektil auf die vorhergesagte
+Position bewegter Ziele (Flugzeit, max. 1 s / 180 u, Deckungs- und
+Arena-Prüfung). `-ws2nolead` und `-ws2nopierceaim` stellen für A/B-Läufe exakt
+das alte Verhalten her. Neue Telemetrie mit jedem `WS2 PERF`-Intervall:
+`WS2 GUNPLAY lead=… pierceAim=… shots=… hits=… kills=… wallHits=…
+misses=… expired=… hitsPerFire=… missRate=…`. `hitsPerFire` darf wegen
+Durchschuss über 1,0 liegen.
+
+**A/B, sauber und wiederholt (gleicher Seed, Held, Map, 20 s, `-ws2invuln=1`,
+keine Screenshot-/Ability-Hooks, je drei Läufe):**
+- Vorher (`Build/cleanA1..3.log`, `-ws2nolead -ws2nopierceaim`):
+  35/48/25, 36/48/25, 35/47/25 (Schüsse/Treffer/Kills); `hitsPerFire`
+  1,37/1,33/1,34; Wandtreffer 24/29/26; `pierceAim=0` steht im Log.
+- Nachher (`Build/cleanB1..3.log`, Standard): 30/44/25, 31/46/25, 30/46/25;
+  `hitsPerFire` 1,47/1,48/1,53; Wandtreffer 19/18/17; `lead=1 pierceAim=1`.
+- Ergebnis in allen drei Paaren: **25 Kills**, aber **30,3 statt 35,3
+  Schüsse** (Mittel, −14 %; in jedem Paar genau 5 weniger),
+  **1,49 statt 1,35 Treffer je Schuss** (+10 %) und
+  **18 statt 26 Wandtreffer** (−32 %). Der Gewinn ist Schusseffizienz bei
+  gleichem Ergebnis, nicht eine höhere Kill-Zahl.
+- Zusätzlicher Bildlauf mit Hooks (28 s): vorher 37 Schüsse / 34 Treffer /
+  21 Kills (`Build/gunplayA30.log`), nachher 34/34/21 (`Build/gunplayB30.log`).
+- Dichter Lauf (`-ws2fast=3`, 32 s; `Build/denseA.log`/`denseB.log`):
+  t=23 s vorher 45 Schüsse / 26 Treffer, nachher 32/26; nachher endet mit
+  16 statt 17 Kills (t=28 s) — auch dort Schusseffizienz, kein Kill-Vorteil.
+- Screenshots: `Saved/Screenshots/Windows/gunplayA30.png` und
+  `gunplayB30.png` (laufendes Match mit HUD, `BESIEGT` und FPS),
+  `gunplayB30_ordinary.png` zeigt den roten Abschussmarker und den dunklen
+  Bodenspritzer am Kill. Henry steht in beiden Bildern neben Jasmin.
+  `Saved/Screenshots/Windows/gunplay_ab_card.png` stellt beide Bilder und die
+  sauberen Zahlen gegenüber.
+
+**FPS ohne Beweis-Hooks (finaler Build):** `Build/perf_final2.log` und
+`Build/frame_proof_final_2.csv`, 24 s, `-ws2shot=-1` (kein
+`FScreenshotRequest`), `-ws2frameproof` als Messinstrument, ohne
+`-ws2abilityproof`/`-ws2abilityautocast`;
+Spalte `screenshot_requests` durchgehend 0. Nach 2 s Warmup (3171 Frames):
+avg 144,1 fps, p50 152,3, p95 101,5, p99 75,7, max 84,9 ms; 11 von 3171
+Frames über 16,67 ms. Start-Maximum 72,4 ms. Der Gunplay-Lauf endet mit
+26 Kills (35 Schüsse, 50 Treffer). Die Messung stammt vom Gunplay-Build; die
+Spawn-Änderungen sind Telemetrie und werden nur mit `-ws2wavecadencetrace`
+aktiv, das FPS-Kommando setzt diesen Schalter nicht.
+Hinweis zur Streuung: Ein erster Lauf desselben Builds
+(`Build/perf_final.log`, `frame_proof_final_1.csv`) erreichte nur avg 93,8
+fps, weil parallel eine fremde Unreal-Game-Instanz aus dem Arbeitsbaum
+`ws2-menu-audio-welle2` (`UnrealEditor-Cmd.exe`, PID 39780, gestartet 22:08)
+auf derselben GPU rendert. Diese Instanz wurde nicht angefasst; die FPS-Zahl
+ist maschinenlastabhängig. Ein früherer 32-s-Lauf ohne diese Instanz
+(`Build/perf_clean.log`) erreichte avg 184,3 fps; die zugehörige CSV ist
+inzwischen überschrieben.
+
+**Build:** `Build/gate_editor_gunplay3.log`, `Result: Succeeded`, Exit 0
+(nach der letzten Codeänderung).
+
+**Offen:** Im Spawn-Paket wurde keine Balance geändert; das separate
+Balance-Paket senkt nur den eingehenden Welle-1-Schaden
+(`OpeningDamageRelief`). Ein weiterer Ausreißer ist aus diesen Läufen nicht
+belegt. Trefferfeedback und Bodenspritzer sind vorhanden:
+`ENEMY DEFEAT CUE` (21 Zeilen je A/B-Lauf) und `WS2 RENDER …
+feedbackHits=0/26/1`; eigene `IMPACT`-Zeilen gibt es in diesen Läufen nicht.
+Spawn-Verteilung: belegt im Spawn-Abschnitt unten (Welle 1–2, zwei Läufe,
+plus Legacy). Alle vier Lanes tragen Spawns, keine über 36 %, und 288/288
+Releases sind mit der echten Kamera als off-screen gemessen (0 on-screen,
+0 behind); Legacy 6/7/2/6. Die Kamera-Messung prüft Frustum/Screen, keine
+Verdeckung; spätere Wellen als 1–2 sind nicht gemessen. Die
+Durchschuss-Suche prüft alle
+lebenden Gegner im Reichweitenradius (O(n²)); gemessen bis peak 12 Gegner,
+späte 100+-Wellen nicht. Maus-/Controller-/Touch-Auswahl und Henry-Cleanup
+nach Run-Ende/Logout bleiben offen. Henrys Renderfarbe bleibt trotz
+geloggtem MID hell (siehe Figurenabschnitt).
+
+## Spawn-Verteilung: Logfehler behoben, Kamera gemessen, Lanes ausgeglichen (10. Dezember 2026, Nacht)
+
+**Gefundene Fehler:**
+
+1. `WAVE SPAWN APPROACH` stand in `TryPlanSpawnBeat` hinter
+   `ContactWindow.IsActive()`. Dieses Fenster gilt nur für langsame
+   Bodenkontakte bei höchstens 10 wartenden Gegnern. Normale Wellen füllten es
+   nie, obwohl Spawns liefen.
+2. Der Testtreiber `-ws2auto` setzt `UsesAutomatedPacing()`; `StartWave` wählt
+   dann den Legacy-Spawn (`SpawnWhenReady`), der den Planer gar nicht aufruft.
+   Der frühere `-ws2fast=2`-Lauf (PaceScale < 1) war ebenfalls Legacy, deshalb
+   dort doppelt leer.
+3. Der Legacy-Pfad verteilte 12 von 21 Spawns auf Lane 3 (geneigte
+   Zufallspunkte). Der Standard-Beleg nutzte außerdem nur die Schätzung
+   `OutsideEstimatedView`, nicht die echte Kamera.
+
+**Änderung (nur Platzierung und Telemetrie, keine Waffen-/Schadenswerte):**
+
+- `WAVE SPAWN APPROACH` wird bei der **tatsächlichen Freigabe** geschrieben
+  (`serial`/`slot`, `side`, `distance`, `band`, `x`/`y`, `camera`, `screen`,
+  `window=release`).
+- Neue Abschlusszeile pro Welle:
+  `WAVE SPAWN DISTRIBUTION wave=… queue_spawned=… near=… mid=… far=…
+  sides=0/1/2/3 … camera_off=… camera_onscreen=… camera_behind=…
+  camera_unavailable=… camera_candidates=…/…/…/… camera_deferred=…
+  unsafe_drops=… … alive=… kills_wave=…`.
+  `queue_spawned` zählt die Gegner aus der Wellen-Queue; Beschwörer-Minions
+  sind nicht enthalten. Bänder: near < 500, mid ≤ 800, far > 800.
+- **Echte Kamera-Messung:** `MeasureSpawnCamera` projiziert den Arena-Punkt
+  mit `APlayerController::ProjectWorldLocationToScreen` in die laufende
+  Ansicht und prüft die Blickachse per `GetPlayerViewPoint`. Ein Punkt in der
+  Ansicht oder hinter der Kamera wird verworfen; die Freigabe prüft erneut.
+  Die Schätzung `OutsideEstimatedView` bleibt nur Fallback, wenn keine lokale
+  Kamera existiert (`camera_unavailable`). Die Messung ist Frustum/Screen,
+  keine Verdeckungsprüfung.
+- **Lane-Ausgleich:** Der Standard-Score bestraft jede bereits benutzte Lane
+  mit 30 Punkten; der Legacy-Pfad wählt einen Ring um den Spieler
+  (`PlacementRng`, 620–920 Abstand) und nimmt immer die am seltensten
+  freigegebene Lane. Beides ändert nur die Platzierung.
+
+**Beleg, zwei gleiche Standard-Läufe** (`Build/spawnE20.log`,
+`spawnE21.log`; gleicher Seed/Held/Map, `-ws2auto=1 -ws2invuln=1
+-ws2shot=-1 -ws2wavecadence=standard -ws2wavecadencetrace=1`, keine
+Screenshot-/Ability-Proof-Hooks):
+
+| Lauf | Welle | Queue | freigegeben | near/mid/far | sides 0/1/2/3 | Kamera off/on/behind/n/a | Kamera-Deferrals | unsicher | alive | Kills Welle | Kills gesamt |
+| --- | ---: | ---: | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| E20 | 1 | 67 | 67 | 16/51/0 | 14/23/9/21 | 67/0/0/0 | 5 | 0 | 19 | 48 | 48 |
+| E20 | 2 | 77 | 77 | 11/66/0 | 15/24/11/27 | 77/0/0/0 | 14 | 0 | 11 | 66 | 114 |
+| E21 | 1 | 67 | 67 | 18/49/0 | 13/22/10/22 | 67/0/0/0 | 6 | 2 | 19 | 48 | 48 |
+| E21 | 2 | 77 | 77 | 14/63/0 | 15/26/9/27 | 77/0/0/0 | 16 | 1 | 14 | 63 | 111 |
+
+- In jeder Zeile gilt `freigegeben = kills_wave + alive`
+  (67 = 48+19, 77 = 66+11; 67 = 48+19, 77 = 63+14). Die `WS2 GUNPLAY`-Zeile
+  am Wellenende nennt dieselbe Kill-Zahl (48/48 in Welle 1).
+- **Lanes:** alle vier Lanes tragen Spawns; die stärkste hat 23/67 (34 %),
+  27/77 (35 %), 22/67 (33 %) und 27/77 (35 %) — keine Lane hat die Mehrheit.
+  Vorher (E8/E9): `0/34/0/33` und `0/36/1/40`; die beiden mittleren Lanes
+  trugen über 50 %. Der Ausgleich kam nur über den Platzierungs-Score.
+- **Kamera:** In allen 288 Releases `camera_off`, `camera_onscreen=0`,
+  `camera_behind=0`, `camera_unavailable=0`. Beispiel E20:
+  `WAVE SPAWN APPROACH mode=cadence wave=1 beat=0 serial=2 id=runner side=1
+  slot=1 distance=500.8 band=mid x=573.8 y=146.7 camera=off screen=(706,-51)
+  window=release`; die Bildschirmkoordinaten liegen außerhalb von 1280×720.
+  `camera_candidates` zählt verworfene **Kandidaten** pro Lane (keine Gegner);
+  `camera_deferred` zählt Releases, die die Freigabeprüfung wegen der Kamera
+  verschoben hat (5+14 und 6+16, alle neu platziert). `unsafe_drops` zählt
+  3 Sicherheitsverwürfe (E21), ebenfalls ersetzt. Die Prüfung läuft bei der
+  Freigabe; eine Kamerabewegung danach ist nicht erfasst.
+- Ein 120-px-Planungsrand wurde in E17/E18 getestet; er leerte die Seiten-Lanes
+  (`0/34/1/32`, Mehrheit) und wurde verworfen. Es bleibt beim Rand 0.
+- Die Bänder bleiben mid-lastig (Zielabstand 510); near/far kommen vor.
+  Gemessen sind Welle 1–2 (Queue 67/77); spätere Wellen nicht.
+
+**Legacy-Pfad** (`Build/spawnE22.log`, `-ws2auto` ohne Cadence-Schalter,
+35 s): Welle 1 `queue_spawned=21`, `near/mid/far=0/15/6`,
+`sides=6/7/2/6`, `camera_off=21`, `onscreen=0`, `behind=0`, `alive=0`,
+`kills_wave=21`, `camera_deferred=0`, `unsafe_drops=0`. Vorher waren es
+`1/6/2/12` (12/21 auf Lane 3); jetzt trägt keine Lane mehr als 7/21 (33 %).
+Beispiel: `mode=legacy wave=1 id=runner side=0 slot=0 distance=640.6
+band=mid x=-282.3 y=-452.0 camera=off screen=(90,753) window=release`. Der
+Ring nutzt `PlacementRng`, nicht die Roster-Zufallszahl.
+
+**Build:** `Build/gate_editor_spawn7.log`, `Result: Succeeded`, Exit 0.
+
+**Nicht geändert:** Der Spawn-Beleg selbst änderte keine Waffen- oder
+Schadenswerte; das spätere Balance-Paket senkt ausschließlich den eingehenden
+Welle-1-Schaden (`OpeningDamageRelief`). Die Hook-freie FPS-Messung bleibt
+unverändert. Die Gunplay-A/B-Bedingungen ändern sich nur in der Platzierung.
+Kein Commit/Push/Release.
+
 ## Figuren und Auswahl: Vorbereitung (9. Dezember 2026)
 
 Im separaten Zweig wird eine rasterförmige Figurenauswahl vorbereitet: Die

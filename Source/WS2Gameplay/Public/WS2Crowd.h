@@ -176,7 +176,15 @@ public:
 		float PressureInterval, float Radius);
 
 	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
-		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false) const;
+		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false,
+		FVector2D* OutVelocity = nullptr) const;
+	/**
+	 * Picks the enemy whose firing line exposes the most live bodies within
+	 * MaxPierce follow-through hits. Pierce weapons otherwise waste their
+	 * signature because the nearest body rarely has another one behind it.
+	 */
+	bool FindBestPierceTarget(const FVector2D& From, float MaxRange, float ProjectileClearance,
+		int32 MaxPierce, FVector2D& OutPosition, FVector2D* OutVelocity = nullptr) const;
 	bool FindBullseyeTarget(const FVector2D& From, float MaxRange, int32& OutSlot,
 		uint64& OutLife, FVector2D& OutPosition) const;
 	bool GetBullseyeTarget(int32 Slot, uint64 Life, FVector2D& OutPosition) const;
@@ -209,6 +217,12 @@ public:
 
 	void RegisterShot(int32 Count = 1) { ProjectileFires += FMath::Max(0, Count); }
 	void RegisterHit(int32 Count = 1) { ProjectileHits += FMath::Max(0, Count); }
+	/** Starts one weapon trigger; every target damaged by it is collected once. */
+	void BeginWeaponProofShot();
+	void ResetWeaponProofStats();
+	/** Re-seeds the shared spawn/spread stream at a weapon-trial loadout. */
+	void ResetProofRandomStream();
+	FString WeaponProofDiag() const;
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlaySfx(uint8 Sfx, FVector Location);
 
@@ -218,9 +232,15 @@ public:
 	int32 GetPeakEnemies() const { return PeakEnemies; }
 	int32 GetProjectileFires() const { return ProjectileFires; }
 	int32 GetProjectileHits() const { return ProjectileHits; }
+	int32 GetProjectileWallHits() const { return ProjectileWallHits; }
+	/** Projectiles that ended on cover or expired without touching an enemy. */
+	int32 GetProjectileMisses() const { return ProjectileMisses; }
+	int32 GetProjectileExpires() const { return ProjectileExpires; }
 	int32 GetKillCount() const { return KillCount; }
 	float GetWorstOverlap() const { return WorstOverlap; }
 	int32 GetOverlapPairs() const { return OverlapPairs; }
+	/** One-line gunplay self-check: shots, hits, kills, cover contacts and clean misses. */
+	FString GunplayDiag() const;
 	/** One-line render self-check: instance totals, mesh and material actually bound. */
 	void ConfigureBrandmauer(bool bTheme, bool bSkins)
 	{
@@ -368,6 +388,7 @@ public:
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 		EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
 		TArray<int32> Hits;
+		uint64 ProofShot = 0;
 	};
 
 	struct FEnemyShot
@@ -832,6 +853,17 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_NetSnapshot)
 	FWS2NetEnemySnapshot NetEnemies;
 
+	/** Visual-only gait state per replicated life. It never feeds the simulation. */
+	struct FEnemyGaitState
+	{
+		float Phase = 0.f;
+		float Age = 0.f;
+		float SmoothedSpeed = 0.f;
+		FVector2D LastWorld = FVector2D::ZeroVector;
+		double LastAt = 0.0;
+		double FirstSeenAt = 0.0;
+	};
+
 	struct FClientEnemyTrack
 	{
 		WS2SnapshotMotion::FPose Displayed;
@@ -848,6 +880,11 @@ private:
 
 	TMap<uint64, FClientEnemyTrack> ClientEnemyTracks;
 	TMap<UInstancedStaticMeshComponent*, FClientEnemyMesh> ClientEnemyMeshes;
+	TMap<uint64, FEnemyGaitState> EnemyGaits;
+	// Authority-side context for RenderEnemy, which the client path replaces
+	// with the replicated life and the interpolated pose itself.
+	uint64 PendingGaitLife = 0;
+	float PendingGaitSpeed = 0.f;
 	TSet<uint64> ClientSnapshotLives;
 	TArray<WS2SnapshotMotion::FPose> EnemyBlendOrigins;
 	TMap<uint64, int32> TracedEnemyMotionLives;
@@ -896,6 +933,12 @@ private:
 	int32 MaterialPasses = 4;
 	int32 ProjectileFires = 0;
 	int32 ProjectileHits = 0;
+	int32 ProjectileWallHits = 0;
+	int32 ProjectileMisses = 0;
+	TMap<uint64, TSet<int32>> WeaponProofTargets;
+	uint64 WeaponProofNextShot = 1;
+	uint64 WeaponProofActiveShot = 0;
+	int32 ProjectileExpires = 0;
 	int32 KillCount = 0;
 	float WorstOverlap = 0.f;
 	int32 OverlapPairs = 0;

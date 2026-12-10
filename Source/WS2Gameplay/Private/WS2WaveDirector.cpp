@@ -126,6 +126,18 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	SpawnBeatIndex = 0;
 	SpawnBeatAttempt = 0;
 	Wave = FMath::Max(1, InWave);
+	WaveSpawnedCount = 0;
+	WaveSpawnBands[0] = WaveSpawnBands[1] = WaveSpawnBands[2] = 0;
+	WaveSpawnSides[0] = WaveSpawnSides[1] = WaveSpawnSides[2] = WaveSpawnSides[3] = 0;
+	WaveSpawnOtherSide = 0;
+	WaveSpawnCameraOff = 0;
+	WaveSpawnCameraOnScreen = 0;
+	WaveSpawnCameraBehind = 0;
+	WaveSpawnCameraUnavailable = 0;
+	WaveCameraBlockedSides[0] = WaveCameraBlockedSides[1] = WaveCameraBlockedSides[2] = WaveCameraBlockedSides[3] = 0;
+	WaveCameraDeferred = 0;
+	WaveUnsafeDrops = 0;
+	KillsAtWaveStart = GameMode ? GameMode->GetState().Kills : 0;
 	if (Wave > MaxWaves)
 	{
 		bActive = false;
@@ -646,10 +658,21 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			TraceDroppedSpawn(Entry, TEXT("capacity"));
 			continue;
 		}
+		bool bCameraBehind = false;
+		bool bCameraOnScreen = false;
+		FVector2D CameraScreen;
+		const bool bCamera = MeasureSpawnCamera(Entry.Position, bCameraBehind, bCameraOnScreen, CameraScreen);
+		if (bCamera && (bCameraBehind || bCameraOnScreen))
+		{
+			++WaveCameraDeferred;
+			TraceDroppedSpawn(Entry, TEXT("camera"));
+			continue;
+		}
 		float Nearest;
 		int32 Standing;
 		if (!CanPlaceSpawn(Arena, Crowd, Entry, 0.f, Nearest, Standing))
 		{
+			++WaveUnsafeDrops;
 			TraceDroppedSpawn(Entry, TEXT("unsafe"));
 			continue;
 		}
@@ -663,6 +686,22 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			continue;
 		}
 		Released.Add(Index);
+		const int32 CameraState = !bCamera ? 0 : (bCameraBehind ? 3 : (bCameraOnScreen ? 2 : 1));
+		RecordSpawnedEnemy(Entry.Side, Nearest, CameraState);
+		if (bTraceCadence)
+		{
+			// Log the actual spawn, not the plan: a failed placement is retried
+			// from the queue and must not inflate the distribution.
+			const TCHAR* Band = Nearest < 500.f ? TEXT("near") : (Nearest <= 800.f ? TEXT("mid") : TEXT("far"));
+			const TCHAR* CameraText = !bCamera ? TEXT("unavailable") : (bCameraBehind ? TEXT("behind") : (bCameraOnScreen ? TEXT("onscreen") : TEXT("off")));
+			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);
+			const FString Approach = FString::Printf(
+				TEXT("WAVE SPAWN APPROACH mode=cadence wave=%d beat=%d serial=%u id=%s side=%d slot=%d distance=%.1f band=%s x=%.1f y=%.1f camera=%s screen=(%.0f,%.0f) window=release"),
+				Wave, SpawnBeatIndex, Entry.Serial, *Def.Id, Entry.Side, EnemySlot, Nearest, Band, WorldPos.X, WorldPos.Y,
+				CameraText, CameraScreen.X, CameraScreen.Y);
+			WS2PackageTrace::Write(Approach);
+			UE_LOG(LogWS2Wave, Display, TEXT("%s"), *Approach);
+		}
 		if (Entry.ApproachLimit > 0.0)
 		{
 			Crowd.TrackWaveApproachRelease(Wave, SpawnBeatIndex, Entry.Serial, EnemySlot, Def.Id);
@@ -704,32 +743,94 @@ void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2Pl
 
 	const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Queue[0]);
 	const FVector2D PlayerPos = PrimaryPlayer.GetArenaPos();
+	FSpawnEntry Entry;
+	Entry.DefIndex = Queue[0];
+	Entry.Radius = Def.Radius;
 	FVector2D SpawnPos = Arena.GetCenter();
-	for (int32 Try = 0; Try < 12; ++Try)
-	{
-		SpawnPos = Arena.GetRandomOpenPoint(Rng, Def.Radius);
-		if (FVector2D::Distance(SpawnPos, PlayerPos) > 620.f)
-		{
-			break;
-		}
-	}
 	float Nearest = 0.f;
 	int32 Standing = 0;
-	if (bTraceCadence)
+	int32 SpawnSide = INDEX_NONE;
+	bool bPlaced = false;
+	int32 Tries[4] = { 0, 0, 0, 0 };
+	// Balanced ring: always try the lane with the fewest actual releases. The
+	// old random open point was dominated by lane 3 (12 of 21 in the proof).
+	for (int32 Attempt = 0; Attempt < 24 && !bPlaced; ++Attempt)
 	{
-		Nearest = TNumericLimits<float>::Max();
-		for (const AWS2PlayerPawn* Pawn : GameMode->GetPlayerPawns())
+		int32 Side = 0;
+		int32 BestCount = TNumericLimits<int32>::Max();
+		for (int32 S = 0; S < 4; ++S)
 		{
-			if (IsValid(Pawn) && !Pawn->bDown)
+			const int32 Effective = WaveSpawnSides[S] + Tries[S];
+			if (Effective < BestCount)
 			{
-				++Standing;
-				Nearest = FMath::Min(Nearest, static_cast<float>(FVector2D::Distance(SpawnPos, Pawn->GetArenaPos())));
+				BestCount = Effective;
+				Side = S;
 			}
 		}
-		if (Standing == 0)
+		++Tries[Side];
+		const double Angle = (Side * 90.0 + PlacementRng.Range(-35.f, 35.f)) * UE_PI / 180.0;
+		const double Distance = PlacementRng.Range(620.f, 920.f);
+		Entry.Position = PlayerPos + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * Distance;
+		bool bBehind = false;
+		bool bOnScreen = false;
+		FVector2D Screen;
+		const bool bCamera = MeasureSpawnCamera(Entry.Position, bBehind, bOnScreen, Screen);
+		if (bCamera && (bBehind || bOnScreen))
 		{
-			Nearest = 0.f;
+			++WaveCameraBlockedSides[Side];
+			continue;
 		}
+		float CandidateNearest = 0.f;
+		int32 CandidateStanding = 0;
+		if (!CanPlaceSpawn(Arena, Crowd, Entry, 352.f, CandidateNearest, CandidateStanding))
+		{
+			continue;
+		}
+		SpawnPos = Entry.Position;
+		Nearest = CandidateNearest;
+		Standing = CandidateStanding;
+		SpawnSide = Side;
+		bPlaced = true;
+	}
+	if (!bPlaced)
+	{
+		for (int32 Attempt = 0; Attempt < 16; ++Attempt)
+		{
+			Entry.Position = Arena.GetRandomOpenPoint(PlacementRng, Def.Radius);
+			bool bBehind = false;
+			bool bOnScreen = false;
+			FVector2D Screen;
+			if (MeasureSpawnCamera(Entry.Position, bBehind, bOnScreen, Screen) && (bBehind || bOnScreen))
+			{
+				continue;
+			}
+			float CandidateNearest = 0.f;
+			int32 CandidateStanding = 0;
+			if (CanPlaceSpawn(Arena, Crowd, Entry, 352.f, CandidateNearest, CandidateStanding))
+			{
+				SpawnPos = Entry.Position;
+				Nearest = CandidateNearest;
+				Standing = CandidateStanding;
+				bPlaced = true;
+				break;
+			}
+		}
+	}
+	if (!bPlaced)
+	{
+		SpawnTimer = UnsafePlacementRetry;
+		return;
+	}
+	// The camera can move during the warning; the release itself must be off-screen.
+	bool bReleaseBehind = false;
+	bool bReleaseOnScreen = false;
+	FVector2D ReleaseScreen;
+	const bool bReleaseCamera = MeasureSpawnCamera(SpawnPos, bReleaseBehind, bReleaseOnScreen, ReleaseScreen);
+	if (bReleaseCamera && (bReleaseBehind || bReleaseOnScreen))
+	{
+		++WaveCameraDeferred;
+		SpawnTimer = UnsafePlacementRetry;
+		return;
 	}
 	const int32 SpawnIndex = Crowd.SpawnEnemy(Def, SpawnPos);
 	if (SpawnIndex == INDEX_NONE)
@@ -738,13 +839,49 @@ void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2Pl
 		return;
 	}
 	Queue.RemoveAt(0, 1, EAllowShrinking::No);
+	const FVector2D Delta = SpawnPos - PlayerPos;
+	const double SpawnDistance = FVector2D::Distance(SpawnPos, PlayerPos);
+	const int32 DerivedSide = ((FMath::RoundToInt(FMath::Atan2(Delta.X, -Delta.Y) / (UE_PI / 2.0)) % 4) + 4) % 4;
+	const int32 CameraState = !bReleaseCamera ? 0 : (bReleaseBehind ? 3 : (bReleaseOnScreen ? 2 : 1));
+	RecordSpawnedEnemy(SpawnSide >= 0 ? SpawnSide : DerivedSide, static_cast<float>(SpawnDistance), CameraState);
 	const int32 Spawned = WaveQueueSize - Queue.Num();
 	SpawnTimer = FMath::Max(MinArrivalSeparation, 0.5f - Wave * 0.03f);
 	if (bTraceCadence)
 	{
+		const TCHAR* Band = SpawnDistance < 500.0 ? TEXT("near") : (SpawnDistance <= 800.0 ? TEXT("mid") : TEXT("far"));
+		const TCHAR* CameraText = !bReleaseCamera ? TEXT("unavailable") : (bReleaseBehind ? TEXT("behind") : (bReleaseOnScreen ? TEXT("onscreen") : TEXT("off")));
+		const FVector2D WorldPos = Arena.ArenaToWorld(SpawnPos);
+		const FString Approach = FString::Printf(
+			TEXT("WAVE SPAWN APPROACH mode=legacy wave=%d id=%s side=%d slot=%d distance=%.1f band=%s x=%.1f y=%.1f camera=%s screen=(%.0f,%.0f) window=release"),
+			Wave, *Def.Id, SpawnSide, SpawnIndex, SpawnDistance, Band, WorldPos.X, WorldPos.Y,
+			CameraText, ReleaseScreen.X, ReleaseScreen.Y);
+		WS2PackageTrace::Write(Approach);
+		UE_LOG(LogWS2Wave, Display, TEXT("%s"), *Approach);
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("WAVE CADENCE SPAWN mode=legacy wave=%d t=%.3f index=%d id=%s alive=%d nearest=%.3f standing=%d"),
 			Wave, Elapsed, Spawned, *Def.Id, Crowd.GetAliveCount(), Nearest, Standing));
+	}
+}
+
+void UWS2WaveDirector::RecordSpawnedEnemy(int32 Side, float NearestDistance, int32 CameraState)
+{
+	++WaveSpawnedCount;
+	const int32 Band = NearestDistance < 500.f ? 0 : (NearestDistance <= 800.f ? 1 : 2);
+	++WaveSpawnBands[Band];
+	if (Side >= 0 && Side < 4)
+	{
+		++WaveSpawnSides[Side];
+	}
+	else
+	{
+		++WaveSpawnOtherSide;
+	}
+	switch (CameraState)
+	{
+	case 1: ++WaveSpawnCameraOff; break;
+	case 2: ++WaveSpawnCameraOnScreen; break;
+	case 3: ++WaveSpawnCameraBehind; break;
+	default: ++WaveSpawnCameraUnavailable; break;
 	}
 }
 
@@ -752,6 +889,18 @@ void UWS2WaveDirector::TraceCadenceEnd(int32 Alive, const TCHAR* Reason) const
 {
 	if (bTraceCadence)
 	{
+		const int32 KillsTotal = GameMode ? GameMode->GetState().Kills : 0;
+		const int32 KillsThisWave = FMath::Max(0, KillsTotal - KillsAtWaveStart);
+		const FString Distribution = FString::Printf(
+			TEXT("WAVE SPAWN DISTRIBUTION wave=%d queue_spawned=%d near=%d mid=%d far=%d sides=%d/%d/%d/%d other=%d camera_off=%d camera_onscreen=%d camera_behind=%d camera_unavailable=%d camera_candidates=%d/%d/%d/%d camera_deferred=%d unsafe_drops=%d queued=%d alive=%d kills_total=%d kills_wave=%d reason=%s"),
+			Wave, WaveSpawnedCount, WaveSpawnBands[0], WaveSpawnBands[1], WaveSpawnBands[2],
+			WaveSpawnSides[0], WaveSpawnSides[1], WaveSpawnSides[2], WaveSpawnSides[3], WaveSpawnOtherSide,
+			WaveSpawnCameraOff, WaveSpawnCameraOnScreen, WaveSpawnCameraBehind, WaveSpawnCameraUnavailable,
+			WaveCameraBlockedSides[0], WaveCameraBlockedSides[1], WaveCameraBlockedSides[2], WaveCameraBlockedSides[3],
+			WaveCameraDeferred, WaveUnsafeDrops,
+			Queue.Num(), Alive, KillsTotal, KillsThisWave, Reason);
+		WS2PackageTrace::Write(Distribution);
+		UE_LOG(LogWS2Wave, Display, TEXT("%s"), *Distribution);
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("WAVE CADENCE END mode=%s wave=%d elapsed=%.3f spawned=%d queued=%d alive=%d reason=%s"),
 			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, WaveDuration - GetWaveTimeLeft(),

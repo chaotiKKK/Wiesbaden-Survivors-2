@@ -10,6 +10,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "WS2HeroHandPose.h"
+#include "WS2CharacterMotion.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
@@ -195,6 +196,7 @@ void AWS2PlayerPawn::BeginPlay()
 	ApplyHeroStats(SelectedHeroId.IsEmpty() ? TEXT("leonidas") : SelectedHeroId);
 	BuildVisual();
 	LastBodyPoseLocation = GetActorLocation();
+	IdlePhaseOffset = FMath::Frac(static_cast<float>(GetUniqueID()) * 0.6180339f);
 	UpdateWeaponPresentation();
 	NetVerifyStartLocation = GetActorLocation();
 
@@ -862,7 +864,7 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	const FVector2D PreviousPosition = GetPos2D();
 	LastAbilityMove = bMoving ? Direction.GetSafeNormal() : FVector2D::ZeroVector;
 	const float AbilitySpeed = AbilityMoveUntil > 0.f && HeroAbilityNow() < AbilityMoveUntil ? AbilityMoveBonus : 0.f;
-	float Speed = 430.f * FMath::Max(0.1f, 1.f + (SpeedPct + AbilitySpeed) / 100.f) * (bDown ? 0.35f : 1.f);
+	float Speed = WS2CharacterMotion::BaseMoveSpeed * FMath::Max(0.1f, 1.f + (SpeedPct + AbilitySpeed) / 100.f) * (bDown ? 0.35f : 1.f);
 	if (Arena)
 	{
 		Speed *= Arena->GetSpeedMultiplierAt(Arena->WorldToArena(GetPos2D()));
@@ -1170,6 +1172,16 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, c
 			GameMode->OnPlayerDown(this);
 		}
 	}
+}
+
+double AWS2PlayerPawn::GetTotalDamageTaken() const
+{
+	double Total = 0.0;
+	for (const double Taken : DamageTaken)
+	{
+		Total += Taken;
+	}
+	return Total;
 }
 
 void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before)

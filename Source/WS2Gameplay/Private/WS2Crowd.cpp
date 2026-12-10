@@ -23,6 +23,7 @@
 #include "UnrealClient.h"
 #include "WS2Arena.h"
 #include "WS2Audio.h"
+#include "WS2CharacterMotion.h"
 #include "WS2EnemyNavigation.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
@@ -1897,6 +1898,7 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 		}
 		Projectile.ArmorPierce = ArmorPierce;
 		Projectile.Hits.Reserve(8);
+		Projectile.ProofShot = WeaponProofActiveShot;
 		Projectile.VisualId = ++NextProjectileVisualId;
 		Projectiles.Add(MoveTemp(Projectile));
 		++ProjectileFires;
@@ -1904,14 +1906,101 @@ void AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, f
 }
 
 bool AWS2Crowd::FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
-	float ProjectileClearance, bool bMeasureToEnemyEdge) const
+	float ProjectileClearance, bool bMeasureToEnemyEdge, FVector2D* OutVelocity) const
 {
 	const int32 Index = FindNearestEnemyIndex(From, MaxRange, ProjectileClearance, bMeasureToEnemyEdge);
 	if (Index == INDEX_NONE)
 	{
 		return false;
 	}
+	if (OutVelocity)
+	{
+		*OutVelocity = Enemies[Index].Vel;
+	}
 	OutPosition = Enemies[Index].Pos;
+	return true;
+}
+
+bool AWS2Crowd::FindBestPierceTarget(const FVector2D& From, float MaxRange, float ProjectileClearance,
+	int32 MaxPierce, FVector2D& OutPosition, FVector2D* OutVelocity) const
+{
+	if (!Arena || MaxPierce < 1)
+	{
+		return FindNearestEnemy(From, MaxRange, OutPosition, ProjectileClearance, false, OutVelocity);
+	}
+	const int32 MaxFollowThrough = FMath::Min(MaxPierce, 4);
+	const double MaxRangeSq = FMath::Square(static_cast<double>(MaxRange));
+	int32 BestIndex = INDEX_NONE;
+	int32 BestCount = 0;
+	double BestDistSq = TNumericLimits<double>::Max();
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		const FEnemy& Aimed = Enemies[Index];
+		if (!Aimed.bAlive)
+		{
+			continue;
+		}
+		const double DistSq = FVector2D::DistSquared(From, Aimed.Pos);
+		if (DistSq >= MaxRangeSq)
+		{
+			continue;
+		}
+		const FVector2D Direction = (Aimed.Pos - From).GetSafeNormal();
+		if (Direction.IsNearlyZero())
+		{
+			continue;
+		}
+		WS2ProjectileCover::FHit Wall;
+		if (WS2ProjectileCover::FirstContact(From, Aimed.Pos, ProjectileClearance, Arena->Blocks, Wall))
+		{
+			continue;
+		}
+		const double AimDistance = FMath::Sqrt(DistSq);
+		int32 Count = 0;
+		for (int32 Other = 0; Other < Enemies.Num() && Count <= MaxFollowThrough; ++Other)
+		{
+			const FEnemy& Body = Enemies[Other];
+			if (Other == Index || !Body.bAlive)
+			{
+				continue;
+			}
+			const FVector2D Offset = Body.Pos - From;
+			const double Along = FVector2D::DotProduct(Offset, Direction);
+			if (Along <= 0.0 || Along > AimDistance + MaxRange)
+			{
+				continue;
+			}
+			const double PerpSq = Offset.SizeSquared() - Along * Along;
+			const double Reach = ProjectileClearance + Body.Radius + 2.0;
+			if (PerpSq > FMath::Square(Reach))
+			{
+				continue;
+			}
+			if (WS2ProjectileCover::FirstContact(From + Direction * FMath::Max(0.0, Along - Reach),
+				Body.Pos, 0.0, Arena->Blocks, Wall))
+			{
+				continue;
+			}
+			++Count;
+		}
+		// A line without a follow-through body is no better than nearest-body aim
+		// and must not pull fire away from a closer threat.
+		if (Count > BestCount || (Count == BestCount && Count > 0 && DistSq < BestDistSq))
+		{
+			BestCount = Count;
+			BestDistSq = DistSq;
+			BestIndex = Index;
+		}
+	}
+	if (BestIndex == INDEX_NONE || BestCount == 0)
+	{
+		return FindNearestEnemy(From, MaxRange, OutPosition, ProjectileClearance, false, OutVelocity);
+	}
+	OutPosition = Enemies[BestIndex].Pos;
+	if (OutVelocity)
+	{
+		*OutVelocity = Enemies[BestIndex].Vel;
+	}
 	return true;
 }
 
@@ -2113,6 +2202,9 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 		PickupMesh->ClearInstances();
 	}
 	ClearHitFeedbackMeshes();
+	EnemyGaits.Reset();
+	PendingGaitLife = 0;
+	PendingGaitSpeed = 0.f;
 	NetEnemies.Rows.Reset();
 	NetEnemies.SampleAt = 0.0;
 	NetProjectiles.Rows.Reset();
@@ -2132,6 +2224,10 @@ void AWS2Crowd::ResetForRun()
 	BossRuntimes.Reset();
 	MaxEnemyRadius = 12.f;
 	PeakEnemies = ProjectileFires = ProjectileHits = KillCount = OverlapPairs = 0;
+	ProjectileWallHits = ProjectileMisses = ProjectileExpires = 0;
+	WeaponProofTargets.Reset();
+	WeaponProofNextShot = 1;
+	WeaponProofActiveShot = 0;
 	WorstOverlap = ElapsedTime = NetSnapshotTimer = 0.f;
 	PendingHitStop = 0.f;
 	PendingCameraImpact = {};
@@ -3310,9 +3406,12 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				EmitWeaponFx(EWS2WeaponFxKind::CrateBurst, Projectile.Style, Contact, Contact, Projectile.BlastRadius, 0.f, &WorldContact);
 				MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::CrateBreak), WorldContact);
 				float RemovedHp = 0.f;
+				const uint64 SavedProofShot = WeaponProofActiveShot;
+				WeaponProofActiveShot = Projectile.ProofShot;
 				const int32 Hits = DamageArea(Contact, Projectile.BlastRadius, Projectile.Damage, Projectile.bCrit,
 					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, Projectile.StunTime, Projectile.ArmorPierce,
 					&RemovedHp, Projectile.Style, true, Projectile.Knockback);
+				WeaponProofActiveShot = SavedProofShot;
 				if (AWS2PlayerPawn* Shooter = Projectile.Shooter.Get(); Shooter && !Shooter->bDown && RemovedHp > 0.f)
 				{
 					Shooter->Heal(RemovedHp * Projectile.Lifesteal * 0.01f);
@@ -3391,6 +3490,8 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				Projectile.ArmorPierce, false, Projectile.Style, &Projectile);
 
 			float* DamageDealt = Projectile.Lifesteal > 0.f ? &RemovedHp : nullptr;
+			const uint64 SavedProofShot = WeaponProofActiveShot;
+			WeaponProofActiveShot = Projectile.ProofShot;
 			if (Projectile.Chain > 0.f)
 			{
 				DamageChain(EnemyOrigin, Projectile.Damage * 0.7f,
@@ -3403,6 +3504,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				DamageArea(EnemyOrigin, Projectile.BlastRadius, Projectile.Damage * 0.6f, false,
 					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f, DamageDealt, Projectile.Style);
 			}
+			WeaponProofActiveShot = SavedProofShot;
 			if (DamageDealt && RemovedHp > 0.f)
 			{
 				if (AWS2PlayerPawn* Shooter = Projectile.Shooter.Get(); Shooter && !Shooter->bDown)
@@ -3427,6 +3529,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				const EWS2WeaponFxKind Kind = bWater ? EWS2WeaponFxKind::CoverSplash : EWS2WeaponFxKind::CoverSpark;
 				const FVector WorldAnchor(Arena->ArenaToWorld(Wall.Point), ProjectileViewPosition(Projectile).Z);
 				EmitWeaponFx(Kind, Projectile.Style, Wall.Point, Wall.Point + Wall.Normal * 30.0, 0.f, 0.f, &WorldAnchor);
+				++ProjectileWallHits;
 				const double Now = GetWorld()->GetTimeSeconds();
 				double& LastCoverCueAt = bWater ? LastCoverSplashAt : LastCoverRicochetAt;
 				// Keep every visual contact. Short bursts share a sound per material before replication.
@@ -3448,8 +3551,22 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				}
 			}
 		}
-		if (bSpentOnEnemy || bWall || Projectile.Life <= 0.f || Projectile.Pos.X < 0.f || Projectile.Pos.Y < 0.f
-			|| Projectile.Pos.X > Extent.X || Projectile.Pos.Y > Extent.Y)
+		const bool bOffArena = Projectile.Pos.X < 0.f || Projectile.Pos.Y < 0.f
+			|| Projectile.Pos.X > Extent.X || Projectile.Pos.Y > Extent.Y;
+		if (!bSpentOnEnemy && Projectile.Hits.IsEmpty())
+		{
+			// Cover contacts after a pierce are follow-through, not a wasted shot.
+			if (bWall)
+			{
+				++ProjectileMisses;
+			}
+			else if (Projectile.Life <= 0.f || bOffArena)
+			{
+				++ProjectileMisses;
+				++ProjectileExpires;
+			}
+		}
+		if (bSpentOnEnemy || bWall || Projectile.Life <= 0.f || bOffArena)
 		{
 			Projectiles.RemoveAtSwap(Index, 1, EAllowShrinking::No);
 		}
@@ -3731,6 +3848,17 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	const float HpBefore = Enemy.Hp;
 	Enemy.Hp -= Applied;
 	const float RemovedHp = FMath::Max(0.f, HpBefore - FMath::Max(0.f, Enemy.Hp));
+	if (!bPeriodic && Damage > 0.f && Applied > 0.f)
+	{
+		const uint64 ProofShot = Projectile ? Projectile->ProofShot : WeaponProofActiveShot;
+		if (ProofShot != 0)
+		{
+			if (TSet<int32>* Targets = WeaponProofTargets.Find(ProofShot))
+			{
+				Targets->Add(Index);
+			}
+		}
+	}
 	if (!bPeriodic && Damage > 0.f)
 	{
 		const EWS2ImpactFeedback Feedback = GetImpactFeedback(Applied, bCrit);
@@ -3933,6 +4061,58 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 	}
 }
 
+void AWS2Crowd::BeginWeaponProofShot()
+{
+	WeaponProofActiveShot = WeaponProofNextShot++;
+	WeaponProofTargets.Add(WeaponProofActiveShot, TSet<int32>());
+}
+
+void AWS2Crowd::ResetWeaponProofStats()
+{
+	WeaponProofTargets.Reset();
+	WeaponProofNextShot = 1;
+	WeaponProofActiveShot = 0;
+}
+
+void AWS2Crowd::ResetProofRandomStream()
+{
+	Rng = FWS2Rng(0x51EDC0DEull);
+}
+
+FString AWS2Crowd::WeaponProofDiag() const
+{
+	int32 HitShots = 0;
+	int32 TotalTargets = 0;
+	int32 MaxTargets = 0;
+	for (const TPair<uint64, TSet<int32>>& Entry : WeaponProofTargets)
+	{
+		const int32 Targets = Entry.Value.Num();
+		if (Targets > 0)
+		{
+			++HitShots;
+			TotalTargets += Targets;
+			MaxTargets = FMath::Max(MaxTargets, Targets);
+		}
+	}
+	const int32 Shots = WeaponProofTargets.Num();
+	const float HitsPerShot = Shots > 0 ? static_cast<float>(TotalTargets) / Shots : 0.f;
+	const float MissShare = Shots > 0 ? 100.f * (Shots - HitShots) / Shots : 0.f;
+	return FString::Printf(TEXT("shots=%d hit_shots=%d targets=%d hits_per_shot=%.3f miss_share=%.1f max_targets=%d"),
+		Shots, HitShots, TotalTargets, HitsPerShot, MissShare, MaxTargets);
+}
+
+FString AWS2Crowd::GunplayDiag() const
+{
+	const bool bLead = !FParse::Param(FCommandLine::Get(), TEXT("ws2nolead"));
+	const bool bPierceAim = !FParse::Param(FCommandLine::Get(), TEXT("ws2nopierceaim"));
+	const float HitsPerFire = ProjectileFires > 0 ? static_cast<float>(ProjectileHits) / ProjectileFires : 0.f;
+	const float MissRate = ProjectileFires > 0 ? 100.f * ProjectileMisses / ProjectileFires : 0.f;
+	return FString::Printf(
+		TEXT("lead=%d pierceAim=%d shots=%d hits=%d kills=%d wallHits=%d misses=%d expired=%d hitsPerFire=%.2f missRate=%.1f%%"),
+		bLead ? 1 : 0, bPierceAim ? 1 : 0, ProjectileFires, ProjectileHits, KillCount, ProjectileWallHits,
+		ProjectileMisses, ProjectileExpires, HitsPerFire, MissRate);
+}
+
 FString AWS2Crowd::RenderDiag() const
 {
 	int32 Instances = 0;
@@ -4111,7 +4291,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	const float Brace = bRangedPose && !bRecoil ? RangedPose / 127.f : 0.f;
 	const float Recoil = bRecoil ? (RangedPose - 128) / 127.f : 0.f;
 	const bool bMortar = bRangedPose && DefIndex == MortarMeshDefIndex;
-	const float Pitch = 10.f * Cast + (bMortar ? 3.f * Brace + 12.f * Recoil : -9.f * Brace + 13.f * Recoil);
+	float Pitch = 10.f * Cast + (bMortar ? 3.f * Brace + 12.f * Recoil : -9.f * Brace + 13.f * Recoil);
 	const float HeightScale = 1.f - 0.08f * Windup - 0.075f * Cast - 0.14f * Brace - 0.055f * Recoil;
 	const double Hover = bSaucer ? 34.0 + 5.3 * FMath::Sin(GetWorld()->GetTimeSeconds() * 4.2 + World.X * 0.012)
 		- 7.0 * Brace + 2.0 * Recoil : 0.0;
@@ -4122,8 +4302,113 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	const float Yaw = bSentinel ? FMath::Fmod(GetWorld()->GetTimeSeconds() * 22.f, 360.f)
 		: bTurningTank ? VisualYaw - 90.f : (bBoss || bAuthored ? VisualYaw : 0.f);
 	const float WidthScale = 1.f + 0.025f * Windup + 0.08f * Brace;
-	const FVector BodyScale = FVector(Scale) * FVector(WidthScale, WidthScale, HeightScale);
-	const FTransform Transform(FRotator(Pitch, Yaw, 0.f), BodyCenter, BodyScale);
+
+	// Movement-reactive presentation. The offsets are visual only: X/Y, facing
+	// yaw, collision and damage stay exactly as the simulation reports them.
+	float ExtraPitch = 0.f;
+	float ExtraRoll = 0.f;
+	float ExtraHeight = 0.f;
+	float ExtraScale = 1.f;
+	const uint64 GaitLife = ClientRow ? ClientRow->Life : PendingGaitLife;
+	float PlanarSpeed = ClientRow ? 0.f : PendingGaitSpeed;
+	if (GaitLife != 0 && GetWorld())
+	{
+		const double GaitNow = GetWorld()->GetTimeSeconds();
+		if (EnemyGaits.Num() > 1024)
+		{
+			// Remove lives that stopped rendering, so a long run does not keep
+			// every dead body in the visual map. A live body is touched each frame
+			// on the authority and on every client blend frame.
+			for (auto It = EnemyGaits.CreateIterator(); It; ++It)
+			{
+				if (GaitNow - It.Value().LastAt > 1.0)
+				{
+					It.RemoveCurrent();
+				}
+			}
+			if (EnemyGaits.Num() > 8192)
+			{
+				EnemyGaits.Reset();
+			}
+		}
+		FEnemyGaitState& Gait = EnemyGaits.FindOrAdd(GaitLife);
+		const double GaitElapsed = Gait.LastAt > 0.0
+			? FMath::Clamp(GaitNow - Gait.LastAt, 0.0, 0.25) : 0.0;
+		if (Gait.FirstSeenAt <= 0.0)
+		{
+			Gait.FirstSeenAt = GaitNow;
+		}
+		// The client has no velocity field in the snapshot. The same measured
+		// fallback also covers authority paths that move the position without
+		// filling Vel, so the gait never freezes at speed zero on the host.
+		// A long render gap would turn one step into a speed spike, so a gap
+		// longer than 120 ms reports a standing body.
+		const float MeasuredSpeed = GaitElapsed > 1e-4 && GaitElapsed <= 0.12
+			? static_cast<float>(FVector2D::Distance(World, Gait.LastWorld) / GaitElapsed) : 0.f;
+		if (ClientRow || PlanarSpeed <= 0.01f)
+		{
+			PlanarSpeed = MeasuredSpeed;
+		}
+		Gait.LastWorld = World;
+		Gait.LastAt = GaitNow;
+		// Spawn age uses real time, not accumulated render frames, so a client
+		// whose blend pauses mid-rise still finishes the rise on the next update.
+		Gait.Age = static_cast<float>(GaitNow - Gait.FirstSeenAt);
+		const float GaitStep = static_cast<float>(FMath::Max(GaitElapsed, 1e-4));
+		Gait.SmoothedSpeed = FMath::FInterpTo(Gait.SmoothedSpeed,
+			FMath::Clamp(PlanarSpeed, 0.f, 1200.f), GaitStep, 10.f);
+		Gait.Phase = WS2CharacterMotion::AdvancePhase(Gait.Phase,
+			WS2CharacterMotion::EnemyGaitPlayRate(Gait.SmoothedSpeed), GaitStep);
+		const float Ease = WS2CharacterMotion::SpawnEase(Gait.Age);
+		ExtraScale = FMath::Lerp(0.88f, 1.f, Ease);
+		const float SpawnRise = -(1.f - Ease) * 9.f;
+		ExtraHeight = SpawnRise;
+		float GaitBob = 0.f;
+		float GaitLean = 0.f;
+		float GaitRoll = 0.f;
+		if (bBoss)
+		{
+			const float Hash = FMath::Frac(FMath::Sin(World.X * 0.013f + World.Y * 0.017f) * 43758.5453f);
+			ExtraHeight += 0.6f * FMath::Sin(GaitNow * 1.5f + Hash * 2.f * PI);
+		}
+		else
+		{
+			const float SpeedScale = WS2CharacterMotion::EnemySpeedScale(Gait.SmoothedSpeed);
+			const float BobScale = bSaucer ? 0.5f : 1.f;
+			// The bob is lifted from 0 instead of moving around 0, so feet never
+			// clip into the arena floor on the down beat.
+			GaitBob = (WS2CharacterMotion::EnemyBob(Gait.Phase, SpeedScale) + 2.4f) * 0.5f * BobScale;
+			ExtraHeight += GaitBob;
+			if (!bSaucer)
+			{
+				GaitLean = WS2CharacterMotion::EnemyLeanPitch(SpeedScale);
+				GaitRoll = WS2CharacterMotion::EnemyRoll(Gait.Phase, SpeedScale);
+				ExtraPitch += GaitLean;
+				ExtraRoll += GaitRoll;
+			}
+		}
+		static const bool bTraceGait = FParse::Param(FCommandLine::Get(), TEXT("ws2enemygaittrace"));
+		static TMap<uint64, double> NextGaitTraceAt;
+		if (bTraceGait)
+		{
+			double& NextTrace = NextGaitTraceAt.FindOrAdd(GaitLife);
+			if (GaitNow >= NextTrace)
+			{
+				NextTrace = GaitNow + 0.35;
+				const ENetMode Mode = GetNetMode();
+				const TCHAR* TraceRoleName = Mode == NM_Client ? TEXT("client")
+					: Mode == NM_ListenServer ? TEXT("host") : TEXT("solo");
+				const int32 Def = ClientRow ? ClientRow->DefIndex : Row;
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("ENEMY GAIT role=%s life=%llu def=%d phase=%.3f age=%.3f speed=%.1f bob=%.2f lean=%.2f roll=%.2f spawnScale=%.3f spawnRise=%.2f yaw=%.1f world=(%.2f,%.2f)"),
+					TraceRoleName, GaitLife, Def, Gait.Phase, Gait.Age, Gait.SmoothedSpeed, GaitBob, GaitLean, GaitRoll,
+					ExtraScale, SpawnRise, VisualYaw, World.X, World.Y));
+			}
+		}
+	}
+	const FVector BodyScale = FVector(Scale * ExtraScale) * FVector(WidthScale, WidthScale, HeightScale);
+	const FTransform Transform(FRotator(Pitch + ExtraPitch, Yaw, ExtraRoll),
+		BodyCenter + FVector(0.f, 0.f, ExtraHeight), BodyScale);
 	const int32 Instance = ClientRow ? SubmitClientEnemyBody(*Mesh, *ClientRow, Transform, VisualYaw)
 		: Mesh->AddInstance(Transform, false);
 	if (bPaintedBoss && Instance != INDEX_NONE)
@@ -4173,7 +4458,8 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	if (Feedback.Kind != EWS2ImpactFeedback::None)
 	{
 		const FBoxSphereBounds Bounds = Mesh->GetStaticMesh()->GetBounds();
-		const double BodyCueHeight = BodyCenter.Z + (Bounds.Origin.Z + Bounds.BoxExtent.Z) * BodyScale.Z + 14.0;
+		const double BodyCueHeight = BodyCenter.Z + ExtraHeight
+			+ (Bounds.Origin.Z + Bounds.BoxExtent.Z) * BodyScale.Z + 14.0;
 		// Guard bars must clear nearby bodies as well as the target in a dense wave.
 		const double CueHeight = Feedback.Kind == EWS2ImpactFeedback::Blocked
 			? FMath::Max(BodyCueHeight, 170.0) : BodyCueHeight;
@@ -4641,10 +4927,14 @@ void AWS2Crowd::UpdateRender()
 			Yaw = PaintedBossMeshes.Contains(Enemy.BossIndex)
 				? FRotator::DecompressAxisFromByte(FRotator::CompressAxisToByte(Yaw)) : ElapsedTime * 12.f;
 		}
+		PendingGaitLife = Enemy.Life;
+		PendingGaitSpeed = Enemy.Vel.Size();
 		RenderEnemy(World, Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
 			EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime), Enemy.HitFeedbackHeading, Yaw,
 			QuantizeHealPose(Now, Enemy.HealPoseUntil), GetRangedPose(Enemy, Now),
 			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin);
+		PendingGaitLife = 0;
+		PendingGaitSpeed = 0.f;
 	}
 
 	ClearWeaponProjectileRender();

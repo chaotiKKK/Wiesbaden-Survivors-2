@@ -25,6 +25,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	void SetWeapon(const FString& InWeaponId, int32 InTier = 0);
+	/** Re-seeds crit/spread draws for a repeatable campaign-proof trial. */
+	void ResetProofRandomStream();
 	/** Empties the slot; used by the six-slot loadout before the run starts. */
 	void ClearWeapon();
 	void SetAutoEquipDefault(bool bInAutoEquip) { bAutoEquipDefault = bInAutoEquip; }

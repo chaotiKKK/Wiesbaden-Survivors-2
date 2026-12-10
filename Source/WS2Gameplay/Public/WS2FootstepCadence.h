@@ -1,11 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WS2CharacterMotion.h"
 
 /** A local-player cadence measured from accepted movement, in centimetres. */
 struct FWS2FootstepCadence
 {
-	static constexpr float StepDistance = 140.f;
+	static constexpr float StepDistance = WS2CharacterMotion::StepDistance;
 	float DistanceSinceStep = 0.f;
 	double LastMovementTime = 0.0;
 

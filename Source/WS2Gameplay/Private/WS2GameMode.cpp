@@ -14,6 +14,7 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -33,6 +34,7 @@
 #include "WS2MerchantDraw.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
+#include "WS2Henry.h"
 #include "WS2PlayerState.h"
 #include "WS2ProjectileCover.h"
 #include "WS2SaveGame.h"
@@ -127,6 +129,18 @@ void AWS2GameMode::InitGame(const FString& MapName, const FString& Options, FStr
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 	StartupOptions = Options;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofweapon="), CampaignProofWeapon);
+	FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofweapontier="), CampaignProofWeaponTier);
+	bCampaignProofFixedLoadout = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignprooffixed"));
+	bCampaignProofScaling = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofscaling"));
+	bCampaignProofDeterministic = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofdeterministic"));
+	if (bCampaignProofDeterministic)
+	{
+		float ProofFixedHz = 60.f;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2campaignprooffixedhz="), ProofFixedHz);
+		FApp::SetFixedDeltaTime(1.0 / FMath::Clamp(ProofFixedHz, 20.f, 120.f));
+		FApp::SetUseFixedTimeStep(true);
+	}
 	bBrandmauer = UGameplayStatics::ParseOption(Options, TEXT("ws2theme")) == TEXT("brandmauer");
 
 	const FString AutoOption = UGameplayStatics::ParseOption(Options, TEXT("autostart"));
@@ -203,6 +217,11 @@ void AWS2GameMode::StartPlay()
 	if (ArenaId.IsEmpty())
 	{
 		ArenaId = TEXT("kurpark");
+	}
+	FString CommandLineHero;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2hero="), CommandLineHero) && !CommandLineHero.IsEmpty())
+	{
+		RequestedHeroId = CommandLineHero;
 	}
 	bProofMode = AutoRequest > 0 || QuitRequest > 0 || AllTypesRequest > 0 || BossProofRequest > 0 ||
 		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify || IsWeaponAudioProofActive() || bReloadProof ||
@@ -335,6 +354,7 @@ void AWS2GameMode::Logout(AController* Exiting)
 			PersonalShops.Remove(Pawn);
 			PlayerPawns.Remove(Pawn);
 			PlayerRespawnTimers.Remove(Pawn);
+			DestroyHenryFor(Pawn);
 			if (Crowd)
 			{
 				Crowd->RemovePlayer(Pawn);
@@ -482,6 +502,68 @@ void AWS2GameMode::SpawnPlayerForController(APlayerController* Controller, int32
 	WS2PackageTrace::Write(FString::Printf(TEXT("PLAYER JOIN slot=%d name=%s hero=%s pawn=%s players=%d"),
 		Slot, *Controller->GetName(), *HeroId, *Pawn->GetName(), PlayerPawns.Num()));
 	IssueLanReconnectCredential(Controller);
+	SpawnHenryForPlayer(Pawn);
+}
+
+void AWS2GameMode::SpawnHenryForPlayer(AWS2PlayerPawn* Pawn)
+{
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2nohenry")))
+	{
+		return;
+	}
+	if (!HasAuthority() || !Pawn || !bRunStarted || HasFinishedRun()
+		|| (Pawn->HeroId != TEXT("jasmin") && Pawn->SelectedHeroId != TEXT("jasmin")))
+	{
+		return;
+	}
+	Henrys.RemoveAll([](const TObjectPtr<AWS2Henry>& Existing) { return !IsValid(Existing); });
+	for (const TObjectPtr<AWS2Henry>& Existing : Henrys)
+	{
+		if (IsValid(Existing) && Existing->GetOwner() == Pawn)
+		{
+			return;
+		}
+	}
+
+	FActorSpawnParameters Params;
+	Params.Owner = Pawn;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Location = Pawn->GetActorLocation() + FVector(-40.f, 0.f, 0.f);
+	if (AWS2Henry* Henry = GetWorld()->SpawnActor<AWS2Henry>(AWS2Henry::StaticClass(), Location, FRotator::ZeroRotator, Params))
+	{
+		Henrys.Add(Henry);
+		WS2PackageTrace::Write(FString::Printf(TEXT("HENRY SPAWN owner=%s hero=%s selected=%s"),
+			*Pawn->GetName(), *Pawn->HeroId, *Pawn->SelectedHeroId));
+	}
+}
+
+void AWS2GameMode::DestroyHenrys()
+{
+	for (const TObjectPtr<AWS2Henry>& Henry : Henrys)
+	{
+		if (IsValid(Henry))
+		{
+			Henry->Destroy();
+		}
+	}
+	Henrys.Empty();
+}
+
+void AWS2GameMode::DestroyHenryFor(AWS2PlayerPawn* Pawn)
+{
+	for (int32 Index = Henrys.Num() - 1; Index >= 0; --Index)
+	{
+		if (!IsValid(Henrys[Index]))
+		{
+			Henrys.RemoveAt(Index);
+			continue;
+		}
+		if (Henrys[Index]->GetOwner() == Pawn)
+		{
+			Henrys[Index]->Destroy();
+			Henrys.RemoveAt(Index);
+		}
+	}
 }
 
 void AWS2GameMode::StartRun()
@@ -490,6 +572,7 @@ void AWS2GameMode::StartRun()
 	{
 		return;
 	}
+	DestroyHenrys();
 	const UWS2SoloCheckpoint* Resume = PendingSoloCheckpoint.Get();
 	if (Resume && ((!bLanContinuationRun && !CanUseSoloCheckpoint()) || PlayerPawns.Num() != 1 || !IsValid(PlayerPawn) || !Arena
 		|| PlayerPawn->HeroId != Resume->HeroId || Arena->GetDef().Id != Resume->ArenaId))
@@ -517,6 +600,10 @@ void AWS2GameMode::StartRun()
 	SoloRunId = Resume ? Resume->RunId : FGuid::NewGuid();
 	bRunStarted = true;
 	State.RunSerial = ++RunSerial;
+	for (AWS2PlayerPawn* Pawn : PlayerPawns)
+	{
+		SpawnHenryForPlayer(Pawn);
+	}
 	for (const auto& Entry : ControllerPawns)
 	{
 		IssueLanReconnectCredential(Entry.Key);
@@ -2225,6 +2312,9 @@ void AWS2GameMode::LogPerformance(float RealTime)
 		UE_LOG(LogWS2, Display, TEXT("WS2 SEPARATION pairs=%d worstOverlap=%.2f fires=%d hits=%d kills=%d"),
 			Crowd->GetOverlapPairs(), Crowd->GetWorstOverlap(), Crowd->GetProjectileFires(),
 			Crowd->GetProjectileHits(), Crowd->GetKillCount());
+		const FString Gunplay = Crowd->GunplayDiag();
+		UE_LOG(LogWS2, Display, TEXT("WS2 GUNPLAY %s"), *Gunplay);
+		WS2PackageTrace::Write(FString::Printf(TEXT("WS2 GUNPLAY %s"), *Gunplay));
 	}
 }
 
@@ -2307,9 +2397,20 @@ void AWS2GameMode::AddKill(int32 Xp)
 		{
 			if (IsValid(Pawn))
 			{
-				Pawn->MaxHp += 6.f;
-				Pawn->Hp = Pawn->bDown ? 0.f : FMath::Min(Pawn->MaxHp, Pawn->Hp + 14.f);
-				Pawn->DamagePct += 1.f;
+				// The late-dodge proof may keep level-up stats but never heals:
+				// healing would mask wave-3 damage. Weapon trials use the same
+				// deterministic curve, so every weapon sees the same level budget.
+				if (bCampaignProofScaling)
+				{
+					Pawn->MaxHp += 6.f;
+					Pawn->DamagePct += 1.f;
+				}
+				else if (!bCampaignProofFixedLoadout)
+				{
+					Pawn->MaxHp += 6.f;
+					Pawn->Hp = Pawn->bDown ? 0.f : FMath::Min(Pawn->MaxHp, Pawn->Hp + 14.f);
+					Pawn->DamagePct += 1.f;
+				}
 			}
 		}
 		std::vector<TWeakObjectPtr<AWS2PlayerPawn>> Eligible;
@@ -2556,6 +2657,15 @@ void AWS2GameMode::CompleteWaveClear()
 		Balance = static_cast<int32>(FMath::Min(Total, static_cast<double>(MAX_int32)));
 	}
 	SyncMaterialView();
+	if (bCampaignProofFixedLoadout)
+	{
+		// Weapon trials use one authored loadout for all three waves. Skip both
+		// the merchant and the level-up reward so no shop or stat roll leaks in.
+		PendingLevelUps = 0;
+		RewardQueue.Reset();
+		StartManualWaveCountdown(false);
+		return;
+	}
 	// The LAN proof targets the merchant and the clock. Late-join economy,
 	// level-up shops and guest-ready semantics are out of scope here; both
 	// processes must reach the same merchant shop deterministically.
