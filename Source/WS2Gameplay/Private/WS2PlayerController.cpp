@@ -1908,8 +1908,9 @@ void AWS2PlayerController::BeginPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("ws2intermissionlan="), ShopLanProof);
 	int32 CadenceLanProof = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CadenceLanProof);
-	if ((bNetVerify || ShopLanProof > 0 || CadenceLanProof > 0 || bRunOutcomeProof ||
-		WS2LanLobbyNetProof::IsRequested()) && !GTestLinkStarted)
+	if ((bNetVerify || ShopLanProof > 0 || CadenceLanProof > 0 || bRunOutcomeProof
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2doveproof"))
+		|| WS2LanLobbyNetProof::IsRequested()) && !GTestLinkStarted)
 	{
 		int32 TestHost = 0;
 		FString TestJoin;

@@ -124,6 +124,8 @@ public:
 	FVector2D GetArenaPos() const;
 	void SetLanReconnectParked(bool bPark);
 	FVector2D GetAimDir() const { return AimDir; }
+	/** Instantaneous movement direction of the last step; used for manual throws so they do not lag behind the smoothed aim. */
+	FVector2D GetLastMoveDirection() const { return LastMoveDirection; }
 	float GetRadius() const { return Radius; }
 	float GetAttackSpeedPct() const;
 	float GetDamagePct() const { return DamagePct; }
@@ -325,6 +327,10 @@ private:
 	FVector2D InputVector = FVector2D::ZeroVector;
 	FVector2D RemoteInput = FVector2D::ZeroVector;
 	FVector2D LastAbilityMove = FVector2D::ZeroVector;
+	/** Direction of the last real movement step; the aim follows it when no enemy is in reach. */
+	FVector2D LastMoveDirection = FVector2D::ZeroVector;
+	/** Time of the last auto-aim update, used for the limited turn rate. */
+	double LastAimAt = -1.0;
 	FVector2D LastEvadeHeading = FVector2D(1.f, 0.f);
 	FVector2D EvadeHeading = FVector2D::ZeroVector;
 	double EvadeGoalDistance = 0.0;

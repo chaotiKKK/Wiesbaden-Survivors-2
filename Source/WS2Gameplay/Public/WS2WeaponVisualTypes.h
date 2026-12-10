@@ -15,7 +15,7 @@ enum class EWS2WeaponStyle : uint8
 UENUM()
 enum class EWS2ProjectileSilhouette : uint8
 {
-	Family, Smg, Chaingun, Dart, Crate
+	Family, Smg, Chaingun, Dart, Crate, Dove
 };
 
 UENUM()

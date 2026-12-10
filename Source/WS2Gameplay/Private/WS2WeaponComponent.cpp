@@ -267,7 +267,9 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bProjectile = !bMelee && !bAura && !bChain && !bHose && Kind != TEXT("hitscan");
 	const float Clearance = bGiftblick || bHose ? 2.f : bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
 	const float Range = GetRange();
-	float TargetRange = Range * 1.4f;
+	// Automatic aiming stops at the weapon's own reach. Only the maintained stream
+	// keeps its longer solid reach, because its damage line ends where it is drawn.
+	float TargetRange = bHose ? Range * 1.4f : Range;
 	if (bMelee || bGiftblick)
 	{
 		TargetRange = Range;
@@ -311,8 +313,16 @@ void UWS2WeaponComponent::FireFromInput()
 	if (AWS2Crowd* Crowd = GameMode->GetCrowd())
 	{
 		const FVector2D From = OwnerPawn->GetArenaPos();
-		FVector2D Target = From + OwnerPawn->GetAimDir() * 320.f;
-		Crowd->FindNearestEnemy(From, 2500.f, Target);
+		// A manual throw must not inherit the smoothed aim's lag, so the base
+		// direction uses the instantaneous movement direction.
+		FVector2D BaseDir = OwnerPawn->GetLastMoveDirection();
+		if (BaseDir.IsNearlyZero())
+		{
+			BaseDir = OwnerPawn->GetAimDir();
+		}
+		FVector2D Target = From + BaseDir * 320.f;
+		// A manual throw may lean on a target, but only one inside the weapon's reach.
+		Crowd->FindNearestEnemy(From, GetRange(), Target);
 		StartDartThrow(From, Target, true);
 	}
 }
@@ -507,6 +517,10 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			Silhouette = EWS2ProjectileSilhouette::Dart;
 		}
+		else if (Def->Id == TEXT("taubenschwarm"))
+		{
+			Silhouette = EWS2ProjectileSilhouette::Dove;
+		}
 		if (bCrate)
 		{
 			Silhouette = EWS2ProjectileSilhouette::Crate;
@@ -517,13 +531,15 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
 		}
-		Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
+		const int32 Spawned = Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, Spread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
 			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
 			&Emitter, Silhouette, &Target);
-		Hits = Pellets;
-		LastBehavior = FString::Printf(TEXT("%s pellets=%d spread=%.2f blast=%.0f element=%s"),
-			*Kind, Pellets, Spread, TierData.BlastRadius * ExplosionRadiusScale,
+		// The crowd may cap the request (for example the three-dove limit), so
+		// the reported hits and behaviour string use the doves that actually flew.
+		Hits = Spawned;
+		LastBehavior = FString::Printf(TEXT("%s pellets=%d spawned=%d spread=%.2f blast=%.0f element=%s"),
+			*Kind, Pellets, Hits, Spread, TierData.BlastRadius * ExplosionRadiusScale,
 			TierData.Element.IsEmpty() ? TEXT("none") : *TierData.Element);
 	}
 
