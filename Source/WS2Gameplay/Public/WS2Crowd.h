@@ -85,6 +85,7 @@ struct FWS2NetProjectile
 	UPROPERTY() EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
 	UPROPERTY() uint8 Heading = 0;
 	UPROPERTY() uint8 Pitch = 0;
+	UPROPERTY() FVector_NetQuantize10 Vel = FVector::ZeroVector;
 };
 
 USTRUCT()
