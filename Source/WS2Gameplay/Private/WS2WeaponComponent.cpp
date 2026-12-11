@@ -629,9 +629,24 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	{
 		const float Range = FMath::Max(900.f, GetRange() * 2.f);
 		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
+		FVector2D BeamStart = From;
+		FVector2D BeamDirection = Direction;
+		if (const AWS2Arena* Arena = GameMode->GetArena())
+		{
+			const FVector2D Muzzle = Arena->WorldToArena(FVector2D(Emitter));
+			const FVector2D ToTarget = Target - Muzzle;
+			WS2ProjectileCover::FHit Between;
+			// Do not let an orbiting muzzle fire through nearby cover or past a close target.
+			if (FVector2D::DotProduct(ToTarget, Direction) > 2.0
+				&& !WS2ProjectileCover::FirstContact(From, Muzzle, 2.0, Arena->Blocks, Between))
+			{
+				BeamStart = Muzzle;
+				BeamDirection = ToTarget.GetSafeNormal();
+			}
+		}
 		Crowd->RegisterShot();
-		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, From, From + Direction * Range, 0.f, 0.f, &Emitter);
-		Hits = Crowd->DamageLine(From, Direction, Range, Damage, bCrit,
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, BeamStart, BeamStart + BeamDirection * Range, 0.f, 0.f, &Emitter);
+		Hits = Crowd->DamageLine(BeamStart, BeamDirection, Range, Damage, bCrit,
 			TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn);
 		LastBehavior = FString::Printf(TEXT("hitscan pierce=all hits=%d"), Hits);
 	}
