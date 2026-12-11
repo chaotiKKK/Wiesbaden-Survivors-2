@@ -177,9 +177,10 @@ void AWS2PlayerPawn::AdvanceEvade(float DeltaSeconds, const AWS2Arena& Arena)
 	const double Distance = WS2EvadePath::ClearDistance(Arena, Position, EvadeHeading, Step, Radius);
 	if (Distance > 0.0)
 	{
+		const FVector2D BeforeMove = GetPos2D();
 		const FVector2D World = Arena.ArenaToWorld(Position + EvadeHeading * Distance);
 		SetActorLocation(FVector(World.X, World.Y, GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
-		RememberBodyMovement(EvadeHeading * Distance);
+		RememberBodyMovement(GetPos2D() - BeforeMove);
 		EvadeTravelled += Distance;
 	}
 	if (Distance + 0.01 < Step)

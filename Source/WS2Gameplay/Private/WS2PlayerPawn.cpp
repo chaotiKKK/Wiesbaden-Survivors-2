@@ -924,7 +924,7 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 		WorldPosition = Arena->ArenaToWorld(ArenaPosition);
 	}
 	SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f));
-	if (bMoving) { RememberBodyMovement(WorldPosition - PreviousPosition); }
+	if (bMoving) { RememberBodyMovement(GetPos2D() - PreviousPosition); }
 	if (IsLocallyControlled())
 	{
 		UpdateFootsteps(PreviousPosition, bMoving, DeltaSeconds);
