@@ -48,9 +48,20 @@ bool FWS2BodyFacingTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("blocked input does not replace movement direction"),
 		Pawn->ReplicatedBodyMoveDirection.Equals(FVector2D(0.0, 1.0), 0.01));
 
-	const FProperty* DirectionProperty = FindFProperty<FProperty>(AWS2PlayerPawn::StaticClass(), TEXT("ReplicatedBodyMoveDirection"));
+	// This isolated world has no net driver. Mirror FRepLayout::InitFromClass:
+	// assign the class replication indices before asking the class default object
+	// to enumerate lifetime conditions. Otherwise unrelated properties still
+	// have index zero and FLifetimeProperty's duplicate checks assert.
+	UClass* PawnClass = AWS2PlayerPawn::StaticClass();
+	PawnClass->SetUpRuntimeReplicationData();
+	const FProperty* DirectionProperty = FindFProperty<FProperty>(PawnClass, TEXT("ReplicatedBodyMoveDirection"));
+	const AWS2PlayerPawn* PawnDefault = PawnClass->GetDefaultObject<AWS2PlayerPawn>();
+	TestTrue(TEXT("body direction has a valid replicated class index"), DirectionProperty
+		&& DirectionProperty->HasAnyPropertyFlags(CPF_Net)
+		&& PawnClass->ClassReps.IsValidIndex(DirectionProperty->RepIndex)
+		&& PawnClass->ClassReps[DirectionProperty->RepIndex].Property == DirectionProperty);
 	TArray<FLifetimeProperty> Properties;
-	Pawn->GetLifetimeReplicatedProps(Properties);
+	if (PawnDefault) { PawnDefault->GetLifetimeReplicatedProps(Properties); }
 	TestTrue(TEXT("server body direction replicates to observers, skipping predicted owner"),
 		DirectionProperty && Properties.ContainsByPredicate([DirectionProperty](const FLifetimeProperty& Property)
 		{
