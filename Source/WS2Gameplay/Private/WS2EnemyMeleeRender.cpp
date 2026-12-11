@@ -88,10 +88,10 @@ namespace
 		}
 
 		const FVector2D Forward = Path / Length;
-		const double Width = FMath::Min(FMath::Lerp(6.6, 9.0, Progress * Progress), Length * 0.24);
+		const double Width = FMath::Min(FMath::Lerp(2.6, 3.6, Progress * Progress), Length * 0.24);
 		const auto Stroke = [&](const FVector2D& From, const FVector2D& To, double Scale)
 		{
-			Projection.AddBar(Outline, From, To, Width * Scale + 4.0, ShooterAlertFaceZ - 2.0, false);
+			Projection.AddBar(Outline, From, To, Width * Scale + 1.4, ShooterAlertFaceZ - 2.0, false);
 			Projection.AddBar(Tint, From, To, Width * Scale, ShooterAlertFaceZ, false);
 		};
 
@@ -108,10 +108,10 @@ namespace
 
 		Stroke(Start + Path * 0.015, End, 1.0);
 		const FVector2D Across(-Forward.Y, Forward.X);
-		const double ArrowDepth = FMath::Min(17.0, Length * 0.12);
+		const double ArrowDepth = FMath::Min(11.0, Length * 0.12);
 		const FVector2D Tip = Start + Path * FMath::Lerp(0.57, 0.77, Progress);
 		const FVector2D Rear = Tip - Forward * ArrowDepth;
-		const FVector2D Wing = Across * FMath::Min(8.0, ArrowDepth * 0.60);
+		const FVector2D Wing = Across * FMath::Min(5.0, ArrowDepth * 0.55);
 		Stroke(Rear + Wing, Tip, 0.7);
 		Stroke(Rear - Wing, Tip, 0.7);
 		return true;
@@ -439,9 +439,9 @@ void AWS2Crowd::InitShooterCueMeshes()
 	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("ShooterCueOutline"),
 		FLinearColor(0.043f, 0.020f, 0.010f)));
 	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("ShooterCueAmber"),
-		FLinearColor(1.0f, 0.60f, 0.12f)));
+		FLinearColor(0.65f, 0.37f, 0.09f)));
 	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("SpitterCueLime"),
-		FLinearColor(0.78f, 0.98f, 0.43f)));
+		FLinearColor(0.49f, 0.63f, 0.28f)));
 }
 
 void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
