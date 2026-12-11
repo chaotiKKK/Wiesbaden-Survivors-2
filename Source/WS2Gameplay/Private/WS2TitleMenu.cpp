@@ -3,6 +3,7 @@
 #include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2Settings.h"
+#include "WS2Share.h"
 
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
@@ -1014,6 +1015,58 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		FSlateApplication::Get().SetKeyboardFocus(Focus);
 	});
 	const TSharedRef<SButton> HowToPlay = ActionButton(TEXT("Wie spiele ich?"), OpenGuide);
+	const TSharedRef<bool> bShowShare = MakeShared<bool>(false);
+	const TSharedRef<FText> ShareStatus = MakeShared<FText>();
+	const FSimpleDelegate CloseShare = FSimpleDelegate::CreateLambda([bShowShare, Solo]
+	{
+		*bShowShare = false;
+		FSlateApplication::Get().SetKeyboardFocus(Solo);
+	});
+	const TSharedRef<SButton> CopyShareLink = ActionButton(TEXT("Android-Link kopieren"),
+		FSimpleDelegate::CreateLambda([ShareStatus]
+		{
+			WS2Share::CopyAndroidLink();
+			*ShareStatus = FText::FromString(TEXT("Link kopiert. Du kannst ihn jetzt in eine Nachricht einfügen."));
+		}));
+	const TSharedRef<SVerticalBox> ShareContent = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Teile den Android-Download mit Freunden. Eine Nachricht wird erst in der gewählten App versendet.")))
+			.AutoWrapText(true)
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 18.f, false); })
+			.ColorAndOpacity(TitleText)
+		];
+#if PLATFORM_ANDROID
+	ShareContent->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		ButtonRow(ActionButton(TEXT("Teilen über …"), FSimpleDelegate::CreateStatic(&WS2Share::OpenAndroidChooser)))
+	];
+#elif PLATFORM_WINDOWS
+	ShareContent->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		ButtonRow(ActionButton(TEXT("WhatsApp öffnen"), FSimpleDelegate::CreateStatic(&WS2Share::OpenWhatsApp)))
+	];
+	ShareContent->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		ButtonRow(ActionButton(TEXT("Telegram öffnen"), FSimpleDelegate::CreateStatic(&WS2Share::OpenTelegram)))
+	];
+#endif
+	ShareContent->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[ ButtonRow(CopyShareLink) ];
+	ShareContent->AddSlot().AutoHeight()
+	[
+		SNew(STextBlock).Text_Lambda([ShareStatus] { return *ShareStatus; }).AutoWrapText(true)
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 16.f, false); })
+		.ColorAndOpacity(TitleAccent)
+	];
+	const FScreen SharePage = MakeTitlePage(FText::FromString(TEXT("Spiel teilen")), ShareContent, CloseShare, true);
+	const FSimpleDelegate OpenShare = FSimpleDelegate::CreateLambda([bShowShare, Focus = SharePage.InitialFocus]
+	{
+		*bShowShare = true;
+		FSlateApplication::Get().SetKeyboardFocus(Focus);
+	});
+	const TSharedRef<SButton> Share = ActionButton(TEXT("Spiel teilen"), OpenShare);
+
 	const TAttribute<FText> UpdateCheckStatus = Actions.UpdateCheckStatus;
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	TSharedRef<SWidget> StartModes = bTouch
@@ -1101,6 +1154,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(HowToPlay) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+						[ ButtonRow(Share) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(Controls) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(CheckUpdate) ]
@@ -1143,7 +1198,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
 		+ SOverlay::Slot()
 		[
-			SNew(SBox).IsEnabled_Lambda([bShowReleaseNotes, bShowGuide] { return !*bShowReleaseNotes && !*bShowGuide; })
+			SNew(SBox).IsEnabled_Lambda([bShowReleaseNotes, bShowGuide, bShowShare] { return !*bShowReleaseNotes && !*bShowGuide && !*bShowShare; })
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().FillHeight(1.f)[ Navigation ]
@@ -1172,6 +1227,14 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				return *bShowGuide ? EVisibility::Visible : EVisibility::Collapsed;
 			})
 			[ GuidePage.Widget ]
+		]
+		+ SOverlay::Slot()
+		[
+			SNew(SBox).Visibility_Lambda([bShowShare]
+			{
+				return *bShowShare ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			[ SharePage.Widget ]
 		];
 	return {Menu, Solo};
 }

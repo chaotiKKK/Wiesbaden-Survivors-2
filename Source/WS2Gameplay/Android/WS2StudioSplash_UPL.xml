@@ -26,6 +26,30 @@
 	</androidManifestUpdates>
 	<gameActivityClassAdditions>
 		<insert><![CDATA[
+	// Android chooses only among the user's installed apps. Nothing is sent until
+	// the user selects a recipient and confirms in the chosen app.
+	public void AndroidThunkJava_WS2ShareText(final String text)
+	{
+		if (text == null || text.isEmpty()) return;
+		runOnUiThread(new Runnable()
+		{
+			@Override public void run()
+			{
+				try
+				{
+					android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+					send.setType("text/plain");
+					send.putExtra(android.content.Intent.EXTRA_TEXT, text);
+					startActivity(android.content.Intent.createChooser(send, "Spiel teilen"));
+				}
+				catch (android.content.ActivityNotFoundException e)
+				{
+					android.util.Log.w("WS2Share", "Keine App zum Teilen verfügbar", e);
+				}
+			}
+		});
+	}
+
 	private static final int WS2_UPDATE_EXPORT_REQUEST = 0x5753;
 	private static final int WS2_UPDATE_INSTALL_PERMISSION_REQUEST = 0x5754;
 	private static final String WS2_UPDATE_INSTALL_PREFS = "ws2_update_install";

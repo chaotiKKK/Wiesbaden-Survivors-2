@@ -9,7 +9,7 @@ public class WS2Gameplay : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "Sockets", "Networking",
-			"WS2Core", "WS2UI"
+			"WS2Core", "WS2UI", "ApplicationCore"
 		});
 		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "AudioExtensions", "AnimGraphRuntime", "ImageWrapper", "Json" });
 		if (Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Android)
@@ -20,7 +20,7 @@ public class WS2Gameplay : ModuleRules
 
 		if (Target.Platform == UnrealTargetPlatform.Android)
 		{
-			PrivateDependencyModuleNames.AddRange(new[] { "ApplicationCore", "Launch" });
+			PrivateDependencyModuleNames.Add("Launch");
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "Android/WS2StudioSplash_UPL.xml"));
 		}
 	}
