@@ -714,7 +714,18 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		if (!bDart && !bCrate)
 		{
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
-			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, 0.f, 0.f, &Emitter);
+			// Movement-dependent muzzle flash: a moving shooter gets a slightly
+			// longer, brighter flash; a stationary one stays subtle and readable.
+			const bool bMoving = !OwnerPawn->GetLastMoveDirection().IsNearlyZero();
+			const float MuzzleMoveScale = bMoving ? 1.12f : 1.0f;
+			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, MuzzleMoveScale, 0.f, &Emitter);
+			static const bool bTraceVfx = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilevfxtrace"));
+			if (bTraceVfx)
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("PROJECTILE VFX MUZZLE style=%d moving=%d scale=%.2f"),
+					static_cast<int32>(Style), bMoving ? 1 : 0, MuzzleMoveScale));
+			}
 		}
 		const int32 Spawned = Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, EffectiveSpread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
