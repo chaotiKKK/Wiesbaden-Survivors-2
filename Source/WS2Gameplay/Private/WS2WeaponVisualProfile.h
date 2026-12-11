@@ -39,6 +39,8 @@ namespace WS2WeaponVisual
 	EWS2WeaponStyle StyleFor(const FString& Id, const FString& Kind, const FString& Element);
 	FString ModelId(const FString& Id, EWS2WeaponStyle Style);
 	FString StarterMeshPath(const FString& ModelId);
+	/** Mesh path for a fused weapon built from the given recipe id; empty if unknown. */
+	FString FusedMeshPath(const FString& RecipeId);
 	FVector EmitterLocal(const FString& Id, EWS2WeaponStyle Style);
 	float AttackDuration(const FString& Id, EWS2WeaponStyle Style, bool bSwing);
 	FAttackPose AttackPose(const FString& Id, EWS2WeaponStyle Style, bool bSwing, float Age);

@@ -39,6 +39,18 @@ class FusionRecipeDataTest(unittest.TestCase):
         self.assertGreater(best['burn'], 0)
         self.assertGreater(best['slowTime'], 0)
 
+    def test_recipe_names_are_unique_and_bounded(self):
+        recipes = self.data['recipes']
+        names = [r['name'] for r in recipes]
+        self.assertEqual(len(names), len(set(names)))
+        for r in recipes:
+            with self.subTest(recipe=r['id']):
+                self.assertLessEqual(len(r['name']), 64)
+                self.assertLessEqual(len(r['description']), 256)
+                self.assertGreaterEqual(r.get('burn', 0), 0)
+                self.assertGreaterEqual(r.get('slowTime', 0), 0)
+                self.assertGreaterEqual(r.get('stun', 0), 0)
+
 
 if __name__ == '__main__':
     unittest.main()

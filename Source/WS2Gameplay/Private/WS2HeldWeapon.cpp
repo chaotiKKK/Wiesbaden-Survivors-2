@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2WeaponFusion.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -285,8 +286,20 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	{
 		LoadedWeaponLook = Key;
 		const FString ModelId = WS2WeaponVisual::ModelId(Id, Style);
-		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr,
-			*WS2WeaponVisual::StarterMeshPath(ModelId));
+		// Fused weapons use their imported Meshy mesh instead of the starter mesh.
+		FString MeshPath = WS2WeaponVisual::StarterMeshPath(ModelId);
+		if (Weapon && !Weapon->GetFusionDonors().IsEmpty())
+		{
+			if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Id, Weapon->GetFusionDonors()))
+			{
+				const FString FusedPath = WS2WeaponVisual::FusedMeshPath(Recipe->Id);
+				if (!FusedPath.IsEmpty())
+				{
+					MeshPath = FusedPath;
+				}
+			}
+		}
+		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr, *MeshPath);
 		HeldWeapon->SetStaticMesh(Mesh);
 		if (!HasAuthority() && Def)
 		{

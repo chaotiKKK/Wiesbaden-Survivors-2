@@ -1,5 +1,6 @@
 #include "WS2WeaponVisualProfile.h"
 
+#include "WS2WeaponFusion.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -168,6 +169,23 @@ FString WS2WeaponVisual::ModelId(const FString& Id, EWS2WeaponStyle Style)
 FString WS2WeaponVisual::StarterMeshPath(const FString& Id)
 {
 	return FString::Printf(TEXT("/Game/Art/Weapons/Starter/SM_WS2Starter_%s.SM_WS2Starter_%s"), *Id, *Id);
+}
+
+FString WS2WeaponVisual::FusedMeshPath(const FString& RecipeId)
+{
+	// Imported mesh asset paths for the five fused weapons (see Tools/import_fused_weapons.py).
+	static const TMap<FString, FString> Paths = {
+		{ TEXT("dart_thermoschock"), TEXT("/Game/Art/Weapons/Fused/ThermoschockDarts/model.model") },
+		{ TEXT("dart_glut"), TEXT("/Game/Art/Weapons/Fused/Glutpfeile/model.model") },
+		{ TEXT("dart_frost"), TEXT("/Game/Art/Weapons/Fused/Frostpfeile/model.model") },
+		{ TEXT("wasser_tesla"), TEXT("/Game/Art/Weapons/Fused/Gewitterstrahl/model.model") },
+		{ TEXT("schrot_frost"), TEXT("/Game/Art/Weapons/Fused/Eisschrot/model.model") },
+	};
+	if (const FString* Path = Paths.Find(RecipeId))
+	{
+		return *Path;
+	}
+	return FString();
 }
 
 FVector WS2WeaponVisual::EmitterLocal(const FString& Id, EWS2WeaponStyle Style)
