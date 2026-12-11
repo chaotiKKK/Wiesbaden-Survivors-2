@@ -715,5 +715,91 @@
       "text": "2× Unterstützung: +3 LP-Regeneration, +6 Reichweite"
     },
     "unlock": null
+  },
+  {
+    "id": "brandmauer_afd",
+    "name": "AfD-Defender",
+    "role": "Schildwall · Nahkampf",
+    "col": "#0489DB",
+    "col2": "#E3000F",
+    "desc": "Fiktive Mod-Figur. Ein schwerer Schildträger, der Gegner bündelt und den Nahkampf erzwingt. Keine reale Person.",
+    "skin": {
+      "build": "normal",
+      "head": "#e0c6a2",
+      "hat": "hard",
+      "prop": "none",
+      "chest": "#0489DB"
+    },
+    "rig": "Sebastian",
+    "mod": "brandmauer",
+    "stats": {
+      "maxHp": 60,
+      "armor": 30,
+      "speed": -10,
+      "melee": 15,
+      "knock": 20,
+      "dodge": -5,
+      "hpRegen": 2
+    },
+    "startWeapon": "brandmauer_schildstoss",
+    "ability": {
+      "id": "schiedsgericht",
+      "name": "Sammelbefehl",
+      "cd": 14,
+      "desc": "Zieht Gegner in den Schildwall und bündelt sie für den Nahkampf."
+    },
+    "synergy": {
+      "cls": "heavy",
+      "need": 2,
+      "stats": {
+        "armor": 8,
+        "knock": 10
+      },
+      "text": "2× Schwer: +8 Rüstung, +10% Rückstoß"
+    },
+    "unlock": null
+  },
+  {
+    "id": "brandmauer_cdu",
+    "name": "CDU-Überläufer",
+    "role": "Überläufer · Präzision",
+    "col": "#000000",
+    "col2": "#E3000F",
+    "desc": "Fiktive Mod-Figur. Eine schnelle Präzisionsschützin, die Schwachstellen markiert und aus großer Entfernung trifft. Keine reale Person.",
+    "skin": {
+      "build": "normal",
+      "head": "#f2d5b0",
+      "hat": "pony",
+      "prop": "none",
+      "chest": "#4A4A4A"
+    },
+    "rig": "Sylvia",
+    "mod": "brandmauer",
+    "stats": {
+      "maxHp": 10,
+      "speed": 8,
+      "ranged": 20,
+      "crit": 10,
+      "critDmg": 15,
+      "armor": -5,
+      "melee": -10
+    },
+    "startWeapon": "brandmauer_ordnungsgewehr",
+    "ability": {
+      "id": "markierung",
+      "name": "Schwachstelle",
+      "cd": 10,
+      "desc": "Markiert Gegner im Zielfächer. Sie erleiden fünf Sekunden lang mehr Schaden."
+    },
+    "synergy": {
+      "cls": "precise",
+      "need": 2,
+      "stats": {
+        "crit": 8,
+        "critDmg": 20
+      },
+      "text": "2× Präzision: +8% Krit, +20% Krit-Schaden"
+    },
+    "unlock": null
   }
 ]

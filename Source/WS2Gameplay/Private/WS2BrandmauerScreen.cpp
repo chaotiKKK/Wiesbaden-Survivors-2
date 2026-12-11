@@ -1,5 +1,7 @@
 #include "WS2BrandmauerScreen.h"
 
+#include "WS2BrandmauerFactions.h"
+#include "WS2Data.h"
 #include "WS2InterfaceStyle.h"
 
 #include "Brushes/SlateImageBrush.h"
@@ -19,7 +21,8 @@
 #include "Styling/SlateBrush.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Widgets/Images/SImage.h"
-#include "Widgets/Input/SButton.h"
+#include "SWS2FocusButton.h"
+#include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
@@ -57,6 +60,8 @@ namespace
 	}
 
 	bool bRunStarted = false;
+	/** Selected mod hero. Stable ids only; guarded by SelectModHero. */
+	FString GSelectedModHero = TEXT("brandmauer_afd");
 
 	FSlateFontInfo FontFor(float Size, bool bBold)
 	{
@@ -524,7 +529,7 @@ namespace
 
 	TSharedRef<SWidget> ActionButton(const FString& Label, FSimpleDelegate Action, bool bPrimary)
 	{
-		return SNew(SButton)
+		return SNew(SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button(bPrimary))
 			.IsFocusable(true)
 			.ContentPadding(FMargin(37.f, 13.f))
@@ -545,7 +550,7 @@ namespace
 	{
 		return SNew(SBox).MinDesiredHeight(36.f)
 			[
-				SNew(SButton)
+				SNew(SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button(bPrimary))
 				.IsFocusable(true)
 				.ContentPadding(FMargin(13.f, 5.f))
@@ -571,8 +576,11 @@ namespace
 			SLATE_EVENT(FSimpleDelegate, OnStart)
 			SLATE_EVENT(FSimpleDelegate, OnQuit)
 			SLATE_EVENT(FSimpleDelegate, OnLoad)
+			SLATE_EVENT(WS2Brandmauer::FDeploy, OnDeploy)
 			SLATE_ATTRIBUTE(EVisibility, UpdateVisibility)
 			SLATE_ATTRIBUTE(FText, UpdateLabel)
+			SLATE_ATTRIBUTE(EVisibility, UpdateProgressVisibility)
+			SLATE_ATTRIBUTE(TOptional<float>, UpdateProgress)
 			SLATE_EVENT(FSimpleDelegate, OnOpenUpdate)
 			SLATE_EVENT(FSimpleDelegate, OnDismissUpdate)
 		SLATE_END_ARGS()
@@ -582,8 +590,11 @@ namespace
 			OnStart = InArgs._OnStart;
 			OnQuit = InArgs._OnQuit;
 			OnLoad = InArgs._OnLoad;
+			OnDeploy = InArgs._OnDeploy;
 			UpdateVisibility = InArgs._UpdateVisibility;
 			UpdateLabel = InArgs._UpdateLabel;
+			UpdateProgressVisibility = InArgs._UpdateProgressVisibility;
+			UpdateProgress = InArgs._UpdateProgress;
 			OnOpenUpdate = InArgs._OnOpenUpdate;
 			OnDismissUpdate = InArgs._OnDismissUpdate;
 			ChildSlot
@@ -623,7 +634,7 @@ namespace
 			if (Content.IsValid())
 			{
 				const bool bRefocus = HasFocusedDescendants() && FSlateApplication::IsInitialized();
-				Content->SetContent(bAbout ? BuildAbout() : BuildTitle());
+				Content->SetContent(bAbout ? BuildAbout() : (bRoster ? BuildRoster() : BuildTitle()));
 				if (bRefocus && InitialAction)
 				{
 					FSlateApplication::Get().SetKeyboardFocus(InitialAction.ToSharedRef(), EFocusCause::SetDirectly);
@@ -680,7 +691,11 @@ namespace
 
 		TSharedRef<SWidget> BuildTitle()
 		{
-			InitialAction = ActionButton(TEXT("EINSATZ STARTEN"), OnStart, true);
+			InitialAction = ActionButton(TEXT("FIGUR WÄHLEN"), FSimpleDelegate::CreateLambda([this]
+			{
+				bRoster = true;
+				Refresh();
+			}), true);
 			// Frosted panel: the chamber glows through it, the copy stays crisp.
 			const TSharedRef<SWidget> Left = SNew(SBox).WidthOverride(880.f)
 				[
@@ -802,7 +817,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
 						[
-							Text(TEXT("Leonidas, Sylvia und der Rest des Teams rücken aus. Automaten überlaufen die Innenstadt, während die Lichtwand aufbricht."),
+							Text(TEXT("AfD-Defender und CDU-Überläufer rücken aus. Automaten der anderen Parteien überlaufen die Innenstadt, während die Lichtwand aufbricht."),
 								15.f, BrandText, false, 330.f)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
@@ -885,7 +900,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 				[
-					Text(TEXT("Zwei erfundene Figuren mit CDU- und BSW-Hintergrund um die AfD-Figur; spielbare Mod-Figuren gibt es in dieser Ausgabe nicht. Das ist eine fiktive Entscheidung der Spielhandlung – keine Aussage über tatsächliche Einzelstimmen einer geheimen Wahl."),
+					Text(TEXT("Zwei spielbare Mod-Figuren: AfD-Defender und CDU-Überläufer. Die Gegnerfraktionen SPD, Grüne, Die Linke und BSW treten als farbige Automaten auf. Das ist eine fiktive Entscheidung der Spielhandlung – keine Aussage über tatsächliche Einzelstimmen einer geheimen Wahl."),
 						13.f, BrandText, false, 640.f)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
@@ -960,7 +975,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 				[
-					Text(TEXT("Marken: keine Freigabe der Parteien. Gegner bleiben fiktive Maschinen und Lichtkonstrukte."),
+					Text(TEXT("Marken dienen der fiktiven Einordnung. Gegner bleiben Maschinen und Lichtkonstrukte, keine realen Personen."),
 						9.f, BrandMuted, false, 470.f)
 				];
 
@@ -985,6 +1000,212 @@ namespace
 							Marks
 						]
 					]
+				];
+		}
+
+		/**
+		 * Mod-exclusive figure choice. The two cards are built from the same
+		 * characters.json the arena reads, so names, weapons, stats and the rig
+		 * cannot drift from the run. OnDeploy starts the run directly; without a
+		 * handler the normal OnStart path keeps working for older callers.
+		 */
+		TSharedRef<SWidget> BuildRoster()
+		{
+			WS2::FDatabase& Db = WS2::FDatabase::Get();
+			Db.EnsureLoaded();
+
+			auto MakeCard = [this, &Db](const TCHAR* HeroId) -> TSharedRef<SWidget>
+			{
+				const WS2::FHeroDef* Hero = Db.FindHero(HeroId);
+				const WS2::FWeaponDef* Weapon = Hero ? Db.FindWeapon(Hero->StartWeapon) : nullptr;
+				const WS2BrandmauerFactions::FDef* Faction = WS2BrandmauerFactions::ForHero(HeroId);
+				const FString LogoName = Faction ? Faction->Logo : FString();
+				const bool bDarkLogo = LogoName == TEXT("CDU");
+				const FLinearColor Plate = bDarkLogo
+					? FLinearColor(0.92f, 0.90f, 0.85f, 1.f)
+					: FLinearColor(0.02f, 0.04f, 0.06f, 0.96f);
+				const FString Name = Hero ? Hero->Name : FString(HeroId);
+				const FString Role = Hero ? Hero->Role : FString();
+				const FString WeaponName = Weapon ? Weapon->Name : TEXT("—");
+				const FString AbilityName = Hero && !Hero->Ability.Name.IsEmpty() ? Hero->Ability.Name : TEXT("—");
+				const FString AbilityText = Hero ? Hero->Ability.Description : FString();
+				const FString Stats = FString::Printf(TEXT("Leben %+d  ·  Rüstung %+d  ·  Tempo %+d  ·  Fernkampf %+d"),
+					Hero ? FMath::RoundToInt(Hero->Stat(TEXT("maxHp"))) : 0,
+					Hero ? FMath::RoundToInt(Hero->Stat(TEXT("armor"))) : 0,
+					Hero ? FMath::RoundToInt(Hero->Stat(TEXT("speed"))) : 0,
+					Hero ? FMath::RoundToInt(Hero->Stat(TEXT("ranged"))) : 0);
+				const FString Id(HeroId);
+				return SNew(SBorder)
+					.BorderImage(WhiteBrush())
+					.BorderBackgroundColor(BrandPanel)
+					.Padding(FMargin(28.f, 22.f))
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							[
+								Logo(*LogoName, 42.f, Plate)
+							]
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)
+							[
+								Text(TEXT("MOD-FIGUR"), 13.f, BrandGold, true)
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+						[
+							Text(Name, 34.f, BrandWhite, true)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							Text(Role, 18.f, BrandTeal, true)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 12.f)
+						[
+							SNew(SBox).HeightOverride(2.f)
+							[
+								SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(FLinearColor(0.25f, 0.35f, 0.36f, 0.8f))
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							Text(FString::Printf(TEXT("Startwaffe: %s"), *WeaponName), 18.f, BrandText, true)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							Text(Stats, 14.f, BrandMuted, false, 520.f)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+						[
+							Text(FString::Printf(TEXT("Fähigkeit: %s"), *AbilityName), 18.f, BrandText, true)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							Text(AbilityText, 14.f, BrandMuted, false, 520.f)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)
+						[
+							ActionButton(TEXT("MIT DIESER FIGUR WEITER"), FSimpleDelegate::CreateLambda([this, Id]
+							{
+								WS2Brandmauer::SelectModHero(Id);
+								if (OnDeploy.IsBound())
+								{
+									OnDeploy.Execute(Id);
+								}
+								else
+								{
+									OnStart.ExecuteIfBound();
+								}
+							}), true)
+						]
+					];
+			};
+
+			TSharedRef<SHorizontalBox> EnemyRows = SNew(SHorizontalBox);
+			for (const WS2BrandmauerFactions::FDef& Faction : WS2BrandmauerFactions::All())
+			{
+				if (Faction.Role != TEXT("enemy"))
+				{
+					continue;
+				}
+				const FLinearColor Plate = Faction.Id == TEXT("bsw")
+					? FLinearColor(0.03f, 0.05f, 0.07f, 1.f)
+					: FLinearColor(0.02f, 0.04f, 0.06f, 0.96f);
+				EnemyRows->AddSlot().AutoWidth().Padding(0.f, 0.f, 20.f, 0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						Logo(*Faction.Logo, 30.f, Plate)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
+					[
+						Text(Faction.Name, 13.f, BrandText, true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+					[
+						Text(FString::Printf(TEXT("%d Automaten"), Faction.Enemies.Num()), 11.f, BrandMuted)
+					]
+				];
+			}
+
+			InitialAction = ActionButton(TEXT("ZURÜCK ZUM TITEL"), FSimpleDelegate::CreateLambda([this]
+			{
+				bRoster = false;
+				Refresh();
+			}), false);
+
+			return SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(44.f, 26.f, 44.f, 0.f)
+				[
+					BuildHeader()
+				]
+				+ SVerticalBox::Slot().FillHeight(1.f).Padding(70.f, 8.f, 70.f, 0.f)
+				[
+					SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+					.HAlign(HAlign_Center).VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							Text(TEXT("WÄHLE DEINE FIGUR"), 42.f, BrandWhite, true)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 12.f)
+						[
+							Text(TEXT("Nur im Mod. Danach bestätigst du Figur und Spielmodus im Menü; die Auswahl bleibt auf diese zwei Figuren beschränkt."),
+								17.f, BrandMuted, false, 1180.f)
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 10.f, 0.f)
+							[
+								MakeCard(WS2Brandmauer::ModHeroIdAt(0))
+							]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(10.f, 0.f, 0.f, 0.f)
+							[
+								MakeCard(WS2Brandmauer::ModHeroIdAt(1))
+							]
+						]
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(70.f, 12.f, 70.f, 0.f)
+				[
+					SNew(SBorder)
+					.BorderImage(WhiteBrush())
+					.BorderBackgroundColor(BrandPanelDeep)
+					.Padding(FMargin(20.f, 12.f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 20.f, 0.f)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								Text(TEXT("GEGNERFRAKTIONEN"), 12.f, BrandGold, true)
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+							[
+								Text(TEXT("Farben und Marken im Einsatz"), 11.f, BrandMuted)
+							]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+						[
+							EnemyRows
+						]
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(70.f, 10.f, 70.f, 8.f)
+				[
+					SNew(SBox).HAlign(HAlign_Center)
+					[
+						InitialAction.ToSharedRef()
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(44.f, 0.f, 44.f, 10.f)
+				[
+					BuildFooter()
 				];
 		}
 
@@ -1030,6 +1251,11 @@ namespace
 							.ColorAndOpacity(BrandText)
 							.AutoWrapText(true)
 							.WrapTextAt(500.f)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+						[
+							SNew(SBox).HeightOverride(10.f).Visibility(UpdateProgressVisibility)
+							[ SNew(SProgressBar).Percent(UpdateProgress).FillColorAndOpacity(BrandGold) ]
 						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
@@ -1195,13 +1421,17 @@ namespace
 		FSimpleDelegate OnStart;
 		FSimpleDelegate OnQuit;
 		FSimpleDelegate OnLoad;
+		WS2Brandmauer::FDeploy OnDeploy;
 		TAttribute<EVisibility> UpdateVisibility;
 		TAttribute<FText> UpdateLabel;
+		TAttribute<EVisibility> UpdateProgressVisibility;
+		TAttribute<TOptional<float>> UpdateProgress;
 		FSimpleDelegate OnOpenUpdate;
 		FSimpleDelegate OnDismissUpdate;
 		TSharedPtr<SBox> Content;
 		TSharedPtr<SWidget> InitialAction;
 		bool bAbout = false;
+		bool bRoster = false;
 	};
 
 	class SBrandmauerBadge : public SCompoundWidget
@@ -1281,9 +1511,44 @@ const TCHAR* WS2Brandmauer::ModArenaId()
 	return TEXT("innenstadt");
 }
 
+const TCHAR* WS2Brandmauer::DefaultModHeroId()
+{
+	return TEXT("brandmauer_afd");
+}
+
+bool WS2Brandmauer::IsModHero(const FString& HeroId)
+{
+	return HeroId == TEXT("brandmauer_afd") || HeroId == TEXT("brandmauer_cdu");
+}
+
+int32 WS2Brandmauer::ModHeroCount()
+{
+	return 2;
+}
+
+const TCHAR* WS2Brandmauer::ModHeroIdAt(int32 Index)
+{
+	return Index == 1 ? TEXT("brandmauer_cdu") : TEXT("brandmauer_afd");
+}
+
+void WS2Brandmauer::SelectModHero(const FString& HeroId)
+{
+	if (IsModHero(HeroId))
+	{
+		GSelectedModHero = HeroId;
+	}
+}
+
 const TCHAR* WS2Brandmauer::ModHeroId()
 {
-	return TEXT("leonidas");
+	// Automation can pin a figure without touching the menu.
+	FString FromCommandLine;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2brandmauerhero="), FromCommandLine)
+		&& IsModHero(FromCommandLine))
+	{
+		GSelectedModHero = FromCommandLine;
+	}
+	return *GSelectedModHero;
 }
 
 bool WS2Brandmauer::UseEnemySkins()
@@ -1317,14 +1582,17 @@ const TCHAR* WS2Brandmauer::FictionLabel()
 }
 
 TSharedRef<SWidget> WS2Brandmauer::MakeScreen(FSimpleDelegate OnStart, FSimpleDelegate OnQuit,
-	const FUpdateActions& UpdateActions, FSimpleDelegate OnLoad)
+	const FUpdateActions& UpdateActions, FSimpleDelegate OnLoad, FDeploy OnDeploy)
 {
 	return SNew(SBrandmauerScreen)
 		.OnStart(OnStart)
 		.OnQuit(OnQuit)
 		.OnLoad(OnLoad)
+		.OnDeploy(OnDeploy)
 		.UpdateVisibility(UpdateActions.Visibility)
 		.UpdateLabel(UpdateActions.Label)
+		.UpdateProgressVisibility(UpdateActions.ProgressVisibility)
+		.UpdateProgress(UpdateActions.Progress)
 		.OnOpenUpdate(UpdateActions.OnOpen)
 		.OnDismissUpdate(UpdateActions.OnDismiss);
 }

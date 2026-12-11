@@ -63,6 +63,7 @@ public:
 
 private:
 	void StartDartThrow(const FVector2D& From, const FVector2D& Target, bool bFromInput);
+	FVector2D ConsumePendingDartTarget(const FVector2D& From);
 	void CancelDartThrow();
 	void RefreshDartMagazineView() const;
 	void FireAt(const FVector2D& From, const FVector2D& Target, bool bFromInput = false);
@@ -83,7 +84,9 @@ private:
 	uint64 ShotSerial = 0;
 	float LastShotAt = 0.f;
 	int32 DartRoundsRemaining = INDEX_NONE;
-	TOptional<FVector2D> PendingDartDirection;
+	// Retain the target offset (direction * distance) through the throw windup.
+	TOptional<FVector2D> PendingDartOffset;
+	friend class FWS2DartFlightTest;
 	bool bManualDartThrow = false;
 	FString LastBehavior;
 	FWS2Rng Rng;

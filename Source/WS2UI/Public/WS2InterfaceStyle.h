@@ -18,6 +18,10 @@ namespace WS2InterfaceStyle
 	WS2UI_API const FSlateBrush* ProgressFill();
 	WS2UI_API const FButtonStyle& Button(bool bPrimary = false);
 	WS2UI_API FSlateFontInfo Font(float Points, bool bBold = true, bool bOutline = true);
+	/** The stored personal choice, before any low-vision override. */
+	WS2UI_API int32 PreferredTextPercent();
 	WS2UI_API int32 TextPercent();
 	WS2UI_API void SetTextPercent(int32 Percent);
+	WS2UI_API bool LowVisionEnabled();
+	WS2UI_API void SetLowVisionEnabled(bool bEnabled);
 }

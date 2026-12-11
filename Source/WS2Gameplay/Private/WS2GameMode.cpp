@@ -1,4 +1,5 @@
 #include "WS2GameMode.h"
+#include "WS2LanLobbyRules.h"
 
 #include "WS2CombatFeel.h"
 #include "WS2MusicSubsystem.h"
@@ -429,25 +430,51 @@ void AWS2GameMode::EnsurePlayerForController(APlayerController* Controller)
 		PS->Slot = Slot;
 	}
 
+	// A join option or a command line can name any figure. The authority is the
+	// only place that knows the real mode, so every selection passes the mode
+	// gate here before a pawn exists with that id.
 	FString HeroId = HeroForSlot(Slot);
 	if (PS && !PS->JoinHeroId.IsEmpty())
 	{
-		HeroId = PS->JoinHeroId;
+		HeroId = ResolveHeroForMode(PS->JoinHeroId, Slot, TEXT("join"));
 	}
 	if (Slot == 0 && !RequestedHeroId.IsEmpty())
 	{
-		if (const WS2::FHeroDef* Requested = WS2::FDatabase::Get().FindHero(RequestedHeroId))
-		{
-			HeroId = Requested->Id;
-		}
+		HeroId = ResolveHeroForMode(RequestedHeroId, Slot, TEXT("request"));
 	}
 	SpawnPlayerForController(Controller, Slot, HeroId);
 }
 
+bool AWS2GameMode::ChooseBrandmauerLobbyHero(APlayerController* Controller, const FString& HeroId)
+{
+	if (!WS2LanLobbyRules::CanChooseBrandmauerHero(HasAuthority(), bBrandmauer, bRunStarted,
+		HasFinishedRun(), bWorldReady, HeroId)) return false;
+	AWS2PlayerState* PS = Controller ? Controller->GetPlayerState<AWS2PlayerState>() : nullptr;
+	const TWeakObjectPtr<AWS2PlayerPawn>* Registered = Controller ? ControllerPawns.Find(Controller) : nullptr;
+	AWS2PlayerPawn* Pawn = Registered ? Registered->Get() : nullptr;
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FHeroDef* Hero = Db.EnsureLoaded() ? Db.FindHero(HeroId) : nullptr;
+	if (!PS || PS->IsOnlyASpectator() || !IsValid(Pawn) || Controller->GetPawn() != Pawn || !Hero) return false;
+	if (Pawn->HeroId == Hero->Id) return true;
+	Pawn->ApplyLobbyHero(Hero->Id);
+	PS->HeroId = Hero->Id;
+	PS->JoinHeroId = Hero->Id;
+	PS->HeroName = Hero->Name;
+	// A different loadout must be explicitly confirmed again before starting.
+	PS->bLobbyReady = false;
+	PS->ForceNetUpdate();
+	if (Pawn == PlayerPawn) State.HeroName = Hero->Name;
+	UpdateNetState();
+	return true;
+}
+
 void AWS2GameMode::SpawnPlayerForController(APlayerController* Controller, int32 Slot, const FString& HeroId)
 {
+	// Second gate: a caller that builds its own id (resume, proof, future code)
+	// can never spawn a figure outside the running mode either.
+	const FString GuardedHeroId = ResolveHeroForMode(HeroId, Slot, TEXT("spawn"));
 	AWS2PlayerState* PS = Controller->GetPlayerState<AWS2PlayerState>();
-	const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
+	const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(GuardedHeroId);
 	if (PS && Hero)
 	{
 		PS->HeroId = Hero->Id;
@@ -465,7 +492,7 @@ void AWS2GameMode::SpawnPlayerForController(APlayerController* Controller, int32
 	{
 		return;
 	}
-	Pawn->SelectedHeroId = HeroId;
+	Pawn->SelectedHeroId = GuardedHeroId;
 	Pawn->FinishSpawning(FTransform(FRotator::ZeroRotator, Location));
 	Controller->Possess(Pawn);
 	if (!IsValid(Pawn) || Controller->GetPawn() != Pawn || Pawn->GetController() != Controller)
@@ -496,9 +523,9 @@ void AWS2GameMode::SpawnPlayerForController(APlayerController* Controller, int32
 	}
 
 	UE_LOG(LogWS2, Display, TEXT("PLAYER JOIN slot=%d name=%s hero=%s pawn=%s"),
-		Slot, *Controller->GetName(), *HeroId, *Pawn->GetName());
-	WS2PackageTrace::Write(FString::Printf(TEXT("PLAYER JOIN slot=%d name=%s hero=%s pawn=%s players=%d"),
-		Slot, *Controller->GetName(), *HeroId, *Pawn->GetName(), PlayerPawns.Num()));
+		Slot, *Controller->GetName(), *GuardedHeroId, *Pawn->GetName());
+	WS2PackageTrace::Write(FString::Printf(TEXT("PLAYER JOIN slot=%d name=%s hero=%s pawn=%s players=%d mod=%d"),
+		Slot, *Controller->GetName(), *GuardedHeroId, *Pawn->GetName(), PlayerPawns.Num(), bBrandmauer ? 1 : 0));
 	IssueLanReconnectCredential(Controller);
 	SpawnHenryForPlayer(Pawn);
 }
@@ -704,9 +731,20 @@ FString AWS2GameMode::InitNewPlayer(APlayerController* NewPlayerController, cons
 				PS->Slot = INDEX_NONE;
 				PendingLanReconnectClaims.Add(TWeakObjectPtr<APlayerController>(NewPlayerController), 0.0);
 			}
-			if (const WS2::FHeroDef* Hero = Db.FindHero(Requested))
+			// The join option is client input. Only a figure of the host's own
+			// mode is accepted here; everything else falls back to that roster,
+			// which keeps a menu join into a themed host (and the reverse) valid.
+			if (!Requested.IsEmpty() && WS2::HeroMode::Allows(Db, Requested, bBrandmauer))
 			{
-				PS->JoinHeroId = Hero->Id;
+				PS->JoinHeroId = Db.FindHero(Requested)->Id;
+			}
+			else if (!Requested.IsEmpty())
+			{
+				const FString Line = FString::Printf(
+					TEXT("HERO GATE source=join-option mod=%d requested=%s accepted=0"),
+					bBrandmauer ? 1 : 0, *Requested);
+				UE_LOG(LogWS2, Display, TEXT("%s"), *Line);
+				WS2PackageTrace::Write(Line);
 			}
 		}
 	}
@@ -724,12 +762,32 @@ AWS2PlayerPawn* AWS2GameMode::GetPlayerPawnFor(APlayerController* Controller) co
 
 FString AWS2GameMode::HeroForSlot(int32 Slot) const
 {
+	// Joining guests receive a free slot from the run's own roster. A normal
+	// LAN game must not hand out a mod hero, and the themed run must not hand
+	// out a shipping hero; WS2::HeroMode owns that rule for every path.
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
-	if (Db.Heroes.Num() == 0)
+	Db.EnsureLoaded();
+	return WS2::HeroMode::Resolve(Db, FString(), bBrandmauer, Slot);
+}
+
+FString AWS2GameMode::ResolveHeroForMode(const FString& RequestedId, int32 Slot, const TCHAR* Source) const
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!Db.EnsureLoaded())
 	{
-		return TEXT("leonidas");
+		return RequestedId.IsEmpty() ? FString(TEXT("leonidas")) : RequestedId;
 	}
-	return Db.Heroes[FMath::Abs(Slot) % Db.Heroes.Num()].Id;
+	const FString Resolved = WS2::HeroMode::Resolve(Db, RequestedId, bBrandmauer, Slot);
+	if (!RequestedId.IsEmpty() && Resolved != RequestedId)
+	{
+		const FString Line = FString::Printf(
+			TEXT("HERO GATE source=%s slot=%d mod=%d requested=%s resolved=%s allowed=%d"),
+			Source, Slot, bBrandmauer ? 1 : 0, *RequestedId, *Resolved,
+			WS2::HeroMode::Allows(Db, RequestedId, bBrandmauer) ? 1 : 0);
+		UE_LOG(LogWS2, Display, TEXT("%s"), *Line);
+		WS2PackageTrace::Write(Line);
+	}
+	return Resolved;
 }
 
 FVector AWS2GameMode::SpawnLocationForSlot(int32 Slot) const

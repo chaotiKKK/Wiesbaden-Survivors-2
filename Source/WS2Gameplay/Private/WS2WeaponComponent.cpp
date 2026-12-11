@@ -189,23 +189,30 @@ void UWS2WeaponComponent::StartDartThrow(const FVector2D& From, const FVector2D&
 	{
 		return;
 	}
-	const FVector2D Direction = (Target - From).GetSafeNormal();
-	PendingDartDirection = Direction.IsNearlyZero() ? OwnerPawn->GetAimDir() : Direction;
+	const FVector2D Offset = Target - From;
+	PendingDartOffset = Offset.IsNearlyZero() ? OwnerPawn->GetAimDir() * GetRange() : Offset;
 	bManualDartThrow = bFromInput;
 	Cooldown = WS2WeaponVisual::DartWindupSeconds;
-	OwnerPawn->PrepareDartThrow(PendingDartDirection.GetValue(), Cooldown);
+	OwnerPawn->PrepareDartThrow(PendingDartOffset.GetValue().GetSafeNormal(), Cooldown);
 }
 
 void UWS2WeaponComponent::CancelDartThrow()
 {
-	if (PendingDartDirection.IsSet())
+	if (PendingDartOffset.IsSet())
 	{
-		PendingDartDirection.Reset();
+		PendingDartOffset.Reset();
 		if (OwnerPawn)
 		{
 			OwnerPawn->CancelDartThrow();
 		}
 	}
+}
+
+FVector2D UWS2WeaponComponent::ConsumePendingDartTarget(const FVector2D& From)
+{
+	const FVector2D Offset = PendingDartOffset.GetValue();
+	PendingDartOffset.Reset();
+	return From + Offset;
 }
 
 float UWS2WeaponComponent::GetRange() const
@@ -326,14 +333,12 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			CancelDartThrow();
 			return;
 		}
-		if (PendingDartDirection.IsSet())
+		if (PendingDartOffset.IsSet())
 		{
 			if (Cooldown == 0.f)
 			{
 				const FVector2D From = OwnerPawn->GetArenaPos();
-				const FVector2D Direction = PendingDartDirection.GetValue();
-				PendingDartDirection.Reset();
-				FireAt(From, From + Direction, bManualDartThrow);
+				FireAt(From, ConsumePendingDartTarget(From), bManualDartThrow);
 			}
 			return;
 		}
@@ -405,19 +410,20 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		return;
 	}
 
-	if (bProjectile && !bGiftblick && !bDart && Def->Id != TEXT("getraenkekisten") && LeadMovingTargets()
+	if (bProjectile && !bGiftblick && Def->Id != TEXT("getraenkekisten") && LeadMovingTargets()
 		&& TargetVelocity.SizeSquared() > 1.0)
 	{
 		const EWS2WeaponStyle PredictStyle = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
 		const bool bCharge = Kind == TEXT("charge");
-		const bool bFastRound = PredictStyle == EWS2WeaponStyle::Brass || PredictStyle == EWS2WeaponStyle::Slug
-			|| PredictStyle == EWS2WeaponStyle::Scatter || PredictStyle == EWS2WeaponStyle::Rail;
+		const bool bFastRound = !bDart && (PredictStyle == EWS2WeaponStyle::Brass || PredictStyle == EWS2WeaponStyle::Slug
+			|| PredictStyle == EWS2WeaponStyle::Scatter || PredictStyle == EWS2WeaponStyle::Rail);
 		const float ProjectileSpeed = TierData.Speed * (bFastRound ? 1.75f : bCharge ? 1.15f : 1.f);
 		if (ProjectileSpeed > 1.f)
 		{
 			const FVector2D ToTarget = Target - From;
 			const FVector2D AimDirection = ToTarget.GetSafeNormal();
-			const float FlightSeconds = FMath::Clamp(static_cast<float>(ToTarget.Size() / ProjectileSpeed), 0.f, 1.f);
+			const float FlightSeconds = FMath::Clamp(static_cast<float>(ToTarget.Size() / ProjectileSpeed)
+				+ (bDart ? WS2WeaponVisual::DartWindupSeconds : 0.f), 0.f, bDart ? 1.25f : 1.f);
 			FVector2D Lead = TargetVelocity * FlightSeconds;
 			if (bPierceTarget)
 			{
@@ -455,7 +461,7 @@ void UWS2WeaponComponent::FireFromInput()
 		FireProofOnce();
 		return;
 	}
-	if (DartRoundsRemaining <= 0 || Cooldown > WS2WeaponVisual::DartWindupSeconds || PendingDartDirection.IsSet()
+	if (DartRoundsRemaining <= 0 || Cooldown > WS2WeaponVisual::DartWindupSeconds || PendingDartOffset.IsSet()
 		|| !OwnerPawn || !OwnerPawn->HasAuthority() || OwnerPawn->bDown || !GameMode || GameMode->HasFinishedRun()
 		|| GameMode->IsShopOpen() || GetWorld()->IsPaused())
 	{

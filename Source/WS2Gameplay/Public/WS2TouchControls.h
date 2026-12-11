@@ -85,6 +85,11 @@ namespace WS2Touch
 	};
 
 	FLayout Defaults();
+	/** The accessibility preset increases on-screen controls without changing the saved layout. */
+	inline int32 EffectiveSizePercent(int32 SavedPercent, bool bLowVision)
+	{
+		return FMath::Clamp(bLowVision ? FMath::Max(SavedPercent, 130) : SavedPercent, 85, 130);
+	}
 	FLayout Sanitize(const FLayout& In);
 	FLayout Load();
 	void Save(const FLayout& In);

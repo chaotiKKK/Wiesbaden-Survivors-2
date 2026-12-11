@@ -24,7 +24,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Accessibility/SlateWidgetAccessibleTypes.h"
 #include "Widgets/Images/SImage.h"
-#include "Widgets/Input/SButton.h"
+#include "SWS2FocusButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
@@ -1289,7 +1289,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Left)
 							[
-								SAssignNew(ShopRerollButton, SButton)
+								SAssignNew(ShopRerollButton, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return IsShopInventoryOpen() ? EVisibility::Collapsed : EVisibility::Visible; })
@@ -1309,7 +1309,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 							+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f)
 							[
-								SAssignNew(ShopInventoryToggle, SButton)
+								SAssignNew(ShopInventoryToggle, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return State.IsValid() && !State->ShopWeaponSlots.IsEmpty()
@@ -1333,7 +1333,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 							+ SHorizontalBox::Slot().AutoWidth().HAlign(HAlign_Right)
 							[
-								SAssignNew(ShopReadyButton, SButton)
+								SAssignNew(ShopReadyButton, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
 								.Visibility_Lambda([this] { return State.IsValid() && State->bCanSkipShop && OnSkipShop.IsBound()
@@ -1536,7 +1536,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							SNew(SHorizontalBox)
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
 							[
-								SAssignNew(RestartRunButton, SButton)
+								SAssignNew(RestartRunButton, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(FMargin(14.f, 12.f))
 								.Visibility_Lambda([this] { return State.IsValid() && State->bCanRestartRun && OnRestartRun.IsBound()
@@ -1547,7 +1547,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							]
 							+ SHorizontalBox::Slot().FillWidth(1.f)
 							[
-								SAssignNew(LeaveRunButton, SButton)
+								SAssignNew(LeaveRunButton, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(FMargin(14.f, 12.f))
 								.IsEnabled_Lambda([this] { return OnLeaveRun.IsBound(); })
@@ -2133,7 +2133,7 @@ TSharedRef<SWidget> SWS2Hud::ShopInventorySlot(int32 Slot)
 {
 	return SNew(SBox).Padding(5.f).MinDesiredHeight(bMobileLayout ? 94.f : 64.f)
 	[
-		SAssignNew(ShopInventoryButtons[Slot], SButton)
+		SAssignNew(ShopInventoryButtons[Slot], SWS2FocusButton)
 		.ButtonStyle(&WS2InterfaceStyle::Button())
 		.ContentPadding(bMobileLayout ? FMargin(13.f, 11.f) : FMargin(10.f, 7.f))
 		.IsEnabled_Lambda([this, Slot]
@@ -2347,7 +2347,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 	const auto Purchase = SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
-			SAssignNew(ShopPurchaseButtons[Index], SButton)
+			SAssignNew(ShopPurchaseButtons[Index], SWS2FocusButton)
 			.IsEnabled_Lambda([this, Index]
 			{
 				const FShopCard* Card = GetShopCard(Index);
@@ -2507,7 +2507,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 		+ SVerticalBox::Slot().FillHeight(1.f)[ Purchase ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
 		[
-			SAssignNew(ShopReservationButtons[Index], SButton)
+			SAssignNew(ShopReservationButtons[Index], SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.ContentPadding(bMobileLayout ? FMargin(9.f, 10.f) : FMargin(7.f, 5.f))
 			.ButtonColorAndOpacity_Lambda([this, Index]

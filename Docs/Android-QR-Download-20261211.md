@@ -1,0 +1,7 @@
+# QR-Code: Android-Download
+
+Im Windows-Hauptmenü erscheint alle 90 Sekunden für 16 Sekunden ein nicht anklickbarer QR-Code mit Beschriftung „ANDROID-APK DOWNLOAD · MIT DEM HANDY SCANNEN“. Er liegt oben rechts, außerhalb des Laufbands; die helle Ruhezone ist vier Module breit. Auf Android wird kein QR-Code eingeblendet. Das Bild ist fest in Slate aus schwarz-weißen Modulen gezeichnet, ohne externen Bilddienst oder neue Laufzeitabhängigkeit.
+
+Der Code enthält `https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk`. Damit er funktioniert, muss jedes relevante öffentliche **normale** GitHub-Release (nicht Pre-Release) zusätzlich zur versionierten APK ein identisches Asset `WiesbadenSurvivors2-Android-arm64.apk` enthalten. Die versionierten Windows-/Android-Assets bleiben für den bestehenden Update-Feed erforderlich. Vor Veröffentlichung SHA-256 des Alias mit der versionierten APK vergleichen; danach URL anonym und mit echtem Download prüfen. GitHub `latest` ignoriert Pre-Releases. Ein älteres normales Release bleibt solange Ziel, bis das neue normale Release samt Alias veröffentlicht wurde.
+
+`python Tools/test_android_download_qr.py` prüft Matrix, hinterlegte Adresse und Ruhezone; benötigt das Python-Paket `qrcode`. Das beweist weder das öffentliche Ziel noch die Scanbarkeit des tatsächlichen Slate-Bilds. UE-Kompilierung, Windows-Sichtprüfung/QR-Scan (verschiedene Bildschirmauflösungen) und tatsächlicher APK-Download sind offen.

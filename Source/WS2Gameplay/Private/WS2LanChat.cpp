@@ -8,7 +8,7 @@
 #include "GameFramework/PlayerInput.h"
 #include "Misc/DateTime.h"
 #include "Styling/CoreStyle.h"
-#include "Widgets/Input/SButton.h"
+#include "SWS2FocusButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -60,7 +60,7 @@ void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 	{
 		return SNew(SBox).MinDesiredHeight(ButtonHeight)
 		[
-			SNew(SButton)
+			SNew(SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.ContentPadding(ButtonPadding)
 			.VAlign(VAlign_Center)
@@ -218,7 +218,7 @@ TSharedRef<SWidget> AWS2PlayerController::MakeLobbyChatPanel(bool bTouch)
 	{
 		return SNew(SBox).MinDesiredHeight(ButtonHeight)
 		[
-			SNew(SButton)
+			SNew(SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.ContentPadding(ButtonPadding)
 			.HAlign(HAlign_Center)

@@ -206,6 +206,8 @@ namespace WS2
 			Hero.Name = Str(Obj, TEXT("name"));
 			Hero.Role = Str(Obj, TEXT("role"));
 			Hero.StartWeapon = Str(Obj, TEXT("startWeapon"));
+			Hero.Rig = Str(Obj, TEXT("rig"));
+			Hero.Mod = Str(Obj, TEXT("mod"));
 
 			const TSharedPtr<FJsonObject>* Ability = nullptr;
 			if (Obj->TryGetObjectField(TEXT("ability"), Ability) && Ability->IsValid())
@@ -581,5 +583,85 @@ namespace WS2
 	const FVatInfo* FDatabase::FindVat(const FString& Asset) const
 	{
 		return Vats.Find(Asset);
+	}
+
+	namespace HeroMode
+	{
+		namespace
+		{
+			// The rosters are disjoint: a hero with a mod marker belongs to the
+			// themed run, a hero without one belongs to the shipping game.
+			bool FitsMode(const FHeroDef& Hero, bool bModMode)
+			{
+				return !Hero.Mod.IsEmpty() == bModMode;
+			}
+
+			const FHeroDef* FirstAllowed(const FDatabase& Db, bool bModMode)
+			{
+				for (const FHeroDef& Hero : Db.Heroes)
+				{
+					if (FitsMode(Hero, bModMode))
+					{
+						return &Hero;
+					}
+				}
+				return nullptr;
+			}
+		}
+
+		bool Allows(const FDatabase& Db, const FString& HeroId, bool bModMode)
+		{
+			const FHeroDef* Hero = Db.FindHero(HeroId);
+			return Hero != nullptr && FitsMode(*Hero, bModMode);
+		}
+
+		FString Resolve(const FDatabase& Db, const FString& Requested, bool bModMode, int32 Slot)
+		{
+			const FHeroDef* Hero = Db.FindHero(Requested);
+			if (Hero && FitsMode(*Hero, bModMode))
+			{
+				return Hero->Id;
+			}
+			int32 Allowed = 0;
+			for (const FHeroDef& Candidate : Db.Heroes)
+			{
+				Allowed += FitsMode(Candidate, bModMode) ? 1 : 0;
+			}
+			if (Allowed > 0)
+			{
+				const int32 Wanted = FMath::Abs(Slot) % Allowed;
+				int32 Seen = 0;
+				for (const FHeroDef& Candidate : Db.Heroes)
+				{
+					if (!FitsMode(Candidate, bModMode))
+					{
+						continue;
+					}
+					if (Seen++ == Wanted)
+					{
+						return Candidate.Id;
+					}
+				}
+			}
+			// An empty mode roster means broken data, not a broken join: keep the
+			// requested figure when it exists, otherwise fall back to the first
+			// shipping figure so the run still starts with a valid hero.
+			if (Hero)
+			{
+				return Hero->Id;
+			}
+			const FHeroDef* First = FirstAllowed(Db, bModMode);
+			return First ? First->Id : FString(TEXT("leonidas"));
+		}
+
+		int32 CountAllowed(const FDatabase& Db, bool bModMode)
+		{
+			int32 Allowed = 0;
+			for (const FHeroDef& Hero : Db.Heroes)
+			{
+				Allowed += FitsMode(Hero, bModMode) ? 1 : 0;
+			}
+			return Allowed;
+		}
 	}
 }

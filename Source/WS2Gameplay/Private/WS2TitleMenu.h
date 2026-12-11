@@ -29,6 +29,8 @@ namespace WS2TitleMenu
 		FSimpleDelegate OnVersionShortcut;
 		TAttribute<EVisibility> UpdateVisibility;
 		TAttribute<FText> UpdateLabel;
+		TAttribute<EVisibility> UpdateProgressVisibility;
+		TAttribute<TOptional<float>> UpdateProgress;
 		FSimpleDelegate OnCheckUpdate;
 		TAttribute<FText> UpdateCheckStatus;
 		TAttribute<FText> ReleaseNotes;

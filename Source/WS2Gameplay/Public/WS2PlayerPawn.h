@@ -97,6 +97,8 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlaySfx(uint8 Sfx, FVector Location);
 	void ApplyHeroStats(const FString& HeroId, bool bResetHealth = true);
+	/** Authority-only, before the match starts; replaces the starter loadout and visuals. */
+	void ApplyLobbyHero(const FString& NewHeroId);
 	bool HasFreeWeaponSlot() const;
 	EWS2WeaponPurchaseBlock GetWeaponPurchaseBlock(const FString& WeaponId, int32 Tier) const;
 	int32 GetOwnedWeaponTier(const FString& WeaponId) const;

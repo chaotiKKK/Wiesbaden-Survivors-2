@@ -1,4 +1,5 @@
 #include "WS2UpdateService.h"
+#include "WS2UpdateProgress.h"
 
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
@@ -362,7 +363,8 @@ void UWS2UpdateService::StartDownload()
 	bDownloadFailed = false;
 	DownloadDigest = Package.Sha256;
 	DownloadedPath.Reset();
-	DownloadProgress = 0;
+	DownloadReceivedBytes = 0;
+	DownloadTotalBytes = Package.Size;
 	const FString Folder = FPaths::ProjectPersistentDownloadDir() / TEXT("Updates");
 	const FString SavedPath = Folder / Package.Name;
 	if (IFileManager::Get().FileSize(*SavedPath) == Package.Size)
@@ -412,9 +414,12 @@ void UWS2UpdateService::BeginDownload(const WS2Update::FPackage& Package, const 
 	DownloadRequest->SetActivityTimeout(45.f);
 	DownloadRequest->SetTimeout(3600.f);
 	DownloadRequest->SetHeader(TEXT("User-Agent"), TEXT("WiesbadenSurvivors2"));
-	DownloadRequest->OnRequestProgress64().BindWeakLambda(this, [this, Size = Package.Size](FHttpRequestPtr, uint64, uint64 Received)
+	// Slate reads these fields on the game thread; the HTTP implementation may
+	// otherwise choose its own delegate thread.
+	DownloadRequest->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
+	DownloadRequest->OnRequestProgress64().BindWeakLambda(this, [this](FHttpRequestPtr Request, uint64, uint64 Received)
 	{
-		DownloadProgress = static_cast<int32>(FMath::Clamp(Received * 100.0 / Size, 0.0, 99.0));
+		if (Request == DownloadRequest) DownloadReceivedBytes = Received;
 	});
 	DownloadRequest->OnProcessRequestComplete().BindUObject(this, &UWS2UpdateService::FinishDownload);
 	if (!DownloadStream->IsReady() ||
@@ -513,6 +518,17 @@ FText UWS2UpdateService::GetActionLabel() const
 #endif
 }
 
+bool UWS2UpdateService::IsDownloadActive() const
+{
+	return bDownloadPairedUpdates && Notice.bUpdateAvailable && (bVerifyingSavedPackage || DownloadRequest.IsValid());
+}
+
+TOptional<float> UWS2UpdateService::GetDownloadFraction() const
+{
+	return DownloadRequest.IsValid() && !bVerifyingSavedPackage
+		? WS2UpdateProgress::Fraction(DownloadReceivedBytes, DownloadTotalBytes) : TOptional<float>();
+}
+
 FText UWS2UpdateService::GetDownloadLabel() const
 {
 	if (!bDownloadPairedUpdates || !Notice.bUpdateAvailable)
@@ -526,7 +542,16 @@ FText UWS2UpdateService::GetDownloadLabel() const
 	}
 	if (DownloadRequest)
 	{
-		return FText::FromString(FString::Printf(TEXT("Version %s wird geladen (%d %%)"), *Tag, DownloadProgress));
+		const double ReceivedMiB = static_cast<double>(DownloadReceivedBytes) / (1024.0 * 1024.0);
+		const TOptional<float> Fraction = GetDownloadFraction();
+		if (!Fraction.IsSet())
+		{
+			return FText::FromString(FString::Printf(TEXT("Version %s wird geladen · %.1f MiB"), *Tag, ReceivedMiB));
+		}
+		const int32 Percent = FMath::FloorToInt(Fraction.GetValue() * 100.f);
+		const double TotalMiB = static_cast<double>(DownloadTotalBytes) / (1024.0 * 1024.0);
+		return FText::FromString(FString::Printf(TEXT("Version %s wird geladen · %d %% · %.1f / %.1f MiB"),
+			*Tag, Percent, ReceivedMiB, TotalMiB));
 	}
 	if (bDownloadFailed)
 	{

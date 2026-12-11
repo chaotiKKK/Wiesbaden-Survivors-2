@@ -1,4 +1,5 @@
 #include "WS2TitleMenu.h"
+#include "WS2AndroidDownloadQr.h"
 #include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2Settings.h"
@@ -20,7 +21,8 @@
 #include "Styling/CoreStyle.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/Images/SImage.h"
-#include "Widgets/Input/SButton.h"
+#include "SWS2FocusButton.h"
+#include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
@@ -30,6 +32,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SOverlay.h"
+#include "Widgets/SWindow.h"
 #include "Widgets/Text/STextBlock.h"
 
 #include <initializer_list>
@@ -165,6 +168,70 @@ namespace
 		double Elapsed = 0.0;
 	};
 
+#if PLATFORM_WINDOWS
+	// Brief, non-interactive companion-download card. The four-module quiet
+	// zone is part of the generated matrix and remains white at every scale.
+	class SWS2AndroidDownloadQr final : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2AndroidDownloadQr) {} SLATE_END_ARGS()
+		void Construct(const FArguments&)
+		{
+			StartedAt = FPlatformTime::Seconds();
+			SetVisibility(EVisibility::HitTestInvisible);
+			RegisterActiveTimer(0.25f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2AndroidDownloadQr::Animate));
+		}
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(258.f, 300.f); }
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			// Do not cover the navigation when a small desktop window or large DPI
+			// scale leaves insufficient logical space for both menu and QR card.
+			const TSharedPtr<SWindow> Window = FSlateApplication::Get().GetActiveTopLevelWindow();
+			if (!Window.IsValid() || Window->GetClientSizeInScreen().X / FMath::Max(0.1f, Window->GetDPIScaleFactor()) < 900.f)
+			{
+				return Layer;
+			}
+			// Show for 16 seconds, then unobtrusively recur once every 90 seconds.
+			if (FMath::Fmod(FPlatformTime::Seconds() - StartedAt, 90.0) >= 16.0) return Layer;
+			const FVector2D Size = Geometry.GetLocalSize();
+			const double Module = FMath::FloorToDouble(FMath::Min(Size.X - 20.0, Size.Y - 56.0) / WS2AndroidDownloadQr::Size);
+			if (Module < 2.0) return Layer;
+			const double QrSize = Module * WS2AndroidDownloadQr::Size;
+			const FVector2D Origin((Size.X - QrSize) * 0.5, 31.0);
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+			FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(), White,
+				ESlateDrawEffect::None, FLinearColor(0.006f, 0.039f, 0.056f, 0.96f));
+			FSlateDrawElement::MakeText(Elements, Layer + 1,
+				Geometry.ToPaintGeometry(FVector2D(Size.X - 20.0, 24.0), FSlateLayoutTransform(FVector2D(10.0, 5.0))),
+				FString(TEXT("ANDROID-APK DOWNLOAD")), WS2InterfaceStyle::Font(15.f), ESlateDrawEffect::None, TitleAccent);
+			FSlateDrawElement::MakeBox(Elements, Layer + 1,
+				Geometry.ToPaintGeometry(FVector2D(QrSize, QrSize), FSlateLayoutTransform(Origin)), White,
+				ESlateDrawEffect::None, FLinearColor::White);
+			for (int32 Row = 0; Row < WS2AndroidDownloadQr::Size; ++Row)
+			{
+				for (int32 Column = 0; Column < WS2AndroidDownloadQr::Size; )
+				{
+					if (WS2AndroidDownloadQr::Rows[Row][Column] != TCHAR('1')) { ++Column; continue; }
+					const int32 First = Column++;
+					while (Column < WS2AndroidDownloadQr::Size && WS2AndroidDownloadQr::Rows[Row][Column] == TCHAR('1')) ++Column;
+					const FVector2D At = Origin + FVector2D(First * Module, Row * Module);
+					FSlateDrawElement::MakeBox(Elements, Layer + 2,
+						Geometry.ToPaintGeometry(FVector2D((Column - First) * Module, Module), FSlateLayoutTransform(At)),
+						White, ESlateDrawEffect::None, FLinearColor::Black);
+				}
+			}
+			FSlateDrawElement::MakeText(Elements, Layer + 3,
+				Geometry.ToPaintGeometry(FVector2D(Size.X - 20.0, 25.0), FSlateLayoutTransform(FVector2D(10.0, Origin.Y + QrSize + 5.0))),
+				FString(TEXT("MIT DEM HANDY SCANNEN")), WS2InterfaceStyle::Font(13.f, false), ESlateDrawEffect::None, TitleText);
+			return Layer + 3;
+		}
+	private:
+		EActiveTimerReturnType Animate(double, float) { Invalidate(EInvalidateWidgetReason::Paint); return EActiveTimerReturnType::Continue; }
+		double StartedAt = 0.0;
+	};
+#endif
+
 	TSharedRef<SWidget> UpdateBanner(const WS2TitleMenu::FTitleActions& Actions)
 	{
 		if (!Actions.UpdateVisibility.IsBound())
@@ -193,16 +260,25 @@ namespace
 					]
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(12.f, 0.f, 8.f, 0.f)
 					[
-						SNew(STextBlock).Text(Actions.UpdateLabel)
-						.AutoWrapText(true)
-						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 13.f, false); })
-						.ColorAndOpacity(TitleText)
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text(Actions.UpdateLabel)
+							.AutoWrapText(true)
+							.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 13.f, false); })
+							.ColorAndOpacity(TitleText)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+						[
+							SNew(SBox).HeightOverride(bTouch ? 14.f : 9.f).Visibility(Actions.UpdateProgressVisibility)
+							[ SNew(SProgressBar).Percent(Actions.UpdateProgress).FillColorAndOpacity(TitleAccent) ]
+						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
 						SNew(SBox).MinDesiredHeight(bTouch ? 64.f : 34.f)
 						[
-							SNew(SButton).ButtonStyle(&WS2InterfaceStyle::Button(true))
+							SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button(true))
 							.ContentPadding(FMargin(bTouch ? 18.f : 12.f, bTouch ? 10.f : 5.f))
 							.OnClicked_Lambda([OpenAction]
 							{
@@ -225,7 +301,7 @@ namespace
 					[
 						SNew(SBox).MinDesiredHeight(bTouch ? 64.f : 34.f).VAlign(VAlign_Center)
 						[
-							SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
+							SNew(SWS2FocusButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
 							.ContentPadding(FMargin(bTouch ? 10.f : 6.f, 0.f))
 							.OnClicked_Lambda([DismissAction]
 							{
@@ -256,7 +332,7 @@ namespace
 		if (Actions.OnVersionShortcut.IsBound())
 		{
 			const TSharedRef<WS2Beta2::FVersionTaps> Taps = MakeShared<WS2Beta2::FVersionTaps>();
-			VersionLabel = SNew(SButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
+			VersionLabel = SNew(SWS2FocusButton).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
 				.ContentPadding(0.f)
 				.OnClicked_Lambda([Taps, Shortcut = Actions.OnVersionShortcut]
 				{
@@ -351,7 +427,7 @@ namespace
 		const bool bHasTitleSurface = Surfaces && Surfaces->Texture.IsValid();
 		const FButtonStyle& Style = bHasTitleSurface
 			? (bPrimary ? Surfaces->Primary : Surfaces->Secondary) : WS2InterfaceStyle::Button(bPrimary);
-		return SNew(SButton)
+		return SNew(SWS2FocusButton)
 			.ButtonStyle(&Style)
 			.IsEnabled(Enabled)
 			.IsFocusable(true)
@@ -827,6 +903,40 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		FSlateApplication::Get().SetKeyboardFocus(Focus);
 	});
 	const TSharedRef<SButton> WhatsNew = ActionButton(TEXT("Was ist neu"), OpenNotes);
+	const TSharedRef<bool> bShowGuide = MakeShared<bool>(false);
+	const FSimpleDelegate CloseGuide = FSimpleDelegate::CreateLambda([bShowGuide, Solo]
+	{
+		*bShowGuide = false;
+		FSlateApplication::Get().SetKeyboardFocus(Solo);
+	});
+	const FScreen GuidePage = MakeTitlePage(FText::FromString(TEXT("Wie spiele ich?")),
+		SNew(STextBlock).Text(FText::FromString(TEXT(
+			"WILLKOMMEN IN WIESBADEN\n\n"
+			"Wähle eine Figur und bestätige sie. Jede Figur startet mit eigenen Stärken und einer Waffe. "
+			"Bewege dich mit Tastatur, Controller oder dem linken Touch-Stick. Weiche Gegnern und ihren Angriffen aus.\n\n"
+			"KAMPF UND WELLEN\n\n"
+			"Deine Waffen greifen Gegner in Reichweite automatisch an. Nutze deine Fähigkeiten und bleibe in Bewegung, "
+			"bis die Welle überstanden ist. Sammle die fallengelassenen Credits und Erfahrung ein.\n\n"
+			"STUFENAUFSTIEG UND SHOP\n\n"
+			"Wähle beim Stufenaufstieg eine Verbesserung. Zwischen den Wellen kannst du im Shop Credits für "
+			"Waffen und Gegenstände ausgeben. Achte auf Schaden, Reichweite, Tempo und deine Verteidigung.\n\n"
+			"GEMEINSAM IM LAN\n\n"
+			"Alle Geräte brauchen dieselbe Spielversion und müssen sich im selben Netzwerk erreichen. "
+			"Eine Person eröffnet die Lobby, die anderen treten bei. Wenn alle bereit sind, startet der Host. "
+			"Jede Person wählt ihre eigenen Belohnungen.\n\n"
+			"PAUSE UND EINSTELLUNGEN\n\n"
+			"Im Pausenmenü findest du Einstellungen und den Weg zurück ins Hauptmenü. Die Steuerung "
+			"und Tastenbelegung kannst du unter Optionen anpassen. Die Touch-Oberfläche zeigt die verfügbaren Aktionen.\n\n"
+			"TIPP: Die erste Welle ist zum Kennenlernen da. Später wird rechtzeitiges Ausweichen wichtiger!")))
+		.AutoWrapText(true)
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 18.f, false); })
+		.ColorAndOpacity(TitleText), CloseGuide, true);
+	const FSimpleDelegate OpenGuide = FSimpleDelegate::CreateLambda([bShowGuide, Focus = GuidePage.InitialFocus]
+	{
+		*bShowGuide = true;
+		FSlateApplication::Get().SetKeyboardFocus(Focus);
+	});
+	const TSharedRef<SButton> HowToPlay = ActionButton(TEXT("Wie spiele ich?"), OpenGuide);
 	const TAttribute<FText> UpdateCheckStatus = Actions.UpdateCheckStatus;
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	TSharedRef<SWidget> StartModes = bTouch
@@ -912,6 +1022,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 7.f, 0.f, 7.f)
 						[ ButtonRow(Options) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+						[ ButtonRow(HowToPlay) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(Controls) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(CheckUpdate) ]
@@ -954,7 +1066,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
 		+ SOverlay::Slot()
 		[
-			SNew(SBox).IsEnabled_Lambda([bShowReleaseNotes] { return !*bShowReleaseNotes; })
+			SNew(SBox).IsEnabled_Lambda([bShowReleaseNotes, bShowGuide] { return !*bShowReleaseNotes && !*bShowGuide; })
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().FillHeight(1.f)[ Navigation ]
@@ -962,6 +1074,12 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				+ SVerticalBox::Slot().AutoHeight()[ BirthdayTicker(Actions) ]
 			]
 		]
+#if PLATFORM_WINDOWS
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24.f, 24.f)
+		[
+			SNew(SWS2AndroidDownloadQr)
+		]
+#endif
 		+ SOverlay::Slot()
 		[
 			SNew(SBox).Visibility_Lambda([bShowReleaseNotes]
@@ -969,6 +1087,14 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				return *bShowReleaseNotes ? EVisibility::Visible : EVisibility::Collapsed;
 			})
 			[ NotesPage.Widget ]
+		]
+		+ SOverlay::Slot()
+		[
+			SNew(SBox).Visibility_Lambda([bShowGuide]
+			{
+				return *bShowGuide ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			[ GuidePage.Widget ]
 		];
 	return {Menu, Solo};
 }

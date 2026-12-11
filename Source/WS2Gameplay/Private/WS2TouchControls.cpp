@@ -7,7 +7,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "Styling/CoreStyle.h"
-#include "Widgets/Input/SButton.h"
+#include "SWS2FocusButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
@@ -97,7 +97,7 @@ namespace
 		const float LabelFont = FMath::Max(9.f, Cell * 0.14f);
 		return SNew(SBox).WidthOverride(Cell).HeightOverride(Cell).Padding(FMargin(2.f))
 			[
-				SNew(SButton)
+				SNew(SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button(bPrimary))
 				.ContentPadding(FMargin(1.f))
 				.TouchMethod(EButtonTouchMethod::Down)
@@ -153,7 +153,7 @@ namespace
 		const float LabelFont = FMath::Max(14.f, Cell * 0.13f);
 		return SNew(SBox).WidthOverride(Cell).HeightOverride(Cell)
 			[
-				SNew(SButton)
+				SNew(SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button(true))
 				.ContentPadding(FMargin(6.f))
 				.TouchMethod(EButtonTouchMethod::Down)
@@ -571,7 +571,8 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 {
 	const FLayout Layout = Sanitize(InLayout);
 	const TSharedPtr<FHandlers> H = MakeShared<FHandlers>(MoveTemp(Handlers));
-	const float Scale = FMath::Clamp(static_cast<float>(Layout.SizePercent) / 100.f, 0.85f, 1.3f);
+	const int32 EffectiveSize = EffectiveSizePercent(Layout.SizePercent, WS2InterfaceStyle::LowVisionEnabled());
+	const float Scale = FMath::Clamp(static_cast<float>(EffectiveSize) / 100.f, 0.85f, 1.3f);
 	const float Cell = FMath::RoundToFloat(80.f * Scale);
 	const float Face = FMath::RoundToFloat(94.f * Scale);
 	const float Margin = 8.f + Layout.MarginPercent * 7.f;
@@ -729,7 +730,7 @@ TSharedRef<SWidget> WS2Touch::MakeSettingsSection(bool bTouch, TFunction<void()>
 			]
 			+ SHorizontalBox::Slot().FillWidth(0.85f).VAlign(VAlign_Center)
 			[
-				SNew(SButton)
+				SNew(SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
 				.ContentPadding(FMargin(14.f, bTouch ? 14.f : 9.f))
 				.OnClicked_Lambda([Click]

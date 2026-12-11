@@ -184,6 +184,10 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 	}
 
 	ClearHitFeedbackMeshes();
+	// Guests draw the same party badges from the replicated snapshot; the
+	// faction comes from the def index, so no extra network field is needed.
+	EnsureFactionBadges();
+	ClearFactionBadges();
 	EnemyBlendAge = FMath::Min(EnemyBlendAge + DeltaSeconds, EnemyBlendDuration);
 	const double Alpha = Progress(EnemyBlendAge, EnemyBlendDuration);
 	const FVector Camera = GetCueProjectionOrigin();
@@ -196,6 +200,10 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 		const FPose Pose = Interpolate(EnemyBlendOrigins[Index], ClientEnemyPose(Enemy), Alpha);
 		RenderEnemy(FVector2D(Pose.Position), Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
 			Enemy.Flash, Enemy.HitFeedbackHeading, Pose.Heading, Enemy.HealPose, Enemy.RangedPose, Index, Camera, &Enemy);
+		if (!Enemy.bBoss)
+		{
+			RenderFactionBadge(FVector2D(Pose.Position), Enemy.Radius, Enemy.DefIndex);
+		}
 		if (bTraceFacing && !Enemy.bBoss && FacingEnemyMeshes.Contains(Enemy.DefIndex))
 		{
 			++FacingCount;

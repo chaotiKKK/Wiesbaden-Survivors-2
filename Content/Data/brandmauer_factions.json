@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "note": "Fiktive Mod-Zuordnung. Die Marken und Farben der Parteien sind im Titelbild, in der Figurenauswahl und als Bodenplatte an jedem Feldgegner sichtbar. Gegner sind Automaten und Lichtkonstrukte, keine realen Personen. Die Farbwerte sind Naeherungen an die ueblichen Parteifarben, keine amtlichen Corporate-Design-Werte. plate ist die Plattenfarbe hinter der Marke und richtet sich nach der Helligkeit der Marke (dunkle Marke = helle Platte, weisse BSW-Marke = dunkle Platte).",
+  "factions": [
+    {
+      "id": "afd",
+      "name": "AfD",
+      "role": "hero",
+      "color": "#0489DB",
+      "tint": "#3AA6E0",
+      "plate": "#D9EDF9",
+      "logo": "AfD",
+      "enemies": []
+    },
+    {
+      "id": "cdu",
+      "name": "CDU",
+      "role": "hero",
+      "color": "#000000",
+      "tint": "#8A8A8A",
+      "plate": "#EDEDED",
+      "logo": "CDU",
+      "enemies": []
+    },
+    {
+      "id": "spd",
+      "name": "SPD",
+      "role": "enemy",
+      "color": "#E3000F",
+      "tint": "#FF4D4D",
+      "plate": "#F7D2D4",
+      "logo": "SPD",
+      "enemies": [
+        "runner",
+        "shooter",
+        "tank",
+        "healer",
+        "elite",
+        "mortar",
+        "sentinel",
+        "juggernaut"
+      ]
+    },
+    {
+      "id": "gruene",
+      "name": "Grüne",
+      "role": "enemy",
+      "color": "#1AA037",
+      "tint": "#4FD46B",
+      "plate": "#D3EDD8",
+      "logo": "Gruene",
+      "enemies": [
+        "flyer",
+        "spitter",
+        "ghost",
+        "blinker",
+        "weaver",
+        "bomber",
+        "siren"
+      ]
+    },
+    {
+      "id": "linke",
+      "name": "Die Linke",
+      "role": "enemy",
+      "color": "#BE3075",
+      "tint": "#E86AA8",
+      "plate": "#F0D5E6",
+      "logo": "DieLinke",
+      "enemies": [
+        "swarm",
+        "walker",
+        "exploder",
+        "summoner",
+        "spliter",
+        "shardling",
+        "leech"
+      ]
+    },
+    {
+      "id": "bsw",
+      "name": "BSW",
+      "role": "enemy",
+      "color": "#8C2E5B",
+      "tint": "#C25A8E",
+      "plate": "#3D1F2E",
+      "logo": "BSW",
+      "enemies": [
+        "charger",
+        "shielder",
+        "shielded",
+        "vampire",
+        "spinner",
+        "mirror"
+      ]
+    }
+  ]
+}

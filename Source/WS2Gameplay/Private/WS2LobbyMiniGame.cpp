@@ -2,7 +2,7 @@
 
 #include "HAL/PlatformTime.h"
 #include "Styling/CoreStyle.h"
-#include "Widgets/Input/SButton.h"
+#include "SWS2FocusButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -64,7 +64,7 @@ void SWS2LobbyMiniGame::Construct(const FArguments& InArgs)
 TSharedRef<SWidget> SWS2LobbyMiniGame::MakeCard(int32 Index)
 {
 	const float GlyphSize = bTouchLayout ? 46.f : 30.f;
-	return SNew(SButton)
+	return SNew(SWS2FocusButton)
 		.ButtonStyle(&WS2InterfaceStyle::Button())
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
@@ -129,7 +129,7 @@ TSharedRef<SWidget> SWS2LobbyMiniGame::MakeStatusRow() const
 		[
 			SNew(SBox).MinDesiredHeight(bTouchLayout ? 62.f : 38.f)
 			[
-				SNew(SButton)
+				SNew(SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
 				.HAlign(HAlign_Center)
 				.VAlign(VAlign_Center)

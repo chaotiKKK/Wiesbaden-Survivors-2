@@ -9,6 +9,7 @@
 #include "Misc/Paths.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
+#include "WS2PlayerState.h"
 
 namespace
 {
@@ -128,6 +129,24 @@ void AWS2PlayerController::UpdateLanLobbyNetProof(const AWS2GameState* NetState)
 			if (NetState->bRunStarted || NetState->NumPlayers() != 2)
 			{
 				WriteLobbyProofMarker(TEXT("FAIL guest_changed_lobby")); Stage = 255; return;
+			}
+			// The guest's reliable Ready RPC may arrive later than its rejected
+			// start attempt. Wait for the authoritative state, not an arbitrary
+			// delay, before the one start attempt in this proof.
+			int32 Controllers = 0;
+			bool bAllReady = true;
+			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			{
+				const APlayerController* PC = It->Get();
+				if (!IsValid(PC)) { continue; }
+				++Controllers;
+				const AWS2PlayerState* PS = PC->GetPlayerState<AWS2PlayerState>();
+				bAllReady &= IsValid(PC->GetPawn()) && IsValid(PS) && PS->bLobbyReady;
+			}
+			if (Controllers != 2 || !bAllReady)
+			{
+				if (Now - Since >= 15.0) { WriteLobbyProofMarker(TEXT("FAIL ready_timeout")); Stage = 255; }
+				return;
 			}
 			ServerStartRun(); Stage = 4;
 		}

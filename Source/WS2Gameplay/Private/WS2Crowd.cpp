@@ -26,6 +26,7 @@
 #include "WS2Audio.h"
 #include "WS2CharacterMotion.h"
 #include "WS2EnemyNavigation.h"
+#include "WS2BrandmauerFactions.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2HitMarkerPlacement.h"
@@ -41,6 +42,17 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Crowd, Log, All);
 
 static TAutoConsoleVariable<int32> CVarNoVat(
 	TEXT("ws2.NoVat"), 0, TEXT("Debug: zero the vertex-animation offsets (0=off, 1=on)."));
+// Party badges on the field. The plates are flat on the floor so the top-down
+// camera reads them, and one instanced layer per faction keeps the cost at four
+// draw calls instead of one per body. Set 0 for a comparison run without marks.
+static TAutoConsoleVariable<int32> CVarBrandmauerBadges(
+	TEXT("ws2.BrandmauerBadges"), 1, TEXT("Brandmauer: party badge under every enemy (0=off, 1=on)."));
+static TAutoConsoleVariable<float> CVarBrandmauerBadgeScale(
+	TEXT("ws2.BrandmauerBadgeScale"), 1.f, TEXT("Brandmauer: badge size multiplier."));
+// The top-down camera has its screen-up along world -X, so 90 puts the mark's
+// long side on screen-right. Kept as a switch until a device shot confirms it.
+static TAutoConsoleVariable<int32> CVarBrandmauerBadgeYaw(
+	TEXT("ws2.BrandmauerBadgeYaw"), 90, TEXT("Brandmauer: badge yaw in degrees."));
 
 namespace
 {
@@ -714,8 +726,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 				FacingEnemyMeshes.Remove(DefIndex);
 				HealerMeshDefIndex = INDEX_NONE;
 				bModSkin = true;
-				ModSkinTint = Def.Id == TEXT("healer")
-					? FLinearColor(0.15f, 0.95f, 1.0f) : FLinearColor(1.0f, 0.62f, 0.15f);
+				ModSkinTint = WS2BrandmauerFactions::EnemyTint(Def.Id);
 			}
 		}
 
@@ -735,7 +746,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 				FacingEnemyMeshes.Remove(DefIndex);
 				TankMeshDefIndex = INDEX_NONE;
 				bModSkin = true;
-				ModSkinTint = FLinearColor(0.55f, 0.35f, 0.15f);
+				ModSkinTint = WS2BrandmauerFactions::EnemyTint(Def.Id);
 			}
 		}
 	}
@@ -820,13 +831,16 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 		Tint.A = 1.f;
 		if (bBrandmauer)
 		{
-			// Mod skin: the horde reads as brass voting automatons and abstract
-			// light constructs. Only the colour changes; AI, hitboxes and waves
-			// stay exactly as they are.
-			Tint = bShooter || bMortarArt ? FLinearColor(1.0f, 0.86f, 0.55f)
-				: (bHealer ? FLinearColor(0.55f, 0.95f, 0.88f) : FLinearColor(0.72f, 0.58f, 0.34f));
+			// Party-coloured machines: the four other parties form the horde's
+			// factions. Only the colour changes; AI, hitboxes and waves stay
+			// exactly as they are. Authored atlas bodies get a lighter wash so
+			// their detail survives the party tint.
+			Tint = WS2BrandmauerFactions::EnemyTint(Def.Id);
 		}
-		Mid->SetVectorParameterValue(TEXT("Color"), bFacingAuthored || bPaintedTank ? FLinearColor::White : Tint);
+		const FLinearColor AppliedTint = bFacingAuthored || bPaintedTank
+			? (bBrandmauer ? FMath::Lerp(FLinearColor::White, Tint, 0.55f) : FLinearColor::White)
+			: Tint;
+		Mid->SetVectorParameterValue(TEXT("Color"), AppliedTint);
 		const bool bNoVat = CVarNoVat.GetValueOnGameThread() > 0 || (bTank && !Atlas);
 		FVector Extent = Vat ? Vat->Extent : FVector(20.f, 20.f, 20.f);
 		// The flat tank material needs pre-scaled offsets. The painted material
@@ -882,7 +896,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyMesh(int32 DefIndex)
 		// stays amber on purpose: the kill markers are HDR red and the player ring
 		// is white, so a white lens would compete with both.
 		const FLinearColor SentinelColors[] = {
-			bBrandmauer ? FLinearColor(0.46f, 0.27f, 0.07f) : FLinearColor(0.52f, 0.075f, 0.045f),
+			bBrandmauer ? WS2BrandmauerFactions::EnemyTint(Def.Id) : FLinearColor(0.52f, 0.075f, 0.045f),
 			FLinearColor(0.035f, 0.030f, 0.035f),
 			FLinearColor(1.0f, 0.66f, 0.22f),
 		};
@@ -1323,13 +1337,20 @@ void AWS2Crowd::InitHitFeedbackMeshes()
 
 FVector2D AWS2Crowd::ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng)
 {
+	// Public callers can request a position before arena initialization. Preserve
+	// invalid input so the spawn entry points can reject it rather than silently
+	// transforming a malformed request into a valid spawn at the origin.
+	if (!IsValid(Arena) || Position.ContainsNaN() || !FMath::IsFinite(Radius) || Radius <= 0.f)
+	{
+		return Position;
+	}
 	return DepenetrateSpawn(Arena->ClampToBounds(Position, Radius), Radius, PositionRng);
 }
 
 int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite, bool bResolvedPosition,
 	float HealthScale, float DamageScale)
 {
-	if (!Arena)
+	if (!IsValid(Arena) || Position.ContainsNaN() || !FMath::IsFinite(Def.Radius) || Def.Radius <= 0.f)
 	{
 		return INDEX_NONE;
 	}
@@ -1342,10 +1363,16 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 		return INDEX_NONE;
 	}
 
+	const FVector2D ResolvedPosition = bResolvedPosition ? Position : ResolveWaveSpawnPosition(Position, Def.Radius, Rng);
+	if (ResolvedPosition.ContainsNaN())
+	{
+		return INDEX_NONE;
+	}
+
 	FEnemy Enemy;
 	Enemy.DefIndex = DefIndex;
 	MaxEnemyRadius = FMath::Max(MaxEnemyRadius, Def.Radius);
-	Enemy.Pos = bResolvedPosition ? Position : ResolveWaveSpawnPosition(Position, Def.Radius, Rng);
+	Enemy.Pos = ResolvedPosition;
 	Enemy.MaxHp = FMath::Max(1.f, Def.Hp * HealthScale);
 	Enemy.Hp = Enemy.MaxHp;
 	Enemy.Radius = Def.Radius;
@@ -1418,7 +1445,7 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale,
 	bool bResolvedPosition, float DamageScale)
 {
-	if (!Arena)
+	if (!IsValid(Arena) || Position.ContainsNaN() || !FMath::IsFinite(Def.Radius) || Def.Radius <= 0.f)
 	{
 		return INDEX_NONE;
 	}
@@ -1426,6 +1453,12 @@ int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, 
 	const int32 BossDefIndex = Db.Bosses.IndexOfByPredicate(
 		[&Def](const WS2::FBossDef& Candidate) { return Candidate.Id == Def.Id; });
 	if (BossDefIndex == INDEX_NONE)
+	{
+		return INDEX_NONE;
+	}
+
+	const FVector2D ResolvedPosition = bResolvedPosition ? Position : ResolveWaveSpawnPosition(Position, Def.Radius, Rng);
+	if (ResolvedPosition.ContainsNaN())
 	{
 		return INDEX_NONE;
 	}
@@ -1444,7 +1477,7 @@ int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, 
 	Enemy.bAlive = true;
 	Enemy.Phase = 0;
 	Enemy.FireTimer = 1.4f;
-	Enemy.Pos = bResolvedPosition ? Position : ResolveWaveSpawnPosition(Position, Def.Radius, Rng);
+	Enemy.Pos = ResolvedPosition;
 	MaxEnemyRadius = FMath::Max(MaxEnemyRadius, Def.Radius);
 
 	EnsureBossMesh(BossDefIndex);
@@ -1909,13 +1942,19 @@ int32 AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, 
 			if (Silhouette == EWS2ProjectileSilhouette::Dart)
 			{
 				Projectile.Gravity = 410.f;
-				const double TimeToTarget = FMath::Clamp(FVector2D::Distance(Start, *AimPoint) / ProjectileSpeed, 0.13, 0.83);
+				// Use the actual aim distance, including range upgrades. A fixed
+				// short maximum made longer throws reach the ground before the target.
+				const double TimeToTarget = FMath::Max(0.13, FVector2D::Distance(Start, *AimPoint) / ProjectileSpeed);
 				const double ImpactHeight = 32.0;
 				Projectile.RiseSpeed = (ImpactHeight - Projectile.LaunchHeight) / TimeToTarget
 					+ 0.5 * Projectile.Gravity * TimeToTarget;
 				const double Landing = (Projectile.RiseSpeed + FMath::Sqrt(FMath::Square(Projectile.RiseSpeed)
 					+ 2.f * Projectile.Gravity * Projectile.LaunchHeight)) / Projectile.Gravity;
-				Projectile.Life = FMath::Min(Projectile.Life, static_cast<float>(Landing));
+				// The same lifetime governs server collision and replicated flight;
+				// never expire before the intended target merely due to the generic
+				// bullet lifetime. Ground contact still ends missed shots.
+				Projectile.Life = FMath::Min(FMath::Max(Projectile.Life, static_cast<float>(TimeToTarget + 0.05)),
+					static_cast<float>(Landing));
 			}
 		}
 		Projectile.PierceLeft = FMath::Max(0, FMath::RoundToInt(Pierce));
@@ -5004,6 +5043,168 @@ void AWS2Crowd::TraceHitFeedback(int32 Index, const FVector& Reference, const FV
 	WS2PackageTrace::Write(Line);
 }
 
+void AWS2Crowd::EnsureFactionBadges()
+{
+	if (bFactionBadgesReady || !bBrandmauer)
+	{
+		return;
+	}
+	bFactionBadgesReady = true;
+	if (CVarBrandmauerBadges.GetValueOnGameThread() <= 0)
+	{
+		return;
+	}
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	// The arena zone material samples one texture for colour and opacity, so a
+	// party mark with an alpha channel becomes a readable badge without a
+	// new material asset. The same material is already used for the hazard
+	// overlays and is built for instanced meshes.
+	UMaterialInterface* LogoBase = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Art/Arena/Zones/M_WS2ArenaZoneOverlay.M_WS2ArenaZoneOverlay"));
+	UMaterialInterface* PlateBase = CrowdColorMaterial();
+	if (!Plane || !LogoBase || !PlateBase)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("BRANDMAUER BADGE unavailable plane=%d logo=%d plate=%d"),
+			Plane != nullptr, LogoBase != nullptr, PlateBase != nullptr));
+		return;
+	}
+
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	Db.EnsureLoaded();
+	const TArray<FString>& FactionIds = WS2BrandmauerFactions::EnemyFactionIds();
+	BadgeFactionOfDef.Init(INDEX_NONE, Db.Enemies.Num());
+	for (int32 Index = 0; Index < Db.Enemies.Num(); ++Index)
+	{
+		const WS2BrandmauerFactions::FDef* Faction = WS2BrandmauerFactions::ForEnemy(Db.Enemies[Index].Id);
+		if (Faction)
+		{
+			BadgeFactionOfDef[Index] = FactionIds.IndexOfByKey(Faction->Id);
+		}
+	}
+
+	const auto CreateBadgeLayer = [this, Plane](const TCHAR* Name, UMaterialInterface* Material, int32 Priority)
+	{
+		UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this, Name);
+		Mesh->SetMobility(EComponentMobility::Movable);
+		Mesh->SetupAttachment(Root);
+		AddInstanceComponent(Mesh);
+		Mesh->SetStaticMesh(Plane);
+		Mesh->SetMaterial(0, Material);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCastShadow(false);
+		Mesh->TranslucencySortPriority = Priority;
+		Mesh->RegisterComponent();
+		return Mesh;
+	};
+
+	int32 MissingLogos = 0;
+	for (const FString& FactionId : FactionIds)
+	{
+		const WS2BrandmauerFactions::FDef* Faction = WS2BrandmauerFactions::Find(FactionId);
+		UTexture2D* Logo = Faction && !Faction->Logo.IsEmpty()
+			? LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Art/Brandmauer/Logos/T_%s.T_%s"),
+				*Faction->Logo, *Faction->Logo))
+			: nullptr;
+		if (!Logo)
+		{
+			++MissingLogos;
+		}
+
+		// A missing texture keeps the plate, so the party colour still reads.
+		UMaterialInterface* LogoMaterial = PlateBase;
+		if (Logo)
+		{
+			if (UMaterialInstanceDynamic* LogoMid = UMaterialInstanceDynamic::Create(LogoBase, this))
+			{
+				LogoMid->SetTextureParameterValue(TEXT("ZoneOverlay"), Logo);
+				LogoMaterial = LogoMid;
+			}
+		}
+		FactionBadgeLogos.Add(CreateBadgeLayer(*FString::Printf(TEXT("FactionBadge_%s"), *FactionId), LogoMaterial, 3));
+		FactionBadgeTextures.Add(Logo);
+
+		const FLinearColor PlateColor = Faction
+			? WS2BrandmauerFactions::PlateOf(Faction->Id) : FLinearColor(0.85f, 0.85f, 0.83f);
+		UMaterialInstanceDynamic* PlateMid = UMaterialInstanceDynamic::Create(PlateBase, this);
+		if (PlateMid)
+		{
+			PlateMid->SetVectorParameterValue(TEXT("Color"), PlateColor);
+		}
+		FactionBadgePlates.Add(CreateBadgeLayer(*FString::Printf(TEXT("FactionPlate_%s"), *FactionId),
+			PlateMid ? static_cast<UMaterialInterface*>(PlateMid) : PlateBase, 2));
+
+		WS2PackageTrace::Write(FString::Printf(TEXT("BRANDMAUER BADGE faction=%s logo=%s load=%d enemies=%d"),
+			*FactionId, Faction ? *Faction->Logo : TEXT("-"), Logo != nullptr, Faction ? Faction->Enemies.Num() : 0));
+	}
+	WS2PackageTrace::Write(FString::Printf(TEXT("BRANDMAUER BADGE READY factions=%d missingLogos=%d planes=%d yaw=%d"),
+		FactionBadgeLogos.Num(), MissingLogos, Plane->GetStaticMaterials().Num(), CVarBrandmauerBadgeYaw.GetValueOnGameThread()));
+}
+
+void AWS2Crowd::ClearFactionBadges()
+{
+	for (TObjectPtr<UInstancedStaticMeshComponent>& Mesh : FactionBadgeLogos)
+	{
+		if (Mesh)
+		{
+			Mesh->ClearInstances();
+		}
+	}
+	for (TObjectPtr<UInstancedStaticMeshComponent>& Mesh : FactionBadgePlates)
+	{
+		if (Mesh)
+		{
+			Mesh->ClearInstances();
+		}
+	}
+}
+
+void AWS2Crowd::RenderFactionBadge(const FVector2D& World, float Radius, int32 DefIndex)
+{
+	if (!BadgeFactionOfDef.IsValidIndex(DefIndex))
+	{
+		return;
+	}
+	const int32 Faction = BadgeFactionOfDef[DefIndex];
+	if (!FactionBadgeLogos.IsValidIndex(Faction) || !FactionBadgePlates.IsValidIndex(Faction)
+		|| !FactionBadgeLogos[Faction] || !FactionBadgePlates[Faction] || !FactionBadgeTextures[Faction])
+	{
+		return;
+	}
+
+	const float SizeScale = FMath::Clamp(CVarBrandmauerBadgeScale.GetValueOnGameThread(), 0.3f, 4.f);
+	// 512x256 marks: the long side follows screen-right, the short side screen-down.
+	const float Width = FMath::Clamp(Radius * 1.3f, 30.f, 65.f) * SizeScale;
+	const float Height = Width * 0.5f;
+	// Place the badge on the upper surface of the rendered enemy, rather than
+	// drawing a separate ground marker. Bounds are authored in mesh space.
+	float Top = Radius * 2.f;
+	if (const int32* MeshIndex = DefToMesh.Find(DefIndex))
+	{
+		if (EnemyMeshes.IsValidIndex(*MeshIndex) && EnemyMeshes[*MeshIndex]
+			&& EnemyMeshes[*MeshIndex]->GetStaticMesh())
+		{
+			const FBoxSphereBounds Bounds = EnemyMeshes[*MeshIndex]->GetStaticMesh()->GetBounds();
+			const float* Scale = DefScale.Find(DefIndex);
+			Top = FMath::Max(Top, static_cast<float>((Bounds.Origin.Z + Bounds.BoxExtent.Z) * (Scale ? *Scale : 1.f)));
+		}
+	}
+	if (DefIndex == SaucerMeshDefIndex && GetWorld())
+	{
+		Top += 34.f + 5.3f * FMath::Sin(GetWorld()->GetTimeSeconds() * 4.2 + World.X * 0.012);
+	}
+	const FVector Center(World.X, World.Y, Top + 2.4f);
+	const FRotator Rotation(0.f, static_cast<float>(CVarBrandmauerBadgeYaw.GetValueOnGameThread()), 0.f);
+	FactionBadgePlates[Faction]->AddInstance(FTransform(Rotation, FVector(Center.X, Center.Y, Center.Z - 0.35f),
+		FVector(Width * 1.09f / 100.f, Height * 1.30f / 100.f, 1.f)), false);
+	FactionBadgeLogos[Faction]->AddInstance(FTransform(Rotation, Center,
+		FVector(Width / 100.f, Height / 100.f, 1.f)), false);
+}
+
 void AWS2Crowd::UpdateRender()
 {
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::CrowdRender);
@@ -5026,6 +5227,8 @@ void AWS2Crowd::UpdateRender()
 			Mesh->ClearInstances();
 		}
 	}
+	EnsureFactionBadges();
+	ClearFactionBadges();
 
 	ClearHitFeedbackMeshes();
 	const FVector ProjectionOrigin = GetCueProjectionOrigin();
@@ -5050,6 +5253,10 @@ void AWS2Crowd::UpdateRender()
 			EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime), Enemy.HitFeedbackHeading, Yaw,
 			QuantizeHealPose(Now, Enemy.HealPoseUntil), GetRangedPose(Enemy, Now),
 			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin);
+		if (!Enemy.bBoss)
+		{
+			RenderFactionBadge(World, Enemy.Radius, Enemy.DefIndex);
+		}
 		PendingGaitLife = 0;
 		PendingGaitSpeed = 0.f;
 	}

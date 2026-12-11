@@ -50,7 +50,7 @@
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
-#include "Widgets/Input/SButton.h"
+#include "SWS2FocusButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SInputKeySelector.h"
 #include "Widgets/Input/SSlider.h"
@@ -72,6 +72,7 @@
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2HeroPreview.h"
+#include "WS2HeroGridNavigation.h"
 #include "WS2Hud.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2LanLobbyRules.h"
@@ -141,7 +142,9 @@ namespace
 	{
 		static const TMap<FString, int32> Ranks = {
 			{TEXT("leonidas"), 1}, {TEXT("sylvia"), 2}, {TEXT("ulrike"), 3},
-			{TEXT("jasmin"), 4}, {TEXT("sebbo"), 5}
+			{TEXT("jasmin"), 4}, {TEXT("sebbo"), 5},
+			// Mod figures: the defender is forgiving, the runner is precise.
+			{TEXT("brandmauer_afd"), 2}, {TEXT("brandmauer_cdu"), 3}
 		};
 		const int32* Rank = Ranks.Find(HeroId);
 		if (!Rank)
@@ -616,6 +619,7 @@ namespace
 		int32 Mode = 0;
 		bool bHeroConfirmed = false;
 		TWeakPtr<SButton> HeroFocus;
+		TArray<TWeakPtr<SButton>> HeroChoices;
 		TWeakPtr<SButton> ModeFocus;
 		TWeakPtr<SButton> HostFocus;
 		FString Address = TEXT("127.0.0.1:7777");
@@ -1023,7 +1027,7 @@ namespace
 
 	TSharedRef<SWidget> MakeMusicToggle(UWorld* World, bool bLargeTouchTarget = false)
 	{
-		return SNew(SButton)
+		return SNew(SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
@@ -1048,7 +1052,7 @@ namespace
 		return SNew(SBox)
 			.MinDesiredWidth(bLargeTouchTarget ? 360.f : 176.f)
 			[
-				SNew(SButton)
+				SNew(SWS2FocusButton)
 					.ButtonStyle(&WS2InterfaceStyle::Button())
 				.HAlign(HAlign_Center)
 				.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
@@ -1174,7 +1178,7 @@ namespace
 
 	TSharedRef<SWidget> MakeSettingControl(UWorld* World, TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch)
 	{
-		return SNew(SButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Left)
+		return SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Left)
 			.ContentPadding(bTouch ? FMargin(22.f, 25.f) : FMargin(12.f, 10.f))
 			.AccessibleText(Text)
 			.OnClicked_Lambda([OnActivate, AudioWorld = TWeakObjectPtr<UWorld>(World)]
@@ -1193,7 +1197,7 @@ namespace
 #if PLATFORM_WINDOWS
 	TSharedRef<SWidget> MakeDisplayModeControl(UWorld* World, bool bTouch)
 	{
-		return SNew(SButton)
+		return SNew(SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.IsEnabled_Lambda([] { return GEngine && GEngine->GetGameUserSettings(); })
@@ -1320,7 +1324,7 @@ namespace
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 				[
-					SNew(SButton)
+					SNew(SWS2FocusButton)
 						.ButtonStyle(&WS2InterfaceStyle::Button())
 					.HAlign(HAlign_Center)
 					.ContentPadding(ButtonPadding)
@@ -1350,6 +1354,8 @@ namespace
 		const TSharedRef<SUniformGridPanel> HeroGrid = SNew(SUniformGridPanel)
 			.SlotPadding(bTouch ? FMargin(5.f) : FMargin(3.f));
 		const int32 Columns = bTouch ? 2 : 3;
+		TArray<TSharedPtr<SButton>> HeroChoices;
+		Lobby->HeroChoices.Reset();
 		for (int32 Index = 0; Index < Lobby->HeroIds.Num(); ++Index)
 		{
 			const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(Lobby->HeroIds[Index]);
@@ -1366,17 +1372,23 @@ namespace
 			TSharedPtr<SButton> Choice;
 			HeroGrid->AddSlot(Index % Columns, Index / Columns)
 			[
-				SAssignNew(Choice, SButton)
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor_Lambda([Lobby, Index]() -> FSlateColor
+				{
+					return Lobby->HeroIndex == Index
+						? FLinearColor(.80f, .52f, .08f, 1.f) : FLinearColor::Transparent;
+				})
+				.Padding(3.f)
+				[
+				SAssignNew(Choice, SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
 				.ContentPadding(bTouch ? FMargin(12.f, 18.f) : FMargin(9.f, 10.f))
 				.HAlign(HAlign_Fill)
-				.ButtonColorAndOpacity_Lambda([Lobby, Index]() -> FSlateColor
-				{
-					return Lobby->HeroIndex == Index ? FLinearColor(0.25f, 0.9f, 0.95f) : FLinearColor::White;
-				})
 				.OnClicked_Lambda([Lobby, Index, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 				{
 					Lobby->HeroIndex = Index;
+					if (Lobby->HeroChoices.IsValidIndex(Index)) { Lobby->HeroFocus = Lobby->HeroChoices[Index]; }
 					WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
 					return FReply::Handled();
 				})
@@ -1419,7 +1431,10 @@ namespace
 						.AutoWrapText(true)
 					]
 				]
+				]
 			];
+			HeroChoices.Add(Choice);
+			Lobby->HeroChoices.Add(Choice);
 			if (Index == Lobby->HeroIndex)
 			{
 				InitialFocus = Choice;
@@ -1432,7 +1447,7 @@ namespace
 		// which actions are shown below it.
 		auto MakeModeButton = [Lobby, ButtonPadding, ButtonSize](const TCHAR* Label, int32 ModeValue)
 		{
-			return SNew(SButton)
+			return SNew(SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
 				.HAlign(HAlign_Center)
 				.VAlign(VAlign_Center)
@@ -1454,6 +1469,7 @@ namespace
 		};
 
 		TSharedPtr<SButton> HostFocus;
+		TSharedPtr<SButton> ConfirmFocus;
 		const TSharedRef<SWidget> Preview =
 			SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -1553,7 +1569,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
 				[
-					SNew(SButton)
+					SAssignNew(ConfirmFocus, SWS2FocusButton)
 					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
 					.IsEnabled_Lambda([Lobby] { return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex); })
 					.ButtonStyle(&WS2InterfaceStyle::Button())
@@ -1571,7 +1587,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 				[
-					SNew(SButton)
+					SNew(SWS2FocusButton)
 					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
 					.ButtonStyle(&WS2InterfaceStyle::Button())
 					.ContentPadding(ButtonPadding)
@@ -1584,7 +1600,7 @@ namespace
 					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Visible : EVisibility::Collapsed; })
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 					[
-						SNew(SButton)
+						SNew(SWS2FocusButton)
 						.ButtonStyle(&WS2InterfaceStyle::Button())
 						.ContentPadding(ButtonPadding)
 						.OnClicked_Lambda([Lobby]()
@@ -1632,7 +1648,7 @@ namespace
 					SNew(SBox)
 					.Visibility_Lambda([Lobby]() { return Lobby->Mode == 0 ? EVisibility::Visible : EVisibility::Collapsed; })
 					[
-						SAssignNew(ModeButton, SButton)
+						SAssignNew(ModeButton, SWS2FocusButton)
 						.ButtonStyle(&WS2InterfaceStyle::Button())
 						.HAlign(HAlign_Center)
 						.VAlign(VAlign_Center)
@@ -1654,7 +1670,7 @@ namespace
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SAssignNew(HostFocus, SButton)
+							SAssignNew(HostFocus, SWS2FocusButton)
 							.ButtonStyle(&WS2InterfaceStyle::Button())
 							.HAlign(HAlign_Center)
 							.VAlign(VAlign_Center)
@@ -1686,7 +1702,7 @@ namespace
 							]
 							+ SHorizontalBox::Slot().AutoWidth()
 							[
-								SNew(SButton)
+								SNew(SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.HAlign(HAlign_Center)
 								.ContentPadding(ButtonPadding)
@@ -1699,7 +1715,7 @@ namespace
 							]
 							+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 							[
-								SNew(SButton)
+								SNew(SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.HAlign(HAlign_Center)
 								.ContentPadding(ButtonPadding)
@@ -1723,7 +1739,7 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 12.f, 0.f, 0.f)
 				[
-					SNew(SButton)
+					SNew(SWS2FocusButton)
 						.ButtonStyle(&WS2InterfaceStyle::Button())
 					.ContentPadding(ButtonPadding)
 					.OnClicked_Lambda([OnBack]() { OnBack.ExecuteIfBound(); return FReply::Handled(); })
@@ -1737,6 +1753,7 @@ namespace
 			];
 		Lobby->ModeFocus = ModeButton;
 		Lobby->HostFocus = HostFocus;
+		WS2HeroGridNavigation::Configure(HeroChoices, Columns, ConfirmFocus);
 
 		if (Lobby->bHeroConfirmed && Mode == WS2PlayMode::EMode::Multiplayer && HostFocus.IsValid())
 		{
@@ -1746,6 +1763,9 @@ namespace
 		const TSharedRef<SWidget> Content = SNew(SSafeZone)
 		[
 			SNew(SScrollBox)
+			.ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+			.NavigationDestination(EDescendantScrollDestination::IntoView)
+			.NavigationScrollPadding(bTouch ? 24.f : 16.f)
 			+ SScrollBox::Slot().HAlign(HAlign_Center)
 			[
 				SNew(SBox)
@@ -1945,6 +1965,12 @@ void AWS2PlayerController::BeginPlay()
 
 	FString CommandLineHero;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2hero="), CommandLineHero);
+	// A mod figure is not a normal loadout. It needs the mod start, which fixes
+	// the arena and the themed roster; otherwise fall back to the default hero.
+	if (!CommandLineHero.IsEmpty() && WS2Brandmauer::IsModHero(CommandLineHero) && !bSelectedBrandmauer)
+	{
+		CommandLineHero = TEXT("leonidas");
+	}
 	bNetVerify = AWS2GameMode::IsNetVerifyRequested();
 	FString RunOutcomeProofMode;
 	bRunOutcomeProof = IsLocalController() &&
@@ -2749,7 +2775,7 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 				[
 					SNew(SBox).MinDesiredWidth(184.f).MinDesiredHeight(83.f)
 					[
-						SNew(SButton)
+						SNew(SWS2FocusButton)
 							.ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
 						.TouchMethod(EButtonTouchMethod::Down)
 						.AccessibleText(FText::FromString(TEXT("Spielmenü öffnen")))
@@ -4234,18 +4260,27 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
 	const WS2::FHeroDef* Akanusak = IsBeta2ProfileUnlocked() ? Db.FindHero(TEXT("akanusak")) : nullptr;
+	// Mod-exclusive roster: the branded run never shows a shipping hero and the
+	// normal run never shows a mod hero. Stable ids, no data duplication.
+	const bool bModRoster = bSelectedBrandmauer;
 	for (const WS2::FHeroDef& Hero : Db.Heroes)
 	{
-		if (Hero.Id == TEXT("akanusak"))
+		const bool bHeroIsMod = !Hero.Mod.IsEmpty();
+		if (bHeroIsMod != bModRoster)
 		{
 			continue;
 		}
-		const WS2::FHeroDef& Choice = Akanusak && Hero.Id == TEXT("leonidas") ? *Akanusak : Hero;
+		if (!bModRoster && Hero.Id == TEXT("akanusak"))
+		{
+			continue;
+		}
+		const WS2::FHeroDef& Choice = !bModRoster && Akanusak && Hero.Id == TEXT("leonidas") ? *Akanusak : Hero;
 		Lobby->HeroIds.Add(Choice.Id);
 		Lobby->HeroNames.Add(FString::Printf(TEXT("%s  -  %s"), *Choice.Name, *Choice.Role));
 	}
 	// Keep stable hero IDs and all other characters; only the menu order changes.
-	const FString PreferredHeroes[] = { Akanusak ? TEXT("akanusak") : TEXT("leonidas"),
+	const FString PreferredHeroes[] = { bModRoster ? WS2Brandmauer::ModHeroId()
+			: (Akanusak ? TEXT("akanusak") : TEXT("leonidas")),
 		TEXT("sylvia"), TEXT("ulrike"), TEXT("jasmin"), TEXT("sebbo") };
 	int32 TargetIndex = 0;
 	for (const FString& Id : PreferredHeroes)
@@ -4272,7 +4307,11 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 	}
 	const WS2::FHeroDef* PreviewHero = FindStandalonePreviewHero(GetNetMode());
 	FString InitialHeroId = PreviewHero ? PreviewHero->Id : FString(TEXT("leonidas"));
-	if (Akanusak && InitialHeroId == TEXT("leonidas"))
+	if (bSelectedBrandmauer)
+	{
+		InitialHeroId = WS2Brandmauer::ModHeroId();
+	}
+	else if (Akanusak && InitialHeroId == TEXT("leonidas"))
 	{
 		InitialHeroId = Akanusak->Id;
 	}
@@ -4441,6 +4480,10 @@ void AWS2PlayerController::ShowBrandmauer()
 		UpdateService->EnsureStarted(RunningVersion());
 		UpdateActions.Visibility = TAttribute<EVisibility>::CreateLambda([this] { return UpdateBannerVisibility(); });
 		UpdateActions.Label = TAttribute<FText>::CreateLambda([this] { return UpdateBannerLabel(); });
+		UpdateActions.ProgressVisibility = TAttribute<EVisibility>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{ return Service.IsValid() && Service->IsDownloadActive() ? EVisibility::Visible : EVisibility::Collapsed; });
+		UpdateActions.Progress = TAttribute<TOptional<float>>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{ return Service.IsValid() ? Service->GetDownloadFraction() : TOptional<float>(); });
 		UpdateActions.OnOpen = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::OpenUpdateRelease);
 		UpdateActions.OnDismiss = FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::DismissUpdate);
 	}
@@ -4457,7 +4500,16 @@ void AWS2PlayerController::ShowBrandmauer()
 		}),
 		UpdateActions,
 		AWS2GameMode::LoadValidSoloCheckpoint(true)
-			? FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint) : FSimpleDelegate());
+			? FSimpleDelegate::CreateUObject(this, &AWS2PlayerController::LoadSoloCheckpoint) : FSimpleDelegate(),
+		WS2Brandmauer::FDeploy::CreateWeakLambda(this, [this](const FString& HeroId)
+		{
+			// The figure choice opens the normal lobby with the mod-only roster.
+			// Solo, LAN hosting and checkpoint loading keep their usual path.
+			WS2Brandmauer::MarkRunStarted();
+			WS2Brandmauer::SelectModHero(HeroId);
+			bSelectedBrandmauer = true;
+			ShowMenu();
+		}));
 	PresentMenu(Screen, Screen);
 	TraceNet(FString::Printf(TEXT("STARTUP brandmauer visualmod=1 updateBanner=%d"),
 		UpdateActions.Visibility.IsBound() ? 1 : 0));
@@ -4586,6 +4638,25 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
 		[
+			SNew(SVerticalBox)
+			.Visibility_Lambda([GetState] { const AWS2GameState* State = GetState();
+				return State && State->bBrandmauer && !State->bRunStarted ? EVisibility::Visible : EVisibility::Collapsed; })
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+			[ SNew(STextBlock).Text(FText::FromString(TEXT("DEINE BRANDMAUER-FIGUR")))
+				.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); }) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+			[ SNew(SButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
+				.ContentPadding(bTouch ? FMargin(22.f, 24.f) : FMargin(14.f, 10.f))
+				.OnClicked_Lambda([WeakThis]() { if (AWS2PlayerController* PC = WeakThis.Get()) PC->ServerChooseLobbyHero(TEXT("brandmauer_afd")); return FReply::Handled(); })
+				[ SNew(STextBlock).Text(FText::FromString(TEXT("AfD-Defender"))).Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); }) ] ]
+			+ SVerticalBox::Slot().AutoHeight()
+			[ SNew(SButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
+				.ContentPadding(bTouch ? FMargin(22.f, 24.f) : FMargin(14.f, 10.f))
+				.OnClicked_Lambda([WeakThis]() { if (AWS2PlayerController* PC = WeakThis.Get()) PC->ServerChooseLobbyHero(TEXT("brandmauer_cdu")); return FReply::Handled(); })
+				[ SNew(STextBlock).Text(FText::FromString(TEXT("CDU-Überläufer"))).Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); }) ] ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[
 			MakeLobbyChatPanel(bTouch)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
@@ -4600,7 +4671,7 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
 		[
-			SAssignNew(ReadyButton, SButton)
+			SAssignNew(ReadyButton, SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.ContentPadding(bTouch ? FMargin(22.f, 26.f) : FMargin(14.f, 10.f))
@@ -4627,7 +4698,7 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
 		[
-			SAssignNew(StartButton, SButton)
+			SAssignNew(StartButton, SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.ContentPadding(bTouch ? FMargin(22.f, 26.f) : FMargin(14.f, 10.f))
@@ -4645,7 +4716,7 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SButton)
+			SNew(SWS2FocusButton)
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.ContentPadding(bTouch ? FMargin(22.f, 26.f) : FMargin(14.f, 10.f))
@@ -4747,6 +4818,10 @@ void AWS2PlayerController::ShowTitleMenu()
 	{
 		Actions.UpdateVisibility = TAttribute<EVisibility>::CreateLambda([this] { return UpdateBannerVisibility(); });
 		Actions.UpdateLabel = TAttribute<FText>::CreateLambda([this] { return UpdateBannerLabel(); });
+		Actions.UpdateProgressVisibility = TAttribute<EVisibility>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{ return Service.IsValid() && Service->IsDownloadActive() ? EVisibility::Visible : EVisibility::Collapsed; });
+		Actions.UpdateProgress = TAttribute<TOptional<float>>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{ return Service.IsValid() ? Service->GetDownloadFraction() : TOptional<float>(); });
 		Actions.OnCheckUpdate = FSimpleDelegate::CreateWeakLambda(this, [this]
 		{
 			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
@@ -4954,6 +5029,34 @@ void AWS2PlayerController::ShowOptionsMenu()
 {
 	const bool bTouch = UseMobileTouchLayout();
 	const bool bFromRun = PauseWidget.IsValid();
+	const TSharedRef<SWidget> LowVisionBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(WS2InterfaceStyle::LowVisionEnabled()
+					? TEXT("SEHHILFE-MODUS  ·  AN") : TEXT("SEHHILFE-MODUS  ·  AUS"));
+			}), FSimpleDelegate::CreateWeakLambda(this, [this]
+			{
+				WS2InterfaceStyle::SetLowVisionEnabled(!WS2InterfaceStyle::LowVisionEnabled());
+				RebuildMobileTouchControls();
+				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+				{
+					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+					HudWidget.Reset();
+					bHudCreated = false;
+				}
+				ShowOptionsMenu();
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Für stark eingeschränktes Sehen: größere Schrift mit Konturen, kontrastreiche Schaltflächen und größere Touch-Tasten. Ausschalten stellt deine persönlichen Größen wieder her.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Text)
+			.AutoWrapText(true)
+		];
 	const TSharedRef<SWidget> AudioBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Gesamt"), WS2Settings::EVolume::Master, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
@@ -4965,10 +5068,15 @@ void AWS2PlayerController::ShowOptionsMenu()
 		[
 			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
 			{
+				if (WS2InterfaceStyle::LowVisionEnabled())
+				{
+					return FText::FromString(FString::Printf(TEXT("Schriftgröße  ·  %d %% (ohne Sehhilfe: %d %%)"),
+						WS2InterfaceStyle::TextPercent(), WS2InterfaceStyle::PreferredTextPercent()));
+				}
 				return FText::FromString(FString::Printf(TEXT("Schriftgröße  ·  %d %%"), WS2InterfaceStyle::TextPercent()));
 			}), FSimpleDelegate::CreateLambda([]
 			{
-				const int32 Current = WS2InterfaceStyle::TextPercent();
+				const int32 Current = WS2InterfaceStyle::PreferredTextPercent();
 				WS2InterfaceStyle::SetTextPercent(Current < 100 ? 100 : Current < 115 ? 115 : Current < 135 ? 135 : 90);
 			}), bTouch)
 		]
@@ -4997,6 +5105,8 @@ void AWS2PlayerController::ShowOptionsMenu()
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeResolutionScaleControl(GetWorld(), bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakePixelFilterControl(GetWorld(), bTouch) ];
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("SEHHILFE"), LowVisionBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
@@ -5089,10 +5199,22 @@ void AWS2PlayerController::ShowOptionsMenu()
 		MakeSettingControl(GetWorld(), FText::FromString(TEXT("Alle Einstellungen zurücksetzen")),
 			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback, ResetFeedback]
 			{
+				const bool bWasLowVision = WS2InterfaceStyle::LowVisionEnabled();
 				WS2VideoOptions::ResetAll();
 				RefreshConfiguredKeys();
 				*BindingFeedback = FText::FromString(TEXT("Alle Einstellungen stehen wieder auf Standard."));
 				*ResetFeedback = FText::FromString(TEXT("Zurückgesetzt: Audio, Lesbarkeit, Bild, Kamera und Tasten."));
+				if (bWasLowVision)
+				{
+					RebuildMobileTouchControls();
+					if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+					{
+						GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+						HudWidget.Reset();
+						bHudCreated = false;
+					}
+					ShowOptionsMenu();
+				}
 			}), bTouch)
 	];
 	Settings->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
@@ -6109,6 +6231,14 @@ void AWS2PlayerController::ServerSetLobbyReady_Implementation(bool bReady)
 	{
 		PS->bLobbyReady = bReady;
 		PS->ForceNetUpdate();
+	}
+}
+
+void AWS2PlayerController::ServerChooseLobbyHero_Implementation(const FString& RequestedHeroId)
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->ChooseBrandmauerLobbyHero(this, RequestedHeroId);
 	}
 }
 

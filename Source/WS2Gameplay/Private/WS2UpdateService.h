@@ -27,6 +27,9 @@ public:
 	void CheckNow(bool bManual = false);
 	FText GetCheckStatusText() const;
 	FText GetDownloadLabel() const;
+	/** While active, an unset fraction means an indeterminate verification/transfer. */
+	bool IsDownloadActive() const;
+	TOptional<float> GetDownloadFraction() const;
 	FText GetReleaseNotesText() const;
 	FText GetReleaseTickerText() const;
 	/** Caption of the banner button: open the verified package, retry, or loading. */
@@ -53,7 +56,8 @@ private:
 	FString DownloadedPath;
 	TSharedPtr<FWS2UpdateArchive> DownloadStream;
 	FHttpRequestPtr DownloadRequest;
-	int32 DownloadProgress = 0;
+	uint64 DownloadReceivedBytes = 0;
+	int64 DownloadTotalBytes = 0;
 	bool bDownloadPairedUpdates = false;
 	bool bDownloadFailed = false;
 	bool bVerifyingSavedPackage = false;

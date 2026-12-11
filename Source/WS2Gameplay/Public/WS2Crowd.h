@@ -17,6 +17,7 @@
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
+class UTexture2D;
 class AWS2Arena;
 class AWS2PlayerPawn;
 class AWS2GameMode;
@@ -448,6 +449,7 @@ private:
 	friend class FWS2ExpiredWavePickupTest;
 	friend class FWS2BossPartyDamageTest;
 	friend class FWS2VolleyImpactBudgetTest;
+	friend class FWS2DartFlightTest;
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
@@ -527,6 +529,14 @@ private:
 	void PreserveExpiredPickup(AWS2PlayerPawn* Nearest, int32 Amount);
 	void ForgetExpiredPickupOwner(AWS2PlayerPawn* LeavingPlayer);
 	void UpdateRender();
+	/**
+	 * Party badges on the field: one flat plate plus the party logo on the
+	 * floor beside every enemy. Four instanced layers per role instead of one
+	 * component per body keep the draw calls constant on Android.
+	 */
+	void EnsureFactionBadges();
+	void ClearFactionBadges();
+	void RenderFactionBadge(const FVector2D& World, float Radius, int32 DefIndex);
 	void UpdateNetSnapshot();
 	void BeginClientEnemySnapshot();
 	void RenderClientEnemies(float DeltaSeconds);
@@ -746,6 +756,20 @@ private:
 
 	UPROPERTY()
 	TArray<UInstancedStaticMeshComponent*> EnemyMeshes;
+
+	/** Party badge layers, one per enemy faction, in WS2BrandmauerFactions order. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> FactionBadgeLogos;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> FactionBadgePlates;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UTexture2D>> FactionBadgeTextures;
+
+	/** Enemy def index -> badge faction index, or INDEX_NONE for no faction. */
+	TArray<int32> BadgeFactionOfDef;
+	bool bFactionBadgesReady = false;
 
 	UPROPERTY()
 	TArray<UInstancedStaticMeshComponent*> BossMeshes;

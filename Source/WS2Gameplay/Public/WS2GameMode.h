@@ -72,6 +72,8 @@ public:
 
 	/** Starts the shared wave/boss run. Clients call the server RPC on their controller. */
 	void StartRun();
+	/** Validates and applies a player-owned hero choice before a Brandmauer run. */
+	bool ChooseBrandmauerLobbyHero(APlayerController* Controller, const FString& HeroId);
 	static UWS2SoloCheckpoint* LoadValidSoloCheckpoint(bool bBrandmauer = false);
 	bool IsBrandmauerMatch() const { return bBrandmauer; }
 	void RestartFinishedRun();
@@ -125,6 +127,12 @@ private:
 	void TraceLanReconnect(const TCHAR* Event, const AWS2PlayerPawn* Pawn, int32 Slot, const TCHAR* Reason = TEXT("")) const;
 	FVector SpawnLocationForSlot(int32 Slot) const;
 	FString HeroForSlot(int32 Slot) const;
+	/**
+	 * Applies the mode gate to one requested figure and traces a replacement.
+	 * Source names the caller (join, request, spawn) so a LAN log shows which
+	 * path handed out the fallback.
+	 */
+	FString ResolveHeroForMode(const FString& RequestedId, int32 Slot, const TCHAR* Source) const;
 	void UpdateState(float DeltaSeconds);
 	/** Resolves the replicated wave clock incl. bTimedWave and traces mode/wave/phase changes. */
 	void PublishWaveClock();

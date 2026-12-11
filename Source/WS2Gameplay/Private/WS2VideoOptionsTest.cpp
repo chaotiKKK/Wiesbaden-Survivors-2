@@ -80,6 +80,7 @@ namespace
 		float Effects = 1.f;
 		EColorVisionDeficiency Vision = EColorVisionDeficiency::NormalVision;
 		int32 TextPercent = 100;
+		bool bLowVision = false;
 		FKey Keys[static_cast<int32>(WS2Settings::EBinding::Count)];
 		bool bMusic = true;
 		bool bVSync = true;
@@ -98,7 +99,8 @@ namespace
 			Music = WS2Settings::Level(WS2Settings::EVolume::Music);
 			Effects = WS2Settings::Level(WS2Settings::EVolume::Effects);
 			Vision = WS2Settings::ColorVision();
-			TextPercent = WS2InterfaceStyle::TextPercent();
+			TextPercent = WS2InterfaceStyle::PreferredTextPercent();
+			bLowVision = WS2InterfaceStyle::LowVisionEnabled();
 			for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
 			{
 				Keys[Index] = WS2Settings::Key(static_cast<WS2Settings::EBinding>(Index));
@@ -135,6 +137,7 @@ namespace
 			WS2Settings::SetLevel(WS2Settings::EVolume::Effects, Effects);
 			WS2Settings::SetColorVision(Vision);
 			WS2InterfaceStyle::SetTextPercent(TextPercent);
+			WS2InterfaceStyle::SetLowVisionEnabled(bLowVision);
 			for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
 			{
 				WS2Settings::SetKey(static_cast<WS2Settings::EBinding>(Index), Keys[Index]);
@@ -269,6 +272,7 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	WS2Settings::SetLevel(WS2Settings::EVolume::Effects, .5f);
 	WS2Settings::SetColorVision(EColorVisionDeficiency::Deuteranope);
 	WS2InterfaceStyle::SetTextPercent(135);
+	WS2InterfaceStyle::SetLowVisionEnabled(true);
 	WS2ImpactMotion::Cycle();
 	WS2Settings::SetKey(WS2Settings::EBinding::Fire, EKeys::F);
 	UWS2MusicSubsystem::SetMusicEnabled(false);
@@ -292,6 +296,7 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("effects volume"), Rounded(WS2Settings::Level(WS2Settings::EVolume::Effects) * 100.f), 100);
 	TestEqual(TEXT("colour vision"), static_cast<int32>(WS2Settings::ColorVision()), static_cast<int32>(EColorVisionDeficiency::NormalVision));
 	TestEqual(TEXT("text size"), WS2InterfaceStyle::TextPercent(), 100);
+	TestFalse(TEXT("low vision preset reset"), WS2InterfaceStyle::LowVisionEnabled());
 	TestEqual(TEXT("camera effects"), FString(WS2ImpactMotion::Label()), FString(TEXT("KAMERAEFFEKTE VOLL")));
 	for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
 	{

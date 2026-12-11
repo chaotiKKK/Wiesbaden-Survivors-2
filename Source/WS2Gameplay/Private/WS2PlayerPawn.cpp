@@ -195,7 +195,9 @@ void AWS2PlayerPawn::BeginPlay()
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
 
-	ApplyHeroStats(SelectedHeroId.IsEmpty() ? TEXT("leonidas") : SelectedHeroId);
+	// Initial replicated hero can arrive before BeginPlay on a remote pawn.
+	const FString InitialHero = HasAuthority() ? SelectedHeroId : HeroId;
+	ApplyHeroStats(InitialHero.IsEmpty() ? TEXT("leonidas") : InitialHero);
 	BuildVisual();
 	LastBodyPoseLocation = GetActorLocation();
 	IdlePhaseOffset = FMath::Frac(static_cast<float>(GetUniqueID()) * 0.6180339f);
@@ -276,6 +278,14 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 		}
 	}
 	RefreshWeaponLoadout();
+}
+
+void AWS2PlayerPawn::ApplyLobbyHero(const FString& NewHeroId)
+{
+	if (!HasAuthority()) return;
+	ApplyHeroStats(NewHeroId, true);
+	BuildVisual();
+	ForceNetUpdate();
 }
 
 bool AWS2PlayerPawn::HasFreeWeaponSlot() const
@@ -685,19 +695,13 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 
 	if (!HasAuthority())
 	{
-		// A client's pawn can begin play before its PlayerState has arrived. Adopt
-		// the server-selected hero as soon as the slot identity replicates.
-		if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+		// HeroId is replicated to every client, including observers without a
+		// remote PlayerController. SelectedHeroId tracks the visuals last applied.
+		if (!HeroId.IsEmpty() && HeroId != SelectedHeroId)
 		{
-			if (const AWS2PlayerState* PS = PC->GetPlayerState<AWS2PlayerState>())
-			{
-				if (!PS->HeroId.IsEmpty() && PS->HeroId != HeroId)
-				{
-					ApplyHeroStats(PS->HeroId, false);
-					BuildVisual();
-					UE_LOG(LogWS2Player, Display, TEXT("Player hero replicated: slot=%d hero=%s"), PS->Slot, *HeroId);
-				}
-			}
+			const FString ReplicatedHeroId = HeroId;
+			ApplyHeroStats(ReplicatedHeroId, false);
+			BuildVisual();
 		}
 		// Keep the RPC in screen axes; prediction and authority apply the same
 		// basis before moving or recording the world-space evade heading.

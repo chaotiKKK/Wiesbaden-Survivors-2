@@ -190,6 +190,7 @@ void WS2VideoOptions::ApplySavedPixelFilter()
 void WS2VideoOptions::ResetAll()
 {
 	WS2Settings::ResetAll();
+	WS2InterfaceStyle::SetLowVisionEnabled(false);
 	WS2InterfaceStyle::SetTextPercent(100);
 	WS2ImpactMotion::Reset();
 	UWS2MusicSubsystem::SetMusicEnabled(true);

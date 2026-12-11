@@ -145,6 +145,10 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void ServerStartRun();
 
+	/** Only the owner may ask the host to change their own waiting-lobby hero. */
+	UFUNCTION(Server, Reliable)
+	void ServerChooseLobbyHero(const FString& RequestedHeroId);
+
 	UFUNCTION(Server, Reliable)
 	void ServerSetLobbyReady(bool bReady);
 

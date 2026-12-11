@@ -11,6 +11,9 @@ class SWidget;
  * Optional Brandmauer mode. The chronicle reports the real election, while
  * the arena and its two opening chapters tell the fictional Wiesbaden story.
  * Standalone QA can enter via -ws2brandmauer=1 (title) or =2 (direct run).
+ *
+ * Two mod-exclusive heroes are selectable before the run. The normal roster
+ * never shows them; the mod roster never shows a shipping hero.
  */
 namespace WS2Brandmauer
 {
@@ -23,8 +26,19 @@ namespace WS2Brandmauer
 
 	/** Arena the themed run uses; must exist in Content/Data/arenas.json. */
 	const TCHAR* ModArenaId();
-	/** Hero the themed run uses; must exist in the shipping hero data. */
+
+	/** Stable ids of the two mod-exclusive heroes. */
+	const TCHAR* DefaultModHeroId();
+	bool IsModHero(const FString& HeroId);
+	int32 ModHeroCount();
+	const TCHAR* ModHeroIdAt(int32 Index);
+
+	/** Selects one of the mod heroes. Unknown ids keep the current choice. */
+	void SelectModHero(const FString& HeroId);
+
+	/** Currently selected mod hero; -ws2brandmauerhero=<id> wins when valid. */
 	const TCHAR* ModHeroId();
+
 	/**
 	 * The host selects the fictional machine skins before replicating the crowd.
 	 * -ws2brandmauerskins=0 is available for comparison runs.
@@ -53,13 +67,19 @@ namespace WS2Brandmauer
 	{
 		TAttribute<EVisibility> Visibility;
 		TAttribute<FText> Label;
+		TAttribute<EVisibility> ProgressVisibility;
+		TAttribute<TOptional<float>> Progress;
 		FSimpleDelegate OnOpen;
 		FSimpleDelegate OnDismiss;
 	};
 
-	/** Animated 16:9 title. OnStart begins a normal run with the themed dressing. */
+	/** Starts the run with the chosen hero id; unbound falls back to OnStart. */
+	DECLARE_DELEGATE_OneParam(FDeploy, const FString&);
+
+	/** Animated 16:9 title with the mod-exclusive figure selection. */
 	TSharedRef<SWidget> MakeScreen(FSimpleDelegate OnStart, FSimpleDelegate OnQuit,
-		const FUpdateActions& UpdateActions = FUpdateActions(), FSimpleDelegate OnLoad = FSimpleDelegate());
+		const FUpdateActions& UpdateActions = FUpdateActions(), FSimpleDelegate OnLoad = FSimpleDelegate(),
+		FDeploy OnDeploy = FDeploy());
 
 	/** Neutral OBS backdrops: "plenum" still or "ballot" loop. No UI text. */
 	TSharedRef<SWidget> MakeObsBackdrop(const FString& Kind);

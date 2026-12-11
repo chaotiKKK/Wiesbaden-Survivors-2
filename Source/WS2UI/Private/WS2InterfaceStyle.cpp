@@ -13,6 +13,7 @@ namespace
 {
 	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
 	constexpr TCHAR TextScaleKey[] = TEXT("TextPercent");
+	constexpr TCHAR LowVisionKey[] = TEXT("LowVision");
 
 #if !UE_BUILD_SHIPPING
 	TOptional<int32> ProofTextPreference()
@@ -45,6 +46,17 @@ namespace
 		}();
 		return Percent;
 	}
+
+	bool& LowVisionPreference()
+	{
+		static bool bEnabled = []
+		{
+			bool Value = false;
+			if (GConfig) { GConfig->GetBool(InterfaceSection, LowVisionKey, Value, GGameUserSettingsIni); }
+			return Value;
+		}();
+		return bEnabled;
+	}
 }
 
 const FSlateBrush* WS2InterfaceStyle::ProgressFill()
@@ -72,6 +84,22 @@ const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
 		.SetDisabled(Surface(FLinearColor(.025f, .051f, .073f), FLinearColor(.07f, .14f, .19f)))
 		.SetNormalForeground(Text).SetHoveredForeground(Text).SetPressedForeground(Text)
 		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+	static const FButtonStyle HighContrastPrimary = FButtonStyle()
+		.SetNormal(Surface(FLinearColor(.82f, .90f, .79f), FLinearColor(1.f, 1.f, 1.f)))
+		.SetHovered(Surface(FLinearColor(.96f, 1.f, .91f), FLinearColor(1.f, .85f, .20f)))
+		.SetPressed(Surface(FLinearColor(.65f, .80f, .72f), FLinearColor(1.f, .85f, .20f)))
+		.SetDisabled(Surface(FLinearColor(.06f, .115f, .15f), FLinearColor(.20f, .34f, .36f)))
+		.SetNormalForeground(Ink).SetHoveredForeground(Ink).SetPressedForeground(Ink)
+		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+	static const FButtonStyle HighContrast = FButtonStyle()
+		.SetNormal(Surface(FLinearColor(.005f, .035f, .050f), FLinearColor(.80f, .96f, 1.f)))
+		.SetHovered(Surface(FLinearColor(.035f, .14f, .17f), FLinearColor(1.f, .85f, .20f)))
+		.SetPressed(Surface(FLinearColor(.018f, .09f, .12f), FLinearColor(1.f, .85f, .20f)))
+		.SetDisabled(Surface(FLinearColor(.025f, .051f, .073f), FLinearColor(.12f, .19f, .21f)))
+		.SetNormalForeground(FLinearColor::White).SetHoveredForeground(FLinearColor::White)
+		.SetPressedForeground(FLinearColor::White).SetDisabledForeground(Muted)
+		.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+	if (LowVisionEnabled()) { return bPrimary ? HighContrastPrimary : HighContrast; }
 	return bPrimary ? Primary : Secondary;
 }
 
@@ -98,7 +126,7 @@ FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)
 	const FName Face = bBold ? TEXT("Bold") : TEXT("Regular");
 	FSlateFontInfo Result = Typeface ? FSlateFontInfo(Typeface, Size, Face)
 		: FCoreStyle::GetDefaultFontStyle(Face, Size);
-	if (bOutline)
+	if (bOutline || LowVisionEnabled())
 	{
 		Result.OutlineSettings.OutlineSize = Size >= 29.f ? 2 : 1;
 		Result.OutlineSettings.OutlineColor = FLinearColor(0.003f, 0.008f, 0.018f, 0.94f);
@@ -106,7 +134,7 @@ FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)
 	return Result;
 }
 
-int32 WS2InterfaceStyle::TextPercent()
+int32 WS2InterfaceStyle::PreferredTextPercent()
 {
 #if !UE_BUILD_SHIPPING
 	if (const TOptional<int32> Proof = ProofTextPreference())
@@ -115,6 +143,28 @@ int32 WS2InterfaceStyle::TextPercent()
 	}
 #endif
 	return TextPreference();
+}
+
+int32 WS2InterfaceStyle::TextPercent()
+{
+	const int32 Preferred = PreferredTextPercent();
+	return LowVisionEnabled() ? FMath::Max(160, Preferred) : Preferred;
+}
+
+bool WS2InterfaceStyle::LowVisionEnabled()
+{
+	return LowVisionPreference();
+}
+
+void WS2InterfaceStyle::SetLowVisionEnabled(bool bEnabled)
+{
+	if (LowVisionPreference() == bEnabled) { return; }
+	LowVisionPreference() = bEnabled;
+	if (GConfig)
+	{
+		GConfig->SetBool(InterfaceSection, LowVisionKey, bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 }
 
 void WS2InterfaceStyle::SetTextPercent(int32 Percent)

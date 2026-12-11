@@ -1,0 +1,7 @@
+# Brandmauer: Figurenwahl in der LAN-Wartelobby
+
+Arbeitsstand auf Lobby-Commit `8dedae4` (1.1.18 plus Ready/Chat); benötigt die getrennten Brandmauer-Daten für `brandmauer_afd` und `brandmauer_cdu`. Die Wahl bleibt auch beim Einstieg über das reguläre Menü nach dem Beitritt in der Brandmauer-Wartelobby erreichbar.
+
+Die Buttons rufen einen Server-RPC am eigenen Controller auf. Der Host prüft Modus, Weltzustand, ungestartete Partie, erlaubte Figur, Datenbank, eigenen registrierten Pawn und PlayerState. Er setzt Startwerte/Waffe und Figur; ein tatsächlicher Figurenwechsel setzt `bLobbyReady` zurück. Die Wiederwahl derselben Figur ändert die Bereitschaft nicht. Eine Änderung nach Spielstart wird abgelehnt. Der replizierte Pawn-HeroId steuert die Darstellung auf allen Clients; eine früh vor BeginPlay eintreffende HeroId bleibt erhalten.
+
+Grenzen: Als separater Patch noch nicht in den integrierten Brandmauer-Arbeitsstand übernommen. Keine UE-Kompilierung, Automation, optische oder Netzwerkprüfung ausgeführt. Vor Verwendung müssen besonders Host und Gast über beide Einstiege je Figur wechseln, nach Wechsel Ready-Verlust und Startverbot prüfen, wieder bereit melden, Spiel starten und Zustand/Waffe auf beiden Clients ansehen; ferner laufende Runde, Nicht-Mod-Runde, Wiederwahl, ungültige RPC-IDs und Reconnect prüfen. Das UI und RPC sollen zusammen mit den bestehenden serverseitigen Mod-Roster-Prüfungen integriert werden. Zwei Änderungen in PlayerController und GameMode können Konflikte mit dem Mod-Arbeitsstand erzeugen.

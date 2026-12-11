@@ -12,6 +12,14 @@ namespace WS2LanLobbyRules
 		return bIsLocalController && NetMode == NM_ListenServer && !bRunStarted && Players >= 2 && bAllReady;
 	}
 
+	// A choice cannot bypass the actual match mode or mutate an active run.
+	inline bool CanChooseBrandmauerHero(bool bAuthority, bool bMod, bool bStarted, bool bFinished,
+		bool bWorldReady, const FString& HeroId)
+	{
+		return bAuthority && bMod && !bStarted && !bFinished && bWorldReady &&
+			(HeroId == TEXT("brandmauer_afd") || HeroId == TEXT("brandmauer_cdu"));
+	}
+
 	// Server-authoritative: true only when at least one player and all of them are ready.
 	inline bool AllPlayersReady(const TArray<bool>& ReadyStates)
 	{

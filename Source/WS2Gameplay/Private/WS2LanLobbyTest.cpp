@@ -19,6 +19,16 @@ bool FWS2LanLobbyTest::RunTest(const FString& Parameters)
 	// Ready gating: host may not start when any player is not ready.
 	TestFalse(TEXT("host cannot start with two pawns but no readiness"), CanStart(true, NM_ListenServer, false, 2, false));
 
+	using WS2LanLobbyRules::CanChooseBrandmauerHero;
+	TestTrue(TEXT("mod waiting lobby accepts AfD defender"), CanChooseBrandmauerHero(true, true, false, false, true, TEXT("brandmauer_afd")));
+	TestTrue(TEXT("mod waiting lobby accepts CDU defector"), CanChooseBrandmauerHero(true, true, false, false, true, TEXT("brandmauer_cdu")));
+	TestFalse(TEXT("normal hero rejected in mod"), CanChooseBrandmauerHero(true, true, false, false, true, TEXT("sylvia")));
+	TestFalse(TEXT("mod hero rejected outside mod"), CanChooseBrandmauerHero(true, false, false, false, true, TEXT("brandmauer_afd")));
+	TestFalse(TEXT("started run cannot change hero"), CanChooseBrandmauerHero(true, true, true, false, true, TEXT("brandmauer_afd")));
+	TestFalse(TEXT("client has no authority to change hero"), CanChooseBrandmauerHero(false, true, false, false, true, TEXT("brandmauer_afd")));
+	TestFalse(TEXT("unfinished world cannot change hero"), CanChooseBrandmauerHero(true, true, false, false, false, TEXT("brandmauer_afd")));
+	TestFalse(TEXT("finished run cannot change hero"), CanChooseBrandmauerHero(true, true, false, true, true, TEXT("brandmauer_afd")));
+
 	using WS2LanLobbyRules::AllPlayersReady;
 	using WS2LanLobbyRules::CountReady;
 	TArray<bool> None;

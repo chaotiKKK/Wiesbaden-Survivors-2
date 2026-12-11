@@ -81,6 +81,10 @@ namespace WS2
 		FString Build;
 		FString Hat;
 		FString Prop;
+		/** Optional shipped rig alias below Art/Invasion/Meshy; empty uses the hero id. */
+		FString Rig;
+		/** Non-empty when the hero belongs to one optional mode only (for example "brandmauer"). */
+		FString Mod;
 		TMap<FString, float> Stats;
 		FHeroAbilityDef Ability;
 		FHeroSynergyDef Synergy;
@@ -239,4 +243,28 @@ namespace WS2
 		bool LoadFromDisk();
 		static FString DataDirectory();
 	};
+
+	/**
+	 * One rule for a selected figure. Every hero belongs to exactly one roster:
+	 * the shipping roster (no mod marker) or the Brandmauer roster (mod marker).
+	 * The authority applies this rule to the command line, the lobby join
+	 * options, the solo checkpoint and the LAN host, so a stale or hand-edited
+	 * id can never cross the two modes.
+	 */
+	namespace HeroMode
+	{
+		/** True when the id exists and belongs to the requested mode. */
+		WS2CORE_API bool Allows(const FDatabase& Db, const FString& HeroId, bool bModMode);
+
+		/**
+		 * Returns the requested id when it is allowed. Otherwise it returns a
+		 * deterministic figure from the mode's own roster (slot rotation, then the
+		 * first entry). A valid id is kept when the mode roster is empty, and
+		 * "leonidas" is the last resort, so a broken table cannot block a join.
+		 */
+		WS2CORE_API FString Resolve(const FDatabase& Db, const FString& Requested, bool bModMode, int32 Slot);
+
+		/** Figures the mode may hand out; the tests and the join trace print it. */
+		WS2CORE_API int32 CountAllowed(const FDatabase& Db, bool bModMode);
+	}
 }

@@ -3178,16 +3178,209 @@
     "id": "giftblick",
     "name": "Giftblick",
     "requiredHero": "sylvia",
-    "classes": ["elemental", "precise"],
+    "classes": [
+      "elemental",
+      "precise"
+    ],
     "type": "hitscan",
     "color": "#adf447",
     "unlockDefault": false,
     "special": "Sylvias glühende Augen vergiften Aliens 3 Sekunden lang. Deckung stoppt den Doppelstrahl.",
     "tiers": [
-      {"tier": 0, "damage": 8, "cooldown": 3.2, "crit": 0, "price": 28, "element": "poison", "extras": {"burn": 5}},
-      {"tier": 1, "damage": 12, "cooldown": 3.0, "crit": 0, "price": 60, "element": "poison", "extras": {"burn": 7}},
-      {"tier": 2, "damage": 17, "cooldown": 2.8, "crit": 0, "price": 126, "element": "poison", "extras": {"burn": 10}},
-      {"tier": 3, "damage": 24, "cooldown": 2.6, "crit": 0, "price": 260, "element": "poison", "extras": {"burn": 14}}
+      {
+        "tier": 0,
+        "damage": 8,
+        "cooldown": 3.2,
+        "crit": 0,
+        "price": 28,
+        "element": "poison",
+        "extras": {
+          "burn": 5
+        }
+      },
+      {
+        "tier": 1,
+        "damage": 12,
+        "cooldown": 3.0,
+        "crit": 0,
+        "price": 60,
+        "element": "poison",
+        "extras": {
+          "burn": 7
+        }
+      },
+      {
+        "tier": 2,
+        "damage": 17,
+        "cooldown": 2.8,
+        "crit": 0,
+        "price": 126,
+        "element": "poison",
+        "extras": {
+          "burn": 10
+        }
+      },
+      {
+        "tier": 3,
+        "damage": 24,
+        "cooldown": 2.6,
+        "crit": 0,
+        "price": 260,
+        "element": "poison",
+        "extras": {
+          "burn": 14
+        }
+      }
+    ]
+  },
+  {
+    "id": "brandmauer_schildstoss",
+    "name": "Schildstoß",
+    "classes": [
+      "heavy",
+      "blunt"
+    ],
+    "type": "melee",
+    "color": "#0489DB",
+    "scaling": {
+      "melee": 1
+    },
+    "requiredHero": "brandmauer_afd",
+    "unlockDefault": true,
+    "unlock": null,
+    "special": "Mod-Exklusiv: kurzer Schildstoß mit Bogen, Betäubung und starkem Rückstoß.",
+    "tiers": [
+      {
+        "tier": 0,
+        "damage": 20,
+        "cooldown": 1.05,
+        "speed": 110,
+        "crit": 0.05,
+        "critDmg": 1.7,
+        "price": 18,
+        "element": "",
+        "extras": {
+          "arc": 1.5,
+          "stun": 0.5,
+          "knock": 240
+        }
+      },
+      {
+        "tier": 1,
+        "damage": 32,
+        "cooldown": 1.0,
+        "speed": 120,
+        "crit": 0.06,
+        "critDmg": 1.8,
+        "price": 36,
+        "element": "",
+        "extras": {
+          "arc": 1.6,
+          "stun": 0.6,
+          "knock": 280
+        }
+      },
+      {
+        "tier": 2,
+        "damage": 52,
+        "cooldown": 0.95,
+        "speed": 130,
+        "crit": 0.07,
+        "critDmg": 1.9,
+        "price": 74,
+        "element": "",
+        "extras": {
+          "arc": 1.7,
+          "stun": 0.7,
+          "knock": 320
+        }
+      },
+      {
+        "tier": 3,
+        "damage": 84,
+        "cooldown": 0.9,
+        "speed": 140,
+        "crit": 0.08,
+        "critDmg": 2.1,
+        "price": 150,
+        "element": "",
+        "extras": {
+          "arc": 1.8,
+          "stun": 0.8,
+          "knock": 370
+        }
+      }
+    ]
+  },
+  {
+    "id": "brandmauer_ordnungsgewehr",
+    "name": "Ordnungsgewehr",
+    "classes": [
+      "gun",
+      "precise"
+    ],
+    "type": "projectile",
+    "color": "#E3000F",
+    "scaling": {
+      "ranged": 0.9
+    },
+    "requiredHero": "brandmauer_cdu",
+    "unlockDefault": true,
+    "unlock": null,
+    "special": "Mod-Exklusiv: präziser Schuss mit Durchschlag, lange Reichweite, langsames Nachladen.",
+    "tiers": [
+      {
+        "tier": 0,
+        "damage": 24,
+        "cooldown": 0.9,
+        "speed": 720,
+        "crit": 0.16,
+        "critDmg": 2.0,
+        "price": 30,
+        "element": "",
+        "extras": {
+          "pierce": 2
+        }
+      },
+      {
+        "tier": 1,
+        "damage": 40,
+        "cooldown": 0.85,
+        "speed": 780,
+        "crit": 0.18,
+        "critDmg": 2.1,
+        "price": 60,
+        "element": "",
+        "extras": {
+          "pierce": 3
+        }
+      },
+      {
+        "tier": 2,
+        "damage": 64,
+        "cooldown": 0.8,
+        "speed": 840,
+        "crit": 0.2,
+        "critDmg": 2.2,
+        "price": 124,
+        "element": "",
+        "extras": {
+          "pierce": 4
+        }
+      },
+      {
+        "tier": 3,
+        "damage": 98,
+        "cooldown": 0.75,
+        "speed": 900,
+        "crit": 0.22,
+        "critDmg": 2.4,
+        "price": 250,
+        "element": "",
+        "extras": {
+          "pierce": 5
+        }
+      }
     ]
   }
 ]

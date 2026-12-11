@@ -84,7 +84,16 @@ void AWS2PlayerPawn::BuildHeroRig()
 	const TCHAR* Name = *HeroId;
 	double Height = 0.0;
 	const bool bAkanusak = HeroId == TEXT("akanusak");
-	if (HeroId == TEXT("leonidas") || bAkanusak)
+	const WS2::FHeroDef* HeroDef = WS2::FDatabase::Get().FindHero(HeroId);
+	const FString RigName = HeroDef ? HeroDef->Rig : FString();
+	if (!RigName.IsEmpty())
+	{
+		// Mod figures reuse a shipped Meshy rig instead of shipping a new body.
+		Name = *RigName;
+		Height = RigName == TEXT("Leonidas") ? 109.0 : RigName == TEXT("Sebastian") ? 133.0
+			: RigName == TEXT("Ulrike") ? 120.0 : 126.0;
+	}
+	else if (HeroId == TEXT("leonidas") || bAkanusak)
 	{
 		Name = bAkanusak ? TEXT("Akanusak") : TEXT("Leonidas");
 		Height = 109.0;
@@ -124,7 +133,7 @@ void AWS2PlayerPawn::BuildHeroRig()
 		const FString MeshyRoot = bAkanusak ? TEXT("/Game/Beta2/Akanusak") : FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, Name);
 		const FString Package = FString::Printf(TEXT("SK_%s"), Name);
 		if (HeroId == TEXT("leonidas") || bAkanusak || HeroId == TEXT("sylvia") || HeroId == TEXT("sebbo") ||
-			HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike") ||
+			HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike") || !RigName.IsEmpty() ||
 			HeroId == TEXT("scharfschuetze") || HeroId == TEXT("marleen"))
 		{
 			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"),

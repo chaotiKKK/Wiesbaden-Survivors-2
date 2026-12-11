@@ -1,4 +1,12 @@
-# Übergabe – vorbereiteter Kandidat 1.1.18 (11. Dezember 2026)
+# Übergabe – Integrationsstand 1.1.19 (11. Dezember 2026)
+
+Arbeitszweig `ws2/brandmauer-lobby-1.1.19-20261211`, auf 1.1.18 aufgebaut: Brandmauer-Figuren und Gegnerabzeichen, serverseitig kontrollierte Mod-Auswahl, Lobby-Bereitschaft und Chat-Replay, Controller-Navigation mit Goldfokus, Sehhilfe, Update-Fortschritt und QR-Direktlink sowie „Wie spiele ich?“ und korrigierte Sylviadarts sind integriert. Der QR-Link benötigt ein öffentliches reguläres GitHub-Release mit zusätzlichem festem APK-Asset `WiesbadenSurvivors2-Android-arm64.apk`; `/releases/latest` ignoriert Prereleases. Die versionierte APK bleibt für den bestehenden Update-Parser erforderlich.
+
+Unreal-5.9-Editor-Build erfolgreich; alle 85 `WS2.`-Automationstests bestanden (Log `Build/automation-1119-full-20261211.log`), darunter Dart-Flug/Treffer, Mod-Hero-Gate, Controller-Raster, Sehhilfe und Update-Fortschritt. 104 Python-Werkzeugtests und der QR-Matrixtest bestanden. Ein echter Controller-, QR-Bildschirm-Scan-, Android-Geräte-, Update- und Zweigeräte-LAN-Test ist nicht belegt; die Abzeichen auf den Gegnern und der Sehhilfe-Modus brauchen besonders eine Sicht-/Leistungsprüfung. Die 3D-Titelarbeiten und fehlerhafte/ungetestete Laserzirkel-Arbeit sind separat und nicht Teil dieses Stands. Die letzten Wahrzeichen-Rohentwürfe stehen unter `D:/WS2-Titelszene-Assets-20261211` und sind nicht integrationsreif.
+
+# Übergabe – veröffentlichtes Beta-Release 1.1.18 (11. Dezember 2026)
+
+1.1.18 ist auf Nutzerwunsch als öffentliches Beta-Release veröffentlicht: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.18. Die drei hochgeladenen Dateien stimmen laut GitHub-SHA-256 mit den lokalen Final-Paketen überein; ihre öffentlichen Download-Adressen lieferten HTTP 200 auf HEAD-Anfragen. Der vom Spiel verwendete Release-Feed enthält die Beta; ein echter Update-Download aus dem Spiel ist damit nicht belegt. Zielcommit: `e13691b651e0fd869213d71d97b5b417795f3295`. Die Nachfolgeversion mit Brandmauer- und Lobby-Arbeit wird auf `ws2/brandmauer-lobby-1.1.19-20261211` vorbereitet; sie ist noch nicht fertig.
 
 Der Release-Kandidat 1.1.18 enthält besser sichtbare Dartflugspuren und einen kurz am Trefferpunkt sichtbaren Pfeil, Versionshinweise im Laufband und unter „Was ist neu“ sowie eine erweiterte, speicherbare Tastenbelegung mit Konflikttausch. Die neu belegte Pausentaste wird vor fokussierten Buttons behandelt; ein praktischer Controller-/Touchtest steht noch aus. Die Geburtstagswidmung bleibt erhalten.
 
