@@ -450,6 +450,7 @@ private:
 	friend class FWS2BossPartyDamageTest;
 	friend class FWS2VolleyImpactBudgetTest;
 	friend class FWS2DartFlightTest;
+	friend class FWS2FusionHitTest;
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	static constexpr float EnemyProjectileLifetime = 2.4f;

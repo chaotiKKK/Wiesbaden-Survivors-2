@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "WS2Data.h"
 #include "WS2Math.h"
+#include "WS2WeaponFusionTypes.h"
 #include "WS2WeaponComponent.generated.h"
 
 class AWS2PlayerPawn;
@@ -35,13 +36,16 @@ public:
 	const FString& GetWeaponId() const { return WeaponId; }
 	const WS2::FWeaponDef* GetDef() const { return Def; }
 	int32 GetTier() const { return Tier; }
+	const TArray<FWS2FusionIngredient>& GetFusionDonors() const { return FusionDonors; }
+	void SetFusionDonors(const TArray<FWS2FusionIngredient>& InDonors) { FusionDonors = InDonors; }
+	WS2::FWeaponTier GetEffectiveTier() const;
 	float GetCheckpointCooldown() const { return Cooldown; }
 	/** Current shot interval after attack speed, the value the cooldown uses. */
 	float GetAttackInterval() const;
 	uint64 GetCheckpointRandomState() const { return Rng.State; }
 	void RestoreCheckpointTiming(float InCooldown, uint64 InRandomState, int32 InDartRounds = INDEX_NONE);
 	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
-	FString GetDisplayName() const { return Def ? Def->Name : FString(TEXT("-")); }
+	FString GetDisplayName() const;
 	FString GetLastBehavior() const { return LastBehavior; }
 	/** Monotonic count of chaingun shots; the fire-rate proof measures cadence from it. */
 	uint64 GetShotSerial() const { return ShotSerial; }
@@ -74,6 +78,7 @@ private:
 	FString WeaponId;
 	int32 Tier = 0;
 	const WS2::FWeaponDef* Def = nullptr;
+	TArray<FWS2FusionIngredient> FusionDonors;
 	bool bAutoEquipDefault = true;
 
 	float Cooldown = 0.f;

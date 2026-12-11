@@ -11,6 +11,7 @@
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
+#include "WS2WeaponFusion.h"
 #include "WS2WaveDirector.h"
 
 namespace
@@ -81,7 +82,8 @@ namespace
 
 bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 {
-	if (Version != CurrentVersion || !RunId.IsValid() || Generation <= 0 || Generation >= MAX_int64
+	if ((Version != 1 && Version != CurrentVersion) || (Version == 1 && bWeaponFusionEnabled)
+		|| !RunId.IsValid() || Generation <= 0 || Generation >= MAX_int64
 		|| NextWave < (bLanContinuation ? 1 : 2) || NextWave > UWS2WaveDirector::FullWaves || Materials < 0 || Kills < 0
 		|| Level < 1 || Level > 100000 || Xp < 0 || Xp >= XpNext || XpNext != (Level == 1 ? 6 : 6 + Level * 4)
 		|| Rerolls < 0 || Rerolls > 1000000 || ShopRevision < 0 || ShopRevision > 1000020 || ItemsApplied < 0
@@ -105,8 +107,14 @@ bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 		return false;
 	}
 	TSet<FString> WeaponIds;
+	TArray<WS2WeaponFusion::FSlot> FusionSlots;
 	for (const FWS2SoloWeaponCheckpoint& Slot : Pawn.Weapons)
 	{
+		if ((!bWeaponFusionEnabled || Version == 1) && !Slot.FusionDonors.IsEmpty()) return false;
+		WS2WeaponFusion::FSlot& FusionSlot = FusionSlots.AddDefaulted_GetRef();
+		FusionSlot.Base.Id = Slot.Id;
+		FusionSlot.Base.Tier = Slot.Tier;
+		FusionSlot.Donors = Slot.FusionDonors;
 		if (Slot.Rng == 0 || !FiniteNonnegative(Slot.Cooldown))
 		{
 			return false;
@@ -132,6 +140,13 @@ bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 		}
 		WeaponIds.Add(Slot.Id);
 	}
+	const auto Allowed = [&Db, this](const FWS2FusionIngredient& Ingredient)
+	{
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Ingredient.Id);
+		return Def && Def->Tiers.IsValidIndex(Ingredient.Tier)
+			&& (!bWeaponFusionEnabled || Def->RequiredHero.IsEmpty() || Def->RequiredHero == HeroId);
+	};
+	if (WS2WeaponFusion::ValidateInventory(FusionSlots, Allowed) != WS2WeaponFusion::EResult::Success) return false;
 	return true;
 }
 
@@ -183,7 +198,11 @@ void AWS2GameMode::SaveSoloCheckpoint()
 	int32 CurrentSlot = INDEX_NONE;
 	const UWS2SoloCheckpoint* Previous = ReadNewestCheckpoint(bBrandmauer, CurrentSlot);
 	UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
-	Save->Version = UWS2SoloCheckpoint::CurrentVersion;
+	// An ordinary run keeps the legacy version so older builds do not reject
+	// it; a fusion run uses version 2 to prevent silent loss on downgrade.
+	Save->Version = bWeaponFusionEnabled ? UWS2SoloCheckpoint::CurrentVersion : 1;
+	Save->bBrandmauer = bBrandmauer;
+	Save->bWeaponFusionEnabled = bWeaponFusionEnabled;
 	Save->Generation = Previous ? Previous->Generation + 1 : 1;
 	Save->RunId = SoloRunId;
 	Save->ArenaId = ArenaId;

@@ -121,6 +121,7 @@ void AWS2GameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		FApp::SetUseFixedTimeStep(true);
 	}
 	bBrandmauer = UGameplayStatics::ParseOption(Options, TEXT("ws2theme")) == TEXT("brandmauer");
+	bWeaponFusionEnabled = UGameplayStatics::ParseOption(Options, TEXT("ws2fusion")) == TEXT("1");
 
 	const FString AutoOption = UGameplayStatics::ParseOption(Options, TEXT("autostart"));
 	bAutostart = AutoOption == TEXT("1") || AutoOption.Equals(TEXT("true"), ESearchCase::IgnoreCase);
@@ -142,6 +143,7 @@ void AWS2GameMode::InitGameState()
 	if (AWS2GameState* SessionState = GetGameState<AWS2GameState>())
 	{
 		SessionState->bBrandmauer = bBrandmauer;
+		SessionState->bWeaponFusionEnabled = bWeaponFusionEnabled;
 	}
 }
 
@@ -224,6 +226,7 @@ void AWS2GameMode::StartPlay()
 		bLanContinuationRun = PendingSoloCheckpoint != nullptr;
 		bAutostart = bLanContinuationRun;
 		bBrandmauer = PendingSoloCheckpoint && PendingSoloCheckpoint->bBrandmauer;
+		bWeaponFusionEnabled = PendingSoloCheckpoint && PendingSoloCheckpoint->bWeaponFusionEnabled;
 		if (PendingSoloCheckpoint)
 		{
 			ArenaId = PendingSoloCheckpoint->ArenaId;
@@ -238,6 +241,7 @@ void AWS2GameMode::StartPlay()
 			ArenaId = PendingSoloCheckpoint->ArenaId;
 			RequestedHeroId = PendingSoloCheckpoint->HeroId;
 			bAutostart = true;
+			bWeaponFusionEnabled = PendingSoloCheckpoint->bWeaponFusionEnabled;
 		}
 		else
 		{
@@ -263,6 +267,7 @@ void AWS2GameMode::StartPlay()
 	{
 		NetState->ArenaId = ArenaId;
 		NetState->bBrandmauer = bBrandmauer;
+		NetState->bWeaponFusionEnabled = bWeaponFusionEnabled;
 		NetState->ArenaName = State.ArenaName;
 		NetState->ArenaExtent = Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f);
 		NetState->ArenaMods = State.ArenaMods;
@@ -1365,6 +1370,7 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	PublishWaveClock();
 
 	State.bShopOpen = bShopOpen;
+	State.bWeaponFusionEnabled = bWeaponFusionEnabled;
 	State.bLevelUp = bLevelUpShop;
 	State.ShopOffers = ShopOffers;
 	State.ShopHint.Reset();
@@ -1429,6 +1435,7 @@ void AWS2GameMode::UpdateNetState()
 	}
 
 	NetState->bRunStarted = bRunStarted;
+	NetState->bWeaponFusionEnabled = bWeaponFusionEnabled;
 	const bool bOutcomeChanged = NetState->Outcome != State.Outcome || NetState->RunSerial != RunSerial;
 	NetState->Outcome = State.Outcome;
 	NetState->RunSerial = RunSerial;
@@ -2068,6 +2075,25 @@ bool AWS2GameMode::ToggleShopReservation(int32 Index, AWS2PlayerPawn* Buyer, int
 	return true;
 }
 
+bool AWS2GameMode::FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* Buyer, int32 ExpectedRevision)
+{
+	if (!bWeaponFusionEnabled || !bShopOpen || bLevelUpShop || HasFinishedRun() || !IsValid(Buyer)
+		|| Buyer->bDown || !PlayerPawns.Contains(Buyer)) return false;
+	FPersonalShop* Personal = PersonalShops.Find(Buyer);
+	if (!Personal || Personal->bDone || ExpectedRevision != Personal->Revision) return false;
+	if (!Buyer->FuseWeaponSlots(Target, Source)) return false;
+	Personal->Revision = ++ShopRevisionCounter;
+	for (FWS2ShopOffer& Offer : Personal->Offers)
+	{
+		Offer.Revision = Personal->Revision;
+		if (Offer.Kind == TEXT("weapon")) Offer.CurrentWeaponTier = Buyer->GetOwnedWeaponTier(Offer.Id);
+	}
+	SyncHostShopView();
+	AddToast(TEXT("Waffen verschmolzen"));
+	WS2PackageTrace::Write(FString::Printf(TEXT("SHOP fusion target=%d source=%d revision=%d"), Target, Source, Personal->Revision));
+	return true;
+}
+
 bool AWS2GameMode::RecycleShopWeapon(int32 Slot, AWS2PlayerPawn* Buyer, int32 ExpectedRevision)
 {
 	if (!bShopOpen || bLevelUpShop || HasFinishedRun() || !IsValid(Buyer) || !PlayerPawns.Contains(Buyer)) return false;
@@ -2601,10 +2627,11 @@ bool AWS2GameMode::MakeLanContinuation(AWS2PlayerController*& Recipient, TArray<
 			continue;
 		}
 		UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
-		Save->Version = UWS2SoloCheckpoint::CurrentVersion;
+		Save->Version = bWeaponFusionEnabled ? UWS2SoloCheckpoint::CurrentVersion : 1;
 		Save->Generation = 1;
 		Save->bLanContinuation = true;
 		Save->bBrandmauer = bBrandmauer;
+		Save->bWeaponFusionEnabled = bWeaponFusionEnabled;
 		Save->RunId = SoloRunId;
 		Save->ArenaId = ArenaId;
 		Save->HeroId = Pawn->HeroId;

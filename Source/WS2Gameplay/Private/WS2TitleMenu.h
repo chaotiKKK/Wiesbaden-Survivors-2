@@ -21,6 +21,8 @@ namespace WS2TitleMenu
 		FSimpleDelegate OnSolo;
 		FSimpleDelegate OnMultiplayer;
 		FSimpleDelegate OnBrandmauer;
+		FSimpleDelegate OnToggleWeaponFusion;
+		TAttribute<FText> WeaponFusionLabel;
 		FSimpleDelegate OnLoad;
 		FSimpleDelegate OnOptions;
 		FSimpleDelegate OnControls;

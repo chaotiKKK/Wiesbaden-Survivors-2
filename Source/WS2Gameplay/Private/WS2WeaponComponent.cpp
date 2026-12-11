@@ -9,6 +9,7 @@
 #include "WS2PackageTrace.h"
 #include "WS2ProjectileCover.h"
 #include "WS2WeaponVisualProfile.h"
+#include "WS2WeaponFusion.h"
 #include "WS2PlayerPawn.h"
 #include "GameFramework/PlayerState.h"
 #include "Misc/CommandLine.h"
@@ -98,6 +99,7 @@ void UWS2WeaponComponent::ClearWeapon()
 {
 	CancelDartThrow();
 	WeaponId.Reset();
+	FusionDonors.Reset();
 	Def = nullptr;
 	Tier = 0;
 	Cooldown = 0.f;
@@ -117,6 +119,7 @@ void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 	Db.EnsureLoaded();
 	const bool bHadDarts = DartRoundsRemaining != INDEX_NONE;
 	const FString PreviousId = WeaponId;
+	if (InWeaponId != PreviousId) FusionDonors.Reset();
 
 	Def = Db.FindWeapon(InWeaponId);
 	WeaponId = InWeaponId;
@@ -157,6 +160,36 @@ void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 	UE_LOG(LogWS2Weapon, Display, TEXT("Weapon set: %s (tier %d/%d, kind=%s, element=%s)"),
 		Def ? *Def->Name : TEXT("none"), Tier + 1, Def ? Def->Tiers.Num() : 0,
 		Def ? *Def->Kind : TEXT("-"), TierData && !TierData->Element.IsEmpty() ? *TierData->Element : TEXT("none"));
+}
+
+WS2::FWeaponTier UWS2WeaponComponent::GetEffectiveTier() const
+{
+	if (!Def || Def->Tiers.IsEmpty()) return WS2::FWeaponTier{};
+	const WS2::FWeaponTier& Base = Def->GetTier(Tier);
+	if (FusionDonors.IsEmpty()) return Base;
+	TArray<WS2::FWeaponTier, TInlineAllocator<WS2WeaponFusion::MaxIngredients - 1>> Donors;
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	for (const FWS2FusionIngredient& Part : FusionDonors)
+	{
+		const WS2::FWeaponDef* Donor = Db.FindWeapon(Part.Id);
+		if (Donor && Donor->Tiers.IsValidIndex(Part.Tier)) Donors.Add(Donor->Tiers[Part.Tier]);
+	}
+	return WS2WeaponFusion::BuildTier(Base, Donors, WS2WeaponFusion::MatchRecipe(WeaponId, FusionDonors));
+}
+
+FString UWS2WeaponComponent::GetDisplayName() const
+{
+	FString Name = Def ? Def->Name : FString(TEXT("-"));
+	if (FusionDonors.IsEmpty()) return Name;
+	const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(WeaponId, FusionDonors);
+	const FString Prefix = Recipe ? Recipe->Name : FString(TEXT("Experiment"));
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	for (const FWS2FusionIngredient& Part : FusionDonors)
+	{
+		const WS2::FWeaponDef* Donor = Db.FindWeapon(Part.Id);
+		Name += TEXT(" + ") + (Donor ? Donor->Name : Part.Id);
+	}
+	return Prefix + TEXT(" [") + Name + TEXT("]");
 }
 
 void UWS2WeaponComponent::RestoreCheckpointTiming(float InCooldown, uint64 InRandomState, int32 InDartRounds)
@@ -379,7 +412,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	FVector2D Target;
 	const FString& Kind = Def->Kind;
-	const WS2::FWeaponTier& TierData = Def->GetTier(Tier);
+	const WS2::FWeaponTier TierData = GetEffectiveTier();
 	const bool bMelee = Kind == TEXT("melee");
 	const bool bAura = Kind == TEXT("aura");
 	const bool bChain = Kind == TEXT("chain");
@@ -516,9 +549,10 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	}
 
 	Crowd->BeginWeaponProofShot();
-	const WS2::FWeaponTier& TierData = Def->GetTier(Tier);
+	const WS2::FWeaponTier TierData = GetEffectiveTier();
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
-	const WS2::FElementDef* Element = TierData.Element.IsEmpty() ? nullptr : Db.FindElement(TierData.Element);
+	const WS2::FElementDef* Element = TierData.Element.IsEmpty() ? nullptr
+		: Db.FindElement(TierData.Element == TEXT("fire_ice") ? FString(TEXT("fire")) : TierData.Element);
 	const FVector2D Delta = Target - From;
 	const FVector2D Direction = Delta.IsNearlyZero() ? OwnerPawn->GetAimDir() : Delta.GetSafeNormal();
 	const bool bMelee = Def->Kind == TEXT("melee") || Def->Kind == TEXT("aura");
@@ -541,7 +575,14 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	float ShotSpread = TierData.Spread;
 	float ShotBloom = 0.f;
 	const bool bGiftblick = Def->Id == TEXT("giftblick");
-	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
+	const EWS2WeaponStyle BaseStyle = WS2WeaponVisual::StyleFor(Def->Id, Kind, Def->GetTier(Tier).Element);
+	EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
+	if (const WS2WeaponFusion::FRecipe* Recipe = FusionDonors.IsEmpty() ? nullptr : WS2WeaponFusion::MatchRecipe(WeaponId, FusionDonors))
+	{
+		if (Recipe->Style == TEXT("ember")) Style = EWS2WeaponStyle::Ember;
+		else if (Recipe->Style == TEXT("frost")) Style = EWS2WeaponStyle::Frost;
+		else if (Recipe->Style == TEXT("storm")) Style = EWS2WeaponStyle::Storm;
+	}
 	LastBehavior = Kind;
 	int32 Hits = 0;
 	float RemovedHp = 0.f;
@@ -662,8 +703,8 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const float EffectiveSpread = Spread + ShotBloom;
 		ShotSpread = EffectiveSpread;
 		// The measured delay remains visible, but fast rounds read as rounds rather than slow streaks.
-		const bool bFastRound = !bDart && (Style == EWS2WeaponStyle::Brass || Style == EWS2WeaponStyle::Slug
-			|| Style == EWS2WeaponStyle::Scatter || Style == EWS2WeaponStyle::Rail);
+		const bool bFastRound = !bDart && (BaseStyle == EWS2WeaponStyle::Brass || BaseStyle == EWS2WeaponStyle::Slug
+			|| BaseStyle == EWS2WeaponStyle::Scatter || BaseStyle == EWS2WeaponStyle::Rail);
 		const float Speed = TierData.Speed * (bFastRound ? 1.75f : bCharge ? 1.15f : 1.f);
 		const float Pierce = bCharge ? FMath::Max(99.f, TierData.Pierce)
 			: FMath::Max(0.f, TierData.Pierce + OwnerPawn->GetPierceBonus());

@@ -61,6 +61,7 @@ public:
 	void OpenShop(bool bLevelUp);
 	bool PickShop(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
 	bool RecycleShopWeapon(int32 Slot, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
+	bool FuseShopWeapons(int32 Target, int32 Source, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
 	void RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
 	bool ToggleShopReservation(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
 	void SkipShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
@@ -76,6 +77,7 @@ public:
 	bool ChooseBrandmauerLobbyHero(APlayerController* Controller, const FString& HeroId);
 	static UWS2SoloCheckpoint* LoadValidSoloCheckpoint(bool bBrandmauer = false);
 	bool IsBrandmauerMatch() const { return bBrandmauer; }
+	bool IsWeaponFusionEnabled() const { return bWeaponFusionEnabled; }
 	void RestartFinishedRun();
 	bool IsRunStarted() const { return bRunStarted; }
 	bool HasFinishedRun() const { return State.Outcome != EWS2RunOutcome::InProgress; }
@@ -356,6 +358,7 @@ private:
 	FString RequestedHeroId;
 	bool bAutostart = false;
 	bool bBrandmauer = false;
+	bool bWeaponFusionEnabled = false;
 	bool bLanContinuationRun = false;
 	bool bProofMode = false;
 	bool bWaitForDiscovery = false;

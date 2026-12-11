@@ -878,6 +878,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Multiplayer = ActionButton(TEXT("MEHRSPIELER · LAN"), Actions.OnMultiplayer,
 		false, Actions.OnMultiplayer.IsBound(), {}, !bTouch);
 	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {}, !bTouch);
+	const TSharedRef<SButton> Fusion = ActionButton(TEXT("Waffenfusion"), Actions.OnToggleWeaponFusion,
+		false, Actions.OnToggleWeaponFusion.IsBound(), Actions.WeaponFusionLabel, true);
 	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
 	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
 	const TSharedRef<SButton> Controls = ActionButton(TEXT("Steuerung"), Actions.OnControls,
@@ -920,6 +922,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			"STUFENAUFSTIEG UND SHOP\n\n"
 			"Wähle beim Stufenaufstieg eine Verbesserung. Zwischen den Wellen kannst du im Shop Credits für "
 			"Waffen und Gegenstände ausgeben. Achte auf Schaden, Reichweite, Tempo und deine Verteidigung.\n\n"
+			"OPTIONAL: WAFFENFUSION\n\n"
+			"Schalte Waffenfusion vor dem Start im Titelmenü ein. Im Wellen-Shop unter Waffenplätze zuerst die Basis, dann eine andere Waffe wählen und bestätigen. Die Basis bestimmt den Angriff, daher zählt die Reihenfolge. Eine Fusion kann bis zu vier Ursprungswaffen enthalten und nicht zerlegt werden. Jede zusätzliche Waffe gibt 10 % Schaden; passende Effekte bleiben begrenzt.\n\n"
+			"Dart + Flammer = Glutpfeile; Dart + Frost = Frostpfeile; Glutpfeile + Frost = Thermoschock-Darts. Löschwasser + Tesla = Gewitterstrahl; Schrotflinte + Frost = Eisschrot. Andere Kombinationen heißen Experiment und erhalten eine begrenzte Mischung ohne eigenes Spezialrezept. Im LAN bestimmt der Host den Mutator.\n\n"
 			"GEMEINSAM IM LAN\n\n"
 			"Alle Geräte brauchen dieselbe Spielversion und müssen sich im selben Netzwerk erreichen. "
 			"Eine Person eröffnet die Lobby, die anderen treten bei. Wenn alle bereit sind, startet der Host. "
@@ -1004,6 +1009,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ StartModes ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+						[ ButtonRow(Fusion) ]
 						+ SVerticalBox::Slot().AutoHeight()
 						[ ButtonRow(Load) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)

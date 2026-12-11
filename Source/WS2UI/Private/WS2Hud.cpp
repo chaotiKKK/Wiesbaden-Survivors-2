@@ -29,6 +29,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SLeafWidget.h"
@@ -927,6 +928,8 @@ bool SWS2Hud::CloseShopInventory()
 		return false;
 	}
 	InventoryRun = InventoryWave = PendingRecycleSlot = PendingRecycleRevision = INDEX_NONE;
+	bFusionSelection = false;
+	PendingFusionTarget = PendingFusionSource = PendingFusionRevision = INDEX_NONE;
 	return true;
 }
 
@@ -939,6 +942,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	MovementShortcut = InArgs._MovementShortcut;
 	OnPickShop = InArgs._OnPickShop;
 	OnRecycleShopWeapon = InArgs._OnRecycleShopWeapon;
+	OnFuseShopWeapons = InArgs._OnFuseShopWeapons;
 	OnRerollShop = InArgs._OnRerollShop;
 	OnToggleShopReservation = InArgs._OnToggleShopReservation;
 	OnSkipShop = InArgs._OnSkipShop;
@@ -1202,6 +1206,18 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			[
 				SNew(SBox).WidthOverride(bMobileLayout ? ShopMobileWidth : ShopDesktopWidth)
 				[
+					SNew(SBox).MaxDesiredHeight_Lambda([this]() -> FOptionalSize
+					{
+						FVector2D Viewport(0.f, 0.f);
+						if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Viewport);
+						return FOptionalSize(Viewport.Y > 0.f ? Viewport.Y * (bMobileLayout ? .78f : .76f) : 600.f);
+					})
+					[
+						SNew(SScrollBox)
+						.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+						.NavigationDestination(EDescendantScrollDestination::Center)
+						+ SScrollBox::Slot()
+						[
 					SNew(SBorder)
 					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 					.BorderBackgroundColor(ShopPanel)
@@ -1267,6 +1283,15 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							SNew(SVerticalBox)
 							.Visibility_Lambda([this] { return IsShopInventoryOpen()
 								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 8.f)
+							[
+								SNew(STextBlock).AutoWrapText(true)
+								.Visibility_Lambda([this] { return State.IsValid() && State->bWeaponFusionEnabled
+									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								.Text(FText::FromString(TEXT("Erst Basis, dann Zutat wählen und bestätigen. Die Basis bestimmt den Angriff; Reihenfolge zählt. Maximal vier Waffen, Fusion nicht zerlegbar. Rezepte stehen unter „Wie spiele ich?“ im Titelmenü.")))
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 15.f, false); })
+								.ColorAndOpacity(LabelColor)
+							]
 							+ SVerticalBox::Slot().AutoHeight()
 							[
 								SNew(SHorizontalBox)
@@ -1282,6 +1307,51 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(5)]
 							]
 						]
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 6.f)
+							[
+								SNew(SWS2FocusButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(bMobileLayout ? FMargin(22.f, 22.f) : FMargin(12.f, 9.f))
+								.Visibility_Lambda([this] { return IsShopInventoryOpen() && State->bWeaponFusionEnabled && OnFuseShopWeapons.IsBound()
+									? EVisibility::Visible : EVisibility::Collapsed; })
+								.OnClicked_Lambda([this]
+								{
+									if (!State.IsValid()) return FReply::Handled();
+									const bool bConfirm = bFusionSelection && PendingFusionRevision == State->ShopRevision
+										&& PendingFusionTarget != INDEX_NONE && PendingFusionSource != INDEX_NONE;
+									if (bConfirm)
+									{
+										const int32 Target = PendingFusionTarget, Source = PendingFusionSource;
+										bFusionSelection = false;
+										PendingFusionTarget = PendingFusionSource = PendingFusionRevision = INDEX_NONE;
+										OnFuseShopWeapons.ExecuteIfBound(Target, Source);
+									}
+									else if (bFusionSelection)
+									{
+										bFusionSelection = false;
+										PendingFusionTarget = PendingFusionSource = PendingFusionRevision = INDEX_NONE;
+									}
+									else
+									{
+										bFusionSelection = true;
+										PendingFusionTarget = PendingFusionSource = INDEX_NONE;
+										PendingFusionRevision = State->ShopRevision;
+										PendingRecycleSlot = PendingRecycleRevision = INDEX_NONE;
+									}
+									return FReply::Handled();
+								})
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]
+									{
+										return FText::FromString(!bFusionSelection ? TEXT("Waffen fusionieren")
+											: PendingFusionTarget != INDEX_NONE && PendingFusionSource != INDEX_NONE && State.IsValid()
+												&& PendingFusionRevision == State->ShopRevision ? TEXT("Fusion bestätigen") : TEXT("Fusion abbrechen"));
+									})
+									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
+									.ColorAndOpacity(AccentColor)
+								]
+							]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
 							SNew(SHorizontalBox)
@@ -1321,6 +1391,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 									{
 										InventoryRun = State->RunSerial;
 										InventoryWave = State->Wave;
+										bFusionSelection = false;
+										PendingFusionTarget = PendingFusionSource = PendingFusionRevision = INDEX_NONE;
 									}
 									return FReply::Handled();
 								})
@@ -1347,6 +1419,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 									.ColorAndOpacity(AccentColor)
 			]
 			]
+						]
+					]
 						]
 					]
 				]
@@ -2123,6 +2197,18 @@ FText SWS2Hud::ShopInventorySlotAction(int32 Slot) const
 {
 	if (!State.IsValid() || !State->ShopWeaponSlots.IsValidIndex(Slot)) return FText::GetEmpty();
 	const FWS2ShopWeaponSlot& Weapon = State->ShopWeaponSlots[Slot];
+	if (bFusionSelection && State->bWeaponFusionEnabled)
+	{
+		if (Weapon.Tier == INDEX_NONE) return FText::GetEmpty();
+		if (PendingFusionRevision != State->ShopRevision) return FText::FromString(TEXT("Auswahl veraltet · abbrechen"));
+		if (PendingFusionTarget == INDEX_NONE) return FText::FromString(TEXT("Als Basis wählen"));
+		if (Slot == PendingFusionTarget) return FText::FromString(TEXT("Basis gewählt"));
+		if (Slot == 0) return FText::FromString(TEXT("Primärwaffe nur als Basis"));
+		if (State->ShopWeaponSlots.IsValidIndex(PendingFusionTarget)
+			&& Weapon.FusionIngredientCount + State->ShopWeaponSlots[PendingFusionTarget].FusionIngredientCount > 4)
+			return FText::FromString(TEXT("Maximal vier Zutaten"));
+		return FText::FromString(Slot == PendingFusionSource ? TEXT("Zutat gewählt") : TEXT("Als Zutat wählen"));
+	}
 	if (Slot == 0) return FText::FromString(TEXT("Primärwaffe · geschützt"));
 	if (Weapon.Refund <= 0) return FText::GetEmpty();
 	const bool bConfirming = PendingRecycleSlot == Slot && PendingRecycleRevision == State->ShopRevision;
@@ -2139,7 +2225,13 @@ TSharedRef<SWidget> SWS2Hud::ShopInventorySlot(int32 Slot)
 		.IsEnabled_Lambda([this, Slot]
 		{
 			return IsShopInventoryOpen() && State->ShopWeaponSlots.IsValidIndex(Slot)
-				&& State->ShopWeaponSlots[Slot].Refund > 0 && OnRecycleShopWeapon.IsBound();
+				&& (bFusionSelection && State->bWeaponFusionEnabled
+					? State->ShopWeaponSlots[Slot].Tier != INDEX_NONE && PendingFusionRevision == State->ShopRevision
+						&& (PendingFusionTarget == INDEX_NONE || Slot == PendingFusionTarget
+							|| (Slot != 0 && State->ShopWeaponSlots.IsValidIndex(PendingFusionTarget)
+								&& State->ShopWeaponSlots[Slot].FusionIngredientCount
+									+ State->ShopWeaponSlots[PendingFusionTarget].FusionIngredientCount <= 4))
+					: State->ShopWeaponSlots[Slot].Refund > 0 && OnRecycleShopWeapon.IsBound());
 		})
 		.AccessibleText_Lambda([this, Slot]
 		{
@@ -2147,7 +2239,15 @@ TSharedRef<SWidget> SWS2Hud::ShopInventorySlot(int32 Slot)
 		})
 		.OnClicked_Lambda([this, Slot]
 		{
-			if (IsShopInventoryOpen() && State->ShopWeaponSlots.IsValidIndex(Slot) && State->ShopWeaponSlots[Slot].Refund > 0)
+			if (IsShopInventoryOpen() && State->ShopWeaponSlots.IsValidIndex(Slot) && bFusionSelection
+				&& State->bWeaponFusionEnabled && PendingFusionRevision == State->ShopRevision
+				&& State->ShopWeaponSlots[Slot].Tier != INDEX_NONE)
+			{
+				if (PendingFusionTarget == INDEX_NONE) PendingFusionTarget = Slot;
+				else if (Slot == PendingFusionTarget) PendingFusionTarget = PendingFusionSource = INDEX_NONE;
+				else if (Slot != 0) PendingFusionSource = Slot;
+			}
+			else if (IsShopInventoryOpen() && State->ShopWeaponSlots.IsValidIndex(Slot) && State->ShopWeaponSlots[Slot].Refund > 0 && !bFusionSelection)
 			{
 				const bool bConfirmed = PendingRecycleSlot == Slot && PendingRecycleRevision == State->ShopRevision;
 				PendingRecycleSlot = bConfirmed ? INDEX_NONE : Slot;

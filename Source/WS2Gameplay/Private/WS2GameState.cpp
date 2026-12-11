@@ -82,6 +82,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AWS2GameState, bRunStarted);
 	DOREPLIFETIME_CONDITION(AWS2GameState, bBrandmauer, COND_InitialOnly);
+	DOREPLIFETIME(AWS2GameState, bWeaponFusionEnabled);
 	DOREPLIFETIME(AWS2GameState, Outcome);
 	DOREPLIFETIME(AWS2GameState, RunSerial);
 	DOREPLIFETIME(AWS2GameState, Wave);
@@ -148,6 +149,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.Toast = Toast;
 	OutState.ToastTime = ToastTime;
 	OutState.bShopOpen = bShopOpen;
+	OutState.bWeaponFusionEnabled = bWeaponFusionEnabled;
 	OutState.bLevelUp = bLevelUp;
 	if (!bPersonalMaterials && !ShopOffers.IsEmpty())
 	{

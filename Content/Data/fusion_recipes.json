@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "recipes": [
+    {"id":"dart_thermoschock", "name":"Thermoschock-Darts", "base":"dart", "requires":["flamer","frost"], "element":"fire_ice", "burn":2.0, "slowTime":0.9, "style":"ember", "description":"Dartpfeile entzünden und verlangsamen Gegner."},
+    {"id":"dart_glut", "name":"Glutpfeile", "base":"dart", "requires":["flamer"], "element":"fire", "burn":2.0, "style":"ember", "description":"Dartpfeile entzünden getroffene Gegner."},
+    {"id":"dart_frost", "name":"Frostpfeile", "base":"dart", "requires":["frost"], "element":"ice", "slowTime":1.0, "style":"frost", "description":"Dartpfeile verlangsamen getroffene Gegner."},
+    {"id":"wasser_tesla", "name":"Gewitterstrahl", "base":"loeschwasser", "requires":["tesla"], "element":"shock", "stun":0.15, "style":"storm", "description":"Löschwasser trifft mit einem kurzen elektrischen Impuls."},
+    {"id":"schrot_frost", "name":"Eisschrot", "base":"shotgun", "requires":["frost"], "element":"ice", "slowTime":0.9, "style":"frost", "description":"Schrot verlangsamt getroffene Gegner."}
+  ]
+}

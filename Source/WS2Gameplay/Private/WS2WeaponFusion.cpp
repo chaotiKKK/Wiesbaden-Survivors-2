@@ -1,0 +1,166 @@
+#include "WS2WeaponFusion.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace
+{
+	TArray<WS2WeaponFusion::FRecipe> LoadFusionRecipes()
+	{
+		TArray<WS2WeaponFusion::FRecipe> Recipes;
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/fusion_recipes.json")))) return Recipes;
+		TSharedPtr<FJsonObject> Root;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid()) return Recipes;
+		int32 Version = 0;
+		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+		if (!Root->TryGetNumberField(TEXT("version"), Version) || Version != 1
+			|| !Root->TryGetArrayField(TEXT("recipes"), Rows) || !Rows || Rows->Num() > 64) return Recipes;
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		if (!Db.EnsureLoaded()) return Recipes;
+		TSet<FString> Ids;
+		for (const TSharedPtr<FJsonValue>& Value : *Rows)
+		{
+			const TSharedPtr<FJsonObject> Row = Value.IsValid() ? Value->AsObject() : nullptr;
+			if (!Row.IsValid()) continue;
+			WS2WeaponFusion::FRecipe Recipe;
+			Row->TryGetStringField(TEXT("id"), Recipe.Id);
+			Row->TryGetStringField(TEXT("name"), Recipe.Name);
+			Row->TryGetStringField(TEXT("base"), Recipe.Base);
+			Row->TryGetStringField(TEXT("description"), Recipe.Description);
+			Row->TryGetStringField(TEXT("element"), Recipe.Element);
+			Row->TryGetStringField(TEXT("style"), Recipe.Style);
+			Row->TryGetNumberField(TEXT("burn"), Recipe.Burn);
+			Row->TryGetNumberField(TEXT("slowTime"), Recipe.SlowTime);
+			Row->TryGetNumberField(TEXT("stun"), Recipe.Stun);
+			const TArray<TSharedPtr<FJsonValue>>* Required = nullptr;
+			if (!Row->TryGetArrayField(TEXT("requires"), Required) || !Required || Required->IsEmpty()
+				|| Required->Num() >= WS2WeaponFusion::MaxIngredients || Recipe.Id.IsEmpty() || Ids.Contains(Recipe.Id)
+				|| Recipe.Name.IsEmpty() || Recipe.Description.IsEmpty() || !Db.FindWeapon(Recipe.Base)
+				|| !FMath::IsFinite(Recipe.Burn) || !FMath::IsFinite(Recipe.SlowTime) || !FMath::IsFinite(Recipe.Stun)) continue;
+			bool bValid = true;
+			TSet<FString> Seen;
+			for (const TSharedPtr<FJsonValue>& Item : *Required)
+			{
+				if (!Item.IsValid() || Item->Type != EJson::String) { bValid = false; break; }
+				const FString Id = Item->AsString();
+				if (Id == Recipe.Base || Seen.Contains(Id) || !Db.FindWeapon(Id)) { bValid = false; break; }
+				Seen.Add(Id);
+				Recipe.Requires.Add(Id);
+			}
+			if (!bValid) continue;
+			Recipe.Burn = FMath::Clamp(Recipe.Burn, 0.f, 4.f);
+			Recipe.SlowTime = FMath::Clamp(Recipe.SlowTime, 0.f, 1.f);
+			Recipe.Stun = FMath::Clamp(Recipe.Stun, 0.f, .2f);
+			Ids.Add(Recipe.Id);
+			Recipes.Add(MoveTemp(Recipe));
+		}
+		return Recipes;
+	}
+}
+
+const WS2WeaponFusion::FRecipe* WS2WeaponFusion::MatchRecipe(const FString& Base,
+	TConstArrayView<FWS2FusionIngredient> Donors)
+{
+	static const TArray<FRecipe> Recipes = LoadFusionRecipes();
+	const FRecipe* Best = nullptr;
+	for (const FRecipe& Recipe : Recipes)
+	{
+		if (Recipe.Base != Base || (Best && Recipe.Requires.Num() <= Best->Requires.Num())) continue;
+		bool bMatches = true;
+		for (const FString& Required : Recipe.Requires)
+		{
+			if (!Donors.ContainsByPredicate([&Required](const FWS2FusionIngredient& Part) { return Part.Id == Required; }))
+			{
+				bMatches = false;
+				break;
+			}
+		}
+		if (bMatches) Best = &Recipe;
+	}
+	return Best;
+}
+
+WS2WeaponFusion::EResult WS2WeaponFusion::ValidateInventory(const TArray<FSlot>& Slots,
+	FValidateIngredient IsAllowed)
+{
+	TSet<FString> Owned;
+	for (const FSlot& Slot : Slots)
+	{
+		if (Slot.Base.Id.IsEmpty())
+		{
+			if (!Slot.Donors.IsEmpty()) return EResult::InvalidIngredient;
+			continue;
+		}
+		if (Slot.Donors.Num() + 1 > MaxIngredients) return EResult::LimitExceeded;
+		const auto ValidateOne = [&](const FWS2FusionIngredient& Ingredient)
+		{
+			if (Ingredient.Id.IsEmpty() || Ingredient.Tier < 0 || !IsAllowed(Ingredient)) return EResult::InvalidIngredient;
+			if (Owned.Contains(Ingredient.Id)) return EResult::DuplicateIngredient;
+			Owned.Add(Ingredient.Id);
+			return EResult::Success;
+		};
+		EResult Result = ValidateOne(Slot.Base);
+		if (Result != EResult::Success) return Result;
+		for (const FWS2FusionIngredient& Donor : Slot.Donors)
+		{
+			Result = ValidateOne(Donor);
+			if (Result != EResult::Success) return Result;
+		}
+	}
+	return EResult::Success;
+}
+
+WS2WeaponFusion::EResult WS2WeaponFusion::TryFuse(TArray<FSlot>& Slots, int32 Target, int32 Source,
+	bool bEnabled, FValidateIngredient IsAllowed)
+{
+	if (!bEnabled) return EResult::Disabled;
+	if (!Slots.IsValidIndex(Target) || !Slots.IsValidIndex(Source) || Target == Source) return EResult::InvalidSlots;
+	const EResult Valid = ValidateInventory(Slots, IsAllowed);
+	if (Valid != EResult::Success) return Valid;
+	const FSlot& Left = Slots[Target];
+	const FSlot& Right = Slots[Source];
+	if (Left.Base.Id.IsEmpty() || Right.Base.Id.IsEmpty()) return EResult::EmptySlot;
+	if (2 + Left.Donors.Num() + Right.Donors.Num() > MaxIngredients) return EResult::LimitExceeded;
+	FSlot Merged = Left;
+	Merged.Donors.Add(Right.Base);
+	Merged.Donors.Append(Right.Donors);
+	// No externally visible mutation occurs until every check succeeds.
+	Slots[Target] = MoveTemp(Merged);
+	Slots[Source] = FSlot{};
+	return EResult::Success;
+}
+
+WS2::FWeaponTier WS2WeaponFusion::BuildTier(const WS2::FWeaponTier& Base,
+	TConstArrayView<WS2::FWeaponTier> Donors, const FRecipe* Recipe)
+{
+	WS2::FWeaponTier Result = Base;
+	const int32 Count = FMath::Min(Donors.Num(), MaxIngredients - 1);
+	// At most +30% damage; no cadence, projectile-count or unbounded stacking.
+	Result.Damage = Base.Damage * (1.f + .10f * Count);
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const WS2::FWeaponTier& Donor = Donors[Index];
+		// Preserve an innate element. Otherwise the first elemental ingredient
+		// determines the visible projectile/contact element.
+		if (Result.Element.IsEmpty() && !Donor.Element.IsEmpty()) Result.Element = Donor.Element;
+		Result.Burn = FMath::Max(Result.Burn, FMath::Min(4.f, Donor.Burn * .25f));
+		Result.SlowTime = FMath::Max(Result.SlowTime, FMath::Min(.6f, Donor.SlowTime * .25f));
+		Result.Stun = FMath::Max(Result.Stun, FMath::Min(.2f, Donor.Stun * .20f));
+		Result.ArmorPierce = FMath::Max(Result.ArmorPierce, FMath::Min(.25f, Donor.ArmorPierce * .25f));
+	}
+	if (Recipe && Count > 0)
+	{
+		if (!Recipe->Element.IsEmpty()) Result.Element = Recipe->Element;
+		Result.Burn = FMath::Max(Result.Burn, Recipe->Burn);
+		Result.SlowTime = FMath::Max(Result.SlowTime, Recipe->SlowTime);
+		Result.Stun = FMath::Max(Result.Stun, Recipe->Stun);
+	}
+	// Avoid the combat system's larger implicit status defaults when an
+	// otherwise non-elemental base inherits shock/ice from an ingredient.
+	if (Count > 0 && Result.Element == TEXT("shock") && Base.Element != TEXT("shock") && Result.Stun <= 0.f) Result.Stun = .2f;
+	if (Count > 0 && Result.Element == TEXT("ice") && Base.Element != TEXT("ice") && Result.SlowTime <= 0.f) Result.SlowTime = .6f;
+	return Result;
+}

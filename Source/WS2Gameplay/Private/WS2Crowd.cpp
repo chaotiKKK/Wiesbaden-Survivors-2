@@ -4072,7 +4072,8 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		WS2PackageTrace::Write(FString::Printf(TEXT("NETVERIFY SERVER DAMAGE enemy=%d applied=%.1f hp=%.1f pos=%.0f,%.0f"),
 			Index, Applied, Enemy.Hp, Enemy.Pos.X, Enemy.Pos.Y));
 	}
-	if (Element == TEXT("fire"))
+	const bool bFusionThermal = Element == TEXT("fire_ice");
+	if (Element == TEXT("fire") || bFusionThermal)
 	{
 		const float NextDps = BurnDps > 0.f ? BurnDps : 3.f;
 		if (NextDps >= Enemy.BurnDps)
@@ -4101,6 +4102,9 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		Enemy.BurnDps = FMath::Max(Enemy.BurnDps, NextDps);
 	}
 	else if (Element == TEXT("boom")) { Enemy.SlowTime = FMath::Max(Enemy.SlowTime, 0.4f); }
+	// This explicit fusion-only element combines both statuses; ordinary fire
+	// and ice shots retain their existing mutually exclusive behaviour.
+	if (bFusionThermal && SlowTime > 0.f) Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowTime);
 
 	if (Knockback > 0.f && !Enemy.HasCommittedBossMotion())
 	{

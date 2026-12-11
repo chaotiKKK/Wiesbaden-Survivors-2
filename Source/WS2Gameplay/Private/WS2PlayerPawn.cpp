@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2WeaponFusion.h"
 
 #include "Components/SphereComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -303,6 +304,13 @@ EWS2WeaponPurchaseBlock AWS2PlayerPawn::GetWeaponPurchaseBlock(const FString& We
 	{
 		return EWS2WeaponPurchaseBlock::InvalidOffer;
 	}
+	// An ingredient is already owned inside its fusion; buying or upgrading
+	// it as an independent slot would duplicate it.
+	for (const UWS2WeaponComponent* Slot : Weapons)
+	{
+		if (Slot && Slot->GetFusionDonors().ContainsByPredicate([&WeaponId](const FWS2FusionIngredient& Part) { return Part.Id == WeaponId; }))
+			return EWS2WeaponPurchaseBlock::AlreadyEquipped;
+	}
 	const int32 OwnedTier = GetOwnedWeaponTier(WeaponId);
 	if (OwnedTier != INDEX_NONE)
 	{
@@ -317,6 +325,11 @@ int32 AWS2PlayerPawn::GetOwnedWeaponTier(const FString& WeaponId) const
 	for (const UWS2WeaponComponent* Candidate : Weapons)
 	{
 		if (Candidate && Candidate->GetWeaponId() == WeaponId) return Candidate->GetTier();
+		if (Candidate)
+		{
+			if (const FWS2FusionIngredient* Part = Candidate->GetFusionDonors().FindByPredicate(
+				[&WeaponId](const FWS2FusionIngredient& Entry) { return Entry.Id == WeaponId; })) return Part->Tier;
+		}
 	}
 	return INDEX_NONE;
 }
@@ -380,18 +393,54 @@ FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
 	const UWS2WeaponComponent* Equipped = Weapons.IsValidIndex(Slot) ? Weapons[Slot] : nullptr;
 	if (Equipped && Equipped->GetDef() && !Equipped->GetWeaponId().IsEmpty())
 	{
-		Result.Label = Equipped->GetDef()->Name;
+		Result.Label = Equipped->GetDisplayName();
 		Result.Tier = Equipped->GetTier();
+		Result.FusionIngredientCount = 1 + Equipped->GetFusionDonors().Num();
 		// A secondary always yields less than the lowest merchant price for its tier.
-		if (Slot > 0) Result.Refund = 6 + 4 * FMath::Clamp(Result.Tier, 0, 3);
+		if (Slot > 0 && Equipped->GetFusionDonors().IsEmpty()) Result.Refund = 6 + 4 * FMath::Clamp(Result.Tier, 0, 3);
 	}
 	return Result;
+}
+
+bool AWS2PlayerPawn::FuseWeaponSlots(int32 Target, int32 Source)
+{
+	const AWS2GameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
+	const bool bMutatorEnabled = Mode && Mode->IsWeaponFusionEnabled();
+	if (!HasAuthority() || !bMutatorEnabled || Source == 0) return false;
+	TArray<WS2WeaponFusion::FSlot> Snapshot;
+	Snapshot.Reserve(Weapons.Num());
+	for (const UWS2WeaponComponent* WeaponSlot : Weapons)
+	{
+		if (!WeaponSlot) return false;
+		WS2WeaponFusion::FSlot& Slot = Snapshot.AddDefaulted_GetRef();
+		Slot.Base.Id = WeaponSlot->GetWeaponId();
+		Slot.Base.Tier = WeaponSlot->GetTier();
+		Slot.Donors = WeaponSlot->GetFusionDonors();
+	}
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const auto Allowed = [&Db, this](const FWS2FusionIngredient& Ingredient)
+	{
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Ingredient.Id);
+		return Def && Def->Tiers.IsValidIndex(Ingredient.Tier)
+			&& (Def->RequiredHero.IsEmpty() || Def->RequiredHero == HeroId);
+	};
+	if (WS2WeaponFusion::TryFuse(Snapshot, Target, Source, bMutatorEnabled, Allowed) != WS2WeaponFusion::EResult::Success) return false;
+	Weapons[Target]->SetFusionDonors(Snapshot[Target].Donors);
+	if (WeaponFireView.WeaponId == FName(*Weapons[Source]->GetWeaponId()))
+	{
+		WeaponFireView.WeaponId = FName(*Weapons[0]->GetWeaponId());
+		WeaponFireView.FiredAt = -1.f;
+		WeaponFireView.bDartWindup = false;
+	}
+	Weapons[Source]->ClearWeapon();
+	RefreshWeaponLoadout();
+	return true;
 }
 
 bool AWS2PlayerPawn::RecycleSecondaryWeapon(int32 Slot)
 {
 	if (!HasAuthority() || Slot <= 0 || !Weapons.IsValidIndex(Slot) || !Weapons[Slot]
-		|| Weapons[Slot]->GetWeaponId().IsEmpty()) return false;
+		|| Weapons[Slot]->GetWeaponId().IsEmpty() || !Weapons[Slot]->GetFusionDonors().IsEmpty()) return false;
 	if (WeaponFireView.WeaponId == FName(*Weapons[Slot]->GetWeaponId()))
 	{
 		WeaponFireView.WeaponId = FName(*Weapon->GetWeaponId());
@@ -1071,6 +1120,7 @@ void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
 		Saved.Cooldown = FMath::Max(0.f, Slot->GetCheckpointCooldown());
 		Saved.Rng = Slot->GetCheckpointRandomState();
 		Saved.DartRoundsRemaining = Slot->GetDartRoundsRemaining();
+		Saved.FusionDonors = Slot->GetFusionDonors();
 	}
 	Out.AbilityCooldownLeft = FMath::Max(0.f, HeroAbilityReadyAt - HeroAbilityNow());
 	Out.AbilityCooldownLength = HeroAbilityCooldownLength;
@@ -1105,6 +1155,7 @@ void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, 
 		else
 		{
 			Slot->SetWeapon(Index == 0 && bMigrateSylviaStarter ? FString(TEXT("dart")) : SavedSlot.Id, SavedSlot.Tier);
+			Slot->SetFusionDonors(SavedSlot.FusionDonors);
 		}
 		Slot->RestoreCheckpointTiming(SavedSlot.Cooldown, SavedSlot.Rng, SavedSlot.DartRoundsRemaining);
 	}

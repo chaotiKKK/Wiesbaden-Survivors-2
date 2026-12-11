@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "WS2WeaponFusionTypes.h"
 #include "WS2SaveGame.generated.h"
 
 /** Persistent local profile: records survive restarts and are shown in the HUD/lobby. */
@@ -45,6 +46,9 @@ struct FWS2SoloWeaponCheckpoint
 	uint64 Rng = 0;
 	UPROPERTY()
 	int32 DartRoundsRemaining = INDEX_NONE;
+	/** Empty for pre-mutator checkpoints. */
+	UPROPERTY()
+	TArray<FWS2FusionIngredient> FusionDonors;
 };
 
 USTRUCT()
@@ -82,7 +86,7 @@ class WS2GAMEPLAY_API UWS2SoloCheckpoint : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 1;
+	static constexpr int32 CurrentVersion = 2;
 	bool IsValidForCurrentData() const;
 	TArray<uint8> SerializeLanContinuation() const;
 	static UWS2SoloCheckpoint* ReadLanContinuation(const TArray<uint8>& Bytes);
@@ -96,6 +100,8 @@ public:
 	bool bLanContinuation = false;
 	UPROPERTY()
 	bool bBrandmauer = false;
+	UPROPERTY()
+	bool bWeaponFusionEnabled = false;
 	UPROPERTY()
 	FGuid RunId;
 	UPROPERTY()

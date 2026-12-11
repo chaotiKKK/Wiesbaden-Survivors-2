@@ -106,6 +106,8 @@ public:
 	const FString& GetWeaponSynergyHint() const { return WeaponSynergyHint; }
 	FWS2ShopWeaponSlot DescribeShopWeaponSlot(int32 Slot) const;
 	bool RecycleSecondaryWeapon(int32 Slot);
+	/** Authority-only transaction; source slot 0 is reserved as the starter. */
+	bool FuseWeaponSlots(int32 Target, int32 Source);
 	/** New weapons need an empty slot. An owned weapon requires a strictly higher tier. */
 	bool CanBuyWeapon(const FString& WeaponId, int32 Tier) const
 	{

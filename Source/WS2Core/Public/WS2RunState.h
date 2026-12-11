@@ -135,6 +135,10 @@ struct WS2CORE_API FWS2ShopWeaponSlot
 
 	UPROPERTY()
 	int32 Refund = 0;
+
+	/** Number of original weapons represented by this slot (0 when empty). */
+	UPROPERTY()
+	int32 FusionIngredientCount = 0;
 };
 
 /** Authoritative shop card in the order offered to its buyer. */
@@ -354,6 +358,7 @@ struct FWS2RunState
 
 	// Shop / level-up flow -------------------------------------------------
 	bool bShopOpen = false;
+	bool bWeaponFusionEnabled = false;
 	bool bLevelUp = false;
 	bool bCanSkipShop = false;
 	bool bWaitingForShopPeers = false;
