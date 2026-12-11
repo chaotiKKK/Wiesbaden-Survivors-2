@@ -318,6 +318,20 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 	Stream->End = Arena->ArenaToWorld(End);
 	Stream->Size = Radius;
 	Stream->WaterHoseSeconds = Now - Stream->StartedAt + PressureInterval + 0.095f;
+#if !UE_BUILD_SHIPPING
+	static const bool bTraceHosePulse = FParse::Param(FCommandLine::Get(), TEXT("ws2hoseanchortrace"));
+	static int32 HosePulseTraceCount = 0;
+	if (bTraceHosePulse && HosePulseTraceCount < 250)
+	{
+		++HosePulseTraceCount;
+		const FVector2D PulseEnd = Arena->ArenaToWorld(End);
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("HOSE ALIGN PULSE frame=%llu pawn=%s time=%.6f start=(%.3f,%.3f,%.3f) ")
+			TEXT("end=(%.3f,%.3f) cover=%d"),
+			GFrameCounter, *HosePawn.GetName(), Now, Nozzle.X, Nozzle.Y, Nozzle.Z,
+			PulseEnd.X, PulseEnd.Y, bBlocked ? 1 : 0));
+	}
+#endif
 	if (bBlocked)
 	{
 		const FVector Splash(Arena->ArenaToWorld(End), FMath::Lerp(static_cast<double>(Nozzle.Z), 24.0, Cut.Time));
@@ -554,7 +568,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 #if !UE_BUILD_SHIPPING
 			static const bool bTraceHoseAnchor = FParse::Param(FCommandLine::Get(), TEXT("ws2hoseanchortrace"));
 			static int32 HoseAnchorTraceCount = 0;
-			if (bTraceHoseAnchor && (GFrameCounter % 4u) == 0u && HoseAnchorTraceCount < 750)
+			const double HoseSampleAge = Now - ReplicatedFx.HoseSampleAt;
+			const bool bFreshHoseSample = FMath::Abs(HoseSampleAge) <= 0.010;
+			if (bTraceHoseAnchor && ((GFrameCounter % 4u) == 0u || bFreshHoseSample) && HoseAnchorTraceCount < 1250)
 			{
 				++HoseAnchorTraceCount;
 				const FVector AuthorityEmitter(ReplicatedFx.Start, ReplicatedFx.StartHeight);
@@ -563,11 +579,13 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				const bool bScreen = ViewController && ViewController->ProjectWorldLocationToScreen(Emitter, Screen);
 				WS2PackageTrace::Write(FString::Printf(
 					TEXT("HOSE ALIGN DRAW frame=%llu role=%s pawn=%s source=%s authority=(%.3f,%.3f,%.3f) ")
-					TEXT("draw=(%.3f,%.3f,%.3f) authorityGap=%.3f screen=%d screenPx=(%.2f,%.2f)"),
+					TEXT("draw=(%.3f,%.3f,%.3f) authorityGap=%.3f authorityGapXY=%.3f ")
+					TEXT("sampleAt=%.6f now=%.6f sampleAge=%.6f screen=%d screenPx=(%.2f,%.2f)"),
 					GFrameCounter, HasAuthority() ? TEXT("authority") : TEXT("client"),
 					*Fx.WaterHoseOwner->GetName(), RenderedEmitter.IsSet() ? TEXT("rendered") : TEXT("fallback"),
 					AuthorityEmitter.X, AuthorityEmitter.Y, AuthorityEmitter.Z, Emitter.X, Emitter.Y, Emitter.Z,
-					FVector::Distance(AuthorityEmitter, Emitter), bScreen ? 1 : 0, Screen.X, Screen.Y));
+					FVector::Distance(AuthorityEmitter, Emitter), FVector::Dist2D(AuthorityEmitter, Emitter),
+					ReplicatedFx.HoseSampleAt, Now, HoseSampleAge, bScreen ? 1 : 0, Screen.X, Screen.Y));
 			}
 #endif
 			Fx.Start = FVector2D(Emitter);
