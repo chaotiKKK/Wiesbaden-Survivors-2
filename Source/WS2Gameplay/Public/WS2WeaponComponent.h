@@ -62,6 +62,7 @@ public:
 	void FireFromInput();
 
 private:
+	friend class FWS2MeleeBalanceTest;
 	void StartDartThrow(const FVector2D& From, const FVector2D& Target, bool bFromInput);
 	FVector2D ConsumePendingDartTarget(const FVector2D& From);
 	void CancelDartThrow();

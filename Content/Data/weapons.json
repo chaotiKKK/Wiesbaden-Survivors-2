@@ -494,6 +494,7 @@
       "precise"
     ],
     "type": "melee",
+    "meleeRange": 120,
     "color": "#e0f0ff",
     "scaling": {
       "melee": 0.8
@@ -504,7 +505,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 10,
+        "damage": 8.0,
         "cooldown": 0.5,
         "speed": 90,
         "crit": 0.2,
@@ -517,7 +518,7 @@
       },
       {
         "tier": 1,
-        "damage": 16,
+        "damage": 12.8,
         "cooldown": 0.47,
         "speed": 100,
         "crit": 0.22,
@@ -530,7 +531,7 @@
       },
       {
         "tier": 2,
-        "damage": 26,
+        "damage": 20.8,
         "cooldown": 0.44,
         "speed": 110,
         "crit": 0.24,
@@ -543,7 +544,7 @@
       },
       {
         "tier": 3,
-        "damage": 42,
+        "damage": 33.6,
         "cooldown": 0.4,
         "speed": 125,
         "crit": 0.28,
@@ -564,6 +565,7 @@
       "primitive"
     ],
     "type": "melee",
+    "meleeRange": 165,
     "color": "#b8d98a",
     "scaling": {
       "melee": 0.9
@@ -574,7 +576,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 14,
+        "damage": 11.2,
         "cooldown": 0.8,
         "speed": 150,
         "crit": 0.08,
@@ -588,7 +590,7 @@
       },
       {
         "tier": 1,
-        "damage": 23,
+        "damage": 18.4,
         "cooldown": 0.76,
         "speed": 165,
         "crit": 0.09,
@@ -602,7 +604,7 @@
       },
       {
         "tier": 2,
-        "damage": 37,
+        "damage": 29.6,
         "cooldown": 0.72,
         "speed": 180,
         "crit": 0.1,
@@ -616,7 +618,7 @@
       },
       {
         "tier": 3,
-        "damage": 60,
+        "damage": 48.0,
         "cooldown": 0.68,
         "speed": 210,
         "crit": 0.12,
@@ -638,6 +640,7 @@
       "medieval"
     ],
     "type": "melee",
+    "meleeRange": 145,
     "color": "#ffcf9a",
     "scaling": {
       "melee": 1
@@ -648,7 +651,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 26,
+        "damage": 20.8,
         "cooldown": 1.35,
         "speed": 120,
         "crit": 0.05,
@@ -663,7 +666,7 @@
       },
       {
         "tier": 1,
-        "damage": 43,
+        "damage": 34.4,
         "cooldown": 1.3,
         "speed": 132,
         "crit": 0.06,
@@ -678,7 +681,7 @@
       },
       {
         "tier": 2,
-        "damage": 70,
+        "damage": 56.0,
         "cooldown": 1.25,
         "speed": 145,
         "crit": 0.07,
@@ -693,7 +696,7 @@
       },
       {
         "tier": 3,
-        "damage": 112,
+        "damage": 89.6,
         "cooldown": 1.2,
         "speed": 165,
         "crit": 0.08,
@@ -716,6 +719,7 @@
       "support"
     ],
     "type": "melee",
+    "meleeRange": 130,
     "color": "#ffb24a",
     "scaling": {
       "melee": 0.5,
@@ -727,7 +731,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 9,
+        "damage": 7.2,
         "cooldown": 0.6,
         "speed": 100,
         "crit": 0.06,
@@ -741,7 +745,7 @@
       },
       {
         "tier": 1,
-        "damage": 15,
+        "damage": 12.0,
         "cooldown": 0.57,
         "speed": 110,
         "crit": 0.07,
@@ -755,7 +759,7 @@
       },
       {
         "tier": 2,
-        "damage": 24,
+        "damage": 19.2,
         "cooldown": 0.54,
         "speed": 120,
         "crit": 0.08,
@@ -769,7 +773,7 @@
       },
       {
         "tier": 3,
-        "damage": 39,
+        "damage": 31.2,
         "cooldown": 0.5,
         "speed": 140,
         "crit": 0.09,
@@ -791,6 +795,7 @@
       "heavy"
     ],
     "type": "melee",
+    "meleeRange": 150,
     "color": "#ffd7a1",
     "scaling": {
       "melee": 0.95
@@ -801,7 +806,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 20,
+        "damage": 16.0,
         "cooldown": 1,
         "speed": 135,
         "crit": 0.07,
@@ -814,7 +819,7 @@
       },
       {
         "tier": 1,
-        "damage": 33,
+        "damage": 26.4,
         "cooldown": 0.95,
         "speed": 150,
         "crit": 0.08,
@@ -827,7 +832,7 @@
       },
       {
         "tier": 2,
-        "damage": 53,
+        "damage": 42.4,
         "cooldown": 0.9,
         "speed": 165,
         "crit": 0.09,
@@ -840,7 +845,7 @@
       },
       {
         "tier": 3,
-        "damage": 85,
+        "damage": 68.0,
         "cooldown": 0.85,
         "speed": 180,
         "crit": 0.11,
@@ -861,6 +866,7 @@
       "precise"
     ],
     "type": "melee",
+    "meleeRange": 135,
     "color": "#ffe08a",
     "scaling": {
       "melee": 0.75
@@ -871,7 +877,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 11,
+        "damage": 8.8,
         "cooldown": 0.4,
         "speed": 120,
         "crit": 0.15,
@@ -885,7 +891,7 @@
       },
       {
         "tier": 1,
-        "damage": 18,
+        "damage": 14.4,
         "cooldown": 0.38,
         "speed": 132,
         "crit": 0.16,
@@ -899,7 +905,7 @@
       },
       {
         "tier": 2,
-        "damage": 29,
+        "damage": 23.2,
         "cooldown": 0.36,
         "speed": 145,
         "crit": 0.18,
@@ -913,7 +919,7 @@
       },
       {
         "tier": 3,
-        "damage": 47,
+        "damage": 37.6,
         "cooldown": 0.34,
         "speed": 160,
         "crit": 0.2,
@@ -1772,6 +1778,7 @@
       "heavy"
     ],
     "type": "melee",
+    "meleeRange": 125,
     "color": "#ff8a3d",
     "scaling": {
       "melee": 0.6,
@@ -1783,7 +1790,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 9,
+        "damage": 6.3,
         "cooldown": 0.18,
         "speed": 92,
         "crit": 0.07,
@@ -1798,7 +1805,7 @@
       },
       {
         "tier": 1,
-        "damage": 15,
+        "damage": 10.5,
         "cooldown": 0.17,
         "speed": 100,
         "crit": 0.08,
@@ -1813,7 +1820,7 @@
       },
       {
         "tier": 2,
-        "damage": 25,
+        "damage": 17.5,
         "cooldown": 0.16,
         "speed": 108,
         "crit": 0.1,
@@ -1828,7 +1835,7 @@
       },
       {
         "tier": 3,
-        "damage": 41,
+        "damage": 28.7,
         "cooldown": 0.15,
         "speed": 118,
         "crit": 0.12,
@@ -3241,6 +3248,7 @@
       "blunt"
     ],
     "type": "melee",
+    "meleeRange": 145,
     "color": "#0489DB",
     "scaling": {
       "melee": 1
@@ -3252,7 +3260,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 20,
+        "damage": 16.0,
         "cooldown": 1.05,
         "speed": 110,
         "crit": 0.05,
@@ -3267,7 +3275,7 @@
       },
       {
         "tier": 1,
-        "damage": 32,
+        "damage": 25.6,
         "cooldown": 1.0,
         "speed": 120,
         "crit": 0.06,
@@ -3282,7 +3290,7 @@
       },
       {
         "tier": 2,
-        "damage": 52,
+        "damage": 41.6,
         "cooldown": 0.95,
         "speed": 130,
         "crit": 0.07,
@@ -3297,7 +3305,7 @@
       },
       {
         "tier": 3,
-        "damage": 84,
+        "damage": 67.2,
         "cooldown": 0.9,
         "speed": 140,
         "crit": 0.08,

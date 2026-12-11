@@ -218,8 +218,13 @@ FVector2D UWS2WeaponComponent::ConsumePendingDartTarget(const FVector2D& From)
 float UWS2WeaponComponent::GetRange() const
 {
 	const float Multiplier = OwnerPawn ? OwnerPawn->GetRangeMultiplier() : 1.f;
-	const float Base = Def && Def->Kind == TEXT("melee") ? 210.f : 470.f;
-	return Base * Multiplier;
+	if (Def && Def->Kind == TEXT("melee"))
+	{
+		// Keep movement and positioning meaningful even after many range pickups.
+		const float Base = Def->MeleeRange > 0.f ? FMath::Clamp(Def->MeleeRange, 60.f, 180.f) : 145.f;
+		return Base * FMath::Clamp(Multiplier, .5f, 1.5f);
+	}
+	return 470.f * Multiplier;
 }
 
 float UWS2WeaponComponent::GetAttackInterval() const

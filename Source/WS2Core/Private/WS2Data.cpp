@@ -115,6 +115,7 @@ namespace WS2
 			Weapon.Color = Str(Obj, TEXT("color"));
 			Weapon.Special = Str(Obj, TEXT("special"));
 			Weapon.RequiredHero = Str(Obj, TEXT("requiredHero"));
+			Weapon.MeleeRange = Num(Obj, TEXT("meleeRange"), 0.f);
 			Weapon.bUnlockDefault = Bool(Obj, TEXT("unlockDefault"), false);
 
 			const TArray<TSharedPtr<FJsonValue>>* Classes = nullptr;

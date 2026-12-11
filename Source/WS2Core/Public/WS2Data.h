@@ -44,6 +44,8 @@ namespace WS2
 		FString Color;
 		FString Special;
 		FString RequiredHero;
+		/** Melee reach in Unreal units from the player's center; 0 uses fallback. */
+		float MeleeRange = 0.f;
 		bool bUnlockDefault = false;
 		TArray<FWeaponTier> Tiers;
 
