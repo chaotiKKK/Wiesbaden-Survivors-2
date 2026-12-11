@@ -28,6 +28,8 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
+#include "WS2LanLinkHealth.h"
 #include "GameFramework/InputSettings.h"
 #include "GameFramework/TouchInterface.h"
 #include "EngineUtils.h"
@@ -5564,16 +5566,11 @@ bool AWS2PlayerController::HasLiveServerLink() const
 	{
 		return false;
 	}
-	// A force-killed listen server keeps the connection object around until the
-	// net driver times out (18 s here). Without this watchdog a proof client went
-	// on to write PASS from frozen replicated state while its host was already
-	// dead. The world clock and the driver's receive clock advance together.
-	const double WorldNow = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	if (Link->LastReceiveTime > 0.0 && WorldNow - Link->LastReceiveTime > 12.0)
-	{
-		return false;
-	}
-	return true;
+	// A force-killed host can leave a connection object alive until timeout.
+	// LastReceiveTime is recorded against the net driver's elapsed clock; world
+	// time has a different origin after travel and causes false disconnects.
+	const UNetDriver* Driver = Link->GetDriver();
+	return Driver && !WS2LanLinkHealth::IsReceiveStale(Driver->GetElapsedTime(), Link->LastReceiveTime);
 }
 
 void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
