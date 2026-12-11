@@ -360,7 +360,9 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		const TCHAR* PartMesh = Part.OwnMesh ? Part.OwnMesh : Look.AuthoredMesh;
 		const bool bAuthoredPart = PartMesh != nullptr;
 		const bool bWake = Part.bTrail;
-		const double ReadabilityScale = bAuthoredPart ? 1.0 : bWake ? 0.48 : 0.76;
+		// Readability scale stays brightness-based so bright trails (e.g. Sylvia dart
+		// flight line) keep their larger size; only speed scaling follows bTrail.
+		const double ReadabilityScale = bAuthoredPart ? 1.0 : (Part.Brightness < 0.80f) ? 0.48 : 0.76;
 		const int32 Key = LookIndex * MaxParts + Index;
 		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindRef(Key).Get();
 		if (!Layer)
