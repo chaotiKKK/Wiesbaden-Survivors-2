@@ -185,6 +185,7 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, bDown);
 	DOREPLIFETIME(AWS2PlayerPawn, WeaponFireView);
 	DOREPLIFETIME(AWS2PlayerPawn, CarriedWeaponIds);
+	DOREPLIFETIME(AWS2PlayerPawn, CarriedFusionRecipeIds);
 	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, DartRoundsRemaining, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, DartReloadReadyAt, COND_OwnerOnly);
 }
@@ -340,6 +341,8 @@ void AWS2PlayerPawn::RefreshWeaponLoadout()
 
 	TArray<FName> NewWeaponIds;
 	NewWeaponIds.Reserve(Weapons.Num());
+	TArray<FName> NewRecipeIds;
+	NewRecipeIds.Reserve(Weapons.Num());
 	const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
 	const bool bConfigured = Hero && Hero->Synergy.IsConfigured();
 	WeaponSynergyCount = 0;
@@ -347,11 +350,31 @@ void AWS2PlayerPawn::RefreshWeaponLoadout()
 	{
 		const WS2::FWeaponDef* Def = Slot ? Slot->GetDef() : nullptr;
 		NewWeaponIds.Add(Def ? FName(*Def->Id) : NAME_None);
+		// Replicate the fusion recipe id per slot for client visuals.
+		FName RecipeId = NAME_None;
+		if (Slot && !Slot->GetFusionDonors().IsEmpty())
+		{
+			if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Slot->GetWeaponId(), Slot->GetFusionDonors()))
+			{
+				RecipeId = FName(*Recipe->Id);
+			}
+		}
+		NewRecipeIds.Add(RecipeId);
 		if (bConfigured && Def && Def->Classes.Contains(Hero->Synergy.WeaponClass)) ++WeaponSynergyCount;
 	}
+	bool bChanged = false;
 	if (CarriedWeaponIds != NewWeaponIds)
 	{
 		CarriedWeaponIds = MoveTemp(NewWeaponIds);
+		bChanged = true;
+	}
+	if (CarriedFusionRecipeIds != NewRecipeIds)
+	{
+		CarriedFusionRecipeIds = MoveTemp(NewRecipeIds);
+		bChanged = true;
+	}
+	if (bChanged)
+	{
 		ForceNetUpdate();
 	}
 

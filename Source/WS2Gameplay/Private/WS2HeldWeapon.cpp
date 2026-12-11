@@ -277,26 +277,32 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		return;
 	}
 	const FString Id = GetPresentedWeaponId();
+	// Include the replicated fusion recipe in the cache key so the mesh reloads
+	// when a weapon is fused or recycled.
+	FName FusionRecipeId = NAME_None;
+	const int32 PresentedSlot = CarriedWeaponIds.IndexOfByKey(FName(*Id));
+	if (CarriedFusionRecipeIds.IsValidIndex(PresentedSlot))
+	{
+		FusionRecipeId = CarriedFusionRecipeIds[PresentedSlot];
+	}
 	const FName Key(*Id);
+	const FName CacheKey = FusionRecipeId.IsNone() ? Key : FName(*(Id + TEXT("|") + FusionRecipeId.ToString()));
 	const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Id);
 	const FString& Kind = Def ? Def->Kind : FString();
 	const FString Element = Def && !Def->Tiers.IsEmpty() ? Def->Tiers[0].Element : FString();
 	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Id, Kind, Element);
-	if (Key != LoadedWeaponLook)
+	if (CacheKey != LoadedWeaponLook)
 	{
-		LoadedWeaponLook = Key;
+		LoadedWeaponLook = CacheKey;
 		const FString ModelId = WS2WeaponVisual::ModelId(Id, Style);
 		// Fused weapons use their imported Meshy mesh instead of the starter mesh.
 		FString MeshPath = WS2WeaponVisual::StarterMeshPath(ModelId);
-		if (Weapon && !Weapon->GetFusionDonors().IsEmpty())
+		if (!FusionRecipeId.IsNone())
 		{
-			if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Id, Weapon->GetFusionDonors()))
+			const FString FusedPath = WS2WeaponVisual::FusedMeshPath(FusionRecipeId.ToString());
+			if (!FusedPath.IsEmpty())
 			{
-				const FString FusedPath = WS2WeaponVisual::FusedMeshPath(Recipe->Id);
-				if (!FusedPath.IsEmpty())
-				{
-					MeshPath = FusedPath;
-				}
+				MeshPath = FusedPath;
 			}
 		}
 		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr, *MeshPath);
@@ -567,7 +573,13 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(FName HeldKey)
 				const FString Element = Def->Tiers.IsEmpty() ? FString() : Def->Tiers[0].Element;
 				const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(ModelWeaponId, Def->Kind, Element);
 				const FString Model = WS2WeaponVisual::ModelId(ModelWeaponId, Style);
-				Mesh = LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(Model));
+				FString MeshPath = WS2WeaponVisual::StarterMeshPath(Model);
+				if (CarriedFusionRecipeIds.IsValidIndex(Slot) && !CarriedFusionRecipeIds[Slot].IsNone())
+				{
+					const FString FusedPath = WS2WeaponVisual::FusedMeshPath(CarriedFusionRecipeIds[Slot].ToString());
+					if (!FusedPath.IsEmpty()) MeshPath = FusedPath;
+				}
+				Mesh = LoadObject<UStaticMesh>(nullptr, *MeshPath);
 			}
 			Carry->SetStaticMesh(Mesh);
 			if (TraceWeaponPresentation())

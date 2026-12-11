@@ -347,6 +347,10 @@ private:
 	UPROPERTY(Replicated)
 	TArray<FName> CarriedWeaponIds;
 
+	/** Replicated fusion recipe id per carried slot (NAME_None if unfused). */
+	UPROPERTY(Replicated)
+	TArray<FName> CarriedFusionRecipeIds;
+
 	UPROPERTY(Replicated)
 	FWS2WeaponFireView WeaponFireView;
 
