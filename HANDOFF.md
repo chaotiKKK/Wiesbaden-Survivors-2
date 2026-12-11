@@ -1,3 +1,11 @@
+# Folgearbeit – 11. Dezember 2026, 17:57 Uhr
+
+Release 1.1.19 wurde aus `63adbfb48389591f67e2c4fb95ddd5abab553f17` für Windows und Android gebaut und liegt zum Zeitpunkt dieses Eintrags noch als GitHub-Entwurf vor; die Uploads laufen. Vor Veröffentlichung alle vier Assets samt GitHub-SHA-256 prüfen: versioniertes Windows-ZIP, versionierte APK, feste APK-Aliasdatei und `SHA256SUMS.txt`. Release als reguläres Latest veröffentlichen, damit der Android-QR-Link funktioniert. Der lokale Paketordner ist `D:/WS2-Paket-1.1.19-Final-20261211`.
+
+Die Folgearbeit liegt auf `ws2/movement-facing-20261211` (zuletzt `12139d7`, bereits gepusht): Körperrichtung folgt der Bewegung, Waffenvisier ist getrennt. Editor-Build erfolgreich, sieben gezielte Bewegungs-, Dart-, Animations- und Netzwerktests erfolgreich. Ein sichtbarer Windows-Autolauf bis Welle 3 lief 90 Sekunden und endete regulär; die angezeigte Waffen-/Wasserstrahlausrichtung wirkt bei Richtungswechseln noch versetzt und wird unabhängig untersucht. Der Lauf war unverwundbar und kein Balancing- oder Android-/Zweigerätetest. Log: `Build/visual-movement-smoke-20261211.log`.
+
+Der optionale Waffenfusionsmutator für alle Modi wird in einem getrennten Arbeitsbaum entwickelt und gehört noch nicht zum Release. Auch die 3D-Titelszene und die Korrektur des Laserzirkels sind noch nicht integrationsreif. Freebuff prüft die Bewegungsarbeit separat; sein im UI sichtbares Tageskontingent war fast erschöpft. Die Codex-Automation `902853a2-b976-4eea-a77b-16b6c58c8d0f` soll die koordinierte Folgearbeit bis 20:00 Uhr Europe/Berlin fortsetzen und sich dann deaktivieren.
+
 # Übergabe – Integrationsstand 1.1.19 (11. Dezember 2026)
 
 Arbeitszweig `ws2/brandmauer-lobby-1.1.19-20261211`, auf 1.1.18 aufgebaut: Brandmauer-Figuren und Gegnerabzeichen, serverseitig kontrollierte Mod-Auswahl, Lobby-Bereitschaft und Chat-Replay, Controller-Navigation mit Goldfokus, Sehhilfe, Update-Fortschritt und QR-Direktlink sowie „Wie spiele ich?“ und korrigierte Sylviadarts sind integriert. Der QR-Link benötigt ein öffentliches reguläres GitHub-Release mit zusätzlichem festem APK-Asset `WiesbadenSurvivors2-Android-arm64.apk`; `/releases/latest` ignoriert Prereleases. Die versionierte APK bleibt für den bestehenden Update-Parser erforderlich.
