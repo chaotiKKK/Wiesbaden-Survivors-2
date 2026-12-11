@@ -763,6 +763,41 @@ namespace
 			];
 	}
 
+	// Screenshots are staged in Content/Data, like the existing title artwork.
+	// Keep both the transient texture and the brush alive while Slate uses them.
+	class SWS2GuideScreenshot : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2GuideScreenshot) {}
+			SLATE_ARGUMENT(FString, FileName)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& Args)
+		{
+			const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("Guide"), Args._FileName);
+			Texture.Reset(FImageUtils::ImportFileAsTexture2D(Path));
+			if (Texture.IsValid())
+			{
+				Brush = MakeUnique<FSlateImageBrush>(Texture.Get(), FVector2D(Texture->GetSizeX(), Texture->GetSizeY()));
+				ChildSlot
+				[
+					SNew(SBox).HeightOverride(TitleUsesTouchLayout() ? 260.f : 220.f)
+					[
+						SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+						[ SNew(SImage).Image(Brush.Get()).Visibility(EVisibility::HitTestInvisible) ]
+					]
+				];
+			}
+			else
+			{
+				ChildSlot [ SNew(STextBlock).Text(FText::FromString(TEXT("Spielbild nicht verfügbar"))).ColorAndOpacity(TitleMuted) ];
+			}
+		}
+	private:
+		TStrongObjectPtr<UTexture2D> Texture;
+		TUniquePtr<FSlateImageBrush> Brush;
+	};
+
 	class SWS2StudioIntro : public SCompoundWidget
 	{
 	public:
@@ -925,6 +960,23 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		FSlateApplication::Get().SetKeyboardFocus(Solo);
 	});
 	const FScreen GuidePage = MakeTitlePage(FText::FromString(TEXT("Wie spiele ich?")),
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[ SNew(SWS2GuideScreenshot).FileName(TEXT("kampf.jpg")) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+		[
+			SNew(STextBlock).Text(FText::FromString(TEXT("KAMPF IM KURPARK  ·  Deine Figur ist von Gegnern umgeben. Waffen zielen automatisch. Bewege dich weiter und nutze Ausweichen, um Abstand zu gewinnen.")))
+			.AutoWrapText(true).Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 18.f, false); }).ColorAndOpacity(TitleText)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[ SNew(SWS2GuideScreenshot).FileName(TEXT("material.jpg")) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+		[
+			SNew(STextBlock).Text(FText::FromString(TEXT("MATERIAL AUF DEM BODEN  ·  Das türkisfarbene Sechseck links unten ist ein Materialfund. Gehe in seine Nähe: Es fliegt zu dir und wird eingesammelt. Material brauchst du im Shop. Schmale gelbe oder grüne Linien können die Schussrichtung von Gegnern zeigen; verlasse ihre Bahn. Bossangriffe können ebenfalls Bereiche ankündigen. Nicht jeder Angriff hat eine Bodenwarnung – bleibe in Bewegung.")))
+			.AutoWrapText(true).Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 18.f, false); }).ColorAndOpacity(TitleText)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
 		SNew(STextBlock).Text(FText::FromString(TEXT(
 			"WILLKOMMEN IN WIESBADEN\n\n"
 			"Wähle eine Figur und bestätige sie. Jede Figur startet mit eigenen Stärken und einer Waffe. "
@@ -945,7 +997,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			"TIPP: Die erste Welle ist zum Kennenlernen da. Später wird rechtzeitiges Ausweichen wichtiger!")))
 		.AutoWrapText(true)
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 18.f, false); })
-		.ColorAndOpacity(TitleText), CloseGuide, true);
+		.ColorAndOpacity(TitleText)
+		], CloseGuide, true);
 	const FSimpleDelegate OpenGuide = FSimpleDelegate::CreateLambda([bShowGuide, Focus = GuidePage.InitialFocus]
 	{
 		*bShowGuide = true;
