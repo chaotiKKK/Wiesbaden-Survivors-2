@@ -106,7 +106,20 @@ void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(18.f)
 		[
-			SNew(SBox).WidthOverride(bTouch ? 650.f : 510.f)
+			SNew(SBox).WidthOverride_Lambda([bTouch]()
+			{
+				float MaxWidth = bTouch ? 650.f : 510.f;
+				if (GEngine && GEngine->GameViewport)
+				{
+					FVector2D ViewportSize(0.f, 0.f);
+					GEngine->GameViewport->GetViewportSize(ViewportSize);
+					if (ViewportSize.X > 0.f)
+					{
+						MaxWidth = FMath::Min(MaxWidth, ViewportSize.X * (bTouch ? 0.92f : 0.85f));
+					}
+				}
+				return FOptionalSize(MaxWidth);
+			})
 			.Visibility_Lambda([this] { return bLanChatOpen ? EVisibility::Visible : EVisibility::Collapsed; })
 			[
 				SNew(SBorder).BorderBackgroundColor(PanelColor).Padding(14.f)
@@ -196,8 +209,10 @@ TSharedRef<SWidget> AWS2PlayerController::MakeLobbyChatPanel(bool bTouch)
 		{
 			return;
 		}
-		SubmitLanChatText(LobbyChatInput->GetText().ToString());
-		LobbyChatInput->SetText(FText::GetEmpty());
+		if (SubmitLanChatText(LobbyChatInput->GetText().ToString()))
+		{
+			LobbyChatInput->SetText(FText::GetEmpty());
+		}
 	};
 	const auto ActionButton = [ButtonHeight, ButtonPadding, Font](const TCHAR* Label, FOnClicked ClickHandler)
 	{
@@ -378,32 +393,46 @@ void AWS2PlayerController::SendLanChat()
 	{
 		return;
 	}
-	SubmitLanChatText(LanChatInput->GetText().ToString());
-	LanChatInput->SetText(FText::GetEmpty());
-	if (!bMenuVisible)
+	// Preserve rate-limited or empty input instead of discarding it.
+	if (SubmitLanChatText(LanChatInput->GetText().ToString()))
 	{
-		CloseLanChat();
+		LanChatInput->SetText(FText::GetEmpty());
+		if (!bMenuVisible)
+		{
+			CloseLanChat();
+		}
 	}
 }
 
-void AWS2PlayerController::SubmitLanChatText(const FString& Raw)
+bool AWS2PlayerController::SubmitLanChatText(const FString& Raw)
 {
 	if (!IsLanChatAvailable())
 	{
-		return;
+		return false;
 	}
 	const double Now = FPlatformTime::Seconds();
 	if (!WS2LanChat::MaySend(Now, LanChatLastSentAt))
 	{
-		return;
+		// Rate-limited: keep the draft so the user can resend.
+		return false;
 	}
 	const FString Text = WS2LanChat::CleanText(Raw);
 	if (Text.IsEmpty())
 	{
-		return;
+		return false;
 	}
 	LanChatLastSentAt = Now;
 	ServerSendLanChat(Text);
+	return true;
+}
+
+void AWS2PlayerController::ReplayLanChatTo(AWS2PlayerController* Recipient)
+{
+	if (!HasAuthority() || !IsValid(Recipient) || Recipient == this) { return; }
+	for (const WS2LanChat::FLine& Line : LanChatHistory)
+	{
+		Recipient->ClientReceiveLanChat(Line.Sender, Line.Text);
+	}
 }
 
 void AWS2PlayerController::ServerSendLanChat_Implementation(const FString& Text)
@@ -447,11 +476,15 @@ void AWS2PlayerController::ClientReceiveLanChat_Implementation(const FString& Se
 	LanChatTranscript = FText::FromString(WS2LanChat::FormatHistory(LanChatHistory));
 	LanChatLatest = FText::FromString(WS2LanChat::FormatLine(LanChatHistory.Last()));
 	LanChatLastReceivedAt = FPlatformTime::Seconds();
-	if (bLanChatOpen && LanChatScroll.IsValid())
+	// Only force scroll-to-end when the user is already at the bottom; otherwise
+	// keep the current reading position so history stays readable.
+	const bool bLanAtBottom = !LanChatScroll.IsValid() || LanChatScroll->GetScrollOffset() >= LanChatScroll->GetScrollOffsetOfEnd() - 4.f;
+	if (bLanChatOpen && LanChatScroll.IsValid() && bLanAtBottom)
 	{
 		LanChatScroll->ScrollToEnd();
 	}
-	if (LobbyChatScroll.IsValid())
+	const bool bLobbyAtBottom = !LobbyChatScroll.IsValid() || LobbyChatScroll->GetScrollOffset() >= LobbyChatScroll->GetScrollOffsetOfEnd() - 4.f;
+	if (LobbyChatScroll.IsValid() && bLobbyAtBottom)
 	{
 		LobbyChatScroll->ScrollToEnd();
 	}

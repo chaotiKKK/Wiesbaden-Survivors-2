@@ -94,6 +94,18 @@ namespace WS2LanChat
 			: FString::Printf(TEXT("[%s] %s: %s"), *Line.Time, *Who, *Line.Text);
 	}
 
+	/** True when a client has fewer lines than the authority and needs a sync. */
+	inline bool NeedsHistorySync(int32 ClientLineCount, int32 ServerLineCount)
+	{
+		return ClientLineCount < ServerLineCount;
+	}
+
+	/** Caps a late-join snapshot to the bounded history limit. */
+	inline int32 LateJoinHistoryLimit(int32 ServerLineCount)
+	{
+		return FMath::Min(ServerLineCount, HistoryLimit);
+	}
+
 	inline FString FormatHistory(const TArray<FLine>& History)
 	{
 		TArray<FString> Lines;

@@ -22,6 +22,10 @@ public:
 	UPROPERTY(Replicated)
 	FString HeroName;
 
+	/** The owning player changes this through the server controller only. */
+	UPROPERTY(Replicated)
+	bool bLobbyReady = false;
+
 	FString JoinHeroId;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

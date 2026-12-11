@@ -50,6 +50,13 @@ bool FWS2LanChatTest::RunTest(const FString& Parameters)
 		FString::Printf(TEXT("Zeile %d"), HistoryLimit + 5));
 	Append(Bounded, TEXT("Anna"), TEXT(""), FString());
 	TestEqual(TEXT("empty text is not stored"), Bounded.Num(), HistoryLimit);
+
+	// Late-join / reconnect sync helpers (in-memory only, no persistence beyond session).
+	TestTrue(TEXT("client with fewer lines needs sync"), NeedsHistorySync(2, 5));
+	TestFalse(TEXT("client already in sync needs no sync"), NeedsHistorySync(5, 5));
+	TestFalse(TEXT("client ahead of authority needs no sync"), NeedsHistorySync(7, 5));
+	TestEqual(TEXT("late-join snapshot capped to limit"), LateJoinHistoryLimit(HistoryLimit + 10), HistoryLimit);
+	TestEqual(TEXT("late-join snapshot keeps small history"), LateJoinHistoryLimit(3), 3);
 	return true;
 }
 #endif

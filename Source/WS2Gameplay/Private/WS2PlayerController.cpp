@@ -4473,6 +4473,32 @@ void AWS2PlayerController::ShowBrandmauerObs(const FString& Kind)
 	UE_LOG(LogWS2Net, Display, TEXT("BRANDMAUER OBS backdrop shown kind=%s"), *Kind);
 }
 
+namespace
+{
+	const AWS2PlayerState* LobbyPlayerForSlot(const AWS2GameState* State, int32 Slot)
+	{
+		if (!State) { return nullptr; }
+		for (const APlayerState* Entry : State->PlayerArray)
+		{
+			const AWS2PlayerState* Player = Cast<AWS2PlayerState>(Entry);
+			if (IsValid(Player) && Player->Slot == Slot) { return Player; }
+		}
+		return nullptr;
+	}
+
+	bool LobbyAllPlayersReady(const AWS2GameState* State)
+	{
+		if (!State || State->Players.Num() < 2) { return false; }
+		TArray<bool> ReadyStates;
+		for (const FWS2CoopPlayer& Row : State->Players)
+		{
+			const AWS2PlayerState* Player = LobbyPlayerForSlot(State, Row.Slot);
+			ReadyStates.Add(Player && Player->bLobbyReady);
+		}
+		return WS2LanLobbyRules::AllPlayersReady(ReadyStates);
+	}
+}
+
 void AWS2PlayerController::ShowLanWaitingLobby()
 {
 	const bool bHost = HasAuthority() && GetNetMode() == NM_ListenServer;
@@ -4490,12 +4516,23 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 		const AWS2PlayerController* PC = WeakThis.Get();
 		const AWS2GameState* State = GetState();
 		return PC && State && WS2LanLobbyRules::CanStart(PC->IsLocalController(), PC->GetNetMode(),
-			State->bRunStarted, State->NumPlayers());
+			State->bRunStarted, State->NumPlayers(), LobbyAllPlayersReady(State));
 	};
 	TSharedPtr<SButton> StartButton;
+	TSharedPtr<SButton> ReadyButton;
 	const float FontSize = bTouch ? 32.f : 19.f;
 	const TSharedRef<SWidget> Form = SNew(SBox)
-	.WidthOverride(bTouch ? 1050.f : 650.f)
+	.WidthOverride_Lambda([bTouch]() -> FOptionalSize
+	{
+		float Width = bTouch ? 1050.f : 650.f;
+		if (GEngine && GEngine->GameViewport)
+		{
+			FVector2D Size(0.f, 0.f);
+			GEngine->GameViewport->GetViewportSize(Size);
+			if (Size.X > 0.f) { Width = FMath::Min(Width, Size.X * 0.88f); }
+		}
+		return FOptionalSize(Width);
+	})
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 24.f)
@@ -4518,9 +4555,9 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 					Arena = TEXT("Brandmauer · ") + Arena;
 				}
 				const FString Status = Count < 2 ? TEXT("Warte auf mindestens einen Mitspieler …") :
-					(bHost ? TEXT("Bereit. Du kannst die Partie starten.") : TEXT("Warte, bis der Gastgeber startet …"));
-				// Start and ready stay host-controlled: a guest has no start authority.
-				const FString Role = bHost ? TEXT("Du: GASTGEBER · BEREIT") : TEXT("Du: MITSPIELER · WARTET AUF START");
+					(!LobbyAllPlayersReady(State) ? TEXT("Warte, bis alle bereit sind …") :
+					(bHost ? TEXT("Alle bereit. Du kannst starten.") : TEXT("Alle bereit. Warte auf den Gastgeber …")));
+				const FString Role = bHost ? TEXT("Du: GASTGEBER") : TEXT("Du: MITSPIELER");
 				return FText::FromString(FString::Printf(TEXT("Arena: %s\nSpieler: %d / 4\n%s\n%s"), *Arena, Count, *Role, *Status));
 			})
 			.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize, false); })
@@ -4537,7 +4574,9 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 				{
 					for (const FWS2CoopPlayer& Player : State->Players)
 					{
-						Roster += FString::Printf(TEXT("%s  ·  %s\n"), *Player.PlayerName, *Player.HeroName);
+						const AWS2PlayerState* PS = LobbyPlayerForSlot(State, Player.Slot);
+						Roster += FString::Printf(TEXT("%s  ·  %s  ·  %s\n"), *Player.PlayerName, *Player.HeroName,
+							PS && PS->bLobbyReady ? TEXT("BEREIT") : TEXT("NICHT BEREIT"));
 					}
 				}
 				return FText::FromString(Roster.IsEmpty() ? TEXT("Spielerliste wird geladen …") : Roster);
@@ -4557,6 +4596,33 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 			.Padding(bTouch ? FMargin(16.f, 12.f) : FMargin(12.f, 9.f))
 			[
 				SNew(SWS2LobbyMiniGame).TouchLayout(bTouch)
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[
+			SAssignNew(ReadyButton, SButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.HAlign(HAlign_Center)
+			.ContentPadding(bTouch ? FMargin(22.f, 26.f) : FMargin(14.f, 10.f))
+			.OnClicked_Lambda([WeakThis]()
+			{
+				if (AWS2PlayerController* PC = WeakThis.Get())
+				{
+					if (const AWS2PlayerState* PS = PC->GetPlayerState<AWS2PlayerState>())
+					{
+						PC->ServerSetLobbyReady(!PS->bLobbyReady);
+					}
+				}
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock).Text_Lambda([WeakThis]()
+				{
+					const AWS2PlayerController* PC = WeakThis.Get();
+					const AWS2PlayerState* PS = PC ? PC->GetPlayerState<AWS2PlayerState>() : nullptr;
+					return FText::FromString(PS && PS->bLobbyReady ? TEXT("BEREITSCHAFT AUFHEBEN") : TEXT("BEREIT"));
+				})
+				.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); })
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
@@ -4606,7 +4672,7 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 				[ Form ]
 			]
 		];
-	PresentMenu(Screen, bHost ? StaticCastSharedRef<SWidget>(StartButton.ToSharedRef()) : Screen);
+	PresentMenu(Screen, StaticCastSharedRef<SWidget>(ReadyButton.ToSharedRef()));
 	TraceNet(FString::Printf(TEXT("LAN WAITING LOBBY role=%s"), bHost ? TEXT("host") : TEXT("client")));
 }
 
@@ -6034,22 +6100,40 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort, DiscoveryWindow));
 }
 
+void AWS2PlayerController::ServerSetLobbyReady_Implementation(bool bReady)
+{
+	UWorld* World = GetWorld();
+	const AWS2GameState* State = World ? World->GetGameState<AWS2GameState>() : nullptr;
+	AWS2PlayerState* PS = GetPlayerState<AWS2PlayerState>();
+	if (GetNetMode() != NM_Standalone && State && !State->bRunStarted && IsValid(PS) && IsValid(GetPawn()))
+	{
+		PS->bLobbyReady = bReady;
+		PS->ForceNetUpdate();
+	}
+}
+
 void AWS2PlayerController::ServerStartRun_Implementation()
 {
 	UWorld* World = GetWorld();
 	AWS2GameMode* GameMode = World ? World->GetAuthGameMode<AWS2GameMode>() : nullptr;
 	const AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
 	int32 ConnectedPlayers = 0;
+	TArray<bool> ReadyStates;
 	if (World)
 	{
 		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
 		{
 			const APlayerController* PC = It->Get();
-			if (IsValid(PC) && IsValid(PC->GetPawn())) { ++ConnectedPlayers; }
+			if (IsValid(PC))
+			{
+				++ConnectedPlayers;
+				const AWS2PlayerState* PS = PC->GetPlayerState<AWS2PlayerState>();
+				ReadyStates.Add(IsValid(PC->GetPawn()) && IsValid(PS) && PS->bLobbyReady);
+			}
 		}
 	}
 	const bool bAllowed = GameMode && NetState && WS2LanLobbyRules::CanStart(IsLocalController(), GetNetMode(),
-		NetState->bRunStarted, ConnectedPlayers);
+		NetState->bRunStarted, ConnectedPlayers, WS2LanLobbyRules::AllPlayersReady(ReadyStates));
 	WS2LanLobbyNetProof::RecordStartAttempt(IsLocalController(), bAllowed);
 	if (bAllowed)
 	{

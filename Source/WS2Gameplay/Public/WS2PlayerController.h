@@ -64,6 +64,8 @@ public:
 	void RequestAbility();
 	void RequestEvade();
 	int32 RecordMaterialPickup(int32 Amount, TOptional<FVector> WorldOrigin = {});
+	/** Replays the host's session-only history to a newly joined controller. */
+	void ReplayLanChatTo(AWS2PlayerController* Recipient);
 
 	UFUNCTION(Client, Reliable)
 	void ClientReceiveReconnectCredential(FGuid RunId, const FString& Token);
@@ -144,6 +146,9 @@ protected:
 	void ServerStartRun();
 
 	UFUNCTION(Server, Reliable)
+	void ServerSetLobbyReady(bool bReady);
+
+	UFUNCTION(Server, Reliable)
 	void ServerPickShop(int32 Index, int32 ExpectedRevision);
 
 	UFUNCTION(Server, Reliable)
@@ -193,7 +198,7 @@ private:
 	void RemoveLanChat();
 	void SendLanChat();
 	/** Shared path for the in-game overlay and the lobby field. */
-	void SubmitLanChatText(const FString& Raw);
+	bool SubmitLanChatText(const FString& Raw);
 	/** Readable, scrollable history plus input for the LAN waiting lobby. */
 	TSharedRef<SWidget> MakeLobbyChatPanel(bool bTouch);
 	bool IsLanChatAvailable() const;

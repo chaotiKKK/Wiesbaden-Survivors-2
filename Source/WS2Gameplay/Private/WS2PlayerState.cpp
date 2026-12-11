@@ -13,4 +13,5 @@ void AWS2PlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AWS2PlayerState, Slot);
 	DOREPLIFETIME(AWS2PlayerState, HeroId);
 	DOREPLIFETIME(AWS2PlayerState, HeroName);
+	DOREPLIFETIME(AWS2PlayerState, bLobbyReady);
 }

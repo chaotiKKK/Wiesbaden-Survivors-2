@@ -34,6 +34,7 @@
 #include "WS2MerchantDraw.h"
 #include "WS2Progression.h"
 #include "WS2PlayerController.h"
+#include "WS2LanChatRules.h"
 #include "WS2PlayerPawn.h"
 #include "WS2Henry.h"
 #include "WS2PlayerState.h"
@@ -309,6 +310,26 @@ void AWS2GameMode::PostLogin(APlayerController* NewPlayer)
 	{
 		EnsurePlayerForController(NewPlayer);
 	}
+	// Late-join / reconnect: replay in-memory chat history to the new client.
+	// No persistence beyond the session; history lives only in controller memory.
+	if (AWS2PlayerController* NewWS2 = Cast<AWS2PlayerController>(NewPlayer))
+	{
+		AWS2PlayerController* HostController = nullptr;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			AWS2PlayerController* Candidate = Cast<AWS2PlayerController>(It->Get());
+			if (Candidate && Candidate != NewWS2 && Candidate->HasAuthority() && Candidate->IsLocalController())
+			{
+				HostController = Candidate;
+				break;
+			}
+		}
+		if (HostController)
+		{
+			HostController->ReplayLanChatTo(NewWS2);
+		}
+	}
+
 	if ((bAutostart || (bProofMode && !bWaitForDiscovery)) && !bRunStarted)
 	{
 		StartRun();

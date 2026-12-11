@@ -110,6 +110,7 @@ void AWS2PlayerController::UpdateLanLobbyNetProof(const AWS2GameState* NetState)
 		}
 		if (Stage == 0 && bLanWaitingLobbyShown && bMenuVisible && NetState->NumPlayers() == 1)
 		{
+			ServerSetLobbyReady(true);
 			ServerStartRun();
 			Since = Now; Stage = 1;
 		}
@@ -150,7 +151,9 @@ void AWS2PlayerController::UpdateLanLobbyNetProof(const AWS2GameState* NetState)
 	{
 		if (NetState->bRunStarted) { WriteLobbyProofMarker(TEXT("FAIL client_started_early")); Stage = 255; return; }
 		WriteLobbyProofMarker(TEXT("GUEST_ATTEMPT"));
-		ServerStartRun(); Stage = 1;
+		ServerStartRun();
+		ServerSetLobbyReady(true);
+		Stage = 1;
 	}
 	else if (Stage == 1 && NetState->bRunStarted && !bMenuVisible && bHudCreated)
 	{
