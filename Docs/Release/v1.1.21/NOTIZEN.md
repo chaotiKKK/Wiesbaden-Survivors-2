@@ -15,7 +15,8 @@
 - „Wie spiele ich?“ erklärt den Einstieg mit echten Kampfaufnahmen und zeigt unter anderem Materialfunde und Warnhinweise.
 - Gegnerische Schussbahnen am Boden sind dezenter. Am Titelbild bewegen sich Wolken, Funken und UFO-Strahlen; der Download-QR-Code steht auf Windows oberhalb von Ulrikes Hand.
 - „Spiel teilen“ öffnet auf Android die Systemauswahl für installierte Apps. Unter Windows stehen WhatsApp, Telegram und das Kopieren des Android-Links bereit.
-- Projektilspuren reagieren dezenter auf Geschwindigkeit und berücksichtigen auch die Client-Darstellung im LAN. Sylvias Dartspur bleibt in ihrer bisherigen Größe sichtbar.
+- Projektilspuren reagieren dezenter auf Geschwindigkeit und berücksichtigen auch die Client-Darstellung im LAN. Die Lesbarkeit der Dartspur wurde berücksichtigt.
+- Der Verbindungswächter verwendet die Netzwerkzeit, damit eine laufende Verbindung nicht durch unterschiedliche Zeitbasen als unterbrochen erscheint.
 
 ## Einblicke in die Geburtstagsedition
 
@@ -30,6 +31,6 @@ Die folgenden Spielaufnahmen stammen aus Version 1.1.20 und zeigen die Figuren u
 
 ## Hinweise zur Beta
 
-Für gemeinsame Partien müssen beide Geräte dieselbe Version verwenden. Die optionale Waffenfusion befindet sich noch in Entwicklung und ist in diesem Update nicht enthalten.
+Für gemeinsame Partien müssen beide Geräte dieselbe Version verwenden. Der Verbindungstest wurde mit zwei lokalen Windows-Instanzen durchgeführt; die Prüfung zwischen einem Android-Gerät und einem Windows-PC steht noch aus. Die optionale Waffenfusion befindet sich noch in Entwicklung und ist in diesem Update nicht enthalten.
 
 Gewidmet Sylvia Majewski aka SAM84, zum Geburtstag am 5. Dezember 2026. 💙
