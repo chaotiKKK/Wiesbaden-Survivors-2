@@ -5,6 +5,7 @@
 #include "WS2Arena.h"
 #include "WS2Crowd.h"
 #include "WS2PlayerPawn.h"
+#include "WS2ProjectileCover.h"
 #include "WS2WeaponVisualProfile.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WaterJetTimingTest, "WS2.Combat.WeaponEffects.WaterJetTiming",
@@ -61,6 +62,34 @@ bool FWS2WaterJetTimingTest::RunTest(const FString& Parameters)
 		WaterHoseCenter(MotionSample, LiveNozzle, MotionSample.End, 3.0, 0.85).Y < 48.0);
 	TestEqual(TEXT("the head catches up after the travel time"),
 		WaterHoseCenter(MotionSample, LiveNozzle, MotionSample.End, 3.20, 1.0), MotionSample.End);
+	TestEqual(TEXT("the fresh pressure impulse remains pinned to the authoritative impact"),
+		WaterHoseCenter(MotionSample, LiveNozzle, MotionSample.End, 3.0, 1.0), MotionSample.End);
+
+	FWS2WeaponFx AimTurn = MotionSample;
+	AimTurn.Start = FVector2D::ZeroVector;
+	AimTurn.End = FVector2D(420.0, 80.0);
+	const FVector2D BeforeTurn(210.0, 0.0);
+	TestTrue(TEXT("the middle of the water carries its previous path through the pressure tick"),
+		WaterHoseCenter(AimTurn, FVector2D::ZeroVector, AimTurn.End, 3.0, 0.5).Equals(BeforeTurn));
+	TestTrue(TEXT("the middle of the water settles to the new path after the travel time"),
+		WaterHoseCenter(AimTurn, FVector2D::ZeroVector, AimTurn.End, 3.20, 0.5).Equals(FVector2D(210.0, 40.0)));
+
+	// Recreate fresh impulse frame 178 / draw frame 179. The wall is synthetic:
+	// this tests a possible cover-edge divergence, not an observed mis-hit.
+	const FVector2D AuthorityStart(29.417, 97.653);
+	const FVector2D RenderedStart(71.528, 135.244);
+	const FVector2D SampleTarget(-299.702, 667.429);
+	AWS2Arena::FBlock SyntheticEdge;
+	SyntheticEdge.Min = FVector2D(-105.0, 360.0);
+	SyntheticEdge.Max = FVector2D(-95.0, 400.0);
+	TArray<AWS2Arena::FBlock> SyntheticBlocks;
+	SyntheticBlocks.Add(SyntheticEdge);
+	WS2ProjectileCover::FHit AuthorityContact;
+	WS2ProjectileCover::FHit RenderContact;
+	TestFalse(TEXT("sampled authority ray clears the hypothetical cover edge"),
+		WS2ProjectileCover::FirstContact(AuthorityStart, SampleTarget, 0.f, SyntheticBlocks, AuthorityContact));
+	TestTrue(TEXT("the sampled visual ray can encounter that same edge"),
+		WS2ProjectileCover::FirstContact(RenderedStart, SampleTarget, 0.f, SyntheticBlocks, RenderContact));
 
 	AWS2Arena::FBlock Wall;
 	Wall.Min = FVector2D(210.0, -30.0);

@@ -346,11 +346,16 @@ FVector2D WS2WeaponVisual::WaterHoseCenter(const FWS2WeaponFx& Effect, const FVe
 	{
 		return Straight;
 	}
-	const double Blend = FMath::Clamp((Now - SpanSeconds * Along - Effect.PreviousHoseAt) / SampleInterval, 0.0, 1.0);
+	const double StreamPosition = FMath::Clamp(Along, 0.0, 1.0);
+	const double TravelSeconds = FMath::Max(0.001, SpanSeconds * StreamPosition);
+	const double Blend = FMath::SmoothStep(0.0, TravelSeconds, FMath::Max(0.0, Now - Effect.HoseSampleAt));
 	const FVector2D PreviousCenter = FMath::Lerp(Effect.PreviousHoseStart, Effect.PreviousHoseEnd, Along);
 	const FVector2D CurrentCenter = FMath::Lerp(Effect.Start, Effect.End, Along);
 	const FVector2D Offset = (PreviousCenter - CurrentCenter).GetClampedToMaxSize(128.0);
-	return Straight + Offset * ((1.0 - Blend) * FMath::SmoothStep(0.0, 0.46, Along));
+	// Bend only the body of the stream: both the live nozzle and the clipped
+	// impact remain anchored while water already in flight trails a moving aim.
+	const double BendEnvelope = 4.0 * StreamPosition * (1.0 - StreamPosition);
+	return Straight + Offset * ((1.0 - Blend) * BendEnvelope);
 }
 
 double WS2WeaponVisual::WaterJetFront(const FWS2WeaponFx& Effect, float Age)
