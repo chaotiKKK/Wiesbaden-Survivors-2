@@ -255,8 +255,11 @@ void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
 			FMath::UnwindDegrees(FRotator::DecompressAxisFromByte(Row.Pitch))};
 		const FPose Pose = Interpolate(Origin, Target, Alpha);
 		DisplayedProjectilePoses.Add(Row.VisualId, Pose);
+		// Pass a lightweight proof so the speed-dependent trail reads on LAN clients too.
+		FProjectile ClientProof;
+		ClientProof.Vel = FVector2D(Row.Vel.X, Row.Vel.Y);
 		RenderWeaponProjectile(Pose.Position, Row.Radius, Row.Style, Row.Silhouette, Pose.Heading,
-			Camera, nullptr, &ClientProjectileLayers, Pose.Pitch);
+			Camera, &ClientProof, &ClientProjectileLayers, Pose.Pitch);
 		if (bTraceMotion && Row.Silhouette == EWS2ProjectileSilhouette::Dart)
 		{
 			WS2PackageTrace::Write(FString::Printf(
@@ -347,7 +350,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 	// Motion-aware trail scale for the wake (low-brightness) parts. Authored
 	// trail length is preserved for the head; only the wake stretches with speed.
 	const double TrailSpeedFactor = FlightProof
-		? FMath::Clamp(static_cast<double>(FlightProof->Vel.Size()) / 900.0, 0.80, 1.30) : 1.0;
+		? FMath::Clamp(static_cast<double>(FlightProof->Vel.Size()) / 900.0, 0.80, 1.15) : 1.0;
 	for (int32 Index = 0; Index < Look.Parts.Num(); ++Index)
 	{
 		const FProjectilePart& Part = Look.Parts[Index];
@@ -403,7 +406,9 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		// dart slightly larger in both local and replicated projectile rendering.
 		const double AuthoredScale = Silhouette == ESilhouette::Dart ? 1.4 : 1.0;
 		const double WakeScale = bWake ? TrailSpeedFactor : 1.0;
-		const FVector2D PlanarSize = (Part.Size * WidthTaper * WakeScale) *
+		// Scale only the length (X) of the wake, keep width readable.
+		const FVector2D PlanarSize = FVector2D(Part.Size.X * WidthTaper.X * WakeScale,
+			Part.Size.Y * WidthTaper.Y) *
 			((bAuthoredPart ? AuthoredScale : SizeScale * ReadabilityScale) * Placement.Scale);
 		const double PartHeading = WrappedHeading + Part.YawOffset;
 		const FVector Scale = bAuthoredPart ? FVector(Placement.Scale * AuthoredScale) : FVector(PlanarSize, Depth) * 0.01;

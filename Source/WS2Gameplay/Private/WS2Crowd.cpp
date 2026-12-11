@@ -5372,6 +5372,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.Silhouette = Projectile.Silhouette;
 		Row.Heading = FRotator::CompressAxisToByte(FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X)));
 		Row.Pitch = FRotator::CompressAxisToByte(Projectile.FlightPitch());
+		Row.Vel = FVector(Projectile.Vel.X, Projectile.Vel.Y, 0.f);
 		NetProjectiles.Rows.Add(Row);
 	}
 
