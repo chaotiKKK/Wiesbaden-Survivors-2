@@ -266,6 +266,24 @@ void AWS2PlayerPawn::BuildHeroRig()
 				{
 					UpdateBladeForeground();
 				}
+#if !UE_BUILD_SHIPPING
+				static const bool bTraceHoseAnchor = FParse::Param(FCommandLine::Get(), TEXT("ws2hoseanchortrace"));
+				static int32 HoseFinalTraceCount = 0;
+				if (bTraceHoseAnchor && (GFrameCounter % 4u) == 0u && HoseFinalTraceCount < 750
+					&& GetPresentedWeaponId() == TEXT("loeschwasser"))
+				{
+					if (const TOptional<FVector> Nozzle = GetRenderedWeaponEmitter(TEXT("loeschwasser"), EWS2WeaponStyle::Water))
+					{
+						++HoseFinalTraceCount;
+						WS2PackageTrace::Write(FString::Printf(
+							TEXT("HOSE ALIGN FINAL frame=%llu role=%s pawn=%s nozzle=(%.3f,%.3f,%.3f) ")
+							TEXT("hand=(%.3f,%.3f,%.3f) correction=%.3f"),
+							GFrameCounter, HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(),
+							Nozzle->X, Nozzle->Y, Nozzle->Z, HandWorld.X, HandWorld.Y, HandWorld.Z,
+							FVector::Distance(HandWorld, PriorGrip)));
+					}
+				}
+#endif
 				static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2finalgriptrace"));
 				if (bTrace && WeaponFireView.FiredAt >= 0.f && FinalizedGripTraceCount < 240)
 				{

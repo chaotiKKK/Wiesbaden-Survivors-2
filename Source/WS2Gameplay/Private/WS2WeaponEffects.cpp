@@ -551,6 +551,25 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const TOptional<FVector> RenderedEmitter = Fx.WaterHoseOwner->GetRenderedWeaponEmitter(HoseId, EWS2WeaponStyle::Water);
 			const FVector Emitter = RenderedEmitter.IsSet() ? RenderedEmitter.GetValue()
 				: Fx.WaterHoseOwner->GetWeaponEmitterWorld(HoseId, FiredDirection, EWS2WeaponStyle::Water);
+#if !UE_BUILD_SHIPPING
+			static const bool bTraceHoseAnchor = FParse::Param(FCommandLine::Get(), TEXT("ws2hoseanchortrace"));
+			static int32 HoseAnchorTraceCount = 0;
+			if (bTraceHoseAnchor && (GFrameCounter % 4u) == 0u && HoseAnchorTraceCount < 750)
+			{
+				++HoseAnchorTraceCount;
+				const FVector AuthorityEmitter(ReplicatedFx.Start, ReplicatedFx.StartHeight);
+				const APlayerController* View = GetWorld()->GetFirstPlayerController();
+				FVector2D Screen = FVector2D::ZeroVector;
+				const bool bScreen = View && View->ProjectWorldLocationToScreen(Emitter, Screen);
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("HOSE ALIGN DRAW frame=%llu role=%s pawn=%s source=%s authority=(%.3f,%.3f,%.3f) ")
+					TEXT("draw=(%.3f,%.3f,%.3f) authorityGap=%.3f screen=%d screenPx=(%.2f,%.2f)"),
+					GFrameCounter, HasAuthority() ? TEXT("authority") : TEXT("client"),
+					*Fx.WaterHoseOwner->GetName(), RenderedEmitter.IsSet() ? TEXT("rendered") : TEXT("fallback"),
+					AuthorityEmitter.X, AuthorityEmitter.Y, AuthorityEmitter.Z, Emitter.X, Emitter.Y, Emitter.Z,
+					FVector::Distance(AuthorityEmitter, Emitter), bScreen ? 1 : 0, Screen.X, Screen.Y));
+			}
+#endif
 			Fx.Start = FVector2D(Emitter);
 			Fx.StartHeight = Emitter.Z;
 			if (FVector2D::DotProduct(Fx.End - Fx.Start, FiredDirection) <= 0.0)
