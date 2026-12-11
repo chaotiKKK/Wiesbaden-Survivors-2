@@ -1,4 +1,12 @@
-# Übergabe – Release-Kandidat 1.1.17 (11. Dezember 2026)
+# Übergabe – veröffentlichtes Release 1.1.17 (11. Dezember 2026)
+
+**Öffentlich:** [Geburtstagsedition 1.1.17](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.17) wurde am 11. Dezember 2026 um 14:09:25 Uhr (Europe/Berlin) veröffentlicht. Tag `v1.1.17` zeigt auf `ffa34aa25bb2421c28ec5ec64480532a11ba8faa`. Alle sieben Release-Dateien wurden vor und nach Veröffentlichung anhand Größe und GitHub-SHA-256 geprüft (`RELEASE_ALL_OK`). Windows-ZIP SHA-256 `4683cab8e23b092bc2625f4424e165f075650d27a3dad87e2e440fd6b4c9a52f`, Android-APK `f4b840c4c5a5d2fe55a426bde9a7dfff4365fb396cc7cc7f111e640727bc8cda`.
+
+Windows-Shipping und Android-ARM64 wurden mit UE 5.9 gebaut; die Android-APK (Paket `de.wiesbadensurvivors.ws2`, VersionCode 34) wurde auf dem angeschlossenen Gerät per ADB als Update installiert. 77 Unreal-Automationstests, 13 Android-Installer- und 84 LAN-/Release-Werkzeugtests bestanden. Der lokale Windows-Update-Probelauf prüfte Feed, Download, Hash, Entpacken und Neustart ohne erneuten Download (`D:/WS2-Update-Sim-1.1.17-release-20261211/update-report.json`). Echtes In-App-Update auf Android, aktueller Spiel- und Zweigeräte-LAN-Test bleiben offen; das Gerät war gesperrt.
+
+**Fortsetzung in Freebuff:** Der Laserzirkel-Arbeitsbaum `D:/WS2-LaserOrbit2Arc-20261211` wurde noch nicht übernommen; bei der Prüfung fanden sich fehlerhafte Testannahmen und eine Abweichung zwischen Effekt- und Schadenszeit/-position, deren Korrektur dort läuft. Henrys Geschirr-Kandidat liegt separat unter `D:/WS2-Henry-Rig-20261209/07-Kandidat-Geschirr/`, neue Titelmusik ebenfalls in separater Vorbereitung. Keine dieser Arbeiten ist im 1.1.17-Release enthalten. Ein natives Fire-TV-Paket ist nicht vorhanden und die vorhandene APK enthält ausschließlich arm64-v8a; Fire-TV-Modell, ABI, TV-Start und Fernbedienung sind ungeprüft.
+
+# Übergabe – ehemaliger Release-Kandidat 1.1.17
 
 Ausgehend vom veröffentlichten Commit `dcb807e` / Release 1.1.16 wurden Freebuffs Getränkekisten-Effekte und der Koop-Shooterfilter selektiv zusammengeführt. Kisten behalten Flächenschaden und Rückstoß, zeigen aber maximal vier detaillierte Kontaktfunken und einen kleineren Bruch. Für normale Flächenwaffen bleibt die direkte Trefferprüfung erhalten. Der Shooterfilter leitet die Spieler-ID für zuordenbare Waffentreffer zum lokalen Kamerafeedback weiter; Quellen ohne ID bleiben gemeinsam. Gleichzeitige Impacts können weiterhin im gemeinsamen Prioritätsslot zusammenfallen. Spiel- und LAN-Abnahme dieses Kandidaten stehen aus.
 
