@@ -181,7 +181,7 @@ namespace
 			SetVisibility(EVisibility::HitTestInvisible);
 			RegisterActiveTimer(0.25f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2AndroidDownloadQr::Animate));
 		}
-		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(258.f, 300.f); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
 		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
 			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
 		{
@@ -194,17 +194,27 @@ namespace
 			}
 			// Show for 16 seconds, then unobtrusively recur once every 90 seconds.
 			if (FMath::Fmod(FPlatformTime::Seconds() - StartedAt, 90.0) >= 16.0) return Layer;
-			const FVector2D Size = Geometry.GetLocalSize();
-			const double Module = FMath::FloorToDouble(FMath::Min(Size.X - 20.0, Size.Y - 56.0) / WS2AndroidDownloadQr::Size);
-			if (Module < 2.0) return Layer;
+			const FVector2D View = Geometry.GetLocalSize();
+			// Use the very same cover transform as the skyline. Place the card
+			// just above Ulrike's raised palm, not over the hand or navigation.
+			const FVector2D ArtSize(1670.0, 941.0);
+			const double Scale = FMath::Max(View.X / ArtSize.X, View.Y / ArtSize.Y);
+			const FVector2D Cover = ArtSize * Scale;
+			const FVector2D ArtOrigin = (View - Cover) * FVector2D(0.5, 0.30);
+			const FVector2D Palm = ArtOrigin + Cover * FVector2D(0.916, 0.276);
+			const double Module = Palm.Y >= 235.0 ? 3.0 : 2.0;
 			const double QrSize = Module * WS2AndroidDownloadQr::Size;
-			const FVector2D Origin((Size.X - QrSize) * 0.5, 31.0);
+			const FVector2D Size(QrSize + 50.0, QrSize + 45.0);
+			if (Palm.X < Size.X * 0.5 || Palm.X > View.X + Size.X * 0.5 || Palm.Y < Size.Y + 8.0) return Layer;
+			const FVector2D Card(FMath::Clamp(Palm.X - Size.X * 0.5, 8.0, View.X - Size.X - 8.0), Palm.Y - Size.Y - 6.0);
+			const FVector2D Origin = Card + FVector2D((Size.X - QrSize) * 0.5, 23.0);
 			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
-			FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(), White,
+			FSlateDrawElement::MakeBox(Elements, Layer,
+				Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Card)), White,
 				ESlateDrawEffect::None, FLinearColor(0.006f, 0.039f, 0.056f, 0.96f));
 			FSlateDrawElement::MakeText(Elements, Layer + 1,
-				Geometry.ToPaintGeometry(FVector2D(Size.X - 20.0, 24.0), FSlateLayoutTransform(FVector2D(10.0, 5.0))),
-				FString(TEXT("ANDROID-APK DOWNLOAD")), WS2InterfaceStyle::Font(15.f), ESlateDrawEffect::None, TitleAccent);
+				Geometry.ToPaintGeometry(FVector2D(Size.X - 12.0, 18.0), FSlateLayoutTransform(Card + FVector2D(6.0, 4.0))),
+				FString(TEXT("ANDROID DOWNLOAD")), WS2InterfaceStyle::Font(11.f), ESlateDrawEffect::None, TitleAccent);
 			FSlateDrawElement::MakeBox(Elements, Layer + 1,
 				Geometry.ToPaintGeometry(FVector2D(QrSize, QrSize), FSlateLayoutTransform(Origin)), White,
 				ESlateDrawEffect::None, FLinearColor::White);
@@ -222,8 +232,8 @@ namespace
 				}
 			}
 			FSlateDrawElement::MakeText(Elements, Layer + 3,
-				Geometry.ToPaintGeometry(FVector2D(Size.X - 20.0, 25.0), FSlateLayoutTransform(FVector2D(10.0, Origin.Y + QrSize + 5.0))),
-				FString(TEXT("MIT DEM HANDY SCANNEN")), WS2InterfaceStyle::Font(13.f, false), ESlateDrawEffect::None, TitleText);
+				Geometry.ToPaintGeometry(FVector2D(Size.X - 12.0, 18.0), FSlateLayoutTransform(Card + FVector2D(6.0, 25.0 + QrSize))),
+				FString(TEXT("MIT HANDY SCANNEN")), WS2InterfaceStyle::Font(10.f, false), ESlateDrawEffect::None, TitleText);
 			return Layer + 3;
 		}
 	private:
@@ -648,8 +658,8 @@ namespace
 							CloudBrush.Get(), ESlateDrawEffect::NoPixelSnapping, Tint);
 					}
 				}
-				const FVector2D Origins[] = {Locate(.563, .157), Locate(.721, .200), Locate(.867, .127)};
-				const FVector2D Impacts[] = {Locate(.621, .369), Locate(.687, .337), Locate(.791, .301)};
+				const FVector2D Origins[] = {Locate(.563, .157), Locate(.720, .201), Locate(.867, .127)};
+				const FVector2D Impacts[] = {Locate(.621, .352), Locate(.676, .339), Locate(.794, .342)};
 				const FLinearColor BeamColors[] = {FLinearColor(.91f, .27f, 1.f), FLinearColor(.64f, .36f, 1.f),
 					FLinearColor(1.f, .30f, .87f)};
 				for (int32 Beam = 0; Beam < UE_ARRAY_COUNT(Origins); ++Beam)
@@ -657,6 +667,11 @@ namespace
 					const double Phase = FMath::Fmod(Elapsed + 1.35 * Beam, 4.65);
 					const FLinearColor Color = BeamColors[Beam];
 					const FVector2D Impact = Impacts[Beam];
+					// Keep the illustrated beams alive between bursts. These lines share
+					// the artwork's emitter/impact anchors, including the distant UFO.
+					const float Pulse = 0.22f + 0.16f * (0.5f + 0.5f * FMath::Sin(Elapsed * 3.2 + Beam * 1.7));
+					Line({Origins[Beam], Impact}, Color.CopyWithNewOpacity(Pulse * 0.45f), 7.f, 4);
+					Line({Origins[Beam], Impact}, Color.CopyWithNewOpacity(Pulse), 2.f, 5);
 					if (Phase < 0.80)
 					{
 						const double Head = Phase / 0.80;
@@ -1075,7 +1090,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			]
 		]
 #if PLATFORM_WINDOWS
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24.f, 24.f)
+		+ SOverlay::Slot()
 		[
 			SNew(SWS2AndroidDownloadQr)
 		]
