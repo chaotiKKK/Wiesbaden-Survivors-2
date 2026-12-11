@@ -658,6 +658,15 @@ namespace
 							CloudBrush.Get(), ESlateDrawEffect::NoPixelSnapping, Tint);
 					}
 				}
+				// Wind-blown sparks add movement even between the UFO salvos.
+				for (int32 Spark = 0; Spark < 12; ++Spark)
+				{
+					const double Travel = FMath::Fmod(Elapsed * (0.025 + 0.003 * (Spark % 3)) + Spark * 0.137, 1.0);
+					const double X = 0.35 + Travel * 0.60;
+					const double Y = 0.08 + 0.035 * (Spark % 7) + 0.010 * FMath::Sin(Elapsed * 1.8 + Spark);
+					const float Glow = 0.32f + 0.22f * FMath::Sin(Elapsed * 2.4 + Spark);
+					Line({Locate(X, Y), Locate(X - 0.007, Y - 0.003)}, FLinearColor(1.f, .55f, .22f, Glow), 1.6f, 5);
+				}
 				const FVector2D Origins[] = {Locate(.563, .157), Locate(.720, .201), Locate(.867, .127)};
 				const FVector2D Impacts[] = {Locate(.621, .352), Locate(.676, .339), Locate(.794, .342)};
 				const FLinearColor BeamColors[] = {FLinearColor(.91f, .27f, 1.f), FLinearColor(.64f, .36f, 1.f),
