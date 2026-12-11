@@ -56,6 +56,8 @@ struct FWS2WeaponFireView
 	GENERATED_BODY()
 
 	UPROPERTY() FName WeaponId = NAME_None;
+	// Slot identity keeps identical weapons and remote presentation distinct.
+	UPROPERTY() int32 WeaponSlot = INDEX_NONE;
 	UPROPERTY() FVector2D Direction = FVector2D(1.0, 0.0);
 	UPROPERTY() float FiredAt = -1.f;
 	UPROPERTY() uint16 Sequence = 0;

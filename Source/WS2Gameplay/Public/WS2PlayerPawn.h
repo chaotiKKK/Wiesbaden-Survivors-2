@@ -79,9 +79,9 @@ public:
 	void Heal(float Amount);
 	void ReviveAt(const FVector& Location);
 	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
-	void PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	void PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style, int32 Slot = INDEX_NONE);
 	bool HasWaterAbilityPressure() const;
-	void PrepareDartThrow(const FVector2D& Direction, float Delay);
+	void PrepareDartThrow(const FVector2D& Direction, float Delay, int32 Slot = INDEX_NONE);
 	void CancelDartThrow();
 	void RefreshDartMagazineView();
 	int32 GetDartRoundsRemaining() const { return DartRoundsRemaining; }
@@ -89,7 +89,9 @@ public:
 	/** True when the last reload proof captured the held weapon visible. */
 	bool WasReloadPoseCaptured() const { return bReloadPoseCaptured; }
 	void SetReloadPoseCaptured(bool bCaptured) { bReloadPoseCaptured = bCaptured; }
-	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style);
+	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style, int32 Slot = INDEX_NONE);
+	int32 GetWeaponSlot(const UWS2WeaponComponent* Candidate) const;
+	int32 ResolveWeaponSlot(const FString& Id, int32 PreferredSlot = INDEX_NONE) const;
 	TOptional<FVector> GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const;
 	FVector GetEyeBeamOrigin(const FVector2D& Direction) const;
 	FString GetPresentedWeaponId() const;
@@ -266,7 +268,7 @@ private:
 	TOptional<FVector> HeroAimGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
 	void UpdateWeaponPresentation();
 	void UpdateBladeForeground();
-	void UpdateCarriedWeaponPresentation(FName HeldKey);
+	void UpdateCarriedWeaponPresentation(int32 HeldSlot);
 	FVector2D ResolveWeaponFacing(const FString& Id, float Phase);
 	void ApplyMovementStep(float DeltaSeconds, const FVector2D& Direction);
 	void UpdateFootsteps(const FVector2D& PreviousPosition, bool bMoving, float DeltaSeconds);

@@ -136,10 +136,10 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 		Pawn->PlayWeaponAttack(TEXT("shotgun"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Scatter);
 		Pawn->UpdateWeaponPresentation();
 		const UStaticMesh* FiredMesh = Pawn->HeldWeapon->GetStaticMesh();
-		TestTrue(TEXT("firing moves the mesh from the mount into the hand without a duplicate"),
+		TestTrue(TEXT("firing replaces exactly the secondary slot without a duplicate"),
 			Reserve->bHiddenInGame && FiredMesh == SecondaryMesh);
 		const auto* PrimaryMount = FindObjectFast<UStaticMeshComponent>(Pawn, FName(TEXT("CarriedWeapon0")));
-		TestTrue(TEXT("the primary is carried while the secondary is in hand"),
+		TestTrue(TEXT("the primary stays visible while the secondary is active"),
 			PrimaryMount && !PrimaryMount->bHiddenInGame && PrimaryMount->GetStaticMesh());
 		TestTrue(TEXT("recycle the last presented secondary"), Pawn->RecycleSecondaryWeapon(1));
 		Pawn->UpdateWeaponPresentation();
@@ -148,6 +148,31 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 			Reserve->bHiddenInGame && Pawn->GetPresentedWeaponId() == TEXT("dart") &&
 			ReequippedMesh && ReequippedMesh != SecondaryMesh);
 	}
+	// Six separate slots remain visible, even when IDs happen to match.
+	Pawn->CarriedWeaponIds.Init(FName(TEXT("shotgun")), 6);
+	Pawn->PlayWeaponAttack(TEXT("shotgun"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Scatter, 2);
+	Pawn->UpdateWeaponPresentation();
+	TArray<FVector> RingPositions;
+	for (int32 Slot = 0; Slot < 6; ++Slot)
+	{
+		const FName Name(*FString::Printf(TEXT("CarriedWeapon%d"), Slot));
+		const UStaticMeshComponent* Carry = FindObjectFast<UStaticMeshComponent>(Pawn, Name);
+		if (!TestNotNull(TEXT("ring component exists"), Carry)) continue;
+		TestEqual(TEXT("only the active slot is replaced by the firing mesh"), Carry->bHiddenInGame, Slot == 2);
+		RingPositions.Add(Slot == 2 ? Pawn->HeldWeapon->GetComponentLocation() : Carry->GetComponentLocation());
+	}
+	TestEqual(TEXT("all six slots have a visible position"), RingPositions.Num(), 6);
+	for (int32 A = 0; A < RingPositions.Num(); ++A)
+	{
+		for (int32 B = A + 1; B < RingPositions.Num(); ++B)
+		{
+			TestTrue(TEXT("weapon slots remain separated"), FVector::Dist2D(RingPositions[A], RingPositions[B]) > 40.0);
+		}
+	}
+	TestEqual(TEXT("the active duplicate is identified by its slot"), Pawn->WeaponFireView.WeaponSlot, 2);
+	const FVector ShotOrigin = Pawn->GetWeaponEmitterWorld(TEXT("shotgun"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Scatter, 2);
+	const TOptional<FVector> VisibleOrigin = Pawn->GetRenderedWeaponEmitter(TEXT("shotgun"), EWS2WeaponStyle::Scatter);
+	TestTrue(TEXT("shot origin agrees with the active weapon"), VisibleOrigin.IsSet() && FVector::Dist(ShotOrigin, VisibleOrigin.GetValue()) < 4.0);
 	World->DestroyWorld(false);
 	return true;
 }

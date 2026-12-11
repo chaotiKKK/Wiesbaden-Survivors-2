@@ -193,7 +193,7 @@ void UWS2WeaponComponent::StartDartThrow(const FVector2D& From, const FVector2D&
 	PendingDartOffset = Offset.IsNearlyZero() ? OwnerPawn->GetAimDir() * GetRange() : Offset;
 	bManualDartThrow = bFromInput;
 	Cooldown = WS2WeaponVisual::DartWindupSeconds;
-	OwnerPawn->PrepareDartThrow(PendingDartOffset.GetValue().GetSafeNormal(), Cooldown);
+	OwnerPawn->PrepareDartThrow(PendingDartOffset.GetValue().GetSafeNormal(), Cooldown, OwnerPawn->GetWeaponSlot(this));
 }
 
 void UWS2WeaponComponent::CancelDartThrow()
@@ -601,7 +601,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			return;
 		}
-		const FVector Nozzle = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
+		const FVector Nozzle = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 		const FVector2D Start = Arena->WorldToArena(FVector2D(Nozzle));
 		const FVector2D ToTarget = Target - Start;
 		const FVector2D Aim = FVector2D::DotProduct(ToTarget, Direction) > 0.0 ? ToTarget.GetSafeNormal() : Direction;
@@ -628,7 +628,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	else if (Kind == TEXT("hitscan"))
 	{
 		const float Range = FMath::Max(900.f, GetRange() * 2.f);
-		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
+		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 		Crowd->RegisterShot();
 		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, From, From + Direction * Range, 0.f, 0.f, &Emitter);
 		Hits = Crowd->DamageLine(From, Direction, Range, Damage, bCrit,
@@ -650,7 +650,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	{
 		const int32 Links = FMath::Max(1, FMath::RoundToInt(TierData.Chain > 0.f ? TierData.Chain : 3.f));
 		const float LinkRange = ChainRange(TierData);
-		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
+		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 		Crowd->RegisterShot();
 		Hits = Crowd->DamageChain(From, Damage, Links, LinkRange, bCrit, TierData.Element,
 			FMath::Max(0.35f, TierData.Stun), TierData.ArmorPierce, DamageDealt, Style, &Emitter, OwnerPawn);
@@ -695,7 +695,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			Silhouette = EWS2ProjectileSilhouette::Crate;
 		}
-		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style);
+		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 		if (!bDart && !bCrate)
 		{
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
@@ -728,7 +728,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	}
 	else
 	{
-		OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style);
+		OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 	}
 	if (Def->Id == TEXT("chaingun"))
 	{
