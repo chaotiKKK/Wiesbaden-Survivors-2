@@ -21,13 +21,16 @@ struct FWS2PendingCameraImpact
 {
 	FVector2D ArenaPosition = FVector2D::ZeroVector;
 	EWS2CameraImpactKind Kind = EWS2CameraImpactKind::None;
+	// -1 means the impact is shared with every client (no specific shooter).
+	int32 ShooterPlayerId = -1;
 
-	void Offer(EWS2CameraImpactKind Candidate, const FVector2D& Position)
+	void Offer(EWS2CameraImpactKind Candidate, const FVector2D& Position, int32 InShooterPlayerId = -1)
 	{
 		if (Candidate > Kind)
 		{
 			Kind = Candidate;
 			ArenaPosition = Position;
+			ShooterPlayerId = InShooterPlayerId;
 		}
 	}
 };
@@ -42,4 +45,6 @@ struct FWS2CameraImpact
 	UPROPERTY() int32 RunSerial = 0;
 	UPROPERTY() float ServerTime = 0.f;
 	UPROPERTY() EWS2CameraImpactKind Kind = EWS2CameraImpactKind::None;
+	// -1 means the impact is shared with every client (no specific shooter).
+	UPROPERTY() int32 ShooterPlayerId = -1;
 };

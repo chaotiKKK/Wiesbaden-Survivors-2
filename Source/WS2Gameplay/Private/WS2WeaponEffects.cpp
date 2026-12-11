@@ -1055,17 +1055,19 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		}
 		case EWS2WeaponFxKind::CrateBurst:
 		{
-			const double Diameter = Fx.Size * FMath::Lerp(0.66, 1.28, Motion);
+			// Four fragments on a narrower break: the same read as before, without
+			// filling a crowded screen corner.
+			const double Diameter = Fx.Size * FMath::Lerp(0.58, 1.08, Motion);
 			Sprite(Fx.Start, 3, 0.0, Diameter, Diameter, Fx.StartHeight);
-			for (int32 Index = 0; Index < 6; ++Index)
+			for (int32 Index = 0; Index < 4; ++Index)
 			{
-				const double FragmentHeading = Index * 60.0 + 13.0;
+				const double FragmentHeading = Index * 90.0 + 13.0;
 				const FVector2D Travel = FVector2D(1.0, 0.0).GetRotated(FragmentHeading);
-				const double Reach = Fx.Size * (0.50 + 0.06 * (Index % 4));
+				const double Reach = Fx.Size * (0.42 + 0.05 * (Index % 2));
 				const FVector2D End = Fx.Start + Travel * (7.0 + Reach * Motion);
-				const double Height = Fx.StartHeight + FMath::Sin(UE_PI * Motion) * (12.0 + 5.0 * (Index % 3));
-				Segment(End - Travel * FMath::Lerp(16.0, 5.0, Motion), End,
-					FMath::Lerp(4.8, 1.35, Motion), Index % 3 == 0, Height - 3.0, Height);
+				const double Height = Fx.StartHeight + FMath::Sin(UE_PI * Motion) * (11.0 + 4.0 * (Index % 2));
+				Segment(End - Travel * FMath::Lerp(14.0, 5.0, Motion), End,
+					FMath::Lerp(4.6, 1.35, Motion), Index % 2 == 0, Height - 3.0, Height);
 			}
 			break;
 		}

@@ -612,7 +612,7 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 		AbilityEmitter = EAbilityEmitter::None;
 		float DamageDealt = 0.f;
 		if (!bHasTarget || !Crowd->HitBullseyeTarget(BullseyeTargetSlot, BullseyeTargetLife, At, AbilityEmitterPower,
-			Target, DamageDealt))
+			Target, DamageDealt, this))
 		{
 			WS2PackageTrace::Write(FString::Printf(TEXT("DART VOLLEY CANCEL serial=%d reason=no_target"), HeroAbilitySequence));
 			return;

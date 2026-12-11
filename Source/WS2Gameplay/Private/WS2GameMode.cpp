@@ -902,7 +902,7 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	{
 		RequestHitStop(Crowd->ConsumeHitStop());
 		const FWS2PendingCameraImpact Impact = Crowd->ConsumeCameraImpact();
-		QueueCameraImpact(Impact.ArenaPosition, Impact.Kind);
+		QueueCameraImpact(Impact.ArenaPosition, Impact.Kind, Impact.ShooterPlayerId);
 	}
 	FlushCameraImpact(Now);
 
@@ -3110,9 +3110,9 @@ void AWS2GameMode::WriteArenaResult()
 		WS2::FDatabase::Get().Elements.Num());
 }
 
-void AWS2GameMode::QueueCameraImpact(const FVector2D& ArenaPosition, EWS2CameraImpactKind Kind)
+void AWS2GameMode::QueueCameraImpact(const FVector2D& ArenaPosition, EWS2CameraImpactKind Kind, int32 ShooterPlayerId)
 {
-	PendingCameraImpact.Offer(Kind, ArenaPosition);
+	PendingCameraImpact.Offer(Kind, ArenaPosition, ShooterPlayerId);
 }
 
 void AWS2GameMode::FlushCameraImpact(double Now)
@@ -3133,6 +3133,7 @@ void AWS2GameMode::FlushCameraImpact(double Now)
 	Packet.WorldOrigin = FVector(FMath::RoundToDouble(WorldOrigin.X * 10.0) * 0.1,
 		FMath::RoundToDouble(WorldOrigin.Y * 10.0) * 0.1, 0.0);
 	Packet.Kind = Candidate.Kind;
+	Packet.ShooterPlayerId = Candidate.ShooterPlayerId;
 	Packet.Sequence = ++CameraImpactSequence;
 	Packet.RunSerial = RunSerial;
 	Packet.ServerTime = NetState->GetServerWorldTimeSeconds();

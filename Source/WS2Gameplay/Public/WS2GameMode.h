@@ -53,7 +53,7 @@ public:
 	void OnPlayerDown(AWS2PlayerPawn* DownedPawn);
 	void OnWaveCleared(bool bBossDefeated = false);
 	void OnWaveStarted(int32 Wave, float Duration);
-	void QueueCameraImpact(const FVector2D& ArenaPosition, EWS2CameraImpactKind Kind);
+	void QueueCameraImpact(const FVector2D& ArenaPosition, EWS2CameraImpactKind Kind, int32 ShooterPlayerId = -1);
 	void RequestHitStop(float Seconds);
 	void OnSliceComplete();
 	/** Labels the current frame for the frame-time proof (wave, shop, first-use...). */

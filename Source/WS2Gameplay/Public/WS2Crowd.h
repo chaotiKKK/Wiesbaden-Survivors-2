@@ -194,20 +194,22 @@ public:
 		uint64& OutLife, FVector2D& OutPosition) const;
 	bool GetBullseyeTarget(int32 Slot, uint64 Life, FVector2D& OutPosition) const;
 	bool HitBullseyeTarget(int32 Slot, uint64 Life, const FVector2D& From, float VolleyDamage,
-		FVector2D& OutPosition, float& OutDamageDealt);
+		FVector2D& OutPosition, float& OutDamageDealt, AWS2PlayerPawn* Shooter = nullptr);
 
 	/** Each returns bodies hit and can add the enemy HP removed to a shared accumulator. */
 	int32 DamageArc(const FVector2D& From, const FVector2D& Dir, float Range, float ArcDegrees,
 		float Damage, bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 		float ArmorPierce, float Knockback, float* DamageDealt = nullptr,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr);
 	int32 DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
 		const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
 		float* DamageDealt = nullptr, EWS2WeaponStyle Style = EWS2WeaponStyle::Count,
-		float Knockback = 0.f, float HalfWidth = 28.f, bool bRespectCover = false, float CoverSafePush = 0.f);
+		float Knockback = 0.f, float HalfWidth = 28.f, bool bRespectCover = false, float CoverSafePush = 0.f,
+		AWS2PlayerPawn* Shooter = nullptr);
 	int32 DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit, const FString& Element,
 		float SlowTime, float BurnDps, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, bool bRespectCover = false, float Knockback = 0.f);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, bool bRespectCover = false, float Knockback = 0.f,
+		AWS2PlayerPawn* Shooter = nullptr, int32 MaxDetailedContacts = 0);
 	/** Ability rings and cones affect live enemy bodies on the authority. MarkBonus is fractional. */
 	int32 ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius, float ArcDegrees,
 		float Damage, float SlowSeconds, float StunSeconds, float PushDistance, float MarkSeconds, float MarkBonus,
@@ -217,7 +219,8 @@ public:
 
 	int32 DamageChain(const FVector2D& From, float Damage, int32 Links, float ChainRange, bool bCrit,
 		const FString& Element, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FVector* VisualOrigin = nullptr);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FVector* VisualOrigin = nullptr,
+		AWS2PlayerPawn* Shooter = nullptr);
 	bool HealEnemiesNear(const FVector2D& Center, float Radius, float Amount);
 
 	void RegisterShot(int32 Count = 1) { ProjectileFires += FMath::Max(0, Count); }
@@ -316,6 +319,7 @@ public:
 		float BurnTime = 0.f;
 		float BurnDps = 0.f;
 		EWS2WeaponStyle BurnStyle = EWS2WeaponStyle::Count;
+		TWeakObjectPtr<AWS2PlayerPawn> BurnShooter;
 		float ShockTime = 0.f;
 		float AbilityStunTime = 0.f;
 		float AbilityMarkTime = 0.f;
@@ -549,7 +553,7 @@ private:
 	bool DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, const FVector2D& Fallback,
 		float PushDistance) const;
 	void KillEnemy(int32 Index, const FVector2D& FinalBlow = FVector2D::ZeroVector,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr);
 	void InitEnemyDefeatMeshes();
 	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def, const FVector2D& FinalBlow,
 		EWS2WeaponStyle Style);
@@ -563,7 +567,8 @@ private:
 	float DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
 		const FString& Element = FString(), float SlowTime = 0.f, float BurnDps = 0.f,
 		float StunTime = 0.f, float ArmorPierce = 0.f, bool bPeriodic = false,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FProjectile* Projectile = nullptr);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FProjectile* Projectile = nullptr,
+		AWS2PlayerPawn* Shooter = nullptr, bool bEmitContact = true);
 
 	UInstancedStaticMeshComponent* EnsureEnemyMesh(int32 DefIndex);
 	UInstancedStaticMeshComponent* EnsureBossMesh(int32 BossDefIndex);

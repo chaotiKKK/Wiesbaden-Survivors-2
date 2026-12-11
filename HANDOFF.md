@@ -1,4 +1,12 @@
-# Übergabe – aktueller Stand 1.1.16
+# Übergabe – Release-Kandidat 1.1.17 (11. Dezember 2026)
+
+Ausgehend vom veröffentlichten Commit `dcb807e` / Release 1.1.16 wurden Freebuffs Getränkekisten-Effekte und der Koop-Shooterfilter selektiv zusammengeführt. Kisten behalten Flächenschaden und Rückstoß, zeigen aber maximal vier detaillierte Kontaktfunken und einen kleineren Bruch. Für normale Flächenwaffen bleibt die direkte Trefferprüfung erhalten. Der Shooterfilter leitet die Spieler-ID für zuordenbare Waffentreffer zum lokalen Kamerafeedback weiter; Quellen ohne ID bleiben gemeinsam. Gleichzeitige Impacts können weiterhin im gemeinsamen Prioritätsslot zusammenfallen. Spiel- und LAN-Abnahme dieses Kandidaten stehen aus.
+
+Freebuff arbeitet separat an der serverautoritativen Anpassung des Laserzirkels an seine zwei sichtbaren Bögen und an Henrys Pullovertextur. Nicht fertige Nebenarbeiten nicht durch blindes Cherry-Picking übernehmen. Der gesicherte ursprüngliche Kisten-Diff liegt unter `D:/WS2-Freebuff-Codex/RELEASE-UNCOMMITTED-20261211.patch`; der isolierte Zusammenführungskandidat unter `C:/Users/HP/.codex/worktrees/ws2-coop-impact-20261211/WiesbadenSurvivors2`.
+
+13 Android-Installer-Werkzeugtests und 84 LAN-/Release-Werkzeugtests bestanden am 11. Dezember; sie belegen keinen Geräte- oder LAN-Lauf. GitHub Actions wartet auf einen nicht registrierten selbstgehosteten `unreal-5.8`-Runner. Den aktuellen Build- und Veröffentlichungsstand anhand der Logs und GitHub prüfen, nicht aus diesem Kandidatentext ableiten.
+
+# Übergabe – Stand 1.1.16
 
 Stand 10. Dezember 2026: 1.1.16 ist als nächster Release-Kandidat vorbereitet. Gegenüber 1.1.15: Laserzirkel und weitere Flächenwaffen abgeschwächt; Kamera näher und Spawn-Abstand angepasst; Titelmusik auf das bereitgestellte Steel and Nerve umgestellt; texturierte Böden per dezenter transparenter Bodenfläche aufgehellt. Die Bodenfläche verursacht einen zusätzlichen transparenten Drawcall.
 

@@ -4,8 +4,10 @@
 #include "WS2Audio.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "WS2ArenaCamera.h"
 #include "WS2CameraImpact.h"
+#include "WS2CameraImpactFilter.h"
 #include "WS2PackageTrace.h"
 
 AWS2GameState::AWS2GameState()
@@ -53,6 +55,14 @@ void AWS2GameState::MulticastCameraImpact_Implementation(const FWS2CameraImpact&
 	{
 		APlayerController* Local = It->Get();
 		if (!Local || !Local->IsLocalController())
+		{
+			continue;
+		}
+		// A hit that names a specific shooter only shakes that player's camera;
+		// shared impacts (ShooterPlayerId == -1) keep the old team-wide feel.
+		const APlayerState* LocalState = Local->GetPlayerState<APlayerState>();
+		const int32 LocalPlayerId = LocalState ? LocalState->GetPlayerId() : -1;
+		if (!WS2CameraImpact::ShouldApply(Impact.ShooterPlayerId, LocalPlayerId))
 		{
 			continue;
 		}
