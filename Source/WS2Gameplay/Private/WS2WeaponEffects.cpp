@@ -558,9 +558,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			{
 				++HoseAnchorTraceCount;
 				const FVector AuthorityEmitter(ReplicatedFx.Start, ReplicatedFx.StartHeight);
-				const APlayerController* View = GetWorld()->GetFirstPlayerController();
+				const APlayerController* ViewController = GetWorld()->GetFirstPlayerController();
 				FVector2D Screen = FVector2D::ZeroVector;
-				const bool bScreen = View && View->ProjectWorldLocationToScreen(Emitter, Screen);
+				const bool bScreen = ViewController && ViewController->ProjectWorldLocationToScreen(Emitter, Screen);
 				WS2PackageTrace::Write(FString::Printf(
 					TEXT("HOSE ALIGN DRAW frame=%llu role=%s pawn=%s source=%s authority=(%.3f,%.3f,%.3f) ")
 					TEXT("draw=(%.3f,%.3f,%.3f) authorityGap=%.3f screen=%d screenPx=(%.2f,%.2f)"),
