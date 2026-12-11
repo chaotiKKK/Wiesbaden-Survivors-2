@@ -22,8 +22,8 @@ WEAPONS = ROOT / "Content" / "Data" / "weapons.json"
 LEGENDARY_PREFIX = "leg_"
 NON_LEGENDARY_T3_CAP = 500.0
 LEGENDARY_T3_CAP = 1000.0
-EXPECTED_WEAPONS = 43
-EXPECTED_TIERS = 172
+EXPECTED_WEAPONS = 45
+EXPECTED_TIERS = 180
 # Measured hulls from the 9 December 2026 catalog, roughly 5-13% above the
 # current maximum. They freeze T0-T3 until a deliberate data change updates
 # this table together with the document and tests.
