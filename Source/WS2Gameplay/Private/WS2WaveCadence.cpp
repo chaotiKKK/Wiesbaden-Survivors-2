@@ -36,6 +36,8 @@ namespace WS2::WaveCadence
 		constexpr float HealthPerWave = 0.18f;
 		constexpr float DamageBase = 1.18f;
 		constexpr float DamagePerWave = 0.03f;
+		constexpr float OpeningDamageFactor = 0.60f;
+		constexpr float SecondWaveDamageFactor = 0.85f;
 		constexpr float PartyHealthStep = 0.09f;
 		constexpr float PartyDamageStep = 0.06f;
 		// The roster formula was tuned against a 40 s wave. The Brotato clock
@@ -146,7 +148,10 @@ namespace WS2::WaveCadence
 	float EnemyDamageScale(int32 Wave, int32 PlayerCount)
 	{
 		const float CampaignPressure = DamageBase + DamagePerWave * (FMath::Clamp(Wave, 1, 20) - 1);
-		return CampaignPressure * (1.f + PartyDamageStep * (FMath::Clamp(PlayerCount, 1, 4) - 1));
+		// Give players one wave to learn the controls, then quickly raise pressure.
+		// These values are playtest starting points, not device-playtest results.
+		const float OpeningScale = Wave <= 1 ? OpeningDamageFactor : (Wave == 2 ? SecondWaveDamageFactor : 1.f);
+		return CampaignPressure * (1.f + PartyDamageStep * (FMath::Clamp(PlayerCount, 1, 4) - 1)) * OpeningScale;
 	}
 
 	float VolleyDamage(float FlatDamage, float DamageScale)

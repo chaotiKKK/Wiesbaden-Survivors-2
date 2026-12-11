@@ -99,14 +99,32 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		FMath::IsNearlyEqual(NewBeatTempo, OldBeatTempo, 0.1f));
 	TestTrue(TEXT("Co-op and advancing waves both raise combat endurance"),
 		EnemyHealthScale(5, 2) > EnemyHealthScale(5, 1) && EnemyHealthScale(5, 1) > EnemyHealthScale(1, 1));
-	TestTrue(TEXT("The opening hit uses the measured 0.2 relief"),
-		FMath::IsNearlyEqual(EnemyDamageScale(1, 1), 0.236f, 0.01f));
-	TestTrue(TEXT("The no-heal proof pins wave 2 at 0.5 of the campaign curve"),
-		FMath::IsNearlyEqual(EnemyDamageScale(2, 1), 0.605f, 0.01f));
+	TestTrue(TEXT("The first-wave introduction uses the 0.6 playtest factor"),
+		FMath::IsNearlyEqual(EnemyDamageScale(1, 1), 0.708f, 0.001f));
+	TestTrue(TEXT("Wave 2 raises pressure using the 0.85 playtest factor"),
+		FMath::IsNearlyEqual(EnemyDamageScale(2, 1), 1.0285f, 0.001f));
 	TestTrue(TEXT("Wave 2 stays far above the opening introduction"),
 		EnemyDamageScale(2, 1) > 1.25f * EnemyDamageScale(1, 1));
 	TestTrue(TEXT("Wave 3 keeps more pressure than wave 2"),
 		EnemyDamageScale(3, 1) > EnemyDamageScale(2, 1));
+	TestTrue(TEXT("Wave 3 uses the full campaign damage curve"),
+		FMath::IsNearlyEqual(EnemyDamageScale(3, 1), 1.24f, 0.001f));
+	TestTrue(TEXT("Waves below one use the opening damage"),
+		FMath::IsNearlyEqual(EnemyDamageScale(0, 1), EnemyDamageScale(1, 1), 0.001f));
+	for (int32 Players = 1; Players <= 4; ++Players)
+	{
+		const float PartyScale = 1.f + 0.06f * (Players - 1);
+		TestTrue(TEXT("Opening damage scales with party size"),
+			FMath::IsNearlyEqual(EnemyDamageScale(1, Players), 0.708f * PartyScale, 0.001f));
+		TestTrue(TEXT("Second wave scales with party size"),
+			FMath::IsNearlyEqual(EnemyDamageScale(2, Players), 1.0285f * PartyScale, 0.001f));
+		for (int32 Wave = 3; Wave <= 20; ++Wave)
+		{
+			const float Expected = (1.18f + 0.03f * (Wave - 1)) * PartyScale;
+			TestTrue(TEXT("Later waves retain the campaign curve"),
+				FMath::IsNearlyEqual(EnemyDamageScale(Wave, Players), Expected, 0.001f));
+		}
+	}
 	TestEqual(TEXT("The opening wave runs twenty seconds"), WaveDurationSeconds(1, 20), 20.f);
 	TestEqual(TEXT("Wave eight runs fifty-five seconds"), WaveDurationSeconds(8, 20), 55.f);
 	TestEqual(TEXT("The regular clock caps at sixty seconds"), WaveDurationSeconds(9, 20), 60.f);

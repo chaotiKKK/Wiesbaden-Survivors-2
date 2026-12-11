@@ -4,6 +4,8 @@ Ausgehend vom veröffentlichten Commit `dcb807e` / Release 1.1.16 wurden Freebuf
 
 Freebuff arbeitet separat an der serverautoritativen Anpassung des Laserzirkels an seine zwei sichtbaren Bögen und an Henrys Pullovertextur. Nicht fertige Nebenarbeiten nicht durch blindes Cherry-Picking übernehmen. Der gesicherte ursprüngliche Kisten-Diff liegt unter `D:/WS2-Freebuff-Codex/RELEASE-UNCOMMITTED-20261211.patch`; der isolierte Zusammenführungskandidat unter `C:/Users/HP/.codex/worktrees/ws2-coop-impact-20261211/WiesbadenSurvivors2`.
 
+Die zuvor entfernte Einstiegserleichterung ist als neuer Playtest-Vorschlag wieder abgestuft: Welle 1 erhält Faktor 0,60, Welle 2 Faktor 0,85, danach gilt die volle Kampagnenkurve. Im Solospiel ergibt das 0,708 / 1,0285 / 1,24 gegenüber zuvor 1,18 / 1,21 / 1,24; ein echter Balancing-Lauf dazu steht aus. Die alten Testwerte 0,236 / 0,605 stammten aus einem älteren Versuch und wurden nicht als aktuelle Messung ausgegeben.
+
 13 Android-Installer-Werkzeugtests und 84 LAN-/Release-Werkzeugtests bestanden am 11. Dezember; sie belegen keinen Geräte- oder LAN-Lauf. GitHub Actions wartet auf einen nicht registrierten selbstgehosteten `unreal-5.8`-Runner. Den aktuellen Build- und Veröffentlichungsstand anhand der Logs und GitHub prüfen, nicht aus diesem Kandidatentext ableiten.
 
 # Übergabe – Stand 1.1.16

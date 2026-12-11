@@ -60,6 +60,8 @@ class Curve:
         self.health_step = read_scalar(CADENCE, "HealthPerWave")
         self.damage_base = read_scalar(CADENCE, "DamageBase")
         self.damage_step = read_scalar(CADENCE, "DamagePerWave")
+        self.opening_damage = read_scalar(CADENCE, "OpeningDamageFactor")
+        self.second_wave_damage = read_scalar(CADENCE, "SecondWaveDamageFactor")
         self.party_health = read_scalar(CADENCE, "PartyHealthStep")
         self.party_damage = read_scalar(CADENCE, "PartyDamageStep")
         self.armor_scale = read_scalar(CROWD, "ArmorMitigationPerPoint")
@@ -70,8 +72,9 @@ class Curve:
             * (1.0 + self.party_health * (min(max(players, 1), 4) - 1))
 
     def damage(self, wave: int, players: int = 1) -> float:
+        opening = self.opening_damage if wave <= 1 else self.second_wave_damage if wave == 2 else 1.0
         return (self.damage_base + self.damage_step * (min(max(wave, 1), 20) - 1)) \
-            * (1.0 + self.party_damage * (min(max(players, 1), 4) - 1))
+            * (1.0 + self.party_damage * (min(max(players, 1), 4) - 1)) * opening
 
     def mitigate(self, damage: float, armor: float, pierce: float = 0.0) -> float:
         if damage <= 0.0:
@@ -190,8 +193,10 @@ def main() -> int:
     scales = {wave: curve.damage(wave) for wave in range(1, 21)}
     if not scales[1] < scales[2] < scales[3]:
         errors.append("damage scale does not grow across waves 1-3")
-    if not 1.10 <= scales[1] <= 1.25:
-        errors.append(f"wave 1 damage scale {scales[1]:.3f} leaves the 1.10-1.25 intro band")
+    if not 0.70 <= scales[1] <= 0.72:
+        errors.append(f"wave 1 damage scale {scales[1]:.3f} leaves the 0.70-0.72 intro band")
+    if not 1.02 <= scales[2] <= 1.04 or scales[2] <= 1.3 * scales[1]:
+        errors.append(f"wave 2 damage scale {scales[2]:.3f} does not provide the intended rise")
     if scales[20] < 1.70:
         errors.append(f"wave 20 damage scale {scales[20]:.3f} is below the 1.70 late target")
     for wave in range(2, 21):

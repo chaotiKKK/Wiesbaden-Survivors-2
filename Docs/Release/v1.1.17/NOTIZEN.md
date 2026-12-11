@@ -12,6 +12,7 @@
 
 - Getränkekisten zerbrechen mit einem kleineren Effekt. Bei vielen getroffenen Gegnern erhalten höchstens vier davon den ausführlichen Kontaktfunken; Schaden und Rückstoß bleiben erhalten.
 - Im Koop soll das Kamerafeedback für zuordenbare Waffentreffer nur noch beim jeweiligen Schützen erscheinen. Treffer ohne zuordenbaren Schützen behalten das gemeinsame Feedback.
+- Welle 1 beginnt mit reduziertem Gegnerschaden; in Welle 2 und 3 steigt er zügig an. Die neuen Werte sind ein Ausgangspunkt für den Playtest.
 - Die Änderungen bauen auf der näheren Kamera, den helleren Böden und den abgeschwächten Flächenwaffen aus 1.1.16 auf.
 
 ## Hinweise zum Playtest
