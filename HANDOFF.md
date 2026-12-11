@@ -3026,3 +3026,11 @@ unverändert nur für `-r2`/`-r4`.
   stehen. Die Automationstests nach der Härtung und der Ende-zu-Ende-Lauf der
   Simulation brauchen einen Neustart; die Befehle stehen in
   `Docs/Release/v1.1.6/NOTIZEN.md`.
+
+## Arbeitsstand 11. Dezember 2026, 19:50 Uhr
+
+- Öffentliches letztes Release: v1.1.20 für Windows und Android; beide Downloads wurden vollständig geladen und anhand der veröffentlichten SHA-256-Prüfsummen geprüft. Echter Android-Windows-LAN-Test und In-App-Update-Test stehen aus.
+- Fusions-Branch `ws2/weapon-fusion-mutator-20261211` ist bis `a93b964` auf GitHub gesichert; fünf Meshy-Waffenmodelle sind importiert. Freebuff bearbeitet denselben Worktree weiter; vorhandene uncommittete Änderungen nicht überschreiben. Offen: Cache-Invalidierung, richtige Slot-Zuordnung und Replikation der Fusion für LAN-Clients; Android-, Shop-, Speicher- und Sichtprüfung fehlen.
+- VFX-Branch `ws2/weapon-vfx-motion-20261211` ist bis `0cbd1b8` auf GitHub gesichert. Review: Geschwindigkeitseffekt fehlt beim LAN-Client, Helligkeitsheuristik verändert auch andere Projektilteile, Sylvias Darts und weitere Waffenpfade sind nicht vollständig erfasst. Freebuff hat die Befunde als Folgeaufträge erhalten.
+- Beide Branches sind Entwicklungsstände und nicht in v1.1.20 enthalten. Keine Freigabe als fertiges Update ohne Behebung und geeignete Tests. Der Freebuff-Auftrag zur Optimierung war um 19:50 noch aktiv; bestehende Prozesse und Worktrees nicht stören. Rohmodelle liegen unter `D:/WS2-Freebuff-Codex/Assets/Meshy/FusedWeapons`.
+- Die geprüften A4-QR-PDFs stehen unter `C:/Users/HP/Documents/Codex/2026-11-28/c-users-hp-config-freebuff-desktop/output/pdf/`.
