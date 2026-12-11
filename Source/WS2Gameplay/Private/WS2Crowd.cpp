@@ -4020,9 +4020,21 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 			const WS2WeaponImpactPlacement::FContact Surface = WS2WeaponImpactPlacement::ProjectileContact(
 				Enemy.Pos, Enemy.Radius, Projectile->Pos, Dir);
 			const FVector Impact(Arena->ArenaToWorld(Surface.Point), ProjectileViewPosition(*Projectile).Z);
+			// Movement-aware impact: faster projectiles read as a slightly larger,
+			// brighter contact; slow rounds stay subtle and readable.
+			const float ProjectileSpeed = Projectile->Vel.Size();
+			const float ImpactMoveScale = FMath::Clamp(ProjectileSpeed / 900.f, 0.85f, 1.25f);
+			const float ImpactSize = (bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f)) * ImpactMoveScale;
 			EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
 				Surface.Point, Surface.Point + (bBlocked ? Surface.Ricochet : Dir) * 30.f,
-				bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f), static_cast<float>(Projectile->Silhouette), &Impact);
+				ImpactSize, static_cast<float>(Projectile->Silhouette), &Impact);
+			static const bool bTraceVfx = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilevfxtrace"));
+			if (bTraceVfx)
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("PROJECTILE VFX IMPACT style=%d speed=%.0f scale=%.2f size=%.1f blocked=%d"),
+					static_cast<int32>(Style), ProjectileSpeed, ImpactMoveScale, ImpactSize, bBlocked ? 1 : 0));
+			}
 		}
 		else if (bEmitContact)
 		{

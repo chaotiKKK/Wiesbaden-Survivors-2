@@ -344,6 +344,10 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		ShotView.Emplace();
 	}
 	int32 Submitted = 0;
+	// Motion-aware trail scale for the wake (low-brightness) parts. Authored
+	// trail length is preserved for the head; only the wake stretches with speed.
+	const double TrailSpeedFactor = FlightProof
+		? FMath::Clamp(static_cast<double>(FlightProof->Vel.Size()) / 900.0, 0.80, 1.30) : 1.0;
 	for (int32 Index = 0; Index < Look.Parts.Num(); ++Index)
 	{
 		const FProjectilePart& Part = Look.Parts[Index];
@@ -398,7 +402,8 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		// Authored meshes use their real mesh bounds, not Part.Size. Make the actual
 		// dart slightly larger in both local and replicated projectile rendering.
 		const double AuthoredScale = Silhouette == ESilhouette::Dart ? 1.4 : 1.0;
-		const FVector2D PlanarSize = (Part.Size * WidthTaper) *
+		const double WakeScale = bWake ? TrailSpeedFactor : 1.0;
+		const FVector2D PlanarSize = (Part.Size * WidthTaper * WakeScale) *
 			((bAuthoredPart ? AuthoredScale : SizeScale * ReadabilityScale) * Placement.Scale);
 		const double PartHeading = WrappedHeading + Part.YawOffset;
 		const FVector Scale = bAuthoredPart ? FVector(Placement.Scale * AuthoredScale) : FVector(PlanarSize, Depth) * 0.01;
@@ -431,6 +436,14 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			TEXT("WEAPON PROJECTILE VIEW role=%s family=%s shape=%s count=%d heading=%.1f x=%.1f y=%.1f"),
 			HasAuthority() ? TEXT("authority") : TEXT("client"), Profile.Family, Look.Shape,
 			Submitted, WrappedHeading, World.X, World.Y));
+	}
+	static const bool bVfxTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilevfxtrace"));
+	if (bVfxTrace && Submitted > 0 && !TracedPlayerProjectileLooks.Contains(LookIndex + 1000))
+	{
+		TracedPlayerProjectileLooks.Add(LookIndex + 1000);
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("PROJECTILE VFX TRAIL family=%s shape=%s trailscale=%.2f submitted=%d"),
+			Profile.Family, Look.Shape, TrailSpeedFactor, Submitted));
 	}
 
 	if (ProofView && ShotView->Centers.Num() == Look.Parts.Num() && (Look.Parts.Num() == 2 || Look.AuthoredMesh))

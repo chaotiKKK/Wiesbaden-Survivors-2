@@ -799,7 +799,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const int32 SpriteRow = MuzzleRow(Fx.Style);
 			const bool bPressure = SpriteRow == 3;
 			const bool bFluid = SpriteRow == 2;
-			const double Length = FMath::Lerp(bFluid ? 27.0 : bPressure ? 29.0 : 23.0, 13.0, Motion);
+			// Movement-dependent scale (passed via Fx.Size, defaults to 1.0).
+			const double MoveScale = Fx.Size > 0.f ? FMath::Clamp(static_cast<double>(Fx.Size), 0.85, 1.25) : 1.0;
+			const double Length = FMath::Lerp(bFluid ? 27.0 : bPressure ? 29.0 : 23.0, 13.0, Motion) * MoveScale;
 			Sprite(Fx.Start + Direction * (Length * 0.32 + Motion * 7.0),
 				SpriteRow, Heading, Length, Length * (bPressure ? 0.57 : 0.42), Fx.StartHeight);
 			FParticleFan Fan = ParticleFan(Fx.Style);
