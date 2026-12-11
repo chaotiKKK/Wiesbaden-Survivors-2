@@ -234,6 +234,7 @@ public:
 
 private:
 	friend class FWS2HeroRunAttackContinuityTest;
+	friend class FWS2BodyFacingTest;
 	void RefreshWeaponLoadout();
 	int32 WeaponSynergyCount = 0;
 	TMap<FString, float> AppliedWeaponSynergy;
@@ -254,12 +255,15 @@ private:
 	int32 HeroLocomotionFrame(bool bMoving) const;
 	FTransform MakeHeroVisualPose(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic = true) const;
 	void UpdateBodyPresentation(float DeltaSeconds, bool bEvading, bool bGameplaySuspended);
+	void RememberBodyMovement(const FVector2D& WorldDisplacement);
+	FVector2D BodyFacingDirection() const;
 	void UpdateVisualMotion(float DeltaSeconds, bool bMoving, bool bEvading, const FVector2D& Facing, float MeasuredSpeed);
 	void BuildVisual();
 	void BuildHeroRig();
 	void UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
 		bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds);
 	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic) const;
+	TOptional<FVector> HeroAimGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
 	void UpdateWeaponPresentation();
 	void UpdateBladeForeground();
 	void UpdateCarriedWeaponPresentation(FName HeldKey);
@@ -475,7 +479,15 @@ private:
 	float VisualSway = 0.f;
 	FTransform StableHeroRigTransform = FTransform::Identity;
 	bool bStableHeroRigValid = false;
+	// Retain the former aim-oriented origin for authority-side weapon physics.
+	FTransform StableWeaponAimRigTransform = FTransform::Identity;
+	bool bStableWeaponAimRigValid = false;
 	float VisualFacingYaw = 0.f;
+	// Body facing follows movement only; weapon aim remains independent.
+	float BodyFacingYaw = 0.f;
+	FVector2D LocalBodyMoveDirection = FVector2D(1.f, 0.f);
+	UPROPERTY(Replicated)
+	FVector2D ReplicatedBodyMoveDirection = FVector2D(1.f, 0.f);
 	float StopSettleAge = -1.f;
 	float EvadeRecoveryAge = -1.f;
 	float IdlePhaseOffset = 0.f;

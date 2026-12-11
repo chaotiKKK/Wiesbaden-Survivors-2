@@ -81,6 +81,8 @@ namespace
 
 void AWS2PlayerPawn::BuildHeroRig()
 {
+	bStableHeroRigValid = false;
+	bStableWeaponAimRigValid = false;
 	const TCHAR* Name = *HeroId;
 	double Height = 0.0;
 	const bool bAkanusak = HeroId == TEXT("akanusak");
@@ -444,6 +446,15 @@ TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS
 		ExtraPitch, ExtraRoll, VisualBob).TransformPosition(Local.GetValue());
 }
 
+TOptional<FVector> AWS2PlayerPawn::HeroAimGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const
+{
+	const TOptional<FVector> Local = ReadGripInRigSpace(*HeroRig);
+	if (!Local.IsSet()) { return {}; }
+	const FTransform Stable = bStableWeaponAimRigValid ? StableWeaponAimRigTransform
+		: RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion);
+	return Stable.TransformPosition(Local.GetValue());
+}
+
 int32 AWS2PlayerPawn::HeroLocomotionFrame(bool bMoving) const
 {
 	const FIntPoint Clip = HeroVat->Clip(bMoving ? TEXT("run") : TEXT("idle"), FIntPoint(0, 1));
@@ -596,6 +607,20 @@ void AWS2PlayerPawn::UpdateVisualMotion(float DeltaSeconds, bool bMoving, bool b
 	}
 }
 
+void AWS2PlayerPawn::RememberBodyMovement(const FVector2D& WorldDisplacement)
+{
+	if (WorldDisplacement.ContainsNaN() || WorldDisplacement.IsNearlyZero(0.01)) { return; }
+	const FVector2D Direction = WorldDisplacement.GetSafeNormal();
+	if (HasAuthority()) { ReplicatedBodyMoveDirection = Direction; }
+	if (IsLocallyControlled()) { LocalBodyMoveDirection = Direction; }
+}
+
+FVector2D AWS2PlayerPawn::BodyFacingDirection() const
+{
+	const double Radians = FMath::DegreesToRadians(static_cast<double>(BodyFacingYaw));
+	return FVector2D(FMath::Cos(Radians), FMath::Sin(Radians));
+}
+
 void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, bool bGameplaySuspended)
 {
 	if (GetNetMode() == NM_DedicatedServer || !Body)
@@ -660,7 +685,16 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 	const WS2WeaponVisual::FAttackPose Pose = bAttack
 		? WS2WeaponVisual::AttackPose(AttackId, BodyPoseStyle, bBodySwing, Age)
 		: WS2WeaponVisual::FAttackPose{};
-	const FVector2D Facing = ResolveWeaponFacing(AttackId, Phase);
+	// Inputs have already been transformed to world movement and collision has
+	// been resolved. The owner uses local prediction; observers use the
+	// authority's replicated direction. Stopping holds the last real movement.
+	const FVector2D Desired = IsLocallyControlled() ? LocalBodyMoveDirection : ReplicatedBodyMoveDirection;
+	if (!Desired.ContainsNaN() && !Desired.IsNearlyZero())
+	{
+		const float DesiredYaw = FMath::RadiansToDegrees(FMath::Atan2(Desired.Y, Desired.X));
+		BodyFacingYaw = FMath::FixedTurn(BodyFacingYaw, DesiredYaw, 540.f * FMath::Clamp(DeltaSeconds, 0.f, 0.1f));
+	}
+	const FVector2D Facing = BodyFacingDirection();
 	UpdateVisualMotion(DeltaSeconds, bMoving, bEvading, Facing, MeasuredSpeed);
 	Body->SetRelativeTransform(MakeHeroVisualPose(Facing, Pose));
 	const bool bAbilityPose = bCanMove && !bEvading && HeroAbilityCue.EndTime > HeroAbilityCue.StartTime
@@ -670,6 +704,12 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 	const float RigPhase = WeaponFireView.bDartWindup && bAttack ? FMath::GetMappedRangeValueClamped(
 		FVector2D(-0.07f, 0.0f), FVector2D(0.04f, 0.47f), Age) : (bAttack && AttackId == TEXT("dart") ? 0.47f + 0.53f * Phase : Phase);
 	UpdateHeroRig(Facing, Pose, bMoving, bEvading, bAttack || bAbilityPose, bAbilityPose ? AbilityPhase : RigPhase, DeltaSeconds);
+	if (bStableHeroRigValid)
+	{
+		const FVector2D AimFacing = ResolveWeaponFacing(AttackId, Phase);
+		StableWeaponAimRigTransform = RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), AimFacing, Pose);
+		bStableWeaponAimRigValid = true;
+	}
 
 	static const bool bTracePose = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponposetrace"));
 	if (!bTracePose || FiredAt < 0.f || BodyPoseTraceCount >= 192)

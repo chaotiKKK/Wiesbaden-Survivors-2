@@ -216,7 +216,8 @@ FVector AWS2PlayerPawn::GetEyeBeamOrigin(const FVector2D& Direction) const
 	if (HeroRig->GetBoneIndex(Head) != INDEX_NONE)
 	{
 		const FVector HeadLocal = HeroRig->GetSocketTransform(Head, RTS_Component).GetLocation();
-		const FTransform Stable = bStableHeroRigValid ? StableHeroRigTransform : HeroRig->GetRelativeTransform();
+		const FTransform Stable = bStableWeaponAimRigValid ? StableWeaponAimRigTransform
+			: (bStableHeroRigValid ? StableHeroRigTransform : HeroRig->GetRelativeTransform());
 		const FVector Anchor = VisualAnchor ? VisualAnchor->GetComponentTransform().TransformPosition(
 			Stable.TransformPosition(HeadLocal)) : Stable.TransformPosition(HeadLocal);
 		Location = Anchor + FVector(0.0, 0.0, 7.0);
@@ -228,7 +229,7 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 {
 	const FVector2D Facing = Direction.IsNearlyZero() ? FVector2D(1.0, 0.0) : Direction.GetSafeNormal();
 	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, false, 0.f);
-	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion, false);
+	TOptional<FVector> Hand = HeroAimGrip(Facing, Motion);
 	if (!Hand.IsSet() && bHeroHandPose && UseAnimatedGrip())
 	{
 		const int32 Frame = HeroLocomotionFrame(MovingPoseLeft > 0.f);
@@ -325,7 +326,7 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	const WS2WeaponVisual::FAttackPose Motion = bDartReloading
 		? WS2WeaponVisual::ReloadPose(Id, ReloadProgress)
 		: WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
-	TOptional<FVector> Hand = HeroRigGrip(Facing, Motion, true);
+	TOptional<FVector> Hand = HeroRigGrip(BodyFacingDirection(), Motion, true);
 	if (!Hand.IsSet() && bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
 	{
 		Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));

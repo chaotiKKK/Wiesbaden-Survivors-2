@@ -105,6 +105,18 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the weapon emitter ignores the cosmetic lean"),
 		LeanedEmitter.Equals(Pawn->GetWeaponEmitterWorld(TEXT("dart"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Brass), 0.01f));
 
+	// Body turning is visual; changing it must not drag the aim-oriented
+	// authoritative projectile origin away from the unchanged aim.
+	Pawn->AimDir = FVector2D(1.f, 0.f);
+	Pawn->WeaponFireView.FiredAt = -1.f;
+	Pawn->BodyFacingYaw = 0.f;
+	Pawn->UpdateBodyPresentation(0.f, false, false);
+	const FVector ForwardEmitter = Pawn->GetWeaponEmitterWorld(TEXT("dart"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Brass);
+	Pawn->BodyFacingYaw = 90.f;
+	Pawn->UpdateBodyPresentation(0.f, false, false);
+	TestTrue(TEXT("body turn leaves the aim-oriented projectile origin unchanged"),
+		ForwardEmitter.Equals(Pawn->GetWeaponEmitterWorld(TEXT("dart"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Brass), 0.01f));
+
 	Pawn->ApplyHeroStats(TEXT("sylvia"));
 	const FName ReserveName(TEXT("CarriedWeapon1"));
 	TestNotNull(TEXT("buy a secondary weapon"), Pawn->AddOrUpgradeWeapon(TEXT("shotgun"), 0));

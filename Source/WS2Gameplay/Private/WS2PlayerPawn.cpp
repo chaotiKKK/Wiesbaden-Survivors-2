@@ -181,6 +181,7 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, AbilityMoveBonus);
 	DOREPLIFETIME(AWS2PlayerPawn, AbilityMoveUntil);
 	DOREPLIFETIME(AWS2PlayerPawn, AimDir);
+	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, ReplicatedBodyMoveDirection, COND_SkipOwner);
 	DOREPLIFETIME(AWS2PlayerPawn, bDown);
 	DOREPLIFETIME(AWS2PlayerPawn, WeaponFireView);
 	DOREPLIFETIME(AWS2PlayerPawn, CarriedWeaponIds);
@@ -923,6 +924,7 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 		WorldPosition = Arena->ArenaToWorld(ArenaPosition);
 	}
 	SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f));
+	if (bMoving) { RememberBodyMovement(WorldPosition - PreviousPosition); }
 	if (IsLocallyControlled())
 	{
 		UpdateFootsteps(PreviousPosition, bMoving, DeltaSeconds);

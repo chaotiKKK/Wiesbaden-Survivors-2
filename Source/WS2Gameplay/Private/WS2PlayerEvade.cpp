@@ -179,6 +179,7 @@ void AWS2PlayerPawn::AdvanceEvade(float DeltaSeconds, const AWS2Arena& Arena)
 	{
 		const FVector2D World = Arena.ArenaToWorld(Position + EvadeHeading * Distance);
 		SetActorLocation(FVector(World.X, World.Y, GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+		RememberBodyMovement(EvadeHeading * Distance);
 		EvadeTravelled += Distance;
 	}
 	if (Distance + 0.01 < Step)
@@ -212,6 +213,12 @@ void AWS2PlayerPawn::FinishEvade(const TCHAR* Reason)
 
 void AWS2PlayerPawn::OnRep_EvadeCue()
 {
+	if (IsLocallyControlled() && EvadeCue.EndTime > HeroAbilityNow())
+	{
+		// The owning client does not predict dash movement, so use the accepted
+		// server dash cue to update its local visual movement direction.
+		RememberBodyMovement(FVector2D(EvadeCue.Target - EvadeCue.Origin));
+	}
 	if (TraceEvade() && IsLocallyControlled() && EvadeCue.EndTime > 0.f)
 	{
 		WS2PackageTrace::Write(FString::Printf(TEXT("EVADE SNAP role=CLIENT pawn=%s distance=%.2f cooldown=%.2f"),
