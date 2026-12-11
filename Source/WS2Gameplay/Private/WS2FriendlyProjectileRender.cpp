@@ -30,6 +30,8 @@ namespace
 		bool bRounded = false;
 		/** Overrides the look's authored mesh for this part (dart body plus a plain streak). */
 		const TCHAR* OwnMesh = nullptr;
+		/** Explicitly marks this part as a trail/wake so speed scaling applies only to trails. */
+		bool bTrail = false;
 	};
 
 	struct FProjectileLook
@@ -48,7 +50,7 @@ namespace
 		const auto Wake = [Length, Trail](double WakeWidth, float Brightness)
 		{
 			// A shallow ellipsoid has a tapered silhouette at any heading.
-			return FProjectilePart{{-(Length + Trail) * 0.40, 0.0}, {Trail * 1.13, WakeWidth}, 0.0, Brightness, true};
+			return FProjectilePart{{-(Length + Trail) * 0.40, 0.0}, {Trail * 1.13, WakeWidth}, 0.0, Brightness, true, nullptr, true};
 		};
 
 		switch (Style)
@@ -61,24 +63,24 @@ namespace
 			return {TEXT("drop"), {Wake(Width * 0.64, 0.45f), {{2, 0}, {Length, Width}, 0, 1.08f, true},
 				{{5, -Width * 0.18}, {Length * 0.39, Width * 0.25}, -11, 1.26f, true}}};
 		case EStyle::Sonic:
-			return {TEXT("wave"), {{{-9, 0}, {Trail, 5}, 0, 0.50f, false},
+			return {TEXT("wave"), {{{-9, 0}, {Trail, 5}, 0, 0.50f, false, nullptr, true},
 				{{1, -Width * 0.27}, {Width * 0.72, 4}, 50, 1.36f, false},
 				{{1, Width * 0.27}, {Width * 0.72, 4}, -50, 1.36f, false}}};
 		case EStyle::Notes:
 			return {TEXT("note"), {{{-5, -Width * 0.19}, {Length, Width * 0.52}, 0, 1.17f, true},
 				{{-1, Width * 0.12}, {4, Width * 0.86}, 0, 1.22f, false},
-				{{3.5, Width * 0.48}, {Trail, 4.5}, -8, 1.19f, false}}};
+				{{3.5, Width * 0.48}, {Trail, 4.5}, -8, 1.19f, false, nullptr, true}}};
 		case EStyle::Directive:
 			return {TEXT("tag"), {Wake(4.5, 0.55f), {{0, 0}, {Length, Width}, 0, 1.15f, false},
 				{{3, 0}, {3.5, Width * 0.83}, 0, 0.43f, false}}};
 		case EStyle::Steel:
 			return {TEXT("shard"), {Wake(4.5, 0.49f), {{0, 0}, {Length * 0.9, Width}, 25, 1.20f, false}}};
 		case EStyle::Storm:
-			return {TEXT("arc"), {{{-Trail * 0.58, 3}, {Trail * 0.95, 4}, -14, 0.63f, false},
+			return {TEXT("arc"), {{{-Trail * 0.58, 3}, {Trail * 0.95, 4}, -14, 0.63f, false, nullptr, true},
 				{{-4, -3}, {Length * 0.85, 4}, 26, 0.94f, false},
 				{{3, 0}, {Length * 0.65, Width * 0.67}, -17, 1.48f, false}}};
 		case EStyle::Rail:
-			return {TEXT("rail"), {{{-Trail * 0.56, 0}, {Trail * 1.34, 9}, 0, 0.64f, true},
+			return {TEXT("rail"), {{{-Trail * 0.56, 0}, {Trail * 1.34, 9}, 0, 0.64f, true, nullptr, true},
 				{{1, 0}, {Length * 1.25, Width * 0.77}, 0, 1.63f, true}}};
 		case EStyle::Plasma:
 			return {TEXT("pulse"), {Wake(6, 0.52f), {{0, 0}, {Length, Width}, 45, 1.00f, false},
@@ -94,7 +96,7 @@ namespace
 			return {TEXT("gravity"), {Wake(6.5, 0.48f), {{0, 0}, {Length * 1.2, Width * 1.2}, 0, 1.24f, true},
 				{{0, 0}, {Length * 0.53, Width * 0.53}, 0, 0.55f, true}}};
 		default:
-			return {TEXT("round"), {{{-11.0, 0}, {14.0, 3.2}, 0, 0.54f, true}, {{1.5, 0}, {Length * 0.70, Width * 1.12}, 0, 1.32f, true}}};
+			return {TEXT("round"), {{{-11.0, 0}, {14.0, 3.2}, 0, 0.54f, true, nullptr, true}, {{1.5, 0}, {Length * 0.70, Width * 1.12}, 0, 1.32f, true}}};
 		}
 	}
 
@@ -136,13 +138,13 @@ namespace
 				const EStyle IndexStyle = static_cast<EStyle>(Index);
 				Result.Add(MakeProjectileLook(IndexStyle, WS2WeaponVisual::Profile(IndexStyle)));
 			}
-			Result.Add({TEXT("pulse"), {{{-19, 0}, {15, 4.5}, 0, 0.63f, true},
+			Result.Add({TEXT("pulse"), {{{-19, 0}, {15, 4.5}, 0, 0.63f, true, nullptr, true},
 				{{2, 0}, {14, 7}, 0, 1.42f, true}}, FLinearColor(0.52f, 0.69f, 1.f)});
-			Result.Add({TEXT("ember"), {{{-21, 0}, {34, 6}, 0, 0.67f, true},
+			Result.Add({TEXT("ember"), {{{-21, 0}, {34, 6}, 0, 0.67f, true, nullptr, true},
 				{{2, 0}, {17, 10}, 0, 1.43f, true}}, FLinearColor(1.f, 0.46f, 0.15f)});
 			// A narrow, bright flight line makes the dart readable against light and dark
 			// floors without making the projectile itself into a large flare.
-			Result.Add({TEXT("fletched_dart"), {{{-18.0, 0.0}, {26.0, 4.2}, 0, 0.90f, true},
+			Result.Add({TEXT("fletched_dart"), {{{-18.0, 0.0}, {26.0, 4.2}, 0, 0.90f, true, nullptr, true},
 				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}},
 				FLinearColor(1.f, 0.90f, 0.66f)});
 			Result.Add({TEXT("beverage_crate"), {{{0, 0}, {34.0, 25.0}}}, {}, TEXT("getraenkekisten")});
@@ -357,7 +359,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		// Head parts stay legible while the low-intensity wake takes less screen space.
 		const TCHAR* PartMesh = Part.OwnMesh ? Part.OwnMesh : Look.AuthoredMesh;
 		const bool bAuthoredPart = PartMesh != nullptr;
-		const bool bWake = Part.Brightness < 0.80f;
+		const bool bWake = Part.bTrail;
 		const double ReadabilityScale = bAuthoredPart ? 1.0 : bWake ? 0.48 : 0.76;
 		const int32 Key = LookIndex * MaxParts + Index;
 		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindRef(Key).Get();
