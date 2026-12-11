@@ -382,6 +382,41 @@ namespace WS2Update
 		}
 	}
 
+	FString PlainReleaseNotes(const FString& Body)
+	{
+		// Keep link labels, discard destinations and HTML tags. Slate renders this
+		// as ordinary text: remote HTML is never interpreted or launched.
+		const FString Input = Body.Left(12000).Replace(TEXT("\r"), TEXT(""));
+		FString Plain;
+		bool bTag = false;
+		for (int32 I = 0; I < Input.Len() && Plain.Len() < 6000; ++I)
+		{
+			const TCHAR C = Input[I];
+			if (Input.Mid(I).StartsWith(TEXT("https://")) || Input.Mid(I).StartsWith(TEXT("http://")))
+			{
+				while (I + 1 < Input.Len() && !FChar::IsWhitespace(Input[I + 1])) ++I;
+				continue;
+			}
+			if (C == TEXT('<')) { bTag = true; continue; }
+			if (bTag) { if (C == TEXT('>')) bTag = false; continue; }
+			if (C == TEXT('!') && I + 1 < Input.Len() && Input[I + 1] == TEXT('[')) continue;
+			if (C == TEXT('['))
+			{
+				const int32 Close = Input.Find(TEXT("]("), ESearchCase::CaseSensitive, ESearchDir::FromStart, I);
+				const int32 End = Close == INDEX_NONE ? INDEX_NONE : Input.Find(TEXT(")"), ESearchCase::CaseSensitive, ESearchDir::FromStart, Close + 2);
+				if (Close != INDEX_NONE && End != INDEX_NONE)
+				{
+					Plain += Input.Mid(I + 1, Close - I - 1);
+					I = End;
+					continue;
+				}
+			}
+			if (C == TEXT('#') || C == TEXT('*') || C == TEXT('`') || C == TEXT('|')) continue;
+			if (C >= TEXT(' ') || C == TEXT('\n') || C == TEXT('\t')) Plain.AppendChar(C);
+		}
+		return Plain.Left(6000).Replace(TEXT("&amp;"), TEXT("&")).Replace(TEXT("&nbsp;"), TEXT(" ")).TrimStartAndEnd();
+	}
+
 	bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError,
 		const FString& AssetRootOverride)
 	{
@@ -422,12 +457,33 @@ namespace WS2Update
 				// Only hand a GitHub HTTPS page to the platform launcher.
 				continue;
 			}
+			FString Body;
+			if ((*Object)->TryGetStringField(TEXT("body"), Body)) Release.Notes = PlainReleaseNotes(Body);
 			ReadPairedPackages(**Object, Release, AssetRootOverride);
 			OutReleases.Add(MoveTemp(Release));
 		}
 		// An empty array (or one with only drafts/pageless entries) is a valid
 		// answer: the caller must clear a previously shown notice.
 		return true;
+	}
+
+	bool SelectLatestPublished(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages)
+	{
+		bool bFound = false;
+		FVersion Best;
+		for (const FRelease& Release : Releases)
+		{
+			if ((bRequirePairedPackages && (!Release.Windows.IsValid() || !Release.Android.IsValid())) ||
+				!IsSameProductLine(LocalVersion, Release.Tag)) continue;
+			const FVersion Candidate = ParseVersion(Release.Tag);
+			if (Candidate.bValid && (!bFound || CompareVersions(Candidate, Best) > 0))
+			{
+				Best = Candidate;
+				OutRelease = Release;
+				bFound = true;
+			}
+		}
+		return bFound;
 	}
 
 	bool SelectNewest(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages)

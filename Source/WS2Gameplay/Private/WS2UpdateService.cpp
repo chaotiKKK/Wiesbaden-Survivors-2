@@ -167,6 +167,22 @@ void UWS2UpdateService::EnsureStarted(const FString& InLocalVersion)
 	}
 	bStarted = true;
 	LocalVersion = InLocalVersion;
+	if (GConfig)
+	{
+		WS2Update::FRelease Cached;
+		GConfig->GetString(TEXT("WS2.ReleaseNotes"), TEXT("Tag"), Cached.Tag, GGameUserSettingsIni);
+		GConfig->GetString(TEXT("WS2.ReleaseNotes"), TEXT("Notes"), Cached.Notes, GGameUserSettingsIni);
+		Cached.Notes = Cached.Notes.Replace(TEXT("\\n"), TEXT("\n")).Left(6000);
+		WS2Update::FRelease Bundled;
+		GConfig->GetString(TEXT("WS2.ReleaseNotes"), TEXT("Tag"), Bundled.Tag, GGameIni);
+		GConfig->GetString(TEXT("WS2.ReleaseNotes"), TEXT("Notes"), Bundled.Notes, GGameIni);
+		// Prefer the most recent matching product line. On a tie keep the cache,
+		// which may contain the full online notes instead of the bundled summary.
+		TArray<WS2Update::FRelease> OfflineCandidates;
+		OfflineCandidates.Add(MoveTemp(Cached));
+		OfflineCandidates.Add(MoveTemp(Bundled));
+		WS2Update::SelectLatestPublished(OfflineCandidates, InLocalVersion, LatestPublished);
+	}
 	// Rehearsal hook: lets the update test make one installation play the older
 	// side of an update without a second cook. Only a test run passes this.
 	FString LocalOverride;
@@ -291,6 +307,24 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 
 	// A valid answer is authoritative: a feed that is empty or no longer newer
 	// must not keep the banner alive after a manual re-check.
+	WS2Update::FRelease Latest;
+	if (WS2Update::SelectLatestPublished(Releases, LocalVersion, Latest))
+	{
+		// News describes the latest public release, independently of whether
+		// both download packages are ready. Keep a newer cached/bundled version
+		// if the current feed is unexpectedly older; refresh equal tags online.
+		TArray<WS2Update::FRelease> NewsCandidates;
+		NewsCandidates.Add(MoveTemp(Latest));
+		NewsCandidates.Add(LatestPublished);
+		WS2Update::SelectLatestPublished(NewsCandidates, LocalVersion, LatestPublished);
+		if (GConfig)
+		{
+			GConfig->SetString(TEXT("WS2.ReleaseNotes"), TEXT("Tag"), *LatestPublished.Tag, GGameUserSettingsIni);
+			const FString SingleLine = LatestPublished.Notes.Replace(TEXT("\n"), TEXT("\\n"));
+			GConfig->SetString(TEXT("WS2.ReleaseNotes"), TEXT("Notes"), *SingleLine, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
 	WS2Update::ApplyCheckResult(Releases, LocalVersion, Notice, bDownloadPairedUpdates);
 	bCheckSucceeded = true;
 	if (bDownloadPairedUpdates && Notice.bUpdateAvailable)
@@ -410,6 +444,33 @@ void UWS2UpdateService::FinishDownload(FHttpRequestPtr Request, FHttpResponsePtr
 	{
 		StartDownload();
 	}
+}
+
+FText UWS2UpdateService::GetReleaseNotesText() const
+{
+	if (LatestPublished.Tag.IsEmpty()) return NSLOCTEXT("WS2.Update", "NoReleaseNotes", "Versionshinweise sind derzeit nicht verfügbar.");
+	const FString Notes = LatestPublished.Notes.IsEmpty() ? TEXT("Für diese Version wurden keine Änderungen veröffentlicht.") : LatestPublished.Notes;
+	return FText::FromString(FString::Printf(TEXT("Version %s\n\n%s"), *WS2Update::DisplayVersion(LatestPublished.Tag), *Notes));
+}
+
+FText UWS2UpdateService::GetReleaseTickerText() const
+{
+	if (LatestPublished.Tag.IsEmpty()) return NSLOCTEXT("WS2.Update", "NoTickerNotes", "Versionshinweise derzeit nicht verfügbar");
+	FString Summary = LatestPublished.Notes;
+	const int32 Changes = Summary.Find(TEXT("Änderungen"), ESearchCase::IgnoreCase);
+	if (Changes != INDEX_NONE) Summary = Summary.Mid(Changes + 10);
+	TArray<FString> Lines;
+	Summary.ParseIntoArrayLines(Lines, true);
+	Summary.Reset();
+	for (FString Line : Lines)
+	{
+		Line = Line.TrimStartAndEnd();
+		if (Line.StartsWith(TEXT("- "))) Line.RightChopInline(2);
+		if (!Line.IsEmpty() && !Line.StartsWith(TEXT("http"))) { Summary = MoveTemp(Line); break; }
+	}
+	if (Summary.IsEmpty()) Summary = TEXT("Details unter Was ist neu");
+	if (Summary.Len() > 200) Summary = Summary.Left(197) + TEXT("…");
+	return FText::FromString(FString::Printf(TEXT("Version %s: %s"), *WS2Update::DisplayVersion(LatestPublished.Tag), *Summary));
 }
 
 FText UWS2UpdateService::GetCheckStatusText() const

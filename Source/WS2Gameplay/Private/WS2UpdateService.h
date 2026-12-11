@@ -27,6 +27,8 @@ public:
 	void CheckNow(bool bManual = false);
 	FText GetCheckStatusText() const;
 	FText GetDownloadLabel() const;
+	FText GetReleaseNotesText() const;
+	FText GetReleaseTickerText() const;
 	/** Caption of the banner button: open the verified package, retry, or loading. */
 	FText GetActionLabel() const;
 	bool HandleDownloadAction();
@@ -46,6 +48,7 @@ private:
 
 	FString LocalVersion;
 	WS2Update::FNoticeState Notice;
+	WS2Update::FRelease LatestPublished;
 	FString DownloadDigest;
 	FString DownloadedPath;
 	TSharedPtr<FWS2UpdateArchive> DownloadStream;

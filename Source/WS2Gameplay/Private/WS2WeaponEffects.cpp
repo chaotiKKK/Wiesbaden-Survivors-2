@@ -778,7 +778,14 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			FParticleFan Fan = ParticleFan(Fx.Style);
 			if (bDartContact)
 			{
-				// Pinpoint contact at the dart tip, followed by two short splitting glints.
+				// The tip remains at the authoritative enemy contact. A short shaft and
+				// fletching stay visible for the impact, even when the flash is dimmed
+				// to avoid obscuring the hit marker.
+				const FVector2D Tail = Fx.Start - Direction * 25.0;
+				const double ShaftWidth = FMath::Lerp(3.2, 1.7, Motion);
+				Segment(Tail, Fx.Start, ShaftWidth, true, Fx.StartHeight, Fx.StartHeight);
+				Segment(Tail - Side * 5.0, Tail + Direction * 7.0, ShaftWidth * 0.8, false, Fx.StartHeight, Fx.StartHeight);
+				Segment(Tail + Side * 5.0, Tail + Direction * 7.0, ShaftWidth * 0.8, false, Fx.StartHeight, Fx.StartHeight);
 				Sprite(Fx.Start, 1, Heading, Size * 0.78, Size * 0.38, Fx.StartHeight);
 				Fan = {25.0, 31.0, 13.0, 15.0, 2.45, 2};
 				EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 43.0, 0.78, 1.32));

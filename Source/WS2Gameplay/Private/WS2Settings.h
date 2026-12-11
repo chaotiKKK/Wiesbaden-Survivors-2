@@ -4,6 +4,8 @@
 #include "InputCoreTypes.h"
 #include "Rendering/RenderingCommon.h"
 
+class UPlayerInput;
+
 namespace WS2Settings
 {
 	enum class EVolume : uint8
@@ -22,6 +24,15 @@ namespace WS2Settings
 		Fire,
 		Evade,
 		Ability,
+		Chat,
+		ShopSlap,
+		ShopOne,
+		ShopTwo,
+		ShopThree,
+		ShopFour,
+		ShopReroll,
+		ShopSkip,
+		Pause,
 		PadEvade,
 		PadAbility,
 		Count
@@ -38,6 +49,11 @@ namespace WS2Settings
 	FKey DefaultKey(EBinding Binding);
 	bool SetKey(EBinding Binding, const FKey& Value);
 	void ResetKeys();
+	/** Update all four axis bindings together so swapping opposing keys is safe. */
+	void ApplyMovementKeys(UPlayerInput& Input, TArray<FKey>& AppliedKeys);
+#if WITH_DEV_AUTOMATION_TESTS
+	void ReloadKeysForTest();
+#endif
 	/** German action name, shared by the settings list and the controls page. */
 	const TCHAR* BindingLabel(EBinding Binding);
 	/** Key name as the player should read it. */

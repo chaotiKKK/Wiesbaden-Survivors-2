@@ -31,6 +31,8 @@ namespace WS2TitleMenu
 		TAttribute<FText> UpdateLabel;
 		FSimpleDelegate OnCheckUpdate;
 		TAttribute<FText> UpdateCheckStatus;
+		TAttribute<FText> ReleaseNotes;
+		TAttribute<FText> ReleaseTicker;
 		FSimpleDelegate OnOpenUpdate;
 		/** Button caption of the update banner: open, retry or loading. */
 		TAttribute<FText> UpdateActionLabel;

@@ -152,6 +152,49 @@ bool FWS2UpdateNoticeStateTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ReleaseNotesTest, "WS2.Update.ReleaseNotes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ReleaseNotesTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2Update;
+	const FString Feed = TEXT(R"([{"tag_name":"v1.1.16","html_url":"https://github.com/x/y/releases/tag/v1.1.16","body":"Alt"},
+		{"tag_name":"v1.1.17","html_url":"https://github.com/x/y/releases/tag/v1.1.17","body":"# Geburtstagsedition\n\n## Änderungen\n- [Trefferfeedback](https://example.com/a) &amp; Musik\n<script>Text</script>"},
+		{"tag_name":"v1.1.18","html_url":"https://github.com/x/y/releases/tag/v1.1.18","draft":true,"body":"Entwurf"}])");
+	TArray<FRelease> Releases;
+	FRelease Latest;
+	FString Error;
+	TestTrue(TEXT("GitHub feed parses"), ParseReleases(Feed, Releases, Error));
+	TestTrue(TEXT("same installed version remains visible"), SelectLatestPublished(Releases, TEXT("1.1.17"), Latest));
+	TestEqual(TEXT("draft excluded"), Latest.Tag, FString(TEXT("v1.1.17")));
+	TestTrue(TEXT("link label retained"), Latest.Notes.Contains(TEXT("Trefferfeedback & Musik")));
+	TestFalse(TEXT("link destination removed"), Latest.Notes.Contains(TEXT("https://")));
+	TestFalse(TEXT("HTML not rendered as markup"), Latest.Notes.Contains(TEXT("<script>")));
+	TestFalse(TEXT("Markdown markers removed"), Latest.Notes.Contains(TEXT("#")));
+	TestTrue(TEXT("old published version also selectable"), SelectLatestPublished(Releases, TEXT("1.2.0"), Latest));
+	TestEqual(TEXT("old release is correctly labelled"), Latest.Tag, FString(TEXT("v1.1.17")));
+	TestTrue(TEXT("oversized description bounded"), PlainReleaseNotes(FString::ChrN(16000, TEXT('x'))).Len() <= 6000);
+	FRelease Cached;
+	Cached.Tag = TEXT("v1.1.17");
+	Cached.Notes = TEXT("Cache");
+	FRelease Bundled;
+	Bundled.Tag = TEXT("v1.1.18");
+	Bundled.Notes = TEXT("Paket");
+	TArray<FRelease> Offline{Cached, Bundled};
+	TestTrue(TEXT("offline notes available"), SelectLatestPublished(Offline, TEXT("1.1.18"), Latest));
+	TestEqual(TEXT("newer bundled beats older cache"), Latest.Notes, FString(TEXT("Paket")));
+	Offline[0].Tag = TEXT("v1.1.19");
+	TestTrue(TEXT("newer cache available"), SelectLatestPublished(Offline, TEXT("1.1.18"), Latest));
+	TestEqual(TEXT("newer cache beats bundled"), Latest.Notes, FString(TEXT("Cache")));
+	Offline[0].Tag = TEXT("v1.1.18-Brandmauer");
+	TestTrue(TEXT("different product line ignored"), SelectLatestPublished(Offline, TEXT("1.1.18"), Latest));
+	TestEqual(TEXT("base build uses matching product line"), Latest.Notes, FString(TEXT("Paket")));
+	Offline[0].Tag = TEXT("v1.1.18");
+	TestTrue(TEXT("equal versions available"), SelectLatestPublished(Offline, TEXT("1.1.18"), Latest));
+	TestEqual(TEXT("first equal version retains full cached or refreshed notes"), Latest.Notes, FString(TEXT("Cache")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2UpdateEndpointTest, "WS2.Update.EndpointPolicy",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

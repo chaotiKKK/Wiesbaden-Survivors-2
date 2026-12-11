@@ -2169,14 +2169,6 @@ void AWS2PlayerController::SetupInputComponent()
 
 	if (InputComponent)
 	{
-		InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AWS2PlayerController::PickShopOne);
-		InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AWS2PlayerController::PickShopTwo);
-		InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AWS2PlayerController::PickShopThree);
-		InputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AWS2PlayerController::PickShopFour);
-		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AWS2PlayerController::RerollShop);
-		InputComponent->BindKey(EKeys::T, IE_Pressed, this, &AWS2PlayerController::OpenLanChat);
-		InputComponent->BindKey(EKeys::Zero, IE_Pressed, this, &AWS2PlayerController::SkipShop);
-		InputComponent->BindKey(EKeys::Y, IE_Pressed, this, &AWS2PlayerController::RequestShopSlap).bConsumeInput = false;
 		InputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this,
 			&AWS2PlayerController::RequestShopSlap).bConsumeInput = false;
 		// Windows mouse shortcut for the same shop action; controller keys stay.
@@ -2201,6 +2193,17 @@ void AWS2PlayerController::SetupInputComponent()
 		Bind(EBinding::Fire, &AWS2PlayerController::RequestFire);
 		Bind(EBinding::Evade, &AWS2PlayerController::RequestEvade);
 		Bind(EBinding::Ability, &AWS2PlayerController::RequestAbility);
+		Bind(EBinding::Chat, &AWS2PlayerController::OpenLanChat);
+		Bind(EBinding::ShopSlap, &AWS2PlayerController::RequestShopSlap);
+		InputComponent->KeyBindings[ConfiguredActionIndices[static_cast<int32>(EBinding::ShopSlap)]].bConsumeInput = false;
+		Bind(EBinding::ShopOne, &AWS2PlayerController::PickShopOne);
+		Bind(EBinding::ShopTwo, &AWS2PlayerController::PickShopTwo);
+		Bind(EBinding::ShopThree, &AWS2PlayerController::PickShopThree);
+		Bind(EBinding::ShopFour, &AWS2PlayerController::PickShopFour);
+		Bind(EBinding::ShopReroll, &AWS2PlayerController::RerollShop);
+		Bind(EBinding::ShopSkip, &AWS2PlayerController::SkipShop);
+		Bind(EBinding::Pause, &AWS2PlayerController::EscapeOrPause);
+		InputComponent->KeyBindings[ConfiguredActionIndices[static_cast<int32>(EBinding::Pause)]].bExecuteWhenPaused = true;
 		Bind(EBinding::PadEvade, &AWS2PlayerController::RequestEvade);
 		Bind(EBinding::PadAbility, &AWS2PlayerController::RequestAbility);
 		RefreshConfiguredKeys();
@@ -2225,27 +2228,7 @@ void AWS2PlayerController::RefreshConfiguredKeys()
 	{
 		return;
 	}
-	const FName Axes[] = { TEXT("MoveForward"), TEXT("MoveForward"), TEXT("MoveRight"), TEXT("MoveRight") };
-	const float Signs[] = { 1.f, -1.f, -1.f, 1.f };
-	if (AppliedMovementKeys.IsEmpty())
-	{
-		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Axes); ++Index)
-		{
-			AppliedMovementKeys.Add(WS2Settings::DefaultKey(static_cast<EBinding>(Index)));
-		}
-	}
-	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Axes); ++Index)
-	{
-		const FKey Desired = WS2Settings::Key(static_cast<EBinding>(Index));
-		if (Desired != AppliedMovementKeys[Index])
-		{
-			PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(Axes[Index], AppliedMovementKeys[Index], Signs[Index]));
-			PlayerInput->AddAxisMapping(FInputAxisKeyMapping(Axes[Index], Desired, Signs[Index]));
-			AppliedMovementKeys[Index] = Desired;
-		}
-	}
-	PlayerInput->FlushPressedKeys();
-	PlayerInput->ForceRebuildingKeyMaps();
+	WS2Settings::ApplyMovementKeys(*PlayerInput, AppliedMovementKeys);
 }
 
 void AWS2PlayerController::Tick(float DeltaSeconds)
@@ -4708,6 +4691,14 @@ void AWS2PlayerController::ShowTitleMenu()
 		{
 			return Service.IsValid() ? Service->GetCheckStatusText() : FText::GetEmpty();
 		});
+		Actions.ReleaseNotes = TAttribute<FText>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{
+			return Service.IsValid() ? Service->GetReleaseNotesText() : FText::FromString(TEXT("Versionshinweise sind derzeit nicht verfügbar."));
+		});
+		Actions.ReleaseTicker = TAttribute<FText>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{
+			return Service.IsValid() ? Service->GetReleaseTickerText() : FText::GetEmpty();
+		});
 		Actions.UpdateActionLabel = TAttribute<FText>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
 		{
 			return Service.IsValid() ? Service->GetActionLabel() : FText::GetEmpty();
@@ -4949,6 +4940,13 @@ void AWS2PlayerController::ShowOptionsMenu()
 	const TSharedRef<FText> BindingFeedback = MakeShared<FText>();
 	const TSharedRef<FText> ResetFeedback = MakeShared<FText>();
 	const TSharedRef<SVerticalBox> KeysBody = SNew(SVerticalBox);
+	KeysBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+	[
+		SNew(STextBlock)
+		.Text(FText::FromString(TEXT("Zum Ändern eine Belegung wählen und die neue Taste drücken. Bereits vergebene Tasten werden getauscht. ESC öffnet weiterhin das Menü; die mittlere Maustaste bleibt für die Schelle verfügbar.")))
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+		.AutoWrapText(true)
+	];
 	using EBinding = WS2Settings::EBinding;
 	for (int32 Index = 0; Index < static_cast<int32>(EBinding::Count); ++Index)
 	{
@@ -4986,7 +4984,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 					else
 					{
 						WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Unavailable);
-						*BindingFeedback = FText::FromString(TEXT("Diese Taste ist für diese Aktion reserviert oder nicht verfügbar."));
+						*BindingFeedback = FText::FromString(TEXT("Diese Taste ist reserviert, nicht verfügbar oder kann mit der bisherigen Belegung nicht getauscht werden."));
 					}
 				}))
 			]

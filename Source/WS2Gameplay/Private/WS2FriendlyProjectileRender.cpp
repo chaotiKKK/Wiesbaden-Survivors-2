@@ -140,9 +140,9 @@ namespace
 				{{2, 0}, {14, 7}, 0, 1.42f, true}}, FLinearColor(0.52f, 0.69f, 1.f)});
 			Result.Add({TEXT("ember"), {{{-21, 0}, {34, 6}, 0, 0.67f, true},
 				{{2, 0}, {17, 10}, 0, 1.43f, true}}, FLinearColor(1.f, 0.46f, 0.15f)});
-			// Dart: the authored fletched body plus one short, faint streak. The streak keeps
-			// the flight line readable in top-down view without a cloud or a flare.
-			Result.Add({TEXT("fletched_dart"), {{{-14.0, 0.0}, {20.0, 3.4}, 0, 0.44f, true},
+			// A narrow, bright flight line makes the dart readable against light and dark
+			// floors without making the projectile itself into a large flare.
+			Result.Add({TEXT("fletched_dart"), {{{-18.0, 0.0}, {26.0, 4.2}, 0, 0.90f, true},
 				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}},
 				FLinearColor(1.f, 0.90f, 0.66f)});
 			Result.Add({TEXT("beverage_crate"), {{{0, 0}, {34.0, 25.0}}}, {}, TEXT("getraenkekisten")});
@@ -395,10 +395,13 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		const WS2HitMarkerPlacement::FBarPlacement Placement =
 			WS2HitMarkerPlacement::Place(Reference, Camera, ProjectileFaceZ + 3.0 * Index, Depth);
 		const FVector2D WidthTaper(1.0, bWake ? 0.68 : 0.85);
+		// Authored meshes use their real mesh bounds, not Part.Size. Make the actual
+		// dart slightly larger in both local and replicated projectile rendering.
+		const double AuthoredScale = Silhouette == ESilhouette::Dart ? 1.4 : 1.0;
 		const FVector2D PlanarSize = (Part.Size * WidthTaper) *
-			((bAuthoredPart ? 1.0 : SizeScale * ReadabilityScale) * Placement.Scale);
+			((bAuthoredPart ? AuthoredScale : SizeScale * ReadabilityScale) * Placement.Scale);
 		const double PartHeading = WrappedHeading + Part.YawOffset;
-		const FVector Scale = bAuthoredPart ? FVector(Placement.Scale) : FVector(PlanarSize, Depth) * 0.01;
+		const FVector Scale = bAuthoredPart ? FVector(Placement.Scale * AuthoredScale) : FVector(PlanarSize, Depth) * 0.01;
 		const double Pitch = bAuthoredPart ? FMath::Clamp(FlightPitch, -35.f, 35.f) : 0.0;
 		// The crate tips forward as it descends. Its mesh pivot is the carry handle.
 		const bool bCrate = Silhouette == ESilhouette::Crate;

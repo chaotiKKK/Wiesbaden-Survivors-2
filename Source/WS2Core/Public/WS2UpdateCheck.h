@@ -35,6 +35,8 @@ namespace WS2Update
 	{
 		FString Tag;
 		FString Url;
+		/** Plain display text from the public GitHub release body, bounded on parsing. */
+		FString Notes;
 		FPackage Windows;
 		FPackage Android;
 	};
@@ -70,12 +72,16 @@ namespace WS2Update
  */
 	WS2CORE_API bool ParseReleases(const FString& Json, TArray<FRelease>& OutReleases, FString& OutError,
 		const FString& AssetRootOverride = FString());
+	/** Render public release Markdown as bounded, inert plain text. */
+	WS2CORE_API FString PlainReleaseNotes(const FString& Body);
 
 	/**
 	 * Picks the highest release of the local product line strictly newer than
 	 * LocalVersion; drafts and the other product line never win.
 	 */
 	WS2CORE_API bool SelectNewest(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages = false);
+	/** Newest published release of the same product line, including the installed version. */
+	WS2CORE_API bool SelectLatestPublished(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages = false);
 
 	/** Replaces State with the answer: a valid feed without a newer release clears it. */
 	WS2CORE_API void ApplyCheckResult(const TArray<FRelease>& Releases, const FString& LocalVersion, FNoticeState& State, bool bRequirePairedPackages = false);

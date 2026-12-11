@@ -1,6 +1,7 @@
 #include "WS2Settings.h"
 
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerInput.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Rendering/SlateRenderer.h"
 
@@ -12,19 +13,24 @@ namespace
 	constexpr TCHAR VisionKey[] = TEXT("ColorVision");
 	const TCHAR* const VolumeKeys[] = { TEXT("MasterPercent"), TEXT("MusicPercent"), TEXT("EffectsPercent") };
 	const TCHAR* const ControlKeys[] = { TEXT("MoveUp"), TEXT("MoveDown"), TEXT("MoveLeft"), TEXT("MoveRight"),
-		TEXT("Fire"), TEXT("Evade"), TEXT("Ability"), TEXT("PadEvade"), TEXT("PadAbility") };
+		TEXT("Fire"), TEXT("Evade"), TEXT("Ability"), TEXT("Chat"), TEXT("ShopSlap"),
+		TEXT("ShopOne"), TEXT("ShopTwo"), TEXT("ShopThree"), TEXT("ShopFour"), TEXT("ShopReroll"), TEXT("ShopSkip"),
+		TEXT("Pause"), TEXT("PadEvade"), TEXT("PadAbility") };
 	static_assert(UE_ARRAY_COUNT(ControlKeys) == static_cast<int32>(WS2Settings::EBinding::Count));
 
 	bool IsAllowedKey(WS2Settings::EBinding Binding, const FKey& Key)
 	{
 		const bool bGamepad = Binding >= WS2Settings::EBinding::PadEvade;
-		if (!Key.IsValid() || Key.IsGamepadKey() != bGamepad || Key.IsMouseButton()
+		const bool bMovement = Binding <= WS2Settings::EBinding::MoveRight;
+		const bool bMouseUnavailable = bMovement || Binding == WS2Settings::EBinding::Pause;
+		if (!Key.IsValid() || Key.IsGamepadKey() != bGamepad || (bMouseUnavailable && Key.IsMouseButton())
 			|| Key.IsAxis1D() || Key.IsAxis2D() || Key.IsAxis3D())
 		{
 			return false;
 		}
 		const FKey Reserved[] = { EKeys::Escape, EKeys::Enter, EKeys::Tab, EKeys::Android_Back,
-			EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::R, EKeys::F11,
+			EKeys::F11,
+			EKeys::MiddleMouseButton,
 			EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::RightShift,
 			EKeys::Gamepad_Special_Right, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Right,
 			EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right };
@@ -47,10 +53,7 @@ namespace
 
 		FPreferences()
 		{
-			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Control); ++Index)
-			{
-				Control[Index] = WS2Settings::DefaultKey(static_cast<WS2Settings::EBinding>(Index));
-			}
+			LoadControls();
 			if (!GConfig)
 			{
 				return;
@@ -67,6 +70,18 @@ namespace
 			{
 				Vision = static_cast<EColorVisionDeficiency>(StoredVision);
 			}
+		}
+
+		void LoadControls()
+		{
+			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Control); ++Index)
+			{
+				Control[Index] = WS2Settings::DefaultKey(static_cast<WS2Settings::EBinding>(Index));
+			}
+			if (!GConfig)
+			{
+				return;
+			}
 			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Control); ++Index)
 			{
 				FString Stored;
@@ -75,7 +90,29 @@ namespace
 					const FKey Candidate{ FName(*Stored) };
 					if (IsAllowedKey(static_cast<WS2Settings::EBinding>(Index), Candidate))
 					{
-						Control[Index] = Candidate;
+						// New actions can default to a key already assigned by an older
+						// version. Keep assignments unique, just as interactive rebinding does.
+						for (int32 Other = 0; Other < UE_ARRAY_COUNT(Control); ++Other)
+						{
+							if (Other != Index && Control[Other] == Candidate)
+							{
+								if (IsAllowedKey(static_cast<WS2Settings::EBinding>(Other), Control[Index]))
+								{
+									Control[Other] = Control[Index];
+								}
+								else
+								{
+									// The previous value cannot be moved to the conflicting action.
+									// Keep the already resolved, valid assignments.
+									Stored.Reset();
+								}
+								break;
+							}
+						}
+						if (!Stored.IsEmpty())
+						{
+							Control[Index] = Candidate;
+						}
 					}
 				}
 			}
@@ -156,7 +193,8 @@ void WS2Settings::ApplyColorVision()
 FKey WS2Settings::DefaultKey(EBinding Binding)
 {
 	static const FKey Defaults[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar,
-		EKeys::LeftShift, EKeys::Q, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Top };
+		EKeys::LeftShift, EKeys::Q, EKeys::T, EKeys::Y, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+		EKeys::R, EKeys::Zero, EKeys::P, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Top };
 	static_assert(UE_ARRAY_COUNT(Defaults) == static_cast<int32>(EBinding::Count));
 	return Defaults[static_cast<uint8>(Binding)];
 }
@@ -166,11 +204,21 @@ FKey WS2Settings::Key(EBinding Binding)
 	return Preferences().Control[static_cast<uint8>(Binding)];
 }
 
+#if WITH_DEV_AUTOMATION_TESTS
+void WS2Settings::ReloadKeysForTest()
+{
+	Preferences().LoadControls();
+}
+#endif
+
 const TCHAR* WS2Settings::BindingLabel(EBinding Binding)
 {
 	static const TCHAR* const Labels[] = { TEXT("Bewegen vorwärts"), TEXT("Bewegen rückwärts"),
 		TEXT("Bewegen links"), TEXT("Bewegen rechts"), TEXT("Feuern"), TEXT("Ausweichen"),
-		TEXT("Fähigkeit"), TEXT("Gamepad: Ausweichen"), TEXT("Gamepad: Fähigkeit") };
+		TEXT("Fähigkeit"), TEXT("Chat öffnen"), TEXT("Schelle im Shop"),
+		TEXT("Shop: Angebot 1"), TEXT("Shop: Angebot 2"), TEXT("Shop: Angebot 3"), TEXT("Shop: Angebot 4"),
+		TEXT("Shop: Neu würfeln"), TEXT("Shop: Überspringen"), TEXT("Pause zusätzlich zu ESC"),
+		TEXT("Gamepad: Ausweichen"), TEXT("Gamepad: Fähigkeit") };
 	static_assert(UE_ARRAY_COUNT(Labels) == static_cast<int32>(EBinding::Count));
 	return Labels[static_cast<uint8>(Binding)];
 }
@@ -186,6 +234,8 @@ FText WS2Settings::KeyDisplay(EBinding Binding)
 		{ TEXT("LeftShift"), TEXT("Umschalt links") },
 		{ TEXT("RightShift"), TEXT("Umschalt rechts") },
 		{ TEXT("LeftControl"), TEXT("Strg links") },
+		{ TEXT("LeftMouseButton"), TEXT("Maustaste links") },
+		{ TEXT("RightMouseButton"), TEXT("Maustaste rechts") },
 		{ TEXT("Gamepad_LeftShoulder"), TEXT("Schulter links") },
 		{ TEXT("Gamepad_RightShoulder"), TEXT("Schulter rechts") },
 		{ TEXT("Gamepad_FaceButton_Bottom"), TEXT("Gamepad A") },
@@ -229,6 +279,10 @@ bool WS2Settings::SetKey(EBinding Binding, const FKey& Value)
 	{
 		if (Prefs.Control[Other] == Value)
 		{
+			if (!IsAllowedKey(static_cast<EBinding>(Other), Prefs.Control[Index]))
+			{
+				return false;
+			}
 			Prefs.Control[Other] = Prefs.Control[Index];
 			if (GConfig)
 			{
@@ -260,6 +314,40 @@ void WS2Settings::ResetKeys()
 	}
 	Prefs.bNeedsSave = true;
 	Save();
+}
+
+void WS2Settings::ApplyMovementKeys(UPlayerInput& Input, TArray<FKey>& AppliedKeys)
+{
+	const FName Axes[] = { TEXT("MoveForward"), TEXT("MoveForward"), TEXT("MoveRight"), TEXT("MoveRight") };
+	const float Signs[] = { 1.f, -1.f, -1.f, 1.f };
+	if (AppliedKeys.IsEmpty())
+	{
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Axes); ++Index)
+		{
+			AppliedKeys.Add(DefaultKey(static_cast<EBinding>(Index)));
+		}
+	}
+	FKey Desired[UE_ARRAY_COUNT(Axes)];
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Axes); ++Index)
+	{
+		Desired[Index] = Key(static_cast<EBinding>(Index));
+		if (Desired[Index] != AppliedKeys[Index])
+		{
+			// UPlayerInput::RemoveAxisMapping matches name + key, not scale.
+			// Remove all old entries before adding any swapped destination.
+			Input.RemoveAxisMapping(FInputAxisKeyMapping(Axes[Index], AppliedKeys[Index], Signs[Index]));
+		}
+	}
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Axes); ++Index)
+	{
+		if (Desired[Index] != AppliedKeys[Index])
+		{
+			Input.AddAxisMapping(FInputAxisKeyMapping(Axes[Index], Desired[Index], Signs[Index]));
+			AppliedKeys[Index] = Desired[Index];
+		}
+	}
+	Input.FlushPressedKeys();
+	Input.ForceRebuildingKeyMaps();
 }
 
 void WS2Settings::Save()

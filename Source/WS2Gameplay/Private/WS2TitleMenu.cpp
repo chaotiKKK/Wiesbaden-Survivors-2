@@ -61,11 +61,12 @@ namespace
 	{
 	public:
 		SLATE_BEGIN_ARGS(SWS2BirthdayTicker) {}
+			SLATE_ATTRIBUTE(FText, ReleaseInfo)
 		SLATE_END_ARGS()
 
-		void Construct(const FArguments&)
+		void Construct(const FArguments& Args)
 		{
-			Caption = BirthdayDedication.ToString();
+			ReleaseInfo = Args._ReleaseInfo;
 			SetVisibility(EVisibility::HitTestInvisible);
 			SetClipping(EWidgetClipping::ClipToBoundsAlways);
 #if WITH_ACCESSIBILITY
@@ -85,6 +86,8 @@ namespace
 				return Layer;
 			}
 			const FSlateFontInfo Font = WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 27.f : 19.f, true, true);
+			const FText Info = ReleaseInfo.Get(FText::GetEmpty());
+			const FString Caption = BirthdayDedication.ToString() + (Info.IsEmpty() ? FString() : TEXT("     ✦     ") + Info.ToString());
 			const FVector2D TextSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Caption, Font);
 			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 			const double Edge = FMath::Min(48.0, Size.X * 0.08);
@@ -158,7 +161,7 @@ namespace
 			return EActiveTimerReturnType::Continue;
 		}
 
-		FString Caption;
+		TAttribute<FText> ReleaseInfo;
 		double Elapsed = 0.0;
 	};
 
@@ -282,7 +285,7 @@ namespace
 				SNew(SBorder).Padding(0.f).BorderImage(White).BorderBackgroundColor(TickerMatte)
 				.Visibility(EVisibility::HitTestInvisible)
 				[
-					SNew(SSafeZone).PadTop(false)[SNew(SWS2BirthdayTicker)]
+					SNew(SSafeZone).PadTop(false)[SNew(SWS2BirthdayTicker).ReleaseInfo(Actions.ReleaseTicker)]
 				]
 			];
 	}
@@ -731,21 +734,40 @@ namespace
 	class SWS2BackNavigation : public SCompoundWidget
 	{
 	public:
-		SLATE_BEGIN_ARGS(SWS2BackNavigation) {}
+		SLATE_BEGIN_ARGS(SWS2BackNavigation) : _CloseOnPauseKey(false) {}
 			SLATE_DEFAULT_SLOT(FArguments, Content)
 			SLATE_EVENT(FSimpleDelegate, OnBack)
+			SLATE_ARGUMENT(bool, CloseOnPauseKey)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			OnBack = InArgs._OnBack;
+			bCloseOnPauseKey = InArgs._CloseOnPauseKey;
 			ChildSlot[ InArgs._Content.Widget ];
+		}
+
+		virtual FReply OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override
+		{
+			if (bCloseOnPauseKey && Event.GetKey() == WS2Settings::Key(WS2Settings::EBinding::Pause))
+			{
+				// A held key can repeat after it opened the pause screen.
+				// Consume repeats without closing it again.
+				if (!Event.IsRepeat())
+				{
+					const FSimpleDelegate Callback = OnBack;
+					Callback.ExecuteIfBound();
+				}
+				return FReply::Handled();
+			}
+			return SCompoundWidget::OnPreviewKeyDown(Geometry, Event);
 		}
 
 		virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override
 		{
 			const FKey Key = Event.GetKey();
-			if (Key == EKeys::Escape || Key == EKeys::Android_Back || Key == EKeys::Gamepad_FaceButton_Right)
+			if (Key == EKeys::Escape || Key == EKeys::Android_Back || Key == EKeys::Gamepad_FaceButton_Right
+				|| (bCloseOnPauseKey && Key == WS2Settings::Key(WS2Settings::EBinding::Pause)))
 			{
 				const FSimpleDelegate Callback = OnBack;
 				Callback.ExecuteIfBound();
@@ -756,6 +778,7 @@ namespace
 
 	private:
 		FSimpleDelegate OnBack;
+		bool bCloseOnPauseKey = false;
 	};
 }
 
@@ -768,6 +791,8 @@ TSharedRef<SWidget> WS2TitleMenu::WithBackNavigation(const TSharedRef<SWidget>& 
 {
 	return SNew(SWS2BackNavigation).OnBack(MoveTemp(OnBack))[ Content ];
 }
+
+static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack, bool bShowScrollControls = false);
 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 {
@@ -785,6 +810,23 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Credits = ActionButton(TEXT("Mitwirkende"), Actions.OnCredits);
 	const TSharedRef<SButton> CheckUpdate = ActionButton(TEXT("Nach Updates suchen"), Actions.OnCheckUpdate,
 		false, Actions.OnCheckUpdate.IsBound());
+	const TSharedRef<bool> bShowReleaseNotes = MakeShared<bool>(false);
+	const TAttribute<FText> ReleaseNotes = Actions.ReleaseNotes;
+	const FSimpleDelegate CloseNotes = FSimpleDelegate::CreateLambda([bShowReleaseNotes, Solo]
+	{
+		*bShowReleaseNotes = false;
+		FSlateApplication::Get().SetKeyboardFocus(Solo);
+	});
+	const FScreen NotesPage = MakeTitlePage(FText::FromString(TEXT("Was ist neu")),
+		SNew(STextBlock).Text(ReleaseNotes).AutoWrapText(true)
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 18.f, false); })
+		.ColorAndOpacity(TitleText), CloseNotes, true);
+	const FSimpleDelegate OpenNotes = FSimpleDelegate::CreateLambda([bShowReleaseNotes, Focus = NotesPage.InitialFocus]
+	{
+		*bShowReleaseNotes = true;
+		FSlateApplication::Get().SetKeyboardFocus(Focus);
+	});
+	const TSharedRef<SButton> WhatsNew = ActionButton(TEXT("Was ist neu"), OpenNotes);
 	const TAttribute<FText> UpdateCheckStatus = Actions.UpdateCheckStatus;
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	TSharedRef<SWidget> StartModes = bTouch
@@ -824,6 +866,11 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			.Padding(FMargin(bTouch ? 24.f : 44.f, 19.f))
 			.PadBottom(false)
 			[
+				SNew(SScrollBox)
+				.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+				.NavigationDestination(EDescendantScrollDestination::Center)
+				+ SScrollBox::Slot()
+				[
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
 				.HAlign(HAlign_Left).VAlign(VAlign_Center)
 				[
@@ -868,6 +915,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						[ ButtonRow(Controls) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(CheckUpdate) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+						[ ButtonRow(WhatsNew) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 5.f)
 						[
 							SNew(STextBlock).Text(UpdateCheckStatus)
@@ -899,23 +948,57 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						]
 					]
 				]
+				]
 			];
 	const TSharedRef<SWidget> Menu = SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
 		+ SOverlay::Slot()
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().FillHeight(1.f)[ Navigation ]
-			+ SVerticalBox::Slot().AutoHeight()[ UpdateBanner(Actions) ]
-			+ SVerticalBox::Slot().AutoHeight()[ BirthdayTicker(Actions) ]
+			SNew(SBox).IsEnabled_Lambda([bShowReleaseNotes] { return !*bShowReleaseNotes; })
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().FillHeight(1.f)[ Navigation ]
+				+ SVerticalBox::Slot().AutoHeight()[ UpdateBanner(Actions) ]
+				+ SVerticalBox::Slot().AutoHeight()[ BirthdayTicker(Actions) ]
+			]
+		]
+		+ SOverlay::Slot()
+		[
+			SNew(SBox).Visibility_Lambda([bShowReleaseNotes]
+			{
+				return *bShowReleaseNotes ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			[ NotesPage.Widget ]
 		];
 	return {Menu, Solo};
 }
 
-static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack)
+static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack, bool bShowScrollControls)
 {
 	const bool bTouch = TitleUsesTouchLayout();
 	const TSharedRef<SButton> Back = ActionButton(TEXT("Zurück"), OnBack);
+	TSharedPtr<SScrollBox> ScrollBox;
+	const TSharedRef<SWidget> ScrollingContent = SAssignNew(ScrollBox, SScrollBox)
+		.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+		.NavigationDestination(EDescendantScrollDestination::Center)
+		+ SScrollBox::Slot().Padding(0.f, 4.f, 16.f, 16.f)
+		[ Content ];
+	TSharedRef<SWidget> ScrollControls = SNullWidget::NullWidget;
+	if (bShowScrollControls)
+	{
+		const float Step = bTouch ? 280.f : 200.f;
+		const FSimpleDelegate ScrollUp = FSimpleDelegate::CreateLambda([ScrollBox, Step]
+		{
+			ScrollBox->SetScrollOffset(FMath::Max(0.f, ScrollBox->GetScrollOffset() - Step));
+		});
+		const FSimpleDelegate ScrollDown = FSimpleDelegate::CreateLambda([ScrollBox, Step]
+		{
+			ScrollBox->SetScrollOffset(ScrollBox->GetScrollOffset() + Step);
+		});
+		ScrollControls = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)[ ButtonRow(ActionButton(TEXT("Nach oben"), ScrollUp)) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)[ ButtonRow(ActionButton(TEXT("Nach unten"), ScrollDown)) ];
+	}
 	const TSharedRef<SWidget> Menu = SNew(SWS2BackNavigation).OnBack(MoveTemp(OnBack))
 		[
 			SNew(SOverlay)
@@ -951,16 +1034,10 @@ static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRe
 										[ ButtonRow(Back) ]
 									]
 								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, bShowScrollControls ? 10.f : 0.f)
+								[ ScrollControls ]
 								+ SVerticalBox::Slot().FillHeight(1.f)
-								[
-									SNew(SScrollBox)
-									// Keyboard and gamepad navigation must bring every card into
-									// view; without this the lower cards stay below the edge.
-									.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
-									.NavigationDestination(EDescendantScrollDestination::Center)
-									+ SScrollBox::Slot().Padding(0.f, 4.f, 16.f, 16.f)
-									[ Content ]
-								]
+								[ ScrollingContent ]
 							]
 						]
 					]
@@ -1014,7 +1091,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeControls(FSimpleDelegate OnBack)
 	};
 	TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
 	Body->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 6.f)[ Heading(TEXT("TASTATUR UND MAUS")) ];
-	for (int32 Index = 0; Index <= static_cast<int32>(WS2Settings::EBinding::Ability); ++Index)
+	for (int32 Index = 0; Index <= static_cast<int32>(WS2Settings::EBinding::Pause); ++Index)
 	{
 		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(Index);
 		Body->AddSlot().AutoHeight()[ Row(WS2Settings::BindingLabel(Binding), Binding) ];
@@ -1135,5 +1212,5 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeRunMenu(const FRunActions& Actions)
 				]
 			]
 		];
-	return { WithBackNavigation(Screen, Actions.OnResume), Resume };
+	return { SNew(SWS2BackNavigation).OnBack(Actions.OnResume).CloseOnPauseKey(true)[ Screen ], Resume };
 }
