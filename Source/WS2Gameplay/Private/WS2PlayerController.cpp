@@ -1,6 +1,12 @@
 #include "WS2PlayerController.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Brushes/SlateImageBrush.h"
+#include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+#include "UObject/StrongObjectPtr.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "WS2MusicSubsystem.h"
 #include "WS2MenuAudio.h"
 #include "WS2UpdateService.h"
@@ -1296,6 +1302,40 @@ namespace
 			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::TogglePixelFilter(); }), bTouch);
 	}
 
+	// Portrait regions from the existing title illustration. A monogram is used
+	// for characters not depicted in that artwork; it never pretends that a
+	// different person's picture is the selected hero.
+	struct FHeroCardPortraits
+	{
+		TStrongObjectPtr<UTexture2D> Texture;
+		TMap<FString, TUniquePtr<FSlateImageBrush>> Brushes;
+
+		FHeroCardPortraits()
+		{
+			Texture.Reset(FImageUtils::ImportFileAsTexture2D(FPaths::Combine(
+				FPaths::ProjectContentDir(), TEXT("Data/BirthdaySkyline_Marleen.png"))));
+			if (!Texture.IsValid()) { return; }
+			auto Add = [this](const TCHAR* Id, float X1, float Y1, float X2, float Y2)
+			{
+				TUniquePtr<FSlateImageBrush> Brush = MakeUnique<FSlateImageBrush>(Texture.Get(), FVector2D(64.f, 64.f));
+				Brush->SetUVRegion(FBox2D(FVector2D(X1 / 1670.f, Y1 / 941.f), FVector2D(X2 / 1670.f, Y2 / 941.f)));
+				Brushes.Add(Id, MoveTemp(Brush));
+			};
+			Add(TEXT("leonidas"), 1228, 460, 1370, 605);
+			Add(TEXT("sylvia"), 1430, 367, 1560, 500);
+			Add(TEXT("sebbo"), 1000, 390, 1130, 522);
+			Add(TEXT("ulrike"), 1200, 245, 1330, 378);
+			Add(TEXT("jasmin"), 505, 465, 630, 592);
+			Add(TEXT("marleen"), 705, 395, 830, 522);
+		}
+
+		const FSlateBrush* Find(const FString& Id) const
+		{
+			const TUniquePtr<FSlateImageBrush>* Brush = Brushes.Find(Id);
+			return Brush ? Brush->Get() : nullptr;
+		}
+	};
+
 	TSharedRef<SWidget> MakeLobbyMenu(UWorld* World, const TSharedPtr<FWS2LobbyModel>& Lobby, WS2PlayMode::EMode Mode,
 		TFunction<void()> OnSolo, TFunction<void()> OnHost, TFunction<void(const FString&)> OnJoin,
 		TFunction<void()> OnDiscover, FSimpleDelegate OnBack, TSharedPtr<SButton>& InitialFocus)
@@ -1353,26 +1393,41 @@ namespace
 
 		const TSharedRef<SUniformGridPanel> HeroGrid = SNew(SUniformGridPanel)
 			.SlotPadding(bTouch ? FMargin(5.f) : FMargin(3.f));
-		const int32 Columns = bTouch ? 2 : 3;
+		// Desktop shows the full roster; touch uses pages of two rows so each
+		// portrait and hit target stays usable without shrinking the entire UI.
+		const int32 Columns = 5;
+		const int32 PageSize = bTouch ? 10 : FMath::Max(1, Lobby->HeroIds.Num());
+		const int32 PageCount = FMath::Max(1, FMath::DivideAndRoundUp(Lobby->HeroIds.Num(), PageSize));
+		const TSharedRef<int32> HeroPage = MakeShared<int32>(Lobby->HeroIndex / PageSize);
+		TSharedPtr<SButton> PreviousHeroPage;
+		TSharedPtr<SButton> NextHeroPage;
 		TArray<TSharedPtr<SButton>> HeroChoices;
 		Lobby->HeroChoices.Reset();
 		for (int32 Index = 0; Index < Lobby->HeroIds.Num(); ++Index)
 		{
 			const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(Lobby->HeroIds[Index]);
 			const FString Name = Hero ? Hero->Name : Lobby->HeroIds[Index];
-			const FString Role = Hero ? Hero->Role : FString();
-			const WS2::FWeaponDef* CardWeapon = Hero
-				? WS2::FDatabase::Get().FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon)
-				: nullptr;
-			const FString WeaponLine = FString::Printf(TEXT("Startwaffe: %s · %s"),
-				CardWeapon ? *CardWeapon->Name : TEXT("—"), *HeroCombatStyle(CardWeapon));
-			const FString Difficulty = HeroDifficultyLabel(Hero ? Hero->Id : Lobby->HeroIds[Index]);
-			const float CardNameSize = bTouch ? 27.f : 17.f;
-			const float CardInfoSize = bTouch ? 19.f : 12.f;
+			const float CardNameSize = bTouch ? 21.f : 15.f;
+			const float PortraitSize = bTouch ? 58.f : 44.f;
+			static FHeroCardPortraits Portraits;
+			const FSlateBrush* Portrait = Portraits.Find(Lobby->HeroIds[Index]);
+			const FString Initial = Name.IsEmpty() ? TEXT("?") : Name.Left(1).ToUpper();
+			const TSharedRef<SWidget> PortraitWidget = Portrait
+				? StaticCastSharedRef<SWidget>(SNew(SImage).Image(Portrait))
+				: StaticCastSharedRef<SWidget>(SNew(SBorder)
+					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.BorderBackgroundColor(FLinearColor(0.06f, 0.18f, 0.22f, 1.f))
+					.HAlign(HAlign_Center).VAlign(VAlign_Center)
+					[ SNew(STextBlock).Text(FText::FromString(Initial))
+						.Font_Lambda([CardNameSize] { return WS2InterfaceStyle::Font(CardNameSize); }).ColorAndOpacity(Accent) ]);
 			TSharedPtr<SButton> Choice;
-			HeroGrid->AddSlot(Index % Columns, Index / Columns)
+			HeroGrid->AddSlot((Index % PageSize) % Columns, (Index % PageSize) / Columns)
 			[
 				SNew(SBorder)
+				.Visibility_Lambda([HeroPage, Index, PageSize]
+				{
+					return Index / PageSize == *HeroPage ? EVisibility::Visible : EVisibility::Collapsed;
+				})
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 				.BorderBackgroundColor_Lambda([Lobby, Index]() -> FSlateColor
 				{
@@ -1383,7 +1438,7 @@ namespace
 				[
 				SAssignNew(Choice, SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.ContentPadding(bTouch ? FMargin(12.f, 18.f) : FMargin(9.f, 10.f))
+				.ContentPadding(bTouch ? FMargin(4.f, 5.f) : FMargin(4.f, 4.f))
 				.HAlign(HAlign_Fill)
 				.OnClicked_Lambda([Lobby, Index, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 				{
@@ -1394,41 +1449,17 @@ namespace
 				})
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[ SNew(SBox).WidthOverride(PortraitSize).HeightOverride(PortraitSize)[ PortraitWidget ] ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
 					[
-						SNew(STextBlock)
-						.Text_Lambda([Lobby, Index, Name]()
-						{
-							return FText::FromString(Lobby->HeroIndex == Index
-								? FString::Printf(TEXT("GEWÄHLT · %s"), *Name) : Name);
-						})
-						.Font_Lambda([CardNameSize] { return WS2InterfaceStyle::Font(CardNameSize); })
-						.ColorAndOpacity(Value)
-						.AutoWrapText(true)
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
-					[
-						SNew(STextBlock)
-						.Text(FText::FromString(Role))
-						.Font_Lambda([CardInfoSize] { return WS2InterfaceStyle::Font(CardInfoSize, false); })
-						.ColorAndOpacity(Muted)
-						.AutoWrapText(true)
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
-					[
-						SNew(STextBlock)
-						.Text(FText::FromString(WeaponLine))
-						.Font_Lambda([CardInfoSize] { return WS2InterfaceStyle::Font(CardInfoSize, false); })
-						.ColorAndOpacity(Value)
-						.AutoWrapText(true)
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
-					[
-						SNew(STextBlock)
-						.Text(FText::FromString(Difficulty))
-						.Font_Lambda([CardInfoSize] { return WS2InterfaceStyle::Font(CardInfoSize, false); })
-						.ColorAndOpacity(Accent)
-						.AutoWrapText(true)
+						SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+						.HAlign(HAlign_Center)
+						[
+							SNew(STextBlock).Text(FText::FromString(Name))
+							.Font_Lambda([CardNameSize] { return WS2InterfaceStyle::Font(CardNameSize); })
+							.ColorAndOpacity(Value)
+						]
 					]
 				]
 				]
@@ -1524,6 +1555,47 @@ namespace
 					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
 					[ HeroGrid ]
 				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
+				[
+					SNew(SHorizontalBox)
+					.Visibility_Lambda([Lobby, PageCount] { return !Lobby->bHeroConfirmed && PageCount > 1 ? EVisibility::Visible : EVisibility::Collapsed; })
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 4.f, 0.f)
+					[
+						SAssignNew(PreviousHeroPage, SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
+						.ContentPadding(bTouch ? FMargin(8.f, 12.f) : FMargin(8.f, 6.f))
+						.IsEnabled_Lambda([HeroPage] { return *HeroPage > 0; })
+						.OnClicked_Lambda([Lobby, HeroPage, PageSize]()
+						{
+							*HeroPage = FMath::Max(0, *HeroPage - 1);
+							Lobby->HeroIndex = *HeroPage * PageSize;
+							if (Lobby->HeroChoices.IsValidIndex(Lobby->HeroIndex))
+							{
+								Lobby->HeroFocus = Lobby->HeroChoices[Lobby->HeroIndex];
+								if (TSharedPtr<SButton> Focus = Lobby->HeroFocus.Pin()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
+							}
+							return FReply::Handled();
+						})
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("◀ ZURÜCK"))).Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); }) ]
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f, 0.f, 0.f, 0.f)
+					[
+						SAssignNew(NextHeroPage, SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
+						.ContentPadding(bTouch ? FMargin(8.f, 12.f) : FMargin(8.f, 6.f))
+						.IsEnabled_Lambda([HeroPage, PageCount] { return *HeroPage + 1 < PageCount; })
+						.OnClicked_Lambda([Lobby, HeroPage, PageSize, PageCount]()
+						{
+							*HeroPage = FMath::Min(PageCount - 1, *HeroPage + 1);
+							Lobby->HeroIndex = *HeroPage * PageSize;
+							if (Lobby->HeroChoices.IsValidIndex(Lobby->HeroIndex))
+							{
+								Lobby->HeroFocus = Lobby->HeroChoices[Lobby->HeroIndex];
+								if (TSharedPtr<SButton> Focus = Lobby->HeroFocus.Pin()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
+							}
+							return FReply::Handled();
+						})
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("MEHR FIGUREN ▶"))).Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); }) ]
+					]
+				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
 				[
 					SNew(STextBlock)
@@ -1537,11 +1609,9 @@ namespace
 							return FText::GetEmpty();
 						}
 						const WS2::FWeaponDef* Weapon = Db.FindWeapon(Hero->StartWeapon.IsEmpty() ? TEXT("pistol") : Hero->StartWeapon);
-						FString Details = FString::Printf(TEXT("Startwaffe: %s\nFähigkeit: %s"),
-							Weapon ? *Weapon->Name : TEXT("—"), Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name);
-						if (Weapon && Weapon->Kind == TEXT("melee")) { Details += TEXT("\nKampfstil: Nahkampf"); }
-						else if (Weapon && (Weapon->Kind == TEXT("projectile") || Weapon->Kind == TEXT("hitscan")))
-						{ Details += TEXT("\nKampfstil: Fernkampf"); }
+						FString Details = FString::Printf(TEXT("%s · %s\nStartwaffe: %s · Fähigkeit: %s"),
+							*Hero->Role, *HeroCombatStyle(Weapon), Weapon ? *Weapon->Name : TEXT("—"),
+							Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name);
 						if (!Hero->Ability.Description.IsEmpty()) { Details += TEXT("\n") + Hero->Ability.Description; }
 						if (!Hero->Synergy.Description.IsEmpty()) { Details += FString::Printf(TEXT("\nTeam-Bonus: %s"), *Hero->Synergy.Description); }
 						Details += FString::Printf(TEXT("\nSchwierigkeit: %s"), *HeroDifficultyLabel(Hero->Id));
@@ -1554,45 +1624,49 @@ namespace
 							{TEXT("crit"), TEXT("Kritisch")}, {TEXT("hpRegen"), TEXT("Regeneration")},
 							{TEXT("eng"), TEXT("Technik")}, {TEXT("lifesteal"), TEXT("Lebensraub")},
 							{TEXT("harvest"), TEXT("Ernte")}, {TEXT("expSize"), TEXT("Explosionsgröße")}};
+						TArray<FString> StatParts;
 						for (const FStatLabel& Label : Labels)
 						{
 							if (const float* Amount = Hero->Stats.Find(Label.Key); Amount && *Amount != 0.f)
 							{
-								Details += FString::Printf(TEXT("\n%s: %+.0f"), Label.Label, *Amount);
+								StatParts.Add(FString::Printf(TEXT("%s %+.0f"), Label.Label, *Amount));
 							}
 						}
+						if (!StatParts.IsEmpty()) { Details += TEXT("\nWerte: ") + FString::Join(StatParts, TEXT(" · ")); }
 						return FText::FromString(Details);
 					})
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(Muted)
 					.AutoWrapText(true)
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
-				[
-					SAssignNew(ConfirmFocus, SWS2FocusButton)
-					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
-					.IsEnabled_Lambda([Lobby] { return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex); })
-					.ButtonStyle(&WS2InterfaceStyle::Button())
-					.ContentPadding(ButtonPadding)
-					.HAlign(HAlign_Center)
-					.OnClicked_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
-					{
-						Lobby->bHeroConfirmed = true;
-						WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Confirm);
-						const TSharedPtr<SButton> Focus = Lobby->Mode == 1 ? Lobby->HostFocus.Pin() : Lobby->ModeFocus.Pin();
-						if (Focus.IsValid()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
-						return FReply::Handled();
-					})
-					[ SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR BESTÄTIGEN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
-				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 				[
-					SNew(SWS2FocusButton)
+				SNew(SHorizontalBox)
 					.Visibility_Lambda([Lobby] { return Lobby->bHeroConfirmed ? EVisibility::Collapsed : EVisibility::Visible; })
-					.ButtonStyle(&WS2InterfaceStyle::Button())
-					.ContentPadding(ButtonPadding)
-					.OnClicked_Lambda([OnBack]() { OnBack.ExecuteIfBound(); return FReply::Handled(); })
-					[ SNew(STextBlock).Text(FText::FromString(TEXT("ZUM TITELMENÜ"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
+					[
+						SAssignNew(ConfirmFocus, SWS2FocusButton)
+						.IsEnabled_Lambda([Lobby] { return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex); })
+						.ButtonStyle(&WS2InterfaceStyle::Button())
+						.ContentPadding(ButtonPadding)
+						.HAlign(HAlign_Center)
+						.OnClicked_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
+						{
+							Lobby->bHeroConfirmed = true;
+							WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Confirm);
+							const TSharedPtr<SButton> Focus = Lobby->Mode == 1 ? Lobby->HostFocus.Pin() : Lobby->ModeFocus.Pin();
+							if (Focus.IsValid()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
+							return FReply::Handled();
+						})
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR BESTÄTIGEN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
+					[
+						SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
+						.ContentPadding(ButtonPadding)
+						.OnClicked_Lambda([OnBack]() { OnBack.ExecuteIfBound(); return FReply::Handled(); })
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("ZUM TITELMENÜ"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+					]
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
@@ -1753,7 +1827,21 @@ namespace
 			];
 		Lobby->ModeFocus = ModeButton;
 		Lobby->HostFocus = HostFocus;
-		WS2HeroGridNavigation::Configure(HeroChoices, Columns, ConfirmFocus);
+		if (PageCount > 1 && NextHeroPage.IsValid() && PreviousHeroPage.IsValid())
+		{
+			for (int32 Page = 0; Page < PageCount; ++Page)
+			{
+				TArray<TSharedPtr<SButton>> PageChoices;
+				for (int32 Index = Page * PageSize; Index < FMath::Min((Page + 1) * PageSize, HeroChoices.Num()); ++Index)
+				{
+					PageChoices.Add(HeroChoices[Index]);
+				}
+				// The lowest row reaches an enabled paging button with a gamepad;
+				// on the final page this is the previous-page button.
+				WS2HeroGridNavigation::Configure(PageChoices, Columns, Page + 1 < PageCount ? NextHeroPage : PreviousHeroPage);
+			}
+		}
+		else { WS2HeroGridNavigation::Configure(HeroChoices, Columns, ConfirmFocus); }
 
 		if (Lobby->bHeroConfirmed && Mode == WS2PlayMode::EMode::Multiplayer && HostFocus.IsValid())
 		{

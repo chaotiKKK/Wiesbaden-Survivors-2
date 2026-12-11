@@ -442,7 +442,7 @@ namespace
 			.ButtonStyle(&Style)
 			.IsEnabled(Enabled)
 			.IsFocusable(true)
-			.HAlign(HAlign_Left)
+			.HAlign(HAlign_Fill)
 			.VAlign(VAlign_Center)
 			.ContentPadding(FMargin(bHasTitleSurface ? 72.f : (TitleUsesTouchLayout() ? 30.f : 17.f), 0.f))
 			.AccessibleText(Caption)
@@ -452,12 +452,18 @@ namespace
 				return FReply::Handled();
 			})
 			[
-				SNew(STextBlock)
-				.Text(Caption)
-				.Font_Lambda([bPrimary, bHasTitleSurface] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 36.f : 22.f, true, bHasTitleSurface || !bPrimary); })
-				.ShadowOffset(bPrimary && !bHasTitleSurface ? FVector2D::ZeroVector : FVector2D(0.0, 2.0))
-				.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.68f))
-				.ColorAndOpacity(bPrimary && !bHasTitleSurface ? TitleInk : TitleText)
+				// Respect the accessibility font size when it fits, but never crop a
+				// caption when the button is narrower than its desired text width.
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+				.HAlign(HAlign_Left).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text(Caption)
+					.Font_Lambda([bPrimary, bHasTitleSurface] { return WS2InterfaceStyle::Font(TitleUsesTouchLayout() ? 36.f : 22.f, true, bHasTitleSurface || !bPrimary); })
+					.ShadowOffset(bPrimary && !bHasTitleSurface ? FVector2D::ZeroVector : FVector2D(0.0, 2.0))
+					.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.68f))
+					.ColorAndOpacity(bPrimary && !bHasTitleSurface ? TitleInk : TitleText)
+				]
 			];
 	}
 
