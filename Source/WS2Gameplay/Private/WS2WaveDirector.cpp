@@ -715,13 +715,6 @@ void UWS2WaveDirector::ClearSpawnBeat(const TCHAR* DropReason)
 	PendingSpawns.Reset();
 	PendingSpawnAt = 0.0;
 	PendingSpawnStartedAt = 0.0;
-	UWorld* World = GetWorld();
-	AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
-	if (NetState && !NetState->SpawnWarnings.IsEmpty())
-	{
-		NetState->SpawnWarnings.Reset();
-		NetState->ForceNetUpdate();
-	}
 }
 
 void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float Elapsed)
@@ -771,18 +764,9 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		{
 			Entry.Serial = ++NextSpawnWarningSerial;
 			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);
-			// Ground warnings only for boss attacks: accompaniment arrivals on
-			// a boss wave spawn without a ground circle; the boss keeps its
-			// own telegraphed warnings. Regular waves keep spawn warnings.
-			if (!bBossWave)
-			{
-				FWS2WaveSpawnWarning& Warning = NetState->SpawnWarnings.AddDefaulted_GetRef();
-				Warning.Origin = FVector(WorldPos, 8.0);
-				Warning.StartsAt = PendingSpawnStartedAt;
-				Warning.ArrivesAt = PendingSpawnAt;
-				Warning.Serial = Entry.Serial;
-				Warning.Radius = FMath::Clamp(Entry.Radius + 17.f, 26.f, 50.f);
-			}
+			// No ground hint for regular arrivals. Fairness comes from the
+			// far spawn distance, the placement gate and the camera gate in
+			// TryPlanSpawnBeat. Ground hints stay reserved for boss attacks.
 			if (Entry.ApproachLimit > 0.0)
 			{
 				const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Entry.DefIndex);
@@ -794,7 +778,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			if (bTraceCadence)
 			{
 				WS2PackageTrace::Write(FString::Printf(
-					TEXT("WAVE SPAWN WARNING wave=%d beat=%d serial=%u side=%d starts=%.3f arrival=%.3f x=%.1f y=%.1f"),
+					TEXT("WAVE SPAWN PLAN wave=%d beat=%d serial=%u side=%d starts=%.3f arrival=%.3f x=%.1f y=%.1f"),
 					Wave, SpawnBeatIndex, Entry.Serial, Entry.Side, PendingSpawnStartedAt, PendingSpawnAt,
 					WorldPos.X, WorldPos.Y));
 			}

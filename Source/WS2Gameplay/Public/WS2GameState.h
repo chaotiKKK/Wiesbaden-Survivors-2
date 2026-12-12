@@ -83,18 +83,6 @@ struct FWS2CoopPlayer
 	FWS2WavePlayerReport WaveReport;
 };
 
-USTRUCT()
-struct FWS2WaveSpawnWarning
-{
-	GENERATED_BODY()
-
-	UPROPERTY() FVector_NetQuantize10 Origin = FVector::ZeroVector;
-	UPROPERTY() double StartsAt = 0.0;
-	UPROPERTY() double ArrivesAt = 0.0;
-	UPROPERTY() uint32 Serial = 0;
-	UPROPERTY() float Radius = 0.f;
-};
-
 /**
  * Replicated view of the shared run. The game mode remains the authority; every
  * client builds its HUD from this snapshot, so joining mid-run needs no game mode
@@ -191,9 +179,6 @@ public:
 
 	UPROPERTY(Replicated)
 	TArray<FWS2BossWarning> BossWarnings;
-
-	UPROPERTY(Replicated)
-	TArray<FWS2WaveSpawnWarning> SpawnWarnings;
 
 	UPROPERTY(Replicated)
 	FString ArenaName = TEXT("KURPARK");

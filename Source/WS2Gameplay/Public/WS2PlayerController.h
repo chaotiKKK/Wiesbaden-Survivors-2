@@ -362,7 +362,6 @@ private:
 	FString BossWarningScreenshotName;
 	FName BossWarningShotPattern;
 	TSet<int32> SeenBossWarningSerials;
-	mutable TSet<uint64> SeenSpawnWarningViews;
 	double BossWarningVisibleSince = 0.0;
 	int32 VisibleBossWarningSerial = 0;
 	bool bBossWarningTrace = false;

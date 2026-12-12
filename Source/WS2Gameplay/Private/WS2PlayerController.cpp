@@ -209,41 +209,6 @@ namespace
 			ServerTime >= Warning.StartTime && ServerTime < Warning.ImpactTime;
 	}
 
-	bool IsWaveSpawnWarningActive(const FWS2WaveSpawnWarning& Warning, double ServerTime)
-	{
-		return Warning.Serial != 0 && ServerTime >= Warning.StartsAt && ServerTime < Warning.ArrivesAt;
-	}
-
-	FLinearColor WaveSpawnWarningTint(const FWS2WaveSpawnWarning& Warning, double ServerTime)
-	{
-		const double Age = ServerTime - Warning.StartsAt;
-		const double Pulse = 0.5 - 0.5 * FMath::Cos(Age * (5.0 * PI));
-		return FLinearColor(0.73f, 0.53f, 1.0f, static_cast<float>(0.62 + 0.31 * Pulse));
-	}
-
-	void BuildWaveSpawnWorldPaths(const FWS2WaveSpawnWarning& Warning, double ServerTime,
-		TFunctionRef<void(TConstArrayView<FVector>, bool)> AddPath)
-	{
-		const double Phase = (ServerTime - Warning.StartsAt) / (Warning.ArrivesAt - Warning.StartsAt);
-		const double Radius = Warning.Radius * FMath::Lerp(1.25, 1.0, Phase);
-		for (int32 Quadrant = 0; Quadrant < 4; ++Quadrant)
-		{
-			FVector Arc[5];
-			const double Middle = (Quadrant + 0.5) * PI / 2.0;
-			for (int32 Step = 0; Step < UE_ARRAY_COUNT(Arc); ++Step)
-			{
-				const double Angle = Middle + (Step - 2) * 0.20;
-				Arc[Step] = Warning.Origin + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0) * Radius;
-			}
-			AddPath(MakeArrayView(Arc), false);
-		}
-		const double Tick = Radius * (0.25 + 0.12 * Phase);
-		const FVector Diamond[] = {Warning.Origin + FVector(Tick, 0.0, 0.0),
-			Warning.Origin + FVector(0.0, Tick, 0.0), Warning.Origin + FVector(-Tick, 0.0, 0.0),
-			Warning.Origin + FVector(0.0, -Tick, 0.0), Warning.Origin + FVector(Tick, 0.0, 0.0)};
-		AddPath(MakeArrayView(Diamond), true);
-	}
-
 	bool HasOnScreenPoint(const FWS2AbilityScreenPath& Path)
 	{
 		return Path.Points.ContainsByPredicate([](const FVector2f& Point) {
@@ -3661,11 +3626,7 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 	const bool bHasBossWarning = NetState->BossWarnings.ContainsByPredicate([ServerTime, bDrawWorld](const FWS2BossWarning& Warning) {
 		return (bDrawWorld || BossWarningScreen::SupportsIngress(Warning.Style)) && IsBossWarningActive(Warning, ServerTime);
 	});
-	const bool bHasSpawnWarning = NetState->bWaveActive && !NetState->bShopOpen &&
-		NetState->SpawnWarnings.ContainsByPredicate([ServerTime](const FWS2WaveSpawnWarning& Warning) {
-			return IsWaveSpawnWarningActive(Warning, ServerTime);
-		});
-	if (ActiveCues.IsEmpty() && !bHasBossWarning && !bHasSpawnWarning)
+	if (ActiveCues.IsEmpty() && !bHasBossWarning)
 	{
 		return;
 	}
@@ -3737,77 +3698,6 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 		Paths.Add(MoveTemp(Path));
 		return true;
 	};
-
-	if (bHasSpawnWarning)
-	{
-		static const bool bTraceWaveSpawns = [] {
-			int32 Trace = 0;
-			return FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencetrace="), Trace) && Trace > 0;
-		}();
-		const auto TraceSpawnView = [&](const FWS2WaveSpawnWarning& Warning, bool bEdge, int32 PathCount)
-		{
-			const uint64 DrawKey = (static_cast<uint64>(Warning.Serial) << 1) | (bEdge ? 1ull : 0ull);
-			if (bTraceWaveSpawns && !SeenSpawnWarningViews.Contains(DrawKey))
-			{
-				SeenSpawnWarningViews.Add(DrawKey);
-				const TCHAR* Role = GetNetMode() == NM_Client ? TEXT("CLIENT")
-					: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
-				WS2PackageTrace::Write(FString::Printf(
-					TEXT("WAVE SPAWN VIEW role=%s wave=%d serial=%u paths=%d starts=%.3f arrival=%.3f mode=%s"),
-					Role, NetState->Wave, Warning.Serial, PathCount, Warning.StartsAt, Warning.ArrivesAt,
-					bEdge ? TEXT("edge") : TEXT("world")));
-			}
-		};
-
-		const FWS2WaveSpawnWarning* EdgeWarning = nullptr;
-		FVector2D EdgeOrigin;
-		const FVector2D ViewCenter = PixelView.GetCenter();
-		double EdgeDistanceSq = TNumericLimits<double>::Max();
-		for (const FWS2WaveSpawnWarning& Warning : NetState->SpawnWarnings)
-		{
-			if (!IsWaveSpawnWarningActive(Warning, ServerTime))
-			{
-				continue;
-			}
-			const FLinearColor Tint = WaveSpawnWarningTint(Warning, ServerTime);
-			if (bDrawWorld)
-			{
-				const int32 FirstPath = Paths.Num();
-				BuildWaveSpawnWorldPaths(Warning, ServerTime, [&](TConstArrayView<FVector> Points, bool bAccent) {
-					AddProjectedPath(Points, Tint, bAccent, false, 0, true);
-				});
-				if (Paths.Num() > FirstPath)
-				{
-					TraceSpawnView(Warning, false, Paths.Num() - FirstPath);
-				}
-			}
-			FVector2D Screen;
-			if (!bDrawIngress || !FSceneView::ProjectWorldToScreen(Warning.Origin, ViewRect, ViewProjection, Screen)
-				|| BossWarningScreen::ContainsPoint(PixelView, Screen))
-			{
-				continue;
-			}
-			const double DistanceSq = (Screen - ViewCenter).SizeSquared();
-			if (DistanceSq < EdgeDistanceSq)
-			{
-				EdgeWarning = &Warning;
-				EdgeOrigin = Screen;
-				EdgeDistanceSq = DistanceSq;
-			}
-		}
-
-		// Mark the nearest offscreen approach even if another member of the beat is visible.
-		BossWarningScreen::FIngressChevron Arrow;
-		if (EdgeWarning &&
-			BossWarningScreen::PlaceIngressChevron(EdgeOrigin, ViewCenter, PixelView, ViewCenter, Unit, Arrow))
-		{
-			FWS2AbilityScreenPath Path;
-			Path.Tint = WaveSpawnWarningTint(*EdgeWarning, ServerTime);
-			Path.Points = {Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right)};
-			Paths.Add(MoveTemp(Path));
-			TraceSpawnView(*EdgeWarning, true, 1);
-		}
-	}
 
 	for (const FWS2AbilityCue* ActiveCue : ActiveCues)
 	{

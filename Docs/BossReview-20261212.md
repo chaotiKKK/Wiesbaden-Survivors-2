@@ -142,6 +142,109 @@ Die Log-Zeile `BOSS WAVE ...` meldet jetzt zusätzlich
   Proof-Lauf v2 hatte Bosse aus (`-ws2noboss=1`), daher gibt es
   dort keine `BOSS WAVE`-Zeile. Kein Screenshot-Beweis für Kreise.
 
+## 3a. Nachtrag: Nur Bossangriffe warnen am Boden (2026-12-12, nachts)
+
+Auftrag: Bodenhinweise nur für Bossangriffe. Reguläre Spawnwarnkreise
+sind jetzt entfernt. Die dezenten Boss-Angriffs-Vorwarnungen bleiben.
+
+Entfernt:
+
+- `FWS2WaveSpawnWarning` und `SpawnWarnings` im GameState samt
+  Replikation (`WS2GameState.h/.cpp`).
+- Erzeugung im `WS2WaveDirector` (bisher `if (!bBossWave)`). Die
+  Trace-Zeile heißt jetzt `WAVE SPAWN PLAN` statt
+  `WAVE SPAWN WARNING`. Die interne Vorlaufzeit (0,64 s) bleibt;
+  sie steuert nur, wann der Beat geplant und freigegeben wird.
+- Zeichnung, Farb- und Aktiv-Hilfen und `WAVE SPAWN VIEW` im
+  PlayerController, plus `SeenSpawnWarningViews`.
+
+Erhalten:
+
+- Boss-Angriffswarnungen komplett: `BossWarnings` im GameState,
+  `BeginBossWarning`/`ResolveBossWarning`, alle Stile (Ring, Fächer,
+  Kreuz, Streuung, Ansturm), Randpfeile (`ViewportIngress`) und
+  `BOSS WARNING VIEW`-Trace.
+- Faire Spawnpositionen ohne Kreis: `TryPlanSpawnBeat` plant weiter
+  auf 620-920 Abstand mit weniger genutzter Seite zuerst, prüft
+  `CanPlaceSpawn` (Mindestabstand 352, freie Fläche) und lehnt
+  Punkte hinter der Kamera oder auf dem Bildschirm ab
+  (`MeasureSpawnCamera`). Die Freigabe prüft die Kamera erneut.
+  Der Legacy-Pfad (`SpawnWhenReady`) nutzt dieselben Gates.
+
+Belege aus gepackten Läufen (siehe Abschnitt 6): `WAVE SPAWN WARNING`
+kommt 0-mal vor, `camera=off` bei allen Freigaben, kein
+`camera=onscreen` und kein `camera=behind`. `BOSS WARN START` und
+`BOSS WARNING VIEW` laufen weiter.
+
+Kein Screenshot-Beweis für die Boss-Vorwarnung: Die Option
+`-ws2bosswarningshot=` schrieb in diesen Läufen kein Bild. Sichtbar
+im Log ist nur, dass Pfade gebaut und gezeichnet wurden
+(`BOSS WARNING VIEW ... paths=4`).
+
+## 6. Gepackte Läufe nach c8fd7e9 (2026-12-12, nachts)
+
+Windows-Paket gebaut: Shipping-Build gut, Cook gut,
+`Dist/Release-1.1.22/Windows/WiesbadenSurvivors2.exe`. Gates vor
+jedem Lauf geprüft: kein fremder UE- oder Spielprozess lief.
+
+### Lauf 1: echt, verwundbar, ohne Zeitverkürzung
+
+- Befehl ohne `-ws2fast`, ohne `-ws2invuln`, ohne `-ws2noboss`,
+  mit `-ws2full=1`, Kurpark, Leonidas.
+- Ergebnis: Niederlage in Welle 3 (`RUN OUTCOME ... defeat wave=3`).
+  Das Fenster blieb danach offen stehen. Ich habe es beendet.
+- Shops in Welle 1 und 2 liefen. Ein Bosslauf kam nicht zustande.
+
+### Lauf 2: verwundbar, Zeit verkürzt, volle Boss-HP
+
+- Befehl mit `-ws2fast=100`, ohne `-ws2invuln`, ohne `-ws2noboss`,
+  mit `-ws2full=1`, Kurpark, Leonidas. Die Wellen sind verkürzt.
+  Boss-HP ist voll (kein `-ws2bossproof`).
+- Ergebnis: Niederlage in Welle 5. Welle 5 war eine Bosswelle:
+  `WAVE CLOCK mode=boss wave=5 bossPhase=1`, Boss bergbahn.
+  Neun Boss-Vorwarnungen liefen (Stufe 1, Muster `rails`,
+  0,72 s Vorlauf). Danach Stufe 1 ohne Wechsel.
+- Spawn-Belege: alle Freigaben `camera=off`, 53 Belege in den
+  Läufen 2 und 3 zusammen, 0 auf dem Bildschirm, 0 hinter der
+  Kamera. Abstände 625 bis 999.
+- Kein Sieg, kein Ergebnis-JSON. Die Datei `arena_kurpark.json`
+  wird nur bei Sieg geschrieben (`WriteVictoryReport`).
+
+### Lauf 3: verwundbar, Zeit verkürzt, Bosstest-HP
+
+- Befehl wie Lauf 2, plus `-ws2bossproof=1`: Boss-HP klein
+  (600 statt Ziel-HP). Das ist kein Balancetest.
+- Ergebnis: Niederlage in Welle 5 gegen denselben Boss.
+  Sechs Boss-Vorwarnungen, Stufe 1. Kein Phasenwechsel gemessen.
+- Shop-Belege: Käufe in den Wellen 1 bis 4 im Trace.
+
+### Getrennt ausgewiesen
+
+- Echt und verwundbar (wahre Kämpfe): Lauf 1 bis 3. Alle endeten
+  mit Niederlage vor einem Boss-Sieg. Kein Lauf erreichte
+  Welle 10, 15 oder 20. Kein Zeit-zu-Kill-Wert.
+- Beschleunigt und unverwundbar (Proofs): der alte Runner-Lauf
+  mit `-ws2fast=100 -ws2invuln=1 -ws2noboss=1` aus dem Kandidaten
+  bleibt ein Proof. Er beweist kein Boss-Gefecht.
+- Koop: kein neuer Koop-Bosslauf in diesem Schritt gefahren.
+  Der LAN-Beweis stammt aus der Kandidaten-Basis.
+- Android und Leistung: nicht getestet in diesem Schritt.
+  Kein Gerätetest, keine FPS-Messung als Beleg.
+
+Automation nach der Warn-Entfernung, einzeln:
+
+- `WS2.Boss.Warning.ViewportIngress`: Success.
+- `WS2.Combat.Boss.PartyDamage`: Success.
+- `WS2.Combat.WaveEntry.RimBeats`: Success.
+- `WS2.HUD.WaveClock.Modes`: Success (Backup-Log).
+- `WS2.Gameplay.Merchant.HeroWeapons`: Success.
+- `WS2.Progression.OfferableStats`: kein Abschluss im Log
+  dieser Serie. Ein älterer Success im Backup-Log bleibt.
+  Offen erneut zu fahren.
+- Editor-Build: `Result: Succeeded` (`Build/boss_warn_editor.log`).
+- Shipping-Build und Cook: gut (`Build/boss_warn_shipping2.log`,
+  `Build/boss_warn_cook.log`).
+
 ## 4. Geprüft
 
 - Editor-Build Boss-Baum: `Result: Succeeded` (`Build/boss_editor3.log`).
@@ -160,6 +263,13 @@ Die Log-Zeile `BOSS WAVE ...` meldet jetzt zusätzlich
   Zeit-zu-Kill-Messung. Verwundbare Testläufe (echte Bossläufe mit
   Log `effHp`) fehlen noch für den Boss-Baum.
 - Shop-Pool: datenbasiert getrennt repariert und getestet (Abschnitt
-  1a). Ein gepackter Lauf mit neuem Format steht aus.
+  1a). Ein gepackter Lauf mit neuem Format steht aus. Das
+  Ergebnis-JSON wird nur bei Sieg geschrieben.
 - Koop-Bosslauf im Boss-Baum nicht erneut gefahren.
 - Android-Gerätetest nicht in diesem Schritt wiederholt.
+- Boss-Durchlauf bis Welle 20 mit Sieg fehlt. Die Auto-Spielerin
+  stirbt in Welle 5 am ersten Boss. Phasen 2 und 3, Belohnung und
+  Finale sind im gepackten Spiel nicht belegt.
+- Screenshot der Boss-Vorwarnung fehlt.
+- `WS2.Progression.OfferableStats` in dieser Serie ohne
+  Abschluss im Log. Erneut fahren.
