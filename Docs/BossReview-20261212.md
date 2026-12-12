@@ -29,13 +29,65 @@ Ursachen, aus den Daten geprüft:
    Sie können nie auf einer Level-Karte erscheinen. Darum 19 statt 24.
    Der Kommentar in `WS2Progression.cpp` sagt das selbst.
 
-Fazit: Kein neuer Defekt im Kauf selbst. Zwei offene Punkte bleiben:
-Die Erwartung 41/164 im Code und im Runner ist falsch zum Datenstand.
-Der Proof meldet fälschlich „alle Stats erreichbar“, obwohl 5 Stats
-nie angeboten werden und 3 Waffen einen Hero brauchen. Empfehlung:
-Erwartung aus den Daten ableiten (Waffen gesamt, Waffen ohne
-Hero-Pflicht getrennt) und Stats ohne Angebot gesondert zählen.
-Bewusst nicht in diesem Boss-Commit geändert.
+Fazit: Kein neuer Defekt im Kauf selbst. Der Proof meldete falsch:
+41/164 war eine alte feste Erwartung, und er verglich erreichte
+Stats gegen alle 24, obwohl 5 nie angeboten werden. Das ist jetzt
+repariert (siehe Nachtrag unten). Die Waffengrenze 42/168 im leeren
+Kontext ist plausibel: ohne Hero-Id filtert der Draw die drei
+heldengebundenen Waffen aus. Der Katalog hat 45 Waffen und 180 Stufen.
+
+## 1a. Nachtrag: Shop-Pool datenbasiert getrennt (2026-12-12, abends)
+
+Der Proof leitet jetzt alles aus den Daten ab. Keine feste Zahl
+41/164 oder 24 als Pflicht mehr.
+
+- `catalog`: Gesamtzahl aus den Daten, getrennt nach allgemeinen
+  Waffen (ohne Hero-Pflicht) und Zahl der anbietbaren Stats
+  (nur Stats mit `offerAmount > 0` und `offerEffect`).
+  Aktueller Datenstand: 45 Waffen / 180 Stufen gesamt,
+  42 / 168 allgemein, 19 anbietbare Stats von 24.
+- `offerableGeneral`: Ziehen ohne Hero. Erwartet sind genau die
+  allgemeinen Waffen und Stufen. Die drei Hero-Waffen dürfen nicht
+  erscheinen.
+- `offerableByHero`: Ein Ziehen je gefundenem Hero aus den Daten
+  (`sylvia`, `brandmauer_afd`, `brandmauer_cdu`). Erwartet ist die
+  allgemeine Menge plus genau die eigene Hero-Waffe.
+  Aktuell je Hero 43 Waffen / 172 Stufen.
+- Stats: Die fünf Stats ohne Angebot (`eng`, `luck`, `harvest`,
+  `xpGain`, `bounce`) werden nicht als Pflicht behandelt. Geprüft
+  wird nur, dass alle 19 anbietbaren Stats erscheinen und kein
+  anderer Stat erscheint.
+- `complete` / `fullPoolOfferable` sind nur wahr, wenn Katalog,
+  allgemeine Angebote, Hero-Angebote und Stats zusammenpassen.
+
+Tests, neu oder erweitert:
+
+- `WS2.Gameplay.Merchant.HeroWeapons`: Katalog allgemein gegen
+  je Hero getrennt. Prüft alle drei Hero-Waffen mit dem richtigen
+  Charakter, und dass ein Charakter nie die Waffe eines anderen
+  Charakters sieht. Zuerst Absturz durch unsicheren `TMap[]`-Zugriff
+  in der Testlogik, behoben und erneut erfolgreich gelaufen.
+- `WS2.Progression.OfferableStats`: Alle anbietbaren Stats erscheinen,
+  alle Stats ohne Angebot erscheinen nie.
+- Runner-Prüfung (`Tools/run_packaged_proof.py`): Vergleich jetzt
+  datenbasiert über die Felder `catalog`, `offerableGeneral` und
+  `offerableByHero` aus dem Report. Alte Konstanten bleiben nur für
+  alte Reports. Ein synthetischer Gegenfall mit falscher Hero-Stufe
+  fällt durch (selbst geprüft, kein Spielbeweis).
+
+Geprüft nach der Reparatur:
+
+- Editor-Build Boss-Baum: `Result: Succeeded` (`Build/shop_editor2.log`).
+- Automation einzeln, je `Result={Success}` im Log:
+  `WS2.Gameplay.Merchant.HeroWeapons`,
+  `WS2.Gameplay.Merchant.SylviaGiftblick`,
+  `WS2.Progression.OfferableStats`,
+  `WS2.Progression.LevelUpBoard`,
+  `WS2.Gameplay.Merchant.OfferProgression`.
+- Runner: Python-Compile ok, synthetischer Report mit 45/180,
+  allgemein 42/168, je Hero 43/172, Stats 19 von 24 alle PASS.
+- Kein gepackter Lauf mit dem neuen Proof-JSON gefahren. Der alte
+  Kandidaten-Lauf v2 bleibt ein Beleg mit altem Format.
 
 ## 2. Boss-Normalisierung (statt pauschaler Multiplikatoren)
 
@@ -107,7 +159,7 @@ Die Log-Zeile `BOSS WAVE ...` meldet jetzt zusätzlich
 - Keine gemessene Balance: Zielwerte sind rationale Anker, keine
   Zeit-zu-Kill-Messung. Verwundbare Testläufe (echte Bossläufe mit
   Log `effHp`) fehlen noch für den Boss-Baum.
-- Shop-Pool-Erwartung 41/164 und Proof-Grenzen (Hero-Waffen,
-  Stats ohne Angebot) sind dokumentiert, aber nicht repariert.
+- Shop-Pool: datenbasiert getrennt repariert und getestet (Abschnitt
+  1a). Ein gepackter Lauf mit neuem Format steht aus.
 - Koop-Bosslauf im Boss-Baum nicht erneut gefahren.
 - Android-Gerätetest nicht in diesem Schritt wiederholt.

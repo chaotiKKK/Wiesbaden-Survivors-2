@@ -151,6 +151,43 @@ bool FWS2ProgressionBoardTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ProgressionOfferableStatsTest, "WS2.Progression.OfferableStats",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ProgressionOfferableStatsTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2::Progression;
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("game data loaded"), Db.EnsureLoaded())) return false;
+	const auto NoPicks = [](const FString&) { return 0; };
+	const auto NoValue = [](const FString&) { return 0.f; };
+
+	TSet<FString> ExpectedOfferable;
+	TSet<FString> ExpectedNotOfferable;
+	for (const WS2::FStatDef& Stat : Db.Stats)
+	{
+		if (Stat.OfferAmount > 0.f && !Stat.OfferEffect.IsEmpty()) ExpectedOfferable.Add(Stat.Id);
+		else ExpectedNotOfferable.Add(Stat.Id);
+	}
+	TestTrue(TEXT("data holds offerable stats"), ExpectedOfferable.Num() > 0);
+
+	TSet<FString> Seen;
+	for (int32 Seed = 1; Seed <= 512; ++Seed)
+	{
+		for (const FWS2ShopOffer& Offer : LevelOffers(Db, 1, Seed, NoPicks, NoValue))
+		{
+			TestEqual(TEXT("level offer is a stat"), Offer.Kind, FString(TEXT("stat")));
+			Seen.Add(Offer.Id);
+		}
+	}
+	TestEqual(TEXT("all offerable stats appear over many seeds"), Seen.Num(), ExpectedOfferable.Num());
+	for (const FString& Id : ExpectedNotOfferable)
+	{
+		TestFalse(TEXT("a stat without an offer never appears"), Seen.Contains(Id));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ProgressionRunawayTest, "WS2.Progression.NoRunaway",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

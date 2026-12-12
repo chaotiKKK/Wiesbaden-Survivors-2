@@ -84,6 +84,94 @@ bool FWS2MerchantDrawTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantGiftblickTest, "WS2.Gameplay.Merchant.SylviaGiftblick",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantHeroWeaponsTest, "WS2.Gameplay.Merchant.HeroWeapons",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2MerchantHeroWeaponsTest::RunTest(const FString& Parameters)
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("game data loaded"), Db.EnsureLoaded())) return false;
+	const auto CanBuyAll = [](const WS2::FWeaponDef&, int32) { return true; };
+	const auto OwnedNone = [](const WS2::FWeaponDef&) { return INDEX_NONE; };
+	const auto SeenForHero = [&Db, &CanBuyAll, &OwnedNone](const FString& HeroId)
+	{
+		WS2MerchantDraw::FOfferBias Bias;
+		Bias.HeroId = HeroId;
+		TSet<FString> Weapons;
+		TSet<FString> Tiers;
+		for (uint32 Sample = 1; Sample <= 32; ++Sample)
+		{
+			const FGuid RunId(Sample, 0x9E3779B9u, 0x85EBCA6Bu, Sample ^ 0xC2B2AE35u);
+			for (int32 Wave = 1; Wave <= 20; ++Wave)
+			{
+				for (int32 Reroll = 0; Reroll < 3; ++Reroll)
+				{
+					for (const FWS2ShopOffer& Offer : WS2MerchantDraw::Draw(Db, RunId, Wave, 0, Reroll, nullptr, CanBuyAll, OwnedNone, Bias))
+					{
+						if (Offer.Kind == TEXT("weapon"))
+						{
+							Weapons.Add(Offer.Id);
+							Tiers.Add(FString::Printf(TEXT("%s@T%d"), *Offer.Id, Offer.Tier + 1));
+						}
+					}
+				}
+			}
+		}
+		return TPair<TSet<FString>, TSet<FString>>(MoveTemp(Weapons), MoveTemp(Tiers));
+	};
+
+	int32 CatalogWeapons = 0, CatalogTiers = 0, GeneralWeapons = 0, GeneralTiers = 0;
+	TMap<FString, int32> HeroWeapons, HeroTiers;
+	TArray<const WS2::FWeaponDef*> Bound;
+	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
+	{
+		++CatalogWeapons;
+		CatalogTiers += Weapon.Tiers.Num();
+		if (Weapon.RequiredHero.IsEmpty())
+		{
+			++GeneralWeapons;
+			GeneralTiers += Weapon.Tiers.Num();
+		}
+		else
+		{
+			Bound.Add(&Weapon);
+			HeroWeapons.Add(Weapon.RequiredHero, HeroWeapons.FindRef(Weapon.RequiredHero) + 1);
+			HeroTiers.Add(Weapon.RequiredHero, HeroTiers.FindRef(Weapon.RequiredHero) + Weapon.Tiers.Num());
+		}
+	}
+	TestTrue(TEXT("catalog holds hero-bound weapons"), Bound.Num() >= 1);
+	TestTrue(TEXT("catalog holds general weapons"), GeneralWeapons > 0);
+
+	// General context: no hero weapon appears, all general ones do.
+	{
+		const TPair<TSet<FString>, TSet<FString>> Seen = SeenForHero(FString());
+		TestEqual(TEXT("empty hero reaches all general weapons"), Seen.Key.Num(), GeneralWeapons);
+		TestEqual(TEXT("empty hero reaches all general tiers"), Seen.Value.Num(), GeneralTiers);
+		for (const WS2::FWeaponDef* Weapon : Bound)
+		{
+			TestFalse(TEXT("empty hero never sees a hero-bound weapon"), Seen.Key.Contains(Weapon->Id));
+		}
+	}
+	// Each bound hero: sees general pool plus its own weapon, never others'.
+	for (const WS2::FWeaponDef* Weapon : Bound)
+	{
+		const FString& HeroId = Weapon->RequiredHero;
+		TestTrue(TEXT("bound hero exists in the data"), Db.FindHero(HeroId) != nullptr);
+		const TPair<TSet<FString>, TSet<FString>> Seen = SeenForHero(HeroId);
+		TestEqual(TEXT("own hero reaches general plus own weapons"), Seen.Key.Num(), GeneralWeapons + HeroWeapons.FindRef(HeroId));
+		TestEqual(TEXT("own hero reaches general plus own tiers"), Seen.Value.Num(), GeneralTiers + HeroTiers.FindRef(HeroId));
+		TestTrue(TEXT("own hero sees its bound weapon"), Seen.Key.Contains(Weapon->Id));
+		for (const WS2::FWeaponDef* Other : Bound)
+		{
+			if (Other->RequiredHero != HeroId)
+			{
+				TestFalse(TEXT("own hero never sees another hero's weapon"), Seen.Key.Contains(Other->Id));
+			}
+		}
+	}
+	return true;
+}
+
 bool FWS2MerchantGiftblickTest::RunTest(const FString& Parameters)
 {
 	WS2::FDatabase& Db = WS2::FDatabase::Get();

@@ -24,6 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PACKAGE = ROOT / "Dist" / "Release-0.2.0-LevelUpProof" / "Windows" / "WiesbadenSurvivors2.exe"
+# Legacy constants stay for old reports only.
+# The live check derives the split from the report catalog fields.
 EXPECTED_POOL = {"weapons": 42, "tiers": 168, "items": 44, "stats": 24, "elements": 5}
 REFERENCE_POOL = EXPECTED_POOL | {"weapons": 41, "tiers": 164}
 
@@ -78,16 +80,33 @@ def validate(report, expected_pool=EXPECTED_POOL):
     check("levelUps.levelUpShops > 0", level_ups.get("levelUpShops", 0) > 0, level_ups.get("levelUpShops", 0))
     check("level-up sessions with wave/level/levelUp/offers/pick", session_ok, "%d sessions" % len(events))
     check("stat offers in level-up shops > 0", stat_offers > 0, stat_offers)
-    pool_sizes = {key: pool.get(key) for key in expected_pool}
-    pool_label = "/".join(str(size) for size in expected_pool.values())
-    check(f"shopPool sizes {pool_label}", pool_sizes == expected_pool, pool_sizes)
+    catalog = pool.get("catalog") or {}
+    general = pool.get("offerableGeneral") or {}
+    by_hero = pool.get("offerableByHero") or {}
+    offerable = pool.get("offerable") or {}
+    b_split = (
+        bool(catalog)
+        and catalog.get("weapons") == pool.get("weapons")
+        and catalog.get("tiers") == pool.get("tiers")
+        and general.get("catalogWeapons") == catalog.get("generalWeapons")
+        and general.get("catalogTiers") == catalog.get("generalTiers")
+        and general.get("pass") is True
+        and offerable.get("stats") == catalog.get("offerableStats")
+        and offerable.get("items") == catalog.get("items")
+        and offerable.get("elements") == catalog.get("elements")
+        and all(
+            entry.get("weapons") == entry.get("catalog")
+            and entry.get("tiers") == entry.get("catalogTiers")
+            for entry in by_hero.values()
+        )
+    )
+    check(
+        "shopPool data-derived split (catalog/general/hero/stats)",
+        b_split,
+        {"catalog": catalog, "general": general, "byHero": by_hero, "offerable": offerable},
+    )
     check("shopPool.complete", pool.get("complete") is True, pool.get("complete"))
     check("shopPool.fullPoolOfferable", pool.get("fullPoolOfferable") is True, pool.get("fullPoolOfferable"))
-    check(
-        f"shopPool.offerable {pool_label}",
-        pool.get("offerable") == expected_pool,
-        pool.get("offerable"),
-    )
     check("shopPool.offerableMethod present", bool(pool.get("offerableMethod")), pool.get("offerableMethod"))
     check("shopPool.offeredInRun present", bool(pool.get("offeredInRun")), pool.get("offeredInRun"))
     check("arena complete (20/20 waves)", report.get("complete") is True and report.get("waves") == report.get("maxWaves"),
@@ -176,7 +195,7 @@ def main():
         "durationSeconds": round(time.time() - started, 1),
         "checkedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "levelUps": {key: report["levelUps"].get(key) for key in ("count", "finalLevel", "levelUpShops", "shopOpens", "pendingAtEnd")},
-        "shopPool": {key: report["shopPool"].get(key) for key in ("weapons", "tiers", "items", "stats", "elements", "complete", "fullPoolOfferable")},
+        "shopPool": {key: report["shopPool"].get(key) for key in ("weapons", "tiers", "items", "stats", "elements", "catalog", "offerableGeneral", "offerableByHero", "complete", "fullPoolOfferable")},
         "bossCount": report.get("bossCount"),
         "bosses": report.get("bosses"),
         "checks": checks,

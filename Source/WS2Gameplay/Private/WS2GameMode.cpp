@@ -3173,63 +3173,160 @@ FString AWS2GameMode::BuildShopPoolProofJson() const
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
 
-	// Exercise actual offer generation across reproducible runs with empty inventories.
+	// Catalog counts come from the data, never from a fixed expectation.
+	// General offers: empty Bias.HeroId (no hero weapons).
+	// Hero offers: one sweep per distinct RequiredHero in the data.
+	TArray<FString> HeroIds;
+	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
+	{
+		if (!Weapon.RequiredHero.IsEmpty() && !HeroIds.Contains(Weapon.RequiredHero))
+		{
+			HeroIds.Add(Weapon.RequiredHero);
+		}
+	}
+	TArray<FString> SweepHeroIds = HeroIds;
+	SweepHeroIds.Insert(FString(), 0);
+
 	TSet<FString> ReachWeapons;
 	TSet<FString> ReachTiers;
 	TSet<FString> ReachItems;
-	TSet<FString> ReachStats;
 	TSet<FString> ReachElements;
-	for (uint32 Sample = 1; Sample <= 64; ++Sample)
+	TSet<FString> ReachGeneralWeapons;
+	TSet<FString> ReachGeneralTiers;
+	TMap<FString, TSet<FString>> ReachHeroWeapons;
+	TMap<FString, TSet<FString>> ReachHeroTiers;
+	for (const FString& HeroId : SweepHeroIds)
 	{
-		const FGuid RunId(Sample, 0x9E3779B9u, 0x85EBCA6Bu, Sample ^ 0xC2B2AE35u);
-		for (int32 Wave = 1; Wave <= 20; ++Wave)
+		WS2MerchantDraw::FOfferBias Bias;
+		Bias.HeroId = HeroId;
+		TSet<FString>& HeroWeapons = ReachHeroWeapons.FindOrAdd(HeroId);
+		TSet<FString>& HeroTiers = ReachHeroTiers.FindOrAdd(HeroId);
+		for (uint32 Sample = 1; Sample <= 64; ++Sample)
 		{
-			for (int32 Reroll = 0; Reroll < 4; ++Reroll)
+			const FGuid RunId(Sample, 0x9E3779B9u, 0x85EBCA6Bu, Sample ^ 0xC2B2AE35u);
+			for (int32 Wave = 1; Wave <= 20; ++Wave)
 			{
-				const TArray<FWS2ShopOffer> Offers = WS2MerchantDraw::Draw(Db, RunId, Wave, 0, Reroll, nullptr,
-					[](const WS2::FWeaponDef&, int32) { return true; }, [](const WS2::FWeaponDef&) { return INDEX_NONE; });
-				for (const FWS2ShopOffer& Offer : Offers)
+				for (int32 Reroll = 0; Reroll < 4; ++Reroll)
 				{
-					if (Offer.Kind == TEXT("item")) ReachItems.Add(Offer.Id);
-					else if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id))
+					const TArray<FWS2ShopOffer> Offers = WS2MerchantDraw::Draw(Db, RunId, Wave, 0, Reroll, nullptr,
+						[](const WS2::FWeaponDef&, int32) { return true; }, [](const WS2::FWeaponDef&) { return INDEX_NONE; }, Bias);
+					for (const FWS2ShopOffer& Offer : Offers)
 					{
-						ReachWeapons.Add(Offer.Id);
-						ReachTiers.Add(FString::Printf(TEXT("%s@T%d"), *Offer.Id, Offer.Tier + 1));
-						if (!Weapon->Tiers[Offer.Tier].Element.IsEmpty()) ReachElements.Add(Weapon->Tiers[Offer.Tier].Element);
+						if (Offer.Kind == TEXT("item"))
+						{
+							if (HeroId.IsEmpty()) ReachItems.Add(Offer.Id);
+						}
+						else if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id))
+						{
+							const FString TierKey = FString::Printf(TEXT("%s@T%d"), *Offer.Id, Offer.Tier + 1);
+							ReachWeapons.Add(Offer.Id);
+							ReachTiers.Add(TierKey);
+							HeroWeapons.Add(Offer.Id);
+							HeroTiers.Add(TierKey);
+							if (HeroId.IsEmpty())
+							{
+								ReachGeneralWeapons.Add(Offer.Id);
+								ReachGeneralTiers.Add(TierKey);
+							}
+							if (!Weapon->Tiers[Offer.Tier].Element.IsEmpty())
+							{
+								ReachElements.Add(Weapon->Tiers[Offer.Tier].Element);
+							}
+						}
 					}
 				}
 			}
 		}
 	}
-	for (int32 Level = 1; Level <= Db.Stats.Num(); ++Level)
+	// Level offers: sweep many seeds; only stats with an offer can appear.
+	TSet<FString> ReachStats;
+	for (int32 Level = 1; Level <= 256; ++Level)
 	{
-		for (const FWS2ShopOffer& Offer : DrawLevelRewardOffers(Db, 1, 31 + Level * 7 + 53, nullptr)) ReachStats.Add(Offer.Id);
+		for (const FWS2ShopOffer& Offer : DrawLevelRewardOffers(Db, 1, 31 + Level * 7 + 53, nullptr))
+		{
+			ReachStats.Add(Offer.Id);
+		}
 	}
 
-	const int32 PoolWeapons = Db.Weapons.Num();
-	const int32 PoolTiers = Db.NumWeaponTiers();
-	const int32 PoolItems = Db.Items.Num();
-	const int32 PoolStats = Db.Stats.Num();
-	const int32 PoolElements = Db.Elements.Num();
-	constexpr int32 ExpectedWeapons = 41;
-	constexpr int32 ExpectedTiers = 164;
-	const bool bComplete = PoolWeapons == ExpectedWeapons && PoolTiers == ExpectedTiers &&
-		PoolItems == 44 && PoolStats == 24 && PoolElements == 5;
-	const bool bOfferable = ReachWeapons.Num() == PoolWeapons && ReachTiers.Num() == PoolTiers &&
-		ReachItems.Num() == PoolItems && ReachStats.Num() == PoolStats && ReachElements.Num() == PoolElements;
+	int32 CatalogWeapons = 0;
+	int32 CatalogTiers = 0;
+	int32 CatalogGeneralWeapons = 0;
+	int32 CatalogGeneralTiers = 0;
+	TMap<FString, int32> CatalogHeroWeapons;
+	TMap<FString, int32> CatalogHeroTiers;
+	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
+	{
+		++CatalogWeapons;
+		CatalogTiers += Weapon.Tiers.Num();
+		if (Weapon.RequiredHero.IsEmpty())
+		{
+			++CatalogGeneralWeapons;
+			CatalogGeneralTiers += Weapon.Tiers.Num();
+		}
+		else
+		{
+			CatalogHeroWeapons.Add(Weapon.RequiredHero, CatalogHeroWeapons.FindRef(Weapon.RequiredHero) + 1);
+			CatalogHeroTiers.Add(Weapon.RequiredHero, CatalogHeroTiers.FindRef(Weapon.RequiredHero) + Weapon.Tiers.Num());
+		}
+	}
+	int32 CatalogOfferableStats = 0;
+	for (const WS2::FStatDef& Stat : Db.Stats)
+	{
+		if (Stat.OfferAmount > 0.f && !Stat.OfferEffect.IsEmpty()) ++CatalogOfferableStats;
+	}
+
+	const bool bGeneralOk = ReachGeneralWeapons.Num() == CatalogGeneralWeapons
+		&& ReachGeneralTiers.Num() == CatalogGeneralTiers;
+	bool bHeroOk = true;
+	FString HeroDetail;
+	for (const FString& HeroId : HeroIds)
+	{
+		// Reachable for this hero = general pool + this hero's own weapons.
+		const int32 ExpectWeapons = CatalogGeneralWeapons + CatalogHeroWeapons.FindRef(HeroId);
+		const int32 ExpectTiers = CatalogGeneralTiers + CatalogHeroTiers.FindRef(HeroId);
+		const int32 GotWeapons = ReachHeroWeapons.FindRef(HeroId).Num();
+		const int32 GotTiers = ReachHeroTiers.FindRef(HeroId).Num();
+		const bool bOk = GotWeapons == ExpectWeapons && GotTiers == ExpectTiers;
+		bHeroOk = bHeroOk && bOk;
+		HeroDetail += FString::Printf(TEXT("%s%s:%d/%d,%d/%d"), HeroDetail.IsEmpty() ? TEXT("") : TEXT(";"),
+			*HeroId, GotWeapons, ExpectWeapons, GotTiers, ExpectTiers);
+	}
+	const bool bCatalogOk = CatalogWeapons == Db.Weapons.Num() && CatalogTiers == Db.NumWeaponTiers()
+		&& Db.Items.Num() > 0 && Db.Stats.Num() > 0 && Db.Elements.Num() > 0;
+	const bool bStatsOk = ReachStats.Num() == CatalogOfferableStats
+		&& ReachItems.Num() == Db.Items.Num() && ReachElements.Num() == Db.Elements.Num();
+	const bool bComplete = bCatalogOk && bGeneralOk && bHeroOk && bStatsOk;
+
+	FString HeroJson;
+	for (int32 Index = 0; Index < HeroIds.Num(); ++Index)
+	{
+		const FString& HeroId = HeroIds[Index];
+		HeroJson += FString::Printf(TEXT("%s    \"%s\": { \"weapons\": %d, \"catalog\": %d, \"tiers\": %d, \"catalogTiers\": %d }"),
+			Index > 0 ? TEXT(",\n") : TEXT(""), *EscapeJson(HeroId),
+			ReachHeroWeapons.FindRef(HeroId).Num(), CatalogGeneralWeapons + CatalogHeroWeapons.FindRef(HeroId),
+			ReachHeroTiers.FindRef(HeroId).Num(), CatalogGeneralTiers + CatalogHeroTiers.FindRef(HeroId));
+	}
 
 	return FString::Printf(
 		TEXT("{ \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d,\n")
-		TEXT("  \"expected\": { \"weapons\": %d, \"tiers\": %d, \"items\": 44, \"stats\": 24, \"elements\": 5 },\n")
+		TEXT("  \"catalog\": { \"weapons\": %d, \"tiers\": %d, \"generalWeapons\": %d, \"generalTiers\": %d, \"offerableStats\": %d, \"items\": %d, \"statsTotal\": %d, \"elements\": %d },\n")
 		TEXT("  \"complete\": %s,\n")
 		TEXT("  \"offerable\": { \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d },\n")
-		TEXT("  \"offerableMethod\": \"Actual draws: 64 run IDs, waves 1-20, rerolls 0-3; one wave of level-reward seeds\",\n")
+		TEXT("  \"offerableGeneral\": { \"weapons\": %d, \"tiers\": %d, \"catalogWeapons\": %d, \"catalogTiers\": %d, \"pass\": %s },\n")
+		TEXT("  \"offerableByHero\": {\n%s\n  },\n")
+		TEXT("  \"offerableHeroDetail\": \"%s\",\n")
+		TEXT("  \"offerableMethod\": \"Data-derived: 64 run IDs, waves 1-20, rerolls 0-3, empty hero (general) plus one sweep per requiredHero; level offers over 256 seeds; only stats with offerAmount/offerEffect count as offerable\",\n")
 		TEXT("  \"fullPoolOfferable\": %s,\n")
 		TEXT("  \"offeredInRun\": { \"weapons\": %d, \"tiers\": %d, \"items\": %d, \"stats\": %d, \"elements\": %d } }"),
-		PoolWeapons, PoolTiers, PoolItems, PoolStats, PoolElements,
-		ExpectedWeapons, ExpectedTiers, bComplete ? TEXT("true") : TEXT("false"),
+		Db.Weapons.Num(), Db.NumWeaponTiers(), Db.Items.Num(), Db.Stats.Num(), Db.Elements.Num(),
+		CatalogWeapons, CatalogTiers, CatalogGeneralWeapons, CatalogGeneralTiers, CatalogOfferableStats,
+		Db.Items.Num(), Db.Stats.Num(), Db.Elements.Num(),
+		bComplete ? TEXT("true") : TEXT("false"),
 		ReachWeapons.Num(), ReachTiers.Num(), ReachItems.Num(), ReachStats.Num(), ReachElements.Num(),
-		bOfferable ? TEXT("true") : TEXT("false"),
+		ReachGeneralWeapons.Num(), ReachGeneralTiers.Num(), CatalogGeneralWeapons, CatalogGeneralTiers,
+		bGeneralOk ? TEXT("true") : TEXT("false"),
+		*HeroJson, *EscapeJson(HeroDetail),
+		bComplete ? TEXT("true") : TEXT("false"),
 		OfferedWeaponIds.Num(), OfferedTiers.Num(), OfferedItemIds.Num(), OfferedStatIds.Num(), OfferedElements.Num());
 }
 
