@@ -261,6 +261,56 @@ namespace WS2::WaveCadence
 		return FMath::Lerp(4.f, 8.f, (W - 15) / 5.f);
 	}
 
+	float BossSlotHealthTarget(int32 Wave)
+	{
+		const int32 W = FMath::Clamp(Wave, 5, 20);
+		if (W <= 10) return FMath::Lerp(3000.f, 6500.f, (W - 5) / 5.f);
+		if (W <= 15) return FMath::Lerp(6500.f, 13000.f, (W - 10) / 5.f);
+		return FMath::Lerp(13000.f, 24000.f, (W - 15) / 5.f);
+	}
+
+	float BossSlotDamageTarget(int32 Wave)
+	{
+		const int32 W = FMath::Clamp(Wave, 5, 20);
+		if (W <= 10) return FMath::Lerp(20.f, 26.f, (W - 5) / 5.f);
+		if (W <= 15) return FMath::Lerp(26.f, 32.f, (W - 10) / 5.f);
+		return FMath::Lerp(32.f, 38.f, (W - 15) / 5.f);
+	}
+
+	float BossSlotArmorTarget(int32 Wave)
+	{
+		const int32 W = FMath::Clamp(Wave, 5, 20);
+		if (W <= 10) return FMath::Lerp(8.f, 12.f, (W - 5) / 5.f);
+		if (W <= 15) return FMath::Lerp(12.f, 16.f, (W - 10) / 5.f);
+		return FMath::Lerp(16.f, 20.f, (W - 15) / 5.f);
+	}
+
+	float BossCharacterFactor(float BaseHp)
+	{
+		// Small identity factor only: sqrt around the 8000 HP reference,
+		// clamped so character can never invert the slot order (max ratio
+		// between bosses in one slot stays below 1.55, slot gap is >1.8).
+		return FMath::Clamp(FMath::Sqrt(FMath::Max(1.f, BaseHp) / 8000.f), 0.85f, 1.30f);
+	}
+
+	float BossNormalizedHpScale(int32 Wave, float BaseHp)
+	{
+		return (BossSlotHealthTarget(Wave) * BossCharacterFactor(BaseHp)) / FMath::Max(1.f, BaseHp);
+	}
+
+	float BossNormalizedDamageScale(int32 Wave, float BaseDmg, int32 PlayerCount)
+	{
+		const float WaveScale = BossSlotDamageTarget(Wave) / FMath::Max(1.f, BaseDmg);
+		return WaveScale * BossDamageScale(PlayerCount);
+	}
+
+	float BossEffectiveArmor(int32 Wave, float BaseArmor)
+	{
+		// Blend: half slot target, half character base. Keeps tanky bosses
+		// tankier but the slot still dominates the order.
+		return FMath::Max(0.f, 0.5f * BossSlotArmorTarget(Wave) + 0.5f * BaseArmor);
+	}
+
 	bool IsFinalBossWave(int32 Wave, int32 MaxWave)
 	{
 		return Wave >= FMath::Max(1, MaxWave) && IsBossWaveNumber(Wave);

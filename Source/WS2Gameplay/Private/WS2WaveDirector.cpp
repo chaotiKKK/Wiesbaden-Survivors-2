@@ -133,25 +133,38 @@ void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float I
 		for (int32 Index = 0; Index < Db.Bosses.Num(); ++Index)
 			if (Db.Bosses[Index].Arena == ArenaId) Own.Add(Index);
 		const int32 SlotCount = bShortRun ? 1 : 4;
+		// Slot strength order, not database order: weakest own boss first,
+		// strongest own boss in the finale. Normalization bounds the rest.
+		Own.Sort([&Db](int32 A, int32 B) { return Db.Bosses[A].Hp < Db.Bosses[B].Hp; });
+		TArray<int32> GlobalByHp;
+		for (int32 Index = 0; Index < Db.Bosses.Num(); ++Index) GlobalByHp.Add(Index);
+		GlobalByHp.Sort([&Db](int32 A, int32 B) { return Db.Bosses[A].Hp < Db.Bosses[B].Hp; });
 		for (int32 Slot = 0; Slot < SlotCount; ++Slot)
 		{
 			int32 Pick = INDEX_NONE;
-			if (Own.Num() >= 2) Pick = Own[Slot % Own.Num()];
-			else if (Slot == 0 && Own.Num() == 1) Pick = Own[0];
-			else if (Slot == 1 && Own.Num() == 1) Pick = Own[0];
-			else if (Slot == 2 && Own.Num() == 1)
+			if (Own.Num() >= 2)
 			{
-				for (int32 I = 0; I < Db.Bosses.Num(); ++I) if (I != Own[0]) { Pick = I; break; }
+				// Weak own, strong own, weak own, strong own -- finale strongest.
+				Pick = (Slot == 1 || Slot == 3) ? Own.Last() : Own[0];
 			}
-			else if (Slot == 3 && Own.Num() == 1)
+			else if (Own.Num() == 1)
 			{
-				float BestHp = -1.f;
-				for (int32 I = 0; I < Db.Bosses.Num(); ++I) if (Db.Bosses[I].Hp > BestHp) { BestHp = Db.Bosses[I].Hp; Pick = I; }
+				if (Slot == 0) Pick = Own[0];
+				else if (Slot == 1)
+				{
+					for (int32 I : GlobalByHp) if (I != Own[0]) { Pick = I; break; }
+				}
+				else if (Slot == 2)
+				{
+					for (int32 I = GlobalByHp.Num() - 1; I >= 0; --I) if (GlobalByHp[I] != Own[0]) { Pick = GlobalByHp[I]; break; }
+				}
+				else Pick = Own[0];
 			}
 			else
 			{
-				// Kurpark / no own boss: rotate the whole roster by slot.
-				Pick = Db.Bosses.Num() > 0 ? (Slot % Db.Bosses.Num()) : INDEX_NONE;
+				// Kurpark fallback: weakest, mid, strong, strongest.
+				const int32 N = GlobalByHp.Num();
+				if (N > 0) Pick = GlobalByHp[FMath::Clamp(Slot == 0 ? 0 : (Slot == 1 ? N / 3 : (Slot == 2 ? (2 * N) / 3 : N - 1)), 0, N - 1)];
 			}
 			if (Pick != INDEX_NONE) BossDefIndices.Add(Pick);
 		}
@@ -336,13 +349,18 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 	if (GameMode) GameMode->SetFrameTag(TEXT("boss-spawn"));
 	if (GameMode && !GameMode->HasAuthority()) { bBossSpawned = false; return; }
 	const int32 PartySize = GameMode ? FMath::Clamp(GameMode->GetPlayerPawns().Num(), 1, 4) : 1;
-	const float WaveHp = WS2::WaveCadence::BossWaveHealthScale(Wave);
-	const float WaveDmg = WS2::WaveCadence::BossWaveDamageScale(Wave);
-	const float ArmorBonus = WS2::WaveCadence::BossWaveArmorBonus(Wave);
+	const bool bCampaignSlot = WS2::WaveCadence::IsBossWaveNumber(Wave) && MaxWaves >= 20;
+	const float NormHp = WS2::WaveCadence::BossNormalizedHpScale(Wave, Boss.Hp);
+	const float WaveHp = bCampaignSlot ? NormHp : WS2::WaveCadence::BossWaveHealthScale(Wave);
+	const float BossDamageScaleWithParty = bCampaignSlot
+		? WS2::WaveCadence::BossNormalizedDamageScale(Wave, Boss.Dmg, PartySize)
+		: WS2::WaveCadence::BossDamageScale(PartySize) * WS2::WaveCadence::BossWaveDamageScale(Wave);
+	const float EffectiveArmor = bCampaignSlot
+		? WS2::WaveCadence::BossEffectiveArmor(Wave, Boss.Armor)
+		: Boss.Armor + WS2::WaveCadence::BossWaveArmorBonus(Wave);
 	const float BossHpScaleWithParty = WS2::WaveCadence::BossHealthScale(BossHpScale * WaveHp, PartySize);
-	const float BossDamageScaleWithParty = WS2::WaveCadence::BossDamageScale(PartySize) * WaveDmg;
 	const float UseScale = ProofBossHp > 0.f ? ProofBossHp / FMath::Max(1.f, Boss.Hp) : BossHpScaleWithParty;
-	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry, BossDamageScaleWithParty, ArmorBonus) != INDEX_NONE;
+	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry, BossDamageScaleWithParty, EffectiveArmor) != INDEX_NONE;
 	bBossAlive = bBossSpawned;
 	if (bOpenEntry && bBossSpawned)
 	{
@@ -352,8 +370,8 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 			*Arena->GetDef().Id, *Boss.Id, Wave, Origin.X, Origin.Y, Boss.Radius, Entry.Approach, Entry.Distance,
 			Entry.bVisible, Entry.FarthestDistance, Entry.StandingPlayers, Entry.GridStep));
 	}
-	UE_LOG(LogWS2Wave, Display, TEXT("BOSS WAVE %d: %s enters at (%.0f,%.0f) hpScale=%.3f players=%d damageScale=%.3f"),
-		Wave, *Boss.Name, Pos.X, Pos.Y, UseScale, PartySize, BossDamageScaleWithParty);
+	UE_LOG(LogWS2Wave, Display, TEXT("BOSS WAVE %d: %s enters at (%.0f,%.0f) hpScale=%.3f players=%d damageScale=%.3f effArmor=%.1f effHp=%.0f slotTarget=%.0f"),
+		Wave, *Boss.Name, Pos.X, Pos.Y, UseScale, PartySize, BossDamageScaleWithParty, EffectiveArmor, Boss.Hp * UseScale, WS2::WaveCadence::BossSlotHealthTarget(Wave));
 }
 
 int32 UWS2WaveDirector::PickEnemyDefIndex()

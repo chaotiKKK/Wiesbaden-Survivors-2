@@ -167,7 +167,7 @@ public:
 	void FinishWaveApproachAtHorn(int32 Wave);
 	FVector2D ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng);
 	int32 SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale,
-		bool bResolvedPosition = false, float DamageScale = 1.f, float ArmorBonus = 0.f);
+		bool bResolvedPosition = false, float DamageScale = 1.f, float EffectiveArmor = -1.f);
 	/** Spawns one of every requested enemy type in a ring; used by the roster proof. */
 	int32 SpawnRoster(const FVector2D& Center, float RingRadius);
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const;

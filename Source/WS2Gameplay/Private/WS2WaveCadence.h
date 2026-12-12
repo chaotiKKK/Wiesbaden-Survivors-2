@@ -45,6 +45,18 @@ namespace WS2::WaveCadence
 	float BossWaveHealthScale(int32 Wave);
 	float BossWaveDamageScale(int32 Wave);
 	float BossWaveArmorBonus(int32 Wave);
+	/** Normalized boss values per campaign slot (5/10/15/20).
+	 *  Health target is shared by all bosses in a slot so a rotation cannot
+	 *  invert difficulty; ArmorTarget/DamageTarget likewise. BossFactor
+	 *  (0.85..1.30 from base HP vs the 8000 reference) keeps character without
+	 *  breaking the slot order. Party ramp is applied by the caller. */
+	float BossSlotHealthTarget(int32 Wave);
+	float BossSlotDamageTarget(int32 Wave);
+	float BossSlotArmorTarget(int32 Wave);
+	float BossCharacterFactor(float BaseHp);
+	float BossNormalizedHpScale(int32 Wave, float BaseHp);
+	float BossNormalizedDamageScale(int32 Wave, float BaseDmg, int32 PlayerCount);
+	float BossEffectiveArmor(int32 Wave, float BaseArmor);
 	bool IsFinalBossWave(int32 Wave, int32 MaxWave);
 
 	/** Boss HP scale on top of the same party ramp as regular enemies. */

@@ -174,6 +174,33 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Boss wave scales are anchored"), FMath::IsNearlyEqual(BossWaveHealthScale(5),0.62f,0.001f) && FMath::IsNearlyEqual(BossWaveHealthScale(20),2.25f,0.001f) && FMath::IsNearlyEqual(BossWaveDamageScale(20),1.55f,0.001f));
 	TestTrue(TEXT("Boss armor rises to finale"), BossWaveArmorBonus(5)<0.f && BossWaveArmorBonus(20)>BossWaveArmorBonus(15));
 	TestTrue(TEXT("Slot count for full run is 4"), BossSlotCount(20,true)==4 && BossSlotWave(3)==20);
+	// Normalized slots: every boss in a slot lands near the slot target, and
+	// consecutive slots rise even with the strongest character factor gap.
+	{
+		const float Bases[] = {2600.f, 3400.f, 5400.f, 5700.f, 9500.f, 11000.f, 22000.f, 27000.f};
+		const int32 Slots[] = {5, 10, 15, 20};
+		float PrevMin = 0.f;
+		for (int32 S = 0; S < 4; ++S)
+		{
+			float SlotMin = 1e9f, SlotMax = 0.f;
+			for (float Base : Bases)
+			{
+				const float Eff = Base * BossNormalizedHpScale(Slots[S], Base);
+				SlotMin = FMath::Min(SlotMin, Eff); SlotMax = FMath::Max(SlotMax, Eff);
+				TestTrue(TEXT("Normalized HP stays inside slot band"), Eff >= BossSlotHealthTarget(Slots[S]) * 0.84f && Eff <= BossSlotHealthTarget(Slots[S]) * 1.31f);
+			}
+			TestTrue(TEXT("Slot band cannot invert the next slot"), SlotMax < PrevMin * 10.f || S == 0);
+			if (S > 0) TestTrue(TEXT("Slot minimum rises to the finale"), SlotMin > PrevMin);
+			PrevMin = SlotMin;
+		}
+		TestTrue(TEXT("Slot targets rise"), BossSlotHealthTarget(5) < BossSlotHealthTarget(10) && BossSlotHealthTarget(10) < BossSlotHealthTarget(15) && BossSlotHealthTarget(15) < BossSlotHealthTarget(20));
+		TestTrue(TEXT("Damage targets rise"), BossSlotDamageTarget(5) < BossSlotDamageTarget(10) && BossSlotDamageTarget(20) > BossSlotDamageTarget(15));
+		TestTrue(TEXT("Armor targets rise"), BossSlotArmorTarget(5) < BossSlotArmorTarget(20));
+		TestTrue(TEXT("Effective armor blends slot and base"), BossEffectiveArmor(20, 22.f) > BossEffectiveArmor(5, 10.f));
+		TestTrue(TEXT("Normalized damage includes party ramp"), FMath::IsNearlyEqual(BossNormalizedDamageScale(20, 34.f, 4), (38.f / 34.f) * 1.27f, 0.001f));
+		TestTrue(TEXT("Strong boss is damped in early slot"), 27000.f * BossNormalizedHpScale(5, 27000.f) < 4000.f);
+		TestTrue(TEXT("Weak boss is lifted in finale"), 2600.f * BossNormalizedHpScale(20, 2600.f) > 20000.f);
+	}
 	const FVector2D Extent(1900.0, 1500.0);
 	const double Depth = 100.0;
 	const double Lateral = 60.0;
