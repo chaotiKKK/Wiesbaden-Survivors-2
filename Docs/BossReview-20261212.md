@@ -273,3 +273,68 @@ Automation nach der Warn-Entfernung, einzeln:
 - Screenshot der Boss-Vorwarnung fehlt.
 - `WS2.Progression.OfferableStats` in dieser Serie ohne
   Abschluss im Log. Erneut fahren.
+
+## 6. Runde 2 (Stand `41349e5`)
+
+Paket: `Dist/Release-1.1.22/Windows/WiesbadenSurvivors2.exe`.
+Belege: `Build/bossround2/`. Kein Tag, kein Upload.
+Jeder Lauf ist einzeln nach freiem Gate gefahren.
+
+### Funktionsproof, ausdrücklich kein Balance-Beleg
+
+- Schalter: `-ws2fast=100` (Zeit stark verkürzt),
+  `-ws2invuln=1` (Spieler nimmt keinen Schaden),
+  `-ws2bossproof=1` (Boss-HP = 600 statt Ziel-HP),
+  `-ws2full=1`, `-ws2auto=60`, Kurpark, Leonidas.
+- Ergebnis: Sieg in Welle 20 (`RUN OUTCOME ... victory wave=20`,
+  353 Kills, Level 25). Trace: `Build/bossround2/funcproof/trace.log`.
+- Welle 5 (`bergbahn`): Uhr zeigte `bossPhase=1`, dann `=2`,
+  dann `=3`. Phasen 1 bis 3 belegt.
+- `BOSS REWARD wave=5` genau 1-mal (70 Material, XP 50).
+- Danach Shop-Käufe und Welle 6 belegt (`WAVE CLOCK ... wave=6`).
+- Welle 10, 15, 20: je `BOSS REWARD` genau 1-mal,
+  je Phasen 1 bis 3 in der Uhr sichtbar.
+- `WAVE SPAWN WARNING`: 0-mal im Trace.
+- Der Shop-Beleg im Proof-Modus kommt aus `SHOP pick`-Zeilen.
+  Die Zeile `SHOP intermission` wird im Proof-Modus nicht
+  geschrieben. Das ist eine Lücke im Beleg, kein Fehler im Spiel.
+
+### Echte verwundbare Läufe, volle Lebenspunkte, normales Tempo
+
+- Schalter: `-ws2campaignproof`, `-ws2campaignproofmove`,
+  `-ws2campaignproofevade`, `-ws2full=1`, `-ws2shoptestsolo=1`.
+  Kein `-ws2invuln`, kein `-ws2fast`, kein `-ws2bossproof`.
+  Die Hilfe bewegt den Spieler und kauft im Shop.
+  Das ist eine Spielhilfe, kein menschlicher Spieler.
+- Lauf mit Kiosk-Manni: Niederlage in Welle 2 nach 46,9 s,
+  70 Kills. Trace: `Build/bossround2/realrun2/trace.log`.
+- Lauf mit Leonidas: Niederlage in Welle 5 nach 148,6 s,
+  269 Kills. Welle 5 begann bei 153,41 von 176 HP.
+  Die Bosswelle dauerte 21,1 s bis zur Niederlage.
+  Trace: `Build/bossround2/realrun3leonidas/trace.log`.
+- Kein echter Boss-Sieg. Keine Zeit-zu-Boss-Tod-Messung.
+  Die Auto-Spielhilfe ist kein Beweis für menschliches Spiel.
+
+### Koop
+
+- Zwei Versuche ohne Netzwerk-Schalter liefen als zwei
+  Einzelspiele. Sie sind kein Koop-Beleg.
+  Spuren: `Build/bossround2/coopboss/`,
+  `Build/bossround2/coopbossnet/`.
+- Der vorhandene LAN-Test mit `-ws2netverify=1` lief getrennt
+  und bestand: `LAN SESSION PASS`, beide Seiten 2 Spieler,
+  Welle 2 erreicht. Ausgabe: `Build/bossround2/mp-netverify-output.txt`.
+  Er hat keine Bosswelle. Er beweist keine Boss-Synchronisation.
+- Boss-Synchronisation im Koop ist weiter offen.
+
+### Stat-Test
+
+- `WS2.Progression.OfferableStats`: `Result={Success}`.
+- Log: `Build/bossround2/offerablestats.log`.
+- Der alte Runner meldete `NO RESULT`. Das direkte Log ist der Beleg.
+
+### Offen nach Runde 2
+
+- Echter verwundbarer Boss-Sieg mit menschlichem Spiel fehlt.
+- Koop mit Bosswelle fehlt.
+- Android und Leistung: nicht getestet.
