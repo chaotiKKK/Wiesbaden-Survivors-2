@@ -22,7 +22,7 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The director queues the standard picks through the cadence"),
 		QueuePicks(9, 60.f, 1, true, false), 159);
 	TestEqual(TEXT("Accelerated runs keep the legacy roster"), QueuePicks(9, 60.f, 1, false, false), 73);
-	TestEqual(TEXT("Boss waves queue nothing"), QueuePicks(9, 60.f, 1, true, true), 0);
+	TestEqual(TEXT("Boss waves queue bounded accompaniment"), QueuePicks(9, 60.f, 1, true, true), 36);
 
 	TestTrue(TEXT("Wave 1 is the gentler introduction"),
 		EnemyDamageScale(1, 1) < EnemyDamageScale(2, 1) * 0.75f);
@@ -153,15 +153,27 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Boss damage and boss HP share exactly one co-op ramp"),
 		FMath::IsNearlyEqual(BossDamageScale(4), BossHealthScale(1.f, 4), 0.001f));
 
-	// The assigned bosses take the final waves, in phase order. Wave 5 is a
-	// regular wave; an empty boss list never turns a wave into a boss wave.
-	TestEqual(TEXT("One assigned boss takes the final wave"), BossWaveOrdinal(20, 20, 1), 0);
-	TestEqual(TEXT("Two assigned bosses split the last two waves"), BossWaveOrdinal(19, 20, 2), 0);
-	TestEqual(TEXT("The second boss closes the final wave"), BossWaveOrdinal(20, 20, 2), 1);
-	TestEqual(TEXT("Wave 5 is regular with one assigned boss"), BossWaveOrdinal(5, 20, 1), INDEX_NONE);
-	TestEqual(TEXT("A five-wave proof slice ends on its boss"), BossWaveOrdinal(5, 5, 1), 0);
-	TestEqual(TEXT("A nine-wave proof slice ends on its boss"), BossWaveOrdinal(9, 9, 1), 0);
-	TestEqual(TEXT("A wave without an assigned boss is not a boss wave"), BossWaveOrdinal(20, 20, 0), INDEX_NONE);
+	// Shared slots 5/10/15/20 for campaign runs; other proof slices keep last-wave.
+	TestEqual(TEXT("Slot 0 on wave 5"), BossWaveOrdinal(5, 20, 4), 0);
+	TestEqual(TEXT("Slot 1 on wave 10"), BossWaveOrdinal(10, 20, 4), 1);
+	TestEqual(TEXT("Slot 2 on wave 15"), BossWaveOrdinal(15, 20, 4), 2);
+	TestEqual(TEXT("Slot 3 finale on wave 20"), BossWaveOrdinal(20, 20, 4), 3);
+	TestTrue(TEXT("Wave 4 is regular"), BossWaveOrdinal(4, 20, 4) == INDEX_NONE);
+	TestTrue(TEXT("Wave 6 is regular"), BossWaveOrdinal(6, 20, 4) == INDEX_NONE);
+	TestTrue(TEXT("Wave 19 is regular"), BossWaveOrdinal(19, 20, 4) == INDEX_NONE);
+	TestEqual(TEXT("One boss only takes wave 5 in campaign"), BossWaveOrdinal(5, 20, 1), 0);
+	TestTrue(TEXT("One boss leaves waves 10/15/20 regular"), BossWaveOrdinal(10,20,1)==INDEX_NONE && BossWaveOrdinal(20,20,1)==INDEX_NONE);
+	TestEqual(TEXT("Five-wave slice ends on slot 0"), BossWaveOrdinal(5, 5, 1), 0);
+	TestEqual(TEXT("Nine-wave proof slice ends on its boss"), BossWaveOrdinal(9, 9, 1), 0);
+	TestTrue(TEXT("No bosses means no boss wave"), BossWaveOrdinal(20,20,0)==INDEX_NONE);
+	TestTrue(TEXT("Boss slots are exactly 5/10/15/20"), IsBossWaveNumber(5)&&IsBossWaveNumber(10)&&IsBossWaveNumber(15)&&IsBossWaveNumber(20)&&!IsBossWaveNumber(4)&&!IsBossWaveNumber(19));
+	TestTrue(TEXT("Final boss wave is wave 20"), IsFinalBossWave(20,20)&&!IsFinalBossWave(15,20));
+	TestTrue(TEXT("Accompaniment is bounded and grows"), BossAccompanimentPicks(5,1)==24 && BossAccompanimentPicks(20,1)==64 && BossAccompanimentPicks(20,4)==94 && BossAccompanimentPicks(5,1) < StandardRosterPicks(5,40.f,1));
+	TestEqual(TEXT("Boss wave queue uses accompaniment"), QueuePicks(5,40.f,1,true,true), 24);
+	TestTrue(TEXT("Boss scaling rises to finale"), BossWaveHealthScale(5)<BossWaveHealthScale(10) && BossWaveHealthScale(10)<BossWaveHealthScale(15) && BossWaveHealthScale(15)<BossWaveHealthScale(20));
+	TestTrue(TEXT("Boss wave scales are anchored"), FMath::IsNearlyEqual(BossWaveHealthScale(5),0.62f,0.001f) && FMath::IsNearlyEqual(BossWaveHealthScale(20),2.25f,0.001f) && FMath::IsNearlyEqual(BossWaveDamageScale(20),1.55f,0.001f));
+	TestTrue(TEXT("Boss armor rises to finale"), BossWaveArmorBonus(5)<0.f && BossWaveArmorBonus(20)>BossWaveArmorBonus(15));
+	TestTrue(TEXT("Slot count for full run is 4"), BossSlotCount(20,true)==4 && BossSlotWave(3)==20);
 	const FVector2D Extent(1900.0, 1500.0);
 	const double Depth = 100.0;
 	const double Lateral = 60.0;

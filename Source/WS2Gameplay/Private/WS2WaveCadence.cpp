@@ -40,6 +40,7 @@ namespace WS2::WaveCadence
 		constexpr float SecondWaveDamageFactor = 0.85f;
 		constexpr float PartyHealthStep = 0.09f;
 		constexpr float PartyDamageStep = 0.06f;
+		constexpr int32 BossWaves[] = {5, 10, 15, 20};
 		// The roster formula was tuned against a 40 s wave. The Brotato clock
 		// stretches late waves to 60 and 90 s; feeding the old count into the
 		// longer window would thin the fight out, so the roster grows with it.
@@ -186,20 +187,83 @@ namespace WS2::WaveCadence
 	{
 		if (bBossWave)
 		{
-			return 0;
+			return BossAccompanimentPicks(Wave, PlayerCount);
 		}
 		return bCadence ? StandardRosterPicks(Wave, DurationSeconds, PlayerCount) : 10 + Wave * 7;
 	}
 
 	int32 BossWaveOrdinal(int32 Wave, int32 MaxWave, int32 BossCount)
 	{
-		// The assigned bosses take the last waves, in phase order; this is the
-		// one owner of that schedule, so the director and its test agree.
+		// Shared campaign slots 5/10/15/20. Other proof slices keep last waves.
 		const int32 Last = FMath::Max(1, MaxWave);
 		const int32 Count = FMath::Clamp(BossCount, 0, Last);
-		const int32 First = Last - Count + 1;
 		const int32 Index = FMath::Clamp(Wave, 1, Last);
+		const bool bCampaign = Last == 20 || Last == 15 || Last == 10 || Last == 5;
+		if (bCampaign)
+		{
+			for (int32 Slot = 0; Slot < UE_ARRAY_COUNT(BossWaves); ++Slot)
+			{
+				if (Index == BossWaves[Slot] && Slot < Count) return Slot;
+			}
+			return INDEX_NONE;
+		}
+		const int32 First = Last - Count + 1;
 		return (Count > 0 && Index >= First) ? Index - First : INDEX_NONE;
+	}
+
+	bool IsBossWaveNumber(int32 Wave)
+	{
+		for (const int32 BossWave : BossWaves) if (Wave == BossWave) return true;
+		return false;
+	}
+
+	int32 BossSlotCount(int32 MaxWave, bool bCampaignSlots)
+	{
+		if (!bCampaignSlots) return FMath::Max(1, MaxWave);
+		int32 Count = 0;
+		for (const int32 BossWave : BossWaves) if (BossWave <= MaxWave) ++Count;
+		return FMath::Max(1, Count);
+	}
+
+	int32 BossSlotWave(int32 Slot)
+	{
+		return BossWaves[FMath::Clamp(Slot, 0, UE_ARRAY_COUNT(BossWaves) - 1)];
+	}
+
+	int32 BossAccompanimentPicks(int32 Wave, int32 PlayerCount)
+	{
+		const int32 W = FMath::Clamp(Wave, 1, 20);
+		const int32 Base = W <= 5 ? 24 : (W <= 10 ? 36 : (W <= 15 ? 48 : 64));
+		return Base + (FMath::Clamp(PlayerCount, 1, 4) - 1) * 10;
+	}
+
+	float BossWaveHealthScale(int32 Wave)
+	{
+		const int32 W = FMath::Clamp(Wave, 5, 20);
+		if (W <= 10) return FMath::Lerp(0.62f, 1.0f, (W - 5) / 5.f);
+		if (W <= 15) return FMath::Lerp(1.0f, 1.55f, (W - 10) / 5.f);
+		return FMath::Lerp(1.55f, 2.25f, (W - 15) / 5.f);
+	}
+
+	float BossWaveDamageScale(int32 Wave)
+	{
+		const int32 W = FMath::Clamp(Wave, 5, 20);
+		if (W <= 10) return FMath::Lerp(0.70f, 1.0f, (W - 5) / 5.f);
+		if (W <= 15) return FMath::Lerp(1.0f, 1.25f, (W - 10) / 5.f);
+		return FMath::Lerp(1.25f, 1.55f, (W - 15) / 5.f);
+	}
+
+	float BossWaveArmorBonus(int32 Wave)
+	{
+		const int32 W = FMath::Clamp(Wave, 5, 20);
+		if (W <= 10) return FMath::Lerp(-3.f, 0.f, (W - 5) / 5.f);
+		if (W <= 15) return FMath::Lerp(0.f, 4.f, (W - 10) / 5.f);
+		return FMath::Lerp(4.f, 8.f, (W - 15) / 5.f);
+	}
+
+	bool IsFinalBossWave(int32 Wave, int32 MaxWave)
+	{
+		return Wave >= FMath::Max(1, MaxWave) && IsBossWaveNumber(Wave);
 	}
 
 	int32 BeatSize(int32 /*Wave*/, int32 BeatIndex)

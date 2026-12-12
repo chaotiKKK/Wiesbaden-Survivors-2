@@ -123,18 +123,41 @@ void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float I
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const FString ArenaId = GameMode && GameMode->GetArena() ? GameMode->GetArena()->GetDef().Id : FString(TEXT("kurpark"));
 	BossDefIndices.Reset();
-	for (int32 Index = 0; Index < Db.Bosses.Num(); ++Index)
+	// Arena-own bosses first, then the global three-phase roster in database
+	// order. A full run schedules exactly four slots (5/10/15/20). Kurpark has
+	// no own boss, so the fallback rotation supplies all four. Interior arenas
+	// with two own bosses repeat their own pair twice; one-own-boss arenas
+	// rotate own, own, next-global, strongest-global.
 	{
-		if (Db.Bosses[Index].Arena == ArenaId)
+		TArray<int32> Own;
+		for (int32 Index = 0; Index < Db.Bosses.Num(); ++Index)
+			if (Db.Bosses[Index].Arena == ArenaId) Own.Add(Index);
+		const int32 SlotCount = bShortRun ? 1 : 4;
+		for (int32 Slot = 0; Slot < SlotCount; ++Slot)
 		{
-			BossDefIndices.Add(Index);
+			int32 Pick = INDEX_NONE;
+			if (Own.Num() >= 2) Pick = Own[Slot % Own.Num()];
+			else if (Slot == 0 && Own.Num() == 1) Pick = Own[0];
+			else if (Slot == 1 && Own.Num() == 1) Pick = Own[0];
+			else if (Slot == 2 && Own.Num() == 1)
+			{
+				for (int32 I = 0; I < Db.Bosses.Num(); ++I) if (I != Own[0]) { Pick = I; break; }
+			}
+			else if (Slot == 3 && Own.Num() == 1)
+			{
+				float BestHp = -1.f;
+				for (int32 I = 0; I < Db.Bosses.Num(); ++I) if (Db.Bosses[I].Hp > BestHp) { BestHp = Db.Bosses[I].Hp; Pick = I; }
+			}
+			else
+			{
+				// Kurpark / no own boss: rotate the whole roster by slot.
+				Pick = Db.Bosses.Num() > 0 ? (Slot % Db.Bosses.Num()) : INDEX_NONE;
+			}
+			if (Pick != INDEX_NONE) BossDefIndices.Add(Pick);
 		}
+		if (BossDefIndices.IsEmpty() && Db.Bosses.Num() > 0) BossDefIndices.Add(0);
 	}
-	// The arena's own boss data closes the run; a bossless arena (kurpark)
-	// simply has a timed final wave instead of inventing a generic boss.
-	// Proof runs keep at least five waves and one wave per assigned boss; a
-	// normal run is the full 20-wave campaign, closed by its assigned bosses.
-	MaxWaves = bShortRun ? FMath::Max(SliceWaves, 4 + BossDefIndices.Num()) : FullWaves;
+	MaxWaves = bShortRun ? SliceWaves : FullWaves;
 	bSliceComplete = false;
 	bBossWave = false;
 	bBossSpawned = false;
@@ -241,7 +264,7 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	}();
 	const bool bForceStandard = CadenceRequest.Equals(TEXT("standard"), ESearchCase::IgnoreCase);
 	bUseCadence = GameMode && (bForceStandard || !GameMode->UsesAutomatedPacing()) &&
-		!CadenceRequest.Equals(TEXT("legacy"), ESearchCase::IgnoreCase) && !bBossWave && PaceScale >= 1.f;
+		!CadenceRequest.Equals(TEXT("legacy"), ESearchCase::IgnoreCase) && PaceScale >= 1.f;
 	if (bUseCadence)
 	{
 		SpawnTimer = 0.f;
@@ -311,11 +334,15 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 		Arena->ResolveCircle(Pos, Boss.Radius);
 	}
 	if (GameMode) GameMode->SetFrameTag(TEXT("boss-spawn"));
+	if (GameMode && !GameMode->HasAuthority()) { bBossSpawned = false; return; }
 	const int32 PartySize = GameMode ? FMath::Clamp(GameMode->GetPlayerPawns().Num(), 1, 4) : 1;
-	const float BossHpScaleWithParty = WS2::WaveCadence::BossHealthScale(BossHpScale, PartySize);
-	const float BossDamageScaleWithParty = WS2::WaveCadence::BossDamageScale(PartySize);
+	const float WaveHp = WS2::WaveCadence::BossWaveHealthScale(Wave);
+	const float WaveDmg = WS2::WaveCadence::BossWaveDamageScale(Wave);
+	const float ArmorBonus = WS2::WaveCadence::BossWaveArmorBonus(Wave);
+	const float BossHpScaleWithParty = WS2::WaveCadence::BossHealthScale(BossHpScale * WaveHp, PartySize);
+	const float BossDamageScaleWithParty = WS2::WaveCadence::BossDamageScale(PartySize) * WaveDmg;
 	const float UseScale = ProofBossHp > 0.f ? ProofBossHp / FMath::Max(1.f, Boss.Hp) : BossHpScaleWithParty;
-	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry, BossDamageScaleWithParty) != INDEX_NONE;
+	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry, BossDamageScaleWithParty, ArmorBonus) != INDEX_NONE;
 	bBossAlive = bBossSpawned;
 	if (bOpenEntry && bBossSpawned)
 	{
@@ -726,12 +753,18 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		{
 			Entry.Serial = ++NextSpawnWarningSerial;
 			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);
-			FWS2WaveSpawnWarning& Warning = NetState->SpawnWarnings.AddDefaulted_GetRef();
-			Warning.Origin = FVector(WorldPos, 8.0);
-			Warning.StartsAt = PendingSpawnStartedAt;
-			Warning.ArrivesAt = PendingSpawnAt;
-			Warning.Serial = Entry.Serial;
-			Warning.Radius = FMath::Clamp(Entry.Radius + 17.f, 26.f, 50.f);
+			// Ground warnings only for boss attacks: accompaniment arrivals on
+			// a boss wave spawn without a ground circle; the boss keeps its
+			// own telegraphed warnings. Regular waves keep spawn warnings.
+			if (!bBossWave)
+			{
+				FWS2WaveSpawnWarning& Warning = NetState->SpawnWarnings.AddDefaulted_GetRef();
+				Warning.Origin = FVector(WorldPos, 8.0);
+				Warning.StartsAt = PendingSpawnStartedAt;
+				Warning.ArrivesAt = PendingSpawnAt;
+				Warning.Serial = Entry.Serial;
+				Warning.Radius = FMath::Clamp(Entry.Radius + 17.f, 26.f, 50.f);
+			}
 			if (Entry.ApproachLimit > 0.0)
 			{
 				const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Entry.DefIndex);

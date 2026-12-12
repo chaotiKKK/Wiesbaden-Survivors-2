@@ -235,6 +235,10 @@ private:
 	float WaveClearTimer = 0.f;
 	double NextWaveStartsAt = 0.0;
 	double BossWaveClearAt = 0.0;
+	TSet<FString> BossRewardSeen;
+	TSet<int32> BossWaveClearedSeen;
+	bool bShopOpenedForWave = false;
+	int32 ShopForWave = 0;
 	bool bPendingOutcomeCleanup = false;
 	double HitStopUntil = 0.0;
 	double HitStopStartedAt = 0.0;

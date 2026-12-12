@@ -1443,7 +1443,7 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 }
 
 int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, float HpScale,
-	bool bResolvedPosition, float DamageScale)
+	bool bResolvedPosition, float DamageScale, float ArmorBonus)
 {
 	if (!IsValid(Arena) || Position.ContainsNaN() || !FMath::IsFinite(Def.Radius) || Def.Radius <= 0.f)
 	{
@@ -1473,7 +1473,7 @@ int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, 
 	Enemy.Speed = Def.Speed;
 	Enemy.Damage = Def.Dmg * DamageScale;
 	Enemy.DamageScale = DamageScale;
-	Enemy.Armor = Def.Armor;
+	Enemy.Armor = FMath::Max(0.f, Def.Armor + ArmorBonus);
 	Enemy.bAlive = true;
 	Enemy.Phase = 0;
 	Enemy.FireTimer = 1.4f;

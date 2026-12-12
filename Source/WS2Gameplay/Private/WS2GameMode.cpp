@@ -27,6 +27,7 @@
 #include "WS2PackageTrace.h"
 #include "WS2Audio.h"
 #include "WS2Crowd.h"
+#include "WS2WaveCadence.h"
 #include "WS2EvadePath.h"
 #include "WS2EvadeProof.h"
 #include "WS2GameState.h"
@@ -612,6 +613,7 @@ void AWS2GameMode::StartRun()
 	// Retire any parked pawns and tickets before opening its new economy.
 	TickLanReconnect(FPlatformTime::Seconds());
 	PersonalMaterialBalances.Reset();
+	BossRewardSeen.Reset(); BossWaveClearedSeen.Reset(); bShopOpenedForWave = false; ShopForWave = 0;
 	State.bPersonalMaterials = GetNetMode() != NM_Standalone || PlayerPawns.Num() > 1;
 	if (State.bPersonalMaterials)
 	{
@@ -2531,10 +2533,13 @@ void AWS2GameMode::AddKill(int32 Xp)
 
 void AWS2GameMode::AddBossKill(const FString& BossId, int32 Material, int32 Xp)
 {
-	if (HasFinishedRun())
+	if (HasFinishedRun() || !HasAuthority())
 	{
 		return;
 	}
+	const FString RewardKey = FString::Printf(TEXT("w%d:%s"), State.Wave, *BossId);
+	if (BossRewardSeen.Contains(RewardKey)) return;
+	BossRewardSeen.Add(RewardKey);
 
 	const int32 Before = State.Materials;
 	const int32 LevelBefore = State.Level;
@@ -2717,6 +2722,8 @@ void AWS2GameMode::OnWaveCleared(bool bBossDefeated)
 	{
 		return;
 	}
+	if (BossWaveClearedSeen.Contains(State.Wave)) return;
+	BossWaveClearedSeen.Add(State.Wave);
 	CaptureWaveCombatReport();
 	State.Status = FString::Printf(TEXT("WELLE %d GESCHAFFT"), State.Wave);
 	UE_LOG(LogWS2, Display, TEXT("WAVE %d clear: kills=%d level=%d mats=%d hp=%.0f"),
@@ -2739,6 +2746,8 @@ void AWS2GameMode::OnWaveCleared(bool bBossDefeated)
 void AWS2GameMode::CompleteWaveClear()
 {
 	if (bShopOpen || HasFinishedRun()) return;
+	if (bShopOpenedForWave && ShopForWave == State.Wave) return;
+	bShopOpenedForWave = true; ShopForWave = State.Wave;
 
 	const int32 MaxWave = Director ? Director->GetMaxWave() : UWS2WaveDirector::SliceWaves;
 	if (State.Wave >= MaxWave)

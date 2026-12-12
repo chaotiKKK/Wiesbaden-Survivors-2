@@ -31,8 +31,21 @@ namespace WS2::WaveCadence
 	 */
 	int32 StandardRosterPicks(int32 Wave, float DurationSeconds, int32 PlayerCount);
 
-	/** Assigned-boss ordinal for this wave, or INDEX_NONE on a regular wave. */
+	/**
+	 * Boss slot for a wave. Full or boss-enabled short runs use the shared
+	 * campaign slots 5/10/15/20 (slots 0/1/2/3). Bosses-disabled proof slices
+	 * keep the old last-wave pattern so short fixtures still end on a boss.
+	 * Returns INDEX_NONE outside boss slots.
+	 */
 	int32 BossWaveOrdinal(int32 Wave, int32 MaxWave, int32 BossCount);
+	bool IsBossWaveNumber(int32 Wave);
+	int32 BossSlotCount(int32 MaxWave, bool bCampaignSlots);
+	int32 BossSlotWave(int32 Slot);
+	int32 BossAccompanimentPicks(int32 Wave, int32 PlayerCount);
+	float BossWaveHealthScale(int32 Wave);
+	float BossWaveDamageScale(int32 Wave);
+	float BossWaveArmorBonus(int32 Wave);
+	bool IsFinalBossWave(int32 Wave, int32 MaxWave);
 
 	/** Boss HP scale on top of the same party ramp as regular enemies. */
 	float BossHealthScale(float BaseScale, int32 PlayerCount);
@@ -48,9 +61,10 @@ namespace WS2::WaveCadence
 	bool IsTimedWave(bool bBossWave, bool bBossSpawned);
 
 	/**
-	 * What the director queues for a wave: nothing on boss waves (they end when
-	 * the boss dies), the standard picks on the Brotato clock, the legacy count
-	 * on accelerated or proof runs. One decision, so all three paths are tested.
+	 * What the director queues for a wave: a bounded accompaniment on boss
+	 * waves (they end only when the boss dies), the standard picks on the
+	 * Brotato clock, the legacy count on accelerated or proof runs. One
+	 * decision, so all three paths are tested.
 	 */
 	int32 QueuePicks(int32 Wave, float DurationSeconds, int32 PlayerCount, bool bCadence, bool bBossWave);
 	float EnemyHealthScale(int32 Wave, int32 PlayerCount);
