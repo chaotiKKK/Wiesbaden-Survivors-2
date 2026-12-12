@@ -111,7 +111,11 @@ public:
 	AWS2PlayerPawn* GetPlayerPawn() const { return PlayerPawn; }
 
 private:
+	friend class FWS2WaveCombatReportTest;
+	friend class FWS2WaveCombatReportFireTest;
+	friend class FWS2WaveCombatReportHenryTest;
 	friend class FWS2IntermissionIntegrationTest;
+	friend class FWS2MuzzleMovementTest;
 	friend struct FWS2WeaponRateProof;
 	static constexpr int32 StartingMaterials = 46;
 	void SpawnWorld();
@@ -241,6 +245,9 @@ private:
 	EWS2CameraImpactKind LastCameraImpactKind = EWS2CameraImpactKind::None;
 	FWS2PendingCameraImpact PendingCameraImpact;
 	void FlushCameraImpact(double Now);
+	/** Baut den serverautoritativen Kampfbericht der abgeschlossenen Welle (ohne Shop-Blockade). */
+	void CaptureWaveCombatReport();
+	void GetReportPawns(TArray<AWS2PlayerPawn*>& OutPawns) const;
 	void CompleteWaveClear();
 	void StartManualWaveCountdown(bool bSaveCheckpoint = true);
 	bool bClockStarted = false;

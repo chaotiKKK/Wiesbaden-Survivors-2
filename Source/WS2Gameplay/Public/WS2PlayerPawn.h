@@ -76,6 +76,14 @@ public:
 	static float IncomingDamageMultiplier(EWS2IncomingDamage Kind);
 	const FWS2PlayerDamageCue& GetDamageCue() const { return DamageCue; }
 	double GetTotalDamageTaken() const;
+	/** Per-source erlittener HP-Verlust (Index = EWS2IncomingDamage), serverautoritaetbezogen. */
+	double GetDamageTakenByKind(EWS2IncomingDamage Kind) const;
+	/** Kumulativ bleibt der Proof-Zaehler; nur der Wellen-Zaehler wird je Welle zurueckgesetzt. */
+	void ResetDamageTaken();
+	double GetWaveDamageTakenTotal() const;
+	double GetWaveDamageTakenByKind(EWS2IncomingDamage Kind) const;
+	void ResetWaveDamageTaken();
+	bool IsLanReconnectParked() const { return bLanReconnectParked; }
 	void Heal(float Amount);
 	void ReviveAt(const FVector& Location);
 	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
@@ -142,6 +150,8 @@ public:
 	FVector2D GetAimDir() const { return AimDir; }
 	/** Instantaneous movement direction of the last step; used for manual throws so they do not lag behind the smoothed aim. */
 	FVector2D GetLastMoveDirection() const { return LastMoveDirection; }
+	/** Whether the authoritative movement step actually displaced the pawn. */
+	bool MovedDuringLastStep() const;
 	float GetRadius() const { return Radius; }
 	float GetAttackSpeedPct() const;
 	float GetDamagePct() const { return DamagePct; }
@@ -237,6 +247,7 @@ public:
 private:
 	friend class FWS2HeroRunAttackContinuityTest;
 	friend class FWS2BodyFacingTest;
+	friend class FWS2MuzzleMovementTest;
 	void RefreshWeaponLoadout();
 	int32 WeaponSynergyCount = 0;
 	TMap<FString, float> AppliedWeaponSynergy;
@@ -251,6 +262,7 @@ private:
 	uint16 DamageCueSequence = 0;
 	double NextDamageCueAt[static_cast<int32>(EWS2IncomingDamage::Count)]{};
 	double DamageTaken[static_cast<int32>(EWS2IncomingDamage::Count)]{};
+	double WaveDamageTaken[static_cast<int32>(EWS2IncomingDamage::Count)]{};
 
 	void FindTarget();
 	void SetHeroClip(const FString& Clip, int32 PinnedFrame = INDEX_NONE);
@@ -386,6 +398,7 @@ private:
 	FVector2D LastAbilityMove = FVector2D::ZeroVector;
 	/** Direction of the last real movement step; the aim follows it when no enemy is in reach. */
 	FVector2D LastMoveDirection = FVector2D::ZeroVector;
+	bool bMovedDuringLastStep = false;
 	/** Time of the last auto-aim update, used for the limited turn rate. */
 	double LastAimAt = -1.0;
 	FVector2D LastEvadeHeading = FVector2D(1.f, 0.f);

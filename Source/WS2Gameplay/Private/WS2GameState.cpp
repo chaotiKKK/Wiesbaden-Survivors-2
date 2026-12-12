@@ -119,6 +119,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, BestWave);
 	DOREPLIFETIME(AWS2GameState, BestKills);
 	DOREPLIFETIME(AWS2GameState, TotalRuns);
+	DOREPLIFETIME(AWS2GameState, WaveCombatReport);
 }
 
 void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
@@ -156,6 +157,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	}
 	OutState.bWaitingForShopPeers = false;
 
+	OutState.CombatReport = WaveCombatReport;
 	OutState.PartyLines.Reset(Players.Num());
 	const FWS2CoopPlayer* LocalPlayer = nullptr;
 	for (const FWS2CoopPlayer& Player : Players)

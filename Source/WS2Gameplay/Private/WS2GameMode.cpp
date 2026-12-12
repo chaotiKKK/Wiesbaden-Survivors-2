@@ -635,6 +635,22 @@ void AWS2GameMode::StartRun()
 	}
 	bProfileCommitted = false;
 	bVictoryReportWritten = false;
+	State.CombatReport = FWS2WaveCombatReport();
+	if (NetState)
+	{
+		NetState->WaveCombatReport = FWS2WaveCombatReport();
+	}
+	if (Crowd)
+	{
+		Crowd->BeginWaveReportStats();
+	}
+	for (AWS2PlayerPawn* Pawn : PlayerPawns)
+	{
+		if (IsValid(Pawn))
+		{
+			Pawn->ResetWaveDamageTaken();
+		}
+	}
 	if (NetState)
 	{
 		NetState->bRunStarted = true;
@@ -2701,6 +2717,7 @@ void AWS2GameMode::OnWaveCleared(bool bBossDefeated)
 	{
 		return;
 	}
+	CaptureWaveCombatReport();
 	State.Status = FString::Printf(TEXT("WELLE %d GESCHAFFT"), State.Wave);
 	UE_LOG(LogWS2, Display, TEXT("WAVE %d clear: kills=%d level=%d mats=%d hp=%.0f"),
 		State.Wave, State.Kills, State.Level, State.Materials, State.Hp);
@@ -2804,6 +2821,106 @@ void AWS2GameMode::CommitProfile()
 		Profile->BestWave, Profile->BestKills, Profile->Runs);
 }
 
+
+
+void AWS2GameMode::GetReportPawns(TArray<AWS2PlayerPawn*>& OutPawns) const
+{
+    OutPawns.Reset();
+    for (AWS2PlayerPawn* Pawn : PlayerPawns)
+    {
+        if (IsValid(Pawn)) OutPawns.AddUnique(Pawn);
+    }
+    TArray<TPair<int32, AWS2PlayerPawn*>> Parked;
+    for (const TPair<FString, FParkedLanPlayer>& Entry : ParkedLanReconnectPlayers)
+    {
+        if (AWS2PlayerPawn* Pawn = Entry.Value.Pawn.Get())
+        {
+            if (IsValid(Pawn)) Parked.Add(TPair<int32, AWS2PlayerPawn*>(Entry.Value.Slot, Pawn));
+        }
+    }
+    Parked.Sort([](const TPair<int32, AWS2PlayerPawn*>& A, const TPair<int32, AWS2PlayerPawn*>& B) { return A.Key < B.Key; });
+    for (const TPair<int32, AWS2PlayerPawn*>& Entry : Parked) { OutPawns.AddUnique(Entry.Value); }
+}
+
+void AWS2GameMode::CaptureWaveCombatReport()
+{
+	// Serverautoritativer Snapshot der eben beendeten Welle. Er schreibt nur
+	// den replizierten Bericht und blockiert weder Shop noch Belohnungen.
+	FWS2WaveCombatReport Report;
+	Report.Wave = State.Wave;
+	Report.RunSerial = RunSerial;
+	Report.bValid = true;
+
+	const int32 SourceCount = static_cast<int32>(EWS2IncomingDamage::Count);
+	TArray<AWS2PlayerPawn*> ReportPawns;
+	GetReportPawns(ReportPawns);
+	for (int32 Index = 0; Index < ReportPawns.Num(); ++Index)
+	{
+		AWS2PlayerPawn* Pawn = ReportPawns[Index];
+		if (!IsValid(Pawn))
+		{
+			continue;
+		}
+		AWS2PlayerState* PS = Pawn->GetController() ? Pawn->GetController()->GetPlayerState<AWS2PlayerState>() : nullptr;
+		FWS2WavePlayerReport Row;
+		Row.Slot = PS ? PS->Slot : Index;
+		if (!PS || Row.Slot == INDEX_NONE)
+		{
+			for (const TPair<FString, FParkedLanPlayer>& SeatEntry : ParkedLanReconnectPlayers)
+			{
+				if (SeatEntry.Value.Pawn.Get() == Pawn) { Row.Slot = SeatEntry.Value.Slot; break; }
+			}
+		}
+		Row.PlayerName = PS && !PS->GetPlayerName().IsEmpty()
+			? PS->GetPlayerName()
+			: FString::Printf(TEXT("Spieler %d"), Row.Slot + 1);
+		Row.HeroName = PS && !PS->HeroName.IsEmpty() ? PS->HeroName : Pawn->GetHeroName();
+		if (Row.HeroName.IsEmpty())
+		{
+			Row.HeroName = Pawn->SelectedHeroId;
+		}
+		if (Crowd)
+		{
+			Crowd->GetWaveReportStats(Pawn, Row.WeaponDamageDealt, Row.bWeaponDamageKnown, Row.Kills);
+			Crowd->GetWaveWeaponDamageByWeapon(Pawn, Row.WeaponDamageByWeapon);
+			Row.AbilityDamageDealt = Crowd->GetWaveAbilityDamage(Pawn, Row.bAbilityDamageKnown);
+			Row.UnattributedDamageDealt = Crowd->GetWaveUnattributedDamageForPlayer(Pawn);
+			Report.UnattributedDamageDealt = Crowd->GetWaveUnattributedDamage();
+		}
+		else
+		{
+			Row.bWeaponDamageKnown = false;
+			Row.WeaponDamageDealt = 0.0;
+			Row.Kills = 0;
+		}
+		Row.DamageTakenBySource.SetNum(SourceCount);
+		double TotalTaken = 0.0;
+		for (int32 KindIndex = 0; KindIndex < SourceCount; ++KindIndex)
+		{
+			const double Taken = Pawn->GetWaveDamageTakenByKind(static_cast<EWS2IncomingDamage>(KindIndex));
+			Row.DamageTakenBySource[KindIndex] = Taken;
+			TotalTaken += Taken;
+		}
+		Row.DamageTakenTotal = TotalTaken;
+		Report.Players.Add(Row);
+	}
+
+	State.CombatReport = Report;
+	if (NetState)
+	{
+		NetState->WaveCombatReport = Report;
+	}
+	if (HudState.IsValid())
+	{
+		HudState->CombatReport = Report;
+	}
+	UE_LOG(LogWS2, Display, TEXT("WAVE REPORT wave=%d players=%d"),
+		Report.Wave, Report.Players.Num());
+	WS2PackageTrace::Write(FString::Printf(TEXT("WAVE REPORT wave=%d players=%d text=%s"),
+		Report.Wave, Report.Players.Num(),
+		*WS2::CombatReport::FormatReportGerman(Report)));
+}
+
 void AWS2GameMode::OnWaveStarted(int32 Wave, float Duration)
 {
 	if (Wave == 2 && ShopIntermissionProofOpenedAt >= 0.0)
@@ -2811,6 +2928,16 @@ void AWS2GameMode::OnWaveStarted(int32 Wave, float Duration)
 		++ShopIntermissionProofWaveTwoStarts;
 	}
 	State.Wave = Wave;
+	if (Crowd)
+	{
+		Crowd->BeginWaveReportStats();
+	}
+	TArray<AWS2PlayerPawn*> ReportPawns;
+	GetReportPawns(ReportPawns);
+	for (AWS2PlayerPawn* Pawn : ReportPawns)
+	{
+		if (Pawn) Pawn->ResetWaveDamageTaken();
+	}
 	State.WaveDuration = Duration;
 	State.WaveTimeLeft = Duration;
 	State.Status = FString::Printf(TEXT("WELLE %d"), Wave);

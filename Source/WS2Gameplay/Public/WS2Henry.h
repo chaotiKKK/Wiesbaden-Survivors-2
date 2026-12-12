@@ -14,6 +14,8 @@ class AWS2Crowd;
 class AWS2GameMode;
 class AWS2PlayerPawn;
 
+class FWS2WaveCombatReportHenryTest;
+
 /**
  * Jasmin's dog. The server owns target choice, movement, and the bite damage;
  * clients receive the replicated actor transform, target slot, and attack
@@ -37,6 +39,8 @@ public:
 	bool HasSkeletalRig() const;
 
 private:
+	friend class FWS2WaveCombatReportHenryTest;
+
 	void ServerTick(float DeltaSeconds);
 	int32 PickTarget(const FVector2D& OwnerPosition) const;
 	FVector2D FollowPosition(const FVector2D& OwnerPosition) const;

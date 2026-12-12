@@ -304,6 +304,176 @@ namespace WS2::WaveClock
 	}
 }
 
+
+/** Eine Waffenzeile des Wellen-Kampfberichts: tatsaechlich bestaetigter
+ *  Schaden dieser ausgeruesteten Waffe bei der Ausloesung. Id und Name kommen
+ *  aus FWeaponDef; unbekannte Herkunft wird nie hier gebucht. */
+USTRUCT()
+struct WS2CORE_API FWS2WaveWeaponReport
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString WeaponId;
+	UPROPERTY()
+	FString WeaponName;
+	UPROPERTY()
+	double DamageDealt = 0.0;
+};
+
+/** Eine Spielerzeile des Wellen-Kampfberichts: nur zuverlässig erfasste Werte.
+ *  WeaponDamageDealt enthaelt bewaffnete Treffer plus Schild-Statusabschirmung
+ *  gegenueber dem rohen Eingangsbetrag vor der Ruestung? Nein: es ist der vom
+ *  Server bestaetigte Betrag (entnommene HP + absorbiertes Schild), ohne
+ *  Ruestungs-Milderung des Rohwerts. Ohne zuverlaessig zugeordneten Schaden
+ *  bleibt WeaponDamageDealt null und bWeaponDamageKnown ist falsch.
+ *  DamageTakenBySource zaehlt den nach Abschirmung durch die Schwelle
+ *  (ApplyContactDamage-Gates) tatsaechlich erlittenen HP-Verlust pro
+ *  EWS2IncomingDamage-Art (Index hinter dem Enum, Count weggelassen).
+ *  Kills ist allein der vom Server mitfinalisierte letzte Treffer.
+ *  WeaponDamageByWeapon fuehrt die Waffen-ID ab der Ausloesung; Heldenfähigkeit
+ *  und unzugeordneter Schaden bleiben getrennt und werden nie als Waffenschaden
+ *  ausgewiesen. */
+USTRUCT()
+struct WS2CORE_API FWS2WavePlayerReport
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Slot = INDEX_NONE;
+	UPROPERTY()
+	FString PlayerName;
+	UPROPERTY()
+	FString HeroName;
+	UPROPERTY()
+	double WeaponDamageDealt = 0.0;
+	UPROPERTY()
+	bool bWeaponDamageKnown = false;
+	UPROPERTY()
+	TArray<FWS2WaveWeaponReport> WeaponDamageByWeapon;
+	UPROPERTY()
+	double AbilityDamageDealt = 0.0;
+	UPROPERTY()
+	bool bAbilityDamageKnown = false;
+	UPROPERTY()
+	double UnattributedDamageDealt = 0.0;
+	UPROPERTY()
+	TArray<double> DamageTakenBySource;
+	UPROPERTY()
+	double DamageTakenTotal = 0.0;
+	UPROPERTY()
+	int32 Kills = 0;
+};
+
+USTRUCT()
+struct WS2CORE_API FWS2WaveCombatReport
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Wave = 0;
+	UPROPERTY()
+	int32 RunSerial = 0;
+	UPROPERTY()
+	bool bValid = false;
+	UPROPERTY()
+	TArray<FWS2WavePlayerReport> Players;
+	// Bestaetigter Schaden ohne bekannte Spielerherkunft (z. B. Exploder-Selbstauflösung, Henry ohne Besitzer). Wird nie einer Waffe zugeordnet; mit Besitzer wird er dem Spieler als ohne Zuordnung gefuehrt.
+	UPROPERTY()
+	double UnattributedDamageDealt = 0.0;
+};
+
+namespace WS2::CombatReport
+{
+	/** Deutsche Quellennamen fuer EWS2IncomingDamage (Index = Enum-Wert). */
+	inline const TCHAR* IncomingSourceLabelGerman(int32 KindIndex)
+	{
+		switch (KindIndex)
+		{
+		case 0: return TEXT("unspezifiziert");
+		case 1: return TEXT("Berührung");
+		case 2: return TEXT("Nahkampf");
+		case 3: return TEXT("Projektil");
+		case 4: return TEXT("Boss-Vorstoß");
+		case 5: return TEXT("Gift");
+		default: return TEXT("");
+		}
+	}
+
+	inline FString FormatPlayerLineGerman(const FWS2WavePlayerReport& Row)
+	{
+		FString Line = FString::Printf(TEXT("%s (%s)"),
+			*Row.PlayerName, *Row.HeroName);
+		if (Row.bWeaponDamageKnown)
+		{
+			bool bFirstWeapon = true;
+			for (const FWS2WaveWeaponReport& Weapon : Row.WeaponDamageByWeapon)
+			{
+				if (Weapon.DamageDealt > 0.0)
+				{
+					Line += FString::Printf(TEXT("%s%s %.0f"),
+						bFirstWeapon ? TEXT("\n  ") : TEXT("  ·  "),
+						*Weapon.WeaponName, Weapon.DamageDealt);
+					bFirstWeapon = false;
+				}
+			}
+			if (Row.WeaponDamageByWeapon.IsEmpty())
+			{
+				Line += TEXT("  ·  Waffenschaden —");
+			}
+		}
+		else
+		{
+			Line += TEXT("  ·  Waffenschaden —");
+		}
+		if (Row.bAbilityDamageKnown)
+		{
+			Line += FString::Printf(TEXT("\n  Heldenfähigkeit %.0f"), Row.AbilityDamageDealt);
+		}
+		if (Row.UnattributedDamageDealt > 0.0)
+		{
+			Line += FString::Printf(TEXT("\n  ohne Zuordnung %.0f"), Row.UnattributedDamageDealt);
+		}
+		Line += FString::Printf(TEXT("\n  ·  Kills %d"), FMath::Max(0, Row.Kills));
+		if (Row.DamageTakenTotal > 0.0)
+		{
+			Line += FString::Printf(TEXT("  ·  erlitten %.0f"), Row.DamageTakenTotal);
+			for (int32 Kind = 0; Kind < Row.DamageTakenBySource.Num(); ++Kind)
+			{
+				const double Taken = Row.DamageTakenBySource[Kind];
+				if (Taken > 0.0)
+				{
+					Line += FString::Printf(TEXT(" (%s %.0f)"),
+						IncomingSourceLabelGerman(Kind), Taken);
+				}
+			}
+		}
+		else
+		{
+			Line += TEXT("  ·  erlitten 0");
+		}
+		return Line;
+	}
+
+	inline FString FormatReportGerman(const FWS2WaveCombatReport& Report)
+	{
+		if (!Report.bValid)
+		{
+			return FString();
+		}
+		FString Text = FString::Printf(TEXT("KAMPFBERICHT  ·  Welle %d"), Report.Wave);
+		for (const FWS2WavePlayerReport& Row : Report.Players)
+		{
+			Text += TEXT("\n") + FormatPlayerLineGerman(Row);
+		}
+		if (Report.UnattributedDamageDealt > 0.0)
+		{
+			Text += FString::Printf(TEXT("\nOhne Zuordnung %.0f"), Report.UnattributedDamageDealt);
+		}
+		return Text;
+	}
+}
+
 /** Snapshot both the simulation and the Slate HUD read from. */
 struct FWS2RunState
 {
@@ -374,4 +544,7 @@ struct FWS2RunState
 	// Co-op roster, already formatted by the replicated game state.
 	TArray<FString> PartyLines;
 	FString MetaText;
+
+	// Optionaler Kampfbericht der letzten abgeschlossenen Welle.
+	FWS2WaveCombatReport CombatReport;
 };

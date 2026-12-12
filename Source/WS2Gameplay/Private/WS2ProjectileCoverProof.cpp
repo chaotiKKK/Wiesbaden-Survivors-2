@@ -310,7 +310,7 @@ bool AWS2Crowd::StepProjectileCoverProof()
 	const FVector2D Delta = To - From;
 	const EWS2WeaponStyle Style = bWater ? EWS2WeaponStyle::Water : EWS2WeaponStyle::Brass;
 	SpawnProjectileEx(From, Delta.GetSafeNormal(), ProofDamage, Delta.Size() / ShotStep, 1, 0.f, bPierce ? 3.f : 0.f,
-		false, 0.f, 0.f, FString(), 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, nullptr, 1.f, Style);
+		false, 0.f, 0.f, FString(), 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, nullptr, 1.f, Style, nullptr, EWS2ProjectileSilhouette::Family, nullptr, FString());
 	UpdateProjectiles(ShotStep);
 
 	const int32 LastCoverIndex = ActiveWeaponFx.FindLastByPredicate(IsCoverEffect);

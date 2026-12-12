@@ -433,8 +433,12 @@ void AWS2Henry::Bite(int32 TargetIndex, float Now)
 		return;
 	}
 	const AWS2Crowd::FEnemy& Target = Enemies[TargetIndex];
+	if (!OwnerPawn) OwnerPawn = Cast<AWS2PlayerPawn>(GetOwner());
+	// Besitzer weitergeben, aber bewusst ohne Waffen-Herkunft: Henry ist kein
+	// Waffenschaden, er wird pro Spieler als ohne Zuordnung gefuehrt.
 	const int32 Hits = Crowd->DamageArea(Target.Pos, 24.f, HenryBiteDamage, false, FString(), HenryBiteSlow,
-		0.f, HenryBiteStun, 0.f, nullptr, EWS2WeaponStyle::Steel, false, 14.f);
+		0.f, HenryBiteStun, 0.f, nullptr, EWS2WeaponStyle::Steel, false, 14.f,
+		OwnerPawn.Get(), 0, FString());
 	++AttackSerial;
 	BiteUntil = Now + HenryBiteDuration;
 	NextAttackAt = Now + HenryBiteCooldown;

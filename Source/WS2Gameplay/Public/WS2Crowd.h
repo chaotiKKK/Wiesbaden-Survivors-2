@@ -137,6 +137,15 @@ public:
 
 	void Init(AWS2Arena* InArena, AWS2PlayerPawn* InPlayer, AWS2GameMode* InGameMode);
 	void AddPlayer(AWS2PlayerPawn* InPlayer);
+
+	/** Server-only: reset per-player weapon damage/kills for a new wave. */
+	void BeginWaveReportStats();
+	/** Server-only totals for the wave report; bKnown is false per player without reliable credit. */
+	void GetWaveReportStats(AWS2PlayerPawn* Pawn, double& OutWeaponDamage, bool& bOutKnown, int32& OutKills) const;
+	void GetWaveWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2WaveWeaponReport>& OutRows) const;
+	double GetWaveAbilityDamage(AWS2PlayerPawn* Pawn, bool& bOutKnown) const;
+	double GetWaveUnattributedDamageForPlayer(AWS2PlayerPawn* Pawn) const;
+	double GetWaveUnattributedDamage() const { return WaveUnattributedDamageTotal; }
 	void RemovePlayer(AWS2PlayerPawn* InPlayer);
 
 	/** Drops roster entries whose pawn was torn down (client left mid-run). */
@@ -169,14 +178,15 @@ public:
 	void TickCameraImpactProof(float ElapsedSeconds);
 
 	void SpawnProjectile(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
-		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback);
+		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback,
+		AWS2PlayerPawn* Shooter = nullptr, const FString& Origin = FString());
 	int32 SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, float Damage, float Speed,
 		int32 Pellets, float Spread, float Pierce, bool bCrit, float Knockback,
 		float BlastRadius, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 		float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
 		AWS2PlayerPawn* Shooter = nullptr, float ExplosionRadiusScale = 1.f, EWS2WeaponStyle Style = EWS2WeaponStyle::Brass,
 		const FVector* VisualOrigin = nullptr, EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family,
-		const FVector2D* AimPoint = nullptr);
+		const FVector2D* AimPoint = nullptr, const FString& DamageOrigin = FString());
 	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
 		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr);
 	FVector2D SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
@@ -196,33 +206,35 @@ public:
 		uint64& OutLife, FVector2D& OutPosition) const;
 	bool GetBullseyeTarget(int32 Slot, uint64 Life, FVector2D& OutPosition) const;
 	bool HitBullseyeTarget(int32 Slot, uint64 Life, const FVector2D& From, float VolleyDamage,
-		FVector2D& OutPosition, float& OutDamageDealt, AWS2PlayerPawn* Shooter = nullptr);
+		FVector2D& OutPosition, float& OutDamageDealt, AWS2PlayerPawn* Shooter = nullptr,
+		const FString& Origin = FString());
 
 	/** Each returns bodies hit and can add the enemy HP removed to a shared accumulator. */
 	int32 DamageArc(const FVector2D& From, const FVector2D& Dir, float Range, float ArcDegrees,
 		float Damage, bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 		float ArmorPierce, float Knockback, float* DamageDealt = nullptr,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr,
+		const FString& Origin = FString());
 	int32 DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
 		const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
 		float* DamageDealt = nullptr, EWS2WeaponStyle Style = EWS2WeaponStyle::Count,
 		float Knockback = 0.f, float HalfWidth = 28.f, bool bRespectCover = false, float CoverSafePush = 0.f,
-		AWS2PlayerPawn* Shooter = nullptr);
+		AWS2PlayerPawn* Shooter = nullptr, const FString& Origin = FString());
 	int32 DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit, const FString& Element,
 		float SlowTime, float BurnDps, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, bool bRespectCover = false, float Knockback = 0.f,
-		AWS2PlayerPawn* Shooter = nullptr, int32 MaxDetailedContacts = 0);
+		AWS2PlayerPawn* Shooter = nullptr, int32 MaxDetailedContacts = 0, const FString& Origin = FString());
 	/** Ability rings and cones affect live enemy bodies on the authority. MarkBonus is fractional. */
 	int32 ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius, float ArcDegrees,
 		float Damage, float SlowSeconds, float StunSeconds, float PushDistance, float MarkSeconds, float MarkBonus,
-		bool bRespectCover = false);
+		bool bRespectCover = false, AWS2PlayerPawn* Shooter = nullptr);
 	bool ApplyAbilityHook(const FVector2D& From, const FVector2D& Target, float Damage, float StunSeconds,
-		float PullDistance, FVector2D& OutPosition);
+		float PullDistance, FVector2D& OutPosition, AWS2PlayerPawn* Shooter = nullptr);
 
 	int32 DamageChain(const FVector2D& From, float Damage, int32 Links, float ChainRange, bool bCrit,
 		const FString& Element, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FVector* VisualOrigin = nullptr,
-		AWS2PlayerPawn* Shooter = nullptr);
+		AWS2PlayerPawn* Shooter = nullptr, const FString& Origin = FString());
 	bool HealEnemiesNear(const FVector2D& Center, float Radius, float Amount);
 
 	void RegisterShot(int32 Count = 1) { ProjectileFires += FMath::Max(0, Count); }
@@ -247,6 +259,10 @@ public:
 	int32 GetProjectileMisses() const { return ProjectileMisses; }
 	int32 GetProjectileExpires() const { return ProjectileExpires; }
 	int32 GetKillCount() const { return KillCount; }
+	/** Test/proof read: confirmed HP+shield damage credited to this shooter. */
+	double GetCreditedWeaponDamage(AWS2PlayerPawn* Pawn) const;
+	bool HasCreditedWeaponDamage(AWS2PlayerPawn* Pawn) const;
+	int32 GetCreditedKills(AWS2PlayerPawn* Pawn) const;
 	float GetWorstOverlap() const { return WorstOverlap; }
 	int32 GetOverlapPairs() const { return OverlapPairs; }
 	/** One-line gunplay self-check: shots, hits, kills, cover contacts and clean misses. */
@@ -322,6 +338,7 @@ public:
 		float BurnDps = 0.f;
 		EWS2WeaponStyle BurnStyle = EWS2WeaponStyle::Count;
 		TWeakObjectPtr<AWS2PlayerPawn> BurnShooter;
+		FString BurnOrigin;
 		float ShockTime = 0.f;
 		float AbilityStunTime = 0.f;
 		float AbilityMarkTime = 0.f;
@@ -392,6 +409,7 @@ public:
 		float Lifesteal = 0.f;
 		float ArmorPierce = 0.f;
 		TWeakObjectPtr<AWS2PlayerPawn> Shooter;
+		FString Origin;
 		uint32 VisualId = 0;
 		int32 PierceLeft = 0;
 		bool bCrit = false;
@@ -452,6 +470,8 @@ private:
 	friend class FWS2VolleyImpactBudgetTest;
 	friend class FWS2DartFlightTest;
 	friend class FWS2MeleeBalanceTest;
+	friend class FWS2MuzzleMovementTest;
+	friend class FWS2WaveCombatReportFireTest;
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
@@ -580,7 +600,7 @@ private:
 		const FString& Element = FString(), float SlowTime = 0.f, float BurnDps = 0.f,
 		float StunTime = 0.f, float ArmorPierce = 0.f, bool bPeriodic = false,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FProjectile* Projectile = nullptr,
-		AWS2PlayerPawn* Shooter = nullptr, bool bEmitContact = true);
+		AWS2PlayerPawn* Shooter = nullptr, bool bEmitContact = true, const FString& Origin = FString());
 
 	UInstancedStaticMeshComponent* EnsureEnemyMesh(int32 DefIndex);
 	UInstancedStaticMeshComponent* EnsureBossMesh(int32 BossDefIndex);
@@ -877,6 +897,23 @@ private:
 	TArray<int32> SpawnCounts;
 	TArray<int32> KillCounts;
 	TArray<FBossRuntime> BossRuntimes;
+
+	// Kampfbericht: serverautoritative, pro Spieler getrennt erfasste Werte.
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveWeaponDamageByPlayer;
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TMap<FString, double>> WaveWeaponDamageByWeaponId;
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveAbilityDamageByPlayer;
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveUnattributedDamageByPlayer;
+	double WaveUnattributedDamageTotal = 0.0;
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, int32> WaveKillsByPlayer;
+	// Spieler, denen diese Welle zuverlaessig Waffenschaden zugeordnet wurde.
+	TSet<TWeakObjectPtr<AWS2PlayerPawn>> WaveWeaponDamageKnownPlayers;
+	TSet<TWeakObjectPtr<AWS2PlayerPawn>> WaveAbilityDamageKnownPlayers;
+	TSet<TWeakObjectPtr<AWS2PlayerPawn>> WavePawnsSeen;
+	void NoteWavePlayer(AWS2PlayerPawn* Pawn);
+	void CreditWaveWeaponDamage(AWS2PlayerPawn* Pawn, double Amount, const FString& Origin,
+		bool bAbilityOrigin);
+	void CreditWaveUnattributedDamage(AWS2PlayerPawn* Pawn, double Amount);
+	void CreditWaveKill(AWS2PlayerPawn* Pawn);
 
 	/** Largest enemy radius ever spawned: every separation query widens to cover it. */
 	float MaxEnemyRadius = 12.f;

@@ -243,7 +243,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 
 	const auto Impact = [&](const FVector2D& Center, float Size, float Damage, float Slow, float Stun, float Push = 0.f)
 	{
-		return Crowd->ApplyAbilityImpact(Center, Aim, Size, 360.f, Damage, Slow, Stun, Push, 0.f, 0.f);
+		return Crowd->ApplyAbilityImpact(Center, Aim, Size, 360.f, Damage, Slow, Stun, Push, 0.f, 0.f, false, this);
 	};
 	const auto Ring = [&](EWS2AbilityCueShape Shape, const FVector2D& Center, float Size, FColor Tint, float Length)
 	{
@@ -342,7 +342,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 				+ FVector2D(-Direction.Y, Direction.X) * Side;
 			Crowd->SpawnProjectileEx(At, (Landing - At).GetSafeNormal(), 17.f * Scale, 456.f,
 				1, 0.f, 0.f, false, 32.f, 67.f, TEXT("boom"), 0.f, 0.f, 0.f, 0.f, 150.f, 0.f, 0.f,
-				this, GetExplosionSizeMultiplier(), Style, &Emitter, EWS2ProjectileSilhouette::Crate, &Landing);
+				this, GetExplosionSizeMultiplier(), Style, &Emitter, EWS2ProjectileSilhouette::Crate, &Landing, TEXT("ability"));
 			++Effect;
 		}
 		PlayWeaponAttack(TEXT("getraenkekisten"), Direction, Style);
@@ -362,7 +362,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		break;
 	}
 	case EHeroPower::Mark:
-		Effect = Crowd->ApplyAbilityImpact(At, Aim, 760.f, 112.f, 0.f, 0.f, 0.f, 0.f, 5.f, 0.35f * Scale);
+		Effect = Crowd->ApplyAbilityImpact(At, Aim, 760.f, 112.f, 0.f, 0.f, 0.f, 0.f, 5.f, 0.35f * Scale, false, this);
 		SetHeroAbilityCue(EWS2AbilityCueShape::Cone, At, At + Aim * 760.f, 56.f, Mint, 0.64f, *Arena);
 		break;
 	case EHeroPower::Rave:
@@ -457,7 +457,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		FVector2D Target;
 		FVector2D Landing;
 		if (!Crowd->FindNearestEnemy(At, 580.f, Target) ||
-			!Crowd->ApplyAbilityHook(At, Target, 52.f * Scale, 2.1f, 250.f, Landing))
+			!Crowd->ApplyAbilityHook(At, Target, 52.f * Scale, 2.1f, 250.f, Landing, this))
 		{
 			return false;
 		}
@@ -474,7 +474,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		}
 		const FVector2D ToTarget = Target - At;
 		const FVector2D End = MoveForAbility(At, ToTarget.GetSafeNormal(), FMath::Max(0.f, ToTarget.Size() - 64.f), *Arena);
-		Effect = Crowd->ApplyAbilityImpact(End, Aim, 210.f, 360.f, 43.f * Scale, 0.f, 1.8f, 0.f, 3.f, 0.22f * Scale);
+		Effect = Crowd->ApplyAbilityImpact(End, Aim, 210.f, 360.f, 43.f * Scale, 0.f, 1.8f, 0.f, 3.f, 0.22f * Scale, false, this);
 		Line(At, End, 34.f, Blue);
 		break;
 	}
@@ -545,7 +545,7 @@ int32 AWS2PlayerPawn::ApplyWaterAbilityPressure(AWS2Crowd& Crowd, const AWS2Aren
 	const float Push = 78.f * AbilityEmitterPower / WaterAbilityTickCount;
 	const int32 Hits = Reach > 1.f ? Crowd.DamageLine(Start, Aim, Reach, Damage, false, FString(),
 		2.8f, 0.f, 0.f, 0.f, nullptr, EWS2WeaponStyle::Water, 0.f, WaterAbilityRadius * 0.68f,
-		/*bRespectCover=*/true, Push) : 0;
+		/*bRespectCover=*/true, Push, this, TEXT("ability")) : 0;
 	if (WaterAbilityTicksLeft == WaterAbilityTickCount - 1)
 	{
 		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::WeaponWater), GetActorLocation());
@@ -612,7 +612,7 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 		AbilityEmitter = EAbilityEmitter::None;
 		float DamageDealt = 0.f;
 		if (!bHasTarget || !Crowd->HitBullseyeTarget(BullseyeTargetSlot, BullseyeTargetLife, At, AbilityEmitterPower,
-			Target, DamageDealt, this))
+			Target, DamageDealt, this, TEXT("ability")))
 		{
 			WS2PackageTrace::Write(FString::Printf(TEXT("DART VOLLEY CANCEL serial=%d reason=no_target"), HeroAbilitySequence));
 			return;
@@ -648,11 +648,11 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 			const FVector2D Direction = (Target - At).GetSafeNormal();
 			if (Direction.IsNearlyZero())
 			{
-				Crowd->ApplyAbilityImpact(At, DefaultDirection, 36.f, 360.f, AbilityEmitterPower, 0.f, 0.f, 0.f, 0.f, 0.f);
+				Crowd->ApplyAbilityImpact(At, DefaultDirection, 36.f, 360.f, AbilityEmitterPower, 0.f, 0.f, 0.f, 0.f, 0.f, false, this);
 			}
 			else
 			{
-				Crowd->SpawnProjectile(At, Direction, AbilityEmitterPower, 780.f, 1, 0.f, 0.f, false, 19.f);
+				Crowd->SpawnProjectile(At, Direction, AbilityEmitterPower, 780.f, 1, 0.f, 0.f, false, 19.f, this, TEXT("ability"));
 			}
 		}
 		AbilityEmitterNext = Now + 0.58f;
@@ -660,7 +660,7 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 	else if (AbilityEmitter == EAbilityEmitter::DelayedBlast)
 	{
 		const int32 Hits = Crowd->ApplyAbilityImpact(At, DefaultDirection, AbilityEmitterRadius, 360.f,
-			AbilityEmitterPower, 1.3f, 0.f, 124.f, 0.f, 0.f);
+			AbilityEmitterPower, 1.3f, 0.f, 124.f, 0.f, 0.f, false, this);
 		SetHeroAbilityCue(EWS2AbilityCueShape::Burst, At, At, AbilityEmitterRadius, FColor(255, 167, 91), 0.5f, *Arena);
 		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::AbilityImpact), HeroAbilityCue.Origin);
 		GameMode.QueueCameraImpact(At, EWS2CameraImpactKind::Ability);
@@ -671,7 +671,7 @@ void AWS2PlayerPawn::TickHeroAbility(AWS2GameMode& GameMode)
 	}
 	else if (AbilityEmitter == EAbilityEmitter::Pull)
 	{
-		Crowd->ApplyAbilityImpact(At, DefaultDirection, AbilityEmitterRadius, 360.f, AbilityEmitterPower, 1.6f, 0.f, -54.f, 0.f, 0.f);
+		Crowd->ApplyAbilityImpact(At, DefaultDirection, AbilityEmitterRadius, 360.f, AbilityEmitterPower, 1.6f, 0.f, -54.f, 0.f, 0.f, false, this);
 		AbilityEmitterNext = Now + 0.6f;
 	}
 }

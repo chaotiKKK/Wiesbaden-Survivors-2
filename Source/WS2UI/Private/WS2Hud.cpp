@@ -1232,6 +1232,19 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ColorAndOpacity(ValueColor)
 							]
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+						[
+							// Optionaler Kampfbericht: reine Anzeige, kein Fokus, kein Shop-Zwang.
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && State->CombatReport.bValid
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return State.IsValid()
+								? FText::FromString(WS2::CombatReport::FormatReportGerman(State->CombatReport))
+								: FText::GetEmpty(); })
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 21.f : 17.f, false); })
+							.ColorAndOpacity(LabelColor)
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)

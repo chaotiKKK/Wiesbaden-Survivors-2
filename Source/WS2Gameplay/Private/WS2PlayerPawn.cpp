@@ -192,6 +192,11 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 void AWS2PlayerPawn::BeginPlay()
 {
 	Super::BeginPlay();
+	// Auto-fire reads the result of this frame's collision-resolved movement.
+	for (UWS2WeaponComponent* EquippedWeapon : Weapons)
+	{
+		if (EquippedWeapon) { EquippedWeapon->AddTickPrerequisiteActor(this); }
+	}
 
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	Db.EnsureLoaded();
@@ -661,6 +666,7 @@ void AWS2PlayerPawn::PostNetReceiveLocationAndRotation()
 void AWS2PlayerPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	bMovedDuringLastStep = false;
 
 	// The controller can pause while this frame's actor ticks are already queued.
 	if (GetWorld()->IsPaused())
@@ -779,7 +785,9 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 		{
 			FootstepCadence.Reset();
 		}
+		const FVector2D BeforeEvade = GetPos2D();
 		AdvanceEvade(DeltaSeconds, *EvadeArena);
+		bMovedDuringLastStep = !GetPos2D().Equals(BeforeEvade, 0.01);
 	}
 	else
 	{
@@ -924,6 +932,7 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 		WorldPosition = Arena->ArenaToWorld(ArenaPosition);
 	}
 	SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f));
+	bMovedDuringLastStep = !GetPos2D().Equals(PreviousPosition, 0.01);
 	if (bMoving) { RememberBodyMovement(GetPos2D() - PreviousPosition); }
 	if (IsLocallyControlled())
 	{
@@ -1135,6 +1144,7 @@ void AWS2PlayerPawn::SetLanReconnectParked(bool bPark)
 	bLanReconnectParked = bPark;
 	if (bPark)
 	{
+		bMovedDuringLastStep = false;
 		ReconnectParkedAt = HeroAbilityNow();
 		InputVector = RemoteInput = LastAbilityMove = FVector2D::ZeroVector;
 		RemoteInputTimeout = 0.f;
@@ -1255,6 +1265,44 @@ double AWS2PlayerPawn::GetTotalDamageTaken() const
 	return Total;
 }
 
+double AWS2PlayerPawn::GetDamageTakenByKind(EWS2IncomingDamage Kind) const
+{
+	const int32 Index = static_cast<int32>(Kind);
+	return DamageTaken[Index];
+}
+
+void AWS2PlayerPawn::ResetDamageTaken()
+{
+	for (double& Taken : DamageTaken)
+	{
+		Taken = 0.0;
+	}
+}
+
+double AWS2PlayerPawn::GetWaveDamageTakenTotal() const
+{
+	double Total = 0.0;
+	for (const double Taken : WaveDamageTaken)
+	{
+		Total += Taken;
+	}
+	return Total;
+}
+
+double AWS2PlayerPawn::GetWaveDamageTakenByKind(EWS2IncomingDamage Kind) const
+{
+	const int32 Index = static_cast<int32>(Kind);
+	return WaveDamageTaken[Index];
+}
+
+void AWS2PlayerPawn::ResetWaveDamageTaken()
+{
+	for (double& Taken : WaveDamageTaken)
+	{
+		Taken = 0.0;
+	}
+}
+
 void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before)
 {
 	static const bool bTraceDamage = [] {
@@ -1280,9 +1328,12 @@ void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector
 		const float Severity = FMath::Clamp(Taken / FMath::Max(0.2f * MaxHp, 1.f), 0.f, 1.f);
 		ClientShowDamageCue(static_cast<uint8>(Kind), Direction, Severity, Sequence);
 	}
+	// Always record the confirmed HP loss server-side for the wave report.
+	// The trace below only adds logging; it must not gate the statistic.
+	DamageTaken[Index] += Taken;
+	WaveDamageTaken[Index] += Taken;
 	if (bTraceDamage)
 	{
-		DamageTaken[Index] += Taken;
 		if (!bContinuous || bShow || Remaining == 0.f)
 		{
 			static constexpr const TCHAR* SourceNames[] = {
@@ -1350,6 +1401,12 @@ FVector2D AWS2PlayerPawn::GetPos2D() const
 {
 	const FVector Location = GetActorLocation();
 	return FVector2D(Location.X, Location.Y);
+}
+
+bool AWS2PlayerPawn::MovedDuringLastStep() const
+{
+	const UWorld* World = GetWorld();
+	return bMovedDuringLastStep && World && !World->IsPaused() && !bLanReconnectParked;
 }
 
 FVector2D AWS2PlayerPawn::GetArenaPos() const

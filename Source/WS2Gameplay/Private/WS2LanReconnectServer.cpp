@@ -254,9 +254,9 @@ void AWS2GameMode::TraceLanReconnect(const TCHAR* Event, const AWS2PlayerPawn* P
 		Inventory += FString::Printf(TEXT("%s/%d;"), *Weapon.Id, Weapon.Tier);
 	}
 	WS2PackageTrace::Write(FString::Printf(
-		TEXT("LAN RECONNECT %s run=%s slot=%d wallet=%d hp=%.3f weapons=%d wave=%d loadout=%08x"),
-		Event, *SoloRunId.ToString(EGuidFormats::Digits), Slot, GetMaterialBalance(Pawn),
-		Pawn->Hp, Weapons, State.Wave, FCrc::StrCrc32(*Inventory)));
+		TEXT("LAN RECONNECT %s run=%s slot=%d pawn=%s wallet=%d hp=%.3f cumtaken=%.1f wavetaken=%.1f weapons=%d wave=%d loadout=%08x"),
+		Event, *SoloRunId.ToString(EGuidFormats::Digits), Slot, *GetNameSafe(Pawn), GetMaterialBalance(Pawn),
+		Pawn->Hp, Pawn->GetTotalDamageTaken(), Pawn->GetWaveDamageTakenTotal(), Weapons, State.Wave, FCrc::StrCrc32(*Inventory)));
 }
 
 void AWS2PlayerController::PawnLeavingGame()

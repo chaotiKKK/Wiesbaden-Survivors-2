@@ -559,7 +559,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		Crowd->RegisterShot();
 		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Sweep, Style, From, From + Direction * Range, Range, Arc);
 		Hits = Crowd->DamageArc(From, Direction, Range, Arc, Damage, bCrit, TierData.Element,
-			TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, Knockback, DamageDealt, Style, OwnerPawn);
+			TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, Knockback, DamageDealt, Style, OwnerPawn, Def->Id);
 		LastBehavior = FString::Printf(TEXT("melee arc=%.0f range=%.0f hits=%d"), Arc, Range, Hits);
 	}
 	else if (bGiftblick)
@@ -584,7 +584,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, Eye, Eye + Gaze * Range, 0.f, 0.f, &VisualOrigin);
 			Hits = Crowd->DamageLine(Eye, Gaze, Range, Damage, bCrit, TierData.Element,
-				TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn);
+				TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn, Def->Id);
 		}
 		LastBehavior = FString::Printf(TEXT("giftblick range=%.1f hits=%d"), Range, Hits);
 		static const bool bTraceGaze = FParse::Param(FCommandLine::Get(), TEXT("ws2giftblicktrace"));
@@ -614,7 +614,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		{
 			Hits = Crowd->DamageLine(Start, Aim, Reach, Damage, bCrit, TierData.Element,
 				FMath::Max(TierData.SlowTime, 0.45f), TierData.Burn, TierData.Stun, TierData.ArmorPierce,
-				DamageDealt, Style, Knockback, Width * 0.68f, /*bRespectCover=*/true, 0.f, OwnerPawn);
+				DamageDealt, Style, Knockback, Width * 0.68f, /*bRespectCover=*/true, 0.f, OwnerPawn, Def->Id);
 			Crowd->RegisterHit(Hits);
 		}
 		LastBehavior = FString::Printf(TEXT("stream range=%.1f hits=%d"), Reach, Hits);
@@ -647,7 +647,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		Crowd->RegisterShot();
 		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, BeamStart, BeamStart + BeamDirection * Range, 0.f, 0.f, &Emitter);
 		Hits = Crowd->DamageLine(BeamStart, BeamDirection, Range, Damage, bCrit,
-			TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn);
+			TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn, Def->Id);
 		LastBehavior = FString::Printf(TEXT("hitscan pierce=all hits=%d"), Hits);
 	}
 	else if (Kind == TEXT("aura"))
@@ -658,7 +658,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		Crowd->EmitWeaponFx(bLaserOrbit ? EWS2WeaponFxKind::LaserOrbit : EWS2WeaponFxKind::Ring,
 			bLaserOrbit ? EWS2WeaponStyle::Rail : Style, From, From, Radius);
 		Hits = Crowd->DamageArea(From, Radius, Damage, bCrit, TierData.Element, TierData.SlowTime,
-			TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, false, 0.f, OwnerPawn);
+			TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, false, 0.f, OwnerPawn, 0, Def->Id);
 		LastBehavior = FString::Printf(TEXT("aura radius=%.0f hits=%d"), Radius, Hits);
 	}
 	else if (Kind == TEXT("chain"))
@@ -668,7 +668,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 		Crowd->RegisterShot();
 		Hits = Crowd->DamageChain(From, Damage, Links, LinkRange, bCrit, TierData.Element,
-			FMath::Max(0.35f, TierData.Stun), TierData.ArmorPierce, DamageDealt, Style, &Emitter, OwnerPawn);
+			FMath::Max(0.35f, TierData.Stun), TierData.ArmorPierce, DamageDealt, Style, &Emitter, OwnerPawn, Def->Id);
 		LastBehavior = FString::Printf(TEXT("chain links=%d range=%.0f hits=%d"), Links, LinkRange, Hits);
 	}
 	else
@@ -716,7 +716,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			const FVector2D Muzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 			// Movement-dependent muzzle flash: a moving shooter gets a slightly
 			// longer, brighter flash; a stationary one stays subtle and readable.
-			const bool bMoving = !OwnerPawn->GetLastMoveDirection().IsNearlyZero();
+			const bool bMoving = OwnerPawn->MovedDuringLastStep();
 			const float MuzzleMoveScale = bMoving ? 1.12f : 1.0f;
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, MuzzleMoveScale, 0.f, &Emitter);
 			static const bool bTraceVfx = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilevfxtrace"));
@@ -730,7 +730,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const int32 Spawned = Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, EffectiveSpread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
 			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
-			&Emitter, Silhouette, &Target);
+			&Emitter, Silhouette, &Target, Def->Id);
 		// The crowd may cap the request (for example the three-dove limit), so
 		// the reported hits and behaviour string use the doves that actually flew.
 		Hits = Spawned;

@@ -75,9 +75,12 @@ struct FWS2CoopPlayer
 
 	UPROPERTY()
 	TArray<FWS2ShopOffer> PersonalShopOffers;
-
 	UPROPERTY()
 	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
+
+	// Kampfbericht: nur zuverlässig erfasste Werte dieser Welle.
+	UPROPERTY()
+	FWS2WavePlayerReport WaveReport;
 };
 
 USTRUCT()
@@ -233,4 +236,8 @@ public:
 
 	UPROPERTY(Replicated)
 	int32 TotalRuns = 0;
+
+	/** Optionaler Kampfbericht der letzten abgeschlossenen Welle (repliziert, reconnectsicher). */
+	UPROPERTY(Replicated)
+	FWS2WaveCombatReport WaveCombatReport;
 };
