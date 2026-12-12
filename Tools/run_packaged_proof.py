@@ -99,7 +99,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--package", default=str(DEFAULT_PACKAGE))
     parser.add_argument("--arena", default="kurpark")
-    parser.add_argument("--timeout", type=float, default=300.0)
+    parser.add_argument("--timeout", type=float, default=900.0)
+    parser.add_argument("--quit", type=float, default=600.0, help="in-game -ws2quit seconds (real time); must exceed a full 20-wave proof run")
+    parser.add_argument("--fast", type=float, default=100.0, help="in-game -ws2fast factor")
     parser.add_argument("--archive-dir", default=str(ROOT / "Saved" / "WS2" / "packaged_release"))
     parser.add_argument("--report", default="")
     args = parser.parse_args()
@@ -123,9 +125,9 @@ def main():
         "-nosplash",
         trace,
         "-ws2full=1",
-        "-ws2fast=100",
+        "-ws2fast=%g" % args.fast,
         "-ws2auto=60",
-        "-ws2quit=120",
+        "-ws2quit=%g" % args.quit,
         "-ws2noboss=1",
         "-ws2shot=-1",
         "-ws2invuln=1",
@@ -174,6 +176,9 @@ def main():
         "traceLog": str(log_path),
         "exitCode": code,
         "durationSeconds": round(time.time() - started, 1),
+        "quitSeconds": args.quit,
+        "fastFactor": args.fast,
+        "note": "Proof run with -ws2fast/-ws2invuln/-ws2noboss/-ws2auto; not a balance test.",
         "checkedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "levelUps": {key: report["levelUps"].get(key) for key in ("count", "finalLevel", "levelUpShops", "shopOpens", "pendingAtEnd")},
         "shopPool": {key: report["shopPool"].get(key) for key in ("weapons", "tiers", "items", "stats", "elements", "complete", "fullPoolOfferable")},
