@@ -338,3 +338,34 @@ Jeder Lauf ist einzeln nach freiem Gate gefahren.
 - Echter verwundbarer Boss-Sieg mit menschlichem Spiel fehlt.
 - Koop mit Bosswelle fehlt.
 - Android und Leistung: nicht getestet.
+
+### Nachtrag: Koop-Ursache und Boss-Uhr in Welle 11 bis 19
+
+- Koop-Versuch 2 (`coopbossnet`): Der Host meldete seine
+  Listenadresse um 00:37:34. Die Zeit bis zum Partner endete
+  um 00:39:34. Der Client meldete sich erst um 00:39:38.
+  Der Host beurteilte mit `players=1`.
+- Das Skript wartet auf die Launcher-Prozessnummer. Das Spiel
+  bindet den Port aber unter der Nummer des Shipping-Kindes.
+  Darum meldete das Skript `LISTENING=False`, obwohl der Host
+  schon bereit war. Das Skript wartete 120 Sekunden und
+  startete den Client zu spät.
+- Neuer Versuch (`Build/coopretry1/`): Gleiche Schalter,
+  längeres Warten (300 s). Der Client trat um 00:51:16 bei
+  (`players=2` auf dem Host). Der Client zeigte in Welle 5
+  `bossPhase=1/2/3` und `BOSS REWARD wave=5` (Spieler Manni).
+  Die Belohnung wird je Spieler gezählt, nicht nur einmal
+  im Spiel. Das ist ein Koop-Boss-Beleg nur im Proof-Modus
+  (`-ws2bossproof=1`, kleine Boss-HP; `-ws2invuln=1`).
+- Boss-Uhr in Welle 11, 13, 14, 16 bis 19: Die Uhr folgt
+  jeder lebenden Boss- oder Elite-Figur (`GetBossInfo`
+  prüft zuerst Bosse, dann Elite-Figuren). Normale Gegner
+  mit der Kennung `elite` oder `juggernaut` setzen die
+  Elite-Marke. Spawn-Liste und Spielhilfe erzeugen solche
+  Figuren auch ohne Bosswelle. Kein zweiter benannter Boss
+  in diesen Wellen: Es gibt nur vier `BOSS REWARD`-Zeilen
+  (Welle 5, 10, 15, 20). `AUDIO TRIGGER sfx=boss` folgt
+  derselben Boss-oder-Elite-Figur. Kein Restzustand belegt.
+- Diese Wellen teilen den Namen `boss` in der Uhr mit den
+  echten Bosswellen. Die Uhr unterscheidet die beiden Fälle
+  nicht. Das ist eine Anzeige-Frage, kein zweiter Boss.
