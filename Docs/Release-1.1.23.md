@@ -12,12 +12,12 @@
 
 | Datei | Byte | SHA-256 |
 | --- | --- | --- |
-| `WiesbadenSurvivors2-1.1.23-Android-arm64.apk` | 270.966.775 | `226E6C56221AEE6BF4EEC2EB82A236140A8AD4D0D1BDDEC558BDA1132546546F` |
+| `WiesbadenSurvivors2-1.1.23-Android-arm64.apk` | 270.967.523 | `CCE139FA248B15455BB03B695C80359C499129B77D081158C9C93706D078225E` |
 
 - Paketname `de.wiesbadensurvivors.ws2`, Versionscode 40,
   minSdk 26, targetSdk 36.
 - Windows: `WiesbadenSurvivors2-1.1.23.zip`,
-  SHA-256 `1E26222E5464F164C5BD7D0F2798B6B6772F2BFA8B879F1178F7C33886CAA9A9`.
+  SHA-256 `257C93D12E7DC2497B27044D991643F80FE8C3F5285EDA9B14FC72177CC1F065`.
 - Tests: Editor, Shipping und Cook gut.
   `WS2.HUD.WaveClock.Modes` Success, mit Elite-Fall.
   Windows-Paketprüfung PASS. Android `BUILD SUCCESSFUL`,
@@ -60,3 +60,20 @@
 - Windows und Android sind aus `506606b` neu gebaut.
   Neue Hashes stehen oben in der Tabelle und im Text.
   Die alten Hashes gelten nicht mehr.
+
+## Korrektur 2 nach Review (Commit 6547c48)
+
+- Der alte Code (Stand 12b1461) nutzte ein Merkmal für das
+  erste Ziel. Ton nur für echten Boss. Foto einmalig ab
+  dem ersten Ziel, Elite oder Boss.
+- Die Korrektur 506606b ließ nur die Elite zu und stellte
+  die Zeit jeden Takt neu. Das ist falsch.
+- Jetzt: getrennte Hilfe FWS2BossEdgeTracker.
+  Ton folgt nur dem Boss. Foto folgt dem ersten Ziel.
+  Die Zeit von 1,4 Sekunden läuft einmal ab.
+- Test WS2.Combat.BossEliteEdge deckt ab: Elite bleibt,
+  Elite zu Boss, Boss zuerst, Zeitablauf.
+- Windows und Android sind aus 6547c48 neu gebaut.
+  Neue Hashes stehen oben. Die Koop-Prüfung lief mit
+  der finalen Windows-Version: PASS, beide Seiten
+  bis Welle 5, Endpunkt 192.168.1.100:7777.
