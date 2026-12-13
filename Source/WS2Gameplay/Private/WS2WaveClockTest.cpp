@@ -181,6 +181,43 @@ bool FWS2BossEliteEdgeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("boss is the framing target"), Crowd->GetBossInfo(Name, Pos, Hp, Kind));
 	TestEqual(TEXT("framing kind switches to boss while elite lives"), Kind, FString(TEXT("boss")));
 	TestEqual(TEXT("framing name switches to the boss"), Name, Boss->Name);
+
+	// GameMode edges use FWS2BossEdgeTracker with separate memory.
+	// Sound: named boss only. Photo: first target only, timer runs out.
+	FWS2BossEdgeTracker Edge;
+	Edge.Observe(false, false, false);
+	TestFalse(TEXT("no target: no sound"), Edge.bSound);
+	TestFalse(TEXT("no target: no photo arm"), Edge.bArmed);
+	Edge.Observe(true, false, false);
+	TestFalse(TEXT("elite stays: no boss sound"), Edge.bSound);
+	TestTrue(TEXT("elite first: photo armed"), Edge.bArmed);
+	TestEqual(TEXT("photo timer is 1.4"), Edge.ShotTimer, 1.4f);
+	Edge.Observe(true, false, false);
+	TestFalse(TEXT("elite second tick: no boss sound"), Edge.bSound);
+	TestFalse(TEXT("elite second tick: photo not re-armed"), Edge.bArmed);
+	TestEqual(TEXT("photo timer not reset on elite tick"), Edge.ShotTimer, 1.4f);
+	TestFalse(TEXT("photo not due before timer drain"), Edge.TickTimer(0.7f));
+	TestFalse(TEXT("photo still not taken"), Edge.bShotTaken);
+	Edge.Observe(true, true, false);
+	TestTrue(TEXT("elite to boss: boss sound fires"), Edge.bSound);
+	TestFalse(TEXT("elite to boss: photo not re-armed"), Edge.bArmed);
+	Edge.Observe(true, true, false);
+	TestFalse(TEXT("boss stays: sound once only"), Edge.bSound);
+	TestTrue(TEXT("timer runs out once"), Edge.TickTimer(0.7f));
+	TestTrue(TEXT("photo taken after drain"), Edge.bShotTaken);
+	TestFalse(TEXT("photo fires once only"), Edge.TickTimer(0.7f));
+	Edge.Observe(true, true, false);
+	TestFalse(TEXT("taken photo never re-arms"), Edge.bArmed);
+	// Boss-first case: photo arms for a boss, sound fires once.
+	FWS2BossEdgeTracker BossFirst;
+	BossFirst.Observe(true, true, false);
+	TestTrue(TEXT("boss first: sound fires"), BossFirst.bSound);
+	TestTrue(TEXT("boss first: photo armed"), BossFirst.bArmed);
+	BossFirst.Observe(true, true, false);
+	TestFalse(TEXT("boss first second tick: no sound"), BossFirst.bSound);
+	TestFalse(TEXT("boss first second tick: no re-arm"), BossFirst.bArmed);
+	TestFalse(TEXT("boss first: timer not due at 1.3"), BossFirst.TickTimer(1.3f));
+	TestTrue(TEXT("boss first: timer due after 1.4"), BossFirst.TickTimer(0.11f));
 	World->DestroyWorld(false);
 	return true;
 }

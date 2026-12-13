@@ -551,3 +551,61 @@ struct FWS2RunState
 	// Optionaler Kampfbericht der letzten abgeschlossenen Welle.
 	FWS2WaveCombatReport CombatReport;
 };
+
+/**
+ * Separate edge memory for the boss start sound and the boss photo.
+ * The old code at 12b1461 used one flag for the first framing target
+ * (elite or named boss). It played the sound only for a named boss.
+ * It armed the photo timer only on the first target appearance.
+ * This helper keeps that intent after the elite/boss split:
+ * - Sound: rising edge of a named boss only.
+ * - Photo: rising edge of any framing target only, one timer.
+ * TickTimer returns true once when the armed timer runs out.
+ */
+struct FWS2BossEdgeTracker
+{
+	bool bBossWasAlive = false;
+	bool bTargetWasAlive = false;
+	bool bShotTaken = false;
+	float ShotTimer = -1.f;
+	bool bSound = false;
+	bool bArmed = false;
+
+	void Reset()
+	{
+		bBossWasAlive = false;
+		bTargetWasAlive = false;
+		bShotTaken = false;
+		ShotTimer = -1.f;
+		bSound = false;
+		bArmed = false;
+	}
+
+	void Observe(bool bFramingTarget, bool bNamedBoss, bool bNoScreenshots)
+	{
+		bSound = bNamedBoss && !bBossWasAlive;
+		bArmed = false;
+		if (!bNoScreenshots && bFramingTarget && !bTargetWasAlive && !bShotTaken)
+		{
+			ShotTimer = 1.4f;
+			bArmed = true;
+		}
+		bBossWasAlive = bNamedBoss;
+		bTargetWasAlive = bFramingTarget;
+	}
+
+	bool TickTimer(float DeltaSeconds)
+	{
+		if (ShotTimer <= 0.f)
+		{
+			return false;
+		}
+		ShotTimer -= DeltaSeconds;
+		if (ShotTimer > 0.f || bShotTaken)
+		{
+			return false;
+		}
+		bShotTaken = true;
+		return true;
+	}
+};

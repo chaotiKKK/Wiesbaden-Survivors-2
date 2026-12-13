@@ -169,6 +169,7 @@ void AWS2GameMode::RestartFinishedRun()
 	PendingCameraImpact = {};
 	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 	SliceTimer = 0.f;
+	BossEdge.Reset();
 	BossShotTimer = -1.f;
 	bBossShotTaken = bBossWasAlive = false;
 	bShotTaken = bShot2Taken = bAbilityAutoCastDone = false;

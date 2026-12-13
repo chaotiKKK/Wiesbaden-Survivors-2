@@ -232,6 +232,7 @@ private:
 	bool bNoScreenshots = false;
 	bool bBossWasAlive = false;
 	float BossShotTimer = -1.f;
+	FWS2BossEdgeTracker BossEdge;
 	float WaveClearTimer = 0.f;
 	double NextWaveStartsAt = 0.0;
 	double BossWaveClearAt = 0.0;

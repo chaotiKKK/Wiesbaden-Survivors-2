@@ -1073,19 +1073,17 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 		}
 	}
 
-	if (BossShotTimer > 0.f)
+	BossShotTimer = BossEdge.ShotTimer;
+	if (BossEdge.TickTimer(DeltaSeconds))
 	{
-		BossShotTimer -= DeltaSeconds;
-		if (BossShotTimer <= 0.f && !bBossShotTaken)
-		{
-			bBossShotTaken = true;
-			const FString BossShot = ScreenshotName + TEXT("_boss");
-			WS2FrameProbe::RecordScreenshotRequest();
-			FScreenshotRequest::RequestScreenshot(BossShot, true, false);
-			UE_LOG(LogWS2, Display, TEXT("WS2 boss screenshot requested: %s (boss=%s hp=%.0f%% phase=%d)"),
-				*BossShot, *State.BossName, State.BossHpPct * 100.f, State.BossPhase);
-		}
+		bBossShotTaken = BossEdge.bShotTaken;
+		const FString BossShot = ScreenshotName + TEXT("_boss");
+		WS2FrameProbe::RecordScreenshotRequest();
+		FScreenshotRequest::RequestScreenshot(BossShot, true, false);
+		UE_LOG(LogWS2, Display, TEXT("WS2 boss screenshot requested: %s (boss=%s hp=%.0f%% phase=%d)"),
+			*BossShot, *State.BossName, State.BossHpPct * 100.f, State.BossPhase);
 	}
+	BossShotTimer = BossEdge.ShotTimer;
 
 	if (State.Outcome == EWS2RunOutcome::Victory && SliceTimer > 0.f)
 	{
@@ -1379,21 +1377,17 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		if (Camera)
 		{
 			Camera->SetBossTarget(bFramingTarget, BossWorld, BossHp);
-			if (bNamedBoss && !bBossWasAlive && NetState)
+			// Sound and photo keep separate edge memory. The sound follows
+			// the named boss only. The photo follows the first framing
+			// target (elite or boss) and is armed once. See FWS2BossEdgeTracker.
+			BossEdge.Observe(bFramingTarget, bNamedBoss, bNoScreenshots);
+			bBossWasAlive = BossEdge.bBossWasAlive;
+			bBossShotTaken = BossEdge.bShotTaken;
+			BossShotTimer = BossEdge.ShotTimer;
+			if (BossEdge.bSound && NetState)
 			{
 				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Boss), FVector(BossWorld.X, BossWorld.Y, 0.f));
 			}
-			// Edge triggers must track the named boss only. An elite that is
-			// still alive when the boss spawns must not suppress the boss
-			// start sound, and the boss shot timer must be armed once at the
-			// start, never re-armed every tick while the boss lives.
-						// Capture the boss frame the moment it starts: the slice proof needs a shot
-			// that actually shows the elite, not whatever the timer happened to hit.
-			if (!bNoScreenshots && bFramingTarget && !bNamedBoss && !bBossShotTaken && !bBossWasAlive)
-			{
-				BossShotTimer = 1.4f;
-		}
-			bBossWasAlive = bNamedBoss;
 		}
 	}
 
