@@ -1383,18 +1383,17 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 			{
 				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Boss), FVector(BossWorld.X, BossWorld.Y, 0.f));
 			}
-			if (!bNamedBoss && bBossWasAlive && NetState && !State.bEliteAlive)
-		{
-			bBossWasAlive = false;
-		}
-
-			// Capture the boss frame the moment it starts: the slice proof needs a shot
+			// Edge triggers must track the named boss only. An elite that is
+			// still alive when the boss spawns must not suppress the boss
+			// start sound, and the boss shot timer must be armed once at the
+			// start, never re-armed every tick while the boss lives.
+						// Capture the boss frame the moment it starts: the slice proof needs a shot
 			// that actually shows the elite, not whatever the timer happened to hit.
-			if (!bNoScreenshots && bFramingTarget && !bBossShotTaken && (bNamedBoss || !bBossWasAlive))
+			if (!bNoScreenshots && bFramingTarget && !bNamedBoss && !bBossShotTaken && !bBossWasAlive)
 			{
 				BossShotTimer = 1.4f;
-			}
-			bBossWasAlive = bFramingTarget;
+		}
+			bBossWasAlive = bNamedBoss;
 		}
 	}
 

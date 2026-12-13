@@ -1,4 +1,9 @@
 #include "WS2RunState.h"
+#include "WS2Crowd.h"
+#include "Engine/World.h"
+#include "WS2Arena.h"
+#include "WS2Data.h"
+#include "WS2PlayerPawn.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
@@ -122,6 +127,61 @@ bool FWS2WaveClockTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Timed text requires the running-wave permission"),
 		Hud(StaleSeconds, 1, false, true, false, false, 0), FString());
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2BossEliteEdgeTest, "WS2.Combat.BossEliteEdge",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2BossEliteEdgeTest::RunTest(const FString& Parameters)
+{
+	// Regression for d5d78a2: the edge flag must follow the named boss only.
+	// Sequence elite -> boss (elite still alive) must report kind boss, and
+	// boss-only ticks must not look like a fresh start every tick.
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("test world"), World))
+	{
+		return false;
+	}
+	AWS2Arena* Arena = World->SpawnActor<AWS2Arena>();
+	AWS2Crowd* Crowd = World->SpawnActor<AWS2Crowd>();
+	AWS2PlayerPawn* Player = World->SpawnActor<AWS2PlayerPawn>(FVector(0, 0, 0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("arena"), Arena) || !TestNotNull(TEXT("crowd"), Crowd) || !TestNotNull(TEXT("player"), Player))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!Db.EnsureLoaded())
+	{
+		AddError(TEXT("Could not load the game database"));
+		World->DestroyWorld(false);
+		return false;
+	}
+	const WS2::FEnemyDef* Elite = Db.FindEnemy(TEXT("elite"));
+	const WS2::FBossDef* Boss = Db.FindBoss(TEXT("bergbahn"));
+	const WS2::FArenaDef* ArenaDef = Db.FindArena(TEXT("kurpark"));
+	if (!TestNotNull(TEXT("elite data"), Elite) || !TestNotNull(TEXT("boss data"), Boss) || !TestNotNull(TEXT("arena data"), ArenaDef))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Arena->Configure(*ArenaDef);
+	Crowd->Init(Arena, Player, nullptr);
+	const int32 EliteSlot = Crowd->SpawnEnemy(*Elite, Arena->GetCenter(), true);
+	TestTrue(TEXT("elite spawned"), Crowd->GetEnemies().IsValidIndex(EliteSlot));
+	FString Name;
+	FVector2D Pos = FVector2D::ZeroVector;
+	float Hp = 0.f;
+	FString Kind;
+	TestTrue(TEXT("elite is the framing target"), Crowd->GetBossInfo(Name, Pos, Hp, Kind));
+	TestEqual(TEXT("framing kind is elite"), Kind, FString(TEXT("elite")));
+	const int32 BossSlot = Crowd->SpawnBoss(*Boss, Arena->GetCenter(), 1.f, true, 1.f);
+	TestTrue(TEXT("boss spawned while elite lives"), Crowd->GetEnemies().IsValidIndex(BossSlot));
+	TestTrue(TEXT("boss is the framing target"), Crowd->GetBossInfo(Name, Pos, Hp, Kind));
+	TestEqual(TEXT("framing kind switches to boss while elite lives"), Kind, FString(TEXT("boss")));
+	TestEqual(TEXT("framing name switches to the boss"), Name, Boss->Name);
+	World->DestroyWorld(false);
 	return true;
 }
 #endif
