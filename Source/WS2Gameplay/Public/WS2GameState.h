@@ -165,6 +165,10 @@ public:
 	UPROPERTY(Replicated)
 	bool bBossAlive = false;
 
+	/** True while a slice elite (elite/juggernaut) lives; separate from a named boss. */
+	UPROPERTY(Replicated)
+	bool bEliteAlive = false;
+
 	UPROPERTY(Replicated)
 	FString BossName;
 

@@ -171,6 +171,10 @@ void AWS2GameMode::StartPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("ws2items="), ItemsRequest);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2netverify="), NetVerifyRequest);
 	bNetVerify = IsNetVerifyRequested() || NetVerifyRequest > 0;
+	{
+		int32 RequirePeer = 0;
+		bRequirePeerBeforeRun = bNetVerify && FParse::Value(FCommandLine::Get(), TEXT("ws2requirepeer="), RequirePeer) && RequirePeer > 0;
+	}
 	int32 FullRunRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2full="), FullRunRequest);
 	bForceFullRun = FullRunRequest > 0;
@@ -278,7 +282,8 @@ void AWS2GameMode::StartPlay()
 		EnsurePlayerForController(It->Get());
 	}
 
-	if ((bAutostart || (bProofMode && !bWaitForDiscovery)) && PlayerPawns.Num() > 0)
+	if ((bAutostart || (bProofMode && !bWaitForDiscovery)) && PlayerPawns.Num() > 0
+		&& !(bRequirePeerBeforeRun && PlayerPawns.Num() < 2))
 	{
 		StartRun();
 	}
@@ -332,7 +337,8 @@ void AWS2GameMode::PostLogin(APlayerController* NewPlayer)
 		}
 	}
 
-	if ((bAutostart || (bProofMode && !bWaitForDiscovery)) && !bRunStarted)
+	if ((bAutostart || (bProofMode && !bWaitForDiscovery)) && !bRunStarted
+		&& !(bRequirePeerBeforeRun && PlayerPawns.Num() < 2))
 	{
 		StartRun();
 	}
@@ -727,8 +733,8 @@ void AWS2GameMode::StartRun()
 	State.Status = bProofMode ? TEXT("PROOF RUN") : TEXT("WELLE 1");
 	UE_LOG(LogWS2, Display, TEXT("RUN START players=%d full=%d arena=%s hero=%s"),
 		PlayerPawns.Num(), IsFullRun() ? 1 : 0, *ArenaId, *State.HeroName);
-	WS2PackageTrace::Write(FString::Printf(TEXT("RUN START players=%d full=%d arena=%s hero=%s"),
-		PlayerPawns.Num(), IsFullRun() ? 1 : 0, *ArenaId, *State.HeroName));
+	WS2PackageTrace::Write(FString::Printf(TEXT("RUN START players=%d full=%d arena=%s hero=%s run=%s serial=%d"),
+		PlayerPawns.Num(), IsFullRun() ? 1 : 0, *ArenaId, *State.HeroName, *SoloRunId.ToString(), State.RunSerial));
 }
 
 FString AWS2GameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId,
@@ -920,6 +926,11 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 
 	PruneInvalidPlayerPawns();
 	PruneIntermissionPlayers();
+	if (bRequirePeerBeforeRun && !bRunStarted && PlayerPawns.Num() >= 2
+		&& (bAutostart || (bProofMode && !bWaitForDiscovery)))
+	{
+		StartRun();
+	}
 	if (bPendingOutcomeCleanup)
 	{
 		bPendingOutcomeCleanup = false;
@@ -1357,26 +1368,29 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		FString BossName;
 		FVector2D BossWorld = FVector2D::ZeroVector;
 		float BossHp = 0.f;
-		const bool bBoss = Crowd->GetBossInfo(BossName, BossWorld, BossHp);
-		State.bBossAlive = bBoss;
-		State.BossName = bBoss ? BossName : FString();
+		FString BossKind;
+		const bool bFramingTarget = Crowd->GetBossInfo(BossName, BossWorld, BossHp, BossKind);
+		const bool bNamedBoss = bFramingTarget && BossKind == TEXT("boss");
+		State.bBossAlive = bNamedBoss;
+		State.bEliteAlive = bFramingTarget && BossKind == TEXT("elite");
+		State.BossName = bFramingTarget ? BossName : FString();
 		State.BossHpPct = BossHp;
-		State.BossPhase = bBoss ? Crowd->GetActiveBossPhase() + 1 : 0;
+		State.BossPhase = bNamedBoss ? Crowd->GetActiveBossPhase() + 1 : 0;
 		if (Camera)
 		{
-			Camera->SetBossTarget(bBoss, BossWorld, BossHp);
-			if (bBoss && !bBossWasAlive && NetState)
+			Camera->SetBossTarget(bFramingTarget, BossWorld, BossHp);
+			if (bNamedBoss && !bBossWasAlive && NetState)
 			{
 				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Boss), FVector(BossWorld.X, BossWorld.Y, 0.f));
 			}
 
 			// Capture the boss frame the moment it starts: the slice proof needs a shot
 			// that actually shows the elite, not whatever the timer happened to hit.
-			if (!bNoScreenshots && bBoss && !bBossWasAlive && !bBossShotTaken)
+			if (!bNoScreenshots && bFramingTarget && !bBossWasAlive && !bBossShotTaken)
 			{
 				BossShotTimer = 1.4f;
 			}
-			bBossWasAlive = bBoss;
+			bBossWasAlive = bFramingTarget;
 		}
 	}
 
@@ -1465,6 +1479,7 @@ void AWS2GameMode::UpdateNetState()
 	NetState->PickupsOnFloor = Crowd ? Crowd->GetPickupCount() : 0;
 	NetState->AvgFps = State.AvgFps;
 	NetState->bBossAlive = State.bBossAlive;
+	NetState->bEliteAlive = State.bEliteAlive;
 	NetState->BossName = State.BossName;
 	NetState->BossHpPct = State.BossHpPct;
 	NetState->BossPhase = State.BossPhase;
@@ -2555,8 +2570,8 @@ void AWS2GameMode::AddBossKill(const FString& BossId, int32 Material, int32 Xp)
 		AddToast(Message, 2.4f);
 	}
 	WS2PackageTrace::Write(FString::Printf(
-		TEXT("BOSS REWARD wave=%d id=%s material=%d before=%d after=%d xp=%d"),
-		State.Wave, *BossId, Award, Before, State.Materials, Xp));
+		TEXT("BOSS REWARD wave=%d id=%s material=%d before=%d after=%d xp=%d run=%s serial=%d"),
+		State.Wave, *BossId, Award, Before, State.Materials, Xp, *SoloRunId.ToString(), State.RunSerial));
 }
 
 int32 AWS2GameMode::GetMaterialBalance(const AWS2PlayerPawn* Pawn) const

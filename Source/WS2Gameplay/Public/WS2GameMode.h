@@ -387,6 +387,8 @@ private:
 	int32 RunSerial = 0;
 	bool bProfileCommitted = false;
 	bool bNetVerify = false;
+	/** True only for the automated peer proof: the host waits for player two before StartRun. */
+	bool bRequirePeerBeforeRun = false;
 	int32 NetVerifyRequest = 0;
 	float NetVerifyStart = -1.f;
 	float NetVerifySpawnTime = -1.f;

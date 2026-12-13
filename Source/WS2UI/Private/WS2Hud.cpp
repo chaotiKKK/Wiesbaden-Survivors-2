@@ -1165,7 +1165,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, bMobileLayout ? 160.f : 128.f, 0.f, 0.f))
 		[
 			SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 460.f)
-			.Visibility_Lambda([this] { return State.IsValid() && State->bBossAlive ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			.Visibility_Lambda([this] { return State.IsValid() && (State->bBossAlive || State->bEliteAlive) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			[
 				Card(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
@@ -2094,9 +2094,19 @@ FText SWS2Hud::StatusText() const
 
 FText SWS2Hud::BossText() const
 {
-	return State.IsValid()
-		? FText::FromString(FString::Printf(TEXT("%s  ·  PHASE %d  ·  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f))
-		: FText::GetEmpty();
+	if (!State.IsValid())
+	{
+		return FText::GetEmpty();
+	}
+	if (State->bBossAlive)
+	{
+		return FText::FromString(FString::Printf(TEXT("BOSS · %s  ·  PHASE %d  ·  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f));
+	}
+	if (State->bEliteAlive)
+	{
+		return FText::FromString(FString::Printf(TEXT("ELITE · %s  ·  %.0f%%"), *State->BossName, State->BossHpPct * 100.f));
+	}
+	return FText::GetEmpty();
 }
 
 float SWS2Hud::BossPercent() const

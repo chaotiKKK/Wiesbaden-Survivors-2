@@ -535,7 +535,10 @@ struct FWS2RunState
 	FString Toast = TEXT("");
 	float ToastTime = 0.f;
 
-	// Boss framing ----------------------------------------------------------
+	// Boss framing: bBossAlive means a named boss lives; bEliteAlive means the
+	// slice elite (elite/juggernaut) lives. They never share one flag.
+	bool bEliteAlive = false;
+	bool bBossWasAlive = false;
 	FString BossName = TEXT("");
 	float BossHpPct = 0.f;
 	int32 BossPhase = 0;

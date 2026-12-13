@@ -369,3 +369,43 @@ Jeder Lauf ist einzeln nach freiem Gate gefahren.
 - Diese Wellen teilen den Namen `boss` in der Uhr mit den
   echten Bosswellen. Die Uhr unterscheidet die beiden Fälle
   nicht. Das ist eine Anzeige-Frage, kein zweiter Boss.
+
+### Berichtigung zu coopretry1 und neuer Nachweis (coopretry2)
+
+- Die Behauptung in `b02866e` ist falsch. coopretry1 war
+  kein gemeinsam gespielter Bosslauf.
+- Host (pid 32056): W5-Boss 00:49:31, Belohnung 00:49:52.
+  Client-Beitritt erst 00:51:16. Der Host meldete zu lange
+  `wave=3` bei 0 Gegnern. Der Client spielte danach allein
+  eine zweite W5 mit eigener Belohnung.
+- Ursache war kein Replikationsfehler. Der Host startet
+  mit `-ws2requirepeer=1` vor dem Beitritt des Clients.
+  Jetzt wartet der Host in diesem Proof-Modus auf Spieler 2.
+  Nur mit `-ws2netverify=1` und `-ws2requirepeer=1`.
+- Neuer Lauf (`Build/coopretry2/`): Beide Seiten teilen die
+  Run-ID `A9F420DE44EF93002E322DA082A1E8BE`, serial 1.
+  Host bindet 01:25:39. Client tritt 01:25:45 bei.
+  `RUN START players=2` um 01:25:45.
+  Client `NETVERIFY CLIENT BEGIN players=2 wave=1`.
+  Beide Seiten zeigen W5 zur selben Zeit (01:26:05),
+  gleiche Kills/Levels/Materialien.
+  Host: `BOSS REWARD wave=5 ... before=20 after=90 run=... serial=1`.
+  Client: keine zweite `BOSS REWARD` Zeile.
+  Materials 20 -> 140 auf beiden Seiten (70 Bossbonus
+  plus Shop in W6).
+- Das ist ein Koop-Bossbeleg nur im Proof-Modus
+  (`-ws2bossproof=1`, kleine Boss-HP; `-ws2invuln=1`).
+  Keine Balance-Aussage.
+- Skript-Fehler behoben: `run_coop_boss_net.ps1` prüft jetzt
+  die Host-Spur (`LAN HOST bind=`) und den UDP-Port ohne
+  Launcher-PID. UDP gehört zum Shipping-Kindprozess.
+  Ergebnis: `LISTENING=True HOST_TRACE_READY=True`.
+- Elite und Boss sind getrennt: `bBossAlive` gilt nur für
+  benannte Bosse. `bEliteAlive` gilt für Elite/Juggernaut.
+  Die Uhr zeigt `mode=boss` nur mit echtem Boss.
+  Anzeige: `BOSS · Name · PHASE n` und `ELITE · Name`.
+  `sfx=boss` feuert nur bei echtem Boss.
+  Kamera-Ziel bleibt für beide.
+- Tests: Editor `Result: Succeeded`, Shipping gut, Cook gut.
+  `WS2.HUD.WaveClock.Modes`: Success (Build/coopretry2/waveclock.log).
+  Acht Dateien geändert, kein Tag, kein Upload.

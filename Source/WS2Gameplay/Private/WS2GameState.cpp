@@ -99,6 +99,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, PickupsOnFloor);
 	DOREPLIFETIME(AWS2GameState, AvgFps);
 	DOREPLIFETIME(AWS2GameState, bBossAlive);
+	DOREPLIFETIME(AWS2GameState, bEliteAlive);
 	DOREPLIFETIME(AWS2GameState, BossName);
 	DOREPLIFETIME(AWS2GameState, BossHpPct);
 	DOREPLIFETIME(AWS2GameState, BossPhase);
@@ -139,6 +140,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.Projectiles = Projectiles;
 	OutState.AvgFps = AvgFps;
 	OutState.bBossAlive = bBossAlive;
+	OutState.bEliteAlive = bEliteAlive;
 	OutState.BossName = BossName;
 	OutState.BossHpPct = BossHpPct;
 	OutState.BossPhase = BossPhase;

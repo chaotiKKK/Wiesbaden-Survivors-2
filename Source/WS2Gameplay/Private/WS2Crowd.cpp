@@ -1573,6 +1573,14 @@ int32 AWS2Crowd::GetActiveBossPhase() const
 
 bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const
 {
+	FString Kind;
+	return GetBossInfo(OutName, OutWorldPosition, OutHpPct, Kind);
+}
+
+bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct,
+	FString& OutKind) const
+{
+	OutKind.Reset();
 	// Named bosses take priority over the slice elite.
 	for (const FEnemy& Enemy : Enemies)
 	{
@@ -1582,6 +1590,7 @@ bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float
 			OutName = Def.Name;
 			OutWorldPosition = Arena ? Arena->ArenaToWorld(Enemy.Pos) : Enemy.Pos;
 			OutHpPct = Enemy.MaxHp > 0.f ? FMath::Clamp(Enemy.Hp / Enemy.MaxHp, 0.f, 1.f) : 0.f;
+			OutKind = TEXT("boss");
 			return true;
 		}
 	}
@@ -1595,6 +1604,7 @@ bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float
 		OutName = Def.Name;
 		OutWorldPosition = Arena ? Arena->ArenaToWorld(Enemy.Pos) : Enemy.Pos;
 		OutHpPct = Enemy.MaxHp > 0.f ? FMath::Clamp(Enemy.Hp / Enemy.MaxHp, 0.f, 1.f) : 0.f;
+		OutKind = TEXT("elite");
 		return true;
 	}
 	return false;

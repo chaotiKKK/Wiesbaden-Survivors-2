@@ -170,6 +170,9 @@ public:
 		bool bResolvedPosition = false, float DamageScale = 1.f, float EffectiveArmor = -1.f);
 	/** Spawns one of every requested enemy type in a ring; used by the roster proof. */
 	int32 SpawnRoster(const FVector2D& Center, float RingRadius);
+	/** Framing target: a named boss if one lives, otherwise the slice elite. OutKind names which one. */
+	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct,
+		FString& OutKind) const;
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const;
 	void TraceBossVisualForWarning(const APlayerController& Controller, const FWS2BossWarning& Warning) const;
 	int32 SpawnBurst(const WS2::FEnemyDef& Def, int32 Count, float RingRadius);
