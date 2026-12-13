@@ -1,3 +1,5 @@
+Family-&-Friends-Beta 1.1.23: Windows SHA-256 `C8E8CE3D56BF3BC440A71D4AA7F8DD2FA9D07DA249C508922E2E9D4E6E3A5F02`, Android SHA-256 `278590EF2CCF0F58D5A96E54CD044454028937C757F93195F3269D2F9DC45BD4`. Siehe Docs/Release-1.1.23.md.
+
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
 **[Windows x64 1.1.10 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.10/WiesbadenSurvivors2-1.1.10-Windows-x64.zip)** · **[Android ARM64 1.1.10 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.10/WiesbadenSurvivors2-1.1.10-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.10/NOTIZEN.md)
