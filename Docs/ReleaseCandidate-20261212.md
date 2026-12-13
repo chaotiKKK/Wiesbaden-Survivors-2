@@ -109,3 +109,38 @@ Status: checked candidate built. No tag, no upload, no release.
   arena-result JSON (game trace itself clean to wave 15).
 - Title alpha (Android/performance/visual) and fusion remain excluded.
 - C: disk low (~4.9 GB). No tag/upload/release made.
+
+
+## Nachtrag 2026-12-12 (Solo-Proof und Android)
+
+- `Tools/run_packaged_proof.py` korrigiert: neuer Parameter `--quit`
+  (Standard 600 s statt fest 120 s) und `--fast` (Standard 100).
+  `--timeout` Standard jetzt 900 s. Der alte feste `-ws2quit=120`
+  beendete den Lauf in Welle 15 ohne Arena-Ergebnis.
+- Neuer Solo-Lauf (Kurpark, Paket 1.1.22, `-ws2fast=100`,
+  `-ws2quit=600`, `-ws2noboss=1`, `-ws2invuln=1`, `-ws2auto=60`):
+  EXIT 0 nach 169,3 s. Arena-JSON `complete=true`, `waves=20`,
+  `maxWaves=20`. Trace `Build/packaged_release_kurpark.log` zeigt
+  echte `WAVE REPORT`-Zeilen bis Welle 20. Bericht:
+  `Saved/WS2/packaged_proof_kurpark_v2.json`, Archiv:
+  `Saved/WS2/packaged_release/arena_kurpark.json`.
+  Das ist ein Proof-Lauf mit Hilfsparametern, kein Balancetest.
+- Runner-Gesamtergebnis FAIL nur wegen der Shop-Pool-Erwartung des
+  Skripts: Lauf meldet Waffen 45 / Stufen 180 statt erwartet
+  42 / 168; `offerable` Waffen 42 / Stufen 168, Stats 19 statt 24.
+  Die 20/20-Wellen-Prüfung ist PASS. Die Pool-Abweichung ist offen
+  und kein Fehler dieses Laufs.
+- Android (echtes Gerät `24117RK2CG`, Android 16): APK 1.1.22
+  (Code 39) per `adb install -r` installiert, Update ohne Fehler.
+  Start zeigt `ResumedActivity .../GameActivity`, Prozess bleibt
+  aktiv. Screenshot `Build/android-1.1.22-phone-start2.png` zeigt
+  das Hauptmenü mit `Version 1.1.22`. Kein Spielstart in eine
+  Welle auf dem Gerät geprüft.
+- Prüfsummen `Dist/WiesbadenSurvivors2-1.1.22.sha256` jetzt mit
+  Windows-ZIP (28A0FCB7...), Debug-Symbolen (39DE9132...),
+  Engine-Extras (7D6B9EB8...) und Android-APK
+  (E6370151C060A688..., 270.963.879 Bytes).
+- Offen: LAN im Kandidaten nur aus dem früheren Beweis (Basis
+  `bf4e5d3`) bekannt, nicht in diesem Nachtrag erneut gefahren.
+  Keine Geräte-Performance-Messung. Emulator war verbunden, wurde
+  für diesen Test nicht genutzt.
