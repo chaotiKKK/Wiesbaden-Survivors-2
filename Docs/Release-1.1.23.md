@@ -12,12 +12,12 @@
 
 | Datei | Byte | SHA-256 |
 | --- | --- | --- |
-| `WiesbadenSurvivors2-1.1.23-Android-arm64.apk` | 270.963.719 | `278590EF2CCF0F58D5A96E54CD044454028937C757F93195F3269D2F9DC45BD4` |
+| `WiesbadenSurvivors2-1.1.23-Android-arm64.apk` | 270.966.775 | `226E6C56221AEE6BF4EEC2EB82A236140A8AD4D0D1BDDEC558BDA1132546546F` |
 
 - Paketname `de.wiesbadensurvivors.ws2`, Versionscode 40,
   minSdk 26, targetSdk 36.
 - Windows: `WiesbadenSurvivors2-1.1.23.zip`,
-  SHA-256 `C8E8CE3D56BF3BC440A71D4AA7F8DD2FA9D07DA249C508922E2E9D4E6E3A5F02`.
+  SHA-256 `1E26222E5464F164C5BD7D0F2798B6B6772F2BFA8B879F1178F7C33886CAA9A9`.
 - Tests: Editor, Shipping und Cook gut.
   `WS2.HUD.WaveClock.Modes` Success, mit Elite-Fall.
   Windows-Paketprüfung PASS. Android `BUILD SUCCESSFUL`,
@@ -47,3 +47,16 @@
   Leistung auf Android. Nur als gebaut melden.
 - Proofhilfen (Bossproof, Unverwundbarkeit, schnelles
   Tempo) sind kein Balancetest.
+
+## Korrektur nach Review (Commit 506606b)
+
+- Der Boss-Startton folgte dem falschen Merkmal. Lebte
+  eine Elite, als der Boss kam, fehlte der Ton.
+- Die Aufnahme für den Boss wurde jeden Takt neu
+  gestellt. Sie konnte nicht auslösen.
+- Beide Fehler sind behoben. Neuer Test:
+  `WS2.Combat.BossEliteEdge` Success.
+  `WS2.HUD.WaveClock.Modes` weiter Success.
+- Windows und Android sind aus `506606b` neu gebaut.
+  Neue Hashes stehen oben in der Tabelle und im Text.
+  Die alten Hashes gelten nicht mehr.
