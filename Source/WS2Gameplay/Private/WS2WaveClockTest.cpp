@@ -76,6 +76,22 @@ bool FWS2WaveClockTest::RunTest(const FString& Parameters)
 	{
 		return WS2::WaveClock::FormatHud(Clock, Wave, bShopOpen, bWaveActive, bLevelUp, bMobileLayout, AliveEnemies);
 	};
+
+	// Elite separation (1.1.23): an elite must not produce the boss clock.
+	// Inputs mirror GameMode: bBossAlive=false, BossPhase=0, director timed.
+	const FWS2WaveClock EliteTimed = Resolve(true, true, false, 0, 42.3f, false, 0.f);
+	TestEqual(TEXT("An elite keeps the timed clock"), Mode(EliteTimed),
+		static_cast<uint8>(EWS2WaveClockMode::Timed));
+	TestTrue(TEXT("An elite wave keeps the running-wave permission"), EliteTimed.bTimedWave);
+	TestEqual(TEXT("An elite wave keeps its seconds"), EliteTimed.Seconds, 42.3f);
+	TestEqual(TEXT("An elite wave has no boss phase"), EliteTimed.BossPhase, 0);
+	TestEqual(TEXT("Elite HUD shows seconds, not boss text"), Hud(EliteTimed, 1, false, true, false, false, 7),
+		FString(TEXT("43 s  |  7 Gegner aktiv")));
+	TestFalse(TEXT("Elite HUD never says boss fight"),
+		Hud(EliteTimed, 1, false, true, false, false, 7).Contains(TEXT("BOSSKAMPF")));
+	// Explicit regression guard: boss input still yields boss mode.
+	TestEqual(TEXT("A named boss still yields boss mode"), Mode(Boss),
+		static_cast<uint8>(EWS2WaveClockMode::Boss));
 	TestEqual(TEXT("The HUD names the boss phase"), Hud(Boss, 1, false, true, false, false, 0),
 		FString(TEXT("BOSSKAMPF · PHASE 2")));
 	TestEqual(TEXT("The HUD names a boss fight without a phase"), Hud(BossBeforeCrowd, 1, false, true, false, false, 0),

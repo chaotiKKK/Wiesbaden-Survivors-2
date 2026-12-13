@@ -244,7 +244,7 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 	const int32 Alive = NetState ? NetState->AliveEnemies : 0;
 	if (GetNetMode() == NM_Client && NetState)
 	{
-		SetBossTarget(NetState->bBossAlive, NetState->BossWorldPos, NetState->BossHpPct);
+		SetBossTarget(NetState->bBossAlive || NetState->bEliteAlive, NetState->BossWorldPos, NetState->BossHpPct);
 	}
 
 	const TCHAR* Band = DensityBand(Alive);

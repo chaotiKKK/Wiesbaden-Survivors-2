@@ -1383,10 +1383,14 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 			{
 				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Boss), FVector(BossWorld.X, BossWorld.Y, 0.f));
 			}
+			if (!bNamedBoss && bBossWasAlive && NetState && !State.bEliteAlive)
+		{
+			bBossWasAlive = false;
+		}
 
 			// Capture the boss frame the moment it starts: the slice proof needs a shot
 			// that actually shows the elite, not whatever the timer happened to hit.
-			if (!bNoScreenshots && bFramingTarget && !bBossWasAlive && !bBossShotTaken)
+			if (!bNoScreenshots && bFramingTarget && !bBossShotTaken && (bNamedBoss || !bBossWasAlive))
 			{
 				BossShotTimer = 1.4f;
 			}
