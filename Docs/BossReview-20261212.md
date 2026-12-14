@@ -409,3 +409,127 @@ Jeder Lauf ist einzeln nach freiem Gate gefahren.
 - Tests: Editor `Result: Succeeded`, Shipping gut, Cook gut.
   `WS2.HUD.WaveClock.Modes`: Success (Build/coopretry2/waveclock.log).
   Acht Dateien geändert, kein Tag, kein Upload.
+
+## Schritt 1: Echte Bosskämpfe ohne Testhilfen (2026-12-14)
+
+Auftrag: Echte Bosskämpfe ohne `-ws2fast`, ohne `-ws2invuln`
+und ohne `-ws2bossproof` in Welle 5, 10, 15 und 20 messen.
+Keine Balance-Werte geändert.
+
+Trennung: Diese Läufe stehen getrennt von den Proof-Läufen.
+Proof-Läufe mit kleiner Boss-HP oder mit Unverwundbarkeit
+gelten nicht als Balance-Nachweis.
+
+### Laufbedingungen
+
+- Spielhilfe: `-ws2campaignproof -ws2campaignproofmove
+  -ws2campaignproofevade`. Die Hilfe bewegt die Figur und
+  kauft im Shop. Sie ist kein menschlicher Spieler.
+- `-ws2campaignproofwaves=20`, `-ws2wavecadencetrace=1`,
+  `-ws2damagetrace=1`, `-ws2shot=-1`.
+- Arena: Kurpark. Figur: Bollwerk (T.Boehmer). Startwaffe:
+  musiknoten Tier 0. Die Hilfe kauft im Shop und steigt auf.
+- Trace meldet `invulnerable=0`. Es gibt keinen Tempo-Schalter.
+- Vollständiger Lauf: `Build/bossmeasure_20261214/bollwerkfull.trace`,
+  Log `Build/bossmeasure_20261214/bollwerkfull.log`.
+- Run-ID: `744406BD46563FC7C697E280DD35F022`, Spieler: 1.
+- Ergebnis: `CAMPAIGN PROOF COMPLETE wave=20`
+  bei Spielzeit 996,589 s, 521/521 HP.
+  Letzte gemeldete Kills: 2767. Letztes Level: 65.
+
+### Messwerte je Boss (Solo, Kurpark)
+
+| Welle | Boss | Basis-HP | Wirksame HP | Slot-Ziel | Rüstung wirksam | Schaden-Skala | Belohnung |
+|---:|---|---:|---:|---:|---:|---:|---|
+| 5  | bergbahn | 2600 | 2550 | 3000 | 9,5 | 0,833 | 70 Material, 50 XP |
+| 10 | sirenkollektiv | 5400 | 5525 | 6500 | 12,5 | 1,000 | 95 Material, 70 XP |
+| 15 | kochbrunnen | 11000 | 15244 | 13000 | 16,0 | 1,143 | 110 Material, 85 XP |
+| 20 | marktturm | 27000 | 31200 | 24000 | 21,0 | 1,118 | 200 Material, 160 XP |
+
+- Wirksame HP, Rüstung und Skala stehen in der Log-Zeile
+  `BOSS WAVE ... effHp= effArmor= damageScale= slotTarget=`.
+- Die Belohnung steht im Trace als `BOSS REWARD ... material=
+  before= after= xp=`. Sie wird je Boss genau einmal gezählt.
+- Gemessene Materialstände vor/nach der Belohnung:
+  W5 326 -> 396, W10 1216 -> 1311,
+  W15 2936 -> 3046, W20 5194 -> 5394.
+
+### Zeiten
+
+Die Spielzeit steht in `CAMPAIGN PROOF WAVE START/END`.
+Die Boss-Todzeit wird aus der Wanduhr in Log und Trace
+abgeschätzt. Die Differenz stimmt mit der Spielzeit überein.
+Die Boss-Kampfzeit hier ist die Zeit vom Wellenstart bis
+zum Boss-Tod. Sie enthält Begleitgegner, nicht nur den Boss.
+
+| Welle | Wellenstart (Spielzeit) | Boss-Tod (Spielzeit, geschätzt) | Boss-Kampfzeit | Wellenende | Schaden in der Welle |
+|---:|---:|---:|---:|---:|---:|
+| 5  | 128,079 s | ca. 158,3 s | ca. 30,2 s | 166,359 s | 29,85 |
+| 10 | 396,215 s | ca. 422,2 s | ca. 26,0 s | 426,421 s | 218,72 |
+| 15 | 687,488 s | ca. 713,5 s | ca. 26,0 s | 714,387 s | 127,10 |
+| 20 | 974,248 s | ca. 994,5 s | ca. 20,3 s | 996,589 s | 121,21 |
+
+- Wellenstart für die HP: W5 197/197, W10 299/299,
+  W15 413/413, W20 509/509.
+- Schaden in der Welle ist der Spieler-Schaden in dieser
+  Welle laut `CAMPAIGN PROOF WAVE END ... damage=`.
+  Er trennt Boss-Schaden und Gegner-Schaden nicht.
+
+### Boss-Schaden je Phase
+
+Die Trace-Zeile `BOSS DAMAGE boss= phase= scale= shot= charge=`
+meldet den rechnerischen Trefferwert vor Rüstung und vor
+Trefferquote. Solo, Spielerzahl 1.
+
+- W5 bergbahn, Skala 0,833: Phase 1 Schuss 13,00;
+  Phase 2 Schuss 12,50; Phase 3 Schuss 14,17. Ansturm 0,00.
+- W10 sirenkollektiv, Skala 1,000: Phase 1 Schuss 13,00;
+  Phase 2 Schuss 16,00; Phase 3 Schuss 18,00. Ansturm 0,00.
+- W15 kochbrunnen, Skala 1,143: Phase 1 Schuss 17,14;
+  Phase 2 Ansturm 32,00, Schuss 0,00;
+  Phase 3 Schuss 14,40. Ansturm 0,00.
+- W20 marktturm, Skala 1,118: Phase 1 Schuss 20,12;
+  Phase 2 Schuss 28,16; Phase 3 Schuss 26,82. Ansturm 0,00.
+
+### Phasen
+
+Alle vier Bosse durchlaufen Phase 1 bis 3.
+Die Log-Zeile `BOSS PHASE id= phase= at=` meldet den Wechsel.
+
+- bergbahn: Phase 2 bei 62 % (waterjet),
+  Phase 3 bei 30 % (cablewhip).
+- sirenkollektiv: Phase 2 bei 64 % (crossbeams),
+  Phase 3 bei 30 % (wailRings).
+- kochbrunnen: Phase 2 bei 62 % (charge),
+  Phase 3 bei 30 % (orbitMines).
+- marktturm: Phase 2 bei 66 % (spireLasers),
+  Phase 3 bei 32 % (stoneRain).
+
+### Weitere echte Läufe an diesem Tag
+
+- Bollwerk, zwei weitere Läufe: W5-Boss je echt besiegt.
+  Belohnung je 70 Material und 50 XP. Die Läufe endeten
+  vor Welle 10 ohne `CAMPAIGN PROOF END`-Zeile im Trace.
+  Sie zählen nur für Welle 5.
+- Petra: Niederlage in Welle 5 bei 154,919 s.
+  292 Kills, Level 14, 291 Material. Kein Boss-Sieg.
+  Trace: `Build/bossmeasure_20261214/petra.trace`.
+- Ranger (scharfschuetze): Niederlage in Welle 2
+  bei 43,875 s. 88 Kills, Level 6, 118 Material.
+  Kein Boss erreicht.
+- `brandmauer_afd` fällt ohne Mod-Themenstart auf
+  Leonidas zurück. Der Lauf endete in Welle 2.
+  Er zählt nicht als Mod-Figur-Lauf.
+
+### Grenzen
+
+- Die Spielhilfe kauft Waffen und Werte automatisch.
+  Der volle Lauf endet mit musiknoten Tier 3 und weiteren
+  Shop-Waffen auf Tier 3. Das ist kein menschliches Spiel.
+- Es gibt nur einen Voll-Lauf über alle vier Bosse.
+  Er läuft mit Bollwerk, der zähesten normalen Figur.
+- Keine Trennung von Boss-Schaden und Gegner-Schaden
+  in der Welle. Die Phase-Zeiten sind nur über HP-Prozent
+  und Wanduhr belegt, nicht als eigene Spielzeit-Zeile.
+- Keine Aussage zu Koop, Handy oder Tempo auf schwachem Gerät.
+- Keine Balance-Werte wurden geändert.
