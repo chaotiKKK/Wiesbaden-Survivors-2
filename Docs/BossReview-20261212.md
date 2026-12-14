@@ -457,17 +457,22 @@ gelten nicht als Balance-Nachweis.
 ### Zeiten
 
 Die Spielzeit steht in `CAMPAIGN PROOF WAVE START/END`.
-Die Boss-Todzeit wird aus der Wanduhr in Log und Trace
-abgeschätzt. Die Differenz stimmt mit der Spielzeit überein.
-Die Boss-Kampfzeit hier ist die Zeit vom Wellenstart bis
-zum Boss-Tod. Sie enthält Begleitgegner, nicht nur den Boss.
+Eine eigene Spielzeit-Zeile für den Boss-Tod gibt es nicht.
+Die Wanduhr in Log und Trace läuft nicht exakt wie die Spielzeit.
+Darum stehen hier nur belegte Grenzen.
 
-| Welle | Wellenstart (Spielzeit) | Boss-Tod (Spielzeit, geschätzt) | Boss-Kampfzeit | Wellenende | Schaden in der Welle |
-|---:|---:|---:|---:|---:|---:|
-| 5  | 128,079 s | ca. 158,3 s | ca. 30,2 s | 166,359 s | 29,85 |
-| 10 | 396,215 s | ca. 422,2 s | ca. 26,0 s | 426,421 s | 218,72 |
-| 15 | 687,488 s | ca. 713,5 s | ca. 26,0 s | 714,387 s | 127,10 |
-| 20 | 974,248 s | ca. 994,5 s | ca. 20,3 s | 996,589 s | 121,21 |
+- Untere Grenze für den Boss-Tod: Wellenstart.
+- Obere Grenze: erste Shop-Zeile nach dem Boss-Tod.
+  Bei Welle 20 ist die obere Grenze das Wellenende.
+- Die Boss-Kampfzeit liegt zwischen Wellenstart und dieser
+  Grenze. Sie enthält Begleitgegner, nicht nur den Boss.
+
+| Welle | Wellenstart (Spielzeit) | Obere Grenze Boss-Tod (Spielzeit) | Wellenende | Schaden in der Welle |
+|---:|---:|---:|---:|---:|
+| 5  | 128,079 s | 163,052 s (erste Shop-Zeile) | 166,359 s | 29,85 |
+| 10 | 396,215 s | 423,113 s (erste Shop-Zeile) | 426,421 s | 218,72 |
+| 15 | 687,488 s | 711,683 s (erste Shop-Zeile) | 714,387 s | 127,10 |
+| 20 | 974,248 s | 996,589 s (Wellenende) | 996,589 s | 121,21 |
 
 - Wellenstart für die HP: W5 197/197, W10 299/299,
   W15 413/413, W20 509/509.
@@ -529,7 +534,8 @@ Die Log-Zeile `BOSS PHASE id= phase= at=` meldet den Wechsel.
 - Es gibt nur einen Voll-Lauf über alle vier Bosse.
   Er läuft mit Bollwerk, der zähesten normalen Figur.
 - Keine Trennung von Boss-Schaden und Gegner-Schaden
-  in der Welle. Die Phase-Zeiten sind nur über HP-Prozent
-  und Wanduhr belegt, nicht als eigene Spielzeit-Zeile.
+  in der Welle. Eine eigene Spielzeit-Zeile für den
+  Boss-Tod und für die Phasen gibt es nicht.
+  Die Phasen sind nur über HP-Prozent belegt.
 - Keine Aussage zu Koop, Handy oder Tempo auf schwachem Gerät.
 - Keine Balance-Werte wurden geändert.
