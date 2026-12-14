@@ -120,7 +120,8 @@ def binary_of(app: Path) -> Path:
 
 def launch(app: Path, endpoint: str, download_base: str, local_version: str | None,
            log_path: Path, editor: Path | None = None,
-           project: Path | None = None) -> subprocess.Popen:
+           project: Path | None = None,
+           user_dir: Path | None = None) -> subprocess.Popen:
     # Headless: only the tick loop and the HTTP service are needed, and -nullrhi
     # keeps the run alive on machines without a usable GPU. The game log is kept
     # so a failed check can be explained from its own lines.
@@ -131,6 +132,11 @@ def launch(app: Path, endpoint: str, download_base: str, local_version: str | No
         "-log", "-stdout", "-FullStdOutLogOutput", f"-abslog={log_path}",
         f"-ws2updateapi={endpoint}", f"-ws2updatedlbase={download_base}",
     ]
+    if user_dir is not None:
+        # UE 5.9 derives ProjectPersistentDownloadDir from ProjectSavedDir,
+        # which follows -UserDir on Windows. LOCALAPPDATA alone does not move it.
+        user_dir.mkdir(parents=True, exist_ok=True)
+        switches.append(f"-UserDir={user_dir}")
     if local_version:
         switches.append(f"-ws2localversion={local_version}")
     if editor and project:
@@ -192,15 +198,16 @@ def main() -> int:
         shutil.rmtree(work)
     work.mkdir(parents=True)
     app = work / "app"
+    user_dir = work / "user" / "ProjectUserDir"
     version = args.version_to
     archive = work / f"{PRODUCT}-{version}{WINDOWS_SUFFIX}"
     # Releases publish the APK with the version in the name, like the zip; the
     # build folder only holds the unversioned output.
     apk_name = f"{PRODUCT}-{version}{ANDROID_SUFFIX}"
 
-    # A package left in the game's update folder would be reused instead of
-    # downloaded, so every run starts without one. These files are the sim's own.
-    update_cache = Path(os.environ.get("LOCALAPPDATA", "")) / PRODUCT / "Saved" / \
+    # A package left in the isolated update folder would be reused instead of
+    # downloaded, so every run starts without one. Never touch the real cache.
+    update_cache = user_dir / "Saved" / \
         "PersistentDownloadDir" / "Updates"
     for stale in (update_cache / archive.name, update_cache / apk_name):
         if stale.exists():
@@ -267,7 +274,7 @@ def main() -> int:
 
     def start(local_version: str | None) -> subprocess.Popen:
         return launch(app, endpoint, download_base, local_version, log_path,
-                      args.editor, args.project)
+                      args.editor, args.project, user_dir)
 
     process = start(args.version_from)
     package = None

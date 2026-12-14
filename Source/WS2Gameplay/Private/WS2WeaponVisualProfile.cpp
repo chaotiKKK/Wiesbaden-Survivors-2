@@ -1,5 +1,7 @@
 #include "WS2WeaponVisualProfile.h"
 
+#include "WS2WeaponFusion.h"
+#include "Engine/StaticMesh.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -170,10 +172,63 @@ FString WS2WeaponVisual::StarterMeshPath(const FString& Id)
 	return FString::Printf(TEXT("/Game/Art/Weapons/Starter/SM_WS2Starter_%s.SM_WS2Starter_%s"), *Id, *Id);
 }
 
+FString WS2WeaponVisual::FusedMeshPath(const FString& RecipeId)
+{
+	// Imported mesh asset paths for the five fused weapons (see Tools/import_fused_weapons.py).
+	static const TMap<FString, FString> Paths = {
+		{ TEXT("dart_thermoschock"), TEXT("/Game/Art/Weapons/Fused/ThermoschockDarts/model.model") },
+		{ TEXT("dart_glut"), TEXT("/Game/Art/Weapons/Fused/Glutpfeile/model.model") },
+		{ TEXT("dart_frost"), TEXT("/Game/Art/Weapons/Fused/Frostpfeile/model.model") },
+		{ TEXT("wasser_tesla"), TEXT("/Game/Art/Weapons/Fused/Gewitterstrahl/model.model") },
+		{ TEXT("schrot_frost"), TEXT("/Game/Art/Weapons/Fused/Eisschrot/model.model") },
+	};
+	if (const FString* Path = Paths.Find(RecipeId))
+	{
+		return *Path;
+	}
+	return FString();
+}
+
 FVector WS2WeaponVisual::EmitterLocal(const FString& Id, EWS2WeaponStyle Style)
 {
 	const FStarter* Starter = Starters().Find(ModelId(Id, Style));
 	return Starter ? Starter->Emitter : FVector::ZeroVector;
+}
+
+FVector WS2WeaponVisual::FusedEmitterLocal(const FString& RecipeId)
+{
+	// The imported fused meshes have no sockets. Their muzzle is the far tip of
+	// the longest local axis, so the rendered and authoritative origins agree
+	// with the mesh that is actually loaded.
+	static TMap<FString, FVector> Cache;
+	if (const FVector* Cached = Cache.Find(RecipeId))
+	{
+		return *Cached;
+	}
+	FVector Result = FVector::ZeroVector;
+	const FString Path = FusedMeshPath(RecipeId);
+	if (!Path.IsEmpty())
+	{
+		if (const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path))
+		{
+			const FBox Box = Mesh->GetBoundingBox();
+			const FVector Size = Box.GetSize();
+			if (Size.X >= Size.Y && Size.X >= Size.Z)
+			{
+				Result = FVector(Box.Max.X, 0.0, 0.0);
+			}
+			else if (Size.Z >= Size.Y)
+			{
+				Result = FVector(0.0, 0.0, Box.Max.Z);
+			}
+			else
+			{
+				Result = FVector(0.0, Box.Max.Y, 0.0);
+			}
+		}
+	}
+	Cache.Add(RecipeId, Result);
+	return Result;
 }
 
 float WS2WeaponVisual::AttackDuration(const FString& Id, EWS2WeaponStyle Style, bool bSwing)
@@ -271,29 +326,6 @@ WS2WeaponVisual::FAttackPose WS2WeaponVisual::ReloadPose(const FString& Id, floa
 	// Turn the dart upward across the palm and back. The animated hand owns
 	// the grip location, so this pose is intentionally rotation-only.
 	return {0.f, 0.f, 0.f, -28.f * Raise, 38.f * Raise, 22.f * Raise, 0.f, 0.f};
-}
-
-FVector2D WS2WeaponVisual::RecoveryFacing(const FString& Id, const FVector2D& FiredDirection, const FVector2D& AimDirection, float Phase,
-	TOptional<double>& UnwrappedTurn)
-{
-	const FVector2D Aim = AimDirection.IsNearlyZero() ? FVector2D(1.0, 0.0) : AimDirection.GetSafeNormal();
-	if (Phase >= 1.f)
-	{
-		UnwrappedTurn.Reset();
-		return Aim;
-	}
-	const FVector2D Fired = FiredDirection.IsNearlyZero() ? Aim : FiredDirection.GetSafeNormal();
-	if (Phase <= 0.65f || !UseStarterMotion() || !Starters().Contains(Id))
-	{
-		UnwrappedTurn.Reset();
-		return Fired;
-	}
-	const double Turn = FMath::RadiansToDegrees(FMath::Atan2(
-		FVector2D::CrossProduct(Fired, Aim), FVector2D::DotProduct(Fired, Aim)));
-	// Follow the same angular branch as the current return when the target crosses behind the firing direction.
-	const double Previous = UnwrappedTurn.Get(Turn);
-	UnwrappedTurn = Previous + FMath::FindDeltaAngleDegrees(FMath::UnwindDegrees(Previous), Turn);
-	return Fired.GetRotated(UnwrappedTurn.GetValue() * FMath::SmoothStep(0.65f, 1.f, Phase));
 }
 
 WS2Audio::ESfx WS2WeaponVisual::SoundFor(const FString& Id, EWS2WeaponStyle Style)

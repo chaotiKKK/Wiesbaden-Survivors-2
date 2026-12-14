@@ -39,13 +39,15 @@ namespace WS2WeaponVisual
 	EWS2WeaponStyle StyleFor(const FString& Id, const FString& Kind, const FString& Element);
 	FString ModelId(const FString& Id, EWS2WeaponStyle Style);
 	FString StarterMeshPath(const FString& ModelId);
+	/** Mesh path for a fused weapon built from the given recipe id; empty if unknown. */
+	FString FusedMeshPath(const FString& RecipeId);
+	/** Local muzzle offset at the far tip of the loaded fused mesh; zero if unknown. */
+	FVector FusedEmitterLocal(const FString& RecipeId);
 	FVector EmitterLocal(const FString& Id, EWS2WeaponStyle Style);
 	float AttackDuration(const FString& Id, EWS2WeaponStyle Style, bool bSwing);
 	FAttackPose AttackPose(const FString& Id, EWS2WeaponStyle Style, bool bSwing, float Age);
 	/** Rotation-only magazine reload; progress 0..1 and rest at both ends. */
 	FAttackPose ReloadPose(const FString& Id, float Progress);
-	FVector2D RecoveryFacing(const FString& Id, const FVector2D& FiredDirection, const FVector2D& AimDirection, float Phase,
-		TOptional<double>& UnwrappedTurn);
 	WS2Audio::ESfx SoundFor(const FString& Id, EWS2WeaponStyle Style);
 	float Lifetime(EWS2WeaponFxKind Kind);
 	float Lifetime(const FWS2WeaponFx& Effect);

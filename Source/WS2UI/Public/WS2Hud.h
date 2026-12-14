@@ -33,6 +33,7 @@ enum class EWS2AbilityPathLayer : uint8
 
 DECLARE_DELEGATE_TwoParams(FWS2GatherAbilityPaths, TArray<FWS2AbilityScreenPath>&, EWS2AbilityPathLayer);
 DECLARE_DELEGATE_OneParam(FWS2PickShop, int32);
+DECLARE_DELEGATE_TwoParams(FWS2FuseShop, int32, int32);
 
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
 class WS2UI_API SWS2Hud : public SCompoundWidget
@@ -52,6 +53,7 @@ public:
 		SLATE_EVENT(FWS2PickShop, OnPickShop)
 		SLATE_EVENT(FWS2PickShop, OnToggleShopReservation)
 		SLATE_EVENT(FWS2PickShop, OnRecycleShopWeapon)
+		SLATE_EVENT(FWS2FuseShop, OnFuseShopWeapons)
 		SLATE_EVENT(FSimpleDelegate, OnRerollShop)
 		SLATE_EVENT(FSimpleDelegate, OnSkipShop)
 		SLATE_EVENT(FSimpleDelegate, OnRestartRun)
@@ -200,9 +202,14 @@ private:
 	int32 InventoryWave = INDEX_NONE;
 	int32 PendingRecycleSlot = INDEX_NONE;
 	int32 PendingRecycleRevision = INDEX_NONE;
+	bool bFusionSelection = false;
+	int32 PendingFusionTarget = INDEX_NONE;
+	int32 PendingFusionSource = INDEX_NONE;
+	int32 PendingFusionRevision = INDEX_NONE;
 	FWS2PickShop OnPickShop;
 	FWS2PickShop OnToggleShopReservation;
 	FWS2PickShop OnRecycleShopWeapon;
+	FWS2FuseShop OnFuseShopWeapons;
 	FSimpleDelegate OnRerollShop;
 	FSimpleDelegate OnSkipShop;
 	FSimpleDelegate OnRestartRun;

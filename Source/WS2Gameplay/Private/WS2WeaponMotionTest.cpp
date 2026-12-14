@@ -1,4 +1,5 @@
 #include "WS2WeaponVisualProfile.h"
+#include "WS2WeaponSlotPresentation.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -89,30 +90,19 @@ bool FWS2WeaponMotionTest::RunTest(const FString& Parameters)
 		&& SoundFor(KnifeId, EStyle::Steel) != SoundFor(SawId, EStyle::Steel)
 		&& SoundFor(KnifeId, EStyle::Steel) != SoundFor(TEXT("wrench"), EStyle::Steel));
 
-	const FVector2D Fire = FVector2D(1.0, 0.0).GetRotated(170.0);
-	const FVector2D Aim = FVector2D(1.0, 0.0).GetRotated(-170.0);
-	const FString PistolId(TEXT("pistol"));
-	TOptional<double> Turn;
-	TestTrue(TEXT("The strike keeps its attack direction"),
-		RecoveryFacing(PistolId, Fire, Aim, 0.6f, Turn).Equals(Fire, 1e-6));
-	TestTrue(TEXT("Recovery interpolates across the shortest angle even at wraparound"),
-		RecoveryFacing(PistolId, Fire, Aim, 0.825f, Turn).Equals(FVector2D(-1.0, 0.0), 1e-5));
-	const FVector2D NearAim = RecoveryFacing(PistolId, Fire, Aim, 0.999f, Turn);
-	TestTrue(TEXT("End of recovery joins aim without a final snap"),
-		NearAim.Equals(Aim, 1e-4) && RecoveryFacing(PistolId, Fire, Aim, 1.f, Turn).Equals(Aim, 1e-6));
-
+	TArray<FWS2WeaponSlotFacing> Slots;
+	Slots.SetNum(6);
+	Slots[1].WeaponId = FName(TEXT("pistol"));
+	Slots[1].Direction = FVector2D(0.0, 1.0);
+	Slots[4].WeaponId = FName(TEXT("pistol"));
+	Slots[4].Direction = FVector2D(-1.0, 0.0);
 	const FVector2D East(1.0, 0.0);
-	const FVector2D LeftTarget = East.GetRotated(179.0);
-	const FVector2D RightTarget = East.GetRotated(-179.0);
-	const FVector2D BeforeCrossing = RecoveryFacing(PistolId, East, LeftTarget, 0.825f, Turn);
-	const FVector2D AfterCrossing = RecoveryFacing(PistolId, East, RightTarget, 0.835f, Turn);
-	TestTrue(TEXT("A target moving across the back direction cannot reverse the return turn"),
-		FVector2D::DotProduct(BeforeCrossing, AfterCrossing) > FMath::Cos(FMath::DegreesToRadians(12.0)));
-	TestTrue(TEXT("The turn reaches the live target and clears between attacks"),
-		RecoveryFacing(PistolId, East, RightTarget, 1.f, Turn).Equals(RightTarget, 1e-6) && !Turn.IsSet());
-	TestTrue(TEXT("Catalogue weapons outside the starter set keep their existing facing"),
-		RecoveryFacing(TEXT("other"), East, RightTarget, 0.9f, Turn).Equals(East, 1e-6)
-		&& RecoveryFacing(TEXT("other"), East, RightTarget, 1.f, Turn).Equals(RightTarget, 1e-6));
+	TestTrue(TEXT("A slot keeps its own last shot direction even when other slots have the same ID"),
+		WS2WeaponSlotPresentation::Facing(Slots, 1, FName(TEXT("pistol")), East).Equals(FVector2D(0.0, 1.0))
+		&& WS2WeaponSlotPresentation::Facing(Slots, 4, FName(TEXT("pistol")), East).Equals(FVector2D(-1.0, 0.0)));
+	TestTrue(TEXT("A changed loadout or not-yet-replicated snapshot falls back safely"),
+		WS2WeaponSlotPresentation::Facing(Slots, 1, FName(TEXT("dart")), East).Equals(East)
+		&& WS2WeaponSlotPresentation::Facing(Slots, 7, FName(TEXT("pistol")), East).Equals(East));
 	return true;
 }
 

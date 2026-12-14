@@ -106,6 +106,19 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Net, Log, All);
 
 namespace
 {
+	bool WeaponFusionPreference()
+	{
+		bool bEnabled = false;
+		if (GConfig) GConfig->GetBool(TEXT("WS2.Gameplay"), TEXT("WeaponFusion"), bEnabled, GGameUserSettingsIni);
+		return bEnabled;
+	}
+
+	void ToggleWeaponFusionPreference()
+	{
+		if (!GConfig) return;
+		GConfig->SetBool(TEXT("WS2.Gameplay"), TEXT("WeaponFusion"), !WeaponFusionPreference(), GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 	bool IsBeta2ProfileUnlocked()
 	{
 		bool bUnlocked = false;
@@ -2727,6 +2740,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		})
 		.OnPickShop_UObject(this, &AWS2PlayerController::PickShop)
 		.OnRecycleShopWeapon_UObject(this, &AWS2PlayerController::RecycleShopWeapon)
+		.OnFuseShopWeapons_UObject(this, &AWS2PlayerController::FuseShopWeapons)
 		.OnRerollShop_UObject(this, &AWS2PlayerController::RerollShop)
 		.OnToggleShopReservation_UObject(this, &AWS2PlayerController::ToggleShopReservation)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
@@ -4590,7 +4604,8 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 					(!LobbyAllPlayersReady(State) ? TEXT("Warte, bis alle bereit sind …") :
 					(bHost ? TEXT("Alle bereit. Du kannst starten.") : TEXT("Alle bereit. Warte auf den Gastgeber …")));
 				const FString Role = bHost ? TEXT("Du: GASTGEBER") : TEXT("Du: MITSPIELER");
-				return FText::FromString(FString::Printf(TEXT("Arena: %s\nSpieler: %d / 4\n%s\n%s"), *Arena, Count, *Role, *Status));
+				return FText::FromString(FString::Printf(TEXT("Arena: %s\nWaffenfusion: %s (Gastgeber)\nSpieler: %d / 4\n%s\n%s"),
+					*Arena, State && State->bWeaponFusionEnabled ? TEXT("AN") : TEXT("AUS"), Count, *Role, *Status));
 			})
 			.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
@@ -4756,6 +4771,16 @@ void AWS2PlayerController::ShowTitleMenu()
 		Save = nullptr;
 	}
 	WS2TitleMenu::FTitleActions Actions;
+	Actions.World = GetWorld();
+	Actions.OnToggleWeaponFusion = FSimpleDelegate::CreateWeakLambda(this, [this]
+	{
+		ToggleWeaponFusionPreference();
+		WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
+	});
+	Actions.WeaponFusionLabel = TAttribute<FText>::CreateLambda([]
+	{
+		return FText::FromString(WeaponFusionPreference() ? TEXT("Waffenfusion · AN") : TEXT("Waffenfusion · AUS"));
+	});
 	Actions.OnSolo = MenuAction(this, &AWS2PlayerController::ShowSoloMenu);
 	Actions.OnMultiplayer = MenuAction(this, &AWS2PlayerController::ShowMultiplayerMenu);
 	Actions.OnBrandmauer = MenuAction(this, &AWS2PlayerController::ShowBrandmauer);
@@ -4802,12 +4827,6 @@ void AWS2PlayerController::ShowTitleMenu()
 		{ return Service.IsValid() && Service->IsDownloadActive() ? EVisibility::Visible : EVisibility::Collapsed; });
 		Actions.UpdateProgress = TAttribute<TOptional<float>>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
 		{ return Service.IsValid() ? Service->GetDownloadFraction() : TOptional<float>(); });
-		Actions.OnCheckUpdate = FSimpleDelegate::CreateWeakLambda(this, [this]
-		{
-			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
-			DismissedUpdateTag.Reset();
-			WS2CheckForUpdates();
-		});
 		Actions.UpdateCheckStatus = TAttribute<FText>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
 		{
 			return Service.IsValid() ? Service->GetCheckStatusText() : FText::GetEmpty();
@@ -6015,9 +6034,10 @@ void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& Arena
 	}
 	// Reload the arena with the lobby's choice. This also keeps solo and LAN
 	// hosting on the same initialization path, so hero and arena cannot diverge.
-	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s%s"),
+	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s%s%s"),
 		*ArenaId, *HeroId, bResume ? TEXT("?ws2resume=1") : TEXT(""),
-		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""));
+		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""),
+		WeaponFusionPreference() ? TEXT("?ws2fusion=1") : TEXT(""));
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
 }
 
@@ -6079,9 +6099,10 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	int32 AutomatedHost = 0;
 	const bool bAutomatedHost = !WS2LanLobbyNetProof::IsRequested() &&
 		FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), AutomatedHost) && AutomatedHost > 0;
-	const FString Options = FString::Printf(TEXT("listen?autostart=%d?arena=%s?hero=%s%s"),
+	const FString Options = FString::Printf(TEXT("listen?autostart=%d?arena=%s?hero=%s%s%s"),
 		bAutomatedHost ? 1 : 0, *ArenaId, *HeroId,
-		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""));
+		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""),
+		WeaponFusionPreference() ? TEXT("?ws2fusion=1") : TEXT(""));
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
 }
 
@@ -6338,6 +6359,21 @@ void AWS2PlayerController::ServerRecycleShopWeapon_Implementation(int32 Slot, in
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
 		GameMode->RecycleShopWeapon(Slot, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
+	}
+}
+
+void AWS2PlayerController::FuseShopWeapons(int32 Target, int32 Source)
+{
+	if (!HudState.IsValid() || !HudState->bWeaponFusionEnabled) return;
+	if (HasAuthority()) ServerFuseShopWeapons_Implementation(Target, Source, HudState->ShopRevision);
+	else ServerFuseShopWeapons(Target, Source, HudState->ShopRevision);
+}
+
+void AWS2PlayerController::ServerFuseShopWeapons_Implementation(int32 Target, int32 Source, int32 ExpectedRevision)
+{
+	if (AWS2GameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		Mode->FuseShopWeapons(Target, Source, Cast<AWS2PlayerPawn>(GetPawn()), ExpectedRevision);
 	}
 }
 

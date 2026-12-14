@@ -142,6 +142,9 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the primary stays visible while the secondary is active"),
 			PrimaryMount && !PrimaryMount->bHiddenInGame && PrimaryMount->GetStaticMesh());
 		TestTrue(TEXT("recycle the last presented secondary"), Pawn->RecycleSecondaryWeapon(1));
+		TestTrue(TEXT("recycled slot no longer retains the old weapon's facing"),
+			Pawn->CarriedWeaponFacings.IsValidIndex(1) && Pawn->CarriedWeaponFacings[1].WeaponId.IsNone()
+			&& Pawn->CarriedWeaponFacings[1].Direction.IsNearlyZero());
 		Pawn->UpdateWeaponPresentation();
 		const UStaticMesh* ReequippedMesh = Pawn->HeldWeapon->GetStaticMesh();
 		TestTrue(TEXT("recycled weapon leaves the mount and the hand"),
@@ -173,6 +176,19 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 	const FVector ShotOrigin = Pawn->GetWeaponEmitterWorld(TEXT("shotgun"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Scatter, 2);
 	const TOptional<FVector> VisibleOrigin = Pawn->GetRenderedWeaponEmitter(TEXT("shotgun"), EWS2WeaponStyle::Scatter);
 	TestTrue(TEXT("shot origin agrees with the active weapon"), VisibleOrigin.IsSet() && FVector::Dist(ShotOrigin, VisibleOrigin.GetValue()) < 4.0);
+	Pawn->AimDir = FVector2D(0.f, -1.f);
+	TestTrue(TEXT("the active weapon keeps its actual shot direction when recovery ends and aim changes"),
+		Pawn->ResolveWeaponFacing(TEXT("shotgun"), 1.f).Equals(FVector2D(1.f, 0.f)));
+	Pawn->PlayWeaponAttack(TEXT("shotgun"), FVector2D(0.f, 1.f), EWS2WeaponStyle::Scatter, 4);
+	Pawn->UpdateWeaponPresentation();
+	const UStaticMeshComponent* EarlierSlot = FindObjectFast<UStaticMeshComponent>(Pawn, FName(TEXT("CarriedWeapon2")));
+	TestTrue(TEXT("a different duplicate slot remains aimed along its previous shot"), EarlierSlot
+		&& !EarlierSlot->bHiddenInGame
+		&& FMath::Abs(FMath::FindDeltaAngleDegrees(EarlierSlot->GetRelativeRotation().Yaw, 0.f)) < 0.1f);
+	TestTrue(TEXT("the new shot direction is stored separately for each slot"),
+		Pawn->CarriedWeaponFacings.IsValidIndex(4)
+		&& Pawn->CarriedWeaponFacings[2].Direction.Equals(FVector2D(1.f, 0.f))
+		&& Pawn->CarriedWeaponFacings[4].Direction.Equals(FVector2D(0.f, 1.f)));
 	World->DestroyWorld(false);
 	return true;
 }

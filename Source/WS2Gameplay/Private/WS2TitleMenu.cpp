@@ -1,5 +1,6 @@
 #include "WS2TitleMenu.h"
 #include "WS2AndroidDownloadQr.h"
+#include "WS2TitleInvasionAlpha.h"
 #include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2Settings.h"
@@ -26,6 +27,7 @@
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -198,11 +200,11 @@ namespace
 			const FVector2D View = Geometry.GetLocalSize();
 			// Use the very same cover transform as the skyline. Place the card
 			// just above Ulrike's raised palm, not over the hand or navigation.
-			const FVector2D ArtSize(1670.0, 941.0);
+			const FVector2D ArtSize(1536.0, 864.0);
 			const double Scale = FMath::Max(View.X / ArtSize.X, View.Y / ArtSize.Y);
 			const FVector2D Cover = ArtSize * Scale;
 			const FVector2D ArtOrigin = (View - Cover) * FVector2D(0.5, 0.30);
-			const FVector2D Palm = ArtOrigin + Cover * FVector2D(0.916, 0.276);
+			const FVector2D Palm = ArtOrigin + Cover * FVector2D(0.758, 0.420);
 			const double Module = Palm.Y >= 235.0 ? 3.0 : 2.0;
 			const double QrSize = Module * WS2AndroidDownloadQr::Size;
 			const FVector2D Size(QrSize + 50.0, QrSize + 45.0);
@@ -674,43 +676,8 @@ namespace
 					const float Glow = 0.32f + 0.22f * FMath::Sin(Elapsed * 2.4 + Spark);
 					Line({Locate(X, Y), Locate(X - 0.007, Y - 0.003)}, FLinearColor(1.f, .55f, .22f, Glow), 1.6f, 5);
 				}
-				const FVector2D Origins[] = {Locate(.563, .157), Locate(.720, .201), Locate(.867, .127)};
-				const FVector2D Impacts[] = {Locate(.621, .352), Locate(.676, .339), Locate(.794, .342)};
-				const FLinearColor BeamColors[] = {FLinearColor(.91f, .27f, 1.f), FLinearColor(.64f, .36f, 1.f),
-					FLinearColor(1.f, .30f, .87f)};
-				for (int32 Beam = 0; Beam < UE_ARRAY_COUNT(Origins); ++Beam)
-				{
-					const double Phase = FMath::Fmod(Elapsed + 1.35 * Beam, 4.65);
-					const FLinearColor Color = BeamColors[Beam];
-					const FVector2D Impact = Impacts[Beam];
-					// Keep the illustrated beams alive between bursts. These lines share
-					// the artwork's emitter/impact anchors, including the distant UFO.
-					const float Pulse = 0.22f + 0.16f * (0.5f + 0.5f * FMath::Sin(Elapsed * 3.2 + Beam * 1.7));
-					Line({Origins[Beam], Impact}, Color.CopyWithNewOpacity(Pulse * 0.45f), 7.f, 4);
-					Line({Origins[Beam], Impact}, Color.CopyWithNewOpacity(Pulse), 2.f, 5);
-					if (Phase < 0.80)
-					{
-						const double Head = Phase / 0.80;
-						const FVector2D Tip = FMath::Lerp(Origins[Beam], Impact, Head);
-						const FVector2D Tail = FMath::Lerp(Origins[Beam], Impact, FMath::Max(0.0, Head - 0.37));
-						Line({Tail, Tip}, Color.CopyWithNewOpacity(0.12f), 12.f, 4);
-						Line({Tail, Tip}, Color.CopyWithNewOpacity(0.70f), 4.6f, 5);
-						Line({FMath::Lerp(Tail, Tip, 0.26), Tip}, FLinearColor(0.81f, 0.95f, 1.f, 0.92f), 1.6f, 6);
-					}
-					else if (Phase < 1.72)
-					{
-						const double Age = (Phase - 0.80) / 0.92;
-						const float Alpha = FMath::Square(1.f - static_cast<float>(Age));
-						for (int32 Spark = 0; Spark < 14; ++Spark)
-						{
-							const double Angle = (Spark * 2.399963 + Beam);
-							const double Radius = (0.018 + 0.008 * (Spark % 5)) * (0.22 + Age);
-							const FVector2D Axis(FMath::Cos(Angle), 1.54 * FMath::Sin(Angle));
-							const FVector2D Point = Impact + Axis * Radius + FVector2D(0.0, 0.018 * Age * Age);
-							Line({Point - Axis * 0.012, Point}, Color.CopyWithNewOpacity(Alpha), 2.f, 6);
-						}
-					}
-				}
+				// The matching 3D stage owns the shot timing, beam muzzle and
+				// city impact. Avoid a second, independently timed 2D laser pass.
 			}
 
 			// Keep the navigation surface dark without hiding the illuminated ridge above it.
@@ -944,14 +911,14 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Multiplayer = ActionButton(TEXT("MEHRSPIELER · LAN"), Actions.OnMultiplayer,
 		false, Actions.OnMultiplayer.IsBound(), {}, !bTouch);
 	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {}, !bTouch);
+	const TSharedRef<SButton> Fusion = ActionButton(TEXT("Waffenfusion"), Actions.OnToggleWeaponFusion,
+		false, Actions.OnToggleWeaponFusion.IsBound(), Actions.WeaponFusionLabel, true);
 	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
 	const TSharedRef<SButton> Options = ActionButton(TEXT("Optionen"), Actions.OnOptions, false, true, {}, true);
 	const TSharedRef<SButton> Controls = ActionButton(TEXT("Steuerung"), Actions.OnControls,
 		false, Actions.OnControls.IsBound(), {}, true);
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {}, true);
 	const TSharedRef<SButton> Credits = ActionButton(TEXT("Mitwirkende"), Actions.OnCredits);
-	const TSharedRef<SButton> CheckUpdate = ActionButton(TEXT("Nach Updates suchen"), Actions.OnCheckUpdate,
-		false, Actions.OnCheckUpdate.IsBound());
 	const TSharedRef<bool> bShowReleaseNotes = MakeShared<bool>(false);
 	const TAttribute<FText> ReleaseNotes = Actions.ReleaseNotes;
 	const FSimpleDelegate CloseNotes = FSimpleDelegate::CreateLambda([bShowReleaseNotes, Solo]
@@ -1003,6 +970,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			"STUFENAUFSTIEG UND SHOP\n\n"
 			"Wähle beim Stufenaufstieg eine Verbesserung. Zwischen den Wellen kannst du im Shop Credits für "
 			"Waffen und Gegenstände ausgeben. Achte auf Schaden, Reichweite, Tempo und deine Verteidigung.\n\n"
+			"OPTIONAL: WAFFENFUSION\n\n"
+			"Schalte Waffenfusion vor dem Start im Titelmenü ein. Im Wellen-Shop unter Waffenplätze zuerst die Basis, dann eine andere Waffe wählen und bestätigen. Die Basis bestimmt den Angriff, daher zählt die Reihenfolge. Eine Fusion kann bis zu vier Ursprungswaffen enthalten und nicht zerlegt werden. Jede zusätzliche Waffe gibt 10 % Schaden; passende Effekte bleiben begrenzt.\n\n"
+			"Dart + Flammer = Glutpfeile; Dart + Frost = Frostpfeile; Glutpfeile + Frost = Thermoschock-Darts. Löschwasser + Tesla = Gewitterstrahl; Schrotflinte + Frost = Eisschrot. Andere Kombinationen heißen Experiment und erhalten eine begrenzte Mischung ohne eigenes Spezialrezept. Im LAN bestimmt der Host den Mutator.\n\n"
 			"GEMEINSAM IM LAN\n\n"
 			"Alle Geräte brauchen dieselbe Spielversion und müssen sich im selben Netzwerk erreichen. "
 			"Eine Person eröffnet die Lobby, die anderen treten bei. Wenn alle bereit sind, startet der Host. "
@@ -1140,6 +1110,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ StartModes ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
+						[ ButtonRow(Fusion) ]
 						+ SVerticalBox::Slot().AutoHeight()
 						[ ButtonRow(Load) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
@@ -1164,7 +1136,6 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(Controls) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
-						[ ButtonRow(CheckUpdate) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
 						[ ButtonRow(WhatsNew) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 5.f)
@@ -1202,6 +1173,23 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			];
 	const TSharedRef<SWidget> Menu = SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
+		// Confine the 3D sky to the upper-right of the artwork, away from
+		// navigation and the birthday ticker. A failed capture paints nothing.
+		+ SOverlay::Slot()
+		[
+			SNew(SConstraintCanvas)
+			.Visibility_Lambda([bShowReleaseNotes, bShowGuide, bShowShare]
+			{
+				return !*bShowReleaseNotes && !*bShowGuide && !*bShowShare
+					&& !FParse::Param(FCommandLine::Get(), TEXT("ws2notitle3d"))
+					? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			// Full-screen transparent capture: no inset rectangle. The saucers,
+			// laser shafts and city impacts are projected into the same artwork
+			// coordinates as the skyline and remain beneath the menu and QR.
+			+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).Alignment(FVector2D::ZeroVector)
+			[ SNew(SWS2TitleInvasionAlpha).World(Actions.World) ]
+		]
 		+ SOverlay::Slot()
 		[
 			SNew(SBox).IsEnabled_Lambda([bShowReleaseNotes, bShowGuide, bShowShare] { return !*bShowReleaseNotes && !*bShowGuide && !*bShowShare; })

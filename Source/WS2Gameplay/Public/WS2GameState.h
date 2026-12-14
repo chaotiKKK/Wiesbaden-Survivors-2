@@ -114,6 +114,9 @@ public:
 	bool bBrandmauer = false;
 
 	UPROPERTY(Replicated)
+	bool bWeaponFusionEnabled = false;
+
+	UPROPERTY(Replicated)
 	EWS2RunOutcome Outcome = EWS2RunOutcome::InProgress;
 
 	UPROPERTY(Replicated)

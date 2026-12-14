@@ -25,6 +25,8 @@ bool FWS2BodyFacingTest::RunTest(const FString& Parameters)
 	// Enemy retargeting and firing can change weapon aim without turning the body.
 	Pawn->AimDir = FVector2D(-1.0, 0.0);
 	Pawn->WeaponFireView.Direction = FVector2D(0.0, -1.0);
+	Pawn->WeaponFireView.WeaponId = FName(TEXT("pistol"));
+	Pawn->WeaponFireView.FiredAt = 0.f;
 	Pawn->UpdateBodyPresentation(0.05f, false, false);
 	TestTrue(TEXT("stationary body ignores enemy aim"), Pawn->BodyFacingDirection().Equals(FVector2D(1.0, 0.0), 0.01));
 	TestTrue(TEXT("firing direction remains independent"),
@@ -66,6 +68,13 @@ bool FWS2BodyFacingTest::RunTest(const FString& Parameters)
 		DirectionProperty && Properties.ContainsByPredicate([DirectionProperty](const FLifetimeProperty& Property)
 		{
 			return Property.RepIndex == DirectionProperty->RepIndex && Property.Condition == COND_SkipOwner;
+		}));
+	const FProperty* SlotFacingsProperty = FindFProperty<FProperty>(PawnClass, TEXT("CarriedWeaponFacings"));
+	TestTrue(TEXT("latest per-slot shot facings are registered for owner and observers"), SlotFacingsProperty
+		&& SlotFacingsProperty->HasAnyPropertyFlags(CPF_Net)
+		&& Properties.ContainsByPredicate([SlotFacingsProperty](const FLifetimeProperty& Property)
+		{
+			return Property.RepIndex == SlotFacingsProperty->RepIndex && Property.Condition == COND_None;
 		}));
 	World->DestroyWorld(false);
 	return true;

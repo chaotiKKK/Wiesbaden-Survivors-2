@@ -13,6 +13,7 @@ bool FWS2SoloCheckpointSerialization::RunTest(const FString& Parameters)
 {
 	UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
 	Save->Version = UWS2SoloCheckpoint::CurrentVersion;
+	Save->bWeaponFusionEnabled = true;
 	Save->RunId = FGuid::NewGuid();
 	Save->Generation = 3;
 	Save->ArenaId = TEXT("warmerdamm");
@@ -26,6 +27,9 @@ bool FWS2SoloCheckpointSerialization::RunTest(const FString& Parameters)
 	Weapon.Tier = 2;
 	Weapon.Cooldown = 0.35f;
 	Weapon.Rng = 501;
+	FWS2FusionIngredient& SavedDonor = Weapon.FusionDonors.AddDefaulted_GetRef();
+	SavedDonor.Id = TEXT("shotgun");
+	SavedDonor.Tier = 1;
 	FWS2SoloWeaponCheckpoint& Dart = Save->Pawn.Weapons.AddDefaulted_GetRef();
 	Dart.Id = TEXT("dart");
 	Dart.Cooldown = 0.75f;
@@ -54,6 +58,10 @@ bool FWS2SoloCheckpointSerialization::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A partially elapsed reload and the current starter rules survive"),
 		Copy->Pawn.bHasDartStarterRules && Copy->Pawn.Weapons.Num() == 2 && Copy->Pawn.Weapons[1].Id == TEXT("dart")
 		&& Copy->Pawn.Weapons[1].DartRoundsRemaining == 0 && Copy->Pawn.Weapons[1].Cooldown == 0.75f);
+	TestTrue(TEXT("fusion preference and original donor tier survive"), Copy->bWeaponFusionEnabled
+		&& Copy->Pawn.Weapons[0].FusionDonors.Num() == 1
+		&& Copy->Pawn.Weapons[0].FusionDonors[0].Id == TEXT("shotgun")
+		&& Copy->Pawn.Weapons[0].FusionDonors[0].Tier == 1);
 	TestTrue(TEXT("Legacy checkpoint defaults leave the Dart magazine unspecified"),
 		!FWS2SoloPawnCheckpoint{}.bHasDartStarterRules && FWS2SoloWeaponCheckpoint{}.DartRoundsRemaining == INDEX_NONE);
 	TestFalse(TEXT("A partial checkpoint cannot be offered for loading"), Copy->IsValidForCurrentData());
@@ -96,6 +104,10 @@ bool FWS2LanContinuationSerialization::RunTest(const FString& Parameters)
 	Survivor->CaptureSoloCheckpoint(Save->Pawn);
 	TestTrue(TEXT("A wave-one multiplayer recovery must carry an explicit continuation"), Save->SerializeLanContinuation().IsEmpty());
 	Save->bLanContinuation = true;
+	Save->bWeaponFusionEnabled = true;
+	FWS2FusionIngredient& LanDonor = Save->Pawn.Weapons[0].FusionDonors.AddDefaulted_GetRef();
+	LanDonor.Id = TEXT("pistol");
+	LanDonor.Tier = 0;
 	const TArray<uint8> Bytes = Save->SerializeLanContinuation();
 	const UWS2SoloCheckpoint* Copy = UWS2SoloCheckpoint::ReadLanContinuation(Bytes);
 	if (TestNotNull(TEXT("The complete authoritative guest snapshot round trips"), Copy))
@@ -103,6 +115,19 @@ bool FWS2LanContinuationSerialization::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Guest loadout and wave progress survive"), Copy->NextWave == 1 && Copy->Materials == 37
 			&& Copy->Kills == 5 && Copy->Xp == 3 && Copy->Pawn.Weapons[0].Id == TEXT("dart")
 			&& Copy->Pawn.Weapons[0].DartRoundsRemaining == Save->Pawn.Weapons[0].DartRoundsRemaining);
+		TestTrue(TEXT("LAN continuation retains fusion and original donor"), Copy->bWeaponFusionEnabled
+			&& Copy->Pawn.Weapons[0].FusionDonors.Num() == 1
+			&& Copy->Pawn.Weapons[0].FusionDonors[0].Id == TEXT("pistol"));
+		Save->bWeaponFusionEnabled = false;
+		TestTrue(TEXT("mutator-off save rejects fused items"), Save->SerializeLanContinuation().IsEmpty());
+		Save->bWeaponFusionEnabled = true;
+		Save->Pawn.Weapons[1].Id = TEXT("pistol");
+		TestTrue(TEXT("a donor duplicated in another slot is rejected"), Save->SerializeLanContinuation().IsEmpty());
+		Save->Pawn.Weapons[1].Id.Reset();
+		Save->Pawn.Weapons[0].FusionDonors.Reset();
+		Save->bWeaponFusionEnabled = false;
+		Save->Version = 1;
+		TestFalse(TEXT("legacy unfused LAN continuation remains readable"), Save->SerializeLanContinuation().IsEmpty());
 		TArray<uint8> Invalid = Bytes;
 		Invalid.Add(1);
 		TestNull(TEXT("Trailing upload data is rejected"), UWS2SoloCheckpoint::ReadLanContinuation(Invalid));

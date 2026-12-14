@@ -116,6 +116,8 @@ public:
 	const FString& GetWeaponSynergyHint() const { return WeaponSynergyHint; }
 	FWS2ShopWeaponSlot DescribeShopWeaponSlot(int32 Slot) const;
 	bool RecycleSecondaryWeapon(int32 Slot);
+	/** Authority-only transaction; source slot 0 is reserved as the starter. */
+	bool FuseWeaponSlots(int32 Target, int32 Source);
 	/** New weapons need an empty slot. An owned weapon requires a strictly higher tier. */
 	bool CanBuyWeapon(const FString& WeaponId, int32 Tier) const
 	{
@@ -248,6 +250,8 @@ private:
 	friend class FWS2HeroRunAttackContinuityTest;
 	friend class FWS2BodyFacingTest;
 	friend class FWS2MuzzleMovementTest;
+	friend class FWS2FusionPresentationTest;
+	friend class FWS2FusionGameplayTest;
 	void RefreshWeaponLoadout();
 	int32 WeaponSynergyCount = 0;
 	TMap<FString, float> AppliedWeaponSynergy;
@@ -363,6 +367,14 @@ private:
 	UPROPERTY(Replicated)
 	TArray<FName> CarriedWeaponIds;
 
+	// Authoritative latest fired direction for each slot, including late joiners.
+	UPROPERTY(Replicated)
+	TArray<FWS2WeaponSlotFacing> CarriedWeaponFacings;
+
+	/** Replicated fusion recipe id per carried slot (NAME_None if unfused). */
+	UPROPERTY(Replicated)
+	TArray<FName> CarriedFusionRecipeIds;
+
 	UPROPERTY(Replicated)
 	FWS2WeaponFireView WeaponFireView;
 
@@ -377,6 +389,7 @@ private:
 
 	FName LoadedWeaponLook = NAME_None;
 	TArray<FName> LoadedCarriedWeaponIds;
+	TArray<FName> LoadedCarriedFusionRecipeIds;
 	FName WeaponCarryBone;
 	TSet<FName> TracedWeaponEmitters;
 
@@ -520,7 +533,6 @@ private:
 	float BodyAttackDuration = 0.f;
 	bool bBodySwing = false;
 	int32 WeaponFacingSequence = INDEX_NONE;
-	TOptional<double> WeaponRecoveryTurn;
 	int8 BladePresentationSide = 0;
 	int32 BodyPoseTraceSequence = INDEX_NONE;
 	int32 BodyPoseTraceStage = INDEX_NONE;

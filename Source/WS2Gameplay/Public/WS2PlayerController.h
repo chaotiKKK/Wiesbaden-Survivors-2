@@ -89,6 +89,7 @@ public:
 
 	void PickShop(int32 Index);
 	void RecycleShopWeapon(int32 Slot);
+	void FuseShopWeapons(int32 Target, int32 Source);
 	void PickShopOne() { PickShop(0); }
 	void PickShopTwo() { PickShop(1); }
 	void PickShopThree() { PickShop(2); }
@@ -157,6 +158,9 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerRecycleShopWeapon(int32 Slot, int32 ExpectedRevision);
+
+	UFUNCTION(Server, Reliable)
+	void ServerFuseShopWeapons(int32 Target, int32 Source, int32 ExpectedRevision);
 
 	UFUNCTION(Server, Reliable)
 	void ServerRerollShop(int32 ExpectedRevision);

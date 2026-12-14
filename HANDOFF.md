@@ -1,4 +1,71 @@
-Family-&-Friends-Beta 1.1.23, veröffentlicht als reguläres GitHub-Latest-Release `v1.1.23` (kein Pre-Release): Windows SHA-256 `257C93D12E7DC2497B27044D991643F80FE8C3F5285EDA9B14FC72177CC1F065`, Android SHA-256 `CCE139FA248B15455BB03B695C80359C499129B77D081158C9C93706D078225E`. Siehe Docs/Release-1.1.23.md.
+## Aktueller Integrationsstand – 1.1.24 (14. Dezember 2026)
+
+Branch `ws2/integration-1.1.24-20261214`, Ausgangscommit `08c3ed4`.
+Der lokale UE-5.9-Build, die Windows-/Android-Paketprüfung und die
+Update-Simulation sind abgeschlossen. Der Release-Kandidat ist zur
+Veröffentlichung freigegeben; Commit, Push, Tag und GitHub-Upload stehen noch an.
+
+**Online-Spiel:** Nicht implementiert. Die Multiplayer-Menüs und Discovery
+arbeiten weiterhin über LAN (UDP 7779, Spielverbindung 7777). Die Internet-
+Updateprüfung ist ein anderer Dienst und belegt kein Internet-Matchmaking.
+Im Projekt sind keine EOS-/Online-Subsystem-Plugins, EOS-Produktdaten,
+Anmeldung, Internet-Lobby oder Online-Sitzungssuche eingerichtet. Das lässt
+sich grundsätzlich mit EOS-gestütztem P2P-Host plus Lobby/Session-Suche ohne
+eigenen Dedicated Server umsetzen; benötigt aber EOS-Produktkonfiguration,
+Login, Online-Lobby-/Sitzungssuche, einen P2P-NetDriver und Tests über
+unterschiedliche Netze. Es gehört nicht zum 1.1.24-Kandidaten.
+
+**Integriert:** Waffenfusion-Mutator samt fünf Rezeptmodellen und
+Netzwerk-/Speicherzustand, stabilere Schussrichtung pro Waffenplatz,
+Sylvia-Dart-Ziel/Flugdistanz, bewegungsgebundene Löschwasser-Mündung und eine
+begrenzte animierte 3D-Invasionsvorschau im Titelmenü. Das Wiesbaden-Titelmotiv
+wurde am 14.12. mit Meshy neu erzeugt (1536 × 864): Neroberg, Marktkirche,
+Kurhaus und Team bleiben sichtbar; der freie Himmel enthält keine eingebrannten
+UFOs oder Laser. Drei echte 3D-UFO-Meshes und ein einzelner Angriffslaser liegen
+darüber. Das große UFO wurde nach der ersten Windows-Sichtprüfung abgesenkt, bis
+es vollständig im Bild stand und der Laser an seiner Unterseite ansetzt. Das
+alte rechteckige Himmels-Inset ist entfernt. Die Menüfläche links bleibt frei.
+Die älteren
+Charakterauswahl-, Spielhilfe-, Lobby-, Teil- und Markierungsänderungen sind
+bereits im Stand 1.1.23.
+
+**Prüfungen:** UE-5.9-Umgebungscheck, Editor- und Shipping-Build, Windows
+BuildCookRun, Android-ARM64-Shipping-Paket, gezielte Unreal-Automation und
+Werkzeugtests bestanden. Der Update-Ablauf Windows wurde mit lokalem Feed
+simuliert. Der erste Durchlauf legte sein Testpaket im Benutzer-Updatecache ab;
+das durch Hash identifizierte Testpaket wurde entfernt. `Tools/update_cycle_sim.py`
+nutzt nun `-UserDir`, und die wiederholte Simulation bestand vollständig
+inklusive Download, SHA-256, Paketpaar, Installation und Neustart ohne erneuten
+Download. Der gepackte Zweiprozess-LAN-Proof bestand nach Verlängerung des
+Prüffensters ebenfalls: Discovery, Join, Bewegung, Level, Wellenfortschritt,
+Passmarker und sauberer Abbruch waren erfolgreich. Bericht:
+`Saved/WS2/packaged_mp_proof.json`; Trace-Dateien in `Build/packaged_mp_*.log`.
+Die neue Titelgrafik wurde mit UE 5.9 als Windows-Vorschau gebaut
+(`F:\WS2-TitleScreen-Preview-20261214`); sichtbare Aufnahmen zeigten die Stadt,
+drei animierte 3D-UFOs und den passend angesetzten Einzelstrahl. Der
+abschließende UE-5.9-Cook baute die Grafik in beide Plattformpakete ein; der
+Paarabgleich bestätigte die identischen 77 Spieldatendateien. Android wurde
+nicht auf einem Gerät visuell abgenommen. Das Windows-Paket liegt in
+`F:\WS2-Release-1.1.24-20261214`, die Android-APK in
+`F:\WS2-Android-1.1.24-Final-20261214`; Prüfsummen und Details stehen in
+`Docs/Release/v1.1.24/NOTIZEN.md`.
+
+**Abnahmegrenzen der Family-&-Friends-Beta:** Es gab keinen echten LAN-Lauf über
+zwei PCs, keinen Android-LAN-Test auf einem physischen Gerät, keinen menschlichen
+Mehrspieler-/Balance-Playtest und keine Android-Sichtabnahme. Der gepackte
+LAN-Proof nutzte zwei Windows-Prozesse auf demselben PC. Der Poco-Test wurde auf
+Wunsch vorerst ausgelassen. GitHub Actions ist nicht gelaufen: der Workflow
+erwartet weiterhin einen selbstgehosteten `unreal-5.8`-Runner, der auf GitHub
+nicht verfügbar war. Der Release wird lokal mit Unreal Engine 5.9 erstellt und
+über `Tools/release_all.py` samt Prüfsummen auf GitHub veröffentlicht.
+
+---
+
+Historischer Stand: Family-&-Friends-Beta 1.1.23, veröffentlicht als reguläres
+GitHub-Latest-Release `v1.1.23` (kein Pre-Release): Windows SHA-256
+`257C93D12E7DC2497B27044D991643F80FE8C3F5285EDA9B14FC72177CC1F065`, Android
+SHA-256 `CCE139FA248B15455BB03B695C80359C499129B77D081158C9C93706D078225E`.
+Siehe Docs/Release-1.1.23.md.
 
 # Folgearbeit – 11. Dezember 2026, 17:57 Uhr
 

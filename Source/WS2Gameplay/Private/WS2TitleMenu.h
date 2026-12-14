@@ -6,6 +6,7 @@
 #include "Misc/Attribute.h"
 
 class SWidget;
+class UWorld;
 
 namespace WS2TitleMenu
 {
@@ -17,10 +18,13 @@ namespace WS2TitleMenu
 
 	struct FTitleActions
 	{
+		UWorld* World = nullptr;
 		/** Direct entry: singleplayer and LAN are separate buttons on the title. */
 		FSimpleDelegate OnSolo;
 		FSimpleDelegate OnMultiplayer;
 		FSimpleDelegate OnBrandmauer;
+		FSimpleDelegate OnToggleWeaponFusion;
+		TAttribute<FText> WeaponFusionLabel;
 		FSimpleDelegate OnLoad;
 		FSimpleDelegate OnOptions;
 		FSimpleDelegate OnControls;
@@ -31,7 +35,6 @@ namespace WS2TitleMenu
 		TAttribute<FText> UpdateLabel;
 		TAttribute<EVisibility> UpdateProgressVisibility;
 		TAttribute<TOptional<float>> UpdateProgress;
-		FSimpleDelegate OnCheckUpdate;
 		TAttribute<FText> UpdateCheckStatus;
 		TAttribute<FText> ReleaseNotes;
 		TAttribute<FText> ReleaseTicker;

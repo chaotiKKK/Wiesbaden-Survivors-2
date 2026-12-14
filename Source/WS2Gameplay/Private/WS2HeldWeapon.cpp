@@ -1,4 +1,5 @@
 #include "WS2PlayerPawn.h"
+#include "WS2WeaponFusion.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -17,6 +18,7 @@
 #include "WS2PackageTrace.h"
 #include "WS2WeaponComponent.h"
 #include "WS2WeaponVisualProfile.h"
+#include "WS2WeaponSlotPresentation.h"
 
 namespace
 {
@@ -180,13 +182,20 @@ FString AWS2PlayerPawn::GetPresentedWeaponId() const
 
 FVector2D AWS2PlayerPawn::ResolveWeaponFacing(const FString& Id, float Phase)
 {
+	(void)Phase;
 	if (WeaponFacingSequence != WeaponFireView.Sequence)
 	{
 		WeaponFacingSequence = WeaponFireView.Sequence;
-		WeaponRecoveryTurn.Reset();
 		BladePresentationSide = 0;
 	}
-	return WS2WeaponVisual::RecoveryFacing(Id, WeaponFireView.Direction, AimDir, Phase, WeaponRecoveryTurn);
+	// Before the first shot, use the normal aim. Afterward the weapon retains
+	// its actual last shot direction rather than tracking movement direction.
+	if ((WeaponFireView.bDartWindup || WeaponFireView.FiredAt >= 0.f)
+		&& WeaponFireView.WeaponId == FName(*Id) && !WeaponFireView.Direction.IsNearlyZero())
+	{
+		return WeaponFireView.Direction.GetSafeNormal();
+	}
+	return WS2WeaponSlotPresentation::Facing(CarriedWeaponFacings, ResolveWeaponSlot(Id, WeaponFireView.WeaponSlot), FName(*Id), AimDir);
 }
 
 void AWS2PlayerPawn::PrepareDartThrow(const FVector2D& Direction, float Delay, int32 Slot)
@@ -220,6 +229,12 @@ void AWS2PlayerPawn::PlayWeaponAttack(const FString& Id, const FVector2D& Direct
 	WeaponFireView.WeaponId = FName(*Id);
 	WeaponFireView.WeaponSlot = ResolveWeaponSlot(Id, Slot);
 	WeaponFireView.Direction = Direction.IsNearlyZero() ? AimDir : Direction;
+	if (CarriedWeaponFacings.IsValidIndex(WeaponFireView.WeaponSlot))
+	{
+		FWS2WeaponSlotFacing& SlotFacing = CarriedWeaponFacings[WeaponFireView.WeaponSlot];
+		SlotFacing.WeaponId = WeaponFireView.WeaponId;
+		SlotFacing.Direction = WeaponFireView.Direction.GetSafeNormal();
+	}
 	WeaponFireView.FiredAt = HeroAbilityNow();
 	WeaponFireView.bDartWindup = false;
 	if (!bFinishDartThrow)
@@ -263,7 +278,12 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 	const int32 RingSlot = ResolveWeaponSlot(Id, Slot);
 	const FTransform Pose = RingSlot == INDEX_NONE ? HeldWeaponPose(Body, Facing, Motion, Hand, &StableBody)
 		: WeaponRingPose(RingSlot, Facing, Motion);
-	const FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
+	FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
+	if (CarriedFusionRecipeIds.IsValidIndex(RingSlot) && !CarriedFusionRecipeIds[RingSlot].IsNone())
+	{
+		const FVector Fused = WS2WeaponVisual::FusedEmitterLocal(CarriedFusionRecipeIds[RingSlot].ToString());
+		if (!Fused.IsNearlyZero()) Local = Fused;
+	}
 	// Sampling the shot's contact pose must not overwrite the visible grip set
 	// by the current animation. The held model lives under the pawn root.
 	const USceneComponent* Parent = HeldWeapon->GetAttachParent();
@@ -286,11 +306,22 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 
 TOptional<FVector> AWS2PlayerPawn::GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const
 {
-	if (!HeldWeapon || LoadedWeaponLook != FName(*Id) || !HeldWeapon->IsVisible())
+	// LoadedWeaponLook may be a fused cache key (id|recipe); accept any recipe.
+	const FString Look = LoadedWeaponLook.ToString();
+	const bool bHeldMatchesId = (LoadedWeaponLook == FName(*Id)) ||
+		Look.StartsWith(Id + TEXT("|")) || (Look == Id);
+	if (!HeldWeapon || !bHeldMatchesId || !HeldWeapon->IsVisible())
 	{
 		return {};
 	}
-	return HeldWeapon->GetComponentTransform().TransformPosition(WS2WeaponVisual::EmitterLocal(Id, Style));
+	FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
+	const int32 Separator = Look.Find(TEXT("|"));
+	if (Separator != INDEX_NONE)
+	{
+		const FVector Fused = WS2WeaponVisual::FusedEmitterLocal(Look.Mid(Separator + 1));
+		if (!Fused.IsNearlyZero()) Local = Fused;
+	}
+	return HeldWeapon->GetComponentTransform().TransformPosition(Local);
 }
 
 void AWS2PlayerPawn::UpdateWeaponPresentation()
@@ -300,17 +331,38 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		return;
 	}
 	const FString Id = GetPresentedWeaponId();
+	// Resolve the held slot through the same mapping used for the ring pose and
+	// the emitter. IndexOfByKey would pick the first duplicate weapon id and
+	// read the wrong recipe; the preferred replicated slot keeps them aligned.
+	const int32 HeldSlot = ResolveWeaponSlot(Id, WeaponFireView.WeaponSlot);
+	// Include the replicated fusion recipe in the cache key so the mesh reloads
+	// when a weapon is fused or recycled.
+	FName FusionRecipeId = NAME_None;
+	if (CarriedFusionRecipeIds.IsValidIndex(HeldSlot))
+	{
+		FusionRecipeId = CarriedFusionRecipeIds[HeldSlot];
+	}
 	const FName Key(*Id);
+	const FName CacheKey = FusionRecipeId.IsNone() ? Key : FName(*(Id + TEXT("|") + FusionRecipeId.ToString()));
 	const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Id);
 	const FString& Kind = Def ? Def->Kind : FString();
 	const FString Element = Def && !Def->Tiers.IsEmpty() ? Def->Tiers[0].Element : FString();
 	const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Id, Kind, Element);
-	if (Key != LoadedWeaponLook)
+	if (CacheKey != LoadedWeaponLook)
 	{
-		LoadedWeaponLook = Key;
+		LoadedWeaponLook = CacheKey;
 		const FString ModelId = WS2WeaponVisual::ModelId(Id, Style);
-		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr,
-			*WS2WeaponVisual::StarterMeshPath(ModelId));
+		// Fused weapons use their imported Meshy mesh instead of the starter mesh.
+		FString MeshPath = WS2WeaponVisual::StarterMeshPath(ModelId);
+		if (!FusionRecipeId.IsNone())
+		{
+			const FString FusedPath = WS2WeaponVisual::FusedMeshPath(FusionRecipeId.ToString());
+			if (!FusedPath.IsEmpty())
+			{
+				MeshPath = FusedPath;
+			}
+		}
+		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr, *MeshPath);
 		HeldWeapon->SetStaticMesh(Mesh);
 		if (!HasAuthority() && Def)
 		{
@@ -337,7 +389,6 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	HeldWeapon->SetHiddenInGame(bHideHeldWeapon || bDartInFlight || bCrateReleased);
 	BladeForegroundView.Reset();
 	BladeEdgeOpacity = 0.f;
-	const int32 HeldSlot = ResolveWeaponSlot(Id, WeaponFireView.WeaponSlot);
 	UpdateCarriedWeaponPresentation(HeldSlot);
 	if (bHideHeldWeapon)
 	{
@@ -568,9 +619,15 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 	{
 		UStaticMeshComponent* Carry = CarriedWeapons[Slot];
 		const FName Id = CarriedWeaponIds.IsValidIndex(Slot) ? CarriedWeaponIds[Slot] : NAME_None;
-		if (Id != LoadedCarriedWeaponIds[Slot])
+		const FName RecipeId = (CarriedFusionRecipeIds.IsValidIndex(Slot) ? CarriedFusionRecipeIds[Slot] : NAME_None);
+		// The carried slot mesh depends on both the weapon id and the fusion
+		// recipe. Replication of those two arrays can arrive separately, so the
+		// cache must key on both; an unchanged id with a new recipe still
+		// reloads the slot model.
+		if (Id != LoadedCarriedWeaponIds[Slot] || RecipeId != LoadedCarriedFusionRecipeIds[Slot])
 		{
 			LoadedCarriedWeaponIds[Slot] = Id;
+			LoadedCarriedFusionRecipeIds[Slot] = RecipeId;
 			const FString ModelWeaponId = Id.IsNone() ? FString() : Id.ToString();
 			const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(ModelWeaponId);
 			UStaticMesh* Mesh = nullptr;
@@ -579,7 +636,13 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 				const FString Element = Def->Tiers.IsEmpty() ? FString() : Def->Tiers[0].Element;
 				const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(ModelWeaponId, Def->Kind, Element);
 				const FString Model = WS2WeaponVisual::ModelId(ModelWeaponId, Style);
-				Mesh = LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(Model));
+				FString MeshPath = WS2WeaponVisual::StarterMeshPath(Model);
+				if (CarriedFusionRecipeIds.IsValidIndex(Slot) && !CarriedFusionRecipeIds[Slot].IsNone())
+				{
+					const FString FusedPath = WS2WeaponVisual::FusedMeshPath(CarriedFusionRecipeIds[Slot].ToString());
+					if (!FusedPath.IsEmpty()) MeshPath = FusedPath;
+				}
+				Mesh = LoadObject<UStaticMesh>(nullptr, *MeshPath);
 			}
 			Carry->SetStaticMesh(Mesh);
 			if (TraceWeaponPresentation())
@@ -598,6 +661,7 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 		{
 			continue;
 		}
-		Carry->SetRelativeTransform(WeaponRingPose(Slot, WeaponRingDirection(Slot), WS2WeaponVisual::FAttackPose{}));
+		const FVector2D Facing = WS2WeaponSlotPresentation::Facing(CarriedWeaponFacings, Slot, Id, WeaponRingDirection(Slot));
+		Carry->SetRelativeTransform(WeaponRingPose(Slot, Facing, WS2WeaponVisual::FAttackPose{}));
 	}
 }

@@ -51,6 +51,17 @@ struct FWS2WeaponFx
 };
 
 USTRUCT()
+struct FWS2WeaponSlotFacing
+{
+	GENERATED_BODY()
+
+	// An ID travels with the direction so a delayed loadout update cannot
+	// apply a previous weapon's facing to a newly occupied slot.
+	UPROPERTY() FName WeaponId = NAME_None;
+	UPROPERTY() FVector2D Direction = FVector2D::ZeroVector;
+};
+
+USTRUCT()
 struct FWS2WeaponFireView
 {
 	GENERATED_BODY()
