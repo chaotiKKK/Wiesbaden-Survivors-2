@@ -1,8 +1,8 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.24 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.25 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.24 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.24/WiesbadenSurvivors2-1.1.24-Windows-x64.zip)** · **[Android ARM64 1.1.24 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.24/WiesbadenSurvivors2-1.1.24-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.24/NOTIZEN.md)
+**[Windows x64 1.1.24 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.25/WiesbadenSurvivors2-1.1.25-Windows-x64.zip)** · **[Android ARM64 1.1.24 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.25/WiesbadenSurvivors2-1.1.25-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.25/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und automatische Updateprüfung mit passendem Download.
@@ -34,22 +34,22 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.24 (Windows und Android)
+### Release 1.1.25 (Windows und Android)
 
 Die Windows-Archive liegen in `Dist`. Änderungen, Downloadlinks und bekannte
-Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.24/NOTIZEN.md):
+Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.25/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-208C7C48E69F15D43F0016627F9BB69AE0FBB76F3F790062BC46D32D891AD830  449542820  WiesbadenSurvivors2-1.1.24.zip
-F0C5CEFF65653F233E40A9D8DB16E12370FE0214227AA483BCB75833B7BA8D8C   75103049  WiesbadenSurvivors2-1.1.24-debug-symbols.zip
-598F73C0AA6A1822F43E2360FC6A438FEC27387A0A157027764A26A4C9FFF263   21828121  WiesbadenSurvivors2-1.1.24-engine-extras.zip
-9F77EF3752FFC6C38C71258869533BADB988875B2D912A9F147FC84740AC2E82       319  WiesbadenSurvivors2-1.1.24.sha256
+10CF19BD0E119F898ECCFFF3A0D01BD0B45F984F867A1AE0D154545876D078FA  449553492  WiesbadenSurvivors2-1.1.25.zip
+0D70E216459D99AFA1EF2A9BF735CC23C2370002DD6862AC3353B2716337DE19   74164744  WiesbadenSurvivors2-1.1.25-debug-symbols.zip
+629E0E409EAD67C2DD8350C387E09E0087F9313DACCB32D292AA955E655FFC3F   21828121  WiesbadenSurvivors2-1.1.25-engine-extras.zip
+184AC4C767F27D67253DF657514A7E9C8A7FC8DC046E10504D7DB3BE089A40CD        319  WiesbadenSurvivors2-1.1.25.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.24 wird separat als
-`WiesbadenSurvivors2-1.1.24-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+Die Android-ARM64-APK für 1.1.25 wird separat als
+`WiesbadenSurvivors2-1.1.25-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
 und die Paketkennung stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
