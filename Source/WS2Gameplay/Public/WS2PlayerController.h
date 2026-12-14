@@ -60,6 +60,8 @@ public:
 	void ShowMultiplayerMenu();
 	void HideMenu();
 	void TogglePause();
+	/** Pauses a solo run when the window goes to the background. */
+	void TickFocusPause();
 	void RequestFire();
 	void RequestAbility();
 	bool CanRequestEvade() const;
@@ -386,6 +388,8 @@ private:
 	bool bClientLightsSpawned = false;
 	bool bLoggedCadenceWaveView = false;
 	bool bPausedByMe = false;
+	/** True while the pause menu was opened by a lost window focus. */
+	bool bPausedForFocusLoss = false;
 	bool bRunOptionsOpen = false;
 	bool bConfirmReturnToTitle = false;
 	bool bNetVerify = false;

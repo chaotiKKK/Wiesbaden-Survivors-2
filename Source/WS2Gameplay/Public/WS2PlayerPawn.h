@@ -251,6 +251,7 @@ public:
 private:
 	friend class FWS2HeroRunAttackContinuityTest;
 	friend class FWS2BodyFacingTest;
+	friend class FWS2MovementStepTest;
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionPresentationTest;
 	friend class FWS2FusionGameplayTest;

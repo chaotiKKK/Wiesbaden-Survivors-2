@@ -7,6 +7,8 @@
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SScaleBox.h"
+#include "HAL/PlatformApplicationMisc.h"
+#include "WS2FocusPause.h"
 #include "WS2MusicSubsystem.h"
 #include "WS2MenuAudio.h"
 #include "WS2UpdateService.h"
@@ -2339,6 +2341,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	}
 	TickLanDiscovery();
 	UpdateHostLoss();
+	TickFocusPause();
 
 	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
 	if (IsLocalController() && !bLanWaitingLobbyShown && GetNetMode() != NM_Standalone &&
@@ -5325,6 +5328,38 @@ void AWS2PlayerController::TogglePause()
 	SetIgnoreMoveInput(true);
 	SetIgnoreLookInput(true);
 	ShowPause();
+}
+
+void AWS2PlayerController::TickFocusPause()
+{
+	if (!IsLocalController() || bNetVerify)
+	{
+		return;
+	}
+	if (bPausedForFocusLoss)
+	{
+		if (!PauseWidget.IsValid())
+		{
+			// The player closed the menu himself; nothing left to resume.
+			bPausedForFocusLoss = false;
+			return;
+		}
+		if (WS2FocusPause::ShouldResume(FPlatformApplicationMisc::IsThisApplicationForeground(), true))
+		{
+			bPausedForFocusLoss = false;
+			HidePause();
+		}
+		return;
+	}
+	const AWS2GameState* State = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	const bool bRunActive = State && State->bRunStarted && State->Outcome == EWS2RunOutcome::InProgress;
+	if (WS2FocusPause::ShouldPause(FPlatformApplicationMisc::IsThisApplicationForeground(), GetNetMode() == NM_Standalone,
+		bRunActive, PauseWidget.IsValid(), bMenuVisible))
+	{
+		TogglePause();
+		// Only a menu that actually opened belongs to the focus loss.
+		bPausedForFocusLoss = PauseWidget.IsValid();
+	}
 }
 
 void AWS2PlayerController::ShowPause()

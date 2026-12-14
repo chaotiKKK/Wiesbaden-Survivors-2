@@ -1017,12 +1017,25 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	{
 		Speed *= Arena->GetSpeedMultiplierAt(Arena->WorldToArena(GetPos2D()));
 	}
-	FVector2D WorldPosition = GetPos2D() + Direction * Speed * DeltaSeconds;
-	if (Arena)
+	// A long frame must not skip the wall check: walk the step in slices of at
+	// most 50 ms and resolve the arena bound after every slice. A hitch then
+	// covers the same ground as the small frames before it and cannot push the
+	// player through a wall. The cap only guards against a stalled process.
+	const float MaxSlice = 0.05f;
+	const float MaxStepSeconds = 0.5f;
+	FVector2D WorldPosition = GetPos2D();
+	float Remaining = FMath::Clamp(DeltaSeconds, 0.f, MaxStepSeconds);
+	while (Remaining > 0.f)
 	{
-		FVector2D ArenaPosition = Arena->WorldToArena(WorldPosition);
-		Arena->ResolveCircle(ArenaPosition, Radius);
-		WorldPosition = Arena->ArenaToWorld(ArenaPosition);
+		const float Slice = FMath::Min(Remaining, MaxSlice);
+		WorldPosition += Direction * Speed * Slice;
+		if (Arena)
+		{
+			FVector2D ArenaPosition = Arena->WorldToArena(WorldPosition);
+			Arena->ResolveCircle(ArenaPosition, Radius);
+			WorldPosition = Arena->ArenaToWorld(ArenaPosition);
+		}
+		Remaining -= Slice;
 	}
 	SetActorLocation(FVector(WorldPosition.X, WorldPosition.Y, 42.f));
 	bMovedDuringLastStep = !GetPos2D().Equals(PreviousPosition, 0.01);
