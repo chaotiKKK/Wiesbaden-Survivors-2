@@ -27,7 +27,9 @@
 - Bekannte Grenzen: kein Android-Gerätetest in diesem Schritt,
   kein Update-Test auf Hardware, kein Zweigeräte-LAN.
   Koop-Beleg ist ein Modus mit zwei Prozessen auf einem PC.
-- Kein Tag, kein Upload in diesem Schritt.
+- Veröffentlicht als reguläres GitHub-Release mit Tag
+  `v1.1.23`. Das Release ist Latest, kein Pre-Release
+  und kein Entwurf. Siehe Abschnitt Veröffentlichung.
 
 ## Paketprüfungen 1.1.23
 
@@ -47,6 +49,30 @@
   Leistung auf Android. Nur als gebaut melden.
 - Proofhilfen (Bossproof, Unverwundbarkeit, schnelles
   Tempo) sind kein Balancetest.
+
+## Veröffentlichung
+
+- Tag `v1.1.23` auf Commit `edbfd33`. Codebasis der
+  Pakete ist `6547c48`. Der Tag zeigt auf die Doku.
+- GitHub-Release:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.23
+- Titel: Wiesbaden Survivors 2 – Family-&-Friends-Beta 1.1.23.
+- Das Release ist regulär, kein Pre-Release, kein Entwurf.
+  `/releases/latest` zeigt auf `v1.1.23`.
+- Der feste Alias
+  `WiesbadenSurvivors2-Android-arm64.apk` verweist auf
+  die neue APK. Android-QR-Link liefert 1.1.23.
+- Dateien nach Upload erneut herunterladen und Hash
+  gegen lokal vergleichen: Windows und Android stimmen
+  überein. Windows SHA-256
+  `257C93D12E7DC2497B27044D991643F80FE8C3F5285EDA9B14FC72177CC1F065`.
+  Android SHA-256
+  `CCE139FA248B15455BB03B695C80359C499129B77D081158C9C93706D078225E`.
+- Grenzen bleiben: kein Test auf echtem Handy,
+  kein Update-Test auf Hardware, kein LAN mit zwei
+  echten Geräten (Windows und Android), keine
+  Android-Leistungsmessung, kein Boss-Balancing.
+- Titel-Alpha und Waffenfusion sind nicht enthalten.
 
 ## Korrektur nach Review (Commit 506606b)
 
