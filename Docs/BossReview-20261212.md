@@ -430,12 +430,20 @@ gelten nicht als Balance-Nachweis.
 - Arena: Kurpark. Figur: Bollwerk (T.Boehmer). Startwaffe:
   musiknoten Tier 0. Die Hilfe kauft im Shop und steigt auf.
 - Trace meldet `invulnerable=0`. Es gibt keinen Tempo-Schalter.
-- Vollständiger Lauf: `Build/bossmeasure_20261214/bollwerkfull.trace`,
-  Log `Build/bossmeasure_20261214/bollwerkfull.log`.
-- Run-ID: `744406BD46563FC7C697E280DD35F022`, Spieler: 1.
-- Ergebnis: `CAMPAIGN PROOF COMPLETE wave=20`
-  bei Spielzeit 996,589 s, 521/521 HP.
-  Letzte gemeldete Kills: 2767. Letztes Level: 65.
+- Neuer vollständiger Lauf (Hauptbeleg, mit genauen Zeiten):
+  `Build/bossmeasure_20261214/full2.trace`,
+  Log `Build/bossmeasure_20261214/full2.log`.
+  Run-ID: `41562C1349BB31EAD344BAAE3632D614`, Spieler: 1.
+  Ergebnis: `CAMPAIGN PROOF COMPLETE wave=20`
+  bei Spielzeit 973,805 s, 521/521 HP.
+  Letzte gemeldete Kills: 2783. Letztes Level: 66.
+- Früherer vollständiger Lauf (Altbeleg, nur Grenzen):
+  `Build/bossmeasure_20261214/bollwerkfull.trace`,
+  Run-ID `744406BD46563FC7C697E280DD35F022`,
+  996,589 s, 521/521 HP, 2767 Kills, Level 65.
+  Er lief vor der Zeit-Zeilen-Änderung.
+  Seine HP-, Schaden- und Belohnungswerte bleiben im Text.
+  Die Zeit-Tabelle unten nutzt nur den neuen Lauf.
 
 ### Messwerte je Boss (Solo, Kurpark)
 
@@ -450,33 +458,50 @@ gelten nicht als Balance-Nachweis.
   `BOSS WAVE ... effHp= effArmor= damageScale= slotTarget=`.
 - Die Belohnung steht im Trace als `BOSS REWARD ... material=
   before= after= xp=`. Sie wird je Boss genau einmal gezählt.
-- Gemessene Materialstände vor/nach der Belohnung:
-  W5 326 -> 396, W10 1216 -> 1311,
-  W15 2936 -> 3046, W20 5194 -> 5394.
+- Gemessene Materialstände vor/nach der Belohnung im neuen Lauf:
+  W5 324 -> 394, W10 1246 -> 1341,
+  W15 2981 -> 3091, W20 5125 -> 5325.
 
 ### Zeiten
 
 Die Spielzeit steht in `CAMPAIGN PROOF WAVE START/END`.
-Der obige Voll-Lauf (`bollwerkfull`) hat noch keine eigene
-Spielzeit-Zeile für Boss-Tod und Phasenwechsel. Darum stehen
-für diesen Lauf nur belegte Grenzen. Siehe Nachtrag unten.
+Phasenwechsel und Boss-Tod stehen jetzt direkt in der Spur
+als `BOSS PHASE ... time=` und `BOSS DEATH ... time=`.
+Die Uhr ist dieselbe wie bei den Wellen-Zeilen.
+Die Tabelle nutzt nur den neuen Lauf `full2`.
+Keine Grenzen aus Shop-Zeilen mehr.
 
-- Untere Grenze für den Boss-Tod: Wellenstart.
-- Obere Grenze: erste Shop-Zeile nach dem Boss-Tod.
-  Bei Welle 20 ist die obere Grenze das Wellenende.
-- Die Boss-Kampfzeit liegt zwischen Wellenstart und dieser
-  Grenze. Sie enthält Begleitgegner, nicht nur den Boss.
+Kampfzeit = Wellenstart bis Boss-Tod. Sie enthält
+Begleitgegner, nicht nur den Boss. Phase 1 beginnt mit
+dem Boss-Auftritt in der Welle. Eine eigene Zeile für den
+Auftritt gibt es nicht. Darum steht Phase 1 ohne Zeit.
 
-| Welle | Wellenstart (Spielzeit) | Obere Grenze Boss-Tod (Spielzeit) | Wellenende | Schaden in der Welle |
-|---:|---:|---:|---:|---:|
-| 5  | 128,079 s | 163,052 s (erste Shop-Zeile) | 166,359 s | 29,85 |
-| 10 | 396,215 s | 423,113 s (erste Shop-Zeile) | 426,421 s | 218,72 |
-| 15 | 687,488 s | 711,683 s (erste Shop-Zeile) | 714,387 s | 127,10 |
-| 20 | 974,248 s | 996,589 s (Wellenende) | 996,589 s | 121,21 |
+| Welle | Wellenstart | Phase 2 | Phase 3 | Boss-Tod | Kampfzeit | Wellenende | Schaden in der Welle |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5  | 128,077 s | 140,087 s | 148,500 s | 155,695 s | 27,618 s | 159,839 s | 184,70 |
+| 10 | 390,305 s | 401,297 s | 407,124 s | 412,014 s | 21,709 s | 415,552 s | 99,22 |
+| 15 | 676,634 s | 685,725 s | 688,913 s | 692,736 s | 16,102 s | 696,500 s | 74,69 |
+| 20 | 956,969 s | 962,953 s | 968,437 s | 973,802 s | 16,833 s | 973,805 s | 26,06 |
+
+- `BOSS DEATH` und `BOSS REWARD` zeigen je Boss denselben
+  `time=`-Wert. Geprüft in Welle 5, 10, 15 und 20.
+- HP bei den Phasenwechseln (neuer Lauf):
+  W5 1581,0 / 2550,0 und 765,0 / 2550,0;
+  W10 3536,0 / 5525,0 und 1657,5 / 5525,0;
+  W15 9451,2 / 15243,9 und 4573,2 / 15243,9;
+  W20 20592,0 / 31200,0 und 9984,0 / 31200,0.
+- HP beim Wellenstart im neuen Lauf:
+  W5 197/197, W10 305/305, W15 413/413, W20 515/515.
+- Schaden in der Welle ist der Spieler-Schaden in dieser
+  Welle laut `CAMPAIGN PROOF WAVE END ... damage=`.
+  Er trennt Boss-Schaden und Gegner-Schaden nicht.
+- Waffe am Ende (Shop-Stand vor Welle 20):
+  musiknoten, schrottkanone, tesla, laserzirkel,
+  sniper und wrench, je Tier 3.
 
 ### Nachtrag: Genaue Spielzeit für Boss-Tod und Phasenwechsel
 
-Drei Ausgabe-Zeilen tragen jetzt `time=` mit derselben Uhr
+Drei Ausgabe-Zeilen tragen `time=` mit derselben Uhr
 wie `CAMPAIGN PROOF WAVE START/END`
 (`GetWorld()->GetTimeSeconds()`). Keine Balance-Werte geändert.
 
@@ -486,26 +511,11 @@ wie `CAMPAIGN PROOF WAVE START/END`
   direkt am Boss-Tod.
 - `BOSS REWARD ... serial= time=` in `WS2GameMode.cpp`.
 
-Nachweis (echter Lauf ohne Testhilfen, Bollwerk, Kurpark,
-Welle 5, Lauf bis Welle 6):
-`Build/bossmeasure_20261214/timecheck.trace`.
-
-- Wellenstart W5: `time=127.475`.
-- Phase 2: `time=139.039`, HP 1581,0 von 2550,0.
-- Phase 3: `time=152.007`, HP 765,0 von 2550,0.
-- Boss-Tod: `BOSS DEATH ... time=161.332`.
-  `BOSS REWARD ... time=161.332`. Gleicher Wert.
-- Wellenende W5: `time=166.295`.
-
-Damit brauchen künftige Messungen keine Grenzen aus
-Shop-Zeilen. Die Werte oben für `bollwerkfull` bleiben
-Grenzen, weil der Lauf vor dieser Änderung lief.
-
-- Wellenstart für die HP: W5 197/197, W10 299/299,
-  W15 413/413, W20 509/509.
-- Schaden in der Welle ist der Spieler-Schaden in dieser
-  Welle laut `CAMPAIGN PROOF WAVE END ... damage=`.
-  Er trennt Boss-Schaden und Gegner-Schaden nicht.
+Der neue Voll-Lauf oben nutzt diese Zeilen ab Welle 1.
+Ein kurzer Prüflauf bis Welle 6 steht in
+`Build/bossmeasure_20261214/timecheck.trace`
+(W5 Phase 2 bei 139,039 s, Phase 3 bei 152,007 s,
+Boss-Tod und Belohnung bei 161,332 s).
 
 ### Boss-Schaden je Phase
 
@@ -561,9 +571,8 @@ Die Log-Zeile `BOSS PHASE id= phase= at=` meldet den Wechsel.
 - Es gibt nur einen Voll-Lauf über alle vier Bosse.
   Er läuft mit Bollwerk, der zähesten normalen Figur.
 - Keine Trennung von Boss-Schaden und Gegner-Schaden
-  in der Welle. Der Voll-Lauf `bollwerkfull` hat keine
-  eigene Spielzeit-Zeile für den Boss-Tod.
-  Seit dem Nachtrag oben schreiben neue Läufe
-  `BOSS DEATH ... time=` und `BOSS PHASE ... time=`.
+  in der Welle. Der neue Lauf meldet Boss-Tod und
+  Phasenwechsel mit genauer Spielzeit.
+  Der alte Lauf `bollwerkfull` bleibt nur Altbeleg.
 - Keine Aussage zu Koop, Handy oder Tempo auf schwachem Gerät.
 - Keine Balance-Werte wurden geändert.
