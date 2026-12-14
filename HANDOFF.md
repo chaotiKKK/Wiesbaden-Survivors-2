@@ -1,3 +1,29 @@
+## Veröffentlichtes Release 1.1.25 (14. Dezember 2026, 23:00)
+
+Version 1.1.25 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.25
+Tag `v1.1.25` zeigt auf `c23f1af` im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein. Zusätzlich liegt die feste APK
+`WiesbadenSurvivors2-Android-arm64.apk` für den QR-Code im Release.
+
+**Neu:** gepuffertes Ausweichen, sofortige Richtungswechsel im LAN, gruppierte
+Instanz-Übergabe an Unreal, Waffentakt ohne Nachholschuss, Bewegung in
+50-ms-Scheiben gegen Wanddurchstoß bei Rucken, Pause bei Fensterwechsel im
+Solo-Lauf. Einordnung: [Studio-Review](Docs/AAA-Review-20261214.md),
+Details: [Release-Notizen](Docs/Release/v1.1.25/NOTIZEN.md).
+
+**Geprüft:** Umgebungscheck `UE59_BUILD_ENV_OK`; Shipping-, Editor- und
+BuildCookRun-Stufe `PASS` mit `Result: Succeeded` und `BUILD SUCCESSFUL`;
+15 Unreal-Automationstests alle `Success`; Windows-Paket `--verify` und
+`--check-docs` bestanden; Android-ARM64-APK gebaut und paketgeprüft; Upload
+über die GitHub-API mit Größe und Prüfsumme gegengeprüft (`RELEASE_ALL_OK`).
+
+**Nicht geprüft:** Sichtprüfung im laufenden Spiel, Bildzeitmessung, Test mit
+zwei Rechnern, Android-Gerätetest, Update-Simulation (`update_cycle_sim.py`
+wurde für diesen Lauf übersprungen).
+
 ## Kandidat 1.1.25: Spielgefühl aus der Codex-Sitzung (14. Dezember 2026, 22:10)
 
 Der Branch `ws2/gamefeel-1.1.25-20261214` liegt im Worktree
