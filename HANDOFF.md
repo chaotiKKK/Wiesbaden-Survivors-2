@@ -1,3 +1,29 @@
+## Kandidat 1.1.25: Spielgefühl aus der Codex-Sitzung (14. Dezember 2026, 22:10)
+
+Der Branch `ws2/gamefeel-1.1.25-20261214` liegt im Worktree
+`D:/WS2-FamilyFriendsBeta-1.1.23`. Commit `700c9e1` sichert den Stand aus
+der Codex-Sitzung, Commit `a1d625a` behebt einen Buildfehler. Basis ist der
+veröffentlichte Stand 1.1.24 (`b56a7b8`). Details:
+[Release-Doku 1.1.25](Docs/Release-1.1.25.md).
+
+**Neu:** gepuffertes Ausweichen bis 120 ms vor Ende der Abklingzeit mit
+Auslösung beim Freiwerden, sofortige Richtungswechsel und Stopp im LAN mit
+höchstens 20 Auffrischungen pro Sekunde, gruppierte Übergabe von Gegner-,
+Projektil- und Effektinstanzen an Unreal, neuer Waffentakt ohne
+Nachholschuss nach einem verspäteten Bild. Version 1.1.25, Android-Code 42.
+
+**Geprüft:** Umgebungscheck `UE59_BUILD_ENV_OK`; Editor-Build `PASS editor`
+mit `Result: Succeeded` (`Build/release_editor.log`); 13 Automationstests
+alle `Success`, darunter `WS2.Movement.BufferedEvadeAndLanInput` und
+`WS2.Combat.WeaponCadence` (`Build/automation-1.1.25.log`).
+
+**Offen:** kein Shipping-Build, kein BuildCookRun, kein Paket, kein
+Gerätetest, kein Zweigeräte-LAN, keine Sichtprüfung im laufenden Spiel, keine
+Messung der Bilder pro Sekunde. Nicht veröffentlicht.
+
+**Nächster Schritt:** Sichtprüfung im Editor, dann Paketpaar über
+`Tools/package_lan_pair.py`, danach Tag und Release.
+
 ## Veröffentlichtes Release 1.1.24 (14. Dezember 2026)
 
 Die [Geburtstagsedition 1.1.24](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.24)
