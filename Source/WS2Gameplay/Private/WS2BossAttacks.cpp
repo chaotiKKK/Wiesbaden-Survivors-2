@@ -93,8 +93,13 @@ void AWS2Crowd::UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVect
 			Runtime->Hp = Enemy.Hp;
 		}
 		Enemy.FireTimer = 0.30f;
-		UE_LOG(LogWS2Boss, Display, TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s"),
-			*Def.Id, *Def.Name, Enemy.Phase + 1, Def.Phases[Enemy.Phase].At * 100.f, *Def.Phases[Enemy.Phase].Pattern);
+		const FString PhaseLine = FString::Printf(
+			TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s time=%.3f hp=%.1f maxhp=%.1f"),
+			*Def.Id, *Def.Name, Enemy.Phase + 1, Def.Phases[Enemy.Phase].At * 100.f,
+			*Def.Phases[Enemy.Phase].Pattern,
+			GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, Enemy.Hp, Enemy.MaxHp);
+		UE_LOG(LogWS2Boss, Display, TEXT("%s"), *PhaseLine);
+		WS2PackageTrace::Write(PhaseLine);
 	}
 
 	if (Enemy.ActiveBossCharge.IsValid())

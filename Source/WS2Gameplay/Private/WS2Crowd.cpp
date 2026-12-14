@@ -4225,6 +4225,10 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 			}
 			UE_LOG(LogWS2Crowd, Display, TEXT("BOSS DEFEATED id=%s name=%s phase=%d attacks=%d"),
 				*Def.Id, *Def.Name, Enemy.Phase + 1, Attacks);
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("BOSS DEATH id=%s phase=%d attacks=%d time=%.3f"),
+				*Def.Id, Enemy.Phase + 1, Attacks,
+				GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0));
 			PendingHitStop = FMath::Max(PendingHitStop, WS2CombatFeel::HitStopSeconds(WS2CombatFeel::EHitWeight::BossKill));
 			PendingCameraImpact.Offer(EWS2CameraImpactKind::BossDown, Enemy.Pos,
 				Shooter && Shooter->GetPlayerState() ? Shooter->GetPlayerState()->GetPlayerId() : -1);

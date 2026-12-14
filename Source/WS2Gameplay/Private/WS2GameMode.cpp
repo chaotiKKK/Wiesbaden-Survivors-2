@@ -2567,8 +2567,9 @@ void AWS2GameMode::AddBossKill(const FString& BossId, int32 Material, int32 Xp)
 		AddToast(Message, 2.4f);
 	}
 	WS2PackageTrace::Write(FString::Printf(
-		TEXT("BOSS REWARD wave=%d id=%s material=%d before=%d after=%d xp=%d run=%s serial=%d"),
-		State.Wave, *BossId, Award, Before, State.Materials, Xp, *SoloRunId.ToString(), State.RunSerial));
+		TEXT("BOSS REWARD wave=%d id=%s material=%d before=%d after=%d xp=%d run=%s serial=%d time=%.3f"),
+		State.Wave, *BossId, Award, Before, State.Materials, Xp, *SoloRunId.ToString(), State.RunSerial,
+		GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0));
 }
 
 int32 AWS2GameMode::GetMaterialBalance(const AWS2PlayerPawn* Pawn) const
