@@ -32,14 +32,13 @@ bereits im Stand 1.1.23 enthalten.
 - Zwei-PC-LAN-Abnahme, physischer Android-LAN-Test, menschlicher
   Mehrspieler-/Balance-Playtest und Android-Updateinstallation aus dem Spiel
   wurden nicht durchgeführt.
-- Eine Sichtabnahme des Titelmenüs und ein UE-5.9-GitHub-Actions-Lauf fehlen.
-  Der bestehende Workflow erwartet noch einen selbstgehosteten
-  `unreal-5.8`-Runner.
+- Die Android-Sichtabnahme und der GitHub-Actions-Build stehen aus. Der
+  Workflow wartet auf einen selbstgehosteten Runner mit dem Label `unreal-5.8`.
 
 ## Prüfstatus
 
-Der lokale UE-5.9-Kandidat wurde gebaut; er ist noch nicht committed oder
-veröffentlicht.
+Windows und Android wurden lokal mit Unreal Engine 5.9 aus demselben Stand
+gebaut. Tag `v1.1.24` zeigt auf Commit `f36932c`.
 
 - UE-5.9-Umgebungscheck, Editor- und Windows-Shipping-Build sowie
   Windows BuildCookRun: bestanden.
@@ -59,7 +58,8 @@ veröffentlicht.
   Abbruch waren erfolgreich. Der erste Lauf beendete sich, bevor beide Seiten
   einen gemeinsamen Zustand in Welle 4 protokolliert hatten; der unveränderte
   Proof bestand mit 90 Sekunden Prüfzeit. Bericht `Saved/WS2/packaged_mp_proof.json`.
-- Windows- und Android-Pakete: `F:\WS2-Release-1.1.24-20261214`.
+- Windows-Pakete: `F:\WS2-Release-1.1.24-Final-20261214`.
+  Android-Paket: `F:\WS2-Android-1.1.24-Final-20261214`.
   Windows ZIP: 449.542.820 Bytes, SHA-256
   `208c7c48e69f15d43f0016627f9bb69ae0fbb76f3f790062bc46d32d891ad830`.
   Android APK: 292.511.875 Bytes, SHA-256
@@ -71,7 +71,6 @@ Die Paketprüfung verglich die endgültigen Windows- und Android-Cooks anhand
 aller 77 Spieldatendateien. Der Windows-Release-ZIP wurde zusätzlich gegen sein
 Staging, alle inneren Manifeste und die äußere Prüfsumme geprüft.
 
-Diese lokalen Prüfungen belegen keinen echten Internet-Mehrspieler-,
-Zwei-PC-LAN-, Poco-, visuellen oder menschlichen Balance-Test und keinen
-erfolgreichen GitHub-Actions-Lauf. Der Release steht noch aus, bis Commit, Tag,
-Push und Upload/Prüfung auf GitHub abgeschlossen sind.
+Die dauerhafte Android-Adresse für QR-Code und Teilen verweist auf die APK
+ohne Versionsnummer. Der Updater verwendet die versionierte APK. Beide
+Dateinamen gehören zur selben signierten APK.

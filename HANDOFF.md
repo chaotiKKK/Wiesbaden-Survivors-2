@@ -1,9 +1,15 @@
-## Aktueller Integrationsstand – 1.1.24 (14. Dezember 2026)
+## Veröffentlichtes Release 1.1.24 (14. Dezember 2026)
 
-Branch `ws2/integration-1.1.24-20261214`, Ausgangscommit `08c3ed4`.
-Der lokale UE-5.9-Build, die Windows-/Android-Paketprüfung und die
-Update-Simulation sind abgeschlossen. Der Release-Kandidat ist zur
-Veröffentlichung freigegeben; Commit, Push, Tag und GitHub-Upload stehen noch an.
+Die [Geburtstagsedition 1.1.24](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.24)
+ist seit 21:28:57 Uhr MEZ öffentlich und steht auf GitHub unter „Latest“.
+Tag `v1.1.24` zeigt auf `f36932c068be2b0fe4afc3938f893ba588745731` auf
+`ws2/integration-1.1.24-20261214`. GitHub meldet für alle acht Dateien die
+lokal erwarteten Größen und SHA-256-Prüfsummen. Der feste QR-Download leitet
+auf die APK von 1.1.24 und enthält dieselben signierten Bytes wie der
+versionierte Download für den Updater.
+Windows-ZIP und Android-APK wurden anschließend über ihre öffentlichen Links
+vollständig heruntergeladen. Die Dateigrößen und die SHA-256-Werte beider
+Downloads stimmen mit `SHA256SUMS.txt` und den lokalen Paketen überein.
 
 **Online-Spiel:** Nicht implementiert. Die Multiplayer-Menüs und Discovery
 arbeiten weiterhin über LAN (UDP 7779, Spielverbindung 7777). Die Internet-
@@ -46,7 +52,7 @@ drei animierte 3D-UFOs und den passend angesetzten Einzelstrahl. Der
 abschließende UE-5.9-Cook baute die Grafik in beide Plattformpakete ein; der
 Paarabgleich bestätigte die identischen 77 Spieldatendateien. Android wurde
 nicht auf einem Gerät visuell abgenommen. Das Windows-Paket liegt in
-`F:\WS2-Release-1.1.24-20261214`, die Android-APK in
+`F:\WS2-Release-1.1.24-Final-20261214`, die Android-APK in
 `F:\WS2-Android-1.1.24-Final-20261214`; Prüfsummen und Details stehen in
 `Docs/Release/v1.1.24/NOTIZEN.md`.
 
@@ -54,10 +60,10 @@ nicht auf einem Gerät visuell abgenommen. Das Windows-Paket liegt in
 zwei PCs, keinen Android-LAN-Test auf einem physischen Gerät, keinen menschlichen
 Mehrspieler-/Balance-Playtest und keine Android-Sichtabnahme. Der gepackte
 LAN-Proof nutzte zwei Windows-Prozesse auf demselben PC. Der Poco-Test wurde auf
-Wunsch vorerst ausgelassen. GitHub Actions ist nicht gelaufen: der Workflow
-erwartet weiterhin einen selbstgehosteten `unreal-5.8`-Runner, der auf GitHub
-nicht verfügbar war. Der Release wird lokal mit Unreal Engine 5.9 erstellt und
-über `Tools/release_all.py` samt Prüfsummen auf GitHub veröffentlicht.
+Wunsch vorerst ausgelassen. Der [Actions-Lauf](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/49374188378)
+wartet auf einen selbstgehosteten `unreal-5.8`-Runner. Die Vorabprüfung des
+Workflows bestand lokal. Die veröffentlichten Pakete stammen aus dem lokalen
+Unreal-5.9-Build und wurden mit `Tools/release_all.py` hochgeladen und geprüft.
 
 ---
 
@@ -67,7 +73,7 @@ GitHub-Latest-Release `v1.1.23` (kein Pre-Release): Windows SHA-256
 SHA-256 `CCE139FA248B15455BB03B695C80359C499129B77D081158C9C93706D078225E`.
 Siehe Docs/Release-1.1.23.md.
 
-# Folgearbeit – 11. Dezember 2026, 17:57 Uhr
+# Historische Folgearbeit – 11. Dezember 2026, 17:57 Uhr
 
 **Release-Status 19:08 Uhr:** 1.1.19 ist öffentlich unter `https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.19`; beide Pakete wurden von GitHub vollständig gegengeladen und entsprechen den öffentlich geladenen SHA-256-Prüfsummen. 1.1.20 ist öffentlich und Latest unter `https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.20`. Auch die beiden 1.1.20-Pakete wurden vollständig öffentlich gegengeladen und stimmen mit `SHA256SUMS.txt` überein; Windows- und Android-URL sowie Latest-APK-Alias lieferten HTTP 200. Der Build stammt aus `360bc47df0c712d92a85258a8c13de73ef5ce404`, Windows und signiertes Android enthalten 74 identische Datendateien; ein gepackter Lobbytest mit zwei Prozessen über Loopback und die gesamte Unreal-Suite 87/87 bestanden, kein Geräte-LAN-Test. Log: `Build/automation-1120-final-20261211.log`. Pakete und Nachweis: `D:/WS2-Paket-1.1.20-20261211`; öffentlicher Gegencheck: `D:/WS2-Public-Download-Check-1.1.20-20261211-185933`. Vier echte Figurenbilder und zwei Arena-Aufnahmen sind auf der Release-Seite eingebunden.
 
