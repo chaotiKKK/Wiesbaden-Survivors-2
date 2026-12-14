@@ -20,9 +20,15 @@ BuildCookRun-Stufe `PASS` mit `Result: Succeeded` und `BUILD SUCCESSFUL`;
 `--check-docs` bestanden; Android-ARM64-APK gebaut und paketgeprüft; Upload
 über die GitHub-API mit Größe und Prüfsumme gegengeprüft (`RELEASE_ALL_OK`).
 
+**Nachgeholt am 14. Dezember, 23:20:** Paket-Smoke-Test aus dem veröffentlichten
+Windows-ZIP (Solo, `kurpark`, Start bis Welle 2): Welle 1 und Welle 2 als
+Kampfbericht im Trace, Paket-Hash und 24/24 Manifestzeilen geprüft. Beleg:
+`Build/smoke-1.1.25/report.json`. Update-Simulation 1.1.24 auf 1.1.25 gegen
+einen lokalen Feed: alle sieben Schritte bestanden, kein zweiter Download.
+Beleg: `Build/update-sim-1.1.24-to-1.1.25.json`.
+
 **Nicht geprüft:** Sichtprüfung im laufenden Spiel, Bildzeitmessung, Test mit
-zwei Rechnern, Android-Gerätetest, Update-Simulation (`update_cycle_sim.py`
-wurde für diesen Lauf übersprungen).
+zwei Rechnern, Android-Gerätetest.
 
 ## Kandidat 1.1.25: Spielgefühl aus der Codex-Sitzung (14. Dezember 2026, 22:10)
 

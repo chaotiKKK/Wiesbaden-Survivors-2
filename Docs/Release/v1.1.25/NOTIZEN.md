@@ -45,7 +45,15 @@ gebaut.
   `WS2.Movement.HitchSafety` und `WS2.Menu.FocusLossPause`, die Tests zum
   gepufferten Ausweichen, zum Waffentakt, zur Gegnerdarstellung und die
   bestehenden Kampf-, Waffen- und Bewegungsprüfungen.
-- Android ARM64 Shipping: siehe Paketprotokoll.
+- Android ARM64 Shipping: gebaut, `Android package verified`.
+- Paket-Smoke-Test aus dem veröffentlichten Windows-ZIP: Solo-Lauf von
+  `kurpark`, Start bis Welle 2, Welle 1 und Welle 2 als Kampfbericht im Trace.
+  Paket-Hash und alle 24 Zeilen der inneren `SHA256SUMS.txt` stimmen. Beleg:
+  `Build/smoke-1.1.25/report.json` und `Build/smoke-1.1.25/trace.log`.
+- Update-Simulation von 1.1.24 auf 1.1.25 gegen einen lokalen Feed: `stage`,
+  `check`, `download`, `verify`, `paired`, `install` und `restart` bestanden,
+  danach kein zweiter Download. Beleg:
+  `Build/update-sim-1.1.24-to-1.1.25.json`.
 
 ## Pakete
 
