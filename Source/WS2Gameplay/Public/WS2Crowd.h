@@ -478,6 +478,7 @@ private:
 	friend class FWS2FusionHitTest;
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
+	friend class FWS2CrowdLayerTest;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
 	static constexpr double RangedRecoilDuration = 0.28;
 
@@ -555,6 +556,10 @@ private:
 	void PreserveExpiredPickup(AWS2PlayerPawn* Nearest, int32 Amount);
 	void ForgetExpiredPickupOwner(AWS2PlayerPawn* LeavingPlayer);
 	void UpdateRender();
+	static void FlushInstanceLayer(UInstancedStaticMeshComponent& Mesh, TArray<FTransform>& Transforms,
+		bool bWorldSpace = false);
+	static void FlushInstanceLayers(TMap<UInstancedStaticMeshComponent*, TArray<FTransform>>& Layers,
+		bool bWorldSpace = false);
 	/**
 	 * Party badges on the field: one flat plate plus the party logo on the
 	 * floor beside every enemy. Four instanced layers per role instead of one
@@ -610,6 +615,7 @@ private:
 	UInstancedStaticMeshComponent* EnsureBossMesh(int32 BossDefIndex);
 	void LoadWeaponRenderAssets();
 	void ClearWeaponProjectileRender();
+	void FlushWeaponProjectileLayers();
 	FVector ProjectileViewPosition(const FProjectile& Projectile) const;
 	void RenderClientProjectiles(float DeltaSeconds);
 	void RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
@@ -825,6 +831,7 @@ private:
 	TSet<EWS2WeaponStyle> TracedProjectileContactStyles;
 	UPROPERTY()
 	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> WeaponFxLayers;
+	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> WeaponFxInstanceLayers;
 	TSet<uint32> TracedMuzzleEvents;
 	UPROPERTY(Transient)
 	TArray<FWS2WeaponFx> ActiveWeaponFx;
@@ -971,6 +978,10 @@ private:
 
 	TMap<uint64, FClientEnemyTrack> ClientEnemyTracks;
 	TMap<UInstancedStaticMeshComponent*, FClientEnemyMesh> ClientEnemyMeshes;
+	// Body/badge and ground layers flush independently: on guests the latter
+	// only change with a server snapshot, whereas bodies blend every frame.
+	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> EnemyInstanceLayers;
+	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> GroundInstanceLayers;
 	TMap<uint64, FEnemyGaitState> EnemyGaits;
 	// Authority-side context for RenderEnemy, which the client path replaces
 	// with the replicated life and the interpolated pose itself.
@@ -991,7 +1002,7 @@ private:
 
 	TMap<uint32, WS2SnapshotMotion::FPose> DisplayedProjectilePoses;
 	TArray<WS2SnapshotMotion::FPose> ProjectileBlendOrigins;
-	TMap<int32, TArray<FTransform>> ClientProjectileLayers;
+	TMap<int32, TArray<FTransform>> ProjectileInstanceLayers;
 	double PreviousProjectileSampleAt = 0.0;
 	double PreviousProjectileArrivalAt = 0.0;
 	double ProjectileBlendDuration = 0.0;

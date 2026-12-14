@@ -62,6 +62,7 @@ public:
 	void TogglePause();
 	void RequestFire();
 	void RequestAbility();
+	bool CanRequestEvade() const;
 	void RequestEvade();
 	int32 RecordMaterialPickup(int32 Amount, TOptional<FVector> WorldOrigin = {});
 	/** Replays the host's session-only history to a newly joined controller. */

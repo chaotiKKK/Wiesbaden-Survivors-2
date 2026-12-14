@@ -1160,9 +1160,9 @@ void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVec
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(LaserDirection.Y, LaserDirection.X));
 		const FVector2D Center = World - 12.0 * LaserDirection;
 		const FRotator Rotation(0.0, Yaw, 0.0);
-		SaucerLaserShell->AddInstance(FTransform(Rotation, FVector(Center, 48.0), FVector(0.34, 0.096, 0.03)), false);
-		SaucerLaserCore->AddInstance(FTransform(Rotation, FVector(Center + 4.0 * LaserDirection, 51.0),
-			FVector(0.28, 0.033, 0.02)), false);
+		GroundInstanceLayers.FindOrAdd(SaucerLaserShell.Get()).Emplace(Rotation, FVector(Center, 48.0), FVector(0.34, 0.096, 0.03));
+		GroundInstanceLayers.FindOrAdd(SaucerLaserCore.Get()).Emplace(Rotation, FVector(Center + 4.0 * LaserDirection, 51.0),
+			FVector(0.28, 0.033, 0.02));
 		return;
 	}
 	if (!EnemyShotMesh)
@@ -1173,8 +1173,8 @@ void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVec
 	if (!EnemyShotOutlineMesh)
 	{
 		const float Scale = Radius * 2.f / 100.f;
-		EnemyShotMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-			FVector(World.X, World.Y, LegacyEnemyShotHeight), FVector(Scale)), false);
+		GroundInstanceLayers.FindOrAdd(EnemyShotMesh).Emplace(FRotator::ZeroRotator,
+			FVector(World.X, World.Y, LegacyEnemyShotHeight), FVector(Scale));
 		return;
 	}
 
@@ -1193,8 +1193,8 @@ void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVec
 			FVector(Scale, Scale, Depth / 100.0));
 	};
 
-	EnemyShotOutlineMesh->AddInstance(LayerTransform(OutlineCenterZ, 3.0, 1.0), false);
-	EnemyShotMesh->AddInstance(LayerTransform(OutlineCenterZ + 3.0, 2.0, 0.68), false);
+	GroundInstanceLayers.FindOrAdd(EnemyShotOutlineMesh).Add(LayerTransform(OutlineCenterZ, 3.0, 1.0));
+	GroundInstanceLayers.FindOrAdd(EnemyShotMesh).Add(LayerTransform(OutlineCenterZ + 3.0, 2.0, 0.68));
 }
 
 UInstancedStaticMeshComponent* AWS2Crowd::EnsurePickupMesh()
@@ -1254,8 +1254,8 @@ void AWS2Crowd::RenderPickup(const FVector2D& World, bool bRich, const FVector& 
 {
 	if (!bSalvagePickup)
 	{
-		PickupMesh->AddInstance(FTransform(FRotator::ZeroRotator,
-			FVector(World, LegacyPickupBaseHeight), FVector(0.22f, 0.22f, 0.12f)), false);
+		GroundInstanceLayers.FindOrAdd(PickupMesh).Emplace(FRotator::ZeroRotator,
+			FVector(World, LegacyPickupBaseHeight), FVector(0.22f, 0.22f, 0.12f));
 		return;
 	}
 
@@ -1268,7 +1268,7 @@ void AWS2Crowd::RenderPickup(const FVector2D& World, bool bRich, const FVector& 
 	const FVector2D CameraXY(ProjectionOrigin.X, ProjectionOrigin.Y);
 	const FVector2D Center = CameraXY + (World - CameraXY) * Factor;
 	const double Scale = (bRich ? 1.22 : 1.0) * Factor;
-	PickupMesh->AddInstance(FTransform(FRotator(0.0, 30.0, 0.0), FVector(Center, BaseZ), FVector(Scale, Scale, 1.0)), false);
+	GroundInstanceLayers.FindOrAdd(PickupMesh).Emplace(FRotator(0.0, 30.0, 0.0), FVector(Center, BaseZ), FVector(Scale, Scale, 1.0));
 }
 
 void AWS2Crowd::TracePickupVisual(int32 RichCount)
@@ -2281,6 +2281,7 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 	RenderMortarCues(MortarCues);
 	HealCues.Reset();
 	RenderHealCues(HealCues);
+	ClearFactionBadges();
 	for (UInstancedStaticMeshComponent* Mesh : EnemyMeshes)
 	{
 		if (Mesh)
@@ -2453,11 +2454,18 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	RenderHealCues(HealCues);
 	CaptureEnemyVisualProof();
 
-	NetSnapshotTimer += Dt;
-	if (NetSnapshotTimer >= WS2SnapshotMotion::SnapshotInterval)
+	// A solo run has no consumer for the replicated crowd arrays. Retain the
+	// fractional frame on hosts, so 30 Hz rendering still samples at 20 Hz.
+	if (GetNetMode() != NM_Standalone)
 	{
-		NetSnapshotTimer = 0.f;
-		UpdateNetSnapshot();
+		constexpr float Interval = static_cast<float>(WS2SnapshotMotion::SnapshotInterval);
+		NetSnapshotTimer += Dt;
+		if (NetSnapshotTimer >= Interval)
+		{
+			// A forced boss-death sample or a hitch must only send once this tick.
+			NetSnapshotTimer = FMath::Fmod(NetSnapshotTimer, Interval);
+			UpdateNetSnapshot();
+		}
 	}
 }
 
@@ -3379,6 +3387,9 @@ void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)
 	WorstOverlap = 0.f;
 	OverlapPairs = 0;
 
+	// In solo play the one possible target is invariant for the whole solver pass.
+	AWS2PlayerPawn* const Solo = Players.Num() == 1 && IsValid(Players[0]) ? Players[0] : nullptr;
+	const FVector2D SoloPos = Solo ? Solo->GetArenaPos() : FVector2D::ZeroVector;
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 	{
 		FEnemy& Enemy = Enemies[Index];
@@ -3388,24 +3399,21 @@ void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)
 		}
 
 		Grid.Query(Enemy.Pos, Enemy.Radius + MaxEnemyRadius, Neighbors);
-		AWS2PlayerPawn* TargetPlayer = NearestPlayer(Enemy.Pos);
+		AWS2PlayerPawn* TargetPlayer = Solo ? Solo : NearestPlayer(Enemy.Pos);
 		const bool bEnemyHeld = Enemy.HasCommittedBossMotion();
 		if (TargetPlayer && !Enemy.bFlying && !bEnemyHeld)
 		{
 			const float PlayerRadius = TargetPlayer->GetRadius();
-			FVector2D ToPlayer = Enemy.Pos - TargetPlayer->GetArenaPos();
-			float PlayerGap = ToPlayer.Size();
-			const float PlayerWanted = Enemy.Radius + PlayerRadius;
-			if (PlayerGap < PlayerWanted)
+			const FVector2D Offset = Enemy.Pos - (Solo ? SoloPos : TargetPlayer->GetArenaPos());
+			const double DistSq = Offset.SizeSquared();
+			const float Wanted = Enemy.Radius + PlayerRadius;
+			if (DistSq < FMath::Square(double(Wanted)))
 			{
-				if (PlayerGap < 0.01f)
-				{
-					ToPlayer = FVector2D(1.f, 0.f);
-					PlayerGap = 0.01f;
-				}
-				WorstOverlap = FMath::Max(WorstOverlap, PlayerWanted - PlayerGap);
+				const float Gap = float(FMath::Sqrt(DistSq));
+				const FVector2D Normal = Gap > 0.f ? Offset / Gap : FVector2D(1.f, 0.f);
+				WorstOverlap = FMath::Max(WorstOverlap, Wanted - Gap);
 				++OverlapPairs;
-				Enemy.Pos += (ToPlayer / PlayerGap) * (PlayerWanted - PlayerGap);
+				Enemy.Pos += Normal * (Wanted - Gap);
 			}
 		}
 
@@ -3417,30 +3425,27 @@ void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)
 			}
 
 			FEnemy& Mate = Enemies[Other];
+			const FVector2D Delta = Enemy.Pos - Mate.Pos;
+			const double DistSq = Delta.SizeSquared();
+			const float Wanted = (Enemy.Radius + Mate.Radius) * 0.98f;
+			if (DistSq >= FMath::Square(double(Wanted)))
+			{
+				continue;
+			}
 			const bool bMateHeld = Mate.HasCommittedBossMotion();
 			if (bEnemyHeld && bMateHeld)
 			{
 				continue;
 			}
-			FVector2D Delta = Enemy.Pos - Mate.Pos;
-			float Gap = Delta.Size();
-			const float Wanted = (Enemy.Radius + Mate.Radius) * 0.98f;
-			if (Gap >= Wanted)
-			{
-				continue;
-			}
 
-			if (Gap < 0.01f)
-			{
-				Delta = FVector2D(Rng.Range(-1.f, 1.f), Rng.Range(-1.f, 1.f)).GetSafeNormal();
-				Gap = 0.01f;
-			}
-
+			const float Gap = float(FMath::Sqrt(DistSq));
 			const float Overlap = Wanted - Gap;
 			WorstOverlap = FMath::Max(WorstOverlap, Overlap);
 			++OverlapPairs;
 
-			const FVector2D Correction = Delta * (Overlap / Gap);
+			// Exact spawn ties need a unit direction, never a 100x correction.
+			const FVector2D Correction = Gap > 0.f ? Delta * (Overlap / Gap)
+				: FVector2D(((Index ^ Other) & 1) ? Overlap : -Overlap, 0.0);
 			Enemy.Pos += Correction * (bEnemyHeld ? 0.f : bMateHeld ? 1.f : 0.5f);
 			Mate.Pos -= Correction * (bMateHeld ? 0.f : bEnemyHeld ? 1.f : 0.5f);
 		}
@@ -3473,10 +3478,11 @@ void AWS2Crowd::MeasureOverlaps(TArray<int32>& Neighbors)
 
 		if (Nearest)
 		{
-			const float PlayerGap = FVector2D::Distance(Enemy.Pos, PlayerPos);
+			const double PlayerDistSq = FVector2D::DistSquared(Enemy.Pos, PlayerPos);
 			const float Wanted = Enemy.Radius + PlayerRadius;
-			if (PlayerGap < Wanted - 0.05f)
+			if (PlayerDistSq < FMath::Square(double(Wanted - 0.05f)))
 			{
+				const float PlayerGap = float(FMath::Sqrt(PlayerDistSq));
 				WorstOverlap = FMath::Max(WorstOverlap, Wanted - PlayerGap);
 				++OverlapPairs;
 			}
@@ -3489,10 +3495,11 @@ void AWS2Crowd::MeasureOverlaps(TArray<int32>& Neighbors)
 			{
 				continue;
 			}
-			const float Gap = FVector2D::Distance(Enemy.Pos, Enemies[Other].Pos);
+			const double DistSq = FVector2D::DistSquared(Enemy.Pos, Enemies[Other].Pos);
 			const float Wanted = (Enemy.Radius + Enemies[Other].Radius) * 0.98f;
-			if (Gap < Wanted - 0.05f)
+			if (DistSq < FMath::Square(double(Wanted - 0.05f)))
 			{
+				const float Gap = float(FMath::Sqrt(DistSq));
 				WorstOverlap = FMath::Max(WorstOverlap, Wanted - Gap);
 				++OverlapPairs;
 			}
@@ -4187,6 +4194,7 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 	CancelEnemyMortar(Enemy, TEXT("death"));
 	Enemy.ActiveBossCharge.Reset();
 	Enemy.bAlive = false;
+	EnemyGaits.Remove(Enemy.Life);
 	--AliveCount;
 	++KillCount;
 	if (Shooter)
@@ -4729,23 +4737,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	if (GaitLife != 0 && GetWorld())
 	{
 		const double GaitNow = GetWorld()->GetTimeSeconds();
-		if (EnemyGaits.Num() > 1024)
-		{
-			// Remove lives that stopped rendering, so a long run does not keep
-			// every dead body in the visual map. A live body is touched each frame
-			// on the authority and on every client blend frame.
-			for (auto It = EnemyGaits.CreateIterator(); It; ++It)
-			{
-				if (GaitNow - It.Value().LastAt > 1.0)
-				{
-					It.RemoveCurrent();
-				}
-			}
-			if (EnemyGaits.Num() > 8192)
-			{
-				EnemyGaits.Reset();
-			}
-		}
+		// KillEnemy and BeginClientEnemySnapshot retire the corresponding life.
 		FEnemyGaitState& Gait = EnemyGaits.FindOrAdd(GaitLife);
 		const double GaitElapsed = Gait.LastAt > 0.0
 			? FMath::Clamp(GaitNow - Gait.LastAt, 0.0, 0.25) : 0.0;
@@ -4783,8 +4775,9 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		float GaitRoll = 0.f;
 		if (bBoss)
 		{
-			const float Hash = FMath::Frac(FMath::Sin(World.X * 0.013f + World.Y * 0.017f) * 43758.5453f);
-			ExtraHeight += 0.6f * FMath::Sin(GaitNow * 1.5f + Hash * 2.f * PI);
+			// A phase derived from position jumped randomly with every step.
+			const float Phase = static_cast<float>(GaitLife % 256) * (2.f * PI / 256.f);
+			ExtraHeight += 0.6f * FMath::Sin(GaitNow * 1.5f + Phase);
 		}
 		else
 		{
@@ -4824,8 +4817,20 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	const FVector BodyScale = FVector(Scale * ExtraScale) * FVector(WidthScale, WidthScale, HeightScale);
 	const FTransform Transform(FRotator(Pitch + ExtraPitch, Yaw, ExtraRoll),
 		BodyCenter + FVector(0.f, 0.f, ExtraHeight), BodyScale);
-	const int32 Instance = ClientRow ? SubmitClientEnemyBody(*Mesh, *ClientRow, Transform, VisualYaw)
-		: Mesh->AddInstance(Transform, false);
+	int32 Instance;
+	if (ClientRow)
+	{
+		Instance = SubmitClientEnemyBody(*Mesh, *ClientRow, Transform, VisualYaw);
+	}
+	else if (bBoss || (bTurningTank && TraceTankHeadingEnabled()))
+	{
+		// Boss materials and the tank heading diagnostic access the ISM immediately.
+		Instance = Mesh->AddInstance(Transform, false);
+	}
+	else
+	{
+		Instance = EnemyInstanceLayers.FindOrAdd(Mesh).Add(Transform);
+	}
 	if (bPaintedBoss && Instance != INDEX_NONE)
 	{
 		Mesh->SetCustomDataValue(Instance, 0, Windup);
@@ -5458,10 +5463,54 @@ void AWS2Crowd::RenderFactionBadge(const FVector2D& World, float Radius, int32 D
 	}
 	const FVector Center(World.X, World.Y, Top + 2.4f);
 	const FRotator Rotation(0.f, static_cast<float>(CVarBrandmauerBadgeYaw.GetValueOnGameThread()), 0.f);
-	FactionBadgePlates[Faction]->AddInstance(FTransform(Rotation, FVector(Center.X, Center.Y, Center.Z - 0.35f),
-		FVector(Width * 1.09f / 100.f, Height * 1.30f / 100.f, 1.f)), false);
-	FactionBadgeLogos[Faction]->AddInstance(FTransform(Rotation, Center,
-		FVector(Width / 100.f, Height / 100.f, 1.f)), false);
+	EnemyInstanceLayers.FindOrAdd(FactionBadgePlates[Faction].Get()).Emplace(Rotation, FVector(Center.X, Center.Y, Center.Z - 0.35f),
+		FVector(Width * 1.09f / 100.f, Height * 1.30f / 100.f, 1.f));
+	EnemyInstanceLayers.FindOrAdd(FactionBadgeLogos[Faction].Get()).Emplace(Rotation, Center,
+		FVector(Width / 100.f, Height / 100.f, 1.f));
+}
+
+void AWS2Crowd::FlushInstanceLayer(UInstancedStaticMeshComponent& Mesh, TArray<FTransform>& Transforms, bool bWorldSpace)
+{
+	const int32 Previous = Mesh.GetInstanceCount();
+	const int32 Count = Transforms.Num();
+	if (Count == 0)
+	{
+		if (Previous > 0)
+		{
+			Mesh.ClearInstances();
+		}
+		return;
+	}
+	// Each layer owns its whole, collision-free ISM. Keep the existing prefix
+	// and change only the tail when the live count changes. This preserves
+	// submission order even when a simulation slot is reused in the same frame.
+	if (Previous == 0)
+	{
+		Mesh.SetRemoveSwap(); // Tail removals retain capacity during repeated bursts.
+		Mesh.AddInstances(Transforms, false, bWorldSpace, false);
+	}
+	else
+	{
+		for (int32 Index = Previous - 1; Index >= Count; --Index)
+		{
+			Mesh.RemoveInstance(Index);
+		}
+		const TConstArrayView<FTransform> Prefix(Transforms.GetData(), FMath::Min(Previous, Count));
+		Mesh.BatchUpdateInstancesTransforms(0, Prefix, bWorldSpace, false, true);
+		for (int32 Index = Previous; Index < Count; ++Index)
+		{
+			Mesh.AddInstance(Transforms[Index], bWorldSpace);
+		}
+	}
+	Transforms.Reset();
+}
+
+void AWS2Crowd::FlushInstanceLayers(TMap<UInstancedStaticMeshComponent*, TArray<FTransform>>& Layers, bool bWorldSpace)
+{
+	for (auto& Pair : Layers)
+	{
+		FlushInstanceLayer(*Pair.Key, Pair.Value, bWorldSpace);
+	}
 }
 
 void AWS2Crowd::UpdateRender()
@@ -5472,22 +5521,21 @@ void AWS2Crowd::UpdateRender()
 		return;
 	}
 
-	for (UInstancedStaticMeshComponent* Mesh : EnemyMeshes)
+	if (TraceTankHeadingEnabled() && FacingEnemyMeshes.Contains(TankMeshDefIndex))
 	{
-		if (Mesh)
+		if (const int32* Index = DefToMesh.Find(TankMeshDefIndex))
 		{
-			Mesh->ClearInstances();
+			EnemyMeshes[*Index]->ClearInstances();
 		}
 	}
 	for (UInstancedStaticMeshComponent* Mesh : BossMeshes)
 	{
-		if (Mesh)
+		if (Mesh && Mesh->GetInstanceCount() > 0)
 		{
 			Mesh->ClearInstances();
 		}
 	}
 	EnsureFactionBadges();
-	ClearFactionBadges();
 
 	ClearHitFeedbackMeshes();
 	const FVector ProjectionOrigin = GetCueProjectionOrigin();
@@ -5520,14 +5568,14 @@ void AWS2Crowd::UpdateRender()
 		PendingGaitSpeed = 0.f;
 	}
 
-	ClearWeaponProjectileRender();
+	FlushInstanceLayers(EnemyInstanceLayers);
 	static const bool bTraceLaunch = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
 	for (const FProjectile& Projectile : Projectiles)
 	{
 		const FVector World = ProjectileViewPosition(Projectile);
 		const float Heading = FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X));
 		RenderWeaponProjectile(World, Projectile.Radius, Projectile.Style, Projectile.Silhouette, Heading,
-			ProjectionOrigin, &Projectile, nullptr, Projectile.FlightPitch());
+			ProjectionOrigin, &Projectile, &ProjectileInstanceLayers, Projectile.FlightPitch());
 		if (bTraceLaunch && Projectile.LaunchProgress >= 1.f && Projectile.LaunchProgressPerSecond > 0.f &&
 			!TracedProjectileSettledStyles.Contains(Projectile.Style))
 		{
@@ -5539,7 +5587,7 @@ void AWS2Crowd::UpdateRender()
 		}
 	}
 
-	ClearEnemyShotMeshes();
+	FlushWeaponProjectileLayers();
 	for (const FEnemyShot& Shot : EnemyProjectiles)
 	{
 		RenderEnemyShot(Arena->ArenaToWorld(Shot.Pos), Shot.Radius, ProjectionOrigin,
@@ -5547,7 +5595,6 @@ void AWS2Crowd::UpdateRender()
 	}
 
 	EnsurePickupMesh();
-	PickupMesh->ClearInstances();
 	int32 RichCount = 0;
 	for (const FPickup& Pickup : Pickups)
 	{
@@ -5555,6 +5602,7 @@ void AWS2Crowd::UpdateRender()
 		RichCount += bRich ? 1 : 0;
 		RenderPickup(Arena->ArenaToWorld(Pickup.Pos), bRich, ProjectionOrigin);
 	}
+	FlushInstanceLayers(GroundInstanceLayers);
 	TracePickupVisual(RichCount);
 	ActiveWeaponFx.RemoveAll([Now](const FWS2WeaponFx& Fx)
 	{
@@ -5743,21 +5791,23 @@ void AWS2Crowd::RenderNetGroundObjects()
 {
 	bNetGroundObjectsDirty = false;
 	const FVector ProjectionOrigin = GetCueProjectionOrigin();
-	ClearEnemyShotMeshes();
 	for (const FWS2NetEnemyShot& Shot : NetShots)
 	{
 		RenderEnemyShot(Shot.WorldPos, Shot.Radius, ProjectionOrigin, Shot.LaserDirection);
 	}
 
+	int32 RichCount = 0;
 	if (PickupMesh)
 	{
-		PickupMesh->ClearInstances();
-		int32 RichCount = 0;
 		for (const FWS2NetPickup& Pickup : NetPickups)
 		{
 			RichCount += Pickup.bRich ? 1 : 0;
 			RenderPickup(Pickup.WorldPos, Pickup.bRich, ProjectionOrigin);
 		}
+	}
+	FlushInstanceLayers(GroundInstanceLayers);
+	if (PickupMesh)
+	{
 		TracePickupVisual(RichCount);
 	}
 }

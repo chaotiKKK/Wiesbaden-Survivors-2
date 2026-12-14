@@ -187,7 +187,6 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 	// Guests draw the same party badges from the replicated snapshot; the
 	// faction comes from the def index, so no extra network field is needed.
 	EnsureFactionBadges();
-	ClearFactionBadges();
 	EnemyBlendAge = FMath::Min(EnemyBlendAge + DeltaSeconds, EnemyBlendDuration);
 	const double Alpha = Progress(EnemyBlendAge, EnemyBlendDuration);
 	const FVector Camera = GetCueProjectionOrigin();
@@ -210,6 +209,7 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 			FacingMask |= 1 << (Enemy.FacingYaw / 16);
 		}
 	}
+	FlushInstanceLayers(EnemyInstanceLayers);
 	for (auto& Pair : ClientEnemyMeshes)
 	{
 		FClientEnemyMesh& Batch = Pair.Value;

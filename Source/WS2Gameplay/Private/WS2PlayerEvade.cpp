@@ -8,7 +8,9 @@
 #include "WS2EvadeFeel.h"
 #include "WS2EvadePath.h"
 #include "WS2GameMode.h"
+#include "WS2GameState.h"
 #include "WS2PackageTrace.h"
+#include "WS2PlayerController.h"
 #include "WS2WaveDirector.h"
 
 namespace
@@ -29,9 +31,9 @@ namespace
 
 void AWS2PlayerPawn::RequestEvade()
 {
-	if (IsLocallyControlled() && !bDown)
+	if (IsLocallyControlled() && !bDown && !IsEvading() && GetWorld() && !GetWorld()->IsPaused())
 	{
-		bEvadeRequested = true;
+		EvadeInput.Press(GetEvadeCooldownLeft(), GetWorld()->GetRealTimeSeconds());
 	}
 }
 
@@ -84,20 +86,29 @@ bool AWS2PlayerPawn::TryPerfectEvade(EWS2IncomingDamage Kind)
 
 void AWS2PlayerPawn::ConsumeEvadeInput(const FVector2D& Direction)
 {
-	if (!Direction.ContainsNaN() && Direction.SizeSquared() > 0.01)
+	// A turn during the dash changes the next movement step, not the current lean.
+	if (!Direction.ContainsNaN() && Direction.SizeSquared() > 0.01 && !IsEvading())
 	{
 		LastEvadeHeading = Direction.GetSafeNormal();
 	}
-	if (!bEvadeRequested)
+	if (!EvadeInput.IsPending())
 	{
 		return;
 	}
-	bEvadeRequested = false;
+	const AWS2PlayerController* LocalController = Cast<AWS2PlayerController>(GetController());
+	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
+	const bool bCanEvade = LocalController && LocalController->CanRequestEvade() && !bDown && !IsEvading()
+		&& State && State->bRunStarted && State->bWaveActive && !State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress;
+	if (!EvadeInput.Consume(GetEvadeCooldownLeft(), GetWorld()->GetRealTimeSeconds(), bCanEvade))
+	{
+		return;
+	}
+	// Use the latest stick direction, even when it changed during cooldown.
 	if (HasAuthority())
 	{
 		BeginEvade(LastEvadeHeading);
 	}
-	else if (!bDown && !IsEvading() && GetEvadeCooldownLeft() <= 0.f)
+	else
 	{
 		ServerRequestEvade(LastEvadeHeading);
 	}
@@ -142,6 +153,7 @@ void AWS2PlayerPawn::BeginEvade(const FVector2D& Direction)
 	}
 
 	EvadeHeading = Heading;
+	LastEvadeHeading = Heading;
 	EvadeGoalDistance = Distance;
 	EvadeTravelled = 0.0;
 	EvadeElapsed = 0.f;
@@ -214,11 +226,18 @@ void AWS2PlayerPawn::FinishEvade(const TCHAR* Reason)
 
 void AWS2PlayerPawn::OnRep_EvadeCue()
 {
-	if (IsLocallyControlled() && EvadeCue.EndTime > HeroAbilityNow())
+	if (EvadeCue.EndTime > HeroAbilityNow())
 	{
-		// The owning client does not predict dash movement, so use the accepted
-		// server dash cue to update its local visual movement direction.
-		RememberBodyMovement(FVector2D(EvadeCue.Target - EvadeCue.Origin));
+		// The owner and observers use the same accepted path for dash lean.
+		const FVector2D Travel(EvadeCue.Target - EvadeCue.Origin);
+		if (!Travel.IsNearlyZero())
+		{
+			LastEvadeHeading = Travel.GetSafeNormal();
+			if (IsLocallyControlled())
+			{
+				RememberBodyMovement(Travel);
+			}
+		}
 	}
 	if (TraceEvade() && IsLocallyControlled() && EvadeCue.EndTime > 0.f)
 	{

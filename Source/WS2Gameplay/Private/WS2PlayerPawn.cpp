@@ -755,6 +755,7 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	// The controller can pause while this frame's actor ticks are already queued.
 	if (GetWorld()->IsPaused())
 	{
+		EvadeInput.Reset();
 		if (IsLocallyControlled())
 		{
 			FootstepCadence.Reset();
@@ -778,7 +779,7 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	if (NetState && NetState->Outcome != EWS2RunOutcome::InProgress)
 	{
 		InputVector = FVector2D::ZeroVector;
-		bEvadeRequested = false;
+		EvadeInput.Reset();
 		FinishEvade(TEXT("outcome"));
 		UpdateBodyPresentation(DeltaSeconds, false, true);
 		return;
@@ -808,7 +809,10 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 			{
 				FootstepCadence.Reset();
 			}
-			ServerSetInput(InputVector.Y, InputVector.X);
+			if (MoveCadence.ShouldSend(InputVector, DeltaSeconds))
+			{
+				ServerSetInput(InputVector.Y, InputVector.X);
+			}
 			InputVector = FVector2D::ZeroVector;
 		}
 		if (IsLocallyControlled() && AWS2GameMode::IsNetVerifyRequested() && !bNetVerifyMoveLogged)
@@ -989,12 +993,17 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	{
 		Arena = GameMode->GetArena();
 	}
+	if (!Arena)
+	{
+		Arena = MovementArena.Get();
+	}
 	if (!Arena && GetWorld())
 	{
 		const TActorIterator<AWS2Arena> It(GetWorld());
 		if (It)
 		{
 			Arena = *It;
+			MovementArena = Arena;
 		}
 	}
 
@@ -1216,6 +1225,7 @@ void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, 
 	HeroAbilityCooldownLength = Saved.AbilityCooldownLength;
 	HeroAbilityLastEmergencyWave = Saved.AbilityLastEmergencyWave;
 	EvadeReadyAt = Now + Saved.EvadeCooldownLeft;
+	EvadeInput.Reset();
 }
 
 void AWS2PlayerPawn::BeginRegenProof()
@@ -1235,7 +1245,7 @@ void AWS2PlayerPawn::SetLanReconnectParked(bool bPark)
 		ReconnectParkedAt = HeroAbilityNow();
 		InputVector = RemoteInput = LastAbilityMove = FVector2D::ZeroVector;
 		RemoteInputTimeout = 0.f;
-		bEvadeRequested = false;
+		EvadeInput.Reset();
 		FinishEvade(TEXT("lan_disconnect"));
 		bReconnectRestoreTick = IsActorTickEnabled();
 		bReconnectRestoreCollision = GetActorEnableCollision();

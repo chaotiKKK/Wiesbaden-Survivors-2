@@ -348,15 +348,9 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 {
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::WeaponEffectRender);
-	for (const auto& Pair : WeaponFxLayers)
-	{
-		if (Pair.Value->GetInstanceCount() > 0)
-		{
-			Pair.Value->ClearInstances();
-		}
-	}
 	if (Effects.IsEmpty())
 	{
+		FlushInstanceLayers(WeaponFxInstanceLayers, true);
 		return;
 	}
 
@@ -703,7 +697,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			UInstancedStaticMeshComponent* Component = bOmitImpact ? nullptr : Layer(Fx.Style, Fx.Kind, SpriteRow, Frame, false, bMuted);
 			if (Component)
 			{
-				Component->AddInstance(FTransform(FRotator(0.0, Yaw, 0.0), Center, Scale), true);
+				WeaponFxInstanceLayers.FindOrAdd(Component).Emplace(FRotator(0.0, Yaw, 0.0), Center, Scale);
 				Row = SpriteRow;
 				++Submitted;
 			}
@@ -764,8 +758,8 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			{
 				const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X));
 				const FVector Scale(Along.Size() * 0.01, WorldWidth * 0.01, 0.016);
-				Component->AddInstance(FTransform(FRotator(0.0, Yaw, 0.0),
-					(ProjectedA + ProjectedB) * 0.5, Scale), true);
+				WeaponFxInstanceLayers.FindOrAdd(Component).Emplace(FRotator(0.0, Yaw, 0.0),
+					(ProjectedA + ProjectedB) * 0.5, Scale);
 				++Submitted;
 				AccentParticles += bAccent ? 1 : 0;
 			}
@@ -1181,4 +1175,5 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			}
 		}
 	}
+	FlushInstanceLayers(WeaponFxInstanceLayers, true);
 }

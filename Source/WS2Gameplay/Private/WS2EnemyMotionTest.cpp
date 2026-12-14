@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Misc/AutomationTest.h"
+#include "WS2Crowd.h"
 #include "WS2SnapshotMotion.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2EnemyMotionTest, "WS2.Combat.EnemyMotion.PoseContinuity",
@@ -42,6 +44,41 @@ bool FWS2EnemyMotionTest::RunTest(const FString& Parameters)
 		PawnBlendOrigin(Confirmed.Position, Visible.Position).Equals(Visible.Position));
 	TestTrue(TEXT("A teammate teleport snaps directly to the new location"),
 		PawnBlendOrigin(Confirmed.Position, Distant.Position).Equals(Confirmed.Position));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2CrowdLayerTest, "WS2.Combat.EnemyMotion.InstanceLayers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2CrowdLayerTest::RunTest(const FString& Parameters)
+{
+	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>();
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetWorldLocation(FVector(100.0, -50.0, 10.0));
+	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> Layers;
+	TArray<FTransform>& Staged = Layers.Add(Mesh);
+	for (const bool bWorldSpace : {false, true})
+	{
+		int32 Frame = 0;
+		for (const int32 Count : {12, 12, 3, 17, 1, 0, 0, 2, 0})
+		{
+			++Frame;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				Staged.Emplace(FVector(Index * 13.0, Frame * 5.0, 1.0));
+			}
+			AWS2Crowd::FlushInstanceLayers(Layers, bWorldSpace);
+			TestTrue(TEXT("Staging is consumed even when a layer vanishes"), Staged.IsEmpty());
+			TestEqual(TEXT("Instance count follows spawn and retirement"), Mesh->GetInstanceCount(), Count);
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				FTransform Shown;
+				TestTrue(TEXT("Indices preserve submission order and coordinate space"),
+					Mesh->GetInstanceTransform(Index, Shown, bWorldSpace)
+					&& Shown.GetLocation().Equals(FVector(Index * 13.0, Frame * 5.0, 1.0), 0.001));
+			}
+		}
+	}
 	return true;
 }
 

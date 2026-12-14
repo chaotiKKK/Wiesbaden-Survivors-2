@@ -59,6 +59,9 @@ struct FWS2WeaponSlotFacing
 	// apply a previous weapon's facing to a newly occupied slot.
 	UPROPERTY() FName WeaponId = NAME_None;
 	UPROPERTY() FVector2D Direction = FVector2D::ZeroVector;
+	// Server game time of contact. The other slots can finish their own
+	// animations even when multiple weapons fire in one replication update.
+	UPROPERTY() float FiredAt = -1.f;
 };
 
 USTRUCT()

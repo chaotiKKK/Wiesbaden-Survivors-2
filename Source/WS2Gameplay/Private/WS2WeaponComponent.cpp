@@ -8,6 +8,7 @@
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
 #include "WS2ProjectileCover.h"
+#include "WS2WeaponCadence.h"
 #include "WS2WeaponVisualProfile.h"
 #include "WS2WeaponFusion.h"
 #include "WS2PlayerPawn.h"
@@ -225,7 +226,7 @@ void UWS2WeaponComponent::StartDartThrow(const FVector2D& From, const FVector2D&
 	const FVector2D Offset = Target - From;
 	PendingDartOffset = Offset.IsNearlyZero() ? OwnerPawn->GetAimDir() * GetRange() : Offset;
 	bManualDartThrow = bFromInput;
-	Cooldown = WS2WeaponVisual::DartWindupSeconds;
+	Cooldown = WS2WeaponCadence::Windup(Cooldown, WS2WeaponVisual::DartWindupSeconds);
 	OwnerPawn->PrepareDartThrow(PendingDartOffset.GetValue().GetSafeNormal(), Cooldown, OwnerPawn->GetWeaponSlot(this));
 }
 
@@ -357,37 +358,27 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 
 	const bool bDart = DartRoundsRemaining != INDEX_NONE;
-	if (bDart)
+	Cooldown = WS2WeaponCadence::Advance(Cooldown, DeltaTime);
+	if (DartRoundsRemaining == 0 && Cooldown <= 0.f)
 	{
-		Cooldown = FMath::Max(0.f, Cooldown - DeltaTime);
-		if (DartRoundsRemaining == 0 && Cooldown == 0.f)
-		{
-			DartRoundsRemaining = WS2Dart::MagazineSize;
-			RefreshDartMagazineView();
-			TraceDartReload(*OwnerPawn, TEXT("ready"), DartRoundsRemaining);
-		}
-		if (OwnerPawn->bDown || GameMode->IsShopOpen())
-		{
-			CancelDartThrow();
-			return;
-		}
-		if (PendingDartOffset.IsSet())
-		{
-			if (Cooldown == 0.f)
-			{
-				const FVector2D From = OwnerPawn->GetArenaPos();
-				FireAt(From, ConsumePendingDartTarget(From), bManualDartThrow);
-			}
-			return;
-		}
+		Cooldown = 0.f;
+		DartRoundsRemaining = WS2Dart::MagazineSize;
+		RefreshDartMagazineView();
+		TraceDartReload(*OwnerPawn, TEXT("ready"), DartRoundsRemaining);
 	}
-	else
+	if (OwnerPawn->bDown || GameMode->IsShopOpen() || OwnerPawn->HasWaterAbilityPressure())
 	{
-		if (OwnerPawn->bDown)
+		CancelDartThrow();
+		return;
+	}
+	if (PendingDartOffset.IsSet())
+	{
+		if (Cooldown <= 0.f)
 		{
-			return;
+			const FVector2D From = OwnerPawn->GetArenaPos();
+			FireAt(From, ConsumePendingDartTarget(From), bManualDartThrow);
 		}
-		Cooldown -= DeltaTime;
+		return;
 	}
 	if (DartRoundsRemaining == 0 || Cooldown > (bDart ? WS2WeaponVisual::DartWindupSeconds : 0.f))
 	{
@@ -461,7 +452,8 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			const FVector2D ToTarget = Target - From;
 			const FVector2D AimDirection = ToTarget.GetSafeNormal();
 			const float FlightSeconds = FMath::Clamp(static_cast<float>(ToTarget.Size() / ProjectileSpeed)
-				+ (bDart ? WS2WeaponVisual::DartWindupSeconds : 0.f), 0.f, bDart ? 1.25f : 1.f);
+				+ (bDart ? WS2WeaponCadence::Windup(Cooldown, WS2WeaponVisual::DartWindupSeconds) : 0.f),
+				0.f, bDart ? 1.25f : 1.f);
 			FVector2D Lead = TargetVelocity * FlightSeconds;
 			if (bPierceTarget)
 			{
@@ -494,31 +486,32 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 void UWS2WeaponComponent::FireFromInput()
 {
-	if (DartRoundsRemaining == INDEX_NONE)
-	{
-		FireProofOnce();
-		return;
-	}
-	if (DartRoundsRemaining <= 0 || Cooldown > WS2WeaponVisual::DartWindupSeconds || PendingDartOffset.IsSet()
+	const bool bDart = DartRoundsRemaining != INDEX_NONE;
+	if (DartRoundsRemaining == 0 || Cooldown > (bDart ? WS2WeaponVisual::DartWindupSeconds : 0.f) || PendingDartOffset.IsSet()
 		|| !OwnerPawn || !OwnerPawn->HasAuthority() || OwnerPawn->bDown || !GameMode || GameMode->HasFinishedRun()
-		|| GameMode->IsShopOpen() || GetWorld()->IsPaused())
+		|| !Def || Def->Tiers.IsEmpty() || OwnerPawn->HasWaterAbilityPressure()
+		|| GameMode->IsShopOpen() || !GetWorld() || GetWorld()->IsPaused())
 	{
 		return;
 	}
 	if (AWS2Crowd* Crowd = GameMode->GetCrowd())
 	{
 		const FVector2D From = OwnerPawn->GetArenaPos();
-		// A manual throw must not inherit the smoothed aim's lag, so the base
-		// direction uses the instantaneous movement direction.
-		FVector2D BaseDir = OwnerPawn->GetLastMoveDirection();
+		FVector2D BaseDir = bDart ? OwnerPawn->GetLastMoveDirection() : OwnerPawn->GetAimDir();
 		if (BaseDir.IsNearlyZero())
 		{
 			BaseDir = OwnerPawn->GetAimDir();
 		}
 		FVector2D Target = From + BaseDir * 320.f;
-		// A manual throw may lean on a target, but only one inside the weapon's reach.
 		Crowd->FindNearestEnemy(From, GetRange(), Target);
-		StartDartThrow(From, Target, true);
+		if (bDart)
+		{
+			StartDartThrow(From, Target, true);
+		}
+		else
+		{
+			FireAt(From, Target, true);
+		}
 	}
 }
 
@@ -823,11 +816,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			From.X, From.Y, Target.X, Target.Y));
 	}
 
-	// Carry the frame-boundary overshoot into the next cooldown so the
-	// long-run cadence matches AttackInterval at any frame rate. Cap the
-	// carry at one interval: a long hitch must not queue a burst of shots.
-	const float Overshoot = FMath::Clamp(-Cooldown, 0.f, AttackInterval);
-	Cooldown = AttackInterval - Overshoot;
+	Cooldown = WS2WeaponCadence::AfterShot(Cooldown, AttackInterval);
 	if (bDart)
 	{
 		--DartRoundsRemaining;

@@ -229,13 +229,14 @@ void AWS2PlayerPawn::PlayWeaponAttack(const FString& Id, const FVector2D& Direct
 	WeaponFireView.WeaponId = FName(*Id);
 	WeaponFireView.WeaponSlot = ResolveWeaponSlot(Id, Slot);
 	WeaponFireView.Direction = Direction.IsNearlyZero() ? AimDir : Direction;
+	WeaponFireView.FiredAt = HeroAbilityNow();
 	if (CarriedWeaponFacings.IsValidIndex(WeaponFireView.WeaponSlot))
 	{
 		FWS2WeaponSlotFacing& SlotFacing = CarriedWeaponFacings[WeaponFireView.WeaponSlot];
 		SlotFacing.WeaponId = WeaponFireView.WeaponId;
 		SlotFacing.Direction = WeaponFireView.Direction.GetSafeNormal();
+		SlotFacing.FiredAt = WeaponFireView.FiredAt;
 	}
-	WeaponFireView.FiredAt = HeroAbilityNow();
 	WeaponFireView.bDartWindup = false;
 	if (!bFinishDartThrow)
 	{
@@ -265,19 +266,25 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 {
 	const FVector2D Facing = Direction.IsNearlyZero() ? FVector2D(1.0, 0.0) : Direction.GetSafeNormal();
 	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, false, 0.f);
-	TOptional<FVector> Hand = HeroAimGrip(Facing, Motion);
-	if (!Hand.IsSet() && bHeroHandPose && UseAnimatedGrip())
-	{
-		const int32 Frame = HeroLocomotionFrame(MovingPoseLeft > 0.f);
-		// FireAt computes effects before publishing the new attack sequence, so use its contact pose.
-		Hand = MakeHeroVisualPose(Facing, Motion, false).TransformPosition(WS2HeroHandPose::LocalHand(Frame, HeroVat->Extent));
-	}
-	// The VAT fallback has no rig hand. Sample the same stable body pose for the
-	// gameplay origin, not the leaned component that the player sees.
-	const FTransform StableBody = MakeHeroVisualPose(Facing, Motion, false);
 	const int32 RingSlot = ResolveWeaponSlot(Id, Slot);
-	const FTransform Pose = RingSlot == INDEX_NONE ? HeldWeaponPose(Body, Facing, Motion, Hand, &StableBody)
-		: WeaponRingPose(RingSlot, Facing, Motion);
+	FTransform Pose;
+	if (RingSlot != INDEX_NONE)
+	{
+		Pose = WeaponRingPose(RingSlot, Facing, Motion);
+	}
+	else
+	{
+		// Only hand-mounted equipment needs a bone or VAT sample. Keep the
+		// authority's muzzle independent from the cosmetic lean.
+		TOptional<FVector> Hand = HeroAimGrip(Facing, Motion);
+		const FTransform StableBody = MakeHeroVisualPose(Facing, Motion, false);
+		if (!Hand.IsSet() && bHeroHandPose && UseAnimatedGrip())
+		{
+			const int32 Frame = HeroLocomotionFrame(MovingPoseLeft > 0.f);
+			Hand = StableBody.TransformPosition(WS2HeroHandPose::LocalHand(Frame, HeroVat->Extent));
+		}
+		Pose = HeldWeaponPose(Body, Facing, Motion, Hand, &StableBody);
+	}
 	FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
 	if (CarriedFusionRecipeIds.IsValidIndex(RingSlot) && !CarriedFusionRecipeIds[RingSlot].IsNone())
 	{
@@ -312,7 +319,19 @@ TOptional<FVector> AWS2PlayerPawn::GetRenderedWeaponEmitter(const FString& Id, E
 		Look.StartsWith(Id + TEXT("|")) || (Look == Id);
 	if (!HeldWeapon || !bHeldMatchesId || !HeldWeapon->IsVisible())
 	{
-		return {};
+		// A maintained stream outlives the shot that started it. Follow the
+		// visible slot when a different weapon takes over the primary mesh.
+		const int32 Slot = ResolveWeaponSlot(Id, INDEX_NONE);
+		const UStaticMeshComponent* Carry = CarriedWeapons.IsValidIndex(Slot) ? CarriedWeapons[Slot].Get() : nullptr;
+		if (!Carry || !Carry->IsVisible() || Carry->bHiddenInGame || !Carry->GetStaticMesh()
+			|| LoadedCarriedWeaponIds[Slot] != FName(*Id))
+		{
+			return {};
+		}
+		const FName Recipe = LoadedCarriedFusionRecipeIds[Slot];
+		const FVector Fused = Recipe.IsNone() ? FVector::ZeroVector : WS2WeaponVisual::FusedEmitterLocal(Recipe.ToString());
+		return Carry->GetComponentTransform().TransformPosition(Fused.IsNearlyZero()
+			? WS2WeaponVisual::EmitterLocal(Id, Style) : Fused);
 	}
 	FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
 	const int32 Separator = Look.Find(TEXT("|"));
@@ -362,7 +381,11 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 				MeshPath = FusedPath;
 			}
 		}
-		UStaticMesh* Mesh = Key.IsNone() ? nullptr : LoadObject<UStaticMesh>(nullptr, *MeshPath);
+		// A change of active slot usually just reuses an already loaded carry mesh.
+		const bool bReuse = CarriedWeapons.IsValidIndex(HeldSlot) && LoadedCarriedWeaponIds[HeldSlot] == Key
+			&& LoadedCarriedFusionRecipeIds[HeldSlot] == FusionRecipeId;
+		UStaticMesh* Mesh = bReuse ? CarriedWeapons[HeldSlot]->GetStaticMesh() : nullptr;
+		if (!Mesh && !Key.IsNone()) Mesh = LoadObject<UStaticMesh>(nullptr, *MeshPath);
 		HeldWeapon->SetStaticMesh(Mesh);
 		if (!HasAuthority() && Def)
 		{
@@ -401,10 +424,14 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	const WS2WeaponVisual::FAttackPose Motion = bDartReloading
 		? WS2WeaponVisual::ReloadPose(Id, ReloadProgress)
 		: WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
-	TOptional<FVector> Hand = HeroRigGrip(BodyFacingDirection(), Motion, true);
-	if (!Hand.IsSet() && bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
+	TOptional<FVector> Hand;
+	if (HeldSlot == INDEX_NONE)
 	{
-		Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
+		Hand = HeroRigGrip(BodyFacingDirection(), Motion, true);
+		if (!Hand.IsSet() && bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
+		{
+			Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
+		}
 	}
 	HeldWeapon->SetRelativeTransform(HeldSlot == INDEX_NONE ? HeldWeaponPose(Body, Facing, Motion, Hand)
 		: WeaponRingPose(HeldSlot, Facing, Motion));
@@ -615,6 +642,7 @@ void AWS2PlayerPawn::UpdateBladeForeground()
 
 void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 {
+	const float Now = HeroAbilityNow();
 	for (int32 Slot = 0; Slot < CarriedWeapons.Num(); ++Slot)
 	{
 		UStaticMeshComponent* Carry = CarriedWeapons[Slot];
@@ -655,13 +683,39 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 		}
 
 		const UStaticMesh* Mesh = Carry->GetStaticMesh();
-		const bool bVisible = !bDown && Mesh && Slot != HeldSlot;
+		const FWS2WeaponSlotFacing* Shot = CarriedWeaponFacings.IsValidIndex(Slot) ? &CarriedWeaponFacings[Slot] : nullptr;
+		const bool bHasShot = Shot && Shot->WeaponId == Id && Shot->FiredAt >= 0.f && Shot->FiredAt != InterruptedFireAt;
+		const float Age = bHasShot ? FMath::Max(0.f, Now - Shot->FiredAt) : 0.f;
+		const bool bReleased = bHasShot && ((Id == TEXT("dart") && Age < 0.044f)
+			|| (Id == TEXT("getraenkekisten") && Age < 0.30f));
+		const bool bVisible = !bDown && Mesh && Slot != HeldSlot && !bReleased;
 		Carry->SetHiddenInGame(!bVisible);
 		if (!bVisible)
 		{
 			continue;
 		}
 		const FVector2D Facing = WS2WeaponSlotPresentation::Facing(CarriedWeaponFacings, Slot, Id, WeaponRingDirection(Slot));
-		Carry->SetRelativeTransform(WeaponRingPose(Slot, Facing, WS2WeaponVisual::FAttackPose{}));
+		WS2WeaponVisual::FAttackPose Motion{};
+		if (Id == TEXT("dart") && WeaponFireView.bDartReloading)
+		{
+			Motion = WS2WeaponVisual::ReloadPose(TEXT("dart"),
+				1.f - FMath::Clamp(GetDartReloadSecondsLeft() / WS2Dart::ReloadSeconds, 0.f, 1.f));
+		}
+		else if (bHasShot && Age < 0.4f)
+		{
+			// The longest authored return currently lasts 360 ms. Slots which
+			// have settled need no database lookup or per-frame pose sampling.
+			if (const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Id.ToString()))
+			{
+				const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Def->Kind,
+					Def->Tiers.IsEmpty() ? FString() : Def->Tiers[0].Element);
+				const bool bSwing = Def->Kind == TEXT("melee");
+				if (Age < WS2WeaponVisual::AttackDuration(Def->Id, Style, bSwing))
+				{
+					Motion = WS2WeaponVisual::AttackPose(Def->Id, Style, bSwing, Age);
+				}
+			}
+		}
+		Carry->SetRelativeTransform(WeaponRingPose(Slot, Facing, Motion));
 	}
 }

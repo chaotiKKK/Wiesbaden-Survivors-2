@@ -240,10 +240,6 @@ void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
 		return;
 	}
 
-	for (auto& Pair : ClientProjectileLayers)
-	{
-		Pair.Value.Reset();
-	}
 	DisplayedProjectilePoses.Reset();
 	ProjectileBlendAge = FMath::Min(ProjectileBlendAge + DeltaSeconds, ProjectileBlendDuration);
 	const double Alpha = Progress(ProjectileBlendAge, ProjectileBlendDuration);
@@ -261,7 +257,7 @@ void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
 		FProjectile ClientProof;
 		ClientProof.Vel = FVector2D(Row.Vel.X, Row.Vel.Y);
 		RenderWeaponProjectile(Pose.Position, Row.Radius, Row.Style, Row.Silhouette, Pose.Heading,
-			Camera, &ClientProof, &ClientProjectileLayers, Pose.Pitch);
+			Camera, &ClientProof, &ProjectileInstanceLayers, Pose.Pitch);
 		if (bTraceMotion && Row.Silhouette == EWS2ProjectileSilhouette::Dart)
 		{
 			WS2PackageTrace::Write(FString::Printf(
@@ -273,23 +269,15 @@ void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
 		}
 	}
 
-	for (const auto& Pair : ClientProjectileLayers)
+	FlushWeaponProjectileLayers();
+}
+
+void AWS2Crowd::FlushWeaponProjectileLayers()
+{
+	for (auto& Pair : ProjectileInstanceLayers)
 	{
 		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindChecked(Pair.Key).Get();
-		const TArray<FTransform>& Instances = Pair.Value;
-		if (Layer->GetInstanceCount() != Instances.Num())
-		{
-			Layer->ClearInstances();
-			if (!Instances.IsEmpty())
-			{
-				Layer->AddInstances(Instances, false, false, false);
-			}
-		}
-		else if (!Instances.IsEmpty())
-		{
-			// Transform changes already queue an instance-data update in UE 5.8.
-			Layer->BatchUpdateInstancesTransforms(0, Instances, false, false, true);
-		}
+		FlushInstanceLayer(*Layer, Pair.Value);
 	}
 }
 
@@ -381,6 +369,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			Layer->SetupAttachment(Root);
 			Layer->SetStaticMesh(Shape);
 			Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Layer->SetGenerateOverlapEvents(false);
 			Layer->SetCanEverAffectNavigation(false);
 			Layer->SetCastShadow(false);
 			if (UMaterialInterface* Base = bAuthoredPart ? nullptr : WeaponRenderColor.Get())

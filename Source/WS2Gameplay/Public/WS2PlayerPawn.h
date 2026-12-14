@@ -5,6 +5,7 @@
 #include "WS2Data.h"
 #include "WS2RunState.h"
 #include "WS2FootstepCadence.h"
+#include "WS2MovementInput.h"
 #include "WS2WeaponVisualTypes.h"
 #include "WS2PlayerPawn.generated.h"
 
@@ -137,6 +138,7 @@ public:
 	bool IsProtectedFromPoison() const;
 	void RunHeroAbilityProof(AWS2GameMode& GameMode);
 	void RequestEvade();
+	void CancelEvadeInput() { EvadeInput.Reset(); }
 	float GetEvadeCooldownLeft() const;
 	bool IsEvading() const;
 	/** Remaining seconds of the perfect-dodge fire-rate surge, zero when inactive. */
@@ -407,6 +409,8 @@ private:
 	bool bFootstepSoundsLoaded = false;
 
 	FVector2D InputVector = FVector2D::ZeroVector;
+	FWS2MoveCadence MoveCadence;
+	TWeakObjectPtr<AWS2Arena> MovementArena;
 	FVector2D RemoteInput = FVector2D::ZeroVector;
 	FVector2D LastAbilityMove = FVector2D::ZeroVector;
 	/** Direction of the last real movement step; the aim follows it when no enemy is in reach. */
@@ -419,7 +423,7 @@ private:
 	double EvadeGoalDistance = 0.0;
 	double EvadeTravelled = 0.0;
 	float EvadeElapsed = 0.f;
-	bool bEvadeRequested = false;
+	FWS2EvadeInput EvadeInput;
 	UPROPERTY(Replicated)
 	float EvadeReadyAt = 0.f;
 	UPROPERTY(Replicated)

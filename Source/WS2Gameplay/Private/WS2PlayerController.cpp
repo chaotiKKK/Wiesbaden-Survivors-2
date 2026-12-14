@@ -3031,7 +3031,7 @@ bool AWS2PlayerController::IsTouchActionEnabled(WS2Touch::EAction Action) const
 			&& HudState->Ability.CooldownLeft <= KINDA_SMALL_NUMBER;
 	case E::Evade:
 		return HudState.IsValid() && HudState->bEvadeAvailable
-			&& HudState->EvadeCooldownLeft <= KINDA_SMALL_NUMBER;
+			&& HudState->EvadeCooldownLeft <= FWS2EvadeInput::BufferSeconds + KINDA_SMALL_NUMBER;
 	default:
 		return true;
 	}
@@ -5314,6 +5314,10 @@ void AWS2PlayerController::TogglePause()
 
 	// Only the local solo run can be paused. LAN clients and hosts share the
 	// same menu while the authoritative world continues playing.
+	if (AWS2PlayerPawn* LocalPawn = GetPawn<AWS2PlayerPawn>())
+	{
+		LocalPawn->CancelEvadeInput();
+	}
 	if (GetNetMode() == NM_Standalone && !UGameplayStatics::IsGamePaused(this))
 	{
 		bPausedByMe = SetPause(true);
@@ -5430,9 +5434,15 @@ void AWS2PlayerController::RequestFire()
 	}
 }
 
+bool AWS2PlayerController::CanRequestEvade() const
+{
+	return IsLocalController() && !bMenuVisible && !PauseWidget.IsValid() && !bLanChatOpen
+		&& !HasRunOutcome() && (!HudState.IsValid() || !HudState->bShopOpen);
+}
+
 void AWS2PlayerController::RequestEvade()
 {
-	if (!IsLocalController() || bMenuVisible || PauseWidget.IsValid() || HasRunOutcome() || (HudState.IsValid() && HudState->bShopOpen))
+	if (!CanRequestEvade())
 	{
 		return;
 	}
