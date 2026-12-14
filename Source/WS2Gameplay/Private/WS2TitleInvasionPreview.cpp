@@ -15,9 +15,9 @@
 
 namespace
 {
-	const FVector InvasionStageLocation(35000.0, 0.0, 0.0);
+	const FVector PreviewStageLocation(35000.0, 0.0, 0.0);
 	template <typename T>
-	T* AddComponent(AActor& Owner, USceneComponent& Root, const TCHAR* Name)
+	T* AddPreviewComponent(AActor& Owner, USceneComponent& Root, const TCHAR* Name)
 	{
 		T* Part = NewObject<T>(&Owner, FName(Name), RF_Transient);
 		Part->SetMobility(EComponentMobility::Movable);
@@ -25,7 +25,7 @@ namespace
 		Owner.AddInstanceComponent(Part);
 		return Part;
 	}
-	void ConfigureMesh(UStaticMeshComponent& Part)
+	void ConfigurePreviewMesh(UStaticMeshComponent& Part)
 	{
 		Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part.SetCanEverAffectNavigation(false);
@@ -62,7 +62,7 @@ bool SWS2TitleInvasionPreview::CreateStage()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Params.ObjectFlags |= RF_Transient;
-	AActor* LocalStage = LocalWorld->SpawnActor<AActor>(InvasionStageLocation, FRotator::ZeroRotator, Params);
+	AActor* LocalStage = LocalWorld->SpawnActor<AActor>(PreviewStageLocation, FRotator::ZeroRotator, Params);
 	if (!LocalStage) { return false; }
 	Stage = LocalStage;
 	LocalStage->SetActorEnableCollision(false);
@@ -71,15 +71,15 @@ bool SWS2TitleInvasionPreview::CreateStage()
 	LocalStage->SetRootComponent(Root);
 	LocalStage->AddInstanceComponent(Root);
 	Root->RegisterComponent();
-	LocalStage->SetActorLocation(InvasionStageLocation);
+	LocalStage->SetActorLocation(PreviewStageLocation);
 
 	const FVector Extent = ShipMesh->GetBounds().BoxExtent;
 	const float ShipScale = 110.f / FMath::Max(1.f, static_cast<float>(FMath::Max(Extent.X, Extent.Y) * 2.0));
 	for (int32 Index = 0; Index < 3; ++Index)
 	{
 		const FString Name = FString::Printf(TEXT("TitleShip%d"), Index);
-		UStaticMeshComponent* Ship = AddComponent<UStaticMeshComponent>(*LocalStage, *Root, *Name);
-		ConfigureMesh(*Ship);
+		UStaticMeshComponent* Ship = AddPreviewComponent<UStaticMeshComponent>(*LocalStage, *Root, *Name);
+		ConfigurePreviewMesh(*Ship);
 		Ship->SetStaticMesh(ShipMesh);
 		Ship->SetRelativeScale3D(FVector(ShipScale * (Index == 0 ? 1.f : 0.58f)));
 		Ship->RegisterComponent();
@@ -93,8 +93,8 @@ bool SWS2TitleInvasionPreview::CreateStage()
 		for (int32 Index = 0; Index < 3; ++Index)
 		{
 			const FString Name = FString::Printf(TEXT("TitleCloud%d"), Index);
-			UStaticMeshComponent* Cloud = AddComponent<UStaticMeshComponent>(*LocalStage, *Root, *Name);
-			ConfigureMesh(*Cloud);
+			UStaticMeshComponent* Cloud = AddPreviewComponent<UStaticMeshComponent>(*LocalStage, *Root, *Name);
+			ConfigurePreviewMesh(*Cloud);
 			Cloud->SetStaticMesh(Plane);
 			Cloud->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
 			Cloud->SetRelativeScale3D(FVector(3.4f, 2.4f, 1.f));
@@ -111,7 +111,7 @@ bool SWS2TitleInvasionPreview::CreateStage()
 	UMaterialInterface* SparkMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2Color.M_WS2Color"), nullptr, LOAD_NoWarn);
 	if (SparkMesh && SparkMaterial)
 	{
-		UInstancedStaticMeshComponent* Effect = AddComponent<UInstancedStaticMeshComponent>(*LocalStage, *Root, TEXT("TitleSparks"));
+		UInstancedStaticMeshComponent* Effect = AddPreviewComponent<UInstancedStaticMeshComponent>(*LocalStage, *Root, TEXT("TitleSparks"));
 		Effect->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Effect->SetCanEverAffectNavigation(false);
 		Effect->SetCastShadow(false);
@@ -125,7 +125,7 @@ bool SWS2TitleInvasionPreview::CreateStage()
 		for (int32 Index = 0; Index < 12; ++Index) { Effect->AddInstance(FTransform::Identity); }
 		Sparks = Effect;
 	}
-	UPointLightComponent* Light = AddComponent<UPointLightComponent>(*LocalStage, *Root, TEXT("TitleInvasionLight"));
+	UPointLightComponent* Light = AddPreviewComponent<UPointLightComponent>(*LocalStage, *Root, TEXT("TitleInvasionLight"));
 	Light->SetRelativeLocation(FVector(-180, 0, 160));
 	Light->SetCastShadows(false);
 	Light->SetAttenuationRadius(900.f);
@@ -134,7 +134,7 @@ bool SWS2TitleInvasionPreview::CreateStage()
 	Light->SetLightColor(FLinearColor(.72f, .47f, 1.f));
 	Light->RegisterComponent();
 
-	USceneCaptureComponent2D* Camera = AddComponent<USceneCaptureComponent2D>(*LocalStage, *Root, TEXT("TitleInvasionCapture"));
+	USceneCaptureComponent2D* Camera = AddPreviewComponent<USceneCaptureComponent2D>(*LocalStage, *Root, TEXT("TitleInvasionCapture"));
 	Camera->SetRelativeLocation(FVector(-500, 0, 95));
 	Camera->SetRelativeRotation((FVector(0, 0, 60) - Camera->GetRelativeLocation()).Rotation());
 	Camera->FOVAngle = 40.f;
