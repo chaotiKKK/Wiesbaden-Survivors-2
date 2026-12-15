@@ -50,8 +50,19 @@ Branch `ws2/gamefeel-1.1.25-20261214`, Basis ist das veröffentlichte Release
 - Sichtprüfung der Aufnahmen: Ring, zwei Strahlen, Kettenblitze mit Funke,
   Fusion und laufende Welle sind sichtbar.
 
+## Build und Pakete
+
+- Windows-Shipping-Build: `PASS`, `Result: Succeeded`.
+- Windows BuildCookRun: `PASS`, `BUILD SUCCESSFUL`, Staging
+  `Dist/Release-1.1.26`.
+- Windows-Paket: 24 Payload-Dateien, `--verify` und `--check-docs` bestanden.
+- Android ARM64 Shipping (ETC2): `Android package verified`, Version 1.1.26,
+  Versionscode 43.
+- Paket-Smoke-Test: Solo-Lauf `kurpark` bis Welle 20 mit Sieg
+  (`RUN OUTCOME outcome=victory wave=20 kills=571`), Manifest 24/24.
+
 ## Noch offen
 
-Shipping-Build, Windows-Paket, Android-APK, Paket-Smoke-Test,
-Update-Simulation, Tag und Veröffentlichung. Diese Punkte werden nach dem
-Build in `Docs/Release/v1.1.26/NOTIZEN.md` eingetragen.
+Update-Simulation 1.1.25 auf 1.1.26, Tag und Veröffentlichung. Diese Punkte
+werden nach dem Upload in `Docs/Release/v1.1.26/NOTIZEN.md` und `HANDOFF.md`
+eingetragen.

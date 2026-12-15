@@ -1161,7 +1161,9 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	TickWeaponAudioProof(RealTime);
 	TickReloadProof(RealTime);
 	WeaponRateProof.Tick(*this, RealTime);
+#if !UE_BUILD_SHIPPING
 	MuzzleProof.Tick(*this, RealTime);
+#endif
 	TickShopIntermissionProof();
 	TickCampaignProof();
 	TickRunOutcomeProof();

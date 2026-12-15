@@ -35,10 +35,13 @@ Die ausführliche Einordnung steht in
 
 ## Prüfstatus
 
-Windows und Android werden lokal mit Unreal Engine 5.9 aus demselben Stand
+Windows und Android wurden lokal mit Unreal Engine 5.9 aus demselben Stand
 gebaut.
 
-- Editor-Build, Windows-Shipping-Build und BuildCookRun: siehe Paketprüfung.
+- Editor- und Windows-Shipping-Build: `Result: Succeeded`. Windows
+  BuildCookRun: `BUILD SUCCESSFUL`.
+- Android ARM64 Shipping: gebaut, `Android package verified`, Version 1.1.26,
+  Versionscode 43.
 - Unreal-Automation: 107 Tests, alle `Success` (Beleg
   `Saved/WS2/MuzzleProof/automation_full.log`).
 - Mündungsprüfung: 60 Aufnahmen, 60 geprüft. Editorlauf 1280×720 und 1024×768.
@@ -49,6 +52,10 @@ gebaut.
   0,0000 cm; nach Waffenwechsel im Strahl 1 Strahl.
 - LAN-Client: zwei getrennte Prozesse über 127.0.0.1. Der Client zeichnet beide
   Ströme aus den beiden eigenen Ringdüsen (`tip_delta=0.000`).
+- Paket-Smoke-Test aus dem Windows-ZIP: entpackt, 24/24 Manifestzeilen
+  stimmen. Solo-Lauf `kurpark`, Wellen 1 bis 20 als Kampfbericht,
+  `RUN OUTCOME outcome=victory wave=20 kills=571`. Beleg:
+  `Build/smoke-1.1.26/report.json` und `Build/smoke-1.1.26/trace.log`.
 - Sichtprüfung: Aufnahmen aus dem echten Spiel Lauf (Ring, zwei Strahlen,
   Kettenblitze, Fusion, Welle).
 
@@ -56,8 +63,7 @@ gebaut.
 
 | Datei | Byte | SHA-256 |
 | --- | --- | --- |
-| `WiesbadenSurvivors2-1.1.26-Windows-x64.zip` | wird eingetragen | wird eingetragen |
-| `WiesbadenSurvivors2-1.1.26.zip` | wird eingetragen | wird eingetragen |
-| `WiesbadenSurvivors2-1.1.26-debug-symbols.zip` | wird eingetragen | wird eingetragen |
-| `WiesbadenSurvivors2-1.1.26-engine-extras.zip` | wird eingetragen | wird eingetragen |
-| `WiesbadenSurvivors2-1.1.26-Android-arm64.apk` | wird eingetragen | wird eingetragen |
+| `WiesbadenSurvivors2-1.1.26.zip` | 449552161 | `5B7A6F49205F6D09856BFF663D3DD128E86273807B971996179BD719C34781F1` |
+| `WiesbadenSurvivors2-1.1.26-debug-symbols.zip` | 74197533 | `83530303D0D4FCD630D746E2B4E162B9D37EA40DC109D5014960CBAB2EE761A4` |
+| `WiesbadenSurvivors2-1.1.26-engine-extras.zip` | 21828121 | `8D06BD881ACCDAB5746CF8DFEF3FB57369E274B7F79DF810A0F5FECAEF7B3F6B` |
+| `WiesbadenSurvivors2-1.1.26-Android-arm64.apk` | 292520967 | `35001E5633C745BCBC3437B4AFE68D5403727F847DB31649255A40279B0EA772` |

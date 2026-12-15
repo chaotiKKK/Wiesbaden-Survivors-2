@@ -1,3 +1,25 @@
+## Kandidat 1.1.26: Mündungsquellen, Löschwasser und Ring (15. Dezember 2026)
+
+Der Branch `ws2/gamefeel-1.1.25-20261214` steht auf Commit `ed8058f`.
+Version 1.1.26, Android-Versionscode 43. Basis ist das veröffentlichte
+Release 1.1.25.
+
+**Neu:** Mündungsfeuer, Projektile, Kettenblitze und Löschwasserstrahlen starten
+am vorderen Ende des gezeichneten Waffenmodells. Zwei Löschwasserwaffen halten
+zwei Ströme; Wasser spritzt am getroffenen Gegner. Der Ring ist kompakter
+(Radius 56, Höhe 60, Größe 0,72) und die gehaltene Waffe bleibt im Ring.
+Kettenwaffen haben eigene Mündungsfunken und Blitzfarben. Details:
+[Docs/Release-1.1.26.md](Docs/Release-1.1.26.md).
+
+**Geprüft:** Editor-Build `PASS`; 107 Unreal-Automationstests alle `Success`
+(neu: `WS2.Combat.WeaponRing.GripMount`); Laufzeitbeweis 60/60 Aufnahmen bei
+1280×720 und 1024×768 mit Mündung = Modellvorderende 0,0000; zwei getrennte
+Ströme im laufenden Wellenbetrieb; LAN-Client zeichnet beide Ströme aus beiden
+Ringdüsen (`tip_delta=0.000`). Belege unter `Saved/WS2/MuzzleProof/`.
+
+**Offen:** Shipping-Build, Windows-Paket, Android-APK, Paket-Smoke-Test,
+Update-Simulation, Tag und Veröffentlichung. Der Build läuft.
+
 ## Veröffentlichtes Release 1.1.25 (14. Dezember 2026, 23:00)
 
 Version 1.1.25 ist öffentlich:
