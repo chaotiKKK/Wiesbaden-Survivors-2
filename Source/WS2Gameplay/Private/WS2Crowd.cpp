@@ -2379,6 +2379,54 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 		UpdateLocalCitySightlines(DeltaSeconds, bBossDefeatShot);
 		RenderWeaponEffects(NetWeaponFx);
 		RenderEnemyDefeats(NetWeaponFx);
+#if !UE_BUILD_SHIPPING
+		// Dev-only client check: every replicated stream must be drawn from the
+		// pipe of its own ring slot on this client, not from a stale world point.
+		static const bool bMuzzleClientTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2muzzleclienttrace"));
+		if (bMuzzleClientTrace && !NetWeaponFx.IsEmpty())
+		{
+			static double NextClientTrace = 0.0;
+			static int32 ClientTraceCount = 0;
+			const double ClientNow = GetWorld()->GetTimeSeconds();
+			if (ClientNow >= NextClientTrace && ClientTraceCount < 240)
+			{
+				NextClientTrace = ClientNow + 0.25;
+				++ClientTraceCount;
+				int32 Streams = 0;
+				FString Line;
+				for (const FWS2WeaponFx& Fx : NetWeaponFx)
+				{
+					if (Fx.WaterHoseSeconds <= 0.f || !Fx.WaterHoseOwner)
+					{
+						continue;
+					}
+					++Streams;
+					const FString Id = Fx.WaterHoseId.IsNone() ? FString(TEXT("loeschwasser")) : Fx.WaterHoseId.ToString();
+					const TOptional<FVector> Rendered = Fx.WaterHoseOwner->GetRenderedWeaponEmitter(Id, EWS2WeaponStyle::Water, Fx.WaterHoseSlot);
+					const UStaticMeshComponent* Comp = Fx.WaterHoseOwner->GetRenderedWeaponComponent(Id, Fx.WaterHoseSlot);
+					const FVector Start(Fx.Start.X, Fx.Start.Y, Fx.StartHeight);
+					double TipDelta = -1.0;
+					if (Comp && Comp->GetStaticMesh() && Rendered.IsSet())
+					{
+						const FBox Box = Comp->GetStaticMesh()->GetBoundingBox();
+						const FVector Size = Box.GetSize();
+						int32 Axis = 0;
+						if (Size.Y > Size[Axis]) Axis = 1;
+						if (Size.Z > Size[Axis]) Axis = 2;
+						FVector Local = WS2WeaponVisual::MuzzleLocal(Id, EWS2WeaponStyle::Water);
+						Local[Axis] = Box.Max[Axis];
+						TipDelta = FVector::Dist(Rendered.GetValue(), Comp->GetComponentTransform().TransformPosition(Local));
+					}
+					Line += FString::Printf(TEXT(" slot=%d id=%s start=(%.2f,%.2f,%.2f) rendered=%s tip_delta=%.3f"),
+						Fx.WaterHoseSlot, *Id, Start.X, Start.Y, Start.Z,
+						Rendered.IsSet() ? *FString::Printf(TEXT("(%.2f,%.2f,%.2f)"), Rendered->X, Rendered->Y, Rendered->Z) : TEXT("none"),
+						TipDelta);
+				}
+				WS2PackageTrace::Write(FString::Printf(TEXT("MUZZLE PROOF CLIENT role=client time=%.3f streams=%d fx=%d%s"),
+					ClientNow, Streams, NetWeaponFx.Num(), *Line));
+			}
+		}
+#endif
 		return;
 	}
 	if (!Arena || Players.Num() == 0 || (GameMode && GameMode->HasFinishedRun()))

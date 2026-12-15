@@ -101,7 +101,9 @@ public:
 	FVector GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style, int32 Slot = INDEX_NONE);
 	int32 GetWeaponSlot(const UWS2WeaponComponent* Candidate) const;
 	int32 ResolveWeaponSlot(const FString& Id, int32 PreferredSlot = INDEX_NONE) const;
-	TOptional<FVector> GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const;
+	TOptional<FVector> GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style, int32 Slot = INDEX_NONE) const;
+	/** The mesh component that currently draws this weapon slot, or null. */
+	const UStaticMeshComponent* GetRenderedWeaponComponent(const FString& Id, int32 Slot = INDEX_NONE) const;
 	FVector GetEyeBeamOrigin(const FVector2D& Direction) const;
 	FString GetPresentedWeaponId() const;
 	bool GetActiveBladeEdge(FVector& Grip, FVector& Tip, float& Opacity, bool& bSaw) const;
@@ -250,11 +252,14 @@ public:
 
 private:
 	friend class FWS2HeroRunAttackContinuityTest;
+	friend class FWS2RingWeaponMuzzleTest;
 	friend class FWS2BodyFacingTest;
 	friend class FWS2MovementStepTest;
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionPresentationTest;
 	friend class FWS2FusionGameplayTest;
+	friend struct FWS2WeaponMuzzleProof;
+	friend class UWS2WeaponComponent;
 	void RefreshWeaponLoadout();
 	int32 WeaponSynergyCount = 0;
 	TMap<FString, float> AppliedWeaponSynergy;

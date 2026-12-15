@@ -48,6 +48,64 @@ bool FWS2WaterJetTimingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a pressure tick refreshes the same stream"), Crowd->ActiveWeaponFx.Num(), 1);
 	TestEqual(TEXT("flow animation is not restarted by a pressure tick"), Crowd->ActiveWeaponFx.Last().StartedAt, StartedAt);
 
+	// Two hose weapons must keep two streams, each with its own nozzle.
+	const FVector SecondNozzle(Arena->ArenaToWorld(FVector2D(-35.0, 0.0)), 55.0);
+	Crowd->SustainWaterHose(*Pawn, SecondNozzle, Target, 0.30f, 20.f, 3, FName(TEXT("loeschwasser")));
+	TestEqual(TEXT("a second hose weapon opens its own stream"), Crowd->ActiveWeaponFx.Num(), 2);
+	const FWS2WeaponFx* SecondStream = Crowd->ActiveWeaponFx.FindByPredicate([](const FWS2WeaponFx& Fx)
+	{
+		return Fx.WaterHoseSlot == 3;
+	});
+	TestTrue(TEXT("each hose keeps its own nozzle"),
+		SecondStream && SecondStream->Start.Equals(FVector2D(SecondNozzle)));
+	TestTrue(TEXT("the first hose keeps its own stream"),
+		Crowd->ActiveWeaponFx[0].WaterHoseSlot == INDEX_NONE);
+	Crowd->SustainWaterHose(*Pawn, SecondNozzle, Target, 0.30f, 20.f, 3, FName(TEXT("loeschwasser")));
+	TestEqual(TEXT("a second pressure tick keeps both streams alive"), Crowd->ActiveWeaponFx.Num(), 2);
+
+	// A jet that crosses an enemy sprays on that body, not only on the ground
+	// at its far end. The damage reach stays unchanged.
+	{
+		AWS2Crowd::FEnemy Dummy;
+		Dummy.bAlive = true;
+		Dummy.Pos = FVector2D(180.0, 0.0);
+		Dummy.Radius = 12.f;
+		Dummy.Hp = Dummy.MaxHp = 100000.f;
+		Crowd->Enemies.Add(Dummy);
+		const FVector2D BodyReach = Crowd->SustainWaterHose(*Pawn, Nozzle, Target, 0.30f, 20.f);
+		TestEqual(TEXT("an enemy does not shorten the damage reach"), BodyReach, Target);
+		const FWS2WeaponFx* BodySplash = nullptr;
+		for (int32 Index = Crowd->ActiveWeaponFx.Num() - 1; Index >= 0; --Index)
+		{
+			const FWS2WeaponFx& Fx = Crowd->ActiveWeaponFx[Index];
+			if (Fx.Kind == EWS2WeaponFxKind::Impact && Fx.Style == EWS2WeaponStyle::Water)
+			{
+				BodySplash = &Fx;
+				break;
+			}
+		}
+		TestNotNull(TEXT("an enemy contact produces a water splash"), BodySplash);
+		if (BodySplash)
+		{
+			TestTrue(TEXT("the enemy splash sits on the hit body"),
+				FVector2D::Distance(BodySplash->Start, Arena->ArenaToWorld(FVector2D(180.0, 0.0))) < 2.0);
+			TestTrue(TEXT("the enemy splash sits at chest height, not on the floor"),
+				BodySplash->StartHeight > 35.f && BodySplash->StartHeight < 90.f);
+		}
+		Crowd->Enemies.Pop(EAllowShrinking::No);
+	}
+
+	// The hose muzzle must sit inside the drawn pipe.
+	const FVector Muzzle = MuzzleLocal(TEXT("loeschwasser"), EWS2WeaponStyle::Water);
+	TestTrue(TEXT("the hose muzzle points forward"), Muzzle.X > 1.0);
+	if (const UStaticMesh* HoseMesh = LoadObject<UStaticMesh>(nullptr,
+		*StarterMeshPath(ModelId(TEXT("loeschwasser"), EWS2WeaponStyle::Water))))
+	{
+		const FBox HoseBox = HoseMesh->GetBoundingBox();
+		TestTrue(TEXT("the hose muzzle never floats ahead of the model tip"),
+			HoseBox.IsValid && HoseBox.IsInsideOrOn(Muzzle));
+	}
+
 	FWS2WeaponFx MotionSample;
 	MotionSample.Start = FVector2D(0.0, 80.0);
 	MotionSample.End = FVector2D(420.0, 80.0);

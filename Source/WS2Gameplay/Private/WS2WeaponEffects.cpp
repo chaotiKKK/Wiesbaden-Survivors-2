@@ -263,7 +263,7 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 }
 
 FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
-	float PressureInterval, float Radius)
+	float PressureInterval, float Radius, int32 Slot, FName WeaponId)
 {
 	if (!HasAuthority() || !Arena || Nozzle.ContainsNaN() || Target.ContainsNaN())
 	{
@@ -274,14 +274,17 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 	const bool bBlocked = WS2ProjectileCover::FirstContact(Start, Target, 0.f, Arena->Blocks, Cut);
 	const FVector2D End = bBlocked ? Cut.Point : Target;
 	const float Now = GetWorld()->GetTimeSeconds();
-	FWS2WeaponFx* Stream = ActiveWeaponFx.FindByPredicate([&HosePawn](const FWS2WeaponFx& Effect)
+	// One stream per weapon slot. Two hose weapons must not share a jet and
+	// must not take over each other's muzzle.
+	FWS2WeaponFx* Stream = ActiveWeaponFx.FindByPredicate([&HosePawn, Slot, WeaponId](const FWS2WeaponFx& Effect)
 	{
-		return Effect.WaterHoseOwner == &HosePawn;
+		return Effect.WaterHoseOwner == &HosePawn && Effect.WaterHoseSlot == Slot
+			&& Effect.WaterHoseId == WeaponId;
 	});
 	if (!Stream)
 	{
-		// At most one maintained stream per player. Leave the normal cue pool
-		// bounded by evicting an old transient if every slot is in use.
+		// At most one maintained stream per weapon slot. Leave the normal cue
+		// pool bounded by evicting an old transient if every slot is in use.
 		if (ActiveWeaponFx.Num() >= MaxWeaponEffects)
 		{
 			const int32 OldestTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
@@ -296,6 +299,8 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 		}
 		Stream = &ActiveWeaponFx.AddDefaulted_GetRef();
 		Stream->WaterHoseOwner = &HosePawn;
+		Stream->WaterHoseSlot = Slot;
+		Stream->WaterHoseId = WeaponId;
 		Stream->Kind = EWS2WeaponFxKind::WaterJet;
 		Stream->Style = EWS2WeaponStyle::Water;
 		Stream->Aperture = 10.f;
@@ -318,6 +323,49 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 	Stream->End = Arena->ArenaToWorld(End);
 	Stream->Size = Radius;
 	Stream->WaterHoseSeconds = Now - Stream->StartedAt + PressureInterval + 0.095f;
+	// A jet that crosses an enemy sprays on that body, not only on the ground
+	// at its far end. Damage keeps its full reach (up to four front targets);
+	// this cue is visual only and uses the nearest body on the jet line.
+	{
+		const FVector2D Aim = (End - Start).GetSafeNormal();
+		const float Span = FVector2D::Distance(Start, End);
+		bool bEnemyHit = false;
+		FVector2D EnemyHit = FVector2D::ZeroVector;
+		float EnemyAlong = 0.f;
+		for (const FEnemy& Enemy : Enemies)
+		{
+			if (!Enemy.bAlive)
+			{
+				continue;
+			}
+			const FVector2D Delta = Enemy.Pos - Start;
+			const float Along = FVector2D::DotProduct(Delta, Aim);
+			if (Along < 0.f || Along > Span
+				|| (Delta - Aim * Along).SizeSquared() > FMath::Square(Radius * 0.68f + Enemy.Radius))
+			{
+				continue;
+			}
+			WS2ProjectileCover::FHit BodyCut;
+			if (WS2ProjectileCover::FirstContact(Start, Enemy.Pos, 0.f, Arena->Blocks, BodyCut))
+			{
+				continue;
+			}
+			if (!bEnemyHit || Along < EnemyAlong)
+			{
+				bEnemyHit = true;
+				EnemyAlong = Along;
+				EnemyHit = Start + Aim * Along;
+			}
+		}
+		if (bEnemyHit)
+		{
+			const float Height = FMath::Lerp(static_cast<float>(Nozzle.Z), 40.f,
+				Span > 1.f ? FMath::Clamp(EnemyAlong / Span, 0.f, 1.f) : 0.f);
+			const FVector Splash(Arena->ArenaToWorld(EnemyHit), Height);
+			EmitWeaponFx(EWS2WeaponFxKind::Impact, EWS2WeaponStyle::Water, EnemyHit, EnemyHit + Aim * 24.f,
+				26.f, 0.f, &Splash);
+		}
+	}
 #if !UE_BUILD_SHIPPING
 	static const bool bTraceHosePulse = FParse::Param(FCommandLine::Get(), TEXT("ws2hoseanchortrace"));
 	static int32 HosePulseTraceCount = 0;
@@ -534,7 +582,6 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 	}();
 
 	int32 AccentParticles = 0;
-	static const FString HoseId = TEXT("loeschwasser");
 	for (const FWS2WeaponFx& ReplicatedFx : Effects)
 	{
 		FWS2WeaponFx Fx = ReplicatedFx;
@@ -556,9 +603,13 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				continue;
 			}
 			const FVector2D FiredDirection = (Fx.End - Fx.Start).GetSafeNormal();
-			const TOptional<FVector> RenderedEmitter = Fx.WaterHoseOwner->GetRenderedWeaponEmitter(HoseId, EWS2WeaponStyle::Water);
+			// Use the id and the slot that opened this stream; a second hose
+			// weapon must draw its own jet from its own pipe.
+			const FString HoseId = Fx.WaterHoseId.IsNone() ? FString(TEXT("loeschwasser")) : Fx.WaterHoseId.ToString();
+			const TOptional<FVector> RenderedEmitter = Fx.WaterHoseOwner->GetRenderedWeaponEmitter(
+				HoseId, EWS2WeaponStyle::Water, Fx.WaterHoseSlot);
 			const FVector Emitter = RenderedEmitter.IsSet() ? RenderedEmitter.GetValue()
-				: Fx.WaterHoseOwner->GetWeaponEmitterWorld(HoseId, FiredDirection, EWS2WeaponStyle::Water);
+				: Fx.WaterHoseOwner->GetWeaponEmitterWorld(HoseId, FiredDirection, EWS2WeaponStyle::Water, Fx.WaterHoseSlot);
 #if !UE_BUILD_SHIPPING
 			static const bool bTraceHoseAnchor = FParse::Param(FCommandLine::Get(), TEXT("ws2hoseanchortrace"));
 			static int32 HoseAnchorTraceCount = 0;

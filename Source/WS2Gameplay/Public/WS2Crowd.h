@@ -193,7 +193,7 @@ public:
 	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
 		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr);
 	FVector2D SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
-		float PressureInterval, float Radius);
+		float PressureInterval, float Radius, int32 Slot = INDEX_NONE, FName WeaponId = NAME_None);
 
 	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
 		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false,
@@ -479,6 +479,7 @@ private:
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	friend class FWS2CrowdLayerTest;
+	friend struct FWS2WeaponMuzzleProof;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
 	static constexpr double RangedRecoilDuration = 0.28;
 

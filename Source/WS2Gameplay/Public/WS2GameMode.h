@@ -7,6 +7,7 @@
 #include "WS2RunState.h"
 #include "WS2FrameProbe.h"
 #include "WS2FireRateProof.h"
+#include "WS2WeaponMuzzleProof.h"
 #include "WS2IntermissionQueue.h"
 #include "WS2GameMode.generated.h"
 
@@ -120,6 +121,7 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionGameplayTest;
 	friend struct FWS2WeaponRateProof;
+	friend struct FWS2WeaponMuzzleProof;
 	static constexpr int32 StartingMaterials = 46;
 	void SpawnWorld();
 	void EnsurePlayerForController(APlayerController* Controller);
@@ -387,6 +389,8 @@ private:
 	float ReloadProofWaitUntil = -1.f;
 	/** Fire-rate proof state; the struct and WS2FireRateProof.cpp own the run. */
 	FWS2WeaponRateProof WeaponRateProof;
+	/** Runtime muzzle/ring proof state; WS2WeaponMuzzleProof.cpp owns the run. */
+	FWS2WeaponMuzzleProof MuzzleProof;
 	bool bWorldReady = false;
 	bool bRunStarted = false;
 	int32 RunSerial = 0;

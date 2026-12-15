@@ -581,6 +581,14 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		else if (Recipe->Style == TEXT("frost")) Style = EWS2WeaponStyle::Frost;
 		else if (Recipe->Style == TEXT("storm")) Style = EWS2WeaponStyle::Storm;
 	}
+	// Turn the weapon to the shot direction before any effect is placed. The
+	// muzzle flash, projectile and stream must leave the barrel the player is
+	// about to see, not the previous frame's pose.
+	if (!bGiftblick)
+	{
+		OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
+		OwnerPawn->UpdateWeaponPresentation();
+	}
 	LastBehavior = Kind;
 	int32 Hits = 0;
 	float RemovedHp = 0.f;
@@ -641,7 +649,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const FVector2D Aim = FVector2D::DotProduct(ToTarget, Direction) > 0.0 ? ToTarget.GetSafeNormal() : Direction;
 		const float Width = 18.f + Tier * 2.f;
 		const FVector2D End = Crowd->SustainWaterHose(*OwnerPawn, Nozzle, Start + Aim * (GetRange() * 1.4f),
-			AttackInterval, Width);
+			AttackInterval, Width, OwnerPawn->GetWeaponSlot(this), FName(*Def->Id));
 		Crowd->RegisterShot();
 		const float Reach = FVector2D::Distance(Start, End);
 		if (Reach > 1.f)
@@ -701,6 +709,12 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const float LinkRange = ChainRange(TierData);
 		const FVector Emitter = OwnerPawn->GetWeaponEmitterWorld(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 		Crowd->RegisterShot();
+		// The chain spark now leaves from the barrel mouth as a real muzzle cue,
+		// so the first link is not the only visible sign of the shot.
+		const FVector2D ChainMuzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
+		const float ChainMuzzleScale = OwnerPawn->MovedDuringLastStep() ? 1.12f : 1.0f;
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, ChainMuzzle, ChainMuzzle + Direction * 30.f,
+			ChainMuzzleScale, 0.f, &Emitter);
 		Hits = Crowd->DamageChain(From, Damage, Links, LinkRange, bCrit, TierData.Element,
 			FMath::Max(0.35f, TierData.Stun), TierData.ArmorPierce, DamageDealt, Style, &Emitter, OwnerPawn, Def->Id);
 		LastBehavior = FString::Printf(TEXT("chain links=%d range=%.0f hits=%d"), Links, LinkRange, Hits);
@@ -785,10 +799,6 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	if (bGiftblick)
 	{
 		OwnerPawn->MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::WeaponRail), OwnerPawn->GetActorLocation());
-	}
-	else
-	{
-		OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style, OwnerPawn->GetWeaponSlot(this));
 	}
 	if (Def->Id == TEXT("chaingun"))
 	{

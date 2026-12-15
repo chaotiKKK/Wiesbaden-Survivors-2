@@ -44,6 +44,10 @@ struct FWS2WeaponFx
 	// A maintained stream uses its owner's rendered nozzle and one shared lifetime.
 	UPROPERTY() TObjectPtr<AWS2PlayerPawn> WaterHoseOwner = nullptr;
 	UPROPERTY() float WaterHoseSeconds = 0.f;
+	// Each maintained jet belongs to one weapon slot, so two hose weapons keep
+	// two separate streams with their own muzzle.
+	UPROPERTY() int32 WaterHoseSlot = INDEX_NONE;
+	UPROPERTY() FName WaterHoseId = NAME_None;
 	UPROPERTY() FVector2D PreviousHoseStart = FVector2D::ZeroVector;
 	UPROPERTY() FVector2D PreviousHoseEnd = FVector2D::ZeroVector;
 	UPROPERTY() float PreviousHoseAt = 0.f;

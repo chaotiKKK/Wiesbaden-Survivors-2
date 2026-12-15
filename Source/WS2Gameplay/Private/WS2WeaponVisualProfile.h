@@ -44,6 +44,9 @@ namespace WS2WeaponVisual
 	/** Local muzzle offset at the far tip of the loaded fused mesh; zero if unknown. */
 	FVector FusedEmitterLocal(const FString& RecipeId);
 	FVector EmitterLocal(const FString& Id, EWS2WeaponStyle Style);
+	// Emitter kept inside the drawn hull, so a jet never starts in front of the
+	// barrel the player sees.
+	FVector MuzzleLocal(const FString& Id, EWS2WeaponStyle Style);
 	float AttackDuration(const FString& Id, EWS2WeaponStyle Style, bool bSwing);
 	FAttackPose AttackPose(const FString& Id, EWS2WeaponStyle Style, bool bSwing, float Age);
 	/** Rotation-only magazine reload; progress 0..1 and rest at both ends. */

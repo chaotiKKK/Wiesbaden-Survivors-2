@@ -143,10 +143,12 @@ namespace
 	{
 		const FVector2D Facing = Aim.IsNearlyZero() ? WeaponRingDirection(Slot) : Aim.GetSafeNormal();
 		const FVector2D Right(-Facing.Y, Facing.X);
-		const FVector2D Position = WeaponRingDirection(Slot) * 70.0 - Facing * Motion.Back + Right * Motion.Side;
+		// Smaller models on a tighter ring: the six weapons read as one loadout
+		// instead of a wide wheel.
+		const FVector2D Position = WeaponRingDirection(Slot) * 56.0 - Facing * Motion.Back + Right * Motion.Side;
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
 		return FTransform(WS2WeaponVisual::HeldRotation(Yaw, Motion),
-			FVector(Position.X, Position.Y, 64.0 + Motion.Lift), FVector(0.82));
+			FVector(Position.X, Position.Y, 60.0 + Motion.Lift), FVector(0.72));
 	}
 
 }
@@ -264,6 +266,12 @@ FVector AWS2PlayerPawn::GetEyeBeamOrigin(const FVector2D& Direction) const
 
 FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style, int32 Slot)
 {
+	// The drawn weapon defines its own muzzle. Every shot, flash and stream
+	// leaves the barrel the player sees, and two equal weapons keep two muzzles.
+	if (const TOptional<FVector> Rendered = GetRenderedWeaponEmitter(Id, Style, Slot))
+	{
+		return Rendered.GetValue();
+	}
 	const FVector2D Facing = Direction.IsNearlyZero() ? FVector2D(1.0, 0.0) : Direction.GetSafeNormal();
 	const WS2WeaponVisual::FAttackPose Motion = WS2WeaponVisual::AttackPose(Id, Style, false, 0.f);
 	const int32 RingSlot = ResolveWeaponSlot(Id, Slot);
@@ -285,7 +293,7 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 		}
 		Pose = HeldWeaponPose(Body, Facing, Motion, Hand, &StableBody);
 	}
-	FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
+	FVector Local = WS2WeaponVisual::MuzzleLocal(Id, Style);
 	if (CarriedFusionRecipeIds.IsValidIndex(RingSlot) && !CarriedFusionRecipeIds[RingSlot].IsNone())
 	{
 		const FVector Fused = WS2WeaponVisual::FusedEmitterLocal(CarriedFusionRecipeIds[RingSlot].ToString());
@@ -311,36 +319,62 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 	return World;
 }
 
-TOptional<FVector> AWS2PlayerPawn::GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style) const
+const UStaticMeshComponent* AWS2PlayerPawn::GetRenderedWeaponComponent(const FString& Id, int32 Slot) const
 {
 	// LoadedWeaponLook may be a fused cache key (id|recipe); accept any recipe.
 	const FString Look = LoadedWeaponLook.ToString();
 	const bool bHeldMatchesId = (LoadedWeaponLook == FName(*Id)) ||
 		Look.StartsWith(Id + TEXT("|")) || (Look == Id);
-	if (!HeldWeapon || !bHeldMatchesId || !HeldWeapon->IsVisible())
+	// Without an explicit slot follow the presented weapon. An explicit slot
+	// wins, so a stream keeps the muzzle of the weapon that actually fired.
+	const int32 HeldSlot = ResolveWeaponSlot(GetPresentedWeaponId(), WeaponFireView.WeaponSlot);
+	const int32 WantedSlot = (Slot != INDEX_NONE) ? Slot : HeldSlot;
+	const bool bHeldIsWanted = HeldWeapon && bHeldMatchesId && !HeldWeapon->bHiddenInGame
+		&& HeldWeapon->IsVisible() && WantedSlot == HeldSlot;
+	if (bHeldIsWanted)
 	{
-		// A maintained stream outlives the shot that started it. Follow the
-		// visible slot when a different weapon takes over the primary mesh.
-		const int32 Slot = ResolveWeaponSlot(Id, INDEX_NONE);
-		const UStaticMeshComponent* Carry = CarriedWeapons.IsValidIndex(Slot) ? CarriedWeapons[Slot].Get() : nullptr;
-		if (!Carry || !Carry->IsVisible() || Carry->bHiddenInGame || !Carry->GetStaticMesh()
-			|| LoadedCarriedWeaponIds[Slot] != FName(*Id))
+		return HeldWeapon;
+	}
+	// A maintained stream outlives the shot that started it. Follow the
+	// visible slot when a different weapon takes over the primary mesh.
+	const UStaticMeshComponent* Carry = CarriedWeapons.IsValidIndex(WantedSlot) ? CarriedWeapons[WantedSlot].Get() : nullptr;
+	if (!Carry || !Carry->IsVisible() || Carry->bHiddenInGame || !Carry->GetStaticMesh()
+		|| !LoadedCarriedWeaponIds.IsValidIndex(WantedSlot) || LoadedCarriedWeaponIds[WantedSlot] != FName(*Id))
+	{
+		return nullptr;
+	}
+	return Carry;
+}
+
+TOptional<FVector> AWS2PlayerPawn::GetRenderedWeaponEmitter(const FString& Id, EWS2WeaponStyle Style, int32 Slot) const
+{
+	const UStaticMeshComponent* Comp = GetRenderedWeaponComponent(Id, Slot);
+	if (!Comp)
+	{
+		return {};
+	}
+	FVector Local = WS2WeaponVisual::MuzzleLocal(Id, Style);
+	if (Comp == HeldWeapon.Get())
+	{
+		const FString Look = LoadedWeaponLook.ToString();
+		const int32 Separator = Look.Find(TEXT("|"));
+		if (Separator != INDEX_NONE)
 		{
-			return {};
+			const FVector Fused = WS2WeaponVisual::FusedEmitterLocal(Look.Mid(Separator + 1));
+			if (!Fused.IsNearlyZero()) Local = Fused;
 		}
-		const FName Recipe = LoadedCarriedFusionRecipeIds[Slot];
-		const FVector Fused = Recipe.IsNone() ? FVector::ZeroVector : WS2WeaponVisual::FusedEmitterLocal(Recipe.ToString());
-		return Carry->GetComponentTransform().TransformPosition(Fused.IsNearlyZero()
-			? WS2WeaponVisual::EmitterLocal(Id, Style) : Fused);
 	}
-	FVector Local = WS2WeaponVisual::EmitterLocal(Id, Style);
-	const int32 Separator = Look.Find(TEXT("|"));
-	if (Separator != INDEX_NONE)
+	else
 	{
-		const FVector Fused = WS2WeaponVisual::FusedEmitterLocal(Look.Mid(Separator + 1));
-		if (!Fused.IsNearlyZero()) Local = Fused;
+		const int32 HeldSlot = ResolveWeaponSlot(GetPresentedWeaponId(), WeaponFireView.WeaponSlot);
+		const int32 UsedSlot = (Slot != INDEX_NONE) ? Slot : HeldSlot;
+		if (LoadedCarriedFusionRecipeIds.IsValidIndex(UsedSlot) && !LoadedCarriedFusionRecipeIds[UsedSlot].IsNone())
+		{
+			const FVector Fused = WS2WeaponVisual::FusedEmitterLocal(LoadedCarriedFusionRecipeIds[UsedSlot].ToString());
+			if (!Fused.IsNearlyZero()) Local = Fused;
+		}
 	}
-	return HeldWeapon->GetComponentTransform().TransformPosition(Local);
+	return Comp->GetComponentTransform().TransformPosition(Local);
 }
 
 void AWS2PlayerPawn::UpdateWeaponPresentation()

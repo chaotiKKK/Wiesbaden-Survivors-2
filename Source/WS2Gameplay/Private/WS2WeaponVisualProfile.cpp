@@ -147,6 +147,10 @@ const WS2WeaponVisual::FStyle& WS2WeaponVisual::Profile(EWS2WeaponStyle Style)
 
 EWS2WeaponStyle WS2WeaponVisual::StyleFor(const FString& Id, const FString& Kind, const FString& Element)
 {
+	// The three chain weapons share the Tesla mesh but keep their own arc colour.
+	if (Id == TEXT("blitzableiter")) return EStyle::Storm;
+	if (Id == TEXT("tesla")) return EStyle::Plasma;
+	if (Id == TEXT("leg_neroberg")) return EStyle::Gravity;
 	if (const FStarter* Starter = Starters().Find(Id)) return Starter->Style;
 	if (Id == TEXT("giftblick")) return EStyle::Toxin;
 	if (Kind == TEXT("melee")) return EStyle::Steel;
@@ -164,6 +168,11 @@ EWS2WeaponStyle WS2WeaponVisual::StyleFor(const FString& Id, const FString& Kind
 
 FString WS2WeaponVisual::ModelId(const FString& Id, EWS2WeaponStyle Style)
 {
+	// Chain weapons keep the Tesla mesh; only their effect style differs.
+	if (Id == TEXT("blitzableiter") || Id == TEXT("tesla") || Id == TEXT("leg_neroberg"))
+	{
+		return TEXT("tesla");
+	}
 	return Starters().Contains(Id) ? Id : FString(Profile(Style).FallbackModel);
 }
 
@@ -193,6 +202,46 @@ FVector WS2WeaponVisual::EmitterLocal(const FString& Id, EWS2WeaponStyle Style)
 {
 	const FStarter* Starter = Starters().Find(ModelId(Id, Style));
 	return Starter ? Starter->Emitter : FVector::ZeroVector;
+}
+
+FVector WS2WeaponVisual::MuzzleLocal(const FString& Id, EWS2WeaponStyle Style)
+{
+	const FVector Authored = EmitterLocal(Id, Style);
+	// Thrown props and blades have no barrel: keep their authored origin.
+	if (Authored.IsNearlyZero())
+	{
+		return Authored;
+	}
+	const FString Model = ModelId(Id, Style);
+	static TMap<FString, FVector> Cache;
+	if (const FVector* Cached = Cache.Find(Model))
+	{
+		return *Cached;
+	}
+	FVector Result = Authored;
+	const FString Path = StarterMeshPath(Model);
+	if (!Path.IsEmpty())
+	{
+		if (const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path))
+		{
+			const FBox Box = Mesh->GetBoundingBox();
+			if (Box.IsValid)
+			{
+				const FVector Size = Box.GetSize();
+				if (Size.X >= Size.Y && Size.X >= Size.Z)
+				{
+					// Forward-facing weapon: the muzzle is its front tip, so the
+					// flash and the jet leave the barrel the player sees.
+					Result.X = Box.Max.X;
+				}
+				Result.X = FMath::Clamp(Result.X, Box.Min.X, Box.Max.X);
+				Result.Y = FMath::Clamp(Result.Y, Box.Min.Y, Box.Max.Y);
+				Result.Z = FMath::Clamp(Result.Z, Box.Min.Z, Box.Max.Z);
+			}
+		}
+	}
+	Cache.Add(Model, Result);
+	return Result;
 }
 
 FVector WS2WeaponVisual::FusedEmitterLocal(const FString& RecipeId)

@@ -539,7 +539,8 @@ int32 AWS2PlayerPawn::ApplyWaterAbilityPressure(AWS2Crowd& Crowd, const AWS2Aren
 	const FVector Nozzle = GetWeaponEmitterWorld(WaterHoseId, Aim, EWS2WeaponStyle::Water);
 	const FVector2D Start = Arena.WorldToArena(FVector2D(Nozzle));
 	const FVector2D Target = Start + Aim * AbilityEmitterRadius;
-	const FVector2D End = Crowd.SustainWaterHose(*this, Nozzle, Target, WaterAbilityInterval, WaterAbilityRadius);
+	const FVector2D End = Crowd.SustainWaterHose(*this, Nozzle, Target, WaterAbilityInterval, WaterAbilityRadius,
+		INDEX_NONE, FName(*WaterHoseId));
 	const float Reach = FVector2D::Distance(Start, End);
 	const float Damage = 36.f * AbilityEmitterPower / WaterAbilityTickCount;
 	const float Push = 78.f * AbilityEmitterPower / WaterAbilityTickCount;

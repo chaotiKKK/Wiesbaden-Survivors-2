@@ -2223,6 +2223,7 @@ void AWS2PlayerController::BeginPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencecoopproof="), CadenceLanProof);
 	if ((bNetVerify || ShopLanProof > 0 || CadenceLanProof > 0 || bRunOutcomeProof
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2doveproof"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2muzzlelan"))
 		|| WS2LanLobbyNetProof::IsRequested()) && !GTestLinkStarted)
 	{
 		int32 TestHost = 0;

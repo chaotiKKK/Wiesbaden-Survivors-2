@@ -253,6 +253,14 @@ void AWS2PlayerPawn::BuildHeroRig()
 				{
 					return;
 				}
+				// Only a hand-mounted weapon without a ring slot follows the animated hand.
+				// Ring weapons are placed by UpdateWeaponPresentation; mounting them to
+				// the hand here would move the visible pipe (and its muzzle) away from
+				// the ring pose between the pawn tick and the effect rendering.
+				if (ResolveWeaponSlot(GetPresentedWeaponId(), WeaponFireView.WeaponSlot) != INDEX_NONE)
+				{
+					return;
+				}
 				const TOptional<FVector> Hand = ReadGripInRigSpace(*HeroRig);
 				if (!Hand.IsSet())
 				{

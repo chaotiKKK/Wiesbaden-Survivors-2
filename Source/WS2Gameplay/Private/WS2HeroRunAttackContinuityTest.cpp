@@ -189,6 +189,17 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 		Pawn->CarriedWeaponFacings.IsValidIndex(4)
 		&& Pawn->CarriedWeaponFacings[2].Direction.Equals(FVector2D(1.f, 0.f))
 		&& Pawn->CarriedWeaponFacings[4].Direction.Equals(FVector2D(0.f, 1.f)));
+	// Two hose weapons must keep two muzzle points, each on the drawn pipe.
+	Pawn->CarriedWeaponIds.Init(FName(TEXT("loeschwasser")), 6);
+	Pawn->PlayWeaponAttack(TEXT("loeschwasser"), FVector2D(1.f, 0.f), EWS2WeaponStyle::Water, 1);
+	Pawn->UpdateWeaponPresentation();
+	const TOptional<FVector> HoseOne = Pawn->GetRenderedWeaponEmitter(TEXT("loeschwasser"), EWS2WeaponStyle::Water, 1);
+	const TOptional<FVector> HoseTwo = Pawn->GetRenderedWeaponEmitter(TEXT("loeschwasser"), EWS2WeaponStyle::Water, 2);
+	TestTrue(TEXT("two hose weapons keep two muzzle points"), HoseOne.IsSet() && HoseTwo.IsSet()
+		&& FVector::Dist(HoseOne.GetValue(), HoseTwo.GetValue()) > 20.0);
+	TestTrue(TEXT("the fired hose uses the drawn muzzle"),
+		HoseOne.IsSet() && FVector::Dist(Pawn->GetWeaponEmitterWorld(TEXT("loeschwasser"),
+			FVector2D(1.f, 0.f), EWS2WeaponStyle::Water, 1), HoseOne.GetValue()) < 1.0);
 	World->DestroyWorld(false);
 	return true;
 }
