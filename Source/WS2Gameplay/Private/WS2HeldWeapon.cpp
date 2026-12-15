@@ -145,10 +145,12 @@ namespace
 	FLinearColor WeaponFlatColor(const FString& Id, EWS2WeaponStyle Style)
 	{
 		FLinearColor Color = WS2WeaponVisual::WeaponColor(Id, Style);
-		// Keep the hue, lift dark swatches so every weapon reads on the floor.
-		Color.R = FMath::Clamp(Color.R * 1.10f + 0.06f, 0.f, 1.f);
-		Color.G = FMath::Clamp(Color.G * 1.10f + 0.06f, 0.f, 1.f);
-		Color.B = FMath::Clamp(Color.B * 1.10f + 0.06f, 0.f, 1.f);
+		// Keep the authored hue but make it read as a colour, not a white
+		// silhouette: the old lift washed pale swatches out under the arena light.
+		FLinearColor Hsv = Color.LinearRGBToHSV();
+		Hsv.G = FMath::Max(Hsv.G, 0.78f);
+		Hsv.B = FMath::Clamp(Hsv.B, 0.55f, 0.88f);
+		Color = Hsv.HSVToLinearRGB();
 		Color.A = 1.f;
 		return Color;
 	}
@@ -162,7 +164,13 @@ namespace
 		static TStrongObjectPtr<UMaterialInterface> FlatMaterial;
 		if (!FlatMaterial.IsValid())
 		{
-			FlatMaterial.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2Color.M_WS2Color")));
+			// Lit tint material: the shared M_WS2Color is unlit and pale authored
+			// weapon colours bloomed to white under the arena exposure.
+			FlatMaterial.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2WeaponTint.M_WS2WeaponTint")));
+			if (!FlatMaterial.IsValid())
+			{
+				FlatMaterial.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2Color.M_WS2Color")));
+			}
 		}
 		if (!FlatMaterial.IsValid())
 		{
@@ -173,12 +181,17 @@ namespace
 		{
 			return;
 		}
-		Mid->SetVectorParameterValue(TEXT("Color"), WeaponFlatColor(Id, Style));
+		const FLinearColor Tint = WeaponFlatColor(Id, Style);
+		Mid->SetVectorParameterValue(TEXT("Color"), Tint);
 		const int32 Slots = Component->GetStaticMesh()->GetStaticMaterials().Num();
 		for (int32 Slot = 0; Slot < Slots; ++Slot)
 		{
 			Component->SetMaterial(Slot, Mid);
 		}
+		Component->MarkRenderStateDirty();
+		UE_LOG(LogTemp, Warning, TEXT("WS2 WEAPON TINT id=%s mesh=%s slots=%d material=%s color=(%.3f,%.3f,%.3f)"),
+			*Id, *GetNameSafe(Component->GetStaticMesh()), Slots, *GetNameSafe(FlatMaterial.Get()),
+			Tint.R, Tint.G, Tint.B);
 	}
 
 	FTransform WeaponRingPose(int32 Slot, const FVector2D& Aim, const WS2WeaponVisual::FAttackPose& Motion)
@@ -288,6 +301,19 @@ void AWS2PlayerPawn::PlayWeaponAttack(const FString& Id, const FVector2D& Direct
 	}
 	ForceNetUpdate();
 	MulticastPlaySfx(static_cast<uint8>(WS2WeaponVisual::SoundFor(Id, Style)), GetActorLocation());
+}
+
+void AWS2PlayerPawn::PresentWeaponId(const FString& Id, int32 Slot)
+{
+	// The eye beam has no barrel and must not turn the held model. It still
+	// owns the presented slot, otherwise the previous weapon stays in hand.
+	WeaponFireView.WeaponId = FName(*Id);
+	WeaponFireView.WeaponSlot = ResolveWeaponSlot(Id, Slot);
+	WeaponFireView.Direction = FVector2D::ZeroVector;
+	WeaponFireView.FiredAt = -1.f;
+	WeaponFireView.bDartWindup = false;
+	++WeaponFireView.Sequence;
+	ForceNetUpdate();
 }
 
 FVector AWS2PlayerPawn::GetEyeBeamOrigin(const FVector2D& Direction) const

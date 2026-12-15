@@ -444,7 +444,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			Profile.Family, Look.Shape, TrailSpeedFactor, Submitted));
 	}
 
-	if (ProofView && ShotView->Centers.Num() == Look.Parts.Num() && (Look.Parts.Num() == 2 || Look.AuthoredMesh))
+	if (ProofView && ShotView->Centers.Num() == Look.Parts.Num() && Look.Parts.Num() > 0)
 	{
 		FVector2D Screen;
 		int32 Width = 0;

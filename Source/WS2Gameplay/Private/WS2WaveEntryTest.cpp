@@ -16,8 +16,8 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	const WS2::FEnemyDef* RunnerDef = Db.FindEnemy(TEXT("runner"));
 	const WS2::FEnemyDef* WalkerDef = Db.FindEnemy(TEXT("walker"));
 	TestTrue(TEXT("Enemy pack sizes are authored in data, not ignored by the director"),
-		SwarmDef && SwarmDef->Pack == 2 && FlyerDef && FlyerDef->Pack == 2
-		&& RunnerDef && RunnerDef->Pack == 1 && WalkerDef && WalkerDef->Pack == 1);
+		SwarmDef && SwarmDef->Pack == 3 && FlyerDef && FlyerDef->Pack == 1
+		&& RunnerDef && RunnerDef->Pack == 2 && WalkerDef && WalkerDef->Pack == 2);
 	// The pre-change wave 9 reference: 106 picks over the old 40 s cap.
 	constexpr int32 ReferencePicks = 106;
 	constexpr float ReferenceSeconds = 40.f;

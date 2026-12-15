@@ -1192,31 +1192,29 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Bottom)
 			.Padding(bMobileLayout ? FMargin(14.f, 0.f, 14.f, 16.f) : FMargin(24.f, 0.f, 24.f, 34.f))
 		[
-			SNew(SScaleBox)
-			.HAlign(HAlign_Center).VAlign(VAlign_Bottom)
-			.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
-			.Visibility_Lambda([this] { return State.IsValid() && !HasRunResult() && State->bShopOpen &&
-				(State->bWaitingForShopPeers || !State->ShopOffers.IsEmpty() || !State->ShopWeaponSlots.IsEmpty())
-				? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-			[
-				SNew(SBox).WidthOverride(bMobileLayout ? ShopMobileWidth : ShopDesktopWidth)
+							SNew(SBox).MaxDesiredHeight_Lambda([this]() -> FOptionalSize
+				{
+					FVector2D Viewport(0.f, 0.f);
+					if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Viewport);
+					return FOptionalSize(Viewport.Y > 0.f ? Viewport.Y * (bMobileLayout ? .92f : .94f) : 600.f);
+				})
 				[
-					SNew(SBox).MaxDesiredHeight_Lambda([this]() -> FOptionalSize
-					{
-						FVector2D Viewport(0.f, 0.f);
-						if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Viewport);
-						return FOptionalSize(Viewport.Y > 0.f ? Viewport.Y * (bMobileLayout ? .88f : .86f) : 600.f);
-					})
+				SNew(SScaleBox)
+				.HAlign(HAlign_Center).VAlign(VAlign_Bottom)
+				.Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+				.Visibility_Lambda([this] { return State.IsValid() && !HasRunResult() && State->bShopOpen &&
+					(State->bWaitingForShopPeers || !State->ShopOffers.IsEmpty() || !State->ShopWeaponSlots.IsEmpty())
+					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+				[
+					SNew(SBox).WidthOverride(bMobileLayout ? ShopMobileWidth : ShopDesktopWidth)
 					[
-						SNew(SScrollBox)
-						.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
-						.NavigationDestination(EDescendantScrollDestination::Center)
-						+ SScrollBox::Slot()
-						[
-					SNew(SBorder)
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+						SNew(SBorder)
 					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 					.BorderBackgroundColor(ShopPanel)
-					.Padding(FMargin(ShopPanelInset, 15.f))
+					.Padding(FMargin(ShopPanelInset, 10.f))
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
@@ -1242,19 +1240,6 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 26.f : 21.f); })
 								.ColorAndOpacity(ValueColor)
 							]
-						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
-						[
-							// Optionaler Kampfbericht: reine Anzeige, kein Fokus, kein Shop-Zwang.
-							SNew(STextBlock)
-							.Visibility_Lambda([this] { return State.IsValid() && State->CombatReport.bValid
-								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-							.Text_Lambda([this] { return State.IsValid()
-								? FText::FromString(WS2::CombatReport::FormatReportGerman(State->CombatReport))
-								: FText::GetEmpty(); })
-							.AutoWrapText(true)
-							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 21.f : 17.f, false); })
-							.ColorAndOpacity(LabelColor)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
@@ -1297,7 +1282,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 								[
 									SNew(STextBlock).AutoWrapText(true)
-									.Visibility_Lambda([this] { return State.IsValid() && State->bWeaponFusionEnabled
+									.Visibility_Lambda([this] { return State.IsValid() && State->bWeaponFusionEnabled && bFusionSelection
 										? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 									.Text(FText::FromString(TEXT("Erst Basis, dann Zutat wählen und bestätigen. Die Basis bestimmt den Angriff; Reihenfolge zählt. Maximal vier Waffen, Fusion nicht zerlegbar.")))
 									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 15.f, false); })
@@ -1326,10 +1311,6 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(0)]
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(1)]
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(2)]
-							]
-							+ SVerticalBox::Slot().AutoHeight()
-							[
-								SNew(SHorizontalBox)
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(3)]
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(4)]
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(5)]
@@ -1399,7 +1380,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								SAssignNew(ShopRerollButton, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
-								.Visibility_Lambda([this] { return IsShopInventoryOpen() ? EVisibility::Collapsed : EVisibility::Visible; })
+								.Visibility_Lambda([this] { return State.IsValid() && !State->bLevelUp && State->bCanSkipShop
+									? EVisibility::Visible : EVisibility::Collapsed; })
 								.IsEnabled_Lambda([this]
 								{
 									return State.IsValid() && !State->bLevelUp && State->bCanSkipShop && OnRerollShop.IsBound()
@@ -2276,7 +2258,7 @@ FText SWS2Hud::ShopInventorySlotAction(int32 Slot) const
 
 TSharedRef<SWidget> SWS2Hud::ShopInventorySlot(int32 Slot)
 {
-	return SNew(SBox).Padding(5.f).MinDesiredHeight(bMobileLayout ? 94.f : 64.f)
+	return SNew(SBox).Padding(5.f).MinDesiredHeight(bMobileLayout ? 76.f : 48.f)
 	[
 		SAssignNew(ShopInventoryButtons[Slot], SWS2FocusButton)
 		.ButtonStyle(&WS2InterfaceStyle::Button())
@@ -2489,7 +2471,7 @@ FSlateColor SWS2Hud::ShopPriceColor(int32 Index) const
 TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 {
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
-	const float PortraitSize = bMobileLayout ? 132.f : 96.f;
+	const float PortraitSize = bMobileLayout ? 104.f : 72.f;
 	const auto TextWidth = [this]
 	{
 		const int32 Columns = State.IsValid() && State->bLevelUp ? 3 : ShopSlotCount;
@@ -2502,6 +2484,17 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 		return SNew(SScaleBox).HAlign(HAlign_Left).VAlign(VAlign_Top)
 			.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
 			[ Text ];
+	};
+	// Keep the effect inside its two-line area so it never slides under the price bar.
+	const auto ShortEffect = [](const FText& Effect)
+	{
+		FString Text = Effect.ToString().Replace(TEXT("\n"), TEXT(" · "));
+		constexpr int32 MaxChars = 56;
+		if (Text.Len() <= MaxChars) return FText::FromString(MoveTemp(Text));
+		int32 Cut = MaxChars;
+		while (Cut > 0 && !FChar::IsWhitespace(Text[Cut])) --Cut;
+		if (Cut < 28) Cut = MaxChars;
+		return FText::FromString(Text.Left(Cut).TrimEnd() + TEXT("…"));
 	};
 	const auto Purchase = SNew(SOverlay)
 		+ SOverlay::Slot()
@@ -2532,7 +2525,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 			.OnClicked_Lambda([this, Index] { OnPickShop.ExecuteIfBound(Index); return FReply::Handled(); })
 		]
 		// Keep the labels readable when the button itself is disabled.
-		+ SOverlay::Slot().Padding(FMargin(ShopCardTextInset, 13.f))
+		+ SOverlay::Slot().Padding(FMargin(ShopCardTextInset, 8.f))
 		[
 			SNew(SVerticalBox)
 			.Visibility(EVisibility::HitTestInvisible)
@@ -2602,7 +2595,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Title : FText::GetEmpty(); })
 					.Font_Lambda([this, Index, TextWidth]
 					{
-						const float BaseSize = bMobileLayout ? 29.f : 23.f;
+						const float BaseSize = bMobileLayout ? 25.f : 20.f;
 						const FSlateFontInfo Font = WS2InterfaceStyle::Font(BaseSize);
 						const FShopCard* Card = GetShopCard(Index);
 						const FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer();
@@ -2624,12 +2617,12 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 			]
 			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 5.f, 0.f, 10.f)
 			[
-				SNew(SBox).MinDesiredHeight(52.f).VAlign(VAlign_Top)
+				SNew(SBox).MinDesiredHeight(40.f).VAlign(VAlign_Top)
 				[
 					FitShopLabel(
 						SNew(STextBlock)
-						.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Effect : FText::GetEmpty(); })
-						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 18.f, false); })
+						.Text_Lambda([this, Index, ShortEffect] { const FShopCard* Card = GetShopCard(Index); return Card ? ShortEffect(Card->Effect) : FText::GetEmpty(); })
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 16.f, false); })
 						.ColorAndOpacity(ValueColor)
 						.WrapTextAt_Lambda(TextWidth)
 						.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping))
@@ -2757,7 +2750,7 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipePanel()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SBox).MaxDesiredHeight(bMobileLayout ? 360.f : 280.f)
+			SNew(SBox).MaxDesiredHeight(bMobileLayout ? 240.f : 170.f)
 			[
 				SNew(SScrollBox)
 				+ SScrollBox::Slot()[ Rows ]

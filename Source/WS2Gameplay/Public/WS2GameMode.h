@@ -150,6 +150,7 @@ private:
 	void SyncMaterialView();
 	void CheckAutomation(float RealTime);
 	void TickWeaponAudioProof(float RealTime);
+	void TickWeaponProjectileProof(float RealTime);
 	void TickReloadProof(float RealTime);
 	void TickShopIntermissionProof();
 	void TickCampaignProof();
@@ -382,6 +383,13 @@ private:
 	int32 WeaponAudioProofIndex = 0;
 	int32 WeaponAudioProofFired = 0;
 	float WeaponAudioProofNextAt = 1.5f;
+	bool bWeaponProjectileProof = false;
+	int32 WeaponProjectileProofIndex = 0;
+	int32 WeaponProjectileProofFired = 0;
+	float WeaponProjectileProofNextAt = 1.5f;
+	float WeaponProjectileProofCaptureAt = -1.f;
+	FString WeaponProjectileProofCaptureId;
+	FString WeaponProjectileProofDir;
 	bool bReloadProof = false;
 	bool bReloadProofStarted = false;
 	bool bReloadProofFinished = false;

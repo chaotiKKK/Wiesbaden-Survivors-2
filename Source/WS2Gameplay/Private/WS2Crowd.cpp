@@ -2599,6 +2599,22 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	ElapsedTime += Dt;
 
 	PrepareEnemyVisualProof();
+	// Verification-only: one authored mortar so its ground cue can be captured
+	// without waiting for the random wave roster to roll it.
+	static const bool bMortarDemo = FParse::Param(FCommandLine::Get(), TEXT("ws2mortardemo"));
+	static bool bMortarDemoSpawned = false;
+	if (bMortarDemo && !bMortarDemoSpawned && GameMode && GameMode->IsRunStarted() && Player)
+	{
+		if (const WS2::FEnemyDef* MortarDef = WS2::FDatabase::Get().FindEnemy(TEXT("mortar")))
+		{
+			const int32 Slot = SpawnEnemy(*MortarDef, Player->GetArenaPos() + FVector2D(260.0, 0.0));
+			if (Enemies.IsValidIndex(Slot))
+			{
+				Enemies[Slot].FireTimer = 0.10f;
+				bMortarDemoSpawned = true;
+			}
+		}
+	}
 	StepBossWarningProof();
 	StepEnemyMeleeProof(Dt);
 	StepShooterProof(Dt);

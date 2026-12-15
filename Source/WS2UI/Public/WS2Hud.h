@@ -208,7 +208,7 @@ private:
 	int32 PendingRecycleSlot = INDEX_NONE;
 	int32 PendingRecycleRevision = INDEX_NONE;
 	bool bFusionSelection = false;
-	bool bShowFusionRecipes = false;
+	bool bShowFusionRecipes = true;
 	FString FusionGoalId;
 	int32 PendingFusionTarget = INDEX_NONE;
 	int32 PendingFusionSource = INDEX_NONE;

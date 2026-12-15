@@ -89,7 +89,9 @@ private:
 	const TArray<int16>& GetClip(WS2Audio::ESfx Cue, int32 Variation);
 
 	TMap<uint8, double> LastPlayed;
-	TMap<FObjectKey, double> LastWeaponByOwner;
+	// One cadence per owner and weapon cue: switching weapons must not silence
+	// the new weapon because the previous one fired in the same interval.
+	TMap<uint64, double> LastWeaponByOwner;
 	TMap<int32, TArray<int16>> ClipCache;
 	TArray<FActiveVoice> Voices;
 	double DuckUntil = 0.0;

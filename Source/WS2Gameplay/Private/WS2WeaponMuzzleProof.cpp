@@ -7,6 +7,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -266,6 +268,12 @@ bool FWS2WeaponMuzzleProof::AdvanceWeapon(AWS2GameMode& GameMode)
 		Slot->SetAutoFireEnabled(false);
 		Slot->SetWeapon(Def.Id, 0);
 		Slot->SetAutoFireEnabled(false);
+		// A proof switch is a real loadout change: clear the previous shot so
+		// the held model is not hidden by the old dart/crate release window.
+		Pawn->WeaponFireView.WeaponId = FName(*Def.Id);
+		Pawn->WeaponFireView.WeaponSlot = 0;
+		Pawn->WeaponFireView.FiredAt = -1.f;
+		Pawn->WeaponFireView.bDartWindup = false;
 		Pawn->RefreshWeaponLoadout();
 		Pawn->UpdateWeaponPresentation();
 		return true;
@@ -384,6 +392,12 @@ void FWS2WeaponMuzzleProof::CaptureWeapon(AWS2GameMode& GameMode)
 	const FVector Emitter = Pawn->GetWeaponEmitterWorld(Def.Id, FVector2D(1.f, 0.f), Style, Slot);
 	const UStaticMeshComponent* Comp = Pawn->GetRenderedWeaponComponent(Def.Id, Slot);
 	const FMuzzleProofMeshTip Tip = MuzzleProofMeasureTip(Comp, Def.Id, Style);
+	UMaterialInterface* HeldMat = Pawn->HeldWeapon ? Pawn->HeldWeapon->GetMaterial(0) : nullptr;
+	FLinearColor HeldColor = FLinearColor::White;
+	if (UMaterialInstanceDynamic* HeldMid = Cast<UMaterialInstanceDynamic>(HeldMat))
+	{
+		HeldColor = HeldMid->K2_GetVectorParameterValue(TEXT("Color"));
+	}
 	const FWS2WeaponFx* Flash = nullptr;
 	const FWS2WeaponFx* Stream = nullptr;
 	const FVector PawnLoc = Pawn->GetActorLocation();
@@ -414,10 +428,11 @@ void FWS2WeaponMuzzleProof::CaptureWeapon(AWS2GameMode& GameMode)
 		Cues += FString::Printf(TEXT("%s@(%.2f,%.2f,%.2f);"), *MuzzleProofKindName(Fx.Kind), CueWorld.X, CueWorld.Y, CueWorld.Z);
 	}
 	FString Line = FString::Printf(
-		TEXT("MUZZLE PROOF WEAPON idx=%d id=%s kind=%s style=%d fired=%d presented=%s comp=%s hidden=%d mesh=%s rendered_set=%d rendered=(%.3f,%.3f,%.3f) emitter=(%.3f,%.3f,%.3f) emitter_rendered_delta=%.4f fire_emitter=(%.3f,%.3f,%.3f) fire_rendered_delta=%.4f zero_emitter=%d local_muzzle=(%.3f,%.3f,%.3f) box_min=(%.3f,%.3f,%.3f) box_max=(%.3f,%.3f,%.3f) forward=%d axis_error=%.4f tip_world=(%.3f,%.3f,%.3f) fire_tip_delta=%.4f pawn=(%.3f,%.3f,%.3f)"),
+		TEXT("MUZZLE PROOF WEAPON idx=%d id=%s kind=%s style=%d fired=%d presented=%s comp=%s hidden=%d mesh=%s held_mat=%s held_color=(%.3f,%.3f,%.3f) rendered_set=%d rendered=(%.3f,%.3f,%.3f) emitter=(%.3f,%.3f,%.3f) emitter_rendered_delta=%.4f fire_emitter=(%.3f,%.3f,%.3f) fire_rendered_delta=%.4f zero_emitter=%d local_muzzle=(%.3f,%.3f,%.3f) box_min=(%.3f,%.3f,%.3f) box_max=(%.3f,%.3f,%.3f) forward=%d axis_error=%.4f tip_world=(%.3f,%.3f,%.3f) fire_tip_delta=%.4f pawn=(%.3f,%.3f,%.3f)"),
 		WeaponCursor, *Def.Id, *Def.Kind, static_cast<int32>(Style), bFiredThisWeapon ? 1 : 0,
 		*Pawn->GetPresentedWeaponId(), Comp ? *Comp->GetName() : TEXT("none"), Comp ? (Comp->bHiddenInGame ? 1 : 0) : -1,
 		Comp && Comp->GetStaticMesh() ? *Comp->GetStaticMesh()->GetPathName() : TEXT("none"),
+		HeldMat ? *HeldMat->GetPathName() : TEXT("none"), HeldColor.R, HeldColor.G, HeldColor.B,
 		Rendered.IsSet() ? 1 : 0,
 		Rendered.IsSet() ? Rendered->X : 0.0, Rendered.IsSet() ? Rendered->Y : 0.0, Rendered.IsSet() ? Rendered->Z : 0.0,
 		Emitter.X, Emitter.Y, Emitter.Z,
@@ -1014,6 +1029,51 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			Stage = 10;
 			return;
 		}
+		// Thrown props are hidden for a few frames after release. Capture the
+		// held model before the throw so dart and crate also have a model proof.
+		if (Db.Weapons.IsValidIndex(WeaponCursor))
+		{
+			const WS2::FWeaponDef& Def = Db.Weapons[WeaponCursor];
+			if (Def.Id == TEXT("dart") || Def.Id == TEXT("getraenkekisten"))
+			{
+				FString SafeId = Def.Id;
+				SafeId.ReplaceInline(TEXT("/"), TEXT("_"));
+				PendingShotName = FString::Printf(TEXT("weapon-%02d-%s-held"), WeaponCursor, *SafeId);
+				Stage = 5;
+				WaitUntil = RealTime + 0.16f;
+				break;
+			}
+		}
+		Stage = 7;
+		WaitUntil = RealTime + 0.16f;
+		break;
+	}
+	case 5:
+	{
+		if (RealTime < WaitUntil)
+		{
+			return;
+		}
+		AWS2PlayerPawn* Pawn = GameMode.PlayerPawn;
+		if (!Pawn)
+		{
+			Stage = 10;
+			return;
+		}
+		const FVector P = Pawn->GetActorLocation();
+		SyncCloseUp(GameMode, P + FVector(60.0, 45.0, 50.0), FVector(0.0, -105.0, 330.0));
+		RequestShot(PendingShotName.IsEmpty() ? TEXT("weapon-held") : *PendingShotName);
+		PendingShotName.Reset();
+		Stage = 51;
+		WaitUntil = RealTime + 0.05f;
+		break;
+	}
+	case 51:
+	{
+		if (RealTime < WaitUntil || !ShotSettled(RealTime, 2.0f))
+		{
+			return;
+		}
 		Stage = 7;
 		WaitUntil = RealTime + 0.16f;
 		break;
@@ -1091,6 +1151,19 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		}
 		if (AdvanceWeapon(GameMode))
 		{
+			if (Db.Weapons.IsValidIndex(WeaponCursor))
+			{
+				const WS2::FWeaponDef& Def = Db.Weapons[WeaponCursor];
+				if (Def.Id == TEXT("dart") || Def.Id == TEXT("getraenkekisten"))
+				{
+					FString SafeId = Def.Id;
+					SafeId.ReplaceInline(TEXT("/"), TEXT("_"));
+					PendingShotName = FString::Printf(TEXT("weapon-%02d-%s-held"), WeaponCursor, *SafeId);
+					Stage = 5;
+					WaitUntil = RealTime + 0.16f;
+					break;
+				}
+			}
 			Stage = 7;
 			WaitUntil = RealTime + 0.16f;
 		}

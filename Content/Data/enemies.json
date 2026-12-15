@@ -2,8 +2,8 @@
   {
     "id": "runner",
     "name": "Läufer",
-    "hp": 11,
-    "dmg": 6,
+    "hp": 18,
+    "dmg": 7,
     "spd": 148,
     "r": 11,
     "col": "#ff5d6e",
@@ -12,14 +12,14 @@
     "ai": "chase",
     "shape": "tri",
     "minW": 1,
-    "w": 42,
-    "pack": 1
+    "w": 58,
+    "pack": 2
   },
   {
     "id": "swarm",
     "name": "Brut",
-    "hp": 5,
-    "dmg": 3,
+    "hp": 8,
+    "dmg": 4,
     "spd": 190,
     "r": 8,
     "col": "#ff9a5c",
@@ -28,14 +28,14 @@
     "ai": "chase",
     "shape": "dot",
     "minW": 1,
-    "w": 36,
-    "pack": 2
+    "w": 52,
+    "pack": 3
   },
   {
     "id": "walker",
     "name": "Schlurfer",
-    "hp": 20,
-    "dmg": 8,
+    "hp": 32,
+    "dmg": 9,
     "spd": 92,
     "r": 14,
     "col": "#c96be0",
@@ -44,14 +44,14 @@
     "ai": "chase",
     "shape": "box",
     "minW": 1,
-    "w": 32,
-    "pack": 1
+    "w": 46,
+    "pack": 2
   },
   {
     "id": "flyer",
     "name": "Drohne",
-    "hp": 13,
-    "dmg": 6,
+    "hp": 21,
+    "dmg": 7,
     "spd": 168,
     "r": 10,
     "col": "#59e6ff",
@@ -61,13 +61,13 @@
     "fly": true,
     "shape": "diamond",
     "minW": 3,
-    "w": 22,
-    "pack": 2
+    "w": 12,
+    "pack": 1
   },
   {
     "id": "shooter",
     "name": "Untertassen-Späher",
-    "hp": 17,
+    "hp": 27,
     "dmg": 0,
     "spd": 88,
     "r": 12,
@@ -77,7 +77,7 @@
     "ai": "ranged",
     "shape": "tri",
     "minW": 3,
-    "w": 7,
+    "w": 3,
     "shot": {
       "dmg": 8,
       "spd": 240,
@@ -90,7 +90,7 @@
   {
     "id": "spitter",
     "name": "Spucker",
-    "hp": 22,
+    "hp": 35,
     "dmg": 0,
     "spd": 78,
     "r": 13,
@@ -100,7 +100,7 @@
     "ai": "ranged",
     "shape": "box",
     "minW": 5,
-    "w": 5,
+    "w": 2,
     "shot": {
       "dmg": 6,
       "spd": 190,
@@ -114,7 +114,7 @@
   {
     "id": "exploder",
     "name": "Zünder",
-    "hp": 16,
+    "hp": 26,
     "dmg": 0,
     "spd": 128,
     "r": 13,
@@ -124,7 +124,7 @@
     "ai": "exploder",
     "shape": "dot",
     "minW": 4,
-    "w": 20,
+    "w": 24,
     "boom": {
       "dmg": 20,
       "r": 92
@@ -134,8 +134,8 @@
   {
     "id": "charger",
     "name": "Rammer",
-    "hp": 34,
-    "dmg": 14,
+    "hp": 54,
+    "dmg": 16,
     "spd": 74,
     "r": 16,
     "col": "#ffb24a",
@@ -144,14 +144,14 @@
     "ai": "charger",
     "shape": "tri",
     "minW": 6,
-    "w": 18,
-    "pack": 1
+    "w": 24,
+    "pack": 2
   },
   {
     "id": "tank",
     "name": "Panzer",
-    "hp": 58,
-    "dmg": 13,
+    "hp": 93,
+    "dmg": 15,
     "spd": 62,
     "r": 21,
     "col": "#9fb4d8",
@@ -161,14 +161,14 @@
     "ai": "chase",
     "shape": "box",
     "minW": 5,
-    "w": 16,
+    "w": 20,
     "pack": 1
   },
   {
     "id": "healer",
     "name": "Sanitäter",
-    "hp": 26,
-    "dmg": 5,
+    "hp": 42,
+    "dmg": 6,
     "spd": 104,
     "r": 13,
     "col": "#8affb0",
@@ -177,7 +177,7 @@
     "ai": "healer",
     "shape": "cross",
     "minW": 7,
-    "w": 10,
+    "w": 6,
     "heal": {
       "amt": 8,
       "cd": 1.7,
@@ -188,8 +188,8 @@
   {
     "id": "shielder",
     "name": "Schildträger",
-    "hp": 40,
-    "dmg": 9,
+    "hp": 64,
+    "dmg": 10,
     "spd": 84,
     "r": 17,
     "col": "#c7a6ff",
@@ -199,7 +199,7 @@
     "ai": "aura",
     "shape": "hex",
     "minW": 8,
-    "w": 12,
+    "w": 9,
     "aura": {
       "armor": 6,
       "r": 170
@@ -209,8 +209,8 @@
   {
     "id": "summoner",
     "name": "Beschwörer",
-    "hp": 44,
-    "dmg": 7,
+    "hp": 70,
+    "dmg": 8,
     "spd": 70,
     "r": 16,
     "col": "#a06bff",
@@ -219,7 +219,7 @@
     "ai": "summoner",
     "shape": "hex",
     "minW": 9,
-    "w": 10,
+    "w": 6,
     "summon": {
       "id": "swarm",
       "n": 3,
@@ -230,8 +230,8 @@
   {
     "id": "elite",
     "name": "Elite-Wache",
-    "hp": 95,
-    "dmg": 18,
+    "hp": 152,
+    "dmg": 21,
     "spd": 108,
     "r": 19,
     "col": "#ffe27a",
@@ -241,14 +241,14 @@
     "ai": "chase",
     "shape": "star",
     "minW": 11,
-    "w": 9,
+    "w": 10,
     "pack": 1
   },
   {
     "id": "ghost",
     "name": "Phasenwandler",
-    "hp": 30,
-    "dmg": 11,
+    "hp": 48,
+    "dmg": 13,
     "spd": 132,
     "r": 13,
     "col": "#dbe6ff",
@@ -259,14 +259,14 @@
     "phase": true,
     "shape": "diamond",
     "minW": 12,
-    "w": 10,
-    "pack": 1
+    "w": 12,
+    "pack": 2
   },
   {
     "id": "spliter",
     "name": "Kristallsplitter",
-    "hp": 24,
-    "dmg": 7,
+    "hp": 38,
+    "dmg": 8,
     "spd": 128,
     "r": 13,
     "col": "#7df2ff",
@@ -275,19 +275,19 @@
     "ai": "chase",
     "shape": "hex",
     "minW": 7,
-    "w": 14,
+    "w": 18,
     "split": {
       "id": "shardling",
       "n": 2,
       "depth": 1
     },
-    "pack": 1
+    "pack": 2
   },
   {
     "id": "shardling",
     "name": "Splitterling",
-    "hp": 8,
-    "dmg": 4,
+    "hp": 13,
+    "dmg": 5,
     "spd": 172,
     "r": 9,
     "col": "#9fe4ff",
@@ -296,7 +296,7 @@
     "ai": "chase",
     "shape": "dot",
     "minW": 999,
-    "w": 12,
+    "w": 6,
     "split": {
       "id": "shardling",
       "n": 2,
@@ -307,8 +307,8 @@
   {
     "id": "shielded",
     "name": "Schildberzerker",
-    "hp": 46,
-    "dmg": 11,
+    "hp": 74,
+    "dmg": 13,
     "spd": 100,
     "r": 17,
     "col": "#9fb4d8",
@@ -318,15 +318,15 @@
     "ai": "shielded",
     "shape": "hex",
     "minW": 9,
-    "w": 12,
+    "w": 14,
     "shieldArc": 1.15,
     "pack": 1
   },
   {
     "id": "blinker",
     "name": "Teleporter",
-    "hp": 24,
-    "dmg": 8,
+    "hp": 38,
+    "dmg": 9,
     "spd": 132,
     "r": 12,
     "col": "#c7a6ff",
@@ -335,7 +335,7 @@
     "ai": "teleport",
     "shape": "diamond",
     "minW": 10,
-    "w": 9,
+    "w": 6,
     "blink": {
       "cd": 2.4,
       "min": 110,
@@ -346,8 +346,8 @@
   {
     "id": "vampire",
     "name": "Nachtjäger",
-    "hp": 34,
-    "dmg": 12,
+    "hp": 54,
+    "dmg": 14,
     "spd": 120,
     "r": 14,
     "col": "#ff2e88",
@@ -356,15 +356,15 @@
     "ai": "chase",
     "shape": "tri",
     "minW": 12,
-    "w": 10,
+    "w": 12,
     "vamp": 0.35,
-    "pack": 1
+    "pack": 2
   },
   {
     "id": "spinner",
     "name": "Kreisel",
-    "hp": 28,
-    "dmg": 6,
+    "hp": 45,
+    "dmg": 7,
     "spd": 116,
     "r": 13,
     "col": "#ffb0e0",
@@ -373,7 +373,7 @@
     "ai": "spiral",
     "shape": "gear",
     "minW": 4,
-    "w": 5,
+    "w": 3,
     "shot": {
       "dmg": 5,
       "spd": 200,
@@ -387,7 +387,7 @@
   {
     "id": "mortar",
     "name": "Mörser",
-    "hp": 34,
+    "hp": 54,
     "dmg": 0,
     "spd": 56,
     "r": 16,
@@ -397,7 +397,7 @@
     "ai": "mortar",
     "shape": "turret",
     "minW": 6,
-    "w": 4,
+    "w": 2,
     "lob": {
       "dmg": 16,
       "cd": 3.2,
@@ -410,8 +410,8 @@
   {
     "id": "weaver",
     "name": "Weber",
-    "hp": 24,
-    "dmg": 7,
+    "hp": 38,
+    "dmg": 8,
     "spd": 150,
     "r": 12,
     "col": "#dcd0ff",
@@ -420,7 +420,7 @@
     "ai": "weaver",
     "shape": "spider",
     "minW": 5,
-    "w": 10,
+    "w": 6,
     "web": {
       "cd": 1.5,
       "r": 58,
@@ -432,7 +432,7 @@
   {
     "id": "sentinel",
     "name": "Wächter",
-    "hp": 52,
+    "hp": 83,
     "dmg": 0,
     "spd": 30,
     "r": 17,
@@ -443,7 +443,7 @@
     "ai": "sentinel",
     "shape": "eye",
     "minW": 8,
-    "w": 3,
+    "w": 1,
     "beam": {
       "dmg": 15,
       "cd": 3.6,
@@ -456,8 +456,8 @@
   {
     "id": "leech",
     "name": "Blutegel",
-    "hp": 22,
-    "dmg": 3,
+    "hp": 35,
+    "dmg": 4,
     "spd": 164,
     "r": 11,
     "col": "#a8324e",
@@ -466,19 +466,19 @@
     "ai": "leech",
     "shape": "worm",
     "minW": 6,
-    "w": 16,
+    "w": 10,
     "drain": {
       "dps": 7,
       "cd": 3.4,
       "heal": 0.8
     },
-    "pack": 1
+    "pack": 2
   },
   {
     "id": "bomber",
     "name": "Bomberdrohne",
-    "hp": 26,
-    "dmg": 5,
+    "hp": 42,
+    "dmg": 6,
     "spd": 156,
     "r": 12,
     "col": "#ffd24a",
@@ -488,7 +488,7 @@
     "fly": true,
     "shape": "wing",
     "minW": 7,
-    "w": 5,
+    "w": 3,
     "mine": {
       "cd": 2.3,
       "fuse": 1.7,
@@ -500,8 +500,8 @@
   {
     "id": "mirror",
     "name": "Spiegelgänger",
-    "hp": 36,
-    "dmg": 10,
+    "hp": 58,
+    "dmg": 12,
     "spd": 128,
     "r": 14,
     "col": "#bfe8ff",
@@ -510,15 +510,15 @@
     "ai": "mirror",
     "shape": "prism",
     "minW": 9,
-    "w": 11,
+    "w": 6,
     "reflect": 0.28,
     "pack": 1
   },
   {
     "id": "juggernaut",
     "name": "Kolosswache",
-    "hp": 96,
-    "dmg": 16,
+    "hp": 154,
+    "dmg": 18,
     "spd": 54,
     "r": 23,
     "col": "#7f8ba3",
@@ -528,7 +528,7 @@
     "ai": "juggernaut",
     "shape": "brick",
     "minW": 11,
-    "w": 9,
+    "w": 10,
     "slam": {
       "cd": 4.2,
       "r": 132,
@@ -541,8 +541,8 @@
   {
     "id": "siren",
     "name": "Sirene",
-    "hp": 40,
-    "dmg": 6,
+    "hp": 64,
+    "dmg": 7,
     "spd": 92,
     "r": 15,
     "col": "#ff5ce0",
@@ -551,7 +551,7 @@
     "ai": "siren",
     "shape": "wave",
     "minW": 10,
-    "w": 4,
+    "w": 2,
     "wail": {
       "cd": 5.2,
       "r": 260,

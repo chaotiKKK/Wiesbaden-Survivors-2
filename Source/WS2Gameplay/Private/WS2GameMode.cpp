@@ -122,7 +122,8 @@ void AWS2GameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		FApp::SetUseFixedTimeStep(true);
 	}
 	bBrandmauer = UGameplayStatics::ParseOption(Options, TEXT("ws2theme")) == TEXT("brandmauer");
-	bWeaponFusionEnabled = UGameplayStatics::ParseOption(Options, TEXT("ws2fusion")) == TEXT("1");
+	bWeaponFusionEnabled = UGameplayStatics::ParseOption(Options, TEXT("ws2fusion")) == TEXT("1")
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2fusion"));
 
 	const FString AutoOption = UGameplayStatics::ParseOption(Options, TEXT("autostart"));
 	bAutostart = AutoOption == TEXT("1") || AutoOption.Equals(TEXT("true"), ESearchCase::IgnoreCase);
@@ -183,6 +184,17 @@ void AWS2GameMode::StartPlay()
 	int32 WeaponAudioProofRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2weaponaudioproof="), WeaponAudioProofRequest);
 	WeaponAudioProofTakes = GetNetMode() == NM_Standalone ? FMath::Clamp(WeaponAudioProofRequest, 0, 3) : 0;
+	int32 WeaponProjectileProofRequest = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2projectileproof="), WeaponProjectileProofRequest);
+	bWeaponProjectileProof = GetNetMode() == NM_Standalone && WeaponProjectileProofRequest > 0;
+	if (bWeaponProjectileProof)
+	{
+		FParse::Value(FCommandLine::Get(), TEXT("ws2projectileproofdir="), WeaponProjectileProofDir);
+		if (WeaponProjectileProofDir.IsEmpty())
+		{
+			WeaponProjectileProofDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2/ProjectileProof"));
+		}
+	}
 	int32 MuzzleProofRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2muzzleproof="), MuzzleProofRequest);
 	MuzzleProof.bRequested = (GetNetMode() == NM_Standalone || GetNetMode() == NM_ListenServer)
@@ -215,7 +227,7 @@ void AWS2GameMode::StartPlay()
 	}
 	bProofMode = AutoRequest > 0 || QuitRequest > 0 || AllTypesRequest > 0 || BossProofRequest > 0 ||
 		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify || IsWeaponAudioProofActive() || bReloadProof ||
-		WeaponRateProof.bRequested || MuzzleProof.bRequested;
+		bWeaponProjectileProof || WeaponRateProof.bRequested || MuzzleProof.bRequested;
 	int32 DiscoveryRequest = 0;
 	bWaitForDiscovery =
 		FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), DiscoveryRequest) && DiscoveryRequest > 0;
@@ -1168,6 +1180,7 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	}
 
 	TickWeaponAudioProof(RealTime);
+	TickWeaponProjectileProof(RealTime);
 	TickReloadProof(RealTime);
 	WeaponRateProof.Tick(*this, RealTime);
 	MuzzleProof.Tick(*this, RealTime);

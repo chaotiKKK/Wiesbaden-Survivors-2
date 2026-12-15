@@ -9,7 +9,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "SceneView.h"
+#include "UnrealClient.h"
 #include "WS2Arena.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2GameState.h"
@@ -284,6 +286,49 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 		if (!Rows.IsEmpty())
 		{
 			Layer->AddInstances(Rows, false, true, false);
+		}
+	}
+	// Verification-only: capture the first live hatched spawn field. The flag
+	// is parsed once, and the request waits for a frame with real telegraphs.
+	static const FString SpawnShotPath = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2spawntelegraphshot="), Value) && !Value.IsEmpty())
+		{
+			return FPaths::ConvertRelativePathToFull(Value);
+		}
+		return FString();
+	}();
+	static bool bSpawnShotRequested = false;
+	if (!bSpawnShotRequested && !SpawnShotPath.IsEmpty() && !Patch.IsEmpty()
+		&& !FScreenshotRequest::IsScreenshotRequested())
+	{
+		// Only capture a field that is actually inside the camera frame; the
+		// first beat can otherwise sit at the far arena edge and prove nothing.
+		bool bOnScreen = false;
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			FVector2D Viewport(0.f, 0.f);
+			if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Viewport);
+			for (const FTransform& Row : Patch)
+			{
+				FVector2D Screen;
+				if (PC->ProjectWorldLocationToScreen(Row.GetLocation(), Screen)
+					&& Screen.X > 90.0 && Screen.X < Viewport.X - 90.0
+					&& Screen.Y > 90.0 && Screen.Y < Viewport.Y - 90.0)
+				{
+					bOnScreen = true;
+					break;
+				}
+			}
+		}
+		if (bOnScreen)
+		{
+			bSpawnShotRequested = true;
+			IFileManager::Get().MakeDirectory(*FPaths::GetPath(SpawnShotPath), true);
+			FScreenshotRequest::RequestScreenshot(SpawnShotPath, true, false);
+			WS2PackageTrace::Write(FString::Printf(TEXT("SPAWN TELEGRAPH SHOT path=%s patches=%d stripes=%d"),
+				*SpawnShotPath, Patch.Num(), Stripes.Num()));
 		}
 	}
 }

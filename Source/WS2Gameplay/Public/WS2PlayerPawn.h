@@ -89,6 +89,8 @@ public:
 	void ReviveAt(const FVector& Location);
 	/** Updates the attack pose and broadcasts the sound chosen by the authoritative weapon. */
 	void PlayWeaponAttack(const FString& Id, const FVector2D& Direction, EWS2WeaponStyle Style, int32 Slot = INDEX_NONE);
+	/** Shows a weapon without an attack pose; used by the eye-beam giftblick. */
+	void PresentWeaponId(const FString& Id, int32 Slot = INDEX_NONE);
 	bool HasWaterAbilityPressure() const;
 	void PrepareDartThrow(const FVector2D& Direction, float Delay, int32 Slot = INDEX_NONE);
 	void CancelDartThrow();

@@ -585,7 +585,14 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	// Turn the weapon to the shot direction before any effect is placed. The
 	// muzzle flash, projectile and stream must leave the barrel the player is
 	// about to see, not the previous frame's pose.
-	if (!bGiftblick)
+	if (bGiftblick)
+	{
+		// The eye beam does not aim the held model, but the model must still be
+		// the giftblick and not the weapon that fired before it.
+		OwnerPawn->PresentWeaponId(Def->Id, WeaponSlot);
+		OwnerPawn->UpdateWeaponPresentation();
+	}
+	else
 	{
 		OwnerPawn->PlayWeaponAttack(Def->Id, Direction, Style, WeaponSlot);
 		OwnerPawn->UpdateWeaponPresentation();
@@ -811,7 +818,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 
 	if (bGiftblick)
 	{
-		OwnerPawn->MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::WeaponRail), OwnerPawn->GetActorLocation());
+		OwnerPawn->MulticastPlaySfx(static_cast<uint8>(WS2WeaponVisual::SoundFor(Def->Id, Style)), OwnerPawn->GetActorLocation());
 	}
 	if (Def->Id == TEXT("chaingun"))
 	{

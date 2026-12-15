@@ -151,7 +151,8 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	const float GainDb = Policy.GainDb + MasterGainDb + (bOwnSaw ? LocalSawBoostDb : 0.f);
 	const float BasePriority = bOwnSaw ? LocalSawVoicePriority : Policy.Priority;
 	const FObjectKey Owner(Source);
-	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(Owner) : LastPlayed.Find(CadenceKey);
+	const uint64 WeaponKey = HashCombine(GetTypeHash(Owner), static_cast<uint64>(Key));
+	const double* Last = bWeaponShot ? LastWeaponByOwner.Find(WeaponKey) : LastPlayed.Find(CadenceKey);
 	if (Last && Now - *Last < Policy.Interval)
 	{
 		TraceMix(Sfx, Bus, GainDb, INDEX_NONE, Voices.Num(), TEXT("limit"), Now,
@@ -259,7 +260,7 @@ void UWS2AudioMixSubsystem::Play(WS2Audio::ESfx Sfx, const FVector& Location, fl
 	}
 	if (bWeaponShot)
 	{
-		LastWeaponByOwner.Add(Owner, Now);
+		LastWeaponByOwner.Add(WeaponKey, Now);
 		for (auto It = LastWeaponByOwner.CreateIterator(); It; ++It)
 		{
 			if (Now - It.Value() >= GenericShotInterval)

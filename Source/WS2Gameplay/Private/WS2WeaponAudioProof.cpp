@@ -1,11 +1,68 @@
 #include "WS2GameMode.h"
 
 #include "HAL/PlatformTime.h"
+#include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WeaponComponent.h"
+
+void AWS2GameMode::TickWeaponProjectileProof(float RealTime)
+{
+	if (!bWeaponProjectileProof || !bRunStarted || !IsValid(PlayerPawn) || RealTime < WeaponProjectileProofNextAt)
+	{
+		return;
+	}
+
+	static const TCHAR* const Ids[] = {
+		TEXT("pistol"), TEXT("smg"), TEXT("shotgun"), TEXT("chaingun"), TEXT("sniper"), TEXT("railgun"),
+		TEXT("loeschwasser"), TEXT("nunchaku"), TEXT("tesla"), TEXT("musiknoten"), TEXT("wrench"),
+		TEXT("sonic"), TEXT("ratschlaege"), TEXT("hammer"), TEXT("dart")
+	};
+	constexpr int32 Count = UE_ARRAY_COUNT(Ids);
+
+	if (!WeaponProjectileProofCaptureId.IsEmpty())
+	{
+		if (RealTime < WeaponProjectileProofCaptureAt)
+		{
+			return;
+		}
+		IFileManager::Get().MakeDirectory(*WeaponProjectileProofDir, true);
+		const FString Shot = FString::Printf(TEXT("%s/proj_%s.png"), *WeaponProjectileProofDir, *WeaponProjectileProofCaptureId);
+		FScreenshotRequest::RequestScreenshot(Shot, true, false);
+		WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON PROJECTILE PROOF SHOT id=%s screenshot=%s"),
+			*WeaponProjectileProofCaptureId, *Shot));
+		WeaponProjectileProofCaptureId.Reset();
+		++WeaponProjectileProofIndex;
+		WeaponProjectileProofNextAt = RealTime + 0.55f;
+		if (WeaponProjectileProofIndex == Count)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON PROJECTILE PROOF RESULT fired=%d expected=%d result=%s"),
+				WeaponProjectileProofFired, Count, WeaponProjectileProofFired == Count ? TEXT("PASS") : TEXT("FAIL")));
+		}
+		return;
+	}
+
+	if (WeaponProjectileProofIndex >= Count)
+	{
+		return;
+	}
+	if (UWS2WeaponComponent* Weapon = PlayerPawn->GetWeapon())
+	{
+		const TCHAR* Id = Ids[WeaponProjectileProofIndex];
+		Weapon->SetWeapon(Id, 0);
+		const bool bFired = Weapon->FireProofOnce();
+		WeaponProjectileProofFired += bFired ? 1 : 0;
+		WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON PROJECTILE PROOF FIRE index=%d id=%s fired=%d"),
+			WeaponProjectileProofIndex, Id, bFired ? 1 : 0));
+		WeaponProjectileProofCaptureId = Id;
+		WeaponProjectileProofCaptureAt = RealTime + 0.12f;
+		WeaponProjectileProofNextAt = WeaponProjectileProofCaptureAt;
+	}
+}
 
 void AWS2GameMode::TickWeaponAudioProof(float RealTime)
 {
