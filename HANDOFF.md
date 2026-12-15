@@ -1,8 +1,14 @@
-## Kandidat 1.1.26: Mündungsquellen, Löschwasser und Ring (15. Dezember 2026)
+## Veröffentlichtes Release 1.1.26 (15. Dezember 2026, 02:05)
 
-Der Branch `ws2/gamefeel-1.1.25-20261214` steht auf Commit `ed8058f`.
-Version 1.1.26, Android-Versionscode 43. Basis ist das veröffentlichte
-Release 1.1.25.
+Version 1.1.26 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.26
+Tag `v1.1.26` zeigt auf `cb1755c` im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein. Der Branch enthält zwei Commits:
+`ed8058f` (Mündung, Löschwasser, Ring, Kettenwaffen, Prüfwerkzeug) und
+`cb1755c` (Shipping-Linkfix, Release-Dokumente, Paket-Hashes). Version 1.1.26,
+Android-Versionscode 43. Basis ist das veröffentlichte Release 1.1.25.
 
 **Neu:** Mündungsfeuer, Projektile, Kettenblitze und Löschwasserstrahlen starten
 am vorderen Ende des gezeichneten Waffenmodells. Zwei Löschwasserwaffen halten
@@ -17,8 +23,21 @@ Kettenwaffen haben eigene Mündungsfunken und Blitzfarben. Details:
 Ströme im laufenden Wellenbetrieb; LAN-Client zeichnet beide Ströme aus beiden
 Ringdüsen (`tip_delta=0.000`). Belege unter `Saved/WS2/MuzzleProof/`.
 
-**Offen:** Shipping-Build, Windows-Paket, Android-APK, Paket-Smoke-Test,
-Update-Simulation, Tag und Veröffentlichung. Der Build läuft.
+**Gebaut:** Windows-Shipping-Build und BuildCookRun `PASS`
+(`BUILD SUCCESSFUL`); Android-ARM64-APK `Android package verified`
+(Versionscode 43, SHA-256
+`35001E5633C745BCBC3437B4AFE68D5403727F847DB31649255A40279B0EA772`); Windows-ZIP
+`--verify` und `--check-docs` bestanden.
+
+**Nachgeholt:** Paket-Smoke-Test aus dem Windows-ZIP: Manifest 24/24, Solo-Lauf
+`kurpark` bis Welle 20 mit Sieg (`outcome=victory`, 571 Kills). Beleg:
+`Build/smoke-1.1.26/report.json`. Update-Simulation 1.1.25 auf 1.1.26 gegen
+einen lokalen Feed: alle sieben Schritte bestanden, kein zweiter Download.
+Beleg: `Build/update-sim-1.1.25-to-1.1.26.json`. Upload mit Größe und
+Prüfsumme gegengeprüft (`RELEASE_ALL_OK`, 7 Assets).
+
+**Nicht geprüft:** Test mit zwei echten Rechnern, Android-Gerätetest,
+Bildzeitmessung.
 
 ## Veröffentlichtes Release 1.1.25 (14. Dezember 2026, 23:00)
 

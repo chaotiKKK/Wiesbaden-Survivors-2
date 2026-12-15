@@ -61,8 +61,16 @@ Branch `ws2/gamefeel-1.1.25-20261214`, Basis ist das veröffentlichte Release
 - Paket-Smoke-Test: Solo-Lauf `kurpark` bis Welle 20 mit Sieg
   (`RUN OUTCOME outcome=victory wave=20 kills=571`), Manifest 24/24.
 
-## Noch offen
+## Veröffentlicht
 
-Update-Simulation 1.1.25 auf 1.1.26, Tag und Veröffentlichung. Diese Punkte
-werden nach dem Upload in `Docs/Release/v1.1.26/NOTIZEN.md` und `HANDOFF.md`
-eingetragen.
+Version 1.1.26 ist seit 15. Dezember 2026, 02:05, öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.26
+
+Tag `v1.1.26` zeigt auf `cb1755c` im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein.
+
+- Update-Simulation von 1.1.25 auf 1.1.26 gegen einen lokalen Feed: alle sieben
+  Schritte bestanden, danach kein zweiter Download. Beleg:
+  `Build/update-sim-1.1.25-to-1.1.26.json`.

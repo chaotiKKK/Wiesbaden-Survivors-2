@@ -56,6 +56,10 @@ gebaut.
   stimmen. Solo-Lauf `kurpark`, Wellen 1 bis 20 als Kampfbericht,
   `RUN OUTCOME outcome=victory wave=20 kills=571`. Beleg:
   `Build/smoke-1.1.26/report.json` und `Build/smoke-1.1.26/trace.log`.
+- Update-Simulation von 1.1.25 auf 1.1.26 gegen einen lokalen Feed: `stage`,
+  `check`, `download`, `verify`, `paired`, `install` und `restart` bestanden,
+  danach kein zweiter Download. Beleg:
+  `Build/update-sim-1.1.25-to-1.1.26.json`.
 - Sichtprüfung: Aufnahmen aus dem echten Spiel Lauf (Ring, zwei Strahlen,
   Kettenblitze, Fusion, Welle).
 
