@@ -209,6 +209,10 @@ public:
 	UPROPERTY(Replicated)
 	TArray<FWS2SpawnTelegraph> SpawnTelegraphs;
 
+	/** Hatched previews for summoner and boss-add spawns outside the wave beat. */
+	UPROPERTY(Replicated)
+	TArray<FWS2SpawnTelegraph> CrowdSpawnTelegraphs;
+
 	UPROPERTY(Replicated)
 	FString ArenaName = TEXT("KURPARK");
 

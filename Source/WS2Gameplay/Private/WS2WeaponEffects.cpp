@@ -255,10 +255,10 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	if (State && State->bRunStarted && !State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress)
 	{
 		const double Now = HasAuthority() ? GetWorld()->GetTimeSeconds() : State->GetServerWorldTimeSeconds();
-		for (const FWS2SpawnTelegraph& Telegraph : State->SpawnTelegraphs)
+		const auto AddTelegraph = [&](const FWS2SpawnTelegraph& Telegraph)
 		{
-			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) continue;
-			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) continue;
+			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return;
+			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return;
 			const float Duration = FMath::Max(0.08f, Telegraph.ImpactTime - Telegraph.StartTime);
 			const float Progress = FMath::Clamp(static_cast<float>((Now - Telegraph.StartTime) / Duration), 0.f, 1.f);
 			const float R = Telegraph.Radius * FMath::Lerp(0.78f, 1.03f, Progress);
@@ -276,6 +276,14 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 				Stripes.Emplace(FRotator(0.f, 45.f, 0.f), FVector(BarCenter.X, BarCenter.Y, 2.5f),
 					FVector(HalfChord * 2.f / 100.f, FMath::Max(4.2f, R * 0.085f) / 100.f, 0.016f));
 			}
+		};
+		for (const FWS2SpawnTelegraph& Telegraph : State->SpawnTelegraphs)
+		{
+			AddTelegraph(Telegraph);
+		}
+		for (const FWS2SpawnTelegraph& Telegraph : State->CrowdSpawnTelegraphs)
+		{
+			AddTelegraph(Telegraph);
 		}
 	}
 	for (int32 LayerIndex = 0; LayerIndex < 2; ++LayerIndex)
@@ -397,7 +405,7 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	if (!WeaponId.IsNone())
 	{
 		Fx.PaletteKey = WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
-		Fx.Color = WS2WeaponVisual::WeaponColor(WeaponId.ToString(), Style);
+		Fx.Color = WS2WeaponVisual::WeaponFxColor(WeaponId.ToString(), Style);
 	}
 	else
 	{
@@ -458,7 +466,7 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 		Stream->SourceSlot = Slot;
 		Stream->WeaponId = WeaponId;
 		Stream->PaletteKey = WeaponId.IsNone() ? 0 : WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
-		Stream->Color = WeaponId.IsNone() ? FLinearColor(0.10f, 0.82f, 0.93f) : WS2WeaponVisual::WeaponColor(WeaponId.ToString(), EWS2WeaponStyle::Water);
+		Stream->Color = WeaponId.IsNone() ? FLinearColor(0.10f, 0.82f, 0.93f) : WS2WeaponVisual::WeaponFxColor(WeaponId.ToString(), EWS2WeaponStyle::Water);
 	}
 	if (Now - Stream->StartedAt >= Stream->WaterHoseSeconds)
 	{
@@ -848,15 +856,17 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			Mid->SetVectorParameterValue(TEXT("Tint"), Tint);
 			Mid->SetScalarParameterValue(TEXT("Row"), Row);
 			Mid->SetScalarParameterValue(TEXT("Frame"), Frame);
-			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bWaterJet ? 0.86f : bMuted ? 0.78f : 2.45f));
+			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bWaterJet ? 0.86f : bMuted ? 0.66f : 1.35f));
 		}
 		else
 		{
 			const bool bWaterLayer = Style == EWS2WeaponStyle::Water || bSplash;
-			const float WhiteMix = bWaterJet ? 0.64f : bWaterLayer ? 0.34f : Kind == EWS2WeaponFxKind::CoverSpark ? 0.41f : 0.68f;
+			// Keep most of the weapon tint: the old white core mix erased the
+			// per-weapon colour and made every flash look identical.
+			const float WhiteMix = bWaterJet ? 0.34f : bWaterLayer ? 0.14f : Kind == EWS2WeaponFxKind::CoverSpark ? 0.20f : 0.07f;
 			const FLinearColor Color = bCore ? FMath::Lerp(Tint, FLinearColor::White, WhiteMix) : Tint;
 			const float Intensity = bWaterJet ? (bCore ? 0.94f : 0.66f)
-				: bWaterLayer ? (bCore ? 1.20f : 0.82f) : (bCore ? 1.52f : 0.62f);
+				: bWaterLayer ? (bCore ? 1.08f : 0.76f) : (bCore ? 1.05f : 0.55f);
 			Mid->SetVectorParameterValue(TEXT("Color"), Color * Strength * Intensity);
 		}
 		Component->SetMaterial(0, Mid);
@@ -1525,19 +1535,20 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		}
 		case EWS2WeaponFxKind::LaserOrbit:
 		{
-			// Two narrow cutting arcs at the actual aura radius.
+			// A full ring of six bright cutting arcs at the real aura radius: two
+			// thin arms could land off-screen or behind the HUD at capture time.
 			const double Radius = Fx.Size;
 			const double Angle = FMath::Fmod(Now * 480.0, 360.0);
-			for (int32 Arm = 0; Arm < 2; ++Arm)
+			for (int32 Arm = 0; Arm < 6; ++Arm)
 			{
-				const double Head = Angle + Arm * 180.0;
-				FVector2D Previous = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 43.0);
+				const double Head = Angle + Arm * 60.0;
+				FVector2D Previous = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 30.0);
 				for (int32 Piece = 1; Piece <= 5; ++Piece)
 				{
 					const double Along = Piece / 5.0;
-					const FVector2D Next = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 43.0 * (1.0 - Along));
-					const double Width = FMath::Lerp(1.0, 3.2, Along) * FMath::Lerp(1.0, 0.60, Motion);
-					Segment(Previous, Next, Width, Piece == 5, 23.0, 23.0);
+					const FVector2D Next = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 30.0 * (1.0 - Along));
+					const double Width = FMath::Lerp(1.6, 5.0, Along) * FMath::Lerp(1.0, 0.72, Motion);
+					Segment(Previous, Next, Width, Piece >= 4, 23.0, 23.0);
 					Previous = Next;
 				}
 			}

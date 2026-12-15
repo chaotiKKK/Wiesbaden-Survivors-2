@@ -2408,6 +2408,15 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 		Runtime.EnemySlot = INDEX_NONE;
 	}
 	BossSummons.Reset();
+	PendingCrowdSpawns.Reset();
+	if (AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr)
+	{
+		if (!NetState->CrowdSpawnTelegraphs.IsEmpty())
+		{
+			NetState->CrowdSpawnTelegraphs.Reset();
+			NetState->ForceNetUpdate();
+		}
+	}
 	FreeSlots.Reset();
 	Enemies.Reset();
 	Grid.Reset();
@@ -2639,6 +2648,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 		SummonForBoss(Summon.Origin, Summon.Id, Summon.DamageScale, Summon.AddAI);
 	}
 	BossSummons.Reset();
+	TickPendingCrowdSpawns();
 	if (!bCoverProof)
 	{
 		UpdateProjectiles(Dt);
@@ -3090,7 +3100,7 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	{
 		if (const WS2::FEnemyDef* Minion = WS2::FDatabase::Get().FindEnemy(TEXT("shardling")))
 		{
-			SpawnEnemy(*Minion, Enemy.Pos + FVector2D(Rng.Range(-90.f, 90.f), Rng.Range(-90.f, 90.f)));
+			QueueTelegraphedSpawn(*Minion, Enemy.Pos + FVector2D(Rng.Range(-90.f, 90.f), Rng.Range(-90.f, 90.f)), 1.f);
 		}
 		Enemy.AbilityTimer = 4.5f;
 	}
@@ -3186,6 +3196,126 @@ void AWS2Crowd::UpdateBossArena(float Dt)
 	}
 }
 
+void AWS2Crowd::PlaceProofTargetInFront(const FVector2D& From, const FVector2D& Direction, float Distance)
+{
+	if (!HasAuthority() || !Arena)
+	{
+		return;
+	}
+	const FVector2D Dir = Direction.IsNearlyZero() ? FVector2D(1.0, 0.0) : Direction.GetSafeNormal();
+	FVector2D Target = From + Dir * Distance;
+	Arena->ResolveCircle(Target, 18.f);
+	int32 Best = INDEX_NONE;
+	double BestDistSq = TNumericLimits<double>::Max();
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		const FEnemy& Enemy = Enemies[Index];
+		if (!Enemy.bAlive || Enemy.bBoss)
+		{
+			continue;
+		}
+		const double DistSq = FVector2D::DistSquared(Enemy.Pos, Target);
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			Best = Index;
+		}
+	}
+	if (Best != INDEX_NONE)
+	{
+		Enemies[Best].Pos = Target;
+		Enemies[Best].Vel = FVector2D::ZeroVector;
+		return;
+	}
+	if (const WS2::FEnemyDef* Dummy = WS2::FDatabase::Get().FindEnemy(TEXT("walker")))
+	{
+		SpawnEnemy(*Dummy, Target, false, true, 100000.f, 1.f);
+	}
+}
+
+void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D& Position, float DamageScale, FName BossAddAI)
+{
+	if (!HasAuthority() || !Arena || !GetWorld())
+	{
+		return;
+	}
+	if (GameMode && GameMode->HasFinishedRun())
+	{
+		return;
+	}
+	FVector2D Pos = Position;
+	Arena->ResolveCircle(Pos, Def.Radius);
+	const double Now = GetWorld()->GetTimeSeconds();
+	FPendingCrowdSpawn Pending;
+	Pending.DefId = Def.Id;
+	Pending.Position = Pos;
+	Pending.DamageScale = DamageScale;
+	Pending.BossAddAI = BossAddAI;
+	Pending.SpawnAt = Now + 0.64;
+	Pending.Serial = ++NextCrowdSpawnSerial;
+	PendingCrowdSpawns.Add(MoveTemp(Pending));
+	if (AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>())
+	{
+		FWS2SpawnTelegraph& Telegraph = State->CrowdSpawnTelegraphs.AddDefaulted_GetRef();
+		Telegraph.Serial = NextCrowdSpawnSerial;
+		Telegraph.WorldPos = Arena->ArenaToWorld(Pos);
+		Telegraph.Radius = FMath::Clamp(Def.Radius * 2.0f, 48.f, 86.f);
+		Telegraph.StartTime = static_cast<float>(Now);
+		Telegraph.ImpactTime = static_cast<float>(Now + 0.64);
+		State->ForceNetUpdate();
+	}
+	WS2PackageTrace::Write(FString::Printf(TEXT("CROWD SPAWN TELEGRAPH serial=%d id=%s at=(%.1f,%.1f) impact=%.3f"),
+		NextCrowdSpawnSerial, *Def.Id, Pos.X, Pos.Y, Now + 0.64));
+}
+
+void AWS2Crowd::TickPendingCrowdSpawns()
+{
+	if (!HasAuthority() || PendingCrowdSpawns.IsEmpty() || !GetWorld())
+	{
+		return;
+	}
+	AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
+	if (State && (State->bShopOpen || State->Outcome != EWS2RunOutcome::InProgress))
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	bool bChanged = false;
+	for (int32 Index = PendingCrowdSpawns.Num() - 1; Index >= 0; --Index)
+	{
+		const FPendingCrowdSpawn Pending = PendingCrowdSpawns[Index];
+		if (Now + 0.001 < Pending.SpawnAt)
+		{
+			continue;
+		}
+		PendingCrowdSpawns.RemoveAtSwap(Index);
+		bChanged = true;
+		const WS2::FEnemyDef* Def = WS2::FDatabase::Get().FindEnemy(Pending.DefId);
+		if (!Def)
+		{
+			continue;
+		}
+		const int32 Slot = SpawnEnemy(*Def, Pending.Position, false, true, 1.f, Pending.DamageScale);
+		if (Enemies.IsValidIndex(Slot) && !Pending.BossAddAI.IsNone())
+		{
+			Enemies[Slot].BossAddAI = Pending.BossAddAI;
+		}
+		if (State)
+		{
+			State->CrowdSpawnTelegraphs.RemoveAll([Serial = Pending.Serial](const FWS2SpawnTelegraph& Telegraph)
+			{
+				return Telegraph.Serial == Serial;
+			});
+		}
+		WS2PackageTrace::Write(FString::Printf(TEXT("CROWD SPAWN RELEASED serial=%d id=%s at=(%.1f,%.1f) slot=%d"),
+			Pending.Serial, *Pending.DefId, Pending.Position.X, Pending.Position.Y, Slot));
+	}
+	if (State && bChanged)
+	{
+		State->ForceNetUpdate();
+	}
+}
+
 void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale, const FString& AddAI)
 {
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
@@ -3201,11 +3331,7 @@ void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId, 
 	for (int32 i = 0; i < 2; ++i)
 	{
 		const FVector2D Offset(Rng.Range(-120.f, 120.f), Rng.Range(-120.f, 120.f));
-		const int32 Slot = SpawnEnemy(*Minion, Origin + Offset, false, false, 1.f, DamageScale);
-		if (Enemies.IsValidIndex(Slot))
-		{
-			Enemies[Slot].BossAddAI = FName(*AddAI);
-		}
+		QueueTelegraphedSpawn(*Minion, Origin + Offset, DamageScale, FName(*AddAI));
 	}
 	UE_LOG(LogWS2Crowd, Display, TEXT("BOSS SUMMON id=%s damageScale=%.3f addAI=%s"),
 		*Minion->Id, DamageScale, *AddAI);
@@ -6022,7 +6148,8 @@ void AWS2Crowd::UpdateRender()
 		const FVector World = ProjectileViewPosition(Projectile);
 		const float Heading = FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X));
 		RenderWeaponProjectile(World, Projectile.Radius, Projectile.Style, Projectile.Silhouette, Heading,
-			ProjectionOrigin, &Projectile, &ProjectileInstanceLayers, Projectile.FlightPitch());
+			ProjectionOrigin, &Projectile, &ProjectileInstanceLayers, Projectile.FlightPitch(),
+			Projectile.Origin.IsEmpty() ? FName(NAME_None) : FName(*Projectile.Origin));
 		if (bTraceLaunch && Projectile.LaunchProgress >= 1.f && Projectile.LaunchProgressPerSecond > 0.f &&
 			!TracedProjectileSettledStyles.Contains(Projectile.Style))
 		{
@@ -6112,6 +6239,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.Radius = Projectile.Radius;
 		Row.Style = Projectile.Style;
 		Row.Silhouette = Projectile.Silhouette;
+		Row.WeaponId = Projectile.Origin.IsEmpty() ? FName(NAME_None) : FName(*Projectile.Origin);
 		Row.Heading = FRotator::CompressAxisToByte(FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X)));
 		Row.Pitch = FRotator::CompressAxisToByte(Projectile.FlightPitch());
 		Row.Vel = FVector(Projectile.Vel.X, Projectile.Vel.Y, 0.f);

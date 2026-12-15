@@ -83,6 +83,7 @@ struct FWS2NetProjectile
 	UPROPERTY() float Radius = 8.f;
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 	UPROPERTY() EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
+	UPROPERTY() FName WeaponId = NAME_None;
 	UPROPERTY() uint8 Heading = 0;
 	UPROPERTY() uint8 Pitch = 0;
 	UPROPERTY() FVector_NetQuantize10 Vel = FVector::ZeroVector;
@@ -484,6 +485,10 @@ public:
 	const TArray<int32>& GetEnemySpawnCounts() const { return SpawnCounts; }
 	const TArray<int32>& GetEnemyKillCounts() const { return KillCounts; }
 	const TArray<FBossRuntime>& GetBossRuntimes() const { return BossRuntimes; }
+	/** Proof helper: drops in-flight shots and transient weapon FX so the next shot is isolated. */
+	void ClearCombatFxForProof();
+	/** Proof helper: moves one non-boss enemy in front of the shooter so chain/melee FX find a target. */
+	void PlaceProofTargetInFront(const FVector2D& From, const FVector2D& Direction, float Distance);
 
 private:
 	friend class FWS2ExpiredWavePickupTest;
@@ -647,7 +652,7 @@ private:
 	void RenderClientProjectiles(float DeltaSeconds);
 	void RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
 		EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof = nullptr,
-		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr, float FlightPitch = 0.f);
+		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr, float FlightPitch = 0.f, FName WeaponId = NAME_None);
 	void RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects);
 	AWS2Arena* GetLocalRenderArena();
 	void EnsureEnemyShotMeshes();
@@ -686,6 +691,21 @@ private:
 	void SampleWaveApproaches();
 	void FinishWaveApproachOnDeath(int32 EnemySlot, uint64 Life);
 	void AbortWaveApproaches();
+	/** Queues a summoner/boss-add spawn behind a visible hatched telegraph. */
+	void QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D& Position, float DamageScale, FName BossAddAI = NAME_None);
+	void TickPendingCrowdSpawns();
+
+	struct FPendingCrowdSpawn
+	{
+		FString DefId;
+		FVector2D Position = FVector2D::ZeroVector;
+		float DamageScale = 1.f;
+		FName BossAddAI = NAME_None;
+		double SpawnAt = 0.0;
+		int32 Serial = 0;
+	};
+	TArray<FPendingCrowdSpawn> PendingCrowdSpawns;
+	int32 NextCrowdSpawnSerial = 0;
 
 	TArray<FEnemy> Enemies;
 	TArray<int32> FreeSlots;

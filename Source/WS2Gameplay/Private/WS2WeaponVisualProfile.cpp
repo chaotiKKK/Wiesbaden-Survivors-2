@@ -186,6 +186,20 @@ FLinearColor WS2WeaponVisual::WeaponColor(const FString& Id, EWS2WeaponStyle Sty
 	return Profile(Style).Tint;
 }
 
+FLinearColor WS2WeaponVisual::WeaponFxColor(const FString& Id, EWS2WeaponStyle Style)
+{
+	FLinearColor Color = WeaponColor(Id, Style);
+	// Unlit FX materials clip values above 1 and wash pale colours to white.
+	// Keep the authored hue, force strong saturation and a safe brightness so
+	// every weapon owns a distinct, readable projectile/flash colour.
+	FLinearColor Hsv = Color.LinearRGBToHSV();
+	Hsv.G = FMath::Max(Hsv.G, 0.96f);
+	Hsv.B = FMath::Clamp(Hsv.B, 0.45f, 0.60f);
+	Color = Hsv.HSVToLinearRGB();
+	Color.A = 1.f;
+	return Color;
+}
+
 int32 WS2WeaponVisual::PaletteIndex(const FString& Id)
 {
 	if (Id.IsEmpty())

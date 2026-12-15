@@ -39,6 +39,8 @@ namespace WS2WeaponVisual
 	EWS2WeaponStyle StyleFor(const FString& Id, const FString& Kind, const FString& Element);
 	/** Unique weapon color from weapons.json, with the style tint as fallback. */
 	FLinearColor WeaponColor(const FString& Id, EWS2WeaponStyle Style);
+	/** Saturated, brightness-clamped variant of WeaponColor for unlit projectiles and FX. */
+	FLinearColor WeaponFxColor(const FString& Id, EWS2WeaponStyle Style);
 	/** Stable 1-based per-weapon palette key for visual effect layers; 0 for style default. */
 	int32 PaletteIndex(const FString& Id);
 	FString ModelId(const FString& Id, EWS2WeaponStyle Style);

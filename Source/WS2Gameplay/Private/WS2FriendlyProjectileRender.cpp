@@ -196,6 +196,19 @@ void AWS2Crowd::ClearWeaponProjectileRender()
 	}
 }
 
+void AWS2Crowd::ClearCombatFxForProof()
+{
+	Projectiles.Reset();
+	ActiveWeaponFx.Reset();
+	ActiveEnemyDefeats.Reset();
+	ClearWeaponProjectileRender();
+	for (auto& Pair : ProjectileInstanceLayers)
+	{
+		Pair.Value.Reset();
+	}
+	NetProjectiles.Rows.Reset();
+}
+
 FVector AWS2Crowd::ProjectileViewPosition(const FProjectile& Projectile) const
 {
 	const FVector2D World = Arena->ArenaToWorld(Projectile.Pos);
@@ -257,7 +270,7 @@ void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
 		FProjectile ClientProof;
 		ClientProof.Vel = FVector2D(Row.Vel.X, Row.Vel.Y);
 		RenderWeaponProjectile(Pose.Position, Row.Radius, Row.Style, Row.Silhouette, Pose.Heading,
-			Camera, &ClientProof, &ProjectileInstanceLayers, Pose.Pitch);
+			Camera, &ClientProof, &ProjectileInstanceLayers, Pose.Pitch, Row.WeaponId);
 		if (bTraceMotion && Row.Silhouette == EWS2ProjectileSilhouette::Dart)
 		{
 			WS2PackageTrace::Write(FString::Printf(
@@ -283,7 +296,7 @@ void AWS2Crowd::FlushWeaponProjectileLayers()
 
 void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
 	EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof,
-	TMap<int32, TArray<FTransform>>* FrameLayers, float FlightPitch)
+	TMap<int32, TArray<FTransform>>* FrameLayers, float FlightPitch, FName WeaponId)
 {
 	if (World.ContainsNaN() || !FMath::IsFinite(Radius) || Radius <= 0.f || !FMath::IsFinite(Heading))
 	{
@@ -298,6 +311,15 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 	const int32 LookIndex = ProjectileLookIndex(Style, bLegacyLook ? ESilhouette::Family : Silhouette);
 	const WS2WeaponVisual::FStyle& Profile = WS2WeaponVisual::Profile(Style);
 	const FProjectileLook& Look = ProjectileLook(LookIndex);
+	const FString WeaponKey = WeaponId.IsNone() ? FString() : WeaponId.ToString();
+	const int32 Palette = WeaponKey.IsEmpty() ? 0 : WS2WeaponVisual::PaletteIndex(WeaponKey);
+	const FLinearColor WeaponTint = Palette > 0
+		? WS2WeaponVisual::WeaponFxColor(WeaponKey, Style) : Look.Tint.Get(Profile.Tint);
+	// Same-style weapons stay distinguishable by a small per-weapon silhouette variant.
+	const int32 Variant = Palette > 0 ? Palette % 4 : 0;
+	const double VariantLength = Variant == 1 ? 1.20 : Variant == 2 ? 0.86 : 1.0;
+	const double VariantWidth = Variant == 3 ? 1.24 : Variant == 1 ? 0.84 : 1.0;
+	const double VariantYaw = Variant == 2 ? 18.0 : Variant == 3 ? -14.0 : 0.0;
 	const double SizeScale = FMath::Clamp(static_cast<double>(Radius) / 9.0, 0.86, 1.30);
 	const double WrappedHeading = FMath::UnwindDegrees(static_cast<double>(Heading));
 	const FVector2D Forward = FVector2D(1.0, 0.0).GetRotated(WrappedHeading);
@@ -350,8 +372,8 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		const bool bWake = Part.bTrail;
 		// Readability scale stays brightness-based so bright trails (e.g. Sylvia dart
 		// flight line) keep their larger size; only speed scaling follows bTrail.
-		const double ReadabilityScale = bAuthoredPart ? 1.0 : (Part.Brightness < 0.80f) ? 0.48 : 0.76;
-		const int32 Key = LookIndex * MaxParts + Index;
+		const double ReadabilityScale = bAuthoredPart ? 1.0 : (Part.Brightness < 0.80f) ? 0.58 : 0.92;
+		const int32 Key = (LookIndex * 64 + FMath::Clamp(Palette, 0, 63)) * MaxParts + Index;
 		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindRef(Key).Get();
 		if (!Layer)
 		{
@@ -376,9 +398,10 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 			{
 				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Layer))
 				{
-					const float Heat = FMath::Clamp((Part.Brightness - 1.13f) * 1.15f, 0.f, 0.67f);
-					FLinearColor Tint = FMath::Lerp(Look.Tint.Get(Profile.Tint), FLinearColor::White, Heat)
-						* (Part.Brightness * (bWake ? 0.82f : 1.0f));
+					// No white heat mix: keep the per-weapon hue intact and only scale
+					// brightness inside a range that cannot clip to white.
+					const float Brightness = bWake ? 0.78f : FMath::Clamp(Part.Brightness, 0.90f, 1.10f);
+					FLinearColor Tint = WeaponTint * Brightness;
 					Tint.A = 1.f;
 					Mid->SetVectorParameterValue(TEXT("Color"), Tint);
 					Layer->SetMaterial(0, Mid);
@@ -400,10 +423,10 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		const double AuthoredScale = Silhouette == ESilhouette::Dart ? 1.4 : 1.0;
 		const double WakeScale = bWake ? TrailSpeedFactor : 1.0;
 		// Scale only the length (X) of the wake, keep width readable.
-		const FVector2D PlanarSize = FVector2D(Part.Size.X * WidthTaper.X * WakeScale,
-			Part.Size.Y * WidthTaper.Y) *
+		const FVector2D PlanarSize = FVector2D(Part.Size.X * WidthTaper.X * WakeScale * (bAuthoredPart ? 1.0 : VariantLength),
+			Part.Size.Y * WidthTaper.Y * (bAuthoredPart ? 1.0 : VariantWidth)) *
 			((bAuthoredPart ? AuthoredScale : SizeScale * ReadabilityScale) * Placement.Scale);
-		const double PartHeading = WrappedHeading + Part.YawOffset;
+		const double PartHeading = WrappedHeading + Part.YawOffset + (bAuthoredPart ? 0.0 : VariantYaw);
 		const FVector Scale = bAuthoredPart ? FVector(Placement.Scale * AuthoredScale) : FVector(PlanarSize, Depth) * 0.01;
 		const double Pitch = bAuthoredPart ? FMath::Clamp(FlightPitch, -35.f, 35.f) : 0.0;
 		// The crate tips forward as it descends. Its mesh pivot is the carry handle.

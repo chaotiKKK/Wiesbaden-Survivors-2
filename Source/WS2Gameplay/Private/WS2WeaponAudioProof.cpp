@@ -6,6 +6,8 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "WS2Crowd.h"
+#include "WS2Data.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2WeaponComponent.h"
@@ -17,12 +19,12 @@ void AWS2GameMode::TickWeaponProjectileProof(float RealTime)
 		return;
 	}
 
-	static const TCHAR* const Ids[] = {
-		TEXT("pistol"), TEXT("smg"), TEXT("shotgun"), TEXT("chaingun"), TEXT("sniper"), TEXT("railgun"),
-		TEXT("loeschwasser"), TEXT("nunchaku"), TEXT("tesla"), TEXT("musiknoten"), TEXT("wrench"),
-		TEXT("sonic"), TEXT("ratschlaege"), TEXT("hammer"), TEXT("dart")
-	};
-	constexpr int32 Count = UE_ARRAY_COUNT(Ids);
+	const TArray<WS2::FWeaponDef>& Weapons = WS2::FDatabase::Get().Weapons;
+	const int32 Count = Weapons.Num();
+	if (Count == 0)
+	{
+		return;
+	}
 
 	if (!WeaponProjectileProofCaptureId.IsEmpty())
 	{
@@ -37,7 +39,9 @@ void AWS2GameMode::TickWeaponProjectileProof(float RealTime)
 			*WeaponProjectileProofCaptureId, *Shot));
 		WeaponProjectileProofCaptureId.Reset();
 		++WeaponProjectileProofIndex;
-		WeaponProjectileProofNextAt = RealTime + 0.55f;
+		// All 45 weapons must finish inside the first 20 s wave so the shop
+		// cannot cover the captures. The next fire waits for the PNG request to finish.
+		WeaponProjectileProofNextAt = RealTime + 0.20f;
 		if (WeaponProjectileProofIndex == Count)
 		{
 			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON PROJECTILE PROOF RESULT fired=%d expected=%d result=%s"),
@@ -50,16 +54,31 @@ void AWS2GameMode::TickWeaponProjectileProof(float RealTime)
 	{
 		return;
 	}
+	if (FScreenshotRequest::IsScreenshotRequested())
+	{
+		return;
+	}
 	if (UWS2WeaponComponent* Weapon = PlayerPawn->GetWeapon())
 	{
-		const TCHAR* Id = Ids[WeaponProjectileProofIndex];
+		const FString Id = Weapons[WeaponProjectileProofIndex].Id;
+		if (AWS2Crowd* ProofCrowd = GetCrowd())
+		{
+			// Isolate this weapon's shot: old projectiles, beams and flashes would
+			// otherwise leak into the next capture and blur weapon attribution.
+			ProofCrowd->ClearCombatFxForProof();
+		}
 		Weapon->SetWeapon(Id, 0);
+		if (AWS2Crowd* ProofCrowd = GetCrowd())
+		{
+			// Guarantee a target inside chain/melee reach so the effect itself is visible.
+			ProofCrowd->PlaceProofTargetInFront(PlayerPawn->GetArenaPos(), PlayerPawn->GetAimDir(), 120.f);
+		}
 		const bool bFired = Weapon->FireProofOnce();
 		WeaponProjectileProofFired += bFired ? 1 : 0;
 		WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON PROJECTILE PROOF FIRE index=%d id=%s fired=%d"),
-			WeaponProjectileProofIndex, Id, bFired ? 1 : 0));
+			WeaponProjectileProofIndex, *Id, bFired ? 1 : 0));
 		WeaponProjectileProofCaptureId = Id;
-		WeaponProjectileProofCaptureAt = RealTime + 0.12f;
+		WeaponProjectileProofCaptureAt = RealTime + 0.07f;
 		WeaponProjectileProofNextAt = WeaponProjectileProofCaptureAt;
 	}
 }

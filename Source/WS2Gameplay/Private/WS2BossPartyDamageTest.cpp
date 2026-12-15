@@ -144,6 +144,27 @@ bool FWS2BossPartyDamageTest::RunTest(const FString& Parameters)
 		Crowd->Tick(0.01f);
 		const int32 MinionDefIndex = Db.Enemies.IndexOfByPredicate(
 			[Minion](const WS2::FEnemyDef& Candidate) { return Candidate.Id == Minion->Id; });
+		const auto CountMinions = [&]()
+		{
+			int32 Count = 0;
+			for (const AWS2Crowd::FEnemy& Candidate : Crowd->GetEnemies())
+			{
+				if (Candidate.DefIndex == MinionDefIndex && !Candidate.bBoss)
+				{
+					++Count;
+				}
+			}
+			return Count;
+		};
+		// Boss adds now spawn behind a visible hatched telegraph; the spawn must
+		// wait for that warning window and keep the stored party ramp.
+		TestTrue(FString::Printf(TEXT("%d-player boss add spawn waits for the hatched telegraph"), PartySize),
+			Crowd->PendingCrowdSpawns.Num() == 2 && CountMinions() == 0);
+		for (AWS2Crowd::FPendingCrowdSpawn& Pending : Crowd->PendingCrowdSpawns)
+		{
+			Pending.SpawnAt = 0.0;
+		}
+		Crowd->Tick(0.01f);
 		int32 Summoned = 0;
 		for (const AWS2Crowd::FEnemy& Candidate : Crowd->GetEnemies())
 		{

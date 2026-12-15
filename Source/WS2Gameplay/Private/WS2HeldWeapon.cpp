@@ -148,8 +148,8 @@ namespace
 		// Keep the authored hue but make it read as a colour, not a white
 		// silhouette: the old lift washed pale swatches out under the arena light.
 		FLinearColor Hsv = Color.LinearRGBToHSV();
-		Hsv.G = FMath::Max(Hsv.G, 0.78f);
-		Hsv.B = FMath::Clamp(Hsv.B, 0.55f, 0.88f);
+		Hsv.G = FMath::Max(Hsv.G, 0.94f);
+		Hsv.B = FMath::Clamp(Hsv.B, 0.45f, 0.72f);
 		Color = Hsv.HSVToLinearRGB();
 		Color.A = 1.f;
 		return Color;
