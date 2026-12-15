@@ -159,7 +159,9 @@ bool FWS2BossPartyDamageTest::RunTest(const FString& Parameters)
 		// Boss adds now spawn behind a visible hatched telegraph; the spawn must
 		// wait for that warning window and keep the stored party ramp.
 		TestTrue(FString::Printf(TEXT("%d-player boss add spawn waits for the hatched telegraph"), PartySize),
-			Crowd->PendingCrowdSpawns.Num() == 2 && CountMinions() == 0);
+			Crowd->PendingCrowdSpawns.Num() == 2 && CountMinions() == 0
+			&& Crowd->PendingCrowdSpawns[0].Source == EWS2SpawnTelegraphSource::BossAdd
+			&& Crowd->PendingCrowdSpawns[0].BossAddAI == FName(*Boss->Phases[2].AddAI));
 		for (AWS2Crowd::FPendingCrowdSpawn& Pending : Crowd->PendingCrowdSpawns)
 		{
 			Pending.SpawnAt = 0.0;

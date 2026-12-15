@@ -40,13 +40,18 @@ aufgenommenen Bildern belegt; jeder dabei gefundene Defekt ist behoben.
   kleinsten Kettenreichweite 150) und leert zuvor alle flüchtigen Effekte
   (`ClearCombatFxForProof`). Dadurch zeigen Tesla, Blitzableiter und
   Leg-Neroberg ihre Kette sichtbar, und jeder Schuss ist isoliert.
-- **Summoner- und Boss-Add-Spawns sind telegraphiert.** Neue Gegner aus
-  Beschwörungen laufen über `QueueTelegraphedSpawn` (0,64 s Vorwarnung) und
-  werden als `CrowdSpawnTelegraphs` im GameState repliziert und zusammen mit
-  den regulären `SpawnTelegraphs` als orange Schraffur gerendert. Der
-  Automationstest `WS2.Combat.Boss.PartyDamage` prüft jetzt ausdrücklich, dass
-  die Adds erst nach dem Schraffurfenster erscheinen und dabei den gespeicherten
-  Party-Schadenmultiplikator behalten.
+- **Summoner- und Boss-Add-Spawns sind telegraphiert und sichtbar.** Neue
+  Gegner aus Beschwörungen laufen über `QueueTelegraphedSpawn` (0,64 s
+  Vorwarnung), werden als `CrowdSpawnTelegraphs` im GameState repliziert und
+  zusammen mit den regulären `SpawnTelegraphs` als orange Schraffur gerendert.
+  Jeder Eintrag trägt jetzt `EnemyId` und `Source` (`EWS2SpawnTelegraphSource`:
+  WaveBeat, Summoner, BossAdd); die Traces nennen Spawn-Typ und Quelle.
+  Boss-Adds erscheinen auf einem Ring außerhalb der Boss-Silhouette (92 Einheiten
+  Abstand zur visuellen Boss-Grenze, auf der Spielerseite): Vorher lagen ihre
+  Schraffurfelder unter dem Boss-Mesh und waren im Bild nicht zu sehen.
+  Der Automationstest `WS2.Combat.Boss.PartyDamage` prüft jetzt ausdrücklich
+  Quelle, Add-KI, das Schraffurfenster vor dem Spawn und den erhaltenen
+  Party-Schadenmultiplikator.
 - **Giftblick zeigt wieder Waffe, Mesh und Cue.** Die Waffe „Giftblick“ wird
   als Tesla-Mesh dargestellt und spielt den Beam-Cue.
 - **Sound-Cadence pro Waffe.** `LastWeaponByOwner` merkt sich jetzt Besitzer
@@ -56,7 +61,14 @@ aufgenommenen Bildern belegt; jeder dabei gefundene Defekt ist behoben.
   Fusion standardmäßig offen, und Reroll sowie „Fertig“ bleiben sichtbar.
 - **Spawn-Schraffur wird nur auf dem Schirm aufgenommen.** Der Capture wartet
   auf ein nicht-leeres Schraffurfeld innerhalb des Sichtbereichs (Projektion
-  mit 90-px-Rand) und prüft das echte Zeitfenster.
+  mit 90-px-Rand) und prüft das echte Zeitfenster. Mit
+  `-ws2crowdtelegraphshot=` wird gezielt ein Summoner- oder Boss-Add-Feld aus
+  `CrowdSpawnTelegraphs` aufgenommen: mitten im echten 0,64-s-Fenster
+  (mindestens 0,12 s nach Start, mindestens 0,18 s vor dem Impact). Auf dem
+  Host muss der passende Eintrag in `PendingCrowdSpawns` vor `SpawnAt` noch
+  existieren; auf dem Client werden replizierter Eintrag und Zeitfenster
+  geprüft. Die Trace nennt Rolle, Serial, `id`, `source`, Start, Impact,
+  Restzeit, Bildschirmposition sowie Patch- und Streifenzahl.
 - **Projektil-Capture fasst auch Einzelteile.** Die Bedingung prüft
   `Parts.Num() > 0` statt nur zwei Teile oder ein Mesh.
 - **Fusion per Kommandozeile.** `-ws2fusion` wird auch als bare Schalter
@@ -73,11 +85,11 @@ Zustände.
 | --- | --- | --- |
 | (a) Waffenmodelle farbig und kleiner | `muzzle/shots/weapon-*.png` (45 Modelle), `muzzle/sheet_01..06.jpg`, `muzzle/compare_1.1.28_vs_1.1.30.jpg`, `muzzle/muzzle_proof.log` | 62/62 Aufnahmen: alle 45 Waffenmodelle plus 3 Ketten, 5 Fusionen und Ring/Wasserschläuche. Modelle in Gelb, Orange, Cyan, Pfirsich, Grün, Pink, Violett und Blau; Vergleich zeigt sie deutlich kleiner als 1.1.28. |
 | (b) Waffen-FX und Projektile sichtbar und pro Waffe unterscheidbar | `projectile/proj_<id>.png` (45), `proj_zoom_01..05.jpg`, `proj_full_01..05.jpg`, `detail_1.jpg`, `projectile/trace.log` | 45/45 Schüsse (`result=PASS`): z. B. Blitzableiter gelbe Kette, Tesla cyan Kette, Leg-Neroberg violette Kette, Laserzirkel sechs cyan Ringbögen, Vortex magenta Ring, Giftblick grüner Strahl, Löschwasser blauer Strahl, Sternenbogen pinke Bögen, Flammenwerfer orange, Plasma cyan, Schrottkanone gelb, Getränkekiste roter Kasten, Taubenschwarm blaue Vögel, Raketen/Nagler/Messer/Speer eigene Silhouetten und Farben. |
-| (c) Eigener Sound-Cue pro Waffe | `Build/audio_proof_1.1.30.log`, `Build/audio_proof_weapon_cues.txt`, `projectile/trace.log` | 45 Waffen erzeugen 45 verschiedene `weapon_*`-Cues im Lauf `pid=8756`; jede Zeile mit `channelOpen=1 audioDevice=1 soundEnabled=1 muted=0`. Die Zuordnung aus `SoundFor` ist 45/45 abgeglichen. |
+| (c) Eigener Sound-Cue pro Waffe | `Build/audio_proof_1.1.30.log`, `Build/audio_proof_weapon_cues.txt`, `projectile/trace.log` | 45 Waffen erzeugen 45 verschiedene `weapon_*`-Cues im Lauf `pid=35788` (53 Cue-Trigger bis zum Proof-Ergebnis); jede Zeile mit `channelOpen=1 audioDevice=1 soundEnabled=1 muted=0`. Die Zuordnung aus `SoundFor` ist 45/45 abgeglichen. |
 | (d) Bodenwarnungen nur bei Bossen | `boss_warning.png` / `.jpg` + `boss_warning_trace.log`; `mortar.png` / `.jpg` + `mortar_trace.log` | Boss: Banner „BOSS · KURHAUS-KOLOSS · PHASE 1“ und orange Warnlinien (`BOSS WARN START` mit 11 Schüssen; `BOSS WARNING SHOT`). Regulärer Mörser: Flugaufnahme (`MORTAR FLIGHT SHOT` radius=74) ohne Bodenkreis. |
-| (e) Schraffiertes Feld vor jedem Gegnerspawn | `spawn_telegraph.png` / `.jpg`, `spawn_trace.log` | Orange schraffierte Felder im Bild (oben links, oben rechts, links); Trace `SPAWN TELEGRAPH SHOT ... patches=4 stripes=20` aus echten `SpawnTelegraphs`. Summon- und Boss-Add-Spawns nutzen denselben Schraffurpfad. |
+| (e) Schraffiertes Feld vor jedem Gegnerspawn | `spawn_telegraph.png` / `.jpg`, `spawn_trace.log`; `boss_add_telegraph.png` / `.jpg`, `boss_add_telegraph_trace.log`; `boss_add_telegraph_client.png` / `.jpg`, `boss_add_telegraph_client_trace.log`, `boss_add_telegraph_client_host_trace.log` | Summoner: ein orange schraffiertes Feld oben rechts im Bild; Trace `CROWD SPAWN TELEGRAPH serial=1 id=shardling source=summoner ... start=3.798 impact=4.438` und `SPAWN TELEGRAPH SHOT ... patches=1 stripes=5`. Boss-Add (Host): zwei orange Schraffurfelder klar neben dem Boss; Trace `BOSS WARN START serial=1 boss=kurhaus phase=3 pattern=lasergrid`, `BOSS WARN RESOLVE ...`, `CROWD SPAWN TELEGRAPH serial=1 id=runner source=bossadd bossAddAI=orbiter ... start=2.031 impact=2.671`, `CROWD TELEGRAPH SHOT role=authority ... now=2.153 ... remaining=0.518 screen=(1080.1,499.4) viewport=1920x1080 ... patches=2 stripes=10 pending=2`, danach `CROWD SPAWN RELEASED ... now=2.672` (0,519 s nach der Aufnahme). Boss-Add (Client, replizierter Pfad): im 1280x720-Clientbild dieselben zwei Schraffurfelder; Trace `CROWD TELEGRAPH SHOT role=client ... serial=1 id=runner source=bossadd now=7.429 start=7.305 impact=7.945 remaining=0.516 screen=(195.1,383.7) viewport=1280x720 crowdTelegraphs=2 ... pending=-1`; Host-Trace dazu `BOSS WARN START serial=1 ...`, `CROWD SPAWN TELEGRAPH serial=1 ... start=7.305 impact=7.945`, `CROWD SPAWN RELEASED ... now=7.946`. |
 | (f) Todesburst mit Shards und Funkenkranz | `defeat_final_ordinary.png` / `.jpg`, `defeat_final_volatile.png` / `.jpg`, `defeat_final_arcane.png` / `.jpg`, `defeat_trace.log` | Pinke Diamant-Shards und radialer goldener Funkenkranz um den Todesort; Trace nennt Rolle, Profil, Alter, Bildschirmposition, Palette und gezeichnete Splash-Karten. |
-| (g) Ein-Schirm-Shop | `shop.png` / `.jpg`, `shop_trace.log` | Gleichzeitig: 4 Angebote, 61 Material, 6 Waffenplätze, Rezeptliste (Thermoschock-Darts vollständig mit Formel, Beschreibung und „fehlt“; Glutpfeile darunter im Scrollbereich), „Waffen fusionieren“, Reroll „Neue Angebote“ und „Fertig“. Keine Kästen überlappen; die Rezeptliste endet vor der Waffenplatz-Zeile. Trace `SHOP HUD mode=shop cards=4 ...`. |
+| (g) Ein-Schirm-Shop | `shop.png` / `.jpg`, `shop_trace.log` | Gleichzeitig: 4 Angebote (Heilnadelwerfer 12, Supernova-Kern 140, Serverfarm 84, Herzensglut 125), 50 Material, 6 Waffenplätze, Rezeptliste (Thermoschock-Darts vollständig mit Formel, Beschreibung und „fehlt“; Glutpfeile darunter im Scrollbereich), „Waffen fusionieren“, Reroll „Neue Angebote · 7 Material“ und „Fertig“. Keine Kästen überlappen; die Rezeptliste endet vor der Waffenplatz-Zeile. Trace `SHOP HUD mode=shop cards=4 affordable=1 materials=50 costs=12,140,84,125 available=1,1,1,1 owned=0,0,0,0`. |
 
 ## Capture-Bedingungen (keine Schummel-Bilder)
 
@@ -89,7 +101,7 @@ Zustände.
   dem echten Waffenslot. Der Capture-Zeitpunkt wird nur nach `bFired` gesetzt;
   vorher leert `ClearCombatFxForProof()` flüchtige Effekte. `PASS` verlangt
   `fired == expected == 45`. Alle 45 Aufnahmen enden vor dem Wellenende
-  (Trace 22:06:48 PASS, Wellenende 22:06:54; kein Shop in den Bildern).
+  (Trace 22:57:13 PASS, Wellenbericht 22:57:20; kein Shop in den Bildern).
 - **Muzzle-Proof:** 62 Aufnahmen angefordert und 62 verifiziert
   (`shots_requested=62 shots_verified=62`); jede Aufnahme wartet auf
   `ShotSettled` und protokolliert echte Weltpositionen von Mesh-Spitze,
@@ -97,9 +109,23 @@ Zustände.
 - **Shop-Proof:** Capture nur bei echtem `State->bShopOpen`, vier Angeboten,
   sechs Waffenplätzen und aktivierten Fusionsrezepten; die `SHOP HUD`-Zeile
   protokolliert Kosten, Verfügbarkeit und Material.
-- **Spawn-Proof:** Capture nur bei nicht-leerem `Patch`, aktivem Zeitfenster
-  und mindestens einem Feld, das in den Bildschirm projiziert wird (90-px-Rand).
-  Der Trace bestätigt 4 Patches und 20 Streifen.
+- **Spawn-Proof (Wellen/Summoner):** Capture nur bei nicht-leerem `Patch`,
+  aktivem Zeitfenster und mindestens einem Feld, das in den Bildschirm projiziert
+  wird (90-px-Rand). Der Trace nennt die Schraffurfelder und Streifen
+  (`patches=1 stripes=5` in der finalen Aufnahme) sowie die vorherige
+  `CROWD SPAWN TELEGRAPH`-Zeile mit `source=summoner`.
+- **Summon-/Boss-Add-Proof:** Capture nur aus sichtbaren Einträgen von
+  `CrowdSpawnTelegraphs` mit Quelle `Summoner` oder `BossAdd`, im mittleren
+  echten Vorwarnfenster (`elapsed >= 0,12 s`, `remaining >= 0,18 s`), mit
+  Bildschirmprojektion ins Innere des Viewports (90-px-Rand) und ohne laufenden
+  Screenshot. Auf dem Host wird zusätzlich der noch nicht freigegebene
+  `PendingCrowdSpawns`-Eintrag (gleiche Serial, gleiche Quelle, gleiche EnemyId,
+  `Now < SpawnAt`) verlangt; auf dem Client werden der replizierte Eintrag und
+  das Zeitfenster verlangt. Die Aufnahme wird nicht injiziert und stammt aus
+  `FScreenshotRequest`; die Trace-Zeit liegt vor `CROWD SPAWN RELEASED` und nennt
+  Rolle, Restzeit und Bildschirmposition. Die Client-Aufnahme wurde mit echtem
+  Listen-Server (`-ws2testhost=1`) und Client (`-ws2testjoin=127.0.0.1`) im
+  selben Build erzeugt.
 - **Todesburst:** Capture nur im echten Rendering-Fenster von
   `PublishEnemyDefeat` (`ProgressCapture` bis 0,56), wenn die Position auf dem
   Schirm projiziert wird; Trace enthält Alter, Bildschirmposition und Palette.
@@ -110,21 +136,21 @@ Zustände.
 
 ## Prüfstatus (final)
 
-- Editor-Build: `Result: Succeeded` (`Build/editor_build_1.1.30_final.log`).
+- Editor-Build: `Result: Succeeded` (Header-Neubau `Build/edit_build_fix11a.log`,
+  letzte CPP-Stufe `Build/edit_build_fix11c.log`).
 - Release-Build: `RELEASE_BUILD_OK steps=3 attempts=3`
-  (`Build/release_build_1.1.30_final.log`), Ausgabe
+  (`Build/release_build_1.1.30_fix11c.log`), Ausgabe
   `Dist/Release-1.1.30/Windows/WiesbadenSurvivors2.exe`.
 - Automation: 113 Tests, 113 `Result={Success}`, 0 `Fail`
-  (`Build/automation_full_1.1.30_final.log`). Der erste Lauf deckte auf, dass
-  `WS2.Combat.Boss.PartyDamage` noch sofortige Boss-Adds erwartete; der Test
-  prüft jetzt das Schraffurfenster vor dem Spawn und danach den erhaltenen
-  Party-Multiplikator.
+  (`Build/automation_full_1.1.30_final.log`). `WS2.Combat.Boss.PartyDamage`
+  prüft Quelle, Add-KI, das Schraffurfenster vor dem Spawn und danach den
+  erhaltenen Party-Multiplikator.
 - Windows-Paket: `--verify` bestanden (`Build/package_verify_1.1.30_final.log`),
   33 Dateien im Staging-Manifest, 24 im Hauptarchiv, 3 Debug, 6 Engine-Extras.
   Das Archiv `WiesbadenSurvivors2-1.1.30.zip` wurde entpackt; alle 24
-  Payload-Dateien (EXE, Shipping-EXE, Pak/UCAS/UTOC, Configs, Plugins) sind
-  byteidentisch mit `Dist/Release-1.1.30/Windows` (bis auf die vom Packager
-  neu geschriebene `SHA256SUMS.txt`).
+  Payload-Dateien (EXE, Shipping-EXE, Pak/UCAS/UTOC, Configs, Plugins, LAN-Helfer)
+  sind byteidentisch mit dem Staging `Dist/Release-1.1.30`; die enthaltene
+  `SHA256SUMS.txt` listet 24 Einträge und jede Prüfsumme stimmt.
 
 ## Bekannte Grenzen
 
@@ -142,7 +168,7 @@ Zustände.
 
 | Datei | Byte | SHA-256 |
 | --- | --- | --- |
-| `WiesbadenSurvivors2-1.1.30.zip` | 449654758 | `E4C0ADD845699FBBB7409529AE56435C2293185F530E0D2E6B3B62B230BEA32C` |
-| `WiesbadenSurvivors2-1.1.30-debug-symbols.zip` | 74993781 | `D34B5495DD988D400F370AAEF2EAD0664DD2127195BDD55F0AE88CFAA42732F2` |
+| `WiesbadenSurvivors2-1.1.30.zip` | 449658414 | `0CC1575D7C6DC89EF80B233E93EDEDCA160643508D70CAE91043BA6022F90B30` |
+| `WiesbadenSurvivors2-1.1.30-debug-symbols.zip` | 74988131 | `EAFE7658C6EC3BEDD4353EB1D70EB2287AF1B3ABFAE3F6A5FD807FDC2AE33B1E` |
 | `WiesbadenSurvivors2-1.1.30-engine-extras.zip` | 21828121 | `D35948A2A3255A81A660D934C2942223DED6F53DBEC105864A47C7A54903003B` |
-| `WiesbadenSurvivors2-1.1.30.sha256` | 319 | `43C3F48DA545702323C88461D795B9436FD1CD54AD7031EC0AC1186B1B97FECD` |
+| `WiesbadenSurvivors2-1.1.30.sha256` | 319 | `29BB076342EFEF7915202DDD1EB3DF93FBA38390E008A710088DE1B6E9B16025` |

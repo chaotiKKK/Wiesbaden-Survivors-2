@@ -56,6 +56,16 @@ static TAutoConsoleVariable<int32> CVarBrandmauerBadgeYaw(
 
 namespace
 {
+	const TCHAR* SpawnTelegraphSourceName(EWS2SpawnTelegraphSource Source)
+	{
+		switch (Source)
+		{
+		case EWS2SpawnTelegraphSource::Summoner: return TEXT("summoner");
+		case EWS2SpawnTelegraphSource::BossAdd: return TEXT("bossadd");
+		default: return TEXT("wave");
+		}
+	}
+
 	int64 SaturatingPickupSum(int64 Current, int64 Amount)
 	{
 		check(Current >= 0 && Amount >= 0);
@@ -3246,11 +3256,14 @@ void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D
 	FVector2D Pos = Position;
 	Arena->ResolveCircle(Pos, Def.Radius);
 	const double Now = GetWorld()->GetTimeSeconds();
+	const EWS2SpawnTelegraphSource Source = BossAddAI.IsNone()
+		? EWS2SpawnTelegraphSource::Summoner : EWS2SpawnTelegraphSource::BossAdd;
 	FPendingCrowdSpawn Pending;
 	Pending.DefId = Def.Id;
 	Pending.Position = Pos;
 	Pending.DamageScale = DamageScale;
 	Pending.BossAddAI = BossAddAI;
+	Pending.Source = Source;
 	Pending.SpawnAt = Now + 0.64;
 	Pending.Serial = ++NextCrowdSpawnSerial;
 	PendingCrowdSpawns.Add(MoveTemp(Pending));
@@ -3262,10 +3275,12 @@ void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D
 		Telegraph.Radius = FMath::Clamp(Def.Radius * 2.0f, 48.f, 86.f);
 		Telegraph.StartTime = static_cast<float>(Now);
 		Telegraph.ImpactTime = static_cast<float>(Now + 0.64);
+		Telegraph.EnemyId = FName(*Def.Id);
+		Telegraph.Source = Source;
 		State->ForceNetUpdate();
 	}
-	WS2PackageTrace::Write(FString::Printf(TEXT("CROWD SPAWN TELEGRAPH serial=%d id=%s at=(%.1f,%.1f) impact=%.3f"),
-		NextCrowdSpawnSerial, *Def.Id, Pos.X, Pos.Y, Now + 0.64));
+	WS2PackageTrace::Write(FString::Printf(TEXT("CROWD SPAWN TELEGRAPH serial=%d id=%s source=%s bossAddAI=%s at=(%.1f,%.1f) start=%.3f impact=%.3f"),
+		NextCrowdSpawnSerial, *Def.Id, SpawnTelegraphSourceName(Source), *BossAddAI.ToString(), Pos.X, Pos.Y, Now, Now + 0.64));
 }
 
 void AWS2Crowd::TickPendingCrowdSpawns()
@@ -3307,8 +3322,8 @@ void AWS2Crowd::TickPendingCrowdSpawns()
 				return Telegraph.Serial == Serial;
 			});
 		}
-		WS2PackageTrace::Write(FString::Printf(TEXT("CROWD SPAWN RELEASED serial=%d id=%s at=(%.1f,%.1f) slot=%d"),
-			Pending.Serial, *Pending.DefId, Pending.Position.X, Pending.Position.Y, Slot));
+		WS2PackageTrace::Write(FString::Printf(TEXT("CROWD SPAWN RELEASED serial=%d id=%s source=%s at=(%.1f,%.1f) now=%.3f slot=%d"),
+			Pending.Serial, *Pending.DefId, SpawnTelegraphSourceName(Pending.Source), Pending.Position.X, Pending.Position.Y, Now, Slot));
 	}
 	if (State && bChanged)
 	{
@@ -3328,13 +3343,62 @@ void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId, 
 	{
 		return;
 	}
-	for (int32 i = 0; i < 2; ++i)
+	// Boss adds hatch on a ring outside the boss body, on the side facing the
+	// nearest player. Offsets inside the boss footprint put the floor hatch
+	// under the boss mesh, where the player can neither see nor read it.
+	float BossVisualRadius = 110.f;
+	float ClosestBossSq = TNumericLimits<float>::Max();
+	for (const FEnemy& Enemy : Enemies)
 	{
-		const FVector2D Offset(Rng.Range(-120.f, 120.f), Rng.Range(-120.f, 120.f));
-		QueueTelegraphedSpawn(*Minion, Origin + Offset, DamageScale, FName(*AddAI));
+		if (!Enemy.bAlive || !Enemy.bBoss) continue;
+		const float DistSq = static_cast<float>((Enemy.Pos - Origin).SizeSquared());
+		if (DistSq < ClosestBossSq)
+		{
+			ClosestBossSq = DistSq;
+			BossVisualRadius = FMath::Max(110.f, Enemy.Radius * 2.4f);
+		}
 	}
-	UE_LOG(LogWS2Crowd, Display, TEXT("BOSS SUMMON id=%s damageScale=%.3f addAI=%s"),
-		*Minion->Id, DamageScale, *AddAI);
+	const float SummonRing = BossVisualRadius + 92.f;
+	const float MinBossClearance = BossVisualRadius + 58.f;
+	FVector2D RingDir(FMath::Cos(Rng.Range(0.f, 2.f * UE_PI)), FMath::Sin(Rng.Range(0.f, 2.f * UE_PI)));
+	float ClosestPlayerSq = TNumericLimits<float>::Max();
+	for (const AWS2PlayerPawn* Pawn : Players)
+	{
+		if (!IsValid(Pawn) || Pawn->bDown) continue;
+		const FVector2D ToPlayer = Pawn->GetArenaPos() - Origin;
+		const float DistSq = static_cast<float>(ToPlayer.SizeSquared());
+		if (DistSq > FMath::Square(40.f) && DistSq < ClosestPlayerSq)
+		{
+			ClosestPlayerSq = DistSq;
+			RingDir = ToPlayer.GetSafeNormal();
+		}
+	}
+	static const float RingAngles[] = {-30.f, 30.f, -66.f, 66.f, -104.f, 104.f, -145.f, 145.f, 180.f, 0.f};
+	int32 Queued = 0;
+	for (const float AngleDeg : RingAngles)
+	{
+		if (Queued >= 2) break;
+		const float Rad = FMath::DegreesToRadians(AngleDeg);
+		const FVector2D Dir(RingDir.X * FMath::Cos(Rad) - RingDir.Y * FMath::Sin(Rad),
+			RingDir.X * FMath::Sin(Rad) + RingDir.Y * FMath::Cos(Rad));
+		FVector2D Pos = Origin + Dir * SummonRing;
+		Arena->ResolveCircle(Pos, Minion->Radius + 4.f);
+		if ((Pos - Origin).SizeSquared() < FMath::Square(MinBossClearance)) continue;
+		QueueTelegraphedSpawn(*Minion, Pos, DamageScale, FName(*AddAI));
+		++Queued;
+	}
+	while (Queued < 2)
+	{
+		const float Rad = FMath::DegreesToRadians(static_cast<float>(Queued) * 180.f + 90.f);
+		const FVector2D Dir(RingDir.X * FMath::Cos(Rad) - RingDir.Y * FMath::Sin(Rad),
+			RingDir.X * FMath::Sin(Rad) + RingDir.Y * FMath::Cos(Rad));
+		FVector2D Pos = Origin + Dir * SummonRing;
+		Arena->ResolveCircle(Pos, Minion->Radius + 4.f);
+		QueueTelegraphedSpawn(*Minion, Pos, DamageScale, FName(*AddAI));
+		++Queued;
+	}
+	UE_LOG(LogWS2Crowd, Display, TEXT("BOSS SUMMON id=%s damageScale=%.3f addAI=%s ring=%.1f"),
+		*Minion->Id, DamageScale, *AddAI, SummonRing);
 }
 
 void AWS2Crowd::FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,

@@ -774,6 +774,8 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 				Telegraph.Radius = FMath::Clamp(TelegraphDef.Radius * 2.0f, 48.f, 86.f);
 				Telegraph.StartTime = static_cast<float>(PendingSpawnStartedAt);
 				Telegraph.ImpactTime = static_cast<float>(PendingSpawnAt);
+				Telegraph.EnemyId = FName(*TelegraphDef.Id);
+				Telegraph.Source = EWS2SpawnTelegraphSource::WaveBeat;
 			}
 			// No ground hint for regular arrivals. Fairness comes from the
 			// far spawn distance, the placement gate and the camera gate in

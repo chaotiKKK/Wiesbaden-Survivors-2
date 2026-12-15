@@ -701,6 +701,7 @@ private:
 		FVector2D Position = FVector2D::ZeroVector;
 		float DamageScale = 1.f;
 		FName BossAddAI = NAME_None;
+		EWS2SpawnTelegraphSource Source = EWS2SpawnTelegraphSource::Summoner;
 		double SpawnAt = 0.0;
 		int32 Serial = 0;
 	};

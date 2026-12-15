@@ -249,16 +249,32 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	{
 		return;
 	}
+	struct FCrowdTelegraphView
+	{
+		FWS2SpawnTelegraph Telegraph;
+		int32 PatchIndex = INDEX_NONE;
+	};
 	TArray<FTransform> Patch;
 	TArray<FTransform> Stripes;
+	TArray<FCrowdTelegraphView> VisibleCrowd;
 	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
+	double Now = 0.0;
+	const auto SourceName = [](EWS2SpawnTelegraphSource Source)
+	{
+		switch (Source)
+		{
+		case EWS2SpawnTelegraphSource::Summoner: return TEXT("summoner");
+		case EWS2SpawnTelegraphSource::BossAdd: return TEXT("bossadd");
+		default: return TEXT("wave");
+		}
+	};
 	if (State && State->bRunStarted && !State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress)
 	{
-		const double Now = HasAuthority() ? GetWorld()->GetTimeSeconds() : State->GetServerWorldTimeSeconds();
-		const auto AddTelegraph = [&](const FWS2SpawnTelegraph& Telegraph)
+		Now = HasAuthority() ? GetWorld()->GetTimeSeconds() : State->GetServerWorldTimeSeconds();
+		const auto AddTelegraph = [&](const FWS2SpawnTelegraph& Telegraph) -> bool
 		{
-			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return;
-			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return;
+			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return false;
+			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return false;
 			const float Duration = FMath::Max(0.08f, Telegraph.ImpactTime - Telegraph.StartTime);
 			const float Progress = FMath::Clamp(static_cast<float>((Now - Telegraph.StartTime) / Duration), 0.f, 1.f);
 			const float R = Telegraph.Radius * FMath::Lerp(0.78f, 1.03f, Progress);
@@ -276,6 +292,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 				Stripes.Emplace(FRotator(0.f, 45.f, 0.f), FVector(BarCenter.X, BarCenter.Y, 2.5f),
 					FVector(HalfChord * 2.f / 100.f, FMath::Max(4.2f, R * 0.085f) / 100.f, 0.016f));
 			}
+			return true;
 		};
 		for (const FWS2SpawnTelegraph& Telegraph : State->SpawnTelegraphs)
 		{
@@ -283,7 +300,10 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 		}
 		for (const FWS2SpawnTelegraph& Telegraph : State->CrowdSpawnTelegraphs)
 		{
-			AddTelegraph(Telegraph);
+			if (AddTelegraph(Telegraph))
+			{
+				VisibleCrowd.Add({Telegraph, Patch.Num() - 1});
+			}
 		}
 	}
 	for (int32 LayerIndex = 0; LayerIndex < 2; ++LayerIndex)
@@ -337,6 +357,85 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 			FScreenshotRequest::RequestScreenshot(SpawnShotPath, true, false);
 			WS2PackageTrace::Write(FString::Printf(TEXT("SPAWN TELEGRAPH SHOT path=%s patches=%d stripes=%d"),
 				*SpawnShotPath, Patch.Num(), Stripes.Num()));
+		}
+	}
+	// Verification-only: capture a summoner or boss-add hatch from the
+	// replicated CrowdSpawnTelegraphs path, inside the real pre-spawn window.
+	// On the authority the matching pending spawn must still exist; on a
+	// client the replicated telegraph and its window are checked instead.
+	static const FString CrowdShotPath = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2crowdtelegraphshot="), Value) && !Value.IsEmpty())
+		{
+			return FPaths::ConvertRelativePathToFull(Value);
+		}
+		return FString();
+	}();
+	static bool bCrowdShotRequested = false;
+	if (!bCrowdShotRequested && !CrowdShotPath.IsEmpty() && State && !VisibleCrowd.IsEmpty()
+		&& !FScreenshotRequest::IsScreenshotRequested())
+	{
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (PC && PC->IsLocalController())
+		{
+			FVector2D Viewport(0.f, 0.f);
+			if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Viewport);
+			for (const FCrowdTelegraphView& View : VisibleCrowd)
+			{
+				const FWS2SpawnTelegraph& Telegraph = View.Telegraph;
+				if (Telegraph.Source != EWS2SpawnTelegraphSource::BossAdd
+					&& Telegraph.Source != EWS2SpawnTelegraphSource::Summoner)
+				{
+					continue;
+				}
+				if (!Patch.IsValidIndex(View.PatchIndex))
+				{
+					continue;
+				}
+				// Request in the middle of the real warning window: clearly after
+				// the hatch starts, with enough time left for the screenshot frame.
+				const double Elapsed = Now - static_cast<double>(Telegraph.StartTime);
+				const double Remaining = static_cast<double>(Telegraph.ImpactTime) - Now;
+				if (Elapsed < 0.12 || Remaining < 0.18)
+				{
+					continue;
+				}
+				if (HasAuthority())
+				{
+					const FPendingCrowdSpawn* Pending = PendingCrowdSpawns.FindByPredicate(
+						[&Telegraph](const FPendingCrowdSpawn& Entry)
+						{
+							return Entry.Serial == Telegraph.Serial && Entry.Source == Telegraph.Source
+								&& Entry.DefId == Telegraph.EnemyId.ToString();
+						});
+					if (!Pending || Now + 0.001 >= Pending->SpawnAt)
+					{
+						continue;
+					}
+				}
+				FVector2D Screen(0.f, 0.f);
+				if (!PC->ProjectWorldLocationToScreen(Patch[View.PatchIndex].GetLocation(), Screen) || Screen.ContainsNaN())
+				{
+					continue;
+				}
+				if (Screen.X < 90.0 || Screen.X > Viewport.X - 90.0 || Screen.Y < 90.0 || Screen.Y > Viewport.Y - 90.0)
+				{
+					continue;
+				}
+				bCrowdShotRequested = true;
+				IFileManager::Get().MakeDirectory(*FPaths::GetPath(CrowdShotPath), true);
+				FScreenshotRequest::RequestScreenshot(CrowdShotPath, true, false);
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("CROWD TELEGRAPH SHOT role=%s path=%s serial=%d id=%s source=%s now=%.3f start=%.3f impact=%.3f remaining=%.3f onScreen=1 screen=(%.1f,%.1f) viewport=%dx%d crowdTelegraphs=%d waveTelegraphs=%d crowdVisible=%d patchIndex=%d patches=%d stripes=%d pending=%d"),
+					HasAuthority() ? TEXT("authority") : TEXT("client"), *CrowdShotPath, Telegraph.Serial,
+					*Telegraph.EnemyId.ToString(), SourceName(Telegraph.Source), Now,
+					static_cast<double>(Telegraph.StartTime), static_cast<double>(Telegraph.ImpactTime), Remaining,
+					Screen.X, Screen.Y, static_cast<int32>(Viewport.X), static_cast<int32>(Viewport.Y),
+					State->CrowdSpawnTelegraphs.Num(), State->SpawnTelegraphs.Num(), VisibleCrowd.Num(),
+					View.PatchIndex, Patch.Num(), Stripes.Num(), HasAuthority() ? PendingCrowdSpawns.Num() : -1));
+				break;
+			}
 		}
 	}
 }

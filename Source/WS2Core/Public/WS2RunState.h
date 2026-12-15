@@ -113,6 +113,14 @@ struct WS2CORE_API FWS2BossWarning
 	float ImpactTime = 0.f;
 };
 
+UENUM()
+enum class EWS2SpawnTelegraphSource : uint8
+{
+	WaveBeat,
+	Summoner,
+	BossAdd
+};
+
 /** Short Brotato-like spawn preview: one hatched floor patch per incoming enemy. */
 USTRUCT()
 struct WS2CORE_API FWS2SpawnTelegraph
@@ -133,6 +141,14 @@ struct WS2CORE_API FWS2SpawnTelegraph
 
 	UPROPERTY()
 	float ImpactTime = 0.f;
+
+	/** Enemy that will arrive when the hatch ends; lets clients and traces name the spawn. */
+	UPROPERTY()
+	FName EnemyId = NAME_None;
+
+	/** Where the spawn comes from: regular wave beat, summoner ability or boss add. */
+	UPROPERTY()
+	EWS2SpawnTelegraphSource Source = EWS2SpawnTelegraphSource::WaveBeat;
 };
 
 struct FWS2AbilityHudState
