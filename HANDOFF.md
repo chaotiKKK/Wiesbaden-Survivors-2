@@ -1,10 +1,13 @@
-## Release-Kandidat 1.1.27 (15. Dezember 2026)
+## Veröffentlichtes Release 1.1.27 (15. Dezember 2026, 11:49)
 
-Version 1.1.27 ist gebaut und gepackt; Commit, Push und Veröffentlichung folgen.
-Branch
-`ws2/gamefeel-1.1.25-20261214`, Basis ist das veröffentlichte Release 1.1.26.
-Version 1.1.27, Android-Versionscode 44. Details:
-[Docs/Release-1.1.27.md](Docs/Release-1.1.27.md).
+Version 1.1.27 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.27
+Tag `v1.1.27` zeigt auf `b34d4ef` im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein; das Release steht unter „Latest“.
+Version 1.1.27, Android-Versionscode 44. Basis ist das veröffentlichte Release
+1.1.26. Details: [Docs/Release-1.1.27.md](Docs/Release-1.1.27.md).
 
 **Neu:** FPS-Zeile mit Zwei-Sekunden-Mittel in den Optionen; Effektdichte
 VOLL/REDUZIERT/MINIMAL nur für sichtbare Effekte; kurze Android-Haptik für
@@ -61,7 +64,8 @@ targetSdk 36).
 
 **Nachgeholt:** Update-Simulation von 1.1.26 auf 1.1.27 gegen einen lokalen
 Feed: alle sieben Schritte bestanden, kein zweiter Download. Beleg:
-`Build/update-sim-1.1.26-to-1.1.27.json`.
+`Build/update-sim-1.1.26-to-1.1.27.json`. Upload mit Größe und Prüfsumme
+gegengeprüft (`RELEASE_ALL_OK`, 7 Assets).
 
 **Nicht geprüft:** Android-Gerätetest (Haptik, Installation, LAN), zwei echte
 Rechner, Leistungsmessung der Effektdichte. Die Oberflächen

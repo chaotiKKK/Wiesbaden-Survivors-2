@@ -136,6 +136,17 @@ Stand: 15. Dezember 2026.
 | `WiesbadenSurvivors2-1.1.27-engine-extras.zip` | 21.828.121 | `45D2E8CA77E0DF1FA21ED47EB08FD73B687509C7448019C65573B9238DE99DA4` |
 | `WiesbadenSurvivors2-1.1.27-Android-arm64.apk` | 292.552.075 | `2A70C0DCB1AA98A628650D7CB8DE032FBA8D3F2FB943FA077BCFE242F0E4111B` |
 
+## Veröffentlicht
+
+Version 1.1.27 ist seit 15. Dezember 2026, 11:49, öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.27
+
+Tag `v1.1.27` zeigt auf `b34d4ef` im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein. Das Release steht auf GitHub unter
+„Latest“.
+
 ## Nicht geprüft und Grenzen
 
 - Die Haptik ist auf keinem Android-Gerät getestet. Der Schalter und die
