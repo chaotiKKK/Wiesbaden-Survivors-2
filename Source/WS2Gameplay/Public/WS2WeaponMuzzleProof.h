@@ -6,11 +6,11 @@ class ACameraActor;
 class AWS2GameMode;
 
 /**
- * Development-only runtime proof for weapon muzzles, water streams and the
- * weapon ring. Started with -ws2muzzleproof=1 in a standalone -game session.
- * It equips real weapons on the local pawn, fires them through the normal
- * weapon component, logs world positions (mesh front end, emitter, flash and
- * stream start) and captures screenshots. It never runs in a shipping build.
+ * Runtime proof for weapon muzzles, water streams and the weapon ring. Started
+ * with -ws2muzzleproof=1 in a standalone session, also in the packaged Windows
+ * build. It equips real weapons on the local pawn, fires them through the
+ * normal weapon component, logs world positions (mesh front end, emitter, flash
+ * and stream start) and captures screenshots.
  */
 struct FWS2WeaponMuzzleProof
 {

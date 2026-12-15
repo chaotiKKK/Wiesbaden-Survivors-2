@@ -11,6 +11,7 @@
 #include "Misc/Parse.h"
 #include "SceneView.h"
 #include "WS2Arena.h"
+#include "WS2EffectDensitySettings.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
@@ -396,6 +397,8 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 {
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::WeaponEffectRender);
+	const WS2EffectDensity::ELevel Density = WS2EffectDensity::Current();
+	const int32 AccentLimit = FMath::Min(MaxAccentParticles, WS2EffectDensity::AccentBudget(Density));
 	if (Effects.IsEmpty())
 	{
 		FlushInstanceLayers(WeaponFxInstanceLayers, true);
@@ -773,7 +776,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const auto Segment = [&](const FVector2D& A, const FVector2D& B, double Width, bool bCore,
 			double StartZ = ReferenceHeight, double EndZ = ReferenceHeight, bool bAccent = false)
 		{
-			if (bAccent && (AccentParticles >= MaxAccentParticles || bOmitImpact || (bLayoutFixture && bOldImpactLayout)))
+			if (bAccent && (!WS2EffectDensity::AllowsAccent(Density) || AccentParticles >= AccentLimit || bOmitImpact || (bLayoutFixture && bOldImpactLayout)))
 			{
 				return;
 			}
@@ -823,7 +826,8 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Arc = 4.0 * Motion * (1.0 - Motion);
 			const uint32 Seed = HashCombineFast(GetTypeHash(Fx.StartedAt), GetTypeHash(Fx.Start));
 			const double Variation = (static_cast<double>(Seed & 31u) / 31.0 - 0.5) * 11.0;
-			for (int32 Index = 0; Index < Fan.Count && AccentParticles < MaxAccentParticles; ++Index)
+			Fan.Count = WS2EffectDensity::FanCount(Fan.Count, Density);
+			for (int32 Index = 0; Index < Fan.Count && AccentParticles < AccentLimit; ++Index)
 			{
 				const double FanUnit = (Index + 0.5) / Fan.Count * 2.0 - 1.0;
 				const double Speed = 0.8 + static_cast<double>((Seed >> (5 * Index + 5)) & 7u) * 0.05;
@@ -847,7 +851,10 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			// Movement-dependent scale (passed via Fx.Size, defaults to 1.0).
 			const double MoveScale = Fx.Size > 0.f ? FMath::Clamp(static_cast<double>(Fx.Size), 0.85, 1.25) : 1.0;
 			const double Length = FMath::Lerp(bFluid ? 27.0 : bPressure ? 29.0 : 23.0, 13.0, Motion) * MoveScale;
-			Sprite(Fx.Start + Direction * (Length * 0.32 + Motion * 7.0),
+			// Seat the flash on the barrel mouth: the sprite's bright core sits in
+			// its front half, so the quad centre tucks slightly into the muzzle and
+			// then drifts forward while it fades.
+			Sprite(Fx.Start + Direction * (-Length * 0.22 + Motion * 3.0),
 				SpriteRow, Heading, Length, Length * (bPressure ? 0.57 : 0.42), Fx.StartHeight);
 			FParticleFan Fan = ParticleFan(Fx.Style);
 			Fan.Count = FMath::Min(2, Fan.Count);
@@ -883,8 +890,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Travel = 1.0 - FMath::Square(1.0 - Motion);
 			const double Sign = (GetTypeHash(Fx.StartedAt) & 1u) == 0 ? -1.0 : 1.0;
 			const FVector2D Drift = (Direction * (bFluid ? 0.52 : 0.8) + Side * Sign) * Travel * Size * 0.60;
-			Sprite(Fx.Start + Drift, ContactRow, Heading + Sign * (bFluid ? 53.0 : 34.0),
-				Size * 0.43, Size * (bFluid ? 0.34 : 0.22), Fx.StartHeight + Travel * (bFluid ? 14.0 : 4.0));
+			if (WS2EffectDensity::AllowsSecondaryEffects(Density))
+			{
+				Sprite(Fx.Start + Drift, ContactRow, Heading + Sign * (bFluid ? 53.0 : 34.0),
+					Size * 0.43, Size * (bFluid ? 0.34 : 0.22), Fx.StartHeight + Travel * (bFluid ? 14.0 : 4.0));
+			}
 			Fan.Count = FMath::Min(Fan.Count, 3);
 			EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 48.0, 0.60, 1.08));
 			break;
@@ -921,9 +931,12 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Width = bSplash ? FMath::Lerp(5.4, 1.8, Motion) : FMath::Lerp(3.9, 1.2, Motion);
 			const FVector2D Contact = Fx.Start + Direction * 1.2;
 			const double Height = Fx.StartHeight;
-			for (int32 Ray = -1; Ray <= 1; ++Ray)
+			const int32 CoverRays = Density == WS2EffectDensity::ELevel::Reduced ? 2
+				: Density == WS2EffectDensity::ELevel::Minimal ? 1 : 3;
+			for (int32 RayIndex = 0; RayIndex < CoverRays; ++RayIndex)
 			{
-				const double Angle = Ray * 0.85;
+				const double RayFactor = CoverRays == 1 ? 0.0 : CoverRays == 2 ? (RayIndex == 0 ? -1.0 : 1.0) : (RayIndex - 1);
+				const double Angle = RayFactor * 0.85;
 				const FVector2D Out = Direction.GetRotated(Angle * Spread);
 				const double Distance = 8.0 + Reach * Travel * (1.0 - 0.30 * FMath::Abs(Angle));
 				const FVector2D End = Contact + Out * Distance;
@@ -1038,7 +1051,9 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 						HeightAt(A) + 1.3, HeightAt(B) + 1.3, true);
 				}
 			}
-			const int32 Drops = bHose ? 5 : 8;
+			const int32 Drops = bHose
+				? (Density == WS2EffectDensity::ELevel::Reduced ? 3 : Density == WS2EffectDensity::ELevel::Minimal ? 2 : 5)
+				: (Density == WS2EffectDensity::ELevel::Reduced ? 4 : Density == WS2EffectDensity::ELevel::Minimal ? 2 : 8);
 			for (int32 Drop = 0; Drop < Drops; ++Drop)
 			{
 				const double Phase = FMath::Fmod(PhaseTime + Drop * 0.318, 1.0);
@@ -1052,7 +1067,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			}
 			if (bHose && Front * Span >= Width * 1.5)
 			{
-				for (int32 Puff = 0; Puff < 1 && AccentParticles < MaxAccentParticles; ++Puff)
+				for (int32 Puff = 0; Puff < 1 && AccentParticles < AccentLimit; ++Puff)
 				{
 					const double Drift = FMath::Fmod(PhaseTime + 0.51 * Puff, 1.0);
 					const double T = Front * FMath::Lerp(0.48, 0.86, Drift);
@@ -1094,7 +1109,8 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const double Arc = FMath::Clamp(Fx.Aperture, 5.f, 360.f);
 			const double Start = -Arc * 0.5 + Arc * FMath::Max(0.f, (Motion - 0.28f) * 1.15f);
 			const double End = -Arc * 0.5 + Arc * FMath::Min(1.f, (Motion + 0.39f) * 1.45f);
-			constexpr int32 Pieces = 10;
+			const int32 Pieces = Density == WS2EffectDensity::ELevel::Reduced ? 6
+				: Density == WS2EffectDensity::ELevel::Minimal ? 4 : 10;
 			FVector2D A = Fx.Start + Direction.GetRotated(Start) * Fx.Size;
 			for (int32 Index = 1; Index <= Pieces; ++Index)
 			{

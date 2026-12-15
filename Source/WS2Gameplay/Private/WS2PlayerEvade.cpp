@@ -11,6 +11,7 @@
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerController.h"
+#include "WS2Haptics.h"
 #include "WS2WaveDirector.h"
 
 namespace
@@ -79,6 +80,10 @@ bool AWS2PlayerPawn::TryPerfectEvade(EWS2IncomingDamage Kind)
 		ForceNetUpdate();
 		// A dedicated rising cue separates the perfect dodge from a normal
 		// critical hit; the HUD banner confirms it at the same moment.
+		if (AWS2PlayerController* PC = Cast<AWS2PlayerController>(GetController()))
+		{
+			PC->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::PerfectEvade));
+		}
 		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::PerfectEvade), GetActorLocation());
 	}
 	return true;

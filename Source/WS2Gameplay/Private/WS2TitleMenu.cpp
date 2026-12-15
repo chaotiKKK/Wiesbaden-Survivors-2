@@ -5,6 +5,7 @@
 #include "WS2InterfaceStyle.h"
 #include "WS2Settings.h"
 #include "WS2Share.h"
+#include "WS2WhatsNew.h"
 
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
@@ -919,6 +920,57 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		false, Actions.OnControls.IsBound(), {}, true);
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {}, true);
 	const TSharedRef<SButton> Credits = ActionButton(TEXT("Mitwirkende"), Actions.OnCredits);
+	const bool bWhatsNewDialog = WS2WhatsNew::TitleButtonOpensDialog(Actions.WhatsNewVersion);
+	const TSharedRef<bool> bShowWhatsNew = MakeShared<bool>(Actions.bShowWhatsNew && bWhatsNewDialog);
+	const FSimpleDelegate DismissWhatsNew = FSimpleDelegate::CreateLambda([bShowWhatsNew, Solo, OnDismiss = Actions.OnDismissWhatsNew]()
+	{
+		*bShowWhatsNew = false;
+		OnDismiss.ExecuteIfBound();
+		FSlateApplication::Get().SetKeyboardFocus(Solo);
+	});
+	const TSharedRef<SButton> WhatsNewOk = ActionButton(TEXT("OK"), DismissWhatsNew, true);
+	const TSharedRef<SVerticalBox> WhatsNewLinesBox = SNew(SVerticalBox);
+	for (const FString& Line : Actions.WhatsNewLines)
+	{
+		WhatsNewLinesBox->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[
+			SNew(STextBlock).Text(FText::FromString(TEXT("• ") + Line)).AutoWrapText(true)
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 28.f : 19.f, false); })
+			.ColorAndOpacity(TitleText)
+		];
+	}
+	const TSharedRef<SWidget> WhatsNewModal = SNew(SWS2BackNavigation).OnBack(DismissWhatsNew)
+	[
+		SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+			.BorderBackgroundColor(FLinearColor(0.002f, 0.010f, 0.022f, 0.82f)).Padding(0.f)
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(bTouch ? 900.f : 600.f)
+			[
+				SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+				.BorderBackgroundColor(TitlePanel)
+				.Padding(bTouch ? FMargin(30.f) : FMargin(26.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+					[
+						SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Was ist neu in %s"), *Actions.WhatsNewVersion)))
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 40.f : 30.f); })
+						.ColorAndOpacity(TitleAccent)
+					]
+					+ SVerticalBox::Slot().AutoHeight()[ WhatsNewLinesBox ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 14.f, 0.f, 0.f)
+					[
+						SNew(SBox).MinDesiredWidth(bTouch ? 260.f : 180.f)[ ButtonRow(WhatsNewOk) ]
+					]
+				]
+			]
+		]
+	];
 	const TSharedRef<bool> bShowReleaseNotes = MakeShared<bool>(false);
 	const TAttribute<FText> ReleaseNotes = Actions.ReleaseNotes;
 	const FSimpleDelegate CloseNotes = FSimpleDelegate::CreateLambda([bShowReleaseNotes, Solo]
@@ -930,12 +982,20 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		SNew(STextBlock).Text(ReleaseNotes).AutoWrapText(true)
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 18.f, false); })
 		.ColorAndOpacity(TitleText), CloseNotes, true);
-	const FSimpleDelegate OpenNotes = FSimpleDelegate::CreateLambda([bShowReleaseNotes, Focus = NotesPage.InitialFocus]
-	{
-		*bShowReleaseNotes = true;
-		FSlateApplication::Get().SetKeyboardFocus(Focus);
-	});
-	const TSharedRef<SButton> WhatsNew = ActionButton(TEXT("Was ist neu"), OpenNotes);
+	const TSharedRef<SButton> WhatsNew = ActionButton(TEXT("Was ist neu"), FSimpleDelegate::CreateLambda(
+		[bWhatsNewDialog, bShowWhatsNew, OkFocus = WhatsNewOk, bShowReleaseNotes, NotesFocus = NotesPage.InitialFocus]()
+		{
+			if (bWhatsNewDialog)
+			{
+				*bShowWhatsNew = true;
+				FSlateApplication::Get().SetKeyboardFocus(OkFocus);
+			}
+			else
+			{
+				*bShowReleaseNotes = true;
+				FSlateApplication::Get().SetKeyboardFocus(NotesFocus);
+			}
+		}));
 	const TSharedRef<bool> bShowGuide = MakeShared<bool>(false);
 	const FSimpleDelegate CloseGuide = FSimpleDelegate::CreateLambda([bShowGuide, Solo]
 	{
@@ -1178,9 +1238,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		+ SOverlay::Slot()
 		[
 			SNew(SConstraintCanvas)
-			.Visibility_Lambda([bShowReleaseNotes, bShowGuide, bShowShare]
+			.Visibility_Lambda([bShowWhatsNew, bShowReleaseNotes, bShowGuide, bShowShare]
 			{
-				return !*bShowReleaseNotes && !*bShowGuide && !*bShowShare
+				return !*bShowWhatsNew && !*bShowReleaseNotes && !*bShowGuide && !*bShowShare
 					&& !FParse::Param(FCommandLine::Get(), TEXT("ws2notitle3d"))
 					? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 			})
@@ -1192,7 +1252,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		]
 		+ SOverlay::Slot()
 		[
-			SNew(SBox).IsEnabled_Lambda([bShowReleaseNotes, bShowGuide, bShowShare] { return !*bShowReleaseNotes && !*bShowGuide && !*bShowShare; })
+			SNew(SBox).IsEnabled_Lambda([bShowWhatsNew, bShowReleaseNotes, bShowGuide, bShowShare] { return !*bShowWhatsNew && !*bShowReleaseNotes && !*bShowGuide && !*bShowShare; })
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().FillHeight(1.f)[ Navigation ]
@@ -1230,7 +1290,19 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			})
 			[ SharePage.Widget ]
 		];
-	return {Menu, Solo};
+	const TSharedRef<SWidget> WithWhatsNew = SNew(SOverlay)
+		+ SOverlay::Slot()[ Menu ]
+		+ SOverlay::Slot()
+		[
+			SNew(SBox).Visibility_Lambda([bShowWhatsNew]
+			{
+				return *bShowWhatsNew ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			[ WhatsNewModal ]
+		];
+	const TSharedRef<SWidget> InitialFocus = *bShowWhatsNew
+		? StaticCastSharedRef<SWidget>(WhatsNewOk) : StaticCastSharedRef<SWidget>(Solo);
+	return {WithWhatsNew, InitialFocus};
 }
 
 static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack, bool bShowScrollControls)

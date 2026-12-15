@@ -1,3 +1,78 @@
+## Release-Kandidat 1.1.27 (15. Dezember 2026)
+
+Version 1.1.27 ist gebaut und gepackt; Commit, Push und Veröffentlichung folgen.
+Branch
+`ws2/gamefeel-1.1.25-20261214`, Basis ist das veröffentlichte Release 1.1.26.
+Version 1.1.27, Android-Versionscode 44. Details:
+[Docs/Release-1.1.27.md](Docs/Release-1.1.27.md).
+
+**Neu:** FPS-Zeile mit Zwei-Sekunden-Mittel in den Optionen; Effektdichte
+VOLL/REDUZIERT/MINIMAL nur für sichtbare Effekte; kurze Android-Haptik für
+Schaden, perfektes Ausweichen, Fähigkeit und Stufenaufstieg mit Schalter und
+120-ms-Abstand; einmaliges „Was ist neu in 1.1.27“ im Titelmenü;
+`Tools/check_muzzle_proof.py` mit Parser-Test und Doku; Railgun-Mündungsfeuer
+ergänzt, Mündungssprite am Rohr verankert (`-Length*0.22+Motion*3.0` statt
+`Length*0.32+Motion*7.0`), Proof im Shipping nutzbar mit 2,20-s-Vorlauf und
+12-ms-Aufnahmezeitpunkt. Der Titel-Knopf „Was ist neu“ öffnet jetzt erneut
+den 1.1.27-Dialog statt alter Hinweise zu 1.1.26 (`TitleButtonOpensDialog`,
+Rückfall auf die Release-Notes-Seite bleibt).
+
+**Geprüft:** Editor-Build und Windows-Shipping/BuildCookRun `PASS` /
+`RELEASE_BUILD_OK steps=3`; 109 Unreal-Automationstests der früheren Suite
+alle `Success`, nach den letzten Waffenänderungen
+`WS2.Combat.Muzzle.ResolvedMovement` `Success`
+(`Build/automation_muzzle_focus.log`), nach dem Render-Skalierungs-Fix
+`WS2.Options.ResolutionScaleCycle` (inkl. Frischprofil-Fall) und
+`WS2.Options.ResetAllDefaults` `Success` (`Build/automation_ui_fix.log`); nach dem Titel-Knopf-Fix
+`WS2.WhatsNew.OncePerVersion` (inkl. `TitleButtonOpensDialog`),
+`WS2.Options.EffectDensity`, `WS2.Options.ResolutionScaleCycle` und
+`WS2.Options.ResetAllDefaults` alle `Success`
+(`Build/automation_title_whatsnew.log`);
+Paket-Proof aus dem entpackten Windows-ZIP mit sichtbarem Fenster: Exit 0,
+29,2 s, 60/60 Aufnahmen, 0 schwarze Bilder, `MUZZLE_PROOF_OK weapons=45/45
+chains=3/3 fused=5/5 shots=60/60 stream_counts=3x2 live_samples=12
+live_max_streams=2 live_max_start_delta=0.712 live_max_tip_delta=0.000`;
+Sichtbelege unter `Build/smoke-1.1.27/visual/index.md` (45 Waffen-Shots,
+3 Ketten, 5 Fusionen, zwei getrennte Löschwasserströme in beiden Impulsen,
+Spielkamera und Live-Phase, kompakter Ring mit Radius 56 / Höhe 60 / Scale 0,72,
+20 Live-Frames bei Normalgeschwindigkeit ohne Unverwundbarkeit);
+Paket-Smoke-Test Solo bis Welle 2, Exit 0, 10,2 s, Manifest 24/24 OK
+(`Build/smoke-1.1.27/report.json`); Sichtprüfung der Oberflächen im finalen
+Paket mit zwei Läufen und demselben frischen Profil („Was ist neu in 1.1.27“
+beim ersten Start, erneutes Öffnen/Schließen über den Titel-Knopf, voller
+Effektdichte-Zyklus VOLL→REDUZIERT→MINIMAL→VOLL mit Profilwerten, FPS-Zeile
+live, zweiter Start ohne automatischen Dialog), beide Läufe regulär über
+„Beenden“ geschlossen, Belege `Build/smoke-1.1.27/ui/index.md`; 25
+Python-Tests bestanden; Windows-Paket
+`--verify` und `--check-docs` bestanden; Android ARM64 Shipping aus demselben
+Stand neu gebaut, `Android package verified`, `Tools/check_android_release.py`
+bestanden.
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.27.zip` (SHA-256
+`7D3524041780BD5A9AB32DA20A970D0D3EE71A51DC215B2C2DE0749768D476CE`, 449.582.278
+Bytes), Debug-Symbole (74.538.347 Bytes, SHA-256
+`651D19D9ECE3563C673DAB2731ED055500252E2A837A690735FE0D72F4D207A2`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`45D2E8CA77E0DF1FA21ED47EB08FD73B687509C7448019C65573B9238DE99DA4`);
+Android-ARM64-APK `WiesbadenSurvivors2-1.1.27-Android-arm64.apk` (SHA-256
+`2A70C0DCB1AA98A628650D7CB8DE032FBA8D3F2FB943FA077BCFE242F0E4111B`, 292.552.075
+Bytes, Versionscode 44, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
+targetSdk 36).
+
+**Nachgeholt:** Update-Simulation von 1.1.26 auf 1.1.27 gegen einen lokalen
+Feed: alle sieben Schritte bestanden, kein zweiter Download. Beleg:
+`Build/update-sim-1.1.26-to-1.1.27.json`.
+
+**Nicht geprüft:** Android-Gerätetest (Haptik, Installation, LAN), zwei echte
+Rechner, Leistungsmessung der Effektdichte. Die Oberflächen
+wurden auf Windows im sichtbaren 1280×720-Fenster vollständig gesichtet:
+voller Effektdichte-Zyklus, erneutes Öffnen/Schließen von „Was ist neu“ über
+den Titel-Knopf und zweiter Start mit demselben Profil (kein automatischer
+Dialog, Titel-Knopf erreichbar), jeweils regulär über „Beenden“ geschlossen;
+der Render-Skalierungs-Anzeigefehler (0 % auf frischem Profil) ist behoben. Der normale Live-Lauf zeigt nur den Start-Schlauch in
+Welle 1; die Zwei-Schlauch-Bilder stammen aus dem Proof-Lauf mit sichtbarem
+Fenster (Wellen pausiert, Held unverwundbar) und dessen Live-Phase.
+
 ## Veröffentlichtes Release 1.1.26 (15. Dezember 2026, 02:05)
 
 Version 1.1.26 ist öffentlich:

@@ -1,11 +1,14 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.26 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.27 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.26 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.26/WiesbadenSurvivors2-1.1.26-Windows-x64.zip)** · **[Android ARM64 1.1.26 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.26/WiesbadenSurvivors2-1.1.26-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.26/NOTIZEN.md)
+**[Windows x64 1.1.27 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.27/WiesbadenSurvivors2-1.1.27-Windows-x64.zip)** · **[Android ARM64 1.1.27 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.27/WiesbadenSurvivors2-1.1.27-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.27/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und automatische Updateprüfung mit passendem Download.
+Version 1.1.27 ergänzt FPS-Anzeige, Effektdichte, Android-Haptik, einmalige
+Versionshinweise, eine automatische Mündungsprüfung und Korrekturen an
+Railgun-Mündungsfeuer, Mündungsblitz-Position und Render-Skalierungs-Anzeige.
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein oder im LAN-Koop, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -34,23 +37,25 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.26 (Windows und Android)
+### Release 1.1.27 (Windows und Android)
 
 Die Windows-Archive liegen in `Dist`. Änderungen, Downloadlinks und bekannte
-Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.26/NOTIZEN.md):
+Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.27/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-5B7A6F49205F6D09856BFF663D3DD128E86273807B971996179BD719C34781F1  449552161  WiesbadenSurvivors2-1.1.26.zip
-83530303D0D4FCD630D746E2B4E162B9D37EA40DC109D5014960CBAB2EE761A4   74197533  WiesbadenSurvivors2-1.1.26-debug-symbols.zip
-8D06BD881ACCDAB5746CF8DFEF3FB57369E274B7F79DF810A0F5FECAEF7B3F6B   21828121  WiesbadenSurvivors2-1.1.26-engine-extras.zip
-BB967DCCAAFE71D616CF4B02E48A000C7982D41B7F060305F1E6F3B45A59F59D        319  WiesbadenSurvivors2-1.1.26.sha256
+7D3524041780BD5A9AB32DA20A970D0D3EE71A51DC215B2C2DE0749768D476CE  449582278  WiesbadenSurvivors2-1.1.27.zip
+651D19D9ECE3563C673DAB2731ED055500252E2A837A690735FE0D72F4D207A2   74538347  WiesbadenSurvivors2-1.1.27-debug-symbols.zip
+45D2E8CA77E0DF1FA21ED47EB08FD73B687509C7448019C65573B9238DE99DA4   21828121  WiesbadenSurvivors2-1.1.27-engine-extras.zip
+A6C37F756DBF72146332B91CD19944F00B6A46D2D85680BC5CD97EF5355A96C7        319  WiesbadenSurvivors2-1.1.27.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.26 wird separat als
-`WiesbadenSurvivors2-1.1.26-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-und die Paketkennung stehen in den Release-Notizen.
+Die Android-ARM64-APK für 1.1.27 wird separat als
+`WiesbadenSurvivors2-1.1.27-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `2A70C0DCB1AA98A628650D7CB8DE032FBA8D3F2FB943FA077BCFE242F0E4111B`
+(292.552.075 Bytes, Versionscode 44, Paket `de.wiesbadensurvivors.ws2`);
+weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 

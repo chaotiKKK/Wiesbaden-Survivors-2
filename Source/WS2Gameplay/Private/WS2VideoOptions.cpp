@@ -1,5 +1,7 @@
 #include "WS2VideoOptions.h"
 
+#include "WS2EffectDensitySettings.h"
+#include "WS2Haptics.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2MusicSubsystem.h"
@@ -48,7 +50,18 @@ namespace
 int32 WS2VideoOptions::ResolutionScalePercent()
 {
 	UGameUserSettings* User = Settings();
-	return User ? FMath::RoundToInt(User->GetResolutionScaleNormalized() * 100.f) : 100;
+	if (!User)
+	{
+		return 100;
+	}
+	float Normalized = 0.f;
+	float Value = 0.f;
+	float MinValue = 0.f;
+	float MaxValue = 0.f;
+	User->GetResolutionScaleInformationEx(Normalized, Value, MinValue, MaxValue);
+	// UE 5.9 stores ResolutionQuality 0 on a fresh profile. That means the
+	// project default (r.ScreenPercentage.Default, 100 % here), not 0 %.
+	return Value > 0.f ? FMath::RoundToInt(Value) : 100;
 }
 
 const TCHAR* WS2VideoOptions::QualityLabel(int32 Level)
@@ -144,7 +157,7 @@ int32 WS2VideoOptions::CycleResolutionScale()
 	{
 		return 100;
 	}
-	const int32 Current = FMath::RoundToInt(User->GetResolutionScaleNormalized() * 100.f);
+	const int32 Current = ResolutionScalePercent();
 	const int32 StepCount = static_cast<int32>(UE_ARRAY_COUNT(ResolutionSteps));
 	int32 Index = 0;
 	int32 BestDistance = MAX_int32;
@@ -193,6 +206,8 @@ void WS2VideoOptions::ResetAll()
 	WS2InterfaceStyle::SetLowVisionEnabled(false);
 	WS2InterfaceStyle::SetTextPercent(100);
 	WS2ImpactMotion::Reset();
+	WS2EffectDensity::Reset();
+	WS2Haptics::Reset();
 	UWS2MusicSubsystem::SetMusicEnabled(true);
 	if (GConfig)
 	{

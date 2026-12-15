@@ -42,6 +42,10 @@ namespace WS2TitleMenu
 		/** Button caption of the update banner: open, retry or loading. */
 		TAttribute<FText> UpdateActionLabel;
 		FSimpleDelegate OnDismissUpdate;
+		bool bShowWhatsNew = false;
+		FString WhatsNewVersion;
+		TArray<FString> WhatsNewLines;
+		FSimpleDelegate OnDismissWhatsNew;
 		bool bBeta2Unlocked = false;
 		TAttribute<bool> CanLoad{true};
 		TAttribute<FText> LoadStatus;

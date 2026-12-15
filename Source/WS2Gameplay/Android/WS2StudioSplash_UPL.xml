@@ -12,6 +12,7 @@
 		<!-- The system installer receives the verified APK through a private
 		     content URI; no storage permission is requested or needed. -->
 		<addPermission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+		<addPermission android:name="android.permission.VIBRATE" />
 		<addElements tag="application">
 			<provider
 				android:name="androidx.core.content.FileProvider"
@@ -48,6 +49,24 @@
 				}
 			}
 		});
+	}
+
+	// Short gameplay pulse. The C++ side already enforces the switch, pause and
+	// the shared minimum gap; this method only talks to the system vibrator.
+	public void AndroidThunkJava_WS2Vibrate(final int durationMs)
+	{
+		if (durationMs <= 0) return;
+		try
+		{
+			final android.os.Vibrator vibrator = (android.os.Vibrator)getSystemService(
+				android.content.Context.VIBRATOR_SERVICE);
+			if (vibrator == null || !vibrator.hasVibrator()) return;
+			vibrator.vibrate(android.os.VibrationEffect.createOneShot(durationMs,
+				android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+		}
+		catch (RuntimeException ignored)
+		{
+		}
 	}
 
 	private static final int WS2_UPDATE_EXPORT_REQUEST = 0x5753;

@@ -1,0 +1,169 @@
+"""Parser and CLI tests for Tools/check_muzzle_proof.py."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import check_muzzle_proof as proof  # noqa: E402
+
+
+def make_valid_log() -> str:
+    lines = [
+        "MUZZLE PROOF START real=0.000 arena=kurpark hero=manni world=1 weapons=45",
+    ]
+    for index in range(45):
+        lines.append(
+            f"MUZZLE PROOF WEAPON idx={index} id=w{index} fired=1 rendered_set=1 "
+            "forward=1 emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000"
+        )
+    for chain in ("blitzableiter", "tesla", "leg_neroberg"):
+        lines.append(
+            f"MUZZLE PROOF CHAIN id={chain} fired=1 links=3 live_rendered_set=1 "
+            "cue_fire_rendered_delta=0.0000 live_tip_delta=0.0000 muzzle_fx=1 "
+            "flash_muzzle_delta=0.0000 link0_muzzle_delta=0.0000"
+        )
+    for recipe in ("dart_thermoschock", "dart_glut", "dart_frost", "wasser_tesla", "schrot_frost"):
+        if recipe in ("wasser_tesla", "schrot_frost"):
+            extra = (" stream=1 stream_tip_delta=0.4809" if recipe == "wasser_tesla" else "")
+            lines.append(
+                f"MUZZLE PROOF FUSED recipe={recipe} fired=1 rendered_set=1 fire_rendered_set=1 "
+                f"fire_rendered_delta=0.0000 fire_emitter_tip_delta=0.0000 rendered_tip_delta=0.0000{extra}"
+            )
+        else:
+            lines.append(
+                f"MUZZLE PROOF FUSED recipe={recipe} fired=1 rendered_set=0 "
+                "fire_rendered_delta=-1.0000 fire_emitter_tip_delta=-1.0000 rendered_tip_delta=-1.0000"
+            )
+    lines.extend([
+        "MUZZLE PROOF ABILITY FIRE hits=0 game_time=1.000 real=1.000",
+        "MUZZLE PROOF ABILITY stream=1 emitter_rendered_delta=0.0000 "
+        "emitter_tip_delta=0.0000 rendered_tip_delta=0.0000",
+        "MUZZLE PROOF STREAM COUNT tag=pulse1 count=2 total_fx=2",
+        "MUZZLE PROOF STREAM COUNT tag=pulse2 count=2 total_fx=2",
+        "MUZZLE PROOF STREAM COUNT tag=ingame count=2 total_fx=3",
+        "MUZZLE PROOF LIVE tag=run sample=1 t=1.0 streams=2 alive=4 switched=0 start_delta=0.5 tip_delta=0.000",
+        "MUZZLE PROOF LIVE SWITCH slot=1 from=loeschwasser to=pistol real=2.500",
+        "MUZZLE PROOF LIVE tag=run sample=8 t=2.8 streams=1 alive=4 switched=1 start_delta=0.1 tip_delta=0.000",
+        "MUZZLE PROOF LIVE RESULT samples=11 max_streams=2 max_start_delta=1.715 max_tip_delta=0.000 switched=1",
+    ])
+    for index in range(60):
+        lines.append(f"MUZZLE PROOF SHOT name=shot-{index} requested=1")
+    lines.extend([
+        "MUZZLE PROOF RESULT weapons=45 chains=3 fused=5 shots_requested=60 shots_verified=60 "
+        "live_samples=11 live_max_streams=2 live_max_start_delta=1.715 live_max_tip_delta=0.000 real=29.808",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+class MuzzleProofParserTest(unittest.TestCase):
+    def test_valid_log_passes(self) -> None:
+        self.assertEqual(proof.check_log_text(make_valid_log()), [])
+
+    def test_missing_stream_count_fails(self) -> None:
+        text = make_valid_log().replace("tag=pulse2 count=2", "tag=pulse2 count=1")
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("pulse2" in error for error in errors), errors)
+
+    def test_missing_shot_fails(self) -> None:
+        text = "\n".join(line for line in make_valid_log().splitlines()
+                         if line != "MUZZLE PROOF SHOT name=shot-0 requested=1") + "\n"
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("shots" in error for error in errors), errors)
+
+    def test_missing_weapon_fails(self) -> None:
+        text = "\n".join(line for line in make_valid_log().splitlines()
+                         if not line.startswith("MUZZLE PROOF WEAPON idx=0 ")) + "\n"
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("weapons" in error for error in errors), errors)
+
+    def test_missing_chain_and_fusion_fail(self) -> None:
+        text = "\n".join(line for line in make_valid_log().splitlines()
+                         if not line.startswith("MUZZLE PROOF CHAIN id=tesla ")
+                         and not line.startswith("MUZZLE PROOF FUSED recipe=dart_glut ")) + "\n"
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("chain tesla" in error for error in errors), errors)
+        self.assertTrue(any("fusion dart_glut" in error for error in errors), errors)
+
+    def test_large_live_tip_delta_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF LIVE RESULT samples=11 max_streams=2 max_start_delta=1.715 max_tip_delta=0.000 switched=1",
+            "MUZZLE PROOF LIVE RESULT samples=11 max_streams=2 max_start_delta=1.715 max_tip_delta=0.250 switched=1",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("max_tip_delta" in error for error in errors), errors)
+
+    def test_live_streams_and_switch_fail(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF LIVE RESULT samples=11 max_streams=2 max_start_delta=1.715 max_tip_delta=0.000 switched=1",
+            "MUZZLE PROOF LIVE RESULT samples=11 max_streams=1 max_start_delta=1.715 max_tip_delta=0.000 switched=0",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("max_streams" in error for error in errors), errors)
+        self.assertTrue(any("switched" in error for error in errors), errors)
+
+    def test_weapon_delta_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=3 id=w3 fired=1 rendered_set=1 forward=1 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+            "MUZZLE PROOF WEAPON idx=3 id=w3 fired=1 rendered_set=1 forward=1 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.5000",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("weapon 3" in error for error in errors), errors)
+
+    def test_ranged_weapon_missing_flash_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=3 id=w3 fired=1 rendered_set=1 forward=1 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=hitscan flash=0 fired=1 rendered_set=1 forward=1 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("flash=0 expected 1" in error for error in errors), errors)
+
+    def test_missing_screenshot_marker_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF SHOT name=shot-1 requested=1",
+            "MUZZLE PROOF SHOT missing=shot-1.png real=3.000\nMUZZLE PROOF SHOT name=shot-1 requested=1",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("missing" in error for error in errors), errors)
+
+    def test_missing_result_fails(self) -> None:
+        text = "\n".join(line for line in make_valid_log().splitlines()
+                         if not line.startswith("MUZZLE PROOF RESULT ")) + "\n"
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("result" in error for error in errors), errors)
+
+    def test_cli_passes_with_log_and_fails_with_bad_log(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            good = Path(temp) / "good.log"
+            good.write_text(make_valid_log(), encoding="utf-8")
+            ok = subprocess.run(
+                [sys.executable, str(TOOLS / "check_muzzle_proof.py"), "--log", str(good)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertIn("MUZZLE_PROOF_OK", ok.stdout)
+
+            bad = Path(temp) / "bad.log"
+            bad.write_text(make_valid_log().replace("tag=ingame count=2", "tag=ingame count=1"), encoding="utf-8")
+            failed = subprocess.run(
+                [sys.executable, str(TOOLS / "check_muzzle_proof.py"), "--log", str(bad)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
+            self.assertIn("MUZZLE_PROOF_FAIL", failed.stdout)
+            self.assertIn("ingame", failed.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -183,6 +183,10 @@ void AWS2GameMode::StartPlay()
 	int32 WeaponAudioProofRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2weaponaudioproof="), WeaponAudioProofRequest);
 	WeaponAudioProofTakes = GetNetMode() == NM_Standalone ? FMath::Clamp(WeaponAudioProofRequest, 0, 3) : 0;
+	int32 MuzzleProofRequest = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ws2muzzleproof="), MuzzleProofRequest);
+	MuzzleProof.bRequested = (GetNetMode() == NM_Standalone || GetNetMode() == NM_ListenServer)
+		&& MuzzleProofRequest > 0;
 #if !UE_BUILD_SHIPPING
 	int32 ReloadProofRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2reloadproof="), ReloadProofRequest);
@@ -190,14 +194,9 @@ void AWS2GameMode::StartPlay()
 	int32 WeaponRateProofRequest = 0;
 	FParse::Value(FCommandLine::Get(), TEXT("ws2weaponrateproof="), WeaponRateProofRequest);
 	WeaponRateProof.bRequested = GetNetMode() == NM_Standalone && WeaponRateProofRequest > 0;
-	int32 MuzzleProofRequest = 0;
-	FParse::Value(FCommandLine::Get(), TEXT("ws2muzzleproof="), MuzzleProofRequest);
-	MuzzleProof.bRequested = (GetNetMode() == NM_Standalone || GetNetMode() == NM_ListenServer)
-		&& MuzzleProofRequest > 0;
 #else
 	bReloadProof = false;
 	WeaponRateProof.bRequested = false;
-	MuzzleProof.bRequested = false;
 #endif
 	FParse::Value(FCommandLine::Get(), TEXT("ws2shotname="), ScreenshotName);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2arena="), ArenaId);
@@ -1161,9 +1160,7 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	TickWeaponAudioProof(RealTime);
 	TickReloadProof(RealTime);
 	WeaponRateProof.Tick(*this, RealTime);
-#if !UE_BUILD_SHIPPING
 	MuzzleProof.Tick(*this, RealTime);
-#endif
 	TickShopIntermissionProof();
 	TickCampaignProof();
 	TickRunOutcomeProof();

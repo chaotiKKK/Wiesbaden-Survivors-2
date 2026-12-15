@@ -112,6 +112,9 @@ public:
 	void ClientPlayShopChoice(bool bApplied, bool bLevelUp);
 
 	UFUNCTION(Client, Reliable)
+	void ClientHaptic(uint8 Event);
+
+	UFUNCTION(Client, Reliable)
 	void ClientReceiveLanContinuation(FGuid TransferId, const TArray<uint8>& Bytes);
 
 	UFUNCTION(Server, Reliable)
@@ -366,6 +369,7 @@ private:
 	mutable TWeakObjectPtr<AWS2PlayerPawn> LastDamageViewPawn;
 	mutable uint16 LastDamageViewSequence = 0;
 	uint16 LastHurtHudSequence = 0;
+	bool bLastHudLevelUp = false;
 	FString BossWarningScreenshotName;
 	FName BossWarningShotPattern;
 	TSet<int32> SeenBossWarningSerials;

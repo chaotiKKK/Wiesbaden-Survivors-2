@@ -10,6 +10,8 @@
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
+#include "WS2PlayerController.h"
+#include "WS2Haptics.h"
 #include "WS2PlayerState.h"
 #include "WS2WaveDirector.h"
 #include "Misc/CommandLine.h"
@@ -530,6 +532,10 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		bPassive ? 1 : 0, HeroAbilityCooldownLength, Effect);
 	UE_LOG(LogWS2Ability, Display, TEXT("%s"), *Marker);
 	WS2PackageTrace::Write(Marker);
+	if (AWS2PlayerController* PC = Cast<AWS2PlayerController>(GetController()))
+	{
+		PC->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::Ability));
+	}
 	return true;
 }
 

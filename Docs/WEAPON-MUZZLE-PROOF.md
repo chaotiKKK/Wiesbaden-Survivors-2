@@ -2,8 +2,8 @@
 
 `FWS2WeaponMuzzleProof` (`Source/WS2Gameplay/Private/WS2WeaponMuzzleProof.cpp`)
 prüft im laufenden Spiel, wo Mündungsfeuer, Projektile, Blitze und
-Löschwasserstrahlen starten. Es ist nur im Entwicklungsbuild aktiv
-(`#if !UE_BUILD_SHIPPING`) und startet mit `-ws2muzzleproof=1`.
+Löschwasserstrahlen starten. Der Proof ist auch im Shipping-Build enthalten
+und startet mit `-ws2muzzleproof=1`.
 
 ## Start
 
@@ -21,6 +21,47 @@ Löschwasserstrahlen starten. Es ist nur im Entwicklungsbuild aktiv
 Ergebnis: `Saved/WS2/MuzzleProof/muzzle_proof.log`, `run.log`,
 `runtime.trace` und `shots/` (60 Aufnahmen). Der Lauf endet selbst mit Exit 0.
 Etwa 30 s einplanen.
+
+## Shipping / entpacktes Paket
+
+Der Shipping-Proof nutzt denselben Schalter und ein eigenes `-UserDir`:
+
+```text
+<entpackt>/Release-1.1.27/Windows/WiesbadenSurvivors2.exe \
+  -ws2arena=kurpark -ws2muzzleproof=1 -ws2invuln=1 -ws2quit=200 \
+  -ws2weaponvisualtrace -ws2hoseanchortrace -ws2effectdensity=full \
+  -ws2trace=<trace.log> -UserDir=<userdir> \
+  -windowed -resx=1280 -resy=720 -nosplash
+```
+
+Ergebnis liegt unter `<userdir>/Saved/WS2/MuzzleProof/` (`muzzle_proof.log`,
+`shots/`). Stage 0 wartet 2,20 s nach Start, weil die ersten Shipping-Frames
+für `FScreenshotRequest` noch schwarz sein können. Waffen-Nahaufnahmen werden
+12 ms nach dem Schuss angefragt, damit der kurze Mündungsblitz im Bild ist.
+Der Proof pausiert die Wellen und macht den Helden unverwundbar; die vorherige
+Live-Phase zeigt den normalen Wellenbetrieb. Belegte Paketausgabe 1.1.27:
+60/60 Aufnahmen, 0 schwarz, `Build/smoke-1.1.27/visual/index.md`.
+
+## Automatische Prüfung
+
+`python Tools/check_muzzle_proof.py` startet den Proof selbst (1280×720,
+`-ws2effectdensity=full`, eigenes Lauf-Log unter `Saved/WS2/MuzzleProof/`)
+und prüft danach `Saved/WS2/MuzzleProof/muzzle_proof.log`. Ein altes Log wird
+vor dem Start gelöscht, damit ein Fehlschlag nicht als alter Erfolg durchgeht.
+
+`python Tools/check_muzzle_proof.py --log <datei>` prüft nur ein vorhandenes
+Log. Das Skript braucht nur Python 3.9 oder neuer und die Standardbibliothek.
+
+Geprüft werden 45 Waffen, 3 Kettenwaffen, 5 Fusionsrezepte, die
+Wasserfähigkeit, je zwei Strahlen in beiden Testimpulsen und in der laufenden
+Welle, der Waffenwechsel im Strahl und 60 eindeutige Aufnahmen. Bei vorhandenem
+`kind=` verlangt der Parser für Fernkampf-Kinds zusätzlich `flash=1` (außer
+`dart`, `getraenkekisten` und `giftblick`) und für `kind=stream` `stream=1`.
+Jede Zeile liefert `MUZZLE_PROOF_OK ...` mit Exit 0 oder
+`MUZZLE_PROOF_FAIL ...` mit den einzelnen Fehlern und Exit 1.
+
+`python -m unittest Tools.test_muzzle_proof` prüft Parser und CLI mit einem
+synthetischen gültigen Log und mehreren Fehlerfällen.
 
 ## Phasen
 

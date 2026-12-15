@@ -22,8 +22,6 @@
 #include "WS2WeaponVisualProfile.h"
 #include "WS2WeaponVisualTypes.h"
 
-#if !UE_BUILD_SHIPPING
-
 namespace
 {
 	const TCHAR* const MuzzleProofRingLoadout[6] = {
@@ -815,7 +813,9 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		Pawn->RefreshWeaponLoadout();
 		Pawn->UpdateWeaponPresentation();
 		Stage = 1;
-		WaitUntil = RealTime + 0.35f;
+		// The packaged Shipping viewport needs a moment to present its first
+		// frame; earlier close-up requests came back as black screenshots.
+		WaitUntil = RealTime + 2.20f;
 		break;
 	}
 	case 1:
@@ -1042,8 +1042,11 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			FireRendered = Pawn->GetRenderedWeaponEmitter(Def.Id, Style, 0);
 			FireEmitter = Pawn->GetWeaponEmitterWorld(Def.Id, FVector2D(1.f, 0.f), Style, 0);
 		}
+		// Switch the camera in the firing frame so the screenshot is taken while
+		// the short muzzle flash (0.105 s) is still alive.
+		SyncCloseUp(GameMode, FVector(FireEmitter.X + 40.0, FireEmitter.Y, 55.0), FVector(0.0, -105.0, 330.0));
 		Stage = 8;
-		WaitUntil = RealTime + 0.02f;
+		WaitUntil = RealTime + 0.012f;
 		break;
 	}
 	case 8:
@@ -1058,13 +1061,14 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		if (Pawn && Weapons.Weapons.IsValidIndex(WeaponCursor))
 		{
 			const WS2::FWeaponDef& Def = Weapons.Weapons[WeaponCursor];
-			SyncCloseUp(GameMode, FVector(FireEmitter.X + 40.0, FireEmitter.Y, 55.0), FVector(0.0, -105.0, 330.0));
 			FString SafeId = Def.Id;
 			SafeId.ReplaceInline(TEXT("/"), TEXT("_"));
 			PendingShotName = FString::Printf(TEXT("weapon-%02d-%s"), WeaponCursor, *SafeId);
 		}
-		Stage = 81;
-		WaitUntil = RealTime + 0.025f;
+		RequestShot(PendingShotName.IsEmpty() ? TEXT("weapon") : *PendingShotName);
+		PendingShotName.Reset();
+		Stage = 9;
+		WaitUntil = RealTime + 0.05f;
 		break;
 	}
 	case 81:
@@ -1734,5 +1738,3 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		break;
 	}
 }
-
-#endif

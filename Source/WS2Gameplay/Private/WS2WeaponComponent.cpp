@@ -687,6 +687,12 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			}
 		}
 		Crowd->RegisterShot();
+		// Hitscan weapons (railgun) also need a visible flash at the barrel mouth;
+		// the beam alone reads as a missing muzzle effect.
+		const FVector2D MuzzleFx = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
+		const float MuzzleMoveScale = OwnerPawn->MovedDuringLastStep() ? 1.12f : 1.0f;
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, MuzzleFx, MuzzleFx + Direction * 30.f,
+			MuzzleMoveScale, 0.f, &Emitter);
 		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, BeamStart, BeamStart + BeamDirection * Range, 0.f, 0.f, &Emitter);
 		Hits = Crowd->DamageLine(BeamStart, BeamDirection, Range, Damage, bCrit,
 			TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn, Def->Id);

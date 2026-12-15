@@ -1,5 +1,8 @@
 #include "Misc/AutomationTest.h"
 
+#include "WS2EffectDensitySettings.h"
+#include "WS2FrameRateMeter.h"
+#include "WS2Haptics.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2MusicSubsystem.h"
@@ -92,6 +95,8 @@ namespace
 		FCVarSnapshot Upscale;
 		FCVarSnapshot AntiAliasing;
 		FString MotionLabel;
+		FString DensityLabel;
+		bool bHaptics = true;
 
 		void Capture()
 		{
@@ -110,6 +115,8 @@ namespace
 			Upscale.Capture(TEXT("r.Upscale.Quality"));
 			AntiAliasing.Capture(TEXT("r.AntiAliasingMethod"));
 			MotionLabel = WS2ImpactMotion::Label();
+			DensityLabel = WS2EffectDensity::Label();
+			bHaptics = WS2Haptics::IsEnabled();
 			if (const UGameUserSettings* User = UserSettings())
 			{
 				bVSync = User->IsVSyncEnabled();
@@ -138,6 +145,11 @@ namespace
 			WS2Settings::SetColorVision(Vision);
 			WS2InterfaceStyle::SetTextPercent(TextPercent);
 			WS2InterfaceStyle::SetLowVisionEnabled(bLowVision);
+			for (int32 Try = 0; Try < 3 && DensityLabel != WS2EffectDensity::Label(); ++Try)
+			{
+				WS2EffectDensity::Cycle();
+			}
+			WS2Haptics::SetEnabled(bHaptics);
 			for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
 			{
 				WS2Settings::SetKey(static_cast<WS2Settings::EBinding>(Index), Keys[Index]);
@@ -273,6 +285,8 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	WS2Settings::SetColorVision(EColorVisionDeficiency::Deuteranope);
 	WS2InterfaceStyle::SetTextPercent(135);
 	WS2InterfaceStyle::SetLowVisionEnabled(true);
+	WS2EffectDensity::Cycle();
+	WS2Haptics::SetEnabled(false);
 	WS2ImpactMotion::Cycle();
 	WS2Settings::SetKey(WS2Settings::EBinding::Fire, EKeys::F);
 	UWS2MusicSubsystem::SetMusicEnabled(false);
@@ -328,6 +342,8 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("new start keeps the default render scale"),
 		Fresh ? FMath::RoundToInt(Fresh->GetResolutionScaleNormalized() * 100.f) : -1, 100);
 	TestFalse(TEXT("pixel filter is off after the reset"), WS2VideoOptions::IsPixelFilterEnabled());
+	TestEqual(TEXT("effect density is back at full"), FString(WS2EffectDensity::Label()), FString(TEXT("VOLL")));
+	TestTrue(TEXT("haptics are back on after the reset"), WS2Haptics::IsEnabled());
 
 	Original.Restore();
 	return true;
@@ -403,6 +419,15 @@ bool FWS2OptionsResolutionTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// A fresh profile stores ResolutionQuality 0; UE 5.9 uses that as the
+	// project default (100 % here). The button must not show "0 %".
+	User->SetResolutionScaleValueEx(0.f);
+	User->ApplySettings(false);
+	User->SaveSettings();
+	TestEqual(TEXT("project default reports 100 percent"), WS2VideoOptions::ResolutionScalePercent(), 100);
+	TestEqual(TEXT("first click from project default selects 85"), WS2VideoOptions::CycleResolutionScale(), 85);
+	TestEqual(TEXT("project default cycle reports 85"), WS2VideoOptions::ResolutionScalePercent(), 85);
+
 	User->SetOverallScalabilityLevel(2);
 	User->SetResolutionScaleNormalized(1.f);
 	User->ApplySettings(false);
@@ -461,6 +486,96 @@ bool FWS2OptionsPixelFilterTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("project anti aliasing is back"), CVarValue(TEXT("r.AntiAliasingMethod")), 2);
 
 	// Restore the settings and the original CVar values/priorities together.
+	Original.Restore();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OptionsEffectDensityTest, "WS2.Options.EffectDensity",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OptionsEffectDensityTest::RunTest(const FString& Parameters)
+{
+	FOriginalOptions Original;
+	Original.Capture();
+	if (!TestNotNull(TEXT("config cache"), GConfig))
+	{
+		Original.Restore();
+		return false;
+	}
+
+	WS2EffectDensity::Reset();
+	TestEqual(TEXT("reset selects full"), FString(WS2EffectDensity::Label()), FString(TEXT("VOLL")));
+	TestEqual(TEXT("full config value"), FString(WS2EffectDensity::ConfigValue(WS2EffectDensity::ELevel::Full)), FString(TEXT("full")));
+	const TCHAR* Labels[] = { TEXT("REDUZIERT"), TEXT("MINIMAL"), TEXT("VOLL") };
+	const TCHAR* Values[] = { TEXT("reduced"), TEXT("minimal"), TEXT("full") };
+	for (int32 Step = 0; Step < 3; ++Step)
+	{
+		WS2EffectDensity::Cycle();
+		TestEqual(TEXT("button label follows the cycle"), FString(WS2EffectDensity::Label()), FString(Labels[Step]));
+		FString Saved;
+		TestTrue(TEXT("density is saved"), GConfig->GetString(TEXT("WS2.Presentation"), TEXT("EffectDensity"), Saved, GGameUserSettingsIni));
+		TestEqual(TEXT("saved density follows the cycle"), Saved, FString(Values[Step]));
+	}
+	TestEqual(TEXT("full accent budget"), WS2EffectDensity::AccentBudget(WS2EffectDensity::ELevel::Full), 48);
+	TestEqual(TEXT("reduced accent budget"), WS2EffectDensity::AccentBudget(WS2EffectDensity::ELevel::Reduced), 24);
+	TestEqual(TEXT("minimal accent budget"), WS2EffectDensity::AccentBudget(WS2EffectDensity::ELevel::Minimal), 12);
+	TestEqual(TEXT("full fan keeps all particles"), WS2EffectDensity::FanCount(4, WS2EffectDensity::ELevel::Full), 4);
+	TestEqual(TEXT("reduced fan halves particles"), WS2EffectDensity::FanCount(4, WS2EffectDensity::ELevel::Reduced), 2);
+	TestEqual(TEXT("minimal fan keeps one particle"), WS2EffectDensity::FanCount(4, WS2EffectDensity::ELevel::Minimal), 1);
+	TestTrue(TEXT("full keeps secondary impact sprite"), WS2EffectDensity::AllowsSecondaryEffects(WS2EffectDensity::ELevel::Full));
+	TestFalse(TEXT("reduced drops secondary impact sprite"), WS2EffectDensity::AllowsSecondaryEffects(WS2EffectDensity::ELevel::Reduced));
+	TestFalse(TEXT("minimal drops secondary impact sprite"), WS2EffectDensity::AllowsSecondaryEffects(WS2EffectDensity::ELevel::Minimal));
+	TestFalse(TEXT("minimal blocks accent segments"), WS2EffectDensity::AllowsAccent(WS2EffectDensity::ELevel::Minimal));
+
+	WS2FrameRateMeter::FWindow Window;
+	const double Delta = 1.0 / 60.0;
+	Window.Reset();
+	Window.Add(0.0, Delta);
+	Window.Add(0.5, Delta);
+	Window.Add(1.0, Delta);
+	Window.Add(1.5, Delta);
+	TestEqual(TEXT("window keeps each sample"), Window.SampleCount(), 4);
+	TestEqual(TEXT("window averages 60 fps"), FMath::RoundToInt(Window.AverageFps(1.5)), 60);
+	Window.Add(4.0, Delta);
+	TestEqual(TEXT("samples older than two seconds leave the window"), Window.SampleCount(), 1);
+	Window.Add(4.5, 0.0);
+	TestEqual(TEXT("zero delta is ignored"), Window.SampleCount(), 1);
+	Window.Reset();
+	TestEqual(TEXT("reset clears the window"), Window.SampleCount(), 0);
+	TestEqual(TEXT("empty window has no average"), Window.AverageFps(5.0), 0.f);
+	WS2FrameRateMeter::Reset();
+	TestEqual(TEXT("empty readout"), WS2FrameRateMeter::Line(), FString(TEXT("FPS · -- (Ø 2 s)")));
+	WS2FrameRateMeter::Sample();
+	TestTrue(TEXT("readout starts with FPS"), WS2FrameRateMeter::Line().StartsWith(TEXT("FPS · ")));
+	TestTrue(TEXT("readout names the two second window"), WS2FrameRateMeter::Line().EndsWith(TEXT("(Ø 2 s)")));
+
+	WS2Haptics::ResetRuntimeForTest();
+	WS2Haptics::SetEnabled(true);
+	TestTrue(TEXT("damage pulse is allowed"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, true, false, 1.0, -1000.0));
+	TestFalse(TEXT("disabled blocks every pulse"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, false, false, 1.0, -1000.0));
+	TestFalse(TEXT("paused blocks every pulse"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Ability, true, true, 1.0, -1000.0));
+	TestFalse(TEXT("shared gap blocks inside 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, true, false, 1.119, 1.0));
+	TestTrue(TEXT("shared gap allows at 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, true, false, 1.12, 1.0));
+	TestFalse(TEXT("unknown event is rejected"), WS2Haptics::ShouldFire(static_cast<WS2Haptics::EEvent>(200), true, false, 1.0, -1000.0));
+	TestEqual(TEXT("damage duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::Damage), 35);
+	TestEqual(TEXT("evade duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::PerfectEvade), 55);
+	TestEqual(TEXT("ability duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::Ability), 45);
+	TestEqual(TEXT("level-up duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::LevelUp), 65);
+	TestFalse(TEXT("toggle reports off"), WS2Haptics::Toggle());
+	TestFalse(TEXT("live switch is off"), WS2Haptics::IsEnabled());
+	bool bStoredHaptics = true;
+	TestTrue(TEXT("haptics switch saved"), GConfig->GetBool(TEXT("WS2.Presentation"), TEXT("Haptics"), bStoredHaptics, GGameUserSettingsIni));
+	TestFalse(TEXT("saved haptics switch is off"), bStoredHaptics);
+	TestTrue(TEXT("toggle reports on"), WS2Haptics::Toggle());
+	WS2Haptics::SetEnabled(false);
+	WS2Haptics::Reset();
+	TestTrue(TEXT("reset switches haptics on"), WS2Haptics::IsEnabled());
+#if !PLATFORM_ANDROID
+	TestFalse(TEXT("desktop reports no haptic backend"), WS2Haptics::IsAvailable());
+	WS2Haptics::Trigger(WS2Haptics::EEvent::Damage);
+#endif
+	WS2Haptics::ResetRuntimeForTest();
+
 	Original.Restore();
 	return true;
 }

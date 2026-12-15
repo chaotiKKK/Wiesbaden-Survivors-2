@@ -13,6 +13,10 @@
 #include "WS2MenuAudio.h"
 #include "WS2UpdateService.h"
 #include "WS2VideoOptions.h"
+#include "WS2EffectDensitySettings.h"
+#include "WS2FrameRateMeter.h"
+#include "WS2Haptics.h"
+#include "WS2WhatsNew.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2Audio.h"
 
@@ -71,6 +75,7 @@
 #include "Widgets/Layout/SUniformGridPanel.h"
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 #include "WS2ArenaCamera.h"
@@ -1013,6 +1018,38 @@ namespace
 		}
 	}
 
+	class SWS2LiveReadout : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2LiveReadout) : _FontSize(16.f) {}
+			SLATE_ARGUMENT(float, FontSize)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs)
+		{
+			ChildSlot
+			[
+				SAssignNew(ValueText, STextBlock)
+				.Text(FText::FromString(WS2FrameRateMeter::Line()))
+				.Font(WS2InterfaceStyle::Font(InArgs._FontSize, false))
+				.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			];
+			RegisterActiveTimer(0.25f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2LiveReadout::Refresh));
+		}
+
+	private:
+		EActiveTimerReturnType Refresh(double, float)
+		{
+			if (ValueText.IsValid())
+			{
+				ValueText->SetText(FText::FromString(WS2FrameRateMeter::Line()));
+			}
+			return EActiveTimerReturnType::Continue;
+		}
+
+		TSharedPtr<STextBlock> ValueText;
+	};
+
 	TSharedRef<SWidget> MakeMusicToggle(UWorld* World, bool bLargeTouchTarget = false)
 	{
 		return SNew(SWS2FocusButton)
@@ -1282,6 +1319,16 @@ namespace
 					WS2VideoOptions::IsPixelFilterEnabled() ? TEXT("AN") : TEXT("AUS")));
 			}),
 			FSimpleDelegate::CreateLambda([]() { WS2VideoOptions::TogglePixelFilter(); }), bTouch);
+	}
+
+	TSharedRef<SWidget> MakeEffectDensityControl(UWorld* World, bool bTouch)
+	{
+		return MakeSettingControl(World,
+			TAttribute<FText>::CreateLambda([]()
+			{
+				return FText::FromString(FString::Printf(TEXT("Effektdichte  ·  %s"), WS2EffectDensity::Label()));
+			}),
+			FSimpleDelegate::CreateLambda([]() { WS2EffectDensity::Cycle(); }), bTouch);
 	}
 
 	// Portrait regions from the existing title illustration. A monogram is used
@@ -2331,11 +2378,26 @@ void AWS2PlayerController::RefreshConfiguredKeys()
 void AWS2PlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (IsLocalController())
+	{
+		WS2FrameRateMeter::Sample();
+		WS2Haptics::SetPaused(bMenuVisible || PauseWidget.IsValid() || HasRunOutcome() || bLanChatOpen
+			|| (GetWorld() && GetWorld()->IsPaused()));
+	}
 
 	EnsureLocalView();
 	WS2CameraInputProof::Tick(*this, DeltaSeconds);
 	ApplyTouchMovement();
 	RefreshHudState();
+	if (IsLocalController())
+	{
+		const bool bHudLevelUp = HudState.IsValid() && HudState->bLevelUp;
+		if (bHudLevelUp && !bLastHudLevelUp)
+		{
+			WS2Haptics::Trigger(WS2Haptics::EEvent::LevelUp);
+		}
+		bLastHudLevelUp = bHudLevelUp;
+	}
 	if (HasAuthority())
 	{
 		TickLanBeacon();
@@ -2422,6 +2484,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 				LastHurtHudSequence = Cue.Sequence;
 				if (Cue.Severity > 0.f)
 				{
+					WS2Haptics::Trigger(WS2Haptics::EEvent::Damage);
 					// The projected damage arc already owns direction and source colour;
 					// the wash only adds weight in the same colour.
 					FLinearColor Tint(0.86f, 0.06f, 0.05f);
@@ -4850,6 +4913,14 @@ void AWS2PlayerController::ShowTitleMenu()
 		Actions.OnOpenUpdate = MenuAction(this, &AWS2PlayerController::OpenUpdateRelease);
 		Actions.OnDismissUpdate = MenuAction(this, &AWS2PlayerController::DismissUpdate, WS2MenuAudio::ECue::Back);
 	}
+	Actions.bShowWhatsNew = WS2WhatsNew::ShouldShow(RunningVersion(), WS2WhatsNew::SeenVersion());
+	Actions.WhatsNewVersion = RunningVersion();
+	Actions.WhatsNewLines = WS2WhatsNew::LinesFor(RunningVersion());
+	Actions.OnDismissWhatsNew = FSimpleDelegate::CreateWeakLambda(this, [this]()
+	{
+		WS2WhatsNew::MarkSeen(RunningVersion());
+		TraceNet(TEXT("STARTUP whatsnew dismissed"));
+	});
 	const WS2TitleMenu::FScreen Title = WS2TitleMenu::MakeTitle(Actions);
 	PresentMenu(Title.Widget, Title.InitialFocus);
 	TraceNet(FString::Printf(TEXT("STARTUP title canLoad=%d"), Save ? 1 : 0));
@@ -5096,6 +5167,14 @@ void AWS2PlayerController::ShowOptionsMenu()
 			}), bTouch)
 		];
 	const TSharedRef<SVerticalBox> MotionBody = SNew(SVerticalBox);
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		SNew(SBox)
+		.Padding(bTouch ? FMargin(22.f, 12.f) : FMargin(12.f, 6.f))
+		[
+			SNew(SWS2LiveReadout).FontSize(bTouch ? 24.f : 16.f)
+		]
+	];
 	MotionBody->AddSlot().AutoHeight()[ MakeImpactMotionControl(GetWorld(), bTouch) ];
 #if PLATFORM_WINDOWS
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeDisplayModeControl(GetWorld(), bTouch) ];
@@ -5107,6 +5186,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeQualityControl(GetWorld(), bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeResolutionScaleControl(GetWorld(), bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakePixelFilterControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeEffectDensityControl(GetWorld(), bTouch) ];
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("SEHHILFE"), LowVisionBody, bTouch) ]
@@ -6352,6 +6432,14 @@ void AWS2PlayerController::ClientPlayShopChoice_Implementation(bool bApplied, bo
 	{
 		WS2MenuAudio::Play(GetWorld(), bApplied ? (bLevelUp ? WS2MenuAudio::ECue::Reward
 			: WS2MenuAudio::ECue::Purchase) : WS2MenuAudio::ECue::Unavailable);
+	}
+}
+
+void AWS2PlayerController::ClientHaptic_Implementation(uint8 Event)
+{
+	if (IsLocalController() && Event < static_cast<uint8>(WS2Haptics::EEvent::Count))
+	{
+		WS2Haptics::Trigger(static_cast<WS2Haptics::EEvent>(Event));
 	}
 }
 

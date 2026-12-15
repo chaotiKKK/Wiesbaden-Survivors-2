@@ -84,6 +84,21 @@ bool FWS2MuzzleMovementTest::RunTest(const FString& Parameters)
 	Pawn->SetLanReconnectParked(true);
 	TestFalse(TEXT("a parked disconnected player does not retain the last movement"), Pawn->MovedDuringLastStep());
 
+	// The railgun is hitscan: it must still emit a muzzle flash next to its beam
+	// so the barrel visibly fires instead of only drawing the beam.
+	Pawn->SetLanReconnectParked(false);
+	Weapon->SetWeapon(TEXT("railgun"), 0);
+	Crowd->ActiveWeaponFx.Reset();
+	Place(FVector2D(500, 500));
+	const FVector2D RailOrigin = Pawn->GetArenaPos();
+	Weapon->FireAt(RailOrigin, RailOrigin + FVector2D(200, 0), true);
+	TestTrue(TEXT("railgun emits a muzzle flash cue"),
+		Crowd->ActiveWeaponFx.ContainsByPredicate(
+			[](const FWS2WeaponFx& Fx) { return Fx.Kind == EWS2WeaponFxKind::Muzzle; }));
+	TestTrue(TEXT("railgun keeps its beam cue"),
+		Crowd->ActiveWeaponFx.ContainsByPredicate(
+			[](const FWS2WeaponFx& Fx) { return Fx.Kind == EWS2WeaponFxKind::Beam; }));
+
 	World->DestroyWorld(false);
 	return true;
 }
