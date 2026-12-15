@@ -1,5 +1,5 @@
-WIESBADEN SURVIVORS 2.0 - LAN / WLAN KOOP
-=========================================
+WIESBADEN SURVIVORS 2.0 - ONLINE / LAN / WLAN KOOP
+===================================================
 
 Dieses Verzeichnis ist die entpackte Runtime-Version. Starte
 WiesbadenSurvivors2.exe direkt hier. Fuer spaetere Spielversionen denselben
@@ -14,6 +14,19 @@ Installationsordner verwenden, damit die Freigabe am EXE-Pfad greift.
    - Ports: UDP und TCP 7777 fuer das Spiel, UDP 7779 fuer die LAN-Suche.
      Die LAN-Suche ist ein Broadcast; ohne die UDP-7779-Regel finden andere
      Geraete den Host nicht automatisch.
+
+1B. ONLINE UEBER INTERNET (DIRECT-IP)
+
+   - Der Host waehlt ONLINE-PARTIE EROEFFNEN.
+   - Im Router UDP 7777 (und TCP 7777) an die LAN-IP des Host-PCs
+     weiterleiten. UDP 7779 ist nur fuer die LAN-Suche noetig.
+   - Der Host nennt seine oeffentliche IPv4-Adresse (z. B. aus dem
+     Router-Status oder einer IP-Anzeige im Browser).
+   - Der Gast traegt die oeffentliche IP in das Feld
+     "Oeffentliche IP oder LAN-Suche" ein und waehlt VERBINDEN.
+   - Beide brauchen dieselbe Spielversion. Es gibt kein Matchmaking.
+   - Bei CGNAT oder DS-Lite ist keine eingehende Portfreigabe moeglich.
+     Dann bleibt nur LAN oder ein VPN mit gemeinsamem Netz.
 
 2. BEITRETEN (zweiter PC im selben WLAN/LAN)
 

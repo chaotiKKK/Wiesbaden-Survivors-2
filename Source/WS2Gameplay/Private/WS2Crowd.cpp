@@ -92,6 +92,43 @@ namespace
 	constexpr int32 CrateContactLimit = 4;
 	constexpr double AbilityDisplacementStep = 18.0;
 	constexpr double AbilityPullSpace = 36.0;
+	// A slow of 0.45 is the old universal 55 % slow. Weapon data can now set
+	// stronger or weaker values; abilities keep this default.
+	constexpr float DefaultSlowStrength = 0.45f;
+	constexpr float MaxSlowStrength = 0.85f;
+	constexpr float BounceSearchRange = 360.f;
+	constexpr float BounceDamageFalloff = 0.55f;
+
+	void ApplyEnemySlow(AWS2Crowd::FEnemy& Enemy, float Seconds, float Strength)
+	{
+		if (Seconds <= 0.f || !Enemy.bAlive)
+		{
+			return;
+		}
+		const float NewStrength = FMath::Clamp(Strength > 0.f ? Strength : DefaultSlowStrength, 0.02f, MaxSlowStrength);
+		bool bApplied = false;
+		if (Enemy.SlowTime <= 0.f || NewStrength > Enemy.SlowStrength + UE_KINDA_SMALL_NUMBER)
+		{
+			Enemy.SlowStrength = NewStrength;
+			Enemy.SlowTime = FMath::Max(Enemy.SlowTime, Seconds);
+			bApplied = true;
+		}
+		else if (FMath::IsNearlyEqual(NewStrength, Enemy.SlowStrength, UE_KINDA_SMALL_NUMBER))
+		{
+			Enemy.SlowTime = FMath::Max(Enemy.SlowTime, Seconds);
+			bApplied = true;
+		}
+		static const bool bTraceSlow = FParse::Param(FCommandLine::Get(), TEXT("ws2slowtrace"));
+		static int32 SlowTraceCount = 0;
+		if (bTraceSlow && SlowTraceCount < 240)
+		{
+			++SlowTraceCount;
+			const float Active = Enemy.SlowStrength > 0.f ? Enemy.SlowStrength : DefaultSlowStrength;
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WEAPON SLOW APPLY requested=%.3f active=%.3f factor=%.3f seconds=%.2f applied=%d"),
+				NewStrength, Active, 1.f - FMath::Clamp(Active, 0.f, MaxSlowStrength), Seconds, bApplied ? 1 : 0));
+		}
+	}
 
 	void ApplyEnemyAbilityStun(AWS2Crowd::FEnemy& Enemy, float Duration)
 	{
@@ -1571,6 +1608,23 @@ int32 AWS2Crowd::GetActiveBossPhase() const
 	return 0;
 }
 
+bool AWS2Crowd::GetActiveBossTask(FString& OutTask, FString& OutCounter) const
+{
+	const auto& Bosses = WS2::FDatabase::Get().Bosses;
+	for (const FBossRuntime& Runtime : BossRuntimes)
+	{
+		if (Runtime.bDefeated || Runtime.Hp <= 0.f || !Bosses.IsValidIndex(Runtime.BossDefIndex)) continue;
+		const WS2::FBossDef& Def = Bosses[Runtime.BossDefIndex];
+		if (!Def.Phases.IsValidIndex(Runtime.Phase)) continue;
+		OutTask = Def.Phases[Runtime.Phase].Task;
+		OutCounter = Def.Phases[Runtime.Phase].Counter;
+		return true;
+	}
+	OutTask.Reset();
+	OutCounter.Reset();
+	return false;
+}
+
 bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const
 {
 	FString Kind;
@@ -1844,7 +1898,8 @@ int32 AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, 
 	float BlastRadius, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 	float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
 	AWS2PlayerPawn* Shooter, float ExplosionRadiusScale, EWS2WeaponStyle Style, const FVector* VisualOrigin,
-	EWS2ProjectileSilhouette Silhouette, const FVector2D* AimPoint, const FString& DamageOrigin)
+	EWS2ProjectileSilhouette Silhouette, const FVector2D* AimPoint, const FString& DamageOrigin,
+	float SlowStrength, int32 Bounces)
 {
 	const FVector2D NominalDir = Dir.GetSafeNormal();
 	const float SplashRadius = BlastRadius > 0.f ? BlastRadius * FMath::Max(0.f, ExplosionRadiusScale) : 0.f;
@@ -1977,6 +2032,8 @@ int32 AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, 
 		Projectile.BlastRadius = SplashRadius;
 		Projectile.Element = Element;
 		Projectile.SlowTime = SlowTime;
+		Projectile.SlowStrength = SlowStrength;
+		Projectile.BounceLeft = FMath::Max(0, Bounces);
 		Projectile.BurnDps = BurnDps;
 		Projectile.StunTime = StunTime;
 		Projectile.Chain = Chain;
@@ -2550,6 +2607,9 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		int32 Enabled = 0;
 		return FParse::Value(FCommandLine::Get(), TEXT("ws2bossnavtrace="), Enabled) && Enabled > 0;
 	}();
+	static const bool bTraceSlowMove = FParse::Param(FCommandLine::Get(), TEXT("ws2slowtrace"));
+	static int32 SlowMoveTraceCount = 0;
+	static double NextSlowMoveTraceAt = 0.0;
 	TArray<int32> Neighbors;
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 	{
@@ -2624,10 +2684,16 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			}
 		}
 
-		const float SlowFactor = Enemy.SlowTime > 0.f ? 0.55f : 1.f;
+		const float ActiveSlowStrength = Enemy.SlowStrength > 0.f ? Enemy.SlowStrength : DefaultSlowStrength;
+		const float SlowFactor = Enemy.SlowTime > 0.f
+			? 1.f - FMath::Clamp(ActiveSlowStrength, 0.f, MaxSlowStrength) : 1.f;
 		if (Enemy.SlowTime > 0.f)
 		{
 			Enemy.SlowTime = FMath::Max(0.f, Enemy.SlowTime - Dt);
+			if (Enemy.SlowTime <= 0.f)
+			{
+				Enemy.SlowStrength = 0.f;
+			}
 		}
 
 		if (bHeldAtStart || Enemy.HasCommittedBossMotion() || !Enemy.bAlive)
@@ -2722,6 +2788,14 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			}
 		}
 
+		if (bTraceSlowMove && SlowFactor < 1.f && Now >= NextSlowMoveTraceAt && SlowMoveTraceCount < 60)
+		{
+			NextSlowMoveTraceAt = Now + 0.35;
+			++SlowMoveTraceCount;
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("WEAPON SLOW MOVE enemy=%d strength=%.3f factor=%.3f baseSpeed=%.1f slowTime=%.2f"),
+				Index, ActiveSlowStrength, SlowFactor, Enemy.Speed * SpeedMul, Enemy.SlowTime));
+		}
 		const double StepLength = Enemy.Speed * SpeedMul * SlowFactor * Dt;
 		const FVector2D MotionStart = Enemy.Pos;
 		bool bDirect = false;
@@ -2944,7 +3018,7 @@ void AWS2Crowd::FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float
 int32 AWS2Crowd::DamageArc(const FVector2D& From, const FVector2D& Dir, float Range, float ArcDegrees,
 	float Damage, bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 	float ArmorPierce, float Knockback, float* DamageDealt, EWS2WeaponStyle Style, AWS2PlayerPawn* Shooter,
-	const FString& Origin)
+	const FString& Origin, float SlowStrength)
 {
 	int32 Hits = 0;
 	const FVector2D Aim = Dir.GetSafeNormal();
@@ -2966,7 +3040,7 @@ int32 AWS2Crowd::DamageArc(const FVector2D& From, const FVector2D& Dir, float Ra
 		{
 			continue;
 		}
-		const float RemovedHp = DamageEnemy(Index, Damage, bCrit, Aim, Knockback, Element, SlowTime, BurnDps, StunTime, ArmorPierce, false, Style, nullptr, Shooter, true, Origin);
+		const float RemovedHp = DamageEnemy(Index, Damage, bCrit, Aim, Knockback, Element, SlowTime, BurnDps, StunTime, ArmorPierce, false, Style, nullptr, Shooter, true, Origin, SlowStrength);
 		if (DamageDealt)
 		{
 			*DamageDealt += RemovedHp;
@@ -2979,7 +3053,7 @@ int32 AWS2Crowd::DamageArc(const FVector2D& From, const FVector2D& Dir, float Ra
 int32 AWS2Crowd::DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
 	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
 	float* DamageDealt, EWS2WeaponStyle Style, float Knockback, float HalfWidth, bool bRespectCover, float CoverSafePush,
-	AWS2PlayerPawn* Shooter, const FString& Origin)
+	AWS2PlayerPawn* Shooter, const FString& Origin, float SlowStrength)
 {
 	struct FLineTarget
 	{
@@ -2996,7 +3070,7 @@ int32 AWS2Crowd::DamageLine(const FVector2D& From, const FVector2D& Dir, float R
 	const auto ApplyLineHit = [&](int32 Index, float Strength)
 	{
 		const float RemovedHp = DamageEnemy(Index, Damage * Strength, bCrit, Aim, Knockback * Strength,
-			Element, SlowTime * Strength, BurnDps, StunTime, ArmorPierce, false, Style, nullptr, Shooter, true, Origin);
+			Element, SlowTime * Strength, BurnDps, StunTime, ArmorPierce, false, Style, nullptr, Shooter, true, Origin, SlowStrength);
 		if (DamageDealt)
 		{
 			*DamageDealt += RemovedHp;
@@ -3064,7 +3138,7 @@ int32 AWS2Crowd::DamageLine(const FVector2D& From, const FVector2D& Dir, float R
 int32 AWS2Crowd::DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit,
 	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
 	float* DamageDealt, EWS2WeaponStyle Style, bool bRespectCover, float Knockback,
-	AWS2PlayerPawn* Shooter, int32 MaxDetailedContacts, const FString& Origin)
+	AWS2PlayerPawn* Shooter, int32 MaxDetailedContacts, const FString& Origin, float SlowStrength)
 {
 	// Only capped crate bursts need a pre-pass. A small fixed array avoids an
 	// allocation and retains ascending slot order when distances are equal.
@@ -3118,7 +3192,7 @@ int32 AWS2Crowd::DamageArea(const FVector2D& Center, float Radius, float Damage,
 		}
 		const FVector2D Delta = Enemy.Pos - Center;
 		const float RemovedHp = DamageEnemy(Index, Damage, bCrit, Delta.GetSafeNormal(), Knockback, Element,
-			SlowTime, BurnDps, StunTime, ArmorPierce, false, Style, nullptr, Shooter, bDetailed, Origin);
+			SlowTime, BurnDps, StunTime, ArmorPierce, false, Style, nullptr, Shooter, bDetailed, Origin, SlowStrength);
 		if (DamageDealt)
 		{
 			*DamageDealt += RemovedHp;
@@ -3224,7 +3298,7 @@ int32 AWS2Crowd::ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Di
 		{
 			if (SlowSeconds > 0.f)
 			{
-				Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowSeconds);
+				ApplyEnemySlow(Enemy, SlowSeconds, 0.f);
 				bAffected = true;
 			}
 			if (StunSeconds > 0.f)
@@ -3560,6 +3634,8 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::FriendlyShotSimulation);
 	static const bool bTraceLaunch = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
 	static const bool bTraceCover = FParse::Param(FCommandLine::Get(), TEXT("ws2covertrace"));
+	static const bool bTraceBounce = FParse::Param(FCommandLine::Get(), TEXT("ws2bouncetrace"));
+	static int32 BounceTraceCount = 0;
 	struct FEnemyContact
 	{
 		int32 Index;
@@ -3568,6 +3644,38 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 	TArray<int32> Candidates;
 	TArray<FEnemyContact, TInlineAllocator<8>> Contacts;
 	const FVector2D Extent = Arena->GetExtent();
+	const auto FindBounceTarget = [this](const FProjectile& Shot, const FVector2D& FromPos) -> int32
+	{
+		if (!Arena)
+		{
+			return INDEX_NONE;
+		}
+		TArray<int32> BounceCandidates;
+		Grid.Query(FromPos, BounceSearchRange + MaxEnemyRadius, BounceCandidates);
+		int32 Best = INDEX_NONE;
+		double BestDistanceSq = FMath::Square(BounceSearchRange);
+		for (const int32 Candidate : BounceCandidates)
+		{
+			if (!Enemies.IsValidIndex(Candidate) || !Enemies[Candidate].bAlive || Shot.Hits.Contains(Candidate))
+			{
+				continue;
+			}
+			const FVector2D Offset = Enemies[Candidate].Pos - FromPos;
+			const double DistanceSq = Offset.SizeSquared();
+			if (DistanceSq <= 1.0 || DistanceSq >= BestDistanceSq)
+			{
+				continue;
+			}
+			WS2ProjectileCover::FHit Blocked;
+			if (WS2ProjectileCover::FirstContact(FromPos, Enemies[Candidate].Pos, 0.0, Arena->Blocks, Blocked))
+			{
+				continue;
+			}
+			BestDistanceSq = DistanceSq;
+			Best = Candidate;
+		}
+		return Best;
+	};
 
 	for (int32 Index = Projectiles.Num() - 1; Index >= 0; --Index)
 	{
@@ -3611,7 +3719,8 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				WeaponProofActiveShot = Projectile.ProofShot;
 				const int32 Hits = DamageArea(Contact, Projectile.BlastRadius, Projectile.Damage, Projectile.bCrit,
 					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, Projectile.StunTime, Projectile.ArmorPierce,
-												&RemovedHp, Projectile.Style, true, Projectile.Knockback, Projectile.Shooter.Get(), CrateContactLimit, Projectile.Origin);
+												&RemovedHp, Projectile.Style, true, Projectile.Knockback, Projectile.Shooter.Get(), CrateContactLimit, Projectile.Origin,
+												Projectile.SlowStrength);
 				WeaponProofActiveShot = SavedProofShot;
 				if (AWS2PlayerPawn* Shooter = Projectile.Shooter.Get(); Shooter && !Shooter->bDown && RemovedHp > 0.f)
 				{
@@ -3663,6 +3772,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 		});
 
 		bool bSpentOnEnemy = false;
+		bool bBounced = false;
 		for (const FEnemyContact& Contact : Contacts)
 		{
 			const int32 Candidate = Contact.Index;
@@ -3688,7 +3798,8 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			Projectile.Hits.Add(Candidate);
 			float RemovedHp = DamageEnemy(Candidate, Projectile.Damage, Projectile.bCrit, Direction, Projectile.Knockback,
 				Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, Projectile.StunTime,
-				Projectile.ArmorPierce, false, Projectile.Style, &Projectile, Projectile.Shooter.Get());
+				Projectile.ArmorPierce, false, Projectile.Style, &Projectile, Projectile.Shooter.Get(), true, Projectile.Origin,
+				Projectile.SlowStrength);
 
 			float* DamageDealt = Projectile.Lifesteal > 0.f ? &RemovedHp : nullptr;
 			const uint64 SavedProofShot = WeaponProofActiveShot;
@@ -3705,7 +3816,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				EmitWeaponFx(EWS2WeaponFxKind::Ring, Projectile.Style, EnemyOrigin, EnemyOrigin, Projectile.BlastRadius);
 				DamageArea(EnemyOrigin, Projectile.BlastRadius, Projectile.Damage * 0.6f, false,
 					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f, DamageDealt, Projectile.Style,
-					false, 0.f, Projectile.Shooter.Get(), 0, Projectile.Origin);
+					false, 0.f, Projectile.Shooter.Get(), 0, Projectile.Origin, Projectile.SlowStrength);
 			}
 			WeaponProofActiveShot = SavedProofShot;
 			if (DamageDealt && RemovedHp > 0.f)
@@ -3715,6 +3826,34 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 					Shooter->Heal(RemovedHp * Projectile.Lifesteal * 0.01f);
 				}
 			}
+			if (Projectile.BounceLeft > 0)
+			{
+				const int32 Next = FindBounceTarget(Projectile, EnemyOrigin);
+				if (Next != INDEX_NONE)
+				{
+					const FVector2D NextOrigin = Enemies[Next].Pos;
+					const FVector2D NextDirection = (NextOrigin - EnemyOrigin).GetSafeNormal();
+					const float ProjectileSpeed = Projectile.Vel.Size();
+					if (!NextDirection.IsNearlyZero() && ProjectileSpeed > 0.f)
+					{
+						Projectile.Pos = EnemyOrigin;
+						Projectile.Vel = NextDirection * ProjectileSpeed;
+						Projectile.Damage *= BounceDamageFalloff;
+						Projectile.Life = FMath::Max(Projectile.Life, 0.65f);
+						--Projectile.BounceLeft;
+						bBounced = true;
+						if (bTraceBounce && BounceTraceCount < 200)
+						{
+							++BounceTraceCount;
+							WS2PackageTrace::Write(FString::Printf(
+								TEXT("WEAPON BOUNCE kind=enemy style=%d from=(%.2f,%.2f) to=(%.2f,%.2f) left=%d damage=%.2f distance=%.1f"),
+								static_cast<int32>(Projectile.Style), EnemyOrigin.X, EnemyOrigin.Y, NextOrigin.X, NextOrigin.Y,
+								Projectile.BounceLeft, Projectile.Damage, FVector2D::Distance(EnemyOrigin, NextOrigin)));
+						}
+						break;
+					}
+				}
+			}
 			if (Projectile.PierceLeft <= 0)
 			{
 				bSpentOnEnemy = true;
@@ -3722,7 +3861,12 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			}
 			--Projectile.PierceLeft;
 		}
+		if (bBounced)
+		{
+			continue;
+		}
 
+		bool bWallBounced = false;
 		if (!bSpentOnEnemy)
 		{
 			AdvanceTo(OpenLength);
@@ -3752,11 +3896,39 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 					const WS2Audio::ESfx Cue = bWater ? WS2Audio::ESfx::CoverSplash : WS2Audio::ESfx::CoverRicochet;
 					MulticastPlaySfx(static_cast<uint8>(Cue), WorldAnchor);
 				}
+				if (Projectile.BounceLeft > 0)
+				{
+					const FVector2D Incoming = Projectile.Vel.GetSafeNormal();
+					const float ProjectileSpeed = Projectile.Vel.Size();
+					FVector2D Reflected = Incoming - 2.0 * FVector2D::DotProduct(Incoming, Wall.Normal) * Wall.Normal;
+					if (Reflected.SizeSquared() <= UE_SMALL_NUMBER)
+					{
+						Reflected = Wall.Normal;
+					}
+					Reflected = Reflected.GetSafeNormal();
+					if (!Reflected.IsNearlyZero() && ProjectileSpeed > 0.f)
+					{
+						Projectile.Pos = Wall.Point + Wall.Normal * 0.75;
+						Projectile.Vel = Reflected * ProjectileSpeed;
+						Projectile.Damage *= BounceDamageFalloff;
+						Projectile.Life = FMath::Max(Projectile.Life, 0.65f);
+						--Projectile.BounceLeft;
+						bWallBounced = true;
+						if (bTraceBounce && BounceTraceCount < 200)
+						{
+							++BounceTraceCount;
+							WS2PackageTrace::Write(FString::Printf(
+								TEXT("WEAPON BOUNCE kind=wall style=%d from=(%.2f,%.2f) dir=(%.3f,%.3f) left=%d damage=%.2f"),
+								static_cast<int32>(Projectile.Style), Wall.Point.X, Wall.Point.Y,
+								Projectile.Vel.X, Projectile.Vel.Y, Projectile.BounceLeft, Projectile.Damage));
+						}
+					}
+				}
 			}
 		}
 		const bool bOffArena = Projectile.Pos.X < 0.f || Projectile.Pos.Y < 0.f
 			|| Projectile.Pos.X > Extent.X || Projectile.Pos.Y > Extent.Y;
-		if (!bSpentOnEnemy && Projectile.Hits.IsEmpty())
+		if (!bSpentOnEnemy && !bWallBounced && Projectile.Hits.IsEmpty())
 		{
 			// Cover contacts after a pierce are follow-through, not a wasted shot.
 			if (bWall)
@@ -3769,7 +3941,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				++ProjectileExpires;
 			}
 		}
-		if (bSpentOnEnemy || bWall || Projectile.Life <= 0.f || bOffArena)
+		if (bSpentOnEnemy || (bWall && !bWallBounced) || Projectile.Life <= 0.f || bOffArena)
 		{
 			Projectiles.RemoveAtSwap(Index, 1, EAllowShrinking::No);
 		}
@@ -4022,7 +4194,7 @@ float AWS2Crowd::MitigateEnemyDamage(float Damage, float Armor, float ArmorPierc
 float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
 	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce, bool bPeriodic,
 	EWS2WeaponStyle Style, const FProjectile* Projectile, AWS2PlayerPawn* Shooter, bool bEmitContact,
-	const FString& Origin)
+	const FString& Origin, float SlowStrength)
 {
 	// Herkunft zuerst aus dem expliziten Trigger, sonst aus dem fliegenden
 	// Projektil. Leere Herkunft bedeutet: nie als Waffenschaden ausweisen.
@@ -4172,10 +4344,10 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		Enemy.BurnTime = FMath::Max(Enemy.BurnTime, 2.2f);
 		Enemy.BurnDps = FMath::Max(Enemy.BurnDps, NextDps);
 	}
-	else if (Element == TEXT("ice")) { Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowTime > 0.f ? SlowTime : 1.6f); }
+	else if (Element == TEXT("ice")) { ApplyEnemySlow(Enemy, SlowTime > 0.f ? SlowTime : 1.6f, SlowStrength); }
 	else if (Element.IsEmpty() && Style == EWS2WeaponStyle::Water && SlowTime > 0.f)
 	{
-		Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowTime);
+		ApplyEnemySlow(Enemy, SlowTime, SlowStrength);
 	}
 	else if (Element == TEXT("shock")) { Enemy.ShockTime = FMath::Max(Enemy.ShockTime, StunTime > 0.f ? StunTime : 0.35f); }
 	else if (Element == TEXT("poison"))
@@ -4190,10 +4362,10 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		Enemy.BurnTime = FMath::Max(Enemy.BurnTime, 3.0f);
 		Enemy.BurnDps = FMath::Max(Enemy.BurnDps, NextDps);
 	}
-	else if (Element == TEXT("boom")) { Enemy.SlowTime = FMath::Max(Enemy.SlowTime, 0.4f); }
+	else if (Element == TEXT("boom")) { ApplyEnemySlow(Enemy, 0.4f, 0.f); }
 	// This explicit fusion-only element combines both statuses; ordinary fire
 	// and ice shots retain their existing mutually exclusive behaviour.
-	if (bFusionThermal && SlowTime > 0.f) Enemy.SlowTime = FMath::Max(Enemy.SlowTime, SlowTime);
+	if (bFusionThermal && SlowTime > 0.f) ApplyEnemySlow(Enemy, SlowTime, SlowStrength);
 
 	if (Knockback > 0.f && !Enemy.HasCommittedBossMotion())
 	{

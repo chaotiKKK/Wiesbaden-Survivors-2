@@ -1788,7 +1788,7 @@ namespace
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 6.f)
 						[
 							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("IP BEITRETEN ODER LAN SUCHEN")))
+							.Text(FText::FromString(TEXT("ÖFFENTLICHE IP ODER LAN-SUCHE")))
 							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 							.ColorAndOpacity(Muted)
 						]
@@ -1899,7 +1899,7 @@ namespace
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
 					[
 						SNew(STextBlock)
-						.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  LAN / WLAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
+						.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  ONLINE / LAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
 						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 						.ColorAndOpacity(Muted)
 					]
@@ -3505,7 +3505,7 @@ bool AWS2PlayerController::AppendLocalDamageCuePaths(const AWS2GameState& NetSta
 		return false;
 	}
 
-	constexpr double CueDuration = 0.38;
+	constexpr double CueDuration = 0.55;
 	const FWS2PlayerDamageCue& Cue = LocalPawn->GetDamageCue();
 	const double Age = World->GetTimeSeconds() - Cue.ReceivedAt;
 	if (Cue.Sequence == 0 || Age < 0.0 || Age >= CueDuration)
@@ -3536,7 +3536,7 @@ bool AWS2PlayerController::AppendLocalDamageCuePaths(const AWS2GameState& NetSta
 	const bool bDirectional = !Direction.IsNearlyZero();
 	const double Phase = Age / CueDuration;
 	const float Severity = FMath::Clamp(Cue.Severity, 0.f, 1.f);
-	const float Opacity = (0.82f + 0.18f * Severity) * static_cast<float>(1.0 - FMath::SmoothStep(0.17, 1.0, Phase));
+	const float Opacity = (0.82f + 0.18f * Severity) * static_cast<float>(1.0 - FMath::SmoothStep(0.35, 1.0, Phase));
 	const double Scale = FMath::Clamp(Height / 900.0, 0.85, 1.5);
 	const double Radius = (36.0 + 4.0 * Severity + 6.0 * Phase) * Scale;
 	const FLinearColor Tint = bPoison ? FLinearColor(0.76f, 0.96f, 0.30f, Opacity)
@@ -4399,7 +4399,7 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 			Save->BestWave, Save->BestKills, Save->Runs);
 	}
 	Lobby->Message = FString::Printf(
-		TEXT("Gastgeber: LAN ERÖFFNEN. Freunde finden die Runde mit LAN SUCHEN oder geben %s:7777 ein.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
+		TEXT("Gastgeber: ONLINE-PARTIE ERÖFFNEN. Im Internet Router UDP 7777 an diesen PC weiterleiten; der Gast gibt die öffentliche IP ein. Im LAN finden Freunde die Runde mit LAN SUCHEN oder geben %s:7777 ein.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
 		*LocalLanAddress(), *Record);
 	if (bSelectedBrandmauer)
 	{
@@ -4411,7 +4411,7 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 	}
 	if (!FailedJoin.IsEmpty())
 	{
-		Lobby->Message = TEXT("LAN-Verbindung fehlgeschlagen. Prüfe die IP des Gastgebers oder starte LAN SUCHEN.\n\n") + Lobby->Message;
+		Lobby->Message = TEXT("ONLINE-/LAN-Verbindung fehlgeschlagen. Prüfe die öffentliche IP und die Portfreigabe UDP 7777 oder starte LAN SUCHEN.\n\n") + Lobby->Message;
 	}
 	else if (!ResumeAddress.IsEmpty())
 	{
@@ -5414,6 +5414,14 @@ void AWS2PlayerController::TogglePause()
 void AWS2PlayerController::TickFocusPause()
 {
 	if (!IsLocalController() || bNetVerify)
+	{
+		return;
+	}
+	// Proof runs are often driven from a terminal or a background process; a
+	// focus loss must not freeze the wave they are measuring.
+	static const bool bNoFocusPause = FParse::Param(FCommandLine::Get(), TEXT("ws2nofocuspause"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproof"));
+	if (bNoFocusPause)
 	{
 		return;
 	}

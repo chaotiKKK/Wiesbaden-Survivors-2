@@ -436,11 +436,35 @@ FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
 	{
 		Result.Label = Equipped->GetDisplayName();
 		Result.Tier = Equipped->GetTier();
+		Result.WeaponId = Equipped->GetWeaponId();
 		Result.FusionIngredientCount = 1 + Equipped->GetFusionDonors().Num();
+		for (const FWS2FusionIngredient& Donor : Equipped->GetFusionDonors())
+		{
+			Result.DonorIds.Add(Donor.Id);
+		}
+		if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Result.WeaponId, Equipped->GetFusionDonors()))
+		{
+			Result.RecipeName = Recipe->Name;
+		}
 		// A secondary always yields less than the lowest merchant price for its tier.
 		if (Slot > 0 && Equipped->GetFusionDonors().IsEmpty()) Result.Refund = 6 + 4 * FMath::Clamp(Result.Tier, 0, 3);
 	}
 	return Result;
+}
+
+TArray<FWS2FusionRecipeView> AWS2PlayerPawn::DescribeFusionRecipes() const
+{
+	TArray<WS2WeaponFusion::FSlot> Snapshot;
+	Snapshot.Reserve(Weapons.Num());
+	for (const UWS2WeaponComponent* WeaponSlot : Weapons)
+	{
+		if (!WeaponSlot || WeaponSlot->GetWeaponId().IsEmpty()) continue;
+		WS2WeaponFusion::FSlot& Slot = Snapshot.AddDefaulted_GetRef();
+		Slot.Base.Id = WeaponSlot->GetWeaponId();
+		Slot.Base.Tier = WeaponSlot->GetTier();
+		Slot.Donors = WeaponSlot->GetFusionDonors();
+	}
+	return WS2WeaponFusion::DescribeRecipes(Snapshot);
 }
 
 bool AWS2PlayerPawn::FuseWeaponSlots(int32 Target, int32 Source)

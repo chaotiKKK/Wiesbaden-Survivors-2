@@ -189,9 +189,11 @@ public:
 		float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
 		AWS2PlayerPawn* Shooter = nullptr, float ExplosionRadiusScale = 1.f, EWS2WeaponStyle Style = EWS2WeaponStyle::Brass,
 		const FVector* VisualOrigin = nullptr, EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family,
-		const FVector2D* AimPoint = nullptr, const FString& DamageOrigin = FString());
+		const FVector2D* AimPoint = nullptr, const FString& DamageOrigin = FString(),
+		float SlowStrength = 0.f, int32 Bounces = 0);
 	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
-		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr);
+		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr,
+		int32 SourceSlot = INDEX_NONE);
 	FVector2D SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
 		float PressureInterval, float Radius, int32 Slot = INDEX_NONE, FName WeaponId = NAME_None);
 
@@ -217,16 +219,17 @@ public:
 		float Damage, bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
 		float ArmorPierce, float Knockback, float* DamageDealt = nullptr,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr,
-		const FString& Origin = FString());
+		const FString& Origin = FString(), float SlowStrength = 0.f);
 	int32 DamageLine(const FVector2D& From, const FVector2D& Dir, float Range, float Damage, bool bCrit,
 		const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce,
 		float* DamageDealt = nullptr, EWS2WeaponStyle Style = EWS2WeaponStyle::Count,
 		float Knockback = 0.f, float HalfWidth = 28.f, bool bRespectCover = false, float CoverSafePush = 0.f,
-		AWS2PlayerPawn* Shooter = nullptr, const FString& Origin = FString());
+		AWS2PlayerPawn* Shooter = nullptr, const FString& Origin = FString(), float SlowStrength = 0.f);
 	int32 DamageArea(const FVector2D& Center, float Radius, float Damage, bool bCrit, const FString& Element,
 		float SlowTime, float BurnDps, float StunTime, float ArmorPierce, float* DamageDealt = nullptr,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, bool bRespectCover = false, float Knockback = 0.f,
-		AWS2PlayerPawn* Shooter = nullptr, int32 MaxDetailedContacts = 0, const FString& Origin = FString());
+		AWS2PlayerPawn* Shooter = nullptr, int32 MaxDetailedContacts = 0, const FString& Origin = FString(),
+		float SlowStrength = 0.f);
 	/** Ability rings and cones affect live enemy bodies on the authority. MarkBonus is fractional. */
 	int32 ApplyAbilityImpact(const FVector2D& Origin, const FVector2D& Direction, float Radius, float ArcDegrees,
 		float Damage, float SlowSeconds, float StunSeconds, float PushDistance, float MarkSeconds, float MarkBonus,
@@ -337,6 +340,8 @@ public:
 		float HitFeedbackTime = 0.f;
 		uint8 HitFeedbackHeading = 0;
 		float SlowTime = 0.f;
+		// 0 means no active slow; 0.3 slows movement to 70 % for the active weapon.
+		float SlowStrength = 0.f;
 		float BurnTime = 0.f;
 		float BurnDps = 0.f;
 		EWS2WeaponStyle BurnStyle = EWS2WeaponStyle::Count;
@@ -405,6 +410,7 @@ public:
 		float Knockback = 0.f;
 		float BlastRadius = 0.f;
 		float SlowTime = 0.f;
+		float SlowStrength = 0.f;
 		float BurnDps = 0.f;
 		float StunTime = 0.f;
 		float Chain = 0.f;
@@ -415,6 +421,7 @@ public:
 		FString Origin;
 		uint32 VisualId = 0;
 		int32 PierceLeft = 0;
+		int32 BounceLeft = 0;
 		bool bCrit = false;
 		FString Element;
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
@@ -461,6 +468,8 @@ public:
 
 	bool HasBossAlive() const;
 	int32 GetActiveBossPhase() const;
+	/** Current phase goal and counter hint; false when no named boss is alive. */
+	bool GetActiveBossTask(FString& OutTask, FString& OutCounter) const;
 	const TArray<FEnemy>& GetEnemies() const { return Enemies; }
 	const TArray<int32>& GetFreeSlots() const { return FreeSlots; }
 	const TArray<int32>& GetEnemySpawnCounts() const { return SpawnCounts; }
@@ -483,6 +492,9 @@ private:
 	static constexpr float EnemyProjectileLifetime = 2.4f;
 	static constexpr double RangedRecoilDuration = 0.28;
 
+	friend class FWS2SignalHierarchyTest;
+	friend class FWS2SlowStrengthTest;
+	friend class FWS2BounceTest;
 	void RebuildGrid();
 	void UpdateEnemies(float Dt);
 	void UpdateEnemyMovement(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos, float Dist,
@@ -610,7 +622,8 @@ private:
 		const FString& Element = FString(), float SlowTime = 0.f, float BurnDps = 0.f,
 		float StunTime = 0.f, float ArmorPierce = 0.f, bool bPeriodic = false,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, const FProjectile* Projectile = nullptr,
-		AWS2PlayerPawn* Shooter = nullptr, bool bEmitContact = true, const FString& Origin = FString());
+		AWS2PlayerPawn* Shooter = nullptr, bool bEmitContact = true, const FString& Origin = FString(),
+		float SlowStrength = 0.f);
 
 	UInstancedStaticMeshComponent* EnsureEnemyMesh(int32 DefIndex);
 	UInstancedStaticMeshComponent* EnsureBossMesh(int32 BossDefIndex);

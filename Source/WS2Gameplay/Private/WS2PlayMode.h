@@ -29,19 +29,19 @@ namespace WS2PlayMode
 
 	inline const TCHAR* Heading(EMode Mode)
 	{
-		return Mode == EMode::Solo ? TEXT("EINZELSPIELER") : TEXT("MEHRSPIELER · LAN");
+		return Mode == EMode::Solo ? TEXT("EINZELSPIELER") : TEXT("MEHRSPIELER · ONLINE / LAN");
 	}
 
 	inline const TCHAR* StartLabel(EMode Mode)
 	{
-		return Mode == EMode::Solo ? TEXT("EINZELSPIELER STARTEN") : TEXT("LAN-PARTIE ERÖFFNEN");
+		return Mode == EMode::Solo ? TEXT("EINZELSPIELER STARTEN") : TEXT("ONLINE-PARTIE ERÖFFNEN");
 	}
 
 	inline const TCHAR* Hint(EMode Mode)
 	{
 		return Mode == EMode::Solo
 			? TEXT("Du spielst allein. Kein Netzwerk, keine Wartezeit.")
-			: TEXT("Gastgeber öffnet die Runde, Mitspieler suchen im LAN oder geben die IP ein.");
+			: TEXT("Gastgeber öffnet die Runde. Mitspieler geben die öffentliche IP ein oder suchen im LAN.");
 	}
 
 	inline EMode Toggle(EMode Mode)

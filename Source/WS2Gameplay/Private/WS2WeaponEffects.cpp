@@ -37,6 +37,15 @@ namespace
 		return Kind == EWS2WeaponFxKind::CoverSpark || Kind == EWS2WeaponFxKind::CoverSplash;
 	}
 
+	bool IsDecorativeWeaponFx(EWS2WeaponFxKind Kind)
+	{
+		return Kind == EWS2WeaponFxKind::Impact || Kind == EWS2WeaponFxKind::Deflect || IsCoverImpact(Kind);
+	}
+
+	constexpr double SideArmMuzzleScale = 0.60;
+	// Enemy shots are drawn on the projection of this legacy reference height.
+	constexpr double EnemyShotGuardReferenceHeight = 38.0;
+
 	const TCHAR* EffectName(EWS2WeaponFxKind Kind)
 	{
 		switch (Kind)
@@ -212,7 +221,7 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 }
 
 void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
-	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin)
+	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin, int32 SourceSlot)
 {
 	if (!HasAuthority() || !Arena || Style >= EWS2WeaponStyle::Count || From.ContainsNaN() || To.ContainsNaN())
 	{
@@ -233,15 +242,24 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	}
 	if (ActiveWeaponFx.Num() >= MaxWeaponEffects)
 	{
-		const int32 FirstTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
+		// Decoration gives way first: live streams, muzzle flashes and gameplay
+		// cues stay in the bounded queue longer than sparks and impacts.
+		int32 DropIndex = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
 		{
-			return Effect.WaterHoseSeconds <= 0.f;
+			return Effect.WaterHoseSeconds <= 0.f && IsDecorativeWeaponFx(Effect.Kind);
 		});
-		if (FirstTransient == INDEX_NONE)
+		if (DropIndex == INDEX_NONE)
+		{
+			DropIndex = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
+			{
+				return Effect.WaterHoseSeconds <= 0.f;
+			});
+		}
+		if (DropIndex == INDEX_NONE)
 		{
 			return;
 		}
-		ActiveWeaponFx.RemoveAt(FirstTransient, 1, EAllowShrinking::No);
+		ActiveWeaponFx.RemoveAt(DropIndex, 1, EAllowShrinking::No);
 	}
 	FWS2WeaponFx& Fx = ActiveWeaponFx.AddDefaulted_GetRef();
 	const bool bAnchored = VisualOrigin && !VisualOrigin->ContainsNaN();
@@ -261,6 +279,7 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	Fx.Aperture = Aperture;
 	Fx.Kind = Kind;
 	Fx.Style = Style;
+	Fx.SourceSlot = SourceSlot;
 }
 
 FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
@@ -288,10 +307,17 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 		// pool bounded by evicting an old transient if every slot is in use.
 		if (ActiveWeaponFx.Num() >= MaxWeaponEffects)
 		{
-			const int32 OldestTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
+			int32 OldestTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
 			{
-				return Effect.WaterHoseSeconds <= 0.f;
+				return Effect.WaterHoseSeconds <= 0.f && IsDecorativeWeaponFx(Effect.Kind);
 			});
+			if (OldestTransient == INDEX_NONE)
+			{
+				OldestTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
+				{
+					return Effect.WaterHoseSeconds <= 0.f;
+				});
+			}
 			if (OldestTransient == INDEX_NONE)
 			{
 				return End;
@@ -305,6 +331,7 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 		Stream->Kind = EWS2WeaponFxKind::WaterJet;
 		Stream->Style = EWS2WeaponStyle::Water;
 		Stream->Aperture = 10.f;
+		Stream->SourceSlot = Slot;
 	}
 	if (Now - Stream->StartedAt >= Stream->WaterHoseSeconds)
 	{
@@ -425,21 +452,55 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 	static const bool bLegacyProjection = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyfxprojection"));
 	static const bool bLayoutFixture = FParse::Param(FCommandLine::Get(), TEXT("ws2impactfxcluster"));
 	static const bool bLayoutTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2impactreservetrace"));
+	static const bool bSignalTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2signaltrace"));
+	// Bound the protect trace per second and per effect kind so one busy stream
+	// cannot hide the shot, warning and player evidence from the same run.
+	static double ProtectTraceWindowAt = -100.0;
+	static int32 ProtectTraceWindowCount = 0;
+	static TMap<int32, int32> ProtectTraceKindCounts;
+	const auto CanTraceProtect = [Now](int32 Key) -> bool
+	{
+		if (Now < ProtectTraceWindowAt || Now - ProtectTraceWindowAt >= 1.0)
+		{
+			ProtectTraceWindowAt = Now;
+			ProtectTraceWindowCount = 0;
+			ProtectTraceKindCounts.Reset();
+		}
+		if (ProtectTraceWindowCount >= 96)
+		{
+			return false;
+		}
+		int32& KindCount = ProtectTraceKindCounts.FindOrAdd(Key);
+		if (KindCount >= 24)
+		{
+			return false;
+		}
+		++KindCount;
+		++ProtectTraceWindowCount;
+		return true;
+	};
 	static const FString Omit = []()
 	{
 		FString Value;
 		FParse::Value(FCommandLine::Get(), TEXT("ws2impactfxomit="), Value);
 		return Value;
 	}();
-	TArray<FBox2D, TInlineAllocator<HitFeedbackKindCount * MaxVisiblePerHitKind + 5>> Protected;
-	int32 MuzzleGuardCount = 0;
+	TArray<FBox2D, TInlineAllocator<HitFeedbackKindCount * MaxVisiblePerHitKind + 12>> Protected;
+	int32 ShotGuardEnd = 0;
+	int32 BossGuardEnd = 0;
+	int32 PlayerGuardEnd = 0;
+	int32 PriorityGuardEnd = 0;
+	int32 VisibleShots = 0;
+	int32 VisibleWarnings = 0;
+	bool bPlayerGuarded = false;
+	const bool bHasShotGuards = HasAuthority() ? !EnemyProjectiles.IsEmpty() : !NetShots.IsEmpty();
+	const AWS2GameState* ArenaState = GetWorld()->GetGameState<AWS2GameState>();
 	FWeaponEffectProjection ScreenProjection(LocalView);
-	if (ViewWidth > 0 && ViewHeight > 0 && (!bOldImpactLayout || bLayoutFixture) && !HitFeedbackWorldBounds.IsEmpty()
+	if (ViewWidth > 0 && ViewHeight > 0 && (!bOldImpactLayout || bLayoutFixture)
+		&& !Effects.IsEmpty()
 		&& (bLegacyProjection || Effects.ContainsByPredicate([Now](const FWS2WeaponFx& Fx)
 		{
-			if (Fx.Style >= EWS2WeaponStyle::Count
-				|| (Fx.Kind != EWS2WeaponFxKind::Impact && Fx.Kind != EWS2WeaponFxKind::Muzzle
-					&& Fx.Kind != EWS2WeaponFxKind::Deflect && !IsCoverImpact(Fx.Kind)))
+			if (Fx.Style >= EWS2WeaponStyle::Count || Fx.Kind == EWS2WeaponFxKind::EnemyDefeat)
 			{
 				return false;
 			}
@@ -465,8 +526,108 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				}
 			}
 		};
+		// Live enemy projectiles are gameplay signals. Reserve their screen area
+		// before decoration, so impacts move away, shrink or drop while the shot stays clear.
+		if (bHasShotGuards)
+		{
+			const auto ReserveShot = [&](const FVector2D& WorldPos, float Radius, bool bLaser, const FVector2D& LaserDirection)
+			{
+				const double GuardRadius = FMath::Max(16.0, static_cast<double>(Radius) * 2.2 + 4.0);
+				FVector2D Center = WorldPos;
+				if (bLaser && !LaserDirection.IsNearlyZero())
+				{
+					Center -= LaserDirection.GetSafeNormal() * 12.0;
+				}
+				const FVector2D Half = bLaser ? FVector2D(26.0, 16.0) : FVector2D(GuardRadius);
+				const FBox Bounds(FVector(Center.X - Half.X, Center.Y - Half.Y, EnemyShotGuardReferenceHeight - 6.0),
+					FVector(Center.X + Half.X, Center.Y + Half.Y, EnemyShotGuardReferenceHeight + 6.0));
+				const int32 Before = Protected.Num();
+				Reserve(ProjectBounds(ScreenProjection, Bounds).ExpandBy(2.5 * PixelScale), TEXT("enemyshot"));
+				VisibleShots += Protected.Num() > Before ? 1 : 0;
+			};
+			if (HasAuthority())
+			{
+				if (Arena)
+				{
+					for (const FEnemyShot& Shot : EnemyProjectiles)
+					{
+						ReserveShot(Arena->ArenaToWorld(Shot.Pos), Shot.Radius, Shot.bSaucerLaser, Shot.Vel.GetSafeNormal());
+					}
+				}
+			}
+			else
+			{
+				for (const FWS2NetEnemyShot& Shot : NetShots)
+				{
+					ReserveShot(Shot.WorldPos, Shot.Radius, !Shot.LaserDirection.IsNearlyZero(), Shot.LaserDirection);
+				}
+			}
+		}
+		ShotGuardEnd = Protected.Num();
+		// Boss warnings are gameplay signals drawn by the HUD. Reserve their
+		// screen corridors too, so dense weapon effects leave them readable.
+		if (ArenaState)
+		{
+			const double ServerTime = ArenaState->GetServerWorldTimeSeconds();
+			for (const FWS2BossWarning& Warning : ArenaState->BossWarnings)
+			{
+				if (Warning.Serial <= 0 || Warning.Ends.IsEmpty() || Warning.ImpactTime <= Warning.StartTime
+					|| ServerTime < Warning.StartTime || ServerTime >= Warning.ImpactTime)
+				{
+					continue;
+				}
+				const int32 Before = Protected.Num();
+				const auto ReserveWarningRay = [&](const FVector& From, const FVector& To, double Pad)
+				{
+					FVector2D FromScreen, ToScreen;
+					if (!ScreenProjection.Project(From, FromScreen) || !ScreenProjection.Project(To, ToScreen)
+						|| FromScreen.ContainsNaN() || ToScreen.ContainsNaN())
+					{
+						return;
+					}
+					FBox2D Rect(ForceInit);
+					Rect += FromScreen;
+					Rect += ToScreen;
+					Reserve(Rect.ExpandBy(Pad * PixelScale), TEXT("bosswarning"));
+				};
+				if (Warning.Style == EWS2BossWarningStyle::Charge && !Warning.Ends.IsEmpty())
+				{
+					FBox Corridor(ForceInit);
+					Corridor += Warning.Origin;
+					Corridor += Warning.Ends[0];
+					const FBox2D Screen = ProjectBounds(ScreenProjection, Corridor);
+					if (Screen.bIsValid)
+					{
+						const double Pad = FMath::Max(12.0, static_cast<double>(Warning.HalfWidth) * PixelScale + 6.0 * PixelScale);
+						Reserve(Screen.ExpandBy(Pad), TEXT("bosswarning"));
+					}
+				}
+				else
+				{
+					for (const FVector& End : Warning.Ends)
+					{
+						ReserveWarningRay(Warning.Origin, End, 12.0);
+					}
+				}
+				VisibleWarnings += Protected.Num() > Before ? 1 : 0;
+			}
+		}
+		BossGuardEnd = Protected.Num();
+		// The local pawn is the player's anchor on screen and yields to nothing.
+		if (const APawn* Pawn = LocalView ? LocalView->GetPawn() : nullptr)
+		{
+			FVector2D PlayerScreen;
+			if (ScreenProjection.Project(Pawn->GetActorLocation() + FVector(0, 0, 20), PlayerScreen))
+			{
+				const FVector2D Clearance = FVector2D(38.0, 30.0) * PixelScale;
+				const int32 Before = Protected.Num();
+				Reserve(FBox2D(PlayerScreen - Clearance, PlayerScreen + Clearance), TEXT("player"));
+				bPlayerGuarded = Protected.Num() > Before;
+			}
+		}
+		PlayerGuardEnd = Protected.Num();
+		PriorityGuardEnd = Protected.Num();
 		// Effects may be redrawn between enemy snapshots. Project all geometry with the current local view.
-		const AWS2GameState* ArenaState = GetWorld()->GetGameState<AWS2GameState>();
 		const FVector2D ArenaExtent = Arena ? Arena->GetExtent() : ArenaState ? ArenaState->ArenaExtent : FVector2D::ZeroVector;
 		if (ArenaExtent.X > 0.0 && ArenaExtent.Y > 0.0)
 		{
@@ -491,15 +652,16 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				Reserve(Screen.ExpandBy(3.0 * PixelScale), TEXT("marker"));
 			}
 		}
-		MuzzleGuardCount = Protected.Num();
-		// A muzzle flash belongs near the firing pawn. Only impacts avoid the player indicator.
-		if (const APawn* Pawn = LocalView->GetPawn())
+		if (bSignalTrace && (VisibleShots > 0 || VisibleWarnings > 0 || bPlayerGuarded))
 		{
-			FVector2D PlayerScreen;
-			if (ScreenProjection.Project(Pawn->GetActorLocation() + FVector(0, 0, 20), PlayerScreen))
+			static double LastGuardTraceAt = -100.0;
+			if (Now - LastGuardTraceAt >= 0.5)
 			{
-				const FVector2D Clearance = FVector2D(31.0, 24.0) * PixelScale;
-				Reserve(FBox2D(PlayerScreen - Clearance, PlayerScreen + Clearance), TEXT("context"));
+				LastGuardTraceAt = Now;
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("SIGNAL GUARD role=%s visibleShots=%d visibleWarnings=%d player=%d priorityGuards=%d guards=%d"),
+					HasAuthority() ? TEXT("authority") : TEXT("client"), VisibleShots, VisibleWarnings,
+					bPlayerGuarded ? 1 : 0, PriorityGuardEnd, Protected.Num()));
 			}
 		}
 	}
@@ -660,11 +822,36 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const FVector2D Side(-Direction.Y, Direction.X);
 		const bool bImpact = Fx.Kind == EWS2WeaponFxKind::Impact;
 		const bool bMuzzle = Fx.Kind == EWS2WeaponFxKind::Muzzle;
+		double AppliedMuzzleScale = 1.0;
 		const bool bDartContact = (bImpact || Fx.Kind == EWS2WeaponFxKind::Deflect)
 			&& Fx.Aperture == static_cast<float>(EWS2ProjectileSilhouette::Dart);
 		const TCHAR* Family = WS2WeaponVisual::Profile(Fx.Style).Family;
 		const bool bOmitImpact = bLayoutFixture && bImpact && (Omit == TEXT("all") || Omit == Family);
-		const TConstArrayView<FBox2D> Guards(Protected.GetData(), bMuzzle ? MuzzleGuardCount : Protected.Num());
+		const bool bSideArm = Fx.SourceSlot > 0 || (Fx.Kind == EWS2WeaponFxKind::WaterJet && Fx.WaterHoseSlot > 0);
+		const bool bDeco = IsDecorativeWeaponFx(Fx.Kind);
+		const TConstArrayView<FBox2D> Guards(Protected);
+		const int32 SafePriorityGuards = FMath::Min(PriorityGuardEnd, Guards.Num());
+		const int32 SafeSignalGuards = FMath::Min(BossGuardEnd, Guards.Num());
+		const TConstArrayView<FBox2D> PriorityGuards = Guards.Slice(0, SafePriorityGuards);
+		const TConstArrayView<FBox2D> SignalGuards = Guards.Slice(0, SafeSignalGuards);
+		const auto GuardKind = [&](const FBox2D& Rect) -> const TCHAR*
+		{
+			if (!Rect.bIsValid)
+			{
+				return TEXT("none");
+			}
+			for (int32 Index = 0; Index < SafePriorityGuards; ++Index)
+			{
+				if (!Rect.Intersect(Guards[Index]))
+				{
+					continue;
+				}
+				if (Index < ShotGuardEnd) return TEXT("shot");
+				if (Index < BossGuardEnd) return TEXT("warning");
+				return TEXT("player");
+			}
+			return TEXT("none");
+		};
 		int32 Row = -1;
 		int32 Submitted = 0;
 		int32 SpritePart = 0;
@@ -680,13 +867,13 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			bool bConflict = false;
 			FBox2D Authored(ForceInit);
 			FBox2D Footprint(ForceInit);
-			if ((bImpact || Fx.Kind == EWS2WeaponFxKind::Muzzle) && !Guards.IsEmpty())
+			if (!Guards.IsEmpty())
 			{
 				Authored = ProjectSprite(ScreenProjection, Center, Scale, Yaw);
 				Footprint = Authored;
 				bConflict = Authored.bIsValid && Authored.Intersect(Viewport)
 					&& WS2WeaponImpactPlacement::Intersects(Authored, Guards);
-				if (bConflict && !bOldImpactLayout)
+				if (bConflict && !bOldImpactLayout && (bImpact || bMuzzle))
 				{
 					const bool bContact = bImpact && Part == 0;
 					const FVector2D Flight = Part == 0 ? Direction : (At - Fx.Start).GetSafeNormal();
@@ -748,7 +935,16 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 					}
 				}
 			}
-			UInstancedStaticMeshComponent* Component = bOmitImpact ? nullptr : Layer(Fx.Style, Fx.Kind, SpriteRow, Frame, false, bMuted);
+			const bool bPriorityHit = bConflict && Authored.bIsValid && !PriorityGuards.IsEmpty()
+				&& WS2WeaponImpactPlacement::Intersects(Authored, PriorityGuards);
+			// Enemy shots, boss warnings and the player pawn stay visible. After
+			// the compact/offset attempts, decoration and side-arm effects yield.
+			// Only the main weapon's muzzle flash may stay (compact and dimmed).
+			const bool bGuardBlocked = bPriorityHit && !(bMuzzle && !bSideArm)
+				&& (!Footprint.bIsValid || WS2WeaponImpactPlacement::Intersects(Footprint, PriorityGuards));
+			const TCHAR* HitGuard = bPriorityHit ? GuardKind(Authored) : TEXT("none");
+			UInstancedStaticMeshComponent* Component = (bOmitImpact || bGuardBlocked)
+				? nullptr : Layer(Fx.Style, Fx.Kind, SpriteRow, Frame, false, bMuted);
 			if (Component)
 			{
 				WeaponFxInstanceLayers.FindOrAdd(Component).Emplace(FRotator(0.0, Yaw, 0.0), Center, Scale);
@@ -772,6 +968,28 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 					Authored.Min.X, Authored.Min.Y, Authored.Max.X, Authored.Max.Y, Moved, bCompact ? 1 : 0,
 					bMuted ? 1 : 0, Conflicts, Component ? 1 : 0));
 			}
+			const int32 ProtectKey = static_cast<int32>(Fx.Kind) * 8
+				+ (FCString::Strcmp(HitGuard, TEXT("shot")) == 0 ? 0
+					: FCString::Strcmp(HitGuard, TEXT("warning")) == 0 ? 1
+					: FCString::Strcmp(HitGuard, TEXT("player")) == 0 ? 2 : 3);
+			if (bSignalTrace && bPriorityHit && CanTraceProtect(ProtectKey))
+			{
+				int32 RemainingConflicts = 0;
+				if (Footprint.bIsValid)
+				{
+					for (const FBox2D& Guard : Guards)
+					{
+						RemainingConflicts += Footprint.Intersect(Guard) ? 1 : 0;
+					}
+				}
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("SIGNAL PROTECT role=%s kind=%s family=%s slot=%d part=%d guard=%s side=%d deco=%d compact=%d muted=%d suppressed=%d submitted=%d conflicts=%d authored=%.2f,%.2f,%.2f,%.2f rect=%.2f,%.2f,%.2f,%.2f"),
+					HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind), Family, Fx.SourceSlot, Part, HitGuard,
+					bSideArm ? 1 : 0, bDeco ? 1 : 0, bCompact ? 1 : 0, bMuted ? 1 : 0, bGuardBlocked ? 1 : 0, Component ? 1 : 0, RemainingConflicts,
+					Authored.Min.X, Authored.Min.Y, Authored.Max.X, Authored.Max.Y,
+					Footprint.bIsValid ? Footprint.Min.X : 0.0, Footprint.bIsValid ? Footprint.Min.Y : 0.0,
+					Footprint.bIsValid ? Footprint.Max.X : 0.0, Footprint.bIsValid ? Footprint.Max.Y : 0.0));
+			}
 		};
 		const auto Segment = [&](const FVector2D& A, const FVector2D& B, double Width, bool bCore,
 			double StartZ = ReferenceHeight, double EndZ = ReferenceHeight, bool bAccent = false)
@@ -789,10 +1007,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				return;
 			}
 			const double WorldWidth = Width * ProjectScale((StartZ + EndZ) * 0.5, DrawPlane);
-			if (bAccent && !Guards.IsEmpty())
+			if (!Guards.IsEmpty())
 			{
 				FVector2D ScreenA, ScreenB;
-				if (!ScreenProjection.Project(ProjectedA, ScreenA) || !ScreenProjection.Project(ProjectedB, ScreenB))
+				if (!ScreenProjection.Project(ProjectedA, ScreenA) || !ScreenProjection.Project(ProjectedB, ScreenB)
+					|| ScreenA.ContainsNaN() || ScreenB.ContainsNaN())
 				{
 					return;
 				}
@@ -803,7 +1022,39 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				FVector2D Outer;
 				const double Radius = ScreenProjection.Project(ProjectedB + Perpendicular.GetSafeNormal() * WorldWidth * 0.5, Outer)
 					? FVector2D::Distance(ScreenB, Outer) : 1.5 * PixelScale;
-				if (WS2WeaponImpactPlacement::Intersects(Footprint.ExpandBy(Radius + PixelScale), Guards))
+				Footprint = Footprint.ExpandBy(Radius + PixelScale);
+				if (!PriorityGuards.IsEmpty() && WS2WeaponImpactPlacement::Intersects(Footprint, PriorityGuards))
+				{
+					// Main weapon streams and beams may touch the player guard at their
+					// own nozzle. Enemy shots, boss warnings, decoration and secondary
+					// effects always clear the protected area.
+					const bool bHitsSignal = !SignalGuards.IsEmpty() && WS2WeaponImpactPlacement::Intersects(Footprint, SignalGuards);
+					const bool bHitsPlayer = SafePriorityGuards > SafeSignalGuards
+						&& WS2WeaponImpactPlacement::Intersects(Footprint, Guards.Slice(SafeSignalGuards, SafePriorityGuards - SafeSignalGuards));
+					if (bHitsSignal || (bHitsPlayer && (bDeco || bSideArm)))
+					{
+						const TCHAR* SegmentGuard = GuardKind(Footprint);
+						const int32 ProtectKey = static_cast<int32>(Fx.Kind) * 8 + 4
+							+ (FCString::Strcmp(SegmentGuard, TEXT("shot")) == 0 ? 0
+								: FCString::Strcmp(SegmentGuard, TEXT("warning")) == 0 ? 1
+								: FCString::Strcmp(SegmentGuard, TEXT("player")) == 0 ? 2 : 3);
+						if (bSignalTrace && CanTraceProtect(ProtectKey))
+						{
+							int32 RemainingConflicts = 0;
+							for (const FBox2D& Guard : Guards)
+							{
+								RemainingConflicts += Footprint.Intersect(Guard) ? 1 : 0;
+							}
+							WS2PackageTrace::Write(FString::Printf(
+								TEXT("SIGNAL PROTECT role=%s kind=%s family=%s slot=%d part=segment guard=%s side=%d deco=%d compact=0 muted=0 suppressed=1 submitted=0 conflicts=%d rect=%.2f,%.2f,%.2f,%.2f"),
+								HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind), Family, Fx.SourceSlot,
+								SegmentGuard, bSideArm ? 1 : 0, bDeco ? 1 : 0, RemainingConflicts,
+								Footprint.Min.X, Footprint.Min.Y, Footprint.Max.X, Footprint.Max.Y));
+						}
+						return;
+					}
+				}
+				if (bAccent && WS2WeaponImpactPlacement::Intersects(Footprint, Guards))
 				{
 					return;
 				}
@@ -848,19 +1099,23 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			const int32 SpriteRow = MuzzleRow(Fx.Style);
 			const bool bPressure = SpriteRow == 3;
 			const bool bFluid = SpriteRow == 2;
+			// Slot 0 is the main weapon and keeps the full flash. Ring weapons
+			// show a smaller, quieter signal so the main shot stays readable.
+			AppliedMuzzleScale = bSideArm ? SideArmMuzzleScale : 1.0;
 			// Movement-dependent scale (passed via Fx.Size, defaults to 1.0).
 			const double MoveScale = Fx.Size > 0.f ? FMath::Clamp(static_cast<double>(Fx.Size), 0.85, 1.25) : 1.0;
-			const double Length = FMath::Lerp(bFluid ? 27.0 : bPressure ? 29.0 : 23.0, 13.0, Motion) * MoveScale;
+			const double Length = FMath::Lerp(bFluid ? 27.0 : bPressure ? 29.0 : 23.0, 13.0, Motion)
+				* MoveScale * AppliedMuzzleScale;
 			// Seat the flash on the barrel mouth: the sprite's bright core sits in
 			// its front half, so the quad centre tucks slightly into the muzzle and
 			// then drifts forward while it fades.
 			Sprite(Fx.Start + Direction * (-Length * 0.22 + Motion * 3.0),
 				SpriteRow, Heading, Length, Length * (bPressure ? 0.57 : 0.42), Fx.StartHeight);
 			FParticleFan Fan = ParticleFan(Fx.Style);
-			Fan.Count = FMath::Min(2, Fan.Count);
+			Fan.Count = FMath::Min(bSideArm ? 1 : 2, Fan.Count);
 			Fan.SpreadDegrees *= bPressure ? 0.78 : 0.44;
 			Fan.Width *= 0.68;
-			EmitFan(Fan, Fx.StartHeight, bFluid ? 0.56 : 0.49);
+			EmitFan(Fan, Fx.StartHeight, (bFluid ? 0.56 : 0.49) * (bSideArm ? 0.55 : 1.0));
 			break;
 		}
 		case EWS2WeaponFxKind::Impact:
@@ -1195,18 +1450,19 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			{
 				TracedMuzzleEvents.Add(Event);
 				WS2PackageTrace::Write(FString::Printf(
-					TEXT("WEAPON FX ANCHOR role=%s family=%s kind=muzzle origin=(%.2f,%.2f,%.2f) started=%.5f"),
+					TEXT("WEAPON FX ANCHOR role=%s family=%s kind=muzzle slot=%d origin=(%.2f,%.2f,%.2f) started=%.5f"),
 					HasAuthority() ? TEXT("authority") : TEXT("client"), WS2WeaponVisual::Profile(Fx.Style).Family,
-					Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt));
+					Fx.SourceSlot, Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt));
 			}
 		}
 		if (bTrace && !TracedWeaponEffects.Contains(TraceKey))
 		{
 			TracedWeaponEffects.Add(TraceKey);
-			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f hoseSeconds=%.5f dart=%d heading=%.2f"),
+			WS2PackageTrace::Write(FString::Printf(TEXT("WEAPON FX VIEW role=%s kind=%s family=%s row=%d frame=%d instances=%d size=%.1f arc=%.1f origin=(%.2f,%.2f,%.2f) started=%.5f hoseSeconds=%.5f dart=%d heading=%.2f slot=%d muzzleScale=%.2f"),
 				HasAuthority() ? TEXT("authority") : TEXT("client"), EffectName(Fx.Kind),
 				WS2WeaponVisual::Profile(Fx.Style).Family, Row, Frame, Submitted, Fx.Size, Fx.Aperture,
-				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt, Fx.WaterHoseSeconds, bDartContact ? 1 : 0, Heading));
+				Fx.Start.X, Fx.Start.Y, Fx.StartHeight, Fx.StartedAt, Fx.WaterHoseSeconds, bDartContact ? 1 : 0, Heading,
+				Fx.SourceSlot, AppliedMuzzleScale));
 		}
 		if (!ShotStem.IsEmpty() && Motion >= 0.15f && Motion <= 0.68f && !CapturedWeaponEffectKinds.Contains(Kind)
 			&& !FScreenshotRequest::IsScreenshotRequested())

@@ -90,6 +90,13 @@ struct WS2CORE_API FWS2BossWarning
 	UPROPERTY()
 	FName Pattern;
 
+	/** Short phase goal and counter-play hint, copied from the boss data. */
+	UPROPERTY()
+	FString Task;
+
+	UPROPERTY()
+	FString Counter;
+
 	UPROPERTY()
 	FVector Origin = FVector::ZeroVector;
 
@@ -139,6 +146,61 @@ struct WS2CORE_API FWS2ShopWeaponSlot
 	/** Number of original weapons represented by this slot (0 when empty). */
 	UPROPERTY()
 	int32 FusionIngredientCount = 0;
+
+	/** Base weapon id, used by the recipe preview and shop tags. */
+	UPROPERTY()
+	FString WeaponId;
+
+	/** Donor weapon ids already fused into this slot. */
+	UPROPERTY()
+	TArray<FString> DonorIds;
+
+	/** Named recipe currently active on this slot, empty for an experiment. */
+	UPROPERTY()
+	FString RecipeName;
+};
+
+/** One fusion recipe as shown in the shop recipe list. */
+USTRUCT()
+struct WS2CORE_API FWS2FusionRecipeView
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Id;
+
+	UPROPERTY()
+	FString Name;
+
+	UPROPERTY()
+	FString Formula;
+
+	UPROPERTY()
+	FString Description;
+
+	UPROPERTY()
+	FString Status;
+
+	UPROPERTY()
+	FString Missing;
+
+	UPROPERTY()
+	FString BaseId;
+
+	UPROPERTY()
+	TArray<FString> Requires;
+
+	UPROPERTY()
+	int32 Progress = 0;
+
+	UPROPERTY()
+	int32 Total = 0;
+
+	UPROPERTY()
+	bool bReady = false;
+
+	UPROPERTY()
+	bool bActive = false;
 };
 
 /** Authoritative shop card in the order offered to its buyer. */
@@ -535,6 +597,7 @@ struct FWS2RunState
 	int32 ShopRevision = 0;
 	TArray<FWS2ShopOffer> ShopOffers;
 	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
+	TArray<FWS2FusionRecipeView> FusionRecipes;
 	FString ShopHint = TEXT("");
 	int32 GetShopRerollCost() const { return 5 + Wave * 2; }
 	FString Toast = TEXT("");
@@ -547,6 +610,8 @@ struct FWS2RunState
 	FString BossName = TEXT("");
 	float BossHpPct = 0.f;
 	int32 BossPhase = 0;
+	FString BossTask = TEXT("");
+	FString BossCounter = TEXT("");
 	FString ArenaMods = TEXT("");
 
 	// Co-op roster, already formatted by the replicated game state.

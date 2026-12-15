@@ -382,6 +382,9 @@ namespace WS2
 						Phase.BulletSpeed = Num(PhaseObj, TEXT("bs"), 200.f);
 						Phase.BulletDamage = Num(PhaseObj, TEXT("bd"), 10.f);
 						Phase.Summon = Str(PhaseObj, TEXT("summon"));
+						Phase.Task = Str(PhaseObj, TEXT("task"));
+						Phase.Counter = Str(PhaseObj, TEXT("counter"));
+						Phase.Rule = Str(PhaseObj, TEXT("rule"));
 						Boss.Phases.Add(Phase);
 					}
 				}

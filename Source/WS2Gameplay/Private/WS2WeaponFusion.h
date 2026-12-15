@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "WS2Data.h"
+#include "WS2RunState.h"
 #include "WS2WeaponFusionTypes.h"
 
 namespace WS2WeaponFusion
@@ -26,11 +27,15 @@ namespace WS2WeaponFusion
 		FString Style;
 		float Burn = 0.f;
 		float SlowTime = 0.f;
+		float Slow = 0.f;
 		float Stun = 0.f;
 	};
 
 	/** Most specific named recipe whose required donors are present. */
 	const FRecipe* MatchRecipe(const FString& Base, TConstArrayView<FWS2FusionIngredient> Donors);
+
+	/** Recipe list with inventory progress for the shop panel. */
+	TArray<FWS2FusionRecipeView> DescribeRecipes(TConstArrayView<FSlot> Slots);
 
 	enum class EResult : uint8
 	{

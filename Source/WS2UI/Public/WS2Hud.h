@@ -180,6 +180,11 @@ private:
 	mutable TArray<FWS2ShopOffer> CachedShopRows;
 	mutable TArray<FShopCard> CachedShopCards;
 	FText ToastText() const;
+	FText FusionGoalText() const;
+	FText FusionPreviewText() const;
+	FText FusionOfferTag(int32 Index) const;
+	TSharedRef<SWidget> FusionRecipePanel();
+	TSharedRef<SWidget> FusionRecipeRow(int32 Index);
 	float HpPercent() const;
 	float BossPercent() const;
 
@@ -203,6 +208,8 @@ private:
 	int32 PendingRecycleSlot = INDEX_NONE;
 	int32 PendingRecycleRevision = INDEX_NONE;
 	bool bFusionSelection = false;
+	bool bShowFusionRecipes = false;
+	FString FusionGoalId;
 	int32 PendingFusionTarget = INDEX_NONE;
 	int32 PendingFusionSource = INDEX_NONE;
 	int32 PendingFusionRevision = INDEX_NONE;

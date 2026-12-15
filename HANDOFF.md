@@ -1,3 +1,30 @@
+## Release 1.1.28 (15. Dezember 2026)
+
+Version 1.1.28 ist gebaut und geprüft. Veröffentlichung und Tag folgen nach dem
+Commit. Details: [Docs/Release-1.1.28.md](Docs/Release-1.1.28.md).
+
+**Neu:** Trefferbogen 0,55 s mit Ausblenden ab 35 %; alle 24 Boss-Phasen mit
+Aufgabe, Gegenmittel und Musterregel (Ringlücke, schmale/breite Fächer,
+Kreuzlücke, Steinlücke, seitlicher Charge); Fusionsrezepte im Shop mit
+Fortschritt, Ziel, Shop-Markierung und Vorschau `Wird: …`/`Wird: Experiment`;
+Online-Koop per öffentlicher IP und UDP-7777-Portfreigabe neben LAN;
+`LAN_README.txt` beschreibt den Online-Weg.
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.28.zip` (SHA-256
+`1B2C5D5A45A6F61FAE73F45FE96F0B6AB3BB93E2E634443F050E164D13359B9B`, 449.603.720
+Bytes); Android-ARM64-APK `WiesbadenSurvivors2-1.1.28-Android-arm64.apk`
+(SHA-256 `13BDF975A7B0E8952B91A1EA8D08EA357971859C65BE92E89087C14DC8AF7DC1`,
+292.575.751 Bytes, Versionscode 45, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
+targetSdk 36). Windows-BuildCookRun `BUILD SUCCESSFUL`, Paket `--verify` und
+`--check-docs` bestanden, 112 Automationstests `Success`, 0 `Fail`
+(`Build/automation_full_1.1.28.log`), Android `Android package verified`
+(`Build/android_1.1.28.log`).
+
+**Grenzen:** Online braucht eine erreichbare öffentliche IPv4-Adresse mit
+Portfreigabe UDP 7777; kein Matchmaking, kein Relay, kein Test über zwei echte
+Netze und kein Android-Gerätetest. Die Boss-Aufgaben sind Hinweise und
+Musterregeln, keine vollständigen neuen Arenazustände oder Gegner-KI.
+
 ## Veröffentlichtes Release 1.1.27 (15. Dezember 2026, 11:49)
 
 Version 1.1.27 ist öffentlich:

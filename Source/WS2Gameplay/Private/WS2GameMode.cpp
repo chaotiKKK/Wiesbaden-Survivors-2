@@ -1384,6 +1384,12 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		State.BossName = bFramingTarget ? BossName : FString();
 		State.BossHpPct = BossHp;
 		State.BossPhase = bNamedBoss ? Crowd->GetActiveBossPhase() + 1 : 0;
+		State.BossTask.Reset();
+		State.BossCounter.Reset();
+		if (bNamedBoss)
+		{
+			Crowd->GetActiveBossTask(State.BossTask, State.BossCounter);
+		}
 		if (Camera)
 		{
 			Camera->SetBossTarget(bFramingTarget, BossWorld, BossHp);
@@ -1403,6 +1409,7 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 
 	PublishWaveClock();
 
+	State.FusionRecipes = PlayerPawn ? PlayerPawn->DescribeFusionRecipes() : TArray<FWS2FusionRecipeView>();
 	State.bShopOpen = bShopOpen;
 	State.bWeaponFusionEnabled = bWeaponFusionEnabled;
 	State.bLevelUp = bLevelUpShop;
@@ -1492,6 +1499,8 @@ void AWS2GameMode::UpdateNetState()
 	NetState->BossName = State.BossName;
 	NetState->BossHpPct = State.BossHpPct;
 	NetState->BossPhase = State.BossPhase;
+	NetState->BossTask = State.BossTask;
+	NetState->BossCounter = State.BossCounter;
 	NetState->ArenaName = State.ArenaName;
 	NetState->ArenaMods = State.ArenaMods;
 	NetState->ArenaExtent = Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f);
@@ -1557,6 +1566,7 @@ void AWS2GameMode::UpdateNetState()
 				{
 					Row.ShopWeaponSlots.Add(Pawn->DescribeShopWeaponSlot(Slot));
 				}
+				Row.FusionRecipes = Pawn->DescribeFusionRecipes();
 			}
 			Row.PersonalShopOffers = Personal ? Personal->Offers : ShopOffers;
 			Row.ShopOfferRevision = Personal ? Personal->Revision : State.ShopRevision;

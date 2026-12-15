@@ -1298,13 +1298,33 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 8.f)
 							[
-								SNew(STextBlock).AutoWrapText(true)
-								.Visibility_Lambda([this] { return State.IsValid() && State->bWeaponFusionEnabled
-									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-								.Text(FText::FromString(TEXT("Erst Basis, dann Zutat wählen und bestätigen. Die Basis bestimmt den Angriff; Reihenfolge zählt. Maximal vier Waffen, Fusion nicht zerlegbar. Rezepte stehen unter „Wie spiele ich?“ im Titelmenü.")))
-								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 15.f, false); })
-								.ColorAndOpacity(LabelColor)
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+								[
+									SNew(STextBlock).AutoWrapText(true)
+									.Visibility_Lambda([this] { return State.IsValid() && State->bWeaponFusionEnabled
+										? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+									.Text(FText::FromString(TEXT("Erst Basis, dann Zutat wählen und bestätigen. Die Basis bestimmt den Angriff; Reihenfolge zählt. Maximal vier Waffen, Fusion nicht zerlegbar.")))
+									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 15.f, false); })
+									.ColorAndOpacity(LabelColor)
+								]
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+								[
+									SNew(SWS2FocusButton)
+									.ButtonStyle(&WS2InterfaceStyle::Button())
+									.ContentPadding(bMobileLayout ? FMargin(18.f, 14.f) : FMargin(10.f, 7.f))
+									.Visibility_Lambda([this] { return State.IsValid() && State->bWeaponFusionEnabled && IsShopInventoryOpen()
+										? EVisibility::Visible : EVisibility::Collapsed; })
+									.OnClicked_Lambda([this] { bShowFusionRecipes = !bShowFusionRecipes; return FReply::Handled(); })
+									[
+										SNew(STextBlock)
+										.Text_Lambda([this] { return FText::FromString(bShowFusionRecipes ? TEXT("Rezepte schließen") : TEXT("Rezepte")); })
+										.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
+										.ColorAndOpacity(AccentColor)
+									]
+								]
 							]
+							+ SVerticalBox::Slot().AutoHeight()[ FusionRecipePanel() ]
 							+ SVerticalBox::Slot().AutoHeight()
 							[
 								SNew(SHorizontalBox)
@@ -1318,6 +1338,15 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(3)]
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(4)]
 								+ SHorizontalBox::Slot().FillWidth(1.f)[ShopInventorySlot(5)]
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 4.f, 5.f, 0.f)
+							[
+								SNew(STextBlock).AutoWrapText(true)
+								.Visibility_Lambda([this] { return IsShopInventoryOpen() && bFusionSelection
+									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								.Text_Lambda([this] { return FusionPreviewText(); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 15.f); })
+								.ColorAndOpacity(AccentColor)
 							]
 						]
 							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 6.f)
@@ -2163,7 +2192,14 @@ FText SWS2Hud::FpsText() const
 
 FText SWS2Hud::StatusText() const
 {
-	return State.IsValid() ? FText::FromString(State->Status) : FText::GetEmpty();
+	FString Text = State.IsValid() ? State->Status : FString();
+	const FString Goal = FusionGoalText().ToString();
+	if (!Goal.IsEmpty())
+	{
+		if (!Text.IsEmpty()) Text += TEXT("\n");
+		Text += Goal;
+	}
+	return FText::FromString(Text);
 }
 
 FText SWS2Hud::BossText() const
@@ -2174,7 +2210,10 @@ FText SWS2Hud::BossText() const
 	}
 	if (State->bBossAlive)
 	{
-		return FText::FromString(FString::Printf(TEXT("BOSS · %s  ·  PHASE %d  ·  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f));
+		FString Text = FString::Printf(TEXT("BOSS · %s  ·  PHASE %d  ·  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f);
+		if (!State->BossTask.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossTask);
+		if (!State->BossCounter.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossCounter);
+		return FText::FromString(Text);
 	}
 	if (State->bEliteAlive)
 	{
@@ -2599,6 +2638,15 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 						.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping))
 				]
 			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
+			[
+				SNew(STextBlock).AutoWrapText(true)
+				.Visibility_Lambda([this, Index] { return FusionOfferTag(Index).IsEmpty()
+					? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+				.Text_Lambda([this, Index] { return FusionOfferTag(Index); })
+				.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 18.f : 14.f); })
+				.ColorAndOpacity(AccentColor)
+			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SBorder)
@@ -2688,6 +2736,184 @@ FString SWS2Hud::GetShopProofSummary() const
 		State->bLevelUp ? TEXT("levelup") : TEXT("shop"), Costs.Num(), Affordable,
 		State->Materials, *FString::Join(Costs, TEXT(",")), *FString::Join(Available, TEXT(",")),
 		*FString::Join(Owned, TEXT(",")));
+}
+
+TSharedRef<SWidget> SWS2Hud::FusionRecipePanel()
+{
+	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		Rows->AddSlot().AutoHeight()[ FusionRecipeRow(Index) ];
+	}
+	return SNew(SVerticalBox)
+		.Visibility_Lambda([this]
+		{
+			return State.IsValid() && State->bWeaponFusionEnabled && IsShopInventoryOpen() && bShowFusionRecipes
+				? EVisibility::Visible : EVisibility::Collapsed;
+		})
+		+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 4.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("REZEPTE · Basis zuerst, dann Zutaten")))
+			.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 15.f); })
+			.ColorAndOpacity(LabelColor)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SBox).MaxDesiredHeight(bMobileLayout ? 360.f : 280.f)
+			[
+				SNew(SScrollBox)
+				+ SScrollBox::Slot()[ Rows ]
+			]
+		];
+}
+
+TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
+{
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+	return SNew(SBorder)
+		.BorderImage(White)
+		.BorderBackgroundColor(ShopPanel)
+		.Padding(FMargin(8.f, 6.f))
+		.Visibility_Lambda([this, Index]
+		{
+			return State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+				? EVisibility::Visible : EVisibility::Collapsed;
+		})
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).AutoWrapText(true)
+					.Text_Lambda([this, Index]
+					{
+						if (!State.IsValid() || !State->FusionRecipes.IsValidIndex(Index)) return FText::GetEmpty();
+						const FWS2FusionRecipeView& Recipe = State->FusionRecipes[Index];
+						return FText::FromString(FString::Printf(TEXT("%s  ·  %s  %d/%d"),
+							*Recipe.Name, *Recipe.Status, Recipe.Progress, Recipe.Total));
+					})
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 16.f); })
+					.ColorAndOpacity(ValueColor)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).AutoWrapText(true)
+					.Text_Lambda([this, Index]
+					{
+						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+							? FText::FromString(State->FusionRecipes[Index].Formula) : FText::GetEmpty();
+					})
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 18.f : 14.f, false); })
+					.ColorAndOpacity(AccentColor)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).AutoWrapText(true)
+					.Text_Lambda([this, Index]
+					{
+						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+							? FText::FromString(State->FusionRecipes[Index].Description) : FText::GetEmpty();
+					})
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 18.f : 14.f, false); })
+					.ColorAndOpacity(LabelColor)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).AutoWrapText(true)
+					.Visibility_Lambda([this, Index]
+					{
+						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+							&& !State->FusionRecipes[Index].Missing.IsEmpty()
+							? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+					})
+					.Text_Lambda([this, Index]
+					{
+						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+							? FText::FromString(TEXT("fehlt: ") + State->FusionRecipes[Index].Missing) : FText::GetEmpty();
+					})
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 18.f : 14.f, false); })
+					.ColorAndOpacity(ShortageColor)
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SWS2FocusButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.ContentPadding(bMobileLayout ? FMargin(16.f, 12.f) : FMargin(9.f, 6.f))
+				.OnClicked_Lambda([this, Index]
+				{
+					if (!State.IsValid() || !State->FusionRecipes.IsValidIndex(Index)) return FReply::Handled();
+					const FString Id = State->FusionRecipes[Index].Id;
+					FusionGoalId = FusionGoalId == Id ? FString() : Id;
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this, Index]
+					{
+						const bool bPinned = State.IsValid() && State->FusionRecipes.IsValidIndex(Index)
+							&& FusionGoalId == State->FusionRecipes[Index].Id;
+						return FText::FromString(bPinned ? TEXT("ZIEL LÖSEN") : TEXT("ZIEL"));
+					})
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 18.f : 14.f); })
+					.ColorAndOpacity(AccentColor)
+				]
+			]
+		];
+}
+
+FText SWS2Hud::FusionGoalText() const
+{
+	if (!State.IsValid() || FusionGoalId.IsEmpty()) return FText::GetEmpty();
+	for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
+	{
+		if (Recipe.Id != FusionGoalId) continue;
+		FString Text = FString::Printf(TEXT("FUSION-ZIEL: %s  %d/%d"), *Recipe.Name, Recipe.Progress, Recipe.Total);
+		if (Recipe.bReady) Text += TEXT("  ·  BEREIT");
+		else if (!Recipe.Missing.IsEmpty()) Text += TEXT("  ·  fehlt: ") + Recipe.Missing;
+		return FText::FromString(Text);
+	}
+	return FText::GetEmpty();
+}
+
+FText SWS2Hud::FusionPreviewText() const
+{
+	if (!State.IsValid() || !bFusionSelection || PendingFusionRevision != State->ShopRevision) return FText::GetEmpty();
+	if (!State->ShopWeaponSlots.IsValidIndex(PendingFusionTarget) || !State->ShopWeaponSlots.IsValidIndex(PendingFusionSource))
+	{
+		return FText::FromString(TEXT("Wird: Basis wählen, dann Zutat"));
+	}
+	const FWS2ShopWeaponSlot& Target = State->ShopWeaponSlots[PendingFusionTarget];
+	const FWS2ShopWeaponSlot& Source = State->ShopWeaponSlots[PendingFusionSource];
+	TArray<FString> Donors = Target.DonorIds;
+	Donors.Add(Source.WeaponId);
+	Donors.Append(Source.DonorIds);
+	for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
+	{
+		if (Recipe.BaseId != Target.WeaponId) continue;
+		bool bAll = true;
+		for (const FString& Required : Recipe.Requires)
+		{
+			if (!Donors.Contains(Required)) { bAll = false; break; }
+		}
+		if (bAll) return FText::FromString(FString::Printf(TEXT("Wird: %s · %s"), *Recipe.Name, *Recipe.Description));
+	}
+	return FText::FromString(FString::Printf(TEXT("Wird: Experiment · %d Zutaten, keine Rezeptwirkung"), Donors.Num() + 1));
+}
+
+FText SWS2Hud::FusionOfferTag(int32 Index) const
+{
+	if (!State.IsValid() || FusionGoalId.IsEmpty() || !State->ShopOffers.IsValidIndex(Index)) return FText::GetEmpty();
+	const FWS2FusionRecipeView* Recipe = State->FusionRecipes.FindByPredicate(
+		[this](const FWS2FusionRecipeView& Entry) { return Entry.Id == FusionGoalId; });
+	if (!Recipe) return FText::GetEmpty();
+	const FString& Id = State->ShopOffers[Index].Id;
+	if (Id == Recipe->BaseId) return FText::FromString(FString::Printf(TEXT("FUSION-BASIS · %s"), *Recipe->Name));
+	if (Recipe->Requires.Contains(Id)) return FText::FromString(FString::Printf(TEXT("FUSION-ZUTAT · %s"), *Recipe->Name));
+	return FText::GetEmpty();
 }
 
 FText SWS2Hud::ToastText() const

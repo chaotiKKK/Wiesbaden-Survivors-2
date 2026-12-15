@@ -78,6 +78,9 @@ struct FWS2CoopPlayer
 	UPROPERTY()
 	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
 
+	UPROPERTY()
+	TArray<FWS2FusionRecipeView> FusionRecipes;
+
 	// Kampfbericht: nur zuverlässig erfasste Werte dieser Welle.
 	UPROPERTY()
 	FWS2WavePlayerReport WaveReport;
@@ -180,6 +183,12 @@ public:
 
 	UPROPERTY(Replicated)
 	int32 BossPhase = 0;
+
+	UPROPERTY(Replicated)
+	FString BossTask;
+
+	UPROPERTY(Replicated)
+	FString BossCounter;
 
 	UPROPERTY(Replicated)
 	FVector2D BossWorldPos = FVector2D::ZeroVector;

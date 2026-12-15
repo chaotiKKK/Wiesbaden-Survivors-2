@@ -19,7 +19,10 @@
         "cd": 2.2,
         "n": 12,
         "bs": 190,
-        "bd": 11
+        "bd": 11,
+        "task": "Ringlücke finden",
+        "counter": "Durch die Lücke am Rand",
+        "rule": "ringGap"
       },
       {
         "at": 0.65,
@@ -28,7 +31,10 @@
         "cd": 2.6,
         "n": 16,
         "bs": 220,
-        "bd": 13
+        "bd": 13,
+        "task": "Seitlichen Charge meiden",
+        "counter": "Seitwärts aus der Linie",
+        "rule": "chargeSide"
       },
       {
         "at": 0.3,
@@ -38,7 +44,10 @@
         "n": 8,
         "bs": 230,
         "bd": 15,
-        "summon": "runner"
+        "summon": "runner",
+        "task": "Quadranten wechseln",
+        "counter": "Läufer zuerst",
+        "rule": "laserSafe"
       }
     ]
   },
@@ -62,7 +71,10 @@
         "cd": 1.6,
         "n": 5,
         "bs": 210,
-        "bd": 12
+        "bd": 12,
+        "task": "Schmalen Fächer lesen",
+        "counter": "Zwischen den Strahlen",
+        "rule": "narrowFan"
       },
       {
         "at": 0.6,
@@ -72,7 +84,10 @@
         "n": 9,
         "bs": 260,
         "bd": 14,
-        "summon": "flyer"
+        "summon": "flyer",
+        "task": "Weiten Fächer teilen",
+        "counter": "Drohnen nicht sammeln",
+        "rule": "wideFan"
       },
       {
         "at": 0.28,
@@ -82,7 +97,10 @@
         "n": 22,
         "bs": 240,
         "bd": 16,
-        "summon": "exploder"
+        "summon": "exploder",
+        "task": "Schockwelle überrennen",
+        "counter": "Zünder vor der Welle",
+        "rule": "ringGap"
       }
     ]
   },
@@ -106,7 +124,10 @@
         "cd": 1.8,
         "n": 16,
         "bs": 200,
-        "bd": 15
+        "bd": 15,
+        "task": "Randabstand halten",
+        "counter": "Nicht in die Mitte",
+        "rule": "edgeSafe"
       },
       {
         "at": 0.62,
@@ -116,7 +137,10 @@
         "n": 20,
         "bs": 240,
         "bd": 17,
-        "summon": "tank"
+        "summon": "tank",
+        "task": "Panzer und Charge trennen",
+        "counter": "Panzer zuerst",
+        "rule": "chargeSide"
       },
       {
         "at": 0.3,
@@ -126,7 +150,10 @@
         "n": 14,
         "bs": 130,
         "bd": 18,
-        "summon": "elite"
+        "summon": "elite",
+        "task": "Minenfeld räumen",
+        "counter": "Elite zuerst",
+        "rule": "ringGap"
       }
     ]
   },
@@ -151,7 +178,10 @@
         "n": 7,
         "bs": 240,
         "bd": 17,
-        "summon": "ghost"
+        "summon": "ghost",
+        "task": "Fächer und Geister trennen",
+        "counter": "Geister zuerst",
+        "rule": "narrowFan"
       },
       {
         "at": 0.66,
@@ -161,7 +191,10 @@
         "n": 12,
         "bs": 290,
         "bd": 20,
-        "summon": "elite"
+        "summon": "elite",
+        "task": "Kegel eng halten",
+        "counter": "Elite seitlich",
+        "rule": "wideFan"
       },
       {
         "at": 0.33,
@@ -171,7 +204,10 @@
         "n": 12,
         "bs": 250,
         "bd": 22,
-        "summon": "summoner"
+        "summon": "summoner",
+        "task": "Beschwörer unterbrechen",
+        "counter": "Beschwörer zuerst",
+        "rule": "laserSafe"
       }
     ]
   },
@@ -195,7 +231,10 @@
         "cd": 3,
         "n": 3,
         "bs": 230,
-        "bd": 13
+        "bd": 13,
+        "task": "Schienenlücken nutzen",
+        "counter": "Auf die Lücke warten",
+        "rule": "railGap"
       },
       {
         "at": 0.62,
@@ -205,7 +244,10 @@
         "n": 14,
         "bs": 260,
         "bd": 15,
-        "summon": "weaver"
+        "summon": "weaver",
+        "task": "Wasserfächer queren",
+        "counter": "Weber zuerst",
+        "rule": "wideFan"
       },
       {
         "at": 0.3,
@@ -215,7 +257,10 @@
         "n": 10,
         "bs": 240,
         "bd": 17,
-        "summon": "bomber"
+        "summon": "bomber",
+        "task": "Peitsche und Bomber trennen",
+        "counter": "Bomber zuerst",
+        "rule": "ringGap"
       }
     ]
   },
@@ -239,7 +284,10 @@
         "cd": 2.6,
         "n": 18,
         "bs": 150,
-        "bd": 13
+        "bd": 13,
+        "task": "Ringe durchlaufen",
+        "counter": "Lücke im Ring",
+        "rule": "ringGap"
       },
       {
         "at": 0.64,
@@ -249,7 +297,10 @@
         "n": 6,
         "bs": 250,
         "bd": 16,
-        "summon": "siren"
+        "summon": "siren",
+        "task": "Fächer und Sirene trennen",
+        "counter": "Sirene zuerst",
+        "rule": "wideFan"
       },
       {
         "at": 0.3,
@@ -259,7 +310,10 @@
         "n": 26,
         "bs": 175,
         "bd": 18,
-        "summon": "mirror"
+        "summon": "mirror",
+        "task": "Ringe spiegeln",
+        "counter": "Spiegel zuerst",
+        "rule": "ringGap"
       }
     ]
   },
@@ -283,7 +337,10 @@
         "cd": 2.8,
         "n": 5,
         "bs": 200,
-        "bd": 16
+        "bd": 16,
+        "task": "Geysire vorauslesen",
+        "counter": "Nicht stehen bleiben",
+        "rule": "ringGap"
       },
       {
         "at": 0.63,
@@ -293,7 +350,10 @@
         "n": 22,
         "bs": 300,
         "bd": 18,
-        "summon": "spitter"
+        "summon": "spitter",
+        "task": "Dampfkegel verlassen",
+        "counter": "Spucker zuerst",
+        "rule": "wideFan"
       },
       {
         "at": 0.28,
@@ -303,7 +363,10 @@
         "n": 9,
         "bs": 210,
         "bd": 21,
-        "summon": "juggernaut"
+        "summon": "juggernaut",
+        "task": "Regen und Juggernaut trennen",
+        "counter": "Juggernaut zuerst",
+        "rule": "stoneGap"
       }
     ]
   },
@@ -328,7 +391,10 @@
         "n": 20,
         "bs": 165,
         "bd": 18,
-        "summon": "shielded"
+        "summon": "shielded",
+        "task": "Schild und Welle trennen",
+        "counter": "Schild zuerst",
+        "rule": "ringGap"
       },
       {
         "at": 0.66,
@@ -338,7 +404,10 @@
         "n": 10,
         "bs": 270,
         "bd": 21,
-        "summon": "sentinel"
+        "summon": "sentinel",
+        "task": "Laser kreuzen",
+        "counter": "Wächter zuerst",
+        "rule": "laserSafe"
       },
       {
         "at": 0.32,
@@ -348,7 +417,10 @@
         "n": 11,
         "bs": 220,
         "bd": 24,
-        "summon": "juggernaut"
+        "summon": "juggernaut",
+        "task": "Steinregen lesen",
+        "counter": "Juggernaut zuerst",
+        "rule": "stoneGap"
       }
     ]
   }

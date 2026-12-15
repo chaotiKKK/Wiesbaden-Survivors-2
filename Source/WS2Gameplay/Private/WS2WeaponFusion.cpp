@@ -34,12 +34,14 @@ namespace
 			Row->TryGetStringField(TEXT("style"), Recipe.Style);
 			Row->TryGetNumberField(TEXT("burn"), Recipe.Burn);
 			Row->TryGetNumberField(TEXT("slowTime"), Recipe.SlowTime);
+			Row->TryGetNumberField(TEXT("slow"), Recipe.Slow);
 			Row->TryGetNumberField(TEXT("stun"), Recipe.Stun);
 			const TArray<TSharedPtr<FJsonValue>>* Required = nullptr;
 			if (!Row->TryGetArrayField(TEXT("requires"), Required) || !Required || Required->IsEmpty()
 				|| Required->Num() >= WS2WeaponFusion::MaxIngredients || Recipe.Id.IsEmpty() || Ids.Contains(Recipe.Id)
 				|| Recipe.Name.IsEmpty() || Recipe.Description.IsEmpty() || !Db.FindWeapon(Recipe.Base)
-				|| !FMath::IsFinite(Recipe.Burn) || !FMath::IsFinite(Recipe.SlowTime) || !FMath::IsFinite(Recipe.Stun)) continue;
+				|| !FMath::IsFinite(Recipe.Burn) || !FMath::IsFinite(Recipe.SlowTime)
+				|| !FMath::IsFinite(Recipe.Slow) || !FMath::IsFinite(Recipe.Stun)) continue;
 			bool bValid = true;
 			TSet<FString> Seen;
 			for (const TSharedPtr<FJsonValue>& Item : *Required)
@@ -53,6 +55,7 @@ namespace
 			if (!bValid) continue;
 			Recipe.Burn = FMath::Clamp(Recipe.Burn, 0.f, 4.f);
 			Recipe.SlowTime = FMath::Clamp(Recipe.SlowTime, 0.f, 1.f);
+			Recipe.Slow = FMath::Clamp(Recipe.Slow, 0.f, .8f);
 			Recipe.Stun = FMath::Clamp(Recipe.Stun, 0.f, .2f);
 			Ids.Add(Recipe.Id);
 			Recipes.Add(MoveTemp(Recipe));
@@ -81,6 +84,71 @@ const WS2WeaponFusion::FRecipe* WS2WeaponFusion::MatchRecipe(const FString& Base
 		if (bMatches) Best = &Recipe;
 	}
 	return Best;
+}
+
+TArray<FWS2FusionRecipeView> WS2WeaponFusion::DescribeRecipes(TConstArrayView<FSlot> Slots)
+{
+	static const TArray<FRecipe> Recipes = LoadFusionRecipes();
+	TArray<FWS2FusionRecipeView> Views;
+	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const auto NameOf = [&Db](const FString& Id)
+	{
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Id);
+		return Def ? Def->Name : Id;
+	};
+	for (const FRecipe& Recipe : Recipes)
+	{
+		FWS2FusionRecipeView View;
+		View.Id = Recipe.Id;
+		View.Name = Recipe.Name;
+		View.Description = Recipe.Description;
+		View.BaseId = Recipe.Base;
+		View.Requires = Recipe.Requires;
+		View.Formula = NameOf(Recipe.Base);
+		for (const FString& Required : Recipe.Requires)
+		{
+			View.Formula += TEXT(" + ") + NameOf(Required);
+		}
+		TArray<FString> Missing;
+		for (const FString& Required : Recipe.Requires)
+		{
+			bool bFound = false;
+			for (const FSlot& Slot : Slots)
+			{
+				if (Slot.Base.Id == Required || Slot.Donors.ContainsByPredicate(
+					[&Required](const FWS2FusionIngredient& Part) { return Part.Id == Required; }))
+				{
+					bFound = true;
+					break;
+				}
+			}
+			if (bFound) ++View.Progress;
+			else Missing.Add(NameOf(Required));
+		}
+		View.Total = Recipe.Requires.Num();
+		bool bHasBase = false;
+		for (const FSlot& Slot : Slots)
+		{
+			if (Slot.Base.Id == Recipe.Base) bHasBase = true;
+			if (Slot.Base.Id != Recipe.Base) continue;
+			bool bAll = true;
+			for (const FString& Required : Recipe.Requires)
+			{
+				if (!Slot.Donors.ContainsByPredicate(
+					[&Required](const FWS2FusionIngredient& Part) { return Part.Id == Required; }))
+				{
+					bAll = false;
+					break;
+				}
+			}
+			if (bAll) View.bActive = true;
+		}
+		View.bReady = bHasBase && View.Progress == View.Total;
+		View.Status = View.bActive ? TEXT("AKTIV") : (View.bReady ? TEXT("BEREIT") : TEXT("SAMMELN"));
+		View.Missing = FString::Join(Missing, TEXT(", "));
+		Views.Add(MoveTemp(View));
+	}
+	return Views;
 }
 
 WS2WeaponFusion::EResult WS2WeaponFusion::ValidateInventory(const TArray<FSlot>& Slots,
@@ -148,6 +216,7 @@ WS2::FWeaponTier WS2WeaponFusion::BuildTier(const WS2::FWeaponTier& Base,
 		if (Result.Element.IsEmpty() && !Donor.Element.IsEmpty()) Result.Element = Donor.Element;
 		Result.Burn = FMath::Max(Result.Burn, FMath::Min(4.f, Donor.Burn * .25f));
 		Result.SlowTime = FMath::Max(Result.SlowTime, FMath::Min(.6f, Donor.SlowTime * .25f));
+		if (Donor.Slow > 0.f) Result.Slow = FMath::Max(Result.Slow, FMath::Min(.6f, Donor.Slow * .75f));
 		Result.Stun = FMath::Max(Result.Stun, FMath::Min(.2f, Donor.Stun * .20f));
 		Result.ArmorPierce = FMath::Max(Result.ArmorPierce, FMath::Min(.25f, Donor.ArmorPierce * .25f));
 	}
@@ -156,11 +225,15 @@ WS2::FWeaponTier WS2WeaponFusion::BuildTier(const WS2::FWeaponTier& Base,
 		if (!Recipe->Element.IsEmpty()) Result.Element = Recipe->Element;
 		Result.Burn = FMath::Max(Result.Burn, Recipe->Burn);
 		Result.SlowTime = FMath::Max(Result.SlowTime, Recipe->SlowTime);
+		if (Recipe->Slow > 0.f) Result.Slow = FMath::Max(Result.Slow, Recipe->Slow);
 		Result.Stun = FMath::Max(Result.Stun, Recipe->Stun);
 	}
 	// Avoid the combat system's larger implicit status defaults when an
 	// otherwise non-elemental base inherits shock/ice from an ingredient.
 	if (Count > 0 && Result.Element == TEXT("shock") && Base.Element != TEXT("shock") && Result.Stun <= 0.f) Result.Stun = .2f;
 	if (Count > 0 && Result.Element == TEXT("ice") && Base.Element != TEXT("ice") && Result.SlowTime <= 0.f) Result.SlowTime = .6f;
+	// Fused weapons keep the previously established slow strength unless a
+	// donor or recipe names a stronger value; zero still uses the combat default.
+	if (Count > 0 && Result.SlowTime > 0.f && Result.Slow < .45f) Result.Slow = .45f;
 	return Result;
 }

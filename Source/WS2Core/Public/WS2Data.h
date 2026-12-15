@@ -128,6 +128,12 @@ namespace WS2
 		float BulletSpeed = 200.f;
 		float BulletDamage = 10.f;
 		FString Summon;
+		/** Short player goal for this phase, shown in the boss HUD. */
+		FString Task;
+		/** Short counter-play hint for this phase. */
+		FString Counter;
+		/** Optional pattern modifier: ringGap, narrowFan, wideFan, railGap, laserSafe, stoneGap, chargeSide. */
+		FString Rule;
 	};
 
 	struct FBossDef

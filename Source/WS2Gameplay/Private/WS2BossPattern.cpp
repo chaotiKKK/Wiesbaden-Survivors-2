@@ -20,10 +20,15 @@ namespace WS2
 			const FVector2D Unit = Direction.ContainsNaN() ? FVector2D::ZeroVector : Direction.GetSafeNormal();
 			Result.Shots.Add({Unit.IsNearlyZero() ? SafeAim : Unit, FMath::Max(60.f, Speed), ShotDamage, Radius});
 		};
+		const bool bRingGap = Phase.Rule == TEXT("ringGap") || Phase.Rule == TEXT("edgeSafe");
+		const bool bCrossGap = Phase.Rule == TEXT("railGap") || Phase.Rule == TEXT("laserSafe");
+		const bool bStoneGap = Phase.Rule == TEXT("stoneGap");
 		const auto AddRing = [&](int32 Shots, float Speed, float ShotDamage)
 		{
 			for (int32 Index = 0; Index < Shots; ++Index)
 			{
+				// One missing spoke leaves a readable safe lane instead of a full wall.
+				if (bRingGap && Index == 0 && Shots > 2) continue;
 				const float Angle = Index / static_cast<float>(Shots) * 2.f * PI + PhaseRotation;
 				AddShot(FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)), Speed, ShotDamage, 9.f);
 			}
@@ -56,6 +61,8 @@ namespace WS2
 			Result.WarningSeconds = 0.72f;
 			for (int32 Index = 0; Index < 4; ++Index)
 			{
+				// A missing beam turns the cross into a cross with one safe quadrant.
+				if (bCrossGap && Index == 0) continue;
 				const float Angle = Index * PI / 2.f + PhaseRotation * 0.5f;
 				AddShot(FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)),
 					Phase.BulletSpeed * 1.8f, Damage * 1.2f, 7.f);
@@ -67,6 +74,7 @@ namespace WS2
 			Result.WarningSeconds = 0.74f;
 			for (int32 Index = 0; Index < FMath::Min(Count, Scatter.Num()); ++Index)
 			{
+				if (bStoneGap && Index == 0 && Count > 2) continue;
 				AddShot(Scatter[Index], Phase.BulletSpeed, Damage, 9.f);
 			}
 		}
@@ -75,8 +83,9 @@ namespace WS2
 			Result.Style = EWS2BossWarningStyle::Fan;
 			Result.WarningSeconds = 0.68f;
 			const bool bWideFan = Pattern == TEXT("shotgunBurst") || Pattern == TEXT("steamCone") ||
-				Pattern == TEXT("crossbeams") || Pattern == TEXT("waterjet") || Pattern == TEXT("cablewhip");
-			const float SpreadDegrees = bWideFan ? 70.f : 40.f;
+				Pattern == TEXT("crossbeams") || Pattern == TEXT("waterjet") || Pattern == TEXT("cablewhip")
+				|| Phase.Rule == TEXT("wideFan");
+			const float SpreadDegrees = Phase.Rule == TEXT("narrowFan") ? 24.f : (bWideFan ? 70.f : 40.f);
 			for (int32 Index = 0; Index < Count; ++Index)
 			{
 				const float Offset = Count > 1 ? (Index / static_cast<float>(Count - 1) - 0.5f) * SpreadDegrees : 0.f;

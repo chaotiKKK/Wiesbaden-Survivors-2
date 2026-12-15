@@ -104,6 +104,8 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, BossName);
 	DOREPLIFETIME(AWS2GameState, BossHpPct);
 	DOREPLIFETIME(AWS2GameState, BossPhase);
+	DOREPLIFETIME(AWS2GameState, BossTask);
+	DOREPLIFETIME(AWS2GameState, BossCounter);
 	DOREPLIFETIME(AWS2GameState, BossWorldPos);
 	DOREPLIFETIME(AWS2GameState, BossWarnings);
 	DOREPLIFETIME(AWS2GameState, ArenaName);
@@ -145,6 +147,8 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.BossName = BossName;
 	OutState.BossHpPct = BossHpPct;
 	OutState.BossPhase = BossPhase;
+	OutState.BossTask = BossTask;
+	OutState.BossCounter = BossCounter;
 	OutState.ArenaName = ArenaName;
 	OutState.ArenaMods = ArenaMods;
 	OutState.Status = Status;
@@ -191,6 +195,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			if (OutState.bCanSkipShop)
 			{
 				OutState.ShopWeaponSlots = LocalPlayer->ShopWeaponSlots;
+				OutState.FusionRecipes = LocalPlayer->FusionRecipes;
 				OutState.ShopHint = LocalPlayer->ShopSynergyHint;
 				if (LocalPlayer->bShopWeaponSlotsFull)
 				{

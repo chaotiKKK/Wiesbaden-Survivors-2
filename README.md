@@ -1,25 +1,25 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.27 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.28 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.27 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.27/WiesbadenSurvivors2-1.1.27-Windows-x64.zip)** · **[Android ARM64 1.1.27 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.27/WiesbadenSurvivors2-1.1.27-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.27/NOTIZEN.md)
+**[Windows x64 1.1.28 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.28/WiesbadenSurvivors2-1.1.28-Windows-x64.zip)** · **[Android ARM64 1.1.28 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.28/WiesbadenSurvivors2-1.1.28-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.28/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und automatische Updateprüfung mit passendem Download.
-Version 1.1.27 ergänzt FPS-Anzeige, Effektdichte, Android-Haptik, einmalige
-Versionshinweise, eine automatische Mündungsprüfung und Korrekturen an
-Railgun-Mündungsfeuer, Mündungsblitz-Position und Render-Skalierungs-Anzeige.
+Version 1.1.28 ergänzt eine längere Trefferrichtungs-Anzeige, Boss-Phasen mit
+Aufgabe und Gegenmittel, Fusionsrezepte mit Fortschritt und Vorschau sowie
+Online-Koop per Direkt-IP neben dem LAN.
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
-Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein oder im LAN-Koop, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
+Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
 
 Leonidas hält Gegner mit dem Löschwasserstrahl auf Abstand. Sylvia wirft zwölf Darts einzeln und lädt 1,5 Sekunden nach. Ihr Bullseye bündelt alle zwölf auf ein Ziel. Sebastian setzt seine IT-Ausrüstung, Tesla-Angriffe und den Phasen-Dash ein. Neue Gegnerwellen kündigen sich an mehreren Flanken an. Die Deckung sitzt am Arenarand.
 
 ## Starten und gemeinsam spielen
 
-Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.exe` starten. Unter Android die APK auf einem ARM64-Gerät mit Vulkan oder OpenGL ES 3.2 installieren. Für LAN-Koop brauchen beide Geräte dieselbe Version und dasselbe lokale Netzwerk.
+Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.exe` starten. Unter Android die APK auf einem ARM64-Gerät mit Vulkan oder OpenGL ES 3.2 installieren. Für LAN-Koop brauchen beide Geräte dieselbe Version und dasselbe lokale Netzwerk. Für Online-Koop braucht der Host eine erreichbare öffentliche IP und eine Portfreigabe UDP 7777.
 
-Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **LAN eröffnen** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
+Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **Mehrspieler** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte und Tastenbelegung einstellen.
 
 Über **Brandmauer** öffnen Spieler die Wahlchronik und den Einsatz mit Solo- und LAN-Auswahl. Die Einzelspielstände des Modus liegen in eigenen Slots. Das Spiel prüft Updates automatisch und lädt das passende Windows- oder Android-Paket samt Fortschrittsanzeige herunter.
 
@@ -37,24 +37,24 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.27 (Windows und Android)
+### Release 1.1.28 (Windows und Android)
 
 Die Windows-Archive liegen in `Dist`. Änderungen, Downloadlinks und bekannte
-Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.27/NOTIZEN.md):
+Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.28/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-7D3524041780BD5A9AB32DA20A970D0D3EE71A51DC215B2C2DE0749768D476CE  449582278  WiesbadenSurvivors2-1.1.27.zip
-651D19D9ECE3563C673DAB2731ED055500252E2A837A690735FE0D72F4D207A2   74538347  WiesbadenSurvivors2-1.1.27-debug-symbols.zip
-45D2E8CA77E0DF1FA21ED47EB08FD73B687509C7448019C65573B9238DE99DA4   21828121  WiesbadenSurvivors2-1.1.27-engine-extras.zip
-A6C37F756DBF72146332B91CD19944F00B6A46D2D85680BC5CD97EF5355A96C7        319  WiesbadenSurvivors2-1.1.27.sha256
+1B2C5D5A45A6F61FAE73F45FE96F0B6AB3BB93E2E634443F050E164D13359B9B  449603720  WiesbadenSurvivors2-1.1.28.zip
+66523440E942A594B32EEF965A6DB3C7DCE83A71CD04A02C20130819E65AAF76   75202091  WiesbadenSurvivors2-1.1.28-debug-symbols.zip
+457A06FA549F417CA62E5E0ABFD97CBB363D23997E7A1A324D9FDF0C19E33982   21828121  WiesbadenSurvivors2-1.1.28-engine-extras.zip
+177F3AF43D45D447A8195C4CE945B9D968CB5F9824E5921DB07542263670445D        319  WiesbadenSurvivors2-1.1.28.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.27 wird separat als
-`WiesbadenSurvivors2-1.1.27-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `2A70C0DCB1AA98A628650D7CB8DE032FBA8D3F2FB943FA077BCFE242F0E4111B`
-(292.552.075 Bytes, Versionscode 44, Paket `de.wiesbadensurvivors.ws2`);
+Die Android-ARM64-APK für 1.1.28 wird separat als
+`WiesbadenSurvivors2-1.1.28-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `13BDF975A7B0E8952B91A1EA8D08EA357971859C65BE92E89087C14DC8AF7DC1`
+(292.575.751 Bytes, Versionscode 45, Paket `de.wiesbadensurvivors.ws2`);
 weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)

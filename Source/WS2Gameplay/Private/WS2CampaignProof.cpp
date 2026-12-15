@@ -171,6 +171,7 @@ void AWS2GameMode::TickCampaignProof()
 
 	static const bool bMove = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofmove"));
 	static const bool bEvade = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofevade"));
+	static const bool bFire = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignprooffire"));
 	static const bool bNoBuy = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofnobuy"));
 	static const double EvadeDelay = [] {
 		double Value = 0.0;
@@ -236,10 +237,38 @@ void AWS2GameMode::TickCampaignProof()
 		{
 			WS2PackageTrace::Write(TEXT("CAMPAIGN PROOF CONTROL evade=visible_melee"));
 		}
+		if (bFire)
+		{
+			WS2PackageTrace::Write(TEXT("CAMPAIGN PROOF CONTROL fire=proof_once"));
+		}
 	}
 
 	if (!bShopOpen)
 	{
+		if (bFire)
+		{
+			// Proof control: fire the real weapon, projectile and effect code at a
+			// readable cadence. FireProofOnce bypasses only the input gate.
+			static double LastProofFireAt = -1.0;
+			static int32 ProofFireCount = 0;
+			if (Now - LastProofFireAt >= 0.35)
+			{
+				LastProofFireAt = Now;
+				if (UWS2WeaponComponent* ProofWeapon = PlayerPawn->GetWeapon())
+				{
+					if (ProofWeapon->FireProofOnce())
+					{
+						++ProofFireCount;
+						if (ProofFireCount <= 3 || ProofFireCount % 20 == 0)
+						{
+							WS2PackageTrace::Write(FString::Printf(
+								TEXT("CAMPAIGN PROOF FIRE count=%d weapon=%s tier=%d time=%.3f"),
+								ProofFireCount, *ProofWeapon->GetWeaponId(), ProofWeapon->GetTier(), Now));
+						}
+					}
+				}
+			}
+		}
 		if (bMove)
 		{
 			// Follow the open centre of the promenade through the same axes as player input.

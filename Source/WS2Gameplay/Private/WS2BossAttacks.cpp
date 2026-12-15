@@ -129,7 +129,9 @@ void AWS2Crowd::BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const 
 {
 	const WS2::FBossPhase& Phase = Def.Phases[Enemy.Phase];
 	const FVector2D Delta = PlayerPos - Enemy.Pos;
-	const FVector2D Aim = Delta.IsNearlyZero() ? FVector2D(1.f, 0.f) : Delta.GetSafeNormal();
+	FVector2D Aim = Delta.IsNearlyZero() ? FVector2D(1.f, 0.f) : Delta.GetSafeNormal();
+	// A side charge leaves the straight line open for a readable sidestep.
+	if (Phase.Rule == TEXT("chargeSide")) Aim = Aim.GetRotated(25.f);
 	FaceCityBoss(Enemy, Aim, 360.f);
 	TArray<FVector2D, TInlineAllocator<40>> Scatter;
 	if (Phase.Pattern == TEXT("stoneRain"))
@@ -151,6 +153,8 @@ void AWS2Crowd::BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const 
 	Warning.Phase = Enemy.Phase + 1;
 	Warning.Style = Pattern.Style;
 	Warning.Pattern = FName(*Phase.Pattern);
+	Warning.Task = Phase.Task;
+	Warning.Counter = Phase.Counter;
 	Warning.Origin = AsWorldPoint(*Arena, Plan.Origin);
 	Warning.StartTime = GetWorld()->GetTimeSeconds();
 	Warning.ImpactTime = Warning.StartTime + Pattern.WarningSeconds;

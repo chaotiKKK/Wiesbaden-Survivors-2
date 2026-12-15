@@ -118,6 +118,8 @@ public:
 	int32 GetWeaponSynergyCount() const { return WeaponSynergyCount; }
 	const FString& GetWeaponSynergyHint() const { return WeaponSynergyHint; }
 	FWS2ShopWeaponSlot DescribeShopWeaponSlot(int32 Slot) const;
+	/** Recipe list with progress for the local shop panel. */
+	TArray<FWS2FusionRecipeView> DescribeFusionRecipes() const;
 	bool RecycleSecondaryWeapon(int32 Slot);
 	/** Authority-only transaction; source slot 0 is reserved as the starter. */
 	bool FuseWeaponSlots(int32 Target, int32 Source);
