@@ -1,7 +1,13 @@
 ## Release 1.1.28 (15. Dezember 2026)
 
-Version 1.1.28 ist gebaut und geprüft. Veröffentlichung und Tag folgen nach dem
-Commit. Details: [Docs/Release-1.1.28.md](Docs/Release-1.1.28.md).
+Version 1.1.28 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.28
+Tag `v1.1.28` zeigt auf `6325529` im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein; das Release steht unter „Latest“.
+Version 1.1.28, Android-Versionscode 45. Details:
+[Docs/Release-1.1.28.md](Docs/Release-1.1.28.md).
 
 **Neu:** Trefferbogen 0,55 s mit Ausblenden ab 35 %; alle 24 Boss-Phasen mit
 Aufgabe, Gegenmittel und Musterregel (Ringlücke, schmale/breite Fächer,
