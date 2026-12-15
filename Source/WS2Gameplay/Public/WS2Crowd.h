@@ -162,7 +162,8 @@ public:
 	static float MitigateEnemyDamage(float Damage, float Armor, float ArmorPierce);
 
 	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false,
-		bool bResolvedPosition = false, float HealthScale = 1.f, float DamageScale = 1.f);
+		bool bResolvedPosition = false, float HealthScale = 1.f, float DamageScale = 1.f,
+		float SpeedScale = 1.f);
 	void TrackWaveApproachRelease(int32 Wave, int32 Beat, uint32 WarningSerial, int32 EnemySlot, const FString& EnemyId);
 	void FinishWaveApproachAtHorn(int32 Wave);
 	FVector2D ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng);
@@ -193,13 +194,17 @@ public:
 		float SlowStrength = 0.f, int32 Bounces = 0);
 	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
 		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr,
-		int32 SourceSlot = INDEX_NONE);
+		int32 SourceSlot = INDEX_NONE, FName WeaponId = NAME_None);
 	FVector2D SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
 		float PressureInterval, float Radius, int32 Slot = INDEX_NONE, FName WeaponId = NAME_None);
 
 	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
 		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false,
 		FVector2D* OutVelocity = nullptr) const;
+	/** Nearest living boss whose body lies inside MaxRange plus its body radius. */
+	bool FindAliveBossInReach(const FVector2D& From, float MaxRange, FVector2D& OutPosition) const;
+	/** Proof focus: clear very close adds first (guard > 0), otherwise aim at a living boss in reach, else nearest enemy. */
+	bool FindProofFocusTarget(const FVector2D& From, float Reach, float AddThreatRange, FVector2D& OutPosition) const;
 	/**
 	 * Picks the enemy whose firing line exposes the most live bodies within
 	 * MaxPierce follow-through hits. Pierce weapons otherwise waste their
@@ -374,6 +379,8 @@ public:
 		bool bTelegraphedShooter = false;
 		bool bSpitter = false;
 		bool bMortar = false;
+		/** AI role for boss-summoned adds: flanker, bomber, orbiter, guardian or empty. */
+		FName BossAddAI = NAME_None;
 		TSharedPtr<FBossAttackPlan> BossAttack;
 		TSharedPtr<FBossAttackPlan> ActiveBossCharge;
 		TWeakObjectPtr<AWS2PlayerPawn> MeleeTarget;
@@ -470,6 +477,8 @@ public:
 	int32 GetActiveBossPhase() const;
 	/** Current phase goal and counter hint; false when no named boss is alive. */
 	bool GetActiveBossTask(FString& OutTask, FString& OutCounter) const;
+	/** Active boss phase arena state, display name and add AI role; false without a live named boss. */
+	bool GetActiveBossArenaInfo(FString& OutState, FString& OutName, FString& OutAddAI) const;
 	const TArray<FEnemy>& GetEnemies() const { return Enemies; }
 	const TArray<int32>& GetFreeSlots() const { return FreeSlots; }
 	const TArray<int32>& GetEnemySpawnCounts() const { return SpawnCounts; }
@@ -501,6 +510,8 @@ private:
 		const FVector2D& ChaseDir);
 	void UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos, float Dist);
 	void UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVector2D& PlayerPos);
+	/** Applies the gameplay effect of the active boss phase arena state (burn, pull). Runs on authority only. */
+	void UpdateBossArena(float Dt);
 	void BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const FVector2D& PlayerPos);
 	void ResolveBossWarning(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossDef& Def, float Now);
 	void CancelBossWarning(FEnemy& Enemy, const TCHAR* Reason);
@@ -556,7 +567,7 @@ private:
 	void CaptureEnemyVisualProof();
 	void FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
 		const FLinearColor& Color, float Radius = 10.f, bool bBlockedByCover = false);
-	void SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale);
+	void SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale, const FString& AddAI);
 	void ResolveOverlaps();
 	void ResolveOverlapsOnce(TArray<int32>& Neighbors);
 	FVector2D DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS2Rng& PositionRng);
@@ -628,6 +639,8 @@ private:
 	UInstancedStaticMeshComponent* EnsureEnemyMesh(int32 DefIndex);
 	UInstancedStaticMeshComponent* EnsureBossMesh(int32 BossDefIndex);
 	void LoadWeaponRenderAssets();
+	/** Draws the replicated short spawn previews as small hatched floor patches. */
+	void RenderSpawnTelegraphs();
 	void ClearWeaponProjectileRender();
 	void FlushWeaponProjectileLayers();
 	FVector ProjectileViewPosition(const FProjectile& Projectile) const;
@@ -695,6 +708,7 @@ private:
 		FVector2D Origin = FVector2D::ZeroVector;
 		FString Id;
 		float DamageScale = 1.f;
+		FString AddAI;
 	};
 	TArray<FBossSummonRequest, TInlineAllocator<4>> BossSummons;
 	int32 NextBossWarningSerial = 0;
@@ -836,6 +850,8 @@ private:
 	TObjectPtr<UMaterialInterface> WeaponRenderAtlas;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> WeaponRenderColor;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> SpawnTelegraphLayers;
 	UPROPERTY()
 	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> WeaponProjectileLayers;
 	TSet<int32> TracedPlayerProjectileLooks;

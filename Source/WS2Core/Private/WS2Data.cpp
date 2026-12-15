@@ -303,6 +303,7 @@ namespace WS2
 			Enemy.Mat = Int(Obj, TEXT("mat"), 1);
 			Enemy.MinWave = Int(Obj, TEXT("minW"), 1);
 			Enemy.Weight = Num(Obj, TEXT("w"), 20.f);
+			Enemy.Pack = FMath::Max(1, Int(Obj, TEXT("pack"), 1));
 			Enemy.bFly = Bool(Obj, TEXT("fly"), false);
 			Enemies.Add(Enemy);
 		}
@@ -382,6 +383,9 @@ namespace WS2
 						Phase.BulletSpeed = Num(PhaseObj, TEXT("bs"), 200.f);
 						Phase.BulletDamage = Num(PhaseObj, TEXT("bd"), 10.f);
 						Phase.Summon = Str(PhaseObj, TEXT("summon"));
+						Phase.ArenaState = Str(PhaseObj, TEXT("arenaState"), TEXT("burn"));
+						Phase.ArenaName = Str(PhaseObj, TEXT("arenaName"), TEXT("Arena-Zustand"));
+						Phase.AddAI = Str(PhaseObj, TEXT("addAI"), TEXT("flanker"));
 						Phase.Task = Str(PhaseObj, TEXT("task"));
 						Phase.Counter = Str(PhaseObj, TEXT("counter"));
 						Phase.Rule = Str(PhaseObj, TEXT("rule"));

@@ -218,10 +218,78 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 	WeaponRenderPlane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 	WeaponRenderCube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	WeaponRenderSphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (GetNetMode() != NM_DedicatedServer && SpawnTelegraphLayers.IsEmpty() && WeaponRenderCube && WeaponRenderColor)
+	{
+		for (int32 LayerIndex = 0; LayerIndex < 2; ++LayerIndex)
+		{
+			UInstancedStaticMeshComponent* Layer = NewObject<UInstancedStaticMeshComponent>(this);
+			Layer->SetupAttachment(Root);
+			Layer->SetMobility(EComponentMobility::Movable);
+			Layer->SetStaticMesh(WeaponRenderCube);
+			Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Layer->SetGenerateOverlapEvents(false);
+			Layer->SetCanEverAffectNavigation(false);
+			Layer->SetCastShadow(false);
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(WeaponRenderColor, Layer);
+			Mid->SetVectorParameterValue(TEXT("Color"), LayerIndex == 0
+				? FLinearColor(0.16f, 0.055f, 0.025f) : FLinearColor(1.0f, 0.56f, 0.12f));
+			Layer->SetMaterial(0, Mid);
+			AddInstanceComponent(Layer);
+			Layer->RegisterComponent();
+			SpawnTelegraphLayers.Add(Layer);
+		}
+	}
+}
+
+void AWS2Crowd::RenderSpawnTelegraphs()
+{
+	if (GetNetMode() == NM_DedicatedServer || SpawnTelegraphLayers.Num() != 2 || !GetWorld())
+	{
+		return;
+	}
+	TArray<FTransform> Patch;
+	TArray<FTransform> Stripes;
+	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
+	if (State && State->bRunStarted && !State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress)
+	{
+		const double Now = HasAuthority() ? GetWorld()->GetTimeSeconds() : State->GetServerWorldTimeSeconds();
+		for (const FWS2SpawnTelegraph& Telegraph : State->SpawnTelegraphs)
+		{
+			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) continue;
+			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) continue;
+			const float Duration = FMath::Max(0.08f, Telegraph.ImpactTime - Telegraph.StartTime);
+			const float Progress = FMath::Clamp(static_cast<float>((Now - Telegraph.StartTime) / Duration), 0.f, 1.f);
+			const float R = Telegraph.Radius * FMath::Lerp(0.78f, 1.03f, Progress);
+			const FVector2D Center = Telegraph.WorldPos;
+			Patch.Emplace(FRotator::ZeroRotator, FVector(Center.X, Center.Y, 2.1f), FVector(R * 2.15f / 100.f, R * 2.15f / 100.f, 0.012f));
+			const float Angle = 45.f * UE_PI / 180.f;
+			const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+			const FVector2D Perp(-Dir.Y, Dir.X);
+			for (int32 Bar = -2; Bar <= 2; ++Bar)
+			{
+				const float Offset = Bar * R * 0.36f;
+				const float HalfChord = FMath::Sqrt(FMath::Max(0.f, R * R - Offset * Offset)) * 1.08f;
+				if (HalfChord < 6.f) continue;
+				const FVector2D BarCenter = Center + Perp * Offset;
+				Stripes.Emplace(FRotator(0.f, 45.f, 0.f), FVector(BarCenter.X, BarCenter.Y, 2.5f),
+					FVector(HalfChord * 2.f / 100.f, FMath::Max(4.2f, R * 0.085f) / 100.f, 0.016f));
+			}
+		}
+	}
+	for (int32 LayerIndex = 0; LayerIndex < 2; ++LayerIndex)
+	{
+		UInstancedStaticMeshComponent* Layer = SpawnTelegraphLayers[LayerIndex];
+		TArray<FTransform>& Rows = LayerIndex == 0 ? Patch : Stripes;
+		Layer->ClearInstances();
+		if (!Rows.IsEmpty())
+		{
+			Layer->AddInstances(Rows, false, true, false);
+		}
+	}
 }
 
 void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
-	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin, int32 SourceSlot)
+	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin, int32 SourceSlot, FName WeaponId)
 {
 	if (!HasAuthority() || !Arena || Style >= EWS2WeaponStyle::Count || From.ContainsNaN() || To.ContainsNaN())
 	{
@@ -280,6 +348,17 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	Fx.Kind = Kind;
 	Fx.Style = Style;
 	Fx.SourceSlot = SourceSlot;
+	Fx.WeaponId = WeaponId;
+	if (!WeaponId.IsNone())
+	{
+		Fx.PaletteKey = WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
+		Fx.Color = WS2WeaponVisual::WeaponColor(WeaponId.ToString(), Style);
+	}
+	else
+	{
+		Fx.PaletteKey = 0;
+		Fx.Color = WS2WeaponVisual::Profile(Style).Tint;
+	}
 }
 
 FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
@@ -332,6 +411,9 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 		Stream->Style = EWS2WeaponStyle::Water;
 		Stream->Aperture = 10.f;
 		Stream->SourceSlot = Slot;
+		Stream->WeaponId = WeaponId;
+		Stream->PaletteKey = WeaponId.IsNone() ? 0 : WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
+		Stream->Color = WeaponId.IsNone() ? FLinearColor(0.10f, 0.82f, 0.93f) : WS2WeaponVisual::WeaponColor(WeaponId.ToString(), EWS2WeaponStyle::Water);
 	}
 	if (Now - Stream->StartedAt >= Stream->WaterHoseSeconds)
 	{
@@ -391,7 +473,7 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 				Span > 1.f ? FMath::Clamp(EnemyAlong / Span, 0.f, 1.f) : 0.f);
 			const FVector Splash(Arena->ArenaToWorld(EnemyHit), Height);
 			EmitWeaponFx(EWS2WeaponFxKind::Impact, EWS2WeaponStyle::Water, EnemyHit, EnemyHit + Aim * 24.f,
-				26.f, 0.f, &Splash);
+				26.f, 0.f, &Splash, INDEX_NONE, WeaponId);
 		}
 	}
 #if !UE_BUILD_SHIPPING
@@ -411,7 +493,7 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 	if (bBlocked)
 	{
 		const FVector Splash(Arena->ArenaToWorld(End), FMath::Lerp(static_cast<double>(Nozzle.Z), 24.0, Cut.Time));
-		EmitWeaponFx(EWS2WeaponFxKind::CoverSplash, EWS2WeaponStyle::Water, End, End + Cut.Normal * 26.0, 0.f, 0.f, &Splash);
+		EmitWeaponFx(EWS2WeaponFxKind::CoverSplash, EWS2WeaponStyle::Water, End, End + Cut.Normal * 26.0, 0.f, 0.f, &Splash, INDEX_NONE, WeaponId);
 		if (Now - LastCoverSplashAt > 0.11)
 		{
 			LastCoverSplashAt = Now;
@@ -676,7 +758,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		return FVector(At.X, At.Y, Height);
 	};
 	const auto Layer = [this](EWS2WeaponStyle Style, EWS2WeaponFxKind Kind, int32 Row, int32 Frame,
-		bool bCore, bool bMuted = false) -> UInstancedStaticMeshComponent*
+		bool bCore, bool bMuted = false, int32 PaletteKey = 0, FLinearColor WeaponTint = FLinearColor::White) -> UInstancedStaticMeshComponent*
 	{
 		const bool bSprite = Row >= 0;
 		const bool bCoverImpact = IsCoverImpact(Kind);
@@ -686,14 +768,15 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const int32 SpecialLayerBase = static_cast<int32>(EWS2WeaponStyle::Count) * WeaponLayerStride;
 		const int32 Key = bCoverImpact ? SpecialLayerBase + (bSplash ? 8 : 0) + ColorFrame
 			: bWaterJet ? SpecialLayerBase + (bSprite ? 24 + Row * 4 + Frame : 16 + ColorFrame)
-			: static_cast<int32>(Style) * WeaponLayerStride
-				+ (bSprite ? (bMuted ? 24 : 0) + Row * 4 + Frame : 16 + ColorFrame);
+			: (PaletteKey > 0 ? (64 + PaletteKey) * WeaponLayerStride + (bSprite ? (bMuted ? 24 : 0) + Row * 4 + Frame : 16 + ColorFrame)
+				: static_cast<int32>(Style) * WeaponLayerStride
+				+ (bSprite ? (bMuted ? 24 : 0) + Row * 4 + Frame : 16 + ColorFrame));
 		if (const auto* Existing = WeaponFxLayers.Find(Key))
 		{
 			return Existing->Get();
 		}
 		const WS2FrameProbe::FScope LayerTiming(WS2FrameProbe::EScope::EffectLayerSetup);
-		const bool bRounded = !bCore && (bSplash || (!bCoverImpact && HasRoundedAccent(Style)));
+		const bool bRounded = !bCore && (bSplash || (!bCoverImpact && (HasRoundedAccent(Style) || (PaletteKey > 0 && PaletteKey % 3 == 0))));
 		UStaticMesh* Mesh = bSprite ? WeaponRenderPlane.Get()
 			: (bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get());
 		UMaterialInterface* Material = bSprite ? WeaponRenderAtlas.Get() : WeaponRenderColor.Get();
@@ -713,7 +796,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const FLinearColor Tint = bCoverImpact
 			? (bSplash ? FLinearColor(0.055f, 0.72f, 1.0f) : FLinearColor(1.0f, 0.32f, 0.04f))
 			: bWaterJet ? (bSprite ? FLinearColor(0.62f, 0.84f, 0.90f) : FLinearColor(0.12f, 0.43f, 0.54f))
-				: WS2WeaponVisual::Profile(Style).Tint;
+			: (PaletteKey > 0 ? WeaponTint : WS2WeaponVisual::Profile(Style).Tint);
 		const float Strength = 1.f - Frame * 0.21f;
 		if (bSprite)
 		{
@@ -944,7 +1027,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				&& (!Footprint.bIsValid || WS2WeaponImpactPlacement::Intersects(Footprint, PriorityGuards));
 			const TCHAR* HitGuard = bPriorityHit ? GuardKind(Authored) : TEXT("none");
 			UInstancedStaticMeshComponent* Component = (bOmitImpact || bGuardBlocked)
-				? nullptr : Layer(Fx.Style, Fx.Kind, SpriteRow, Frame, false, bMuted);
+				? nullptr : Layer(Fx.Style, Fx.Kind, SpriteRow, Frame, false, bMuted, Fx.PaletteKey, Fx.Color);
 			if (Component)
 			{
 				WeaponFxInstanceLayers.FindOrAdd(Component).Emplace(FRotator(0.0, Yaw, 0.0), Center, Scale);
@@ -1059,7 +1142,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 					return;
 				}
 			}
-			if (UInstancedStaticMeshComponent* Component = Layer(Fx.Style, Fx.Kind, -1, Frame, bCore))
+			if (UInstancedStaticMeshComponent* Component = Layer(Fx.Style, Fx.Kind, -1, Frame, bCore, false, Fx.PaletteKey, Fx.Color))
 			{
 				const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X));
 				const FVector Scale(Along.Size() * 0.01, WorldWidth * 0.01, 0.016);

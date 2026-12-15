@@ -114,6 +114,8 @@ namespace WS2
 		int32 Mat = 1;
 		int32 MinWave = 1;
 		float Weight = 20.f;
+		/** Authored spawn group size; 1 means a single arrival. */
+		int32 Pack = 1;
 		bool bFly = false;
 	};
 
@@ -134,6 +136,12 @@ namespace WS2
 		FString Counter;
 		/** Optional pattern modifier: ringGap, narrowFan, wideFan, railGap, laserSafe, stoneGap, chargeSide. */
 		FString Rule;
+		/** Arena state for this phase: burn, pull, slow, overdrive. */
+		FString ArenaState;
+		/** Player-facing German name of the arena state. */
+		FString ArenaName;
+		/** AI behaviour of the phase's summoned adds: flanker, bomber, orbiter, guardian, runner. */
+		FString AddAI;
 	};
 
 	struct FBossDef

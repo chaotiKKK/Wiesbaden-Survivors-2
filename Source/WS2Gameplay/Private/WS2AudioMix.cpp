@@ -66,6 +66,10 @@ namespace
 UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESfx Sfx)
 {
 	using WS2Audio::ESfx;
+	if (Sfx >= ESfx::WeaponCrate)
+	{
+		return {EBus::Combat, -6.f, WeaponShotInterval, 16.f};
+	}
 	switch (Sfx)
 	{
 	case ESfx::Shot:          return {EBus::Combat,  -6.f, GenericShotInterval, 16.f};

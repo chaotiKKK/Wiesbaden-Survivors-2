@@ -122,15 +122,20 @@ TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGui
 		}
 	}
 	if (!Bias.SynergyClass.IsEmpty()) BiasNewWeapons(Weapons, Bias.SynergyClass);
+	// A melee starter needs a real weapon choice before tier upgrades open in
+	// wave four. Without this, the single opening weapon slot is a lottery over
+	// all weapon kinds and pure melee builds starve before their first upgrade.
+	const bool bMeleeStarter = Starter && Starter->Kind == TEXT("melee");
 
 	TArray<FWS2ShopOffer> Offers;
 	Offers.Reserve(WS2::MerchantOfferCount);
-	const auto DrawWeapon = [&Weapons, &Rng](bool bUpgradeOnly, const FWeaponCandidate* Excluded)
+	const auto DrawWeapon = [&Weapons, &Rng](bool bUpgradeOnly, const FWeaponCandidate* Excluded, bool bMeleeOnly)
 		-> const FWeaponCandidate*
 	{
-		const auto Weight = [bUpgradeOnly, Excluded](const FWeaponCandidate& Candidate)
+		const auto Weight = [bUpgradeOnly, Excluded, bMeleeOnly](const FWeaponCandidate& Candidate)
 		{
-			return &Candidate != Excluded && (!bUpgradeOnly || Candidate.OwnedTier != INDEX_NONE) ? Candidate.Weight : 0;
+			return &Candidate != Excluded && (!bUpgradeOnly || Candidate.OwnedTier != INDEX_NONE)
+				&& (!bMeleeOnly || Candidate.Def->Kind == TEXT("melee")) ? Candidate.Weight : 0;
 		};
 		int32 TotalWeight = 0;
 		for (const FWeaponCandidate& Candidate : Weapons) TotalWeight += Weight(Candidate);
@@ -162,13 +167,20 @@ TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGui
 			return Candidate.Def == Starter && Candidate.OwnedTier != INDEX_NONE;
 		});
 	}
-	if (!Upgrade) Upgrade = DrawWeapon(true, nullptr);
+	if (!Upgrade) Upgrade = DrawWeapon(true, nullptr, false);
 	if (Upgrade) AddWeapon(*Upgrade);
 	const FWeaponCandidate* Other = Wave == 1 && Reroll == 0 ? Weapons.FindByPredicate([](const FWeaponCandidate& Candidate)
 	{
 		return Candidate.OwnedTier == INDEX_NONE && !Candidate.Def->RequiredHero.IsEmpty();
 	}) : nullptr;
-	if (!Other) Other = DrawWeapon(false, Upgrade);
+	if (bMeleeStarter && Wave < TierTwoWave && (!Other || Other->Def->Kind != TEXT("melee")))
+	{
+		if (const FWeaponCandidate* MeleeOther = DrawWeapon(false, Upgrade, true))
+		{
+			Other = MeleeOther;
+		}
+	}
+	if (!Other) Other = DrawWeapon(false, Upgrade, false);
 	if (Other) AddWeapon(*Other);
 
 	// An upgrade and an alternate weapon each take one slot when eligible.

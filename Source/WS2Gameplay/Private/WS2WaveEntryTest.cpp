@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "WS2Data.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WaveEntryTest, "WS2.Combat.WaveEntry.RimBeats",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -9,6 +10,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2WaveEntryTest, "WS2.Combat.WaveEntry.RimBea
 bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 {
 	using namespace WS2::WaveCadence;
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const WS2::FEnemyDef* SwarmDef = Db.EnsureLoaded() ? Db.FindEnemy(TEXT("swarm")) : nullptr;
+	const WS2::FEnemyDef* FlyerDef = Db.FindEnemy(TEXT("flyer"));
+	const WS2::FEnemyDef* RunnerDef = Db.FindEnemy(TEXT("runner"));
+	const WS2::FEnemyDef* WalkerDef = Db.FindEnemy(TEXT("walker"));
+	TestTrue(TEXT("Enemy pack sizes are authored in data, not ignored by the director"),
+		SwarmDef && SwarmDef->Pack == 2 && FlyerDef && FlyerDef->Pack == 2
+		&& RunnerDef && RunnerDef->Pack == 1 && WalkerDef && WalkerDef->Pack == 1);
 	// The pre-change wave 9 reference: 106 picks over the old 40 s cap.
 	constexpr int32 ReferencePicks = 106;
 	constexpr float ReferenceSeconds = 40.f;
@@ -107,8 +116,10 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		EnemyDamageScale(2, 1) > 1.25f * EnemyDamageScale(1, 1));
 	TestTrue(TEXT("Wave 3 keeps more pressure than wave 2"),
 		EnemyDamageScale(3, 1) > EnemyDamageScale(2, 1));
-	TestTrue(TEXT("Wave 3 uses the full campaign damage curve"),
-		FMath::IsNearlyEqual(EnemyDamageScale(3, 1), 1.24f, 0.001f));
+	TestTrue(TEXT("Wave 3 uses the late-third playtest factor"),
+		FMath::IsNearlyEqual(EnemyDamageScale(3, 1), 1.24f * 0.835f, 0.001f));
+	TestTrue(TEXT("Wave 4 uses the fourth-wave playtest factor"),
+		FMath::IsNearlyEqual(EnemyDamageScale(4, 1), 1.27f * 0.82f, 0.001f));
 	TestTrue(TEXT("Waves below one use the opening damage"),
 		FMath::IsNearlyEqual(EnemyDamageScale(0, 1), EnemyDamageScale(1, 1), 0.001f));
 	for (int32 Players = 1; Players <= 4; ++Players)
@@ -120,7 +131,9 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 			FMath::IsNearlyEqual(EnemyDamageScale(2, Players), 1.0285f * PartyScale, 0.001f));
 		for (int32 Wave = 3; Wave <= 20; ++Wave)
 		{
-			const float Expected = (1.18f + 0.03f * (Wave - 1)) * PartyScale;
+			const float EarlyFactor = Wave == 3 ? 0.835f : (Wave == 4 ? 0.82f : 1.f);
+			const float Expected = (1.18f + 0.03f * (Wave - 1)
+				+ 0.025f * FMath::Max(0, Wave - 5)) * EarlyFactor * PartyScale;
 			TestTrue(TEXT("Later waves retain the campaign curve"),
 				FMath::IsNearlyEqual(EnemyDamageScale(Wave, Players), Expected, 0.001f));
 		}
@@ -132,11 +145,15 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The final window of a full campaign is ninety seconds"), WaveDurationSeconds(20, 20), 90.f);
 	TestEqual(TEXT("A short proof slice keeps a shorter clock"), WaveDurationSeconds(5, 5), 40.f);
 	TestEqual(TEXT("A nine-wave proof slice stays under the regular cap"), WaveDurationSeconds(9, 9), 60.f);
-	// The measured balance pass lowered the final health scale from 10.53 to
-	// 4.64; keep the endurance intent and pin the new curve against drift.
-	TestTrue(TEXT("Late arrivals survive much longer than the opening"), EnemyHealthScale(20, 1) >= 4.6f);
-	TestTrue(TEXT("The measured pass caps the final health scale"), EnemyHealthScale(20, 1) <= 4.7f);
-	TestTrue(TEXT("Late hits hurt more than opening hits"), EnemyDamageScale(20, 1) >= 1.7f);
+	// 2026-12-15 balance pass: wave 20 health scale is 6.24; pin the curve
+	// so future weapon or spawn changes cannot silently drift from it.
+	TestTrue(TEXT("Late arrivals survive much longer than the opening"), EnemyHealthScale(20, 1) >= 6.2f);
+	TestTrue(TEXT("The measured pass caps the final health scale"), EnemyHealthScale(20, 1) <= 6.3f);
+	TestTrue(TEXT("Late hits hurt more than opening hits"), EnemyDamageScale(20, 1) >= 2.10f);
+	TestTrue(TEXT("Late hits stay under the single-burst guard"), EnemyDamageScale(20, 1) <= 2.133f);
+	TestTrue(TEXT("Enemy speed is unchanged through wave 5"), FMath::IsNearlyEqual(EnemySpeedScale(5), 1.f, 0.001f));
+	TestTrue(TEXT("Late arrivals close the gap to a kiting player"),
+		FMath::IsNearlyEqual(EnemySpeedScale(20), 1.30f, 0.001f));
 	TestTrue(TEXT("Co-op and advancing waves both raise incoming damage"),
 		EnemyDamageScale(5, 2) > EnemyDamageScale(5, 1) && EnemyDamageScale(5, 1) > EnemyDamageScale(1, 1));
 	TestTrue(TEXT("Party health rises for co-op"), PartyHealthScale(4) > PartyHealthScale(1));

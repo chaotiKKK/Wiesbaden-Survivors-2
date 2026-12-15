@@ -13,7 +13,8 @@ namespace WS2Audio::Detail
 	constexpr bool IsWeaponCue(ESfx Cue)
 	{
 		return (Cue >= ESfx::WeaponPistol && Cue <= ESfx::WeaponHammer) || Cue == ESfx::WeaponDart
-			|| Cue == ESfx::WeaponKnife || Cue == ESfx::WeaponChainsaw;
+			|| Cue == ESfx::WeaponKnife || Cue == ESfx::WeaponChainsaw
+			|| (Cue >= ESfx::WeaponCrate && Cue <= ESfx::WeaponBrandmauerOrdnungsgewehr);
 	}
 	// Protect only the first or last local shot when the combat bus is full.
 	// Generic impacts (24) and kills (26) give up a voice before a block (32).

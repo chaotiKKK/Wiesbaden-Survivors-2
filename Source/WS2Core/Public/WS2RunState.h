@@ -113,6 +113,28 @@ struct WS2CORE_API FWS2BossWarning
 	float ImpactTime = 0.f;
 };
 
+/** Short Brotato-like spawn preview: one hatched floor patch per incoming enemy. */
+USTRUCT()
+struct WS2CORE_API FWS2SpawnTelegraph
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Serial = 0;
+
+	UPROPERTY()
+	FVector2D WorldPos = FVector2D::ZeroVector;
+
+	UPROPERTY()
+	float Radius = 60.f;
+
+	UPROPERTY()
+	float StartTime = 0.f;
+
+	UPROPERTY()
+	float ImpactTime = 0.f;
+};
+
 struct FWS2AbilityHudState
 {
 	FString Name;
@@ -562,7 +584,7 @@ struct FWS2RunState
 	bool bPersonalMaterials = false;
 	int32 Level = 1;
 	int32 Xp = 0;
-	int32 XpNext = 6;
+	int32 XpNext = 55;
 
 	int32 AliveEnemies = 0;
 	int32 PeakEnemies = 0;
@@ -612,6 +634,12 @@ struct FWS2RunState
 	int32 BossPhase = 0;
 	FString BossTask = TEXT("");
 	FString BossCounter = TEXT("");
+	/** Active boss phase arena state, player-facing German name and short rule text. */
+	FString BossArenaName = TEXT("");
+	/** Player-facing rule text of the active arena state. */
+	FString BossArenaEffect = TEXT("");
+	/** Internal state code: burn, pull, slow, overdrive. */
+	FString BossArenaCode = TEXT("");
 	FString ArenaMods = TEXT("");
 
 	// Co-op roster, already formatted by the replicated game state.

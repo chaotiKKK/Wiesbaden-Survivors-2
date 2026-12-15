@@ -2347,6 +2347,7 @@ void AWS2PlayerController::SetupInputComponent()
 		Bind(EBinding::ShopReroll, &AWS2PlayerController::RerollShop);
 		Bind(EBinding::ShopSkip, &AWS2PlayerController::SkipShop);
 		Bind(EBinding::Pause, &AWS2PlayerController::EscapeOrPause);
+		Bind(EBinding::CameraToggle, &AWS2PlayerController::ToggleCameraMode);
 		InputComponent->KeyBindings[ConfiguredActionIndices[static_cast<int32>(EBinding::Pause)]].bExecuteWhenPaused = true;
 		Bind(EBinding::PadEvade, &AWS2PlayerController::RequestEvade);
 		Bind(EBinding::PadAbility, &AWS2PlayerController::RequestAbility);
@@ -3309,6 +3310,25 @@ void AWS2PlayerController::ClientReconnectClaimResult_Implementation(bool bResto
 			TraceNet(bRestored ? TEXT("LAN SESSION RESUME result=restored") : TEXT("LAN SESSION RESUME result=fresh"));
 		}
 	}
+}
+
+void AWS2PlayerController::ToggleCameraMode()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+	AWS2ArenaCamera* Camera = LocalCamera.Get();
+	if (!Camera)
+	{
+		Camera = Cast<AWS2ArenaCamera>(GetViewTarget());
+	}
+	if (!Camera)
+	{
+		return;
+	}
+	Camera->ToggleThirdPerson();
+	UE_LOG(LogWS2Net, Display, TEXT("CAMERA MODE thirdPerson=%d"), Camera->IsThirdPerson() ? 1 : 0);
 }
 
 void AWS2PlayerController::EscapeOrPause()

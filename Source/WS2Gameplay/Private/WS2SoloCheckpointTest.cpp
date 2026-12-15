@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "WS2PlayerPawn.h"
+#include "WS2Progression.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2SoloCheckpointSerialization, "WS2.Run.SoloCheckpoint.Serialization",
@@ -98,7 +99,7 @@ bool FWS2LanContinuationSerialization::RunTest(const FString& Parameters)
 	Save->Kills = 5;
 	Save->Level = 1;
 	Save->Xp = 3;
-	Save->XpNext = 6;
+	Save->XpNext = WS2::Progression::NextLevelXp(1);
 	Save->RosterRng = 77123;
 	Save->PlacementRng = 374817;
 	Survivor->CaptureSoloCheckpoint(Save->Pawn);

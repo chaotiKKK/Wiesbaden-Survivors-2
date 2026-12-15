@@ -15,7 +15,7 @@ namespace
 	const TCHAR* const ControlKeys[] = { TEXT("MoveUp"), TEXT("MoveDown"), TEXT("MoveLeft"), TEXT("MoveRight"),
 		TEXT("Fire"), TEXT("Evade"), TEXT("Ability"), TEXT("Chat"), TEXT("ShopSlap"),
 		TEXT("ShopOne"), TEXT("ShopTwo"), TEXT("ShopThree"), TEXT("ShopFour"), TEXT("ShopReroll"), TEXT("ShopSkip"),
-		TEXT("Pause"), TEXT("PadEvade"), TEXT("PadAbility") };
+		TEXT("Pause"), TEXT("CameraToggle"), TEXT("PadEvade"), TEXT("PadAbility") };
 	static_assert(UE_ARRAY_COUNT(ControlKeys) == static_cast<int32>(WS2Settings::EBinding::Count));
 
 	bool IsAllowedKey(WS2Settings::EBinding Binding, const FKey& Key)
@@ -194,7 +194,7 @@ FKey WS2Settings::DefaultKey(EBinding Binding)
 {
 	static const FKey Defaults[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar,
 		EKeys::LeftShift, EKeys::Q, EKeys::T, EKeys::Y, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
-		EKeys::R, EKeys::Zero, EKeys::P, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Top };
+		EKeys::R, EKeys::Zero, EKeys::P, EKeys::V, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Top };
 	static_assert(UE_ARRAY_COUNT(Defaults) == static_cast<int32>(EBinding::Count));
 	return Defaults[static_cast<uint8>(Binding)];
 }
@@ -218,6 +218,7 @@ const TCHAR* WS2Settings::BindingLabel(EBinding Binding)
 		TEXT("Fähigkeit"), TEXT("Chat öffnen"), TEXT("Schelle im Shop"),
 		TEXT("Shop: Angebot 1"), TEXT("Shop: Angebot 2"), TEXT("Shop: Angebot 3"), TEXT("Shop: Angebot 4"),
 		TEXT("Shop: Neu würfeln"), TEXT("Shop: Überspringen"), TEXT("Pause zusätzlich zu ESC"),
+		TEXT("Kamera umschalten (3rd Person)"),
 		TEXT("Gamepad: Ausweichen"), TEXT("Gamepad: Fähigkeit") };
 	static_assert(UE_ARRAY_COUNT(Labels) == static_cast<int32>(EBinding::Count));
 	return Labels[static_cast<uint8>(Binding)];

@@ -7,6 +7,7 @@
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
 #include "WS2Crowd.h"
+#include "WS2Data.h"
 #include "WS2EnemyMelee.h"
 #include "WS2EvadePath.h"
 #include "WS2PackageTrace.h"
@@ -91,15 +92,85 @@ namespace
 		return Evade;
 	}
 
-	int32 CardPriority(const FWS2ShopOffer& Offer, bool bNeedsSustain)
+	FString CampaignProofStrategy()
 	{
+		static const FString Value = []()
+		{
+			FString Parsed;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofstrategy="), Parsed);
+			Parsed = Parsed.ToLower();
+			if (Parsed != TEXT("melee") && Parsed != TEXT("ranged") && Parsed != TEXT("defense"))
+			{
+				return FString(TEXT("mixed"));
+			}
+			return Parsed;
+		}();
+		return Value;
+	}
+
+	bool IsStrategyWeaponAllowed(const FString& Strategy, const FString& WeaponId)
+	{
+		if (Strategy != TEXT("melee") && Strategy != TEXT("ranged"))
+		{
+			return true;
+		}
+		const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(WeaponId);
+		if (!Def)
+		{
+			return false;
+		}
+		if (Strategy == TEXT("melee"))
+		{
+			return Def->Kind == TEXT("melee");
+		}
+		return Def->Kind == TEXT("projectile") || Def->Kind == TEXT("hitscan") || Def->Kind == TEXT("chain") ||
+			Def->Kind == TEXT("cone") || Def->Kind == TEXT("stream");
+	}
+
+	int32 CardPriority(const FWS2ShopOffer& Offer, bool bNeedsSustain, const FString& Strategy)
+	{
+		const auto IsDefensive = [&Offer]()
+		{
+			return Offer.Id == TEXT("hpRegen") || Offer.Id == TEXT("lifesteal") || Offer.Id == TEXT("armor");
+		};
 		if (Offer.Kind == TEXT("weapon"))
 		{
 			return 300 + 15 * Offer.Tier;
 		}
 		if (Offer.Kind == TEXT("stat"))
 		{
-			if (Offer.Id == TEXT("hpRegen") || Offer.Id == TEXT("lifesteal") || Offer.Id == TEXT("armor"))
+			if (Strategy == TEXT("melee"))
+			{
+				if (IsDefensive()) return bNeedsSustain ? 400 : 240;
+				if (Offer.Id == TEXT("melee")) return 280;
+				if (Offer.Id == TEXT("dmgP")) return 250;
+				if (Offer.Id == TEXT("dodge")) return 230;
+				if (Offer.Id == TEXT("maxHp") || Offer.Id == TEXT("atkSpd")) return 220;
+				if (Offer.Id == TEXT("speed")) return 200;
+				if (Offer.Id == TEXT("crit") || Offer.Id == TEXT("critDmg")) return 150;
+				return 100;
+			}
+			if (Strategy == TEXT("ranged"))
+			{
+				if (IsDefensive()) return bNeedsSustain ? 400 : 240;
+				if (Offer.Id == TEXT("ranged")) return 280;
+				if (Offer.Id == TEXT("dmgP")) return 250;
+				if (Offer.Id == TEXT("dodge")) return 220;
+				if (Offer.Id == TEXT("maxHp") || Offer.Id == TEXT("atkSpd")) return 220;
+				if (Offer.Id == TEXT("speed")) return 200;
+				if (Offer.Id == TEXT("crit") || Offer.Id == TEXT("critDmg") || Offer.Id == TEXT("elem")) return 190;
+				return 100;
+			}
+			if (Strategy == TEXT("defense"))
+			{
+				if (IsDefensive()) return 420;
+				if (Offer.Id == TEXT("maxHp")) return 320;
+				if (Offer.Id == TEXT("dodge")) return 300;
+				if (Offer.Id == TEXT("speed")) return 240;
+				if (Offer.Id == TEXT("dmgP") || Offer.Id == TEXT("atkSpd")) return 160;
+				return 120;
+			}
+			if (IsDefensive())
 			{
 				return bNeedsSustain ? 400 : 170;
 			}
@@ -108,7 +179,7 @@ namespace
 				return 160;
 			}
 		}
-		return 100;
+		return Strategy == TEXT("defense") && Offer.Kind == TEXT("item") ? 220 : 100;
 	}
 }
 
@@ -136,6 +207,9 @@ void AWS2GameMode::TickCampaignProof()
 	{
 		return;
 	}
+	// Proof harness: during a boss wave, aim at the boss; ranged strategies may
+	// clear an add that is about to touch them first.
+	PlayerPawn->SetProofBossFocus(Crowd && Crowd->HasBossAlive(), CampaignProofStrategy() != TEXT("melee"));
 
 	if (!bCampaignProofLoadoutApplied)
 	{
@@ -163,10 +237,10 @@ void AWS2GameMode::TickCampaignProof()
 		}
 		CampaignProofMovementEpoch = GetWorld()->GetTimeSeconds();
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("CAMPAIGN PROOF LOADOUT weapon=%s tier=%d fixed=%d deterministic=%d"),
+			TEXT("CAMPAIGN PROOF LOADOUT weapon=%s tier=%d fixed=%d deterministic=%d strategy=%s"),
 			PlayerPawn->GetWeapon() ? *PlayerPawn->GetWeapon()->GetWeaponId() : TEXT("none"),
 			PlayerPawn->GetWeapon() ? PlayerPawn->GetWeapon()->GetTier() : -1,
-			bCampaignProofFixedLoadout ? 1 : 0, bCampaignProofDeterministic ? 1 : 0));
+			bCampaignProofFixedLoadout ? 1 : 0, bCampaignProofDeterministic ? 1 : 0, *CampaignProofStrategy()));
 	}
 
 	static const bool bMove = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofmove"));
@@ -273,7 +347,18 @@ void AWS2GameMode::TickCampaignProof()
 		{
 			// Follow the open centre of the promenade through the same axes as player input.
 			const double Angle = (Now - (CampaignProofMovementEpoch >= 0.0 ? CampaignProofMovementEpoch : 0.0)) * 0.92;
-			FVector2D Target = Arena->GetCenter() + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * 182.0;
+			// A melee build circles the living boss itself so its weapon stays in
+			// reach wherever the boss stands; normal waves keep the shared ring.
+			// Harness movement only, no game rule.
+			const bool bMeleeBoss = CampaignProofStrategy() == TEXT("melee") && Crowd->HasBossAlive();
+			FVector2D OrbitCenter = Arena->GetCenter();
+			FVector2D BossPos = FVector2D::ZeroVector;
+			if (bMeleeBoss && Crowd->FindAliveBossInReach(OrbitCenter, 100000.f, BossPos))
+			{
+				OrbitCenter = BossPos;
+			}
+			const double OrbitRadius = bMeleeBoss ? 150.0 : 182.0;
+			FVector2D Target = OrbitCenter + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * OrbitRadius;
 			Arena->ResolveCircle(Target, PlayerPawn->GetRadius() + 10.f);
 			const FVector2D At = PlayerPawn->GetArenaPos();
 			FVector2D Intent = (Target - At).GetClampedToMaxSize(64.0) / 64.0;
@@ -378,15 +463,18 @@ void AWS2GameMode::TickCampaignProof()
 		for (int32 Index = 0; !bMerchantPurchased && Index < ShopOffers.Num(); ++Index)
 		{
 			const FWS2ShopOffer& Offer = ShopOffers[Index];
+			const FString Strategy = CampaignProofStrategy();
 			if ((bNoBuy && !bReward) ||
 				!Offer.bAvailable || Offer.Revision != CampaignProofShopRevision || Offer.Cost < 0 ||
 				Offer.Cost > Before || Tried.Contains(Index) ||
-				(Offer.Kind == TEXT("weapon") && !PlayerPawn->CanBuyWeapon(Offer.Id, Offer.Tier)))
+				(Offer.Kind == TEXT("weapon") &&
+					(!PlayerPawn->CanBuyWeapon(Offer.Id, Offer.Tier) ||
+						(!bReward && !IsStrategyWeaponAllowed(Strategy, Offer.Id)))))
 			{
 				continue;
 			}
 
-			const int32 Score = CardPriority(Offer, bNeedsSustain);
+			const int32 Score = CardPriority(Offer, bNeedsSustain, Strategy);
 			if (Score > BestScore)
 			{
 				Choice = Index;

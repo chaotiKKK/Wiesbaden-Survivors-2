@@ -93,10 +93,11 @@ void AWS2Crowd::UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVect
 			Runtime->Hp = Enemy.Hp;
 		}
 		Enemy.FireTimer = 0.30f;
+		const WS2::FBossPhase& NewPhase = Def.Phases[Enemy.Phase];
 		const FString PhaseLine = FString::Printf(
-			TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s time=%.3f hp=%.1f maxhp=%.1f"),
-			*Def.Id, *Def.Name, Enemy.Phase + 1, Def.Phases[Enemy.Phase].At * 100.f,
-			*Def.Phases[Enemy.Phase].Pattern,
+			TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s arenaState=%s arenaName=%s addAI=%s time=%.3f hp=%.1f maxhp=%.1f"),
+			*Def.Id, *Def.Name, Enemy.Phase + 1, NewPhase.At * 100.f,
+			*NewPhase.Pattern, *NewPhase.ArenaState, *NewPhase.ArenaName, *NewPhase.AddAI,
 			GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, Enemy.Hp, Enemy.MaxHp);
 		UE_LOG(LogWS2Boss, Display, TEXT("%s"), *PhaseLine);
 		WS2PackageTrace::Write(PhaseLine);
@@ -208,7 +209,11 @@ void AWS2Crowd::ResolveBossWarning(FEnemy& Enemy, int32 EnemySlot, const WS2::FB
 	for (const FBossLockedShot& Shot : Plan->Shots)
 	{
 		const int32 Before = EnemyProjectiles.Num();
-		FireEnemyShot(Plan->Origin, Shot.Direction, Shot.Speed, Shot.Damage, ShotColor, Shot.Radius);
+		FString ArenaState, ArenaName, AddAI;
+		GetActiveBossArenaInfo(ArenaState, ArenaName, AddAI);
+		const bool bOverdrive = ArenaState == TEXT("overdrive");
+		FireEnemyShot(Plan->Origin, Shot.Direction, Shot.Speed * (bOverdrive ? 1.14f : 1.f),
+			Shot.Damage * (bOverdrive ? 1.10f : 1.f), ShotColor, Shot.Radius);
 		if (EnemyProjectiles.Num() > Before)
 		{
 			++Emitted;
@@ -223,7 +228,7 @@ void AWS2Crowd::ResolveBossWarning(FEnemy& Enemy, int32 EnemySlot, const WS2::FB
 	}
 	if (!Phase.Summon.IsEmpty())
 	{
-		BossSummons.Add({ Plan->Origin, Phase.Summon, Enemy.DamageScale });
+		BossSummons.Add({ Plan->Origin, Phase.Summon, Enemy.DamageScale, Phase.AddAI });
 	}
 	if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate([EnemySlot](const FBossRuntime& Entry)
 		{ return Entry.EnemySlot == EnemySlot && !Entry.bDefeated; }))
@@ -231,7 +236,10 @@ void AWS2Crowd::ResolveBossWarning(FEnemy& Enemy, int32 EnemySlot, const WS2::FB
 		++Runtime->Attacks;
 		Runtime->Hp = Enemy.Hp;
 	}
-	Enemy.FireTimer = FMath::Max(0.22f, Phase.Cooldown - (Warning.ImpactTime - Warning.StartTime));
+	FString ArenaState, ArenaName, AddAI;
+	GetActiveBossArenaInfo(ArenaState, ArenaName, AddAI);
+	const float CadenceScale = ArenaState == TEXT("overdrive") ? 0.78f : 1.f;
+	Enemy.FireTimer = FMath::Max(0.22f, Phase.Cooldown * CadenceScale - (Warning.ImpactTime - Warning.StartTime));
 	RemoveBossWarning(Warning.Serial);
 	TraceBossAttack(FString::Printf(TEXT("BOSS WARN RESOLVE serial=%d boss=%s phase=%d pattern=%s elapsed=%.3f shots=%d aimDelta=%.6f originDelta=%.3f"),
 		Warning.Serial, *Def.Id, Warning.Phase, *Phase.Pattern, Now - Warning.StartTime, Emitted, AimError, OriginError));

@@ -18,8 +18,18 @@ namespace WS2Audio::Palette
 			float Air = 0.f;
 		};
 
+		bool IsSignatureWeaponCue(ESfx Sfx)
+		{
+			return Sfx >= ESfx::WeaponCrate;
+		}
+
 		FClipLevel ClipLevel(ESfx Sfx)
 		{
+			if (IsSignatureWeaponCue(Sfx))
+			{
+				const int32 Variation = static_cast<int32>(Sfx) - static_cast<int32>(ESfx::WeaponCrate);
+				return { 0.085f + 0.011f * (Variation % 6), 0.36f + 0.019f * (Variation % 8) };
+			}
 			switch (Sfx)
 			{
 			case ESfx::Shot:          return { 0.093f, 0.40f };
@@ -104,6 +114,20 @@ namespace WS2Audio::Palette
 
 		float RenderSample(ESfx Sfx, float T, float Pitch, const FNoise& Noise)
 		{
+			if (IsSignatureWeaponCue(Sfx))
+			{
+				const int32 Index = static_cast<int32>(Sfx) - static_cast<int32>(ESfx::WeaponCrate);
+				const float Hertz = 148.f + Index * 9.7f + (Index % 5) * 41.f;
+				const float Sweep = Index % 4 == 0 ? -1180.f : Index % 4 == 1 ? 1650.f : Index % 4 == 2 ? -420.f : 760.f;
+				const float Decay = 42.f + (Index % 7) * 19.f;
+				const float Attack = 0.0011f + 0.0002f * (Index % 4);
+				const float Bright = 0.55f + 0.35f * FMath::Abs(FMath::Sin(Index * 1.37f));
+				const float RingAt = T - (0.018f + 0.006f * (Index % 5));
+				const float RingHertz = Hertz * (2.2f + 0.23f * (Index % 5));
+				return Strike(T, Attack, Decay) * (Bright * Noise.Air + 0.45f * Noise.Band + 0.30f * Noise.Low
+						+ 0.72f * Sine(T, Hertz, Pitch, Sweep))
+					+ 0.26f * Bell(RingAt, RingHertz, Pitch, 36.f + (Index % 4) * 11.f);
+			}
 			switch (Sfx)
 			{
 			case ESfx::Shot:

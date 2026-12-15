@@ -250,6 +250,8 @@ private:
 	mutable FString CachedVisibilityDismissed;
 	mutable bool bCachedNoticeDue = false;
 	void EscapeOrPause();
+	/** Switches between top-down and third-person camera (local view only). */
+	void ToggleCameraMode();
 	void CancelShopOrLeaveRun();
 	FText GetMaterialPickupText() const;
 	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;

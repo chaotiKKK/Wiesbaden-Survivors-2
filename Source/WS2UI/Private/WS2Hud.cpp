@@ -880,21 +880,16 @@ void SWS2Hud::UpdateOverlayFocus(int32 UserIndex)
 	}
 	else if (State->bShopOpen && !State->bWaitingForShopPeers)
 	{
+		Candidates.Append(ShopPurchaseButtons);
 		if (IsShopInventoryOpen())
 		{
-			Candidates.Add(ShopInventoryToggle);
 			Candidates.Append(ShopInventoryButtons);
 		}
-		else
+		if (!State->bLevelUp)
 		{
-			Candidates.Append(ShopPurchaseButtons);
-			if (!State->bLevelUp)
-			{
-				Candidates.Append(ShopReservationButtons);
-				Candidates.Add(ShopReadyButton);
-				Candidates.Add(ShopInventoryToggle);
-				Candidates.Add(ShopRerollButton);
-			}
+			Candidates.Append(ShopReservationButtons);
+			Candidates.Add(ShopReadyButton);
+			Candidates.Add(ShopRerollButton);
 		}
 	}
 	const auto CanFocus = [](const TSharedPtr<SButton>& Button)
@@ -1195,7 +1190,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 
 		// --------------------------------------------------------------- shop
 		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Bottom)
-			.Padding(bMobileLayout ? FMargin(14.f, 0.f, 14.f, 24.f) : FMargin(24.f, 0.f, 24.f, 102.f))
+			.Padding(bMobileLayout ? FMargin(14.f, 0.f, 14.f, 16.f) : FMargin(24.f, 0.f, 24.f, 34.f))
 		[
 			SNew(SScaleBox)
 			.HAlign(HAlign_Center).VAlign(VAlign_Bottom)
@@ -1210,7 +1205,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					{
 						FVector2D Viewport(0.f, 0.f);
 						if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Viewport);
-						return FOptionalSize(Viewport.Y > 0.f ? Viewport.Y * (bMobileLayout ? .78f : .76f) : 600.f);
+						return FOptionalSize(Viewport.Y > 0.f ? Viewport.Y * (bMobileLayout ? .88f : .86f) : 600.f);
 					})
 					[
 						SNew(SScrollBox)
@@ -1284,7 +1279,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 13.f, 0.f, 12.f)
 						[
 							SNew(SHorizontalBox)
-							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && !IsShopInventoryOpen()
+							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && !State->ShopOffers.IsEmpty()
 								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(0) ]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(1) ]
@@ -1294,8 +1289,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f)
 						[
 							SNew(SVerticalBox)
-							.Visibility_Lambda([this] { return IsShopInventoryOpen()
-								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							.Visibility_Lambda([this] { return State.IsValid() && !State->bWaitingForShopPeers && State->bCanSkipShop
+								&& !State->ShopWeaponSlots.IsEmpty() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 							+ SVerticalBox::Slot().AutoHeight().Padding(5.f, 0.f, 5.f, 8.f)
 							[
 								SNew(SHorizontalBox)
@@ -1424,8 +1419,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								SAssignNew(ShopInventoryToggle, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(28.f, 22.f) : FMargin(14.f, 9.f))
-								.Visibility_Lambda([this] { return State.IsValid() && !State->ShopWeaponSlots.IsEmpty()
-									? EVisibility::Visible : EVisibility::Collapsed; })
+								.Visibility(EVisibility::Collapsed)
 								.AccessibleText_Lambda([this] { return FText::FromString(IsShopInventoryOpen() ? TEXT("Angebote") : TEXT("Waffenplätze")); })
 								.OnClicked_Lambda([this]
 								{
@@ -2211,6 +2205,8 @@ FText SWS2Hud::BossText() const
 	if (State->bBossAlive)
 	{
 		FString Text = FString::Printf(TEXT("BOSS · %s  ·  PHASE %d  ·  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f);
+		if (!State->BossArenaName.IsEmpty()) Text += FString::Printf(TEXT("  ·  ARENAZUSTAND: %s"), *State->BossArenaName);
+		if (!State->BossArenaEffect.IsEmpty()) Text += FString::Printf(TEXT(" (%s)"), *State->BossArenaEffect);
 		if (!State->BossTask.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossTask);
 		if (!State->BossCounter.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossCounter);
 		return FText::FromString(Text);
@@ -2237,14 +2233,15 @@ FText SWS2Hud::ShopTitleText() const
 	{
 		return FText::FromString(TEXT("Warten auf Mitspieler …"));
 	}
-	if (IsShopInventoryOpen()) return FText::FromString(TEXT("Waffenplätze"));
-	return FText::FromString(State->bLevelUp ? TEXT("Stufenaufstieg") : TEXT("Händler"));
+	if (State->bLevelUp) return FText::FromString(TEXT("Stufenaufstieg · Übersicht"));
+	return FText::FromString(IsShopInventoryOpen() ? TEXT("Händler · Waffen & Angebote") : TEXT("Händler"));
 }
 
 bool SWS2Hud::IsShopInventoryOpen() const
 {
-	return State.IsValid() && State->bShopOpen && State->bCanSkipShop && !State->ShopWeaponSlots.IsEmpty()
-		&& State->RunSerial == InventoryRun && State->Wave == InventoryWave;
+	// Brotato-style overview: weapon slots, offers, recipes, reroll and skip
+	// stay on the same screen while the shop is open.
+	return State.IsValid() && State->bShopOpen && State->bCanSkipShop && !State->ShopWeaponSlots.IsEmpty();
 }
 
 FText SWS2Hud::ShopInventorySlotTitle(int32 Slot) const

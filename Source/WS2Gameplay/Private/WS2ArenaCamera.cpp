@@ -372,7 +372,21 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 	const FVector2D PitchOffset(ViewForward.X * (Height / -ViewForward.Z), ViewForward.Y * (Height / -ViewForward.Z));
 	const FVector World(PresentCenter - PitchOffset, Height);
 
-	SetActorLocationAndRotation(World, ViewRotation);
+	ThirdBlend = FMath::Lerp(ThirdBlend, bThirdPerson && !Player->bDown ? 1.f : 0.f, BlendAmount(Dt, 7.f));
+	FVector FinalWorld = World;
+	FRotator FinalRotation = ViewRotation;
+	if (ThirdBlend > 0.001f)
+	{
+		const FVector Up3 = FVector(ScreenUp.X, ScreenUp.Y, 0.0);
+		const FVector Right3 = FVector(ScreenRight.X, ScreenRight.Y, 0.0);
+		const FVector PlayerWorld = Player->GetActorLocation();
+		const FVector ThirdView = PlayerWorld - Up3 * 430.0 + Right3 * 70.0 + FVector(0.0, 0.0, 235.0) + FVector(Shake.X, Shake.Y, 0.0) * 0.6;
+		const FVector ThirdTarget = PlayerWorld + Up3 * 190.0 + FVector(0.0, 0.0, 98.0);
+		const FRotator ThirdRotation = (ThirdTarget - ThirdView).Rotation();
+		FinalWorld = FMath::Lerp(World, ThirdView, static_cast<double>(ThirdBlend));
+		FinalRotation = FQuat::Slerp(ViewRotation.Quaternion(), ThirdRotation.Quaternion(), ThirdBlend).Rotator();
+	}
+	SetActorLocationAndRotation(FinalWorld, FinalRotation);
 	if (ActiveImpact.Kind != EWS2CameraImpactKind::None && !bImpactFrameTraced && WS2CameraImpact::TraceEnabled())
 	{
 		const FVector2D Motion = PresentCenter - KeepPlayerInFrame(FrameCenter);
@@ -431,6 +445,11 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		}
 		SetActorLocationAndRotation(View, (Target - View).Rotation());
 	}
+}
+
+void AWS2ArenaCamera::ToggleThirdPerson()
+{
+	bThirdPerson = !bThirdPerson;
 }
 
 void AWS2ArenaCamera::PlayShopSlapShake()

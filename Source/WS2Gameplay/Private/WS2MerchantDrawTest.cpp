@@ -399,4 +399,77 @@ bool FWS2MerchantBudgetLuckTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("luck above 100 reuses the capped draw"), bClampedLuck);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantMeleeStarterTest, "WS2.Gameplay.Merchant.MeleeStarterOffers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2MerchantMeleeStarterTest::RunTest(const FString& Parameters)
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("game data loaded"), Db.EnsureLoaded())) return false;
+	int32 MeleeConfigs = 0;
+	bool bSawOtherKind = false;
+	for (const WS2::FHeroDef& Hero : Db.Heroes)
+	{
+		const WS2::FWeaponDef* Starter = Db.FindWeapon(Hero.StartWeapon);
+		if (!Starter || Starter->Kind != TEXT("melee")) continue;
+		++MeleeConfigs;
+			const auto CanBuy = [Starter](const WS2::FWeaponDef& Weapon, int32 Tier)
+		{
+			return Weapon.Id != Starter->Id || Tier > 0;
+		};
+		const auto OnlyStarterOwned = [Starter](const WS2::FWeaponDef& Weapon)
+		{
+			return Weapon.Id == Starter->Id ? 0 : INDEX_NONE;
+		};
+		const WS2::FWeaponDef* Second = Db.FindWeapon(Starter->Id == TEXT("wrench") ? TEXT("knife") : TEXT("wrench"));
+		const auto TwoMeleeOwned = [Starter, Second](const WS2::FWeaponDef& Weapon)
+		{
+			return (Weapon.Id == Starter->Id || (Second && Weapon.Id == Second->Id)) ? 0 : INDEX_NONE;
+		};
+		WS2MerchantDraw::FOfferBias Bias;
+		Bias.HeroId = Hero.Id;
+		for (uint32 Sample = 1; Sample <= 32; ++Sample)
+		{
+			const FGuid RunId(Sample, 0x51A7u + static_cast<uint32>(MeleeConfigs), 0x9E3779B9u, Sample ^ 0x7F4A7C15u);
+			for (int32 Wave = 1; Wave <= 3; ++Wave)
+			{
+				for (const bool bSecondOwned : {false, true})
+				{
+					const auto OwnedForEarly = [bSecondOwned, Starter, Second](const WS2::FWeaponDef& Weapon)
+					{
+						return Weapon.Id == Starter->Id || (bSecondOwned && Second && Weapon.Id == Second->Id)
+							? 0 : INDEX_NONE;
+					};
+					const TArray<FWS2ShopOffer> Early = WS2MerchantDraw::Draw(Db, RunId, Wave, 0, 0, Starter,
+						CanBuy, OwnedForEarly, Bias);
+					const FWS2ShopOffer* WeaponOffer = Early.FindByPredicate([](const FWS2ShopOffer& Offer)
+					{
+						return Offer.Kind == TEXT("weapon");
+					});
+					const WS2::FWeaponDef* Offered = WeaponOffer ? Db.FindWeapon(WeaponOffer->Id) : nullptr;
+					if (!TestTrue(TEXT("melee starter sees a matching weapon offer in waves one to three"),
+						Early.Num() == WS2::MerchantOfferCount && WeaponOffer && Offered
+						&& Offered->Kind == TEXT("melee") && WeaponOffer->Id != Starter->Id && WeaponOffer->Tier == 0))
+					{
+						return false;
+					}
+				}
+			}
+			const TArray<FWS2ShopOffer> WaveFour = WS2MerchantDraw::Draw(Db, RunId, 4, 0, 0, Starter,
+				CanBuy, OnlyStarterOwned, Bias);
+			if (!TestTrue(TEXT("wave four opens the starter upgrade next to another weapon"),
+				WaveFour.Num() == WS2::MerchantOfferCount && WaveFour[0].Id == Starter->Id
+				&& WaveFour[0].Tier == 1 && WaveFour[1].Kind == TEXT("weapon") && WaveFour[1].Id != Starter->Id))
+			{
+				return false;
+			}
+			const WS2::FWeaponDef* OtherDef = Db.FindWeapon(WaveFour[1].Id);
+			bSawOtherKind |= OtherDef && OtherDef->Kind != TEXT("melee");
+		}
+	}
+	TestTrue(TEXT("at least two melee starter configurations exist"), MeleeConfigs >= 2);
+	TestTrue(TEXT("other weapon kinds remain reachable from wave four on"), bSawOtherKind);
+	return true;
+}
 #endif

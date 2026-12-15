@@ -42,7 +42,7 @@ namespace
 		const FRotator Rotation = WS2WeaponVisual::HeldRotation(Yaw, Pose);
 		if (Hand.IsSet() && UseAnimatedGrip())
 		{
-			return FTransform(Rotation, Hand.GetValue());
+			return FTransform(Rotation, Hand.GetValue(), FVector(0.58f));
 		}
 
 		const FVector BodyLocation = StableBody ? StableBody->GetLocation()
@@ -55,7 +55,7 @@ namespace
 		const FVector2D Right(-Facing.Y, Facing.X);
 		const FVector2D At = Facing * (12.0 - Pose.Back) + Right * (16.0 + Pose.Side);
 		return FTransform(Rotation,
-			FVector(At.X, At.Y, FMath::Clamp(Top * 0.58, 32.0, 86.0) + Pose.Lift));
+			FVector(At.X, At.Y, FMath::Clamp(Top * 0.58, 32.0, 86.0) + Pose.Lift), FVector(0.58f));
 	}
 
 	void PresentExposedBlade(const FString& Id, UStaticMeshComponent& Weapon, const FVector& Torso,
@@ -139,6 +139,48 @@ namespace
 		return FVector2D(FMath::Cos(Angle), FMath::Sin(Angle));
 	}
 
+	constexpr float HeldWeaponScale = 0.58f;
+	constexpr float RingWeaponScale = 0.50f;
+
+	FLinearColor WeaponFlatColor(const FString& Id, EWS2WeaponStyle Style)
+	{
+		FLinearColor Color = WS2WeaponVisual::WeaponColor(Id, Style);
+		// Keep the hue, lift dark swatches so every weapon reads on the floor.
+		Color.R = FMath::Clamp(Color.R * 1.10f + 0.06f, 0.f, 1.f);
+		Color.G = FMath::Clamp(Color.G * 1.10f + 0.06f, 0.f, 1.f);
+		Color.B = FMath::Clamp(Color.B * 1.10f + 0.06f, 0.f, 1.f);
+		Color.A = 1.f;
+		return Color;
+	}
+
+	void ApplyWeaponTint(UStaticMeshComponent* Component, const FString& Id, EWS2WeaponStyle Style)
+	{
+		if (!Component || !Component->GetStaticMesh())
+		{
+			return;
+		}
+		static TStrongObjectPtr<UMaterialInterface> FlatMaterial;
+		if (!FlatMaterial.IsValid())
+		{
+			FlatMaterial.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2Color.M_WS2Color")));
+		}
+		if (!FlatMaterial.IsValid())
+		{
+			return;
+		}
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(FlatMaterial.Get(), Component);
+		if (!Mid)
+		{
+			return;
+		}
+		Mid->SetVectorParameterValue(TEXT("Color"), WeaponFlatColor(Id, Style));
+		const int32 Slots = Component->GetStaticMesh()->GetStaticMaterials().Num();
+		for (int32 Slot = 0; Slot < Slots; ++Slot)
+		{
+			Component->SetMaterial(Slot, Mid);
+		}
+	}
+
 	FTransform WeaponRingPose(int32 Slot, const FVector2D& Aim, const WS2WeaponVisual::FAttackPose& Motion)
 	{
 		const FVector2D Facing = Aim.IsNearlyZero() ? WeaponRingDirection(Slot) : Aim.GetSafeNormal();
@@ -148,7 +190,7 @@ namespace
 		const FVector2D Position = WeaponRingDirection(Slot) * 56.0 - Facing * Motion.Back + Right * Motion.Side;
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
 		return FTransform(WS2WeaponVisual::HeldRotation(Yaw, Motion),
-			FVector(Position.X, Position.Y, 60.0 + Motion.Lift), FVector(0.72));
+			FVector(Position.X, Position.Y, 60.0 + Motion.Lift), FVector(0.50f));
 	}
 
 }
@@ -421,6 +463,7 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		UStaticMesh* Mesh = bReuse ? CarriedWeapons[HeldSlot]->GetStaticMesh() : nullptr;
 		if (!Mesh && !Key.IsNone()) Mesh = LoadObject<UStaticMesh>(nullptr, *MeshPath);
 		HeldWeapon->SetStaticMesh(Mesh);
+		ApplyWeaponTint(HeldWeapon, Id, Style);
 		if (!HasAuthority() && Def)
 		{
 			WS2Audio::PrimeCue(GetWorld(), WS2WeaponVisual::SoundFor(Id, Style));
@@ -655,6 +698,11 @@ void AWS2PlayerPawn::UpdateBladeForeground()
 	if (BladeForeground->GetStaticMesh() != Mesh)
 	{
 		BladeForeground->SetStaticMesh(Mesh);
+		const int32 Slots = Mesh->GetStaticMaterials().Num();
+		for (int32 Slot = 0; Slot < Slots; ++Slot)
+		{
+			BladeForeground->SetMaterial(Slot, HeldWeapon->GetMaterial(Slot));
+		}
 	}
 	BladeForeground->SetWorldTransform(FTransform(Grip.GetRotation(), NearAnchor, Grip.GetScale3D() * Scale));
 	HeldWeapon->SetVisibility(false);
@@ -693,10 +741,12 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 			const FString ModelWeaponId = Id.IsNone() ? FString() : Id.ToString();
 			const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(ModelWeaponId);
 			UStaticMesh* Mesh = nullptr;
-			if (Def && Id != FName(TEXT("giftblick")))
+			EWS2WeaponStyle CarryStyle = EWS2WeaponStyle::Brass;
+			if (Def)
 			{
 				const FString Element = Def->Tiers.IsEmpty() ? FString() : Def->Tiers[0].Element;
 				const EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(ModelWeaponId, Def->Kind, Element);
+				CarryStyle = Style;
 				const FString Model = WS2WeaponVisual::ModelId(ModelWeaponId, Style);
 				FString MeshPath = WS2WeaponVisual::StarterMeshPath(Model);
 				if (CarriedFusionRecipeIds.IsValidIndex(Slot) && !CarriedFusionRecipeIds[Slot].IsNone())
@@ -707,6 +757,7 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 				Mesh = LoadObject<UStaticMesh>(nullptr, *MeshPath);
 			}
 			Carry->SetStaticMesh(Mesh);
+			if (Mesh) { ApplyWeaponTint(Carry, ModelWeaponId, CarryStyle); }
 			if (TraceWeaponPresentation())
 			{
 				WS2PackageTrace::Write(FString::Printf(

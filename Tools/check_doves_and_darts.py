@@ -304,10 +304,10 @@ def check_dove_dps() -> None:
     """Damage per second before and after the three-dove cap."""
     # tier: (pellets, damage, cooldown)
     tiers = {
-        0: (3, 9, 0.62),
-        1: (4, 14, 0.58),
-        2: (5, 23, 0.54),
-        3: (6, 37, 0.50),
+        0: (3, 5.4, 0.62),
+        1: (4, 8.4, 0.58),
+        2: (5, 13.8, 0.54),
+        3: (6, 22.2, 0.50),
     }
     cap = 3
     say("")

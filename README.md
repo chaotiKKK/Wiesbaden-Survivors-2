@@ -1,14 +1,15 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.28 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.29 für Windows, Android 1.1.28.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.28 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.28/WiesbadenSurvivors2-1.1.28-Windows-x64.zip)** · **[Android ARM64 1.1.28 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.28/WiesbadenSurvivors2-1.1.28-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.28/NOTIZEN.md)
+**[Windows x64 1.1.29 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.29/WiesbadenSurvivors2-1.1.29.zip)** · **[Android ARM64 1.1.28 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.28/WiesbadenSurvivors2-1.1.28-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.29/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und automatische Updateprüfung mit passendem Download.
-Version 1.1.28 ergänzt eine längere Trefferrichtungs-Anzeige, Boss-Phasen mit
-Aufgabe und Gegenmittel, Fusionsrezepte mit Fortschritt und Vorschau sowie
-Online-Koop per Direkt-IP neben dem LAN.
+Version 1.1.29 gibt Boss-Phasen eigene Arenazustände und neue Gegner-KI,
+färbt alle Waffen ein und macht sie kleiner, gibt jeder Waffe eigenen Effekt
+und Sound, lässt Gegner zerplatzen und zeigt den Shop auf einem Schirm.
+Dazu kommen schraffierte Spawn-Vorankündigungen und die Kamera-Umschaltung mit V.
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -37,17 +38,17 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.28 (Windows und Android)
+### Release 1.1.29 (Windows)
 
 Die Windows-Archive liegen in `Dist`. Änderungen, Downloadlinks und bekannte
-Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.28/NOTIZEN.md):
+Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.29/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-1B2C5D5A45A6F61FAE73F45FE96F0B6AB3BB93E2E634443F050E164D13359B9B  449603720  WiesbadenSurvivors2-1.1.28.zip
-66523440E942A594B32EEF965A6DB3C7DCE83A71CD04A02C20130819E65AAF76   75202091  WiesbadenSurvivors2-1.1.28-debug-symbols.zip
-457A06FA549F417CA62E5E0ABFD97CBB363D23997E7A1A324D9FDF0C19E33982   21828121  WiesbadenSurvivors2-1.1.28-engine-extras.zip
-177F3AF43D45D447A8195C4CE945B9D968CB5F9824E5921DB07542263670445D        319  WiesbadenSurvivors2-1.1.28.sha256
+F981BEC00ED8755FEAD62C849D3DAB36D4B2F06D4FF506730FE7B298100521EE  449615946  WiesbadenSurvivors2-1.1.29.zip
+210709118984E6A29E10B3CA469BACDF81C315755CA0BC6205E229F51681CEB3   75395872  WiesbadenSurvivors2-1.1.29-debug-symbols.zip
+CB6E1DF7E52543F62C3FCE8DEF406E6CE0D62F302B6E215A049F6BAE8582EC7E   21828121  WiesbadenSurvivors2-1.1.29-engine-extras.zip
+B5FE36528AE90324031B565684F3AFF8BBCCFDBA17EBF751681F7487A5806364        319  WiesbadenSurvivors2-1.1.29.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

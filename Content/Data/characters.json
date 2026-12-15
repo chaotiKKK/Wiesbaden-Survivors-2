@@ -91,7 +91,7 @@
       "eng": 20,
       "dodge": 10,
       "speed": 6,
-      "ranged": -15
+      "ranged": 0
     },
     "startWeapon": "tesla",
     "ability": {
@@ -584,7 +584,9 @@
       "ranged": 12,
       "crit": 8,
       "speed": 5,
-      "maxHp": -5
+      "maxHp": 0,
+      "armor": 4,
+      "hpRegen": 2
     },
     "startWeapon": "pistol",
     "ability": {

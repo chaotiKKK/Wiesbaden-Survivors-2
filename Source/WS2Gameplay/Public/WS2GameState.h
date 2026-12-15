@@ -46,7 +46,7 @@ struct FWS2CoopPlayer
 	int32 Xp = 0;
 
 	UPROPERTY()
-	int32 XpNext = 6;
+	int32 XpNext = 55;
 
 	UPROPERTY()
 	int32 Kills = 0;
@@ -191,10 +191,23 @@ public:
 	FString BossCounter;
 
 	UPROPERTY(Replicated)
+	FName BossArenaState;
+
+	UPROPERTY(Replicated)
+	FString BossArenaName;
+
+	UPROPERTY(Replicated)
+	FString BossAddAI;
+
+	UPROPERTY(Replicated)
 	FVector2D BossWorldPos = FVector2D::ZeroVector;
 
 	UPROPERTY(Replicated)
 	TArray<FWS2BossWarning> BossWarnings;
+
+	/** Short-lived hatched spawn previews for the next wave beat. */
+	UPROPERTY(Replicated)
+	TArray<FWS2SpawnTelegraph> SpawnTelegraphs;
 
 	UPROPERTY(Replicated)
 	FString ArenaName = TEXT("KURPARK");

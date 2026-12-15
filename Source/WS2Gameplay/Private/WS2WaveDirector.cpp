@@ -21,7 +21,7 @@ namespace
 	constexpr int32 DefaultAliveCap = 320;
 	// The plan may just fit the cap; the headroom absorbs summoner adds.
 	constexpr int32 AliveCapHeadroom = 20;
-	constexpr int32 MaxAliveCap = 512;
+	constexpr int32 MaxAliveCap = 640;
 
 	// -ws2wavecap=N and -ws2wavequeue=N exist only to measure variants on one
 	// binary. 0 means "derive the cap from the wave plan".
@@ -427,20 +427,13 @@ void UWS2WaveDirector::BuildSpawnQueue()
 		if (DefIndex != INDEX_NONE)
 		{
 			const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(DefIndex);
-			const int32 PackSize = (Def.Id == TEXT("swarm") || Def.Id == TEXT("runner")) ? Rng.RangeI(1, 2) : 1;
+			// Pack size is authored in enemies.json (FEnemyDef::Pack); no enemy id
+			// is special-cased here, so every data value is the one that spawns.
+			const int32 PackSize = FMath::Max(1, Def.Pack);
 			for (int32 p = 0; p < PackSize; ++p)
 			{
 				Queue.Add(DefIndex);
 			}
-		}
-	}
-	if (bUseCadence && Wave <= 2 && Queue.Num() > 4)
-	{
-		const int32 Scout = WS2::FDatabase::Get().Enemies.IndexOfByPredicate(
-			[](const WS2::FEnemyDef& Enemy) { return Enemy.Id == TEXT("shooter"); });
-		if (Scout != INDEX_NONE)
-		{
-			Queue[Queue.Num() / 3] = Scout;
 		}
 	}
 	if (const int32 Bound = QueueCap(); Bound > 0 && Queue.Num() > Bound)
@@ -715,6 +708,14 @@ void UWS2WaveDirector::ClearSpawnBeat(const TCHAR* DropReason)
 	PendingSpawns.Reset();
 	PendingSpawnAt = 0.0;
 	PendingSpawnStartedAt = 0.0;
+	if (UWorld* World = GetWorld())
+	{
+		if (AWS2GameState* NetState = World->GetGameState<AWS2GameState>(); NetState && !NetState->SpawnTelegraphs.IsEmpty())
+		{
+			NetState->SpawnTelegraphs.Reset();
+			NetState->ForceNetUpdate();
+		}
+	}
 }
 
 void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float Elapsed)
@@ -760,10 +761,20 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 
 		PendingSpawnStartedAt = Now;
 		PendingSpawnAt = Now + Lead;
+		NetState->SpawnTelegraphs.Reset();
 		for (FSpawnEntry& Entry : PendingSpawns)
 		{
 			Entry.Serial = ++NextSpawnWarningSerial;
 			const FVector2D WorldPos = Arena.ArenaToWorld(Entry.Position);
+			{
+				const WS2::FEnemyDef& TelegraphDef = WS2::FDatabase::Get().EnemyByIndex(Entry.DefIndex);
+				FWS2SpawnTelegraph& Telegraph = NetState->SpawnTelegraphs.AddDefaulted_GetRef();
+				Telegraph.Serial = static_cast<int32>(Entry.Serial);
+				Telegraph.WorldPos = WorldPos;
+				Telegraph.Radius = FMath::Clamp(TelegraphDef.Radius * 2.0f, 48.f, 86.f);
+				Telegraph.StartTime = static_cast<float>(PendingSpawnStartedAt);
+				Telegraph.ImpactTime = static_cast<float>(PendingSpawnAt);
+			}
 			// No ground hint for regular arrivals. Fairness comes from the
 			// far spawn distance, the placement gate and the camera gate in
 			// TryPlanSpawnBeat. Ground hints stay reserved for boss attacks.
@@ -829,7 +840,8 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		const WS2::FEnemyDef& Def = Db.EnemyByIndex(Entry.DefIndex);
 		const float HealthScale = WS2::WaveCadence::EnemyHealthScale(Wave, PartySize);
 		const float DamageScale = WS2::WaveCadence::EnemyDamageScale(Wave, PartySize);
-		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale);
+		const float SpeedScale = WS2::WaveCadence::EnemySpeedScale(Wave);
+		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale, SpeedScale);
 		if (EnemySlot == INDEX_NONE)
 		{
 			TraceDroppedSpawn(Entry, TEXT("spawn_failed"));

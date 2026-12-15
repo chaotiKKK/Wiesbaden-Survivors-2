@@ -41,12 +41,12 @@ namespace
 
 	const FDefeatLook EnemyDefeatLooks[] =
 	{
-		{TEXT("ordinary"), {2.30f, 0.24f, 0.10f}, {0.24f, 0.11f, 0.08f}, {0.58f, 0.16f, 0.10f}, 2.74, 1.23, 8, false},
-		{TEXT("armored"), {2.05f, 0.18f, 0.09f}, {0.20f, 0.10f, 0.09f}, {0.42f, 0.19f, 0.18f}, 2.9, 1.34, 7, true, true},
-		{TEXT("volatile"), {2.55f, 0.30f, 0.06f}, {0.28f, 0.09f, 0.04f}, {0.62f, 0.14f, 0.06f}, 3.8, 1.51, 8, true},
-		{TEXT("arcane"), {1.95f, 0.15f, 0.18f}, {0.20f, 0.08f, 0.12f}, {0.50f, 0.10f, 0.16f}, 2.6, 1.30, 6, true},
-		{TEXT("elite"), {2.65f, 0.28f, 0.07f}, {0.30f, 0.10f, 0.06f}, {0.72f, 0.20f, 0.09f}, 3.3, 1.56, 8, true, true},
-		{TEXT("corroded"), {1.70f, 0.24f, 0.06f}, {0.24f, 0.14f, 0.06f}, {0.48f, 0.24f, 0.08f}, 1.55, 1.9, 7, false}
+		{TEXT("ordinary"), {2.30f, 0.24f, 0.10f}, {0.24f, 0.11f, 0.08f}, {0.58f, 0.16f, 0.10f}, 3.15, 1.42, 14, false},
+		{TEXT("armored"), {2.05f, 0.18f, 0.09f}, {0.20f, 0.10f, 0.09f}, {0.42f, 0.19f, 0.18f}, 3.3, 1.5, 12, true, true},
+		{TEXT("volatile"), {2.55f, 0.30f, 0.06f}, {0.28f, 0.09f, 0.04f}, {0.62f, 0.14f, 0.06f}, 4.25, 1.68, 16, true},
+		{TEXT("arcane"), {1.95f, 0.15f, 0.18f}, {0.20f, 0.08f, 0.12f}, {0.50f, 0.10f, 0.16f}, 3.0, 1.46, 11, true},
+		{TEXT("elite"), {2.65f, 0.28f, 0.07f}, {0.30f, 0.10f, 0.06f}, {0.72f, 0.20f, 0.09f}, 3.75, 1.74, 16, true, true},
+		{TEXT("corroded"), {1.70f, 0.24f, 0.06f}, {0.24f, 0.14f, 0.06f}, {0.48f, 0.24f, 0.08f}, 1.95, 2.05, 12, false}
 	};
 	static_assert(UE_ARRAY_COUNT(EnemyDefeatLooks) == static_cast<int32>(EDefeatProfile::Corroded) + 1);
 	constexpr int32 MaxDefeatCues = 28;
@@ -503,15 +503,15 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			const float Push = 1.f - FMath::Pow(1.f - T, 2.7f);
 			const float Shrink = 1.f - FMath::SmoothStep(0.61f, 1.f, T);
 
-			const float CoreAge = T / 0.30f;
-			const double Core = FMath::Max(54.0, Radius * (Look.bPressure ? 3.9 : 3.65));
+			const float CoreAge = T / 0.26f;
+			const double Core = FMath::Max(62.0, Radius * (Look.bPressure ? 4.6 : 4.3));
 			const FVector BurstCenter = Origin + FVector(0.0, 0.0, 36.0 + Effect.StartHeight * (1.f - T));
 			bBurstCore = AddDefeatCard(Light, BurstCenter, Heading,
 				FVector2D(Core * (0.87 + Push * 0.74), Core * (0.79 + Push * 0.60)), 0, CoreAge,
 				1.f - FMath::SmoothStep(0.13f, 1.f, CoreAge));
 
-			const float RimAge = T / 0.42f;
-			const double RimSize = Core * (0.93 + 1.80 * Push * MotionScale);
+			const float RimAge = T / 0.40f;
+			const double RimSize = Core * (0.98 + 2.15 * Push * MotionScale);
 			bBurstRim = AddDefeatCard(Light, BurstCenter - FVector(0.0, 0.0, 1.0), Heading,
 				FVector2D(RimSize, RimSize), 2, RimAge,
 				0.86f * (1.f - FMath::SmoothStep(0.09f, 1.f, RimAge)));
@@ -520,13 +520,13 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 			// farther and brighter, but ordinary and corroded kills must not look
 			// flat next to them.
 			const float WaveAge = T / 0.66f;
-			const double Diameter = Radius * (2.1 + Look.Reach * (Look.bPressure ? 1.84 : 1.35) * Push);
+			const double Diameter = Radius * (2.4 + Look.Reach * (Look.bPressure ? 2.05 : 1.55) * Push);
 			const float WaveOpacity = (Look.bPressure ? 0.58f : 0.36f)
 				* (1.f - FMath::SmoothStep(0.0f, 1.f, WaveAge));
 			AddDefeatCard(Light, Origin + FVector(0.0, 0.0, 5.0), Heading + 13.0,
 				FVector2D(Diameter, Diameter), 2, WaveAge, WaveOpacity);
 
-			const int32 Plumes = Look.bPressure ? 3 : 2;
+			const int32 Plumes = Look.bPressure ? 4 : 3;
 			for (int32 Index = 0; Index < Plumes; ++Index)
 			{
 				const double Yaw = Heading + (Index + Random.FRandRange(-0.2f, 0.2f)) * (360.0 / Plumes);
@@ -539,13 +539,28 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 				AddBlendedDust(Dust, Position, Yaw + Push * 52.0, FVector2D(Puff, Puff * 0.80), T, DustOpacity);
 			}
 
+			// Clear radial pop: every kill throws a ring of bright fragments
+			// outward before the heavier shards arc and settle.
+			const int32 PopSparks = bElite ? 10 : 8;
+			for (int32 Index = 0; Index < PopSparks; ++Index)
+			{
+				const double Yaw = (Index + Random.FRandRange(-0.18f, 0.18f)) * (360.0 / PopSparks);
+				const FVector Radial = FRotator(0.0, Yaw, 0.0).Vector();
+				const float PopAge = FMath::Clamp(T / 0.34f, 0.f, 1.f);
+				const double Distance = Radius * (0.55 + PopAge * 2.25);
+				const double Spark = FMath::Max(18.0, Radius * 1.95) * (1.f - PopAge * 0.72f);
+				const FVector PopPos = Origin + Radial * Distance + Blow * (PopAge * Radius * 0.42)
+					+ FVector(0.0, 0.0, 22.0 + Radius * 0.65 + Radius * 0.5 * (1.f - PopAge));
+				AddDefeatCard(Light, PopPos, Yaw, FVector2D(Spark, Spark * 0.42), 3, PopAge,
+					0.98f * (1.f - FMath::SmoothStep(0.25f, 1.f, PopAge)));
+			}
 			const float FragmentFade = 1.f - FMath::SmoothStep(bCorroded ? 0.15f : 0.76f, bCorroded ? 0.65f : 1.f, T);
 			for (int32 Index = 0; Index < Look.Shards; ++Index)
 			{
 				const double Yaw = Heading + (Index + Random.FRandRange(-0.32f, 0.32f)) * (360.0 / Look.Shards);
 				const FVector Radial = FRotator(0.0, Yaw, 0.0).Vector();
-				const double Reach = Radius * Look.Reach * Random.FRandRange(0.60f, 1.0f) * MotionScale;
-				const double MaxLift = Radius * Look.Lift * Random.FRandRange(0.67f, 1.29f);
+				const double Reach = Radius * Look.Reach * Random.FRandRange(0.88f, 1.42f) * MotionScale;
+				const double MaxLift = Radius * Look.Lift * Random.FRandRange(0.82f, 1.48f);
 				const double LandAt = Look.bPlated ? 0.57 : 0.70;
 				const double Flight = FMath::Min(1.0, T / LandAt);
 				const double Bounce = FMath::Clamp((T - LandAt) / 0.19, 0.0, 1.0);
@@ -570,9 +585,9 @@ void AWS2Crowd::RenderEnemyDefeats(TConstArrayView<FWS2WeaponFx> Effects)
 					Fragment.SetTranslation(Position);
 					ShardsDrawn += Fragments->AddInstance(Fragment, true) != INDEX_NONE ? 1 : 0;
 				}
-				if (T < 0.36f && (Index % 2 == 0 || T < 0.16f))
+				if (T < 0.40f && (Index % 2 == 0 || T < 0.18f))
 				{
-					const double Spark = FMath::Max(14.0, Radius * 1.65) * (1.0 - T);
+					const double Spark = FMath::Max(16.0, Radius * 2.05) * (1.0 - T);
 					AddDefeatCard(Light, Position + Radial * Radius * 0.46, Yaw,
 						FVector2D(Spark, Spark * 0.43), 3, T / 0.36f,
 						0.97f * (1.f - FMath::SmoothStep(0.08f, 0.36f, T)));

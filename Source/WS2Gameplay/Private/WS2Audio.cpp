@@ -76,7 +76,7 @@ namespace
 			WS2BossDefeatAudio::Build(OutPcm, PlaybackPcmSampleRate, Sfx == WS2Audio::ESfx::BossDownMetal);
 			return;
 		}
-		if (WS2Audio::IsCoverImpactCue(Sfx))
+		if (WS2Audio::IsCoverImpactCue(Sfx) || Sfx >= WS2Audio::ESfx::WeaponCrate)
 		{
 			WS2Audio::Palette::Generate(Sfx, 0, OutPcm);
 			return;
@@ -159,6 +159,35 @@ namespace
 		case WS2Audio::ESfx::CoverSplash: return TEXT("cover_splash");
 		case WS2Audio::ESfx::WeaponDart: return TEXT("weapon_dart");
 		case WS2Audio::ESfx::PerfectEvade: return TEXT("perfect_evade");
+		case WS2Audio::ESfx::WeaponCrate: return TEXT("weapon_crate");
+		case WS2Audio::ESfx::WeaponMedgun: return TEXT("weapon_medgun");
+		case WS2Audio::ESfx::WeaponShredder: return TEXT("weapon_shredder");
+		case WS2Audio::ESfx::WeaponSpear: return TEXT("weapon_spear");
+		case WS2Audio::ESfx::WeaponChopper: return TEXT("weapon_chopper");
+		case WS2Audio::ESfx::WeaponFlamer: return TEXT("weapon_flamer");
+		case WS2Audio::ESfx::WeaponPlasma: return TEXT("weapon_plasma");
+		case WS2Audio::ESfx::WeaponNagler: return TEXT("weapon_nagler");
+		case WS2Audio::ESfx::WeaponSchrottkanone: return TEXT("weapon_schrottkanone");
+		case WS2Audio::ESfx::WeaponBierwerfer: return TEXT("weapon_bierwerfer");
+		case WS2Audio::ESfx::WeaponMagnetmine: return TEXT("weapon_magnetmine");
+		case WS2Audio::ESfx::WeaponTaubenschwarm: return TEXT("weapon_taubenschwarm");
+		case WS2Audio::ESfx::WeaponLaserzirkel: return TEXT("weapon_laserzirkel");
+		case WS2Audio::ESfx::WeaponBlitzableiter: return TEXT("weapon_blitzableiter");
+		case WS2Audio::ESfx::WeaponGravgun: return TEXT("weapon_gravgun");
+		case WS2Audio::ESfx::WeaponFrost: return TEXT("weapon_frost");
+		case WS2Audio::ESfx::WeaponSpore: return TEXT("weapon_spore");
+		case WS2Audio::ESfx::WeaponPhoton: return TEXT("weapon_photon");
+		case WS2Audio::ESfx::WeaponArc: return TEXT("weapon_arc");
+		case WS2Audio::ESfx::WeaponNeedle: return TEXT("weapon_needle");
+		case WS2Audio::ESfx::WeaponVortex: return TEXT("weapon_vortex");
+		case WS2Audio::ESfx::WeaponStarfall: return TEXT("weapon_starfall");
+		case WS2Audio::ESfx::WeaponLegRheingold: return TEXT("weapon_leg_rheingold");
+		case WS2Audio::ESfx::WeaponLegNeroberg: return TEXT("weapon_leg_neroberg");
+		case WS2Audio::ESfx::WeaponLegThermal: return TEXT("weapon_leg_thermal");
+		case WS2Audio::ESfx::WeaponGiftblick: return TEXT("weapon_giftblick");
+		case WS2Audio::ESfx::WeaponBrandmauerSchildstoss: return TEXT("weapon_brandmauer_schildstoss");
+		case WS2Audio::ESfx::WeaponBrandmauerOrdnungsgewehr: return TEXT("weapon_brandmauer_ordnungsgewehr");
+
 		default: return TEXT("unknown");
 		}
 	}

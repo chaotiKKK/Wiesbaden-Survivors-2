@@ -970,7 +970,9 @@ void AWS2PlayerPawn::FindTarget()
 	// Auto-aim stops at the weapon's own reach instead of a fixed 1400 units.
 	const float Reach = Weapon ? Weapon->GetRange() : 470.f;
 	FVector2D Desired = FVector2D::ZeroVector;
-	if (GameMode->GetCrowd()->FindNearestEnemy(ArenaPos, Reach, Target))
+	const bool bProofFocus = bProofBossFocus
+		&& GameMode->GetCrowd()->FindProofFocusTarget(ArenaPos, Reach, bProofClearCloseAdds ? 72.f : 0.f, Target);
+	if (bProofFocus || GameMode->GetCrowd()->FindNearestEnemy(ArenaPos, Reach, Target))
 	{
 		AimTarget = Target;
 		Desired = (Target - ArenaPos).GetSafeNormal();
@@ -1040,6 +1042,11 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	if (Arena)
 	{
 		Speed *= Arena->GetSpeedMultiplierAt(Arena->WorldToArena(GetPos2D()));
+	}
+	if (const AWS2GameState* SpeedState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+		SpeedState && SpeedState->bBossAlive && SpeedState->BossArenaState == TEXT("slow"))
+	{
+		Speed *= 0.80f;
 	}
 	// A long frame must not skip the wall check: walk the step in slices of at
 	// most 50 ms and resolve the arena bound after every slice. A hitch then

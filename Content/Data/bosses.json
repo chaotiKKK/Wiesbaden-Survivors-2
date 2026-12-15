@@ -22,7 +22,11 @@
         "bd": 11,
         "task": "Ringlücke finden",
         "counter": "Durch die Lücke am Rand",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "burn",
+        "arenaName": "Parkettglut",
+        "addAI": "flanker",
+        "summon": "runner"
       },
       {
         "at": 0.65,
@@ -34,7 +38,11 @@
         "bd": 13,
         "task": "Seitlichen Charge meiden",
         "counter": "Seitwärts aus der Linie",
-        "rule": "chargeSide"
+        "rule": "chargeSide",
+        "arenaState": "slow",
+        "arenaName": "Kurhaus-Sog",
+        "addAI": "bomber",
+        "summon": "runner"
       },
       {
         "at": 0.3,
@@ -47,7 +55,10 @@
         "summon": "runner",
         "task": "Quadranten wechseln",
         "counter": "Läufer zuerst",
-        "rule": "laserSafe"
+        "rule": "laserSafe",
+        "arenaState": "overdrive",
+        "arenaName": "Laserparcours",
+        "addAI": "orbiter"
       }
     ]
   },
@@ -74,7 +85,11 @@
         "bd": 12,
         "task": "Schmalen Fächer lesen",
         "counter": "Zwischen den Strahlen",
-        "rule": "narrowFan"
+        "rule": "narrowFan",
+        "arenaState": "pull",
+        "arenaName": "Rheinsog",
+        "addAI": "runner",
+        "summon": "runner"
       },
       {
         "at": 0.6,
@@ -87,7 +102,10 @@
         "summon": "flyer",
         "task": "Weiten Fächer teilen",
         "counter": "Drohnen nicht sammeln",
-        "rule": "wideFan"
+        "rule": "wideFan",
+        "arenaState": "slow",
+        "arenaName": "Uferschlick",
+        "addAI": "flanker"
       },
       {
         "at": 0.28,
@@ -100,7 +118,10 @@
         "summon": "exploder",
         "task": "Schockwelle überrennen",
         "counter": "Zünder vor der Welle",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "burn",
+        "arenaName": "Wurmgrab",
+        "addAI": "bomber"
       }
     ]
   },
@@ -127,7 +148,11 @@
         "bd": 15,
         "task": "Randabstand halten",
         "counter": "Nicht in die Mitte",
-        "rule": "edgeSafe"
+        "rule": "edgeSafe",
+        "arenaState": "burn",
+        "arenaName": "Dampfkochung",
+        "addAI": "flanker",
+        "summon": "runner"
       },
       {
         "at": 0.62,
@@ -140,7 +165,10 @@
         "summon": "tank",
         "task": "Panzer und Charge trennen",
         "counter": "Panzer zuerst",
-        "rule": "chargeSide"
+        "rule": "chargeSide",
+        "arenaState": "pull",
+        "arenaName": "Kesselzug",
+        "addAI": "guardian"
       },
       {
         "at": 0.3,
@@ -153,7 +181,10 @@
         "summon": "elite",
         "task": "Minenfeld räumen",
         "counter": "Elite zuerst",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "overdrive",
+        "arenaName": "Überdruck",
+        "addAI": "orbiter"
       }
     ]
   },
@@ -181,7 +212,10 @@
         "summon": "ghost",
         "task": "Fächer und Geister trennen",
         "counter": "Geister zuerst",
-        "rule": "narrowFan"
+        "rule": "narrowFan",
+        "arenaState": "overdrive",
+        "arenaName": "Datengitter",
+        "addAI": "flanker"
       },
       {
         "at": 0.66,
@@ -194,7 +228,10 @@
         "summon": "elite",
         "task": "Kegel eng halten",
         "counter": "Elite seitlich",
-        "rule": "wideFan"
+        "rule": "wideFan",
+        "arenaState": "slow",
+        "arenaName": "Firewall",
+        "addAI": "bomber"
       },
       {
         "at": 0.33,
@@ -207,7 +244,10 @@
         "summon": "summoner",
         "task": "Beschwörer unterbrechen",
         "counter": "Beschwörer zuerst",
-        "rule": "laserSafe"
+        "rule": "laserSafe",
+        "arenaState": "pull",
+        "arenaName": "Kernzugriff",
+        "addAI": "guardian"
       }
     ]
   },
@@ -234,7 +274,11 @@
         "bd": 13,
         "task": "Schienenlücken nutzen",
         "counter": "Auf die Lücke warten",
-        "rule": "railGap"
+        "rule": "railGap",
+        "arenaState": "overdrive",
+        "arenaName": "Schienenstrom",
+        "addAI": "flanker",
+        "summon": "runner"
       },
       {
         "at": 0.62,
@@ -243,11 +287,14 @@
         "cd": 1.9,
         "n": 14,
         "bs": 260,
-        "bd": 15,
+        "bd": 12,
         "summon": "weaver",
         "task": "Wasserfächer queren",
         "counter": "Weber zuerst",
-        "rule": "wideFan"
+        "rule": "wideFan",
+        "arenaState": "slow",
+        "arenaName": "Nebelhang",
+        "addAI": "orbiter"
       },
       {
         "at": 0.3,
@@ -260,7 +307,10 @@
         "summon": "bomber",
         "task": "Peitsche und Bomber trennen",
         "counter": "Bomber zuerst",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "pull",
+        "arenaName": "Seilzug",
+        "addAI": "bomber"
       }
     ]
   },
@@ -287,7 +337,11 @@
         "bd": 13,
         "task": "Ringe durchlaufen",
         "counter": "Lücke im Ring",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "slow",
+        "arenaName": "Hallresonanz",
+        "addAI": "orbiter",
+        "summon": "runner"
       },
       {
         "at": 0.64,
@@ -300,7 +354,10 @@
         "summon": "siren",
         "task": "Fächer und Sirene trennen",
         "counter": "Sirene zuerst",
-        "rule": "wideFan"
+        "rule": "wideFan",
+        "arenaState": "burn",
+        "arenaName": "Schlachtraum",
+        "addAI": "flanker"
       },
       {
         "at": 0.3,
@@ -313,7 +370,10 @@
         "summon": "mirror",
         "task": "Ringe spiegeln",
         "counter": "Spiegel zuerst",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "pull",
+        "arenaName": "Chorzug",
+        "addAI": "guardian"
       }
     ]
   },
@@ -340,7 +400,11 @@
         "bd": 16,
         "task": "Geysire vorauslesen",
         "counter": "Nicht stehen bleiben",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "burn",
+        "arenaName": "Siedeboden",
+        "addAI": "flanker",
+        "summon": "runner"
       },
       {
         "at": 0.63,
@@ -353,7 +417,10 @@
         "summon": "spitter",
         "task": "Dampfkegel verlassen",
         "counter": "Spucker zuerst",
-        "rule": "wideFan"
+        "rule": "wideFan",
+        "arenaState": "slow",
+        "arenaName": "Dampfschleier",
+        "addAI": "bomber"
       },
       {
         "at": 0.28,
@@ -366,7 +433,10 @@
         "summon": "juggernaut",
         "task": "Regen und Juggernaut trennen",
         "counter": "Juggernaut zuerst",
-        "rule": "stoneGap"
+        "rule": "stoneGap",
+        "arenaState": "pull",
+        "arenaName": "Quellensog",
+        "addAI": "guardian"
       }
     ]
   },
@@ -394,7 +464,10 @@
         "summon": "shielded",
         "task": "Schild und Welle trennen",
         "counter": "Schild zuerst",
-        "rule": "ringGap"
+        "rule": "ringGap",
+        "arenaState": "slow",
+        "arenaName": "Glockenhall",
+        "addAI": "orbiter"
       },
       {
         "at": 0.66,
@@ -407,7 +480,10 @@
         "summon": "sentinel",
         "task": "Laser kreuzen",
         "counter": "Wächter zuerst",
-        "rule": "laserSafe"
+        "rule": "laserSafe",
+        "arenaState": "overdrive",
+        "arenaName": "Turmgitter",
+        "addAI": "flanker"
       },
       {
         "at": 0.32,
@@ -420,7 +496,10 @@
         "summon": "juggernaut",
         "task": "Steinregen lesen",
         "counter": "Juggernaut zuerst",
-        "rule": "stoneGap"
+        "rule": "stoneGap",
+        "arenaState": "burn",
+        "arenaName": "Trümmerfeld",
+        "addAI": "guardian"
       }
     ]
   }

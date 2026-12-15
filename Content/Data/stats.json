@@ -10,14 +10,14 @@
     "id": "hpRegen",
     "name": "HP-Regeneration",
     "unit": "",
-    "offerAmount": 1.5,
+    "offerAmount": 1.0,
     "offerEffect": "+{amount} LP pro Sekunde"
   },
   {
     "id": "lifesteal",
     "name": "Lebensraub",
     "unit": "%",
-    "offerAmount": 5,
+    "offerAmount": 2.0,
     "offerEffect": "+{amount} % des zugefügten LP-Schadens als Heilung"
   },
   {

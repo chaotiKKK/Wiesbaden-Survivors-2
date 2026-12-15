@@ -26,6 +26,11 @@
  */
 namespace WS2::Progression
 {
+	/** XP needed for level 1. Chosen so a full wave 1 (about 80 XP) yields at most one level-up. */
+	inline constexpr int32 XpBase = 55;
+	inline constexpr int32 XpPerLevel = 25;
+	inline constexpr int32 NextLevelXp(int32 Level) { return XpBase + FMath::Max(0, Level) * XpPerLevel; }
+
 	/** The n-th pick of one stat gives Decay^(n-1) of its catalog amount. */
 	inline constexpr float RepeatDecay = 0.72f;
 

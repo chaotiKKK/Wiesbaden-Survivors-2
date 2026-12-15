@@ -31,13 +31,22 @@ namespace WS2::WaveCadence
 		constexpr float RegularCapSeconds = 60.f;
 		constexpr int32 CampaignWaves = 20;
 		constexpr float FinalWaveSeconds = 90.f;
-		constexpr float HealthBase = 1.22f;
-		// Measured 2026-12-06: 0.49 left Elite at 11.2 s T3 in wave 20; 0.18 reaches 4.5 s.
-		constexpr float HealthPerWave = 0.18f;
+		constexpr float HealthBase = 1.30f;
+		// 2026-12-15: raise regular-enemy health alongside the weapon damage cut
+		// so late arrivals need about twice as long to kill without touching boss HP.
+		constexpr float HealthPerWave = 0.26f;
 		constexpr float DamageBase = 1.18f;
 		constexpr float DamagePerWave = 0.03f;
+		// 2026-12-15 strategy pass: waves 1-5 keep the onboarding ramp; late
+		// arrivals hit harder and close the gap to a kiting player from wave 6.
+		constexpr float LateDamagePerWave = 0.025f;
+		constexpr float EnemySpeedPerWave = 0.02f;
 		constexpr float OpeningDamageFactor = 0.60f;
+		// Waves 2-4 stay an onboarding ramp for fragile backline builds; from
+		// wave 5 the full damage curve applies again.
 		constexpr float SecondWaveDamageFactor = 0.85f;
+		constexpr float ThirdWaveDamageFactor = 0.835f;
+		constexpr float FourthWaveDamageFactor = 0.82f;
 		constexpr float PartyHealthStep = 0.09f;
 		constexpr float PartyDamageStep = 0.06f;
 		constexpr int32 BossWaves[] = {5, 10, 15, 20};
@@ -148,11 +157,23 @@ namespace WS2::WaveCadence
 
 	float EnemyDamageScale(int32 Wave, int32 PlayerCount)
 	{
-		const float CampaignPressure = DamageBase + DamagePerWave * (FMath::Clamp(Wave, 1, 20) - 1);
+		const int32 W = FMath::Clamp(Wave, 1, 20);
+		const float CampaignPressure = DamageBase + DamagePerWave * (W - 1)
+			+ LateDamagePerWave * FMath::Max(0, W - 5);
 		// Give players one wave to learn the controls, then quickly raise pressure.
 		// These values are playtest starting points, not device-playtest results.
-		const float OpeningScale = Wave <= 1 ? OpeningDamageFactor : (Wave == 2 ? SecondWaveDamageFactor : 1.f);
+		const float OpeningScale = Wave <= 1 ? OpeningDamageFactor
+			: (Wave == 2 ? SecondWaveDamageFactor
+				: (Wave == 3 ? ThirdWaveDamageFactor : (Wave == 4 ? FourthWaveDamageFactor : 1.f)));
 		return CampaignPressure * (1.f + PartyDamageStep * (FMath::Clamp(PlayerCount, 1, 4) - 1)) * OpeningScale;
+	}
+
+	float EnemySpeedScale(int32 Wave)
+	{
+		// Regular enemies stay faster in the late game so hordes can catch a
+		// kiting player; waves 1-5 keep their authored speeds.
+		const int32 W = FMath::Clamp(Wave, 1, 20);
+		return 1.f + EnemySpeedPerWave * static_cast<float>(FMath::Max(0, W - 5));
 	}
 
 	float VolleyDamage(float FlatDamage, float DamageScale)

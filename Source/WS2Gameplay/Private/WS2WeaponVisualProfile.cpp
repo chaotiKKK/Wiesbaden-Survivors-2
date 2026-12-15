@@ -1,6 +1,7 @@
 #include "WS2WeaponVisualProfile.h"
 
 #include "WS2WeaponFusion.h"
+#include "WS2Data.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -164,6 +165,42 @@ EWS2WeaponStyle WS2WeaponVisual::StyleFor(const FString& Id, const FString& Kind
 	if (Id == TEXT("plasma") || Id == TEXT("photon") || Kind == TEXT("charge")) return EStyle::Plasma;
 	if (Id == TEXT("shredder") || Id == TEXT("schrottkanone")) return EStyle::Scatter;
 	return EStyle::Brass;
+}
+
+FLinearColor WS2WeaponVisual::WeaponColor(const FString& Id, EWS2WeaponStyle Style)
+{
+	const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Id);
+	if (Def && Def->Color.Len() >= 6)
+	{
+		FString Value = Def->Color;
+		Value.RemoveFromStart(TEXT("#"));
+		if (Value.Len() >= 6)
+		{
+			const FLinearColor Linear(
+				FParse::HexNumber(*Value.Mid(0, 2)) / 255.f,
+				FParse::HexNumber(*Value.Mid(2, 2)) / 255.f,
+				FParse::HexNumber(*Value.Mid(4, 2)) / 255.f, 1.f);
+			return Linear;
+		}
+	}
+	return Profile(Style).Tint;
+}
+
+int32 WS2WeaponVisual::PaletteIndex(const FString& Id)
+{
+	if (Id.IsEmpty())
+	{
+		return 0;
+	}
+	const TArray<WS2::FWeaponDef>& Weapons = WS2::FDatabase::Get().Weapons;
+	for (int32 Index = 0; Index < Weapons.Num(); ++Index)
+	{
+		if (Weapons[Index].Id == Id)
+		{
+			return Index + 1;
+		}
+	}
+	return 0;
 }
 
 FString WS2WeaponVisual::ModelId(const FString& Id, EWS2WeaponStyle Style)
@@ -379,6 +416,37 @@ WS2WeaponVisual::FAttackPose WS2WeaponVisual::ReloadPose(const FString& Id, floa
 
 WS2Audio::ESfx WS2WeaponVisual::SoundFor(const FString& Id, EWS2WeaponStyle Style)
 {
+	using ECue = WS2Audio::ESfx;
+	static const TMap<FString, ECue> WeaponCues = {
+		{ TEXT("pistol"), ECue::WeaponPistol }, { TEXT("smg"), ECue::WeaponSmg },
+		{ TEXT("shotgun"), ECue::WeaponShotgun }, { TEXT("chaingun"), ECue::WeaponChaingun },
+		{ TEXT("sniper"), ECue::WeaponSniper }, { TEXT("railgun"), ECue::WeaponRail },
+		{ TEXT("loeschwasser"), ECue::WeaponWater }, { TEXT("nunchaku"), ECue::WeaponNunchaku },
+		{ TEXT("tesla"), ECue::WeaponTesla }, { TEXT("musiknoten"), ECue::WeaponNotes },
+		{ TEXT("wrench"), ECue::WeaponWrench }, { TEXT("sonic"), ECue::WeaponSonic },
+		{ TEXT("ratschlaege"), ECue::WeaponDirective }, { TEXT("hammer"), ECue::WeaponHammer },
+		{ TEXT("dart"), ECue::WeaponDart }, { TEXT("knife"), ECue::WeaponKnife },
+		{ TEXT("kettensaege"), ECue::WeaponChainsaw },
+		{ TEXT("getraenkekisten"), ECue::WeaponCrate }, { TEXT("medgun"), ECue::WeaponMedgun },
+		{ TEXT("shredder"), ECue::WeaponShredder }, { TEXT("spear"), ECue::WeaponSpear },
+		{ TEXT("chopper"), ECue::WeaponChopper }, { TEXT("flamer"), ECue::WeaponFlamer },
+		{ TEXT("plasma"), ECue::WeaponPlasma }, { TEXT("nagler"), ECue::WeaponNagler },
+		{ TEXT("schrottkanone"), ECue::WeaponSchrottkanone }, { TEXT("bierwerfer"), ECue::WeaponBierwerfer },
+		{ TEXT("magnetmine"), ECue::WeaponMagnetmine }, { TEXT("taubenschwarm"), ECue::WeaponTaubenschwarm },
+		{ TEXT("laserzirkel"), ECue::WeaponLaserzirkel }, { TEXT("blitzableiter"), ECue::WeaponBlitzableiter },
+		{ TEXT("gravgun"), ECue::WeaponGravgun }, { TEXT("frost"), ECue::WeaponFrost },
+		{ TEXT("spore"), ECue::WeaponSpore }, { TEXT("photon"), ECue::WeaponPhoton },
+		{ TEXT("arc"), ECue::WeaponArc }, { TEXT("needle"), ECue::WeaponNeedle },
+		{ TEXT("vortex"), ECue::WeaponVortex }, { TEXT("starfall"), ECue::WeaponStarfall },
+		{ TEXT("leg_rheingold"), ECue::WeaponLegRheingold }, { TEXT("leg_neroberg"), ECue::WeaponLegNeroberg },
+		{ TEXT("leg_thermal"), ECue::WeaponLegThermal }, { TEXT("giftblick"), ECue::WeaponGiftblick },
+		{ TEXT("brandmauer_schildstoss"), ECue::WeaponBrandmauerSchildstoss },
+		{ TEXT("brandmauer_ordnungsgewehr"), ECue::WeaponBrandmauerOrdnungsgewehr },
+	};
+	if (const ECue* Cue = WeaponCues.Find(Id))
+	{
+		return *Cue;
+	}
 	if (const FStarter* Starter = Starters().Find(Id))
 	{
 		return Starter->Cue;

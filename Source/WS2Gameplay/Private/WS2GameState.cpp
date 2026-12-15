@@ -106,8 +106,12 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, BossPhase);
 	DOREPLIFETIME(AWS2GameState, BossTask);
 	DOREPLIFETIME(AWS2GameState, BossCounter);
+	DOREPLIFETIME(AWS2GameState, BossArenaState);
+	DOREPLIFETIME(AWS2GameState, BossArenaName);
+	DOREPLIFETIME(AWS2GameState, BossAddAI);
 	DOREPLIFETIME(AWS2GameState, BossWorldPos);
 	DOREPLIFETIME(AWS2GameState, BossWarnings);
+	DOREPLIFETIME(AWS2GameState, SpawnTelegraphs);
 	DOREPLIFETIME(AWS2GameState, ArenaName);
 	DOREPLIFETIME(AWS2GameState, ArenaId);
 	DOREPLIFETIME(AWS2GameState, ArenaMods);
@@ -149,6 +153,12 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.BossPhase = BossPhase;
 	OutState.BossTask = BossTask;
 	OutState.BossCounter = BossCounter;
+	OutState.BossArenaName = BossArenaName;
+	OutState.BossArenaEffect = BossArenaState == TEXT("burn") ? TEXT("Brennender Boden: ständiger Schaden, bleib in Bewegung")
+		: BossArenaState == TEXT("pull") ? TEXT("Sog zur Bossmitte: arbeite gegen den Zug an")
+		: BossArenaState == TEXT("slow") ? TEXT("Schwerkraftfeld: du bist langsamer, Adds schneller")
+		: BossArenaState == TEXT("overdrive") ? TEXT("Überlastung: Boss feuert schneller und härter")
+		: TEXT("");
 	OutState.ArenaName = ArenaName;
 	OutState.ArenaMods = ArenaMods;
 	OutState.Status = Status;

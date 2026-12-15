@@ -39,6 +39,10 @@ public:
 	int32 GetPunchCount() const { return PunchCount; }
 	int32 GetBossFrames() const { return BossFrames; }
 	int32 GetDollyBands() const { return DollyBands; }
+	/** Third-person follow view along the screen-up axis. */
+	void ToggleThirdPerson();
+	void SetThirdPerson(bool bEnabled) { bThirdPerson = bEnabled; }
+	bool IsThirdPerson() const { return bThirdPerson; }
 
 private:
 	float ComputeHeight(int32 AliveEnemies) const;
@@ -60,6 +64,8 @@ private:
 	FVector2D PreviousPlayerPosition = FVector2D::ZeroVector;
 	FVector2D Lead = FVector2D::ZeroVector;
 	float BossBlend = 0.f;
+	float ThirdBlend = 0.f;
+	bool bThirdPerson = false;
 	bool bFrameInitialized = false;
 	FWS2CameraImpact ActiveImpact;
 	double ImpactStartedAt = 0.0;

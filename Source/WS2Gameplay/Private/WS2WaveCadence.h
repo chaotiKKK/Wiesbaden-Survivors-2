@@ -81,6 +81,7 @@ namespace WS2::WaveCadence
 	int32 QueuePicks(int32 Wave, float DurationSeconds, int32 PlayerCount, bool bCadence, bool bBossWave);
 	float EnemyHealthScale(int32 Wave, int32 PlayerCount);
 	float EnemyDamageScale(int32 Wave, int32 PlayerCount);
+	float EnemySpeedScale(int32 Wave);
 
 	/**
 	 * One owner for every enemy hit that ships as a flat number: bolt, ranged

@@ -38,6 +38,10 @@ struct FWS2WeaponFx
 	UPROPERTY() float StartHeight = 72.f;
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 	UPROPERTY() EWS2WeaponFxKind Kind = EWS2WeaponFxKind::Muzzle;
+	/** Weapon that emitted this effect; empty falls back to the style palette. */
+	UPROPERTY() FName WeaponId = NAME_None;
+	UPROPERTY() int32 PaletteKey = 0;
+	UPROPERTY() FLinearColor Color = FLinearColor::White;
 	// Slot 0 keeps the full muzzle flash; ring weapons only show a small signal.
 	UPROPERTY() int32 SourceSlot = INDEX_NONE;
 	// Nearby, nearly simultaneous defeats may share one marker and splash.

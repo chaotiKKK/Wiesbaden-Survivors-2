@@ -33,6 +33,7 @@ namespace WS2Settings
 		ShopReroll,
 		ShopSkip,
 		Pause,
+		CameraToggle,
 		PadEvade,
 		PadAbility,
 		Count

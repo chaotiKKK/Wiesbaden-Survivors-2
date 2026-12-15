@@ -11,6 +11,7 @@
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
+#include "WS2Progression.h"
 #include "WS2WeaponFusion.h"
 #include "WS2WaveDirector.h"
 
@@ -85,7 +86,7 @@ bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 	if ((Version != 1 && Version != CurrentVersion) || (Version == 1 && bWeaponFusionEnabled)
 		|| !RunId.IsValid() || Generation <= 0 || Generation >= MAX_int64
 		|| NextWave < (bLanContinuation ? 1 : 2) || NextWave > UWS2WaveDirector::FullWaves || Materials < 0 || Kills < 0
-		|| Level < 1 || Level > 100000 || Xp < 0 || Xp >= XpNext || XpNext != (Level == 1 ? 6 : 6 + Level * 4)
+		|| Level < 1 || Level > 100000 || Xp < 0 || Xp >= XpNext || XpNext != WS2::Progression::NextLevelXp(Level)
 		|| Rerolls < 0 || Rerolls > 1000000 || ShopRevision < 0 || ShopRevision > 1000020 || ItemsApplied < 0
 		|| LevelUpShops < 0 || PeakEnemies < 0 || RosterRng == 0 || PlacementRng == 0)
 	{

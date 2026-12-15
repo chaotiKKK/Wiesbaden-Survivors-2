@@ -647,29 +647,10 @@ void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)
 			const double Angle = (2.0 * UE_PI * Segment / MortarCircleSegments) - UE_PI * 0.5;
 			return Center + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius;
 		};
-		const double FuseSegments = MortarCircleSegments * FMath::Clamp(Remaining / Duration, 0.0, 1.0);
-		for (int32 Segment = 0; Segment < MortarCircleSegments; ++Segment)
-		{
-			const FVector2D From = RingPoint(Cue.Radius, Segment);
-			const FVector2D To = RingPoint(Cue.Radius, Segment + 1);
-			Projection.AddBar(Outline, From, To, Stroke + 3.2, MortarAlertFaceZ - 2.0);
-			Projection.AddBar(Ring, From, To, Stroke, MortarAlertFaceZ);
-			if (Segment < FuseSegments)
-			{
-				const double FuseRadius = Cue.Radius * 0.83;
-				Projection.AddBar(Fuse, RingPoint(FuseRadius, Segment),
-					RingPoint(FuseRadius, FMath::Min(static_cast<double>(Segment + 1), FuseSegments)),
-					2.2, MortarAlertFaceZ);
-			}
-		}
+		// Ground attack warnings are boss-only by design. A mortar keeps its
+		// airborne shell and fuse sparks, but no landing circle on the floor.
 		if (Cue.bImpacted)
 		{
-			for (int32 Cardinal = 0; Cardinal < 4; ++Cardinal)
-			{
-				const double Segment = Cardinal * MortarCircleSegments / 4.0;
-				Projection.AddBar(Fuse, RingPoint(Cue.Radius * 0.91, Segment),
-					RingPoint(Cue.Radius * (1.0 + Flash * 0.22), Segment), 2.0 + 2.0 * Flash, MortarAlertFaceZ + 0.5);
-			}
 			continue;
 		}
 

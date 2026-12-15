@@ -155,6 +155,12 @@ public:
 	/** Player position in arena space (top-left origin), used by the simulation. */
 	FVector2D GetArenaPos() const;
 	void SetLanReconnectParked(bool bPark);
+	/** Campaign-proof harness only: auto-aim prefers a living boss in weapon reach. */
+	void SetProofBossFocus(bool bEnabled, bool bClearCloseAdds)
+	{
+		bProofBossFocus = bEnabled;
+		bProofClearCloseAdds = bClearCloseAdds;
+	}
 	FVector2D GetAimDir() const { return AimDir; }
 	/** Instantaneous movement direction of the last step; used for manual throws so they do not lag behind the smoothed aim. */
 	FVector2D GetLastMoveDirection() const { return LastMoveDirection; }
@@ -452,6 +458,8 @@ private:
 	FVector2D AimDir = FVector2D(1.f, 0.f);
 
 	FVector2D AimTarget = FVector2D::ZeroVector;
+	bool bProofBossFocus = false;
+	bool bProofClearCloseAdds = false;
 	float Radius = 34.f;
 	float FireAnimTime = 0.f;
 	float RegenProofElapsed = -1.f;

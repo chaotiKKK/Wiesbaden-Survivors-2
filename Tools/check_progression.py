@@ -137,7 +137,9 @@ def health_scale(wave: int) -> float:
 
 
 def damage_scale(wave: int) -> float:
-    return read_ramp("DamageBase") + read_ramp("DamagePerWave") * (min(max(wave, 1), 20) - 1)
+    w = min(max(wave, 1), 20)
+    return (read_ramp("DamageBase") + read_ramp("DamagePerWave") * (w - 1)
+            + read_ramp("LateDamagePerWave") * max(0, w - 5))
 
 
 class Rules:
@@ -382,6 +384,8 @@ def main() -> int:
         "der Stufenbonus nutzt dieselbe Grenze": 'Pawn->ApplyStat(TEXT("dmgP"), 1.f)' in gamemode,
         "ApplyStat begrenzt jeden positiven Gewinn": "WS2::Progression::ClampGain(Id, GetStatValue(Id), Amount)" in player,
         "der Shop nimmt den Wellenpreis": "WS2::Progression::ItemPriceAtWave(Item.Price, Wave)" in merchant,
+        "Nahkampf-Start bekommt fruehe passende Waffenangebote": "bMeleeStarter && Wave < TierTwoWave" in merchant,
+        "Proof-Bot fokussiert lebende Bosse": "FindProofFocusTarget(" in player,
         "die Abschwächung steht im Header": "RepeatDecay" in header,
     }
     for name, ok in wiring.items():

@@ -37,6 +37,10 @@ namespace WS2WeaponVisual
 
 	const FStyle& Profile(EWS2WeaponStyle Style);
 	EWS2WeaponStyle StyleFor(const FString& Id, const FString& Kind, const FString& Element);
+	/** Unique weapon color from weapons.json, with the style tint as fallback. */
+	FLinearColor WeaponColor(const FString& Id, EWS2WeaponStyle Style);
+	/** Stable 1-based per-weapon palette key for visual effect layers; 0 for style default. */
+	int32 PaletteIndex(const FString& Id);
 	FString ModelId(const FString& Id, EWS2WeaponStyle Style);
 	FString StarterMeshPath(const FString& ModelId);
 	/** Mesh path for a fused weapon built from the given recipe id; empty if unknown. */

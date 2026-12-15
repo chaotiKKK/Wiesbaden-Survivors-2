@@ -640,6 +640,16 @@ void AWS2GameMode::StartRun()
 	}
 	PendingLevelUps = 0;
 	SoloRunId = Resume ? Resume->RunId : FGuid::NewGuid();
+	if (!Resume)
+	{
+		// An explicit strategy-proof seed gives the same merchant sequence;
+		// without it a run keeps a fresh merchant draw like normal play.
+		int32 ProofRunSeed = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofrunseed="), ProofRunSeed))
+		{
+			SoloRunId = FGuid(0x57533232, 0x42616C61, 0x6E636550, static_cast<uint32>(ProofRunSeed));
+		}
+	}
 	bRunStarted = true;
 	State.RunSerial = ++RunSerial;
 	for (AWS2PlayerPawn* Pawn : PlayerPawns)
@@ -1386,9 +1396,30 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		State.BossPhase = bNamedBoss ? Crowd->GetActiveBossPhase() + 1 : 0;
 		State.BossTask.Reset();
 		State.BossCounter.Reset();
+		State.BossArenaName.Reset();
+		State.BossArenaEffect.Reset();
+		State.BossArenaCode.Reset();
 		if (bNamedBoss)
 		{
 			Crowd->GetActiveBossTask(State.BossTask, State.BossCounter);
+			FString ArenaState, ArenaLabel, AddAIRole;
+			if (Crowd->GetActiveBossArenaInfo(ArenaState, ArenaLabel, AddAIRole))
+			{
+				State.BossArenaName = ArenaLabel;
+				State.BossArenaCode = ArenaState;
+				State.BossArenaEffect = ArenaState == TEXT("burn") ? TEXT("Brennender Boden: ständiger Schaden, bleib in Bewegung")
+					: ArenaState == TEXT("pull") ? TEXT("Sog zur Bossmitte: arbeite gegen den Zug an")
+					: ArenaState == TEXT("slow") ? TEXT("Schwerkraftfeld: du bist langsamer, Adds schneller")
+					: ArenaState == TEXT("overdrive") ? TEXT("Überlastung: Boss feuert schneller und härter")
+					: FString();
+			}
+			if (NetState) { NetState->BossAddAI = AddAIRole; }
+		}
+		if (NetState)
+		{
+			NetState->BossArenaState = bNamedBoss && !State.BossArenaCode.IsEmpty() ? FName(*State.BossArenaCode) : NAME_None;
+			NetState->BossArenaName = State.BossArenaName;
+			if (!bNamedBoss) { NetState->BossAddAI.Reset(); }
 		}
 		if (Camera)
 		{
@@ -1501,6 +1532,7 @@ void AWS2GameMode::UpdateNetState()
 	NetState->BossPhase = State.BossPhase;
 	NetState->BossTask = State.BossTask;
 	NetState->BossCounter = State.BossCounter;
+	NetState->BossArenaName = State.BossArenaName;
 	NetState->ArenaName = State.ArenaName;
 	NetState->ArenaMods = State.ArenaMods;
 	NetState->ArenaExtent = Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f);
@@ -2544,7 +2576,7 @@ void AWS2GameMode::AddKill(int32 Xp)
 	{
 		State.Xp -= State.XpNext;
 		++State.Level;
-		State.XpNext = 6 + State.Level * 4;
+		State.XpNext = WS2::Progression::NextLevelXp(State.Level);
 		for (AWS2PlayerPawn* Pawn : PlayerPawns)
 		{
 			if (IsValid(Pawn))

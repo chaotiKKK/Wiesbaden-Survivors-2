@@ -128,7 +128,7 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
     Mode->PerfRequest = 1; // Never create a real solo checkpoint from this test.
     Mode->State.bPersonalMaterials = true;
     Mode->AddMaterials(1000);
-    Mode->AddKill(20); // exactly two levels: thresholds 6 and 14
+    Mode->AddKill(200); // exactly two levels: thresholds 80 and 105
     TestEqual(TEXT("both earned levels remain pending"), Mode->PendingLevelUps, 2);
     TestTrue(TEXT("guest can earn personal harvest"), B->ApplyStat(TEXT("harvest"), 3.f));
     const int32 HostBeforeHarvest = Mode->GetMaterialBalance(A);

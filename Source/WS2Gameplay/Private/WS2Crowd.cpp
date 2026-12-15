@@ -1385,7 +1385,7 @@ FVector2D AWS2Crowd::ResolveWaveSpawnPosition(const FVector2D& Position, float R
 }
 
 int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite, bool bResolvedPosition,
-	float HealthScale, float DamageScale)
+	float HealthScale, float DamageScale, float SpeedScale)
 {
 	if (!IsValid(Arena) || Position.ContainsNaN() || !FMath::IsFinite(Def.Radius) || Def.Radius <= 0.f)
 	{
@@ -1413,7 +1413,7 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	Enemy.MaxHp = FMath::Max(1.f, Def.Hp * HealthScale);
 	Enemy.Hp = Enemy.MaxHp;
 	Enemy.Radius = Def.Radius;
-	Enemy.Speed = Def.Speed;
+	Enemy.Speed = Def.Speed * FMath::Max(0.05f, SpeedScale);
 	Enemy.Damage = Def.Dmg * DamageScale;
 	Enemy.DamageScale = DamageScale;
 	Enemy.Armor = Def.Armor;
@@ -1622,6 +1622,25 @@ bool AWS2Crowd::GetActiveBossTask(FString& OutTask, FString& OutCounter) const
 	}
 	OutTask.Reset();
 	OutCounter.Reset();
+	return false;
+}
+
+bool AWS2Crowd::GetActiveBossArenaInfo(FString& OutState, FString& OutName, FString& OutAddAI) const
+{
+	const auto& Bosses = WS2::FDatabase::Get().Bosses;
+	for (const FBossRuntime& Runtime : BossRuntimes)
+	{
+		if (Runtime.bDefeated || Runtime.Hp <= 0.f || !Bosses.IsValidIndex(Runtime.BossDefIndex)) continue;
+		const WS2::FBossDef& Def = Bosses[Runtime.BossDefIndex];
+		if (!Def.Phases.IsValidIndex(Runtime.Phase)) continue;
+		OutState = Def.Phases[Runtime.Phase].ArenaState;
+		OutName = Def.Phases[Runtime.Phase].ArenaName;
+		OutAddAI = Def.Phases[Runtime.Phase].AddAI;
+		return true;
+	}
+	OutState.Reset();
+	OutName.Reset();
+	OutAddAI.Reset();
 	return false;
 }
 
@@ -2083,6 +2102,76 @@ bool AWS2Crowd::FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2
 	return true;
 }
 
+bool AWS2Crowd::FindAliveBossInReach(const FVector2D& From, float MaxRange, FVector2D& OutPosition) const
+{
+	double BestDistSq = TNumericLimits<double>::Max();
+	int32 BestIndex = INDEX_NONE;
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		const FEnemy& Enemy = Enemies[Index];
+		if (!Enemy.bAlive || !Enemy.bBoss)
+		{
+			continue;
+		}
+		const double DistSq = FVector2D::DistSquared(From, Enemy.Pos);
+		if (DistSq > FMath::Square(static_cast<double>(MaxRange + Enemy.Radius)) || DistSq >= BestDistSq)
+		{
+			continue;
+		}
+		BestDistSq = DistSq;
+		BestIndex = Index;
+	}
+	if (BestIndex == INDEX_NONE)
+	{
+		return false;
+	}
+	OutPosition = Enemies[BestIndex].Pos;
+	return true;
+}
+
+bool AWS2Crowd::FindProofFocusTarget(const FVector2D& From, float Reach, float AddThreatRange, FVector2D& OutPosition) const
+{
+	// Proof bot: a living boss in reach gets the attack, so measured boss
+	// kill times show the build's damage instead of the add horde. A small
+	// close-add guard (non-melee) only clears enemies about to touch the bot.
+	if (AddThreatRange > 0.f)
+	{
+		double BestThreatSq = TNumericLimits<double>::Max();
+		int32 BestThreat = INDEX_NONE;
+		for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+		{
+			const FEnemy& Enemy = Enemies[Index];
+			if (!Enemy.bAlive || Enemy.bBoss)
+			{
+				continue;
+			}
+			const double DistSq = FVector2D::DistSquared(From, Enemy.Pos);
+			if (DistSq > FMath::Square(static_cast<double>(AddThreatRange + Enemy.Radius)) || DistSq >= BestThreatSq)
+			{
+				continue;
+			}
+			BestThreatSq = DistSq;
+			BestThreat = Index;
+		}
+		if (BestThreat != INDEX_NONE)
+		{
+			OutPosition = Enemies[BestThreat].Pos;
+			return true;
+		}
+	}
+	if (FindAliveBossInReach(From, Reach, OutPosition))
+	{
+		return true;
+	}
+	const int32 Index = FindNearestEnemyIndex(From, Reach, -1.f, false);
+	if (Index == INDEX_NONE)
+	{
+		return false;
+	}
+	OutPosition = Enemies[Index].Pos;
+	return true;
+}
+
 bool AWS2Crowd::FindBestPierceTarget(const FVector2D& From, float MaxRange, float ProjectileClearance,
 	int32 MaxPierce, FVector2D& OutPosition, FVector2D* OutVelocity) const
 {
@@ -2436,6 +2525,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 		UpdateLocalCitySightlines(DeltaSeconds, bBossDefeatShot);
 		RenderWeaponEffects(NetWeaponFx);
 		RenderEnemyDefeats(NetWeaponFx);
+		RenderSpawnTelegraphs();
 #if !UE_BUILD_SHIPPING
 		// Dev-only client check: every replicated stream must be drawn from the
 		// pipe of its own ring slot on this client, not from a stale world point.
@@ -2530,7 +2620,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	StepEnemyNavigationProof(Dt);
 	for (const FBossSummonRequest& Summon : BossSummons)
 	{
-		SummonForBoss(Summon.Origin, Summon.Id, Summon.DamageScale);
+		SummonForBoss(Summon.Origin, Summon.Id, Summon.DamageScale, Summon.AddAI);
 	}
 	BossSummons.Reset();
 	if (!bCoverProof)
@@ -2554,6 +2644,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	RenderMeleeCues(MeleeCues);
 	RenderShooterCues(ShooterCues);
 	RenderMortarCues(MortarCues);
+	RenderSpawnTelegraphs();
 	const float Now = GetWorld()->GetTimeSeconds();
 	HealCues.RemoveAll([Now](const FWS2EnemyHealCue& Cue) { return Now - Cue.StartedAt >= WS2EnemyHeal::Life; });
 	RenderHealCues(HealCues);
@@ -2610,6 +2701,16 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 	static const bool bTraceSlowMove = FParse::Param(FCommandLine::Get(), TEXT("ws2slowtrace"));
 	static int32 SlowMoveTraceCount = 0;
 	static double NextSlowMoveTraceAt = 0.0;
+	UpdateBossArena(Dt);
+	FString BossArenaState;
+	FString BossArenaName;
+	FString BossArenaAddAI;
+	if (!GetActiveBossArenaInfo(BossArenaState, BossArenaName, BossArenaAddAI)) { BossArenaState.Reset(); }
+	FVector2D BossAnchor = Arena ? Arena->GetCenter() : FVector2D::ZeroVector;
+	for (const FEnemy& BossCandidate : Enemies)
+	{
+		if (BossCandidate.bAlive && BossCandidate.bBoss) { BossAnchor = BossCandidate.Pos; break; }
+	}
 	TArray<int32> Neighbors;
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 	{
@@ -2728,13 +2829,59 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		else if (Enemy.bBoss)
 		{
 			bSeekPlayer = true;
-			SpeedMul = 0.65f;
+			SpeedMul = BossArenaState == TEXT("overdrive") ? 0.82f : 0.65f;
 		}
 		else
 		{
 			const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
+			const FString AddAI = Enemy.BossAddAI.ToString();
 			bSeekPlayer = true;
-			if (Def.AI == TEXT("orbit"))
+			if (BossArenaState == TEXT("slow")) { SpeedMul *= 1.12f; }
+			if (AddAI == TEXT("flanker"))
+			{
+				bSeekPlayer = false;
+				const FVector2D Tangent(-ChaseDir.Y, ChaseDir.X);
+				const float Side = (Index & 1) ? 1.f : -1.f;
+				const float Radial = FMath::Clamp((Dist - 390.f) / 260.f, -1.f, 1.f);
+				MoveDir = (Tangent * Side + ChaseDir * Radial).GetSafeNormal();
+				SpeedMul = 1.18f;
+			}
+			else if (AddAI == TEXT("orbiter"))
+			{
+				bSeekPlayer = false;
+				const FVector2D Tangent(-ChaseDir.Y, ChaseDir.X);
+				const float Side = (Index & 1) ? 1.f : -1.f;
+				const float Radial = FMath::Clamp((Dist - 300.f) / 210.f, -1.f, 1.f);
+				MoveDir = (Tangent * Side * 1.15f + ChaseDir * Radial).GetSafeNormal();
+				SpeedMul = 1.04f;
+			}
+			else if (AddAI == TEXT("bomber"))
+			{
+				// Fast pressure add: closes distance quickly, still body-blocked by the pack.
+				bSeekPlayer = true;
+				SpeedMul = 1.32f;
+			}
+			else if (AddAI == TEXT("guardian"))
+			{
+				// Stays between the boss and the player, circling slowly around the boss.
+				bSeekPlayer = false;
+				const FVector2D GuardPos = BossAnchor + (PlayerPos - BossAnchor).GetSafeNormal() * 185.f;
+				const FVector2D ToGuard = GuardPos - Enemy.Pos;
+				if (ToGuard.SizeSquared() > FMath::Square(34.f))
+				{
+					MoveDir = ToGuard.GetSafeNormal();
+					SpeedMul = 1.02f;
+				}
+				else
+				{
+					bSeekPlayer = true;
+					SpeedMul = 0.55f;
+				}
+			}
+			if (!AddAI.IsEmpty())
+			{
+			}
+			else if (Def.AI == TEXT("orbit"))
 			{
 				bSeekPlayer = false;
 				const FVector2D Tangent(-ChaseDir.Y, ChaseDir.X);
@@ -2976,7 +3123,54 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	}
 }
 
-void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale)
+void AWS2Crowd::UpdateBossArena(float Dt)
+{
+	if (!Arena || Dt <= 0.f || (GameMode && (GameMode->IsShopOpen() || GameMode->HasFinishedRun())))
+	{
+		return;
+	}
+	FString ArenaState, ArenaName, AddAI;
+	if (!GetActiveBossArenaInfo(ArenaState, ArenaName, AddAI) || ArenaState.IsEmpty())
+	{
+		return;
+	}
+	FVector2D BossPos = Arena->GetCenter();
+	for (const FEnemy& Enemy : Enemies)
+	{
+		if (Enemy.bAlive && Enemy.bBoss)
+		{
+			BossPos = Enemy.Pos;
+			break;
+		}
+	}
+	if (ArenaState == TEXT("burn"))
+	{
+		for (AWS2PlayerPawn* Pawn : Players)
+		{
+			if (IsValid(Pawn) && !Pawn->bDown)
+			{
+				Pawn->ApplyContactDamage(1.7f * Dt, EWS2IncomingDamage::Poison, Pawn->GetArenaPos() - BossPos);
+			}
+		}
+	}
+	else if (ArenaState == TEXT("pull"))
+	{
+		for (AWS2PlayerPawn* Pawn : Players)
+		{
+			if (!IsValid(Pawn) || Pawn->bDown) continue;
+			FVector2D Pos = Pawn->GetArenaPos();
+			const FVector2D ToBoss = BossPos - Pos;
+			if (ToBoss.SizeSquared() > FMath::Square(90.f))
+			{
+				Pos += ToBoss.GetSafeNormal() * 82.f * Dt;
+				Arena->ResolveCircle(Pos, Pawn->GetRadius());
+				Pawn->SetActorLocation(FVector(Pos.X, Pos.Y, 42.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
+	}
+}
+
+void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale, const FString& AddAI)
 {
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const WS2::FEnemyDef* Minion = Db.FindEnemy(SummonId);
@@ -2991,10 +3185,14 @@ void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId, 
 	for (int32 i = 0; i < 2; ++i)
 	{
 		const FVector2D Offset(Rng.Range(-120.f, 120.f), Rng.Range(-120.f, 120.f));
-		SpawnEnemy(*Minion, Origin + Offset, false, false, 1.f, DamageScale);
+		const int32 Slot = SpawnEnemy(*Minion, Origin + Offset, false, false, 1.f, DamageScale);
+		if (Enemies.IsValidIndex(Slot))
+		{
+			Enemies[Slot].BossAddAI = FName(*AddAI);
+		}
 	}
-	UE_LOG(LogWS2Crowd, Display, TEXT("BOSS SUMMON id=%s damageScale=%.3f"),
-		*Minion->Id, DamageScale);
+	UE_LOG(LogWS2Crowd, Display, TEXT("BOSS SUMMON id=%s damageScale=%.3f addAI=%s"),
+		*Minion->Id, DamageScale, *AddAI);
 }
 
 void AWS2Crowd::FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
@@ -3404,7 +3602,7 @@ int32 AWS2Crowd::DamageChain(const FVector2D& From, float Damage, int32 Links, f
 		}
 		AlreadyHit.Add(Best);
 		EmitWeaponFx(EWS2WeaponFxKind::Link, Style, Cursor, Enemies[Best].Pos, 0.f, 0.f,
-			Hits == 0 ? VisualOrigin : nullptr);
+			Hits == 0 ? VisualOrigin : nullptr, INDEX_NONE, FName(*Origin));
 		const float RemovedHp = DamageEnemy(Best, Damage * FMath::Pow(0.82f, static_cast<float>(Link)), bCrit,
 			(Enemies[Best].Pos - Cursor).GetSafeNormal(), 0.f, Element, 0.f, 0.f, StunTime, ArmorPierce, false, Style, nullptr, Shooter, true, Origin);
 		if (DamageDealt)
@@ -3712,7 +3910,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			{
 				const FVector2D Contact = Projectile.Pos;
 				const FVector WorldContact = ProjectileViewPosition(Projectile);
-				EmitWeaponFx(EWS2WeaponFxKind::CrateBurst, Projectile.Style, Contact, Contact, Projectile.BlastRadius, 0.f, &WorldContact);
+				EmitWeaponFx(EWS2WeaponFxKind::CrateBurst, Projectile.Style, Contact, Contact, Projectile.BlastRadius, 0.f, &WorldContact, INDEX_NONE, FName(*Projectile.Origin));
 				MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::CrateBreak), WorldContact);
 				float RemovedHp = 0.f;
 				const uint64 SavedProofShot = WeaponProofActiveShot;
@@ -3813,7 +4011,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			}
 			if (Projectile.BlastRadius > 0.f)
 			{
-				EmitWeaponFx(EWS2WeaponFxKind::Ring, Projectile.Style, EnemyOrigin, EnemyOrigin, Projectile.BlastRadius);
+				EmitWeaponFx(EWS2WeaponFxKind::Ring, Projectile.Style, EnemyOrigin, EnemyOrigin, Projectile.BlastRadius, 0.f, nullptr, INDEX_NONE, FName(*Projectile.Origin));
 				DamageArea(EnemyOrigin, Projectile.BlastRadius, Projectile.Damage * 0.6f, false,
 					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f, DamageDealt, Projectile.Style,
 					false, 0.f, Projectile.Shooter.Get(), 0, Projectile.Origin, Projectile.SlowStrength);
@@ -3875,7 +4073,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				const bool bWater = Projectile.Style == EWS2WeaponStyle::Water;
 				const EWS2WeaponFxKind Kind = bWater ? EWS2WeaponFxKind::CoverSplash : EWS2WeaponFxKind::CoverSpark;
 				const FVector WorldAnchor(Arena->ArenaToWorld(Wall.Point), ProjectileViewPosition(Projectile).Z);
-				EmitWeaponFx(Kind, Projectile.Style, Wall.Point, Wall.Point + Wall.Normal * 30.0, 0.f, 0.f, &WorldAnchor);
+				EmitWeaponFx(Kind, Projectile.Style, Wall.Point, Wall.Point + Wall.Normal * 30.0, 0.f, 0.f, &WorldAnchor, INDEX_NONE, FName(*Projectile.Origin));
 				++ProjectileWallHits;
 				const double Now = GetWorld()->GetTimeSeconds();
 				double& LastCoverCueAt = bWater ? LastCoverSplashAt : LastCoverRicochetAt;
@@ -4223,6 +4421,19 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	const float Mitigated = MitigateEnemyDamage(Remaining, Enemy.Armor, ArmorPierce);
 	const float MarkMultiplier = Enemy.AbilityMarkTime > 0.f ? 1.f + Enemy.AbilityMarkBonus : 1.f;
 	float Applied = Mitigated * MarkMultiplier;
+	if (!Enemy.bBoss && Enemy.BossAddAI != TEXT("guardian"))
+	{
+		// A living guardian add shields nearby adds and the boss with a damage aura.
+		for (const FEnemy& Other : Enemies)
+		{
+			if (Other.bAlive && Other.BossAddAI == TEXT("guardian")
+				&& FVector2D::DistSquared(Other.Pos, Enemy.Pos) <= FMath::Square(360.f))
+			{
+				Applied *= 0.78f;
+				break;
+			}
+		}
+	}
 	const auto& Bosses = WS2::FDatabase::Get().Bosses;
 	if (Enemy.bBoss && Bosses.IsValidIndex(Enemy.BossIndex))
 	{
@@ -4274,7 +4485,7 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 			const float ImpactSize = (bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f)) * ImpactMoveScale;
 			EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
 				Surface.Point, Surface.Point + (bBlocked ? Surface.Ricochet : Dir) * 30.f,
-				ImpactSize, static_cast<float>(Projectile->Silhouette), &Impact);
+				ImpactSize, static_cast<float>(Projectile->Silhouette), &Impact, INDEX_NONE, FName(*EffectiveOrigin));
 			static const bool bTraceVfx = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilevfxtrace"));
 			if (bTraceVfx)
 			{
@@ -4286,7 +4497,7 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		else if (bEmitContact)
 		{
 			EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
-				Contact, Contact + Dir * (bBlocked ? -30.f : 30.f), bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f));
+				Contact, Contact + Dir * (bBlocked ? -30.f : 30.f), bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f), 0.f, nullptr, INDEX_NONE, FName(*EffectiveOrigin));
 		}
 		if (bCriticalImpact)
 		{
