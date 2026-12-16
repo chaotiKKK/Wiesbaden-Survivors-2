@@ -1,3 +1,36 @@
+## Release 1.1.32 (16. Dezember 2026)
+
+Version 1.1.32 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.32
+Tag `v1.1.32` zeigt auf den Release-Commit im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Die API-Prüfung nach dem Upload wird hier ergänzt.
+Neu: Späte Nahkampf-Horden ab Welle 13 (+5 % HP je Welle, Welle 20: +40 %),
+Splitterlinge skalieren ab Welle 13 mit; Waffen, Basis-HP und Wellen 1–12
+bleiben wie in 1.1.31. Details: [Docs/Release-1.1.32.md](Docs/Release-1.1.32.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.32.zip` (SHA-256
+`3945873FCEE41D882582345C294742057559169DF393D177A87A603B8E4859D9`,
+454.222.809 Bytes), Debug-Symbole (75.175.975 Bytes, SHA-256
+`908625D14557762BFE2FFD592D26C7FF1F60D788CAD08E3529D3529F6126AFD3`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`DC446AA3B341B8D96EBC652F586C4E40ABAA23E8FAA6E21912A1D809E5046955`);
+Android-ARM64-APK `D:/WS2-Android-1.1.32/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `29DADDDD9A8805A9AC57796D58EFBD0A0B6FA05C79010FC12C226918F718C5CF`,
+297.284.411 Bytes, Versionscode 49, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
+targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3` /
+`BUILD SUCCESSFUL` (`Build/release_all_1.1.32_local.log`), Paket `--verify`
+bestanden (`Build/package_verify_1.1.32.log`), Android `Android package
+verified` (`D:/WS2-Android-1.1.32/android-build.log`), Update-Simulation
+1.1.31 → 1.1.32 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+
+**Veröffentlicht:** folgt (Upload und API-Prüfung nach Commit/Tag/Push).
+
+**Messbeleg:** Proof-Läufe `Build/playtest_horde_20261216/final_v1132_20261216/`
+(Ranged Bollwerk Seed 81201 und Melee Petra Seed 2026 gewinnen Welle 20),
+Auswertung `audit_final_v1132.txt`, Bericht
+[Docs/Combat-Balancing-2026-12-16.md](Docs/Combat-Balancing-2026-12-16.md).
+
 ## Release 1.1.31 (16. Dezember 2026)
 
 Version 1.1.31 ist öffentlich:

@@ -717,7 +717,8 @@ private:
 	void FinishWaveApproachOnDeath(int32 EnemySlot, uint64 Life);
 	void AbortWaveApproaches();
 	/** Queues a summoner/boss-add spawn behind a visible hatched telegraph. */
-	void QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D& Position, float DamageScale, FName BossAddAI = NAME_None);
+	void QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D& Position, float DamageScale, FName BossAddAI = NAME_None,
+		float HealthScale = 1.f);
 	void AddLocalDamageNumber(const FVector& WorldLocation, float Amount, bool bCrit, float Radius);
 	void TickPendingCrowdSpawns();
 
@@ -726,6 +727,7 @@ private:
 		FString DefId;
 		FVector2D Position = FVector2D::ZeroVector;
 		float DamageScale = 1.f;
+		float HealthScale = 1.f;
 		FName BossAddAI = NAME_None;
 		EWS2SpawnTelegraphSource Source = EWS2SpawnTelegraphSource::Summoner;
 		double SpawnAt = 0.0;

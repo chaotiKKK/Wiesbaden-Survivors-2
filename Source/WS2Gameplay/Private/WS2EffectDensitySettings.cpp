@@ -18,8 +18,8 @@ namespace
 		{TEXT("minimal"), TEXT("MINIMAL")},
 	};
 	constexpr int32 ModeCount = UE_ARRAY_COUNT(Modes);
-	constexpr TCHAR SettingsSection[] = TEXT("WS2.Presentation");
-	constexpr TCHAR SettingsKey[] = TEXT("EffectDensity");
+	constexpr TCHAR DensitySettingsSection[] = TEXT("WS2.Presentation");
+	constexpr TCHAR DensitySettingsKey[] = TEXT("EffectDensity");
 
 	int32 FindMode(const FString& Value)
 	{
@@ -36,7 +36,7 @@ namespace
 	int32 LoadPreference()
 	{
 		FString Value;
-		if (GConfig && GConfig->GetString(SettingsSection, SettingsKey, Value, GGameUserSettingsIni))
+		if (GConfig && GConfig->GetString(DensitySettingsSection, DensitySettingsKey, Value, GGameUserSettingsIni))
 		{
 			const int32 Stored = FindMode(Value);
 			if (Stored != INDEX_NONE)
@@ -74,7 +74,7 @@ namespace
 	{
 		if (GConfig)
 		{
-			GConfig->SetString(SettingsSection, SettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);
+			GConfig->SetString(DensitySettingsSection, DensitySettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
 	}

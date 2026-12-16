@@ -7,7 +7,9 @@
 > [Nachtrag TTK-Spielbarkeit](#nachtrag-ttk-spielbarkeit-quellstand-16-dezember-2026)
 > sowie die Zusammensetzung und der Wellendruck aus dem
 > [Nachtrag Horden-Pass](#nachtrag-horden-pass-quellstand-16-dezember-2026)
-> (Range-Gewichte, Nahkampf-Packs, Wellen-Picks, `MaxAliveCap` 1024).
+> (Range-Gewichte, Nahkampf-Packs, Wellen-Picks, `MaxAliveCap` 1024). Der
+> [Nachtrag Spät-Horden-HP 1.1.32](#nachtrag-spät-horden-hp-1132-16-dezember-2026)
+> belegt den veröffentlichten 1.1.32-Stand.
 
 ## Ergebnis in Kurzform
 
@@ -614,3 +616,126 @@ kiterbarer Nahkampfblock; kein Oneshot gegen den Spieler. Grenze: Der alte
 Nahkampf-Proof mit Seed 81201 und Orbit-Strategie verliert auf dem Puls-Build in
 Welle 5–7; Petra gewinnt mit Seed 2026. Proof-Bot mit fester Strategie, kein
 menschlicher Spieltest.
+
+---
+
+## Nachtrag Spät-Horden-HP 1.1.32 (16. Dezember 2026)
+
+1.1.32 ändert nur die späten Wellen ab Welle 13. Basis-HP, Basis-HP-Kurve,
+Waffenwerte, Spawn-Gewichte und die Frühphase bleiben gegenüber 1.1.31 gleich.
+
+### Änderung
+
+- `WS2WaveCadence.cpp`/`.h`: `EnemyHealthScaleFor(BaseHp, Wave, PlayerCount)`
+  addiert für Horden-Typen mit Basis-HP <= 100 ab Welle 13 zusätzlich +5 % HP je
+  Welle (Welle 13: +5 %, Welle 20: +40 %). `IsLateHordeWave(Wave)` liefert ab
+  Welle 13 `true`. Schwere Einzelziele (`tank` 120, `elite` 145, `juggernaut`
+  140) bleiben auf der Basiskurve.
+- `WS2WaveDirector.cpp` nutzt `EnemyHealthScaleFor` für Spawn und Trace.
+- `WS2Crowd.cpp`: beschworene Splitterlinge (`shardling`) nutzen ab Welle 13
+  Wellen-HP und Wellen-Schaden. In Welle 1–12 bleiben sie bei 18 HP und
+  Schaden 1,0 wie in 1.1.31. Boss-Adds bleiben unskaliert (100/112/140 HP).
+- `WS2WaveEntryTest.cpp` prüft die neue Stufe. `Tools/check_wave_balance.py`
+  bildet die Spät-Horden-Stufe nach; der Bericht nennt +5 % je Welle ab Welle 13.
+- Build-Kollision behoben: anonyme Konstanten in
+  `WS2ImpactMotionSettings.cpp` und `WS2EffectDensitySettings.cpp` umbenannt
+  (sonst C2374/C2086 im Unity-Build).
+
+### Verworfene Zwischenstände (gemessen, nicht übernommen)
+
+| Versuch | Änderung | Messung | Entscheidung |
+|---|---|---|---|
+| tune1 | `HealthPerWave` 0,35 plus Basis-HP-Shifts | Ranged verliert W5 (102 Kills, 155,7 s); Melee gewinnt W20 (4864 Kills, 1096,6 s) | verworfen, Frühphase zu hart |
+| tune2 | Spät-Horden +5 %/Welle, aber Splitterlinge ab W9 skaliert | Ranged verliert W10 (726 Kills, 491,5 s); Melee gewinnt W20 (4933 Kills, 1050,4 s) | verworfen, W9/10-Splitterlinge 18 → 60 HP |
+| tune4 | Boss-Adds ab W13 voll skaliert | Ranged verliert W20 (1802,2 s) | verworfen, Bosskampf blockiert |
+| tune5 | Boss-Adds mit 35 % Anteil an der Skalierung | Melee bleibt in W20 über 500 s in Bossphase 1 (Schild-Adds 370,8 HP) | verworfen, Schildkampf blockiert |
+| tune6 | Spät-Horden +7 %/Welle | Ranged verliert W13 (1414 Kills); Melee gewinnt W20 | verworfen, zu hart ab W13 |
+| **Endstand** | **Spät-Horden +5 %/Welle, Splitterlinge erst ab W13, Boss-Adds unskaliert** | **beide Proof-Läufe gewinnen W20** | **übernommen** |
+
+### Finale Proof-Läufe (Quellstand 1.1.32, 16. Dezember 2026)
+
+Flags: `-ws2invuln=0 -ws2campaignproof -ws2campaignproofmove
+-ws2campaignproofevade -ws2campaignproofdeterministic -ws2campaignprooffixedhz=60
+-ws2campaignproofwaves=20 -ws2shot=-1 -ws2wavecadencetrace=1 -ws2damagetrace=1
+-ws2combattrace`; Arena `kurpark`; Ranged Seed 81201, Melee Seed 2026 mit
+`-ws2prooforbitang=2.0 -ws2prooforbitradius=220 -ws2proofbossorbitang=2.0`.
+Logs: `Build/playtest_horde_20261216/final_v1132_20261216/`, Auswertung
+`audit_final_v1132.txt`.
+
+| Lauf | Held | Strategie | Ergebnis | Kills (normal + Bosse) | Level | HP am Ende | Zeit s |
+|---|---|---|---|---:|---:|---:|---:|
+| `r_bollwerk_81201` | Bollwerk | ranged | victory wave=20 | 3498 + 4 | 22 | 357,60/368,20 | 1095,35 |
+| `s_petra_2026` | Petra | melee | victory wave=20 | 4765 + 4 | 26 | 371,12/371,12 | 983,20 |
+
+Boss-Tode Ranged: `bergbahn` 231,333 s, `sirenkollektiv` 492,050 s,
+`kochbrunnen` 797,550 s, `marktturm` 1095,333 s. Boss-Tode Melee: `bergbahn`
+148,000 s, `sirenkollektiv` 404,567 s, `kochbrunnen` 693,000 s, `marktturm`
+983,167 s.
+
+**Zusammensetzung (Roster beider Läufe):** 5730 Picks, davon 5658 Nahkampf
+(98,74 %), 68 Support (1,19 %) und 4 Fernkampf (0,070 %). Höchster
+Fernkampfanteil einer Welle: 0,42 % in W7 (1/238); W20: 0/158. Nahkampf-Horden
+stellen damit 98,7 % aller Spawns.
+
+**Blockauswertung normale Gegner (Treffer / TTK / 1-Treffer-Anteil):**
+
+| Lauf | Block | n | Ø Treffer | Ø TTK s | 1-Treffer |
+|---|---|---:|---:|---:|---:|
+| Ranged | 1–4 | 89 | 6,57 | 6,32 | 2,2 % |
+| Ranged | 5–9 | 609 | 8,13 | 7,23 | 1,6 % |
+| Ranged | 10–14 | 1026 | 6,03 | 3,40 | 4,5 % |
+| Ranged | 15–19 | 1685 | 6,13 | 2,92 | 4,1 % |
+| Ranged | 20 | 89 | 5,52 | 1,61 | 2,2 % |
+| Ranged | gesamt | 3498 | 6,45 | 3,86 | 3,7 % |
+| Melee | 1–4 | 209 | 4,32 | 3,11 | 1,0 % |
+| Melee | 5–9 | 985 | 5,05 | 2,37 | 5,0 % |
+| Melee | 10–14 | 1430 | 5,58 | 2,83 | 2,7 % |
+| Melee | 15–19 | 2087 | 4,71 | 1,30 | 4,2 % |
+| Melee | 20 | 54 | 3,78 | 0,28 | 9,3 % |
+| Melee | gesamt | 4765 | 5,02 | 2,05 | 3,8 % |
+
+**Vergleich zu 1.1.31 (gleiche Seeds, Auswertung `audit_v1131.txt`):**
+
+- Melee Block 15–19: Kills 2145 → 2087, Ø Treffer 4,04 → 4,71, Ø TTK
+  0,88 → 1,30 s (+48 %), 1-Treffer 8,7 % → 4,2 %. W20: 1-Treffer 11,3 % →
+  9,3 %, Ø Treffer 3,47 → 3,78. Der W20-Lauf war mit 30,4 s und 54 Kills kurz
+  (Boss starb nach 14 Angriffen mit dem +92-%-Schadensbuild); die W20-TTK von
+  0,28 s hat nur eine kleine Stichprobe und ist nicht mit dem 70-s-Lauf aus
+  1.1.31 vergleichbar. Die robuste Spätphase ist Block 15–19.
+- Ranged Block 15–19: Ø Treffer 5,41 → 6,13, Ø TTK 2,29 → 2,92 s,
+  1-Treffer 5,6 % → 4,1 %. W20: Ø Treffer 4,46 → 5,52, Ø TTK 1,45 → 1,61 s,
+  1-Treffer 6,9 % → 2,2 %.
+- Splitterlinge: Ranged gesamt 1,36 → 2,67 Treffer, 1-Treffer-Anteil 70–84 % →
+  32,6 % (14 von 43 stammen aus Welle 9–12 mit 18 HP). In Wellen ab 13 sind
+  Splitterlinge skaliert; in W20 kamen keine vor.
+- Gesamtschaden genommen: Ranged 3277,19 → 3402,15; Melee 7973,13 →
+  8231,84. Beide Läufe gewinnen weiter.
+
+**Waffenanteile und Schaden im Verhältnis zur Gegner-HP (normale Kills):**
+
+| Lauf | Waffenschaden | Gegner-HP der Kills | Verhältnis | Kills mit Waffen-Credit |
+|---|---:|---:|---:|---:|
+| Ranged | 1.103.462 | 603.745,9 | 182,8 % | 3469/3498 (99,2 %) |
+| Melee | 1.244.714 | 884.336,0 | 140,8 % | 4660/4765 (97,8 %) |
+
+- Ranged Schadensanteile: Schienenkanone 27,7 %, Noten-Sturm 25,6 %,
+  Blitzableiter 12,1 %, Löschwasserstrahl 12,0 %, Plasmawerfer 11,6 %,
+  Schrottkanone 11,1 %.
+- Melee Schadensanteile: Nunchaku 27,6 %, Kettensäge 23,1 %, Vorschlaghammer
+  18,4 %, Rundumhacker 10,9 %, Taschenmesser 10,4 %, Schraubenschlüssel 9,6 %.
+- Keine einzelne Waffe trägt den Lauf allein: Die beste Waffe hat 27,7 %
+  (Ranged) bzw. 27,6 % (Melee) Anteil; beide Läufe verteilen den Schaden auf
+  sechs Waffen. Das Verhältnis Waffenschaden zu Gegner-HP liegt über 100 %, weil
+  es auch Boss- und Support-Schaden enthält. Der Roster-HP-Pool beider Läufe
+  beträgt 1.146.515,5 (1.1.31: 999.464); die Kill-HP der normalen Kills beträgt
+  603.745,9 (Ranged) bzw. 884.336,0 (Melee).
+
+**Prüfungen:** Editor-Build `Result: Succeeded`
+(`Build/playtest_horde_20261216/build_final_stdout.log`); `python
+Tools/check_wave_balance.py --out
+Build/playtest_horde_20261216/final_balance.md` Exit 0 (W20 Schlurfer 9,83 s,
+Juggernaut 28,16 s, Basis-Kurve W20 6,24×); `git diff --check` sauber.
+
+**Grenzen:** Der W20-Melee-Lauf hat nur 54 Kills in 30,4 s; die W20-Einzel-TTK
+ist deshalb schwach belastbar. Proof-Bot mit fester Strategie, kein
+menschlicher Spieltest; Android und LAN nicht auf Geräten geprüft.

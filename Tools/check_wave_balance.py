@@ -81,9 +81,13 @@ def read_scalar(path: Path, name: str) -> float:
 
 class Curve:
     def __init__(self, health_base: float | None = None,
-                 health_step: float | None = None) -> None:
+                 health_step: float | None = None, horde_late: bool = True) -> None:
         self.health_base = read_scalar(CADENCE, "HealthBase") if health_base is None else health_base
         self.health_step = read_scalar(CADENCE, "HealthPerWave") if health_step is None else health_step
+        self.horde_hp_cap = read_scalar(CADENCE, "HordeHealthBaseHpCap")
+        self.horde_late_start = read_scalar(CADENCE, "HordeLateHealthStartWave")
+        self.horde_late_step = read_scalar(CADENCE, "HordeLateHealthPerWave")
+        self.horde_late = horde_late
         self.damage_base = read_scalar(CADENCE, "DamageBase")
         self.damage_step = read_scalar(CADENCE, "DamagePerWave")
         self.late_damage_step = read_scalar(CADENCE, "LateDamagePerWave")
@@ -100,6 +104,13 @@ class Curve:
     def health(self, wave: int, players: int = 1) -> float:
         return (self.health_base + self.health_step * (min(max(wave, 1), 20) - 1)) \
             * (1.0 + self.party_health * (min(max(players, 1), 4) - 1))
+
+    def health_for(self, base_hp: float, wave: int, players: int = 1) -> float:
+        scale = self.health(wave, players)
+        if self.horde_late and base_hp <= self.horde_hp_cap:
+            w = min(max(wave, 1), 20)
+            scale *= 1.0 + self.horde_late_step * max(0.0, w - self.horde_late_start)
+        return scale
 
     def damage(self, wave: int, players: int = 1) -> float:
         opening = (self.opening_damage if wave <= 1 else self.second_wave_damage if wave == 2
@@ -993,7 +1004,7 @@ def pistol_tiers_from_json() -> dict[int, dict]:
 
 
 def ttk_enemy(enemy: dict, weapon: dict, wave: int, curve: Curve) -> float:
-    hp = float(enemy["hp"]) * curve.health(wave)
+    hp = float(enemy["hp"]) * curve.health_for(float(enemy["hp"]), wave)
     per_pellet = curve.mitigate(weapon["damage"], float(enemy.get("armor", 0.0)))
     dps = weapon["pellets"] * per_pellet / weapon["cooldown"]
     return hp / dps if dps > 0 else float("inf")
@@ -1553,7 +1564,7 @@ def main() -> int:
     current_tiers = pistol_tiers_from_json()
     baseline_tiers = {tier: {"damage": damage, "cooldown": cooldown, "pellets": 1}
                       for tier, (damage, cooldown) in BASELINE_PISTOL_TIERS.items()}
-    baseline_curve = Curve(BASELINE_HEALTH_BASE, BASELINE_HEALTH_PER_WAVE)
+    baseline_curve = Curve(BASELINE_HEALTH_BASE, BASELINE_HEALTH_PER_WAVE, horde_late=False)
     by_id = {enemy["id"]: enemy for enemy in enemy_defs}
     ttk_rows = []
     for wave in range(1, 21):
@@ -1983,7 +1994,9 @@ def main() -> int:
     lines.append("")
     lines.append("TTK ohne Crit/Boni, Rüstung mit 15-%-Untergrenze. "
                  "Ausgangslage: alte Daten 1.1.28 (Pistole T3 34 Schaden / 0,5 s, "
-                 "HP 1,22 + 0,18 je Welle).")
+                 "HP 1,22 + 0,18 je Welle). Ab Welle 13 erhalten Horden-Typen "
+                 "mit Basis-HP <= 100 zusaetzlich +5 % HP je Welle (Welle 20: +40 %); "
+                 "schwere Einzelziele bleiben auf der Basiskurve.")
     lines.append("")
     lines.append("| Welle | HP-Faktor | Schlurfer neu | Schlurfer alt | schwerster Typ neu | "
                  "schwerster Typ alt |")

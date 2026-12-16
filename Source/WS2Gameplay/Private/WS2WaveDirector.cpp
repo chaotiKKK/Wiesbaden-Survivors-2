@@ -323,7 +323,7 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 			}
 			TypeCounts.FindOrAdd(DefIndex)++;
 			const WS2::FEnemyDef& Def = Db.EnemyByIndex(DefIndex);
-			const float EffectiveHp = Def.Hp * TraceHpScale;
+			const float EffectiveHp = Def.Hp * WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, TraceParty);
 			MinHp = FMath::Min(MinHp, EffectiveHp);
 			MaxHp = FMath::Max(MaxHp, EffectiveHp);
 			const bool bRanged = Def.Id == TEXT("shooter") || Def.Id == TEXT("spitter") || Def.Id == TEXT("spinner") ||
@@ -336,7 +336,8 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 		for (const TPair<int32, int32>& Pair : TypeCounts)
 		{
 			const WS2::FEnemyDef& Def = Db.EnemyByIndex(Pair.Key);
-			TypeTexts.Add(FString::Printf(TEXT("%s:%d@%.1f"), *Def.Id, Pair.Value, Def.Hp * TraceHpScale));
+			TypeTexts.Add(FString::Printf(TEXT("%s:%d@%.1f"), *Def.Id, Pair.Value,
+				Def.Hp * WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, TraceParty)));
 		}
 		TypeTexts.Sort();
 		WS2PackageTrace::Write(FString::Printf(
@@ -924,7 +925,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			continue;
 		}
 		const WS2::FEnemyDef& Def = Db.EnemyByIndex(Entry.DefIndex);
-		const float HealthScale = WS2::WaveCadence::EnemyHealthScale(Wave, PartySize);
+		const float HealthScale = WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, PartySize);
 		const float DamageScale = WS2::WaveCadence::EnemyDamageScale(Wave, PartySize);
 		const float SpeedScale = WS2::WaveCadence::EnemySpeedScale(Wave);
 		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale, SpeedScale);

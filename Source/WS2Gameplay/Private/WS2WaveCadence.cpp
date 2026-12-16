@@ -52,6 +52,20 @@ namespace WS2::WaveCadence
 
 		constexpr float HealthPerWave = 0.26f;
 
+		// 2026-12-16 late-horde pass: light and mid enemies (base HP <= 100)
+
+		// gain extra health from wave 13 on, where tier-3 weapons unlock. Heavy
+
+		// single targets (tank, elite, juggernaut) keep the base curve so the
+
+		// 30 s / 40 s pistol TTK guards stay intact.
+
+		constexpr float HordeHealthBaseHpCap = 100.f;
+
+		constexpr float HordeLateHealthStartWave = 12.f;
+
+		constexpr float HordeLateHealthPerWave = 0.05f;
+
 		constexpr float DamageBase = 1.18f;
 
 		constexpr float DamagePerWave = 0.03f;
@@ -368,6 +382,40 @@ namespace WS2::WaveCadence
 		const float CampaignPressure = HealthBase + HealthPerWave * (FMath::Clamp(Wave, 1, 20) - 1);
 
 		return CampaignPressure * PartyHealthScale(PlayerCount);
+
+	}
+
+
+
+	float EnemyHealthScaleFor(float BaseHp, int32 Wave, int32 PlayerCount)
+
+	{
+
+		const float Scale = EnemyHealthScale(Wave, PlayerCount);
+
+		if (BaseHp > HordeHealthBaseHpCap)
+
+		{
+
+			return Scale;
+
+		}
+
+		const float Late = 1.f + HordeLateHealthPerWave
+
+			* FMath::Max(0.f, static_cast<float>(FMath::Clamp(Wave, 1, 20)) - HordeLateHealthStartWave);
+
+		return Scale * Late;
+
+	}
+
+
+
+	bool IsLateHordeWave(int32 Wave)
+
+	{
+
+		return static_cast<float>(FMath::Clamp(Wave, 1, 20)) > HordeLateHealthStartWave;
 
 	}
 

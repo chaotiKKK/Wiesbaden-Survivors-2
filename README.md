@@ -1,20 +1,21 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.31 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.32 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.31 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.31/WiesbadenSurvivors2-1.1.31.zip)** · **[Android ARM64 1.1.31 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.31/WiesbadenSurvivors2-1.1.31-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.31/NOTIZEN.md)
+**[Windows x64 1.1.32 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.32/WiesbadenSurvivors2-1.1.32-Windows-x64.zip)** · **[Android ARM64 1.1.32 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.32/WiesbadenSurvivors2-1.1.32-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.32/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und automatische Updateprüfung mit passendem Download.
-Version 1.1.31 zeigt Schadenszahlen über Gegnern: normaler Schaden weiß,
-Krit-Schaden gelb, beide mit schwarzer Kontur. Waffen machen 22 % weniger
-Schaden, Gegner haben mehr HP, Fernkämpfer sind seltener, und größere
-Nahkampf-Horden stehen für Kiten und Hordenkontrolle im Vordergrund. Der
-Tanzmodus ist entfernt; das Titelmenü nutzt die Meshy-Grafiken (Logo, Button,
-Panel, Wolke, Sonne) mit Atkinson Hyperlegible Bold, die Arena-Böden sind
-heller. Die Änderungen aus 1.1.30 (Boss-Phasen, Waffen-FX, Todesburst,
-Ein-Schirm-Shop, Spawn-Schraffur, Kamera mit V) bleiben enthalten. Details und
-Prüfsummen stehen in den [Release-Notizen](Docs/Release/v1.1.31/NOTIZEN.md).
+Version 1.1.32 macht späte Nahkampf-Horden ab Welle 13 zäher (+5 % HP je
+Welle, Welle 20: +40 %) und lässt beschworene Splitterlinge ab Welle 13 mit
+skalieren; Waffen, Basis-HP und Wellen 1–12 bleiben wie in 1.1.31. Aus 1.1.31
+bleiben Schadenszahlen über Gegnern (normal weiß, Krit gelb, schwarze Kontur),
+22 % weniger Waffenschaden, mehr Gegner-HP, seltene Fernkämpfer, größere
+Nahkampf-Horden, das bereinigte Titelmenü mit Meshy-Grafiken und Atkinson
+Hyperlegible Bold, hellere Arena-Böden sowie der Android-Startfix. Die
+Änderungen aus 1.1.30 (Boss-Phasen, Waffen-FX, Todesburst, Ein-Schirm-Shop,
+Spawn-Schraffur, Kamera mit V) bleiben enthalten. Details und Prüfsummen stehen
+in den [Release-Notizen](Docs/Release/v1.1.32/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -43,27 +44,27 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.31 (Windows und Android)
+### Release 1.1.32 (Windows und Android)
 
-Die Windows-Archive in `Dist` sind der 1.1.31-Stand mit Schadenszahlen,
-Horden-Balance, bereinigtem Titelmenü und helleren Böden. Änderungen,
+Die Windows-Archive in `Dist` sind der 1.1.32-Stand mit später Horden-HP,
+Spät-Skalierung der Splitterlinge und behobener Build-Kollision. Änderungen,
 Downloadlinks und bekannte Einschränkungen stehen in den
-[Release-Notizen](Docs/Release/v1.1.31/NOTIZEN.md):
+[Release-Notizen](Docs/Release/v1.1.32/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-479917E3EEAC5FF2A1B739119A1A33B9552E1080B794A8968B22C042D6643A20  454222692  WiesbadenSurvivors2-1.1.31.zip
-97F5152331E92105E7BEA0741F23BF2EFEF1516EE2D7F77C807985900F777C68   75664123  WiesbadenSurvivors2-1.1.31-debug-symbols.zip
-6EB3D9678B2B44E072D7455E002B0EE3FB625CBFBEE68941ADE3CA0FFFC48C5C   21828121  WiesbadenSurvivors2-1.1.31-engine-extras.zip
-AECE9F0DD696E963D84C2A06EAF5FF0E4CEB7B6B0F8861B7A92F01C509C875F9        319  WiesbadenSurvivors2-1.1.31.sha256
+3945873FCEE41D882582345C294742057559169DF393D177A87A603B8E4859D9  454222809  WiesbadenSurvivors2-1.1.32.zip
+908625D14557762BFE2FFD592D26C7FF1F60D788CAD08E3529D3529F6126AFD3   75175975  WiesbadenSurvivors2-1.1.32-debug-symbols.zip
+DC446AA3B341B8D96EBC652F586C4E40ABAA23E8FAA6E21912A1D809E5046955   21828121  WiesbadenSurvivors2-1.1.32-engine-extras.zip
+5B4CADF23DF68785AF80A1F7B5AFC6AE0D4A7D7B095D4417012A4C02E4E7E8F7        319  WiesbadenSurvivors2-1.1.32.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.31 wird separat als
-`WiesbadenSurvivors2-1.1.31-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `B22394927078926076E85717BDD547989D6661A5E0CD810461A1E7F95FC03E09`
-(297.284.911 Bytes, Versionscode 48, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.31 nicht
+Die Android-ARM64-APK für 1.1.32 wird separat als
+`WiesbadenSurvivors2-1.1.32-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `29DADDDD9A8805A9AC57796D58EFBD0A0B6FA05C79010FC12C226918F718C5CF`
+(297.284.411 Bytes, Versionscode 49, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.32 nicht
 auf einem Gerät geprüft; weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)

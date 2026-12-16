@@ -3169,7 +3169,12 @@ void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& Pla
 	{
 		if (const WS2::FEnemyDef* Minion = WS2::FDatabase::Get().FindEnemy(TEXT("shardling")))
 		{
-			QueueTelegraphedSpawn(*Minion, Enemy.Pos + FVector2D(Rng.Range(-90.f, 90.f), Rng.Range(-90.f, 90.f)), 1.f);
+			const int32 Wave = GameMode ? FMath::Clamp(GameMode->GetState().Wave, 1, 20) : 1;
+			const int32 PartySize = FMath::Clamp(GetPlayerCount(), 1, 4);
+			const bool bLateHorde = WS2::WaveCadence::IsLateHordeWave(Wave);
+			QueueTelegraphedSpawn(*Minion, Enemy.Pos + FVector2D(Rng.Range(-90.f, 90.f), Rng.Range(-90.f, 90.f)),
+				bLateHorde ? WS2::WaveCadence::EnemyDamageScale(Wave, PartySize) : 1.f, NAME_None,
+				bLateHorde ? WS2::WaveCadence::EnemyHealthScaleFor(Minion->Hp, Wave, PartySize) : 1.f);
 		}
 		Enemy.AbilityTimer = 4.5f;
 	}
@@ -3304,7 +3309,8 @@ void AWS2Crowd::PlaceProofTargetInFront(const FVector2D& From, const FVector2D& 
 	}
 }
 
-void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D& Position, float DamageScale, FName BossAddAI)
+void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D& Position, float DamageScale, FName BossAddAI,
+	float HealthScale)
 {
 	if (!HasAuthority() || !Arena || !GetWorld())
 	{
@@ -3323,6 +3329,7 @@ void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D
 	Pending.DefId = Def.Id;
 	Pending.Position = Pos;
 	Pending.DamageScale = DamageScale;
+	Pending.HealthScale = HealthScale;
 	Pending.BossAddAI = BossAddAI;
 	Pending.Source = Source;
 	Pending.SpawnAt = Now + 0.64;
@@ -3371,7 +3378,7 @@ void AWS2Crowd::TickPendingCrowdSpawns()
 		{
 			continue;
 		}
-		const int32 Slot = SpawnEnemy(*Def, Pending.Position, false, true, 1.f, Pending.DamageScale);
+		const int32 Slot = SpawnEnemy(*Def, Pending.Position, false, true, Pending.HealthScale, Pending.DamageScale);
 		if (Enemies.IsValidIndex(Slot) && !Pending.BossAddAI.IsNone())
 		{
 			Enemies[Slot].BossAddAI = Pending.BossAddAI;

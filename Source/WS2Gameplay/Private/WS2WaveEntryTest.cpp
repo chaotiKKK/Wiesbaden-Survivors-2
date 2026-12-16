@@ -157,6 +157,12 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	// so future weapon or spawn changes cannot silently drift from it.
 	TestTrue(TEXT("Late arrivals survive much longer than the opening"), EnemyHealthScale(20, 1) >= 6.2f);
 	TestTrue(TEXT("The measured pass caps the final health scale"), EnemyHealthScale(20, 1) <= 6.3f);
+	TestTrue(TEXT("Late horde enemies gain extra health from wave 13"),
+		FMath::IsNearlyEqual(EnemyHealthScaleFor(43.f, 12, 1), EnemyHealthScale(12, 1), 0.001f)
+		&& !IsLateHordeWave(12) && IsLateHordeWave(13)
+		&& EnemyHealthScaleFor(43.f, 20, 1) > EnemyHealthScale(20, 1) * 1.35f);
+	TestTrue(TEXT("Heavy single targets keep the base health curve"),
+		FMath::IsNearlyEqual(EnemyHealthScaleFor(140.f, 20, 1), EnemyHealthScale(20, 1), 0.001f));
 	TestTrue(TEXT("Late hits hurt more than opening hits"), EnemyDamageScale(20, 1) >= 2.10f);
 	TestTrue(TEXT("Late hits stay under the single-burst guard"), EnemyDamageScale(20, 1) <= 2.133f);
 	TestTrue(TEXT("Enemy speed is unchanged through wave 5"), FMath::IsNearlyEqual(EnemySpeedScale(5), 1.f, 0.001f));
