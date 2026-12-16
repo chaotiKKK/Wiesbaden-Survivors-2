@@ -65,6 +65,7 @@ private:
 	bool bEndingWorld = false;
 	bool bWarningDucked = false;
 	bool bSawDucked = false;
+	bool bDanceModeActive = false;
 	int32 CurrentRunSerial = INDEX_NONE;
 	int32 RecordedTrackIndex = INDEX_NONE;
 	int32 ArenaResumeRun = INDEX_NONE;

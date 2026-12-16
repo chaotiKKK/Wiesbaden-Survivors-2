@@ -10,6 +10,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class USkeletalMeshComponent;
 class APlayerController;
 
 /**
@@ -31,6 +32,8 @@ public:
 
 	void Configure(const WS2::FArenaDef& InDef);
 	void EnableBrandmauerDressing() { bBrandmauer = true; }
+	/** Optional cosmetic dancers behind the arena fence. */
+	void SetDanceMode(bool bEnabled);
 	void ResetForRun();
 	bool ResolveCircle(FVector2D& Pos, float Radius) const;
 	FVector2D ClampToBounds(const FVector2D& Pos, float Radius) const;
@@ -138,8 +141,17 @@ private:
 	 */
 	void BuildBrandmauerDressing();
 	void AnimateBrandmauerDressing(double Seconds, float DeltaSeconds);
+	void TickDanceDancers(float DeltaSeconds);
 	UStaticMeshComponent* AddBrandmauerProp(const FString& Slug, const TCHAR* Fallback,
 		const FVector2D& Center, float Scale, float Yaw, float Z, const FLinearColor& Tint);
+
+	UPROPERTY()
+	TArray<TObjectPtr<USkeletalMeshComponent>> DanceDancers;
+	TArray<FVector> DanceBaseLocations;
+	TArray<float> DanceBaseYaws;
+	TArray<float> DancePhases;
+	bool bDanceMode = false;
+	bool bDanceProjectionLogged = false;
 
 	TArray<UStaticMeshComponent*> BrandmauerProps;
 	TArray<UStaticMeshComponent*> LightWallPanels;

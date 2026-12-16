@@ -40,6 +40,7 @@ namespace
 	constexpr int32 StudioTrack = 4;
 	constexpr int32 ShopTrack = 5;
 	constexpr int32 PauseTrack = 6;
+	constexpr int32 DanceTrack = 7;
 
 	ERecordedContext ScoreContext(bool bRun, bool bStudio, bool bPause, bool bShop)
 	{
@@ -69,7 +70,7 @@ namespace
 
 	bool IsTitleTrack(int32 Track)
 	{
-		return Track == TitleTrack || Track == NewTitleTrack || Track == StudioTrack;
+		return Track == TitleTrack || Track == NewTitleTrack || Track == StudioTrack || Track == DanceTrack;
 	}
 
 	const TCHAR* ContextName(ERecordedContext Context)
@@ -90,7 +91,8 @@ namespace
 		TEXT("/Game/Art/Audio/Menu/Hauptmenue_Abend_ueber_Wiesbaden.Hauptmenue_Abend_ueber_Wiesbaden"),
 		TEXT("/Game/Art/Audio/Menu/Intro_Studiologo.Intro_Studiologo"),
 		TEXT("/Game/Art/Audio/Menu/Shop_Durchatmen.Shop_Durchatmen"),
-		TEXT("/Game/Art/Audio/Menu/Pause_Echo_ueber_dem_Damm.Pause_Echo_ueber_dem_Damm")
+		TEXT("/Game/Art/Audio/Menu/Pause_Echo_ueber_dem_Damm.Pause_Echo_ueber_dem_Damm"),
+		TEXT("/Game/Art/Audio/Music/WS2_DanceMode.WS2_DanceMode")
 	};
 	constexpr double FixtureModeSeconds = 5.0;
 	constexpr TCHAR MusicSettingsSection[] = TEXT("WS2.Audio");
@@ -302,6 +304,7 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 		return true;
 	}
 
+	const bool bDance = WS2Settings::DanceModeEnabled();
 	const bool bPaused = bLocalRunMenuOpen || UGameplayStatics::IsGamePaused(GetWorld());
 	const bool bShop = State && State->bShopOpen && !State->bWaveActive;
 	const ERecordedContext Desired = ScoreContext(!bTitle, bStudioIntroActive, bPaused, bShop);
@@ -327,12 +330,21 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 	switch (Desired)
 	{
 	case ERecordedContext::Studio: Track = StudioTrack; Alternate = INDEX_NONE; break;
-	// The supplied song is the preferred title theme; do not fall back to the
-	// synthetic menu loop if the recording is unavailable.
-	case ERecordedContext::Title: Track = TitleTrack; Alternate = INDEX_NONE; break;
+	// The supplied song is the preferred title theme; dance mode swaps in its
+	// own loop and keeps the title theme as a safe fallback.
+	case ERecordedContext::Title:
+		Track = bDance ? DanceTrack : TitleTrack;
+		Alternate = bDance ? TitleTrack : INDEX_NONE;
+		break;
 	case ERecordedContext::Shop: Track = ShopTrack; Alternate = ArenaTrack; break;
 	case ERecordedContext::Pause: Track = PauseTrack; Alternate = ArenaTrack; break;
-	default: break;
+	default:
+		if (bDance)
+		{
+			Track = DanceTrack;
+			Alternate = ArenaTrack;
+		}
+		break;
 	}
 
 	const UWS2AudioMixSubsystem* Mix = GetWorld()->GetSubsystem<UWS2AudioMixSubsystem>();
@@ -507,6 +519,12 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 	{
 		StopPlayback(true);
 		return;
+	}
+	const bool bDance = WS2Settings::DanceModeEnabled();
+	if (bDance != bDanceModeActive)
+	{
+		bDanceModeActive = bDance;
+		StopPlayback(true);
 	}
 	const float DesiredUserGain = WS2Settings::MusicGain();
 	if (UserGain != DesiredUserGain)

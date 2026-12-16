@@ -265,6 +265,7 @@ private:
 	friend class FWS2RingWeaponMuzzleTest;
 	friend class FWS2BodyFacingTest;
 	friend class FWS2MovementStepTest;
+	friend class FWS2BossArenaStatesTest;
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionPresentationTest;
 	friend class FWS2FusionGameplayTest;

@@ -1,6 +1,7 @@
 #include "WS2TitleMenu.h"
 #include "WS2AndroidDownloadQr.h"
 #include "WS2TitleInvasionAlpha.h"
+#include "WS2TitleDanceStage.h"
 #include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2Settings.h"
@@ -35,6 +36,7 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SLeafWidget.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/SWindow.h"
 #include "Widgets/Text/STextBlock.h"
@@ -1232,8 +1234,16 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				]
 				]
 			];
+	TSharedRef<SWidget> DanceStage = SNullWidget::NullWidget;
+	const bool bDanceMode = WS2Settings::DanceModeEnabled();
+	UE_LOG(LogTemp, Display, TEXT("WS2 TITLE DANCE enabled=%d"), bDanceMode ? 1 : 0);
+	if (bDanceMode)
+	{
+		DanceStage = SNew(SWS2TitleDanceStage).World(Actions.World);
+	}
 	const TSharedRef<SWidget> Menu = SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
+		+ SOverlay::Slot()[ DanceStage ]
 		// Confine the 3D sky to the upper-right of the artwork, away from
 		// navigation and the birthday ticker. A failed capture paints nothing.
 		+ SOverlay::Slot()

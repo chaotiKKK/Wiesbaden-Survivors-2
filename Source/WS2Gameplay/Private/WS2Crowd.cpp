@@ -4627,7 +4627,7 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	const float Mitigated = MitigateEnemyDamage(Remaining, Enemy.Armor, ArmorPierce);
 	const float MarkMultiplier = Enemy.AbilityMarkTime > 0.f ? 1.f + Enemy.AbilityMarkBonus : 1.f;
 	float Applied = Mitigated * MarkMultiplier;
-	if (!Enemy.bBoss && Enemy.BossAddAI != TEXT("guardian"))
+	if (Enemy.BossAddAI != TEXT("guardian"))
 	{
 		// A living guardian add shields nearby adds and the boss with a damage aura.
 		for (const FEnemy& Other : Enemies)

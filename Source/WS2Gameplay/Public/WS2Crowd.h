@@ -509,6 +509,9 @@ private:
 	friend class FWS2SignalHierarchyTest;
 	friend class FWS2SlowStrengthTest;
 	friend class FWS2BounceTest;
+	friend class FWS2BossArenaStatesTest;
+	friend class FWS2BossAddAITest;
+	friend class FWS2BossGuardianAuraTest;
 	void RebuildGrid();
 	void UpdateEnemies(float Dt);
 	void UpdateEnemyMovement(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos, float Dist,

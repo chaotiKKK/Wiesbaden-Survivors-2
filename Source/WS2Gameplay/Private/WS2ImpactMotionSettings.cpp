@@ -19,8 +19,8 @@ namespace
 		{TEXT("off"), TEXT("KAMERAEFFEKTE AUS"), 0.f},
 	};
 	constexpr int32 ImpactMotionModeCount = UE_ARRAY_COUNT(Modes);
-	constexpr TCHAR SettingsSection[] = TEXT("WS2.Presentation");
-	constexpr TCHAR SettingsKey[] = TEXT("ImpactMotion");
+	constexpr TCHAR ImpactMotionSettingsSection[] = TEXT("WS2.Presentation");
+	constexpr TCHAR ImpactMotionSettingsKey[] = TEXT("ImpactMotion");
 
 	int32 FindMode(const FString& Value)
 	{
@@ -39,7 +39,7 @@ namespace
 		static int32 Index = []()
 		{
 			FString Value;
-			if (GConfig && GConfig->GetString(SettingsSection, SettingsKey, Value, GGameUserSettingsIni))
+			if (GConfig && GConfig->GetString(ImpactMotionSettingsSection, ImpactMotionSettingsKey, Value, GGameUserSettingsIni))
 			{
 				const int32 Stored = FindMode(Value);
 				if (Stored != INDEX_NONE)
@@ -91,7 +91,7 @@ void WS2ImpactMotion::Cycle()
 	Index = (Index + 1) % ImpactMotionModeCount;
 	if (GConfig)
 	{
-		GConfig->SetString(SettingsSection, SettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);
+		GConfig->SetString(ImpactMotionSettingsSection, ImpactMotionSettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }
@@ -106,7 +106,7 @@ void WS2ImpactMotion::Reset()
 	Index = 0;
 	if (GConfig)
 	{
-		GConfig->SetString(SettingsSection, SettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);
+		GConfig->SetString(ImpactMotionSettingsSection, ImpactMotionSettingsKey, Modes[Index].ConfigValue, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }

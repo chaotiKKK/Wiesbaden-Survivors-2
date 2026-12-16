@@ -1,9 +1,20 @@
 # Sichtbelege, Balance und Stabilität – 1.1.30 (Windows)
 
-Stand 15. Dezember 2026 (finaler Fixstand). 1.1.30 schließt die Mission ab:
+Stand 16. Dezember 2026 (Guardian-Fix). 1.1.30 schließt die Mission ab:
 Waffen schwächer, Gegner zäher, weniger Fernkampf und mehr Horden zum Kiten.
 Jede sichtbare Änderung ist mit echten, aus dem gepackten Shipping-Build
-aufgenommenen Bildern belegt; jeder dabei gefundene Defekt ist behoben.
+aufgenommenen Bildern belegt; jeder dabei gefundene Defekt ist behoben. Das
+Windows-Paket wurde mit dem Guardian-Fix neu gebaut.
+
+## Guardian-Fix und Tanzmodus
+
+- **Guardian-Aura schützt jetzt auch den Boss.** Die Schadensdämpfung der
+  Guardian-Aura gilt nicht mehr nur für normale Gegner; der Boss ist nicht
+  länger von `DamageEnemy` ausgenommen. Automatisiert geprüft in
+  `WS2.Combat.Boss.GuardianAura`.
+- **Optionaler Tanzmodus.** In den Einstellungen schaltbar (Standard: aus).
+  Titel und Arena zeigen tanzende Figuren zur eigenen Spur `WS2_DanceMode`;
+  die Arena-Tänzer stehen hinter der Absperrung und haben keine Kollision.
 
 ## Balance
 
@@ -136,16 +147,17 @@ Zustände.
 
 ## Prüfstatus (final)
 
-- Editor-Build: `Result: Succeeded` (Header-Neubau `Build/edit_build_fix11a.log`,
-  letzte CPP-Stufe `Build/edit_build_fix11c.log`).
+- Editor-Build: `Result: Succeeded`
+  (`Build/editor_build_1.1.30_guardian.log`).
 - Release-Build: `RELEASE_BUILD_OK steps=3 attempts=3`
-  (`Build/release_build_1.1.30_fix11c.log`), Ausgabe
+  (`Build/release_build_1.1.30_guardian.log`), Ausgabe
   `Dist/Release-1.1.30/Windows/WiesbadenSurvivors2.exe`.
-- Automation: 113 Tests, 113 `Result={Success}`, 0 `Fail`
-  (`Build/automation_full_1.1.30_final.log`). `WS2.Combat.Boss.PartyDamage`
+- Automation: 116 Tests, 116 `Result={Success}`, 0 `Fail`
+  (`Build/automation_full_1.1.30_guardian.log`); Guardian-Fokus 5/5 Success
+  (`Build/automation_boss_guardian.log`). `WS2.Combat.Boss.PartyDamage`
   prüft Quelle, Add-KI, das Schraffurfenster vor dem Spawn und danach den
   erhaltenen Party-Multiplikator.
-- Windows-Paket: `--verify` bestanden (`Build/package_verify_1.1.30_final.log`),
+- Windows-Paket: `--verify` bestanden (`Build/package_verify_1.1.30_guardian.log`),
   33 Dateien im Staging-Manifest, 24 im Hauptarchiv, 3 Debug, 6 Engine-Extras.
   Das Archiv `WiesbadenSurvivors2-1.1.30.zip` wurde entpackt; alle 24
   Payload-Dateien (EXE, Shipping-EXE, Pak/UCAS/UTOC, Configs, Plugins, LAN-Helfer)
@@ -160,6 +172,8 @@ Zustände.
   1.1.28 (StoreVersion 45). `Config/Android/AndroidEngine.ini` steht bereits
   auf 1.1.30 / StoreVersion 47.
 - Meshy.ai: kein neues Modell ohne `MESHY_API_KEY`; nur vorhandene Assets.
+- Tanzmodus: Einige Titel-Tänzer nutzen vorhandene Uploads ohne vollständige
+  Textur und wirken dadurch blasser.
 - Kein Test über zwei echte Netze in diesem Lauf.
 - Die Kopie der Release-Notizen unter `Docs/Release/v1.1.30/NOTIZEN.md` und
   dieses Dokument werden gemeinsam gepflegt.
@@ -168,7 +182,7 @@ Zustände.
 
 | Datei | Byte | SHA-256 |
 | --- | --- | --- |
-| `WiesbadenSurvivors2-1.1.30.zip` | 449658414 | `0CC1575D7C6DC89EF80B233E93EDEDCA160643508D70CAE91043BA6022F90B30` |
-| `WiesbadenSurvivors2-1.1.30-debug-symbols.zip` | 74988131 | `EAFE7658C6EC3BEDD4353EB1D70EB2287AF1B3ABFAE3F6A5FD807FDC2AE33B1E` |
+| `WiesbadenSurvivors2-1.1.30.zip` | 452718980 | `7C0F2E0332FD5473392C19C9FEA62A4C86EF834BDA1C400A705BA4C8F1949E55` |
+| `WiesbadenSurvivors2-1.1.30-debug-symbols.zip` | 75346055 | `80B4E45F28343E46B661E6E5883FF3DD7862DDC1D69D6609732C2DAFFFBB4D4E` |
 | `WiesbadenSurvivors2-1.1.30-engine-extras.zip` | 21828121 | `D35948A2A3255A81A660D934C2942223DED6F53DBEC105864A47C7A54903003B` |
-| `WiesbadenSurvivors2-1.1.30.sha256` | 319 | `29BB076342EFEF7915202DDD1EB3DF93FBA38390E008A710088DE1B6E9B16025` |
+| `WiesbadenSurvivors2-1.1.30.sha256` | 319 | `D1FA2529AE4A6420182E9124DBC1046092A8AE85671238CDD48A508BE2C4B2E3` |

@@ -78,6 +78,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
+#include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
 #include "WS2BrandmauerScreen.h"
 #include "WS2CameraInputProof.h"
@@ -1217,6 +1218,27 @@ namespace
 				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 16.f); })
 				.WrapTextAt(bTouch ? 920.f : 550.f)
 			];
+	}
+
+	TSharedRef<SWidget> MakeDanceModeControl(UWorld* World, bool bTouch)
+	{
+		return MakeSettingControl(World,
+			TAttribute<FText>::CreateLambda([]()
+			{
+				return FText::FromString(WS2Settings::DanceModeEnabled()
+					? TEXT("TANZMODUS  ·  AN") : TEXT("TANZMODUS  ·  AUS"));
+			}),
+			FSimpleDelegate::CreateLambda([World]()
+			{
+				WS2Settings::ToggleDanceMode();
+				if (AWS2GameMode* GameMode = World ? World->GetAuthGameMode<AWS2GameMode>() : nullptr)
+				{
+					if (AWS2Arena* Arena = GameMode->GetArena())
+					{
+						Arena->SetDanceMode(WS2Settings::DanceModeEnabled());
+					}
+				}
+			}), bTouch);
 	}
 
 #if PLATFORM_WINDOWS
@@ -5157,6 +5179,16 @@ void AWS2PlayerController::ShowOptionsMenu()
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[ MakeMusicToggle(GetWorld(), bTouch) ];
+	const TSharedRef<SWidget> DanceBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[ MakeDanceModeControl(GetWorld(), bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Optional und rein kosmetisch: Die Ladies tanzen mit Sebbo auf dem Titelbild, und alle Spielfiguren tanzen hinter der Arena-Absperrung. Dazu läuft ein eigener Dance-Track. Figuren ohne eigenes Modell nutzen eines der sechs hochgeladenen Meshy-Modelle.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.AutoWrapText(true)
+		];
 	const TSharedRef<SWidget> ReadBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
@@ -5212,6 +5244,8 @@ void AWS2PlayerController::ShowOptionsMenu()
 		[ SettingsCard(TEXT("SEHHILFE"), LowVisionBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("TANZMODUS"), DanceBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("LESBARKEIT UND FARBEN"), ReadBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
