@@ -4,6 +4,7 @@
 #include "Delegates/Delegate.h"
 #include "Layout/Visibility.h"
 #include "Misc/Attribute.h"
+#include "Widgets/Input/SButton.h"
 
 class SWidget;
 class UWorld;
@@ -14,6 +15,8 @@ namespace WS2TitleMenu
 	{
 		TSharedRef<SWidget> Widget;
 		TSharedRef<SWidget> InitialFocus;
+		/** Named title buttons for the dev-only menu proof. */
+		TMap<FName, TSharedPtr<SButton>> Buttons;
 	};
 
 	struct FTitleActions

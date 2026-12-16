@@ -1,7 +1,9 @@
 #include "WS2SaveGame.h"
 
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
 #include "Misc/Crc.h"
+#include "Misc/Parse.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
 #include "Serialization/ObjectAndNameAsStringProxyArchive.h"
@@ -258,6 +260,13 @@ void AWS2GameMode::RestoreSoloCheckpoint(const UWS2SoloCheckpoint& Save)
 	FWS2SoloPawnCheckpoint RuntimePawn;
 	PlayerPawn->CaptureSoloCheckpoint(RuntimePawn);
 	TraceCheckpoint(TEXT("restored"), Save, RuntimePawn);
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2uitest")))
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST LOAD restored wave=%d hero=%s arena=%s hp=%.1f"),
+			Save.NextWave, *Save.HeroId, *Save.ArenaId, Save.Pawn.Hp);
+	}
+#endif
 }
 
 void AWS2GameMode::ClearOwnedSoloCheckpoint()

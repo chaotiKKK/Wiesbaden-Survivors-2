@@ -614,20 +614,20 @@ void AWS2Arena::Build()
 	{
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(BaseMat, this);
 		const FLinearColor GroundColor = HexToColor(Def.Ground, FLinearColor(0.05f, 0.09f, 0.07f));
-		// The floor must stay readable under the HUD: lift the raw palette a little.
-		// Kontrast-Fix: Multiplikator angehoben (0.45/0.50/0.48) für bessere Lesbarkeit
-		// Commandline-Override: -ws2groundbrightness=<float> (Default 1.5)
-		static const float BrightnessMul = []()
-		{
-			FString BrightnessArg;
-			return FParse::Value(FCommandLine::Get(), TEXT("ws2groundbrightness="), BrightnessArg)
-				? FCString::Atof(*BrightnessArg)
-				: 1.5f;
-		}();
-		Mid->SetVectorParameterValue(TEXT("Color"),
-			FLinearColor(GroundColor.R * 0.30f * BrightnessMul,
-				GroundColor.G * 0.34f * BrightnessMul,
-				GroundColor.B * 0.32f * BrightnessMul, 1.f));
+								// The floor must stay readable under the HUD: lift the raw palette a little.
+			// Kontrast-Fix: Multiplikator angehoben für bessere Lesbarkeit von Kugeln,
+			// Figuren und Gegnern. Commandline-Override: -ws2groundbrightness=<float> (Default 1.85)
+			static const float BrightnessMul = []()
+			{
+				FString BrightnessArg;
+				return FParse::Value(FCommandLine::Get(), TEXT("ws2groundbrightness="), BrightnessArg)
+					? FCString::Atof(*BrightnessArg)
+					: 1.85f;
+			}();
+			Mid->SetVectorParameterValue(TEXT("Color"),
+				FLinearColor(GroundColor.R * 0.42f * BrightnessMul,
+					GroundColor.G * 0.44f * BrightnessMul,
+					GroundColor.B * 0.42f * BrightnessMul, 1.f));
 		Ground->SetMaterial(0, Mid);
 
 		UStaticMeshComponent* Backdrop = NewObject<UStaticMeshComponent>(this, TEXT("Backdrop"));
@@ -673,12 +673,12 @@ void AWS2Arena::Build()
 	{
 		Ground->SetMaterial(0, GroundSurface);
 
-		// Existing floor materials are unlit, so extra scene lighting cannot make
-		// them easier to read. Reuse the depth-tested zone material as one subtle
-		// translucent wash over the floor; meshes above it remain unaffected.
-		UMaterialInterface* WashMaterial = LoadObject<UMaterialInterface>(nullptr,
-			TEXT("/Game/Art/Arena/Zones/M_WS2ArenaZoneOverlay.M_WS2ArenaZoneOverlay"));
-		const uint8 WashPixel[] = {220, 228, 224, 36}; // BGRA, about 14% opacity
+								// Existing floor materials are unlit, so extra scene lighting cannot make
+			// them easier to read. Reuse the depth-tested zone material as a warm,
+			// translucent wash over the floor; meshes above it remain unaffected.
+			UMaterialInterface* WashMaterial = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Art/Arena/Zones/M_WS2ArenaZoneOverlay.M_WS2ArenaZoneOverlay"));
+			const uint8 WashPixel[] = {255, 246, 226, 64}; // BGRA, about 25% opacity
 		UTexture2D* WashTexture = WashMaterial ? UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8,
 			NAME_None, TConstArrayView64<uint8>(WashPixel, UE_ARRAY_COUNT(WashPixel))) : nullptr;
 		if (WashTexture)

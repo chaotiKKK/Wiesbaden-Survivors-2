@@ -51,6 +51,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Math/Box2D.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/OutputDevice.h"
@@ -100,6 +101,7 @@
 #include "WS2Settings.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
+#include "WS2Progression.h"
 #include "WS2PackageTrace.h"
 #include "WS2SaveGame.h"
 #include "WS2TitleMenu.h"
@@ -147,6 +149,85 @@ namespace
 	constexpr float StudioIntroSeconds = 3.5f;
 	bool GStudioIntroShown = false;
 	FString GPendingManualLanTarget;
+#if !UE_BUILD_SHIPPING
+	bool GWS2UiTestLoadPending = false;
+	bool GWS2UiTestWaitingForRun = false;
+	int32 GWS2UiTestResumeIndex = INDEX_NONE;
+	bool GWS2UiTestReturnScheduled = false;
+
+	bool SeedUiTestCheckpoint()
+	{
+		const FString SavedDir = FPaths::ProjectSavedDir();
+		FString Suffix;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("saveddirsuffix="), Suffix)
+			|| !Suffix.StartsWith(TEXT("ws2uitest")) || !SavedDir.Contains(TEXT("Saved_ws2uitest")))
+		{
+			UE_LOG(LogTemp, Error, TEXT("WS2 UITEST SEED refused saveddir=%s suffix=%s"), *SavedDir, *Suffix);
+			return false;
+		}
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		const WS2::FArenaDef* Arena = Db.EnsureLoaded() ? Db.FindArena(TEXT("kurpark")) : nullptr;
+		const WS2::FHeroDef* Hero = Db.FindHero(TEXT("leonidas"));
+		const AWS2PlayerPawn* Defaults = GetDefault<AWS2PlayerPawn>();
+		if (!Arena || !Hero || !Defaults)
+		{
+			UE_LOG(LogTemp, Error, TEXT("WS2 UITEST SEED failed reason=missing-data arena=%d hero=%d defaults=%d"),
+				Arena ? 1 : 0, Hero ? 1 : 0, Defaults ? 1 : 0);
+			return false;
+		}
+		// Start from a clean isolated slot. The path guard above prevents this
+		// from ever touching the real Saved/SaveGames directory.
+		UGameplayStatics::DeleteGameInSlot(TEXT("WS2SoloRun"), 0);
+		UGameplayStatics::DeleteGameInSlot(TEXT("WS2SoloRunBackup"), 0);
+		UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
+		Save->Version = UWS2SoloCheckpoint::CurrentVersion;
+		Save->Generation = 1;
+		Save->bBrandmauer = false;
+		Save->bWeaponFusionEnabled = false;
+		Save->RunId = FGuid::NewGuid();
+		Save->ArenaId = TEXT("kurpark");
+		Save->HeroId = TEXT("leonidas");
+		Save->NextWave = 2;
+		Save->Materials = 0;
+		Save->Kills = 0;
+		Save->Level = 1;
+		Save->Xp = 0;
+		Save->XpNext = WS2::Progression::NextLevelXp(1);
+		Save->Rerolls = 0;
+		Save->ShopRevision = 0;
+		Save->ItemsApplied = 0;
+		Save->LevelUpShops = 0;
+		Save->PeakEnemies = 0;
+		Save->RosterRng = 1;
+		Save->PlacementRng = 1;
+		Defaults->CaptureSoloCheckpoint(Save->Pawn);
+		const float MaxHp = FMath::Max(1.f, Save->Pawn.Stats.FindRef(TEXT("maxHp")));
+		Save->Pawn.Hp = MaxHp;
+		Save->Pawn.ArenaPosition = FVector2D(Arena->W * 0.5f, Arena->H * 0.5f);
+		Save->Pawn.AimDirection = FVector2D(1.0, 0.0);
+		Save->Pawn.AbilityCooldownLeft = 0.f;
+		Save->Pawn.AbilityCooldownLength = 0.f;
+		Save->Pawn.AbilityLastEmergencyWave = INDEX_NONE;
+		Save->Pawn.EvadeCooldownLeft = 0.f;
+		Save->Pawn.Weapons.Reset();
+		Save->Pawn.Weapons.SetNum(6);
+		for (FWS2SoloWeaponCheckpoint& Slot : Save->Pawn.Weapons)
+		{
+			Slot.Rng = 1;
+		}
+		Save->Pawn.Weapons[0].Id = TEXT("loeschwasser");
+		Save->Pawn.Weapons[0].Tier = 0;
+		Save->Pawn.Weapons[0].Cooldown = 0.f;
+		Save->Pawn.Weapons[0].Rng = 1;
+		Save->Pawn.Weapons[0].DartRoundsRemaining = INDEX_NONE;
+		const bool bValid = Save->IsValidForCurrentData();
+		const bool bSaved = bValid && UGameplayStatics::SaveGameToSlot(Save, TEXT("WS2SoloRun"), 0);
+		const FString SavePath = FPaths::ConvertRelativePathToFull(FPaths::Combine(SavedDir, TEXT("SaveGames/WS2SoloRun.sav")));
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST SEED valid=%d saved=%d path=%s stats=%d maxHp=%.1f weapons=%d"),
+			bValid ? 1 : 0, bSaved ? 1 : 0, *SavePath, Save->Pawn.Stats.Num(), MaxHp, Save->Pawn.Weapons.Num());
+		return bSaved;
+	}
+#endif
 
 	FText CombatKeyLabel(const FKey& Key)
 	{
@@ -1626,7 +1707,7 @@ namespace
 							}
 							return FReply::Handled();
 						})
-						[ SNew(STextBlock).Text(FText::FromString(TEXT("◀ ZURÜCK"))).Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); }) ]
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("< ZURÜCK"))).Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); }) ]
 					]
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f, 0.f, 0.f, 0.f)
 					[
@@ -1644,7 +1725,7 @@ namespace
 							}
 							return FReply::Handled();
 						})
-						[ SNew(STextBlock).Text(FText::FromString(TEXT("MEHR FIGUREN ▶"))).Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); }) ]
+						[ SNew(STextBlock).Text(FText::FromString(TEXT("MEHR FIGUREN >"))).Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); }) ]
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
@@ -2430,6 +2511,21 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	TickFocusPause();
 
 	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+#if !UE_BUILD_SHIPPING
+	if (GWS2UiTestWaitingForRun && !GWS2UiTestReturnScheduled && IsLocalController()
+		&& GetNetMode() == NM_Standalone && NetState && NetState->bRunStarted
+		&& FParse::Param(FCommandLine::Get(), TEXT("ws2uitest")))
+	{
+		GWS2UiTestReturnScheduled = true;
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST LOAD run started wave=%d"), NetState->Wave);
+		GetWorldTimerManager().SetTimer(UiTestTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			GWS2UiTestReturnScheduled = false;
+			GWS2UiTestWaitingForRun = false;
+			ReturnToTitle();
+		}), 0.75f, false);
+	}
+#endif
 	if (IsLocalController() && !bLanWaitingLobbyShown && GetNetMode() != NM_Standalone &&
 		NetState && !NetState->bRunStarted && !bNetVerify)
 	{
@@ -4325,11 +4421,15 @@ void AWS2PlayerController::ShowMenu()
 
 void AWS2PlayerController::ShowSoloMenu()
 {
+	TraceNet(TEXT("STARTUP solo"));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST solo"));
 	ShowPartyMenu(WS2PlayMode::EMode::Solo);
 }
 
 void AWS2PlayerController::ShowMultiplayerMenu()
 {
+	TraceNet(TEXT("STARTUP multiplayer"));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST multiplayer"));
 	ShowPartyMenu(WS2PlayMode::EMode::Multiplayer);
 }
 
@@ -4570,6 +4670,7 @@ void AWS2PlayerController::ShowStudioIntro()
 
 void AWS2PlayerController::ShowBrandmauer()
 {
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST brandmauer"));
 	bSelectedBrandmauer = true;
 	StopLanDiscovery();
 	WS2Brandmauer::FUpdateActions UpdateActions;
@@ -4853,6 +4954,15 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 
 void AWS2PlayerController::ShowTitleMenu()
 {
+#if !UE_BUILD_SHIPPING
+	if (GWS2UiTestLoadPending && GWS2UiTestWaitingForRun && FParse::Param(FCommandLine::Get(), TEXT("ws2uitest")))
+	{
+		// The resume travel creates a controller before StartRun restores the
+		// checkpoint. Do not present a title that the running game hides again.
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST LOAD title suppressed during resume"));
+		return;
+	}
+#endif
 	GetWorldTimerManager().ClearTimer(StudioIntroTimer);
 	if (UWS2MusicSubsystem* Music = GetWorld()->GetSubsystem<UWS2MusicSubsystem>())
 	{
@@ -4874,6 +4984,15 @@ void AWS2PlayerController::ShowTitleMenu()
 		UpdateService->EnsureStarted(RunningVersion());
 	}
 	const bool bBeta2Unlocked = IsBeta2ProfileUnlocked();
+#if !UE_BUILD_SHIPPING
+	static bool bUiTestSeedAttempted = false;
+	if (!bUiTestSeedAttempted && FParse::Param(FCommandLine::Get(), TEXT("ws2uitest"))
+		&& FParse::Param(FCommandLine::Get(), TEXT("ws2uitestseedload")))
+	{
+		bUiTestSeedAttempted = true;
+		SeedUiTestCheckpoint();
+	}
+#endif
 	const UWS2SoloCheckpoint* Save = GetNetMode() == NM_Standalone ? AWS2GameMode::LoadValidSoloCheckpoint() : nullptr;
 	if (Save && Save->HeroId == TEXT("akanusak") && !bBeta2Unlocked)
 	{
@@ -4884,6 +5003,7 @@ void AWS2PlayerController::ShowTitleMenu()
 	Actions.OnToggleWeaponFusion = FSimpleDelegate::CreateWeakLambda(this, [this]
 	{
 		ToggleWeaponFusionPreference();
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST FUSION toggled"));
 		WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
 	});
 	Actions.WeaponFusionLabel = TAttribute<FText>::CreateLambda([]
@@ -4913,6 +5033,7 @@ void AWS2PlayerController::ShowTitleMenu()
 	{
 		WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Back);
 		TraceNet(TEXT("STARTUP quit"));
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST quit"));
 		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 	});
 	Actions.CanLoad = Save != nullptr;
@@ -4965,8 +5086,226 @@ void AWS2PlayerController::ShowTitleMenu()
 	});
 	const WS2TitleMenu::FScreen Title = WS2TitleMenu::MakeTitle(Actions);
 	PresentMenu(Title.Widget, Title.InitialFocus);
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2uitest")))
+	{
+		if (!bUiTestStarted)
+		{
+			bUiTestStarted = true;
+			StartTitleMenuUiTest(Title.Buttons);
+		}
+		else if (bUiTestRunning)
+		{
+			UiTestButtons = Title.Buttons;
+		}
+	}
+#endif
 	TraceNet(FString::Printf(TEXT("STARTUP title canLoad=%d"), Save ? 1 : 0));
 }
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+	TSharedPtr<STextBlock> FindTitleButtonText(const TSharedRef<SWidget>& Widget)
+	{
+		if (Widget->GetType() == FName(TEXT("STextBlock")))
+		{
+			return StaticCastSharedRef<STextBlock>(Widget);
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				if (TSharedPtr<STextBlock> Found = FindTitleButtonText(Children->GetChildAt(Index)))
+				{
+					return Found;
+				}
+			}
+		}
+		return nullptr;
+	}
+}
+
+void AWS2PlayerController::StartTitleMenuUiTest(const TMap<FName, TSharedPtr<SButton>>& InButtons)
+{
+	UiTestButtons = InButtons;
+	UiTestOrder.Reset();
+	UiTestOrder.Add(FName(TEXT("Solo")));
+	UiTestOrder.Add(FName(TEXT("Multiplayer")));
+	UiTestOrder.Add(FName(TEXT("Brandmauer")));
+	UiTestOrder.Add(FName(TEXT("Fusion")));
+	UiTestOrder.Add(FName(TEXT("Load")));
+	UiTestOrder.Add(FName(TEXT("Options")));
+	UiTestOrder.Add(FName(TEXT("HowToPlay")));
+	UiTestOrder.Add(FName(TEXT("Share")));
+	UiTestOrder.Add(FName(TEXT("Controls")));
+	UiTestOrder.Add(FName(TEXT("WhatsNew")));
+	UiTestOrder.Add(FName(TEXT("Credits")));
+	UiTestOrder.Add(FName(TEXT("Exit")));
+	UiTestIndex = 0;
+	UiFocusStep = 0;
+	if (GWS2UiTestLoadPending)
+	{
+		GWS2UiTestLoadPending = false;
+		UiTestIndex = GWS2UiTestResumeIndex != INDEX_NONE ? GWS2UiTestResumeIndex : 0;
+		GWS2UiTestResumeIndex = INDEX_NONE;
+		UiFocusStep = -1;
+		const FName ResumeName = UiTestOrder.IsValidIndex(UiTestIndex) ? UiTestOrder[UiTestIndex] : FName(TEXT("None"));
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST RESUME index=%d next=%s"), UiTestIndex, *ResumeName.ToString());
+	}
+	bUiTestRunning = true;
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST START buttons=%d order=%d"), UiTestButtons.Num(), UiTestOrder.Num());
+	GetWorldTimerManager().SetTimer(UiTestTimer, this, &AWS2PlayerController::StepTitleMenuUiTest, 1.0f, false);
+}
+
+void AWS2PlayerController::StepTitleMenuUiTest()
+{
+	if (!bUiTestRunning) { return; }
+	if (UiFocusStep >= 0)
+	{
+		StepTitleFocusUiTest();
+		return;
+	}
+	if (UiTestIndex >= UiTestOrder.Num())
+	{
+		FinishTitleMenuUiTest();
+		return;
+	}
+	const FName Name = UiTestOrder[UiTestIndex];
+	TSharedPtr<SButton> Button = UiTestButtons.FindRef(Name);
+	if (!Button.IsValid())
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST FAIL name=%s missing"), *Name.ToString());
+		++UiTestIndex;
+		GetWorldTimerManager().SetTimer(UiTestTimer, this, &AWS2PlayerController::StepTitleMenuUiTest, 0.2f, false);
+		return;
+	}
+	const FGeometry Geometry = Button->GetTickSpaceGeometry();
+	const FVector2D Position = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+	const FVector2D Size = Geometry.GetAbsoluteSize();
+	const FVector2D Center = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5));
+	FVector2D ViewSize(0.0, 0.0);
+	if (GEngine && GEngine->GameViewport) { GEngine->GameViewport->GetViewportSize(ViewSize); }
+	const bool bInside = Position.X >= -1.0 && Position.Y >= -1.0
+		&& Position.X + Size.X <= ViewSize.X + 1.0 && Position.Y + Size.Y <= ViewSize.Y + 1.0;
+	bool bTextInside = false;
+	if (TSharedPtr<STextBlock> Text = FindTitleButtonText(Button.ToSharedRef()))
+	{
+		const FGeometry TextGeometry = Text->GetTickSpaceGeometry();
+		const FVector2D TextPosition = TextGeometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+		const FVector2D TextSize = TextGeometry.GetAbsoluteSize();
+		bTextInside = TextPosition.X >= Position.X - 1.0 && TextPosition.Y >= Position.Y - 1.0
+			&& TextPosition.X + TextSize.X <= Position.X + Size.X + 1.0
+			&& TextPosition.Y + TextSize.Y <= Position.Y + Size.Y + 1.0;
+	}
+	const bool bEnabled = Button->IsEnabled();
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST BUTTON name=%s pos=%.1f,%.1f size=%.1f,%.1f inside=%d textInside=%d enabled=%d"),
+		*Name.ToString(), Position.X, Position.Y, Size.X, Size.Y, bInside ? 1 : 0, bTextInside ? 1 : 0, bEnabled ? 1 : 0);
+	if (!bEnabled)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST SKIP name=%s disabled"), *Name.ToString());
+		++UiTestIndex;
+		GetWorldTimerManager().SetTimer(UiTestTimer, this, &AWS2PlayerController::StepTitleMenuUiTest, 0.2f, false);
+		return;
+	}
+	FPointerEvent MoveEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+	FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
+	Button->OnMouseEnter(Geometry, MoveEvent);
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST HOVER name=%s hovered=%d"), *Name.ToString(), Button->IsHovered() ? 1 : 0);
+	FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("UiHover_%s"), *Name.ToString()), true, false);
+	GetWorldTimerManager().SetTimer(UiTestTimer, FTimerDelegate::CreateWeakLambda(this, [this, Name, Button, Center]()
+	{
+		TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(Button.ToSharedRef());
+		TSharedPtr<FGenericWindow> PlatformWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+		TSet<FKey> Pressed;
+		Pressed.Add(EKeys::LeftMouseButton);
+		FPointerEvent DownEvent(0, Center, Center, Pressed, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bDown = FSlateApplication::Get().ProcessMouseButtonDownEvent(PlatformWindow, DownEvent);
+		FPointerEvent UpEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bUp = FSlateApplication::Get().ProcessMouseButtonUpEvent(UpEvent);
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST CLICK name=%s down=%d up=%d"), *Name.ToString(), bDown ? 1 : 0, bUp ? 1 : 0);
+		++UiTestIndex;
+		if (Name == FName(TEXT("Exit")))
+		{
+			bUiTestRunning = false;
+			return;
+		}
+		if (Name == FName(TEXT("Load")) && GWS2UiTestLoadPending)
+		{
+			// The load starts a real level travel. The new controller resumes
+			// this test after the restored run has started.
+			bUiTestRunning = false;
+			return;
+		}
+		GetWorldTimerManager().SetTimer(UiTestTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			ShowTitleMenu();
+			GetWorldTimerManager().SetTimer(UiTestTimer, this, &AWS2PlayerController::StepTitleMenuUiTest, 0.6f, false);
+		}), 0.6f, false);
+	}), 0.4f, false);
+}
+
+void AWS2PlayerController::StepTitleFocusUiTest()
+{
+	if (!bUiTestRunning || UiFocusStep < 0) { return; }
+	static const FKey FocusKeys[] = { EKeys::Invalid, EKeys::Tab, EKeys::Tab, EKeys::Tab, EKeys::Down };
+	if (UiFocusStep >= static_cast<int32>(UE_ARRAY_COUNT(FocusKeys)))
+	{
+		UiFocusStep = -1;
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST FOCUS DONE"));
+		GetWorldTimerManager().SetTimer(UiTestTimer, this, &AWS2PlayerController::StepTitleMenuUiTest, 0.45f, false);
+		return;
+	}
+	const int32 Step = UiFocusStep;
+	if (Step == 0)
+	{
+		FVector2D ViewSize(0.0, 0.0);
+		if (GEngine && GEngine->GameViewport) { GEngine->GameViewport->GetViewportSize(ViewSize); }
+		const FVector2D Away(ViewSize.X * 0.82, ViewSize.Y * 0.78);
+		FPointerEvent AwayEvent(0, Away, Away, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		FSlateApplication::Get().ProcessMouseMoveEvent(AwayEvent, true);
+		for (const TPair<FName, TSharedPtr<SButton>>& Pair : UiTestButtons)
+		{
+			if (Pair.Value.IsValid() && Pair.Value->IsHovered()) { Pair.Value->OnMouseLeave(AwayEvent); }
+		}
+	}
+	else
+	{
+		const FKey Key = FocusKeys[Step];
+		FKeyEvent DownEvent(Key, FModifierKeysState(), 0, false, 0, 0);
+		FSlateApplication::Get().ProcessKeyDownEvent(DownEvent);
+		FSlateApplication::Get().ProcessKeyUpEvent(DownEvent);
+	}
+	GetWorldTimerManager().SetTimer(UiTestTimer, FTimerDelegate::CreateWeakLambda(this, [this, Step]()
+	{
+		if (!bUiTestRunning) { return; }
+		const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+		FString FocusName = TEXT("none");
+		bool bOnTitleButton = false;
+		for (const TPair<FName, TSharedPtr<SButton>>& Pair : UiTestButtons)
+		{
+			if (Pair.Value.IsValid() && Focused.Get() == Pair.Value.Get())
+			{
+				FocusName = Pair.Key.ToString();
+				bOnTitleButton = true;
+				break;
+			}
+		}
+		const TCHAR* KeyName = Step == 0 ? TEXT("initial") : (FocusKeys[Step] == EKeys::Tab ? TEXT("Tab") : TEXT("Down"));
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST FOCUS step=%d key=%s name=%s button=%d focused=%d"),
+			Step, KeyName, *FocusName, bOnTitleButton ? 1 : 0, Focused.IsValid() ? 1 : 0);
+		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("UiFocus_%d_%s"), Step, KeyName), true, false);
+		UiFocusStep = Step + 1;
+		GetWorldTimerManager().SetTimer(UiTestTimer, this, &AWS2PlayerController::StepTitleFocusUiTest, 0.45f, false);
+	}), 0.25f, false);
+}
+
+void AWS2PlayerController::FinishTitleMenuUiTest()
+{
+	bUiTestRunning = false;
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DONE"));
+}
+#endif
 
 FString AWS2PlayerController::RunningVersion() const
 {
@@ -5131,6 +5470,7 @@ void AWS2PlayerController::ShowControlsMenu()
 		MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back));
 	PresentMenu(Controls.Widget, Controls.InitialFocus);
 	TraceNet(TEXT("STARTUP controls"));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST controls"));
 }
 
 void AWS2PlayerController::ShowCreditsMenu()
@@ -5139,6 +5479,7 @@ void AWS2PlayerController::ShowCreditsMenu()
 		MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back));
 	PresentMenu(Credits.Widget, Credits.InitialFocus);
 	TraceNet(TEXT("STARTUP credits"));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST credits"));
 }
 
 void AWS2PlayerController::ShowOptionsMenu()
@@ -5380,6 +5721,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		PresentMenu(Options.Widget, Options.InitialFocus);
 	}
 	TraceNet(TEXT("STARTUP options"));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST options"));
 }
 
 void AWS2PlayerController::CloseRunOptions()
@@ -5402,11 +5744,23 @@ void AWS2PlayerController::LoadSoloCheckpoint()
 	}
 	if (const UWS2SoloCheckpoint* Save = AWS2GameMode::LoadValidSoloCheckpoint(bSelectedBrandmauer))
 	{
+#if !UE_BUILD_SHIPPING
+		if (bUiTestRunning && FParse::Param(FCommandLine::Get(), TEXT("ws2uitest")))
+		{
+			GWS2UiTestLoadPending = true;
+			GWS2UiTestWaitingForRun = true;
+			GWS2UiTestResumeIndex = UiTestIndex + 1;
+			GWS2UiTestReturnScheduled = false;
+		}
+#endif
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST load wave=%d hero=%s arena=%s title=%d"),
+			Save->NextWave, *Save->HeroId, *Save->ArenaId, Save->IsValidForCurrentData() ? 1 : 0);
 		TraceNet(FString::Printf(TEXT("STARTUP load wave=%d"), Save->NextWave));
 		StartSolo(Save->HeroId, Save->ArenaId, true);
 	}
 	else
 	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST load failed"));
 		ShowTitleMenu();
 	}
 }

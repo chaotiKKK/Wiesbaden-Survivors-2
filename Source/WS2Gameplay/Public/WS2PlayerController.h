@@ -11,6 +11,7 @@
 #include "WS2TouchControls.h"
 #include "WS2PlayerController.generated.h"
 
+class SButton;
 class SWidget;
 class SWS2Hud;
 class SEditableTextBox;
@@ -237,6 +238,18 @@ private:
 #if !UE_BUILD_SHIPPING
 	/** Dev-only: -ws2dismissat / -ws2openat / -ws2recheckat at a fixed time. */
 	void ScheduleUpdateSeams();
+	/** Dev-only: -ws2uitest exercises every title button with real Slate input. */
+	void StartTitleMenuUiTest(const TMap<FName, TSharedPtr<SButton>>& InButtons);
+	void StepTitleMenuUiTest();
+	void StepTitleFocusUiTest();
+	void FinishTitleMenuUiTest();
+	TMap<FName, TSharedPtr<SButton>> UiTestButtons;
+	TArray<FName> UiTestOrder;
+	int32 UiTestIndex = 0;
+	int32 UiFocusStep = 0;
+	bool bUiTestStarted = false;
+	bool bUiTestRunning = false;
+	FTimerHandle UiTestTimer;
 #endif
 	FString RunningVersion() const;
 	EVisibility UpdateBannerVisibility() const;
