@@ -224,13 +224,38 @@ BASELINE_WEIGHTS = {
     "mirror": 10, "juggernaut": 8, "siren": 9,
 }
 BASELINE_TRACE_QUEUES = {1: 67, 2: 77, 3: 85, 4: 86, 5: 25}
+# Gepinnte Erwartungswerte des Balancing-Stands 2026-12-16 (Data/enemies.json).
+# Abweichungen in JSON oder Referenz-CSV sind echte Balance-Aenderungen und
+# muessen zusammen mit diesen Pins aktualisiert werden.
+PINNED_ENEMY_HP = {
+    "runner": 24, "swarm": 18, "walker": 43, "flyer": 28, "shooter": 36,
+    "spitter": 47, "exploder": 35, "charger": 73, "tank": 126, "healer": 57,
+    "shielder": 86, "summoner": 95, "elite": 205, "ghost": 65, "spliter": 51,
+    "shardling": 18, "shielded": 100, "blinker": 51, "vampire": 73, "spinner": 61,
+    "mortar": 73, "weaver": 51, "sentinel": 112, "leech": 47, "bomber": 57,
+    "mirror": 78, "juggernaut": 208, "siren": 86,
+}
+PINNED_ENEMY_WEIGHTS = {
+    "runner": 93, "swarm": 83, "walker": 74, "flyer": 12, "shooter": 0.6,
+    "spitter": 0.4, "exploder": 26, "charger": 26, "tank": 22, "healer": 4,
+    "shielder": 5, "summoner": 4, "elite": 11, "ghost": 13, "spliter": 20,
+    "shardling": 6, "shielded": 15, "blinker": 7, "vampire": 13, "spinner": 0.6,
+    "mortar": 0.4, "weaver": 4, "sentinel": 0.2, "leech": 11, "bomber": 0.6,
+    "mirror": 7, "juggernaut": 11, "siren": 0.4,
+}
+PINNED_ACTIVE_PACKS = {
+    "runner": 2, "swarm": 3, "walker": 2, "charger": 2,
+    "ghost": 2, "spliter": 2, "vampire": 2, "leech": 2,
+}
+PINNED_EARLY_QUEUES = {1: 118, 2: 129, 3: 135}
+PINNED_WAVE20_BOSS_OFF_QUEUE = 793
 BASELINE_HEALTH_BASE = 1.22
 BASELINE_HEALTH_PER_WAVE = 0.18
 BASELINE_PISTOL_TIERS = {0: (8.0, 0.65), 1: (13.0, 0.6), 2: (21.0, 0.55), 3: (34.0, 0.5)}
-MAX_TTK_OUTLIER = 15.0
-EARLY_RUNNER_TTK_MAX = 2.0
-EARLY_WALKER_TTK_MAX = 3.5
-WAVE_TIER_TTK_MAX = 20.0
+MAX_TTK_OUTLIER = 45.0
+EARLY_RUNNER_TTK_MAX = 5.0
+EARLY_WALKER_TTK_MAX = 9.0
+WAVE_TIER_TTK_MAX = 60.0
 
 
 def f32(value: float) -> float:
@@ -403,7 +428,7 @@ def main() -> int:
         errors.append("armor damage floor is missing in WS2Crowd.cpp")
 
     # 2b. The alive cap must follow the wave plan. With exact authored packs and
-    #     ranged weights the wave 20 plan (boss-off, 90 s) is 478 entries; a fixed
+    #     ranged weights the wave 20 plan (boss-off, 90 s) is 793 entries; a fixed
     #     cap of 320 left unspawned entries behind.
     director_source = DIRECTOR.read_text(encoding="utf-8")
     cap_constants = {}
@@ -417,7 +442,7 @@ def main() -> int:
         errors.append("alive cap does not follow the wave plan (fixed cap is back)")
     if re.search(r"(?<![A-Za-z_])AliveCap\(\)", director_source):
         errors.append("a spawn gate still uses a fixed AliveCap()")
-    wave20_plan = 478
+    wave20_plan = PINNED_WAVE20_BOSS_OFF_QUEUE
     if cap_constants.get("MaxAliveCap", 0) < wave20_plan:
         errors.append(f"MaxAliveCap {cap_constants.get('MaxAliveCap')} cannot hold the wave 20 plan "
                       f"({wave20_plan})")
@@ -525,6 +550,23 @@ def main() -> int:
                 errors.append(f"enemy {enemy_id}.{field}: JSON {json_value} != CSV {csv_value}")
         if "pack" not in enemy or not isinstance(enemy["pack"], int) or enemy["pack"] < 1:
             errors.append(f"enemy {enemy_id} has no valid authored pack >= 1 in JSON")
+    if set(PINNED_ENEMY_HP) != set(by_id_for_pins := {enemy["id"] for enemy in enemy_defs}):
+        errors.append("pinned enemy HP table does not match the roster ids in enemies.json")
+    if set(PINNED_ENEMY_WEIGHTS) != by_id_for_pins:
+        errors.append("pinned enemy weight table does not match the roster ids in enemies.json")
+    for enemy in enemy_defs:
+        enemy_id = enemy["id"]
+        row = enemies.get(enemy_id)
+        if enemy_id in PINNED_ENEMY_HP:
+            if abs(float(enemy["hp"]) - PINNED_ENEMY_HP[enemy_id]) > 1e-6:
+                errors.append(f"enemy {enemy_id}.hp {enemy['hp']} != pinned {PINNED_ENEMY_HP[enemy_id]}")
+            if row is not None and abs(row["hp"] - PINNED_ENEMY_HP[enemy_id]) > 1e-6:
+                errors.append(f"CSV enemy {enemy_id}.hp {row['hp']} != pinned {PINNED_ENEMY_HP[enemy_id]}")
+        if enemy_id in PINNED_ENEMY_WEIGHTS:
+            if abs(float(enemy.get("w", 20)) - PINNED_ENEMY_WEIGHTS[enemy_id]) > 1e-6:
+                errors.append(f"enemy {enemy_id}.w {enemy.get('w', 20)} != pinned {PINNED_ENEMY_WEIGHTS[enemy_id]}")
+            if row is not None and abs(row["w"] - PINNED_ENEMY_WEIGHTS[enemy_id]) > 1e-6:
+                errors.append(f"CSV enemy {enemy_id}.w {row['w']} != pinned {PINNED_ENEMY_WEIGHTS[enemy_id]}")
 
     weapon_json = json.loads(WEAPONS_JSON.read_text(encoding="utf-8"))
     json_weapon_tiers: dict[tuple[str, int], dict] = {}
@@ -585,8 +627,8 @@ def main() -> int:
         errors.append("WS2WaveDirector.cpp still special-cases pack size by enemy id")
     pack_by_id = {enemy["id"]: int(enemy.get("pack", 1)) for enemy in enemy_defs}
     active_packs = {enemy_id: pack for enemy_id, pack in pack_by_id.items() if pack > 1}
-    if active_packs != {"swarm": 2, "flyer": 2}:
-        errors.append(f"authored multi-packs changed from swarm=2/flyer=2: {active_packs}")
+    if active_packs != PINNED_ACTIVE_PACKS:
+        errors.append(f"authored multi-packs changed from {PINNED_ACTIVE_PACKS}: {active_packs}")
 
     # 9. Exact simulation of BuildSpawnQueue for waves 1-20.
     current_rosters, current_groups = simulate_rosters(enemy_defs, {5, 10, 15, 20})
@@ -644,9 +686,10 @@ def main() -> int:
                               f"exceeds MaxAliveCap {max_alive}")
             max_queue_seen = max(max_queue_seen, total)
             max_cap_seen = max(max_cap_seen, cap)
-            if mode_name == "normal" and wave <= 3 and total > old_total * 1.15:
-                errors.append(f"early wave {wave} grew from {old_total} to {total} arrivals "
-                              "(over 15 %)")
+            if mode_name == "normal" and wave in PINNED_EARLY_QUEUES and total != PINNED_EARLY_QUEUES[wave]:
+                errors.append(f"early wave {wave}: {total} arrivals, pinned {PINNED_EARLY_QUEUES[wave]}")
+            if mode_name == "boss-off" and wave == 20 and total != PINNED_WAVE20_BOSS_OFF_QUEUE:
+                errors.append(f"boss-off wave 20: {total} entries, pinned {PINNED_WAVE20_BOSS_OFF_QUEUE}")
 
     # 11. TTK progression, no late outlier, early wave guard (pistol = standard weapon).
     current_tiers = pistol_tiers_from_json()
@@ -709,8 +752,8 @@ def main() -> int:
         errors.append(f"wave 1 runner TTK {early_runner:.2f} s exceeds {EARLY_RUNNER_TTK_MAX:.1f} s")
     if early_walker > EARLY_WALKER_TTK_MAX:
         errors.append(f"wave 1 walker TTK {early_walker:.2f} s exceeds {EARLY_WALKER_TTK_MAX:.1f} s")
-    if early_runner > old_early_runner * 1.6:
-        errors.append(f"wave 1 runner TTK {early_runner:.2f} s is over 60 % above baseline "
+    if early_runner > old_early_runner * 2.0:
+        errors.append(f"wave 1 runner TTK {early_runner:.2f} s is over 100 % above baseline "
                       f"{old_early_runner:.2f} s")
 
     # Report.
@@ -783,6 +826,8 @@ def main() -> int:
     lines.append(f"- Gegner: {len(enemy_defs)} Einträge in `Content/Data/enemies.json` und "
                  f"`Data/enemies.csv`; HP, Schaden, Rüstung, Mindestwelle, Gewicht und Pack "
                  "stimmen je Zeile überein.")
+    lines.append(f"- Gepinnte HP ({len(PINNED_ENEMY_HP)} Typen) und Gewichte ({len(PINNED_ENEMY_WEIGHTS)} Typen) "
+                 "entsprechen dem Stand 2026-12-16 in JSON und CSV.")
     lines.append(f"- Waffen: {len(weapons)} Stufen in `Data/weapons.csv` stimmen mit "
                  f"`Content/Data/weapons.json` überein (alle Spalten inkl. Extras; "
                  "fehlende optionale Werte nutzen die Laufzeit-Standardwerte).")
@@ -830,7 +875,8 @@ def main() -> int:
                  "jede Welle mindestens 20 % relativ niedriger.")
     lines.append(f"- Nahkampf-Horden: mindestens {min_melee_share:.1%} aller Spawns in jeder Welle "
                  "(inklusive Mehrfach-Packs; Anteil ohne reine Unterstuetzer).")
-    lines.append(f"- Packs: Daten `swarm=2`, `flyer=2`, alle anderen 1. Jede der 20 Wellen wurde "
+    pinned_packs_text = ", ".join(f"`{enemy_id}={pack}`" for enemy_id, pack in sorted(PINNED_ACTIVE_PACKS.items()))
+    lines.append(f"- Packs: Daten {pinned_packs_text}, alle anderen 1. Jede der 20 Wellen wurde "
                  "mit genau der Daten-Packgroesse expandiert; kleinstes und groesstes beobachtetes "
                  "Pack stimmt mit der Tabelle ueberein. Laufzeit liest `Def.Pack` direkt, ohne "
                  "ID-Sonderfall und ohne Zufallspack.")

@@ -1422,6 +1422,7 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	Enemy.Pos = ResolvedPosition;
 	Enemy.MaxHp = FMath::Max(1.f, Def.Hp * HealthScale);
 	Enemy.Hp = Enemy.MaxHp;
+	Enemy.SpawnTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	Enemy.Radius = Def.Radius;
 	Enemy.Speed = Def.Speed * FMath::Max(0.05f, SpeedScale);
 	Enemy.Damage = Def.Dmg * DamageScale;
@@ -4656,6 +4657,11 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	const float RemovedHp = FMath::Max(0.f, HpBefore - FMath::Max(0.f, Enemy.Hp));
 	if (!bPeriodic && Damage > 0.f && Applied > 0.f)
 	{
+		++Enemy.HitCount;
+		if (Enemy.FirstHitTime < 0.0 && GetWorld())
+		{
+			Enemy.FirstHitTime = GetWorld()->GetTimeSeconds();
+		}
 		const uint64 ProofShot = Projectile ? Projectile->ProofShot : WeaponProofActiveShot;
 		if (ProofShot != 0)
 		{
@@ -4820,6 +4826,17 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 	if (!Enemy.bAlive)
 	{
 		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2combattrace")) && !Enemy.bBoss &&
+		WS2::FDatabase::Get().Enemies.IsValidIndex(Enemy.DefIndex) && GetWorld())
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		const double Ttk = Enemy.FirstHitTime >= 0.0 ? Now - Enemy.FirstHitTime : 0.0;
+		const double Life = Now - Enemy.SpawnTime;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("COMBAT KILL wave=%d id=%s maxhp=%.1f ttk=%.3f life=%.3f hits=%d"),
+			GameMode ? GameMode->GetState().Wave : 0, *WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex).Id,
+			Enemy.MaxHp, Ttk, Life, Enemy.HitCount));
 	}
 	if (!WaveApproachObservations.IsEmpty())
 	{

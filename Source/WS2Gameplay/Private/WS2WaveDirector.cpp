@@ -21,7 +21,8 @@ namespace
 	constexpr int32 DefaultAliveCap = 320;
 	// The plan may just fit the cap; the headroom absorbs summoner adds.
 	constexpr int32 AliveCapHeadroom = 20;
-	constexpr int32 MaxAliveCap = 640;
+	// 2026-12-16: deckt auch die Boss-off-Welle 20 (Queue 793 + 20 Headroom).
+	constexpr int32 MaxAliveCap = 896;
 
 	// -ws2wavecap=N and -ws2wavequeue=N exist only to measure variants on one
 	// binary. 0 means "derive the cap from the wave plan".
@@ -299,6 +300,47 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 			TEXT("WAVE CADENCE START mode=%s wave=%d duration=%.3f queued=%d rosterHash=%08x cap=%d queuecap=%d"),
 			bUseCadence ? TEXT("standard") : TEXT("legacy"), Wave, WaveDuration, WaveQueueSize, FCrc::StrCrc32(*OrderedRoster),
 			WaveAliveCap(), QueueCap()));
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2combattrace")))
+	{
+		const WS2::FDatabase& Db = WS2::FDatabase::Get();
+		const int32 TraceParty = GameMode ? FMath::Clamp(GameMode->GetPlayerPawns().Num(), 1, 4) : 1;
+		const float TraceHpScale = WS2::WaveCadence::EnemyHealthScale(Wave, TraceParty);
+		TMap<int32, int32> TypeCounts;
+		int32 Ranged = 0;
+		int32 Support = 0;
+		int32 Melee = 0;
+		float MinHp = TNumericLimits<float>::Max();
+		float MaxHp = 0.f;
+		for (const int32 DefIndex : Queue)
+		{
+			if (!Db.Enemies.IsValidIndex(DefIndex))
+			{
+				continue;
+			}
+			TypeCounts.FindOrAdd(DefIndex)++;
+			const WS2::FEnemyDef& Def = Db.EnemyByIndex(DefIndex);
+			const float EffectiveHp = Def.Hp * TraceHpScale;
+			MinHp = FMath::Min(MinHp, EffectiveHp);
+			MaxHp = FMath::Max(MaxHp, EffectiveHp);
+			const bool bRanged = Def.Id == TEXT("shooter") || Def.Id == TEXT("spitter") || Def.Id == TEXT("spinner") ||
+				Def.Id == TEXT("mortar") || Def.Id == TEXT("sentinel") || Def.Id == TEXT("siren") || Def.Id == TEXT("bomber");
+			const bool bSupport = Def.Id == TEXT("healer") || Def.Id == TEXT("shielder") ||
+				Def.Id == TEXT("summoner") || Def.Id == TEXT("weaver");
+			if (bRanged) ++Ranged; else if (bSupport) ++Support; else ++Melee;
+		}
+		TArray<FString> TypeTexts;
+		for (const TPair<int32, int32>& Pair : TypeCounts)
+		{
+			const WS2::FEnemyDef& Def = Db.EnemyByIndex(Pair.Key);
+			TypeTexts.Add(FString::Printf(TEXT("%s:%d@%.1f"), *Def.Id, Pair.Value, Def.Hp * TraceHpScale));
+		}
+		TypeTexts.Sort();
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("COMBAT ROSTER wave=%d total=%d melee=%d ranged=%d support=%d hpScale=%.3f hpMin=%.1f hpMax=%.1f types=%s"),
+			Wave, Queue.Num(), Melee, Ranged, Support, TraceHpScale,
+			Queue.IsEmpty() ? 0.f : MinHp, MaxHp, *FString::Join(TypeTexts, TEXT(","))));
 	}
 
 	if (GameMode)

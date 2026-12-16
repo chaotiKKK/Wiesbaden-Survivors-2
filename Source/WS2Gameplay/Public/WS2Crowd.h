@@ -335,6 +335,10 @@ public:
 		FVector2D MeleeOrigin = FVector2D::ZeroVector;
 		float Hp = 10.f;
 		float MaxHp = 10.f;
+		// Combat trace only: lifetime and hits are logged when -ws2combattrace is on.
+		double SpawnTime = 0.0;
+		double FirstHitTime = -1.0;
+		int32 HitCount = 0;
 		float Radius = 12.f;
 		float Speed = 100.f;
 		float Damage = 6.f;
