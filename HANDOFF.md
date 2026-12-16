@@ -4,7 +4,8 @@ Version 1.1.32 ist öffentlich:
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.32
 Tag `v1.1.32` zeigt auf den Release-Commit im Branch
 `ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
-Vorab-Release. Die API-Prüfung nach dem Upload wird hier ergänzt.
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein.
 Neu: Späte Nahkampf-Horden ab Welle 13 (+5 % HP je Welle, Welle 20: +40 %),
 Splitterlinge skalieren ab Welle 13 mit; Waffen, Basis-HP und Wellen 1–12
 bleiben wie in 1.1.31. Details: [Docs/Release-1.1.32.md](Docs/Release-1.1.32.md).
@@ -24,7 +25,9 @@ bestanden (`Build/package_verify_1.1.32.log`), Android `Android package
 verified` (`D:/WS2-Android-1.1.32/android-build.log`), Update-Simulation
 1.1.31 → 1.1.32 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
 
-**Veröffentlicht:** folgt (Upload und API-Prüfung nach Commit/Tag/Push).
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.32 published and verified (7 assets)`
+(`Build/release_all_1.1.32_publish.log`, Exit 0; Windows, Android, Debug-Symbole,
+Engine-Extras und Prüfsummen).
 
 **Messbeleg:** Proof-Läufe `Build/playtest_horde_20261216/final_v1132_20261216/`
 (Ranged Bollwerk Seed 81201 und Melee Petra Seed 2026 gewinnen Welle 20),

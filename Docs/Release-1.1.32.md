@@ -90,8 +90,11 @@ targetSdk 36.
   (`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.32 (not published)` in
   `Build/release_all_1.1.32_local.log`).
 - `Tools/package_windows_release.py --check-docs`: `DOC_ARTIFACTS_OK`.
-- Veröffentlichung: folgt nach Commit, Tag und Upload; danach wird dieser
-  Abschnitt mit dem Prüfergebnis aktualisiert.
+- Veröffentlichung: `RELEASE_ALL_OK v1.1.32 published and verified (7 assets)`
+  (`Build/release_all_1.1.32_publish.log`, Exit 0); Release-URL
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.32 ;
+  sieben Assets über die API geprüft, Größe und SHA-256 stimmen mit den lokalen
+  Dateien überein (Windows, Android, Debug-Symbole, Engine-Extras, Prüfsummen).
 
 ## Bekannte Grenzen
 
