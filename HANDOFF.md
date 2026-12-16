@@ -1,8 +1,11 @@
 ## Release 1.1.31 (16. Dezember 2026)
 
-Version 1.1.31 ist lokal gebaut, geprüft und für die Veröffentlichung mit Tag
-`v1.1.31` auf GitHub freigegeben.
-Der Stand enthält Schadenszahlen über Gegnern (normal weiß, Krit gelb, schwarze
+Version 1.1.31 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.31
+Tag `v1.1.31` zeigt auf den Release-Commit `51a19b3` im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein. Der Stand enthält Schadenszahlen über Gegnern (normal weiß, Krit gelb, schwarze
 Kontur), die Horden-Balance, das bereinigte Titelmenü ohne Tanzmodus und die
 helleren Arena-Böden. Details: [Docs/Release-1.1.31.md](Docs/Release-1.1.31.md).
 
@@ -20,6 +23,10 @@ targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3` /
 bestanden (`Build/package_verify_1.1.31.log`), Android `Android package
 verified` (`D:/WS2-Android-1.1.31/android-build.log`), Update-Simulation
 1.1.30 → 1.1.31 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.31 published and verified (7 assets)`
+(`Build/release_all_1.1.31_publish.log`, Exit 0; Windows, Android, Debug-Symbole,
+Engine-Extras und Prüfsummen).
 
 **Sichtbeleg Schadenszahlen:** `Build/damage_numbers_proof_20261216/damage_numbers.png`
 (Editor-Spiel: weiße „5“ und gelbe „8“ mit schwarzer Kontur über dem Gegner)

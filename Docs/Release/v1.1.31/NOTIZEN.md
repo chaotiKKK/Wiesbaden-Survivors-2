@@ -48,8 +48,8 @@ bleiben unverändert.
   Windows-Paket `--verify` bestanden (`Build/package_verify_1.1.31.log`).
 - Android-APK für arm64 gebaut und verifiziert (Version 1.1.31, Versionscode
   48); nicht auf einem Gerät geprüft.
-- Update-Simulation 1.1.30 → 1.1.31 bestanden. Die Veröffentlichung erfolgt
-  mit Tag `v1.1.31` auf GitHub.
+- Update-Simulation 1.1.30 → 1.1.31 bestanden. Die Veröffentlichung ist mit Tag
+  `v1.1.31` auf GitHub erfolgt und über die API geprüft.
 
 ## Bekannte Grenzen
 

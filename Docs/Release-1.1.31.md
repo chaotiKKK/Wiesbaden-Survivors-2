@@ -77,7 +77,9 @@ bleiben unverändert.
   steps passed for v1.1.31 (not published)` (`Build/release_all_1.1.31_local.log`).
 - Sichtbeleg Schadenszahlen: `shipping_damage_numbers.png` (Shipping-Build) und
   `damage_numbers.png` mit `run.log` (Editor-Spiel), siehe oben.
-- Veröffentlichung: mit Tag `v1.1.31` auf GitHub (Freigabe erteilt).
+- Veröffentlichung: `RELEASE_ALL_OK v1.1.31 published and verified (7 assets)`
+  (`Build/release_all_1.1.31_publish.log`); Release-URL
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.31 .
 
 ## Bekannte Grenzen
 
