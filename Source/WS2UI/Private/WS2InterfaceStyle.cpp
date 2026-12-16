@@ -136,42 +136,7 @@ FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)
 
 FSlateFontInfo WS2InterfaceStyle::DisplayFont(float Points, bool bOutline)
 {
-	static const TSharedPtr<const FCompositeFont> Typeface = []
-	{
-		const FString Root = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/Fonts"));
-		const FString Display = FPaths::Combine(Root, TEXT("WS2NeonRidge.ttf"));
-		const FString Regular = FPaths::Combine(Root, TEXT("AtkinsonHyperlegibleNext-Regular.ttf"));
-		const FString Bold = FPaths::Combine(Root, TEXT("AtkinsonHyperlegibleNext-Bold.ttf"));
-		TSharedPtr<FCompositeFont> Font;
-		if (FPaths::FileExists(Display))
-		{
-			Font = MakeShared<FCompositeFont>(TEXT("Regular"), Display, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-			Font->DefaultTypeface.Fonts.Emplace(TEXT("Bold"), Display, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-			// Keep the body face as fallback for any glyph the display face does not carry.
-			if (FPaths::FileExists(Regular))
-			{
-				Font->FallbackTypeface.Typeface.Fonts.Emplace(TEXT("Regular"), Regular, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-			}
-			if (FPaths::FileExists(Bold))
-			{
-				Font->FallbackTypeface.Typeface.Fonts.Emplace(TEXT("Bold"), Bold, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-			}
-			if (const FCompositeFont* CoreFont = FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 16.f).GetCompositeFont())
-			{
-				Font->FallbackTypeface.Typeface.Fonts.Append(CoreFont->DefaultTypeface.Fonts);
-			}
-		}
-		return TSharedPtr<const FCompositeFont>(Font);
-	}();
-	const float Size = Points * TextPercent() / 100.f;
-	FSlateFontInfo Result = Typeface ? FSlateFontInfo(Typeface, Size, TEXT("Regular"))
-		: Font(Points, true, bOutline);
-	if (bOutline || LowVisionEnabled())
-	{
-		Result.OutlineSettings.OutlineSize = Size >= 34.f ? 4 : (Size >= 22.f ? 2 : 1);
-		Result.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 1.f);
-	}
-	return Result;
+	return Font(Points, true, bOutline);
 }
 
 int32 WS2InterfaceStyle::PreferredTextPercent()

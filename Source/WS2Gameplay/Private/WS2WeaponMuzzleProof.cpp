@@ -1760,6 +1760,12 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			Pawn->RefreshWeaponLoadout();
 			Pawn->UpdateWeaponPresentation();
 			LogLine(FString::Printf(TEXT("MUZZLE PROOF LIVE SWITCH slot=1 from=loeschwasser to=pistol real=%.3f"), RealTime));
+			// The switch frame still carries the old loeschwasser stream for slot 1 in
+			// ActiveWeaponFx while slot 1 already has the pistol. Sampling here would
+			// record the previous weapon's start frame, not the new loadout's start.
+			// Skip this frame and sample the switched loadout after 0.05 s.
+			WaitUntil = RealTime + 0.05f;
+			break;
 		}
 		SampleLive(GameMode, RealTime, TEXT("run"));
 		if (LiveSamples == 1)

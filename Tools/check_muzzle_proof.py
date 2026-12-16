@@ -26,17 +26,34 @@ DEFAULT_UPROJECT = ROOT / "WiesbadenSurvivors2.uproject"
 PROOF_LOG = ROOT / "Saved/WS2/MuzzleProof/muzzle_proof.log"
 
 EXPECTED_WEAPONS = 45
+EXPECTED_HELD_SHOTS = 2
+EXPECTED_RING_SHOTS = 4
+EXPECTED_INGAME_SHOTS = 1
 EXPECTED_CHAINS = 3
 EXPECTED_FUSED = 5
-EXPECTED_SHOTS = 60
+EXPECTED_ABILITY_SHOTS = 1
+EXPECTED_LIVE_SHOTS = 1
+# Derived from the proof scope: 45 weapons + 2 held shots (dart, crate) + 4
+# ring/hose shots + 1 ingame shot + 3 chains + 5 fused recipes + 1 ability
+# shot + 1 live shot = 62.
+EXPECTED_SHOTS = (EXPECTED_WEAPONS + EXPECTED_HELD_SHOTS + EXPECTED_RING_SHOTS
+                  + EXPECTED_INGAME_SHOTS + EXPECTED_CHAINS + EXPECTED_FUSED
+                  + EXPECTED_ABILITY_SHOTS + EXPECTED_LIVE_SHOTS)
 EXPECTED_STREAM_PULSES = ("pulse1", "pulse2", "ingame")
 STREAM_COUNT = 2
 CHAIN_IDS = ("blitzableiter", "tesla", "leg_neroberg")
 FUSED_RECIPES = ("dart_thermoschock", "dart_glut", "dart_frost", "wasser_tesla", "schrot_frost")
+RING_SHOT_NAMES = ("hoses-pair-ring", "hoses-two-streams", "hoses-second-pulse", "ring-loadout")
+INGAME_SHOT_NAME = "ingame-hoses-pair"
+ABILITY_SHOT_NAME = "ability-water-stream"
+LIVE_SHOT_NAME = "live-two-hoses"
 RENDER_TOLERANCE_CM = 0.05
 ABILITY_TOLERANCE_CM = 0.05
 RANGED_KINDS = ("projectile", "cone", "charge", "hitscan", "chain")
 NO_MUZZLE_FLASH_IDS = ("dart", "getraenkekisten", "giftblick")
+# These weapons intentionally have no rendered barrel mesh in the proof:
+# knife/kettensaege are mesh-less melee weapons; dart/crate are thrown/held.
+NO_RENDERED_EMITTER_IDS = ("knife", "kettensaege", "dart", "getraenkekisten")
 LIVE_START_TOLERANCE_CM = 3.0
 LIVE_TIP_TOLERANCE_CM = 0.05
 
@@ -136,22 +153,39 @@ def check_log_text(text: str) -> List[str]:
         if fields.get("fired") != "1":
             errors.append(f"{label}: fired={fields.get('fired')} expected 1")
         kind = fields.get("kind")
+        if kind is None:
+            errors.append(f"{label}: missing kind")
+        if "flash" not in fields:
+            errors.append(f"{label}: missing flash")
         if kind is not None:
-            if "flash" not in fields:
-                errors.append(f"{label}: missing flash")
-            elif (kind in RANGED_KINDS and weapon_id not in NO_MUZZLE_FLASH_IDS
+            if (kind in RANGED_KINDS and weapon_id not in NO_MUZZLE_FLASH_IDS
                   and fields.get("flash") != "1"):
                 errors.append(f"{label}: flash={fields.get('flash')} expected 1 for kind={kind}")
             if kind == "stream" and fields.get("stream") != "1":
                 errors.append(f"{label}: stream={fields.get('stream')} expected 1 for kind=stream")
-        if fields.get("rendered_set") == "1":
+        rendered_set = fields.get("rendered_set")
+        if rendered_set == "1":
             if fields.get("forward") != "1":
                 errors.append(f"{label}: forward={fields.get('forward')} expected 1")
             for key in ("emitter_rendered_delta", "fire_rendered_delta"):
                 value = _number(fields, key, label, errors)
                 _in_range(value, 0.0, RENDER_TOLERANCE_CM, key, label, errors)
-        elif fields.get("rendered_set") is None:
+            zero_emitter = fields.get("zero_emitter")
+            if zero_emitter is None:
+                errors.append(f"{label}: missing zero_emitter")
+            elif zero_emitter not in ("0", "1"):
+                errors.append(f"{label}: zero_emitter={zero_emitter} expected 0 or 1")
+            else:
+                if zero_emitter == "1" and kind != "melee":
+                    errors.append(f"{label}: zero_emitter=1 is only allowed for melee weapons")
+                if zero_emitter == "0" or kind != "melee":
+                    axis_error = _number(fields, "axis_error", label, errors)
+                    _in_range(axis_error, -RENDER_TOLERANCE_CM, RENDER_TOLERANCE_CM,
+                              "axis_error", label, errors)
+        elif rendered_set is None:
             errors.append(f"{label}: missing rendered_set")
+        elif weapon_id not in NO_RENDERED_EMITTER_IDS:
+            errors.append(f"{label}: rendered_set={rendered_set} expected 1")
 
     # Three chain weapons: visible links, first link starts at the muzzle cue
     # and the live emitter sits on the rendered tip.
@@ -268,7 +302,7 @@ def check_log_text(text: str) -> List[str]:
         tip_delta = _number(fields, "max_tip_delta", label, errors)
         _in_range(tip_delta, 0.0, LIVE_TIP_TOLERANCE_CM, "max_tip_delta", label, errors)
 
-    # 60 screenshots, none missing and all requested under a unique name.
+    # 62 screenshots, none missing and all requested under a unique name.
     if missing_shots:
         errors.append(f"shots: {len(missing_shots)} screenshot(s) missing, first={missing_shots[0]}")
     if len(shots) != EXPECTED_SHOTS:
@@ -281,6 +315,22 @@ def check_log_text(text: str) -> List[str]:
         elif name in shot_names:
             errors.append(f"shots: duplicate name {name}")
         shot_names.add(name)
+    held_shots = [name for name in shot_names if name.endswith("-held")]
+    if len(held_shots) != EXPECTED_HELD_SHOTS:
+        errors.append(f"shots: expected {EXPECTED_HELD_SHOTS} held shots, found {len(held_shots)}")
+    category_counts = (
+        ("ring/hose", sum(1 for name in shot_names if name in RING_SHOT_NAMES), EXPECTED_RING_SHOTS),
+        ("ingame", sum(1 for name in shot_names if name == INGAME_SHOT_NAME), EXPECTED_INGAME_SHOTS),
+        ("ability", sum(1 for name in shot_names if name == ABILITY_SHOT_NAME), EXPECTED_ABILITY_SHOTS),
+        ("live", sum(1 for name in shot_names if name == LIVE_SHOT_NAME), EXPECTED_LIVE_SHOTS),
+        ("chain", sum(1 for name in shot_names if name.startswith("chain-")), EXPECTED_CHAINS),
+        ("fused", sum(1 for name in shot_names if name.startswith("fused-")), EXPECTED_FUSED),
+        ("weapon", sum(1 for name in shot_names if name.startswith("weapon-")),
+         EXPECTED_WEAPONS + EXPECTED_HELD_SHOTS),
+    )
+    for label, found, expected in category_counts:
+        if found != expected:
+            errors.append(f"shots: {label}={found} expected {expected}")
 
     # Final result line. The earlier line checks report the details; this
     # summary keeps a truncated log from passing on stray lines alone.
@@ -329,7 +379,7 @@ def _proof_command(ue_root: Path, uproject: Path, res_x: int, res_y: int,
         "L_Arena?autostart=1?arena=kurpark?hero=leonidas",
         "-game", "-windowed", f"-ResX={res_x}", f"-ResY={res_y}",
         "-nosplash", "-nosound", "-nop4",
-        "-ws2muzzleproof=1", "-ws2invuln=1", "-ws2quit=200",
+        "-ws2muzzleproof=1", "-ws2invuln=1", "-ws2nofocuspause", "-ws2quit=200",
         "-ws2weaponvisualtrace", "-ws2hoseanchortrace", "-ws2effectdensity=full",
         f"-ws2trace={trace}", f"-abslog={run_log}",
     ]

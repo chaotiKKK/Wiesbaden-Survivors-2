@@ -1,0 +1,7 @@
+run_id,hero,strategy,seed,fixed_hz,invuln,bosses,fast,extra_flags,outcome,complete_wave,complete_time_s,complete_hp,kills,level,materials,trace
+e39_r_bollwerk_81201,bollwerk,ranged,81201,60,0,on,off,,victory,20,1071.55,363.38,3308,22,3043,Build/playtest_horde_20261216/e39_r_bollwerk_81201.trace
+e39_r_bollwerk_81201b,bollwerk,ranged,81201,60,0,on,off,,victory,20,1071.55,363.38,3308,22,3043,Build/playtest_horde_20261216/e39_r_bollwerk_81201b.trace
+e39_m_greta_81201_r220,greta,melee,81201,60,0,on,off,-ws2prooforbitang=2.0 -ws2prooforbitradius=220 -ws2proofbossorbitang=2.0,victory,20,1015.967,357.38,3501,21,2565,Build/playtest_horde_20261216/e39_m_greta_81201_r220.trace
+e39_m_petra_81201_r220,petra,melee,81201,60,0,on,off,-ws2prooforbitang=2.0 -ws2prooforbitradius=220 -ws2proofbossorbitang=2.0,victory,20,1103.033,361.12,3770,23,3339,Build/playtest_horde_20261216/e39_m_petra_81201_r220.trace
+final_r_bollwerk_81201,bollwerk,ranged,81201,60,0,on,off,,victory,20,1099.05,338.42,3736,23,3628,Build/playtest_horde_20261216/final_pulse_20261216/r_bollwerk_81201.trace
+final_m_petra_2026,petra,melee,2026,60,0,on,off,-ws2prooforbitang=2.0 -ws2prooforbitradius=220 -ws2proofbossorbitang=2.0,victory,20,1022.983,383.12,4964,27,5257,Build/playtest_horde_20261216/final_pulse_20261216/s_petra_2026.trace

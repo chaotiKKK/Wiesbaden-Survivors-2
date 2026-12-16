@@ -429,12 +429,18 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		TargetRange = ChainRange(TierData);
 	}
 	FVector2D TargetVelocity = FVector2D::ZeroVector;
+	// Campaign-proof harness only: a living boss gets weapon attacks while in
+	// reach. Normal players keep the standard nearest-threat auto-aim.
+	const bool bProofBossTarget = OwnerPawn->IsProofBossFocus()
+		&& (OwnerPawn->IsProofClearCloseAdds()
+			? Crowd->FindProofFocusTarget(From, TargetRange, OwnerPawn->GetProofAddThreatRange(), Target)
+			: Crowd->FindAliveBossInReach(From, TargetRange, Target));
 	const int32 PierceTargets = bMelee || bAura || bChain || bHose || bGiftblick || bDart
 		|| Def->Id == TEXT("getraenkekisten") ? 0
 		: FMath::Max(0.f, FMath::FloorToInt(TierData.Pierce + OwnerPawn->GetPierceBonus()));
-	const bool bPierceTarget = bProjectile && PierceTargets >= 1 && AimThroughPierceLines()
+	const bool bPierceTarget = !bProofBossTarget && bProjectile && PierceTargets >= 1 && AimThroughPierceLines()
 		&& Crowd->FindBestPierceTarget(From, TargetRange, Clearance, PierceTargets, Target, &TargetVelocity);
-	if (!bPierceTarget && !Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura, &TargetVelocity))
+	if (!bProofBossTarget && !bPierceTarget && !Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura, &TargetVelocity))
 	{
 		return;
 	}

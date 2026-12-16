@@ -16,6 +16,7 @@ oder Bewerbung ist die Verwendung rechtlich zu klären (Quelle Erscheinungsbild:
 | `automaton_enemy` | Gegner-Skin: Automat | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/automaton_enemy.glb` | `Mods/Brandmauer/Assets/Meshy/automaton_enemy.fbx` | `01a250af-d25b-758f-b3f0-fe8a5b2f74fb` | 15 |
 | `ballot_box` | Wahlurne, separat importierbar | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/ballot_box.glb` | `Mods/Brandmauer/Assets/Meshy/ballot_box.fbx` | `01a250aa-161e-708c-b31c-e5800ed30194` | 15 |
 | `ballot_card` | Stimmkarte, separat importierbar | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/ballot_card.glb` | `Mods/Brandmauer/Assets/Meshy/ballot_card.fbx` | `01a250ab-2038-75f8-a078-19b349aa2850` | 15 |
+| `brandmauer_ordnungsgewehr` | Startwaffe: Ordnungsgewehr (CDU) | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/brandmauer_ordnungsgewehr.glb` | `Mods/Brandmauer/Assets/Meshy/brandmauer_ordnungsgewehr.fbx` | `01a27f85-1b65-7425-aea3-9c61c1ecb17c` | 15 |
 | `cloth_banner` | Stofffahne, animierbar | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/cloth_banner.glb` | `Mods/Brandmauer/Assets/Meshy/cloth_banner.fbx` | `01a250ad-9a10-7418-8658-d22533f40002` | 15 |
 | `emblem_shield` | Eigenes fiktives Zeichen | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/emblem_shield.glb` | `Mods/Brandmauer/Assets/Meshy/emblem_shield.fbx` | `01a250ae-9d3f-736e-b7ed-969e29b90aeb` | 15 |
 | `env_bench` | Umgebungsrequisite Bankreihe | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/env_bench.glb` | `Mods/Brandmauer/Assets/Meshy/env_bench.fbx` | `01a250b4-6d58-77e5-9c00-2baff47644fa` | 15 |
@@ -29,7 +30,14 @@ oder Bewerbung ist die Verwendung rechtlich zu klären (Quelle Erscheinungsbild:
 | `shield_automaton` | Gegner: breiter Schildautomat aus Messing | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/shield_automaton.glb` | `Mods/Brandmauer/Assets/Meshy/shield_automaton.fbx` | `01a250da-d4e1-7383-8cae-19909d9cd512` | 15 |
 | `splitter_runner` | Gegner: Splitterläufer aus Schiefer | SUCCEEDED | `Mods/Brandmauer/Assets/Meshy/splitter_runner.glb` | `Mods/Brandmauer/Assets/Meshy/splitter_runner.fbx` | `01a250d8-fd95-77d6-97e7-5cf48d9437ab` | 15 |
 
-Credits vor der Charge: 4575 · danach: 4350 · verbraucht: 45
+Credits gesamt: 240
+
+Chargen:
+- initial: vor 4575 · danach 4350 · verbraucht 225
+- weapon: vor 3385 · danach 3370 · verbraucht 15
+
+Vorbereitete Importdateien:
+- `brandmauer_ordnungsgewehr`: `Mods/Brandmauer/Assets/Meshy/SM_WS2Starter_brandmauer_ordnungsgewehr.glb` — Rohmodell um 180 Grad gedreht, damit die Mündung nach +X zeigt.
 
 Wiederverwendet: `automaton_enemy` (Wahlautomat) und `light_construct` (Lichtkonstrukt)
 dienen als vorhandene Gegner-Skins; die drei neuen Maschinen ergänzen sie.

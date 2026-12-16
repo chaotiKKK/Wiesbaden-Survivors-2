@@ -24,14 +24,15 @@ NON_LEGENDARY_T3_CAP = 500.0
 LEGENDARY_T3_CAP = 1000.0
 EXPECTED_WEAPONS = 45
 EXPECTED_TIERS = 180
-# Measured hulls from the 9 December 2026 catalog, roughly 5-13% above the
-# current maximum. They freeze T0-T3 until a deliberate data change updates
-# this table together with the document and tests.
+# Measured hulls from the 16 December 2026 catalog after the 0.78 damage
+# scale: lower floors sit roughly 10-18% below the current minimum, upper
+# bounds stay above the current maximum. They freeze T0-T3 until a deliberate
+# data change updates this table together with the document and tests.
 TIER_BANDS = {
-    0: (2.0, 320.0),
-    1: (3.5, 500.0),
-    2: (5.5, 750.0),
-    3: (8.0, 1000.0),
+    0: (1.6, 320.0),
+    1: (2.7, 500.0),
+    2: (4.2, 750.0),
+    3: (6.3, 1000.0),
 }
 
 

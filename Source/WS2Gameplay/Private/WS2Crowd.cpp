@@ -31,6 +31,7 @@
 #include "WS2GameState.h"
 #include "WS2HitMarkerPlacement.h"
 #include "WS2ImpactAudio.h"
+#include "WS2Kessel.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
@@ -62,6 +63,7 @@ namespace
 		{
 		case EWS2SpawnTelegraphSource::Summoner: return TEXT("summoner");
 		case EWS2SpawnTelegraphSource::BossAdd: return TEXT("bossadd");
+		case EWS2SpawnTelegraphSource::WaveBeatCatchUp: return TEXT("wavecatchup");
 		default: return TEXT("wave");
 		}
 	}
@@ -1661,6 +1663,20 @@ bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float
 	return GetBossInfo(OutName, OutWorldPosition, OutHpPct, Kind);
 }
 
+bool AWS2Crowd::GetProofBossDefId(FString& OutId) const
+{
+	OutId.Reset();
+	for (const FEnemy& Enemy : Enemies)
+	{
+		if (Enemy.bAlive && Enemy.bBoss)
+		{
+			OutId = WS2::FDatabase::Get().Bosses[Enemy.BossIndex].Id;
+			return true;
+		}
+	}
+	return false;
+}
+
 bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct,
 	FString& OutKind) const
 {
@@ -2147,8 +2163,14 @@ bool AWS2Crowd::FindProofFocusTarget(const FVector2D& From, float Reach, float A
 	// close-add guard (non-melee) only clears enemies about to touch the bot.
 	if (AddThreatRange > 0.f)
 	{
+		// Shield sources are cleared across the whole summon ring so they cannot
+		// shield the boss before they walk into the close-add guard.
+		const double ShieldRange = FMath::Min(static_cast<double>(Reach),
+			FMath::Max(static_cast<double>(AddThreatRange), 520.0));
 		double BestThreatSq = TNumericLimits<double>::Max();
+		double BestShieldSq = TNumericLimits<double>::Max();
 		int32 BestThreat = INDEX_NONE;
+		int32 BestShield = INDEX_NONE;
 		for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 		{
 			const FEnemy& Enemy = Enemies[Index];
@@ -2157,16 +2179,31 @@ bool AWS2Crowd::FindProofFocusTarget(const FVector2D& From, float Reach, float A
 				continue;
 			}
 			const double DistSq = FVector2D::DistSquared(From, Enemy.Pos);
-			if (DistSq > FMath::Square(static_cast<double>(AddThreatRange + Enemy.Radius)) || DistSq >= BestThreatSq)
+			const FString& AI = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex).AI;
+			const bool bShieldSource = AI == TEXT("shielded") || AI == TEXT("aura");
+			const double Range = bShieldSource ? ShieldRange : static_cast<double>(AddThreatRange);
+			if (DistSq > FMath::Square(Range + Enemy.Radius))
 			{
 				continue;
 			}
-			BestThreatSq = DistSq;
-			BestThreat = Index;
+			if (bShieldSource)
+			{
+				if (DistSq < BestShieldSq)
+				{
+					BestShieldSq = DistSq;
+					BestShield = Index;
+				}
+			}
+			else if (DistSq < BestThreatSq)
+			{
+				BestThreatSq = DistSq;
+				BestThreat = Index;
+			}
 		}
-		if (BestThreat != INDEX_NONE)
+		const int32 Chosen = BestShield != INDEX_NONE ? BestShield : BestThreat;
+		if (Chosen != INDEX_NONE)
 		{
-			OutPosition = Enemies[BestThreat].Pos;
+			OutPosition = Enemies[Chosen].Pos;
 			return true;
 		}
 	}
@@ -2420,6 +2457,7 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 	}
 	BossSummons.Reset();
 	PendingCrowdSpawns.Reset();
+	DamageNumbers.Reset();
 	if (AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr)
 	{
 		if (!NetState->CrowdSpawnTelegraphs.IsEmpty())
@@ -2730,6 +2768,7 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
+	const int32 KesselWave = GameMode ? GameMode->GetState().Wave : 1;
 	static const bool bTraceBossNavigation = []
 	{
 		int32 Enabled = 0;
@@ -2841,6 +2880,7 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		}
 
 		FVector2D MoveDir = ChaseDir;
+		FVector2D KesselBias = FVector2D::ZeroVector;
 		float SpeedMul = 1.f;
 		bool bSeekPlayer = false;
 		const bool bWeaponShocked = Enemy.ShockTime > 0.f;
@@ -2970,6 +3010,10 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 				bSeekPlayer = false;
 				MoveDir = ChaseDir * 0.5f;
 			}
+			if (bSeekPlayer && !Enemy.bFlying && AddAI.IsEmpty() && WS2Kessel::IsHordeAI(Def.AI))
+			{
+				KesselBias = WS2Kessel::EvaluateSteering(Enemy.Pos, PlayerPos, ElapsedTime, KesselWave, Index).Bias;
+			}
 		}
 
 		if (bTraceSlowMove && SlowFactor < 1.f && Now >= NextSlowMoveTraceAt && SlowMoveTraceCount < 60)
@@ -2988,10 +3032,24 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			NavigationStep = EnemyNavigation->Step(Enemy.Pos, Players.IndexOfByKey(TargetPlayer), Enemy.Radius,
 				StepLength, Enemy.bBoss && bTraceBossNavigation ? &bDirect : nullptr);
+			if (!KesselBias.IsNearlyZero() && StepLength > 0.0)
+			{
+				const double NavLength = NavigationStep.Size();
+				const FVector2D NavDir = NavLength > 1e-4 ? NavigationStep / NavLength : FVector2D::ZeroVector;
+				const FVector2D Steered = (NavDir + KesselBias).GetSafeNormal();
+				if (!Steered.IsNearlyZero())
+				{
+					NavigationStep = Steered * (NavLength > 1e-4 ? NavLength : StepLength);
+				}
+			}
 			Enemy.Pos += NavigationStep;
 		}
 		else
 		{
+			if (!KesselBias.IsNearlyZero() && bSeekPlayer && StepLength > 0.0)
+			{
+				MoveDir = (MoveDir + KesselBias).GetSafeNormal();
+			}
 			Enemy.Pos += MoveDir * StepLength;
 		}
 		if (!Enemy.bFlying)
@@ -3087,7 +3145,7 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		}
 	}
 
-	ResolveOverlaps();
+	ResolveOverlaps(Dt);
 }
 
 void AWS2Crowd::UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos, float Dist)
@@ -3201,7 +3259,9 @@ void AWS2Crowd::UpdateBossArena(float Dt)
 			{
 				Pos += ToBoss.GetSafeNormal() * 82.f * Dt;
 				Arena->ResolveCircle(Pos, Pawn->GetRadius());
-				Pawn->SetActorLocation(FVector(Pos.X, Pos.Y, 42.f), false, nullptr, ETeleportType::TeleportPhysics);
+				// Pos is arena space; the pawn actor lives in world space.
+				const FVector2D WorldPos = Arena->ArenaToWorld(Pos);
+				Pawn->SetActorLocation(FVector(WorldPos.X, WorldPos.Y, 42.f), false, nullptr, ETeleportType::TeleportPhysics);
 			}
 		}
 	}
@@ -3888,7 +3948,7 @@ void AWS2Crowd::ConstrainToPlayer(FEnemy& Enemy, AWS2PlayerPawn* TargetPlayer) c
 	Arena->ResolveCircle(Enemy.Pos, Enemy.Radius);
 }
 
-void AWS2Crowd::ResolveOverlaps()
+void AWS2Crowd::ResolveOverlaps(float Dt)
 {
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::EnemyOverlap);
 	TArray<int32> Neighbors;
@@ -3905,8 +3965,46 @@ void AWS2Crowd::ResolveOverlaps()
 		}
 	}
 
+	ApplyKesselGaps(Dt);
 	RebuildGrid();
 	MeasureOverlaps(Neighbors);
+}
+
+void AWS2Crowd::ApplyKesselGaps(float Dt)
+{
+	if (!Arena || Players.Num() == 0 || Dt <= 0.f)
+	{
+		return;
+	}
+	const int32 Wave = GameMode ? GameMode->GetState().Wave : 1;
+	const float MaxStep = WS2Kessel::FConfig::MaxExclusionSpeed * Dt;
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		FEnemy& Enemy = Enemies[Index];
+		if (!Enemy.bAlive || Enemy.bBoss || Enemy.bFlying || Enemy.HasCommittedBossMotion() ||
+			!Enemy.BossAddAI.IsNone() || Enemy.MeleeSerial != 0 ||
+			Enemy.ShockTime > 0.f || Enemy.AbilityStunTime > 0.f)
+		{
+			continue;
+		}
+		const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
+		if (!WS2Kessel::IsHordeAI(Def.AI))
+		{
+			continue;
+		}
+		AWS2PlayerPawn* TargetPlayer = NearestPlayer(Enemy.Pos);
+		if (!TargetPlayer)
+		{
+			continue;
+		}
+		const FVector2D PlayerPos = TargetPlayer->GetArenaPos();
+		if (WS2Kessel::KeepOutOfGap(Enemy.Pos, PlayerPos, ElapsedTime, Wave, Index, MaxStep,
+			Enemy.Radius, TargetPlayer->GetRadius()))
+		{
+			Arena->ResolveCircle(Enemy.Pos, Enemy.Radius);
+			ConstrainToPlayer(Enemy, TargetPlayer);
+		}
+	}
 }
 
 void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)
@@ -4809,6 +4907,11 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 			CreditWaveUnattributedDamage(nullptr, Confirmed);
 		}
 	}
+	if (!bPeriodic && Damage > 0.f && Arena && Absorbed + RemovedHp > 0.05f)
+	{
+		const FVector2D HitWorld = Arena->ArenaToWorld(Enemy.Pos);
+		MulticastDamageNumber(FVector(HitWorld.X, HitWorld.Y, 0.f), Absorbed + RemovedHp, bCrit, Enemy.Radius);
+	}
 	if (Enemy.Hp <= 0.f)
 	{
 		KillEnemy(Index, Dir, Style, Shooter);
@@ -4892,8 +4995,8 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 			UE_LOG(LogWS2Crowd, Display, TEXT("BOSS DEFEATED id=%s name=%s phase=%d attacks=%d"),
 				*Def.Id, *Def.Name, Enemy.Phase + 1, Attacks);
 			WS2PackageTrace::Write(FString::Printf(
-				TEXT("BOSS DEATH id=%s phase=%d attacks=%d time=%.3f"),
-				*Def.Id, Enemy.Phase + 1, Attacks,
+				TEXT("BOSS DEATH id=%s phase=%d attacks=%d hits=%d time=%.3f"),
+				*Def.Id, Enemy.Phase + 1, Attacks, Enemy.HitCount,
 				GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0));
 			PendingHitStop = FMath::Max(PendingHitStop, WS2CombatFeel::HitStopSeconds(WS2CombatFeel::EHitWeight::BossKill));
 			PendingCameraImpact.Offer(EWS2CameraImpactKind::BossDown, Enemy.Pos,
@@ -6436,6 +6539,46 @@ void AWS2Crowd::OnRep_NetSnapshot()
 void AWS2Crowd::MulticastPlaySfx_Implementation(uint8 Sfx, FVector Location)
 {
 	WS2Audio::Play(GetWorld(), static_cast<WS2Audio::ESfx>(Sfx), Location, 0.42f);
+}
+
+void AWS2Crowd::MulticastDamageNumber_Implementation(FVector WorldLocation, float Amount, bool bCrit, float Radius)
+{
+	AddLocalDamageNumber(WorldLocation, Amount, bCrit, Radius);
+}
+
+void AWS2Crowd::AddLocalDamageNumber(const FVector& WorldLocation, float Amount, bool bCrit, float Radius)
+{
+	if (Amount <= 0.f)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	DamageNumbers.RemoveAll([Now](const FDamageNumber& Existing)
+	{
+		return Now - Existing.StartedAt >= 1.1;
+	});
+	for (FDamageNumber& Existing : DamageNumbers)
+	{
+		if (Existing.bCrit == bCrit && Now - Existing.StartedAt <= 0.09
+			&& FVector2D::DistSquared(FVector2D(Existing.WorldLocation), FVector2D(WorldLocation)) <= FMath::Square(48.0))
+		{
+			Existing.Amount += Amount;
+			Existing.Radius = FMath::Max(Existing.Radius, Radius);
+			++DamageNumberRevision;
+			return;
+		}
+	}
+	if (DamageNumbers.Num() >= 96)
+	{
+		DamageNumbers.RemoveAt(0, 1, EAllowShrinking::No);
+	}
+	FDamageNumber& Added = DamageNumbers.AddDefaulted_GetRef();
+	Added.WorldLocation = WorldLocation;
+	Added.Amount = Amount;
+	Added.Radius = Radius;
+	Added.bCrit = bCrit;
+	Added.StartedAt = Now;
+	++DamageNumberRevision;
 }
 
 void AWS2Crowd::OnRep_NetGroundObjects()

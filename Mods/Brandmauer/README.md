@@ -79,8 +79,59 @@ Die ersten beiden Wellen verwenden eigene Anmarschrichtungen innerhalb der vorha
   (Prompt, Task-ID, Credits, Download-Datei).
 - `Mods/Brandmauer/Assets/Meshy/*.glb` / `*.fbx`: die einzelnen Modelle.
 - `Mods/Brandmauer/Tools/meshy_generate.py`: erzeugt die Meshy-Charge neu.
-- `Mods/Brandmauer/Tools/import_meshy.py`: importiert die GLBs als
-  `/Game/Art/Brandmauer/<slug>` in den Editor.
+- `Mods/Brandmauer/Tools/import_meshy.py`: importiert die übrigen GLBs als
+  `/Game/Art/Brandmauer/<slug>` in den Editor. Für einen isolierten Testlauf
+  ohne bestehende Assets zu ändern, können `WS2_MESHY_DEST`,
+  `WS2_MESHY_SOURCES` und `WS2_MESHY_REPORT` auf temporäre Pfade zeigen und
+  `WS2_MESHY_FORCE_FS_FALLBACK=1` den Dateisystem-Fallback in `flatten_scene()`
+  erzwingen.
+
+### Isolierter Batch-Test
+
+In Git Bash muss `MSYS_NO_PATHCONV=1` gesetzt sein, damit `/Game/...` nicht in
+einen Windows-Pfad umgeschrieben wird. Temp-Quellen mit `ballot_box` und der
+geskippten Waffe anlegen, dann normal und mit Fallback importieren:
+
+```bash
+python - <<'PY'
+import json
+src = "Mods/Brandmauer/Assets/Meshy/sources.json"
+data = json.load(open(src, encoding="utf-8"))
+assets = {k: data["assets"][k] for k in ("ballot_box", "brandmauer_ordnungsgewehr")}
+json.dump({"version": data.get("version", 1), "assets": assets},
+          open("Build/ordnungsgewehr-batch-sources.json", "w", encoding="utf-8"),
+          indent=2, ensure_ascii=False)
+PY
+UE="/d/Epic-Unreal/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+UP="$PWD/WiesbadenSurvivors2.uproject"
+SCRIPT="$PWD/Mods/Brandmauer/Tools/import_meshy.py"
+MSYS_NO_PATHCONV=1 WS2_MESHY_DEST=/Game/__WS2MeshyBatchTest \
+  WS2_MESHY_SOURCES="$PWD/Build/ordnungsgewehr-batch-sources.json" \
+  WS2_MESHY_REPORT="$PWD/Build/ordnungsgewehr-batch-report.json" \
+  "$UE" "$UP" -run=pythonscript -script="$SCRIPT" -unattended -nosplash \
+  -nullrhi -nosound -nop4 -abslog="$PWD/Build/ordnungsgewehr-batch-main.log"
+MSYS_NO_PATHCONV=1 WS2_MESHY_FORCE_FS_FALLBACK=1 \
+  WS2_MESHY_DEST=/Game/__WS2MeshyFallbackTest \
+  WS2_MESHY_SOURCES="$PWD/Build/ordnungsgewehr-batch-sources.json" \
+  WS2_MESHY_REPORT="$PWD/Build/ordnungsgewehr-batch-fallback-report.json" \
+  "$UE" "$UP" -run=pythonscript -script="$SCRIPT" -unattended -nosplash \
+  -nullrhi -nosound -nop4 -abslog="$PWD/Build/ordnungsgewehr-batch-fallback.log"
+```
+
+Danach die temporären Ziele `/Game/__WS2MeshyBatchTest` und
+`/Game/__WS2MeshyFallbackTest` mit
+`unreal.EditorAssetLibrary.delete_directory` löschen. Beide Läufe importieren
+nur `ballot_box` in das Temp-Ziel und überspringen die Waffe; das
+Content-Manifest bleibt unverändert. Belege: `Build/ordnungsgewehr-batch-main.log`,
+`Build/ordnungsgewehr-batch-fallback.log` und `Build/ordnungsgewehr-batch-cleanup.log`.
+- `Mods/Brandmauer/Tools/import_weapon.py`: importiert die Waffen-GLBs als
+  `/Game/Art/Weapons/Starter/SM_WS2Starter_<slug>` (Ordnungsgewehr:
+  `SM_WS2Starter_brandmauer_ordnungsgewehr`) und ersetzt das Meshy-Material
+  durch `M_WS2WeaponTint`; die ungenutzte Textur wird aus Content entfernt.
+- `Mods/Brandmauer/Tools/prepare_meshy_weapon.py`: dreht ein rohes Meshy-Waffen-GLB
+  um 180° (Mündung +X) und schreibt `SM_WS2Starter_<slug>.glb`.
+- `Mods/Brandmauer/Tools/check_weapon_orientation.py`: prüft am GLB, dass +X die
+  schmale Laufseite ist.
 - `Mods/Brandmauer/Preview/`: aktuelle Titelaufnahmen aus dem Shipping-Paket –
   `title.png` (1600×900), `title_1920.png` (1920×1080, Werbegrafik),
   `android_title_2340x1080.png` (20:9) sowie Lauf-Stills und OBS-Kulissen. Die
@@ -95,3 +146,13 @@ Alle Modelle wurden mit der Meshy-API als Spiel-Assets erzeugt
 (`meshy-t2.5`, Smart Topology, niedriges Gesichtsbudget), damit sie in Echtzeit
 laufen. Der API-Key wird zur Laufzeit aus der lokalen Codex-Konfiguration gelesen
 und ist nicht Teil dieses Repos.
+
+Das Ordnungsgewehr (`brandmauer_ordnungsgewehr`) nutzt die für den Import um
+180° gedrehte Fassung `SM_WS2Starter_brandmauer_ordnungsgewehr.glb`; die rohen
+Meshy-Downloads bleiben als Herkunftsnachweis in `brandmauer_ordnungsgewehr.glb`
+und `.fbx` erhalten. Im Spiel werden gehaltene Waffen wie alle anderen über
+`M_WS2WeaponTint` eingefärbt. `import_weapon.py` setzt diesen Tint auch als
+Material-Slot der importierten Starterwaffe und entfernt das ungenutzte
+Meshy-Material samt 2K-Textur aus `Content/Art/Weapons/Starter`; die vorbereitete
+GLB und die Rohdownloads behalten Textur und Material für Editor-Vorschau und
+Herkunft.

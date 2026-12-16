@@ -9,9 +9,7 @@ namespace
 {
 	constexpr TCHAR AudioSection[] = TEXT("WS2.Audio");
 	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
-	constexpr TCHAR PresentationSection[] = TEXT("WS2.Presentation");
 	constexpr TCHAR ControlsSection[] = TEXT("WS2.Controls");
-	constexpr TCHAR DanceModeKey[] = TEXT("DanceMode");
 	constexpr TCHAR VisionKey[] = TEXT("ColorVision");
 	const TCHAR* const VolumeKeys[] = { TEXT("MasterPercent"), TEXT("MusicPercent"), TEXT("EffectsPercent") };
 	const TCHAR* const ControlKeys[] = { TEXT("MoveUp"), TEXT("MoveDown"), TEXT("MoveLeft"), TEXT("MoveRight"),
@@ -51,7 +49,6 @@ namespace
 		int32 Levels[3] = { 100, 100, 100 };
 		EColorVisionDeficiency Vision = EColorVisionDeficiency::NormalVision;
 		FKey Control[UE_ARRAY_COUNT(ControlKeys)];
-		bool bDanceMode = false;
 		bool bNeedsSave = false;
 
 		FPreferences()
@@ -66,7 +63,6 @@ namespace
 				GConfig->GetInt(AudioSection, VolumeKeys[Index], Levels[Index], GGameUserSettingsIni);
 				Levels[Index] = FMath::Clamp(Levels[Index], 0, 100);
 			}
-			GConfig->GetBool(PresentationSection, DanceModeKey, bDanceMode, GGameUserSettingsIni);
 			int32 StoredVision = static_cast<int32>(Vision);
 			if (GConfig->GetInt(InterfaceSection, VisionKey, StoredVision, GGameUserSettingsIni)
 				&& StoredVision >= static_cast<int32>(EColorVisionDeficiency::NormalVision)
@@ -159,32 +155,6 @@ float WS2Settings::MusicGain()
 float WS2Settings::EffectsGain()
 {
 	return Level(EVolume::Master) * Level(EVolume::Effects);
-}
-
-bool WS2Settings::DanceModeEnabled()
-{
-	return Preferences().bDanceMode;
-}
-
-void WS2Settings::SetDanceModeEnabled(bool bEnabled)
-{
-	FPreferences& Prefs = Preferences();
-	if (Prefs.bDanceMode == bEnabled)
-	{
-		return;
-	}
-	Prefs.bDanceMode = bEnabled;
-	Prefs.bNeedsSave = true;
-	if (GConfig)
-	{
-		GConfig->SetBool(PresentationSection, DanceModeKey, bEnabled, GGameUserSettingsIni);
-	}
-	Save();
-}
-
-void WS2Settings::ToggleDanceMode()
-{
-	SetDanceModeEnabled(!DanceModeEnabled());
 }
 
 EColorVisionDeficiency WS2Settings::ColorVision()
@@ -290,7 +260,6 @@ void WS2Settings::ResetAll()
 	SetLevel(EVolume::Music, 1.f);
 	SetLevel(EVolume::Effects, 1.f);
 	SetColorVision(EColorVisionDeficiency::NormalVision);
-	SetDanceModeEnabled(false);
 	ResetKeys();
 	Save();
 }

@@ -1,13 +1,9 @@
 #include "WS2Arena.h"
 
 
-#include "Animation/AnimSequence.h"
-#include "Animation/AnimSingleNodeInstance.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/StaticArray.h"
-#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/GameStateBase.h"
@@ -19,11 +15,8 @@
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
 #include "UnrealClient.h"
-#include "WS2DanceRoster.h"
 #include "WS2Data.h"
-#include "WS2HeroRigMaterial.h"
 #include "WS2PackageTrace.h"
-#include "WS2Settings.h"
 #include "WS2Math.h"
 #include "WS2ProjectileCover.h"
 
@@ -389,7 +382,6 @@ void AWS2Arena::OnRep_NetArenaId()
 	{
 		Configure(*DefRow);
 		Build();
-		SetDanceMode(WS2Settings::DanceModeEnabled());
 	}
 }
 
@@ -424,168 +416,6 @@ void AWS2Arena::BeginPlay()
 	}
 
 	Build();
-	SetDanceMode(WS2Settings::DanceModeEnabled());
-}
-
-void AWS2Arena::SetDanceMode(bool bEnabled)
-{
-	if (GetNetMode() == NM_DedicatedServer)
-	{
-		bEnabled = false;
-	}
-	if (bDanceMode == bEnabled)
-	{
-		return;
-	}
-	bDanceMode = bEnabled;
-	for (USkeletalMeshComponent* Dancer : DanceDancers)
-	{
-		if (Dancer)
-		{
-			Dancer->DestroyComponent();
-		}
-	}
-	DanceDancers.Reset();
-	DanceBaseLocations.Reset();
-	DanceBaseYaws.Reset();
-	DancePhases.Reset();
-	if (!bDanceMode || !Root || Def.W <= 0.f || Def.H <= 0.f)
-	{
-		return;
-	}
-
-	const TArray<WS2Dance::FDancer> Roster = WS2Dance::BuildArenaDancers();
-	if (Roster.IsEmpty())
-	{
-		return;
-	}
-	// Spread the roster along the three barrier sides the rotated arena camera
-	// can reach: the left and right fence and the near (bottom) fence. The far
-	// fence sits off-screen behind the wave HUD, so no dancer is wasted there.
-	struct FDanceSpot
-	{
-		FVector2D ArenaPos;
-		float Yaw = 0.f;
-	};
-	TArray<FDanceSpot> Spots;
-	Spots.Reserve(Roster.Num());
-	const int32 BaseCount = Roster.Num() / 3;
-	const int32 Remainder = Roster.Num() % 3;
-	const int32 EdgeCounts[3] = { BaseCount + (Remainder > 0 ? 1 : 0), BaseCount + (Remainder > 1 ? 1 : 0), BaseCount };
-	const float Behind = 38.f;
-	const float Margin = FMath::Min(150.f, FMath::Min(Def.W, Def.H) * 0.12f);
-	const FVector2D Mid(Def.W * 0.5f, Def.H * 0.5f);
-	for (int32 Edge = 0; Edge < 3; ++Edge)
-	{
-		const int32 Count = EdgeCounts[Edge];
-		for (int32 Slot = 0; Slot < Count; ++Slot)
-		{
-			const float T = (Slot + 0.5f) / FMath::Max(1, Count);
-			FDanceSpot Spot;
-			if (Edge == 0)
-			{
-				Spot.ArenaPos = Mid + FVector2D(FMath::Lerp(-Def.W * 0.5f + Margin, Def.W * 0.5f - Margin, T), -Def.H * 0.5f - Behind);
-				Spot.Yaw = 90.f;
-			}
-			else if (Edge == 1)
-			{
-				Spot.ArenaPos = Mid + FVector2D(FMath::Lerp(Def.W * 0.5f - Margin, -Def.W * 0.5f + Margin, T), Def.H * 0.5f + Behind);
-				Spot.Yaw = -90.f;
-			}
-			else
-			{
-				Spot.ArenaPos = Mid + FVector2D(-Def.W * 0.5f - Behind, FMath::Lerp(Def.H * 0.5f - Margin, -Def.H * 0.5f + Margin, T));
-				Spot.Yaw = 0.f;
-			}
-			Spots.Add(Spot);
-		}
-	}
-	for (int32 Index = 0; Index < Roster.Num(); ++Index)
-	{
-		const WS2Dance::FDancer& Dancer = Roster[Index];
-		USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *Dancer.Model.MeshPath, nullptr, LOAD_NoWarn);
-		UAnimSequence* Anim = LoadObject<UAnimSequence>(nullptr, *Dancer.Model.AnimPath, nullptr, LOAD_NoWarn);
-		if (!Mesh || !Anim)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("WS2 ARENA DANCE missing hero=%s mesh=%s anim=%s"),
-				*Dancer.HeroId, *Dancer.Model.MeshPath, *Dancer.Model.AnimPath);
-			continue;
-		}
-		const FString Name = FString::Printf(TEXT("DanceDancer%d"), Index);
-		USkeletalMeshComponent* Model = NewObject<USkeletalMeshComponent>(this, FName(*Name));
-		Model->SetupAttachment(Root);
-		Model->SetMobility(EComponentMobility::Movable);
-		Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Model->SetGenerateOverlapEvents(false);
-		Model->SetCanEverAffectNavigation(false);
-		Model->SetCastShadow(false);
-		Model->SetReceivesDecals(false);
-		Model->SetSkeletalMeshAsset(Mesh);
-		ApplyDanceHeroMaterial(*Model);
-		AddInstanceComponent(Model);
-		Model->RegisterComponent();
-		const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
-		const float Scale = Dancer.Model.Height / FMath::Max(1.0, static_cast<double>(Bounds.BoxExtent.Z * 2.0));
-		Model->SetRelativeScale3D(FVector(Scale));
-		const FVector Base(-Bounds.Origin.X, -Bounds.Origin.Y, Bounds.BoxExtent.Z - Bounds.Origin.Z);
-		const FDanceSpot& Spot = Spots[Index];
-		const FVector2D World = ArenaToWorld(Spot.ArenaPos);
-		const FVector Location = Base * Scale + FVector(World.X, World.Y, 0.0);
-		Model->SetRelativeLocation(Location);
-		Model->SetRelativeRotation(FRotator(0.0, Spot.Yaw, 0.0));
-		Model->SetAnimInstanceClass(UAnimSingleNodeInstance::StaticClass());
-		Model->PlayAnimation(Anim, true);
-		Model->SetPlayRate(0.88f + 0.08f * (Index % 3));
-		Model->SetPosition(FMath::FRandRange(0.f, FMath::Max(0.01f, Anim->GetPlayLength())));
-		DanceDancers.Add(Model);
-		DanceBaseLocations.Add(Location);
-		DanceBaseYaws.Add(Spot.Yaw);
-		DancePhases.Add(Index * 0.73f);
-	}
-	UE_LOG(LogTemp, Display, TEXT("WS2 ARENA DANCE enabled=%d roster=%d dancers=%d"),
-		bDanceMode ? 1 : 0, Roster.Num(), DanceDancers.Num());
-}
-
-void AWS2Arena::TickDanceDancers(float DeltaSeconds)
-{
-	if (!bDanceMode || DanceDancers.IsEmpty())
-	{
-		return;
-	}
-	const float Now = static_cast<float>(GetWorld()->GetTimeSeconds());
-	if (FParse::Param(FCommandLine::Get(), TEXT("ws2dancedebug")) && !bDanceProjectionLogged && Now >= 5.0f)
-	{
-		bDanceProjectionLogged = true;
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-		{
-			for (int32 Index = 0; Index < DanceDancers.Num(); ++Index)
-			{
-				FVector2D ScreenPos(-1.0, -1.0);
-				const bool bOnScreen = DanceDancers[Index] && PC->ProjectWorldLocationToScreen(
-					DanceDancers[Index]->GetComponentLocation(), ScreenPos, false);
-				UE_LOG(LogTemp, Display, TEXT("WS2 ARENA DANCE screen=%d x=%.1f y=%.1f on=%d"),
-					Index, ScreenPos.X, ScreenPos.Y, bOnScreen ? 1 : 0);
-			}
-		}
-	}
-	for (int32 Index = 0; Index < DanceDancers.Num(); ++Index)
-	{
-		USkeletalMeshComponent* Dancer = DanceDancers[Index];
-		if (!Dancer || !DanceBaseLocations.IsValidIndex(Index))
-		{
-			continue;
-		}
-		const float Phase = DancePhases.IsValidIndex(Index) ? DancePhases[Index] : 0.f;
-		const float Beat = 2.f * UE_PI * (128.f / 60.f);
-		const float BeatPhase = Beat * Now + Phase * 0.35f;
-		const float Bounce = FMath::Abs(FMath::Sin(BeatPhase * 0.5f)) * 8.f;
-		const float Sway = FMath::Sin(BeatPhase * 0.25f + Phase) * 24.f;
-		const float Roll = FMath::Sin(BeatPhase * 0.5f + Phase * 1.2f) * 9.f;
-		const float BaseYaw = DanceBaseYaws.IsValidIndex(Index) ? DanceBaseYaws[Index] : 0.f;
-		Dancer->SetRelativeLocation(DanceBaseLocations[Index] + FVector(0.0, 0.0, Bounce));
-		Dancer->SetRelativeRotation(FRotator(Roll, BaseYaw + Sway, 0.0));
-		Dancer->SetPlayRate(0.88f + 0.12f * FMath::Sin(Now * 1.3f + Phase));
-	}
 }
 
 void AWS2Arena::Build()
@@ -1997,10 +1827,8 @@ void AWS2Arena::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		const float Now = GetWorld()->GetTimeSeconds();
-		AnimateAtmosphere(Now);
-		AnimateBrandmauerDressing(Now, DeltaSeconds);
-		TickDanceDancers(DeltaSeconds);
+		AnimateAtmosphere(GetWorld()->GetTimeSeconds());
+		AnimateBrandmauerDressing(GetWorld()->GetTimeSeconds(), DeltaSeconds);
 	}
 	if (MovingWalls.IsEmpty() || MovingWallPhase < 0.0 || GetWorld()->IsPaused())
 	{

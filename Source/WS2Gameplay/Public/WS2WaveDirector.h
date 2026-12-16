@@ -47,6 +47,7 @@ public:
 	float GetWaveTimeLeft() const { return FMath::Max(0.f, WaveTimer); }
 	float GetWaveDuration() const { return WaveDuration; }
 	bool IsWaveActive() const { return bActive; }
+	bool IsCatchUpPulseActive() const { return CatchUpPulseIndex != INDEX_NONE; }
 	bool IsBossWave() const { return bBossWave; }
 	int32 GetQueuedCount() const { return Queue.Num(); }
 	int32 GetArenaBossCount() const { return BossDefIndices.Num(); }
@@ -128,6 +129,9 @@ private:
 	uint32 NextSpawnWarningSerial = 0;
 	int32 SpawnBeatIndex = 0;
 	int32 SpawnBeatAttempt = 0;
+	// Index of the pulse that switched to catch-up beats; stays set until the
+	// next pulse starts so the closing block keeps its faster beat.
+	int32 CatchUpPulseIndex = INDEX_NONE;
 	int32 WaveQueueSize = 0;
 	// Measured per wave: the ledger must add up to WaveQueueSize, so a leftover
 	// can never hide inside a "spawned" number again.

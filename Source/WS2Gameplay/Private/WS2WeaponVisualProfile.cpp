@@ -91,7 +91,11 @@ namespace
 					{0.108f, {-2.f, -1.f, 0.2f, -2.f, -2.f, -1.f, 0.f, -0.8f}}} } },
 			{ TEXT("hammer"), { EStyle::Steel, ECue::WeaponHammer, FVector::ZeroVector,
 				{0.340f, {0.105f, {-4.f, 6.f, 16.f, -16.f, 62.f, 9.f, 3.f, -8.f}},
-					{0.218f, {3.f, 2.f, 3.f, 5.f, 28.f, 3.f, -1.f, -3.f}}} } }
+					{0.218f, {3.f, 2.f, 3.f, 5.f, 28.f, 3.f, -1.f, -3.f}}} } },
+			// Brandmauer: imported Meshy rifle, muzzle at the front tip (+X) of the oriented mesh.
+			{ TEXT("brandmauer_ordnungsgewehr"), { EStyle::Slug, ECue::WeaponBrandmauerOrdnungsgewehr, {47.4, 0.0, 7.6},
+				{0.270f, {0.048f, {17.f, -1.2f, 2.4f, 14.f, -2.4f, -1.2f, 9.5f, -2.4f}},
+					{0.150f, {4.f, 0.5f, 0.f, 1.5f, 0.8f, 0.f, 2.5f, 0.3f}}} } }
 		};
 		return Profiles;
 	}
@@ -455,7 +459,7 @@ WS2Audio::ESfx WS2WeaponVisual::SoundFor(const FString& Id, EWS2WeaponStyle Styl
 		{ TEXT("leg_rheingold"), ECue::WeaponLegRheingold }, { TEXT("leg_neroberg"), ECue::WeaponLegNeroberg },
 		{ TEXT("leg_thermal"), ECue::WeaponLegThermal }, { TEXT("giftblick"), ECue::WeaponGiftblick },
 		{ TEXT("brandmauer_schildstoss"), ECue::WeaponBrandmauerSchildstoss },
-		{ TEXT("brandmauer_ordnungsgewehr"), ECue::WeaponBrandmauerOrdnungsgewehr },
+		// brandmauer_ordnungsgewehr intentionally has no entry here: its cue lives in Starters().
 	};
 	if (const ECue* Cue = WeaponCues.Find(Id))
 	{

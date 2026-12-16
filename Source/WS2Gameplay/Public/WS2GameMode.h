@@ -322,6 +322,13 @@ private:
 	int32 CampaignProofPendingEvadeSerial = -1;
 	int32 CampaignProofPendingEvadeKind = -1;
 	FVector2D CampaignProofPendingEvadeHeading = FVector2D::ZeroVector;
+	FVector2D CampaignProofRangedHeading = FVector2D::ZeroVector;
+	bool CampaignProofRingLatched = false;
+	int32 CampaignProofRingSerial = -1;
+	double CampaignProofRingAngle = 0.0;
+	double CampaignProofRingAnchorTime = 0.0;
+	double CampaignProofRingRadius = 150.0;
+	double CampaignProofRingRate = 0.0;
 	int32 CampaignProofDangerWave = -1;
 	FString CampaignProofWeapon;
 	int32 CampaignProofWeaponTier = INDEX_NONE;

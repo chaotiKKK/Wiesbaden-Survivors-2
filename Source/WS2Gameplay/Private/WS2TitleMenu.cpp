@@ -1,7 +1,6 @@
 #include "WS2TitleMenu.h"
 #include "WS2AndroidDownloadQr.h"
 #include "WS2TitleInvasionAlpha.h"
-#include "WS2TitleDanceStage.h"
 #include "WS2Beta2VersionTaps.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2Settings.h"
@@ -397,11 +396,7 @@ namespace
 
 		FTitleButtonSurfaces()
 		{
-			const FString Root = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI"));
-			const FString NeonPath = FPaths::Combine(Root, TEXT("WS2_TitleButton.png"));
-			const FString MeshyPath = FPaths::Combine(Root, TEXT("Meshy_Title_Button.png"));
-			const bool bNeon = FPaths::FileExists(NeonPath);
-			const FString Path = bNeon ? NeonPath : MeshyPath;
+			const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI/WS2_TitleButton.png"));
 			if (FPaths::FileExists(Path))
 			{
 				Texture.Reset(FImageUtils::ImportFileAsTexture2D(Path));
@@ -411,16 +406,16 @@ namespace
 				UE_LOG(LogTemp, Display, TEXT("WS2 TITLE BUTTON fallback=rounded"));
 				return;
 			}
-			UE_LOG(LogTemp, Display, TEXT("WS2 TITLE BUTTON source=%s size=%dx%d mode=nineslice"),
-				bNeon ? TEXT("neon") : TEXT("meshy"), Texture->GetSizeX(), Texture->GetSizeY());
+			UE_LOG(LogTemp, Display, TEXT("WS2 TITLE BUTTON source=meshy size=%dx%d mode=nineslice"),
+				Texture->GetSizeX(), Texture->GetSizeY());
 
-			const auto Surface = [this, bNeon](const FLinearColor& Tint)
+			const auto Surface = [this](const FLinearColor& Tint)
 			{
 				FSlateBrush Brush;
 				Brush.SetResourceObject(Texture.Get());
-				Brush.ImageSize = bNeon ? FVector2D(512.f, 160.f) : FVector2D(240.f, 72.f);
-				Brush.DrawAs = bNeon ? ESlateBrushDrawType::Box : ESlateBrushDrawType::Image;
-				Brush.Margin = bNeon ? FMargin(0.12f, 0.20f, 0.12f, 0.20f) : FMargin(0.f);
+				Brush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+				Brush.DrawAs = ESlateBrushDrawType::Box;
+				Brush.Margin = FMargin(0.12f, 0.20f, 0.12f, 0.20f);
 				Brush.TintColor = FSlateColor(Tint);
 				return Brush;
 			};
@@ -458,11 +453,11 @@ namespace
 				return;
 			}
 			Brush.SetResourceObject(Texture.Get());
-			Brush.ImageSize = FVector2D(512.f, 512.f);
+			Brush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
 			Brush.DrawAs = ESlateBrushDrawType::Box;
-			Brush.Margin = FMargin(0.10f, 0.10f, 0.10f, 0.10f);
+			Brush.Margin = FMargin(0.12f, 0.12f, 0.12f, 0.12f);
 			Brush.TintColor = FSlateColor(FLinearColor::White);
-			UE_LOG(LogTemp, Display, TEXT("WS2 TITLE PANEL source=neon size=%dx%d mode=nineslice"),
+			UE_LOG(LogTemp, Display, TEXT("WS2 TITLE PANEL source=meshy size=%dx%d mode=nineslice"),
 				Texture->GetSizeX(), Texture->GetSizeY());
 		}
 	};
@@ -494,7 +489,7 @@ namespace
 			.IsFocusable(true)
 			.HAlign(HAlign_Fill)
 			.VAlign(VAlign_Center)
-							.ContentPadding(FMargin(bHasTitleSurface ? (TitleUsesTouchLayout() ? 54.f : 38.f) : (TitleUsesTouchLayout() ? 30.f : 17.f), 0.f))
+							.ContentPadding(FMargin(bHasTitleSurface ? (TitleUsesTouchLayout() ? 68.f : 48.f) : (TitleUsesTouchLayout() ? 30.f : 17.f), 0.f))
 			.AccessibleText(Caption)
 			.OnClicked_Lambda([OnActivate]
 			{
@@ -509,7 +504,7 @@ namespace
 				[
 					SNew(STextBlock)
 					.Text(Caption)
-											.Font_Lambda([] { return WS2InterfaceStyle::DisplayFont(TitleUsesTouchLayout() ? 38.f : 24.f, true); })
+											.Font_Lambda([] { return WS2InterfaceStyle::DisplayFont(TitleUsesTouchLayout() ? 34.f : 22.f, true); })
 						.ShadowOffset(FVector2D(3.0, 4.0))
 						.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.92f))
 						.ColorAndOpacity(bPrimary && !bHasTitleSurface ? TitleInk : TitleText)
@@ -568,6 +563,16 @@ namespace
 		void Construct(const FArguments&)
 		{
 			SetVisibility(EVisibility::HitTestInvisible);
+			const FString LogoPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI/WS2_TitleLogo.png"));
+			if (FPaths::FileExists(LogoPath))
+			{
+				LogoTexture.Reset(FImageUtils::ImportFileAsTexture2D(LogoPath));
+				if (LogoTexture.IsValid())
+				{
+					LogoBrush = MakeUnique<FSlateImageBrush>(LogoTexture.Get(),
+						FVector2D(LogoTexture->GetSizeX(), LogoTexture->GetSizeY()));
+				}
+			}
 			RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2TitleLogo::Advance));
 		}
 
@@ -585,40 +590,35 @@ namespace
 			{
 				return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font);
 			};
-			const auto DrawLine = [&](const FString& Text, float FontSize, float Y,
-				const FLinearColor& From, const FLinearColor& To, int32 LayerOffset)
+			const bool bTouch = TitleUsesTouchLayout();
+			const float FooterHeight = bTouch ? 44.f : 32.f;
+			float LogoHeight = 0.f;
+			if (LogoBrush)
 			{
-				FSlateFontInfo Font = WS2InterfaceStyle::DisplayFont(FontSize, true);
-				const FVector2D Measured = Measure(Text, Font);
-				const float Scale = FMath::Min(1.f, static_cast<float>(Size.X / FMath::Max(1.0, Measured.X)));
-				if (Scale < 0.995f) { Font = WS2InterfaceStyle::DisplayFont(FontSize * Scale, true); }
-				FVector2D Pen(0.0, Y);
-				for (int32 Index = 0; Index < Text.Len(); ++Index)
-				{
-					const FString Glyph = Text.Mid(Index, 1);
-					const FVector2D GlyphSize = Measure(Glyph, Font);
-					const float T = Text.Len() > 1 ? static_cast<float>(Index) / static_cast<float>(Text.Len() - 1) : 0.f;
-					FLinearColor Color = FLinearColor::LerpUsingHSV(From, To, T);
-					const float Glint = FMath::Fmod(Elapsed * 0.55, 1.35) - 0.15;
-					if (FMath::Abs(T - Glint) < 0.07) { Color = FLinearColor(1.f, 1.f, 0.88f); }
-					const float Bounce = FMath::Sin(Elapsed * 2.4 + Index * 0.55) * (TitleUsesTouchLayout() ? 3.0 : 2.0);
-					FSlateDrawElement::MakeText(Elements, Layer + LayerOffset,
-						Geometry.ToPaintGeometry(GlyphSize, FSlateLayoutTransform(FVector2D(Pen.X + 4.0, Pen.Y + Bounce + 6.0))),
-						Glyph, Font, ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.f, 0.f, 0.f, 0.90f));
-					FSlateDrawElement::MakeText(Elements, Layer + LayerOffset + 1,
-						Geometry.ToPaintGeometry(GlyphSize, FSlateLayoutTransform(FVector2D(Pen.X, Pen.Y + Bounce))),
-						Glyph, Font, ESlateDrawEffect::NoPixelSnapping, Color);
-					Pen.X += GlyphSize.X;
-				}
-			};
-			const float FirstSize = TitleUsesTouchLayout() ? 82.f : 55.f;
-			const float SecondSize = TitleUsesTouchLayout() ? 66.f : 45.f;
-			const float FirstHeight = Measure(TEXT("WIESBADEN"), WS2InterfaceStyle::DisplayFont(FirstSize, true)).Y;
-			DrawLine(TEXT("WIESBADEN"), FirstSize, 4.f, FLinearColor::White, FLinearColor(0.35f, 0.95f, 1.f), 0);
-			const float SecondY = FirstHeight + 5.f;
-			DrawLine(TEXT("SURVIVORS 2"), SecondSize, SecondY, TitleGold, TitleMagenta, 3);
-			const float SecondHeight = Measure(TEXT("SURVIVORS 2"), WS2InterfaceStyle::DisplayFont(SecondSize, true)).Y;
-			const float BarY = SecondY + SecondHeight + 2.f;
+				const FVector2D ImageSize = LogoBrush->GetImageSize();
+				LogoHeight = FMath::Min(Size.Y - FooterHeight,
+					static_cast<float>(Size.X * ImageSize.Y / FMath::Max(1.0, ImageSize.X)));
+				const float LogoWidth = static_cast<float>(LogoHeight * ImageSize.X / FMath::Max(1.0, ImageSize.Y));
+				FSlateDrawElement::MakeBox(Elements, Layer + 4,
+					Geometry.ToPaintGeometry(FVector2D(LogoWidth, LogoHeight), FSlateLayoutTransform(FVector2D(0.0, 0.0))),
+					LogoBrush.Get(), ESlateDrawEffect::NoPixelSnapping, FLinearColor::White);
+			}
+			else
+			{
+				const FSlateFontInfo FirstFont = WS2InterfaceStyle::DisplayFont(bTouch ? 82.f : 55.f, true);
+				const FSlateFontInfo SecondFont = WS2InterfaceStyle::DisplayFont(bTouch ? 66.f : 45.f, true);
+				const FVector2D FirstSize = Measure(TEXT("WIESBADEN"), FirstFont);
+				FSlateDrawElement::MakeText(Elements, Layer + 1,
+					Geometry.ToPaintGeometry(FirstSize, FSlateLayoutTransform(FVector2D(0.0, 4.0))),
+					TEXT("WIESBADEN"), FirstFont, ESlateDrawEffect::NoPixelSnapping, FLinearColor::White);
+				const float SecondY = static_cast<float>(FirstSize.Y) + 5.f;
+				const FVector2D SecondSize = Measure(TEXT("SURVIVORS 2"), SecondFont);
+				FSlateDrawElement::MakeText(Elements, Layer + 2,
+					Geometry.ToPaintGeometry(SecondSize, FSlateLayoutTransform(FVector2D(0.0, SecondY))),
+					TEXT("SURVIVORS 2"), SecondFont, ESlateDrawEffect::NoPixelSnapping, TitleGold);
+				LogoHeight = SecondY + static_cast<float>(SecondSize.Y);
+			}
+			const float BarY = LogoHeight + 2.f;
 			const float BarWidth = Size.X;
 			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 			FSlateDrawElement::MakeBox(Elements, Layer + 6,
@@ -669,10 +669,12 @@ namespace
 			return EActiveTimerReturnType::Continue;
 		}
 
-		double Elapsed = 0.0;
-	};
+					double Elapsed = 0.0;
+			TStrongObjectPtr<UTexture2D> LogoTexture;
+			TUniquePtr<FSlateImageBrush> LogoBrush;
+		};
 
-	class SWS2TitleBackdrop : public SLeafWidget
+		class SWS2TitleBackdrop : public SLeafWidget
 	{
 	public:
 		SLATE_BEGIN_ARGS(SWS2TitleBackdrop) : _Animate(true) {}
@@ -685,10 +687,10 @@ namespace
 			SetClipping(EWidgetClipping::ClipToBoundsAlways);
 			bAnimate = Args._Animate;
 			const FString DataPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"));
-			FString ImagePath = FPaths::Combine(DataPath, TEXT("BirthdaySkyline_Marleen.png"));
+			FString ImagePath = FPaths::Combine(DataPath, TEXT("BirthdaySkyline.jpg"));
 			if (!FPaths::FileExists(ImagePath))
 			{
-				ImagePath = FPaths::Combine(DataPath, TEXT("BirthdaySkyline.jpg"));
+				ImagePath = FPaths::Combine(DataPath, TEXT("BirthdaySkyline_Marleen.png"));
 			}
 			if (FPaths::FileExists(ImagePath))
 			{
@@ -897,10 +899,10 @@ namespace
 					// 90s sunset disc in the open sky: striped like a 16-bit title.
 					if (SunBrush)
 					{
-						const float SunPulse = 0.28f + 0.04f * FMath::Sin(Elapsed * 0.7f);
+						const float SunPulse = 0.42f + 0.05f * FMath::Sin(Elapsed * 0.7f);
 						FSlateDrawElement::MakeBox(Elements, Layer + 3,
 							Geometry.ToPaintGeometry(Cover * FVector2D(0.20, 0.20), FSlateLayoutTransform(Origin + Cover * FVector2D(0.66, 0.00))),
-							SunBrush.Get(), ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 0.64f, 0.30f, SunPulse));
+							SunBrush.Get(), ESlateDrawEffect::NoPixelSnapping, FLinearColor(1.f, 0.72f, 0.42f, SunPulse));
 					}
 
 					// Chunky pixel clouds drift in front of the painted sky.
@@ -1504,8 +1506,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				[
 											SNew(SBox).WidthOverride(bTouch ? 760.f : 468.f)
 						[
-															SNew(SBorder).BorderImage(TitlePanelBrush())
-								.Padding(FMargin(bTouch ? 20.f : 10.f, bTouch ? 24.f : 18.f))
+																				SNew(SBorder).BorderImage(TitlePanelBrush())
+									.Padding(FMargin(bTouch ? 38.f : 26.f, bTouch ? 38.f : 28.f))
 							[
 								SNew(SVerticalBox)
 															+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 0.f, 0.f, 10.f)
@@ -1569,16 +1571,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 					]
 				]
 			];
-	TSharedRef<SWidget> DanceStage = SNullWidget::NullWidget;
-	const bool bDanceMode = WS2Settings::DanceModeEnabled();
-	UE_LOG(LogTemp, Display, TEXT("WS2 TITLE DANCE enabled=%d"), bDanceMode ? 1 : 0);
-	if (bDanceMode)
-	{
-		DanceStage = SNew(SWS2TitleDanceStage).World(Actions.World);
-	}
 	const TSharedRef<SWidget> Menu = SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
-		+ SOverlay::Slot()[ DanceStage ]
 		// Confine the 3D sky to the upper-right of the artwork, away from
 		// navigation and the birthday ticker. A failed capture paints nothing.
 		+ SOverlay::Slot()

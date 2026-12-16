@@ -176,6 +176,9 @@ public:
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct,
 		FString& OutKind) const;
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const;
+	/** Campaign-proof harness only: living boss data id and simulation clock for attack-lane tracking. */
+	bool GetProofBossDefId(FString& OutId) const;
+	float GetProofElapsedTime() const { return ElapsedTime; }
 	void TraceBossVisualForWarning(const APlayerController& Controller, const FWS2BossWarning& Warning) const;
 	int32 SpawnBurst(const WS2::FEnemyDef& Def, int32 Count, float RingRadius);
 
@@ -259,6 +262,19 @@ public:
 	FString WeaponProofDiag() const;
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlaySfx(uint8 Sfx, FVector Location);
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastDamageNumber(FVector WorldLocation, float Amount, bool bCrit, float Radius);
+
+	struct FDamageNumber
+	{
+		FVector WorldLocation = FVector::ZeroVector;
+		float Amount = 0.f;
+		float Radius = 12.f;
+		double StartedAt = 0.0;
+		bool bCrit = false;
+	};
+	const TArray<FDamageNumber>& GetDamageNumbers() const { return DamageNumbers; }
+	uint32 GetDamageNumberRevision() const { return DamageNumberRevision; }
 
 	int32 GetAliveCount() const { return HasAuthority() ? AliveCount : NetAliveCount; }
 	int32 GetProjectileCount() const { return HasAuthority() ? Projectiles.Num() : NetProjectiles.Rows.Num(); }
@@ -503,6 +519,7 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2WaveCombatReportFireTest;
 	friend class FWS2FusionHitTest;
+	friend class FWS2FusionGameplayTest;
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	friend class FWS2CrowdLayerTest;
@@ -580,8 +597,9 @@ private:
 	void FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
 		const FLinearColor& Color, float Radius = 10.f, bool bBlockedByCover = false);
 	void SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale, const FString& AddAI);
-	void ResolveOverlaps();
+	void ResolveOverlaps(float Dt);
 	void ResolveOverlapsOnce(TArray<int32>& Neighbors);
+	void ApplyKesselGaps(float Dt);
 	FVector2D DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS2Rng& PositionRng);
 	void ConstrainToPlayer(FEnemy& Enemy, AWS2PlayerPawn* TargetPlayer) const;
 	void MeasureOverlaps(TArray<int32>& Neighbors);
@@ -700,6 +718,7 @@ private:
 	void AbortWaveApproaches();
 	/** Queues a summoner/boss-add spawn behind a visible hatched telegraph. */
 	void QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D& Position, float DamageScale, FName BossAddAI = NAME_None);
+	void AddLocalDamageNumber(const FVector& WorldLocation, float Amount, bool bCrit, float Radius);
 	void TickPendingCrowdSpawns();
 
 	struct FPendingCrowdSpawn
@@ -714,6 +733,8 @@ private:
 	};
 	TArray<FPendingCrowdSpawn> PendingCrowdSpawns;
 	int32 NextCrowdSpawnSerial = 0;
+	TArray<FDamageNumber> DamageNumbers;
+	uint32 DamageNumberRevision = 0;
 
 	TArray<FEnemy> Enemies;
 	TArray<int32> FreeSlots;
@@ -880,6 +901,20 @@ private:
 	TObjectPtr<UMaterialInterface> WeaponRenderColor;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> SpawnTelegraphLayers;
+	// Local render cache: each catch-up spawn keeps its bright ring for 0.42 s
+	// after the telegraph disappears from the replicated array.
+	struct FCatchUpTelegraphAfterglow
+	{
+		int32 Serial = 0;
+		FVector2D WorldPos = FVector2D::ZeroVector;
+		float Radius = 60.f;
+		float ImpactTime = 0.f;
+		bool bHatchTraced = false;
+		bool bRingStartedTraced = false;
+		bool bRingEndedTraced = false;
+	};
+	TArray<FCatchUpTelegraphAfterglow> CatchUpTelegraphAfterglows;
+	int32 CatchUpTelegraphRunSerial = INDEX_NONE;
 	UPROPERTY()
 	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> WeaponProjectileLayers;
 	TSet<int32> TracedPlayerProjectileLooks;

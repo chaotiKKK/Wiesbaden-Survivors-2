@@ -19,9 +19,9 @@ class MeleeBalanceDataTest(unittest.TestCase):
                 self.assertTrue(all(x > 0 for x in damage))
                 self.assertEqual(damage, sorted(damage))
         self.assertLess(melee['knife']['meleeRange'], melee['spear']['meleeRange'])
-        self.assertEqual(melee['knife']['tiers'][0]['damage'], 9.05)
-        self.assertEqual(melee['hammer']['tiers'][0]['damage'], 26.91)
-        self.assertEqual(melee['kettensaege']['tiers'][0]['damage'], 6.4)
+        self.assertEqual(melee['knife']['tiers'][0]['damage'], 7.06)
+        self.assertEqual(melee['hammer']['tiers'][0]['damage'], 20.99)
+        self.assertEqual(melee['kettensaege']['tiers'][0]['damage'], 4.99)
         self.assertTrue(all('meleeRange' not in r for r in rows if r.get('type') != 'melee'))
 
 

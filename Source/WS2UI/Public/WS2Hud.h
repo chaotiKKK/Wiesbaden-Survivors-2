@@ -31,7 +31,17 @@ enum class EWS2AbilityPathLayer : uint8
 	All
 };
 
+struct FWS2DamageNumberView
+{
+	FVector2D ViewportPosition = FVector2D::ZeroVector;
+	float Amount = 0.f;
+	float Radius = 12.f;
+	float Age = 0.f;
+	bool bCrit = false;
+};
+
 DECLARE_DELEGATE_TwoParams(FWS2GatherAbilityPaths, TArray<FWS2AbilityScreenPath>&, EWS2AbilityPathLayer);
+DECLARE_DELEGATE_OneParam(FWS2GatherDamageNumbers, TArray<FWS2DamageNumberView>&);
 DECLARE_DELEGATE_OneParam(FWS2PickShop, int32);
 DECLARE_DELEGATE_TwoParams(FWS2FuseShop, int32, int32);
 
@@ -50,6 +60,7 @@ public:
 		SLATE_ATTRIBUTE(FText, EvadeShortcut)
 		SLATE_ATTRIBUTE(FText, MovementShortcut)
 		SLATE_EVENT(FWS2GatherAbilityPaths, GatherAbilityPaths)
+		SLATE_EVENT(FWS2GatherDamageNumbers, GatherDamageNumbers)
 		SLATE_EVENT(FWS2PickShop, OnPickShop)
 		SLATE_EVENT(FWS2PickShop, OnToggleShopReservation)
 		SLATE_EVENT(FWS2PickShop, OnRecycleShopWeapon)
@@ -63,8 +74,17 @@ public:
 	void Construct(const FArguments& InArgs);
 	FString GetShopProofSummary() const;
 	bool IsShopInventoryOpen() const;
+#if !UE_BUILD_SHIPPING
+	/** Dev-only handles for the real-pointer shop click test. */
+	TSharedPtr<SButton> GetShopPurchaseButton(int32 Index) const { return ShopPurchaseButtons.IsValidIndex(Index) ? ShopPurchaseButtons[Index] : nullptr; }
+	TSharedPtr<SButton> GetShopReservationButton(int32 Index) const { return ShopReservationButtons.IsValidIndex(Index) ? ShopReservationButtons[Index] : nullptr; }
+	TSharedPtr<SButton> GetShopRerollButton() const { return ShopRerollButton; }
+	TSharedPtr<SButton> GetShopReadyButton() const { return ShopReadyButton; }
+#endif
 	void AddMaterialFlight(FVector2D ViewportPosition, int32 Amount);
 	void ClearMaterialFlights();
+	/** Starts or extends the HUD paint clock for a new damage number. */
+	void NotifyDamageNumber();
 	void UpdateOverlayFocus(int32 UserIndex);
 	bool CloseShopInventory();
 	void PlayShopSlapFlash();
@@ -84,6 +104,7 @@ private:
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 	int32 PaintHurtOverlay(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const;
 	int32 PaintPerfectEvade(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId, double Now) const;
+	int32 PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const;
 	void WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeometry) const;
 	EActiveTimerReturnType AdvanceTransientEffects(double CurrentTime, float DeltaTime);
 	void RequestTransientPaint();
@@ -131,6 +152,7 @@ private:
 	};
 	FText WaveText() const;
 	FText TimerText() const;
+	FText CatchUpText() const;
 	FText HpText() const;
 	FText MaterialsText() const;
 	FText KillsText() const;
@@ -199,6 +221,7 @@ private:
 	mutable TMap<FName, TUniquePtr<FWeaponSprite>> ItemPortraits;
 
 	TSharedPtr<FWS2RunState> State;
+	FWS2GatherDamageNumbers GatherDamageNumbers;
 	TAttribute<FText> AbilityShortcut;
 	TAttribute<FText> EvadeShortcut;
 	TAttribute<FText> MovementShortcut;

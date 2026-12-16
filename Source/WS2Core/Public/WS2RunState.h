@@ -118,8 +118,49 @@ enum class EWS2SpawnTelegraphSource : uint8
 {
 	WaveBeat,
 	Summoner,
-	BossAdd
+	BossAdd,
+	/** Closing pulse beat with the short 0.24 s lead and the 6-7 enemy group. */
+	WaveBeatCatchUp
 };
+
+/** Shared presentation values for spawn previews; gameplay timing stays in the director. */
+namespace WS2SpawnTelegraphVisual
+{
+	constexpr float CatchUpRadiusScale = 1.27f;
+	constexpr float CatchUpStripeWidthScale = 2.0f;
+	constexpr float CatchUpAfterglowSeconds = 0.42f;
+	constexpr int32 CatchUpRingSegments = 8;
+
+	inline bool IsCatchUp(EWS2SpawnTelegraphSource Source)
+	{
+		return Source == EWS2SpawnTelegraphSource::WaveBeatCatchUp;
+	}
+
+	inline const TCHAR* CatchUpTimerLabel()
+	{
+		return TEXT("SCHLUSSBLOCK · NAHKAMPF");
+	}
+
+	/** Radius of one floor patch. Normal previews keep the old 0.78-1.03 ramp. */
+	inline float PatchRadius(float Radius, float Progress, bool bCatchUp)
+	{
+		const float R = Radius * FMath::Lerp(0.78f, 1.03f, FMath::Clamp(Progress, 0.f, 1.f));
+		return bCatchUp ? R * CatchUpRadiusScale : R;
+	}
+
+	/** Catch-up stripes use twice the thickness of the normal orange stripes. */
+	inline float StripeWidth(float R, bool bCatchUp)
+	{
+		return bCatchUp ? FMath::Max(8.4f, R * 0.17f) : FMath::Max(4.2f, R * 0.085f);
+	}
+
+	/** Expanding octagon ring radius after the catch-up enemies have spawned. */
+	inline float AfterglowRadius(float Radius, float Progress)
+	{
+		const float Start = Radius * 1.03f * CatchUpRadiusScale;
+		return Start * FMath::Lerp(1.0f, 1.38f, FMath::Clamp(Progress, 0.f, 1.f));
+	}
+}
 
 /** Short Brotato-like spawn preview: one hatched floor patch per incoming enemy. */
 USTRUCT()
@@ -594,6 +635,7 @@ struct FWS2RunState
 	FWS2WaveClock Clock;
 	float WaveDuration = 20.f;
 	bool bWaveActive = false;
+	bool bCatchUpPulseActive = false;
 
 	int32 Kills = 0;
 	int32 Materials = 0;

@@ -1,11 +1,32 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WS2Data.h"
 
 namespace WS2::WaveCadence
 {
 	/** Returns the wave-relative release time for the zero-based index in the authored queue. */
-	float ScheduledSpawnTime(int32 Ordinal, int32 Count, float Duration, int32 Wave);
+	float ScheduledSpawnTime(int32 Ordinal, int32 Count, float Duration, int32 Wave, bool bBossWave = false);
+
+	struct FPulseWindow
+	{
+		int32 FirstOrdinal = 0;
+		int32 Count = 0;
+		float Start = 0.f;
+		float End = 0.f;
+	};
+
+	/** Number of arrival pulses in a normal wave: 2 in waves 1-2, 3 from wave 3. */
+	int32 PulseCountForWave(int32 Wave);
+
+	/** Splits the queue into 2 or 3 pulse windows with short pauses. Returns the number written. */
+	int32 BuildPulseWindows(int32 Count, float DurationSeconds, int32 Wave, FPulseWindow Out[3], bool bBossWave = false);
+
+	/** True for ground melee enemies that form the closing block of a pulse wave. */
+	bool IsMeleeBlockEnemy(const WS2::FEnemyDef& Def);
+
+	/** Keeps the authored roster but moves melee enemies into the densest last pulse. */
+	void OrderQueueForPulses(TArray<int32>& Queue, int32 Wave, float DurationSeconds, const WS2::FDatabase& Db);
 
 	/**
 	 * Brotato-class wave clock: 20 s, +5 s per wave, 60 s cap; only the full
@@ -92,6 +113,8 @@ namespace WS2::WaveCadence
 	 */
 	float VolleyDamage(float FlatDamage, float DamageScale);
 	int32 BeatSize(int32 Wave, int32 BeatIndex);
+	/** Larger group for a late beat so a dense pulse can catch up to its window. */
+	int32 CatchUpBeatSize(int32 Wave, int32 BeatIndex);
 	/** Remove the successfully released queue positions, listed in ascending order. */
 	void RemoveReleasedFromQueue(TArray<int32>& Queue, TConstArrayView<int32> ReleasedIndices);
 	/** Gates run north, east, south, west in arena-local coordinates. */

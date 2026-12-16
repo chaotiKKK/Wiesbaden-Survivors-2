@@ -69,8 +69,11 @@ def remove_empty_folders(destination):
 
 def flatten_gltf(imported, destination, stem):
     """Move the glTF scene's single static mesh to `<destination>/<stem>`."""
-    meshes = [path for path in imported if "/StaticMeshes/" in path]
     target = f"{destination}/{stem}"
+    # Re-importing an existing asset lands directly on the target path.
+    if any(path.split(".")[0] == target for path in imported):
+        return {"flattened": True, "source": target, "target": target}
+    meshes = [path for path in imported if "/StaticMeshes/" in path]
     if len(meshes) != 1:
         return {"flattened": False, "target": None,
                 "reason": f"{len(meshes)} static meshes in the glTF scene"}

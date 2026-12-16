@@ -1,6 +1,6 @@
 # Brandmauer: zwei Mod-Figuren und Parteien-Gegner
 
-Arbeitsstand vom 11.12.2026. Basis: `ffa34aa` (v1.1.17).
+Arbeitsstand vom 16.12.2026. Basis: `ffa34aa` (v1.1.17).
 Dieses Dokument beschreibt das Paket. Es ist kein Freigabe- oder Testbericht für einen Build.
 
 ## 1. Figuren
@@ -19,6 +19,8 @@ Dieses Dokument beschreibt das Paket. Es ist kein Freigabe- oder Testbericht fü
 Die Fähigkeiten nutzen vorhandene, implementierte Kräfte. Es gibt keine neuen Ability-IDs und keine neue Ability-Logik. Anzeigename und Text sind mod-eigen.
 
 Die Rigs sind vorhandene Meshy-Figuren. Es gibt keine neuen Charaktermodelle. `rig` in `characters.json` hält Arena und Vorschau auf demselben Körper.
+
+Die CDU-Startwaffe `brandmauer_ordnungsgewehr` nutzt seit 16.12.2026 ein eigenes Meshy-Modell (`SM_WS2Starter_brandmauer_ordnungsgewehr`, Import nach `/Game/Art/Weapons/Starter`). Die Waffe läuft über die vorhandene Präzisions-Stilklasse (`slug`) mit eigenem Sound-Cue aus der `Starters()`-Tabelle. Der Content-Import nutzt nur das Mesh mit `M_WS2WeaponTint`; die Meshy-Textur bleibt in der vorbereiteten GLB und den Rohdownloads für Editor-Vorschau und Herkunft erhalten. Der AfD-Schildstoß (`brandmauer_schildstoss`) nutzt weiterhin das vorhandene Wrench-Mesh.
 
 ## 2. Mod-exklusive Auswahl
 

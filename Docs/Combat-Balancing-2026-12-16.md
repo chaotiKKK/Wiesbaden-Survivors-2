@@ -1,17 +1,30 @@
 # Combat-Balancing: Waffen, Gegner-HP und Nahkampf-Horden (2026-12-16)
 
+> **Abgrenzung (TTK- und Horden-Nachtrag 16. Dezember 2026):** Die Tabellen und Messläufe in
+> diesem Bericht dokumentieren den veröffentlichten 1.1.30-Stand (Elite-Wache
+> 205 HP, Kolosswache 208 HP, Panzer 126 HP, TTK-Grenzen 45 s/60 s). Im bereinigten Quellstand
+> gelten zusätzlich die engeren Grenzen und HP-Werte aus dem
+> [Nachtrag TTK-Spielbarkeit](#nachtrag-ttk-spielbarkeit-quellstand-16-dezember-2026)
+> sowie die Zusammensetzung und der Wellendruck aus dem
+> [Nachtrag Horden-Pass](#nachtrag-horden-pass-quellstand-16-dezember-2026)
+> (Range-Gewichte, Nahkampf-Packs, Wellen-Picks, `MaxAliveCap` 1024).
+
 ## Ergebnis in Kurzform
 
+Alle Vorher-Werte in diesem Bericht beziehen sich auf den ersten 1.1.30-Build
+(den Stand vor dem letzten Balancing-Schritt); die Release-Notizen nennen
+zusätzlich die Gesamtwerte gegenüber 1.1.28.
+
 - **Waffen:** Alle 45 Waffen in allen 4 Stufen (180/180 Stufen) machen 22 % weniger Schaden (`×0,78`); Feuerraten, Krit-Werte und Projektilzahlen bleiben unverändert.
-- **Gegner-HP:** Alle 28 Gegnertypen haben 35 % mehr Basis-HP (`×1,35`); der Schwarm-Brut (bisher 8 HP) steigt überproportional auf 18 HP (`×2,25`), damit er nicht von jedem Treffer fällt.
-- **Zusammensetzung:** Die Gewichte aller 7 Fernkampf-Typen sinken auf ein Fünftel (`×0,2`), die drei Horden-Kerntypen Läufer/Brut/Walker steigen um 60 % (`×1,6`), Support-Typen sinken auf 60 % (`×0,6`). Pack-Größen, Mindestwellen und Wellenlängen bleiben unverändert.
-- **Messlauf (Kurpark, Petra/Nahkampf, 20 Wellen, ohne Bosse, normaler Shop, deterministisch 60 Hz):** Welle 1 steigt die mittlere Time-to-Kill von **0,775 s auf 3,022 s** (×3,9), die mittleren Treffer pro Kill von **1,16 auf 2,10**, Ein-Schuss-Kills von **58/69 (84 %) auf 1/40 (2,5 %, ein kritischer Hammer-Treffer)**. Über 20 Wellen sinken die Kills von 1.351 auf 814 (−40 %), die Zahl lebender Gegner am Wellenende steigt von 615 auf 641 (Alive-Cap 640).
-- **Zusammensetzung im Log:** Der Fernkampf-Anteil sinkt in der Spitze von 4,1 % (Welle 17, 18/437) auf 0,4 % (Welle 17, 2/478). In Welle 20 stehen 772 Nahkämpfer zu 2 Fernkämpfern und 19 Support (vorher 644 / 18 / 31).
+- **Gegner-HP:** Die 27 Gegnertypen außer der Brut haben rund 35 % mehr Basis-HP (`×1,35`, auf ganze HP gerundet; tatsächlicher Faktor 1,33–1,38). Der Schwarm-Brut (bisher 8 HP) steigt überproportional auf 18 HP (`×2,25`), damit er nicht von jedem Treffer fällt.
+- **Zusammensetzung:** Die Gewichte aller 7 Fernkampf-Typen sinken auf ein Fünftel (`×0,2`), die drei Horden-Kerntypen Läufer/Brut/Walker steigen um 60 % (`×1,6`), Support-Typen sinken auf 60 % (`×0,6`). Pack-Größen, Mindestwellen und Wellenlängen bleiben gegenüber dem ersten 1.1.30-Build unverändert.
+- **Messlauf (Kurpark, Petra/Nahkampf, 20 Wellen, ohne Bosse, normaler Shop, deterministisch 60 Hz):** Welle 1 steigt die mittlere Time-to-Kill von **0,775 s auf 3,022 s** (×3,9), die mittleren Treffer pro Kill von **1,16 auf 2,10**, Ein-Schuss-Kills von **58/69 (84 %) auf 1/40 (2,5 %, ein kritischer Hammer-Treffer)**. Über 20 Wellen sinken die Kills von 1.351 auf 814 (−40 %), die Zahl lebender Gegner am Wellenende steigt von 615 auf 641 (Alive-Cap 640; der Wert zählt auch beschworene Gegner).
+- **Zusammensetzung im Log:** Der höchste Fernkampf-Anteil sinkt von 4,1 % (Welle 17, 18/437) auf 0,9 % (Welle 10, 3/321); in Welle 17 sinkt er von 4,1 % auf 0,4 % (2/478). In Welle 20 stehen 772 Nahkämpfer zu 2 Fernkämpfern und 19 Support (vorher 644 / 18 / 31).
 - **Kein regulärer Ein-Schuss-Kill mehr:** Der stärkste nicht-kritische T0-Einzeltreffer ist der Vorschlaghammer mit 26,91 → 20,99 Schaden; mit Petras +10 % Nahkampf sind das 23,09 und damit weniger als die schwächste Welle-1-Gegner-HP von 23,4 (Brut). Der eine verbliebene 1-Treffer-Kill in Welle 1 ist ein Hammer-Krit (36,9 Schaden auf 31,2-HP-Läufer).
 
 ## Balancing-Änderungen
 
-Geändert wurden ausschließlich die Daten in `Content/Data/enemies.json` und `Content/Data/weapons.json`; `Data/enemies.csv` und `Data/weapons.csv` wurden daraus synchronisiert. Die Health-Kurve (`HealthBase=1.30`, `HealthPerWave=0.26` in `WS2WaveCadence.cpp`) und die Pack-Größen blieben unangetastet.
+Die Balance-Werte wurden ausschließlich in `Content/Data/enemies.json` und `Content/Data/weapons.json` geändert; `Data/enemies.csv` und `Data/weapons.csv` wurden daraus synchronisiert. Die Health-Kurve (`HealthBase=1.30`, `HealthPerWave=0.26` in `WS2WaveCadence.cpp`) und die Pack-Größen blieben gegenüber dem ersten 1.1.30-Build unverändert. Zusätzlich kamen nur Mess-Logging und die Anhebung von `MaxAliveCap` auf 896 hinzu (siehe Grenzen).
 
 ### 1. Waffen-Schaden (alle 45 Waffen, alle 4 Tiers)
 
@@ -67,7 +80,7 @@ Jeder Schadenswert in `Content/Data/weapons.json` wurde mit `0,78` multipliziert
 
 ### 2. Gegner-HP und Spawn-Gewichte (alle 28 Typen)
 
-Kategorie: `range` = zählt als Fernkampf, `support` = Support, sonst `melee`. `minW` und `pack` sind unverändert.
+Kategorie: `range` = zählt als Fernkampf, `support` = Support, sonst `melee`. `minW` und `pack` sind gegenüber dem ersten 1.1.30-Build unverändert.
 
 | Gegner | Kategorie | HP vorher | HP nachher | Faktor | Gewicht vorher | Gewicht nachher | minW | Pack |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -100,7 +113,7 @@ Kategorie: `range` = zählt als Fernkampf, `support` = Support, sonst `melee`. `
 | `juggernaut` | melee | 154 | 208 | ×1.35 | 10 | 11 | 11 | 1 |
 | `siren` | range | 64 | 86 | ×1.34 | 2 | 0.4 | 10 | 1 |
 
-**Gewichtsregeln:** Fernkampf (`shooter`, `spitter`, `spinner`, `mortar`, `sentinel`, `siren`, `bomber`) ×0,2; Horden-Kern (`runner`, `swarm`, `walker`) ×1,6; Support (`healer`, `shielder`, `summoner`, `weaver`) ×0,6; übrige Nahkämpfer ×1,1 (Ergebnisse auf 1 Nachkommastelle gerundet).
+**Gewichtsregeln (gegenüber dem ersten 1.1.30-Build):** Fernkampf (`shooter`, `spitter`, `spinner`, `mortar`, `sentinel`, `siren`, `bomber`) ×0,2, auf eine Nachkommastelle gerundet; Horden-Kern (`runner`, `swarm`, `walker`) ×1,6 und Support (`healer`, `shielder`, `summoner`, `weaver`) ×0,6, jeweils auf ganze Zahlen gerundet; die übrigen Nahkämpfer ×1,1, auf ganze Zahlen gerundet. Ausnahme: `flyer` (12) und `shardling` (6) bleiben unverändert.
 
 ## Messaufbau
 
@@ -255,3 +268,349 @@ python Build/make_combat_report.py            # erzeugt diesen Bericht neu
 | Echte Saves/Config | SHA-256 vor/nach (`Build/save_before.txt`, `Build/save_after.txt`): `WS2Profile.sav`, `WS2SoloRun.sav`, `WS2SoloRunBackup.sav`, `GameUserSettings.ini` | byte-identisch, unverändert; Tests liefen nur mit isolierten `-saveddirsuffix`-Ordnern und den Temp-Ausgaben `Saved_ws2uitest1280`, `Saved_ws2uitest1024`, `Saved_ws2combatbase`, `Saved_ws2combatafter` (danach gelöscht) |
 | CSV-Sync | `Data/enemies.csv` (28 Zeilen, HP/Gewichte geprüft), `Data/weapons.csv` (180 Zeilen) | 28/28 bzw. 180/180, 0 Abweichungen zu JSON |
 | Diff-Hygiene | `git diff --check` | Exit 0, keine Whitespace-Fehler; kein Commit/Push, keine Meshy-Arbeit |
+
+## Nachtrag TTK-Spielbarkeit (Quellstand, 16. Dezember 2026)
+
+Die im vorliegenden Bericht dokumentierten TTK-Grenzen (`MAX_TTK_OUTLIER = 45 s`,
+`WAVE_TIER_TTK_MAX = 60 s`) und Gegner-HP (Elite-Wache 205, Kolosswache 208,
+Panzer 126) gehören zum veröffentlichten 1.1.30-Paket. Der bereinigte
+Quellstand zieht die Grenzen enger und senkt gezielt die Basis-HP der drei
+schweren Einzelziele; in diesem Schritt bleiben alle übrigen Gegner-, Spawn-
+und Waffendaten unverändert (die späteren Änderungen stehen im Nachtrag
+Horden-Pass).
+
+- **Grenzen:** `MAX_TTK_OUTLIER = 30 s` (Welle 20, Pistole T3) und
+  `WAVE_TIER_TTK_MAX = 40 s` (wellengerechte Pistole, schlechtester Typ/Welle).
+- **Gegner-HP:** Elite-Wache 205 → 145, Kolosswache 208 → 140, Panzer
+  126 → 120 (Basis-HP; Rüstung bleibt 9, 12 bzw. 7).
+- **Neue TTK-Werte** (Pistole, ohne Crit/Boni, mit Rüstung): Kolosswache
+  W11 T2 36,71 s (alt 54,54 s), W12 T2 39,16 s (alt 58,18 s), W20 T3 28,16 s
+  (alt 41,84 s); Elite-Wache W11 T2 34,25 s (alt 48,43 s), W12 T2 36,54 s
+  (alt 51,66 s), W20 T3 27,57 s (alt 38,98 s); Panzer W7 T1 39,37 s
+  (alt 41,34 s), W10 T2 24,82 s (alt 26,06 s), W20 T3 22,01 s (alt 23,11 s).
+- **Ergebnis:** `python Tools/check_wave_balance.py` endet mit Exit 0; der
+  langsamste Kill mit wellengerechter Pistole ist der Panzer in Welle 7 (T1)
+  mit 39,37 s, dahinter die Kolosswache in Welle 12 (T2) mit 39,16 s (Grenze
+  40 s). Der schwerste Typ in Welle 20 ist die Kolosswache mit 28,16 s (Grenze
+  30 s). Monotonie- und Wachstumsprüfungen bleiben erfüllt. Editor-Build
+  `RELEASE_BUILD_OK` (`Build/editor_build_1.1.30_ttk.log`), Guardian-Test
+  `Result={Success}` (`Build/automation_guardian_ttk.log`), Doku-Check
+  `DOC_ARTIFACTS_OK` (`Build/docs_check_ttk.log`), `git diff --check` Exit 0.
+- **Abgrenzung:** Die veröffentlichten 1.1.30-Pakete bleiben unverändert
+  (205/208 HP, alte Grenzen). Der Nachtrag ändert neben diesem Bericht nur
+  `Content/Data/enemies.json`, `Data/enemies.csv` und
+  `Tools/check_wave_balance.py` im Quellstand.
+
+## Nachtrag Horden-Pass (Quellstand, 16. Dezember 2026)
+
+Der Horden-Pass baut auf dem TTK-Nachtrag auf und verändert nur die
+Gegnerzusammensetzung und den Wellendruck. Waffen- und Gegner-Schadenswerte
+sowie Gegner-HP bleiben unverändert; die TTK-Grenzen 30 s/40 s bleiben grün.
+
+**Geänderte Quelldaten:**
+
+- **Gewichte** (`Content/Data/enemies.json`, `Data/enemies.csv`):
+  `runner` 93 → 130, `swarm` 83 → 120, `walker` 74 → 100, `charger` 26 → 30,
+  `spliter` 20 → 24; Range: `shooter` 0,6 → 0,3, `spitter` 0,4 → 0,2,
+  `spinner` 0,6 → 0,3, `mortar` 0,4 → 0,2, `sentinel` 0,2 → 0,1,
+  `bomber` 0,6 → 0,3, `siren` 0,4 → 0,2.
+- **Packs** (Daten): `charger`, `ghost`, `leech`, `spliter`, `vampire`
+  jeweils 2 → 3; `runner` 2, `swarm` 3, `walker` 2 und alle übrigen Packs
+  bleiben unverändert.
+- **Wellen-Picks** (`WS2WaveCadence.cpp`): `StandardRosterPicks`
+  43 + 7·Welle → 50 + 8·Welle; `BossAccompanimentPicks` 24/36/48/64 →
+  28/42/56/75 (Wellenbereiche 1–5/6–10/11–15/16–20).
+- **Alive-Cap** (`WS2WaveDirector.cpp`): `MaxAliveCap` 896 → 1024.
+- **Tests** (`WS2WaveEntryTest.cpp`): Pack-Erwartungen und Pins auf den neuen
+  Stand gezogen (u. a. `QueuePicks(9, …) = 183`, Boss-Welle 42,
+  `StandardRosterPicks`: W1 58, 2P W1 93, W5 2P 130, W5 solo 90, W9 183,
+  W20 473, Clamp 1096; `ReferencePicks = 122`, Boss-Begleitung 28/75/105,
+  `QueuePicks` W5 = 28).
+- **Abgeleitete Artefakte:** `Data/enemies.csv` ist mit `enemies.json`
+  synchron (28/28 Zeilen; HP, Gewicht, Pack geprüft). Der Balance-Check
+  simuliert die alte und die neue Quelle mit Seed 1984 und prüft zusätzlich
+  die alten Trace-Queues der Wellen 1–5 (67/77/85/86/25) sowie den Stand vor
+  dem Horden-Pass (W1–W3 118/129/135, Boss-off W20 793).
+- **Nebenbefund:** Die Test-Pins in `Tools/test_melee_balance_data.py` und
+  die DPS-Untergrenzen in `Tools/weapon_balance.py` wurden an den Waffenstand
+  nach dem ×0,78-Pass angepasst (7,06/20,99/4,99; Bänder 1,6/2,7/4,2/6,3 als
+  Untergrenze). Keine Waffen- oder Gegnerwerte wurden dabei geändert.
+
+### Gegnerzusammensetzung und Druck pro Welle
+
+Exakte Simulation von `BuildSpawnQueue` (Cadence-Picks, Bosswellen-Begleitung,
+Packs aus den Daten). `Kern-Horde` = `runner` + `swarm` + `walker`,
+`Mehrfach-Pack` = Spawns aus Packs mit Größe ≥ 2. `Fernkampf alt (Sim.)` ist
+die deterministische Vergleichssimulation mit den alten Gewichten/Packs; der
+frühere echte Messlauf nennt 141/6.145 (2,3 %) Range-Spawns. Support-Typen
+zählen in keiner der beiden Nahkampf-/Range-Spalten.
+
+| Welle | Fenster | Spawns vorher | Spawns neu | Faktor | Spawns/s vorher | Spawns/s neu | Nahkampf vorher | Nahkampf neu | Kern-Horde vorher | Kern-Horde neu | Fernkampf vorher | Fernkampf neu | Fernkampf alt (Sim.) | Mehrfach-Pack vorher | Mehrfach-Pack neu | Alive-Cap |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 20 s | 118 | 138 | 1.17x | 5.90 | 6.90 | 118 | 138 | 118 | 138 | 0 (0.0%) | 0 (0.0%) | 1 (1.5%) | 118 | 138 | 320 |
+| 2 | 25 s | 129 | 147 | 1.14x | 5.16 | 5.88 | 129 | 147 | 129 | 147 | 0 (0.0%) | 0 (0.0%) | 1 (1.3%) | 129 | 147 | 320 |
+| 3 | 30 s | 135 | 162 | 1.20x | 4.50 | 5.40 | 135 | 162 | 127 | 154 | 0 (0.0%) | 0 (0.0%) | 14 (16.5%) | 127 | 154 | 320 |
+| 4 | 35 s | 159 | 184 | 1.16x | 4.54 | 5.26 | 158 | 184 | 150 | 178 | 1 (0.6%) | 0 (0.0%) | 17 (19.8%) | 150 | 178 | 320 |
+| 5 | 40 s | 49 | 62 | 1.27x | 1.23 | 1.55 | 49 | 62 | 43 | 59 | 0 (0.0%) | 0 (0.0%) | 6 (24.0%) | 43 | 59 | 320 |
+| 6 | 45 s | 195 | 246 | 1.26x | 4.33 | 5.47 | 193 | 243 | 154 | 193 | 0 (0.0%) | 1 (0.4%) | 24 (22.4%) | 178 | 229 | 320 |
+| 7 | 50 s | 238 | 282 | 1.18x | 4.76 | 5.64 | 236 | 279 | 179 | 208 | 0 (0.0%) | 1 (0.4%) | 46 (36.8%) | 223 | 256 | 320 |
+| 8 | 55 s | 286 | 362 | 1.27x | 5.20 | 6.58 | 279 | 356 | 206 | 282 | 4 (1.4%) | 1 (0.3%) | 45 (29.8%) | 264 | 336 | 382 |
+| 9 | 60 s | 325 | 386 | 1.19x | 5.42 | 6.43 | 319 | 382 | 247 | 268 | 1 (0.3%) | 1 (0.3%) | 44 (25.7%) | 297 | 346 | 406 |
+| 10 | 60 s | 69 | 91 | 1.32x | 1.15 | 1.52 | 69 | 90 | 43 | 68 | 0 (0.0%) | 0 (0.0%) | 8 (20.0%) | 61 | 83 | 320 |
+| 11 | 60 s | 344 | 423 | 1.23x | 5.73 | 7.05 | 335 | 411 | 230 | 295 | 2 (0.6%) | 0 (0.0%) | 42 (21.3%) | 292 | 364 | 443 |
+| 12 | 60 s | 350 | 461 | 1.32x | 5.83 | 7.68 | 343 | 458 | 220 | 328 | 1 (0.3%) | 0 (0.0%) | 55 (26.4%) | 288 | 412 | 481 |
+| 13 | 60 s | 380 | 493 | 1.30x | 6.33 | 8.22 | 373 | 484 | 265 | 350 | 1 (0.3%) | 1 (0.2%) | 60 (27.3%) | 321 | 440 | 513 |
+| 14 | 60 s | 420 | 519 | 1.24x | 7.00 | 8.65 | 410 | 512 | 293 | 363 | 1 (0.2%) | 0 (0.0%) | 62 (27.1%) | 369 | 462 | 539 |
+| 15 | 60 s | 91 | 111 | 1.22x | 1.52 | 1.85 | 87 | 109 | 62 | 78 | 1 (1.1%) | 0 (0.0%) | 9 (17.0%) | 76 | 96 | 320 |
+| 16 | 60 s | 443 | 559 | 1.26x | 7.38 | 9.32 | 430 | 552 | 303 | 380 | 2 (0.5%) | 1 (0.2%) | 61 (24.2%) | 377 | 497 | 579 |
+| 17 | 60 s | 466 | 612 | 1.31x | 7.77 | 10.20 | 455 | 609 | 306 | 407 | 2 (0.4%) | 1 (0.2%) | 56 (21.6%) | 402 | 551 | 632 |
+| 18 | 60 s | 492 | 607 | 1.23x | 8.20 | 10.12 | 481 | 592 | 335 | 395 | 4 (0.8%) | 0 (0.0%) | 59 (21.7%) | 425 | 530 | 627 |
+| 19 | 60 s | 497 | 614 | 1.24x | 8.28 | 10.23 | 490 | 605 | 323 | 433 | 1 (0.2%) | 1 (0.2%) | 63 (22.7%) | 425 | 535 | 634 |
+| 20 | 90 s | 127 | 165 | 1.30x | 1.41 | 1.83 | 124 | 164 | 81 | 108 | 0 (0.0%) | 0 (0.0%) | 18 (26.9%) | 115 | 150 | 320 |
+
+**Kennzahlen:** Normale Kampagne 5.313 → 6.624 Spawns (+24,7 %), jede Welle
+strikt mehr Spawns, Mehrfach-Pack-Horden und Kern-Horde (Faktor 1,14–1,32,
+Obergrenze 1,35). Range-Spawns 21 (0,40 %) → 8 (0,12 %); höchster
+Wellenanteil 1,4 % → 0,4 %; jede Welle mindestens 20 % relativ unter der
+alten Vergleichslage. Kern-Horde 3.814 → 4.832 (+26,7 %); Mehrfach-Pack-Spawns
+4.680 → 5.963 (90,0 % aller Spawns). Variante ohne Bosse: Welle 20
+90 s volle Queue 793 → 992; maximale Queue 992, Alive-Cap 1.012 < 1.024,
+alle Wellen halten Queue + 20 ≤ 1.024. Normale Kampagne: maximale Queue 614,
+Alive-Cap höchstens 634.
+
+**TTK unverändert grün:** Welle 20 Kolosswache 28,16 s (Grenze 30 s);
+langsamster Kill mit wellengerechter Pistole bleibt Panzer Welle 7/T1 mit
+39,37 s (Grenze 40 s; Kolosswache W12/T2 39,16 s).
+
+**Prüfungen:** Balance-Check Exit 0 (`Build/balance_check_horde.log`, Report
+`Build/gameplay-balance-check.md`); Editor-Build `RELEASE_BUILD_OK`
+(`Build/editor_build_1.1.30_horde.log`); `WS2.Combat.WaveEntry.RimBeats` und
+`WS2.Combat.Boss.GuardianAura` je `Result={Success}`
+(`Build/automation_waveentry_horde.log`, `Build/automation_guardian_horde.log`);
+221 Python-Tests (1 übersprungen; 73 relevante in `Build/pytest_horde.log`)
+grün (`Build/pytest_all_horde.log`); `weapon_balance.py --check` PASS 45 Waffen /
+180 Stufen; Doku-Check `DOC_ARTIFACTS_OK` (`Build/docs_check_horde.log`);
+`git diff --check` Exit 0.
+
+**Grenze und Abgrenzung:** Berechnete Werte und Quelltext-/Datenprüfung, kein
+Auto-Zielen, kein Trefferbild, keine Android-Messung; ein echter Spiel-, Render-
+oder LAN-Test für die Wellen 1–20 bleibt offen. Die veröffentlichten
+1.1.30-Pakete bleiben unverändert (alte Gewichte, Packs, Picks, `MaxAliveCap`
+896, HP 205/208/126); der Horden-Pass liegt nur im Quellstand vor.
+
+---
+
+## Nachtrag Proof-Läufe finaler Build (e39, 16. Dezember 2026)
+
+Dieser Nachtrag belegt den Endstand auf **einem** finalen Build: Editor-Build
+`Build/editor_build_early37.log` (Exit 0), Läufe `e39_*` mit demselben Binary;
+gegenüber e37 wurde nur `Build/playtest_horde_20261216/run_batch.sh` um
+`-ws2invuln=0` ergänzt. Kein Waffen- oder Gegner-HP-Wert wurde in dieser Runde
+geändert; `Content/Data/weapons.json` hat keinen Diff, die vorhandenen Diffs in
+`Content/Data/enemies.json`/`Data/enemies.csv` stammen aus dem früheren
+Arbeitsstand und wurden nicht angefasst. Kein Commit, kein Push, keine
+Release-Änderung.
+
+### Tragende Läufe, Flags und Seeds
+
+Gemeinsame Flags aller vier Läufe (aus `run_batch.sh`):
+`L_Arena?autostart=1?arena=kurpark?hero=<hero> -game -nullrhi -unattended -nosound -nosplash -saveddirsuffix=ws2horde_<id> -ws2invuln=0 -ws2campaignproof -ws2campaignproofmove -ws2campaignproofevade -ws2campaignproofdeterministic -ws2campaignprooffixedhz=60 -ws2campaignproofrunseed=81201 -ws2hero=<hero> -ws2campaignproofstrategy=<strat> -ws2campaignproofwaves=20 -ws2shot=-1 -ws2trace=<trace> -ws2wavecadencetrace=1 -ws2damagetrace=1 -ws2combattrace`.
+Kein `-ws2noboss`, kein `-ws2fast`. Nahkampf zusätzlich:
+`-ws2prooforbitang=2.0 -ws2prooforbitradius=220 -ws2proofbossorbitang=2.0`.
+`CAMPAIGN PROOF START` belegt `invulnerable=0`, `move=1`, `last=20`.
+
+| Lauf | Held | Strategie | Seed | Ergebnis | COMPLETE | Kills | Level | Material |
+|---|---|---|---:|---|---|---|---:|---:|
+| `e39_r_bollwerk_81201` | Bollwerk | ranged | 81201 | victory | wave=20, hp=363.38, time=1071.550 | 3308 | 22 | 3043 |
+| `e39_r_bollwerk_81201b` | Bollwerk | ranged | 81201 | victory | wave=20, hp=363.38, time=1071.550 | 3308 | 22 | 3043 |
+| `e39_m_greta_81201_r220` | Greta | melee | 81201 | victory | wave=20, hp=357.38, time=1015.967 | 3501 | 21 | 2565 |
+| `e39_m_petra_81201_r220` | Petra | melee | 81201 | victory | wave=20, hp=361.12, time=1103.033 | 3770 | 23 | 3339 |
+
+**Determinismus:** `e39_r_bollwerk_81201` und `e39_r_bollwerk_81201b` haben
+identischen Seed und identische Flags. Nach Entfernen von PID/Wanduhr-Audio/
+`WS2 GUNPLAY`/Omenbert-ID und Sortieren der beiden `PLAYER JOIN`-Zeilen (zwei
+Callbacks, Reihenfolge kann tauschen) sind **26.180 Trace-Zeilen mit 0
+Unterschieden** gleich; 20/20 `WAVE END`, 4/4 `BOSS DEATH`, `COMPLETE` und
+`RUN OUTCOME` sind identisch (`Build/playtest_horde_20261216/determinism_e39.txt`).
+Boss-Tode ranged: `bergbahn` 211.933 s/488 Treffer, `sirenkollektiv` 472.017 s/
+394, `kochbrunnen` 773.317 s/507, `marktturm` 1071.533 s/927.
+
+### Blockauswertung Fernkampf (Bollwerk, ranged, Seed 81201)
+
+| Block | Zeit s | Kills | Spawns | Kill/s | Spawn/s | Schaden | Normale Treffer ø (Median) | Normale TTK ø s (Median) | 1-Treffer % | Boss (Treffer / TTK s / Phasen / Angriffe) | Überlebende Ende | Range-Anteil |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| 1–4 | 123.40 | 98 | 319 | 0.794 | 2.585 | 7.26 | 6.02 (6.0) | 5.24 (3.55) | 1.0 | – | 221 (69.3 %) | 0.0 % |
+| 5–9 | 319.58 | 581 | 1238 | 1.818 | 3.874 | 113.57 | 7.37 (6.0) | 7.10 (3.05) | 1.5 | `bergbahn` 488 / 88.50 / 3 / 41 | 657 (53.1 %) | 0.1 % |
+| 10–14 | 286.37 | 963 | 1648 | 3.363 | 5.755 | 553.22 | 5.42 (5.0) | 3.59 (1.53) | 6.2 | `sirenkollektiv` 394 / 29.00 / 3 / 14 | 685 (41.6 %) | 0.0 % |
+| 15–19 | 302.55 | 1571 | 1816 | 5.193 | 6.002 | 199.02 | 5.32 (4.0) | 2.41 (1.37) | 5.2 | `kochbrunnen` 507 / 43.93 / 3 / 23 | 245 (13.5 %) | 0.1 % |
+| 20 | 39.62 | 91 | 97 | 2.297 | 2.448 | 279.06 | 3.92 (3.0) | 1.44 (0.73) | 9.9 | `marktturm` 927 / 39.60 / 3 / 19 | 6 (6.2 %) | 0.0 % |
+
+### Blockauswertung Nahkampf (Greta, melee, Seed 81201)
+
+| Block | Zeit s | Kills | Spawns | Kill/s | Spawn/s | Schaden | Normale Treffer ø (Median) | Normale TTK ø s (Median) | 1-Treffer % | Boss (Treffer / TTK s / Phasen / Angriffe) | Überlebende Ende | Range-Anteil |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| 1–4 | 123.40 | 115 | 319 | 0.932 | 2.585 | 36.65 | 4.55 (4.0) | 5.70 (3.62) | 2.6 | – | 204 (63.9 %) | 0.0 % |
+| 5–9 | 272.47 | 804 | 1200 | 2.951 | 4.404 | 669.17 | 4.45 (4.0) | 5.30 (3.25) | 0.9 | `bergbahn` 293 / 42.00 / 3 / 20 | 396 (33.0 %) | 0.1 % |
+| 10–14 | 289.65 | 946 | 1737 | 3.266 | 5.997 | 3339.85 | 4.38 (4.0) | 5.49 (3.33) | 4.2 | `sirenkollektiv` 254 / 33.50 / 3 / 16 | 791 (45.5 %) | 0.0 % |
+| 15–19 | 299.30 | 1569 | 1896 | 5.242 | 6.335 | 1482.75 | 3.56 (3.0) | 2.93 (0.33) | 8.3 | `kochbrunnen` 354 / 39.45 / 3 / 20 | 327 (17.2 %) | 0.1 % |
+| 20 | 31.12 | 63 | 82 | 2.025 | 2.635 | 96.62 | 2.57 (2.0) | 0.24 (0.15) | 27.0 | `marktturm` 350 / 31.08 / 3 / 15 | 19 (23.2 %) | 0.0 % |
+
+Zweiter Nahkampf-Lauf Petra (Seed 81201, gleiche Flags): COMPLETE wave=20,
+hp=361.12, time=1103.033; Kills/Spawns 131/319, 804/1177, 1078/1718, 1505/1856,
+248/263; Schaden 40.13/661.52/2507.20/1751.38/158.93; normale Treffer
+3.40/4.04/4.21/3.39/2.81; normale TTK 4.84/5.84/4.89/3.54/1.06 s; Bosse
+`bergbahn` 213/32.08 s, `sirenkollektiv` 211/28.87 s, `kochbrunnen` 337/33.48 s,
+`marktturm` 361/139.93 s; Überlebende 58.9/31.7/37.3/18.9/5.7 %; Range-Anteil
+0.0/0.1/0.0/0.1/0.0 %. Vollständige Zeilen:
+`Docs/Combat-Balancing-2026-12-16-blocks.csv`; Läufe:
+`Docs/Combat-Balancing-2026-12-16-runs.csv`.
+
+### Urteil mit Zahlen
+
+- **Waffen:** Früh und mittig nicht zu stark: normale Gegner brauchen im Schnitt
+  4.55–7.37 Treffer und 3.59–7.10 s TTK (Ein-Treffer-Anteil 0.9–6.2 %). Bosse
+  sind zäh: 254–927 Treffer und 29.0–88.5 s TTK über drei Phasen. **Spät sind
+  Waffen gegen normale Horden zu stark:** Welle 20 TTK 1.44 s (ranged) bzw.
+  0.24 s (melee), Ein-Treffer-Anteil 9.9 % bzw. 27.0 %; 15–19 melee Median
+  0.33 s. Das Urteil lautet daher: nicht flächendeckend zu stark, aber normale
+  Spätgegner sterben zu schnell.
+- **Gegner-HP:** Früh/mittig fordernd (5.2–7.1 s TTK, 4.4–7.4 Treffer), spät für
+  normale Gegner zu schwach (TTK < 1.5 s, bis 27 % Ein-Treffer-Kills). Bosse
+  wirken fordernd, nicht zäh im Sinne von „unendlich“: 29–88.5 s TTK bei
+  14–41 Bossangriffen. Der erlittene Schaden ist ungleich verteilt: ranged
+  7.26 → 553.22 → 199.02 → 279.06, melee 36.65 → 669.17 → 3339.85 → 1482.75 →
+  96.62; der Druck liegt in 10–19, nicht in 1–4.
+- **Nahkampf-Horden:** Der Range-Anteil liegt über alle Blöcke bei **0.0–0.1 %**
+  (0–3 Range-Picks pro Block, Welle 20: 0). Die Spawn-Rate liegt bei 2.4–6.3/s,
+  die Kill-Rate in jedem Block darunter (Kill/Spawn 0.31–0.87 ranged,
+  0.36–0.83 melee); am Wellenende überleben 6.2–69.3 % (ranged) bzw. 17.2–63.9 %
+  (melee). Die Horden sind also real und müssen gekitet werden; Fernkampf-Gegner
+  sind praktisch verschwunden. Das erfüllt „mehr Horden, weniger Range“; wer
+  wieder etwas mehr Range-Druck will, müsste die Range-Gewichte leicht anheben.
+
+### Bereits angepasste Werte (Datei, alt → neu)
+
+- `Source/WS2Gameplay/Private/WS2WaveCadence.cpp`: `StandardRosterPicks`
+  `SoloCount = 43 + WaveIndex * 7` → `(WaveIndex <= 4 ? 16 : 32) + WaveIndex * 8`
+  (W1 24, W5 72, W9 156, W20 432 Solo-Picks bei 60/90 s).
+- `Source/WS2Gameplay/Private/WS2Progression.h`: `NextLevelXp(L)`
+  `55 + 25*L` → `L <= 4 ? 10 + 10*L : 55 + 25*L` (L1 20, L2 30, L3 40, L4 50,
+  L5 180).
+- `Source/WS2Gameplay/Private/WS2GameMode.cpp`: `StartRun` setzt explizit
+  `Level=1, Xp=0, XpNext=NextLevelXp(1)`; im deterministischen Proof
+  `FMath::RandInit(ProofRunSeed)`; `RequestHitStop` früh zurück;
+  `BossWaveClearAt` nutzt im Proof Weltzeit statt `FPlatformTime::Seconds()`
+  (Shop-/Wellenstart-Jitter behoben).
+- `Source/WS2Gameplay/Private/WS2CampaignProof.cpp`: Debug-Logs `KITE/BOSS/TIME`
+  hinter `-ws2proofdebug` (Standard aus); `COMPLETE` wird auch bei Victory
+  geloggt; Harness: `RangedSafeRadius` marktturm 170 / sirenkollektiv 150 / sonst
+  330; `FanRadius` sirenkollektiv 150 / pull 330 / sonst 260;
+  `ProofAddThreatRange` ranged 72, melee 72; Melee-Marktturm `SafeRotationRate=0`;
+  direkte Bewegung während aktiver Boss-Warnung; `OrbitRadiusSetting` Default
+  182 (Clamp 60–500), `InnerRadius = max(100, OrbitRadius*0.72)`.
+- `Source/WS2Gameplay/Private/WS2Crowd.cpp`: `FindProofFocusTarget` priorisiert
+  Schildquellen (`shielded`/`aura`) mit
+  `ShieldRange = min(Reach, max(AddThreatRange, 520))`; Pull-Weltkoordinaten-Fix;
+  `BOSS DEATH` loggt zusätzlich `hits=<Enemy.HitCount>`.
+- `Source/WS2Gameplay/Private/WS2WeaponComponent.cpp`: `IsProofClearCloseAdds`
+  nutzt `GetProofAddThreatRange()` statt fester Reichweite.
+- `Source/WS2Gameplay/Public/WS2PlayerPawn.h`: `ProofAddThreatRange` (Default 0)
+  und `SetProofBossFocus(..., AddThreatRange)`.
+- `Source/WS2Gameplay/Private/WS2PlayerController.cpp`: Shop-Regression lokal
+  behoben (`IsShopInventoryOpen()`-Gates aus `PickShop`/`RerollShop` entfernt).
+- `Source/WS2Gameplay/Private/WS2WaveEntryTest.cpp`: Pins auf neue Formel
+  (QueuePicks9 156, W1 24, W1/2P 38, W5/2P 104, W99/9P 1002, W5 72, W9 156,
+  W20 432); mittlerer Ankunftsabstand 0.3561 s ±0.005; 36 Beats; Beat-Tempo
+  60/36 = 1.667 s ±0.02.
+
+### Vorgeschlagene Werte (nicht angewendet)
+
+- `WS2WaveCadence.cpp`: `HealthPerWave` 0.26 → 0.30 für normale Gegner (nicht
+  Bosse), um die späte normale TTK von 0.24–1.44 s anzuheben und den
+  Ein-Treffer-Anteil in Welle 20 unter 10 % zu drücken.
+- Falls Range-Gegner wieder sichtbarer sein sollen: Range-Gewichte von 0.2 auf
+  0.3 anheben (Ziel 1–2 % Anteil statt 0.0–0.1 %); Horden-Gewichte unverändert.
+- Frühphase: erlittener Schaden in 1–4 ist mit 7.26 (ranged) / 36.65 (melee)
+  niedrig; optional `OpeningDamageFactor` 0.60 → 0.65, nur wenn mehr Frühdruck
+  gewünscht ist.
+
+### Prüfungen und Grenzen
+
+- `WS2.Combat.WaveEntry.RimBeats`: **Result={Success}** auf e37/e39
+  (`Build/playtest_horde_20261216/waveentry_test_e37.log`).
+- `Tools/check_wave_balance.py`: Exit 0 (`check_wave_balance.log`).
+- `Tools/check_progression.py`: Exit 1 mit 4 Fehlern; identische Ausgabe auf
+  unverändertem HEAD-Stand (isolierter Vergleichslauf in `/tmp/ws2_prog_head`,
+  Logs `check_progression_head.log` und `check_progression_current.log`, Diff
+  nur im Report-Pfad). Die 4 Fehler sind damit belegt vorbestehend:
+  „legacy damage build does not reproduce…“, „balanced/damage/mobility: a
+  wave-1 runner needs 2.37/2.07/2.50 s to die“.
+- Debug-Spam: In allen e39-Traces **0** Zeilen `CAMPAIGN PROOF KITE/BOSS/TIME`;
+  Ergebnis-Marker (`WAVE END`, `BOSS DEATH`, `COMPLETE`, `OUTCOME`) bleiben.
+- Grenzen: Proof-Bot mit fester Strategie und Seed 81201, keine menschliche
+  Reaktion, keine Grafik-/Android-Messung; Aussagen gelten für diese Läufe.
+
+---
+
+## Nachtrag Hordenpuls-Proof finaler Build (16. Dezember 2026, 18:56)
+
+Der finale Quellstand enthält zusätzlich den Hordenpuls: `WS2WaveCadence.cpp`
+baut 2 Pulse in Welle 1–2 und 3 Pulse ab Welle 3 mit Pausen von 1,25–3,00 s;
+der letzte Schub ist ein reiner Nahkampfblock (100 % Nahkampf, Dichte bis
+15,98 Gegner/s). `WS2WaveDirector.cpp` nutzt Pulsfenster und Catch-up-Beats,
+`OrderQueueForPulses` ordnet die Queue. Die e39-Proofs oben liefen vor diesem
+Pulsstand; dieser Nachtrag belegt den finalen Stand. Kein Commit, kein Push,
+keine Release-Änderung.
+
+**Prüfungen:** Editor-Build `Result: Succeeded`
+(`Build/playtest_horde_20261216/final_pulse_20261216/build_editor.log`);
+`python Tools/check_wave_balance.py` Exit 0 (`check_wave_balance.log`,
+`gameplay-balance-check.md`): Pulszahl, Pausen, Dichte, 100-%-Nahkampfblock und
+Rückstau OK; HP-Faktor Welle 1 1,30×, Welle 10 3,64×, Welle 20 6,24×
+(Basis-HP ×1,35; Range-Gewichte 0,1–0,3); `WS2.Combat.WaveEntry.RimBeats`
+**Result={Success}**, 1 Test (`waveentry_test.log`).
+
+**Finale Proof-Läufe** (alle `invulnerable=0`, `move=1`, `last=20`, ohne
+`-ws2noboss`/`-ws2fast`; Nahkampf zusätzlich `-ws2prooforbitang=2.0`,
+`-ws2prooforbitradius=220`, `-ws2proofbossorbitang=2.0`):
+
+| Lauf | Held | Strategie | Seed | Ergebnis | COMPLETE | Normale Kills | Level | Material | Start-HP | Max. Einzeltreffer |
+|---|---|---|---:|---|---|---:|---:|---:|---:|---|
+| `final_pulse_20261216/r_bollwerk_81201` | Bollwerk | ranged | 81201 | victory | wave=20, hp=338.42, time=1099.050 | 3732 (+4 Bosse) | 23 | 3628 | 125.00 | 20.59 (Projektil W20) |
+| `final_pulse_20261216/s_petra_2026` | Petra | melee | 2026 | victory | wave=20, hp=383.12, time=1022.983 | 4960 (+4 Bosse) | 27 | 5257 | 115.00 | 14.67 (Projektil W10) |
+
+Boss-Tode Ranged: `bergbahn` 231.333 s, `sirenkollektiv` 492.050 s,
+`kochbrunnen` 799.717 s, `marktturm` 1099.033 s. Boss-Tode Melee: `bergbahn`
+148.000 s, `sirenkollektiv` 404.567 s, `kochbrunnen` 693.183 s, `marktturm`
+1022.950 s. Kein Einzeltreffer tötet den Spieler (Maximaltreffer 20,59 bzw.
+14,67 gegen Start-HP 125 bzw. 115 und End-HP 338,42 bzw. 383,12).
+
+**Zusammensetzung:** Roster beider Läufe 5730 Picks: 5658 Nahkampf (98,7 %),
+68 Support (1,2 %), 4 Fernkampf (0,07 %). Höchster Wellenanteil Fernkampf:
+Welle 7 mit 0,42 % (1/238); Welle 20 mit 0/158. Die Puls-Simulation prüft 16
+normale Wellen: letzter Schub 100 % Nahkampf, Fernkampfanteil 0,0–0,4 %,
+2–3 Pulse, Pausen 1,25–3,00 s.
+
+**Blockauswertung (normale Gegner):**
+
+| Lauf | Block | Zeit s | Kills/Spawns | Schaden | Ø Treffer | Ø TTK s | 1-Treffer % | Range % |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| Ranged | 1–4 | 123.40 | 89/319 | 81.29 | 6.57 | 6.46 | 2.2 | 0.0 |
+| Ranged | 5–9 | 338.97 | 609/1261 | 891.13 | 8.13 | 7.35 | 1.6 | 0.1 |
+| Ranged | 10–14 | 287.63 | 1027/1792 | 1395.08 | 5.81 | 3.51 | 5.2 | 0.0 |
+| Ranged | 15–19 | 308.92 | 1920/2354 | 611.83 | 5.41 | 2.46 | 5.6 | 0.1 |
+| Ranged | 20 | 40.10 | 87/98 | 297.86 | 4.46 | 1.60 | 6.9 | 0.0 |
+| Melee | 1–4 | 124.63 | 209/319 | 137.38 | 4.32 | 3.14 | 1.0 | 0.0 |
+| Melee | 5–9 | 251.95 | 985/1155 | 2411.12 | 5.05 | 2.50 | 5.0 | 0.1 |
+| Melee | 10–14 | 288.42 | 1462/1780 | 3627.65 | 5.54 | 2.68 | 2.9 | 0.0 |
+| Melee | 15–19 | 288.00 | 2145/2268 | 1601.90 | 4.04 | 0.98 | 8.7 | 0.1 |
+| Melee | 20 | 69.95 | 159/198 | 195.08 | 3.47 | 0.72 | 11.3 | 0.0 |
+
+**Urteil:** Beide Strategien gewinnen Welle 20 auf dem finalen Build. Gegner-HP
+und TTK steigen deutlich (Frühphase 3,14–6,46 s TTK, 1-Treffer 1,0–2,2 %); der
+Fernkampf ist mit 0,07 % im Roster und maximal 0,42 % in einer Welle eine klare
+Minderheit; die Wellen bestehen aus 98,7 % Nahkampf, der letzte Puls ist ein
+kiterbarer Nahkampfblock; kein Oneshot gegen den Spieler. Grenze: Der alte
+Nahkampf-Proof mit Seed 81201 und Orbit-Strategie verliert auf dem Puls-Build in
+Welle 5–7; Petra gewinnt mit Seed 2026. Proof-Bot mit fester Strategie, kein
+menschlicher Spieltest.

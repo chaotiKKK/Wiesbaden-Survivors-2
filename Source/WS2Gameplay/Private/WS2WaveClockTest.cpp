@@ -221,4 +221,37 @@ bool FWS2BossEliteEdgeTest::RunTest(const FString& Parameters)
 	World->DestroyWorld(false);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2CatchUpTelegraphFeedbackTest, "WS2.HUD.CatchUpTelegraph.Feedback",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2CatchUpTelegraphFeedbackTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2SpawnTelegraphVisual;
+	TestTrue(TEXT("Only the catch-up source is marked as catch-up"),
+		IsCatchUp(EWS2SpawnTelegraphSource::WaveBeatCatchUp));
+	TestFalse(TEXT("A normal wave beat keeps the normal mark"), IsCatchUp(EWS2SpawnTelegraphSource::WaveBeat));
+	TestFalse(TEXT("A summoner telegraph keeps the normal mark"), IsCatchUp(EWS2SpawnTelegraphSource::Summoner));
+	TestFalse(TEXT("A boss-add telegraph keeps the normal mark"), IsCatchUp(EWS2SpawnTelegraphSource::BossAdd));
+
+	const float NormalRadius = PatchRadius(70.f, 0.4f, false);
+	const float CatchUpRadius = PatchRadius(70.f, 0.4f, true);
+	TestTrue(TEXT("Catch-up floor mark is 25-30 percent larger"),
+		CatchUpRadius >= NormalRadius * 1.25f && CatchUpRadius <= NormalRadius * 1.30f);
+	for (const float Radius : {48.f, 70.f, 86.f})
+	{
+		TestTrue(TEXT("Catch-up hatch stripes are twice as thick as normal stripes"),
+			FMath::IsNearlyEqual(StripeWidth(Radius, true), StripeWidth(Radius, false) * 2.f, 0.001f));
+	}
+	TestTrue(TEXT("Catch-up afterglow ring lasts 0.35-0.45 seconds"),
+		CatchUpAfterglowSeconds >= 0.35f && CatchUpAfterglowSeconds <= 0.45f);
+	TestEqual(TEXT("Catch-up ring is an eight-segment frame"), CatchUpRingSegments, 8);
+	TestTrue(TEXT("Catch-up ring expands after the spawn"),
+		AfterglowRadius(70.f, 1.f) > AfterglowRadius(70.f, 0.f));
+	TestEqual(TEXT("The HUD names the closing block"),
+		FString(CatchUpTimerLabel()), FString(TEXT("SCHLUSSBLOCK \u00B7 NAHKAMPF")));
+	FWS2RunState State;
+	TestFalse(TEXT("The HUD closing-block flag starts off"), State.bCatchUpPulseActive);
+	return true;
+}
 #endif

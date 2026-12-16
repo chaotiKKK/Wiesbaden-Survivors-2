@@ -10,6 +10,7 @@
 #include "WS2Data.h"
 #include "WS2EnemyMelee.h"
 #include "WS2EvadePath.h"
+#include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
@@ -92,6 +93,227 @@ namespace
 		return Evade;
 	}
 
+	FVector2D ChooseRangedKiteDirection(const AWS2Arena& Arena, const AWS2Crowd& Crowd,
+		const FVector2D& At, double Radius, const FVector2D& Preferred, const FVector2D& Center,
+		const FVector2D* TargetBias = nullptr, double OrbitRadius = 330.0)
+	{
+		constexpr double Probe = 260.0;
+		constexpr double Step = 140.0;
+		const TArray<AWS2Crowd::FEnemy>& Enemies = Crowd.GetEnemies();
+		FVector2D Radial = (At - Center).GetSafeNormal();
+		if (Radial.IsNearlyZero())
+		{
+			Radial = FVector2D(1.0, 0.0);
+		}
+		const FVector2D Tangent(-Radial.Y, Radial.X);
+		const double RadiusNow = FVector2D::Distance(At, Center);
+		const double Push = FMath::Clamp((RadiusNow - OrbitRadius) / 160.0, -1.0, 1.0);
+		const FVector2D Base = (Tangent - Radial * Push * 0.9).GetSafeNormal();
+		FVector2D Best = Base;
+		double BestScore = -1e30;
+		constexpr int32 DirectionCount = 24;
+		for (int32 Index = 0; Index < DirectionCount; ++Index)
+		{
+			const double Angle = 2.0 * PI * Index / DirectionCount;
+			const FVector2D Direction(FMath::Cos(Angle), FMath::Sin(Angle));
+			const double Clear = WS2EvadePath::ClearDistance(Arena, At, Direction, Probe, Radius);
+			if (Clear < 60.0)
+			{
+				continue;
+			}
+			const FVector2D Next = At + Direction * FMath::Min(Clear, Step);
+			const FVector2D Mid = At + Direction * FMath::Min(Clear, 240.0);
+			double Nearest = 1e9;
+			double Pressure = 0.0;
+			double MidPressure = 0.0;
+			for (const AWS2Crowd::FEnemy& Enemy : Enemies)
+			{
+				if (!Enemy.bAlive)
+				{
+					continue;
+				}
+				const double Gap = FVector2D::Distance(Next, Enemy.Pos) - Enemy.Radius - Radius;
+				Nearest = FMath::Min(Nearest, Gap);
+				if (Gap < 150.0)
+				{
+					const double Urgency = (150.0 - FMath::Max(0.0, Gap)) / 150.0;
+					Pressure += Urgency * Urgency;
+				}
+				const double MidGap = FVector2D::Distance(Mid, Enemy.Pos) - Enemy.Radius - Radius;
+				if (MidGap < 150.0)
+				{
+					const double Urgency = (150.0 - FMath::Max(0.0, MidGap)) / 150.0;
+					MidPressure += Urgency * Urgency;
+				}
+			}
+			if (Nearest > 1e8)
+			{
+				Nearest = 220.0;
+			}
+			double Score = FVector2D::DotProduct(Direction, Base) * (TargetBias ? 20.0 : 150.0)
+				+ FMath::Min(Clear, Probe) / Probe * 40.0
+				+ FMath::Min(Nearest, 220.0) * 0.7
+				- Pressure * 300.0 - MidPressure * 220.0
+				+ FVector2D::DotProduct(Direction, Preferred) * 30.0;
+			if (TargetBias)
+			{
+				const FVector2D ToTarget = (*TargetBias - At).GetSafeNormal();
+				Score += FVector2D::DotProduct(Direction, ToTarget) * 650.0;
+			}
+			const double NextRadius = FVector2D::Distance(Next, Center);
+			if (NextRadius > OrbitRadius + 140.0)
+			{
+				Score -= (NextRadius - OrbitRadius - 140.0) * 10.0;
+			}
+			const double InnerRadius = FMath::Max(100.0, OrbitRadius * 0.72);
+			if (NextRadius < InnerRadius)
+			{
+				Score -= (InnerRadius - NextRadius) * 8.0;
+			}
+			if (Score > BestScore)
+			{
+				BestScore = Score;
+				Best = Direction;
+			}
+		}
+		return Best;
+	}
+
+	bool FindBossSafeLane(const AWS2Arena& Arena, const AWS2GameState* GameState, double Now,
+		const FVector2D& At, bool bRanged, double RangedRadius, double FanRadius, FVector2D& OutOrigin,
+		FVector2D& OutDirection, double& OutGap, double& OutStartTime, int32& OutSerial, double& OutRadius,
+		double& OutRotationRate)
+	{
+		if (!GameState)
+		{
+			return false;
+		}
+		const FWS2BossWarning* Active = nullptr;
+		for (const FWS2BossWarning& Warning : GameState->BossWarnings)
+		{
+			if (Warning.Style != EWS2BossWarningStyle::Charge && Warning.Ends.Num() >= 3 &&
+				Now >= Warning.StartTime && Now < Warning.ImpactTime &&
+				(!Active || Warning.ImpactTime < Active->ImpactTime))
+			{
+				Active = &Warning;
+			}
+		}
+		if (!Active)
+		{
+			return false;
+		}
+		const FVector2D Origin = Arena.WorldToArena(FVector2D(Active->Origin.X, Active->Origin.Y));
+		TArray<double> Angles;
+		Angles.Reserve(Active->Ends.Num());
+		for (const FVector& End : Active->Ends)
+		{
+			const FVector2D EndArena = Arena.WorldToArena(FVector2D(End.X, End.Y));
+			const FVector2D Direction = EndArena - Origin;
+			if (Direction.SizeSquared() > 1.0)
+			{
+				Angles.Add(FMath::Atan2(Direction.Y, Direction.X));
+			}
+		}
+		if (Angles.Num() < 3)
+		{
+			return false;
+		}
+		Angles.Sort();
+		double BestGap = -1.0;
+		double BestStart = 0.0;
+		double BestEnd = 0.0;
+		for (int32 Index = 0; Index < Angles.Num(); ++Index)
+		{
+			const double First = Angles[Index];
+			const double Second = Index + 1 < Angles.Num() ? Angles[Index + 1] : Angles[0] + 2.0 * PI;
+			const double Gap = Second - First;
+			if (Gap > BestGap)
+			{
+				BestGap = Gap;
+				BestStart = First;
+				BestEnd = Second;
+			}
+		}
+		const double HalfGap = FMath::Min(BestGap * 0.5, static_cast<double>(PI) * 0.5);
+		const double Center = BestStart + BestGap * 0.5;
+		const FVector2D Extent = Arena.GetExtent();
+		const double BoundMargin = 70.0 + 34.0 + 8.0;
+		const auto RayLimit = [&Extent, BoundMargin](const FVector2D& From, const FVector2D& Dir, double Limit)
+		{
+			double Best = Limit;
+			if (Dir.X > 1e-4)
+			{
+				Best = FMath::Min(Best, (Extent.X - BoundMargin - From.X) / Dir.X);
+			}
+			else if (Dir.X < -1e-4)
+			{
+				Best = FMath::Min(Best, (BoundMargin - From.X) / Dir.X);
+			}
+			if (Dir.Y > 1e-4)
+			{
+				Best = FMath::Min(Best, (Extent.Y - BoundMargin - From.Y) / Dir.Y);
+			}
+			else if (Dir.Y < -1e-4)
+			{
+				Best = FMath::Min(Best, (BoundMargin - From.Y) / Dir.Y);
+			}
+			return Best;
+		};
+		const auto PickAngle = [&](double Radius, double& OutLow, double& OutHigh)
+		{
+			// Stay in the largest ray gap. With a wide fan the nearest safe edge is
+			// enough; with a ring the gap midpoint is the only clean line.
+			const double Margin = FMath::Asin(FMath::Clamp(55.0 / Radius, 0.0, 0.95));
+			OutLow = BestStart + Margin;
+			OutHigh = BestEnd - Margin;
+			if (OutHigh <= OutLow)
+			{
+				return Center;
+			}
+			const double PlayerAngle = FMath::Atan2(At.Y - Origin.Y, At.X - Origin.X);
+			double Delta = PlayerAngle - Center;
+			while (Delta > PI)
+			{
+				Delta -= 2.0 * PI;
+			}
+			while (Delta < -PI)
+			{
+				Delta += 2.0 * PI;
+			}
+			return FMath::Clamp(Center + Delta, OutLow, OutHigh);
+		};
+		// A wide fan is escaped sideways; a closer ring leaves enough time to
+		// clear the edge ray before the volley fires.
+		double Radius = bRanged ? (Active->Style == EWS2BossWarningStyle::Fan ? FanRadius : RangedRadius)
+			: FMath::Clamp(52.0 / FMath::Max(0.05, FMath::Sin(HalfGap)), 150.0, 180.0);
+		double Low = 0.0;
+		double High = 0.0;
+		double Chosen = PickAngle(Radius, Low, High);
+		FVector2D Dir(FMath::Cos(Chosen), FMath::Sin(Chosen));
+		const double Available = RayLimit(Origin, Dir, Radius);
+		if (Available < Radius)
+		{
+			Radius = FMath::Max(110.0, Available);
+			Chosen = PickAngle(Radius, Low, High);
+			Dir = FVector2D(FMath::Cos(Chosen), FMath::Sin(Chosen));
+			Radius = FMath::Min(Radius, FMath::Max(110.0, RayLimit(Origin, Dir, Radius)));
+		}
+		OutOrigin = Origin;
+		OutDirection = Dir;
+		OutGap = BestGap;
+		OutStartTime = Active->StartTime;
+		OutSerial = Active->Serial;
+		OutRadius = Radius;
+		OutRotationRate = Active->Style == EWS2BossWarningStyle::Cross ? 0.5 : 1.0;
+		return true;
+	}
+
+	bool CampaignProofDebug()
+	{
+		static const bool bEnabled = FParse::Param(FCommandLine::Get(), TEXT("ws2proofdebug"));
+		return bEnabled;
+	}
+
 	FString CampaignProofStrategy()
 	{
 		static const FString Value = []()
@@ -136,6 +358,53 @@ namespace
 		if (Offer.Kind == TEXT("weapon"))
 		{
 			return 300 + 15 * Offer.Tier;
+		}
+		if (Offer.Kind == TEXT("item"))
+		{
+			const WS2::FItemDef* Item = WS2::FDatabase::Get().FindItem(Offer.Id);
+			if (!Item)
+			{
+				return 100;
+			}
+			const auto Stat = [Item](const TCHAR* Key)
+			{
+				const float* Value = Item->Stats.Find(Key);
+				return Value ? *Value : 0.f;
+			};
+			float Score = 200.f;
+			if (Strategy == TEXT("melee"))
+			{
+				Score += Stat(TEXT("armor")) * 22.f + Stat(TEXT("maxHp")) * 1.4f + Stat(TEXT("hpRegen")) * 30.f +
+					Stat(TEXT("dodge")) * 7.f + Stat(TEXT("lifesteal")) * 9.f + Stat(TEXT("melee")) * 5.f +
+					Stat(TEXT("speed")) * 2.f + Stat(TEXT("dmgP")) * 2.f + Stat(TEXT("atkSpd")) * 2.f +
+					Stat(TEXT("knock")) * 0.5f;
+				if (Stat(TEXT("maxHp")) < 0.f) Score -= 80.f;
+				if (Stat(TEXT("speed")) < 0.f) Score -= 40.f;
+				if (Stat(TEXT("armor")) < 0.f) Score -= 80.f;
+				if (Stat(TEXT("lifesteal")) < 0.f) Score -= 60.f;
+			}
+			else if (Strategy == TEXT("ranged"))
+			{
+				Score += Stat(TEXT("armor")) * 14.f + Stat(TEXT("maxHp")) * 1.1f + Stat(TEXT("hpRegen")) * 24.f +
+					Stat(TEXT("dodge")) * 7.f + Stat(TEXT("ranged")) * 5.f + Stat(TEXT("dmgP")) * 2.5f +
+					Stat(TEXT("atkSpd")) * 2.5f + Stat(TEXT("crit")) * 2.f + Stat(TEXT("range")) * 2.f +
+					Stat(TEXT("pierce")) * 25.f + Stat(TEXT("bounce")) * 18.f + Stat(TEXT("speed")) * 1.5f;
+				if (Stat(TEXT("maxHp")) < 0.f) Score -= 60.f;
+				if (Stat(TEXT("speed")) < 0.f) Score -= 30.f;
+				if (Stat(TEXT("armor")) < 0.f) Score -= 60.f;
+				if (Stat(TEXT("hpRegen")) < 0.f) Score -= 60.f;
+			}
+			if (Stat(TEXT("maxHp")) < 0.f || Stat(TEXT("speed")) < 0.f || Stat(TEXT("armor")) < 0.f ||
+				Stat(TEXT("lifesteal")) < 0.f || Stat(TEXT("hpRegen")) < 0.f)
+			{
+				return 0;
+			}
+			if (bNeedsSustain)
+			{
+				Score += Stat(TEXT("armor")) * 10.f + Stat(TEXT("maxHp")) * 0.8f + Stat(TEXT("hpRegen")) * 20.f +
+					Stat(TEXT("dodge")) * 4.f + Stat(TEXT("lifesteal")) * 6.f;
+			}
+			return Score >= 260.f ? FMath::RoundToInt(Score) : 0;
 		}
 		if (Offer.Kind == TEXT("stat"))
 		{
@@ -186,8 +455,27 @@ namespace
 void AWS2GameMode::TickCampaignProof()
 {
 	static const bool bRequested = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproof"));
+	static const int32 LastWave = [] {
+		int32 Value = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofwaves="), Value);
+		return FMath::Max(0, Value);
+	}();
+	static bool bCompleteLogged = false;
 	if (bRequested && bRunStarted && HasFinishedRun())
 	{
+		if (LastWave > 0 && Director && Director->GetWave() >= LastWave && !bCompleteLogged)
+		{
+			bCompleteLogged = true;
+			const double Now = GetWorld()->GetTimeSeconds();
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF WAVE END wave=%d time=%.3f hp=%.2f maxhp=%.2f damage=%.2f"),
+				Director->GetWave(), Now, PlayerPawn ? PlayerPawn->Hp : 0.f, PlayerPawn ? PlayerPawn->MaxHp : 0.f,
+				PlayerPawn ? PlayerPawn->GetTotalDamageTaken() - CampaignProofDamageAtWaveStart : 0.f));
+			WriteWeaponStats(Crowd, PlayerPawn, TEXT("COMPLETE"));
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF COMPLETE wave=%d hp=%.2f time=%.3f"),
+				Director->GetWave(), PlayerPawn ? PlayerPawn->Hp : 0.f, Now));
+		}
 		WriteWeaponStats(Crowd, PlayerPawn, TEXT("END"));
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("CAMPAIGN PROOF END wave=%d hp=%.2f time=%.3f"),
@@ -207,9 +495,33 @@ void AWS2GameMode::TickCampaignProof()
 	{
 		return;
 	}
-	// Proof harness: during a boss wave, aim at the boss; ranged strategies may
-	// clear an add that is about to touch them first.
-	PlayerPawn->SetProofBossFocus(Crowd && Crowd->HasBossAlive(), CampaignProofStrategy() != TEXT("melee"));
+	// Proof harness: during a boss wave, aim at the boss. On the final tower the
+	// melee bot clears the shielded adds first so they cannot shield the boss.
+	bool bProofClearAdds = false;
+	float ProofAddThreatRange = 0.f;
+	if (Crowd && Crowd->HasBossAlive())
+	{
+		if (CampaignProofStrategy() == TEXT("ranged"))
+		{
+			bProofClearAdds = true;
+			ProofAddThreatRange = 72.f;
+		}
+		else if (CampaignProofStrategy() == TEXT("melee"))
+		{
+			FString FocusBossId;
+			if (Crowd->GetProofBossDefId(FocusBossId) && FocusBossId == TEXT("marktturm"))
+			{
+				bProofClearAdds = true;
+				ProofAddThreatRange = 72.f;
+			}
+		}
+	}
+	PlayerPawn->SetProofBossFocus(Crowd && Crowd->HasBossAlive(), bProofClearAdds, ProofAddThreatRange);
+	if (!Crowd || !Crowd->HasBossAlive())
+	{
+		CampaignProofRingLatched = false;
+		CampaignProofRingSerial = -1;
+	}
 
 	if (!bCampaignProofLoadoutApplied)
 	{
@@ -236,6 +548,13 @@ void AWS2GameMode::TickCampaignProof()
 			Crowd->ResetProofRandomStream();
 		}
 		CampaignProofMovementEpoch = GetWorld()->GetTimeSeconds();
+		CampaignProofRangedHeading = FVector2D::ZeroVector;
+		CampaignProofRingLatched = false;
+		CampaignProofRingSerial = -1;
+		CampaignProofRingAngle = 0.0;
+		CampaignProofRingAnchorTime = 0.0;
+		CampaignProofRingRadius = 150.0;
+		CampaignProofRingRate = 0.0;
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("CAMPAIGN PROOF LOADOUT weapon=%s tier=%d fixed=%d deterministic=%d strategy=%s"),
 			PlayerPawn->GetWeapon() ? *PlayerPawn->GetWeapon()->GetWeaponId() : TEXT("none"),
@@ -252,11 +571,16 @@ void AWS2GameMode::TickCampaignProof()
 		FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofevadedelay="), Value);
 		return FMath::Clamp(Value, 0.0, 1.5);
 	}();
-	static const int32 LastWave = [] {
-		int32 Value = 0;
-		FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofwaves="), Value);
-		return FMath::Max(0, Value);
-	}();
+	if (bCampaignProofDeterministic)
+	{
+		static const double ProofFixedHz = [] {
+			double Value = 60.0;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2campaignprooffixedhz="), Value);
+			return FMath::Clamp(Value, 20.0, 120.0);
+		}();
+		FApp::SetFixedDeltaTime(1.0 / ProofFixedHz);
+		FApp::SetUseFixedTimeStep(true);
+	}
 	const double Now = GetWorld()->GetTimeSeconds();
 
 	const int32 CurrentWave = Director->GetWave();
@@ -283,7 +607,6 @@ void AWS2GameMode::TickCampaignProof()
 
 	if (LastWave > 0 && Director->GetWave() >= LastWave && !Director->IsWaveActive())
 	{
-		static bool bCompleteLogged = false;
 		if (!bCompleteLogged)
 		{
 			bCompleteLogged = true;
@@ -302,6 +625,13 @@ void AWS2GameMode::TickCampaignProof()
 	if (!bCampaignProofAnnounced)
 	{
 		bCampaignProofAnnounced = true;
+		if (CampaignProofDebug())
+		{
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF TIME useFixed=%d fixed=%.5f delta=%.5f worldDelta=%.5f"),
+				FApp::UseFixedTimeStep() ? 1 : 0, FApp::GetFixedDeltaTime(), FApp::GetDeltaTime(),
+				GetWorld()->GetDeltaSeconds()));
+		}
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("CAMPAIGN PROOF START arena=%s wave=%d move=%d invulnerable=%d nobuy=%d delay=%.2f last=%d hp=%.2f time=%.3f"),
 			*Arena->GetDef().Id, Director->GetWave(), bMove ? 1 : 0,
@@ -314,6 +644,29 @@ void AWS2GameMode::TickCampaignProof()
 		if (bFire)
 		{
 			WS2PackageTrace::Write(TEXT("CAMPAIGN PROOF CONTROL fire=proof_once"));
+		}
+	}
+
+	if (IsValid(Crowd) && Crowd->HasBossAlive())
+	{
+		static double LastBossLog = -1.0;
+		if (CampaignProofDebug() && Now - LastBossLog >= 1.0)
+		{
+			LastBossLog = Now;
+			FString BossId, BossName, BossKind;
+			FVector2D BossWorld = FVector2D::ZeroVector;
+			FVector2D BossAt = FVector2D::ZeroVector;
+			float BossHpPct = 0.f;
+			Crowd->GetProofBossDefId(BossId);
+			Crowd->GetBossInfo(BossName, BossWorld, BossHpPct, BossKind);
+			Crowd->FindAliveBossInReach(PlayerPawn->GetArenaPos(), 100000.f, BossAt);
+			FVector2D ReachAt = FVector2D::ZeroVector;
+			const bool bReach135 = Crowd->FindAliveBossInReach(PlayerPawn->GetArenaPos(), 135.f, ReachAt);
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("CAMPAIGN PROOF BOSS wave=%d time=%.3f id=%s hpPct=%.4f dist=%.1f focus=%d reach135=%d"),
+				CurrentWave, Now, *BossId, BossHpPct,
+				FVector2D::Distance(PlayerPawn->GetArenaPos(), BossAt), PlayerPawn->IsProofBossFocus() ? 1 : 0,
+				bReach135 ? 1 : 0));
 		}
 	}
 
@@ -346,22 +699,169 @@ void AWS2GameMode::TickCampaignProof()
 		if (bMove)
 		{
 			// Follow the open centre of the promenade through the same axes as player input.
-			const double Angle = (Now - (CampaignProofMovementEpoch >= 0.0 ? CampaignProofMovementEpoch : 0.0)) * 0.92;
-			// A melee build circles the living boss itself so its weapon stays in
-			// reach wherever the boss stands; normal waves keep the shared ring.
-			// Harness movement only, no game rule.
-			const bool bMeleeBoss = CampaignProofStrategy() == TEXT("melee") && Crowd->HasBossAlive();
+			static const double OrbitAngular = [] {
+				double Value = 0.92;
+				FParse::Value(FCommandLine::Get(), TEXT("ws2prooforbitang="), Value);
+				return FMath::Clamp(Value, 0.2, 3.0);
+			}();
+			static const double OrbitRadiusSetting = [] {
+				double Value = 182.0;
+				FParse::Value(FCommandLine::Get(), TEXT("ws2prooforbitradius="), Value);
+				return FMath::Clamp(Value, 60.0, 500.0);
+			}();
+			static const double BossOrbitAngular = [] {
+				double Value = -1.0;
+				FParse::Value(FCommandLine::Get(), TEXT("ws2proofbossorbitang="), Value);
+				return Value > 0.0 ? FMath::Clamp(Value, 0.2, 3.0) : -1.0;
+			}();
+			const bool bRangedStrategy = CampaignProofStrategy() == TEXT("ranged");
+			const bool bBossAlive = IsValid(Crowd) && Crowd->HasBossAlive();
+			const bool bMeleeBoss = CampaignProofStrategy() == TEXT("melee") && bBossAlive;
 			FVector2D OrbitCenter = Arena->GetCenter();
 			FVector2D BossPos = FVector2D::ZeroVector;
-			if (bMeleeBoss && Crowd->FindAliveBossInReach(OrbitCenter, 100000.f, BossPos))
+			const bool bHaveBossPos = bBossAlive && Crowd->FindAliveBossInReach(OrbitCenter, 100000.f, BossPos);
+			if (bMeleeBoss && bHaveBossPos)
 			{
 				OrbitCenter = BossPos;
 			}
-			const double OrbitRadius = bMeleeBoss ? 150.0 : 182.0;
+			const double ActiveOrbitAngular = bMeleeBoss && BossOrbitAngular > 0.0 ? BossOrbitAngular : OrbitAngular;
+			const double Angle = (Now - (CampaignProofMovementEpoch >= 0.0 ? CampaignProofMovementEpoch : 0.0)) * ActiveOrbitAngular;
+			const double OrbitRadius = bMeleeBoss ? 150.0 : OrbitRadiusSetting;
 			FVector2D Target = OrbitCenter + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * OrbitRadius;
+			bool bBossRingLane = false;
+			bool bBossSafeLane = false;
+			bool bBossWarningActive = false;
+			if (bBossAlive)
+			{
+				FVector2D SafeOrigin;
+				FVector2D SafeDirection;
+				double SafeGap = 0.0;
+				double SafeStartTime = Now;
+				int32 SafeSerial = -1;
+				double SafeRadius = 150.0;
+				double SafeRotationRate = 0.0;
+				const AWS2GameState* SafeState = GetWorld()->GetGameState<AWS2GameState>();
+				const FVector2D CurrentAt = PlayerPawn->GetArenaPos();
+				FString ActiveBossId;
+				Crowd->GetProofBossDefId(ActiveBossId);
+				// The final tower summons its shield ring outside 236 units. Stay
+				// inside that ring so the boss stays in the firing line.
+				const double RangedSafeRadius = ActiveBossId == TEXT("marktturm") ? 170.0
+					: (ActiveBossId == TEXT("sirenkollektiv") ? 150.0 : 330.0);
+				double FanRadius = RangedSafeRadius;
+				if (ActiveBossId == TEXT("sirenkollektiv"))
+				{
+					FanRadius = 150.0;
+				}
+				else if (ActiveBossId != TEXT("marktturm"))
+				{
+					const bool bPullArena = SafeState && SafeState->BossArenaState.ToString() == TEXT("pull");
+					FanRadius = bPullArena ? 330.0 : 260.0;
+				}
+				const bool bActiveSafe = FindBossSafeLane(*Arena, SafeState, Now, CurrentAt, bRangedStrategy, RangedSafeRadius,
+					FanRadius, SafeOrigin, SafeDirection, SafeGap, SafeStartTime, SafeSerial, SafeRadius, SafeRotationRate);
+				if (bActiveSafe)
+				{
+					// The final tower summons its shield adds on the side facing the
+					// player. Holding the last safe angle keeps them inside melee reach.
+					if (ActiveBossId == TEXT("marktturm") && !bRangedStrategy)
+					{
+						SafeRotationRate = 0.0;
+					}
+					if (CampaignProofRingSerial != SafeSerial)
+					{
+						CampaignProofRingSerial = SafeSerial;
+						CampaignProofRingAngle = FMath::Atan2(SafeDirection.Y, SafeDirection.X);
+						CampaignProofRingAnchorTime = SafeStartTime;
+						CampaignProofRingRadius = SafeRadius;
+						CampaignProofRingRate = SafeRotationRate;
+						CampaignProofRingLatched = true;
+					}
+					OrbitCenter = SafeOrigin;
+					const FVector2D Dir(FMath::Cos(CampaignProofRingAngle), FMath::Sin(CampaignProofRingAngle));
+					Target = OrbitCenter + Dir * CampaignProofRingRadius;
+					bBossRingLane = true;
+					bBossSafeLane = true;
+					bBossWarningActive = true;
+				}
+				else if (CampaignProofRingLatched)
+				{
+					if (bRangedStrategy && bHaveBossPos)
+					{
+						OrbitCenter = BossPos;
+					}
+					const double Tracked = CampaignProofRingAngle + (Now - CampaignProofRingAnchorTime) * CampaignProofRingRate;
+					const FVector2D Dir(FMath::Cos(Tracked), FMath::Sin(Tracked));
+					Target = OrbitCenter + Dir * CampaignProofRingRadius;
+					bBossSafeLane = true;
+				}
+				else
+				{
+					if (ActiveBossId == TEXT("sirenkollektiv"))
+					{
+						if (bRangedStrategy && bHaveBossPos)
+						{
+							OrbitCenter = BossPos;
+						}
+						const double Predicted = static_cast<double>(Crowd->GetProofElapsedTime());
+						const FVector2D Dir(FMath::Cos(Predicted), FMath::Sin(Predicted));
+						double Radius = bRangedStrategy ? 330.0 : 180.0;
+						const FVector2D Extent = Arena->GetExtent();
+						const double BoundMargin = 70.0 + 34.0 + 8.0;
+						if (Dir.X > 1e-4) Radius = FMath::Min(Radius, (Extent.X - BoundMargin - OrbitCenter.X) / Dir.X);
+						else if (Dir.X < -1e-4) Radius = FMath::Min(Radius, (BoundMargin - OrbitCenter.X) / Dir.X);
+						if (Dir.Y > 1e-4) Radius = FMath::Min(Radius, (Extent.Y - BoundMargin - OrbitCenter.Y) / Dir.Y);
+						else if (Dir.Y < -1e-4) Radius = FMath::Min(Radius, (BoundMargin - OrbitCenter.Y) / Dir.Y);
+						Radius = FMath::Max(110.0, Radius);
+						Target = OrbitCenter + Dir * Radius;
+						bBossSafeLane = true;
+					}
+				}
+			}
 			Arena->ResolveCircle(Target, PlayerPawn->GetRadius() + 10.f);
 			const FVector2D At = PlayerPawn->GetArenaPos();
 			FVector2D Intent = (Target - At).GetClampedToMaxSize(64.0) / 64.0;
+			if (bRangedStrategy && IsValid(Crowd) && Director->IsWaveActive())
+			{
+				const FVector2D Radial = (At - OrbitCenter).GetSafeNormal();
+				const FVector2D Tangent = Radial.IsNearlyZero() ? FVector2D(1.0, 0.0) : FVector2D(-Radial.Y, Radial.X);
+				const FVector2D Preferred = CampaignProofRangedHeading.IsNearlyZero() ? Tangent : CampaignProofRangedHeading;
+				const FVector2D* TargetBias = bBossSafeLane ? &Target : nullptr;
+				const double KiteOrbitRadius = bBossSafeLane ? CampaignProofRingRadius : 330.0;
+				FVector2D Kite = ChooseRangedKiteDirection(*Arena, *Crowd, At, PlayerPawn->GetRadius(), Preferred, OrbitCenter, TargetBias, KiteOrbitRadius);
+				// While a warning is live, go straight to the safe lane. Enemy
+				// pressure must not slow the escape from the marked rays.
+				if (bBossWarningActive)
+				{
+					const FVector2D Direct = (Target - At).GetSafeNormal();
+					if (!Direct.IsNearlyZero())
+					{
+						Kite = Direct;
+					}
+				}
+				static double LastKiteLog = -1.0;
+				if (CampaignProofDebug() && Now - LastKiteLog >= 0.5)
+				{
+					LastKiteLog = Now;
+					double NearestGap = 1e9;
+					int32 Close = 0;
+					for (const AWS2Crowd::FEnemy& Enemy : Crowd->GetEnemies())
+					{
+						if (Enemy.bAlive)
+						{
+							const double Gap = FVector2D::Distance(At, Enemy.Pos) - Enemy.Radius - PlayerPawn->GetRadius();
+							NearestGap = FMath::Min(NearestGap, Gap);
+							Close += Gap < 140.0 ? 1 : 0;
+						}
+					}
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("CAMPAIGN PROOF KITE wave=%d time=%.3f x=%.1f y=%.1f gap=%.1f close=%d hp=%.1f dx=%.2f dy=%.2f bossSafe=%d tx=%.1f ty=%.1f"),
+						Director->GetWave(), Now, At.X, At.Y, NearestGap > 1e8 ? -1.0 : NearestGap, Close,
+						PlayerPawn->Hp, Kite.X, Kite.Y, bBossSafeLane ? 1 : 0, Target.X, Target.Y));
+				}
+				CampaignProofRangedHeading = Kite;
+				Intent = Kite;
+			}
 			FCampaignEvade Evade;
 			const int32 Wave = Director->GetWave();
 
@@ -379,7 +879,7 @@ void AWS2GameMode::TickCampaignProof()
 				CampaignProofPendingEvadeAt = -1.0;
 			}
 
-			if (bEvade && CampaignProofPendingEvadeSerial < 0 && IsValid(Crowd) && Director->IsWaveActive() &&
+			if (bEvade && !bBossRingLane && CampaignProofPendingEvadeSerial < 0 && IsValid(Crowd) && Director->IsWaveActive() &&
 				!PlayerPawn->IsEvading() && PlayerPawn->GetEvadeCooldownLeft() <= 0.f)
 			{
 				Evade = ChooseMeleeEvade(*Arena, *Crowd, *Controller, At, PlayerPawn->GetRadius(), Intent, Now);
@@ -452,15 +952,14 @@ void AWS2GameMode::TickCampaignProof()
 	// Free level-up rewards still resolve, otherwise the next wave blocks.
 	// Retain the campaign probe's one paid purchase per intermission. The
 	// merchant now stays open after buying, so confirm readiness separately.
-	const bool bMerchantPurchased = !bReward && !ShopEvents.IsEmpty() && !ShopEvents.Last().Pick.IsEmpty();
-	TArray<int32, TInlineAllocator<3>> Tried;
+		TArray<int32, TInlineAllocator<4>> Tried;
 	while (bShopOpen && State.ShopRevision == CampaignProofShopRevision)
 	{
 		const int32 Before = State.Materials;
 		const int32 PendingBefore = PendingLevelUps;
 		int32 Choice = INDEX_NONE;
 		int32 BestScore = MIN_int32;
-		for (int32 Index = 0; !bMerchantPurchased && Index < ShopOffers.Num(); ++Index)
+		for (int32 Index = 0; Index < ShopOffers.Num(); ++Index)
 		{
 			const FWS2ShopOffer& Offer = ShopOffers[Index];
 			const FString Strategy = CampaignProofStrategy();
@@ -475,6 +974,10 @@ void AWS2GameMode::TickCampaignProof()
 			}
 
 			const int32 Score = CardPriority(Offer, bNeedsSustain, Strategy);
+			if (Score <= 0)
+			{
+				continue;
+			}
 			if (Score > BestScore)
 			{
 				Choice = Index;

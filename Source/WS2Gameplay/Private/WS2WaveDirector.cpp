@@ -21,8 +21,9 @@ namespace
 	constexpr int32 DefaultAliveCap = 320;
 	// The plan may just fit the cap; the headroom absorbs summoner adds.
 	constexpr int32 AliveCapHeadroom = 20;
-	// 2026-12-16: deckt auch die Boss-off-Welle 20 (Queue 793 + 20 Headroom).
-	constexpr int32 MaxAliveCap = 896;
+	// 2026-12-16: deckt auch die Boss-off-Welle 20 nach dem Horden-Pass
+	// (Queue 992 + 20 Headroom).
+	constexpr int32 MaxAliveCap = 1024;
 
 	// -ws2wavecap=N and -ws2wavequeue=N exist only to measure variants on one
 	// binary. 0 means "derive the cap from the wave plan".
@@ -57,8 +58,7 @@ namespace
 	constexpr float MinArrivalSeparation = 0.08f;
 	constexpr float UnsafePlacementRetry = 0.18f;
 	constexpr float SpawnWarningLead = 0.64f;
-	constexpr float CatchUpLateSeconds = 1.0f;
-	constexpr float CatchUpWarningLead = 0.45f;
+	constexpr float CatchUpWarningLead = 0.24f;
 
 }
 
@@ -83,6 +83,7 @@ UWS2WaveDirector::UWS2WaveDirector()
 void UWS2WaveDirector::StopRun(bool bCompleted)
 {
 	ClearSpawnBeat(TEXT("run_stop"));
+	CatchUpPulseIndex = INDEX_NONE;
 	if (!Queue.IsEmpty())
 	{
 		TraceWaveLeftovers(TEXT("run_stop"));
@@ -219,6 +220,7 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 {
 	GameMode = Cast<AWS2GameMode>(GetOwner());
 	ClearSpawnBeat(TEXT("wave_restart"));
+	CatchUpPulseIndex = INDEX_NONE;
 	SpawnBeatIndex = 0;
 	SpawnBeatAttempt = 0;
 	Wave = FMath::Max(1, InWave);
@@ -483,6 +485,10 @@ void UWS2WaveDirector::BuildSpawnQueue()
 		// Measurement variant: the wave may offer no more arrivals than the arena
 		// can ever hold. The cut keeps the head of the seeded roster.
 		Queue.SetNum(Bound, EAllowShrinking::No);
+	}
+	if (bUseCadence && !bBossWave && !Queue.IsEmpty())
+	{
+		WS2::WaveCadence::OrderQueueForPulses(Queue, Wave, WaveDuration, WS2::FDatabase::Get());
 	}
 }
 
@@ -770,6 +776,13 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 	const double Now = NetState->GetServerWorldTimeSeconds();
 	const int32 RemainingCapacity = WaveAliveCap() - Crowd.GetAliveCount();
 	const int32 AlreadySpawned = WaveQueueSize - Queue.Num();
+	const float Due = WS2::WaveCadence::ScheduledSpawnTime(AlreadySpawned, WaveQueueSize, WaveDuration, Wave, bBossWave);
+	// A pulse must be able to finish inside its own window. The regular beat
+	// clock alone caps out near 8 arrivals/s; the closing melee pulse of waves
+	// 9-19 needs about 16/s. As soon as the regular warning lead would miss the
+	// scheduled arrival, the pulse switches to catch-up beats with a larger
+	// group and a shorter warning lead. The latch stays until the next pulse
+	// starts; otherwise a tail retry could slip into the pause.
 	if (bTraceCadence && RemainingCapacity <= 0 && Now >= NextStallTraceAt)
 	{
 		// The queue waits for kills; make that wait visible instead of silent.
@@ -781,10 +794,38 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 	const int32 PartySize = GameMode->GetPlayerPawns().Num();
 	if (PendingSpawns.IsEmpty())
 	{
-		const int32 Wanted = FMath::Min3(WS2::WaveCadence::BeatSize(Wave, SpawnBeatIndex), Queue.Num(), RemainingCapacity);
-		const int32 ScheduledOrdinal = AlreadySpawned == 0 ? 0 : AlreadySpawned + Wanted / 2;
-		const float Due = WS2::WaveCadence::ScheduledSpawnTime(ScheduledOrdinal, WaveQueueSize, WaveDuration, Wave);
-		const float Lead = Elapsed > Due + CatchUpLateSeconds ? CatchUpWarningLead : SpawnWarningLead;
+		WS2::WaveCadence::FPulseWindow Pulses[3];
+		const int32 PulseCount = WS2::WaveCadence::BuildPulseWindows(WaveQueueSize, WaveDuration, Wave, Pulses, bBossWave);
+		int32 PulseRemaining = Queue.Num();
+		int32 CurrentPulse = 0;
+		if (PulseCount > 0)
+		{
+			CurrentPulse = PulseCount - 1;
+			for (int32 PulseIndex = 0; PulseIndex < PulseCount; ++PulseIndex)
+			{
+				if (AlreadySpawned < Pulses[PulseIndex].FirstOrdinal + Pulses[PulseIndex].Count)
+				{
+					CurrentPulse = PulseIndex;
+					break;
+				}
+			}
+			const int32 PulseEnd = Pulses[CurrentPulse].FirstOrdinal + Pulses[CurrentPulse].Count;
+			PulseRemaining = FMath::Clamp(PulseEnd - AlreadySpawned, 0, Queue.Num());
+		}
+		if (CatchUpPulseIndex != INDEX_NONE && CatchUpPulseIndex != CurrentPulse)
+		{
+			CatchUpPulseIndex = INDEX_NONE;
+		}
+		if (Elapsed + SpawnWarningLead > Due)
+		{
+			CatchUpPulseIndex = CurrentPulse;
+		}
+		const bool bCatchUp = CatchUpPulseIndex == CurrentPulse;
+		const int32 BeatSize = bCatchUp
+			? WS2::WaveCadence::CatchUpBeatSize(Wave, SpawnBeatIndex)
+			: WS2::WaveCadence::BeatSize(Wave, SpawnBeatIndex);
+		const int32 Wanted = FMath::Min3(BeatSize, PulseRemaining, RemainingCapacity);
+		const float Lead = bCatchUp ? CatchUpWarningLead : SpawnWarningLead;
 		if (SpawnTimer > 0.f || Wanted <= 0 || Elapsed + Lead < Due || Elapsed + Lead >= WaveDuration)
 		{
 			return;
@@ -817,7 +858,8 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 				Telegraph.StartTime = static_cast<float>(PendingSpawnStartedAt);
 				Telegraph.ImpactTime = static_cast<float>(PendingSpawnAt);
 				Telegraph.EnemyId = FName(*TelegraphDef.Id);
-				Telegraph.Source = EWS2SpawnTelegraphSource::WaveBeat;
+				Telegraph.Source = bCatchUp
+					? EWS2SpawnTelegraphSource::WaveBeatCatchUp : EWS2SpawnTelegraphSource::WaveBeat;
 			}
 			// No ground hint for regular arrivals. Fairness comes from the
 			// far spawn distance, the placement gate and the camera gate in
@@ -833,9 +875,9 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			if (bTraceCadence)
 			{
 				WS2PackageTrace::Write(FString::Printf(
-					TEXT("WAVE SPAWN PLAN wave=%d beat=%d serial=%u side=%d starts=%.3f arrival=%.3f x=%.1f y=%.1f"),
+					TEXT("WAVE SPAWN PLAN wave=%d beat=%d serial=%u side=%d starts=%.3f arrival=%.3f x=%.1f y=%.1f source=%s"),
 					Wave, SpawnBeatIndex, Entry.Serial, Entry.Side, PendingSpawnStartedAt, PendingSpawnAt,
-					WorldPos.X, WorldPos.Y));
+					WorldPos.X, WorldPos.Y, bCatchUp ? TEXT("wavecatchup") : TEXT("wave")));
 			}
 		}
 		NetState->ForceNetUpdate();
@@ -926,6 +968,7 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		}
 	}
 	const bool bComplete = Released.Num() == PendingSpawns.Num();
+	const bool bCatchUpRelease = CatchUpPulseIndex != INDEX_NONE;
 	WS2::WaveCadence::RemoveReleasedFromQueue(Queue, Released);
 	ClearSpawnBeat();
 	if (!Released.IsEmpty())
@@ -937,7 +980,16 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 	{
 		++SpawnBeatAttempt;
 	}
-	SpawnTimer = bComplete ? MinArrivalSeparation : UnsafePlacementRetry;
+	if (bComplete || bCatchUpRelease)
+	{
+		// Keep a late pulse moving after unsafe drops; dropped entries stay at
+		// the head of the queue and are retried in the next beat.
+		SpawnTimer = MinArrivalSeparation;
+	}
+	else
+	{
+		SpawnTimer = UnsafePlacementRetry;
+	}
 }
 
 void UWS2WaveDirector::SpawnWhenReady(AWS2Arena& Arena, AWS2Crowd& Crowd, AWS2PlayerPawn& PrimaryPlayer)

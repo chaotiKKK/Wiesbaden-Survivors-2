@@ -13,13 +13,21 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const WS2::FEnemyDef* SwarmDef = Db.EnsureLoaded() ? Db.FindEnemy(TEXT("swarm")) : nullptr;
 	const WS2::FEnemyDef* FlyerDef = Db.FindEnemy(TEXT("flyer"));
-	const WS2::FEnemyDef* RunnerDef = Db.FindEnemy(TEXT("runner"));
-	const WS2::FEnemyDef* WalkerDef = Db.FindEnemy(TEXT("walker"));
-	TestTrue(TEXT("Enemy pack sizes are authored in data, not ignored by the director"),
-		SwarmDef && SwarmDef->Pack == 3 && FlyerDef && FlyerDef->Pack == 1
-		&& RunnerDef && RunnerDef->Pack == 2 && WalkerDef && WalkerDef->Pack == 2);
-	// The pre-change wave 9 reference: 106 picks over the old 40 s cap.
-	constexpr int32 ReferencePicks = 106;
+			const WS2::FEnemyDef* RunnerDef = Db.FindEnemy(TEXT("runner"));
+		const WS2::FEnemyDef* WalkerDef = Db.FindEnemy(TEXT("walker"));
+		const WS2::FEnemyDef* ChargerDef = Db.FindEnemy(TEXT("charger"));
+		const WS2::FEnemyDef* GhostDef = Db.FindEnemy(TEXT("ghost"));
+		const WS2::FEnemyDef* SpliterDef = Db.FindEnemy(TEXT("spliter"));
+		const WS2::FEnemyDef* VampireDef = Db.FindEnemy(TEXT("vampire"));
+		const WS2::FEnemyDef* LeechDef = Db.FindEnemy(TEXT("leech"));
+		TestTrue(TEXT("Enemy pack sizes are authored in data, not ignored by the director"),
+			SwarmDef && SwarmDef->Pack == 3 && FlyerDef && FlyerDef->Pack == 1
+			&& RunnerDef && RunnerDef->Pack == 2 && WalkerDef && WalkerDef->Pack == 2
+			&& ChargerDef && ChargerDef->Pack == 3 && GhostDef && GhostDef->Pack == 3
+			&& SpliterDef && SpliterDef->Pack == 3 && VampireDef && VampireDef->Pack == 3
+			&& LeechDef && LeechDef->Pack == 3);
+		// Wave 9 reference at 40 s under the horde-pass rate (old 106).
+		constexpr int32 ReferencePicks = 122;
 	constexpr float ReferenceSeconds = 40.f;
 
 	// The clock closes every wave except a boss wave whose boss was spawned.
@@ -28,29 +36,29 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A non-boss wave ignores the boss flag"), IsTimedWave(false, true));
 	TestFalse(TEXT("A boss wave with its boss ends on the boss"), IsTimedWave(true, true));
 
-	TestEqual(TEXT("The director queues the standard picks through the cadence"),
-		QueuePicks(9, 60.f, 1, true, false), 159);
-	TestEqual(TEXT("Accelerated runs keep the legacy roster"), QueuePicks(9, 60.f, 1, false, false), 73);
-	TestEqual(TEXT("Boss waves queue bounded accompaniment"), QueuePicks(9, 60.f, 1, true, true), 36);
+			TestEqual(TEXT("The director queues the standard picks through the cadence"),
+			QueuePicks(9, 60.f, 1, true, false), 156);
+		TestEqual(TEXT("Accelerated runs keep the legacy roster"), QueuePicks(9, 60.f, 1, false, false), 73);
+		TestEqual(TEXT("Boss waves queue bounded accompaniment"), QueuePicks(9, 60.f, 1, true, true), 42);
 
 	TestTrue(TEXT("Wave 1 is the gentler introduction"),
 		EnemyDamageScale(1, 1) < EnemyDamageScale(2, 1) * 0.75f);
 	TestTrue(TEXT("Wave 2 already carries the full campaign pressure"),
 		EnemyDamageScale(2, 1) > EnemyDamageScale(1, 1) * 1.3f);
-	TestEqual(TEXT("The opening roster stays at fifty on the short clock"), StandardRosterPicks(1, 20.f, 1), 50);
-	TestTrue(TEXT("Two players face more arrivals before packs"), StandardRosterPicks(1, 20.f, 2) >= 70);
-	TestEqual(TEXT("Two players attract eighty opening picks"), StandardRosterPicks(1, 20.f, 2), 80);
-	TestEqual(TEXT("The additional co-op opening pressure fades by wave five"), StandardRosterPicks(5, 40.f, 2), 112);
-	TestEqual(TEXT("Out-of-range inputs clamp to the full four-player final wave"),
-		StandardRosterPicks(99, 999.f, 9), 955);
-	TestEqual(TEXT("Proof slices keep their roster because their clock did not grow"),
-		StandardRosterPicks(5, 40.f, 1), 78);
+			TestEqual(TEXT("The opening roster stays at twenty-four on the short clock"), StandardRosterPicks(1, 20.f, 1), 24);
+		TestTrue(TEXT("Two players face more arrivals before packs"), StandardRosterPicks(1, 20.f, 2) >= 38);
+		TestEqual(TEXT("Two players attract thirty-eight opening picks"), StandardRosterPicks(1, 20.f, 2), 38);
+		TestEqual(TEXT("The additional co-op opening pressure fades by wave five"), StandardRosterPicks(5, 40.f, 2), 104);
+		TestEqual(TEXT("Out-of-range inputs clamp to the full four-player final wave"),
+			StandardRosterPicks(99, 999.f, 9), 1002);
+		TestEqual(TEXT("Proof slices keep their roster because their clock did not grow"),
+			StandardRosterPicks(5, 40.f, 1), 72);
 
 	// The roster follows the wave clock: the old formula was tuned against 40 s,
 	// so a 60 s wave has to feed 1.5x the arrivals instead of stretching the
 	// same crowd over the longer window.
-	TestEqual(TEXT("The 60 s regular cap keeps the old per-second density"), StandardRosterPicks(9, 60.f, 1), 159);
-	TestEqual(TEXT("The final queue feeds the old pick count over its full length"), StandardRosterPicks(20, 90.f, 1), 412);
+			TestEqual(TEXT("The 60 s regular cap keeps the horde-pass density"), StandardRosterPicks(9, 60.f, 1), 156);
+		TestEqual(TEXT("The final queue feeds the horde-pass pick count over its full length"), StandardRosterPicks(20, 90.f, 1), 432);
 	// Queue picks, not spawned enemies: the 320-alive cap and the warning lead
 	// throttle real arrivals (the observed W20 run spawned 315, not 412).
 	TestTrue(TEXT("The final queue keeps the old picks-per-second density"),
@@ -77,21 +85,20 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// And the beat tempo stays put: the extra arrivals are fed at the same
-	// average spacing as the old 40 s wave instead of condensing into fewer beats.
+	// The horde-pass roster spreads the larger 60 s queue over the longer clock:
+	// 156 picks over 60 s give a 0.356 s mean gap (old 122 over 40 s: 0.291 s).
 	const auto MeanArrivalGap = [](int32 Count, float Duration, int32 Wave)
 	{
 		const float First = ScheduledSpawnTime(0, Count, Duration, Wave);
 		const float Last = ScheduledSpawnTime(Count - 1, Count, Duration, Wave);
 		return (Last - First) / FMath::Max(1, Count - 1);
 	};
-	TestTrue(TEXT("The longer clock keeps the old arrival tempo"),
+	TestTrue(TEXT("The longer clock spreads the horde-pass roster at 0.356 s per pick"),
 		FMath::IsNearlyEqual(MeanArrivalGap(StandardRosterPicks(9, 60.f, 1), 60.f, 9),
-			MeanArrivalGap(ReferencePicks, ReferenceSeconds, 9), 0.02f));
+			0.3561f, 0.005f));
 
-	// Spacing per enemy is not the whole story: a doubled beat size would keep it
-	// and still halve the beats, so the beat tempo itself has to hold. The picks
-	// are fed in groups of four or five, exactly as the director does.
+	// Pins for the beat tempo: 156 picks fill 36 beats of 4/5 picks, so the
+	// 60 s wave feeds one beat every 1.667 s (old 40 s / 122 picks: 1.379 s).
 	const auto BeatsIn = [](int32 Count)
 	{
 		int32 Beats = 0;
@@ -102,10 +109,11 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		}
 		return Beats;
 	};
-	const float OldBeatTempo = ReferenceSeconds / BeatsIn(ReferencePicks);
+	TestEqual(TEXT("The horde-pass wave 9 queue fills 36 beats"),
+		BeatsIn(StandardRosterPicks(9, 60.f, 1)), 36);
 	const float NewBeatTempo = 60.f / BeatsIn(StandardRosterPicks(9, 60.f, 1));
-	TestTrue(TEXT("The longer clock keeps the beat tempo, not only the per-enemy spacing"),
-		FMath::IsNearlyEqual(NewBeatTempo, OldBeatTempo, 0.1f));
+	TestTrue(TEXT("The longer clock feeds one beat every 1.667 s"),
+		FMath::IsNearlyEqual(NewBeatTempo, 60.f / 36.f, 0.02f));
 	TestTrue(TEXT("Co-op and advancing waves both raise combat endurance"),
 		EnemyHealthScale(5, 2) > EnemyHealthScale(5, 1) && EnemyHealthScale(5, 1) > EnemyHealthScale(1, 1));
 	TestTrue(TEXT("The first-wave introduction uses the 0.6 playtest factor"),
@@ -185,8 +193,8 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No bosses means no boss wave"), BossWaveOrdinal(20,20,0)==INDEX_NONE);
 	TestTrue(TEXT("Boss slots are exactly 5/10/15/20"), IsBossWaveNumber(5)&&IsBossWaveNumber(10)&&IsBossWaveNumber(15)&&IsBossWaveNumber(20)&&!IsBossWaveNumber(4)&&!IsBossWaveNumber(19));
 	TestTrue(TEXT("Final boss wave is wave 20"), IsFinalBossWave(20,20)&&!IsFinalBossWave(15,20));
-	TestTrue(TEXT("Accompaniment is bounded and grows"), BossAccompanimentPicks(5,1)==24 && BossAccompanimentPicks(20,1)==64 && BossAccompanimentPicks(20,4)==94 && BossAccompanimentPicks(5,1) < StandardRosterPicks(5,40.f,1));
-	TestEqual(TEXT("Boss wave queue uses accompaniment"), QueuePicks(5,40.f,1,true,true), 24);
+			TestTrue(TEXT("Accompaniment is bounded and grows"), BossAccompanimentPicks(5,1)==28 && BossAccompanimentPicks(20,1)==75 && BossAccompanimentPicks(20,4)==105 && BossAccompanimentPicks(5,1) < StandardRosterPicks(5,40.f,1));
+		TestEqual(TEXT("Boss wave queue uses accompaniment"), QueuePicks(5,40.f,1,true,true), 28);
 	TestTrue(TEXT("Boss scaling rises to finale"), BossWaveHealthScale(5)<BossWaveHealthScale(10) && BossWaveHealthScale(10)<BossWaveHealthScale(15) && BossWaveHealthScale(15)<BossWaveHealthScale(20));
 	TestTrue(TEXT("Boss wave scales are anchored"), FMath::IsNearlyEqual(BossWaveHealthScale(5),0.62f,0.001f) && FMath::IsNearlyEqual(BossWaveHealthScale(20),2.25f,0.001f) && FMath::IsNearlyEqual(BossWaveDamageScale(20),1.55f,0.001f));
 	TestTrue(TEXT("Boss armor rises to finale"), BossWaveArmorBonus(5)<0.f && BossWaveArmorBonus(20)>BossWaveArmorBonus(15));
@@ -233,12 +241,121 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Alternate beats on the opening wave use five"), BeatSize(1, 1), 5);
 	TestEqual(TEXT("Final timed waves open with four"), BeatSize(19, 0), 4);
 	TestEqual(TEXT("Final timed waves support up to five at an entry"), BeatSize(19, 1), 5);
+	TestEqual(TEXT("A late pulse beat carries six to catch up"), CatchUpBeatSize(19, 0), 6);
+	TestEqual(TEXT("An alternate late pulse beat is capped at seven"), CatchUpBeatSize(19, 1), 7);
 	TestEqual(TEXT("Empty queues have no scheduled time"), ScheduledSpawnTime(0, 0, 20.f, 1), 0.f);
 	TestEqual(TEXT("Zero-length waves have no scheduled time"), ScheduledSpawnTime(0, 26, 0.f, 1), 0.f);
 	TestTrue(TEXT("Opening arrival happens about one second in"),
 		FMath::IsNearlyEqual(ScheduledSpawnTime(0, 26, 20.f, 1), 1.f));
 	const float Final = ScheduledSpawnTime(25, 26, 20.f, 1);
 	TestTrue(TEXT("Final arrival sustains pressure but leaves time for its warning"), Final >= 18.f && Final <= 19.36f);
+	FPulseWindow Pulses[3];
+	const int32 PulseCount = BuildPulseWindows(386, 60.f, 9, Pulses);
+	TestEqual(TEXT("A normal late wave arrives in three pulses"), PulseCount, 3);
+	int32 ScheduledCount = 0;
+	for (int32 PulseIndex = 0; PulseIndex < PulseCount; ++PulseIndex)
+	{
+		ScheduledCount += Pulses[PulseIndex].Count;
+		TestTrue(TEXT("Every pulse holds enemies"), Pulses[PulseIndex].Count > 0);
+		if (PulseIndex > 0)
+		{
+			const float Pause = Pulses[PulseIndex].Start - Pulses[PulseIndex - 1].End;
+			TestTrue(TEXT("Pulses are separated by a short pause"), Pause >= 1.f && Pause <= 4.f);
+		}
+	}
+	TestEqual(TEXT("Pulse windows cover the whole queue"), ScheduledCount, 386);
+	TestTrue(TEXT("The last pulse is the largest"),
+		Pulses[2].Count > Pulses[1].Count && Pulses[1].Count > Pulses[0].Count);
+	const float Density0 = Pulses[0].Count / FMath::Max(0.01f, Pulses[0].End - Pulses[0].Start);
+	const float Density1 = Pulses[1].Count / FMath::Max(0.01f, Pulses[1].End - Pulses[1].Start);
+	const float Density2 = Pulses[2].Count / FMath::Max(0.01f, Pulses[2].End - Pulses[2].Start);
+	TestTrue(TEXT("The last pulse is the densest block"), Density2 > Density1 && Density1 > Density0);
+	TestTrue(TEXT("The pulse schedule keeps the opening and closing margins"),
+		FMath::IsNearlyEqual(Pulses[0].Start, 1.f) && Pulses[2].End <= 60.f - 2.f);
+
+	FPulseWindow OpeningPulses[3];
+	const int32 OpeningPulseCount = BuildPulseWindows(138, 20.f, 1, OpeningPulses);
+	TestEqual(TEXT("The opening wave arrives in two pulses"), OpeningPulseCount, 2);
+	TestTrue(TEXT("The opening wave closes with its densest pulse"),
+		OpeningPulses[1].Count > OpeningPulses[0].Count &&
+		OpeningPulses[1].Count / (OpeningPulses[1].End - OpeningPulses[1].Start) >
+		OpeningPulses[0].Count / (OpeningPulses[0].End - OpeningPulses[0].Start));
+	TestEqual(TEXT("Wave 3 switches to three pulses"), BuildPulseWindows(120, 30.f, 3, Pulses), 3);
+
+	// Final non-boss wave: 30 / 32 / 38 % instead of 25 / 30 / 45 %.
+	FPulseWindow FinalPulses[3];
+	TestEqual(TEXT("Final non-boss wave keeps three pulses"),
+		BuildPulseWindows(924, 90.f, 20, FinalPulses), 3);
+	TestEqual(TEXT("Final non-boss first pulse holds 277"), FinalPulses[0].Count, 277);
+	TestEqual(TEXT("Final non-boss second pulse holds 296"), FinalPulses[1].Count, 296);
+	TestEqual(TEXT("Final non-boss closing block holds 351"), FinalPulses[2].Count, 351);
+	TestTrue(TEXT("Final non-boss closing block stays the largest"),
+		FinalPulses[2].Count > FinalPulses[1].Count && FinalPulses[1].Count > FinalPulses[0].Count);
+	TestTrue(TEXT("Final non-boss closing block stays the densest"),
+		FinalPulses[2].Count / (FinalPulses[2].End - FinalPulses[2].Start) >
+		FinalPulses[1].Count / (FinalPulses[1].End - FinalPulses[1].Start));
+	FPulseWindow FinalBossPulses[3];
+	TestEqual(TEXT("Final boss wave keeps the regular shares"),
+		BuildPulseWindows(924, 90.f, 20, FinalBossPulses, true), 3);
+	TestEqual(TEXT("Final boss first pulse keeps 231"), FinalBossPulses[0].Count, 231);
+	TestEqual(TEXT("Final boss second pulse keeps 277"), FinalBossPulses[1].Count, 277);
+	TestEqual(TEXT("Final boss closing block keeps 416"), FinalBossPulses[2].Count, 416);
+	FPulseWindow Wave19Pulses[3];
+	TestEqual(TEXT("Wave 19 keeps the regular shares"),
+		BuildPulseWindows(582, 60.f, 19, Wave19Pulses), 3);
+	TestEqual(TEXT("Wave 19 first pulse keeps 146"), Wave19Pulses[0].Count, 146);
+	TestEqual(TEXT("Wave 19 second pulse keeps 174"), Wave19Pulses[1].Count, 174);
+	TestEqual(TEXT("Wave 19 closing block keeps 262"), Wave19Pulses[2].Count, 262);
+
+	auto FindDefIndex = [&Db](const TCHAR* Id) -> int32
+	{
+		for (int32 Index = 0; Index < Db.Enemies.Num(); ++Index)
+		{
+			if (Db.Enemies[Index].Id == Id)
+			{
+				return Index;
+			}
+		}
+		return INDEX_NONE;
+	};
+	const int32 RunnerIndex = FindDefIndex(TEXT("runner"));
+	const int32 ShooterIndex = FindDefIndex(TEXT("shooter"));
+	const int32 HealerIndex = FindDefIndex(TEXT("healer"));
+	TestTrue(TEXT("Melee block test types exist"),
+		RunnerIndex != INDEX_NONE && ShooterIndex != INDEX_NONE && HealerIndex != INDEX_NONE);
+	if (RunnerIndex != INDEX_NONE && ShooterIndex != INDEX_NONE && HealerIndex != INDEX_NONE)
+	{
+		TArray<int32> PulseQueue;
+		for (int32 Index = 0; Index < 100; ++Index) PulseQueue.Add(RunnerIndex);
+		for (int32 Index = 0; Index < 30; ++Index) PulseQueue.Add(ShooterIndex);
+		for (int32 Index = 0; Index < 10; ++Index) PulseQueue.Add(HealerIndex);
+		OrderQueueForPulses(PulseQueue, 9, 60.f, Db);
+		FPulseWindow QueuePulses[3];
+		const int32 QueuePulseCount = BuildPulseWindows(PulseQueue.Num(), 60.f, 9, QueuePulses);
+		TestEqual(TEXT("Queue ordering uses the pulse plan"), QueuePulseCount, 3);
+		bool bLastPulseMelee = true;
+		for (int32 Index = QueuePulses[QueuePulseCount - 1].FirstOrdinal; Index < PulseQueue.Num(); ++Index)
+		{
+			bLastPulseMelee &= IsMeleeBlockEnemy(Db.EnemyByIndex(PulseQueue[Index]));
+		}
+		TestTrue(TEXT("The last pulse is a pure melee block"), bLastPulseMelee);
+		int32 RunnerCount = 0, ShooterCount = 0, HealerCount = 0;
+		for (const int32 DefIndex : PulseQueue)
+		{
+			RunnerCount += DefIndex == RunnerIndex ? 1 : 0;
+			ShooterCount += DefIndex == ShooterIndex ? 1 : 0;
+			HealerCount += DefIndex == HealerIndex ? 1 : 0;
+		}
+		TestTrue(TEXT("Pulse ordering keeps every authored enemy"),
+			RunnerCount == 100 && ShooterCount == 30 && HealerCount == 10);
+		bool bEarlyHasOthers = false;
+		for (int32 Index = 0; Index < QueuePulses[QueuePulseCount - 1].FirstOrdinal; ++Index)
+		{
+			bEarlyHasOthers |= PulseQueue[Index] == ShooterIndex || PulseQueue[Index] == HealerIndex;
+		}
+		TestTrue(TEXT("Ranged and support enemies stay in the earlier pulses"), bEarlyHasOthers);
+	}
+
 	TArray<int32> Queue = {12, 14, 14, 20, 33, 40};
 	const TArray<int32> Released = {0, 3};
 	RemoveReleasedFromQueue(Queue, Released);

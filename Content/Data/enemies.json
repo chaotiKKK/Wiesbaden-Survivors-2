@@ -12,7 +12,7 @@
     "ai": "chase",
     "shape": "tri",
     "minW": 1,
-    "w": 93,
+    "w": 130,
     "pack": 2
   },
   {
@@ -28,7 +28,7 @@
     "ai": "chase",
     "shape": "dot",
     "minW": 1,
-    "w": 83,
+    "w": 120,
     "pack": 3
   },
   {
@@ -44,7 +44,7 @@
     "ai": "chase",
     "shape": "box",
     "minW": 1,
-    "w": 74,
+    "w": 100,
     "pack": 2
   },
   {
@@ -77,7 +77,7 @@
     "ai": "ranged",
     "shape": "tri",
     "minW": 3,
-    "w": 0.6,
+    "w": 0.3,
     "shot": {
       "dmg": 8,
       "spd": 240,
@@ -100,7 +100,7 @@
     "ai": "ranged",
     "shape": "box",
     "minW": 5,
-    "w": 0.4,
+    "w": 0.2,
     "shot": {
       "dmg": 6,
       "spd": 190,
@@ -144,13 +144,13 @@
     "ai": "charger",
     "shape": "tri",
     "minW": 6,
-    "w": 26,
-    "pack": 2
+    "w": 30,
+    "pack": 3
   },
   {
     "id": "tank",
     "name": "Panzer",
-    "hp": 126,
+    "hp": 120,
     "dmg": 15,
     "spd": 62,
     "r": 21,
@@ -230,7 +230,7 @@
   {
     "id": "elite",
     "name": "Elite-Wache",
-    "hp": 205,
+    "hp": 145,
     "dmg": 21,
     "spd": 108,
     "r": 19,
@@ -260,7 +260,7 @@
     "shape": "diamond",
     "minW": 12,
     "w": 13,
-    "pack": 2
+    "pack": 3
   },
   {
     "id": "spliter",
@@ -275,13 +275,13 @@
     "ai": "chase",
     "shape": "hex",
     "minW": 7,
-    "w": 20,
+    "w": 24,
     "split": {
       "id": "shardling",
       "n": 2,
       "depth": 1
     },
-    "pack": 2
+    "pack": 3
   },
   {
     "id": "shardling",
@@ -358,7 +358,7 @@
     "minW": 12,
     "w": 13,
     "vamp": 0.35,
-    "pack": 2
+    "pack": 3
   },
   {
     "id": "spinner",
@@ -373,7 +373,7 @@
     "ai": "spiral",
     "shape": "gear",
     "minW": 4,
-    "w": 0.6,
+    "w": 0.3,
     "shot": {
       "dmg": 5,
       "spd": 200,
@@ -397,7 +397,7 @@
     "ai": "mortar",
     "shape": "turret",
     "minW": 6,
-    "w": 0.4,
+    "w": 0.2,
     "lob": {
       "dmg": 16,
       "cd": 3.2,
@@ -443,7 +443,7 @@
     "ai": "sentinel",
     "shape": "eye",
     "minW": 8,
-    "w": 0.2,
+    "w": 0.1,
     "beam": {
       "dmg": 15,
       "cd": 3.6,
@@ -472,7 +472,7 @@
       "cd": 3.4,
       "heal": 0.8
     },
-    "pack": 2
+    "pack": 3
   },
   {
     "id": "bomber",
@@ -488,7 +488,7 @@
     "fly": true,
     "shape": "wing",
     "minW": 7,
-    "w": 0.6,
+    "w": 0.3,
     "mine": {
       "cd": 2.3,
       "fuse": 1.7,
@@ -517,7 +517,7 @@
   {
     "id": "juggernaut",
     "name": "Kolosswache",
-    "hp": 208,
+    "hp": 140,
     "dmg": 18,
     "spd": 54,
     "r": 23,
@@ -551,7 +551,7 @@
     "ai": "siren",
     "shape": "wave",
     "minW": 10,
-    "w": 0.4,
+    "w": 0.2,
     "wail": {
       "cd": 5.2,
       "r": 260,

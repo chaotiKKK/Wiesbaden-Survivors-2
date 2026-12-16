@@ -1,3 +1,31 @@
+## Release 1.1.31 (16. Dezember 2026)
+
+Version 1.1.31 ist lokal gebaut, geprüft und für die Veröffentlichung mit Tag
+`v1.1.31` auf GitHub freigegeben.
+Der Stand enthält Schadenszahlen über Gegnern (normal weiß, Krit gelb, schwarze
+Kontur), die Horden-Balance, das bereinigte Titelmenü ohne Tanzmodus und die
+helleren Arena-Böden. Details: [Docs/Release-1.1.31.md](Docs/Release-1.1.31.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.31.zip` (SHA-256
+`479917E3EEAC5FF2A1B739119A1A33B9552E1080B794A8968B22C042D6643A20`,
+454.222.692 Bytes), Debug-Symbole (75.664.123 Bytes, SHA-256
+`97F5152331E92105E7BEA0741F23BF2EFEF1516EE2D7F77C807985900F777C68`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`6EB3D9678B2B44E072D7455E002B0EE3FB625CBFBEE68941ADE3CA0FFFC48C5C`);
+Android-ARM64-APK `D:/WS2-Android-1.1.31/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `B22394927078926076E85717BDD547989D6661A5E0CD810461A1E7F95FC03E09`,
+297.284.911 Bytes, Versionscode 48, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
+targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3` /
+`BUILD SUCCESSFUL` (`Build/release_all_1.1.31_local.log`), Paket `--verify`
+bestanden (`Build/package_verify_1.1.31.log`), Android `Android package
+verified` (`D:/WS2-Android-1.1.31/android-build.log`), Update-Simulation
+1.1.30 → 1.1.31 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+
+**Sichtbeleg Schadenszahlen:** `Build/damage_numbers_proof_20261216/damage_numbers.png`
+(Editor-Spiel: weiße „5“ und gelbe „8“ mit schwarzer Kontur über dem Gegner)
+und `shipping_damage_numbers.png` (gepackter Shipping-Build: weiße „5“-Zahlen
+und gelbe „8“ mit schwarzer Kontur).
+
 ## Release 1.1.30 (16. Dezember 2026)
 
 Version 1.1.30 ist öffentlich:
@@ -9,13 +37,16 @@ stimmen mit den lokalen Dateien überein; das Release steht unter „Latest“.
 Version 1.1.30, Android-Versionscode 47. Details:
 [Docs/Release-1.1.30.md](Docs/Release-1.1.30.md).
 
-**Neu:** Waffen auf ×0,78 im letzten Schritt (gegenüber 1.1.28 im Schnitt rund
-58 %), Gegner-HP auf etwa das 2,15-Fache, deutlich weniger Fernkampfgewichte
-und größere Läufer-/Brut-/Schlurfer-Gruppen für Hordenkiten; Titelmenü mit
-Fokus-Highlight, Laden-Button und `WS2NeonRidge`, hellere Arena-Böden;
-farbige, kleinere Waffenmodelle und waffenindividuelle FX/Projektile;
-sichtbare Schraffur für Summons und Boss-Adds; Ein-Schirm-Shop; Guardian-Aura
-auch für Bosse; optionaler Tanzmodus.
+**Neu (veröffentlichtes 1.1.30-Paket):** Waffen auf ×0,78 im letzten Schritt
+(gegenüber 1.1.28 im Schnitt rund 58 %), Gegner-HP gegenüber 1.1.28 bei 27 von
+28 Typen auf etwa das 2,12- bis 2,25-Fache (Brut ×3,6), deutlich weniger
+Fernkampfgewichte und größere
+Läufer-/Brut-/Schlurfer-Gruppen für Hordenkiten; Titelmenü mit
+Fokus-Highlight, Laden-Button und Meshy-Titelgrafiken (Logo, Button, Panel,
+Wolke, Sonne; Beschriftungen in Atkinson Hyperlegible Bold), hellere
+Arena-Böden; farbige, kleinere Waffenmodelle und waffenindividuelle
+FX/Projektile; sichtbare Schraffur für Summons und Boss-Adds; Ein-Schirm-Shop;
+Guardian-Aura auch für Bosse. Kein Tanzmodus.
 
 **Behobener Android-Defekt:** `TickFocusPause` rief
 `FPlatformApplicationMisc::IsThisApplicationForeground()` auf; die Funktion ist
@@ -54,6 +85,57 @@ Adreno-Vulkan meldet vorhandene Shader-/Pipeline-Warnungen, die das Spiel nicht
 mehr beenden. Windows-Automation (116 Tests) und Sichtbelege stammen vom
 Guardian-Fix vor dem Android-Startfix; der Fix selbst ändert nur die
 Plattformabfrage in `TickFocusPause`.
+
+**Review-Nachtrag:** Der Tanzmodus (Code, Assets, Musik, Options-Karte und
+15 Einmal-Skripte) wurde aus dem Quellstand entfernt; Guardian-Fix und die
+Boss-Arena-Tests bleiben. Die alten Titel-Platzhalter samt Font-/PIL-Generatoren
+wurden durch Meshy-Grafiken ersetzt. **TTK-Nachtrag (nur Quellstand):** Die
+Grenzen im Balance-Check sinken von 45 s/60 s auf 30 s (Welle 20 mit Pistole
+T3) bzw. 40 s (wellengerechte Pistole); Elite-Wache (205 → 145), Kolosswache
+(208 → 140) und Panzer (126 → 120) haben entsprechend weniger Basis-HP. Damit
+sinkt die langsamste wellengerechte Pistolen-TTK von 58,18 s (Kolosswache,
+Welle 12, T2) auf 39,37 s (Panzer, Welle 7, T1; Kolosswache Welle 12: 39,16 s)
+und die Welle-20-TTK der Kolosswache von 41,84 s auf 28,16 s.
+`python Tools/check_wave_balance.py` besteht mit dem neuen Stand; Details im
+Nachtrag von [Docs/Combat-Balancing-2026-12-16.md](Docs/Combat-Balancing-2026-12-16.md).
+Die veröffentlichten 1.1.30-Pakete bleiben unverändert (205/208/126 HP,
+Tanzmodus, alte Titel-Grafiken); ein neuer Build/Release für den bereinigten
+Stand steht aus. Editor-Build und Titel-Sichtbeleg sind neu erstellt
+(`Build/editor_build_1.1.30_review.log`, `Build/TitleReview2_small.jpg`),
+`WS2.Combat.Boss.GuardianAura` läuft weiter auf `Result={Success}`
+(`Build/automation_guardian_review.log`). Nach dem TTK-Nachtrag erneut:
+Editor-Build `RELEASE_BUILD_OK` (`Build/editor_build_1.1.30_ttk.log`),
+Guardian-Test `Result={Success}` (`Build/automation_guardian_ttk.log`),
+Balance-Check Exit 0, Doku-Check `DOC_ARTIFACTS_OK` (`Build/docs_check_ttk.log`),
+`git diff --check` Exit 0.
+
+**Horden-Nachtrag (nur Quellstand):** Zusätzlich zum TTK-Nachtrag erhöht der
+Quellstand die Wellen-Picks (`StandardRosterPicks` 50 + 8·Welle,
+`BossAccompanimentPicks` 28/42/56/75) und `MaxAliveCap` auf 1024 (vorher 896).
+Die Range-Gewichte sinken auf 0,1–0,3 (vorher 0,2–0,6); die Packs von
+`charger`, `ghost`, `leech`, `spliter` und `vampire` wachsen von 2 auf 3,
+`charger`/`spliter` steigen auf 30/24, die Kern-Horden `runner`/`swarm`/`walker`
+auf 130/120/100. Waffen- und Gegner-Schaden bleiben unverändert. Im
+deterministischen 20-Wellen-Check (Seed 1984) steigen die Spawns von 5.313 auf
+6.624 (+24,7 %), jede Welle hat mehr Spawns, Mehrfach-Pack-Horden und
+Kern-Horde (Faktor 1,14–1,32, Grenze 1,35); der Fernkampf-Anteil sinkt von
+21 (0,40 %) auf 8 (0,12 %) Spawns (höchster Wellenanteil 1,4 % → 0,4 %),
+die Kern-Horden von 3.814 auf 4.832 (+26,7 %) und die Mehrfach-Pack-Spawns von
+4.680 auf 5.963 (90,0 %). Ohne Bosse steigt die Welle-20-Queue von 793 auf 992
+(Alive-Cap 1.012 < 1.024); normale Kampagne maximale Queue 614, Alive-Cap
+634. TTK-Grenzen 30 s/40 s bleiben grün (W20 Kolosswache 28,16 s; langsamster
+Kill Panzer W7/T1 39,37 s). Nach dem Horden-Pass: Balance-Check Exit 0
+(`Build/balance_check_horde.log`, Report `Build/gameplay-balance-check.md`),
+Editor-Build `RELEASE_BUILD_OK` (`Build/editor_build_1.1.30_horde.log`),
+`WS2.Combat.WaveEntry.RimBeats` und `WS2.Combat.Boss.GuardianAura` je
+`Result={Success}` (`Build/automation_waveentry_horde.log`,
+`Build/automation_guardian_horde.log`), 221 Python-Tests grün (1 übersprungen;
+`Build/pytest_all_horde.log`, 73 relevante in `Build/pytest_horde.log`, inkl.
+nachgezogener Test-Pins/Guard-Untergrenzen für den Waffenstand), Doku-Check
+`DOC_ARTIFACTS_OK` (`Build/docs_check_horde.log`),
+`git diff --check` Exit 0. Die veröffentlichten 1.1.30-Pakete bleiben unverändert
+(alte Gewichte, Packs, Picks, `MaxAliveCap` 896, HP 205/208/126). Details und
+Tabelle pro Welle in [Docs/Combat-Balancing-2026-12-16.md](Docs/Combat-Balancing-2026-12-16.md).
 
 ## Release 1.1.28 (15. Dezember 2026)
 
@@ -2038,7 +2120,7 @@ Die optionale Kameravorschau mit -ws2camerapitch=82 lief bei 1.600 × 720 Pixeln
 - **Boden am Warmen Damm.** Eine CC0-Grastextur aus einer 4K-Quelle wurde für den Arenaboden verarbeitet und in Unreal importiert. Die Quelle und Lizenz stehen in `Art/Textures/Arena/Warmerdamm/Sources/QUELLE.md`.
   **Lokaler Neroberg-Kandidat:** Eine fugenfreie CC0-Natursteinquelle ergänzt den vorhandenen Plattenboden. Quelle, Lizenz und Hash stehen in `Art/Textures/Arena/OpenGround/Sources/QUELLE.md`; Generator und PNG sind reproduzierbar, die übrigen drei generierten Arenen unverändert. Der Kandidat wurde noch nicht in Unreal importiert oder im Spiel auf Kontrast und Performance geprüft und ist nicht Teil der 0.5.1-Pakete.
 - **Mobiles HUD.** Die Statistikzeilen verwenden größere Schrift, eine breitere Karte und die eingestellte Schriftgröße. Die Gruppenliste erscheint erst ab zwei Spielern. In Windows-Vorschauen des mobilen Layouts bei nachgewiesenen 135 % Schriftgröße sind die Karten bei 1200 × 540 und 640 × 360 Pixeln lesbar und die Titel vollständig; Bilder und Logs liegen unter `F:/WS2-HUD-135-Final-20261205` und `F:/WS2-HUD-135-Schmal-20261205`. In der älteren 0.5.1-Aufnahme auf dem Poco überlagert der Android-Menüknopf bei 135 % noch die Statistikkarte und teilweise die Materialzeile (`F:/WS2-Poco-051-Abnahme-20261205/arena-135.png`). Im physischen 0.5.2-Test blieben Menüknopf und Statistik bei 135 % getrennt. „Spiel beenden“ funktionierte. [Menü auf dem Poco](/F:/WS2-Poco-052-Abnahme-20261205/19-spielmenue.png)
-- **Titelknöpfe.** Ein neuer petrolblauer Meshy-Rahmen mit türkiser Kante wird für die vier Titelaktionen verwendet; Slate setzt die Beschriftung unabhängig davon. Die Windows-Vorschauen des mobilen Layouts mit 135 % liegen für 1200 × 540 unter `F:/WS2-Meshy-Titel-Neu-20261205` und für 640 × 360 unter `F:/WS2-Meshy-Titel-Schmal-20261205`. Das gepackte Windows-Spiel zeigt den Rahmen; die Bilddatei stimmt in Windows- und Android-Paket überein. Das reproduzierbare Blender-Quellmodell samt Herkunft liegt in `Art/Source/UI/Meshy_Title_Button`.
+- **Titelknöpfe (historisch).** In 0.5.x trugen die vier Titelaktionen einen petrolblauen Meshy-Rahmen mit türkiser Kante; Slate setzte die Beschriftung unabhängig davon. Die damaligen Windows-Vorschauen des mobilen Layouts mit 135 % liegen für 1200 × 540 unter `F:/WS2-Meshy-Titel-Neu-20261205` und für 640 × 360 unter `F:/WS2-Meshy-Titel-Schmal-20261205`. Das reproduzierbare Quellmodell wurde beim Review am 16. Dezember 2026 zusammen mit den alten Titel-Platzhaltern entfernt; der aktuelle Stand nutzt die neuen Meshy-Titelgrafiken (siehe Review-Nachtrag zu 1.1.30).
 - **Sprache.** Sichtbare Bezeichnungen für Statistik, Händler, LAN-Lobby und Waffen wurden weiter eingedeutscht. Technische Kennungen und Waffenwerte bleiben unverändert. Die Windows-Vorschau des mobilen HUDs mit „Schienenkanone“ bei 640 × 360 und 135 % liegt unter `F:/WS2-051-HUD-Schmal-20261205`. Die Darstellung längerer Namen auf Android muss noch geprüft werden. Der vollständige Windows-Titel bei 135 % ist unter `F:/WS2-051-Titel-Windows-20261205` festgehalten.
 - **Prüfstand.** Der aktuelle Windows-Development-Editor wurde mit Unreal 5.8 gebaut. 16 native `WS2.`-Automationstests und 112 Python-Tests bestanden. Die veröffentlichten 0.5.0-Pakete enthalten die nachträglichen Änderungen noch nicht.
 

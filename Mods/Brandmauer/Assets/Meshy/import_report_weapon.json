@@ -1,0 +1,19 @@
+{
+  "imported": [
+    {
+      "slug": "brandmauer_ordnungsgewehr",
+      "asset": "/Game/Art/Weapons/Starter/SM_WS2Starter_brandmauer_ordnungsgewehr",
+      "extentCm": [
+        95.26,
+        8.84,
+        27.59
+      ],
+      "bytes": 2862960,
+      "task_id": "01a27f85-1b65-7425-aea3-9c61c1ecb17c",
+      "source": "Mods/Brandmauer/Assets/Meshy/SM_WS2Starter_brandmauer_ordnungsgewehr.glb",
+      "material": "/Game/Art/M_WS2WeaponTint.M_WS2WeaponTint"
+    }
+  ],
+  "failed": [],
+  "destination": "/Game/Art/Weapons/Starter"
+}

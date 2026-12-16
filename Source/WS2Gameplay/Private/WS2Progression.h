@@ -26,10 +26,16 @@
  */
 namespace WS2::Progression
 {
-	/** XP needed for level 1. Chosen so a full wave 1 (about 80 XP) yields at most one level-up. */
+	/** Levels 1-4 use a short early ramp (20/30/40/50 XP) so the leaner opening
+	 *  waves still yield two free cards in wave 1; from level 5 the original
+	 *  longer curve applies. */
 	inline constexpr int32 XpBase = 55;
 	inline constexpr int32 XpPerLevel = 25;
-	inline constexpr int32 NextLevelXp(int32 Level) { return XpBase + FMath::Max(0, Level) * XpPerLevel; }
+	inline constexpr int32 NextLevelXp(int32 Level)
+	{
+		const int32 L = FMath::Max(0, Level);
+		return L <= 4 ? 10 + L * 10 : XpBase + L * XpPerLevel;
+	}
 
 	/** The n-th pick of one stat gives Decay^(n-1) of its catalog amount. */
 	inline constexpr float RepeatDecay = 0.72f;

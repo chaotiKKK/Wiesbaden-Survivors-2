@@ -1,10 +1,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "WS2Audio.h"
 #include "WS2BrandmauerFactions.h"
 #include "WS2BrandmauerScreen.h"
 #include "WS2Data.h"
+#include "WS2WeaponVisualProfile.h"
 
 /**
  * Contract for the fictional mod: two stable, mod-exclusive hero ids with
@@ -62,6 +65,36 @@ bool FWS2BrandmauerModTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(*FString::Printf(TEXT("'%s' weapon is hero-bound"), *HeroId), Weapon->RequiredHero, HeroId);
 			TestTrue(*FString::Printf(TEXT("'%s' weapon has four tiers"), *HeroId), Weapon->Tiers.Num() == 4);
+		}
+	}
+	// The CDU start weapon owns an imported rifle mesh, its own style and
+	// sound cue; it must not fall back to the pistol placeholder.
+	const FString GewehrId(TEXT("brandmauer_ordnungsgewehr"));
+	const WS2::FWeaponDef* Gewehr = Db.FindWeapon(GewehrId);
+	if (TestNotNull(TEXT("Ordnungsgewehr weapon definition"), Gewehr))
+	{
+		const EWS2WeaponStyle GewehrStyle = WS2WeaponVisual::StyleFor(Gewehr->Id, Gewehr->Kind, FString());
+		TestTrue(TEXT("Ordnungsgewehr uses the rifle style"), GewehrStyle == EWS2WeaponStyle::Slug);
+		TestEqual(TEXT("Ordnungsgewehr resolves to its own model"),
+			WS2WeaponVisual::ModelId(GewehrId, GewehrStyle), GewehrId);
+		TestTrue(TEXT("Ordnungsgewehr keeps its own sound cue from the starter table"),
+			WS2WeaponVisual::SoundFor(GewehrId, GewehrStyle) == WS2Audio::ESfx::WeaponBrandmauerOrdnungsgewehr
+			&& WS2WeaponVisual::SoundFor(GewehrId, GewehrStyle) != WS2WeaponVisual::Profile(GewehrStyle).Cue);
+		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(GewehrId)))
+		{
+			const FBox Box = Mesh->GetBoundingBox();
+			const FVector Size = Box.GetSize();
+			TestTrue(TEXT("Ordnungsgewehr mesh is larger along its forward axis"),
+				Box.IsValid && Size.X > Size.Y && Size.X > Size.Z);
+			const FVector Muzzle = WS2WeaponVisual::MuzzleLocal(GewehrId, GewehrStyle);
+			TestTrue(TEXT("Ordnungsgewehr muzzle sits on the front mesh tip"),
+				FMath::IsNearlyEqual(Muzzle.X, Box.Max.X, 0.01)
+				&& Muzzle.Y >= Box.Min.Y && Muzzle.Y <= Box.Max.Y
+				&& Muzzle.Z >= Box.Min.Z && Muzzle.Z <= Box.Max.Z);
+		}
+		else
+		{
+			AddError(TEXT("Ordnungsgewehr mesh asset is missing"));
 		}
 	}
 	TestTrue(TEXT("the two start weapons differ"),

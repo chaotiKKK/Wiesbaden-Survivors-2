@@ -49,6 +49,7 @@ namespace
 	const FLinearColor LabelColor(0.56f, 0.66f, 0.77f, 1.f);
 	const FLinearColor ValueColor(0.94f, 0.97f, 1.f, 1.f);
 	const FLinearColor AccentColor = WS2InterfaceStyle::Accent;
+	const FLinearColor CatchUpWarningColor(1.f, 0.78f, 0.36f, 1.f);
 	const FLinearColor PanelColor(0.008f, 0.033f, 0.066f, 0.75f);
 	const FLinearColor ShopPanel(0.009f, 0.037f, 0.064f, 0.97f);
 	const FLinearColor ShopTile(0.025f, 0.090f, 0.132f, 1.f);
@@ -528,6 +529,11 @@ void SWS2Hud::AddMaterialFlight(FVector2D ViewportPosition, int32 Amount)
 	RequestTransientPaint();
 }
 
+void SWS2Hud::NotifyDamageNumber()
+{
+	RequestTransientPaint();
+}
+
 void SWS2Hud::PlayShopSlapFlash()
 {
 	ShopSlapFlashAt = FPlatformTime::Seconds();
@@ -570,9 +576,70 @@ EActiveTimerReturnType SWS2Hud::AdvanceTransientEffects(double, float)
 	const bool bHurtFading = HurtStartedAt >= 0.0 && Now - HurtStartedAt < WS2CombatFeel::HurtFlashSeconds() + 0.2;
 	const bool bLowHealth = State.IsValid() && State->Hp > 0.f && !State->bShopOpen && !HasRunResult() &&
 		HpPercent() < WS2CombatFeel::LowHealthFraction();
+	bool bDamageNumbersActive = false;
+	if (GatherDamageNumbers.IsBound())
+	{
+		TArray<FWS2DamageNumberView> ActiveNumbers;
+		GatherDamageNumbers.Execute(ActiveNumbers);
+		bDamageNumbersActive = !ActiveNumbers.IsEmpty();
+	}
 	bTransientTimerActive = !MaterialFlights.IsEmpty() || Now - ShopSlapFlashAt < ShopSlapFlashSeconds ||
-		bHurtFading || bLowHealth;
+		bHurtFading || bLowHealth || bDamageNumbersActive;
 	return bTransientTimerActive ? EActiveTimerReturnType::Continue : EActiveTimerReturnType::Stop;
+}
+
+int32 SWS2Hud::PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const
+{
+	if (!GatherDamageNumbers.IsBound() || !State.IsValid() || State->bShopOpen || HasRunResult())
+	{
+		return LayerId;
+	}
+	TArray<FWS2DamageNumberView> Numbers;
+	GatherDamageNumbers.Execute(Numbers);
+	if (Numbers.IsEmpty())
+	{
+		return LayerId;
+	}
+	const FVector2D Size = Geometry.GetLocalSize();
+	if (Size.X <= 0.0 || Size.Y <= 0.0)
+	{
+		return LayerId;
+	}
+	const float Dpi = Geometry.GetAccumulatedLayoutTransform().GetScale();
+	const float Unit = FMath::Clamp(static_cast<float>(Size.Y) * Dpi / 900.f, 0.85f, 1.5f) / Dpi;
+	constexpr double Lifetime = 0.78;
+	constexpr double FadeTime = 0.24;
+	int32 Layer = LayerId;
+	for (const FWS2DamageNumberView& Number : Numbers)
+	{
+		if (Number.Age < 0.f || Number.Age >= Lifetime)
+		{
+			continue;
+		}
+		const float Alpha = static_cast<float>(FMath::Clamp((Lifetime - Number.Age) / FadeTime, 0.0, 1.0));
+		const float Pop = 1.f + (Number.bCrit ? 0.34f : 0.22f)
+			* static_cast<float>(1.0 - FMath::SmoothStep(0.0, 0.14, static_cast<double>(Number.Age)));
+		const float Rise = 50.f * static_cast<float>(FMath::SmoothStep(0.0, Lifetime, static_cast<double>(Number.Age)));
+		const FString Text = FString::FromInt(FMath::Max(1, FMath::RoundToInt(Number.Amount)));
+		FSlateFontInfo Font = WS2InterfaceStyle::Font((Number.bCrit ? 23.f : 17.f) * Unit * Pop, true, true);
+		Font.OutlineSettings.OutlineSize = FMath::Max(2, FMath::RoundToInt((Number.bCrit ? 3.f : 2.5f) * Unit));
+		Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, Alpha);
+		const FVector2D TextSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font);
+		if (TextSize.X <= 0.0 || TextSize.Y <= 0.0)
+		{
+			continue;
+		}
+		const FVector2D Anchor(Number.ViewportPosition.X * Size.X, Number.ViewportPosition.Y * Size.Y);
+		const double Lift = (28.0 + Number.Radius * 0.75) * Unit + Rise * Unit;
+		FVector2D TopLeft(Anchor.X - TextSize.X * 0.5, Anchor.Y - Lift - TextSize.Y);
+		TopLeft.X = FMath::Clamp(TopLeft.X, 4.0 * Unit, FMath::Max(4.0 * Unit, Size.X - TextSize.X - 4.0 * Unit));
+		TopLeft.Y = FMath::Clamp(TopLeft.Y, 4.0 * Unit, FMath::Max(4.0 * Unit, Size.Y - TextSize.Y - 4.0 * Unit));
+		const FLinearColor Color = Number.bCrit ? FLinearColor(1.f, 0.86f, 0.16f, Alpha) : FLinearColor(1.f, 1.f, 1.f, Alpha);
+		FSlateDrawElement::MakeText(OutDrawElements, ++Layer,
+			Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TopLeft)), Text, Font,
+			ESlateDrawEffect::NoPixelSnapping, Color);
+	}
+	return Layer;
 }
 
 int32 SWS2Hud::PaintHurtOverlay(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const
@@ -721,6 +788,7 @@ int32 SWS2Hud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry
 	}
 	BaseLayer = PaintHurtOverlay(OutDrawElements, AllottedGeometry, BaseLayer);
 	BaseLayer = PaintPerfectEvade(OutDrawElements, AllottedGeometry, BaseLayer, Now);
+	BaseLayer = PaintDamageNumbers(OutDrawElements, AllottedGeometry, BaseLayer);
 	if (MaterialFlights.IsEmpty() || !MaterialCounter.IsValid() || !State.IsValid() || State->bShopOpen || HasRunResult())
 	{
 		return BaseLayer;
@@ -935,6 +1003,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	AbilityShortcut = InArgs._AbilityShortcut;
 	EvadeShortcut = InArgs._EvadeShortcut;
 	MovementShortcut = InArgs._MovementShortcut;
+	GatherDamageNumbers = InArgs._GatherDamageNumbers;
 	OnPickShop = InArgs._OnPickShop;
 	OnRecycleShopWeapon = InArgs._OnRecycleShopWeapon;
 	OnFuseShopWeapons = InArgs._OnFuseShopWeapons;
@@ -1133,10 +1202,29 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						SNew(STextBlock)
 						.Text_Lambda([this] { return TimerText(); })
 						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 17.f : 12.f, false); })
-						.ColorAndOpacity_Lambda([this]
+						.ColorAndOpacity_Lambda([this]() -> FSlateColor
 						{
+							if (State.IsValid() && State->bCatchUpPulseActive)
+							{
+								return FSlateColor(CatchUpWarningColor);
+							}
 							return FSlateColor(State.IsValid() && State->Clock.Mode == EWS2WaveClockMode::Countdown ? AccentColor : LabelColor);
 						})
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(SBox)
+						.Visibility_Lambda([this]
+						{
+							return State.IsValid() && State->bCatchUpPulseActive
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+						})
+						[
+							FitMobileCenterLabel(SNew(STextBlock)
+							.Text_Lambda([this] { return CatchUpText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 16.f : 11.f, false); })
+							.ColorAndOpacity(CatchUpWarningColor))
+						]
 					]
 				)
 			]
@@ -2135,6 +2223,15 @@ FText SWS2Hud::TimerText() const
 	// separate mode. The automation test pins both texts without the widget.
 	return FText::FromString(WS2::WaveClock::FormatHud(State->Clock, State->Wave, State->bShopOpen,
 		State->bWaveActive, State->bLevelUp, bMobileLayout, State->AliveEnemies));
+}
+
+FText SWS2Hud::CatchUpText() const
+{
+	if (!State.IsValid() || !State->bCatchUpPulseActive)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2SpawnTelegraphVisual::CatchUpTimerLabel());
 }
 
 FText SWS2Hud::EnemyText() const

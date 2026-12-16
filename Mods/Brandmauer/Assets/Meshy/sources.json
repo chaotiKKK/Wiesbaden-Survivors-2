@@ -284,21 +284,96 @@
         "glb": "Mods/Brandmauer/Assets/Meshy/light_core.glb",
         "fbx": "Mods/Brandmauer/Assets/Meshy/light_core.fbx"
       }
+    },
+    "brandmauer_ordnungsgewehr": {
+      "slug": "brandmauer_ordnungsgewehr",
+      "task_id": "01a27f85-1b65-7425-aea3-9c61c1ecb17c",
+      "prompt": "a stylised low-poly parliamentary security rifle, long slender precision barrel with a brass muzzle brake, dark teal and charcoal receiver, warm amber accents, a narrow red stripe along the handguard, simple wooden stock, compact scope rail, side profile, barrel pointing right, stylised low-poly game asset, clean flat colours, warm amber and deep teal palette, soft painted highlights, no text, no logos, centred, isolated on plain background",
+      "category": "weapon",
+      "note": "Startwaffe: Ordnungsgewehr (CDU)",
+      "status": "SUCCEEDED",
+      "progress": 100,
+      "model_urls": {
+        "glb": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a27f85-1b65-7425-aea3-9c61c1ecb17c/output/model.glb?Expires=1798645392&Signature=Y0MlkV2czT3UJbfuPZYjIuDsN9Y8G58-OanxjNGK0AIO6qBV39h9Hngq4baWtMtLBKjUnfj1wA5RZAKXoWdHsVM6G5jjQY0Ysab8qMXc7ENZpWQ~zqEGdZ75Px5zkxk1xUUOG2ksgA6dNldjVojkkPfwBMmr5p~tNOKHqn75TyF~0sNfSO9OL1UtOz7XgnvTfuooj~k-JOYr8VMUgnWJWVPIoRdFhM4hxIsV-HxXrKw0FMCyvvrLd-Ukqe94P80sk~qRuqGhmVjEVZbM40u6L-QgFmN61MHkp5WJ742tDIbqVNkua90AYGZp4YGmGICXkhe62wjwtYGzgmBEjxZDnQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+        "fbx": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a27f85-1b65-7425-aea3-9c61c1ecb17c/output/model.fbx?Expires=1798645392&Signature=BOyVpsQb4pR1wuyYNREH1vECzcjO468uGuNh7DtZkmxH4AuextVDAUf2LzUNEQHROPYKFTfRazjcPfh7-r8wzKnjgLfEj6n1H54nHXVCx-v2l3aofOFsxlBWNZRzyOPpvPmf8P5r4gOD~xUAKpV3eh0kt8falpT8c5lUbXbS04fW0VbL1SIfYufJnWJxWpa04rJJci6ppSEWOwhdkOORjVYRLfDpuM5Nu-s4NfFQa~7eGeZtXKVdLoHjP3R9AkmB64DLhk1mJSlyxKoZytUIHKAFQiRTgpGmmdrXDIUZEC59I8X8FreCXvfm56PZWGYs551g8mhPrH8N1tKao0sH2A__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      },
+      "thumbnail_url": "https://assets.meshy.ai/6cac35a9-8cd8-4fad-9d73-57f95606de8d/tasks/01a27f85-1b65-7425-aea3-9c61c1ecb17c/output/preview.png?Expires=1798645392&Signature=kMSpG9GuVtziDSfabDEFvkc6UFMijQ7lq7R8eTTQlRXkIM5-5GqOxWKSibLXu3XIfKkHyfIUI4Es0mK2EGJrEJOhf06TtQiLRgRY1n0RCMCsTPMwpZLpz79FD-CRQKdDMjp8qovYiLkaL6SjWbcefBHjlrvVCZXZrRkvOV0KF2fKOjSP~dDuF9rbSLjtamGX6BvINY0FV4I-TP0q7~tXTaEcj4D1ho~wfiYvnZ8IPWGfK1YEjH6-dutNqRtWxqeIlhrjZaWbQfADAqUAYOgEPkn09k-gmphCT1--nMRVXKyg3CrJJuA9bjsWDOA~bYSQlBn5QtyVasMtDDEGkxvtfw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+      "credits": 15,
+      "files": {
+        "glb": "Mods/Brandmauer/Assets/Meshy/brandmauer_ordnungsgewehr.glb",
+        "fbx": "Mods/Brandmauer/Assets/Meshy/brandmauer_ordnungsgewehr.fbx"
+      },
+      "prepared": "Mods/Brandmauer/Assets/Meshy/SM_WS2Starter_brandmauer_ordnungsgewehr.glb",
+      "prepared_note": "Rohmodell um 180 Grad gedreht, damit die Mündung nach +X zeigt."
     }
   },
   "note": "regenerated with meshy-t2.5 Smart Topology (game-asset face budget)",
   "balance_before": {
-    "balance": 4575,
-    "monthly_credits": 3525,
+    "balance": 3385,
+    "monthly_credits": 2335,
     "permanent_credits": 1050,
     "monthly_resets_at": 1798389292000
   },
   "balance_after": {
-    "balance": 4350,
-    "monthly_credits": 3300,
+    "balance": 3370,
+    "monthly_credits": 2320,
     "permanent_credits": 1050,
     "monthly_resets_at": 1798389292000
   },
-  "credits_spent": 45,
-  "generator": "Meshy API v2 /openapi/v2/text-to-3d, ai_model=meshy-7, texture_model=meshy-7"
+  "credits_spent": 240,
+  "generator": "Meshy API v2 /openapi/v2/text-to-3d, ai_model=meshy-7, texture_model=meshy-7",
+  "charges": [
+    {
+      "label": "initial",
+      "assets": [
+        "automaton_enemy",
+        "ballot_box",
+        "ballot_card",
+        "cloth_banner",
+        "emblem_shield",
+        "env_bench",
+        "env_chandelier",
+        "env_podium",
+        "env_press_tower",
+        "light_construct",
+        "light_core",
+        "light_wall",
+        "parliament_arena",
+        "shield_automaton",
+        "splitter_runner"
+      ],
+      "balance_before": {
+        "balance": 4575,
+        "monthly_credits": 3525,
+        "permanent_credits": 1050,
+        "monthly_resets_at": 1798389292000
+      },
+      "balance_after": {
+        "balance": 4350,
+        "monthly_credits": 3300,
+        "permanent_credits": 1050,
+        "monthly_resets_at": 1798389292000
+      },
+      "credits_spent": 225
+    },
+    {
+      "label": "weapon",
+      "assets": [
+        "brandmauer_ordnungsgewehr"
+      ],
+      "balance_before": {
+        "balance": 3385,
+        "monthly_credits": 2335,
+        "permanent_credits": 1050,
+        "monthly_resets_at": 1798389292000
+      },
+      "balance_after": {
+        "balance": 3370,
+        "monthly_credits": 2320,
+        "permanent_credits": 1050,
+        "monthly_resets_at": 1798389292000
+      },
+      "credits_spent": 15
+    }
+  ]
 }

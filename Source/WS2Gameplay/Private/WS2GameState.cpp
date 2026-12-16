@@ -91,6 +91,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, NextWaveStartsAt);
 	DOREPLIFETIME(AWS2GameState, WaveDuration);
 	DOREPLIFETIME(AWS2GameState, bWaveActive);
+	DOREPLIFETIME(AWS2GameState, bCatchUpPulseActive);
 	DOREPLIFETIME(AWS2GameState, Kills);
 	DOREPLIFETIME(AWS2GameState, Materials);
 	DOREPLIFETIME(AWS2GameState, bPersonalMaterials);
@@ -140,6 +141,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.Clock = WaveClock;
 	OutState.WaveDuration = WaveDuration;
 	OutState.bWaveActive = bWaveActive;
+	OutState.bCatchUpPulseActive = bCatchUpPulseActive;
 	OutState.Kills = Kills;
 	OutState.bPersonalMaterials = bPersonalMaterials;
 	OutState.Materials = bPersonalMaterials ? 0 : Materials;

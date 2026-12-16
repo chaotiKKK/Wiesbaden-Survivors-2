@@ -654,12 +654,17 @@ void AWS2GameMode::StartRun()
 	SoloRunId = Resume ? Resume->RunId : FGuid::NewGuid();
 	if (!Resume)
 	{
+		State.Level = 1;
+		State.Xp = 0;
+		State.XpNext = WS2::Progression::NextLevelXp(1);
 		// An explicit strategy-proof seed gives the same merchant sequence;
 		// without it a run keeps a fresh merchant draw like normal play.
 		int32 ProofRunSeed = 0;
 		if (FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofrunseed="), ProofRunSeed))
 		{
 			SoloRunId = FGuid(0x57533232, 0x42616C61, 0x6E636550, static_cast<uint32>(ProofRunSeed));
+			// Dodge rolls use the global RNG; seed it so a proof seed is repeatable.
+			FMath::RandInit(ProofRunSeed);
 		}
 	}
 	bRunStarted = true;
@@ -1530,6 +1535,13 @@ void AWS2GameMode::UpdateNetState()
 	NetState->WaveClock = State.Clock;
 	NetState->WaveDuration = State.WaveDuration;
 	NetState->bWaveActive = State.bWaveActive;
+	const bool bCatchUpPulseActive = Director && Director->IsWaveActive() && Director->IsCatchUpPulseActive();
+	if (NetState->bCatchUpPulseActive != bCatchUpPulseActive)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("WAVE CATCHUP PULSE wave=%d active=%d"),
+			State.Wave, bCatchUpPulseActive ? 1 : 0));
+	}
+	NetState->bCatchUpPulseActive = bCatchUpPulseActive;
 	NetState->Kills = State.Kills;
 	NetState->Materials = State.Materials;
 	NetState->bPersonalMaterials = State.bPersonalMaterials;
@@ -2833,7 +2845,10 @@ void AWS2GameMode::OnWaveCleared(bool bBossDefeated)
 	{
 		// Let the defeat impulse play before the shop or result covers the arena.
 		const float Duration = WS2CameraImpact::Profile(EWS2CameraImpactKind::BossDown).Duration;
-		BossWaveClearAt = FPlatformTime::Seconds() + Duration + 0.05;
+		// Deterministic proof runs must not let wall-clock jitter shift the shop
+		// opening and with it the next wave's start time.
+		BossWaveClearAt = (bCampaignProofDeterministic && GetWorld()
+			? GetWorld()->GetTimeSeconds() : FPlatformTime::Seconds()) + Duration + 0.05;
 		if (WS2CameraImpact::TraceEnabled())
 		{
 			WS2PackageTrace::Write(FString::Printf(TEXT("CAMERA IMPACT BOSS CLEAR wave=%d"), State.Wave));
@@ -3561,6 +3576,11 @@ void AWS2GameMode::FlushCameraImpact(double Now)
 void AWS2GameMode::RequestHitStop(float Seconds)
 {
 	if (GetNetMode() != NM_Standalone || !bRunStarted || bShopOpen || HasFinishedRun() || Seconds <= 0.f)
+	{
+		return;
+	}
+	// A deterministic proof run must not depend on wall-clock hit-stop timing.
+	if (bCampaignProofDeterministic)
 	{
 		return;
 	}

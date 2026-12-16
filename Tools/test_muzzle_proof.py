@@ -21,8 +21,9 @@ def make_valid_log() -> str:
     ]
     for index in range(45):
         lines.append(
-            f"MUZZLE PROOF WEAPON idx={index} id=w{index} fired=1 rendered_set=1 "
-            "forward=1 emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000"
+            f"MUZZLE PROOF WEAPON idx={index} id=w{index} kind=projectile flash=1 fired=1 "
+            "rendered_set=1 forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000"
         )
     for chain in ("blitzableiter", "tesla", "leg_neroberg"):
         lines.append(
@@ -54,10 +55,18 @@ def make_valid_log() -> str:
         "MUZZLE PROOF LIVE tag=run sample=8 t=2.8 streams=1 alive=4 switched=1 start_delta=0.1 tip_delta=0.000",
         "MUZZLE PROOF LIVE RESULT samples=11 max_streams=2 max_start_delta=1.715 max_tip_delta=0.000 switched=1",
     ])
-    for index in range(60):
-        lines.append(f"MUZZLE PROOF SHOT name=shot-{index} requested=1")
+    shot_names = [f"weapon-{index:02d}-w{index}" for index in range(45)]
+    shot_names += ["weapon-40-dart-held", "weapon-41-getraenkekisten-held"]
+    shot_names += list(proof.RING_SHOT_NAMES)
+    shot_names += [proof.INGAME_SHOT_NAME]
+    shot_names += [f"chain-{chain}" for chain in proof.CHAIN_IDS]
+    shot_names += [f"fused-{recipe}" for recipe in proof.FUSED_RECIPES]
+    shot_names += [proof.ABILITY_SHOT_NAME, proof.LIVE_SHOT_NAME]
+    assert len(shot_names) == 62, len(shot_names)
+    for name in shot_names:
+        lines.append(f"MUZZLE PROOF SHOT name={name} requested=1")
     lines.extend([
-        "MUZZLE PROOF RESULT weapons=45 chains=3 fused=5 shots_requested=60 shots_verified=60 "
+        "MUZZLE PROOF RESULT weapons=45 chains=3 fused=5 shots_requested=62 shots_verified=62 "
         "live_samples=11 live_max_streams=2 live_max_start_delta=1.715 live_max_tip_delta=0.000 real=29.808",
     ])
     return "\n".join(lines) + "\n"
@@ -74,7 +83,7 @@ class MuzzleProofParserTest(unittest.TestCase):
 
     def test_missing_shot_fails(self) -> None:
         text = "\n".join(line for line in make_valid_log().splitlines()
-                         if line != "MUZZLE PROOF SHOT name=shot-0 requested=1") + "\n"
+                         if line != "MUZZLE PROOF SHOT name=weapon-00-w0 requested=1") + "\n"
         errors = proof.check_log_text(text)
         self.assertTrue(any("shots" in error for error in errors), errors)
 
@@ -111,9 +120,11 @@ class MuzzleProofParserTest(unittest.TestCase):
 
     def test_weapon_delta_fails(self) -> None:
         text = make_valid_log().replace(
-            "MUZZLE PROOF WEAPON idx=3 id=w3 fired=1 rendered_set=1 forward=1 "
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
             "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
-            "MUZZLE PROOF WEAPON idx=3 id=w3 fired=1 rendered_set=1 forward=1 "
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
             "emitter_rendered_delta=0.0000 fire_rendered_delta=0.5000",
         )
         errors = proof.check_log_text(text)
@@ -121,18 +132,106 @@ class MuzzleProofParserTest(unittest.TestCase):
 
     def test_ranged_weapon_missing_flash_fails(self) -> None:
         text = make_valid_log().replace(
-            "MUZZLE PROOF WEAPON idx=3 id=w3 fired=1 rendered_set=1 forward=1 "
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
             "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
-            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=hitscan flash=0 fired=1 rendered_set=1 forward=1 "
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=hitscan flash=0 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
             "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
         )
         errors = proof.check_log_text(text)
         self.assertTrue(any("flash=0 expected 1" in error for error in errors), errors)
 
+    def test_missing_kind_and_flash_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+            "MUZZLE PROOF WEAPON idx=3 id=w3 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("missing kind" in error for error in errors), errors)
+        self.assertTrue(any("missing flash" in error for error in errors), errors)
+
+    def test_missing_flash_key_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("missing flash" in error for error in errors), errors)
+
+    def test_non_melee_zero_emitter_bypass_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=1 axis_error=0.5000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("zero_emitter=1 is only allowed for melee" in error for error in errors), errors)
+        self.assertTrue(any("axis_error" in error for error in errors), errors)
+
+    def test_weapon_missing_rendered_emitter_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=0 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("rendered_set=0 expected 1" in error for error in errors), errors)
+
+    def test_weapon_axis_error_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.0000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+            "MUZZLE PROOF WEAPON idx=3 id=w3 kind=projectile flash=1 fired=1 rendered_set=1 "
+            "forward=1 zero_emitter=0 axis_error=0.5000 "
+            "emitter_rendered_delta=0.0000 fire_rendered_delta=0.0000",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("axis_error" in error for error in errors), errors)
+
+    def test_live_start_delta_fails(self) -> None:
+        text = make_valid_log().replace(
+            "live_max_start_delta=1.715",
+            "live_max_start_delta=3.500",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("live_max_start_delta" in error for error in errors), errors)
+
+    def test_missing_held_shot_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF SHOT name=weapon-40-dart-held requested=1",
+            "MUZZLE PROOF SHOT name=weapon-40-dart requested=1",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("held shots" in error for error in errors), errors)
+
+    def test_missing_category_shot_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF SHOT name=ability-water-stream requested=1",
+            "MUZZLE PROOF SHOT name=extra-shot requested=1",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("ability=0 expected 1" in error for error in errors), errors)
+
     def test_missing_screenshot_marker_fails(self) -> None:
         text = make_valid_log().replace(
-            "MUZZLE PROOF SHOT name=shot-1 requested=1",
-            "MUZZLE PROOF SHOT missing=shot-1.png real=3.000\nMUZZLE PROOF SHOT name=shot-1 requested=1",
+            "MUZZLE PROOF SHOT name=weapon-01-w1 requested=1",
+            "MUZZLE PROOF SHOT missing=weapon-01-w1.png real=3.000\nMUZZLE PROOF SHOT name=weapon-01-w1 requested=1",
         )
         errors = proof.check_log_text(text)
         self.assertTrue(any("missing" in error for error in errors), errors)

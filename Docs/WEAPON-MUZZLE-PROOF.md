@@ -19,7 +19,7 @@ und startet mit `-ws2muzzleproof=1`.
 ```
 
 Ergebnis: `Saved/WS2/MuzzleProof/muzzle_proof.log`, `run.log`,
-`runtime.trace` und `shots/` (60 Aufnahmen). Der Lauf endet selbst mit Exit 0.
+`runtime.trace` und `shots/` (62 Aufnahmen). Der Lauf endet selbst mit Exit 0.
 Etwa 30 s einplanen.
 
 ## Shipping / entpacktes Paket
@@ -54,11 +54,26 @@ Log. Das Skript braucht nur Python 3.9 oder neuer und die Standardbibliothek.
 
 Geprüft werden 45 Waffen, 3 Kettenwaffen, 5 Fusionsrezepte, die
 Wasserfähigkeit, je zwei Strahlen in beiden Testimpulsen und in der laufenden
-Welle, der Waffenwechsel im Strahl und 60 eindeutige Aufnahmen. Bei vorhandenem
-`kind=` verlangt der Parser für Fernkampf-Kinds zusätzlich `flash=1` (außer
-`dart`, `getraenkekisten` und `giftblick`) und für `kind=stream` `stream=1`.
-Jede Zeile liefert `MUZZLE_PROOF_OK ...` mit Exit 0 oder
-`MUZZLE_PROOF_FAIL ...` mit den einzelnen Fehlern und Exit 1.
+Welle und der Waffenwechsel im Strahl. Die 62 Aufnahmen ergeben sich aus dem
+Proof-Umfang: 45 Waffen, 2 zusätzliche `held`-Aufnahmen (Dart und
+Getränkekisten), 4 Ring-/Schlauch-Aufnahmen, 1 Ingame-Aufnahme, 3
+Kettenwaffen, 5 Fusionsrezepte, 1 Wasserfähigkeits-Aufnahme und 1
+Live-Aufnahme (`45 + 2 + 4 + 1 + 3 + 5 + 1 + 1 = 62`).
+
+Der Parser verlangt für jede Waffenzeile `kind` und `flash` sowie
+`rendered_set=1` für alle Waffen außer den bewusst mesh-losen Fällen `knife`,
+`kettensaege`, `dart` und `getraenkekisten`. Falls `rendered_set=1`, müssen
+`forward=1`, `emitter_rendered_delta` und `fire_rendered_delta` innerhalb von
+0,05 cm liegen. `zero_emitter=1` ist nur für Melee-Waffen erlaubt; für alle
+anderen Waffen (`zero_emitter=0`) muss `axis_error` innerhalb von ±0,05 cm
+liegen. Für Fernkampf-Kinds verlangt der Parser `flash=1` (außer `dart`,
+`getraenkekisten` und `giftblick`) und für `kind=stream` `stream=1`. Für die
+laufende Welle gilt unverändert `live_max_start_delta <= 3,0 cm`. Zusätzlich
+prüft der Parser die Aufnahme-Kategorien: 2 `held`-Aufnahmen, 4 Ring-/Hose-,
+1 Ingame-, 3 Ketten-, 5 Fused-, 1 Ability- und 1 Live-Aufnahme sowie 47
+Waffenaufnahmen (45 Waffen plus 2 `held`-Aufnahmen). Jede Zeile liefert
+`MUZZLE_PROOF_OK ...` mit Exit 0 oder `MUZZLE_PROOF_FAIL ...` mit den
+einzelnen Fehlern und Exit 1.
 
 `python -m unittest Tools.test_muzzle_proof` prüft Parser und CLI mit einem
 synthetischen gültigen Log und mehreren Fehlerfällen.
@@ -71,7 +86,12 @@ synthetischen gültigen Log und mehreren Fehlerfällen.
 4. Fünf Fusionsrezepte (Darts sind geworfen und haben kein Rohr).
 5. Wasserstrahl der Heldenfähigkeit.
 6. Laufende Welle mit Dauerfeuer auf zwei Schläuchen und Waffenwechsel im
-   Strahl.
+   Strahl. Im Waffenwechsel-Frame wird bewusst nicht gesamplet: Zu diesem
+   Zeitpunkt enthält `ActiveWeaponFx` noch den alten Löschwasserstrahl von
+   Slot 1, während Slot 1 bereits die Pistole trägt. Eine Probe in diesem
+   Frame würde den Start des vorherigen Weapons statt den echten Startframe
+   des neuen Loadouts messen. Der Proof wartet 0,05 s und samplet dann; die
+   Schwelle `live_max_start_delta <= 3,0 cm` bleibt unverändert.
 
 ## Regeln
 

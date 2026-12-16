@@ -22,6 +22,7 @@ class AWS2PlayerPawn;
 class UTouchInterface;
 class UWS2LanReconnectClientSubsystem;
 struct FWS2AbilityScreenPath;
+struct FWS2DamageNumberView;
 namespace WS2Update { struct FRelease; }
 enum class EWS2AbilityPathLayer : uint8;
 
@@ -190,6 +191,7 @@ private:
 
 	void RefreshHudState();
 	void UpdateHudCapture();
+	void UpdateDamageNumberCapture();
 	void PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus);
 	void ShowStudioIntro();
 	/** Optional visual mod start; only reached through -ws2brandmauer=1. */
@@ -243,6 +245,10 @@ private:
 	void StepTitleMenuUiTest();
 	void StepTitleFocusUiTest();
 	void FinishTitleMenuUiTest();
+	/** Dev-only: -ws2menutest clicks through Solo, Multiplayer and Brandmauer menus. */
+	void TickMenuUiTest();
+	/** Dev-only: -ws2shopclicktest buys, rerolls, reserves and closes the shop by real Slate click. */
+	void TickShopUiTest(const AWS2GameState* NetState);
 	TMap<FName, TSharedPtr<SButton>> UiTestButtons;
 	TArray<FName> UiTestOrder;
 	int32 UiTestIndex = 0;
@@ -270,6 +276,7 @@ private:
 	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;
 	void AppendLocalBladePath(const AWS2PlayerPawn& LocalPawn, TArray<FWS2AbilityScreenPath>& Paths) const;
 	TOptional<FVector2D> ProjectHudPosition(const FVector& WorldPosition) const;
+	void GatherDamageNumbers(TArray<FWS2DamageNumberView>& Out) const;
 	void GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& Paths, EWS2AbilityPathLayer PathLayer) const;
 	bool AppendLocalDamageCuePaths(const AWS2GameState& NetState, TArray<FWS2AbilityScreenPath>& Paths) const;
 	void CaptureLocalDamageCue(const AWS2GameState* NetState);
@@ -304,10 +311,12 @@ private:
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
 	TSharedPtr<SWidget> MobileTouchWidget;
+	uint32 LastHudDamageNumberRevision = 0;
 	double HudCaptureFirstSampleAt = -1.0;
 	double HudCaptureReadyAt = -1.0;
 	bool bHudCaptureShadersFinished = false;
 	bool bHudCaptureRequested = false;
+	bool bDamageNumberCaptureRequested = false;
 	TSharedPtr<SWidget> MobileMenuWidget;
 	WS2Touch::FLayout TouchLayout;
 	WS2Touch::FHoldState TouchHold;

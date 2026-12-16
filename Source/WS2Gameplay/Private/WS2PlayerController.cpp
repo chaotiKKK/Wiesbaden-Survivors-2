@@ -80,7 +80,6 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
-#include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
 #include "WS2BrandmauerScreen.h"
 #include "WS2CameraInputProof.h"
@@ -1300,27 +1299,6 @@ namespace
 				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 16.f); })
 				.WrapTextAt(bTouch ? 920.f : 550.f)
 			];
-	}
-
-	TSharedRef<SWidget> MakeDanceModeControl(UWorld* World, bool bTouch)
-	{
-		return MakeSettingControl(World,
-			TAttribute<FText>::CreateLambda([]()
-			{
-				return FText::FromString(WS2Settings::DanceModeEnabled()
-					? TEXT("TANZMODUS  ·  AN") : TEXT("TANZMODUS  ·  AUS"));
-			}),
-			FSimpleDelegate::CreateLambda([World]()
-			{
-				WS2Settings::ToggleDanceMode();
-				if (AWS2GameMode* GameMode = World ? World->GetAuthGameMode<AWS2GameMode>() : nullptr)
-				{
-					if (AWS2Arena* Arena = GameMode->GetArena())
-					{
-						Arena->SetDanceMode(WS2Settings::DanceModeEnabled());
-					}
-				}
-			}), bTouch);
 	}
 
 #if PLATFORM_WINDOWS
@@ -2591,6 +2569,16 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 		ShowHud(HudState);
 	}
 	UpdateHudCapture();
+	UpdateDamageNumberCapture();
+	if (IsLocalController() && HudWidget.IsValid() && GetWorld())
+	{
+		const TActorIterator<AWS2Crowd> It(GetWorld());
+		if (It && It->GetDamageNumberRevision() != LastHudDamageNumberRevision)
+		{
+			LastHudDamageNumberRevision = It->GetDamageNumberRevision();
+			HudWidget->NotifyDamageNumber();
+		}
+	}
 	// A new incoming-damage cue drives the screen wash; direction stays with the
 	// projected damage arc. Only the local pawn produces cues, so co-op partners
 	// never flash their team-mate's screen.
@@ -2631,6 +2619,19 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateHudOverlayInput();
+#if !UE_BUILD_SHIPPING
+	if (IsLocalController() && FSlateApplication::IsInitialized())
+	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2menutest")))
+		{
+			TickMenuUiTest();
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2shopclicktest")))
+		{
+			TickShopUiTest(NetState);
+		}
+	}
+#endif
 	UpdateLanChat(NetState);
 	UpdateMobileTouchControls(NetState);
 	UpdateRunOutcomeProof(NetState);
@@ -2885,6 +2886,58 @@ void AWS2PlayerController::UpdateHudCapture()
 #endif
 }
 
+void AWS2PlayerController::UpdateDamageNumberCapture()
+{
+#if !UE_BUILD_SHIPPING
+	static const FString CapturePath = []()
+	{
+		FString Value;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("ws2damagenumbershot="), Value) || Value.IsEmpty())
+		{
+			return FString();
+		}
+		return FPaths::ConvertRelativePathToFull(Value);
+	}();
+	if (CapturePath.IsEmpty() || bDamageNumberCaptureRequested || !HudWidget.IsValid() || !HudState.IsValid()
+		|| HudState->bShopOpen || HasRunOutcome() || FScreenshotRequest::IsScreenshotRequested())
+	{
+		return;
+	}
+	TArray<FWS2DamageNumberView> Active;
+	GatherDamageNumbers(Active);
+	int32 NormalCount = 0;
+	int32 CritCount = 0;
+	float MaxNormalAge = 0.f;
+	float MaxCritAge = 0.f;
+	for (const FWS2DamageNumberView& Number : Active)
+	{
+		if (Number.Age > 0.42f)
+		{
+			continue;
+		}
+		if (Number.bCrit)
+		{
+			++CritCount;
+			MaxCritAge = FMath::Max(MaxCritAge, Number.Age);
+		}
+		else
+		{
+			++NormalCount;
+			MaxNormalAge = FMath::Max(MaxNormalAge, Number.Age);
+		}
+	}
+	if (NormalCount < 1 || CritCount < 1)
+	{
+		return;
+	}
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(CapturePath), true);
+	FScreenshotRequest::RequestScreenshot(CapturePath, true, false);
+	bDamageNumberCaptureRequested = true;
+	UE_LOG(LogWS2Net, Display, TEXT("DAMAGE NUMBER CAPTURE file=%s normal=%d crit=%d normalAge=%.2f critAge=%.2f"),
+		*CapturePath, NormalCount, CritCount, MaxNormalAge, MaxCritAge);
+#endif
+}
+
 void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 {
 	if (InState.IsValid())
@@ -2933,7 +2986,8 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
 		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
 		.OnLeaveRun_UObject(this, &AWS2PlayerController::LeaveFinishedRun)
-		.GatherAbilityPaths_UObject(this, &AWS2PlayerController::GatherAbilityCuePaths);
+		.GatherAbilityPaths_UObject(this, &AWS2PlayerController::GatherAbilityCuePaths)
+		.GatherDamageNumbers_UObject(this, &AWS2PlayerController::GatherDamageNumbers);
 	GEngine->GameViewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);
 	bHudCreated = true;
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
@@ -3605,6 +3659,55 @@ FText AWS2PlayerController::GetMaterialPickupText() const
 {
 	return MaterialPickupUntil > 0.0 && FPlatformTime::Seconds() < MaterialPickupUntil
 		? MaterialPickupText : FText::GetEmpty();
+}
+
+void AWS2PlayerController::GatherDamageNumbers(TArray<FWS2DamageNumberView>& Out) const
+{
+	if (!IsLocalController() || !GetWorld() || bMenuVisible || PauseWidget.IsValid() || HasRunOutcome()
+		|| !HudState.IsValid() || HudState->bShopOpen)
+	{
+		return;
+	}
+	int32 Width = 0;
+	int32 Height = 0;
+	GetViewportSize(Width, Height);
+	if (Width <= 0 || Height <= 0)
+	{
+		return;
+	}
+	const AWS2Crowd* Crowd = nullptr;
+	const TActorIterator<AWS2Crowd> It(GetWorld());
+	if (It)
+	{
+		Crowd = *It;
+	}
+	if (!Crowd)
+	{
+		return;
+	}
+	constexpr double Lifetime = 0.78;
+	const double Now = FPlatformTime::Seconds();
+	for (const AWS2Crowd::FDamageNumber& Number : Crowd->GetDamageNumbers())
+	{
+		const double Age = Now - Number.StartedAt;
+		if (Age < 0.0 || Age >= Lifetime)
+		{
+			continue;
+		}
+		FVector2D ScreenPosition;
+		if (!ProjectWorldLocationToScreen(Number.WorldLocation, ScreenPosition) || ScreenPosition.ContainsNaN()
+			|| !FMath::IsWithinInclusive(ScreenPosition.X, 0.0, static_cast<double>(Width))
+			|| !FMath::IsWithinInclusive(ScreenPosition.Y, 0.0, static_cast<double>(Height)))
+		{
+			continue;
+		}
+		FWS2DamageNumberView& View = Out.AddDefaulted_GetRef();
+		View.ViewportPosition = FVector2D(ScreenPosition.X / Width, ScreenPosition.Y / Height);
+		View.Amount = Number.Amount;
+		View.Radius = Number.Radius;
+		View.Age = static_cast<float>(Age);
+		View.bCrit = Number.bCrit;
+	}
 }
 
 TOptional<FVector2D> AWS2PlayerController::GetLocalPlayerMarkerPosition() const
@@ -5306,6 +5409,859 @@ void AWS2PlayerController::FinishTitleMenuUiTest()
 	bUiTestRunning = false;
 	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DONE"));
 }
+
+namespace
+{
+	struct FWS2TestButton
+	{
+		TSharedPtr<SButton> Button;
+		TArray<FString> Texts;
+	};
+
+	void CollectTestTexts(const TSharedRef<SWidget>& Widget, TArray<FString>& Out)
+	{
+		if (Widget->GetType() == FName(TEXT("STextBlock")))
+		{
+			const FString Text = StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString().TrimStartAndEnd();
+			if (!Text.IsEmpty())
+			{
+				Out.Add(Text);
+			}
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				CollectTestTexts(Children->GetChildAt(Index), Out);
+			}
+		}
+	}
+
+	void CollectMenuButtons(const TSharedRef<SWidget>& Widget, TArray<FWS2TestButton>& Out)
+	{
+		if (!Widget->GetVisibility().IsVisible())
+		{
+			return;
+		}
+		const FName WidgetType = Widget->GetType();
+		if (WidgetType == FName(TEXT("SButton")) || WidgetType == FName(TEXT("SWS2FocusButton")))
+		{
+			TSharedRef<SButton> Button = StaticCastSharedRef<SButton>(Widget);
+			const FVector2D Size = Button->GetTickSpaceGeometry().GetAbsoluteSize();
+			if (Size.X > 1.0 && Size.Y > 1.0)
+			{
+				FWS2TestButton Entry;
+				Entry.Button = Button;
+				CollectTestTexts(Widget, Entry.Texts);
+				Out.Add(MoveTemp(Entry));
+			}
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				CollectMenuButtons(Children->GetChildAt(Index), Out);
+			}
+		}
+	}
+
+	TSharedPtr<SButton> FindTestButton(const TSharedRef<SWidget>& Root, const FString& Label, bool bContains = false)
+	{
+		TArray<FWS2TestButton> Buttons;
+		CollectMenuButtons(Root, Buttons);
+		for (const FWS2TestButton& Entry : Buttons)
+		{
+			for (const FString& Text : Entry.Texts)
+			{
+				if (bContains ? Text.Contains(Label, ESearchCase::IgnoreCase) : Text.Equals(Label, ESearchCase::IgnoreCase))
+				{
+					return Entry.Button;
+				}
+			}
+		}
+		return nullptr;
+	}
+
+	FString TestButtonText(const TSharedPtr<SButton>& Button)
+	{
+		if (!Button.IsValid())
+		{
+			return FString();
+		}
+		TArray<FString> Texts;
+		CollectTestTexts(Button.ToSharedRef(), Texts);
+		return FString::Join(Texts, TEXT(" | "));
+	}
+
+	FString DescribeMenuButtons(const TSharedRef<SWidget>& Root)
+	{
+		TArray<FWS2TestButton> Buttons;
+		CollectMenuButtons(Root, Buttons);
+		TArray<FString> Labels;
+		for (const FWS2TestButton& Entry : Buttons)
+		{
+			Labels.Add(FString::Printf(TEXT("%s[%s]"), *FString::Join(Entry.Texts, TEXT("/")),
+				Entry.Button->IsEnabled() ? TEXT("on") : TEXT("off")));
+		}
+		return FString::Join(Labels, TEXT("; "));
+	}
+
+	TSharedPtr<SScrollBox> FindTestScrollBox(const TSharedRef<SWidget>& Widget)
+	{
+		if (Widget->GetType() == FName(TEXT("SScrollBox")))
+		{
+			return StaticCastSharedRef<SScrollBox>(Widget);
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				if (TSharedPtr<SScrollBox> Found = FindTestScrollBox(Children->GetChildAt(Index)))
+				{
+					return Found;
+				}
+			}
+		}
+		return nullptr;
+	}
+
+	bool CheckTestButton(const TSharedPtr<SButton>& Button, const TCHAR* Tag, const FString& Label)
+	{
+		if (!Button.IsValid())
+		{
+			UE_LOG(LogTemp, Display, TEXT("WS2 TEST BUTTON tag=%s label=%s missing=1"), Tag, *Label);
+			return false;
+		}
+		const FGeometry Geometry = Button->GetTickSpaceGeometry();
+		const FVector2D Size = Geometry.GetAbsoluteSize();
+		const FVector2D Center = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5));
+		FVector2D ViewSize(0.0, 0.0);
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->GetViewportSize(ViewSize);
+		}
+		const bool bInside = Center.X >= 0.0 && Center.Y >= 0.0 && Center.X <= ViewSize.X && Center.Y <= ViewSize.Y;
+		const bool bEnabled = Button->IsEnabled();
+		UE_LOG(LogTemp, Display, TEXT("WS2 TEST BUTTON tag=%s label=%s text=\"%s\" center=%.1f,%.1f size=%.1f,%.1f view=%.0f,%.0f inside=%d enabled=%d"),
+			Tag, *Label, *TestButtonText(Button), Center.X, Center.Y, Size.X, Size.Y, ViewSize.X, ViewSize.Y,
+			bInside ? 1 : 0, bEnabled ? 1 : 0);
+		return bInside && bEnabled && Size.X >= 2.0 && Size.Y >= 2.0;
+	}
+
+	bool ClickTestButton(const TSharedPtr<SButton>& Button, const TCHAR* Tag, const FString& Label)
+	{
+		if (!CheckTestButton(Button, Tag, Label))
+		{
+			UE_LOG(LogTemp, Display, TEXT("WS2 TEST FAIL tag=%s label=%s reason=not_clickable"), Tag, *Label);
+			return false;
+		}
+		const FGeometry Geometry = Button->GetTickSpaceGeometry();
+		const FVector2D Center = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5));
+		FPointerEvent MoveEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
+		Button->OnMouseEnter(Geometry, MoveEvent);
+		const bool bHover = Button->IsHovered();
+		const FWidgetPath HitPath = FSlateApplication::Get().LocateWindowUnderMouse(Center,
+			FSlateApplication::Get().GetInteractiveTopLevelWindows(), false, 0);
+		const bool bHitButton = HitPath.ContainsWidget(Button.Get());
+		UE_LOG(LogTemp, Display, TEXT("WS2 TEST HIT tag=%s label=%s hitButton=%d pathValid=%d path=%s"),
+			Tag, *Label, bHitButton ? 1 : 0, HitPath.IsValid() ? 1 : 0, *HitPath.ToString().Left(220));
+		TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(Button.ToSharedRef());
+		TSharedPtr<FGenericWindow> PlatformWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+		TSet<FKey> Pressed;
+		Pressed.Add(EKeys::LeftMouseButton);
+		FPointerEvent DownEvent(0, Center, Center, Pressed, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bDown = FSlateApplication::Get().ProcessMouseButtonDownEvent(PlatformWindow, DownEvent);
+		const bool bHoverAfterDown = Button->IsHovered();
+		FPointerEvent UpEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bUp = FSlateApplication::Get().ProcessMouseButtonUpEvent(UpEvent);
+		UE_LOG(LogTemp, Display, TEXT("WS2 TEST CLICK tag=%s label=%s hover=%d hoverAfterDown=%d down=%d up=%d"),
+			Tag, *Label, bHover ? 1 : 0, bHoverAfterDown ? 1 : 0, bDown ? 1 : 0, bUp ? 1 : 0);
+		return bDown && bUp;
+	}
+}
+
+void AWS2PlayerController::TickMenuUiTest()
+{
+	static int32 Stage = 0;
+	static double NextAt = 0.0;
+	static double FirstSeenAt = 0.0;
+	static int32 Fails = 0;
+	static bool bSoloScrolled = false;
+	static bool bMultiScrolled = false;
+	static TSharedPtr<SButton> ArenaButton;
+	static FString ArenaBefore;
+	const double Now = FPlatformTime::Seconds();
+	if (Now < NextAt || Stage >= 100)
+	{
+		return;
+	}
+	if (FirstSeenAt == 0.0)
+	{
+		FirstSeenAt = Now;
+	}
+	auto Stop = [this](int32 bPass)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST RESULT pass=%d fails=%d"), bPass ? 1 : 0, Fails);
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST DONE"));
+		Stage = 100;
+		NextAt = 1e18;
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+	};
+	auto Fail = [this](const TCHAR* Reason)
+	{
+		++Fails;
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST FAIL stage=%d reason=%s"), Stage, Reason);
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST RESULT pass=0 fails=%d"), Fails);
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST DONE"));
+		Stage = 100;
+		NextAt = 1e18;
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+	};
+	if (Now - FirstSeenAt > (Stage == 0 ? 45.0 : 150.0))
+	{
+		Fail(TEXT("timeout"));
+		return;
+	}
+	if (!MenuWidget.IsValid() || !bMenuVisible)
+	{
+		return;
+	}
+	const TSharedRef<SWidget> Root = MenuWidget.ToSharedRef();
+	auto Check = [this, &Root](const TCHAR* Label) -> bool
+	{
+		return CheckTestButton(FindTestButton(Root, Label), TEXT("menu"), Label);
+	};
+	auto Click = [this](const TCHAR* Label) -> bool
+	{
+		return ClickTestButton(FindTestButton(MenuWidget.ToSharedRef(), Label), TEXT("menu"), Label);
+	};
+	auto LogMenu = [this, &Root](const TCHAR* Phase)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST PHASE %s buttons=%s"), Phase, *DescribeMenuButtons(Root));
+	};
+	const auto Require = [this, &Fail](std::initializer_list<bool> Results, const TCHAR* Reason) -> bool
+	{
+		for (const bool bResult : Results)
+		{
+			if (!bResult)
+			{
+				Fail(Reason);
+				return false;
+			}
+		}
+		return true;
+	};
+
+	switch (Stage)
+	{
+	case 0:
+	{
+		TSharedPtr<SButton> Solo = FindTestButton(Root, TEXT("EINZELSPIELER"));
+		if (!Solo.IsValid())
+		{
+			return;
+		}
+		LogMenu(TEXT("title"));
+		if (!ClickTestButton(Solo, TEXT("menu"), TEXT("EINZELSPIELER")))
+		{
+			Fail(TEXT("click_solo"));
+			return;
+		}
+		Stage = 1;
+		NextAt = Now + 0.9;
+		return;
+	}
+	case 1:
+	{
+		if (!bSoloScrolled)
+		{
+			LogMenu(TEXT("solo"));
+			const bool bOk = Require({Check(TEXT("Leonidas")), Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))},
+				TEXT("solo_controls_missing"));
+			TSharedPtr<SScrollBox> Scroll = FindTestScrollBox(Root);
+			if (!bOk || !Scroll.IsValid())
+			{
+				if (bOk) { Fail(TEXT("solo_scroll_missing")); }
+				return;
+			}
+			Scroll->ScrollToEnd();
+			bSoloScrolled = true;
+			UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST SCROLL menu=solo"));
+			NextAt = Now + 0.8;
+			return;
+		}
+		if (!Click(TEXT("FIGUR BESTÄTIGEN")))
+		{
+			Fail(TEXT("click_solo_confirm"));
+			return;
+		}
+		Stage = 2;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 2:
+	{
+		LogMenu(TEXT("solo_confirmed"));
+		const bool bOk = Require({Check(TEXT("FIGUR ÄNDERN")), Check(TEXT("EINZELSPIELER STARTEN")),
+			Check(TEXT("EINZELSPIELER")), Check(TEXT("MEHRSPIELER · ONLINE / LAN"))},
+			TEXT("solo_confirmed_controls_missing"));
+		if (!bOk || !Click(TEXT("MEHRSPIELER · ONLINE / LAN")))
+		{
+			if (bOk) { Fail(TEXT("click_solo_to_multi_mode")); }
+			return;
+		}
+		Stage = 3;
+		NextAt = Now + 0.5;
+		return;
+	}
+	case 3:
+	{
+		LogMenu(TEXT("solo_mode_switch"));
+		const bool bOk = Require({Check(TEXT("ONLINE-PARTIE ERÖFFNEN")), Check(TEXT("VERBINDEN")), Check(TEXT("LAN SUCHEN"))},
+			TEXT("solo_mode_switch_missing"));
+		if (!bOk || !Click(TEXT("EINZELSPIELER")))
+		{
+			if (bOk) { Fail(TEXT("click_back_to_solo_mode")); }
+			return;
+		}
+		Stage = 4;
+		NextAt = Now + 0.5;
+		return;
+	}
+	case 4:
+	{
+		const bool bOk = Require({Check(TEXT("EINZELSPIELER STARTEN")), Check(TEXT("FIGUR ÄNDERN"))},
+			TEXT("solo_start_missing_after_mode_switch"));
+		TSharedPtr<SButton> Arena = FindTestButton(Root, TEXT("KURPARK"));
+		if (!bOk || !Arena.IsValid())
+		{
+			if (bOk) { Fail(TEXT("arena_button_missing")); }
+			return;
+		}
+		ArenaButton = Arena;
+		ArenaBefore = TestButtonText(Arena);
+		if (!ClickTestButton(Arena, TEXT("menu"), TEXT("ARENA")))
+		{
+			Fail(TEXT("click_arena"));
+			return;
+		}
+		Stage = 5;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 5:
+	{
+		TSharedPtr<SButton> Arena = ArenaButton;
+		const FString ArenaAfter = TestButtonText(Arena);
+		const bool bChanged = Arena.IsValid() && ArenaAfter != ArenaBefore;
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST ARENA before=\"%s\" after=\"%s\" changed=%d"),
+			*ArenaBefore, *ArenaAfter, bChanged ? 1 : 0);
+		if (!bChanged)
+		{
+			Fail(TEXT("arena_not_cycled"));
+			return;
+		}
+		if (!Click(TEXT("FIGUR ÄNDERN")))
+		{
+			Fail(TEXT("click_solo_change_hero"));
+			return;
+		}
+		Stage = 6;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 6:
+	{
+		if (!Check(TEXT("FIGUR BESTÄTIGEN")))
+		{
+			Fail(TEXT("solo_confirm_missing_after_change"));
+			return;
+		}
+		if (!Click(TEXT("ZUM TITELMENÜ")))
+		{
+			Fail(TEXT("click_solo_back"));
+			return;
+		}
+		Stage = 7;
+		NextAt = Now + 0.9;
+		return;
+	}
+	case 7:
+	{
+		const bool bTitle = Require({Check(TEXT("EINZELSPIELER")), Check(TEXT("MEHRSPIELER · ONLINE / LAN"))}, TEXT("title_missing_after_solo"));
+		if (!bTitle)
+		{
+			return;
+		}
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BACK solo title=1"));
+		if (!Click(TEXT("MEHRSPIELER · ONLINE / LAN")))
+		{
+			Fail(TEXT("click_multiplayer"));
+			return;
+		}
+		Stage = 8;
+		NextAt = Now + 0.9;
+		return;
+	}
+	case 8:
+	{
+		if (!bMultiScrolled)
+		{
+			LogMenu(TEXT("multiplayer"));
+			const bool bOk = Require({Check(TEXT("Leonidas")), Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))},
+				TEXT("multiplayer_controls_missing"));
+			TSharedPtr<SScrollBox> Scroll = FindTestScrollBox(Root);
+			if (!bOk || !Scroll.IsValid())
+			{
+				if (bOk) { Fail(TEXT("multiplayer_scroll_missing")); }
+				return;
+			}
+			Scroll->ScrollToEnd();
+			bMultiScrolled = true;
+			UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST SCROLL menu=multiplayer"));
+			NextAt = Now + 0.8;
+			return;
+		}
+		if (!Click(TEXT("FIGUR BESTÄTIGEN")))
+		{
+			Fail(TEXT("click_multiplayer_confirm"));
+			return;
+		}
+		Stage = 9;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 9:
+	{
+		LogMenu(TEXT("multiplayer_confirmed"));
+		const bool bOk = Require({Check(TEXT("FIGUR ÄNDERN")), Check(TEXT("ONLINE-PARTIE ERÖFFNEN")),
+			Check(TEXT("VERBINDEN")), Check(TEXT("LAN SUCHEN"))},
+			TEXT("multiplayer_confirmed_controls_missing"));
+		if (!bOk || !Click(TEXT("LAN SUCHEN")))
+		{
+			if (bOk) { Fail(TEXT("click_lan_search")); }
+			return;
+		}
+		Stage = 10;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 10:
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST DISCOVER clicked=1"));
+		if (!Click(TEXT("FIGUR ÄNDERN")))
+		{
+			Fail(TEXT("click_multiplayer_change_hero"));
+			return;
+		}
+		Stage = 11;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 11:
+	{
+		if (!Check(TEXT("FIGUR BESTÄTIGEN")))
+		{
+			Fail(TEXT("multiplayer_confirm_missing_after_change"));
+			return;
+		}
+		if (!Click(TEXT("ZUM TITELMENÜ")))
+		{
+			Fail(TEXT("click_multiplayer_back"));
+			return;
+		}
+		Stage = 12;
+		NextAt = Now + 0.9;
+		return;
+	}
+	case 12:
+	{
+		if (!Require({Check(TEXT("EINZELSPIELER")), Check(TEXT("Brandmauer"))}, TEXT("title_missing_after_multiplayer")))
+		{
+			return;
+		}
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BACK multiplayer title=1"));
+		if (!Click(TEXT("Brandmauer")))
+		{
+			Fail(TEXT("click_brandmauer"));
+			return;
+		}
+		Stage = 13;
+		NextAt = Now + 1.0;
+		return;
+	}
+	case 13:
+	{
+		LogMenu(TEXT("brandmauer"));
+		const bool bOk = Require({Check(TEXT("FIGUR WÄHLEN")), Check(TEXT("WAHLCHRONIK UND EINSATZ")),
+			Check(TEXT("HAUPTMENÜ"))}, TEXT("brandmauer_controls_missing"));
+		if (!bOk || !Click(TEXT("WAHLCHRONIK UND EINSATZ")))
+		{
+			if (bOk) { Fail(TEXT("click_brandmauer_about")); }
+			return;
+		}
+		Stage = 14;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 14:
+	{
+		LogMenu(TEXT("brandmauer_about"));
+		if (!Check(TEXT("ZURÜCK ZUM TITEL")))
+		{
+			Fail(TEXT("brandmauer_about_missing"));
+			return;
+		}
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BRANDMAUER about=1"));
+		if (!Click(TEXT("ZURÜCK ZUM TITEL")))
+		{
+			Fail(TEXT("click_brandmauer_about_back"));
+			return;
+		}
+		Stage = 15;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 15:
+	{
+		if (!Check(TEXT("FIGUR WÄHLEN")))
+		{
+			Fail(TEXT("brandmauer_title_missing_after_about"));
+			return;
+		}
+		if (!Click(TEXT("FIGUR WÄHLEN")))
+		{
+			Fail(TEXT("click_brandmauer_choose"));
+			return;
+		}
+		Stage = 16;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 16:
+	{
+		LogMenu(TEXT("brandmauer_roster"));
+		const bool bOk = Require({Check(TEXT("MIT DIESER FIGUR WEITER")), Check(TEXT("ZURÜCK ZUM TITEL"))},
+			TEXT("brandmauer_roster_missing"));
+		if (!bOk || !Click(TEXT("ZURÜCK ZUM TITEL")))
+		{
+			if (bOk) { Fail(TEXT("click_brandmauer_roster_back")); }
+			return;
+		}
+		Stage = 17;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 17:
+	{
+		if (!Check(TEXT("FIGUR WÄHLEN")))
+		{
+			Fail(TEXT("brandmauer_title_missing_after_roster"));
+			return;
+		}
+		if (!Click(TEXT("FIGUR WÄHLEN")))
+		{
+			Fail(TEXT("click_brandmauer_choose_again"));
+			return;
+		}
+		Stage = 18;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 18:
+	{
+		if (!Check(TEXT("MIT DIESER FIGUR WEITER")))
+		{
+			Fail(TEXT("brandmauer_roster_confirm_missing"));
+			return;
+		}
+		if (!Click(TEXT("MIT DIESER FIGUR WEITER")))
+		{
+			Fail(TEXT("click_brandmauer_deploy"));
+			return;
+		}
+		Stage = 19;
+		NextAt = Now + 1.0;
+		return;
+	}
+	case 19:
+	{
+		LogMenu(TEXT("brandmauer_lobby"));
+		const bool bOk = Require({Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))},
+			TEXT("brandmauer_lobby_missing"));
+		if (!bOk || !Click(TEXT("ZUM TITELMENÜ")))
+		{
+			if (bOk) { Fail(TEXT("click_brandmauer_lobby_back")); }
+			return;
+		}
+		Stage = 20;
+		NextAt = Now + 1.0;
+		return;
+	}
+	case 20:
+	{
+		const bool bOk = Require({Check(TEXT("HAUPTMENÜ")), Check(TEXT("FIGUR WÄHLEN"))},
+			TEXT("brandmauer_screen_missing_after_lobby"));
+		if (!bOk)
+		{
+			return;
+		}
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BRANDMAUER back=1"));
+		if (!Click(TEXT("HAUPTMENÜ")))
+		{
+			Fail(TEXT("click_brandmauer_main_menu"));
+			return;
+		}
+		Stage = 21;
+		NextAt = Now + 1.0;
+		return;
+	}
+	case 21:
+	{
+		if (!Require({Check(TEXT("EINZELSPIELER")), Check(TEXT("MEHRSPIELER · ONLINE / LAN")), Check(TEXT("Brandmauer"))},
+			TEXT("title_missing_after_brandmauer")))
+		{
+			return;
+		}
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BACK brandmauer title=1"));
+		Stop(1);
+		return;
+	}
+	default:
+		Fail(TEXT("bad_stage"));
+		return;
+	}
+}
+
+void AWS2PlayerController::TickShopUiTest(const AWS2GameState* NetState)
+{
+	static int32 Stage = 0;
+	static double NextAt = 0.0;
+	static double FirstTickAt = 0.0;
+	static int32 Choice = INDEX_NONE;
+	static int32 Cost = 0;
+	static int32 BeforeMaterials = 0;
+	static int32 BeforeRevision = 0;
+	static int32 RerollCost = 0;
+	static int32 RerollBeforeMaterials = 0;
+	static int32 RerollBeforeRevision = 0;
+	static int32 ReserveIndex = INDEX_NONE;
+	static bool bReserveAttempted = false;
+	static bool bBuyOk = false;
+	static bool bRerollOk = false;
+	static bool bReserveOk = false;
+	static bool bReadyOk = false;
+	const double Now = FPlatformTime::Seconds();
+	if (Now < NextAt || Stage >= 100)
+	{
+		return;
+	}
+	if (FirstTickAt == 0.0)
+	{
+		FirstTickAt = Now;
+	}
+	auto Finish = [this]()
+	{
+		const bool bPass = bBuyOk && bRerollOk && (!bReserveAttempted || bReserveOk) && bReadyOk;
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST RESULT pass=%d buy=%d reroll=%d reserve=%d reserveTested=%d ready=%d"),
+			bPass ? 1 : 0, bBuyOk ? 1 : 0, bRerollOk ? 1 : 0, bReserveOk ? 1 : 0, bReserveAttempted ? 1 : 0, bReadyOk ? 1 : 0);
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST DONE"));
+		Stage = 100;
+		NextAt = 1e18;
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+	};
+	auto Fail = [this, &Finish](const TCHAR* Reason)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST FAIL stage=%d reason=%s"), Stage, Reason);
+		Finish();
+	};
+	if (Now - FirstTickAt > (Stage == 0 ? 45.0 : 60.0))
+	{
+		Fail(TEXT("timeout"));
+		return;
+	}
+
+	switch (Stage)
+	{
+	case 0:
+	{
+		if (!NetState || !NetState->bRunStarted || bMenuVisible || !HudWidget.IsValid() || !HudState.IsValid())
+		{
+			return;
+		}
+		Stage = 1;
+		NextAt = Now + 1.2;
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST WAIT run started wave=%d"), NetState->Wave);
+		return;
+	}
+	case 1:
+	{
+		AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
+		if (!GameMode || !IsValid(GetPawn()))
+		{
+			Fail(TEXT("no_game_mode"));
+			return;
+		}
+		GameMode->AddMaterials(200);
+		GameMode->OpenShop(false);
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST OPEN added=200 materials=%d wave=%d"),
+			GameMode->GetState().Materials, GameMode->GetState().Wave);
+		Stage = 2;
+		NextAt = Now + 0.9;
+		return;
+	}
+	case 2:
+	{
+		if (!HudState.IsValid() || !HudState->bShopOpen || !HudWidget.IsValid())
+		{
+			Fail(TEXT("shop_not_open"));
+			return;
+		}
+		AWS2PlayerPawn* LocalPawn = Cast<AWS2PlayerPawn>(GetPawn());
+		Choice = INDEX_NONE;
+		for (int32 Index = 0; Index < HudState->ShopOffers.Num(); ++Index)
+		{
+			const FWS2ShopOffer& Offer = HudState->ShopOffers[Index];
+			if (!Offer.bAvailable || Offer.Cost < 0 || Offer.Cost > HudState->Materials)
+			{
+				continue;
+			}
+			if (Offer.Kind == TEXT("weapon") && (!LocalPawn || !LocalPawn->CanBuyWeapon(Offer.Id, Offer.Tier)))
+			{
+				continue;
+			}
+			if (Offer.Kind != TEXT("weapon") && Offer.Kind != TEXT("item"))
+			{
+				continue;
+			}
+			TSharedPtr<SButton> Button = HudWidget->GetShopPurchaseButton(Index);
+			if (!Button.IsValid() || !Button->IsEnabled())
+			{
+				continue;
+			}
+			Choice = Index;
+			break;
+		}
+		if (Choice == INDEX_NONE)
+		{
+			Fail(TEXT("no_affordable_offer"));
+			return;
+		}
+		const FWS2ShopOffer& Offer = HudState->ShopOffers[Choice];
+		Cost = Offer.Cost;
+		BeforeMaterials = HudState->Materials;
+		BeforeRevision = HudState->ShopRevision;
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST CARD index=%d kind=%s id=%s label=%s cost=%d materials=%d revision=%d"),
+			Choice, *Offer.Kind, *Offer.Id, *Offer.Label, Cost, BeforeMaterials, BeforeRevision);
+		ClickTestButton(HudWidget->GetShopPurchaseButton(Choice), TEXT("shop-buy"), Offer.Label);
+		Stage = 3;
+		NextAt = Now + 0.7;
+		return;
+	}
+	case 3:
+	{
+		if (!HudState.IsValid() || !HudWidget.IsValid())
+		{
+			Fail(TEXT("hud_missing_after_buy"));
+			return;
+		}
+		const bool bOpen = HudState->bShopOpen;
+		const bool bGone = HudState->ShopOffers.IsValidIndex(Choice) && !HudState->ShopOffers[Choice].bAvailable;
+		const bool bPaid = HudState->Materials == BeforeMaterials - Cost;
+		const bool bAdvanced = HudState->ShopRevision > BeforeRevision;
+		bBuyOk = bOpen && bGone && bPaid && bAdvanced;
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST BUY pass=%d open=%d available=%d materials=%d/%d cost=%d revision=%d/%d"),
+			bBuyOk ? 1 : 0, bOpen ? 1 : 0,
+			HudState->ShopOffers.IsValidIndex(Choice) && HudState->ShopOffers[Choice].bAvailable ? 1 : 0,
+			HudState->Materials, BeforeMaterials, Cost, HudState->ShopRevision, BeforeRevision);
+		RerollCost = HudState->GetShopRerollCost();
+		RerollBeforeMaterials = HudState->Materials;
+		RerollBeforeRevision = HudState->ShopRevision;
+		ClickTestButton(HudWidget->GetShopRerollButton(), TEXT("shop-reroll"), TEXT("Reroll"));
+		Stage = 4;
+		NextAt = Now + 0.7;
+		return;
+	}
+	case 4:
+	{
+		if (!HudState.IsValid() || !HudWidget.IsValid())
+		{
+			Fail(TEXT("hud_missing_after_reroll"));
+			return;
+		}
+		const bool bOpen = HudState->bShopOpen;
+		const bool bPaid = HudState->Materials == RerollBeforeMaterials - RerollCost;
+		const bool bNewRevision = HudState->ShopRevision != RerollBeforeRevision;
+		bRerollOk = bOpen && bPaid && bNewRevision;
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST REROLL pass=%d open=%d materials=%d/%d cost=%d revision=%d/%d"),
+			bRerollOk ? 1 : 0, bOpen ? 1 : 0, HudState->Materials, RerollBeforeMaterials, RerollCost,
+			HudState->ShopRevision, RerollBeforeRevision);
+		ReserveIndex = INDEX_NONE;
+		for (int32 Index = 0; Index < HudState->ShopOffers.Num(); ++Index)
+		{
+			const FWS2ShopOffer& Offer = HudState->ShopOffers[Index];
+			if (!Offer.bAvailable || (Offer.Kind != TEXT("item") && Offer.Kind != TEXT("weapon")))
+			{
+				continue;
+			}
+			TSharedPtr<SButton> Button = HudWidget->GetShopReservationButton(Index);
+			if (Button.IsValid() && Button->IsEnabled() && Button->GetVisibility().IsVisible())
+			{
+				ReserveIndex = Index;
+				break;
+			}
+		}
+		if (ReserveIndex != INDEX_NONE)
+		{
+			const FWS2ShopOffer& Offer = HudState->ShopOffers[ReserveIndex];
+			bReserveAttempted = true;
+			UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST RESERVE CARD index=%d kind=%s id=%s reservedBefore=%d"),
+				ReserveIndex, *Offer.Kind, *Offer.Id, Offer.bReserved ? 1 : 0);
+			ClickTestButton(HudWidget->GetShopReservationButton(ReserveIndex), TEXT("shop-reserve"), Offer.Label);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST RESERVE skipped=1 reason=no_reservable_offer"));
+		}
+		Stage = 5;
+		NextAt = Now + 0.6;
+		return;
+	}
+	case 5:
+	{
+		if (!HudState.IsValid())
+		{
+			Fail(TEXT("hud_missing_after_reserve"));
+			return;
+		}
+		if (bReserveAttempted)
+		{
+			const bool bReserved = HudState->ShopOffers.IsValidIndex(ReserveIndex) && HudState->ShopOffers[ReserveIndex].bReserved;
+			bReserveOk = bReserved;
+			UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST RESERVE pass=%d index=%d reserved=%d"),
+				bReserveOk ? 1 : 0, ReserveIndex, bReserved ? 1 : 0);
+		}
+		ClickTestButton(HudWidget->GetShopReadyButton(), TEXT("shop-ready"), TEXT("Fertig"));
+		Stage = 6;
+		NextAt = Now + 0.8;
+		return;
+	}
+	case 6:
+	{
+		const bool bNetOpen = NetState && NetState->bShopOpen;
+		const bool bHudOpen = HudState.IsValid() && HudState->bShopOpen;
+		bReadyOk = !bNetOpen && !bHudOpen;
+		UE_LOG(LogTemp, Display, TEXT("WS2 SHOPTEST READY pass=%d netOpen=%d hudOpen=%d"),
+			bReadyOk ? 1 : 0, bNetOpen ? 1 : 0, bHudOpen ? 1 : 0);
+		Finish();
+		return;
+	}
+	default:
+		Fail(TEXT("bad_stage"));
+		return;
+	}
+}
 #endif
 
 FString AWS2PlayerController::RunningVersion() const
@@ -5521,16 +6477,6 @@ void AWS2PlayerController::ShowOptionsMenu()
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[ MakeMusicToggle(GetWorld(), bTouch) ];
-	const TSharedRef<SWidget> DanceBody = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ MakeDanceModeControl(GetWorld(), bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-		[
-			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Optional und rein kosmetisch: Die Ladies tanzen mit Sebbo auf dem Titelbild, und alle Spielfiguren tanzen hinter der Arena-Absperrung. Dazu läuft ein eigener Dance-Track. Figuren ohne eigenes Modell nutzen eines der sechs hochgeladenen Meshy-Modelle.")))
-			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
-			.ColorAndOpacity(WS2InterfaceStyle::Muted)
-			.AutoWrapText(true)
-		];
 	const TSharedRef<SWidget> ReadBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
@@ -5586,8 +6532,6 @@ void AWS2PlayerController::ShowOptionsMenu()
 		[ SettingsCard(TEXT("SEHHILFE"), LowVisionBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
-		[ SettingsCard(TEXT("TANZMODUS"), DanceBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("LESBARKEIT UND FARBEN"), ReadBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
@@ -6815,8 +7759,7 @@ void AWS2PlayerController::ServerStartRun_Implementation()
 
 void AWS2PlayerController::PickShop(int32 Index)
 {
-	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome() || !HudState->ShopOffers.IsValidIndex(Index)
-		|| (HudWidget.IsValid() && HudWidget->IsShopInventoryOpen()))
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome() || !HudState->ShopOffers.IsValidIndex(Index))
 	{
 		return;
 	}
@@ -6865,8 +7808,7 @@ void AWS2PlayerController::ClientHaptic_Implementation(uint8 Event)
 
 void AWS2PlayerController::RerollShop()
 {
-	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome()
-		|| (HudWidget.IsValid() && HudWidget->IsShopInventoryOpen()))
+	if (!HudState.IsValid() || !HudState->bShopOpen || HasRunOutcome())
 	{
 		return;
 	}

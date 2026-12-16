@@ -158,11 +158,15 @@ public:
 	FVector2D GetArenaPos() const;
 	void SetLanReconnectParked(bool bPark);
 	/** Campaign-proof harness only: auto-aim prefers a living boss in weapon reach. */
-	void SetProofBossFocus(bool bEnabled, bool bClearCloseAdds)
+	void SetProofBossFocus(bool bEnabled, bool bClearCloseAdds, float AddThreatRange = 0.f)
 	{
 		bProofBossFocus = bEnabled;
 		bProofClearCloseAdds = bClearCloseAdds;
+		ProofAddThreatRange = AddThreatRange;
 	}
+	bool IsProofBossFocus() const { return bProofBossFocus; }
+	bool IsProofClearCloseAdds() const { return bProofClearCloseAdds; }
+	float GetProofAddThreatRange() const { return ProofAddThreatRange; }
 	FVector2D GetAimDir() const { return AimDir; }
 	/** Instantaneous movement direction of the last step; used for manual throws so they do not lag behind the smoothed aim. */
 	FVector2D GetLastMoveDirection() const { return LastMoveDirection; }
@@ -463,6 +467,7 @@ private:
 	FVector2D AimTarget = FVector2D::ZeroVector;
 	bool bProofBossFocus = false;
 	bool bProofClearCloseAdds = false;
+	float ProofAddThreatRange = 0.f;
 	float Radius = 34.f;
 	float FireAnimTime = 0.f;
 	float RegenProofElapsed = -1.f;

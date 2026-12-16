@@ -144,6 +144,10 @@ public:
 	UPROPERTY(Replicated)
 	bool bWaveActive = false;
 
+	/** True while the director runs the closing catch-up pulse; drives the HUD timer hint. */
+	UPROPERTY(Replicated)
+	bool bCatchUpPulseActive = false;
+
 	UPROPERTY(Replicated)
 	int32 Kills = 0;
 

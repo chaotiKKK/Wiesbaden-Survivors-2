@@ -4,37 +4,82 @@ Stand 16. Dezember 2026 (Guardian-Fix und Android-Startfix). 1.1.30 schließt
 die Mission ab: Waffen schwächer, Gegner zäher, weniger Fernkampf und mehr
 Horden zum Kiten. Jede sichtbare Änderung ist mit echten, aus dem gepackten
 Shipping-Build aufgenommenen Bildern belegt; jeder dabei gefundene Defekt ist
-behoben. Windows-Paket und Android-APK wurden aus dem finalen Stand gebaut und
-auf einem Poco mit Android 17 geprüft.
+behoben. Windows-Paket und Android-APK wurden aus dem finalen Stand gebaut und auf einem Poco mit Android 17 geprüft.
 
-## Guardian-Fix und Tanzmodus
+> **Review-Nachtrag 16. Dezember 2026:** Der optionale Tanzmodus wurde aus dem
+> Quellstand entfernt, weil Titelbild und Arena-Darstellung nicht release-fähig
+> waren und Belege sowie Tests fehlten. Die alten Titel-Platzhalter wurden
+> durch Meshy-Grafiken ersetzt (Logo, Button, Panel, Wolke, Sonne); die
+> Beschriftungen nutzen Atkinson Hyperlegible Bold. Die bereits
+> veröffentlichten 1.1.30-Pakete bleiben unverändert und enthalten noch den
+> Tanzmodus sowie die alten Titel-Grafiken. **TTK-Nachtrag (nur Quellstand):**
+> Der Balance-Check zieht die Grenzen auf 30 s (Welle 20 mit Pistole T3) und
+> 40 s (wellengerechte Pistole) enger; Elite-Wache, Kolosswache und Panzer
+> haben im Quellstand 145, 140 bzw. 120 Basis-HP (statt 205/208/126). Die veröffentlichten
+> 1.1.30-Pakete enthalten weiterhin die alten Werte. Ein neuer Build/Release
+> ist nötig, damit der bereinigte Stand ausgeliefert wird. Editor-Build
+> erfolgreich (`Build/editor_build_1.1.30_review.log`), Titel-Sichtbeleg
+> `Build/TitleReview2_small.jpg`, `WS2.Combat.Boss.GuardianAura` erneut
+> `Result={Success}` (`Build/automation_guardian_review.log`). Nach dem
+> TTK-Nachtrag erneut geprüft: Editor-Build `RELEASE_BUILD_OK`
+> (`Build/editor_build_1.1.30_ttk.log`), Guardian-Test `Result={Success}`
+> (`Build/automation_guardian_ttk.log`), Balance-Check Exit 0, Doku-Check
+> `DOC_ARTIFACTS_OK` (`Build/docs_check_ttk.log`), `git diff --check` Exit 0.
+> **Horden-Nachtrag (nur Quellstand):** Die Wellen-Picks steigen auf
+> 50 + 8·Welle (Boss-Begleitung 28/42/56/75), `MaxAliveCap` auf 1024 (vorher
+> 896). Die Range-Gewichte halbieren sich auf 0,1–0,3; die Packs von
+> `charger`, `ghost`, `leech`, `spliter` und `vampire` wachsen von 2 auf 3,
+> die Gewichte von `charger`/`spliter` auf 30/24 und die Kern-Horden
+> `runner`/`swarm`/`walker` auf 130/120/100. Im 20-Wellen-Check steigen die
+> Spawns von 5.313 auf 6.624 (+24,7 %), der Fernkampf-Anteil sinkt von
+> 0,40 % (21) auf 0,12 % (8) und die Kern-Horden von 3.814 auf 4.832
+> (+26,7 %); Waffen- und Gegner-Schaden bleiben unverändert, die TTK-Grenzen
+> 30 s/40 s bleiben grün (W20 Kolosswache 28,16 s; langsamster Kill Panzer
+> W7/T1 39,37 s). Editor-Build `RELEASE_BUILD_OK`
+> (`Build/editor_build_1.1.30_horde.log`), `WS2.Combat.WaveEntry.RimBeats`
+> und `WS2.Combat.Boss.GuardianAura` `Result={Success}`
+> (`Build/automation_waveentry_horde.log`, `Build/automation_guardian_horde.log`),
+> Balance-Check Exit 0 (`Build/balance_check_horde.log`), Doku-Check
+> `DOC_ARTIFACTS_OK` (`Build/docs_check_horde.log`), `git diff --check` Exit 0.
+> Die veröffentlichten 1.1.30-Pakete bleiben unverändert (alte Gewichte,
+> Packs, Picks, `MaxAliveCap` 896, HP 205/208/126).
+
+## Guardian-Fix
 
 - **Guardian-Aura schützt jetzt auch den Boss.** Die Schadensdämpfung der
-  Guardian-Aura gilt nicht mehr nur für normale Gegner; der Boss ist nicht
-  länger von `DamageEnemy` ausgenommen. Automatisiert geprüft in
-  `WS2.Combat.Boss.GuardianAura`.
-- **Optionaler Tanzmodus.** In den Einstellungen schaltbar (Standard: aus).
-  Titel und Arena zeigen tanzende Figuren zur eigenen Spur `WS2_DanceMode`;
-  die Arena-Tänzer stehen hinter der Absperrung und haben keine Kollision.
+  Guardian-Aura (×0,78 im Radius 360) gilt jetzt auch für Bosse; vorher war
+  der Boss von der Aura-Prüfung in `WS2Crowd.cpp` ausgenommen, nicht von
+  `DamageEnemy`. Der Guardian selbst bleibt ausgenommen. Automatisiert geprüft
+  in `WS2.Combat.Boss.GuardianAura` (Adds, Boss, Radius, Tod).
+
 
 ## Balance
 
-Alle Zahlen vergleichen 1.1.28 mit dem finalen Stand; die vollständige Tabelle
-und der Messlauf stehen in [Combat-Balancing-2026-12-16.md](Combat-Balancing-2026-12-16.md).
+Alle Zahlen vergleichen 1.1.28 mit dem veröffentlichten 1.1.30-Stand, sofern
+nicht anders genannt; die vollständige Tabelle und der Messlauf stehen in
+[Combat-Balancing-2026-12-16.md](Combat-Balancing-2026-12-16.md). Für den
+bereinigten Quellstand gelten zusätzlich der TTK-Nachtrag im Review-Kasten
+(Elite-Wache 145, Kolosswache 140, Panzer 120 Basis-HP) und der Horden-Nachtrag
+(Range-Gewichte, Nahkampf-Packs, Wellen-Picks, `MaxAliveCap` 1024).
 
 - **Waffen schwächer.** Der letzte Balancing-Schritt senkt alle 45 Waffen in
   allen vier Stufen (180/180 Stufen) auf `×0,78` Schaden; gegenüber 1.1.28
-  liegt der Schaden im Schnitt bei rund 58 % (Spannweite etwa 33 % bis 101 %,
-  der Vorschlaghammer bleibt praktisch unverändert). Feuerraten, Krit-Werte
+  liegt der Schaden im Schnitt bei rund 58 % (Spannweite etwa 33 % bis 101 %).
+  Der Vorschlaghammer bleibt in den Stufen 0 und 1 praktisch unverändert
+  (101 %), sinkt in Stufe 2 und 3 aber auf rund 65 %. Feuerraten, Krit-Werte
   und Projektilzahlen sind unverändert.
-- **Gegner halten mehr aus.** Die Trefferpunkte steigen gegenüber 1.1.28 auf
-  etwa das 2,15-Fache (Basis-HP ×1,35 gegenüber dem ersten 1.1.30-Build,
-  Brut überproportional ×2,25): Läufer 11 → 24, Brut 5 → 18, Schlurfer
+- **Gegner halten mehr aus.** Die Trefferpunkte steigen gegenüber 1.1.28 bei
+  den 27 Typen außer der Brut auf etwa das 2,12- bis 2,25-Fache (im Schnitt
+  ×2,16); im letzten Schritt wurden ihre Basis-HP mit ×1,35 multipliziert (auf
+  ganze HP gerundet, tatsächlicher Faktor 1,33–1,38). Die Brut steigt im letzten
+  Schritt von 8 auf 18 HP (×2,25) und gegenüber 1.1.28 von 5 auf 18 (×3,6):
+  Läufer 11 → 24, Brut 5 → 18, Schlurfer
   20 → 43, Drohne 13 → 28, Schütze 17 → 36, Spucker 22 → 47, Mörser 34 → 73,
   Wächter 52 → 112, Sirene 40 → 86.
-- **Gegner teilen härter aus.** Der Schaden steigt bei den meisten Typen um
-  1–2 Punkte: Läufer 6 → 7, Brut 3 → 4, Schlurfer 8 → 9, Rammer 14 → 16,
-  Panzer 13 → 15, Elite-Wache 18 → 21, Kolosswache 16 → 18, Sirene 6 → 7.
+- **Gegner teilen härter aus.** Der Basisschaden steigt bei 23 von 28 Typen
+  (15× um 1, 7× um 2, Elite-Wache um 3): Läufer 6 → 7, Brut 3 → 4, Schlurfer
+  8 → 9, Rammer 14 → 16, Panzer 13 → 15, Elite-Wache 18 → 21, Kolosswache
+  16 → 18, Sirene 6 → 7.
 - **Weniger Fernkampf, mehr Horde.** Die Gewichte aller sieben Fernkämpfer
   sinken deutlich (Schütze 20 → 0,6, Spucker 16 → 0,4, Kreisel 16 → 0,6,
   Mörser 13 → 0,4, Bomberdrohne 12 → 0,6, Sirene 9 → 0,4, Wächter 11 → 0,2).
@@ -42,17 +87,17 @@ und der Messlauf stehen in [Combat-Balancing-2026-12-16.md](Combat-Balancing-202
   (24 → 74, Pack 1 → 2) kommen häufiger und in größeren Gruppen, damit Kiten
   und Hordenkontrolle im Vordergrund stehen. Die Support-Gewichte sinken
   ebenfalls (Sanitäter 11 → 4, Schildträger 11 → 5, Beschwörer 9 → 4, Weber
-  15 → 4). Im 20-Wellen-Messlauf ohne Bosse sinkt der Fernkampf-Anteil im
-  letzten Balancing-Schritt von 2,3 % auf 0,4 % (Wellen 1–20: 141 → 25 von
-  6.145 → 6.668 Gegnern).
+  15 → 4). Im 20-Wellen-Messlauf ohne Bosse sinkt der Fernkampf-Anteil in der
+  geplanten Queue im letzten Balancing-Schritt von 2,3 % auf 0,4 % (Wellen
+  1–20: 141 → 25 von 6.145 → 6.668 Gegnern).
 
 ## Titelmenü, Böden und behobene Defekte
 
 - **Titelmenü und helle Arena-Böden.** Der Titel hat Fokus-Highlight,
-  Laden-Button, die Schrift `WS2NeonRidge` und eigene UI-Grafiken
-  (Button, Panel, Wolke, Sonne). Die Boden-Texturen der sieben Schauplätze sind
-  aufgehellt (Kurpark, Innenstadt, Warmerdamm, Rheinufer, Neroberg,
-  Schlachthof, Labor).
+  Laden-Button und Meshy-Grafiken (Logo, Button, Panel, Wolke, Sonne);
+  die Beschriftungen nutzen Atkinson Hyperlegible Bold. Die Boden-Texturen der
+  sieben Schauplätze sind aufgehellt (Kurpark, Innenstadt, Warmerdamm,
+  Rheinufer, Neroberg, Schlachthof, Labor).
 - **Waffenmodelle farbig und deutlich kleiner.** Die Laufzeitfarbe der
   getragenen Waffen nutzt `M_WS2WeaponTint` mit Sättigung mindestens 0,94 und
   Helligkeit 0,45–0,72. Alle 45 Waffenmodelle sind im finalen Muzzle-Proof
@@ -216,9 +261,8 @@ Zustände.
   Shader-/Pipeline-Warnungen, die das Spiel nicht mehr beenden. Die Fokus-Pause
   unterbricht Solo-Läufe auf Android nicht (`FApp::HasFocus()` liefert dort
   `true`).
-- Meshy.ai: kein neues Modell ohne `MESHY_API_KEY`; nur vorhandene Assets.
-- Tanzmodus: Einige Titel-Tänzer nutzen vorhandene Uploads ohne vollständige
-  Textur und wirken dadurch blasser.
+- Die neuen Meshy-Titelgrafiken sind im Editor geprüft, aber noch nicht in
+  einem neuen Windows-Paket oder auf Android.
 - Kein Test über zwei echte Netze in diesem Lauf.
 - Die Kopie der Release-Notizen unter `Docs/Release/v1.1.30/NOTIZEN.md` und
   dieses Dokument werden gemeinsam gepflegt.

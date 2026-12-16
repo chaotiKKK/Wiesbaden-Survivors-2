@@ -24,6 +24,12 @@
 namespace
 {
 	constexpr int32 MaxWeaponEffects = 96;
+	constexpr int32 SpawnTelegraphLayerNormalBase = 0;
+	constexpr int32 SpawnTelegraphLayerNormalStripes = 1;
+	constexpr int32 SpawnTelegraphLayerCatchUpBase = 2;
+	constexpr int32 SpawnTelegraphLayerCatchUpStripes = 3;
+	constexpr int32 SpawnTelegraphLayerCatchUpRing = 4;
+	constexpr int32 SpawnTelegraphLayerCount = 5;
 	// A full twelve-dart ultimate can land in one frame. Leave room for that
 	// volley and a few simultaneous co-op hits while keeping mobile work bounded.
 	constexpr int32 MaxImpactsPerFrame = 16;
@@ -222,7 +228,17 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 	WeaponRenderSphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (GetNetMode() != NM_DedicatedServer && SpawnTelegraphLayers.IsEmpty() && WeaponRenderCube && WeaponRenderColor)
 	{
-		for (int32 LayerIndex = 0; LayerIndex < 2; ++LayerIndex)
+		// Keep the first two layers exactly as before for normal waves, summoners
+		// and boss adds. The extra layers reuse the same cube and colour material
+		// for the larger catch-up cross-hatch and its bright afterglow ring.
+		const FLinearColor LayerColors[SpawnTelegraphLayerCount] = {
+			FLinearColor(0.16f, 0.055f, 0.025f),
+			FLinearColor(1.0f, 0.56f, 0.12f),
+			FLinearColor(0.22f, 0.018f, 0.012f),
+			FLinearColor(1.0f, 0.97f, 0.76f),
+			FLinearColor(1.0f, 0.99f, 0.86f)
+		};
+		for (int32 LayerIndex = 0; LayerIndex < SpawnTelegraphLayerCount; ++LayerIndex)
 		{
 			UInstancedStaticMeshComponent* Layer = NewObject<UInstancedStaticMeshComponent>(this);
 			Layer->SetupAttachment(Root);
@@ -233,8 +249,7 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 			Layer->SetCanEverAffectNavigation(false);
 			Layer->SetCastShadow(false);
 			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(WeaponRenderColor, Layer);
-			Mid->SetVectorParameterValue(TEXT("Color"), LayerIndex == 0
-				? FLinearColor(0.16f, 0.055f, 0.025f) : FLinearColor(1.0f, 0.56f, 0.12f));
+			Mid->SetVectorParameterValue(TEXT("Color"), LayerColors[LayerIndex]);
 			Layer->SetMaterial(0, Mid);
 			AddInstanceComponent(Layer);
 			Layer->RegisterComponent();
@@ -245,7 +260,7 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 
 void AWS2Crowd::RenderSpawnTelegraphs()
 {
-	if (GetNetMode() == NM_DedicatedServer || SpawnTelegraphLayers.Num() != 2 || !GetWorld())
+	if (GetNetMode() == NM_DedicatedServer || SpawnTelegraphLayers.Num() != SpawnTelegraphLayerCount || !GetWorld())
 	{
 		return;
 	}
@@ -256,6 +271,9 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	};
 	TArray<FTransform> Patch;
 	TArray<FTransform> Stripes;
+	TArray<FTransform> CatchUpPatch;
+	TArray<FTransform> CatchUpStripes;
+	TArray<FTransform> CatchUpRings;
 	TArray<FCrowdTelegraphView> VisibleCrowd;
 	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
 	double Now = 0.0;
@@ -265,19 +283,35 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 		{
 		case EWS2SpawnTelegraphSource::Summoner: return TEXT("summoner");
 		case EWS2SpawnTelegraphSource::BossAdd: return TEXT("bossadd");
+		case EWS2SpawnTelegraphSource::WaveBeatCatchUp: return TEXT("wavecatchup");
 		default: return TEXT("wave");
 		}
 	};
-	if (State && State->bRunStarted && !State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress)
+	const bool bStateActive = State && State->bRunStarted && !State->bShopOpen
+		&& State->Outcome == EWS2RunOutcome::InProgress;
+	if (bStateActive)
 	{
 		Now = HasAuthority() ? GetWorld()->GetTimeSeconds() : State->GetServerWorldTimeSeconds();
-		const auto AddTelegraph = [&](const FWS2SpawnTelegraph& Telegraph) -> bool
+		if (CatchUpTelegraphRunSerial != State->RunSerial)
 		{
-			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return false;
-			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return false;
+			CatchUpTelegraphAfterglows.Reset();
+			CatchUpTelegraphRunSerial = State->RunSerial;
+		}
+	}
+	else
+	{
+		CatchUpTelegraphAfterglows.Reset();
+		CatchUpTelegraphRunSerial = INDEX_NONE;
+	}
+	if (bStateActive)
+	{
+		const auto AddNormalTelegraph = [&](const FWS2SpawnTelegraph& Telegraph) -> int32
+		{
+			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return INDEX_NONE;
+			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return INDEX_NONE;
 			const float Duration = FMath::Max(0.08f, Telegraph.ImpactTime - Telegraph.StartTime);
 			const float Progress = FMath::Clamp(static_cast<float>((Now - Telegraph.StartTime) / Duration), 0.f, 1.f);
-			const float R = Telegraph.Radius * FMath::Lerp(0.78f, 1.03f, Progress);
+			const float R = WS2SpawnTelegraphVisual::PatchRadius(Telegraph.Radius, Progress, false);
 			const FVector2D Center = Telegraph.WorldPos;
 			Patch.Emplace(FRotator::ZeroRotator, FVector(Center.X, Center.Y, 2.1f), FVector(R * 2.15f / 100.f, R * 2.15f / 100.f, 0.012f));
 			const float Angle = 45.f * UE_PI / 180.f;
@@ -290,32 +324,139 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 				if (HalfChord < 6.f) continue;
 				const FVector2D BarCenter = Center + Perp * Offset;
 				Stripes.Emplace(FRotator(0.f, 45.f, 0.f), FVector(BarCenter.X, BarCenter.Y, 2.5f),
-					FVector(HalfChord * 2.f / 100.f, FMath::Max(4.2f, R * 0.085f) / 100.f, 0.016f));
+					FVector(HalfChord * 2.f / 100.f, WS2SpawnTelegraphVisual::StripeWidth(R, false) / 100.f, 0.016f));
 			}
-			return true;
+			return Patch.Num() - 1;
+		};
+		const auto AddCatchUpTelegraph = [&](const FWS2SpawnTelegraph& Telegraph)
+		{
+			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return;
+			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return;
+			const float Duration = FMath::Max(0.08f, Telegraph.ImpactTime - Telegraph.StartTime);
+			const float Progress = FMath::Clamp(static_cast<float>((Now - Telegraph.StartTime) / Duration), 0.f, 1.f);
+			const float R = WS2SpawnTelegraphVisual::PatchRadius(Telegraph.Radius, Progress, true);
+			const FVector2D Center = Telegraph.WorldPos;
+			CatchUpPatch.Emplace(FRotator::ZeroRotator, FVector(Center.X, Center.Y, 2.1f),
+				FVector(R * 2.15f / 100.f, R * 2.15f / 100.f, 0.012f));
+			const float BarWidth = WS2SpawnTelegraphVisual::StripeWidth(R, true);
+			for (int32 DirectionIndex = 0; DirectionIndex < 2; ++DirectionIndex)
+			{
+				const float AngleDegrees = DirectionIndex == 0 ? 45.f : 135.f;
+				const float Angle = AngleDegrees * UE_PI / 180.f;
+				const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+				const FVector2D Perp(-Dir.Y, Dir.X);
+				for (int32 Bar = -2; Bar <= 2; ++Bar)
+				{
+					const float Offset = Bar * R * 0.36f;
+					const float HalfChord = FMath::Sqrt(FMath::Max(0.f, R * R - Offset * Offset)) * 1.08f;
+					if (HalfChord < 6.f) continue;
+					const FVector2D BarCenter = Center + Perp * Offset;
+					CatchUpStripes.Emplace(FRotator(0.f, AngleDegrees, 0.f), FVector(BarCenter.X, BarCenter.Y, 2.6f),
+						FVector(HalfChord * 2.f / 100.f, BarWidth / 100.f, 0.016f));
+				}
+			}
+			FCatchUpTelegraphAfterglow* Afterglow = CatchUpTelegraphAfterglows.FindByPredicate(
+				[Serial = Telegraph.Serial](const FCatchUpTelegraphAfterglow& Entry) { return Entry.Serial == Serial; });
+			if (!Afterglow)
+			{
+				Afterglow = &CatchUpTelegraphAfterglows.AddDefaulted_GetRef();
+				Afterglow->Serial = Telegraph.Serial;
+			}
+			Afterglow->WorldPos = Center;
+			Afterglow->Radius = Telegraph.Radius;
+			Afterglow->ImpactTime = Telegraph.ImpactTime;
+			if (!Afterglow->bHatchTraced)
+			{
+				Afterglow->bHatchTraced = true;
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("SPAWN TELEGRAPH CATCHUP HATCH wave=%d serial=%d id=%s source=%s x=%.1f y=%.1f radius=%.1f patchR=%.1f barWidth=%.1f xbars=%d start=%.3f impact=%.3f"),
+					State->Wave, Telegraph.Serial, *Telegraph.EnemyId.ToString(), SourceName(Telegraph.Source),
+					Center.X, Center.Y, Telegraph.Radius, R, BarWidth, 10,
+					static_cast<double>(Telegraph.StartTime), static_cast<double>(Telegraph.ImpactTime)));
+			}
 		};
 		for (const FWS2SpawnTelegraph& Telegraph : State->SpawnTelegraphs)
 		{
-			AddTelegraph(Telegraph);
+			if (WS2SpawnTelegraphVisual::IsCatchUp(Telegraph.Source))
+			{
+				AddCatchUpTelegraph(Telegraph);
+			}
+			else
+			{
+				AddNormalTelegraph(Telegraph);
+			}
 		}
 		for (const FWS2SpawnTelegraph& Telegraph : State->CrowdSpawnTelegraphs)
 		{
-			if (AddTelegraph(Telegraph))
+			if (WS2SpawnTelegraphVisual::IsCatchUp(Telegraph.Source))
 			{
-				VisibleCrowd.Add({Telegraph, Patch.Num() - 1});
+				AddCatchUpTelegraph(Telegraph);
+			}
+			else
+			{
+				const int32 PatchIndex = AddNormalTelegraph(Telegraph);
+				if (PatchIndex != INDEX_NONE)
+				{
+					VisibleCrowd.Add({Telegraph, PatchIndex});
+				}
+			}
+		}
+		constexpr float RingSeconds = WS2SpawnTelegraphVisual::CatchUpAfterglowSeconds;
+		for (int32 Index = CatchUpTelegraphAfterglows.Num() - 1; Index >= 0; --Index)
+		{
+			const FCatchUpTelegraphAfterglow& Entry = CatchUpTelegraphAfterglows[Index];
+			if (Now <= Entry.ImpactTime + RingSeconds) continue;
+			if (Entry.bRingStartedTraced && !Entry.bRingEndedTraced)
+			{
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("SPAWN TELEGRAPH CATCHUP RING END wave=%d serial=%d elapsed=%.3f"),
+					State->Wave, Entry.Serial, Now - Entry.ImpactTime));
+			}
+			CatchUpTelegraphAfterglows.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+		}
+		for (FCatchUpTelegraphAfterglow& Entry : CatchUpTelegraphAfterglows)
+		{
+			if (Now < Entry.ImpactTime) continue;
+			const float Progress = FMath::Clamp(static_cast<float>((Now - Entry.ImpactTime) / RingSeconds), 0.f, 1.f);
+			if (!Entry.bRingStartedTraced)
+			{
+				Entry.bRingStartedTraced = true;
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("SPAWN TELEGRAPH CATCHUP RING START wave=%d serial=%d x=%.1f y=%.1f radius=%.1f ringR=%.1f->%.1f duration=%.2f segments=%d"),
+					State->Wave, Entry.Serial, Entry.WorldPos.X, Entry.WorldPos.Y, Entry.Radius,
+					WS2SpawnTelegraphVisual::AfterglowRadius(Entry.Radius, 0.f),
+					WS2SpawnTelegraphVisual::AfterglowRadius(Entry.Radius, 1.f),
+					RingSeconds, WS2SpawnTelegraphVisual::CatchUpRingSegments));
+			}
+			const float RingR = WS2SpawnTelegraphVisual::AfterglowRadius(Entry.Radius, Progress);
+			const float Apothem = RingR * FMath::Cos(UE_PI / WS2SpawnTelegraphVisual::CatchUpRingSegments);
+			const float SegmentLength = 2.f * RingR * FMath::Sin(UE_PI / WS2SpawnTelegraphVisual::CatchUpRingSegments) * 1.06f;
+			const float SegmentWidth = FMath::Max(3.2f, RingR * 0.075f) * FMath::Lerp(1.f, 0.38f, Progress);
+			for (int32 Segment = 0; Segment < WS2SpawnTelegraphVisual::CatchUpRingSegments; ++Segment)
+			{
+				const float Angle = (360.f / WS2SpawnTelegraphVisual::CatchUpRingSegments) * Segment * UE_PI / 180.f;
+				const FVector2D Out(FMath::Cos(Angle), FMath::Sin(Angle));
+				const FVector2D SegmentCenter = Entry.WorldPos + Out * Apothem;
+				const float Yaw = FMath::RadiansToDegrees(Angle) + 90.f;
+				CatchUpRings.Emplace(FRotator(0.f, Yaw, 0.f), FVector(SegmentCenter.X, SegmentCenter.Y, 2.8f),
+					FVector(SegmentLength / 100.f, SegmentWidth / 100.f, 0.016f));
 			}
 		}
 	}
-	for (int32 LayerIndex = 0; LayerIndex < 2; ++LayerIndex)
+	const auto SetLayer = [&](int32 LayerIndex, const TArray<FTransform>& Rows)
 	{
 		UInstancedStaticMeshComponent* Layer = SpawnTelegraphLayers[LayerIndex];
-		TArray<FTransform>& Rows = LayerIndex == 0 ? Patch : Stripes;
 		Layer->ClearInstances();
 		if (!Rows.IsEmpty())
 		{
 			Layer->AddInstances(Rows, false, true, false);
 		}
-	}
+	};
+	SetLayer(SpawnTelegraphLayerNormalBase, Patch);
+	SetLayer(SpawnTelegraphLayerNormalStripes, Stripes);
+	SetLayer(SpawnTelegraphLayerCatchUpBase, CatchUpPatch);
+	SetLayer(SpawnTelegraphLayerCatchUpStripes, CatchUpStripes);
+	SetLayer(SpawnTelegraphLayerCatchUpRing, CatchUpRings);
 	// Verification-only: capture the first live hatched spawn field. The flag
 	// is parsed once, and the request waits for a frame with real telegraphs.
 	static const FString SpawnShotPath = []()

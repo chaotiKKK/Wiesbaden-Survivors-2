@@ -17,9 +17,18 @@ that consume them and the data tables, then checks:
   lower than the 1.1.28 baseline in every wave, melee hordes above 50 % in every
   wave, no pack larger than its authored value, queue plus headroom under the
   alive limit,
+* normal waves: the queue is ordered with the runtime pulse rule; scheduled spawn
+  times yield 2-3 pulses with short pauses, a larger and denser closing ground
+  melee block, and unchanged total enemy and ranged counts,
+* waves 9-19 runtime backlog: the 60 Hz beat clock delivers the closing pulse
+  completely within the wave time under beat throttling and repeated unsafe
+  retries; a backlog fails the check,
+* waves 1-20 horde pass: every wave adds more spawns, more multi-pack horde
+  arrivals and higher spawn pressure than the previous TTK stand (bounded to
+  35 % per wave), while the overall ranged share at least halves,
 * waves 1-20: pistol T3 TTK grows monotonically for walker and worst unlocked
-  enemy, rises clearly above the baseline, stays readable (no late outlier),
-  and early wave pistol T0 / wave size guards hold.
+  enemy, rises clearly above the baseline, stays playable (wave 20 worst <= 30 s,
+  wave-appropriate pistol <= 40 s), and early wave pistol T0 / wave size guards hold.
 
 A PASS proves the formulas, source wiring and data, not a running match. Real
 play, render and LAN tests stay separate and are named as such in the report.
@@ -35,8 +44,10 @@ import csv
 import ctypes
 import json
 import math
+import random
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,13 +133,31 @@ def wave_duration(wave: int, max_wave: int = 20) -> float:
     return min(20.0 + 5.0 * (wave - 1), 60.0)
 
 
-def queue_picks(wave: int) -> int:
-    # WS2::WaveCadence::StandardRosterPicks, solo, campaign duration.
+def legacy_queue_picks(wave: int, base: int, step: int) -> int:
+    # Historical linear pick formula for the baseline and previous TTK stand.
     duration = wave_duration(wave)
-    solo = 43 + wave * 7
+    solo = base + wave * step
     pressure = max(1.0, min(max(duration, 0.0), 90.0) / 40.0)
     # FMath::RoundToInt rounds halves away from zero, not to even.
     return max(1, int(math.floor(solo * pressure + 0.5)))
+
+
+def roster_picks(wave: int, duration: float, players: int, roster: dict) -> int:
+    # WS2::WaveCadence::StandardRosterPicks with constants parsed from the source.
+    wave_index = min(max(wave, 1), roster["campaign_waves"])
+    solo_count = (roster["opening_base"] if wave_index <= roster["opening_wave_limit"]
+                  else roster["regular_base"]) + wave_index * roster["picks_per_wave"]
+    opening_pressure = (roster["opening_pressure_share"]
+                        * max(0, roster["opening_pressure_wave"] - wave_index)
+                        / roster["opening_pressure_divisor"])
+    party_count = min(max(players, 1), roster["party_max_players"])
+    party_pressure = f32(roster["party_base"]
+                         + f32((roster["party_step"] + opening_pressure) * (party_count - 1)))
+    clock_pressure = max(1.0, min(max(duration, 0.0), roster["final_wave_seconds"])
+                         / roster["roster_reference_seconds"])
+    count = f32(solo_count * f32(party_pressure * clock_pressure))
+    # FMath::RoundToInt rounds halves away from zero, not to even.
+    return max(1, round_to_int(count))
 
 
 def read_enemies() -> dict[str, dict[str, float]]:
@@ -215,6 +244,7 @@ def ttk(weapon: dict, hp: float, armor: float, curve: Curve) -> float:
 
 DIRECT_RANGED = {"shooter", "spitter", "spinner", "mortar", "sentinel", "siren", "bomber"}
 SUPPORT = {"healer", "shielder", "summoner", "weaver"}
+KITE_CORE = {"runner", "swarm", "walker"}
 BASELINE_WEIGHTS = {
     "runner": 30, "swarm": 26, "walker": 24, "flyer": 18, "shooter": 20,
     "spitter": 16, "exploder": 18, "charger": 15, "tank": 14, "healer": 11,
@@ -229,13 +259,26 @@ BASELINE_TRACE_QUEUES = {1: 67, 2: 77, 3: 85, 4: 86, 5: 25}
 # muessen zusammen mit diesen Pins aktualisiert werden.
 PINNED_ENEMY_HP = {
     "runner": 24, "swarm": 18, "walker": 43, "flyer": 28, "shooter": 36,
-    "spitter": 47, "exploder": 35, "charger": 73, "tank": 126, "healer": 57,
-    "shielder": 86, "summoner": 95, "elite": 205, "ghost": 65, "spliter": 51,
+    "spitter": 47, "exploder": 35, "charger": 73, "tank": 120, "healer": 57,
+    "shielder": 86, "summoner": 95, "elite": 145, "ghost": 65, "spliter": 51,
     "shardling": 18, "shielded": 100, "blinker": 51, "vampire": 73, "spinner": 61,
     "mortar": 73, "weaver": 51, "sentinel": 112, "leech": 47, "bomber": 57,
-    "mirror": 78, "juggernaut": 208, "siren": 86,
+    "mirror": 78, "juggernaut": 140, "siren": 86,
 }
 PINNED_ENEMY_WEIGHTS = {
+    "runner": 130, "swarm": 120, "walker": 100, "flyer": 12, "shooter": 0.3,
+    "spitter": 0.2, "exploder": 26, "charger": 30, "tank": 22, "healer": 4,
+    "shielder": 5, "summoner": 4, "elite": 11, "ghost": 13, "spliter": 24,
+    "shardling": 6, "shielded": 15, "blinker": 7, "vampire": 13, "spinner": 0.3,
+    "mortar": 0.2, "weaver": 4, "sentinel": 0.1, "leech": 11, "bomber": 0.3,
+    "mirror": 7, "juggernaut": 11, "siren": 0.2,
+}
+PINNED_ACTIVE_PACKS = {
+    "runner": 2, "swarm": 3, "walker": 2, "charger": 3,
+    "ghost": 3, "spliter": 3, "vampire": 3, "leech": 3,
+}
+# Stand vor dem Horden-Pass (nur fuer den Vorher/Nachher-Bericht und die Pruefung).
+PREVIOUS_ENEMY_WEIGHTS = {
     "runner": 93, "swarm": 83, "walker": 74, "flyer": 12, "shooter": 0.6,
     "spitter": 0.4, "exploder": 26, "charger": 26, "tank": 22, "healer": 4,
     "shielder": 5, "summoner": 4, "elite": 11, "ghost": 13, "spliter": 20,
@@ -243,19 +286,37 @@ PINNED_ENEMY_WEIGHTS = {
     "mortar": 0.4, "weaver": 4, "sentinel": 0.2, "leech": 11, "bomber": 0.6,
     "mirror": 7, "juggernaut": 11, "siren": 0.4,
 }
-PINNED_ACTIVE_PACKS = {
+PREVIOUS_ACTIVE_PACKS = {
     "runner": 2, "swarm": 3, "walker": 2, "charger": 2,
     "ghost": 2, "spliter": 2, "vampire": 2, "leech": 2,
 }
-PINNED_EARLY_QUEUES = {1: 118, 2: 129, 3: 135}
-PINNED_WAVE20_BOSS_OFF_QUEUE = 793
+PREVIOUS_EARLY_QUEUES = {1: 118, 2: 129, 3: 135}
+PREVIOUS_WAVE20_BOSS_OFF_QUEUE = 793
+PINNED_EARLY_QUEUES = {1: 56, 2: 77, 3: 88}
+PINNED_WAVE20_BOSS_OFF_QUEUE = 924
+BOSS_ACCOMPANIMENT_BASES = (28, 42, 56, 75)
+PREVIOUS_SOLO_PICKS_BASE = 43
+PREVIOUS_SOLO_PICKS_PER_WAVE = 7
+PREVIOUS_BOSS_ACCOMPANIMENT_BASES = (24, 36, 48, 64)
+MAX_PRESSURE_GROWTH_RATIO = 1.35
+RAMP_MIN_RELATIVE_SPAWNS = 0.95
+MIN_RAMP_SPAWN_GROWTH = 1.15
+MIN_CAMPAIGN_SPAWN_GROWTH = 1.05
 BASELINE_HEALTH_BASE = 1.22
 BASELINE_HEALTH_PER_WAVE = 0.18
 BASELINE_PISTOL_TIERS = {0: (8.0, 0.65), 1: (13.0, 0.6), 2: (21.0, 0.55), 3: (34.0, 0.5)}
-MAX_TTK_OUTLIER = 45.0
+# Spielbarkeitsgrenzen nach dem TTK-Nachtrag 2026-12-16: Welle 20 mit Pistole T3
+# hoechstens 30 s, wellengerechte Pistole hoechstens 40 s.
+MAX_TTK_OUTLIER = 30.0
 EARLY_RUNNER_TTK_MAX = 5.0
 EARLY_WALKER_TTK_MAX = 9.0
-WAVE_TIER_TTK_MAX = 60.0
+WAVE_TIER_TTK_MAX = 40.0
+# Hordenpuls-Regeln: ein Schub ist eine Zusammenfassung von Ankuenften; eine
+# laengere Luecke trennt zwei Schuebe. Kurze Pausen sind laenger als diese
+# Luecke und hoechstens 4 s. Nahkampfblock sind Boden-Gegner mit Nahkampf-KI.
+PULSE_GAP_SPLIT = 0.5
+PULSE_PAUSE_MAX_OK = 4.0
+MELEE_BLOCK_AI = {"chase", "exploder", "charger", "leech", "juggernaut", "shielded"}
 
 
 def f32(value: float) -> float:
@@ -289,32 +350,45 @@ class FWaveRng:
         return low + (self.next_u32() % span)
 
 
-def boss_accompaniment_picks(wave: int, players: int = 1) -> int:
+def boss_accompaniment_picks(wave: int, players: int = 1,
+                             bases: tuple[int, int, int, int] | None = None) -> int:
     # WS2::WaveCadence::BossAccompanimentPicks
+    bases = BOSS_ACCOMPANIMENT_BASES if bases is None else bases
     w = min(max(wave, 1), 20)
-    base = 24 if w <= 5 else 36 if w <= 10 else 48 if w <= 15 else 64
+    base = bases[0] if w <= 5 else bases[1] if w <= 10 else bases[2] if w <= 15 else bases[3]
     return base + (min(max(players, 1), 4) - 1) * 10
 
 
-def spawn_picks(wave: int, boss_wave: bool, players: int = 1) -> int:
+def spawn_picks(wave: int, boss_wave: bool, roster: dict, players: int = 1,
+                solo: tuple[int, int] | None = None,
+                boss_bases: tuple[int, int, int, int] | None = None) -> int:
     if boss_wave:
-        return boss_accompaniment_picks(wave, players)
-    return queue_picks(wave)
+        return boss_accompaniment_picks(wave, players, boss_bases or BOSS_ACCOMPANIMENT_BASES)
+    if solo is not None:
+        return legacy_queue_picks(wave, solo[0], solo[1])
+    return roster_picks(wave, wave_duration(wave), players, roster)
 
 
-def simulate_rosters(enemy_defs: list[dict], boss_waves: set[int], old_runtime: bool = False
+def simulate_rosters(enemy_defs: list[dict], boss_waves: set[int], roster: dict,
+                     old_runtime: bool = False, previous_runtime: bool = False
                      ) -> tuple[dict[int, list[str]], dict[int, list[tuple[str, int]]]]:
     """Mirror UWS2WaveDirector::BuildSpawnQueue for waves 1-20, solo.
 
     old_runtime=True reproduces the 1.1.28 baseline (old weights, random pack
-    1-2 for swarm/runner, forced shooter scout in waves 1-2).
+    1-2 for swarm/runner, forced shooter scout in waves 1-2). previous_runtime=True
+    reproduces the TTK stand before this horde pass (old picks, weights and packs).
     Returns the flattened queue per wave and the authored groups (enemy id, pack).
     """
     rng = FWaveRng(1984)
     rosters: dict[int, list[str]] = {}
     groups: dict[int, list[tuple[str, int]]] = {}
     for wave in range(1, 21):
-        count = spawn_picks(wave, wave in boss_waves)
+        if old_runtime or previous_runtime:
+            count = spawn_picks(wave, wave in boss_waves, roster,
+                                solo=(PREVIOUS_SOLO_PICKS_BASE, PREVIOUS_SOLO_PICKS_PER_WAVE),
+                                boss_bases=PREVIOUS_BOSS_ACCOMPANIMENT_BASES)
+        else:
+            count = spawn_picks(wave, wave in boss_waves, roster)
         queue: list[str] = []
         wave_groups: list[tuple[str, int]] = []
         for _ in range(count):
@@ -322,18 +396,30 @@ def simulate_rosters(enemy_defs: list[dict], boss_waves: set[int], old_runtime: 
                     if int(e.get("minW", 1)) <= wave and "shardling" not in e["id"]]
             total = f32(0.0)
             for enemy in pool:
-                weight = BASELINE_WEIGHTS[enemy["id"]] if old_runtime else float(enemy.get("w", 20))
+                if old_runtime:
+                    weight = BASELINE_WEIGHTS[enemy["id"]]
+                elif previous_runtime:
+                    weight = PREVIOUS_ENEMY_WEIGHTS[enemy["id"]]
+                else:
+                    weight = float(enemy.get("w", 20))
                 total = f32(total + f32(max(0.1, weight)))
             roll = rng.range(0.0, total)
             chosen = pool[-1]
             for enemy in pool:
-                weight = BASELINE_WEIGHTS[enemy["id"]] if old_runtime else float(enemy.get("w", 20))
+                if old_runtime:
+                    weight = BASELINE_WEIGHTS[enemy["id"]]
+                elif previous_runtime:
+                    weight = PREVIOUS_ENEMY_WEIGHTS[enemy["id"]]
+                else:
+                    weight = float(enemy.get("w", 20))
                 roll = f32(roll - f32(max(0.1, weight)))
                 if roll <= 0.0:
                     chosen = enemy
                     break
             if old_runtime:
                 pack = rng.range_i(1, 2) if chosen["id"] in {"swarm", "runner"} else 1
+            elif previous_runtime:
+                pack = PREVIOUS_ACTIVE_PACKS.get(chosen["id"], 1)
             else:
                 pack = max(1, int(chosen["pack"]))
             queue.extend([chosen["id"]] * pack)
@@ -350,6 +436,547 @@ def share_counts(queue: list[str]) -> tuple[int, int]:
     melee = sum(1 for enemy_id in queue
                 if enemy_id not in DIRECT_RANGED and enemy_id not in SUPPORT)
     return ranged, melee
+
+
+def parse_float_const(source: str, name: str) -> float | None:
+    match = re.search(rf"constexpr\s+float\s+{re.escape(name)}\s*=\s*([0-9.]+)f\s*;", source)
+    return float(match.group(1)) if match else None
+
+
+def extract_cpp_function_body(source: str, name: str) -> str | None:
+    match = re.search(rf"\b{re.escape(name)}\s*\([^)]*\)\s*\{{", source)
+    if not match:
+        return None
+    start = source.find("{", match.start())
+    depth = 0
+    for index in range(start, len(source)):
+        char = source[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start + 1:index]
+    return None
+
+
+def read_pulse_config(cadence_source: str, director_source: str,
+                      errors: list[str]) -> dict | None:
+    """Read the real pulse owner from the C++ source instead of pinning wave values."""
+    config: dict = {}
+    missing: list[str] = []
+    for key, name in (
+        ("share2", "PulseShare2First"),
+        ("share3_first", "PulseShare3First"),
+        ("share3_second", "PulseShare3Second"),
+        ("final_share3_first", "FinalPulseShare3First"),
+        ("final_share3_second", "FinalPulseShare3Second"),
+        ("pause_min", "PulsePauseMin"),
+        ("pause_max", "PulsePauseMax"),
+        ("pause_duration_share", "PulsePauseDurationShare"),
+    ):
+        value = parse_float_const(cadence_source, name)
+        if value is None:
+            missing.append(name)
+        else:
+            config[key] = value
+    for key, name in (
+        ("spawn_warning_lead", "SpawnWarningLead"),
+        ("catchup_warning_lead", "CatchUpWarningLead"),
+        ("min_arrival_separation", "MinArrivalSeparation"),
+        ("unsafe_placement_retry", "UnsafePlacementRetry"),
+    ):
+        value = parse_float_const(director_source, name)
+        if value is None:
+            missing.append(name)
+        else:
+            config[key] = value
+    beat_body = extract_cpp_function_body(cadence_source, "BeatSize")
+    beat_match = (re.search(
+        r"return\s+(\d+)\s*\+\s*\(BeatIndex\s*%\s*(\d+)\s*==\s*1\s*\?\s*(\d+)\s*:\s*0\)\s*;",
+        re.sub(r"\s+", " ", beat_body)) if beat_body is not None else None)
+    if beat_match:
+        config["beat_base"] = int(beat_match.group(1))
+        config["beat_mod"] = int(beat_match.group(2))
+        config["beat_alt"] = int(beat_match.group(3))
+    else:
+        missing.append("BeatSize")
+    catchup_body = extract_cpp_function_body(cadence_source, "CatchUpBeatSize")
+    catchup_match = (re.search(
+        r"return\s+FMath::Min\(\s*(\d+)\s*,\s*BeatSize\([^)]*\)\s*\+\s*(\d+)\s*\)\s*;",
+        re.sub(r"\s+", " ", catchup_body)) if catchup_body is not None else None)
+    if catchup_match:
+        config["catchup_cap"] = int(catchup_match.group(1))
+        config["catchup_add"] = int(catchup_match.group(2))
+    else:
+        missing.append("CatchUpBeatSize")
+    pulse_match = re.search(
+        r"int32\s+PulseCountForWave\s*\(\s*int32\s+Wave\s*\)\s*\{\s*"
+        r"return\s+Wave\s*<=\s*(\d+)\s*\?\s*(\d+)\s*:\s*(\d+)\s*;\s*\}",
+        cadence_source)
+    if not pulse_match:
+        missing.append("PulseCountForWave")
+    else:
+        config["pulse_threshold"] = int(pulse_match.group(1))
+        config["pulse_low"] = int(pulse_match.group(2))
+        config["pulse_high"] = int(pulse_match.group(3))
+    first_match = re.search(
+        r"const\s+float\s+First\s*=\s*FMath::Min\(\s*FMath::Max\(\s*DurationSeconds\s*,\s*0\.f\s*\)\s*,\s*([0-9.]+)f\s*\)\s*;",
+        cadence_source)
+    if first_match:
+        config["window_first_max"] = float(first_match.group(1))
+    else:
+        missing.append("BuildPulseWindows First")
+    travel_match = re.search(
+        r"const\s+float\s+TravelTime\s*=\s*FMath::Clamp\(\s*DurationSeconds\s*\*\s*([0-9.]+)f\s*,\s*([0-9.]+)f\s*,\s*([0-9.]+)f\s*\)\s*;",
+        cadence_source)
+    if travel_match:
+        config["travel_share"] = float(travel_match.group(1))
+        config["travel_min"] = float(travel_match.group(2))
+        config["travel_max"] = float(travel_match.group(3))
+    else:
+        missing.append("BuildPulseWindows TravelTime")
+    scheduled_body = extract_cpp_function_body(cadence_source, "ScheduledSpawnTime")
+    scheduled_first = (re.search(r"const\s+float\s+First\s*=\s*FMath::Min\(\s*Duration\s*,\s*([0-9.]+)f\s*\)\s*;",
+                                 scheduled_body)
+                       if scheduled_body is not None else None)
+    if scheduled_first:
+        config["scheduled_first_max"] = float(scheduled_first.group(1))
+    else:
+        missing.append("ScheduledSpawnTime First")
+    pause_divisor = re.search(r"Span\s*/\s*\(\s*PulseCount\s*\*\s*([0-9.]+)f\s*\)", cadence_source)
+    if pause_divisor:
+        config["pause_divisor"] = float(pause_divisor.group(1))
+    else:
+        missing.append("BuildPulseWindows pause divisor")
+    compact = re.sub(r"\s+", " ", cadence_source)
+    director_compact = re.sub(r"\s+", " ", director_source)
+    required_fragments = (
+        (compact, "FMath::RoundToInt(Count * PulseShare2First)", "BuildPulseWindows 2-pulse share"),
+        (compact, "const bool bFinalNonBoss = Wave == CampaignWaves && !bBossWave;",
+         "BuildPulseWindows final non-boss guard"),
+        (compact, "const float FirstShare = bFinalNonBoss ? FinalPulseShare3First : PulseShare3First;",
+         "BuildPulseWindows final first share"),
+        (compact, "const float SecondShare = bFinalNonBoss ? FinalPulseShare3Second : PulseShare3Second;",
+         "BuildPulseWindows final second share"),
+        (compact, "FMath::RoundToInt(Count * FirstShare)", "BuildPulseWindows first share"),
+        (compact, "FMath::RoundToInt(Count * (FirstShare + SecondShare))",
+         "BuildPulseWindows 3-pulse share"),
+        (compact, "FMath::Max(0.f, Span - Pause * (PulseCount - 1)) / PulseCount",
+         "BuildPulseWindows active window"),
+        (compact, "BuildPulseWindows(Count, Duration, Wave, Windows, bBossWave)", "ScheduledSpawnTime pulse windows"),
+        (compact, "FMath::Lerp(Window.Start, Window.End, Local)", "ScheduledSpawnTime pulse interpolation"),
+        (compact, "BuildPulseWindows(Queue.Num(), DurationSeconds, Wave, Windows)",
+         "OrderQueueForPulses pulse windows"),
+        (compact, "const int32 MeleeLast = FMath::Min(Melee.Num(), Last.Count);",
+         "OrderQueueForPulses last melee count"),
+        (compact, "const int32 OtherLast = FMath::Min(Other.Num(), Last.Count - MeleeLast);",
+         "OrderQueueForPulses last other count"),
+        (compact, "static_cast<int64>(OtherIndex + 1) * EarlyCount <= static_cast<int64>(Slot + 1) * EarlyOther",
+         "OrderQueueForPulses early spread"),
+        (compact, "Reordered.Add(Melee[EarlyMelee + Index]);",
+         "OrderQueueForPulses closing melee block"),
+        (compact, "Reordered.Add(Other[EarlyOther + Index]);",
+         "OrderQueueForPulses closing other fill"),
+        (director_compact, "if (bUseCadence && !bBossWave && !Queue.IsEmpty())",
+         "director normal-wave pulse guard"),
+        (director_compact, "OrderQueueForPulses(Queue, Wave, WaveDuration, WS2::FDatabase::Get());",
+         "director pulse order call"),
+        (director_compact, "BuildPulseWindows(WaveQueueSize, WaveDuration, Wave, Pulses, bBossWave)",
+         "director pulse windows"),
+        (director_compact, "PulseRemaining = FMath::Clamp(PulseEnd - AlreadySpawned, 0, Queue.Num());",
+         "director pulse cap"),
+        (director_compact, "ScheduledSpawnTime(AlreadySpawned, WaveQueueSize, WaveDuration, Wave, bBossWave)",
+         "director pulse schedule"),
+        (director_compact, "Elapsed + SpawnWarningLead > Due", "director catch-up trigger"),
+        (director_compact, "if (bComplete || bCatchUpRelease)", "director catch-up retry cadence"),
+    )
+    for haystack, needle, label in required_fragments:
+        if needle not in haystack:
+            errors.append(f"Hordenpuls-Quelle: {label} fehlt in WS2WaveCadence.cpp/WS2WaveDirector.cpp")
+    melee_body = extract_cpp_function_body(cadence_source, "IsMeleeBlockEnemy")
+    if melee_body is None:
+        errors.append("Hordenpuls-Quelle: IsMeleeBlockEnemy fehlt oder ist nicht lesbar")
+    else:
+        ai_values = set(re.findall(r'Def\.AI\s*==\s*TEXT\("([^"]+)"\)', melee_body))
+        config["melee_ai"] = ai_values
+        config["excludes_fly"] = bool(re.search(
+            r"if\s*\(\s*Def\.bFly\s*\)\s*\{\s*return\s+false\s*;", melee_body))
+        if not ai_values:
+            errors.append("Hordenpuls-Quelle: IsMeleeBlockEnemy liest keine KI-Typen")
+        if "Def.bFly" not in melee_body:
+            errors.append("Hordenpuls-Quelle: IsMeleeBlockEnemy schliesst Flieger nicht mehr aus")
+    boss_match = re.search(r"constexpr\s+int32\s+BossWaves\[\]\s*=\s*\{([^}]*)\}", cadence_source)
+    if boss_match:
+        config["boss_waves"] = {int(value) for value in re.findall(r"\d+", boss_match.group(1))}
+    else:
+        missing.append("BossWaves")
+    campaign_match = re.search(r"constexpr\s+int32\s+CampaignWaves\s*=\s*(\d+)\s*;", cadence_source)
+    if campaign_match:
+        config["campaign_waves"] = int(campaign_match.group(1))
+    else:
+        missing.append("CampaignWaves")
+    if missing:
+        errors.append("Hordenpuls-Quelle nicht lesbar: " + ", ".join(missing))
+    required = {"share2", "share3_first", "share3_second",
+                "final_share3_first", "final_share3_second", "campaign_waves",
+                "pause_min", "pause_max",
+                "pause_duration_share", "pulse_threshold", "pulse_low", "pulse_high",
+                "window_first_max", "travel_share", "travel_min", "travel_max",
+                "scheduled_first_max", "pause_divisor", "melee_ai", "excludes_fly", "boss_waves",
+                "spawn_warning_lead", "catchup_warning_lead", "min_arrival_separation",
+                "unsafe_placement_retry", "beat_base", "beat_mod", "beat_alt",
+                "catchup_cap", "catchup_add"}
+    if not required.issubset(config):
+        return None
+    if config["pause_divisor"] <= 0 or config["travel_share"] < 0:
+        errors.append("Hordenpuls-Quelle: ungueltige Puls-Konstanten")
+        return None
+    return config
+
+
+def read_roster_config(cadence_source: str, errors: list[str]) -> dict:
+    """Read the current StandardRosterPicks formula from WS2WaveCadence.cpp."""
+    config: dict = {}
+    missing: list[str] = []
+    body = extract_cpp_function_body(cadence_source, "StandardRosterPicks")
+    if body is None:
+        errors.append("StandardRosterPicks-Quelle fehlt oder ist nicht lesbar")
+        body = ""
+    compact = re.sub(r"\s+", " ", body)
+    solo = re.search(
+        r"const int32 SoloCount = \(WaveIndex <= (\d+) \? (\d+) : (\d+)\) \+ WaveIndex \* (\d+);",
+        compact)
+    if solo:
+        config["opening_wave_limit"] = int(solo.group(1))
+        config["opening_base"] = int(solo.group(2))
+        config["regular_base"] = int(solo.group(3))
+        config["picks_per_wave"] = int(solo.group(4))
+    else:
+        missing.append("StandardRosterPicks SoloCount")
+    opening = re.search(
+        r"const float OpeningPressure = ([0-9.]+)f \* FMath::Max\(0, (\d+) - WaveIndex\) / ([0-9.]+)f;",
+        compact)
+    if opening:
+        config["opening_pressure_share"] = float(opening.group(1))
+        config["opening_pressure_wave"] = int(opening.group(2))
+        config["opening_pressure_divisor"] = float(opening.group(3))
+    else:
+        missing.append("StandardRosterPicks OpeningPressure")
+    party = re.search(
+        r"const float PartyPressure = ([0-9.]+)f \+ \(([0-9.]+)f \+ OpeningPressure\) \* "
+        r"\(FMath::Clamp\(PlayerCount, 1, (\d+)\) - 1\);",
+        compact)
+    if party:
+        config["party_base"] = float(party.group(1))
+        config["party_step"] = float(party.group(2))
+        config["party_max_players"] = int(party.group(3))
+    else:
+        missing.append("StandardRosterPicks PartyPressure")
+    campaign_waves = re.search(r"constexpr\s+int32\s+CampaignWaves\s*=\s*(\d+)\s*;",
+                               cadence_source)
+    if campaign_waves:
+        config["campaign_waves"] = int(campaign_waves.group(1))
+    else:
+        missing.append("CampaignWaves")
+    for key, name in (("final_wave_seconds", "FinalWaveSeconds"),
+                      ("roster_reference_seconds", "RosterReferenceSeconds")):
+        value = parse_float_const(cadence_source, name)
+        if value is None:
+            missing.append(name)
+        else:
+            config[key] = value
+    for fragment in (
+        "const int32 WaveIndex = FMath::Clamp(Wave, 1, CampaignWaves);",
+        "const float ClockPressure = FMath::Max(1.f, FMath::Clamp(DurationSeconds, 0.f, "
+        "FinalWaveSeconds) / RosterReferenceSeconds);",
+        "return FMath::Max(1, FMath::RoundToInt(SoloCount * PartyPressure * ClockPressure));",
+    ):
+        if fragment not in compact:
+            errors.append(f"StandardRosterPicks-Quelle: Formelteil fehlt: {fragment}")
+    if missing:
+        errors.append("StandardRosterPicks-Quelle nicht lesbar: " + ", ".join(missing))
+    # Fallback only keeps the report readable after a parse error; that error forces FAIL.
+    fallback = {
+        "opening_wave_limit": 4, "opening_base": 16, "regular_base": 32,
+        "picks_per_wave": 8, "opening_pressure_share": 0.16,
+        "opening_pressure_wave": 5, "opening_pressure_divisor": 4.0,
+        "party_base": 1.0, "party_step": 0.44, "party_max_players": 4,
+        "campaign_waves": 20, "final_wave_seconds": 90.0,
+        "roster_reference_seconds": 40.0,
+    }
+    for key, value in fallback.items():
+        config.setdefault(key, value)
+    if config["roster_reference_seconds"] <= 0:
+        errors.append("StandardRosterPicks-Quelle: RosterReferenceSeconds <= 0")
+    return config
+
+
+def round_to_int(value: float) -> int:
+    # FMath::RoundToInt rounds halves away from zero.
+    return int(math.floor(value + 0.5)) if value >= 0.0 else int(math.ceil(value - 0.5))
+
+
+def build_pulse_windows(count: int, duration: float, wave: int,
+                        config: dict, boss_wave: bool = False) -> list[tuple[int, int, float, float]]:
+    if count <= 0:
+        return []
+    pulse_count = config["pulse_low"] if wave <= config["pulse_threshold"] else config["pulse_high"]
+    pulse_count = max(1, min(pulse_count, count))
+    boundary = [0] + [count] * max(pulse_count, 1)
+    if pulse_count == 2:
+        boundary[1] = max(1, min(count - 1, round_to_int(count * config["share2"])))
+    elif pulse_count == 3:
+        final_non_boss = wave == config["campaign_waves"] and not boss_wave
+        first_share = config["final_share3_first"] if final_non_boss else config["share3_first"]
+        second_share = config["final_share3_second"] if final_non_boss else config["share3_second"]
+        boundary[1] = max(1, min(count - 2, round_to_int(count * first_share)))
+        boundary[2] = max(boundary[1] + 1, min(count - 1, round_to_int(
+            count * (first_share + second_share))))
+    first = min(max(duration, 0.0), config["window_first_max"])
+    travel = max(config["travel_min"], min(config["travel_max"], duration * config["travel_share"]))
+    last = max(first, duration - travel)
+    span = max(0.0, last - first)
+    wanted_pause = max(config["pause_min"], min(config["pause_max"],
+                                                 duration * config["pause_duration_share"]))
+    pause = (min(wanted_pause, span / (pulse_count * config["pause_divisor"]))
+             if pulse_count > 1 else 0.0)
+    active = (max(0.0, span - pause * (pulse_count - 1)) / pulse_count
+              if pulse_count > 0 else 0.0)
+    windows = []
+    for index in range(pulse_count):
+        start = first + index * (active + pause)
+        end = last if index == pulse_count - 1 else start + active
+        windows.append((boundary[index], boundary[index + 1] - boundary[index], start, end))
+    return windows
+
+
+def scheduled_spawn_time(ordinal: int, count: int, duration: float,
+                         windows: list[tuple[int, int, float, float]],
+                         first_max: float) -> float:
+    if count <= 0 or duration <= 0.0:
+        return 0.0
+    first = min(duration, first_max)
+    if ordinal <= 0 or count == 1:
+        return first
+    index = max(0, min(ordinal, count - 1))
+    for first_ordinal, window_count, start, end in windows:
+        if index < first_ordinal + window_count:
+            local_index = index - first_ordinal
+            local = local_index / (window_count - 1) if window_count > 1 else 0.0
+            return max(0.0, min(duration, start + (end - start) * local))
+    return windows[-1][3] if windows else first
+
+
+def order_queue_for_pulses(queue: list[str], wave: int, duration: float,
+                           config: dict, defs_by_id: dict[str, dict]) -> list[str]:
+    windows = build_pulse_windows(len(queue), duration, wave, config)
+    if len(windows) < 2:
+        return list(queue)
+    last_first, last_count, _, _ = windows[-1]
+    if last_count <= 0 or last_first <= 0:
+        return list(queue)
+    melee: list[str] = []
+    other: list[str] = []
+    for enemy_id in queue:
+        definition = defs_by_id.get(enemy_id, {})
+        is_fly = bool(definition.get("fly", False))
+        is_melee = ((not (config["excludes_fly"] and is_fly))
+                    and definition.get("ai", "") in config["melee_ai"])
+        if is_melee:
+            melee.append(enemy_id)
+        else:
+            other.append(enemy_id)
+    melee_last = min(len(melee), last_count)
+    other_last = min(len(other), last_count - melee_last)
+    early_melee = len(melee) - melee_last
+    early_other = len(other) - other_last
+    if melee_last + other_last != last_count or early_melee + early_other != last_first:
+        return list(queue)
+    reordered: list[str] = []
+    melee_index = 0
+    other_index = 0
+    early_count = last_first if last_first > 0 else 1
+    for slot in range(last_first):
+        have_melee = melee_index < early_melee
+        have_other = other_index < early_other
+        take_other = have_other and (not have_melee or
+            (other_index + 1) * early_count <= (slot + 1) * early_other)
+        if take_other:
+            reordered.append(other[other_index])
+            other_index += 1
+        elif have_melee:
+            reordered.append(melee[melee_index])
+            melee_index += 1
+        else:
+            return list(queue)
+    reordered.extend(melee[early_melee:early_melee + melee_last])
+    reordered.extend(other[early_other:early_other + other_last])
+    return reordered if len(reordered) == len(queue) else list(queue)
+
+
+def beat_size_for(beat_index: int, config: dict) -> int:
+    return config["beat_base"] + (config["beat_alt"] if beat_index % config["beat_mod"] == 1 else 0)
+
+
+def catchup_beat_size_for(beat_index: int, config: dict) -> int:
+    return min(config["catchup_cap"], beat_size_for(beat_index, config) + config["catchup_add"])
+
+
+def simulate_spawn_beats(queue: list[str], wave: int, duration: float, config: dict,
+                         drop_every: int = 5, attempt_fail_rate: float = 0.0,
+                         seed: int = 0) -> dict:
+    """Mirror TickSpawnBeat at 60 Hz, including catch-up and dropped retries.
+
+    With drop_every > 0, every drop_every-th original queue entry fails its
+    first release attempt and stays at the head until the next beat. 0 disables
+    that drop pattern. With attempt_fail_rate > 0, every release attempt fails
+    independently with that probability (seeded), so a retry can fail again.
+    """
+    windows = build_pulse_windows(len(queue), duration, wave, config)
+    total = len(queue)
+    if not windows or total <= 0:
+        return {"total": total, "released": 0, "remaining": total, "drops": 0,
+                "beats": 0, "window_released": [], "last_released": 0,
+                "last_done": None}
+    first_max = config["scheduled_first_max"]
+    sp_lead = config["spawn_warning_lead"]
+    cu_lead = config["catchup_warning_lead"]
+    min_gap = config["min_arrival_separation"]
+    retry_gap = config["unsafe_placement_retry"]
+    dt = 1.0 / 60.0
+    rng = random.Random(seed)
+    items = [[index, False] for index in range(total)]  # original position, dropped once
+    pending = None
+    released = 0
+    drops = 0
+    beats = 0
+    spawn_timer = 0.0
+    beat_index = 0
+    catchup_pulse = -1
+    wave_timer = duration
+    window_released = [0 for _ in windows]
+    last_first, last_count, _, _ = windows[-1]
+    last_released = 0
+    last_done = None
+    for _ in range(int(math.ceil(duration / dt))):
+        wave_timer -= dt
+        spawn_timer -= dt
+        elapsed = duration - wave_timer
+        if pending is not None and elapsed >= pending["at"]:
+            planned = pending["items"]
+            released_items = []
+            dropped_items = []
+            for item, will_drop in planned:
+                if will_drop:
+                    item[1] = True
+                    dropped_items.append(item)
+                    drops += 1
+                else:
+                    released_items.append(item)
+            items = dropped_items + items[pending["planned"]:]
+            for item in released_items:
+                original = item[0]
+                for pulse_index, (first, count, _, _) in enumerate(windows):
+                    if first <= original < first + count:
+                        window_released[pulse_index] += 1
+                        break
+                if original >= last_first:
+                    last_released += 1
+                    last_done = elapsed
+            released += len(released_items)
+            beats += 1
+            beat_index += 1
+            if not dropped_items or catchup_pulse >= 0:
+                spawn_timer = min_gap
+            else:
+                spawn_timer = retry_gap
+            pending = None
+        if released >= total:
+            break
+        if pending is not None or not items:
+            continue
+        remaining = len(items)
+        due = scheduled_spawn_time(released, total, duration, windows, first_max)
+        current_pulse = len(windows) - 1
+        for pulse_index, (first, count, _, _) in enumerate(windows):
+            if released < first + count:
+                current_pulse = pulse_index
+                break
+        first, count, _, _ = windows[current_pulse]
+        pulse_remaining = max(0, min(first + count - released, remaining))
+        if catchup_pulse >= 0 and catchup_pulse != current_pulse:
+            catchup_pulse = -1
+        if elapsed + sp_lead > due:
+            catchup_pulse = current_pulse
+        is_catchup = catchup_pulse == current_pulse
+        size = catchup_beat_size_for(beat_index, config) if is_catchup else beat_size_for(beat_index, config)
+        wanted = min(size, pulse_remaining, remaining)
+        lead = cu_lead if is_catchup else sp_lead
+        if spawn_timer > 0.0 or wanted <= 0 or elapsed + lead < due or elapsed + lead >= duration:
+            continue
+        planned_items = []
+        for item in items[:wanted]:
+            if attempt_fail_rate > 0.0:
+                will_drop = rng.random() < attempt_fail_rate
+            else:
+                will_drop = drop_every > 0 and not item[1] and item[0] % drop_every == 0
+            planned_items.append((item, will_drop))
+        pending = {"at": elapsed + lead, "planned": wanted, "items": planned_items}
+    return {"total": total, "released": released, "remaining": total - released,
+            "drops": drops, "beats": beats, "window_released": window_released,
+            "last_released": last_released, "last_done": last_done}
+
+
+def backlog_problems(result: dict, duration: float, last_count: int,
+                     last_melee: int, tail_margin: float) -> list[str]:
+    """Return every way a beat simulation misses the closing pulse in time."""
+    problems: list[str] = []
+    if result["remaining"] != 0:
+        problems.append(f"Rest {result['remaining']}/{result['total']}")
+    if result["last_released"] != last_count:
+        problems.append(f"letzter Block {result['last_released']}/{last_count}")
+    window_released = result.get("window_released", [])
+    if window_released and not all(window_released[-1] > count
+                                   for count in window_released[:-1]):
+        problems.append("letzter Block nicht groesser")
+    done = result["last_done"]
+    if done is None:
+        problems.append("letzter Block nicht gespawnt")
+    elif done > duration - tail_margin + 1e-9:
+        problems.append(f"letzter Block erst bei {done:.3f} s "
+                        f"(Reserve < {tail_margin:.1f} s)")
+    if last_melee != last_count:
+        problems.append(f"letzter Block nur {last_melee}/{last_count} Nahkampf")
+    return problems
+
+
+def derive_pulses_from_times(times: list[float]) -> list[list[int]]:
+    groups: list[list[int]] = []
+    current: list[int] = []
+    for index, time in enumerate(times):
+        if current and time - times[current[-1]] > PULSE_GAP_SPLIT:
+            groups.append(current)
+            current = []
+        current.append(index)
+    if current:
+        groups.append(current)
+    return groups
+
+
+def format_wave_ranges(waves: list[int]) -> str:
+    if not waves:
+        return "-"
+    parts: list[str] = []
+    start = previous = waves[0]
+    for wave in waves[1:]:
+        if wave == previous + 1:
+            previous = wave
+            continue
+        parts.append(str(start) if start == previous else f"{start}-{previous}")
+        start = previous = wave
+    parts.append(str(start) if start == previous else f"{start}-{previous}")
+    return ", ".join(parts)
 
 
 def pistol_tiers_from_json() -> dict[int, dict]:
@@ -396,6 +1023,8 @@ def main() -> int:
     errors: list[str] = []
     lines: list[str] = []
     warnings: list[str] = []
+    cadence_source = CADENCE.read_text(encoding="utf-8")
+    roster_config = read_roster_config(cadence_source, errors)
 
     # 1. The damage curve must grow and keep wave 1 an introduction.
     scales = {wave: curve.damage(wave) for wave in range(1, 21)}
@@ -428,7 +1057,7 @@ def main() -> int:
         errors.append("armor damage floor is missing in WS2Crowd.cpp")
 
     # 2b. The alive cap must follow the wave plan. With exact authored packs and
-    #     ranged weights the wave 20 plan (boss-off, 90 s) is 793 entries; a fixed
+    #     horde weights the wave 20 plan (boss-off, 90 s) is 992 entries; a fixed
     #     cap of 320 left unspawned entries behind.
     director_source = DIRECTOR.read_text(encoding="utf-8")
     cap_constants = {}
@@ -631,14 +1260,26 @@ def main() -> int:
         errors.append(f"authored multi-packs changed from {PINNED_ACTIVE_PACKS}: {active_packs}")
 
     # 9. Exact simulation of BuildSpawnQueue for waves 1-20.
-    current_rosters, current_groups = simulate_rosters(enemy_defs, {5, 10, 15, 20})
-    boss_off_rosters, boss_off_groups = simulate_rosters(enemy_defs, set())
-    old_rosters, _ = simulate_rosters(enemy_defs, {5, 10, 15, 20}, old_runtime=True)
-    old_off_rosters, _ = simulate_rosters(enemy_defs, set(), old_runtime=True)
+    pulse_config = read_pulse_config(cadence_source, director_source, errors)
+    boss_waves = pulse_config["boss_waves"] if pulse_config is not None else {5, 10, 15, 20}
+    current_rosters, current_groups = simulate_rosters(enemy_defs, boss_waves, roster_config)
+    boss_off_rosters, boss_off_groups = simulate_rosters(enemy_defs, set(), roster_config)
+    previous_rosters, previous_groups = simulate_rosters(enemy_defs, boss_waves, roster_config,
+                                                         previous_runtime=True)
+    previous_off_rosters, _ = simulate_rosters(enemy_defs, set(), roster_config, previous_runtime=True)
+    old_rosters, _ = simulate_rosters(enemy_defs, boss_waves, roster_config, old_runtime=True)
+    old_off_rosters, _ = simulate_rosters(enemy_defs, set(), roster_config, old_runtime=True)
     for wave, expected in BASELINE_TRACE_QUEUES.items():
         if len(old_rosters[wave]) != expected:
             errors.append(f"baseline RNG mirror mismatch at wave {wave}: "
                           f"{len(old_rosters[wave])} != recorded {expected}")
+    for wave, expected in PREVIOUS_EARLY_QUEUES.items():
+        if len(previous_rosters[wave]) != expected:
+            errors.append(f"previous TTK roster mismatch at wave {wave}: "
+                          f"{len(previous_rosters[wave])} != recorded {expected}")
+    if len(previous_off_rosters[20]) != PREVIOUS_WAVE20_BOSS_OFF_QUEUE:
+        errors.append(f"previous TTK boss-off wave 20 mismatch: "
+                      f"{len(previous_off_rosters[20])} != recorded {PREVIOUS_WAVE20_BOSS_OFF_QUEUE}")
 
     # Every simulated group must use exactly its authored pack size.
     observed_pack_sizes: dict[str, int] = {}
@@ -650,9 +1291,165 @@ def main() -> int:
             if pack != pack_by_id[enemy_id]:
                 errors.append(f"wave {wave}: {enemy_id} spawned in pack {pack}, data says {pack_by_id[enemy_id]}")
             observed_pack_sizes[enemy_id] = max(observed_pack_sizes.get(enemy_id, 0), pack)
-    for enemy_id, pack in active_packs.items():
-        if observed_pack_sizes.get(enemy_id, 0) != pack:
-            errors.append(f"active pack {enemy_id}={pack} was never spawned with that size")
+    # 9a. Hordenpuls: apply the runtime queue order to the simulated raw wave,
+    #     build the real spawn times and derive pulses, pauses, sizes and the
+    #     closing melee share from that schedule. No expected pulse table is pinned.
+    pulse_rows: list[dict] = []
+    if pulse_config is not None:
+        defs_by_id = {enemy["id"]: enemy for enemy in enemy_defs}
+        normal_waves = [wave for wave in range(1, 21) if wave not in pulse_config["boss_waves"]]
+
+        def is_rule_melee_block(enemy_id: str) -> bool:
+            definition = defs_by_id.get(enemy_id, {})
+            return (enemy_id not in DIRECT_RANGED and enemy_id not in SUPPORT
+                    and not bool(definition.get("fly", False))
+                    and definition.get("ai", "") in MELEE_BLOCK_AI)
+
+        for wave in normal_waves:
+            raw_queue = current_rosters[wave]
+            duration = wave_duration(wave)
+            ordered_queue = order_queue_for_pulses(raw_queue, wave, duration, pulse_config, defs_by_id)
+            windows = build_pulse_windows(len(ordered_queue), duration, wave, pulse_config)
+            times = [scheduled_spawn_time(index, len(ordered_queue), duration, windows,
+                                          pulse_config["scheduled_first_max"])
+                     for index in range(len(ordered_queue))]
+            violations: list[str] = []
+            if any(times[i] < times[i - 1] - 1e-6 for i in range(1, len(times))):
+                violations.append("Spawn-Zeitplan ist nicht monoton")
+            if times and (times[0] < -1e-4 or times[-1] > duration + 1e-4):
+                violations.append("Spawn-Zeitplan liegt außerhalb des Wellenfensters")
+            pulse_groups = derive_pulses_from_times(times)
+            sizes = [len(group) for group in pulse_groups]
+            pauses = [times[pulse_groups[i][0]] - times[pulse_groups[i - 1][-1]]
+                      for i in range(1, len(pulse_groups))]
+            densities: list[float] = []
+            for group in pulse_groups:
+                span = times[group[-1]] - times[group[0]]
+                densities.append(len(group) / span if span > 1e-9 else float("inf"))
+            last_group = pulse_groups[-1] if pulse_groups else []
+            last_melee = sum(1 for index in last_group if is_rule_melee_block(ordered_queue[index]))
+            last_share = last_melee / len(last_group) if last_group else 0.0
+            raw_total = len(raw_queue)
+            ordered_total = len(ordered_queue)
+            raw_ranged, raw_melee = share_counts(raw_queue)
+            ordered_ranged, ordered_melee = share_counts(ordered_queue)
+            if not raw_queue:
+                violations.append("leere Queue")
+            if ordered_total != raw_total:
+                violations.append(f"Gesamtgegnerzahl ändert sich ({raw_total} -> {ordered_total})")
+            if Counter(ordered_queue) != Counter(raw_queue):
+                violations.append("Pulsordnung ändert die Gegnerzusammensetzung")
+            if (ordered_ranged, ordered_melee) != (raw_ranged, raw_melee):
+                violations.append(f"Fernkampfanteil ändert sich ({raw_ranged}/{raw_total} -> "
+                                  f"{ordered_ranged}/{ordered_total})")
+            if not (2 <= len(pulse_groups) <= 3):
+                violations.append(f"{len(pulse_groups)} Schübe statt 2-3")
+            for index, pause in enumerate(pauses, start=1):
+                if not (pause > PULSE_GAP_SPLIT and pause <= PULSE_PAUSE_MAX_OK):
+                    violations.append(f"Pause {index}={pause:.2f} s ist nicht kurz")
+            if len(pulse_groups) >= 2:
+                for index in range(len(pulse_groups) - 1):
+                    if sizes[-1] <= sizes[index]:
+                        violations.append(f"letzter Schub ({sizes[-1]}) ist nicht größer als "
+                                          f"Schub {index + 1} ({sizes[index]})")
+                    if not densities[-1] > densities[index] + 1e-9:
+                        violations.append(f"letzter Schub ist nicht dichter als Schub {index + 1}")
+            if last_group and last_melee != len(last_group):
+                violations.append(f"letzter Schub enthält nur {last_melee}/{len(last_group)} "
+                                  "Nahkampfblock-Gegner")
+            for violation in violations:
+                errors.append(f"Hordenpuls Welle {wave}: {violation}")
+            pulse_rows.append({
+                "wave": wave, "duration": duration, "pulse_count": len(pulse_groups),
+                "pauses": pauses, "sizes": sizes, "densities": densities,
+                "last_melee": last_melee, "last_total": len(last_group),
+                "last_share": last_share, "raw_total": raw_total, "total": ordered_total,
+                "raw_ranged": raw_ranged, "ranged": ordered_ranged,
+                "violations": violations,
+            })
+
+        # 9b. Laufzeit-Rueckstau: the real beat clock must finish the closing
+        #     melee block in waves 9-19 even when every fifth first attempt is
+        #     dropped and retried. The new trigger must deliver the whole queue
+        #     and keep at least 3 s before the horn for the closing block.
+        #     Late waves 16-19 are also checked separately for the two causes:
+        #     pure beat throttling (no drops) and repeated unsafe failures on
+        #     retries (20 % per attempt, several seeds). Any backlog adds an
+        #     error, so the checker exits non-zero.
+        backlog_rows: list[dict] = []
+        late_backlog_rows: list[dict] = []
+        backlog_drop_every = 5
+        backlog_tail_margin = 3.0
+        backlog_late_margin = 2.0
+        backlog_attempt_fail_rate = 0.20
+        backlog_retry_seeds = (1, 2, 3, 4, 5)
+        for wave in normal_waves:
+            if not 9 <= wave <= 19:
+                continue
+            raw_queue = current_rosters[wave]
+            duration = wave_duration(wave)
+            ordered_queue = order_queue_for_pulses(raw_queue, wave, duration, pulse_config, defs_by_id)
+            windows = build_pulse_windows(len(ordered_queue), duration, wave, pulse_config)
+            last_first, last_count, _, _ = windows[-1]
+            last_melee = sum(1 for enemy_id in ordered_queue[last_first:]
+                             if is_rule_melee_block(enemy_id))
+            result = simulate_spawn_beats(ordered_queue, wave, duration, pulse_config,
+                                          backlog_drop_every)
+            problems = backlog_problems(result, duration, last_count, last_melee,
+                                        backlog_tail_margin)
+            for problem in problems:
+                errors.append(f"Rueckstau Welle {wave}: {problem}")
+            backlog_rows.append({
+                "wave": wave, "total": result["total"], "released": result["released"],
+                "remaining": result["remaining"], "drops": result["drops"],
+                "last_released": result["last_released"], "last_count": last_count,
+                "last_melee": last_melee, "last_done": result["last_done"],
+                "windows": result["window_released"], "problems": problems,
+            })
+            if 16 <= wave <= 19:
+                beat_result = simulate_spawn_beats(ordered_queue, wave, duration,
+                                                   pulse_config, drop_every=0)
+                beat_problems = backlog_problems(beat_result, duration, last_count,
+                                                 last_melee, backlog_tail_margin)
+                for problem in beat_problems:
+                    errors.append(f"Rueckstau Welle {wave} (Beat-Drosselung): {problem}")
+                late_backlog_rows.append({
+                    "wave": wave, "total": beat_result["total"],
+                    "scenario": "Beat-Takt (0 % Unsafe)",
+                    "remaining": beat_result["remaining"],
+                    "last_released": beat_result["last_released"], "last_count": last_count,
+                    "last_melee": last_melee, "drops": beat_result["drops"],
+                    "last_done": beat_result["last_done"], "problems": beat_problems,
+                })
+                retry_runs = [
+                    simulate_spawn_beats(ordered_queue, wave, duration, pulse_config,
+                                         drop_every=0,
+                                         attempt_fail_rate=backlog_attempt_fail_rate,
+                                         seed=seed)
+                    for seed in backlog_retry_seeds
+                ]
+                retry_problems: list[str] = []
+                for seed, retry_result in zip(backlog_retry_seeds, retry_runs):
+                    seed_problems = backlog_problems(retry_result, duration, last_count,
+                                                     last_melee, backlog_late_margin)
+                    for problem in seed_problems:
+                        retry_problems.append(f"Seed {seed}: {problem}")
+                        errors.append(f"Rueckstau Welle {wave} "
+                                      f"(Unsafe {backlog_attempt_fail_rate:.0%} je Versuch, "
+                                      f"Seed {seed}): {problem}")
+                done_values = [run["last_done"] for run in retry_runs]
+                worst_done = (None if any(done is None for done in done_values)
+                              else max(done_values))
+                late_backlog_rows.append({
+                    "wave": wave, "total": len(ordered_queue),
+                    "scenario": (f"Unsafe {backlog_attempt_fail_rate:.0%} je Versuch "
+                                 f"({len(backlog_retry_seeds)} Seeds)"),
+                    "remaining": max(run["remaining"] for run in retry_runs),
+                    "last_released": min(run["last_released"] for run in retry_runs),
+                    "last_count": last_count, "last_melee": last_melee,
+                    "drops": sum(run["drops"] for run in retry_runs),
+                    "last_done": worst_done, "problems": retry_problems,
+                })
 
     # 10. Ranged share must fall clearly, melee hordes must hold > 50 % every wave.
     header = cap_constants.get("AliveCapHeadroom", 20)
@@ -690,6 +1487,67 @@ def main() -> int:
                 errors.append(f"early wave {wave}: {total} arrivals, pinned {PINNED_EARLY_QUEUES[wave]}")
             if mode_name == "boss-off" and wave == 20 and total != PINNED_WAVE20_BOSS_OFF_QUEUE:
                 errors.append(f"boss-off wave 20: {total} entries, pinned {PINNED_WAVE20_BOSS_OFF_QUEUE}")
+
+    # 10b. Horde pass vs the previous TTK stand: the playtest tune keeps the
+    #      opening waves 1-4 lighter by design. From wave 9 (first full 60 s
+    #      wave) every wave must add more spawns, multi-pack horde arrivals and
+    #      core horde than the previous TTK stand; the 60 s ramp must grow at
+    #      least 15 % and the campaign at least 5 % overall. No normal wave
+    #      spikes over 35 %, and the overall ranged share at least halves.
+    previous_total_all = sum(len(previous_rosters[wave]) for wave in range(1, 21))
+    current_total_all = sum(len(current_rosters[wave]) for wave in range(1, 21))
+    previous_ranged_all = sum(share_counts(previous_rosters[wave])[0] for wave in range(1, 21))
+    current_ranged_all = sum(share_counts(current_rosters[wave])[0] for wave in range(1, 21))
+    previous_max_share = max(share_counts(previous_rosters[wave])[0] / len(previous_rosters[wave])
+                             for wave in range(1, 21))
+    current_max_share = max(share_counts(current_rosters[wave])[0] / len(current_rosters[wave])
+                            for wave in range(1, 21))
+    for wave in range(1, 21):
+        previous_queue = previous_rosters[wave]
+        current_queue = current_rosters[wave]
+        previous_total = len(previous_queue)
+        current_total = len(current_queue)
+        previous_multi = sum(pack for _, pack in previous_groups[wave] if pack > 1)
+        current_multi = sum(pack for _, pack in current_groups[wave] if pack > 1)
+        previous_core = sum(1 for enemy_id in previous_queue if enemy_id in KITE_CORE)
+        current_core = sum(1 for enemy_id in current_queue if enemy_id in KITE_CORE)
+        if wave <= 4:
+            if current_total >= previous_total:
+                errors.append(f"wave {wave}: playtest opening is not lighter than the previous "
+                              f"TTK stand ({previous_total} -> {current_total})")
+        elif wave >= 9:
+            if current_total <= previous_total:
+                errors.append(f"wave {wave}: spawns did not rise ({previous_total} -> {current_total})")
+            if current_multi <= previous_multi:
+                errors.append(f"wave {wave}: multi-pack horde arrivals did not rise "
+                              f"({previous_multi} -> {current_multi})")
+            if current_core <= previous_core:
+                errors.append(f"wave {wave}: core horde did not rise "
+                              f"({previous_core} -> {current_core})")
+        elif current_total < previous_total * RAMP_MIN_RELATIVE_SPAWNS:
+            errors.append(f"wave {wave}: ramp spawns dropped below "
+                          f"{RAMP_MIN_RELATIVE_SPAWNS:.0%} of the previous TTK stand "
+                          f"({previous_total} -> {current_total})")
+        if (wave not in boss_waves and previous_total > 0
+                and current_total / previous_total > MAX_PRESSURE_GROWTH_RATIO + 1e-9):
+            errors.append(f"wave {wave}: pressure jumped by "
+                          f"{current_total / previous_total:.2f}x (max {MAX_PRESSURE_GROWTH_RATIO:.2f}x)")
+    ramp_waves = range(9, 21)
+    ramp_previous = sum(len(previous_rosters[wave]) for wave in ramp_waves)
+    ramp_current = sum(len(current_rosters[wave]) for wave in ramp_waves)
+    if ramp_previous <= 0 or ramp_current / ramp_previous < MIN_RAMP_SPAWN_GROWTH:
+        errors.append(f"horde ramp waves 9-20 only rose from {ramp_previous} "
+                      f"to {ramp_current} (min {MIN_RAMP_SPAWN_GROWTH:.2f}x)")
+    if previous_total_all <= 0 or current_total_all / previous_total_all < MIN_CAMPAIGN_SPAWN_GROWTH:
+        errors.append(f"horde pass total spawns only rose from {previous_total_all} "
+                      f"to {current_total_all} (min {MIN_CAMPAIGN_SPAWN_GROWTH:.2f}x)")
+    if previous_ranged_all <= 0 or current_ranged_all > previous_ranged_all * 0.5:
+        errors.append(f"horde pass ranged share did not halve: "
+                      f"{previous_ranged_all}/{previous_total_all} -> "
+                      f"{current_ranged_all}/{current_total_all}")
+    if current_max_share > previous_max_share * 0.5 + 1e-9:
+        errors.append(f"horde pass peak wave ranged share did not halve: "
+                      f"{previous_max_share:.1%} -> {current_max_share:.1%}")
 
     # 11. TTK progression, no late outlier, early wave guard (pistol = standard weapon).
     current_tiers = pistol_tiers_from_json()
@@ -765,13 +1623,14 @@ def main() -> int:
     lines.append("")
     lines.append("## Wellen 1-3")
     lines.append("")
-    lines.append("| Welle | Dauer | Queue | Health-Scale | Damage-Scale | Kontakt 3 s (20 Hz / 60 Hz) |")
+    lines.append("| Welle | Dauer | Picks | Health-Scale | Damage-Scale | Kontakt 3 s (20 Hz / 60 Hz) |")
     lines.append("| ---: | ---: | ---: | ---: | ---: | --- |")
     for wave in (1, 2, 3):
         wave_dps = enemies["walker"]["dmg"] * curve.damage(wave) * CONTACT_MULTIPLIER
         rate20 = contact_pool(wave_dps, CONTACT_SECONDS, 20)
         rate60 = contact_pool(wave_dps, CONTACT_SECONDS, 60)
-        lines.append(f"| {wave} | {wave_duration(wave):.0f} s | {queue_picks(wave)} | "
+        lines.append(f"| {wave} | {wave_duration(wave):.0f} s | "
+                     f"{roster_picks(wave, wave_duration(wave), 1, roster_config)} | "
                      f"{curve.health(wave):.2f}x | {curve.damage(wave):.3f}x | "
                      f"{rate20:.2f} / {rate60:.2f} |")
     lines.append("")
@@ -837,49 +1696,288 @@ def main() -> int:
     lines.append("Exakte Simulation von `BuildSpawnQueue` (Seed 1984, xorshift64*, "
                  "Cadence-Picks, Bosswellen-Begleitung, Packs aus den Daten). Kontrolle: "
                  "dasselbe Modell reproduziert die alte Trace-Queue der Wellen 1-5 "
-                 f"({', '.join(f'W{w} {BASELINE_TRACE_QUEUES[w]}' for w in range(1, 6))}).")
+                 f"({', '.join(f'W{w} {BASELINE_TRACE_QUEUES[w]}' for w in range(1, 6))}) "
+                 "und den Stand vor dem Horden-Pass "
+                 f"(W1-W3 {PREVIOUS_EARLY_QUEUES[1]}/{PREVIOUS_EARLY_QUEUES[2]}/{PREVIOUS_EARLY_QUEUES[3]}, "
+                 f"Boss-off W20 {PREVIOUS_WAVE20_BOSS_OFF_QUEUE}).")
     lines.append("")
-    lines.append("| Welle | Spawns | Fernkampf neu | Fernkampf alt | Nahkampf-Horde | "
-                 "davon Mehrfach-Pack | Alive-Cap |")
-    lines.append("| ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    lines.append(f"StandardRosterPicks (aus `WS2WaveCadence.cpp` gelesen): `SoloCount = "
+                 f"(Welle <= {roster_config['opening_wave_limit']} ? {roster_config['opening_base']} : "
+                 f"{roster_config['regular_base']}) + Welle * {roster_config['picks_per_wave']}`, "
+                 f"Wellen auf {roster_config['campaign_waves']} begrenzt, Uhrfaktor "
+                 f"`max(1, Dauer / {roster_config['roster_reference_seconds']:.0f} s)` bis "
+                 f"{roster_config['final_wave_seconds']:.0f} s. Solo-Picks der Formel: "
+                 + ", ".join(f"W{wave} "
+                             f"{roster_picks(wave, wave_duration(wave), 1, roster_config)}"
+                             for wave in (1, 2, 3, 4, 5, 9, 20))
+                 + "; Boss-Wellen nutzen die Begleitung.")
+    lines.append("")
+    lines.append("Druck = geplante Spawns je nominalem Wellenfenster (`wave_duration`); "
+                 "in Boss-Wellen endet die Welle mit dem Boss, die Queue ist seine Begleitung.")
+    lines.append("")
+    lines.append("### Druck und Alive-Cap")
+    lines.append("")
+    lines.append("| Welle | Fenster | Spawns vorher | Spawns neu | Faktor | Spawns/s vorher | "
+                 "Spawns/s neu | Alive-Cap |")
+    lines.append("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     max_normal_queue = 0
     max_off_queue = 0
     min_melee_share = 1.0
     ranged_shares_new = []
+    ranged_shares_previous = []
     ranged_shares_old = []
+    wave_rows = []
     for wave in range(1, 21):
         queue = current_rosters[wave]
         old_queue = old_rosters[wave]
+        previous_queue = previous_rosters[wave]
         ranged, melee = share_counts(queue)
         old_ranged, _ = share_counts(old_queue)
+        previous_ranged, previous_melee = share_counts(previous_queue)
         total = len(queue)
         old_total = len(old_queue)
+        previous_total = len(previous_queue)
         pack_arrivals = sum(pack for _, pack in current_groups[wave] if pack > 1)
+        previous_pack_arrivals = sum(pack for _, pack in previous_groups[wave] if pack > 1)
+        core_arrivals = sum(1 for enemy_id in queue if enemy_id in KITE_CORE)
+        previous_core_arrivals = sum(1 for enemy_id in previous_queue if enemy_id in KITE_CORE)
         cap = min(max_alive, max(default_cap, total + header))
+        duration = wave_duration(wave)
         max_normal_queue = max(max_normal_queue, total)
         max_off_queue = max(max_off_queue, len(boss_off_rosters[wave]))
         min_melee_share = min(min_melee_share, melee / total)
         ranged_shares_new.append(ranged / total)
+        ranged_shares_previous.append(previous_ranged / previous_total)
         ranged_shares_old.append(old_ranged / old_total)
-        lines.append(f"| {wave} | {total} | {ranged} ({ranged / total:.1%}) | "
-                     f"{old_ranged} ({old_ranged / old_total:.1%}) | {melee} ({melee / total:.1%}) | "
-                     f"{pack_arrivals} | {cap} |")
+        wave_rows.append({
+            "wave": wave, "duration": duration, "previous_total": previous_total,
+            "total": total, "ranged": ranged, "old_ranged": old_ranged,
+            "previous_ranged": previous_ranged, "melee": melee, "previous_melee": previous_melee,
+            "pack_arrivals": pack_arrivals, "previous_pack_arrivals": previous_pack_arrivals,
+            "core_arrivals": core_arrivals, "previous_core_arrivals": previous_core_arrivals,
+            "cap": cap, "old_total": old_total,
+        })
+    for row in wave_rows:
+        lines.append(f"| {row['wave']} | {row['duration']:.0f} s | {row['previous_total']} | "
+                     f"{row['total']} | {row['total'] / row['previous_total']:.2f}x | "
+                     f"{row['previous_total'] / row['duration']:.2f} | "
+                     f"{row['total'] / row['duration']:.2f} | {row['cap']} |")
     lines.append("")
-    lines.append(f"- Normale Kampagne (mit Bosswellen): max. Queue {max_normal_queue}, "
-                 f"Alive-Cap hoechstens {min(max_alive, max(default_cap, max_normal_queue + header))}.")
-    lines.append(f"- Variante ohne Bosse (Welle 20 90 s, volle Queue): max. Queue {max_off_queue}, "
-                 f"Alive-Cap {min(max_alive, max(default_cap, max_off_queue + header))} "
-                 f"< MaxAliveCap {max_alive}. Alle Wellen halten Queue + {header} <= {max_alive}.")
-    lines.append(f"- Fernkampf-Anteil normale Kampagne: {min(ranged_shares_new):.1%}-{max(ranged_shares_new):.1%} "
-                 f"gegenüber {min(ranged_shares_old):.1%}-{max(ranged_shares_old):.1%} in der Ausgangslage; "
-                 "jede Welle mindestens 20 % relativ niedriger.")
+    lines.append("### Gegnerzusammensetzung pro Welle (Vorher/Nachher)")
+    lines.append("")
+    lines.append("| Welle | Nahkampf vorher | Nahkampf neu | Kern-Horde vorher | Kern-Horde neu | "
+                 "Fernkampf vorher | Fernkampf neu | Fernkampf 1.1.28 | Mehrfach-Pack vorher | "
+                 "Mehrfach-Pack neu |")
+    lines.append("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for row in wave_rows:
+        lines.append(f"| {row['wave']} | {row['previous_melee']} | {row['melee']} | "
+                     f"{row['previous_core_arrivals']} | {row['core_arrivals']} | "
+                     f"{row['previous_ranged']} ({row['previous_ranged'] / row['previous_total']:.1%}) | "
+                     f"{row['ranged']} ({row['ranged'] / row['total']:.1%}) | "
+                     f"{row['old_ranged']} ({row['old_ranged'] / row['old_total']:.1%}) | "
+                     f"{row['previous_pack_arrivals']} | {row['pack_arrivals']} |")
+    lines.append("")
+    totals = {key: sum(row[key] for row in wave_rows) for key in (
+        "previous_total", "total", "previous_melee", "melee", "previous_core_arrivals",
+        "core_arrivals", "previous_ranged", "ranged", "old_ranged", "previous_pack_arrivals",
+        "pack_arrivals", "old_total")}
+    previous_max_queue = max(row["previous_total"] for row in wave_rows)
+    opening_ratios = [row["total"] / row["previous_total"] for row in wave_rows if row["wave"] <= 4]
+    ramp_rows = [row for row in wave_rows if row["wave"] >= 9]
+    ramp_ratios = [row["total"] / row["previous_total"] for row in ramp_rows]
+    normal_ratios = [row["total"] / row["previous_total"] for row in wave_rows
+                     if row["wave"] not in boss_waves]
+    ramp_previous = sum(row["previous_total"] for row in ramp_rows)
+    ramp_current = sum(row["total"] for row in ramp_rows)
+    ramp_previous_core = sum(row["previous_core_arrivals"] for row in ramp_rows)
+    ramp_core = sum(row["core_arrivals"] for row in ramp_rows)
+    ramp_previous_multi = sum(row["previous_pack_arrivals"] for row in ramp_rows)
+    ramp_multi = sum(row["pack_arrivals"] for row in ramp_rows)
+    lines.append(f"- Normale Kampagne (mit Bosswellen): {totals['previous_total']} → {totals['total']} Spawns "
+                 f"(+{(totals['total'] / totals['previous_total'] - 1) * 100:.1f} %). Öffnungswellen 1-4 "
+                 f"sind nach dem Playtest bewusst leichter als der vorherige TTK-Stand (Faktor "
+                 f"{min(opening_ratios):.2f}–{max(opening_ratios):.2f}); ab Welle 9 wächst jede Welle "
+                 f"(Faktor {min(ramp_ratios):.2f}–{max(ramp_ratios):.2f}; Welle 9-20 zusammen "
+                 f"{ramp_previous} → {ramp_current}, +{(ramp_current / ramp_previous - 1) * 100:.1f} %). "
+                 f"Normale Wellen bleiben unter der Obergrenze {MAX_PRESSURE_GROWTH_RATIO:.2f}x "
+                 f"(max. {max(normal_ratios):.2f}x). Max. Queue {max_normal_queue} (vorher "
+                 f"{previous_max_queue}), Alive-Cap hoechstens "
+                 f"{min(max_alive, max(default_cap, max_normal_queue + header))}; "
+                 f"MaxAliveCap {max_alive}.")
+    lines.append(f"- Variante ohne Bosse (Welle 20 90 s, volle Queue): max. Queue {max_off_queue} "
+                 f"(vorher {len(previous_off_rosters[20])}), Alive-Cap "
+                 f"{min(max_alive, max(default_cap, max_off_queue + header))} < MaxAliveCap "
+                 f"{max_alive}. Alle Wellen halten Queue + {header} <= {max_alive}.")
+    lines.append(f"- Fernkampf-Anteil normale Kampagne: {totals['previous_ranged']} "
+                 f"({totals['previous_ranged'] / totals['previous_total']:.2%}) → "
+                 f"{totals['ranged']} ({totals['ranged'] / totals['total']:.2%}) Spawns; hoechster "
+                 f"Wellenanteil {max(ranged_shares_previous):.1%} → {max(ranged_shares_new):.1%}; "
+                 f"alte Vergleichssimulation (Gewichte/Packs 1.1.28): Wellenanteil "
+                 f"{min(ranged_shares_old):.1%}-{max(ranged_shares_old):.1%}; jede Welle mindestens "
+                 "20 % relativ niedriger als diese Vergleichslage und insgesamt mindestens 50 % "
+                 "unter dem vorherigen TTK-Stand.")
     lines.append(f"- Nahkampf-Horden: mindestens {min_melee_share:.1%} aller Spawns in jeder Welle "
-                 "(inklusive Mehrfach-Packs; Anteil ohne reine Unterstuetzer).")
+                 f"(ohne reine Unterstuetzer); Kern-Horde (Laeufer/Brut/Schlurfer) "
+                 f"{totals['previous_core_arrivals']} → {totals['core_arrivals']} "
+                 f"(+{(totals['core_arrivals'] / totals['previous_core_arrivals'] - 1) * 100:.1f} %); "
+                 f"Mehrfach-Pack-Spawns {totals['previous_pack_arrivals']} → {totals['pack_arrivals']} "
+                 f"({totals['pack_arrivals'] / totals['total']:.1%} aller Spawns). Ab Welle 9 hat jede "
+                 f"Welle mehr Spawns, Kern-Horde und Mehrfach-Pack als der vorherige TTK-Stand "
+                 f"(Kern-Horde W9-20 {ramp_previous_core} → {ramp_core}, Mehrfach-Pack "
+                 f"{ramp_previous_multi} → {ramp_multi}).")
     pinned_packs_text = ", ".join(f"`{enemy_id}={pack}`" for enemy_id, pack in sorted(PINNED_ACTIVE_PACKS.items()))
     lines.append(f"- Packs: Daten {pinned_packs_text}, alle anderen 1. Jede der 20 Wellen wurde "
                  "mit genau der Daten-Packgroesse expandiert; kleinstes und groesstes beobachtetes "
                  "Pack stimmt mit der Tabelle ueberein. Laufzeit liest `Def.Pack` direkt, ohne "
                  "ID-Sonderfall und ohne Zufallspack.")
+    lines.append("")
+    lines.append("## Hordenpuls: echte Spawn-Reihenfolge und Pulsregeln je normaler Welle")
+    lines.append("")
+    if pulse_config is None or not pulse_rows:
+        lines.append("Nicht prüfbar: Die Pulsquellen in `WS2WaveCadence.cpp`/`WS2WaveDirector.cpp` "
+                     "sind nicht lesbar; Fehler stehen unter Ergebnis.")
+    else:
+        boss_text = ", ".join(str(wave) for wave in sorted(pulse_config["boss_waves"]))
+        lines.append("Simulierte `BuildSpawnQueue`-Queue, geordnet mit `OrderQueueForPulses`, "
+                     "geparste Puls-Konstanten aus `WS2WaveCadence.cpp` und gespiegelter "
+                     "`ScheduledSpawnTime`. Pulse, Pausen, Dichten und Nahkampfanteile werden aus "
+                     "dem Spawn-Zeitplan abgeleitet, nicht aus einer Erwartungstabelle. "
+                     f"Bosswellen ({boss_text}) sind ausgenommen. Nahkampfblock = Boden-Gegner mit "
+                     f"Nahkampf-KI ({', '.join(sorted(MELEE_BLOCK_AI))}) laut `enemies.json`.")
+        lines.append("")
+        lines.append("| Welle | Fenster | Pulse | Pausen (s) | Schübe | Dichte (Gegner/s) | "
+                     "Nahkampf letzter Schub | Gesamt vorher/nachher | Fernkampf vorher/nachher | Regel |")
+        lines.append("| ---: | ---: | ---: | --- | --- | --- | --- | --- | --- | --- |")
+        for row in pulse_rows:
+            pauses_text = ", ".join(f"{pause:.2f}" for pause in row["pauses"]) or "-"
+            sizes_text = " / ".join(str(size) for size in row["sizes"]) or "-"
+            density_text = " / ".join(f"{density:.2f}" for density in row["densities"]) or "-"
+            last_text = f"{row['last_melee']}/{row['last_total']} ({row['last_share']:.1%})"
+            raw_share = row["raw_ranged"] / row["raw_total"] if row["raw_total"] else 0.0
+            new_share = row["ranged"] / row["total"] if row["total"] else 0.0
+            ranged_text = f"{row['raw_ranged']} ({raw_share:.1%}) / {row['ranged']} ({new_share:.1%})"
+            rule_text = "OK" if not row["violations"] else "; ".join(row["violations"])
+            lines.append(f"| {row['wave']} | {row['duration']:.0f} s | {row['pulse_count']} | "
+                         f"{pauses_text} | {sizes_text} | {density_text} | {last_text} | "
+                         f"{row['raw_total']} / {row['total']} | {ranged_text} | {rule_text} |")
+        lines.append("")
+        if pulse_rows:
+            pulse_counts: dict[int, list[int]] = {}
+            for row in pulse_rows:
+                pulse_counts.setdefault(row["pulse_count"], []).append(row["wave"])
+            count_text = "; ".join(
+                f"{count} Pulse in Welle {format_wave_ranges(waves)}"
+                for count, waves in sorted(pulse_counts.items()))
+            all_pauses = [pause for row in pulse_rows for pause in row["pauses"]]
+            pause_text = f"{min(all_pauses):.2f}-{max(all_pauses):.2f} s" if all_pauses else "-"
+            all_larger = all(row["pulse_count"] >= 2 and
+                             all(row["sizes"][-1] > size for size in row["sizes"][:-1])
+                             for row in pulse_rows)
+            all_denser = all(row["pulse_count"] >= 2 and
+                             all(row["densities"][-1] > density for density in row["densities"][:-1])
+                             for row in pulse_rows)
+            all_melee_ok = all(row["last_melee"] == row["last_total"] for row in pulse_rows)
+            all_invariant = all(row["raw_total"] == row["total"] and
+                                row["raw_ranged"] == row["ranged"] for row in pulse_rows)
+            count_ok = all(2 <= row["pulse_count"] <= 3 for row in pulse_rows)
+            pauses_ok = all(all(PULSE_GAP_SPLIT < pause <= PULSE_PAUSE_MAX_OK
+                                for pause in row["pauses"]) for row in pulse_rows)
+            min_share = min(row["last_share"] for row in pulse_rows)
+            max_share = max(row["last_share"] for row in pulse_rows)
+            lines.append(f"- Geprüft: {len(pulse_rows)} normale Wellen; {count_text}; "
+                         f"Pausen {pause_text}; Pulszahl-Regel: {'OK' if count_ok else 'FEHLER'}; "
+                         f"Pausen-Regel: {'OK' if pauses_ok else 'FEHLER'}.")
+            lines.append(f"- Letzter Schub: Nahkampfanteil {min_share:.1%}-{max_share:.1%}; "
+                         f"größer als frühere Schübe in allen Wellen: {'ja' if all_larger else 'nein'}; "
+                         f"dichter in allen Wellen: {'ja' if all_denser else 'nein'}; "
+                         f"Nahkampfblock-Regel: {'OK' if all_melee_ok else 'FEHLER'}; "
+                         f"Gesamt/Fernkampf unverändert: {'ja' if all_invariant else 'nein'}.")
+            lines.append(f"- Gelesene Cadence: Pulszahlen Welle <= {pulse_config['pulse_threshold']} = "
+                         f"{pulse_config['pulse_low']}, sonst {pulse_config['pulse_high']}; Schubanteile "
+                         f"{pulse_config['share2']:.2f} / {pulse_config['share3_first']:.2f}+"
+                         f"{pulse_config['share3_second']:.2f} (W20 Nicht-Boss "
+                         f"{pulse_config['final_share3_first']:.2f}+"
+                         f"{pulse_config['final_share3_second']:.2f}); Pausenziel "
+                         f"{pulse_config['pause_duration_share']:.2f} der Dauer, begrenzt auf "
+                         f"{pulse_config['pause_min']:.2f}-{pulse_config['pause_max']:.2f} s; "
+                         f"Nahkampf-KI: {', '.join(sorted(pulse_config['melee_ai']))}; "
+                         f"Flieger ausgeschlossen: {'ja' if pulse_config['excludes_fly'] else 'nein'}; "
+                         f"Catch-up: {pulse_config['beat_base']}/{pulse_config['beat_alt']}er-Beat, "
+                         f"{pulse_config['catchup_cap']}er-Kappe, Vorlauf "
+                         f"{pulse_config['spawn_warning_lead']:.2f}/{pulse_config['catchup_warning_lead']:.2f} s.")
+            if backlog_rows:
+                lines.append("")
+                lines.append("### Laufzeit-Rückstau: volle Lieferung trotz verworfener Erstversuche")
+                lines.append("")
+                lines.append("Simulierte `TickSpawnBeat`-Takte (60 Hz) mit den gelesenen Warnvorläufen, "
+                             "Catch-up-Beats und Retry-Abständen. Jeder fünfte Queue-Eintrag (20 %) "
+                             "wird beim ersten Versuch verworfen und im nächsten Beat wiederholt. "
+                             "Geprüft: kein Rest, voller letzter Block, größer als frühere Schübe, "
+                             f"100 % Nahkampf und Ende mindestens {backlog_tail_margin:.0f} s vor dem Abpfiff.")
+                lines.append("")
+                lines.append("| Welle | Queue | Spawns | Rest | Drops | Letzter Block ist/Plan | "
+                             "Nahkampf | Ende letzter Block (s) | Reserve bis Abpfiff (s) | Regel |")
+                lines.append("| ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | --- |")
+                for row in backlog_rows:
+                    done = row["last_done"]
+                    done_text = f"{done:.3f}" if done is not None else "-"
+                    reserve_text = (f"{wave_duration(row['wave']) - done:.3f}"
+                                    if done is not None else "-")
+                    rule_text = "OK" if not row["problems"] else "; ".join(row["problems"][:4])
+                    if len(row["problems"]) > 4:
+                        rule_text += f" (+{len(row['problems']) - 4} weitere)"
+                    lines.append(f"| {row['wave']} | {row['total']} | {row['released']} | "
+                                 f"{row['remaining']} | {row['drops']} | "
+                                 f"{row['last_released']}/{row['last_count']} | "
+                                 f"{row['last_melee']}/{row['last_count']} | "
+                                 f"{done_text} | {reserve_text} | {rule_text} |")
+                all_backlog_ok = all(not row["problems"] for row in backlog_rows)
+                lines.append("")
+                lines.append(f"- Rückstau-Prüfung Wellen 9-19 (normale Timer-Wellen): "
+                             f"{len(backlog_rows)} Wellen, Rest 0 in "
+                             f"{sum(1 for row in backlog_rows if row['remaining'] == 0)}/{len(backlog_rows)}, "
+                             f"letzter Block voll in "
+                             f"{sum(1 for row in backlog_rows if row['last_released'] == row['last_count'])}/{len(backlog_rows)}: "
+                             f"{'OK' if all_backlog_ok else 'FEHLER'}.")
+            if late_backlog_rows:
+                lines.append("")
+                lines.append("### Späte Wellen 16-19: Beat-Drosselung und mehrfache Unsafe-Retries")
+                lines.append("")
+                lines.append("Gleiche 60-Hz-Simulation. **Beat-Takt**: keine Unsafe-Drops, geprüft wird "
+                             "die reine Beat-Drosselung samt Catch-up "
+                             f"(Reserve >= {backlog_tail_margin:.0f} s). **Unsafe-Retries**: "
+                             f"{backlog_attempt_fail_rate:.0%} Fehler je Versuch, auch bei Wiederholungen, "
+                             f"über {len(backlog_retry_seeds)} feste Seeds; gezeigt wird der schlechteste "
+                             f"Lauf und die Drop-Summe (Reserve >= {backlog_late_margin:.0f} s). Jeder "
+                             "Rückstau, ein unvollständiger letzter Block oder ein Ende nach dem Abpfiff "
+                             "lässt den Check fehlschlagen.")
+                lines.append("")
+                lines.append("| Welle | Queue | Szenario | Rest | Letzter Block ist/Plan | "
+                             "Nahkampf | Drops | Ende letzter Block (s) | Reserve bis Abpfiff (s) | Regel |")
+                lines.append("| ---: | ---: | --- | ---: | --- | --- | ---: | ---: | ---: | --- |")
+                for row in late_backlog_rows:
+                    done = row["last_done"]
+                    done_text = f"{done:.3f}" if done is not None else "-"
+                    reserve_text = (f"{wave_duration(row['wave']) - done:.3f}"
+                                    if done is not None else "-")
+                    rule_text = "OK" if not row["problems"] else "; ".join(row["problems"][:4])
+                    if len(row["problems"]) > 4:
+                        rule_text += f" (+{len(row['problems']) - 4} weitere)"
+                    lines.append(f"| {row['wave']} | {row['total']} | {row['scenario']} | "
+                                 f"{row['remaining']} | "
+                                 f"{row['last_released']}/{row['last_count']} | "
+                                 f"{row['last_melee']}/{row['last_count']} | "
+                                 f"{row['drops']} | {done_text} | {reserve_text} | {rule_text} |")
+                late_ok = sum(1 for row in late_backlog_rows if not row["problems"])
+                late_full = sum(1 for row in late_backlog_rows
+                                if row["last_released"] == row["last_count"])
+                lines.append("")
+                lines.append(f"- Rückstau-Prüfung späte Wellen 16-19 (Beat-Takt + Unsafe-Retries): "
+                             f"{late_ok}/{len(late_backlog_rows)} Szenarien OK, Rest 0 in "
+                             f"{sum(1 for row in late_backlog_rows if row['remaining'] == 0)}/"
+                             f"{len(late_backlog_rows)}, letzter Block voll in {late_full}/"
+                             f"{len(late_backlog_rows)}: "
+                             f"{'OK' if late_ok == len(late_backlog_rows) else 'FEHLER'}.")
     lines.append("")
     lines.append("## Wellen 1-20: Zeit bis zum Kill (Dienstpistole T3 = Standardwaffe)")
     lines.append("")
@@ -944,9 +2042,21 @@ def main() -> int:
                      f"von Rüstung bis {roster_armor:.0f} neutralisiert, die Untergrenze "
                      "hebt nur Treffer unter ihr an, der Alive-Cap folgt dem Wellenplan, "
                      "JSON und Referenz-CSV sind synchron, die Packs werden aus den Daten "
-                     "gesetzt, der Fernkampf-Anteil sinkt in jeder Welle 1-20, Nahkampf-Horden "
-                     "stellen in jeder Welle die Mehrheit, und die Dienstpistole bleibt ohne "
-                     "TTK-Ausreißer.")
+                     "gesetzt, die Wellen-Picks folgen der aus WS2WaveCadence.cpp gelesenen "
+                     "StandardRosterPicks-Formel, die Öffnungswellen 1-4 sind nach dem Playtest "
+                     "leichter als der vorherige TTK-Stand, ab Welle 9 hat jede Welle mehr Spawns, "
+                     "mehr Mehrfach-Pack-Horden und mehr Kern-Horde als der vorherige TTK-Stand "
+                     "(normale Wellen maximal 1,35x, Welle 9-20 zusammen mindestens +15 %), der "
+                     "Fernkampf-Anteil ist insgesamt mindestens halbiert und in jeder Welle "
+                     "mindestens 20 % unter der 1.1.28-Vergleichslage, Nahkampf-Horden stellen in jeder Welle "
+                     "die Mehrheit, die Pulsordnung hält normale Wellen in 2-3 Schüben mit kurzen Pausen "
+                     "und einem dichten Nahkampfblock am Ende, ohne Gesamtgegnerzahlen oder "
+                     "Fernkampfanteil zu verändern, der Laufzeit-Rückstau-Test liefert Wellen 9-19 auch "
+                     "bei 20 % verworfenen Erstversuchen vollständig mit vollem, größerem Nahkampfblock, "
+                     "in Wellen 16-19 bleibt der letzte Schub auch bei reiner Beat-Drosselung und bei "
+                     "20 % Unsafe-Fehlern je Versuch über mehrere Seeds vollständig innerhalb der "
+                     "Wellenzeit, und die Dienstpistole bleibt mit "
+                     f"{MAX_TTK_OUTLIER:.0f} s/{WAVE_TIER_TTK_MAX:.0f} s ohne TTK-Ausreißer.")
     lines.append("")
     lines.append("Grenzen: berechnete Werte und Quelltext-/Datenpruefung, kein Auto-Zielen, "
                  "kein Trefferbild, keine Android-Messung. Ein echter Spiel-, Render- oder "

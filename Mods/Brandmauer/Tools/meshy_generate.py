@@ -63,14 +63,32 @@ ASSETS = [
      "prop", "Umgebungsrequisite Deckenleuchte"),
     ("env_press_tower", "a stylised press tribune tower with glass panels and a small antenna, " + STYLE,
      "prop", "Umgebungsrequisite Pressetribüne"),
+    ("brandmauer_ordnungsgewehr", "a stylised low-poly parliamentary security rifle, long slender precision barrel "
+     "with a brass muzzle brake, dark teal and charcoal receiver, warm amber accents, a narrow red stripe along "
+     "the handguard, simple wooden stock, compact scope rail, side profile, barrel pointing right, " + STYLE,
+     "weapon", "Startwaffe: Ordnungsgewehr (CDU)"),
 ]
 
 
 def main(only=None):
     OUT.mkdir(parents=True, exist_ok=True)
     data = json.loads(SOURCES.read_text(encoding="utf-8")) if SOURCES.exists() else {"assets": {}}
+    if "charges" not in data and "balance_before" in data:
+        initial_assets = sorted(slug for slug, entry in data["assets"].items() if entry.get("status") == "SUCCEEDED")
+        initial_spent = ((data.get("balance_before") or {}).get("balance", 0)
+                         - (data.get("balance_after") or {}).get("balance", 0))
+        if initial_spent <= 0:
+            initial_spent = sum(int(data["assets"][slug].get("credits") or 0) for slug in initial_assets)
+        data["charges"] = [{
+            "label": "initial",
+            "assets": initial_assets,
+            "balance_before": data.get("balance_before"),
+            "balance_after": data.get("balance_after"),
+            "credits_spent": initial_spent,
+        }]
     before = meshy.balance()
     print("BALANCE BEFORE", before, flush=True)
+    processed = []
     for slug, prompt, category, note in ASSETS:
         if only and slug not in only:
             continue
@@ -78,6 +96,7 @@ def main(only=None):
         if entry.get("status") == "SUCCEEDED" and entry.get("task_id"):
             print("skip", slug, "already succeeded", flush=True)
             continue
+        processed.append(slug)
         if entry.get("task_id") and entry.get("status") not in ("FAILED", "CANCELED"):
             print("resume", slug, entry["task_id"], flush=True)
             task_id = entry["task_id"]
@@ -118,12 +137,21 @@ def main(only=None):
         SOURCES.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         print(slug, entry["status"], flush=True)
     after = meshy.balance()
-    data["balance_before"] = before
-    data["balance_after"] = after
-    data["credits_spent"] = before.get("balance", 0) - after.get("balance", 0)
+    spent = before.get("balance", 0) - after.get("balance", 0)
+    if processed or spent:
+        data.setdefault("charges", []).append({
+            "label": "weapon" if only and set(processed) == {"brandmauer_ordnungsgewehr"} else "batch",
+            "assets": processed,
+            "balance_before": before,
+            "balance_after": after,
+            "credits_spent": spent,
+        })
+        data["balance_before"] = before
+        data["balance_after"] = after
+        data["credits_spent"] = sum(int(charge.get("credits_spent") or 0) for charge in data.get("charges", []))
     data["generator"] = "Meshy API v2 /openapi/v2/text-to-3d, ai_model=meshy-7, texture_model=meshy-7"
     SOURCES.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("BALANCE AFTER", after, "SPENT", data["credits_spent"], flush=True)
+    print("BALANCE AFTER", after, "SPENT", spent, flush=True)
 
 
 if __name__ == "__main__":
