@@ -8,6 +8,7 @@
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "Misc/App.h"
 #include "WS2FocusPause.h"
 #include "WS2MusicSubsystem.h"
 #include "WS2MenuAudio.h"
@@ -5841,7 +5842,7 @@ void AWS2PlayerController::TickFocusPause()
 			bPausedForFocusLoss = false;
 			return;
 		}
-		if (WS2FocusPause::ShouldResume(FPlatformApplicationMisc::IsThisApplicationForeground(), true))
+		if (WS2FocusPause::ShouldResume(FApp::HasFocus(), true))
 		{
 			bPausedForFocusLoss = false;
 			HidePause();
@@ -5850,7 +5851,10 @@ void AWS2PlayerController::TickFocusPause()
 	}
 	const AWS2GameState* State = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
 	const bool bRunActive = State && State->bRunStarted && State->Outcome == EWS2RunOutcome::InProgress;
-	if (WS2FocusPause::ShouldPause(FPlatformApplicationMisc::IsThisApplicationForeground(), GetNetMode() == NM_Standalone,
+	// FApp::HasFocus() uses the platform foreground query on desktop and falls
+	// back to true on Android, where FPlatformApplicationMisc::IsThisApplicationForeground()
+	// is not implemented and raises a fatal error.
+	if (WS2FocusPause::ShouldPause(FApp::HasFocus(), GetNetMode() == NM_Standalone,
 		bRunActive, PauseWidget.IsValid(), bMenuVisible))
 	{
 		TogglePause();

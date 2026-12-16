@@ -1,10 +1,11 @@
-# Sichtbelege, Balance und Stabilität – 1.1.30 (Windows)
+# Sichtbelege, Balance und Stabilität – 1.1.30 (Windows und Android)
 
-Stand 16. Dezember 2026 (Guardian-Fix). 1.1.30 schließt die Mission ab:
-Waffen schwächer, Gegner zäher, weniger Fernkampf und mehr Horden zum Kiten.
-Alle sichtbaren Punkte sind mit echten Bildern aus dem gepackten
-Shipping-Build belegt; gefundene Defekte sind behoben und neu aufgenommen.
-Das Windows-Paket wurde mit dem Guardian-Fix neu gebaut.
+Stand 16. Dezember 2026 (Guardian-Fix und Android-Startfix). 1.1.30 schließt
+die Mission ab: Waffen schwächer, Gegner zäher, weniger Fernkampf und mehr
+Horden zum Kiten. Alle sichtbaren Punkte sind mit echten Bildern aus dem
+gepackten Shipping-Build belegt; gefundene Defekte sind behoben und neu
+aufgenommen. Windows-Paket und Android-APK wurden aus dem finalen Stand gebaut
+und auf einem Poco mit Android 17 geprüft.
 
 ## Was neu ist
 
@@ -15,16 +16,34 @@ Das Windows-Paket wurde mit dem Guardian-Fix neu gebaut.
 - **Optionaler Tanzmodus.** In den Einstellungen schaltbar (Standard: aus).
   Titel und Arena zeigen tanzende Figuren zur eigenen Spur `WS2_DanceMode`;
   die Arena-Tänzer stehen hinter der Absperrung und haben keine Kollision.
-- **Gegner halten mehr aus.** Trefferpunkte etwa ×1,6: Läufer 11 → 18, Brut
-  5 → 8, Schlurfer 20 → 32, Drohne 13 → 21, Schütze 17 → 27, Spucker 22 → 35,
-  Mörser 34 → 54, Wächter 52 → 83, Sirene 40 → 64.
-- **Gegner teilen härter aus.** Schaden +15 %: Läufer 6 → 7, Brut 3 → 4,
-  Schlurfer 8 → 9, Drohne 6 → 7, Sirene 6 → 7.
-- **Weniger Fernkampf, mehr Horde.** Fernkämpfer-Gewichte sinken (Schütze
-  7 → 3, Spucker 5 → 2, Mörser 4 → 2, Wächter 3 → 1, Sirene 4 → 2, Drohne
-  22 → 12 mit Pack 2 → 1). Läufer (42 → 58, Pack 1 → 2), Bruten (36 → 52,
-  Pack 2 → 3) und Schlurfer (32 → 46, Pack 1 → 2) kommen häufiger und in
-  größeren Gruppen.
+- **Waffen schwächer.** Der letzte Balancing-Schritt senkt alle 45 Waffen in
+  allen vier Stufen (180/180 Stufen) auf `×0,78` Schaden; gegenüber 1.1.28
+  liegt der Schaden im Schnitt bei rund 58 % (Spannweite etwa 33 % bis 101 %,
+  der Vorschlaghammer bleibt praktisch unverändert). Feuerraten, Krit-Werte
+  und Projektilzahlen sind unverändert.
+- **Gegner halten mehr aus.** Die Trefferpunkte steigen gegenüber 1.1.28 auf
+  etwa das 2,15-Fache (Basis-HP ×1,35 gegenüber dem ersten 1.1.30-Build,
+  Brut überproportional ×2,25): Läufer 11 → 24, Brut 5 → 18, Schlurfer
+  20 → 43, Drohne 13 → 28, Schütze 17 → 36, Spucker 22 → 47, Mörser 34 → 73,
+  Wächter 52 → 112, Sirene 40 → 86.
+- **Gegner teilen härter aus.** Der Schaden steigt bei den meisten Typen um
+  1–2 Punkte: Läufer 6 → 7, Brut 3 → 4, Schlurfer 8 → 9, Rammer 14 → 16,
+  Panzer 13 → 15, Elite-Wache 18 → 21, Kolosswache 16 → 18, Sirene 6 → 7.
+- **Weniger Fernkampf, mehr Horde.** Die Gewichte aller sieben Fernkämpfer
+  sinken deutlich (Schütze 20 → 0,6, Spucker 16 → 0,4, Kreisel 16 → 0,6,
+  Mörser 13 → 0,4, Bomberdrohne 12 → 0,6, Sirene 9 → 0,4, Wächter 11 → 0,2).
+  Läufer (30 → 93, Pack 1 → 2), Bruten (26 → 83, Pack 1 → 3) und Schlurfer
+  (24 → 74, Pack 1 → 2) kommen häufiger und in größeren Gruppen, damit Kiten
+  und Hordenkontrolle im Vordergrund stehen. Die Support-Gewichte sinken
+  ebenfalls (Sanitäter 11 → 4, Schildträger 11 → 5, Beschwörer 9 → 4, Weber
+  15 → 4). Im 20-Wellen-Messlauf ohne Bosse sinkt der Fernkampf-Anteil im
+  letzten Balancing-Schritt von 2,3 % auf 0,4 % (Wellen 1–20: 141 → 25 von
+  6.145 → 6.668 Gegnern); vollständige Tabelle in
+  [Combat-Balancing-2026-12-16.md](../../Combat-Balancing-2026-12-16.md).
+- **Titelmenü und helle Arena-Böden.** Der Titel hat Fokus-Highlight,
+  Laden-Button, die Schrift `WS2NeonRidge` und eigene UI-Grafiken (Button,
+  Panel, Wolke, Sonne); die Boden-Texturen der sieben Schauplätze sind
+  aufgehellt.
 - **Waffenmodelle farbig und kleiner.** `M_WS2WeaponTint` mit Sättigung
   mindestens 0,94 und Helligkeit 0,45–0,72; alle 45 Waffenmodelle sind
   farbig und deutlich kleiner als in 1.1.28.
@@ -54,6 +73,13 @@ Das Windows-Paket wurde mit dem Guardian-Fix neu gebaut.
   Sichtbereich, Summon-/Boss-Add-Capture (`-ws2crowdtelegraphshot=`) im mittleren
   0,64-s-Fenster mit Host-Pending-Prüfung bzw. repliziertem Client-Feld,
   Projektil-Capture auch für einzelne Bauteile, Fusion per Kommandozeile.
+- **Android startet wieder.** Die Fokus-Pause rief auf jedem Tick
+  `FPlatformApplicationMisc::IsThisApplicationForeground()` auf. Diese Funktion
+  ist auf Android nicht implementiert und löste einen Fatal Error aus; die App
+  beendete sich dadurch nach etwa zwei Sekunden. `TickFocusPause` nutzt jetzt
+  `FApp::HasFocus()` (auf Desktop dieselbe Abfrage, auf Android sicherer
+  Standard). Auf dem Poco lief 1.1.30 danach im Titel und im Solo-Lauf bis zum
+  Händler nach Welle 1 ohne Fatal Error.
 
 ## Gerenderte Belege
 
@@ -99,22 +125,38 @@ aus dem gepackten Shipping-Build (`Dist/Release-1.1.30/Windows`).
 
 - Editor-Build: `Result: Succeeded`
   (`Build/editor_build_1.1.30_guardian.log`).
-- Release-Build: `RELEASE_BUILD_OK steps=3`
-  (`Build/release_build_1.1.30_guardian.log`).
-- Automation: 116 Tests, 116 `Result={Success}`, 0 `Fail`
+- Release-Build (finaler Stand mit Android-Startfix): `RELEASE_BUILD_OK
+  steps=3 attempts=3`, `BUILD SUCCESSFUL`
+  (`Build/release_build_1.1.30_final.log`).
+- Automation (Guardian-Fix): 116 Tests, 116 `Result={Success}`, 0 `Fail`
   (`Build/automation_full_1.1.30_guardian.log`); Guardian-Fokus 5/5 Success
-  (`Build/automation_boss_guardian.log`).
-- Windows-Paket: `--verify` bestanden, 33 Dateien im Staging-Manifest, 24 im
-  Hauptarchiv, 3 Debug, 6 Engine-Extras; ZIP entpackt und alle 24
-  Payload-Dateien byteidentisch mit dem Staging
-  (`Build/package_verify_1.1.30_guardian.log`).
+  (`Build/automation_boss_guardian.log`). Der Android-Startfix ändert nur die
+  Plattformabfrage in `TickFocusPause`; er ist auf dem Poco-Gerät geprüft.
+- Windows-Paket: `--verify` bestanden (`Build/package_verify_1.1.30_final.log`),
+  33 Dateien im Staging-Manifest, 24 im Hauptarchiv, 3 Debug, 6 Engine-Extras.
+- Android-Build: `Android package verified`, `BUILD SUCCESSFUL`
+  (`Build/android_1.1.30_fix.log`), APK 299.822.135 Bytes, SHA-256
+  `0C0662868FFA178B8B33A8F59F2867537E46C07E2770965D168EA8D898360B62`,
+  Versionscode 47, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36.
+- Android-Gerätetest auf dem Poco (`f030379a`, Modell `24117RK2CG`, Android
+  17/API 37, arm64-v8a): `ANDROID_ARM64_ACCEPTANCE_OK`
+  (`Build/android_device_1.1.30.json`), Installation als Update
+  (`versionName=1.1.30`, `versionCode=47`, `minSdk 26`, `targetSdk 36`),
+  Titelmenü und Solo-Lauf mit Touch bis Welle 1 und zum Händler, kein Fatal
+  Error und kein Exit von `ensurvivors.ws2` (`Build/android_1.1.30_device/`).
+  Die ursprünglichen Gerätedaten wurden wiederhergestellt; 1.1.30 startet
+  danach mit dem alten Profil.
 
 ## Bekannte Grenzen
 
 - Die Balance ist berechnet und automatisiert geprüft, kein Nachweis echten
   Spielspaßes.
-- Android wurde in diesem Lauf nicht neu gebaut; die letzte Android-APK bleibt
-  1.1.28. Die Android-Konfiguration steht bereits auf 1.1.30 / StoreVersion 47.
+- Android ist nur auf einem Gerät geprüft (Poco, Android 17, arm64-v8a):
+  Installation als Update, Titelmenü, Solo-Start mit Touch, Welle 1 bis zum
+  Händler. Kein vollständiger Run, kein Android-LAN/Online über zwei Geräte
+  und keine Leistungsmessung auf dem Telefon. Adreno-Vulkan meldet vorhandene
+  Shader-/Pipeline-Warnungen, die das Spiel nicht mehr beenden. Die Fokus-Pause
+  unterbricht Solo-Läufe auf Android nicht.
 - Meshy.ai: kein neues Modell ohne `MESHY_API_KEY`; nur vorhandene Assets.
 - Tanzmodus: Einige Titel-Tänzer nutzen vorhandene Uploads ohne vollständige
   Textur und wirken dadurch blasser.
@@ -124,7 +166,8 @@ aus dem gepackten Shipping-Build (`Dist/Release-1.1.30/Windows`).
 
 | Datei | Byte | SHA-256 |
 | --- | --- | --- |
-| `WiesbadenSurvivors2-1.1.30.zip` | 452718980 | `7C0F2E0332FD5473392C19C9FEA62A4C86EF834BDA1C400A705BA4C8F1949E55` |
-| `WiesbadenSurvivors2-1.1.30-debug-symbols.zip` | 75346055 | `80B4E45F28343E46B661E6E5883FF3DD7862DDC1D69D6609732C2DAFFFBB4D4E` |
+| `WiesbadenSurvivors2-1.1.30.zip` | 456402994 | `DD4D50391D820799491679C5C9C554D7D42F71B517CD43C4A0078CB2EC92B061` |
+| `WiesbadenSurvivors2-1.1.30-debug-symbols.zip` | 74645613 | `DC919714858B82EDD483AB56731306C1AC23284543A5D35EA7AC63DB92F1CA88` |
 | `WiesbadenSurvivors2-1.1.30-engine-extras.zip` | 21828121 | `D35948A2A3255A81A660D934C2942223DED6F53DBEC105864A47C7A54903003B` |
-| `WiesbadenSurvivors2-1.1.30.sha256` | 319 | `D1FA2529AE4A6420182E9124DBC1046092A8AE85671238CDD48A508BE2C4B2E3` |
+| `WiesbadenSurvivors2-1.1.30.sha256` | 319 | `97FE7FB0DAACA4ED5555B3669CEBE7E80FE385793850629CB8D46BF36ACF7081` |
+| `WiesbadenSurvivors2-1.1.30-Android-arm64.apk` | 299.822.135 | `0C0662868FFA178B8B33A8F59F2867537E46C07E2770965D168EA8D898360B62` |

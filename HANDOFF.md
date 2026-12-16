@@ -1,3 +1,60 @@
+## Release 1.1.30 (16. Dezember 2026)
+
+Version 1.1.30 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.30
+Tag `v1.1.30` zeigt auf den Release-Commit im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Sieben Assets sind über die API geprüft: Größe und SHA-256
+stimmen mit den lokalen Dateien überein; das Release steht unter „Latest“.
+Version 1.1.30, Android-Versionscode 47. Details:
+[Docs/Release-1.1.30.md](Docs/Release-1.1.30.md).
+
+**Neu:** Waffen auf ×0,78 im letzten Schritt (gegenüber 1.1.28 im Schnitt rund
+58 %), Gegner-HP auf etwa das 2,15-Fache, deutlich weniger Fernkampfgewichte
+und größere Läufer-/Brut-/Schlurfer-Gruppen für Hordenkiten; Titelmenü mit
+Fokus-Highlight, Laden-Button und `WS2NeonRidge`, hellere Arena-Böden;
+farbige, kleinere Waffenmodelle und waffenindividuelle FX/Projektile;
+sichtbare Schraffur für Summons und Boss-Adds; Ein-Schirm-Shop; Guardian-Aura
+auch für Bosse; optionaler Tanzmodus.
+
+**Behobener Android-Defekt:** `TickFocusPause` rief
+`FPlatformApplicationMisc::IsThisApplicationForeground()` auf; die Funktion ist
+auf Android nicht implementiert und beendete 1.1.28/1.1.30 nach etwa zwei
+Sekunden per Fatal Error. Jetzt nutzt die Fokus-Pause `FApp::HasFocus()`
+(Desktop unverändert, Android sicherer Standard).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.30.zip` (SHA-256
+`DD4D50391D820799491679C5C9C554D7D42F71B517CD43C4A0078CB2EC92B061`, 456.402.994
+Bytes), Debug-Symbole (74.645.613 Bytes, SHA-256
+`DC919714858B82EDD483AB56731306C1AC23284543A5D35EA7AC63DB92F1CA88`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`D35948A2A3255A81A660D934C2942223DED6F53DBEC105864A47C7A54903003B`);
+Android-ARM64-APK `WiesbadenSurvivors2-1.1.30-Android-arm64.apk` (SHA-256
+`0C0662868FFA178B8B33A8F59F2867537E46C07E2770965D168EA8D898360B62`,
+299.822.135 Bytes, Versionscode 47, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
+targetSdk 36). Windows-BuildCookRun `RELEASE_BUILD_OK steps=3 attempts=3` /
+`BUILD SUCCESSFUL` (`Build/release_build_1.1.30_final.log`), Paket `--verify`
+bestanden (`Build/package_verify_1.1.30_final.log`), Android
+`Android package verified` (`Build/android_1.1.30_fix.log`).
+
+**Android-Gerätetest:** Poco `f030379a` (Modell `24117RK2CG`, Android 17/API 37,
+arm64-v8a), `ANDROID_ARM64_ACCEPTANCE_OK` (`Build/android_device_1.1.30.json`).
+Die finale APK wurde als Update installiert (`versionName=1.1.30`,
+`versionCode=47`, `minSdk 26`, `targetSdk 36`); Titelmenü, Solo-Start per Touch,
+Welle 1 und Händler nach Welle 1 liefen ohne Fatal Error und ohne Exit der App
+(Belege `Build/android_1.1.30_device/title_fixed.png`,
+`gameplay_fixed.png`, `logcat_fixed_run.txt`). Die Originaldaten auf dem Poco
+(`Saved`, `UECommandLine.txt`) wurden wiederhergestellt und 1.1.30 startet mit
+dem alten Profil (`title_fixed_restored_saved.png`).
+
+**Grenzen:** Android nur auf diesem einen Gerät geprüft; kein vollständiger
+Wellenlauf, kein Android-LAN/Online über zwei Geräte, keine Leistungsmessung
+auf dem Telefon. Die Fokus-Pause unterbricht Solo-Läufe auf Android nicht.
+Adreno-Vulkan meldet vorhandene Shader-/Pipeline-Warnungen, die das Spiel nicht
+mehr beenden. Windows-Automation (116 Tests) und Sichtbelege stammen vom
+Guardian-Fix vor dem Android-Startfix; der Fix selbst ändert nur die
+Plattformabfrage in `TickFocusPause`.
+
 ## Release 1.1.28 (15. Dezember 2026)
 
 Version 1.1.28 ist öffentlich:

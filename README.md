@@ -1,8 +1,8 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.30 für Windows, Android 1.1.28.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.30 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.30 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.30/WiesbadenSurvivors2-1.1.30.zip)** · **[Android ARM64 1.1.28 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.28/WiesbadenSurvivors2-1.1.28-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.30/NOTIZEN.md)
+**[Windows x64 1.1.30 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.30/WiesbadenSurvivors2-1.1.30.zip)** · **[Android ARM64 1.1.30 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.30/WiesbadenSurvivors2-1.1.30-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.30/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und automatische Updateprüfung mit passendem Download.
@@ -10,7 +10,9 @@ Version 1.1.30 schärft die Balance: mehr Gegner-HP, weniger Fernkampf und mehr
 Horden zum Kiten. Sie belegt die 1.1.29-Änderungen mit Captures aus dem Spiel:
 Boss-Phasen mit Arenazuständen und neue Gegner-KI, eingefärbte kleinere Waffen,
 eigener Effekt und Sound pro Waffe, Todesburst, Ein-Schirm-Shop, schraffierte
-Spawn-Vorankündigungen und die Kamera-Umschaltung mit V.
+Spawn-Vorankündigungen und die Kamera-Umschaltung mit V. Dazu kommen das
+überarbeitete Titelmenü (Fokus-Highlight, Laden-Button, Neon-Ridge-Schrift) und
+hellere Arena-Böden für alle sieben Schauplätze.
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -39,25 +41,27 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.30 (Windows)
+### Release 1.1.30 (Windows und Android)
 
 Die Windows-Archive liegen in `Dist`. Änderungen, Downloadlinks und bekannte
 Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.30/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-7C0F2E0332FD5473392C19C9FEA62A4C86EF834BDA1C400A705BA4C8F1949E55  452718980  WiesbadenSurvivors2-1.1.30.zip
-80B4E45F28343E46B661E6E5883FF3DD7862DDC1D69D6609732C2DAFFFBB4D4E   75346055  WiesbadenSurvivors2-1.1.30-debug-symbols.zip
+DD4D50391D820799491679C5C9C554D7D42F71B517CD43C4A0078CB2EC92B061  456402994  WiesbadenSurvivors2-1.1.30.zip
+DC919714858B82EDD483AB56731306C1AC23284543A5D35EA7AC63DB92F1CA88   74645613  WiesbadenSurvivors2-1.1.30-debug-symbols.zip
 D35948A2A3255A81A660D934C2942223DED6F53DBEC105864A47C7A54903003B   21828121  WiesbadenSurvivors2-1.1.30-engine-extras.zip
-D1FA2529AE4A6420182E9124DBC1046092A8AE85671238CDD48A508BE2C4B2E3        319  WiesbadenSurvivors2-1.1.30.sha256
+97FE7FB0DAACA4ED5555B3669CEBE7E80FE385793850629CB8D46BF36ACF7081        319  WiesbadenSurvivors2-1.1.30.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.28 wird separat als
-`WiesbadenSurvivors2-1.1.28-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `13BDF975A7B0E8952B91A1EA8D08EA357971859C65BE92E89087C14DC8AF7DC1`
-(292.575.751 Bytes, Versionscode 45, Paket `de.wiesbadensurvivors.ws2`);
-weitere Angaben stehen in den Release-Notizen.
+Die Android-ARM64-APK für 1.1.30 wird separat als
+`WiesbadenSurvivors2-1.1.30-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `0C0662868FFA178B8B33A8F59F2867537E46C07E2770965D168EA8D898360B62`
+(299.822.135 Bytes, Versionscode 47, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Sie lief auf einem Poco mit Android 17 im Titelmenü
+und im Solo-Lauf bis zum Händler nach Welle 1; weitere Angaben stehen in den
+Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 
