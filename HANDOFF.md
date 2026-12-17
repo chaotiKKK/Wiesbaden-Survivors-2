@@ -30,7 +30,10 @@ Titel-UI-Test 1280 × 720 und 1024 × 768: 62 PASS, 0 FAIL
 `pass=1 fails=0` (`Build/menu_test_1134.log`); Shop-Klicktest `pass=1`
 (`Build/shop_test_1134.log`).
 
-**Veröffentlichung:** folgt.
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.34 published and verified (7 assets)`
+(`Build/release_all_1.1.34_publish.log`, Exit 0; Windows, Android, Debug-Symbole,
+Engine-Extras und Prüfsummen). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.34
 
 ## Release 1.1.33 (17. Dezember 2026)
 
