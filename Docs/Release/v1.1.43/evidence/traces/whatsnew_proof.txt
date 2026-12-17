@@ -1,0 +1,13 @@
+# Was-ist-neu-Dialog – 1920x1080, 960x540, 800x450
+[2026-12-17 23:10:39 pid=29088 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF LAYOUT closeInside=1 heading=1 pos=(860.0,683.0) size=(200.0,56.0) viewport=1920x1080
+[2026-12-17 23:10:59 pid=29088 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF AUTO closed=1 elapsed=19.9 solo=1 result=PASS
+[2026-12-17 23:11:02 pid=29088 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF DONE fails=0
+[2026-12-17 23:11:02 pid=29088 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF QUIT
+[2026-12-17 23:09:40 pid=33716 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF LAYOUT closeInside=1 heading=1 pos=(400.1,330.0) size=(159.8,44.0) viewport=960x540
+[2026-12-17 23:10:00 pid=33716 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF AUTO closed=1 elapsed=19.9 solo=1 result=PASS
+[2026-12-17 23:10:03 pid=33716 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF DONE fails=0
+[2026-12-17 23:10:03 pid=33716 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF QUIT
+[2026-12-17 23:10:10 pid=33324 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF LAYOUT closeInside=1 heading=1 pos=(329.0,258.1) size=(142.1,39.1) viewport=800x450
+[2026-12-17 23:10:30 pid=33324 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF AUTO closed=1 elapsed=19.9 solo=1 result=PASS
+[2026-12-17 23:10:32 pid=33324 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF DONE fails=0
+[2026-12-17 23:10:33 pid=33324 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF QUIT

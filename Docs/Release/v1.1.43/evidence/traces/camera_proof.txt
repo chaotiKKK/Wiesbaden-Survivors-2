@@ -1,0 +1,5 @@
+# Kamera 3rd-Person – final 1.1.43
+[2026-12-17 23:04:42 pid=38328 pkg=../../../WiesbadenSurvivors2/] CAMERA PROOF DONE result=PASS fails=0 mode=camera
+[2026-12-17 23:12:41 pid=30860 pkg=../../../WiesbadenSurvivors2/] CAMERA PROOF DONE result=PASS fails=0 mode=camera
+[2026-12-17 23:06:19 pid=34292 pkg=../../../WiesbadenSurvivors2/] CAMERA PROOF DONE result=PASS fails=0 mode=camera_persist
+[2026-12-17 23:06:46 pid=13148 pkg=../../../WiesbadenSurvivors2/] CAMERA PROOF DONE result=PASS fails=0 mode=camera_alley

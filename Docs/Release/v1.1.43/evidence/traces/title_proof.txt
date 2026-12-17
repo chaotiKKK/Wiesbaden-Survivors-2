@@ -1,0 +1,13 @@
+# Titel 16:9 / 21:9 / Touch 1280x720 – finale Shipping-EXE 1.1.43
+[2026-12-17 23:11:49 pid=6688 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_result index=1 text="Version 1.1.43" pos=(895.5,1046.0) size=(129.0,26.0) viewport=1920x1080 inside=1
+[2026-12-17 23:11:56 pid=6688 pkg=../../../WiesbadenSurvivors2/] TITLE PROOF DONE fails=0
+[2026-12-17 23:06:12 pid=32776 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_search index=0 text="Deine Version ist aktuell." pos=(793.0,1007.0) size=(974.0,24.0) viewport=2560x1080 inside=1
+[2026-12-17 23:06:12 pid=32776 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_search index=1 text="Version 1.1.43" pos=(1215.5,1046.0) size=(129.0,26.0) viewport=2560x1080 inside=1
+[2026-12-17 23:06:12 pid=32776 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_search matches=2
+[2026-12-17 23:06:14 pid=32776 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_result index=1 text="Version 1.1.43" pos=(1215.5,1046.0) size=(129.0,26.0) viewport=2560x1080 inside=1
+[2026-12-17 23:06:21 pid=32776 pkg=../../../WiesbadenSurvivors2/] TITLE PROOF DONE fails=0
+[2026-12-17 23:12:07 pid=35024 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_search index=0 text="Deine Version ist aktuell." pos=(205.5,652.4) size=(868.9,25.0) viewport=1280x720 inside=1
+[2026-12-17 23:12:07 pid=35024 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_search index=1 text="Version 1.1.43" pos=(578.5,688.2) size=(123.0,25.0) viewport=1280x720 inside=1
+[2026-12-17 23:12:07 pid=35024 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_search matches=2
+[2026-12-17 23:12:09 pid=35024 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_result index=1 text="Version 1.1.43" pos=(578.5,688.2) size=(123.0,25.0) viewport=1280x720 inside=1
+[2026-12-17 23:12:16 pid=35024 pkg=../../../WiesbadenSurvivors2/] TITLE PROOF DONE fails=0

@@ -1,0 +1,5 @@
+# David 16:9 warmerdamm / 21:9 kurpark – finale Shipping-EXE 1.1.43
+[2026-12-17 23:11:05 pid=38788 pkg=../../../WiesbadenSurvivors2/] HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+[2026-12-17 23:11:05 pid=38788 pkg=../../../WiesbadenSurvivors2/] RUN START players=1 full=1 arena=warmerdamm hero=David run=2D87FB9943B9968A08A84CB5D717CB6F serial=1
+[2026-12-17 23:11:14 pid=38868 pkg=../../../WiesbadenSurvivors2/] HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+[2026-12-17 23:11:14 pid=38868 pkg=../../../WiesbadenSurvivors2/] RUN START players=1 full=1 arena=kurpark hero=David run=C8704E114E04FF8CBB6B5F947437671A serial=1

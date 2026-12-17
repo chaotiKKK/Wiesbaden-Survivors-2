@@ -1,0 +1,4 @@
+# Spawn-Vorwarnung Welle 1 / Welle 9 / Beschwörer
+[2026-12-17 23:07:17 pid=4360 pkg=../../../WiesbadenSurvivors2/] TELEGRAPH PROOF WAVE DONE kind=wave serial=5 frames=4 of=4 incoming=5
+[2026-12-17 23:07:51 pid=21880 pkg=../../../WiesbadenSurvivors2/] TELEGRAPH PROOF WAVE DONE kind=wavecatchup serial=191 frames=2 of=2 incoming=6
+[2026-12-17 23:08:40 pid=9364 pkg=../../../WiesbadenSurvivors2/] TELEGRAPH PROOF CROWD DONE kind=crowd serial=1 frames=4 of=4 incoming=1

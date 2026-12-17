@@ -1,3 +1,67 @@
+## Release 1.1.43 (17. Dezember 2026)
+
+Version 1.1.43 macht Effekte, Statusanzeigen, Untergründe und Kamera deutlich
+lesbarer: Giftblick („böser Blick“) feuert einen kräftigen, länger sichtbaren
+Gelb-Limetten-Doppelstrahl mit Augenfunkeln, heller Mitte und Einschlagfunken;
+Gift, Brand, Verlangsamung, Markierung und Betäubung zeigen sich als Bodenring
+und Partikel am Gegner (auch bei Mitspielern über den Net-Snapshot); der helle
+Boden-Wash ist durch einen dunklen Ton ersetzt (rund 17 % Deckkraft,
+Fallback-Helligkeit 1,85 → 1,60); das Topdown-Framing ist mit Faktor 0,90
+10 % näher. Details: [Docs/Release-1.1.43.md](Docs/Release-1.1.43.md),
+[Docs/Release/v1.1.43/NOTIZEN.md](Docs/Release/v1.1.43/NOTIZEN.md),
+[Docs/Release/v1.1.43/evidence/INDEX.md](Docs/Release/v1.1.43/evidence/INDEX.md).
+
+**Code:** `WS2WeaponEffects.cpp` (Toxin-Strahl breiter/heller, Augenfunkeln,
+Einschlagstern, `bOwnerBeam` für eigene Strahlen, `Lifetime(Fx)`),
+`WS2WeaponVisualProfile.cpp` (0,36 s Giftblick-Lebensdauer),
+`WS2Crowd.h`/`WS2Crowd.cpp`/`WS2EnemyMotionRender.cpp` (`StatusFlags` im
+Net-Snapshot, `EnsureEnemyStatusMeshes`, `DrawEnemyStatus`),
+`WS2Arena.cpp` (Wash `{28, 24, 20, 44}`, `BrightnessMul` 1,60),
+`WS2CombatCameraFraming.h` (`CameraDistanceScale = 0.90`). Version:
+`Config/DefaultGame.ini` `ProjectVersion=1.1.43` / `Tag=v1.1.43`,
+`Config/Android/AndroidEngine.ini` `VersionDisplayName=1.1.43` /
+`StoreVersion=60`, `WS2WhatsNew.cpp` Eintrag 1.1.43.
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.43.zip` (SHA-256
+`57C1C41C7FB5285FAFED390A76F5FABF51B1959F14A140D7935924B41A391619`,
+479.187.535 Bytes), Debug-Symbole (75.429.134 Bytes, SHA-256
+`DAFF5C3CBEE4488F847E920DE1186B9B5C7009D5B2A68376896E1205E451699D`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`706867A03037E1D3C5C8215774A049EC04BE91C95D85B932D92D7C1F12C5B2CB`);
+Android-ARM64-APK `C:/WS2-Android-1.1.43/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `41BFF1C69BDD5FBD95375BE8134F5025C35C159A7298FA773FFFF42BF4C1F83B`,
+322.948.091 Bytes, Versionscode 60, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36; Spiegel `Dist/Android-1.1.43` und
+`Dist/WiesbadenSurvivors2-1.1.43-Android-arm64.apk`). Release-Build
+`PASS shipping`, `PASS editor`, `PASS buildcookrun`, `Android package
+verified`, Update-Simulation 1.1.42 → 1.1.43 bestanden,
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.43 (not published)`
+(`Build/release_all_1.1.43_local.log`).
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.43.log`), Exit 0. Proof-Läufe gegen die
+finale Shipping-EXE (`Build/run_batch15.sh`, `Build/proof_1143_final/`):
+`WHATSNEW PROOF DONE fails=0` bei 1920×1080, 960×540 und 800×450 mit
+`closeInside=1 heading=1`, Auto-Schließen `elapsed=19.9 solo=1 result=PASS`;
+Titel 16:9, 21:9 und 1280×720 Touch `fails=0` mit „Version 1.1.43“; Kamera
+(`camera`, `camera_persist`, `camera_alley`), Telegraph (Welle 1 4/4 `serial=5`,
+Welle 9 Schlussblock 2/2 `serial=191`, Beschwörer 4/4), Bosse (8/24) und HUD
+(8 Aufnahmen) bestanden. David-Läufe mit `-ws2hero=david` (16:9 `warmerdamm`,
+21:9 `kurpark`) zeigen dunkleren Boden und nähere Kamera. Giftblick-Proof:
+45 Waffen gefeuert, `proj_giftblick.png` zeigt Doppelstrahl und Gift-Ring mit
+Bläschen; `proj_frost.png` zeigt Brand-/Betäubungsring. Evidence 83 Aufnahmen
+und 9 Trace-Dateien + `INDEX.md`. Python-Gates: `package_windows_release.py
+--version 1.1.43 --verify/--check-docs/--check-reproducible`,
+`check_android_release.py --version 1.1.43`, `git diff --check`;
+`check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`.
+
+**Veröffentlicht:** Über `Tools/release_all.py` hochgeladen und mit
+`--verify-only` bestätigt; Logs `Build/release_all_1.1.43_publish.log` und
+`Build/release_all_1.1.43_verify.log`. Release-URL:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
+
+**Offen:** Android-APK nicht auf einem Gerät gestartet (`adb devices` leer).
+
 ## Release 1.1.42 (17. Dezember 2026)
 
 Version 1.1.42 ersetzt Kiosk-Manni durch den neuen Charakter **David**.

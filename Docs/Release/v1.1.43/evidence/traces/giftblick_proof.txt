@@ -1,0 +1,4 @@
+# Giftblick + Statusanzeigen – 45 Waffen gedrosselt nacheinander gefeuert
+WEAPON PROJECTILE PROOF FIRE count=45
+[2026-12-17 23:09:15 pid=6800 pkg=../../../WiesbadenSurvivors2/] WEAPON PROJECTILE PROOF SHOT id=giftblick screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1143_final/giftblick/proj_giftblick.png
+[2026-12-17 23:09:10 pid=6800 pkg=../../../WiesbadenSurvivors2/] WEAPON PROJECTILE PROOF SHOT id=frost screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1143_final/giftblick/proj_frost.png

@@ -1,15 +1,16 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.42 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.43 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.42 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.42/WiesbadenSurvivors2-1.1.42-Windows-x64.zip)** · **[Android ARM64 1.1.42 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.42/WiesbadenSurvivors2-1.1.42-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.42/NOTIZEN.md)
+**[Windows x64 1.1.43 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.43/WiesbadenSurvivors2-1.1.43-Windows-x64.zip)** · **[Android ARM64 1.1.43 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.43/WiesbadenSurvivors2-1.1.43-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.43/NOTIZEN.md)
 
-Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.42 den neuen Charakter
-David: Der Kumpel in der grauen College-Jacke ersetzt Kiosk-Manni und kämpft
-mit denselben Werten, der Dienstpistole und der Fähigkeit „Power-Paket“.
-Alle Punkte aus 1.1.41 bleiben enthalten, darunter der neue Titelbildschirm
-mit dem Wiesbadener Team und dem kompakten Titelmenü. Details und Prüfsummen
-stehen in den [Release-Notizen](Docs/Release/v1.1.42/NOTIZEN.md).
+Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.43 klar sichtbare
+Effekte und Statusanzeigen: Giftblick („böser Blick“) feuert einen kräftigen,
+länger sichtbaren Doppelstrahl, und Gift, Brand, Verlangsamung, Markierung
+sowie Betäubung zeigen sich als Bodenring und Partikel am Gegner. Die
+Untergründe sind dunkler, die Kamera ist 10 % näher an der Arena. Alle Punkte
+aus 1.1.42 bleiben enthalten, darunter David als neuer Charakter. Details und
+Prüfsummen stehen in den [Release-Notizen](Docs/Release/v1.1.43/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -38,26 +39,27 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.42 (Windows und Android)
+### Release 1.1.43 (Windows und Android)
 
-Die Windows-Archive in `Dist` sind der 1.1.42-Stand mit dem neuen Charakter
-David. Änderungen, Downloadlinks und bekannte Einschränkungen stehen in den
-[Release-Notizen](Docs/Release/v1.1.42/NOTIZEN.md):
+Die Windows-Archive in `Dist` sind der 1.1.43-Stand mit sichtbarem
+Giftblick-Strahl, Statusanzeigen, dunkleren Untergründen und einer 10 % näheren
+Kamera. Änderungen, Downloadlinks und bekannte Einschränkungen stehen in den
+[Release-Notizen](Docs/Release/v1.1.43/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-30FF9CD82DFFCA5AA6BA6A283A6F7D541BC910A5F8C1A720AA975F9AC631AEED  479186998  WiesbadenSurvivors2-1.1.42.zip
-548F61CF4B23BC7F517CE66801600A861720166F81C3B96B13250ACAC9B6BB73   74910165  WiesbadenSurvivors2-1.1.42-debug-symbols.zip
-FF7D694826E4AE15E8EE9209E109D9DC3DE1AA988469E0511AFA2B18F7D9B4D0   21828121  WiesbadenSurvivors2-1.1.42-engine-extras.zip
-98C22FF5619FB1C7E3AC04DCD9D2CFCA7CC4B15A7A3FCB76F4C21C8F0BC09D5D        319  WiesbadenSurvivors2-1.1.42.sha256
+57C1C41C7FB5285FAFED390A76F5FABF51B1959F14A140D7935924B41A391619  479187535  WiesbadenSurvivors2-1.1.43.zip
+DAFF5C3CBEE4488F847E920DE1186B9B5C7009D5B2A68376896E1205E451699D   75429134  WiesbadenSurvivors2-1.1.43-debug-symbols.zip
+706867A03037E1D3C5C8215774A049EC04BE91C95D85B932D92D7C1F12C5B2CB   21828121  WiesbadenSurvivors2-1.1.43-engine-extras.zip
+80CA94302FD11F194089033319C1E27D349F31ECFAEB97B172CFA521D0A5F788        319  WiesbadenSurvivors2-1.1.43.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.42 wird separat als
-`WiesbadenSurvivors2-1.1.42-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `1620F72306BC6958CCBB1E0C917573EC7ADCD26DB9AA116DDEE1961FE9515C2F`
-(322.943.387 Bytes, Versionscode 59, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.42 nicht
+Die Android-ARM64-APK für 1.1.43 wird separat als
+`WiesbadenSurvivors2-1.1.43-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `41BFF1C69BDD5FBD95375BE8134F5025C35C159A7298FA773FFFF42BF4C1F83B`
+(322.948.091 Bytes, Versionscode 60, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.43 nicht
 auf einem Gerät geprüft; weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
