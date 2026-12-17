@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.39"),
+			{
+				TEXT("Willkommensfenster „Was ist neu“: Der Schließen-Knopf bleibt auch auf kleinen Android-Bildschirmen sichtbar, die Hinweisliste scrollt."),
+				TEXT("Das Fenster schließt sich beim Start nach 20 Sekunden von selbst, per Zurück-Taste oder durch Tippen außerhalb."),
+				TEXT("Ein erneut über „Was ist neu“ geöffnetes Fenster bleibt offen, bis du es schließt."),
+				TEXT("Alle Punkte aus 1.1.38 bleiben erhalten."),
+			}
+		},
+		{
 			TEXT("1.1.38"),
 			{
 				TEXT("Spawn-Vorwarnung: normale Wellen zeigen ihre Warnfläche als Wellen-Spawn, der Schlussblock bleibt dem Roster-Rest."),
@@ -137,4 +146,9 @@ void WS2WhatsNew::MarkSeen(const FString& Version)
 		GConfig->SetString(UpdateSection, SeenVersionKey, *Version, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
+}
+
+bool WS2WhatsNew::ShouldAutoClose(bool bStartupDialog, double ElapsedSeconds)
+{
+	return bStartupDialog && ElapsedSeconds >= WelcomeAutoCloseSeconds;
 }

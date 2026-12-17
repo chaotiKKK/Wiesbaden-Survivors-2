@@ -54,6 +54,10 @@ bool FWS2WhatsNewTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("saved seen version matches"), Stored, FString(TEXT("1.1.27")));
 	TestFalse(TEXT("confirmed notes stay hidden"), WS2WhatsNew::ShouldShow(TEXT("1.1.27"), Stored));
 	TestFalse(TEXT("a version without table notes stays hidden"), WS2WhatsNew::ShouldShow(TEXT("1.1.28"), Stored));
+	TestTrue(TEXT("welcome dialog auto-close time is positive"), WS2WhatsNew::WelcomeAutoCloseSeconds > 0.0);
+	TestFalse(TEXT("welcome dialog waits before auto-close"), WS2WhatsNew::ShouldAutoClose(true, 5.0));
+	TestTrue(TEXT("welcome dialog auto-closes after its time"), WS2WhatsNew::ShouldAutoClose(true, WS2WhatsNew::WelcomeAutoCloseSeconds));
+	TestFalse(TEXT("reopened dialog stays open"), WS2WhatsNew::ShouldAutoClose(false, 100.0));
 	return true;
 }
 #endif

@@ -1,0 +1,24 @@
+WHATSNEW PROOF LAYOUT closeInside=1 heading=1 pos=(400.1,330.0) size=(159.8,44.0) viewport=960x540
+WHATSNEW PROOF AUTO closed=1 elapsed=19.8 solo=1 result=PASS
+UI PROOF CLICK tag=whatsnew_reopen found=1 text="Was ist neu" center=(375.6,423.6) size=(198.8,44.0) viewport=960x540 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_close_click found=1 text="Schließen" center=(480.0,351.9) size=(159.8,44.0) viewport=960x540 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_reopen_2 found=1 text="Was ist neu" center=(375.6,423.6) size=(198.8,44.0) viewport=960x540 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_outside point=(24.0,24.0) viewport=960x540 inside=1 down=1 up=0
+WHATSNEW PROOF DONE fails=0
+WHATSNEW PROOF QUIT
+WHATSNEW PROOF LAYOUT closeInside=1 heading=1 pos=(329.0,258.1) size=(142.1,39.1) viewport=800x450
+WHATSNEW PROOF AUTO closed=1 elapsed=19.9 solo=1 result=PASS
+UI PROOF CLICK tag=whatsnew_reopen found=1 text="Was ist neu" center=(307.2,377.0) size=(176.7,39.1) viewport=800x450 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_close_click found=1 text="Schließen" center=(400.0,277.6) size=(142.1,39.1) viewport=800x450 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_reopen_2 found=1 text="Was ist neu" center=(307.2,377.0) size=(176.7,39.1) viewport=800x450 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_outside point=(24.0,24.0) viewport=800x450 inside=1 down=1 up=0
+WHATSNEW PROOF DONE fails=0
+WHATSNEW PROOF QUIT
+WHATSNEW PROOF LAYOUT closeInside=1 heading=1 pos=(860.0,683.0) size=(200.0,56.0) viewport=1920x1080
+WHATSNEW PROOF AUTO closed=1 elapsed=19.8 solo=1 result=PASS
+UI PROOF CLICK tag=whatsnew_reopen found=1 text="Was ist neu" center=(823.0,629.0) size=(266.0,56.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_close_click found=1 text="Schließen" center=(960.0,711.0) size=(200.0,56.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_reopen_2 found=1 text="Was ist neu" center=(823.0,629.0) size=(266.0,56.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=whatsnew_outside point=(24.0,24.0) viewport=1920x1080 inside=1 down=1 up=0
+WHATSNEW PROOF DONE fails=0
+WHATSNEW PROOF QUIT

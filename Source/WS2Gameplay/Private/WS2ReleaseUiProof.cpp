@@ -29,6 +29,7 @@
 #include "WS2RunState.h"
 #include "WS2Settings.h"
 #include "WS2WaveDirector.h"
+#include "WS2WhatsNew.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2ReleaseUiProof, Log, All);
 
@@ -342,6 +343,27 @@ namespace
 		return bDown && bUp && bInside;
 	}
 
+	bool ClickReleaseAt(const TSharedPtr<SWidget>& Root, const FVector2D& Point, const TCHAR* Tag)
+	{
+		const FVector2D View = ReleaseViewportSize();
+		const bool bInside = Point.X >= 0.0 && Point.Y >= 0.0 && Point.X <= View.X && Point.Y <= View.Y;
+		FPointerEvent MoveEvent(0, Point, Point, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
+		TSharedPtr<SWindow> Window = Root.IsValid() ? FSlateApplication::Get().FindWidgetWindow(Root.ToSharedRef())
+			: FSlateApplication::Get().GetActiveTopLevelWindow();
+		TSharedPtr<FGenericWindow> PlatformWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+		TSet<FKey> Pressed;
+		Pressed.Add(EKeys::LeftMouseButton);
+		FPointerEvent DownEvent(0, Point, Point, Pressed, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bDown = FSlateApplication::Get().ProcessMouseButtonDownEvent(PlatformWindow, DownEvent);
+		FPointerEvent UpEvent(0, Point, Point, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bUp = FSlateApplication::Get().ProcessMouseButtonUpEvent(UpEvent);
+		ReleaseUiTrace(FString::Printf(
+			TEXT("UI PROOF CLICK tag=%s point=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d down=%d up=%d"),
+			Tag, Point.X, Point.Y, View.X, View.Y, bInside ? 1 : 0, bDown ? 1 : 0, bUp ? 1 : 0));
+		return bDown && bUp && bInside;
+	}
+
 	void CollectStatusTexts(const TSharedPtr<SWidget>& Root, const TCHAR* Tag)
 	{
 		if (!Root.IsValid())
@@ -538,7 +560,7 @@ void AWS2PlayerController::TickReleaseProof()
 			// is gone, otherwise shots and clicks hit the splash instead.
 			const bool bSplash = FindReleaseTextBlock(Root, TEXT("ÜBERSPRINGEN")).IsValid()
 				|| FindReleaseTextBlock(Root, TEXT("PRÄSENTIERT")).IsValid();
-			const bool bReady = FindReleaseButton(Root, TEXT("OK")).IsValid()
+			const bool bReady = FindReleaseButton(Root, TEXT("Schließen")).IsValid()
 				|| FindReleaseButton(Root, TEXT("Optionen")).IsValid()
 				|| FindReleaseButton(Root, TEXT("Spiel starten")).IsValid();
 			if (bSplash || !bReady)
@@ -568,7 +590,7 @@ void AWS2PlayerController::TickReleaseProof()
 			// Shots are taken in their own stage: a click in the same tick would
 			// already change the screen before the frame is captured.
 			RequestReleaseShot(ReleaseShotPath(TEXT("title_whatsnew.png")), TEXT("title_whatsnew"));
-			LogReleaseButton(TEXT("title_whatsnew_ok"), FindReleaseButton(Root, TEXT("OK")));
+			LogReleaseButton(TEXT("title_whatsnew_ok"), FindReleaseButton(Root, TEXT("Schließen")));
 			Proof.At = Now + 0.55;
 			Proof.Stage = 12;
 			return;
@@ -578,7 +600,7 @@ void AWS2PlayerController::TickReleaseProof()
 				return;
 			}
 			{
-				const TSharedPtr<SButton> Ok = FindReleaseButton(Root, TEXT("OK"));
+				const TSharedPtr<SButton> Ok = FindReleaseButton(Root, TEXT("Schließen"));
 				if (Ok.IsValid())
 				{
 					ClickReleaseButton(Ok, TEXT("title_whatsnew_ok"));
@@ -841,6 +863,226 @@ void AWS2PlayerController::TickReleaseProof()
 			Proof.QuitAt = Now + 0.7;
 			ReleaseUiTrace(FString::Printf(TEXT("TITLE PROOF DONE fails=%d"), Proof.Fails));
 			return;
+		default:
+			return;
+		}
+	}
+
+	if (Mode == TEXT("whatsnew"))
+	{
+		struct FWhatsNewProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double StartedAt = 0.0;
+			double OpenedAt = 0.0;
+			int32 Fails = 0;
+		};
+		static FWhatsNewProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Now >= Proof.At)
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(TEXT("WHATSNEW PROOF QUIT"));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		const TSharedPtr<SWidget> Root = MenuWidget;
+		if (!bMenuVisible || !Root.IsValid())
+		{
+			return;
+		}
+		if (Proof.StartedAt == 0.0)
+		{
+			Proof.StartedAt = Now;
+		}
+		const auto FailStage = [&](const TCHAR* Reason)
+		{
+			++Proof.Fails;
+			ReleaseUiTrace(FString::Printf(TEXT("WHATSNEW PROOF FAIL stage=%d reason=%s"), Proof.Stage, Reason));
+		};
+		const auto FindClose = [&]() { return FindReleaseButton(Root, TEXT("Schließen")); };
+		const auto FindOpen = [&]() { return FindReleaseButton(Root, TEXT("Was ist neu")); };
+		const auto FindSolo = [&]() { return FindReleaseButton(Root, TEXT("EINZELSPIELER")); };
+		switch (Proof.Stage)
+		{
+		case 0:
+		{
+			const bool bSplash = FindReleaseTextBlock(Root, TEXT("ÜBERSPRINGEN")).IsValid()
+				|| FindReleaseTextBlock(Root, TEXT("PRÄSENTIERT")).IsValid();
+			if (bSplash)
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Close = FindClose();
+			if (!Close.IsValid())
+			{
+				if (Now - Proof.StartedAt > 15.0)
+				{
+					FailStage(TEXT("welcome_dialog_missing"));
+					Proof.Stage = 90;
+					Proof.At = Now + 0.3;
+				}
+				return;
+			}
+			if (Proof.At == 0.0)
+			{
+				Proof.At = Now + 0.3;
+				return;
+			}
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			LogReleaseButton(TEXT("whatsnew_close"), Close);
+			const FGeometry G = Close->GetTickSpaceGeometry();
+			const FVector2D Pos = G.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D Size = G.GetAbsoluteSize();
+			const FVector2D View = ReleaseViewportSize();
+			const bool bInside = Pos.X >= -1.0 && Pos.Y >= -1.0 && Pos.X + Size.X <= View.X + 1.0 && Pos.Y + Size.Y <= View.Y + 1.0;
+			const bool bHeading = FindReleaseTextBlock(Root, TEXT("Was ist neu in")).IsValid();
+			ReleaseUiTrace(FString::Printf(
+				TEXT("WHATSNEW PROOF LAYOUT closeInside=%d heading=%d pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f"),
+				bInside ? 1 : 0, bHeading ? 1 : 0, Pos.X, Pos.Y, Size.X, Size.Y, View.X, View.Y));
+			if (!bInside)
+			{
+				FailStage(TEXT("close_outside_viewport"));
+			}
+			if (!bHeading)
+			{
+				FailStage(TEXT("heading_missing"));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("whatsnew_dialog.png")), TEXT("whatsnew_dialog"));
+			Proof.OpenedAt = Now;
+			Proof.Stage = 1;
+			return;
+		}
+		case 1:
+		{
+			if (!FindClose().IsValid())
+			{
+				const double Elapsed = Now - Proof.OpenedAt;
+				const bool bSolo = FindSolo().IsValid();
+				const bool bOk = bSolo && Elapsed <= WS2WhatsNew::WelcomeAutoCloseSeconds + 5.0;
+				ReleaseUiTrace(FString::Printf(
+					TEXT("WHATSNEW PROOF AUTO closed=1 elapsed=%.1f solo=%d result=%s"),
+					Elapsed, bSolo ? 1 : 0, bOk ? TEXT("PASS") : TEXT("FAIL")));
+				if (!bSolo)
+				{
+					FailStage(TEXT("solo_missing_after_auto"));
+				}
+				if (Elapsed > WS2WhatsNew::WelcomeAutoCloseSeconds + 5.0)
+				{
+					FailStage(TEXT("auto_close_too_slow"));
+				}
+				Proof.Stage = 2;
+				Proof.At = Now + 0.4;
+				return;
+			}
+			if (Now - Proof.OpenedAt > WS2WhatsNew::WelcomeAutoCloseSeconds + 5.0)
+			{
+				FailStage(TEXT("auto_close_timeout"));
+				Proof.Stage = 90;
+				Proof.At = Now + 0.3;
+			}
+			return;
+		}
+		case 2:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Open = FindOpen();
+			if (!Open.IsValid())
+			{
+				FailStage(TEXT("whatsnew_button_missing"));
+			}
+			else
+			{
+				ClickReleaseButton(Open, TEXT("whatsnew_reopen"));
+			}
+			Proof.Stage = 3;
+			Proof.At = Now + 0.5;
+			return;
+		}
+		case 3:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Close = FindClose();
+			if (!Close.IsValid())
+			{
+				FailStage(TEXT("reopen_failed"));
+			}
+			else
+			{
+				ClickReleaseButton(Close, TEXT("whatsnew_close_click"));
+			}
+			Proof.Stage = 4;
+			Proof.At = Now + 0.5;
+			return;
+		}
+		case 4:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FindClose().IsValid())
+			{
+				FailStage(TEXT("close_click_failed"));
+			}
+			const TSharedPtr<SButton> Open = FindOpen();
+			if (!Open.IsValid())
+			{
+				FailStage(TEXT("whatsnew_button_missing_2"));
+			}
+			else
+			{
+				ClickReleaseButton(Open, TEXT("whatsnew_reopen_2"));
+			}
+			Proof.Stage = 5;
+			Proof.At = Now + 0.5;
+			return;
+		}
+		case 5:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (!FindClose().IsValid())
+			{
+				FailStage(TEXT("reopen_2_failed"));
+			}
+			else
+			{
+				ClickReleaseAt(Root, FVector2D(24.0, 24.0), TEXT("whatsnew_outside"));
+			}
+			Proof.Stage = 6;
+			Proof.At = Now + 0.5;
+			return;
+		}
+		case 6:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FindClose().IsValid())
+			{
+				FailStage(TEXT("outside_click_failed"));
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("WHATSNEW PROOF DONE fails=%d"), Proof.Fails));
+			Proof.Stage = 90;
+			Proof.At = Now + 0.3;
+			return;
+		}
 		default:
 			return;
 		}

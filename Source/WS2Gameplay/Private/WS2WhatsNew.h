@@ -35,4 +35,9 @@ namespace WS2WhatsNew
 	bool ShouldShow(const FString& RunningVersion, const FString& SeenVersion);
 	FString SeenVersion();
 	void MarkSeen(const FString& Version);
+
+	/** Seconds after which the startup welcome dialog closes by itself. */
+	constexpr double WelcomeAutoCloseSeconds = 20.0;
+	/** Only the startup welcome closes by itself; a reopened dialog stays until closed. */
+	bool ShouldAutoClose(bool bStartupDialog, double ElapsedSeconds);
 }

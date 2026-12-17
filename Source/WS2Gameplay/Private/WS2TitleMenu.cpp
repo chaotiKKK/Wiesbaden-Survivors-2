@@ -7,6 +7,8 @@
 #include "WS2WhatsNew.h"
 
 #include "Brushes/SlateImageBrush.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
@@ -55,13 +57,35 @@ namespace
 
 	bool TitleUsesTouchLayout()
 	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2mobiletitleproof")))
+		{
+			return true;
+		}
 #if PLATFORM_ANDROID || PLATFORM_IOS
 		return true;
-#elif !UE_BUILD_SHIPPING
-		return FParse::Param(FCommandLine::Get(), TEXT("ws2mobiletitleproof"));
 #else
 		return false;
 #endif
+	}
+
+	FVector2D TitleViewportSize()
+	{
+		FVector2D Size(1920.0, 1080.0);
+		if (GEngine && GEngine->GameViewport)
+		{
+			FVector2D Actual(0.0, 0.0);
+			GEngine->GameViewport->GetViewportSize(Actual);
+			if (Actual.X > 1.0 && Actual.Y > 1.0)
+			{
+				Size = Actual;
+			}
+		}
+		const float Scale = FSlateApplication::Get().GetApplicationScale();
+		if (Scale > 0.01f)
+		{
+			Size /= Scale;
+		}
+		return Size;
 	}
 
 #if PLATFORM_WINDOWS
@@ -615,6 +639,80 @@ namespace
 		bool bCompleted = false;
 	};
 
+	/** Dimmed backdrop: a tap or click outside the panel closes the dialog. */
+	class SWS2TapToDismiss : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2TapToDismiss) {}
+			SLATE_DEFAULT_SLOT(FArguments, Content)
+			SLATE_EVENT(FSimpleDelegate, OnDismiss)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs)
+		{
+			OnDismiss = InArgs._OnDismiss;
+			ChildSlot[ InArgs._Content.Widget ];
+		}
+
+		virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent& Event) override
+		{
+			if (Event.GetEffectingButton() == EKeys::LeftMouseButton)
+			{
+				const FSimpleDelegate Callback = OnDismiss;
+				Callback.ExecuteIfBound();
+				return FReply::Handled();
+			}
+			return FReply::Unhandled();
+		}
+
+		virtual FReply OnTouchStarted(const FGeometry&, const FPointerEvent&) override
+		{
+			const FSimpleDelegate Callback = OnDismiss;
+			Callback.ExecuteIfBound();
+			return FReply::Handled();
+		}
+
+	private:
+		FSimpleDelegate OnDismiss;
+	};
+
+	/** Closes the startup welcome dialog after a fixed time so it can never block the title. */
+	class SWS2WhatsNewAutoClose : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2WhatsNewAutoClose) {}
+			SLATE_DEFAULT_SLOT(FArguments, Content)
+			SLATE_EVENT(FSimpleDelegate, OnDismiss)
+			SLATE_ARGUMENT(TSharedPtr<bool>, AutoCloseFlag)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs)
+		{
+			OnDismiss = InArgs._OnDismiss;
+			AutoCloseFlag = InArgs._AutoCloseFlag;
+			StartedAt = FPlatformTime::Seconds();
+			ChildSlot[ InArgs._Content.Widget ];
+			RegisterActiveTimer(0.25f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2WhatsNewAutoClose::OnAutoCloseTick));
+		}
+
+		EActiveTimerReturnType OnAutoCloseTick(double CurrentTime, float DeltaTime)
+		{
+			if (AutoCloseFlag.IsValid() && *AutoCloseFlag
+				&& WS2WhatsNew::ShouldAutoClose(true, FPlatformTime::Seconds() - StartedAt))
+			{
+				const FSimpleDelegate Callback = OnDismiss;
+				Callback.ExecuteIfBound();
+				return EActiveTimerReturnType::Stop;
+			}
+			return EActiveTimerReturnType::Continue;
+		}
+
+	private:
+		FSimpleDelegate OnDismiss;
+		TSharedPtr<bool> AutoCloseFlag;
+		double StartedAt = 0.0;
+	};
+
 	class SWS2BackNavigation : public SCompoundWidget
 	{
 	public:
@@ -705,13 +803,18 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Credits = TextLink(TEXT("MITWIRKENDE"), Actions.OnCredits);
 	const bool bWhatsNewDialog = WS2WhatsNew::TitleButtonOpensDialog(Actions.WhatsNewVersion);
 	const TSharedRef<bool> bShowWhatsNew = MakeShared<bool>(Actions.bShowWhatsNew && bWhatsNewDialog);
+	const TSharedRef<bool> bWhatsNewAutoClose = MakeShared<bool>(Actions.bShowWhatsNew && bWhatsNewDialog);
 	const FSimpleDelegate DismissWhatsNew = FSimpleDelegate::CreateLambda([bShowWhatsNew, Solo, OnDismiss = Actions.OnDismissWhatsNew]()
 	{
+		if (!*bShowWhatsNew)
+		{
+			return;
+		}
 		*bShowWhatsNew = false;
 		OnDismiss.ExecuteIfBound();
 		FSlateApplication::Get().SetKeyboardFocus(Solo);
 	});
-	const TSharedRef<SButton> WhatsNewOk = ActionButton(TEXT("OK"), DismissWhatsNew, true);
+	const TSharedRef<SButton> WhatsNewOk = ActionButton(TEXT("Schließen"), DismissWhatsNew, true);
 	const TSharedRef<SVerticalBox> WhatsNewLinesBox = SNew(SVerticalBox);
 	for (const FString& Line : Actions.WhatsNewLines)
 	{
@@ -719,42 +822,71 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		[
 			SNew(STextBlock).Text(FText::FromString(TEXT("• ") + Line)).AutoWrapText(true)
 			.Justification(ETextJustify::Center)
-			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 28.f : 19.f, false); })
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 19.f, false); })
 			.ColorAndOpacity(TitleText)
 		];
 	}
-	const TSharedRef<SWidget> WhatsNewModal = SNew(SWS2BackNavigation).OnBack(DismissWhatsNew)
-	[
-		SNew(SOverlay)
-		+ SOverlay::Slot()
+	const TSharedRef<SWidget> WhatsNewModal = SNew(SWS2WhatsNewAutoClose)
+		.OnDismiss(DismissWhatsNew)
+		.AutoCloseFlag(bWhatsNewAutoClose)
 		[
-			SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-			.BorderBackgroundColor(FLinearColor(0.002f, 0.010f, 0.022f, 0.82f)).Padding(0.f)
-		]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-		[
-			SNew(SBox).WidthOverride(bTouch ? 900.f : 640.f)
+			SNew(SWS2BackNavigation).OnBack(DismissWhatsNew)
 			[
-				SNew(SBorder).BorderImage(TitlePanelBrush())
-				.Padding(bTouch ? FMargin(34.f) : FMargin(30.f))
+				SNew(SOverlay)
+				+ SOverlay::Slot()
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 16.f)
+					SNew(SWS2TapToDismiss).OnDismiss(DismissWhatsNew)
 					[
-						SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Was ist neu in %s"), *Actions.WhatsNewVersion)))
-						.Justification(ETextJustify::Center)
-						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 40.f : 30.f); })
-						.ColorAndOpacity(TitleAccent)
+						SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+						.BorderBackgroundColor(FLinearColor(0.002f, 0.010f, 0.022f, 0.82f)).Padding(0.f)
 					]
-					+ SVerticalBox::Slot().AutoHeight()[ WhatsNewLinesBox ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 14.f, 0.f, 0.f)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					SNew(SBox)
+					.WidthOverride(TAttribute<FOptionalSize>::CreateLambda([bTouch]()
+					{
+						const FVector2D View = TitleViewportSize();
+						return FOptionalSize(FMath::Clamp(View.X - 48.0, 260.0, bTouch ? 900.0 : 640.0));
+					}))
 					[
-						SNew(SBox).MinDesiredWidth(bTouch ? 260.f : 180.f)[ ButtonRow(WhatsNewOk) ]
+						SNew(SBorder).BorderImage(TitlePanelBrush())
+						.Padding(bTouch ? FMargin(24.f) : FMargin(30.f))
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
+							[
+								SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Was ist neu in %s"), *Actions.WhatsNewVersion)))
+								.Justification(ETextJustify::Center)
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 34.f : 30.f); })
+								.ColorAndOpacity(TitleAccent)
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(SBox)
+								.HeightOverride(TAttribute<FOptionalSize>::CreateLambda([bTouch]()
+								{
+									const FVector2D View = TitleViewportSize();
+									const double Reserve = bTouch ? 300.0 : 250.0;
+									return FOptionalSize(FMath::Clamp(View.Y - Reserve, 40.0, bTouch ? 320.0 : 260.0));
+								}))
+								[
+									SNew(SScrollBox)
+									.ScrollBarVisibility(EVisibility::Visible)
+									.EnableTouchScrolling(true)
+									+ SScrollBox::Slot().Padding(0.f, 0.f, 8.f, 0.f)
+									[ WhatsNewLinesBox ]
+								]
+							]
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 12.f, 0.f, 0.f)
+							[
+								SNew(SBox).MinDesiredWidth(bTouch ? 320.f : 200.f)[ ButtonRow(WhatsNewOk) ]
+							]
+						]
 					]
 				]
 			]
-		]
-	];
+		];
 	const TSharedRef<bool> bShowReleaseNotes = MakeShared<bool>(false);
 	const TAttribute<FText> ReleaseNotes = Actions.ReleaseNotes;
 	const FSimpleDelegate CloseNotes = FSimpleDelegate::CreateLambda([bShowReleaseNotes, Solo]
@@ -854,11 +986,12 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	}
 	const FScreen NotesPage = MakeTitlePage(FText::FromString(TEXT("Was ist neu")), NotesContent, CloseNotes, true);
 	const TSharedRef<SButton> WhatsNew = ActionButton(TEXT("Was ist neu"), FSimpleDelegate::CreateLambda(
-		[bWhatsNewDialog, bShowWhatsNew, OkFocus = WhatsNewOk, bShowReleaseNotes, NotesFocus = NotesPage.InitialFocus]()
+		[bWhatsNewDialog, bShowWhatsNew, bWhatsNewAutoClose, OkFocus = WhatsNewOk, bShowReleaseNotes, NotesFocus = NotesPage.InitialFocus]()
 		{
 			UE_LOG(LogTemp, Display, TEXT("WS2 UITEST WHATSNEW open dialog=%d"), bWhatsNewDialog ? 1 : 0);
 			if (bWhatsNewDialog)
 			{
+				*bWhatsNewAutoClose = false;
 				*bShowWhatsNew = true;
 				FSlateApplication::Get().SetKeyboardFocus(OkFocus);
 			}

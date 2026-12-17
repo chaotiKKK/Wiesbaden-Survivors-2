@@ -1,3 +1,45 @@
+## Release 1.1.39 (17. Dezember 2026)
+
+Version 1.1.39 behebt den blockierenden „Was ist neu“-Dialog auf Android:
+Der Schließen-Knopf bleibt auch auf kleinen Bildschirmen sichtbar, die
+Hinweisliste scrollt. Das Fenster schließt per Schaltfläche **Schließen**,
+Android-Zurück/ESC, Tippen außerhalb und beim Start nach 20 Sekunden von
+selbst; ein erneut geöffnetes Fenster bleibt offen. Details:
+[Docs/Release-1.1.39.md](Docs/Release-1.1.39.md),
+[Docs/Release/v1.1.39/NOTIZEN.md](Docs/Release/v1.1.39/NOTIZEN.md),
+[Docs/Release/v1.1.39/evidence/INDEX.md](Docs/Release/v1.1.39/evidence/INDEX.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.39.zip` (SHA-256
+`F3142F7741B173FC26A266759AC4EF568215E4A3B3B6159458A2C1A7FA90C0F1`,
+476.892.566 Bytes), Debug-Symbole (74.882.116 Bytes, SHA-256
+`4152267467B45D237D87E30F4B8EA3D325ED0684B4DB556A775FE0617A5D1C07`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`4E7F1F574AD6102EF6605A16EAC37AB9F9455BC3CDE97405CD617505352962BC`);
+Android-ARM64-APK `C:/WS2-Android-1.1.39/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `C08FCD38B153D99526B5D2212806DF1C161F76EC8723CABF7DBBA6E2956C76E3`,
+320.440.243 Bytes, Versionscode 56, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36; Spiegel `Dist/Android-1.1.39` und
+`Dist/WiesbadenSurvivors2-1.1.39-Android-arm64.apk`). Release-Build
+`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s` /
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.39 (not published)`
+(`Build/release_all_1.1.39_local.log`), Android `Android package verified`
+(`C:/WS2-Android-1.1.39/android-package.json`), Update-Simulation
+1.1.38 → 1.1.39 bestanden.
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.39.log`), Exit 0. Proof-Läufe gegen die
+finale Shipping-EXE (`Build/run_batch11.sh`, `Build/proof_1139_final/`):
+`WHATSNEW PROOF DONE fails=0` bei 1920×1080, 960×540 und 800×450 mit
+`closeInside=1`, Auto-Schließen `elapsed=19.8/19.9/19.8 solo=1 result=PASS`,
+Schließen per Klick und außerhalb; Titel 16:9, 21:9 und 1280×720 Touch
+`fails=0`; Kamera, Telegraph, Bosse (8/24) und HUD (8 Aufnahmen) bestanden.
+Evidence 75 Aufnahmen + 6 Trace-Auszüge + `INDEX.md` aus genau diesem finalen
+Build. Python-Gates grün: `package_windows_release.py
+--verify/--check-docs/--check-reproducible`, `check_character_evidence.py`,
+`check_progression.py`, `check_lobby_ui.py`, `check_doves_and_darts.py`,
+`check_android_release.py --version 1.1.39`, `git diff --check`;
+`check_release_workflow.py` mit `GITHUB_TOKEN`.
+
 ## Release 1.1.38 (17. Dezember 2026)
 
 Version 1.1.38 behebt die im laufenden Spiel gefundenen Punkte aus 1.1.37:
