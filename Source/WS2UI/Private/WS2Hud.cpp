@@ -415,6 +415,15 @@ namespace
 		{
 			*CounterWidget = ValueText;
 		}
+		TSharedRef<SWidget> ValueSlot = ValueText;
+		if (!bMobile)
+		{
+			// Long counts stay inside the fixed card instead of spilling past
+			// the right edge or pushing a pickup badge out of view.
+			ValueSlot = SNew(SScaleBox).HAlign(HAlign_Left).VAlign(VAlign_Center)
+				.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+				[ ValueText ];
+		}
 		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 1.f, 12.f, 1.f)
 			[
@@ -424,7 +433,7 @@ namespace
 				.ColorAndOpacity(LabelColor)
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-			[ ValueText ];
+			[ ValueSlot ];
 		if (Pickup.IsSet())
 		{
 			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
@@ -1206,8 +1215,13 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		]
 
 		// --------------------------------------------------------- top center
+		// Wave card, boss frame and revive panel stack in one column so extra
+		// HUD lines (warning, catch-up) can never slide behind the boss bar.
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, bMobileLayout ? 12.f : 20.f))
 		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
 			SNew(SBox).WidthOverride(bMobileLayout ? 330.f : 360.f)
 			.Visibility_Lambda([this] { return State.IsValid() && State->bShopOpen ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
 			[
@@ -1240,7 +1254,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							return FSlateColor(State.IsValid() && State->Clock.Mode == EWS2WaveClockMode::Countdown ? AccentColor : LabelColor);
 						})
 					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
 					[
 						SNew(SBox)
 						.Visibility_Lambda([this]
@@ -1249,13 +1263,18 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 						})
 						[
-							FitMobileCenterLabel(SNew(STextBlock)
-							.Text_Lambda([this] { return SpawnWarningText(); })
-							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 11.f, false); })
-							.ColorAndOpacity(CatchUpWarningColor))
+							SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+							[
+								SNew(STextBlock)
+								.Justification(ETextJustify::Center)
+								.Text_Lambda([this] { return SpawnWarningText(); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 11.f, false); })
+								.ColorAndOpacity(CatchUpWarningColor)
+							]
 						]
 					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+										+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
 					[
 						SNew(SBox)
 						.Visibility_Lambda([this]
@@ -1264,13 +1283,54 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 						})
 						[
-							FitMobileCenterLabel(SNew(STextBlock)
-							.Text_Lambda([this] { return CatchUpText(); })
-							.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 20.f : 11.f, false); })
-							.ColorAndOpacity(CatchUpWarningColor))
+							SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+							[
+								SNew(STextBlock)
+								.Justification(ETextJustify::Center)
+								.Text_Lambda([this] { return CatchUpText(); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 11.f, false); })
+								.ColorAndOpacity(CatchUpWarningColor)
+							]
 						]
 					]
 				)
+			]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 460.f)
+				.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && (State->bBossAlive || State->bEliteAlive) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					Card(SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
+						[
+							SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+							[
+								SNew(STextBlock)
+								.Justification(ETextJustify::Center)
+								.Text_Lambda([this] { return BossText(); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 23.f : 15.f); })
+								.ColorAndOpacity(FLinearColor(1.f, 0.45f, 0.35f, 1.f))
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
+						[
+							SNew(SBox).HeightOverride(7.f)
+							[
+								SNew(SProgressBar)
+								.FillImage(WS2InterfaceStyle::ProgressFill())
+								.Percent_Lambda([this] { return BossPercent(); })
+								.FillColorAndOpacity(FLinearColor(1.f, 0.32f, 0.28f, 1.f))
+							]
+						]
+					)
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(18.f, 20.f, 18.f, 0.f)
+			[
+				RevivePanel()
 			]
 		]
 
@@ -1288,34 +1348,6 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					[
 						SNew(SBox).Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
 						[ StatRow(false, TEXT("FPS Ø"), TAttribute<FText>::CreateLambda([this] { return FpsText(); })) ]
-					]
-				)
-			]
-		]
-
-		// --------------------------------------------------------- boss frame
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, bMobileLayout ? 160.f : 128.f, 0.f, 0.f))
-		[
-			SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 460.f)
-			.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && (State->bBossAlive || State->bEliteAlive) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			[
-				Card(SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
-					[
-						FitMobileCenterLabel(SNew(STextBlock)
-						.Text_Lambda([this] { return BossText(); })
-						.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 23.f : 15.f); })
-						.ColorAndOpacity(FLinearColor(1.f, 0.45f, 0.35f, 1.f)))
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
-					[
-						SNew(SBox).HeightOverride(7.f)
-						[
-							SNew(SProgressBar)
-							.FillImage(WS2InterfaceStyle::ProgressFill())
-							.Percent_Lambda([this] { return BossPercent(); })
-							.FillColorAndOpacity(FLinearColor(1.f, 0.32f, 0.28f, 1.f))
-						]
 					]
 				)
 			]
@@ -1611,11 +1643,6 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 20.f : 11.f, false); })
 			.ColorAndOpacity(LabelColor)
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(18.f, 185.f, 18.f, 0.f))
-		[
-			RevivePanel()
-		]
-
 		+ SOverlay::Slot(100)
 		[
 			RunResultPanel()

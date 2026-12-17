@@ -1518,6 +1518,7 @@ void AWS2Arena::AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover
 	Block.Min = Min;
 	Block.Max = Max;
 	Block.bCover = bCover;
+	Block.Height = Height;
 	Blocks.Add(Block);
 
 	const FVector2D Footprint = Max - Min;

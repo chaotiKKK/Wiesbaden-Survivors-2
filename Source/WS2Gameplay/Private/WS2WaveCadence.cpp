@@ -829,6 +829,56 @@ namespace WS2::WaveCadence
 
 
 
+	int32 RegularBeatsNeeded(int32 Wave, int32 FirstBeatIndex, int32 Count)
+
+	{
+
+		int32 Beats = 0;
+
+		int32 Left = FMath::Max(0, Count);
+
+		while (Left > 0 && Beats < 1024)
+
+		{
+
+			Left -= BeatSize(Wave, FirstBeatIndex + Beats);
+
+			++Beats;
+
+		}
+
+		return Beats;
+
+	}
+
+
+
+	bool PulseNeedsCatchUp(int32 Wave, int32 FirstBeatIndex, int32 PulseRemaining, float PulseStart, float PulseEnd,
+
+		float RegularLead, float MinSeparation)
+
+	{
+
+		if (PulseRemaining <= 0)
+
+		{
+
+			return false;
+
+		}
+
+		const int32 Beats = RegularBeatsNeeded(Wave, FirstBeatIndex, PulseRemaining);
+
+		const float BeatGap = RegularLead + MinSeparation;
+
+		const float LastRegularArrival = PulseStart + FMath::Max(0, Beats - 1) * BeatGap;
+
+		return LastRegularArrival > PulseEnd + 0.001f;
+
+	}
+
+
+
 	void RemoveReleasedFromQueue(TArray<int32>& Queue, TConstArrayView<int32> ReleasedIndices)
 
 	{

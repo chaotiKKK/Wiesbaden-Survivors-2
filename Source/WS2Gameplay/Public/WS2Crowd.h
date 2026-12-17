@@ -561,6 +561,8 @@ private:
 	void RemoveBossWarning(int32 Serial);
 	void StepBossCharge(FEnemy& Enemy, float Dt);
 	void StepBossWarningProof();
+	/** Verification-only: -ws2proof=boss|summoner screenshots and traces. */
+	void StepReleaseProof();
 	void StepEnemyNavigationProof(float Dt);
 	void StepEnemyMeleeProof(float Dt);
 	bool UpdateEnemyMelee(FEnemy& Enemy, AWS2PlayerPawn* Target, float Now, bool bInterrupted);

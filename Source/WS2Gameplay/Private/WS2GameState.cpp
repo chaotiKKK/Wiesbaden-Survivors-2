@@ -5,6 +5,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "WS2ArenaCamera.h"
 #include "WS2CameraImpact.h"
 #include "WS2CameraImpactFilter.h"
@@ -304,5 +306,39 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	if (OutState.WeaponName.IsEmpty())
 	{
 		OutState.WeaponName = TEXT("-");
+	}
+	static const FString HudStressMode = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2hudstressproof="), Value))
+		{
+			return Value;
+		}
+		return FString();
+	}();
+	if (!HudStressMode.IsEmpty())
+	{
+		// Verification-only: long numeric values and every extra top-center line
+		// at once, so clipping and overlap show up in a screenshot directly.
+		const bool bStressCatchUp = HudStressMode != TEXT("normal");
+		OutState.Wave = 19;
+		OutState.IncomingSpawns = 1234;
+		OutState.NextSpawnSeconds = 9.9f;
+		OutState.bIncomingSpawnsCatchUp = bStressCatchUp;
+		OutState.bCatchUpPulseActive = bStressCatchUp;
+		OutState.AliveEnemies = 99999;
+		OutState.PeakEnemies = 99999;
+		OutState.Kills = 999999;
+		OutState.bPersonalMaterials = false;
+		OutState.Materials = 999999;
+		OutState.AvgFps = 999.f;
+		OutState.bBossAlive = HudStressMode == TEXT("boss") || HudStressMode == TEXT("catchupboss");
+		OutState.bEliteAlive = false;
+		if (OutState.bBossAlive)
+		{
+			OutState.BossName = TEXT("THERMALQUELLE");
+			OutState.BossPhase = 3;
+			OutState.BossHpPct = 1.f;
+		}
 	}
 }

@@ -101,6 +101,7 @@
 #include "WS2LanReconnectClientSubsystem.h"
 #include "WS2ShopIndependentNetProof.h"
 #include "WS2Settings.h"
+#include "WS2Arena.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
 #include "WS2Progression.h"
@@ -2464,6 +2465,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 
 	EnsureLocalView();
 	WS2CameraInputProof::Tick(*this, DeltaSeconds);
+	TickReleaseProof();
 	ApplyTouchMovement();
 	RefreshHudState();
 	if (IsLocalController())
@@ -8278,6 +8280,7 @@ void AWS2PlayerController::EnsureLocalView()
 			if (AWS2ArenaCamera* Camera = GameMode->GetArenaCamera())
 			{
 				Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
+				Camera->SetArena(GameMode->GetArena());
 				AWS2PlayerPawn* ControlledPawn = GetPawn<AWS2PlayerPawn>();
 				Camera->SetTargetPlayer(ControlledPawn ? ControlledPawn : GameMode->GetPlayerPawn());
 				if (ControlledPawn && GetViewTarget() != Camera)
@@ -8301,6 +8304,14 @@ void AWS2PlayerController::EnsureLocalView()
 	{
 		Camera->SetTargetPlayer(Cast<AWS2PlayerPawn>(GetPawn()));
 		Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
+					if (!Camera->GetArena())
+			{
+				TActorIterator<AWS2Arena> It(GetWorld());
+				if (It)
+				{
+					Camera->SetArena(*It);
+				}
+			}
 		const AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
 		if (NetState && NetState->ArenaExtent != LastArenaExtent)
 		{

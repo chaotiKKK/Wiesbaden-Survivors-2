@@ -596,6 +596,399 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 			}
 		}
 	}
+	// Verification-only: multi-frame capture of one live wave-beat hatch and
+	// one live summoner/boss-add hatch. Every frame logs fill progress, radii,
+	// remaining seconds and the HUD warning text next to the screenshot.
+	struct FReleaseTelegraphCapture
+	{
+		int32 Serial = INDEX_NONE;
+		int32 ShotIndex = 0;
+		int32 Attempts = 0;
+		double NextAt = 0.0;
+		bool bDone = false;
+		int32 CompletedSerial = INDEX_NONE;
+	};
+	static FReleaseTelegraphCapture WaveCapture;
+	static FReleaseTelegraphCapture CrowdCapture;
+	static const FString WaveProofPrefix = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2telegraphproof="), Value) && !Value.IsEmpty())
+		{
+			return FPaths::ConvertRelativePathToFull(Value);
+		}
+		return FString();
+	}();
+	static const bool bWaveProofCatchUp = FParse::Param(FCommandLine::Get(), TEXT("ws2telegraphproofcatchup"));
+	static const FString CrowdProofPrefix = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2crowdproof="), Value) && !Value.IsEmpty())
+		{
+			return FPaths::ConvertRelativePathToFull(Value);
+		}
+		return FString();
+	}();
+	static const FString CrowdProofSourceFilter = []()
+	{
+		FString Value;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2crowdproofsource="), Value);
+		return Value.ToLower();
+	}();
+	if (bStateActive && State && (!WaveProofPrefix.IsEmpty() || !CrowdProofPrefix.IsEmpty()))
+	{
+		// The studio splash and first-use shader work cover roughly the first
+		// seconds of a launch; wait them out so captures show the running game.
+		static const double ProofRealStart = FPlatformTime::Seconds();
+		if (FPlatformTime::Seconds() < ProofRealStart + 10.0)
+		{
+			return;
+		}
+		int32 Incoming = 0;
+		double Earliest = TNumericLimits<double>::Max();
+		bool bCatchUpIncoming = false;
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			const TArray<FWS2SpawnTelegraph>& Rows = Pass == 0 ? State->SpawnTelegraphs : State->CrowdSpawnTelegraphs;
+			for (const FWS2SpawnTelegraph& Row : Rows)
+			{
+				if (Now < Row.StartTime - WS2SpawnTelegraphVisual::TelegraphPreWindowSeconds
+					|| Now > Row.ImpactTime + WS2SpawnTelegraphVisual::TelegraphPostWindowSeconds)
+				{
+					continue;
+				}
+				++Incoming;
+				if (Row.ImpactTime < Earliest)
+				{
+					Earliest = Row.ImpactTime;
+					bCatchUpIncoming = WS2SpawnTelegraphVisual::IsCatchUp(Row.Source);
+				}
+			}
+		}
+		const FString HudWarning = Incoming > 0
+			? WS2SpawnTelegraphVisual::FormatSpawnWarning(Incoming, static_cast<float>(FMath::Max(0.0, Earliest - Now)), bCatchUpIncoming)
+			: FString();
+		const APlayerController* ProofPC = GetWorld()->GetFirstPlayerController();
+		FVector2D ProofViewport(0.f, 0.f);
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->GetViewportSize(ProofViewport);
+		}
+		const bool bProofShotBusy = FScreenshotRequest::IsScreenshotRequested();
+		// Project the complete floor patch (plate plus stripes), not only its
+		// centre, so a capture waits until the full warning is visible and no
+		// HUD card covers it.
+		const auto ProjectProofPatch = [&](const FWS2SpawnTelegraph& Row, bool bCatchUpRow, FVector2D& OutCenter, float& OutExtent) -> bool
+		{
+			if (!ProofPC || ProofViewport.X <= 0.f || ProofViewport.Y <= 0.f || Row.Radius <= 1.f)
+			{
+				return false;
+			}
+			const double HalfWorld = Row.Radius * (bCatchUpRow ? 1.72 : 1.32);
+			FVector2D Center(0.0, 0.0), AlongX(0.0, 0.0), AlongY(0.0, 0.0);
+			if (!ProofPC->ProjectWorldLocationToScreen(FVector(Row.WorldPos.X, Row.WorldPos.Y, 2.1f), Center) || Center.ContainsNaN()
+				|| !ProofPC->ProjectWorldLocationToScreen(FVector(Row.WorldPos.X + HalfWorld, Row.WorldPos.Y, 2.1f), AlongX) || AlongX.ContainsNaN()
+				|| !ProofPC->ProjectWorldLocationToScreen(FVector(Row.WorldPos.X, Row.WorldPos.Y + HalfWorld, 2.1f), AlongY) || AlongY.ContainsNaN())
+			{
+				return false;
+			}
+			OutCenter = Center;
+			OutExtent = static_cast<float>(FMath::Max(FVector2D::Distance(Center, AlongX), FVector2D::Distance(Center, AlongY)));
+			return true;
+		};
+		const auto IsProofPatchVisible = [&](const FWS2SpawnTelegraph& Row, bool bCatchUpRow, FVector2D& OutCenter, float& OutExtent) -> bool
+		{
+			if (!ProjectProofPatch(Row, bCatchUpRow, OutCenter, OutExtent))
+			{
+				return false;
+			}
+			const float W = ProofViewport.X;
+			const float H = ProofViewport.Y;
+			const float Left = OutCenter.X - OutExtent;
+			const float Right = OutCenter.X + OutExtent;
+			const float Top = OutCenter.Y - OutExtent;
+			const float Bottom = OutCenter.Y + OutExtent;
+			if (Left < 14.f || Right > W - 14.f || Top < 14.f || Bottom > H - 14.f)
+			{
+				return false;
+			}
+			const FBox2D PatchBox(FVector2D(Left, Top), FVector2D(Right, Bottom));
+			// Left player card, top wave/boss column, right enemy card, bottom hint.
+			const FBox2D Blocked[] = {
+				FBox2D(FVector2D(0.0, 0.0), FVector2D(W * 0.185f, H * 0.345f)),
+				FBox2D(FVector2D(W * 0.385f, 0.0), FVector2D(W * 0.615f, H * 0.235f)),
+				FBox2D(FVector2D(W * 0.845f, 0.0), FVector2D(W, H * 0.165f)),
+				FBox2D(FVector2D(0.0, H * 0.945f), FVector2D(W * 0.30f, H)),
+			};
+			for (const FBox2D& Card : Blocked)
+			{
+				if (PatchBox.Intersect(Card))
+				{
+					return false;
+				}
+			}
+			return true;
+		};
+		const bool bProofFrameMove = FParse::Param(FCommandLine::Get(), TEXT("ws2telegraphproofmove"));
+		static bool bProofFrameMoveDone = false;
+		const auto TryFrameMove = [&](const FWS2SpawnTelegraph& Row, const TCHAR* KindName) -> bool
+		{
+			if (!bProofFrameMove || bProofFrameMoveDone || !Arena || !ProofPC)
+			{
+				return false;
+			}
+			APawn* ProofPawn = ProofPC->GetPawn();
+			if (!ProofPawn)
+			{
+				return false;
+			}
+			const FVector2D Target(Row.WorldPos.X, Row.WorldPos.Y);
+			const FVector2D TargetArena = Arena->WorldToArena(Target);
+			const FVector2D Extent = Arena->GetExtent();
+			// Stand south-west of the target so the projected warning patch sits in the
+			// lower middle of the viewport, clear of the top warning card and side HUD.
+			static const FVector2D Offsets[] = {
+				FVector2D(120.f, -90.f), FVector2D(160.f, 0.f), FVector2D(100.f, 160.f),
+				FVector2D(220.f, 0.f), FVector2D(60.f, -220.f), FVector2D(200.f, -150.f),
+				FVector2D(80.f, 260.f), FVector2D(0.f, -300.f)
+			};
+			for (const FVector2D& Offset : Offsets)
+			{
+				const FVector2D Spot = TargetArena + Offset;
+				if (Spot.X < 120.f || Spot.X > Extent.X - 120.f || Spot.Y < 120.f || Spot.Y > Extent.Y - 120.f)
+				{
+					continue;
+				}
+				FVector2D Resolved = Spot;
+				if (Arena->ResolveCircle(Resolved, 36.f) || FVector2D::Distance(Resolved, Spot) > 0.5f)
+				{
+					continue;
+				}
+				if (Arena->GetPoisonDpsAt(Spot) > 0.f)
+				{
+					continue;
+				}
+				const FVector2D WorldSpot = Arena->ArenaToWorld(Spot);
+				ProofPawn->SetActorLocation(FVector(WorldSpot.X, WorldSpot.Y, 42.0), false, nullptr, ETeleportType::TeleportPhysics);
+				bProofFrameMoveDone = true;
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("TELEGRAPH PROOF FRAME MOVE kind=%s serial=%d targetWorld=(%.1f,%.1f) playerWorld=(%.1f,%.1f) screenOffset=(%.0f,%.0f)"),
+					KindName, Row.Serial, Target.X, Target.Y, WorldSpot.X, WorldSpot.Y, Offset.X, Offset.Y));
+				return true;
+			}
+			return false;
+		};
+		const auto RunTelegraphCapture = [&](FReleaseTelegraphCapture& Capture, const FString& Prefix, bool bWaveKind,
+			bool bCatchUp, const TCHAR* KindName, const TCHAR* ForcedSource)
+		{
+			if (Prefix.IsEmpty() || Capture.bDone || bProofShotBusy)
+			{
+				return;
+			}
+			static const double WaveThresholds[4] = {0.04, 0.28, 0.50, 0.72};
+			static const double CatchUpThresholds[2] = {0.05, 0.50};
+			static const double CrowdThresholds[4] = {0.04, 0.26, 0.50, 0.74};
+			const int32 MaxShots = (bWaveKind && bCatchUp) ? 2 : 4;
+			if (Capture.ShotIndex >= MaxShots)
+			{
+				return;
+			}
+			const double* Thresholds = bWaveKind ? (bCatchUp ? CatchUpThresholds : WaveThresholds) : CrowdThresholds;
+			const bool bCatchUpRow = bWaveKind && bCatchUp;
+			const EWS2SpawnTelegraphSource Wanted = bCatchUp
+				? EWS2SpawnTelegraphSource::WaveBeatCatchUp : EWS2SpawnTelegraphSource::WaveBeat;
+			const auto InWindow = [&](const FWS2SpawnTelegraph& Row) -> bool
+			{
+				return Now >= static_cast<double>(Row.StartTime) - WS2SpawnTelegraphVisual::TelegraphPreWindowSeconds
+					&& Now <= static_cast<double>(Row.ImpactTime) + WS2SpawnTelegraphVisual::TelegraphPostWindowSeconds;
+			};
+			const FWS2SpawnTelegraph* Target = nullptr;
+			FVector2D TargetScreen(0.0, 0.0);
+			float TargetExtent = 0.f;
+			if (Capture.Serial != INDEX_NONE)
+			{
+				bool bTrackedExists = false;
+				if (bWaveKind)
+				{
+					for (const FWS2SpawnTelegraph& Row : State->SpawnTelegraphs)
+					{
+						if (Row.Serial != Capture.Serial || Row.Source != Wanted || !InWindow(Row))
+						{
+							continue;
+						}
+						bTrackedExists = true;
+						FVector2D Center(0.0, 0.0);
+						float Extent = 0.f;
+						if (IsProofPatchVisible(Row, bCatchUpRow, Center, Extent))
+						{
+							Target = &Row;
+							TargetScreen = Center;
+							TargetExtent = Extent;
+						}
+						break;
+					}
+				}
+				else
+				{
+					for (const FCrowdTelegraphView& View : VisibleCrowd)
+					{
+						const FWS2SpawnTelegraph& Row = View.Telegraph;
+						if (!Patch.IsValidIndex(View.PatchIndex) || Row.Serial != Capture.Serial)
+						{
+							continue;
+						}
+						if (ForcedSource && ForcedSource[0] && FCString::Stricmp(SourceName(Row.Source), ForcedSource) != 0)
+						{
+							continue;
+						}
+						bTrackedExists = true;
+						FVector2D Center(0.0, 0.0);
+						float Extent = 0.f;
+						if (IsProofPatchVisible(Row, false, Center, Extent))
+						{
+							Target = &Row;
+							TargetScreen = Center;
+							TargetExtent = Extent;
+						}
+						break;
+					}
+				}
+				if (!Target)
+				{
+					if (!bTrackedExists && Capture.CompletedSerial != Capture.Serial)
+					{
+						// The beat can vanish before all frames were caught (slow start
+						// frame, short lead). Try the next beat instead of stopping at
+						// an incomplete series.
+						if (Capture.ShotIndex < MaxShots && Capture.Attempts < 24)
+						{
+							++Capture.Attempts;
+							WS2PackageTrace::Write(FString::Printf(
+								TEXT("TELEGRAPH PROOF %s RETRY kind=%s serial=%d frames=%d of=%d attempt=%d"),
+								bWaveKind ? TEXT("WAVE") : TEXT("CROWD"), KindName, Capture.Serial, Capture.ShotIndex, MaxShots, Capture.Attempts));
+							Capture.Serial = INDEX_NONE;
+							Capture.ShotIndex = 0;
+							Capture.NextAt = 0.0;
+							Capture.CompletedSerial = INDEX_NONE;
+						}
+						else
+						{
+							Capture.CompletedSerial = Capture.Serial;
+							Capture.bDone = true;
+							WS2PackageTrace::Write(FString::Printf(
+								TEXT("TELEGRAPH PROOF %s DONE kind=%s serial=%d frames=%d of=%d incoming=%d"),
+								bWaveKind ? TEXT("WAVE") : TEXT("CROWD"), KindName, Capture.Serial, Capture.ShotIndex, MaxShots, Incoming));
+						}
+					}
+					return;
+				}
+			}
+			else
+			{
+				if (bWaveKind && bProofFrameMove && !bProofFrameMoveDone)
+				{
+					for (const FWS2SpawnTelegraph& Row : State->SpawnTelegraphs)
+					{
+						if (Row.Source != Wanted || !InWindow(Row))
+						{
+							continue;
+						}
+						// Only move at the start of a beat: the follow camera needs most
+						// of the 0.64 s lead to settle on the framed warning patch.
+						const double BeatDuration = FMath::Max(0.08, static_cast<double>(Row.ImpactTime - Row.StartTime));
+						if ((Now - Row.StartTime) / BeatDuration > 0.15)
+						{
+							continue;
+						}
+						if (TryFrameMove(Row, KindName))
+						{
+							break;
+						}
+					}
+				}
+				double BestScore = TNumericLimits<double>::Max();
+				const auto Consider = [&](const FWS2SpawnTelegraph& Row)
+				{
+					FVector2D Center(0.0, 0.0);
+					float Extent = 0.f;
+					if (!IsProofPatchVisible(Row, bCatchUpRow, Center, Extent))
+					{
+						return;
+					}
+					const double Score = FVector2D::DistSquared(Center,
+						FVector2D(ProofViewport.X * 0.50, ProofViewport.Y * 0.56));
+					if (Score < BestScore)
+					{
+						BestScore = Score;
+						Target = &Row;
+						TargetScreen = Center;
+						TargetExtent = Extent;
+					}
+				};
+				if (bWaveKind)
+				{
+					for (const FWS2SpawnTelegraph& Row : State->SpawnTelegraphs)
+					{
+						if (Row.Source == Wanted && InWindow(Row))
+						{
+							Consider(Row);
+						}
+					}
+				}
+				else
+				{
+					for (const FCrowdTelegraphView& View : VisibleCrowd)
+					{
+						const FWS2SpawnTelegraph& Row = View.Telegraph;
+						if (!Patch.IsValidIndex(View.PatchIndex))
+						{
+							continue;
+						}
+						if (ForcedSource && ForcedSource[0] && FCString::Stricmp(SourceName(Row.Source), ForcedSource) != 0)
+						{
+							continue;
+						}
+						Consider(Row);
+					}
+				}
+				if (!Target)
+				{
+					return;
+				}
+				Capture.Serial = Target->Serial;
+			}
+			const double Duration = FMath::Max(0.08, static_cast<double>(Target->ImpactTime - Target->StartTime));
+			const double Progress = FMath::Clamp((Now - Target->StartTime) / Duration, 0.0, 1.0);
+			if (Now >= Capture.NextAt && Progress >= Thresholds[Capture.ShotIndex] && Progress < 1.0)
+			{
+				const FString Path = FString::Printf(TEXT("%s_%d.png"), *Prefix, Capture.ShotIndex);
+				IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+				FScreenshotRequest::RequestScreenshot(Path, true, false);
+				Capture.NextAt = Now + 0.03;
+				const float PatchR = WS2SpawnTelegraphVisual::PatchRadius(Target->Radius, static_cast<float>(Progress), bCatchUpRow);
+				const float CoreR = WS2SpawnTelegraphVisual::CoreRadius(PatchR, static_cast<float>(Progress));
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("TELEGRAPH PROOF FRAME kind=%s source=%s serial=%d id=%s index=%d path=%s progress=%.2f remaining=%.2f radius=%.1f patchR=%.1f coreR=%.1f patches=%d stripes=%d catchPatches=%d catchStripes=%d catchRings=%d screen=(%.0f,%.0f) screenR=%.0f incoming=%d next=%.2f hud=\"%s\" catchUpPulse=%d viewport=%dx%d"),
+					KindName, SourceName(Target->Source), Target->Serial, *Target->EnemyId.ToString(), Capture.ShotIndex,
+					*Path, Progress, FMath::Max(0.0, static_cast<double>(Target->ImpactTime) - Now), Target->Radius,
+					PatchR, CoreR, Patch.Num(), Stripes.Num(), CatchUpPatch.Num(), CatchUpStripes.Num(), CatchUpRings.Num(),
+					TargetScreen.X, TargetScreen.Y, TargetExtent, Incoming, FMath::Max(0.0, Earliest - Now), *HudWarning,
+					State->bCatchUpPulseActive ? 1 : 0, static_cast<int32>(ProofViewport.X), static_cast<int32>(ProofViewport.Y)));
+				++Capture.ShotIndex;
+				if (Capture.ShotIndex >= MaxShots)
+				{
+					Capture.CompletedSerial = Capture.Serial;
+					Capture.bDone = true;
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("TELEGRAPH PROOF %s DONE kind=%s serial=%d frames=%d of=%d incoming=%d"),
+						bWaveKind ? TEXT("WAVE") : TEXT("CROWD"), KindName, Capture.Serial, Capture.ShotIndex, MaxShots, Incoming));
+				}
+			}
+		};
+		RunTelegraphCapture(WaveCapture, WaveProofPrefix, true, bWaveProofCatchUp,
+			bWaveProofCatchUp ? TEXT("wavecatchup") : TEXT("wave"), nullptr);
+		RunTelegraphCapture(CrowdCapture, CrowdProofPrefix, false, false, TEXT("crowd"), *CrowdProofSourceFilter);
+	}
 }
 
 void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,

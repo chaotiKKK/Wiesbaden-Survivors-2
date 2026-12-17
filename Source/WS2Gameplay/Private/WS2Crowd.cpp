@@ -1138,7 +1138,7 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 	const int32 MeshIndex = BossMeshes.Add(Mesh);
 	BossToMesh.Add(BossDefIndex, MeshIndex);
 	static const bool bTraceBossVisual = FParse::Param(FCommandLine::Get(), TEXT("ws2bossvisualtrace"));
-	if (bTraceBossVisual && (bThermalBoss || Def.Id == TEXT("kurhaus") || Def.Id == TEXT("marktturm")))
+	if (bTraceBossVisual)
 	{
 		const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT")
 			: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
@@ -2835,6 +2835,7 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 		}
 	}
 	StepBossWarningProof();
+	StepReleaseProof();
 	StepEnemyMeleeProof(Dt);
 	StepShooterProof(Dt);
 	StepDoveProof(Dt);
@@ -5782,6 +5783,24 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		if (UMaterialInstanceDynamic* const* BossMid = BossSurfaceMIDs.Find(BossIndex))
 		{
 			(*BossMid)->SetScalarParameterValue(TEXT("Charge"), FMath::Clamp(Windup, 0.f, 1.f));
+		}
+	}
+	static const bool bBossRenderProof = FParse::Param(FCommandLine::Get(), TEXT("ws2bossrenderproof"));
+	if (bBoss && bBossRenderProof && Instance != INDEX_NONE && GetWorld() && BossMeshes.IsValidIndex(*MeshIndex))
+	{
+		static double NextBossRenderProofAt = 0.0;
+		const double ProofNow = GetWorld()->GetTimeSeconds();
+		if (ProofNow >= NextBossRenderProofAt)
+		{
+			NextBossRenderProofAt = ProofNow + 0.08;
+			const TArray<WS2::FBossDef>& ProofBosses = WS2::FDatabase::Get().Bosses;
+			const FString ProofBossId = ProofBosses.IsValidIndex(BossIndex) ? ProofBosses[BossIndex].Id : FString::FromInt(BossIndex);
+			const TCHAR* ProofStyle = bPaintedBoss ? TEXT("authored")
+				: (BossSurfaceMIDs.Contains(BossIndex) ? TEXT("textured") : TEXT("legacy"));
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("BOSS RENDER PROOF boss=%s style=%s windup=%.3f charge=%.3f paintedCustom=%d pitch=%.2f roll=%.2f scaleZ=%.3f bodyZ=%.2f at=%.3f"),
+				*ProofBossId, ProofStyle, Windup, FMath::Clamp(Windup, 0.f, 1.f), bPaintedBoss ? 1 : 0,
+				Transform.Rotator().Pitch, Transform.Rotator().Roll, Transform.GetScale3D().Z, Transform.GetLocation().Z, ProofNow));
 		}
 	}
 	if (bHealer && Instance != INDEX_NONE)

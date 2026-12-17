@@ -279,6 +279,40 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The last pulse is the densest block"), Density2 > Density1 && Density1 > Density0);
 	TestTrue(TEXT("The pulse schedule keeps the opening and closing margins"),
 		FMath::IsNearlyEqual(Pulses[0].Start, 1.f) && Pulses[2].End <= 60.f - 2.f);
+	TestEqual(TEXT("Regular beats drain the opening pulse in five beats"), RegularBeatsNeeded(1, 0, 21), 5);
+	FPulseWindow OpeningWave1[3];
+	const int32 OpeningWave1Count = BuildPulseWindows(56, 20.f, 1, OpeningWave1);
+	TestEqual(TEXT("Wave 1 has two regular pulses"), OpeningWave1Count, 2);
+	int32 OpeningFirstBeat = 0;
+	for (int32 PulseIndex = 0; PulseIndex < OpeningWave1Count; ++PulseIndex)
+	{
+		TestFalse(TEXT("A wave 1 pulse fits the regular warning lead"),
+			PulseNeedsCatchUp(1, OpeningFirstBeat, OpeningWave1[PulseIndex].Count, OpeningWave1[PulseIndex].Start,
+				OpeningWave1[PulseIndex].End, 0.64f, 0.08f));
+		OpeningFirstBeat += RegularBeatsNeeded(1, OpeningFirstBeat, OpeningWave1[PulseIndex].Count);
+	}
+	int32 LateFirstBeat = 0;
+	bool bLateCatchUp = false;
+	bool bEarlyRegular = false;
+	for (int32 PulseIndex = 0; PulseIndex < PulseCount; ++PulseIndex)
+	{
+		const bool bNeedsCatchUp = PulseNeedsCatchUp(9, LateFirstBeat, Pulses[PulseIndex].Count, Pulses[PulseIndex].Start,
+			Pulses[PulseIndex].End, 0.64f, 0.08f);
+		if (PulseIndex == PulseCount - 1)
+		{
+			bLateCatchUp = bNeedsCatchUp;
+		}
+		else if (!bNeedsCatchUp)
+		{
+			bEarlyRegular = true;
+		}
+		LateFirstBeat += RegularBeatsNeeded(9, LateFirstBeat, Pulses[PulseIndex].Count);
+	}
+	TestTrue(TEXT("The closing melee pulse of wave 9 needs catch-up beats"), bLateCatchUp);
+	TestTrue(TEXT("Wave 9 keeps at least one earlier pulse on the regular rhythm"), bEarlyRegular);
+	TestFalse(TEXT("An empty pulse needs no catch-up"), PulseNeedsCatchUp(19, 0, 0, 30.f, 58.f, 0.64f, 0.08f));
+	TestTrue(TEXT("A pulse too short for its regular beats latches catch-up"),
+		PulseNeedsCatchUp(19, 0, 100, 30.f, 40.f, 0.64f, 0.08f));
 
 	FPulseWindow OpeningPulses[3];
 	const int32 OpeningPulseCount = BuildPulseWindows(138, 20.f, 1, OpeningPulses);

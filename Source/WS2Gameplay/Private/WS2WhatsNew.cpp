@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.38"),
+			{
+				TEXT("Spawn-Vorwarnung: normale Wellen zeigen ihre Warnfläche als Wellen-Spawn, der Schlussblock bleibt dem Roster-Rest."),
+				TEXT("HUD: Vorwarnung, Schlussblock und Boss-Leiste überlagern sich nicht mehr; lange Zahlen passen in den Rahmen."),
+				TEXT("3rd-Person-Kamera weicht Wänden, Häusern und dem Arena-Rand aus und folgt dem Spieler ohne Clipping."),
+				TEXT("Bosse: alle acht Bosse mit Textur und Animation, Glut- bzw. Ladephase sichtbar."),
+			}
+		},
+		{
 			TEXT("1.1.37"),
 			{
 				TEXT("Vorab-Spawnhinweise: Gegner kündigen sich auf dem Boden an, die Warnfläche füllt sich bis zum Spawn."),

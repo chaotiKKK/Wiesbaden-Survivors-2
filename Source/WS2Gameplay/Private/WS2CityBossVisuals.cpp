@@ -85,7 +85,7 @@ void AWS2Crowd::TraceBossVisualForWarning(const APlayerController& Controller, c
 		}
 		const WS2::FBossDef& Def = Bosses[Pair.Key];
 		const UInstancedStaticMeshComponent* Mesh = BossMeshes[Pair.Value];
-		if (!Mesh || (Def.Id != TEXT("kurhaus") && Def.Id != TEXT("marktturm")))
+		if (!Mesh)
 		{
 			continue;
 		}
@@ -111,6 +111,8 @@ void AWS2Crowd::TraceBossVisualForWarning(const APlayerController& Controller, c
 	}
 
 	const bool bPainted = PaintedBossMeshes.Contains(ClosestBoss);
+	const TCHAR* StyleName = bPainted ? TEXT("authored")
+		: (BossSurfaceMIDs.Contains(ClosestBoss) ? TEXT("textured") : TEXT("legacy"));
 	const FVector Position = Body.GetLocation();
 	const FVector Scale = Body.GetScale3D();
 	const float Pose = bPainted ? FMath::Clamp((Position.Z - 20.0) / 4.0, 0.0, 1.0) : 0.f;
@@ -121,7 +123,7 @@ void AWS2Crowd::TraceBossVisualForWarning(const APlayerController& Controller, c
 		: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
 	WS2PackageTrace::Write(FString::Printf(
 		TEXT("BOSS VISUAL FRAME role=%s boss=%s style=%s serial=%d phase=%d origin=(%.2f,%.2f,%.2f) yaw=%.2f baseScale=%.5f pose=%.3f screen=(%.1f,%.1f) body=(%.2f,%.2f,%.2f) scale=(%.4f,%.4f,%.4f)"),
-		RoleName, *Bosses[ClosestBoss].Id, bPainted ? TEXT("authored") : TEXT("legacy"), Warning.Serial,
+		RoleName, *Bosses[ClosestBoss].Id, StyleName, Warning.Serial,
 		Warning.Phase, Warning.Origin.X, Warning.Origin.Y, Warning.Origin.Z, Body.Rotator().Yaw,
 		BossScale.FindRef(ClosestBoss), Pose, Screen.X, Screen.Y, Position.X, Position.Y, Position.Z, Scale.X, Scale.Y, Scale.Z));
 }

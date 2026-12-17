@@ -6,6 +6,7 @@
 #include "WS2ArenaCamera.generated.h"
 
 class UCameraComponent;
+class AWS2Arena;
 class AWS2PlayerPawn;
 
 /**
@@ -43,8 +44,12 @@ public:
 	void ToggleThirdPerson();
 	void SetThirdPerson(bool bEnabled) { bThirdPerson = bEnabled; }
 	bool IsThirdPerson() const { return bThirdPerson; }
+	/** Arena whose walls and houses keep the third-person lens out of geometry. */
+	void SetArena(AWS2Arena* InArena);
+	AWS2Arena* GetArena() const { return Arena.Get(); }
 
 private:
+	FVector ConstrainThirdPerson(const FVector& PlayerWorld, const FVector& DesiredView) const;
 	float ComputeHeight(int32 AliveEnemies) const;
 	void RefreshViewportAspect();
 	const TCHAR* DensityBand(int32 AliveEnemies) const;
@@ -56,6 +61,8 @@ private:
 	UCameraComponent* Camera = nullptr;
 
 	TWeakObjectPtr<AWS2PlayerPawn> Player;
+
+	TWeakObjectPtr<AWS2Arena> Arena;
 
 	FVector2D Extent = FVector2D(1900.f, 1500.f);
 	float CurrentHeight = 3200.f;

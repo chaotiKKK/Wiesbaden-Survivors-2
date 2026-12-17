@@ -119,6 +119,15 @@ namespace WS2::WaveCadence
 	int32 BeatSize(int32 Wave, int32 BeatIndex);
 	/** Larger group for a late beat so a dense pulse can catch up to its window. */
 	int32 CatchUpBeatSize(int32 Wave, int32 BeatIndex);
+	/** Regular beats (BeatSize) needed to drain Count entries from FirstBeatIndex on. */
+	int32 RegularBeatsNeeded(int32 Wave, int32 FirstBeatIndex, int32 Count);
+	/**
+	 * True when regular beats cannot finish the remaining pulse inside its own
+	 * window: BeatSize arrivals per beat, RegularLead before each arrival plus
+	 * MinSeparation between two beats.
+	 */
+	bool PulseNeedsCatchUp(int32 Wave, int32 FirstBeatIndex, int32 PulseRemaining, float PulseStart, float PulseEnd,
+		float RegularLead, float MinSeparation);
 	/** Remove the successfully released queue positions, listed in ascending order. */
 	void RemoveReleasedFromQueue(TArray<int32>& Queue, TConstArrayView<int32> ReleasedIndices);
 	/** Gates run north, east, south, west in arena-local coordinates. */

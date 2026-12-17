@@ -928,6 +928,7 @@ void AWS2GameMode::SpawnWorld()
 	}
 	if (Camera)
 	{
+		Camera->SetArena(Arena);
 		Camera->SetArenaExtent(Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f));
 	}
 

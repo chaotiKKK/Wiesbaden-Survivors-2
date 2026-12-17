@@ -271,6 +271,8 @@ private:
 	void EscapeOrPause();
 	/** Switches between top-down and third-person camera (local view only). */
 	void ToggleCameraMode();
+	/** Shipping-safe release proof driver for HUD stress shots, title flows and the third-person camera. */
+	void TickReleaseProof();
 	void CancelShopOrLeaveRun();
 	FText GetMaterialPickupText() const;
 	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;

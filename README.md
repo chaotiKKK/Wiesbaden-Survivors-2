@@ -1,18 +1,20 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.37 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.38 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.37 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.37/WiesbadenSurvivors2-1.1.37-Windows-x64.zip)** · **[Android ARM64 1.1.37 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.37/WiesbadenSurvivors2-1.1.37-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.37/NOTIZEN.md)
+**[Windows x64 1.1.38 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.38/WiesbadenSurvivors2-1.1.38-Windows-x64.zip)** · **[Android ARM64 1.1.38 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.38/WiesbadenSurvivors2-1.1.38-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.38/NOTIZEN.md)
 
-Die gemeinsame Family-&-Friends-Fassung kündigt Gegner-Spawns jetzt vorher auf
-dem Boden an: Die Warnfläche füllt sich bis zum Erscheinen, das HUD zeigt
-Gegnerzahl und Restzeit. Version 1.1.37 bringt außerdem Texturen und Animationen
-für die Bosse, eine wählbare 3rd-Person-Kamera in den Optionen und den Button
-„Nach Update suchen“ im Titelmenü. Die fünfte Waffenstufe (T4) für alle 45
-Waffen, Gegner-Schiebe-Fix, Auto-Zielsuche und Shop-Rerolls aus 1.1.36 und
-1.1.35 sowie Titelbildschirm, UI-Design und Jasmin/Henry aus 1.1.34 bleiben
-enthalten. Details und Prüfsummen stehen in den
-[Release-Notizen](Docs/Release/v1.1.37/NOTIZEN.md).
+Die gemeinsame Family-&-Friends-Fassung behebt in 1.1.38 die im laufenden Spiel
+gefundenen Punkte: Normale Wellen zeigen ihre Spawn-Vorwarnung wieder als
+Wellen-Spawn, der Schlussblock bleibt dem Roster-Rest vorbehalten. HUD-Zeilen
+und Boss-Leiste überlagern sich nicht mehr und lange Zahlen passen in den
+Rahmen. Die 3rd-Person-Kamera weicht Wänden, Häusern, dem Arena-Rand und engen
+Gassen aus; alle acht Bosse sind texturiert und animiert. Die Änderungen aus
+1.1.37 (Vorab-Spawnhinweise, Boss-Texturen und -Animationen, Kamera-Option,
+Update-Suche) und 1.1.36/1.1.35 (T4 für alle 45 Waffen, Gegner-Schiebe-Fix,
+Auto-Zielsuche, Shop-Rerolls) sowie Titelbildschirm, UI-Design und Jasmin/Henry
+aus 1.1.34 bleiben enthalten. Details und Prüfsummen stehen in den
+[Release-Notizen](Docs/Release/v1.1.38/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -41,27 +43,27 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.37 (Windows und Android)
+### Release 1.1.38 (Windows und Android)
 
-Die Windows-Archive in `Dist` sind der 1.1.37-Stand mit Vorab-Spawnhinweisen,
-Boss-Texturen und -Animationen, 3rd-Person-Kamera und Update-Suche. Änderungen,
+Die Windows-Archive in `Dist` sind der 1.1.38-Stand mit korrigierter
+Spawn-Vorwarnung, HUD, 3rd-Person-Kamera und Boss-Darstellung. Änderungen,
 Downloadlinks und bekannte Einschränkungen stehen in den
-[Release-Notizen](Docs/Release/v1.1.37/NOTIZEN.md):
+[Release-Notizen](Docs/Release/v1.1.38/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-78519BD1E6A8E923F6CC15D4B6B07AC3054E60053F888CFEFC33B4CA4B68927E  476857344  WiesbadenSurvivors2-1.1.37.zip
-55670DA100BADCFDC6608EA20EE6E4084355457A0836E648473D321F08E55581   75322724  WiesbadenSurvivors2-1.1.37-debug-symbols.zip
-C4666525047504017D0DB12EFD2E7830A287539B68A365854D12ADC13772A503   21828121  WiesbadenSurvivors2-1.1.37-engine-extras.zip
-28B8FDC948C54905B22044FFE91CDEAB36E03DD18BC16E272E4AA35287A7EF90        319  WiesbadenSurvivors2-1.1.37.sha256
+4779CEEB63F3678EBD5B0ADA0DEB3271DFF2A361FDF7156907230ACA98FFA65F  476891686  WiesbadenSurvivors2-1.1.38.zip
+44F48C5A105247C49A6978A33D58D8323DEA428B47238ECC0B19131771207A06   75581648  WiesbadenSurvivors2-1.1.38-debug-symbols.zip
+3425FC5F0186E1669777DB8963538BE25D1E3FC3EAC833CD7C8AC56044C2CBDF   21828121  WiesbadenSurvivors2-1.1.38-engine-extras.zip
+4A267E070D4E9C68077625C7F9072A561DF64CA525C8BA7CD75B92CFA06C434C        319  WiesbadenSurvivors2-1.1.38.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.37 wird separat als
-`WiesbadenSurvivors2-1.1.37-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `CBB1A58BC488CF406D90A715939C00FD21A3C9C2626E9E772EA25B714994C387`
-(320.406.723 Bytes, Versionscode 54, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.37 nicht
+Die Android-ARM64-APK für 1.1.38 wird separat als
+`WiesbadenSurvivors2-1.1.38-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `6EF496F784B8313E27E1CA9EB73238F0CF068D106C42819D18CDF16C907E6F8E`
+(320.434.343 Bytes, Versionscode 55, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.38 nicht
 auf einem Gerät geprüft; weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)

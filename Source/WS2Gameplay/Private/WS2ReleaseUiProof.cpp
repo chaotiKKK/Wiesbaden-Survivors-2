@@ -1,0 +1,1591 @@
+#include "WS2PlayerController.h"
+
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/WorldSettings.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformTime.h"
+#include "InputCoreTypes.h"
+#include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "SWS2FocusButton.h"
+#include "UnrealClient.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Text/STextBlock.h"
+#include "WS2Arena.h"
+#include "WS2ArenaCamera.h"
+#include "WS2Crowd.h"
+#include "WS2GameMode.h"
+#include "WS2GameState.h"
+#include "WS2PackageTrace.h"
+#include "WS2PlayerPawn.h"
+#include "WS2RunState.h"
+#include "WS2Settings.h"
+#include "WS2WaveDirector.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogWS2ReleaseUiProof, Log, All);
+
+namespace
+{
+	void ReleaseUiTrace(const FString& Line)
+	{
+		UE_LOG(LogWS2ReleaseUiProof, Display, TEXT("%s"), *Line);
+		WS2PackageTrace::Write(Line);
+	}
+
+	const FString& ReleaseUiMode()
+	{
+		static const FString Mode = []()
+		{
+			FString Value;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2proof="), Value))
+			{
+				return Value;
+			}
+			return FString();
+		}();
+		return Mode;
+	}
+
+	FString ReleaseShotPath(const FString& Name)
+	{
+		static const FString Dir = []()
+		{
+			FString Value;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2proofdir="), Value) && !Value.IsEmpty())
+			{
+				return FPaths::ConvertRelativePathToFull(Value);
+			}
+			return FString();
+		}();
+		return Dir.IsEmpty() ? FString() : FPaths::Combine(Dir, Name);
+	}
+
+	bool RequestReleaseShot(const FString& Path, const TCHAR* Tag)
+	{
+		if (Path.IsEmpty())
+		{
+			return false;
+		}
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+		FScreenshotRequest::RequestScreenshot(Path, true, false);
+		ReleaseUiTrace(FString::Printf(TEXT("UI PROOF SHOT tag=%s path=%s"), Tag, *Path));
+		return true;
+	}
+
+	FVector2D ReleaseViewportSize()
+	{
+		FVector2D Size(0.0, 0.0);
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->GetViewportSize(Size);
+		}
+		return Size;
+	}
+
+	void CollectReleaseTexts(const TSharedRef<SWidget>& Widget, TArray<FString>& Out)
+	{
+		if (Widget->GetType() == FName(TEXT("STextBlock")))
+		{
+			const FString Text = StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString().TrimStartAndEnd();
+			if (!Text.IsEmpty())
+			{
+				Out.Add(Text);
+			}
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				CollectReleaseTexts(Children->GetChildAt(Index), Out);
+			}
+		}
+	}
+
+	void CollectReleaseButtons(const TSharedRef<SWidget>& Widget, TArray<TSharedPtr<SButton>>& Out)
+	{
+		if (!Widget->GetVisibility().IsVisible())
+		{
+			return;
+		}
+		const FName Type = Widget->GetType();
+		if (Type == FName(TEXT("SButton")) || Type == FName(TEXT("SWS2FocusButton")))
+		{
+			TSharedRef<SButton> Button = StaticCastSharedRef<SButton>(Widget);
+			const FVector2D Size = Button->GetTickSpaceGeometry().GetAbsoluteSize();
+			if (Size.X > 1.0 && Size.Y > 1.0)
+			{
+				Out.Add(Button);
+			}
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				CollectReleaseButtons(Children->GetChildAt(Index), Out);
+			}
+		}
+	}
+
+	FString ReleaseButtonText(const TSharedPtr<SButton>& Button)
+	{
+		if (!Button.IsValid())
+		{
+			return FString();
+		}
+		TArray<FString> Texts;
+		CollectReleaseTexts(Button.ToSharedRef(), Texts);
+		return FString::Join(Texts, TEXT(" | "));
+	}
+
+	TSharedPtr<SButton> FindReleaseButton(const TSharedPtr<SWidget>& Root, const FString& Label, bool bContains = false)
+	{
+		if (!Root.IsValid())
+		{
+			return nullptr;
+		}
+		TArray<TSharedPtr<SButton>> Buttons;
+		CollectReleaseButtons(Root.ToSharedRef(), Buttons);
+		for (const TSharedPtr<SButton>& Button : Buttons)
+		{
+			TArray<FString> Texts;
+			CollectReleaseTexts(Button.ToSharedRef(), Texts);
+			for (const FString& Text : Texts)
+			{
+				if (bContains ? Text.Contains(Label, ESearchCase::IgnoreCase) : Text.Equals(Label, ESearchCase::IgnoreCase))
+				{
+					return Button;
+				}
+			}
+		}
+		return nullptr;
+	}
+
+	void CollectReleaseTextBlocks(const TSharedRef<SWidget>& Widget, TArray<TSharedPtr<STextBlock>>& Out)
+	{
+		if (!Widget->GetVisibility().IsVisible())
+		{
+			return;
+		}
+		if (Widget->GetType() == FName(TEXT("STextBlock")))
+		{
+			TSharedPtr<STextBlock> Block = StaticCastSharedRef<STextBlock>(Widget);
+			if (!Block->GetText().ToString().TrimStartAndEnd().IsEmpty())
+			{
+				Out.Add(Block);
+			}
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				CollectReleaseTextBlocks(Children->GetChildAt(Index), Out);
+			}
+		}
+	}
+
+	TSharedPtr<STextBlock> FindReleaseTextBlock(const TSharedPtr<SWidget>& Root, const FString& Needle)
+	{
+		if (!Root.IsValid())
+		{
+			return nullptr;
+		}
+		TArray<TSharedPtr<STextBlock>> Blocks;
+		CollectReleaseTextBlocks(Root.ToSharedRef(), Blocks);
+		for (const TSharedPtr<STextBlock>& Block : Blocks)
+		{
+			if (Block->GetText().ToString().Contains(Needle, ESearchCase::IgnoreCase))
+			{
+				return Block;
+			}
+		}
+		return nullptr;
+	}
+
+	TSharedPtr<SButton> FindReleaseButtonForTextBlock(const TSharedPtr<STextBlock>& Block)
+	{
+		TSharedPtr<SWidget> Widget = Block.IsValid() ? Block->GetParentWidget() : nullptr;
+		while (Widget.IsValid())
+		{
+			const FName Type = Widget->GetType();
+			if (Type == FName(TEXT("SButton")) || Type == FName(TEXT("SWS2FocusButton")))
+			{
+				return StaticCastSharedRef<SButton>(Widget.ToSharedRef());
+			}
+			Widget = Widget->GetParentWidget();
+		}
+		return nullptr;
+	}
+
+	// Finds an option row by its text, ignoring Slate tick geometry: rows far
+	// down a scroll box can be missing or stale in GetTickSpaceGeometry().
+	TSharedPtr<SButton> FindReleaseSettingRow(const TSharedPtr<SWidget>& Root, const FString& Needle)
+	{
+		if (!Root.IsValid())
+		{
+			return nullptr;
+		}
+		TArray<TSharedPtr<STextBlock>> Blocks;
+		CollectReleaseTextBlocks(Root.ToSharedRef(), Blocks);
+		for (const TSharedPtr<STextBlock>& Block : Blocks)
+		{
+			if (Block->GetText().ToString().Contains(Needle, ESearchCase::IgnoreCase))
+			{
+				if (TSharedPtr<SButton> Button = FindReleaseButtonForTextBlock(Block))
+				{
+					return Button;
+				}
+			}
+		}
+		return nullptr;
+	}
+
+	TSharedPtr<SScrollBox> FindReleaseScrollBox(const TSharedRef<SWidget>& Widget)
+	{
+		if (Widget->GetType() == FName(TEXT("SScrollBox")))
+		{
+			return StaticCastSharedRef<SScrollBox>(Widget);
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				if (TSharedPtr<SScrollBox> Found = FindReleaseScrollBox(Children->GetChildAt(Index)))
+				{
+					return Found;
+				}
+			}
+		}
+		return nullptr;
+	}
+
+	void LogReleaseButton(const TCHAR* Tag, const TSharedPtr<SButton>& Button)
+	{
+		if (!Button.IsValid())
+		{
+			ReleaseUiTrace(FString::Printf(TEXT("UI PROOF BUTTON tag=%s found=0"), Tag));
+			return;
+		}
+		const FGeometry Geometry = Button->GetTickSpaceGeometry();
+		const FVector2D Pos = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+		const FVector2D Size = Geometry.GetAbsoluteSize();
+		const FVector2D View = ReleaseViewportSize();
+		bool bInside = Pos.X >= -1.0 && Pos.Y >= -1.0 && Pos.X + Size.X <= View.X + 1.0 && Pos.Y + Size.Y <= View.Y + 1.0;
+		bool bTextInside = false;
+		TArray<TSharedPtr<STextBlock>> Blocks;
+		CollectReleaseTextBlocks(Button.ToSharedRef(), Blocks);
+					if (Blocks.Num() > 0)
+			{
+				const TSharedPtr<STextBlock>& Block = Blocks[0];
+				const FGeometry TextGeo = Block->GetTickSpaceGeometry();
+				const FVector2D TextPos = TextGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+				const FVector2D TextSize = TextGeo.GetAbsoluteSize();
+				bTextInside = TextPos.X >= Pos.X - 1.0 && TextPos.Y >= Pos.Y - 1.0
+					&& TextPos.X + TextSize.X <= Pos.X + Size.X + 1.0
+					&& TextPos.Y + TextSize.Y <= Pos.Y + Size.Y + 1.0;
+			}
+		ReleaseUiTrace(FString::Printf(
+			TEXT("UI PROOF BUTTON tag=%s found=1 text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d textInside=%d enabled=%d"),
+			Tag, *ReleaseButtonText(Button), Pos.X, Pos.Y, Size.X, Size.Y, View.X, View.Y, bInside ? 1 : 0, bTextInside ? 1 : 0,
+			Button->IsEnabled() ? 1 : 0));
+	}
+
+	void LogReleaseTextBlock(const TCHAR* Tag, const TSharedPtr<STextBlock>& Block)
+	{
+		if (!Block.IsValid())
+		{
+			ReleaseUiTrace(FString::Printf(TEXT("UI PROOF TEXT tag=%s found=0"), Tag));
+			return;
+		}
+		const FGeometry Geometry = Block->GetTickSpaceGeometry();
+		const FVector2D Pos = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+		const FVector2D Size = Geometry.GetAbsoluteSize();
+		const FVector2D View = ReleaseViewportSize();
+		const bool bInside = Pos.X >= -1.0 && Pos.Y >= -1.0 && Pos.X + Size.X <= View.X + 1.0 && Pos.Y + Size.Y <= View.Y + 1.0;
+		ReleaseUiTrace(FString::Printf(TEXT("UI PROOF TEXT tag=%s found=1 text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d"),
+			Tag, *Block->GetText().ToString().TrimStartAndEnd(), Pos.X, Pos.Y, Size.X, Size.Y, View.X, View.Y, bInside ? 1 : 0));
+	}
+
+	bool ClickReleaseButton(const TSharedPtr<SButton>& Button, const TCHAR* Tag)
+	{
+		if (!Button.IsValid())
+		{
+			ReleaseUiTrace(FString::Printf(TEXT("UI PROOF CLICK tag=%s found=0"), Tag));
+			return false;
+		}
+		const FGeometry Geometry = Button->GetTickSpaceGeometry();
+		const FVector2D Center = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5));
+		const FVector2D Size = Geometry.GetAbsoluteSize();
+		const FVector2D View = ReleaseViewportSize();
+		const bool bInside = Center.X >= 0.0 && Center.Y >= 0.0 && Center.X <= View.X && Center.Y <= View.Y;
+		FPointerEvent MoveEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
+		Button->OnMouseEnter(Geometry, MoveEvent);
+		TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(Button.ToSharedRef());
+		TSharedPtr<FGenericWindow> PlatformWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+		TSet<FKey> Pressed;
+		Pressed.Add(EKeys::LeftMouseButton);
+		FPointerEvent DownEvent(0, Center, Center, Pressed, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bDown = FSlateApplication::Get().ProcessMouseButtonDownEvent(PlatformWindow, DownEvent);
+		FPointerEvent UpEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		const bool bUp = FSlateApplication::Get().ProcessMouseButtonUpEvent(UpEvent);
+		ReleaseUiTrace(FString::Printf(
+			TEXT("UI PROOF CLICK tag=%s found=1 text=\"%s\" center=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d down=%d up=%d"),
+			Tag, *ReleaseButtonText(Button), Center.X, Center.Y, Size.X, Size.Y, View.X, View.Y, bInside ? 1 : 0, bDown ? 1 : 0, bUp ? 1 : 0));
+		return bDown && bUp && bInside;
+	}
+
+	void CollectStatusTexts(const TSharedPtr<SWidget>& Root, const TCHAR* Tag)
+	{
+		if (!Root.IsValid())
+		{
+			return;
+		}
+		TArray<TSharedPtr<STextBlock>> Blocks;
+		CollectReleaseTextBlocks(Root.ToSharedRef(), Blocks);
+		const FVector2D View = ReleaseViewportSize();
+		int32 Matches = 0;
+		for (const TSharedPtr<STextBlock>& Block : Blocks)
+		{
+			const FString Text = Block->GetText().ToString().TrimStartAndEnd();
+			if (!(Text.Contains(TEXT("Update")) || Text.Contains(TEXT("Version")) || Text.Contains(TEXT("aktuell"))
+				|| Text.Contains(TEXT("fehlgeschlagen"))) || Text.Equals(TEXT("Nach Update suchen"), ESearchCase::IgnoreCase))
+			{
+				continue;
+			}
+			const FGeometry Geometry = Block->GetTickSpaceGeometry();
+			const FVector2D Pos = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D Size = Geometry.GetAbsoluteSize();
+			if (Size.X < 1.0 || Size.Y < 1.0)
+			{
+				continue;
+			}
+			const bool bInside = Pos.X >= -1.0 && Pos.Y >= -1.0 && Pos.X + Size.X <= View.X + 1.0 && Pos.Y + Size.Y <= View.Y + 1.0;
+			ReleaseUiTrace(FString::Printf(TEXT("UI PROOF STATUS tag=%s index=%d text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d"),
+				Tag, Matches, *Text, Pos.X, Pos.Y, Size.X, Size.Y, View.X, View.Y, bInside ? 1 : 0));
+			++Matches;
+		}
+		ReleaseUiTrace(FString::Printf(TEXT("UI PROOF STATUS tag=%s matches=%d"), Tag, Matches));
+	}
+}
+
+void AWS2PlayerController::TickReleaseProof()
+{
+	const FString& Mode = ReleaseUiMode();
+	UWorld* World = GetWorld();
+	if (!World || !IsLocalController())
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	FViewport* Viewport = World->GetGameViewport() ? World->GetGameViewport()->GetGameViewport() : nullptr;
+
+	// Verification-only: stretch game time for multi-frame telegraph captures.
+	// Each 1080p screenshot takes long enough that several shots do not fit
+	// into the 0.64 s warning lead at normal speed.
+	{
+		// Re-applied every tick: hit-stop end in the game mode resets the global
+		// dilation to 1.0, which would otherwise cancel the proof slow motion.
+		float SlowFactor = 0.f;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2proofslowmo="), SlowFactor) && SlowFactor >= 0.02f && SlowFactor < 1.f)
+		{
+			AWS2GameMode* SlowGame = World->GetAuthGameMode<AWS2GameMode>();
+			const AWS2GameState* SlowState = World->GetGameState<AWS2GameState>();
+			if (SlowGame && SlowState && SlowState->bRunStarted)
+			{
+				static int32 SlowWave = -1;
+				static float SlowWaveLeft = 0.f;
+				static bool bParsedSlow = false;
+				static bool bSlowLogged = false;
+				if (!bParsedSlow)
+				{
+					bParsedSlow = true;
+					FParse::Value(FCommandLine::Get(), TEXT("ws2proofslowmowave="), SlowWave);
+					FParse::Value(FCommandLine::Get(), TEXT("ws2proofslowmowaveleft="), SlowWaveLeft);
+				}
+				UWS2WaveDirector* SlowDirector = SlowGame->GetDirector();
+				bool bReady = true;
+				if (SlowWave > 0 || SlowWaveLeft > 0.f)
+				{
+					bReady = SlowDirector && SlowDirector->IsWaveActive()
+						&& (SlowWave <= 0 || SlowDirector->GetWave() >= SlowWave)
+						&& (SlowWaveLeft <= 0.f || SlowDirector->GetWaveTimeLeft() <= SlowWaveLeft);
+				}
+				if (bReady && !FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(World), SlowFactor, 0.005f))
+				{
+					UGameplayStatics::SetGlobalTimeDilation(World, SlowFactor);
+					if (!bSlowLogged)
+					{
+						bSlowLogged = true;
+						ReleaseUiTrace(FString::Printf(TEXT("PROOF SLOWMO factor=%.2f wave=%d waveGate=%d waveLeftGate=%.1f waveLeft=%.1f"),
+							SlowFactor, SlowDirector ? SlowDirector->GetWave() : -1, SlowWave, SlowWaveLeft,
+							SlowDirector ? SlowDirector->GetWaveTimeLeft() : -1.f));
+					}
+				}
+			}
+		}
+	}
+
+	if (Mode == TEXT("shot"))
+	{
+		struct FShotProof
+		{
+			bool bRequested = false;
+			double DoneAt = 0.0;
+			bool bDone = false;
+		};
+		static FShotProof Proof;
+		FString ShotName;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2proofshot="), ShotName);
+		float Delay = 4.5f;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2proofdelay="), Delay);
+		const AWS2GameState* State = World->GetGameState<AWS2GameState>();
+		if (Proof.bDone || !State || !State->bRunStarted || !HudState.IsValid() || !HudWidget.IsValid() || bMenuVisible)
+		{
+			if (Proof.bDone && Now >= Proof.DoneAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				ReleaseUiTrace(TEXT("HUD PROOF DONE"));
+				Proof.DoneAt = 1e18;
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		// Give the start intro timer time to fire and auto-hide the title menu.
+		if (!Proof.bRequested)
+		{
+			static double FirstReadyAt = 0.0;
+			if (FirstReadyAt == 0.0)
+			{
+				FirstReadyAt = Now;
+			}
+			if (Now < FirstReadyAt + FMath::Max(0.2f, Delay))
+			{
+				return;
+			}
+			FString StressMode;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2hudstressproof="), StressMode);
+			const FString Path = ReleaseShotPath(ShotName);
+			const FString WarningText = HudState->IncomingSpawns > 0
+				? WS2SpawnTelegraphVisual::FormatSpawnWarning(HudState->IncomingSpawns, HudState->NextSpawnSeconds, HudState->bIncomingSpawnsCatchUp)
+				: FString();
+			const FString CatchUpText = HudState->bCatchUpPulseActive ? WS2SpawnTelegraphVisual::CatchUpTimerLabel() : FString();
+			const FString EnemyText = FString::Printf(TEXT("%d / max %d"), HudState->AliveEnemies, HudState->PeakEnemies);
+			const FVector2D View = ReleaseViewportSize();
+			RequestReleaseShot(Path, TEXT("hud"));
+			Proof.bRequested = true;
+			Proof.DoneAt = Now + 0.8;
+			ReleaseUiTrace(FString::Printf(
+				TEXT("HUD PROOF STATE stress=%s viewport=%dx%d path=%s wave=%d incoming=%d next=%.2f catchUpIncoming=%d catchUpPulse=%d enemies=%d/%d kills=%d materials=%d fps=%.0f bossAlive=%d bossName=%s warnings=\"%s\" catchUp=\"%s\" enemyText=\"%s\""),
+				*StressMode, static_cast<int32>(View.X), static_cast<int32>(View.Y), *Path, HudState->Wave,
+				HudState->IncomingSpawns, HudState->NextSpawnSeconds, HudState->bIncomingSpawnsCatchUp ? 1 : 0,
+				HudState->bCatchUpPulseActive ? 1 : 0, HudState->AliveEnemies, HudState->PeakEnemies, HudState->Kills,
+				HudState->Materials, HudState->AvgFps, HudState->bBossAlive ? 1 : 0, *HudState->BossName,
+				*WarningText, *CatchUpText, *EnemyText));
+			return;
+		}
+		if (Now >= Proof.DoneAt && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			ReleaseUiTrace(TEXT("HUD PROOF DONE"));
+			Proof.bDone = true;
+			Proof.DoneAt = Now + 0.3;
+		}
+		return;
+	}
+
+	if (Mode == TEXT("title"))
+	{
+		struct FTitleProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			int32 Fails = 0;
+			int32 CameraBefore = 0;
+		};
+		static FTitleProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(TEXT("TITLE PROOF QUIT"));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		const TSharedPtr<SWidget> Root = MenuWidget;
+		if (!bMenuVisible || !Root.IsValid())
+		{
+			return;
+		}
+		const auto FailStage = [&](const TCHAR* Reason)
+		{
+			++Proof.Fails;
+			ReleaseUiTrace(FString::Printf(TEXT("TITLE PROOF FAIL stage=%d reason=%s"), Proof.Stage, Reason));
+		};
+		switch (Proof.Stage)
+		{
+		case 0:
+		{
+			// The studio splash comes up before the title menu. Wait until it
+			// is gone, otherwise shots and clicks hit the splash instead.
+			const bool bSplash = FindReleaseTextBlock(Root, TEXT("ÜBERSPRINGEN")).IsValid()
+				|| FindReleaseTextBlock(Root, TEXT("PRÄSENTIERT")).IsValid();
+			const bool bReady = FindReleaseButton(Root, TEXT("OK")).IsValid()
+				|| FindReleaseButton(Root, TEXT("Optionen")).IsValid()
+				|| FindReleaseButton(Root, TEXT("Spiel starten")).IsValid();
+			if (bSplash || !bReady)
+			{
+				Proof.At = 0.0;
+				return;
+			}
+			if (Proof.At == 0.0)
+			{
+				ReleaseUiTrace(TEXT("TITLE PROOF MENU READY"));
+				Proof.At = Now + 0.5;
+				return;
+			}
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			Proof.Stage = 1;
+			Proof.At = Now + 0.25;
+			return;
+		}
+		case 1:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			// Shots are taken in their own stage: a click in the same tick would
+			// already change the screen before the frame is captured.
+			RequestReleaseShot(ReleaseShotPath(TEXT("title_whatsnew.png")), TEXT("title_whatsnew"));
+			LogReleaseButton(TEXT("title_whatsnew_ok"), FindReleaseButton(Root, TEXT("OK")));
+			Proof.At = Now + 0.55;
+			Proof.Stage = 12;
+			return;
+		case 12:
+			if (Now < Proof.At && FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Ok = FindReleaseButton(Root, TEXT("OK"));
+				if (Ok.IsValid())
+				{
+					ClickReleaseButton(Ok, TEXT("title_whatsnew_ok"));
+				}
+				else
+				{
+					ReleaseUiTrace(TEXT("TITLE PROOF whatsnew found=0"));
+				}
+			}
+			Proof.At = Now + 0.85;
+			Proof.Stage = 2;
+			return;
+		case 2:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("title_main.png")), TEXT("title_main"));
+			{
+				const TSharedPtr<SButton> Check = FindReleaseButton(Root, TEXT("Nach Update suchen"));
+				LogReleaseButton(TEXT("title_check_updates"), Check);
+				if (!Check.IsValid())
+				{
+					FailStage(TEXT("check_updates_missing"));
+				}
+			}
+			Proof.At = Now + 0.55;
+			Proof.Stage = 13;
+			return;
+		case 13:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Check = FindReleaseButton(Root, TEXT("Nach Update suchen"));
+				if (!Check.IsValid())
+				{
+					FailStage(TEXT("check_updates_missing_click"));
+				}
+				else
+				{
+					ClickReleaseButton(Check, TEXT("title_check_updates"));
+				}
+			}
+			Proof.At = Now + 0.8;
+			Proof.Stage = 4;
+			return;
+		case 4:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("title_update_search.png")), TEXT("title_update_search"));
+			CollectStatusTexts(Root, TEXT("title_update_search"));
+			Proof.At = Now + 2.6;
+			Proof.Stage = 5;
+			return;
+		case 5:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("title_update_result.png")), TEXT("title_update_result"));
+			CollectStatusTexts(Root, TEXT("title_update_result"));
+			Proof.At = Now + 0.55;
+			Proof.Stage = 14;
+			return;
+		case 14:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Options = FindReleaseButton(Root, TEXT("Optionen"));
+				if (!Options.IsValid())
+				{
+					FailStage(TEXT("options_missing"));
+				}
+				else
+				{
+					ClickReleaseButton(Options, TEXT("title_options"));
+				}
+			}
+			Proof.At = Now + 0.85;
+			Proof.Stage = 6;
+			return;
+		case 6:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (!MenuWidget.IsValid())
+			{
+				FailStage(TEXT("options_page_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			if (TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(MenuWidget.ToSharedRef()))
+			{
+				// Bring the camera row itself into view so the screenshot shows it.
+				const TSharedPtr<SButton> CameraRow = FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON"));
+				if (CameraRow.IsValid())
+				{
+					Scroll->ScrollDescendantIntoView(CameraRow, false, EDescendantScrollDestination::Center);
+				}
+				else
+				{
+					Scroll->ScrollToEnd();
+				}
+			}
+			else
+			{
+				FailStage(TEXT("options_scroll_missing"));
+			}
+			Proof.At = Now + 0.65;
+			Proof.Stage = 7;
+			return;
+		case 7:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("title_options_bottom.png")), TEXT("title_options_bottom"));
+			{
+				const TSharedPtr<SButton> Row = FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON"));
+				LogReleaseButton(TEXT("title_options_camera"), Row);
+				Proof.CameraBefore = WS2Settings::ThirdPersonCamera() ? 1 : 0;
+				if (!Row.IsValid())
+				{
+					FailStage(TEXT("camera_row_missing"));
+				}
+			}
+			Proof.At = Now + 0.55;
+			Proof.Stage = 15;
+			return;
+		case 15:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Row = FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON"));
+				if (Row.IsValid())
+				{
+					ClickReleaseButton(Row, TEXT("title_options_camera"));
+				}
+			}
+			Proof.At = Now + 0.65;
+			Proof.Stage = 16;
+			return;
+		case 16:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const int32 After = WS2Settings::ThirdPersonCamera() ? 1 : 0;
+				LogReleaseButton(TEXT("title_options_camera_after"), FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON")));
+				ReleaseUiTrace(FString::Printf(TEXT("TITLE PROOF OPTIONS TOGGLE before=%d after=%d result=%s"),
+					Proof.CameraBefore, After, Proof.CameraBefore != After ? TEXT("PASS") : TEXT("FAIL")));
+				if (Proof.CameraBefore == After)
+				{
+					FailStage(TEXT("camera_toggle_no_change"));
+				}
+			}
+			Proof.At = Now + 0.5;
+			Proof.Stage = 17;
+			return;
+		case 17:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("title_options_camera_on.png")), TEXT("title_options_camera_on"));
+			Proof.At = Now + 0.55;
+			Proof.Stage = 18;
+			return;
+		case 18:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Back = FindReleaseButton(MenuWidget, TEXT("Zurück"));
+				if (Back.IsValid())
+				{
+					ClickReleaseButton(Back, TEXT("title_options_back"));
+				}
+				else
+				{
+					FailStage(TEXT("options_back_missing"));
+				}
+			}
+			Proof.At = Now + 0.85;
+			Proof.Stage = 9;
+			return;
+		case 9:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Controls = FindReleaseButton(Root, TEXT("Steuerung"));
+				if (!Controls.IsValid())
+				{
+					FailStage(TEXT("controls_missing"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.8;
+				}
+				else
+				{
+					ClickReleaseButton(Controls, TEXT("title_controls"));
+					Proof.At = Now + 0.8;
+					Proof.Stage = 10;
+				}
+			}
+			return;
+		case 10:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(MenuWidget.ToSharedRef()))
+			{
+				Scroll->ScrollToEnd();
+			}
+			else
+			{
+				FailStage(TEXT("controls_scroll_missing"));
+			}
+			Proof.At = Now + 0.65;
+			Proof.Stage = 11;
+			return;
+		case 11:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("title_controls_bottom.png")), TEXT("title_controls_bottom"));
+			LogReleaseTextBlock(TEXT("controls_camera_binding"), FindReleaseTextBlock(MenuWidget, TEXT("Kamera umschalten")));
+			Proof.At = Now + 0.55;
+			Proof.Stage = 19;
+			return;
+		case 19:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Back = FindReleaseButton(MenuWidget, TEXT("Zurück"));
+				if (Back.IsValid())
+				{
+					ClickReleaseButton(Back, TEXT("title_controls_back"));
+				}
+			}
+			Proof.At = Now + 0.6;
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.7;
+			ReleaseUiTrace(FString::Printf(TEXT("TITLE PROOF DONE fails=%d"), Proof.Fails));
+			return;
+		default:
+			return;
+		}
+	}
+
+	if (Mode != TEXT("camera") && Mode != TEXT("camera_persist") && Mode != TEXT("camera_alley"))
+	{
+		return;
+	}
+
+	// Third-person camera proof: real V key presses, the in-run options row,
+	// persistence in a second process, a follow sample and two blocked spots
+	// right against the perimeter wall and a tall house.
+	const bool bPersistMode = Mode == TEXT("camera_persist");
+	const bool bAlleyMode = Mode == TEXT("camera_alley");
+	struct FCameraProof
+	{
+		int32 Stage = 0;
+		double At = 0.0;
+		double FirstReadyAt = 0.0;
+		int32 Fails = 0;
+		FVector2D Anchor = FVector2D::ZeroVector;
+		FVector StartPawn = FVector::ZeroVector;
+		FVector StartCam = FVector::ZeroVector;
+		FVector2D BuildingMin = FVector2D::ZeroVector;
+		FVector2D BuildingMax = FVector2D::ZeroVector;
+		float BuildingHeight = 0.f;
+	};
+	static FCameraProof Proof;
+	if (Proof.Stage >= 100)
+	{
+		return;
+	}
+	AWS2ArenaCamera* Camera = LocalCamera.Get() ? LocalCamera.Get() : Cast<AWS2ArenaCamera>(GetViewTarget());
+	AWS2PlayerPawn* ProofPawn = GetPawn<AWS2PlayerPawn>();
+	AWS2GameMode* Game = World->GetAuthGameMode<AWS2GameMode>();
+	const AWS2GameState* State = World->GetGameState<AWS2GameState>();
+	if (!Camera || !ProofPawn || !Game || !State || !Game->GetArena() || !Viewport)
+	{
+		return;
+	}
+	AWS2Arena* Arena = Game->GetArena();
+
+	auto SendKey = [&](const FKey& Key, const EInputEvent Event)
+	{
+		const uint64 Stamp = FPlatformTime::Cycles64();
+		InputKey(FInputKeyEventArgs(Viewport, INPUTDEVICEID_NONE, Key, Event, 1.f, false, Stamp));
+	};
+	auto TeleportPawn = [&](const FVector2D& ArenaPos)
+	{
+		const FVector2D WorldPos = Arena->ArenaToWorld(ArenaPos);
+		ProofPawn->SetActorLocation(FVector(WorldPos.X, WorldPos.Y, 42.0), false, nullptr, ETeleportType::TeleportPhysics);
+	};
+	auto FindOpenAnchor = [&](float Radius, FVector2D& Out) -> bool
+	{
+		const FVector2D Extent = Arena->GetExtent();
+		for (const double Y : {0.0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24})
+		{
+			for (const double X : {0.0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24})
+			{
+				const FVector2D At = Extent * FVector2D(0.5 + X, 0.5 + Y);
+				FVector2D Resolved = At;
+				if (!Arena->ResolveCircle(Resolved, Radius) && FVector2D::Distance(Resolved, At) < 1.0
+					&& Arena->GetPoisonDpsAt(At) <= 0.f)
+				{
+					Out = At;
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	auto CheckCameraState = [&](const TCHAR* CaseName) -> bool
+	{
+		const FVector CamLoc = Camera->GetActorLocation();
+		const FVector PawnLoc = ProofPawn->GetActorLocation();
+		const FVector2D Extent = Arena->GetExtent();
+		const FVector2D CamArena = Arena->WorldToArena(FVector2D(CamLoc.X, CamLoc.Y));
+		const FVector2D PawnArena = ProofPawn->GetArenaPos();
+		const FVector2D RawArena = PawnArena + FVector2D(-430.f, 70.f);
+		const float Margin = 70.f + 22.f;
+		const bool bInside = CamArena.X >= Margin - 0.5f && CamArena.X <= Extent.X - Margin + 0.5f
+			&& CamArena.Y >= Margin - 0.5f && CamArena.Y <= Extent.Y - Margin + 0.5f;
+		bool bOverlap = false;
+		FString OverlapInfo;
+		int32 TallBlocks = 0;
+		for (const AWS2Arena::FBlock& Block : Arena->Blocks)
+		{
+			if (Block.Height < 110.f)
+			{
+				continue;
+			}
+			++TallBlocks;
+			if (CamArena.X > Block.Min.X - 21.f && CamArena.X < Block.Max.X + 21.f
+				&& CamArena.Y > Block.Min.Y - 21.f && CamArena.Y < Block.Max.Y + 21.f)
+			{
+				bOverlap = true;
+				OverlapInfo = FString::Printf(TEXT("(%.0f,%.0f)-(%.0f,%.0f)h=%.0f"), Block.Min.X, Block.Min.Y, Block.Max.X, Block.Max.Y, Block.Height);
+			}
+		}
+		const bool bFloor = CamLoc.Z > 42.0;
+		FVector2D Screen(0.0, 0.0);
+		const bool bProjected = ProjectWorldLocationToScreen(PawnLoc + FVector(0.0, 0.0, 70.0), Screen);
+		const FVector2D View = ReleaseViewportSize();
+		const bool bOnScreen = bProjected && Screen.X > 16.0 && Screen.X < View.X - 16.0 && Screen.Y > 16.0 && Screen.Y < View.Y - 16.0;
+		const double CamDist = FVector::Dist2D(CamLoc, PawnLoc);
+		const bool bOk = bInside && !bOverlap && bFloor && bOnScreen;
+		ReleaseUiTrace(FString::Printf(
+			TEXT("CAMERA PROOF STATE case=%s result=%s thirdPerson=%d setting=%d playerArena=(%.1f,%.1f) cameraWorld=(%.1f,%.1f,%.1f) cameraArena=(%.1f,%.1f) rawThirdArena=(%.1f,%.1f) insideBounds=%d overlapsBlock=%d overlap=%s floorClear=%d camPlayerDist=%.1f playerOnScreen=%d screen=(%.0f,%.0f) tallBlocks=%d"),
+			CaseName, bOk ? TEXT("PASS") : TEXT("FAIL"), Camera->IsThirdPerson() ? 1 : 0, WS2Settings::ThirdPersonCamera() ? 1 : 0,
+			PawnArena.X, PawnArena.Y, CamLoc.X, CamLoc.Y, CamLoc.Z, CamArena.X, CamArena.Y, RawArena.X, RawArena.Y,
+			bInside ? 1 : 0, bOverlap ? 1 : 0, bOverlap ? *OverlapInfo : TEXT("none"), bFloor ? 1 : 0, CamDist,
+			bOnScreen ? 1 : 0, Screen.X, Screen.Y, TallBlocks));
+		return bOk;
+	};
+	auto Fail = [&](int32 Stage, const TCHAR* Reason)
+	{
+		++Proof.Fails;
+		ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF FAIL stage=%d reason=%s"), Stage, Reason));
+	};
+	auto QuitWhenPosted = [&](double Until)
+	{
+		if (Now >= Until && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF DONE result=%s fails=%d mode=%s"), Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails, *Mode));
+			Proof.Stage = 100;
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		}
+	};
+
+	switch (Proof.Stage)
+	{
+	case 0:
+	{
+		if (!State->bRunStarted || State->Outcome != EWS2RunOutcome::InProgress || bMenuVisible || !HudWidget.IsValid() || State->bShopOpen)
+		{
+			return;
+		}
+		if (Proof.FirstReadyAt == 0.0)
+		{
+			Proof.FirstReadyAt = Now;
+		}
+		if (Now < Proof.FirstReadyAt + 4.2)
+		{
+			return;
+		}
+		if (UWS2WaveDirector* Director = Game->GetDirector())
+		{
+			Director->SetComponentTickEnabled(false);
+		}
+		if (AWS2Crowd* Crowd = Game->GetCrowd())
+		{
+			Crowd->ClearAll();
+		}
+		if (!FindOpenAnchor(300.f, Proof.Anchor))
+		{
+			Proof.Anchor = ProofPawn->GetArenaPos();
+		}
+		TeleportPawn(Proof.Anchor);
+		ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF START mode=%s setting=%d thirdPerson=%d arena=%s extent=(%.0f,%.0f) anchor=(%.1f,%.1f)"),
+			*Mode, WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0,
+			*Arena->GetDef().Id, Arena->GetExtent().X, Arena->GetExtent().Y, Proof.Anchor.X, Proof.Anchor.Y));
+		if (bAlleyMode)
+		{
+			SendKey(EKeys::V, IE_Pressed);
+			SendKey(EKeys::V, IE_Released);
+			Proof.At = Now + 1.0;
+			Proof.Stage = 20;
+			return;
+		}
+		if (bPersistMode)
+		{
+			const bool bPersisted = WS2Settings::ThirdPersonCamera() && Camera->IsThirdPerson();
+			if (!bPersisted)
+			{
+				Fail(0, TEXT("third_person_not_persisted"));
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF PERSIST boot setting=%d thirdPerson=%d result=%s"),
+				WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0, bPersisted ? TEXT("PASS") : TEXT("FAIL")));
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_persist_boot.png")), TEXT("cam_persist_boot"));
+			Proof.At = Now + 1.0;
+			Proof.Stage = 50;
+		}
+		else
+		{
+			if (WS2Settings::ThirdPersonCamera() || Camera->IsThirdPerson())
+			{
+				Fail(0, TEXT("initial_mode_not_off"));
+			}
+			ReleaseUiTrace(TEXT("CAMERA PROOF INITIAL result=PASS (fresh profile, third person off)"));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 1;
+		}
+		return;
+	}
+	case 1:
+		if (Now >= Proof.At)
+		{
+			CheckCameraState(TEXT("initial_topdown"));
+			SendKey(EKeys::V, IE_Pressed);
+			SendKey(EKeys::V, IE_Released);
+			Proof.At = Now + 0.9;
+			Proof.Stage = 2;
+		}
+		return;
+	case 2:
+		if (Now >= Proof.At)
+		{
+			const bool bModeOn = WS2Settings::ThirdPersonCamera() && Camera->IsThirdPerson();
+			if (!bModeOn)
+			{
+				Fail(2, TEXT("key_did_not_enable"));
+			}
+			const bool bStateOk = CheckCameraState(TEXT("key_on"));
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF KEY action=on setting=%d thirdPerson=%d result=%s"),
+				WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0, bModeOn && bStateOk ? TEXT("PASS") : TEXT("FAIL")));
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_key_on.png")), TEXT("cam_key_on"));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 3;
+		}
+		return;
+	case 3:
+		if (Now >= Proof.At)
+		{
+			SendKey(EKeys::V, IE_Pressed);
+			SendKey(EKeys::V, IE_Released);
+			Proof.At = Now + 0.9;
+			Proof.Stage = 4;
+		}
+		return;
+	case 4:
+		if (Now >= Proof.At)
+		{
+			const bool bTopDown = !WS2Settings::ThirdPersonCamera() && !Camera->IsThirdPerson() && Camera->GetActorLocation().Z > 1500.0;
+			if (!bTopDown)
+			{
+				Fail(4, TEXT("key_did_not_disable"));
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF KEY action=off setting=%d thirdPerson=%d cameraZ=%.1f result=%s"),
+				WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0, Camera->GetActorLocation().Z,
+				bTopDown ? TEXT("PASS") : TEXT("FAIL")));
+			Proof.At = Now + 0.35;
+			Proof.Stage = 5;
+		}
+		return;
+	case 5:
+		if (Now >= Proof.At)
+		{
+			SendKey(EKeys::Escape, IE_Pressed);
+			SendKey(EKeys::Escape, IE_Released);
+			Proof.At = Now + 0.8;
+			Proof.Stage = 6;
+		}
+		return;
+	case 6:
+		if (Now >= Proof.At)
+		{
+			if (!PauseWidget.IsValid())
+			{
+				Fail(6, TEXT("pause_menu_missing_after_escape"));
+				// Continue through the direct pause path so the rest of the proof still runs.
+				TogglePause();
+				Proof.At = Now + 0.6;
+				Proof.Stage = 6;
+				return;
+			}
+			const TSharedPtr<SButton> Options = FindReleaseButton(PauseWidget, TEXT("Optionen"));
+			LogReleaseButton(TEXT("pause_options"), Options);
+			if (!Options.IsValid() || !ClickReleaseButton(Options, TEXT("pause_options")))
+			{
+				Fail(6, TEXT("pause_options_click_failed"));
+				Proof.Stage = 99;
+				Proof.At = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 0.9;
+			Proof.Stage = 7;
+		}
+		return;
+	case 7:
+		if (Now >= Proof.At)
+		{
+			if (!PauseWidget.IsValid() || !bRunOptionsOpen)
+			{
+				Fail(7, TEXT("run_options_missing"));
+				Proof.Stage = 99;
+				Proof.At = Now + 0.5;
+				return;
+			}
+			if (TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(PauseWidget.ToSharedRef()))
+			{
+				const TSharedPtr<SButton> CameraRow = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+				if (CameraRow.IsValid())
+				{
+					Scroll->ScrollDescendantIntoView(CameraRow, false, EDescendantScrollDestination::Center);
+				}
+				else
+				{
+					Scroll->ScrollToEnd();
+				}
+			}
+			else
+			{
+				Fail(7, TEXT("options_scroll_missing"));
+			}
+			Proof.At = Now + 0.7;
+			Proof.Stage = 8;
+		}
+		return;
+	case 8:
+		if (Now >= Proof.At)
+		{
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+			LogReleaseButton(TEXT("options_camera_off"), Row);
+			if (!Row.IsValid())
+			{
+				Fail(8, TEXT("camera_row_missing"));
+				Proof.Stage = 99;
+				Proof.At = Now + 0.5;
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_options_off.png")), TEXT("cam_options_off"));
+			Proof.At = Now + 0.55;
+			Proof.Stage = 81;
+		}
+		return;
+	case 81:
+		if (Now >= Proof.At)
+		{
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+			if (!Row.IsValid() || !ClickReleaseButton(Row, TEXT("options_camera_off")))
+			{
+				Fail(81, TEXT("camera_row_click_failed"));
+				Proof.Stage = 99;
+				Proof.At = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 0.65;
+			Proof.Stage = 9;
+		}
+		return;
+	case 9:
+		if (Now >= Proof.At)
+		{
+			const bool bOn = WS2Settings::ThirdPersonCamera() && Camera->IsThirdPerson();
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+			LogReleaseButton(TEXT("options_camera_on"), Row);
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF OPTIONS action=on setting=%d thirdPerson=%d result=%s"),
+				WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0, bOn ? TEXT("PASS") : TEXT("FAIL")));
+			if (!bOn)
+			{
+				Fail(9, TEXT("options_did_not_enable"));
+			}
+			Proof.At = Now + 0.5;
+			Proof.Stage = 91;
+		}
+		return;
+	case 91:
+		if (Now >= Proof.At)
+		{
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_options_on.png")), TEXT("cam_options_on"));
+			Proof.At = Now + 0.55;
+			Proof.Stage = 92;
+		}
+		return;
+	case 92:
+		if (Now >= Proof.At)
+		{
+			const TSharedPtr<SButton> Back = FindReleaseButton(PauseWidget, TEXT("Zurück"));
+			if (Back.IsValid())
+			{
+				ClickReleaseButton(Back, TEXT("options_back"));
+			}
+			else
+			{
+				Fail(92, TEXT("options_back_missing"));
+			}
+			Proof.At = Now + 0.8;
+			Proof.Stage = 10;
+		}
+		return;
+	case 10:
+		if (Now >= Proof.At)
+		{
+			const TSharedPtr<SButton> Resume = FindReleaseButton(PauseWidget, TEXT("Weiterspielen"));
+			LogReleaseButton(TEXT("pause_resume"), Resume);
+			if (Resume.IsValid())
+			{
+				ClickReleaseButton(Resume, TEXT("pause_resume"));
+			}
+			else if (PauseWidget.IsValid())
+			{
+				Fail(10, TEXT("pause_resume_missing"));
+				SendKey(EKeys::Escape, IE_Pressed);
+				SendKey(EKeys::Escape, IE_Released);
+			}
+			Proof.At = Now + 1.0;
+			Proof.Stage = 11;
+		}
+		return;
+	case 11:
+		if (Now >= Proof.At)
+		{
+			const bool bRunning = !World->IsPaused() && !PauseWidget.IsValid() && !bRunOptionsOpen;
+			if (!bRunning)
+			{
+				Fail(11, TEXT("run_did_not_resume"));
+			}
+			if (!WS2Settings::ThirdPersonCamera() || !Camera->IsThirdPerson())
+			{
+				Fail(11, TEXT("third_person_lost_after_resume"));
+			}
+			CheckCameraState(TEXT("after_options_resume"));
+			Proof.Stage = bPersistMode ? 12 : 12;
+			Proof.At = Now + 0.1;
+		}
+		return;
+	case 50:
+		if (Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			CheckCameraState(TEXT("persist_boot"));
+			Proof.At = Now + 0.2;
+			Proof.Stage = 12;
+		}
+		return;
+	case 12:
+		if (Now >= Proof.At)
+		{
+			Proof.StartPawn = ProofPawn->GetActorLocation();
+			Proof.StartCam = Camera->GetActorLocation();
+			SendKey(EKeys::W, IE_Pressed);
+			Proof.At = Now + 0.9;
+			Proof.Stage = 13;
+		}
+		return;
+	case 13:
+		if (Now >= Proof.At)
+		{
+			SendKey(EKeys::W, IE_Released);
+			const FVector EndPawn = ProofPawn->GetActorLocation();
+			const FVector EndCam = Camera->GetActorLocation();
+			const double Travel = FVector::Dist2D(EndPawn, Proof.StartPawn);
+			const double CamTravel = FVector::Dist2D(EndCam, Proof.StartCam);
+			const FVector PawnMove = EndPawn - Proof.StartPawn;
+			const FVector CamMove = EndCam - Proof.StartCam;
+			const double FollowDelta = FVector::Dist2D(PawnMove, CamMove);
+			FVector2D Screen(0.0, 0.0);
+			const bool bProjected = ProjectWorldLocationToScreen(EndPawn + FVector(0.0, 0.0, 70.0), Screen);
+			const FVector2D View = ReleaseViewportSize();
+			const bool bOnScreen = bProjected && Screen.X > 16.0 && Screen.X < View.X - 16.0 && Screen.Y > 16.0 && Screen.Y < View.Y - 16.0;
+			const double CamDist = FVector::Dist2D(EndCam, EndPawn);
+			const bool bPass = Travel >= 60.0 && FollowDelta <= 40.0 && bOnScreen;
+			if (!bPass)
+			{
+				Fail(13, TEXT("follow_sample_failed"));
+			}
+			ReleaseUiTrace(FString::Printf(
+				TEXT("CAMERA PROOF FOLLOW result=%s travel=%.1f camTravel=%.1f followDelta=%.1f camPlayerDist=%.1f onScreen=%d screen=(%.0f,%.0f)"),
+				bPass ? TEXT("PASS") : TEXT("FAIL"), Travel, CamTravel, FollowDelta, CamDist, bOnScreen ? 1 : 0, Screen.X, Screen.Y));
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_follow.png")), TEXT("cam_follow"));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 14;
+		}
+		return;
+	case 14:
+		if (Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			const FVector2D Extent = Arena->GetExtent();
+			FVector2D WallPos(70.f + ProofPawn->GetRadius() + 10.f, Extent.Y * 0.5f);
+			Arena->ResolveCircle(WallPos, ProofPawn->GetRadius());
+			TeleportPawn(WallPos);
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF WALL SETUP playerArena=(%.1f,%.1f) rawThirdArena=(%.1f,%.1f)"),
+				WallPos.X, WallPos.Y, WallPos.X - 430.f, WallPos.Y + 70.f));
+			Proof.At = Now + 1.1;
+			Proof.Stage = 15;
+		}
+		return;
+	case 15:
+		if (Now >= Proof.At)
+		{
+			const bool bOk = CheckCameraState(TEXT("wall"));
+			const FVector2D Raw = ProofPawn->GetArenaPos() + FVector2D(-430.f, 70.f);
+			const FVector2D Extent = Arena->GetExtent();
+			const bool bRawOutside = Raw.X < 70.f + 22.f;
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF COLLISION case=wall rawOutside=%d constrainedSafe=%d rawX=%.1f minX=%.1f extentX=%.0f"),
+				bRawOutside ? 1 : 0, bOk ? 1 : 0, Raw.X, 70.f + 22.f, Extent.X));
+			if (!bOk)
+			{
+				Fail(15, TEXT("wall_camera_clipped"));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_collision_wall.png")), TEXT("cam_collision_wall"));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 16;
+		}
+		return;
+	case 16:
+		if (Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			const FVector2D Extent = Arena->GetExtent();
+			const float Radius = ProofPawn->GetRadius();
+			bool bFound = false;
+			float BestHeight = 0.f;
+			for (int32 Pass = 0; Pass < 2 && !bFound; ++Pass)
+			{
+				const float MinHeight = Pass == 0 ? 220.f : 110.f;
+				for (const AWS2Arena::FBlock& Block : Arena->Blocks)
+				{
+					if (Block.Height < MinHeight || Block.bCover)
+					{
+						continue;
+					}
+					// Skip the four perimeter wall strips; the wall case already covers them.
+					if (Block.Min.X <= 90.f || Block.Max.X >= Extent.X - 90.f || Block.Min.Y <= 90.f || Block.Max.Y >= Extent.Y - 90.f)
+					{
+						continue;
+					}
+					const float X = Block.Max.X + Radius + 6.f;
+					if (X > Extent.X - 70.f - Radius)
+					{
+						continue;
+					}
+					const float YMid = (Block.Min.Y + Block.Max.Y) * 0.5f;
+					FVector2D Spot = FVector2D::ZeroVector;
+					bool bSpot = false;
+					for (int32 Step = 0; Step <= 48 && !bSpot; ++Step)
+					{
+						const int32 K = (Step + 1) / 2;
+						const float Dir = (Step % 2 == 0) ? -1.f : 1.f;
+						const float Y = YMid + Dir * K * 14.f;
+						if (Y < 70.f + Radius || Y > Extent.Y - 70.f - Radius)
+						{
+							continue;
+						}
+						FVector2D Candidate(X, Y);
+						FVector2D Resolved = Candidate;
+						if (!Arena->ResolveCircle(Resolved, Radius) && FVector2D::Distance(Resolved, Candidate) < 0.5f
+							&& Arena->GetPoisonDpsAt(Candidate) <= 0.f)
+						{
+							bSpot = true;
+							Spot = Candidate;
+						}
+					}
+					if (bSpot && Block.Height > BestHeight)
+					{
+						BestHeight = Block.Height;
+						Proof.BuildingMin = Block.Min;
+						Proof.BuildingMax = Block.Max;
+						Proof.BuildingHeight = Block.Height;
+						Proof.Anchor = Spot;
+						bFound = true;
+					}
+				}
+			}
+			if (!bFound)
+			{
+				Fail(16, TEXT("no_tall_building_spot"));
+				ReleaseUiTrace(TEXT("CAMERA PROOF COLLISION case=building result=SKIP"));
+				for (const AWS2Arena::FBlock& Block : Arena->Blocks)
+				{
+					if (Block.Height >= 110.f && !Block.bCover)
+					{
+						ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF BLOCK min=(%.0f,%.0f) max=(%.0f,%.0f) height=%.0f cover=%d"),
+							Block.Min.X, Block.Min.Y, Block.Max.X, Block.Max.Y, Block.Height, Block.bCover ? 1 : 0));
+					}
+				}
+				Proof.At = Now + 0.2;
+				Proof.Stage = 18;
+				return;
+			}
+			TeleportPawn(Proof.Anchor);
+			ReleaseUiTrace(FString::Printf(
+				TEXT("CAMERA PROOF BUILDING SETUP playerArena=(%.1f,%.1f) blockMin=(%.1f,%.1f) blockMax=(%.1f,%.1f) height=%.0f rawThirdArena=(%.1f,%.1f)"),
+				Proof.Anchor.X, Proof.Anchor.Y, Proof.BuildingMin.X, Proof.BuildingMin.Y, Proof.BuildingMax.X, Proof.BuildingMax.Y,
+				Proof.BuildingHeight, Proof.Anchor.X - 430.f, Proof.Anchor.Y + 70.f));
+			Proof.At = Now + 1.1;
+			Proof.Stage = 17;
+		}
+		return;
+	case 17:
+		if (Now >= Proof.At)
+		{
+			const bool bOk = CheckCameraState(TEXT("building"));
+			ReleaseUiTrace(FString::Printf(
+				TEXT("CAMERA PROOF COLLISION case=building constrainedSafe=%d blockMin=(%.1f,%.1f) blockMax=(%.1f,%.1f) height=%.0f"),
+				bOk ? 1 : 0, Proof.BuildingMin.X, Proof.BuildingMin.Y, Proof.BuildingMax.X, Proof.BuildingMax.Y, Proof.BuildingHeight));
+			if (!bOk)
+			{
+				Fail(17, TEXT("building_camera_clipped"));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_collision_building.png")), TEXT("cam_collision_building"));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 20;
+		}
+		return;
+	case 20:
+		if (Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			// Tight gap between two tall blocks: the player stands in a narrow
+			// alley and the follow lens must still keep the player in frame.
+			const float Radius = ProofPawn->GetRadius();
+			const FVector2D Extent = Arena->GetExtent();
+			bool bFound = false;
+			int32 BestOrientation = 0;
+			float BestGap = TNumericLimits<float>::Max();
+			FVector2D BestSpot = FVector2D::ZeroVector;
+			auto IsTallBlock = [&](const AWS2Arena::FBlock& Blk) -> bool
+			{
+				return Blk.Height >= 110.f && !Blk.bCover
+					&& Blk.Min.X >= -1.f && Blk.Max.X <= Extent.X + 1.f
+					&& Blk.Min.Y >= -1.f && Blk.Max.Y <= Extent.Y + 1.f;
+			};
+			for (int32 Orientation = 0; Orientation < 2 && !bFound; ++Orientation)
+			{
+				const bool bVertical = Orientation == 1;
+				for (int32 Pass = 0; Pass < 2 && !bFound; ++Pass)
+				{
+					const float MaxGap = Pass == 0 ? 220.f : 460.f;
+					for (const AWS2Arena::FBlock& Back : Arena->Blocks)
+					{
+						if (!IsTallBlock(Back))
+						{
+							continue;
+						}
+						for (const AWS2Arena::FBlock& Front : Arena->Blocks)
+						{
+							if (!IsTallBlock(Front))
+							{
+								continue;
+							}
+							const float Gap = bVertical ? (Front.Min.Y - Back.Max.Y) : (Front.Min.X - Back.Max.X);
+							if (Gap < 76.f || Gap > MaxGap || Gap >= BestGap)
+							{
+								continue;
+							}
+							const float OverlapMin = bVertical ? FMath::Max(Back.Min.X, Front.Min.X) : FMath::Max(Back.Min.Y, Front.Min.Y);
+							const float OverlapMax = bVertical ? FMath::Min(Back.Max.X, Front.Max.X) : FMath::Min(Back.Max.Y, Front.Max.Y);
+							if (OverlapMax - OverlapMin < 80.f)
+							{
+								continue;
+							}
+							const float MidGap = bVertical ? (Back.Max.Y + Front.Min.Y) * 0.5f : (Back.Max.X + Front.Min.X) * 0.5f;
+							if (MidGap - (bVertical ? Back.Max.Y : Back.Max.X) < Radius + 3.f
+								|| (bVertical ? Front.Min.Y : Front.Min.X) - MidGap < Radius + 3.f)
+							{
+								continue;
+							}
+							for (int32 Step = 0; Step <= 8 && !bFound; ++Step)
+							{
+								const int32 K = (Step + 1) / 2;
+								const float Dir = (Step % 2 == 0) ? -1.f : 1.f;
+								const float Along = Step == 0 ? (OverlapMin + OverlapMax) * 0.5f
+									: (OverlapMin + OverlapMax) * 0.5f + Dir * K * 24.f;
+								if (Along < OverlapMin + Radius || Along > OverlapMax - Radius)
+								{
+									continue;
+								}
+								FVector2D Spot = bVertical ? FVector2D(Along, MidGap) : FVector2D(MidGap, Along);
+								FVector2D Resolved = Spot;
+								if (!Arena->ResolveCircle(Resolved, Radius) && FVector2D::Distance(Resolved, Spot) < 0.5f
+									&& Arena->GetPoisonDpsAt(Spot) <= 0.f)
+								{
+									bFound = true;
+									BestOrientation = Orientation;
+									BestGap = Gap;
+									BestSpot = Spot;
+								}
+							}
+						}
+					}
+				}
+			}
+			if (!bFound)
+			{
+				for (const AWS2Arena::FBlock& Blk : Arena->Blocks)
+				{
+					if (Blk.Height >= 110.f && !Blk.bCover)
+					{
+						ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF BLOCK min=(%.0f,%.0f) max=(%.0f,%.0f) h=%.0f"),
+							Blk.Min.X, Blk.Min.Y, Blk.Max.X, Blk.Max.Y, Blk.Height));
+					}
+				}
+				ReleaseUiTrace(TEXT("CAMERA PROOF COLLISION case=alley result=SKIP"));
+				Proof.At = Now + 0.1;
+				Proof.Stage = 18;
+				return;
+			}
+			TeleportPawn(BestSpot);
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF ALLEY SETUP playerArena=(%.1f,%.1f) gap=%.0f axis=%s rawThirdArena=(%.1f,%.1f)"),
+				BestSpot.X, BestSpot.Y, BestGap, BestOrientation == 1 ? TEXT("y") : TEXT("x"), BestSpot.X - 430.f, BestSpot.Y + 70.f));
+			Proof.At = Now + 1.1;
+			Proof.Stage = 21;
+		}
+		return;
+	case 21:
+		if (Now >= Proof.At)
+		{
+			const bool bOk = CheckCameraState(TEXT("alley"));
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF COLLISION case=alley constrainedSafe=%d"), bOk ? 1 : 0));
+			if (!bOk)
+			{
+				Fail(21, TEXT("alley_camera_clipped"));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("cam_collision_alley.png")), TEXT("cam_collision_alley"));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 18;
+		}
+		return;
+	case 18:
+		if (Now >= Proof.At && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			if (bPersistMode)
+			{
+				SendKey(EKeys::V, IE_Pressed);
+				SendKey(EKeys::V, IE_Released);
+				Proof.At = Now + 0.9;
+				Proof.Stage = 19;
+			}
+			else
+			{
+				ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF QUIT setting=%d thirdPerson=%d (persisted for restart check)"),
+					WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0));
+				Proof.At = Now + 0.6;
+				Proof.Stage = 99;
+			}
+		}
+		return;
+	case 19:
+		if (Now >= Proof.At)
+		{
+			const bool bOff = !WS2Settings::ThirdPersonCamera() && !Camera->IsThirdPerson();
+			if (!bOff)
+			{
+				Fail(19, TEXT("persisted_key_toggle_failed"));
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF KEY PERSISTED action=off setting=%d thirdPerson=%d cameraZ=%.1f result=%s"),
+				WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0, Camera->GetActorLocation().Z,
+				bOff ? TEXT("PASS") : TEXT("FAIL")));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 99;
+		}
+		return;
+	case 99:
+		QuitWhenPosted(Proof.At);
+		return;
+	default:
+		return;
+	}
+}

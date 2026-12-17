@@ -779,12 +779,13 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 	const int32 RemainingCapacity = WaveAliveCap() - Crowd.GetAliveCount();
 	const int32 AlreadySpawned = WaveQueueSize - Queue.Num();
 	const float Due = WS2::WaveCadence::ScheduledSpawnTime(AlreadySpawned, WaveQueueSize, WaveDuration, Wave, bBossWave);
-	// A pulse must be able to finish inside its own window. The regular beat
-	// clock alone caps out near 8 arrivals/s; the closing melee pulse of waves
-	// 9-19 needs about 16/s. As soon as the regular warning lead would miss the
-	// scheduled arrival, the pulse switches to catch-up beats with a larger
-	// group and a shorter warning lead. The latch stays until the next pulse
-	// starts; otherwise a tail retry could slip into the pause.
+			// A pulse must be able to finish inside its own window. The regular beat
+		// clock alone caps out near 8 arrivals/s; the closing melee pulse of waves
+		// 9-19 needs about 16/s. The pulse is classified once from its own window:
+		// if regular beats (BeatSize, full warning lead plus the beat gap) cannot
+		// finish it before the window closes, the whole pulse uses catch-up beats
+		// with a larger group and a shorter warning lead. Pulses that fit stay on
+		// the regular rhythm; the planning frame alone is not a late arrival.
 	if (bTraceCadence && RemainingCapacity <= 0 && Now >= NextStallTraceAt)
 	{
 		// The queue waits for kills; make that wait visible instead of silent.
@@ -818,7 +819,9 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		{
 			CatchUpPulseIndex = INDEX_NONE;
 		}
-		if (Elapsed + SpawnWarningLead > Due)
+		if (CatchUpPulseIndex == INDEX_NONE && PulseCount > 0 && PulseRemaining > 0
+			&& WS2::WaveCadence::PulseNeedsCatchUp(Wave, SpawnBeatIndex, PulseRemaining, Pulses[CurrentPulse].Start,
+				Pulses[CurrentPulse].End, SpawnWarningLead, MinArrivalSeparation))
 		{
 			CatchUpPulseIndex = CurrentPulse;
 		}

@@ -1,3 +1,54 @@
+## Release 1.1.38 (17. Dezember 2026)
+
+Version 1.1.38 behebt die im laufenden Spiel gefundenen Punkte aus 1.1.37:
+Normale Wellen zeigen ihre Spawn-Vorwarnung wieder als Wellen-Spawn, der
+Schlussblock bleibt dem Roster-Rest vorbehalten; HUD-Zeilen und Boss-Leiste
+überlagern sich nicht mehr und lange Zahlen passen in den Rahmen; die
+3rd-Person-Kamera weicht Wänden, Häusern, dem Arena-Rand und engen Gassen aus
+und bleibt über Neustarts erhalten; alle acht Bosse sind texturiert und
+animiert. Details:
+[Docs/Release-1.1.38.md](Docs/Release-1.1.38.md),
+[Docs/Release/v1.1.38/NOTIZEN.md](Docs/Release/v1.1.38/NOTIZEN.md),
+[Docs/Release/v1.1.38/evidence/INDEX.md](Docs/Release/v1.1.38/evidence/INDEX.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.38.zip` (SHA-256
+`4779CEEB63F3678EBD5B0ADA0DEB3271DFF2A361FDF7156907230ACA98FFA65F`,
+476.891.686 Bytes), Debug-Symbole (75.581.648 Bytes, SHA-256
+`44F48C5A105247C49A6978A33D58D8323DEA428B47238ECC0B19131771207A06`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`3425FC5F0186E1669777DB8963538BE25D1E3FC3EAC833CD7C8AC56044C2CBDF`);
+Android-ARM64-APK `C:/WS2-Android-1.1.38/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `6EF496F784B8313E27E1CA9EB73238F0CF068D106C42819D18CDF16C907E6F8E`,
+320.434.343 Bytes, Versionscode 55, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36; Spiegel `Dist/Android-1.1.38` und
+`Dist/WiesbadenSurvivors2-1.1.38-Android-arm64.apk`). Release-Build
+`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s` /
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.38 (not published)`
+(`Build/release_all_1.1.38_local.log`), Android `Android package verified`
+(`C:/WS2-Android-1.1.38/android-package.json`), Update-Simulation
+1.1.37 → 1.1.38 bestanden. Drei Android-Clang-Fehler
+(`-Werror,-Wunreachable-code-loop-increment` in `WS2PlayerController.cpp`,
+`WS2ReleaseUiProof.cpp`, `WS2ArenaCamera.cpp`) wurden an der Ursache behoben
+und danach neu gebaut.
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.38.log`), Exit 0. Proof-Lauf gegen die
+finale Shipping-EXE (`Build/run_batch10.sh`, `Build/proof_1138_final/`):
+Kamera, Kamera-Persistenz und Innenstadt-Gasse `result=PASS fails=0`; Welle 1
+`frames=4 of=4`, Welle 9 Schlussblock `frames=2 of=2`, Beschwörer
+`frames=4 of=4`; `BOSS PROOF DONE bosses=8 frames=24`; 8 HUD-Stressaufnahmen
+(16:9/21:9); Titel 16:9 und 21:9 `fails=0`. Evidence 69 Dateien + `INDEX.md`
+aus genau diesem finalen Build. Python-Gates grün:
+`package_windows_release.py --verify/--check-docs/--check-reproducible`,
+`check_character_evidence.py`, `check_progression.py`, `check_lobby_ui.py`,
+`check_doves_and_darts.py`, `git diff --check`; `check_release_workflow.py`
+(mit `GITHUB_TOKEN`) → `RELEASE_WORKFLOW_PREFLIGHT_OK` inklusive Android-Gate
+für `Dist/Android-1.1.38`.
+
+**Veröffentlichung:** folgt mit `python Tools/release_all.py --version 1.1.38
+--skip-build --skip-package --skip-sim`; Status und Release-URL werden nach
+dem Upload ergänzt.
+
 ## Release 1.1.37 (17. Dezember 2026)
 
 Version 1.1.37 bringt Brotato-artige Vorab-Spawnhinweise (Warnfläche mit

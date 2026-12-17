@@ -59,6 +59,8 @@ public:
 		FVector2D Min = FVector2D::ZeroVector;
 		FVector2D Max = FVector2D::ZeroVector;
 		bool bCover = false;
+		/** Extrusion above the floor; the follow camera uses it to block against walls and houses. */
+		float Height = 0.f;
 		int32 MovingWall = -1;
 		UStaticMeshComponent* Visual = nullptr;
 	};

@@ -1,6 +1,12 @@
 #include "WS2ArenaCamera.h"
 
 #include "Camera/CameraComponent.h"
+#include "WS2Arena.h"
+
+void AWS2ArenaCamera::SetArena(AWS2Arena* InArena)
+{
+	Arena = InArena;
+}
 #include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -380,9 +386,17 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		const FVector Up3 = FVector(ScreenUp.X, ScreenUp.Y, 0.0);
 		const FVector Right3 = FVector(ScreenRight.X, ScreenRight.Y, 0.0);
 		const FVector PlayerWorld = Player->GetActorLocation();
-		const FVector ThirdView = PlayerWorld - Up3 * 430.0 + Right3 * 70.0 + FVector(0.0, 0.0, 235.0) + FVector(Shake.X, Shake.Y, 0.0) * 0.6;
-		const FVector ThirdTarget = PlayerWorld + Up3 * 190.0 + FVector(0.0, 0.0, 98.0);
-		const FRotator ThirdRotation = (ThirdTarget - ThirdView).Rotation();
+		const FVector DesiredThird = PlayerWorld - Up3 * 430.0 + Right3 * 70.0 + FVector(0.0, 0.0, 235.0) + FVector(Shake.X, Shake.Y, 0.0) * 0.6;
+		const FVector ThirdView = ConstrainThirdPerson(PlayerWorld, DesiredThird);
+		// Frame from the player chest so the character keeps the same screen
+		// height when a wall or house pulls the lens in. The pitch lift and yaw
+		// offset reproduce the open-field follow framing; as the lens closes in,
+		// the view turns toward the player instead of sliding past the character.
+		const double ThirdReach = FMath::Clamp((ThirdView - PlayerWorld).Size2D() / 430.0, 0.0, 1.0);
+		FRotator ThirdRotation = (PlayerWorld + FVector(0.0, 0.0, 70.0) - ThirdView).Rotation();
+		ThirdRotation.Pitch = FMath::Clamp(ThirdRotation.Pitch + 8.42, -89.0, 89.0);
+		ThirdRotation.Yaw += 2.81 * ThirdReach;
+		ThirdRotation.Roll = 0.0;
 		FinalWorld = FMath::Lerp(World, ThirdView, static_cast<double>(ThirdBlend));
 		FinalRotation = FQuat::Slerp(ViewRotation.Quaternion(), ThirdRotation.Quaternion(), ThirdBlend).Rotator();
 	}
@@ -427,7 +441,8 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		}
 		if (bHenryProof)
 		{
-			for (TActorIterator<AWS2Henry> It(GetWorld()); It; ++It)
+			TActorIterator<AWS2Henry> It(GetWorld());
+			if (It)
 			{
 				FVector Origin, ActorExtent;
 				It->GetActorBounds(false, Origin, ActorExtent);
@@ -439,12 +454,104 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 					UE_LOG(LogTemp, Display, TEXT("HENRY CAM actor=(%.1f,%.1f,%.1f) bounds=(%.1f,%.1f,%.1f) target=(%.1f,%.1f,%.1f)"),
 						Origin.X, Origin.Y, Origin.Z, ActorExtent.X, ActorExtent.Y, ActorExtent.Z, Target.X, Target.Y, Target.Z);
 				}
-				break;
 			}
 			View = Target + FVector(120.0, -190.0, 80.0);
 		}
 		SetActorLocationAndRotation(View, (Target - View).Rotation());
 	}
+}
+
+FVector AWS2ArenaCamera::ConstrainThirdPerson(const FVector& PlayerWorld, const FVector& DesiredView) const
+{
+	if (!Arena.IsValid())
+	{
+		return DesiredView;
+	}
+	const AWS2Arena& A = *Arena;
+	constexpr float CameraRadius = 22.f;
+	// Cover pieces stay below the lens; perimeter walls, houses and tall moving
+	// walls would clip or hide the player, so the lens stays in front of them.
+	constexpr float MinBlockHeight = 110.f;
+	constexpr double PivotHeight = 170.0;
+	const FVector Pivot = PlayerWorld + FVector(0.0, 0.0, PivotHeight);
+	const FVector2D P0 = A.WorldToArena(FVector2D(PlayerWorld.X, PlayerWorld.Y));
+	const FVector2D P1 = A.WorldToArena(FVector2D(DesiredView.X, DesiredView.Y));
+	const FVector2D Delta = P1 - P0;
+	float T = 1.f;
+	// Keep the lens inside the perimeter walls (same 70 unit wall margin as gameplay).
+	const float Margin = 70.f + CameraRadius;
+	const float MinX = Margin;
+	const float MaxX = A.GetExtent().X - Margin;
+	const float MinY = Margin;
+	const float MaxY = A.GetExtent().Y - Margin;
+	const auto ClipBound = [&T](float Origin, float Dir, float Min, float Max)
+	{
+		if (Dir > KINDA_SMALL_NUMBER)
+		{
+			T = FMath::Min(T, (Max - Origin) / Dir);
+		}
+		else if (Dir < -KINDA_SMALL_NUMBER)
+		{
+			T = FMath::Min(T, (Min - Origin) / Dir);
+		}
+	};
+	ClipBound(P0.X, Delta.X, MinX, MaxX);
+	ClipBound(P0.Y, Delta.Y, MinY, MaxY);
+	const float SegmentLength = FMath::Max(1.f, static_cast<float>(Delta.Size()));
+	for (const AWS2Arena::FBlock& Block : A.Blocks)
+	{
+		if (Block.Height < MinBlockHeight)
+		{
+			continue;
+		}
+		float TEnter = 0.f;
+		float TExit = 1.f;
+		bool bHit = true;
+		for (int32 Axis = 0; Axis < 2 && bHit; ++Axis)
+		{
+			const double Origin = Axis == 0 ? P0.X : P0.Y;
+			const double Dir = Axis == 0 ? Delta.X : Delta.Y;
+			const double Lo = (Axis == 0 ? Block.Min.X : Block.Min.Y) - CameraRadius;
+			const double Hi = (Axis == 0 ? Block.Max.X : Block.Max.Y) + CameraRadius;
+			if (FMath::Abs(Dir) < 1e-6)
+			{
+				if (Origin < Lo || Origin > Hi)
+				{
+					bHit = false;
+				}
+				continue;
+			}
+			double T1 = (Lo - Origin) / Dir;
+			double T2 = (Hi - Origin) / Dir;
+			if (T1 > T2)
+			{
+				Swap(T1, T2);
+			}
+			TEnter = FMath::Max(TEnter, static_cast<float>(T1));
+			TExit = FMath::Min(TExit, static_cast<float>(T2));
+			if (TEnter > TExit)
+			{
+				bHit = false;
+			}
+		}
+		if (bHit && TEnter <= T && TExit >= 0.f)
+		{
+			// Stop just before the inflated face; the camera never jumps to the
+			// far side of a wall or house.
+			T = FMath::Clamp(TEnter - 6.f / SegmentLength, 0.f, T);
+		}
+	}
+	T = FMath::Clamp(T, 0.f, 1.f);
+	if (T >= 0.999f)
+	{
+		return DesiredView;
+	}
+	FVector Clipped = Pivot + (DesiredView - Pivot) * static_cast<double>(T);
+	// In front of a wall or house the lens cannot stay 430 units behind the
+	// player. Lift it as it closes in so the view looks down on the player
+	// instead of sitting inside the character.
+	Clipped.Z += (1.0 - static_cast<double>(T)) * 140.0;
+	return Clipped;
 }
 
 void AWS2ArenaCamera::ToggleThirdPerson()
