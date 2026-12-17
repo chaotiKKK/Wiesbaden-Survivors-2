@@ -50,9 +50,11 @@ Balance-Arbeit aus 1.1.28 auf.
   (`Build/automation_full_1.1.29.log`).
 - Python-Checker: `weapon_balance.py --check`, `check_wave_balance.py`,
   `check_progression.py`, `check_cpp_balance.py` und
-  `test_melee_balance_data.py` bestanden. `check_doves_and_darts.py` meldet
-  weiterhin die drei bekannten Dart-Look-Abweichungen (Körper plus kurzer
-  Trail, gedimmter Trail, Wake-Erkennung).
+  `test_melee_balance_data.py` bestanden. `check_doves_and_darts.py` meldete
+  damals drei bekannte Dart-Look-Abweichungen (Körper plus kurzer Trail,
+  gedimmter Trail, Wake-Erkennung); am 17.12.2026 wurden die Prüfungen auf den
+  aktuellen Stand 1.1.36 nachgezogen, alle drei Werkzeugprüfungen laufen mit
+  Exit 0.
 - Release-Build und Paket: siehe Abschnitt „Pakete“ nach dem Lauf.
 
 ## Bekannte Grenzen

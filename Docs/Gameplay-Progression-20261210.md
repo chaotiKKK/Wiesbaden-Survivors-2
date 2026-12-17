@@ -66,7 +66,9 @@ Geänderte Dateien: `WS2Progression.h/.cpp` (neu), `WS2ProgressionTest.cpp` (neu
 
 `python Tools/check_progression.py` → **PASS**, Exit 0. Bericht:
 `Build/progression-check.md` (gitignored). Simuliert mit den **gemessenen** 68 Karten
-eines echten Laufs.
+eines echten Laufs. Hinweis 17.12.2026: Das Werkzeug liest inzwischen die
+Spät-Horden-HP der 1.1.36-Balance und den aktuellen Spawnplan; die Tabellen in
+diesem Abschnitt beschreiben den ursprünglichen 10.12.-Stand.
 
 ### Drei Builds nach 68 Karten
 

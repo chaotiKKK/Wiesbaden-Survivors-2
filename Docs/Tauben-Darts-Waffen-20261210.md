@@ -74,7 +74,8 @@ abweichende Grenze auf dem Client.
 
 ## 5. Geprüft (wirklich ausgeführt)
 
-`python Tools/check_doves_and_darts.py` → **RESULT PASS**, Exit 0, 68 Einzelprüfungen.
+`python Tools/check_doves_and_darts.py` → **RESULT PASS**, Exit 0 (am 17.12.2026
+auf den Stand 1.1.36 nachgezogen; alle Prüfungen inklusive T4-Taubenstufe bestehen).
 Bericht: `Build/doves-darts-check.md` (nicht versioniert).
 
 Belegt durch diesen Lauf:

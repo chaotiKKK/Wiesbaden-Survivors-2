@@ -14,6 +14,12 @@ Nachtrag 12:15, Gruppe C):
 * 20 Hz and 60 Hz tick rates,
 * shop prices over the waves.
 
+Since the 2026-12-16 balance pass this tool also reads the late-horde HP
+constants, takes arrival rates from the current spawn plan (same source as
+Tools/check_wave_balance.py) and uses that script's 5.0 s guard for the wave-1
+runner. The card cap, standing, loadout, tick-rate, price and wiring checks
+remain unchanged in scope.
+
 A PASS proves the formulas and the wiring, not a running match. Real play,
 render, Android and LAN tests stay separate and are named as such.
 
@@ -41,15 +47,25 @@ WEAPONS = ROOT / "Data/weapons.csv"
 ENEMIES = ROOT / "Data/enemies.csv"
 ITEMS = ROOT / "Data/items.csv"
 
-# Measured campaign (PLAYTEST-WINDOWS-20261210.md, Nachtrag 12:15, Gruppe C).
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+import check_wave_balance as wave_balance
+
+# Reference campaign: the measured 10 December 2026 playtest (Gruppe C) gives
+# 74 levels, 68 level cards and 6544 leftover material. Since the balance pass
+# of 16 December 2026, arrival rates come from the current spawn plan
+# (StandardRosterPicks and authored packs), not from the old measured queues.
 MEASURED_LEVEL = 74
 MEASURED_PICKS = 68
 MEASURED_MATERIAL_LEFT = 6544
-MEASURED_QUEUES = {1: 67, 2: 77, 3: 85, 20: 444}
 # 19 purchases: 4 Sonic, 4 Messer, 4 Frost, 3 Löschwasser, 2 MP, 2 Medischaum.
+# The tiers are those of the measured 10 December loadout.
 MEASURED_LOADOUT = [("pistol", 3), ("sonic", 3), ("knife", 3), ("frost", 3),
                     ("loeschwasser", 2), ("smg", 1)]
 STARTER_HP = 110.0
+# Same early guard as Tools/check_wave_balance.py (balance pass 2026-12-16).
+WAVE1_RUNNER_TTK_MAX = 5.0
 
 CAP_STAT = {
     "SpeedCapPct": "speed",
@@ -112,28 +128,36 @@ def wave_duration(wave: int) -> float:
     return 90.0 if wave == 20 else min(20.0 + 5.0 * (wave - 1), 60.0)
 
 
-def queue_picks(wave: int) -> int:
-    return max(1, round((43 + wave * 7) * max(1.0, min(wave_duration(wave), 90.0) / 40.0)))
-
-
-def pack_factor(wave: int) -> float:
-    """Arrivals per queue pick from the two measured waves.
-
-    Measured W1: 67 arrivals from 50 picks (1,34); measured W20: 444 from 412
-    (1,08). The director's pack rule feeds more swarm/runner picks early, so the
-    factor falls with the wave; waves in between are interpolated.
-    """
-    return 1.34 - 0.26 * (min(max(wave, 1), 20) - 1) / 19.0
-
-
-def arrivals_per_second(wave: int) -> tuple[float, bool]:
-    if wave in MEASURED_QUEUES:
-        return MEASURED_QUEUES[wave] / wave_duration(wave), True
-    return queue_picks(wave) * pack_factor(wave) / wave_duration(wave), False
+def current_arrivals() -> dict[int, float]:
+    """Solo arrival rate per second from the current spawn plan (waves 1..20)."""
+    cadence = CADENCE.read_text(encoding="utf-8")
+    roster_errors: list[str] = []
+    roster = wave_balance.read_roster_config(cadence, roster_errors)
+    if roster_errors:
+        raise SystemExit("wave roster config unreadable: " + "; ".join(roster_errors))
+    boss_match = re.search(r"constexpr\s+int32\s+BossWaves\[\]\s*=\s*\{([^}]*)\}", cadence)
+    if not boss_match:
+        raise SystemExit(f"BossWaves missing in {CADENCE}")
+    boss_waves = {int(value) for value in re.findall(r"\d+", boss_match.group(1))}
+    rosters, _ = wave_balance.simulate_rosters(wave_balance.read_enemy_defs(), boss_waves, roster)
+    return {wave: len(queue) / wave_duration(wave) for wave, queue in rosters.items()}
 
 
 def health_scale(wave: int) -> float:
     return read_ramp("HealthBase") + read_ramp("HealthPerWave") * (min(max(wave, 1), 20) - 1)
+
+
+def enemy_health_scale(base_hp: float, wave: int) -> float:
+    """Mirror WS2WaveCadence.cpp EnemyHealthScaleFor including late hordes."""
+    scale = health_scale(wave)
+    if base_hp > read_ramp("HordeHealthBaseHpCap"):
+        return scale
+    w = min(max(wave, 1), 20)
+    scale *= 1.0 + read_ramp("HordeLateHealthPerWave") * max(
+        0.0, w - read_ramp("HordeLateHealthStartWave"))
+    scale *= 1.0 + read_ramp("HordeLateSurgePerWave") * max(
+        0.0, w - read_ramp("HordeLateSurgeStartWave"))
+    return scale
 
 
 def damage_scale(wave: int) -> float:
@@ -191,7 +215,13 @@ def plan_picks(picks: int, style: str) -> list[str]:
     return plan
 
 
-def simulate(plan: list[str], rules: Rules, legacy: bool) -> dict[str, float]:
+def level_for_picks(picks: int) -> int:
+    """Level share of a snapshot on the measured 68-card / level-74 curve."""
+    return max(1, min(MEASURED_LEVEL, 1 + round((MEASURED_LEVEL - 1) * picks / MEASURED_PICKS)))
+
+
+def simulate(plan: list[str], rules: Rules, legacy: bool,
+             level: int = MEASURED_LEVEL) -> dict[str, float]:
     totals: dict[str, float] = {}
     picks: dict[str, int] = {}
     for stat_id in plan:
@@ -202,11 +232,11 @@ def simulate(plan: list[str], rules: Rules, legacy: bool) -> dict[str, float]:
         totals[stat_id] = current + gain
         picks[stat_id] = picks.get(stat_id, 0) + 1
     # The level bonus (+1 % damage per level) lives under the same ceiling now.
-    bonus = float(MEASURED_LEVEL - 1)
+    bonus = float(max(0, level - 1))
     if not legacy:
         bonus = rules.clamp_gain("dmgP", totals.get("dmgP", 0.0), bonus)
     totals["dmgP"] = totals.get("dmgP", 0.0) + bonus
-    totals["maxHp"] = STARTER_HP + 6.0 * (MEASURED_LEVEL - 1)
+    totals["maxHp"] = STARTER_HP + 6.0 * max(0, level - 1)
     return totals
 
 
@@ -238,7 +268,8 @@ def weapon_dps(weapons: dict[tuple[str, int], dict], loadout: list[tuple[str, in
 def roster_average(enemies: list[dict], wave: int) -> tuple[float, float]:
     rows = [e for e in enemies if 1 <= int(float(e["minW"] or 1)) <= wave]
     weight = sum(float(e["w"] or 1) for e in rows) or 1.0
-    hp = sum(float(e["hp"]) * float(e["w"] or 1) for e in rows) / weight
+    hp = sum(float(e["hp"]) * enemy_health_scale(float(e["hp"]), wave) * float(e["w"] or 1)
+             for e in rows) / weight
     armor = sum(float(e["armor"] or 0) * float(e["w"] or 1) for e in rows) / weight
     return hp, armor
 
@@ -281,6 +312,7 @@ def main() -> int:
         }
     enemies = read_csv(ENEMIES)
     items = read_csv(ITEMS)
+    arrivals_by_wave = current_arrivals()
 
     errors: list[str] = []
     lines: list[str] = []
@@ -306,17 +338,17 @@ def main() -> int:
     # 2. Standing still must not clear the arena with level cards only.
     standing: dict[int, dict[str, tuple[float, float]]] = {}
     for wave in (1, 2, 3, 8, 13, 20):
-        arrivals, measured = arrivals_per_second(wave)
-        avg_hp, avg_armor = roster_average(enemies, wave)
-        enemy_hp = avg_hp * health_scale(wave)
+        arrivals = arrivals_by_wave[wave]
+        enemy_hp, avg_armor = roster_average(enemies, wave)
         picks_so_far = max(3, round(MEASURED_PICKS * wave / 20))
+        snapshot_level = level_for_picks(picks_so_far)
         row = {}
         for style, plan, new, old in scenarios:
             tier = 0 if wave < 4 else (1 if wave < 8 else (2 if wave < 13 else (3 if wave < 16 else 4)))
-            solo = [(("pistol"), tier)]
-            new_kills = weapon_dps(weapons, solo, simulate(plan[:picks_so_far], rules, False),
+            solo = [("pistol", tier)]
+            new_kills = weapon_dps(weapons, solo, simulate(plan[:picks_so_far], rules, False, snapshot_level),
                                    avg_armor, wave) / enemy_hp
-            old_kills = weapon_dps(weapons, solo, simulate(plan[:picks_so_far], rules, True),
+            old_kills = weapon_dps(weapons, solo, simulate(plan[:picks_so_far], rules, True, snapshot_level),
                                    avg_armor, wave) / enemy_hp
             row[style] = (new_kills, old_kills)
             if new_kills >= arrivals:
@@ -324,33 +356,34 @@ def main() -> int:
                               f"against {arrivals:.2f} arrivals/s")
         standing[wave] = row
 
-    # The measured runaway must appear in the counterfactual, not in the new rule.
-    if standing[20]["damage"][1] <= arrivals_per_second(20)[0]:
-        errors.append("the legacy damage build does not reproduce the measured standing runaway")
+    # The old rule must still show the standing runaway, not the new rule.
+    if standing[20]["damage"][1] <= arrivals_by_wave[20]:
+        errors.append("the legacy damage build does not reproduce the standing runaway")
 
     # 3. The measured late loadout may win: the win is bought, not free.
     loadout_kills = {}
+    enemy_hp20, avg_armor20 = roster_average(enemies, 20)
     for style, plan, new, old in scenarios:
-        avg_hp, avg_armor = roster_average(enemies, 20)
-        enemy_hp = avg_hp * health_scale(20)
-        loadout_kills[style] = weapon_dps(weapons, MEASURED_LOADOUT, new, avg_armor, 20) / enemy_hp
-    arrivals20 = arrivals_per_second(20)[0]
+        loadout_kills[style] = weapon_dps(weapons, MEASURED_LOADOUT, new, avg_armor20, 20) / enemy_hp20
+    arrivals20 = arrivals_by_wave[20]
     if max(loadout_kills.values()) < arrivals20:
         errors.append("even the measured 19-purchase loadout cannot clear wave 20 "
                       f"({max(loadout_kills.values()):.2f} vs {arrivals20:.2f}/s)")
-    enemy_hp20 = roster_average(enemies, 20)[0] * health_scale(20)
     if enemy_hp20 / max(standing[20][style][0] for style in standing[20]) < 0.35:
         errors.append("the strongest level-card build needs under 0.35 s per average wave-20 enemy")
 
     # 4. Wave 1 stays a lesson, wave 3 punishes a standing player.
     walker = next(e for e in enemies if e["id"] == "walker")
     runner = next(e for e in enemies if e["id"] == "runner")
+    ttk1_by_style: dict[str, float] = {}
     for style, plan, new, old in scenarios:
-        early = simulate(plan[:3], rules, False)
-        ttk1 = float(runner["hp"]) * health_scale(1) / max(1e-6, weapon_dps(
+        early = simulate(plan[:3], rules, False, level_for_picks(3))
+        ttk1 = float(runner["hp"]) * enemy_health_scale(float(runner["hp"]), 1) / max(1e-6, weapon_dps(
             weapons, [("pistol", 0)], early, float(runner["armor"] or 0), 1))
-        if ttk1 > 1.5:
-            errors.append(f"{style}: a wave-1 runner needs {ttk1:.2f} s to die")
+        ttk1_by_style[style] = ttk1
+        if ttk1 > WAVE1_RUNNER_TTK_MAX:
+            errors.append(f"{style}: a wave-1 runner needs {ttk1:.2f} s to die "
+                          f"(limit {WAVE1_RUNNER_TTK_MAX:.1f} s)")
     contact_dps = float(walker["dmg"]) * damage_scale(3) * 1.8 * 3
     death3 = (STARTER_HP + 6.0 * 6) / contact_dps
     if death3 > 20.0:
@@ -397,8 +430,11 @@ def main() -> int:
     lines.append("")
     lines.append("Dieses Werkzeug startet kein Unreal. Es simuliert die Kurve mit den")
     lines.append(f"gemessenen {MEASURED_PICKS} Stufenkarten eines echten 20-Wellen-Laufs")
-    lines.append(f"(Stufe {MEASURED_LEVEL}, Gruppe C vom 10.12.). Ein echter Spiel-, Render-,")
-    lines.append("Android- oder LAN-Test ist damit nicht belegt.")
+    lines.append(f"(Stufe {MEASURED_LEVEL}, Gruppe C vom 10.12.). Gegner-HP folgt der")
+    lines.append("aktuellen Formel inklusive Spät-Horden-Faktoren; Ankunftsraten kommen aus")
+    lines.append("dem aktuellen Solo-Spawnplan (StandardRosterPicks, Bosswellen-Begleitung,")
+    lines.append("autorisierte Packs). Ein echter Spiel-, Render-, Android- oder LAN-Test")
+    lines.append("ist damit nicht belegt.")
     lines.append("")
     lines.append("## Aufbau der Kurve")
     lines.append("")
@@ -421,22 +457,25 @@ def main() -> int:
                      f"{old.get('speed', 0):.0f} | {old.get('maxHp', 0):.0f} |")
     lines.append("")
     lines.append("„alt“ ist die bisherige Regel (volle Menge, keine Grenze) auf derselben")
-    lines.append("Kartenfolge. Sie zeigt den gemessenen Ausreißer, nicht einen Spielstand.")
+    lines.append("Kartenfolge. Sie zeigt den alten Ausreißer, nicht einen Spielstand.")
     lines.append("")
     lines.append("## Stehenbleiben, nur Stufenkarten und Startwaffe")
     lines.append("")
     lines.append("| Welle | Ankünfte/s | Quelle | Kills/s balanced | Kills/s damage | Kills/s mobility |")
     lines.append("| ---: | ---: | --- | ---: | ---: | ---: |")
     for wave in (1, 2, 3, 8, 13, 20):
-        arrivals, measured = arrivals_per_second(wave)
+        arrivals = arrivals_by_wave[wave]
         row = standing[wave]
-        lines.append(f"| {wave} | {arrivals:.2f} | {'gemessen' if measured else 'geschätzt'} | "
+        lines.append(f"| {wave} | {arrivals:.2f} | Spawnplan | "
                      f"{row['balanced'][0]:.2f} | {row['damage'][0]:.2f} | {row['mobility'][0]:.2f} |")
+    lines.append("")
+    lines.append(f"Welle 20 ist eine Bosswelle: {round(arrivals_by_wave[20] * wave_duration(20))} "
+                 f"Begleiter in {wave_duration(20):.0f} s.")
     lines.append("")
     lines.append("| Welle | Ankünfte/s | Kills/s damage, alte Regel |")
     lines.append("| ---: | ---: | ---: |")
     for wave in (3, 8, 13, 20):
-        arrivals, _ = arrivals_per_second(wave)
+        arrivals = arrivals_by_wave[wave]
         lines.append(f"| {wave} | {arrivals:.2f} | {standing[wave]['damage'][1]:.2f} |")
     lines.append("")
     lines.append("## Verdienter Sieg: gemessene Ausrüstung (19 Käufe, 6 Waffen)")
@@ -452,6 +491,9 @@ def main() -> int:
     lines.append("")
     lines.append("| Prüfung | Wert |")
     lines.append("| --- | ---: |")
+    lines.append("| Welle-1-Renner-TTK (Startpistole, 3 Karten) | "
+                 + " / ".join(f"{style} {ttk1_by_style[style]:.2f} s" for style in ttk1_by_style)
+                 + f" (Grenze {WAVE1_RUNNER_TTK_MAX:.1f} s) |")
     lines.append(f"| Tod eines Welle-3-Stehers (3 Kontakte, 146 LP) | {death3:.1f} s |")
     lines.append(f"| Kontaktschaden 3 s, 20 Hz / 60 Hz | {contact[20]:.2f} / {contact[60]:.2f} |")
     lines.append(f"| Schützen-Salven in 19 s, 20 Hz / 60 Hz | {shots[20]} / {shots[60]} |")

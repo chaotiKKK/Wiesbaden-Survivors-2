@@ -34,8 +34,14 @@ Waffen-Content-Proof `-ws2arms=1`: 225/225 Stufen gefeuert, davon 45 T4
 (`Build/t4_proof/weapon_matrix.json`). Python-Gates grün:
 `weapon_balance.py --check` (`PASS 45 weapons, 225 tiers`), 7
 `WeaponBalanceGateTests`, `check_cpp_balance.py`, `check_wave_balance.py`.
-`check_progression.py` und `check_doves_and_darts.py` bleiben vorbestehend rot
-und außerhalb des Release-Gates.
+Auf den Stand 1.1.36 nachgezogen (17.12.2026, nur Werkzeuge/Doku/lokaler
+`Dist`-Spiegel, kein neuer Release): `Tools/check_progression.py` → PASS
+(`Build/progression-check.md`), `Tools/check_doves_and_darts.py` → `RESULT PASS`
+(`Build/doves-darts-check.md`), `Tools/check_release_workflow.py` →
+`RELEASE_WORKFLOW_PREFLIGHT_OK` inklusive Android-Gate für
+`Dist/Android-1.1.36` (Spiegel von `D:/WS2-Android-1.1.36`).
+Nachkontrolle 17.12.2026: Automationstests erneut 124/124 Success, 0 Fail
+(`Build/automation_full_1.1.36_verify.log`, Zeile 5231).
 
 **Veröffentlicht:** `RELEASE_ALL_OK v1.1.36 published and verified (7 assets)`
 (`Build/release_all_1.1.36_publish.log`, Exit 0; Windows, Android, Debug-Symbole,

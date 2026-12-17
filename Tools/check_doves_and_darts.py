@@ -8,12 +8,14 @@ tables and then checks the rules numerically:
   players), not per volley or per weapon;
 * automatic aiming stops at the weapon's own reach: a 470-unit weapon does not
   pick an enemy at 480 units, while the maintained stream keeps its longer reach;
+  automatic fire and manual input use the same bounded target selector;
 * a dart arrives at the same time at 20 Hz and 60 Hz, and one frame of a 20 Hz
   sweep bounds the position error;
 * the twelve-dart ultimate keeps one flight time for cue and impact, and every
   lane starts and lands in the same window;
 * the new visuals stay small: the dove look has at most three parts, the dart
-  two, and no new texture is loaded per projectile.
+  exactly two (one authored body plus one explicit narrow, bright trail), and no
+  new texture is loaded per projectile.
 
 A PASS proves the formulas, the data and the wiring. It is not a running match.
 A real Unreal run, LAN session and Android build stay separate and must be
@@ -173,12 +175,27 @@ def check_dove_cap_runtime(cap: int) -> None:
 
 def check_auto_aim_reach() -> None:
     weapon = read(WEAPON_CPP)
-    target_range = re.search(r"float TargetRange = ([^;]+);", weapon)
+    tick = weapon.split("void UWS2WeaponComponent::TickComponent(", 1)[-1].split(
+        "void UWS2WeaponComponent::FireFromInput()", 1)[0]
+    manual = weapon.split("void UWS2WeaponComponent::FireFromInput()", 1)[-1].split(
+        "void UWS2WeaponComponent::FireProofOnce()", 1)[0]
+    target_range = re.search(r"float TargetRange = ([^;]+);", tick)
     expression = target_range.group(1).strip() if target_range else ""
     check(expression == "bHose ? Range * 1.4f : Range",
           f"auto-aim range is the weapon range, with only the stream keeping 1.4x (got: {expression})")
-    reaches = re.findall(r"Range \* 1\.4f", weapon)
-    check(len(reaches) == 1, f"exactly one 1.4x reach remains, in the stream branch (found {len(reaches)})")
+    tick_reaches = [line.strip() for line in tick.splitlines() if "Range * 1.4f" in line]
+    check(tick_reaches == ["float TargetRange = bHose ? Range * 1.4f : Range;"],
+          "auto-fire keeps exactly one 1.4x reach, in the stream branch "
+          f"(found {len(tick_reaches)})")
+    manual_range = re.search(r"float TargetRange = ([^;]+);", manual)
+    manual_expression = manual_range.group(1).strip() if manual_range else ""
+    check(manual_expression == 'Kind == TEXT("stream") ? Range * 1.4f : Range',
+          "manual input range is the weapon range, with only the stream keeping 1.4x "
+          f"(got: {manual_expression})")
+    all_reaches = [line.strip() for line in weapon.splitlines() if "Range * 1.4f" in line]
+    check(len(all_reaches) == 2 and all("TargetRange" in line for line in all_reaches),
+          "the only 1.4x target reaches are the auto-fire and manual stream branches "
+          f"(found {len(all_reaches)})")
 
     pawn = read(PAWN_CPP)
     finder = pawn.split("void AWS2PlayerPawn::FindTarget()", 1)[-1][:2200]
@@ -188,8 +205,10 @@ def check_auto_aim_reach() -> None:
     check("LastMoveDirection" in finder, "without a target in reach the aim follows the movement direction")
     check("MaxTurnDegreesPerSecond" in finder, "the aim turns at a limited rate instead of snapping sideways")
 
-    manual = weapon.split("void UWS2WeaponComponent::FireFromInput()", 1)[-1][:1200]
-    check("FindNearestEnemy(From, GetRange(), Target)" in manual,
+    uses_weapon_range = "const float Range = GetRange();" in manual
+    uses_selector = ("SelectAutoAimTarget(From, TargetRange, GetAutoAimClearance(TierData), "
+                     "bMelee || bAura, Target, nullptr, 0)" in manual)
+    check(uses_weapon_range and uses_selector and "StartDartThrow(From, Target, true);" in manual,
           "a manual dart throw leans only on a target inside the weapon's reach")
 
     # Numeric contract of FindNearestEnemy: dist >= MaxRange is rejected.
@@ -277,65 +296,73 @@ def check_volley_presentation() -> None:
 def check_dove_and_dart_looks() -> None:
     render = read(RENDER_CPP)
 
-    def look_parts(name: str) -> int:
+    def look_window(name: str) -> str:
         start = render.find(f'TEXT("{name}")')
         if start < 0:
-            return -1
+            return ""
         end = render.find("});", start)
-        window = render[start:end + 3 if end > 0 else len(render)]
-        # Every part carries exactly one rounded flag.
-        return len(re.findall(r",\s*(?:true|false)\b", window))
+        return render[start:end + 3 if end > 0 else len(render)]
+
+    def look_parts(name: str) -> int:
+        window = look_window(name)
+        if not window:
+            return -1
+        # Every part starts with its offset vector: two opening braces for a
+        # later part and three for the first part (array + part + vector).
+        return len(re.findall(r"\{\{\{?-?[0-9]", window))
 
     parts = look_parts("dove")
     check(0 < parts <= 3, f"the dove look uses at most three instanced parts (found {parts})")
+    dart_window = look_window("fletched_dart")
     dart_parts = look_parts("fletched_dart")
     check(dart_parts == 2, f"the dart look is body plus one short trail (found {dart_parts} parts)")
-    check('0, 0.44f, true' in render or "0, 0.44f, true" in render,
-          "the dart trail is drawn dim, so it stays a hint and not a beam")
+    check("{{-18.0, 0.0}, {26.0, 4.2}, 0, 0.90f, true, nullptr, true}" in dart_window,
+          "the dart trail is one narrow, bright flight line explicitly marked as trail")
+    check('{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}' in dart_window,
+          "the dart body stays a separate authored dart mesh")
     check("LoadObject<UTexture2D>" not in render, "no texture is loaded for the new projectile looks")
     check(render.count("LoadObject<UStaticMesh>") == 1, "both looks reuse the existing instanced mesh path")
 
     check("MaxParts = 3" in render, "the part budget stays at three per projectile")
-    check("const bool bWake = Part.Brightness < 0.80f;" in render,
-          "a dim part is treated as a wake even in an authored look (dart trail)")
+    check("const bool bWake = Part.bTrail;" in render,
+          "the wake flag follows the explicit bTrail marker, not brightness")
+    check("const double ReadabilityScale = bAuthoredPart ? 1.0 : (Part.Brightness < 0.80f) ? 0.58 : 0.92;" in render,
+          "authored parts keep full readability while un-authored dim parts stay smaller")
 
 
 def check_dove_dps() -> None:
-    """Damage per second before and after the three-dove cap."""
-    # tier: (pellets, damage, cooldown)
-    tiers = {
-        0: (3, 5.4, 0.62),
-        1: (4, 8.4, 0.58),
-        2: (5, 13.8, 0.54),
-        3: (6, 22.2, 0.50),
-    }
+    """Damage per second before and after the three-dove cap (current CSV tiers)."""
     cap = 3
+    tiers = []
+    for row in weapon_rows().get("taubenschwarm", []):
+        extras = json.loads(row["extras"]) if row["extras"] else {}
+        tiers.append((int(row["tier"]), int(extras.get("pellets", 1)),
+                      float(row["damage"]), float(row["cooldown"])))
+    tiers.sort()
+    check(len(tiers) >= 4 and [tier for tier, _, _, _ in tiers] == list(range(len(tiers))),
+          f"dove tiers are present and contiguous in Data/weapons.csv ({len(tiers)} tiers)")
     say("")
     say("tier pellets damage cooldown | uncapped DPS | capped DPS (max 3) | change")
-    uncapped0 = None
-    for tier, (pellets, damage, cooldown) in tiers.items():
+    capped_losses = 0
+    for tier, pellets, damage, cooldown in tiers:
         uncapped = pellets * damage / cooldown
         capped = min(pellets, cap) * damage / cooldown
         change = (capped / uncapped - 1.0) * 100.0
-        if tier == 0:
-            uncapped0 = uncapped
         say(f"  {tier}     {pellets}      {damage}      {cooldown:.2f}     | "
             f"{uncapped:8.1f}      | {capped:8.1f}            | {change:+6.1f}%")
+        if pellets <= cap:
+            check(abs(capped - uncapped) < 1e-9,
+                  f"tier {tier}: {pellets} pellets stay below the cap and keep full DPS")
+        else:
+            capped_losses += 1
+            check(capped < uncapped,
+                  f"tier {tier}: the cap lowers raw damage per second "
+                  f"({capped:.1f} < {uncapped:.1f})")
     say("")
-    # Tier 0 is unaffected: it already fires three pellets.
-    check(round(tiers[0][0] * tiers[0][1] / tiers[0][2], 1) ==
-          round(min(tiers[0][0], cap) * tiers[0][1] / tiers[0][2], 1),
-          "tier 0 keeps its full damage per second (3 pellets, no cap loss)")
-    # Higher tiers lose raw pellet count, and therefore raw damage per second.
-    for tier in (1, 2, 3):
-        pellets, damage, cooldown = tiers[tier]
-        uncapped = pellets * damage / cooldown
-        capped = min(pellets, cap) * damage / cooldown
-        check(capped < uncapped,
-              f"tier {tier}: the cap lowers raw damage per second "
-              f"({capped:.1f} < {uncapped:.1f})")
+    check(capped_losses > 0,
+          "higher dove tiers exceed the cap and lose raw damage per second")
     check(True, "the three-dove cap is a readability rule, not a damage buff; "
-               "higher tiers lose 25/40/50% raw DPS unless rebalanced")
+               "higher tiers lose raw DPS unless rebalanced")
 
 
 def main() -> int:

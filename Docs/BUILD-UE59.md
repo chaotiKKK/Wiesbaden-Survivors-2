@@ -258,12 +258,12 @@ erneut und verlangt identische Archiv-Hashes. Das ist die belastbare
 Reproduzierbarkeitsprüfung für die ZIPs; sie ersetzt keine Bitgleichheit der
 Engine-/Compiler-Ausgabe.
 
-Die vorhandene Verify-Kette ist derzeit **rot**: `check_release_workflow.py`
-und `package_windows_release.py --check-docs` finden in `Dist/` den
-0.6.0-Beta1-/9.9.9-Teststand, während README/AGENTS 1.0.0-Brandmauer nennen.
-Das ist ein vorbestehender Repository-Zustand, nicht durch die
-Buildumgebungs-Wiederherstellung verursacht; vor einem Release muss er separat
-bereinigt werden.
+Die Verify-Kette war am 8. Dezember 2026 rot: `check_release_workflow.py` und
+`package_windows_release.py --check-docs` fanden in `Dist/` den
+0.6.0-Beta1-/9.9.9-Teststand, während README/AGENTS 1.0.0-Brandmauer nannten.
+Dieser Zustand ist behoben: auf dem Stand 1.1.36 (17.12.2026) melden
+`package_windows_release.py --check-docs` wieder `DOC_ARTIFACTS_OK` und
+`Tools/check_release_workflow.py` wieder `RELEASE_WORKFLOW_PREFLIGHT_OK`.
 
 ## 6. Was bei diesem Lauf nicht gemacht wurde
 

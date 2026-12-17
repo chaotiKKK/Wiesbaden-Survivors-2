@@ -669,13 +669,22 @@ def check_documented_artifacts() -> None:
           "match the packaged Dist artifacts")
 
 
+def current_project_version() -> str:
+    text = (ROOT / "Config" / "DefaultGame.ini").read_text(encoding="utf-8-sig")
+    match = re.search(r"^\s*ProjectVersion\s*=\s*([0-9][0-9A-Za-z._-]*)\s*$", text, re.M)
+    if not match:
+        fail("ProjectVersion missing in Config/DefaultGame.ini")
+    return match.group(1)
+
+
 def check_android_artifact() -> None:
-    """When an Android APK is present, run the matching release gate."""
+    """When an Android APK is present, run the gate for the current project version."""
     packages = sorted((ROOT / "Dist").glob("WiesbadenSurvivors2-*-Android-arm64.apk"))
     if not packages:
         return
+    version = current_project_version()
     completed = subprocess.run(
-        [sys.executable, str(ROOT / "Tools" / "check_android_release.py")],
+        [sys.executable, str(ROOT / "Tools" / "check_android_release.py"), "--version", version],
         cwd=str(ROOT), capture_output=True, text=True, timeout=300,
     )
     output = ((completed.stdout or "") + (completed.stderr or "")).strip()

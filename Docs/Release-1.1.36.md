@@ -62,9 +62,10 @@ Waffe und kein neues Asset.
   Tools.test_release_flow.WeaponBalanceGateTests -v` → 7 Tests OK;
   `python Tools/check_cpp_balance.py` → `balanced`; `python
   Tools/check_wave_balance.py --out Build/gameplay-balance-check_t4.md` → PASS.
-  Vorbestehend rot und nicht Teil des Release-Gates:
-  `Tools/check_progression.py` (4 Fehler, auf HEAD reproduziert) und
-  `Tools/check_doves_and_darts.py`.
+  Beim Release vorbestehend rot, am 17.12.2026 auf den Stand 1.1.36
+  nachgezogen und jetzt mit Exit 0: `Tools/check_progression.py`,
+  `Tools/check_doves_and_darts.py` und `Tools/check_release_workflow.py`
+  (Android-Gate für `Dist/Android-1.1.36`).
 - Windows Shipping, Editor und BuildCookRun: `RELEASE_BUILD_OK steps=3 attempts=3 waited=0s`,
   `BUILD SUCCESSFUL` (`Build/release_all_1.1.36_local.log`), Ausgabe
   `Dist/Release-1.1.36/Windows/WiesbadenSurvivors2.exe`.
@@ -114,8 +115,10 @@ Sidecar und in `SHA256SUMS.txt` bei.
 - **TTK-Ziel aktualisiert.** Das historische Ziel ≤ 4,0 s beruht auf 440,8
   Elite-HP und 43 Waffen; mit 45 Waffen und 904,8 HP liegt der T4-Median bei
   17,15 s (0,79× T3). Einzelheiten in `Docs/Waffen-Weiterentwicklung.md`.
-- Die vorbestehenden Fehler von `Tools/check_progression.py` und
-  `Tools/check_doves_and_darts.py` sind nicht Teil des Release-Gates.
+- Die am 17.12.2026 auf den Stand 1.1.36 nachgezogenen Werkzeugprüfungen
+  `Tools/check_progression.py`, `Tools/check_doves_and_darts.py` und
+  `Tools/check_release_workflow.py` sind nicht Teil des Release-Gates; sie
+  laufen mit Exit 0.
 - Der GitHub-Workflow `windows-release.yml` bleibt auf dem selbst gehosteten
   `unreal-5.8`-Runner stehen und wurde nicht ausgeführt; gebaut und
   veröffentlicht wurde lokal mit UE 5.9 über `Tools/release_all.py`.

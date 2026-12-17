@@ -541,12 +541,11 @@ hp=361.12, time=1103.033; Kills/Spawns 131/319, 804/1177, 1078/1718, 1505/1856,
 - `WS2.Combat.WaveEntry.RimBeats`: **Result={Success}** auf e37/e39
   (`Build/playtest_horde_20261216/waveentry_test_e37.log`).
 - `Tools/check_wave_balance.py`: Exit 0 (`check_wave_balance.log`).
-- `Tools/check_progression.py`: Exit 1 mit 4 Fehlern; identische Ausgabe auf
-  unverändertem HEAD-Stand (isolierter Vergleichslauf in `/tmp/ws2_prog_head`,
-  Logs `check_progression_head.log` und `check_progression_current.log`, Diff
-  nur im Report-Pfad). Die 4 Fehler sind damit belegt vorbestehend:
-  „legacy damage build does not reproduce…“, „balanced/damage/mobility: a
-  wave-1 runner needs 2.37/2.07/2.50 s to die“.
+- `Tools/check_progression.py`: War am 16.12. Exit 1 mit 4 Fehlern
+  („legacy damage build does not reproduce…“, „balanced/damage/mobility: a
+  wave-1 runner needs 2.37/2.07/2.50 s to die“; reproduziert auf unverändertem
+  HEAD-Stand). Am 17.12.2026 auf den Stand 1.1.36 nachgezogen (Spät-Horden-HP,
+  aktueller Spawnplan, 5,0-s-Wellen-1-Grenze) und jetzt Exit 0.
 - Debug-Spam: In allen e39-Traces **0** Zeilen `CAMPAIGN PROOF KITE/BOSS/TIME`;
   Ergebnis-Marker (`WAVE END`, `BOSS DEATH`, `COMPLETE`, `OUTCOME`) bleiben.
 - Grenzen: Proof-Bot mit fester Strategie und Seed 81201, keine menschliche
