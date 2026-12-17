@@ -72,7 +72,11 @@ Sidecar und in `SHA256SUMS.txt` bei.
 
 ## Veröffentlichung
 
-folgt.
+- `RELEASE_ALL_OK v1.1.35 published and verified (7 assets)`
+  (`Build/release_all_1.1.35_publish.log`, Exit 0).
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.35
+- Sieben Assets über die API geprüft: Größe und SHA-256 stimmen mit den lokalen
+  Dateien überein (Windows, Android, Debug-Symbole, Engine-Extras, Prüfsummen).
 
 ## Bekannte Grenzen
 

@@ -28,7 +28,10 @@ package verified` (`D:/WS2-Android-1.1.35/android-package.json`), Update-Simulat
 `WS2.Combat.Boss.ArenaStates` (2679) und
 `WS2.Network.Intermission.IndividualRewardsAndShop` (3774).
 
-**Veröffentlichung:** folgt.
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.35 published and verified (7 assets)`
+(`Build/release_all_1.1.35_publish.log`, Exit 0; Windows, Android, Debug-Symbole,
+Engine-Extras und Prüfsummen). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.35
 
 ## Release 1.1.34 (17. Dezember 2026)
 
