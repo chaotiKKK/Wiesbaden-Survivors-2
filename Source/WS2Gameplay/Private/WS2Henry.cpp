@@ -154,6 +154,7 @@ void AWS2Henry::LoadSkeletalRig()
 	}
 	Rig->SetSkeletalMeshAsset(Mesh);
 	ApplyMeshyHeroMaterial(*Rig);
+	ApplyHenryFurMaterial(*Rig);
 	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
 	const float TargetHeight = 58.6f;
 	const float Scale = TargetHeight / FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
@@ -200,9 +201,10 @@ void AWS2Henry::LoadSkeletalRig()
 	Rig->SetVisibility(true);
 	PlayClip(IdleClip, true);
 	WS2PackageTrace::Write(FString::Printf(
-		TEXT("HENRY RIG mesh=%s bones=%d clips=idle:%d,walk:%d,run:%d,growl:%d,lunge:%d height=%.1f scale=%.3f forwardOffset=%.1f"),
+		TEXT("HENRY RIG mesh=%s bones=%d clips=idle:%d,walk:%d,run:%d,growl:%d,lunge:%d height=%.1f scale=%.3f forwardOffset=%.1f fur=brown material=%s"),
 		*Mesh->GetName(), Mesh->GetRefSkeleton().GetNum(), IdleClip ? 1 : 0, WalkClip ? 1 : 0,
-		RunClip ? 1 : 0, GrowlClip ? 1 : 0, LungeClip ? 1 : 0, TargetHeight, Scale, ForwardOffset));
+		RunClip ? 1 : 0, GrowlClip ? 1 : 0, LungeClip ? 1 : 0, TargetHeight, Scale, ForwardOffset,
+		*GetPathNameSafe(Rig->GetMaterial(0))));
 }
 
 void AWS2Henry::PlayClip(UAnimSequence* Clip, bool bLoop)

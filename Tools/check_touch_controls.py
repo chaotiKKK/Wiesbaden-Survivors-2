@@ -30,6 +30,7 @@ def require(condition, message):
 
 controller = read("Source/WS2Gameplay/Private/WS2PlayerController.cpp")
 controller_header = read("Source/WS2Gameplay/Public/WS2PlayerController.h")
+settings = read("Source/WS2Gameplay/Private/WS2Settings.cpp")
 touch = read("Source/WS2Gameplay/Private/WS2TouchControls.cpp")
 touch_header = read("Source/WS2Gameplay/Public/WS2TouchControls.h")
 tests = read("Source/WS2Gameplay/Private/WS2TouchControlsTest.cpp")
@@ -37,8 +38,12 @@ game_mode = read("Source/WS2Gameplay/Private/WS2GameMode.cpp")
 docs = read("Docs/Touch-Controller-20261209.md")
 
 # Existing controller and shop slap must stay intact.
-require("EKeys::Y, IE_Pressed, this, &AWS2PlayerController::RequestShopSlap" in controller,
-        "keyboard Y is no longer bound to RequestShopSlap")
+require("Bind(EBinding::ShopSlap, &AWS2PlayerController::RequestShopSlap)" in controller,
+        "keyboard shop slap no longer uses the configured ShopSlap binding")
+defaults_match = re.search(r"static const FKey Defaults\[\] = \{(.*?)\};\s*static_assert", settings, re.S)
+default_keys = re.findall(r"EKeys::[A-Za-z0-9_]+", defaults_match.group(1)) if defaults_match else []
+require(len(default_keys) > 8 and default_keys[8] == "EKeys::Y",
+        "default keyboard ShopSlap key is no longer Y")
 require("EKeys::Gamepad_FaceButton_Top" in controller
         and "&AWS2PlayerController::RequestShopSlap" in controller,
         "gamepad Y is no longer bound to RequestShopSlap")

@@ -11,6 +11,7 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/SNullWidget.h"
@@ -93,8 +94,8 @@ namespace
 	TSharedRef<SWidget> TouchButton(WS2Touch::EAction Action, const TCHAR* Glyph, float Cell,
 		const TSharedPtr<WS2Touch::FHandlers>& Handlers, bool bPrimary)
 	{
-		const float GlyphFont = FMath::Max(18.f, Cell * 0.38f);
-		const float LabelFont = FMath::Max(9.f, Cell * 0.14f);
+		const float GlyphFont = FMath::Max(24.f, Cell * 0.36f);
+		const float LabelFont = FMath::Max(12.f, Cell * 0.125f);
 		return SNew(SBox).WidthOverride(Cell).HeightOverride(Cell).Padding(FMargin(2.f))
 			[
 				SNew(SWS2FocusButton)
@@ -131,7 +132,10 @@ namespace
 						.Font_Lambda([GlyphFont] { return WS2InterfaceStyle::Font(GlyphFont); })
 						.ColorAndOpacity(WS2InterfaceStyle::Text)
 					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+									+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(2.f, 0.f)
+				[
+					SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+					.HAlign(HAlign_Center).VAlign(VAlign_Center)
 					[
 						SNew(STextBlock)
 						.Text(FText::FromString(WS2Touch::ActionLabel(Action)))
@@ -139,7 +143,8 @@ namespace
 						.ColorAndOpacity(WS2InterfaceStyle::Text)
 					]
 				]
-			];
+			]
+		];
 	}
 
 	TSharedRef<SWidget> EmptyCell(float Cell)
@@ -149,8 +154,8 @@ namespace
 
 	TSharedRef<SWidget> SlapButton(float Cell, const TSharedPtr<WS2Touch::FHandlers>& Handlers)
 	{
-		const float GlyphFont = FMath::Max(28.f, Cell * 0.30f);
-		const float LabelFont = FMath::Max(14.f, Cell * 0.13f);
+		const float GlyphFont = FMath::Max(34.f, Cell * 0.32f);
+		const float LabelFont = FMath::Max(16.f, Cell * 0.12f);
 		return SNew(SBox).WidthOverride(Cell).HeightOverride(Cell)
 			[
 				SNew(SWS2FocusButton)
@@ -189,10 +194,14 @@ namespace
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
-						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("Schelle")))
-						.Font_Lambda([LabelFont] { return WS2InterfaceStyle::Font(LabelFont); })
-						.ColorAndOpacity(WS2InterfaceStyle::Text)
+						SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+						.HAlign(HAlign_Center).VAlign(VAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("Schelle")))
+							.Font_Lambda([LabelFont] { return WS2InterfaceStyle::Font(LabelFont); })
+							.ColorAndOpacity(WS2InterfaceStyle::Text)
+						]
 					]
 				]
 			];
@@ -493,7 +502,10 @@ const TCHAR* WS2Touch::ControlLabel(EControl Control)
 bool WS2Touch::IsTouchLayoutRequested()
 {
 #if PLATFORM_ANDROID
-	if (FPlatformMisc::SupportsTouchInput() && FPlatformMisc::GetUseVirtualJoysticks())
+	// Phones and tablets always use the touch HUD: larger menu/shop text and
+	// on-screen controls stay readable even when a controller or keyboard is
+	// attached and the engine reports desktop-style input.
+	if (FPlatformMisc::SupportsTouchInput() || FPlatformMisc::GetUseVirtualJoysticks())
 	{
 		return true;
 	}
@@ -573,10 +585,10 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 	const TSharedPtr<FHandlers> H = MakeShared<FHandlers>(MoveTemp(Handlers));
 	const int32 EffectiveSize = EffectiveSizePercent(Layout.SizePercent, WS2InterfaceStyle::LowVisionEnabled());
 	const float Scale = FMath::Clamp(static_cast<float>(EffectiveSize) / 100.f, 0.85f, 1.3f);
-	const float Cell = FMath::RoundToFloat(80.f * Scale);
-	const float Face = FMath::RoundToFloat(94.f * Scale);
+	const float Cell = FMath::RoundToFloat(92.f * Scale);
+	const float Face = FMath::RoundToFloat(108.f * Scale);
 	const float Margin = 8.f + Layout.MarginPercent * 7.f;
-	const float ShopCell = FMath::RoundToFloat(188.f * Scale);
+	const float ShopCell = FMath::RoundToFloat(176.f * Scale);
 
 	const auto RunVisibility = [H]
 	{
@@ -590,18 +602,18 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 	const TSharedRef<SWidget> DPad = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[
-			TouchButton(EAction::MoveUp, TEXT("▲"), Cell, H, false)
+			TouchButton(EAction::MoveUp, TEXT("^"), Cell, H, false)
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()[ TouchButton(EAction::MoveLeft, TEXT("◀"), Cell, H, false) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ TouchButton(EAction::MoveLeft, TEXT("<"), Cell, H, false) ]
 			+ SHorizontalBox::Slot().AutoWidth()[ EmptyCell(Cell) ]
-			+ SHorizontalBox::Slot().AutoWidth()[ TouchButton(EAction::MoveRight, TEXT("▶"), Cell, H, false) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ TouchButton(EAction::MoveRight, TEXT(">"), Cell, H, false) ]
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[
-			TouchButton(EAction::MoveDown, TEXT("▼"), Cell, H, false)
+			TouchButton(EAction::MoveDown, TEXT("v"), Cell, H, false)
 		];
 
 	// A/B/X/Y diamond, with L and R on the outer edge of the middle row.
@@ -646,7 +658,7 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(TEXT("Nach dem Einkauf am Mitspieler")))
-				.Font_Lambda([Scale] { return WS2InterfaceStyle::Font(FMath::Max(12.f, 15.f * Scale), false); })
+				.Font_Lambda([Scale] { return WS2InterfaceStyle::Font(FMath::Max(16.f, 18.f * Scale), false); })
 				.ColorAndOpacity(WS2InterfaceStyle::Muted)
 				.AutoWrapText(true)
 			]
@@ -748,7 +760,98 @@ TSharedRef<SWidget> WS2Touch::MakeSettingsSection(bool bTouch, TFunction<void()>
 			];
 	};
 
+	const float PreviewW = bTouch ? 108.f : 78.f;
+	const float PreviewH = bTouch ? 82.f : 58.f;
+	const float PreviewGlyph = bTouch ? 24.f : 17.f;
+	const float PreviewLabel = bTouch ? 16.f : 11.f;
+	const auto PreviewButton = [Layout, Commit, PreviewW, PreviewH, PreviewGlyph, PreviewLabel](EControl Control, const TCHAR* Glyph) -> TSharedRef<SWidget>
+	{
+		return SNew(SBox).WidthOverride(PreviewW).HeightOverride(PreviewH).Padding(FMargin(2.f))
+			[
+				SNew(SWS2FocusButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.ContentPadding(FMargin(2.f))
+				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				.OnClicked_Lambda([Layout, Control, Commit]
+				{
+					*Layout = NextAction(*Layout, Control);
+					Commit();
+					return FReply::Handled();
+				})
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(STextBlock).Text(FText::FromString(Glyph))
+						.Font_Lambda([PreviewGlyph] { return WS2InterfaceStyle::Font(PreviewGlyph); })
+						.ColorAndOpacity(WS2InterfaceStyle::Text)
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(2.f, 0.f)
+					[
+						SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+						.HAlign(HAlign_Center).VAlign(VAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([Layout, Control] { return FText::FromString(ActionLabel(Layout->Controls[static_cast<int32>(Control)])); })
+							.Font_Lambda([PreviewLabel] { return WS2InterfaceStyle::Font(PreviewLabel, false); })
+							.ColorAndOpacity(WS2InterfaceStyle::Muted)
+						]
+					]
+				]
+			];
+	};
+	const auto Spacer = [PreviewW, PreviewH]() -> TSharedRef<SWidget>
+	{
+		return SNew(SBox).WidthOverride(PreviewW).HeightOverride(PreviewH);
+	};
+	const TSharedRef<SWidget> DPadPreview = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ PreviewButton(EControl::DPadUp, TEXT("^")) ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[ PreviewButton(EControl::DPadLeft, TEXT("<")) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ Spacer() ]
+			+ SHorizontalBox::Slot().AutoWidth()[ PreviewButton(EControl::DPadRight, TEXT(">")) ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ PreviewButton(EControl::DPadDown, TEXT("v")) ];
+	const TSharedRef<SWidget> FacePreview = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ PreviewButton(EControl::FaceY, TEXT("Y")) ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[ PreviewButton(EControl::ShoulderL, TEXT("L")) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ PreviewButton(EControl::FaceX, TEXT("X")) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ PreviewButton(EControl::FaceB, TEXT("B")) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ PreviewButton(EControl::ShoulderR, TEXT("R")) ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ PreviewButton(EControl::FaceA, TEXT("A")) ];
 	const TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
+	Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+	[
+		SNew(STextBlock)
+		.Text(FText::FromString(TEXT("TOUCH-LAYOUT · Tippe eine Taste, um ihre Aktion zu wechseln.")))
+		.Font_Lambda([TextSize] { return WS2InterfaceStyle::Font(FMath::Max(18.f, TextSize - 4.f)); })
+		.ColorAndOpacity(WS2InterfaceStyle::Accent)
+		.AutoWrapText(true)
+	];
+	Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+	[
+		SNew(SScaleBox)
+		.Stretch(EStretch::ScaleToFit)
+		.StretchDirection(EStretchDirection::DownOnly)
+		.HAlign(HAlign_Center)
+		[
+			SNew(SBorder)
+			.BorderImage(WS2InterfaceStyle::Card())
+			.Padding(FMargin(10.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ DPadPreview ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(18.f, 0.f)[ Spacer() ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ FacePreview ]
+			]
+		]
+	];
 	Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
 		Row(TEXT("Touch-Steuerung"),

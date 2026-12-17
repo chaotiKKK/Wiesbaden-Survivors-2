@@ -2,12 +2,16 @@
 
 #include "CoreMinimal.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
+#include "ImageUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
+#include "Styling/SlateBrush.h"
+#include "UObject/StrongObjectPtr.h"
 
 namespace
 {
@@ -57,6 +61,80 @@ namespace
 		}();
 		return bEnabled;
 	}
+
+	struct FPanelAssets
+	{
+		TStrongObjectPtr<UTexture2D> Texture;
+		TUniquePtr<FSlateBrush> Brush;
+		FSlateRoundedBoxBrush Fallback;
+
+		FPanelAssets()
+			: Fallback(FLinearColor(0.003f, 0.015f, 0.045f, 0.97f), 14.f,
+				FLinearColor(0.10f, 0.58f, 0.78f, 0.96f), 2.6f)
+		{
+			const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI/WS2_MenuPanel.png"));
+			if (FPaths::FileExists(Path))
+			{
+				Texture.Reset(FImageUtils::ImportFileAsTexture2D(Path));
+			}
+			if (Texture.IsValid())
+			{
+				Brush = MakeUnique<FSlateBrush>();
+				Brush->SetResourceObject(Texture.Get());
+				Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+				Brush->DrawAs = ESlateBrushDrawType::Box;
+				Brush->Margin = FMargin(0.12f);
+				Brush->TintColor = FSlateColor(FLinearColor::White);
+			}
+		}
+
+		const FSlateBrush* Get() const { return Brush ? Brush.Get() : &Fallback; }
+	};
+
+	struct FButtonAssets
+	{
+		FButtonStyle Primary;
+		FButtonStyle Secondary;
+
+		FButtonAssets()
+		{
+			const auto Surface = [](const FLinearColor& Fill, const FLinearColor& Border, float Thickness = 2.4f)
+			{
+				return FSlateRoundedBoxBrush(Fill, 9.f, Border, Thickness);
+			};
+			// Deep navy fills (texture-interior tone) with saturated neon edges so
+			// buttons stay vivid after linear-to-sRGB display conversion.
+			Primary = FButtonStyle()
+				.SetNormal(Surface(FLinearColor(.006f, .032f, .085f), FLinearColor(1.f, .62f, .12f), 3.2f))
+				.SetHovered(Surface(FLinearColor(.014f, .065f, .140f), FLinearColor(1.f, .82f, .36f), 3.4f))
+				.SetPressed(Surface(FLinearColor(.003f, .018f, .055f), FLinearColor(.72f, .38f, .06f), 3.0f))
+				.SetDisabled(Surface(FLinearColor(.004f, .012f, .025f), FLinearColor(.035f, .070f, .095f), 2.4f))
+				.SetNormalForeground(WS2InterfaceStyle::Text).SetHoveredForeground(WS2InterfaceStyle::Text)
+				.SetPressedForeground(WS2InterfaceStyle::Text).SetDisabledForeground(WS2InterfaceStyle::Muted)
+				.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+			Secondary = FButtonStyle()
+				.SetNormal(Surface(FLinearColor(.003f, .018f, .055f), FLinearColor(.09f, .58f, .80f), 2.8f))
+				.SetHovered(Surface(FLinearColor(.010f, .048f, .110f), FLinearColor(1.f, .72f, .20f), 3.0f))
+				.SetPressed(Surface(FLinearColor(.002f, .010f, .038f), FLinearColor(.05f, .42f, .62f), 2.6f))
+				.SetDisabled(Surface(FLinearColor(.004f, .012f, .025f), FLinearColor(.035f, .070f, .095f), 2.4f))
+				.SetNormalForeground(WS2InterfaceStyle::Text).SetHoveredForeground(WS2InterfaceStyle::Text)
+				.SetPressedForeground(WS2InterfaceStyle::Text).SetDisabledForeground(WS2InterfaceStyle::Muted)
+				.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+		}
+	};
+}
+
+const FSlateBrush* WS2InterfaceStyle::Panel()
+{
+	static FPanelAssets Assets;
+	return Assets.Get();
+}
+
+const FSlateBrush* WS2InterfaceStyle::Card()
+{
+	static const FSlateRoundedBoxBrush CardBrush(FLinearColor(0.003f, 0.017f, 0.048f, 0.90f), 10.f,
+		FLinearColor(0.10f, 0.55f, 0.76f, 0.86f), 2.2f);
+	return &CardBrush;
 }
 
 const FSlateBrush* WS2InterfaceStyle::ProgressFill()
@@ -66,6 +144,7 @@ const FSlateBrush* WS2InterfaceStyle::ProgressFill()
 
 const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
 {
+	static FButtonAssets Assets;
 	const auto Surface = [](const FLinearColor& Fill, const FLinearColor& Border, float Thickness = 2.4f)
 	{
 		return FSlateRoundedBoxBrush(Fill, 8.f, Border, Thickness);
@@ -100,7 +179,7 @@ const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
 		.SetPressedForeground(FLinearColor::White).SetDisabledForeground(Muted)
 		.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 	if (LowVisionEnabled()) { return bPrimary ? HighContrastPrimary : HighContrast; }
-	return bPrimary ? Primary : Secondary;
+	return bPrimary ? Assets.Primary : Assets.Secondary;
 }
 
 FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)

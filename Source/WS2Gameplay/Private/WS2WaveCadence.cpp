@@ -66,6 +66,18 @@ namespace WS2::WaveCadence
 
 		constexpr float HordeLateHealthPerWave = 0.05f;
 
+		// 2026-12-16 late surge: from wave 16 on, light and mid hordes gain
+
+		// another +2.44 % HP per wave (wave 20: +12.2 %). Waves 1-15, heavy
+
+		// single targets and the base curve stay unchanged, so early proofs and
+
+		// the 30 s / 40 s pistol TTK guards keep their 1.1.32 values.
+
+		constexpr float HordeLateSurgeStartWave = 15.f;
+
+		constexpr float HordeLateSurgePerWave = 0.0244f;
+
 		constexpr float DamageBase = 1.18f;
 
 		constexpr float DamagePerWave = 0.03f;
@@ -401,11 +413,13 @@ namespace WS2::WaveCadence
 
 		}
 
-		const float Late = 1.f + HordeLateHealthPerWave
+		const float ClampedWave = static_cast<float>(FMath::Clamp(Wave, 1, 20));
 
-			* FMath::Max(0.f, static_cast<float>(FMath::Clamp(Wave, 1, 20)) - HordeLateHealthStartWave);
+		const float Late = 1.f + HordeLateHealthPerWave * FMath::Max(0.f, ClampedWave - HordeLateHealthStartWave);
 
-		return Scale * Late;
+		const float LateSurge = 1.f + HordeLateSurgePerWave * FMath::Max(0.f, ClampedWave - HordeLateSurgeStartWave);
+
+		return Scale * Late * LateSurge;
 
 	}
 

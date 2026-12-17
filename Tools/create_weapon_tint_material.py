@@ -26,6 +26,8 @@ def main() -> None:
     material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     material.set_editor_property("two_sided", False)
+    # Henry (companion dog) is a skeletal mesh and shares this tint material.
+    material.set_editor_property("used_with_skeletal_mesh", True)
 
     lib = unreal.MaterialEditingLibrary
     lib.delete_all_material_expressions(material)

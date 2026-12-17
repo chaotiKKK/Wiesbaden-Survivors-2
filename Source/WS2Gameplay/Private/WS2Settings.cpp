@@ -224,9 +224,8 @@ const TCHAR* WS2Settings::BindingLabel(EBinding Binding)
 	return Labels[static_cast<uint8>(Binding)];
 }
 
-FText WS2Settings::KeyDisplay(EBinding Binding)
+FText WS2Settings::KeyName(const FKey& Bound)
 {
-	const FKey Bound = Key(Binding);
 	const FString Name = Bound.GetFName().ToString();
 	// UE names keys in English; the rest of this screen is German.
 	struct FLabel { const TCHAR* Key; const TCHAR* German; };
@@ -243,6 +242,10 @@ FText WS2Settings::KeyDisplay(EBinding Binding)
 		{ TEXT("Gamepad_FaceButton_Right"), TEXT("Gamepad B") },
 		{ TEXT("Gamepad_FaceButton_Left"), TEXT("Gamepad X") },
 		{ TEXT("Gamepad_FaceButton_Top"), TEXT("Gamepad Y") },
+		{ TEXT("Gamepad_LeftTrigger"), TEXT("Trigger links") },
+		{ TEXT("Gamepad_RightTrigger"), TEXT("Trigger rechts") },
+		{ TEXT("Gamepad_LeftThumbstick"), TEXT("Stick links") },
+		{ TEXT("Gamepad_RightThumbstick"), TEXT("Stick rechts") },
 	};
 	for (const FLabel& Entry : Labels)
 	{
@@ -252,6 +255,11 @@ FText WS2Settings::KeyDisplay(EBinding Binding)
 		}
 	}
 	return Bound.GetDisplayName();
+}
+
+FText WS2Settings::KeyDisplay(EBinding Binding)
+{
+	return KeyName(Key(Binding));
 }
 
 void WS2Settings::ResetAll()

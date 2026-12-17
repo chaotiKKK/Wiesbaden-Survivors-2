@@ -16,6 +16,10 @@ namespace WS2InterfaceStyle
 
 	/** White fill for HUD progress bars so each declared fill color stays visible. */
 	WS2UI_API const FSlateBrush* ProgressFill();
+	/** Shared neon frame used by every menu, lobby, options page, shop and result panel. */
+	WS2UI_API const FSlateBrush* Panel();
+	/** Compact rounded dark card with cyan edge for dense HUD widgets. */
+	WS2UI_API const FSlateBrush* Card();
 	WS2UI_API const FButtonStyle& Button(bool bPrimary = false);
 	WS2UI_API FSlateFontInfo Font(float Points, bool bBold = true, bool bOutline = true);
 	/** Bold face (Atkinson Hyperlegible Bold) for title headings and button captions. */

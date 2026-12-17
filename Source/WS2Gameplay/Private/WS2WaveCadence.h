@@ -101,7 +101,7 @@ namespace WS2::WaveCadence
 	 */
 	int32 QueuePicks(int32 Wave, float DurationSeconds, int32 PlayerCount, bool bCadence, bool bBossWave);
 	float EnemyHealthScale(int32 Wave, int32 PlayerCount);
-	/** Regular health scale plus the late-horde bonus for enemies with base HP <= 100 from wave 13. */
+	/** Regular health scale plus the late-horde bonus from wave 13 and the late surge from wave 16 for enemies with base HP <= 100. */
 	float EnemyHealthScaleFor(float BaseHp, int32 Wave, int32 PlayerCount);
 	/** True from wave 13 on, where the late-horde health bonus starts. */
 	bool IsLateHordeWave(int32 Wave);

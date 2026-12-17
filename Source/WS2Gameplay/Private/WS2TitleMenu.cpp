@@ -470,8 +470,7 @@ namespace
 
 	const FSlateBrush* TitlePanelBrush()
 	{
-		static FTitlePanelSurface Surface;
-		return Surface.Texture.IsValid() ? &Surface.Brush : FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+		return WS2InterfaceStyle::Panel();
 	}
 
 	TSharedRef<SButton> ActionButton(const TCHAR* Label, const FSimpleDelegate& OnActivate, bool bPrimary = false,
@@ -489,7 +488,7 @@ namespace
 			.IsFocusable(true)
 			.HAlign(HAlign_Fill)
 			.VAlign(VAlign_Center)
-							.ContentPadding(FMargin(bHasTitleSurface ? (TitleUsesTouchLayout() ? 68.f : 48.f) : (TitleUsesTouchLayout() ? 30.f : 17.f), 0.f))
+							.ContentPadding(FMargin(TitleUsesTouchLayout() ? 46.f : (bHasTitleSurface ? 48.f : 26.f), 0.f))
 			.AccessibleText(Caption)
 			.OnClicked_Lambda([OnActivate]
 			{
@@ -504,17 +503,17 @@ namespace
 				[
 					SNew(STextBlock)
 					.Text(Caption)
-											.Font_Lambda([] { return WS2InterfaceStyle::DisplayFont(TitleUsesTouchLayout() ? 34.f : 22.f, true); })
+											.Font_Lambda([] { return WS2InterfaceStyle::DisplayFont(TitleUsesTouchLayout() ? 36.f : 22.f, true); })
 						.ShadowOffset(FVector2D(3.0, 4.0))
 						.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.92f))
-						.ColorAndOpacity(bPrimary && !bHasTitleSurface ? TitleInk : TitleText)
+						.ColorAndOpacity(TitleText)
 				]
 			];
 	}
 
 	TSharedRef<SWidget> ButtonRow(const TSharedRef<SButton>& Button)
 	{
-		return SNew(SBox).MinDesiredHeight(TitleUsesTouchLayout() ? 126.f : 56.f)[ Button ];
+		return SNew(SBox).MinDesiredHeight(TitleUsesTouchLayout() ? 142.f : 56.f)[ Button ];
 	}
 
 	TSharedRef<SWidget> ButtonPair(const TSharedRef<SButton>& Left, const TSharedRef<SButton>& Right)
@@ -1216,12 +1215,14 @@ namespace
 		SLATE_BEGIN_ARGS(SWS2BackNavigation) : _CloseOnPauseKey(false) {}
 			SLATE_DEFAULT_SLOT(FArguments, Content)
 			SLATE_EVENT(FSimpleDelegate, OnBack)
+			SLATE_ARGUMENT(TFunction<bool()>, OnBackIntercept)
 			SLATE_ARGUMENT(bool, CloseOnPauseKey)
 		SLATE_END_ARGS()
 
 		void Construct(const FArguments& InArgs)
 		{
 			OnBack = InArgs._OnBack;
+			OnBackIntercept = InArgs._OnBackIntercept;
 			bCloseOnPauseKey = InArgs._CloseOnPauseKey;
 			ChildSlot[ InArgs._Content.Widget ];
 		}
@@ -1248,6 +1249,10 @@ namespace
 			if (Key == EKeys::Escape || Key == EKeys::Android_Back || Key == EKeys::Gamepad_FaceButton_Right
 				|| (bCloseOnPauseKey && Key == WS2Settings::Key(WS2Settings::EBinding::Pause)))
 			{
+				if (OnBackIntercept && OnBackIntercept())
+				{
+					return FReply::Handled();
+				}
 				const FSimpleDelegate Callback = OnBack;
 				Callback.ExecuteIfBound();
 				return FReply::Handled();
@@ -1255,8 +1260,9 @@ namespace
 			return SCompoundWidget::OnKeyDown(Geometry, Event);
 		}
 
-	private:
+			private:
 		FSimpleDelegate OnBack;
+		TFunction<bool()> OnBackIntercept;
 		bool bCloseOnPauseKey = false;
 	};
 }
@@ -1271,16 +1277,16 @@ TSharedRef<SWidget> WS2TitleMenu::WithBackNavigation(const TSharedRef<SWidget>& 
 	return SNew(SWS2BackNavigation).OnBack(MoveTemp(OnBack))[ Content ];
 }
 
-static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack, bool bShowScrollControls = false);
+static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack, bool bShowScrollControls = false, const TSharedPtr<SWidget>& Overlay = nullptr, TFunction<bool()> OnBackIntercept = nullptr);
 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 {
 	const bool bTouch = TitleUsesTouchLayout();
 	// The first screen answers "allein oder mit Freunden?" without a detour.
-	const TSharedRef<SButton> Solo = ActionButton(TEXT("EINZELSPIELER"), Actions.OnSolo, true, Actions.OnSolo.IsBound(), {}, !bTouch);
+	const TSharedRef<SButton> Solo = ActionButton(TEXT("EINZELSPIELER"), Actions.OnSolo, true, Actions.OnSolo.IsBound(), {}, true);
 	const TSharedRef<SButton> Multiplayer = ActionButton(TEXT("MEHRSPIELER · ONLINE / LAN"), Actions.OnMultiplayer,
-		false, Actions.OnMultiplayer.IsBound(), {}, !bTouch);
-	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {}, !bTouch);
+		false, Actions.OnMultiplayer.IsBound(), {}, true);
+	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {}, true);
 	const TSharedRef<SButton> Fusion = ActionButton(TEXT("Waffenfusion"), Actions.OnToggleWeaponFusion,
 		false, Actions.OnToggleWeaponFusion.IsBound(), Actions.WeaponFusionLabel, true);
 	const TSharedRef<SButton> Load = ActionButton(TEXT("Laden"), Actions.OnLoad, false, Actions.CanLoad, {}, true);
@@ -1480,12 +1486,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
 	TSharedRef<SWidget> StartModes = bTouch
 		? StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)[ButtonRow(Solo)]
-				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)[ButtonRow(Multiplayer)]
-			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)[ButtonRow(Solo)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 7.f)[ButtonRow(Multiplayer)]
 			+ SVerticalBox::Slot().AutoHeight()[ButtonRow(Brandmauer)])
 					: StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ButtonRow(Solo)]
@@ -1504,10 +1506,10 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
 				.HAlign(HAlign_Left).VAlign(VAlign_Center)
 				[
-											SNew(SBox).WidthOverride(bTouch ? 760.f : 468.f)
+											SNew(SBox).WidthOverride(bTouch ? 920.f : 468.f)
 						[
 																				SNew(SBorder).BorderImage(TitlePanelBrush())
-									.Padding(FMargin(bTouch ? 38.f : 26.f, bTouch ? 38.f : 28.f))
+									.Padding(FMargin(bTouch ? 38.f : 26.f, bTouch ? 36.f : 28.f))
 							[
 								SNew(SVerticalBox)
 															+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 0.f, 0.f, 10.f)
@@ -1529,9 +1531,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 									return LoadStatus.Get(FText::GetEmpty()).IsEmpty()
 										? EVisibility::Collapsed : EVisibility::HitTestInvisible;
 								})
-								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 14.f, false); })
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 14.f, false); })
 								.ColorAndOpacity(TitleMuted)
-								.WrapTextAt(bTouch ? 710.f : 400.f)
+								.WrapTextAt(bTouch ? 820.f : 400.f)
 							]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 4.f)
 							[ ButtonPair(Options, HowToPlay) ]
@@ -1547,9 +1549,9 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 									return UpdateCheckStatus.Get(FText::GetEmpty()).IsEmpty()
 										? EVisibility::Collapsed : EVisibility::HitTestInvisible;
 								})
-								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 14.f, false); })
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 14.f, false); })
 								.ColorAndOpacity(TitleMuted)
-								.WrapTextAt(bTouch ? 710.f : 400.f)
+								.WrapTextAt(bTouch ? 820.f : 400.f)
 							]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 9.f, 0.f, 0.f)
 						[
@@ -1558,8 +1560,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 							[
 								SNew(STextBlock).Text(FText::FromString(StudioName))
 									.AutoWrapText(true)
-									.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 14.f, false); })
-									.ColorAndOpacity(TitleMuted)
+																						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 14.f, false); })
+											.ColorAndOpacity(TitleMuted)
 							]
 							+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
 							[
@@ -1658,7 +1660,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	return {WithWhatsNew, InitialFocus, Buttons};
 }
 
-static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack, bool bShowScrollControls)
+static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRef<SWidget>& Content, FSimpleDelegate OnBack, bool bShowScrollControls,
+	const TSharedPtr<SWidget>& Overlay, TFunction<bool()> OnBackIntercept)
 {
 	const bool bTouch = TitleUsesTouchLayout();
 	const TSharedRef<SButton> Back = ActionButton(TEXT("Zurück"), OnBack);
@@ -1684,7 +1687,7 @@ static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRe
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)[ ButtonRow(ActionButton(TEXT("Nach oben"), ScrollUp)) ]
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)[ ButtonRow(ActionButton(TEXT("Nach unten"), ScrollDown)) ];
 	}
-	const TSharedRef<SWidget> Menu = SNew(SWS2BackNavigation).OnBack(MoveTemp(OnBack))
+	const TSharedRef<SWidget> Menu = SNew(SWS2BackNavigation).OnBack(MoveTemp(OnBack)).OnBackIntercept(MoveTemp(OnBackIntercept))
 		[
 			SNew(SOverlay)
 			+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop).Animate(false) ]
@@ -1696,12 +1699,11 @@ static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRe
 					SNew(SOverlay)
 					+ SOverlay::Slot().HAlign(bTouch ? HAlign_Center : HAlign_Left)
 					[
-						SNew(SBox).WidthOverride(bTouch ? 1120.f : 720.f)
+						SNew(SBox).WidthOverride(bTouch ? 1280.f : 720.f)
 						[
 							SNew(SBorder)
-							.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-							.BorderBackgroundColor(TitlePanel)
-							.Padding(bTouch ? FMargin(29.f, 20.f) : FMargin(24.f))
+							.BorderImage(TitlePanelBrush())
+							.Padding(bTouch ? FMargin(34.f, 26.f) : FMargin(24.f))
 							[
 								SNew(SVerticalBox)
 								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 17.f)
@@ -1710,12 +1712,12 @@ static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRe
 									+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 									[
 										SNew(STextBlock).Text(Heading)
-										.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 52.f : 38.f); })
+										.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 56.f : 38.f); })
 										.ColorAndOpacity(TitleAccent)
 									]
 									+ SHorizontalBox::Slot().AutoWidth()
 									[
-										SNew(SBox).MinDesiredWidth(bTouch ? 190.f : 118.f)
+										SNew(SBox).MinDesiredWidth(bTouch ? 250.f : 140.f)
 										[ ButtonRow(Back) ]
 									]
 								]
@@ -1728,13 +1730,108 @@ static WS2TitleMenu::FScreen MakeTitlePage(const FText& Heading, const TSharedRe
 					]
 				]
 			]
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+			[
+				Overlay.IsValid() ? Overlay.ToSharedRef() : StaticCastSharedRef<SWidget>(SNullWidget::NullWidget)
+			]
 		];
 	return {Menu, Back};
 }
 
-WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack)
+WS2TitleMenu::FScreen WS2TitleMenu::MakeOptions(const TSharedRef<SWidget>& Settings, FSimpleDelegate OnBack,
+	const TSharedPtr<SWidget>& Overlay, TFunction<bool()> OnBackIntercept)
 {
-	return MakeTitlePage(FText::FromString(TEXT("Optionen")), Settings, MoveTemp(OnBack));
+	return MakeTitlePage(FText::FromString(TEXT("Optionen")), Settings, MoveTemp(OnBack), false, Overlay, MoveTemp(OnBackIntercept));
+}
+
+TSharedRef<SWidget> WS2TitleMenu::MakeGamepadLayout(bool bTouch, TFunction<TSharedRef<SWidget>(int32)> BindingWidget)
+{
+	const float K = bTouch ? 1.18f : 1.f;
+	const float CaptionSize = bTouch ? 19.f : 12.f;
+	const float ChipSize = bTouch ? 23.f : 15.f;
+	const FLinearColor FixedText(0.62f, 0.74f, 0.82f, 1.f);
+	const auto Offset = [K](float X, float Y, float W, float H)
+	{
+		return FMargin(X * K, Y * K, W * K, H * K);
+	};
+	const auto FixedChip = [CaptionSize, ChipSize, FixedText](const TCHAR* Title, const TCHAR* Sub) -> TSharedRef<SWidget>
+	{
+		return SNew(SBorder)
+			.BorderImage(WS2InterfaceStyle::Card())
+			.Padding(FMargin(6.f, 4.f))
+			.HAlign(HAlign_Center).VAlign(VAlign_Center)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock).Text(FText::FromString(Title))
+					.Font_Lambda([ChipSize] { return WS2InterfaceStyle::Font(ChipSize); })
+					.ColorAndOpacity(FixedText)
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock).Text(FText::FromString(Sub))
+					.Font_Lambda([CaptionSize] { return WS2InterfaceStyle::Font(CaptionSize, false); })
+					.ColorAndOpacity(WS2InterfaceStyle::Muted)
+				]
+			];
+	};
+	const auto Caption = [CaptionSize](const TCHAR* Text) -> TSharedRef<SWidget>
+	{
+		return SNew(STextBlock).Text(FText::FromString(Text))
+			.Font_Lambda([CaptionSize] { return WS2InterfaceStyle::Font(CaptionSize, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.Justification(ETextJustify::Center)
+			.AutoWrapText(true);
+	};
+	const TSharedRef<SWidget> Canvas = SNew(SConstraintCanvas)
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(40.f, 18.f, 120.f, 54.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("LT"), TEXT("fest")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(170.f, 10.f, 190.f, 78.f)).Alignment(FVector2D::ZeroVector)
+		[ BindingWidget(static_cast<int32>(WS2Settings::EBinding::PadEvade)) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(400.f, 10.f, 190.f, 78.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("RB"), TEXT("fest")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(600.f, 18.f, 120.f, 54.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("RT"), TEXT("fest")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(40.f, 118.f, 170.f, 104.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("L-Stick"), TEXT("Bewegen")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(105.f, 244.f, 70.f, 42.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("^"), TEXT("")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(55.f, 290.f, 70.f, 42.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("<"), TEXT("")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(155.f, 290.f, 70.f, 42.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT(">"), TEXT("")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(105.f, 336.f, 70.f, 42.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("v"), TEXT("")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(45.f, 384.f, 190.f, 26.f)).Alignment(FVector2D::ZeroVector)
+		[ Caption(TEXT("Steuerkreuz · Menü")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(270.f, 118.f, 150.f, 62.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("Back"), TEXT("fest")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(270.f, 190.f, 150.f, 62.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("Start"), TEXT("Pause")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(270.f, 270.f, 150.f, 90.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("R-Stick"), TEXT("fest")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(500.f, 100.f, 190.f, 86.f)).Alignment(FVector2D::ZeroVector)
+		[ BindingWidget(static_cast<int32>(WS2Settings::EBinding::PadAbility)) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(430.f, 196.f, 100.f, 68.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("X"), TEXT("fest")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(660.f, 196.f, 100.f, 68.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("B"), TEXT("Zurück")) ]
+		+ SConstraintCanvas::Slot().Anchors(FAnchors(0.f, 0.f)).Offset(Offset(500.f, 280.f, 190.f, 86.f)).Alignment(FVector2D::ZeroVector)
+		[ FixedChip(TEXT("A"), TEXT("Bestätigen")) ];
+	return SNew(SBorder)
+		.BorderImage(WS2InterfaceStyle::Card())
+		.Padding(FMargin(8.f))
+		[
+			SNew(SScaleBox)
+			.Stretch(EStretch::ScaleToFit)
+			.StretchDirection(EStretchDirection::DownOnly)
+			.HAlign(HAlign_Center)
+			[
+				SNew(SBox).WidthOverride(760.f * K).HeightOverride(420.f * K)
+				[ Canvas ]
+			]
+		];
 }
 
 WS2TitleMenu::FScreen WS2TitleMenu::MakeControls(FSimpleDelegate OnBack)
@@ -1774,24 +1871,52 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeControls(FSimpleDelegate OnBack)
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 28.f : 19.f); })
 			.ColorAndOpacity(TitleAccent);
 	};
+	const auto LayoutBinding = [bTouch, White](int32 BindingIndex) -> TSharedRef<SWidget>
+	{
+		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(BindingIndex);
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 3.f)
+			[
+				SNew(STextBlock).Text(FText::FromString(WS2Settings::BindingLabel(Binding)))
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 18.f : 12.f, false); })
+				.ColorAndOpacity(TitleMuted)
+				.Justification(ETextJustify::Center)
+				.AutoWrapText(true)
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+			[
+				SNew(SBorder).BorderImage(White)
+				.BorderBackgroundColor(FLinearColor(0.028f, 0.098f, 0.130f, 0.94f))
+				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				.Padding(FMargin(8.f, 4.f))
+				[
+					SNew(STextBlock).Text(WS2Settings::KeyDisplay(Binding))
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 15.f, true); })
+					.ColorAndOpacity(TitleText)
+				]
+			];
+	};
 	TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
-	Body->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 6.f)[ Heading(TEXT("TASTATUR UND MAUS")) ];
+	Body->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 6.f)[ Heading(TEXT("GAMEPAD-LAYOUT")) ];
+	Body->AddSlot().AutoHeight()[ MakeGamepadLayout(bTouch, LayoutBinding) ];
+	Body->AddSlot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+	[
+		SNew(STextBlock)
+		.Text(FText::FromString(TEXT("Graue Tasten sind fest. Leuchtende Tasten lassen sich im Buttonmapping ändern.")))
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 14.f, false); })
+		.ColorAndOpacity(TitleMuted)
+		.AutoWrapText(true)
+	];
+	Body->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 6.f)[ Heading(TEXT("TASTATUR UND MAUS")) ];
 	for (int32 Index = 0; Index <= static_cast<int32>(WS2Settings::EBinding::Pause); ++Index)
 	{
 		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(Index);
 		Body->AddSlot().AutoHeight()[ Row(WS2Settings::BindingLabel(Binding), Binding) ];
 	}
-	Body->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 6.f)[ Heading(TEXT("GAMEPAD")) ];
-	for (int32 Index = static_cast<int32>(WS2Settings::EBinding::PadEvade);
-		Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
-	{
-		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(Index);
-		Body->AddSlot().AutoHeight()[ Row(WS2Settings::BindingLabel(Binding), Binding) ];
-	}
-	Body->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f)
+	Body->AddSlot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
 	[
 		SNew(STextBlock)
-		.Text(FText::FromString(TEXT("Tasten ändern: Optionen · Tastatur und Gamepad")))
+		.Text(FText::FromString(TEXT("Buttonmapping: Optionen · Buttonmapping · Tastatur, Gamepad und Touch")))
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
 		.ColorAndOpacity(TitleMuted)
 		.AutoWrapText(true)
@@ -1845,19 +1970,18 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeRunMenu(const FRunActions& Actions)
 			[
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
 				[
-					SNew(SBox).WidthOverride(bTouch ? 770.f : 440.f)
+											SNew(SBox).WidthOverride(bTouch ? 880.f : 440.f)
 					[
 						SNew(SBorder)
-						.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-						.BorderBackgroundColor(TitlePanel)
-						.Padding(bTouch ? FMargin(29.f) : FMargin(22.f))
+						.BorderImage(TitlePanelBrush())
+						.Padding(bTouch ? FMargin(34.f) : FMargin(22.f))
 						[
 							SNew(SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
 							[
 								SNew(STextBlock)
 								.Text(FText::FromString(Actions.bNetworkGame ? TEXT("Spielmenü") : TEXT("Pause")))
-								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 51.f : 34.f); })
+								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 54.f : 34.f); })
 								.ColorAndOpacity(TitleAccent)
 							]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)

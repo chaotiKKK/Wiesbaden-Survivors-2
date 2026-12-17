@@ -87,6 +87,8 @@ class Curve:
         self.horde_hp_cap = read_scalar(CADENCE, "HordeHealthBaseHpCap")
         self.horde_late_start = read_scalar(CADENCE, "HordeLateHealthStartWave")
         self.horde_late_step = read_scalar(CADENCE, "HordeLateHealthPerWave")
+        self.horde_surge_start = read_scalar(CADENCE, "HordeLateSurgeStartWave")
+        self.horde_surge_step = read_scalar(CADENCE, "HordeLateSurgePerWave")
         self.horde_late = horde_late
         self.damage_base = read_scalar(CADENCE, "DamageBase")
         self.damage_step = read_scalar(CADENCE, "DamagePerWave")
@@ -110,6 +112,7 @@ class Curve:
         if self.horde_late and base_hp <= self.horde_hp_cap:
             w = min(max(wave, 1), 20)
             scale *= 1.0 + self.horde_late_step * max(0.0, w - self.horde_late_start)
+            scale *= 1.0 + self.horde_surge_step * max(0.0, w - self.horde_surge_start)
         return scale
 
     def damage(self, wave: int, players: int = 1) -> float:
@@ -1996,7 +1999,8 @@ def main() -> int:
                  "Ausgangslage: alte Daten 1.1.28 (Pistole T3 34 Schaden / 0,5 s, "
                  "HP 1,22 + 0,18 je Welle). Ab Welle 13 erhalten Horden-Typen "
                  "mit Basis-HP <= 100 zusaetzlich +5 % HP je Welle (Welle 20: +40 %); "
-                 "schwere Einzelziele bleiben auf der Basiskurve.")
+                 "ab Welle 16 kommt ein Spaet-Schub von +2,44 % je Welle dazu "
+                 "(Welle 20: +12,2 %). Schwere Einzelziele bleiben auf der Basiskurve.")
     lines.append("")
     lines.append("| Welle | HP-Faktor | Schlurfer neu | Schlurfer alt | schwerster Typ neu | "
                  "schwerster Typ alt |")

@@ -58,6 +58,7 @@ namespace WS2Settings
 	/** German action name, shared by the settings list and the controls page. */
 	const TCHAR* BindingLabel(EBinding Binding);
 	/** Key name as the player should read it. */
+	FText KeyName(const FKey& Key);
 	FText KeyDisplay(EBinding Binding);
 	/** Volumes, colour vision and keys back to their shipped defaults. */
 	void ResetAll();

@@ -25,6 +25,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Containers/StringConv.h"
+#include "Containers/Ticker.h"
 #include "Interfaces/IPv4/IPv4Address.h"
 #include "Interfaces/IPv4/IPv4Endpoint.h"
 #include "Sockets.h"
@@ -1181,7 +1182,7 @@ namespace
 	TSharedRef<SWidget> SettingsHeading(const TCHAR* Label, bool bTouch)
 	{
 		return SNew(STextBlock).Text(FText::FromString(Label))
-			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 32.f : 22.f); })
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 35.f : 22.f); })
 			.ColorAndOpacity(WS2InterfaceStyle::Accent);
 	}
 
@@ -1189,9 +1190,8 @@ namespace
 	TSharedRef<SWidget> SettingsCard(const TCHAR* Title, const TSharedRef<SWidget>& Body, bool bTouch)
 	{
 		return SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-			.BorderBackgroundColor(FLinearColor(0.028f, 0.082f, 0.113f, 0.62f))
-			.Padding(bTouch ? FMargin(24.f, 18.f) : FMargin(18.f, 14.f, 18.f, 12.f))
+			.BorderImage(WS2InterfaceStyle::Card())
+			.Padding(bTouch ? FMargin(26.f, 20.f) : FMargin(18.f, 14.f, 18.f, 12.f))
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
@@ -1221,15 +1221,15 @@ namespace
 	TSharedRef<SWidget> MakeVolumeRow(UWorld* World, const TCHAR* Label, WS2Settings::EVolume Channel, bool bTouch)
 	{
 		const FText Caption = FText::FromString(Label);
-		const float TextSize = bTouch ? 27.f : 16.f;
+		const float TextSize = bTouch ? 30.f : 16.f;
 		const TSharedRef<double> LastSoundAt = MakeShared<double>(-1.0);
 		const TWeakObjectPtr<UWorld> AudioWorld(World);
-		return SNew(SBox).MinDesiredHeight(bTouch ? 72.f : 40.f)
+		return SNew(SBox).MinDesiredHeight(bTouch ? 86.f : 40.f)
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(SBox).WidthOverride(bTouch ? 230.f : 144.f)
+					SNew(SBox).WidthOverride(bTouch ? 270.f : 144.f)
 					[
 						SNew(STextBlock).Text(Caption)
 						.Font_Lambda([TextSize] { return WS2InterfaceStyle::Font(TextSize); })
@@ -1258,7 +1258,7 @@ namespace
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(SBox).WidthOverride(bTouch ? 155.f : 83.f)
+					SNew(SBox).WidthOverride(bTouch ? 180.f : 83.f)
 					[
 						SNew(STextBlock)
 						.Text_Lambda([Channel]
@@ -1286,7 +1286,7 @@ namespace
 	TSharedRef<SWidget> MakeSettingControl(UWorld* World, TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch)
 	{
 		return SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Left)
-			.ContentPadding(bTouch ? FMargin(22.f, 25.f) : FMargin(12.f, 10.f))
+			.ContentPadding(bTouch ? FMargin(26.f, 30.f) : FMargin(12.f, 10.f))
 			.AccessibleText(Text)
 			.OnClicked_Lambda([OnActivate, AudioWorld = TWeakObjectPtr<UWorld>(World)]
 			{
@@ -1296,8 +1296,8 @@ namespace
 			})
 			[
 				SNew(STextBlock).Text(Text)
-				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 27.f : 16.f); })
-				.WrapTextAt(bTouch ? 920.f : 550.f)
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 30.f : 16.f); })
+				.WrapTextAt(bTouch ? 1030.f : 550.f)
 			];
 	}
 
@@ -1330,7 +1330,7 @@ namespace
 					return FText::FromString(Settings && Settings->GetFullscreenMode() != EWindowMode::Windowed
 						? TEXT("ANZEIGE: VOLLBILD") : TEXT("ANZEIGE: FENSTER"));
 				})
-				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 15.f); })
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 29.f : 15.f); })
 			];
 	}
 
@@ -1456,9 +1456,9 @@ namespace
 		const FLinearColor Muted = WS2InterfaceStyle::Muted;
 		const FLinearColor Value(0.94f, 0.97f, 1.f, 1.f);
 		const bool bTouch = UseMobileTouchLayout();
-		const FMargin ButtonPadding = bTouch ? FMargin(22.f, 26.f) : FMargin(13.f, 9.f);
-		const float HelperSize = bTouch ? 23.f : 16.f;
-		const float ButtonSize = bTouch ? 31.f : 18.f;
+		const FMargin ButtonPadding = bTouch ? FMargin(24.f, 28.f) : FMargin(13.f, 9.f);
+		const float HelperSize = bTouch ? 26.f : 16.f;
+		const float ButtonSize = bTouch ? 34.f : 18.f;
 		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
@@ -1503,7 +1503,7 @@ namespace
 		};
 
 		const TSharedRef<SUniformGridPanel> HeroGrid = SNew(SUniformGridPanel)
-			.SlotPadding(bTouch ? FMargin(5.f) : FMargin(3.f));
+			.SlotPadding(bTouch ? FMargin(6.f) : FMargin(3.f));
 		// Desktop shows the full roster; touch uses pages of two rows so each
 		// portrait and hit target stays usable without shrinking the entire UI.
 		const int32 Columns = 5;
@@ -1518,8 +1518,8 @@ namespace
 		{
 			const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(Lobby->HeroIds[Index]);
 			const FString Name = Hero ? Hero->Name : Lobby->HeroIds[Index];
-			const float CardNameSize = bTouch ? 21.f : 15.f;
-			const float PortraitSize = bTouch ? 58.f : 44.f;
+			const float CardNameSize = bTouch ? 24.f : 15.f;
+			const float PortraitSize = bTouch ? 70.f : 44.f;
 			static FHeroCardPortraits Portraits;
 			const FSlateBrush* Portrait = Portraits.Find(Lobby->HeroIds[Index]);
 			const FString Initial = Name.IsEmpty() ? TEXT("?") : Name.Left(1).ToUpper();
@@ -1549,7 +1549,7 @@ namespace
 				[
 				SAssignNew(Choice, SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.ContentPadding(bTouch ? FMargin(4.f, 5.f) : FMargin(4.f, 4.f))
+				.ContentPadding(bTouch ? FMargin(5.f, 8.f) : FMargin(4.f, 4.f))
 				.HAlign(HAlign_Fill)
 				.OnClicked_Lambda([Lobby, Index, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 				{
@@ -1614,9 +1614,8 @@ namespace
 		TSharedPtr<SButton> ConfirmFocus;
 		const TSharedRef<SWidget> Preview =
 			SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(FLinearColor(0.10f, 0.30f, 0.37f, 1.f))
-			.Padding(2.f)
+			.BorderImage(WS2InterfaceStyle::Panel())
+			.Padding(bTouch ? 6.f : 3.f)
 			[
 				SNew(SWS2HeroPreview)
 				.World(World)
@@ -1629,7 +1628,7 @@ namespace
 
 		const TSharedRef<SWidget> Form =
 			SNew(SBox)
-			.WidthOverride(bTouch ? 830.f : 620.f)
+			.WidthOverride(bTouch ? 930.f : 620.f)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
@@ -1647,7 +1646,7 @@ namespace
 						return Lobby->HeroNames.IsValidIndex(Lobby->HeroIndex)
 							? FText::FromString(Lobby->HeroNames[Lobby->HeroIndex]) : FText::GetEmpty();
 					})
-					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 39.f : 29.f); })
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 42.f : 29.f); })
 					.ColorAndOpacity(Value)
 					.AutoWrapText(true)
 				]
@@ -1673,7 +1672,7 @@ namespace
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 4.f, 0.f)
 					[
 						SAssignNew(PreviousHeroPage, SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
-						.ContentPadding(bTouch ? FMargin(8.f, 12.f) : FMargin(8.f, 6.f))
+						.ContentPadding(bTouch ? FMargin(12.f, 14.f) : FMargin(8.f, 6.f))
 						.IsEnabled_Lambda([HeroPage] { return *HeroPage > 0; })
 						.OnClicked_Lambda([Lobby, HeroPage, PageSize]()
 						{
@@ -1691,7 +1690,7 @@ namespace
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f, 0.f, 0.f, 0.f)
 					[
 						SAssignNew(NextHeroPage, SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
-						.ContentPadding(bTouch ? FMargin(8.f, 12.f) : FMargin(8.f, 6.f))
+						.ContentPadding(bTouch ? FMargin(12.f, 14.f) : FMargin(8.f, 6.f))
 						.IsEnabled_Lambda([HeroPage, PageCount] { return *HeroPage + 1 < PageCount; })
 						.OnClicked_Lambda([Lobby, HeroPage, PageSize, PageCount]()
 						{
@@ -1968,14 +1967,14 @@ namespace
 			+ SScrollBox::Slot().HAlign(HAlign_Center)
 			[
 				SNew(SBox)
-				.WidthOverride(bTouch ? 1160.f : 1080.f)
+				.WidthOverride(bTouch ? 1420.f : 1080.f)
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						SNew(STextBlock)
 						.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
-						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 48.f : 42.f); })
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 52.f : 42.f); })
 						.ColorAndOpacity(Accent)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
@@ -1989,13 +1988,17 @@ namespace
 					[
 						SNew(SWrapBox)
 						.UseAllottedSize(true)
-						.PreferredSize(bTouch ? 1160.f : 1080.f)
-						.InnerSlotPadding(FVector2D(28.0, 20.0))
+						.PreferredSize(bTouch ? 1420.f : 1080.f)
+						.InnerSlotPadding(FVector2D(bTouch ? 22.0 : 28.0, 20.0))
 						.HAlign(HAlign_Center)
 						+ SWrapBox::Slot().VAlign(VAlign_Top)
 						[ Preview ]
 						+ SWrapBox::Slot().VAlign(VAlign_Top).FillEmptySpace(true)
-						[ Form ]
+						[
+							SNew(SBorder).BorderImage(WS2InterfaceStyle::Panel())
+							.Padding(bTouch ? FMargin(58.f, 46.f) : FMargin(16.f, 14.f))
+							[ Form ]
+						]
 					]
 				]
 			]
@@ -2329,7 +2332,9 @@ void AWS2PlayerController::BeginPlay()
 		{
 			ShowMenu();
 		}
-		else if (!GStudioIntroShown && GetNetMode() == NM_Standalone)
+		else if (!GStudioIntroShown && GetNetMode() == NM_Standalone
+			&& !FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof"))
+			&& !FParse::Param(FCommandLine::Get(), TEXT("ws2controlproof")))
 		{
 			ShowStudioIntro();
 		}
@@ -2337,6 +2342,16 @@ void AWS2PlayerController::BeginPlay()
 		{
 			ShowTitleMenu();
 		}
+#if !UE_BUILD_SHIPPING
+		if (IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof")))
+		{
+			ShowOptionsMenu();
+		}
+		else if (IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("ws2controlproof")))
+		{
+			ShowControlsMenu();
+		}
+#endif
 	}
 
 	if (IsLocalController() && GetNetMode() == NM_Standalone && !GDirectLanJoinAttempted && !DirectJoin.IsEmpty())
@@ -3074,7 +3089,7 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 		return;
 	}
 	const bool bShowRunMenu = NetState && NetState->bRunStarted && !bMenuVisible
-		&& !PauseWidget.IsValid() && !HasRunOutcome();
+		&& !NetState->bShopOpen && !PauseWidget.IsValid() && !HasRunOutcome();
 	if (bShowRunMenu && !MobileMenuWidget.IsValid())
 	{
 		MobileMenuWidget = SNew(SSafeZone)
@@ -6538,22 +6553,70 @@ void AWS2PlayerController::ShowOptionsMenu()
 		[ SettingsCard(TEXT("BILD UND BEWEGUNG"), MotionBody, bTouch) ];
 	const TSharedRef<FText> BindingFeedback = MakeShared<FText>();
 	const TSharedRef<FText> ResetFeedback = MakeShared<FText>();
-	const TSharedRef<SVerticalBox> KeysBody = SNew(SVerticalBox);
-	KeysBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
-	[
-		SNew(STextBlock)
-		.Text(FText::FromString(TEXT("Zum Ändern eine Belegung wählen und die neue Taste drücken. Bereits vergebene Tasten werden getauscht. ESC öffnet weiterhin das Menü; die mittlere Maustaste bleibt für die Schelle verfügbar.")))
-		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
-		.AutoWrapText(true)
-	];
-	using EBinding = WS2Settings::EBinding;
-	for (int32 Index = 0; Index < static_cast<int32>(EBinding::Count); ++Index)
+	const bool bTouchLayout = UseMobileTouchLayout();
+	int32 DefaultMappingTab = bTouchLayout ? 2 : 0;
+#if !UE_BUILD_SHIPPING
+	int32 RequestedMappingTab = -1;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2mappingtab="), RequestedMappingTab)
+		&& RequestedMappingTab >= 0 && RequestedMappingTab <= 2)
 	{
-		const EBinding Binding = static_cast<EBinding>(Index);
+		DefaultMappingTab = RequestedMappingTab;
+	}
+#endif
+	if (!bTouchLayout && DefaultMappingTab == 2)
+	{
+		DefaultMappingTab = 0;
+	}
+	const TSharedRef<int32> MappingDevice = MakeShared<int32>(DefaultMappingTab);
+	using EBinding = WS2Settings::EBinding;
+	const TSharedRef<int32> PendingBinding = MakeShared<int32>(INDEX_NONE);
+#if !UE_BUILD_SHIPPING
+	int32 ProofPick = INDEX_NONE;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2mappingpick="), ProofPick)
+		&& ProofPick >= 0 && ProofPick < static_cast<int32>(EBinding::Count))
+	{
+		*PendingBinding = ProofPick;
+	}
+#endif
+	const auto ApplyBinding = [this, BindingFeedback, PendingBinding](EBinding Binding, const FKey& Candidate)
+	{
+		if (WS2Settings::SetKey(Binding, Candidate))
+		{
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
+			RefreshConfiguredKeys();
+			*BindingFeedback = FText::FromString(TEXT("Tastenbelegung gespeichert."));
+		}
+		else
+		{
+			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Unavailable);
+			*BindingFeedback = FText::FromString(TEXT("Diese Taste ist reserviert, nicht verfügbar oder kann mit der bisherigen Belegung nicht getauscht werden."));
+		}
+		*PendingBinding = INDEX_NONE;
+	};
+	const auto BindingButton = [bTouch, PendingBinding](EBinding Binding, const FText& Caption, bool bCompact) -> TSharedRef<SWidget>
+	{
+		return SNew(SWS2FocusButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.AccessibleText(Caption)
+			.ContentPadding(bCompact ? (bTouch ? FMargin(8.f, 10.f) : FMargin(6.f, 5.f)) : (bTouch ? FMargin(16.f, 21.f) : FMargin(10.f, 8.f)))
+			.HAlign(HAlign_Center).VAlign(VAlign_Center)
+			.OnClicked_Lambda([PendingBinding, Binding]
+			{
+				*PendingBinding = static_cast<int32>(Binding);
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock)
+				.Text_Lambda([Binding] { return WS2Settings::KeyDisplay(Binding); })
+				.Font_Lambda([bTouch, bCompact] { return WS2InterfaceStyle::Font(bCompact ? (bTouch ? 22.f : 15.f) : (bTouch ? 25.f : 16.f)); })
+				.ColorAndOpacity(WS2InterfaceStyle::Text)
+				.Justification(ETextJustify::Center)
+			];
+	};
+	const auto MakeKeyRow = [bTouch, BindingButton](EBinding Binding) -> TSharedRef<SWidget>
+	{
 		const FText Caption = FText::FromString(WS2Settings::BindingLabel(Binding));
-		KeysBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
-		[
-			SNew(SHorizontalBox)
+		return SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
 				SNew(STextBlock).Text(Caption)
@@ -6562,61 +6625,143 @@ void AWS2PlayerController::ShowOptionsMenu()
 			]
 			+ SHorizontalBox::Slot().FillWidth(0.82f)
 			[
-				SNew(SInputKeySelector)
-				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.AccessibleText(Caption)
-				.Margin(bTouch ? FMargin(16.f, 21.f) : FMargin(10.f, 8.f))
-				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 16.f); })
-				.SelectedKey_Lambda([Binding] { return FInputChord(WS2Settings::Key(Binding)); })
-				.KeySelectionText(FText::FromString(TEXT("Taste drücken")))
-				.AllowModifierKeys(false)
-				.AllowGamepadKeys(Binding >= EBinding::PadEvade)
-				.EscapeKeys({ EKeys::Escape, EKeys::Android_Back })
-				.OnKeySelected(SInputKeySelector::FOnKeySelected::CreateWeakLambda(this, [this, Binding, BindingFeedback](const FInputChord& Chord)
-				{
-					if (WS2Settings::SetKey(Binding, Chord.Key))
-					{
-						WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
-						RefreshConfiguredKeys();
-						*BindingFeedback = FText::FromString(TEXT("Tastenbelegung gespeichert."));
-					}
-					else
-					{
-						WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Unavailable);
-						*BindingFeedback = FText::FromString(TEXT("Diese Taste ist reserviert, nicht verfügbar oder kann mit der bisherigen Belegung nicht getauscht werden."));
-					}
-				}))
-			]
-		];
-	}
-	KeysBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+				BindingButton(Binding, Caption, false)
+			];
+	};
+	const TSharedRef<SVerticalBox> KeyboardBody = SNew(SVerticalBox);
+	KeyboardBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
 	[
-		SNew(STextBlock).Text_Lambda([BindingFeedback] { return *BindingFeedback; })
+		SNew(STextBlock)
+		.Text(FText::FromString(TEXT("Tippe auf eine Belegung und wähle die neue Taste aus der Liste. Bereits vergebene Tasten werden getauscht. ESC öffnet weiterhin das Menü; die mittlere Maustaste bleibt für die Schelle verfügbar.")))
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
 		.AutoWrapText(true)
 	];
-	KeysBody->AddSlot().AutoHeight()
-	[
-		MakeSettingControl(GetWorld(), FText::FromString(TEXT("Standardtasten wiederherstellen")),
-			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback]
-			{
-				WS2Settings::ResetKeys();
-				RefreshConfiguredKeys();
-				*BindingFeedback = FText::FromString(TEXT("Standardtasten wiederhergestellt."));
-			}), bTouch)
-	];
-	Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
-	[
-		SettingsCard(TEXT("TASTATUR UND GAMEPAD"), KeysBody, bTouch)
-	];
-	if (UseMobileTouchLayout())
+	for (int32 Index = 0; Index <= static_cast<int32>(EBinding::Pause); ++Index)
 	{
-		Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		KeyboardBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
-			SettingsCard(TEXT("TOUCH-STEUERUNG"),
-				WS2Touch::MakeSettingsSection(bTouch, [this] { RebuildMobileTouchControls(); }), bTouch)
+			MakeKeyRow(static_cast<EBinding>(Index))
 		];
 	}
+	const auto GamepadBindingWidget = [bTouch, BindingButton](int32 BindingIndex) -> TSharedRef<SWidget>
+	{
+		const EBinding Binding = static_cast<EBinding>(BindingIndex);
+		const FText Caption = FText::FromString(WS2Settings::BindingLabel(Binding));
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 3.f)
+			[
+				SNew(STextBlock).Text(Caption)
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 19.f : 12.f, false); })
+				.ColorAndOpacity(WS2InterfaceStyle::Muted)
+				.Justification(ETextJustify::Center)
+				.AutoWrapText(true)
+			]
+			+ SVerticalBox::Slot().AutoHeight().VAlign(VAlign_Fill)
+			[
+				BindingButton(Binding, Caption, true)
+			];
+	};
+	const TSharedRef<SVerticalBox> GamepadBody = SNew(SVerticalBox);
+	GamepadBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+	[
+		SNew(STextBlock)
+		.Text(FText::FromString(TEXT("Tippe auf eine leuchtende Taste im Layout und wähle die neue Gamepad-Taste aus der Liste. Bereits vergebene Tasten werden getauscht. Graue Tasten sind fest.")))
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+		.AutoWrapText(true)
+	];
+	GamepadBody->AddSlot().AutoHeight()
+	[
+		WS2TitleMenu::MakeGamepadLayout(bTouch, GamepadBindingWidget)
+	];
+	const TSharedRef<SWidget> TouchBody = bTouchLayout
+		? WS2Touch::MakeSettingsSection(bTouch, [this] { RebuildMobileTouchControls(); })
+		: StaticCastSharedRef<SWidget>(SNullWidget::NullWidget);
+	TSharedPtr<SButton> MappingFocus;
+	const auto TabButton = [MappingDevice, bTouch, &MappingFocus, DefaultMappingTab](const TCHAR* Label, int32 Tab) -> TSharedRef<SWidget>
+	{
+		TSharedPtr<SButton> TabControl;
+		TSharedRef<SWS2FocusButton> Button = SAssignNew(TabControl, SWS2FocusButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.ContentPadding(bTouch ? FMargin(16.f, 14.f) : FMargin(10.f, 8.f))
+			.HAlign(HAlign_Center)
+			.OnClicked_Lambda([MappingDevice, Tab]
+			{
+				*MappingDevice = Tab;
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock).Text(FText::FromString(Label))
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 16.f); })
+				.ColorAndOpacity_Lambda([MappingDevice, Tab]
+				{
+					return *MappingDevice == Tab ? WS2InterfaceStyle::Accent : WS2InterfaceStyle::Muted;
+				})
+			];
+		if (Tab == DefaultMappingTab)
+		{
+			MappingFocus = TabControl;
+		}
+		return Button;
+	};
+	const TSharedRef<SWidget> MappingBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		[
+			SNew(STextBlock).Text(FText::FromString(TEXT("EINGABEGERÄT")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 15.f); })
+			.ColorAndOpacity(WS2InterfaceStyle::Accent)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)[ TabButton(TEXT("Tastatur & Maus"), 0) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 6.f, 0.f)[ TabButton(TEXT("Gamepad"), 1) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SBox).Visibility_Lambda([bTouchLayout] { return bTouchLayout ? EVisibility::Visible : EVisibility::Collapsed; })
+				[ TabButton(TEXT("Touch"), 2) ]
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SBox).Visibility_Lambda([MappingDevice] { return *MappingDevice == 0 ? EVisibility::Visible : EVisibility::Collapsed; })
+			[ KeyboardBody ]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SBox).Visibility_Lambda([MappingDevice] { return *MappingDevice == 1 ? EVisibility::Visible : EVisibility::Collapsed; })
+			[ GamepadBody ]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SBox).Visibility_Lambda([MappingDevice, bTouchLayout] { return bTouchLayout && *MappingDevice == 2 ? EVisibility::Visible : EVisibility::Collapsed; })
+			[ TouchBody ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 8.f)
+		[
+			SNew(SBox).Visibility_Lambda([MappingDevice] { return *MappingDevice != 2 ? EVisibility::Visible : EVisibility::Collapsed; })
+			[
+				SNew(STextBlock).Text_Lambda([BindingFeedback] { return *BindingFeedback; })
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+				.AutoWrapText(true)
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SBox).Visibility_Lambda([MappingDevice] { return *MappingDevice != 2 ? EVisibility::Visible : EVisibility::Collapsed; })
+			[
+				MakeSettingControl(GetWorld(), FText::FromString(TEXT("Standardtasten wiederherstellen")),
+					FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback]
+					{
+						WS2Settings::ResetKeys();
+						RefreshConfiguredKeys();
+						*BindingFeedback = FText::FromString(TEXT("Standardtasten wiederhergestellt."));
+					}), bTouch)
+			]
+		];
+	Settings->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+	[
+		SettingsCard(TEXT("BUTTONMAPPING"), MappingBody, bTouch)
+	];
 	Settings->AddSlot().AutoHeight()
 	[
 		MakeSettingControl(GetWorld(), FText::FromString(TEXT("Alle Einstellungen zurücksetzen")),
@@ -6647,10 +6792,209 @@ void AWS2PlayerController::ShowOptionsMenu()
 		.ColorAndOpacity(WS2InterfaceStyle::Muted)
 		.AutoWrapText(true)
 	];
-	const WS2TitleMenu::FScreen Options = WS2TitleMenu::MakeOptions(
+	TArray<FKey> KeyboardKeys;
+	for (TCHAR Letter = 'A'; Letter <= 'Z'; ++Letter)
+	{
+		KeyboardKeys.Add(FKey(FName(*FString::Chr(Letter))));
+	}
+	KeyboardKeys.Append({ EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five,
+		EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::SpaceBar, EKeys::LeftShift,
+		EKeys::LeftControl, EKeys::LeftMouseButton, EKeys::RightMouseButton });
+	const TArray<FKey> GamepadKeys = { EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Left,
+		EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger,
+		EKeys::Gamepad_RightTrigger, EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_RightThumbstick };
+	const auto CandidateButton = [bTouch, PendingBinding, ApplyBinding](const FKey& Candidate, bool bMouse) -> TSharedRef<SWidget>
+	{
+		return SNew(SWS2FocusButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.ContentPadding(bTouch ? FMargin(10.f, 12.f) : FMargin(6.f, 6.f))
+			.HAlign(HAlign_Center).VAlign(VAlign_Center)
+			.IsEnabled_Lambda([PendingBinding, bMouse]
+			{
+				if (!bMouse)
+				{
+					return true;
+				}
+				const int32 Pending = *PendingBinding;
+				if (Pending < 0 || Pending >= static_cast<int32>(EBinding::Count))
+				{
+					return true;
+				}
+				const EBinding Binding = static_cast<EBinding>(Pending);
+				return !(Binding <= EBinding::MoveRight || Binding == EBinding::Pause);
+			})
+			.OnClicked_Lambda([PendingBinding, ApplyBinding, Candidate]
+			{
+				const int32 Pending = *PendingBinding;
+				if (Pending >= 0 && Pending < static_cast<int32>(EBinding::Count))
+				{
+					ApplyBinding(static_cast<EBinding>(Pending), Candidate);
+				}
+				return FReply::Handled();
+			})
+			[
+				SNew(SScaleBox)
+				.Stretch(EStretch::ScaleToFitX)
+				.StretchDirection(EStretchDirection::DownOnly)
+				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock).Text(WS2Settings::KeyName(Candidate))
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 15.f); })
+					.ColorAndOpacity_Lambda([PendingBinding, Candidate]
+					{
+						const int32 Pending = *PendingBinding;
+						if (Pending >= 0 && Pending < static_cast<int32>(EBinding::Count)
+							&& WS2Settings::Key(static_cast<EBinding>(Pending)) == Candidate)
+						{
+							return WS2InterfaceStyle::Accent;
+						}
+						return WS2InterfaceStyle::Text;
+					})
+					.Justification(ETextJustify::Center)
+				]
+			];
+	};
+	const auto MakeCandidateGrid = [](const TArray<FKey>& Keys, int32 Columns, TFunction<TSharedRef<SWidget>(const FKey&)> MakeButton) -> TSharedRef<SUniformGridPanel>
+	{
+		TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).SlotPadding(FMargin(4.f));
+		for (int32 Index = 0; Index < Keys.Num(); ++Index)
+		{
+			Grid->AddSlot(Index % Columns, Index / Columns)[ MakeButton(Keys[Index]) ];
+		}
+		return Grid;
+	};
+	const TSharedRef<SWidget> KeyboardGrid = MakeCandidateGrid(KeyboardKeys, 6, [CandidateButton](const FKey& Key)
+	{
+		return CandidateButton(Key, Key == EKeys::LeftMouseButton || Key == EKeys::RightMouseButton);
+	});
+	const TSharedRef<SWidget> GamepadGrid = MakeCandidateGrid(GamepadKeys, 4, [CandidateButton](const FKey& Key)
+	{
+		return CandidateButton(Key, false);
+	});
+	const TSharedRef<SWidget> PickerOverlay = SNew(SOverlay)
+		.Visibility_Lambda([PendingBinding] { return *PendingBinding != INDEX_NONE ? EVisibility::Visible : EVisibility::Collapsed; })
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+			.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.62f))
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBorder)
+			.BorderImage(WS2InterfaceStyle::Panel())
+			.Padding(bTouch ? FMargin(30.f, 26.f) : FMargin(22.f, 18.f))
+			[
+				SNew(SBox).WidthOverride(bTouch ? 980.f : 620.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([PendingBinding]
+						{
+							const int32 Pending = *PendingBinding;
+							if (Pending >= 0 && Pending < static_cast<int32>(EBinding::Count))
+							{
+								return FText::FromString(FString::Printf(TEXT("Taste wählen: %s"), WS2Settings::BindingLabel(static_cast<EBinding>(Pending))));
+							}
+							return FText::FromString(TEXT("Taste wählen"));
+						})
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 34.f : 24.f); })
+						.ColorAndOpacity(WS2InterfaceStyle::Accent)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("Wähle eine Taste aus der Liste. Bereits vergebene Tasten werden getauscht.")))
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+						.ColorAndOpacity(WS2InterfaceStyle::Muted)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SBox).Visibility_Lambda([PendingBinding]
+						{
+							return *PendingBinding >= 0 && *PendingBinding <= static_cast<int32>(EBinding::Pause)
+								? EVisibility::Visible : EVisibility::Collapsed;
+						})
+						[ KeyboardGrid ]
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SBox).Visibility_Lambda([PendingBinding]
+						{
+							return *PendingBinding >= static_cast<int32>(EBinding::PadEvade) && *PendingBinding < static_cast<int32>(EBinding::Count)
+								? EVisibility::Visible : EVisibility::Collapsed;
+						})
+						[ GamepadGrid ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+					[
+						SNew(STextBlock).Text_Lambda([BindingFeedback] { return *BindingFeedback; })
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)[ SNullWidget::NullWidget ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[
+							SNew(SBox).MinDesiredWidth(bTouch ? 260.f : 160.f)
+							[
+								SNew(SWS2FocusButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(bTouch ? FMargin(18.f, 14.f) : FMargin(12.f, 8.f))
+								.HAlign(HAlign_Center)
+								.OnClicked_Lambda([PendingBinding]
+								{
+									*PendingBinding = INDEX_NONE;
+									return FReply::Handled();
+								})
+								[
+									SNew(STextBlock).Text(FText::FromString(TEXT("Abbrechen")))
+									.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 28.f : 17.f); })
+								]
+							]
+						]
+					]
+				]
+			]
+		];
+	TFunction<bool()> BackIntercept = [PendingBinding]()
+	{
+		if (*PendingBinding != INDEX_NONE)
+		{
+			*PendingBinding = INDEX_NONE;
+			return true;
+		}
+		return false;
+	};
+	WS2TitleMenu::FScreen Options = WS2TitleMenu::MakeOptions(
 		Settings, bFromRun
 			? MenuAction(this, &AWS2PlayerController::CloseRunOptions, WS2MenuAudio::ECue::Back)
-			: MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back));
+			: MenuAction(this, &AWS2PlayerController::ShowTitleMenu, WS2MenuAudio::ECue::Back), PickerOverlay, BackIntercept);
+#if !UE_BUILD_SHIPPING
+	if (MappingFocus.IsValid() && FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof")))
+	{
+		Options.InitialFocus = MappingFocus.ToSharedRef();
+	}
+	FString ProofBack;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ws2mappingback="), ProofBack))
+	{
+		const FKey BackKey = ProofBack.Equals(TEXT("android"), ESearchCase::IgnoreCase) ? EKeys::Android_Back : EKeys::Escape;
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([BackKey](float)
+		{
+			if (FSlateApplication::IsInitialized())
+			{
+				FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(BackKey, FModifierKeysState(), 0, false, 0, 0));
+			}
+			return false;
+		}), 1.5f);
+	}
+#endif
 	if (bFromRun && GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());

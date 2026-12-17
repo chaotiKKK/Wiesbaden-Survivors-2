@@ -45,7 +45,9 @@ private:
 	TWeakObjectPtr<AActor> Stage;
 	TWeakObjectPtr<USceneCaptureComponent2D> Capture;
 	TWeakObjectPtr<USkeletalMeshComponent> Character;
+	TWeakObjectPtr<USkeletalMeshComponent> Companion;
 	TWeakObjectPtr<UStaticMeshComponent> Weapon;
+	TWeakObjectPtr<UStaticMeshComponent> Pedestal;
 	TAttribute<FString> HeroId;
 	FString ActiveHero;
 	FString WeaponId;
@@ -55,6 +57,10 @@ private:
 	TWeakObjectPtr<UAnimSequence> SeparateRunClip;
 	bool bSeparateClips = false;
 	FVector ModelBaseLocation = FVector::ZeroVector;
+	FVector CompanionBaseLocation = FVector::ZeroVector;
+	double CompanionForwardYaw = 0.0;
+	float CompanionIdleLength = 0.f;
+	bool bHasCompanion = false;
 	FSlateBrush PreviewBrush;
 	EWS2WeaponStyle WeaponStyle = EWS2WeaponStyle::Brass;
 	double ModelForwardYaw = 0.0;

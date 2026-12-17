@@ -20,6 +20,10 @@ namespace
 	constexpr int32 MaxParts = 3;
 	constexpr int32 StyleCount = static_cast<int32>(EStyle::Count);
 	constexpr double ProjectileFaceZ = 103.0;
+	constexpr double PartLayerSpacing = 6.0;
+	constexpr int32 OutlineLayerOffset = 100000;
+	// Unlit near-black rim: keeps bright bullets readable on pale arena floors.
+	const FLinearColor ProjectileOutlineColor(0.002f, 0.004f, 0.008f, 1.f);
 
 	struct FProjectilePart
 	{
@@ -374,29 +378,50 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		// flight line) keep their larger size; only speed scaling follows bTrail.
 		const double ReadabilityScale = bAuthoredPart ? 1.0 : (Part.Brightness < 0.80f) ? 0.58 : 0.92;
 		const int32 Key = (LookIndex * 64 + FMath::Clamp(Palette, 0, 63)) * MaxParts + Index;
-		UInstancedStaticMeshComponent* Layer = WeaponProjectileLayers.FindRef(Key).Get();
-		if (!Layer)
+		const auto EnsureLayer = [&](int32 LayerKey, bool bOutline) -> UInstancedStaticMeshComponent*
 		{
+			if (UInstancedStaticMeshComponent* Existing = WeaponProjectileLayers.FindRef(LayerKey).Get())
+			{
+				return Existing;
+			}
+			if (bOutline && !WeaponRenderColor.Get())
+			{
+				return nullptr;
+			}
 			const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::ProjectileLayerSetup);
 			UStaticMesh* Shape = bAuthoredPart
 				? LoadObject<UStaticMesh>(nullptr, *WS2WeaponVisual::StarterMeshPath(PartMesh))
 				: Part.bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get();
 			if (!Shape)
 			{
-				continue;
+				return nullptr;
 			}
 
-			Layer = NewObject<UInstancedStaticMeshComponent>(this);
-			Layer->SetMobility(EComponentMobility::Movable);
-			Layer->SetupAttachment(Root);
-			Layer->SetStaticMesh(Shape);
-			Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Layer->SetGenerateOverlapEvents(false);
-			Layer->SetCanEverAffectNavigation(false);
-			Layer->SetCastShadow(false);
-			if (UMaterialInterface* Base = bAuthoredPart ? nullptr : WeaponRenderColor.Get())
+			UInstancedStaticMeshComponent* NewLayer = NewObject<UInstancedStaticMeshComponent>(this);
+			NewLayer->SetMobility(EComponentMobility::Movable);
+			NewLayer->SetupAttachment(Root);
+			NewLayer->SetStaticMesh(Shape);
+			NewLayer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			NewLayer->SetGenerateOverlapEvents(false);
+			NewLayer->SetCanEverAffectNavigation(false);
+			NewLayer->SetCastShadow(false);
+			if (bOutline)
 			{
-				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Layer))
+				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(WeaponRenderColor.Get(), NewLayer))
+				{
+					Mid->SetVectorParameterValue(TEXT("Color"), ProjectileOutlineColor);
+					// Authored meshes keep their own materials on the main layer; the
+					// outline layer overrides every slot so no bright rim leaks through.
+					const int32 MaterialSlots = Shape->GetStaticMaterials().Num();
+					for (int32 Slot = 0; Slot < FMath::Max(1, MaterialSlots); ++Slot)
+					{
+						NewLayer->SetMaterial(Slot, Mid);
+					}
+				}
+			}
+			else if (UMaterialInterface* Base = bAuthoredPart ? nullptr : WeaponRenderColor.Get())
+			{
+				if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, NewLayer))
 				{
 					// No white heat mix: keep the per-weapon hue intact and only scale
 					// brightness inside a range that cannot clip to white.
@@ -404,19 +429,27 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 					FLinearColor Tint = WeaponTint * Brightness;
 					Tint.A = 1.f;
 					Mid->SetVectorParameterValue(TEXT("Color"), Tint);
-					Layer->SetMaterial(0, Mid);
+					NewLayer->SetMaterial(0, Mid);
 				}
 			}
-			AddInstanceComponent(Layer);
-			Layer->RegisterComponent();
-			WeaponProjectileLayers.Add(Key, Layer);
+			AddInstanceComponent(NewLayer);
+			NewLayer->RegisterComponent();
+			WeaponProjectileLayers.Add(LayerKey, NewLayer);
+			return NewLayer;
+		};
+		UInstancedStaticMeshComponent* Layer = EnsureLayer(Key, false);
+		if (!Layer)
+		{
+			continue;
 		}
 
-		const FVector2D Offset = (Forward * Part.Offset.X + Side * Part.Offset.Y) * (SizeScale * ReadabilityScale);
+			const FVector2D Offset = (Forward * Part.Offset.X + Side * Part.Offset.Y) * (SizeScale * ReadabilityScale);
 		const FVector Reference = World + FVector(Offset, 0.0);
-		const double Depth = bAuthoredPart ? 0.0 : Part.bRounded ? 4.0 : 2.5;
+		// Rounded parts stay very thin so the dark rim can sit just behind them
+		// without the larger outline ellipsoid poking through their curved edge.
+		const double Depth = bAuthoredPart ? 0.0 : Part.bRounded ? 0.4 : 2.5;
 		const WS2HitMarkerPlacement::FBarPlacement Placement =
-			WS2HitMarkerPlacement::Place(Reference, Camera, ProjectileFaceZ + 3.0 * Index, Depth);
+			WS2HitMarkerPlacement::Place(Reference, Camera, ProjectileFaceZ + PartLayerSpacing * Index, Depth);
 		const FVector2D WidthTaper(1.0, bWake ? 0.68 : 0.85);
 		// Authored meshes use their real mesh bounds, not Part.Size. Make the actual
 		// dart slightly larger in both local and replicated projectile rendering.
@@ -441,6 +474,48 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		else
 		{
 			Layer->AddInstance(Transform, false);
+		}
+		// Dark silhouette rim drawn just behind the coloured part. It is slightly
+		// larger in screen space so every bullet keeps a clear outline on both the
+		// pale park floor and busy effects.
+		if (UInstancedStaticMeshComponent* OutlineLayer = EnsureLayer(Key + OutlineLayerOffset, true))
+		{
+			const double OutlinePad = bWake ? 1.2 : 2.8;
+			// Rounded parts curve down toward their rim; keep the larger outline
+			// ellipsoid behind that curve, but still in front of the previous part.
+			const double OutlineTopZ = ProjectileFaceZ + PartLayerSpacing * Index
+				- (bAuthoredPart ? 1.4 : (Part.bRounded ? 0.5 : 0.9));
+			const WS2HitMarkerPlacement::FBarPlacement OutlinePlacement =
+				WS2HitMarkerPlacement::Place(Reference, Camera, OutlineTopZ, Depth);
+			const double OutlineFactor = Silhouette == ESilhouette::Dart ? 1.14
+				: Silhouette == ESilhouette::Crate ? 1.10 : 1.12;
+			FVector2D OutlinePlanarSize;
+			FVector OutlineScale;
+			if (bAuthoredPart)
+			{
+				OutlinePlanarSize = PlanarSize * OutlineFactor;
+				OutlineScale = FVector(OutlinePlacement.Scale * AuthoredScale * OutlineFactor);
+			}
+			else
+			{
+				const FVector2D UnscaledSize(Part.Size.X * WidthTaper.X * WakeScale * VariantLength,
+					Part.Size.Y * WidthTaper.Y * VariantWidth);
+				OutlinePlanarSize = UnscaledSize * (SizeScale * ReadabilityScale * OutlinePlacement.Scale)
+					+ FVector2D(2.0 * OutlinePad * OutlinePlacement.Scale);
+				OutlineScale = FVector(OutlinePlanarSize, Depth) * 0.01;
+			}
+			const FRotator OutlineRotation(Pitch, PartHeading, bCrate ? 18.0 + FlightPitch * 0.28 : 0.0);
+			const FVector OutlinePivot = bCrate
+				? OutlineRotation.RotateVector(FVector(0, 0, 15) * OutlinePlacement.Scale) : FVector::ZeroVector;
+			const FTransform OutlineTransform(OutlineRotation, OutlinePlacement.Center + OutlinePivot, OutlineScale);
+			if (FrameLayers)
+			{
+				FrameLayers->FindOrAdd(Key + OutlineLayerOffset).Add(OutlineTransform);
+			}
+			else
+			{
+				OutlineLayer->AddInstance(OutlineTransform, false);
+			}
 		}
 		if (ProofView)
 		{
@@ -473,7 +548,7 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		int32 Width = 0;
 		int32 Height = 0;
 		ProofView->GetViewportSize(Width, Height);
-		const FBox2D Bounds = ShotView->Bounds.ExpandBy(4.0);
+		const FBox2D Bounds = ShotView->Bounds.ExpandBy(7.0);
 		if (Bounds.Min.X >= 45.0 && Bounds.Min.Y >= 45.0 &&
 			Bounds.Max.X <= Width - 45.0 && Bounds.Max.Y <= Height - 45.0 &&
 			ProofView->ProjectWorldLocationToScreen(World, Screen))

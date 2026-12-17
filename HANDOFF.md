@@ -1,3 +1,35 @@
+## Release 1.1.33 (17. Dezember 2026)
+
+Version 1.1.33 ist öffentlich:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.33
+Tag `v1.1.33` zeigt auf den Release-Commit im Branch
+`ws2/gamefeel-1.1.25-20261214`. Das Release ist regulär, kein Entwurf und kein
+Vorab-Release. Die API-Prüfung nach dem Upload wird hier ergänzt.
+Neu: Buttonmapping mit Geräte-Auswahl für Tastatur, Gamepad und Touch,
+Gamepad-Layout, Touch-Layout-Vorschau und Schließen der Auswahl mit
+Android-Zurück/ESC; dunkle Projektil-Konturen, größere Touch-/Shop-Bedienung,
+Jasmin mit Henry in der Vorschau und später Horden-Schub ab Welle 16.
+Details: [Docs/Release-1.1.33.md](Docs/Release-1.1.33.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.33.zip` (SHA-256
+`7C1142725CFCA5AB950ACC1AB4398F591E5051D111CF187554F36A24EB7F07FE`,
+454.252.841 Bytes), Debug-Symbole (74.929.567 Bytes, SHA-256
+`4778AFE635BDAD5BAEF9C45F0068AE9C577CCA855726568CC730C1C16F6081A7`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`A9B2FC58E1AA842690BA74E539364AC974B3993FE4AB645B74EEF0D2A6F1FA5D`);
+Android-ARM64-APK `D:/WS2-Android-1.1.33/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `C1B61184234BEED87C5445D4793FB4CB2E7DF585B28958E5EFD7B0B9D58C518B`,
+297.341.943 Bytes, Versionscode 50, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
+targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3` /
+`BUILD SUCCESSFUL` (`Build/release_all_1.1.33_local.log`), Android `Android
+package verified` (`D:/WS2-Android-1.1.33/android-build.log`), Update-Simulation
+1.1.32 → 1.1.33 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+
+**Veröffentlicht:** folgt (Upload und API-Prüfung nach Commit/Tag/Push).
+
+**Android-Hinweis:** Das Xiaomi-Handy war nicht an ADB angeschlossen; der
+Gerätetest für Buttonmapping, Gamepad-Layout und Touch-Größen steht aus.
+
 ## Release 1.1.32 (16. Dezember 2026)
 
 Version 1.1.32 ist öffentlich:

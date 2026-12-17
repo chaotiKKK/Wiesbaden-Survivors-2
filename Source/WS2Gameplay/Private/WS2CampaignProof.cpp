@@ -46,12 +46,13 @@ namespace
 
 	FCampaignEvade ChooseMeleeEvade(const AWS2Arena& Arena, const AWS2Crowd& Crowd,
 		const AWS2PlayerController& Controller, const FVector2D& At, double Radius,
-		const FVector2D& TravelIntent, double Now)
+		const FVector2D& TravelIntent, double Now, bool bAllowHeadlessCues)
 	{
 		FCampaignEvade Evade;
 		int32 Width = 0;
 		int32 Height = 0;
 		Controller.GetViewportSize(Width, Height);
+		const bool bHasViewport = Width > 0 && Height > 0;
 		for (const FWS2MeleeCue& Cue : Crowd.GetMeleeCues())
 		{
 			if (Now - Cue.StartedAt < MeleeReactionSeconds || Cue.ResolveAt - Now < MeleeEscapeWindowSeconds ||
@@ -61,12 +62,27 @@ namespace
 				continue;
 			}
 
-			// The rendered outline is raised along the viewing ray from the ground capsule.
-			const FVector2D Center = Arena.ArenaToWorld((Cue.Start + Cue.End) * 0.5);
-			FVector2D Screen;
-			if (!Controller.ProjectWorldLocationToScreen(FVector(Center.X, Center.Y, 10.0), Screen) ||
-				Screen.X < 0.0 || Screen.Y < 0.0 || Screen.X >= Width || Screen.Y >= Height ||
-				!WS2EnemyMelee::IsClear(Arena, Cue.Start, At))
+			// The rendered outline is raised along the viewing ray from the ground
+			// capsule. The headless melee kite has no viewport, so it reads the
+			// cue rectangles directly instead of skipping every attack.
+			if (!bHasViewport)
+			{
+				if (!bAllowHeadlessCues)
+				{
+					continue;
+				}
+			}
+			else
+			{
+				const FVector2D Center = Arena.ArenaToWorld((Cue.Start + Cue.End) * 0.5);
+				FVector2D Screen;
+				if (!Controller.ProjectWorldLocationToScreen(FVector(Center.X, Center.Y, 10.0), Screen) ||
+					Screen.X < 0.0 || Screen.Y < 0.0 || Screen.X >= Width || Screen.Y >= Height)
+				{
+					continue;
+				}
+			}
+			if (!WS2EnemyMelee::IsClear(Arena, Cue.Start, At))
 			{
 				continue;
 			}
@@ -166,6 +182,170 @@ namespace
 				Score -= (NextRadius - OrbitRadius - 140.0) * 10.0;
 			}
 			const double InnerRadius = FMath::Max(100.0, OrbitRadius * 0.72);
+			if (NextRadius < InnerRadius)
+			{
+				Score -= (InnerRadius - NextRadius) * 8.0;
+			}
+			if (Score > BestScore)
+			{
+				BestScore = Score;
+				Best = Direction;
+			}
+		}
+		return Best;
+	}
+
+	bool FindProofShieldSource(const AWS2Crowd& Crowd, const FVector2D& At, double MaxDistance,
+		FVector2D& OutPosition)
+	{
+		double BestDistSq = FMath::Square(MaxDistance);
+		bool bFound = false;
+		const WS2::FDatabase& Db = WS2::FDatabase::Get();
+		for (const AWS2Crowd::FEnemy& Enemy : Crowd.GetEnemies())
+		{
+			if (!Enemy.bAlive || Enemy.bBoss || !Db.Enemies.IsValidIndex(Enemy.DefIndex))
+			{
+				continue;
+			}
+			const FString& AI = Db.EnemyByIndex(Enemy.DefIndex).AI;
+			if (AI != TEXT("shielded") && AI != TEXT("aura"))
+			{
+				continue;
+			}
+			const double DistSq = FVector2D::DistSquared(At, Enemy.Pos);
+			if (DistSq <= BestDistSq)
+			{
+				BestDistSq = DistSq;
+				OutPosition = Enemy.Pos;
+				bFound = true;
+			}
+		}
+		return bFound;
+	}
+
+	// Proof-only melee kiting: circle the arena at the orbit radius, but steer
+	// around enemy clusters and walls instead of running a fixed circle. The
+	// bot keeps enemies near the melee edge while staying out of contact range.
+	// A preferred point lets the bot leave the ring briefly to remove a shield
+	// source; the preferred target itself does not count as a threat.
+	FVector2D ChooseMeleeKiteDirection(const AWS2Arena& Arena, const AWS2Crowd& Crowd,
+		const FVector2D& At, double Radius, double OrbitRadius, const FVector2D& Center,
+		const FVector2D* PreferPoint = nullptr)
+	{
+		constexpr double Probe = 280.0;
+		const TArray<AWS2Crowd::FEnemy>& Enemies = Crowd.GetEnemies();
+		FVector2D Radial = (At - Center).GetSafeNormal();
+		if (Radial.IsNearlyZero())
+		{
+			Radial = FVector2D(1.0, 0.0);
+		}
+		const FVector2D Tangent(-Radial.Y, Radial.X);
+		const double RadiusNow = FVector2D::Distance(At, Center);
+		const double Push = FMath::Clamp((RadiusNow - OrbitRadius) / 150.0, -1.0, 1.0);
+		const FVector2D OrbitBase = (Tangent - Radial * Push * 0.75).GetSafeNormal();
+		const bool bHasPrefer = PreferPoint != nullptr;
+		const FVector2D ToPrefer = bHasPrefer ? (*PreferPoint - At) : FVector2D::ZeroVector;
+		const double PreferDist = ToPrefer.Size();
+		const bool bChasePrefer = bHasPrefer && PreferDist > 95.0;
+		const FVector2D PreferDir = PreferDist > 1.0 ? ToPrefer / PreferDist : FVector2D::ZeroVector;
+		const FVector2D Base = bChasePrefer ? (PreferDir + Tangent * 0.10).GetSafeNormal() : OrbitBase;
+		double NearestGap = 1e9;
+		FVector2D NearestPos = FVector2D::ZeroVector;
+		for (const AWS2Crowd::FEnemy& Enemy : Enemies)
+		{
+			if (!Enemy.bAlive || Enemy.bBoss)
+			{
+				continue;
+			}
+			const double Gap = FVector2D::Distance(At, Enemy.Pos) - Enemy.Radius - Radius;
+			if (Gap < NearestGap)
+			{
+				NearestGap = Gap;
+				NearestPos = Enemy.Pos;
+			}
+		}
+		// When nothing is in reach yet, drift toward the nearest target so waves
+		// clear quickly; the pressure terms below still steer away from contact.
+		const FVector2D Engage = !bHasPrefer && NearestGap > 150.0 && NearestGap < 1e8
+			? (NearestPos - At).GetSafeNormal() : FVector2D::ZeroVector;
+		FVector2D Best = Base;
+		double BestScore = -1e30;
+		constexpr int32 DirectionCount = 32;
+		for (int32 Index = 0; Index < DirectionCount; ++Index)
+		{
+			const double Angle = 2.0 * PI * Index / DirectionCount;
+			const FVector2D Direction(FMath::Cos(Angle), FMath::Sin(Angle));
+			const double Clear = WS2EvadePath::ClearDistance(Arena, At, Direction, Probe, Radius);
+			if (Clear < 45.0)
+			{
+				continue;
+			}
+			const double Step = FMath::Min(Clear, 120.0);
+			const double Far = FMath::Min(Clear, 230.0);
+			const double NearDist = FMath::Min(Clear, 55.0);
+			const FVector2D NearPoint = At + Direction * NearDist;
+			const FVector2D NextPoint = At + Direction * Step;
+			const FVector2D FarPoint = At + Direction * Far;
+			double Pressure = 0.0;
+			double FarPressure = 0.0;
+			double Contact = 0.0;
+			for (const AWS2Crowd::FEnemy& Enemy : Enemies)
+			{
+				if (!Enemy.bAlive || (Enemy.bBoss && !bHasPrefer))
+				{
+					continue;
+				}
+				if (bHasPrefer && !Enemy.bBoss && FVector2D::DistSquared(Enemy.Pos, *PreferPoint) < 1.0)
+				{
+					continue;
+				}
+				const double HitRadius = Enemy.Radius + Radius;
+				const double NearGap = FVector2D::Distance(NearPoint, Enemy.Pos) - HitRadius;
+				if (NearGap < 28.0)
+				{
+					const double Urgency = (28.0 - FMath::Max(0.0, NearGap)) / 28.0;
+					Contact += Urgency * Urgency;
+				}
+				const double NextGap = FVector2D::Distance(NextPoint, Enemy.Pos) - HitRadius;
+				if (NextGap < 135.0)
+				{
+					const double Urgency = (135.0 - FMath::Max(0.0, NextGap)) / 135.0;
+					Pressure += Urgency * Urgency;
+				}
+				if (NextGap < 42.0)
+				{
+					const double Urgency = (42.0 - FMath::Max(0.0, NextGap)) / 42.0;
+					Contact += Urgency * Urgency;
+				}
+				const double FarGap = FVector2D::Distance(FarPoint, Enemy.Pos) - HitRadius;
+				if (FarGap < 125.0)
+				{
+					const double Urgency = (125.0 - FMath::Max(0.0, FarGap)) / 125.0;
+					FarPressure += Urgency * Urgency;
+				}
+			}
+			double Score = FVector2D::DotProduct(Direction, Base) * 125.0
+				+ FMath::Min(Clear, Probe) / Probe * 50.0
+				- Pressure * 360.0 - FarPressure * 230.0 - Contact * 1200.0;
+			if (!Engage.IsNearlyZero())
+			{
+				Score += FVector2D::DotProduct(Direction, Engage) * 55.0;
+			}
+			if (bChasePrefer)
+			{
+				Score += FVector2D::DotProduct(Direction, PreferDir) * 180.0;
+			}
+			if (Clear < 100.0)
+			{
+				Score -= (100.0 - Clear) * 12.0;
+			}
+			const double NextRadius = FVector2D::Distance(NextPoint, Center);
+			const double OuterSlack = bHasPrefer ? 520.0 : 180.0;
+			if (NextRadius > OrbitRadius + OuterSlack)
+			{
+				Score -= (NextRadius - OrbitRadius - OuterSlack) * (bHasPrefer ? 8.0 : 12.0);
+			}
+			const double InnerRadius = FMath::Max(90.0, OrbitRadius * 0.5);
 			if (NextRadius < InnerRadius)
 			{
 				Score -= (InnerRadius - NextRadius) * 8.0;
@@ -566,6 +746,11 @@ void AWS2GameMode::TickCampaignProof()
 	static const bool bEvade = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofevade"));
 	static const bool bFire = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignprooffire"));
 	static const bool bNoBuy = FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproofnobuy"));
+	// The melee proof uses the kite path by default. The previous orbit logic
+	// stays available as an explicit comparison switch; ranged never uses it.
+	static const bool bLegacyOrbit = FParse::Param(FCommandLine::Get(), TEXT("ws2prooflegacyorbit"));
+	static const bool bForceMeleeKite = FParse::Param(FCommandLine::Get(), TEXT("ws2proofmeleekite"));
+	const bool bMeleeKite = CampaignProofStrategy() == TEXT("melee") && (bForceMeleeKite || !bLegacyOrbit);
 	static const double EvadeDelay = [] {
 		double Value = 0.0;
 		FParse::Value(FCommandLine::Get(), TEXT("ws2campaignproofevadedelay="), Value);
@@ -720,6 +905,9 @@ void AWS2GameMode::TickCampaignProof()
 			FVector2D OrbitCenter = Arena->GetCenter();
 			FVector2D BossPos = FVector2D::ZeroVector;
 			const bool bHaveBossPos = bBossAlive && Crowd->FindAliveBossInReach(OrbitCenter, 100000.f, BossPos);
+			FVector2D ShieldAddPos = FVector2D::ZeroVector;
+			const bool bHasShieldAdd = bMeleeBoss && bHaveBossPos && bMeleeKite &&
+				FindProofShieldSource(*Crowd, PlayerPawn->GetArenaPos(), 640.0, ShieldAddPos);
 			if (bMeleeBoss && bHaveBossPos)
 			{
 				OrbitCenter = BossPos;
@@ -821,7 +1009,16 @@ void AWS2GameMode::TickCampaignProof()
 			Arena->ResolveCircle(Target, PlayerPawn->GetRadius() + 10.f);
 			const FVector2D At = PlayerPawn->GetArenaPos();
 			FVector2D Intent = (Target - At).GetClampedToMaxSize(64.0) / 64.0;
-			if (bRangedStrategy && IsValid(Crowd) && Director->IsWaveActive())
+			if (!bBossWarningActive && bHasShieldAdd && bMeleeBoss && bMeleeKite &&
+				IsValid(Crowd) && Director->IsWaveActive())
+			{
+				// Between boss warnings the melee bot steps out of the ring to kill
+				// the shield source before it can shield the boss again. During a
+				// live warning it stays on the safe lane above.
+				Intent = ChooseMeleeKiteDirection(*Arena, *Crowd, At,
+					PlayerPawn->GetRadius() + 10.0, 150.0, BossPos, &ShieldAddPos);
+			}
+			else if (bRangedStrategy && IsValid(Crowd) && Director->IsWaveActive())
 			{
 				const FVector2D Radial = (At - OrbitCenter).GetSafeNormal();
 				const FVector2D Tangent = Radial.IsNearlyZero() ? FVector2D(1.0, 0.0) : FVector2D(-Radial.Y, Radial.X);
@@ -862,6 +1059,33 @@ void AWS2GameMode::TickCampaignProof()
 				CampaignProofRangedHeading = Kite;
 				Intent = Kite;
 			}
+			else if (bMeleeKite && CampaignProofStrategy() == TEXT("melee") && !bBossAlive &&
+				IsValid(Crowd) && Director->IsWaveActive())
+			{
+				const FVector2D Kite = ChooseMeleeKiteDirection(*Arena, *Crowd, At,
+					PlayerPawn->GetRadius() + 10.0, OrbitRadiusSetting, Arena->GetCenter());
+				static double LastMeleeKiteLog = -1.0;
+				if (CampaignProofDebug() && Now - LastMeleeKiteLog >= 0.5)
+				{
+					LastMeleeKiteLog = Now;
+					double NearestGap = 1e9;
+					int32 Close = 0;
+					for (const AWS2Crowd::FEnemy& Enemy : Crowd->GetEnemies())
+					{
+						if (Enemy.bAlive)
+						{
+							const double Gap = FVector2D::Distance(At, Enemy.Pos) - Enemy.Radius - PlayerPawn->GetRadius();
+							NearestGap = FMath::Min(NearestGap, Gap);
+							Close += Gap < 60.0 ? 1 : 0;
+						}
+					}
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("CAMPAIGN PROOF MELEE KITE wave=%d time=%.3f x=%.1f y=%.1f gap=%.1f close=%d hp=%.1f dx=%.2f dy=%.2f"),
+						Director->GetWave(), Now, At.X, At.Y, NearestGap > 1e8 ? -1.0 : NearestGap, Close,
+						PlayerPawn->Hp, Kite.X, Kite.Y));
+				}
+				Intent = Kite;
+			}
 			FCampaignEvade Evade;
 			const int32 Wave = Director->GetWave();
 
@@ -882,7 +1106,7 @@ void AWS2GameMode::TickCampaignProof()
 			if (bEvade && !bBossRingLane && CampaignProofPendingEvadeSerial < 0 && IsValid(Crowd) && Director->IsWaveActive() &&
 				!PlayerPawn->IsEvading() && PlayerPawn->GetEvadeCooldownLeft() <= 0.f)
 			{
-				Evade = ChooseMeleeEvade(*Arena, *Crowd, *Controller, At, PlayerPawn->GetRadius(), Intent, Now);
+				Evade = ChooseMeleeEvade(*Arena, *Crowd, *Controller, At, PlayerPawn->GetRadius(), Intent, Now, bMeleeKite);
 				if (Evade.Cue)
 				{
 					Intent = Evade.Heading;

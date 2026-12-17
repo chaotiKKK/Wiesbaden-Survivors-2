@@ -44,6 +44,8 @@ namespace
 	constexpr float WeaponContactAt = (WeaponActionEnd - WeaponActionStart) * 0.42f;
 	constexpr float RunInSeconds = 0.60f;
 	constexpr float RunLeanPitch = -7.f;
+	constexpr float HenryPreviewHeight = 58.6f;
+	constexpr float HenryPreviewSide = 40.f;
 
 	bool UsePreviewWeaponLighting()
 	{
@@ -91,12 +93,12 @@ namespace
 		Component.SetVisibleInSceneCaptureOnly(true);
 	}
 
-	void AddHeroPreviewSurface(AActor& Actor, USceneComponent& Parent, const TCHAR* Name,
+	UStaticMeshComponent* AddHeroPreviewSurface(AActor& Actor, USceneComponent& Parent, const TCHAR* Name,
 		UStaticMesh* Mesh, UMaterialInterface& Material, const FTransform& Transform, const FLinearColor& Color)
 	{
 		if (!Mesh)
 		{
-			return;
+			return nullptr;
 		}
 		UStaticMeshComponent* Surface = AddHeroPreviewComponent<UStaticMeshComponent>(Actor, Parent, Name);
 		ConfigureHeroPreviewMesh(*Surface);
@@ -107,6 +109,7 @@ namespace
 			Tint->SetVectorParameterValue(TEXT("Color"), Color);
 		}
 		Surface->RegisterComponent();
+		return Surface;
 	}
 
 	void AddHeroPreviewLight(AActor& Actor, USceneComponent& Parent, const TCHAR* Name,
@@ -132,7 +135,7 @@ void SWS2HeroPreview::Construct(const FArguments& InArgs)
 	bTouchLayout = InArgs._TouchLayout;
 	PreviewBrush.DrawAs = ESlateBrushDrawType::Image;
 	PreviewBrush.ImageType = ESlateBrushImageType::FullColor;
-	const float Size = bTouchLayout ? 264.f : 412.f;
+	const float Size = bTouchLayout ? 320.f : 412.f;
 	ForceVolatile(true);
 	ChildSlot
 	[
@@ -144,7 +147,7 @@ void SWS2HeroPreview::Construct(const FArguments& InArgs)
 		[
 			SNew(STextBlock)
 			.Text(FText::FromString(TEXT("Keine 3D-Vorschau")))
-			.Font_Lambda([bTouch = bTouchLayout] { return WS2InterfaceStyle::Font(bTouch ? 20.f : 12.f, false); })
+			.Font_Lambda([bTouch = bTouchLayout] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 12.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
 		]
 	];
@@ -253,6 +256,14 @@ bool SWS2HeroPreview::CreateStage()
 	Held->SetLightingChannels(!bPreviewWeaponLighting, bPreviewWeaponLighting, false);
 	Held->RegisterComponent();
 	Weapon = Held;
+
+	USkeletalMeshComponent* Dog = AddHeroPreviewComponent<USkeletalMeshComponent>(*LocalStage, *Root, TEXT("PreviewHenry"));
+	ConfigureHeroPreviewMesh(*Dog);
+	Dog->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Dog->SetComponentTickEnabled(false);
+	Dog->SetVisibility(false);
+	Dog->RegisterComponent();
+	Companion = Dog;
 	WS2PackageTrace::Write(FString::Printf(TEXT("HERO PREVIEW LIGHTING weaponChannel=%d"), bPreviewWeaponLighting ? 1 : 0));
 
 	USceneCaptureComponent2D* Camera = AddHeroPreviewComponent<USceneCaptureComponent2D>(*LocalStage, *Root, TEXT("PreviewCapture"));
@@ -285,7 +296,7 @@ bool SWS2HeroPreview::CreateStage()
 	UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(Camera, NAME_None, RF_Transient);
 	Target->RenderTargetFormat = RTF_RGBA8;
 	Target->ClearColor = FLinearColor(0.008f, 0.020f, 0.032f, 1.0f);
-	const int32 Resolution = bTouchLayout ? 320 : 512;
+	const int32 Resolution = bTouchLayout ? 384 : 512;
 	Target->InitAutoFormat(Resolution, Resolution);
 	Camera->TextureTarget = Target;
 	Camera->RegisterComponent();
@@ -299,7 +310,7 @@ bool SWS2HeroPreview::CreateStage()
 			LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"), nullptr, LOAD_NoWarn), *Material,
 			FTransform(FRotator(0.0, 26.0, 0.0), FVector(-110.0, -51.0, 66.0), FVector(0.03, 3.6, 3.6)),
 			FLinearColor(0.032f, 0.068f, 0.09f));
-		AddHeroPreviewSurface(*LocalStage, *Root, TEXT("PreviewPedestal"),
+		Pedestal = AddHeroPreviewSurface(*LocalStage, *Root, TEXT("PreviewPedestal"),
 			LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), nullptr, LOAD_NoWarn), *Material,
 			FTransform(FRotator::ZeroRotator, FVector(0.0, 0.0, -5.0), FVector(0.76, 0.76, 0.075)),
 			FLinearColor(0.038f, 0.11f, 0.14f));
@@ -323,6 +334,20 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	if (!Hero)
 	{
 		return false;
+	}
+	USkeletalMeshComponent* Dog = Companion.Get();
+	if (Dog)
+	{
+		Dog->SetVisibility(false);
+		Dog->SetAnimInstanceClass(nullptr);
+	}
+	bHasCompanion = false;
+	CompanionIdleLength = 0.f;
+	CompanionForwardYaw = 0.0;
+	if (UStaticMeshComponent* Stand = Pedestal.Get())
+	{
+		Stand->SetRelativeLocation(FVector(0.0, 0.0, -5.0));
+		Stand->SetRelativeScale3D(FVector(0.76, 0.76, 0.075));
 	}
 	const bool bAkanusak = Id == TEXT("akanusak");
 	// Mod figures carry a rig alias so the preview and the arena use the same body.
@@ -414,10 +439,59 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 	Held->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *WeaponPath, nullptr, LOAD_NoWarn));
 	Held->SetVisibility(Held->GetStaticMesh() &&
 		(Model->DoesSocketExist(GripBone) || Model->GetBoneIndex(GripBone) != INDEX_NONE));
+	if (Id == TEXT("jasmin") && Dog)
+	{
+		USkeletalMesh* HenryMesh = LoadObject<USkeletalMesh>(nullptr,
+			TEXT("/Game/Art/Invasion/Meshy/Henry/SK_Henry.SK_Henry"), nullptr, LOAD_NoWarn);
+		if (HenryMesh)
+		{
+			Dog->SetAnimInstanceClass(nullptr);
+			Dog->SetSkeletalMeshAsset(HenryMesh);
+			ApplyHenryFurMaterial(*Dog);
+			const FBoxSphereBounds HenryBounds = HenryMesh->GetImportedBounds();
+			const double HenryScale = HenryPreviewHeight / FMath::Max(1.0, HenryBounds.BoxExtent.Z * 2.0);
+			CompanionBaseLocation = FVector(-HenryBounds.Origin.X, -HenryBounds.Origin.Y,
+				HenryBounds.BoxExtent.Z - HenryBounds.Origin.Z) * HenryScale;
+			Dog->SetRelativeScale3D(FVector(HenryScale));
+			Dog->RefreshBoneTransforms();
+			const int32 HeadBone = Dog->GetBoneIndex(TEXT("head"));
+			const int32 HipsBone = Dog->GetBoneIndex(TEXT("hips"));
+			if (HeadBone != INDEX_NONE && HipsBone != INDEX_NONE)
+			{
+				const FVector HeadDir = Dog->GetBoneLocation(FName(TEXT("head")), EBoneSpaces::ComponentSpace)
+					- Dog->GetBoneLocation(FName(TEXT("hips")), EBoneSpaces::ComponentSpace);
+				if (!HeadDir.IsNearlyZero())
+				{
+					CompanionForwardYaw = -FMath::RadiansToDegrees(FMath::Atan2(HeadDir.Y, HeadDir.X));
+				}
+			}
+			if (UAnimSequence* IdleClip = LoadObject<UAnimSequence>(nullptr,
+				TEXT("/Game/Art/Invasion/Meshy/Henry/SK_Henry_Idle.SK_Henry_Idle"), nullptr, LOAD_NoWarn))
+			{
+				CompanionIdleLength = IdleClip->GetPlayLength();
+				Dog->SetAnimInstanceClass(UAnimSingleNodeInstance::StaticClass());
+				Dog->PlayAnimation(IdleClip, true);
+				Dog->SetPlayRate(1.f);
+				Dog->SetPosition(0.f, false);
+			}
+			if (UStaticMeshComponent* Stand = Pedestal.Get())
+			{
+				Stand->SetRelativeScale3D(FVector(1.05, 1.05, 0.075));
+			}
+			Dog->SetVisibility(true);
+			bHasCompanion = true;
+		}
+	}
 	bShowWeaponAction = Held->IsVisible() && PreviewTimelineLength >= WeaponActionEnd;
 	WS2PackageTrace::Write(FString::Printf(TEXT("HERO PREVIEW hero=%s mesh=%s weapon=%s grip=%s visible=%d material=%s forwardYaw=%.1f"),
 		*Id, *GetPathNameSafe(Mesh), *GetPathNameSafe(Held->GetStaticMesh()), *GripBone.ToString(), Held->IsVisible() ? 1 : 0,
 		*GetPathNameSafe(Model->GetMaterial(0)), ModelForwardYaw));
+	if (bHasCompanion && Dog)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("HERO PREVIEW HENRY hero=%s mesh=%s visible=1 fur=brown material=%s idle=%.3f"),
+			*Id, *GetPathNameSafe(Dog->GetSkeletalMeshAsset()), *GetPathNameSafe(Dog->GetMaterial(0)), CompanionIdleLength));
+	}
 	MissingHint = FText::GetEmpty();
 	MissingTint = FLinearColor::White;
 	return true;
@@ -504,6 +578,21 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 	Model->SetRelativeRotation(FRotator(WeaponPose.BodyPitch + (bRun ? RunLeanPitch : 0.f),
 		FacingYaw - ModelForwardYaw + RunYawSway, WeaponPose.BodyRoll));
 	Model->RefreshBoneTransforms();
+	if (USkeletalMeshComponent* Dog = Companion.Get())
+	{
+		if (bHasCompanion)
+		{
+			const FVector OrbitDirection = FVector(230.0, 110.0, 0.0).GetSafeNormal();
+			const FVector ScreenRight = FVector::CrossProduct(FVector::UpVector, -OrbitDirection);
+			Dog->SetRelativeLocation(CompanionBaseLocation + ScreenRight * HenryPreviewSide);
+			Dog->SetRelativeRotation(FRotator(0.0, FacingYaw + CompanionForwardYaw, 0.0));
+			if (CompanionIdleLength > UE_SMALL_NUMBER)
+			{
+				Dog->SetPosition(FMath::Fmod(FMath::Max(0.f, Seconds), CompanionIdleLength), false);
+			}
+			Dog->RefreshBoneTransforms();
+		}
+	}
 	if (Held->IsVisible())
 	{
 		const FVector GripPosition = Model->GetSocketLocation(GripBone);
