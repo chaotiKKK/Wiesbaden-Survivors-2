@@ -55,7 +55,10 @@ kein neues Asset; T4 ist reine Daten- und Systemarbeit.
   1.1.36, Versionscode 53, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
   targetSdk 36).
 - Update-Simulation 1.1.35 → 1.1.36: bestanden, Download, SHA-256 und
-  Installation geprüft (`RELEASE_ALL_LOCAL_OK`, noch nicht veröffentlicht).
+  Installation geprüft (`RELEASE_ALL_LOCAL_OK`).
+- Veröffentlichung: `RELEASE_ALL_OK v1.1.36 published and verified (7 assets)`
+  (`Build/release_all_1.1.36_publish.log`, Exit 0); alle sieben Assets über
+  die GitHub-API mit Größe und SHA-256 geprüft.
 
 ## Pakete
 
@@ -71,8 +74,9 @@ Android: Versionscode 53, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
 targetSdk 36. Auf GitHub heißen die Uploads
 `WiesbadenSurvivors2-1.1.36-Windows-x64.zip` und
 `WiesbadenSurvivors2-1.1.36-Android-arm64.apk`; die Prüfsummen liegen als
-Sidecar und in `SHA256SUMS.txt` bei. Die Veröffentlichung erfolgt mit Tag
-`v1.1.36` auf GitHub.
+Sidecar und in `SHA256SUMS.txt` bei. Die Veröffentlichung ist mit Tag
+`v1.1.36` auf GitHub erfolgt:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.36
 
 ## Bekannte Grenzen
 

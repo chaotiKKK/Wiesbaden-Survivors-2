@@ -73,7 +73,9 @@ Waffe und kein neues Asset.
   1.1.36, Versionscode 53, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
   targetSdk 36).
 - Update-Simulation 1.1.35 → 1.1.36: bestanden, Download, SHA-256 und
-  Installation geprüft (`RELEASE_ALL_LOCAL_OK`, noch nicht veröffentlicht).
+  Installation geprüft (`RELEASE_ALL_LOCAL_OK`).
+- Veröffentlichung: `RELEASE_ALL_OK v1.1.36 published and verified (7 assets)`
+  (`Build/release_all_1.1.36_publish.log`, Exit 0).
 
 ## Pakete
 
@@ -93,10 +95,14 @@ Sidecar und in `SHA256SUMS.txt` bei.
 
 ## Veröffentlichung
 
-- Vorgesehen mit Tag `v1.1.36`:
-  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.36
-- Sieben Assets: Windows-ZIP, Android-APK, Debug-Symbole, Engine-Extras,
-  `.sha256`, `SHA256SUMS.txt` und Android-Sidecar.
+- `RELEASE_ALL_OK v1.1.36 published and verified (7 assets)`
+  (`Build/release_all_1.1.36_publish.log`, Exit 0).
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.36
+- Sieben Assets über die GitHub-API geprüft: Größe und SHA-256 stimmen mit den
+  lokalen Dateien überein (Windows-ZIP, Android-APK, Debug-Symbole,
+  Engine-Extras, `.sha256`, `SHA256SUMS.txt` und Android-Sidecar). Das Release
+  ist öffentlich (nicht mehr Draft) und wurde am 17. Dezember 2026
+  veröffentlicht.
 
 ## Bekannte Grenzen
 

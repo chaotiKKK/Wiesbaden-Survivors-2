@@ -37,7 +37,10 @@ Waffen-Content-Proof `-ws2arms=1`: 225/225 Stufen gefeuert, davon 45 T4
 `check_progression.py` und `check_doves_and_darts.py` bleiben vorbestehend rot
 und außerhalb des Release-Gates.
 
-**Veröffentlichung:** vorbereitet für Tag `v1.1.36`; Upload ausstehend.
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.36 published and verified (7 assets)`
+(`Build/release_all_1.1.36_publish.log`, Exit 0; Windows, Android, Debug-Symbole,
+Engine-Extras und Prüfsummen). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.36
 
 ## Release 1.1.35 (17. Dezember 2026)
 
