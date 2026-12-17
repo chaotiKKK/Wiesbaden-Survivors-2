@@ -56,6 +56,35 @@ static TAutoConsoleVariable<int32> CVarBrandmauerBadgeYaw(
 
 namespace
 {
+	// Enemy status bits (mirrored in FWS2NetEnemy::StatusFlags).
+	constexpr uint8 EnemyStatusPoison = 1u << 0;
+	constexpr uint8 EnemyStatusBurn = 1u << 1;
+	constexpr uint8 EnemyStatusSlow = 1u << 2;
+	constexpr uint8 EnemyStatusMark = 1u << 3;
+	constexpr uint8 EnemyStatusStun = 1u << 4;
+
+	uint8 EnemyStatusFlags(const AWS2Crowd::FEnemy& Enemy)
+	{
+		uint8 Flags = 0;
+		if (Enemy.BurnTime > 0.f)
+		{
+			Flags |= Enemy.BurnStyle == EWS2WeaponStyle::Toxin ? EnemyStatusPoison : EnemyStatusBurn;
+		}
+		if (Enemy.SlowTime > 0.f)
+		{
+			Flags |= EnemyStatusSlow;
+		}
+		if (Enemy.AbilityMarkTime > 0.f)
+		{
+			Flags |= EnemyStatusMark;
+		}
+		if (Enemy.AbilityStunTime > 0.f || Enemy.ShockTime > 0.f)
+		{
+			Flags |= EnemyStatusStun;
+		}
+		return Flags;
+	}
+
 	const TCHAR* SpawnTelegraphSourceName(EWS2SpawnTelegraphSource Source)
 	{
 		switch (Source)
@@ -5538,9 +5567,179 @@ uint8 AWS2Crowd::GetRangedPose(const FEnemy& Enemy, double Now) const
 	return 0;
 }
 
+void AWS2Crowd::EnsureEnemyStatusMeshes()
+{
+	if (bEnemyStatusMeshesReady || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* Material = CrowdColorMaterial();
+	if (!Cube || !Sphere || !Material)
+	{
+		return;
+	}
+	bEnemyStatusMeshesReady = true;
+	// Strong saturated colours for the floor ring; paler tints for the sparks.
+	const FLinearColor RingColors[5] = {
+		FLinearColor(0.16f, 0.90f, 0.08f), // poison
+		FLinearColor(1.00f, 0.24f, 0.03f), // burn
+		FLinearColor(0.10f, 0.50f, 1.00f), // slow
+		FLinearColor(1.00f, 0.08f, 0.24f), // mark
+		FLinearColor(1.00f, 0.74f, 0.06f)}; // stun
+	const FLinearColor SparkColors[5] = {
+		FLinearColor(0.80f, 1.00f, 0.34f),
+		FLinearColor(1.00f, 0.76f, 0.24f),
+		FLinearColor(0.58f, 0.88f, 1.00f),
+		FLinearColor(1.00f, 0.62f, 0.72f),
+		FLinearColor(1.00f, 0.97f, 0.66f)};
+	const auto CreateLayer = [this, Material](UStaticMesh* Shape, const FLinearColor& Color)
+	{
+		UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
+		Mesh->SetMobility(EComponentMobility::Movable);
+		Mesh->SetupAttachment(Root);
+		AddInstanceComponent(Mesh);
+		Mesh->SetStaticMesh(Shape);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCastShadow(false);
+		Mesh->SetGenerateOverlapEvents(false);
+		Mesh->SetCanEverAffectNavigation(false);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Material, Mesh);
+		if (Mid)
+		{
+			Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		}
+		Mesh->SetMaterial(0, Mid ? static_cast<UMaterialInterface*>(Mid) : Material);
+		Mesh->RegisterComponent();
+		return Mesh;
+	};
+	for (int32 Type = 0; Type < 5; ++Type)
+	{
+		EnemyStatusRingLayers.Add(CreateLayer(Cube, RingColors[Type]));
+		EnemyStatusSparkLayers.Add(CreateLayer(Sphere, SparkColors[Type]));
+	}
+}
+
+void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags)
+{
+	if (StatusFlags == 0 || !GetWorld() || EnemyStatusRingLayers.Num() < 5 || EnemyStatusSparkLayers.Num() < 5)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double R = FMath::Max(24.0, static_cast<double>(Radius) * 1.9 + 4.0);
+	const double ParticleTop = FMath::Clamp(static_cast<double>(Radius) * 2.4, 92.0, 210.0);
+	const double Thick = FMath::Clamp(static_cast<double>(Radius) * 0.20, 3.4, 6.5);
+	const auto AddRing = [&](int32 Type, double RingRadius, double Phase)
+	{
+		UInstancedStaticMeshComponent* Layer = EnemyStatusRingLayers[Type];
+		if (!Layer)
+		{
+			return;
+		}
+		constexpr int32 Bars = 8;
+		const double Arc = 2.0 * UE_DOUBLE_PI * RingRadius / Bars;
+		const double Speed = Type == 4 ? 2.4 : (Type == 1 || Type == 3 ? -0.7 : 0.7);
+		const double Spin = Now * Speed;
+		for (int32 Bar = 0; Bar < Bars; ++Bar)
+		{
+			const double Angle = (Bar + 0.5) * (2.0 * UE_DOUBLE_PI / Bars) + Spin + Phase;
+			const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+			const FVector2D Pos = World + Dir * RingRadius;
+			const FTransform T(FRotator(0.0, FMath::RadiansToDegrees(Angle) + 90.0, 0.0),
+				FVector(Pos.X, Pos.Y, 3.5), FVector(Arc * 0.62 / 100.0, Thick / 100.0, 0.035));
+			EnemyInstanceLayers.FindOrAdd(Layer).Add(T);
+		}
+	};
+	const auto AddSpark = [&](int32 Type, const FVector2D& At, double Z, double Size)
+	{
+		UInstancedStaticMeshComponent* Layer = EnemyStatusSparkLayers[Type];
+		if (!Layer)
+		{
+			return;
+		}
+		EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(FRotator::ZeroRotator,
+			FVector(At.X, At.Y, Z), FVector(Size / 100.0)));
+	};
+	const double StunZ = FMath::Max(96.0, ParticleTop * 0.78);
+	int32 Active = 0;
+	for (int32 Type = 0; Type < 5; ++Type)
+	{
+		if (!(StatusFlags & static_cast<uint8>(1u << Type)))
+		{
+			continue;
+		}
+		const double RingRadius = R + Active * 4.5;
+		AddRing(Type, RingRadius, 0.0);
+		++Active;
+		switch (Type)
+		{
+		case 0: // Poison: rising, swirling toxic bubbles.
+			for (int32 Bubble = 0; Bubble < 5; ++Bubble)
+			{
+				const double Phase = FMath::Fmod(Now * 0.9 + Bubble * 0.2, 1.0);
+				const double Angle = Bubble * (2.0 * UE_DOUBLE_PI / 5.0) + Now * 1.4;
+				const double Dist = RingRadius * (0.5 + 0.22 * FMath::Sin(Now * 3.0 + Bubble));
+				const double Size = (12.5 - 4.2 * Phase) * (0.9 + 0.1 * FMath::Min(1.0, static_cast<double>(Radius) / 22.0));
+				AddSpark(0, World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+					16.0 + Phase * (ParticleTop - 16.0), Size);
+			}
+			break;
+		case 1: // Burn: erratic rising embers.
+			for (int32 Ember = 0; Ember < 4; ++Ember)
+			{
+				const double Phase = FMath::Fmod(Now * 1.7 + Ember * 0.25, 1.0);
+				const double Angle = Ember * 1.6 + Now * 0.8;
+				const double Dist = RingRadius * (0.45 + 0.25 * FMath::Sin(Now * 2.3 + Ember));
+				const double Size = 10.0 * (1.0 - 0.5 * Phase);
+				AddSpark(1, World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+					15.0 + Phase * (ParticleTop - 15.0), Size);
+			}
+			break;
+		case 2: // Slow: pale blue frost motes orbiting low around the body.
+			for (int32 Mote = 0; Mote < 4; ++Mote)
+			{
+				const double Angle = Mote * (UE_DOUBLE_PI * 0.5) + Now * 0.8;
+				const double Dist = RingRadius * 0.9;
+				AddSpark(2, World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+					34.0 + 8.0 * FMath::Sin(Now * 2.0 + Mote), 8.5);
+			}
+			break;
+		case 3: // Mark: four pulsing crosshair ticks outside the ring.
+		{
+			UInstancedStaticMeshComponent* Layer = EnemyStatusRingLayers[3];
+			const double Pulse = 1.0 + 0.14 * FMath::Sin(Now * 6.0);
+			if (Layer)
+			{
+				for (int32 Tick = 0; Tick < 4; ++Tick)
+				{
+					const double Angle = Tick * (UE_DOUBLE_PI * 0.5) + UE_DOUBLE_PI * 0.25;
+					const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+					const FVector2D Pos = World + Dir * (RingRadius + 13.0 * Pulse);
+					const FTransform T(FRotator(0.0, FMath::RadiansToDegrees(Angle) + 90.0, 0.0),
+						FVector(Pos.X, Pos.Y, 4.5), FVector(0.022, Thick * 1.25 * Pulse / 100.0, 0.04));
+					EnemyInstanceLayers.FindOrAdd(Layer).Add(T);
+				}
+			}
+			break;
+		}
+		default: // Stun: yellow stars circling above the head.
+			for (int32 Star = 0; Star < 3; ++Star)
+			{
+				const double Angle = Star * (2.0 * UE_DOUBLE_PI / 3.0) + Now * 4.8;
+				const double Dist = RingRadius * 0.55;
+				AddSpark(4, World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+					StunZ + 9.0 * FMath::Sin(Now * 5.5 + Star), 9.5);
+			}
+			break;
+		}
+	}
+}
+
 void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
 	bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
-	const FWS2NetEnemy* ClientRow)
+	const FWS2NetEnemy* ClientRow, uint8 StatusFlags)
 {
 	const TArray<UInstancedStaticMeshComponent*>& Meshes = bBoss ? BossMeshes : EnemyMeshes;
 	const int32 Key = bBoss ? BossIndex : DefIndex;
@@ -5782,6 +5981,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 			? FMath::Max(BodyCueHeight, 170.0) : BodyCueHeight;
 		DrawHitFeedback(Feedback.Kind, Feedback.Strength, FVector(World.X, World.Y, CueHeight), Radius, Camera, HitFeedbackHeading);
 	}
+	DrawEnemyStatus(World, Radius, StatusFlags);
 }
 
 void AWS2Crowd::TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
@@ -6433,6 +6633,7 @@ void AWS2Crowd::UpdateRender()
 		}
 	}
 	EnsureFactionBadges();
+	EnsureEnemyStatusMeshes();
 
 	ClearHitFeedbackMeshes();
 	const FVector ProjectionOrigin = GetCueProjectionOrigin();
@@ -6456,7 +6657,7 @@ void AWS2Crowd::UpdateRender()
 		RenderEnemy(World, Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
 			EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime), Enemy.HitFeedbackHeading, Yaw,
 			QuantizeHealPose(Now, Enemy.HealPoseUntil), GetRangedPose(Enemy, Now),
-			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin);
+			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin, nullptr, EnemyStatusFlags(Enemy));
 		if (!Enemy.bBoss)
 		{
 			RenderFactionBadge(World, Enemy.Radius, Enemy.DefIndex);
@@ -6547,6 +6748,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.FacingYaw = FRotator::CompressAxisToByte(Enemy.VisualYaw);
 		Row.HealPose = QuantizeHealPose(Now, Enemy.HealPoseUntil);
 		Row.RangedPose = GetRangedPose(Enemy, Now);
+		Row.StatusFlags = EnemyStatusFlags(Enemy);
 		NetEnemies.Rows.Add(Row);
 	}
 	if (GetNetMode() == NM_ListenServer && TraceTankHeadingEnabled())

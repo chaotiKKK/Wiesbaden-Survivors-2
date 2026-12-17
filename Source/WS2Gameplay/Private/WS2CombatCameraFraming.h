@@ -10,6 +10,9 @@ namespace WS2::CombatFraming
 	inline constexpr double LegacyPitch = 89.5;
 	inline constexpr double SpawnEstimateAspect = 2.45;
 	inline constexpr double BossExtraHeight = 0.12;
+	// Combat readability: pull the top-down framing 10 percent closer than the
+	// original arena fit, so bodies, effects and telegraphs read larger.
+	inline constexpr double CameraDistanceScale = 0.90;
 
 	struct FAxisReach
 	{
@@ -40,7 +43,7 @@ namespace WS2::CombatFraming
 		// still pull back to retain the space needed to react.
 		const double NearView = bLegacy ? 0.0 : (1.0 - BossBlend) * (1.0 - FMath::SmoothStep(18.0, 200.0, static_cast<double>(Alive)));
 		const double ArenaShare = 0.53 * (1.0 + TacticalDensity * 0.14) - 0.15 * NearView;
-		return PanoramaWidth * ArenaShare / (VerticalHalfTangent() * ReferenceAspect);
+		return PanoramaWidth * ArenaShare / (VerticalHalfTangent() * ReferenceAspect) * CameraDistanceScale;
 	}
 
 	inline FFrameReach GroundReach(const FVector2D& HalfTangent, double CameraHeight, double PlaneZ, const FVector& Forward)

@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.43"),
+			{
+				TEXT("Giftblick feuert einen kräftigen, länger sichtbaren Doppelstrahl aus beiden Augen."),
+				TEXT("Statusanzeigen zeigen Gift, Brand, Langsam, Markierung und Betäubung direkt am Gegner."),
+				TEXT("Untergründe sind dunkler, die Kamera ist 10 % näher an der Arena."),
+				TEXT("Alle Punkte aus 1.1.42 bleiben enthalten, darunter David als neuer Charakter."),
+			}
+		},
+		{
 			TEXT("1.1.42"),
 			{
 				TEXT("Neuer Charakter David ersetzt Kiosk-Manni: Der Kumpel in der grauen College-Jacke kämpft mit denselben Werten und der Fähigkeit „Power-Paket“."),

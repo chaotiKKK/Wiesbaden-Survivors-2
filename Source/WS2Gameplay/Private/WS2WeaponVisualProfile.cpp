@@ -500,6 +500,12 @@ float WS2WeaponVisual::Lifetime(const FWS2WeaponFx& Effect)
 	{
 		return 0.49f;
 	}
+	// The evil-eye toxin beam is a signature effect and must stay readable for
+	// longer than a normal hitscan line.
+	if (Effect.Kind == EWS2WeaponFxKind::Beam && Effect.Style == EWS2WeaponStyle::Toxin)
+	{
+		return 0.36f;
+	}
 	return Effect.WaterHoseSeconds > 0.f ? Effect.WaterHoseSeconds : Lifetime(Effect.Kind);
 }
 

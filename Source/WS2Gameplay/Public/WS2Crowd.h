@@ -52,6 +52,8 @@ struct FWS2NetEnemy
 	UPROPERTY() uint8 FacingYaw = 0;
 	UPROPERTY() uint8 HealPose = 0;
 	UPROPERTY() uint8 RangedPose = 0;
+	/** Bit mask: 1 poison, 2 burn, 4 slow, 8 mark, 16 stun. */
+	UPROPERTY() uint8 StatusFlags = 0;
 };
 
 USTRUCT()
@@ -644,9 +646,11 @@ private:
 	bool StepHitFeedbackProof(float DeltaSeconds);
 	void InitHitFeedbackMeshes();
 	void ClearHitFeedbackMeshes();
+	void EnsureEnemyStatusMeshes();
+	void DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags);
 	void RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
 		bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
-		const FWS2NetEnemy* ClientRow = nullptr);
+		const FWS2NetEnemy* ClientRow = nullptr, uint8 StatusFlags = 0);
 	uint8 GetRangedPose(const FEnemy& Enemy, double Now) const;
 	void TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
 		float VisualYaw, float RenderYaw, float Cast, bool bAuthored);
@@ -991,6 +995,14 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> HitFeedbackOutlineMesh;
+
+	// Status overlays (poison, burn, slow, mark, stun): flat floor rings plus
+	// bright rising particles, shared by every enemy to keep draw calls low.
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusRingLayers;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusSparkLayers;
+	bool bEnemyStatusMeshesReady = false;
 
 	static constexpr int32 HitFeedbackKindCount = 3;
 	static constexpr int32 MaxVisiblePerHitKind = 8;

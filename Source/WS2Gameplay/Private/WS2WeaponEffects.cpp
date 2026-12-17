@@ -1077,6 +1077,11 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	{
 		Fx.PaletteKey = WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
 		Fx.Color = WS2WeaponVisual::WeaponFxColor(WeaponId.ToString(), Style);
+		if (Kind == EWS2WeaponFxKind::Beam && Style == EWS2WeaponStyle::Toxin)
+		{
+			// Giftblick: bright toxic lime, readable on the darker floor.
+			Fx.Color = FLinearColor(0.58f, 1.00f, 0.16f);
+		}
 	}
 	else
 	{
@@ -1311,7 +1316,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				return false;
 			}
 			const float Age = Now - Fx.StartedAt;
-			const float Progress = Age / WS2WeaponVisual::Lifetime(Fx.Kind);
+			const float Progress = Age / WS2WeaponVisual::Lifetime(Fx);
 			return Progress >= -0.28f && Progress < 1.f;
 		})))
 	{
@@ -1532,11 +1537,15 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		else
 		{
 			const bool bWaterLayer = Style == EWS2WeaponStyle::Water || bSplash;
+			const bool bToxinBeam = Kind == EWS2WeaponFxKind::Beam && Style == EWS2WeaponStyle::Toxin;
 			// Keep most of the weapon tint: the old white core mix erased the
-			// per-weapon colour and made every flash look identical.
-			const float WhiteMix = bWaterJet ? 0.34f : bWaterLayer ? 0.14f : Kind == EWS2WeaponFxKind::CoverSpark ? 0.20f : 0.07f;
+			// per-weapon colour and made every flash look identical. The toxin
+			// beam gets a hot white-lime core and a strong outer glow instead.
+			const float WhiteMix = bToxinBeam ? (bCore ? 0.34f : 0.06f)
+				: bWaterJet ? 0.34f : bWaterLayer ? 0.14f : Kind == EWS2WeaponFxKind::CoverSpark ? 0.20f : 0.07f;
 			const FLinearColor Color = bCore ? FMath::Lerp(Tint, FLinearColor::White, WhiteMix) : Tint;
-			const float Intensity = bWaterJet ? (bCore ? 0.94f : 0.66f)
+			const float Intensity = bToxinBeam ? (bCore ? 1.08f : 0.88f)
+				: bWaterJet ? (bCore ? 0.94f : 0.66f)
 				: bWaterLayer ? (bCore ? 1.08f : 0.76f) : (bCore ? 1.05f : 0.55f);
 			Mid->SetVectorParameterValue(TEXT("Color"), Color * Strength * Intensity);
 		}
@@ -1837,10 +1846,14 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 					// Main weapon streams and beams may touch the player guard at their
 					// own nozzle. Enemy shots, boss warnings, decoration and secondary
 					// effects always clear the protected area.
-					const bool bHitsSignal = !SignalGuards.IsEmpty() && WS2WeaponImpactPlacement::Intersects(Footprint, SignalGuards);
+						const bool bHitsSignal = !SignalGuards.IsEmpty() && WS2WeaponImpactPlacement::Intersects(Footprint, SignalGuards);
 					const bool bHitsPlayer = SafePriorityGuards > SafeSignalGuards
 						&& WS2WeaponImpactPlacement::Intersects(Footprint, Guards.Slice(SafeSignalGuards, SafePriorityGuards - SafeSignalGuards));
-					if (bHitsSignal || (bHitsPlayer && (bDeco || bSideArm)))
+					// Owner beams and streams start at the player's eyes or nozzle and must
+					// stay visible even as a secondary weapon; only real danger signals
+					// (enemy shots, boss warnings) may hide them.
+					const bool bOwnerBeam = Fx.Kind == EWS2WeaponFxKind::Beam || Fx.Kind == EWS2WeaponFxKind::WaterJet;
+					if (bHitsSignal || (bHitsPlayer && (bDeco || bSideArm) && !bOwnerBeam))
 					{
 						const TCHAR* SegmentGuard = GuardKind(Footprint);
 						const int32 ProtectKey = static_cast<int32>(Fx.Kind) * 8 + 4
@@ -2018,17 +2031,41 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		{
 			if (Fx.Style == EWS2WeaponStyle::Toxin)
 			{
-				const double Width = FMath::Lerp(4.5, 0.95, Motion);
+				// Giftblick: thick twin beams with a white-hot core, a wide outer
+				// glow, bright eye flares and a small burst at the impact point.
+				const double Shock = FMath::Clamp(Motion / 0.12, 0.0, 1.0);
+				const double Width = FMath::Lerp(4.4, 1.35, Motion) * (1.0 + 0.22 * Shock);
 				const double Length = Delta.Size();
-				const double BrightStart = FMath::Min(Length, 15.0);
+				const double BrightStart = FMath::Min(Length, 22.0);
+				const FVector2D Aim = Length > 1.0 ? Delta / Length : FVector2D(1.0, 0.0);
+				const FVector2D BeamSide = FVector2D(-Aim.Y, Aim.X);
 				for (const double EyeSide : {-1.0, 1.0})
 				{
-					const FVector2D Eye = Fx.Start + Side * EyeSide * 4.7;
-					const FVector2D End = Fx.End + Side * EyeSide * 3.2;
-					const FVector2D GlowTip = Eye + Direction * BrightStart;
-					Segment(Eye, End, Width * 1.9, false, Fx.StartHeight);
-					Segment(Eye, End, Width * 0.68, true, Fx.StartHeight);
-					Segment(Eye, GlowTip, Width * 1.55, true, Fx.StartHeight, Fx.StartHeight);
+					const FVector2D Eye = Fx.Start + BeamSide * EyeSide * 4.7;
+					const FVector2D End = Fx.End + BeamSide * EyeSide * 3.2;
+					const FVector2D GlowTip = Eye + Aim * BrightStart;
+					Segment(Eye, End, Width * 1.8, false, Fx.StartHeight);
+					Segment(Eye, End, Width * 0.72, true, Fx.StartHeight);
+					Segment(Eye, GlowTip, Width * 1.45, true, Fx.StartHeight, Fx.StartHeight);
+				}
+				// Eye flash and impact burst grow in the first frames so the cast
+				// reads instantly even before the beam finishes extending.
+				const double Burst = 1.0 - FMath::Square(1.0 - Shock);
+				const int32 Spokes = 6;
+				for (int32 Spoke = 0; Spoke < Spokes; ++Spoke)
+				{
+					const double Angle = Spoke * (2.0 * UE_DOUBLE_PI / Spokes) + 0.35;
+					const FVector2D Ray(FMath::Cos(Angle), FMath::Sin(Angle));
+					const double Inner = 5.0 + Burst * 9.0;
+					const double Outer = Inner + (8.0 + Burst * 14.0) * FMath::Lerp(1.0, 0.45, Motion);
+					Segment(Fx.End + Ray * Inner, Fx.End + Ray * Outer, FMath::Lerp(3.2, 1.1, Motion), true, Fx.StartHeight, Fx.StartHeight);
+				}
+				for (const double EyeSide : {-1.0, 1.0})
+				{
+					const FVector2D Eye = Fx.Start + BeamSide * EyeSide * 4.7;
+					const double Flare = (5.0 + 7.0 * Burst) * FMath::Lerp(1.0, 0.55, Motion);
+					Segment(Eye - BeamSide * Flare, Eye + BeamSide * Flare, 2.2, true, Fx.StartHeight, Fx.StartHeight);
+					Segment(Eye - Aim * Flare * 0.6, Eye + Aim * Flare, 2.2, true, Fx.StartHeight, Fx.StartHeight);
 				}
 				break;
 			}
