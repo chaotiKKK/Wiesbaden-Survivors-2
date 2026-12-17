@@ -143,6 +143,10 @@ private:
 	TSharedPtr<SButton> ShopRerollButton;
 	TSharedPtr<SButton> ShopInventoryToggle;
 	TSharedPtr<SButton> ShopReadyButton;
+	TSharedPtr<SWidget> ShopPanelWidget;
+	TSharedPtr<SButton> ShopRecipesButton;
+	TSharedPtr<SButton> ShopFuseButton;
+	TArray<TSharedPtr<SButton>> ShopFusionGoalButtons;
 	TSharedPtr<SButton> RestartRunButton;
 	TSharedPtr<SButton> LeaveRunButton;
 

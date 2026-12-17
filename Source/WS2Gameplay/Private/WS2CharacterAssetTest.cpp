@@ -19,6 +19,8 @@ namespace
 		float Height;
 		float HeightTolerance;
 		int32 LODVertices[3];
+		const TCHAR* ArmBone;
+		float ProofTime;
 	};
 }
 
@@ -29,16 +31,16 @@ bool FWS2CharacterAssetTest::RunTest(const FString& Parameters)
 {
 	const FWS2CandidateCharacter Characters[] =
 	{
-		{ TEXT("Jasmin"), TEXT("/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin.SK_Jasmin"), 29, TEXT("hand_r"),
-			{ TEXT("SK_Jasmin_Idle"), TEXT("SK_Jasmin_Walk"), TEXT("SK_Jasmin_Run") }, 3, 170.f, 1.f,
-			{ 15408, 5208, 2946 } },
-		{ TEXT("Ulrike"), TEXT("/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike.SK_Ulrike"), 29, TEXT("hand_r"),
-			{ TEXT("SK_Ulrike_Idle"), TEXT("SK_Ulrike_Walk"), TEXT("SK_Ulrike_Run") }, 3, 170.f, 1.f,
-			{ 15480, 5203, 2998 } },
+		{ TEXT("Jasmin"), TEXT("/Game/Art/Invasion/Meshy/Jasmin/SK_Jasmin.SK_Jasmin"), 24, TEXT("RightHand"),
+			{ TEXT("SK_Jasmin_Anim") }, 1, 170.f, 1.f,
+			{ 15290, 3896, 2069 }, TEXT("RightArm"), 0.5f },
+		{ TEXT("Ulrike"), TEXT("/Game/Art/Invasion/Meshy/Ulrike/SK_Ulrike.SK_Ulrike"), 24, TEXT("RightHand"),
+			{ TEXT("SK_Ulrike_Anim") }, 1, 170.f, 1.f,
+			{ 16076, 4184, 2291 }, TEXT("RightArm"), 0.5f },
 		{ TEXT("Henry"), TEXT("/Game/Art/Invasion/Meshy/Henry/SK_Henry.SK_Henry"), 66, TEXT("head"),
 			{ TEXT("SK_Henry_Idle"), TEXT("SK_Henry_Walk"), TEXT("SK_Henry_Run"), TEXT("SK_Henry_Growl"),
 				TEXT("SK_Henry_Lunge") }, 5, 58.6f, 0.5f,
-			{ 12559, 4393, 2527 } },
+			{ 12559, 4393, 2527 }, TEXT("upperarm_r"), 0.f },
 	};
 
 	for (const FWS2CandidateCharacter& Character : Characters)
@@ -84,14 +86,14 @@ bool FWS2CharacterAssetTest::RunTest(const FString& Parameters)
 					Clip->GetPlayLength() > 0.01f);
 				if (Index == 0 && Character.Bones < 40)
 				{
-					const int32 ArmBone = Mesh->GetRefSkeleton().FindBoneIndex(TEXT("upperarm_r"));
-					if (!TestTrue(FString::Printf(TEXT("%s exposes upperarm_r for the idle proof"), Character.Name),
+					const int32 ArmBone = Mesh->GetRefSkeleton().FindBoneIndex(FName(Character.ArmBone));
+					if (!TestTrue(FString::Printf(TEXT("%s exposes %s for the idle proof"), Character.Name, Character.ArmBone),
 						ArmBone != INDEX_NONE))
 					{
 						continue;
 					}
 					FTransform Pose;
-					Clip->GetBoneTransform(Pose, FSkeletonPoseBoneIndex(ArmBone), FAnimExtractContext(0.f), true);
+					Clip->GetBoneTransform(Pose, FSkeletonPoseBoneIndex(ArmBone), FAnimExtractContext(Character.ProofTime), true);
 					const FTransform& Ref = Mesh->GetRefSkeleton().GetRefBonePose()[ArmBone];
 					TestTrue(FString::Printf(TEXT("%s idle is not the rest/T-pose"), Character.Name),
 						!Pose.GetRotation().Equals(Ref.GetRotation(), 0.01f));

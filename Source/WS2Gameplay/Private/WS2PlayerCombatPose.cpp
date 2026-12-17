@@ -135,7 +135,7 @@ void AWS2PlayerPawn::BuildHeroRig()
 		const FString MeshyRoot = bAkanusak ? TEXT("/Game/Beta2/Akanusak") : FString::Printf(TEXT("%s/Meshy/%s"), *LegacyRoot, Name);
 		const FString Package = FString::Printf(TEXT("SK_%s"), Name);
 		if (HeroId == TEXT("leonidas") || bAkanusak || HeroId == TEXT("sylvia") || HeroId == TEXT("sebbo") ||
-			HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike") || !RigName.IsEmpty() ||
+			HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike") || HeroId == TEXT("oe") || !RigName.IsEmpty() ||
 			HeroId == TEXT("scharfschuetze") || HeroId == TEXT("marleen"))
 		{
 			Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"),

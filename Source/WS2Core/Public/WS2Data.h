@@ -220,6 +220,8 @@ namespace WS2
 		int32 Poison = 0;
 		int32 SpeedField = 0;
 		int32 MovingWalls = 1;
+		int32 FieldRow = 0;
+		int32 UnlockLevel = 1;
 	};
 
 	class WS2CORE_API FDatabase

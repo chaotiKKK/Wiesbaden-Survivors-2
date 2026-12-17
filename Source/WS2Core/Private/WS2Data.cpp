@@ -337,6 +337,8 @@ namespace WS2
 			Arena.Poison = Int(Obj, TEXT("poison"), 0);
 			Arena.SpeedField = Int(Obj, TEXT("speedField"), 0);
 			Arena.MovingWalls = Int(Obj, TEXT("movingWalls"), 1);
+			Arena.FieldRow = FMath::Max(1, Int(Obj, TEXT("fieldRow"), 1));
+			Arena.UnlockLevel = FMath::Max(1, Int(Obj, TEXT("unlockLevel"), 3));
 			Arenas.Add(Arena);
 		}
 

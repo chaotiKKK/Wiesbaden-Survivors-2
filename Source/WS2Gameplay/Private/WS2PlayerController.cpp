@@ -13,6 +13,7 @@
 #include "WS2MusicSubsystem.h"
 #include "WS2MenuAudio.h"
 #include "WS2UpdateService.h"
+#include "WS2ArenaProgression.h"
 #include "WS2VideoOptions.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2FrameRateMeter.h"
@@ -687,9 +688,10 @@ namespace
 	{
 		TArray<FString> HeroIds;
 		TArray<FString> HeroNames;
-		TArray<FString> ArenaIds;
-		TArray<FString> ArenaNames;
-		int32 HeroIndex = 0;
+					TArray<FString> ArenaIds;
+			TArray<FString> ArenaNames;
+			FString ArenaProgress;
+			int32 HeroIndex = 0;
 		int32 ArenaIndex = 0;
 		/** 0 = singleplayer, 1 = multiplayer. See WS2PlayMode. */
 		int32 Mode = 0;
@@ -1463,46 +1465,6 @@ namespace
 		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
-		auto CycleRow = [Value, ButtonPadding, HelperSize, ButtonSize, AudioWorld = TWeakObjectPtr<UWorld>(World)](const TCHAR* Label, const TArray<FString>& Labels, int32* Index)
-		{
-			const TArray<FString>* LabelsPtr = &Labels;
-			return SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 4.f, 16.f, 4.f)
-				[
-					SNew(STextBlock)
-					.Text(FText::FromString(Label))
-					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
-					.ColorAndOpacity(FLinearColor(0.56f, 0.66f, 0.77f, 1.f))
-				]
-				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-				[
-					SNew(SWS2FocusButton)
-						.ButtonStyle(&WS2InterfaceStyle::Button())
-					.HAlign(HAlign_Center)
-					.ContentPadding(ButtonPadding)
-					.OnClicked_Lambda([Index, LabelsPtr, AudioWorld]()
-					{
-						if (LabelsPtr->Num() > 0)
-						{
-							*Index = (*Index + 1) % LabelsPtr->Num();
-							WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
-						}
-						return FReply::Handled();
-					})
-					[
-						SNew(STextBlock)
-						.Text_Lambda([LabelsPtr, Index]()
-						{
-							return FText::FromString(LabelsPtr->IsValidIndex(*Index) ? (*LabelsPtr)[*Index] : TEXT("-"));
-						})
-						.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-						.ShadowOffset(FVector2D(0.0, 2.0))
-						.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.62f))
-						.ColorAndOpacity(Value)
-					]
-				];
-		};
-
 		const TSharedRef<SUniformGridPanel> HeroGrid = SNew(SUniformGridPanel)
 			.SlotPadding(bTouch ? FMargin(6.f) : FMargin(3.f));
 		// Desktop shows the full roster; touch uses pages of two rows so each
@@ -1584,32 +1546,9 @@ namespace
 				Lobby->HeroFocus = Choice;
 			}
 		}
-		TSharedPtr<SButton> ModeButton;
+					TSharedPtr<SButton> ModeButton;
 
-		// Both modes stay visible; the selected one is highlighted and decides
-		// which actions are shown below it.
-		auto MakeModeButton = [Lobby, ButtonPadding, ButtonSize](const TCHAR* Label, int32 ModeValue)
-		{
-			return SNew(SWS2FocusButton)
-				.ButtonStyle(&WS2InterfaceStyle::Button())
-				.HAlign(HAlign_Center)
-				.VAlign(VAlign_Center)
-				.ContentPadding(ButtonPadding)
-				.OnClicked_Lambda([Lobby, ModeValue]()
-				{
-					Lobby->Mode = ModeValue;
-					return FReply::Handled();
-				})
-				[
-					SNew(STextBlock)
-					.Text(FText::FromString(Label))
-					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-					.ColorAndOpacity_Lambda([Lobby, ModeValue]()
-					{
-						return Lobby->Mode == ModeValue ? WS2InterfaceStyle::Accent : WS2InterfaceStyle::Muted;
-					})
-				];
-		};
+
 
 		TSharedPtr<SButton> HostFocus;
 		TSharedPtr<SButton> ConfirmFocus;
@@ -1799,38 +1738,73 @@ namespace
 						})
 						[ SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR ÄNDERN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
 					]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
-				[
-					CycleRow(TEXT("ARENA"), Lobby->ArenaNames, &Lobby->ArenaIndex)
-				]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 22.f, 0.f, 6.f)
-				[
-					SNew(STextBlock).Justification(ETextJustify::Center)
-					.Text(FText::FromString(TEXT("SPIELMODUS")))
-					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
-					.ColorAndOpacity(Muted)
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
-					[ MakeModeButton(WS2PlayMode::Heading(WS2PlayMode::EMode::Solo), 0) ]
-					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
-					[ MakeModeButton(WS2PlayMode::Heading(WS2PlayMode::EMode::Multiplayer), 1) ]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
-				[
-					SNew(STextBlock)
-					.Text_Lambda([Lobby]()
-					{
-						return FText::FromString(WS2PlayMode::Hint(Lobby->Mode == 0
-							? WS2PlayMode::EMode::Solo : WS2PlayMode::EMode::Multiplayer));
-					})
-					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false, false); })
-					.ColorAndOpacity(Muted)
-					.Justification(ETextJustify::Center)
-					.AutoWrapText(true)
-				]
+									+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 4.f, 16.f, 4.f)
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(TEXT("ARENA")))
+								.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+								.ColorAndOpacity(Muted)
+							]
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([Lobby]()
+								{
+									return FText::FromString(Lobby->ArenaNames.IsValidIndex(Lobby->ArenaIndex)
+										? Lobby->ArenaNames[Lobby->ArenaIndex] : FString(TEXT("-")));
+								})
+								.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+								.ColorAndOpacity(Value)
+								.Justification(ETextJustify::Right)
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([Lobby]() { return FText::FromString(Lobby->ArenaProgress); })
+							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false, false); })
+							.ColorAndOpacity(Muted)
+							.AutoWrapText(true)
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 22.f, 0.f, 4.f)
+					[
+						SNew(STextBlock).Justification(ETextJustify::Center)
+						.Text(FText::FromString(TEXT("SPIELMODUS")))
+						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
+						.ColorAndOpacity(Muted)
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(STextBlock).Justification(ETextJustify::Center)
+						.Text_Lambda([Lobby]()
+						{
+							return FText::FromString(WS2PlayMode::Heading(Lobby->Mode == 0
+								? WS2PlayMode::EMode::Solo : WS2PlayMode::EMode::Multiplayer));
+						})
+						.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+						.ColorAndOpacity(Accent)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Lobby]()
+						{
+							return FText::FromString(WS2PlayMode::Hint(Lobby->Mode == 0
+								? WS2PlayMode::EMode::Solo : WS2PlayMode::EMode::Multiplayer));
+						})
+						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false, false); })
+						.ColorAndOpacity(Muted)
+						.Justification(ETextJustify::Center)
+						.AutoWrapText(true)
+					]
+
 				// Singleplayer: one clear action and no network controls.
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
 				[
@@ -4623,15 +4597,37 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 			Lobby->HeroNames.Insert(ChosenName, TargetIndex++);
 		}
 	}
-	for (const WS2::FArenaDef& Arena : Db.Arenas)
-	{
-		if (bSelectedBrandmauer && Arena.Id != WS2Brandmauer::ModArenaId())
+			UWS2SaveGame* Profile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0));
+		const int32 BestWave = Profile ? FMath::Max(0, Profile->BestWave) : 0;
+		const int32 ProfileLevel = WS2ArenaProgression::ProfileLevel(BestWave);
+		const WS2::FArenaDef* SelectedArena = bSelectedBrandmauer
+			? Db.FindArena(WS2Brandmauer::ModArenaId())
+			: WS2ArenaProgression::SelectArena(Db, BestWave);
+		if (!SelectedArena && bSelectedBrandmauer)
 		{
-			continue;
+			SelectedArena = WS2ArenaProgression::SelectArena(Db, BestWave);
 		}
-		Lobby->ArenaIds.Add(Arena.Id);
-		Lobby->ArenaNames.Add(Arena.Name);
-	}
+		if (SelectedArena)
+		{
+			Lobby->ArenaIds.Add(SelectedArena->Id);
+			Lobby->ArenaNames.Add(SelectedArena->Name);
+		}
+		if (bSelectedBrandmauer)
+		{
+			Lobby->ArenaProgress = TEXT("Brandmauer-Arena · fest mit dem Einsatz verbunden");
+		}
+		else if (const WS2::FArenaDef* NextArena = WS2ArenaProgression::NextArena(Db, BestWave))
+		{
+			Lobby->ArenaProgress = FString::Printf(
+				TEXT("Profil-Level %d · Bestwelle %d · Nächste Arena: %s ab Level %d"),
+				ProfileLevel, BestWave, *NextArena->Name, WS2ArenaProgression::RequiredLevel(*NextArena));
+		}
+		else
+		{
+			Lobby->ArenaProgress = FString::Printf(
+				TEXT("Profil-Level %d · Bestwelle %d · Alle Arenen freigeschaltet"), ProfileLevel, BestWave);
+		}
+		Lobby->ArenaIndex = 0;
 	const WS2::FHeroDef* PreviewHero = FindStandalonePreviewHero(GetNetMode());
 	FString InitialHeroId = PreviewHero ? PreviewHero->Id : FString(TEXT("leonidas"));
 	if (bSelectedBrandmauer)
@@ -4650,20 +4646,12 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 			break;
 		}
 	}
-	for (int32 Index = 0; Index < Lobby->ArenaIds.Num(); ++Index)
-	{
-		if (Lobby->ArenaIds[Index] == TEXT("kurpark"))
+			FString Record = TEXT("Noch kein Rekord");
+		if (Profile)
 		{
-			Lobby->ArenaIndex = Index;
-			break;
+			Record = FString::Printf(TEXT("Rekord: Level %d / Welle %d / %d besiegt / %d Runden"),
+				ProfileLevel, BestWave, Profile->BestKills, Profile->Runs);
 		}
-	}
-	FString Record = TEXT("Noch kein Rekord");
-	if (UWS2SaveGame* Save = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0)))
-	{
-		Record = FString::Printf(TEXT("Rekord: Welle %d / %d besiegt / %d Runden"),
-			Save->BestWave, Save->BestKills, Save->Runs);
-	}
 	Lobby->Message = FString::Printf(
 		TEXT("Gastgeber: ONLINE-PARTIE ERÖFFNEN. Im Internet Router UDP 7777 an diesen PC weiterleiten; der Gast gibt die öffentliche IP ein. Im LAN finden Freunde die Runde mit LAN SUCHEN oder geben %s:7777 ein.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
 		*LocalLanAddress(), *Record);

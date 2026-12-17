@@ -947,7 +947,7 @@ void SWS2Hud::UpdateOverlayFocus(int32 UserIndex)
 	}
 	FSlateApplication& Slate = FSlateApplication::Get();
 	const TSharedPtr<SWidget> Focused = Slate.GetUserFocusedWidget(UserIndex);
-	TArray<TSharedPtr<SButton>, TInlineAllocator<12>> Candidates;
+	TArray<TSharedPtr<SButton>, TInlineAllocator<24>> Candidates;
 	if (HasRunResult())
 	{
 		Candidates.Add(RestartRunButton);
@@ -959,6 +959,9 @@ void SWS2Hud::UpdateOverlayFocus(int32 UserIndex)
 		if (IsShopInventoryOpen())
 		{
 			Candidates.Append(ShopInventoryButtons);
+			Candidates.Add(ShopRecipesButton);
+			Candidates.Add(ShopFuseButton);
+			Candidates.Append(ShopFusionGoalButtons);
 		}
 		if (!State->bLevelUp)
 		{
@@ -967,9 +970,9 @@ void SWS2Hud::UpdateOverlayFocus(int32 UserIndex)
 			Candidates.Add(ShopRerollButton);
 		}
 	}
-	const auto CanFocus = [](const TSharedPtr<SButton>& Button)
+	const auto CanFocus = [](const TSharedPtr<SWidget>& Widget)
 	{
-		return Button.IsValid() && Button->GetVisibility().IsVisible() && Button->IsEnabled();
+		return Widget.IsValid() && Widget->GetVisibility().IsVisible() && Widget->IsEnabled();
 	};
 	for (const TSharedPtr<SButton>& Button : Candidates)
 	{
@@ -977,6 +980,15 @@ void SWS2Hud::UpdateOverlayFocus(int32 UserIndex)
 		{
 			return;
 		}
+	}
+	// Recipes, fusion and fusion-goal buttons are shop buttons too. While focus
+	// sits on a visible, enabled widget inside the shop panel, keep it so the
+	// controller can move between all of them instead of being pulled back to
+	// the first offer on every tick.
+	if (State->bShopOpen && ShopPanelWidget.IsValid() && Focused.IsValid() && Focused != ShopPanelWidget
+		&& ShopPanelWidget->HasFocusedDescendants() && CanFocus(Focused))
+	{
+		return;
 	}
 	for (const TSharedPtr<SButton>& Button : Candidates)
 	{
@@ -1022,6 +1034,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	ShopPurchaseButtons.SetNum(ShopSlotCount);
 	ShopReservationButtons.SetNum(ShopSlotCount);
 	ShopInventoryButtons.SetNum(FWS2ShopWeaponSlot::Count);
+	ShopFusionGoalButtons.SetNum(8);
 
 	const TSharedRef<STextBlock> WeaponLabel = SNew(STextBlock)
 		.Text(this, &SWS2Hud::WeaponText)
@@ -1313,7 +1326,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				[
 					SNew(SBox).WidthOverride(bMobileLayout ? ShopMobileWidth : ShopDesktopWidth)
 					[
-							SNew(SVerticalBox)
+							SAssignNew(ShopPanelWidget, SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight()
 							[
 												SNew(SBorder)
@@ -1396,7 +1409,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								]
 								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 								[
-									SNew(SWS2FocusButton)
+									SAssignNew(ShopRecipesButton, SWS2FocusButton)
 									.ButtonStyle(&WS2InterfaceStyle::Button())
 									.ContentPadding(bMobileLayout ? FMargin(18.f, 14.f) : FMargin(10.f, 7.f))
 									.Visibility_Lambda([this] { return State.IsValid() && State->bWeaponFusionEnabled && IsShopInventoryOpen()
@@ -1433,7 +1446,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						]
 							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 6.f)
 							[
-								SNew(SWS2FocusButton)
+								SAssignNew(ShopFuseButton, SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.ContentPadding(bMobileLayout ? FMargin(22.f, 22.f) : FMargin(12.f, 9.f))
 								.Visibility_Lambda([this] { return IsShopInventoryOpen() && State->bWeaponFusionEnabled && OnFuseShopWeapons.IsBound()
@@ -2942,7 +2955,7 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 			[
-				SNew(SWS2FocusButton)
+				SAssignNew(ShopFusionGoalButtons[Index], SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
 				.ContentPadding(bMobileLayout ? FMargin(16.f, 12.f) : FMargin(9.f, 6.f))
 				.OnClicked_Lambda([this, Index]

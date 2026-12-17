@@ -69,6 +69,27 @@ def test_expectations(source: str) -> dict[str, tuple[int, float, float, list[in
     return result
 
 
+CAST_ROWS = (("Sylvia", "Sylvia"), ("Ö", "oe"), ("Marleen", "marleen"))
+CLIP_LENGTH = 3.8333
+
+
+def documented_cast(import_doc: str) -> dict[str, tuple[int, float, list[int]]]:
+    """Read the three extra Meshy cast rows (Sylvia, Ö/oe, Marleen) from the doc."""
+    result = {}
+    for doc_name, key in CAST_ROWS:
+        match = re.search(
+            r"\|\s*" + re.escape(doc_name) + r"\s*\|\s*(\d+)\s*\|\s*([\d,]+) uu\s*\|\s*"
+            r"([\d.]+) / ([\d.]+) / ([\d.]+)\s*\|",
+            import_doc)
+        if match:
+            result[key] = (
+                int(match.group(1)),
+                float(match.group(2).replace(",", ".")),
+                [int(value.replace(".", "")) for value in match.groups()[2:]],
+            )
+    return result
+
+
 def documented_hash(import_doc: str, filename: str) -> tuple[str, str] | None:
     for occurrence in re.finditer(re.escape(filename), import_doc):
         window = import_doc[occurrence.end():occurrence.end() + 180]
@@ -93,8 +114,13 @@ def main() -> int:
     check(report.get("staging") == "Art/Export/Invasion/Meshy",
           "import staging is not the repository Meshy folder")
     check(report.get("failed") == [], "import report contains failed entries")
+    import_doc = read("Docs/Charakter-Import-20261210.md")
+    cast = documented_cast(import_doc)
+    check(set(cast) == {"Sylvia", "oe", "marleen"},
+          "cast table is missing a documented row (Sylvia/Ö/Marleen)")
     characters = {entry["name"]: entry for entry in report.get("characters", [])}
-    check(set(characters) == set(expected), "import report character set differs")
+    check(set(characters) == set(expected) | set(cast),
+          "import report character set differs")
     for name, (bones, height, tolerance, lods) in expected.items():
         entry = characters.get(name, {})
         check(entry.get("bones") == bones, f"{name}: bone count in report differs")
@@ -112,6 +138,32 @@ def main() -> int:
               f"{name}: bounds height and height_cm disagree")
         check(isinstance(entry.get("imported"), list) and entry["imported"],
               f"{name}: import report has no imported assets")
+    for name, (bones, height, lods) in cast.items():
+        entry = characters.get(name, {})
+        check(entry.get("bones") == bones, f"{name}: bone count in report differs")
+        check(height == 170.0, f"{name}: documented cast height is not 170 uu")
+        check(abs(entry.get("height_cm", 0.0) - height) <= 0.5,
+              f"{name}: height_cm is not the documented asset height")
+        check(entry.get("lods") == lods, f"{name}: LOD vertex counts differ")
+        source = entry.get("source", "")
+        check(source == f"Art/Export/Invasion/Meshy/{name}/SK_{name}.fbx",
+              f"{name}: cast source is not the Meshy FBX path")
+        check(bool(source) and not Path(source).is_absolute(),
+              f"{name}: import source is absolute")
+        check(Path(source).as_posix() == source and ".." not in Path(source).parts,
+              f"{name}: import source is not a normalized repository path")
+        check((ROOT / source).is_file(), f"{name}: repository source is missing")
+        bounds = entry.get("bounds", {}).get("box_extent", [])
+        check(len(bounds) == 3 and abs(bounds[2] * 2.0 - height) < 1e-6,
+              f"{name}: bounds height and height_cm disagree")
+        check(isinstance(entry.get("imported"), list) and entry["imported"],
+              f"{name}: import report has no imported assets")
+    for name in sorted({"Jasmin", "Ulrike"} | set(cast)):
+        timeline = characters.get(name, {}).get("clips", {}).get("timeline", {})
+        check(timeline.get("asset") == f"/Game/Art/Invasion/Meshy/{name}/SK_{name}_Anim",
+              f"{name}: 93-frame timeline clip is not recorded")
+        check(abs(timeline.get("length", 0.0) - CLIP_LENGTH) < 0.001,
+              f"{name}: timeline length is not 3.8333 s")
 
     # 3. The test still contains the strict assertions and the hard bone check.
     for needle in [
@@ -128,7 +180,6 @@ def main() -> int:
 
     # 4. The documentation carries the same values, the 0.01 s rule and the
     # runtime heights that are not part of the test source.
-    import_doc = read("Docs/Charakter-Import-20261210.md")
     check("0,01 s" in import_doc, "import documentation missing the 0.01 s rule")
     check("runtime_height_cm" in import_doc, "runtime_height_cm is not documented")
     check("genau fünf `HENRY PROOF clip=… rig=1`" in import_doc,

@@ -4,8 +4,8 @@
 
 | Figur | Quelle (SHA-256 gekürzt) | Import |
 |---|---|---|
-| Jasmin | `Jasmin_Fix_Stand/Walking/Running.glb` (`b0081a37…`, `54364763…`, `63ce3d10…`) | `SK_Jasmin` + `SK_Jasmin_Idle/Walk/Run`, 29 Knochen |
-| Ulrike | `Ulrike_Fix_Stand/Walking/Running.glb` (`5c7f0641…`, `1f45de34…`, `98c584ac…`) | `SK_Ulrike` + `SK_Ulrike_Idle/Walk/Run`, 29 Knochen |
+| Jasmin | `Jasmin_Fix_Stand/Walking/Running.glb` (`b0081a37…`, `54364763…`, `63ce3d10…`) | `SK_Jasmin` + `SK_Jasmin_Anim`, 24 Knochen (Nachtrag 2026-12-17) |
+| Ulrike | `Ulrike_Fix_Stand/Walking/Running.glb` (`5c7f0641…`, `1f45de34…`, `98c584ac…`) | `SK_Ulrike` + `SK_Ulrike_Anim`, 24 Knochen (Nachtrag 2026-12-17) |
 | Henry | `Henry_Rig_AllClips.glb` (`7059de27…`) | `SK_Henry` + `SK_Henry_Idle/Walk/Run/Growl/Lunge`, 66 Knochen |
 
 Zielordner: `/Game/Art/Invasion/Meshy/<Figur>/`. Das Importskript ist
@@ -139,7 +139,7 @@ eine nachträgliche Weltvergrößerung.
 ### Automatisiert
 
 `WS2.Characters.CandidateAssets` prüft Mesh, Skeleton, exakte Knochenzahl
-(29/29/66), Hand-/Kopfknochen, Asset-Höhe (170 ± 1 uu bzw. 58,6 ± 0,5 uu),
+(24/24/66), Hand-/Kopfknochen, Asset-Höhe (170 ± 1 uu bzw. 58,6 ± 0,5 uu),
 alle Takes, LOD1/LOD2 mit Vertex-Zahlen **und** dass der Idle-Take nicht die
 Ruhepose ist (`upperarm_r` gegen `GetRefBonePose`).
 
@@ -157,8 +157,8 @@ Gemessene Asset-Werte:
 
 | Figur | Knochen | Höhe | LOD0 / LOD1 / LOD2 |
 |---|---:|---:|---|
-| Jasmin | 29 | 170,0 uu | 15.408 / 5.208 / 2.946 |
-| Ulrike | 29 | 170,0 uu | 15.480 / 5.203 / 2.998 |
+| Jasmin | 24 | 170,0 uu | 15.290 / 3.896 / 2.069 |
+| Ulrike | 24 | 170,0 uu | 16.076 / 4.184 / 2.291 |
 | Henry | 66 | 58,6 uu | 12.559 / 4.393 / 2.527 |
 
 Hinweis: `height_cm` im JSON ist die **Asset-Höhe** (170/170/58,6 uu, aus
@@ -254,6 +254,52 @@ drei Kopien, ohne Assertions, Messwerte oder Bericht zu verändern.
 `Result: Succeeded`, Exit 0. Log `Evidence/build_final.log`, erzeugt aus dem
 finalen Quellstand. Die früheren Kamera-Zwischenstände bleiben in
 `Evidence/build_front2.log` und `Evidence/build_quarter2.log` als Historie.
+
+## Nachtrag 2026-12-17: Meshy-GLBs für Sylvia, Ulrike, Jasmin, Ö und Marleen
+
+Die fünf neu aufgebauten Meshy-Rigs aus den Downloads (Sylvia `model (11).glb`,
+Ulrike `model (12).glb`, Jasmin `model (4).glb`, Ö `model (15).glb`, Marleen
+`model (16).glb`) lösen die früheren Kandidaten-Assets von Jasmin und Ulrike
+ab. `model (14).glb` (orange Locken, Gießkanne) ließ sich bei Meshy nicht
+riggen: zwei Versuche endeten mit HTTP 422 „Pose estimation failed“; deshalb
+nutzt Jasmin `model (4).glb`.
+
+* Reproduktion mit Blender 5.2 (Eingabe ist der lokale Meshy-Ausgabeordner mit
+  `rig.glb`/`running_glb.glb`, kein neuer Meshy-Aufruf):
+  `blender -b --python Art/scripts/prepare_meshy_cast.py -- --hero <name> --inputs <meshy_out>`
+* Import in UE: `UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -unattended -nop4 -nosplash -NoLiveCoding -ExecCmds="Interchange.FeatureFlags.Import.FBX 0" -ExecutePythonScript="Tools/import_invasion.py" -ws2castupdate`
+* Jede Figur hat 24 Knochen, ein 93-Frame-Timeline-Asset (`SK_<Figur>_Anim`,
+  92 Frames bei 24 fps = 3,8333 s; Idle 1–24, Lauf 25–49, Angriff 50–74,
+  Ausweichen 75–93), drei LODs und eine 2048er-Textur (`T_Base`, bei Jasmin,
+  Ö und Marleen zusätzlich `T_Normal`/`T_ORM`).
+* Die FBX liegt ohne Import-Multiplikator auf 170 uu (`BoxExtent.Z = 85,0`):
+  `prepare_meshy_cast.py` entfernt die 0,01-Skalierung der glTF-Armatur nach dem
+  Gewichts-Pass und normiert die Höhe auf 1,70 m, sodass Mesh, Skelett und
+  gebackene Animation dieselbe Einheit teilen.
+* Hand-auf-Hüfte-Rigs (Sylvia, Ulrike, Jasmin, Ö) binden Rockteile und Stiefel
+  an die Arme; `relax_arm_weights` verschiebt diese Gewichte auf Hüfte/Beine
+  (Sylvia 56.362, Ulrike 54.453, Jasmin 9.861, Ö 19.241 Vertices; Marleen 0).
+  Bei entspannten Rigs läuft der Lauf-Clip ohne Armbewegung; Sylvia und Ulrike
+  schlagen im Angriff mit dem Oberkörper statt mit den Armen zu.
+* Gemessene Werte (Lauf 2026-12-17):
+
+| Figur | Knochen | Höhe | LOD0 / LOD1 / LOD2 |
+|---|---:|---:|---|
+| Sylvia | 24 | 170,0 uu | 15.584 / 3.996 / 2.208 |
+| Ulrike | 24 | 170,0 uu | 16.076 / 4.184 / 2.291 |
+| Jasmin | 24 | 170,0 uu | 15.290 / 3.896 / 2.069 |
+| Ö | 24 | 170,0 uu | 14.322 / 3.408 / 1.863 |
+| Marleen | 24 | 170,0 uu | 15.764 / 4.301 / 2.382 |
+
+Hinweis: Die Tabelle weiter oben (29 Knochen, 15.408/…, 15.480/…) war der Stand
+des Kandidaten-Imports vom 2026-12-10 und ist durch diesen Nachtrag ersetzt.
+Die Kandidaten-FBX und ihre Hashes bleiben als Historie im Repo.
+
+`Saved/WS2/character_import.json` führt alle fünf Figuren dieses Nachtrags –
+Sylvia, Ulrike, Jasmin, Ö (Hero-Key `oe`) und Marleen – sowie unverändert
+Henry. Jeder Eintrag nennt Quelle `Art/Export/Invasion/Meshy/<Name>/SK_<Name>.fbx`,
+Ziel, 24 Knochen (Henry 66), die 93-Frame-Timeline `SK_<Name>_Anim` mit
+3,8333 s, drei LODs und die Bounding-Box 85,0 (170 uu).
 
 ## Offen / Grenzen
 

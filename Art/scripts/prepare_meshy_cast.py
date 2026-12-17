@@ -13,8 +13,10 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
 import ws2_common as W
 
-NAMES = {"leonidas": "Leonidas", "sylvia": "Sylvia", "sebastian": "Sebastian", "ranger": "scharfschuetze", "marleen": "marleen"}
+NAMES = {"leonidas": "Leonidas", "sylvia": "Sylvia", "sebastian": "Sebastian", "ranger": "scharfschuetze", "marleen": "marleen",
+         "ulrike": "Ulrike", "jasmin": "Jasmin", "oe": "oe"}
 HERO_TRIANGLES = 11800
+CAST_HEIGHT = 1.70
 
 
 def reset_pose(rig):
@@ -112,7 +114,62 @@ def tilt(rig, name, axis, radians):
     bpy.context.view_layer.update()
 
 
-def bake_actions(rig, joints, running, hero):
+ARM_BONES = ("LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
+             "RightShoulder", "RightArm", "RightForeArm", "RightHand")
+
+
+def segment_distance(point, start, end):
+    axis = end - start
+    t = max(0.0, min(1.0, (point - start).dot(axis) / max(1e-9, axis.length_squared)))
+    return (point - (start + axis * t)).length
+
+
+def relax_arm_weights(rig, meshes):
+    """Hand-on-hip Meshy rigs bind skirt leaves and boots to the arm bones; move those weights back to the body."""
+    heads = {bone.name: rig.matrix_world @ bone.head_local for bone in rig.data.bones}
+    segments = []
+    for side in ("Left", "Right"):
+        if not all(f"{side}{part}" in heads for part in ("Arm", "ForeArm", "Hand")):
+            continue
+        segments.append((heads[f"{side}Arm"], heads[f"{side}ForeArm"]))
+        segments.append((heads[f"{side}ForeArm"], heads[f"{side}Hand"]))
+        tip = heads[f"{side}Hand"] + (heads[f"{side}Hand"] - heads[f"{side}ForeArm"]).normalized() * 0.14
+        segments.append((heads[f"{side}Hand"], tip))
+    if not segments:
+        return 0
+    moved = 0
+    for mesh in meshes:
+        groups = {group.name: group for group in mesh.vertex_groups}
+        arm_groups = [groups[name] for name in ARM_BONES if name in groups]
+        targets = {name: groups[name] for name in ("Hips", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot") if name in groups}
+        if not arm_groups or "Hips" not in targets:
+            continue
+        names = {group.index: group.name for group in mesh.vertex_groups}
+        for vertex in mesh.data.vertices:
+            point = mesh.matrix_world @ vertex.co
+            if point.z >= 1.08:
+                continue
+            arm_weight = sum(entry.weight for entry in vertex.groups if names[entry.group] in ARM_BONES)
+            if arm_weight < 0.05:
+                continue
+            if min(segment_distance(point, start, end) for start, end in segments) < 0.04:
+                continue
+            for group in arm_groups:
+                group.remove([vertex.index])
+            if point.z >= 0.80:
+                target = targets["Hips"]
+            elif point.z >= 0.52:
+                target = targets.get("LeftUpLeg" if point.x > 0 else "RightUpLeg", targets["Hips"])
+            elif point.z >= 0.16:
+                target = targets.get("LeftLeg" if point.x > 0 else "RightLeg", targets["Hips"])
+            else:
+                target = targets.get("LeftFoot" if point.x > 0 else "RightFoot", targets["Hips"])
+            target.add([vertex.index], arm_weight, "ADD")
+            moved += 1
+    return moved
+
+
+def bake_actions(rig, joints, running, hero, relaxed=0):
     scene = bpy.context.scene
     scene.render.fps = 24
     scene.frame_start, scene.frame_end = 1, 93
@@ -129,6 +186,8 @@ def bake_actions(rig, joints, running, hero):
         if 25 <= frame <= 49:
             run_frame = max(frame - 26, 0)
             for name, transform in running[run_frame].items():
+                if relaxed and name in ARM_BONES:
+                    continue
                 rig.pose.bones[name].matrix_basis = transform
             root = hips.location
             reference = running[0][hips.name].to_translation()
@@ -152,10 +211,16 @@ def bake_actions(rig, joints, running, hero):
                 tilt(rig, joints["head"], "Z", .041 * math.sin(cycle))
 
             firing = 50 <= frame <= 74
+            if firing and relaxed:
+                # Hand-on-hip rigs bind skirt leaves to the arm bones; lunge with the torso instead of aiming the arms.
+                tilt(rig, joints["chest"], "X", .30 * power)
             for side, sign in (("right", -1.0), ("left", 1.0)):
                 upper = Vector((sign * .14, -.055, -1.0))
                 lower = Vector((-sign * .19, -.22, -1.0))
-                if firing:
+                if firing and relaxed:
+                    upper.y += sign * power * .22
+                    lower.y -= power * .12
+                elif firing:
                     primary = side == "right"
                     upper_attack = Vector((sign * .13, -1.0 if primary else -.64, -.32 if primary else -.70))
                     lower_attack = Vector((-sign * .33, -1.0, .13 if primary else .30))
@@ -248,6 +313,16 @@ def simplify(meshes, rig):
     return original, final
 
 
+def measured_height(meshes):
+    low, high = float("inf"), float("-inf")
+    for mesh in meshes:
+        for corner in mesh.bound_box:
+            z = (mesh.matrix_world @ Vector(corner)).z
+            low = min(low, z)
+            high = max(high, z)
+    return high - low
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hero", required=True, choices=NAMES)
@@ -260,22 +335,36 @@ def main():
     W.reset_scene()
     rig, meshes, _ = import_character(source / "rig.glb")
     joints = skeleton(rig)
-    running, clip = capture_running(source / "run.glb", rig)
+    run_source = source / "run.glb"
+    if not run_source.is_file():
+        run_source = source / "running_glb.glb"
+    running, clip = capture_running(run_source, rig)
     reset_pose(rig)
+    relaxed = relax_arm_weights(rig, meshes)
     raw, triangles_final = simplify(meshes, rig)
-    paint = export_pbr(meshes, folder, require_pbr=hero != "marleen")
-    bake_actions(rig, joints, running, hero)
+    paint = export_pbr(meshes, folder, require_pbr=hero in ("oe", "marleen"))
+    # The glTF armature lives in centimetres with a 0.01 object scale. Drop that
+    # scale here (after the metre-based weight pass and decimation) so mesh,
+    # skeleton and baked animation share one scale, normalised to exactly 170
+    # Unreal units so UE imports them 1:1.
+    bpy.context.view_layer.update()
+    native_height = measured_height(meshes)
+    rig.scale = (CAST_HEIGHT / native_height,) * 3
+    bpy.context.view_layer.update()
+    bake_actions(rig, joints, running, hero, relaxed)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in (*meshes, rig):
         obj.select_set(True)
     bpy.context.view_layer.objects.active = rig
     export = folder / f"SK_{hero}.fbx"
+    # UE imports FBX values 1:1 as Unreal units. Export at 100x (1.70 m -> 170 uu)
+    # so mesh and animation share the same scale without an import multiplier.
     bpy.ops.export_scene.fbx(filepath=str(export), use_selection=True, object_types={"ARMATURE", "MESH"},
                              add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False,
                              bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0,
                              apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE")
     report = {"asset": export.name, "sourceTriangles": raw, "triangles": triangles_final,
-              "pbr": paint, "bones": len(rig.data.bones), "clip": clip, "frames": 93}
+              "pbr": paint, "bones": len(rig.data.bones), "clip": clip, "frames": 93, "relaxedWeights": relaxed}
     with (source / "blender-report.json").open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=2)
     print(json.dumps(report), flush=True)

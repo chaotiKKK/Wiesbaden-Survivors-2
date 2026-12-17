@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHECKS: list[tuple[str, str]] = [
     # Direct singleplayer / multiplayer choice on the title screen.
     ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "EINZELSPIELER"),
-    ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "MEHRSPIELER · LAN"),
+    ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "MEHRSPIELER · ONLINE / LAN"),
     ("Source/WS2Gameplay/Private/WS2TitleMenu.h", "OnSolo"),
     ("Source/WS2Gameplay/Private/WS2TitleMenu.h", "OnMultiplayer"),
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "ShowPartyMenu"),
@@ -53,8 +53,8 @@ CHECKS: list[tuple[str, str]] = [
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "ApplySavedPixelFilter"),
     # Start/ready stays host-controlled and visible.
     ("Source/WS2Gameplay/Private/WS2LanLobbyRules.h", "NM_ListenServer"),
-    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "GASTGEBER · BEREIT"),
-    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "MITSPIELER · WARTET AUF START"),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "Du: GASTGEBER"),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "Alle bereit. Warte auf den Gastgeber …"),
     # In-game chat stays in place.
     ("Source/WS2Gameplay/Private/WS2LanChat.cpp", "UpdateLanChat"),
     ("Source/WS2Gameplay/Private/WS2LanChat.cpp", "LAN-Chat"),

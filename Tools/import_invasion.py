@@ -20,7 +20,7 @@ SAUCER_FINISHES = {
 }
 
 
-def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_materials=True):
+def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_materials=True, import_animation=True):
     directory = source_dir or ROOT / "Art" / "Export" / "Invasion"
     source = directory / f"{name}.fbx"
     task = ue.AssetImportTask()
@@ -34,7 +34,7 @@ def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_mate
         "automated_import_should_detect_type": False,
         "mesh_type_to_import": (ue.FBXImportType.FBXIT_SKELETAL_MESH if skeletal else ue.FBXImportType.FBXIT_STATIC_MESH),
         "import_mesh": True, "import_as_skeletal": skeletal,
-        "import_materials": use_fbx_materials, "import_textures": False, "import_animations": skeletal,
+        "import_materials": use_fbx_materials, "import_textures": False, "import_animations": skeletal and import_animation,
     }.items():
         options.set_editor_property(key, value)
     options.set_editor_property("original_import_type", options.get_editor_property("mesh_type_to_import"))
@@ -57,7 +57,9 @@ def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_mate
     if not isinstance(mesh, expected):
         raise RuntimeError(f"No {expected} for {name}: {imported}")
     report = {"mesh": mesh.get_path_name(), "imported": list(imported)}
-    if skeletal:
+    if skeletal and not import_animation:
+        report["animation"] = None
+    elif skeletal:
         anims = [ASSETS.load_asset(path) for path in imported if "/A_" in path or "_Anim" in path]
         animation = next((obj for obj in anims if isinstance(obj, ue.AnimSequence)), None)
         if animation is None or abs(animation.get_editor_property("sequence_length") - 92 / 24) > 0.065:
@@ -220,6 +222,41 @@ def mesh_material(source, folder, mesh, name="M_CharacterPBR", texture_size=2048
     return material.get_path_name()
 
 
+PBR_HEROES = {"Leonidas", "Sebastian", "scharfschuetze", "marleen", "oe"}
+
+
+def import_timeline(name, source, folder):
+    mesh = ASSETS.load_asset(f"{folder}/{name}")
+    skeleton = mesh.get_editor_property("skeleton")
+    task = ue.AssetImportTask()
+    for key, value in {
+        "filename": str(source / f"{name}.fbx"), "destination_path": folder,
+        "destination_name": f"{name}_Anim", "automated": True, "replace_existing": True,
+        "replace_existing_settings": True, "save": False,
+    }.items():
+        task.set_editor_property(key, value)
+    options = ue.FbxImportUI()
+    for key, value in {
+        "automated_import_should_detect_type": False, "import_mesh": False, "import_as_skeletal": True,
+        "import_animations": True, "import_materials": False, "import_textures": False,
+        "mesh_type_to_import": ue.FBXImportType.FBXIT_ANIMATION, "skeleton": skeleton,
+    }.items():
+        options.set_editor_property(key, value)
+    anim = options.get_editor_property("anim_sequence_import_data")
+    anim.set_editor_property("animation_length", ue.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME)
+    anim.set_editor_property("import_bone_tracks", True)
+    anim.set_editor_property("remove_redundant_keys", False)
+    anim.set_editor_property("force_front_x_axis", True)
+    task.set_editor_property("options", options)
+    TOOLS.import_asset_tasks([task])
+    imported = task.get_editor_property("imported_object_paths")
+    animation = next((ASSETS.load_asset(path) for path in imported
+                      if isinstance(ASSETS.load_asset(path), ue.AnimSequence)), None)
+    if animation is None or abs(animation.get_editor_property("sequence_length") - 92 / 24) > 0.065:
+        raise RuntimeError(f"Missing timeline or wrong duration for {name}: {imported}")
+    return animation.get_path_name()
+
+
 def meshy_cast(heroes=("Leonidas", "Sylvia", "Sebastian", "scharfschuetze")):
     results = []
     for hero in heroes:
@@ -227,10 +264,27 @@ def meshy_cast(heroes=("Leonidas", "Sylvia", "Sebastian", "scharfschuetze")):
         folder = f"{DEST}/Meshy/{hero}"
         ASSETS.make_directory(folder)
         name = f"SK_{hero}"
-        result = import_model(name, True, source, folder, use_fbx_materials=False)
+        result = import_model(name, True, source, folder, use_fbx_materials=False, import_animation=False)
         mesh = ASSETS.load_asset(f"{folder}/{name}")
-        result["material"] = mesh_material(source, folder, mesh, require_pbr=hero != "marleen")
+        result["material"] = mesh_material(source, folder, mesh, require_pbr=hero in PBR_HEROES)
+        result["animation"] = import_timeline(name, source, folder)
         results.append(result)
+    return results
+
+
+def cast_update():
+    heroes = ("Sylvia", "Ulrike", "Jasmin", "oe", "marleen")
+    results = meshy_cast(heroes)
+    subsystem = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
+    for hero in heroes:
+        mesh = ASSETS.load_asset(f"{DEST}/Meshy/{hero}/SK_{hero}")
+        if not subsystem.regenerate_lod(mesh, 3, False, False):
+            raise RuntimeError(f"LOD generation failed for {hero}")
+        lods = [subsystem.get_num_verts(mesh, index) for index in range(3)]
+        for row in results:
+            if row["mesh"].startswith(f"{DEST}/Meshy/{hero}/"):
+                row["lods"] = lods
+        ue.log(f"WS2 CAST LODS {hero} {lods}")
     return results
 
 
@@ -319,10 +373,13 @@ saucer_palette = "-ws2saucerpalette" in command
 marleen = "-ws2marleenassets" in command
 blades = "-ws2meshyblades" in command
 akanusak = "-ws2beta2akanusak" in command
-if sum((supporting, meshy, saucer_palette, marleen, blades, akanusak)) > 1:
+cast = "-ws2castupdate" in command
+if sum((supporting, meshy, saucer_palette, marleen, blades, akanusak, cast)) > 1:
     raise RuntimeError("Choose one Invasion import mode")
 if saucer_palette:
     results = [paint_saucer(ASSETS.load_asset(f"{DEST}/SM_InvaderSaucer"))]
+elif cast:
+    results = cast_update()
 elif marleen:
     results = marleen_assets()
 elif blades:
@@ -345,7 +402,7 @@ else:
 if not saucer_palette and not blades and not akanusak:
     ASSETS.save_directory(DEST, only_if_is_dirty=True, recursive=True)
 suffix = ("akanusak" if akanusak else "blades" if blades else "marleen" if marleen else "saucer-palette" if saucer_palette
-          else "meshy" if meshy else "roster" if supporting else "base")
+          else "cast" if cast else "meshy" if meshy else "roster" if supporting else "base")
 report = ROOT / "Build" / f"invasion-{suffix}-import.json"
 report.parent.mkdir(parents=True, exist_ok=True)
 report.write_text(json.dumps(results, indent=2), encoding="utf-8")
