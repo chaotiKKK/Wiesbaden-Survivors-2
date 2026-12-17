@@ -86,6 +86,14 @@ bleiben erhalten. Version 1.1.40, Android-Versionscode 57.
 Die Android-ARM64-APK hat den Versionscode 57, das Paket
 `de.wiesbadensurvivors.ws2`, minSdk 26 und targetSdk 36.
 
+## Veröffentlichung
+
+- `RELEASE_ALL_OK v1.1.40 published and verified (7 assets)`; alle sieben
+  Assets (Windows-ZIP, Android-APK, Debug-Symbole, Engine-Extras, zwei
+  Prüfsummen-Sidecars und `SHA256SUMS.txt`) wurden über die GitHub-API mit
+  Größe und SHA-256 geprüft. Öffentlich seit 17. Dezember 2026.
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.40
+
 ## Bekannte Grenzen
 
 - Die Android-APK wurde gebaut, signiert und verifiziert, aber nicht auf einem

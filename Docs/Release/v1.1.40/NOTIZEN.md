@@ -42,5 +42,12 @@ bleiben nicht mehr an Gegnern hängen. Version 1.1.40, Android-Versionscode 57.
   Versionscode 57, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
   targetSdk 36. Gebaut und verifiziert, aber nicht auf einem Gerät geprüft.
 
+## Veröffentlichung
+
+- `RELEASE_ALL_OK v1.1.40 published and verified (7 assets)`; alle sieben
+  Assets wurden über die GitHub-API mit Größe und SHA-256 geprüft. Öffentlich
+  seit 17. Dezember 2026.
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.40
+
 Eine vollständige technische Fassung steht in
 [Docs/Release-1.1.40.md](../../Release-1.1.40.md).

@@ -43,7 +43,12 @@ und HUD (8 Aufnahmen) bestanden. Evidence 75 Aufnahmen + 7 Trace-Auszüge +
 `check_release_workflow.py` mit `GITHUB_TOKEN` →
 `RELEASE_WORKFLOW_PREFLIGHT_OK`.
 
-**Veröffentlicht:** ausstehend.
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.40 published and verified (7 assets)`
+(`Build/release_all_1.1.40_publish.log`, Exit 0; `--verify-only` →
+`RELEASE_ALL_OK verified published release v1.1.40`,
+`Build/release_all_1.1.40_verify.log`; Windows-ZIP, Android-APK,
+Debug-Symbole, Engine-Extras, zwei Sidecars und `SHA256SUMS.txt`). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.40
 
 ## Release 1.1.39 (17. Dezember 2026)
 
