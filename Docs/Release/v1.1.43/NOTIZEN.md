@@ -74,9 +74,10 @@ Version 1.1.43, Android-Versionscode 60.
 
 ## Veröffentlichung
 
+- Am 17. Dezember 2026 über `Tools/release_all.py` veröffentlicht und mit
+  `--verify-only` bestätigt: sieben Assets, Größen und SHA-256 stimmen
+  (`RELEASE_ALL_OK verified published release v1.1.43`).
 - Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
-- Die Veröffentlichung erfolgt über `Tools/release_all.py`; die sieben Assets
-  werden dabei mit Größe und SHA-256 über die GitHub-API geprüft.
 
 Eine vollständige technische Fassung steht in
 [Docs/Release-1.1.43.md](../../Release-1.1.43.md).

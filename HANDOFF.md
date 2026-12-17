@@ -55,9 +55,15 @@ und 9 Trace-Dateien + `INDEX.md`. Python-Gates: `package_windows_release.py
 `check_android_release.py --version 1.1.43`, `git diff --check`;
 `check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`.
 
-**Veröffentlicht:** Über `Tools/release_all.py` hochgeladen und mit
-`--verify-only` bestätigt; Logs `Build/release_all_1.1.43_publish.log` und
-`Build/release_all_1.1.43_verify.log`. Release-URL:
+**Veröffentlicht:** Am 17. Dezember 2026 über `Tools/release_all.py`
+veröffentlicht (`publishedAt` 22:48:42 UTC = 23:48:42 MEZ, `isDraft=false`,
+`isPrerelease=false`, sieben Assets) und mit `--verify-only` bestätigt
+(`RELEASE_ALL_OK verified published release v1.1.43`); Logs
+`Build/release_all_1.1.43_publish.log` und
+`Build/release_all_1.1.43_verify.log`. Tag `v1.1.43` zeigt auf Commit
+`6d98dbd` (Evidence/Doku in Teil-Commits gepusht, weil ein einzelner Push mit
+175 MB Evidence mit „Connection was reset“ abbrach); dieser Nachtrag verschiebt
+den Tag nicht. Release-URL:
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
 
 **Offen:** Android-APK nicht auf einem Gerät gestartet (`adb devices` leer).

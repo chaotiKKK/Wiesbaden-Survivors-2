@@ -122,10 +122,18 @@ Android-Versionscode 60.
     Touch-Titel (`title_mobile`) wurde ebenfalls einzeln mit Exit 0 gefahren.
 - Evidence-Sammlung `Docs/Release/v1.1.43/evidence/` mit 83 Aufnahmen und
   9 Trace-Dateien, Index in `Docs/Release/v1.1.43/evidence/INDEX.md`.
-- Python-Gates: `package_windows_release.py --version 1.1.43 --verify`,
-  `--check-docs`, `--check-reproducible`, `check_android_release.py --version
-  1.1.43`, `git diff --check`; Ergebnisse siehe Abschnitt „Veröffentlichung“
-  bzw. die Gate-Logs.
+- Python-Gates grün: `package_windows_release.py --version 1.1.43 --verify`
+  (`PASS` für Manifest, Runtime-ZIP, Debug-ZIP, Engine-Extras und `.sha256`),
+  `--check-docs` (`DOC_ARTIFACTS_OK`), `--check-reproducible`
+  (`REPRODUCIBLE_OK`), `check_android_release.py --version 1.1.43`
+  (`ANDROID_ARTIFACT_OK 1.1.43 arm64-v8a 322948091 41BFF1...F83B`),
+  `check_progression.py`, `check_lobby_ui.py` (`LOBBY_UI_CHECK_OK checks=40`),
+  `check_doves_and_darts.py` (`RESULT PASS`), `check_character_evidence.py`
+  (`PASS: character import, assertions, evidence, paths and traces agree`),
+  `git diff --check`; `check_release_workflow.py` →
+  `RELEASE_WORKFLOW_PREFLIGHT_OK`; `python -m unittest Tools.test_lan_tools
+  Tools.test_android_update_install Tools.test_asset_pipeline` → 123 Tests OK
+  (`Build/unittest_release_1.1.43.log`).
 
 ## Finale Pakete
 
@@ -142,10 +150,20 @@ Die Android-ARM64-APK hat den Versionscode 60, das Paket
 
 ## Veröffentlichung
 
+- Am 17. Dezember 2026 veröffentlicht (`publishedAt` 22:48:42 UTC =
+  23:48:42 MEZ), `isDraft=false`, `isPrerelease=false`.
 - Release-URL:
   https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
-- Die Veröffentlichung erfolgt über `Tools/release_all.py`; der Ablauf lädt
-  sieben Assets hoch und prüft sie mit Größe und SHA-256 über die GitHub-API.
+- Über `Tools/release_all.py` hochgeladen und mit der GitHub-API gegen Größe
+  und SHA-256 geprüft; sieben Assets: Windows-x64-ZIP (479.187.535 Bytes),
+  Debug-Symbole (75.429.134), Engine-Extras (21.828.121), Android-ARM64-APK
+  (322.948.091), Windows-Sidecar (109), Android-Sidecar (111), `SHA256SUMS.txt`
+  (220). Logs: `Build/release_all_1.1.43_publish.log`
+  (`RELEASE_ALL_OK v1.1.43 published and verified (7 assets)`) und
+  `Build/release_all_1.1.43_verify.log`
+  (`RELEASE_ALL_OK verified published release v1.1.43`).
+- Tag `v1.1.43` zeigt auf Commit `6d98dbd`; dieser Doku-Nachtrag zum
+  Veröffentlichungsstatus verschiebt den Tag nicht.
 
 ## Bekannte Grenzen
 

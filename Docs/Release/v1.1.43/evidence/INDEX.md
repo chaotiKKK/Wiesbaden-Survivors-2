@@ -64,8 +64,10 @@ published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
     Brand- und Betäubungsring am Gegner. Alle fünf Statusarten nutzen denselben
     Renderpfad (`EnsureEnemyStatusMeshes`/`DrawEnemyStatus`).
 - Python-Gates: `package_windows_release.py --version 1.1.43 --verify`,
-  `--check-docs`, `--check-reproducible`, `check_android_release.py --version
-  1.1.43`, `git diff --check`; `check_release_workflow.py`.
+  `--check-docs` (`DOC_ARTIFACTS_OK`), `--check-reproducible`
+  (`REPRODUCIBLE_OK`), `check_android_release.py --version 1.1.43`
+  (`ANDROID_ARTIFACT_OK`), `git diff --check`; `check_release_workflow.py` →
+  `RELEASE_WORKFLOW_PREFLIGHT_OK`.
 
 ## Ordner
 
@@ -99,6 +101,7 @@ meldete kein Gerät).
 
 ## Veröffentlichung
 
+- Am 17. Dezember 2026 über `Tools/release_all.py` veröffentlicht und mit
+  `--verify-only` bestätigt: sieben Assets mit Größe und SHA-256 über die
+  GitHub-API geprüft (`RELEASE_ALL_OK verified published release v1.1.43`).
 - Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
-- Veröffentlichung über `Tools/release_all.py`; sieben Assets mit Größe und
-  SHA-256 über die GitHub-API geprüft.
