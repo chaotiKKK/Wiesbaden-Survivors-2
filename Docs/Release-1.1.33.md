@@ -114,14 +114,30 @@ Sidecar und in `SHA256SUMS.txt` bei.
 - Sieben Assets über die API geprüft: Größe und SHA-256 stimmen mit den lokalen
   Dateien überein (Windows, Android, Debug-Symbole, Engine-Extras, Prüfsummen).
 
+## Nachtrag 17.12.2026: Gerätetest und Proof-Bot
+
+- **Android-Gerätetest auf dem Poco F7 Pro** (`f030379a`, Modell `24117RK2CG`,
+  Android 17, 3200 × 1440): 1.1.33-APK (Code 50) über 1.1.32 installiert, keine
+  FATAL-/ANR-Einträge. Buttonmapping-Tabs, Auswahl-Overlay, Schließen per
+  Android-Zurück und Touch-Größe 100/115/130 % funktionieren.
+- **Befunde:** Der Tab „Tastatur & Maus“ ist rechts abgeschnitten. Das
+  Gamepad-Layout überlappt stark (Schulter-links-Button unter L-Stick/Back/Start,
+  „Gamepad Y“ unter X/B, „B Zurück“ läuft aus dem Chip). Touch-Vorschau und
+  In-Game-Touch-Labels überlappen (Schelle/Ausweichen/Fähigkeit/Schießen/
+  Neuwerfen, Vorwärts/Rückwärts). Belege: `Build/android_1.1.33_device/`.
+- **Proof-Bot 1.1.33:** Frische Läufe in
+  `Build/playtest_horde_20261217/final_v1133/` (Bollwerk ranged Seed 81201,
+  Petra melee Seed 2026, 60 Hz, 20 Wellen): beide Sieg W20. Ranged identisch zum
+  1.1.32-Late-Surge-Lauf (3363 Kills, HP 373,38, 1094,03 s); Melee mit neuem
+  Headless-Kiting 4331 Kills, HP 339,00, 973,67 s, Schaden 1526,67 (vorher
+  8261,84). Roster-HP-Pool 1.146.515,5 → 1.187.993,3 (+3,62 %); W16–W20
+  +2,16 % bis +10,84 % (W20-Min-HP 157,2 → 176,4). Audit:
+  `Build/playtest_horde_20261217/audit_final_v1133.txt`.
+
 ## Bekannte Grenzen
 
-- **Kein Android-Gerätetest für 1.1.33.** Das Xiaomi-Handy war nicht an ADB
-  angeschlossen. Buttonmapping, Gamepad-Layout und Touch-Größen wurden nur im
-  Windows-Touch-Layout (1920 × 1080) visuell geprüft, nicht auf dem Handy.
-- Der Horden-Schub ab Welle 16 ist über Quelltext, Automationstest und
-  Balance-Check belegt; ein neuer Proof-Bot- oder menschlicher Lauf für
-  1.1.33 liegt nicht vor.
+- Die oben genannten Layout-Befunde auf dem Handy (Tab-Text abgeschnitten,
+  Gamepad-Layout und Touch-Labels überlappend) sind in 1.1.33 nicht behoben.
 - Der GitHub-Workflow `windows-release.yml` bleibt auf dem selbst gehosteten
   `unreal-5.8`-Runner stehen und wurde nicht ausgeführt; gebaut und
   veröffentlicht wurde lokal mit UE 5.9 über `Tools/release_all.py`.

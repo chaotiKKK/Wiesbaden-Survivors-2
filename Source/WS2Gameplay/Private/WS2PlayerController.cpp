@@ -216,11 +216,11 @@ namespace
 		{
 			Slot.Rng = 1;
 		}
-		Save->Pawn.Weapons[0].Id = TEXT("loeschwasser");
-		Save->Pawn.Weapons[0].Tier = 0;
-		Save->Pawn.Weapons[0].Cooldown = 0.f;
-		Save->Pawn.Weapons[0].Rng = 1;
-		Save->Pawn.Weapons[0].DartRoundsRemaining = INDEX_NONE;
+		FWS2SoloWeaponCheckpoint& Starter = Save->Pawn.Weapons[0];
+		Starter.Id = TEXT("loeschwasser");
+		Starter.Tier = 0;
+		Starter.Cooldown = 0.f;
+		Starter.DartRoundsRemaining = INDEX_NONE;
 		const bool bValid = Save->IsValidForCurrentData();
 		const bool bSaved = bValid && UGameplayStatics::SaveGameToSlot(Save, TEXT("WS2SoloRun"), 0);
 		const FString SavePath = FPaths::ConvertRelativePathToFull(FPaths::Combine(SavedDir, TEXT("SaveGames/WS2SoloRun.sav")));
@@ -1181,7 +1181,7 @@ namespace
 
 	TSharedRef<SWidget> SettingsHeading(const TCHAR* Label, bool bTouch)
 	{
-		return SNew(STextBlock).Text(FText::FromString(Label))
+		return SNew(STextBlock).Text(FText::FromString(Label)).Justification(ETextJustify::Center)
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 35.f : 22.f); })
 			.ColorAndOpacity(WS2InterfaceStyle::Accent);
 	}
@@ -1194,7 +1194,7 @@ namespace
 			.Padding(bTouch ? FMargin(26.f, 20.f) : FMargin(18.f, 14.f, 18.f, 12.f))
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
 				[ SettingsHeading(Title, bTouch) ]
 				+ SVerticalBox::Slot().AutoHeight()
 				[ Body ]
@@ -1285,7 +1285,7 @@ namespace
 
 	TSharedRef<SWidget> MakeSettingControl(UWorld* World, TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch)
 	{
-		return SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Left)
+		return SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Fill)
 			.ContentPadding(bTouch ? FMargin(26.f, 30.f) : FMargin(12.f, 10.f))
 			.AccessibleText(Text)
 			.OnClicked_Lambda([OnActivate, AudioWorld = TWeakObjectPtr<UWorld>(World)]
@@ -1296,8 +1296,9 @@ namespace
 			})
 			[
 				SNew(STextBlock).Text(Text)
+				.Justification(ETextJustify::Center)
+				.AutoWrapText(true)
 				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 30.f : 16.f); })
-				.WrapTextAt(bTouch ? 1030.f : 550.f)
 			];
 	}
 
@@ -1543,7 +1544,7 @@ namespace
 				.BorderBackgroundColor_Lambda([Lobby, Index]() -> FSlateColor
 				{
 					return Lobby->HeroIndex == Index
-						? FLinearColor(.80f, .52f, .08f, 1.f) : FLinearColor::Transparent;
+						? FLinearColor(0.93f, 0.80f, 0.56f, 1.f) : FLinearColor::Transparent;
 				})
 				.Padding(3.f)
 				[
@@ -1631,9 +1632,9 @@ namespace
 			.WidthOverride(bTouch ? 930.f : 620.f)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 				[
-					SNew(STextBlock)
+					SNew(STextBlock).Justification(ETextJustify::Center)
 					.Text(FText::FromString(TEXT("SPIELFIGUR")))
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Accent)
@@ -1648,6 +1649,7 @@ namespace
 					})
 					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 42.f : 29.f); })
 					.ColorAndOpacity(Value)
+					.Justification(ETextJustify::Center)
 					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
@@ -1657,6 +1659,7 @@ namespace
 					.Text(FText::FromString(TEXT("Figur antippen oder auswählen · Vorschau durch Ziehen drehen")))
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(Muted)
+					.Justification(ETextJustify::Center)
 					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
@@ -1747,6 +1750,7 @@ namespace
 					})
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(Muted)
+					.Justification(ETextJustify::Center)
 					.AutoWrapText(true)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
@@ -1799,9 +1803,9 @@ namespace
 				[
 					CycleRow(TEXT("ARENA"), Lobby->ArenaNames, &Lobby->ArenaIndex)
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 6.f)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 22.f, 0.f, 6.f)
 				[
-					SNew(STextBlock)
+					SNew(STextBlock).Justification(ETextJustify::Center)
 					.Text(FText::FromString(TEXT("SPIELMODUS")))
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 					.ColorAndOpacity(Muted)
@@ -1824,6 +1828,7 @@ namespace
 					})
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false, false); })
 					.ColorAndOpacity(Muted)
+					.Justification(ETextJustify::Center)
 					.AutoWrapText(true)
 				]
 				// Singleplayer: one clear action and no network controls.
@@ -1866,9 +1871,9 @@ namespace
 								.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 							]
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 6.f)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 16.f, 0.f, 6.f)
 						[
-							SNew(STextBlock)
+							SNew(STextBlock).Justification(ETextJustify::Center)
 							.Text(FText::FromString(TEXT("ÖFFENTLICHE IP ODER LAN-SUCHE")))
 							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 							.ColorAndOpacity(Muted)
@@ -1915,13 +1920,13 @@ namespace
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
 				[
-					SNew(STextBlock)
+					SNew(STextBlock).Justification(ETextJustify::Center)
 					.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Message); })
 					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 					.ColorAndOpacity(Muted)
 					.AutoWrapText(true)
 				]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 12.f, 0.f, 0.f)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 12.f, 0.f, 0.f)
 				[
 					SNew(SWS2FocusButton)
 						.ButtonStyle(&WS2InterfaceStyle::Button())
@@ -1970,16 +1975,16 @@ namespace
 				.WidthOverride(bTouch ? 1420.f : 1080.f)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
-						SNew(STextBlock)
+						SNew(STextBlock).Justification(ETextJustify::Center)
 						.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
 						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 52.f : 42.f); })
 						.ColorAndOpacity(Accent)
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 26.f)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 26.f)
 					[
-						SNew(STextBlock)
+						SNew(STextBlock).Justification(ETextJustify::Center)
 						.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  ONLINE / LAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
 						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 						.ColorAndOpacity(Muted)
@@ -2343,11 +2348,11 @@ void AWS2PlayerController::BeginPlay()
 			ShowTitleMenu();
 		}
 #if !UE_BUILD_SHIPPING
-		if (IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof")))
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2optionsproof")))
 		{
 			ShowOptionsMenu();
 		}
-		else if (IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("ws2controlproof")))
+		else if (FParse::Param(FCommandLine::Get(), TEXT("ws2controlproof")))
 		{
 			ShowControlsMenu();
 		}
@@ -5243,24 +5248,45 @@ namespace
 		}
 		return nullptr;
 	}
+
+	struct FWS2TestClick
+	{
+		bool bDown = false;
+		bool bUp = false;
+		bool bHoverAfterDown = false;
+	};
+
+	void HoverTestButton(const TSharedPtr<SButton>& Button, const FVector2D& Center)
+	{
+		FPointerEvent MoveEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
+		Button->OnMouseEnter(Button->GetTickSpaceGeometry(), MoveEvent);
+	}
+
+	FWS2TestClick ClickTestButtonAt(const TSharedPtr<SButton>& Button, const FVector2D& Center)
+	{
+		FWS2TestClick Result;
+		TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(Button.ToSharedRef());
+		TSharedPtr<FGenericWindow> PlatformWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+		TSet<FKey> Pressed;
+		Pressed.Add(EKeys::LeftMouseButton);
+		FPointerEvent DownEvent(0, Center, Center, Pressed, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		Result.bDown = FSlateApplication::Get().ProcessMouseButtonDownEvent(PlatformWindow, DownEvent);
+		Result.bHoverAfterDown = Button->IsHovered();
+		FPointerEvent UpEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		Result.bUp = FSlateApplication::Get().ProcessMouseButtonUpEvent(UpEvent);
+		return Result;
+	}
 }
 
 void AWS2PlayerController::StartTitleMenuUiTest(const TMap<FName, TSharedPtr<SButton>>& InButtons)
 {
 	UiTestButtons = InButtons;
-	UiTestOrder.Reset();
-	UiTestOrder.Add(FName(TEXT("Solo")));
-	UiTestOrder.Add(FName(TEXT("Multiplayer")));
-	UiTestOrder.Add(FName(TEXT("Brandmauer")));
-	UiTestOrder.Add(FName(TEXT("Fusion")));
-	UiTestOrder.Add(FName(TEXT("Load")));
-	UiTestOrder.Add(FName(TEXT("Options")));
-	UiTestOrder.Add(FName(TEXT("HowToPlay")));
-	UiTestOrder.Add(FName(TEXT("Share")));
-	UiTestOrder.Add(FName(TEXT("Controls")));
-	UiTestOrder.Add(FName(TEXT("WhatsNew")));
-	UiTestOrder.Add(FName(TEXT("Credits")));
-	UiTestOrder.Add(FName(TEXT("Exit")));
+	UiTestOrder = {
+		FName(TEXT("Solo")), FName(TEXT("Multiplayer")), FName(TEXT("Brandmauer")), FName(TEXT("Fusion")),
+		FName(TEXT("Load")), FName(TEXT("Options")), FName(TEXT("HowToPlay")), FName(TEXT("Share")),
+		FName(TEXT("Controls")), FName(TEXT("WhatsNew")), FName(TEXT("Credits")), FName(TEXT("Exit"))
+	};
 	UiTestIndex = 0;
 	UiFocusStep = 0;
 	if (GWS2UiTestLoadPending)
@@ -5327,22 +5353,13 @@ void AWS2PlayerController::StepTitleMenuUiTest()
 		GetWorldTimerManager().SetTimer(UiTestTimer, this, &AWS2PlayerController::StepTitleMenuUiTest, 0.2f, false);
 		return;
 	}
-	FPointerEvent MoveEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
-	FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
-	Button->OnMouseEnter(Geometry, MoveEvent);
+	HoverTestButton(Button, Center);
 	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST HOVER name=%s hovered=%d"), *Name.ToString(), Button->IsHovered() ? 1 : 0);
 	FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("UiHover_%s"), *Name.ToString()), true, false);
 	GetWorldTimerManager().SetTimer(UiTestTimer, FTimerDelegate::CreateWeakLambda(this, [this, Name, Button, Center]()
 	{
-		TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(Button.ToSharedRef());
-		TSharedPtr<FGenericWindow> PlatformWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
-		TSet<FKey> Pressed;
-		Pressed.Add(EKeys::LeftMouseButton);
-		FPointerEvent DownEvent(0, Center, Center, Pressed, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
-		const bool bDown = FSlateApplication::Get().ProcessMouseButtonDownEvent(PlatformWindow, DownEvent);
-		FPointerEvent UpEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
-		const bool bUp = FSlateApplication::Get().ProcessMouseButtonUpEvent(UpEvent);
-		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST CLICK name=%s down=%d up=%d"), *Name.ToString(), bDown ? 1 : 0, bUp ? 1 : 0);
+		const FWS2TestClick Click = ClickTestButtonAt(Button, Center);
+		UE_LOG(LogTemp, Display, TEXT("WS2 UITEST CLICK name=%s down=%d up=%d"), *Name.ToString(), Click.bDown ? 1 : 0, Click.bUp ? 1 : 0);
 		++UiTestIndex;
 		if (Name == FName(TEXT("Exit")))
 		{
@@ -5570,29 +5587,18 @@ namespace
 			UE_LOG(LogTemp, Display, TEXT("WS2 TEST FAIL tag=%s label=%s reason=not_clickable"), Tag, *Label);
 			return false;
 		}
-		const FGeometry Geometry = Button->GetTickSpaceGeometry();
-		const FVector2D Center = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5));
-		FPointerEvent MoveEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
-		FSlateApplication::Get().ProcessMouseMoveEvent(MoveEvent, true);
-		Button->OnMouseEnter(Geometry, MoveEvent);
+		const FVector2D Center = Button->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5));
+		HoverTestButton(Button, Center);
 		const bool bHover = Button->IsHovered();
 		const FWidgetPath HitPath = FSlateApplication::Get().LocateWindowUnderMouse(Center,
 			FSlateApplication::Get().GetInteractiveTopLevelWindows(), false, 0);
 		const bool bHitButton = HitPath.ContainsWidget(Button.Get());
 		UE_LOG(LogTemp, Display, TEXT("WS2 TEST HIT tag=%s label=%s hitButton=%d pathValid=%d path=%s"),
 			Tag, *Label, bHitButton ? 1 : 0, HitPath.IsValid() ? 1 : 0, *HitPath.ToString().Left(220));
-		TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(Button.ToSharedRef());
-		TSharedPtr<FGenericWindow> PlatformWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
-		TSet<FKey> Pressed;
-		Pressed.Add(EKeys::LeftMouseButton);
-		FPointerEvent DownEvent(0, Center, Center, Pressed, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
-		const bool bDown = FSlateApplication::Get().ProcessMouseButtonDownEvent(PlatformWindow, DownEvent);
-		const bool bHoverAfterDown = Button->IsHovered();
-		FPointerEvent UpEvent(0, Center, Center, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, FModifierKeysState());
-		const bool bUp = FSlateApplication::Get().ProcessMouseButtonUpEvent(UpEvent);
+		const FWS2TestClick Click = ClickTestButtonAt(Button, Center);
 		UE_LOG(LogTemp, Display, TEXT("WS2 TEST CLICK tag=%s label=%s hover=%d hoverAfterDown=%d down=%d up=%d"),
-			Tag, *Label, bHover ? 1 : 0, bHoverAfterDown ? 1 : 0, bDown ? 1 : 0, bUp ? 1 : 0);
-		return bDown && bUp;
+			Tag, *Label, bHover ? 1 : 0, Click.bHoverAfterDown ? 1 : 0, Click.bDown ? 1 : 0, Click.bUp ? 1 : 0);
+		return Click.bDown && Click.bUp;
 	}
 }
 
@@ -5604,6 +5610,7 @@ void AWS2PlayerController::TickMenuUiTest()
 	static int32 Fails = 0;
 	static bool bSoloScrolled = false;
 	static bool bMultiScrolled = false;
+	static bool bBrandmauerLobbyScrolled = false;
 	static TSharedPtr<SButton> ArenaButton;
 	static FString ArenaBefore;
 	const double Now = FPlatformTime::Seconds();
@@ -5615,7 +5622,7 @@ void AWS2PlayerController::TickMenuUiTest()
 	{
 		FirstSeenAt = Now;
 	}
-	auto Stop = [this](int32 bPass)
+	auto Finish = [this](bool bPass)
 	{
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST RESULT pass=%d fails=%d"), bPass ? 1 : 0, Fails);
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST DONE"));
@@ -5623,15 +5630,11 @@ void AWS2PlayerController::TickMenuUiTest()
 		NextAt = 1e18;
 		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 	};
-	auto Fail = [this](const TCHAR* Reason)
+	auto Fail = [this, &Finish](const TCHAR* Reason)
 	{
 		++Fails;
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST FAIL stage=%d reason=%s"), Stage, Reason);
-		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST RESULT pass=0 fails=%d"), Fails);
-		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST DONE"));
-		Stage = 100;
-		NextAt = 1e18;
-		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		Finish(false);
 	};
 	if (Now - FirstSeenAt > (Stage == 0 ? 45.0 : 150.0))
 	{
@@ -5647,15 +5650,15 @@ void AWS2PlayerController::TickMenuUiTest()
 	{
 		return CheckTestButton(FindTestButton(Root, Label), TEXT("menu"), Label);
 	};
-	auto Click = [this](const TCHAR* Label) -> bool
+	auto Click = [this, &Root](const TCHAR* Label) -> bool
 	{
-		return ClickTestButton(FindTestButton(MenuWidget.ToSharedRef(), Label), TEXT("menu"), Label);
+		return ClickTestButton(FindTestButton(Root, Label), TEXT("menu"), Label);
 	};
 	auto LogMenu = [this, &Root](const TCHAR* Phase)
 	{
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST PHASE %s buttons=%s"), Phase, *DescribeMenuButtons(Root));
 	};
-	const auto Require = [this, &Fail](std::initializer_list<bool> Results, const TCHAR* Reason) -> bool
+	const auto Require = [&Fail](std::initializer_list<bool> Results, const TCHAR* Reason) -> bool
 	{
 		for (const bool bResult : Results)
 		{
@@ -5666,6 +5669,48 @@ void AWS2PlayerController::TickMenuUiTest()
 			}
 		}
 		return true;
+	};
+	const auto CheckOrFail = [&Check, &Fail](const TCHAR* Label, const TCHAR* Reason) -> bool
+	{
+		if (Check(Label))
+		{
+			return true;
+		}
+		Fail(Reason);
+		return false;
+	};
+	const auto ClickOrFail = [&Click, &Fail](const TCHAR* Label, const TCHAR* Reason) -> bool
+	{
+		if (Click(Label))
+		{
+			return true;
+		}
+		Fail(Reason);
+		return false;
+	};
+	const auto RequireClick = [&Require, &ClickOrFail](std::initializer_list<bool> Results, const TCHAR* CheckReason,
+		const TCHAR* Label, const TCHAR* ClickReason) -> bool
+	{
+		return Require(Results, CheckReason) && ClickOrFail(Label, ClickReason);
+	};
+	const auto ScrollToEnd = [&Root, &LogMenu, &Check, &Require, &Fail, Now](bool& bScrolled, const TCHAR* Phase,
+		const TCHAR* MissingReason, const TCHAR* ScrollReason)
+	{
+		LogMenu(Phase);
+		if (!Require({Check(TEXT("Leonidas"))}, MissingReason))
+		{
+			return;
+		}
+		TSharedPtr<SScrollBox> Scroll = FindTestScrollBox(Root);
+		if (!Scroll.IsValid())
+		{
+			Fail(ScrollReason);
+			return;
+		}
+		Scroll->ScrollToEnd();
+		bScrolled = true;
+		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST SCROLL menu=%s"), Phase);
+		NextAt = Now + 0.8;
 	};
 
 	switch (Stage)
@@ -5691,24 +5736,15 @@ void AWS2PlayerController::TickMenuUiTest()
 	{
 		if (!bSoloScrolled)
 		{
-			LogMenu(TEXT("solo"));
-			const bool bOk = Require({Check(TEXT("Leonidas")), Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))},
-				TEXT("solo_controls_missing"));
-			TSharedPtr<SScrollBox> Scroll = FindTestScrollBox(Root);
-			if (!bOk || !Scroll.IsValid())
-			{
-				if (bOk) { Fail(TEXT("solo_scroll_missing")); }
-				return;
-			}
-			Scroll->ScrollToEnd();
-			bSoloScrolled = true;
-			UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST SCROLL menu=solo"));
-			NextAt = Now + 0.8;
+			ScrollToEnd(bSoloScrolled, TEXT("solo"), TEXT("solo_controls_missing"), TEXT("solo_scroll_missing"));
 			return;
 		}
-		if (!Click(TEXT("FIGUR BESTÄTIGEN")))
+		if (!Require({Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))}, TEXT("solo_controls_missing")))
 		{
-			Fail(TEXT("click_solo_confirm"));
+			return;
+		}
+		if (!ClickOrFail(TEXT("FIGUR BESTÄTIGEN"), TEXT("click_solo_confirm")))
+		{
 			return;
 		}
 		Stage = 2;
@@ -5718,12 +5754,10 @@ void AWS2PlayerController::TickMenuUiTest()
 	case 2:
 	{
 		LogMenu(TEXT("solo_confirmed"));
-		const bool bOk = Require({Check(TEXT("FIGUR ÄNDERN")), Check(TEXT("EINZELSPIELER STARTEN")),
+		if (!RequireClick({Check(TEXT("FIGUR ÄNDERN")), Check(TEXT("EINZELSPIELER STARTEN")),
 			Check(TEXT("EINZELSPIELER")), Check(TEXT("MEHRSPIELER · ONLINE / LAN"))},
-			TEXT("solo_confirmed_controls_missing"));
-		if (!bOk || !Click(TEXT("MEHRSPIELER · ONLINE / LAN")))
+			TEXT("solo_confirmed_controls_missing"), TEXT("MEHRSPIELER · ONLINE / LAN"), TEXT("click_solo_to_multi_mode")))
 		{
-			if (bOk) { Fail(TEXT("click_solo_to_multi_mode")); }
 			return;
 		}
 		Stage = 3;
@@ -5733,11 +5767,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	case 3:
 	{
 		LogMenu(TEXT("solo_mode_switch"));
-		const bool bOk = Require({Check(TEXT("ONLINE-PARTIE ERÖFFNEN")), Check(TEXT("VERBINDEN")), Check(TEXT("LAN SUCHEN"))},
-			TEXT("solo_mode_switch_missing"));
-		if (!bOk || !Click(TEXT("EINZELSPIELER")))
+		if (!RequireClick({Check(TEXT("ONLINE-PARTIE ERÖFFNEN")), Check(TEXT("VERBINDEN")), Check(TEXT("LAN SUCHEN"))},
+			TEXT("solo_mode_switch_missing"), TEXT("EINZELSPIELER"), TEXT("click_back_to_solo_mode")))
 		{
-			if (bOk) { Fail(TEXT("click_back_to_solo_mode")); }
 			return;
 		}
 		Stage = 4;
@@ -5746,12 +5778,15 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 4:
 	{
-		const bool bOk = Require({Check(TEXT("EINZELSPIELER STARTEN")), Check(TEXT("FIGUR ÄNDERN"))},
-			TEXT("solo_start_missing_after_mode_switch"));
-		TSharedPtr<SButton> Arena = FindTestButton(Root, TEXT("KURPARK"));
-		if (!bOk || !Arena.IsValid())
+		if (!Require({Check(TEXT("EINZELSPIELER STARTEN")), Check(TEXT("FIGUR ÄNDERN"))},
+			TEXT("solo_start_missing_after_mode_switch")))
 		{
-			if (bOk) { Fail(TEXT("arena_button_missing")); }
+			return;
+		}
+		TSharedPtr<SButton> Arena = FindTestButton(Root, TEXT("KURPARK"));
+		if (!Arena.IsValid())
+		{
+			Fail(TEXT("arena_button_missing"));
 			return;
 		}
 		ArenaButton = Arena;
@@ -5777,9 +5812,8 @@ void AWS2PlayerController::TickMenuUiTest()
 			Fail(TEXT("arena_not_cycled"));
 			return;
 		}
-		if (!Click(TEXT("FIGUR ÄNDERN")))
+		if (!ClickOrFail(TEXT("FIGUR ÄNDERN"), TEXT("click_solo_change_hero")))
 		{
-			Fail(TEXT("click_solo_change_hero"));
 			return;
 		}
 		Stage = 6;
@@ -5788,14 +5822,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 6:
 	{
-		if (!Check(TEXT("FIGUR BESTÄTIGEN")))
+		if (!CheckOrFail(TEXT("FIGUR BESTÄTIGEN"), TEXT("solo_confirm_missing_after_change"))
+			|| !ClickOrFail(TEXT("ZUM TITELMENÜ"), TEXT("click_solo_back")))
 		{
-			Fail(TEXT("solo_confirm_missing_after_change"));
-			return;
-		}
-		if (!Click(TEXT("ZUM TITELMENÜ")))
-		{
-			Fail(TEXT("click_solo_back"));
 			return;
 		}
 		Stage = 7;
@@ -5804,15 +5833,13 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 7:
 	{
-		const bool bTitle = Require({Check(TEXT("EINZELSPIELER")), Check(TEXT("MEHRSPIELER · ONLINE / LAN"))}, TEXT("title_missing_after_solo"));
-		if (!bTitle)
+		if (!Require({Check(TEXT("EINZELSPIELER")), Check(TEXT("MEHRSPIELER · ONLINE / LAN"))}, TEXT("title_missing_after_solo")))
 		{
 			return;
 		}
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BACK solo title=1"));
-		if (!Click(TEXT("MEHRSPIELER · ONLINE / LAN")))
+		if (!ClickOrFail(TEXT("MEHRSPIELER · ONLINE / LAN"), TEXT("click_multiplayer")))
 		{
-			Fail(TEXT("click_multiplayer"));
 			return;
 		}
 		Stage = 8;
@@ -5823,24 +5850,15 @@ void AWS2PlayerController::TickMenuUiTest()
 	{
 		if (!bMultiScrolled)
 		{
-			LogMenu(TEXT("multiplayer"));
-			const bool bOk = Require({Check(TEXT("Leonidas")), Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))},
-				TEXT("multiplayer_controls_missing"));
-			TSharedPtr<SScrollBox> Scroll = FindTestScrollBox(Root);
-			if (!bOk || !Scroll.IsValid())
-			{
-				if (bOk) { Fail(TEXT("multiplayer_scroll_missing")); }
-				return;
-			}
-			Scroll->ScrollToEnd();
-			bMultiScrolled = true;
-			UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST SCROLL menu=multiplayer"));
-			NextAt = Now + 0.8;
+			ScrollToEnd(bMultiScrolled, TEXT("multiplayer"), TEXT("multiplayer_controls_missing"), TEXT("multiplayer_scroll_missing"));
 			return;
 		}
-		if (!Click(TEXT("FIGUR BESTÄTIGEN")))
+		if (!Require({Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))}, TEXT("multiplayer_controls_missing")))
 		{
-			Fail(TEXT("click_multiplayer_confirm"));
+			return;
+		}
+		if (!ClickOrFail(TEXT("FIGUR BESTÄTIGEN"), TEXT("click_multiplayer_confirm")))
+		{
 			return;
 		}
 		Stage = 9;
@@ -5850,12 +5868,10 @@ void AWS2PlayerController::TickMenuUiTest()
 	case 9:
 	{
 		LogMenu(TEXT("multiplayer_confirmed"));
-		const bool bOk = Require({Check(TEXT("FIGUR ÄNDERN")), Check(TEXT("ONLINE-PARTIE ERÖFFNEN")),
+		if (!RequireClick({Check(TEXT("FIGUR ÄNDERN")), Check(TEXT("ONLINE-PARTIE ERÖFFNEN")),
 			Check(TEXT("VERBINDEN")), Check(TEXT("LAN SUCHEN"))},
-			TEXT("multiplayer_confirmed_controls_missing"));
-		if (!bOk || !Click(TEXT("LAN SUCHEN")))
+			TEXT("multiplayer_confirmed_controls_missing"), TEXT("LAN SUCHEN"), TEXT("click_lan_search")))
 		{
-			if (bOk) { Fail(TEXT("click_lan_search")); }
 			return;
 		}
 		Stage = 10;
@@ -5865,9 +5881,8 @@ void AWS2PlayerController::TickMenuUiTest()
 	case 10:
 	{
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST DISCOVER clicked=1"));
-		if (!Click(TEXT("FIGUR ÄNDERN")))
+		if (!ClickOrFail(TEXT("FIGUR ÄNDERN"), TEXT("click_multiplayer_change_hero")))
 		{
-			Fail(TEXT("click_multiplayer_change_hero"));
 			return;
 		}
 		Stage = 11;
@@ -5876,14 +5891,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 11:
 	{
-		if (!Check(TEXT("FIGUR BESTÄTIGEN")))
+		if (!CheckOrFail(TEXT("FIGUR BESTÄTIGEN"), TEXT("multiplayer_confirm_missing_after_change"))
+			|| !ClickOrFail(TEXT("ZUM TITELMENÜ"), TEXT("click_multiplayer_back")))
 		{
-			Fail(TEXT("multiplayer_confirm_missing_after_change"));
-			return;
-		}
-		if (!Click(TEXT("ZUM TITELMENÜ")))
-		{
-			Fail(TEXT("click_multiplayer_back"));
 			return;
 		}
 		Stage = 12;
@@ -5897,9 +5907,8 @@ void AWS2PlayerController::TickMenuUiTest()
 			return;
 		}
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BACK multiplayer title=1"));
-		if (!Click(TEXT("Brandmauer")))
+		if (!ClickOrFail(TEXT("Brandmauer"), TEXT("click_brandmauer")))
 		{
-			Fail(TEXT("click_brandmauer"));
 			return;
 		}
 		Stage = 13;
@@ -5909,11 +5918,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	case 13:
 	{
 		LogMenu(TEXT("brandmauer"));
-		const bool bOk = Require({Check(TEXT("FIGUR WÄHLEN")), Check(TEXT("WAHLCHRONIK UND EINSATZ")),
-			Check(TEXT("HAUPTMENÜ"))}, TEXT("brandmauer_controls_missing"));
-		if (!bOk || !Click(TEXT("WAHLCHRONIK UND EINSATZ")))
+		if (!RequireClick({Check(TEXT("FIGUR WÄHLEN")), Check(TEXT("WAHLCHRONIK UND EINSATZ")),
+			Check(TEXT("HAUPTMENÜ"))}, TEXT("brandmauer_controls_missing"), TEXT("WAHLCHRONIK UND EINSATZ"), TEXT("click_brandmauer_about")))
 		{
-			if (bOk) { Fail(TEXT("click_brandmauer_about")); }
 			return;
 		}
 		Stage = 14;
@@ -5923,15 +5930,13 @@ void AWS2PlayerController::TickMenuUiTest()
 	case 14:
 	{
 		LogMenu(TEXT("brandmauer_about"));
-		if (!Check(TEXT("ZURÜCK ZUM TITEL")))
+		if (!CheckOrFail(TEXT("ZURÜCK ZUM TITEL"), TEXT("brandmauer_about_missing")))
 		{
-			Fail(TEXT("brandmauer_about_missing"));
 			return;
 		}
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BRANDMAUER about=1"));
-		if (!Click(TEXT("ZURÜCK ZUM TITEL")))
+		if (!ClickOrFail(TEXT("ZURÜCK ZUM TITEL"), TEXT("click_brandmauer_about_back")))
 		{
-			Fail(TEXT("click_brandmauer_about_back"));
 			return;
 		}
 		Stage = 15;
@@ -5940,14 +5945,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 15:
 	{
-		if (!Check(TEXT("FIGUR WÄHLEN")))
+		if (!CheckOrFail(TEXT("FIGUR WÄHLEN"), TEXT("brandmauer_title_missing_after_about"))
+			|| !ClickOrFail(TEXT("FIGUR WÄHLEN"), TEXT("click_brandmauer_choose")))
 		{
-			Fail(TEXT("brandmauer_title_missing_after_about"));
-			return;
-		}
-		if (!Click(TEXT("FIGUR WÄHLEN")))
-		{
-			Fail(TEXT("click_brandmauer_choose"));
 			return;
 		}
 		Stage = 16;
@@ -5957,11 +5957,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	case 16:
 	{
 		LogMenu(TEXT("brandmauer_roster"));
-		const bool bOk = Require({Check(TEXT("MIT DIESER FIGUR WEITER")), Check(TEXT("ZURÜCK ZUM TITEL"))},
-			TEXT("brandmauer_roster_missing"));
-		if (!bOk || !Click(TEXT("ZURÜCK ZUM TITEL")))
+		if (!RequireClick({Check(TEXT("MIT DIESER FIGUR WEITER")), Check(TEXT("ZURÜCK ZUM TITEL"))},
+			TEXT("brandmauer_roster_missing"), TEXT("ZURÜCK ZUM TITEL"), TEXT("click_brandmauer_roster_back")))
 		{
-			if (bOk) { Fail(TEXT("click_brandmauer_roster_back")); }
 			return;
 		}
 		Stage = 17;
@@ -5970,14 +5968,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 17:
 	{
-		if (!Check(TEXT("FIGUR WÄHLEN")))
+		if (!CheckOrFail(TEXT("FIGUR WÄHLEN"), TEXT("brandmauer_title_missing_after_roster"))
+			|| !ClickOrFail(TEXT("FIGUR WÄHLEN"), TEXT("click_brandmauer_choose_again")))
 		{
-			Fail(TEXT("brandmauer_title_missing_after_roster"));
-			return;
-		}
-		if (!Click(TEXT("FIGUR WÄHLEN")))
-		{
-			Fail(TEXT("click_brandmauer_choose_again"));
 			return;
 		}
 		Stage = 18;
@@ -5986,14 +5979,9 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 18:
 	{
-		if (!Check(TEXT("MIT DIESER FIGUR WEITER")))
+		if (!CheckOrFail(TEXT("MIT DIESER FIGUR WEITER"), TEXT("brandmauer_roster_confirm_missing"))
+			|| !ClickOrFail(TEXT("MIT DIESER FIGUR WEITER"), TEXT("click_brandmauer_deploy")))
 		{
-			Fail(TEXT("brandmauer_roster_confirm_missing"));
-			return;
-		}
-		if (!Click(TEXT("MIT DIESER FIGUR WEITER")))
-		{
-			Fail(TEXT("click_brandmauer_deploy"));
 			return;
 		}
 		Stage = 19;
@@ -6002,12 +5990,24 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 19:
 	{
-		LogMenu(TEXT("brandmauer_lobby"));
-		const bool bOk = Require({Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))},
-			TEXT("brandmauer_lobby_missing"));
-		if (!bOk || !Click(TEXT("ZUM TITELMENÜ")))
+		if (!bBrandmauerLobbyScrolled)
 		{
-			if (bOk) { Fail(TEXT("click_brandmauer_lobby_back")); }
+			LogMenu(TEXT("brandmauer_lobby"));
+			TSharedPtr<SScrollBox> Scroll = FindTestScrollBox(Root);
+			if (!Scroll.IsValid())
+			{
+				Fail(TEXT("brandmauer_lobby_scroll_missing"));
+				return;
+			}
+			Scroll->ScrollToEnd();
+			bBrandmauerLobbyScrolled = true;
+			UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST SCROLL menu=brandmauer_lobby"));
+			NextAt = Now + 0.8;
+			return;
+		}
+		if (!RequireClick({Check(TEXT("FIGUR BESTÄTIGEN")), Check(TEXT("ZUM TITELMENÜ"))},
+			TEXT("brandmauer_lobby_missing"), TEXT("ZUM TITELMENÜ"), TEXT("click_brandmauer_lobby_back")))
+		{
 			return;
 		}
 		Stage = 20;
@@ -6016,16 +6016,14 @@ void AWS2PlayerController::TickMenuUiTest()
 	}
 	case 20:
 	{
-		const bool bOk = Require({Check(TEXT("HAUPTMENÜ")), Check(TEXT("FIGUR WÄHLEN"))},
-			TEXT("brandmauer_screen_missing_after_lobby"));
-		if (!bOk)
+		if (!Require({Check(TEXT("HAUPTMENÜ")), Check(TEXT("FIGUR WÄHLEN"))},
+			TEXT("brandmauer_screen_missing_after_lobby")))
 		{
 			return;
 		}
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BRANDMAUER back=1"));
-		if (!Click(TEXT("HAUPTMENÜ")))
+		if (!ClickOrFail(TEXT("HAUPTMENÜ"), TEXT("click_brandmauer_main_menu")))
 		{
-			Fail(TEXT("click_brandmauer_main_menu"));
 			return;
 		}
 		Stage = 21;
@@ -6040,7 +6038,7 @@ void AWS2PlayerController::TickMenuUiTest()
 			return;
 		}
 		UE_LOG(LogTemp, Display, TEXT("WS2 MENUTEST BACK brandmauer title=1"));
-		Stop(1);
+		Finish(true);
 		return;
 	}
 	default:
@@ -6558,15 +6556,12 @@ void AWS2PlayerController::ShowOptionsMenu()
 #if !UE_BUILD_SHIPPING
 	int32 RequestedMappingTab = -1;
 	if (FParse::Value(FCommandLine::Get(), TEXT("ws2mappingtab="), RequestedMappingTab)
-		&& RequestedMappingTab >= 0 && RequestedMappingTab <= 2)
+		&& RequestedMappingTab >= 0 && RequestedMappingTab <= 2
+		&& (bTouchLayout || RequestedMappingTab != 2))
 	{
 		DefaultMappingTab = RequestedMappingTab;
 	}
 #endif
-	if (!bTouchLayout && DefaultMappingTab == 2)
-	{
-		DefaultMappingTab = 0;
-	}
 	const TSharedRef<int32> MappingDevice = MakeShared<int32>(DefaultMappingTab);
 	using EBinding = WS2Settings::EBinding;
 	const TSharedRef<int32> PendingBinding = MakeShared<int32>(INDEX_NONE);
@@ -6606,24 +6601,28 @@ void AWS2PlayerController::ShowOptionsMenu()
 				return FReply::Handled();
 			})
 			[
-				SNew(STextBlock)
-				.Text_Lambda([Binding] { return WS2Settings::KeyDisplay(Binding); })
-				.Font_Lambda([bTouch, bCompact] { return WS2InterfaceStyle::Font(bCompact ? (bTouch ? 22.f : 15.f) : (bTouch ? 25.f : 16.f)); })
-				.ColorAndOpacity(WS2InterfaceStyle::Text)
-				.Justification(ETextJustify::Center)
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([Binding] { return WS2Settings::KeyDisplay(Binding); })
+					.Font_Lambda([bTouch, bCompact] { return WS2InterfaceStyle::Font(bCompact ? (bTouch ? 22.f : 15.f) : (bTouch ? 25.f : 16.f)); })
+					.ColorAndOpacity(WS2InterfaceStyle::Text)
+					.Justification(ETextJustify::Center)
+				]
 			];
 	};
 	const auto MakeKeyRow = [bTouch, BindingButton](EBinding Binding) -> TSharedRef<SWidget>
 	{
 		const FText Caption = FText::FromString(WS2Settings::BindingLabel(Binding));
 		return SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			+ SHorizontalBox::Slot().FillWidth(0.5f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0.f, 0.f, bTouch ? 14.f : 10.f, 0.f)
 			[
-				SNew(STextBlock).Text(Caption)
+				SNew(STextBlock).Text(Caption).Justification(ETextJustify::Right)
 				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 17.f); })
 				.AutoWrapText(true)
 			]
-			+ SHorizontalBox::Slot().FillWidth(0.82f)
+			+ SHorizontalBox::Slot().FillWidth(0.5f).HAlign(HAlign_Fill)
 			[
 				BindingButton(Binding, Caption, false)
 			];
@@ -6634,6 +6633,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		SNew(STextBlock)
 		.Text(FText::FromString(TEXT("Tippe auf eine Belegung und wähle die neue Taste aus der Liste. Bereits vergebene Tasten werden getauscht. ESC öffnet weiterhin das Menü; die mittlere Maustaste bleibt für die Schelle verfügbar.")))
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+		.Justification(ETextJustify::Center)
 		.AutoWrapText(true)
 	];
 	for (int32 Index = 0; Index <= static_cast<int32>(EBinding::Pause); ++Index)
@@ -6667,6 +6667,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		SNew(STextBlock)
 		.Text(FText::FromString(TEXT("Tippe auf eine leuchtende Taste im Layout und wähle die neue Gamepad-Taste aus der Liste. Bereits vergebene Tasten werden getauscht. Graue Tasten sind fest.")))
 		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+		.Justification(ETextJustify::Center)
 		.AutoWrapText(true)
 	];
 	GamepadBody->AddSlot().AutoHeight()
@@ -6690,12 +6691,16 @@ void AWS2PlayerController::ShowOptionsMenu()
 				return FReply::Handled();
 			})
 			[
-				SNew(STextBlock).Text(FText::FromString(Label))
-				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 16.f); })
-				.ColorAndOpacity_Lambda([MappingDevice, Tab]
-				{
-					return *MappingDevice == Tab ? WS2InterfaceStyle::Accent : WS2InterfaceStyle::Muted;
-				})
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock).Text(FText::FromString(Label)).Justification(ETextJustify::Center)
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 25.f : 16.f); })
+					.ColorAndOpacity_Lambda([MappingDevice, Tab]
+					{
+						return *MappingDevice == Tab ? WS2InterfaceStyle::Accent : WS2InterfaceStyle::Muted;
+					})
+				]
 			];
 		if (Tab == DefaultMappingTab)
 		{
@@ -6704,9 +6709,9 @@ void AWS2PlayerController::ShowOptionsMenu()
 		return Button;
 	};
 	const TSharedRef<SWidget> MappingBody = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 8.f)
 		[
-			SNew(STextBlock).Text(FText::FromString(TEXT("EINGABEGERÄT")))
+			SNew(STextBlock).Text(FText::FromString(TEXT("EINGABEGERÄT"))).Justification(ETextJustify::Center)
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 24.f : 15.f); })
 			.ColorAndOpacity(WS2InterfaceStyle::Accent)
 		]
@@ -6740,7 +6745,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		[
 			SNew(SBox).Visibility_Lambda([MappingDevice] { return *MappingDevice != 2 ? EVisibility::Visible : EVisibility::Collapsed; })
 			[
-				SNew(STextBlock).Text_Lambda([BindingFeedback] { return *BindingFeedback; })
+				SNew(STextBlock).Text_Lambda([BindingFeedback] { return *BindingFeedback; }).Justification(ETextJustify::Center)
 				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
 				.AutoWrapText(true)
 			]

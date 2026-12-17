@@ -24,6 +24,33 @@ namespace
 		},
 	};
 
+	const WS2WhatsNew::FReleaseInfo ReleaseInfo1134 = {
+		TEXT("1.1.34"),
+		TEXT("17. Dezember 2026"),
+		TEXT("Jasmin und Henry stehen im Mittelpunkt. Dazu kommt ein einheitliches, ruhiges UI-Design von der Titelseite bis zu den Mitwirkenden."),
+		TEXT("Jasmin & Henry"),
+		TEXT("Comic-Heldin · Argumente · Klasse Unterstützung · Stufe 4 (Anspruchsvoll)"),
+		{
+			TEXT("Jasmin löst Probleme mit Worten. Sie kämpft auf Distanz mit Guten Ratschlägen und wird von ihrem Hund Henry begleitet."),
+			TEXT("Gute Ratschläge (Startwaffe): Sprechblasen durchschlagen mehrere Gegner und verlangsamen sie. Mit jeder Stufe steigen Schaden, Durchschlag und Flugtempo."),
+			TEXT("Henry folgt Jasmin, sucht selbstständig Gegner in der Nähe und beißt alle 1,5 Sekunden zu: 6 Schaden, 25 % Verlangsamung und 0,12 s Betäubung. Henry kann nicht getroffen werden und wird nicht gesteuert."),
+			TEXT("Werte: Schaden +8, Angriffstempo +6, Glück +4, maximale Lebenspunkte -5. Team-Bonus bei 2× Unterstützung: +8 % Angriffstempo und +6 % Schaden."),
+		},
+		{
+			TEXT("Schimpftirade (Fähigkeit, 12 s Abklingzeit): Eine Standpauke trifft alle Gegner im Umkreis (Radius 330), verursacht Schaden, verlangsamt sie 2,6 s, betäubt sie 0,65 s und stößt sie weg. Nahe Teammitglieder erhalten 3 s lang +12 % Angriffstempo. Eine Comic-Sprechblase zeigt Sprüche wie „Nervt!“ oder „Halt die Klappe!“."),
+			TEXT("Gute Ratschläge (Startwaffe): Die Sprechblasen schweben leicht, durchschlagen bis zu fünf Gegner und lassen sie 1,6 bis 2,2 s langsamer werden."),
+			TEXT("Henry: Der Biss trifft alle Gegner im kleinen Umkreis um sein Ziel und bremst sie. Henry bleibt unverwundbar und kämpft selbstständig, während du dich auf Jasmin konzentrierst."),
+		},
+		{
+			TEXT("Einheitliches UI-Design: neue, ruhige Texturen für Paneele, Karten und Schaltflächen – vom Titelbildschirm über Optionen, Lobby, Shop und Ergebnisanzeige bis zu den Mitwirkenden."),
+			TEXT("Alles mittig: Menüs und Schaltflächen sind zentriert, Beschriftungen passen in ihre Rahmen. Buttonmapping, Gamepad-Layout und Karten überlaufen nicht mehr."),
+			TEXT("Titelbildschirm neu: unten die Wiesbadener Skyline mit Marktkirche, Kurhaus und Neroberg, darüber ein weiter Himmel mit Wolken. „199X · Geburtstagsedition“ und „PRESS START“ sind entfernt; die untere Leiste zeigt nur die Versionsinfo."),
+			TEXT("Gegner schieben: Spielerfiguren laufen nicht mehr durch Gegner. Sie werden an ihnen gebremst und gleiten an ihnen entlang; Gegner werden dabei nicht mehr verschoben oder durch die Arena gedreht."),
+			TEXT("Buttonmapping mit Geräte-Auswahl für Tastatur, Gamepad und Touch, Gamepad-Layout und Touch-Vorschau; die Auswahl schließt mit Android-Zurück oder ESC."),
+			TEXT("Außerdem aus 1.1.33 enthalten: dunkle Projektil-Konturen, größere Touch- und Shop-Bedienung, Heldenvorschau mit Henry und späterer Horden-Schub ab Welle 16."),
+		},
+	};
+
 	constexpr TCHAR UpdateSection[] = TEXT("WS2.Update");
 	constexpr TCHAR SeenVersionKey[] = TEXT("SeenVersion");
 }
@@ -48,6 +75,15 @@ TArray<FString> WS2WhatsNew::LinesFor(const FString& Version)
 bool WS2WhatsNew::HasNotes(const FString& Version)
 {
 	return !LinesFor(Version).IsEmpty();
+}
+
+const WS2WhatsNew::FReleaseInfo* WS2WhatsNew::FindReleaseInfo(const FString& Version)
+{
+	if (Version.Equals(ReleaseInfo1134.Version, ESearchCase::IgnoreCase))
+	{
+		return &ReleaseInfo1134;
+	}
+	return nullptr;
 }
 
 FText WS2WhatsNew::Heading(const FString& Version)

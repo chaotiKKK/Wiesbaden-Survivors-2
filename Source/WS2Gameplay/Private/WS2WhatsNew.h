@@ -8,10 +8,25 @@
  */
 namespace WS2WhatsNew
 {
+	struct FReleaseInfo
+	{
+		FString Version;
+		FString Date;
+		FString Tagline;
+		FString FeatureTitle;
+		FString FeatureRole;
+		TArray<FString> HowItWorks;
+		TArray<FString> Techniques;
+		TArray<FString> OtherNews;
+	};
+
 	/** Empty for a version without notes. */
 	TArray<FString> LinesFor(const FString& Version);
 	bool HasNotes(const FString& Version);
 	FText Heading(const FString& Version);
+
+	/** Structured release page with screenshots and Jasmin/Henry details. Null if the version has no page. */
+	const FReleaseInfo* FindReleaseInfo(const FString& Version);
 
 	/** True when the title button reopens the per-version dialog instead of the release-notes page. */
 	bool TitleButtonOpensDialog(const FString& Version);

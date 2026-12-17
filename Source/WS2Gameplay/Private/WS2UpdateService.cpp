@@ -38,6 +38,12 @@ THIRD_PARTY_INCLUDES_END
 
 namespace
 {
+	FString SanitizeReleaseNotes(FString Text)
+	{
+		Text.ReplaceInline(TEXT("\u2192"), TEXT("->"));
+		return Text;
+	}
+
 #if PLATFORM_WINDOWS || PLATFORM_ANDROID
 	bool MatchesUpdateDigest(EVP_MD_CTX* Context, const FString& Expected)
 	{
@@ -454,14 +460,15 @@ void UWS2UpdateService::FinishDownload(FHttpRequestPtr Request, FHttpResponsePtr
 FText UWS2UpdateService::GetReleaseNotesText() const
 {
 	if (LatestPublished.Tag.IsEmpty()) return NSLOCTEXT("WS2.Update", "NoReleaseNotes", "Versionshinweise sind derzeit nicht verfügbar.");
-	const FString Notes = LatestPublished.Notes.IsEmpty() ? TEXT("Für diese Version wurden keine Änderungen veröffentlicht.") : LatestPublished.Notes;
+	const FString Notes = SanitizeReleaseNotes(LatestPublished.Notes.IsEmpty()
+		? FString(TEXT("Für diese Version wurden keine Änderungen veröffentlicht.")) : LatestPublished.Notes);
 	return FText::FromString(FString::Printf(TEXT("Version %s\n\n%s"), *WS2Update::DisplayVersion(LatestPublished.Tag), *Notes));
 }
 
 FText UWS2UpdateService::GetReleaseTickerText() const
 {
 	if (LatestPublished.Tag.IsEmpty()) return NSLOCTEXT("WS2.Update", "NoTickerNotes", "Versionshinweise derzeit nicht verfügbar");
-	FString Summary = LatestPublished.Notes;
+	FString Summary = SanitizeReleaseNotes(LatestPublished.Notes);
 	const int32 Changes = Summary.Find(TEXT("Änderungen"), ESearchCase::IgnoreCase);
 	if (Changes != INDEX_NONE) Summary = Summary.Mid(Changes + 10);
 	TArray<FString> Lines;

@@ -14,8 +14,8 @@ int32 SWS2FocusButton::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry
 	// This is painted explicitly, since Android disables Slate's default focus
 	// outlines even when a physical controller is connected.
 	static const FSlateRoundedBoxBrush FocusBrush(
-		FLinearColor(1.f, .70f, .08f, .08f), 8.f,
-		FLinearColor(1.f, .82f, .20f, 1.f), 3.25f);
+		FLinearColor(.93f, .80f, .56f, .10f), 9.f,
+		FLinearColor(.95f, .82f, .56f, .95f), 2.6f);
 	FSlateDrawElement::MakeBox(Elements, ContentLayer + 1, Geometry.ToPaintGeometry(),
 		&FocusBrush, ESlateDrawEffect::None,
 		FocusBrush.GetTint(WidgetStyle) * WidgetStyle.GetColorAndOpacityTint());

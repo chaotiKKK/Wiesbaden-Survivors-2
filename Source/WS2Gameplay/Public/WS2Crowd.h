@@ -47,6 +47,7 @@ struct FWS2NetEnemy
 	UPROPERTY() int32 BossIndex = -1;
 	UPROPERTY() bool bBoss = false;
 	UPROPERTY() bool bElite = false;
+	UPROPERTY() bool bFlying = false;
 	UPROPERTY() uint8 FacingYaw = 0;
 	UPROPERTY() uint8 HealPose = 0;
 	UPROPERTY() uint8 RangedPose = 0;
@@ -509,6 +510,8 @@ public:
 	void ClearCombatFxForProof();
 	/** Proof helper: moves one non-boss enemy in front of the shooter so chain/melee FX find a target. */
 	void PlaceProofTargetInFront(const FVector2D& From, const FVector2D& Direction, float Distance);
+	/** Keeps a player out of living enemies. The player slides around them; enemies stay in place. */
+	bool ResolvePlayerAgainstEnemies(FVector2D& ArenaPos, float PlayerRadius) const;
 
 private:
 	friend class FWS2ExpiredWavePickupTest;

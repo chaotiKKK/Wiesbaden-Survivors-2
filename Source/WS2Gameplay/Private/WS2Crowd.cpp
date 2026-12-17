@@ -3934,6 +3934,77 @@ FVector2D AWS2Crowd::DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS
 	return Pos;
 }
 
+bool AWS2Crowd::ResolvePlayerAgainstEnemies(FVector2D& ArenaPos, float PlayerRadius) const
+{
+	if (!Arena || PlayerRadius <= 0.f)
+	{
+		return false;
+	}
+
+	bool bMoved = false;
+	if (HasAuthority())
+	{
+		for (int32 Pass = 0; Pass < 3; ++Pass)
+		{
+			bool bHit = false;
+			for (const FEnemy& Enemy : Enemies)
+			{
+				if (!Enemy.bAlive || Enemy.bFlying || Enemy.HasCommittedBossMotion())
+				{
+					continue;
+				}
+				const float Wanted = Enemy.Radius + PlayerRadius;
+				FVector2D Delta = ArenaPos - Enemy.Pos;
+				const float Gap = Delta.Size();
+				if (Gap >= Wanted)
+				{
+					continue;
+				}
+				const FVector2D Normal = Gap > 0.01f ? Delta / Gap : FVector2D(1.f, 0.f);
+				ArenaPos = Enemy.Pos + Normal * Wanted;
+				Arena->ResolveCircle(ArenaPos, PlayerRadius);
+				bMoved = true;
+				bHit = true;
+			}
+			if (!bHit)
+			{
+				break;
+			}
+		}
+		return bMoved;
+	}
+
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		bool bHit = false;
+		for (const FWS2NetEnemy& Enemy : NetEnemies.Rows)
+		{
+			if (Enemy.bFlying)
+			{
+				continue;
+			}
+			const FVector2D EnemyPos = Arena->WorldToArena(FVector2D(Enemy.WorldPos.X, Enemy.WorldPos.Y));
+			const float Wanted = Enemy.Radius + PlayerRadius;
+			FVector2D Delta = ArenaPos - EnemyPos;
+			const float Gap = Delta.Size();
+			if (Gap >= Wanted)
+			{
+				continue;
+			}
+			const FVector2D Normal = Gap > 0.01f ? Delta / Gap : FVector2D(1.f, 0.f);
+			ArenaPos = EnemyPos + Normal * Wanted;
+			Arena->ResolveCircle(ArenaPos, PlayerRadius);
+			bMoved = true;
+			bHit = true;
+		}
+		if (!bHit)
+		{
+			break;
+		}
+	}
+	return bMoved;
+}
+
 void AWS2Crowd::ConstrainToPlayer(FEnemy& Enemy, AWS2PlayerPawn* TargetPlayer) const
 {
 	if (!TargetPlayer)
@@ -4019,9 +4090,6 @@ void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)
 	WorstOverlap = 0.f;
 	OverlapPairs = 0;
 
-	// In solo play the one possible target is invariant for the whole solver pass.
-	AWS2PlayerPawn* const Solo = Players.Num() == 1 && IsValid(Players[0]) ? Players[0] : nullptr;
-	const FVector2D SoloPos = Solo ? Solo->GetArenaPos() : FVector2D::ZeroVector;
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 	{
 		FEnemy& Enemy = Enemies[Index];
@@ -4031,23 +4099,7 @@ void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)
 		}
 
 		Grid.Query(Enemy.Pos, Enemy.Radius + MaxEnemyRadius, Neighbors);
-		AWS2PlayerPawn* TargetPlayer = Solo ? Solo : NearestPlayer(Enemy.Pos);
 		const bool bEnemyHeld = Enemy.HasCommittedBossMotion();
-		if (TargetPlayer && !Enemy.bFlying && !bEnemyHeld)
-		{
-			const float PlayerRadius = TargetPlayer->GetRadius();
-			const FVector2D Offset = Enemy.Pos - (Solo ? SoloPos : TargetPlayer->GetArenaPos());
-			const double DistSq = Offset.SizeSquared();
-			const float Wanted = Enemy.Radius + PlayerRadius;
-			if (DistSq < FMath::Square(double(Wanted)))
-			{
-				const float Gap = float(FMath::Sqrt(DistSq));
-				const FVector2D Normal = Gap > 0.f ? Offset / Gap : FVector2D(1.f, 0.f);
-				WorstOverlap = FMath::Max(WorstOverlap, Wanted - Gap);
-				++OverlapPairs;
-				Enemy.Pos += Normal * (Wanted - Gap);
-			}
-		}
 
 		for (int32 Other : Neighbors)
 		{
@@ -6410,6 +6462,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.BossIndex = Enemy.BossIndex;
 		Row.bBoss = Enemy.bBoss;
 		Row.bElite = Enemy.bElite;
+		Row.bFlying = Enemy.bFlying;
 		Row.FacingYaw = FRotator::CompressAxisToByte(Enemy.VisualYaw);
 		Row.HealPose = QuantizeHealPose(Now, Enemy.HealPoseUntil);
 		Row.RangedPose = GetRangedPose(Enemy, Now);

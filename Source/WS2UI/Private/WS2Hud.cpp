@@ -499,17 +499,17 @@ namespace
 
 	TSharedRef<SWidget> RunButtonText(const TCHAR* Label, const TCHAR* Shortcut, FLinearColor Color)
 	{
-		return SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
-				SNew(STextBlock)
+				SNew(STextBlock).Justification(ETextJustify::Center)
 				.Text(FText::FromString(Label))
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
 				.ColorAndOpacity(Color)
 			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
 			[
-				SNew(STextBlock)
+				SNew(STextBlock).Justification(ETextJustify::Center)
 				.Text(FText::FromString(Shortcut))
 				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
 				.ColorAndOpacity(LabelColor)
@@ -1315,17 +1315,17 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 							[
-								SNew(STextBlock)
+								SNew(STextBlock).Justification(ETextJustify::Center)
 								.Text_Lambda([this] { return ShopTitleText(); })
-								.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 38.f : 27.f); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 38.f : 27.f); })
 								.ColorAndOpacity(AccentColor)
 							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 							[
-								SNew(STextBlock)
+								SNew(STextBlock).Justification(ETextJustify::Center)
 								.Text_Lambda([this]
 								{
 									if (!State.IsValid()) return FText::GetEmpty();
@@ -1333,7 +1333,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 										? FString::Printf(TEXT("Dein Material  %d"), State->Materials)
 										: FString::Printf(TEXT("%d Material"), State->Materials));
 								})
-								.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 30.f : 21.f); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 30.f : 21.f); })
 								.ColorAndOpacity(ValueColor)
 							]
 						]
@@ -1343,6 +1343,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Visibility_Lambda([this] { return State.IsValid() && !State->ShopHint.IsEmpty()
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 							.Text_Lambda([this] { return State.IsValid() ? FText::FromString(State->ShopHint) : FText::GetEmpty(); })
+								.Justification(ETextJustify::Center)
 								.AutoWrapText(true)
 							.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 24.f : 16.f); })
 							.ColorAndOpacity(LabelColor)
@@ -1353,6 +1354,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Visibility_Lambda([this] { return ToastText().IsEmpty()
 								? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 							.Text_Lambda([this] { return ToastText(); })
+							.Justification(ETextJustify::Center)
 							.AutoWrapText(true)
 							.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 26.f : 17.f); })
 							.ColorAndOpacity(RewardColor)
@@ -1421,7 +1423,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ColorAndOpacity(AccentColor)
 							]
 						]
-							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 6.f)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 6.f)
 							[
 								SNew(SWS2FocusButton)
 								.ButtonStyle(&WS2InterfaceStyle::Button())

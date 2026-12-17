@@ -62,6 +62,32 @@ namespace
 		return bEnabled;
 	}
 
+	struct FTextureBrush
+	{
+		TStrongObjectPtr<UTexture2D> Texture;
+		TUniquePtr<FSlateBrush> Brush;
+
+		void Load(const TCHAR* FileName, const FMargin& Margin)
+		{
+			const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI"), FileName);
+			if (FPaths::FileExists(Path))
+			{
+				Texture.Reset(FImageUtils::ImportFileAsTexture2D(Path));
+			}
+			if (Texture.IsValid())
+			{
+				Brush = MakeUnique<FSlateBrush>();
+				Brush->SetResourceObject(Texture.Get());
+				Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+				Brush->DrawAs = ESlateBrushDrawType::Box;
+				Brush->Margin = Margin;
+				Brush->TintColor = FSlateColor(FLinearColor::White);
+			}
+		}
+
+		const FSlateBrush* Get() const { return Brush ? Brush.Get() : nullptr; }
+	};
+
 	struct FPanelAssets
 	{
 		TStrongObjectPtr<UTexture2D> Texture;
@@ -69,8 +95,8 @@ namespace
 		FSlateRoundedBoxBrush Fallback;
 
 		FPanelAssets()
-			: Fallback(FLinearColor(0.003f, 0.015f, 0.045f, 0.97f), 14.f,
-				FLinearColor(0.10f, 0.58f, 0.78f, 0.96f), 2.6f)
+			: Fallback(FLinearColor(0.045f, 0.070f, 0.105f, 0.97f), 14.f,
+				FLinearColor(0.36f, 0.44f, 0.52f, 0.96f), 2.f)
 		{
 			const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI/WS2_MenuPanel.png"));
 			if (FPaths::FileExists(Path))
@@ -91,35 +117,68 @@ namespace
 		const FSlateBrush* Get() const { return Brush ? Brush.Get() : &Fallback; }
 	};
 
+	struct FCardAssets
+	{
+		FTextureBrush Texture;
+		FSlateRoundedBoxBrush Fallback;
+
+		FCardAssets()
+			: Fallback(FLinearColor(0.070f, 0.105f, 0.150f, 0.94f), 10.f,
+				FLinearColor(0.28f, 0.36f, 0.45f, 0.92f), 1.6f)
+		{
+			Texture.Load(TEXT("WS2_Card.png"), FMargin(0.12f));
+		}
+
+		const FSlateBrush* Get() const { return Texture.Get() ? Texture.Get() : &Fallback; }
+	};
+
 	struct FButtonAssets
 	{
+		FTextureBrush PrimaryNormal, PrimaryHovered, PrimaryPressed, PrimaryDisabled;
+		FTextureBrush SecondaryNormal, SecondaryHovered, SecondaryPressed, SecondaryDisabled;
 		FButtonStyle Primary;
 		FButtonStyle Secondary;
 
 		FButtonAssets()
 		{
-			const auto Surface = [](const FLinearColor& Fill, const FLinearColor& Border, float Thickness = 2.4f)
+			const FMargin BoxMargin(0.08f, 0.22f, 0.08f, 0.22f);
+			PrimaryNormal.Load(TEXT("WS2_ButtonPrimary.png"), BoxMargin);
+			PrimaryHovered.Load(TEXT("WS2_ButtonPrimaryHover.png"), BoxMargin);
+			PrimaryPressed.Load(TEXT("WS2_ButtonPrimaryPressed.png"), BoxMargin);
+			PrimaryDisabled.Load(TEXT("WS2_ButtonPrimaryDisabled.png"), BoxMargin);
+			SecondaryNormal.Load(TEXT("WS2_Button.png"), BoxMargin);
+			SecondaryHovered.Load(TEXT("WS2_ButtonHover.png"), BoxMargin);
+			SecondaryPressed.Load(TEXT("WS2_ButtonPressed.png"), BoxMargin);
+			SecondaryDisabled.Load(TEXT("WS2_ButtonDisabled.png"), BoxMargin);
+
+			const auto Surface = [](const FLinearColor& Fill, const FLinearColor& Border, float Thickness = 2.0f)
 			{
 				return FSlateRoundedBoxBrush(Fill, 9.f, Border, Thickness);
 			};
-			// Deep navy fills (texture-interior tone) with saturated neon edges so
-			// buttons stay vivid after linear-to-sRGB display conversion.
+			const FLinearColor PrimaryFill(.18f, .27f, .36f), PrimaryEdge(.52f, .62f, .72f);
+			const FLinearColor SecondaryFill(.10f, .16f, .22f), SecondaryEdge(.33f, .44f, .55f);
+			const FLinearColor DisabledFill(.08f, .11f, .15f), DisabledEdge(.20f, .25f, .31f);
+			const FLinearColor HoverEdge(.84f, .73f, .53f);
 			Primary = FButtonStyle()
-				.SetNormal(Surface(FLinearColor(.006f, .032f, .085f), FLinearColor(1.f, .62f, .12f), 3.2f))
-				.SetHovered(Surface(FLinearColor(.014f, .065f, .140f), FLinearColor(1.f, .82f, .36f), 3.4f))
-				.SetPressed(Surface(FLinearColor(.003f, .018f, .055f), FLinearColor(.72f, .38f, .06f), 3.0f))
-				.SetDisabled(Surface(FLinearColor(.004f, .012f, .025f), FLinearColor(.035f, .070f, .095f), 2.4f))
+				.SetNormal(PrimaryNormal.Get() ? *PrimaryNormal.Get() : Surface(PrimaryFill, PrimaryEdge))
+				.SetHovered(PrimaryHovered.Get() ? *PrimaryHovered.Get() : Surface(PrimaryFill * 1.20f, HoverEdge))
+				.SetPressed(PrimaryPressed.Get() ? *PrimaryPressed.Get() : Surface(PrimaryFill * 0.82f, PrimaryEdge))
+				.SetDisabled(PrimaryDisabled.Get() ? *PrimaryDisabled.Get() : Surface(DisabledFill, DisabledEdge))
 				.SetNormalForeground(WS2InterfaceStyle::Text).SetHoveredForeground(WS2InterfaceStyle::Text)
 				.SetPressedForeground(WS2InterfaceStyle::Text).SetDisabledForeground(WS2InterfaceStyle::Muted)
 				.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 			Secondary = FButtonStyle()
-				.SetNormal(Surface(FLinearColor(.003f, .018f, .055f), FLinearColor(.09f, .58f, .80f), 2.8f))
-				.SetHovered(Surface(FLinearColor(.010f, .048f, .110f), FLinearColor(1.f, .72f, .20f), 3.0f))
-				.SetPressed(Surface(FLinearColor(.002f, .010f, .038f), FLinearColor(.05f, .42f, .62f), 2.6f))
-				.SetDisabled(Surface(FLinearColor(.004f, .012f, .025f), FLinearColor(.035f, .070f, .095f), 2.4f))
+				.SetNormal(SecondaryNormal.Get() ? *SecondaryNormal.Get() : Surface(SecondaryFill, SecondaryEdge))
+				.SetHovered(SecondaryHovered.Get() ? *SecondaryHovered.Get() : Surface(SecondaryFill * 1.22f, HoverEdge))
+				.SetPressed(SecondaryPressed.Get() ? *SecondaryPressed.Get() : Surface(SecondaryFill * 0.84f, SecondaryEdge))
+				.SetDisabled(SecondaryDisabled.Get() ? *SecondaryDisabled.Get() : Surface(DisabledFill, DisabledEdge))
 				.SetNormalForeground(WS2InterfaceStyle::Text).SetHoveredForeground(WS2InterfaceStyle::Text)
 				.SetPressedForeground(WS2InterfaceStyle::Text).SetDisabledForeground(WS2InterfaceStyle::Muted)
 				.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+			if (!SecondaryNormal.Get())
+			{
+				UE_LOG(LogTemp, Display, TEXT("WS2 UI BUTTON fallback=rounded"));
+			}
 		}
 	};
 }
@@ -132,9 +191,8 @@ const FSlateBrush* WS2InterfaceStyle::Panel()
 
 const FSlateBrush* WS2InterfaceStyle::Card()
 {
-	static const FSlateRoundedBoxBrush CardBrush(FLinearColor(0.003f, 0.017f, 0.048f, 0.90f), 10.f,
-		FLinearColor(0.10f, 0.55f, 0.76f, 0.86f), 2.2f);
-	return &CardBrush;
+	static FCardAssets Assets;
+	return Assets.Get();
 }
 
 const FSlateBrush* WS2InterfaceStyle::ProgressFill()
@@ -150,17 +208,17 @@ const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
 		return FSlateRoundedBoxBrush(Fill, 8.f, Border, Thickness);
 	};
 	static const FButtonStyle Primary = FButtonStyle()
-		.SetNormal(Surface(FLinearColor(.46f, .92f, .98f), FLinearColor(.96f, 1.f, 1.f), 2.6f))
-		.SetHovered(Surface(FLinearColor(.72f, 1.f, 1.f), FLinearColor(1.f, .94f, .42f), 2.8f))
-		.SetPressed(Surface(FLinearColor(.28f, .74f, .84f), FLinearColor(.78f, 1.f, 1.f)))
-		.SetDisabled(Surface(FLinearColor(.06f, .115f, .15f), FLinearColor(.18f, .34f, .40f)))
+		.SetNormal(Surface(FLinearColor(.24f, .34f, .44f), FLinearColor(.72f, .82f, .91f), 2.4f))
+		.SetHovered(Surface(FLinearColor(.34f, .46f, .57f), FLinearColor(.97f, .88f, .68f), 2.6f))
+		.SetPressed(Surface(FLinearColor(.16f, .24f, .32f), FLinearColor(.62f, .72f, .82f)))
+		.SetDisabled(Surface(FLinearColor(.08f, .115f, .15f), FLinearColor(.22f, .29f, .36f)))
 		.SetNormalForeground(Ink).SetHoveredForeground(Ink).SetPressedForeground(Ink)
 		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 	static const FButtonStyle Secondary = FButtonStyle()
-		.SetNormal(Surface(FLinearColor(.020f, .105f, .165f), FLinearColor(.38f, .86f, .96f), 2.4f))
-		.SetHovered(Surface(FLinearColor(.065f, .235f, .320f), FLinearColor(1.f, .94f, .42f), 2.6f))
-		.SetPressed(Surface(FLinearColor(.012f, .075f, .130f), FLinearColor(.50f, .92f, 1.f)))
-		.SetDisabled(Surface(FLinearColor(.025f, .051f, .073f), FLinearColor(.10f, .19f, .24f)))
+		.SetNormal(Surface(FLinearColor(.11f, .17f, .23f), FLinearColor(.42f, .54f, .65f), 2.2f))
+		.SetHovered(Surface(FLinearColor(.19f, .27f, .35f), FLinearColor(.97f, .88f, .68f), 2.4f))
+		.SetPressed(Surface(FLinearColor(.07f, .11f, .16f), FLinearColor(.45f, .56f, .66f)))
+		.SetDisabled(Surface(FLinearColor(.07f, .10f, .14f), FLinearColor(.20f, .25f, .31f)))
 		.SetNormalForeground(Text).SetHoveredForeground(Text).SetPressedForeground(Text)
 		.SetDisabledForeground(Muted).SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 	static const FButtonStyle HighContrastPrimary = FButtonStyle()

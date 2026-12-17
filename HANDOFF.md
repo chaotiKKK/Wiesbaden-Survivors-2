@@ -1,3 +1,37 @@
+## Release 1.1.34 (17. Dezember 2026)
+
+Version 1.1.34 baut auf 1.1.33 auf. Neu: neuer Titelbildschirm mit
+Wiesbadener Skyline unten und Wolkenhimmel über dem Horizont, neue
+Gegner-Kollision (Spielfiguren werden an Gegnern gebremst und gleiten an
+ihnen entlang, statt sie zu verschieben), einheitliches UI-Design mit
+Texturen und zentrierten Menüs sowie die Jasmin-und-Henry-Seite.
+Details: [Docs/Release-1.1.34.md](Docs/Release-1.1.34.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.34.zip` (SHA-256
+`534884FD6CBD028CB016DCE8EE6F85EDCE0D5F5F81A349A43338B03E1D3AEA76`,
+454.763.240 Bytes), Debug-Symbole (75.401.182 Bytes, SHA-256
+`3E08252198C5067F8A2A477801768AD639438420E4DB6822135FA64511F2B6A7`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`6E49F4CB49024B121C24049DC94D289589D2499792B09EF519DA6DBB34D94E45`);
+Android-ARM64-APK `D:/WS2-Android-1.1.34/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `5540C288AD55B1AA47A718F8B4A82DDDA8B25D6B06C4AF9E96C7352A58B3EAC4`,
+297.856.015 Bytes, Versionscode 51, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3`
+/ `BUILD SUCCESSFUL` (`Build/release_all_1.1.34_local.log`), Android `Android
+package verified` (`D:/WS2-Android-1.1.34/android-build.log`), Update-Simulation
+1.1.33 → 1.1.34 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+
+**Tests:** Editor-Build `Result: Succeeded`
+(`Build/edit_build_1134_final.log`); Automationstests
+`WS2.Movement.EnemyBlock`, `WS2.Movement.HitchSafety` und
+`WS2.Combat.Crowd.KesselGaps` bestanden (`Build/automation_movement_1134.log`);
+Titel-UI-Test 1280 × 720 und 1024 × 768: 62 PASS, 0 FAIL
+(`Build/uitest_load_1280.log`, `Build/uitest_load_1024.log`); Menütest
+`pass=1 fails=0` (`Build/menu_test_1134.log`); Shop-Klicktest `pass=1`
+(`Build/shop_test_1134.log`).
+
+**Veröffentlichung:** folgt.
+
 ## Release 1.1.33 (17. Dezember 2026)
 
 Version 1.1.33 ist öffentlich:
@@ -30,8 +64,24 @@ package verified` (`D:/WS2-Android-1.1.33/android-build.log`), Update-Simulation
 (`Build/release_all_1.1.33_publish.log`, Exit 0; Windows, Android, Debug-Symbole,
 Engine-Extras und Prüfsummen).
 
-**Android-Hinweis:** Das Xiaomi-Handy war nicht an ADB angeschlossen; der
-Gerätetest für Buttonmapping, Gamepad-Layout und Touch-Größen steht aus.
+**Android-Gerätetest (17.12.2026 nachgetragen):** Poco F7 Pro (`f030379a`,
+Modell `24117RK2CG`, Android 17, 3200 × 1440) mit der 1.1.33-APK (Code 50)
+aktualisiert; keine FATAL-/ANR-Einträge. Buttonmapping-Tabs, Auswahl-Overlay,
+Schließen per Android-Zurück und Touch-Größe 100/115/130 % funktionieren.
+Befunde: Tab „Tastatur & Maus“ rechts abgeschnitten; Gamepad-Layout überlappt
+stark (Schulter-links-Button unter L-Stick/Back/Start, „Gamepad Y“ unter X/B,
+„B Zurück“ läuft aus dem Chip); Touch-Vorschau und In-Game-Touch-Labels
+überlappen (Schelle/Ausweichen/Fähigkeit/Schießen/Neuwerfen,
+Vorwärts/Rückwärts). Belege: `Build/android_1.1.33_device/`.
+
+**Proof-Bot 1.1.33 (17.12.2026):** Frische Läufe in
+`Build/playtest_horde_20261217/final_v1133/` (Bollwerk ranged Seed 81201,
+Petra melee Seed 2026, 60 Hz, 20 Wellen): beide Sieg W20. Ranged identisch zum
+1.1.32-Late-Surge-Lauf (3363 Kills, HP 373,38, 1094,03 s); Melee mit neuem
+Headless-Kiting 4331 Kills, HP 339,00, 973,67 s, Schaden 1526,67 (vorher
+8261,84). Roster-HP-Pool 1.146.515,5 → 1.187.993,3 (+3,62 %); W16–W20
++2,16 % bis +10,84 % (W20-Min-HP 157,2 → 176,4). Audit:
+`Build/playtest_horde_20261217/audit_final_v1133.txt`.
 
 ## Release 1.1.32 (16. Dezember 2026)
 

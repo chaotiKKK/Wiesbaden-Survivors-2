@@ -2,6 +2,8 @@
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "WS2Arena.h"
+#include "WS2Crowd.h"
+#include "WS2Data.h"
 #include "WS2PlayerPawn.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MovementStepTest, "WS2.Movement.HitchSafety",
@@ -42,6 +44,67 @@ bool FWS2MovementStepTest::RunTest(const FString& Parameters)
 	Pawn->ApplyMovementStep(0.4f, FVector2D(1.0, 0.0));
 	const double Limit = Arena->GetExtent().X * 0.5 - Pawn->GetRadius() + 1.0;
 	TestTrue(TEXT("a long frame cannot tunnel through the wall"), FMath::Abs(Pawn->GetPos2D().X) <= Limit);
+
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2PlayerEnemyBlockTest, "WS2.Movement.EnemyBlock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2PlayerEnemyBlockTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("test world"), World)) { return false; }
+	AWS2Arena* Arena = World->SpawnActor<AWS2Arena>();
+	AWS2Crowd* Crowd = World->SpawnActor<AWS2Crowd>();
+	AWS2PlayerPawn* Pawn = World->SpawnActor<AWS2PlayerPawn>();
+	WS2::FDatabase& Database = WS2::FDatabase::Get();
+	const WS2::FEnemyDef* Walker = Database.EnsureLoaded() ? Database.FindEnemy(TEXT("walker")) : nullptr;
+	if (!TestNotNull(TEXT("arena"), Arena) || !TestNotNull(TEXT("crowd"), Crowd) ||
+		!TestNotNull(TEXT("pawn"), Pawn) || !TestNotNull(TEXT("walker"), Walker))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	Crowd->Init(Arena, Pawn, nullptr);
+	const FVector2D StartWorld = Pawn->GetPos2D();
+	const FVector2D StartArena = Arena->WorldToArena(StartWorld);
+	const FVector2D EnemyArena = StartArena + FVector2D(200.0, 0.0);
+	const int32 Slot = Crowd->SpawnEnemy(*Walker, EnemyArena, false, true);
+	if (!TestTrue(TEXT("enemy spawned"), Crowd->GetEnemies().IsValidIndex(Slot)))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	const FVector2D EnemyBefore = Crowd->GetEnemies()[Slot].Pos;
+	const FVector2D TowardEnemy = (Arena->ArenaToWorld(EnemyArena) - StartWorld).GetSafeNormal();
+	for (int32 Step = 0; Step < 20; ++Step)
+	{
+		Pawn->ApplyMovementStep(0.05f, TowardEnemy);
+	}
+	const FVector2D PlayerArena = Arena->WorldToArena(Pawn->GetPos2D());
+	const float Contact = Walker->Radius + Pawn->GetRadius();
+	TestTrue(TEXT("the player stops at the enemy instead of walking through"),
+		FVector2D::Distance(PlayerArena, EnemyBefore) >= Contact - 0.5f);
+	TestTrue(TEXT("the player still moves up to the enemy"),
+		FVector2D::Distance(StartArena, PlayerArena) > 100.f);
+	TestTrue(TEXT("walking into an enemy does not move the enemy"),
+		FVector2D::Distance(Crowd->GetEnemies()[Slot].Pos, EnemyBefore) <= 0.01f);
+
+	Pawn->SetActorLocation(FVector(StartWorld.X, StartWorld.Y, 42.f));
+	const FVector2D Side = FVector2D(-TowardEnemy.Y, TowardEnemy.X);
+	const FVector2D Diagonal = (TowardEnemy + Side * 0.6f).GetSafeNormal();
+	for (int32 Step = 0; Step < 20; ++Step)
+	{
+		Pawn->ApplyMovementStep(0.05f, Diagonal);
+	}
+	const FVector2D SlideArena = Arena->WorldToArena(Pawn->GetPos2D());
+	TestTrue(TEXT("the player slides around an enemy"),
+		FVector2D::DotProduct(SlideArena - StartArena, Side) > 20.f);
+	TestTrue(TEXT("sliding around an enemy does not move the enemy"),
+		FVector2D::Distance(Crowd->GetEnemies()[Slot].Pos, EnemyBefore) <= 0.01f);
 
 	World->DestroyWorld(false);
 	return true;
