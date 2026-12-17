@@ -45,9 +45,12 @@ aus genau diesem finalen Build. Python-Gates grün:
 (mit `GITHUB_TOKEN`) → `RELEASE_WORKFLOW_PREFLIGHT_OK` inklusive Android-Gate
 für `Dist/Android-1.1.38`.
 
-**Veröffentlichung:** folgt mit `python Tools/release_all.py --version 1.1.38
---skip-build --skip-package --skip-sim`; Status und Release-URL werden nach
-dem Upload ergänzt.
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.38 published and verified (7 assets)`
+(`Build/release_all_1.1.38_publish.log`, Exit 0; `--verify-only` →
+`RELEASE_ALL_OK verified published release v1.1.38`,
+`Build/release_all_1.1.38_verify.log`; Windows-ZIP, Android-APK,
+Debug-Symbole, Engine-Extras, zwei Sidecars und `SHA256SUMS.txt`). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.38
 
 ## Release 1.1.37 (17. Dezember 2026)
 

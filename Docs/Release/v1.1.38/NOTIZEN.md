@@ -61,5 +61,13 @@ Arena-Rand und engen Gassen aus; alle acht Bosse sind texturiert und animiert.
   Versionscode 55, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
   targetSdk 36. Gebaut und verifiziert, aber nicht auf einem Gerät geprüft.
 
+## Veröffentlichung
+
+- `RELEASE_ALL_OK v1.1.38 published and verified (7 assets)`; alle sieben
+  Assets (Windows-ZIP, Android-APK, Debug-Symbole, Engine-Extras, zwei
+  Prüfsummen-Sidecars und `SHA256SUMS.txt`) wurden über die GitHub-API mit
+  Größe und SHA-256 geprüft. Öffentlich seit 17. Dezember 2026.
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.38
+
 Eine vollständige technische Fassung steht in
 [Docs/Release-1.1.38.md](../../Release-1.1.38.md).

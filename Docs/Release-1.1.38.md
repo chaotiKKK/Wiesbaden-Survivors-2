@@ -127,10 +127,16 @@ Sidecar und in `SHA256SUMS.txt` bei.
 
 ## Veröffentlichung
 
-- Wird mit `python Tools/release_all.py --version 1.1.38 --skip-build
-  --skip-package --skip-sim` veröffentlicht und danach mit `--verify-only`
-  gegen die GitHub-API geprüft (7 Assets). Der Status wird nach dem Upload in
-  diesem Abschnitt und in `NOTIZEN.md` ergänzt.
+- `RELEASE_ALL_OK v1.1.38 published and verified (7 assets)`
+  (`Build/release_all_1.1.38_publish.log`, Exit 0); `--verify-only` →
+  `RELEASE_ALL_OK verified published release v1.1.38`
+  (`Build/release_all_1.1.38_verify.log`, Exit 0).
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.38
+- Sieben Assets über die GitHub-API geprüft: Größe und SHA-256 stimmen mit den
+  lokalen Dateien überein (Windows-ZIP 476.891.686 Bytes, Android-APK
+  320.434.343 Bytes, Debug-Symbole, Engine-Extras, beide Sidecars,
+  `SHA256SUMS.txt`). Das Release ist öffentlich (nicht mehr Draft) und wurde am
+  17. Dezember 2026 veröffentlicht.
 
 ## Bekannte Grenzen
 

@@ -63,6 +63,14 @@ targetSdk 36; gebaut mit `Tools/package_android.py` nach
 `C:/WS2-Android-1.1.38` und gespiegelt nach `Dist/Android-1.1.38`
 (`Android package verified`).
 
+## Veröffentlichung
+
+- `RELEASE_ALL_OK v1.1.38 published and verified (7 assets)`
+  (`Build/release_all_1.1.38_publish.log`, Exit 0); `--verify-only` →
+  `RELEASE_ALL_OK verified published release v1.1.38`
+  (`Build/release_all_1.1.38_verify.log`, Exit 0).
+- Release: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.38
+
 ## Dateien
 
 ### `camera/` (9)
