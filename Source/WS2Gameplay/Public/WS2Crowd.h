@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Engine/NetSerialization.h"
 #include "WS2Data.h"
+#include "WS2AutoAim.h"
 #include "WS2CameraImpactTypes.h"
 #include "WS2EnemyHealTypes.h"
 #include "WS2EnemyMeleeTypes.h"
@@ -206,10 +207,19 @@ public:
 	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
 		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false,
 		FVector2D* OutVelocity = nullptr) const;
+	/**
+	 * Auto-aim selection with priority bonuses, 15 % / 0.15 s hysteresis and
+	 * per-salvo lock. ProjectileClearance >= 0 requires a clear line of sight.
+	 */
+	bool FindAutoAimTarget(const FVector2D& From, float MaxRange, float ProjectileClearance,
+		bool bMeasureToEnemyEdge, FWS2AutoAimState& State, FVector2D& OutPosition,
+		FVector2D* OutVelocity = nullptr, double Now = -1.0, int32 MaxPierceFollowThrough = 0) const;
 	/** Nearest living boss whose body lies inside MaxRange plus its body radius. */
-	bool FindAliveBossInReach(const FVector2D& From, float MaxRange, FVector2D& OutPosition) const;
+	bool FindAliveBossInReach(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
+		float ProjectileClearance = -1.f) const;
 	/** Proof focus: clear very close adds first (guard > 0), otherwise aim at a living boss in reach, else nearest enemy. */
-	bool FindProofFocusTarget(const FVector2D& From, float Reach, float AddThreatRange, FVector2D& OutPosition) const;
+	bool FindProofFocusTarget(const FVector2D& From, float Reach, float AddThreatRange, FVector2D& OutPosition,
+		float ProjectileClearance = -1.f) const;
 	/**
 	 * Picks the enemy whose firing line exposes the most live bodies within
 	 * MaxPierce follow-through hits. Pierce weapons otherwise waste their
@@ -526,6 +536,7 @@ private:
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	friend class FWS2CrowdLayerTest;
+	friend class FWS2PlayerEnemyBlockTest;
 	friend struct FWS2WeaponMuzzleProof;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
 	static constexpr double RangedRecoilDuration = 0.28;
@@ -602,9 +613,7 @@ private:
 	void SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale, const FString& AddAI);
 	void ResolveOverlaps(float Dt);
 	void ResolveOverlapsOnce(TArray<int32>& Neighbors);
-	void ApplyKesselGaps(float Dt);
 	FVector2D DepenetrateSpawn(const FVector2D& Wanted, float Radius, FWS2Rng& PositionRng);
-	void ConstrainToPlayer(FEnemy& Enemy, AWS2PlayerPawn* TargetPlayer) const;
 	void MeasureOverlaps(TArray<int32>& Neighbors);
 	void UpdateProjectiles(float Dt);
 	void UpdateEnemyProjectiles(float Dt);
@@ -747,6 +756,7 @@ private:
 	TArray<FWaveApproachObservation, TInlineAllocator<10>> WaveApproachObservations;
 	int32 FindNearestEnemyIndex(const FVector2D& From, float MaxRange,
 		float ProjectileClearance, bool bMeasureToEnemyEdge) const;
+	bool EnemyHasLineOfSight(const FVector2D& From, const FEnemy& Enemy, float ProjectileClearance) const;
 	TArray<FProjectile> Projectiles;
 	uint32 NextProjectileVisualId = 0;
 	TArray<FEnemyShot> EnemyProjectiles;

@@ -1,10 +1,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Engine/World.h"
+#include "Engine/GameInstance.h"
+#include "UObject/UnrealType.h"
 #include "Misc/AutomationTest.h"
 #include "WS2Arena.h"
 #include "WS2Crowd.h"
 #include "WS2Data.h"
+#include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2PlayerPawn.h"
 
@@ -13,6 +16,14 @@ namespace
 	bool Nearly(float A, float B, float Tolerance = 0.05f)
 	{
 		return FMath::Abs(A - B) <= Tolerance;
+	}
+
+	void SetGameModeObjectProperty(AWS2GameMode* Mode, const TCHAR* Name, UObject* Value)
+	{
+		if (FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(Mode->GetClass(), FName(Name)))
+		{
+			Property->SetObjectPropertyValue_InContainer(Mode, Value);
+		}
 	}
 }
 
@@ -38,6 +49,24 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 	}
 	World->SetGameState(Net);
 	TestTrue(TEXT("test GameState is installed"), World->GetGameState<AWS2GameState>() == Net);
+	// Register a real GameMode through the public world API and link the test
+	// arena to it, so GetArenaPos() maps world coordinates into arena space.
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+	World->SetGameInstance(GameInstance);
+	World->GetWorldSettings()->DefaultGameMode = AWS2GameMode::StaticClass();
+	World->SetGameMode(FURL());
+	AWS2GameMode* Mode = World->GetAuthGameMode<AWS2GameMode>();
+	if (!TestNotNull(TEXT("game mode"), Mode))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	SetGameModeObjectProperty(Mode, TEXT("Arena"), Arena);
+	if (!TestTrue(TEXT("game mode uses the test arena"), Mode->GetArena() == Arena))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
 
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	if (!Db.EnsureLoaded())
@@ -91,7 +120,12 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 
 	Arena->Blocks.Reset();
 	const FVector2D Center = Arena->GetCenter();
-	Player->SetActorLocation(FVector(Center.X, Center.Y, 42.0));
+	const auto PlacePlayerInArena = [Arena, Player](const FVector2D& ArenaPos)
+	{
+		const FVector2D WorldPos = Arena->ArenaToWorld(ArenaPos);
+		Player->SetActorLocation(FVector(WorldPos.X, WorldPos.Y, 42.0));
+	};
+	PlacePlayerInArena(Center);
 	Player->MaxHp = 1000.f;
 	Player->Hp = 1000.f;
 	Player->bDown = false;
@@ -102,7 +136,7 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 	for (const WS2::FBossDef& BossDef : Db.Bosses)
 	{
 		Crowd->ResetForRun();
-		Player->SetActorLocation(FVector(Center.X + 300.f, Center.Y, 42.0));
+		PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
 		Player->Hp = Player->MaxHp;
 		Player->bDown = false;
 		Player->bInvulnerable = true;
@@ -137,7 +171,7 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 
 	// Burn: 1.7 damage per second to every living player, none while downed.
 	Crowd->ResetForRun();
-	Player->SetActorLocation(FVector(Center.X + 400.f, Center.Y, 42.0));
+	PlacePlayerInArena(Center + FVector2D(400.f, 0.f));
 	Player->MaxHp = 1000.f;
 	Player->Hp = 1000.f;
 	Player->Armor = 0.f;
@@ -171,7 +205,7 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("nerobahn starts in pull"),
 			Crowd->GetActiveBossArenaInfo(State, Name, AddAI) && State == TEXT("pull"));
 		const FVector2D PullStart = Center + FVector2D(400.f, 0.f);
-		Player->SetActorLocation(FVector(PullStart.X, PullStart.Y, 42.0));
+		PlacePlayerInArena(PullStart);
 		Crowd->UpdateBossArena(1.0f);
 		const FVector2D PullAfter = Player->GetArenaPos();
 		TestTrue(TEXT("pull moves a distant player 82 units toward the boss"),
@@ -179,7 +213,7 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 			Nearly(PullAfter.X - PullStart.X, -82.f, 0.1f) &&
 			Nearly(PullAfter.Y, PullStart.Y, 0.1f));
 		const FVector2D CorePos = Center + FVector2D(80.f, 0.f);
-		Player->SetActorLocation(FVector(CorePos.X, CorePos.Y, 42.0));
+		PlacePlayerInArena(CorePos);
 		Crowd->UpdateBossArena(1.0f);
 		TestTrue(TEXT("pull leaves a player inside the 90-unit core in place"),
 			Nearly(static_cast<float>(FVector2D::Distance(CorePos, Player->GetArenaPos())), 0.f, 0.01f));
@@ -187,7 +221,7 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 
 	// Slow: adds move 1.12x faster, and the player moves 0.80x while a boss lives.
 	Crowd->ResetForRun();
-	Player->SetActorLocation(FVector(Center.X, Center.Y, 42.0));
+	PlacePlayerInArena(Center);
 	Player->bInvulnerable = true;
 	Player->bDown = false;
 	Player->SpeedPct = 0.f;
@@ -250,7 +284,7 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 
 	// Overdrive: 0.78x cooldown, 1.14x shot speed and 1.10x shot damage.
 	Crowd->ResetForRun();
-	Player->SetActorLocation(FVector(Center.X, Center.Y, 42.0));
+	PlacePlayerInArena(Center);
 	Player->bInvulnerable = true;
 	Player->bDown = false;
 	Net->bBossAlive = true;

@@ -1627,6 +1627,7 @@ void AWS2GameMode::UpdateNetState()
 			}
 			Row.PersonalShopOffers = Personal ? Personal->Offers : ShopOffers;
 			Row.ShopOfferRevision = Personal ? Personal->Revision : State.ShopRevision;
+			Row.ShopRerolls = Personal ? Personal->ShopRerolls : 0;
 			const int32 Count = FMath::Min(Row.PersonalShopOffers.Num(), FWS2CoopPlayer::ShopWeaponMaskCapacity);
 			for (int32 OfferIndex = 0; OfferIndex < Count; ++OfferIndex)
 			{
@@ -2126,7 +2127,7 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
 	}
 	const TMap<int32, FWS2ShopOffer>* Reservations = ShopReservations.Find(Buyer);
 	if (Reservations && Reservations->Num() == WS2::MerchantOfferCount) return;
-	const int32 Cost = State.GetShopRerollCost();
+	const int32 Cost = FWS2RunState::ShopRerollCost(State.Wave, Personal->ShopRerolls);
 	int32& Balance = MutableMaterialBalance(Buyer);
 	if (Balance < Cost)
 	{
@@ -2137,6 +2138,7 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
 	SyncMaterialView();
 	++RerollCount;
 	++Personal->MerchantRerolls;
+	++Personal->ShopRerolls;
 	RefillMerchant(Buyer, *Personal);
 	SyncHostShopView();
 	if (ShopEvents.Num() > 0)

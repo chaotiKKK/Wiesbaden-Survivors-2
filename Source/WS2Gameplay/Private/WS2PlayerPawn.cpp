@@ -233,6 +233,7 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	}
 	HeroId = Hero ? Hero->Id : TEXT("leonidas");
 	SelectedHeroId = HeroId;
+	AimAutoAim.Reset();
 
 	AppliedWeaponSynergy.Reset();
 	const float AuthoredHp = Hero ? Hero->Stat(TEXT("maxHp")) : 0.f;
@@ -958,7 +959,7 @@ void AWS2PlayerPawn::FindTarget()
 		return;
 	}
 
-	FVector2D Target;
+	FVector2D Target = FVector2D::ZeroVector;
 	const FVector2D ArenaPos = GetArenaPos();
 	if (const TOptional<FVector2D>& GripDir = WS2HeroHandPose::ProofDirection();
 		GripDir.IsSet() && GetNetMode() == NM_Standalone)
@@ -969,10 +970,13 @@ void AWS2PlayerPawn::FindTarget()
 	}
 	// Auto-aim stops at the weapon's own reach instead of a fixed 1400 units.
 	const float Reach = Weapon ? Weapon->GetRange() : 470.f;
+	const double Now = GetWorld()->GetTimeSeconds();
 	FVector2D Desired = FVector2D::ZeroVector;
 	const bool bProofFocus = bProofBossFocus
-		&& GameMode->GetCrowd()->FindProofFocusTarget(ArenaPos, Reach, bProofClearCloseAdds ? 72.f : 0.f, Target);
-	if (bProofFocus || GameMode->GetCrowd()->FindNearestEnemy(ArenaPos, Reach, Target))
+		&& GameMode->GetCrowd()->FindProofFocusTarget(ArenaPos, Reach, bProofClearCloseAdds ? 72.f : 0.f, Target, 2.0f);
+	const bool bHasTarget = bProofFocus
+		|| GameMode->GetCrowd()->FindAutoAimTarget(ArenaPos, Reach, 2.0f, false, AimAutoAim, Target, nullptr, Now);
+	if (bHasTarget)
 	{
 		AimTarget = Target;
 		Desired = (Target - ArenaPos).GetSafeNormal();
@@ -987,7 +991,6 @@ void AWS2PlayerPawn::FindTarget()
 	{
 		return;
 	}
-	const double Now = GetWorld()->GetTimeSeconds();
 	const double Step = LastAimAt < 0.0 ? 1.0 : FMath::Clamp(Now - LastAimAt, 0.0, 0.1);
 	LastAimAt = Now;
 	// A limited turn rate keeps a direct move from snapping the weapon sideways.

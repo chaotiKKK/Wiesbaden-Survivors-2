@@ -1,3 +1,35 @@
+## Release 1.1.35 (17. Dezember 2026)
+
+Version 1.1.35 ist ein Hotfix auf 1.1.34. Behoben: Gegner werden nicht mehr
+durch Spielerbewegung verschoben oder seitlich um den Spieler verteilt.
+Dazu kommen die neue Auto-Zielsuche mit Sichtlinie, Hysterese und
+Salvenbindung sowie gestaffelte Shop-Reroll-Preise (Basis 5 + 2 × Welle,
++50 % je Reroll, Deckel 500, getrennt pro Spieler und Shop).
+Details: [Docs/Release-1.1.35.md](Docs/Release-1.1.35.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.35.zip` (SHA-256
+`D3A6449FBEE89AAFBA56D5E9E3FBB969CB75EF04BE9741C69982A6F6C4922AC0`,
+454.761.237 Bytes), Debug-Symbole (75.483.947 Bytes, SHA-256
+`66AD426B93DFED7821A7D64CE5812368EA107249A5F13D958FE87A0589EDBE1E`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`FDB9B98779749C649E4072CA673DFBDA84DC1FA32D12BD5D2EB58519BA991C1E`);
+Android-ARM64-APK `D:/WS2-Android-1.1.35/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `44B500EC609FBEAD817EB748FBDE634EB1936BD3AD3390DB92BAE804E438F89`,
+297.852.871 Bytes, Versionscode 52, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3`
+/ `BUILD SUCCESSFUL` (`Build/release_all_1.1.35_local.log`), Android `Android
+package verified` (`D:/WS2-Android-1.1.35/android-package.json`), Update-Simulation
+1.1.34 → 1.1.35 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 120/120 Success,
+0 Fail (`Build/automation_full_1.1.35.log`, Zeilen 2408 und 5197), darunter
+`WS2.Movement.EnemyBlock` mit der Ring-Regression (3420),
+`WS2.Combat.AutoAim` (3210), `WS2.Combat.Melee.RangeAndImpact` (2933),
+`WS2.Combat.Boss.ArenaStates` (2679) und
+`WS2.Network.Intermission.IndividualRewardsAndShop` (3774).
+
+**Veröffentlichung:** folgt.
+
 ## Release 1.1.34 (17. Dezember 2026)
 
 Version 1.1.34 baut auf 1.1.33 auf. Neu: neuer Titelbildschirm mit

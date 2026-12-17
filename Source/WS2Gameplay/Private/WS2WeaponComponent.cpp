@@ -99,6 +99,7 @@ void UWS2WeaponComponent::ResetProofRandomStream()
 void UWS2WeaponComponent::ClearWeapon()
 {
 	CancelDartThrow();
+	AutoAim.Reset();
 	WeaponId.Reset();
 	FusionDonors.Reset();
 	Def = nullptr;
@@ -149,6 +150,7 @@ void UWS2WeaponComponent::SetWeapon(const FString& InWeaponId, int32 InTier)
 		LastShotAt = 0.f;
 		bAutoFireEnabled = true;
 		DartRoundsRemaining = Def && WeaponId == TEXT("dart") ? WS2Dart::MagazineSize : INDEX_NONE;
+		AutoAim.Reset();
 		RefreshDartMagazineView();
 	}
 
@@ -196,6 +198,7 @@ FString UWS2WeaponComponent::GetDisplayName() const
 void UWS2WeaponComponent::RestoreCheckpointTiming(float InCooldown, uint64 InRandomState, int32 InDartRounds)
 {
 	CancelDartThrow();
+	AutoAim.Reset();
 	Cooldown = InCooldown;
 	SpreadBloom = 0.f;
 	LastShotSpread = 0.f;
@@ -223,6 +226,8 @@ void UWS2WeaponComponent::StartDartThrow(const FVector2D& From, const FVector2D&
 	{
 		return;
 	}
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	AutoAim.LockForSalvo(Now, WS2WeaponVisual::DartWindupSeconds);
 	const FVector2D Offset = Target - From;
 	PendingDartOffset = Offset.IsNearlyZero() ? OwnerPawn->GetAimDir() * GetRange() : Offset;
 	bManualDartThrow = bFromInput;
@@ -247,6 +252,41 @@ FVector2D UWS2WeaponComponent::ConsumePendingDartTarget(const FVector2D& From)
 	const FVector2D Offset = PendingDartOffset.GetValue();
 	PendingDartOffset.Reset();
 	return From + Offset;
+}
+
+float UWS2WeaponComponent::GetAutoAimClearance(const WS2::FWeaponTier& TierData) const
+{
+	if (!Def)
+	{
+		return 2.f;
+	}
+	const FString& Kind = Def->Kind;
+	if (Kind == TEXT("melee") || Kind == TEXT("aura"))
+	{
+		return -1.f;
+	}
+	const bool bGiftblick = Def->Id == TEXT("giftblick");
+	const bool bHose = Kind == TEXT("stream");
+	const bool bChain = Kind == TEXT("chain");
+	const bool bProjectile = !bChain && !bHose && Kind != TEXT("hitscan");
+	if (bGiftblick || bHose || bChain || Kind == TEXT("hitscan"))
+	{
+		return 2.f;
+	}
+	return bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : 2.f;
+}
+
+bool UWS2WeaponComponent::SelectAutoAimTarget(const FVector2D& From, float TargetRange, float Clearance,
+	bool bMeasureToEnemyEdge, FVector2D& OutTarget, FVector2D* OutVelocity, int32 MaxPierceFollowThrough)
+{
+	AWS2Crowd* Crowd = GameMode ? GameMode->GetCrowd() : nullptr;
+	if (!Crowd || !OwnerPawn)
+	{
+		return false;
+	}
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	return Crowd->FindAutoAimTarget(From, TargetRange, Clearance, bMeasureToEnemyEdge, AutoAim, OutTarget, OutVelocity,
+		Now, MaxPierceFollowThrough);
 }
 
 float UWS2WeaponComponent::GetRange() const
@@ -415,7 +455,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bGiftblick = Def->Id == TEXT("giftblick");
 	const bool bHose = Kind == TEXT("stream");
 	const bool bProjectile = !bMelee && !bAura && !bChain && !bHose && Kind != TEXT("hitscan");
-	const float Clearance = bGiftblick || bHose ? 2.f : bProjectile ? WS2ProjectileCover::FriendlyRadius(TierData.BlastRadius) : -1.f;
+	const float Clearance = GetAutoAimClearance(TierData);
 	const float Range = GetRange();
 	// Automatic aiming stops at the weapon's own reach. Only the maintained stream
 	// keeps its longer solid reach, because its damage line ends where it is drawn.
@@ -430,17 +470,19 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	FVector2D TargetVelocity = FVector2D::ZeroVector;
 	// Campaign-proof harness only: a living boss gets weapon attacks while in
-	// reach. Normal players keep the standard nearest-threat auto-aim.
+	// reach. Normal players keep the standard priority auto-aim.
 	const bool bProofBossTarget = OwnerPawn->IsProofBossFocus()
 		&& (OwnerPawn->IsProofClearCloseAdds()
-			? Crowd->FindProofFocusTarget(From, TargetRange, OwnerPawn->GetProofAddThreatRange(), Target)
-			: Crowd->FindAliveBossInReach(From, TargetRange, Target));
+			? Crowd->FindProofFocusTarget(From, TargetRange, OwnerPawn->GetProofAddThreatRange(), Target, Clearance)
+			: Crowd->FindAliveBossInReach(From, TargetRange, Target, Clearance));
 	const int32 PierceTargets = bMelee || bAura || bChain || bHose || bGiftblick || bDart
 		|| Def->Id == TEXT("getraenkekisten") ? 0
 		: FMath::Max(0.f, FMath::FloorToInt(TierData.Pierce + OwnerPawn->GetPierceBonus()));
-	const bool bPierceTarget = !bProofBossTarget && bProjectile && PierceTargets >= 1 && AimThroughPierceLines()
-		&& Crowd->FindBestPierceTarget(From, TargetRange, Clearance, PierceTargets, Target, &TargetVelocity);
-	if (!bProofBossTarget && !bPierceTarget && !Crowd->FindNearestEnemy(From, TargetRange, Target, Clearance, bMelee || bAura, &TargetVelocity))
+	const int32 PierceFollowThrough = !bProofBossTarget && bProjectile && PierceTargets >= 1 && AimThroughPierceLines()
+		? PierceTargets : 0;
+	// No line of sight means no shot: the selector only returns visible targets.
+	if (!bProofBossTarget && !SelectAutoAimTarget(From, TargetRange, Clearance, bMelee || bAura, Target, &TargetVelocity,
+		PierceFollowThrough))
 	{
 		return;
 	}
@@ -461,7 +503,7 @@ void UWS2WeaponComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 				+ (bDart ? WS2WeaponCadence::Windup(Cooldown, WS2WeaponVisual::DartWindupSeconds) : 0.f),
 				0.f, bDart ? 1.25f : 1.f);
 			FVector2D Lead = TargetVelocity * FlightSeconds;
-			if (bPierceTarget)
+			if (PierceFollowThrough > 0)
 			{
 				// Shift only along the firing line so the chosen pierce lane is kept.
 				Lead = AimDirection * FVector2D::DotProduct(Lead, AimDirection);
@@ -503,13 +545,25 @@ void UWS2WeaponComponent::FireFromInput()
 	if (AWS2Crowd* Crowd = GameMode->GetCrowd())
 	{
 		const FVector2D From = OwnerPawn->GetArenaPos();
-		FVector2D BaseDir = bDart ? OwnerPawn->GetLastMoveDirection() : OwnerPawn->GetAimDir();
-		if (BaseDir.IsNearlyZero())
+		const WS2::FWeaponTier TierData = GetEffectiveTier();
+		const FString& Kind = Def->Kind;
+		const bool bMelee = Kind == TEXT("melee");
+		const bool bAura = Kind == TEXT("aura");
+		const float Range = GetRange();
+		float TargetRange = Kind == TEXT("stream") ? Range * 1.4f : Range;
+		if (bAura)
 		{
-			BaseDir = OwnerPawn->GetAimDir();
+			TargetRange = AuraRadius(Range);
 		}
-		FVector2D Target = From + BaseDir * 320.f;
-		Crowd->FindNearestEnemy(From, GetRange(), Target);
+		else if (Kind == TEXT("chain"))
+		{
+			TargetRange = ChainRange(TierData);
+		}
+		FVector2D Target;
+		if (!SelectAutoAimTarget(From, TargetRange, GetAutoAimClearance(TierData), bMelee || bAura, Target, nullptr, 0))
+		{
+			return;
+		}
 		if (bDart)
 		{
 			StartDartThrow(From, Target, true);
@@ -535,8 +589,15 @@ bool UWS2WeaponComponent::FireProofOnce()
 	}
 
 	const FVector2D From = OwnerPawn->GetArenaPos();
-	FVector2D Target = From + OwnerPawn->GetAimDir() * 320.f;
-	Crowd->FindNearestEnemy(From, 2500.f, Target);
+	const WS2::FWeaponTier TierData = GetEffectiveTier();
+	const FString& Kind = Def->Kind;
+	const bool bMelee = Kind == TEXT("melee");
+	const bool bAura = Kind == TEXT("aura");
+	FVector2D Target;
+	if (!SelectAutoAimTarget(From, 2500.f, GetAutoAimClearance(TierData), bMelee || bAura, Target, nullptr, 0))
+	{
+		return false;
+	}
 	CancelDartThrow();
 	Cooldown = 0.f;
 	FireAt(From, Target, true);

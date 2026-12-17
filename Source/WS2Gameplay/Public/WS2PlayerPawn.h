@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "WS2Data.h"
+#include "WS2AutoAim.h"
 #include "WS2RunState.h"
 #include "WS2FootstepCadence.h"
 #include "WS2MovementInput.h"
@@ -466,6 +467,7 @@ private:
 	FVector2D AimDir = FVector2D(1.f, 0.f);
 
 	FVector2D AimTarget = FVector2D::ZeroVector;
+	FWS2AutoAimState AimAutoAim;
 	bool bProofBossFocus = false;
 	bool bProofClearCloseAdds = false;
 	float ProofAddThreatRange = 0.f;

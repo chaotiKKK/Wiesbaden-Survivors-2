@@ -204,6 +204,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		{
 			OutState.ShopOffers = LocalPlayer->PersonalShopOffers;
 			OutState.ShopRevision = LocalPlayer->ShopOfferRevision;
+			OutState.ShopRerolls = LocalPlayer->ShopRerolls;
 			OutState.bCanSkipShop = !bLevelUp && !LocalPlayer->bShopDone;
 			if (OutState.bCanSkipShop)
 			{

@@ -31,7 +31,6 @@
 #include "WS2GameState.h"
 #include "WS2HitMarkerPlacement.h"
 #include "WS2ImpactAudio.h"
-#include "WS2Kessel.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
@@ -2129,7 +2128,120 @@ bool AWS2Crowd::FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2
 	return true;
 }
 
-bool AWS2Crowd::FindAliveBossInReach(const FVector2D& From, float MaxRange, FVector2D& OutPosition) const
+bool AWS2Crowd::EnemyHasLineOfSight(const FVector2D& From, const FEnemy& Enemy, float ProjectileClearance) const
+{
+	if (ProjectileClearance < 0.f || !Arena)
+	{
+		return true;
+	}
+	const double DistSq = FVector2D::DistSquared(From, Enemy.Pos);
+	const FVector2D Direction = (Enemy.Pos - From).GetSafeNormal();
+	const double Reach = FMath::Max(0.0, FMath::Sqrt(DistSq) - Enemy.Radius - ProjectileClearance);
+	const FVector2D Contact = From + Direction * Reach;
+	WS2ProjectileCover::FHit Block;
+	return !WS2ProjectileCover::FirstContact(From, Contact, ProjectileClearance, Arena->Blocks, Block)
+		&& !WS2ProjectileCover::FirstContact(Contact, Enemy.Pos, 0.0, Arena->Blocks, Block);
+}
+
+bool AWS2Crowd::FindAutoAimTarget(const FVector2D& From, float MaxRange, float ProjectileClearance,
+	bool bMeasureToEnemyEdge, FWS2AutoAimState& State, FVector2D& OutPosition,
+	FVector2D* OutVelocity, double Now, int32 MaxPierceFollowThrough) const
+{
+	if (Now < 0.0)
+	{
+		Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	}
+	const double MaxRangeSq = FMath::Square(static_cast<double>(MaxRange));
+	TArray<FWS2AutoAimCandidate> Candidates;
+	Candidates.Reserve(Enemies.Num());
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		const FEnemy& Enemy = Enemies[Index];
+		if (!Enemy.bAlive)
+		{
+			continue;
+		}
+		const double DistSq = FVector2D::DistSquared(From, Enemy.Pos);
+		if (bMeasureToEnemyEdge)
+		{
+			if (DistSq > FMath::Square(static_cast<double>(MaxRange + Enemy.Radius)))
+			{
+				continue;
+			}
+		}
+		else if (DistSq >= MaxRangeSq)
+		{
+			continue;
+		}
+		if (!EnemyHasLineOfSight(From, Enemy, ProjectileClearance))
+		{
+			continue;
+		}
+		FWS2AutoAimCandidate Candidate;
+		Candidate.Index = Index;
+		Candidate.Life = Enemy.Life;
+		const float CenterDistance = static_cast<float>(FMath::Sqrt(DistSq));
+		Candidate.Distance = bMeasureToEnemyEdge ? FMath::Max(0.f, CenterDistance - Enemy.Radius) : CenterDistance;
+		Candidate.Hp = Enemy.Hp;
+		Candidate.MaxHp = Enemy.MaxHp;
+		Candidate.bElite = Enemy.bElite;
+		Candidate.bBoss = Enemy.bBoss;
+		if (MaxPierceFollowThrough > 0 && !bMeasureToEnemyEdge && CenterDistance > 1.f)
+		{
+			const FVector2D Direction = (Enemy.Pos - From) / CenterDistance;
+			const int32 MaxFollowThrough = FMath::Min(MaxPierceFollowThrough, 4);
+			int32 Count = 0;
+			for (int32 Other = 0; Other < Enemies.Num() && Count <= MaxFollowThrough; ++Other)
+			{
+				if (Other == Index) continue;
+				const FEnemy& Body = Enemies[Other];
+				if (!Body.bAlive) continue;
+				const FVector2D Offset = Body.Pos - From;
+				const double Along = FVector2D::DotProduct(Offset, Direction);
+				if (Along <= 0.0 || Along > CenterDistance + MaxRange) continue;
+				const double PerpSq = Offset.SizeSquared() - Along * Along;
+				const double Reach = ProjectileClearance + Body.Radius + 2.0;
+				if (PerpSq > FMath::Square(Reach)) continue;
+				WS2ProjectileCover::FHit Wall;
+				if (Arena && WS2ProjectileCover::FirstContact(
+					From + Direction * FMath::Max(0.0, Along - Reach), Body.Pos, 0.0, Arena->Blocks, Wall))
+				{
+					continue;
+				}
+				++Count;
+			}
+			Candidate.ExtraBonus = WS2AutoAim::PierceFollowThroughPx * static_cast<float>(Count);
+		}
+		Candidates.Add(Candidate);
+	}
+
+	const FWS2AutoAimSelection Selection = WS2AutoAim::Select(Candidates, State, Now);
+	if (!Candidates.IsValidIndex(Selection.CandidateIndex))
+	{
+		return false;
+	}
+	const FWS2AutoAimCandidate& Chosen = Candidates[Selection.CandidateIndex];
+	if (!Enemies.IsValidIndex(Chosen.Index))
+	{
+		State.Reset();
+		return false;
+	}
+	const FEnemy& Target = Enemies[Chosen.Index];
+	if (!Target.bAlive || Target.Life != Chosen.Life)
+	{
+		State.Reset();
+		return false;
+	}
+	OutPosition = Target.Pos;
+	if (OutVelocity)
+	{
+		*OutVelocity = Target.Vel;
+	}
+	return true;
+}
+
+bool AWS2Crowd::FindAliveBossInReach(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
+	float ProjectileClearance) const
 {
 	double BestDistSq = TNumericLimits<double>::Max();
 	int32 BestIndex = INDEX_NONE;
@@ -2145,6 +2257,10 @@ bool AWS2Crowd::FindAliveBossInReach(const FVector2D& From, float MaxRange, FVec
 		{
 			continue;
 		}
+		if (!EnemyHasLineOfSight(From, Enemy, ProjectileClearance))
+		{
+			continue;
+		}
 		BestDistSq = DistSq;
 		BestIndex = Index;
 	}
@@ -2156,7 +2272,8 @@ bool AWS2Crowd::FindAliveBossInReach(const FVector2D& From, float MaxRange, FVec
 	return true;
 }
 
-bool AWS2Crowd::FindProofFocusTarget(const FVector2D& From, float Reach, float AddThreatRange, FVector2D& OutPosition) const
+bool AWS2Crowd::FindProofFocusTarget(const FVector2D& From, float Reach, float AddThreatRange, FVector2D& OutPosition,
+	float ProjectileClearance) const
 {
 	// Proof bot: a living boss in reach gets the attack, so measured boss
 	// kill times show the build's damage instead of the add horde. A small
@@ -2186,6 +2303,10 @@ bool AWS2Crowd::FindProofFocusTarget(const FVector2D& From, float Reach, float A
 			{
 				continue;
 			}
+			if (!EnemyHasLineOfSight(From, Enemy, ProjectileClearance))
+			{
+				continue;
+			}
 			if (bShieldSource)
 			{
 				if (DistSq < BestShieldSq)
@@ -2207,11 +2328,11 @@ bool AWS2Crowd::FindProofFocusTarget(const FVector2D& From, float Reach, float A
 			return true;
 		}
 	}
-	if (FindAliveBossInReach(From, Reach, OutPosition))
+	if (FindAliveBossInReach(From, Reach, OutPosition, ProjectileClearance))
 	{
 		return true;
 	}
-	const int32 Index = FindNearestEnemyIndex(From, Reach, -1.f, false);
+	const int32 Index = FindNearestEnemyIndex(From, Reach, ProjectileClearance, false);
 	if (Index == INDEX_NONE)
 	{
 		return false;
@@ -2322,17 +2443,9 @@ int32 AWS2Crowd::FindNearestEnemyIndex(const FVector2D& From, float MaxRange, fl
 		{
 			continue;
 		}
-		if (Arena && ProjectileClearance >= 0.f)
+		if (!EnemyHasLineOfSight(From, Enemy, ProjectileClearance))
 		{
-			const FVector2D Direction = (Enemy.Pos - From).GetSafeNormal();
-			const double Reach = FMath::Max(0.0, FMath::Sqrt(DistSq) - Enemy.Radius - ProjectileClearance);
-			const FVector2D Contact = From + Direction * Reach;
-			WS2ProjectileCover::FHit Block;
-			if (WS2ProjectileCover::FirstContact(From, Contact, ProjectileClearance, Arena->Blocks, Block)
-				|| WS2ProjectileCover::FirstContact(Contact, Enemy.Pos, 0.0, Arena->Blocks, Block))
-			{
-				continue;
-			}
+			continue;
 		}
 		BestDistSq = DistSq;
 		BestIndex = Index;
@@ -2740,6 +2853,35 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 	}
 }
 
+static void ClampEnemyStepAgainstPlayer(FVector2D& EnemyPos, const FVector2D& MotionStart,
+	const FVector2D& PlayerPos, float MinDist)
+{
+	const double MinDistSq = FMath::Square(static_cast<double>(MinDist));
+	if (FVector2D::DistSquared(MotionStart, PlayerPos) <= MinDistSq)
+	{
+		// The player walked into this body: the enemy must not be shoved away.
+		EnemyPos = MotionStart;
+		return;
+	}
+	if (FVector2D::DistSquared(EnemyPos, PlayerPos) >= MinDistSq)
+	{
+		return;
+	}
+	const FVector2D Motion = EnemyPos - MotionStart;
+	const FVector2D FromPlayer = MotionStart - PlayerPos;
+	const double A = Motion.SizeSquared();
+	const double B = 2.0 * FVector2D::DotProduct(FromPlayer, Motion);
+	const double C = FromPlayer.SizeSquared() - MinDistSq;
+	const double Disc = B * B - 4.0 * A * C;
+	if (A <= 1e-12 || Disc < 0.0)
+	{
+		EnemyPos = MotionStart;
+		return;
+	}
+	const double T = FMath::Clamp((-B - FMath::Sqrt(Disc)) / (2.0 * A), 0.0, 1.0);
+	EnemyPos = MotionStart + Motion * static_cast<float>(T);
+}
+
 void AWS2Crowd::UpdateEnemies(float Dt)
 {
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::EnemySimulation);
@@ -2768,7 +2910,6 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
-	const int32 KesselWave = GameMode ? GameMode->GetState().Wave : 1;
 	static const bool bTraceBossNavigation = []
 	{
 		int32 Enabled = 0;
@@ -2880,7 +3021,6 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		}
 
 		FVector2D MoveDir = ChaseDir;
-		FVector2D KesselBias = FVector2D::ZeroVector;
 		float SpeedMul = 1.f;
 		bool bSeekPlayer = false;
 		const bool bWeaponShocked = Enemy.ShockTime > 0.f;
@@ -3010,10 +3150,6 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 				bSeekPlayer = false;
 				MoveDir = ChaseDir * 0.5f;
 			}
-			if (bSeekPlayer && !Enemy.bFlying && AddAI.IsEmpty() && WS2Kessel::IsHordeAI(Def.AI))
-			{
-				KesselBias = WS2Kessel::EvaluateSteering(Enemy.Pos, PlayerPos, ElapsedTime, KesselWave, Index).Bias;
-			}
 		}
 
 		if (bTraceSlowMove && SlowFactor < 1.f && Now >= NextSlowMoveTraceAt && SlowMoveTraceCount < 60)
@@ -3032,24 +3168,10 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			NavigationStep = EnemyNavigation->Step(Enemy.Pos, Players.IndexOfByKey(TargetPlayer), Enemy.Radius,
 				StepLength, Enemy.bBoss && bTraceBossNavigation ? &bDirect : nullptr);
-			if (!KesselBias.IsNearlyZero() && StepLength > 0.0)
-			{
-				const double NavLength = NavigationStep.Size();
-				const FVector2D NavDir = NavLength > 1e-4 ? NavigationStep / NavLength : FVector2D::ZeroVector;
-				const FVector2D Steered = (NavDir + KesselBias).GetSafeNormal();
-				if (!Steered.IsNearlyZero())
-				{
-					NavigationStep = Steered * (NavLength > 1e-4 ? NavLength : StepLength);
-				}
-			}
 			Enemy.Pos += NavigationStep;
 		}
 		else
 		{
-			if (!KesselBias.IsNearlyZero() && bSeekPlayer && StepLength > 0.0)
-			{
-				MoveDir = (MoveDir + KesselBias).GetSafeNormal();
-			}
 			Enemy.Pos += MoveDir * StepLength;
 		}
 		if (!Enemy.bFlying)
@@ -3076,7 +3198,10 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			FaceCityBoss(Enemy, Enemy.Pos - MotionStart, 200.f * Dt);
 		}
-		ConstrainToPlayer(Enemy, TargetPlayer);
+		if (!Enemy.bFlying)
+		{
+			ClampEnemyStepAgainstPlayer(Enemy.Pos, MotionStart, PlayerPos, Enemy.Radius + PlayerRadius);
+		}
 		if (bTraceBossNavigation && Enemy.bBoss && bSeekPlayer && EnemyNavigation && GameMode &&
 			Now >= NextBossNavigationTraceAt)
 		{
@@ -4005,29 +4130,9 @@ bool AWS2Crowd::ResolvePlayerAgainstEnemies(FVector2D& ArenaPos, float PlayerRad
 	return bMoved;
 }
 
-void AWS2Crowd::ConstrainToPlayer(FEnemy& Enemy, AWS2PlayerPawn* TargetPlayer) const
-{
-	if (!TargetPlayer)
-	{
-		return;
-	}
-
-	const FVector2D PlayerPos = TargetPlayer->GetArenaPos();
-	const float MinDist = Enemy.Radius + TargetPlayer->GetRadius();
-	FVector2D Away = Enemy.Pos - PlayerPos;
-	const float AwayDist = Away.Size();
-	if (AwayDist >= MinDist)
-	{
-		return;
-	}
-
-	Away = AwayDist > 1.f ? Away / AwayDist : FVector2D(1.f, 0.f);
-	Enemy.Pos = PlayerPos + Away * MinDist;
-	Arena->ResolveCircle(Enemy.Pos, Enemy.Radius);
-}
-
 void AWS2Crowd::ResolveOverlaps(float Dt)
 {
+	(void)Dt;
 	const WS2FrameProbe::FScope Timing(WS2FrameProbe::EScope::EnemyOverlap);
 	TArray<int32> Neighbors;
 	for (int32 Pass = 0; Pass < MaxOverlapPasses; ++Pass)
@@ -4043,46 +4148,8 @@ void AWS2Crowd::ResolveOverlaps(float Dt)
 		}
 	}
 
-	ApplyKesselGaps(Dt);
 	RebuildGrid();
 	MeasureOverlaps(Neighbors);
-}
-
-void AWS2Crowd::ApplyKesselGaps(float Dt)
-{
-	if (!Arena || Players.Num() == 0 || Dt <= 0.f)
-	{
-		return;
-	}
-	const int32 Wave = GameMode ? GameMode->GetState().Wave : 1;
-	const float MaxStep = WS2Kessel::FConfig::MaxExclusionSpeed * Dt;
-	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
-	{
-		FEnemy& Enemy = Enemies[Index];
-		if (!Enemy.bAlive || Enemy.bBoss || Enemy.bFlying || Enemy.HasCommittedBossMotion() ||
-			!Enemy.BossAddAI.IsNone() || Enemy.MeleeSerial != 0 ||
-			Enemy.ShockTime > 0.f || Enemy.AbilityStunTime > 0.f)
-		{
-			continue;
-		}
-		const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex);
-		if (!WS2Kessel::IsHordeAI(Def.AI))
-		{
-			continue;
-		}
-		AWS2PlayerPawn* TargetPlayer = NearestPlayer(Enemy.Pos);
-		if (!TargetPlayer)
-		{
-			continue;
-		}
-		const FVector2D PlayerPos = TargetPlayer->GetArenaPos();
-		if (WS2Kessel::KeepOutOfGap(Enemy.Pos, PlayerPos, ElapsedTime, Wave, Index, MaxStep,
-			Enemy.Radius, TargetPlayer->GetRadius()))
-		{
-			Arena->ResolveCircle(Enemy.Pos, Enemy.Radius);
-			ConstrainToPlayer(Enemy, TargetPlayer);
-		}
-	}
 }
 
 void AWS2Crowd::ResolveOverlapsOnce(TArray<int32>& Neighbors)

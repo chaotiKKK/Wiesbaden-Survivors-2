@@ -9,6 +9,7 @@
 #include "WS2SaveGame.h"
 #include "WS2WeaponComponent.h"
 #include "WS2WaveDirector.h"
+#include "WS2Progression.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2IntermissionIntegrationTest, "WS2.Network.Intermission.IndividualRewardsAndShop",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -66,22 +67,84 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
         {
             const int32 Slot = WS2::MerchantOfferCount - 1;
             const FWS2ShopOffer Choice = OpeningOffers[Slot];
+            const int32 RerollWave = Economy->State.Wave;
+            const int32 BaseCost = FWS2RunState::ShopRerollCost(RerollWave, 0);
+            const int32 NextCost = FWS2RunState::ShopRerollCost(RerollWave, 1);
+            TestEqual(TEXT("reroll base is 5 + 2 x wave"), BaseCost, 5 + 2 * RerollWave);
+            TestTrue(TEXT("the second reroll in the same shop costs 50 % more"),
+                NextCost > BaseCost && FMath::IsNearlyEqual(static_cast<float>(NextCost), BaseCost * 1.5f, 0.51f));
+            TestTrue(TEXT("the third reroll costs 50 % more than the second"),
+                FMath::IsNearlyEqual(static_cast<float>(FWS2RunState::ShopRerollCost(RerollWave, 2)), NextCost * 1.5f, 0.51f));
+            TestEqual(TEXT("reroll cost is capped at 500"), FWS2RunState::ShopRerollCost(20, 20), 500);
+            Economy->MutableMaterialBalance(A) = 1000;
+            Economy->SyncMaterialView();
             TestTrue(TEXT("host can reserve its own last card"), Economy->ToggleShopReservation(Slot, A, Choice.Revision));
             TestFalse(TEXT("stale reservation RPC cannot change the card"), Economy->ToggleShopReservation(Slot, A, Choice.Revision));
+            Economy->UpdateNetState();
+            FWS2RunState ShopHud;
+            EconomyNet->BuildHudState(0, ShopHud);
+            TestEqual(TEXT("the shop shows the reroll price before the click"), ShopHud.GetShopRerollCost(), BaseCost);
+            const int32 WalletBeforeReroll = Economy->GetMaterialBalance(A);
             Economy->RerollShop(Economy->PersonalShops.FindChecked(A).Revision, A);
             const FWS2ShopOffer AfterReroll = Economy->PersonalShops.FindChecked(A).Offers[Slot];
+            TestEqual(TEXT("the first reroll deducts exactly the shown price"),
+                Economy->GetMaterialBalance(A), WalletBeforeReroll - BaseCost);
+            TestEqual(TEXT("the reroll count is stored for this shop"),
+                Economy->PersonalShops.FindChecked(A).ShopRerolls, 1);
             TestTrue(TEXT("reservation keeps the offer and its price in the same slot"),
                 AfterReroll.bReserved && AfterReroll.Id == Choice.Id && AfterReroll.Cost == Choice.Cost);
+            Economy->UpdateNetState();
+            EconomyNet->BuildHudState(0, ShopHud);
+            TestEqual(TEXT("the shop shows the increased price before the next click"),
+                ShopHud.GetShopRerollCost(), NextCost);
             TestTrue(TEXT("host reservation and reroll preserve the guest's board"),
                 Economy->PersonalShops.FindChecked(B).Offers == GuestOffers);
             Economy->OpenShop(true);
             Economy->OpenShop(false);
-            const FWS2ShopOffer InNextMerchant = Economy->PersonalShops.FindChecked(A).Offers[Slot];
+            const auto& FreshShop = Economy->PersonalShops.FindChecked(A);
+            const FWS2ShopOffer InNextMerchant = FreshShop.Offers[Slot];
             TestTrue(TEXT("reservation survives a level reward and a fresh merchant phase"),
                 InNextMerchant.bReserved && InNextMerchant.Id == Choice.Id && InNextMerchant.Cost == Choice.Cost);
+            TestEqual(TEXT("a fresh shop resets the reroll count"), FreshShop.ShopRerolls, 0);
+            Economy->UpdateNetState();
+            EconomyNet->BuildHudState(0, ShopHud);
+            TestEqual(TEXT("the fresh shop shows the base price again"), ShopHud.GetShopRerollCost(), BaseCost);
+            const int32 WalletFreshShop = Economy->GetMaterialBalance(A);
+            Economy->RerollShop(FreshShop.Revision, A);
+            TestEqual(TEXT("a fresh-shop reroll charges the base price again"),
+                Economy->GetMaterialBalance(A), WalletFreshShop - BaseCost);
+            const FWS2ShopOffer FreshAfterReroll = Economy->PersonalShops.FindChecked(A).Offers[Slot];
+            TestTrue(TEXT("the reservation also survives a reroll in the fresh shop"),
+                FreshAfterReroll.bReserved && FreshAfterReroll.Id == Choice.Id && FreshAfterReroll.Cost == Choice.Cost);
             TestTrue(TEXT("host can release its reservation"),
-                Economy->ToggleShopReservation(Slot, A, InNextMerchant.Revision));
+                Economy->ToggleShopReservation(Slot, A, FreshAfterReroll.Revision));
             TestFalse(TEXT("released card is unlocked"), Economy->PersonalShops.FindChecked(A).Offers[Slot].bReserved);
+
+            bool bAllReserved = true;
+            for (int32 Index = 0; Index < WS2::MerchantOfferCount; ++Index)
+            {
+                auto& Shop = Economy->PersonalShops.FindChecked(A);
+                if (!Shop.Offers.IsValidIndex(Index)) { bAllReserved = false; break; }
+                if (!Shop.Offers[Index].bReserved)
+                {
+                    bAllReserved &= Economy->ToggleShopReservation(Index, A, Shop.Revision);
+                }
+            }
+            TestTrue(TEXT("all four cards can be reserved"), bAllReserved &&
+                Economy->PersonalShops.FindChecked(A).Offers.ContainsByPredicate([](const FWS2ShopOffer& Offer) { return !Offer.bReserved; }) == false);
+            const int32 WalletBeforeBlocked = Economy->GetMaterialBalance(A);
+            const int32 RevisionBeforeBlocked = Economy->PersonalShops.FindChecked(A).Revision;
+            const int32 RerollsBeforeBlocked = Economy->PersonalShops.FindChecked(A).ShopRerolls;
+            const auto OffersBeforeBlocked = Economy->PersonalShops.FindChecked(A).Offers;
+            Economy->RerollShop(RevisionBeforeBlocked, A);
+            TestEqual(TEXT("a full reservation board blocks the reroll without charge"),
+                Economy->GetMaterialBalance(A), WalletBeforeBlocked);
+            TestEqual(TEXT("a blocked reroll does not raise the reroll count"),
+                Economy->PersonalShops.FindChecked(A).ShopRerolls, RerollsBeforeBlocked);
+            TestEqual(TEXT("a blocked reroll keeps the board revision"),
+                Economy->PersonalShops.FindChecked(A).Revision, RevisionBeforeBlocked);
+            TestTrue(TEXT("a blocked reroll keeps every reserved card"),
+                Economy->PersonalShops.FindChecked(A).Offers == OffersBeforeBlocked);
             Economy->MutableMaterialBalance(A) = Economy->StartingMaterials;
             Economy->SyncMaterialView();
         }
@@ -128,8 +191,31 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
     Mode->PerfRequest = 1; // Never create a real solo checkpoint from this test.
     Mode->State.bPersonalMaterials = true;
     Mode->AddMaterials(1000);
-    Mode->AddKill(200); // exactly two levels: thresholds 80 and 105
-    TestEqual(TEXT("both earned levels remain pending"), Mode->PendingLevelUps, 2);
+    // Mirror StartRun's initial production progression state, then replay
+    // AddKill's exact XP loop with the production NextLevelXp curve.
+    Mode->State.Level = 1;
+    Mode->State.Xp = 0;
+    Mode->State.XpNext = WS2::Progression::NextLevelXp(Mode->State.Level);
+    const int32 XpAward = 200;
+    int32 ExpectedEarnedLevels = 0;
+    int32 SimLevel = Mode->State.Level;
+    int32 SimXp = Mode->State.Xp + XpAward;
+    int32 SimXpNext = Mode->State.XpNext;
+    while (SimXp >= SimXpNext)
+    {
+        SimXp -= SimXpNext;
+        ++SimLevel;
+        SimXpNext = WS2::Progression::NextLevelXp(SimLevel);
+        ++ExpectedEarnedLevels;
+    }
+    TestEqual(TEXT("level thresholds follow the production curve"),
+        SimXpNext, WS2::Progression::NextLevelXp(SimLevel));
+    TestTrue(TEXT("200 XP crosses more than the old two thresholds"), ExpectedEarnedLevels == 4);
+    Mode->AddKill(XpAward);
+    TestEqual(TEXT("all earned levels remain pending"), Mode->PendingLevelUps, ExpectedEarnedLevels);
+    TestEqual(TEXT("AddKill lands on the simulated level"), Mode->State.Level, SimLevel);
+    TestEqual(TEXT("AddKill lands on the simulated remainder XP"), Mode->State.Xp, SimXp);
+    TestEqual(TEXT("AddKill lands on the simulated next threshold"), Mode->State.XpNext, SimXpNext);
     TestTrue(TEXT("guest can earn personal harvest"), B->ApplyStat(TEXT("harvest"), 3.f));
     const int32 HostBeforeHarvest = Mode->GetMaterialBalance(A);
     const int32 GuestBeforeHarvest = Mode->GetMaterialBalance(B);
@@ -138,7 +224,7 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
     Mode->CompleteWaveClear();
     TestEqual(TEXT("wave clear pays harvest once to its owner"), Mode->GetMaterialBalance(B), GuestBeforeHarvest + 3);
     TestEqual(TEXT("harvest never credits the peer"), Mode->GetMaterialBalance(A), HostBeforeHarvest);
-    for (int32 Round = 0; Round < 2; ++Round)
+    for (int32 Round = 0; Round < ExpectedEarnedLevels; ++Round)
     {
         auto* ShopA = Mode->PersonalShops.Find(A);
         auto* ShopB = Mode->PersonalShops.Find(B);
@@ -179,16 +265,40 @@ bool FWS2IntermissionIntegrationTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("shop shows the owning player's current class progress"), BonusHud.ShopHint, A->GetWeaponSynergyHint());
     const int32 HostBeforeReroll = ShopA->Revision;
     const int32 GuestBeforeReroll = ShopB->Revision;
+    const int32 RerollWave = Mode->State.Wave;
+    const int32 FirstRerollCost = FWS2RunState::ShopRerollCost(RerollWave, 0);
+    const int32 SecondRerollCost = FWS2RunState::ShopRerollCost(RerollWave, 1);
+    TestTrue(TEXT("the second reroll in the same shop costs 50 % more"),
+        SecondRerollCost > FirstRerollCost
+        && FMath::IsNearlyEqual(static_cast<float>(SecondRerollCost), FirstRerollCost * 1.5f, 0.51f));
+    Mode->MutableMaterialBalance(B) = 1000;
+    Mode->SyncMaterialView();
+    Mode->UpdateNetState();
+    FWS2RunState PriceHud;
+    Net->BuildHudState(1, PriceHud);
+    TestEqual(TEXT("guest sees the first reroll price before the click"), PriceHud.GetShopRerollCost(), FirstRerollCost);
     const int32 WalletBeforeReroll = Mode->GetMaterialBalance(B);
     const int32 HostWalletBeforeReroll = Mode->GetMaterialBalance(A);
     Mode->RerollShop(GuestBeforeReroll, B);
     Mode->RerollShop(GuestBeforeReroll, B);
-    TestEqual(TEXT("reroll charges the published cost once"), Mode->GetMaterialBalance(B), WalletBeforeReroll - Mode->State.GetShopRerollCost());
+    TestEqual(TEXT("reroll charges the published cost once"), Mode->GetMaterialBalance(B), WalletBeforeReroll - FirstRerollCost);
     TestEqual(TEXT("guest reroll cannot charge the host"), Mode->GetMaterialBalance(A), HostWalletBeforeReroll);
     TestEqual(TEXT("guest reroll preserves host revision"), ShopA->Revision, HostBeforeReroll);
     TestEqual(TEXT("host has not used a personal reroll"), ShopA->MerchantRerolls, 0);
     TestEqual(TEXT("guest used one personal reroll"), ShopB->MerchantRerolls, 1);
+    TestEqual(TEXT("guest shop counts its reroll"), ShopB->ShopRerolls, 1);
     TestTrue(TEXT("guest receives a new merchant revision"), ShopB->Revision > GuestBeforeReroll);
+    Mode->UpdateNetState();
+    Net->BuildHudState(1, PriceHud);
+    TestEqual(TEXT("guest sees the raised price before the next click"), PriceHud.GetShopRerollCost(), SecondRerollCost);
+    const int32 WalletAfterFirstReroll = Mode->GetMaterialBalance(B);
+    const int32 GuestSecondRevision = ShopB->Revision;
+    Mode->RerollShop(GuestSecondRevision, B);
+    TestEqual(TEXT("the second reroll deducts the raised price"),
+        Mode->GetMaterialBalance(B), WalletAfterFirstReroll - SecondRerollCost);
+    TestEqual(TEXT("the second reroll is counted in the same shop"), ShopB->ShopRerolls, 2);
+    TestEqual(TEXT("guest used two personal rerolls"), ShopB->MerchantRerolls, 2);
+    TestTrue(TEXT("the second reroll advances the merchant revision"), ShopB->Revision > GuestSecondRevision);
 
     UWS2WeaponComponent* Primary = A->GetWeapon();
     if (!TestNotNull(TEXT("host primary slot"), Primary)) { World->DestroyWorld(false); return false; }

@@ -271,6 +271,7 @@ private:
 		TArray<FWS2ShopOffer> Offers;
 		int32 Revision = 0;
 		int32 MerchantRerolls = 0;
+		int32 ShopRerolls = 0;
 		bool bDone = false;
 	};
 	struct FParkedLanPlayer

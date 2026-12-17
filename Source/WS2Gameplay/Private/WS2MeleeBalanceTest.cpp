@@ -29,7 +29,10 @@ bool FWS2MeleeBalanceTest::RunTest(const FString&)
 	Weapon->OwnerPawn = Pawn;
 	Weapon->SetWeapon(TEXT("knife"), 0);
 	TestTrue(TEXT("knife uses configured shorter reach"), FMath::IsNearlyEqual(Weapon->GetRange(), 120.f));
-	TestTrue(TEXT("knife tier one damage reduced"), Weapon->GetDef() && FMath::IsNearlyEqual(Weapon->GetDef()->GetTier(0).Damage, 9.05f));
+	const float KnifeTierOneDamage = Weapon->GetDef() ? Weapon->GetDef()->GetTier(0).Damage : 0.f;
+	TestTrue(TEXT("knife tier one damage reduced"), FMath::IsNearlyEqual(KnifeTierOneDamage, 7.06f));
+	TestTrue(TEXT("knife tier one keeps the documented 22 % reduction from 9.05"),
+		KnifeTierOneDamage < 9.05f && FMath::IsNearlyEqual(KnifeTierOneDamage, 9.05f * 0.78f, 0.01f));
 	Weapon->SetWeapon(TEXT("spear"), 0);
 	TestTrue(TEXT("spear remains longer than knife"), FMath::IsNearlyEqual(Weapon->GetRange(), 165.f));
 	Weapon->SetWeapon(TEXT("pistol"), 0);

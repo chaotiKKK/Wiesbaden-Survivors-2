@@ -106,6 +106,48 @@ bool FWS2PlayerEnemyBlockTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("sliding around an enemy does not move the enemy"),
 		FVector2D::Distance(Crowd->GetEnemies()[Slot].Pos, EnemyBefore) <= 0.01f);
 
+	// Regression: the live crowd update must not line up or shove stationary
+	// enemies around the player. Before this fix the Kessel lanes moved even
+	// speed-zero bodies left and right of the player every frame.
+	Pawn->SetActorLocation(FVector(StartWorld.X, StartWorld.Y, 42.f));
+	TArray<int32> RingSlots;
+	RingSlots.Add(Slot);
+	const float RingAngles[] = { 60.f, 120.f, 180.f, 240.f, 300.f };
+	for (const float AngleDegrees : RingAngles)
+	{
+		const float Angle = FMath::DegreesToRadians(AngleDegrees);
+		const FVector2D RingPos = StartArena + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * 200.f;
+		const int32 RingSlot = Crowd->SpawnEnemy(*Walker, RingPos, false, true);
+		if (TestTrue(TEXT("ring enemy spawned"), Crowd->GetEnemies().IsValidIndex(RingSlot)))
+		{
+			RingSlots.Add(RingSlot);
+		}
+	}
+	TArray<FVector2D> BeforePositions;
+	for (const int32 RingSlot : RingSlots)
+	{
+		Crowd->Enemies[RingSlot].Speed = 0.f;
+		BeforePositions.Add(Crowd->Enemies[RingSlot].Pos);
+	}
+	for (int32 Step = 0; Step < 20; ++Step)
+	{
+		Pawn->ApplyMovementStep(0.05f, TowardEnemy);
+		Crowd->Tick(0.05f);
+	}
+	float MaxEnemyMove = 0.f;
+	float MaxSideMove = 0.f;
+	for (int32 Index = 0; Index < RingSlots.Num(); ++Index)
+	{
+		const FVector2D Delta = Crowd->Enemies[RingSlots[Index]].Pos - BeforePositions[Index];
+		MaxEnemyMove = FMath::Max(MaxEnemyMove, static_cast<float>(Delta.Size()));
+		MaxSideMove = FMath::Max(MaxSideMove, FMath::Abs(Delta.Y));
+	}
+	TestTrue(TEXT("the live crowd update does not move or line up stationary enemies"), MaxEnemyMove <= 0.01f);
+	TestTrue(TEXT("no enemy slips sideways left or right of the player"), MaxSideMove <= 0.01f);
+	const FVector2D BlockedPlayerArena = Arena->WorldToArena(Pawn->GetPos2D());
+	TestTrue(TEXT("the player still stops at the enemy contact"),
+		FVector2D::Distance(BlockedPlayerArena, BeforePositions[0]) >= Contact - 0.5f);
+
 	World->DestroyWorld(false);
 	return true;
 }

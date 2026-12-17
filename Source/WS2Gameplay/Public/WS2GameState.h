@@ -62,6 +62,9 @@ struct FWS2CoopPlayer
 	int32 ShopOfferRevision = INDEX_NONE;
 
 	UPROPERTY()
+	int32 ShopRerolls = 0;
+
+	UPROPERTY()
 	uint8 ShopBlockedWeaponMask = 0;
 
 	UPROPERTY()

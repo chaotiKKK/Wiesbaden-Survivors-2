@@ -675,11 +675,20 @@ struct FWS2RunState
 	bool bCanSkipShop = false;
 	bool bWaitingForShopPeers = false;
 	int32 ShopRevision = 0;
+	/** Successful rerolls in this shop; resets with every new shop. */
+	int32 ShopRerolls = 0;
 	TArray<FWS2ShopOffer> ShopOffers;
 	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
 	TArray<FWS2FusionRecipeView> FusionRecipes;
 	FString ShopHint = TEXT("");
-	int32 GetShopRerollCost() const { return 5 + Wave * 2; }
+	/** Base 5 + 2 x wave, +50 % per reroll in the same shop, capped at 500. */
+	static int32 ShopRerollCost(int32 InWave, int32 InShopRerolls)
+	{
+		const double Base = 5.0 + 2.0 * FMath::Max(0, InWave);
+		const double Scaled = Base * FMath::Pow(1.5, FMath::Clamp(InShopRerolls, 0, 32));
+		return FMath::RoundToInt32(FMath::Clamp(Scaled, 0.0, 500.0));
+	}
+	int32 GetShopRerollCost() const { return ShopRerollCost(Wave, ShopRerolls); }
 	FString Toast = TEXT("");
 	float ToastTime = 0.f;
 

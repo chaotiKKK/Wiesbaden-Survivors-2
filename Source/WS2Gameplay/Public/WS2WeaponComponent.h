@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "WS2Data.h"
+#include "WS2AutoAim.h"
 #include "WS2Math.h"
 #include "WS2WeaponFusionTypes.h"
 #include "WS2WeaponComponent.generated.h"
@@ -70,6 +71,10 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2WaveCombatReportFireTest;
 	friend class FWS2FusionGameplayTest;
+	friend class FWS2AutoAimTest;
+	float GetAutoAimClearance(const WS2::FWeaponTier& TierData) const;
+	bool SelectAutoAimTarget(const FVector2D& From, float TargetRange, float Clearance, bool bMeasureToEnemyEdge,
+		FVector2D& OutTarget, FVector2D* OutVelocity, int32 MaxPierceFollowThrough);
 	void StartDartThrow(const FVector2D& From, const FVector2D& Target, bool bFromInput);
 	FVector2D ConsumePendingDartTarget(const FVector2D& From);
 	void CancelDartThrow();
@@ -98,6 +103,7 @@ private:
 	friend class FWS2DartFlightTest;
 	bool bManualDartThrow = false;
 	FString LastBehavior;
+	FWS2AutoAimState AutoAim;
 	FWS2Rng Rng;
 
 	AWS2PlayerPawn* OwnerPawn = nullptr;
