@@ -101,11 +101,15 @@ Die Android-ARM64-APK hat den Versionscode 58, das Paket
 
 ## Veröffentlichung
 
-- Tag `v1.1.41` und Release-URL:
+- `RELEASE_ALL_OK v1.1.41 published and verified (7 assets)`
+  (`Build/release_all_1.1.41_publish.log`, Exit 0; `--verify-only` →
+  `RELEASE_ALL_OK verified published release v1.1.41`,
+  `Build/release_all_1.1.41_verify.log`); alle sieben Assets (Windows-ZIP,
+  Android-APK, Debug-Symbole, Engine-Extras, zwei Prüfsummen-Sidecars und
+  `SHA256SUMS.txt`) wurden über die GitHub-API mit Größe und SHA-256 geprüft.
+  Öffentlich seit 17. Dezember 2026.
+- Release-URL:
   https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.41
-- Die Veröffentlichung und die anschließende Prüfung der sieben Assets über
-  die GitHub-API werden nach dem Upload in `Build/release_all_1.1.41_publish.log`
-  und `Build/release_all_1.1.41_verify.log` festgehalten.
 
 ## Bekannte Grenzen
 

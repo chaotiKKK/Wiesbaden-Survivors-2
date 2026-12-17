@@ -47,10 +47,12 @@ Ergebnisse stammen von derselben finalen EXE. Evidence 79 Aufnahmen +
 `git diff --check`; `check_release_workflow.py` mit `GITHUB_TOKEN` →
 `RELEASE_WORKFLOW_PREFLIGHT_OK`.
 
-**Veröffentlicht:** Tag `v1.1.41` und Release
-https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.41;
-Ergebnis der Veröffentlichung und der Asset-Prüfung stehen nach dem Upload in
-`Build/release_all_1.1.41_publish.log` und `Build/release_all_1.1.41_verify.log`.
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.41 published and verified (7 assets)`
+(`Build/release_all_1.1.41_publish.log`, Exit 0; `--verify-only` →
+`RELEASE_ALL_OK verified published release v1.1.41`,
+`Build/release_all_1.1.41_verify.log`; Windows-ZIP, Android-APK,
+Debug-Symbole, Engine-Extras, zwei Sidecars und `SHA256SUMS.txt`). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.41
 
 ## Release 1.1.40 (17. Dezember 2026)
 

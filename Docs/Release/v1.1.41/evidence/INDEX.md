@@ -76,3 +76,8 @@ published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
 | `WiesbadenSurvivors2-1.1.41-engine-extras.zip` | 21.828.121 | `CE5ED3E18CD3AB66F12A48AC07A11997F22B7F695B1E48DE91D40141292AA3DD` |
 | `WiesbadenSurvivors2-1.1.41.sha256` | 319 | `024EB84C6E9C7DC3CCCCFE85EF70C371D492A8A47E179547077B24D81204D6D6` |
 | `WiesbadenSurvivors2-1.1.41-Android-arm64.apk` | 320.427.131 | `DBACA4F4493CE3E21E19F3E4DF4E7153E57976C6BD2DACBC263B245719CB3F23` |
+
+Veröffentlicht mit `RELEASE_ALL_OK v1.1.41 published and verified (7 assets)`
+(`Build/release_all_1.1.41_publish.log`) und `--verify-only` →
+`RELEASE_ALL_OK verified published release v1.1.41`
+(`Build/release_all_1.1.41_verify.log`).

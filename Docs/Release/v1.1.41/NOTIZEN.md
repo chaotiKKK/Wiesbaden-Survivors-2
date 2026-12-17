@@ -47,10 +47,10 @@ angeordnetes Titelmenü. Version 1.1.41, Android-Versionscode 58.
 
 ## Veröffentlichung
 
+- `RELEASE_ALL_OK v1.1.41 published and verified (7 assets)`; alle sieben
+  Assets wurden über die GitHub-API mit Größe und SHA-256 geprüft. Öffentlich
+  seit 17. Dezember 2026.
 - Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.41
-- Die drei Windows-Archive, die Android-APK, zwei Prüfsummen-Sidecars und
-  `SHA256SUMS.txt` werden über `release_all.py` veröffentlicht und danach
-  über die GitHub-API geprüft.
 
 Eine vollständige technische Fassung steht in
 [Docs/Release-1.1.41.md](../../Release-1.1.41.md).
