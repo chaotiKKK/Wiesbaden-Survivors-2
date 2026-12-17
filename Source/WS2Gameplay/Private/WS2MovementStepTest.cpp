@@ -49,10 +49,10 @@ bool FWS2MovementStepTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2PlayerEnemyBlockTest, "WS2.Movement.EnemyBlock",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2PlayerEnemyPassThroughTest, "WS2.Movement.EnemyPassThrough",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FWS2PlayerEnemyBlockTest::RunTest(const FString& Parameters)
+bool FWS2PlayerEnemyPassThroughTest::RunTest(const FString& Parameters)
 {
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("test world"), World)) { return false; }
@@ -78,6 +78,7 @@ bool FWS2PlayerEnemyBlockTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	Crowd->Enemies[Slot].Speed = 0.f;
 	const FVector2D EnemyBefore = Crowd->GetEnemies()[Slot].Pos;
 	const FVector2D TowardEnemy = (Arena->ArenaToWorld(EnemyArena) - StartWorld).GetSafeNormal();
 	for (int32 Step = 0; Step < 20; ++Step)
@@ -86,29 +87,15 @@ bool FWS2PlayerEnemyBlockTest::RunTest(const FString& Parameters)
 	}
 	const FVector2D PlayerArena = Arena->WorldToArena(Pawn->GetPos2D());
 	const float Contact = Walker->Radius + Pawn->GetRadius();
-	TestTrue(TEXT("the player stops at the enemy instead of walking through"),
-		FVector2D::Distance(PlayerArena, EnemyBefore) >= Contact - 0.5f);
-	TestTrue(TEXT("the player still moves up to the enemy"),
-		FVector2D::Distance(StartArena, PlayerArena) > 100.f);
-	TestTrue(TEXT("walking into an enemy does not move the enemy"),
+	TestTrue(TEXT("the player walks through the enemy instead of stopping at it"),
+		FVector2D::Distance(PlayerArena, EnemyBefore) > Contact + 20.f);
+	TestTrue(TEXT("the player ends beyond the enemy"),
+		FVector2D::DotProduct(PlayerArena - EnemyBefore, TowardEnemy) > Contact + 20.f);
+	TestTrue(TEXT("walking through an enemy does not move the enemy"),
 		FVector2D::Distance(Crowd->GetEnemies()[Slot].Pos, EnemyBefore) <= 0.01f);
 
-	Pawn->SetActorLocation(FVector(StartWorld.X, StartWorld.Y, 42.f));
-	const FVector2D Side = FVector2D(-TowardEnemy.Y, TowardEnemy.X);
-	const FVector2D Diagonal = (TowardEnemy + Side * 0.6f).GetSafeNormal();
-	for (int32 Step = 0; Step < 20; ++Step)
-	{
-		Pawn->ApplyMovementStep(0.05f, Diagonal);
-	}
-	const FVector2D SlideArena = Arena->WorldToArena(Pawn->GetPos2D());
-	TestTrue(TEXT("the player slides around an enemy"),
-		FVector2D::DotProduct(SlideArena - StartArena, Side) > 20.f);
-	TestTrue(TEXT("sliding around an enemy does not move the enemy"),
-		FVector2D::Distance(Crowd->GetEnemies()[Slot].Pos, EnemyBefore) <= 0.01f);
-
-	// Regression: the live crowd update must not line up or shove stationary
-	// enemies around the player. Before this fix the Kessel lanes moved even
-	// speed-zero bodies left and right of the player every frame.
+	// A ring of stationary enemies must not trap the player or get shoved
+	// around while the player crosses it.
 	Pawn->SetActorLocation(FVector(StartWorld.X, StartWorld.Y, 42.f));
 	TArray<int32> RingSlots;
 	RingSlots.Add(Slot);
@@ -144,9 +131,11 @@ bool FWS2PlayerEnemyBlockTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the live crowd update does not move or line up stationary enemies"), MaxEnemyMove <= 0.01f);
 	TestTrue(TEXT("no enemy slips sideways left or right of the player"), MaxSideMove <= 0.01f);
-	const FVector2D BlockedPlayerArena = Arena->WorldToArena(Pawn->GetPos2D());
-	TestTrue(TEXT("the player still stops at the enemy contact"),
-		FVector2D::Distance(BlockedPlayerArena, BeforePositions[0]) >= Contact - 0.5f);
+	const FVector2D ThroughArena = Arena->WorldToArena(Pawn->GetPos2D());
+	TestTrue(TEXT("the player passes through the enemy ring"),
+		FVector2D::Distance(ThroughArena, BeforePositions[0]) > Contact + 20.f);
+	TestTrue(TEXT("the player is not stopped at the ring contact"),
+		FVector2D::DotProduct(ThroughArena - StartArena, TowardEnemy) > 200.f + Contact);
 
 	World->DestroyWorld(false);
 	return true;

@@ -1,17 +1,17 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.39 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.40 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.39 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.39/WiesbadenSurvivors2-1.1.39-Windows-x64.zip)** · **[Android ARM64 1.1.39 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.39/WiesbadenSurvivors2-1.1.39-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.39/NOTIZEN.md)
+**[Windows x64 1.1.40 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.40/WiesbadenSurvivors2-1.1.40-Windows-x64.zip)** · **[Android ARM64 1.1.40 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.40/WiesbadenSurvivors2-1.1.40-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.40/NOTIZEN.md)
 
-Die gemeinsame Family-&-Friends-Fassung behebt in 1.1.39 den blockierenden
-„Was ist neu“-Dialog auf Android: Der Schließen-Knopf bleibt auch auf kleinen
-Bildschirmen sichtbar, die Hinweisliste scrollt. Das Fenster schließt sich per
-Schaltfläche, per Zurück-Taste, per Tippen außerhalb und beim Start nach 20
-Sekunden von selbst. Die Änderungen aus 1.1.38 (Spawn-Vorwarnung, HUD,
-3rd-Person-Kamera, acht texturierte Bosse) und den früheren Versionen bleiben
-enthalten. Details und Prüfsummen stehen in den
-[Release-Notizen](Docs/Release/v1.1.39/NOTIZEN.md).
+Die gemeinsame Family-&-Friends-Fassung lässt Spielfiguren in 1.1.40 wieder
+durch lebende Gegner hindurchlaufen: Gegner blockieren die Bewegung nicht mehr
+und werden dabei nicht verschoben. Arena-Wände, Gegner-Trennung und
+Kontaktschaden bleiben erhalten. Die Änderungen aus 1.1.39 (schließbarer
+„Was ist neu“-Dialog), 1.1.38 (Spawn-Vorwarnung, HUD, 3rd-Person-Kamera, acht
+texturierte Bosse) und den früheren Versionen bleiben enthalten. Details und
+Prüfsummen stehen in den
+[Release-Notizen](Docs/Release/v1.1.40/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -40,26 +40,26 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.39 (Windows und Android)
+### Release 1.1.40 (Windows und Android)
 
-Die Windows-Archive in `Dist` sind der 1.1.39-Stand mit schließbarem
-„Was ist neu“-Dialog. Änderungen, Downloadlinks und bekannte Einschränkungen
-stehen in den [Release-Notizen](Docs/Release/v1.1.39/NOTIZEN.md):
+Die Windows-Archive in `Dist` sind der 1.1.40-Stand, in dem Gegner die
+Spielfigur nicht mehr blockieren. Änderungen, Downloadlinks und bekannte
+Einschränkungen stehen in den [Release-Notizen](Docs/Release/v1.1.40/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-F3142F7741B173FC26A266759AC4EF568215E4A3B3B6159458A2C1A7FA90C0F1  476892566  WiesbadenSurvivors2-1.1.39.zip
-4152267467B45D237D87E30F4B8EA3D325ED0684B4DB556A775FE0617A5D1C07   74882116  WiesbadenSurvivors2-1.1.39-debug-symbols.zip
-4E7F1F574AD6102EF6605A16EAC37AB9F9455BC3CDE97405CD617505352962BC   21828121  WiesbadenSurvivors2-1.1.39-engine-extras.zip
-CCF3FBC83D08432B186D866A735414E61FF2610AB8E8D5216AECDBBDB7A92356        319  WiesbadenSurvivors2-1.1.39.sha256
+5153AD08D28F9B4AC573508C9E9CFCCE7274D469984989864E995D8AE74C67A5  476896377  WiesbadenSurvivors2-1.1.40.zip
+9FB7B36DEB2C68B1EC7F311D381568EB55942053092F390494453D9B7C48ACBD   75459475  WiesbadenSurvivors2-1.1.40-debug-symbols.zip
+032EE92546591DDB911FD4552FB6F113FA12D21AF0019C7DEDE3AC7DE7860975   21828121  WiesbadenSurvivors2-1.1.40-engine-extras.zip
+F5E56401D704292CCF117971FC012AADBDFADF0ED4D41281DCF739E80C65DAD8        319  WiesbadenSurvivors2-1.1.40.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.39 wird separat als
-`WiesbadenSurvivors2-1.1.39-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `C08FCD38B153D99526B5D2212806DF1C161F76EC8723CABF7DBBA6E2956C76E3`
-(320.440.243 Bytes, Versionscode 56, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.39 nicht
+Die Android-ARM64-APK für 1.1.40 wird separat als
+`WiesbadenSurvivors2-1.1.40-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `CB19605EB72FBEEBAA620C4696A0FB7B0B238C9B2CA0A80847D551E195C17FAB`
+(320.443.663 Bytes, Versionscode 57, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.40 nicht
 auf einem Gerät geprüft; weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)

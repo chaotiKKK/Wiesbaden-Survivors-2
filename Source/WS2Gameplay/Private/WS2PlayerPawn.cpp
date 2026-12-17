@@ -1019,11 +1019,9 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 	}
 
 	AWS2Arena* Arena = nullptr;
-	AWS2Crowd* Crowd = nullptr;
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
 		Arena = GameMode->GetArena();
-		Crowd = GameMode->GetCrowd();
 	}
 	if (!Arena)
 	{
@@ -1038,15 +1036,6 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 			MovementArena = Arena;
 		}
 	}
-	if (!Crowd && GetWorld())
-	{
-		const TActorIterator<AWS2Crowd> It(GetWorld());
-		if (It)
-		{
-			Crowd = *It;
-		}
-	}
-
 	const bool bMoving = Direction.SizeSquared() > 0.01f;
 	const FVector2D PreviousPosition = GetPos2D();
 	LastAbilityMove = bMoving ? Direction.GetSafeNormal() : FVector2D::ZeroVector;
@@ -1078,10 +1067,6 @@ void AWS2PlayerPawn::ApplyMovementStep(float DeltaSeconds, const FVector2D& InDi
 		{
 			FVector2D ArenaPosition = Arena->WorldToArena(WorldPosition);
 			Arena->ResolveCircle(ArenaPosition, Radius);
-			if (Crowd && Crowd->ResolvePlayerAgainstEnemies(ArenaPosition, Radius))
-			{
-				Arena->ResolveCircle(ArenaPosition, Radius);
-			}
 			WorldPosition = Arena->ArenaToWorld(ArenaPosition);
 		}
 		Remaining -= Slice;

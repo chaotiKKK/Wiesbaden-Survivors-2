@@ -1,0 +1,3 @@
+LogAutomationController: Display: Test Started. Name={EnemyPassThrough} Path={WS2.Movement.EnemyPassThrough}
+LogAutomationController: Display: Test Completed. Result={Success} Name={EnemyPassThrough} Path={WS2.Movement.EnemyPassThrough}
+LogAutomationCommandLine: Display: ...Automation Test Queue Empty 124 tests performed.

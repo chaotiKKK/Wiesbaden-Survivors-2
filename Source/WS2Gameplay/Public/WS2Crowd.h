@@ -520,9 +520,6 @@ public:
 	void ClearCombatFxForProof();
 	/** Proof helper: moves one non-boss enemy in front of the shooter so chain/melee FX find a target. */
 	void PlaceProofTargetInFront(const FVector2D& From, const FVector2D& Direction, float Distance);
-	/** Keeps a player out of living enemies. The player slides around them; enemies stay in place. */
-	bool ResolvePlayerAgainstEnemies(FVector2D& ArenaPos, float PlayerRadius) const;
-
 private:
 	friend class FWS2ExpiredWavePickupTest;
 	friend class FWS2BossPartyDamageTest;
@@ -536,7 +533,7 @@ private:
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	friend class FWS2CrowdLayerTest;
-	friend class FWS2PlayerEnemyBlockTest;
+	friend class FWS2PlayerEnemyPassThroughTest;
 	friend struct FWS2WeaponMuzzleProof;
 	static constexpr float EnemyProjectileLifetime = 2.4f;
 	static constexpr double RangedRecoilDuration = 0.28;

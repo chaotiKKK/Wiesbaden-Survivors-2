@@ -1,3 +1,50 @@
+## Release 1.1.40 (17. Dezember 2026)
+
+Version 1.1.40 behebt die blockierte Bewegung: Spielfiguren bleiben nicht mehr
+an Gegnern hängen und laufen wieder durch lebende Gegner hindurch. Gegner
+werden dabei nicht verschoben; Arena-Wände, Gegner-Trennung und
+Kontaktschaden bleiben erhalten. Details:
+[Docs/Release-1.1.40.md](Docs/Release-1.1.40.md),
+[Docs/Release/v1.1.40/NOTIZEN.md](Docs/Release/v1.1.40/NOTIZEN.md),
+[Docs/Release/v1.1.40/evidence/INDEX.md](Docs/Release/v1.1.40/evidence/INDEX.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.40.zip` (SHA-256
+`5153AD08D28F9B4AC573508C9E9CFCCE7274D469984989864E995D8AE74C67A5`,
+476.896.377 Bytes), Debug-Symbole (75.459.475 Bytes, SHA-256
+`9FB7B36DEB2C68B1EC7F311D381568EB55942053092F390494453D9B7C48ACBD`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`032EE92546591DDB911FD4552FB6F113FA12D21AF0019C7DEDE3AC7DE7860975`);
+Android-ARM64-APK `C:/WS2-Android-1.1.40/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `CB19605EB72FBEEBAA620C4696A0FB7B0B238C9B2CA0A80847D551E195C17FAB`,
+320.443.663 Bytes, Versionscode 57, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36; Spiegel `Dist/Android-1.1.40` und
+`Dist/WiesbadenSurvivors2-1.1.40-Android-arm64.apk`). Release-Build
+`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s` /
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.40 (not published)`
+(`Build/release_all_1.1.40_local.log`), Android `Android package verified`
+(`C:/WS2-Android-1.1.40/android-package.json`), Update-Simulation
+1.1.39 → 1.1.40 bestanden. Der erste lokale Android-Versuch scheiterte an
+vollem Laufwerk D: (nur 1,2 GB frei); nach Auslagern alter Build-Ordner nach
+`C:/WS2-Archive-Build` lief der Paketbau durch.
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.40.log`), Exit 0, darunter
+`WS2.Movement.EnemyPassThrough` und `WS2.Movement.HitchSafety`. Proof-Läufe
+gegen die finale Shipping-EXE (`Build/run_batch12.sh`,
+`Build/proof_1140_final/`): `WHATSNEW PROOF DONE fails=0` bei 1920×1080,
+960×540 und 800×450 mit `closeInside=1`, Auto-Schließen
+`elapsed=19.8/19.9/19.8 solo=1 result=PASS`, Schließen per Klick und außerhalb;
+Titel 16:9, 21:9 und 1280×720 Touch `fails=0`; Kamera, Telegraph, Bosse (8/24)
+und HUD (8 Aufnahmen) bestanden. Evidence 75 Aufnahmen + 7 Trace-Auszüge +
+`INDEX.md`. Python-Gates grün: `package_windows_release.py
+--verify/--check-docs/--check-reproducible`, `check_character_evidence.py`,
+`check_progression.py`, `check_lobby_ui.py`, `check_doves_and_darts.py`,
+`check_android_release.py --version 1.1.40`, `git diff --check`;
+`check_release_workflow.py` mit `GITHUB_TOKEN` →
+`RELEASE_WORKFLOW_PREFLIGHT_OK`.
+
+**Veröffentlicht:** ausstehend.
+
 ## Release 1.1.39 (17. Dezember 2026)
 
 Version 1.1.39 behebt den blockierenden „Was ist neu“-Dialog auf Android:

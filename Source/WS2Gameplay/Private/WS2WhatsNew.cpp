@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.40"),
+			{
+				TEXT("Gegner blockieren die Spielfigur nicht mehr: Du läufst wieder durch Gegner hindurch und bleibst nicht an ihnen hängen."),
+				TEXT("Gegner werden dabei nicht verschoben; Arena-Wände, Gegner-Trennung und Kontaktschaden bleiben erhalten."),
+				TEXT("Alle Punkte aus 1.1.39 bleiben enthalten, darunter der schließbare „Was ist neu“-Dialog."),
+				TEXT("Fliegende Gegner und Bosse blockieren dich weiterhin nicht."),
+			}
+		},
+		{
 			TEXT("1.1.39"),
 			{
 				TEXT("Willkommensfenster „Was ist neu“: Der Schließen-Knopf bleibt auch auf kleinen Android-Bildschirmen sichtbar, die Hinweisliste scrollt."),

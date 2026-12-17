@@ -1,0 +1,61 @@
+CAMERA PROOF START mode=camera setting=0 thirdPerson=0 arena=kurpark extent=(1900,1500) anchor=(494.0,750.0)
+CAMERA PROOF INITIAL result=PASS (fresh profile, third person off)
+CAMERA PROOF STATE case=initial_topdown result=FAIL thirdPerson=0 setting=0 playerArena=(494.0,750.0) cameraWorld=(-891.3,-5.4,1807.8) cameraArena=(58.7,744.6) rawThirdArena=(64.0,820.0) insideBounds=0 overlapsBlock=1 overlap=(0,0)-(70,1500)h=190 floorClear=1 camPlayerDist=435.3 playerOnScreen=1 screen=(969,413) tallBlocks=8
+CAMERA PROOF STATE case=key_on result=PASS thirdPerson=1 setting=1 playerArena=(494.0,750.0) cameraWorld=(-852.2,64.3,287.0) cameraArena=(97.8,814.3) rawThirdArena=(64.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=401.4 playerOnScreen=1 screen=(832,1009) tallBlocks=8
+CAMERA PROOF KEY action=on setting=1 thirdPerson=1 result=PASS
+CAMERA PROOF KEY action=off setting=0 thirdPerson=0 cameraZ=1803.4 result=PASS
+CAMERA PROOF OPTIONS action=on setting=1 thirdPerson=1 result=PASS
+CAMERA PROOF STATE case=after_options_resume result=PASS thirdPerson=1 setting=1 playerArena=(494.0,750.0) cameraWorld=(-852.1,64.4,284.4) cameraArena=(97.9,814.4) rawThirdArena=(64.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=401.3 playerOnScreen=1 screen=(831,998) tallBlocks=8
+CAMERA PROOF FOLLOW result=PASS travel=196.3 camTravel=162.5 followDelta=34.4 camPlayerDist=435.7 onScreen=1 screen=(819,992)
+CAMERA PROOF WALL SETUP playerArena=(114.0,750.0) rawThirdArena=(-316.0,820.0)
+CAMERA PROOF STATE case=wall result=PASS thirdPerson=1 setting=1 playerArena=(114.0,750.0) cameraWorld=(-852.1,2.6,349.2) cameraArena=(97.9,752.6) rawThirdArena=(-316.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=16.3 playerOnScreen=1 screen=(960,991) tallBlocks=8
+CAMERA PROOF COLLISION case=wall rawOutside=1 constrainedSafe=1 rawX=-316.0 minX=92.0 extentX=1900
+CAMERA PROOF BUILDING SETUP playerArena=(614.0,167.0) blockMin=(300.0,98.0) blockMax=(574.0,236.0) height=175 rawThirdArena=(184.0,237.0)
+CAMERA PROOF STATE case=building result=PASS thirdPerson=1 setting=1 playerArena=(614.0,167.0) cameraWorld=(-348.1,-581.0,349.9) cameraArena=(601.9,169.0) rawThirdArena=(184.0,237.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=12.2 playerOnScreen=1 screen=(960,991) tallBlocks=8
+CAMERA PROOF COLLISION case=building constrainedSafe=1 blockMin=(300.0,98.0) blockMax=(574.0,236.0) height=175
+CAMERA PROOF ALLEY SETUP playerArena=(1708.2,165.0) gap=244 axis=x rawThirdArena=(1278.2,235.0)
+CAMERA PROOF STATE case=alley result=PASS thirdPerson=1 setting=1 playerArena=(1708.2,165.0) cameraWorld=(664.4,-569.7,335.6) cameraArena=(1614.4,180.3) rawThirdArena=(1278.2,235.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=95.1 playerOnScreen=1 screen=(947,991) tallBlocks=8
+CAMERA PROOF COLLISION case=alley constrainedSafe=1
+CAMERA PROOF QUIT setting=1 thirdPerson=1 (persisted for restart check)
+CAMERA PROOF DONE result=PASS fails=0 mode=camera
+CAMERA PROOF START mode=camera setting=0 thirdPerson=0 arena=kurpark extent=(1900,1500) anchor=(494.0,750.0)
+CAMERA PROOF INITIAL result=PASS (fresh profile, third person off)
+CAMERA PROOF STATE case=initial_topdown result=PASS thirdPerson=0 setting=0 playerArena=(494.0,750.0) cameraWorld=(-777.2,6.0,1807.8) cameraArena=(172.8,756.0) rawThirdArena=(64.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=321.3 playerOnScreen=1 screen=(949,608) tallBlocks=8
+CAMERA PROOF STATE case=key_on result=PASS thirdPerson=1 setting=1 playerArena=(494.0,750.0) cameraWorld=(-851.9,64.4,285.8) cameraArena=(98.1,814.4) rawThirdArena=(64.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=401.1 playerOnScreen=1 screen=(831,1005) tallBlocks=8
+CAMERA PROOF KEY action=on setting=1 thirdPerson=1 result=PASS
+CAMERA PROOF KEY action=off setting=0 thirdPerson=0 cameraZ=1805.0 result=PASS
+CAMERA PROOF OPTIONS action=on setting=1 thirdPerson=1 result=PASS
+CAMERA PROOF STATE case=after_options_resume result=PASS thirdPerson=1 setting=1 playerArena=(494.0,750.0) cameraWorld=(-851.9,64.4,285.7) cameraArena=(98.1,814.4) rawThirdArena=(64.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=401.1 playerOnScreen=1 screen=(831,1004) tallBlocks=8
+CAMERA PROOF FOLLOW result=PASS travel=189.4 camTravel=155.5 followDelta=34.4 camPlayerDist=435.7 onScreen=1 screen=(819,992)
+CAMERA PROOF WALL SETUP playerArena=(114.0,750.0) rawThirdArena=(-316.0,820.0)
+CAMERA PROOF STATE case=wall result=PASS thirdPerson=1 setting=1 playerArena=(114.0,750.0) cameraWorld=(-852.1,2.6,349.2) cameraArena=(97.9,752.6) rawThirdArena=(-316.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=16.3 playerOnScreen=1 screen=(960,991) tallBlocks=8
+CAMERA PROOF COLLISION case=wall rawOutside=1 constrainedSafe=1 rawX=-316.0 minX=92.0 extentX=1900
+CAMERA PROOF BUILDING SETUP playerArena=(614.0,167.0) blockMin=(300.0,98.0) blockMax=(574.0,236.0) height=175 rawThirdArena=(184.0,237.0)
+CAMERA PROOF STATE case=building result=PASS thirdPerson=1 setting=1 playerArena=(614.0,167.0) cameraWorld=(-348.1,-581.0,349.9) cameraArena=(601.9,169.0) rawThirdArena=(184.0,237.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=12.2 playerOnScreen=1 screen=(960,991) tallBlocks=8
+CAMERA PROOF COLLISION case=building constrainedSafe=1 blockMin=(300.0,98.0) blockMax=(574.0,236.0) height=175
+CAMERA PROOF ALLEY SETUP playerArena=(1708.2,165.0) gap=244 axis=x rawThirdArena=(1278.2,235.0)
+CAMERA PROOF STATE case=alley result=PASS thirdPerson=1 setting=1 playerArena=(1708.2,165.0) cameraWorld=(664.4,-569.7,335.6) cameraArena=(1614.4,180.3) rawThirdArena=(1278.2,235.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=95.1 playerOnScreen=1 screen=(947,991) tallBlocks=8
+CAMERA PROOF COLLISION case=alley constrainedSafe=1
+CAMERA PROOF QUIT setting=1 thirdPerson=1 (persisted for restart check)
+CAMERA PROOF DONE result=PASS fails=0 mode=camera
+CAMERA PROOF START mode=camera_persist setting=1 thirdPerson=1 arena=kurpark extent=(1900,1500) anchor=(494.0,750.0)
+CAMERA PROOF PERSIST boot setting=1 thirdPerson=1 result=PASS
+CAMERA PROOF STATE case=persist_boot result=PASS thirdPerson=1 setting=1 playerArena=(494.0,750.0) cameraWorld=(-852.1,64.5,282.9) cameraArena=(97.9,814.5) rawThirdArena=(64.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=401.3 playerOnScreen=1 screen=(830,992) tallBlocks=8
+CAMERA PROOF FOLLOW result=PASS travel=313.5 camTravel=279.6 followDelta=34.4 camPlayerDist=435.7 onScreen=1 screen=(819,992)
+CAMERA PROOF WALL SETUP playerArena=(114.0,750.0) rawThirdArena=(-316.0,820.0)
+CAMERA PROOF STATE case=wall result=PASS thirdPerson=1 setting=1 playerArena=(114.0,750.0) cameraWorld=(-852.1,2.6,349.2) cameraArena=(97.9,752.6) rawThirdArena=(-316.0,820.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=16.3 playerOnScreen=1 screen=(960,991) tallBlocks=8
+CAMERA PROOF COLLISION case=wall rawOutside=1 constrainedSafe=1 rawX=-316.0 minX=92.0 extentX=1900
+CAMERA PROOF BUILDING SETUP playerArena=(614.0,167.0) blockMin=(300.0,98.0) blockMax=(574.0,236.0) height=175 rawThirdArena=(184.0,237.0)
+CAMERA PROOF STATE case=building result=PASS thirdPerson=1 setting=1 playerArena=(614.0,167.0) cameraWorld=(-348.1,-581.0,349.9) cameraArena=(601.9,169.0) rawThirdArena=(184.0,237.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=12.2 playerOnScreen=1 screen=(960,991) tallBlocks=8
+CAMERA PROOF COLLISION case=building constrainedSafe=1 blockMin=(300.0,98.0) blockMax=(574.0,236.0) height=175
+CAMERA PROOF ALLEY SETUP playerArena=(1708.2,165.0) gap=244 axis=x rawThirdArena=(1278.2,235.0)
+CAMERA PROOF STATE case=alley result=PASS thirdPerson=1 setting=1 playerArena=(1708.2,165.0) cameraWorld=(664.4,-569.7,335.6) cameraArena=(1614.4,180.3) rawThirdArena=(1278.2,235.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=95.1 playerOnScreen=1 screen=(947,991) tallBlocks=8
+CAMERA PROOF COLLISION case=alley constrainedSafe=1
+CAMERA PROOF KEY PERSISTED action=off setting=0 thirdPerson=0 cameraZ=1805.0 result=PASS
+CAMERA PROOF DONE result=PASS fails=0 mode=camera_persist
+CAMERA PROOF START mode=camera_alley setting=0 thirdPerson=0 arena=innenstadt extent=(1700,1400) anchor=(1009.0,667.0)
+CAMERA PROOF ALLEY SETUP playerArena=(130.2,151.0) gap=120 axis=x rawThirdArena=(-299.8,221.0)
+CAMERA PROOF STATE case=alley result=PASS thirdPerson=1 setting=1 playerArena=(130.2,151.0) cameraWorld=(-752.1,-543.7,346.4) cameraArena=(97.9,156.3) rawThirdArena=(-299.8,221.0) insideBounds=1 overlapsBlock=0 overlap=none floorClear=1 camPlayerDist=32.8 playerOnScreen=1 screen=(958,991) tallBlocks=13
+CAMERA PROOF COLLISION case=alley constrainedSafe=1
+CAMERA PROOF QUIT setting=1 thirdPerson=1 (persisted for restart check)
+CAMERA PROOF DONE result=PASS fails=0 mode=camera_alley

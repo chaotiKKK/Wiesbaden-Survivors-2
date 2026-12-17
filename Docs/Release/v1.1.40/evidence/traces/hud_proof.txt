@@ -1,0 +1,24 @@
+HUD PROOF STATE stress=boss viewport=1920x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/boss_16x9/hud_boss_16x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=1 catchUpPulse=1 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=1 bossName=THERMALQUELLE warnings="SCHLUSSBLOCK · 1234 GEGNER · 9.9 s" catchUp="SCHLUSSBLOCK · LETZTE GEGNER" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
+HUD PROOF STATE stress=boss viewport=2560x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/boss_21x9/hud_boss_21x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=1 catchUpPulse=1 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=1 bossName=THERMALQUELLE warnings="SCHLUSSBLOCK · 1234 GEGNER · 9.9 s" catchUp="SCHLUSSBLOCK · LETZTE GEGNER" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
+HUD PROOF STATE stress=catchup viewport=1920x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/catchup_16x9/hud_catchup_16x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=1 catchUpPulse=1 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=0 bossName= warnings="SCHLUSSBLOCK · 1234 GEGNER · 9.9 s" catchUp="SCHLUSSBLOCK · LETZTE GEGNER" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
+HUD PROOF STATE stress=catchup viewport=2560x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/catchup_21x9/hud_catchup_21x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=1 catchUpPulse=1 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=0 bossName= warnings="SCHLUSSBLOCK · 1234 GEGNER · 9.9 s" catchUp="SCHLUSSBLOCK · LETZTE GEGNER" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
+HUD PROOF STATE stress=catchupboss viewport=1920x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/catchupboss_16x9/hud_catchupboss_16x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=1 catchUpPulse=1 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=1 bossName=THERMALQUELLE warnings="SCHLUSSBLOCK · 1234 GEGNER · 9.9 s" catchUp="SCHLUSSBLOCK · LETZTE GEGNER" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
+HUD PROOF STATE stress=catchupboss viewport=2560x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/catchupboss_21x9/hud_catchupboss_21x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=1 catchUpPulse=1 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=1 bossName=THERMALQUELLE warnings="SCHLUSSBLOCK · 1234 GEGNER · 9.9 s" catchUp="SCHLUSSBLOCK · LETZTE GEGNER" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
+HUD PROOF STATE stress=normal viewport=1920x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/normal_16x9/hud_normal_16x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=0 catchUpPulse=0 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=0 bossName= warnings="VORWARNUNG · 1234 GEGNER · 9.9 s" catchUp="" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
+HUD PROOF STATE stress=normal viewport=2560x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1140_final/hud/normal_21x9/hud_normal_21x9.png wave=19 incoming=1234 next=9.90 catchUpIncoming=0 catchUpPulse=0 enemies=99999/99999 kills=999999 materials=999999 fps=999 bossAlive=0 bossName= warnings="VORWARNUNG · 1234 GEGNER · 9.9 s" catchUp="" enemyText="99999 / max 99999"
+HUD PROOF DONE
+HUD PROOF DONE
