@@ -1,0 +1,33 @@
+TITLE PROOF MENU READY
+UI PROOF CLICK tag=title_whatsnew_ok found=1 text="Schließen" center=(960.0,711.0) size=(200.0,56.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_check_updates found=1 text="Nach Update suchen" center=(1082.5,1006.0) size=(239.0,50.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_options found=1 text="Optionen" center=(960.0,927.0) size=(190.0,50.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_options_camera found=1 text="Kamera  ·  3RD PERSON  ·  AN" center=(946.0,615.0) size=(760.0,49.0) viewport=1920x1080 inside=1 down=1 up=1
+TITLE PROOF OPTIONS TOGGLE before=0 after=1 result=PASS
+UI PROOF CLICK tag=title_options_back found=1 text="Zurück" center=(960.0,148.0) size=(180.0,56.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_controls found=1 text="Steuerung" center=(1352.0,927.0) size=(190.0,50.0) viewport=1920x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_controls_back found=1 text="Zurück" center=(960.0,148.0) size=(180.0,56.0) viewport=1920x1080 inside=1 down=1 up=1
+TITLE PROOF DONE fails=0
+TITLE PROOF QUIT
+TITLE PROOF MENU READY
+UI PROOF CLICK tag=title_whatsnew_ok found=1 text="Schließen" center=(1280.0,711.0) size=(200.0,56.0) viewport=2560x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_check_updates found=1 text="Nach Update suchen" center=(1402.5,1006.0) size=(239.0,50.0) viewport=2560x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_options found=1 text="Optionen" center=(1280.0,927.0) size=(190.0,50.0) viewport=2560x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_options_camera found=1 text="Kamera  ·  3RD PERSON  ·  AN" center=(1266.0,615.0) size=(760.0,49.0) viewport=2560x1080 inside=1 down=1 up=1
+TITLE PROOF OPTIONS TOGGLE before=0 after=1 result=PASS
+UI PROOF CLICK tag=title_options_back found=1 text="Zurück" center=(1280.0,148.0) size=(180.0,56.0) viewport=2560x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_controls found=1 text="Steuerung" center=(1672.0,927.0) size=(190.0,50.0) viewport=2560x1080 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_controls_back found=1 text="Zurück" center=(1280.0,148.0) size=(180.0,56.0) viewport=2560x1080 inside=1 down=1 up=1
+TITLE PROOF DONE fails=0
+TITLE PROOF QUIT
+TITLE PROOF MENU READY
+UI PROOF CLICK tag=title_whatsnew_ok found=1 text="Schließen" center=(640.0,495.1) size=(213.1,58.6) viewport=1280x720 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_check_updates found=1 text="Nach Update suchen" center=(749.1,652.1) size=(214.2,50.6) viewport=1280x720 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_options found=1 text="Optionen" center=(640.0,573.1) size=(170.6,50.6) viewport=1280x720 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_options_camera found=1 text="Kamera  ·  3RD PERSON  ·  AN" center=(630.7,430.1) size=(764.6,31.3) viewport=1280x720 inside=1 down=1 up=1
+TITLE PROOF OPTIONS TOGGLE before=0 after=1 result=PASS
+UI PROOF CLICK tag=title_options_back found=1 text="Zurück" center=(640.0,130.9) size=(186.5,58.6) viewport=1280x720 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_controls found=1 text="Steuerung" center=(989.2,573.1) size=(170.6,50.6) viewport=1280x720 inside=1 down=1 up=1
+UI PROOF CLICK tag=title_controls_back found=1 text="Zurück" center=(640.0,130.9) size=(186.5,58.6) viewport=1280x720 inside=1 down=1 up=1
+TITLE PROOF DONE fails=0
+TITLE PROOF QUIT

@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -620,6 +621,12 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 		return FString();
 	}();
 	static const bool bWaveProofCatchUp = FParse::Param(FCommandLine::Get(), TEXT("ws2telegraphproofcatchup"));
+	static const float ProofSlowFactor = []()
+	{
+		float Value = 0.f;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2proofslowmo="), Value);
+		return Value >= 0.02f && Value < 1.f ? Value : 0.f;
+	}();
 	static const FString CrowdProofPrefix = []()
 	{
 		FString Value;
@@ -785,6 +792,14 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 			{
 				return;
 			}
+			// The closing catch-up pulse is captured under the proof slow motion.
+			// Skip earlier catch-up pulses so screenshot latency cannot consume
+			// the short beat before the second frame is requested.
+			if (bWaveKind && bCatchUp && ProofSlowFactor > 0.f
+				&& !FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), ProofSlowFactor, 0.005f))
+			{
+				return;
+			}
 			static const double WaveThresholds[4] = {0.04, 0.28, 0.50, 0.72};
 			static const double CatchUpThresholds[2] = {0.05, 0.50};
 			static const double CrowdThresholds[4] = {0.04, 0.26, 0.50, 0.74};
@@ -870,6 +885,12 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 							Capture.ShotIndex = 0;
 							Capture.NextAt = 0.0;
 							Capture.CompletedSerial = INDEX_NONE;
+							// Let the next beat move the player into its own framing again;
+							// the first beat may have vanished before all frames were caught.
+							if (bWaveKind)
+							{
+								bProofFrameMoveDone = false;
+							}
 						}
 						else
 						{

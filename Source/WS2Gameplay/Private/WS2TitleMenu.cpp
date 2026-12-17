@@ -115,18 +115,13 @@ namespace
 			// Show for 16 seconds, then unobtrusively recur once every 90 seconds.
 			if (FMath::Fmod(FPlatformTime::Seconds() - StartedAt, 90.0) >= 16.0) return Layer;
 			const FVector2D View = Geometry.GetLocalSize();
-			// Use the very same cover transform as the skyline. Place the card
-			// just above Ulrike's raised palm, not over the hand or navigation.
-			const FVector2D ArtSize(1536.0, 864.0);
-			const double Scale = FMath::Max(View.X / ArtSize.X, View.Y / ArtSize.Y);
-			const FVector2D Cover = ArtSize * Scale;
-			const FVector2D ArtOrigin = (View - Cover) * FVector2D(0.5, 0.30);
-			const FVector2D Palm = ArtOrigin + Cover * FVector2D(0.758, 0.420);
-			const double Module = Palm.Y >= 235.0 ? 3.0 : 2.0;
+			// Park the card in the top-right sky corner, clear of the title
+			// logo on the left and the character faces in the middle.
+			const double Module = View.Y >= 700.0 ? 3.0 : 2.0;
 			const double QrSize = Module * WS2AndroidDownloadQr::Size;
 			const FVector2D Size(QrSize + 50.0, QrSize + 45.0);
-			if (Palm.X < Size.X * 0.5 || Palm.X > View.X + Size.X * 0.5 || Palm.Y < Size.Y + 8.0) return Layer;
-			const FVector2D Card(FMath::Clamp(Palm.X - Size.X * 0.5, 8.0, View.X - Size.X - 8.0), Palm.Y - Size.Y - 6.0);
+			if (View.X < Size.X + 16.0 || View.Y < Size.Y + 16.0) return Layer;
+			const FVector2D Card(View.X - Size.X - 20.0, 16.0);
 			const FVector2D Origin = Card + FVector2D((Size.X - QrSize) * 0.5, 23.0);
 			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 			FSlateDrawElement::MakeBox(Elements, Layer,
@@ -485,12 +480,13 @@ namespace
 					  {FVector2f(0.f, Size.Y * 0.68f), FLinearColor(0.32f, 0.25f, 0.24f)},
 					  {FVector2f(0.f, Size.Y), FLinearColor(0.035f, 0.055f, 0.075f)} }, Orient_Vertical);
 			}
-			// Keep the centered navigation readable without hiding the skyline.
+			// Soft top and bottom shading keeps logo and dock readable while
+			// leaving the character group in the middle untouched.
 			FSlateDrawElement::MakeGradient(Elements, Layer + 1, Geometry.ToPaintGeometry(),
-				{ {FVector2f(0.f, 0.f), TitleInk.CopyWithNewOpacity(0.10f)},
-				  {FVector2f(0.f, Size.Y * 0.38f), FLinearColor(0.f, 0.f, 0.f, 0.f)},
+				{ {FVector2f(0.f, 0.f), TitleInk.CopyWithNewOpacity(0.16f)},
+				  {FVector2f(0.f, Size.Y * 0.30f), FLinearColor(0.f, 0.f, 0.f, 0.f)},
 				  {FVector2f(0.f, Size.Y * 0.72f), FLinearColor(0.f, 0.f, 0.f, 0.f)},
-				  {FVector2f(0.f, Size.Y), TitleInk.CopyWithNewOpacity(0.42f)} }, Orient_Vertical);
+				  {FVector2f(0.f, Size.Y), TitleInk.CopyWithNewOpacity(0.34f)} }, Orient_Vertical);
 			return Layer + 1;
 		}
 
@@ -1113,94 +1109,137 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 
 	const TAttribute<FText> UpdateCheckStatus = Actions.UpdateCheckStatus;
 	const TAttribute<FText> LoadStatus = Actions.LoadStatus;
-	const TSharedRef<SWidget> StartModes = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[ ButtonRow(Solo) ]
-		+ SVerticalBox::Slot().AutoHeight()[ ButtonRow(Multiplayer) ];
 	const TSharedRef<SWidget> TitleLogo = SNew(SWS2TitleLogo);
-
-	const TSharedRef<SWidget> Navigation = SNew(SSafeZone)
-		.Padding(FMargin(24.f, bTouch ? 18.f : 16.f))
-		.PadBottom(false)
+	const FVector2D TitleView = TitleViewportSize();
+	const bool bCompact = TitleView.Y < 560.0;
+	const float DockButtonHeight = bTouch ? (bCompact ? 64.f : 76.f) : (bCompact ? 38.f : 50.f);
+	const float PlateLogoW = bTouch ? (bCompact ? 230.f : 310.f) : (bCompact ? 260.f : 450.f);
+	const float PlateLogoH = bTouch ? (bCompact ? 72.f : 97.f) : (bCompact ? 81.f : 141.f);
+	// The main menu sits in a dock along the bottom edge so the character
+	// group in the new title artwork stays visible. Logo and studio mark move
+	// to the top-left corner over the skyline.
+	const auto DockButton = [DockButtonHeight](const TSharedRef<SButton>& Button) -> TSharedRef<SWidget>
+	{
+		return SNew(SBox).MinDesiredHeight(DockButtonHeight)[ Button ];
+	};
+	const auto DockRow = [&DockButton](std::initializer_list<TSharedRef<SButton>> Buttons) -> TSharedRef<SWidget>
+	{
+		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		int32 Index = 0;
+		const int32 Count = static_cast<int32>(Buttons.size());
+		for (const TSharedRef<SButton>& Button : Buttons)
+		{
+			const float Left = Index == 0 ? 0.f : 3.f;
+			const float Right = Index + 1 == Count ? 0.f : 3.f;
+			Row->AddSlot().FillWidth(1.f).Padding(Left, 0.f, Right, 0.f)[ DockButton(Button) ];
+			++Index;
+		}
+		return Row;
+	};
+	const TSharedRef<SWidget> LogoPlate = SNew(SBorder).BorderImage(TitlePanelBrush())
+		.Padding(FMargin(bTouch ? 12.f : 16.f, bTouch ? 7.f : 10.f))
 		[
-			SNew(SScrollBox)
-			.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
-			.NavigationDestination(EDescendantScrollDestination::Center)
-			+ SScrollBox::Slot()
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
-				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
-				.HAlign(HAlign_Center).VAlign(VAlign_Center)
+				SNew(SBox).WidthOverride(PlateLogoW).HeightOverride(PlateLogoH)[ TitleLogo ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 3.f, 0.f, 0.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(SBox).WidthOverride(bTouch ? 860.f : 600.f)
-					[
-						SNew(SBorder).BorderImage(TitlePanelBrush())
-						.Padding(FMargin(bTouch ? 28.f : 30.f, bTouch ? 18.f : 24.f))
-						[
-							SNew(SVerticalBox)
-							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
-							[
-								SNew(SBox).HeightOverride(bTouch ? 148.f : 150.f)[ TitleLogo ]
-							]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-							[ StartModes ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-							[ ButtonPair(Brandmauer, Fusion) ]
-							+ SVerticalBox::Slot().AutoHeight()
-							[ ButtonRow(Load) ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
-							[
-								SNew(STextBlock)
-								.Text(LoadStatus)
-								.Visibility_Lambda([LoadStatus]
-								{
-									return LoadStatus.Get(FText::GetEmpty()).IsEmpty()
-										? EVisibility::Collapsed : EVisibility::HitTestInvisible;
-								})
-								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 14.f, false); })
-								.Justification(ETextJustify::Center)
-								.ColorAndOpacity(TitleMuted)
-								.AutoWrapText(true)
-							]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 6.f)
-							[ ButtonPair(Options, HowToPlay) ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-							[ ButtonPair(Share, Controls) ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-							[ ButtonPair(WhatsNew, Exit) ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-							[ ButtonRow(CheckUpdates) ]
-							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
-							[
-								SNew(STextBlock).Text(UpdateCheckStatus)
-								.Visibility_Lambda([UpdateCheckStatus]
-								{
-									return UpdateCheckStatus.Get(FText::GetEmpty()).IsEmpty()
-										? EVisibility::Collapsed : EVisibility::HitTestInvisible;
-								})
-								.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 26.f : 14.f, false); })
-								.Justification(ETextJustify::Center)
-								.ColorAndOpacity(TitleMuted)
-								.AutoWrapText(true)
-							]
-							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
-							[
-								SNew(SHorizontalBox)
-								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-								[
-									SNew(STextBlock).Text(FText::FromString(StudioName))
-									.Justification(ETextJustify::Center)
-									.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 20.f : 13.f, false, false); })
-									.ColorAndOpacity(TitleMuted)
-								]
-								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 0.f, 0.f)
-								[
-									SNew(SBox).MinDesiredHeight(bTouch ? 44.f : 36.f)[ Credits ]
-								]
-							]
-						]
-					]
+					SNew(STextBlock).Text(FText::FromString(StudioName))
+					.Justification(ETextJustify::Center)
+					.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 19.f : 13.f, false, false); })
+					.ColorAndOpacity(TitleMuted)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+				[
+					SNew(SBox).MinDesiredHeight(bTouch ? 34.f : 26.f)[ Credits ]
 				]
 			]
 		];
+	const TSharedRef<SWidget> DockContent = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.05f).Padding(0.f, 0.f, 3.f, 0.f)[ DockButton(Solo) ]
+			+ SHorizontalBox::Slot().FillWidth(1.35f).Padding(3.f, 0.f, 3.f, 0.f)[ DockButton(Multiplayer) ]
+			+ SHorizontalBox::Slot().FillWidth(0.75f).Padding(3.f, 0.f, 0.f, 0.f)[ DockButton(Load) ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(LoadStatus)
+			.Visibility_Lambda([LoadStatus]
+			{
+				return LoadStatus.Get(FText::GetEmpty()).IsEmpty()
+					? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+			})
+			.Font_Lambda([bTouch, bCompact] { return WS2InterfaceStyle::Font(bTouch ? (bCompact ? 17.f : 20.f) : 13.f, false); })
+			.Justification(ETextJustify::Center)
+			.ColorAndOpacity(TitleMuted)
+			.AutoWrapText(true)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
+		[
+			DockRow({ Brandmauer, Fusion, Options, HowToPlay, Controls })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
+		[
+			DockRow({ Share, WhatsNew, CheckUpdates, Exit })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Text(UpdateCheckStatus)
+			.Visibility_Lambda([UpdateCheckStatus]
+			{
+				return UpdateCheckStatus.Get(FText::GetEmpty()).IsEmpty()
+					? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+			})
+			.Font_Lambda([bTouch, bCompact] { return WS2InterfaceStyle::Font(bTouch ? (bCompact ? 17.f : 20.f) : 13.f, false); })
+			.Justification(ETextJustify::Center)
+			.ColorAndOpacity(TitleMuted)
+			.AutoWrapText(true)
+		];
+	const TSharedRef<SWidget> MenuDock = SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+		.BorderBackgroundColor(TitleInk.CopyWithNewOpacity(0.86f))
+		.Padding(0.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+				.BorderBackgroundColor(TitleAccent.CopyWithNewOpacity(0.55f))
+				.Padding(0.f)
+				[ SNew(SBox).HeightOverride(2.f) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SSafeZone).PadTop(false).PadBottom(false)
+				.Padding(FMargin(bTouch ? 14.f : 24.f, bCompact ? 5.f : (bTouch ? 7.f : 9.f), bTouch ? 14.f : 24.f, bCompact ? 5.f : (bTouch ? 6.f : 7.f)))
+				[
+					SNew(SBox).HAlign(HAlign_Center)
+					.WidthOverride(TAttribute<FOptionalSize>::CreateLambda([bTouch]()
+					{
+						const FVector2D View = TitleViewportSize();
+						return FOptionalSize(FMath::Clamp(View.X - (bTouch ? 28.0 : 64.0), 280.0, bTouch ? 1240.0 : 1480.0));
+					}))
+					[ DockContent ]
+				]
+			]
+		];
+	const TSharedRef<SWidget> Navigation = SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
+		[
+			SNew(SSafeZone).Padding(FMargin(bTouch ? 14.f : 22.f, bCompact ? 6.f : (bTouch ? 10.f : 14.f), 0.f, 0.f))
+			[ LogoPlate ]
+		]
+		+ SOverlay::Slot().VAlign(VAlign_Bottom)
+		[ MenuDock ];
 	const TSharedRef<SWidget> Menu = SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
 		+ SOverlay::Slot()

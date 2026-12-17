@@ -1,3 +1,57 @@
+## Release 1.1.41 (17. Dezember 2026)
+
+Version 1.1.41 bringt ein neues Titelbild und ein neu angeordnetes
+Titelmenü: Das Gruppenbild mit dem Wiesbadener Team füllt den Hintergrund,
+das Menü liegt kompakt in drei Reihen am unteren Rand, Logo und Studio
+stehen oben links, der QR-Hinweis sitzt oben rechts; die Figuren bleiben
+frei sichtbar. Details:
+[Docs/Release-1.1.41.md](Docs/Release-1.1.41.md),
+[Docs/Release/v1.1.41/NOTIZEN.md](Docs/Release/v1.1.41/NOTIZEN.md),
+[Docs/Release/v1.1.41/evidence/INDEX.md](Docs/Release/v1.1.41/evidence/INDEX.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.41.zip` (SHA-256
+`9EAC91CD88A6DBA04657769F15A4D00556614626444C2F7FB732B19FBA885F37`,
+476.874.915 Bytes), Debug-Symbole (74.848.675 Bytes, SHA-256
+`8EA90E0D285617895281FC09FC67492CC086A38CA96D0F90569B32D78AD04DEA`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`CE5ED3E18CD3AB66F12A48AC07A11997F22B7F695B1E48DE91D40141292AA3DD`);
+Android-ARM64-APK `C:/WS2-Android-1.1.41/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `DBACA4F4493CE3E21E19F3E4DF4E7153E57976C6BD2DACBC263B245719CB3F23`,
+320.427.131 Bytes, Versionscode 58, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36; Spiegel `Dist/Android-1.1.41` und
+`Dist/WiesbadenSurvivors2-1.1.41-Android-arm64.apk`). Release-Build
+`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s` /
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.41 (not published)`
+(`Build/release_all_1.1.41_local.log`), Android `Android package verified`
+(`C:/WS2-Android-1.1.41/android-package.json`), Update-Simulation
+1.1.40 → 1.1.41 bestanden. Für Platz auf D: wurden alte Build-Ordner
+(`WS2-Update-Sim-1.1.30` bis `-33`, `WS2-Android-1.1.31` bis `-33`) nach
+`C:/WS2-Archive-Build` verschoben, nichts gelöscht.
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.41.log`), Exit 0, darunter
+`WS2.Movement.EnemyPassThrough`. Proof-Läufe gegen die finale Shipping-EXE
+(`Build/run_batch13.sh`, `Build/proof_1141_final/`): `WHATSNEW PROOF DONE
+fails=0` bei 1920×1080, 960×540 und 800×450 mit `closeInside=1`,
+Auto-Schließen `elapsed=19.9 solo=1 result=PASS`; Titel 16:9, 21:9 und
+1280×720 Touch `fails=0` (Dock-Buttons 50 px bzw. 50,6 px hoch); Kamera
+(`camera`, `camera_persist`, `camera_alley`), Telegraph (Welle 1 4/4,
+Welle 9 Schlussblock 2/2 `serial=193`, Beschwörer 4/4), Bosse (8/24) und
+HUD (8 Aufnahmen) bestanden. Wellen-, Kamera- und Boss-Lane liefen nach
+Timing-Schwankungen im Parallel-Lauf einzeln mit frischem Profil; alle
+Ergebnisse stammen von derselben finalen EXE. Evidence 79 Aufnahmen +
+7 Trace-Auszüge + `INDEX.md`. Python-Gates grün:
+`package_windows_release.py --verify/--check-docs/--check-reproducible`,
+`check_character_evidence.py`, `check_progression.py`, `check_lobby_ui.py`,
+`check_doves_and_darts.py`, `check_android_release.py --version 1.1.41`,
+`git diff --check`; `check_release_workflow.py` mit `GITHUB_TOKEN` →
+`RELEASE_WORKFLOW_PREFLIGHT_OK`.
+
+**Veröffentlicht:** Tag `v1.1.41` und Release
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.41;
+Ergebnis der Veröffentlichung und der Asset-Prüfung stehen nach dem Upload in
+`Build/release_all_1.1.41_publish.log` und `Build/release_all_1.1.41_verify.log`.
+
 ## Release 1.1.40 (17. Dezember 2026)
 
 Version 1.1.40 behebt die blockierte Bewegung: Spielfiguren bleiben nicht mehr

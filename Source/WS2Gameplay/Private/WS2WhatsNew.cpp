@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.41"),
+			{
+				TEXT("Neuer Titelbildschirm: Das Gruppenbild mit dem Wiesbadener Team steht im Mittelpunkt."),
+				TEXT("Das Menü liegt jetzt kompakt am unteren Rand; Logo und Studio stehen oben links, die Figuren bleiben sichtbar."),
+				TEXT("Der Android-Download-QR-Hinweis sitzt oben rechts in der Ecke und überdeckt keine Gesichter."),
+				TEXT("Alle Punkte aus 1.1.40 bleiben enthalten, darunter das Durchlaufen durch Gegner."),
+			}
+		},
+		{
 			TEXT("1.1.40"),
 			{
 				TEXT("Gegner blockieren die Spielfigur nicht mehr: Du läufst wieder durch Gegner hindurch und bleibst nicht an ihnen hängen."),
