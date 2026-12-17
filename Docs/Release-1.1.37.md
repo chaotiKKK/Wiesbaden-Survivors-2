@@ -144,10 +144,14 @@ Sidecar und in `SHA256SUMS.txt` bei.
 
 ## Veröffentlichung
 
-- Vorgesehen mit Tag `v1.1.37`:
-  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.37
-- Sieben Assets: Windows-ZIP, Android-APK, Debug-Symbole, Engine-Extras,
-  `.sha256`, `SHA256SUMS.txt` und Android-Sidecar.
+- `RELEASE_ALL_OK v1.1.37 published and verified (7 assets)`
+  (`Build/release_all_1.1.37_publish.log`, Exit 0).
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.37
+- Sieben Assets über die GitHub-API geprüft: Größe und SHA-256 stimmen mit den
+  lokalen Dateien überein (Windows-ZIP, Android-APK, Debug-Symbole,
+  Engine-Extras, `.sha256`, `SHA256SUMS.txt` und Android-Sidecar). Das Release
+  ist öffentlich (nicht mehr Draft) und wurde am 17. Dezember 2026
+  veröffentlicht.
 
 ## Bekannte Grenzen
 

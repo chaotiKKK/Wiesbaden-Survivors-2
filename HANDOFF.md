@@ -38,7 +38,10 @@ Vorwarnzeit-, Kern- und HUD-Text-Prüfungen. Boss-Texturen:
 für `Dist/Android-1.1.37` (Spiegel von `D:/WS2-Android-1.1.37`),
 `Build/check_release_workflow.out`.
 
-**Veröffentlichung:** vorbereitet für Tag `v1.1.37`; Upload ausstehend.
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.37 published and verified (7 assets)`
+(`Build/release_all_1.1.37_publish.log`, Exit 0; Windows, Android, Debug-Symbole,
+Engine-Extras und Prüfsummen). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.37
 
 ## Release 1.1.36 (17. Dezember 2026)
 

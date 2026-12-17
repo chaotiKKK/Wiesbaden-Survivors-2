@@ -79,7 +79,11 @@ wählbar und im Titelmenü gibt es wieder **Nach Update suchen**.
   320.406.723 Bytes, SHA-256
   `CBB1A58BC488CF406D90A715939C00FD21A3C9C2626E9E772EA25B714994C387`,
   Versionscode 54, `Android package verified`. Die Update-Simulation
-  1.1.36 → 1.1.37 ist bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+  1.1.36 → 1.1.37 ist bestanden (`RELEASE_ALL_LOCAL_OK`).
+- Veröffentlichung: `RELEASE_ALL_OK v1.1.37 published and verified (7 assets)`
+  (`Build/release_all_1.1.37_publish.log`, Exit 0); alle sieben Assets über
+  die GitHub-API mit Größe und SHA-256 geprüft. Release:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.37
 - Boss-Texturen: `python Art/scripts/gen_boss_textures.py` erzeugt 16 Texturen
   (`Art/Export/Bosses/boss_texture_manifest.json`), der Unreal-Import meldet
   `BOSS TEXTURE IMPORT OK textures=16` (`Build/boss_texture_import.log`).
