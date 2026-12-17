@@ -412,18 +412,18 @@
     "unlock": null
   },
   {
-    "id": "manni",
-    "name": "Kiosk-Manni",
-    "role": "Kiosk-Betreiber · Ökonom",
-    "col": "#ffb24a",
-    "col2": "#ffe08a",
-    "desc": "Der Mann hinter dem Kiosk am Kurhaus. Kennt jede Preistafel und jeden Drop — was er anpackt, das schließt er ab.",
+    "id": "david",
+    "name": "David",
+    "role": "Kumpel · Ökonom",
+    "col": "#6fb7ff",
+    "col2": "#b9dcff",
+    "desc": "Der Kumpel von nebenan in der grauen College-Jacke. Lässt sich von keiner Welle unterkriegen und teilt seinen Erfolg mit dem Team.",
     "skin": {
-      "build": "wide",
-      "head": "#e0c6a2",
-      "hat": "flatcap",
+      "build": "normal",
+      "head": "#e2c3a4",
+      "hat": "none",
       "prop": "none",
-      "chest": "#b24a2b"
+      "chest": "#8d8d86"
     },
     "stats": {
       "luck": 25,
@@ -434,9 +434,9 @@
     "startWeapon": "pistol",
     "ability": {
       "id": "kiosk",
-      "name": "Kiosk-Stoß",
+      "name": "Power-Paket",
       "cd": 15,
-      "desc": "Wirft eine Snack-Ladung mit Material. Nahe Teammitglieder erhalten Heilung und Angriffstempo."
+      "desc": "Wirft ein Power-Paket mit Material. Nahe Teammitglieder erhalten Heilung und Angriffstempo."
     },
     "synergy": {
       "cls": "primitive",

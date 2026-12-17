@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.42"),
+			{
+				TEXT("Neuer Charakter David ersetzt Kiosk-Manni: Der Kumpel in der grauen College-Jacke kämpft mit denselben Werten und der Fähigkeit „Power-Paket“."),
+				TEXT("David steht als 3D-Figur in der Arena und in der Heldendarstellung; seine Startwaffe bleibt die Dienstpistole."),
+				TEXT("Die Fähigkeit wirkt weiter wie bisher: Material, Heilung und Angriffstempo für nahe Teammitglieder."),
+				TEXT("Alle Punkte aus 1.1.41 bleiben enthalten, darunter der neue Titelbildschirm mit Gruppenbild."),
+			}
+		},
+		{
 			TEXT("1.1.41"),
 			{
 				TEXT("Neuer Titelbildschirm: Das Gruppenbild mit dem Wiesbadener Team steht im Mittelpunkt."),

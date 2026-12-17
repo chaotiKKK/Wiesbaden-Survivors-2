@@ -310,3 +310,36 @@ Ziel, 24 Knochen (Henry 66), die 93-Frame-Timeline `SK_<Name>_Anim` mit
   wurden in UE aus LOD0 erzeugt.
 * Kein Retarget auf das UE-Mannequin, kein Android-/Paketlauf in diesem
   Durchgang. Porträts, Titelbild, Audio Welle 2 und 1.1.13 bleiben unberührt.
+
+## Nachtrag 17. Dezember 2026: David (statische Figur, 1.1.42)
+
+David ersetzt Kiosk-Manni und ist die erste statische Heldfigur im Spiel. Die
+Quelle `model (17).glb` (Downloads, 63.038.672 Bytes, SHA-256
+`1FD9E2178F59FDF4D1EE24F6611ACE99CB35E2DD84A8DB9965AED9D987BAA741`) ist ein
+statisches Meshy-Mesh in T-Pose ohne Knochen und Animationen. Sie wird nicht
+geriggt, sondern für den statischen Heldenplatz aufbereitet:
+
+* `blender -b --python Art/scripts/prepare_david.py -- --input "<glb>"` senkt
+  die Arme um 74° um die Schultergelenke ab (Vertices ab `z >= 1,15 m`,
+  Überblendung `|x| = 0,165–0,265 m`), vereinfacht von 1.134.902 auf 11.800
+  Dreiecke, verkleinert die eingebettete Textur von 8192² auf 2048²
+  (`T_Base.png`) und exportiert `SM_David.fbx` mit 170 uu Höhe.
+* Dateien in `Art/Export/Invasion/Meshy/David/`: `SM_David.fbx` (644.860
+  Bytes, SHA-256
+  `EAC9105AA8D6F7D6B9511DE98F80E2533F15D5B2563326F9C1DBD1196B0D27F7`),
+  `T_Base.png` (6.146.550 Bytes, SHA-256
+  `48BFDA6E7318E933BD15008EE1F27EFDF0F31E01AFA9A54A18299A124E71C481`),
+  `blender-report.json`.
+* UE-Import: `UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -unattended
+  -nop4 -nosplash -NoLiveCoding -ExecCmds="Interchange.FeatureFlags.Import.FBX
+  0" -ExecutePythonScript="Tools/import_invasion.py" -ws2david`. Der Modus
+  `-ws2david` in `Tools/import_invasion.py` importiert das statische Mesh
+  (Budget 12.000 Dreiecke) mit `M_CharacterPBR` und `T_Base` (2048²) nach
+  `Content/Art/Invasion/Meshy/David/`; Bericht `Build/invasion-david-import.json`:
+  11.800 Dreiecke, Bounds Origin `(0.282, -0.954, 85.023)`, Extent
+  `(15.000, 42.525, 84.980)`.
+* Im Spiel: `WS2PlayerPawn.cpp` (`BuildVisual`) lädt `SM_David` für
+  `HeroId == "david"` mit 126 uu Höhe (Scale 0,741) auf `Body`; `HeroRig`
+  bleibt leer. `WS2HeroPreview.cpp` zeigt dieselbe Figur über die statische
+  Komponente `StaticCharacter`. Interne Fähigkeits-ID `kiosk` bleibt, der
+  Anzeigename ist „Power-Paket“.

@@ -589,6 +589,34 @@ void AWS2PlayerPawn::BuildVisual()
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const WS2::FHeroDef* Hero = Db.FindHero(HeroId);
 
+	// David ships as a single static Meshy mesh. It keeps the 126 uu hero
+	// height, faces local +X and needs no skeleton or VAT material.
+	if (HeroId == TEXT("david"))
+	{
+		if (UStaticMesh* DavidMesh = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/Art/Invasion/Meshy/David/SM_David.SM_David"), nullptr, LOAD_NoWarn))
+		{
+			Body->EmptyOverrideMaterials();
+			Body->SetStaticMesh(DavidMesh);
+			Body->SetForcedLodModel(1);
+			const FBoxSphereBounds Bounds = DavidMesh->GetBounds();
+			const float SourceHeight = FMath::Max(1.f, Bounds.BoxExtent.Z * 2.f);
+			const float UniformScale = 126.f / SourceHeight;
+			Body->SetRelativeScale3D(FVector(UniformScale));
+			Body->SetRelativeLocation(FVector(-Bounds.Origin.X, -Bounds.Origin.Y,
+				Bounds.BoxExtent.Z - Bounds.Origin.Z) * UniformScale);
+			HeroVat = nullptr;
+			BodyMid = nullptr;
+			bHeroHandPose = false;
+			HeroClip.Reset();
+			BodyCarryLocation = Body->GetRelativeLocation();
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("HERO VISUAL hero=%s mesh=%s static=1 height=126.0 scale=%.3f material=%s"),
+				*HeroId, *GetNameSafe(DavidMesh), UniformScale, *GetNameSafe(Body->GetMaterial(0))));
+			return;
+		}
+	}
+
 	UStaticMesh* HeroMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Heroes/Slice/SM_Leonidas.SM_Leonidas"));
 	const bool bSlice = HeroMesh != nullptr;
 	if (!HeroMesh)

@@ -17,7 +17,7 @@ import check_muzzle_proof as proof  # noqa: E402
 
 def make_valid_log() -> str:
     lines = [
-        "MUZZLE PROOF START real=0.000 arena=kurpark hero=manni world=1 weapons=45",
+        "MUZZLE PROOF START real=0.000 arena=kurpark hero=david world=1 weapons=45",
     ]
     for index in range(45):
         lines.append(

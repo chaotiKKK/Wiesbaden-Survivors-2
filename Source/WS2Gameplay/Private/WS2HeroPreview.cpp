@@ -249,6 +249,12 @@ bool SWS2HeroPreview::CreateStage()
 	Model->SetComponentTickEnabled(false);
 	Character = Model;
 
+	UStaticMeshComponent* Static = AddHeroPreviewComponent<UStaticMeshComponent>(*LocalStage, *Root, TEXT("PreviewStaticCharacter"));
+	ConfigureHeroPreviewMesh(*Static);
+	Static->SetVisibility(false);
+	Static->RegisterComponent();
+	StaticCharacter = Static;
+
 	UStaticMeshComponent* Held = AddHeroPreviewComponent<UStaticMeshComponent>(*LocalStage, *Root, TEXT("PreviewWeapon"));
 	ConfigureHeroPreviewMesh(*Held);
 	// The arena sun uses channel zero, even when the preview capture hides its geometry.
@@ -349,6 +355,58 @@ bool SWS2HeroPreview::ShowHero(const FString& Id)
 		Stand->SetRelativeLocation(FVector(0.0, 0.0, -5.0));
 		Stand->SetRelativeScale3D(FVector(0.76, 0.76, 0.075));
 	}
+	// David ships as a static Meshy mesh. The preview shows it with the same
+	// stage, height and camera as the rigged cast, without a held weapon.
+	if (Id == TEXT("david"))
+	{
+		if (UStaticMeshComponent* Static = StaticCharacter.Get())
+		{
+			if (UStaticMesh* StaticMesh = LoadObject<UStaticMesh>(nullptr,
+				TEXT("/Game/Art/Invasion/Meshy/David/SM_David.SM_David"), nullptr, LOAD_NoWarn))
+			{
+				Model->SetVisibility(false);
+				Held->SetVisibility(false);
+				const FBoxSphereBounds Bounds = StaticMesh->GetBounds();
+				const double Height = 126.0;
+				const double Scale = Height / FMath::Max(1.0, Bounds.BoxExtent.Z * 2.0);
+				Static->SetStaticMesh(StaticMesh);
+				Static->SetForcedLodModel(1);
+				Static->SetRelativeScale3D(FVector(Scale));
+				ModelBaseLocation = FVector(-Bounds.Origin.X, -Bounds.Origin.Y,
+					Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale;
+				Static->SetRelativeLocation(ModelBaseLocation);
+				Static->SetRelativeRotation(FRotator(0.0, 0.0, 0.0));
+				Static->SetVisibility(true);
+				if (USceneCaptureComponent2D* Camera = Capture.Get())
+				{
+					const FVector OrbitDirection = FVector(230.f, 110.f, 0.f).GetSafeNormal();
+					const double Distance = Height * 0.60 / FMath::Tan(FMath::DegreesToRadians(Camera->FOVAngle * 0.5f));
+					const FVector Position = OrbitDirection * Distance + FVector(0.0, 0.0, Height * 0.65);
+					Camera->SetRelativeLocation(Position);
+					Camera->SetRelativeRotation((FVector(0.0, 0.0, Height * 0.51) - Position).Rotation());
+				}
+				PreviewTimelineLength = 0.f;
+				bShowWeaponAction = false;
+				MotionTraceSamples = 0;
+				bSeparateClips = false;
+				bStaticHero = true;
+				SeparateIdleClip.Reset();
+				SeparateWalkClip.Reset();
+				SeparateRunClip.Reset();
+				MissingHint = FText::GetEmpty();
+				MissingTint = FLinearColor::White;
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("HERO PREVIEW hero=%s mesh=%s weapon=none grip=none visible=1 material=%s forwardYaw=0.0 static=1"),
+					*Id, *GetNameSafe(StaticMesh), *GetNameSafe(Static->GetMaterial(0))));
+				return true;
+			}
+		}
+	}
+	if (UStaticMeshComponent* Static = StaticCharacter.Get())
+	{
+		Static->SetVisibility(false);
+	}
+	bStaticHero = false;
 	const bool bAkanusak = Id == TEXT("akanusak");
 	// Mod figures carry a rig alias so the preview and the arena use the same body.
 	const FString Name = !Hero->Rig.IsEmpty() ? Hero->Rig : bAkanusak ? TEXT("Akanusak")
@@ -502,6 +560,20 @@ void SWS2HeroPreview::UpdatePose(float Seconds)
 	USkeletalMeshComponent* Model = Character.Get();
 	UStaticMeshComponent* Held = Weapon.Get();
 	USceneCaptureComponent2D* Camera = Capture.Get();
+	if (bStaticHero)
+	{
+		UStaticMeshComponent* Static = StaticCharacter.Get();
+		if (!Static || !Static->IsVisible() || !Camera)
+		{
+			return;
+		}
+		const double CameraYaw = Camera->GetRelativeLocation().Rotation().Yaw;
+		const double FacingYaw = CameraYaw - 18.0 + UserYaw;
+		Static->SetRelativeLocation(ModelBaseLocation + FVector(0.0, 0.0, 0.7 * FMath::Sin(Seconds * 1.25f)));
+		Static->SetRelativeRotation(FRotator(0.0, FacingYaw + 7.0 * FMath::Sin(Seconds * 0.68f), 0.0));
+		Camera->CaptureSceneDeferred();
+		return;
+	}
 	if (!Model || !Held || !Camera)
 	{
 		return;

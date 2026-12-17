@@ -1,0 +1,15 @@
+{
+  "asset": "SM_David.fbx",
+  "sourceTriangles": 1134902,
+  "triangles": 11800,
+  "texture": {
+    "Base": [
+      2048,
+      2048
+    ]
+  },
+  "sourceHeight": 1.7474217749841046,
+  "height": 1.7,
+  "loweredVertices": 147922,
+  "shoulderAngle": 74.0
+}

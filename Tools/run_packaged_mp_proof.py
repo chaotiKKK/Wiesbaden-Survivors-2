@@ -542,7 +542,7 @@ def run_role_client(args, peer_ip):
         client = launch(exe, [
             *side_common_args(window, args.join_timeout or min(window, 60.0)),
             "-ws2testjoin=%s" % peer_ip,
-            "-ws2hero=manni", "-ws2trace=%s" % trace,
+            "-ws2hero=david", "-ws2trace=%s" % trace,
         ])
         report["command"] = client.args
         report["pid"] = client.pid
@@ -689,7 +689,7 @@ def run_timeout_probe(args, bind_ip):
     try:
         client = launch(exe, [
             *side_common_args(window, join_timeout),
-            "-ws2testjoin=%s" % bind_ip, "-ws2hero=manni", "-ws2trace=%s" % trace,
+            "-ws2testjoin=%s" % bind_ip, "-ws2hero=david", "-ws2trace=%s" % trace,
         ])
         report["command"] = client.args
         report["pid"] = client.pid
@@ -996,7 +996,7 @@ limits:
         client_args += ["-ws2discover=1", "-ws2lanip=%s" % bind_ip]
     else:
         client_args += ["-ws2testjoin=%s" % join_ip]
-    client_args += ["-ws2hero=manni", "-ws2trace=%s" % client_trace]
+    client_args += ["-ws2hero=david", "-ws2trace=%s" % client_trace]
 
     report = {
         "schema": "ws2.packaged_mp_proof.v1",

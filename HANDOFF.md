@@ -1,3 +1,72 @@
+## Release 1.1.42 (17. Dezember 2026)
+
+Version 1.1.42 ersetzt Kiosk-Manni durch den neuen Charakter **David**.
+David trägt eine graue College-Jacke, dunkle Jeans und weiße Sneaker, steht
+als statische 3D-Figur in der Arena und behält Mannis Spielwerte, die
+Dienstpistole als Startwaffe und die Fähigkeitenmechanik; die Fähigkeit heißt
+jetzt **Power-Paket** (Material, Heilung und Angriffstempo für nahe
+Teammitglieder). Details:
+[Docs/Release-1.1.42.md](Docs/Release-1.1.42.md),
+[Docs/Release/v1.1.42/NOTIZEN.md](Docs/Release/v1.1.42/NOTIZEN.md),
+[Docs/Release/v1.1.42/evidence/INDEX.md](Docs/Release/v1.1.42/evidence/INDEX.md).
+
+**Figur:** `Art/scripts/prepare_david.py` erzeugt aus `model (17).glb`
+(63.038.672 Bytes, SHA-256
+`1FD9E2178F59FDF4D1EE24F6611ACE99CB35E2DD84A8DB9965AED9D987BAA741`) die
+Dateien `Art/Export/Invasion/Meshy/David/SM_David.fbx` (11.800 Dreiecke,
+170 uu, Arme um 74° abgesenkt) und `T_Base.png` (2048²); der Import läuft mit
+`Tools/import_invasion.py -ws2david` nach
+`Content/Art/Invasion/Meshy/David/SM_David.uasset` (+ `T_Base.uasset`,
+`M_CharacterPBR.uasset`). Im Spiel laden `WS2PlayerPawn.cpp` (`BuildVisual`,
+126 uu, Scale 0,741) und `WS2HeroPreview.cpp` (`StaticCharacter`) das statische
+Mesh; `WS2PlayerController.cpp` nutzt `david` als Standardheld in den
+Direkt-/Testwegen. Charakterdaten stehen in `Content/Data/characters.json` und
+`Data/characters.csv` (interne Fähigkeits-ID `kiosk` bleibt).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.42.zip` (SHA-256
+`30FF9CD82DFFCA5AA6BA6A283A6F7D541BC910A5F8C1A720AA975F9AC631AEED`,
+479.186.998 Bytes), Debug-Symbole (74.910.165 Bytes, SHA-256
+`548F61CF4B23BC7F517CE66801600A861720166F81C3B96B13250ACAC9B6BB73`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`FF7D694826E4AE15E8EE9209E109D9DC3DE1AA988469E0511AFA2B18F7D9B4D0`);
+Android-ARM64-APK `C:/WS2-Android-1.1.42/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `1620F72306BC6958CCBB1E0C917573EC7ADCD26DB9AA116DDEE1961FE9515C2F`,
+322.943.387 Bytes, Versionscode 59, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36; Spiegel `Dist/Android-1.1.42` und
+`Dist/WiesbadenSurvivors2-1.1.42-Android-arm64.apk`). Release-Build
+`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s` /
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.42 (not published)`
+(`Build/release_all_1.1.42_local.log`), Android `Android package verified`
+(`C:/WS2-Android-1.1.42/android-package.json`), Update-Simulation
+1.1.41 → 1.1.42 bestanden (Update-ZIP 580.981.096 Bytes, 30 Einträge).
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.42.log`), Exit 0. Proof-Läufe gegen die
+finale Shipping-EXE (`Build/run_batch14.sh`, `Build/proof_1142_final/`):
+`WHATSNEW PROOF DONE fails=0` bei 1920×1080, 960×540 und 800×450 mit
+`closeInside=1 heading=1`, Auto-Schließen `elapsed=19.9 solo=1 result=PASS`;
+Titel 16:9, 21:9 und 1280×720 Touch `fails=0`; Kamera (`camera`,
+`camera_persist`, `camera_alley`), Telegraph (Welle 1 4/4 `serial=5`,
+Welle 9 Schlussblock 2/2 `serial=207`, Beschwörer 4/4), Bosse (8/24) und HUD
+(8 Aufnahmen) bestanden. Titel 16:9 und Kamera beendeten ihren Parallel-Lauf
+nach bestandener Prüfung nicht im Zeitrahmen und wurden einzeln mit frischem
+Profil und Exit 0 wiederholt. David-Läufe mit `-ws2hero=david` (16:9
+`warmerdamm`, 21:9 `kurpark`, Exit 0) zeigen `HERO VISUAL hero=david
+mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR`,
+`PLAYER JOIN ... hero=david` und `RUN START ... hero=David`; Aufnahmen
+`david/david_hero.png` und `david/david_hero_wide.png` zeigen David mit HUD
+„David“ und Fähigkeit „Power-Paket“. Evidence 81 Aufnahmen + 8 Trace-Auszüge
++ `INDEX.md`. Python-Gates grün: `package_windows_release.py
+--verify/--check-docs/--check-reproducible`, `check_character_evidence.py`,
+`check_progression.py`, `check_lobby_ui.py`, `check_doves_and_darts.py`,
+`check_android_release.py --version 1.1.42`, `git diff --check`;
+`check_release_workflow.py` mit `GITHUB_TOKEN` →
+`RELEASE_WORKFLOW_PREFLIGHT_OK`.
+
+**Veröffentlicht:** Upload über `Tools/release_all.py` nach Push von Tag
+`v1.1.42`; Verifikation mit `--verify-only`. Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.42
+
 ## Release 1.1.41 (17. Dezember 2026)
 
 Version 1.1.41 bringt ein neues Titelbild und ein neu angeordnetes
@@ -3516,7 +3585,7 @@ Spielwirkung und Beschreibung der direkten Stat-Karten verwenden die kanonischen
 | Cyborg | Passiver Notstrom fängt einen tödlichen Treffer höchstens einmal pro Welle ab. Er stellt Basis 30 % der maximalen LP wieder her und löst eine Elektro-Nova aus. |
 | Rockstar | Verursacht einen radialen Stoß und erhält kurz Bewegungstempo. |
 | Greta | Zieht Gegner mit wiederholten Impulsen in eine Fläche, bremst und beschädigt sie. |
-| Kiosk-Manni | Wirft eine Snack-Ladung mit Material, Heilung und Angriffstempo im Zielbereich. |
+| David | Wirft ein Power-Paket mit Material, Heilung und Angriffstempo im Zielbereich. |
 | Ö | Betäubt und verlangsamt Gegner im Umkreis und verbessert das Angriffstempo naher Verbündeter. |
 | Blindgänger | Markiert eine Sprengfläche, die nach 0,82 s detoniert. |
 | Baustellen-Petra | Zieht ein einzelnes Ziel heran und löst eine Druckwelle am tatsächlich erreichten Ort aus. |

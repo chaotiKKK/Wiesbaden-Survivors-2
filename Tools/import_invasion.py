@@ -20,7 +20,7 @@ SAUCER_FINISHES = {
 }
 
 
-def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_materials=True, import_animation=True):
+def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_materials=True, import_animation=True, max_triangles=4000):
     directory = source_dir or ROOT / "Art" / "Export" / "Invasion"
     source = directory / f"{name}.fbx"
     task = ue.AssetImportTask()
@@ -68,7 +68,7 @@ def import_model(name, skeletal, source_dir=None, destination=DEST, use_fbx_mate
         report["seconds"] = animation.get_editor_property("sequence_length")
     else:
         report["triangles"] = mesh.get_num_triangles(0)
-        if not 0 < report["triangles"] <= 4000:
+        if not 0 < report["triangles"] <= max_triangles:
             raise RuntimeError(f"Static mesh exceeds mobile triangle budget: {report}")
     return report
 
@@ -225,6 +225,25 @@ def mesh_material(source, folder, mesh, name="M_CharacterPBR", texture_size=2048
 PBR_HEROES = {"Leonidas", "Sebastian", "scharfschuetze", "marleen", "oe"}
 
 
+def david_assets():
+    source = ROOT / "Art/Export/Invasion/Meshy/David"
+    folder = f"{DEST}/Meshy/David"
+    ASSETS.make_directory(folder)
+    # David is a static Meshy mesh. It shares the 11,800-triangle hero budget
+    # and the 2048 base map of the animated cast, but stays in one static mesh.
+    result = import_model("SM_David", False, source, folder, use_fbx_materials=False, max_triangles=12000)
+    mesh = ASSETS.load_asset(f"{folder}/SM_David")
+    result["material"] = mesh_material(source, folder, mesh, texture_size=2048, require_pbr=False)
+    bounds = mesh.get_bounds()
+    result["bounds"] = {"origin": [bounds.origin.x, bounds.origin.y, bounds.origin.z],
+                        "extent": [bounds.box_extent.x, bounds.box_extent.y, bounds.box_extent.z]}
+    if not ASSETS.save_loaded_asset(mesh):
+        raise RuntimeError("Could not save David's mesh")
+    if not ASSETS.save_directory(folder, only_if_is_dirty=True, recursive=True):
+        raise RuntimeError("Could not save David's materials")
+    return [result]
+
+
 def import_timeline(name, source, folder):
     mesh = ASSETS.load_asset(f"{folder}/{name}")
     skeleton = mesh.get_editor_property("skeleton")
@@ -374,12 +393,15 @@ marleen = "-ws2marleenassets" in command
 blades = "-ws2meshyblades" in command
 akanusak = "-ws2beta2akanusak" in command
 cast = "-ws2castupdate" in command
-if sum((supporting, meshy, saucer_palette, marleen, blades, akanusak, cast)) > 1:
+david = "-ws2david" in command
+if sum((supporting, meshy, saucer_palette, marleen, blades, akanusak, cast, david)) > 1:
     raise RuntimeError("Choose one Invasion import mode")
 if saucer_palette:
     results = [paint_saucer(ASSETS.load_asset(f"{DEST}/SM_InvaderSaucer"))]
 elif cast:
     results = cast_update()
+elif david:
+    results = david_assets()
 elif marleen:
     results = marleen_assets()
 elif blades:
@@ -402,7 +424,7 @@ else:
 if not saucer_palette and not blades and not akanusak:
     ASSETS.save_directory(DEST, only_if_is_dirty=True, recursive=True)
 suffix = ("akanusak" if akanusak else "blades" if blades else "marleen" if marleen else "saucer-palette" if saucer_palette
-          else "cast" if cast else "meshy" if meshy else "roster" if supporting else "base")
+          else "david" if david else "cast" if cast else "meshy" if meshy else "roster" if supporting else "base")
 report = ROOT / "Build" / f"invasion-{suffix}-import.json"
 report.parent.mkdir(parents=True, exist_ok=True)
 report.write_text(json.dumps(results, indent=2), encoding="utf-8")

@@ -2337,7 +2337,7 @@ void AWS2PlayerController::BeginPlay()
 	if (IsLocalController() && GetNetMode() == NM_Standalone && !GDirectLanJoinAttempted && !DirectJoin.IsEmpty())
 	{
 		GDirectLanJoinAttempted = true;
-		JoinLan(DirectJoin, CommandLineHero.IsEmpty() ? FString(TEXT("manni")) : CommandLineHero);
+		JoinLan(DirectJoin, CommandLineHero.IsEmpty() ? FString(TEXT("david")) : CommandLineHero);
 		return;
 	}
 
@@ -2359,12 +2359,12 @@ void AWS2PlayerController::BeginPlay()
 			// uses the lobby's arena choice.
 			FString TestArena = TEXT("kurpark");
 			FParse::Value(FCommandLine::Get(), TEXT("ws2arena="), TestArena);
-			HostLan(TEXT("manni"), TestArena);
+			HostLan(TEXT("david"), TestArena);
 		}
 		else if (FParse::Value(FCommandLine::Get(), TEXT("ws2testjoin="), TestJoin) && !TestJoin.IsEmpty())
 		{
 			GTestLinkStarted = true;
-			JoinLan(TestJoin, CommandLineHero.IsEmpty() ? FString(TEXT("manni")) : CommandLineHero);
+			JoinLan(TestJoin, CommandLineHero.IsEmpty() ? FString(TEXT("david")) : CommandLineHero);
 		}
 	}
 	int32 ShopSoloProof = 0;
@@ -2375,7 +2375,7 @@ void AWS2PlayerController::BeginPlay()
 		GTestLinkStarted = true;
 		FString Arena = TEXT("warmerdamm");
 		FParse::Value(FCommandLine::Get(), TEXT("ws2arena="), Arena);
-		StartSolo(CommandLineHero.IsEmpty() ? FString(TEXT("manni")) : CommandLineHero, Arena);
+		StartSolo(CommandLineHero.IsEmpty() ? FString(TEXT("david")) : CommandLineHero, Arena);
 	}
 	if (bPauseVerify && !GTestPauseStarted)
 	{
@@ -8044,7 +8044,7 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 			{
 				if (AWS2PlayerController* Controller = WeakThis.Get())
 				{
-					Controller->JoinLan(Target, TEXT("manni"));
+					Controller->JoinLan(Target, TEXT("david"));
 				}
 			}
 		},

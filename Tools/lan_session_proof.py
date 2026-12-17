@@ -228,7 +228,7 @@ def run_session(exe, bind_ip, port=7777, host_window=170.0, late_join=12.0, soak
         report["phases"]["lateJoinDelay"] = late_join
         client1 = mp.launch(exe, [
             *mp.side_common_args(host_window + 60.0, 120.0),
-            "-ws2discover=1", "-ws2hero=manni", "-ws2trace=%s" % traces["client1"],
+            "-ws2discover=1", "-ws2hero=david", "-ws2trace=%s" % traces["client1"],
         ])
         report["pids"]["client1"] = client1.pid
         report["commands"]["client1"] = client1.args
@@ -1681,7 +1681,7 @@ def run_host_restart(exe, bind_ip, port=7777, play_before_kill=20.0, restart_del
             raise RuntimeError("first host did not bind %s" % endpoint)
         time.sleep(2.0)
         client = mp.launch(exe, [
-            *mp.side_common_args(client_window, 90.0), "-ws2discover=1", "-ws2hero=manni",
+            *mp.side_common_args(client_window, 90.0), "-ws2discover=1", "-ws2hero=david",
             "-ws2reconnectwindow=180", "-ws2trace=%s" % traces["client"],
         ])
         report["pids"]["client"] = client.pid
@@ -1991,7 +1991,7 @@ def run_host_loss(exe, bind_ip, port=7777, host_window=25.0, trace_dir=None, rep
             raise RuntimeError("host did not bind %s" % endpoint)
         time.sleep(3.0)
         client = mp.launch(exe, [
-            *mp.side_common_args(120.0, 60.0), "-ws2discover=1", "-ws2hero=manni",
+            *mp.side_common_args(120.0, 60.0), "-ws2discover=1", "-ws2hero=david",
             "-ws2reconnectwindow=12", "-ws2trace=%s" % client_trace,
         ])
         report["pids"]["client"] = client.pid

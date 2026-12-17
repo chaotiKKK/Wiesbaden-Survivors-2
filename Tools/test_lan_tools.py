@@ -193,7 +193,7 @@ class LanToolTests(unittest.TestCase):
 
     def test_two_player_evaluation_passes_baseline(self):
         host = [
-            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            "PLAYER JOIN slot=1 name=client hero=david pawn=p2 players=2",
             *self._complete_lines("HOST"),
         ]
         client = [
@@ -207,7 +207,7 @@ class LanToolTests(unittest.TestCase):
 
     def test_packet_loss_evaluation_requires_drops_and_forwarding(self):
         host = [
-            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            "PLAYER JOIN slot=1 name=client hero=david pawn=p2 players=2",
             *self._complete_lines("HOST"),
         ]
         client = [
@@ -229,7 +229,7 @@ class LanToolTests(unittest.TestCase):
 
     def test_latency_evaluation_requires_delayed_packets(self):
         host = [
-            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            "PLAYER JOIN slot=1 name=client hero=david pawn=p2 players=2",
             *self._complete_lines("HOST"),
         ]
         client = [
@@ -251,7 +251,7 @@ class LanToolTests(unittest.TestCase):
     def test_late_join_requires_run_start_before_client_join(self):
         host = [
             "RUN START players=1 full=0 arena=kurpark hero=Leonidas",
-            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            "PLAYER JOIN slot=1 name=client hero=david pawn=p2 players=2",
             *self._complete_lines("HOST"),
         ]
         client = [
@@ -264,7 +264,7 @@ class LanToolTests(unittest.TestCase):
         self.assertTrue(result["checks"]["late_join_after_run_start"])
 
         early_host = [
-            "PLAYER JOIN slot=1 name=client hero=manni pawn=p2 players=2",
+            "PLAYER JOIN slot=1 name=client hero=david pawn=p2 players=2",
             "RUN START players=2 full=0 arena=kurpark hero=Leonidas",
             *self._complete_lines("HOST"),
         ]
@@ -275,9 +275,9 @@ class LanToolTests(unittest.TestCase):
     def test_reconnect_evaluation_passes_after_rejoin(self):
         host = [
             "PLAYER JOIN slot=0 name=host hero=leonidas pawn=p1 players=1",
-            "PLAYER JOIN slot=1 name=client1 hero=manni pawn=p2 players=2",
+            "PLAYER JOIN slot=1 name=client1 hero=david pawn=p2 players=2",
             "LOGOUT client1 pawn=1 players=1",
-            "PLAYER JOIN slot=1 name=client2 hero=manni pawn=p3 players=2",
+            "PLAYER JOIN slot=1 name=client2 hero=david pawn=p3 players=2",
             *self._complete_lines("HOST"),
         ]
         client = self._complete_lines("CLIENT")

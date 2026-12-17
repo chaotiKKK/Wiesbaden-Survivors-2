@@ -423,7 +423,7 @@ def main() -> int:
                 "-ws2invuln=1",
             ]
             host_args = [*common, "-ws2testhost=1", f"-ws2trace={host_trace}"]
-            client_args = [*common, f"-ws2testjoin={lan_ip}", "-ws2hero=manni", f"-ws2trace={client_trace}"]
+            client_args = [*common, f"-ws2testjoin={lan_ip}", "-ws2hero=david", f"-ws2trace={client_trace}"]
             entrypoint = "shipping"
         else:
             exe = args.editor_exe
@@ -443,7 +443,7 @@ def main() -> int:
                 "-ws2invuln=1",
             ]
             host_args = [*common, "-ws2testhost=1", f"-ws2trace={host_trace}", f"-abslog={host_log}"]
-            client_args = [*common, f"-ws2testjoin={lan_ip}", "-ws2hero=manni", f"-ws2trace={client_trace}", f"-abslog={client_log}"]
+            client_args = [*common, f"-ws2testjoin={lan_ip}", "-ws2hero=david", f"-ws2trace={client_trace}", f"-abslog={client_log}"]
             entrypoint = "editor"
 
         report["execution"] = {

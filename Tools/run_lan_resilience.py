@@ -277,7 +277,7 @@ def evaluate_two_player(name, host_lines, client_lines, host_exit, client_exit,
         run_start = next((i for i, line in enumerate(host_lines)
                           if "RUN START" in line), None)
         client_join = next((i for i, line in enumerate(host_lines)
-                            if "PLAYER JOIN" in line and "hero=manni" in line), None)
+                            if "PLAYER JOIN" in line and "hero=david" in line), None)
         checks["late_join_after_run_start"] = (
             run_start is not None and client_join is not None and run_start < client_join)
     if proxy_stats is not None:
@@ -390,7 +390,7 @@ def run_two_player_scenario(name, exe, bind_ip, *,
         client = launch(exe, [
             *side_common_args(client_window),
             "-ws2testjoin=%s" % target_for_client,
-            "-ws2hero=manni",
+            "-ws2hero=david",
             "-ws2trace=%s" % client_trace,
         ])
 
@@ -472,7 +472,7 @@ def run_reconnect_scenario(name, exe, bind_ip, host_window=90.0):
         client1 = launch(exe, [
             *side_common_args(40.0),
             "-ws2testjoin=%s" % bind_ip,
-            "-ws2hero=manni",
+            "-ws2hero=david",
             "-ws2trace=%s" % client1_trace,
         ])
         deadline = time.monotonic() + 70.0
@@ -487,7 +487,7 @@ def run_reconnect_scenario(name, exe, bind_ip, host_window=90.0):
         client2 = launch(exe, [
             *side_common_args(40.0),
             "-ws2testjoin=%s" % bind_ip,
-            "-ws2hero=manni",
+            "-ws2hero=david",
             "-ws2trace=%s" % client2_trace,
         ])
         deadline = time.monotonic() + 70.0

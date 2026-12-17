@@ -653,18 +653,18 @@ class WaveCadenceProofTest(unittest.TestCase):
 
     def test_rejects_retravel_using_a_different_hero(self):
         observed = _wave_trace(
-            _WAVE_JOIN, _WAVE_START, _WAVE_RUN, _WAVE_JOIN.replace("sylvia", "manni"), _WAVE_START,
-            _WAVE_RUN.replace("Sylvia", "Kiosk-Manni"), *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES,
+            _WAVE_JOIN, _WAVE_START, _WAVE_RUN, _WAVE_JOIN.replace("sylvia", "david"), _WAVE_START,
+            _WAVE_RUN.replace("Sylvia", "David"), *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES,
         )
         with self.assertRaisesRegex(RuntimeError, "expected one solo run"):
             run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
 
     def test_rejects_wrong_authority_hero_even_if_title_preview_is_sylvia(self):
         observed = _wave_trace(
-            _WAVE_JOIN.replace("sylvia", "manni"), _WAVE_START, _WAVE_RUN.replace("Sylvia", "Kiosk-Manni"),
+            _WAVE_JOIN.replace("sylvia", "david"), _WAVE_START, _WAVE_RUN.replace("Sylvia", "David"),
             "HERO PREVIEW hero=sylvia mesh=SK_Sylvia", *_WAVE_WARNINGS, _WAVE_EDGE, *_WAVE_RELEASES,
         )
-        with self.assertRaisesRegex(RuntimeError, "authority hero.*manni"):
+        with self.assertRaisesRegex(RuntimeError, "authority hero.*david"):
             run_ue59_comparison.wave_scene_evidence(observed, "warmerdamm", "sylvia")
 
     def test_counts_edge_fallback_without_claiming_visible_world_warning(self):

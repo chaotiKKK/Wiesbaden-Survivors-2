@@ -46,6 +46,7 @@ private:
 	TWeakObjectPtr<USceneCaptureComponent2D> Capture;
 	TWeakObjectPtr<USkeletalMeshComponent> Character;
 	TWeakObjectPtr<USkeletalMeshComponent> Companion;
+	TWeakObjectPtr<UStaticMeshComponent> StaticCharacter;
 	TWeakObjectPtr<UStaticMeshComponent> Weapon;
 	TWeakObjectPtr<UStaticMeshComponent> Pedestal;
 	TAttribute<FString> HeroId;
@@ -77,6 +78,7 @@ private:
 	bool bHasModel = false;
 	bool bShowWeaponAction = false;
 	bool bMeleeWeapon = false;
+	bool bStaticHero = false;
 	FText MissingHint;
 	FLinearColor MissingTint = FLinearColor(0.10f, 0.30f, 0.37f, 0.85f);
 };

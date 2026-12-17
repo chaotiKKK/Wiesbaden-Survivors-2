@@ -1,0 +1,11 @@
+HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+PLAYER JOIN slot=0 name=WS2PlayerController_2147482397 hero=david pawn=WS2PlayerPawn_2147482143 players=1 mod=0
+RUN START players=1 full=1 arena=warmerdamm hero=David run=1FDF780B47E0953C4F25A8A18474CA3E serial=1
+HUD PROOF STATE stress= viewport=1920x1080 path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_1142_final/david/david_hero.png wave=1 incoming=0 next=0.00 catchUpIncoming=0 catchUpPulse=0 enemies=13/13 kills=0 materials=46 fps=449 bossAlive=0 bossName= warnings="" catchUp="" enemyText="13 / max 13"
+HUD PROOF DONE
+HUD PROOF DONE
+HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+PLAYER JOIN slot=0 name=WS2PlayerController_2147482397 hero=david pawn=WS2PlayerPawn_2147482191 players=1 mod=0
+RUN START players=1 full=1 arena=kurpark hero=David run=4403005043D44B3327CCFF803D0EC356 serial=1
+HUD PROOF DONE
+HUD PROOF DONE
