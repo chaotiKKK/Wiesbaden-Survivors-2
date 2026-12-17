@@ -8,6 +8,7 @@ namespace
 	constexpr int32 TierTwoWave = 4;
 	constexpr int32 TierThreeWave = 8;
 	constexpr int32 TierFourWave = 13;
+	constexpr int32 TierFiveWave = 16;
 	constexpr int32 EarlyWeaponPriceCeiling = 80;
 	constexpr int32 MaxSynergyWeightBonus = 3;
 	constexpr float MaxItemLuck = 100.f;
@@ -22,7 +23,8 @@ namespace
 
 	int32 TierCeiling(int32 Wave)
 	{
-		return (Wave >= TierTwoWave ? 1 : 0) + (Wave >= TierThreeWave ? 1 : 0) + (Wave >= TierFourWave ? 1 : 0);
+		return (Wave >= TierTwoWave ? 1 : 0) + (Wave >= TierThreeWave ? 1 : 0)
+			+ (Wave >= TierFourWave ? 1 : 0) + (Wave >= TierFiveWave ? 1 : 0);
 	}
 
 	int32 WeaponWeight(const WS2::FWeaponDef& Weapon, const WS2::FWeaponDef* Starter)
@@ -85,15 +87,21 @@ namespace
 		return BaseWeight * (100 + Luck * RaritySteps);
 	}
 
-	int32 WeaponPrice(int32 CatalogPrice, int32 Tier, int32 Wave)
-	{
-		// Catalog prices roughly double with each tier. Normalize that growth before
-		// adding the merchant's established tier and wave progression.
-		const int32 Divisor = 2 << Tier;
-		const int32 NormalizedPrice = CatalogPrice / Divisor + (CatalogPrice % Divisor != 0 ? 1 : 0);
-		const int32 Core = CatalogPrice > 0 ? FMath::Max(8, NormalizedPrice) : 12;
-		return Core + Tier * 6 + Wave * 2;
-	}
+}
+
+int32 WS2MerchantDraw::WeaponShopPrice(int32 CatalogPrice, int32 Tier, int32 Wave)
+{
+	// Catalog prices roughly double with each tier. Normalize that growth before
+	// adding the merchant's established tier and wave progression.
+	const int32 Divisor = 2 << Tier;
+	const int32 NormalizedPrice = CatalogPrice / Divisor + (CatalogPrice % Divisor != 0 ? 1 : 0);
+	const int32 Core = CatalogPrice > 0 ? FMath::Max(8, NormalizedPrice) : 12;
+	return Core + Tier * 6 + Wave * 2;
+}
+
+int32 WS2MerchantDraw::SecondaryWeaponRefund(int32 Tier)
+{
+	return 6 + 4 * FMath::Clamp(Tier, 0, 4);
 }
 
 TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGuid& RunId, int32 Wave,
@@ -157,10 +165,10 @@ TArray<FWS2ShopOffer> WS2MerchantDraw::Draw(const WS2::FDatabase& Db, const FGui
 		Offer.Tier = Candidate.OwnedTier != INDEX_NONE ? Candidate.Tiers.Last()
 			: Candidate.Tiers[Rng.RangeI(0, Candidate.Tiers.Num() - 1)];
 		Offer.Label = Candidate.Def->Name;
-		Offer.Cost = WeaponPrice(Candidate.Def->Tiers[Offer.Tier].Price, Offer.Tier, Wave);
+		Offer.Cost = WeaponShopPrice(Candidate.Def->Tiers[Offer.Tier].Price, Offer.Tier, Wave);
 	};
 	const FWeaponCandidate* Upgrade = nullptr;
-	if (Wave == TierTwoWave || Wave == TierThreeWave || Wave == TierFourWave)
+	if (Wave == TierTwoWave || Wave == TierThreeWave || Wave == TierFourWave || Wave == TierFiveWave)
 	{
 		Upgrade = Weapons.FindByPredicate([Starter](const FWeaponCandidate& Candidate)
 		{

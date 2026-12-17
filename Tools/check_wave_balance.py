@@ -1014,8 +1014,8 @@ def ttk_enemy(enemy: dict, weapon: dict, wave: int, curve: Curve) -> float:
 
 
 def wave_pistol_tier(wave: int) -> int:
-    # Same unlock cadence as the campaign: T0 start, then T1/T2/T3.
-    return 0 if wave < 4 else 1 if wave < 8 else 2 if wave < 13 else 3
+    # Same unlock cadence as the campaign: T0 start, then T1/T2/T3/T4.
+    return 0 if wave < 4 else 1 if wave < 8 else 2 if wave < 13 else 3 if wave < 16 else 4
 
 
 def main() -> int:

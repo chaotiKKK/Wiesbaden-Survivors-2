@@ -31,6 +31,7 @@
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
+#include "WS2MerchantDraw.h"
 #include "WS2Progression.h"
 #include "WS2SaveGame.h"
 #include "WS2WaveDirector.h"
@@ -448,7 +449,7 @@ FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
 			Result.RecipeName = Recipe->Name;
 		}
 		// A secondary always yields less than the lowest merchant price for its tier.
-		if (Slot > 0 && Equipped->GetFusionDonors().IsEmpty()) Result.Refund = 6 + 4 * FMath::Clamp(Result.Tier, 0, 3);
+		if (Slot > 0 && Equipped->GetFusionDonors().IsEmpty()) Result.Refund = WS2MerchantDraw::SecondaryWeaponRefund(Result.Tier);
 	}
 	return Result;
 }

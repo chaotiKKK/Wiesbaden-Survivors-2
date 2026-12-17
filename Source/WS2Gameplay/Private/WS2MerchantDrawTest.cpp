@@ -31,6 +31,7 @@ bool FWS2MerchantDrawTest::RunTest(const FString& Parameters)
 	bool bRerollDiffers = false;
 	bool bCanChooseOtherClass = false;
 	bool bLaterHasTierFour = false;
+	bool bLaterHasTierFive = false;
 	for (uint32 Sample = 1; Sample <= 64; ++Sample)
 	{
 		const FGuid RunId(Sample, 0x9E3779B9u, 0x85EBCA6Bu, Sample ^ 0xC2B2AE35u);
@@ -57,8 +58,9 @@ bool FWS2MerchantDrawTest::RunTest(const FString& Parameters)
 		const TArray<FWS2ShopOffer> WaveFour = WS2MerchantDraw::Draw(Db, RunId, 4, 0, 0, Starter, CanBuy, OwnedTier);
 		const TArray<FWS2ShopOffer> WaveEight = WS2MerchantDraw::Draw(Db, RunId, 8, 0, 0, Starter, CanBuy, OwnedTier);
 		const TArray<FWS2ShopOffer> WaveThirteen = WS2MerchantDraw::Draw(Db, RunId, 13, 0, 0, Starter, CanBuy, OwnedTier);
+		const TArray<FWS2ShopOffer> WaveSixteen = WS2MerchantDraw::Draw(Db, RunId, 16, 0, 0, Starter, CanBuy, OwnedTier);
 		if (!TestEqual(TEXT("a progression board fills four slots"), WaveFour.Num(), 4)
-			|| WaveEight.IsEmpty() || WaveThirteen.IsEmpty()) return false;
+			|| WaveEight.IsEmpty() || WaveThirteen.IsEmpty() || WaveSixteen.IsEmpty()) return false;
 		TestTrue(TEXT("a milestone offer can upgrade the starter with its current tier visible"),
 			WaveFour[0].Id == Starter->Id && WaveFour[0].Tier == 1 && WaveFour[0].CurrentWeaponTier == 0);
 		TestTrue(TEXT("the next milestone opens tier III"), WaveEight[0].Tier == 2);
@@ -71,6 +73,8 @@ bool FWS2MerchantDrawTest::RunTest(const FString& Parameters)
 			Full[0].Id == Starter->Id && Full[1].Kind == TEXT("item") && Full[2].Kind == TEXT("item") && Full[3].Kind == TEXT("item")
 			&& Full[1].Id != Full[2].Id && Full[1].Id != Full[3].Id && Full[2].Id != Full[3].Id);
 		bLaterHasTierFour |= WaveThirteen[0].Tier == 3;
+		bLaterHasTierFive |= WaveSixteen[0].Id == Starter->Id && WaveSixteen[0].Tier == 4
+			&& WaveSixteen[0].CurrentWeaponTier == 0;
 		bCanChooseOtherClass |= !Offered->Classes.Contains(TEXT("elemental")) && !Offered->Classes.Contains(TEXT("support"));
 	}
 	TestTrue(TEXT("starts vary across runs"), InitialBoards.Num() > 32);
@@ -78,6 +82,7 @@ bool FWS2MerchantDrawTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("a personal reroll can change the draw"), bRerollDiffers);
 	TestTrue(TEXT("other weapon classes are available"), bCanChooseOtherClass);
 	TestTrue(TEXT("all tiers are accessible later"), bLaterHasTierFour);
+	TestTrue(TEXT("the wave sixteen milestone opens tier five"), bLaterHasTierFive);
 	return true;
 }
 
@@ -141,12 +146,42 @@ bool FWS2MerchantHeroWeaponsTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("catalog holds hero-bound weapons"), Bound.Num() >= 1);
 	TestTrue(TEXT("catalog holds general weapons"), GeneralWeapons > 0);
+	const auto EveryTierReachable = [&Db](const FString& HeroId)
+	{
+		constexpr int32 TierUnlockWave[] = { 1, 4, 8, 13, 16 };
+		WS2MerchantDraw::FOfferBias Bias;
+		Bias.HeroId = HeroId;
+		for (const WS2::FWeaponDef& Weapon : Db.Weapons)
+		{
+			if (!Weapon.RequiredHero.IsEmpty() && Weapon.RequiredHero != HeroId) continue;
+			for (int32 Tier = 0; Tier < 5; ++Tier)
+			{
+				if (!Weapon.Tiers.IsValidIndex(Tier)) return false;
+				const int32 Wave = Tier < 3 && Weapon.Tiers[0].Price > 80 ? 8 : TierUnlockWave[Tier];
+				const TArray<FWS2ShopOffer> Offers = WS2MerchantDraw::Draw(Db, FGuid(19, 23, 29, 31),
+					Wave, 0, 0, nullptr,
+					[&Weapon, Tier](const WS2::FWeaponDef& Candidate, int32 CandidateTier)
+					{
+						return Candidate.Id == Weapon.Id && CandidateTier == Tier;
+					},
+					[](const WS2::FWeaponDef&) { return INDEX_NONE; }, Bias);
+				if (!Offers.ContainsByPredicate([&Weapon, Tier](const FWS2ShopOffer& Offer)
+				{
+					return Offer.Kind == TEXT("weapon") && Offer.Id == Weapon.Id && Offer.Tier == Tier;
+				}))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	};
 
 	// General context: no hero weapon appears, all general ones do.
 	{
 		const TPair<TSet<FString>, TSet<FString>> Seen = SeenForHero(FString());
 		TestEqual(TEXT("empty hero reaches all general weapons"), Seen.Key.Num(), GeneralWeapons);
-		TestEqual(TEXT("empty hero reaches all general tiers"), Seen.Value.Num(), GeneralTiers);
+		TestTrue(TEXT("empty hero reaches all general tiers"), EveryTierReachable(FString()));
 		for (const WS2::FWeaponDef* Weapon : Bound)
 		{
 			TestFalse(TEXT("empty hero never sees a hero-bound weapon"), Seen.Key.Contains(Weapon->Id));
@@ -159,7 +194,7 @@ bool FWS2MerchantHeroWeaponsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("bound hero exists in the data"), Db.FindHero(HeroId) != nullptr);
 		const TPair<TSet<FString>, TSet<FString>> Seen = SeenForHero(HeroId);
 		TestEqual(TEXT("own hero reaches general plus own weapons"), Seen.Key.Num(), GeneralWeapons + HeroWeapons.FindRef(HeroId));
-		TestEqual(TEXT("own hero reaches general plus own tiers"), Seen.Value.Num(), GeneralTiers + HeroTiers.FindRef(HeroId));
+		TestTrue(TEXT("own hero reaches general plus own tiers"), EveryTierReachable(HeroId));
 		TestTrue(TEXT("own hero sees its bound weapon"), Seen.Key.Contains(Weapon->Id));
 		for (const WS2::FWeaponDef* Other : Bound)
 		{
@@ -179,7 +214,7 @@ bool FWS2MerchantGiftblickTest::RunTest(const FString& Parameters)
 	const WS2::FWeaponDef* Giftblick = Db.FindWeapon(TEXT("giftblick"));
 	const WS2::FWeaponDef* Darts = Db.FindWeapon(TEXT("dart"));
 	if (!TestNotNull(TEXT("Giftblick"), Giftblick) || !TestNotNull(TEXT("Darts"), Darts)) return false;
-	TestEqual(TEXT("Giftblick has four tiers"), Giftblick->Tiers.Num(), 4);
+	TestEqual(TEXT("Giftblick has five tiers"), Giftblick->Tiers.Num(), 5);
 	TestEqual(TEXT("Giftblick belongs to Sylvia"), Giftblick->RequiredHero, FString(TEXT("sylvia")));
 	const auto CanBuy = [Darts](const WS2::FWeaponDef& Weapon, int32 Tier) { return &Weapon != Darts || Tier > 0; };
 	const auto Owned = [Darts](const WS2::FWeaponDef& Weapon) { return &Weapon == Darts ? 0 : INDEX_NONE; };
@@ -230,18 +265,21 @@ bool FWS2MerchantWeaponPriceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("legendary weapons are not sold in the opening waves"), PriceAt(TEXT("leg_rheingold"), 0, 4), INDEX_NONE);
 	TestEqual(TEXT("legendary entry price at wave eight"), PriceAt(TEXT("leg_rheingold"), 0, 8), 61);
 	TestEqual(TEXT("legendary tier IV price at wave thirteen"), PriceAt(TEXT("leg_rheingold"), 3, 13), 89);
+	TestEqual(TEXT("legendary tier V price at wave sixteen"), PriceAt(TEXT("leg_rheingold"), 4, 16), 101);
 
-	TArray<int32> OpeningPrices, WaveFourTierTwoPrices;
-	constexpr int32 FirstTierWave[] = { 1, 4, 8, 13 };
+	TArray<int32> OpeningPrices, WaveFourTierTwoPrices, TierFivePrices;
+	constexpr int32 FirstTierWave[] = { 1, 4, 8, 13, 16 };
 	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
 	{
 		for (int32 Tier = 0; Tier < UE_ARRAY_COUNT(FirstTierWave) && Weapon.Tiers.IsValidIndex(Tier); ++Tier)
 		{
 			const int32 FirstWave = Weapon.Tiers[0].Price > 80 ? FMath::Max(8, FirstTierWave[Tier]) : FirstTierWave[Tier];
 			const int32 Price = PriceAt(Weapon.Id, Tier, FirstWave);
-			TestTrue(TEXT("every first purchase costs more than its recycling refund"), Price > 6 + 4 * Tier);
+			TestTrue(TEXT("every first purchase costs more than its recycling refund"),
+				Price > WS2MerchantDraw::SecondaryWeaponRefund(Tier));
 			if (FirstWave == 1) OpeningPrices.Add(Price);
 			if (FirstWave == 4) WaveFourTierTwoPrices.Add(Price);
+			if (Tier == 4) TierFivePrices.Add(Price);
 		}
 	}
 	OpeningPrices.Sort();
@@ -250,6 +288,83 @@ bool FWS2MerchantWeaponPriceTest::RunTest(const FString& Parameters)
 	const auto Median = [](const TArray<int32>& Prices) { return 0.5 * (Prices[(Prices.Num() - 1) / 2] + Prices[Prices.Num() / 2]); };
 	TestEqual(TEXT("opening catalog median stays at fourteen"), Median(OpeningPrices), 14.0);
 	TestEqual(TEXT("wave four tier II catalog median stays at twenty-six"), Median(WaveFourTierTwoPrices), 26.0);
+	TestEqual(TEXT("tier V catalog covers all 45 weapons"), TierFivePrices.Num(), 45);
+	if (!TestTrue(TEXT("tier V catalog has all wave sixteen prices"), TierFivePrices.Num() == 45)) return false;
+	TierFivePrices.Sort();
+	TestEqual(TEXT("tier V wave sixteen median shop price stays at sixty-nine"), Median(TierFivePrices), 69.0);
+	for (int32 Price : TierFivePrices)
+	{
+		TestTrue(TEXT("every tier V wave sixteen shop price stays in 64-106"), Price >= 64 && Price <= 106);
+	}
+	for (int32 Tier = 0; Tier <= 4; ++Tier)
+	{
+		TestEqual(TEXT("recycle refund follows 6 + 4 x tier"),
+			WS2MerchantDraw::SecondaryWeaponRefund(Tier), 6 + 4 * Tier);
+	}
+	TestEqual(TEXT("tier V recycle refund is twenty-two"), WS2MerchantDraw::SecondaryWeaponRefund(4), 22);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantTierFiveTest, "WS2.Gameplay.Merchant.TierFive",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2MerchantTierFiveTest::RunTest(const FString& Parameters)
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("game data loaded"), Db.EnsureLoaded())) return false;
+	TestEqual(TEXT("catalog has all 45 weapons"), Db.Weapons.Num(), 45);
+	int32 CatalogTiers = 0;
+	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
+	{
+		TestEqual(*FString::Printf(TEXT("%s has five tiers"), *Weapon.Id), Weapon.Tiers.Num(), 5);
+		CatalogTiers += Weapon.Tiers.Num();
+	}
+	TestEqual(TEXT("catalog has all 225 tiers"), CatalogTiers, 225);
+
+	const auto CanBuyAll = [](const WS2::FWeaponDef&, int32) { return true; };
+	const auto OwnedNone = [](const WS2::FWeaponDef&) { return INDEX_NONE; };
+	bool bTierThreeBeforeSixteen = false;
+	bool bTierFourAtSixteen = false;
+	for (uint32 Sample = 1; Sample <= 128; ++Sample)
+	{
+		const FGuid RunId(Sample, 0x9E3779B9u, 0x85EBCA6Bu, Sample ^ 0xC2B2AE35u);
+		for (int32 Wave = 13; Wave <= 15; ++Wave)
+		{
+			for (const FWS2ShopOffer& Offer : WS2MerchantDraw::Draw(Db, RunId, Wave, 0, 0, nullptr, CanBuyAll, OwnedNone))
+			{
+				if (Offer.Kind != TEXT("weapon")) continue;
+				TestTrue(TEXT("no tier V offer before wave sixteen"), Offer.Tier <= 3);
+				bTierThreeBeforeSixteen |= Offer.Tier == 3;
+			}
+		}
+		for (const FWS2ShopOffer& Offer : WS2MerchantDraw::Draw(Db, RunId, 16, 0, 0, nullptr, CanBuyAll, OwnedNone))
+		{
+			if (Offer.Kind == TEXT("weapon") && Offer.Tier == 4) bTierFourAtSixteen = true;
+		}
+	}
+	TestTrue(TEXT("tier IV stays available before wave sixteen"), bTierThreeBeforeSixteen);
+	TestTrue(TEXT("wave sixteen adds tier V offers"), bTierFourAtSixteen);
+
+	const auto OwnedTierThree = [](const WS2::FWeaponDef&) { return 3; };
+	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
+	{
+		if (!TestTrue(*FString::Printf(TEXT("%s has a tier V row"), *Weapon.Id), Weapon.Tiers.IsValidIndex(4))) continue;
+		WS2MerchantDraw::FOfferBias Bias;
+		Bias.HeroId = Weapon.RequiredHero;
+		const TArray<FWS2ShopOffer> Offers = WS2MerchantDraw::Draw(Db, FGuid(7, 11, 13, 17), 16, 0, 0,
+			&Weapon, CanBuyAll, OwnedTierThree, Bias);
+		if (!TestTrue(TEXT("wave sixteen board is populated"), !Offers.IsEmpty())) continue;
+		const FWS2ShopOffer& Milestone = Offers[0];
+		TestTrue(*FString::Printf(TEXT("%s milestone upgrades the owned starter"), *Weapon.Id), Milestone.Id == Weapon.Id);
+		TestEqual(TEXT("wave sixteen milestone opens tier V"), Milestone.Tier, 4);
+		TestEqual(TEXT("milestone shows tier IV as the current tier"), Milestone.CurrentWeaponTier, 3);
+		TestEqual(TEXT("tier V cost follows the merchant formula"), Milestone.Cost,
+			WS2MerchantDraw::WeaponShopPrice(Weapon.Tiers[4].Price, 4, 16));
+		TestTrue(TEXT("tier V shop price stays inside the measured 64-106 band"),
+			Milestone.Cost >= 64 && Milestone.Cost <= 106);
+		const double PriceRatio = static_cast<double>(Weapon.Tiers[4].Price) / FMath::Max(1, Weapon.Tiers[3].Price);
+		TestTrue(TEXT("tier V catalog price is 1.8-2.2x tier IV"), PriceRatio >= 1.8 - 1e-6 && PriceRatio <= 2.2 + 1e-6);
+	}
 	return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MerchantSynergyBiasTest, "WS2.Gameplay.Merchant.ScarceSynergyOptions",

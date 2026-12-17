@@ -64,7 +64,7 @@ bool FWS2BrandmauerModTest::RunTest(const FString& Parameters)
 		if (Weapon)
 		{
 			TestEqual(*FString::Printf(TEXT("'%s' weapon is hero-bound"), *HeroId), Weapon->RequiredHero, HeroId);
-			TestTrue(*FString::Printf(TEXT("'%s' weapon has four tiers"), *HeroId), Weapon->Tiers.Num() == 4);
+			TestTrue(*FString::Printf(TEXT("'%s' weapon has five tiers"), *HeroId), Weapon->Tiers.Num() == 5);
 		}
 	}
 	// The CDU start weapon owns an imported rifle mesh, its own style and

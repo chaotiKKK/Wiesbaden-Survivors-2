@@ -1048,7 +1048,7 @@ class WeaponBalanceGateTests(unittest.TestCase):
             "weapon_balance.py --check failed:\nstdout:\n%s\nstderr:\n%s"
             % (result.stdout, result.stderr),
         )
-        self.assertIn("PASS 45 weapons, 180 tiers", result.stdout)
+        self.assertIn("PASS 45 weapons, 225 tiers", result.stdout)
 
     def test_weapon_balance_rejects_empty_catalog(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1074,7 +1074,8 @@ class WeaponBalanceGateTests(unittest.TestCase):
         cases = ((0, 0.01, "low"), (0, 1000.0, "high"),
                  (1, 0.01, "low"), (1, 1000.0, "high"),
                  (2, 0.01, "low"), (2, 1000.0, "high"),
-                 (3, 0.01, "low"))
+                 (3, 0.01, "low"),
+                 (4, 0.01, "low"), (4, 1000.0, "high"))
         for index, damage, edge in cases:
             with self.subTest(tier=index, edge=edge):
                 data = json.loads(
@@ -1091,6 +1092,40 @@ class WeaponBalanceGateTests(unittest.TestCase):
                         for error in errors),
                     errors,
                 )
+
+    def test_weapon_balance_rejects_t4_outlier(self):
+        data = json.loads(
+            (ROOT / "Content" / "Data" / "weapons.json").read_text(encoding="utf-8"))
+        weapon = next(item for item in data if item["id"] == "leg_rheingold")
+        tier = next(item for item in weapon["tiers"] if int(item["tier"]) == 4)
+        tier["damage"] = 400.0
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "weapons.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            errors, _ = weapon_balance.audit(path)
+        self.assertTrue(
+            any("T4 raw DPS" in error and "cap" in error for error in errors),
+            errors,
+        )
+        self.assertTrue(
+            any("T4:" in error and "x T3" in error for error in errors),
+            errors,
+        )
+
+    def test_weapon_balance_rejects_t4_price_outlier(self):
+        data = json.loads(
+            (ROOT / "Content" / "Data" / "weapons.json").read_text(encoding="utf-8"))
+        weapon = next(item for item in data if item["id"] == "pistol")
+        tier = next(item for item in weapon["tiers"] if int(item["tier"]) == 4)
+        tier["price"] = 50
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "weapons.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            errors, _ = weapon_balance.audit(path)
+        self.assertTrue(
+            any("T4: price" in error and "x T3 price" in error for error in errors),
+            errors,
+        )
 
     def test_weapon_balance_rejects_t3_outlier(self):
         data = json.loads(

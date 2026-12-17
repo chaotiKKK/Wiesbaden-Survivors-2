@@ -312,7 +312,7 @@ def main() -> int:
         picks_so_far = max(3, round(MEASURED_PICKS * wave / 20))
         row = {}
         for style, plan, new, old in scenarios:
-            tier = 0 if wave < 4 else (1 if wave < 8 else (2 if wave < 13 else 3))
+            tier = 0 if wave < 4 else (1 if wave < 8 else (2 if wave < 13 else (3 if wave < 16 else 4)))
             solo = [(("pistol"), tier)]
             new_kills = weapon_dps(weapons, solo, simulate(plan[:picks_so_far], rules, False),
                                    avg_armor, wave) / enemy_hp

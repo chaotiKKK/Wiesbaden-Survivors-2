@@ -1,20 +1,19 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.35 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.36 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.35 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.35/WiesbadenSurvivors2-1.1.35-Windows-x64.zip)** · **[Android ARM64 1.1.35 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.35/WiesbadenSurvivors2-1.1.35-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.35/NOTIZEN.md)
+**[Windows x64 1.1.36 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.36/WiesbadenSurvivors2-1.1.36-Windows-x64.zip)** · **[Android ARM64 1.1.36 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.36/WiesbadenSurvivors2-1.1.36-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.36/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung hat Bodenwarnungen für den Fernkampf,
 schlankere Waffeneffekte und automatische Updateprüfung mit passendem Download.
-Version 1.1.35 ist ein Hotfix auf 1.1.34: Gegner werden nicht mehr durch
-Spielerbewegung verschoben oder seitlich um den Spieler verteilt; die
-Spielfigur wird weiter an ihnen gebremst und gleitet an ihnen entlang. Die
-automatische Zielsuche prüft die Sichtlinie, hält Ziele mit Hysterese stabil
-und bindet Dart-Salven an das Ziel; ohne gültiges Ziel fällt kein Schuss. Im
-Shop steigt der Reroll-Preis pro Spieler und Shop um 50 %, höchstens bis 500
-Material; der Preis steht vor dem Klick fest. Titelbildschirm, UI-Design und
-Jasmin/Henry aus 1.1.34 bleiben enthalten. Details und Prüfsummen stehen in den
-[Release-Notizen](Docs/Release/v1.1.35/NOTIZEN.md).
+Version 1.1.36 ergänzt für alle 45 Waffen eine fünfte Stufe (T4, insgesamt
+225 Stufen). T4 erscheint ab Welle 16 im Shop und als Meilenstein-Upgrade der
+Startwaffe, macht 25 % mehr Schaden als T3, kostet doppelt so viel und erstattet
+22 Material; das HUD zeigt „STUFE 5“ mit eigener Rangfarbe. T0–T3 bleiben
+unverändert. Gegner-Schiebe-Fix, Auto-Zielsuche und Shop-Rerolls aus 1.1.35
+sowie Titelbildschirm, UI-Design und Jasmin/Henry aus 1.1.34 bleiben enthalten.
+Details und Prüfsummen stehen in den
+[Release-Notizen](Docs/Release/v1.1.36/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -43,27 +42,27 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.35 (Windows und Android)
+### Release 1.1.36 (Windows und Android)
 
-Die Windows-Archive in `Dist` sind der 1.1.35-Hotfix-Stand mit dem
-Gegner-Schiebe-Fix, der neuen Auto-Zielsuche und den gestaffelten
-Shop-Reroll-Preisen. Änderungen, Downloadlinks und bekannte Einschränkungen
-stehen in den [Release-Notizen](Docs/Release/v1.1.35/NOTIZEN.md):
+Die Windows-Archive in `Dist` sind der 1.1.36-Stand mit der fünften
+Waffenstufe (T4) für alle 45 Waffen und 225 Stufen. Änderungen, Downloadlinks
+und bekannte Einschränkungen stehen in den
+[Release-Notizen](Docs/Release/v1.1.36/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-D3A6449FBEE89AAFBA56D5E9E3FBB969CB75EF04BE9741C69982A6F6C4922AC0  454761237  WiesbadenSurvivors2-1.1.35.zip
-66AD426B93DFED7821A7D64CE5812368EA107249A5F13D958FE87A0589EDBE1E   75483947  WiesbadenSurvivors2-1.1.35-debug-symbols.zip
-FDB9B98779749C649E4072CA673DFBDA84DC1FA32D12BD5D2EB58519BA991C1E   21828121  WiesbadenSurvivors2-1.1.35-engine-extras.zip
-A9E6900BC6105CD4057699F9FF1925E4A6B3B6953434AA3B0636D8EE602869A1        319  WiesbadenSurvivors2-1.1.35.sha256
+C78912D58EEBEAA313490E628FC4393011B93CF7C2E5DA21B91A211D65A1E59E  454764521  WiesbadenSurvivors2-1.1.36.zip
+4AE063380F9C151C25B6A6F6BD4BA3AF2B53589AFA76FC72F549107ECEBA3E48   74711152  WiesbadenSurvivors2-1.1.36-debug-symbols.zip
+ABF83B6C29CA922A7C88B7B671462CCD17F1129CD04E4807EAFDBB9770373C17   21828121  WiesbadenSurvivors2-1.1.36-engine-extras.zip
+7274A9738204FB8A77056BAD67A2685D5F238E99E950ACCBE8CDBA4EAABE719B        319  WiesbadenSurvivors2-1.1.36.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.35 wird separat als
-`WiesbadenSurvivors2-1.1.35-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `44B500EC609FBEAD817EB748FBDE634EB1936BD3AD3390DB92BAE804E438F89`
-(297.852.871 Bytes, Versionscode 52, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.35 nicht
+Die Android-ARM64-APK für 1.1.36 wird separat als
+`WiesbadenSurvivors2-1.1.36-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `852CA5AE878F9B79A4D17C49572F3664565E8BEAFA6F516149248643DCD32612`
+(297.856.787 Bytes, Versionscode 53, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.36 nicht
 auf einem Gerät geprüft; weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)

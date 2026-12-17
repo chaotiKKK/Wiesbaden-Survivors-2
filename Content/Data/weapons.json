@@ -58,6 +58,17 @@
         "price": 92,
         "element": "",
         "extras": {}
+      },
+      {
+        "tier": 4,
+        "damage": 23.89,
+        "cooldown": 0.5,
+        "speed": 560,
+        "crit": 0.1,
+        "critDmg": 2,
+        "price": 184,
+        "element": "",
+        "extras": {}
       }
     ]
   },
@@ -117,6 +128,17 @@
         "crit": 0.08,
         "critDmg": 2,
         "price": 118,
+        "element": "",
+        "extras": {}
+      },
+      {
+        "tier": 4,
+        "damage": 12.68,
+        "cooldown": 0.15,
+        "speed": 450,
+        "crit": 0.08,
+        "critDmg": 2,
+        "price": 236,
         "element": "",
         "extras": {}
       }
@@ -193,6 +215,20 @@
           "pellets": 8,
           "spread": 0.4
         }
+      },
+      {
+        "tier": 4,
+        "damage": 14.72,
+        "cooldown": 0.9,
+        "speed": 360,
+        "crit": 0.08,
+        "critDmg": 2,
+        "price": 268,
+        "element": "",
+        "extras": {
+          "pellets": 8,
+          "spread": 0.4
+        }
       }
     ]
   },
@@ -257,6 +293,17 @@
         "crit": 0.07,
         "critDmg": 1.5,
         "price": 166,
+        "element": "",
+        "extras": {}
+      },
+      {
+        "tier": 4,
+        "damage": 8.39,
+        "cooldown": 0.08,
+        "speed": 420,
+        "crit": 0.07,
+        "critDmg": 1.5,
+        "price": 332,
         "element": "",
         "extras": {}
       }
@@ -333,6 +380,19 @@
         "extras": {
           "pierce": 6
         }
+      },
+      {
+        "tier": 4,
+        "damage": 64.55,
+        "cooldown": 0.85,
+        "speed": 900,
+        "crit": 0.25,
+        "critDmg": 2.8,
+        "price": 492,
+        "element": "",
+        "extras": {
+          "pierce": 6
+        }
       }
     ]
   },
@@ -401,6 +461,19 @@
         "crit": 0.08,
         "critDmg": 2,
         "price": 150,
+        "element": "",
+        "extras": {
+          "lifesteal": 0.75
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 18.24,
+        "cooldown": 0.36,
+        "speed": 520,
+        "crit": 0.08,
+        "critDmg": 2,
+        "price": 300,
         "element": "",
         "extras": {
           "lifesteal": 0.75
@@ -483,6 +556,20 @@
           "boom": 88,
           "bounce": 3
         }
+      },
+      {
+        "tier": 4,
+        "damage": 21.74,
+        "cooldown": 0.58,
+        "speed": 450,
+        "crit": 0.08,
+        "critDmg": 2,
+        "price": 396,
+        "element": "boom",
+        "extras": {
+          "boom": 88,
+          "bounce": 3
+        }
       }
     ]
   },
@@ -550,6 +637,19 @@
         "crit": 0.28,
         "critDmg": 2.8,
         "price": 100,
+        "element": "",
+        "extras": {
+          "arc": 1.2
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 23.6,
+        "cooldown": 0.4,
+        "speed": 125,
+        "crit": 0.28,
+        "critDmg": 2.8,
+        "price": 200,
         "element": "",
         "extras": {
           "arc": 1.2
@@ -624,6 +724,20 @@
         "crit": 0.12,
         "critDmg": 2,
         "price": 132,
+        "element": "",
+        "extras": {
+          "arc": 0.55,
+          "pierce": 99
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 33.74,
+        "cooldown": 0.68,
+        "speed": 210,
+        "crit": 0.12,
+        "critDmg": 2,
+        "price": 264,
         "element": "",
         "extras": {
           "arc": 0.55,
@@ -708,6 +822,21 @@
           "stun": 1.2,
           "knock": 420
         }
+      },
+      {
+        "tier": 4,
+        "damage": 72.31,
+        "cooldown": 1.2,
+        "speed": 165,
+        "crit": 0.08,
+        "critDmg": 2,
+        "price": 364,
+        "element": "",
+        "extras": {
+          "arc": 2,
+          "stun": 1.2,
+          "knock": 420
+        }
       }
     ]
   },
@@ -784,6 +913,20 @@
           "arc": 1.4,
           "engSpark": 4
         }
+      },
+      {
+        "tier": 4,
+        "damage": 21.94,
+        "cooldown": 0.5,
+        "speed": 140,
+        "crit": 0.09,
+        "critDmg": 2,
+        "price": 232,
+        "element": "",
+        "extras": {
+          "arc": 1.4,
+          "engSpark": 4
+        }
       }
     ]
   },
@@ -851,6 +994,19 @@
         "crit": 0.11,
         "critDmg": 2.3,
         "price": 166,
+        "element": "",
+        "extras": {
+          "arc": 2.8
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 47.77,
+        "cooldown": 0.85,
+        "speed": 180,
+        "crit": 0.11,
+        "critDmg": 2.3,
+        "price": 332,
         "element": "",
         "extras": {
           "arc": 2.8
@@ -925,6 +1081,20 @@
         "crit": 0.2,
         "critDmg": 2.4,
         "price": 116,
+        "element": "",
+        "extras": {
+          "arc": 2.2,
+          "knock": 100
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 26.43,
+        "cooldown": 0.34,
+        "speed": 160,
+        "crit": 0.2,
+        "critDmg": 2.4,
+        "price": 232,
         "element": "",
         "extras": {
           "arc": 2.2,
@@ -1008,6 +1178,20 @@
           "cone": 0.75,
           "burn": 18
         }
+      },
+      {
+        "tier": 4,
+        "damage": 10.53,
+        "cooldown": 0.09,
+        "speed": 300,
+        "crit": 0.05,
+        "critDmg": 2,
+        "price": 428,
+        "element": "fire",
+        "extras": {
+          "cone": 0.75,
+          "burn": 18
+        }
       }
     ]
   },
@@ -1078,6 +1262,19 @@
         "crit": 0.05,
         "critDmg": 2,
         "price": 258,
+        "element": "",
+        "extras": {
+          "perHit": 0.2
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 63.17,
+        "cooldown": 1.2,
+        "speed": 1000,
+        "crit": 0.05,
+        "critDmg": 2,
+        "price": 516,
         "element": "",
         "extras": {
           "perHit": 0.2
@@ -1160,6 +1357,20 @@
           "boom": 120,
           "elemental": 1
         }
+      },
+      {
+        "tier": 4,
+        "damage": 24.57,
+        "cooldown": 0.75,
+        "speed": 600,
+        "crit": 0.03,
+        "critDmg": 2,
+        "price": 420,
+        "element": "boom",
+        "extras": {
+          "boom": 120,
+          "elemental": 1
+        }
       }
     ]
   },
@@ -1230,6 +1441,19 @@
         "crit": 0.18,
         "critDmg": 2,
         "price": 144,
+        "element": "",
+        "extras": {
+          "cone": 3.14
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 17.55,
+        "cooldown": 0.35,
+        "speed": 500,
+        "crit": 0.18,
+        "critDmg": 2,
+        "price": 288,
         "element": "",
         "extras": {
           "cone": 3.14
@@ -1305,6 +1529,19 @@
         "extras": {
           "knock": 155
         }
+      },
+      {
+        "tier": 4,
+        "damage": 18.24,
+        "cooldown": 0.24,
+        "speed": 1000,
+        "crit": 0.1,
+        "critDmg": 2,
+        "price": 416,
+        "element": "",
+        "extras": {
+          "knock": 155
+        }
       }
     ]
   },
@@ -1375,6 +1612,20 @@
         "crit": 0.16,
         "critDmg": 2.2,
         "price": 208,
+        "element": "",
+        "extras": {
+          "pierce": 3,
+          "elemental": 1
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 43.49,
+        "cooldown": 0.45,
+        "speed": 1200,
+        "crit": 0.16,
+        "critDmg": 2.2,
+        "price": 416,
         "element": "",
         "extras": {
           "pierce": 3,
@@ -1455,6 +1706,20 @@
           "pierce": 4,
           "spread": 0.025
         }
+      },
+      {
+        "tier": 4,
+        "damage": 20.38,
+        "cooldown": 0.16,
+        "speed": 620,
+        "crit": 0.17,
+        "critDmg": 2.4,
+        "price": 448,
+        "element": "",
+        "extras": {
+          "pierce": 4,
+          "spread": 0.025
+        }
       }
     ]
   },
@@ -1525,6 +1790,20 @@
         "crit": 0.1,
         "critDmg": 2.2,
         "price": 165,
+        "element": "",
+        "extras": {
+          "pellets": 12,
+          "spread": 0.38
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 12.16,
+        "cooldown": 0.78,
+        "speed": 400,
+        "crit": 0.1,
+        "critDmg": 2.2,
+        "price": 330,
         "element": "",
         "extras": {
           "pellets": 12,
@@ -1603,6 +1882,21 @@
         "crit": 0.09,
         "critDmg": 2.2,
         "price": 215,
+        "element": "ice",
+        "extras": {
+          "boom": 128,
+          "slow": 0.32,
+          "slowT": 2
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 47.77,
+        "cooldown": 1.1,
+        "speed": 500,
+        "crit": 0.09,
+        "critDmg": 2.2,
+        "price": 430,
         "element": "ice",
         "extras": {
           "boom": 128,
@@ -1688,6 +1982,21 @@
           "stick": 0.8,
           "armorPierce": 12
         }
+      },
+      {
+        "tier": 4,
+        "damage": 66.01,
+        "cooldown": 1.2,
+        "speed": 540,
+        "crit": 0.13,
+        "critDmg": 2.5,
+        "price": 490,
+        "element": "boom",
+        "extras": {
+          "boom": 140,
+          "stick": 0.8,
+          "armorPierce": 12
+        }
       }
     ]
   },
@@ -1761,6 +2070,21 @@
         "crit": 0.13,
         "critDmg": 2.2,
         "price": 184,
+        "element": "",
+        "extras": {
+          "pellets": 6,
+          "spread": 0.7,
+          "homing": 5
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 21.65,
+        "cooldown": 0.5,
+        "speed": 760,
+        "crit": 0.13,
+        "critDmg": 2.2,
+        "price": 368,
         "element": "",
         "extras": {
           "pellets": 6,
@@ -1847,6 +2171,21 @@
           "knock": 62,
           "bleed": 1
         }
+      },
+      {
+        "tier": 4,
+        "damage": 18.24,
+        "cooldown": 0.15,
+        "speed": 118,
+        "crit": 0.12,
+        "critDmg": 2.3,
+        "price": 400,
+        "element": "",
+        "extras": {
+          "arc": 1.15,
+          "knock": 62,
+          "bleed": 1
+        }
       }
     ]
   },
@@ -1917,6 +2256,20 @@
         "crit": 0.11,
         "critDmg": 2.2,
         "price": 232,
+        "element": "fire",
+        "extras": {
+          "elemental": 1,
+          "burn": 7
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 14.04,
+        "cooldown": 0.5,
+        "speed": 158,
+        "crit": 0.11,
+        "critDmg": 2.2,
+        "price": 464,
         "element": "fire",
         "extras": {
           "elemental": 1,
@@ -1997,6 +2350,22 @@
         "crit": 0.12,
         "critDmg": 2.3,
         "price": 216,
+        "element": "shock",
+        "extras": {
+          "chain": 7,
+          "chainRange": 200,
+          "elemental": 1,
+          "shock": 1
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 32.95,
+        "cooldown": 0.82,
+        "speed": 400,
+        "crit": 0.12,
+        "critDmg": 2.3,
+        "price": 432,
         "element": "shock",
         "extras": {
           "chain": 7,
@@ -2087,6 +2456,22 @@
           "slowT": 2.2,
           "advice": 1
         }
+      },
+      {
+        "tier": 4,
+        "damage": 29.45,
+        "cooldown": 0.4,
+        "speed": 740,
+        "crit": 0.12,
+        "critDmg": 2.2,
+        "price": 232,
+        "element": "ice",
+        "extras": {
+          "pierce": 4,
+          "slow": 0.34,
+          "slowT": 2.2,
+          "advice": 1
+        }
       }
     ]
   },
@@ -2161,6 +2546,20 @@
         "crit": 0.03,
         "critDmg": 2,
         "price": 298,
+        "element": "boom",
+        "extras": {
+          "pull": 200,
+          "boom": 95
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 42.12,
+        "cooldown": 1.5,
+        "speed": 400,
+        "crit": 0.03,
+        "critDmg": 2,
+        "price": 596,
         "element": "boom",
         "extras": {
           "pull": 200,
@@ -2245,6 +2644,20 @@
           "chain": 6,
           "elemental": 1
         }
+      },
+      {
+        "tier": 4,
+        "damage": 23.89,
+        "cooldown": 0.48,
+        "speed": 380,
+        "crit": 0.1,
+        "critDmg": 2,
+        "price": 352,
+        "element": "shock",
+        "extras": {
+          "chain": 6,
+          "elemental": 1
+        }
       }
     ]
   },
@@ -2321,6 +2734,21 @@
         "crit": 0.03,
         "critDmg": 2,
         "price": 224,
+        "element": "ice",
+        "extras": {
+          "slow": 0.6,
+          "slowT": 4,
+          "elemental": 1
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 35.1,
+        "cooldown": 0.9,
+        "speed": 700,
+        "crit": 0.03,
+        "critDmg": 2,
+        "price": 448,
         "element": "ice",
         "extras": {
           "slow": 0.6,
@@ -2410,6 +2838,21 @@
           "poisonT": 3,
           "cloud": 92
         }
+      },
+      {
+        "tier": 4,
+        "damage": 18.24,
+        "cooldown": 0.65,
+        "speed": 550,
+        "crit": 0.05,
+        "critDmg": 2,
+        "price": 376,
+        "element": "poison",
+        "extras": {
+          "poison": 36,
+          "poisonT": 3,
+          "cloud": 92
+        }
       }
     ]
   },
@@ -2480,6 +2923,19 @@
         "crit": 0.25,
         "critDmg": 3,
         "price": 286,
+        "element": "",
+        "extras": {
+          "armorPierce": 0.5
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 52.65,
+        "cooldown": 1,
+        "speed": 800,
+        "crit": 0.25,
+        "critDmg": 3,
+        "price": 572,
         "element": "",
         "extras": {
           "armorPierce": 0.5
@@ -2566,6 +3022,21 @@
           "chargeT": 1.2,
           "elemental": 1
         }
+      },
+      {
+        "tier": 4,
+        "damage": 31.59,
+        "cooldown": 0.85,
+        "speed": 420,
+        "crit": 0.03,
+        "critDmg": 2,
+        "price": 480,
+        "element": "",
+        "extras": {
+          "chargeMax": 3,
+          "chargeT": 1.2,
+          "elemental": 1
+        }
       }
     ]
   },
@@ -2637,6 +3108,19 @@
         "crit": 0.18,
         "critDmg": 2,
         "price": 160,
+        "element": "",
+        "extras": {
+          "healHit": 5
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 10.53,
+        "cooldown": 0.12,
+        "speed": 550,
+        "crit": 0.18,
+        "critDmg": 2,
+        "price": 320,
         "element": "",
         "extras": {
           "healHit": 5
@@ -2720,6 +3204,20 @@
           "pull": 220,
           "dur": 4
         }
+      },
+      {
+        "tier": 4,
+        "damage": 5.65,
+        "cooldown": 0.4,
+        "speed": 330,
+        "crit": 0.03,
+        "critDmg": 2,
+        "price": 392,
+        "element": "",
+        "extras": {
+          "pull": 220,
+          "dur": 4
+        }
       }
     ]
   },
@@ -2796,6 +3294,21 @@
         "crit": 0.15,
         "critDmg": 3,
         "price": 270,
+        "element": "",
+        "extras": {
+          "pellets": 6,
+          "spread": 0.36,
+          "arcRain": 1
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 25.74,
+        "cooldown": 0.8,
+        "speed": 750,
+        "crit": 0.15,
+        "critDmg": 3,
+        "price": 540,
         "element": "",
         "extras": {
           "pellets": 6,
@@ -2886,6 +3399,22 @@
           "boom": 80,
           "elemental": 1
         }
+      },
+      {
+        "tier": 4,
+        "damage": 22.38,
+        "cooldown": 0.5,
+        "speed": 540,
+        "crit": 0.1,
+        "critDmg": 2.25,
+        "price": 1440,
+        "element": "boom",
+        "extras": {
+          "pellets": 7,
+          "spread": 0.5,
+          "boom": 80,
+          "elemental": 1
+        }
       }
     ]
   },
@@ -2956,6 +3485,20 @@
         "crit": 0.15,
         "critDmg": 2.5,
         "price": 720,
+        "element": "shock",
+        "extras": {
+          "chain": 9,
+          "elemental": 1
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 26.71,
+        "cooldown": 0.42,
+        "speed": 500,
+        "crit": 0.15,
+        "critDmg": 2.5,
+        "price": 1440,
         "element": "shock",
         "extras": {
           "chain": 9,
@@ -3041,6 +3584,21 @@
           "burn": 5,
           "elemental": 1
         }
+      },
+      {
+        "tier": 4,
+        "damage": 31.59,
+        "cooldown": 0.25,
+        "speed": 500,
+        "crit": 0.08,
+        "critDmg": 2,
+        "price": 1440,
+        "element": "fire",
+        "extras": {
+          "cone": 1.8,
+          "burn": 5,
+          "elemental": 1
+        }
       }
     ]
   },
@@ -3102,6 +3660,17 @@
         "crit": 0.12,
         "critDmg": 2.1,
         "price": 124,
+        "element": "",
+        "extras": {}
+      },
+      {
+        "tier": 4,
+        "damage": 14.72,
+        "cooldown": 0.17,
+        "speed": 620,
+        "crit": 0.12,
+        "critDmg": 2.1,
+        "price": 248,
         "element": "",
         "extras": {}
       }
@@ -3178,6 +3747,20 @@
           "boom": 111,
           "knock": 54
         }
+      },
+      {
+        "tier": 4,
+        "damage": 32.27,
+        "cooldown": 0.86,
+        "speed": 525,
+        "crit": 0.07,
+        "critDmg": 1.6,
+        "price": 248,
+        "element": "boom",
+        "extras": {
+          "boom": 111,
+          "knock": 54
+        }
       }
     ]
   },
@@ -3233,6 +3816,17 @@
         "cooldown": 2.6,
         "crit": 0,
         "price": 260,
+        "element": "poison",
+        "extras": {
+          "burn": 14
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 23.4,
+        "cooldown": 2.6,
+        "crit": 0,
+        "price": 520,
         "element": "poison",
         "extras": {
           "burn": 14
@@ -3317,6 +3911,21 @@
           "stun": 0.8,
           "knock": 370
         }
+      },
+      {
+        "tier": 4,
+        "damage": 47.19,
+        "cooldown": 0.9,
+        "speed": 140,
+        "crit": 0.08,
+        "critDmg": 2.1,
+        "price": 300,
+        "element": "",
+        "extras": {
+          "arc": 1.8,
+          "stun": 0.8,
+          "knock": 370
+        }
       }
     ]
   },
@@ -3384,6 +3993,19 @@
         "crit": 0.22,
         "critDmg": 2.4,
         "price": 250,
+        "element": "",
+        "extras": {
+          "pierce": 5
+        }
+      },
+      {
+        "tier": 4,
+        "damage": 68.84,
+        "cooldown": 0.75,
+        "speed": 900,
+        "crit": 0.22,
+        "critDmg": 2.4,
+        "price": 500,
         "element": "",
         "extras": {
           "pierce": 5

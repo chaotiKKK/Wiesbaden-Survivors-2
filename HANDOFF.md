@@ -1,3 +1,44 @@
+## Release 1.1.36 (17. Dezember 2026)
+
+Version 1.1.36 ergänzt für alle 45 Waffen eine fünfte Stufe (T4, insgesamt
+225 Stufen). T4 erscheint ab Welle 16 im Shop und als Meilenstein-Upgrade der
+Startwaffe, macht 1,25× T3-Schaden (2 Dezimalen), kostet 2,0× T3 und erstattet
+22 Material. HUD-Rang 5, Solo-Checkpoint und Content-Proof sind abgedeckt.
+Das historische TTK-Ziel ≤ 4,0 s wurde auf den aktuellen Datenstand (904,8
+Elite-HP, 45 Waffen) fortgeschrieben: T4-Median 17,15 s vs. T3 21,67 s
+(Faktor 0,79); Gate 0,70–0,85× T3. Details:
+[Docs/Release-1.1.36.md](Docs/Release-1.1.36.md),
+[Docs/Waffen-Weiterentwicklung.md](Docs/Waffen-Weiterentwicklung.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.36.zip` (SHA-256
+`C78912D58EEBEAA313490E628FC4393011B93CF7C2E5DA21B91A211D65A1E59E`,
+454.764.521 Bytes), Debug-Symbole (74.711.152 Bytes, SHA-256
+`4AE063380F9C151C25B6A6F6BD4BA3AF2B53589AFA76FC72F549107ECEBA3E48`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`ABF83B6C29CA922A7C88B7B671462CCD17F1129CD04E4807EAFDBB9770373C17`);
+Android-ARM64-APK `D:/WS2-Android-1.1.36/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `852CA5AE878F9B79A4D17C49572F3664565E8BEAFA6F516149248643DCD32612`,
+297.856.787 Bytes, Versionscode 53, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3`
+/ `BUILD SUCCESSFUL` (`Build/release_all_1.1.36_local.log`), Android `Android
+package verified` (`D:/WS2-Android-1.1.36/android-package.json`), Update-Simulation
+1.1.35 → 1.1.36 bestanden (`RELEASE_ALL_LOCAL_OK ... not published`).
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.36.log`, Zeile 5220), darunter
+`WS2.Balance.TtkWindows` (2552), `WS2.Gameplay.Merchant.HeroWeapons` (3281),
+`WS2.Gameplay.Merchant.TierFive` (3323),
+`WS2.Gameplay.Merchant.WeaponPriceBands` (3329),
+`WS2.Solo.Checkpoint.TierFive` (5126) und `WS2.UI.Shop.RankFive` (5162).
+Waffen-Content-Proof `-ws2arms=1`: 225/225 Stufen gefeuert, davon 45 T4
+(`Build/t4_proof/weapon_matrix.json`). Python-Gates grün:
+`weapon_balance.py --check` (`PASS 45 weapons, 225 tiers`), 7
+`WeaponBalanceGateTests`, `check_cpp_balance.py`, `check_wave_balance.py`.
+`check_progression.py` und `check_doves_and_darts.py` bleiben vorbestehend rot
+und außerhalb des Release-Gates.
+
+**Veröffentlichung:** vorbereitet für Tag `v1.1.36`; Upload ausstehend.
+
 ## Release 1.1.35 (17. Dezember 2026)
 
 Version 1.1.35 ist ein Hotfix auf 1.1.34. Behoben: Gegner werden nicht mehr

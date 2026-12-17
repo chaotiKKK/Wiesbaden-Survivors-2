@@ -70,29 +70,6 @@ namespace
 	constexpr float ShopCardGap = 12.f;
 	constexpr float ShopCardTextInset = 16.f;
 
-	FLinearColor ShopRankColor(int32 Rank)
-	{
-		switch (Rank)
-		{
-		case 1: return FLinearColor(0.52f, 0.75f, 0.82f);
-		case 2: return FLinearColor(0.30f, 0.88f, 0.78f);
-		case 3: return FLinearColor(0.61f, 0.69f, 1.f);
-		case 4: return FLinearColor(1.f, 0.72f, 0.34f);
-		default: return LabelColor;
-		}
-	}
-
-	const TCHAR* ShopRarityName(int32 Rank)
-	{
-		switch (Rank)
-		{
-		case 2: return TEXT("UNGEWÖHNLICH");
-		case 3: return TEXT("SELTEN");
-		case 4: return TEXT("LEGENDÄR");
-		default: return TEXT("GEWÖHNLICH");
-		}
-	}
-
 
 	FString FormatCooldown(float Cooldown)
 	{
@@ -515,6 +492,37 @@ namespace
 				.ColorAndOpacity(LabelColor)
 			];
 	}
+}
+
+FLinearColor WS2HudStyle::ShopRankColor(int32 Rank)
+{
+	switch (Rank)
+	{
+	case 1: return FLinearColor(0.52f, 0.75f, 0.82f);
+	case 2: return FLinearColor(0.30f, 0.88f, 0.78f);
+	case 3: return FLinearColor(0.61f, 0.69f, 1.f);
+	case 4: return FLinearColor(1.f, 0.72f, 0.34f);
+	case 5: return FLinearColor(0.93f, 0.56f, 1.f);
+	default: return LabelColor;
+	}
+}
+
+const TCHAR* WS2HudStyle::ShopRarityName(int32 Rank)
+{
+	switch (Rank)
+	{
+	case 2: return TEXT("UNGEWÖHNLICH");
+	case 3: return TEXT("SELTEN");
+	case 4: return TEXT("LEGENDÄR");
+	default: return TEXT("GEWÖHNLICH");
+	}
+}
+
+FString WS2HudStyle::WeaponCardKind(int32 OfferTier, int32 CurrentWeaponTier)
+{
+	return CurrentWeaponTier != INDEX_NONE
+		? FString::Printf(TEXT("AUSBAU · STUFE %d AUF %d"), CurrentWeaponTier + 1, OfferTier + 1)
+		: FString::Printf(TEXT("WAFFE · STUFE %d"), OfferTier + 1);
 }
 
 void SWS2Hud::AddMaterialFlight(FVector2D ViewportPosition, int32 Amount)
@@ -2473,9 +2481,7 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 			{
 				Card.Rank = Offer.Tier + 1;
 				Card.Portrait = WeaponPortrait(FName(*Offer.Id));
-				Card.Kind = FText::FromString(Offer.CurrentWeaponTier != INDEX_NONE
-					? FString::Printf(TEXT("AUSBAU · STUFE %d AUF %d"), Offer.CurrentWeaponTier + 1, Offer.Tier + 1)
-					: FString::Printf(TEXT("WAFFE · STUFE %d"), Offer.Tier + 1));
+				Card.Kind = FText::FromString(WS2HudStyle::WeaponCardKind(Offer.Tier, Offer.CurrentWeaponTier));
 				if (Offer.bSynergyWeapon && Offer.CurrentWeaponTier == INDEX_NONE)
 				{
 					Card.Kind = FText::FromString(FString::Printf(TEXT("STUFE %d · PASSEND"), Offer.Tier + 1));
@@ -2508,7 +2514,7 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 				{
 					Card.Rank = Item->Rarity;
 					Card.Portrait = ShopItemPortrait(FName(*Item->Id));
-					Card.Kind = FText::FromString(ShopRarityName(Card.Rank));
+					Card.Kind = FText::FromString(WS2HudStyle::ShopRarityName(Card.Rank));
 					Card.Title = FText::FromString(Item->Name);
 					if (Offer.Effect.IsEmpty())
 					{
@@ -2667,7 +2673,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 						.ColorAndOpacity_Lambda([this, Index]
 						{
 							const FShopCard* Card = GetShopCard(Index);
-							return FSlateColor(ShopRankColor(Card ? Card->Rank : 0));
+							return FSlateColor(WS2HudStyle::ShopRankColor(Card ? Card->Rank : 0));
 						}))
 				]
 			]

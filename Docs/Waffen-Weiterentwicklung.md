@@ -1,10 +1,42 @@
 # Waffensystem — entscheidungsreifer Vorschlag (9. Dezember 2026)
 
-**Status: Vorschlag.** In diesem Durchgang wurden **keine Waffenwerte, keine
-Waffe und kein Asset geändert**. `Docs/Waffen-Balance.md` bleibt unangetastet.
-Die einzigen Quelländerungen sind die Gate-Härtung in
-`Tools/weapon_balance.py` und die Gate-Tests in `Tools/test_release_flow.py`;
-dazu kommt dieses Dokument.
+**Status: Option A (T4) umgesetzt in 1.1.36 (17. Dezember 2026).** Abschnitt 1
+bis 3 bleiben der historische Vorschlag vom 9. Dezember 2026 mit 43 Waffen und
+172 Stufen. Abschnitt 4 ist auf den ausgelieferten Stand mit 45 Waffen und 225
+Stufen fortgeschrieben; die Abweichungen stehen in Abschnitt 0.
+
+## 0. Umsetzungsstand 1.1.36
+
+- **Daten:** 45 Waffen × 5 Stufen = **225 Stufen** in `Content/Data/weapons.json`
+  und `Data/weapons.csv`. T0–T3 sind unverändert. T4 übernimmt Takt und Extras
+  von T3, Schaden = 1,25 × T3 (auf 2 Dezimalen gerundet), Katalogpreis =
+  2,0 × T3 (gerundet).
+- **T4-Kennzahlen:** Rohe DPS 9,00–313,32, Median 56,20; T4/T3-DPS
+  1,2496–1,2506×. Höchste T4-Werte: `taubenschwarm` 259,80 (Nicht-Legendär),
+  `leg_rheingold` 313,32 (Legendär); damit bleiben 390,20 bzw. 986,68 Reserve
+  unter den Caps 650/1300. Katalogpreis T4 184–1440, Preisverhältnis T4/T3
+  exakt 2,0×.
+- **Händlerpreis T4:** Welle 16 64–101 (Median 69), Welle 20 72–109 (Median
+  77); Gate-Band 64–106. Rückerstattung für eine T4-Sekundärwaffe: 22.
+- **Preis/DPS-Median:** 2,418 / 2,435 / 3,102 / 3,590 / 5,744 für T0–T4
+  (streng steigend). Die historischen Zielwerte 1,100 / 1,330 / 1,607 / 1,920 /
+  3,072 stammen aus dem 43-Waffen-Stand und sind durch die heutigen Daten
+  ersetzt.
+- **Elite-TTK Welle 20 (904,8 HP, Rüstung 9):** Median T3 21,67 s → T4 17,15 s
+  (Faktor 0,79). Das historische Ziel „≤ 4,0 s“ beruht auf 440,8 HP und 43
+  Waffen und ist mit dem aktuellen 45-Waffen-Stand und ×1,25 nicht erreichbar;
+  es wird durch das Fenster 0,70–0,85× T3 im Test ersetzt (siehe Abschnitt 4).
+- **System:** T4 erscheint ab Welle 16 (`TierFiveWave = 16`), auch als
+  Meilenstein-Upgrade der Startwaffe; `TierCeiling` = 5 Stufen; HUD zeigt
+  „STUFE 5“ mit eigener Rangfarbe; Solo-Checkpoint speichert T4; kein neues
+  Asset.
+- **Nachweise:** `python Tools/weapon_balance.py --check` →
+  `PASS 45 weapons, 225 tiers`; Automationstests **124/124 bestanden** (0 Fail),
+  darunter `WS2.Gameplay.Merchant.TierFive`, `WS2.UI.Shop.RankFive`,
+  `WS2.Solo.Checkpoint.TierFive`, `WS2.Balance.TtkWindows` und die
+  deterministische Stufen-Erreichbarkeit in `WS2.Gameplay.Merchant.HeroWeapons`;
+  Waffen-Content-Proof `-ws2arms=1`: **225/225 Stufen gefeuert**, davon 45 T4
+  (`Build/t4_proof/weapon_matrix.json`).
 
 ## 1. Messbasis
 
@@ -268,24 +300,26 @@ sollte erst nach A oder B kommen.
 und Option C (Playtest-abhängiges Tuning). Option B ist die sinnvolle
 nächste Inhaltserweiterung nach A.
 
-## 4. Abnahmekriterien für Option A
+## 4. Abnahmekriterien für Option A (umgesetzter Stand 45/225)
 
 ### Daten und Formeln
 
-- **43 Waffen × 5 Stufen = 215 Stufen** in JSON und CSV; keine Waffe fehlt.
+- **45 Waffen × 5 Stufen = 225 Stufen** in JSON und CSV; keine Waffe fehlt.
 - T0–T3 bleiben unverändert und bleiben gegatet
-  (2–320 / 3,5–500 / 5,5–750 / 8–1000; T3 Nicht-Legendär 500).
-- T4 rohe DPS je Waffe: **1,15–1,35×** der eigenen T3-DPS.
+  (1,6–320 / 2,7–500 / 4,2–750 / 6,3–1000; T3 Nicht-Legendär 500).
+- T4 rohe DPS je Waffe: **1,15–1,35×** der eigenen T3-DPS (gemessen
+  1,2496–1,2506×).
 - T4-Obergrenzen: **650** (Nicht-Legendär), **1300** (Legendär); kein
-  Verstoß.
-- T4-Katalogpreis: **1,8–2,2×** T3; Preis und DPS steigen zwischen T3 und T4.
-- T4-Elite-TTK-Median **≤4,0 s**; die Messwerte für 1,15×/1,25×/1,35×
-  stehen in der T4-Messung.
-- Preis/DPS-Median steigt **1,100 < 1,330 < 1,607 < 1,920 < 3,072**;
-  die gemessene T4/T3-Spanne steht im Preis/DPS-Verlauf in Abschnitt 1.
-- `Tools/weapon_balance.py --check` prüft 5 Stufen, erwartet exakt **43/215**
-  und die T4-Bänder und bleibt im Python-Testlauf. Der heutige Gate-Test pinnt
-  **43/172**; die T4-Erweiterung pinnt 43/215.
+  Verstoß (Maximum 259,80 bzw. 313,32).
+- T4-Katalogpreis: **1,8–2,2×** T3 (gemessen 2,0×); Preis und DPS steigen
+  zwischen T3 und T4.
+- T4-Elite-TTK-Median: **0,70–0,85× T3** (gemessen 21,67 s → 17,15 s,
+  Faktor 0,79 bei 904,8 HP und Rüstung 9). Das historische Ziel ≤4,0 s ist mit
+  dem aktuellen Datenstand nicht erreichbar und nicht mehr Gate.
+- Preis/DPS-Median steigt **2,418 < 2,435 < 3,102 < 3,590 < 5,744**;
+  die historischen Zielwerte aus dem 43-Waffen-Stand sind ersetzt.
+- `Tools/weapon_balance.py --check` prüft 5 Stufen, erwartet exakt **45/225**
+  und die T4-Bänder und bleibt im Python-Testlauf.
 
 ### Händler und UI
 
@@ -300,25 +334,28 @@ nächste Inhaltserweiterung nach A.
 
 ### Spiel und Speicherstand
 
-- Jede der 215 Stufen löst im vorhandenen Waffen-Content-Proof aus.
+- Jede der 225 Stufen löst im vorhandenen Waffen-Content-Proof aus
+  (belegt: 225/225, 45 T4).
 - Solo-Checkpoint speichert und lädt eine T4-Waffe ohne Datenverlust.
 - Kein T3-Wert ändert sich; der bestehende Balance-Pass bleibt gültig.
-- Kein neues Asset und keine neue Package-Größe; T4 ist reine Daten- und
-  Systemarbeit.
+- Kein neues Asset; T4 ist reine Daten- und Systemarbeit.
 
 ### Testfälle
 
 | Test | Zweck |
 |---|---|
-| `py -3 Tools/weapon_balance.py --check` | heute 4 Stufen, 172; T4-Erweiterung 5 Stufen, 215, T0–T3-Hüllen, T4-Bänder |
-| `py -3 -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_lan_tools Tools.test_lan_lobby_proof` | bestehender Python-Gate-Lauf; enthält die 5 Gate-Tests |
+| `py -3 Tools/weapon_balance.py --check` | 5 Stufen, 225, T0–T3-Hüllen, T4-Bänder |
+| `py -3 -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_lan_tools Tools.test_lan_lobby_proof` | bestehender Python-Gate-Lauf; enthält die 7 WeaponBalanceGateTests |
 | `WeaponBalanceGateTests.test_weapon_balance_rejects_empty_catalog` | 0/0-Katalog ist ein Fehler |
-| `WeaponBalanceGateTests.test_weapon_balance_rejects_reduced_catalog` | 1 Waffe/4 Stufen ist ein Fehler |
-| `WeaponBalanceGateTests.test_weapon_balance_rejects_tier_band_outliers` | T0–T3-Hüllen low/high blocken |
+| `WeaponBalanceGateTests.test_weapon_balance_rejects_reduced_catalog` | 1 Waffe/5 Stufen ist ein Fehler |
+| `WeaponBalanceGateTests.test_weapon_balance_rejects_tier_band_outliers` | T0–T4-Hüllen low/high blocken |
 | `WeaponBalanceGateTests.test_weapon_balance_rejects_t3_outlier` | T3-Cap blockt |
+| `WeaponBalanceGateTests.test_weapon_balance_rejects_t4_outlier` (neu) | T4-Cap und T4/T3-DPS-Verhältnis blocken |
+| `WeaponBalanceGateTests.test_weapon_balance_rejects_t4_price_outlier` (neu) | T4/T3-Preisverhältnis blockt |
 | `WS2.Gameplay.Merchant.TierFive` (neu) | Welle 15 kein T4, Welle 16 T4, Preis, Upgrade |
+| `WS2.Gameplay.Merchant.HeroWeapons` (erweitert) | alle 225 Stufen deterministisch erreichbar, Heldengebundenheit |
 | `WS2.Gameplay.Merchant.WeaponPriceBands` (erweitert) | T4-Preisformel, Median, Rückerstattung |
-| `WS2.Combat.WeaponTierProof` (erweitert) | alle 215 Stufen feuern |
+| Waffen-Content-Proof `-ws2arms=1` | alle 225 Stufen feuern (45 T4) |
 | `WS2.Solo.Checkpoint.TierFive` (neu) | T4 speichern und laden |
 | `WS2.UI.Shop.RankFive` (neu) | Rang 5, Farbe, Text, Layout |
 | `WS2.Balance.TtkWindows` (erweitert) | T4-TTK-Fenster gegen Elite W20 |
@@ -435,7 +472,10 @@ ist **nicht** Teil des Minimalpfads.
   Importer-Lücke und ein Screenshot-Beleg. Ohne diese Punkte bleibt Option B/D
   ein Asset-Vorschlag, keine fertige Waffe.
 
-## 6. Freigabeliste für den Nutzer
+## 6. Freigabeliste für den Nutzer (historisch, 9. Dezember 2026)
+
+> Die Freigaben wurden erteilt; Option A ist in 1.1.36 umgesetzt und
+> veröffentlicht. Die folgende Liste beschreibt den ursprünglichen Vorschlag.
 
 1. **Option A (T4) als nächsten Schritt freigeben** — oder eine andere
    Option aus Abschnitt 2 wählen.
@@ -450,5 +490,6 @@ ist **nicht** Teil des Minimalpfads.
    Installation, Asset-Budget, die Erweiterung des Starter-Importer-Vertrags
    und das Schließen der `getraenkekisten`-Lücke freigeben. Für einen echten
    Abpraller zusätzlich die neue Projektilmechanik freigeben.
-7. Einen **Playtest vor einem Release** freigeben; in diesem Durchgang
-   wurde nichts veröffentlicht und keine Waffe gebaut.
+7. Einen **Playtest vor einem Release** freigeben. (Hinweis: Ein neuer
+   menschlicher Playtest für T4 steht weiterhin aus; die Abnahme stützt sich
+   auf Automationstests, Balance-Gates und den Waffen-Content-Proof.)

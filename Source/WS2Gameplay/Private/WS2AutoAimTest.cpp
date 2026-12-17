@@ -18,7 +18,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2AutoAimTest, "WS2.Combat.AutoAim",
 
 namespace
 {
-	void SetGameModeObjectProperty(AWS2GameMode* Mode, const TCHAR* Name, UObject* Value)
+	void SetAutoAimGameModeObjectProperty(AWS2GameMode* Mode, const TCHAR* Name, UObject* Value)
 	{
 		if (FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(Mode->GetClass(), FName(Name)))
 		{
@@ -160,8 +160,8 @@ bool FWS2AutoAimTest::RunTest(const FString& Parameters)
 	AWS2Arena* Arena = World->SpawnActor<AWS2Arena>();
 	AWS2Crowd* Crowd = World->SpawnActor<AWS2Crowd>();
 	AWS2PlayerPawn* Pawn = World->SpawnActor<AWS2PlayerPawn>();
-	SetGameModeObjectProperty(Mode, TEXT("Arena"), Arena);
-	SetGameModeObjectProperty(Mode, TEXT("Crowd"), Crowd);
+	SetAutoAimGameModeObjectProperty(Mode, TEXT("Arena"), Arena);
+	SetAutoAimGameModeObjectProperty(Mode, TEXT("Crowd"), Crowd);
 	WS2::FDatabase& Database = WS2::FDatabase::Get();
 	const WS2::FEnemyDef* Walker = Database.EnsureLoaded() ? Database.FindEnemy(TEXT("walker")) : nullptr;
 	if (!TestNotNull(TEXT("arena"), Arena) || !TestNotNull(TEXT("crowd"), Crowd)

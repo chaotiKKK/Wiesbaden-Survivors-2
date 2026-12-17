@@ -3,179 +3,224 @@ pistol,Dienstpistole,gun|precise,projectile,0,4.52,0.65,420,0.06,1.6,10,,{},"Zuv
 pistol,Dienstpistole,gun|precise,projectile,1,7.33,0.6,450,0.07,1.6,22,,{},"Zuverlässig, günstig, trifft immer den nächsten Feind."
 pistol,Dienstpistole,gun|precise,projectile,2,11.78,0.55,490,0.08,1.8,46,,{},"Zuverlässig, günstig, trifft immer den nächsten Feind."
 pistol,Dienstpistole,gun|precise,projectile,3,19.11,0.5,560,0.1,2,92,,{},"Zuverlässig, günstig, trifft immer den nächsten Feind."
+pistol,Dienstpistole,gun|precise,projectile,4,23.89,0.5,560,0.1,2,184,,{},"Zuverlässig, günstig, trifft immer den nächsten Feind."
 smg,MP Rheingau,gun,projectile,0,2.26,0.18,340,0.05,1.5,14,,{},"Sehr hohe Feuerrate, geringe Einzelschadenswerte."
 smg,MP Rheingau,gun,projectile,1,3.9,0.17,360,0.06,1.5,28,,{},"Sehr hohe Feuerrate, geringe Einzelschadenswerte."
 smg,MP Rheingau,gun,projectile,2,6.16,0.16,390,0.07,1.7,58,,{},"Sehr hohe Feuerrate, geringe Einzelschadenswerte."
 smg,MP Rheingau,gun,projectile,3,10.14,0.15,450,0.08,2,118,,{},"Sehr hohe Feuerrate, geringe Einzelschadenswerte."
+smg,MP Rheingau,gun,projectile,4,12.68,0.15,450,0.08,2,236,,{},"Sehr hohe Feuerrate, geringe Einzelschadenswerte."
 shotgun,Schrotflinte,gun|heavy,projectile,0,2.81,1.05,260,0.05,1.5,16,,"{""pellets"":4,""spread"":0.45}","Streuschuss: mehrere Projektile pro Schuss, tödlich auf kurze Distanz."
 shotgun,Schrotflinte,gun|heavy,projectile,1,4.52,1,280,0.06,1.5,32,,"{""pellets"":5,""spread"":0.45}","Streuschuss: mehrere Projektile pro Schuss, tödlich auf kurze Distanz."
 shotgun,Schrotflinte,gun|heavy,projectile,2,7.33,0.95,310,0.07,1.75,66,,"{""pellets"":6,""spread"":0.42}","Streuschuss: mehrere Projektile pro Schuss, tödlich auf kurze Distanz."
 shotgun,Schrotflinte,gun|heavy,projectile,3,11.78,0.9,360,0.08,2,134,,"{""pellets"":8,""spread"":0.4}","Streuschuss: mehrere Projektile pro Schuss, tödlich auf kurze Distanz."
+shotgun,Schrotflinte,gun|heavy,projectile,4,14.72,0.9,360,0.08,2,268,,"{""pellets"":8,""spread"":0.4}","Streuschuss: mehrere Projektile pro Schuss, tödlich auf kurze Distanz."
 chaingun,Kettenkanone,gun|heavy,projectile,0,1.09,0.11,320,0.04,1.5,20,,{},Nerf-Protokoll 1984: Dauerfeuer mit reduziertem Krit-Multiplikator.
 chaingun,Kettenkanone,gun|heavy,projectile,1,2.26,0.1,340,0.05,1.5,40,,{},Nerf-Protokoll 1984: Dauerfeuer mit reduziertem Krit-Multiplikator.
 chaingun,Kettenkanone,gun|heavy,projectile,2,3.9,0.09,370,0.06,1.5,82,,{},Nerf-Protokoll 1984: Dauerfeuer mit reduziertem Krit-Multiplikator.
 chaingun,Kettenkanone,gun|heavy,projectile,3,6.71,0.08,420,0.07,1.5,166,,{},Nerf-Protokoll 1984: Dauerfeuer mit reduziertem Krit-Multiplikator.
+chaingun,Kettenkanone,gun|heavy,projectile,4,8.39,0.08,420,0.07,1.5,332,,{},Nerf-Protokoll 1984: Dauerfeuer mit reduziertem Krit-Multiplikator.
 sniper,Scharfschützengewehr,gun|precise,projectile,0,12.32,1,700,0.18,2,30,,"{""pierce"":2}","Durchschlägt mehrere Gegner, extreme Reichweite und Krit-Werte."
 sniper,Scharfschützengewehr,gun|precise,projectile,1,20.2,0.95,760,0.2,2.2,60,,"{""pierce"":3}","Durchschlägt mehrere Gegner, extreme Reichweite und Krit-Werte."
 sniper,Scharfschützengewehr,gun|precise,projectile,2,32.6,0.9,820,0.22,2.4,122,,"{""pierce"":4}","Durchschlägt mehrere Gegner, extreme Reichweite und Krit-Werte."
 sniper,Scharfschützengewehr,gun|precise,projectile,3,51.64,0.85,900,0.25,2.8,246,,"{""pierce"":6}","Durchschlägt mehrere Gegner, extreme Reichweite und Krit-Werte."
+sniper,Scharfschützengewehr,gun|precise,projectile,4,64.55,0.85,900,0.25,2.8,492,,"{""pierce"":6}","Durchschlägt mehrere Gegner, extreme Reichweite und Krit-Werte."
 medgun,Medi-Strahler,gun|medical|support,projectile,0,3.35,0.45,380,0.05,1.5,18,,"{""lifesteal"":0.65}",Buff-Protokoll: 65% Lebensraub — heilt auch den Koop-Partner in Reichweite.
 medgun,Medi-Strahler,gun|medical|support,projectile,1,5.62,0.42,410,0.06,1.5,36,,"{""lifesteal"":0.65}",Buff-Protokoll: 65% Lebensraub — heilt auch den Koop-Partner in Reichweite.
 medgun,Medi-Strahler,gun|medical|support,projectile,2,8.97,0.39,450,0.07,1.75,74,,"{""lifesteal"":0.7}",Buff-Protokoll: 65% Lebensraub — heilt auch den Koop-Partner in Reichweite.
 medgun,Medi-Strahler,gun|medical|support,projectile,3,14.59,0.36,520,0.08,2,150,,"{""lifesteal"":0.75}",Buff-Protokoll: 65% Lebensraub — heilt auch den Koop-Partner in Reichweite.
+medgun,Medi-Strahler,gun|medical|support,projectile,4,18.24,0.36,520,0.08,2,300,,"{""lifesteal"":0.75}",Buff-Protokoll: 65% Lebensraub — heilt auch den Koop-Partner in Reichweite.
 shredder,Schredder,gun|explosive,projectile,0,3.9,0.7,330,0.05,1.5,24,boom,"{""boom"":44,""bounce"":1}",Abprallende Splittergranaten mit vergrößertem Explosionsradius.
 shredder,Schredder,gun|explosive,projectile,1,6.71,0.66,355,0.06,1.5,48,boom,"{""boom"":55,""bounce"":1}",Abprallende Splittergranaten mit vergrößertem Explosionsradius.
 shredder,Schredder,gun|explosive,projectile,2,10.69,0.62,390,0.07,1.75,98,boom,"{""boom"":66,""bounce"":2}",Abprallende Splittergranaten mit vergrößertem Explosionsradius.
 shredder,Schredder,gun|explosive,projectile,3,17.39,0.58,450,0.08,2,198,boom,"{""boom"":88,""bounce"":3}",Abprallende Splittergranaten mit vergrößertem Explosionsradius.
+shredder,Schredder,gun|explosive,projectile,4,21.74,0.58,450,0.08,2,396,boom,"{""boom"":88,""bounce"":3}",Abprallende Splittergranaten mit vergrößertem Explosionsradius.
 knife,Taschenmesser,blade|precise,melee,0,7.06,0.5,90,0.2,2,12,,"{""arc"":1}",Schnelle Stiche mit hoher Kritchance. Trifft mehrere Gegner im Bogen.
 knife,Taschenmesser,blade|precise,melee,1,11.19,0.47,100,0.22,2.2,24,,"{""arc"":1}",Schnelle Stiche mit hoher Kritchance. Trifft mehrere Gegner im Bogen.
 knife,Taschenmesser,blade|precise,melee,2,11.7,0.44,110,0.24,2.4,50,,"{""arc"":1.1}",Schnelle Stiche mit hoher Kritchance. Trifft mehrere Gegner im Bogen.
 knife,Taschenmesser,blade|precise,melee,3,18.88,0.4,125,0.28,2.8,100,,"{""arc"":1.2}",Schnelle Stiche mit hoher Kritchance. Trifft mehrere Gegner im Bogen.
+knife,Taschenmesser,blade|precise,melee,4,23.6,0.4,125,0.28,2.8,200,,"{""arc"":1.2}",Schnelle Stiche mit hoher Kritchance. Trifft mehrere Gegner im Bogen.
 spear,Speer,blade|primitive,melee,0,9.86,0.8,150,0.08,1.6,16,,"{""arc"":0.45,""pierce"":99}","Langer Stoß, durchbohrt eine ganze Reihe Gegner."
 spear,Speer,blade|primitive,melee,1,16.06,0.76,165,0.09,1.6,32,,"{""arc"":0.45,""pierce"":99}","Langer Stoß, durchbohrt eine ganze Reihe Gegner."
 spear,Speer,blade|primitive,melee,2,16.61,0.72,180,0.1,1.8,66,,"{""arc"":0.5,""pierce"":99}","Langer Stoß, durchbohrt eine ganze Reihe Gegner."
 spear,Speer,blade|primitive,melee,3,26.99,0.68,210,0.12,2,132,,"{""arc"":0.55,""pierce"":99}","Langer Stoß, durchbohrt eine ganze Reihe Gegner."
+spear,Speer,blade|primitive,melee,4,33.74,0.68,210,0.12,2,264,,"{""arc"":0.55,""pierce"":99}","Langer Stoß, durchbohrt eine ganze Reihe Gegner."
 hammer,Vorschlaghammer,blunt|medieval,melee,0,20.99,1.35,120,0.05,1.6,22,,"{""arc"":1.6,""stun"":0.8,""knock"":260}","Massiver Rundumschlag: hoher Schaden, Betäubung und Rückstoß."
 hammer,Vorschlaghammer,blunt|medieval,melee,1,34.7,1.3,132,0.06,1.6,44,,"{""arc"":1.7,""stun"":0.9,""knock"":300}","Massiver Rundumschlag: hoher Schaden, Betäubung und Rückstoß."
 hammer,Vorschlaghammer,blunt|medieval,melee,2,36.15,1.25,145,0.07,1.8,90,,"{""arc"":1.8,""stun"":1,""knock"":340}","Massiver Rundumschlag: hoher Schaden, Betäubung und Rückstoß."
 hammer,Vorschlaghammer,blunt|medieval,melee,3,57.85,1.2,165,0.08,2,182,,"{""arc"":2,""stun"":1.2,""knock"":420}","Massiver Rundumschlag: hoher Schaden, Betäubung und Rückstoß."
+hammer,Vorschlaghammer,blunt|medieval,melee,4,72.31,1.2,165,0.08,2,364,,"{""arc"":2,""stun"":1.2,""knock"":420}","Massiver Rundumschlag: hoher Schaden, Betäubung und Rückstoß."
 wrench,Schraubenschlüssel,blunt|support,melee,0,6.33,0.6,100,0.06,1.5,14,,"{""arc"":1.2,""engSpark"":1}",Technik verstärkt den Schlag. Jeder Treffer schleudert Reparaturfunken auf Gegner.
 wrench,Schraubenschlüssel,blunt|support,melee,1,10.47,0.57,110,0.07,1.5,28,,"{""arc"":1.25,""engSpark"":2}",Technik verstärkt den Schlag. Jeder Treffer schleudert Reparaturfunken auf Gegner.
 wrench,Schraubenschlüssel,blunt|support,melee,2,10.76,0.54,120,0.08,1.75,58,,"{""arc"":1.3,""engSpark"":3}",Technik verstärkt den Schlag. Jeder Treffer schleudert Reparaturfunken auf Gegner.
 wrench,Schraubenschlüssel,blunt|support,melee,3,17.55,0.5,140,0.09,2,116,,"{""arc"":1.4,""engSpark"":4}",Technik verstärkt den Schlag. Jeder Treffer schleudert Reparaturfunken auf Gegner.
+wrench,Schraubenschlüssel,blunt|support,melee,4,21.94,0.5,140,0.09,2,232,,"{""arc"":1.4,""engSpark"":4}",Technik verstärkt den Schlag. Jeder Treffer schleudert Reparaturfunken auf Gegner.
 chopper,Rundumhacker,blade|heavy,melee,0,13.99,1,135,0.07,1.7,20,,"{""arc"":2.2}",Ein rotierender Rundumschlag trifft Gegner in der Nähe.
 chopper,Rundumhacker,blade|heavy,melee,1,23.12,0.95,150,0.08,1.8,40,,"{""arc"":2.3}",Ein rotierender Rundumschlag trifft Gegner in der Nähe.
 chopper,Rundumhacker,blade|heavy,melee,2,23.79,0.9,165,0.09,2,82,,"{""arc"":2.5}",Ein rotierender Rundumschlag trifft Gegner in der Nähe.
 chopper,Rundumhacker,blade|heavy,melee,3,38.22,0.85,180,0.11,2.3,166,,"{""arc"":2.8}",Ein rotierender Rundumschlag trifft Gegner in der Nähe.
+chopper,Rundumhacker,blade|heavy,melee,4,47.77,0.85,180,0.11,2.3,332,,"{""arc"":2.8}",Ein rotierender Rundumschlag trifft Gegner in der Nähe.
 nunchaku,Nunchaku,blunt|precise,melee,0,7.67,0.4,120,0.15,1.8,14,,"{""arc"":1.8,""knock"":70}","Zwei Nunchakus: schnelle Doppelhiebe mit weitem Bogen, Rückstoß und ordentlicher Krit-Chance."
 nunchaku,Nunchaku,blunt|precise,melee,1,12.65,0.38,132,0.16,2,28,,"{""arc"":1.9,""knock"":80}","Zwei Nunchakus: schnelle Doppelhiebe mit weitem Bogen, Rückstoß und ordentlicher Krit-Chance."
 nunchaku,Nunchaku,blunt|precise,melee,2,13.03,0.36,145,0.18,2.2,58,,"{""arc"":2,""knock"":90}","Zwei Nunchakus: schnelle Doppelhiebe mit weitem Bogen, Rückstoß und ordentlicher Krit-Chance."
 nunchaku,Nunchaku,blunt|precise,melee,3,21.14,0.34,160,0.2,2.4,116,,"{""arc"":2.2,""knock"":100}","Zwei Nunchakus: schnelle Doppelhiebe mit weitem Bogen, Rückstoß und ordentlicher Krit-Chance."
+nunchaku,Nunchaku,blunt|precise,melee,4,26.43,0.34,160,0.2,2.4,232,,"{""arc"":2.2,""knock"":100}","Zwei Nunchakus: schnelle Doppelhiebe mit weitem Bogen, Rückstoß und ordentlicher Krit-Chance."
 flamer,Feuerwehrflammer,elemental|support,cone,0,1.72,0.12,200,0.03,1.5,26,fire,"{""cone"":0.55,""burn"":4}","Dauerfeuer-Kegel, setzt Gegner in Brand (Schaden über Zeit)."
 flamer,Feuerwehrflammer,elemental|support,cone,1,2.81,0.11,220,0.03,1.5,52,fire,"{""cone"":0.6,""burn"":7}","Dauerfeuer-Kegel, setzt Gegner in Brand (Schaden über Zeit)."
 flamer,Feuerwehrflammer,elemental|support,cone,2,5.07,0.1,250,0.04,1.75,106,fire,"{""cone"":0.65,""burn"":11}","Dauerfeuer-Kegel, setzt Gegner in Brand (Schaden über Zeit)."
 flamer,Feuerwehrflammer,elemental|support,cone,3,8.42,0.09,300,0.05,2,214,fire,"{""cone"":0.75,""burn"":18}","Dauerfeuer-Kegel, setzt Gegner in Brand (Schaden über Zeit)."
+flamer,Feuerwehrflammer,elemental|support,cone,4,10.53,0.09,300,0.05,2,428,fire,"{""cone"":0.75,""burn"":18}","Dauerfeuer-Kegel, setzt Gegner in Brand (Schaden über Zeit)."
 railgun,Schienenkanone,gun|heavy,hitscan,0,14.04,1.5,800,0.05,1.5,35,,"{""perHit"":0}",Durchdringt ALLE Gegner auf der Linie. Ab Stufe 2 wächst der Schaden pro getroffenem Gegner.
 railgun,Schienenkanone,gun|heavy,hitscan,1,22.46,1.4,850,0.05,1.5,68,,"{""perHit"":0.1}",Durchdringt ALLE Gegner auf der Linie. Ab Stufe 2 wächst der Schaden pro getroffenem Gegner.
 railgun,Schienenkanone,gun|heavy,hitscan,2,33.7,1.3,900,0.05,1.75,132,,"{""perHit"":0.15}",Durchdringt ALLE Gegner auf der Linie. Ab Stufe 2 wächst der Schaden pro getroffenem Gegner.
 railgun,Schienenkanone,gun|heavy,hitscan,3,50.54,1.2,1000,0.05,2,258,,"{""perHit"":0.2}",Durchdringt ALLE Gegner auf der Linie. Ab Stufe 2 wächst der Schaden pro getroffenem Gegner.
+railgun,Schienenkanone,gun|heavy,hitscan,4,63.17,1.2,1000,0.05,2,516,,"{""perHit"":0.2}",Durchdringt ALLE Gegner auf der Linie. Ab Stufe 2 wächst der Schaden pro getroffenem Gegner.
 plasma,Plasmawerfer,elemental|explosive,projectile,0,4.52,0.9,450,0.03,1.5,28,boom,"{""boom"":60,""elemental"":1}",Plasma-Explosion beim Aufschlag (Radius 60/75/90/120).
 plasma,Plasmawerfer,elemental|explosive,projectile,1,7.88,0.85,480,0.03,1.5,55,boom,"{""boom"":75,""elemental"":1}",Plasma-Explosion beim Aufschlag (Radius 60/75/90/120).
 plasma,Plasmawerfer,elemental|explosive,projectile,2,12.32,0.8,520,0.03,1.75,108,boom,"{""boom"":90,""elemental"":1}",Plasma-Explosion beim Aufschlag (Radius 60/75/90/120).
 plasma,Plasmawerfer,elemental|explosive,projectile,3,19.66,0.75,600,0.03,2,210,boom,"{""boom"":120,""elemental"":1}",Plasma-Explosion beim Aufschlag (Radius 60/75/90/120).
+plasma,Plasmawerfer,elemental|explosive,projectile,4,24.57,0.75,600,0.03,2,420,boom,"{""boom"":120,""elemental"":1}",Plasma-Explosion beim Aufschlag (Radius 60/75/90/120).
 sonic,Schallkanone,gun|support,cone,0,2.81,0.5,350,0.1,1.5,18,,"{""cone"":1.75}",Schallwellen treffen alle Gegner im Kegel (100°/120°/140°/180°).
 sonic,Schallkanone,gun|support,cone,1,5.07,0.45,380,0.12,1.5,36,,"{""cone"":2.09}",Schallwellen treffen alle Gegner im Kegel (100°/120°/140°/180°).
 sonic,Schallkanone,gun|support,cone,2,8.42,0.4,420,0.15,1.75,72,,"{""cone"":2.44}",Schallwellen treffen alle Gegner im Kegel (100°/120°/140°/180°).
 sonic,Schallkanone,gun|support,cone,3,14.04,0.35,500,0.18,2,144,,"{""cone"":3.14}",Schallwellen treffen alle Gegner im Kegel (100°/120°/140°/180°).
+sonic,Schallkanone,gun|support,cone,4,17.55,0.35,500,0.18,2,288,,"{""cone"":3.14}",Schallwellen treffen alle Gegner im Kegel (100°/120°/140°/180°).
 loeschwasser,Löschwasserstrahl,elemental|support,stream,0,2.81,0.3,700,0.07,1.5,26,,"{""knock"":90}","Ein zusammenhängender Hochdruckstrahl. Die vorderen Gegner werden zurückgedrängt, dahinter fällt der Druck ab. An Deckung spritzt das Wasser auf."
 loeschwasser,Löschwasserstrahl,elemental|support,stream,1,4.52,0.28,780,0.08,1.5,52,,"{""knock"":110}","Ein zusammenhängender Hochdruckstrahl. Die vorderen Gegner werden zurückgedrängt, dahinter fällt der Druck ab. An Deckung spritzt das Wasser auf."
 loeschwasser,Löschwasserstrahl,elemental|support,stream,2,8.97,0.26,880,0.09,1.75,104,,"{""knock"":130}","Ein zusammenhängender Hochdruckstrahl. Die vorderen Gegner werden zurückgedrängt, dahinter fällt der Druck ab. An Deckung spritzt das Wasser auf."
 loeschwasser,Löschwasserstrahl,elemental|support,stream,3,14.59,0.24,1000,0.1,2,208,,"{""knock"":155}","Ein zusammenhängender Hochdruckstrahl. Die vorderen Gegner werden zurückgedrängt, dahinter fällt der Druck ab. An Deckung spritzt das Wasser auf."
+loeschwasser,Löschwasserstrahl,elemental|support,stream,4,18.24,0.24,1000,0.1,2,416,,"{""knock"":155}","Ein zusammenhängender Hochdruckstrahl. Die vorderen Gegner werden zurückgedrängt, dahinter fällt der Druck ab. An Deckung spritzt das Wasser auf."
 musiknoten,Noten-Sturm,elemental|support,projectile,0,8.97,0.6,900,0.1,1.8,26,,"{""pierce"":1,""elemental"":1}",T.Boehmers Signature: eine große Musiknote startet mittig und fliegt weit im Zickzack — durchschlägt Gegner.
 musiknoten,Noten-Sturm,elemental|support,projectile,1,14.59,0.55,980,0.12,1.8,52,,"{""pierce"":1,""elemental"":1}",T.Boehmers Signature: eine große Musiknote startet mittig und fliegt weit im Zickzack — durchschlägt Gegner.
 musiknoten,Noten-Sturm,elemental|support,projectile,2,22.46,0.5,1080,0.14,2,104,,"{""pierce"":2,""elemental"":1}",T.Boehmers Signature: eine große Musiknote startet mittig und fliegt weit im Zickzack — durchschlägt Gegner.
 musiknoten,Noten-Sturm,elemental|support,projectile,3,34.79,0.45,1200,0.16,2.2,208,,"{""pierce"":3,""elemental"":1}",T.Boehmers Signature: eine große Musiknote startet mittig und fliegt weit im Zickzack — durchschlägt Gegner.
+musiknoten,Noten-Sturm,elemental|support,projectile,4,43.49,0.45,1200,0.16,2.2,416,,"{""pierce"":3,""elemental"":1}",T.Boehmers Signature: eine große Musiknote startet mittig und fliegt weit im Zickzack — durchschlägt Gegner.
 nagler,Nagelpistole,gun|precise,projectile,0,3.9,0.22,480,0.1,1.9,28,,"{""pierce"":1,""spread"":0.04}","Schneller Nagelhagel: dünne Stifte, die sich durch ganze Reihen fädeln. Hohe Krit-Chance, wenig Einzelschaden."
 nagler,Nagelpistole,gun|precise,projectile,1,6.16,0.2,520,0.12,2,54,,"{""pierce"":2,""spread"":0.035}","Schneller Nagelhagel: dünne Stifte, die sich durch ganze Reihen fädeln. Hohe Krit-Chance, wenig Einzelschaden."
 nagler,Nagelpistole,gun|precise,projectile,2,10.14,0.18,560,0.14,2.2,112,,"{""pierce"":3,""spread"":0.03}","Schneller Nagelhagel: dünne Stifte, die sich durch ganze Reihen fädeln. Hohe Krit-Chance, wenig Einzelschaden."
 nagler,Nagelpistole,gun|precise,projectile,3,16.3,0.16,620,0.17,2.4,224,,"{""pierce"":4,""spread"":0.025}","Schneller Nagelhagel: dünne Stifte, die sich durch ganze Reihen fädeln. Hohe Krit-Chance, wenig Einzelschaden."
+nagler,Nagelpistole,gun|precise,projectile,4,20.38,0.16,620,0.17,2.4,448,,"{""pierce"":4,""spread"":0.025}","Schneller Nagelhagel: dünne Stifte, die sich durch ganze Reihen fädeln. Hohe Krit-Chance, wenig Einzelschaden."
 schrottkanone,Schrottkanone,gun|heavy,projectile,0,2.25,0.95,300,0.06,1.7,20,,"{""pellets"":7,""spread"":0.48}","Geladen mit allem, was der Wertstoffhof hergibt. Eine breite Wolke aus Schrauben, Blech und Scherben."
 schrottkanone,Schrottkanone,gun|heavy,projectile,1,3.74,0.9,330,0.07,1.8,40,,"{""pellets"":8,""spread"":0.45}","Geladen mit allem, was der Wertstoffhof hergibt. Eine breite Wolke aus Schrauben, Blech und Scherben."
 schrottkanone,Schrottkanone,gun|heavy,projectile,2,5.99,0.84,360,0.08,2,82,,"{""pellets"":10,""spread"":0.42}","Geladen mit allem, was der Wertstoffhof hergibt. Eine breite Wolke aus Schrauben, Blech und Scherben."
 schrottkanone,Schrottkanone,gun|heavy,projectile,3,9.73,0.78,400,0.1,2.2,165,,"{""pellets"":12,""spread"":0.38}","Geladen mit allem, was der Wertstoffhof hergibt. Eine breite Wolke aus Schrauben, Blech und Scherben."
+schrottkanone,Schrottkanone,gun|heavy,projectile,4,12.16,0.78,400,0.1,2.2,330,,"{""pellets"":12,""spread"":0.38}","Geladen mit allem, was der Wertstoffhof hergibt. Eine breite Wolke aus Schrauben, Blech und Scherben."
 bierwerfer,Bierkastenwerfer,explosive|heavy,projectile,0,8.97,1.4,380,0.05,1.8,26,ice,"{""boom"":78,""slow"":0.2,""slowT"":1.4}",Ein voller Kasten fliegt weit und geht laut zu Bruch. Die Scherben machen den Boden rutschig.
 bierwerfer,Bierkastenwerfer,explosive|heavy,projectile,1,14.59,1.3,410,0.06,1.9,52,ice,"{""boom"":92,""slow"":0.24,""slowT"":1.6}",Ein voller Kasten fliegt weit und geht laut zu Bruch. Die Scherben machen den Boden rutschig.
 bierwerfer,Bierkastenwerfer,explosive|heavy,projectile,2,23.56,1.2,450,0.07,2,108,ice,"{""boom"":108,""slow"":0.28,""slowT"":1.8}",Ein voller Kasten fliegt weit und geht laut zu Bruch. Die Scherben machen den Boden rutschig.
 bierwerfer,Bierkastenwerfer,explosive|heavy,projectile,3,38.22,1.1,500,0.09,2.2,215,ice,"{""boom"":128,""slow"":0.32,""slowT"":2}",Ein voller Kasten fliegt weit und geht laut zu Bruch. Die Scherben machen den Boden rutschig.
+bierwerfer,Bierkastenwerfer,explosive|heavy,projectile,4,47.77,1.1,500,0.09,2.2,430,ice,"{""boom"":128,""slow"":0.32,""slowT"":2}",Ein voller Kasten fliegt weit und geht laut zu Bruch. Die Scherben machen den Boden rutschig.
 magnetmine,Magnetmine,explosive|precise,projectile,0,12.32,1.5,420,0.08,2,30,boom,"{""boom"":86,""stick"":1.1,""armorPierce"":4}","Haftet am ersten Ziel und zündet kurz darauf. Wer getroffen wird, nimmt die Mine mit in die Menge."
 magnetmine,Magnetmine,explosive|precise,projectile,1,20.2,1.4,450,0.09,2.1,60,boom,"{""boom"":100,""stick"":1,""armorPierce"":6}","Haftet am ersten Ziel und zündet kurz darauf. Wer getroffen wird, nimmt die Mine mit in die Menge."
 magnetmine,Magnetmine,explosive|precise,projectile,2,32.6,1.3,490,0.11,2.3,122,boom,"{""boom"":118,""stick"":0.9,""armorPierce"":8}","Haftet am ersten Ziel und zündet kurz darauf. Wer getroffen wird, nimmt die Mine mit in die Menge."
 magnetmine,Magnetmine,explosive|precise,projectile,3,52.81,1.2,540,0.13,2.5,245,boom,"{""boom"":140,""stick"":0.8,""armorPierce"":12}","Haftet am ersten Ziel und zündet kurz darauf. Wer getroffen wird, nimmt die Mine mit in die Menge."
+magnetmine,Magnetmine,explosive|precise,projectile,4,66.01,1.2,540,0.13,2.5,490,boom,"{""boom"":140,""stick"":0.8,""armorPierce"":12}","Haftet am ersten Ziel und zündet kurz darauf. Wer getroffen wird, nimmt die Mine mit in die Menge."
 taubenschwarm,Taubenschwarm,primitive|support,projectile,0,4.21,0.62,620,0.08,1.8,22,,"{""pellets"":3,""spread"":0.6,""homing"":3.2}","Aufgescheuchte Kurpark-Tauben suchen sich ihr Ziel selbst. Nicht elegant, aber unbeirrbar."
 taubenschwarm,Taubenschwarm,primitive|support,projectile,1,6.55,0.58,660,0.09,1.9,44,,"{""pellets"":4,""spread"":0.6,""homing"":3.6}","Aufgescheuchte Kurpark-Tauben suchen sich ihr Ziel selbst. Nicht elegant, aber unbeirrbar."
 taubenschwarm,Taubenschwarm,primitive|support,projectile,2,10.76,0.54,700,0.11,2,92,,"{""pellets"":5,""spread"":0.65,""homing"":4.2}","Aufgescheuchte Kurpark-Tauben suchen sich ihr Ziel selbst. Nicht elegant, aber unbeirrbar."
 taubenschwarm,Taubenschwarm,primitive|support,projectile,3,17.32,0.5,760,0.13,2.2,184,,"{""pellets"":6,""spread"":0.7,""homing"":5}","Aufgescheuchte Kurpark-Tauben suchen sich ihr Ziel selbst. Nicht elegant, aber unbeirrbar."
+taubenschwarm,Taubenschwarm,primitive|support,projectile,4,21.65,0.5,760,0.13,2.2,368,,"{""pellets"":6,""spread"":0.7,""homing"":5}","Aufgescheuchte Kurpark-Tauben suchen sich ihr Ziel selbst. Nicht elegant, aber unbeirrbar."
 kettensaege,Kettensäge,blade|heavy,melee,0,4.99,0.18,92,0.07,1.8,24,,"{""arc"":0.95,""knock"":40,""bleed"":1}","Setzt mit kurzen, schnellen Schnitten nach und stößt Gegner zurück."
 kettensaege,Kettensäge,blade|heavy,melee,1,8.28,0.17,100,0.08,1.9,48,,"{""arc"":1,""knock"":46,""bleed"":1}","Setzt mit kurzen, schnellen Schnitten nach und stößt Gegner zurück."
 kettensaege,Kettensäge,blade|heavy,melee,2,8.89,0.16,108,0.1,2.1,100,,"{""arc"":1.05,""knock"":54,""bleed"":1}","Setzt mit kurzen, schnellen Schnitten nach und stößt Gegner zurück."
 kettensaege,Kettensäge,blade|heavy,melee,3,14.59,0.15,118,0.12,2.3,200,,"{""arc"":1.15,""knock"":62,""bleed"":1}","Setzt mit kurzen, schnellen Schnitten nach und stößt Gegner zurück."
+kettensaege,Kettensäge,blade|heavy,melee,4,18.24,0.15,118,0.12,2.3,400,,"{""arc"":1.15,""knock"":62,""bleed"":1}","Setzt mit kurzen, schnellen Schnitten nach und stößt Gegner zurück."
 laserzirkel,Laserzirkel,elemental|precise,aura,0,2.81,0.62,116,0.06,1.7,28,fire,"{""elemental"":1,""burn"":2}","Zwei rotierende Schnittstrahlen kreisen um den Träger und brennen alles an, was zu nah kommt."
 laserzirkel,Laserzirkel,elemental|precise,aura,1,4.52,0.58,128,0.07,1.8,56,fire,"{""elemental"":1,""burn"":3}","Zwei rotierende Schnittstrahlen kreisen um den Träger und brennen alles an, was zu nah kommt."
 laserzirkel,Laserzirkel,elemental|precise,aura,2,7.33,0.54,142,0.09,2,116,fire,"{""elemental"":1,""burn"":5}","Zwei rotierende Schnittstrahlen kreisen um den Träger und brennen alles an, was zu nah kommt."
 laserzirkel,Laserzirkel,elemental|precise,aura,3,11.23,0.5,158,0.11,2.2,232,fire,"{""elemental"":1,""burn"":7}","Zwei rotierende Schnittstrahlen kreisen um den Träger und brennen alles an, was zu nah kommt."
+laserzirkel,Laserzirkel,elemental|precise,aura,4,14.04,0.5,158,0.11,2.2,464,fire,"{""elemental"":1,""burn"":7}","Zwei rotierende Schnittstrahlen kreisen um den Träger und brennen alles an, was zu nah kommt."
 blitzableiter,Blitzableiter,elemental|support,chain,0,6.16,1.0,300,0.07,1.8,26,shock,"{""chain"":4,""chainRange"":150,""elemental"":1,""shock"":1}",Zieht die Entladung vom Dach in die Menge. Springt weiter als jede andere Kette und betäubt kurz.
 blitzableiter,Blitzableiter,elemental|support,chain,1,10.14,0.94,330,0.08,1.9,52,shock,"{""chain"":5,""chainRange"":165,""elemental"":1,""shock"":1}",Zieht die Entladung vom Dach in die Menge. Springt weiter als jede andere Kette und betäubt kurz.
 blitzableiter,Blitzableiter,elemental|support,chain,2,16.3,0.88,360,0.1,2.1,108,shock,"{""chain"":6,""chainRange"":180,""elemental"":1,""shock"":1}",Zieht die Entladung vom Dach in die Menge. Springt weiter als jede andere Kette und betäubt kurz.
 blitzableiter,Blitzableiter,elemental|support,chain,3,26.36,0.82,400,0.12,2.3,216,shock,"{""chain"":7,""chainRange"":200,""elemental"":1,""shock"":1}",Zieht die Entladung vom Dach in die Menge. Springt weiter als jede andere Kette und betäubt kurz.
+blitzableiter,Blitzableiter,elemental|support,chain,4,32.95,0.82,400,0.12,2.3,432,shock,"{""chain"":7,""chainRange"":200,""elemental"":1,""shock"":1}",Zieht die Entladung vom Dach in die Menge. Springt weiter als jede andere Kette und betäubt kurz.
 ratschlaege,Gute Ratschläge,support|precise,projectile,0,5.62,0.5,560,0.07,1.7,14,ice,"{""pierce"":1,""slow"":0.22,""slowT"":1.6,""advice"":1}","Ös Signature: gut gemeinte Ratschläge als Sprechblasen. Sie schweben leicht, durchschlagen mehrere Gegner und lassen sie grübelnd langsamer werden."
 ratschlaege,Gute Ratschläge,support|precise,projectile,1,8.97,0.47,600,0.08,1.8,28,ice,"{""pierce"":2,""slow"":0.26,""slowT"":1.8,""advice"":1}","Ös Signature: gut gemeinte Ratschläge als Sprechblasen. Sie schweben leicht, durchschlagen mehrere Gegner und lassen sie grübelnd langsamer werden."
 ratschlaege,Gute Ratschläge,support|precise,projectile,2,14.59,0.44,660,0.1,2,58,ice,"{""pierce"":3,""slow"":0.3,""slowT"":2,""advice"":1}","Ös Signature: gut gemeinte Ratschläge als Sprechblasen. Sie schweben leicht, durchschlagen mehrere Gegner und lassen sie grübelnd langsamer werden."
 ratschlaege,Gute Ratschläge,support|precise,projectile,3,23.56,0.4,740,0.12,2.2,116,ice,"{""pierce"":4,""slow"":0.34,""slowT"":2.2,""advice"":1}","Ös Signature: gut gemeinte Ratschläge als Sprechblasen. Sie schweben leicht, durchschlagen mehrere Gegner und lassen sie grübelnd langsamer werden."
+ratschlaege,Gute Ratschläge,support|precise,projectile,4,29.45,0.4,740,0.12,2.2,232,ice,"{""pierce"":4,""slow"":0.34,""slowT"":2.2,""advice"":1}","Ös Signature: gut gemeinte Ratschläge als Sprechblasen. Sie schweben leicht, durchschlagen mehrere Gegner und lassen sie grübelnd langsamer werden."
 gravgun,Schwerkraftkanone,heavy|explosive,projectile,0,8.42,1.8,300,0.03,1.5,40,boom,"{""pull"":100,""boom"":60}","Erzeugt ein Gravitationszentrum, das Gegner heranzieht und zerquetscht."
 gravgun,Schwerkraftkanone,heavy|explosive,projectile,1,14.04,1.7,320,0.03,1.5,78,boom,"{""pull"":130,""boom"":70}","Erzeugt ein Gravitationszentrum, das Gegner heranzieht und zerquetscht."
 gravgun,Schwerkraftkanone,heavy|explosive,projectile,2,22.46,1.6,350,0.03,1.75,152,boom,"{""pull"":160,""boom"":80}","Erzeugt ein Gravitationszentrum, das Gegner heranzieht und zerquetscht."
 gravgun,Schwerkraftkanone,heavy|explosive,projectile,3,33.7,1.5,400,0.03,2,298,boom,"{""pull"":200,""boom"":95}","Erzeugt ein Gravitationszentrum, das Gegner heranzieht und zerquetscht."
+gravgun,Schwerkraftkanone,heavy|explosive,projectile,4,42.12,1.5,400,0.03,2,596,boom,"{""pull"":200,""boom"":95}","Erzeugt ein Gravitationszentrum, das Gegner heranzieht und zerquetscht."
 tesla,Teslaspule,elemental|support,chain,0,4.52,0.6,250,0.08,1.8,22,shock,"{""chain"":3,""elemental"":1}",Kettenblitze springen auf 3/4/5/7 Gegner über. Elementarschaden und Technik verstärken den Angriff.
 tesla,Teslaspule,elemental|support,chain,1,7.33,0.56,280,0.08,1.8,44,shock,"{""chain"":4,""elemental"":1}",Kettenblitze springen auf 3/4/5/7 Gegner über. Elementarschaden und Technik verstärken den Angriff.
 tesla,Teslaspule,elemental|support,chain,2,11.78,0.52,320,0.1,2,88,shock,"{""chain"":5,""elemental"":1}",Kettenblitze springen auf 3/4/5/7 Gegner über. Elementarschaden und Technik verstärken den Angriff.
 tesla,Teslaspule,elemental|support,chain,3,19.11,0.48,380,0.1,2,176,shock,"{""chain"":6,""elemental"":1}",Kettenblitze springen auf 3/4/5/7 Gegner über. Elementarschaden und Technik verstärken den Angriff.
+tesla,Teslaspule,elemental|support,chain,4,23.89,0.48,380,0.1,2,352,shock,"{""chain"":6,""elemental"":1}",Kettenblitze springen auf 3/4/5/7 Gegner über. Elementarschaden und Technik verstärken den Angriff.
 frost,Frostkanone,gun|medieval,projectile,0,6.71,1.2,500,0.03,1.5,30,ice,"{""slow"":0.3,""slowT"":2,""elemental"":1}",Vereist Gegner: verlangsamt um 30–60% für 2–4 s.
 frost,Frostkanone,gun|medieval,projectile,1,11.23,1.1,550,0.03,1.5,58,ice,"{""slow"":0.4,""slowT"":2.5,""elemental"":1}",Vereist Gegner: verlangsamt um 30–60% für 2–4 s.
 frost,Frostkanone,gun|medieval,projectile,2,17.94,1,600,0.03,1.75,114,ice,"{""slow"":0.5,""slowT"":3,""elemental"":1}",Vereist Gegner: verlangsamt um 30–60% für 2–4 s.
 frost,Frostkanone,gun|medieval,projectile,3,28.08,0.9,700,0.03,2,224,ice,"{""slow"":0.6,""slowT"":4,""elemental"":1}",Vereist Gegner: verlangsamt um 30–60% für 2–4 s.
+frost,Frostkanone,gun|medieval,projectile,4,35.1,0.9,700,0.03,2,448,ice,"{""slow"":0.6,""slowT"":4,""elemental"":1}",Vereist Gegner: verlangsamt um 30–60% für 2–4 s.
 spore,Sporenwerfer,primitive|explosive,projectile,0,3.35,0.8,400,0.05,1.5,25,poison,"{""poison"":8,""poisonT"":3,""cloud"":60}",Hinterlässt eine Giftwolke: 8–36 Schaden über 3 s.
 spore,Sporenwerfer,primitive|explosive,projectile,1,5.62,0.75,430,0.05,1.5,48,poison,"{""poison"":14,""poisonT"":3,""cloud"":68}",Hinterlässt eine Giftwolke: 8–36 Schaden über 3 s.
 spore,Sporenwerfer,primitive|explosive,projectile,2,8.97,0.7,470,0.05,1.75,96,poison,"{""poison"":22,""poisonT"":3,""cloud"":76}",Hinterlässt eine Giftwolke: 8–36 Schaden über 3 s.
 spore,Sporenwerfer,primitive|explosive,projectile,3,14.59,0.65,550,0.05,2,188,poison,"{""poison"":36,""poisonT"":3,""cloud"":92}",Hinterlässt eine Giftwolke: 8–36 Schaden über 3 s.
+spore,Sporenwerfer,primitive|explosive,projectile,4,18.24,0.65,550,0.05,2,376,poison,"{""poison"":36,""poisonT"":3,""cloud"":92}",Hinterlässt eine Giftwolke: 8–36 Schaden über 3 s.
 photon,Photonengewehr,precise|gun,projectile,0,10.14,1.3,600,0.15,2,38,,"{""armorPierce"":0.2}",Präzisionsschuss ignoriert 20–50% der gegnerischen Rüstung.
 photon,Photonengewehr,precise|gun,projectile,1,16.85,1.2,650,0.18,2.25,74,,"{""armorPierce"":0.3}",Präzisionsschuss ignoriert 20–50% der gegnerischen Rüstung.
 photon,Photonengewehr,precise|gun,projectile,2,26.99,1.1,720,0.2,2.5,146,,"{""armorPierce"":0.4}",Präzisionsschuss ignoriert 20–50% der gegnerischen Rüstung.
 photon,Photonengewehr,precise|gun,projectile,3,42.12,1,800,0.25,3,286,,"{""armorPierce"":0.5}",Präzisionsschuss ignoriert 20–50% der gegnerischen Rüstung.
+photon,Photonengewehr,precise|gun,projectile,4,52.65,1,800,0.25,3,572,,"{""armorPierce"":0.5}",Präzisionsschuss ignoriert 20–50% der gegnerischen Rüstung.
 arc,Lichtbogenwerfer,elemental|heavy,charge,0,5.62,1,280,0.03,1.5,32,,"{""chargeMax"":2,""chargeT"":1.4,""elemental"":1}",Lädt sich auf: bis zu 200–300% Schaden als durchschlagender Bogenblitz.
 arc,Lichtbogenwerfer,elemental|heavy,charge,1,10.14,0.95,310,0.03,1.5,62,,"{""chargeMax"":2.2,""chargeT"":1.4,""elemental"":1}",Lädt sich auf: bis zu 200–300% Schaden als durchschlagender Bogenblitz.
 arc,Lichtbogenwerfer,elemental|heavy,charge,2,15.76,0.9,350,0.03,1.75,122,,"{""chargeMax"":2.5,""chargeT"":1.3,""elemental"":1}",Lädt sich auf: bis zu 200–300% Schaden als durchschlagender Bogenblitz.
 arc,Lichtbogenwerfer,elemental|heavy,charge,3,25.27,0.85,420,0.03,2,240,,"{""chargeMax"":3,""chargeT"":1.2,""elemental"":1}",Lädt sich auf: bis zu 200–300% Schaden als durchschlagender Bogenblitz.
+arc,Lichtbogenwerfer,elemental|heavy,charge,4,31.59,0.85,420,0.03,2,480,,"{""chargeMax"":3,""chargeT"":1.2,""elemental"":1}",Lädt sich auf: bis zu 200–300% Schaden als durchschlagender Bogenblitz.
 needle,Heilnadelwerfer,precise|medical,projectile,0,1.72,0.15,400,0.1,1.5,20,,"{""healHit"":1}",Heilnadeln: 1–5 HP Heilung pro Treffer.
 needle,Heilnadelwerfer,precise|medical,projectile,1,2.81,0.14,430,0.12,1.5,40,,"{""healHit"":2}",Heilnadeln: 1–5 HP Heilung pro Treffer.
 needle,Heilnadelwerfer,precise|medical,projectile,2,5.07,0.13,470,0.15,1.75,80,,"{""healHit"":3}",Heilnadeln: 1–5 HP Heilung pro Treffer.
 needle,Heilnadelwerfer,precise|medical,projectile,3,8.42,0.12,550,0.18,2,160,,"{""healHit"":5}",Heilnadeln: 1–5 HP Heilung pro Treffer.
+needle,Heilnadelwerfer,precise|medical,projectile,4,10.53,0.12,550,0.18,2,320,,"{""healHit"":5}",Heilnadeln: 1–5 HP Heilung pro Treffer.
 vortex,Wirbelkanone,support|explosive,aura,0,1.09,0.48,200,0.03,1.5,26,,"{""pull"":120,""dur"":1.5}",Permanenter Wirbel um dich: zieht Gegner an und fügt Dauerschaden zu.
 vortex,Wirbelkanone,support|explosive,aura,1,1.72,0.45,230,0.03,1.5,50,,"{""pull"":150,""dur"":2}",Permanenter Wirbel um dich: zieht Gegner an und fügt Dauerschaden zu.
 vortex,Wirbelkanone,support|explosive,aura,2,2.81,0.42,270,0.03,1.75,100,,"{""pull"":180,""dur"":3}",Permanenter Wirbel um dich: zieht Gegner an und fügt Dauerschaden zu.
 vortex,Wirbelkanone,support|explosive,aura,3,4.52,0.4,330,0.03,2,196,,"{""pull"":220,""dur"":4}",Permanenter Wirbel um dich: zieht Gegner an und fügt Dauerschaden zu.
+vortex,Wirbelkanone,support|explosive,aura,4,5.65,0.4,330,0.03,2,392,,"{""pull"":220,""dur"":4}",Permanenter Wirbel um dich: zieht Gegner an und fügt Dauerschaden zu.
 starfall,Sternenbogen,medieval|precise,projectile,0,5.24,1.1,550,0.08,2,36,,"{""pellets"":3,""spread"":0.3,""arcRain"":1}","Sternenregen: 3–6 Leuchtpfeile gleichzeitig, die beim Aufprall funkeln."
 starfall,Sternenbogen,medieval|precise,projectile,1,8.24,1,600,0.1,2.25,70,,"{""pellets"":4,""spread"":0.32,""arcRain"":1}","Sternenregen: 3–6 Leuchtpfeile gleichzeitig, die beim Aufprall funkeln."
 starfall,Sternenbogen,medieval|precise,projectile,2,13.1,0.9,660,0.12,2.5,138,,"{""pellets"":5,""spread"":0.34,""arcRain"":1}","Sternenregen: 3–6 Leuchtpfeile gleichzeitig, die beim Aufprall funkeln."
 starfall,Sternenbogen,medieval|precise,projectile,3,20.59,0.8,750,0.15,3,270,,"{""pellets"":6,""spread"":0.36,""arcRain"":1}","Sternenregen: 3–6 Leuchtpfeile gleichzeitig, die beim Aufprall funkeln."
+starfall,Sternenbogen,medieval|precise,projectile,4,25.74,0.8,750,0.15,3,540,,"{""pellets"":6,""spread"":0.36,""arcRain"":1}","Sternenregen: 3–6 Leuchtpfeile gleichzeitig, die beim Aufprall funkeln."
 leg_rheingold,RHEINGOLD-ORGEL,gun|heavy|explosive,projectile,0,4.31,0.65,380,0.06,1.8,90,boom,"{""pellets"":4,""spread"":0.42,""boom"":42,""elemental"":1}",Legendär: Acht goldene Rohre — jede Salve detoniert mit Elementarkraft.
 leg_rheingold,RHEINGOLD-ORGEL,gun|heavy|explosive,projectile,1,6.96,0.6,420,0.07,1.8,180,boom,"{""pellets"":5,""spread"":0.44,""boom"":52,""elemental"":1}",Legendär: Acht goldene Rohre — jede Salve detoniert mit Elementarkraft.
 leg_rheingold,RHEINGOLD-ORGEL,gun|heavy|explosive,projectile,2,11.27,0.55,470,0.08,2,360,boom,"{""pellets"":6,""spread"":0.46,""boom"":64,""elemental"":1}",Legendär: Acht goldene Rohre — jede Salve detoniert mit Elementarkraft.
 leg_rheingold,RHEINGOLD-ORGEL,gun|heavy|explosive,projectile,3,17.9,0.5,540,0.1,2.25,720,boom,"{""pellets"":7,""spread"":0.5,""boom"":80,""elemental"":1}",Legendär: Acht goldene Rohre — jede Salve detoniert mit Elementarkraft.
+leg_rheingold,RHEINGOLD-ORGEL,gun|heavy|explosive,projectile,4,22.38,0.5,540,0.1,2.25,1440,boom,"{""pellets"":7,""spread"":0.5,""boom"":80,""elemental"":1}",Legendär: Acht goldene Rohre — jede Salve detoniert mit Elementarkraft.
 leg_neroberg,NEROBERG-STURM,elemental|heavy,chain,0,5.07,0.55,320,0.08,1.9,90,shock,"{""chain"":5,""elemental"":1}",Legendär: Ein lebender Blitz gewinnt mit jedem Sprung an Schärfe.
 leg_neroberg,NEROBERG-STURM,elemental|heavy,chain,1,8.42,0.5,360,0.1,2,180,shock,"{""chain"":6,""elemental"":1}",Legendär: Ein lebender Blitz gewinnt mit jedem Sprung an Schärfe.
 leg_neroberg,NEROBERG-STURM,elemental|heavy,chain,2,13.49,0.46,420,0.12,2.25,360,shock,"{""chain"":7,""elemental"":1}",Legendär: Ein lebender Blitz gewinnt mit jedem Sprung an Schärfe.
 leg_neroberg,NEROBERG-STURM,elemental|heavy,chain,3,21.37,0.42,500,0.15,2.5,720,shock,"{""chain"":9,""elemental"":1}",Legendär: Ein lebender Blitz gewinnt mit jedem Sprung an Schärfe.
+leg_neroberg,NEROBERG-STURM,elemental|heavy,chain,4,26.71,0.42,500,0.15,2.5,1440,shock,"{""chain"":9,""elemental"":1}",Legendär: Ein lebender Blitz gewinnt mit jedem Sprung an Schärfe.
 leg_thermal,THERMAL-DAMPFKANONE,elemental|gun|support,cone,0,5.62,0.34,330,0.04,1.6,90,fire,"{""cone"":1.4,""burn"":2.4,""elemental"":1}",Legendär: Überdruck-Dampfstrahl — verbrennt Feinde und lädt Elementarreaktionen.
 leg_thermal,THERMAL-DAMPFKANONE,elemental|gun|support,cone,1,9.52,0.31,370,0.05,1.7,180,fire,"{""cone"":1.5,""burn"":3.2,""elemental"":1}",Legendär: Überdruck-Dampfstrahl — verbrennt Feinde und lädt Elementarreaktionen.
 leg_thermal,THERMAL-DAMPFKANONE,elemental|gun|support,cone,2,15.76,0.28,420,0.06,1.8,360,fire,"{""cone"":1.6,""burn"":4,""elemental"":1}",Legendär: Überdruck-Dampfstrahl — verbrennt Feinde und lädt Elementarreaktionen.
 leg_thermal,THERMAL-DAMPFKANONE,elemental|gun|support,cone,3,25.27,0.25,500,0.08,2,720,fire,"{""cone"":1.8,""burn"":5,""elemental"":1}",Legendär: Überdruck-Dampfstrahl — verbrennt Feinde und lädt Elementarreaktionen.
+leg_thermal,THERMAL-DAMPFKANONE,elemental|gun|support,cone,4,31.59,0.25,500,0.08,2,1440,fire,"{""cone"":1.8,""burn"":5,""elemental"":1}",Legendär: Überdruck-Dampfstrahl — verbrennt Feinde und lädt Elementarreaktionen.
 dart,Dartpfeile,precise|medical,projectile,0,2.81,0.2,475,0.08,1.65,14,,{},"Zwölf schnelle Einzelwürfe, dann 1,5 s Nachladen. Lebensregeneration erhöht den Schaden."
 dart,Dartpfeile,precise|medical,projectile,1,4.52,0.19,520,0.09,1.75,30,,{},"Zwölf schnelle Einzelwürfe, dann 1,5 s Nachladen. Lebensregeneration erhöht den Schaden."
 dart,Dartpfeile,precise|medical,projectile,2,7.33,0.18,565,0.1,1.9,62,,{},"Zwölf schnelle Einzelwürfe, dann 1,5 s Nachladen. Lebensregeneration erhöht den Schaden."
 dart,Dartpfeile,precise|medical,projectile,3,11.78,0.17,620,0.12,2.1,124,,{},"Zwölf schnelle Einzelwürfe, dann 1,5 s Nachladen. Lebensregeneration erhöht den Schaden."
+dart,Dartpfeile,precise|medical,projectile,4,14.72,0.17,620,0.12,2.1,248,,{},"Zwölf schnelle Einzelwürfe, dann 1,5 s Nachladen. Lebensregeneration erhöht den Schaden."
 getraenkekisten,Getränkekisten,explosive|primitive,projectile,0,8.42,1.08,445,0.04,1.6,14,boom,"{""boom"":65,""knock"":30}",Fliegt im Bogen und zerbricht beim Auftreffen. Gegner in der Nähe nehmen Flächenschaden.
 getraenkekisten,Getränkekisten,explosive|primitive,projectile,1,12.32,1.0,470,0.05,1.6,30,boom,"{""boom"":78,""knock"":38}",Fliegt im Bogen und zerbricht beim Auftreffen. Gegner in der Nähe nehmen Flächenschaden.
 getraenkekisten,Getränkekisten,explosive|primitive,projectile,2,17.94,0.92,495,0.06,1.6,62,boom,"{""boom"":93,""knock"":46}",Fliegt im Bogen und zerbricht beim Auftreffen. Gegner in der Nähe nehmen Flächenschaden.
 getraenkekisten,Getränkekisten,explosive|primitive,projectile,3,25.82,0.86,525,0.07,1.6,124,boom,"{""boom"":111,""knock"":54}",Fliegt im Bogen und zerbricht beim Auftreffen. Gegner in der Nähe nehmen Flächenschaden.
+getraenkekisten,Getränkekisten,explosive|primitive,projectile,4,32.27,0.86,525,0.07,1.6,248,boom,"{""boom"":111,""knock"":54}",Fliegt im Bogen und zerbricht beim Auftreffen. Gegner in der Nähe nehmen Flächenschaden.
 giftblick,Giftblick,elemental|precise,hitscan,0,6.24,3.2,400,0,1.6,28,poison,"{""burn"":5}",Sylvias glühende Augen vergiften Aliens 3 Sekunden lang. Deckung stoppt den Doppelstrahl.
 giftblick,Giftblick,elemental|precise,hitscan,1,9.36,3.0,400,0,1.6,60,poison,"{""burn"":7}",Sylvias glühende Augen vergiften Aliens 3 Sekunden lang. Deckung stoppt den Doppelstrahl.
 giftblick,Giftblick,elemental|precise,hitscan,2,13.26,2.8,400,0,1.6,126,poison,"{""burn"":10}",Sylvias glühende Augen vergiften Aliens 3 Sekunden lang. Deckung stoppt den Doppelstrahl.
 giftblick,Giftblick,elemental|precise,hitscan,3,18.72,2.6,400,0,1.6,260,poison,"{""burn"":14}",Sylvias glühende Augen vergiften Aliens 3 Sekunden lang. Deckung stoppt den Doppelstrahl.
+giftblick,Giftblick,elemental|precise,hitscan,4,23.4,2.6,400,0,1.6,520,poison,"{""burn"":14}",Sylvias glühende Augen vergiften Aliens 3 Sekunden lang. Deckung stoppt den Doppelstrahl.
 brandmauer_schildstoss,Schildstoß,heavy|blunt,melee,0,13.99,1.05,110,0.05,1.7,18,,"{""arc"":1.5,""stun"":0.5,""knock"":240}","Mod-Exklusiv: kurzer Schildstoß mit Bogen, Betäubung und starkem Rückstoß."
 brandmauer_schildstoss,Schildstoß,heavy|blunt,melee,1,22.39,1.0,120,0.06,1.8,36,,"{""arc"":1.6,""stun"":0.6,""knock"":280}","Mod-Exklusiv: kurzer Schildstoß mit Bogen, Betäubung und starkem Rückstoß."
 brandmauer_schildstoss,Schildstoß,heavy|blunt,melee,2,23.4,0.95,130,0.07,1.9,74,,"{""arc"":1.7,""stun"":0.7,""knock"":320}","Mod-Exklusiv: kurzer Schildstoß mit Bogen, Betäubung und starkem Rückstoß."
 brandmauer_schildstoss,Schildstoß,heavy|blunt,melee,3,37.75,0.9,140,0.08,2.1,150,,"{""arc"":1.8,""stun"":0.8,""knock"":370}","Mod-Exklusiv: kurzer Schildstoß mit Bogen, Betäubung und starkem Rückstoß."
+brandmauer_schildstoss,Schildstoß,heavy|blunt,melee,4,47.19,0.9,140,0.08,2.1,300,,"{""arc"":1.8,""stun"":0.8,""knock"":370}","Mod-Exklusiv: kurzer Schildstoß mit Bogen, Betäubung und starkem Rückstoß."
 brandmauer_ordnungsgewehr,Ordnungsgewehr,gun|precise,projectile,0,13.49,0.9,720,0.16,2.0,30,,"{""pierce"":2}","Mod-Exklusiv: präziser Schuss mit Durchschlag, lange Reichweite, langsames Nachladen."
 brandmauer_ordnungsgewehr,Ordnungsgewehr,gun|precise,projectile,1,22.46,0.85,780,0.18,2.1,60,,"{""pierce"":3}","Mod-Exklusiv: präziser Schuss mit Durchschlag, lange Reichweite, langsames Nachladen."
 brandmauer_ordnungsgewehr,Ordnungsgewehr,gun|precise,projectile,2,35.96,0.8,840,0.2,2.2,124,,"{""pierce"":4}","Mod-Exklusiv: präziser Schuss mit Durchschlag, lange Reichweite, langsames Nachladen."
 brandmauer_ordnungsgewehr,Ordnungsgewehr,gun|precise,projectile,3,55.07,0.75,900,0.22,2.4,250,,"{""pierce"":5}","Mod-Exklusiv: präziser Schuss mit Durchschlag, lange Reichweite, langsames Nachladen."
+brandmauer_ordnungsgewehr,Ordnungsgewehr,gun|precise,projectile,4,68.84,0.75,900,0.22,2.4,500,,"{""pierce"":5}","Mod-Exklusiv: präziser Schuss mit Durchschlag, lange Reichweite, langsames Nachladen."

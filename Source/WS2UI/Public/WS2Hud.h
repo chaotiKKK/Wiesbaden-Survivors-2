@@ -45,6 +45,14 @@ DECLARE_DELEGATE_OneParam(FWS2GatherDamageNumbers, TArray<FWS2DamageNumberView>&
 DECLARE_DELEGATE_OneParam(FWS2PickShop, int32);
 DECLARE_DELEGATE_TwoParams(FWS2FuseShop, int32, int32);
 
+/** Pure shop-card labels and rank colors; shared by the HUD and its tests. */
+namespace WS2HudStyle
+{
+	WS2UI_API FLinearColor ShopRankColor(int32 Rank);
+	WS2UI_API const TCHAR* ShopRarityName(int32 Rank);
+	WS2UI_API FString WeaponCardKind(int32 OfferTier, int32 CurrentWeaponTier);
+}
+
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
 class WS2UI_API SWS2Hud : public SCompoundWidget
 {
