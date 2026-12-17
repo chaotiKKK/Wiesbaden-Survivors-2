@@ -154,10 +154,15 @@ Die Android-ARM64-APK hat den Versionscode 59, das Paket
 
 - Release-URL:
   https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.42
-- Der Upload über `Tools/release_all.py` wird nach dem Push von Tag `v1.1.42`
-  ausgeführt; `--verify-only` prüft danach alle sieben Assets (Windows-ZIP,
+- Am 17. Dezember 2026 über `Tools/release_all.py` hochgeladen, öffentlich
+  geschaltet und mit `--verify-only` nachgeprüft:
+  `RELEASE_ALL_OK v1.1.42 published and verified (7 assets)` und
+  `RELEASE_ALL_OK verified published release v1.1.42` (Logs
+  `Build/release_all_1.1.42_publish.log`,
+  `Build/release_all_1.1.42_verify.log`). Alle sieben Assets (Windows-ZIP,
   Android-APK, Debug-Symbole, Engine-Extras, zwei Prüfsummen-Sidecars und
-  `SHA256SUMS.txt`) über die GitHub-API mit Größe und SHA-256.
+  `SHA256SUMS.txt`) sind auf GitHub öffentlich und wurden mit Größe und
+  SHA-256 über die GitHub-API bestätigt.
 
 ## Bekannte Grenzen
 

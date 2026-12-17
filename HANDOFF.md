@@ -63,8 +63,16 @@ mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR`,
 `check_release_workflow.py` mit `GITHUB_TOKEN` →
 `RELEASE_WORKFLOW_PREFLIGHT_OK`.
 
-**Veröffentlicht:** Upload über `Tools/release_all.py` nach Push von Tag
-`v1.1.42`; Verifikation mit `--verify-only`. Release:
+**Veröffentlicht:** Am 17. Dezember 2026 über `Tools/release_all.py`
+veröffentlicht und mit `--verify-only` bestätigt:
+`RELEASE_ALL_OK v1.1.42 published and verified (7 assets)` und
+`RELEASE_ALL_OK verified published release v1.1.42`
+(`Build/release_all_1.1.42_publish.log`,
+`Build/release_all_1.1.42_verify.log`). Release öffentlich mit sieben Assets
+(Windows-ZIP 479.186.998 Bytes, Android-APK 322.943.387 Bytes, Debug-Symbole,
+Engine-Extras, `WiesbadenSurvivors2-1.1.42-Windows-x64.sha256` 109 Bytes,
+`WiesbadenSurvivors2-1.1.42-Android-arm64.sha256` 111 Bytes,
+`SHA256SUMS.txt` 220 Bytes), alle mit Größe und SHA-256 geprüft. URL:
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.42
 
 ## Release 1.1.41 (17. Dezember 2026)

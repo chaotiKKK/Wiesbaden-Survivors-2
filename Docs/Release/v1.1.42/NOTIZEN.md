@@ -55,8 +55,12 @@ ersetzt Kiosk-Manni. Version 1.1.42, Android-Versionscode 59.
 ## Veröffentlichung
 
 - Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.42
-- Der Upload über `Tools/release_all.py` wird nach dem Push von Tag `v1.1.42`
-  ausgeführt und mit `--verify-only` geprüft.
+- Am 17. Dezember 2026 über `Tools/release_all.py` veröffentlicht und danach
+  mit `--verify-only` geprüft: `RELEASE_ALL_OK v1.1.42 published and verified
+  (7 assets)` und `RELEASE_ALL_OK verified published release v1.1.42`
+  (`Build/release_all_1.1.42_publish.log`,
+  `Build/release_all_1.1.42_verify.log`). Das Release ist öffentlich; alle
+  sieben Assets wurden mit Größe und SHA-256 bestätigt.
 
 Eine vollständige technische Fassung steht in
 [Docs/Release-1.1.42.md](../../Release-1.1.42.md).

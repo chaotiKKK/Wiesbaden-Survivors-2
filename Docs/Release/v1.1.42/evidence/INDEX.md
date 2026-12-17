@@ -88,5 +88,9 @@ published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
 | `WiesbadenSurvivors2-1.1.42.sha256` | 319 | `98C22FF5619FB1C7E3AC04DCD9D2CFCA7CC4B15A7A3FCB76F4C21C8F0BC09D5D` |
 | `WiesbadenSurvivors2-1.1.42-Android-arm64.apk` | 322.943.387 | `1620F72306BC6958CCBB1E0C917573EC7ADCD26DB9AA116DDEE1961FE9515C2F` |
 
-Der Upload über `Tools/release_all.py` wird nach dem Push von Tag `v1.1.42`
-ausgeführt und anschließend mit `--verify-only` geprüft.
+Am 17. Dezember 2026 über `Tools/release_all.py` veröffentlicht und mit
+`--verify-only` bestätigt: `RELEASE_ALL_OK v1.1.42 published and verified
+(7 assets)` und `RELEASE_ALL_OK verified published release v1.1.42`
+(`Build/release_all_1.1.42_publish.log`,
+`Build/release_all_1.1.42_verify.log`). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.42
