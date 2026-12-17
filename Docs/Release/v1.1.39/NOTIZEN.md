@@ -44,5 +44,12 @@ auf Android. Version 1.1.39, Android-Versionscode 56.
   Versionscode 56, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
   targetSdk 36. Gebaut und verifiziert, aber nicht auf einem Gerät geprüft.
 
+## Veröffentlichung
+
+- `RELEASE_ALL_OK v1.1.39 published and verified (7 assets)`; alle sieben
+  Assets wurden über die GitHub-API mit Größe und SHA-256 geprüft. Öffentlich
+  seit 17. Dezember 2026.
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.39
+
 Eine vollständige technische Fassung steht in
 [Docs/Release-1.1.39.md](../../Release-1.1.39.md).

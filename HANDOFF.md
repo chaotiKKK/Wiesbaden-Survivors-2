@@ -38,7 +38,15 @@ Build. Python-Gates grün: `package_windows_release.py
 --verify/--check-docs/--check-reproducible`, `check_character_evidence.py`,
 `check_progression.py`, `check_lobby_ui.py`, `check_doves_and_darts.py`,
 `check_android_release.py --version 1.1.39`, `git diff --check`;
-`check_release_workflow.py` mit `GITHUB_TOKEN`.
+`check_release_workflow.py` mit `GITHUB_TOKEN` →
+`RELEASE_WORKFLOW_PREFLIGHT_OK`.
+
+**Veröffentlicht:** `RELEASE_ALL_OK v1.1.39 published and verified (7 assets)`
+(`Build/release_all_1.1.39_publish.log`, Exit 0; `--verify-only` →
+`RELEASE_ALL_OK verified published release v1.1.39`,
+`Build/release_all_1.1.39_verify.log`; Windows-ZIP, Android-APK,
+Debug-Symbole, Engine-Extras, zwei Sidecars und `SHA256SUMS.txt`). Release:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.39
 
 ## Release 1.1.38 (17. Dezember 2026)
 
