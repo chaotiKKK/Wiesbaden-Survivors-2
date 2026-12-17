@@ -80,8 +80,15 @@ mit Henry sowie den späten Horden-Schub ab Welle 16.
   Gamepad-Layout, Touch-Vorschau, Tastenauswahl für Tastatur und Gamepad,
   Steuerungsseite sowie Schließen per ESC und simuliertem Android-Zurück
   (`C:/Users/HP/AppData/Local/Temp/ws2_ui_review/`).
-- `Tools/check_docs.py`/`package_windows_release.py --check-docs`: siehe
-  `Build/check_docs_1.1.33.log` (nach dem Dokument-Update).
+- `Tools/package_windows_release.py --version 1.1.33 --check-docs`:
+  `DOC_ARTIFACTS_OK` (`Build/check_docs_1.1.33.log`).
+- `Tools/package_windows_release.py --version 1.1.33 --verify`: bestanden
+  (`Build/package_verify_1.1.33.log`).
+- `Tools/check_android_release.py --version 1.1.33`: `ANDROID_ARTIFACT_OK`
+  (`Build/check_android_1.1.33.log`).
+- `Tools/check_release_workflow.py`: `RELEASE_WORKFLOW_PREFLIGHT_OK`
+  (`Build/check_release_workflow_1.1.33.log`); `Tools/test_release_flow.py`: 72
+  Tests bestanden (`Build/test_release_flow_1.1.33.log`).
 
 ## Pakete
 
@@ -97,9 +104,15 @@ Android: Versionscode 50, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
 targetSdk 36. Auf GitHub heißen die Uploads
 `WiesbadenSurvivors2-1.1.33-Windows-x64.zip` und
 `WiesbadenSurvivors2-1.1.33-Android-arm64.apk`; die Prüfsummen liegen als
-Sidecar und in `SHA256SUMS.txt` bei. Die Veröffentlichung erfolgt mit Tag
-`v1.1.33` auf GitHub und wird über die API geprüft (7 Assets, Größe und
-SHA-256).
+Sidecar und in `SHA256SUMS.txt` bei.
+
+## Veröffentlichung
+
+- `RELEASE_ALL_OK v1.1.33 published and verified (7 assets)`
+  (`Build/release_all_1.1.33_publish.log`, Exit 0).
+- Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.33
+- Sieben Assets über die API geprüft: Größe und SHA-256 stimmen mit den lokalen
+  Dateien überein (Windows, Android, Debug-Symbole, Engine-Extras, Prüfsummen).
 
 ## Bekannte Grenzen
 

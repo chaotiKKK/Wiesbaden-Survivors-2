@@ -67,7 +67,8 @@ Android: Versionscode 50, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
 targetSdk 36. Auf GitHub heißen die Uploads
 `WiesbadenSurvivors2-1.1.33-Windows-x64.zip` und
 `WiesbadenSurvivors2-1.1.33-Android-arm64.apk`; die Prüfsummen liegen als
-Sidecar und in `SHA256SUMS.txt` bei.
+Sidecar und in `SHA256SUMS.txt` bei. Die Veröffentlichung ist mit Tag `v1.1.33`
+auf GitHub erfolgt und über die API geprüft (7 Assets, Größe und SHA-256).
 
 ## Bekannte Grenzen
 
