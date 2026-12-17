@@ -11,6 +11,7 @@ namespace
 	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
 	constexpr TCHAR ControlsSection[] = TEXT("WS2.Controls");
 	constexpr TCHAR VisionKey[] = TEXT("ColorVision");
+	constexpr TCHAR ThirdPersonKey[] = TEXT("ThirdPersonCamera");
 	const TCHAR* const VolumeKeys[] = { TEXT("MasterPercent"), TEXT("MusicPercent"), TEXT("EffectsPercent") };
 	const TCHAR* const ControlKeys[] = { TEXT("MoveUp"), TEXT("MoveDown"), TEXT("MoveLeft"), TEXT("MoveRight"),
 		TEXT("Fire"), TEXT("Evade"), TEXT("Ability"), TEXT("Chat"), TEXT("ShopSlap"),
@@ -49,6 +50,7 @@ namespace
 		int32 Levels[3] = { 100, 100, 100 };
 		EColorVisionDeficiency Vision = EColorVisionDeficiency::NormalVision;
 		FKey Control[UE_ARRAY_COUNT(ControlKeys)];
+		bool bThirdPersonCamera = false;
 		bool bNeedsSave = false;
 
 		FPreferences()
@@ -70,6 +72,7 @@ namespace
 			{
 				Vision = static_cast<EColorVisionDeficiency>(StoredVision);
 			}
+			GConfig->GetBool(InterfaceSection, ThirdPersonKey, bThirdPersonCamera, GGameUserSettingsIni);
 		}
 
 		void LoadControls()
@@ -190,6 +193,26 @@ void WS2Settings::ApplyColorVision()
 	}
 }
 
+bool WS2Settings::ThirdPersonCamera()
+{
+	return Preferences().bThirdPersonCamera;
+}
+
+void WS2Settings::SetThirdPersonCamera(bool bEnabled)
+{
+	FPreferences& Prefs = Preferences();
+	if (Prefs.bThirdPersonCamera != bEnabled)
+	{
+		Prefs.bThirdPersonCamera = bEnabled;
+		Prefs.bNeedsSave = true;
+		if (GConfig)
+		{
+			GConfig->SetBool(InterfaceSection, ThirdPersonKey, bEnabled, GGameUserSettingsIni);
+		}
+		Save();
+	}
+}
+
 FKey WS2Settings::DefaultKey(EBinding Binding)
 {
 	static const FKey Defaults[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar,
@@ -268,6 +291,7 @@ void WS2Settings::ResetAll()
 	SetLevel(EVolume::Music, 1.f);
 	SetLevel(EVolume::Effects, 1.f);
 	SetColorVision(EColorVisionDeficiency::NormalVision);
+	SetThirdPersonCamera(false);
 	ResetKeys();
 	Save();
 }

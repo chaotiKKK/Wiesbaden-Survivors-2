@@ -700,6 +700,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const TSharedRef<SButton> Controls = ActionButton(TEXT("Steuerung"), Actions.OnControls,
 		false, Actions.OnControls.IsBound(), {});
 	const TSharedRef<SButton> Exit = ActionButton(TEXT("Beenden"), Actions.OnExit, false, true, {});
+	const TSharedRef<SButton> CheckUpdates = ActionButton(TEXT("Nach Update suchen"), Actions.OnCheckUpdates,
+		false, Actions.OnCheckUpdates.IsBound(), {});
 	const TSharedRef<SButton> Credits = TextLink(TEXT("MITWIRKENDE"), Actions.OnCredits);
 	const bool bWhatsNewDialog = WS2WhatsNew::TitleButtonOpensDialog(Actions.WhatsNewVersion);
 	const TSharedRef<bool> bShowWhatsNew = MakeShared<bool>(Actions.bShowWhatsNew && bWhatsNewDialog);
@@ -1031,6 +1033,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 							[ ButtonPair(Share, Controls) ]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
 							[ ButtonPair(WhatsNew, Exit) ]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+							[ ButtonRow(CheckUpdates) ]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
 							[
 								SNew(STextBlock).Text(UpdateCheckStatus)
@@ -1129,6 +1133,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	Buttons.Add(TEXT("Share"), TSharedPtr<SButton>(Share));
 	Buttons.Add(TEXT("Controls"), TSharedPtr<SButton>(Controls));
 	Buttons.Add(TEXT("WhatsNew"), TSharedPtr<SButton>(WhatsNew));
+	Buttons.Add(TEXT("CheckUpdates"), TSharedPtr<SButton>(CheckUpdates));
 	Buttons.Add(TEXT("Exit"), TSharedPtr<SButton>(Exit));
 	Buttons.Add(TEXT("Credits"), TSharedPtr<SButton>(Credits));
 	return {WithWhatsNew, InitialFocus, Buttons};
@@ -1362,7 +1367,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeControls(FSimpleDelegate OnBack)
 		.AutoWrapText(true)
 	];
 	Body->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 20.f, 0.f, 6.f)[ Heading(TEXT("TASTATUR UND MAUS")) ];
-	for (int32 Index = 0; Index <= static_cast<int32>(WS2Settings::EBinding::Pause); ++Index)
+	for (int32 Index = 0; Index <= static_cast<int32>(WS2Settings::EBinding::CameraToggle); ++Index)
 	{
 		const WS2Settings::EBinding Binding = static_cast<WS2Settings::EBinding>(Index);
 		Body->AddSlot().AutoHeight()[ Row(WS2Settings::BindingLabel(Binding), Binding) ];

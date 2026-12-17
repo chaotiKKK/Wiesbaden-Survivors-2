@@ -1,3 +1,45 @@
+## Release 1.1.37 (17. Dezember 2026)
+
+Version 1.1.37 bringt Brotato-artige Vorab-Spawnhinweise (Warnfläche mit
+wachsendem Kern, 0,64 s Wellen-Beats, 0,24 s Schlussblock, 0,64 s Beschwörer),
+die HUD-Zeile „VORWARNUNG · N GEGNER · X.Y s“, korrigierte Infotexte
+(„SCHLUSSBLOCK · LETZTE GEGNER“, „Alive / max Peak“, „FPS Ø“), Texturen und
+Animationen für die Bosse, die persistierte 3rd-Person-Kamera in den Optionen
+und den Button „Nach Update suchen“ im Titelmenü. Details:
+[Docs/Release-1.1.37.md](Docs/Release-1.1.37.md),
+[Docs/Release/v1.1.37/NOTIZEN.md](Docs/Release/v1.1.37/NOTIZEN.md).
+
+**Gebaut:** Windows-Paket `Dist/WiesbadenSurvivors2-1.1.37.zip` (SHA-256
+`78519BD1E6A8E923F6CC15D4B6B07AC3054E60053F888CFEFC33B4CA4B68927E`,
+476.857.344 Bytes), Debug-Symbole (75.322.724 Bytes, SHA-256
+`55670DA100BADCFDC6608EA20EE6E4084355457A0836E648473D321F08E55581`) und
+Engine-Extras (21.828.121 Bytes, SHA-256
+`C4666525047504017D0DB12EFD2E7830A287539B68A365854D12ADC13772A503`);
+Android-ARM64-APK `D:/WS2-Android-1.1.37/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `CBB1A58BC488CF406D90A715939C00FD21A3C9C2626E9E772EA25B714994C387`,
+320.406.723 Bytes, Versionscode 54, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Release-Build `RELEASE_BUILD_OK steps=3 attempts=3`
+/ `BUILD SUCCESSFUL` (`Build/release_all_1.1.37_local.log`), Android `Android
+package verified` (`D:/WS2-Android-1.1.37/android-package.json`),
+Update-Simulation 1.1.36 → 1.1.37 bestanden (`RELEASE_ALL_LOCAL_OK ... not
+published`, `Build/release_all_1.1.37_local.log`).
+
+**Tests:** Editor-Build `Result: Succeeded`; Automationstests 124/124 Success,
+0 Fail (`Build/automation_full_1.1.37.log`), darunter
+`WS2.HUD.CatchUpTelegraph.Feedback` und `WS2.HUD.WaveClock.Modes` mit den neuen
+Vorwarnzeit-, Kern- und HUD-Text-Prüfungen. Boss-Texturen:
+`Art/scripts/gen_boss_textures.py` (16 PNG,
+`Art/Export/Bosses/boss_texture_manifest.json`), Import
+`[import_boss_textures] BOSS TEXTURE IMPORT OK textures=16`
+(`Build/boss_texture_import.log`). Python-Gates grün:
+`check_character_evidence.py`, `check_progression.py`, `check_lobby_ui.py`,
+`check_doves_and_darts.py`, `git diff --check`; `check_release_workflow.py`
+(mit `GITHUB_TOKEN`) → `RELEASE_WORKFLOW_PREFLIGHT_OK` inklusive Android-Gate
+für `Dist/Android-1.1.37` (Spiegel von `D:/WS2-Android-1.1.37`),
+`Build/check_release_workflow.out`.
+
+**Veröffentlichung:** vorbereitet für Tag `v1.1.37`; Upload ausstehend.
+
 ## Release 1.1.36 (17. Dezember 2026)
 
 Version 1.1.36 ergänzt für alle 45 Waffen eine fünfte Stufe (T4, insgesamt

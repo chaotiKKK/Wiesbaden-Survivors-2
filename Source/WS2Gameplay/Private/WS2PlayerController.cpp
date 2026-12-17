@@ -3495,6 +3495,7 @@ void AWS2PlayerController::ToggleCameraMode()
 		return;
 	}
 	Camera->ToggleThirdPerson();
+	WS2Settings::SetThirdPersonCamera(Camera->IsThirdPerson());
 	UE_LOG(LogWS2Net, Display, TEXT("CAMERA MODE thirdPerson=%d"), Camera->IsThirdPerson() ? 1 : 0);
 }
 
@@ -5187,6 +5188,7 @@ void AWS2PlayerController::ShowTitleMenu()
 		});
 		Actions.OnOpenUpdate = MenuAction(this, &AWS2PlayerController::OpenUpdateRelease);
 		Actions.OnDismissUpdate = MenuAction(this, &AWS2PlayerController::DismissUpdate, WS2MenuAudio::ECue::Back);
+		Actions.OnCheckUpdates = MenuAction(this, &AWS2PlayerController::WS2CheckForUpdates, WS2MenuAudio::ECue::Select);
 	}
 	Actions.bShowWhatsNew = WS2WhatsNew::ShouldShow(RunningVersion(), WS2WhatsNew::SeenVersion());
 	Actions.WhatsNewVersion = RunningVersion();
@@ -6528,6 +6530,27 @@ void AWS2PlayerController::ShowOptionsMenu()
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeResolutionScaleControl(GetWorld(), bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakePixelFilterControl(GetWorld(), bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeEffectDensityControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+	[
+		MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+		{
+			return FText::FromString(WS2Settings::ThirdPersonCamera()
+				? TEXT("Kamera  ·  3RD PERSON  ·  AN") : TEXT("Kamera  ·  3RD PERSON  ·  AUS"));
+		}), FSimpleDelegate::CreateWeakLambda(this, [this]()
+		{
+			WS2Settings::SetThirdPersonCamera(!WS2Settings::ThirdPersonCamera());
+			AWS2ArenaCamera* Camera = LocalCamera.Get();
+			if (!Camera)
+			{
+				Camera = Cast<AWS2ArenaCamera>(GetViewTarget());
+			}
+			if (Camera)
+			{
+				Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
+			}
+			UE_LOG(LogWS2Net, Display, TEXT("CAMERA MODE thirdPerson=%d"), WS2Settings::ThirdPersonCamera() ? 1 : 0);
+		}), bTouch)
+	];
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("SEHHILFE"), LowVisionBody, bTouch) ]
@@ -6624,7 +6647,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		.Justification(ETextJustify::Center)
 		.AutoWrapText(true)
 	];
-	for (int32 Index = 0; Index <= static_cast<int32>(EBinding::Pause); ++Index)
+	for (int32 Index = 0; Index <= static_cast<int32>(EBinding::CameraToggle); ++Index)
 	{
 		KeyboardBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
@@ -6909,7 +6932,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 					[
 						SNew(SBox).Visibility_Lambda([PendingBinding]
 						{
-							return *PendingBinding >= 0 && *PendingBinding <= static_cast<int32>(EBinding::Pause)
+							return *PendingBinding >= 0 && *PendingBinding <= static_cast<int32>(EBinding::CameraToggle)
 								? EVisibility::Visible : EVisibility::Collapsed;
 						})
 						[ KeyboardGrid ]
@@ -8254,6 +8277,7 @@ void AWS2PlayerController::EnsureLocalView()
 		{
 			if (AWS2ArenaCamera* Camera = GameMode->GetArenaCamera())
 			{
+				Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
 				AWS2PlayerPawn* ControlledPawn = GetPawn<AWS2PlayerPawn>();
 				Camera->SetTargetPlayer(ControlledPawn ? ControlledPawn : GameMode->GetPlayerPawn());
 				if (ControlledPawn && GetViewTarget() != Camera)
@@ -8276,6 +8300,7 @@ void AWS2PlayerController::EnsureLocalView()
 	if (AWS2ArenaCamera* Camera = LocalCamera.Get())
 	{
 		Camera->SetTargetPlayer(Cast<AWS2PlayerPawn>(GetPawn()));
+		Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
 		const AWS2GameState* NetState = GetWorld()->GetGameState<AWS2GameState>();
 		if (NetState && NetState->ArenaExtent != LastArenaExtent)
 		{

@@ -165,6 +165,7 @@ private:
 	FText WaveText() const;
 	FText TimerText() const;
 	FText CatchUpText() const;
+	FText SpawnWarningText() const;
 	FText HpText() const;
 	FText MaterialsText() const;
 	FText KillsText() const;

@@ -46,6 +46,9 @@ namespace WS2Settings
 	EColorVisionDeficiency ColorVision();
 	void SetColorVision(EColorVisionDeficiency Mode);
 	void ApplyColorVision();
+	/** Third-person camera preference, persisted and toggled in the options menu. */
+	bool ThirdPersonCamera();
+	void SetThirdPersonCamera(bool bEnabled);
 	FKey Key(EBinding Binding);
 	FKey DefaultKey(EBinding Binding);
 	bool SetKey(EBinding Binding, const FKey& Value);

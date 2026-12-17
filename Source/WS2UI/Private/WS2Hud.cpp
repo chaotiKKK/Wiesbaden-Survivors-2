@@ -1245,6 +1245,21 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						SNew(SBox)
 						.Visibility_Lambda([this]
 						{
+							return State.IsValid() && State->bWaveActive && !State->bShopOpen && State->IncomingSpawns > 0
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+						})
+						[
+							FitMobileCenterLabel(SNew(STextBlock)
+							.Text_Lambda([this] { return SpawnWarningText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 11.f, false); })
+							.ColorAndOpacity(CatchUpWarningColor))
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(SBox)
+						.Visibility_Lambda([this]
+						{
 							return State.IsValid() && State->bCatchUpPulseActive
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 						})
@@ -1272,7 +1287,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						SNew(SBox).Visibility(bMobileLayout ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
-						[ StatRow(false, TEXT("FPS"), TAttribute<FText>::CreateLambda([this] { return FpsText(); })) ]
+						[ StatRow(false, TEXT("FPS Ø"), TAttribute<FText>::CreateLambda([this] { return FpsText(); })) ]
 					]
 				)
 			]
@@ -2264,13 +2279,23 @@ FText SWS2Hud::CatchUpText() const
 	return FText::FromString(WS2SpawnTelegraphVisual::CatchUpTimerLabel());
 }
 
+FText SWS2Hud::SpawnWarningText() const
+{
+	if (!State.IsValid() || State->IncomingSpawns <= 0)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2SpawnTelegraphVisual::FormatSpawnWarning(
+		State->IncomingSpawns, State->NextSpawnSeconds, State->bIncomingSpawnsCatchUp));
+}
+
 FText SWS2Hud::EnemyText() const
 {
 	if (!State.IsValid())
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(FString::Printf(TEXT("%d/%d max"), State->AliveEnemies, State->PeakEnemies));
+	return FText::FromString(FString::Printf(TEXT("%d / max %d"), State->AliveEnemies, State->PeakEnemies));
 }
 
 FText SWS2Hud::PeakEnemyText() const

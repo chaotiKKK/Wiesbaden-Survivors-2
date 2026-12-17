@@ -29,7 +29,8 @@ namespace
 	constexpr int32 SpawnTelegraphLayerCatchUpBase = 2;
 	constexpr int32 SpawnTelegraphLayerCatchUpStripes = 3;
 	constexpr int32 SpawnTelegraphLayerCatchUpRing = 4;
-	constexpr int32 SpawnTelegraphLayerCount = 5;
+	constexpr int32 SpawnTelegraphLayerSpawnCore = 5;
+	constexpr int32 SpawnTelegraphLayerCount = 6;
 	// A full twelve-dart ultimate can land in one frame. Leave room for that
 	// volley and a few simultaneous co-op hits while keeping mobile work bounded.
 	constexpr int32 MaxImpactsPerFrame = 16;
@@ -236,7 +237,9 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 			FLinearColor(1.0f, 0.56f, 0.12f),
 			FLinearColor(0.22f, 0.018f, 0.012f),
 			FLinearColor(1.0f, 0.97f, 0.76f),
-			FLinearColor(1.0f, 0.99f, 0.86f)
+			FLinearColor(1.0f, 0.99f, 0.86f),
+			// The filling centre counts every warning down to the spawn.
+			FLinearColor(0.92f, 0.56f, 0.20f)
 		};
 		for (int32 LayerIndex = 0; LayerIndex < SpawnTelegraphLayerCount; ++LayerIndex)
 		{
@@ -274,6 +277,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	TArray<FTransform> CatchUpPatch;
 	TArray<FTransform> CatchUpStripes;
 	TArray<FTransform> CatchUpRings;
+	TArray<FTransform> Core;
 	TArray<FCrowdTelegraphView> VisibleCrowd;
 	const AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>();
 	double Now = 0.0;
@@ -308,12 +312,18 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 		const auto AddNormalTelegraph = [&](const FWS2SpawnTelegraph& Telegraph) -> int32
 		{
 			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return INDEX_NONE;
-			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return INDEX_NONE;
+			if (Now < Telegraph.StartTime - WS2SpawnTelegraphVisual::TelegraphPreWindowSeconds
+				|| Now > Telegraph.ImpactTime + WS2SpawnTelegraphVisual::TelegraphPostWindowSeconds) return INDEX_NONE;
 			const float Duration = FMath::Max(0.08f, Telegraph.ImpactTime - Telegraph.StartTime);
 			const float Progress = FMath::Clamp(static_cast<float>((Now - Telegraph.StartTime) / Duration), 0.f, 1.f);
 			const float R = WS2SpawnTelegraphVisual::PatchRadius(Telegraph.Radius, Progress, false);
 			const FVector2D Center = Telegraph.WorldPos;
 			Patch.Emplace(FRotator::ZeroRotator, FVector(Center.X, Center.Y, 2.1f), FVector(R * 2.15f / 100.f, R * 2.15f / 100.f, 0.012f));
+			{
+				const float CoreR = WS2SpawnTelegraphVisual::CoreRadius(R, Progress);
+				Core.Emplace(FRotator::ZeroRotator, FVector(Center.X, Center.Y, 2.3f),
+					FVector(CoreR * 2.15f / 100.f, CoreR * 2.15f / 100.f, 0.014f));
+			}
 			const float Angle = 45.f * UE_PI / 180.f;
 			const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
 			const FVector2D Perp(-Dir.Y, Dir.X);
@@ -331,13 +341,19 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 		const auto AddCatchUpTelegraph = [&](const FWS2SpawnTelegraph& Telegraph)
 		{
 			if (Telegraph.WorldPos.ContainsNaN() || Telegraph.Radius <= 1.f) return;
-			if (Now < Telegraph.StartTime - 0.04 || Now > Telegraph.ImpactTime + 0.09) return;
+			if (Now < Telegraph.StartTime - WS2SpawnTelegraphVisual::TelegraphPreWindowSeconds
+				|| Now > Telegraph.ImpactTime + WS2SpawnTelegraphVisual::TelegraphPostWindowSeconds) return;
 			const float Duration = FMath::Max(0.08f, Telegraph.ImpactTime - Telegraph.StartTime);
 			const float Progress = FMath::Clamp(static_cast<float>((Now - Telegraph.StartTime) / Duration), 0.f, 1.f);
 			const float R = WS2SpawnTelegraphVisual::PatchRadius(Telegraph.Radius, Progress, true);
 			const FVector2D Center = Telegraph.WorldPos;
 			CatchUpPatch.Emplace(FRotator::ZeroRotator, FVector(Center.X, Center.Y, 2.1f),
 				FVector(R * 2.15f / 100.f, R * 2.15f / 100.f, 0.012f));
+			{
+				const float CoreR = WS2SpawnTelegraphVisual::CoreRadius(R, Progress);
+				Core.Emplace(FRotator::ZeroRotator, FVector(Center.X, Center.Y, 2.3f),
+					FVector(CoreR * 2.15f / 100.f, CoreR * 2.15f / 100.f, 0.014f));
+			}
 			const float BarWidth = WS2SpawnTelegraphVisual::StripeWidth(R, true);
 			for (int32 DirectionIndex = 0; DirectionIndex < 2; ++DirectionIndex)
 			{
@@ -457,6 +473,7 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 	SetLayer(SpawnTelegraphLayerCatchUpBase, CatchUpPatch);
 	SetLayer(SpawnTelegraphLayerCatchUpStripes, CatchUpStripes);
 	SetLayer(SpawnTelegraphLayerCatchUpRing, CatchUpRings);
+	SetLayer(SpawnTelegraphLayerSpawnCore, Core);
 	// Verification-only: capture the first live hatched spawn field. The flag
 	// is parsed once, and the request waits for a frame with real telegraphs.
 	static const FString SpawnShotPath = []()

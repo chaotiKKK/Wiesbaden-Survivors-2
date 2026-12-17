@@ -903,6 +903,9 @@ private:
 
 	UPROPERTY()
 	TArray<UMaterialInterface*> BossMaterials;
+	// Runtime material of each textured boss, keyed by boss def index. The
+	// Charge scalar feeds the windup into the emissive pulse.
+	TMap<int32, class UMaterialInstanceDynamic*> BossSurfaceMIDs;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> WeaponRenderPlane;

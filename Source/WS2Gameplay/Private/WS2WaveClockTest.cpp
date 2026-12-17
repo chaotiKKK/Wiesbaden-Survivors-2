@@ -249,9 +249,25 @@ bool FWS2CatchUpTelegraphFeedbackTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Catch-up ring expands after the spawn"),
 		AfterglowRadius(70.f, 1.f) > AfterglowRadius(70.f, 0.f));
 	TestEqual(TEXT("The HUD names the closing block"),
-		FString(CatchUpTimerLabel()), FString(TEXT("SCHLUSSBLOCK \u00B7 NAHKAMPF")));
+		FString(CatchUpTimerLabel()), FString(TEXT("SCHLUSSBLOCK \u00B7 LETZTE GEGNER")));
+	// One warning lead shared by the director, the crowd queue and the HUD.
+	TestTrue(TEXT("Wave beats warn for 0.64 s"),
+		FMath::IsNearlyEqual(WaveBeatLeadSeconds, 0.64f, 0.0001f));
+	TestTrue(TEXT("Catch-up beats warn for 0.24 s"),
+		FMath::IsNearlyEqual(CatchUpLeadSeconds, 0.24f, 0.0001f));
+	TestTrue(TEXT("Summoner and boss adds warn for 0.64 s"),
+		FMath::IsNearlyEqual(CrowdLeadSeconds, 0.64f, 0.0001f));
+	TestTrue(TEXT("The filling centre grows toward the spawn"),
+		CoreRadius(50.f, 1.f) > CoreRadius(50.f, 0.f) && CoreRadius(50.f, 1.f) < 50.f);
+	TestEqual(TEXT("The HUD shows the exact spawn countdown"),
+		FormatSpawnWarning(3, 0.44f, false), FString(TEXT("VORWARNUNG \u00B7 3 GEGNER \u00B7 0.4 s")));
+	TestEqual(TEXT("The HUD names the catch-up countdown"),
+		FormatSpawnWarning(6, 0.2f, true), FString(TEXT("SCHLUSSBLOCK \u00B7 6 GEGNER \u00B7 0.2 s")));
+	TestTrue(TEXT("No warning line without announced enemies"),
+		FormatSpawnWarning(0, 0.5f, false).IsEmpty());
 	FWS2RunState State;
 	TestFalse(TEXT("The HUD closing-block flag starts off"), State.bCatchUpPulseActive);
+	TestEqual(TEXT("No incoming spawns at run start"), State.IncomingSpawns, 0);
 	return true;
 }
 #endif

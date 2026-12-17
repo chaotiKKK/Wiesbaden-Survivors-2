@@ -57,8 +57,9 @@ namespace
 	// co-op wave, so the longer clock's added arrivals actually reach the arena.
 	constexpr float MinArrivalSeparation = 0.08f;
 	constexpr float UnsafePlacementRetry = 0.18f;
-	constexpr float SpawnWarningLead = 0.64f;
-	constexpr float CatchUpWarningLead = 0.24f;
+	// One source with the floor renderer and the HUD countdown.
+	constexpr float SpawnWarningLead = WS2SpawnTelegraphVisual::WaveBeatLeadSeconds;
+	constexpr float CatchUpWarningLead = WS2SpawnTelegraphVisual::CatchUpLeadSeconds;
 
 }
 
@@ -862,9 +863,9 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 				Telegraph.Source = bCatchUp
 					? EWS2SpawnTelegraphSource::WaveBeatCatchUp : EWS2SpawnTelegraphSource::WaveBeat;
 			}
-			// No ground hint for regular arrivals. Fairness comes from the
-			// far spawn distance, the placement gate and the camera gate in
-			// TryPlanSpawnBeat. Ground hints stay reserved for boss attacks.
+			// Regular arrivals get the same Brotato-style floor hatch as
+			// summoner and boss adds: the patch fills during the warning lead
+			// and the enemy appears exactly at ImpactTime.
 			if (Entry.ApproachLimit > 0.0)
 			{
 				const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(Entry.DefIndex);

@@ -126,10 +126,23 @@ enum class EWS2SpawnTelegraphSource : uint8
 /** Shared presentation values for spawn previews; gameplay timing stays in the director. */
 namespace WS2SpawnTelegraphVisual
 {
+	// Warning lead (seconds an enemy is announced on the floor before it exists)
+	// and display durations, shared by the director, the crowd queue and the
+	// renderer so the HUD countdown, the filling patch and the actual spawn
+	// always agree on one number.
+	constexpr float WaveBeatLeadSeconds = 0.64f;
+	constexpr float CatchUpLeadSeconds = 0.24f;
+	constexpr float CrowdLeadSeconds = 0.64f;
+	// A telegraph stays visible slightly before its start and after its impact so
+	// a late replicated row does not flicker for one frame.
+	constexpr float TelegraphPreWindowSeconds = 0.04f;
+	constexpr float TelegraphPostWindowSeconds = 0.09f;
 	constexpr float CatchUpRadiusScale = 1.27f;
 	constexpr float CatchUpStripeWidthScale = 2.0f;
 	constexpr float CatchUpAfterglowSeconds = 0.42f;
 	constexpr int32 CatchUpRingSegments = 8;
+	constexpr float CoreStartFraction = 0.16f;
+	constexpr float CoreEndFraction = 0.86f;
 
 	inline bool IsCatchUp(EWS2SpawnTelegraphSource Source)
 	{
@@ -138,7 +151,27 @@ namespace WS2SpawnTelegraphVisual
 
 	inline const TCHAR* CatchUpTimerLabel()
 	{
-		return TEXT("SCHLUSSBLOCK · NAHKAMPF");
+		// The closing block is the rest of the wave roster, not only melee.
+		return TEXT("SCHLUSSBLOCK · LETZTE GEGNER");
+	}
+
+	/** Radius of the filling centre that counts the warning down to the spawn. */
+	inline float CoreRadius(float PatchR, float Progress)
+	{
+		return PatchR * FMath::Lerp(CoreStartFraction, CoreEndFraction, FMath::Clamp(Progress, 0.f, 1.f));
+	}
+
+	/** Exact HUD line for the next announced spawn: count and seconds left. */
+	inline FString FormatSpawnWarning(int32 Count, float SecondsLeft, bool bCatchUp)
+	{
+		if (Count <= 0)
+		{
+			return FString();
+		}
+		const float Seconds = FMath::Max(0.f, SecondsLeft);
+		return bCatchUp
+			? FString::Printf(TEXT("SCHLUSSBLOCK · %d GEGNER · %.1f s"), Count, Seconds)
+			: FString::Printf(TEXT("VORWARNUNG · %d GEGNER · %.1f s"), Count, Seconds);
 	}
 
 	/** Radius of one floor patch. Normal previews keep the old 0.78-1.03 ramp. */
@@ -649,6 +682,12 @@ struct FWS2RunState
 	int32 Projectiles = 0;
 	bool bBossAlive = false;
 	bool bPlayerDown = false;
+	// Live floor warnings: how many enemies are announced right now, the
+	// exact seconds until the next one appears and whether that block is the
+	// closing catch-up pulse. Filled from the replicated telegraph rows.
+	int32 IncomingSpawns = 0;
+	bool bIncomingSpawnsCatchUp = false;
+	float NextSpawnSeconds = 0.f;
 
 	float AvgFps = 0.f;
 	float MinFps = 999.f;

@@ -142,6 +142,36 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.WaveDuration = WaveDuration;
 	OutState.bWaveActive = bWaveActive;
 	OutState.bCatchUpPulseActive = bCatchUpPulseActive;
+	// The HUD countdown reads the same replicated rows the floor hatch draws,
+	// so the shown seconds always match the warning that is really running.
+	if (const UWorld* World = GetWorld())
+	{
+		const double Now = GetServerWorldTimeSeconds();
+		double EarliestImpact = TNumericLimits<double>::Max();
+		const auto ScanTelegraphs = [&](const TArray<FWS2SpawnTelegraph>& Rows)
+		{
+			for (const FWS2SpawnTelegraph& Telegraph : Rows)
+			{
+				if (Now < Telegraph.StartTime - WS2SpawnTelegraphVisual::TelegraphPreWindowSeconds
+					|| Now > Telegraph.ImpactTime + WS2SpawnTelegraphVisual::TelegraphPostWindowSeconds)
+				{
+					continue;
+				}
+				++OutState.IncomingSpawns;
+				if (Telegraph.ImpactTime < EarliestImpact)
+				{
+					EarliestImpact = Telegraph.ImpactTime;
+					OutState.bIncomingSpawnsCatchUp = WS2SpawnTelegraphVisual::IsCatchUp(Telegraph.Source);
+				}
+			}
+		};
+		ScanTelegraphs(SpawnTelegraphs);
+		ScanTelegraphs(CrowdSpawnTelegraphs);
+		if (EarliestImpact < TNumericLimits<double>::Max())
+		{
+			OutState.NextSpawnSeconds = static_cast<float>(FMath::Max(0.0, EarliestImpact - Now));
+		}
+	}
 	OutState.Kills = Kills;
 	OutState.bPersonalMaterials = bPersonalMaterials;
 	OutState.Materials = bPersonalMaterials ? 0 : Materials;

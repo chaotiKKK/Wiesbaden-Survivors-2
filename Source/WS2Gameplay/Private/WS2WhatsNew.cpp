@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.37"),
+			{
+				TEXT("Vorab-Spawnhinweise: Gegner kündigen sich auf dem Boden an, die Warnfläche füllt sich bis zum Spawn."),
+				TEXT("HUD zeigt Gegnerzahl und Restzeit: „VORWARNUNG · 3 GEGNER · 0.4 s“."),
+				TEXT("Bosse mit Texturen und Animationen: Atembewegung, Aufladen bei Angriffen und pulsierende Glut."),
+				TEXT("3rd-Person-Kamera in den Optionen und „Nach Update suchen“ im Titelmenü."),
+			}
+		},
+		{
 			TEXT("1.1.27"),
 			{
 				TEXT("FPS-Anzeige mit Mittel über 2 Sekunden."),

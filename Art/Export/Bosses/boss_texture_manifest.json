@@ -1,0 +1,149 @@
+{
+  "size": 512,
+  "textures": [
+    {
+      "id": "kurhaus_base",
+      "boss": "kurhaus",
+      "kind": "Base",
+      "asset": "T_Boss_Kurhaus_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Kurhaus_Base.png",
+      "bytes": 581847,
+      "sha256": "25fde9dce67b06a508ddb919a6b17af1e9729f831ef4052f1f8016489ff425d6"
+    },
+    {
+      "id": "kurhaus_glow",
+      "boss": "kurhaus",
+      "kind": "Glow",
+      "asset": "T_Boss_Kurhaus_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Kurhaus_Glow.png",
+      "bytes": 211843,
+      "sha256": "6352c8bcb3d01f0463f797bf55ffc4a7ee3384e6fea4d4d2513d2e9b9f683230"
+    },
+    {
+      "id": "nerobahn_base",
+      "boss": "nerobahn",
+      "kind": "Base",
+      "asset": "T_Boss_Nerobahn_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Nerobahn_Base.png",
+      "bytes": 577619,
+      "sha256": "977be51ba83160c4de60e7edb30ed3169cbddeb2a85eb682a114f76674884b44"
+    },
+    {
+      "id": "nerobahn_glow",
+      "boss": "nerobahn",
+      "kind": "Glow",
+      "asset": "T_Boss_Nerobahn_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Nerobahn_Glow.png",
+      "bytes": 291849,
+      "sha256": "14477a3279ed5dad87d2be6ec3340bbc7a17df2d5461be3b7a26ba94252d7486"
+    },
+    {
+      "id": "kochbrunnen_base",
+      "boss": "kochbrunnen",
+      "kind": "Base",
+      "asset": "T_Boss_Kochbrunnen_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Kochbrunnen_Base.png",
+      "bytes": 561259,
+      "sha256": "95b14a7f4eaa1b0eecd6d16987768823c367ebce1ea325b56fcfd08dcb6824f3"
+    },
+    {
+      "id": "kochbrunnen_glow",
+      "boss": "kochbrunnen",
+      "kind": "Glow",
+      "asset": "T_Boss_Kochbrunnen_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Kochbrunnen_Glow.png",
+      "bytes": 301702,
+      "sha256": "8fb0f24244dc021a7cd4a38937f2147e0522fd0b91a77eb669a1f7e8454efed7"
+    },
+    {
+      "id": "rogueki_base",
+      "boss": "rogueki",
+      "kind": "Base",
+      "asset": "T_Boss_Rogueki_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Rogueki_Base.png",
+      "bytes": 561408,
+      "sha256": "dc8b50e79afdafa23cd7bdf98ca984433a7dee00b6660c54aba5269bd2a12507"
+    },
+    {
+      "id": "rogueki_glow",
+      "boss": "rogueki",
+      "kind": "Glow",
+      "asset": "T_Boss_Rogueki_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Rogueki_Glow.png",
+      "bytes": 222301,
+      "sha256": "830a00c09144729ef57417e936a44b9c3ba2cb21628dfcd84ff64e04b41793a0"
+    },
+    {
+      "id": "bergbahn_base",
+      "boss": "bergbahn",
+      "kind": "Base",
+      "asset": "T_Boss_Bergbahn_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Bergbahn_Base.png",
+      "bytes": 571930,
+      "sha256": "05af80135c9472c6da24f3e2e8f75398a82e73c09fe6f5e53103001fa57b1b2c"
+    },
+    {
+      "id": "bergbahn_glow",
+      "boss": "bergbahn",
+      "kind": "Glow",
+      "asset": "T_Boss_Bergbahn_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Bergbahn_Glow.png",
+      "bytes": 242070,
+      "sha256": "b8440cdeec42a9bdd94a5d06fe2a7c8cfe9d53ff43c091e588f5c2f18be6fe26"
+    },
+    {
+      "id": "sirenkollektiv_base",
+      "boss": "sirenkollektiv",
+      "kind": "Base",
+      "asset": "T_Boss_Sirenkollektiv_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Sirenkollektiv_Base.png",
+      "bytes": 598083,
+      "sha256": "218f63529adcaef399489651604adcff6be75c86c52d5dd03d6d142d9f9d0267"
+    },
+    {
+      "id": "sirenkollektiv_glow",
+      "boss": "sirenkollektiv",
+      "kind": "Glow",
+      "asset": "T_Boss_Sirenkollektiv_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Sirenkollektiv_Glow.png",
+      "bytes": 197193,
+      "sha256": "5c2d3b54fddb7b24e52e833c7f8898bba40477832234e4251a5ea2e9e7388c92"
+    },
+    {
+      "id": "thermalquelle_base",
+      "boss": "thermalquelle",
+      "kind": "Base",
+      "asset": "T_Boss_Thermalquelle_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Thermalquelle_Base.png",
+      "bytes": 572571,
+      "sha256": "4bc297c7759f6fff3a0285b5982761d796ec5f315afc37ddcc1e89c98ff77f68"
+    },
+    {
+      "id": "thermalquelle_glow",
+      "boss": "thermalquelle",
+      "kind": "Glow",
+      "asset": "T_Boss_Thermalquelle_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Thermalquelle_Glow.png",
+      "bytes": 174136,
+      "sha256": "b27a648369214b27a4528c63e6d7d2965d6ceb7c455faeab15ec168584a5bf83"
+    },
+    {
+      "id": "marktturm_base",
+      "boss": "marktturm",
+      "kind": "Base",
+      "asset": "T_Boss_Marktturm_Base",
+      "png": "Art/Textures/Bosses/T_Boss_Marktturm_Base.png",
+      "bytes": 587759,
+      "sha256": "a9cc84a6439dec6705b11e9f4d6dda812cce9bf086ddd983553bdf710bee4e50"
+    },
+    {
+      "id": "marktturm_glow",
+      "boss": "marktturm",
+      "kind": "Glow",
+      "asset": "T_Boss_Marktturm_Glow",
+      "png": "Art/Textures/Bosses/T_Boss_Marktturm_Glow.png",
+      "bytes": 305098,
+      "sha256": "0772db93ea8694d3c456432346ad74bc2e27d4cef4baccfae2daaa318585f5df"
+    }
+  ]
+}

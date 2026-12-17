@@ -331,6 +331,27 @@ namespace
 		return Base;
 	}
 
+	UMaterialInterface* BossSurfaceMaterial()
+	{
+		static TWeakObjectPtr<UMaterialInterface> Cached;
+		if (!Cached.IsValid())
+		{
+			Cached = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Art/Bosses/M_WS2BossSurface.M_WS2BossSurface"), nullptr, LOAD_NoWarn);
+		}
+		return Cached.Get();
+	}
+
+	UTexture2D* LoadBossSurfaceTexture(const FString& AssetKey, const TCHAR* Suffix)
+	{
+		// AssetKey is SM_Boss_<Name>; the painted texture sits next to it.
+		FString Boss = AssetKey;
+		Boss.RemoveFromStart(TEXT("SM_Boss_"));
+		const FString Name = FString::Printf(TEXT("T_Boss_%s_%s"), *Boss, Suffix);
+		const FString Path = FString::Printf(TEXT("/Game/Art/Bosses/Textures/%s.%s"), *Name, *Name);
+		return LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn);
+	}
+
 	UMaterialInterface* VatMaterial()
 	{
 		static TWeakObjectPtr<UMaterialInterface> Cached;
@@ -1066,7 +1087,33 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 	}
 	else
 	{
-		if (bThermalBoss) AppliedMaterial = ApplyThermalBossSurface(*Mesh);
+		// Textured boss surface: one shared lit material, per-boss base and glow
+		// textures, tinted by the boss colour. The material pulses on its own and
+		// the runtime Charge feeds the attack windup into the emissive glow.
+		UMaterialInterface* Surface = BossSurfaceMaterial();
+		UTexture2D* BaseTex = Surface ? LoadBossSurfaceTexture(AssetKey, TEXT("Base")) : nullptr;
+		UTexture2D* GlowTex = Surface ? LoadBossSurfaceTexture(AssetKey, TEXT("Glow")) : nullptr;
+		if (Surface && BaseTex)
+		{
+			if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Surface, Mesh))
+			{
+				FLinearColor Tint = CrowdHex(Def.Color, FLinearColor(1.f, 0.7f, 0.3f));
+				Tint.A = 1.f;
+				Mid->SetTextureParameterValue(TEXT("BaseTex"), BaseTex);
+				if (GlowTex)
+				{
+					Mid->SetTextureParameterValue(TEXT("GlowTex"), GlowTex);
+				}
+				Mid->SetVectorParameterValue(TEXT("Tint"), Tint);
+				Mid->SetScalarParameterValue(TEXT("Charge"), 0.f);
+				const int32 NumSlots = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetStaticMaterials().Num() : 0;
+				for (int32 Slot = 0; Slot < NumSlots; ++Slot) Mesh->SetMaterial(Slot, Mid);
+				AppliedMaterial = Mid;
+				BossMaterials.Add(Mid);
+				BossSurfaceMIDs.Add(BossDefIndex, Mid);
+			}
+		}
+		if (!AppliedMaterial && bThermalBoss) AppliedMaterial = ApplyThermalBossSurface(*Mesh);
 		if (!AppliedMaterial)
 		{
 			AppliedMaterial = CrowdColorMaterial();
@@ -1096,7 +1143,8 @@ UInstancedStaticMeshComponent* AWS2Crowd::EnsureBossMesh(int32 BossDefIndex)
 		const TCHAR* RoleName = GetNetMode() == NM_Client ? TEXT("CLIENT")
 			: GetNetMode() == NM_ListenServer ? TEXT("HOST") : TEXT("SOLO");
 		const TCHAR* Style = bPainted ? TEXT("authored") : TEXT("legacy");
-		if (bThermalBoss && AppliedMaterial && AppliedMaterial != CrowdColorMaterial()) Style = TEXT("lit_slots");
+		if (BossSurfaceMIDs.Contains(BossDefIndex)) Style = TEXT("textured");
+		else if (bThermalBoss && AppliedMaterial && AppliedMaterial != CrowdColorMaterial()) Style = TEXT("lit_slots");
 		WS2PackageTrace::Write(FString::Printf(
 			TEXT("BOSS VISUAL INIT role=%s boss=%s style=%s mesh=%s assetMaterial=%s loaded=%d baseScale=%.5f"),
 			RoleName, *Def.Id, Style, *GetPathNameSafe(Archetype),
@@ -3450,6 +3498,7 @@ void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D
 	const double Now = GetWorld()->GetTimeSeconds();
 	const EWS2SpawnTelegraphSource Source = BossAddAI.IsNone()
 		? EWS2SpawnTelegraphSource::Summoner : EWS2SpawnTelegraphSource::BossAdd;
+	const float Lead = WS2SpawnTelegraphVisual::CrowdLeadSeconds;
 	FPendingCrowdSpawn Pending;
 	Pending.DefId = Def.Id;
 	Pending.Position = Pos;
@@ -3457,7 +3506,7 @@ void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D
 	Pending.HealthScale = HealthScale;
 	Pending.BossAddAI = BossAddAI;
 	Pending.Source = Source;
-	Pending.SpawnAt = Now + 0.64;
+	Pending.SpawnAt = Now + Lead;
 	Pending.Serial = ++NextCrowdSpawnSerial;
 	PendingCrowdSpawns.Add(MoveTemp(Pending));
 	if (AWS2GameState* State = GetWorld()->GetGameState<AWS2GameState>())
@@ -3467,13 +3516,13 @@ void AWS2Crowd::QueueTelegraphedSpawn(const WS2::FEnemyDef& Def, const FVector2D
 		Telegraph.WorldPos = Arena->ArenaToWorld(Pos);
 		Telegraph.Radius = FMath::Clamp(Def.Radius * 2.0f, 48.f, 86.f);
 		Telegraph.StartTime = static_cast<float>(Now);
-		Telegraph.ImpactTime = static_cast<float>(Now + 0.64);
+		Telegraph.ImpactTime = static_cast<float>(Now + Lead);
 		Telegraph.EnemyId = FName(*Def.Id);
 		Telegraph.Source = Source;
 		State->ForceNetUpdate();
 	}
 	WS2PackageTrace::Write(FString::Printf(TEXT("CROWD SPAWN TELEGRAPH serial=%d id=%s source=%s bossAddAI=%s at=(%.1f,%.1f) start=%.3f impact=%.3f"),
-		NextCrowdSpawnSerial, *Def.Id, SpawnTelegraphSourceName(Source), *BossAddAI.ToString(), Pos.X, Pos.Y, Now, Now + 0.64));
+		NextCrowdSpawnSerial, *Def.Id, SpawnTelegraphSourceName(Source), *BossAddAI.ToString(), Pos.X, Pos.Y, Now, Now + Lead));
 }
 
 void AWS2Crowd::TickPendingCrowdSpawns()
@@ -5585,7 +5634,9 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	}
 	const float Scale = Pulse * (BaseScale ? *BaseScale : 1.f);
 	const bool bPaintedBoss = bBoss && PaintedBossMeshes.Contains(BossIndex);
-	const float Windup = bPaintedBoss ? GetBossWindup(ClientRow ? FVector2D(ClientRow->WorldPos) : World, Radius) : 0.f;
+	// Every boss leans back while a telegraphed attack charges up, not only the
+	// two authored city bosses.
+	const float Windup = bBoss ? GetBossWindup(ClientRow ? FVector2D(ClientRow->WorldPos) : World, Radius) : 0.f;
 	const bool bHealer = !bBoss && DefIndex == HealerMeshDefIndex;
 	const bool bAuthored = !bBoss && FacingEnemyMeshes.Contains(DefIndex);
 	const bool bTurningTank = bAuthored && DefIndex == TankMeshDefIndex;
@@ -5660,7 +5711,15 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		{
 			// A phase derived from position jumped randomly with every step.
 			const float Phase = static_cast<float>(GaitLife % 256) * (2.f * PI / 256.f);
-			ExtraHeight += 0.6f * FMath::Sin(GaitNow * 1.5f + Phase);
+			const float WindupPhase = FMath::Clamp(Windup, 0.f, 1.f);
+			// Idle animation: slow breathing bob, a squash pulse that travels
+			// through the body and a visible lean back while an attack charges.
+			const float Breathe = FMath::Sin(GaitNow * 1.9f + Phase);
+			const float Stomp = FMath::Sin(GaitNow * 3.8f + Phase * 1.7f);
+			ExtraHeight += 5.5f * Breathe - 3.0f * Stomp * WindupPhase;
+			ExtraScale *= 1.f + 0.030f * Breathe + 0.035f * WindupPhase;
+			ExtraPitch += -9.f * WindupPhase + 2.6f * Breathe;
+			ExtraRoll += 2.2f * Stomp * (0.35f + 0.65f * WindupPhase);
 		}
 		else
 		{
@@ -5717,6 +5776,13 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 	if (bPaintedBoss && Instance != INDEX_NONE)
 	{
 		Mesh->SetCustomDataValue(Instance, 0, Windup);
+	}
+	if (bBoss && !bPaintedBoss)
+	{
+		if (UMaterialInstanceDynamic* const* BossMid = BossSurfaceMIDs.Find(BossIndex))
+		{
+			(*BossMid)->SetScalarParameterValue(TEXT("Charge"), FMath::Clamp(Windup, 0.f, 1.f));
+		}
 	}
 	if (bHealer && Instance != INDEX_NONE)
 	{
