@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "WS2Benchmark.h"
 #include "WS2CameraImpactTypes.h"
 #include "WS2Data.h"
 #include "WS2RunState.h"
@@ -158,6 +159,7 @@ private:
 	void NetVerifyTick(float RealTime);
 	void SpawnNetVerifyTargets();
 	void LogPerformance(float RealTime);
+	void TickBenchmark(float RealTime);
 	struct FPersonalShop;
 	void BuildLevelRewardOffers();
 	void RefillMerchant(AWS2PlayerPawn* Pawn, FPersonalShop& Personal);
@@ -264,6 +266,19 @@ private:
 	bool bClockStarted = false;
 	int32 PerfRequest = 0;
 	int32 InvulnRequest = 0;
+	bool bBenchmark = false;
+	bool bBenchmarkFinished = false;
+	int32 BenchmarkSeconds = 4;
+	int32 BenchmarkEnemies = 300;
+	int32 BenchmarkStage = -1;
+	double BenchmarkStageStartedAt = 0.0;
+	TArray<float> BenchmarkStageFrames;
+	TArray<WS2Benchmark::FStageResult> BenchmarkStages;
+	bool bBenchmarkOriginalAuto = true;
+	int32 BenchmarkOriginalQuality = 2;
+	int32 BenchmarkOriginalDensity = 0;
+	float BenchmarkOriginalRenderScale = 1.f;
+	TArray<int32> BenchmarkOriginalQualityGroups;
 
 	struct FPersonalShop
 	{

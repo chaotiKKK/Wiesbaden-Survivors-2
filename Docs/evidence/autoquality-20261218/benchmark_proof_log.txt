@@ -1,0 +1,18 @@
+Kommando:
+UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject "L_Arena?autostart=1?arena=kurpark?hero=leonidas" -game -nullrhi -unattended -nosound -nosplash -ForceLogFlush -saveddirsuffix=ws2benchmarkproof -ws2invuln=1 -ws2benchmark -ws2benchmarkseconds=1 -ws2benchmarkenemies=100 -ws2shot=-1 -abslog=Build/proof_benchmark/benchmark_unreal.log
+Exit 0; Log-Auszug:
+[2026.12.18-05.03.15:555][  0]LogWS2Wave: Display: Perf horde spawned: 100 enemies alive
+[2026.12.18-05.03.15:556][  0]LogWS2: Display: RUN START players=1 full=1 arena=kurpark hero=Leonidas
+[2026.12.18-05.03.16:267][ 53]LogWS2Wave: Display: Perf horde spawned: 100 enemies alive
+[2026.12.18-05.03.16:267][ 53]LogWS2: Display: WS2 BENCHMARK STAGE START tier=0 quality=NIEDRIG density=MINIMAL enemies=100 seconds=1
+[2026.12.18-05.03.17:648][739]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=0 avgFps=515.70 p95Ms=2.60 minFps=297.95 frames=517 meetsTarget=1
+[2026.12.18-05.03.17:745][782]LogWS2Wave: Display: Perf horde spawned: 100 enemies alive
+[2026.12.18-05.03.17:746][782]LogWS2: Display: WS2 BENCHMARK STAGE START tier=1 quality=MITTEL density=REDUZIERT enemies=100 seconds=1
+[2026.12.18-05.03.19:151][528]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=1 avgFps=522.02 p95Ms=2.50 minFps=152.67 frames=524 meetsTarget=1
+[2026.12.18-05.03.19:262][580]LogWS2Wave: Display: Perf horde spawned: 100 enemies alive
+[2026.12.18-05.03.19:263][581]LogWS2: Display: WS2 BENCHMARK STAGE START tier=2 quality=HOCH density=VOLL enemies=100 seconds=1
+[2026.12.18-05.03.20:650][289]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=2 avgFps=527.61 p95Ms=2.49 minFps=273.14 frames=528 meetsTarget=1
+[2026.12.18-05.03.20:748][343]LogWS2Wave: Display: Perf horde spawned: 100 enemies alive
+[2026.12.18-05.03.20:749][344]LogWS2: Display: WS2 BENCHMARK STAGE START tier=3 quality=EPISCH density=VOLL enemies=100 seconds=1
+[2026.12.18-05.03.22:152][109]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=3 avgFps=518.28 p95Ms=2.73 minFps=234.95 frames=520 meetsTarget=1
+[2026.12.18-05.03.22:153][109]LogWS2: Display: WS2 BENCHMARK COMPLETE recommendedTier=3 targetFps=60 stages=4 -> Saved/WS2/benchmark.json

@@ -1,5 +1,6 @@
 #include "WS2VideoOptions.h"
 
+#include "WS2AutoQuality.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2Haptics.h"
 #include "WS2ImpactMotionSettings.h"
@@ -150,6 +151,22 @@ int32 WS2VideoOptions::CycleQuality()
 	return Next;
 }
 
+void WS2VideoOptions::ApplyAutoQualityTier(int32 Tier)
+{
+	const int32 Clamped = FMath::Clamp(Tier, WS2AutoQuality::MinTier, WS2AutoQuality::MaxTier);
+	const WS2EffectDensity::ELevel Density = Clamped <= 0 ? WS2EffectDensity::ELevel::Minimal
+		: Clamped == 1 ? WS2EffectDensity::ELevel::Reduced : WS2EffectDensity::ELevel::Full;
+	WS2EffectDensity::SetLevel(Density);
+	if (UGameUserSettings* User = Settings())
+	{
+		const float Resolution = User->GetResolutionScaleNormalized();
+		User->SetOverallScalabilityLevel(WS2AutoQuality::QualityLevelForTier(Clamped));
+		User->SetResolutionScaleNormalized(Resolution);
+		User->ApplySettings(false);
+		User->SaveSettings();
+	}
+}
+
 int32 WS2VideoOptions::CycleResolutionScale()
 {
 	UGameUserSettings* User = Settings();
@@ -207,6 +224,7 @@ void WS2VideoOptions::ResetAll()
 	WS2InterfaceStyle::SetReduceFlashEnabled(false);
 	WS2InterfaceStyle::SetTextPercent(100);
 	WS2ImpactMotion::Reset();
+	WS2AutoQuality::Reset();
 	WS2EffectDensity::Reset();
 	WS2Haptics::Reset();
 	UWS2MusicSubsystem::SetMusicEnabled(true);

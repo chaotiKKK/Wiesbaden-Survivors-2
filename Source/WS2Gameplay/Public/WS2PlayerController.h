@@ -5,6 +5,7 @@
 #include "Engine/TimerHandle.h"
 #include "GameFramework/PlayerController.h"
 #include "Layout/Visibility.h"
+#include "WS2AutoQuality.h"
 #include "WS2LanChatRules.h"
 #include "WS2PlayMode.h"
 #include "WS2RunState.h"
@@ -190,6 +191,7 @@ private:
 	void OnRep_MaterialPickupReceipt();
 
 	void RefreshHudState();
+	void TickAutoQuality(float DeltaSeconds);
 	void UpdateHudCapture();
 	void UpdateDamageNumberCapture();
 	void PresentMenu(const TSharedRef<SWidget>& Screen, const TSharedRef<SWidget>& Focus);
@@ -496,4 +498,6 @@ private:
 	double FocusPauseProofPollLossWall = 0.0;
 	double FocusPauseProofPollResumeWall = 0.0;
 	float FocusPauseProofPollResumeWorld = 0.f;
+	WS2AutoQuality::FController AutoQualityController;
+	bool bAutoQualityInitialized = false;
 };

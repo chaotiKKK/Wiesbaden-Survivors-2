@@ -1,0 +1,15 @@
+Automation RunTests WS2. (Build/automation_autoquality.log)
+Tests performed: 137 success, 0 fail
+
+AutoQuality/Benchmark/Reset tests:
+[2026.12.18-05.04.47:593][311]LogAutomationController: Display: Test Completed. Result={Success} Name={Policy} Path={WS2.Benchmark.Policy}
+[2026.12.18-05.04.49:277][396]LogAutomationController: Display: Test Completed. Result={Success} Name={Shapes} Path={WS2.Combat.StatusGlyphs.Shapes}
+[2026.12.18-05.04.52:133][509]LogAutomationController: Display: Test Completed. Result={Success} Name={AutoQuality} Path={WS2.Options.AutoQuality}
+[2026.12.18-05.04.52:187][513]LogAutomationController: Display: Test Completed. Result={Success} Name={EffectDensity} Path={WS2.Options.EffectDensity}
+[2026.12.18-05.04.53:246][527]LogAutomationController: Display: Test Completed. Result={Success} Name={ResetAllDefaults} Path={WS2.Options.ResetAllDefaults}
+
+Queue:
+LogCsvProfiler: Display: Metadata set : commandline="" D:/WS2-FamilyFriendsBeta-1.1.23/WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_autoquality.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4""
+LogInit: Command Line: -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_autoquality.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4
+[2026.12.18-05.04.54:247][580]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 137 tests performed.
+[2026.12.18-05.04.54:261][581]LogExit: Display: **** TestExit: Automation Test Queue Empty ****

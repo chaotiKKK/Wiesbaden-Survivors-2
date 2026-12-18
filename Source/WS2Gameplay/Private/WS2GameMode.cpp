@@ -1,14 +1,20 @@
 #include "WS2GameMode.h"
 #include "WS2LanLobbyRules.h"
 
+#include "WS2AutoQuality.h"
+#include "WS2Benchmark.h"
 #include "WS2CombatFeel.h"
+#include "WS2EffectDensitySettings.h"
 #include "WS2MusicSubsystem.h"
+#include "WS2VideoOptions.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/Engine.h"
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
@@ -161,6 +167,26 @@ void AWS2GameMode::StartPlay()
 	// (ExecCmds arrive too late, after the map's StartPlay).
 	FParse::Value(FCommandLine::Get(), TEXT("ws2perf="), PerfRequest);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2invuln="), InvulnRequest);
+	{
+		int32 BenchmarkRequest = 0;
+		bBenchmark = FParse::Param(FCommandLine::Get(), TEXT("ws2benchmark"))
+			|| (FParse::Value(FCommandLine::Get(), TEXT("ws2benchmark="), BenchmarkRequest) && BenchmarkRequest > 0);
+		if (bBenchmark)
+		{
+			float SecondsValue = 4.f;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2benchmarkseconds="), SecondsValue);
+			BenchmarkSeconds = FMath::Clamp(FMath::RoundToInt(SecondsValue), 1, 20);
+			int32 EnemiesValue = 300;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2benchmarkenemies="), EnemiesValue);
+			BenchmarkEnemies = FMath::Clamp(EnemiesValue, 20, 1200);
+			if (PerfRequest <= 0)
+			{
+				PerfRequest = BenchmarkEnemies;
+			}
+			bNoScreenshots = true;
+			InvulnRequest = FMath::Max(InvulnRequest, 1);
+		}
+	}
 	FParse::Value(FCommandLine::Get(), TEXT("ws2auto="), AutoRequest);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2abilityautocast="), AbilityAutoCastAt);
 	FParse::Value(FCommandLine::Get(), TEXT("ws2quit="), QuitRequest);
@@ -227,7 +253,27 @@ void AWS2GameMode::StartPlay()
 	}
 	bProofMode = AutoRequest > 0 || QuitRequest > 0 || AllTypesRequest > 0 || BossProofRequest > 0 ||
 		ArmsRequest > 0 || ItemsRequest > 0 || bNetVerify || IsWeaponAudioProofActive() || bReloadProof ||
-		bWeaponProjectileProof || WeaponRateProof.bRequested || MuzzleProof.bRequested;
+		bWeaponProjectileProof || WeaponRateProof.bRequested || MuzzleProof.bRequested || bBenchmark;
+	if (bBenchmark)
+	{
+		// Keep the wave clock and the normal run length while benchmarking;
+		// the run ends through the benchmark itself, never through CommitProfile.
+		bForceFullRun = true;
+		bBenchmarkOriginalAuto = WS2AutoQuality::Enabled();
+		BenchmarkOriginalQuality = WS2VideoOptions::QualityLevel();
+		BenchmarkOriginalDensity = static_cast<int32>(WS2EffectDensity::Current());
+		if (const UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+		{
+			BenchmarkOriginalRenderScale = User->GetResolutionScaleNormalized();
+			BenchmarkOriginalQualityGroups = {
+				User->GetViewDistanceQuality(), User->GetAntiAliasingQuality(), User->GetShadowQuality(),
+				User->GetGlobalIlluminationQuality(), User->GetReflectionQuality(), User->GetPostProcessingQuality(),
+				User->GetTextureQuality(), User->GetVisualEffectQuality(), User->GetFoliageQuality(),
+				User->GetShadingQuality(), User->GetLandscapeQuality()
+			};
+		}
+		WS2AutoQuality::SetEnabled(false);
+	}
 	int32 DiscoveryRequest = 0;
 	bWaitForDiscovery =
 		FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), DiscoveryRequest) && DiscoveryRequest > 0;
@@ -766,7 +812,7 @@ void AWS2GameMode::StartRun()
 		Director->SpawnPerfHorde(Count);
 	}
 
-	State.Status = bProofMode ? TEXT("PROOF RUN") : TEXT("WELLE 1");
+	State.Status = bBenchmark ? TEXT("BENCHMARK RUN") : bProofMode ? TEXT("PROOF RUN") : TEXT("WELLE 1");
 	UE_LOG(LogWS2, Display, TEXT("RUN START players=%d full=%d arena=%s hero=%s"),
 		PlayerPawns.Num(), IsFullRun() ? 1 : 0, *ArenaId, *State.HeroName);
 	WS2PackageTrace::Write(FString::Printf(TEXT("RUN START players=%d full=%d arena=%s hero=%s run=%s serial=%d"),
@@ -1193,6 +1239,7 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	TickShopIntermissionProof();
 	TickCampaignProof();
 	TickRunOutcomeProof();
+	TickBenchmark(RealTime);
 	CheckAutomation(RealTime);
 	NetVerifyTick(RealTime);
 }
@@ -2541,6 +2588,121 @@ void AWS2GameMode::LogPerformance(float RealTime)
 		UE_LOG(LogWS2, Display, TEXT("WS2 GUNPLAY %s"), *Gunplay);
 		WS2PackageTrace::Write(FString::Printf(TEXT("WS2 GUNPLAY %s"), *Gunplay));
 	}
+}
+
+void AWS2GameMode::TickBenchmark(float RealTime)
+{
+	if (!bBenchmark || bBenchmarkFinished || !bRunStarted)
+	{
+		return;
+	}
+	constexpr double SettleSeconds = 0.5;
+	if (BenchmarkStage < 0)
+	{
+		// Freeze the wave director so only the dense benchmark horde stays alive.
+		if (Director)
+		{
+			Director->SetComponentTickEnabled(false);
+		}
+		BenchmarkStage = 0;
+		BenchmarkStageStartedAt = RealTime;
+		BenchmarkStageFrames.Reset();
+		WS2VideoOptions::ApplyAutoQualityTier(BenchmarkStage);
+		if (Crowd)
+		{
+			Crowd->ClearAll();
+		}
+		if (Director)
+		{
+			Director->SpawnPerfHorde(BenchmarkEnemies);
+		}
+		UE_LOG(LogWS2, Display, TEXT("WS2 BENCHMARK STAGE START tier=%d quality=%s density=%s enemies=%d seconds=%d"),
+			BenchmarkStage, WS2VideoOptions::QualityLabel(WS2AutoQuality::QualityLevelForTier(BenchmarkStage)),
+			WS2EffectDensity::Label(), BenchmarkEnemies, BenchmarkSeconds);
+		return;
+	}
+
+	const double StageElapsed = RealTime - BenchmarkStageStartedAt;
+	if (StageElapsed >= SettleSeconds && !FrameSamples.IsEmpty())
+	{
+		const float Ms = FrameSamples.Last().Ms;
+		if (FMath::IsFinite(Ms) && Ms > 0.f)
+		{
+			BenchmarkStageFrames.Add(Ms);
+		}
+	}
+	if (StageElapsed < SettleSeconds + BenchmarkSeconds)
+	{
+		return;
+	}
+
+	WS2Benchmark::FStageResult Result;
+	Result.Tier = BenchmarkStage;
+	Result.Stats = WS2Benchmark::ComputeStats(BenchmarkStageFrames);
+	BenchmarkStages.Add(Result);
+	UE_LOG(LogWS2, Display, TEXT("WS2 BENCHMARK STAGE DONE tier=%d avgFps=%.2f p95Ms=%.2f minFps=%.2f frames=%d meetsTarget=%d"),
+		Result.Tier, Result.Stats.AvgFps, Result.Stats.P95FrameMs, Result.Stats.MinFps, Result.Stats.Frames,
+		WS2Benchmark::MeetsTarget(Result.Stats, WS2AutoQuality::TargetFps) ? 1 : 0);
+
+	++BenchmarkStage;
+	if (BenchmarkStage < WS2AutoQuality::TierCount)
+	{
+		BenchmarkStageStartedAt = RealTime;
+		BenchmarkStageFrames.Reset();
+		WS2VideoOptions::ApplyAutoQualityTier(BenchmarkStage);
+		if (Crowd)
+		{
+			Crowd->ClearAll();
+		}
+		if (Director)
+		{
+			Director->SpawnPerfHorde(BenchmarkEnemies);
+		}
+		UE_LOG(LogWS2, Display, TEXT("WS2 BENCHMARK STAGE START tier=%d quality=%s density=%s enemies=%d seconds=%d"),
+			BenchmarkStage, WS2VideoOptions::QualityLabel(WS2AutoQuality::QualityLevelForTier(BenchmarkStage)),
+			WS2EffectDensity::Label(), BenchmarkEnemies, BenchmarkSeconds);
+		return;
+	}
+
+	const int32 RecommendedTier = WS2Benchmark::RecommendTier(BenchmarkStages, WS2AutoQuality::TargetFps);
+	const FString Note = TEXT("Real frame times of the local process while a dense horde is active. A -nullrhi run measures CPU and game thread only, not GPU rendering.");
+	const FString Json = WS2Benchmark::BuildJson(ArenaId, BenchmarkEnemies, static_cast<float>(BenchmarkSeconds),
+		WS2AutoQuality::TargetFps, BenchmarkStages, RecommendedTier, FPlatformMisc::GetCPUBrand(),
+		FPlatformMisc::GetPrimaryGPUBrand(), Note);
+	const FString Directory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2"));
+	IFileManager::Get().MakeDirectory(*Directory, true);
+	if (!FFileHelper::SaveStringToFile(Json, *FPaths::Combine(Directory, TEXT("benchmark.json")),
+		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		UE_LOG(LogWS2, Warning, TEXT("Could not write benchmark.json in %s"), *Directory);
+	}
+	UE_LOG(LogWS2, Display, TEXT("WS2 BENCHMARK COMPLETE recommendedTier=%d targetFps=%.0f stages=%d -> Saved/WS2/benchmark.json"),
+		RecommendedTier, WS2AutoQuality::TargetFps, BenchmarkStages.Num());
+
+	if (UGameUserSettings* User = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		if (BenchmarkOriginalQualityGroups.Num() == 11)
+		{
+			User->SetViewDistanceQuality(BenchmarkOriginalQualityGroups[0]);
+			User->SetAntiAliasingQuality(BenchmarkOriginalQualityGroups[1]);
+			User->SetShadowQuality(BenchmarkOriginalQualityGroups[2]);
+			User->SetGlobalIlluminationQuality(BenchmarkOriginalQualityGroups[3]);
+			User->SetReflectionQuality(BenchmarkOriginalQualityGroups[4]);
+			User->SetPostProcessingQuality(BenchmarkOriginalQualityGroups[5]);
+			User->SetTextureQuality(BenchmarkOriginalQualityGroups[6]);
+			User->SetVisualEffectQuality(BenchmarkOriginalQualityGroups[7]);
+			User->SetFoliageQuality(BenchmarkOriginalQualityGroups[8]);
+			User->SetShadingQuality(BenchmarkOriginalQualityGroups[9]);
+			User->SetLandscapeQuality(BenchmarkOriginalQualityGroups[10]);
+		}
+		User->SetResolutionScaleNormalized(BenchmarkOriginalRenderScale);
+		User->ApplySettings(false);
+		User->SaveSettings();
+	}
+	WS2EffectDensity::SetLevel(static_cast<WS2EffectDensity::ELevel>(FMath::Clamp(BenchmarkOriginalDensity, 0, 2)));
+	WS2AutoQuality::SetEnabled(bBenchmarkOriginalAuto);
+	bBenchmarkFinished = true;
+	UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 }
 
 void AWS2GameMode::CheckAutomation(float RealTime)

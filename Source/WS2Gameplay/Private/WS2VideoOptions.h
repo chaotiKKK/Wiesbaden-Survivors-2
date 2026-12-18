@@ -33,6 +33,9 @@ namespace WS2VideoOptions
 	/** Lowest quality level name; also used by the options button. */
 	const TCHAR* QualityLabel(int32 Level);
 
+	/** Applies one automatic quality tier (0..3) with its effect density and saves it. */
+	void ApplyAutoQualityTier(int32 Tier);
+
 	/** Optional point-sampled look. Persisted and applied to the live engine. */
 	bool TogglePixelFilter();
 	bool IsPixelFilterEnabled();

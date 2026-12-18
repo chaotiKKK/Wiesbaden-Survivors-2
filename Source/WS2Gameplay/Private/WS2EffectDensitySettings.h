@@ -25,6 +25,9 @@ namespace WS2EffectDensity
 	/** Full -> Reduced -> Minimal -> Full, applied and saved. */
 	void Cycle();
 
+	/** Sets a level directly, applied and saved; ignored while a command line override is active. */
+	void SetLevel(ELevel Level);
+
 	/** Back to full; saved and ignored while a command line override is active. */
 	void Reset();
 	bool IsOverridden();

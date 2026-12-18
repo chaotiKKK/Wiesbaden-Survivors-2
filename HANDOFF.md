@@ -1,3 +1,56 @@
+## Nach 1.1.43: Leistung und automatische Qualität (18. Dezember 2026)
+
+Eine automatische Qualitätsstufe hält ein Ziel von 60 FPS und passt Qualität
+und Effektdichte in vier Stufen an; ein Benchmark-Lauf mit dichten Horden
+liefert Messwerte und eine Empfehlung als JSON. Details und Belege:
+[Docs/AutoQuality-20261218.md](Docs/AutoQuality-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen offen; 2 (Laserzirkel-Bögen) erledigt; 3 (Koop-Zugang)
+  umgesetzt und belegt, echte Zwei-Geräte-Abnahme offen; 4 (kleinere/Delta-
+  Updates) umgesetzt und belegt, echte Android-In-App-Abnahme und echter
+  Delta-Upload offen; 5 (Zweitwaffen im Laden/HUD) umgesetzt und belegt,
+  gerenderte Sichtprüfung und 2–3 weitere Zweitwaffen offen; 6 (Statusanzeigen
+  barrierefrei) umgesetzt und belegt, gerenderte Sichtprüfung/Gerätetest offen;
+  7 (Leistung/Qualitätsstufen) umgesetzt und belegt, echte Laptop-/Telefon-
+  messungen offen; 8 (Einstieg/Wiedereinstieg) umgesetzt und belegt,
+  gerenderte Sichtprüfung offen; 9 (Brandmauer-Mod) und 10 (Audio-Feinschliff)
+  bleiben offen.
+- `WS2AutoQuality` (`Public/WS2AutoQuality.h`, `Private/WS2AutoQuality.cpp`):
+  Ziel 60 FPS / 16,667 ms, 2 s Aufwärmzeit, 1 s Messfenster, 3 s Abkühlzeit,
+  Absenken über 18,67 ms, Anheben unter 12 ms; Stufen 0..3 = NIEDRIG/MINIMAL,
+  MITTEL/REDUZIERT, HOCH/VOLL, EPISCH/VOLL. Gespeichert unter
+  `[WS2.Graphics] AutoQuality` (Standard AN), `-ws2autoquality=0/1` als
+  Laufzeit-Override, `ResetAll` setzt AN.
+- `WS2EffectDensity::SetLevel` und `WS2VideoOptions::ApplyAutoQualityTier` setzen
+  Dichte bzw. Qualität+Dichte, erhalten die Render-Skalierung und speichern.
+  `AWS2PlayerController::TickAutoQuality` läuft nur im lokalen aktiven Gameplay,
+  übernimmt manuelle Qualitätswechsel und loggt `AUTOQUALITY tier=… reason=…
+  avgMs=… quality=… density=…`; Benchmark-Läufe sind von der Fokus-Pause
+  ausgenommen. Option unter BILD UND BEWEGUNG: `Auto-Qualität · AN · ZIEL 60 FPS`
+  bzw. `AUS` mit Erklärtext.
+- `WS2Benchmark` (`Public/WS2Benchmark.h`, `Private/WS2Benchmark.cpp`): reine
+  Statistik (Frames, Ø-FPS, Ø-Ms, p95-Ms, Min-FPS), Zielprüfung, Empfehlung der
+  höchsten bestandenen Stufe (sonst 0) und JSON-Formatierung.
+- `AWS2GameMode::TickBenchmark` (`-ws2benchmark`, `-ws2benchmarkseconds=1..20`
+  Standard 4, `-ws2benchmarkenemies=20..1200` Standard 300): friert den
+  Wellendirektor ein, spawnt pro Stufe 0,5 s Beruhigung + Messdauer dieselbe
+  dichte Horde neu, sammelt echte Frame-Zeiten, schreibt
+  `Saved/WS2/benchmark.json`, loggt Stufen und `WS2 BENCHMARK COMPLETE`, stellt
+  Qualitätsgruppen/Render-Skalierung/Dichte/Auto-Schalter wieder her und beendet
+  sich.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK`; Automation 137/137 `Success`, 0
+  `Fail` inkl. neu `WS2.Options.AutoQuality`, `WS2.Benchmark.Policy` und
+  erweitertem `WS2.Options.ResetAllDefaults`; Headless-Proof mit 100 Gegnern und
+  1 s/Stufe Exit 0, alle vier Stufen bestanden, `recommendedTier=3`; Python 208
+  Tests OK; `git diff --check` grün; `package_windows_release.py --check-docs` →
+  `DOC_ARTIFACTS_OK`. Belege: `Docs/evidence/autoquality-20261218/`.
+- Grenzen: keine echten Laptop-/Telefon-Messungen; der `-nullrhi`-Proof misst
+  keine GPU (nur CPU/Game-Thread); keine gerenderte Sichtprüfung des neuen
+  Optionsknopfs; eigene Schatten-/Partikelbudgets jenseits der vorhandenen
+  Qualitätsgruppen und Effektdichte wurden nicht eingeführt; Tag `v1.1.43`,
+  `Dist/Release-1.1.43` und veröffentlichte Pakete unberührt.
+
 ## Nach 1.1.43: Einstieg und Wiedereinstieg (18. Dezember 2026)
 
 Welle 1 zeigt eine kompakte Karte „ERSTE SCHRITTE“ zu Bewegung, Laden,

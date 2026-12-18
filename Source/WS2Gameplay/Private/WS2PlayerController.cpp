@@ -15,6 +15,7 @@
 #include "WS2MenuAudio.h"
 #include "WS2UpdateService.h"
 #include "WS2ArenaProgression.h"
+#include "WS2AutoQuality.h"
 #include "WS2VideoOptions.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2FrameRateMeter.h"
@@ -1447,6 +1448,17 @@ namespace
 			FSimpleDelegate::CreateLambda([]() { WS2EffectDensity::Cycle(); }), bTouch);
 	}
 
+	TSharedRef<SWidget> MakeAutoQualityControl(UWorld* World, bool bTouch)
+	{
+		return MakeSettingControl(World,
+			TAttribute<FText>::CreateLambda([]()
+			{
+				return FText::FromString(FString::Printf(TEXT("Auto-Qualität  ·  %s"),
+					WS2AutoQuality::Enabled() ? TEXT("AN · ZIEL 60 FPS") : TEXT("AUS")));
+			}),
+			FSimpleDelegate::CreateLambda([]() { WS2AutoQuality::Toggle(); }), bTouch);
+	}
+
 	// Portrait regions from the existing title illustration. A monogram is used
 	// for characters not depicted in that artwork; it never pretends that a
 	// different person's picture is the selected hero.
@@ -2565,6 +2577,39 @@ void AWS2PlayerController::RefreshConfiguredKeys()
 	WS2Settings::ApplyMovementKeys(*PlayerInput, AppliedMovementKeys);
 }
 
+void AWS2PlayerController::TickAutoQuality(float DeltaSeconds)
+{
+	static const bool bBenchmarkRun = FParse::Param(FCommandLine::Get(), TEXT("ws2benchmark"));
+	if (bBenchmarkRun)
+	{
+		return;
+	}
+	if (!WS2AutoQuality::Enabled())
+	{
+		bAutoQualityInitialized = false;
+		return;
+	}
+	const int32 CurrentQuality = WS2VideoOptions::QualityLevel();
+	if (!bAutoQualityInitialized)
+	{
+		AutoQualityController.Reset(CurrentQuality >= 0 ? CurrentQuality : 2);
+		bAutoQualityInitialized = true;
+	}
+	else if (CurrentQuality >= 0 && CurrentQuality != AutoQualityController.Tier())
+	{
+		// A manual quality choice restarts the measuring window at that tier.
+		AutoQualityController.Reset(CurrentQuality);
+	}
+	const WS2AutoQuality::FDecision Decision = AutoQualityController.Observe(DeltaSeconds);
+	if (Decision.bChanged)
+	{
+		WS2VideoOptions::ApplyAutoQualityTier(Decision.Tier);
+		UE_LOG(LogWS2Net, Display, TEXT("AUTOQUALITY tier=%d reason=%s avgMs=%.2f quality=%s density=%s"),
+			Decision.Tier, Decision.Reason, Decision.AverageFrameMs,
+			WS2VideoOptions::QualityLabel(WS2VideoOptions::QualityLevel()), WS2EffectDensity::Label());
+	}
+}
+
 void AWS2PlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -2598,6 +2643,11 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	TickFocusPause();
 
 	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	if (IsLocalController() && !bMenuVisible && !PauseWidget.IsValid() && !HasRunOutcome() && !bLanChatOpen
+		&& NetState && NetState->bRunStarted && GetWorld() && !GetWorld()->IsPaused())
+	{
+		TickAutoQuality(DeltaSeconds);
+	}
 #if !UE_BUILD_SHIPPING
 	if (GWS2UiTestWaitingForRun && !GWS2UiTestReturnScheduled && IsLocalController()
 		&& GetNetMode() == NM_Standalone && NetState && NetState->bRunStarted
@@ -6786,6 +6836,15 @@ void AWS2PlayerController::ShowOptionsMenu()
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeResolutionScaleControl(GetWorld(), bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakePixelFilterControl(GetWorld(), bTouch) ];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeEffectDensityControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[ MakeAutoQualityControl(GetWorld(), bTouch) ];
+	MotionBody->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		SNew(STextBlock)
+		.Text(FText::FromString(TEXT("Auto-Qualität hält ein Ziel von 60 FPS: Bei dauerhaft langsameren Bildern senkt sie Qualität und Effektdichte stufenweise (bis NIEDRIG/MINIMAL), bei viel Reserve hebt sie wieder an. Aus schaltet die Automatik; Qualität und Effektdichte bleiben dann fest.")))
+		.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
+		.ColorAndOpacity(WS2InterfaceStyle::Text)
+		.AutoWrapText(true)
+	];
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 	[
 		MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
@@ -7041,6 +7100,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 			{
 				const bool bWasLowVision = WS2InterfaceStyle::LowVisionEnabled();
 				WS2VideoOptions::ResetAll();
+				bAutoQualityInitialized = false;
 				RefreshConfiguredKeys();
 				*BindingFeedback = FText::FromString(TEXT("Alle Einstellungen stehen wieder auf Standard."));
 				*ResetFeedback = FText::FromString(TEXT("Zurückgesetzt: Audio, Lesbarkeit, Bild, Kamera und Tasten."));
@@ -7389,7 +7449,8 @@ bool AWS2PlayerController::IsFocusPauseDisabled() const
 	// Proof runs are often driven from a terminal or a background process; a
 	// focus loss must not freeze the wave they are measuring.
 	static const bool bNoFocusPause = FParse::Param(FCommandLine::Get(), TEXT("ws2nofocuspause"))
-		|| FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproof"));
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproof"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2benchmark"));
 	return bNoFocusPause;
 }
 

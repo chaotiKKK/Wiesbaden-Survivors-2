@@ -111,6 +111,17 @@ void WS2EffectDensity::Cycle()
 	Store(Index);
 }
 
+void WS2EffectDensity::SetLevel(ELevel Level)
+{
+	if (IsOverridden())
+	{
+		return;
+	}
+	int32& Index = Preference();
+	Index = FMath::Clamp(static_cast<int32>(Level), 0, ModeCount - 1);
+	Store(Index);
+}
+
 void WS2EffectDensity::Reset()
 {
 	if (IsOverridden())

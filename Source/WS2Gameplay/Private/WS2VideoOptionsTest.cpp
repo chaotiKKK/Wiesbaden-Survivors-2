@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "WS2AutoQuality.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2FrameRateMeter.h"
 #include "WS2Haptics.h"
@@ -98,6 +99,7 @@ namespace
 		FString MotionLabel;
 		FString DensityLabel;
 		bool bHaptics = true;
+		bool bAutoQuality = true;
 
 		void Capture()
 		{
@@ -119,6 +121,7 @@ namespace
 			MotionLabel = WS2ImpactMotion::Label();
 			DensityLabel = WS2EffectDensity::Label();
 			bHaptics = WS2Haptics::IsEnabled();
+			bAutoQuality = WS2AutoQuality::Enabled();
 			if (const UGameUserSettings* User = UserSettings())
 			{
 				bVSync = User->IsVSyncEnabled();
@@ -153,6 +156,7 @@ namespace
 				WS2EffectDensity::Cycle();
 			}
 			WS2Haptics::SetEnabled(bHaptics);
+			WS2AutoQuality::SetEnabled(bAutoQuality);
 			for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
 			{
 				WS2Settings::SetKey(static_cast<WS2Settings::EBinding>(Index), Keys[Index]);
@@ -290,6 +294,7 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	WS2InterfaceStyle::SetLowVisionEnabled(true);
 	WS2InterfaceStyle::SetReduceFlashEnabled(true);
 	WS2EffectDensity::Cycle();
+	WS2AutoQuality::SetEnabled(false);
 	WS2Haptics::SetEnabled(false);
 	WS2ImpactMotion::Cycle();
 	WS2Settings::SetKey(WS2Settings::EBinding::Fire, EKeys::F);
@@ -348,6 +353,7 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 		Fresh ? FMath::RoundToInt(Fresh->GetResolutionScaleNormalized() * 100.f) : -1, 100);
 	TestFalse(TEXT("pixel filter is off after the reset"), WS2VideoOptions::IsPixelFilterEnabled());
 	TestEqual(TEXT("effect density is back at full"), FString(WS2EffectDensity::Label()), FString(TEXT("VOLL")));
+	TestTrue(TEXT("auto quality is back on after the reset"), WS2AutoQuality::Enabled());
 	TestTrue(TEXT("haptics are back on after the reset"), WS2Haptics::IsEnabled());
 
 	Original.Restore();
