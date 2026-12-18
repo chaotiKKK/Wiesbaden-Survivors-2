@@ -1,0 +1,12 @@
+[2026-12-18 17:14:37 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN THREAT tier=1 name=SCHWER hp=1.35 dmg=1.20 speed=1.05 xp=+10% material=+15%
+[2026-12-18 17:14:39 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME VIEW role=SOLO run=1 outcome=in_progress wave=1 players=1 materials=46
+[2026-12-18 17:14:39 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME PROOF READY mode=victory_quick run=1 wave=20 maxWave=20 active=1 players=1 kills=1 level=2 materials=87 weaponTier=1
+[2026-12-18 17:14:49 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME run=1 outcome=victory wave=20 kills=7 level=2 players=1 materials=93
+[2026-12-18 17:14:50 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME PROOF FINISHED mode=victory_quick run=1 outcome=victory wave=20 pawnsDown=0 profileRuns=1 cleared=1 medal=2
+[2026-12-18 17:14:50 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME VIEW role=SOLO run=1 outcome=victory wave=20 players=1 materials=93
+[2026-12-18 17:14:50 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME PROOF HELD mode=victory_quick elapsed=0.800 outcome=victory wave=20 profileRuns=1 cleared=1 arena=kurpark threat=1 medal=2 expectedMedal=2 savedMedal=2 medals=2 storedBest=20 dailyDate=- endlessBest=0 dailyBest=0
+[2026-12-18 17:14:50 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN THREAT tier=1 name=SCHWER hp=1.35 dmg=1.20 speed=1.05 xp=+10% material=+15%
+[2026-12-18 17:14:50 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME PROOF VICTORY_REPORTS mode=victory_quick arena=kurpark wave=20 complete=1
+[2026-12-18 17:14:50 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME PROOF RESTART mode=victory_quick run=2 outcome=in_progress wave=1 sameHost=1 sameGuest=1 players=1 kills=0 level=1 xp=0 materials=46
+[2026-12-18 17:14:50 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME VIEW role=SOLO run=2 outcome=in_progress wave=1 players=1 materials=46
+[2026-12-18 17:14:51 pid=29684 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME PROOF RESULT mode=victory_quick result=PASS reason=terminal_held_and_clean_run_restarted run=2 outcome=in_progress wave=1 active=1 players=1 kills=0 level=1 xp=0 materials=46 profileRuns=1 medal=2

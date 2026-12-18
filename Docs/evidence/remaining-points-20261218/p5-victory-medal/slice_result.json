@@ -1,0 +1,21 @@
+{
+  "arena": "kurpark",
+  "wavesCompleted": 20,
+  "sliceComplete": true,
+  "kills": 7,
+  "projectilesFired": 31,
+  "projectileHits": 94,
+  "peakEnemies": 15,
+  "avgFps": 943.86,
+  "minFps": 214.63,
+  "overlapPairs": 1,
+  "worstOverlap": 1.20,
+  "camera": { "dollyBands": 1, "bossFrames": 1, "shakes": 11, "punches": 7, "hitStops": 9 },
+  "shopPicks": "",
+  "rerolls": 0,
+  "itemsApplied": 0,
+  "weaponTiersFired": 0,
+  "shopPool": { "weapons": 48, "tiers": 240, "items": 44, "stats": 24 },
+  "cpu": "AMD Ryzen AI 7 350 w/ Radeon 860M              ",
+  "gpu": "AMD Radeon(TM) 860M Graphics"
+}

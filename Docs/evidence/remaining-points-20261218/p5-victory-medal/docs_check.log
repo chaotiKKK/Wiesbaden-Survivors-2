@@ -1,0 +1,2 @@
+PASS  docs  4 Dist artifacts match README.md, AGENTS.md, Docs\LAN_VALIDATION_RUNBOOK.md; 0 inline claims match
+DOC_ARTIFACTS_OK

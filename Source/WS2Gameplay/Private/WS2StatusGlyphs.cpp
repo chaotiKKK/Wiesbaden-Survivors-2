@@ -2,7 +2,7 @@
 
 namespace
 {
-	const TCHAR* const Labels[WS2StatusGlyphs::StatusCount] = {
+	const TCHAR* const StatusGlyphLabels[WS2StatusGlyphs::StatusCount] = {
 		TEXT("Gift"), TEXT("Brand"), TEXT("Verlangsamt"), TEXT("Markiert"), TEXT("Betäubt")};
 	const TCHAR* const Signatures[WS2StatusGlyphs::StatusCount] = {
 		TEXT("pips:3"), TEXT("triangle:3"), TEXT("square:4"), TEXT("cross:2"), TEXT("equals:2")};
@@ -67,7 +67,7 @@ TArray<WS2StatusGlyphs::FBar> WS2StatusGlyphs::Build(EStatus Status)
 const TCHAR* WS2StatusGlyphs::Label(EStatus Status)
 {
 	const int32 Index = static_cast<int32>(Status);
-	return Labels[Index >= 0 && Index < StatusCount ? Index : 0];
+	return StatusGlyphLabels[Index >= 0 && Index < StatusCount ? Index : 0];
 }
 
 const TCHAR* WS2StatusGlyphs::ShapeSignature(EStatus Status)

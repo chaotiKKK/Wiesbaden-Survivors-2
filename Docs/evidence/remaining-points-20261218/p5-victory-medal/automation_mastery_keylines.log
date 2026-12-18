@@ -1,0 +1,12 @@
+LogCsvProfiler: Display: Metadata set : commandline="" D:/WS2-FamilyFriendsBeta-1.1.23/WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/relay_test/automation_p5.log -ExecCmds="Automation RunTests WS2.Progression.MasteryAndThreat" -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4 -UserDir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/tmp_p5_automation_user""
+LogInit: Command Line: -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/relay_test/automation_p5.log -ExecCmds="Automation RunTests WS2.Progression.MasteryAndThreat" -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4 -UserDir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/tmp_p5_automation_user
+[2026.12.18-16.18.23:119][  0]Cmd: Automation RunTests WS2.Progression.MasteryAndThreat
+[2026.12.18-16.18.23:121][  0]Automation: RunTests='WS2.Progression.MasteryAndThreat' Queued.
+[2026.12.18-16.18.32:306][301]LogAutomationCommandLine: Display: Found 1 automation tests based on 'WS2.Progression.MasteryAndThreat'
+[2026.12.18-16.18.32:640][302]LogAutomationCommandLine: Display: 	WS2.Progression.MasteryAndThreat
+[2026.12.18-16.18.32:656][302]LogAutomationController: Display: Test Started. Name={MasteryAndThreat} Path={WS2.Progression.MasteryAndThreat}
+[2026.12.18-16.18.32:674][303]LogAutomationController: Display: Test Completed. Result={Success} Name={MasteryAndThreat} Path={WS2.Progression.MasteryAndThreat}
+[2026.12.18-16.18.32:676][303]LogAutomationController: BeginEvents: WS2.Progression.MasteryAndThreat
+[2026.12.18-16.18.32:678][303]LogAutomationController: EndEvents: WS2.Progression.MasteryAndThreat
+[2026.12.18-16.18.32:683][304]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 1 tests performed.
+[2026.12.18-16.18.32:692][305]LogExit: Display: **** TestExit: Automation Test Queue Empty ****

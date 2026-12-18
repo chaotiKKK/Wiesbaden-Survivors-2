@@ -1,0 +1,14 @@
+LogInit: Command Line: L_Arena?autostart=1?arena=kurpark?hero=leonidas -game -NullRHI -nosound -unattended -nosplash -nop4 -ws2nofocuspause -ws2arena=kurpark -ws2hero=leonidas -ws2noboss=1 -ws2wavecap=1 -ws2wavequeue=16 -ws2fast=40 -ws2noevents -ws2threat=1 -ws2runoutcomeproof=victory_quick -UserDir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_victory_p5/user -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_victory_p5/engine.log -ws2trace=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_victory_p5/trace.log
+[2026.12.18-16.14.36:842][  0]LogWS2: Display: PROFILE loaded: bestWave=0 bestKills=0 runs=0 totalKills=0 endlessBestWave=0 dailyDate=- dailyBestWave=0
+[2026.12.18-16.14.37:308][  0]LogWS2: Display: RUN THREAT tier=1 name=SCHWER hp=1.35 dmg=1.20 speed=1.05 xp=+10% material=+15%
+[2026.12.18-16.14.39:840][681]LogWS2Wave: Display: Wave 20 start: 9.0s, 16 enemies queued, bossWave=0
+[2026.12.18-16.14.39:841][681]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF READY mode=victory_quick run=1 wave=20 maxWave=20 active=1 players=1 kills=1 level=2 materials=87 weaponTier=1
+[2026.12.18-16.14.49:162][627]LogWS2: Display: PROFILE saved: mode=0 seed=0 bestWave=20 bestKills=7 runs=1 endlessBestWave=0 dailyDate=- dailyBestWave=0 backup=WS2ProfileBackup-20261218-161449 threat=1 mastery=Leonidas masteryXp=157 medals=2
+[2026.12.18-16.14.49:162][627]LogWS2RunOutcome: Display: ARENA COMPLETE arena=kurpark after wave 20 (7 kills, 31 shots, 94 hits)
+[2026.12.18-16.14.49:162][627]LogWS2RunOutcome: Display: RUN OUTCOME run=1 outcome=victory wave=20 kills=7 level=2 players=1 materials=93
+[2026.12.18-16.14.50:403][628]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF FINISHED mode=victory_quick run=1 outcome=victory wave=20 pawnsDown=0 profileRuns=1 cleared=1 medal=2
+[2026.12.18-16.14.50:804][111]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF HELD mode=victory_quick elapsed=0.800 outcome=victory wave=20 profileRuns=1 cleared=1 arena=kurpark threat=1 medal=2 expectedMedal=2 savedMedal=2 medals=2 storedBest=20 dailyDate=- endlessBest=0 dailyBest=0
+[2026.12.18-16.14.50:810][111]LogWS2: Display: RUN THREAT tier=1 name=SCHWER hp=1.35 dmg=1.20 speed=1.05 xp=+10% material=+15%
+[2026.12.18-16.14.50:811][111]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF VICTORY_REPORTS mode=victory_quick arena=kurpark wave=20 complete=1
+[2026.12.18-16.14.50:811][111]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF RESTART mode=victory_quick run=2 outcome=in_progress wave=1 sameHost=1 sameGuest=1 players=1 kills=0 level=1 xp=0 materials=46
+[2026.12.18-16.14.51:004][334]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF RESULT mode=victory_quick result=PASS reason=terminal_held_and_clean_run_restarted run=2 outcome=in_progress wave=1 active=1 players=1 kills=0 level=1 xp=0 materials=46 profileRuns=1 medal=2

@@ -1,3 +1,41 @@
+## P5: Medaillenvergabe im Headless-Sieg-Proof belegt (18. Dezember 2026)
+
+Der offene P5-Punkt ist geschlossen: Die Arena-Medaille wird nicht mehr nur
+über Formeltests, sondern bei einem echten Sieg im Headless-Proof geprüft.
+Keine Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten
+Paketen; keine neuen Binär-Assets.
+
+- **Code:** `WS2RunOutcomeProof` prüft im Victory-Zweig (`victory`/
+  `victory_quick`) in der `HELD`-Prüfung `ArenaMedals[ArenaId]` im laufenden
+  Profil und im neu geladenen Slot `WS2Profile` gegen
+  `WS2Mastery::MedalForClear(ThreatTier)` und schreibt `medal`, `expectedMedal`,
+  `savedMedal`, `medals` in `FINISHED`/`HELD`/`RESULT`; Abweichung → FAIL
+  `victory_medal_not_awarded_or_persisted`. Ein latenter Unity-Namenskonflikt
+  (`Labels` in `WS2StatusGlyphs.cpp`) wurde für den Editor-Build minimal in
+  `StatusGlyphLabels` umbenannt.
+- **Lauf:** frisches `-UserDir`, `L_Arena?autostart=1?arena=kurpark?hero=leonidas
+  -game -NullRHI ... -ws2arena=kurpark -ws2hero=leonidas -ws2noboss=1
+  -ws2wavecap=1 -ws2wavequeue=16 -ws2fast=40 -ws2noevents -ws2threat=1
+  -ws2runoutcomeproof=victory_quick`; Prozess nach `PASS` per Timeout beendet
+  (Exit 124, wie bei früheren Proofs).
+- **Ergebnis:** `RUN THREAT tier=1 name=SCHWER ...`, `RUN OUTCOME run=1
+  outcome=victory wave=20 kills=7 level=2 players=1 materials=93`, `ARENA
+  COMPLETE arena=kurpark after wave 20`, `PROFILE saved: ... bestWave=20 runs=1
+  ... backup=WS2ProfileBackup-20261218-161449 threat=1 mastery=Leonidas
+  masteryXp=157 medals=2`, `FINISHED ... cleared=1 medal=2`, `HELD ... arena=
+  kurpark threat=1 medal=2 expectedMedal=2 savedMedal=2 medals=2 storedBest=20`,
+  `VICTORY_REPORTS ... complete=1`, `RESULT mode=victory_quick result=PASS
+  reason=terminal_held_and_clean_run_restarted ... medal=2` (Silber für
+  Stufe 1).
+- **Build/Tests:** Editor-Build `release_build.py --version 1.1.43 --step
+  editor` → `PASS editor`, `RELEASE_BUILD_OK`, Exit 0; Belege und Teststand in
+  [Docs/evidence/remaining-points-20261218/p5-victory-medal/](Docs/evidence/remaining-points-20261218/p5-victory-medal/).
+- **Grenze:** `-NullRHI` hat keinen Viewport; deshalb nutzt der Proof die
+  vorhandenen Mess-Schalter `-ws2noevents` und `-ws2wavequeue=16`, damit Welle
+  20 bis zum Zeitablauf überlebt wird. Der Sieg läuft durch den echten Pfad
+  `FinishRun(Victory)` → `CommitProfile` → Save/Backup; die Sichtprüfung der
+  Optionskarte bleibt offen.
+
 ## Abschlussnachweis 905307e: End-to-End über 172.104.241.168:26950 (18. Dezember 2026)
 
 Der Stand `905307e` wurde über den öffentlichen UDP-Endpunkt

@@ -252,9 +252,24 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
 - **Geprüft:** Automation `WS2.Progression.MasteryAndThreat`; Headless-Proof
   `-ws2threat=1`: `RUN THREAT tier=1 name=SCHWER hp=1.35 ...` und
   `PROFILE saved ... threat=1 mastery=Leonidas masteryXp=1 medals=0`.
-- **Offene Grenze (externe Abnahme):** Medaillenvergabe bei Sieg ist über
-  die Formeltests und den `CommitProfile`-Pfad belegt (der Headless-Proof
-  endete mit Niederlage in Welle 1); Sichtprüfung der Optionskarte steht aus.
+  Headless-Sieg-Proof `-ws2runoutcomeproof=victory_quick -ws2threat=1
+  -ws2noboss=1 -ws2noevents -ws2wavequeue=16` (frisches Profil, kurpark):
+  `RUN OUTCOME run=1 outcome=victory ...`, `ARENA COMPLETE`, `PROFILE saved:
+  ... threat=1 mastery=Leonidas masteryXp=157 medals=2`,
+  `FINISHED ... cleared=1 medal=2`,
+  `HELD ... medal=2 expectedMedal=2 savedMedal=2 medals=2 storedBest=20`,
+  `RESULT mode=victory_quick result=PASS ... medal=2`; die Silber-Medaille
+  (`MedalForClear(1)=2`) für `kurpark` wurde im laufenden Profil und im neu
+  geladenen Slot `WS2Profile` geprüft. Die Prüfung ist im Victory-Zweig von
+  `WS2RunOutcomeProof` fest verdrahtet und bricht bei fehlender oder falscher
+  Medaille mit `victory_medal_not_awarded_or_persisted` ab.
+- **Grenze des Proofs:** `-NullRHI` hat keinen Viewport; deshalb fällt die
+  Kamera-Verzögerung beim Spawnen weg. Der Sieg-Proof nutzt die vorhandenen
+  Mess-Schalter `-ws2noevents` und `-ws2wavequeue=16`, damit Welle 20 bis zum
+  Zeitablauf überlebt wird. Der Sieg läuft trotzdem durch den echten
+  Spielpfad (`FinishRun(Victory)`, `CommitProfile`, Save und Backup).
+- **Offene Grenze (externe Abnahme):** Sichtprüfung der Optionskarte steht
+  aus.
 
 ## 7. Laden- und Fusionserklärung
 
@@ -348,4 +363,11 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   Mastery, Backup) und `-ws2arenaevents=1` (Ereignis/Muster). Beide Prozesse
   wurden nach dem Nachweis per Timeout beendet (Exit 124), wie bei früheren
   Proofs.
+- Headless-Sieg-Proof (P5, 18.12.2026):
+  `-ws2runoutcomeproof=victory_quick -ws2threat=1 -ws2noboss=1 -ws2noevents
+  -ws2wavequeue=16` → `RUN OUTCOME PROOF RESULT mode=victory_quick
+  result=PASS ... medal=2`, `HELD ... medal=2 expectedMedal=2 savedMedal=2
+  medals=2`, `PROFILE saved ... threat=1 mastery=Leonidas masteryXp=157
+  medals=2`; Belege in
+  `Docs/evidence/remaining-points-20261218/p5-victory-medal/`.
 - `git diff --check` sauber (nur CRLF-Hinweise).

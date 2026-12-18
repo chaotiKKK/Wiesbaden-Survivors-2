@@ -230,6 +230,58 @@ bereits erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
   Telefon deinstalliert, APK-Dateien gelöscht, WLAN wieder aktiviert,
   stabile App `de.wiesbadensurvivors.ws2` unangetastet.
 
+## Headless-Sieg-Proof mit Medaillenvergabe (P5, 18. Dezember 2026, `p5-victory-medal/`)
+
+- **Anlass:** P5 war bisher nur über Formeltests und einen Headless-Lauf mit
+  Niederlage belegt. Der bestehende Victory-Proof `victory_quick` prüft jetzt
+  im Victory-Zweig zusätzlich die vergebene und gespeicherte Arena-Medaille
+  (`ArenaMedals[ArenaId] == MedalForClear(ThreatTier)`) im laufenden Profil
+  und im neu geladenen Slot `WS2Profile`; bei Abweichung endet er mit
+  `victory_medal_not_awarded_or_persisted`.
+- **Lauf:** frisches `-UserDir`, `L_Arena?autostart=1?arena=kurpark?hero=leonidas
+  -game -NullRHI ... -ws2arena=kurpark -ws2hero=leonidas -ws2noboss=1
+  -ws2wavecap=1 -ws2wavequeue=16 -ws2fast=40 -ws2noevents -ws2threat=1
+  -ws2runoutcomeproof=victory_quick` (vollständige Zeile in `keylines.txt` und
+  `save_slot_listing.txt`); Prozess nach `PASS` per Timeout beendet (Exit 124,
+  wie bei früheren Proofs).
+- **Beobachtete Belege:** `PROFILE loaded ... runs=0`; `RUN THREAT tier=1
+  name=SCHWER hp=1.35 dmg=1.20 speed=1.05 xp=+10% material=+15%`;
+  `Wave 20 start: 9.0s, 16 enemies queued, bossWave=0`;
+  `RUN OUTCOME run=1 outcome=victory wave=20 kills=7 level=2 players=1
+  materials=93`; `ARENA COMPLETE arena=kurpark after wave 20`;
+  `PROFILE saved: ... bestWave=20 bestKills=7 runs=1 ... backup=
+  WS2ProfileBackup-20261218-161449 threat=1 mastery=Leonidas masteryXp=157
+  medals=2`; `RUN OUTCOME PROOF FINISHED ... cleared=1 medal=2`;
+  `RUN OUTCOME PROOF HELD ... arena=kurpark threat=1 medal=2 expectedMedal=2
+  savedMedal=2 medals=2 storedBest=20`; `VICTORY_REPORTS ... complete=1`;
+  `RESULT mode=victory_quick result=PASS reason=
+  terminal_held_and_clean_run_restarted ... medal=2`.
+- **Dateien:** `keylines.txt` (extrahiert), `headless_victory_medal.log`
+  (vollständiges Engine-Log), `headless_victory_medal.trace.log`,
+  `arena_kurpark.json` (`"complete": true`, `"waves": 20`),
+  `slice_result.json` (`"sliceComplete": true`, `"wavesCompleted": 20`),
+  `save_slot_listing.txt` (Slot `WS2Profile.sav` und Backup
+  `WS2ProfileBackup-20261218-161449.sav`), `save_strings.txt`
+  (`ArenaMedals`/`kurpark`, `bArenaCleared`, `HeroMasteryXp`/`Leonidas`),
+  `editor_build.log`.
+- **Build:** `release_build.py --version 1.1.43 --step editor` → `PASS
+  editor`, `RELEASE_BUILD_OK`, Exit 0. Ein latenter Unity-Namenskonflikt
+  (`Labels` in `WS2StatusGlyphs.cpp` gegen `WS2VideoOptions.cpp`/
+  `WS2VideoOptionsTest.cpp`) wurde dafür minimal behoben
+  (`StatusGlyphLabels`).
+- **Zusatzprüfungen:** Automation `WS2.Progression.MasteryAndThreat` → 1/1
+  `Result={Success}`, Exit 0 (`automation_mastery_keylines.log`); Python
+  `Ran 246 tests ... OK (skipped=1)` (`python_tests.log`);
+  `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`
+  (`weapon_balance.log`); `--check-docs` → `DOC_ARTIFACTS_OK`
+  (`docs_check.log`); `git diff --check` Exit 0 (`diff_check.log`).
+- **Grenze:** `-NullRHI` hat keinen Viewport, daher fällt die
+  Kamera-Verzögerung beim Spawnen weg; die Proof-Welle nutzt deshalb die
+  vorhandenen Mess-Schalter `-ws2noevents` und `-ws2wavequeue=16`. Der Sieg
+  läuft weiterhin durch den echten Pfad `FinishRun(Victory)` →
+  `CommitProfile` → Save/Backup; die Sichtprüfung der Optionskarte bleibt
+  offen.
+
 ## Grenzen
 
 - Kein zweiter PC für LAN/Kick, kein dauerhaft gehosteter Relay-Dienst,

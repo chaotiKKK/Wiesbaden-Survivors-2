@@ -8,6 +8,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "WS2Crowd.h"
+#include "WS2Mastery.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
@@ -102,9 +103,11 @@ void AWS2GameMode::TickRunOutcomeProof()
 	const double Now = GetWorld()->GetTimeSeconds();
 	const auto Finish = [&](bool bPass, const TCHAR* Reason)
 	{
-		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF RESULT mode=%s result=%s reason=%s run=%d outcome=%s wave=%d active=%d players=%d kills=%d level=%d xp=%d materials=%d profileRuns=%d"),
+		const int32* ResultMedal = Profile ? Profile->ArenaMedals.Find(ArenaId) : nullptr;
+		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF RESULT mode=%s result=%s reason=%s run=%d outcome=%s wave=%d active=%d players=%d kills=%d level=%d xp=%d materials=%d profileRuns=%d medal=%d"),
 			*Mode, bPass ? TEXT("PASS") : TEXT("FAIL"), Reason, RunSerial, OutcomeName(State.Outcome), Director->GetWave(),
-			Director->IsWaveActive() ? 1 : 0, PlayerPawns.Num(), State.Kills, State.Level, State.Xp, State.Materials, Profile ? Profile->Runs : -1));
+			Director->IsWaveActive() ? 1 : 0, PlayerPawns.Num(), State.Kills, State.Level, State.Xp, State.Materials, Profile ? Profile->Runs : -1,
+			ResultMedal ? *ResultMedal : 0));
 		RunOutcomeProofStep = Finished;
 	};
 	if ((!bControl && !bFinal && !bSolo && !bVictory && Mode != TEXT("wipe")) || bProofMode || InvulnRequest > 0)
@@ -211,9 +214,10 @@ void AWS2GameMode::TickRunOutcomeProof()
 		}
 		RunOutcomeProofAt = Now;
 		RunOutcomeProofStep = HoldingOutcome;
-		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF FINISHED mode=%s run=%d outcome=%s wave=%d pawnsDown=%d profileRuns=%d cleared=%d"),
+		const int32* FinishMedal = Profile ? Profile->ArenaMedals.Find(ArenaId) : nullptr;
+		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF FINISHED mode=%s run=%d outcome=%s wave=%d pawnsDown=%d profileRuns=%d cleared=%d medal=%d"),
 			*Mode, RunSerial, OutcomeName(State.Outcome), Director->GetWave(), static_cast<int32>(Host->bDown) + (Guest && Guest->bDown ? 1 : 0),
-			Profile->Runs, Profile->bArenaCleared ? 1 : 0));
+			Profile->Runs, Profile->bArenaCleared ? 1 : 0, FinishMedal ? *FinishMedal : 0));
 	};
 
 	if (RunOutcomeProofStep == AwaitingVictory)
@@ -367,8 +371,23 @@ void AWS2GameMode::TickRunOutcomeProof()
 			Finish(false, TEXT("outcome_profile_not_persisted"));
 			return;
 		}
-		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF HELD mode=%s elapsed=%.3f outcome=%s wave=%d profileRuns=%d cleared=%d storedBest=%d dailyDate=%s endlessBest=%d dailyBest=%d"),
+		const bool bMedalProof = bVictory && RunMode == EWS2RunMode::Standard && !ArenaId.IsEmpty();
+		const int32 ExpectedMedal = bMedalProof ? WS2Mastery::MedalForClear(ThreatTier) : 0;
+		const int32* ProfileMedalPtr = Profile->ArenaMedals.Find(ArenaId);
+		const int32* SavedMedalPtr = SavedProfile->ArenaMedals.Find(ArenaId);
+		const int32 ProfileMedal = ProfileMedalPtr ? *ProfileMedalPtr : 0;
+		const int32 SavedMedal = SavedMedalPtr ? *SavedMedalPtr : 0;
+		if (bMedalProof && (ProfileMedal != ExpectedMedal || SavedMedal != ExpectedMedal))
+		{
+			WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF MEDAL_MISMATCH mode=%s arena=%s threat=%d expectedMedal=%d profileMedal=%d savedMedal=%d profileMedals=%d savedMedals=%d"),
+				*Mode, *ArenaId, ThreatTier, ExpectedMedal, ProfileMedal, SavedMedal,
+				WS2Mastery::TotalMedals(Profile->ArenaMedals), WS2Mastery::TotalMedals(SavedProfile->ArenaMedals)));
+			Finish(false, TEXT("victory_medal_not_awarded_or_persisted"));
+			return;
+		}
+		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF HELD mode=%s elapsed=%.3f outcome=%s wave=%d profileRuns=%d cleared=%d arena=%s threat=%d medal=%d expectedMedal=%d savedMedal=%d medals=%d storedBest=%d dailyDate=%s endlessBest=%d dailyBest=%d"),
 			*Mode, Held, OutcomeName(State.Outcome), ExpectedWave, Profile->Runs, Profile->bArenaCleared ? 1 : 0,
+			*ArenaId, ThreatTier, ProfileMedal, ExpectedMedal, SavedMedal, WS2Mastery::TotalMedals(Profile->ArenaMedals),
 			StoredBest, SavedProfile->DailyDateKey.IsEmpty() ? TEXT("-") : *SavedProfile->DailyDateKey,
 			SavedProfile->BestEndlessWave, SavedProfile->DailyBestWave));
 

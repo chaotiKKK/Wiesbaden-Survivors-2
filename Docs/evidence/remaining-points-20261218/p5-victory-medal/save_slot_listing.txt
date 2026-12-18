@@ -1,0 +1,12 @@
+Command:
+LogInit: Command Line: L_Arena?autostart=1?arena=kurpark?hero=leonidas -game -NullRHI -nosound -unattended -nosplash -nop4 -ws2nofocuspause -ws2arena=kurpark -ws2hero=leonidas -ws2noboss=1 -ws2wavecap=1 -ws2wavequeue=16 -ws2fast=40 -ws2noevents -ws2threat=1 -ws2runoutcomeproof=victory_quick -UserDir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_victory_p5/user -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_victory_p5/engine.log -ws2trace=D:/WS2-FamilyFriendsBeta-1.1.23/Build/proof_victory_p5/trace.log
+
+SaveGames (frisches UserDir):
+-rw-r--r-- 1 HP 197121 2561 Dec 18 17:14 WS2Profile.sav
+-rw-r--r-- 1 HP 197121 2561 Dec 18 17:14 WS2ProfileBackup-20261218-161449.sav
+
+Saved/WS2:
+-rw-r--r-- 1 HP 197121  328 Dec 18 17:15 Perf.json
+-rw-r--r-- 1 HP 197121   39 Dec 18 17:14 SessionState.txt
+-rw-r--r-- 1 HP 197121 5268 Dec 18 17:14 arena_kurpark.json
+-rw-r--r-- 1 HP 197121  592 Dec 18 17:14 slice_result.json
