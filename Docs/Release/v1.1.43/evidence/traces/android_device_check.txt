@@ -8,13 +8,18 @@
 #   Emulator-Log: VkInstance für WiesbadenSurvivors2, UnrealEngine5.9.
 # Screenshot android_emulator_launch.png (2400x1080) zeigt Unreal-Dialog:
 #   "No Vulkan driver found! Vulkan failed to select physical device after passing profile checks."
-# Nachtrag retry5 (AVD ws2-qa-116, -gpu host): Vulkan über die Host-GPU (NVIDIA GeForce RTX 5070
-#   Laptop GPU, apiVersion 1.4.357); Install Success, Start pid=2996, GameActivity; Emulator-Log
-#   mit VkInstance für WiesbadenSurvivors2/UnrealEngine5.9 und GPU-Decompression-Pipeline.
-#   Screenshot android_emulator_menu.png (2400x1080) zeigt den Titelbildschirm mit "Version 1.1.43".
-# Ergebnis: APK lässt sich im x86_64-Emulator mit arm64-v8a-Übersetzung installieren und starten;
+# Nachtrag retry6 (AVD-Kopie ws2-qa-116b, -gpu lavapipe): -gpu host blieb beim Laden der Arena
+#   haengen (Gast per adb nicht mehr erreichbar, Emulator-Prozess nicht beendbar); Software-Vulkan
+#   allein scheiterte an "No Vulkan driver found!". Mit -AllowSoftwareRendering in UECommandLine.txt
+#   und lavapipe (llvmpipe LLVM 21.1.2, Vulkan 1.4.318), 1280x720, lief eine gespielte Runde:
+#   Einzelspieler -> Leonidas -> Kurpark, Welle 1 mit Timer, Gegnern, LP und Material
+#   (android_emulator_gameplay_1.png, android_emulator_gameplay_2.png); Logcat 0 Fatals.
+# Ergebnis: APK laesst sich im x86_64-Emulator mit arm64-v8a-Uebersetzung installieren und starten;
 #   mit Software-GPU (swiftshader_indirect) fehlt der Vulkan-Treiber (android_emulator_launch.png,
-#   Unreal-Dialog "No Vulkan driver found!"), mit Host-GPU (-gpu host) ist die Spieldarstellung
+#   Unreal-Dialog "No Vulkan driver found!"), mit Host-GPU ist der Titelbildschirm sichtbar
+#   (android_emulator_menu.png), der Weg in die Arena haengt dort; mit lavapipe +
+#   -AllowSoftwareRendering ist eine gespielte Runde sichtbar und ohne Fatals. Ein Test auf einem
+#   realen ARM64-Geraet war nicht moeglich (kein ADB-Geraet angeschlossen).
 #   sichtbar (Titelbildschirm, android_emulator_menu.png). Ein Test auf einem realen ARM64-Gerät
 #   und eine gespielte Runde auf Android waren nicht möglich (kein ADB-Gerät angeschlossen).
 
@@ -355,3 +360,29 @@ INFO         | Created GPU decompression pipeline for format VK_FORMAT_ETC2_R8G8
 INFO         | Created GPU decompression pipeline for format VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK VK_IMAGE_TYPE_2D. ASTC decoder: NewRgb
 INFO         | Created GPU decompression pipeline for format VK_FORMAT_EAC_R11G11_UNORM_BLOCK VK_IMAGE_TYPE_2D. ASTC decoder: NewRgb
 WARNING      | Not saving state: RAM not mapped as shared
+
+== retry6 AVD=ws2-qa-116b (Kopie von ws2-qa-116), Android 16/API 36, x86_64, 18.12.2026
+== Start: emulator.exe -avd ws2-qa-116b -port 5556 -no-window -no-audio -no-boot-anim -no-snapshot -read-only -gpu lavapipe -memory 4096
+== Aufloesung: wm size 720x1280 (Querformat 1280x720), wm density 320
+== APK: de.wiesbadensurvivors.ws2 1.1.43, versionCode=60, primaryCpuAbi=arm64-v8a, Install Success
+== Ursache Host-GPU-Haenger: Versuch mit -gpu host (AVD ws2-qa-116, 4 GB RAM, NVIDIA RTX 5070): Titelmenue, Figurenauswahl und Konfiguration liefen; nach Tipp auf "EINZELSPIELER STARTEN" wurde der Gast unerreichbar (adb shell Timeout, screencap 0 B), der Emulator-Prozess lief mit CPU weiter und liess sich nicht beenden. Kein Fatal im Logcat vor dem Haenger; die APK blieb zuvor im Titelmenue stabil. Ursache: Haenger der Host-GPU-Vulkan-Emulation beim Laden der Arena.
+== Ursache "No Vulkan driver found!": -gpu lavapipe ohne Zusatzflag -> UE5-Dialog (android_run8_a.png 29.337 B, android_run8_b.png 28.799 B). Mit UECommandLine.txt "-AllowSoftwareRendering" (UID u0_a216, Modus 644) startet UE5 mit Software-Vulkan.
+== Emulator-Log (emulator8.log):
+INFO | emuglConfig_init: vulkan_mode_selected:lavapipe gles_mode_selected:swiftshader
+INFO | Selecting Vulkan device: llvmpipe (LLVM 21.1.2, 256 bits), Version: 1.4.318
+INFO | Created VkInstance:0000025CCF30A360 for application:'WiesbadenSurvivors2' engine:'UnrealEng...'
+== Logcat (logcat8b.txt, 2.396.479 B, 0 Treffer fuer FATAL EXCEPTION / Fatal signal / SIGSEGV / SIGABRT / ANR in):
+12-18 01:55:05.303 D/UE ( 5093): [GameActivity] BuildConfiguration set to Shipping
+12-18 01:55:05.303 D/UE ( 5093): [GameActivity] SupportsVulkan set to true
+12-18 01:55:05.318 D/UE ( 5093): [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+12-18 01:55:05.319 D/UE ( 5093): [GameActivity] Parsing commandline: -AllowSoftwareRendering
+12-18 01:55:06.930 I/ActivityTaskManager( 684): Displayed de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity for user 0: +2s277ms
+== Aktionen (adb -s emulator-5556, Aufloesung 1280x720):
+02:57:34 tap 789 640 "EINZELSPIELER STARTEN" -> Kurpark laedt; ohne Eingabe 02:57:46/57 "Runde verloren" (Welle 1, 2 besiegt, Level 1, Material 48)
+02:59:09 tap 556 449 "Erneut spielen"; 02:59:11 swipe 300 560 -> 430 520 (6 s, Joystick) = Bewegung
+02:59:14 android_run8_k1.png (1.100.416 B) -> android_emulator_gameplay_1.png: Welle 1, 16 s, LP 110/110, Gegner 9/max 9, Besiegt 0, Material 46; Spielfigur, Gegner, Wasserstrahl, Touch-Bedienung
+02:59:17 android_run8_k2.png (1.112.240 B)
+02:59:21 android_run8_k3.png (1.096.983 B) -> android_emulator_gameplay_2.png: Welle 1, 10 s, LP 36/110, Gegner 23/max 23, Besiegt 2, Material 48; Wasserstrahl, Gegner, Figur bewegt
+02:59:24 android_run8_k4.png (617.746 B): "Runde verloren", Welle 1, Besiegt 4, Material 50
+== Menue-Schritte vorher (Kontrollaufnahmen, nicht in Evidence): Titelmenue -> tap 378 517 Einzelspieler -> swipe 640 520->220 -> tap 632 639 Figur bestaetigen -> tap 789 640 Einzelspieler starten (android_run8_c..g.png)
+== Ergebnis: Gespielte Runde in Welle 1 auf dem Android-Emulator sichtbar belegt, keine Fatals; nur ein Test auf einem realen ARM64-Telefon bleibt offen.
