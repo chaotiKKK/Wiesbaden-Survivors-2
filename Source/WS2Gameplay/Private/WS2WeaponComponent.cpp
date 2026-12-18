@@ -921,6 +921,14 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	{
 		SpreadBloom = FMath::Min(GetBloomMax(), SpreadBloom + GetBloomPerShot());
 	}
+	if (bFromInput && OwnerPawn && !OwnerPawn->IsLocallyControlled() && !bRemoteFireTraceLogged)
+	{
+		bRemoteFireTraceLogged = true;
+		const FString Marker = FString::Printf(TEXT("REMOTE WEAPON FIRE pawn=%s weapon=%s kind=%s hits=%d"),
+			*OwnerPawn->GetName(), *Def->Id, *Kind, Hits);
+		UE_LOG(LogWS2Weapon, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	}
 	if (GameMode && GameMode->IsNetVerifyActive())
 	{
 		const AController* Controller = OwnerPawn->GetController();

@@ -161,9 +161,20 @@ void AWS2PlayerPawn::RequestHeroAbility()
 
 void AWS2PlayerPawn::ServerUseHeroAbility_Implementation()
 {
+	bool bAccepted = false;
 	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
 	{
-		TryHeroAbility(*GameMode, false);
+		bAccepted = TryHeroAbility(*GameMode, false);
+	}
+	if (!IsLocallyControlled())
+	{
+		const FString Marker = FString::Printf(TEXT("REMOTE ACTION ability pawn=%s accepted=%d"), *GetName(), bAccepted ? 1 : 0);
+		if (!bRemoteAbilityLogged)
+		{
+			bRemoteAbilityLogged = true;
+			UE_LOG(LogWS2Ability, Display, TEXT("%s"), *Marker);
+		}
+		WS2PackageTrace::Write(Marker);
 	}
 }
 

@@ -41,13 +41,31 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   `Tools/ws2_relay.py` bleibt der eigenständige UDP-Relay-Server
   (Standardbibliothek, keine Spielpaket-Änderung) mit Test
   `Tools/test_ws2_relay.py`.
-- **Geprüft:** Automation `WS2.Network.RelayLoopback`: Loopback-Test mit
+- **Geprüft:** Automation   `WS2.Network.RelayLoopback`: Loopback-Test mit
   In-Process-Test-Relay (Host-Registrierung, Gast-Join, Datenrundlauf
   Gast→Host→Gast, unbekannter Code `WS2ERR unknown`, nicht erreichbarer
   Relay mit Timeout, ungültige Relay-Adresse, Relay-Verlust mit lokalem
   Rückfall); `WS2.Network.RelayCode` prüft Code, Link, Endpoint, Reply- und
   Status-Helfer; 4 Python-Tests OK; Python-Gesamtsuite 246 Tests OK;
   Automation-Gesamtlauf 154/154.
+- **Öffentliche Relay-Adresse (Nachtrag 18.12.2026):** Lokale
+  Verbindungsadresse und öffentlich angezeigte Adresse sind getrennt:
+  `RELAY-SERVER` (`[WS2.Network] RelayServer`, `-ws2relay=host:port`) für
+  die Verbindung des Hosts, `RELAY ÖFFENTLICH` (`[WS2.Network]
+  RelayPublicServer`, `-ws2relaypublic=host:port`) für Link und Status;
+  leer = Fallback auf die lokale Adresse. `udp://` wird akzeptiert und
+  gestrippt, Standardport 7780; eine ungültige öffentliche Adresse bricht
+  den Host-Start mit klarer Meldung ab. `BuildInviteLink`/`ParseInviteLink`
+  validieren Host und Port; `GetHostLink()` nutzt die öffentliche Adresse;
+  `GetStatusText` zeigt die öffentliche Adresse und bei Abweichung die
+  lokale Verbindung (`Host verbindet über ...`) sowie eine Warnung bei
+  Loopback-Link. Der Code-Join nutzt `ConfiguredRelayConnectionServer()`
+  (`RELAY-SERVER`, sonst `RELAY ÖFFENTLICH`); die Optionskarte
+  `INTERNET-COOP` erklärt beide Felder, Startparameter, `udp://` und
+  Link/Code. Diagnose-Marker am Host (`REMOTE INPUT`, `REMOTE MOVE`,
+  `REMOTE ACTION fire`, `REMOTE ACTION ability`, `EVADE START/END`, mit
+  `-ws2evadetrace=1`) belegen Gast-Eingaben; Tests in
+  `WS2NetRelayTest.cpp` erweitert.
 - **Live-Nachweis über zwei Netze (18.12.2026):** Host war ein Windows-PC im
   Starlink-WLAN (`192.168.1.100`), Gast ein Android-Telefon im Mobilfunknetz
   (`10.33.2.46`, WLAN aus). Relay war ein lokaler Logging-Relay auf
@@ -95,22 +113,73 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   nicht auflösbarer Relay-Hostname → „Relay-Adresse nicht auflösbar …“ und
   nicht erreichbarer Relay → „Relay antwortet nicht. Prüfe Relay-Adresse und
   Internetverbindung …“. Host- und Gast-Status in der Wartelobby siehe oben.
-- **Geprüft nach den Fixes:** Editor-Build `RELEASE_BUILD_OK`, Exit 0;
-  Android-QA-APK (`de.wiesbadensurvivors.ws2.qa`, Paketname/Anzeigename nur
-  temporär in `AndroidEngine.ini`, danach zurückgesetzt) `PASS`, Exit 0;
-  Automation `WS2.Network.RelayLoopback+WS2.Network.RelayCode+
-  WS2.Network.LanComfort` → 3/3 `Success`; Python 246 Tests OK (`skipped=1`).
+- **Live-Nachweis öffentlicher Link (18.12.2026, Code `B3ZASU`):**
+  Reproduktion mit altem Build: Host gebunden an `127.0.0.1:7780`, Tunnel
+  `172.104.241.168:26950`; Host-Trace `RELAY HOST start code=ATKK6D
+  relay=127.0.0.1:7780` und `registered ...
+  link=ws2-relay://ATKK6D@127.0.0.1:7780`, Screenshot
+  `repro_link_local_small.jpg`. Mit dem neuen Stand startete der Editor-Host
+  mit `-ws2relay=127.0.0.1:7780 -ws2relaypublic=172.104.241.168:26950
+  -ws2evadetrace=1`: `RELAY HOST start code=B3ZASU relay=127.0.0.1:7780
+  public=172.104.241.168:26950 proxyPort=7776`, `RELAY HOST registered
+  code=B3ZASU link=ws2-relay://B3ZASU@172.104.241.168:26950` (16:13:00
+  lokal). Die Wartelobby zeigte `RELAY-CODE B3ZASU`, Link
+  `ws2-relay://B3ZASU@172.104.241.168:26950` und Status `Relay:
+  172.104.241.168:26950 · Host bereit (lokal verbunden: 127.0.0.1:7780) ·
+  Code B3ZASU · Link ws2-relay://B3ZASU@172.104.241.168:26950`. Der Gast
+  (Android-QA-APK `de.wiesbadensurvivors.ws2.qa`, Mobilfunk `10.33.2.46`,
+  WLAN aus) gab genau diesen Link im VERBINDEN-Feld ein und trat bei:
+  `POSTLOGIN WS2PlayerController_1 local=0`, `PLAYER JOIN slot=1 ...
+  players=2` (16:17:39 lokal); Wartelobby `Spieler 2/4 · 0/2 bereit` auf
+  beiden Geräten. Nach beidseitig `BEREIT` startete der Host:
+  `RUN START players=2 full=1 arena=kurpark hero=Leonidas ... serial=1`
+  (16:19:19 lokal). Drei Läufe endeten mit `RUN OUTCOME run=1/2/3
+  outcome=defeat wave=1 kills=4/4/6 level=1 players=2 materials=50/50/52`;
+  beide Geräte zeigten `Runde verloren` (Lauf 1: Host `Erneut spielen`/
+  `Zum Hauptmenü`, Telefon `Warte auf den Gastgeber`).
+- **Gaststeuerung live bestätigt (Lauf 3):** Touch-Joystick nach rechts und
+  oben, `A Feuern`, `X Fähigkeit`, `L Ausweichen`; Host-Log/Trace:
+  `REMOTE INPUT pawn=WS2PlayerPawn_5 controller=WS2PlayerController_1
+  forward=0.00 right=0.03`, `REMOTE MOVE ... distance=61
+  pos=V(X=-77.78, Y=139.18, Z=42.00)`, `REMOTE ACTION fire ...
+  weapon=loeschwasser`, `REMOTE ACTION ability ... accepted=1`, `EVADE
+  START role=AUTH pawn=WS2PlayerPawn_5 owner=remote planned=125.00
+  headingX=0.000 headingY=1.000`, `EVADE END role=AUTH ... distance=125.00
+  reason=complete`. Telefon-Screenshot `phone_run_controls_alive_small.jpg`
+  zeigt den Lauf bei 102/110 LP, Host `host_run_player_moved_small.jpg` die
+  Bewegung. Eine Korrektur der Steuerung war nicht nötig; die Marker ergänzen
+  nur die Diagnose.
+- **Optionskarte `INTERNET-COOP` gesichtet:** Editor-Host-Status `Relay:
+  172.104.241.168:26950 · Host verbindet über 127.0.0.1:7780 · lokal/LAN
+  aktiv`, Telefon-QA-Status `Relay: nicht eingerichtet (lokal/LAN möglich) ·
+  lokal/LAN aktiv`; Text nennt beide Felder, Startparameter `-ws2relay` und
+  `-ws2relaypublic`, `udp://` und Link/Code. Screenshots:
+  `host_options_internet_coop_small.jpg`,
+  `phone_options_internet_coop_small.jpg`. Ungültige öffentliche Adresse wird
+  per Automation geprüft (Abbruch mit klarer Meldung).
+- **Geprüft nach den Fixes (Nachtrag öffentliche Relay-Adresse):**
+  Editor-Build `PASS editor`, `RELEASE_BUILD_OK`, Exit 0
+  (`editor_build.log`); Android-QA-APK (`de.wiesbadensurvivors.ws2.qa`,
+  Paketname/Anzeigename nur temporär in `AndroidEngine.ini`, danach
+  zurückgesetzt) `PASS Android BuildCookRun`, `BUILD SUCCESSFUL`, Exit 0
+  (`android_qa_build.log`); Automation `WS2.Network.RelayLoopback+
+  WS2.Network.RelayCode+WS2.Network.LanComfort+
+  WS2.Movement.BufferedEvadeAndLanInput` → 4/4 `Success`
+  (`automation_focused.log`); Python 246 Tests OK (`skipped=1`),
+  `weapon_balance.py --check` `PASS 48 weapons, 240 tiers`,
+  `package_windows_release.py --check-docs` `DOC_ARTIFACTS_OK`,
+  `git diff --check` Exit 0 (nur CRLF-Hinweise).
 - **Grenzen des Live-Nachweises (externe Abnahme):** Der Lauf nutzte einen
   temporären Pinggy-Free-Tunnel und ein lokales Logging-Relay, keinen dauerhaft
   gehosteten Relay-Dienst. Pinggy kollabiert die Relay-Antworten auf einen
   öffentlichen Endpunkt und rotiert im Free-Tarif den Hostnamen; deshalb
   verband sich der Host bewusst mit `127.0.0.1:7780`, und der Gast nutzte die
-  numerische IP `172.104.241.168:26950`. Der in der Host-Lobby angezeigte Link
-  `ws2-relay://FCXFQJ@127.0.0.1:7780` war im Testaufbau nicht öffentlich
-  nutzbar; der Join per Link wurde live nicht getestet (nur per Code und per
-  Automation). Keine dauerhafte öffentliche Relay-Instanz, keine Messung über
-  längere Spielzeit, keine Steuerung durch den Gast; die Optionskarte
-  `INTERNET-COOP` wurde nicht separat gesichtet. Die Gravity-Suche lieferte
+  numerische IP `172.104.241.168:26950`. Der angezeigte Link war in diesem
+  Aufbau öffentlich nutzbar und der Join per Link live bestätigt; der Join per
+  Code war im früheren Lauf (`FCXFQJ`) live bestätigt. Kein dauerhafter
+  öffentlicher Relay, keine längere Spielzeit (die Läufe endeten nach ca.
+  10–13 s mit Niederlage in Welle 1), kein zweiter PC; Optionskarte und
+  Gaststeuerung wurden gesichtet und live bestätigt. Die Gravity-Suche lieferte
   keinen passenden UDP-Relay-Dienst im Katalog.
 
 ## 3. (erledigt, siehe RunModes-Telegraphs-20261218.md)
@@ -232,11 +301,20 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   RelayCode, RelayLoopback und ein zusätzlicher Touch-Test; Lauf vor den
   Relay-Fixes). Fokussiert nach den Relay-Fixes:
   `WS2.Network.RelayLoopback+WS2.Network.RelayCode+WS2.Network.LanComfort`
-  → 3/3 `Success`, Exit 0.
+  → 3/3 `Success`, Exit 0. Fokussiert nach dem Nachtrag öffentliche
+  Relay-Adresse (18.12.2026): `WS2.Network.RelayLoopback+
+  WS2.Network.RelayCode+WS2.Network.LanComfort+
+  WS2.Movement.BufferedEvadeAndLanInput` → 4/4 `Success`, Exit 0.
 - Live-Zwei-Netz-Test (18.12.2026, Code `FCXFQJ`): Beitritt, Wartelobby,
   Bereit/Start, Spielstart und Ergebnis auf beiden Geräten bestätigt; Details
   und Grenzen in Abschnitt 2 und
   `Docs/evidence/remaining-points-20261218/two-network-relay/`.
+- Live-Zwei-Netz-Test öffentlicher Link (18.12.2026, Code `B3ZASU`):
+  Host zeigte `ws2-relay://B3ZASU@172.104.241.168:26950`; Gast im Mobilfunk
+  trat per Link bei, beide starteten die Partie, Host-Log belegt
+  Gaststeuerung (`REMOTE INPUT/MOVE/ACTION`, `EVADE START/END`);
+  Optionskarte `INTERNET-COOP` auf Host und Telefon gesichtet; Belege unter
+  `Docs/evidence/remaining-points-20261218/public-relay-link-r8/`.
 - Python: `Ran 246 tests ... OK (skipped=1)` (inkl. 4 Relay-Loopback-Tests);
   `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`;
   `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`.

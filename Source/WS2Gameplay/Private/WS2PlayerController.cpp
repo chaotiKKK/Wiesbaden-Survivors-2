@@ -202,6 +202,39 @@ namespace
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 
+	FString ConfiguredRelayPublicServer()
+	{
+		FString CommandPublic;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2relaypublic="), CommandPublic) && !CommandPublic.TrimStartAndEnd().IsEmpty())
+		{
+			return CommandPublic.TrimStartAndEnd();
+		}
+		FString Stored;
+		if (GConfig) GConfig->GetString(TEXT("WS2.Network"), TEXT("RelayPublicServer"), Stored, GGameUserSettingsIni);
+		return Stored.TrimStartAndEnd();
+	}
+
+	void StoreRelayPublicServer(const FString& Value)
+	{
+		if (!GConfig) return;
+		FString Clean = Value.TrimStartAndEnd();
+		if (Clean.Len() > 120) Clean.LeftInline(120);
+		GConfig->SetString(TEXT("WS2.Network"), TEXT("RelayPublicServer"), *Clean, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+
+	// Connection endpoint for relay host/join: RELAY-SERVER if valid, otherwise
+	// RELAY ÖFFENTLICH (so a single public address still works for both roles).
+	FString ConfiguredRelayConnectionServer()
+	{
+		const FString Server = ConfiguredRelayServer();
+		FString Host;
+		int32 Port = 0;
+		if (WS2NetRelay::ParseRelayEndpoint(Server, Host, Port)) return Server;
+		const FString Public = ConfiguredRelayPublicServer();
+		return WS2NetRelay::ParseRelayEndpoint(Public, Host, Port) ? Public : Server;
+	}
+
 	int32 RelayHostProxyPort()
 	{
 		int32 Port = 7776;
@@ -863,6 +896,7 @@ namespace
 		FString Address = TEXT("127.0.0.1:7777");
 		FString Message;
 		FString RelayServer;
+		FString RelayPublicServer;
 		FString RelayStatus;
 		TArray<WS2LanLobbyRules::FLanHost> LanHosts;
 	};
@@ -876,11 +910,12 @@ namespace
 			return;
 		}
 		const FString Server = ConfiguredRelayServer();
+		const FString PublicServer = ConfiguredRelayPublicServer();
 		UWS2RelaySubsystem* Relay = World && World->GetGameInstance()
 			? World->GetGameInstance()->GetSubsystem<UWS2RelaySubsystem>() : nullptr;
 		Lobby->RelayStatus = Relay
-			? Relay->GetStatusText(!Server.IsEmpty(), Server)
-			: WS2NetRelay::FormatStatusLine(Server, FString());
+			? Relay->GetStatusText(!Server.IsEmpty() || !PublicServer.IsEmpty(), Server, PublicServer)
+			: WS2NetRelay::FormatStatusLine(PublicServer.IsEmpty() ? Server : PublicServer, FString());
 	}
 
 	constexpr int32 LanGamePort = 7777;
@@ -2139,7 +2174,31 @@ namespace
 									StoreRelayServer(Lobby->RelayServer);
 									RefreshLobbyRelayStatus(AudioWorld.Get(), Lobby);
 								})
-								.HintText(FText::FromString(TEXT("host:port, z.B. relay.example.org:7780")))
+								.HintText(FText::FromString(TEXT("Verbindung: host:port, z.B. 127.0.0.1:7780")))
+								.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
+								.Padding(bTouch ? FMargin(14.f, 10.f) : FMargin(4.f))
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+							[
+								SNew(STextBlock).Text(FText::FromString(TEXT("RELAY ÖFFENTLICH")))
+								.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+								.ColorAndOpacity(Muted)
+							]
+							+ SHorizontalBox::Slot().FillWidth(1.f)
+							[
+								SNew(SEditableTextBox)
+								.Text_Lambda([Lobby]() { return FText::FromString(Lobby->RelayPublicServer); })
+								.OnTextChanged_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)](const FText& Text)
+								{
+									Lobby->RelayPublicServer = Text.ToString().TrimStartAndEnd();
+									StoreRelayPublicServer(Lobby->RelayPublicServer);
+									RefreshLobbyRelayStatus(AudioWorld.Get(), Lobby);
+								})
+								.HintText(FText::FromString(TEXT("öffentlich für Link, z.B. 203.0.113.5:26950 (leer = RELAY-SERVER)")))
 								.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
 								.Padding(bTouch ? FMargin(14.f, 10.f) : FMargin(4.f))
 							]
@@ -5227,10 +5286,11 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 				WS2Mastery::ThreatName(StoredUnlocked), *MasteryLine);
 		}
 	Lobby->RelayServer = ConfiguredRelayServer();
+	Lobby->RelayPublicServer = ConfiguredRelayPublicServer();
 	RefreshLobbyRelayStatus(GetWorld(), Lobby);
 	const FString LocalInviteCode = WS2LanInviteCode::Encode(LocalLanAddress(), LanGamePort);
 	Lobby->Message = FString::Printf(
-		TEXT("Gastgeber: LAN/Online direkt mit ONLINE-PARTIE ERÖFFNEN (Router UDP 7777 weiterleiten) oder im Internet mit INTERNET-PARTIE ÜBER RELAY und Relay-Server. Im LAN: Einladungscode %s, Adresse %s:7777 oder LAN SUCHEN. Gäste geben Relay-Link/-Code, Einladungscode oder IP bei VERBINDEN ein. Ohne Relay bleiben LAN und Offline nutzbar.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
+		TEXT("Gastgeber: LAN/Online direkt mit ONLINE-PARTIE ERÖFFNEN (Router UDP 7777 weiterleiten) oder im Internet mit INTERNET-PARTIE ÜBER RELAY. RELAY-SERVER ist die Verbindung des Hosts, RELAY ÖFFENTLICH die Adresse für den Einladungslink (leer = RELAY-SERVER). Im LAN: Einladungscode %s, Adresse %s:7777 oder LAN SUCHEN. Gäste geben Relay-Link/-Code, Einladungscode oder IP bei VERBINDEN ein. Ohne Relay bleiben LAN und Offline nutzbar.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
 		*LocalInviteCode, *LocalLanAddress(), *Record);
 	if (bSelectedBrandmauer)
 	{
@@ -5684,7 +5744,7 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 								return FText::FromString(TEXT("RELAY  nicht aktiv · LAN/Offline"));
 							}
 							return FText::FromString(FString::Printf(TEXT("RELAY-CODE  %s\n%s\n%s"), *Relay->GetHostCode(),
-								*Relay->GetHostLink(), *Relay->GetStatusText(true, Relay->GetLastRelayServer())));
+								*Relay->GetHostLink(), *Relay->GetStatusText(true, Relay->GetLastRelayServer(), Relay->GetLastPublicRelayServer())));
 						})
 						.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize * 0.75f, false); })
 						.ColorAndOpacity(WS2InterfaceStyle::Accent)
@@ -7547,9 +7607,10 @@ void AWS2PlayerController::ShowOptionsMenu()
 			{
 				const AWS2PlayerController* PC = WeakPC.Get();
 				const FString Server = ConfiguredRelayServer();
+				const FString PublicServer = ConfiguredRelayPublicServer();
 				const UWS2RelaySubsystem* Relay = PC ? PC->GetRelaySubsystem() : nullptr;
-				return FText::FromString(Relay ? Relay->GetStatusText(!Server.IsEmpty(), Server)
-					: WS2NetRelay::FormatStatusLine(Server, FString()));
+				return FText::FromString(Relay ? Relay->GetStatusText(!Server.IsEmpty() || !PublicServer.IsEmpty(), Server, PublicServer)
+					: WS2NetRelay::FormatStatusLine(PublicServer.IsEmpty() ? Server : PublicServer, FString()));
 			})
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 15.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Text)
@@ -7558,7 +7619,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Internet-Partien laufen über einen eigenen UDP-Relay (Tools/ws2_relay.py, Protokoll WS2REG/WS2JOIN). Relay-Server in der Mehrspieler-Lobby unter RELAY-SERVER eintragen oder als Startparameter -ws2relay=host:port setzen; Gäste nutzen Relay-Link oder 6-stelligen Code bei VERBINDEN. Ohne Relay bleiben LAN, direkte IP und Offline unverändert nutzbar.")))
+			.Text(FText::FromString(TEXT("Internet-Partien laufen über einen eigenen UDP-Relay (Tools/ws2_relay.py, Protokoll WS2REG/WS2JOIN). In der Mehrspieler-Lobby ist RELAY-SERVER die Adresse, zu der dein Spiel verbindet (z.B. 127.0.0.1:7780 oder relay.example.org:7780), und RELAY ÖFFENTLICH die Adresse, die Gäste im Link sehen (z.B. Tunnel-Adresse 203.0.113.5:26950; leer = RELAY-SERVER). Startparameter: -ws2relay=host:port und -ws2relaypublic=host:port; udp:// im öffentlichen Feld wird akzeptiert. Gäste öffnen den vollständigen Relay-Link oder tragen Relay-Server und 6-stelligen Code bei VERBINDEN ein. Ohne Relay bleiben LAN, direkte IP und Offline unverändert nutzbar.")))
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 20.f : 13.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
 			.AutoWrapText(true)
@@ -9280,12 +9341,13 @@ void AWS2PlayerController::HostRelay(const FString& HeroId, const FString& Arena
 	{
 		return;
 	}
-	const FString Server = ConfiguredRelayServer();
+	const FString Server = ConfiguredRelayConnectionServer();
+	const FString PublicServer = ConfiguredRelayPublicServer();
 	FString RelayHost;
 	int32 RelayPort = 0;
 	if (!WS2NetRelay::ParseRelayEndpoint(Server, RelayHost, RelayPort))
 	{
-		ShowRelayFallbackMessage(TEXT("Kein gültiger Relay-Server eingerichtet. Bitte RELAY-SERVER als host:port eintragen (z.B. relay.example.org:7780)."));
+		ShowRelayFallbackMessage(TEXT("Kein gültiger Relay-Server eingerichtet. Bitte RELAY-SERVER oder RELAY ÖFFENTLICH als host:port eintragen (z.B. relay.example.org:7780)."));
 		return;
 	}
 	UWS2RelaySubsystem* Relay = GetRelaySubsystem();
@@ -9297,7 +9359,7 @@ void AWS2PlayerController::HostRelay(const FString& HeroId, const FString& Arena
 	const uint32 Seed = static_cast<uint32>(FPlatformTime::Cycles64() ^ static_cast<uint64>(FDateTime::UtcNow().GetTicks()));
 	const FString Code = WS2NetRelay::GenerateCode(Seed);
 	FString Error;
-	if (!Relay->StartHost(Server, Code, RelayHostProxyPort(), LanGamePort, Error))
+	if (!Relay->StartHost(Server, PublicServer, Code, RelayHostProxyPort(), LanGamePort, Error))
 	{
 		ShowRelayFallbackMessage(Error);
 		return;
@@ -9307,10 +9369,10 @@ void AWS2PlayerController::HostRelay(const FString& HeroId, const FString& Arena
 	PendingRelayJoinHero.Reset();
 	PendingRelayDeadline = FPlatformTime::Seconds() + 6.0;
 	LastRelayNotice.Reset();
-	TraceNet(FString::Printf(TEXT("RELAY HOST start code=%s relay=%s proxyPort=%d"), *Code, *Server, Relay->GetHostProxyPort()));
+	TraceNet(FString::Printf(TEXT("RELAY HOST start code=%s relay=%s public=%s proxyPort=%d"), *Code, *Relay->GetLastRelayServer(), *Relay->GetLastPublicRelayServer(), Relay->GetHostProxyPort()));
 	if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
 	{
-		Lobby->Message = FString::Printf(TEXT("Relay-Registrierung läuft (Code %s, Server %s). LAN/Offline bleibt verfügbar."), *Code, *Server);
+		Lobby->Message = FString::Printf(TEXT("Relay-Registrierung läuft (Code %s, Relay %s). LAN/Offline bleibt verfügbar."), *Code, *Relay->GetLastPublicRelayServer());
 		RefreshLobbyRelayStatus(GetWorld(), Lobby);
 	}
 }
@@ -9515,9 +9577,9 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 		{
 			FString RelayHost;
 			int32 RelayPort = 0;
-			if (!WS2NetRelay::ParseRelayEndpoint(ConfiguredRelayServer(), RelayHost, RelayPort))
+			if (!WS2NetRelay::ParseRelayEndpoint(ConfiguredRelayConnectionServer(), RelayHost, RelayPort))
 			{
-				ShowRelayFallbackMessage(TEXT("Relay-Code erkannt, aber kein gültiger Relay-Server eingerichtet (Feld RELAY-SERVER oder -ws2relay=host:port)."));
+				ShowRelayFallbackMessage(TEXT("Relay-Code erkannt, aber kein gültiger Relay-Server eingerichtet (Feld RELAY-SERVER oder RELAY ÖFFENTLICH, Format host:port)."));
 				return;
 			}
 			TraceNet(FString::Printf(TEXT("RELAY JOIN detected code=%s relay=%s:%d"), *Normalized, *RelayHost, RelayPort));

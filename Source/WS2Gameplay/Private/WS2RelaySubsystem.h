@@ -20,8 +20,13 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Starts a host proxy and registers the code with the relay. */
-	bool StartHost(const FString& RelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError);
+	/**
+	 * Starts a host proxy and registers the code with the relay. RelayServer is
+	 * the endpoint this process connects to (e.g. a local tunnel upstream);
+	 * PublicRelayServer is the externally reachable address shown in status and
+	 * invite links. Empty PublicRelayServer falls back to RelayServer.
+	 */
+	bool StartHost(const FString& RelayServer, const FString& PublicRelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError);
 	/** Starts a guest proxy with the first free loopback port in [FirstLocalPort, FirstLocalPort+8]. */
 	bool StartJoin(const FString& RelayServer, const FString& Code, int32 FirstLocalPort, FString& OutError);
 	void Tick(float DeltaSeconds);
@@ -46,12 +51,15 @@ public:
 	FString GetJoinCode() const { return JoinProxy.IsValid() ? JoinProxy->GetCode() : FString(); }
 
 	/** Short status line for the lobby/options; reflects active state or fallback. */
-	FString GetStatusText(bool bConfigured, const FString& RelayServer) const;
+	FString GetStatusText(bool bConfigured, const FString& RelayServer, const FString& PublicRelayServer = FString()) const;
 	/** Notice to surface once (connection lost, relay errors); empty when nothing new. */
 	const FString& GetNotice() const { return Notice; }
 	void ClearNotice() { Notice.Reset(); }
 
+	/** Normalized endpoint this process connects to. */
 	const FString& GetLastRelayServer() const { return LastRelayServer; }
+	/** Normalized endpoint advertised to guests (public if configured, else connection endpoint). */
+	const FString& GetLastPublicRelayServer() const { return LastPublicRelayServer; }
 
 private:
 	bool TickCore(float DeltaTime);
@@ -59,6 +67,7 @@ private:
 	TUniquePtr<FWS2RelayHostProxy> HostProxy;
 	TUniquePtr<FWS2RelayClientProxy> JoinProxy;
 	FString LastRelayServer;
+	FString LastPublicRelayServer;
 	FString Notice;
 	FString LastHostLinkLogged;
 };

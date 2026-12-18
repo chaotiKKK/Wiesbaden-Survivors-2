@@ -30,6 +30,25 @@ bereits erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
   `WS2.Profile.BackupAndTransfer+WS2.UI.Shop.BuildGuide+
   WS2.UI.Layout.Viewports+WS2.Options.Diagnostics+WS2.Input.Touch+
   WS2.Network.LanComfort` → 11 `Success`, 0 `Fail`, Exit 0.
+- `public-relay-link-r8/editor_build.log`: Editor-Build nach dem Nachtrag
+  öffentliche Relay-Adresse → `PASS editor`, `RELEASE_BUILD_OK`, Exit 0.
+- `public-relay-link-r8/android_qa_build.log`: Android-QA-Build
+  (`de.wiesbadensurvivors.ws2.qa`) → `BUILD SUCCESSFUL`, `PASS  Android
+  BuildCookRun`, Exit 0; `AndroidEngine.ini` danach zurückgesetzt.
+- `public-relay-link-r8/automation_focused.log`: fokussierter Lauf
+  `WS2.Network.RelayLoopback+WS2.Network.RelayCode+WS2.Network.LanComfort+
+  WS2.Movement.BufferedEvadeAndLanInput` → 4 `Result={Success}`, 0
+  `Result={Fail}`, Exit 0 (`RelayLoopback`, `RelayCode`, `LanComfort`,
+  `BufferedEvadeAndLanInput`). Enthält neue Tests für öffentliche Adresse
+  getrennt von Loopback, `udp://`-Scheme, Standardport 7780,
+  Port-Erhalt, ungültige Adresse/Scheme, Link-Validierung und
+  Loopback-Erkennung.
+- `public-relay-link-r8/python_tests.log`: `Ran 246 tests ... OK
+  (skipped=1)`, Exit 0.
+- `public-relay-link-r8/weapon_balance.log`: `PASS 48 weapons, 240 tiers`.
+- `public-relay-link-r8/docs_check.log`: `DOC_ARTIFACTS_OK`, Exit 0.
+- `public-relay-link-r8/diff_check.log`: `git diff --check` Exit 0
+  (nur CRLF-Hinweise).
 - `python_tests.log`: `python -m unittest discover -s Tools -p "test_*.py"`
   (nach den Relay-Fixes erneut) → `Ran 246 tests ... OK (skipped=1)`, Exit 0
   (vorher 242; +4 Relay-Loopback-Tests aus `Tools/test_ws2_relay.py`).
@@ -111,19 +130,79 @@ bereits erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
   zurückgesetzt; QA-App nach dem Test vom Telefon deinstalliert, WLAN wieder
   aktiviert, stabile App `de.wiesbadensurvivors.ws2` unangetastet.
 
+## Live-Nachweis öffentlicher Relay-Link (18. Dezember 2026, `public-relay-link-r8/`)
+
+- Aufbau: Host = Editor-Build auf Windows im Starlink-WLAN, Gast =
+  Android-QA-APK `de.wiesbadensurvivors.ws2.qa` auf Telefon `f030379a` im
+  Mobilfunknetz (`10.33.2.46`, WLAN aus); Logging-Relay lokal auf
+  `127.0.0.1:7780`, öffentlich über temporären Pinggy-Free-UDP-Tunnel
+  `172.104.241.168:26950`. Host startete mit
+  `-ws2relay=127.0.0.1:7780 -ws2relaypublic=172.104.241.168:26950
+  -ws2evadetrace=1`.
+- Reproduktion mit altem Build: `repro_link_local_small.jpg`,
+  `repro_link_local_trace.txt` (`RELAY HOST start code=ATKK6D
+  relay=127.0.0.1:7780`, `registered ...
+  link=ws2-relay://ATKK6D@127.0.0.1:7780`) und `relay.log` (erste
+  `WS2REG ATKK6D`-Zeilen 15:54).
+- Neuer Stand, Code `B3ZASU`: `host_keylines.log`/`host_keylines.trace`
+  (16:13:00 lokal: `RELAY HOST start code=B3ZASU relay=127.0.0.1:7780
+  public=172.104.241.168:26950 proxyPort=7776`, `RELAY HOST registered
+  code=B3ZASU link=ws2-relay://B3ZASU@172.104.241.168:26950`);
+  `relay_keylines.log` (146× `WS2REG-OK`, 97× `WS2JOIN-OK` im gesamten
+  Laufzeitfenster inkl. Repro). Screenshot
+  `host_waitlobby_public_link_small.jpg`: Wartelobby mit Code `B3ZASU`, Link
+  `ws2-relay://B3ZASU@172.104.241.168:26950`, Status `Relay:
+  172.104.241.168:26950 · Host bereit (lokal verbunden: 127.0.0.1:7780) ·
+  Code B3ZASU · Link ws2-relay://B3ZASU@172.104.241.168:26950`.
+- Gast per angezeigtem Link: `phone_link_typed_small.jpg` (Link im
+  VERBINDEN-Feld), `phone_waitlobby_joined_by_link_small.jpg` (Wartelobby
+  `Spieler 2/4 · 0/2 bereit`); Host-Log: `POSTLOGIN
+  WS2PlayerController_1 local=0`, `PLAYER JOIN slot=1 ... players=2`
+  (16:17:39 lokal). `host_ready_small.jpg`/`phone_ready_small.jpg`,
+  `host_run_started_small.jpg`/`phone_run_started_small.jpg`,
+  `host_run_result_small.jpg`/`phone_run_result_small.jpg`:
+  `RUN START players=2 ... arena=kurpark hero=Leonidas` (16:19:19 lokal),
+  `RUN OUTCOME run=1 outcome=defeat wave=1 kills=4 level=1 players=2
+  materials=50`, `RUN OUTCOME run=3 ... kills=6 ... materials=52`.
+- Gaststeuerung (Lauf 3, `-ws2evadetrace=1`): `host_keylines.log`/`.trace`:
+  `REMOTE INPUT pawn=WS2PlayerPawn_5 controller=WS2PlayerController_1
+  forward=0.00 right=0.03` (16:21:20),
+  `REMOTE MOVE ... distance=61 pos=V(X=-77.78, Y=139.18, Z=42.00)`,
+  `REMOTE ACTION fire ... weapon=loeschwasser`,
+  `REMOTE ACTION ability ... accepted=1`, `EVADE START role=AUTH
+  pawn=WS2PlayerPawn_5 owner=remote planned=125.00 headingX=0.000
+  headingY=1.000`, `EVADE END ... distance=125.00 reason=complete`
+  (16:21:22). `phone_run_controls_alive_small.jpg` (Telefon im Lauf bei
+  102/110 LP), `host_run_player_moved_small.jpg` (Host-Lauf).
+- Optionskarte `INTERNET-COOP`: `host_options_internet_coop_small.jpg`
+  (Status `Relay: 172.104.241.168:26950 · Host verbindet über
+  127.0.0.1:7780 · lokal/LAN aktiv`), `phone_options_internet_coop_small.jpg`
+  (Status `Relay: nicht eingerichtet (lokal/LAN möglich) · lokal/LAN
+  aktiv`); Text zu `RELAY-SERVER`, `RELAY ÖFFENTLICH`, Startparametern,
+  `udp://` und Link/Code vollständig lesbar.
+- Builds/Tests: `editor_build.log`, `android_qa_build.log`,
+  `automation_focused.log` (4/4 `Success`), `python_tests.log`,
+  `weapon_balance.log`, `docs_check.log`, `diff_check.log`.
+- Aufräumen: Editor-Host, Relay und Pinggy-Tunnel beendet; QA-App vom
+  Telefon deinstalliert, APK-Dateien gelöscht, WLAN wieder aktiviert,
+  stabile App `de.wiesbadensurvivors.ws2` unangetastet.
+
 ## Grenzen
 
-- Kein zweiter PC für LAN/Kick, kein gehosteter Relay-Dienst, keine
-  Hörabnahme, keine neuen Screenshots der Optionskarten, des Shops oder der
+- Kein zweiter PC für LAN/Kick, kein dauerhaft gehosteter Relay-Dienst,
+  keine Hörabnahme, keine neuen Screenshots des Shops oder der
   Ereignis-Toasts. Physisches Android-Telefon und Windows-PC wurden nur für
   den Live-Zwei-Netz-Test genutzt; Touch-/Audio-Abnahme bleibt offen.
 - Punkt 2 ist im Spiel verdrahtet (Lobby-Schaltfläche `INTERNET-PARTIE ÜBER
-  RELAY`, `RELAY-SERVER`, Status, Join per Code/Link, Wartelobby- und
-  Optionsanzeige, Fehler-/Trennhinweise, LAN/Offline-Rückfall) und per
-  In-Process-Loopback-Automation belegt. Der Live-Lauf über zwei getrennte
-  Netze bestätigte Beitritt per Code, Wartelobby, Bereit/Start, Spielstart
-  und Ergebnis auf beiden Geräten. Externe Abnahme bleibt offen für: dauerhaft
-  gehosteten öffentlichen Relay, Live-Join per `ws2-relay://`-Link,
-  Sichtprüfung der Optionskarte `INTERNET-COOP` und längere Spielzeit.
+  RELAY`, `RELAY-SERVER`, `RELAY ÖFFENTLICH`, Status, Join per Code/Link,
+  Wartelobby- und Optionsanzeige, Fehler-/Trennhinweise, LAN/Offline-Rückfall)
+  und per In-Process-Loopback-Automation belegt. Die Live-Läufe über zwei
+  getrennte Netze bestätigten Beitritt per Code (`FCXFQJ`), Join per
+  angezeigtem öffentlichem Link (`B3ZASU`), Wartelobby, Bereit/Start,
+  Spielstart, Ergebnis auf beiden Geräten, Gaststeuerung (Bewegung, Feuern,
+  Fähigkeit, Ausweichen kommt am Host an) und die Optionskarte
+  `INTERNET-COOP`. Externe Abnahme bleibt offen für: dauerhaft gehosteten
+  öffentlichen Relay und längere Spielzeit (die Live-Läufe endeten nach ca.
+  10–13 s mit Niederlage in Welle 1).
 - Punkt 4 nutzt vorhandene Gegnermodelle; Bossphasen waren bereits
   datengetrieben vorhanden und wurden nicht erweitert.

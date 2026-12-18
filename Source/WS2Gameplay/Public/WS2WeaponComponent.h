@@ -97,6 +97,7 @@ private:
 	float LastShotSpread = 0.f;
 	float LastShotBloom = 0.f;
 	bool bAutoFireEnabled = true;
+	bool bRemoteFireTraceLogged = false;
 	uint64 ShotSerial = 0;
 	float LastShotAt = 0.f;
 	int32 DartRoundsRemaining = INDEX_NONE;

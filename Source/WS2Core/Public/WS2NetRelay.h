@@ -52,10 +52,38 @@ namespace WS2NetRelay
 		return Out;
 	}
 
+	inline bool IsValidRelayHost(const FString& HostPart)
+	{
+		if (HostPart.IsEmpty() || HostPart.Len() > 253)
+		{
+			return false;
+		}
+		for (const TCHAR Ch : HostPart)
+		{
+			const bool bAllowed = FChar::IsAlnum(Ch) || Ch == TEXT('.') || Ch == TEXT('-') || Ch == TEXT('_');
+			if (!bAllowed)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	inline FString FormatRelayEndpoint(const FString& Host, int32 Port)
+	{
+		return Host.IsEmpty() || Port <= 0 || Port > 65535 ? FString() : FString::Printf(TEXT("%s:%d"), *Host, Port);
+	}
+
+	inline bool IsLoopbackRelayHost(const FString& Host)
+	{
+		const FString Clean = Host.TrimStartAndEnd().ToLower();
+		return Clean == TEXT("localhost") || Clean == TEXT("::1") || Clean.StartsWith(TEXT("127."));
+	}
+
 	inline FString BuildInviteLink(const FString& RelayHost, int32 RelayPort, const FString& Code)
 	{
 		const FString Normalized = NormalizeCode(Code);
-		if (RelayHost.IsEmpty() || RelayPort <= 0 || !IsValidCode(Normalized))
+		if (!IsValidRelayHost(RelayHost) || RelayPort <= 0 || RelayPort > 65535 || !IsValidCode(Normalized))
 		{
 			return FString();
 		}
@@ -99,7 +127,7 @@ namespace WS2NetRelay
 		{
 			HostPart = Text;
 		}
-		if (HostPart.IsEmpty() || HostPart.Len() > 253 || !PortPart.IsNumeric())
+		if (!IsValidRelayHost(HostPart) || !PortPart.IsNumeric())
 		{
 			return false;
 		}
@@ -108,17 +136,33 @@ namespace WS2NetRelay
 		{
 			return false;
 		}
-		for (const TCHAR Ch : HostPart)
-		{
-			const bool bAllowed = FChar::IsAlnum(Ch) || Ch == TEXT('.') || Ch == TEXT('-') || Ch == TEXT('_');
-			if (!bAllowed)
-			{
-				return false;
-			}
-		}
 		OutHost = HostPart;
 		OutPort = Port;
 		return true;
+	}
+
+	/**
+	 * Host endpoint that is advertised to guests: the configured public relay
+	 * address if set, otherwise the connection endpoint. Accepts host, host:port
+	 * (default 7780) and udp://host:port; the scheme is stripped from the result.
+	 */
+	inline bool ResolveAdvertisedRelayEndpoint(const FString& LocalServer, const FString& PublicServer, FString& OutHost, int32& OutPort)
+	{
+		OutHost.Reset();
+		OutPort = 0;
+		const FString PublicClean = PublicServer.TrimStartAndEnd();
+		if (!PublicClean.IsEmpty())
+		{
+			return ParseRelayEndpoint(PublicClean, OutHost, OutPort);
+		}
+		return ParseRelayEndpoint(LocalServer, OutHost, OutPort);
+	}
+
+	inline FString CanonicalRelayEndpoint(const FString& Input)
+	{
+		FString Host;
+		int32 Port = 0;
+		return ParseRelayEndpoint(Input, Host, Port) ? FormatRelayEndpoint(Host, Port) : Input.TrimStartAndEnd();
 	}
 
 	inline FString BuildRegisterMessage(const FString& Code)
@@ -185,7 +229,7 @@ namespace WS2NetRelay
 	inline FString FormatStatusLine(const FString& Server, const FString& StateText)
 	{
 		return FString::Printf(TEXT("Relay: %s · %s"),
-			Server.IsEmpty() ? TEXT("nicht eingerichtet (lokal/LAN moeglich)") : *Server,
+			Server.IsEmpty() ? TEXT("nicht eingerichtet (lokal/LAN moeglich)") : *CanonicalRelayEndpoint(Server),
 			StateText.IsEmpty() ? TEXT("lokal/LAN aktiv") : *StateText);
 	}
 
@@ -207,7 +251,7 @@ namespace WS2NetRelay
 		}
 		FString HostPart;
 		FString PortPart;
-		if (!AddressPart.Split(TEXT(":"), &HostPart, &PortPart) || HostPart.IsEmpty() || PortPart.IsEmpty() || !PortPart.IsNumeric())
+		if (!AddressPart.Split(TEXT(":"), &HostPart, &PortPart) || !IsValidRelayHost(HostPart) || PortPart.IsEmpty() || !PortPart.IsNumeric())
 		{
 			return false;
 		}

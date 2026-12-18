@@ -440,6 +440,12 @@ private:
 	FWS2MoveCadence MoveCadence;
 	TWeakObjectPtr<AWS2Arena> MovementArena;
 	FVector2D RemoteInput = FVector2D::ZeroVector;
+	FVector RemoteMoveOrigin = FVector::ZeroVector;
+	bool bRemoteInputLogged = false;
+	bool bRemoteMoveOriginSet = false;
+	bool bRemoteMoveLogged = false;
+	bool bRemoteFireLogged = false;
+	bool bRemoteAbilityLogged = false;
 	FVector2D LastAbilityMove = FVector2D::ZeroVector;
 	/** Direction of the last real movement step; the aim follows it when no enemy is in reach. */
 	FVector2D LastMoveDirection = FVector2D::ZeroVector;

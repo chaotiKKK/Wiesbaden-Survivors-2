@@ -1,0 +1,4 @@
+[2026-12-18 15:54:03 pid=2292 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE HEADER package=../../../../../WS2-FamilyFriendsBeta-1.1.23/ exe=D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
+[2026-12-18 15:54:41 pid=2292 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RELAY HOST start code=ATKK6D relay=127.0.0.1:7780 proxyPort=7776
+[2026-12-18 15:54:41 pid=2292 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RELAY HOST registered code=ATKK6D link=ws2-relay://ATKK6D@127.0.0.1:7780
+[2026-12-18 15:54:41 pid=2292 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE HEADER package=../../../../../WS2-FamilyFriendsBeta-1.1.23/ exe=D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe

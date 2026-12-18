@@ -31,7 +31,7 @@ bool UWS2RelaySubsystem::TickCore(float DeltaTime)
 	return true;
 }
 
-bool UWS2RelaySubsystem::StartHost(const FString& RelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError)
+bool UWS2RelaySubsystem::StartHost(const FString& RelayServer, const FString& PublicRelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError)
 {
 	StopHost();
 	FString Host;
@@ -41,13 +41,21 @@ bool UWS2RelaySubsystem::StartHost(const FString& RelayServer, const FString& Co
 		OutError = TEXT("Relay-Server fehlt oder ist ungültig (Format host:port). LAN/Offline bleibt verfügbar.");
 		return false;
 	}
+	FString PublicHost;
+	int32 PublicPort = 0;
+	if (!WS2NetRelay::ResolveAdvertisedRelayEndpoint(RelayServer, PublicRelayServer, PublicHost, PublicPort))
+	{
+		OutError = TEXT("Öffentliche Relay-Adresse ist ungültig (Format host:port oder udp://host:port, z.B. 203.0.113.5:26950). LAN/Offline bleibt verfügbar.");
+		return false;
+	}
 	TUniquePtr<FWS2RelayHostProxy> NewProxy = MakeUnique<FWS2RelayHostProxy>();
 	if (!NewProxy->Start(Host, Port, Code, GamePort, ProxyPort, OutError))
 	{
 		return false;
 	}
 	HostProxy = MoveTemp(NewProxy);
-	LastRelayServer = RelayServer.TrimStartAndEnd();
+	LastRelayServer = WS2NetRelay::FormatRelayEndpoint(Host, Port);
+	LastPublicRelayServer = WS2NetRelay::FormatRelayEndpoint(PublicHost, PublicPort);
 	Notice.Reset();
 	LastHostLinkLogged.Reset();
 	return true;
@@ -75,7 +83,8 @@ bool UWS2RelaySubsystem::StartJoin(const FString& RelayServer, const FString& Co
 		if (NewProxy->Start(Host, Port, Code, CandidatePort, LocalError))
 		{
 			JoinProxy = MoveTemp(NewProxy);
-			LastRelayServer = RelayServer.TrimStartAndEnd();
+			LastRelayServer = WS2NetRelay::FormatRelayEndpoint(Host, Port);
+			LastPublicRelayServer.Reset();
 			Notice.Reset();
 			return true;
 		}
@@ -162,38 +171,60 @@ FString UWS2RelaySubsystem::GetHostLink() const
 	}
 	FString Host;
 	int32 Port = 0;
-	if (!WS2NetRelay::ParseRelayEndpoint(LastRelayServer, Host, Port))
+	if (!WS2NetRelay::ResolveAdvertisedRelayEndpoint(LastRelayServer, LastPublicRelayServer, Host, Port))
 	{
 		return FString();
 	}
 	return WS2NetRelay::BuildInviteLink(Host, Port, HostProxy->GetCode());
 }
 
-FString UWS2RelaySubsystem::GetStatusText(bool bConfigured, const FString& RelayServer) const
+FString UWS2RelaySubsystem::GetStatusText(bool bConfigured, const FString& RelayServer, const FString& PublicRelayServer) const
 {
 	FString State;
+	FString DisplayServer = WS2NetRelay::CanonicalRelayEndpoint(RelayServer);
+	const FString CanonicalPublic = WS2NetRelay::CanonicalRelayEndpoint(PublicRelayServer);
+	if (!CanonicalPublic.IsEmpty() || !PublicRelayServer.TrimStartAndEnd().IsEmpty())
+	{
+		DisplayServer = WS2NetRelay::CanonicalRelayEndpoint(PublicRelayServer);
+	}
+	FString AdvertisedHost;
+	int32 AdvertisedPort = 0;
+	const bool bLoopbackLink = HostProxy.IsValid() && HostProxy->IsRegistered()
+		&& WS2NetRelay::ResolveAdvertisedRelayEndpoint(LastRelayServer, LastPublicRelayServer, AdvertisedHost, AdvertisedPort)
+		&& WS2NetRelay::IsLoopbackRelayHost(AdvertisedHost);
 	if (HostProxy.IsValid())
 	{
+		DisplayServer = WS2NetRelay::CanonicalRelayEndpoint(LastPublicRelayServer);
+		const FString LocalServer = WS2NetRelay::CanonicalRelayEndpoint(LastRelayServer);
 		if (HostProxy->HasFailed())
 		{
 			State = HostProxy->GetError();
 		}
 		else if (HostProxy->IsRelayLost())
 		{
-			State = TEXT("Host verbunden (lokal) · Relay getrennt, laufende Verbindungen bleiben");
+			State = FString::Printf(TEXT("Host verbunden (lokal: %s) · Relay getrennt, laufende Verbindungen bleiben"), *LocalServer);
 		}
 		else if (HostProxy->IsRegistered())
 		{
-			State = FString::Printf(TEXT("Host bereit · Code %s · Link %s"),
+			const FString LocalNote = LocalServer != DisplayServer
+				? FString::Printf(TEXT(" (lokal verbunden: %s)"), *LocalServer) : FString();
+			State = FString::Printf(TEXT("Host bereit%s · Code %s · Link %s"), *LocalNote,
 				*HostProxy->GetCode(), *GetHostLink());
+			if (bLoopbackLink)
+			{
+				State += TEXT(" · Link zeigt auf lokale Adresse: RELAY ÖFFENTLICH setzen");
+			}
 		}
 		else
 		{
-			State = TEXT("Host wird registriert … (lokal/LAN bleibt verfügbar)");
+			const FString LocalNote = LocalServer != DisplayServer
+				? FString::Printf(TEXT(" (Verbindung: %s)"), *LocalServer) : FString();
+			State = FString::Printf(TEXT("Host wird registriert%s … (lokal/LAN bleibt verfügbar)"), *LocalNote);
 		}
 	}
 	else if (JoinProxy.IsValid())
 	{
+		DisplayServer = WS2NetRelay::CanonicalRelayEndpoint(LastRelayServer);
 		if (JoinProxy->HasFailed())
 		{
 			State = JoinProxy->GetError();
@@ -216,5 +247,9 @@ FString UWS2RelaySubsystem::GetStatusText(bool bConfigured, const FString& Relay
 	{
 		State = Notice;
 	}
-	return WS2NetRelay::FormatStatusLine(bConfigured ? RelayServer.TrimStartAndEnd() : FString(), State);
+	else if (bConfigured && !DisplayServer.IsEmpty() && DisplayServer != WS2NetRelay::CanonicalRelayEndpoint(RelayServer))
+	{
+		State = FString::Printf(TEXT("Host verbindet über %s · lokal/LAN aktiv"), *WS2NetRelay::CanonicalRelayEndpoint(RelayServer));
+	}
+	return WS2NetRelay::FormatStatusLine(bConfigured ? DisplayServer : FString(), State);
 }

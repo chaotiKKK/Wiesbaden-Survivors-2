@@ -1,3 +1,75 @@
+## Nach 1.1.43: Öffentlicher Relay-Link, Optionskarte und Gaststeuerung live geprüft (18. Dezember 2026)
+
+Der offene Kernpunkt der Internet-Koop ist geschlossen: Der Host zeigt im
+Wartelobby-Link und Status eine öffentlich erreichbare Relay-Adresse, und ein
+Gast in einem anderen Netz trat über genau diesen angezeigten Link bei.
+Zusätzlich wurden die Optionskarte `INTERNET-COOP` und die Gaststeuerung in
+einer laufenden Runde gesichtet und live bestätigt. Keine Änderung an Tag
+`v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten Paketen; keine neuen
+Binär-Assets.
+
+- **Öffentliche Relay-Adresse getrennt von lokaler Verbindung:** Lobby-Feld
+  `RELAY ÖFFENTLICH` (Konfig `[WS2.Network] RelayPublicServer`,
+  `-ws2relaypublic=host:port`) für Link und Status; `RELAY-SERVER`
+  (`RelayServer`, `-ws2relay=host:port`) bleibt die Verbindung des Hosts. Leer
+  = Fallback auf die lokale Adresse; `udp://` wird akzeptiert und gestrippt,
+  Standardport 7780; ungültige öffentliche Adresse bricht den Host-Start mit
+  klarer Meldung ab. `GetHostLink()` nutzt die öffentliche Adresse,
+  `GetStatusText` zeigt öffentliche Adresse plus lokale Verbindung, wenn
+  abweichend, und warnt bei Loopback-Link. Link-/Endpoint-Validierung in
+  `WS2NetRelay.h`, Code-Join über `ConfiguredRelayConnectionServer()`
+  (`RELAY-SERVER`, sonst `RELAY ÖFFENTLICH`), Tests in `WS2NetRelayTest.cpp`.
+- **Gaststeuerung:** Diagnose-Marker am Host (`REMOTE INPUT`, `REMOTE MOVE`,
+  `REMOTE ACTION fire`, `REMOTE ACTION ability`, `EVADE START/END` mit
+  `-ws2evadetrace=1`) ergänzt; eine funktionale Korrektur war nicht nötig.
+- **Live-Nachweis (Code `B3ZASU`):** Alter Build reproduzierte den Fehler
+  (`RELAY HOST start code=ATKK6D relay=127.0.0.1:7780`,
+  `link=ws2-relay://ATKK6D@127.0.0.1:7780`). Neuer Editor-Host mit
+  `-ws2relay=127.0.0.1:7780 -ws2relaypublic=172.104.241.168:26950
+  -ws2evadetrace=1` (Relay lokal, temporärer Pinggy-Free-Tunnel):
+  `RELAY HOST start code=B3ZASU relay=127.0.0.1:7780
+  public=172.104.241.168:26950 proxyPort=7776`, `RELAY HOST registered
+  code=B3ZASU link=ws2-relay://B3ZASU@172.104.241.168:26950`; Wartelobby
+  zeigte `ws2-relay://B3ZASU@172.104.241.168:26950` und Status `Relay:
+  172.104.241.168:26950 · Host bereit (lokal verbunden: 127.0.0.1:7780) ·
+  Code B3ZASU · Link ...`. Android-QA-Gast (Mobilfunk `10.33.2.46`, WLAN
+  aus) gab diesen Link im VERBINDEN-Feld ein: `POSTLOGIN
+  WS2PlayerController_1 local=0`, `PLAYER JOIN slot=1 ... players=2`
+  (16:17:39 lokal), Wartelobby 2/4; beide `BEREIT`, Host startete
+  `RUN START players=2 full=1 arena=kurpark hero=Leonidas ... serial=1`
+  (16:19:19). Drei Läufe: `RUN OUTCOME run=1/2/3 outcome=defeat wave=1
+  kills=4/4/6 level=1 players=2 materials=50/50/52`; `Runde verloren` auf
+  beiden Geräten. In Lauf 3 Touch-Joystick, `A Feuern`, `X Fähigkeit`,
+  `L Ausweichen`; Host-Log/Trace: `REMOTE INPUT ... forward=0.00 right=0.03`,
+  `REMOTE MOVE ... distance=61 pos=V(X=-77.78, Y=139.18, Z=42.00)`,
+  `REMOTE ACTION fire ... weapon=loeschwasser`, `REMOTE ACTION ability ...
+  accepted=1`, `EVADE START role=AUTH ... owner=remote planned=125.00
+  headingX=0.000 headingY=1.000`, `EVADE END ... distance=125.00
+  reason=complete`. Telefon-Screenshot im Lauf bei 102/110 LP.
+- **Optionskarte `INTERNET-COOP` gesichtet:** Host-Editor `Relay:
+  172.104.241.168:26950 · Host verbindet über 127.0.0.1:7780 · lokal/LAN
+  aktiv`, Telefon-QA `Relay: nicht eingerichtet (lokal/LAN möglich) ·
+  lokal/LAN aktiv`; Text zu beiden Feldern, Startparametern, `udp://` und
+  Link/Code vollständig lesbar.
+- **Geprüft:** Editor-Build `PASS editor`/`RELEASE_BUILD_OK`, Exit 0;
+  Android-QA-Build (`de.wiesbadensurvivors.ws2.qa`) `PASS Android
+  BuildCookRun`/`BUILD SUCCESSFUL`, Exit 0, `AndroidEngine.ini` danach
+  zurückgesetzt; Automation `WS2.Network.RelayLoopback+
+  WS2.Network.RelayCode+WS2.Network.LanComfort+
+  WS2.Movement.BufferedEvadeAndLanInput` → 4/4 `Success`, Exit 0; Python
+  246 Tests OK (`skipped=1`), `weapon_balance.py --check` → `PASS 48
+  weapons, 240 tiers`, `package_windows_release.py --check-docs` →
+  `DOC_ARTIFACTS_OK`, `git diff --check` Exit 0 (nur CRLF-Hinweise).
+- **Grenzen (externe Abnahme):** weiterhin temporärer Pinggy-Free-Tunnel und
+  lokales Logging-Relay, kein dauerhaft gehosteter Relay; Pinggy kollabiert
+  Antworten und rotiert den Hostnamen, daher Host lokal an `127.0.0.1:7780`
+  und Gast an numerischer IP `172.104.241.168:26950`. Keine längere
+  Spielzeit (Läufe endeten nach ca. 10–13 s), kein zweiter PC. Aufgeräumt:
+  Host/Relay/Tunnel beendet, QA-App deinstalliert, APK-Dateien gelöscht,
+  WLAN wieder an, stabile App unangetastet. Belege:
+  [Docs/evidence/remaining-points-20261218/public-relay-link-r8/](Docs/evidence/remaining-points-20261218/public-relay-link-r8/)
+  und [Docs/Remaining-Points-20261218.md](Docs/Remaining-Points-20261218.md).
+
 ## Nach 1.1.43: Internet-Koop (P2) live über zwei Netze geprüft (18. Dezember 2026)
 
 Die Internet-Koop wurde erstmals über zwei getrennte Netze live geprüft:

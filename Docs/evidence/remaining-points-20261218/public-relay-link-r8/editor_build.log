@@ -1,0 +1,61 @@
+engine:  D:\Epic-Unreal\UE_5.9
+archive: D:\WS2-FamilyFriendsBeta-1.1.23\Dist\Release-1.1.43
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" WiesbadenSurvivors2Editor Win64 Development -Project=D:\WS2-FamilyFriendsBeta-1.1.23\WiesbadenSurvivors2.uproject -WaitMutex
+Log file: C:\Users\HP\AppData\Local\UnrealBuildTool\Log.txt
+Determining max actions to execute in parallel (8 physical cores, 16 logical cores)
+  Executing up to 8 processes, one per physical core
+Using 'git status' to determine working set for adaptive non-unity build (D:\WS2-FamilyFriendsBeta-1.1.23).
+UbaServer - Listening on 0.0.0.0:1345
+Invalidating makefile for WiesbadenSurvivors2Editor (Platform SDK Android modified)
+UHT compiled-in object format Default
+UHT processed WiesbadenSurvivors2Editor in 7.7857661 seconds (0 generated files written)
+Building WiesbadenSurvivors2Editor...
+===== Toolchain Information =====
+Using ISPC compiler (D:\Epic-Unreal\UE_5.9\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2) 
+Using Visual Studio 14.44.35229 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[Adaptive Build] Excluded from WS2Gameplay unity file: WS2HeldWeapon.cpp, WS2HeroAbility.cpp, WS2NetRelayTest.cpp, WS2PlayerCombatPose.cpp, WS2PlayerController.cpp, WS2PlayerEvade.cpp, WS2PlayerPawn.cpp, WS2RelaySubsystem.cpp, WS2WeaponComponent.cpp
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 20 action(s)
+  CPU 8 physical cores, 16 logical cores
+  Memory 31.02 GB physical, 29.64 GB/127.02 GB committed
+  UBA Storage capacity 40 GB
+[1/20] Compile [x64] Module.WS2Gameplay.5.cpp
+[2/20] Compile [x64] WS2HeldWeapon.cpp
+[3/20] Compile [x64] Module.WS2Gameplay.8.cpp
+[4/20] Compile [x64] Module.WS2Gameplay.6.cpp
+D:\WS2-FamilyFriendsBeta-1.1.23\Source\WS2Gameplay\Private\WS2RelayTransport.cpp(64,58): warning C4996: 'ISocketSubsystem::GetHostByName': Please use GetAddressInfo to query hostnames - Please update your code to the new API before upgrading to the next release, otherwise your project will no longer compile.
+				const ESocketErrors ResolveResult = SocketSubsystem->GetHostByName(TCHAR_TO_ANSI(*Host), *Addr);
+				                                                     ^
+[5/20] Compile [x64] Module.WS2Gameplay.1.cpp
+[6/20] Compile [x64] Module.WS2Gameplay.4.cpp
+D:\WS2-FamilyFriendsBeta-1.1.23\Source\WS2Gameplay\Private\WS2Henry.cpp(49,2): warning C4996: 'AActor::NetUpdateFrequency': Public access to NetUpdateFrequency has been deprecated. Use SetNetUpdateFrequency() and GetNetUpdateFrequency() instead. - Please update your code to the new API before upgrading to the next release, otherwise your project will no longer compile.
+	NetUpdateFrequency = 20.f;
+	^
+D:\WS2-FamilyFriendsBeta-1.1.23\Source\WS2Gameplay\Private\WS2Henry.cpp(50,2): warning C4996: 'AActor::MinNetUpdateFrequency': Public access MinNetUpdateFrequency has been deprecated. Use SetMinNetUpdateFrequency() and GetMinNetUpdateFrequency() instead. - Please update your code to the new API before upgrading to the next release, otherwise your project will no longer compile.
+	MinNetUpdateFrequency = 10.f;
+	^
+[7/20] Compile [x64] WS2NetRelayTest.cpp
+[8/20] Compile [x64] Module.WS2Gameplay.2.cpp
+[9/20] Compile [x64] WS2PlayerCombatPose.cpp
+[10/20] Compile [x64] WS2HeroAbility.cpp
+[11/20] Compile [x64] Module.WS2Gameplay.7.cpp
+[12/20] Compile [x64] WS2PlayerEvade.cpp
+[13/20] Compile [x64] WS2RelaySubsystem.cpp
+[14/20] Compile [x64] Module.WS2Gameplay.3.cpp
+[15/20] Compile [x64] WS2WeaponComponent.cpp
+[16/20] Compile [x64] WS2PlayerPawn.cpp
+[17/20] Compile [x64] WS2PlayerController.cpp
+[18/20] Link [x64] UnrealEditor-WS2Gameplay.lib
+   Bibliothek "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.lib" und Objekt "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.exp" werden erstellt.
+[19/20] Link [x64] UnrealEditor-WS2Gameplay.dll
+[20/20] WriteMetadata WiesbadenSurvivors2Editor.target [NoUba]
+
+Total time in Unreal Build Accelerator local executor: 47.52 seconds
+Output binary: D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
+
+Result: Succeeded
+Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 19.6kb
+PASS  editor  (exit 0, 1 attempt(s), waited 0s)
+RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s

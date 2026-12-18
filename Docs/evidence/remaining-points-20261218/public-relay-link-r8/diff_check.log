@@ -1,0 +1,8 @@
+warning: in the working copy of 'Source/WS2Core/Public/WS2NetRelay.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2HeroAbility.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2NetRelayTest.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2PlayerPawn.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2RelaySubsystem.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2RelaySubsystem.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2WeaponComponent.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2PlayerPawn.h', LF will be replaced by CRLF the next time Git touches it

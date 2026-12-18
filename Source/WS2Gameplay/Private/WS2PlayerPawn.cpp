@@ -777,6 +777,16 @@ void AWS2PlayerPawn::ServerSetInput_Implementation(float Forward, float Right)
 {
 	RemoteInput = FVector2D(Right, Forward);
 	RemoteInputTimeout = 0.2f;
+	if (!IsLocallyControlled() && !bRemoteInputLogged && (FMath::Abs(Forward) > 0.01f || FMath::Abs(Right) > 0.01f))
+	{
+		bRemoteInputLogged = true;
+		RemoteMoveOrigin = GetActorLocation();
+		bRemoteMoveOriginSet = true;
+		const FString Marker = FString::Printf(TEXT("REMOTE INPUT pawn=%s controller=%s forward=%.2f right=%.2f"),
+			*GetName(), GetController() ? *GetController()->GetName() : TEXT("none"), Forward, Right);
+		UE_LOG(LogWS2Player, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	}
 	if (AWS2GameMode::IsNetVerifyRequested() && !bNetVerifyInputLogged && (FMath::Abs(Forward) > 0.01f || FMath::Abs(Right) > 0.01f))
 	{
 		bNetVerifyInputLogged = true;
@@ -802,6 +812,14 @@ void AWS2PlayerPawn::ServerFireOnce_Implementation()
 {
 	if (HasAuthority() && Weapon)
 	{
+		if (!IsLocallyControlled() && !bRemoteFireLogged)
+		{
+			bRemoteFireLogged = true;
+			const FString Marker = FString::Printf(TEXT("REMOTE ACTION fire pawn=%s controller=%s weapon=%s"),
+				*GetName(), GetController() ? *GetController()->GetName() : TEXT("none"), *Weapon->GetWeaponId());
+			UE_LOG(LogWS2Player, Display, TEXT("%s"), *Marker);
+			WS2PackageTrace::Write(Marker);
+		}
 		Weapon->FireFromInput();
 	}
 }
@@ -975,6 +993,19 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 				*GetName(), PC && PC->IsLocalController() ? 1 : 0, MoveDistance, *GetActorLocation().ToCompactString());
 			WS2PackageTrace::Write(FString::Printf(TEXT("NETVERIFY SERVER MOVED pawn=%s local=%d distance=%.0f pos=%s"),
 				*GetName(), PC && PC->IsLocalController() ? 1 : 0, MoveDistance, *GetActorLocation().ToCompactString()));
+		}
+	}
+	if (!bLocal && bRemoteMoveOriginSet && !bRemoteMoveLogged)
+	{
+		const float RemoteDistance = FVector::Dist2D(GetActorLocation(), RemoteMoveOrigin);
+		if (RemoteDistance > 60.f)
+		{
+			bRemoteMoveLogged = true;
+			const APlayerController* PC = Cast<APlayerController>(GetController());
+			const FString Marker = FString::Printf(TEXT("REMOTE MOVE pawn=%s controller=%s distance=%.0f pos=%s"),
+				*GetName(), PC ? *PC->GetName() : TEXT("none"), RemoteDistance, *GetActorLocation().ToCompactString());
+			UE_LOG(LogWS2Player, Display, TEXT("%s"), *Marker);
+			WS2PackageTrace::Write(Marker);
 		}
 	}
 
