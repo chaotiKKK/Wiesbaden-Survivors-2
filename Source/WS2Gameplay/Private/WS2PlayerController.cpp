@@ -74,8 +74,10 @@
 #include "Widgets/Input/SInputKeySelector.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Rendering/DrawElements.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SSafeZone.h"
+#include "Widgets/SLeafWidget.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SUniformGridPanel.h"
 #include "Widgets/Layout/SWrapBox.h"
@@ -95,8 +97,10 @@
 #include "WS2HeroGridNavigation.h"
 #include "WS2Hud.h"
 #include "WS2InterfaceStyle.h"
+#include "WS2LanInviteCode.h"
 #include "WS2LanLobbyRules.h"
 #include "WS2LanLobbyNetProof.h"
+#include "WS2LanQr.h"
 #include "WS2LobbyMiniGame.h"
 #include "WS2PlayMode.h"
 #include "WS2LanReconnectClientSubsystem.h"
@@ -588,11 +592,18 @@ namespace
 				return FString();
 			}
 
+			const FString Trimmed = Value.TrimStartAndEnd();
+			FString InviteHost;
+			int32 InvitePort = 0;
+			if (WS2LanInviteCode::Decode(Trimmed, InviteHost, InvitePort))
+			{
+				return Trimmed;
+			}
 			FIPv4Address Parsed;
 			if (!FIPv4Address::Parse(Value, Parsed) || Parsed.ToString() != Value
 				|| Parsed.A == 0 || Parsed.A == 127 || Parsed.A >= 224 || (Parsed.A == 169 && Parsed.B == 254))
 			{
-				UE_LOG(LogWS2Net, Warning, TEXT("ws2join requires a routable IPv4 address"));
+				UE_LOG(LogWS2Net, Warning, TEXT("ws2join requires a routable IPv4 address or invite code"));
 				return FString();
 			}
 			return Value;
@@ -705,11 +716,29 @@ namespace
 		TWeakPtr<SButton> HostFocus;
 		FString Address = TEXT("127.0.0.1:7777");
 		FString Message;
+		TArray<WS2LanLobbyRules::FLanHost> LanHosts;
 	};
 
 	TWeakPtr<FWS2LobbyModel> GCurrentLobby;
 
 	constexpr int32 LanGamePort = 7777;
+
+	void LocalLanInviteEndpoint(FString& OutAddress, int32& OutPort)
+	{
+		OutAddress = LocalLanAddress();
+		OutPort = LanGamePort;
+		if (WS2LanLobbyNetProof::IsRequested())
+		{
+			FString BindAddress;
+			int32 ProofPort = 0;
+			if (FParse::Value(FCommandLine::Get(), TEXT("multihome="), BindAddress) && BindAddress == TEXT("127.0.0.1")
+				&& FParse::Value(FCommandLine::Get(), TEXT("Port="), ProofPort) && ProofPort > 0 && ProofPort <= 65535)
+			{
+				OutAddress = TEXT("127.0.0.1");
+				OutPort = ProofPort;
+			}
+		}
+	}
 	constexpr int32 LanDiscoveryPort = 7779;
 	const TCHAR* LanDiscoveryRequest = TEXT("WS2_DISCOVER_V1");
 	const TCHAR* LanDiscoveryReply = TEXT("WS2_HOST_V1");
@@ -869,8 +898,9 @@ namespace
 		using FFound = TFunction<void(const FString& HostIp, int32 Port, const FString& Arena)>;
 		using FTimeout = TFunction<void()>;
 
-		FWS2LanDiscovery(const FString& InLocalIp, double InWindow, FFound InOnFound, FTimeout InOnTimeout)
-			: LocalIp(InLocalIp), Window(InWindow), OnFound(MoveTemp(InOnFound)), OnTimeout(MoveTemp(InOnTimeout))
+		FWS2LanDiscovery(const FString& InLocalIp, double InWindow, bool bInStopOnFirst, FFound InOnFound, FTimeout InOnTimeout)
+			: LocalIp(InLocalIp), Window(InWindow), OnFound(MoveTemp(InOnFound)), OnTimeout(MoveTemp(InOnTimeout)),
+			  bStopOnFirst(bInStopOnFirst)
 		{
 		}
 
@@ -980,36 +1010,32 @@ namespace
 				const int32 Copy = FMath::Min(BytesRead, static_cast<int32>(sizeof(Buffer)) - 1);
 				Buffer[Copy] = 0;
 				const FString Reply = FString(ANSI_TO_TCHAR(reinterpret_cast<const ANSICHAR*>(Buffer)));
-				if (!Reply.StartsWith(LanDiscoveryReply))
+				FString HostIp;
+				int32 Port = 0;
+				FString Arena;
+				if (!WS2LanLobbyRules::ParseDiscoveryReply(Reply, HostIp, Port, Arena) || IsLoopbackIp(HostIp))
 				{
 					continue;
 				}
-
-				FString Rest = Reply.Mid(FCString::Strlen(LanDiscoveryReply));
-				Rest = Rest.TrimStartAndEnd();
-				TArray<FString> Parts;
-				Rest.ParseIntoArrayWS(Parts);
-				if (Parts.Num() < 2)
+				const FString Endpoint = FString::Printf(TEXT("%s:%d"), *HostIp, Port);
+				if (SeenHosts.Contains(Endpoint))
 				{
 					continue;
 				}
-
-				const FString HostIp = Parts[0];
-				const int32 Port = FCString::Atoi(*Parts[1]);
-				const FString Arena = Parts.Num() > 2 ? Parts[2] : FString();
-				FIPv4Address Parsed;
-				if (Port <= 0 || Port > 65535 || IsLoopbackIp(HostIp) || !FIPv4Address::Parse(HostIp, Parsed))
+				SeenHosts.Add(Endpoint);
+				if (bStopOnFirst)
 				{
-					continue;
+					bFinished = true;
+					Stop();
 				}
-
-				bFinished = true;
-				Stop();
 				if (OnFound)
 				{
 					OnFound(HostIp, Port, Arena);
 				}
-				return;
+				if (bStopOnFirst)
+				{
+					return;
+				}
 			}
 		}
 
@@ -1048,6 +1074,8 @@ namespace
 		FTimeout OnTimeout;
 		double StartedAt = 0.0;
 		double NextSend = 0.0;
+		TSet<FString> SeenHosts;
+		bool bStopOnFirst = false;
 		bool bFinished = false;
 	};
 
@@ -1569,6 +1597,63 @@ namespace
 				})
 			];
 
+		const auto MakeHostRow = [Lobby, OnJoin, ButtonSize, ButtonPadding](int32 Index) -> TSharedRef<SWidget>
+		{
+			return SNew(SWS2FocusButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.HAlign(HAlign_Fill)
+				.ContentPadding(ButtonPadding)
+				.Visibility_Lambda([Lobby, Index]()
+				{
+					return Lobby->LanHosts.IsValidIndex(Index) ? EVisibility::Visible : EVisibility::Collapsed;
+				})
+				.OnClicked_Lambda([Lobby, OnJoin, Index]()
+				{
+					if (Lobby->LanHosts.IsValidIndex(Index))
+					{
+						Lobby->Address = Lobby->LanHosts[Index].Address;
+						OnJoin(Lobby->Address);
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock)
+					.Text_Lambda([Lobby, Index]()
+					{
+						if (!Lobby->LanHosts.IsValidIndex(Index))
+						{
+							return FText::GetEmpty();
+						}
+						const WS2LanLobbyRules::FLanHost& Host = Lobby->LanHosts[Index];
+						const FString Arena = Host.Arena.IsEmpty() ? FString(TEXT("Wiesbaden")) : Host.Arena;
+						return FText::FromString(FString::Printf(TEXT("BEITRETEN  %s  ·  %s"), *Host.Address, *Arena));
+					})
+					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+				];
+		};
+		const TSharedRef<SUniformGridPanel> HostGrid = SNew(SUniformGridPanel)
+			.SlotPadding(FMargin(3.f));
+		for (int32 Index = 0; Index < WS2LanLobbyRules::MaxLanHosts; ++Index)
+		{
+			HostGrid->AddSlot(0, Index)
+			[
+				MakeHostRow(Index)
+			];
+		}
+		const TSharedRef<SVerticalBox> HostListBox = SNew(SVerticalBox)
+			.Visibility_Lambda([Lobby]() { return Lobby->LanHosts.Num() > 0 ? EVisibility::Visible : EVisibility::Collapsed; })
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 2.f)
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("LAN-RUNDEN IN DER NÄHE")))
+				.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
+				.ColorAndOpacity(Muted)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				HostGrid
+			];
+
 		const TSharedRef<SWidget> Form =
 			SNew(SBox)
 			.WidthOverride(bTouch ? 930.f : 620.f)
@@ -1851,7 +1936,7 @@ namespace
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 16.f, 0.f, 6.f)
 						[
 							SNew(STextBlock).Justification(ETextJustify::Center)
-							.Text(FText::FromString(TEXT("ÖFFENTLICHE IP ODER LAN-SUCHE")))
+							.Text(FText::FromString(TEXT("EINLADUNGSCODE, IP ODER LAN-SUCHE")))
 							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 							.ColorAndOpacity(Muted)
 						]
@@ -1892,6 +1977,10 @@ namespace
 									.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 								]
 							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						[
+							HostListBox
 						]
 					]
 				]
@@ -4679,9 +4768,10 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 			Record = FString::Printf(TEXT("Rekord: Level %d / Welle %d / %d besiegt / %d Runden"),
 				ProfileLevel, BestWave, Profile->BestKills, Profile->Runs);
 		}
+	const FString LocalInviteCode = WS2LanInviteCode::Encode(LocalLanAddress(), LanGamePort);
 	Lobby->Message = FString::Printf(
-		TEXT("Gastgeber: ONLINE-PARTIE ERÖFFNEN. Im Internet Router UDP 7777 an diesen PC weiterleiten; der Gast gibt die öffentliche IP ein. Im LAN finden Freunde die Runde mit LAN SUCHEN oder geben %s:7777 ein.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
-		*LocalLanAddress(), *Record);
+		TEXT("Gastgeber: ONLINE-PARTIE ERÖFFNEN. Im Internet Router UDP 7777 an diesen PC weiterleiten; im LAN Einladungscode %s, Adresse %s:7777 oder LAN SUCHEN nutzen. Gäste geben Code oder IP bei VERBINDEN ein.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
+		*LocalInviteCode, *LocalLanAddress(), *Record);
 	if (bSelectedBrandmauer)
 	{
 		Lobby->Message = TEXT("BRANDMAUER · Einsatz in der Innenstadt\n\n") + Lobby->Message;
@@ -4692,13 +4782,14 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 	}
 	if (!FailedJoin.IsEmpty())
 	{
-		Lobby->Message = TEXT("ONLINE-/LAN-Verbindung fehlgeschlagen. Prüfe die öffentliche IP und die Portfreigabe UDP 7777 oder starte LAN SUCHEN.\n\n") + Lobby->Message;
+		Lobby->Message = TEXT("ONLINE-/LAN-Verbindung fehlgeschlagen. Prüfe Einladungscode bzw. IP und die Portfreigabe UDP 7777 oder starte LAN SUCHEN.\n\n") + Lobby->Message;
 	}
 	else if (!ResumeAddress.IsEmpty())
 	{
-		Lobby->Message = TEXT("Verbindung verloren. Wähle VERBINDEN, um zur laufenden Partie zurückzukehren, solange dein Platz reserviert ist.\n\n") + Lobby->Message;
+		Lobby->Message = TEXT("Verbindung verloren. Wähle VERBINDEN oder gib den Einladungscode erneut ein, um zur laufenden Partie zurückzukehren, solange dein Platz reserviert ist.\n\n") + Lobby->Message;
 	}
 	UE_LOG(LogWS2Net, Display, TEXT("LAN lobby address: %s:7777"), *LocalLanAddress());
+	TraceNet(FString::Printf(TEXT("LAN INVITE offer code=%s address=%s:%d"), *LocalInviteCode, *LocalLanAddress(), LanGamePort));
 
 	TSharedPtr<SButton> InitialFocus;
 	const TSharedRef<SWidget> LobbyWidget = MakeLobbyMenu(
@@ -4721,6 +4812,7 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 		{
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
 			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
+			StopLanDiscovery();
 			JoinLan(Address, Hero);
 		},
 		[this]()
@@ -4894,9 +4986,78 @@ namespace
 	}
 }
 
+namespace
+{
+	class SWS2LanInviteQr final : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2LanInviteQr) : _ModuleSize(4.f) {}
+			SLATE_ARGUMENT(FString, Text)
+			SLATE_ARGUMENT(float, ModuleSize)
+		SLATE_END_ARGS()
+		void Construct(const FArguments& InArgs)
+		{
+			Text = InArgs._Text;
+			ModuleSize = FMath::Max(2.f, InArgs._ModuleSize);
+			bValid = WS2LanQr::Build(Text, Modules);
+			SetVisibility(EVisibility::HitTestInvisible);
+		}
+		virtual FVector2D ComputeDesiredSize(float) const override
+		{
+			const float Pixels = (WS2LanQr::Size + 8) * ModuleSize;
+			return FVector2D(Pixels, Pixels);
+		}
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			if (!bValid)
+			{
+				return Layer;
+			}
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+			const float TotalModules = WS2LanQr::Size + 8.f;
+			const float Module = FMath::Max(1.f, FMath::Min(Geometry.GetLocalSize().X, Geometry.GetLocalSize().Y) / TotalModules);
+			const float QrSize = Module * TotalModules;
+			const FVector2D Origin((Geometry.GetLocalSize().X - QrSize) * 0.5f, (Geometry.GetLocalSize().Y - QrSize) * 0.5f);
+			FSlateDrawElement::MakeBox(Elements, Layer,
+				Geometry.ToPaintGeometry(FVector2D(QrSize, QrSize), FSlateLayoutTransform(Origin)), White,
+				ESlateDrawEffect::None, FLinearColor::White);
+			for (int32 Row = 0; Row < WS2LanQr::Size; ++Row)
+			{
+				for (int32 Column = 0; Column < WS2LanQr::Size; )
+				{
+					if (Modules[Row][Column] == 0) { ++Column; continue; }
+					const int32 First = Column++;
+					while (Column < WS2LanQr::Size && Modules[Row][Column] != 0) { ++Column; }
+					const FVector2D At = Origin + FVector2D((4 + First) * Module, (4 + Row) * Module);
+					FSlateDrawElement::MakeBox(Elements, Layer + 1,
+						Geometry.ToPaintGeometry(FVector2D((Column - First) * Module, Module), FSlateLayoutTransform(At)), White,
+						ESlateDrawEffect::None, FLinearColor::Black);
+				}
+			}
+			return Layer + 1;
+		}
+	private:
+		FString Text;
+		uint8 Modules[WS2LanQr::Size][WS2LanQr::Size] = {};
+		float ModuleSize = 4.f;
+		bool bValid = false;
+	};
+}
+
 void AWS2PlayerController::ShowLanWaitingLobby()
 {
 	const bool bHost = HasAuthority() && GetNetMode() == NM_ListenServer;
+	FString HostInviteCode;
+	FString HostInviteAddress;
+	if (bHost)
+	{
+		int32 HostInvitePort = 0;
+		FString InviteHost;
+		LocalLanInviteEndpoint(InviteHost, HostInvitePort);
+		HostInviteCode = WS2LanInviteCode::Encode(InviteHost, HostInvitePort);
+		HostInviteAddress = FString::Printf(TEXT("%s:%d"), *InviteHost, HostInvitePort);
+	}
 	LobbyChatInput.Reset();
 	LobbyChatScroll.Reset();
 	const bool bTouch = UseMobileTouchLayout();
@@ -4958,6 +5119,46 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 			})
 			.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 20.f)
+		[
+			SNew(SBorder)
+			.Visibility(bHost ? EVisibility::Visible : EVisibility::Collapsed)
+			.BorderImage(WS2InterfaceStyle::Panel())
+			.Padding(FMargin(16.f, 12.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(0.f, 0.f, 16.f, 0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("EINLADUNGSCODE")))
+						.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize * 0.75f, false); })
+						.ColorAndOpacity(WS2InterfaceStyle::Muted)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(FText::FromString(HostInviteCode))
+						.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize * 1.5f); })
+						.ColorAndOpacity(WS2InterfaceStyle::Accent)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("ADRESSE  %s\nFreunde geben Code oder Adresse bei VERBINDEN ein."), *HostInviteAddress)))
+						.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize * 0.75f, false); })
+						.ColorAndOpacity(WS2InterfaceStyle::Muted)
+						.AutoWrapText(true)
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).WidthOverride(bTouch ? 128.f : 104.f).HeightOverride(bTouch ? 128.f : 104.f)
+					[
+						SNew(SWS2LanInviteQr).Text(HostInviteCode).ModuleSize(4.f)
+					]
+				]
+			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 24.f)
 		[
@@ -7423,11 +7624,11 @@ void AWS2PlayerController::BeginLanReconnect(int32 Wave, int32 Players)
 			if (!ResumeAddress.IsEmpty())
 			{
 				Lobby->Address = ResumeAddress;
-				Lobby->Message = TEXT("Verbindung verloren. Über VERBINDEN kannst du deinen Platz in der laufenden Partie zurückholen.");
+				Lobby->Message = TEXT("Verbindung verloren. Über VERBINDEN oder den Einladungscode kannst du deinen Platz in der laufenden Partie zurückholen.");
 			}
 			else
 			{
-				Lobby->Message = TEXT("Verbindung zum Gastgeber verloren. LAN SUCHEN oder über die IP erneut VERBINDEN.");
+				Lobby->Message = TEXT("Verbindung zum Gastgeber verloren. LAN SUCHEN, Einladungscode oder IP erneut VERBINDEN.");
 			}
 		}
 		return;
@@ -8283,6 +8484,12 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 		StartLanBeacon(ArenaId);
 	}
 
+	FString InviteAddress;
+	int32 InvitePort = 0;
+	LocalLanInviteEndpoint(InviteAddress, InvitePort);
+	const FString InviteCode = WS2LanInviteCode::Encode(InviteAddress, InvitePort);
+	WS2PackageTrace::Write(FString::Printf(TEXT("LAN INVITE code=%s address=%s:%d"), *InviteCode, *InviteAddress, InvitePort));
+
 	// Existing automated multi-process proofs explicitly opt into the legacy
 	// autostart path; ordinary hosted games always wait in the lobby.
 	int32 AutomatedHost = 0;
@@ -8300,6 +8507,23 @@ void AWS2PlayerController::JoinLan(const FString& Address, const FString& HeroId
 	FString Target = Address.TrimStartAndEnd();
 	if (Target.IsEmpty())
 	{
+		return;
+	}
+	FString InviteHost;
+	int32 InvitePort = 0;
+	if (WS2LanInviteCode::Decode(Target, InviteHost, InvitePort))
+	{
+		const FString RawCode = Target;
+		Target = FString::Printf(TEXT("%s:%d"), *InviteHost, InvitePort);
+		WS2PackageTrace::Write(FString::Printf(TEXT("LAN INVITE decoded code=%s target=%s"), *RawCode, *Target));
+	}
+	else if (WS2LanInviteCode::LooksLikeCode(Target))
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("LAN INVITE invalid code=%s"), *Target));
+		if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
+		{
+			Lobby->Message = TEXT("Einladungscode ungültig. Code vom Gastgeber prüfen oder LAN SUCHEN.");
+		}
 		return;
 	}
 	if (WS2LanLobbyNetProof::IsRequested())
@@ -8359,39 +8583,85 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 	LocalIp = NormalizeIp(LocalIp);
 
 	// A single 4 s broadcast window lost the host on Wi-Fi whenever one packet
-	// was dropped or the host started a second later. Scan long enough for a
-	// real WLAN (default 20 s) and keep broadcasting every 0.5 s.
+	// was dropped or the host started a second later. Auto-join scans up to 20 s;
+	// the server list collects replies for 5 s so every LAN host can be chosen.
 	float DiscoveryWindow = 20.f;
-	FParse::Value(FCommandLine::Get(), TEXT("ws2discoverwindow="), DiscoveryWindow);
-	DiscoveryWindow = FMath::Clamp(DiscoveryWindow, 3.f, 120.f);
+	if (bAutoJoin)
+	{
+		FParse::Value(FCommandLine::Get(), TEXT("ws2discoverwindow="), DiscoveryWindow);
+		DiscoveryWindow = FMath::Clamp(DiscoveryWindow, 3.f, 120.f);
+	}
+	else
+	{
+		DiscoveryWindow = 5.f;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2listwindow="), DiscoveryWindow);
+		DiscoveryWindow = FMath::Clamp(DiscoveryWindow, 1.f, 30.f);
+	}
 
 	const TWeakObjectPtr<AWS2PlayerController> WeakThis(this);
 	const TWeakPtr<FWS2LobbyModel> WeakLobby = GCurrentLobby;
-	GLanDiscovery = MakeShared<FWS2LanDiscovery>(LocalIp, DiscoveryWindow,
+	if (!bAutoJoin)
+	{
+		if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+		{
+			Lobby->LanHosts.Reset();
+			Lobby->Message = TEXT("LAN-Suche läuft …");
+		}
+	}
+	GLanDiscovery = MakeShared<FWS2LanDiscovery>(LocalIp, DiscoveryWindow, bAutoJoin,
 		[WeakThis, WeakLobby, bAutoJoin](const FString& HostIp, int32 Port, const FString& Arena)
 		{
 			const FString Target = FString::Printf(TEXT("%s:%d"), *HostIp, Port);
-			WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER selected=%s arena=%s"), *Target, *Arena));
-			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
-			{
-				Lobby->Address = Target;
-				Lobby->Message = FString::Printf(TEXT("LAN-Runde gefunden: %s (%s). VERBINDEN drücken."), *Target, *Arena);
-			}
 			if (bAutoJoin)
 			{
+				WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER selected=%s arena=%s"), *Target, *Arena));
+				if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+				{
+					Lobby->Address = Target;
+					Lobby->Message = FString::Printf(TEXT("LAN-Runde gefunden: %s (%s). VERBINDEN drücken."), *Target, *Arena);
+				}
 				if (AWS2PlayerController* Controller = WeakThis.Get())
 				{
 					Controller->JoinLan(Target, TEXT("david"));
 				}
+				return;
 			}
-		},
-		[WeakLobby, DiscoveryWindow]()
-		{
-			WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER timeout waited=%.1f"), DiscoveryWindow));
+			bool bAdded = false;
+			int32 Count = 0;
 			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 			{
-				Lobby->Message = TEXT("Keine LAN-Runde gefunden. Beim Gastgeber LAN ERÖFFNEN wählen, Firewall UDP 7777/7779 prüfen oder IP eintragen.");
+				bAdded = WS2LanLobbyRules::AddDiscoveredHost(Lobby->LanHosts, HostIp, Port, Arena);
+				Count = Lobby->LanHosts.Num();
+				if (bAdded)
+				{
+					Lobby->Message = FString::Printf(TEXT("LAN-Runden gefunden: %d. Eintrag wählen, Einladungscode eingeben oder VERBINDEN."), Count);
+				}
 			}
+			if (bAdded)
+			{
+				WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER host=%s arena=%s count=%d"), *Target, *Arena, Count));
+			}
+		},
+		[WeakLobby, DiscoveryWindow, bAutoJoin]()
+		{
+			if (bAutoJoin)
+			{
+				WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER timeout waited=%.1f"), DiscoveryWindow));
+				if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+				{
+					Lobby->Message = TEXT("Keine LAN-Runde gefunden. Beim Gastgeber ONLINE-PARTIE ERÖFFNEN wählen, Firewall UDP 7777/7779 prüfen, Einladungscode oder IP eintragen.");
+				}
+				return;
+			}
+			int32 Count = 0;
+			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+			{
+				Count = Lobby->LanHosts.Num();
+				Lobby->Message = Count > 0
+					? FString::Printf(TEXT("Suche beendet: %d LAN-Runde(n) gefunden. Eintrag wählen oder Einladungscode eingeben."), Count)
+					: FString(TEXT("Keine LAN-Runde gefunden. Beim Gastgeber ONLINE-PARTIE ERÖFFNEN wählen, Firewall UDP 7777/7779 prüfen, Einladungscode oder IP eintragen."));
+			}
+			WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER timeout waited=%.1f hosts=%d"), DiscoveryWindow, Count));
 		});
 
 	if (!GLanDiscovery->Start())
@@ -8403,8 +8673,8 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 		GLanDiscovery.Reset();
 		return;
 	}
-	WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER start local=%s broadcast=255.255.255.255:%d window=%.1f"),
-		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort, DiscoveryWindow));
+	WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER start local=%s broadcast=255.255.255.255:%d window=%.1f list=%d"),
+		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort, DiscoveryWindow, bAutoJoin ? 0 : 1));
 }
 
 void AWS2PlayerController::ServerSetLobbyReady_Implementation(bool bReady)

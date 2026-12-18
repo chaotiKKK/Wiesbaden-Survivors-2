@@ -145,6 +145,7 @@ def main() -> int:
     scenario.add_argument("--host-exit", action="store_true", help="Check that the guest continues solo after the host leaves")
     parser.add_argument("--guest-buys-first", action="store_true", help="reverse merchant order in --shop-independent")
     parser.add_argument("--shop-slap", action="store_true", help="check the waiting host's slap reaches the guest")
+    parser.add_argument("--invite-code", action="store_true", help="join the host with its announced LAN invite code")
     args = parser.parse_args()
     if args.guest_buys_first and not args.shop_independent:
         parser.error("--guest-buys-first requires --shop-independent")
@@ -221,6 +222,22 @@ def main() -> int:
             raise RuntimeError("host did not confirm its isolated user directory")
         if processes["host"].poll() is not None:
             raise RuntimeError("host exited before client launch")
+        invite_code = None
+        if args.invite_code:
+            prefix = f"LAN INVITE code="
+            suffix = f" address=127.0.0.1:{args.port}"
+            for line in host:
+                index = line.find(prefix)
+                if index >= 0:
+                    code = line[index + len(prefix):].split()[0]
+                    if line.rstrip().endswith(suffix):
+                        invite_code = code
+                        break
+            if not invite_code:
+                raise RuntimeError("host did not announce a LAN invite code for the test endpoint")
+            report["invite_code"] = invite_code
+            roles["client"] = [f"-ws2testjoin={invite_code}" if arg.startswith("-ws2testjoin=") else arg
+                               for arg in roles["client"]]
         processes["client"] = launch("client")
         while time.monotonic() < deadline:
             host, client = read_lines(traces["host"]), read_lines(traces["client"])
@@ -228,6 +245,11 @@ def main() -> int:
             if report["pass"]:
                 if not has_userdir(client, "client", userdirs["client"]):
                     raise RuntimeError("client did not confirm its isolated user directory")
+                if args.invite_code:
+                    decoded = any(f"LAN INVITE decoded code={invite_code} target=127.0.0.1:{args.port}" in line
+                                  for line in client)
+                    report["checks"]["invite_code_decoded"] = decoded
+                    report["pass"] = report["pass"] and decoded
                 if args.host_exit:
                     continuation = continuation_evidence_from_lines(host, client, processes["host"].poll())
                     report["continuation"] = continuation

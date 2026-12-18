@@ -1,3 +1,47 @@
+## Nach 1.1.43: Koop-Zugang mit Einladungscode, QR und Serverliste (18. Dezember 2026)
+
+LAN-Koop ist leichter zugänglich: Der Gastgeber sieht in der Wartelobby einen
+kurzen Einladungscode, die Adresse und einen QR-Code; Gäste können den Code
+oder die IP bei `VERBINDEN` eingeben. `LAN SUCHEN` sammelt jetzt alle
+gefundenen LAN-Runden in einer auswählbaren Liste. Der bestehende automatische
+Wiederverbindungsversuch inklusive Host-Wechsel bleibt erhalten. Details und
+Belege: [Docs/LanAccess-20261218.md](Docs/LanAccess-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen (FPS/Wärme/Adreno) offen; 2 (Laserzirkel-Bögen)
+  erledigt; 3 (Koop-Zugang) umgesetzt und belegt, echte Zwei-Geräte-Abnahme
+  offen; 4 (kleinere/Delta-Updates), 5 (Zweitwaffen im Laden/HUD),
+  6 (Statusanzeigen barrierefrei), 7 (Leistung/Qualitätsstufen),
+  8 (Einstieg/Wiedereinstieg), 9 (Brandmauer-Mod) und 10 (Audio-Feinschliff)
+  bleiben offen.
+- `WS2LanInviteCode.h/.cpp`: 14-stelliger Code `XXXX-XXXX-XXXX` aus IPv4,
+  Port und CRC-8 (Crockford-Base32, 60 Bit); Decode akzeptiert Kleinbuchstaben,
+  Leerzeichen, fehlende Bindestriche, optionales `WS2-` sowie `O`/`I`/`L`;
+  falsche Prüfsumme/Version/Port werden abgelehnt.
+- `WS2LanQr.h/.cpp` + `SWS2LanInviteQr`: eigener QR-Encoder (Version 1-L,
+  Byte-Modus, 21x21, Maske 0, bis 17 Byte) für den Code; Wartelobby zeigt
+  Code, Adresse und QR mit vier Modulen Ruhezone, Lobby-Text nennt Code und
+  Adresse. Referenzmatrix gegen Python `qrcode` geprüft.
+- `WS2LanLobbyRules.h`: `ParseDiscoveryReply` (nur routbares IPv4+Port,
+  Loopback abgelehnt), `AddDiscoveredHost` (Dedupe, Sortierung, max. 6).
+  `LAN SUCHEN` sammelt 5 s (`-ws2listwindow=`), zeigt `BEITRETEN IP · Arena`;
+  `-ws2discover=` bleibt mit Auto-Join und bisherigen Trace-Zeilen unverändert.
+- `JoinLan`/`DirectLanJoinAddress`: Code wird zu `IP:Port` aufgelöst
+  (`LAN INVITE decoded`); ungültige Codes werden mit Lobby-Hinweis abgelehnt.
+  Reconnect-Hinweise nennen zusätzlich den Einladungscode.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK` (Exit 0); Automation 127/127
+  `Success` (neu `WS2.Network.LanAccess.InviteCode` und
+  `WS2.Network.LanAccess.ServerListAndQr`); `Tools.test_lan_tools` 84 Tests OK;
+  `python Tools/test_lan_invite.py` → `LAN_INVITE_ACCESS_OK`; Headless-
+  Loopback-Proof `Tools/run_lan_lobby_proof.py --invite-code` → `pass: true`,
+  `invite_code_decoded: true` mit Code `2ZR0-000P-SEER` (Host und Gast
+  bestehen Wartelobby/Start). Belege:
+  `Docs/evidence/lanaccess-20261218/`.
+- Grenzen: kein echtes WLAN/zwei echte Geräte; Serverliste und neue Lobby-
+  Elemente nicht visuell/geklickt geprüft; QR nicht mit Kamera gescannt;
+  Reconnect/Host-Wechsel nicht neu auf echtem LAN durchgespielt.
+  Veröffentlichte Pakete, Tag `v1.1.43` und `Dist/Release-1.1.43` unberührt.
+
 ## Nach 1.1.43: Laserzirkel-Bögen fair (18. Dezember 2026)
 
 Der Laserzirkel zeigt zwei rotierende Schnittbögen (je 43°, 180° versetzt,

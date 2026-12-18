@@ -1,0 +1,18 @@
+# Loopback-Beweis: python Tools/run_lan_lobby_proof.py --invite-code (Editor, -nullrhi, Port 27833)
+# Ergebnis: pass=true, invite_code_decoded=true, Code 2ZR0-000P-SEER
+[2026-12-18 04:39:54 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF HOST_CONFIG bind=127.0.0.1 port=27833 beacon=off
+[2026-12-18 04:39:54 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE code=2ZR0-000P-SEER address=127.0.0.1:27833
+[2026-12-18 04:40:04 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN WAITING LOBBY role=host
+[2026-12-18 04:40:04 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF USERDIR role=host path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/lanaccess-20261218/lobby_invite_code/host-user/ saved=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/lanaccess-20261218/lobby_invite_code/host-user/Saved/
+[2026-12-18 04:40:04 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF HOST_BOUND address=127.0.0.1 port=27833
+[2026-12-18 04:40:04 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF HOST_ALONE_REJECTED
+[2026-12-18 04:40:05 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF HOST_WAIT_PASS
+[2026-12-18 04:40:13 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF GUEST_REJECTED
+[2026-12-18 04:40:14 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF HOST_START_ACCEPTED
+[2026-12-18 04:40:14 pid=17248 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF HOST_RUN_PASS
+# Gast
+[2026-12-18 04:40:10 pid=12224 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE decoded code=2ZR0-000P-SEER target=127.0.0.1:27833
+[2026-12-18 04:40:10 pid=12224 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN JOIN target=127.0.0.1:27833 hero=david
+[2026-12-18 04:40:13 pid=12224 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF USERDIR role=client path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/lanaccess-20261218/lobby_invite_code/client-user/ saved=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/lanaccess-20261218/lobby_invite_code/client-user/Saved/
+[2026-12-18 04:40:13 pid=12224 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF GUEST_ATTEMPT
+[2026-12-18 04:40:14 pid=12224 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOBBYPROOF CLIENT_RUN_PASS

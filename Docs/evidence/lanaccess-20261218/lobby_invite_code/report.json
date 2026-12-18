@@ -1,0 +1,20 @@
+{
+  "pass": true,
+  "runtime": "editor",
+  "executable": "D:\\Epic-Unreal\\UE_5.9\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe",
+  "port": 27833,
+  "limits": [
+    "Same machine, loopback and null renderer; no real WLAN or visual acceptance."
+  ],
+  "invite_code": "2ZR0-000P-SEER",
+  "checks": {
+    "host_ordered": true,
+    "client_ordered": true,
+    "no_failure_marker": true,
+    "invite_code_decoded": true
+  },
+  "pids": {
+    "host": 17248,
+    "client": 12224
+  }
+}

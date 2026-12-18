@@ -2,9 +2,82 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Interfaces/IPv4/IPv4Address.h"
 
 namespace WS2LanLobbyRules
 {
+	constexpr int32 MaxLanHosts = 6;
+
+	struct FLanHost
+	{
+		FString Address;
+		FString Arena;
+	};
+
+	// Discovery replies are untrusted LAN input; accept only a complete, routable
+	// IPv4 endpoint and ignore malformed or loopback advertisements.
+	inline bool ParseDiscoveryReply(const FString& Reply, FString& OutHostIp, int32& OutPort, FString& OutArena)
+	{
+		const FString Prefix(TEXT("WS2_HOST_V1"));
+		if (!Reply.StartsWith(Prefix))
+		{
+			return false;
+		}
+		TArray<FString> Parts;
+		Reply.Mid(Prefix.Len()).TrimStartAndEnd().ParseIntoArrayWS(Parts);
+		if (Parts.Num() < 2 || Parts[1].IsEmpty())
+		{
+			return false;
+		}
+		for (const TCHAR Char : Parts[1])
+		{
+			if (Char < TEXT('0') || Char > TEXT('9'))
+			{
+				return false;
+			}
+		}
+		FIPv4Address Parsed;
+		const int32 Port = FCString::Atoi(*Parts[1]);
+		if (Port <= 0 || Port > 65535 || !FIPv4Address::Parse(Parts[0], Parsed)
+			|| Parsed.A == 0 || Parsed.A == 127 || Parsed.A >= 224)
+		{
+			return false;
+		}
+		OutHostIp = Parts[0];
+		OutPort = Port;
+		OutArena = Parts.Num() > 2 ? Parts[2] : FString();
+		return true;
+	}
+
+	// Adds a discovered host once, keeps the list sorted and bounded.
+	inline bool AddDiscoveredHost(TArray<FLanHost>& Hosts, const FString& HostIp, int32 Port, const FString& Arena)
+	{
+		if (HostIp.IsEmpty() || Port <= 0 || Port > 65535)
+		{
+			return false;
+		}
+		const FString Address = FString::Printf(TEXT("%s:%d"), *HostIp, Port);
+		for (const FLanHost& Host : Hosts)
+		{
+			if (Host.Address == Address)
+			{
+				return false;
+			}
+		}
+		if (Hosts.Num() >= MaxLanHosts)
+		{
+			return false;
+		}
+		FLanHost& Added = Hosts.AddDefaulted_GetRef();
+		Added.Address = Address;
+		Added.Arena = Arena.TrimStartAndEnd();
+		Hosts.Sort([](const FLanHost& Left, const FLanHost& Right)
+		{
+			return Left.Address < Right.Address;
+		});
+		return true;
+	}
+
 	// This decision runs on the authoritative controller, never on a client.
 	// bAllReady must be true when every connected player has marked ready.
 	inline bool CanStart(bool bIsLocalController, ENetMode NetMode, bool bRunStarted, int32 Players, bool bAllReady)

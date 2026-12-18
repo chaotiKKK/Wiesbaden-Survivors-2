@@ -1,0 +1,11 @@
+# Kommando: UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=Build/automation_lan.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4
+# Exit 0
+LogInit: Command Line: -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_lan.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4
+LogCsvProfiler: Display: Metadata set : commandline="" D:/WS2-FamilyFriendsBeta-1.1.23/WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_lan.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4""
+LogInit: Command Line: -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_lan.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4
+[2026.12.18-03.39.34:161][514]LogAutomationController: Display: Test Completed. Result={Success} Name={InviteCode} Path={WS2.Network.LanAccess.InviteCode}
+[2026.12.18-03.39.34:210][517]LogAutomationController: Display: Test Completed. Result={Success} Name={ServerListAndQr} Path={WS2.Network.LanAccess.ServerListAndQr}
+[2026.12.18-03.39.36:294][588]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 127 tests performed.
+[2026.12.18-03.39.36:309][589]LogExit: Display: **** TestExit: Automation Test Queue Empty ****
+# Anzahl Success: 127
+# Anzahl Fail/Error: 0
