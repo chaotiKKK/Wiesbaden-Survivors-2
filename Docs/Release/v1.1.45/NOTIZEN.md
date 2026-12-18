@@ -86,4 +86,3 @@ Version 1.1.45, Android-Versionscode 62.
 - `check_wave_balance.py` ist kein CI-Gate, aber auf die 1.1.45-Balance
   angepasst (Pins 37/56/76, Boss-off-W20 905, Hordenpuls-Schwelle 0,75 s)
   und mit `PASS`, Exit 0 grün.
-- Nicht veröffentlicht; kein Upload und kein Tag `v1.1.45`.
