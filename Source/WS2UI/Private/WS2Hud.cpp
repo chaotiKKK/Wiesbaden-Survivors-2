@@ -847,7 +847,9 @@ int32 SWS2Hud::PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, cons
 		const float Pop = 1.f + (Number.bCrit ? 0.34f : 0.22f)
 			* static_cast<float>(1.0 - FMath::SmoothStep(0.0, 0.14, static_cast<double>(Number.Age)));
 		const float Rise = 50.f * static_cast<float>(FMath::SmoothStep(0.0, Lifetime, static_cast<double>(Number.Age)));
-		const FString Text = FString::FromInt(FMath::Max(1, FMath::RoundToInt(Number.Amount)));
+		const FString Text = Number.Hits > 1
+			? FString::Printf(TEXT("%d ×%d"), FMath::Max(1, FMath::RoundToInt(Number.Amount)), Number.Hits)
+			: FString::FromInt(FMath::Max(1, FMath::RoundToInt(Number.Amount)));
 		FSlateFontInfo Font = WS2InterfaceStyle::Font((Number.bCrit ? 23.f : 17.f) * Unit * Pop, true, true);
 		Font.OutlineSettings.OutlineSize = FMath::Max(2, FMath::RoundToInt((Number.bCrit ? 3.f : 2.5f) * Unit));
 		Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, Alpha);
@@ -1592,6 +1594,34 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					)
 				]
 			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 460.f)
+				.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && !State->BossWarningText.IsEmpty() && !HasRunResult()
+					? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					Card(SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return FText::FromString(State.IsValid() ? State->BossWarningText : FString()); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 25.f : 18.f); })
+							.ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.24f, 1.f))
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && !State->BossWarningHint.IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return FText::FromString(State.IsValid() ? State->BossWarningHint : FString()); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 13.f, false); })
+							.ColorAndOpacity(FLinearColor(1.f, 0.93f, 0.82f, 1.f))
+							.WrapTextAt_Lambda([this] { return bMobileLayout ? 440.f : 400.f; })
+							.Justification(ETextJustify::Center)
+						]
+					)
+				]
+			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(18.f, 20.f, 18.f, 0.f)
 			[
 				RevivePanel()
@@ -2013,6 +2043,15 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							SNew(STextBlock)
 							.Text_Lambda([this]
 							{
+								if (State.IsValid() && State->RunMode == EWS2RunMode::Endless)
+								{
+									return FText::FromString(TEXT("Endlosrunde beendet"));
+								}
+								if (State.IsValid() && State->RunMode == EWS2RunMode::Daily)
+								{
+									return FText::FromString(State->Outcome == EWS2RunOutcome::Victory
+										? TEXT("Tageslauf geschafft") : TEXT("Tageslauf beendet"));
+								}
 								return FText::FromString(State.IsValid() && State->Outcome == EWS2RunOutcome::Victory
 									? TEXT("Arena geschafft") : TEXT("Runde verloren"));
 							})
@@ -2620,6 +2659,17 @@ FText SWS2Hud::ResultGoalText() const
 	{
 		return FText::GetEmpty();
 	}
+	if (State->RunMode == EWS2RunMode::Endless)
+	{
+		return FText::FromString(FString::Printf(TEXT("Endlosmodus · Seed %d · Bestwelle %d"),
+			State->RunSeed, FMath::Max(State->BestEndlessWave, State->Wave)));
+	}
+	if (State->RunMode == EWS2RunMode::Daily)
+	{
+		return FText::FromString(FString::Printf(TEXT("Tägliche Herausforderung %s · Seed %d · Heute Welle %d"),
+			State->DailyDateKey.IsEmpty() ? TEXT("UTC") : *State->DailyDateKey, State->RunSeed,
+			FMath::Max(State->DailyBestWave, State->Wave)));
+	}
 	return FText::FromString(WS2HudStyle::DefeatGoalSummary(State->ProfileLevel, State->BestWave,
 		State->NextArenaName, State->NextArenaLevel, State->bRunIsBrandmauer));
 }
@@ -2640,13 +2690,15 @@ FText SWS2Hud::WaveText() const
 	{
 		return FText::GetEmpty();
 	}
+	const TCHAR* ModeSuffix = State->RunMode == EWS2RunMode::Endless ? TEXT(" · ENDLOS")
+		: (State->RunMode == EWS2RunMode::Daily ? TEXT(" · TÄGLICH") : TEXT(""));
 	if (State->Clock.Mode == EWS2WaveClockMode::Countdown)
 	{
-		return FText::FromString(FString::Printf(TEXT("WELLE %d"), State->Wave + 1));
+		return FText::FromString(FString::Printf(TEXT("WELLE %d%s"), State->Wave + 1, ModeSuffix));
 	}
 	return FText::FromString(!bMobileLayout && State->bShopOpen && !State->bWaveActive
-		? FString::Printf(TEXT("WELLE %d GESCHAFFT"), State->Wave)
-		: FString::Printf(TEXT("WELLE %d"), State->Wave));
+		? FString::Printf(TEXT("WELLE %d GESCHAFFT%s"), State->Wave, ModeSuffix)
+		: FString::Printf(TEXT("WELLE %d%s"), State->Wave, ModeSuffix));
 }
 
 FText SWS2Hud::TimerText() const

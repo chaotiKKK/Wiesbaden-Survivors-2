@@ -61,6 +61,8 @@ public:
 	/** Kept for existing callers; enters the party screen in singleplayer mode. */
 	void ShowMenu();
 	void ShowSoloMenu();
+	void StartEndless();
+	void StartDaily();
 	void ShowMultiplayerMenu();
 	void HideMenu();
 	void TogglePause();
@@ -295,7 +297,8 @@ private:
 	void ShowClientLighting();
 	void ShowPause();
 	void HidePause();
-	void StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume = false);
+	void StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume = false,
+		EWS2RunMode Mode = EWS2RunMode::Standard, int32 Seed = 0);
 	void HostLan(const FString& HeroId, const FString& ArenaId);
 	void JoinLan(const FString& Address, const FString& HeroId);
 	void StartLanDiscovery(bool bAutoJoin);

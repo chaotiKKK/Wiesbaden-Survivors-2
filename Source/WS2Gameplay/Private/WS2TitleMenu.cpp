@@ -784,6 +784,10 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 	const bool bTouch = TitleUsesTouchLayout();
 	// The first screen answers "allein oder mit Freunden?" without a detour.
 	const TSharedRef<SButton> Solo = ActionButton(TEXT("EINZELSPIELER"), Actions.OnSolo, true, Actions.OnSolo.IsBound(), {});
+	const TSharedRef<SButton> Endless = ActionButton(TEXT("ENDLOSMODUS"), Actions.OnEndless,
+		false, Actions.OnEndless.IsBound(), {});
+	const TSharedRef<SButton> Daily = ActionButton(TEXT("TÄGLICH"), Actions.OnDaily,
+		false, Actions.OnDaily.IsBound(), {});
 	const TSharedRef<SButton> Multiplayer = ActionButton(TEXT("MEHRSPIELER · ONLINE / LAN"), Actions.OnMultiplayer,
 		false, Actions.OnMultiplayer.IsBound(), {});
 	const TSharedRef<SButton> Brandmauer = ActionButton(TEXT("Brandmauer"), Actions.OnBrandmauer, false, true, {});
@@ -1184,7 +1188,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
 		[
-			DockRow({ Brandmauer, Fusion, Options, HowToPlay, Controls })
+			DockRow({ Endless, Daily, Brandmauer, Fusion, Options, HowToPlay, Controls })
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
 		[
@@ -1296,6 +1300,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		? StaticCastSharedRef<SWidget>(WhatsNewOk) : StaticCastSharedRef<SWidget>(Solo);
 	TMap<FName, TSharedPtr<SButton>> Buttons;
 	Buttons.Add(TEXT("Solo"), TSharedPtr<SButton>(Solo));
+	Buttons.Add(TEXT("Endless"), TSharedPtr<SButton>(Endless));
+	Buttons.Add(TEXT("Daily"), TSharedPtr<SButton>(Daily));
 	Buttons.Add(TEXT("Multiplayer"), TSharedPtr<SButton>(Multiplayer));
 	Buttons.Add(TEXT("Brandmauer"), TSharedPtr<SButton>(Brandmauer));
 	Buttons.Add(TEXT("Fusion"), TSharedPtr<SButton>(Fusion));

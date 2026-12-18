@@ -31,7 +31,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	void StartSlice(bool bInAllTypes = false, float InBossHpScale = 1.f, float InProofBossHp = 0.f,
-		bool bInShortRun = true, bool bInSpawnBoss = true, const UWS2SoloCheckpoint* Resume = nullptr);
+		bool bInShortRun = true, bool bInSpawnBoss = true, const UWS2SoloCheckpoint* Resume = nullptr,
+		bool bInEndless = false);
 	uint64 GetRosterRandomState() const { return Rng.State; }
 	uint64 GetPlacementRandomState() const { return PlacementRng.State; }
 	void StartWave(int32 InWave);
@@ -40,6 +41,8 @@ public:
 
 	static constexpr int32 SliceWaves = 5;
 	static constexpr int32 FullWaves = 20;
+	/** Endless runs keep going until defeat; the ceiling only bounds HUD/ints. */
+	static constexpr int32 EndlessWaves = 999;
 
 	int32 GetWave() const { return Wave; }
 	int32 GetMaxWave() const { return MaxWaves; }
@@ -166,6 +169,7 @@ private:
 	bool bBossAlive = false;
 	bool bAllTypes = false;
 	bool bShortRun = true;
+	bool bEndless = false;
 	/** -ws2noboss=1 keeps the arena wave clock but leaves the bosses out. */
 	bool bSpawnBoss = true;
 	float BossHpScale = 1.f;

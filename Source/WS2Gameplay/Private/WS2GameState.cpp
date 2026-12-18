@@ -12,6 +12,7 @@
 #include "WS2CameraImpact.h"
 #include "WS2CameraImpactFilter.h"
 #include "WS2PackageTrace.h"
+#include "WS2RunModes.h"
 
 AWS2GameState::AWS2GameState()
 {
@@ -88,6 +89,9 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, bWeaponFusionEnabled);
 	DOREPLIFETIME(AWS2GameState, Outcome);
 	DOREPLIFETIME(AWS2GameState, RunSerial);
+	DOREPLIFETIME(AWS2GameState, RunMode);
+	DOREPLIFETIME(AWS2GameState, RunSeed);
+	DOREPLIFETIME(AWS2GameState, DailyDateKey);
 	DOREPLIFETIME(AWS2GameState, Wave);
 	DOREPLIFETIME(AWS2GameState, WaveTimeLeft);
 	DOREPLIFETIME(AWS2GameState, WaveClock);
@@ -131,6 +135,8 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, BestWave);
 	DOREPLIFETIME(AWS2GameState, BestKills);
 	DOREPLIFETIME(AWS2GameState, TotalRuns);
+	DOREPLIFETIME(AWS2GameState, BestEndlessWave);
+	DOREPLIFETIME(AWS2GameState, DailyBestWave);
 	DOREPLIFETIME(AWS2GameState, WaveCombatReport);
 }
 
@@ -139,6 +145,11 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState = FWS2RunState();
 	OutState.Outcome = Outcome;
 	OutState.RunSerial = RunSerial;
+	OutState.RunMode = RunMode;
+	OutState.RunSeed = RunSeed;
+	OutState.DailyDateKey = DailyDateKey;
+	OutState.BestEndlessWave = BestEndlessWave;
+	OutState.DailyBestWave = DailyBestWave;
 	OutState.Wave = Wave;
 	OutState.WaveTimeLeft = WaveTimeLeft;
 	OutState.Clock = WaveClock;
@@ -173,6 +184,31 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		if (EarliestImpact < TNumericLimits<double>::Max())
 		{
 			OutState.NextSpawnSeconds = static_cast<float>(FMath::Max(0.0, EarliestImpact - Now));
+		}
+		// The active boss attack becomes a plain-language HUD callout: pattern,
+		// seconds to impact and the counter-play hint from the boss data.
+		const FWS2BossWarning* ActiveWarning = nullptr;
+		float BestRemaining = TNumericLimits<float>::Max();
+		for (const FWS2BossWarning& Warning : BossWarnings)
+		{
+			if (Warning.Serial <= 0 || Warning.Ends.IsEmpty() || Warning.ImpactTime <= Warning.StartTime
+				|| Now < Warning.StartTime || Now >= Warning.ImpactTime)
+			{
+				continue;
+			}
+			const float Remaining = static_cast<float>(Warning.ImpactTime - Now);
+			if (Remaining < BestRemaining)
+			{
+				BestRemaining = Remaining;
+				ActiveWarning = &Warning;
+			}
+		}
+		if (ActiveWarning)
+		{
+			OutState.BossWarningSecondsLeft = BestRemaining;
+			OutState.BossWarningText = FString::Printf(TEXT("%s · %.1f s"),
+				*WS2RunModes::BossWarningLabel(ActiveWarning->Pattern, ActiveWarning->Style), BestRemaining);
+			OutState.BossWarningHint = !ActiveWarning->Counter.IsEmpty() ? ActiveWarning->Counter : ActiveWarning->Task;
 		}
 	}
 	OutState.Kills = Kills;
@@ -226,9 +262,22 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			Player.MaxHp,
 			Player.bDown ? TEXT("  K. o.") : TEXT("")));
 	}
-	OutState.MetaText = BestWave > 0
-		? FString::Printf(TEXT("REKORD  Welle %d  -  %d besiegt  -  %d Runden"), BestWave, BestKills, TotalRuns)
-		: FString::Printf(TEXT("NOCH KEIN REKORD  -  %d Runden"), TotalRuns);
+	if (RunMode == EWS2RunMode::Endless)
+	{
+		OutState.MetaText = FString::Printf(TEXT("ENDLOSMODUS  ·  Seed %d  ·  Bestwelle %d"),
+			RunSeed, FMath::Max(BestEndlessWave, 0));
+	}
+	else if (RunMode == EWS2RunMode::Daily)
+	{
+		OutState.MetaText = FString::Printf(TEXT("TÄGLICH %s  ·  Seed %d  ·  Heute Welle %d"),
+			DailyDateKey.IsEmpty() ? TEXT("UTC") : *DailyDateKey, RunSeed, FMath::Max(DailyBestWave, 0));
+	}
+	else
+	{
+		OutState.MetaText = BestWave > 0
+			? FString::Printf(TEXT("REKORD  Welle %d  -  %d besiegt  -  %d Runden"), BestWave, BestKills, TotalRuns)
+			: FString::Printf(TEXT("NOCH KEIN REKORD  -  %d Runden"), TotalRuns);
+	}
 	OutState.ProfileLevel = WS2ArenaProgression::ProfileLevel(BestWave);
 	OutState.BestWave = BestWave;
 	OutState.bRunIsBrandmauer = bBrandmauer;

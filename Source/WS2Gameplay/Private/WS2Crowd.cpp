@@ -1739,6 +1739,49 @@ bool AWS2Crowd::GetActiveBossArenaInfo(FString& OutState, FString& OutName, FStr
 	return false;
 }
 
+void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
+{
+	OutMarkers.Reset();
+	if (HasAuthority())
+	{
+		const bool bShowRegular = AliveCount > 0 && AliveCount <= 6;
+		for (const FEnemy& Enemy : Enemies)
+		{
+			if (!Enemy.bAlive || (!Enemy.bBoss && !Enemy.bElite && !bShowRegular))
+			{
+				continue;
+			}
+			const FVector2D World = Arena ? Arena->ArenaToWorld(Enemy.Pos) : Enemy.Pos;
+			FWS2ThreatMarker& Marker = OutMarkers.AddDefaulted_GetRef();
+			Marker.WorldLocation = FVector(World.X, World.Y, 0.0);
+			Marker.bBoss = Enemy.bBoss;
+			Marker.bElite = Enemy.bElite && !Enemy.bBoss;
+		}
+	}
+	else
+	{
+		const bool bShowRegular = !NetEnemies.Rows.IsEmpty() && NetEnemies.Rows.Num() <= 6;
+		for (const FWS2NetEnemy& Row : NetEnemies.Rows)
+		{
+			if (!Row.bBoss && !Row.bElite && !bShowRegular)
+			{
+				continue;
+			}
+			FWS2ThreatMarker& Marker = OutMarkers.AddDefaulted_GetRef();
+			Marker.WorldLocation = Row.WorldPos;
+			Marker.bBoss = Row.bBoss;
+			Marker.bElite = Row.bElite && !Row.bBoss;
+		}
+	}
+	// Bosses and elites first so a full arrow list never drops them.
+	OutMarkers.StableSort([](const FWS2ThreatMarker& A, const FWS2ThreatMarker& B)
+	{
+		const int32 APriority = A.bBoss ? 2 : (A.bElite ? 1 : 0);
+		const int32 BPriority = B.bBoss ? 2 : (B.bElite ? 1 : 0);
+		return APriority > BPriority;
+	});
+}
+
 bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const
 {
 	FString Kind;
@@ -7328,6 +7371,13 @@ void AWS2Crowd::MulticastDamageNumber_Implementation(FVector WorldLocation, floa
 	AddLocalDamageNumber(WorldLocation, Amount, bCrit, Radius);
 }
 
+bool AWS2Crowd::ShouldMergeDamageNumber(const FDamageNumber& Existing, const FVector& WorldLocation,
+	bool bCrit, double Now)
+{
+	return Existing.bCrit == bCrit && Now - Existing.StartedAt >= 0.0 && Now - Existing.StartedAt <= 0.35
+		&& FVector2D::DistSquared(FVector2D(Existing.WorldLocation), FVector2D(WorldLocation)) <= FMath::Square(72.0);
+}
+
 void AWS2Crowd::AddLocalDamageNumber(const FVector& WorldLocation, float Amount, bool bCrit, float Radius)
 {
 	if (Amount <= 0.f)
@@ -7341,11 +7391,14 @@ void AWS2Crowd::AddLocalDamageNumber(const FVector& WorldLocation, float Amount,
 	});
 	for (FDamageNumber& Existing : DamageNumbers)
 	{
-		if (Existing.bCrit == bCrit && Now - Existing.StartedAt <= 0.09
-			&& FVector2D::DistSquared(FVector2D(Existing.WorldLocation), FVector2D(WorldLocation)) <= FMath::Square(48.0))
+		// Bundle rapid hits on the same target area into one growing number;
+		// crits stay visually separate so the gold crit cue is never diluted.
+		if (ShouldMergeDamageNumber(Existing, WorldLocation, bCrit, Now))
 		{
 			Existing.Amount += Amount;
 			Existing.Radius = FMath::Max(Existing.Radius, Radius);
+			Existing.StartedAt = Now;
+			Existing.Hits = FMath::Min(Existing.Hits + 1, 99);
 			++DamageNumberRevision;
 			return;
 		}

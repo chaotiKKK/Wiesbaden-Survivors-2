@@ -40,6 +40,7 @@ struct FWS2DamageNumberView
 	float Radius = 12.f;
 	float Age = 0.f;
 	bool bCrit = false;
+	int32 Hits = 1;
 };
 
 DECLARE_DELEGATE_TwoParams(FWS2GatherAbilityPaths, TArray<FWS2AbilityScreenPath>&, EWS2AbilityPathLayer);

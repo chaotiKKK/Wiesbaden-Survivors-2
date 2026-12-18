@@ -431,6 +431,64 @@ namespace
 		}
 	}
 
+	namespace OffscreenIndicators
+	{
+		struct FEdgeArrow
+		{
+			FVector2D Tip = FVector2D::ZeroVector;
+			FVector2D Left = FVector2D::ZeroVector;
+			FVector2D Right = FVector2D::ZeroVector;
+			FVector2D LabelAnchor = FVector2D::ZeroVector;
+		};
+
+		/**
+		 * Places a clamped screen-edge arrow for an off-screen target. Targets inside
+		 * the viewport get no arrow; corners clamp to the inset frame with the tip
+		 * pointing outward along the target direction.
+		 */
+		bool PlaceEdgeArrow(const FVector2D& Target, const FBox2D& View, double Unit, FEdgeArrow& Out)
+		{
+			if (View.Min.X >= View.Max.X || View.Min.Y >= View.Max.Y || Target.ContainsNaN())
+			{
+				return false;
+			}
+			if (FMath::IsWithinInclusive(Target.X, View.Min.X, View.Max.X)
+				&& FMath::IsWithinInclusive(Target.Y, View.Min.Y, View.Max.Y))
+			{
+				return false;
+			}
+			const FVector2D Center = (View.Min + View.Max) * 0.5;
+			const FVector2D Half = (View.Max - View.Min) * 0.5;
+			const double Inset = FMath::Min(42.0 * Unit, FMath::Min(Half.X, Half.Y) * 0.5);
+			const FVector2D SafeHalf(FMath::Max(1.0, Half.X - Inset), FMath::Max(1.0, Half.Y - Inset));
+			FVector2D Dir = (Target - Center).GetSafeNormal();
+			if (Dir.IsNearlyZero())
+			{
+				Dir = FVector2D(0.0, 1.0);
+			}
+			double Scale = TNumericLimits<double>::Max();
+			if (FMath::Abs(Dir.X) > UE_SMALL_NUMBER)
+			{
+				Scale = FMath::Min(Scale, SafeHalf.X / FMath::Abs(Dir.X));
+			}
+			if (FMath::Abs(Dir.Y) > UE_SMALL_NUMBER)
+			{
+				Scale = FMath::Min(Scale, SafeHalf.Y / FMath::Abs(Dir.Y));
+			}
+			if (Scale == TNumericLimits<double>::Max())
+			{
+				return false;
+			}
+			Out.Tip = Center + Dir * Scale;
+			const FVector2D Base = Out.Tip - Dir * (18.0 * Unit);
+			const FVector2D Side(-Dir.Y, Dir.X);
+			Out.Left = Base + Side * (9.0 * Unit);
+			Out.Right = Base - Side * (9.0 * Unit);
+			Out.LabelAnchor = Center + Dir * FMath::Max(0.0, Scale - (34.0 * Unit));
+			return true;
+		}
+	}
+
 	void BuildBossWarningWorldPaths(const FWS2BossWarning& Warning,
 		TFunctionRef<void(TConstArrayView<FVector>, bool, const FVector*)> AddPath)
 	{
@@ -3901,6 +3959,7 @@ void AWS2PlayerController::GatherDamageNumbers(TArray<FWS2DamageNumberView>& Out
 		View.Radius = Number.Radius;
 		View.Age = static_cast<float>(Age);
 		View.bCrit = Number.bCrit;
+		View.Hits = Number.Hits;
 	}
 }
 
@@ -4143,7 +4202,24 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 	const bool bHasBossWarning = NetState->BossWarnings.ContainsByPredicate([ServerTime, bDrawWorld](const FWS2BossWarning& Warning) {
 		return (bDrawWorld || BossWarningScreen::SupportsIngress(Warning.Style)) && IsBossWarningActive(Warning, ServerTime);
 	});
-	if (ActiveCues.IsEmpty() && !bHasBossWarning)
+	const bool bDrawOffscreen = PathLayer == EWS2AbilityPathLayer::ScreenEdge
+		|| PathLayer == EWS2AbilityPathLayer::All;
+	TArray<FWS2ThreatMarker> ThreatMarkers;
+	if (bDrawOffscreen)
+	{
+		if (const AWS2Crowd* Crowd = [&]() -> const AWS2Crowd*
+		{
+			for (TActorIterator<AWS2Crowd> It(World); It; ++It)
+			{
+				return *It;
+			}
+			return nullptr;
+		}())
+		{
+			Crowd->GetThreatMarkers(ThreatMarkers);
+		}
+	}
+	if (ActiveCues.IsEmpty() && !bHasBossWarning && ThreatMarkers.IsEmpty())
 	{
 		return;
 	}
@@ -4411,9 +4487,115 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 		}
 	}
+	if (bDrawOffscreen && !ThreatMarkers.IsEmpty())
+	{
+		const auto ProjectMarker = [&](const FVector& WorldPos, FVector2D& OutScreen) -> bool
+		{
+			if (FSceneView::ProjectWorldToScreen(WorldPos, ViewRect, ViewProjection, OutScreen) && !OutScreen.ContainsNaN())
+			{
+				return true;
+			}
+			const FVector4 Clip = ViewProjection.TransformFVector4(FVector4(WorldPos, 1.0));
+			if (FMath::Abs(Clip.W) < 1.0e-4 || Clip.ContainsNaN())
+			{
+				return false;
+			}
+			FVector2D Ndc(Clip.X / Clip.W, Clip.Y / Clip.W);
+			if (Clip.W < 0.0)
+			{
+				Ndc = -Ndc;
+			}
+			const FVector2D Center = PixelView.GetCenter();
+			const FVector2D ViewSize = PixelView.GetSize();
+			OutScreen = Center + FVector2D(Ndc.X, -Ndc.Y) * ViewSize * 0.5;
+			if ((OutScreen - Center).SizeSquared() < 1.0)
+			{
+				OutScreen = Center + FVector2D(0.0, ViewSize.Y);
+			}
+			return !OutScreen.ContainsNaN();
+		};
+		constexpr int32 MaxArrows = 8;
+		TArray<FVector2D, TInlineAllocator<MaxArrows>> DrawnArrowTips;
+		int32 ArrowsDrawn = 0;
+		for (const FWS2ThreatMarker& Marker : ThreatMarkers)
+		{
+			if (DrawnArrowTips.Num() == MaxArrows)
+			{
+				break;
+			}
+			FVector2D Screen;
+			if (!ProjectMarker(Marker.WorldLocation, Screen))
+			{
+				continue;
+			}
+			OffscreenIndicators::FEdgeArrow Arrow;
+			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, Arrow))
+			{
+				continue;
+			}
+			if (DrawnArrowTips.ContainsByPredicate([&](const FVector2D& Tip)
+				{ return (Tip - Arrow.Tip).SizeSquared() < FMath::Square(24.0 * Unit); }))
+			{
+				continue;
+			}
+			const FLinearColor Tint = Marker.bBoss ? FLinearColor(1.f, 0.24f, 0.16f, 0.96f)
+				: (Marker.bElite ? FLinearColor(1.f, 0.55f, 0.18f, 0.94f)
+				: FLinearColor(1.f, 0.84f, 0.36f, 0.86f));
+			FWS2AbilityScreenPath& ArrowPath = Paths.AddDefaulted_GetRef();
+			ArrowPath.Tint = Tint;
+			ArrowPath.Points = { Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right) };
+			if (Marker.bBoss || Marker.bElite)
+			{
+				FWS2AbilityScreenPath& LabelPath = Paths.AddDefaulted_GetRef();
+				LabelPath.Label = Marker.bBoss ? TEXT("BOSS") : TEXT("ELITE");
+				LabelPath.Tint = Tint;
+				LabelPath.Points.Add(Normalize(Arrow.LabelAnchor));
+			}
+			++ArrowsDrawn;
+			DrawnArrowTips.Add(Arrow.Tip);
+		}
+		int32 TraceOffscreen = 0;
+		static const bool bTraceOffscreen = FParse::Value(FCommandLine::Get(), TEXT("ws2offscreentrace="), TraceOffscreen) && TraceOffscreen != 0;
+		if (bTraceOffscreen)
+		{
+			static int32 LastArrows = -1;
+			if (ArrowsDrawn != LastArrows)
+			{
+				LastArrows = ArrowsDrawn;
+				WS2PackageTrace::Write(FString::Printf(TEXT("OFFSCREEN ARROWS count=%d threats=%d"),
+					ArrowsDrawn, ThreatMarkers.Num()));
+			}
+		}
+	}
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OffscreenIndicatorTest, "WS2.Hud.OffscreenIndicators",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OffscreenIndicatorTest::RunTest(const FString& Parameters)
+{
+	using namespace OffscreenIndicators;
+	const FBox2D View(FVector2D(0.0, 0.0), FVector2D(1280.0, 720.0));
+	FEdgeArrow Arrow;
+	TestFalse(TEXT("An on-screen target gets no arrow"),
+		PlaceEdgeArrow(FVector2D(640.0, 360.0), View, 1.0, Arrow));
+	TestFalse(TEXT("A target just inside the edge gets no arrow"),
+		PlaceEdgeArrow(FVector2D(5.0, 360.0), View, 1.0, Arrow));
+	TestTrue(TEXT("A target beyond the left edge gets an arrow"),
+		PlaceEdgeArrow(FVector2D(-300.0, 360.0), View, 1.0, Arrow));
+	TestTrue(TEXT("The left arrow points left and stays inside the inset"),
+		Arrow.Tip.X < 640.0 && Arrow.Tip.X >= 40.0 && FMath::Abs(Arrow.Left.Y - 360.0) > 1.0
+		&& FMath::Abs(Arrow.Right.Y - 360.0) > 1.0);
+	TestTrue(TEXT("A corner target clamps inside the view"),
+		PlaceEdgeArrow(FVector2D(-500.0, -500.0), View, 1.0, Arrow) &&
+		Arrow.Tip.X >= 30.0 && Arrow.Tip.Y >= 30.0 && Arrow.Tip.X <= 1250.0 && Arrow.Tip.Y <= 690.0 &&
+		Arrow.Tip.X < 640.0 && Arrow.Tip.Y < 360.0);
+	TestTrue(TEXT("A target below the view gets an arrow pointing down"),
+		PlaceEdgeArrow(FVector2D(640.0, 1400.0), View, 1.0, Arrow) && Arrow.Tip.Y > 360.0 && Arrow.Tip.Y < 720.0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2BossWarningIngressTest, "WS2.Boss.Warning.ViewportIngress",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -4722,6 +4904,33 @@ void AWS2PlayerController::ShowSoloMenu()
 	TraceNet(TEXT("STARTUP solo"));
 	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST solo"));
 	ShowPartyMenu(WS2PlayMode::EMode::Solo);
+}
+
+void AWS2PlayerController::StartEndless()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+	TraceNet(TEXT("STARTUP endless"));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST endless"));
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
+	const WS2::FHeroDef* Preview = FindStandalonePreviewHero(GetNetMode());
+	const FString Hero = Preview ? Preview->Id : FString(TEXT("leonidas"));
+	StartSolo(Hero, TEXT("kurpark"), false, EWS2RunMode::Endless, 0);
+}
+
+void AWS2PlayerController::StartDaily()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+	TraceNet(TEXT("STARTUP daily"));
+	UE_LOG(LogTemp, Display, TEXT("WS2 UITEST DEST daily"));
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
+	const int32 Seed = WS2RunModes::DailySeedForUtcNow();
+	StartSolo(WS2RunModes::DailyHeroId(), WS2RunModes::DailyArenaId(), false, EWS2RunMode::Daily, Seed);
 }
 
 void AWS2PlayerController::ShowMultiplayerMenu()
@@ -5435,6 +5644,8 @@ void AWS2PlayerController::ShowTitleMenu()
 		return FText::FromString(WeaponFusionPreference() ? TEXT("Waffenfusion · AN") : TEXT("Waffenfusion · AUS"));
 	});
 	Actions.OnSolo = MenuAction(this, &AWS2PlayerController::ShowSoloMenu);
+	Actions.OnEndless = MenuAction(this, &AWS2PlayerController::StartEndless);
+	Actions.OnDaily = MenuAction(this, &AWS2PlayerController::StartDaily);
 	Actions.OnMultiplayer = MenuAction(this, &AWS2PlayerController::ShowMultiplayerMenu);
 	Actions.OnBrandmauer = MenuAction(this, &AWS2PlayerController::ShowBrandmauer);
 	Actions.OnLoad = MenuAction(this, &AWS2PlayerController::LoadSoloCheckpoint);
@@ -8522,7 +8733,8 @@ void AWS2PlayerController::UpdateFocusPauseProof()
 	}
 }
 
-void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume)
+void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume,
+	EWS2RunMode Mode, int32 Seed)
 {
 	StopLanDiscovery();
 	HideMenu();
@@ -8536,12 +8748,23 @@ void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& Arena
 	{
 		Reconnect->Clear();
 	}
+	FString ModeOptions;
+	if (Mode != EWS2RunMode::Standard)
+	{
+		ModeOptions = FString::Printf(TEXT("?ws2mode=%s"), WS2RunModes::ModeOption(Mode));
+		if (Seed != 0 || Mode == EWS2RunMode::Daily)
+		{
+			ModeOptions += FString::Printf(TEXT("?ws2seed=%d"), Seed != 0 ? Seed : WS2RunModes::DailySeedForUtcNow());
+		}
+		TraceNet(FString::Printf(TEXT("STARTUP runmode=%s seed=%d hero=%s arena=%s"),
+			WS2RunModes::ModeOption(Mode), Seed, *HeroId, *ArenaId));
+	}
 	// Reload the arena with the lobby's choice. This also keeps solo and LAN
 	// hosting on the same initialization path, so hero and arena cannot diverge.
-	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s%s%s"),
+	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s%s%s%s"),
 		*ArenaId, *HeroId, bResume ? TEXT("?ws2resume=1") : TEXT(""),
 		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""),
-		WeaponFusionPreference() ? TEXT("?ws2fusion=1") : TEXT(""));
+		WeaponFusionPreference() ? TEXT("?ws2fusion=1") : TEXT(""), *ModeOptions);
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
 }
 

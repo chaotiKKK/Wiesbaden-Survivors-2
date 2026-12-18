@@ -17,6 +17,14 @@ enum class EWS2RunOutcome : uint8
 };
 
 UENUM()
+enum class EWS2RunMode : uint8
+{
+	Standard,
+	Endless,
+	Daily
+};
+
+UENUM()
 enum class EWS2AbilityCueShape : uint8
 {
 	Ring,
@@ -668,6 +676,11 @@ struct FWS2RunState
 {
 	EWS2RunOutcome Outcome = EWS2RunOutcome::InProgress;
 	int32 RunSerial = 0;
+	EWS2RunMode RunMode = EWS2RunMode::Standard;
+	int32 RunSeed = 0;
+	FString DailyDateKey;
+	int32 BestEndlessWave = 0;
+	int32 DailyBestWave = 0;
 	float ReviveSecondsLeft = 0.f;
 	bool bCanRestartRun = false;
 	float Hp = 100.f;
@@ -757,6 +770,10 @@ struct FWS2RunState
 	int32 BossPhase = 0;
 	FString BossTask = TEXT("");
 	FString BossCounter = TEXT("");
+	/** Active attack callout: label, seconds left and counter-play hint. */
+	FString BossWarningText = TEXT("");
+	FString BossWarningHint = TEXT("");
+	float BossWarningSecondsLeft = 0.f;
 	/** Active boss phase arena state, player-facing German name and short rule text. */
 	FString BossArenaName = TEXT("");
 	/** Player-facing rule text of the active arena state. */

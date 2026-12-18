@@ -1,3 +1,40 @@
+## Nach 1.1.43: Endlosmodus, tägliche Herausforderung und Boss-Telegramme (18. Dezember 2026)
+
+Endlosmodus und tägliche Herausforderung mit festem UTC-Tages-Seed sowie klare
+Boss-Telegramme, gebündelte Schadenszahlen und Offscreen-Pfeile sind umgesetzt
+und belegt. Keine Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43` oder
+veröffentlichten Paketen; keine neuen Binär-Assets. Details:
+[Docs/RunModes-Telegraphs-20261218.md](Docs/RunModes-Telegraphs-20261218.md),
+Belege: [Docs/evidence/runmodes-telegraphs-20261218/INDEX.md](Docs/evidence/runmodes-telegraphs-20261218/INDEX.md).
+
+- **Laufmodi:** Titelbuttons `ENDLOSMODUS` und `TÄGLICH`; Endlos mit frischem
+  31-Bit-Seed, 999 Wellen, Boss alle 5 Wellen, Skalierung nach Welle 20 weiter,
+  kein Victory und ohne Solo-Checkpoints; Daily mit Arena `kurpark`, Held
+  `Leonidas`, Seed aus UTC-Datum (`2026-12-18` → `1323782819`) und getrennten
+  Profil-Bestwerten. Standardläufe bleiben unverändert. HUD zeigt
+  `WELLE n · ENDLOS`/`· TÄGLICH` und Modus/Seed/Datum.
+- **Telegramme und Zahlen:** Boss-Callout unter der Bossleiste mit Musterlabel
+  (`VORSTOSS`, `STEINREGEN`, `GEYSIRE`, `KREUZSTRAHLEN`, `LASERRASTER`,
+  `ORBITMINEN`, `SCHOCKWELLE`, `SCHROTSALVE`, `SPIRALE`, `SCHALLRINGE` u. a.),
+  Restzeit und Konterhinweis; Schadenszahlen bündeln gleiche Kritart im
+  Radius 72/0,35 s und zeigen `Summe ×N`; Offscreen-Pfeile für Bosse/Elites
+  immer und reguläre Gegner bei ≤6 lebenden (max. 8 Pfeile, Label `BOSS`/
+  `ELITE`). Die Sichtprüfung fand einen aus der Karte laufenden zweizeiligen
+  Konterhinweis; `WrapTextAt_Lambda` behebt das.
+- **Prüfungen:** Editor-Build `RELEASE_BUILD_OK` (Exit 0); Automation
+  **144/144 `Success`**, 0 `Fail` inklusive `WS2.Gameplay.RunModes.DailySeed`,
+  `WS2.Combat.DamageNumbers.Bundle`, `WS2.Hud.OffscreenIndicators`; Python
+  **242 Tests OK** (`skipped=1`), `weapon_balance.py --check` → `PASS 48
+  weapons, 240 tiers`, `--check-docs` → `DOC_ARTIFACTS_OK`; `git diff --check`
+  sauber (nur CRLF-Hinweise). Headless: Endlos erreichte Welle 21 ohne
+  Victory/Outcome; Daily zweimal identischer Seed/Run-ID/Shop-Angebote. WARP:
+  Titelbuttons, `WELLE 1 · TÄGLICH` mit Meta-Zeile, `GEYSIRE · 0,3 s` mit
+  `Nicht stehen bleiben`, Offscreen-Chevrons gesichtet und `OFFSCREEN ARROWS`
+  im Trace belegt.
+- **Offene Grenzen:** WARP-Software-Rendering statt Hardware-GPU; kein
+  physisches Touch-/Android-Gerät, keine Hörabnahme; nur `GEYSIRE` visuell als
+  Boss-Label geprüft, übrige Labels per Automationstest.
+
 ## Nach 1.1.43: Gerenderte Sichtprüfung der Verbesserungsliste (18. Dezember 2026)
 
 Die offenen gerenderten Sichtprüfungen aus den Punkten 3, 6, 7 und 8 sind mit

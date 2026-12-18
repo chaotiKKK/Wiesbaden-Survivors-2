@@ -1,0 +1,62 @@
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE HEADER package=../../../../../WS2-FamilyFriendsBeta-1.1.23/ exe=D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] NETVERIFY TRACE START
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TRACE PC pid=38024 auth=1 netmode=0 netverify=0 window=10.5 pawn=none
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STARTUP studio
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ARENA AMBIENCE arena=kurpark wind=2 fountains=2 spray=72 ripples=6 clouds=3
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] KURPARK COURTYARD style=authored ground=1 blocks=13 digest=eaf66ec8 fence=20 pavilions=2 planters=1 fountains=2 lamps=8
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=runner variant=authored mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral atlas=/Game/Art/VAT/SM_RunnerFeral_VAT.SM_RunnerFeral_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.860 radius=11.0 vertexColors=1668 fixedFrame=-1
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=swarm variant=authored mesh=/Game/Art/Enemies/Slice/SM_SwarmBrood.SM_SwarmBrood atlas=/Game/Art/VAT/SM_SwarmBrood_VAT.SM_SwarmBrood_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.677 radius=8.0 vertexColors=1549 fixedFrame=-1
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=walker variant=authored mesh=/Game/Art/Enemies/Slice/SM_WalkerWeathered.SM_WalkerWeathered atlas=/Game/Art/VAT/SM_WalkerWeathered_VAT.SM_WalkerWeathered_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=24 scale=0.583 radius=14.0 vertexColors=1719 fixedFrame=-1
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] INVASION SAUCER mesh=SM_InvaderSaucer
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=shooter variant=legacy mesh=/Game/Art/Invasion/SM_InvaderSaucer.SM_InvaderSaucer atlas=None material=/Game/Art/M_WS2VAT.M_WS2VAT frames=0 scale=0.591 radius=12.0 vertexColors=0 fixedFrame=-1
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=spitter variant=authored mesh=/Game/Art/Enemies/Slice/SM_SpitterReservoir.SM_SpitterReservoir atlas=/Game/Art/VAT/SM_SpitterReservoir_VAT.SM_SpitterReservoir_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.638 radius=13.0 vertexColors=2092 fixedFrame=-1
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TANK VISUAL variant=armored forcedLegacy=0 mesh=/Game/Art/Enemies/Slice/SM_TankFieldArmor.SM_TankFieldArmor atlas=/Game/Art/VAT/SM_TankFieldArmor_VAT.SM_TankFieldArmor_VAT frames=24 tankFrame=-1 scale=1.276
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TANK PAINT mode=field material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT vertexColors=676
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=healer variant=authored mesh=/Game/Art/Enemies/Slice/SM_HealerMedic.SM_HealerMedic atlas=/Game/Art/VAT/SM_HealerMedic_VAT.SM_HealerMedic_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.864 radius=13.0 vertexColors=1794 fixedFrame=-1
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] ENEMY VARIANT id=mortar variant=authored mesh=/Game/Art/Enemies/Slice/SM_EnemyMortar.SM_EnemyMortar atlas=/Game/Art/VAT/SM_EnemyMortar_VAT.SM_EnemyMortar_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.725 radius=16.0 vertexColors=1458 fixedFrame=-1
+[2026-12-18 10:48:23 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] SENTINEL SHELL mesh=/Game/Art/Enemies/SM_SentinelShell.SM_SentinelShell slots=3 scale=0.576 visualR=26.86
+[2026-12-18 10:48:24 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] HERO RIG hero=leonidas mesh=SK_Leonidas clip=SK_Leonidas_Anim height=109.0 grip=RightHand source=meshy separateClips=0 clips=1
+[2026-12-18 10:48:24 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0 players=1 mod=0
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026-12-18 10:48:25 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-18 10:48:28 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-18 10:48:28 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STARTUP title canLoad=0
+[2026-12-18 10:48:28 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TITLE PROOF MENU READY
+[2026-12-18 10:48:29 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF SHOT tag=title_whatsnew path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/runmodes-telegraphs-20261218/warp/title_whatsnew.png
+[2026-12-18 10:48:29 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF BUTTON tag=title_whatsnew_ok found=0
+[2026-12-18 10:48:30 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TITLE PROOF whatsnew found=0
+[2026-12-18 10:48:31 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF SHOT tag=title_main path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/runmodes-telegraphs-20261218/warp/title_main.png
+[2026-12-18 10:48:31 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF BUTTON tag=title_check_updates found=1 text="Nach Update suchen" pos=(642.0,654.1) size=(223.0,33.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026-12-18 10:48:31 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UPDATE manual check
+[2026-12-18 10:48:31 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF CLICK tag=title_check_updates found=1 text="Nach Update suchen" center=(753.5,670.7) size=(223.0,33.3) viewport=1280x720 inside=1 down=1 up=1
+[2026-12-18 10:48:32 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF SHOT tag=title_update_search path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/runmodes-telegraphs-20261218/warp/title_update_search.png
+[2026-12-18 10:48:32 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF STATUS tag=title_update_search index=0 text="Deine Version ist aktuell." pos=(188.1,671.4) size=(903.9,16.0) viewport=1280x720 inside=1
+[2026-12-18 10:48:32 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF STATUS tag=title_update_search index=1 text="Version 1.1.43" pos=(597.5,697.5) size=(85.0,17.0) viewport=1280x720 inside=1
+[2026-12-18 10:48:32 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF STATUS tag=title_update_search matches=2
+[2026-12-18 10:48:33 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-18 10:48:35 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF SHOT tag=title_update_result path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/runmodes-telegraphs-20261218/warp/title_update_result.png
+[2026-12-18 10:48:35 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF STATUS tag=title_update_result index=0 text="Deine Version ist aktuell." pos=(188.1,671.4) size=(903.9,16.0) viewport=1280x720 inside=1
+[2026-12-18 10:48:35 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF STATUS tag=title_update_result index=1 text="Version 1.1.43" pos=(597.5,697.5) size=(85.0,17.0) viewport=1280x720 inside=1
+[2026-12-18 10:48:35 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF STATUS tag=title_update_result matches=2
+[2026-12-18 10:48:35 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STARTUP options
+[2026-12-18 10:48:35 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF CLICK tag=title_options found=1 text="Optionen" center=(769.7,618.1) size=(125.7,33.3) viewport=1280x720 inside=1 down=1 up=1
+[2026-12-18 10:48:37 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF SHOT tag=title_options_bottom path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/runmodes-telegraphs-20261218/warp/title_options_bottom.png
+[2026-12-18 10:48:37 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF BUTTON tag=title_options_camera found=1 text="Kamera  ·  3RD PERSON  ·  AUS" pos=(377.6,447.3) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026-12-18 10:48:38 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF CLICK tag=title_options_camera found=1 text="Kamera  ·  3RD PERSON  ·  AN" center=(630.7,463.0) size=(506.2,31.3) viewport=1280x720 inside=1 down=1 up=1
+[2026-12-18 10:48:38 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-18 10:48:38 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF BUTTON tag=title_options_camera_after found=1 text="Kamera  ·  3RD PERSON  ·  AN" pos=(377.6,393.3) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026-12-18 10:48:38 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TITLE PROOF OPTIONS TOGGLE before=0 after=1 result=PASS
+[2026-12-18 10:48:39 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF SHOT tag=title_options_camera_on path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/runmodes-telegraphs-20261218/warp/title_options_camera_on.png
+[2026-12-18 10:48:40 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STARTUP title canLoad=0
+[2026-12-18 10:48:40 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF CLICK tag=title_options_back found=1 text="Zurück" center=(640.0,96.6) size=(119.9,37.3) viewport=1280x720 inside=1 down=1 up=1
+[2026-12-18 10:48:41 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STARTUP controls
+[2026-12-18 10:48:41 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF CLICK tag=title_controls found=1 text="Steuerung" center=(1029.1,618.1) size=(125.7,33.3) viewport=1280x720 inside=1 down=1 up=1
+[2026-12-18 10:48:42 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF SHOT tag=title_controls_bottom path=D:/WS2-FamilyFriendsBeta-1.1.23/Docs/evidence/runmodes-telegraphs-20261218/warp/title_controls_bottom.png
+[2026-12-18 10:48:42 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF TEXT tag=controls_camera_binding found=1 text="Kamera umschalten (3rd Person)" pos=(403.4,631.7) size=(215.3,20.0) viewport=1280x720 inside=1
+[2026-12-18 10:48:43 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-18 10:48:43 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STARTUP title canLoad=0
+[2026-12-18 10:48:43 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] UI PROOF CLICK tag=title_controls_back found=1 text="Zurück" center=(640.0,96.6) size=(119.9,37.3) viewport=1280x720 inside=1 down=1 up=1
+[2026-12-18 10:48:43 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TITLE PROOF DONE fails=0
+[2026-12-18 10:48:44 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] TITLE PROOF QUIT
+[2026-12-18 10:48:44 pid=38024 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LOGOUT WS2PlayerController_0 pawn=1 players=0

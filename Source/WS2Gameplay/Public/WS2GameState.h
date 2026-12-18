@@ -154,6 +154,15 @@ public:
 	int32 RunSerial = 0;
 
 	UPROPERTY(Replicated)
+	EWS2RunMode RunMode = EWS2RunMode::Standard;
+
+	UPROPERTY(Replicated)
+	int32 RunSeed = 0;
+
+	UPROPERTY(Replicated)
+	FString DailyDateKey;
+
+	UPROPERTY(Replicated)
 	int32 Wave = 1;
 
 	UPROPERTY(Replicated)
@@ -286,6 +295,12 @@ public:
 
 	UPROPERTY(Replicated)
 	int32 TotalRuns = 0;
+
+	UPROPERTY(Replicated)
+	int32 BestEndlessWave = 0;
+
+	UPROPERTY(Replicated)
+	int32 DailyBestWave = 0;
 
 	/** Optionaler Kampfbericht der letzten abgeschlossenen Welle (repliziert, reconnectsicher). */
 	UPROPERTY(Replicated)

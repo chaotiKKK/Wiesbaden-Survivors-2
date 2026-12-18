@@ -29,6 +29,23 @@ public:
 
 	UPROPERTY()
 	bool bArenaCleared = false;
+
+	/** Best wave in Endless mode; does not advance the story campaign. */
+	UPROPERTY()
+	int32 BestEndlessWave = 0;
+
+	UPROPERTY()
+	int32 BestEndlessKills = 0;
+
+	/** UTC date key (YYYY-MM-DD) and best wave for the daily challenge. */
+	UPROPERTY()
+	FString DailyDateKey;
+
+	UPROPERTY()
+	int32 DailyBestWave = 0;
+
+	UPROPERTY()
+	int32 DailyBestKills = 0;
 };
 
 USTRUCT()

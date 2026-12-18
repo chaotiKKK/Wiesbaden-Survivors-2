@@ -6,6 +6,7 @@
 #include "WS2CameraImpactTypes.h"
 #include "WS2Data.h"
 #include "WS2RunState.h"
+#include "WS2RunModes.h"
 #include "WS2FrameProbe.h"
 #include "WS2FireRateProof.h"
 #include "WS2WeaponMuzzleProof.h"
@@ -84,6 +85,10 @@ public:
 	bool IsRunStarted() const { return bRunStarted; }
 	bool HasFinishedRun() const { return State.Outcome != EWS2RunOutcome::InProgress; }
 	bool IsFullRun() const { return !bProofMode || bForceFullRun; }
+	EWS2RunMode GetRunMode() const { return RunMode; }
+	int32 GetRunSeed() const { return RunSeed; }
+	const FString& GetRunDateKey() const { return RunDateKey; }
+	bool IsEndlessRun() const { return RunMode == EWS2RunMode::Endless; }
 	bool IsWeaponAudioProofActive() const { return WeaponAudioProofTakes > 0; }
 	bool UsesAutomatedPacing() const { return bProofMode; }
 	/** Debug-only deterministic co-op acceptance run, enabled with -ws2netverify=1. */
@@ -400,6 +405,9 @@ private:
 	bool bAutostart = false;
 	bool bBrandmauer = false;
 	bool bWeaponFusionEnabled = false;
+	EWS2RunMode RunMode = EWS2RunMode::Standard;
+	int32 RunSeed = 0;
+	FString RunDateKey;
 	bool bLanContinuationRun = false;
 	bool bProofMode = false;
 	bool bWaitForDiscovery = false;

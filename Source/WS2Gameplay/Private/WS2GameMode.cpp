@@ -130,6 +130,39 @@ void AWS2GameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	bBrandmauer = UGameplayStatics::ParseOption(Options, TEXT("ws2theme")) == TEXT("brandmauer");
 	bWeaponFusionEnabled = UGameplayStatics::ParseOption(Options, TEXT("ws2fusion")) == TEXT("1")
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2fusion"));
+	{
+		FString ModeOption = UGameplayStatics::ParseOption(Options, TEXT("ws2mode"));
+		FString CommandMode;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2runmode="), CommandMode) && !CommandMode.IsEmpty())
+		{
+			ModeOption = CommandMode;
+		}
+		RunMode = WS2RunModes::ParseModeOption(ModeOption);
+		RunDateKey.Reset();
+		RunSeed = 0;
+		int32 SeedOption = 0;
+		bool bOptionSeed = FParse::Value(FCommandLine::Get(), TEXT("ws2runseed="), SeedOption);
+		if (!bOptionSeed)
+		{
+			const FString SeedText = UGameplayStatics::ParseOption(Options, TEXT("ws2seed"));
+			if (SeedText.IsNumeric())
+			{
+				SeedOption = FCString::Atoi(*SeedText);
+				bOptionSeed = true;
+			}
+		}
+		if (RunMode == EWS2RunMode::Daily)
+		{
+			const FDateTime UtcNow = FDateTime::UtcNow();
+			RunDateKey = WS2RunModes::DailyDateKey(UtcNow);
+			RunSeed = bOptionSeed ? SeedOption : WS2RunModes::DailySeedForDate(UtcNow);
+		}
+		else if (RunMode == EWS2RunMode::Endless)
+		{
+			RunSeed = bOptionSeed ? SeedOption : WS2RunModes::FreshEndlessSeed();
+		}
+		if (RunSeed < 0) RunSeed = -RunSeed;
+	}
 
 	const FString AutoOption = UGameplayStatics::ParseOption(Options, TEXT("autostart"));
 	bAutostart = AutoOption == TEXT("1") || AutoOption.Equals(TEXT("true"), ESearchCase::IgnoreCase);
@@ -152,6 +185,9 @@ void AWS2GameMode::InitGameState()
 	{
 		SessionState->bBrandmauer = bBrandmauer;
 		SessionState->bWeaponFusionEnabled = bWeaponFusionEnabled;
+		SessionState->RunMode = RunMode;
+		SessionState->RunSeed = RunSeed;
+		SessionState->DailyDateKey = RunDateKey;
 	}
 }
 
@@ -335,6 +371,9 @@ void AWS2GameMode::StartPlay()
 		NetState->ArenaId = ArenaId;
 		NetState->bBrandmauer = bBrandmauer;
 		NetState->bWeaponFusionEnabled = bWeaponFusionEnabled;
+		NetState->RunMode = RunMode;
+		NetState->RunSeed = RunSeed;
+		NetState->DailyDateKey = RunDateKey;
 		NetState->ArenaName = State.ArenaName;
 		NetState->ArenaExtent = Arena ? Arena->GetExtent() : FVector2D(1900.f, 1500.f);
 		NetState->ArenaMods = State.ArenaMods;
@@ -703,6 +742,13 @@ void AWS2GameMode::StartRun()
 		State.Level = 1;
 		State.Xp = 0;
 		State.XpNext = WS2::Progression::NextLevelXp(1);
+		// Endless and Daily use a deterministic run id so merchant draws repeat
+		// from the same seed. Standard keeps a fresh merchant draw.
+		if (RunMode != EWS2RunMode::Standard && RunSeed != 0)
+		{
+			SoloRunId = FGuid(0x5753324D, 0x6F646552, static_cast<uint32>(RunSeed), static_cast<uint32>(~RunSeed));
+			FMath::RandInit(RunSeed);
+		}
 		// An explicit strategy-proof seed gives the same merchant sequence;
 		// without it a run keeps a fresh merchant draw like normal play.
 		int32 ProofRunSeed = 0;
@@ -715,6 +761,13 @@ void AWS2GameMode::StartRun()
 	}
 	bRunStarted = true;
 	State.RunSerial = ++RunSerial;
+	if (RunMode != EWS2RunMode::Standard)
+	{
+		const FString Marker = FString::Printf(TEXT("RUN MODE mode=%s seed=%d date=%s hero=%s arena=%s"),
+			WS2RunModes::ModeOption(RunMode), RunSeed, RunDateKey.IsEmpty() ? TEXT("-") : *RunDateKey, *State.HeroName, *ArenaId);
+		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	}
 	for (AWS2PlayerPawn* Pawn : PlayerPawns)
 	{
 		SpawnHenryForPlayer(Pawn);
@@ -760,7 +813,9 @@ void AWS2GameMode::StartRun()
 		{
 			RestoreSoloCheckpoint(*Resume);
 		}
-		Director->StartSlice(AllTypesRequest > 0, BossHpScale, ProofBossHp, bProofMode && !bForceFullRun, ShouldSpawnBoss(), Resume);
+		Director->StartSlice(AllTypesRequest > 0, BossHpScale, ProofBossHp,
+			bProofMode && !bForceFullRun && RunMode == EWS2RunMode::Standard, ShouldSpawnBoss(), Resume,
+			RunMode == EWS2RunMode::Endless);
 		if (Resume)
 		{
 			PendingSoloCheckpoint = nullptr;
@@ -1618,6 +1673,11 @@ void AWS2GameMode::UpdateNetState()
 	NetState->BestWave = Profile ? Profile->BestWave : 0;
 	NetState->BestKills = Profile ? Profile->BestKills : 0;
 	NetState->TotalRuns = Profile ? Profile->Runs : 0;
+	NetState->RunMode = RunMode;
+	NetState->RunSeed = RunSeed;
+	NetState->DailyDateKey = RunDateKey;
+	NetState->BestEndlessWave = Profile ? Profile->BestEndlessWave : 0;
+	NetState->DailyBestWave = (Profile && Profile->DailyDateKey == RunDateKey) ? Profile->DailyBestWave : 0;
 	NetState->ShopOffers = ShopOffers;
 
 	if (Crowd)
@@ -1718,7 +1778,8 @@ void AWS2GameMode::UpdateNetState()
 void AWS2GameMode::BuildLevelRewardOffers()
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
-	const int32 Seed = State.Wave * 31 + State.Level * 7 + RerollCount * 101 + PendingLevelUps * 53;
+	const int32 Seed = State.Wave * 31 + State.Level * 7 + RerollCount * 101 + PendingLevelUps * 53
+		+ WS2RunModes::SeedSalt(RunSeed);
 	ShopOffers = DrawLevelRewardOffers(Db, State.Wave, Seed, PlayerPawn);
 }
 
@@ -1817,7 +1878,8 @@ void AWS2GameMode::InitializeShopSessions()
 	}
 	PersonalShops.Reset();
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
-	const int32 LevelSeed = State.Wave * 31 + State.Level * 7 + RerollCount * 101 + PendingLevelUps * 53;
+	const int32 LevelSeed = State.Wave * 31 + State.Level * 7 + RerollCount * 101 + PendingLevelUps * 53
+		+ WS2RunModes::SeedSalt(RunSeed);
 	for (AWS2PlayerPawn* Pawn : PlayerPawns)
 	{
 		if (!IsValid(Pawn) || (bLevelUpShop && !RewardQueue.Needs(TWeakObjectPtr<AWS2PlayerPawn>(Pawn)))) continue;
@@ -3043,7 +3105,7 @@ void AWS2GameMode::CompleteWaveClear()
 	bShopOpenedForWave = true; ShopForWave = State.Wave;
 
 	const int32 MaxWave = Director ? Director->GetMaxWave() : UWS2WaveDirector::SliceWaves;
-	if (State.Wave >= MaxWave)
+	if (RunMode != EWS2RunMode::Endless && State.Wave >= MaxWave)
 	{
 		OnSliceComplete();
 		return;
@@ -3111,16 +3173,41 @@ void AWS2GameMode::CommitProfile()
 	bProfileCommitted = true;
 	++Profile->Runs;
 	Profile->TotalKills += State.Kills;
-	if (State.Wave > Profile->BestWave || (State.Wave == Profile->BestWave && State.Kills > Profile->BestKills))
+	if (RunMode == EWS2RunMode::Endless)
 	{
-		Profile->BestWave = State.Wave;
-		Profile->BestKills = State.Kills;
-		Profile->BestArena = ArenaId;
+		if (State.Wave > Profile->BestEndlessWave || (State.Wave == Profile->BestEndlessWave && State.Kills > Profile->BestEndlessKills))
+		{
+			Profile->BestEndlessWave = State.Wave;
+			Profile->BestEndlessKills = State.Kills;
+		}
 	}
-	Profile->bArenaCleared |= State.Outcome == EWS2RunOutcome::Victory;
+	else if (RunMode == EWS2RunMode::Daily)
+	{
+		if (Profile->DailyDateKey != RunDateKey)
+		{
+			Profile->DailyDateKey = RunDateKey;
+			Profile->DailyBestWave = 0;
+			Profile->DailyBestKills = 0;
+		}
+		if (State.Wave > Profile->DailyBestWave || (State.Wave == Profile->DailyBestWave && State.Kills > Profile->DailyBestKills))
+		{
+			Profile->DailyBestWave = State.Wave;
+			Profile->DailyBestKills = State.Kills;
+		}
+	}
+	else
+	{
+		if (State.Wave > Profile->BestWave || (State.Wave == Profile->BestWave && State.Kills > Profile->BestKills))
+		{
+			Profile->BestWave = State.Wave;
+			Profile->BestKills = State.Kills;
+			Profile->BestArena = ArenaId;
+		}
+		Profile->bArenaCleared |= State.Outcome == EWS2RunOutcome::Victory;
+	}
 	UGameplayStatics::SaveGameToSlot(Profile, TEXT("WS2Profile"), 0);
-	UE_LOG(LogWS2, Display, TEXT("PROFILE saved: bestWave=%d bestKills=%d runs=%d"),
-		Profile->BestWave, Profile->BestKills, Profile->Runs);
+	UE_LOG(LogWS2, Display, TEXT("PROFILE saved: mode=%d seed=%d bestWave=%d bestKills=%d runs=%d"),
+		static_cast<int32>(RunMode), RunSeed, Profile->BestWave, Profile->BestKills, Profile->Runs);
 }
 
 

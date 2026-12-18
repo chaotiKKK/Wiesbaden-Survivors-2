@@ -25,6 +25,8 @@ namespace WS2TitleMenu
 		UWorld* World = nullptr;
 		/** Direct entry: singleplayer and LAN are separate buttons on the title. */
 		FSimpleDelegate OnSolo;
+		FSimpleDelegate OnEndless;
+		FSimpleDelegate OnDaily;
 		FSimpleDelegate OnMultiplayer;
 		FSimpleDelegate OnBrandmauer;
 		FSimpleDelegate OnToggleWeaponFusion;

@@ -65,6 +65,14 @@ struct FWS2NetEnemySnapshot
 	UPROPERTY() double SampleAt = 0.0;
 };
 
+/** Lightweight world target for the local HUD's off-screen arrows. */
+struct FWS2ThreatMarker
+{
+	FVector WorldLocation = FVector::ZeroVector;
+	bool bBoss = false;
+	bool bElite = false;
+};
+
 USTRUCT()
 struct FWS2BossDefeatCue
 {
@@ -182,6 +190,8 @@ public:
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct,
 		FString& OutKind) const;
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const;
+	/** Boss/elite targets plus trailing enemies when only a few remain; works solo and on clients. */
+	void GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const;
 	/** Campaign-proof harness only: living boss data id and simulation clock for attack-lane tracking. */
 	bool GetProofBossDefId(FString& OutId) const;
 	float GetProofElapsedTime() const { return ElapsedTime; }
@@ -311,7 +321,12 @@ public:
 		float Radius = 12.f;
 		double StartedAt = 0.0;
 		bool bCrit = false;
+		/** Number of hits bundled into this number. */
+		int32 Hits = 1;
 	};
+	/** Merge rule for bundled floating damage numbers (same crit, nearby, fresh). */
+	static bool ShouldMergeDamageNumber(const FDamageNumber& Existing, const FVector& WorldLocation,
+		bool bCrit, double Now);
 	const TArray<FDamageNumber>& GetDamageNumbers() const { return DamageNumbers; }
 	uint32 GetDamageNumberRevision() const { return DamageNumberRevision; }
 

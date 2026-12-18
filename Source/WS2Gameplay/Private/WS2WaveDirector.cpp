@@ -106,16 +106,20 @@ void UWS2WaveDirector::ResetWaveCounters()
 }
 
 void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float InProofBossHp, bool bInShortRun,
-	bool bInSpawnBoss, const UWS2SoloCheckpoint* Resume)
+	bool bInSpawnBoss, const UWS2SoloCheckpoint* Resume, bool bInEndless)
 {
 	GameMode = Cast<AWS2GameMode>(GetOwner());
 	bAllTypes = bInAllTypes;
 	bShortRun = bInShortRun;
 	bSpawnBoss = bInSpawnBoss;
+	bEndless = bInEndless;
 	BossHpScale = FMath::Clamp(InBossHpScale, 0.0005f, 1.f);
 	ProofBossHp = FMath::Max(0.f, InProofBossHp);
-	Rng = FWS2Rng(RosterSeed);
-	PlacementRng = FWS2Rng(PlacementSeed);
+	// A fixed run seed (Daily, or Endless with an explicit seed) changes both
+	// streams deterministically; Standard keeps the legacy constants unchanged.
+	const uint64 SeedSalt = GameMode ? static_cast<uint64>(static_cast<uint32>(GameMode->GetRunSeed())) : 0ull;
+	Rng = FWS2Rng(RosterSeed ^ SeedSalt);
+	PlacementRng = FWS2Rng(PlacementSeed ^ (SeedSalt * 0x9E3779B97F4A7C15ull));
 	int32 TraceRequest = 0;
 	bTraceCadence = FParse::Value(FCommandLine::Get(), TEXT("ws2wavecadencetrace="), TraceRequest) && TraceRequest > 0;
 	// -ws2waveapproachtrace uses the single local player's authoritative position.
@@ -173,7 +177,7 @@ void UWS2WaveDirector::StartSlice(bool bInAllTypes, float InBossHpScale, float I
 		}
 		if (BossDefIndices.IsEmpty() && Db.Bosses.Num() > 0) BossDefIndices.Add(0);
 	}
-	MaxWaves = bShortRun ? SliceWaves : FullWaves;
+	MaxWaves = bEndless ? EndlessWaves : (bShortRun ? SliceWaves : FullWaves);
 	bSliceComplete = false;
 	bBossWave = false;
 	bBossSpawned = false;
@@ -246,8 +250,15 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 		UE_LOG(LogWS2Wave, Display, TEXT("Slice complete: no wave beyond %d"), MaxWaves);
 		return;
 	}
+	if (bEndless && GameMode && Wave == 1)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("RUN MODE endless seed=%d ceiling=%d"),
+			GameMode->GetRunSeed(), MaxWaves));
+	}
 
-	const int32 BossOrdinal = WS2::WaveCadence::BossWaveOrdinal(Wave, MaxWaves, BossDefIndices.Num());
+	const int32 BossOrdinal = bEndless
+		? (BossDefIndices.IsEmpty() || Wave % 5 != 0 ? INDEX_NONE : ((Wave / 5 - 1) % BossDefIndices.Num()))
+		: WS2::WaveCadence::BossWaveOrdinal(Wave, MaxWaves, BossDefIndices.Num());
 	bBossWave = bSpawnBoss && BossOrdinal != INDEX_NONE;
 	bBossSpawned = false;
 	bBossAlive = false;
@@ -395,15 +406,19 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 	if (GameMode) GameMode->SetFrameTag(TEXT("boss-spawn"));
 	if (GameMode && !GameMode->HasAuthority()) { bBossSpawned = false; return; }
 	const int32 PartySize = GameMode ? FMath::Clamp(GameMode->GetPlayerPawns().Num(), 1, 4) : 1;
-	const bool bCampaignSlot = WS2::WaveCadence::IsBossWaveNumber(Wave) && MaxWaves >= 20;
+	const bool bCampaignSlot = bEndless || (WS2::WaveCadence::IsBossWaveNumber(Wave) && MaxWaves >= 20);
+	const int32 ExtraWaves = bEndless ? FMath::Max(0, Wave - 20) : 0;
+	const float EndlessHpMul = 1.f + 0.07f * ExtraWaves;
+	const float EndlessDmgMul = 1.f + 0.025f * ExtraWaves;
+	const float EndlessArmorAdd = FMath::Min(12.f, 0.25f * ExtraWaves);
 	const float NormHp = WS2::WaveCadence::BossNormalizedHpScale(Wave, Boss.Hp);
-	const float WaveHp = bCampaignSlot ? NormHp : WS2::WaveCadence::BossWaveHealthScale(Wave);
-	const float BossDamageScaleWithParty = bCampaignSlot
+	const float WaveHp = (bCampaignSlot ? NormHp : WS2::WaveCadence::BossWaveHealthScale(Wave)) * EndlessHpMul;
+	const float BossDamageScaleWithParty = (bCampaignSlot
 		? WS2::WaveCadence::BossNormalizedDamageScale(Wave, Boss.Dmg, PartySize)
-		: WS2::WaveCadence::BossDamageScale(PartySize) * WS2::WaveCadence::BossWaveDamageScale(Wave);
-	const float EffectiveArmor = bCampaignSlot
+		: WS2::WaveCadence::BossDamageScale(PartySize) * WS2::WaveCadence::BossWaveDamageScale(Wave)) * EndlessDmgMul;
+	const float EffectiveArmor = (bCampaignSlot
 		? WS2::WaveCadence::BossEffectiveArmor(Wave, Boss.Armor)
-		: Boss.Armor + WS2::WaveCadence::BossWaveArmorBonus(Wave);
+		: Boss.Armor + WS2::WaveCadence::BossWaveArmorBonus(Wave)) + EndlessArmorAdd;
 	const float BossHpScaleWithParty = WS2::WaveCadence::BossHealthScale(BossHpScale * WaveHp, PartySize);
 	const float UseScale = ProofBossHp > 0.f ? ProofBossHp / FMath::Max(1.f, Boss.Hp) : BossHpScaleWithParty;
 	bBossSpawned = Crowd->SpawnBoss(Boss, Pos, UseScale, bOpenEntry, BossDamageScaleWithParty, EffectiveArmor) != INDEX_NONE;
@@ -929,9 +944,13 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 			continue;
 		}
 		const WS2::FEnemyDef& Def = Db.EnemyByIndex(Entry.DefIndex);
-		const float HealthScale = WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, PartySize);
-		const float DamageScale = WS2::WaveCadence::EnemyDamageScale(Wave, PartySize);
-		const float SpeedScale = WS2::WaveCadence::EnemySpeedScale(Wave);
+		const int32 ExtraWaves = bEndless ? FMath::Max(0, Wave - 20) : 0;
+		const float HealthScale = WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, PartySize)
+			* (1.f + 0.06f * ExtraWaves);
+		const float DamageScale = WS2::WaveCadence::EnemyDamageScale(Wave, PartySize)
+			* (1.f + 0.025f * ExtraWaves);
+		const float SpeedScale = WS2::WaveCadence::EnemySpeedScale(Wave)
+			* (1.f + FMath::Min(0.25f, 0.005f * ExtraWaves));
 		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale, SpeedScale);
 		if (EnemySlot == INDEX_NONE)
 		{

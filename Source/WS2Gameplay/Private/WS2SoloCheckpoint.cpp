@@ -191,6 +191,9 @@ UWS2SoloCheckpoint* AWS2GameMode::LoadValidSoloCheckpoint(bool bBrandmauer)
 
 void AWS2GameMode::SaveSoloCheckpoint()
 {
+	// Endless and Daily are fixed-seed, self-contained runs; the standard
+	// checkpoint format stays reserved for campaign runs.
+	if (RunMode != EWS2RunMode::Standard) return;
 	if (!CanUseSoloCheckpoint() || HasFinishedRun() || !SoloRunId.IsValid() || PlayerPawns.Num() != 1
 		|| !IsValid(PlayerPawn) || PlayerPawn->bDown || !Director || Director->IsWaveActive()
 		|| Director->GetWave() >= Director->GetMaxWave())
