@@ -31,4 +31,11 @@ namespace WS2InterfaceStyle
 	WS2UI_API void SetTextPercent(int32 Percent);
 	WS2UI_API bool LowVisionEnabled();
 	WS2UI_API void SetLowVisionEnabled(bool bEnabled);
+	/** Accessibility option "Weniger Blitzen": dims full-screen hurt and shop-slap flashes. */
+	WS2UI_API bool ReduceFlashEnabled();
+	WS2UI_API void SetReduceFlashEnabled(bool bEnabled);
+	/** 1.0 normally, 0.2 with reduced flashing. */
+	WS2UI_API float FlashScale();
+	/** Scales a full-screen flash alpha by FlashScale(). */
+	WS2UI_API float FlashAlpha(float BaseAlpha);
 }

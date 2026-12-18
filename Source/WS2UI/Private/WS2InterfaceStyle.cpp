@@ -18,6 +18,7 @@ namespace
 	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
 	constexpr TCHAR TextScaleKey[] = TEXT("TextPercent");
 	constexpr TCHAR LowVisionKey[] = TEXT("LowVision");
+	constexpr TCHAR ReduceFlashKey[] = TEXT("ReduceFlash");
 
 #if !UE_BUILD_SHIPPING
 	TOptional<int32> ProofTextPreference()
@@ -57,6 +58,17 @@ namespace
 		{
 			bool Value = false;
 			if (GConfig) { GConfig->GetBool(InterfaceSection, LowVisionKey, Value, GGameUserSettingsIni); }
+			return Value;
+		}();
+		return bEnabled;
+	}
+
+	bool& ReduceFlashPreference()
+	{
+		static bool bEnabled = []
+		{
+			bool Value = false;
+			if (GConfig) { GConfig->GetBool(InterfaceSection, ReduceFlashKey, Value, GGameUserSettingsIni); }
 			return Value;
 		}();
 		return bEnabled;
@@ -307,6 +319,32 @@ void WS2InterfaceStyle::SetLowVisionEnabled(bool bEnabled)
 		GConfig->SetBool(InterfaceSection, LowVisionKey, bEnabled, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
+}
+
+bool WS2InterfaceStyle::ReduceFlashEnabled()
+{
+	return ReduceFlashPreference();
+}
+
+void WS2InterfaceStyle::SetReduceFlashEnabled(bool bEnabled)
+{
+	if (ReduceFlashPreference() == bEnabled) { return; }
+	ReduceFlashPreference() = bEnabled;
+	if (GConfig)
+	{
+		GConfig->SetBool(InterfaceSection, ReduceFlashKey, bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+float WS2InterfaceStyle::FlashScale()
+{
+	return ReduceFlashEnabled() ? 0.2f : 1.f;
+}
+
+float WS2InterfaceStyle::FlashAlpha(float BaseAlpha)
+{
+	return FMath::Clamp(BaseAlpha * FlashScale(), 0.f, 1.f);
 }
 
 void WS2InterfaceStyle::SetTextPercent(int32 Percent)

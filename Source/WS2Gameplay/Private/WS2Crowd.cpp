@@ -35,6 +35,7 @@
 #include "WS2PlayerController.h"
 #include "WS2PlayerPawn.h"
 #include "WS2ProjectileCover.h"
+#include "WS2StatusGlyphs.h"
 #include "WS2WaveCadence.h"
 #include "WS2WeaponImpactPlacement.h"
 
@@ -5942,6 +5943,13 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 		FLinearColor(0.58f, 0.88f, 1.00f),
 		FLinearColor(1.00f, 0.62f, 0.72f),
 		FLinearColor(1.00f, 0.97f, 0.66f)};
+	// Brighter fixed glyphs: the silhouette carries the meaning, the colour helps.
+	const FLinearColor GlyphColors[5] = {
+		FLinearColor(0.66f, 1.00f, 0.52f),
+		FLinearColor(1.00f, 0.62f, 0.32f),
+		FLinearColor(0.62f, 0.86f, 1.00f),
+		FLinearColor(1.00f, 0.56f, 0.68f),
+		FLinearColor(1.00f, 0.92f, 0.58f)};
 	const auto CreateLayer = [this, Material](UStaticMesh* Shape, const FLinearColor& Color)
 	{
 		UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
@@ -5966,12 +5974,14 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 	{
 		EnemyStatusRingLayers.Add(CreateLayer(Cube, RingColors[Type]));
 		EnemyStatusSparkLayers.Add(CreateLayer(Sphere, SparkColors[Type]));
+		EnemyStatusGlyphLayers.Add(CreateLayer(Cube, GlyphColors[Type]));
 	}
 }
 
 void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags)
 {
-	if (StatusFlags == 0 || !GetWorld() || EnemyStatusRingLayers.Num() < 5 || EnemyStatusSparkLayers.Num() < 5)
+	if (StatusFlags == 0 || !GetWorld() || EnemyStatusRingLayers.Num() < 5 || EnemyStatusSparkLayers.Num() < 5
+		|| EnemyStatusGlyphLayers.Num() < 5)
 	{
 		return;
 	}
@@ -6010,6 +6020,43 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 		EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(FRotator::ZeroRotator,
 			FVector(At.X, At.Y, Z), FVector(Size / 100.0)));
 	};
+	// Fixed silhouettes at a fixed angle per status. The top-down camera has
+	// screen-up along world -X, so the glyph plane uses U = -X and V = +Y.
+	// No time term here: the shape stays put while the ring bars and sparks move.
+	const double GlyphSize = FMath::Clamp(static_cast<double>(Radius) * 0.55, 11.0, 22.0);
+	const FVector2D GlyphUp(-1.0, 0.0);
+	const FVector2D GlyphRight(0.0, 1.0);
+	const auto AddGlyph = [&](int32 Type, double InRingRadius)
+	{
+		UInstancedStaticMeshComponent* Layer = EnemyStatusGlyphLayers[Type];
+		if (!Layer)
+		{
+			return;
+		}
+		const double Angle = Type * (2.0 * UE_DOUBLE_PI / 5.0);
+		const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+		const FVector2D Anchor = World + Dir * (InRingRadius + GlyphSize * 1.25 + 2.0);
+		const TArray<WS2StatusGlyphs::FBar> Bars = WS2StatusGlyphs::Build(static_cast<WS2StatusGlyphs::EStatus>(Type));
+		for (const WS2StatusGlyphs::FBar& Bar : Bars)
+		{
+			const FVector2D Delta = Bar.B - Bar.A;
+			const FVector2D Mid = (Bar.A + Bar.B) * 0.5;
+			const FVector2D Pos = Anchor + GlyphUp * (Mid.X * GlyphSize) + GlyphRight * (Mid.Y * GlyphSize);
+			const double LengthNorm = Delta.Size();
+			if (LengthNorm < 0.5)
+			{
+				const double Side = FMath::Max(2.6, GlyphSize * 0.26);
+				EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(FRotator::ZeroRotator,
+					FVector(Pos.X, Pos.Y, 4.6), FVector(Side / 100.0, Side / 100.0, 0.035)));
+				continue;
+			}
+			const FVector2D WorldDir = GlyphUp * Delta.X + GlyphRight * Delta.Y;
+			const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(WorldDir.Y, WorldDir.X));
+			const double Thick = FMath::Max(2.8, GlyphSize * 0.17);
+			EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(FRotator(0.0, Yaw, 0.0),
+				FVector(Pos.X, Pos.Y, 4.6), FVector(LengthNorm * GlyphSize / 100.0, Thick / 100.0, 0.035)));
+		}
+	};
 	const double StunZ = FMath::Max(96.0, ParticleTop * 0.78);
 	int32 Active = 0;
 	for (int32 Type = 0; Type < 5; ++Type)
@@ -6020,6 +6067,7 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 		}
 		const double RingRadius = R + Active * 4.5;
 		AddRing(Type, RingRadius, 0.0);
+		AddGlyph(Type, RingRadius);
 		++Active;
 		switch (Type)
 		{

@@ -6745,6 +6745,25 @@ void AWS2PlayerController::ShowOptionsMenu()
 				WS2Settings::SetColorVision(static_cast<EColorVisionDeficiency>(
 					(static_cast<int32>(WS2Settings::ColorVision()) + 1) % ColorVisionModeCount));
 			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(WS2InterfaceStyle::ReduceFlashEnabled()
+					? TEXT("Weniger Blitzen  ·  AN") : TEXT("Weniger Blitzen  ·  AUS"));
+			}), FSimpleDelegate::CreateLambda([]
+			{
+				WS2InterfaceStyle::SetReduceFlashEnabled(!WS2InterfaceStyle::ReduceFlashEnabled());
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. Kamerawackeln dämpfst oder schaltest du unter BILD UND BEWEGUNG mit KAMERAEFFEKTE REDUZIERT oder AUS. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Text)
+			.AutoWrapText(true)
 		];
 	const TSharedRef<SVerticalBox> MotionBody = SNew(SVerticalBox);
 	MotionBody->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)

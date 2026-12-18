@@ -1,3 +1,49 @@
+## Nach 1.1.43: Statusanzeigen und Barrierefreiheit (18. Dezember 2026)
+
+Statusanzeigen am Bodenring tragen jetzt feste Formen zusätzlich zu Farbe und
+Partikeln (Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung
+Kreuz, Betäubung zwei Balken). Die neue Option „Weniger Blitzen“ dämpft
+Vollbild-Blitze; die bestehende Kameraeffekt-Option deckt Kamerawackeln ab, die
+linkshändige Touch-Anordnung war bereits vorhanden und ist geprüft. Details und
+Belege: [Docs/Accessibility-20261218.md](Docs/Accessibility-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen offen; 2 (Laserzirkel-Bögen) erledigt; 3 (Koop-Zugang)
+  umgesetzt und belegt, echte Zwei-Geräte-Abnahme offen; 4 (kleinere/Delta-
+  Updates) umgesetzt und belegt, echte Android-In-App-Abnahme und echter
+  Delta-Upload offen; 5 (Zweitwaffen im Laden/HUD) umgesetzt und belegt,
+  gerenderte Sichtprüfung und 2–3 weitere Zweitwaffen offen; 6 (Statusanzeigen
+  barrierefrei) umgesetzt und belegt, gerenderte Sichtprüfung/Gerätetest offen;
+  7 (Leistung/Qualitätsstufen), 8 (Einstieg/Wiedereinstieg),
+  9 (Brandmauer-Mod) und 10 (Audio-Feinschliff) bleiben offen.
+- `WS2StatusGlyphs.h/.cpp`: reine zeitunabhängige Formgeometrie und feste
+  Signaturen `pips:3`, `triangle:3`, `square:4`, `cross:2`, `equals:2` für
+  Gift, Brand, Verlangsamung, Markierung, Betäubung.
+- `WS2Crowd.cpp/.h`: fünfte Instanced-Layer-Gruppe `EnemyStatusGlyphLayers`
+  (helle Farbe, Cube); `DrawEnemyStatus` zeichnet die Form jedes aktiven Status
+  an festem Winkel des Rings, aufrecht in Bildkoordinaten, ohne Zeitterm und
+  ohne die bestehenden Ringbalken/Partikel zu ersetzen.
+- `WS2InterfaceStyle`: `ReduceFlashEnabled`/`SetReduceFlashEnabled`,
+  `FlashScale()` (0,2 bei AN, sonst 1) und `FlashAlpha()`; gespeichert unter
+  `[WS2.Interface] ReduceFlash`; `WS2VideoOptions::ResetAll` setzt zurück.
+- HUD: Treffer-Vollbild (Tint + Herzschlag-Rahmen) und Laden-Schelle-Blitz
+  nutzen `FlashAlpha`. Optionen: neuer Knopf `Weniger Blitzen · AN/AUS` mit
+  Erklärung zu Blitzen, `KAMERAEFFEKTE REDUZIERT/AUS` (Kamerawackeln) und den
+  fünf Bodenformen; Kameraeffekt-Skala unverändert 1/0,40/0.
+- Linkshänder-Touch war bereits vorhanden (`bLeftHanded`, `[WS2.Touch]
+  LeftHanded`, D-Pad/Gesichtsknöpfe getauscht, Optionsknopf `Touch-Hand`); nur
+  geprüft, nicht geändert.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK`; Automation 133/133 `Success`, 0
+  `Fail` inkl. neu `WS2.Combat.StatusGlyphs.Shapes`,
+  `WS2.Options.ReduceFlash`, `WS2.Options.CameraEffectsScale` und erweitertem
+  `WS2.Options.ResetAllDefaults`; Python 208 Tests OK; `git diff --check` grün;
+  `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`. Belege:
+  `Docs/evidence/accessibility-20261218/`.
+- Grenzen: keine gerenderte Sichtprüfung der Bodenformen, von „Weniger
+  Blitzen“ und der linkshändigen Touch-Anordnung; kein echter Gerätetest in
+  diesem Lauf; Tag `v1.1.43`, `Dist/Release-1.1.43` und veröffentlichte Pakete
+  unberührt.
+
 ## Nach 1.1.43: Zweitwaffen im Laden und HUD (18. Dezember 2026)
 
 Der Laden zeigt Schaden, Abklingzeit und Wirkung von Zweitwaffen jetzt

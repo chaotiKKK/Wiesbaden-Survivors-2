@@ -796,17 +796,19 @@ int32 SWS2Hud::PaintHurtOverlay(FSlateWindowElementList& OutDrawElements, const 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const FPaintGeometry Full = Geometry.ToPaintGeometry();
 	int32 Layer = LayerId;
-	if (Hurt.TintAlpha > 0.002f)
+	const float TintAlpha = WS2InterfaceStyle::FlashAlpha(Hurt.TintAlpha);
+	if (TintAlpha > 0.002f)
 	{
 		FSlateDrawElement::MakeBox(OutDrawElements, ++Layer, Full, White, ESlateDrawEffect::None,
-			HurtTint.CopyWithNewOpacity(Hurt.TintAlpha));
+			HurtTint.CopyWithNewOpacity(TintAlpha));
 	}
 	if (Hurt.Pulse > 0.002f)
 	{
 		// The heartbeat is a frame, not a wash: it stays readable next to the
 		// existing damage arcs, never hides the arena and stays red even when the
 		// last hit was poison, so danger does not inherit a damage-source colour.
-		const FLinearColor FrameTint(0.86f, 0.045f, 0.05f, 0.16f * Hurt.Pulse);
+		const FLinearColor FrameTint(0.86f, 0.045f, 0.05f,
+			WS2InterfaceStyle::FlashAlpha(0.16f * Hurt.Pulse));
 		const double BandWidth = Size.X * 0.03;
 		const double BandHeight = Size.Y * 0.03;
 		const auto Band = [&](double X, double Y, double Width, double Height)
@@ -919,7 +921,7 @@ int32 SWS2Hud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry
 	const double FlashAge = Now - ShopSlapFlashAt;
 	if (State.IsValid() && State->bShopOpen && FlashAge >= 0.0 && FlashAge < ShopSlapFlashSeconds)
 	{
-		const float Alpha = 0.43f * FMath::Square(1.f - static_cast<float>(FlashAge / ShopSlapFlashSeconds));
+		const float Alpha = WS2InterfaceStyle::FlashAlpha(0.43f * FMath::Square(1.f - static_cast<float>(FlashAge / ShopSlapFlashSeconds)));
 		FSlateDrawElement::MakeBox(OutDrawElements, ++BaseLayer, AllottedGeometry.ToPaintGeometry(),
 			FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(1.f, 0.028f, 0.045f, Alpha));
 	}

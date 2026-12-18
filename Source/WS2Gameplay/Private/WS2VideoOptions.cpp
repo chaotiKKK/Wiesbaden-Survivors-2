@@ -204,6 +204,7 @@ void WS2VideoOptions::ResetAll()
 {
 	WS2Settings::ResetAll();
 	WS2InterfaceStyle::SetLowVisionEnabled(false);
+	WS2InterfaceStyle::SetReduceFlashEnabled(false);
 	WS2InterfaceStyle::SetTextPercent(100);
 	WS2ImpactMotion::Reset();
 	WS2EffectDensity::Reset();

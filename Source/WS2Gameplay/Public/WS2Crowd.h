@@ -1059,6 +1059,8 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusRingLayers;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusSparkLayers;
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusGlyphLayers;
 	bool bEnemyStatusMeshesReady = false;
 
 	static constexpr int32 HitFeedbackKindCount = 3;

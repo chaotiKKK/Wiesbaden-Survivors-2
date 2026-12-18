@@ -84,6 +84,7 @@ namespace
 		EColorVisionDeficiency Vision = EColorVisionDeficiency::NormalVision;
 		int32 TextPercent = 100;
 		bool bLowVision = false;
+		bool bReduceFlash = false;
 		FKey Keys[static_cast<int32>(WS2Settings::EBinding::Count)];
 		bool bMusic = true;
 		bool bVSync = true;
@@ -106,6 +107,7 @@ namespace
 			Vision = WS2Settings::ColorVision();
 			TextPercent = WS2InterfaceStyle::PreferredTextPercent();
 			bLowVision = WS2InterfaceStyle::LowVisionEnabled();
+			bReduceFlash = WS2InterfaceStyle::ReduceFlashEnabled();
 			for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
 			{
 				Keys[Index] = WS2Settings::Key(static_cast<WS2Settings::EBinding>(Index));
@@ -145,6 +147,7 @@ namespace
 			WS2Settings::SetColorVision(Vision);
 			WS2InterfaceStyle::SetTextPercent(TextPercent);
 			WS2InterfaceStyle::SetLowVisionEnabled(bLowVision);
+			WS2InterfaceStyle::SetReduceFlashEnabled(bReduceFlash);
 			for (int32 Try = 0; Try < 3 && DensityLabel != WS2EffectDensity::Label(); ++Try)
 			{
 				WS2EffectDensity::Cycle();
@@ -285,6 +288,7 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	WS2Settings::SetColorVision(EColorVisionDeficiency::Deuteranope);
 	WS2InterfaceStyle::SetTextPercent(135);
 	WS2InterfaceStyle::SetLowVisionEnabled(true);
+	WS2InterfaceStyle::SetReduceFlashEnabled(true);
 	WS2EffectDensity::Cycle();
 	WS2Haptics::SetEnabled(false);
 	WS2ImpactMotion::Cycle();
@@ -311,6 +315,7 @@ bool FWS2OptionsResetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("colour vision"), static_cast<int32>(WS2Settings::ColorVision()), static_cast<int32>(EColorVisionDeficiency::NormalVision));
 	TestEqual(TEXT("text size"), WS2InterfaceStyle::TextPercent(), 100);
 	TestFalse(TEXT("low vision preset reset"), WS2InterfaceStyle::LowVisionEnabled());
+	TestFalse(TEXT("reduce flash reset"), WS2InterfaceStyle::ReduceFlashEnabled());
 	TestEqual(TEXT("camera effects"), FString(WS2ImpactMotion::Label()), FString(TEXT("KAMERAEFFEKTE VOLL")));
 	for (int32 Index = 0; Index < static_cast<int32>(WS2Settings::EBinding::Count); ++Index)
 	{

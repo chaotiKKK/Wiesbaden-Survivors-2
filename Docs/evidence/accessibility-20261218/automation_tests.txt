@@ -1,0 +1,14 @@
+Automation RunTests WS2. (Build/automation_accessibility.log)
+Tests performed: 133 success, 0 fail
+
+Accessibility/Status tests:
+Test Completed. Result={Success} Name={CameraEffectsScale} Path={WS2.Options.CameraEffectsScale}
+Test Completed. Result={Success} Name={Config} Path={WS2.Input.Touch.Config}
+Test Completed. Result={Success} Name={LowVision} Path={WS2.Options.LowVision}
+Test Completed. Result={Success} Name={ReduceFlash} Path={WS2.Options.ReduceFlash}
+Test Completed. Result={Success} Name={ResetAllDefaults} Path={WS2.Options.ResetAllDefaults}
+Test Completed. Result={Success} Name={Shapes} Path={WS2.Combat.StatusGlyphs.Shapes}
+
+Queue:
+[2026.12.18-04.32.27:758][596]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 133 tests performed.
+[2026.12.18-04.32.27:772][597]LogExit: Display: **** TestExit: Automation Test Queue Empty ****
