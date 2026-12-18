@@ -1,0 +1,258 @@
+# Android-Ersatzprüfung 1.1.43 – 18.12.2026, ohne physisches ADB-Gerät
+# Ausgangslage: `adb devices` leer; installierte System-Images und AVDs nur x86_64 (Google APIs, API 34/36).
+# Versuch fhd36: Boot ok, Install scheiterte an zu wenig /data-Speicher (685 MB frei):
+#   INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation location.
+# Versuch ws2-qa-116 (6,2 GB frei): Install Success; Paket de.wiesbadensurvivors.ws2, versionName=1.1.43,
+#   versionCode=60, primaryCpuAbi=arm64-v8a; Launch ok (pid=3280,
+#   topResumedActivity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity);
+#   Emulator-Log: VkInstance für WiesbadenSurvivors2, UnrealEngine5.9.
+# Screenshot android_emulator_launch.png (2400x1080) zeigt Unreal-Dialog:
+#   "No Vulkan driver found! Vulkan failed to select physical device after passing profile checks."
+# Ergebnis: APK lässt sich im x86_64-Emulator mit arm64-v8a-Übersetzung installieren und starten;
+#   eine sichtbare Spieldarstellung scheitert dort am fehlenden Vulkan-Treiber (Software-GPU).
+#   Ein Test auf einem realen ARM64-Gerät war nicht möglich (kein ADB-Gerät angeschlossen).
+
+== date
+2026-12-18T00:41:16+01:00
+== apk
+-rw-r--r-- 2 HP 197121 322948091 Dec 17 23:01 C:/WS2-Android-1.1.43/WiesbadenSurvivors2-Android-arm64.apk
+41bff1c69bdd5fbd95375be8134f5025c35c159a7298fa773ffff42bf4c1f83b *C:/WS2-Android-1.1.43/WiesbadenSurvivors2-Android-arm64.apk
+== adb version
+Android Debug Bridge version 1.0.41
+Version 37.0.1-15733141
+Installed as C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe
+Running on Windows 10.0.26300
+== adb devices
+List of devices attached
+
+== avdmanager list avd
+    Name: fc3d
+    Path: C:\Users\HP\.android\avd\fc3d.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 14.0 ("UpsideDownCake") Tag/ABI: google_apis/x86_64
+    Name: fhd36
+    Path: C:\Users\HP\.android\avd\fhd36.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 16.0 ("Baklava") Tag/ABI: google_apis/x86_64
+    Name: FHD_PhoneClone_API36
+    Path: C:\Users\HP\Documents\ChatGPT\FlipperZeroHD\.tools\avd\FHD_PhoneClone_API36.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 16.0 ("Baklava") Tag/ABI: google_apis/x86_64
+    Name: mp2echoes_api36_x64bridge
+    Path: F:\MetroidPrime2-Emulator\mp2echoes_api36_x64bridge.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 16.0 ("Baklava") Tag/ABI: google_apis/x86_64
+    Name: pax-aeterna-crossplay-api34
+    Path: C:\Users\HP\.android\avd\pax-aeterna-crossplay-api34.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 14.0 ("UpsideDownCake") Tag/ABI: google_apis/x86_64
+    Name: pax-aeterna-crossplay-api34b
+    Path: C:\Users\HP\.android\avd\pax-aeterna-crossplay-api34b.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 14.0 ("UpsideDownCake") Tag/ABI: google_apis/x86_64
+    Name: pax-aeterna-crossplay-api36
+    Path: C:\Users\HP\.android\avd\pax-aeterna-crossplay-api36.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 16.0 ("Baklava") Tag/ABI: google_apis/x86_64
+    Name: ws2-qa-116
+    Path: C:\Users\HP\.android\avd\ws2-qa-116.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 16.0 ("Baklava") Tag/ABI: google_apis/x86_64
+    Name: banger-queens-180-api36
+    Path: C:\Users\HP\.android\avd\banger-queens-180-api36.ini
+    Name: ck3-poco-f7-pro-api36
+    Path: C:\Users\HP\.android\avd\ck3-poco-f7-pro-api36.ini
+    Name: ssk3_zorn_api36_candidate
+    Path: C:\Users\HP\.android\avd\ssk3_zorn_api36_candidate.ini
+    Name: ssk3_zorn_api36_final
+    Path: C:\Users\HP\.android\avd\ssk3_zorn_api36_final.ini
+    Name: ssk3_zorn_api36_live
+    Path: C:\Users\HP\.android\avd\ssk3_zorn_api36_live.ini
+    Name: ssk3_zorn_api36_silent
+    Path: C:\Users\HP\.android\avd\ssk3_zorn_api36_silent.ini
+== system-images
+C:/Users/HP/AppData/Local/Android/Sdk/system-images/android-34/google_apis/x86_64
+C:/Users/HP/AppData/Local/Android/Sdk/system-images/android-36/google_apis/x86_64
+== fhd36 config abi
+abi.type = x86_64
+hw.cpu.arch = x86_64
+image.sysdir.1 = system-images\android-36\google_apis\x86_64\
+== adb devices after emulator start
+List of devices attached
+emulator-5554          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:1
+
+== emulator props
+x86_64,arm64-v8a
+x86_64
+36
+== adb install
+Performing Streamed Install
+adb.exe: failed to install C:/WS2-Android-1.1.43/WiesbadenSurvivors2-Android-arm64.apk: cmd: Can't find service: package
+
+install_exit=1
+== emulator log tail
+host doesn't support requested feature: CPUID.01H:ECX.xsave [bit 26]
+host doesn't support requested feature: CPUID.01H:ECX.avx [bit 28]
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: C:\Users\HP\AppData\Local\Android\Sdk\emulator\lib\emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: C:\Users\HP\AppData\Local\Temp\avd\running\34636\jwks\af146175-0d05-499a-8b31-f138e0f6cb94\active.jwk
+INFO         | Scanning C:\Users\HP\AppData\Local\Temp\avd\running\34636\jwks\af146175-0d05-499a-8b31-f138e0f6cb94 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: C:\Users\HP\AppData\Local\Temp\avd\running\pid_34636.ini
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Activated packet streamer for uwb emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 1080x2340, dpi: 440x440 
+INFO         | setDisplayActiveConfig: id:0, 1080x2340
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | GPU Vendor=[Google (Google Inc.)]
+INFO         | GPU Renderer=[Android Emulator OpenGL ES Translator (Google SwiftShader)]
+INFO         | GPU Version=[OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)]
+INFO         | Wait for emulator (pid 34636) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+WARNING      | Not saving state: RAM not mapped as shared
+INFO         | Saving snapshot 'default_boot' took 3 ms
+INFO         | removeAll
+WARNING      | Netsim Wifi dns:///localhost:60554 is gone due to CANCELLED
+== adb devices after kill
+List of devices attached
+
+== retry2 2026-12-18T00:47:11+01:00
+adb devices at start:
+List of devices attached
+
+booted=0
+error: no emulator detected
+== adb devices after kill
+List of devices attached
+
+== emulator2 log tail
+INFO         | Ignore IPv6 address: eb:4cf9:1302:0:30c0:4cf9:1302:0
+INFO         | Ignore IPv6 address: eb:4cf9:1302:0:30c0:4cf9:1302:0
+INFO         | Wait for emulator (pid 32304) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+WARNING      | Not saving state: RAM not mapped as shared
+INFO         | Saving snapshot 'default_boot' took 2 ms
+INFO         | removeAll
+WARNING      | Netsim Wifi dns:///localhost:62557 is gone due to Stream removed (CANCELLED)
+== retry3 2026-12-18T00:51:17+01:00
+List of devices attached
+
+emulator_pid=1811
+boot_completed=1 state=device wait_loops=19 2026-12-18T00:51:59+01:00
+booted=1
+== props
+x86_64,arm64-v8a
+16
+36
+== install
+Performing Streamed Install
+adb.exe: failed to install C:/WS2-Android-1.1.43/WiesbadenSurvivors2-Android-arm64.apk: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation location]
+
+install_exit=1
+== package check
+== launch
+  bash arg: -p
+  bash arg: de.wiesbadensurvivors.ws2
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, de.wiesbadensurvivors.ws2, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wiesbadensurvivors.ws2"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wiesbadensurvivors.ws2"
+data="android.intent.category.LAUNCHER"
+** No activities found to run, monkey aborted.
+monkey_exit=252
+== pid
+== resumed
+      topResumedActivity=ActivityRecord{260729860 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t5}
+  ResumedActivity: ActivityRecord{260729860 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t5}
+== logcat app
+screencap_bytes=539024
+OK: killing emulator, bye bye
+OK
+== adb devices after kill
+List of devices attached
+
+== emulator3 log tail
+INFO         | Ignore IPv6 address: e054:f7f1:9202:0:3030:f7f1:9202:0
+INFO         | Ignore IPv6 address: 5b:f7f1:9202:0:3030:f7f1:9202:0
+INFO         | Ignore IPv6 address: 5b:f7f1:9202:0:3030:f7f1:9202:0
+INFO         | Ignore IPv6 address: 5b:f7f1:9202:0:3030:f7f1:9202:0
+INFO         | Wait for emulator (pid 18000) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+WARNING      | Not saving state: RAM not mapped as shared
+INFO         | Saving snapshot 'default_boot' took 4 ms
+INFO         | removeAll
+WARNING      | Netsim Wifi dns:///localhost:64847 is gone due to Stream removed (CANCELLED)
+== retry4 AVD=ws2-qa-116 2026-12-18T00:54:24+01:00
+List of devices attached
+
+emulator_pid=947 avd=ws2-qa-116
+boot_completed=1 state=device wait_loops=20 2026-12-18T00:55:08+01:00
+booted=1
+== props
+x86_64,arm64-v8a
+16
+36
+== storage before install
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-55 7.7G 1.3G  6.2G  19% /data/user/0
+== install
+Performing Streamed Install
+Success
+install_exit=0
+== storage after install
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-55 7.7G 1.8G  5.7G  25% /data/user/0
+== package check
+package:de.wiesbadensurvivors.ws2
+    primaryCpuAbi=arm64-v8a
+    versionCode=60 minSdk=26 targetSdk=36
+    versionName=1.1.43
+== launch
+  bash arg: -p
+  bash arg: de.wiesbadensurvivors.ws2
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, de.wiesbadensurvivors.ws2, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wiesbadensurvivors.ws2"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wiesbadensurvivors.ws2"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=381ms (0ms mobile, 0ms wifi, 381ms not connected)
+monkey_exit=0
+== pid
+3280
+== resumed
+    topResumedActivity=ActivityRecord{193003752 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t13}
+  ResumedActivity: ActivityRecord{193003752 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t13}
+== logcat app
+screencap_bytes=37434
+OK: killing emulator, bye bye
+OK
+== adb devices after kill
+List of devices attached
+
+== emulator4 log tail
+INFO         | Created VkInstance:0000014D75A27970 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
+INFO         | Destroyed VkInstance:0000014D75A27970 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
+INFO         | Created VkInstance:0000014D75A27970 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
+INFO         | Wait for emulator (pid 15064) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+WARNING      | Not saving state: RAM not mapped as shared
+INFO         | Saving snapshot 'default_boot' took 3 ms
+INFO         | removeAll
+INFO         | Destroyed VkInstance:0000014D75A27970 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
+WARNING      | Netsim Wifi dns:///localhost:56060 is gone due to Stream removed (CANCELLED)
