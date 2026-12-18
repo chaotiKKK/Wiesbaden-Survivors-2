@@ -1,0 +1,11 @@
+# Android-Zielbuild (C++/Link): Build.bat WiesbadenSurvivors2 Android Shipping -WaitMutex
+# Lauf 1 (vor der Lambda-Korrektur): alle geänderten Module inkl. WS2FocusPause.cpp und WS2PlayerController.cpp für arm64 kompiliert, .so gelinkt; danach Gradle-APK-Schritt lokal an gradlew.bat-Auflösung gescheitert (NoDefaultCurrentDirectoryInExePath).
+[1/15] Compile [arm64] WS2FocusPause.cpp
+[7/15] Compile [arm64] WS2PlayerController.cpp
+# Lauf 2 (endgültiger Stand nach der Lambda-Korrektur): WS2PlayerController.cpp kompiliert, .so gelinkt.
+[1/3] Compile [arm64] WS2PlayerController.cpp
+[2/3] clang++ WiesbadenSurvivors2-Android-Shipping-arm64.so
+[3/3] WriteMetadata WiesbadenSurvivors2-Android-Shipping.target [NoUba]
+Output binary: D:\WS2-FamilyFriendsBeta-1.1.23\Binaries\Android\WiesbadenSurvivors2-Android-Shipping-arm64.so
+Total time in Unreal Build Accelerator local executor: 26.90 seconds
+# UBT meldete danach Result: Failed (OtherCompilationError), weil der Gradle-Schritt die Debug-APK nicht bauen konnte; C++ und Link waren erfolgreich.

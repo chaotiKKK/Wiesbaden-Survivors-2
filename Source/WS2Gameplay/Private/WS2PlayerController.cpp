@@ -9,6 +9,7 @@
 #include "Widgets/Layout/SScaleBox.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/App.h"
+#include "Misc/CoreDelegates.h"
 #include "WS2FocusPause.h"
 #include "WS2MusicSubsystem.h"
 #include "WS2MenuAudio.h"
@@ -515,6 +516,7 @@ namespace
 	bool GDirectLanJoinAttempted = false;
 	bool GTestLinkStarted = false;
 	bool GTestPauseStarted = false;
+	bool GTestFocusPauseStarted = false;
 	// A client that loses its LAN host is returned to the default map as a
 	// standalone world by the engine. Remember the networked session so that
 	// world can leave with a clear marker (proof mode) or tell the player
@@ -2087,6 +2089,15 @@ void AWS2PlayerController::BeginPlay()
 	Super::BeginPlay();
 	if (IsLocalController())
 	{
+#if PLATFORM_ANDROID
+		// Android receives no game-thread ticks while suspended: the app event
+		// manager runs the background callback before the suspension and the
+		// foreground callback when the activity is active again.
+		AppBackgroundDelegateHandle = FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddUObject(
+			this, &AWS2PlayerController::HandleAppBackgrounded);
+		AppForegroundDelegateHandle = FCoreDelegates::ApplicationHasEnteredForegroundDelegate.AddUObject(
+			this, &AWS2PlayerController::HandleAppForegrounded);
+#endif
 		WS2Settings::ApplyColorVision();
 		WS2VideoOptions::ApplySavedPixelFilter();
 		if (UWS2UpdateService* Updates = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWS2UpdateService>() : nullptr)
@@ -2279,6 +2290,13 @@ void AWS2PlayerController::BeginPlay()
 		NetVerifyWindow, GetPawn() ? *GetPawn()->GetName() : TEXT("none")));
 	int32 PauseVerifyRequest = 0;
 	bPauseVerify = FParse::Value(FCommandLine::Get(), TEXT("ws2pausetest="), PauseVerifyRequest) && PauseVerifyRequest > 0;
+	bFocusPauseProof = IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("ws2focuspauseproof"));
+	if (bFocusPauseProof)
+	{
+		// The proof window is offscreen and has no reliable focus; the proof
+		// drives the background and foreground state explicitly.
+		WS2FocusPause::SetForegroundOverrideForProof(1);
+	}
 	if (IsLocalController() && GetNetMode() == NM_Client)
 	{
 		GPendingManualLanTarget.Reset();
@@ -2298,7 +2316,7 @@ void AWS2PlayerController::BeginPlay()
 	int32 StartupCoopProof = 0;
 	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
 	const bool bCanRejoin = IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && !Reconnect->GetAddress().IsEmpty();
-	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bRunOutcomeProof
+	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bFocusPauseProof || bRunOutcomeProof
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lobbyproof"))
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
 		|| !GPendingManualLanTarget.IsEmpty()
@@ -2380,6 +2398,11 @@ void AWS2PlayerController::BeginPlay()
 	if (bPauseVerify && !GTestPauseStarted)
 	{
 		GTestPauseStarted = true;
+		StartSolo(TEXT("leonidas"), TEXT("kurpark"));
+	}
+	if (bFocusPauseProof && !GTestFocusPauseStarted)
+	{
+		GTestFocusPauseStarted = true;
 		StartSolo(TEXT("leonidas"), TEXT("kurpark"));
 	}
 }
@@ -2634,6 +2657,7 @@ void AWS2PlayerController::Tick(float DeltaSeconds)
 	UpdateShopIntermissionNetProof(NetState);
 	UpdateNetVerify(DeltaSeconds);
 	UpdatePauseVerify();
+	UpdateFocusPauseProof();
 	if (!LocatorScreenshotName.IsEmpty())
 	{
 		CaptureLocalPlayerMarker(NetState);
@@ -7126,17 +7150,62 @@ void AWS2PlayerController::TogglePause()
 	ShowPause();
 }
 
-void AWS2PlayerController::TickFocusPause()
+bool AWS2PlayerController::IsFocusPauseDisabled() const
 {
 	if (!IsLocalController() || bNetVerify)
 	{
-		return;
+		return true;
 	}
 	// Proof runs are often driven from a terminal or a background process; a
 	// focus loss must not freeze the wave they are measuring.
 	static const bool bNoFocusPause = FParse::Param(FCommandLine::Get(), TEXT("ws2nofocuspause"))
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2campaignproof"));
-	if (bNoFocusPause)
+	return bNoFocusPause;
+}
+
+void AWS2PlayerController::TryFocusPause(bool bForceBackground)
+{
+	if (IsFocusPauseDisabled() || bPausedForFocusLoss)
+	{
+		return;
+	}
+	const AWS2GameState* State = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	const bool bRunActive = State && State->bRunStarted && State->Outcome == EWS2RunOutcome::InProgress;
+	const bool bForeground = bForceBackground ? false : WS2FocusPause::IsApplicationForeground();
+	if (WS2FocusPause::ShouldPause(bForeground, GetNetMode() == NM_Standalone,
+		bRunActive, PauseWidget.IsValid(), bMenuVisible))
+	{
+		TogglePause();
+		// Only a menu that actually opened belongs to the focus loss.
+		bPausedForFocusLoss = PauseWidget.IsValid();
+		bPausedByAppBackground = bForceBackground && bPausedForFocusLoss;
+	}
+}
+
+void AWS2PlayerController::HandleAppBackgrounded()
+{
+	// The app enters the background before the engine suspends it. Pause now:
+	// no game-thread tick runs while the app is suspended.
+	TryFocusPause(true);
+}
+
+void AWS2PlayerController::HandleAppForegrounded()
+{
+	if (!bPausedForFocusLoss)
+	{
+		return;
+	}
+	bPausedForFocusLoss = false;
+	bPausedByAppBackground = false;
+	if (PauseWidget.IsValid())
+	{
+		HidePause();
+	}
+}
+
+void AWS2PlayerController::TickFocusPause()
+{
+	if (IsFocusPauseDisabled())
 	{
 		return;
 	}
@@ -7146,27 +7215,24 @@ void AWS2PlayerController::TickFocusPause()
 		{
 			// The player closed the menu himself; nothing left to resume.
 			bPausedForFocusLoss = false;
+			bPausedByAppBackground = false;
 			return;
 		}
-		if (WS2FocusPause::ShouldResume(FApp::HasFocus(), true))
+		// The app background callback pauses before the app is suspended. Only
+		// the matching foreground callback lifts that pause; polling here could
+		// still see the old foreground state before the suspension arrives.
+		if (bPausedByAppBackground)
+		{
+			return;
+		}
+		if (WS2FocusPause::ShouldResume(WS2FocusPause::IsApplicationForeground(), true))
 		{
 			bPausedForFocusLoss = false;
 			HidePause();
 		}
 		return;
 	}
-	const AWS2GameState* State = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
-	const bool bRunActive = State && State->bRunStarted && State->Outcome == EWS2RunOutcome::InProgress;
-	// FApp::HasFocus() uses the platform foreground query on desktop and falls
-	// back to true on Android, where FPlatformApplicationMisc::IsThisApplicationForeground()
-	// is not implemented and raises a fatal error.
-	if (WS2FocusPause::ShouldPause(FApp::HasFocus(), GetNetMode() == NM_Standalone,
-		bRunActive, PauseWidget.IsValid(), bMenuVisible))
-	{
-		TogglePause();
-		// Only a menu that actually opened belongs to the focus loss.
-		bPausedForFocusLoss = PauseWidget.IsValid();
-	}
+	TryFocusPause(false);
 }
 
 void AWS2PlayerController::ShowPause()
@@ -7870,6 +7936,277 @@ void AWS2PlayerController::UpdatePauseVerify()
 	}
 }
 
+void AWS2PlayerController::UpdateFocusPauseProof()
+{
+	if (!bFocusPauseProof)
+	{
+		return;
+	}
+	AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	AWS2PlayerPawn* ProofPawn = GetPawn<AWS2PlayerPawn>();
+	const double Now = FPlatformTime::Seconds();
+	const auto LogProof = [this](const FString& Line)
+	{
+		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Line);
+		TraceNet(Line);
+	};
+	const auto FindCrowd = [this]() -> const AWS2Crowd*
+	{
+		const TActorIterator<AWS2Crowd> It(GetWorld());
+		if (It)
+		{
+			return *It;
+		}
+		return nullptr;
+	};
+	const auto FindEnemy = [](const AWS2Crowd* Crowd, uint64 Life) -> const AWS2Crowd::FEnemy*
+	{
+		if (!Crowd)
+		{
+			return nullptr;
+		}
+		for (const AWS2Crowd::FEnemy& Enemy : Crowd->GetEnemies())
+		{
+			if (Enemy.bAlive && Enemy.Life == Life)
+			{
+				return &Enemy;
+			}
+		}
+		return nullptr;
+	};
+
+	if (FocusPauseProofStage == 0)
+	{
+		if (!NetState || !NetState->bRunStarted || NetState->Outcome != EWS2RunOutcome::InProgress
+			|| bMenuVisible || PauseWidget.IsValid() || !ProofPawn || ProofPawn->Hp <= 0.f)
+		{
+			return;
+		}
+		if (NetState->AliveEnemies < 3 || NetState->WaveTimeLeft <= 12.f)
+		{
+			FocusPauseProofWall = 0.0;
+			return;
+		}
+		if (FocusPauseProofWall <= 0.0)
+		{
+			FocusPauseProofWall = Now;
+			return;
+		}
+		if (Now - FocusPauseProofWall < 2.0)
+		{
+			return;
+		}
+		const AWS2Crowd* Crowd = FindCrowd();
+		const AWS2Crowd::FEnemy* Anchor = nullptr;
+		const AWS2Crowd::FEnemy* Fallback = nullptr;
+		if (Crowd)
+		{
+			for (const AWS2Crowd::FEnemy& Enemy : Crowd->GetEnemies())
+			{
+				if (!Enemy.bAlive)
+				{
+					continue;
+				}
+				if (!Fallback)
+				{
+					Fallback = &Enemy;
+				}
+				if (!Enemy.bBoss && Enemy.Speed > 0.f)
+				{
+					Anchor = &Enemy;
+					break;
+				}
+			}
+		}
+		if (!Anchor)
+		{
+			Anchor = Fallback;
+		}
+		if (!Anchor)
+		{
+			FocusPauseProofWall = 0.0;
+			return;
+		}
+		FocusPauseProofWorld = GetWorld()->GetTimeSeconds();
+		FocusPauseProofWaveTime = NetState->WaveTimeLeft;
+		FocusPauseProofWave = NetState->Wave;
+		FocusPauseProofPawn = ProofPawn->GetActorLocation();
+		FocusPauseProofHp = ProofPawn->Hp;
+		FocusPauseProofAlive = NetState->AliveEnemies;
+		FocusPauseProofKills = NetState->Kills;
+		FocusPauseProofEnemyLife = Anchor->Life;
+		FocusPauseProofEnemyPos = Anchor->Pos;
+		FocusPauseProofEnemyHp = Anchor->Hp;
+		LogProof(FString::Printf(
+			TEXT("FOCUSPAUSE BASELINE world=%.3f wave=%d waveTime=%.3f hp=%.2f alive=%d kills=%d pawn=%s enemy=(%.1f,%.1f) enemyHp=%.2f"),
+			FocusPauseProofWorld, FocusPauseProofWave, FocusPauseProofWaveTime, FocusPauseProofHp,
+			FocusPauseProofAlive, FocusPauseProofKills, *FocusPauseProofPawn.ToCompactString(),
+			FocusPauseProofEnemyPos.X, FocusPauseProofEnemyPos.Y, FocusPauseProofEnemyHp));
+		// Simulate the Android background callback: the app enters the background
+		// before the engine suspends the game thread.
+		WS2FocusPause::SetForegroundOverrideForProof(0);
+		HandleAppBackgrounded();
+		LogProof(FString::Printf(TEXT("FOCUSPAUSE BACKGROUND paused=%d widget=%d focusLoss=%d appCallback=%d"),
+			UGameplayStatics::IsGamePaused(this) ? 1 : 0, PauseWidget.IsValid() ? 1 : 0,
+			bPausedForFocusLoss ? 1 : 0, bPausedByAppBackground ? 1 : 0));
+		FocusPauseProofBackgroundWall = Now;
+		FocusPauseProofStage = 1;
+		return;
+	}
+
+	if (FocusPauseProofStage == 1)
+	{
+		if (Now - FocusPauseProofBackgroundWall < 0.25)
+		{
+			return;
+		}
+		const AWS2Crowd::FEnemy* Anchor = FindEnemy(FindCrowd(), FocusPauseProofEnemyLife);
+		FocusPauseProofHoldWall = Now;
+		FocusPauseProofHoldWorld = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		FocusPauseProofHoldWaveTime = NetState ? NetState->WaveTimeLeft : 0.f;
+		FocusPauseProofHoldPawn = ProofPawn ? ProofPawn->GetActorLocation() : FVector::ZeroVector;
+		FocusPauseProofHoldHp = ProofPawn ? ProofPawn->Hp : 0.f;
+		FocusPauseProofHoldAlive = NetState ? NetState->AliveEnemies : -1;
+		FocusPauseProofHoldKills = NetState ? NetState->Kills : -1;
+		FocusPauseProofHoldEnemyPos = Anchor ? Anchor->Pos : FVector2D::ZeroVector;
+		FocusPauseProofHoldEnemyHp = Anchor ? Anchor->Hp : 0.f;
+		FocusPauseProofHoldEnemySeen = Anchor != nullptr;
+		LogProof(FString::Printf(
+			TEXT("FOCUSPAUSE SETTLED paused=%d widget=%d focusLoss=%d appCallback=%d world=%.3f waveTime=%.3f hp=%.2f alive=%d kills=%d enemy=(%.1f,%.1f) enemySeen=%d"),
+			UGameplayStatics::IsGamePaused(this) ? 1 : 0, PauseWidget.IsValid() ? 1 : 0, bPausedForFocusLoss ? 1 : 0,
+			bPausedByAppBackground ? 1 : 0, FocusPauseProofHoldWorld, FocusPauseProofHoldWaveTime, FocusPauseProofHoldHp,
+			FocusPauseProofHoldAlive, FocusPauseProofHoldKills, FocusPauseProofHoldEnemyPos.X, FocusPauseProofHoldEnemyPos.Y,
+			Anchor ? 1 : 0));
+		FocusPauseProofStage = 2;
+		return;
+	}
+
+	if (FocusPauseProofStage == 2)
+	{
+		if (Now - FocusPauseProofHoldWall < 4.0)
+		{
+			return;
+		}
+		const float WorldDelta = GetWorld() ? GetWorld()->GetTimeSeconds() - FocusPauseProofHoldWorld : 99.f;
+		const float WaveDelta = NetState ? FMath::Abs(NetState->WaveTimeLeft - FocusPauseProofHoldWaveTime) : 99.f;
+		const float PawnDelta = ProofPawn ? static_cast<float>(FVector::Dist(ProofPawn->GetActorLocation(), FocusPauseProofHoldPawn)) : 99.f;
+		const float HpDelta = ProofPawn ? FMath::Abs(ProofPawn->Hp - FocusPauseProofHoldHp) : 99.f;
+		const AWS2Crowd::FEnemy* Anchor = FindEnemy(FindCrowd(), FocusPauseProofEnemyLife);
+		const float EnemyDelta = Anchor ? static_cast<float>(FVector2D::Distance(Anchor->Pos, FocusPauseProofHoldEnemyPos)) : -1.f;
+		const float EnemyHpDelta = Anchor ? FMath::Abs(Anchor->Hp - FocusPauseProofHoldEnemyHp) : 99.f;
+		const bool bPausedNow = UGameplayStatics::IsGamePaused(this);
+		const bool bHoldPaused = bPausedNow && PauseWidget.IsValid() && bPausedForFocusLoss && bPausedByAppBackground
+			&& ProofPawn && ProofPawn->Hp > 0.f;
+		// The pause applies from the next frame on; one transition frame can
+		// still tick. The settled snapshot is taken after that frame.
+		const bool bHoldStartFrozen = FMath::Abs(FocusPauseProofHoldWorld - FocusPauseProofWorld) < 0.01f
+			&& FMath::Abs(FocusPauseProofHoldWaveTime - FocusPauseProofWaveTime) < 0.01f
+			&& FVector::Dist(FocusPauseProofHoldPawn, FocusPauseProofPawn) < 0.01f
+			&& FMath::Abs(FocusPauseProofHoldHp - FocusPauseProofHp) < 0.01f;
+		const bool bHoldFrozen = WorldDelta < 0.01f && WaveDelta < 0.01f && PawnDelta < 0.01f
+			&& HpDelta < 0.01f && FocusPauseProofHoldEnemySeen && EnemyDelta >= 0.f && EnemyDelta < 0.01f
+			&& EnemyHpDelta < 0.01f && NetState && NetState->AliveEnemies == FocusPauseProofHoldAlive
+			&& NetState->Kills == FocusPauseProofHoldKills;
+		FocusPauseProofHoldOk = bHoldPaused && bHoldStartFrozen && bHoldFrozen;
+		LogProof(FString::Printf(
+			TEXT("FOCUSPAUSE HOLD paused=%d widget=%d focusLoss=%d appCallback=%d worldDelta=%.3f waveDelta=%.3f pawnDelta=%.3f enemyDelta=%.3f hpDelta=%.3f enemyHpDelta=%.3f alive=%d kills=%d enemySeen=%d startFrozen=%d"),
+			bPausedNow ? 1 : 0, PauseWidget.IsValid() ? 1 : 0, bPausedForFocusLoss ? 1 : 0,
+			bPausedByAppBackground ? 1 : 0, WorldDelta, WaveDelta, PawnDelta, EnemyDelta, HpDelta, EnemyHpDelta,
+			NetState ? NetState->AliveEnemies : -1, NetState ? NetState->Kills : -1, Anchor ? 1 : 0, bHoldStartFrozen ? 1 : 0));
+		LogProof(FString::Printf(TEXT("FOCUSPAUSE HOLD RESULT hold=%s"), FocusPauseProofHoldOk ? TEXT("PASS") : TEXT("FAIL")));
+		// App returns to the foreground: the engine fires the foreground callback.
+		WS2FocusPause::SetForegroundOverrideForProof(1);
+		HandleAppForegrounded();
+		FocusPauseProofResumeWall = Now;
+		LogProof(FString::Printf(TEXT("FOCUSPAUSE FOREGROUND paused=%d widget=%d focusLoss=%d"),
+			UGameplayStatics::IsGamePaused(this) ? 1 : 0, PauseWidget.IsValid() ? 1 : 0, bPausedForFocusLoss ? 1 : 0));
+		FocusPauseProofStage = 3;
+		return;
+	}
+
+	if (FocusPauseProofStage == 3)
+	{
+		if (Now - FocusPauseProofResumeWall < 1.4)
+		{
+			return;
+		}
+		const double PostResumeElapsed = Now - FocusPauseProofResumeWall;
+		const float CurrentWorld = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		const float WorldDelta = CurrentWorld - FocusPauseProofWorld;
+		const float WaveDecrease = NetState ? FocusPauseProofWaveTime - NetState->WaveTimeLeft : 0.f;
+		const bool bResumed = !UGameplayStatics::IsGamePaused(this) && !PauseWidget.IsValid() && !bPausedForFocusLoss
+			&& !bPausedByAppBackground;
+		const bool bAlive = ProofPawn && ProofPawn->Hp > 0.f && NetState && NetState->Outcome == EWS2RunOutcome::InProgress;
+		const AWS2Crowd::FEnemy* Anchor = FindEnemy(FindCrowd(), FocusPauseProofEnemyLife);
+		const float EnemyDelta = Anchor ? static_cast<float>(FVector2D::Distance(Anchor->Pos, FocusPauseProofHoldEnemyPos)) : -1.f;
+		const bool bEnemiesActive = EnemyDelta > 0.05f
+			|| (NetState && (NetState->Kills != FocusPauseProofHoldKills || NetState->AliveEnemies != FocusPauseProofHoldAlive));
+		const bool bWorldAdvanced = WorldDelta > 0.4f && WorldDelta <= PostResumeElapsed + 0.75f;
+		const bool bWaveAdvanced = NetState && NetState->Wave == FocusPauseProofWave
+			&& WaveDecrease > 0.2f && WaveDecrease <= PostResumeElapsed + 0.75f;
+		FocusPauseProofResumeOk = bResumed && bAlive && bEnemiesActive && bWorldAdvanced && bWaveAdvanced;
+		LogProof(FString::Printf(
+			TEXT("FOCUSPAUSE RESUME paused=%d widget=%d focusLoss=%d worldDelta=%.3f postResume=%.3f waveDecrease=%.3f enemyDelta=%.3f enemySeen=%d hp=%.2f alive=%d kills=%d"),
+			UGameplayStatics::IsGamePaused(this) ? 1 : 0, PauseWidget.IsValid() ? 1 : 0, bPausedForFocusLoss ? 1 : 0,
+			WorldDelta, PostResumeElapsed, WaveDecrease, EnemyDelta, Anchor ? 1 : 0,
+			ProofPawn ? ProofPawn->Hp : 0.f, NetState ? NetState->AliveEnemies : -1, NetState ? NetState->Kills : -1));
+		LogProof(FString::Printf(TEXT("FOCUSPAUSE RESUME RESULT resume=%s"), FocusPauseProofResumeOk ? TEXT("PASS") : TEXT("FAIL")));
+		// Desktop path: a lost window focus is found by polling in TickFocusPause.
+		FocusPauseProofPollWorld = CurrentWorld;
+		WS2FocusPause::SetForegroundOverrideForProof(0);
+		FocusPauseProofPollLossWall = Now;
+		LogProof(TEXT("FOCUSPAUSE POLL LOSS override=background"));
+		FocusPauseProofStage = 4;
+		return;
+	}
+
+	if (FocusPauseProofStage == 4)
+	{
+		if (Now - FocusPauseProofPollLossWall < 1.0)
+		{
+			return;
+		}
+		const float PollWorldDelta = (GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) - FocusPauseProofPollWorld;
+		const bool bPollPaused = UGameplayStatics::IsGamePaused(this) && PauseWidget.IsValid()
+			&& bPausedForFocusLoss && !bPausedByAppBackground;
+		const bool bPollFrozen = PollWorldDelta < 0.5f;
+		FocusPauseProofPollOk = bPollPaused && bPollFrozen;
+		LogProof(FString::Printf(
+			TEXT("FOCUSPAUSE POLL HOLD paused=%d widget=%d focusLoss=%d appCallback=%d worldDelta=%.3f result=%s"),
+			UGameplayStatics::IsGamePaused(this) ? 1 : 0, PauseWidget.IsValid() ? 1 : 0,
+			bPausedForFocusLoss ? 1 : 0, bPausedByAppBackground ? 1 : 0, PollWorldDelta,
+			FocusPauseProofPollOk ? TEXT("PASS") : TEXT("FAIL")));
+		WS2FocusPause::SetForegroundOverrideForProof(1);
+		FocusPauseProofPollResumeWall = Now;
+		FocusPauseProofPollResumeWorld = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		FocusPauseProofStage = 5;
+		return;
+	}
+
+	if (FocusPauseProofStage == 5)
+	{
+		if (Now - FocusPauseProofPollResumeWall < 1.0)
+		{
+			return;
+		}
+		const double PostPollElapsed = Now - FocusPauseProofPollResumeWall;
+		const float PollResumeDelta = (GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) - FocusPauseProofPollResumeWorld;
+		const bool bPollResumed = !UGameplayStatics::IsGamePaused(this) && !PauseWidget.IsValid() && !bPausedForFocusLoss;
+		const bool bPollAdvanced = PollResumeDelta > 0.3f && PollResumeDelta <= PostPollElapsed + 0.75f;
+		FocusPauseProofPollOk = FocusPauseProofPollOk && bPollResumed && bPollAdvanced;
+		const bool bPass = FocusPauseProofHoldOk && FocusPauseProofResumeOk && FocusPauseProofPollOk;
+		LogProof(FString::Printf(TEXT("FOCUSPAUSE POLL RESUME paused=%d widget=%d worldDelta=%.3f result=%s"),
+			UGameplayStatics::IsGamePaused(this) ? 1 : 0, PauseWidget.IsValid() ? 1 : 0, PollResumeDelta,
+			FocusPauseProofPollOk ? TEXT("PASS") : TEXT("FAIL")));
+		LogProof(FString::Printf(TEXT("FOCUSPAUSE RESULT %s hold=%s resume=%s poll=%s"),
+			bPass ? TEXT("PASS") : TEXT("FAIL"), FocusPauseProofHoldOk ? TEXT("PASS") : TEXT("FAIL"),
+			FocusPauseProofResumeOk ? TEXT("PASS") : TEXT("FAIL"), FocusPauseProofPollOk ? TEXT("PASS") : TEXT("FAIL")));
+		WS2FocusPause::SetForegroundOverrideForProof(-1);
+		FocusPauseProofStage = 6;
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+	}
+}
+
 void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume)
 {
 	StopLanDiscovery();
@@ -8364,6 +8701,16 @@ void AWS2PlayerController::ShowClientLighting()
 
 void AWS2PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (AppBackgroundDelegateHandle.IsValid())
+	{
+		FCoreDelegates::ApplicationWillEnterBackgroundDelegate.Remove(AppBackgroundDelegateHandle);
+		AppBackgroundDelegateHandle.Reset();
+	}
+	if (AppForegroundDelegateHandle.IsValid())
+	{
+		FCoreDelegates::ApplicationHasEnteredForegroundDelegate.Remove(AppForegroundDelegateHandle);
+		AppForegroundDelegateHandle.Reset();
+	}
 	RemoveLanChat();
 	if (IsLocalController())
 	{

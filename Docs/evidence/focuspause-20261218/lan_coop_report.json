@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "runtime": "editor",
+  "executable": "D:\\Epic-Unreal\\UE_5.9\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe",
+  "port": 27833,
+  "limits": [
+    "Same machine, loopback and null renderer; no real WLAN or visual acceptance."
+  ],
+  "checks": {
+    "host_ordered": true,
+    "client_ordered": true,
+    "no_failure_marker": true
+  },
+  "pids": {
+    "host": 23028,
+    "client": 8672
+  }
+}

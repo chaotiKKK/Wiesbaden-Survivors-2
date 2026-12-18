@@ -1,3 +1,24 @@
+## Nach 1.1.43: Android-Fokus-Pause (18. Dezember 2026)
+
+Solo-Läufe pausieren auf Android bei App-Pause/Fokusverlust und laufen beim
+Zurückkehren ohne Zeitsprung weiter; die Figur stirbt im Hintergrund nicht.
+Details und Belege: [Docs/FocusPause-20261218.md](Docs/FocusPause-20261218.md).
+
+- `WS2FocusPause.cpp`/`WS2FocusPause.h`: `IsApplicationForeground()` (Desktop
+  `FApp::HasFocus()`, Android `FAppEventManager::IsGameInFocus() &&
+  !IsGamePaused()`).
+- `WS2PlayerController`: Android-Hintergrund-/Vordergrund-Callbacks pausieren
+  vor der Suspension und setzen danach fort; Desktop pollt weiter; Koop
+  (`NM_Standalone`-Prüfung) ruft nie `SetPause`. Proof `-ws2focuspauseproof`.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK`; Android-arm64-Shipping-C++/Link
+  erfolgreich (Gradle-APK-Schritt lokal nicht ausgeführt); Automation 124/124
+  `Success` inkl. `WS2.Menu.FocusLossPause`; Headless-Proof `FOCUSPAUSE RESULT
+  PASS hold=PASS resume=PASS poll=PASS` (4 s Pause: Welt/Welle/Spieler/Gegner/HP
+  unverändert, danach 1,319 s Weltzeit in 1,400 s Wandzeit); LAN-Loopback-Proof
+  Host+Client `pass: true`.
+- Grenzen: kein Android-Gerät/Emulator-Lauf für diese Änderung; veröffentlichte
+  1.1.43-Pakete, Tag `v1.1.43` und `Dist/Release-1.1.43` bleiben unverändert.
+
 ## Release 1.1.43 (17. Dezember 2026)
 
 Version 1.1.43 macht Effekte, Statusanzeigen, Untergründe und Kamera deutlich
@@ -702,7 +723,7 @@ dem alten Profil (`title_fixed_restored_saved.png`).
 
 **Grenzen:** Android nur auf diesem einen Gerät geprüft; kein vollständiger
 Wellenlauf, kein Android-LAN/Online über zwei Geräte, keine Leistungsmessung
-auf dem Telefon. Die Fokus-Pause unterbricht Solo-Läufe auf Android nicht.
+auf dem Telefon. Die Fokus-Pause unterbricht Solo-Läufe auf Android nicht (Stand 1.1.30; mit dem Quellstand nach 1.1.43 behoben, siehe [Docs/FocusPause-20261218.md](Docs/FocusPause-20261218.md)).
 Adreno-Vulkan meldet vorhandene Shader-/Pipeline-Warnungen, die das Spiel nicht
 mehr beenden. Windows-Automation (116 Tests) und Sichtbelege stammen vom
 Guardian-Fix vor dem Android-Startfix; der Fix selbst ändert nur die

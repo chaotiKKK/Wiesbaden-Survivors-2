@@ -1,0 +1,13 @@
+# Kommando: UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -game -RenderOffscreen -unattended -nosplash -NoLiveCoding -NoVSync -ForceRes -ResX=1280 -ResY=720 -ws2focuspauseproof -ws2trace=Build/proof_focuspause/trace.log
+[2026.12.18-03.12.48:269][896]LogWS2Net: Display: FOCUSPAUSE BASELINE world=3.829 wave=1 waveTime=16.174 hp=110.00 alive=8 kills=1 pawn=V(X=77.78, Y=77.78, Z=42.00) enemy=(1248.4,773.6) enemyHp=31.20
+[2026.12.18-03.12.48:279][896]LogWS2Net: Display: FOCUSPAUSE BACKGROUND paused=1 widget=1 focusLoss=1 appCallback=1
+[2026.12.18-03.12.48:522][962]LogWS2Net: Display: FOCUSPAUSE SETTLED paused=1 widget=1 focusLoss=1 appCallback=1 world=3.829 waveTime=16.174 hp=110.00 alive=8 kills=1 enemy=(1248.0,773.8) enemySeen=1
+[2026.12.18-03.12.52:523][ 89]LogWS2Net: Display: FOCUSPAUSE HOLD paused=1 widget=1 focusLoss=1 appCallback=1 worldDelta=-0.000 waveDelta=0.000 pawnDelta=0.000 enemyDelta=0.000 hpDelta=0.000 enemyHpDelta=0.000 alive=8 kills=1 enemySeen=1 startFrozen=1
+[2026.12.18-03.12.52:523][ 89]LogWS2Net: Display: FOCUSPAUSE HOLD RESULT hold=PASS
+[2026.12.18-03.12.52:524][ 89]LogWS2Net: Display: FOCUSPAUSE FOREGROUND paused=0 widget=0 focusLoss=0
+[2026.12.18-03.12.53:924][334]LogWS2Net: Display: FOCUSPAUSE RESUME paused=0 widget=0 focusLoss=0 worldDelta=1.319 postResume=1.400 waveDecrease=1.319 enemyDelta=142.850 enemySeen=1 hp=110.00 alive=12 kills=1
+[2026.12.18-03.12.53:924][334]LogWS2Net: Display: FOCUSPAUSE RESUME RESULT resume=PASS
+[2026.12.18-03.12.53:925][334]LogWS2Net: Display: FOCUSPAUSE POLL LOSS override=background
+[2026.12.18-03.12.54:924][611]LogWS2Net: Display: FOCUSPAUSE POLL HOLD paused=1 widget=1 focusLoss=1 appCallback=0 worldDelta=0.005 result=PASS
+[2026.12.18-03.12.55:925][863]LogWS2Net: Display: FOCUSPAUSE POLL RESUME paused=0 widget=0 worldDelta=0.997 result=PASS
+[2026.12.18-03.12.55:925][863]LogWS2Net: Display: FOCUSPAUSE RESULT PASS hold=PASS resume=PASS poll=PASS
