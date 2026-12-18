@@ -134,7 +134,7 @@ Android-Versionscode 60.
     Zeitlimits (Exit 124). Alle drei wurden einzeln mit frischem Profil und
     Exit 0 wiederholt; die Evidence stammt aus diesen Wiederholungen. Der
     Touch-Titel (`title_mobile`) wurde ebenfalls einzeln mit Exit 0 gefahren.
-- Evidence-Sammlung `Docs/Release/v1.1.43/evidence/` mit 86 Aufnahmen und
+- Evidence-Sammlung `Docs/Release/v1.1.43/evidence/` mit 88 Aufnahmen und
   11 Trace-Dateien, Index in `Docs/Release/v1.1.43/evidence/INDEX.md`.
 - Python-Gates grün: `package_windows_release.py --version 1.1.43 --verify`
   (`PASS` für Manifest, Runtime-ZIP, Debug-ZIP, Engine-Extras und `.sha256`),
@@ -164,8 +164,17 @@ Android-Versionscode 60.
   `topResumedActivity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`;
   `android/android_emulator_menu.png` (2400×1080) zeigt den Titelbildschirm mit
   „Wiesbaden Survivors 2“, „Einzelspieler“/„Mehrspieler“ und „Version 1.1.43“.
-  Ein Test auf einem realen ARM64-Telefon und eine gespielte Runde auf Android
-  waren umgebungsbedingt nicht möglich.
+  Mit `-gpu host` blieb der Emulator beim Laden der Arena hängen (Gast per
+  `adb` nicht mehr erreichbar, Prozess nicht beendbar). Mit `-gpu lavapipe`
+  (llvmpipe LLVM 21.1.2, Vulkan 1.4.318), Auflösung 1280×720 und
+  `-AllowSoftwareRendering` in `UECommandLine.txt` lief eine gespielte Runde
+  auf der AVD-Kopie `ws2-qa-116b` (Start `pid=5093`, `GameActivity`):
+  „Einzelspieler“ → Leonidas → Kurpark, Welle 1 mit Timer, Gegnern, LP und
+  Material, Bewegung per `input swipe`. `android/android_emulator_gameplay_1.png`
+  zeigt Welle 1 bei 16 s, 110/110 LP, 9 Gegnern und Material 46;
+  `android/android_emulator_gameplay_2.png` zeigt Welle 1 bei 10 s, 36/110 LP,
+  23 Gegner, 2 besiegt und Material 48. Logcat: 0 Treffer für Fatals/Abstürze.
+  Ein Test auf einem realen ARM64-Telefon war umgebungsbedingt nicht möglich.
 
 ## Finale Pakete
 
@@ -201,12 +210,15 @@ Die Android-ARM64-APK hat den Versionscode 60, das Paket
 
 - Die Android-APK wurde gebaut, signiert und verifiziert. Ein Test auf einem
   realen ARM64-Telefon war umgebungsbedingt nicht möglich (kein ADB-Gerät
-  angeschlossen); eine gespielte Runde auf Android ebenfalls nicht. Die
-  Ersatzprüfung im x86_64-Emulator belegt Installation, Start (1.1.43,
-  Versionscode 60, `arm64-v8a`) und mit Host-GPU die sichtbare Darstellung des
-  Titelbildschirms mit „Version 1.1.43“ (`traces/android_device_check.txt`,
-  `android/android_emulator_menu.png`). Ohne Host-GPU (Software-Emulator) fehlt
-  der Vulkan-Treiber (`android/android_emulator_launch.png`).
+  angeschlossen). Die Ersatzprüfung im x86_64-Emulator belegt Installation,
+  Start (1.1.43, Versionscode 60, `arm64-v8a`), den Titelbildschirm mit
+  „Version 1.1.43“ (`android/android_emulator_menu.png`) und mit
+  Software-Vulkan (`-gpu lavapipe`, `-AllowSoftwareRendering`) eine gespielte
+  Runde in Kurpark, Welle 1 (`android/android_emulator_gameplay_1.png`,
+  `android/android_emulator_gameplay_2.png`, `traces/android_device_check.txt`).
+  Der Host-GPU-Weg (`-gpu host`) blieb beim Laden der Arena hängen; ohne
+  Host-GPU und ohne `-AllowSoftwareRendering` meldet das Spiel „No Vulkan
+  driver found!“ (`android/android_emulator_launch.png`).
 - `Tools/validate_brandmauer_mod.py` meldet unabhängig von dieser Änderung
   fehlende vierstufige Tiers bei `brandmauer_schildstoss` und
   `brandmauer_ordnungsgewehr` (bestehende Brandmauer-Prüfung, nicht Teil der

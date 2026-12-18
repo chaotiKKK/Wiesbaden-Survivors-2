@@ -66,7 +66,7 @@ Version 1.1.43, Android-Versionscode 60.
   - Titel 16:9, Kamera und Bosse liefen im Parallel-Lauf nach bestandener
     Prüfung in den Zeitrahmen und wurden einzeln mit frischem Profil und
     Exit 0 wiederholt. Die Evidence stammt aus diesen Wiederholungen.
-- Evidence: 86 Aufnahmen und 11 Trace-Dateien in
+- Evidence: 88 Aufnahmen und 11 Trace-Dateien in
   [Docs/Release/v1.1.43/evidence/INDEX.md](evidence/INDEX.md).
 - Windows-Paket `WiesbadenSurvivors2-1.1.43.zip`: 479.187.535 Bytes, SHA-256
   `57C1C41C7FB5285FAFED390A76F5FABF51B1959F14A140D7935924B41A391619`;
@@ -89,8 +89,16 @@ Version 1.1.43, Android-Versionscode 60.
   startete das Spiel sichtbar: `pid=2996`, `topResumedActivity=...GameActivity`,
   Emulator-Log mit `VkInstance` für `WiesbadenSurvivors2` (`UnrealEngine5.9`)
   und GPU-Decompression-Pipeline; `android_emulator_menu.png` (2400×1080) zeigt
-  den Titelbildschirm mit „Version 1.1.43“. Ein Test auf einem realen Gerät
-  und eine gespielte Runde auf Android bleiben offen.
+  den Titelbildschirm mit „Version 1.1.43“. Beim Laden der Arena blieb der
+  Host-GPU-Emulator hängen (Gast per `adb` nicht mehr erreichbar, Prozess
+  nicht beendbar). Mit `-gpu lavapipe` (llvmpipe, Vulkan 1.4.318), 1280×720
+  und `-AllowSoftwareRendering` in `UECommandLine.txt` lief eine gespielte
+  Runde (AVD-Kopie `ws2-qa-116b`, `pid=5093`): Einzelspieler → Leonidas →
+  Kurpark, Welle 1 mit Timer, Gegnern, LP und Material, Bewegung per
+  `input swipe`. `android_emulator_gameplay_1.png` (Welle 1, 16 s, 110/110 LP,
+  9 Gegner) und `android_emulator_gameplay_2.png` (Welle 1, 10 s, 36/110 LP,
+  23 Gegner, 2 besiegt) zeigen Gameplay; Logcat 0 Fatals. Nur ein Test auf
+  einem realen ARM64-Gerät bleibt umgebungsbedingt offen.
 
 ## Veröffentlichung
 

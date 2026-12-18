@@ -60,8 +60,10 @@ Die Android-ARM64-APK für 1.1.43 wird separat als
 ist `41BFF1C69BDD5FBD95375BE8134F5025C35C159A7298FA773FFFF42BF4C1F83B`
 (322.948.091 Bytes, Versionscode 60, Paket `de.wiesbadensurvivors.ws2`,
 minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert; ein Test auf einem
-realen Gerät war nicht möglich (kein physisches ADB-Gerät). Im x86_64-Emulator mit
-Host-GPU erscheint der Titelbildschirm mit „Version 1.1.43“; Angaben zur Ersatzprüfung stehen in den Release-Notizen.
+realen Gerät war nicht möglich (kein physisches ADB-Gerät). Im x86_64-Emulator
+erscheint der Titelbildschirm mit „Version 1.1.43“, und mit Software-Vulkan
+(`-gpu lavapipe`, `-AllowSoftwareRendering`) lief eine gespielte Runde in Welle 1;
+Angaben zur Ersatzprüfung stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 

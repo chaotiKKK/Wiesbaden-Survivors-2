@@ -93,9 +93,17 @@ bzw. dieselbe finale Android-APK.
   `topResumedActivity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`,
   Emulator-Log mit `VkInstance ... WiesbadenSurvivors2 ... UnrealEngine5.9`
   und GPU-Decompression-Pipeline; `android/android_emulator_menu.png`
-  (2400×1080) zeigt den Titelbildschirm mit „Version 1.1.43“. Ein Test auf
-  einem realen ARM64-Telefon und eine gespielte Runde auf Android waren
-  umgebungsbedingt nicht möglich.
+  (2400×1080) zeigt den Titelbildschirm mit „Version 1.1.43“. Mit `-gpu host`
+  blieb der Emulator beim Laden der Arena hängen (Gast per `adb` nicht mehr
+  erreichbar, Prozess nicht beendbar). Mit `-gpu lavapipe` (llvmpipe, Vulkan
+  1.4.318), 1280×720 und `-AllowSoftwareRendering` in `UECommandLine.txt` lief
+  eine gespielte Runde: AVD-Kopie `ws2-qa-116b`, Start `pid=5093`,
+  `GameActivity`, „Einzelspieler“ → Leonidas → Kurpark, Welle 1.
+  `android/android_emulator_gameplay_1.png` zeigt Welle 1 bei 16 s, 110/110
+  LP, 9 Gegner, Material 46; `android/android_emulator_gameplay_2.png` zeigt
+  Welle 1 bei 10 s, 36/110 LP, 23 Gegner, 2 besiegt, Material 48 (Bewegung per
+  `input swipe`). Logcat: 0 Treffer für Fatals/Abstürze. Ein Test auf einem
+  realen ARM64-Telefon war umgebungsbedingt nicht möglich.
 - Python-Gates: `package_windows_release.py --version 1.1.43 --verify`,
   `--check-docs` (`DOC_ARTIFACTS_OK`), `--check-reproducible`
   (`REPRODUCIBLE_OK`), `check_android_release.py --version 1.1.43`
@@ -118,9 +126,11 @@ bzw. dieselbe finale Android-APK.
   Wand/Gebäude und Gassen Kurpark/Innenstadt.
 - `telegraph/`, `bosses/`, `hud/`: Regressionsnachweis aus diesem Quellstand.
 - `android/`: `android_emulator_launch.png` (Software-GPU, Unreal-Dialog „No
-  Vulkan driver found!“) und `android_emulator_menu.png` (Host-GPU,
-  Titelbildschirm mit „Version 1.1.43“) aus der Android-Ersatzprüfung im
-  x86_64-Emulator.
+  Vulkan driver found!“), `android_emulator_menu.png` (Host-GPU,
+  Titelbildschirm mit „Version 1.1.43“) sowie `android_emulator_gameplay_1.png`
+  und `android_emulator_gameplay_2.png` (Software-Vulkan mit
+  `-AllowSoftwareRendering`, Welle 1 in Kurpark) aus der Android-Ersatzprüfung
+  im x86_64-Emulator.
 - `traces/`: Trace-Auszüge der Proof-Läufe, der Automationstests sowie
   `giftblick_secondary_proof.txt` und `android_device_check.txt`.
 
