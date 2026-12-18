@@ -120,9 +120,28 @@ neuen Binär-Assets.
 
 ## Veröffentlichung
 
-Der Stand wird über `Tools/release_all.py --version 1.1.44` als Draft
-hochgeladen, per GitHub-API gegen Größe und SHA-256 geprüft und danach
-veröffentlicht; Einzelheiten und Logs werden nach dem Upload hier ergänzt.
+- Am 18. Dezember 2026 veröffentlicht (`publishedAt` 2026-12-18T20:14:56Z =
+  21:14:56 MEZ), `isDraft=false`, `isPrerelease=false`, GitHub-Release „Latest“.
+- Release-URL:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.44
+- Über `Tools/release_all.py` hochgeladen und mit der GitHub-API gegen Größe
+  und SHA-256 geprüft; acht Assets: Windows-x64-ZIP (479.329.333 Bytes),
+  Debug-Symbole (75.445.491), Engine-Extras (21.828.121), Android-ARM64-APK
+  (323.127.535), Delta 1.1.43 → 1.1.44 (101.894.213 Bytes, SHA-256
+  `288F22A5AE87643197DEEE395E06E2F9EB142678B2930751EA56C2002DD282DA`),
+  Windows-Sidecar (109), Android-Sidecar (111), `SHA256SUMS.txt` (220).
+- Der erste Upload-Versuch brach bei der Android-APK mit einem DNS-Fehler für
+  `uploads.github.com` ab; die Wiederaufnahme mit `--skip-build --skip-package
+  --skip-sim` lud die fehlenden Assets zum vorhandenen Draft nach und
+  veröffentlichte danach. Logs: `Build/release_all_1.1.44_publish_retry.log`
+  (`RELEASE_ALL_OK v1.1.44 published and verified (8 assets)`) und
+  `Build/release_all_1.1.44_verify.log`
+  (`RELEASE_ALL_OK verified published release v1.1.44`); erster Versuch
+  `Build/release_all_1.1.44_publish.log`. Die Logs liegen auch unter
+  `Docs/Release/v1.1.44/evidence/traces/publish.log`, `verify.log` und
+  `publish_attempt1_dns_failure.log`.
+- Tag `v1.1.44` zeigt auf Commit `81d6469` (Release-Doku und Evidence); dieser
+  Doku-Nachtrag zum Veröffentlichungsstatus verschiebt den Tag nicht.
 
 ## Bekannte Grenzen
 

@@ -1,0 +1,49 @@
+release v1.1.44  repo chaotiKKK/Wiesbaden-Survivors-2
+== preflight  1.1.44
+PASS  config  ProjectVersion=1.1.44 StoreVersion=61
+PASS  StoreVersion=61 is newer than 60 in the previous release
+PASS  tree clean, tag v1.1.44 on origin and at HEAD
+PASS  GitHub access: chaotiKKK/Wiesbaden-Survivors-2
+SKIP  build
+SKIP  package
+== delta package  1.1.44
+PASS  delta WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip (8 changed, 0 removed, 97.2 MiB)
+SKIP  update simulation
+== preflight publish  1.1.44
+PASS  tree still clean, tag v1.1.44 unchanged
+== assets  1.1.44
+PASS  8 assets prepared (955.2 MiB)
+== publish  1.1.44
+CREATE draft release v1.1.44 (notes: NOTIZEN.md)
+UPLOAD WiesbadenSurvivors2-1.1.44-Windows-x64.zip           479329333 bytes
+WAIT  upload still running: 30s elapsed (release_all_upload.log)
+WAIT  upload still running: 60s elapsed (release_all_upload.log)
+WAIT  upload still running: 90s elapsed (release_all_upload.log)
+WAIT  upload still running: 120s elapsed (release_all_upload.log)
+WAIT  upload still running: 150s elapsed (release_all_upload.log)
+WAIT  upload still running: 180s elapsed (release_all_upload.log)
+WAIT  upload still running: 210s elapsed (release_all_upload.log)
+WAIT  upload still running: 240s elapsed (release_all_upload.log)
+WAIT  upload still running: 270s elapsed (release_all_upload.log)
+WAIT  upload still running: 300s elapsed (release_all_upload.log)
+WAIT  upload still running: 330s elapsed (release_all_upload.log)
+WAIT  upload still running: 360s elapsed (release_all_upload.log)
+WAIT  upload still running: 390s elapsed (release_all_upload.log)
+WAIT  upload still running: 420s elapsed (release_all_upload.log)
+WAIT  upload still running: 450s elapsed (release_all_upload.log)
+WAIT  upload still running: 480s elapsed (release_all_upload.log)
+PASS  uploaded WiesbadenSurvivors2-1.1.44-Windows-x64.zip
+UPLOAD WiesbadenSurvivors2-1.1.44-Windows-x64.sha256        109 bytes
+PASS  uploaded WiesbadenSurvivors2-1.1.44-Windows-x64.sha256
+UPLOAD WiesbadenSurvivors2-1.1.44-Android-arm64.apk         323127535 bytes
+WAIT  upload still running: 30s elapsed (release_all_upload.log)
+WAIT  upload still running: 60s elapsed (release_all_upload.log)
+WAIT  upload still running: 90s elapsed (release_all_upload.log)
+WAIT  upload still running: 120s elapsed (release_all_upload.log)
+WAIT  upload still running: 150s elapsed (release_all_upload.log)
+WAIT  upload still running: 180s elapsed (release_all_upload.log)
+WAIT  upload still running: 210s elapsed (release_all_upload.log)
+WAIT  upload still running: 240s elapsed (release_all_upload.log)
+WAIT  upload still running: 270s elapsed (release_all_upload.log)
+WAIT  upload still running: 300s elapsed (release_all_upload.log)
+RELEASE_ALL_FAILED: upload WiesbadenSurvivors2-1.1.44-Android-arm64.apk failed (attempt 1/6): Post "https://uploads.github.com/repos/chaotiKKK/Wiesbaden-Survivors-2/releases/488399281/assets?label=&name=WiesbadenSurvivors2-1.1.44-Android-arm64.apk": dial tcp: lookup uploads.github.com: no such host

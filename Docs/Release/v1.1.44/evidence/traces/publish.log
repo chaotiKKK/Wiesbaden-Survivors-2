@@ -1,0 +1,73 @@
+release v1.1.44  repo chaotiKKK/Wiesbaden-Survivors-2
+== preflight  1.1.44
+PASS  config  ProjectVersion=1.1.44 StoreVersion=61
+PASS  StoreVersion=61 is newer than 60 in the previous release
+PASS  tree clean, tag v1.1.44 on origin and at HEAD
+PASS  GitHub access: chaotiKKK/Wiesbaden-Survivors-2
+SKIP  build
+SKIP  package
+== delta package  1.1.44
+PASS  delta WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip (8 changed, 0 removed, 97.2 MiB)
+SKIP  update simulation
+== preflight publish  1.1.44
+PASS  tree still clean, tag v1.1.44 unchanged
+== assets  1.1.44
+PASS  8 assets prepared (955.2 MiB)
+== publish  1.1.44
+PASS  release exists (draft): v1.1.44, 2 assets
+SKIP  WiesbadenSurvivors2-1.1.44-Windows-x64.zip           already uploaded (479329333 bytes)
+SKIP  WiesbadenSurvivors2-1.1.44-Windows-x64.sha256        already uploaded (109 bytes)
+UPLOAD WiesbadenSurvivors2-1.1.44-Android-arm64.apk         323127535 bytes
+WAIT  upload still running: 30s elapsed (release_all_upload.log)
+WAIT  upload still running: 60s elapsed (release_all_upload.log)
+WAIT  upload still running: 90s elapsed (release_all_upload.log)
+WAIT  upload still running: 120s elapsed (release_all_upload.log)
+WAIT  upload still running: 150s elapsed (release_all_upload.log)
+WAIT  upload still running: 180s elapsed (release_all_upload.log)
+WAIT  upload still running: 210s elapsed (release_all_upload.log)
+WAIT  upload still running: 240s elapsed (release_all_upload.log)
+WAIT  upload still running: 270s elapsed (release_all_upload.log)
+WAIT  upload still running: 300s elapsed (release_all_upload.log)
+WAIT  upload still running: 330s elapsed (release_all_upload.log)
+WAIT  upload still running: 360s elapsed (release_all_upload.log)
+PASS  uploaded WiesbadenSurvivors2-1.1.44-Android-arm64.apk
+UPLOAD WiesbadenSurvivors2-1.1.44-Android-arm64.sha256      111 bytes
+PASS  uploaded WiesbadenSurvivors2-1.1.44-Android-arm64.sha256
+UPLOAD WiesbadenSurvivors2-1.1.44-debug-symbols.zip         75445491 bytes
+WAIT  upload still running: 30s elapsed (release_all_upload.log)
+WAIT  upload still running: 60s elapsed (release_all_upload.log)
+WAIT  upload still running: 90s elapsed (release_all_upload.log)
+WAIT  upload still running: 120s elapsed (release_all_upload.log)
+PASS  uploaded WiesbadenSurvivors2-1.1.44-debug-symbols.zip
+UPLOAD WiesbadenSurvivors2-1.1.44-engine-extras.zip         21828121 bytes
+WAIT  upload still running: 30s elapsed (release_all_upload.log)
+WAIT  upload still running: 60s elapsed (release_all_upload.log)
+PASS  uploaded WiesbadenSurvivors2-1.1.44-engine-extras.zip
+UPLOAD SHA256SUMS.txt                                       220 bytes
+PASS  uploaded SHA256SUMS.txt
+UPLOAD WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip 101894213 bytes
+WAIT  upload still running: 30s elapsed (release_all_upload.log)
+WAIT  upload still running: 60s elapsed (release_all_upload.log)
+WAIT  upload still running: 90s elapsed (release_all_upload.log)
+PASS  uploaded WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip
+== verify draft  1.1.44
+PASS  WiesbadenSurvivors2-1.1.44-Windows-x64.zip           size=479329333 sha256=913d2671f360b9bc44dab3d43c4c642ca334f201165b9aa813c0815e7274eaaa
+PASS  WiesbadenSurvivors2-1.1.44-Windows-x64.sha256        size=109 sha256=a658c450f298b584d0925eae7a2b1b37e0134b452f9ff70717c7d690fbaa342d
+PASS  WiesbadenSurvivors2-1.1.44-Android-arm64.apk         size=323127535 sha256=2197ece29d47e9ccf99c3af5ae36bb718a3438217be37c277c70894ba960d665
+PASS  WiesbadenSurvivors2-1.1.44-Android-arm64.sha256      size=111 sha256=4877a25d901e8ef05b0d284247a4fea40b06baedb6c6b739fd969f0f13501795
+PASS  WiesbadenSurvivors2-1.1.44-debug-symbols.zip         size=75445491 sha256=ed5a0ebbf1a86882e937472854a1d61e66a783d8a75d89ebf9c005094633a9f6
+PASS  WiesbadenSurvivors2-1.1.44-engine-extras.zip         size=21828121 sha256=ec82cd6bb4d97d949b8b752c9fe360f1bec175884202e9e21dbbec71b6511815
+PASS  SHA256SUMS.txt                                       size=220 sha256=1743a12fe438d5a2fa718a8b9b54901c63c79bccec20af107a9e78b198ed4d4a
+PASS  WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip size=101894213 sha256=288f22a5ae87643197deee395e06e2f9eb142678b2930751ea56c2002dd282da
+PUBLISH v1.1.44
+PASS  release is public: v1.1.44
+== verify published  1.1.44
+PASS  WiesbadenSurvivors2-1.1.44-Windows-x64.zip           size=479329333 sha256=913d2671f360b9bc44dab3d43c4c642ca334f201165b9aa813c0815e7274eaaa
+PASS  WiesbadenSurvivors2-1.1.44-Windows-x64.sha256        size=109 sha256=a658c450f298b584d0925eae7a2b1b37e0134b452f9ff70717c7d690fbaa342d
+PASS  WiesbadenSurvivors2-1.1.44-Android-arm64.apk         size=323127535 sha256=2197ece29d47e9ccf99c3af5ae36bb718a3438217be37c277c70894ba960d665
+PASS  WiesbadenSurvivors2-1.1.44-Android-arm64.sha256      size=111 sha256=4877a25d901e8ef05b0d284247a4fea40b06baedb6c6b739fd969f0f13501795
+PASS  WiesbadenSurvivors2-1.1.44-debug-symbols.zip         size=75445491 sha256=ed5a0ebbf1a86882e937472854a1d61e66a783d8a75d89ebf9c005094633a9f6
+PASS  WiesbadenSurvivors2-1.1.44-engine-extras.zip         size=21828121 sha256=ec82cd6bb4d97d949b8b752c9fe360f1bec175884202e9e21dbbec71b6511815
+PASS  SHA256SUMS.txt                                       size=220 sha256=1743a12fe438d5a2fa718a8b9b54901c63c79bccec20af107a9e78b198ed4d4a
+PASS  WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip size=101894213 sha256=288f22a5ae87643197deee395e06e2f9eb142678b2930751ea56c2002dd282da
+RELEASE_ALL_OK  v1.1.44 published and verified (8 assets)

@@ -54,6 +54,17 @@ Kurzprotokolle (Traces) für die automatisierten und gerenderten Prüfungen.
   Der headless Emulator lieferte wegen eines GPU-/Screenshot-Hängers kein
   gerendertes Gameplay-PNG; kein Test auf einem realen ARM64-Telefon.
 
+## Veröffentlichung
+
+- `traces/publish.log`: Upload und Veröffentlichung des Drafts am 18. Dezember
+  2026 (`RELEASE_ALL_OK v1.1.44 published and verified (8 assets)`);
+  `traces/publish_attempt1_dns_failure.log`: erster Versuch mit DNS-Fehler bei
+  `uploads.github.com`, danach Wiederaufnahme mit den bereits vorhandenen
+  Windows-Assets.
+- `traces/verify.log`: unabhängige Prüfung der veröffentlichten GitHub-Release
+  mit `--verify-only` gegen Größe und SHA-256 aller acht Assets
+  (`RELEASE_ALL_OK verified published release v1.1.44`).
+
 ## Shipping-EXE 1.1.44
 
 - `traces/shipping_title.txt`: Titel-Proof gegen die finale Shipping-EXE

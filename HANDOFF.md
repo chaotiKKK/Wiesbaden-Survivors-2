@@ -65,9 +65,19 @@ blieben unverändert; keine neuen Binär-Assets.
   (alle Stufen `meetsTarget=1`, Empfehlung `EPISCH`), Audio (106 Trigger),
   QR `2ZR0-000H-WRAP`, Layout-Test; Links in
   [Docs/Release/v1.1.44/evidence/INDEX.md](Docs/Release/v1.1.44/evidence/INDEX.md).
-- **Veröffentlichung:** Upload, Prüfung und Veröffentlichung über
-  `Tools/release_all.py --version 1.1.44`; Status und Logs werden im
-  Nachtrag nach dem Upload ergänzt.
+- **Veröffentlicht:** Am 18. Dezember 2026 über `Tools/release_all.py`
+  veröffentlicht (`publishedAt` 2026-12-18T20:14:56Z = 21:14:56 MEZ,
+  `isDraft=false`, `isPrerelease=false`, GitHub „Latest“, acht Assets) und mit
+  `--verify-only` bestätigt (`RELEASE_ALL_OK verified published release
+  v1.1.44`); Logs `Build/release_all_1.1.44_publish_retry.log` und
+  `Build/release_all_1.1.44_verify.log`. Der erste Upload-Versuch scheiterte
+  bei der Android-APK an einem DNS-Fehler (`uploads.github.com`); die
+  Wiederaufnahme mit `--skip-build --skip-package --skip-sim` lud die
+  fehlenden Assets nach und veröffentlichte den Draft. Release-URL:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.44.
+  Tag `v1.1.44` zeigt auf Commit `81d6469ec641475a9cbd4d2dbec7b6d2586f039b`
+  (Release-Doku, Evidence-Index und Traces); dieser Nachtrag verschiebt den
+  Tag nicht.
 - **Grenzen:** Internet-Koop live über temporären Tunnel/öffentlichen
   UDP-Endpunkt belegt, kein dauerhaft gehosteter Relay; Firewall/UPnP des
   Windows-Servers per Mocks/Unit-Tests belegt; WARP-Proofs ohne physischen
