@@ -1,0 +1,115 @@
+WS2-DIAGNOSE-1
+Hinweis: Kompakter Diagnosebericht mit lokalen Logzeilen und Pfaden. Vor dem Weitergeben prüfen.
+[SYSTEM]
+Version=++UE5+Release-5.9-CL-60738873
+Plattform=WindowsEditor
+Build=Development
+Geraet=10.0.26300.1.768.64bit · AMD Ryzen AI 7 350 w/ Radeon 860M              
+ZeitUTC=2026-12-18 21:33 UTC
+[SITZUNG]
+Sitzungsmarker=SessionState.txt
+MarkerAktiv=1
+SitzungGestartet=2026-12-18 21:33 UTC
+LetzterAbsturz=keiner
+FPS=0,5
+BildMs=1845,8
+Qualitaet=HOCH
+AutoQualitaet=AN
+AktuellerLauf=Modus=STANDARD · Seed=0 · Welle=1
+[PROFIL]
+Spielstand=vorhanden
+BesteWelle=0
+BesteKills=0
+Runden=0
+GesamtKills=0
+BesteArena=-
+ArenaGeschafft=0
+EndlosBestwelle=0
+EndlosBestkills=0
+TagesDatum=-
+TagesBestwelle=0
+TagesBestkills=0
+TagesBestpunkte=0
+Bedrohungsstufe=0
+MeisterschaftXp=-
+ArenaMedaillen=-
+[LOG]
+[2026.12.18-21.33.31:068][  0]LogEngine: Onscreen warnings/messages are now DISABLED
+[2026.12.18-21.33.31:078][  0]r.VSync = "0"
+[2026.12.18-21.33.31:102][  1]LogWS2Cam: Display: CAMERA dolly band=calm alive=0 height=1627
+[2026.12.18-21.33.31:134][  1]LogSlate: Display: Synchronously lazy loading font file '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' with subface index 0 in Game thread.
+[2026.12.18-21.33.31:134][  1]LogSlate: Display: Took 0.000322 seconds to synchronously load lazily loaded font '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' (155K) on Game thread.
+[2026.12.18-21.33.31:135][  1]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' subface 0 in Game thread.
+[2026.12.18-21.33.31:135][  1]LogSlate: Display: Font face '../../../Engine/Content/Slate/Fonts/Roboto-Regular.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.18-21.33.31:142][  1]LogSlate: Display: Synchronously lazy loading font file '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Bold.ttf' with subface index 0 in Game thread.
+[2026.12.18-21.33.31:142][  1]LogSlate: Display: Took 0.000302 seconds to synchronously load lazily loaded font '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Bold.ttf' (66K) on Game thread.
+[2026.12.18-21.33.31:142][  1]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Bold.ttf' subface 0 in Game thread.
+[2026.12.18-21.33.31:142][  1]LogSlate: Display: Font face '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Bold.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.18-21.33.31:143][  1]LogSlate: Display: Synchronously lazy loading font file '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' with subface index 0 in Game thread.
+[2026.12.18-21.33.31:144][  1]LogSlate: Display: Took 0.000297 seconds to synchronously load lazily loaded font '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' (64K) on Game thread.
+[2026.12.18-21.33.31:144][  1]LogSlate: Display: Freetype font face in memory successfully created with synchronously loaded raw font file '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' subface 0 in Game thread.
+[2026.12.18-21.33.31:144][  1]LogSlate: Display: Font face '../../../../../WS2-FamilyFriendsBeta-1.1.23/Content/Data/Fonts/AtkinsonHyperlegibleNext-Regular.ttf' subface index 0 successfully added to font face map in Game thread.
+[2026.12.18-21.33.31:187][  2]LogWS2Cam: Display: CAMERA aim-lead active offset=41
+[2026.12.18-21.33.34:340][  8]LogWS2: Display: WS2 PERF t=3.2s arena=kurpark avg=2.5fps min=0.5fps enemies=0 peak=0 projectiles=0 wave=1
+[2026.12.18-21.33.34:340][  8]LogWS2: Display: WS2 RENDER meshes=28 bossMeshes=8 instances=0 bossInstances=0 mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral mat=/Game/Maps/L_Arena.L_Arena:PersistentLevel.WS2Crowd_0.InstancedStaticMeshComponent_0.MID_M_WS2CrowdVAT_0 color=(R=1.000000,G=1.000000,B=1.000000,A=1.000000) near=0 mid=0 far=0 avgDist=0 overlapPairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0 enemyShots=0 sample=none feedbackHits=0/0/0 feedbackVisible=0/0/0 feedbackPeak=0/0/0 enemyShotInstances=0/0
+[2026.12.18-21.33.34:341][  8]LogWS2: Display: WS2 SEPARATION pairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0
+[2026.12.18-21.33.34:341][  8]LogWS2: Display: WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026.12.18-21.33.34:341][  8]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_top path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/feedback2_options_desktop/shots/options_top.png
+[2026.12.18-21.33.34:342][  8]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_top_lowvision found=1 text="SEHHILFE-MODUS  ·  AUS" pos=(377.6,171.2) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.34:342][  8]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_top_flash found=1 text="Weniger Blitzen  ·  AUS" pos=(0.0,0.0) size=(0.0,0.0) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.35:969][  8]LogCore: Display: Tracing Screenshot "options_top" taken with size: 1280 x 720
+[2026.12.18-21.33.36:070][  8]LogAutomationController: Ignoring very large delta of 2.06 seconds in calls to FAutomationControllerManager::Tick() and not penalizing unresponsive tests
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebugger: No session instance selected. Defaulting to the local instance. | Instance: E379B12E4A7684B25D35ACAAD60A29A9 (Omenbert-31940).
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebugger: Session selection changed. Dropping connections not from this session. | Session: 944E370BF4BD428F9992387F5900E200 ()
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebugger: Establishing connection. | Session: 944E370BF4BD428F9992387F5900E200 | Instance: E379B12E4A7684B25D35ACAAD60A29A9 (Omenbert-31940).
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebuggerClient: Connection request received and accepted. | Session: 944E370BF4BD428F9992387F5900E200 | Instance: E379B12E4A7684B25D35ACAAD60A29A9 (Omenbert-31940).
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebugger: Connection accepted. | Session: 944E370BF4BD428F9992387F5900E200 | Instance: E379B12E4A7684B25D35ACAAD60A29A9 |
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebugger: Sending updated debug HUD settings. | Session: 944E370BF4BD428F9992387F5900E200 | Instance: E379B12E4A7684B25D35ACAAD60A29A9 |
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebugger: Received simple client info update. | Sender: C2A9400C4189333F666947AF6EE54DF6 
+[2026.12.18-21.33.36:085][  9]LogNiagaraDebuggerClient: Received updated DebugHUD settings. | Session: 944E370BF4BD428F9992387F5900E200 | Instance: E379B12E4A7684B25D35ACAAD60A29A9 (Omenbert-31940).
+[2026.12.18-21.33.36:085][  9]fx.Niagara.Debug.GlobalLoopTime = "0"
+[2026.12.18-21.33.36:917][ 14]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_accessibility path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/feedback2_options_desktop/shots/options_accessibility.png
+[2026.12.18-21.33.36:919][ 14]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_flash_row found=1 text="Weniger Blitzen  ·  AUS" pos=(377.6,393.3) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.36:919][ 14]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_flash_help found=1 text="Weniger Blitzen dämpft Vollbild-Blitze bei Treffern und der Laden-Schelle. Kamerawackeln dämpfst oder schaltest du unter BILD UND BEWEGUNG mit KAMERAEFFEKTE REDUZIERT oder AUS. Statusanzeigen am Bodenring haben feste Formen: Gift drei Punkte, Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei Balken." pos=(377.6,430.0) size=(506.2,90.0) viewport=1280x720 inside=1
+[2026.12.18-21.33.38:551][ 14]LogCore: Display: Tracing Screenshot "options_accessibility" taken with size: 1280 x 720
+[2026.12.18-21.33.38:649][ 14]LogAutomationController: Ignoring very large delta of 2.13 seconds in calls to FAutomationControllerManager::Tick() and not penalizing unresponsive tests
+[2026.12.18-21.33.39:445][ 20]LogWS2: Display: WS2 PERF t=8.4s arena=kurpark avg=2.4fps min=0.5fps enemies=0 peak=0 projectiles=0 wave=1
+[2026.12.18-21.33.39:445][ 20]LogWS2: Display: WS2 RENDER meshes=28 bossMeshes=8 instances=0 bossInstances=0 mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral mat=/Game/Maps/L_Arena.L_Arena:PersistentLevel.WS2Crowd_0.InstancedStaticMeshComponent_0.MID_M_WS2CrowdVAT_0 color=(R=1.000000,G=1.000000,B=1.000000,A=1.000000) near=0 mid=0 far=0 avgDist=0 overlapPairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0 enemyShots=0 sample=none feedbackHits=0/0/0 feedbackVisible=0/0/0 feedbackPeak=0/0/0 enemyShotInstances=0/0
+[2026.12.18-21.33.39:445][ 20]LogWS2: Display: WS2 SEPARATION pairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0
+[2026.12.18-21.33.39:445][ 20]LogWS2: Display: WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026.12.18-21.33.39:445][ 20]LogWS2: Display: WS2 screenshot requested: WS2_kurpark at 8.4s (arena=kurpark)
+[2026.12.18-21.33.39:447][ 20]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_motion path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/feedback2_options_desktop/shots/options_motion.png
+[2026.12.18-21.33.39:448][ 20]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_camera_row found=1 text="KAMERAEFFEKTE VOLL" pos=(377.6,399.1) size=(506.2,19.7) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.40:973][ 20]LogCore: Display: Tracing Screenshot "options_motion" taken with size: 1280 x 720
+[2026.12.18-21.33.41:902][ 26]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_autoquality path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/feedback2_options_desktop/shots/options_autoquality.png
+[2026.12.18-21.33.41:902][ 26]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_autoquality_row found=1 text="Auto-Qualität  ·  AN · ZIEL 60 FPS" pos=(377.6,393.3) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.41:902][ 26]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_autoquality_help found=1 text="Auto-Qualität hält ein Ziel von 60 FPS: Bei dauerhaft langsameren Bildern senkt sie Qualität und Effektdichte stufenweise (bis NIEDRIG/MINIMAL), bei viel Reserve hebt sie wieder an. Aus schaltet die Automatik; Qualität und Effektdichte bleiben dann fest." pos=(377.6,427.3) size=(506.2,72.0) viewport=1280x720 inside=1
+[2026.12.18-21.33.43:457][ 26]LogCore: Display: Tracing Screenshot "options_autoquality" taken with size: 1280 x 720
+[2026.12.18-21.33.43:574][ 26]LogAutomationController: Ignoring very large delta of 2.05 seconds in calls to FAutomationControllerManager::Tick() and not penalizing unresponsive tests
+[2026.12.18-21.33.44:416][ 32]LogWS2: Display: WS2 PERF t=13.3s arena=kurpark avg=2.4fps min=0.5fps enemies=0 peak=0 projectiles=0 wave=1
+[2026.12.18-21.33.44:416][ 32]LogWS2: Display: WS2 RENDER meshes=28 bossMeshes=8 instances=0 bossInstances=0 mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral mat=/Game/Maps/L_Arena.L_Arena:PersistentLevel.WS2Crowd_0.InstancedStaticMeshComponent_0.MID_M_WS2CrowdVAT_0 color=(R=1.000000,G=1.000000,B=1.000000,A=1.000000) near=0 mid=0 far=0 avgDist=0 overlapPairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0 enemyShots=0 sample=none feedbackHits=0/0/0 feedbackVisible=0/0/0 feedbackPeak=0/0/0 enemyShotInstances=0/0
+[2026.12.18-21.33.44:416][ 32]LogWS2: Display: WS2 SEPARATION pairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0
+[2026.12.18-21.33.44:416][ 32]LogWS2: Display: WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026.12.18-21.33.44:418][ 32]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_threat path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/feedback2_options_desktop/shots/options_threat.png
+[2026.12.18-21.33.44:419][ 32]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_threat_header found=1 text="BEDROHUNGSSTUFE" pos=(531.3,395.0) size=(198.7,28.0) viewport=1280x720 inside=1
+[2026.12.18-21.33.44:419][ 32]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_threat_button found=1 text="Bedrohungsstufe wechseln" pos=(377.6,429.6) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.44:420][ 32]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_threat_status found=1 text="Gewählt: NORMAL (Gegner-LP x1.00, Schaden x1.00, Tempo x1.00, XP +0%, Material +0%). Freigeschaltet bis: NORMAL (0 Medaillen).
+Meisterschaft: noch keine XP
+Weitere Stufen: 1 Medaille schaltet SCHWER frei, 3 Medaillen ALBTRAUM, 5 Medaillen MEISTER. Medaillen gibt es für Arena-Siege im Standardmodus (Bronze/Silber/Gold je Bedrohungsstufe)." pos=(377.6,466.3) size=(506.2,80.0) viewport=1280x720 inside=1
+[2026.12.18-21.33.45:817][ 32]LogCore: Display: Tracing Screenshot "options_threat" taken with size: 1280 x 720
+[2026.12.18-21.33.46:684][ 38]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_profile path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/feedback2_options_desktop/shots/options_profile.png
+[2026.12.18-21.33.46:684][ 38]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_profile_header found=1 text="SPIELSTAND" pos=(567.8,395.0) size=(125.7,28.0) viewport=1280x720 inside=1
+[2026.12.18-21.33.46:685][ 38]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_backup found=1 text="Sicherung jetzt erstellen" pos=(377.6,429.6) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.46:686][ 38]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_export found=1 text="Spielstand exportieren" pos=(377.6,466.3) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.46:686][ 38]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_import found=1 text="Spielstand importieren" pos=(377.6,502.9) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.46:687][ 38]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_profile_help found=1 text="Automatische Sicherungen entstehen nach jeder Runde (die letzten fünf bleiben erhalten). Der Export legt eine Datei unter Gespeichert/WS2/ProfileExport.ws2save an; Import liest genau diese Datei und legt vorher eine Sicherung an." pos=(377.6,560.6) size=(506.2,48.0) viewport=1280x720 inside=1
+[2026.12.18-21.33.48:157][ 38]LogCore: Display: Tracing Screenshot "options_profile" taken with size: 1280 x 720
+[2026.12.18-21.33.48:933][ 43]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_diagnose path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/feedback2_options_desktop/shots/options_diagnose.png
+[2026.12.18-21.33.48:934][ 43]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_diagnostics_export found=1 text="Diagnose exportieren" pos=(377.6,393.3) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-21.33.48:935][ 43]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_diagnostics_help found=1 text="Erstellt eine Textdatei mit System- und Sitzungsdaten (Version, Plattform, Sitzungsmarker, letzter Absturz), Profil/Fortschritt und den letzten Logzeilen unter Gespeichert/WS2/Diagnosebericht_JJJJMMTT-HHMMSS.txt. Der vollständige Pfad erscheint nach dem Export oben." pos=(377.6,428.6) size=(506.2,64.0) viewport=1280x720 inside=1
+[2026.12.18-21.33.50:679][ 43]LogCore: Display: Tracing Screenshot "options_diagnose" taken with size: 1280 x 720
+[2026.12.18-21.33.50:778][ 43]LogAutomationController: Ignoring very large delta of 2.46 seconds in calls to FAutomationControllerManager::Tick() and not penalizing unresponsive tests
+[2026.12.18-21.33.50:780][ 44]LogWS2: Display: WS2 PERF t=19.7s arena=kurpark avg=1.9fps min=0.5fps enemies=0 peak=0 projectiles=0 wave=1
+[2026.12.18-21.33.50:780][ 44]LogWS2: Display: WS2 RENDER meshes=28 bossMeshes=8 instances=0 bossInstances=0 mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral mat=/Game/Maps/L_Arena.L_Arena:PersistentLevel.WS2Crowd_0.InstancedStaticMeshComponent_0.MID_M_WS2CrowdVAT_0 color=(R=1.000000,G=1.000000,B=1.000000,A=1.000000) near=0 mid=0 far=0 avgDist=0 overlapPairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0 enemyShots=0 sample=none feedbackHits=0/0/0 feedbackVisible=0/0/0 feedbackPeak=0/0/0 enemyShotInstances=0/0
+[2026.12.18-21.33.50:780][ 44]LogWS2: Display: WS2 SEPARATION pairs=0 worstOverlap=0.00 fires=0 hits=0 kills=0
+[2026.12.18-21.33.50:780][ 44]LogWS2: Display: WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%

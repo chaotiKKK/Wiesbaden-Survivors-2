@@ -12,6 +12,7 @@
 #include "WS2CameraImpact.h"
 #include "WS2CameraImpactFilter.h"
 #include "WS2PackageTrace.h"
+#include "WS2DailyShare.h"
 #include "WS2RunModes.h"
 
 AWS2GameState::AWS2GameState()
@@ -140,6 +141,8 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, TotalRuns);
 	DOREPLIFETIME(AWS2GameState, BestEndlessWave);
 	DOREPLIFETIME(AWS2GameState, DailyBestWave);
+	DOREPLIFETIME(AWS2GameState, DailyBestKills);
+	DOREPLIFETIME(AWS2GameState, DailyBestScore);
 	DOREPLIFETIME(AWS2GameState, WaveCombatReport);
 }
 
@@ -153,6 +156,8 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.DailyDateKey = DailyDateKey;
 	OutState.BestEndlessWave = BestEndlessWave;
 	OutState.DailyBestWave = DailyBestWave;
+	OutState.DailyBestKills = DailyBestKills;
+	OutState.DailyBestScore = DailyBestScore;
 	OutState.Wave = Wave;
 	OutState.WaveTimeLeft = WaveTimeLeft;
 	OutState.Clock = WaveClock;
@@ -275,8 +280,10 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	}
 	else if (RunMode == EWS2RunMode::Daily)
 	{
-		OutState.MetaText = FString::Printf(TEXT("TÄGLICH %s  ·  Seed %d  ·  Heute Welle %d"),
-			DailyDateKey.IsEmpty() ? TEXT("UTC") : *DailyDateKey, RunSeed, FMath::Max(DailyBestWave, 0));
+		const int32 TodayScore = WS2RunModes::DailyScore(OutState.Wave, OutState.Kills);
+		OutState.MetaText = FString::Printf(TEXT("TÄGLICH %s  ·  Seed %d  ·  %s"),
+			DailyDateKey.IsEmpty() ? TEXT("UTC") : *DailyDateKey, RunSeed,
+			*WS2DailyShare::TodayBestLine(TodayScore, DailyBestScore));
 	}
 	else
 	{

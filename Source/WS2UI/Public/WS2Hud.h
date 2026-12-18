@@ -10,6 +10,7 @@ namespace WS2 { struct FWeaponDef; }
 
 class SBox;
 class SButton;
+class SEditableTextBox;
 class STextBlock;
 class SVerticalBox;
 class UTexture2D;
@@ -184,6 +185,7 @@ private:
 	TArray<TSharedPtr<SButton>> ShopFusionGoalButtons;
 	TSharedPtr<SButton> RestartRunButton;
 	TSharedPtr<SButton> LeaveRunButton;
+	TSharedPtr<SEditableTextBox> DailyCodeBox;
 
 	struct FShopCard
 	{
@@ -214,6 +216,7 @@ private:
 	FText BuildSummaryText() const;
 	FText FusionOverviewText() const;
 	FText ResultGoalText() const;
+	FString DailyShareCode() const;
 	FText ResultBestWeaponText() const;
 	FText HeroText() const;
 	FText WeaponText() const;

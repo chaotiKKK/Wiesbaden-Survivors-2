@@ -325,15 +325,21 @@ namespace WS2::WaveCadence
 
 		// a multi-arrival group. 2026-12-16 playtest: the opening waves doubled
 
-		// the spawn count and killed every real run before wave 3. Use a lower
+		// the spawn count and killed every real run before wave 3. 2026-12-18
 
-		// base for waves 1-4 (the pack multiplier still makes them denser than
+		// feedback: waves 1-4 still felt too dense and too few enemies died, so
 
-		// the old 69/72 runs) and restore the horde ramp from wave 6 on.
+		// the opening base drops from 16 to 8 picks (W1 16, W2 24, W3 32,
+
+		// W4 40) while wave 5 and later keep the full horde ramp and the
+
+		// weapons stay untouched. Packs still make these runs denser than the
+
+		// old legacy queues.
 
 		const int32 WaveIndex = FMath::Clamp(Wave, 1, CampaignWaves);
 
-		const int32 SoloCount = (WaveIndex <= 4 ? 16 : 32) + WaveIndex * 8;
+		const int32 SoloCount = (WaveIndex <= 4 ? 8 : 32) + WaveIndex * 8;
 
 		// Extra players gain a second starter weapon immediately. Feed the first
 
@@ -821,9 +827,13 @@ namespace WS2::WaveCadence
 
 		// Behind-schedule pulses need about twice the regular beat throughput.
 
-		// Seven stays a bounded group for placement, warnings and rendering.
+		// With the longer 0.42 s visibility lead the closing wave 16-19 pulse
 
-		return FMath::Min(7, BeatSize(Wave, BeatIndex) + 2);
+		// needs groups up to ten to still finish before the horn; ten stays a
+
+		// bounded group for placement, warnings and rendering.
+
+		return FMath::Min(10, BeatSize(Wave, BeatIndex) + 6);
 
 	}
 

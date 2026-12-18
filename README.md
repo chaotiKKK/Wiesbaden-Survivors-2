@@ -1,17 +1,18 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.44 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.45 für Windows und Android (lokaler Build, Veröffentlichung steht aus).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Windows-x64.zip)** · **[Android ARM64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.44/NOTIZEN.md)
+**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Windows-x64.zip)** · **[Android ARM64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.44](Docs/Release/v1.1.44/NOTIZEN.md)
 
-Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.44 den Endlosmodus und
-die tägliche Herausforderung mit eigenen Bestwerten, Boss-Telegramme und
-sichtbare Boss-Fähigkeiten mit Schildwall samt Schildring. Internet-Koop läuft
-per Einladungslink oder Code über ein Relay, dazu kommen Meisterschaftsziele,
-Bedrohungsstufen, Spielstand-Backups und Gerätewechsel, Lobby-Kick,
-Shop-Hilfe und Touch-Komfort. Alle Punkte aus 1.1.43 bleiben enthalten,
-darunter der Giftblick-Doppelstrahl und die Statusanzeigen. Details und
-Prüfsummen stehen in den [Release-Notizen](Docs/Release/v1.1.44/NOTIZEN.md).
+Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.45 einen lesbaren
+Android-Shop, der die Höhe füllt, synchrone Spawn-Vorankündigungen mit rund
+einer Sekunde Vorlauf, ausblendbare Einsteiger-Tipps, eine einstellbare
+HUD-Größe (80–140 %), leichtere erste Wellen und eine teilbare tägliche
+Herausforderung samt Diagnose-Export mit echten Logzeilen. Alle Punkte aus
+1.1.44 bleiben enthalten, darunter Endlosmodus, Boss-Fähigkeiten, Internet-Koop
+per Relay und alle früheren Verbesserungen. Details und Prüfsummen stehen in
+den [Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md); der Stand ist
+lokal gebaut und noch nicht veröffentlicht.
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -40,30 +41,32 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.44 (Windows und Android)
+### Release 1.1.45 (Windows und Android, lokaler Build)
 
-Die Windows-Archive in `Dist` sind der 1.1.44-Stand mit Endlosmodus, täglicher
-Herausforderung, Boss-Fähigkeiten samt sichtbarem Schild, Internet-Koop über
-Relay-Link sowie Meisterschaft, Backups, Lobby-Kick und Touch-Komfort.
-Änderungen, Downloadlinks und bekannte Einschränkungen stehen in den
-[Release-Notizen](Docs/Release/v1.1.44/NOTIZEN.md):
+Die Windows-Archive in `Dist` sind der 1.1.45-Stand mit lesbarem Android-Shop,
+synchronen Spawn-Vorankündigungen, ausblendbaren Einsteiger-Tipps, HUD-Größe
+80–140 %, leichteren Wellen 1–4 und teilbarer täglicher Herausforderung.
+Änderungen, Prüfungen und bekannte Einschränkungen stehen in den
+[Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md) und
+[Docs/Release-1.1.45.md](Docs/Release-1.1.45.md). Der Stand ist lokal gebaut
+und noch nicht veröffentlicht:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-913D2671F360B9BC44DAB3D43C4C642CA334F201165B9AA813C0815E7274EAAA  479329333  WiesbadenSurvivors2-1.1.44.zip
-ED5A0EBBF1A86882E937472854A1D61E66A783D8A75D89EBF9C005094633A9F6   75445491  WiesbadenSurvivors2-1.1.44-debug-symbols.zip
-EC82CD6BB4D97D949B8B752C9FE360F1BEC175884202E9E21DBBEC71B6511815   21828121  WiesbadenSurvivors2-1.1.44-engine-extras.zip
-502B73EC7E54A126F28FBEF7A985EE54AF6627FCB681EB173B506427C33412B4        319  WiesbadenSurvivors2-1.1.44.sha256
+082106F3D8ADFA8899D20FFCCC0E992ABAF6F935DD9C8E5447F1060AE99B01F3  479358056  WiesbadenSurvivors2-1.1.45.zip
+8A1D30B41FB158DABA3C94EB02B070E607EC775B2B7FB8831A3C15410BD1C60A   75883859  WiesbadenSurvivors2-1.1.45-debug-symbols.zip
+757860CA710D2B51CF201465992E745091B2A59615C6B3F6F69DD5721D2183D0   21828121  WiesbadenSurvivors2-1.1.45-engine-extras.zip
+CFB334298E21D5A1C7457811FAFE9393765C3CCD8650BE8CC619A9BF54C522EE        319  WiesbadenSurvivors2-1.1.45.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.44 wird separat als
-`WiesbadenSurvivors2-1.1.44-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `2197ECE29D47E9CCF99C3AF5AE36BB718A3438217BE37C277C70894BA960D665`
-(323.127.535 Bytes, Versionscode 61, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert und startet im
-x86_64-Emulator bis `GameActivity`; ein Test auf einem realen ARM64-Telefon
-war nicht möglich. Weitere Angaben stehen in den Release-Notizen.
+Die Android-ARM64-APK für 1.1.45 liegt als
+`WiesbadenSurvivors2-1.1.45-Android-arm64.apk` bereit. Ihre Prüfsumme ist
+`3AC8DFA28792DB8D698C937F5BC034E7CF9D8F58A3FD435FA3E7D804D9966AC2` (323.169.651
+Bytes, Versionscode 62, Paket
+`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36). Sie ist lokal gebaut und
+verifiziert, aber noch nicht veröffentlicht und nicht auf einem realen
+ARM64-Telefon getestet. Weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 

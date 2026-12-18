@@ -251,12 +251,12 @@ bool FWS2CatchUpTelegraphFeedbackTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The HUD names the closing block"),
 		FString(CatchUpTimerLabel()), FString(TEXT("SCHLUSSBLOCK \u00B7 LETZTE GEGNER")));
 	// One warning lead shared by the director, the crowd queue and the HUD.
-	TestTrue(TEXT("Wave beats warn for 0.64 s"),
-		FMath::IsNearlyEqual(WaveBeatLeadSeconds, 0.64f, 0.0001f));
-	TestTrue(TEXT("Catch-up beats warn for 0.24 s"),
-		FMath::IsNearlyEqual(CatchUpLeadSeconds, 0.24f, 0.0001f));
-	TestTrue(TEXT("Summoner and boss adds warn for 0.64 s"),
-		FMath::IsNearlyEqual(CrowdLeadSeconds, 0.64f, 0.0001f));
+	TestTrue(TEXT("Wave beats warn for 1.10 s"),
+		FMath::IsNearlyEqual(WaveBeatLeadSeconds, 1.10f, 0.0001f));
+	TestTrue(TEXT("Catch-up beats warn for 0.42 s"),
+		FMath::IsNearlyEqual(CatchUpLeadSeconds, 0.42f, 0.0001f));
+	TestTrue(TEXT("Summoner and boss adds warn for 0.85 s"),
+		FMath::IsNearlyEqual(CrowdLeadSeconds, 0.85f, 0.0001f));
 	TestTrue(TEXT("The filling centre grows toward the spawn"),
 		CoreRadius(50.f, 1.f) > CoreRadius(50.f, 0.f) && CoreRadius(50.f, 1.f) < 50.f);
 	TestEqual(TEXT("The HUD shows the exact spawn countdown"),

@@ -33,7 +33,7 @@ namespace WS2HudLayout
 	namespace Constants
 	{
 		constexpr float ShopDesktopWidth = 1180.f;
-		constexpr float ShopMobileWidth = 1500.f;
+		constexpr float ShopMobileWidth = 1400.f;
 		constexpr float ShopDesktopPadding = 24.f;
 		constexpr float ShopMobilePadding = 14.f;
 		constexpr float TopCardDesktopWidth = 460.f;

@@ -18,8 +18,12 @@ Runde.
   - `ZWEITWAFFE · Im Laden kaufen; sie kämpft automatisch mit` bzw.
     `ZWEITWAFFE · aktiv: <Name>`, sobald eine Zweitwaffe ausgerüstet ist.
 - Die Karte wird im oberen mittleren Stapel nur in Welle 1 angezeigt und
-  ausgeblendet, sobald der Laden offen ist oder ein Ergebnis vorliegt. Sie ist
-  nicht dauerhaft gespeichert und erscheint in jeder neuen Runde erneut.
+  ausgeblendet, sobald der Laden offen ist oder ein Ergebnis vorliegt.
+  Seit 1.1.45 hat sie den Knopf **„Tipp ausblenden“**: Ein Klick blendet sie
+  sofort aus und speichert `WS2.Interface/OnboardingHidden`; die Option
+  `EINSTEIGER-TIPPS · AN/AUS` schaltet sie wieder ein oder aus, und
+  „Auf Standard zurücksetzen“ löscht die Entscheidung. Vor 1.1.45 war die
+  Karte nicht dauerhaft gespeichert und erschien in jeder neuen Runde erneut.
 - `WS2HudStyle::FirstShopHint`: Im ersten Laden (`Welle 1`, kein Stufenaufstieg,
   noch keine Zweitwaffe) steht über den Angeboten:
   `ERSTER LADEN · Kauf eine Zweitwaffe oder ein Angebot. Mit Fertig geht es weiter.`

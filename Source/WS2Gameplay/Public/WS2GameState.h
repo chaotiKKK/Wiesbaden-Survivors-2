@@ -312,6 +312,12 @@ public:
 	UPROPERTY(Replicated)
 	int32 DailyBestWave = 0;
 
+	UPROPERTY(Replicated)
+	int32 DailyBestKills = 0;
+
+	UPROPERTY(Replicated)
+	int32 DailyBestScore = 0;
+
 	/** Optionaler Kampfbericht der letzten abgeschlossenen Welle (repliziert, reconnectsicher). */
 	UPROPERTY(Replicated)
 	FWS2WaveCombatReport WaveCombatReport;

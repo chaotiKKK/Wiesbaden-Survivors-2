@@ -19,6 +19,13 @@ namespace
 	constexpr TCHAR TextScaleKey[] = TEXT("TextPercent");
 	constexpr TCHAR LowVisionKey[] = TEXT("LowVision");
 	constexpr TCHAR ReduceFlashKey[] = TEXT("ReduceFlash");
+	constexpr TCHAR InterfaceScaleKey[] = TEXT("InterfaceScalePercent");
+	constexpr TCHAR OnboardingHiddenKey[] = TEXT("OnboardingHidden");
+
+	int32 ClampInterfaceScale(int32 Percent)
+	{
+		return FMath::Clamp(Percent, 80, 140);
+	}
 
 #if !UE_BUILD_SHIPPING
 	TOptional<int32> ProofTextPreference()
@@ -72,6 +79,31 @@ namespace
 			return Value;
 		}();
 		return bEnabled;
+	}
+
+	int32& InterfaceScalePreference()
+	{
+		static int32 Percent = []
+		{
+			int32 Saved = 100;
+			if (GConfig)
+			{
+				GConfig->GetInt(InterfaceSection, InterfaceScaleKey, Saved, GGameUserSettingsIni);
+			}
+			return ClampInterfaceScale(Saved);
+		}();
+		return Percent;
+	}
+
+	bool& OnboardingHiddenPreference()
+	{
+		static bool bHidden = []
+		{
+			bool Value = false;
+			if (GConfig) { GConfig->GetBool(InterfaceSection, OnboardingHiddenKey, Value, GGameUserSettingsIni); }
+			return Value;
+		}();
+		return bHidden;
 	}
 
 	struct FTextureBrush
@@ -340,6 +372,73 @@ void WS2InterfaceStyle::SetReduceFlashEnabled(bool bEnabled)
 float WS2InterfaceStyle::FlashScale()
 {
 	return ReduceFlashEnabled() ? 0.2f : 1.f;
+}
+
+int32 WS2InterfaceStyle::InterfaceScalePercent()
+{
+#if !UE_BUILD_SHIPPING
+	static const TOptional<int32> Proof = []() -> TOptional<int32>
+	{
+		int32 Value = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2interfacescale="), Value))
+		{
+			const int32 Clamped = ClampInterfaceScale(Value);
+			UE_LOG(LogTemp, Display, TEXT("WS2 INTERFACE SCALE PROOF requested=%d applied=%d (not saved)"), Value, Clamped);
+			return Clamped;
+		}
+		return TOptional<int32>();
+	}();
+	if (Proof.IsSet())
+	{
+		return Proof.GetValue();
+	}
+#endif
+	return InterfaceScalePreference();
+}
+
+void WS2InterfaceStyle::SetInterfaceScalePercent(int32 Percent)
+{
+	const int32 Desired = ClampInterfaceScale(Percent);
+	if (InterfaceScalePreference() != Desired)
+	{
+		InterfaceScalePreference() = Desired;
+		if (GConfig)
+		{
+			GConfig->SetInt(InterfaceSection, InterfaceScaleKey, Desired, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+}
+
+float WS2InterfaceStyle::InterfaceScale()
+{
+	return static_cast<float>(InterfaceScalePercent()) / 100.f;
+}
+
+FSlateFontInfo WS2InterfaceStyle::HudFont(float Points, bool bBold, bool bOutline)
+{
+	return Font(Points * InterfaceScale(), bBold, bOutline);
+}
+
+float WS2InterfaceStyle::HudMetric(float Value)
+{
+	return Value * InterfaceScale();
+}
+
+bool WS2InterfaceStyle::OnboardingHidden()
+{
+	return OnboardingHiddenPreference();
+}
+
+void WS2InterfaceStyle::SetOnboardingHidden(bool bHidden)
+{
+	if (OnboardingHiddenPreference() == bHidden) { return; }
+	OnboardingHiddenPreference() = bHidden;
+	if (GConfig)
+	{
+		GConfig->SetBool(InterfaceSection, OnboardingHiddenKey, bHidden, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 }
 
 float WS2InterfaceStyle::FlashAlpha(float BaseAlpha)

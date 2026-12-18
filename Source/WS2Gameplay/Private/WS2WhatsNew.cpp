@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.45"),
+			{
+				TEXT("Spawn-Vorankündigungen: Gegner erscheinen erst nach gut einer Sekunde sichtbarer Warnfläche auf dem Boden – synchron zu HUD und Ankunft."),
+				TEXT("Shop auf Android: Die Händlerkarte nutzt jetzt den ganzen Bildschirm und bleibt mit kompakten Abständen lesbar."),
+				TEXT("HUD-Größe (80–140 %) und Einsteiger-Tipps lassen sich in den Einstellungen anpassen; der Tipp-Kasten hat einen Knopf „Tipp ausblenden“."),
+				TEXT("Leichtere erste Läufe: In den Wellen 1–4 kommen deutlich weniger Gegner; Waffenwerte bleiben unverändert."),
+			}
+		},
+		{
 			TEXT("1.1.44"),
 			{
 				TEXT("Neue Spielmodi: Endlosmodus und tägliche Herausforderung mit eigenem Bestwert; Boss-Telegramme kündigen Spezialangriffe an."),

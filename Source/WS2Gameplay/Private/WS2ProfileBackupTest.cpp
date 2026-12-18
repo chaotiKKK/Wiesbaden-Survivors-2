@@ -3,6 +3,7 @@
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 #include "WS2ProfileBackup.h"
+#include "WS2RunModes.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ProfileBackupTest, "WS2.Profile.BackupAndTransfer",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -22,6 +23,7 @@ bool FWS2ProfileBackupTest::RunTest(const FString& Parameters)
 	Source.DailyDateKey = TEXT("2026-12-18");
 	Source.DailyBestWave = 6;
 	Source.DailyBestKills = 88;
+	Source.DailyBestScore = WS2RunModes::DailyScore(6, 88);
 	Source.HeroMasteryXp.Add(TEXT("Leonidas"), 753);
 	Source.ArenaMedals.Add(TEXT("kurpark"), 2);
 	Source.SelectedThreatTier = 1;
@@ -41,6 +43,12 @@ bool FWS2ProfileBackupTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Daily date survives"), Parsed.DailyDateKey, Source.DailyDateKey);
 	TestEqual(TEXT("Daily best survives"), Parsed.DailyBestWave, Source.DailyBestWave);
 	TestEqual(TEXT("Daily kills survive"), Parsed.DailyBestKills, Source.DailyBestKills);
+	TestEqual(TEXT("Daily score survives"), Parsed.DailyBestScore, Source.DailyBestScore);
+	TestTrue(TEXT("Export carries the daily score line"), Text.Contains(FString::Printf(TEXT("dailyBestScore=%d"), Source.DailyBestScore)));
+	// Backward compatibility: an old export without dailyBestScore still parses and derives the score.
+	FWS2ProfileSnapshot Legacy;
+	TestTrue(TEXT("Old export without daily score parses"), Parse(TEXT("ws2-profile-1\ndailyDate=2026-12-18\ndailyBestWave=4\ndailyBestKills=25"), Legacy));
+	TestEqual(TEXT("Old export derives the daily score"), Legacy.DailyBestScore, WS2RunModes::DailyScore(4, 25));
 	TestEqual(TEXT("Hero mastery survives"), Parsed.HeroMasteryXp.FindRef(TEXT("Leonidas")), 753);
 	TestEqual(TEXT("Arena medals survive"), Parsed.ArenaMedals.FindRef(TEXT("kurpark")), 2);
 	TestEqual(TEXT("Selected threat tier survives"), Parsed.SelectedThreatTier, 1);

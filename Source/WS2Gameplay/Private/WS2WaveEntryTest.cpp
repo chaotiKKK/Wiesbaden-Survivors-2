@@ -45,9 +45,12 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 		EnemyDamageScale(1, 1) < EnemyDamageScale(2, 1) * 0.75f);
 	TestTrue(TEXT("Wave 2 already carries the full campaign pressure"),
 		EnemyDamageScale(2, 1) > EnemyDamageScale(1, 1) * 1.3f);
-			TestEqual(TEXT("The opening roster stays at twenty-four on the short clock"), StandardRosterPicks(1, 20.f, 1), 24);
-		TestTrue(TEXT("Two players face more arrivals before packs"), StandardRosterPicks(1, 20.f, 2) >= 38);
-		TestEqual(TEXT("Two players attract thirty-eight opening picks"), StandardRosterPicks(1, 20.f, 2), 38);
+			TestEqual(TEXT("The opening roster stays at sixteen on the short clock"), StandardRosterPicks(1, 20.f, 1), 16);
+		TestEqual(TEXT("Wave two uses twenty-four opening picks"), StandardRosterPicks(2, 25.f, 1), 24);
+		TestEqual(TEXT("Wave three uses thirty-two opening picks"), StandardRosterPicks(3, 30.f, 1), 32);
+		TestEqual(TEXT("Wave four uses forty opening picks"), StandardRosterPicks(4, 35.f, 1), 40);
+		TestTrue(TEXT("Two players face more arrivals before packs"), StandardRosterPicks(1, 20.f, 2) >= 25);
+		TestEqual(TEXT("Two players attract twenty-six opening picks"), StandardRosterPicks(1, 20.f, 2), 26);
 		TestEqual(TEXT("The additional co-op opening pressure fades by wave five"), StandardRosterPicks(5, 40.f, 2), 104);
 		TestEqual(TEXT("Out-of-range inputs clamp to the full four-player final wave"),
 			StandardRosterPicks(99, 999.f, 9), 1002);
@@ -112,8 +115,25 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The horde-pass wave 9 queue fills 36 beats"),
 		BeatsIn(StandardRosterPicks(9, 60.f, 1)), 36);
 	const float NewBeatTempo = 60.f / BeatsIn(StandardRosterPicks(9, 60.f, 1));
-	TestTrue(TEXT("The longer clock feeds one beat every 1.667 s"),
-		FMath::IsNearlyEqual(NewBeatTempo, 60.f / 36.f, 0.02f));
+			TestTrue(TEXT("The longer clock feeds one beat every 1.667 s"),
+			FMath::IsNearlyEqual(NewBeatTempo, 60.f / 36.f, 0.02f));
+	// The longer warning lead must still let the regular pulses of wave 9 fit
+	// before the closing catch-up block.
+	{
+		int32 FirstBeat = 0;
+		FPulseWindow Windows[3];
+		const int32 WindowsCount = BuildPulseWindows(156, 60.f, 9, Windows);
+		TestEqual(TEXT("Wave 9 still uses three pulses"), WindowsCount, 3);
+		for (int32 PulseIndex = 0; PulseIndex < WindowsCount - 1; ++PulseIndex)
+		{
+			TestFalse(TEXT("A regular pulse fits the longer 1.10 s warning lead"),
+				PulseNeedsCatchUp(9, FirstBeat, Windows[PulseIndex].Count, Windows[PulseIndex].Start,
+					Windows[PulseIndex].End, 1.10f, 0.08f));
+			FirstBeat += RegularBeatsNeeded(9, FirstBeat, Windows[PulseIndex].Count);
+		}
+		TestTrue(TEXT("The closing pulse still uses catch-up with the longer lead"),
+			PulseNeedsCatchUp(9, FirstBeat, Windows[2].Count, Windows[2].Start, Windows[2].End, 1.10f, 0.08f));
+	}
 	TestTrue(TEXT("Co-op and advancing waves both raise combat endurance"),
 		EnemyHealthScale(5, 2) > EnemyHealthScale(5, 1) && EnemyHealthScale(5, 1) > EnemyHealthScale(1, 1));
 	TestTrue(TEXT("The first-wave introduction uses the 0.6 playtest factor"),
@@ -248,8 +268,8 @@ bool FWS2WaveEntryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Alternate beats on the opening wave use five"), BeatSize(1, 1), 5);
 	TestEqual(TEXT("Final timed waves open with four"), BeatSize(19, 0), 4);
 	TestEqual(TEXT("Final timed waves support up to five at an entry"), BeatSize(19, 1), 5);
-	TestEqual(TEXT("A late pulse beat carries six to catch up"), CatchUpBeatSize(19, 0), 6);
-	TestEqual(TEXT("An alternate late pulse beat is capped at seven"), CatchUpBeatSize(19, 1), 7);
+	TestEqual(TEXT("A late pulse beat carries up to ten to catch up"), CatchUpBeatSize(19, 0), 10);
+	TestEqual(TEXT("An alternate late pulse beat stays capped at ten"), CatchUpBeatSize(19, 1), 10);
 	TestEqual(TEXT("Empty queues have no scheduled time"), ScheduledSpawnTime(0, 0, 20.f, 1), 0.f);
 	TestEqual(TEXT("Zero-length waves have no scheduled time"), ScheduledSpawnTime(0, 26, 0.f, 1), 0.f);
 	TestTrue(TEXT("Opening arrival happens about one second in"),

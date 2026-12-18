@@ -6,6 +6,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "InputKeyEventArgs.h"
@@ -17,13 +18,17 @@
 #include "SWS2FocusButton.h"
 #include "UnrealClient.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Text/STextBlock.h"
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
 #include "WS2Crowd.h"
+#include "WS2DailyShare.h"
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
+#include "WS2Hud.h"
+#include "WS2InterfaceStyle.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2RunState.h"
@@ -208,6 +213,31 @@ namespace
 			}
 		}
 		return nullptr;
+	}
+
+	TSharedPtr<SEditableTextBox> FindReleaseEditableTextBox(const TSharedPtr<SWidget>& Root)
+	{
+		if (!Root.IsValid())
+		{
+			return nullptr;
+		}
+		TArray<TSharedPtr<SEditableTextBox>> Boxes;
+		TFunction<void(const TSharedRef<SWidget>&)> Walk = [&Walk, &Boxes](const TSharedRef<SWidget>& Widget)
+		{
+			if (Widget->GetType() == FName(TEXT("SEditableTextBox")))
+			{
+				Boxes.Add(StaticCastSharedRef<SEditableTextBox>(Widget));
+			}
+			if (FChildren* Children = Widget->GetChildren())
+			{
+				for (int32 Index = 0; Index < Children->Num(); ++Index)
+				{
+					Walk(Children->GetChildAt(Index));
+				}
+			}
+		};
+		Walk(Root.ToSharedRef());
+		return Boxes.Num() > 0 ? Boxes[0] : nullptr;
 	}
 
 	TSharedPtr<SButton> FindReleaseButtonForTextBlock(const TSharedPtr<STextBlock>& Block)
@@ -723,6 +753,8 @@ void AWS2PlayerController::TickReleaseProof()
 			int32 Fails = 0;
 			int32 TouchHandBefore = 0;
 			bool bTouch = false;
+			FString HudSizeBefore;
+			FString TipsBefore;
 		};
 		static FOptionsProof Proof;
 		if (Proof.Stage >= 90)
@@ -1071,15 +1103,826 @@ void AWS2PlayerController::TickReleaseProof()
 			Proof.Stage = 21;
 			return;
 		case 21:
+		{
 			if (WaitShot())
 			{
 				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("Diagnose exportieren"));
+			if (!Row.IsValid())
+			{
+				FailStage(TEXT("diagnostics_row_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(Row).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 22;
+			return;
+		}
+		case 22:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_diagnose.png")), TEXT("options_diagnose"));
+			LogReleaseButton(TEXT("options_diagnostics_export"), FindReleaseSettingRow(Root, TEXT("Diagnose exportieren")));
+			LogReleaseTextBlock(TEXT("options_diagnostics_help"), FindReleaseTextBlock(Root, TEXT("Erstellt eine Textdatei")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 23;
+			return;
+		case 23:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("Diagnose exportieren"));
+			if (!Row.IsValid() || !ClickReleaseButton(Row, TEXT("options_diagnostics_export")))
+			{
+				FailStage(TEXT("diagnostics_export_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Proof.At = Now + 1.0;
+			Proof.Stage = 26;
+			return;
+		}
+		case 26:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<STextBlock> Feedback = FindReleaseTextBlock(Root, TEXT("Diagnose gespeichert"));
+			LogReleaseTextBlock(TEXT("options_diagnostics_feedback"), Feedback);
+			if (!Feedback.IsValid())
+			{
+				LogReleaseTextBlock(TEXT("options_diagnostics_failure"), FindReleaseTextBlock(Root, TEXT("Diagnose-Export fehlgeschlagen")));
+				FailStage(TEXT("diagnostics_export_feedback_missing"));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_diagnose_export.png")), TEXT("options_diagnose_export"));
+			Proof.At = Now + 0.5;
+			Proof.Stage = 27;
+			return;
+		}
+		case 27:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("HUD-Größe"));
+			if (!Row.IsValid())
+			{
+				FailStage(TEXT("hud_size_row_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(Row).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 28;
+			return;
+		}
+		case 28:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_hud_size.png")), TEXT("options_hud_size"));
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("HUD-Größe"));
+			Proof.HudSizeBefore = ReleaseButtonText(Row);
+			LogReleaseButton(TEXT("options_hud_size_before"), Row);
+			Proof.At = Now + 0.3;
+			Proof.Stage = 36;
+			return;
+		}
+		case 36:
+		{
+			if (Now < Proof.At || (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 6.0))
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("HUD-Größe"));
+			if (!Row.IsValid() || !ClickReleaseButton(Row, TEXT("options_hud_size")))
+			{
+				FailStage(TEXT("hud_size_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Proof.At = Now + 0.55;
+			Proof.Stage = 29;
+			return;
+		}
+		case 29:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SWidget> NewRoot = MenuWidget;
+			const TSharedPtr<SScrollBox> NewScroll = NewRoot.IsValid() ? FindReleaseScrollBox(NewRoot.ToSharedRef()) : nullptr;
+			if (!NewRoot.IsValid() || !NewScroll.IsValid())
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(NewRoot, TEXT("HUD-Größe"));
+			const FString After = ReleaseButtonText(Row);
+			LogReleaseButton(TEXT("options_hud_size_after"), Row);
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF HUD SIZE before=\"%s\" after=\"%s\" scale=%d"),
+				*Proof.HudSizeBefore, *After, WS2InterfaceStyle::InterfaceScalePercent()));
+			if (After.IsEmpty() || After.Equals(Proof.HudSizeBefore) || WS2InterfaceStyle::InterfaceScalePercent() == 100)
+			{
+				FailStage(TEXT("hud_size_toggle_no_change"));
+			}
+			const TSharedPtr<SButton> TipsRow = FindReleaseSettingRow(NewRoot, TEXT("EINSTEIGER-TIPPS"));
+			if (!TipsRow.IsValid())
+			{
+				FailStage(TEXT("onboarding_option_row_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			NewScroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(TipsRow).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 30;
+			return;
+		}
+		case 30:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_tips.png")), TEXT("options_tips"));
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("EINSTEIGER-TIPPS"));
+			Proof.TipsBefore = ReleaseButtonText(Row);
+			LogReleaseButton(TEXT("options_tips_before"), Row);
+			Proof.At = Now + 0.3;
+			Proof.Stage = 37;
+			return;
+		}
+		case 37:
+		{
+			if (Now < Proof.At || (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 6.0))
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("EINSTEIGER-TIPPS"));
+			if (!Row.IsValid() || !ClickReleaseButton(Row, TEXT("options_tips_off")))
+			{
+				FailStage(TEXT("onboarding_option_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Proof.At = Now + 0.55;
+			Proof.Stage = 31;
+			return;
+		}
+		case 31:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SWidget> NewRoot = MenuWidget;
+			const TSharedPtr<SButton> Row = NewRoot.IsValid() ? FindReleaseSettingRow(NewRoot, TEXT("EINSTEIGER-TIPPS")) : nullptr;
+			const FString After = ReleaseButtonText(Row);
+			LogReleaseButton(TEXT("options_tips_off"), Row);
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF TIPS before=\"%s\" after=\"%s\" hidden=%d"),
+				*Proof.TipsBefore, *After, WS2InterfaceStyle::OnboardingHidden() ? 1 : 0));
+			if (!WS2InterfaceStyle::OnboardingHidden() || !After.Contains(TEXT("AUS")))
+			{
+				FailStage(TEXT("onboarding_option_off_failed"));
+			}
+			Proof.At = Now + 0.35;
+			Proof.Stage = 32;
+			return;
+		}
+		case 32:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SWidget> NewRoot = MenuWidget;
+			const TSharedPtr<SScrollBox> NewScroll = NewRoot.IsValid() ? FindReleaseScrollBox(NewRoot.ToSharedRef()) : nullptr;
+			const TSharedPtr<SButton> Row = NewRoot.IsValid() ? FindReleaseSettingRow(NewRoot, TEXT("EINSTEIGER-TIPPS")) : nullptr;
+			if (!NewScroll.IsValid() || !Row.IsValid())
+			{
+				FailStage(TEXT("onboarding_option_reenable_row_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			NewScroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(Row).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 34;
+			return;
+		}
+		case 34:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SWidget> NewRoot = MenuWidget;
+			const TSharedPtr<SButton> Row = NewRoot.IsValid() ? FindReleaseSettingRow(NewRoot, TEXT("EINSTEIGER-TIPPS")) : nullptr;
+			if (!Row.IsValid() || !ClickReleaseButton(Row, TEXT("options_tips_on")))
+			{
+				FailStage(TEXT("onboarding_option_reenable_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Proof.At = Now + 0.55;
+			Proof.Stage = 35;
+			return;
+		}
+		case 35:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SWidget> NewRoot = MenuWidget;
+			const TSharedPtr<SButton> Row = NewRoot.IsValid() ? FindReleaseSettingRow(NewRoot, TEXT("EINSTEIGER-TIPPS")) : nullptr;
+			const FString After = ReleaseButtonText(Row);
+			LogReleaseButton(TEXT("options_tips_on"), Row);
+			if (WS2InterfaceStyle::OnboardingHidden() || !After.Contains(TEXT("AN")))
+			{
+				FailStage(TEXT("onboarding_option_on_failed"));
 			}
 			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF DONE mode=%s fails=%d"),
 				Proof.bTouch ? TEXT("touch") : TEXT("desktop"), Proof.Fails));
 			Proof.Stage = 90;
 			Proof.QuitAt = Now + 0.8;
 			return;
+		}
+		default:
+			return;
+		}
+	}
+
+	if (Mode == TEXT("dailyshare"))
+	{
+		struct FDailyShareProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			int32 Fails = 0;
+			FString OwnCode;
+			FString FriendCode;
+			FString CopyFeedback;
+			FString ValidText;
+			FString InvalidText;
+			FString ClipboardText;
+		};
+		static FDailyShareProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("DAILY SHARE PROOF QUIT fails=%d"), Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		if (!IsLocalController() || !HudState.IsValid() || !HudWidget.IsValid() || !HasRunOutcome()
+			|| HudState->RunMode != EWS2RunMode::Daily)
+		{
+			return;
+		}
+		const TSharedPtr<SWidget> Root = HudWidget;
+		const auto FindHudText = [&Root](const FString& NeedleA, const FString& NeedleB) -> TSharedPtr<STextBlock>
+		{
+			if (!Root.IsValid())
+			{
+				return nullptr;
+			}
+			TArray<TSharedPtr<STextBlock>> Blocks;
+			CollectReleaseTextBlocks(Root.ToSharedRef(), Blocks);
+			for (const TSharedPtr<STextBlock>& Block : Blocks)
+			{
+				const FString Text = Block->GetText().ToString();
+				if (Text.Contains(NeedleA, ESearchCase::IgnoreCase)
+					&& (NeedleB.IsEmpty() || Text.Contains(NeedleB, ESearchCase::IgnoreCase)))
+				{
+					return Block;
+				}
+			}
+			return nullptr;
+		};
+		const auto FailStage = [&](const TCHAR* Reason)
+		{
+			++Proof.Fails;
+			ReleaseUiTrace(FString::Printf(TEXT("DAILY SHARE PROOF FAIL stage=%d reason=%s"), Proof.Stage, Reason));
+		};
+		const auto WaitShot = [&]() -> bool
+		{
+			if (Now < Proof.At)
+			{
+				return true;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 6.0)
+			{
+				return true;
+			}
+			return false;
+		};
+		switch (Proof.Stage)
+		{
+		case 0:
+			if (Proof.At == 0.0)
+			{
+				Proof.At = Now + 0.6;
+				return;
+			}
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			Proof.Stage = 1;
+			return;
+		case 1:
+		{
+			const TSharedPtr<STextBlock> Summary = FindHudText(TEXT("Heute:"), TEXT("Bestwert:"));
+			LogReleaseTextBlock(TEXT("dailyshare_heute_bestwert"), Summary);
+			if (!Summary.IsValid())
+			{
+				FailStage(TEXT("heute_bestwert_line_missing"));
+			}
+			const WS2DailyShare::FCard Own = WS2DailyShare::MakeCard(HudState->DailyDateKey, HudState->RunSeed,
+				HudState->Wave, HudState->Kills, HudState->Level, HudState->Materials);
+			const FString ExpectedCode = WS2DailyShare::Format(Own);
+			const TSharedPtr<STextBlock> CodeBlock = FindHudText(WS2DailyShare::FormatTag(), TEXT("score="));
+			LogReleaseTextBlock(TEXT("dailyshare_code"), CodeBlock);
+			if (!CodeBlock.IsValid())
+			{
+				FailStage(TEXT("share_code_missing"));
+			}
+			else
+			{
+				Proof.OwnCode = CodeBlock->GetText().ToString().TrimStartAndEnd();
+				if (!Proof.OwnCode.Equals(ExpectedCode, ESearchCase::CaseSensitive))
+				{
+					FailStage(TEXT("share_code_mismatch"));
+				}
+			}
+			const TSharedPtr<SButton> CopyButton = FindReleaseButton(Root, TEXT("Tageskarte kopieren"));
+			if (!CopyButton.IsValid() || !ClickReleaseButton(CopyButton, TEXT("dailyshare_copy")))
+			{
+				FailStage(TEXT("copy_button_click_failed"));
+			}
+			Proof.At = Now + 0.45;
+			Proof.Stage = 2;
+			return;
+		}
+		case 2:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			FString Clip;
+			FPlatformApplicationMisc::ClipboardPaste(Clip);
+			Clip.TrimStartAndEndInline();
+			Proof.ClipboardText = Clip;
+			const bool bClipboardMatch = Clip.Equals(Proof.OwnCode, ESearchCase::CaseSensitive);
+			const TSharedPtr<STextBlock> Feedback = FindHudText(TEXT("Tageskarte kopiert"), TEXT(""));
+			if (Feedback.IsValid())
+			{
+				Proof.CopyFeedback = Feedback->GetText().ToString();
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("DAILY SHARE PROOF COPY clipboardMatch=%d feedback=\"%s\" clipboard=\"%s\""),
+				bClipboardMatch ? 1 : 0, *Proof.CopyFeedback, *Proof.ClipboardText));
+			if (!bClipboardMatch)
+			{
+				FailStage(TEXT("clipboard_does_not_match_share_code"));
+			}
+			if (!Feedback.IsValid())
+			{
+				FailStage(TEXT("copy_feedback_missing"));
+			}
+			WS2DailyShare::FCard Friend;
+			Friend.DateKey = HudState->DailyDateKey;
+			Friend.Seed = HudState->RunSeed;
+			Friend.Wave = FMath::Clamp(HudState->Wave + 2, 1, WS2DailyShare::MaxWave);
+			Friend.Kills = FMath::Max(1, HudState->Kills + 42);
+			Friend.Level = FMath::Clamp(HudState->Level + 1, 1, WS2DailyShare::MaxLevel);
+			Friend.Materials = FMath::Max(0, HudState->Materials + 12);
+			Friend.Score = WS2RunModes::DailyScore(Friend.Wave, Friend.Kills);
+			Proof.FriendCode = WS2DailyShare::Format(Friend);
+			const TSharedPtr<SEditableTextBox> Box = FindReleaseEditableTextBox(Root);
+			if (!Box.IsValid())
+			{
+				FailStage(TEXT("friend_code_input_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			Box->SetText(FText::FromString(Proof.FriendCode));
+			const TSharedPtr<STextBlock> InputText = FindHudText(Proof.FriendCode, TEXT(""));
+			ReleaseUiTrace(FString::Printf(TEXT("DAILY SHARE PROOF INPUT friendCode=\"%s\" inputVisible=%d"),
+				*Proof.FriendCode, InputText.IsValid() ? 1 : 0));
+			Proof.At = Now + 0.35;
+			Proof.Stage = 3;
+			return;
+		}
+		case 3:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SButton> CompareButton = FindReleaseButton(Root, TEXT("Vergleichen"));
+			if (!CompareButton.IsValid() || !ClickReleaseButton(CompareButton, TEXT("dailyshare_compare")))
+			{
+				FailStage(TEXT("compare_button_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 0.45;
+			Proof.Stage = 4;
+			return;
+		}
+		case 4:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<STextBlock> Feedback = FindHudText(TEXT("Vergleich"), TEXT("Freund führt"));
+			if (Feedback.IsValid())
+			{
+				Proof.ValidText = Feedback->GetText().ToString();
+			}
+			LogReleaseTextBlock(TEXT("dailyshare_valid_compare"), Feedback);
+			if (!Feedback.IsValid())
+			{
+				FailStage(TEXT("valid_compare_feedback_missing"));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("dailyshare_valid.png")), TEXT("dailyshare_valid"));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 5;
+			return;
+		}
+		case 5:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const TSharedPtr<SEditableTextBox> Box = FindReleaseEditableTextBox(Root);
+			if (!Box.IsValid())
+			{
+				FailStage(TEXT("friend_code_input_missing_second"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			Box->SetText(FText::FromString(TEXT("WS2-DAILY-1|date=2026-12-18|kaputt")));
+			Proof.At = Now + 0.3;
+			Proof.Stage = 6;
+			return;
+		}
+		case 6:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<SButton> CompareButton = FindReleaseButton(Root, TEXT("Vergleichen"));
+			if (!CompareButton.IsValid() || !ClickReleaseButton(CompareButton, TEXT("dailyshare_compare_invalid")))
+			{
+				FailStage(TEXT("compare_invalid_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 0.45;
+			Proof.Stage = 7;
+			return;
+		}
+		case 7:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const TSharedPtr<STextBlock> Feedback = FindHudText(TEXT("Ungültiger Code"), TEXT(""));
+			if (Feedback.IsValid())
+			{
+				Proof.InvalidText = Feedback->GetText().ToString();
+			}
+			LogReleaseTextBlock(TEXT("dailyshare_invalid_compare"), Feedback);
+			if (!Feedback.IsValid())
+			{
+				FailStage(TEXT("invalid_code_feedback_missing"));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("dailyshare_invalid.png")), TEXT("dailyshare_invalid"));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 8;
+			return;
+		}
+		case 8:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const bool bPass = Proof.Fails == 0;
+			ReleaseUiTrace(FString::Printf(
+				TEXT("DAILY SHARE PROOF RESULT result=%s fails=%d ownDate=%s ownScore=%d ownCode=\"%s\" friendCode=\"%s\" copyFeedback=\"%s\" validText=\"%s\" invalidText=\"%s\""),
+				bPass ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails, *HudState->DailyDateKey,
+				WS2RunModes::DailyScore(HudState->Wave, HudState->Kills), *Proof.OwnCode, *Proof.FriendCode,
+				*Proof.CopyFeedback, *Proof.ValidText.ReplaceCharWithEscapedChar(), *Proof.InvalidText.ReplaceCharWithEscapedChar()));
+			ReleaseUiTrace(FString::Printf(TEXT("DAILY SHARE PROOF DONE result=%s fails=%d"),
+				bPass ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.6;
+			return;
+		}
+		default:
+			return;
+		}
+	}
+
+	if (Mode == TEXT("onboarding"))
+	{
+		struct FOnboardingProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			double FirstSeen = 0.0;
+			int32 Fails = 0;
+			FString HintText;
+		};
+		static FOnboardingProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING PROOF QUIT fails=%d"), Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		if (!IsLocalController() || !HudState.IsValid() || !HudWidget.IsValid() || HudState->bShopOpen || HasRunOutcome())
+		{
+			return;
+		}
+		const TSharedPtr<SWidget> Root = HudWidget;
+		switch (Proof.Stage)
+		{
+		case 0:
+		{
+			if (Proof.FirstSeen == 0.0)
+			{
+				Proof.FirstSeen = Now;
+			}
+			const TSharedPtr<STextBlock> Hint = FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE"));
+			const TSharedPtr<SButton> Close = FindReleaseButton(Root, TEXT("Tipp ausblenden"));
+			if (!Hint.IsValid() || !Close.IsValid())
+			{
+				if (Now - Proof.FirstSeen > 6.0)
+				{
+					++Proof.Fails;
+					ReleaseUiTrace(TEXT("ONBOARDING PROOF FAIL reason=onboarding_or_close_button_missing"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.5;
+				}
+				return;
+			}
+			Proof.HintText = Hint->GetText().ToString();
+			LogReleaseTextBlock(TEXT("onboarding_hint"), Hint);
+			LogReleaseButton(TEXT("onboarding_close"), Close);
+			RequestReleaseShot(ReleaseShotPath(TEXT("onboarding_before.png")), TEXT("onboarding_before"));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 1;
+			return;
+		}
+		case 1:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 5.0)
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Close = FindReleaseButton(Root, TEXT("Tipp ausblenden"));
+			if (!Close.IsValid() || !ClickReleaseButton(Close, TEXT("onboarding_close")))
+			{
+				++Proof.Fails;
+				ReleaseUiTrace(TEXT("ONBOARDING PROOF FAIL reason=close_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.5;
+				return;
+			}
+			Proof.At = Now + 0.45;
+			Proof.Stage = 2;
+			return;
+		}
+		case 2:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const bool bTipsHidden = WS2InterfaceStyle::OnboardingHidden();
+			const bool bHintGone = !FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE")).IsValid();
+			const bool bCloseGone = !FindReleaseButton(Root, TEXT("Tipp ausblenden")).IsValid();
+			const bool bPass = bTipsHidden && bHintGone && bCloseGone;
+			if (!bPass) { ++Proof.Fails; }
+			ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING PROOF RESULT result=%s fails=%d hint=%d hidden=%d hintGone=%d closeGone=%d text=\"%s\""),
+				bPass ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails, Proof.HintText.IsEmpty() ? 0 : 1, bTipsHidden ? 1 : 0,
+				bHintGone ? 1 : 0, bCloseGone ? 1 : 0, *Proof.HintText.ReplaceCharWithEscapedChar()));
+			RequestReleaseShot(ReleaseShotPath(TEXT("onboarding_after.png")), TEXT("onboarding_after"));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 3;
+			return;
+		}
+		case 3:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 5.0)
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING PROOF DONE result=%s fails=%d"),
+				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.5;
+			return;
+		}
+		default:
+			return;
+		}
+	}
+
+	if (Mode == TEXT("spawn"))
+	{
+		struct FSpawnProof
+		{
+			int32 Stage = 0;
+			double FirstSeen = 0.0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			double ImpactAt = 0.0;
+			double Lead = 0.0;
+			int32 Fails = 0;
+			int32 AliveBefore = 0;
+			int32 Count = 0;
+			FString Id;
+			TArray<int32> Serials;
+		};
+		static FSpawnProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("SPAWN SYNC PROOF QUIT fails=%d"), Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		AWS2GameState* NetState = World->GetGameState<AWS2GameState>();
+		if (!IsLocalController() || !NetState || !NetState->bRunStarted || !HudState.IsValid() || !HudWidget.IsValid())
+		{
+			return;
+		}
+		const double ServerNow = NetState->GetServerWorldTimeSeconds();
+		switch (Proof.Stage)
+		{
+		case 0:
+		{
+			if (Proof.FirstSeen == 0.0) { Proof.FirstSeen = Now; }
+			if (NetState->SpawnTelegraphs.IsEmpty() || !HudState->bWaveActive || HudState->bShopOpen)
+			{
+				if (Now - Proof.FirstSeen > 14.0)
+				{
+					++Proof.Fails;
+					ReleaseUiTrace(TEXT("SPAWN SYNC PROOF FAIL reason=no_telegraph_seen"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.5;
+				}
+				return;
+			}
+			const FWS2SpawnTelegraph& First = NetState->SpawnTelegraphs[0];
+			Proof.Count = NetState->SpawnTelegraphs.Num();
+			Proof.Serials.Reset();
+			for (const FWS2SpawnTelegraph& Row : NetState->SpawnTelegraphs) { Proof.Serials.Add(Row.Serial); }
+			Proof.ImpactAt = First.ImpactTime;
+			Proof.Lead = First.ImpactTime - ServerNow;
+			Proof.AliveBefore = NetState->AliveEnemies;
+			Proof.Id = First.EnemyId.ToString();
+			// RefreshHudState() builds the same snapshot the HUD consumes. On a
+			// slow software-rendered frame the controller may not have refreshed
+			// yet in the tick the director published the row.
+			RefreshHudState();
+			const float HudNext = HudState->NextSpawnSeconds;
+			const int32 HudIncoming = HudState->IncomingSpawns;
+			ReleaseUiTrace(FString::Printf(TEXT("SPAWN SYNC PROOF TELEGRAPH count=%d serial=%d id=%s lead=%.3f serverNow=%.3f impact=%.3f hudIncoming=%d hudNext=%.3f alive=%d"),
+				Proof.Count, First.Serial, *Proof.Id, Proof.Lead, ServerNow, Proof.ImpactAt, HudIncoming, HudNext, Proof.AliveBefore));
+			if (Proof.Lead < 0.30 || Proof.Lead > 1.30 || HudIncoming <= 0 || HudNext > Proof.Lead + 0.15)
+			{
+				++Proof.Fails;
+				ReleaseUiTrace(FString::Printf(TEXT("SPAWN SYNC PROOF FAIL reason=lead_or_hud_mismatch lead=%.3f hudNext=%.3f hudIncoming=%d"), Proof.Lead, HudNext, HudIncoming));
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("spawn_warning.png")), TEXT("spawn_warning"));
+			Proof.Stage = 1;
+			return;
+		}
+		case 1:
+		{
+			const TArray<int32>& Serials = Proof.Serials;
+			const auto IsStillAnnounced = [&Serials, NetState]()
+			{
+				return NetState->SpawnTelegraphs.ContainsByPredicate(
+					[&Serials](const FWS2SpawnTelegraph& Row) { return Serials.Contains(Row.Serial); });
+			};
+			if (ServerNow < Proof.ImpactAt)
+			{
+				if (!IsStillAnnounced())
+				{
+					++Proof.Fails;
+					ReleaseUiTrace(FString::Printf(TEXT("SPAWN SYNC PROOF FAIL reason=released_early serverNow=%.3f impact=%.3f"),
+						ServerNow, Proof.ImpactAt));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.5;
+					return;
+				}
+				if (Now > Proof.FirstSeen + 20.0)
+				{
+					++Proof.Fails;
+					ReleaseUiTrace(TEXT("SPAWN SYNC PROOF FAIL reason=impact_timeout"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.5;
+				}
+				return;
+			}
+			const bool bStillAnnounced = IsStillAnnounced();
+			const double Late = ServerNow - Proof.ImpactAt;
+			const int32 AliveAfter = NetState->AliveEnemies;
+			// A software-rendered WARP frame can take longer than a second;
+			// wait for the tick that actually releases the beat (within 1.2 s).
+			if ((bStillAnnounced || AliveAfter <= Proof.AliveBefore) && Late < 1.2)
+			{
+				if (Now > Proof.FirstSeen + 25.0)
+				{
+					++Proof.Fails;
+					ReleaseUiTrace(TEXT("SPAWN SYNC PROOF FAIL reason=release_timeout"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.5;
+				}
+				return;
+			}
+			const bool bPass = Proof.Fails == 0 && !bStillAnnounced && Late >= 0.0 && Late <= 1.2 && AliveAfter > Proof.AliveBefore;
+			if (!bPass) { ++Proof.Fails; }
+			ReleaseUiTrace(FString::Printf(TEXT("SPAWN SYNC PROOF RESULT result=%s fails=%d count=%d lead=%.3f late=%.3f cleared=%d aliveBefore=%d aliveAfter=%d id=%s"),
+				bPass ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails, Proof.Count, Proof.Lead, Late,
+				bStillAnnounced ? 0 : 1, Proof.AliveBefore, AliveAfter, *Proof.Id));
+			Proof.At = Now + 0.8;
+			Proof.Stage = 2;
+			return;
+		}
+		case 2:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 5.0)
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("SPAWN SYNC PROOF DONE result=%s fails=%d"),
+				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.5;
+			return;
+		}
 		default:
 			return;
 		}

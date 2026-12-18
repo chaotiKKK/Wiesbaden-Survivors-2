@@ -34,6 +34,17 @@ namespace WS2InterfaceStyle
 	/** Accessibility option "Weniger Blitzen": dims full-screen hurt and shop-slap flashes. */
 	WS2UI_API bool ReduceFlashEnabled();
 	WS2UI_API void SetReduceFlashEnabled(bool bEnabled);
+	/** Whole-HUD scale in percent (80-140); text sizes are scaled separately. */
+	WS2UI_API int32 InterfaceScalePercent();
+	WS2UI_API void SetInterfaceScalePercent(int32 Percent);
+	WS2UI_API float InterfaceScale();
+	/** HUD text: base font plus text size plus the whole-HUD scale. */
+	WS2UI_API FSlateFontInfo HudFont(float Points, bool bBold = true, bool bOutline = true);
+	/** Scales a fixed HUD dimension (card width, portrait, spacing). */
+	WS2UI_API float HudMetric(float Value);
+	/** First-run tips can be closed in the HUD and re-enabled in the options. */
+	WS2UI_API bool OnboardingHidden();
+	WS2UI_API void SetOnboardingHidden(bool bHidden);
 	/** 1.0 normally, 0.2 with reduced flashing. */
 	WS2UI_API float FlashScale();
 	/** Scales a full-screen flash alpha by FlashScale(). */

@@ -18,6 +18,7 @@ struct FWS2ProfileSnapshot
 	FString DailyDateKey;
 	int32 DailyBestWave = 0;
 	int32 DailyBestKills = 0;
+	int32 DailyBestScore = 0;
 	TMap<FString, int32> HeroMasteryXp;
 	TMap<FString, int32> ArenaMedals;
 	int32 SelectedThreatTier = 0;

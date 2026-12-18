@@ -239,13 +239,13 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 		// and boss adds. The extra layers reuse the same cube and colour material
 		// for the larger catch-up cross-hatch and its bright afterglow ring.
 		const FLinearColor LayerColors[SpawnTelegraphLayerCount] = {
-			FLinearColor(0.16f, 0.055f, 0.025f),
-			FLinearColor(1.0f, 0.56f, 0.12f),
-			FLinearColor(0.22f, 0.018f, 0.012f),
-			FLinearColor(1.0f, 0.97f, 0.76f),
+			FLinearColor(0.34f, 0.045f, 0.012f),
+			FLinearColor(1.0f, 0.66f, 0.10f),
+			FLinearColor(0.38f, 0.018f, 0.010f),
+			FLinearColor(1.0f, 0.96f, 0.72f),
 			FLinearColor(1.0f, 0.99f, 0.86f),
 			// The filling centre counts every warning down to the spawn.
-			FLinearColor(0.92f, 0.56f, 0.20f)
+			FLinearColor(1.0f, 0.76f, 0.30f)
 		};
 		for (int32 LayerIndex = 0; LayerIndex < SpawnTelegraphLayerCount; ++LayerIndex)
 		{
@@ -333,9 +333,9 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 			const float Angle = 45.f * UE_PI / 180.f;
 			const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
 			const FVector2D Perp(-Dir.Y, Dir.X);
-			for (int32 Bar = -2; Bar <= 2; ++Bar)
+			for (int32 Bar = -3; Bar <= 3; ++Bar)
 			{
-				const float Offset = Bar * R * 0.36f;
+				const float Offset = Bar * R * 0.27f;
 				const float HalfChord = FMath::Sqrt(FMath::Max(0.f, R * R - Offset * Offset)) * 1.08f;
 				if (HalfChord < 6.f) continue;
 				const FVector2D BarCenter = Center + Perp * Offset;

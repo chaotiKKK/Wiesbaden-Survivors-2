@@ -1,6 +1,7 @@
 #include "WS2ProfileBackup.h"
 
 #include "WS2SaveGame.h"
+#include "WS2RunModes.h"
 
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -94,6 +95,8 @@ FWS2ProfileSnapshot FWS2ProfileSnapshot::FromSaveGame(const UWS2SaveGame& Save)
 	Snapshot.DailyDateKey = Save.DailyDateKey;
 	Snapshot.DailyBestWave = Save.DailyBestWave;
 	Snapshot.DailyBestKills = Save.DailyBestKills;
+	Snapshot.DailyBestScore = Save.DailyBestScore > 0
+		? Save.DailyBestScore : WS2RunModes::DailyScore(Save.DailyBestWave, Save.DailyBestKills);
 	Snapshot.HeroMasteryXp = Save.HeroMasteryXp;
 	Snapshot.ArenaMedals = Save.ArenaMedals;
 	Snapshot.SelectedThreatTier = Save.SelectedThreatTier;
@@ -113,6 +116,8 @@ void FWS2ProfileSnapshot::ApplyTo(UWS2SaveGame& Save) const
 	Save.DailyDateKey = DailyDateKey;
 	Save.DailyBestWave = DailyBestWave;
 	Save.DailyBestKills = DailyBestKills;
+	Save.DailyBestScore = DailyBestScore > 0
+		? DailyBestScore : WS2RunModes::DailyScore(DailyBestWave, DailyBestKills);
 	Save.HeroMasteryXp = HeroMasteryXp;
 	Save.ArenaMedals = ArenaMedals;
 	Save.SelectedThreatTier = SelectedThreatTier;
@@ -137,6 +142,7 @@ FString WS2ProfileBackup::Serialize(const FWS2ProfileSnapshot& Snapshot)
 	Text += FString::Printf(TEXT("dailyDate=%s\n"), *EscapeValue(Snapshot.DailyDateKey));
 	Text += FString::Printf(TEXT("dailyBestWave=%d\n"), Snapshot.DailyBestWave);
 	Text += FString::Printf(TEXT("dailyBestKills=%d\n"), Snapshot.DailyBestKills);
+	Text += FString::Printf(TEXT("dailyBestScore=%d\n"), Snapshot.DailyBestScore);
 	Text += FString::Printf(TEXT("heroMastery=%s\n"), *JoinIntMap(Snapshot.HeroMasteryXp));
 	Text += FString::Printf(TEXT("arenaMedals=%s\n"), *JoinIntMap(Snapshot.ArenaMedals));
 	Text += FString::Printf(TEXT("threatTier=%d\n"), Snapshot.SelectedThreatTier);
@@ -174,6 +180,7 @@ bool WS2ProfileBackup::Parse(const FString& Text, FWS2ProfileSnapshot& OutSnapsh
 	if (const FString* Value = Values.Find(TEXT("dailyDate"))) Snapshot.DailyDateKey = UnescapeValue(*Value);
 	ReadInt(Values, TEXT("dailyBestWave"), Snapshot.DailyBestWave);
 	ReadInt(Values, TEXT("dailyBestKills"), Snapshot.DailyBestKills);
+	ReadInt(Values, TEXT("dailyBestScore"), Snapshot.DailyBestScore);
 	if (const FString* Mastery = Values.Find(TEXT("heroMastery"))) Snapshot.HeroMasteryXp = ParseIntMap(*Mastery);
 	if (const FString* Medals = Values.Find(TEXT("arenaMedals"))) Snapshot.ArenaMedals = ParseIntMap(*Medals);
 	ReadInt(Values, TEXT("threatTier"), Snapshot.SelectedThreatTier);
@@ -186,6 +193,12 @@ bool WS2ProfileBackup::Parse(const FString& Text, FWS2ProfileSnapshot& OutSnapsh
 	Snapshot.BestEndlessKills = FMath::Max(0, Snapshot.BestEndlessKills);
 	Snapshot.DailyBestWave = FMath::Max(0, Snapshot.DailyBestWave);
 	Snapshot.DailyBestKills = FMath::Max(0, Snapshot.DailyBestKills);
+	Snapshot.DailyBestScore = FMath::Max(0, Snapshot.DailyBestScore);
+	if (Snapshot.DailyBestScore == 0 && Snapshot.DailyBestWave > 0)
+	{
+		// Old exports have no dailyBestScore line; derive the point best.
+		Snapshot.DailyBestScore = WS2RunModes::DailyScore(Snapshot.DailyBestWave, Snapshot.DailyBestKills);
+	}
 	Snapshot.SelectedThreatTier = FMath::Clamp(Snapshot.SelectedThreatTier, 0, 3);
 	OutSnapshot = MoveTemp(Snapshot);
 	return true;

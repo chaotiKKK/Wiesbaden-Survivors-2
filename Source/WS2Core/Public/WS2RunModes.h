@@ -60,6 +60,19 @@ namespace WS2RunModes
 		return Seed == 0 ? 0 : static_cast<int32>(static_cast<uint32>(Seed) & 0x7fffffffu);
 	}
 
+	/**
+	 * Daily challenge score. Every wave is worth 1,000,000 points and each
+	 * defeated enemy up to 99,999 adds 10 points, so a higher wave always wins
+	 * and more kills break ties. It depends only on wave and kills, which keeps
+	 * old daily best values migratable without missing data.
+	 */
+	inline int32 DailyScore(int32 Wave, int32 Kills)
+	{
+		const int32 SafeWave = FMath::Clamp(Wave, 0, 999);
+		const int32 SafeKills = FMath::Clamp(Kills, 0, 99999);
+		return SafeWave * 1000000 + SafeKills * 10;
+	}
+
 	/** Local best value for a run mode: a higher wave wins, then more kills. */
 	struct FBestResultUpdate
 	{
@@ -93,6 +106,33 @@ namespace WS2RunModes
 		}
 		const FBestResultUpdate WaveResult = UpdateBestResult(Wave, Kills, OutBestWave, OutBestKills);
 		Result.bImproved = WaveResult.bImproved;
+		return Result;
+	}
+
+	/** Same daily best update as above, also keeping the stored point best in sync. */
+	inline FBestResultUpdate UpdateDailyBestResult(const FString& RunDateKey, int32 Wave, int32 Kills,
+		FString& OutDailyDateKey, int32& OutBestWave, int32& OutBestKills, int32& OutBestScore)
+	{
+		FBestResultUpdate Result;
+		if (OutDailyDateKey != RunDateKey)
+		{
+			OutDailyDateKey = RunDateKey;
+			OutBestWave = 0;
+			OutBestKills = 0;
+			OutBestScore = 0;
+			Result.bNewDay = true;
+		}
+		else if (OutBestScore <= 0 && OutBestWave > 0)
+		{
+			// Profiles from before daily scores existed only stored wave and kills.
+			OutBestScore = DailyScore(OutBestWave, OutBestKills);
+		}
+		const FBestResultUpdate WaveResult = UpdateBestResult(Wave, Kills, OutBestWave, OutBestKills);
+		if (WaveResult.bImproved)
+		{
+			OutBestScore = DailyScore(OutBestWave, OutBestKills);
+			Result.bImproved = true;
+		}
 		return Result;
 	}
 

@@ -828,6 +828,13 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		return;
 	}
 	const double Now = NetState->GetServerWorldTimeSeconds();
+	// Keep the replicated rows dirty until the beat releases so a lost packet
+	// or a late LAN client still receives the same start and impact times as
+	// the host. The floor hatch and the HUD countdown read these rows.
+	if (!PendingSpawns.IsEmpty())
+	{
+		NetState->ForceNetUpdate();
+	}
 	const int32 RemainingCapacity = WaveAliveCap() - Crowd.GetAliveCount();
 	const int32 AlreadySpawned = WaveQueueSize - Queue.Num();
 	const float Due = WS2::WaveCadence::ScheduledSpawnTime(AlreadySpawned, WaveQueueSize, WaveDuration, Wave, bBossWave);
@@ -965,20 +972,23 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		bool bCameraBehind = false;
 		bool bCameraOnScreen = false;
 		FVector2D CameraScreen;
+		// The floor hatch already promised this spot. Do not drop or move the
+		// arrival because the camera or a player moved during the warning: the
+		// enemy appears at the announced impact time on the marked patch.
 		const bool bCamera = MeasureSpawnCamera(Entry.Position, bCameraBehind, bCameraOnScreen, CameraScreen);
-		if (bCamera && (bCameraBehind || bCameraOnScreen))
+		float Nearest = TNumericLimits<float>::Max();
+		int32 Standing = 0;
+		for (const AWS2PlayerPawn* Pawn : GameMode->GetPlayerPawns())
 		{
-			++WaveCameraDeferred;
-			TraceDroppedSpawn(Entry, TEXT("camera"));
-			continue;
+			if (IsValid(Pawn))
+			{
+				++Standing;
+				Nearest = FMath::Min(Nearest, static_cast<float>(FVector2D::Distance(Entry.Position, Pawn->GetArenaPos())));
+			}
 		}
-		float Nearest;
-		int32 Standing;
-		if (!CanPlaceSpawn(Arena, Crowd, Entry, 0.f, Nearest, Standing))
+		if (Nearest == TNumericLimits<float>::Max())
 		{
-			++WaveUnsafeDrops;
-			TraceDroppedSpawn(Entry, TEXT("unsafe"));
-			continue;
+			Nearest = 0.f;
 		}
 		const WS2::FEnemyDef& Def = Db.EnemyByIndex(Entry.DefIndex);
 		const int32 ExtraWaves = bEndless ? FMath::Max(0, Wave - 20) : 0;

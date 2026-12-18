@@ -91,6 +91,8 @@ public:
 	bool CreateProfileBackupNow(FString& OutMessage);
 	bool ExportProfileBackup(FString& OutMessage);
 	bool ImportProfileBackup(FString& OutMessage);
+	/** Read-only access to the loaded local profile (diagnostics export, options UI). */
+	const UWS2SaveGame* GetProfile() const { return Profile; }
 	EWS2RunMode GetRunMode() const { return RunMode; }
 	int32 GetRunSeed() const { return RunSeed; }
 	const FString& GetRunDateKey() const { return RunDateKey; }

@@ -1,3 +1,72 @@
+## Release 1.1.45 (18. Dezember 2026)
+
+Version 1.1.45 setzt das priorisierte Tester-Feedback um: lesbarer Android-Shop,
+synchrone Spawn-Vorankündigungen mit rund einer Sekunde Vorlauf, ausblendbare
+Einsteiger-Tipps, HUD-Größe 80–140 %, leichtere Wellen 1–4 (16/24/32/40 Picks
+statt 24/32/40/48) und die teilbare tägliche Herausforderung samt
+Diagnose-Export mit echten Logzeilen. Details:
+[Docs/Release-1.1.45.md](Docs/Release-1.1.45.md),
+[Docs/Release/v1.1.45/NOTIZEN.md](Docs/Release/v1.1.45/NOTIZEN.md),
+[Docs/Tester-Feedback-20261218.md](Docs/Tester-Feedback-20261218.md),
+[Docs/evidence/tester-feedback-20261218/INDEX.md](Docs/evidence/tester-feedback-20261218/INDEX.md).
+Der Stand ist lokal gebaut und paketiert, nicht veröffentlicht; Tag `v1.1.44`
+und `Dist/Release-1.1.44` blieben unverändert, keine neuen Binär-Assets.
+
+- **Version:** `ProjectVersion=1.1.45` / `Tag=v1.1.45`,
+  `VersionDisplayName=1.1.45` / `StoreVersion=62`, Eintrag `1.1.45` in
+  `WS2WhatsNew.cpp`.
+- **Umgesetzt:** mobiler Shop ohne Fusionsübersicht/Bauhilfe, kompakter und
+  `ShopMobileWidth=1400` mit `StretchDirection Both` (Desktop bleibt
+  `DownOnly`); Spawn-Vorlauf 1,10/0,42/0,85 s, 24 % größere Bodenflecken,
+  kräftigeres HUD-Warnband, `ForceNetUpdate()`, keine Kamera-/
+  Spielerabstand-Drops beim Fälligwerden, Catch-up-Gruppe bis zehn Gegner für
+  die Schlussblöcke W16–19; „Tipp ausblenden“ mit
+  `WS2.Interface/OnboardingHidden` und Option `EINSTEIGER-TIPPS · AN/AUS`;
+  Option `HUD-GRÖSSE · 80–140 %` (`WS2.Interface/InterfaceScalePercent`,
+  `HudFont`/`HudMetric`); `StandardRosterPicks` Basis W1–4 8 statt 16; Waffen
+  unverändert.
+- **Windows-Paket:** `Dist/WiesbadenSurvivors2-1.1.45.zip` (479.358.056 Bytes,
+  SHA-256 `082106F3D8ADFA8899D20FFCCC0E992ABAF6F935DD9C8E5447F1060AE99B01F3`),
+  Debug-Symbole 75.883.859 Bytes (SHA-256
+  `8A1D30B41FB158DABA3C94EB02B070E607EC775B2B7FB8831A3C15410BD1C60A`),
+  Engine-Extras 21.828.121 Bytes (SHA-256
+  `757860CA710D2B51CF201465992E745091B2A59615C6B3F6F69DD5721D2183D0`),
+  Sidecar `WiesbadenSurvivors2-1.1.45.sha256` 319 Bytes (SHA-256
+  `CFB334298E21D5A1C7457811FAFE9393765C3CCD8650BE8CC619A9BF54C522EE`).
+  `release_build.py --step all` → `PASS shipping`, `PASS editor`, `PASS
+  buildcookrun`, `RELEASE_BUILD_OK steps=3`
+  (`Build/release_all_1.1.45_build.log`); `package_windows_release.py
+  --verify` bestanden (`PASS staged manifest files=33`,
+  `Build/package_windows_1.1.45.log`, `Build/verify_windows_1.1.45.log`).
+- **Android-ARM64-APK:** `WiesbadenSurvivors2-1.1.45-Android-arm64.apk`,
+  SHA-256 `3AC8DFA28792DB8D698C937F5BC034E7CF9D8F58A3FD435FA3E7D804D9966AC2`,
+  323.169.651 Bytes, Versionscode 62, Paket
+  `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36; Quelle
+  `C:/WS2-Android-1.1.45/`, Spiegel `Dist/Android-1.1.45/` und
+  `Dist/WiesbadenSurvivors2-1.1.45-Android-arm64.apk`.
+  `PASS Android BuildCookRun`, `Android package verified`
+  (`Build/package_android_1.1.45.log`).
+- **Tests:** Automation `Automation RunTests WS2` → **157/157 `Success`**,
+  0 `Fail`, Exit 0 (`Build/automation_feedback4.log`); Python `Ran 280 tests ...
+  OK (skipped=1)`; `weapon_balance.py --check` → `PASS 48 weapons, 240
+  tiers`; `package_windows_release.py --version 1.1.45 --check-docs` →
+  `DOC_ARTIFACTS_OK`; `check_android_release.py --version 1.1.45` →
+  `ANDROID_ARTIFACT_OK`; `git diff --check` Exit 0 (nur CRLF-Hinweise).
+  Zusätzlich Editor-Build `PASS editor` (`Build/tester_feedback_editor_12.log`).
+- **Gerenderte Proofs (WARP, Editor-Build):** Optionskarte Desktop/Touch
+  `fails=0` (HUD-Größe 100 → 110 %, Tipps AN → AUS → AN, Diagnose-Export mit
+  echten `[LOG]`-Zeilen); Onboarding Desktop/Mobil `PASS` (`hidden=1
+  hintGone=1 closeGone=1`); Spawn-Sync `PASS` (`lead=1.001 count=4
+  aliveAfter=4`, Plan `arrival=1.501`, Release `time=1.704`); mobiler Shop
+  bei 1920×1080 gesichtet (Panel ~1400×1000 px); Daily-Share `PASS` (Datum
+  2026-12-18, Seed 1323782819, Score 1.000.010, „Heute: 1.000.010 /
+  Bestwert: 1.000.010“). Belege:
+  [Docs/evidence/tester-feedback-20261218/INDEX.md](Docs/evidence/tester-feedback-20261218/INDEX.md).
+- **Grenzen:** kein physischer Android-Gerätetest, kein LAN-Lauf mit zwei
+  realen Geräten, Proofs nur per WARP (~2 fps); `check_wave_balance.py` ist
+  kein Gate und meldet veraltete W1–W3-Pins und den alten
+  Hordenpuls-Schwellwert (Rückstau W9–W19 besteht); nicht veröffentlicht.
+
 ## Release 1.1.44 (18. Dezember 2026)
 
 Version 1.1.44 baut auf dem veröffentlichten 1.1.43 auf und bringt

@@ -47,6 +47,10 @@ public:
 	UPROPERTY()
 	int32 DailyBestKills = 0;
 
+	/** Point best of the daily challenge; older saves start at 0 and are derived from wave/kills. */
+	UPROPERTY()
+	int32 DailyBestScore = 0;
+
 	/** Hero mastery XP by hero name; levels and titles are derived. */
 	UPROPERTY()
 	TMap<FString, int32> HeroMasteryXp;

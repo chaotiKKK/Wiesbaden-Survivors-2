@@ -7,7 +7,7 @@ public class WS2UI : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "WS2Core"
+			"Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "WS2Core", "ApplicationCore"
 		});
 	}
 }

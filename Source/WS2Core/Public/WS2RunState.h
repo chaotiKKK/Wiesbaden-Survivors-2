@@ -127,7 +127,7 @@ enum class EWS2SpawnTelegraphSource : uint8
 	WaveBeat,
 	Summoner,
 	BossAdd,
-	/** Closing pulse beat with the short 0.24 s lead and the 6-7 enemy group. */
+	/** Closing pulse beat with the short 0.42 s lead and up to ten enemies. */
 	WaveBeatCatchUp
 };
 
@@ -137,14 +137,19 @@ namespace WS2SpawnTelegraphVisual
 	// Warning lead (seconds an enemy is announced on the floor before it exists)
 	// and display durations, shared by the director, the crowd queue and the
 	// renderer so the HUD countdown, the filling patch and the actual spawn
-	// always agree on one number.
-	constexpr float WaveBeatLeadSeconds = 0.64f;
-	constexpr float CatchUpLeadSeconds = 0.24f;
-	constexpr float CrowdLeadSeconds = 0.64f;
+	// always agree on one number. 1.10 s gives the player time to read and
+	// avoid the marked spot; catch-up and summoner beats stay shorter because
+	// their groups are already on screen.
+	constexpr float WaveBeatLeadSeconds = 1.10f;
+	constexpr float CatchUpLeadSeconds = 0.42f;
+	constexpr float CrowdLeadSeconds = 0.85f;
 	// A telegraph stays visible slightly before its start and after its impact so
 	// a late replicated row does not flicker for one frame.
 	constexpr float TelegraphPreWindowSeconds = 0.04f;
 	constexpr float TelegraphPostWindowSeconds = 0.09f;
+	// The floor patch is drawn wider than the raw enemy radius so it reads on
+	// a phone screen and in a moving fight.
+	constexpr float PatchRadiusScale = 1.24f;
 	constexpr float CatchUpRadiusScale = 1.27f;
 	constexpr float CatchUpStripeWidthScale = 2.0f;
 	constexpr float CatchUpAfterglowSeconds = 0.42f;
@@ -185,14 +190,16 @@ namespace WS2SpawnTelegraphVisual
 	/** Radius of one floor patch. Normal previews keep the old 0.78-1.03 ramp. */
 	inline float PatchRadius(float Radius, float Progress, bool bCatchUp)
 	{
-		const float R = Radius * FMath::Lerp(0.78f, 1.03f, FMath::Clamp(Progress, 0.f, 1.f));
+		const float R = Radius * FMath::Lerp(0.78f, 1.03f, FMath::Clamp(Progress, 0.f, 1.f))
+			* PatchRadiusScale;
 		return bCatchUp ? R * CatchUpRadiusScale : R;
 	}
 
 	/** Catch-up stripes use twice the thickness of the normal orange stripes. */
 	inline float StripeWidth(float R, bool bCatchUp)
 	{
-		return bCatchUp ? FMath::Max(8.4f, R * 0.17f) : FMath::Max(4.2f, R * 0.085f);
+		const float Normal = FMath::Max(6.0f, R * 0.10f);
+		return bCatchUp ? Normal * 2.f : Normal;
 	}
 
 	/** Expanding octagon ring radius after the catch-up enemies have spawned. */
@@ -681,6 +688,8 @@ struct FWS2RunState
 	FString DailyDateKey;
 	int32 BestEndlessWave = 0;
 	int32 DailyBestWave = 0;
+	int32 DailyBestKills = 0;
+	int32 DailyBestScore = 0;
 	float ReviveSecondsLeft = 0.f;
 	bool bCanRestartRun = false;
 	float Hp = 100.f;

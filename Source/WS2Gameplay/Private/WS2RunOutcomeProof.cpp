@@ -38,6 +38,16 @@ namespace
 	constexpr double OutcomeHoldSeconds = 4.8;
 	constexpr double QuickVictoryHoldSeconds = 0.8;
 
+	double EffectiveHoldSeconds(double DefaultSeconds)
+	{
+		float OverrideSeconds = 0.f;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2outcomehold="), OverrideSeconds) && OverrideSeconds >= 0.2f)
+		{
+			return FMath::Clamp(static_cast<double>(OverrideSeconds), 0.2, 120.0);
+		}
+		return DefaultSeconds;
+	}
+
 	void WriteRunProof(const FString& Line)
 	{
 		UE_LOG(LogWS2RunOutcomeProof, Display, TEXT("%s"), *Line);
@@ -349,7 +359,8 @@ void AWS2GameMode::TickRunOutcomeProof()
 			Finish(false, TEXT("terminal_state_changed_without_restart"));
 			return;
 		}
-		if (Held < (bQuickVictory ? QuickVictoryHoldSeconds : OutcomeHoldSeconds))
+		const double HoldSeconds = EffectiveHoldSeconds(bQuickVictory ? QuickVictoryHoldSeconds : OutcomeHoldSeconds);
+		if (Held < HoldSeconds)
 		{
 			return;
 		}
@@ -363,10 +374,13 @@ void AWS2GameMode::TickRunOutcomeProof()
 			? (RunMode == EWS2RunMode::Daily ? SavedProfile->DailyBestWave
 				: (RunMode == EWS2RunMode::Endless ? SavedProfile->BestEndlessWave : SavedProfile->BestWave))
 			: -1;
-		const bool bDailyDateOk = !SavedProfile || RunMode != EWS2RunMode::Daily
-			|| SavedProfile->DailyDateKey == RunDateKey;
+		const bool bDaily = RunMode == EWS2RunMode::Daily;
+		const bool bDailyDateOk = !SavedProfile || !bDaily || SavedProfile->DailyDateKey == RunDateKey;
+		const int32 ExpectedDailyScore = bDaily ? WS2RunModes::DailyScore(ExpectedWave, State.Kills) : 0;
+		const bool bDailyScoreOk = !SavedProfile || !bDaily
+			|| (SavedProfile->DailyBestScore == ExpectedDailyScore && SavedProfile->DailyBestKills == State.Kills);
 		if (!SavedProfile || SavedProfile->Runs != 1 || SavedProfile->bArenaCleared != bVictory
-			|| StoredBest != ExpectedWave || !bDailyDateOk)
+			|| StoredBest != ExpectedWave || !bDailyDateOk || !bDailyScoreOk)
 		{
 			Finish(false, TEXT("outcome_profile_not_persisted"));
 			return;
@@ -385,11 +399,11 @@ void AWS2GameMode::TickRunOutcomeProof()
 			Finish(false, TEXT("victory_medal_not_awarded_or_persisted"));
 			return;
 		}
-		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF HELD mode=%s elapsed=%.3f outcome=%s wave=%d profileRuns=%d cleared=%d arena=%s threat=%d medal=%d expectedMedal=%d savedMedal=%d medals=%d storedBest=%d dailyDate=%s endlessBest=%d dailyBest=%d"),
+		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF HELD mode=%s elapsed=%.3f outcome=%s wave=%d profileRuns=%d cleared=%d arena=%s threat=%d medal=%d expectedMedal=%d savedMedal=%d medals=%d storedBest=%d dailyDate=%s endlessBest=%d dailyBest=%d dailyBestScore=%d expectedDailyScore=%d dailyBestKills=%d"),
 			*Mode, Held, OutcomeName(State.Outcome), ExpectedWave, Profile->Runs, Profile->bArenaCleared ? 1 : 0,
 			*ArenaId, ThreatTier, ProfileMedal, ExpectedMedal, SavedMedal, WS2Mastery::TotalMedals(Profile->ArenaMedals),
 			StoredBest, SavedProfile->DailyDateKey.IsEmpty() ? TEXT("-") : *SavedProfile->DailyDateKey,
-			SavedProfile->BestEndlessWave, SavedProfile->DailyBestWave));
+			SavedProfile->BestEndlessWave, SavedProfile->DailyBestWave, SavedProfile->DailyBestScore, ExpectedDailyScore, SavedProfile->DailyBestKills));
 
 		APlayerController* HostController = Host->GetController<APlayerController>();
 		APlayerController* GuestController = Guest ? Guest->GetController<APlayerController>() : nullptr;

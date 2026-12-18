@@ -104,6 +104,7 @@
 #include "WS2ProfileBackup.h"
 #include "WS2Mastery.h"
 #include "WS2Diagnostics.h"
+#include "WS2RunModes.h"
 #include "Misc/App.h"
 #include "WS2LanQr.h"
 #include "WS2LobbyMiniGame.h"
@@ -7403,7 +7404,45 @@ void AWS2PlayerController::ShowOptionsMenu()
 				WS2InterfaceStyle::SetTextPercent(Current < 100 ? 100 : Current < 115 ? 115 : Current < 135 ? 135 : 90);
 			}), bTouch)
 		]
-		+ SVerticalBox::Slot().AutoHeight()
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(FString::Printf(TEXT("HUD-Größe  ·  %d %%"), WS2InterfaceStyle::InterfaceScalePercent()));
+			}), FSimpleDelegate::CreateWeakLambda(this, [this]
+			{
+				const int32 Current = WS2InterfaceStyle::InterfaceScalePercent();
+				const int32 Next = Current < 85 ? 90 : Current < 95 ? 100 : Current < 105 ? 110
+					: Current < 118 ? 125 : Current < 135 ? 140 : 80;
+				WS2InterfaceStyle::SetInterfaceScalePercent(Next);
+				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+				{
+					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+					HudWidget.Reset();
+					bHudCreated = false;
+				}
+				ShowOptionsMenu();
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
+			{
+				return FText::FromString(WS2InterfaceStyle::OnboardingHidden()
+					? TEXT("EINSTEIGER-TIPPS  ·  AUS") : TEXT("EINSTEIGER-TIPPS  ·  AN"));
+			}), FSimpleDelegate::CreateWeakLambda(this, [this]
+			{
+				WS2InterfaceStyle::SetOnboardingHidden(!WS2InterfaceStyle::OnboardingHidden());
+				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+				{
+					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+					HudWidget.Reset();
+					bHudCreated = false;
+				}
+				ShowOptionsMenu();
+			}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[
 			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
 			{
@@ -7485,25 +7524,79 @@ void AWS2PlayerController::ShowOptionsMenu()
 			UE_LOG(LogWS2Net, Display, TEXT("CAMERA MODE thirdPerson=%d"), WS2Settings::ThirdPersonCamera() ? 1 : 0);
 		}), bTouch)
 	];
+	const auto BuildDiagnosticsSnapshot = [this]()
+	{
+		FWS2DiagnosticsSnapshot Snapshot;
+		const float Delta = FMath::Max(0.0005f, static_cast<float>(FApp::GetDeltaTime()));
+		Snapshot.Fps = FMath::Clamp(1.f / Delta, 0.f, 999.f);
+		Snapshot.FrameMs = Delta * 1000.f;
+		Snapshot.QualityLabel = WS2VideoOptions::QualityLabel(AutoQualityController.Tier());
+		Snapshot.bAutoQuality = WS2AutoQuality::Enabled();
+		Snapshot.Device = WS2Diagnostics::DeviceSummary();
+		Snapshot.SessionStartUtc = WS2Diagnostics::SessionStartText();
+		Snapshot.LastCrashUtc = WS2Diagnostics::LastCrashText();
+		return Snapshot;
+	};
+	const TSharedRef<FText> DiagnosticsFeedback = MakeShared<FText>();
 	const TSharedRef<SWidget> DiagnosticsBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(STextBlock)
-			.Text_Lambda([this]
+			.Text_Lambda([BuildDiagnosticsSnapshot]
 			{
-				FWS2DiagnosticsSnapshot Snapshot;
-				const float Delta = FMath::Max(0.0005f, static_cast<float>(FApp::GetDeltaTime()));
-				Snapshot.Fps = FMath::Clamp(1.f / Delta, 0.f, 999.f);
-				Snapshot.FrameMs = Delta * 1000.f;
-				Snapshot.QualityLabel = WS2VideoOptions::QualityLabel(AutoQualityController.Tier());
-				Snapshot.bAutoQuality = WS2AutoQuality::Enabled();
-				Snapshot.Device = WS2Diagnostics::DeviceSummary();
-				Snapshot.SessionStartUtc = WS2Diagnostics::SessionStartText();
-				Snapshot.LastCrashUtc = WS2Diagnostics::LastCrashText();
-				return FText::FromString(WS2Diagnostics::Format(Snapshot));
+				return FText::FromString(WS2Diagnostics::Format(BuildDiagnosticsSnapshot()));
 			})
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 15.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Text)
+			.AutoWrapText(true)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), FText::FromString(TEXT("Diagnose exportieren")),
+				FSimpleDelegate::CreateWeakLambda(this, [this, BuildDiagnosticsSnapshot, DiagnosticsFeedback]
+				{
+					FWS2DiagnosticsExportRequest Request;
+					Request.Snapshot = BuildDiagnosticsSnapshot();
+					if (const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+					{
+						Request.CurrentRun = FString::Printf(TEXT("Modus=%s · Seed=%d · Welle=%d"),
+							*WS2RunModes::ModeLabel(GameMode->GetRunMode()), GameMode->GetRunSeed(), GameMode->GetState().Wave);
+						if (const UWS2SaveGame* LoadedProfile = GameMode->GetProfile())
+						{
+							Request.Profile = FWS2ProfileSnapshot::FromSaveGame(*LoadedProfile);
+							Request.bHasProfile = true;
+						}
+					}
+					if (!Request.bHasProfile && UGameplayStatics::DoesSaveGameExist(TEXT("WS2Profile"), 0))
+					{
+						if (const UWS2SaveGame* StoredProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0)))
+						{
+							Request.Profile = FWS2ProfileSnapshot::FromSaveGame(*StoredProfile);
+							Request.bHasProfile = true;
+						}
+					}
+					Request.UtcNow = FDateTime::UtcNow();
+					FString Path;
+					FString Message;
+					WS2Diagnostics::ExportPackageFile(Request, FString(), Path, Message);
+					*DiagnosticsFeedback = FText::FromString(Message);
+				}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Text_Lambda([DiagnosticsFeedback] { return *DiagnosticsFeedback; })
+			.Visibility_Lambda([DiagnosticsFeedback] { return DiagnosticsFeedback->IsEmpty()
+				? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 15.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Accent)
+			.AutoWrapText(true)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Erstellt eine Textdatei mit System- und Sitzungsdaten (Version, Plattform, Sitzungsmarker, letzter Absturz), Profil/Fortschritt und den letzten Logzeilen unter Gespeichert/WS2/Diagnosebericht_JJJJMMTT-HHMMSS.txt. Der vollständige Pfad erscheint nach dem Export oben.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 21.f : 14.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
 			.AutoWrapText(true)
 		];
 	const TSharedRef<FText> ProfileFeedback = MakeShared<FText>();
@@ -7865,14 +7958,19 @@ void AWS2PlayerController::ShowOptionsMenu()
 			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback, ResetFeedback]
 			{
 				const bool bWasLowVision = WS2InterfaceStyle::LowVisionEnabled();
+				const bool bWasHudScaled = WS2InterfaceStyle::InterfaceScalePercent() != 100;
+				const bool bWasOnboardingHidden = WS2InterfaceStyle::OnboardingHidden();
 				WS2VideoOptions::ResetAll();
 				bAutoQualityInitialized = false;
 				RefreshConfiguredKeys();
 				*BindingFeedback = FText::FromString(TEXT("Alle Einstellungen stehen wieder auf Standard."));
 				*ResetFeedback = FText::FromString(TEXT("Zurückgesetzt: Audio, Lesbarkeit, Bild, Kamera und Tasten."));
-				if (bWasLowVision)
+				if (bWasLowVision || bWasHudScaled || bWasOnboardingHidden)
 				{
-					RebuildMobileTouchControls();
+					if (bWasLowVision)
+					{
+						RebuildMobileTouchControls();
+					}
 					if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
 					{
 						GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
