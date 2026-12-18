@@ -5,6 +5,7 @@
 #include "Engine/TimerHandle.h"
 #include "GameFramework/PlayerController.h"
 #include "Layout/Visibility.h"
+#include "WS2Audio.h"
 #include "WS2AutoQuality.h"
 #include "WS2LanChatRules.h"
 #include "WS2PlayMode.h"
@@ -500,4 +501,5 @@ private:
 	float FocusPauseProofPollResumeWorld = 0.f;
 	WS2AutoQuality::FController AutoQualityController;
 	bool bAutoQualityInitialized = false;
+	WS2Audio::FSecondaryReadyCueTracker SecondaryReadyCue;
 };

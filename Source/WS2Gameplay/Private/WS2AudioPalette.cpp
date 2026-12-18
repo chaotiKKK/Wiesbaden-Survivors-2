@@ -20,7 +20,7 @@ namespace WS2Audio::Palette
 
 		bool IsSignatureWeaponCue(ESfx Sfx)
 		{
-			return Sfx >= ESfx::WeaponCrate;
+			return Sfx >= ESfx::WeaponCrate && Sfx <= ESfx::WeaponBrandmauerOrdnungsgewehr;
 		}
 
 		FClipLevel ClipLevel(ESfx Sfx)
@@ -39,6 +39,7 @@ namespace WS2Audio::Palette
 			case ESfx::HitElectric:   return { 0.108f, 0.41f };
 			case ESfx::Kill:          return { 0.172f, 0.65f };
 			case ESfx::Pickup:        return { 0.192f, 0.44f };
+			case ESfx::SecondaryReady: return { 0.230f, 0.46f };
 			case ESfx::LevelUp:       return { 0.455f, 0.62f };
 			case ESfx::Wave:          return { 0.453f, 0.50f };
 			case ESfx::Boss:          return { 0.823f, 0.63f };
@@ -183,6 +184,8 @@ namespace WS2Audio::Palette
 					+ 0.42f * Bell(T - 0.145f, 163.f, Pitch, 19.f);
 			case ESfx::Shop:
 				return 0.63f * Bell(T, 587.33f, Pitch, 22.f) + 0.63f * Bell(T - 0.078f, 880.f, Pitch, 20.f);
+			case ESfx::SecondaryReady:
+				return 0.58f * Bell(T, 783.99f, Pitch, 18.f) + 0.62f * Bell(T - 0.088f, 1174.66f, Pitch, 16.f);
 			case ESfx::Win:
 				return 0.61f * Bell(T, 392.f, Pitch) + 0.63f * Bell(T - 0.108f, 493.88f, Pitch)
 					+ 0.61f * Bell(T - 0.211f, 587.33f, Pitch)

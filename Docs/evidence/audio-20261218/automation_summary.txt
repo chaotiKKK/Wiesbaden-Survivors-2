@@ -1,0 +1,5 @@
+LogCsvProfiler: Display: Metadata set : commandline="" D:/WS2-FamilyFriendsBeta-1.1.23/WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_audio.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4""
+LogInit: Command Line: -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_audio.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4
+[2026.12.18-05.11.26:073][309]LogAutomationController: Display: Test Completed. Result={Success} Name={SecondaryReadyCue} Path={WS2.Audio.SecondaryReadyCue}
+[2026.12.18-05.11.32:995][604]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 138 tests performed.
+[2026.12.18-05.11.33:009][605]LogExit: Display: **** TestExit: Automation Test Queue Empty ****

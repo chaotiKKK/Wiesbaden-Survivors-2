@@ -79,7 +79,8 @@ namespace WS2Audio
 		WeaponLegThermal,
 		WeaponGiftblick,
 		WeaponBrandmauerSchildstoss,
-		WeaponBrandmauerOrdnungsgewehr
+		WeaponBrandmauerOrdnungsgewehr,
+		SecondaryReady
 	};
 
 	constexpr bool IsBossDefeatCue(ESfx Sfx)
@@ -91,6 +92,18 @@ namespace WS2Audio
 	{
 		return Sfx == ESfx::CoverRicochet || Sfx == ESfx::CoverSplash;
 	}
+
+	/** Edge detector for the HUD secondary-weapon ready cue. */
+	struct FSecondaryReadyCueTracker
+	{
+		/** True only when an equipped secondary changes from cooling to ready. */
+		WS2GAMEPLAY_API bool Update(bool bEquipped, bool bReady);
+		void Reset();
+
+	private:
+		bool bWasEquipped = false;
+		bool bWasReady = false;
+	};
 
 	/** Plays locally; dedicated servers stay silent. Repeated events are throttled. */
 	WS2GAMEPLAY_API void Play(UWorld* World, ESfx Sfx, const FVector& Location = FVector::ZeroVector, float Volume = 1.f, const AActor* Source = nullptr);

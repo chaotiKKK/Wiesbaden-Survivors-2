@@ -2928,6 +2928,7 @@ void AWS2PlayerController::RefreshHudState()
 	{
 		MaterialPickupUntil = 0.0;
 		MaterialPickupBatch = 0;
+		SecondaryReadyCue.Reset();
 		if (HudWidget.IsValid())
 		{
 			HudWidget->ClearMaterialFlights();
@@ -2967,6 +2968,21 @@ void AWS2PlayerController::RefreshHudState()
 		HudState->EvadeCooldownLength = AWS2PlayerPawn::EvadeCooldown;
 		HudState->AdrenalineSecondsLeft = LocalPawn->GetAdrenalineSecondsLeft();
 		HudState->AdrenalineLength = WS2EvadeFeel::AdrenalineSeconds();
+	}
+	if (IsLocalController())
+	{
+		const bool bActiveWave = HudState->Outcome == EWS2RunOutcome::InProgress && HudState->bWaveActive
+			&& !HudState->bShopOpen && !HudState->bPlayerDown;
+		const bool bHasSecondary = HudState->SecondaryWeaponTier != INDEX_NONE;
+		const bool bSecondaryReady = bHasSecondary && HudState->bSecondaryWeaponReady;
+		if (!bActiveWave)
+		{
+			SecondaryReadyCue.Reset();
+		}
+		else if (SecondaryReadyCue.Update(bHasSecondary, bSecondaryReady))
+		{
+			WS2Audio::Play(GetWorld(), WS2Audio::ESfx::SecondaryReady, FVector::ZeroVector, 0.5f);
+		}
 	}
 #if !UE_BUILD_SHIPPING
 	// Verification-only HUD state: show every bar so one capture can check its color.

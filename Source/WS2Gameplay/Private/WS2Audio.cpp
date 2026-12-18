@@ -187,10 +187,30 @@ namespace
 		case WS2Audio::ESfx::WeaponGiftblick: return TEXT("weapon_giftblick");
 		case WS2Audio::ESfx::WeaponBrandmauerSchildstoss: return TEXT("weapon_brandmauer_schildstoss");
 		case WS2Audio::ESfx::WeaponBrandmauerOrdnungsgewehr: return TEXT("weapon_brandmauer_ordnungsgewehr");
+		case WS2Audio::ESfx::SecondaryReady: return TEXT("secondary_ready");
 
 		default: return TEXT("unknown");
 		}
 	}
+}
+
+bool WS2Audio::FSecondaryReadyCueTracker::Update(bool bEquipped, bool bReady)
+{
+	if (!bEquipped)
+	{
+		Reset();
+		return false;
+	}
+	const bool bTrigger = bWasEquipped && bReady && !bWasReady;
+	bWasEquipped = true;
+	bWasReady = bReady;
+	return bTrigger;
+}
+
+void WS2Audio::FSecondaryReadyCueTracker::Reset()
+{
+	bWasEquipped = false;
+	bWasReady = false;
 }
 
 bool WS2Audio::Detail::HasPlaybackDevice(const UWorld& World)

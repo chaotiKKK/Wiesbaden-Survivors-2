@@ -66,7 +66,7 @@ namespace
 UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESfx Sfx)
 {
 	using WS2Audio::ESfx;
-	if (Sfx >= ESfx::WeaponCrate)
+	if (Sfx >= ESfx::WeaponCrate && Sfx <= ESfx::WeaponBrandmauerOrdnungsgewehr)
 	{
 		return {EBus::Combat, -6.f, WeaponShotInterval, 16.f};
 	}
@@ -102,6 +102,7 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::HitCritical:   return {EBus::Feedback, 1.f, 0.095, 56.f};
 	case ESfx::PerfectEvade:  return {EBus::Feedback, 1.5f, 0.180, 74.f};
 	case ESfx::Pickup:        return {EBus::Feedback,-6.f, 0.100, 37.f};
+	case ESfx::SecondaryReady: return {EBus::Feedback,-7.f, 0.350, 38.f};
 	case ESfx::LevelUp:       return {EBus::Feedback,-1.f, 0.180, 64.f};
 	case ESfx::Wave:          return {EBus::Feedback,-2.f, 0.200, 52.f};
 	case ESfx::Shop:          return {EBus::Feedback,-3.f, 0.125, 45.f};
@@ -466,6 +467,43 @@ bool FWS2ImpactFamilyAudioTest::RunTest(const FString& Parameters)
 				Clip.Num() <= FMath::RoundToInt(0.112f * Palette::SampleRate) && !ContactClips.Contains(Clip));
 			ContactClips.Add(MoveTemp(Clip));
 		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2SecondaryReadyAudioTest, "WS2.Audio.SecondaryReadyCue",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2SecondaryReadyAudioTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2Audio;
+	FSecondaryReadyCueTracker Tracker;
+	TestFalse(TEXT("no secondary before purchase"), Tracker.Update(false, false));
+	TestFalse(TEXT("buying a ready secondary does not play the cooldown cue"), Tracker.Update(true, true));
+	TestFalse(TEXT("an already ready secondary stays silent"), Tracker.Update(true, true));
+	TestFalse(TEXT("firing starts the cooldown silently"), Tracker.Update(true, false));
+	TestFalse(TEXT("still cooling stays silent"), Tracker.Update(true, false));
+	TestTrue(TEXT("finishing the cooldown plays the cue once"), Tracker.Update(true, true));
+	TestFalse(TEXT("the ready state does not repeat the cue"), Tracker.Update(true, true));
+	TestFalse(TEXT("a second cooldown is silent"), Tracker.Update(true, false));
+	TestTrue(TEXT("a second ready transition cues again"), Tracker.Update(true, true));
+	TestFalse(TEXT("removing the secondary resets the edge"), Tracker.Update(false, false));
+	TestFalse(TEXT("re-equipping while ready stays silent"), Tracker.Update(true, true));
+	TestFalse(TEXT("equipping a cooling secondary arms the tracker"), Tracker.Update(true, false));
+	TestTrue(TEXT("the cooling secondary cues when it becomes ready"), Tracker.Update(true, true));
+
+	TestEqual(TEXT("the ready cue has a stable trace name"),
+		FString(Detail::CueName(ESfx::SecondaryReady)), FString(TEXT("secondary_ready")));
+	TestFalse(TEXT("the ready cue is not routed as a weapon shot"), Detail::IsWeaponCue(ESfx::SecondaryReady));
+	TArray<TArray<int16>> Clips;
+	for (int32 Variation = 0; Variation < Palette::VariationCount; ++Variation)
+	{
+		TArray<int16> Clip;
+		Palette::Generate(ESfx::SecondaryReady, Variation, Clip);
+		TestTrue(TEXT("each ready cue take has samples"), !Clip.IsEmpty()
+			&& Clip.Num() <= FMath::RoundToInt(0.25f * Palette::SampleRate));
+		TestFalse(TEXT("each ready cue take is distinct"), Clips.Contains(Clip));
+		Clips.Add(MoveTemp(Clip));
 	}
 	return true;
 }

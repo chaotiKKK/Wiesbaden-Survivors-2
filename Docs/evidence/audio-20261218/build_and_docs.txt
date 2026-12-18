@@ -1,0 +1,7 @@
+== build ==
+55:RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
+== docs ==
+PASS  docs  4 Dist artifacts match README.md, AGENTS.md, Docs\LAN_VALIDATION_RUNBOOK.md; 0 inline claims match
+DOC_ARTIFACTS_OK
+== diff-check ==
+clean

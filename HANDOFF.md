@@ -1,3 +1,51 @@
+## Nach 1.1.43: Audio-Feinschliff (18. Dezember 2026)
+
+Die angezeigte Zweitwaffe bekommt ein eigenes Bereit-Signal: ein kurzer
+zweistufiger Glockenton spielt lokal einmalig, wenn sie im aktiven Wellenkampf
+von „lädt“ auf „bereit“ wechselt. Die Regler Gesamt, Musik und Effekte sowie
+Musik AN/AUS waren bereits vorhanden; die Geräteabstimmung bleibt offen.
+Details und Belege: [Docs/Audio-20261218.md](Docs/Audio-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen offen; 2 (Laserzirkel-Bögen) erledigt; 3 (Koop-Zugang)
+  umgesetzt und belegt, echte Zwei-Geräte-Abnahme offen; 4 (kleinere/Delta-
+  Updates) umgesetzt und belegt, echte Android-In-App-Abnahme und echter
+  Delta-Upload offen; 5 (Zweitwaffen im Laden/HUD) umgesetzt und belegt,
+  gerenderte Sichtprüfung und 2–3 weitere Zweitwaffen offen; 6 (Statusanzeigen
+  barrierefrei) umgesetzt und belegt, gerenderte Sichtprüfung/Gerätetest offen;
+  7 (Leistung/Qualitätsstufen) umgesetzt und belegt, echte Laptop-/Telefon-
+  messungen offen; 8 (Einstieg/Wiedereinstieg) umgesetzt und belegt,
+  gerenderte Sichtprüfung offen; 9 (Brandmauer-Mod) bleibt offen; 10
+  (Audio-Feinschliff) umgesetzt und belegt, echte Geräte-/Hörabnahme offen.
+- `WS2Audio::ESfx::SecondaryReady` (`Public/WS2Audio.h`, Trace-Name
+  `secondary_ready`) am Ende der Aufzählung, kein Waffenschuss; synthetische
+  Palette mit drei Varianten, 0,230 s, zwei Glockentöne (783,99/1174,66 Hz).
+  Mixer: Feedback-Bus, −7 dB, 0,35 s Mindestabstand, Priorität 38, nutzt
+  `EffectsGain()`.
+- `WS2Audio::FSecondaryReadyCueTracker` (`Public/WS2Audio.h/Private/WS2Audio.cpp`):
+  reiner Flankendetektor, Signal nur beim Wechsel von nicht bereit auf bereit
+  für eine ausgerüstete Zweitwaffe; Kauf im sofort bereiten Zustand,
+  Dauerbereitschaft und erneutes Ausrüsten bleiben still.
+- `AWS2PlayerController::RefreshHudState`: fragt den Zustand nur lokal im
+  aktiven Wellenkampf ab (Welle aktiv, Laden zu, Spieler nicht unten), setzt
+  den Detektor bei Wellenpausen und beim Run-Wechsel zurück und spielt das
+  Signal mit Stärke 0,5. Auf LAN-Clients kommt der HUD-Zustand aus den
+  replizierten Werten; dort wird das Signal ebenfalls lokal ausgelöst.
+- Vorhandene Regler geprüft: Im Optionsbereich AUDIO stehen `Gesamt`, `Musik`,
+  `Effekte` und `Musik AN/AUS` (`ShowOptionsMenu`, `WS2Settings`); Musik nutzt
+  `MusicGain()`, Effekte und das Bereit-Signal nutzen `EffectsGain()`.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK`; Automation 138/138 `Success`, 0
+  `Fail` inkl. neu `WS2.Audio.SecondaryReadyCue`; Python 208 Tests OK;
+  `git diff --check` grün; `package_windows_release.py --check-docs` →
+  `DOC_ARTIFACTS_OK`. Belege: `Docs/evidence/audio-20261218/`.
+- Grenzen: keine hörbare Abnahme auf Laptop, Telefon oder im LAN; keine
+  Geräteabstimmung der Lautstärkeverhältnisse; kein Headless-Hörbeleg.
+  Punkt 9 (Brandmauer-Mod) bleibt offen: zwei Brandmauer-Waffen ohne T4-Tiers
+  brauchen eigene Modelle/Icons/Audio, fünf Stufen und Balance-/Muzzle-Proof-
+  Abgleich; dazu fehlen die Zwei-Geräte-LAN-Abnahme für Fusion/Slot/Cache auf
+  Clients und die Android-/LAN-Abnahme. Tag `v1.1.43`, `Dist/Release-1.1.43`
+  und veröffentlichte Pakete unberührt.
+
 ## Nach 1.1.43: Leistung und automatische Qualität (18. Dezember 2026)
 
 Eine automatische Qualitätsstufe hält ein Ziel von 60 FPS und passt Qualität
