@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "WS2RelayTransport.h"
 #include "WS2RelaySubsystem.generated.h"
@@ -16,6 +17,7 @@ class UWS2RelaySubsystem final : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
 	/** Starts a host proxy and registers the code with the relay. */
@@ -52,6 +54,8 @@ public:
 	const FString& GetLastRelayServer() const { return LastRelayServer; }
 
 private:
+	bool TickCore(float DeltaTime);
+	FTSTicker::FDelegateHandle CoreTickHandle;
 	TUniquePtr<FWS2RelayHostProxy> HostProxy;
 	TUniquePtr<FWS2RelayClientProxy> JoinProxy;
 	FString LastRelayServer;

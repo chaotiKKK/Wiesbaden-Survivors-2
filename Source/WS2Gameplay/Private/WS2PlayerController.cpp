@@ -2624,7 +2624,13 @@ void AWS2PlayerController::BeginPlay()
 	int32 StartupCoopProof = 0;
 	const UWS2LanReconnectClientSubsystem* Reconnect = GetLanReconnectClient();
 	const bool bCanRejoin = IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && !Reconnect->GetAddress().IsEmpty();
+	// A fresh LAN/relay host or guest arrives here after travel. Showing the
+	// title menu first would stop the relay host/join proxy that carries this
+	// very connection (ShowTitleMenu stops both), so networked arrivals go
+	// straight to the lobby; the waiting lobby replaces it on the next tick.
+	const bool bNetworkLobbyArrival = GetNetMode() == NM_ListenServer || GetNetMode() == NM_Client;
 	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bFocusPauseProof || bRunOutcomeProof
+		|| bNetworkLobbyArrival
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lobbyproof"))
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lanshotproof"))
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
@@ -4368,16 +4374,10 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 	TArray<FWS2ThreatMarker> ThreatMarkers;
 	if (bDrawOffscreen)
 	{
-		if (const AWS2Crowd* Crowd = [&]() -> const AWS2Crowd*
+		TActorIterator<AWS2Crowd> CrowdIt(World);
+		if (CrowdIt)
 		{
-			for (TActorIterator<AWS2Crowd> It(World); It; ++It)
-			{
-				return *It;
-			}
-			return nullptr;
-		}())
-		{
-			Crowd->GetThreatMarkers(ThreatMarkers);
+			CrowdIt->GetThreatMarkers(ThreatMarkers);
 		}
 	}
 	if (ActiveCues.IsEmpty() && !bHasBossWarning && ThreatMarkers.IsEmpty())
@@ -9344,14 +9344,13 @@ bool AWS2PlayerController::BeginRelayJoin(const FString& RelayHost, int32 RelayP
 	return true;
 }
 
-void AWS2PlayerController::TickRelaySession(float DeltaSeconds)
+void AWS2PlayerController::TickRelaySession(float)
 {
 	UWS2RelaySubsystem* Relay = GetRelaySubsystem();
 	if (!Relay)
 	{
 		return;
 	}
-	Relay->Tick(DeltaSeconds);
 	if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
 	{
 		if (bMenuVisible)

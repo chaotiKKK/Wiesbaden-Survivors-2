@@ -1,0 +1,19 @@
+Zwei-Netz-Live-Lauf 18.12.2026 (Code FCXFQJ) - Auszug aus relay.log
+Host: Windows-PC (Starlink-WLAN 192.168.1.100), Gast: Android-Telefon im Mobilfunknetz (WLAN aus)
+Lokales Logging-Relay 127.0.0.1:7780, oeffentlich ueber temporaeren Pinggy-UDP-Tunnel 172.104.241.168:26950
+
+Kontrollfluss (erste Registrierung/Joins, danach alle 4 s wiederholt, hier gekuerzt):
+[2026-12-18 15:28:14] RELAY HOST start code=FCXFQJ relay=127.0.0.1:7780 proxyPort=7776   (aus Host-Log, host.log)
+[2026-12-18 15:37:23] CONTROL from=127.0.0.1:7776 text='WS2REG FCXFQJ' handled=True
+[2026-12-18 15:37:23] REPLY to=127.0.0.1:7776 text='WS2REG-OK FCXFQJ'
+[2026-12-18 15:37:25] CONTROL from=127.0.0.1:60205 text='WS2JOIN FCXFQJ' handled=True
+[2026-12-18 15:37:25] REPLY to=127.0.0.1:60205 text='WS2JOIN-OK FCXFQJ'
+[2026-12-18 15:37:26] CONTROL from=127.0.0.1:60205 ... handled=False   (erste Spielpakete des Gasts mit Login/Join-Request)
+[2026-12-18 15:37:27] CONTROL from=127.0.0.1:7776 text='WS2REG FCXFQJ' handled=True
+[2026-12-18 15:37:27] REPLY to=127.0.0.1:7776 text='WS2REG-OK FCXFQJ'
+[2026-12-18 15:37:27] Host: Join succeeded: localhost-A6075E5A98; PLAYER JOIN slot=1 ... players=2
+Zeitraum 15:37:25-15:43:20: 90x WS2JOIN-OK, 89x WS2REG-OK, 7448 Spielpakete vom Gast (127.0.0.1:60205, handled=False) weitergeleitet.
+
+Unbekannter Code (frueherer QA-Build, 15:05:42):
+[2026-12-18 15:05:42] CONTROL from=127.0.0.1:62599 text='WS2JOIN ZZZZZZ' handled=True
+[2026-12-18 15:05:42] REPLY to=127.0.0.1:62599 text='WS2ERR unknown'

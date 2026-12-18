@@ -48,11 +48,70 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   Rückfall); `WS2.Network.RelayCode` prüft Code, Link, Endpoint, Reply- und
   Status-Helfer; 4 Python-Tests OK; Python-Gesamtsuite 246 Tests OK;
   Automation-Gesamtlauf 154/154.
-- **Offene Grenze (externe Abnahme):** Es gibt keinen gehosteten Relay und
-  keinen echten Internet-Test über zwei Netze; der Relay-Weg ist im Spiel
-  verdrahtet und per In-Process-Loopback belegt, die Sichtprüfung der neuen
-  Lobby-/Optionszeilen steht aus. Die Gravity-Suche lieferte keinen passenden
-  UDP-Relay-Dienst im Katalog.
+- **Live-Nachweis über zwei Netze (18.12.2026):** Host war ein Windows-PC im
+  Starlink-WLAN (`192.168.1.100`), Gast ein Android-Telefon im Mobilfunknetz
+  (`10.33.2.46`, WLAN aus). Relay war ein lokaler Logging-Relay auf
+  `127.0.0.1:7780` (Logik von `Tools/ws2_relay.py`), öffentlich über einen
+  temporären Pinggy-Free-UDP-Tunnel (`172.104.241.168:26950`). Host startete
+  über die Lobby (`RELAY HOST start code=FCXFQJ relay=127.0.0.1:7780
+  proxyPort=7776`, 15:28:14), der Gast trat mit dem Code `FCXFQJ` bei
+  (`WS2JOIN`/`WS2JOIN-OK`, Login 15:37:26, `Join succeeded` 15:37:27,
+  `PLAYER JOIN slot=1 ... players=2`). Wartelobby: Host `Spieler: 2/4 ·
+  0/2 bereit` mit Zeile `localhost-A6075E5A98 · Leonidas · NICHT BEREIT`,
+  Telefon `Spieler 2/4`, `Verbindung: schlecht (333 ms)` (später 292 ms),
+  Rolle `MITSPIELER`. Nach beidseitig `BEREIT` startete der Host die Partie
+  (`RUN START players=2 full=1 arena=kurpark hero=Leonidas ... serial=1`,
+  15:42:00); Wellenstart und HUD waren auf beiden Geräten sichtbar. Um
+  15:42:10 endete der Lauf ohne Eingaben mit `RUN OUTCOME ... outcome=defeat
+  wave=1 kills=3 level=1 players=2 materials=49`; beide Geräte zeigten
+  `Runde verloren` (Welle 1, 3 besiegt, Level 1, nächste Arena INNENSTADT),
+  der Host mit `Erneut spielen`/`Zum Hauptmenü`, das Telefon mit `Warte auf
+  den Gastgeber`/`Zum Hauptmenü`. Relay-Log im Zeitraum 15:37:25–15:43:20:
+  90× `WS2JOIN-OK`, 89× `WS2REG-OK`, 7448 Spielpakete des Gasts weitergeleitet.
+- **Dabei gefundene und korrigierte Fehler:**
+  - `AWS2PlayerController::BeginPlay` rief bei `bNetworkLobbyArrival` für
+    `NM_ListenServer`/`NM_Client` `ShowMenu()` auf; zuvor stoppte
+    `ShowTitleMenu()` nach dem Level-Travel sofort `Relay->StopHost()` bzw.
+    `StopJoin()`. Folge: Relay-Code war registriert, aber die Wartelobby zeigte
+    „RELAY nicht aktiv“, und es kamen keine `WS2REG`-Heartbeats. Vor dem Fix
+    reproduziert, nach dem Fix im Editor live bestätigt (`RELAY HOST registered
+    code=FCXFQJ ...`, `WS2REG`/`WS2REG-OK` alle 4 s).
+  - `FWS2RelayClientProxy` wurde nur aus `AWS2PlayerController::Tick` bzw.
+    `TickRelaySession` getickt. Nach `NMT_Welcome` lädt der Client die Karte;
+    währenddessen existiert kein PlayerController, sodass das wartende
+    `NMT_Join` im lokalen Proxy-Socket liegen blieb und der Host nach 60 s
+    `Connection TIMED OUT` meldete (zweimal reproduziert: Login 14:18:00,
+    Timeout 14:19:00, Relay ohne Spielpakete). Fix: `UWS2RelaySubsystem`
+    registriert in `Initialize` einen `FTSTicker` (`TickCore` → `Tick`) und
+    entfernt ihn in `Deinitialize`; `Relay->Tick` entfällt in
+    `TickRelaySession`. Danach war der Join live erfolgreich.
+  - Android-Clang-Build: `TActorIterator<AWS2Crowd>`-Lambda-Schleife in
+    `WS2PlayerController.cpp` ersetzt (`-Werror,-Wunreachable-code-loop-
+    increment` im Nicht-Unity-Build).
+- **Status- und Fehleranzeigen live gesehen:** unbekannter Code `ZZZZZZ` →
+  Relay-Log `WS2JOIN ZZZZZZ`/`WS2ERR unknown`, UI „Relay: Kein Host mit diesem
+  Code im Relay gefunden. LAN/Offline bleibt verfügbar.“ (früherer QA-Build;
+  der finale Code deckt denselben Pfad per Automation ab); mit finalem QA-Build
+  nicht auflösbarer Relay-Hostname → „Relay-Adresse nicht auflösbar …“ und
+  nicht erreichbarer Relay → „Relay antwortet nicht. Prüfe Relay-Adresse und
+  Internetverbindung …“. Host- und Gast-Status in der Wartelobby siehe oben.
+- **Geprüft nach den Fixes:** Editor-Build `RELEASE_BUILD_OK`, Exit 0;
+  Android-QA-APK (`de.wiesbadensurvivors.ws2.qa`, Paketname/Anzeigename nur
+  temporär in `AndroidEngine.ini`, danach zurückgesetzt) `PASS`, Exit 0;
+  Automation `WS2.Network.RelayLoopback+WS2.Network.RelayCode+
+  WS2.Network.LanComfort` → 3/3 `Success`; Python 246 Tests OK (`skipped=1`).
+- **Grenzen des Live-Nachweises (externe Abnahme):** Der Lauf nutzte einen
+  temporären Pinggy-Free-Tunnel und ein lokales Logging-Relay, keinen dauerhaft
+  gehosteten Relay-Dienst. Pinggy kollabiert die Relay-Antworten auf einen
+  öffentlichen Endpunkt und rotiert im Free-Tarif den Hostnamen; deshalb
+  verband sich der Host bewusst mit `127.0.0.1:7780`, und der Gast nutzte die
+  numerische IP `172.104.241.168:26950`. Der in der Host-Lobby angezeigte Link
+  `ws2-relay://FCXFQJ@127.0.0.1:7780` war im Testaufbau nicht öffentlich
+  nutzbar; der Join per Link wurde live nicht getestet (nur per Code und per
+  Automation). Keine dauerhafte öffentliche Relay-Instanz, keine Messung über
+  längere Spielzeit, keine Steuerung durch den Gast; die Optionskarte
+  `INTERNET-COOP` wurde nicht separat gesichtet. Die Gravity-Suche lieferte
+  keinen passenden UDP-Relay-Dienst im Katalog.
 
 ## 3. (erledigt, siehe RunModes-Telegraphs-20261218.md)
 
@@ -164,12 +223,20 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
 
 - Editor-Build `release_build.py --version 1.1.43 --step editor`: `PASS`,
   `RELEASE_BUILD_OK`, Exit 0.
+- Android-QA-Build `package_android.py --android-qa` (nach den Relay-Fixes):
+  `PASS  Android BuildCookRun  (exit 0 ...)`, `BUILD SUCCESSFUL`, Exit 0;
+  `AndroidEngine.ini` danach zurückgesetzt.
 - Automation `Automation RunTests WS2`: **154/154 `Success`**, 0 `Fail`,
   Exit 0 (vorher 144; +10 neue Tests: Diagnostics, BackupAndTransfer,
   BuildGuide, Viewports, LanComfort, MasteryAndThreat, ArenaEvents,
-  RelayCode, RelayLoopback und ein zusätzlicher Touch-Test). Fokussiert:
+  RelayCode, RelayLoopback und ein zusätzlicher Touch-Test; Lauf vor den
+  Relay-Fixes). Fokussiert nach den Relay-Fixes:
   `WS2.Network.RelayLoopback+WS2.Network.RelayCode+WS2.Network.LanComfort`
   → 3/3 `Success`, Exit 0.
+- Live-Zwei-Netz-Test (18.12.2026, Code `FCXFQJ`): Beitritt, Wartelobby,
+  Bereit/Start, Spielstart und Ergebnis auf beiden Geräten bestätigt; Details
+  und Grenzen in Abschnitt 2 und
+  `Docs/evidence/remaining-points-20261218/two-network-relay/`.
 - Python: `Ran 246 tests ... OK (skipped=1)` (inkl. 4 Relay-Loopback-Tests);
   `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`;
   `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`.

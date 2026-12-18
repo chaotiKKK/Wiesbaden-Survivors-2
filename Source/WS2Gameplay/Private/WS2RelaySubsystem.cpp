@@ -2,11 +2,33 @@
 
 #include "WS2NetRelay.h"
 
+void UWS2RelaySubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	// Proxy sockets must keep draining while no PlayerController exists: during
+	// client map travel after Welcome the pending NMT_Join waits in the local
+	// proxy socket until the server spawns the controller, so a controller-driven
+	// tick would deadlock the join until the connection timeout.
+	CoreTickHandle = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateUObject(this, &UWS2RelaySubsystem::TickCore), 0.0f);
+}
+
 void UWS2RelaySubsystem::Deinitialize()
 {
+	if (CoreTickHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(CoreTickHandle);
+		CoreTickHandle.Reset();
+	}
 	StopHost();
 	StopJoin();
 	Super::Deinitialize();
+}
+
+bool UWS2RelaySubsystem::TickCore(float DeltaTime)
+{
+	Tick(DeltaTime);
+	return true;
 }
 
 bool UWS2RelaySubsystem::StartHost(const FString& RelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError)

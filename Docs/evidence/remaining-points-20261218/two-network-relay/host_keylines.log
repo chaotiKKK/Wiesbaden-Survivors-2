@@ -1,0 +1,33 @@
+[2026.12.18-14.27.28:839][  0]LogNet: Browse: /Game/Maps/L_Arena?Name=Player
+[2026.12.18-14.27.28:891][  0]LogWS2: Display: POSTLOGIN WS2PlayerController_0 local=1
+[2026.12.18-14.27.29:482][  0]LogWS2: Display: PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026.12.18-14.28.01:202][ 80]LogWS2Net: Display: LAN lobby address: 192.168.1.100:7777
+[2026.12.18-14.28.14:872][878]LogNet: Browse: /Game/Maps/L_Arena?listen?autostart=0?arena=kurpark?hero=leonidas
+[2026.12.18-14.28.14:919][878]LogNet: ReplicationDriverClass is null! Not using ReplicationDriver.
+[2026.12.18-14.28.14:919][878]LogNet: InitBase GameNetDriver (NetDriverDefinition GameNetDriver) using replication model Generic
+[2026.12.18-14.28.14:919][878]LogNet: Created socket for bind address: 0.0.0.0:7777
+[2026.12.18-14.28.14:919][878]LogNet: Name:GameNetDriver Def:GameNetDriver IpNetDriver_0 IpNetDriver listening on port 7777
+[2026.12.18-14.28.14:920][878]LogWS2: Display: POSTLOGIN WS2PlayerController_0 local=1
+[2026.12.18-14.28.14:933][878]LogWS2Net: Display: LAN lobby address: 192.168.1.100:7777
+[2026.12.18-14.28.15:207][878]LogWS2: Display: PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026.12.18-14.37.26:035][568]LogNet: NotifyAcceptingConnection accepted from: 127.0.0.1:60207
+[2026.12.18-14.37.26:035][568]LogHandshake: SendConnectChallenge. Timestamp: 551.201625, Cookie: 133203097198098185043199078116026200011070143236148015060171
+[2026.12.18-14.37.26:394][635]LogNet: NotifyAcceptingConnection accepted from: 127.0.0.1:60207
+[2026.12.18-14.37.26:395][635]LogHandshake: SendChallengeAck. InCookie: 133203097198098185043199078116026200011070143236148015060171
+[2026.12.18-14.37.26:395][635]LogNet: Server accepting post-challenge connection from: 127.0.0.1:60207
+[2026.12.18-14.37.26:395][635]LogNet: IpConnection_0 setting maximum channels to: 32767
+[2026.12.18-14.37.26:395][635]LogNet: NotifyAcceptedConnection: Name: L_Arena, TimeStamp: 12/18/26 15:37:26, [UNetConnection] RemoteAddr: 127.0.0.1:60207, Name: IpConnection_0, Driver: Name:GameNetDriver Def:GameNetDriver IpNetDriver_0, IsServer: YES, PC: NULL, Owner: NULL, UniqueId: INVALID
+[2026.12.18-14.37.26:395][635]LogNet: AddClientConnection: Added client connection: [UNetConnection] RemoteAddr: 127.0.0.1:60207, Name: IpConnection_0, Driver: Name:GameNetDriver Def:GameNetDriver IpNetDriver_0, IsServer: YES, PC: NULL, Owner: NULL, UniqueId: INVALID
+[2026.12.18-14.37.26:633][680]LogNet: NotifyAcceptingChannel Control 0 server World /Game/Maps/L_Arena.L_Arena: Accepted
+[2026.12.18-14.37.26:633][680]LogNet: Remote platform little endian=1
+[2026.12.18-14.37.26:633][680]LogNet: This platform little endian=1
+[2026.12.18-14.37.26:837][722]LogNet: Login request: ?hero=leonidas?Name=localhost-A6075E5A985C4F4DA2C8057D54C07326 userId: NULL:localhost-A6075E5A985C4F4DA2C8057D54C07326 platform: NULL
+[2026.12.18-14.37.27:104][777]LogNet: Client netspeed is 100000
+[2026.12.18-14.37.27:104][777]LogNet: Join request: /Game/Maps/L_Arena?hero=leonidas?Name=localhost-A6075E5A985C4F4DA2C8057D54C07326?SplitscreenCount=1
+[2026.12.18-14.37.27:117][777]LogWS2: Display: POSTLOGIN WS2PlayerController_1 local=0
+[2026.12.18-14.37.27:118][777]LogWS2: Display: PLAYER JOIN slot=1 name=WS2PlayerController_1 hero=leonidas pawn=WS2PlayerPawn_1
+[2026.12.18-14.37.27:118][777]LogNet: Join succeeded: localhost-A6075E5A98
+[2026.12.18-14.37.30:203][360]LogNet: Server connection received: ActorChannelFailure 12 [UChannel] ChIndex: 0, Closing: 0 [UNetConnection] RemoteAddr: 127.0.0.1:60207, Name: IpConnection_0, Driver: Name:GameNetDriver Def:GameNetDriver IpNetDriver_0, IsServer: YES, PC: WS2PlayerController_1, Owner: WS2PlayerController_1, UniqueId: NULL:localhost-A6075E5A985C4F4DA2C8057D54C07326
+[2026.12.18-14.37.30:203][360]LogNet: Actor channel failed: [UActorChannel] Actor: GameplayDebuggerCategoryReplicator /Game/Maps/L_Arena.L_Arena:PersistentLevel.GameplayDebuggerCategoryReplicator_1, Role: 3, RemoteRole: 1 [UChannel] ChIndex: 12, Closing: 0 [UNetConnection] RemoteAddr: 127.0.0.1:60207, Name: IpConnection_0, Driver: Name:GameNetDriver Def:GameNetDriver IpNetDriver_0, IsServer: YES, PC: WS2PlayerController_1, Owner: WS2PlayerController_1, UniqueId: NULL:localhost-A6075E5A985C4F4DA2C8057D54C07326
+[2026.12.18-14.42.00:282][923]LogWS2: Display: RUN START players=2 full=1 arena=kurpark hero=Leonidas
+[2026.12.18-14.42.10:240][415]LogWS2RunOutcome: Display: RUN OUTCOME run=1 outcome=defeat wave=1 kills=3 level=1 players=2 materials=49

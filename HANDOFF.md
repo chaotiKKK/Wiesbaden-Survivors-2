@@ -1,3 +1,53 @@
+## Nach 1.1.43: Internet-Koop (P2) live über zwei Netze geprüft (18. Dezember 2026)
+
+Die Internet-Koop wurde erstmals über zwei getrennte Netze live geprüft:
+Host = Windows-PC im Starlink-WLAN (`192.168.1.100`), Gast = Android-Telefon
+`f030379a` im Mobilfunknetz (`10.33.2.46`, WLAN aus), Relay =
+`Tools/ws2_relay.py`-Logik lokal auf `127.0.0.1:7780`, öffentlich über einen
+temporären Pinggy-Free-UDP-Tunnel (`172.104.241.168:26950`). Keine Änderung an
+Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten Paketen; keine
+neuen Binär-Assets.
+
+- **Gefundene und korrigierte Fehler:** (1) `AWS2PlayerController::BeginPlay`
+  rief bei `bNetworkLobbyArrival` `ShowMenu()` statt `ShowTitleMenu()` auf;
+  zuvor stoppte `ShowTitleMenu()` nach Level-Travel sofort Relay-Host/Join.
+  (2) `FWS2RelayClientProxy` wurde nur aus `AWS2PlayerController::Tick`/
+  `TickRelaySession` getickt; während des Kartelladens nach `NMT_Welcome`
+  existiert kein PlayerController, sodass das wartende `NMT_Join` liegen blieb
+  und der Host nach 60 s `Connection TIMED OUT` meldete. Fix: Core-Ticker
+  (`FTSTicker`) in `UWS2RelaySubsystem::Initialize`/`Deinitialize` mit
+  `TickCore` → `Tick`; `Relay->Tick` aus `TickRelaySession` entfernt.
+  (3) Android-Clang-Warnung (`TActorIterator<AWS2Crowd>`-Lambda-Schleife) in
+  `WS2PlayerController.cpp` ersetzt.
+- **Live bestätigt (Code `FCXFQJ`):** Host startete über die Lobby
+  (`RELAY HOST start/registered`, Status „Host bereit“, `WS2REG` alle 4 s);
+  Gast trat per Code bei (`WS2JOIN`/`WS2JOIN-OK`, Login 15:37:26,
+  `Join succeeded` 15:37:27, `PLAYER JOIN slot=1 ... players=2`); Wartelobby
+  `Spieler: 2/4 · 0/2 bereit` auf dem Host, Telefon `Spieler 2/4`,
+  `Verbindung: schlecht (333 ms)` (später 292 ms); nach beidseitig `BEREIT`
+  `RUN START players=2 full=1 arena=kurpark hero=Leonidas ... serial=1`
+  15:42:00, Wellenstart/HUD auf beiden Geräten; 15:42:10 `RUN OUTCOME
+  outcome=defeat wave=1 kills=3 level=1 players=2 materials=49`, Ergebnis
+  `Runde verloren` auf beiden Geräten (Telefon `Warte auf den Gastgeber`,
+  Host `Erneut spielen`/`Zum Hauptmenü`). Relay-Log 15:37:25–15:43:20:
+  90× `WS2JOIN-OK`, 89× `WS2REG-OK`, 7448 Spielpakete des Gasts.
+- **Status-/Fehleranzeigen live:** unbekannter Code `ZZZZZZ` →
+  `WS2ERR unknown` und UI „Kein Host mit diesem Code im Relay gefunden“
+  (früherer QA-Build); finaler QA-Build: „Relay-Adresse nicht auflösbar …“
+  und „Relay antwortet nicht …“.
+- **Geprüft:** Editor-Build `RELEASE_BUILD_OK`, Exit 0; Android-QA-Build
+  (`de.wiesbadensurvivors.ws2.qa`) `PASS`, Exit 0, `AndroidEngine.ini` danach
+  zurückgesetzt; Automation `WS2.Network.RelayLoopback+WS2.Network.RelayCode+
+  WS2.Network.LanComfort` → 3/3 `Success`; Python 246 Tests OK (`skipped=1`).
+- **Grenzen (externe Abnahme):** temporärer Pinggy-Free-Tunnel statt
+  dauerhaftem Relay; Pinggy kollabiert Antworten und rotiert den Hostnamen,
+  daher Host lokal und Gast per numerischer IP; Link `ws2-relay://FCXFQJ@
+  127.0.0.1:7780` im Testaufbau nicht öffentlich, Live-Join per Link nicht
+  getestet; Optionskarte `INTERNET-COOP` nicht separat gesichtet; keine
+  längere Spielzeit, keine Gaststeuerung. Belege:
+  [Docs/evidence/remaining-points-20261218/two-network-relay/](Docs/evidence/remaining-points-20261218/two-network-relay/)
+  und [Docs/Remaining-Points-20261218.md](Docs/Remaining-Points-20261218.md).
+
 ## Nach 1.1.43: Internet-Koop (P2) in Spiel-UI verdrahtet (18. Dezember 2026)
 
 Punkt 2 ist nicht mehr Prototyp: Der Relay-Weg ist im Spiel verdrahtet und

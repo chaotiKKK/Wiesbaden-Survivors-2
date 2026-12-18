@@ -1,0 +1,22 @@
+[2026-12-18 15:27:28 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026-12-18 15:27:29 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0 players=1 mod=0
+[2026-12-18 15:27:36 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-18 15:28:01 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE offer code=3G58-05J1-WRBP address=192.168.1.100:7777
+[2026-12-18 15:28:14 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RELAY HOST start code=FCXFQJ relay=127.0.0.1:7780 proxyPort=7776
+[2026-12-18 15:28:14 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RELAY HOST registered code=FCXFQJ link=ws2-relay://FCXFQJ@127.0.0.1:7780
+[2026-12-18 15:28:14 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN HOST bind=0.0.0.0:7777 local=192.168.1.100:7777 arena=kurpark
+[2026-12-18 15:28:14 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE code=3G58-05J1-WRBP address=192.168.1.100:7777
+[2026-12-18 15:28:14 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+[2026-12-18 15:28:14 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN INVITE offer code=3G58-05J1-WRBP address=192.168.1.100:7777
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026-12-18 15:28:15 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0 players=1 mod=0
+[2026-12-18 15:28:15 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-18 15:28:15 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LAN WAITING LOBBY role=host
+[2026-12-18 15:37:27 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_1 local=0 worldReady=1 players=1
+PLAYER JOIN slot=1 name=WS2PlayerController_1 hero=leonidas pawn=WS2PlayerPawn_1
+[2026-12-18 15:37:27 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=1 name=WS2PlayerController_1 hero=leonidas pawn=WS2PlayerPawn_1 players=2 mod=0
+[2026-12-18 15:42:00 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN START players=2 full=1 arena=kurpark hero=Leonidas run=DDC4DD774211CF9794CE799AADC13D88 serial=1
+[2026-12-18 15:42:00 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WAVE CLOCK mode=timed seconds=20.00 wave=1 bossPhase=0 timed=1 boss=0 directorTimed=1
+[2026-12-18 15:42:10 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME run=1 outcome=defeat wave=1 kills=3 level=1 players=2 materials=49
+[2026-12-18 15:42:10 pid=29200 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1

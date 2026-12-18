@@ -1,0 +1,43 @@
+engine:  D:\Epic-Unreal\UE_5.9
+archive: D:\WS2-FamilyFriendsBeta-1.1.23\Dist\Release-1.1.43
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" WiesbadenSurvivors2Editor Win64 Development -Project=D:\WS2-FamilyFriendsBeta-1.1.23\WiesbadenSurvivors2.uproject -WaitMutex
+Log file: C:\Users\HP\AppData\Local\UnrealBuildTool\Log.txt
+Determining max actions to execute in parallel (8 physical cores, 16 logical cores)
+  Executing up to 8 processes, one per physical core
+  Requested 1.5 GB memory per action, 10.24 GB available: limiting max parallel actions to 6
+Using 'git status' to determine working set for adaptive non-unity build (D:\WS2-FamilyFriendsBeta-1.1.23).
+UbaServer - Listening on 0.0.0.0:1345
+Invalidating makefile for WiesbadenSurvivors2Editor (Platform SDK Android modified)
+UHT compiled-in object format Default
+UHT processed WiesbadenSurvivors2Editor in 7.8256019 seconds (1 generated files written)
+Building WiesbadenSurvivors2Editor...
+===== Toolchain Information =====
+Using ISPC compiler (D:\Epic-Unreal\UE_5.9\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2) 
+Using Visual Studio 14.44.35229 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[Adaptive Build] Excluded from WS2Gameplay unity file: WS2PlayerController.cpp, WS2RelaySubsystem.cpp
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 7 action(s)
+  CPU 8 physical cores, 16 logical cores
+  Memory 31.02 GB physical, 29.54 GB/127.02 GB committed
+  UBA Storage capacity 40 GB
+[1/7] Compile [x64] WS2RelaySubsystem.cpp
+[2/7] Compile [x64] Module.WS2Gameplay.6.cpp
+D:\WS2-FamilyFriendsBeta-1.1.23\Source\WS2Gameplay\Private\WS2RelayTransport.cpp(64,58): warning C4996: 'ISocketSubsystem::GetHostByName': Please use GetAddressInfo to query hostnames - Please update your code to the new API before upgrading to the next release, otherwise your project will no longer compile.
+				const ESocketErrors ResolveResult = SocketSubsystem->GetHostByName(TCHAR_TO_ANSI(*Host), *Addr);
+				                                                     ^
+[3/7] Compile [x64] Module.WS2Gameplay.1.cpp
+[4/7] Compile [x64] WS2PlayerController.cpp
+[5/7] Link [x64] UnrealEditor-WS2Gameplay.lib
+   Bibliothek "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.lib" und Objekt "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.exp" werden erstellt.
+[6/7] Link [x64] UnrealEditor-WS2Gameplay.dll
+[7/7] WriteMetadata WiesbadenSurvivors2Editor.target [NoUba]
+
+Total time in Unreal Build Accelerator local executor: 22.07 seconds
+Output binary: D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
+
+Result: Succeeded
+Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 13.0kb
+PASS  editor  (exit 0, 1 attempt(s), waited 0s)
+RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
