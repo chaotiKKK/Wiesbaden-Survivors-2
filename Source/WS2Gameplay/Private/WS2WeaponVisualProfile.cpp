@@ -506,6 +506,12 @@ float WS2WeaponVisual::Lifetime(const FWS2WeaponFx& Effect)
 	{
 		return 0.36f;
 	}
+	// A sustained LaserOrbit carries its refresh window in Aperture; an
+	// unowned transient keeps the short kind lifetime.
+	if (Effect.Kind == EWS2WeaponFxKind::LaserOrbit && Effect.LaserOrbitOwner != nullptr)
+	{
+		return FMath::Max(Lifetime(Effect.Kind), Effect.Aperture);
+	}
 	return Effect.WaterHoseSeconds > 0.f ? Effect.WaterHoseSeconds : Lifetime(Effect.Kind);
 }
 

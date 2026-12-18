@@ -13,6 +13,7 @@
 #include "WS2RunState.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
+#include "WS2WeaponVisualProfile.h"
 
 // Echte Wege: FireProofOnce -> FireAt -> Crowd, danach UpdateProjectiles /
 // UpdateEnemies. Kein direkter DamageArea-Aufruf mit gesetzter Waffen-ID.
@@ -315,7 +316,13 @@ bool FWS2WaveCombatReportFireTest::RunTest(const FString& Parameters)
 	WeaponA->SetWeapon(TEXT("laserzirkel"), 0);
 	WeaponA->ResetProofRandomStream();
 	{
-		const FVector2D TargetPos = A->GetArenaPos() + FVector2D(120.f, 0.f);
+		// Nur die sichtbaren rotierenden Schnittboegen zaehlen: Ziel auf der
+		// Bogenmitte zum aktuellen Render-/Serverzeitpunkt platzieren.
+		const double OrbitNow = Crowd->LaserOrbitNow();
+		const float OrbitRadius = 220.f + WeaponA->GetRange() * 0.25f;
+		const FVector2D OrbitOffset = FVector2D(OrbitRadius, 0.0).GetRotated(
+			WS2WeaponVisual::LaserOrbitHeadAngle(OrbitNow, 0) - WS2WeaponVisual::LaserOrbitArcSpanDegrees * 0.5);
+		const FVector2D TargetPos = A->GetArenaPos() + OrbitOffset;
 		const int32 Slot = Crowd->SpawnEnemy(*MinionDef, TargetPos, false, true);
 		if (!TestTrue(TEXT("spawn laser target"), Crowd->GetEnemies().IsValidIndex(Slot)))
 		{

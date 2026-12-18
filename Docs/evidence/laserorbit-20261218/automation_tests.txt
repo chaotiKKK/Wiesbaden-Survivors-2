@@ -1,0 +1,10 @@
+# Kommando: UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=Build/automation_laser.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4
+# Exit 0
+LogCsvProfiler: Display: Metadata set : commandline="" D:/WS2-FamilyFriendsBeta-1.1.23/WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_laser.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4""
+LogInit: Command Line: -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/automation_laser.log -ExecCmds="Automation RunTests WS2." -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4
+[2026.12.18-03.26.35:640][376]LogAutomationController: Display: Test Completed. Result={Success} Name={ArcDamage} Path={WS2.Combat.LaserOrbit.ArcDamage}
+[2026.12.18-03.26.36:332][410]LogAutomationController: Display: Test Completed. Result={Success} Name={FirePaths} Path={WS2.Combat.WaveReport.FirePaths}
+[2026.12.18-03.26.40:466][570]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 125 tests performed.
+[2026.12.18-03.26.40:481][571]LogExit: Display: **** TestExit: Automation Test Queue Empty ****
+# Anzahl Success: 125
+# Anzahl Fail/Error: 0

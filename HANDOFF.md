@@ -1,3 +1,37 @@
+## Nach 1.1.43: Laserzirkel-Bögen fair (18. Dezember 2026)
+
+Der Laserzirkel zeigt zwei rotierende Schnittbögen (je 43°, 180° versetzt,
+480°/s) und trifft nur noch Gegner auf diesen sichtbaren Bögen. Darstellung
+und serverautoritative Trefferprüfung nutzen dieselbe Geometrie. Details und
+Belege: [Docs/LaserOrbit-20261218.md](Docs/LaserOrbit-20261218.md).
+
+- `WS2WeaponVisualProfile.h`: gemeinsame Bogen-Geometrie (`IsOnLaserOrbitArc`,
+  `LaserOrbitSweepFraction`, `LaserOrbitArcSweepFraction`).
+- `WS2WeaponComponent.cpp`: nur `laserzirkel` nutzt `SustainLaserOrbit`;
+  Schaden je Prüfung `Damage * CheckInterval / AttackInterval`,
+  `CheckInterval = max(0,04 s, AttackInterval / 16)`. Andere Auren und Kisten
+  bleiben unverändert.
+- `WS2Crowd.h/.cpp`: `FLaserOrbitState` je Besitzer (max. 8), Tick-Sweep über
+  das Zeitfenster (gekappt auf `max(0,4 s, 10 * Intervall)`), Lifesteal auf
+  Folgeschnitte, getrennte Schützen-/Waffenherkunft, Aufräumen bei
+  `RemovePlayer`/`ClearAll`/totem Besitzer; Proof `-ws2laserproof`.
+- `WS2WeaponEffects.cpp`, `WS2WeaponVisualProfile.cpp`,
+  `WS2WeaponVisualTypes.h`: zwei Bögen aus derselben Geometrie, ein eigener
+  replizierter Orbit-Effekt je Pawn (`LaserOrbitOwner`) mit Zentrierung auf
+  die lebende Besitzerposition, Lebensdauer aus dem Auffrischfenster und
+  bevorzugte Aufnahme in den Netz-Snapshot.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK`; Automation 125/125 `Success`
+  inkl. neuem `WS2.Combat.LaserOrbit.ArcDamage` und angepasstem
+  `WS2.Combat.WaveReport.FirePaths`; Headless-Proof (Editor `-game -nullrhi`,
+  Kampagnen-Proof, `laserzirkel` Tier 1, `-ws2laserproof`) Exit 0:
+  `laser_checks=380 laser_arc_hits=203 laser_ring_enemy_checks=505
+  laser_ring_noarc_checks=302 laser_damage_dealt=56.6`,
+  `CAMPAIGN PROOF COMPLETE wave=1`.
+- Grenzen: kein Android-Gerät/Emulator und kein echter LAN-Koop-Lauf mit zwei
+  Laserzirkel-Besitzern für diese Änderung; die zwei Bögen wurden nicht per
+  Screenshot geprüft (Headless-Proof). Veröffentlichte 1.1.43-Pakete, Tag
+  `v1.1.43` und `Dist/Release-1.1.43` bleiben unverändert.
+
 ## Nach 1.1.43: Android-Fokus-Pause (18. Dezember 2026)
 
 Solo-Läufe pausieren auf Android bei App-Pause/Fokusverlust und laufen beim

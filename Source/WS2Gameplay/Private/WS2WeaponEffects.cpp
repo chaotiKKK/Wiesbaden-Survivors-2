@@ -52,6 +52,11 @@ namespace
 		return Kind == EWS2WeaponFxKind::Impact || Kind == EWS2WeaponFxKind::Deflect || IsCoverImpact(Kind);
 	}
 
+	bool IsOwnedOrbitFx(const FWS2WeaponFx& Effect)
+	{
+		return Effect.Kind == EWS2WeaponFxKind::LaserOrbit && Effect.LaserOrbitOwner != nullptr;
+	}
+
 	constexpr double SideArmMuzzleScale = 0.60;
 	// Enemy shots are drawn on the projection of this legacy reference height.
 	constexpr double EnemyShotGuardReferenceHeight = 38.0;
@@ -1038,13 +1043,13 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 		// cues stay in the bounded queue longer than sparks and impacts.
 		int32 DropIndex = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
 		{
-			return Effect.WaterHoseSeconds <= 0.f && IsDecorativeWeaponFx(Effect.Kind);
+			return Effect.WaterHoseSeconds <= 0.f && !IsOwnedOrbitFx(Effect) && IsDecorativeWeaponFx(Effect.Kind);
 		});
 		if (DropIndex == INDEX_NONE)
 		{
 			DropIndex = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
 			{
-				return Effect.WaterHoseSeconds <= 0.f;
+				return Effect.WaterHoseSeconds <= 0.f && !IsOwnedOrbitFx(Effect);
 			});
 		}
 		if (DropIndex == INDEX_NONE)
@@ -1117,13 +1122,13 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 		{
 			int32 OldestTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
 			{
-				return Effect.WaterHoseSeconds <= 0.f && IsDecorativeWeaponFx(Effect.Kind);
+				return Effect.WaterHoseSeconds <= 0.f && !IsOwnedOrbitFx(Effect) && IsDecorativeWeaponFx(Effect.Kind);
 			});
 			if (OldestTransient == INDEX_NONE)
 			{
 				OldestTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
 				{
-					return Effect.WaterHoseSeconds <= 0.f;
+					return Effect.WaterHoseSeconds <= 0.f && !IsOwnedOrbitFx(Effect);
 				});
 			}
 			if (OldestTransient == INDEX_NONE)
@@ -1629,6 +1634,22 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			{
 				Fx.End = HoseArena->ArenaToWorld(Cut.Point);
 			}
+		}
+		if (Fx.Kind == EWS2WeaponFxKind::LaserOrbit && Fx.LaserOrbitOwner != nullptr)
+		{
+			// Owned orbit: centre it on the owner's live rendered position. A
+			// vanished or downed owner shows nothing; no static fallback.
+			if (!IsValid(Fx.LaserOrbitOwner) || Fx.LaserOrbitOwner->bDown)
+			{
+				continue;
+			}
+			const FVector OwnerWorld = Fx.LaserOrbitOwner->GetActorLocation();
+			if (!FMath::IsFinite(OwnerWorld.X) || !FMath::IsFinite(OwnerWorld.Y))
+			{
+				continue;
+			}
+			Fx.Start = FVector2D(OwnerWorld.X, OwnerWorld.Y);
+			Fx.End = Fx.Start;
 		}
 		const float Motion = FMath::Clamp(Progress, 0.f, 1.f);
 		const int32 Frame = FMath::Clamp(FMath::FloorToInt(Motion * 4.f), 0, 3);
@@ -2243,19 +2264,19 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		}
 		case EWS2WeaponFxKind::LaserOrbit:
 		{
-			// A full ring of six bright cutting arcs at the real aura radius: two
-			// thin arms could land off-screen or behind the HUD at capture time.
+			// Two rotating cutting arcs (43 deg each, opposite heads) at the real
+			// aura radius. The server hit test reads the same shared geometry.
 			const double Radius = Fx.Size;
-			const double Angle = FMath::Fmod(Now * 480.0, 360.0);
-			for (int32 Arm = 0; Arm < 6; ++Arm)
+			for (int32 Arm = 0; Arm < WS2WeaponVisual::LaserOrbitArcCount; ++Arm)
 			{
-				const double Head = Angle + Arm * 60.0;
-				FVector2D Previous = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 30.0);
+				const double Head = WS2WeaponVisual::LaserOrbitHeadAngle(Now, Arm);
+				FVector2D Previous = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - WS2WeaponVisual::LaserOrbitArcSpanDegrees);
 				for (int32 Piece = 1; Piece <= 5; ++Piece)
 				{
 					const double Along = Piece / 5.0;
-					const FVector2D Next = Fx.Start + FVector2D(Radius, 0.0).GetRotated(Head - 30.0 * (1.0 - Along));
-					const double Width = FMath::Lerp(1.6, 5.0, Along) * FMath::Lerp(1.0, 0.72, Motion);
+					const FVector2D Next = Fx.Start + FVector2D(Radius, 0.0).GetRotated(
+						Head - WS2WeaponVisual::LaserOrbitArcSpanDegrees * (1.0 - Along));
+					const double Width = FMath::Lerp(1.8, 5.2, Along) * FMath::Lerp(1.0, 0.72, Motion);
 					Segment(Previous, Next, Width, Piece >= 4, 23.0, 23.0);
 					Previous = Next;
 				}

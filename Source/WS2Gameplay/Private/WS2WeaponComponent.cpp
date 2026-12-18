@@ -782,12 +782,33 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const float Radius = AuraRadius(GetRange());
 		Crowd->RegisterShot();
 		const bool bLaserOrbit = Def->Id == TEXT("laserzirkel");
-		Crowd->EmitWeaponFx(bLaserOrbit ? EWS2WeaponFxKind::LaserOrbit : EWS2WeaponFxKind::Ring,
-			bLaserOrbit ? EWS2WeaponStyle::Rail : Style, From, From, Radius, 0.f, nullptr, WeaponSlot, FName(*Def->Id));
-		Hits = Crowd->DamageArea(From, Radius, Damage, bCrit, TierData.Element, TierData.SlowTime,
-			TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, false, 0.f, OwnerPawn, 0, Def->Id,
-			TierData.Slow);
-		LastBehavior = FString::Printf(TEXT("aura radius=%.0f hits=%d"), Radius, Hits);
+		if (bLaserOrbit)
+		{
+			// Server-authoritative sustained orbit: only the two visible rotating
+			// arcs (shared geometry in WS2WeaponVisualProfile.h) deal damage. Each
+			// check deals Damage * CheckInterval / AttackInterval, so on-arc DPS
+			// equals the old full-disc DPS exactly and never exceeds it, even if
+			// the owner moves to hold a target on an arc. A stationary target is
+			// on an arc only about a quarter to a third of the time, so its
+			// average DPS drops fairly. The server sweeps the arcs over the
+			// elapsed window, so timing stays framerate-independent; later
+			// slices carry Lifesteal (the immediate slice heals below).
+			const float CheckInterval = FMath::Max(0.04f, AttackInterval / 16.f);
+			const float Slice = Damage * CheckInterval / FMath::Max(0.04f, AttackInterval);
+			Hits = Crowd->SustainLaserOrbit(*OwnerPawn, Radius, Slice, bCrit, TierData.Element, TierData.SlowTime,
+				TierData.Burn, TierData.Stun, TierData.ArmorPierce, CheckInterval, AttackInterval, DamageDealt, OwnerPawn,
+				-1.0, Lifesteal, Def->Id);
+			LastBehavior = FString::Printf(TEXT("laserorbit arcs=2 radius=%.0f hits=%d check=%.3fs slice=%.2f"),
+				Radius, Hits, CheckInterval, Slice);
+		}
+		else
+		{
+			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Ring, Style, From, From, Radius, 0.f, nullptr, WeaponSlot, FName(*Def->Id));
+			Hits = Crowd->DamageArea(From, Radius, Damage, bCrit, TierData.Element, TierData.SlowTime,
+				TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, false, 0.f, OwnerPawn, 0, Def->Id,
+				TierData.Slow);
+			LastBehavior = FString::Printf(TEXT("aura radius=%.0f hits=%d"), Radius, Hits);
+		}
 	}
 	else if (Kind == TEXT("chain"))
 	{

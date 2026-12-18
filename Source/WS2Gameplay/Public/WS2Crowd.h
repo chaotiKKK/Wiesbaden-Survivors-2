@@ -205,6 +205,30 @@ public:
 		int32 SourceSlot = INDEX_NONE, FName WeaponId = NAME_None);
 	FVector2D SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
 		float PressureInterval, float Radius, int32 Slot = INDEX_NONE, FName WeaponId = NAME_None);
+	/** Proof counters for the sustained LaserOrbit path; populated only with
+	 *  the explicit -ws2laserproof command-line flag. */
+	struct FLaserOrbitProofStats
+	{
+		int32 Checks = 0;
+		int32 ArcHits = 0;
+		int32 RingEnemyChecks = 0;
+		int32 RingNoArcEnemyChecks = 0;
+		int32 ContactSparks = 0;
+		int32 FeedbackEvents = 0;
+		double DamageDealt = 0.0;
+	};
+	const FLaserOrbitProofStats& GetLaserOrbitProofStats() const { return LaserOrbitProof; }
+	/** Sustained LaserOrbit (laserzirkel): server-side steady slice stream centred
+	 *  on OwnerPawn's live position. DamagePerHit is the slice dealt per check;
+	 *  only enemies on the visible arcs (shared geometry in WS2WeaponVisualProfile.h)
+	 *  take damage. */
+	int32 SustainLaserOrbit(AWS2PlayerPawn& OwnerPawn, float Radius, float DamagePerHit,
+		bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
+		float ArmorPierce, float Interval, float RefreshSeconds, float* DamageDealt = nullptr,
+		AWS2PlayerPawn* Shooter = nullptr, double NowSecondsOverride = -1.0, float LifestealPct = 0.f,
+		const FString& Origin = FString());
+	int32 StepLaserOrbitCheck(AWS2PlayerPawn& OwnerPawn, double NowSecondsOverride = -1.0);
+	double LaserOrbitNow() const;
 
 	bool FindNearestEnemy(const FVector2D& From, float MaxRange, FVector2D& OutPosition,
 		float ProjectileClearance = -1.f, bool bMeasureToEnemyEdge = false,
@@ -530,6 +554,7 @@ private:
 	friend class FWS2MeleeBalanceTest;
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2WaveCombatReportFireTest;
+	friend class FWS2LaserOrbitDamageTest;
 	friend class FWS2FusionHitTest;
 	friend class FWS2FusionGameplayTest;
 	friend class FWS2WaterJetTimingTest;
@@ -947,6 +972,38 @@ private:
 	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> WeaponFxLayers;
 	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> WeaponFxInstanceLayers;
 	TSet<uint32> TracedMuzzleEvents;
+	struct FLaserOrbitState
+	{
+		TWeakObjectPtr<AWS2PlayerPawn> Owner;
+		/** Pawn credited for this orbit's damage; defaults to Owner. */
+		TWeakObjectPtr<AWS2PlayerPawn> Shooter;
+		FString Origin;
+		float Radius = 0.f;
+		float DamagePerHit = 0.f;
+		bool bCrit = false;
+		FString Element;
+		float SlowTime = 0.f;
+		float BurnDps = 0.f;
+		float StunTime = 0.f;
+		float ArmorPierce = 0.f;
+		float Interval = 0.f;
+		float LifestealPct = 0.f;
+		double NextCheckAt = 0.0;
+		/** Server time of the last applied check; sweep window start. */
+		double LastCheckAt = 0.0;
+		/** No state check runs after this; refreshed by every FireAt call. */
+		double RefreshExpiresAt = 0.0;
+	};
+	struct FLaserOrbitProofStats LaserOrbitProof;
+	TArray<FLaserOrbitState> LaserOrbitStates;
+	bool bLaserOrbitFeedback = false;
+	int32 LaserOrbitProofTraceBudget = 0;
+	int32 LaserOrbitProofClipBudget = 0;
+	static constexpr int32 LaserOrbitContactLimit = 4;
+	int32 ApplyLaserOrbitCheck(FLaserOrbitState& State, const FVector2D& Center, double Now, float* DamageDealt);
+	void RemoveLaserOrbitFx(AWS2PlayerPawn* OwnerPawn);
+	void PruneLaserOrbitStates(double NowSecondsOverride = -1.0);
+
 	UPROPERTY(Transient)
 	TArray<FWS2WeaponFx> ActiveWeaponFx;
 	TArray<FWS2WeaponFx> ActiveEnemyDefeats;

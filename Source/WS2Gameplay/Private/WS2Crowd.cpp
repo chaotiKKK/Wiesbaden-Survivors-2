@@ -615,6 +615,11 @@ void AWS2Crowd::AddPlayer(AWS2PlayerPawn* InPlayer)
 
 void AWS2Crowd::RemovePlayer(AWS2PlayerPawn* InPlayer)
 {
+	RemoveLaserOrbitFx(InPlayer);
+	LaserOrbitStates.RemoveAll([InPlayer](const FLaserOrbitState& State)
+	{
+		return State.Owner.Get() == InPlayer;
+	});
 	ForgetExpiredPickupOwner(InPlayer);
 	Players.Remove(InPlayer);
 	for (FEnemy& Enemy : Enemies)
@@ -2691,6 +2696,8 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 		}
 	}
 	ClearWeaponProjectileRender();
+	LaserOrbitStates.Reset();
+	bLaserOrbitFeedback = false;
 	ActiveWeaponFx.Reset();
 	ActiveEnemyDefeats.Reset();
 	RenderEnemyDefeats({});
@@ -2904,6 +2911,21 @@ void AWS2Crowd::Tick(float DeltaSeconds)
 		return;
 	}
 	UpdatePickups(Dt);
+	{
+		// Sustained LaserOrbit: one pro-rata sweep check per interval per owner
+		// at the owner's live position and the server clock the renderer uses.
+		// Expired, downed or removed owners are pruned first.
+		const double OrbitNow = LaserOrbitNow();
+		PruneLaserOrbitStates(OrbitNow);
+		for (FLaserOrbitState& State : LaserOrbitStates)
+		{
+			AWS2PlayerPawn* OrbitOwner = State.Owner.Get();
+			if (OrbitOwner && OrbitNow >= State.NextCheckAt)
+			{
+				ApplyLaserOrbitCheck(State, OrbitOwner->GetArenaPos(), OrbitNow, nullptr);
+			}
+		}
+	}
 	UpdateRender();
 	const bool bBossDefeatShot = UpdateBossDefeat();
 	UpdateLocalCitySightlines(DeltaSeconds, bBossDefeatShot);
@@ -4903,9 +4925,17 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 			}
 		}
 	}
-	if (!bPeriodic && Damage > 0.f)
+	// Periodic ticks (burn) stay silent. Sustained LaserOrbit slices run with
+	// bPeriodic=true plus bLaserOrbitFeedback so the hit marker and throttled
+	// contact SFX show while damage numbers stay at shot cadence.
+	if ((!bPeriodic || bLaserOrbitFeedback) && Damage > 0.f)
 	{
+		static const bool bLaserProof = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof"));
 		const EWS2ImpactFeedback Feedback = GetImpactFeedback(Applied, bCrit);
+		if (bLaserProof && bLaserOrbitFeedback)
+		{
+			++LaserOrbitProof.FeedbackEvents;
+		}
 		++HitFeedbackTotals[static_cast<int32>(Feedback) - 1];
 		if (Enemy.HitFeedbackTime <= 0.f || Feedback >= Enemy.HitFeedback)
 		{
@@ -5187,6 +5217,313 @@ void AWS2Crowd::NoteWavePlayer(AWS2PlayerPawn* Pawn)
 	WavePawnsSeen.Add(TWeakObjectPtr<AWS2PlayerPawn>(Pawn));
 }
 
+double AWS2Crowd::LaserOrbitNow() const
+{
+	if (GetWorld())
+	{
+		if (const AGameStateBase* State = GetWorld()->GetGameState())
+		{
+			return State->GetServerWorldTimeSeconds();
+		}
+		return GetWorld()->GetTimeSeconds();
+	}
+	return 0.0;
+}
+
+int32 AWS2Crowd::SustainLaserOrbit(AWS2PlayerPawn& OwnerPawn, float Radius, float DamagePerHit,
+	bool bCrit, const FString& Element, float SlowTime, float BurnDps, float StunTime,
+	float ArmorPierce, float Interval, float RefreshSeconds, float* DamageDealt, AWS2PlayerPawn* Shooter,
+	double NowSecondsOverride, float LifestealPct, const FString& Origin)
+{
+	if (!HasAuthority() || !Arena || Radius <= 0.f || DamagePerHit <= 0.f || Interval <= 0.f || OwnerPawn.bDown)
+	{
+		return 0;
+	}
+	const double Now = NowSecondsOverride >= 0.0 ? NowSecondsOverride : LaserOrbitNow();
+	FLaserOrbitState* State = LaserOrbitStates.FindByPredicate([&OwnerPawn](const FLaserOrbitState& Candidate)
+	{
+		return Candidate.Owner.Get() == &OwnerPawn;
+	});
+	if (!State)
+	{
+		// One sustained orbit per pawn, so two owners never share centre or phase.
+		if (LaserOrbitStates.Num() >= 8)
+		{
+			PruneLaserOrbitStates();
+		}
+		if (LaserOrbitStates.Num() >= 8)
+		{
+			return 0;
+		}
+		State = &LaserOrbitStates.AddDefaulted_GetRef();
+		State->Owner = &OwnerPawn;
+	}
+	State->Radius = Radius;
+	State->Shooter = Shooter ? Shooter : &OwnerPawn;
+	State->Origin = Origin;
+	State->DamagePerHit = DamagePerHit;
+	State->bCrit = bCrit;
+	State->Element = Element;
+	State->SlowTime = SlowTime;
+	State->BurnDps = BurnDps;
+	State->StunTime = StunTime;
+	State->ArmorPierce = ArmorPierce;
+	State->Interval = Interval;
+	State->LifestealPct = FMath::Max(0.f, LifestealPct);
+	const double RefreshWindow = (RefreshSeconds > 0.f
+		? FMath::Max(0.10, static_cast<double>(RefreshSeconds))
+		: FMath::Max(0.10, static_cast<double>(Interval))) + 0.095;
+	State->RefreshExpiresAt = Now + RefreshWindow;
+	State->LastCheckAt = Now;
+	State->NextCheckAt = Now + Interval;
+	// Immediate slice at the caller's FireAt phase; later Tick slices carry lifesteal.
+	const int32 Hits = ApplyLaserOrbitCheck(*State, OwnerPawn.GetArenaPos(), Now, DamageDealt);
+	// One owned, replicated effect per pawn, refreshed every shot. The renderer
+	// re-centres it on the owner every frame; it follows the pawn.
+	FWS2WeaponFx* Fx = ActiveWeaponFx.FindByPredicate([&OwnerPawn](const FWS2WeaponFx& Effect)
+	{
+		return Effect.Kind == EWS2WeaponFxKind::LaserOrbit && Effect.LaserOrbitOwner.Get() == &OwnerPawn;
+	});
+	if (!Fx)
+	{
+		if (ActiveWeaponFx.Num() >= 96)
+		{
+			const int32 OldestTransient = ActiveWeaponFx.IndexOfByPredicate([](const FWS2WeaponFx& Effect)
+			{
+				return Effect.WaterHoseSeconds <= 0.f && Effect.Kind != EWS2WeaponFxKind::LaserOrbit;
+			});
+			if (OldestTransient == INDEX_NONE)
+			{
+				return Hits;
+			}
+			ActiveWeaponFx.RemoveAt(OldestTransient, 1, EAllowShrinking::No);
+		}
+		Fx = &ActiveWeaponFx.AddDefaulted_GetRef();
+		Fx->Kind = EWS2WeaponFxKind::LaserOrbit;
+		Fx->Style = EWS2WeaponStyle::Rail;
+		Fx->WeaponId = FName(TEXT("laserzirkel"));
+		Fx->PaletteKey = WS2WeaponVisual::PaletteIndex(TEXT("laserzirkel"));
+		Fx->Color = WS2WeaponVisual::WeaponFxColor(TEXT("laserzirkel"), EWS2WeaponStyle::Rail);
+		Fx->LaserOrbitOwner = &OwnerPawn;
+	}
+	Fx->Size = Radius;
+	Fx->Aperture = static_cast<float>(RefreshWindow);
+	Fx->Start = Arena->ArenaToWorld(OwnerPawn.GetArenaPos());
+	Fx->End = Fx->Start;
+	Fx->StartHeight = 72.f;
+	Fx->StartedAt = static_cast<float>(Now);
+	return Hits;
+}
+
+int32 AWS2Crowd::StepLaserOrbitCheck(AWS2PlayerPawn& OwnerPawn, double NowSecondsOverride)
+{
+	if (!HasAuthority() || !Arena || OwnerPawn.bDown)
+	{
+		return 0;
+	}
+	FLaserOrbitState* State = LaserOrbitStates.FindByPredicate([&OwnerPawn](const FLaserOrbitState& Candidate)
+	{
+		return Candidate.Owner.Get() == &OwnerPawn;
+	});
+	if (!State || State->DamagePerHit <= 0.f)
+	{
+		return 0;
+	}
+	const double Now = NowSecondsOverride >= 0.0 ? NowSecondsOverride : LaserOrbitNow();
+	return ApplyLaserOrbitCheck(*State, OwnerPawn.GetArenaPos(), Now, nullptr);
+}
+
+int32 AWS2Crowd::ApplyLaserOrbitCheck(FLaserOrbitState& State, const FVector2D& Center, double Now, float* DamageDealt)
+{
+	// Windowed sweep over [LastCheckAt capped to 0.4 s / 10 intervals back, Now]
+	// so a hitch or low framerate neither loses crossings nor replays unbounded
+	// damage. DPS on an arc stays DamagePerHit per Interval at any framerate.
+	const double CapSeconds = FMath::Max(0.4, 10.0 * static_cast<double>(State.Interval));
+	double WindowStart = State.LastCheckAt;
+	if (WindowStart > Now)
+	{
+		WindowStart = Now;
+	}
+	else if (WindowStart < Now - CapSeconds)
+	{
+		WindowStart = Now - CapSeconds;
+	}
+	const double WindowSeconds = Now - WindowStart;
+	const bool bSweep = WindowSeconds > 0.0 && State.Interval > 0.f;
+	const bool bLifestealSlice = DamageDealt == nullptr && State.LifestealPct > 0.f;
+	static const bool bLaserProof = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof"));
+	if (bLaserProof)
+	{
+		++LaserOrbitProof.Checks;
+	}
+	AWS2PlayerPawn* CreditShooter = State.Shooter.Get();
+	if (!CreditShooter)
+	{
+		CreditShooter = State.Owner.Get();
+	}
+	struct FOrbitHit
+	{
+		int32 Index = INDEX_NONE;
+		FVector2D Pos = FVector2D::ZeroVector;
+		double DistanceSquared = 0.0;
+		double Fraction = 0.0;
+	};
+	TArray<FOrbitHit> HitsList;
+	HitsList.Reserve(FMath::Min(Enemies.Num(), 64));
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		const FEnemy& Enemy = Enemies[Index];
+		if (!Enemy.bAlive)
+		{
+			continue;
+		}
+		const FVector2D Delta = Enemy.Pos - Center;
+		const double DistanceSquared = Delta.SizeSquared();
+		const double Outer = static_cast<double>(State.Radius) + Enemy.Radius;
+		const double Inner = FMath::Max(0.0, static_cast<double>(State.Radius) - Enemy.Radius);
+		if (DistanceSquared > Outer * Outer || DistanceSquared < Inner * Inner)
+		{
+			continue;
+		}
+		const double Fraction = bSweep
+			? WS2WeaponVisual::LaserOrbitArcSweepFraction(Center, Enemy.Pos, State.Radius, Enemy.Radius, WindowStart, Now)
+			: (WS2WeaponVisual::IsOnLaserOrbitArc(Center, Enemy.Pos, State.Radius, Enemy.Radius, Now) ? 1.0 : 0.0);
+		if (bLaserProof)
+		{
+			++LaserOrbitProof.RingEnemyChecks;
+			if (Fraction <= 0.0)
+			{
+				++LaserOrbitProof.RingNoArcEnemyChecks;
+				if (LaserOrbitProofClipBudget > 0)
+				{
+					--LaserOrbitProofClipBudget;
+					const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
+					WS2PackageTrace::Write(FString::Printf(
+						TEXT("LASER PROOF RING-NOARC t=%.3f enemy=%d dist=%.1f bearing=%.1f frac=0.0000 hp=%.1f"),
+						Now, Index, FMath::Sqrt(DistanceSquared), Bearing, Enemy.Hp));
+				}
+			}
+		}
+		if (Fraction <= 0.0 || State.DamagePerHit <= 0.f)
+		{
+			continue;
+		}
+		const double Scale = bSweep ? Fraction * WindowSeconds / static_cast<double>(State.Interval) : 1.0;
+		if (State.DamagePerHit * static_cast<float>(Scale) <= 0.f)
+		{
+			continue;
+		}
+		HitsList.Add(FOrbitHit{Index, Enemy.Pos, DistanceSquared, Fraction});
+	}
+	// Rank the nearest hits first so only LaserOrbitContactLimit enemies spark.
+	const int32 SparkLimit = FMath::Min(HitsList.Num(), LaserOrbitContactLimit);
+	for (int32 Slot = 0; Slot < SparkLimit; ++Slot)
+	{
+		int32 Best = Slot;
+		for (int32 Candidate = Slot + 1; Candidate < HitsList.Num(); ++Candidate)
+		{
+			if (HitsList[Candidate].DistanceSquared < HitsList[Best].DistanceSquared)
+			{
+				Best = Candidate;
+			}
+		}
+		if (Best != Slot)
+		{
+			Swap(HitsList[Slot], HitsList[Best]);
+		}
+	}
+	int32 Hits = 0;
+	int32 SparksEmitted = 0;
+	const bool bWasLaserOrbitFeedback = bLaserOrbitFeedback;
+	bLaserOrbitFeedback = true;
+	for (int32 Slot = 0; Slot < HitsList.Num(); ++Slot)
+	{
+		const FOrbitHit& Hit = HitsList[Slot];
+		const int32 Index = Hit.Index;
+		if (!Enemies.IsValidIndex(Index) || !Enemies[Index].bAlive)
+		{
+			continue;
+		}
+		const double Scale = bSweep ? Hit.Fraction * WindowSeconds / static_cast<double>(State.Interval) : 1.0;
+		const float SliceDamage = State.DamagePerHit * static_cast<float>(Scale);
+		if (SliceDamage <= 0.f)
+		{
+			continue;
+		}
+		const FVector2D Delta = Hit.Pos - Center;
+		const bool bSpark = Slot < SparkLimit && SparksEmitted < LaserOrbitContactLimit;
+		if (bSpark)
+		{
+			++SparksEmitted;
+		}
+		const float RemovedHp = DamageEnemy(Index, SliceDamage, State.bCrit, Delta.GetSafeNormal(), 0.f,
+			State.Element, State.SlowTime, State.BurnDps, State.StunTime, State.ArmorPierce, true,
+			EWS2WeaponStyle::Rail, nullptr, CreditShooter, bSpark, State.Origin);
+		if (bLaserProof)
+		{
+			LaserOrbitProof.DamageDealt += RemovedHp;
+			if (bSpark)
+			{
+				++LaserOrbitProof.ContactSparks;
+			}
+			if (RemovedHp > 0.f)
+			{
+				++LaserOrbitProof.ArcHits;
+			}
+			if (LaserOrbitProofTraceBudget > 0)
+			{
+				--LaserOrbitProofTraceBudget;
+				const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("LASER PROOF ARC-HIT t=%.3f enemy=%d dist=%.1f bearing=%.1f frac=%.4f slice=%.3f removed=%.3f hp=%.1f spark=%d window=%.3f"),
+					Now, Index, FMath::Sqrt(Hit.DistanceSquared), Bearing, Hit.Fraction, SliceDamage, RemovedHp,
+					Enemies.IsValidIndex(Index) ? Enemies[Index].Hp : 0.f, bSpark ? 1 : 0, WindowSeconds));
+			}
+		}
+		if (DamageDealt)
+		{
+			*DamageDealt += RemovedHp;
+		}
+		else if (bLifestealSlice && RemovedHp > 0.f && CreditShooter && !CreditShooter->bDown)
+		{
+			// Later sustained slices heal proportionally; the immediate slice is
+			// healed by FireAt through DamageDealt.
+			CreditShooter->Heal(RemovedHp * State.LifestealPct * 0.01f);
+		}
+		++Hits;
+	}
+	bLaserOrbitFeedback = bWasLaserOrbitFeedback;
+	State.LastCheckAt = Now;
+	State.NextCheckAt = Now + State.Interval;
+	return Hits;
+}
+
+void AWS2Crowd::RemoveLaserOrbitFx(AWS2PlayerPawn* OwnerPawn)
+{
+	if (!OwnerPawn)
+	{
+		return;
+	}
+	ActiveWeaponFx.RemoveAll([OwnerPawn](const FWS2WeaponFx& Effect)
+	{
+		return Effect.Kind == EWS2WeaponFxKind::LaserOrbit && Effect.LaserOrbitOwner.Get() == OwnerPawn;
+	});
+}
+
+void AWS2Crowd::PruneLaserOrbitStates(double NowSecondsOverride)
+{
+	const double Now = NowSecondsOverride >= 0.0 ? NowSecondsOverride : LaserOrbitNow();
+	for (int32 Index = LaserOrbitStates.Num() - 1; Index >= 0; --Index)
+	{
+		const TWeakObjectPtr<AWS2PlayerPawn> OrbitOwner = LaserOrbitStates[Index].Owner;
+		if (!OrbitOwner.IsValid() || OrbitOwner->bDown || Now >= LaserOrbitStates[Index].RefreshExpiresAt)
+		{
+			RemoveLaserOrbitFx(OrbitOwner.Get());
+			LaserOrbitStates.RemoveAt(Index, 1, EAllowShrinking::No);
+		}
+	}
+}
+
 void AWS2Crowd::CreditWaveWeaponDamage(AWS2PlayerPawn* Pawn, double Amount, const FString& Origin,
 	bool bAbilityOrigin)
 {
@@ -5386,6 +5723,9 @@ void AWS2Crowd::ResetWeaponProofStats()
 	WeaponProofTargets.Reset();
 	WeaponProofNextShot = 1;
 	WeaponProofActiveShot = 0;
+	LaserOrbitProof = FLaserOrbitProofStats();
+	LaserOrbitProofTraceBudget = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof")) ? 40 : 0;
+	LaserOrbitProofClipBudget = FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof")) ? 6 : 0;
 }
 
 void AWS2Crowd::ResetProofRandomStream()
@@ -5411,6 +5751,14 @@ FString AWS2Crowd::WeaponProofDiag() const
 	const int32 Shots = WeaponProofTargets.Num();
 	const float HitsPerShot = Shots > 0 ? static_cast<float>(TotalTargets) / Shots : 0.f;
 	const float MissShare = Shots > 0 ? 100.f * (Shots - HitShots) / Shots : 0.f;
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2laserproof")))
+	{
+		return FString::Printf(TEXT("shots=%d hit_shots=%d targets=%d hits_per_shot=%.3f miss_share=%.1f max_targets=%d laser_checks=%d laser_arc_hits=%d laser_ring_enemy_checks=%d laser_ring_noarc_checks=%d laser_sparks=%d laser_feedback=%d laser_damage_dealt=%.1f"),
+			Shots, HitShots, TotalTargets, HitsPerShot, MissShare, MaxTargets,
+			LaserOrbitProof.Checks, LaserOrbitProof.ArcHits, LaserOrbitProof.RingEnemyChecks,
+			LaserOrbitProof.RingNoArcEnemyChecks, LaserOrbitProof.ContactSparks,
+			LaserOrbitProof.FeedbackEvents, LaserOrbitProof.DamageDealt);
+	}
 	return FString::Printf(TEXT("shots=%d hit_shots=%d targets=%d hits_per_shot=%.3f miss_share=%.1f max_targets=%d"),
 		Shots, HitShots, TotalTargets, HitsPerShot, MissShare, MaxTargets);
 }
@@ -6776,16 +7124,18 @@ void AWS2Crowd::UpdateNetSnapshot()
 	NetWeaponFx.Reset(64);
 	for (const FWS2WeaponFx& Effect : ActiveWeaponFx)
 	{
-		if (Effect.WaterHoseSeconds > 0.f)
+		if (Effect.WaterHoseSeconds > 0.f
+			|| (Effect.Kind == EWS2WeaponFxKind::LaserOrbit && Effect.LaserOrbitOwner != nullptr))
 		{
 			NetWeaponFx.Add(Effect);
 		}
 	}
-	// Keep connected streams even if a dense wave fills the transient budget.
+	// Keep connected streams and owned orbits even if a dense wave fills the transient budget.
 	int32 SkipTransient = FMath::Max(0, ActiveWeaponFx.Num() + ActiveEnemyDefeats.Num() - 64);
 	for (const FWS2WeaponFx& Effect : ActiveWeaponFx)
 	{
-		if (Effect.WaterHoseSeconds > 0.f)
+		if (Effect.WaterHoseSeconds > 0.f
+			|| (Effect.Kind == EWS2WeaponFxKind::LaserOrbit && Effect.LaserOrbitOwner != nullptr))
 		{
 			continue;
 		}

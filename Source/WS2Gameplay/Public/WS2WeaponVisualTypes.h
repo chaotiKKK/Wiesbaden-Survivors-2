@@ -49,6 +49,9 @@ struct FWS2WeaponFx
 	UPROPERTY() bool bDetailedDefeat = true;
 	// A maintained stream uses its owner's rendered nozzle and one shared lifetime.
 	UPROPERTY() TObjectPtr<AWS2PlayerPawn> WaterHoseOwner = nullptr;
+	// LaserOrbit only: pawn whose live position centres the rotating arcs for
+	// effect and damage. Kept separate from WaterHoseOwner.
+	UPROPERTY() TObjectPtr<AWS2PlayerPawn> LaserOrbitOwner = nullptr;
 	UPROPERTY() float WaterHoseSeconds = 0.f;
 	// Each maintained jet belongs to one weapon slot, so two hose weapons keep
 	// two separate streams with their own muzzle.

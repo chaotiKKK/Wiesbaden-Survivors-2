@@ -1,0 +1,30 @@
+# Kommando: UnrealEditor-Cmd.exe WiesbadenSurvivors2.uproject L_Arena?autostart=1?arena=kurpark?hero=petra -game -nullrhi -unattended -nosound -nosplash -saveddirsuffix=ws2laserproof -ws2invuln=0 -ws2campaignproof -ws2campaignproofmove -ws2campaignproofevade -ws2campaignproofdeterministic -ws2campaignprooffixedhz=60 -ws2campaignproofrunseed=81201 -ws2hero=petra -ws2campaignproofstrategy=ranged -ws2campaignproofweapon=laserzirkel -ws2campaignproofweapontier=1 -ws2campaignprooffixed -ws2campaignproofwaves=1 -ws2laserproof -ws2shot=-1 -ws2trace=Build/proof_laser/trace.log
+# Exit 0; Trace-Auszug:
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMPAIGN PROOF LOADOUT weapon=laserzirkel tier=1 fixed=1 deterministic=1 strategy=ranged
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF RING-NOARC t=2.383 enemy=3 dist=347.3 bearing=17.4 frac=0.0000 hp=31.2
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF RING-NOARC t=2.433 enemy=7 dist=346.5 bearing=-2.4 frac=0.0000 hp=31.2
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=2.433 enemy=3 dist=333.9 bearing=19.5 frac=0.0141 slice=0.010 removed=0.010 hp=31.2 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF RING-NOARC t=3.300 enemy=0 dist=332.1 bearing=69.0 frac=0.0000 hp=31.2
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF RING-NOARC t=3.750 enemy=1 dist=346.9 bearing=88.4 frac=0.0000 hp=31.2
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF RING-NOARC t=3.800 enemy=1 dist=329.3 bearing=91.3 frac=0.0000 hp=31.2
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF RING-NOARC t=4.200 enemy=11 dist=344.9 bearing=-48.5 frac=0.0000 hp=31.2
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=4.500 enemy=6 dist=340.1 bearing=155.2 frac=1.0000 slice=0.411 removed=0.411 hp=30.8 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=4.550 enemy=6 dist=330.3 bearing=158.1 frac=0.9594 slice=0.395 removed=0.395 hp=30.2 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=4.700 enemy=7 dist=331.4 bearing=-126.1 frac=1.0000 slice=0.411 removed=0.411 hp=30.8 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=4.750 enemy=7 dist=338.2 bearing=-123.7 frac=0.2171 slice=0.089 removed=0.089 hp=30.5 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=5.517 enemy=0 dist=332.4 bearing=-82.2 frac=1.0000 slice=0.411 removed=0.411 hp=30.8 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=5.567 enemy=0 dist=337.7 bearing=-79.6 frac=0.7208 slice=0.297 removed=0.297 hp=30.3 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=5.717 enemy=2 dist=335.3 bearing=-143.5 frac=0.3924 slice=0.161 removed=0.161 hp=31.0 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=5.817 enemy=14 dist=349.8 bearing=-141.7 frac=0.6499 slice=0.267 removed=0.267 hp=55.6 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=5.967 enemy=1 dist=332.9 bearing=-57.1 frac=1.0000 slice=0.411 removed=0.411 hp=30.8 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=6.017 enemy=1 dist=344.7 bearing=-56.2 frac=0.1939 slice=0.080 removed=0.080 hp=30.6 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=6.167 enemy=14 dist=325.4 bearing=-124.6 frac=1.0000 slice=0.411 removed=0.411 hp=54.2 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=6.217 enemy=14 dist=328.1 bearing=-127.9 frac=0.7328 slice=0.302 removed=0.302 hp=53.7 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=6.367 enemy=0 dist=346.6 bearing=-72.0 frac=0.0357 slice=0.015 removed=0.015 hp=27.9 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=6.617 enemy=0 dist=332.8 bearing=-71.1 frac=0.3754 slice=0.154 removed=0.154 hp=27.0 spark=1 window=0.050
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=6.617 enemy=0 dist=337.9 bearing=-70.4 frac=1.0000 slice=0.329 removed=0.329 hp=26.7 spark=1 window=0.000
+[2026-12-18 04:27:10 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] LASER PROOF ARC-HIT t=6.667 enemy=0 dist=340.8 bearing=-68.9 frac=1.0000 slice=0.411 removed=0.411 hp=26.1 spark=1 window=0.050
+...
+[2026-12-18 04:27:11 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMPAIGN PROOF WAVE END wave=1 time=20.050 hp=112.46 maxhp=115.00 damage=2.54
+[2026-12-18 04:27:11 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMPAIGN PROOF WEAPON STATS stage=COMPLETE weapon=laserzirkel tier=1 shots=30 hit_shots=0 targets=0 hits_per_shot=0.000 miss_share=100.0 max_targets=0 laser_checks=380 laser_arc_hits=203 laser_ring_enemy_checks=505 laser_ring_noarc_checks=302 laser_sparks=199 laser_feedback=203 laser_damage_dealt=56.6
+[2026-12-18 04:27:11 pid=14564 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] CAMPAIGN PROOF COMPLETE wave=1 hp=112.46 time=20.050
