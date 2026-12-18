@@ -8,9 +8,15 @@
 #   Emulator-Log: VkInstance für WiesbadenSurvivors2, UnrealEngine5.9.
 # Screenshot android_emulator_launch.png (2400x1080) zeigt Unreal-Dialog:
 #   "No Vulkan driver found! Vulkan failed to select physical device after passing profile checks."
+# Nachtrag retry5 (AVD ws2-qa-116, -gpu host): Vulkan über die Host-GPU (NVIDIA GeForce RTX 5070
+#   Laptop GPU, apiVersion 1.4.357); Install Success, Start pid=2996, GameActivity; Emulator-Log
+#   mit VkInstance für WiesbadenSurvivors2/UnrealEngine5.9 und GPU-Decompression-Pipeline.
+#   Screenshot android_emulator_menu.png (2400x1080) zeigt den Titelbildschirm mit "Version 1.1.43".
 # Ergebnis: APK lässt sich im x86_64-Emulator mit arm64-v8a-Übersetzung installieren und starten;
-#   eine sichtbare Spieldarstellung scheitert dort am fehlenden Vulkan-Treiber (Software-GPU).
-#   Ein Test auf einem realen ARM64-Gerät war nicht möglich (kein ADB-Gerät angeschlossen).
+#   mit Software-GPU (swiftshader_indirect) fehlt der Vulkan-Treiber (android_emulator_launch.png,
+#   Unreal-Dialog "No Vulkan driver found!"), mit Host-GPU (-gpu host) ist die Spieldarstellung
+#   sichtbar (Titelbildschirm, android_emulator_menu.png). Ein Test auf einem realen ARM64-Gerät
+#   und eine gespielte Runde auf Android waren nicht möglich (kein ADB-Gerät angeschlossen).
 
 == date
 2026-12-18T00:41:16+01:00
@@ -256,3 +262,96 @@ INFO         | Saving snapshot 'default_boot' took 3 ms
 INFO         | removeAll
 INFO         | Destroyed VkInstance:0000014D75A27970 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
 WARNING      | Netsim Wifi dns:///localhost:56060 is gone due to Stream removed (CANCELLED)
+
+== retry5 AVD=ws2-qa-116 gpu=host 2026-12-18T02:22:59+01:00
+List of devices attached
+
+emulator_pid=1405 avd=ws2-qa-116 gpu=host
+boot_completed=1 state=device wait_loops=14 2026-12-18T02:23:28+01:00
+booted=1
+== storage
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-55 7.7G 1.3G  6.2G  19% /data/user/0
+== package before install
+== install
+Performing Streamed Install
+Success
+install_exit=0
+== props
+    primaryCpuAbi=arm64-v8a
+    versionCode=60 minSdk=26 targetSdk=36
+    versionName=1.1.43
+== vulkan props
+ranchu
+
+== launch
+  bash arg: -p
+  bash arg: de.wiesbadensurvivors.ws2
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, de.wiesbadensurvivors.ws2, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wiesbadensurvivors.ws2"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wiesbadensurvivors.ws2"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=125ms (0ms mobile, 0ms wifi, 125ms not connected)
+monkey_exit=0
+== pid
+2996
+== resumed
+    topResumedActivity=ActivityRecord{195815813 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t13}
+== logcat app
+screencap_bytes=1381065
+12-18 01:24:53.493  4081  4081 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libapexsupport.so:libavf.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvendorsupport.so:libvndksupport.so:libvulkan.so
+== pid2
+2996
+screencap3b_bytes=2700273
+OK: killing emulator, bye bye
+
+OK
+
+== adb devices after kill
+List of devices attached
+emulator-5554          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:6
+
+== emulator5 log vk/gpu lines
+INFO         | Guest usage of host flag 'VulkanVirtualQueue' will be ignored.
+INFO         | emuglConfig_init: vulkan_mode_selected:host gles_mode_selected:host
+INFO         | emuglConfig_get_vulkan_hardware_gpu_support_info: Found physical GPU 'NVIDIA GeForce RTX 5070 Laptop GPU', type: VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, apiVersion: 1.4.357, driverVersion: 621.47
+INFO         | emuglConfig_get_vulkan_hardware_gpu_support_info: Found physical GPU 'AMD Radeon(TM) 860M Graphics', type: VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, apiVersion: 1.4.349, driverVersion: 2.0.395
+INFO         | Enabled VulkanAllocateHostMemory feature for gpu vendor NVIDIA GeForce RTX 5070 Laptop GPU
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU requirements to run avd: `ws2-qa-116` are passed
+INFO         | startOpenglesRendererImpl: gpu info
+INFO         | GPU #1
+  Model: NVIDIA GeForce RTX 5070 Laptop GPU
+INFO         | Disabling implicit Vulkan layers to avoid compatibility issues. Set VK_LOADER_LAYERS_DISABLE manually to disable this behavior.
+INFO         | SharedLibrary::open for [C:\Users\HP\AppData\Local\Android\Sdk\emulator\qemu\windows-x86_64\lib64\vulkan\vulkan-1.dll]
+INFO         | SharedLibrary::open for [C:\Users\HP\AppData\Local\Android\Sdk\emulator\lib64\vulkan\vulkan-1.dll]
+INFO         | Added library: C:\Users\HP\AppData\Local\Android\Sdk\emulator\lib64\vulkan\vulkan-1.dll
+INFO         | Selecting Vulkan device: NVIDIA GeForce RTX 5070 Laptop GPU, Version: 1.4.357
+INFO         | Using Vulkan externalMemoryMode: OpaqueWin32 for VkEmulation
+INFO         |     useVulkanComposition: false
+INFO         |     useVulkanNativeSwapchain: false
+INFO         |     ASTC LDR emulation mode: Gpu
+INFO         |     guestVulkanOnly: false
+INFO         |     guestVulkanMaxApiVersion: 1.3.0
+INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (NVIDIA GeForce RTX 5070 Laptop GPU/PCIe/SSE2)
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | GPU Vendor=[Google (NVIDIA Corporation)]
+INFO         | GPU Renderer=[Android Emulator OpenGL ES Translator (NVIDIA GeForce RTX 5070 Laptop GPU/PCIe/SSE2)]
+INFO         | GPU Version=[OpenGL ES 3.0 (4.5.0 NVIDIA 621.47)]
+INFO         | Created VkInstance:0000019DD8A504F0 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
+INFO         | Destroyed VkInstance:0000019DD8A504F0 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
+INFO         | Created VkInstance:0000019DD9833490 for application:'WiesbadenSurvivors2' engine:'UnrealEngine5.9'.
+INFO         | Created GPU decompression pipeline for format VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK VK_IMAGE_TYPE_2D. ASTC decoder: NewRgb
+INFO         | Created GPU decompression pipeline for format VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK VK_IMAGE_TYPE_2D. ASTC decoder: NewRgb
+INFO         | Created GPU decompression pipeline for format VK_FORMAT_EAC_R11G11_UNORM_BLOCK VK_IMAGE_TYPE_2D. ASTC decoder: NewRgb
+WARNING      | Not saving state: RAM not mapped as shared
