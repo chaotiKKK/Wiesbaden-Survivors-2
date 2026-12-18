@@ -1962,7 +1962,7 @@ namespace
 							*Hero->Role, *HeroCombatStyle(Weapon), Weapon ? *Weapon->Name : TEXT("—"),
 							Hero->Ability.Name.IsEmpty() ? TEXT("—") : *Hero->Ability.Name);
 						if (!Hero->Ability.Description.IsEmpty()) { Details += TEXT("\n") + Hero->Ability.Description; }
-						if (!Hero->Synergy.Description.IsEmpty()) { Details += FString::Printf(TEXT("\nTeam-Bonus: %s"), *Hero->Synergy.Description); }
+						if (Lobby->Mode == 1 && !Hero->Synergy.Description.IsEmpty()) { Details += FString::Printf(TEXT("\nTeam-Bonus: %s"), *Hero->Synergy.Description); }
 						Details += FString::Printf(TEXT("\nSchwierigkeit: %s"), *HeroDifficultyLabel(Hero->Id));
 						struct FStatLabel { const TCHAR* Key; const TCHAR* Label; };
 						const FStatLabel Labels[] = {{TEXT("maxHp"), TEXT("Leben")}, {TEXT("armor"), TEXT("Rüstung")},
@@ -2048,17 +2048,32 @@ namespace
 								.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 								.ColorAndOpacity(Muted)
 							]
-							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).HAlign(HAlign_Right)
 							[
-								SNew(STextBlock)
-								.Text_Lambda([Lobby]()
+								SNew(SWS2FocusButton)
+								.ButtonStyle(&WS2InterfaceStyle::Button())
+								.ContentPadding(bTouch ? FMargin(14.f, 10.f) : FMargin(8.f, 5.f))
+								.IsEnabled_Lambda([Lobby]() { return Lobby->ArenaNames.Num() > 1; })
+								.OnClicked_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 								{
-									return FText::FromString(Lobby->ArenaNames.IsValidIndex(Lobby->ArenaIndex)
-										? Lobby->ArenaNames[Lobby->ArenaIndex] : FString(TEXT("-")));
+									if (Lobby->ArenaNames.Num() > 1)
+									{
+										Lobby->ArenaIndex = WS2ArenaProgression::NextArenaIndex(Lobby->ArenaIndex, Lobby->ArenaNames.Num());
+										WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
+									}
+									return FReply::Handled();
 								})
-								.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-								.ColorAndOpacity(Value)
-								.Justification(ETextJustify::Right)
+								[
+									SNew(STextBlock)
+									.Text_Lambda([Lobby]()
+									{
+										return FText::FromString(Lobby->ArenaNames.IsValidIndex(Lobby->ArenaIndex)
+											? Lobby->ArenaNames[Lobby->ArenaIndex] : FString(TEXT("-")));
+									})
+									.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+									.ColorAndOpacity(Value)
+									.Justification(ETextJustify::Right)
+								]
 							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
@@ -2323,14 +2338,19 @@ namespace
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(STextBlock).Justification(ETextJustify::Center)
-						.Text(FText::FromString(TEXT("PARTIE EINRICHTEN")))
-						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 52.f : 42.f); })
+						.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Mode == 0 ? TEXT("EINZELSPIELER") : TEXT("PARTIE EINRICHTEN")); })
+						.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 46.f : 42.f); })
 						.ColorAndOpacity(Accent)
 					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 26.f)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, bTouch ? 12.f : 26.f)
 					[
 						SNew(STextBlock).Justification(ETextJustify::Center)
-						.Text(FText::FromString(FString::Printf(TEXT("VERSION %s  -  ONLINE / LAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion)))
+						.Text_Lambda([Lobby, ProjectVersion]()
+						{
+							return FText::FromString(Lobby->Mode == 0
+								? FString::Printf(TEXT("VERSION %s  ·  FIGUR UND ARENA WÄHLEN"), *ProjectVersion)
+								: FString::Printf(TEXT("VERSION %s  -  ONLINE / LAN KOOP  -  2 BIS 4 SPIELER"), *ProjectVersion));
+						})
 						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
 						.ColorAndOpacity(Muted)
 					]
@@ -2346,7 +2366,7 @@ namespace
 						+ SWrapBox::Slot().VAlign(VAlign_Top).FillEmptySpace(true)
 						[
 							SNew(SBorder).BorderImage(WS2InterfaceStyle::Panel())
-							.Padding(bTouch ? FMargin(58.f, 46.f) : FMargin(16.f, 14.f))
+							.Padding(bTouch ? FMargin(42.f, 30.f) : FMargin(16.f, 14.f))
 							[ Form ]
 						]
 					]
@@ -5237,10 +5257,37 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 		{
 			SelectedArena = WS2ArenaProgression::SelectArena(Db, BestWave);
 		}
-		if (SelectedArena)
+		if (bSelectedBrandmauer)
 		{
-			Lobby->ArenaIds.Add(SelectedArena->Id);
-			Lobby->ArenaNames.Add(SelectedArena->Name);
+			if (SelectedArena)
+			{
+				Lobby->ArenaIds.Add(SelectedArena->Id);
+				Lobby->ArenaNames.Add(SelectedArena->Name);
+			}
+		}
+		else
+		{
+			TArray<const WS2::FArenaDef*> UnlockedArenas;
+			WS2ArenaProgression::CollectUnlockedArenas(Db, BestWave, UnlockedArenas);
+			for (const WS2::FArenaDef* Arena : UnlockedArenas)
+			{
+				if (!Arena)
+				{
+					continue;
+				}
+				if (SelectedArena && Arena->Id == SelectedArena->Id)
+				{
+					Lobby->ArenaIndex = Lobby->ArenaIds.Num();
+				}
+				Lobby->ArenaIds.Add(Arena->Id);
+				Lobby->ArenaNames.Add(Arena->Name);
+			}
+			if (Lobby->ArenaIds.Num() == 0 && SelectedArena)
+			{
+				Lobby->ArenaIds.Add(SelectedArena->Id);
+				Lobby->ArenaNames.Add(SelectedArena->Name);
+				Lobby->ArenaIndex = 0;
+			}
 		}
 		if (bSelectedBrandmauer)
 		{
@@ -5257,7 +5304,10 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 			Lobby->ArenaProgress = FString::Printf(
 				TEXT("Profil-Level %d · Bestwelle %d · Alle Arenen freigeschaltet"), ProfileLevel, BestWave);
 		}
-		Lobby->ArenaIndex = 0;
+		if (Lobby->ArenaNames.Num() > 1)
+		{
+			Lobby->ArenaProgress += TEXT(" · Arena wechseln");
+		}
 	const WS2::FHeroDef* PreviewHero = FindStandalonePreviewHero(GetNetMode());
 	FString InitialHeroId = PreviewHero ? PreviewHero->Id : FString(TEXT("leonidas"));
 	if (bSelectedBrandmauer)
@@ -5290,9 +5340,16 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 	Lobby->RelayPublicServer = ConfiguredRelayPublicServer();
 	RefreshLobbyRelayStatus(GetWorld(), Lobby);
 	const FString LocalInviteCode = WS2LanInviteCode::Encode(LocalLanAddress(), LanGamePort);
-	Lobby->Message = FString::Printf(
-		TEXT("Gastgeber: LAN/Online direkt mit ONLINE-PARTIE ERÖFFNEN (Router UDP 7777 weiterleiten) oder im Internet mit INTERNET-PARTIE ÜBER RELAY. RELAY-SERVER ist die Verbindung des Hosts, RELAY ÖFFENTLICH die Adresse für den Einladungslink (leer = RELAY-SERVER). Im LAN: Einladungscode %s, Adresse %s:7777 oder LAN SUCHEN. Gäste geben Relay-Link/-Code, Einladungscode oder IP bei VERBINDEN ein. Ohne Relay bleiben LAN und Offline nutzbar.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
-		*LocalInviteCode, *LocalLanAddress(), *Record);
+	if (Mode == WS2PlayMode::EMode::Solo)
+	{
+		Lobby->Message = FString::Printf(TEXT("%s\nArena antippen, um zwischen freigeschalteten Arenen zu wechseln."), *Record);
+	}
+	else
+	{
+		Lobby->Message = FString::Printf(
+			TEXT("Gastgeber: LAN/Online direkt mit ONLINE-PARTIE ERÖFFNEN (Router UDP 7777 weiterleiten) oder im Internet mit INTERNET-PARTIE ÜBER RELAY. RELAY-SERVER ist die Verbindung des Hosts, RELAY ÖFFENTLICH die Adresse für den Einladungslink (leer = RELAY-SERVER). Im LAN: Einladungscode %s, Adresse %s:7777 oder LAN SUCHEN. Gäste geben Relay-Link/-Code, Einladungscode oder IP bei VERBINDEN ein. Ohne Relay bleiben LAN und Offline nutzbar.\n%s\nAllein startet ohne Netzwerk; Mitspieler erhalten automatisch einen freien Heldenplatz."),
+			*LocalInviteCode, *LocalLanAddress(), *Record);
+	}
 	if (bSelectedBrandmauer)
 	{
 		Lobby->Message = TEXT("BRANDMAUER · Einsatz in der Innenstadt\n\n") + Lobby->Message;

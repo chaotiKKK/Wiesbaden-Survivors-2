@@ -32,6 +32,39 @@ namespace WS2ArenaProgression
 		return Best;
 	}
 
+	inline void CollectUnlockedArenas(const WS2::FDatabase& Db, int32 BestWave, TArray<const WS2::FArenaDef*>& Out)
+	{
+		Out.Reset();
+		const int32 Level = ProfileLevel(BestWave);
+		for (const WS2::FArenaDef& Arena : Db.Arenas)
+		{
+			if (RequiredLevel(Arena) <= Level)
+			{
+				Out.Add(&Arena);
+			}
+		}
+		if (Out.Num() == 0)
+		{
+			if (const WS2::FArenaDef* Fallback = SelectArena(Db, BestWave))
+			{
+				Out.Add(Fallback);
+			}
+			else if (Db.Arenas.Num() > 0)
+			{
+				Out.Add(&Db.Arenas[0]);
+			}
+		}
+	}
+
+	inline int32 NextArenaIndex(int32 Current, int32 Count)
+	{
+		if (Count <= 1)
+		{
+			return FMath::Max(0, Current);
+		}
+		return (FMath::Max(0, Current) + 1) % Count;
+	}
+
 	inline const WS2::FArenaDef* NextArena(const WS2::FDatabase& Db, int32 BestWave)
 	{
 		const int32 Level = ProfileLevel(BestWave);

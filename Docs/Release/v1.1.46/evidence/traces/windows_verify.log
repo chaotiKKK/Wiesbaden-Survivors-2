@@ -1,0 +1,5 @@
+PASS  staged manifest  files=33
+PASS  WiesbadenSurvivors2-1.1.46.zip  files=24 raw=581.8 MiB zip=457.2 MiB
+PASS  WiesbadenSurvivors2-1.1.46-debug-symbols.zip  files=3 raw=261.6 MiB zip=72.1 MiB
+PASS  WiesbadenSurvivors2-1.1.46-engine-extras.zip  files=6 raw=49.0 MiB zip=20.8 MiB
+PASS  WiesbadenSurvivors2-1.1.46.sha256

@@ -2987,7 +2987,9 @@ FText SWS2Hud::OnboardingHintText() const
 	{
 		return FText::GetEmpty();
 	}
-	const FString Move = MovementShortcut.Get(FText::FromString(bMobileLayout ? TEXT("Stick") : TEXT("WASD"))).ToString();
+	const FString Move = bMobileLayout
+		? FString(TEXT("Stick / Steuerkreuz"))
+		: MovementShortcut.Get(FText::FromString(TEXT("WASD"))).ToString();
 	return FText::FromString(WS2HudStyle::OnboardingHint(bMobileLayout, Move, State->SecondaryWeaponName));
 }
 

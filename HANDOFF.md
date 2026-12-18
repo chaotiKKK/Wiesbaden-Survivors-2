@@ -1,3 +1,59 @@
+## Release 1.1.46 (18. Dezember 2026)
+
+Version 1.1.46 setzt die höchstpriorisierten Punkte aus dem Projekt-Ranking
+[Docs/Naechste-Schritte-20261218.md](Docs/Naechste-Schritte-20261218.md) um:
+aufgeräumter Solo-Einstieg ohne Koop-/Netzwerktexte und ohne Team-Bonus,
+Arena-Auswahl für alle freigeschalteten Arenen sowie Touch-Hinweis
+`Stick / Steuerkreuz` statt `WASD`. Details:
+[Docs/Release-1.1.46.md](Docs/Release-1.1.46.md),
+[Release-Notizen 1.1.46](Docs/Release/v1.1.46/NOTIZEN.md),
+[Android-Geräteprüfung](Docs/Android-Geraetepruefung-1.1.46.md).
+
+- **Version:** `ProjectVersion=1.1.46` / `Tag=v1.1.46`,
+  `VersionDisplayName=1.1.46` / `StoreVersion=63`, Eintrag `1.1.46` in
+  `WS2WhatsNew.cpp`. Keine neuen Binär-Assets; `Content/Data/arenas.json`
+  unverändert (7 Arenen, Freischaltstufen 1–4).
+- **Solo:** `ShowPartyMenu` zeigt `EINZELSPIELER` / `FIGUR UND ARENA WÄHLEN`,
+  blendet `Team-Bonus` aus und ersetzt die Host-/Relay-/LAN-Anleitung durch
+  Rekord plus Arena-Hinweis. Touch-Abstände kompakter (Untertitel 12,
+  Panel 42×30, Kopf 46).
+- **Arena:** `WS2ArenaProgression::CollectUnlockedArenas` und
+  `NextArenaIndex`; die Arena-Zeile ist ein `SWS2FocusButton`, der durch alle
+  freigeschalteten Arenen zykelt (bei einer Arena deaktiviert). Empfohlene
+  Arena bleibt Startindex; Brandmauer bleibt Innenstadt.
+- **Touch-Hinweis:** `WS2Hud::OnboardingHintText` nutzt bei `bMobileLayout`
+  fest `Stick / Steuerkreuz`; Desktop bleibt `WASD`.
+- **Tests/Build:** Editor-Build `PASS`; Automation `Automation RunTests WS2`
+  → **158/158 `Success`**, 0 `Fail`, Exit 0 (`Build/automation_1.1.46.log`),
+  inkl. neuem `WS2.UI.Lobby.ArenaSelection`; Python **283 Tests OK**
+  (`skipped=1`); `weapon_balance --check` PASS 48 Waffen/240 Stufen;
+  `check_wave_balance.py` Exit 0; Brandmauer-/Progression-Check OK;
+  `check_android_arm64_device.py` `ANDROID_ARM64_ACCEPTANCE_OK`;
+  `package_windows_release.py --version 1.1.46 --verify` PASS (33
+  Manifestdateien); `--check-docs` `DOC_ARTIFACTS_OK`;
+  `check_android_release.py --version 1.1.46` `ANDROID_ARTIFACT_OK`;
+  `git diff --check` Exit 0.
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.46
+  --ue-root D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.46
+  --sim-work C:/WS2-Update-Sim-1.1.46 --zen-cache C:/WS2-Android-Zen-1.1.46
+  --stop-after-sim` → Exit 0, Shipping/Editor/BuildCookRun `PASS`,
+  `PASS Android BuildCookRun`, `Android package verified`, Delta 1.1.45 →
+  1.1.46 `PASS` (8 geändert, 0 entfernt, 452,9 MiB), Update-Simulation
+  `PASS`, `RELEASE_ALL_LOCAL_OK local steps passed for v1.1.46 (not published)`
+  (`Build/release_all_1.1.46.log`).
+- **Gerät:** Auf `24117RK2CG` (Android 17, API 37, arm64-v8a) wurde 1.1.45
+  mit den drei UX-Befunden gesichtet (Screenshots in
+  [Docs/evidence/android-device-20261218/INDEX.md](Docs/evidence/android-device-20261218/INDEX.md)).
+  1.1.46 (`323.169.179` Bytes, SHA-256
+  `AE45EA0BEA916109E3E24A1F22045F4C7063E4BA8001EA6DE9B6449DF6EB0757`,
+  `versionCode=63`) wurde per `adb install -r` darüber installiert
+  (`lastUpdateTime=2026-12-19 00:48:49`, Daten erhalten), startete mit
+  `Status: ok`, lief als PID 32754 im Vordergrund mit AdrenoGLES-Initialisierung
+  und ohne `FATAL`/`ANR` im Logcat. Die Sichtprüfung der 1.1.46-Menüs war wegen
+  aktivem Sperrbildschirm nicht möglich; kein PIN umgangen. Offen bleiben
+  Sichtprüfung am Gerät, LAN mit zwei echten Geräten, Geräteleistung/Thermik,
+  Audio, Barrierefreiheit und In-App-Update am Gerät.
+
 ## Relay-Server live geprüft (18. Dezember 2026)
 
 Der Windows-Relay-Server (`Tools/ws2_relay_server.py`) wurde auf dem echten

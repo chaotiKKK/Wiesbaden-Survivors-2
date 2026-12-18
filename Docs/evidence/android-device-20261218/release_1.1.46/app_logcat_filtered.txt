@@ -1,0 +1,531 @@
+12-19 00:48:51.077  3762  3762 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:am start -W -n de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity'
+12-19 00:48:51.117  2706  6449 I AppStartScenario: notifyScenarioChanged: active=true param=Bundle[{intent=Intent { flg=0x10000000 xflg=0x4 cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity }, callerUid=2000, name=com.epicgames.unreal.SplashActivity, type=2, state=0, packageName=de.wiesbadensurvivors.ws2}]
+12-19 00:48:51.120  2706  6449 D ActivityStarterImpl: startActivity ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t-1}, isKeyguardEditor: false, newTransition: TransitionRecord{6ef9de8 id=3170 type=OPEN flags=0x0 parallelCollectType=NONE recentsDisplayId=-1} remoteTransition: null
+12-19 00:48:51.121  2706  6449 D WindowManager: Collecting in transition 3170: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t-1} init visibleRequested: false on display -1
+12-19 00:48:51.121  2706  6449 D WindowManager: Looking for task of type=0, taskAffinity=10681:de.wiesbadensurvivors.ws2, intent=Intent { flg=0x10000000 xflg=0x5 cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity }, info=ActivityInfo{df16aa6 com.epicgames.unreal.SplashActivity}, preferredTDA=DefaultTaskDisplayArea@235721689, includeLaunchedFromBubble=false
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.whatsapp/.home.ui.HomeActivity /aff=10440:com.whatsapp to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.teslacoilsw.launcher/.NovaLauncher /aff=null to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.moonshot.kimichat/.MainActivity /aff=10347:com.moonshot.kimichat to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.starlink.mobile/.MainActivity /aff=10633:com.starlink.mobile to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.mi.android.globallauncher/com.miui.home.recents.RecentsActivity /aff=null to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.cxinventor.file.explorer/com.alphainventor.filemanager.activity.MainActivity /aff=10475:com.cxinventor.file.explorer to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.microsoft.emmx/org.chromium.chrome.browser.customtabs.CustomTabActivity /aff=10500:com.microsoft.emmx to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.teslacoilsw.launcher/.preferences.SettingsActivity /aff=10337:com.teslacoilsw.launcher to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.twitter.android/com.x.android.main.MainActivity /aff=10457:com.twitter.android to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=de.fiduciagad.banking.vr/de.fiduciagad.banking.screens.navigation.NavigationActivity /aff=10515:de.fiduciagad.banking.vr to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.freebuff.app/com.freebuff.freebuff.MainActivity /aff=10650:com.freebuff.app to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=de.octabang.hd/.MainActivity /aff=10696:de.octabang.hd to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.azure.authenticator/.ui.LaunchActivity /aff=10430:com.azure.authenticator to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=com.deepseek.chat/.MainActivity /aff=10401:com.deepseek.chat to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=de.tu_chemnitz.mi.kahst.birdnet_live/com.birdnet.birdnet_live.MainActivity /aff=null to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.121  2706  6449 D WindowManager: Comparing existing cls=de.fiduciagad.securego.vr/de.fiduciagad.securego.MainActivity /aff=10514:de.fiduciagad.securego.vr to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.125  2706  6449 I WindowManager: Try to add startingWindow type = STARTING_WINDOW_TYPE_SPLASH_SCREEN this = ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} mOccludesParent = true preAllowTaskSnapshot = true afterAllowTaskSnapshot = true newTask = true taskSwitch = true processRunning = false activityCreated = false activityAllDrawn = false isSnapshotCompatible = false snapshotRotation = NaN resolvedTheme = 2131493152 theme = 2131493152
+12-19 00:48:51.126  2706  6449 D WindowManager: applyFixedRotationTransform ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} config={0.0 ?mcc0mnc ?localeList ?layoutDir sw480dp w1067dp h480dp ?density lrg long ?round compactNeeded ?ldr ?wideColorGamut ?bt2020 land ?uimode ?night ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 3200, 1440) mAppBounds=Rect(0, 0 - 3200, 1440) mMaxBounds=Rect(0, 0 - 3200, 1440) mDisplayRotation=ROTATION_90 mWindowingMode=undefined mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90 mInSplitScreen=false letterBoxed=false foScaled=false isSpecificEmbedded=false embeddingScale=1.0 embeddingStatusBarHeight=0} ?fontWeightAdjustment/0/0 themeChanged=0 themeChangedFlags=0 display=-1 extraData = Bundle[{}] screenType=-2/0}
+12-19 00:48:51.126  2706  6449 D DisplayContentStubImpl: setFixedRotationLaunchingApp 0 prev=null now=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} rotation=1
+12-19 00:48:51.129  2706  6449 D WindowManager: resumeTopActivity: Restarting ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.129  2706  6449 D WindowManager: Collecting in transition 3170: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} init visibleRequested: false on display 0
+12-19 00:48:51.129  2706  6449 D WindowManager: Collecting in transition 3170: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} init visibleRequested: true on display 0
+12-19 00:48:51.131  2706  6449 D WindowManager: Collecting in transition 3170: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} init visibleRequested: false on display 0
+12-19 00:48:51.131  2706  6449 D WindowManager: Not sync finished by preStarting, w: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}  hasRequestStart: false  isStartByShell: false
+12-19 00:48:51.131  2706  6449 I ActivityStarterImpl: computePreStartupTargetRotation: fixedRotationTransform=1, ar=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.132  2706  6449 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.132  2706  6449 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x5 cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity} with LAUNCH_SINGLE_TASK from uid 2000 from pid 32745 callingPackage com.android.shell (com.android.shell) (BAL_ALLOW_PERMISSION) result code=0
+12-19 00:48:51.132  2706  7334 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.133  2706  7334 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.133  2706  7334 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.133  2706  7327 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.134  5894  5894 D KeyguardEditorHelper: onTopActivityMayChanged, topActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}; mState=IDEL
+12-19 00:48:51.136  2706  2948 I AppStartScenario: notifyScenarioChanged: active=true param=Bundle[{hostingRecordName={de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}, hostingRecordType=top-activity, uid=10681, type=1, state=2, processName=de.wiesbadensurvivors.ws2, packageName=de.wiesbadensurvivors.ws2}]
+12-19 00:48:51.143  2706 13337 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.144  2706 13337 D WindowManager:    ChangeInfo{58133a9 container=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} flags=0x0}
+12-19 00:48:51.144  2706 13547 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.148  2706  2949 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.150  2706 13547 W TransitionImpl: maybeRefreshFocusForDeadParticipants: dead AR=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} in transition#3170, forcing focus refresh
+12-19 00:48:51.150  2706 13547 D PreStartingManager: finishFixedRotationTransform ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} applyDisplayRotation=true size=1
+12-19 00:48:51.150  2706 13547 D DisplayContentStubImpl: setFixedRotationLaunchingApp 0 prev=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} now=null rotation=-1
+12-19 00:48:51.154  2706 13554 D WindowManager: isSyncFinished true. ar: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.156  5894  6132 D MiuiDecorationController: relayout::taskId=4778, visible=false, bounds=Rect(0, 0 - 1440, 3200), focused=false, oldImmersive=false, newImmersive=false, windowMode=1, activityType=1, displayId=0, baseActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}, topActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}, reason=onTaskOpening
+12-19 00:48:51.158  5914  6327 I hyper_launcher_app:  mainTaskId=4778   userId=0   windowMode=1   hasExcludeFromRecentsFlag=false   baseIntent=Intent { act=null flag=268435456 cmp=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity} }
+12-19 00:48:51.167  2050  2050 D Zygote  : Forked child process 32754
+12-19 00:48:51.168  2706  2964 I AppStartScenario: notifyScenarioChanged: active=true param=Bundle[{hostingRecordName={de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}, hostingRecordType=top-activity, pid=32754, uid=10681, type=1, state=3, processName=de.wiesbadensurvivors.ws2, packageName=de.wiesbadensurvivors.ws2}]
+12-19 00:48:51.169  2706  5442 I SchedBoost: type: 17 scene: APP_STARTUP_EVENT active: true procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:51.169  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 0], duration: 2000, procName: de.wiesbadensurvivors.ws2, type: 17, state: 0, level: 73
+12-19 00:48:51.169  2706  5446 D PerfBoostPolicy: Get new process for pkgName: de.wiesbadensurvivors.ws2, pid: 32754
+12-19 00:48:51.169  2706  5442 I QcomSchedBoost: setThreadSchedPolicy tid: 32754, level: 73
+12-19 00:48:51.169  2706  2964 I ActivityManager: Start proc 32754:de.wiesbadensurvivors.ws2/u0a681 for top-activity {de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity} caller=com.android.shell
+12-19 00:48:51.170  2706  4778 I system_server: set_info (AIDL/Direct): pid=32754 pkg=de.wiesbadensurvivors.ws2 ver=631
+12-19 00:48:51.173 15516 15551 D ProcessObserverV15: onProcessStarted:pid = 32754,started-uid=10681,package-uid=10681,packageName=de.wiesbadensurvivors.ws2,processName=de.wiesbadensurvivors.ws2
+12-19 00:48:51.174 32754 32754 I libprocessgroup: Created cgroup /sys/fs/cgroup/apps/uid_10681/pid_32754
+12-19 00:48:51.176 32754 32754 E Zygote  : process_name_ptr:32754 de.wiesbadensurvivors.ws2
+12-19 00:48:51.176 32754 32754 E Zygote  : SetMemoryProtected process_name_ptr:32754 de.wiesbadensurvivors.ws2
+12-19 00:48:51.182 32754 32754 I Zygote  : Process 32754 created for de.wiesbadensurvivors.ws2
+12-19 00:48:51.183 32754 32754 I ensurvivors.ws2: Late-enabling -Xcheck:jni
+12-19 00:48:51.207 32754 32754 I ensurvivors.ws2: Using generational CollectorTypeCMC GC.
+12-19 00:48:51.212  3762  3768 I adbd    : jdwp connection from 32754
+12-19 00:48:51.214 32754 32754 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-19 00:48:51.219 32754 32754 I ActivityThread: Current dynamic renderEngine type=0
+12-19 00:48:51.222  2706  4730 I AppStartScenario: notifyScenarioChanged: active=true param=Bundle[{applicationThread=android.os.BinderProxy@502f117, hostingRecordName={de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}, hostingRecordType=top-activity, pid=32754, uid=10681, type=1, state=4, processName=de.wiesbadensurvivors.ws2, packageName=de.wiesbadensurvivors.ws2, applicationThreadExt=android.os.BinderProxy@67fd904}]
+12-19 00:48:51.226  2706  4730 I SmartPower: de.wiesbadensurvivors.ws2/10681(32754): died->background(2834786ms) R(process start ) adj=0
+12-19 00:48:51.227 15516 15551 D ProcessObserverV15: onForegroundActivitiesChanged:pid = 32754,activity-uid=10681,foregroundActivities=true
+12-19 00:48:51.228 20338 20367 D PowerInsight_DataCollectService: foreground change pid 32754 uid 10681 de.wiesbadensurvivors.ws2 isFg true, fgapplist {com.miui.securitycenter={29935=1}, de.wiesbadensurvivors.ws2={32754=1}} isfgchanged true isBgChanged false
+12-19 00:48:51.230 32754   305 D MiuiDownscaleImpl: set override inverted scale : 1.0
+12-19 00:48:51.231 32754 32754 I HardwareRenderer: Process RenderPipelineType: 1
+12-19 00:48:51.231 32754 32754 I RENDER_TURBO: onActivityThreadCreate not in white list, pkg=de.wiesbadensurvivors.ws2, renderType=1
+12-19 00:48:51.235 32754   307 W libc    : Access denied finding property "ro.vendor.qos.v1.enable"
+12-19 00:48:51.240 32754 32754 D ActivityThread: setEmbeddedParam packageName=de.wiesbadensurvivors.ws2 processName=de.wiesbadensurvivors.ws2 isEmbedded=false isIsolated=false
+12-19 00:48:51.250 20338 20367 D PowerInsight_DataCollectService: foreground change pid 29935 uid 1000 com.miui.securitycenter isFg false, fgapplist {de.wiesbadensurvivors.ws2={32754=1}} isfgchanged false isBgChanged true
+12-19 00:48:51.296 32754 32754 D nativeloader: Configuring clns-10 for other apk /data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/lib/arm64:/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/de.wiesbadensurvivors.ws2
+12-19 00:48:51.300 32754   307 D MiuiMonitorThread: Shared singleton Thread for stability monitor start
+12-19 00:48:51.301 32754 32754 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-19 00:48:51.301 32754 32754 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-19 00:48:51.301 32754 32754 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-19 00:48:51.301 32754 32754 D HWUI    : [HWUI] Flag ddre disabled
+12-19 00:48:51.301 32754   307 I Perf    : Connecting to perf service.
+12-19 00:48:51.304 32754   307 I ActivityThread: TrafficStats init done
+12-19 00:48:51.305 32754   307 E ForceDarkHelperStubImpl: select = de.wiesbadensurvivors.ws2  check = false
+12-19 00:48:51.305 32754   307 I ForceDarkHelperStubImpl: initialize for de.wiesbadensurvivors.ws2 , ForceDarkAppConfig: null
+12-19 00:48:51.306 32754   307 D nativeloader: Load libforcedarkimpl.so using system ns (caller=/system_ext/framework/miui-framework.jar): ok
+12-19 00:48:51.306 32754   307 D HWUI    : JNI_OnLoad success
+12-19 00:48:51.306 32754   307 I MiuiForceDarkConfig: setConfig density:3.000000, mainRule:0, secondaryRule:0, tertiaryRule:0
+12-19 00:48:51.306 32754 32754 D ResMonitorStub: The current process type is: third_party_app, process name is: de.wiesbadensurvivors.ws2
+12-19 00:48:51.306 32754   305 D AppScoutStateMachine: 32754-ScoutStateMachinecreated
+12-19 00:48:51.313 32754   307 D nativeloader: Load libmirim_jni.so using system ns (caller=/system_ext/framework/miui-framework.jar): ok
+12-19 00:48:51.314 32754   307 I ComputilityLevel: getComputilityLevel(): 6
+12-19 00:48:51.315 32754   307 I ActivityThread: Miui Feature Init done
+12-19 00:48:51.319  2706 13554 D ConnectivityService: requestNetwork for uid/pid:10681/32754 activeRequest: null callbackRequest: 15108 [NetworkRequest [ REQUEST id=15109, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10681 RequestorUid: 10681 RequestorPkg: de.wiesbadensurvivors.ws2 UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false declaredMethods: AVAIL|LOST|NC|BLK
+12-19 00:48:51.322  2706  6713 I SmartPower: de.wiesbadensurvivors.ws2/10681(32754): background->invisible(96ms) R(become foreground) adj=0
+12-19 00:48:51.323  2706  6713 I WindowManager: setFocusedApp ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} displayId=0 Callers=com.android.server.wm.ActivityTaskManagerService.setLastResumedActivityUncheckLocked:6413 com.android.server.wm.ActivityTaskSupervisor.updateTopResumedActivityIfNeeded:2695 com.android.server.wm.TaskFragment.setResumedActivity:802 com.android.server.wm.TaskFragment.onActivityStateChanged:1174 
+12-19 00:48:51.323  2706  6713 D SecondPageAnimSpeed_Controller: checkAndSetRequestResolveMainColor current is null or not support,activity:ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.324  2706  6713 D WindowManager: startPausing: taskFrag=Task{14773d #4778 type=standard A=10681:de.wiesbadensurvivors.ws2 nonResizable} pausing=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.324 32754 32754 I ComputilityLevel: getComputilityLevelV2(): 3
+12-19 00:48:51.325 32754 32754 W libc    : Access denied finding property "vendor.boostfwk.frameprefetcher"
+12-19 00:48:51.326 32754 32754 D UnionPowerNotifier: check_union_power_ioctl -1
+12-19 00:48:51.326 32754 32754 D FramePredict: FramePredict init: true
+12-19 00:48:51.330 16876 22140 D PerfEngineController: ForegroundInfo{mForegroundPackageName='de.wiesbadensurvivors.ws2', mForegroundUid=10681, mForegroundPid=32754, mForegroundDisplayId=0, mLastForegroundPackageName='com.miui.securitycenter', mLastForegroundUid=1000, mLastForegroundPid=29935, mLastForegroundDisplayId=0, mMultiWindowForegroundPackageName='de.wiesbadensurvivors.ws2', mMultiWindowForegroundUid=10681, mFlags=1}
+12-19 00:48:51.331  5828  6928 D HyperComm_AppMonitor: onForegroundInfoChanged: foregroundInfo = ForegroundInfo{mForegroundPackageName='de.wiesbadensurvivors.ws2', mForegroundUid=10681, mForegroundPid=32754, mForegroundDisplayId=0, mLastForegroundPackageName='com.miui.securitycenter', mLastForegroundUid=1000, mLastForegroundPid=29935, mLastForegroundDisplayId=0, mMultiWindowForegroundPackageName='de.wiesbadensurvivors.ws2', mMultiWindowForegroundUid=10681, mFlags=1}
+12-19 00:48:51.332 15338 29498 I ProcessMonitor: onForegroundInfoChanged: ForegroundInfo{mForegroundPackageName='de.wiesbadensurvivors.ws2', mForegroundUid=10681, mForegroundPid=32754, mForegroundDisplayId=0, mLastForegroundPackageName='com.miui.securitycenter', mLastForegroundUid=1000, mLastForegroundPid=29935, mLastForegroundDisplayId=0, mMultiWindowForegroundPackageName='de.wiesbadensurvivors.ws2', mMultiWindowForegroundUid=10681, mFlags=1}
+12-19 00:48:51.330  7473 32286 I CameraMind: [InfoCollector]New FontApp de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity/0 RESUMED
+12-19 00:48:51.334  7473  7611 I CameraMind: ======================AppSwitch#de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity===========================
+12-19 00:48:51.343 15338 16699 I BeautyService: updateForegroundInfo new = ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}, old Pkg = com.whatsapp, old ClsName = com.whatsapp.Conversation
+12-19 00:48:51.365 32754 32754 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-19 00:48:51.365 32754 32754 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-19 00:48:51.365 32754 32754 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-19 00:48:51.365 32754 32754 D HWUI    : [HWUI] Flag ddre disabled
+12-19 00:48:51.365 32754 32754 D ensurvivors.ws2: blurUtils, initBackgroundBlurMinInterval processName(de.wiesbadensurvivors.ws2), inWhiteLists(0)
+12-19 00:48:51.366  2706  5442 I SchedBoost: type: 17 scene: APP_STARTUP_EVENT active: true procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:51.366  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 335], duration: 2000, procName: de.wiesbadensurvivors.ws2, type: 17, state: 0, level: 73
+12-19 00:48:51.366  2706  5442 W SchedBoostThread: handleThreadSched, type: 17 for tid: 32754 is still work
+12-19 00:48:51.367 32754   335 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+12-19 00:48:51.374 32754 32754 D DesktopExperienceFlags: Toggle override initialized to: false
+12-19 00:48:51.388 32754   335 W libc    : Access denied finding property "vendor.migl.debug"
+12-19 00:48:51.388 32754   335 I libMiGL : EnableDR: 0
+12-19 00:48:51.388 32754   335 D libMiGL : mDFIInterval: -1
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: QUALCOMM build                   : fbaa41a131, Ib9ac275061
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Build Date                       : 07/31/26
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: OpenGL ES Shader Compiler Version: E031.45.02.43
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Local Branch                     : 
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.14.3.0.R1.00.00.00.000.225
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Remote Branch                    : NONE
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Reconstruct Branch               : NOTHING
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Build Config                     : S P 16.1.2 AArch64
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Driver Version                   : 0762.49
+12-19 00:48:51.391 32754   335 I AdrenoGLES-0: Process Name                     : de.wiesbadensurvivors.ws2
+12-19 00:48:51.399 32754   335 I AdrenoGLES-0: PFP: 0x01520181, ME: 0x01520023
+12-19 00:48:51.403  2264  2264 I qspmHal : PID 32754 from GFX matched.
+12-19 00:48:51.406 32754   335 I AdrenoUtils: <ReadGpuID:357>: Reading chip ID through GSL
+12-19 00:48:51.410 32754   335 I libEGL  : shader cache num entries: 4
+12-19 00:48:51.410 32754   335 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-19 00:48:51.410 32754   335 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-19 00:48:51.410 32754   335 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-19 00:48:51.410 32754   335 D HWUI    : [HWUI] Flag ddre disabled
+12-19 00:48:51.410 32754   335 D SKIA    : [Skia] EnhanceVkPipelineCache is true
+12-19 00:48:51.410 32754   335 D HWUI    : MiShaderPrecompile handle de.wiesbadensurvivors.ws2, isSksl: 0, isAppInPreCacheList: 0, isGpuVersionChanged: 0, isSkslChanged: 0
+12-19 00:48:51.485  7473  7611 I CameraMind: ======================appGone#de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity===========================
+12-19 00:48:51.489 32754   343 W ConnectionStatusConfig: Dynamic lookup for intent failed for action: com.google.android.gms.games.internal.connect.service.START
+12-19 00:48:51.492 32754   342 D nativeloader: Load /system/lib64/libGLESv3.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.497 32754 32754 D CompatChangeReporter: Compat change id reported: 377864165; UID 10681; state: ENABLED
+12-19 00:48:51.500 32754 32754 D DecorViewStubImpl: updateOutlineFromOutside mDecorView = com.android.internal.policy.DecorView{884ae1e V.E...... R.....ID 0,0-0,0}[], radii = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+12-19 00:48:51.504 32754   342 D nativeloader: Load /system/lib64/libEGL.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.508 32754   342 D nativeloader: Load /system/lib64/libandroid.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.509 32754   342 D nativeloader: Load /system/lib64/libOpenSLES.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.509 32754   342 D nativeloader: Load /system/lib64/libc.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.509 32754   342 D nativeloader: Load /system/lib64/libdl.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.510 32754   342 D nativeloader: Load /system/lib64/liblog.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.513  2706 13557 D ActivityStarterImpl: startActivity ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t-1}, isKeyguardEditor: false, newTransition: TransitionRecord{4d67ea2 id=3171 type=OPEN flags=0x0 parallelCollectType=NONE recentsDisplayId=-1} remoteTransition: null
+12-19 00:48:51.513  2706 13557 D WindowManager: Collecting in transition 3171: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t-1} init visibleRequested: false on display -1
+12-19 00:48:51.513  2706 13557 D WindowManager: Looking for task of type=0, taskAffinity=10681:de.wiesbadensurvivors.ws2, intent=Intent { flg=0x10010000 xflg=0x4 cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity (has extras) }, info=ActivityInfo{e877af0 com.epicgames.unreal.GameActivity}, preferredTDA=DefaultTaskDisplayArea@235721689, includeLaunchedFromBubble=false
+12-19 00:48:51.513  2706 13557 D WindowManager: Comparing existing cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity /aff=10681:de.wiesbadensurvivors.ws2 to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.513  2706 13557 D WindowManager: Comparing existing cls=com.whatsapp/.home.ui.HomeActivity /aff=10440:com.whatsapp to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.teslacoilsw.launcher/.NovaLauncher /aff=null to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.moonshot.kimichat/.MainActivity /aff=10347:com.moonshot.kimichat to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.starlink.mobile/.MainActivity /aff=10633:com.starlink.mobile to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.mi.android.globallauncher/com.miui.home.recents.RecentsActivity /aff=null to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.cxinventor.file.explorer/com.alphainventor.filemanager.activity.MainActivity /aff=10475:com.cxinventor.file.explorer to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.microsoft.emmx/org.chromium.chrome.browser.customtabs.CustomTabActivity /aff=10500:com.microsoft.emmx to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.teslacoilsw.launcher/.preferences.SettingsActivity /aff=10337:com.teslacoilsw.launcher to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.twitter.android/com.x.android.main.MainActivity /aff=10457:com.twitter.android to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=de.fiduciagad.banking.vr/de.fiduciagad.banking.screens.navigation.NavigationActivity /aff=10515:de.fiduciagad.banking.vr to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.freebuff.app/com.freebuff.freebuff.MainActivity /aff=10650:com.freebuff.app to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=de.octabang.hd/.MainActivity /aff=10696:de.octabang.hd to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.azure.authenticator/.ui.LaunchActivity /aff=10430:com.azure.authenticator to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=com.deepseek.chat/.MainActivity /aff=10401:com.deepseek.chat to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=de.tu_chemnitz.mi.kahst.birdnet_live/com.birdnet.birdnet_live.MainActivity /aff=null to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D WindowManager: Comparing existing cls=de.fiduciagad.securego.vr/de.fiduciagad.securego.MainActivity /aff=10514:de.fiduciagad.securego.vr to new cls=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity /aff=10681:de.wiesbadensurvivors.ws2
+12-19 00:48:51.514  2706 13557 D MiuiFreeformServiceImpl: addLaunchFreeformActivityOptionIfNeed skip due to not find sourceTask: null sourceFfas: null sourceFreeFormActivity: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778}
+12-19 00:48:51.515 32754   342 D nativeloader: Load /system/lib64/libm.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.516  2706 13557 D WindowManager: allPausedActivitiesComplete: r=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} state=PAUSING
+12-19 00:48:51.516  2706 13557 D WindowManager: allPausedActivitiesComplete: r=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778} state=PAUSING
+12-19 00:48:51.516  2706 13557 D WindowManager: Collecting in transition 3171: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} init visibleRequested: false on display 0
+12-19 00:48:51.516  2706 13557 I ActivityStarterImpl: computePreStartupTargetRotation: orientation=SCREEN_ORIENTATION_SENSOR_LANDSCAPE targetRotation=1 currentRotation=0 result=1 ar=ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}
+12-19 00:48:51.517  2706 13557 I ActivityTaskManager: START u0 {flg=0x10000 xflg=0x4 cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 10681 from pid 32754 callingPackage de.wiesbadensurvivors.ws2 (de.wiesbadensurvivors.ws2) (sr=35027674) (BAL_ALLOW_GRACE_PERIOD) result code=0
+12-19 00:48:51.517  2706  5608 D WindowManager: Collecting in transition 3171: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}} init visibleRequested: false on display 0
+12-19 00:48:51.518  2706  5608 D MiuiFreeFormGestureController: deliverResultForFinishActivity resultTo: null resultFrom: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}} isInVideoOrGameScene: false intent: Intent { flg=0x10000000 xflg=0x5 cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity }
+12-19 00:48:51.525  5894  6132 D MiuiDecorationController: relayout::taskId=4778, visible=false, bounds=Rect(0, 0 - 1440, 3200), focused=true, oldImmersive=false, newImmersive=false, windowMode=1, activityType=1, displayId=0, baseActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}, topActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}, reason=onTaskInfoChanged
+12-19 00:48:51.525  5894  6132 D MiuiFreeformModeController: onFocusTaskChanged taskInfo: TaskInfo{userId=0 taskId=4778 effectiveUid=10681 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity } baseActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} topActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} origActivity=null realActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity} realActivityIsAppLockEnabled=false numActivities=1 lastActiveTime=260327614 supportsSplitScreenMultiWindow=false mSoScDisplayMode=-1 supportsMultiWindow=false supportsMultiWindowWithoutConstraints=false resizeMode=0 isResizeable=false minWidth=-1 minHeight=-1 defaultMinSize=200 token=WCT{android.os.BinderProxy@102b0f} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 161 - 0, 0) topActivityInfo=ActivityInfo{e1f88c com.epicgames.unreal.GameActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isInteractive=false isVisible=false isVisibleRequested=false isTopActivityNoDisplay=false isSleeping=true locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false isActivityStackTransparent=false lastNonFullscreenBounds=Rect(81, 1292 - 1359, 1926) leafTaskBoundsFromOptions= false capturedLink=null capturedLinkTimestamp=0 requestedVisibleTypes=503 topActivityRequestOpenInBrowserEducationTimestamp=0 appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false isLeafTask= true eligibleForLetterboxEducation= false topActivityInMiuiSizeCompat=false miuiShouldShowBlurWallpaper=false miuiLetterboxBackgroundType=0 isLetterboxEducationEnabled= false isLetterboxDoubleTapEnabled= false eligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 topActivityAppBounds=Rect(0, 0 - 1440, 3200) isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false hasMinAspectRatioOverride=false topActivityLetterboxBounds=null topNonResizableActivityAspectRatio=2.2222223} isImmersive=false mTopActivityRequestOrientation=-2 mStatusBarParent=null mNavBarParent=null mBehindAppLockPkg=null mOriginatingUid=0 isEmbedded=false shouldBeVisible=true isCreatedByOrganizer=false mIsCastMode=false mTopActivityMediaSize=null mTopActivityRecordName=ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} mTopActivityOrientation=6 topActivityMainWindowFrame=null isAppBubble=false}
+12-19 00:48:51.525  2706  4730 I WindowManager: Resumed activity; dropping state of: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}}
+12-19 00:48:51.526  2706  4730 D ActivityTaskManager: Acitivity ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity} schedule lifeItem to resume use 164938609 ms.
+12-19 00:48:51.527  2706 13547 I ActivityTaskManager: ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}} isKeyguardLocked:true nonFinishingActivityCount:1
+12-19 00:48:51.527  2706 13547 D WindowManager: resumeTopActivity: Restarting ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}
+12-19 00:48:51.528  2706 13547 D WindowManager: Collecting in transition 3171: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} init visibleRequested: false on display 0
+12-19 00:48:51.528  2706 13547 I ActivityTaskManager: The Process de.wiesbadensurvivors.ws2 Already Exists in BG. So sending its PID: 32754
+12-19 00:48:51.528  2706 13547 D WindowManager: Collecting in transition 3171: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} init visibleRequested: true on display 0
+12-19 00:48:51.529 32754   342 D nativeloader: Load /system/lib64/libz.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.530  2706 13547 I WindowManager: setFocusedApp ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} displayId=0 Callers=com.android.server.wm.ActivityTaskManagerService.setLastResumedActivityUncheckLocked:6413 com.android.server.wm.ActivityTaskSupervisor.updateTopResumedActivityIfNeeded:2695 com.android.server.wm.TaskFragment.setResumedActivity:802 com.android.server.wm.TaskFragment.onActivityStateChanged:1174 
+12-19 00:48:51.532  7473   329 I CameraMind: [InfoCollector]New FontApp de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity/0 RESUMED
+12-19 00:48:51.532  2706 13547 D WindowManager: startPausing: taskFrag=Task{14773d #4778 type=standard A=10681:de.wiesbadensurvivors.ws2 nonResizable} pausing=ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}
+12-19 00:48:51.533  7473  7611 I CameraMind: [RuleMap]top : de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+12-19 00:48:51.533  2706 13547 I ActivityTaskManager:  ar:ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} prev:ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}}, ar.launchFromActivity=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}}, canShowWhenLocked:false, state:PAUSING, prev.packageName=de.wiesbadensurvivors.ws2, ar.launchedFromPackage=de.wiesbadensurvivors.ws2, isCanstartOnKeyguard=false, isCanResumeActivity=false
+12-19 00:48:51.533  7473  7611 I CameraMind: ======================ActivitySwitch#de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity===========================
+12-19 00:48:51.535  2706 13547 D WindowManager: SyncGroup 3171: Unfinished container: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} not ready
+12-19 00:48:51.536  2706 13559 D SecondPageAnimSpeed_Controller: performCreate not supportAnimation,activityRecord:ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}}
+12-19 00:48:51.536  2706  2948 I AppStartScenario: notifyScenarioChanged: active=false param=Bundle[{renderThreadId=335, pid=32754, uid=10681, name=com.epicgames.unreal.GameActivity, type=2, state=1, processName=de.wiesbadensurvivors.ws2, packageName=de.wiesbadensurvivors.ws2}]
+12-19 00:48:51.536  2706  5442 I SchedBoost: type: 17 scene: APP_STARTUP_EVENT active: false procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:51.536  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 17, state: 0, level: 9
+12-19 00:48:51.536  2706  5442 I QcomSchedBoost: setThreadSchedPolicy tid: 32754, level: 0
+12-19 00:48:51.549 32754 32754 D UE      : [GameActivity] LIFECYCLE: GameActivity.onCreate() called!, this=com.epicgames.unreal.GameActivity@e20a9b8
+12-19 00:48:51.549 32754 32754 D UE      : [GameActivity] Found ProjectName = WiesbadenSurvivors2
+12-19 00:48:51.549 32754 32754 D UE      : [GameActivity] Found AppType = 
+12-19 00:48:51.549 32754 32754 D UE      : [GameActivity] UI hiding set to true
+12-19 00:48:51.549 32754 32754 D UE      : [GameActivity] BuildConfiguration set to Shipping
+12-19 00:48:51.549 32754 32754 D UE      : [GameActivity] UseExternalFilesDir set to true
+12-19 00:48:51.549 32754 32754 D UE      : [GameActivity] SupportsVulkan set to true
+12-19 00:48:51.555 32754   359 D UE      : [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+12-19 00:48:51.556 32754   359 D UE      : [GameActivity] Parsing commandline: -ws2weaponvisualtrace -ws2projectilevfxtrace -ws2trace=/data/data/de.wiesbadensurvivors.ws2/files/WS2PackageTrace.log
+12-19 00:48:51.559 32754   359 W libc    : Access denied finding property "ro.hardware.chipname"
+12-19 00:48:51.569 32754   359 D UE      : [GameActivity] failed to get bytes from asset java.io.FileNotFoundException: configrules.bin.png
+12-19 00:48:51.571 32754   359 D UE      : [GameActivity] $$$ configrules: run config rules
+12-19 00:48:51.571 32754   359 D UE      : [GameActivity] failed to get bytes from asset java.io.FileNotFoundException: configrules.bin.png
+12-19 00:48:51.572 32754   359 D UE      : [GameActivity] configrulesversion: no data
+12-19 00:48:51.572 32754   359 D UE      : [GameActivity] configrulesversion: no data
+12-19 00:48:51.572 32754   359 D UE      : [GameActivity] configrulesversion: no data
+12-19 00:48:51.572 32754   359 D UE      : [GameActivity] $$$ configrules: start parsing
+12-19 00:48:51.575 32754   359 D UE      : [GameActivity] $$$ configrules: run completed
+12-19 00:48:51.617  2706  6449 D WindowManager: SyncGroup 3171: Unfinished container: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} not ready
+12-19 00:48:51.623  2706  2949 D WindowManager: SyncGroup 3171: Unfinished container: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} not ready
+12-19 00:48:51.654  5894  5894 D KeyguardEditorHelper: onTopActivityMayChanged, topActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}; mState=IDEL
+12-19 00:48:51.685  7473  7611 I CameraMind: ======================appGone#de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity===========================
+12-19 00:48:51.902 32754 32754 D nativeloader: Load /data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/lib/arm64/libUnreal.so using class loader ns clns-10 (caller=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!13): ok
+12-19 00:48:51.906 32754 32754 D DecorViewStubImpl: updateOutlineFromOutside mDecorView = com.android.internal.policy.DecorView{2e5ec9a V.E...... R.....ID 0,0-0,0}[], radii = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+12-19 00:48:51.908 32754 32754 D nativeloader: Load /data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/lib/arm64/libUnreal.so using class loader ns clns-10 (caller=<unknown>): ok
+12-19 00:48:51.917 32754 32754 E PermissionHelper: GVRTransition2DActivity.getActivity() failed. Trying to get GameActivity.
+12-19 00:48:51.917 32754 32754 D PermissionHelper: checkPermission: android.permission.CHANGE_WIFI_MULTICAST_STATE has granted
+12-19 00:48:51.918 32754 32754 D UE      : [GameActivity] LIFECYCLE: GameActivity.onCreateBody(), activityContext = com.epicgames.unreal.GameActivity@e20a9b8
+12-19 00:48:51.920 32754 32754 D DecorViewStubImpl: updateOutlineFromOutside mDecorView = com.android.internal.policy.DecorView{248b743 V.E...... R.....ID 0,0-0,0}[], radii = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+12-19 00:48:51.926 32754 32754 D RenderLite: trim renderNode enable: false
+12-19 00:48:51.977 32754 32754 D FramePredict: init success
+12-19 00:48:51.977  2706  7143 W UserController: Permission Denial: getCurrentUser() from pid=32754, uid=10681 requires android.permission.INTERACT_ACROSS_USERS
+12-19 00:48:51.977 32754   372 E FramePredict: registerContentObserver fail
+12-19 00:48:51.978 32754   372 E FramePredict: serviceBinder is null
+12-19 00:48:51.979 32754 32754 E MI-PreRender: init cloud whiteList failed
+12-19 00:48:51.984 32754   335 D HWUI    : TAG_DDRE, CanvasContext::setDdreActivities: 
+12-19 00:48:51.984 32754 32754 D backgroundBlur: VRI.recordMiBlurUsedStatus mMiBlurUsed:false, size(0|0), win:de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+12-19 00:48:51.986 32754 32754 D FirstFrameSpeedUp: bls: [com.xcj.hm.kangfuyixue, jp.co.jibunbank.jibunmain]
+12-19 00:48:51.986 32754 32754 I ViewRootImpl: de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity use first frame acceleration
+12-19 00:48:51.986 32754 32754 D InsetsController: de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity hide: statusBars navigationBars captionBar android.view.InsetsController@5f0cae4 android.view.InsetsController.applyAnimation:2190 android.view.InsetsController.applyAnimation:2160 android.view.InsetsController.hide:1521 android.view.InsetsController.hide:1460 android.view.ViewRootImpl.controlInsetsForCompatibility:4592 android.view.ViewRootImpl.setView:2395 
+12-19 00:48:51.986 32754 32754 D InsetsController: Setting requestedVisibleTypes to 496 (was 503)
+12-19 00:48:51.992 32754 32754 D UE      : [GameActivity] Target SDK is 36.  This may cause issues if permissions are denied by the user.
+12-19 00:48:52.002 32754 32754 D HWUI    : ImageDecoder_nDecodeBitmap: width = 38, height = 33, encodedFormat = 4
+12-19 00:48:52.013 32754 32754 D HWUI    : ImageDecoder_nDecodeBitmap: width = 38, height = 33, encodedFormat = 4
+12-19 00:48:52.013 32754 32754 D HWUI    : ImageDecoder_nDecodeBitmap: width = 38, height = 33, encodedFormat = 4
+12-19 00:48:52.032 32754 32754 D HWUI    : ImageDecoder_nDecodeBitmap: width = 96, height = 96, encodedFormat = 4
+12-19 00:48:52.033  2706  2948 W ActivityTaskManager: Activity pause timeout for ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}
+12-19 00:48:52.033  2706  2948 I ActivityTaskManager:  ar:ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} prev:ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}, ar.launchFromActivity=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}}, canShowWhenLocked:false, state:PAUSED, prev.packageName=de.wiesbadensurvivors.ws2, ar.launchedFromPackage=de.wiesbadensurvivors.ws2, isCanstartOnKeyguard=false, isCanResumeActivity=false
+12-19 00:48:52.037 32754 32754 D CompatChangeReporter: Compat change id reported: 379365266; UID 10681; state: ENABLED
+12-19 00:48:52.042  2706  7143 D SecondPageAnimSpeed_Controller: performCreate not supportAnimation,activityRecord:ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}
+12-19 00:48:52.044 32754 32754 D Activity: Activity = ActivityInfo{390f4c2 com.epicgames.unreal.GameActivity}, Resume onConfigurationChanged = {1.45 262mcc23mnc [de_DE] ldltr sw480dp w480dp h1067dp 480dpi lrg long compactNeeded hdr widecg port uimode=8 night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1440, 3200) mAppBounds=Rect(0, 0 - 1440, 3200) mMaxBounds=Rect(0, 0 - 1440, 3200) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0 mInSplitScreen=false letterBoxed=false foScaled=false isSpecificEmbedded=false embeddingScale=1.0 embeddingStatusBarHeight=0} as.9 s.4 fontWeightAdjustment=0/d/o themeChanged=0 themeChangedFlags=0 display=0 extraData = Bundle[{}] screenType=0/o}
+12-19 00:48:52.073 32754   335 D HWUI    : TAG_DDRE, CanvasContext::setDdreActivities: 
+12-19 00:48:52.073 32754 32754 D backgroundBlur: VRI.recordMiBlurUsedStatus mMiBlurUsed:false, size(0|0), win:de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+12-19 00:48:52.073 32754 32754 I ViewRootImpl: de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity use first frame acceleration
+12-19 00:48:52.073 32754 32754 D InsetsController: de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity hide: statusBars navigationBars captionBar android.view.InsetsController@f82794b android.view.InsetsController.applyAnimation:2190 android.view.InsetsController.applyAnimation:2160 android.view.InsetsController.hide:1521 android.view.InsetsController.hide:1460 android.view.ViewRootImpl.controlInsetsForCompatibility:4592 android.view.ViewRootImpl.setView:2395 
+12-19 00:48:52.073 32754 32754 D InsetsController: Setting requestedVisibleTypes to 496 (was 503)
+12-19 00:48:52.077  2706  6713 I WindowManager: Resumed activity; dropping state of: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}
+12-19 00:48:52.077  2706  6713 D ActivityTaskManager: Acitivity ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} schedule lifeItem to resume use 164939160 ms.
+12-19 00:48:52.078 32754 32754 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda18@9fd5f27
+12-19 00:48:52.079  2706  7143 D CoreBackPreview: Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@bd8efb5, mPriority=0, mIsAnimationCallback=false, mOverrideBehavior=0}
+12-19 00:48:52.079  2706  7143 D WindowManager: setClientSurface Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a for 29aead7 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+12-19 00:48:52.080  2706  7143 D WindowManager: SyncGroup 3171: Unfinished container: ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} not ready
+12-19 00:48:52.081  2706  5442 I SchedBoost: type: 539 scene: FOREGROUND_ACTIVITY_ROTATION active: false procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:52.081  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, level: 73
+12-19 00:48:52.081  2706  5442 I SchedBoostAffinity: handleThreadAffinity, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, affinity: [2, 3, 4, 5, 6, 7]
+12-19 00:48:52.081  2706  5442 I SchedBoost: type: 539 scene: FOREGROUND_ACTIVITY_ROTATION active: false procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:52.081  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, level: 73
+12-19 00:48:52.081  2706  5442 I SchedBoostAffinity: handleThreadAffinity, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, affinity: [2, 3, 4, 5, 6, 7]
+12-19 00:48:52.081  2706  7143 D WindowManager:    ChangeInfo{f766225 container=ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778} flags=0x0}
+12-19 00:48:52.081  2706  7143 D WindowManager:    ChangeInfo{2cf8ed8 container=ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}} flags=0x0}
+12-19 00:48:52.089 32754 32754 I Surface : Creating surface for consumer unnamed-32754-0 with slotExpansion=1 for 64 slots
+12-19 00:48:52.092 32754 32754 I Surface : Creating surface for consumer VRI[GameActivity]#0(BLAST Consumer)0 with slotExpansion=1 for 64 slots
+12-19 00:48:52.094 32754 32754 D VRI[GameActivity]: vri.Setup new sync=wmsSync-VRI[GameActivity]#0
+12-19 00:48:52.100 32754   385 E FramePredict: TAG
+12-19 00:48:52.105 32754 32754 D VRI[GameActivity]: vri.reportDrawFinished 1 0 Rect(0, 0 - 1440, 3200)
+12-19 00:48:52.106  2706  7099 D WindowManager: wms.finishDrawingLocked: mDrawState=COMMIT_DRAW_PENDING Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.106  2706  5442 I SchedBoost: type: 539 scene: FOREGROUND_ACTIVITY_ROTATION active: false procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:52.106  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, level: 73
+12-19 00:48:52.106  2706  5442 I SchedBoostAffinity: handleThreadAffinity, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, affinity: [2, 3, 4, 5, 6, 7]
+12-19 00:48:52.106  2706  2949 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.106  2706  2949 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.108 32754 32754 D VRI[GameActivity]: WindowInsets changed: 1440x3200 statusBars:[0,161,0,0] ime:[0,0,0,1130] mandatorySystemGestures:[0,197,0,142] 
+12-19 00:48:52.108 32754 32754 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda18@ee1cb6c
+12-19 00:48:52.109  2706  7099 D CoreBackPreview: Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@71ac084, mPriority=0, mIsAnimationCallback=false, mOverrideBehavior=0}
+12-19 00:48:52.110  2706  7099 D WindowManager: setClientSurface Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d for 8dd443e de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+12-19 00:48:52.110  2706  7099 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.110  2706  7099 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.112 32754 32754 I Surface : Creating surface for consumer unnamed-32754-1 with slotExpansion=1 for 64 slots
+12-19 00:48:52.113 32754 32754 I Surface : Creating surface for consumer VRI[GameActivity]#1(BLAST Consumer)1 with slotExpansion=1 for 64 slots
+12-19 00:48:52.116 32754 32754 D SurfaceView: UPDATE null, mIsCastMode = false
+12-19 00:48:52.117 32754 32754 D ViewRootImplStubImpl: onSurfaceViewAttached:
+12-19 00:48:52.117 32754 32754 D ViewRootImplStubImpl: , vri:android.view.ViewRootImpl@3a6b535, de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+12-19 00:48:52.117 32754 32754 D ViewRootImplStubImpl: , vri size:1440x3200
+12-19 00:48:52.117 32754 32754 D ViewRootImplStubImpl: , surfaceView:android.view.SurfaceView{a550c1f V.E...... ......ID 0,0-1440,3200}, SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]
+12-19 00:48:52.117 32754 32754 D ViewRootImplStubImpl: , surfaceView size:1440x3200
+12-19 00:48:52.117 32754 32754 D ViewRootImplStubImpl: , surfaceControl:Surface(name=a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity](BLAST)#19131)/@0x52f7dca
+12-19 00:48:52.124 32754 32754 I Surface : Creating surface for consumer unnamed-32754-2 with slotExpansion=1 for 64 slots
+12-19 00:48:52.124  2439  4632 D GameOptimizeReporter: addParameterListener: add listener QueuedBuffer - a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]#2BLAST#2
+12-19 00:48:52.124 32754   304 D BLASTBufferQueue: onGameOptimizeParameter: new GameOptimizeInfo game: no valid app, VsyncBuffergame: no valid app, mOptimizeEnable: 0, mSuperTouchEnable: 0,mVsyncBufferEnable: 0,mPendingBufferEnable 0,mNeedDynamicDropBuffer: 0, mNeedFirstFrameDropBuffer: 0
+12-19 00:48:52.124 32754   304 D BLASTBufferQueue: 
+12-19 00:48:52.125 32754 32754 I Surface : Creating surface for consumer a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]#2(BLAST Consumer)2 with slotExpansion=1 for 64 slots
+12-19 00:48:52.126 32754 32754 D VRI[GameActivity]: vri.Setup new sync=wmsSync-VRI[GameActivity]#3
+12-19 00:48:52.142 32754 32754 D VRI[GameActivity]: vri.reportDrawFinished 1 0 Rect(0, 0 - 1440, 3200)
+12-19 00:48:52.142  2706  7099 D WindowManager: wms.finishDrawingLocked: mDrawState=COMMIT_DRAW_PENDING Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:52.142  2706  5442 I SchedBoost: type: 539 scene: FOREGROUND_ACTIVITY_ROTATION active: false procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:52.142  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, level: 73
+12-19 00:48:52.142  2706  5442 I SchedBoostAffinity: handleThreadAffinity, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, affinity: [2, 3, 4, 5, 6, 7]
+12-19 00:48:52.142  2706  2949 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.142  2706  2949 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.143  2706  2949 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:52.143  2706  2949 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:52.147 32754 32754 I Choreographer: first vsync insert message into MessageQueue Head
+12-19 00:48:52.149  2706  7099 I WindowManager: Cancelling animation restarting=false for ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}}
+12-19 00:48:52.149  2706  7099 D WindowManager: postWindowRemoveCleanupLocked: Removing startingWindow Window{cb71154 u0 Splash Screen de.wiesbadensurvivors.ws2} from ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}} activity = ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t4778 f}}
+12-19 00:48:52.149  2706  7099 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.149  2706  7099 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.149  2706  7099 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:52.149  2706  7099 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:52.150  2706  7099 D ActivityTaskManager: updateTaskDescription for 4778 after remove ActivityRecord{35027674 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity t-1 f}}
+12-19 00:48:52.152 32754 32754 D SurfaceView: UPDATE Surface(name=a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]#19130)/@0x73555ed, mIsProjectionMode = false
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] Flag ddre disabled
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-19 00:48:52.155 32754   335 D HWUI    : [HWUI] Flag ddre disabled
+12-19 00:48:52.158  5894  6132 D MiuiDecorationController: relayout::taskId=4778, visible=false, bounds=Rect(0, 0 - 1440, 3200), focused=true, oldImmersive=false, newImmersive=true, windowMode=1, activityType=1, displayId=0, baseActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}, topActivity=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}, reason=onTaskInfoChanged
+12-19 00:48:52.198 32754   368 W libc    : Access denied finding property "ro.vendor.gamingplus.enable"
+12-19 00:48:52.205 32754   368 D vulkan  : searching for layers in '/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/lib/arm64'
+12-19 00:48:52.205 32754   368 D vulkan  : searching for layers in '/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==/base.apk!/lib/arm64-v8a'
+12-19 00:48:52.209  2264  2264 I qspmHal : Coudn't match the GFX PID 32754 to AT PID 14499. Checking in local cache.
+12-19 00:48:52.209  2264  2264 I qspmHal : PID 32754 from GFX matched.
+12-19 00:48:52.212 32754   368 I AdrenoVK-0: ===== BEGIN DUMP OF OVERRIDDEN SETTINGS =====
+12-19 00:48:52.212 32754   368 I AdrenoVK-0: ===== END DUMP OF OVERRIDDEN SETTINGS =====
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: QUALCOMM build          : fbaa41a131, Ib9ac275061
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Build Date              : 07/31/26
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Shader Compiler Version : E031.45.02.43
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Local Branch            : 
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Remote Branch           : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.14.3.0.R1.00.00.00.000.225
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Remote Branch           : NONE
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Reconstruct Branch      : NOTHING
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Build Config            : S P 16.1.2 AArch64
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Driver Path             : /vendor/lib64/hw/vulkan.adreno.so
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Driver Version          : 0762.49
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: PFP                     : 0x01520181
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: ME                      : 0x01520023
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Application Name    : WiesbadenSurvivors2
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Application Version : 0x039ecd39
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Engine Name         : UnrealEngine5.9
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Engine Version      : 0x00000009
+12-19 00:48:52.216 32754   368 I AdrenoVK-0: Api Version         : 0x00401000
+12-19 00:48:52.567  2706  7143 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.567  2706  7143 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:52.567  2706  7143 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:52.567  2706  7143 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: QUALCOMM build          : fbaa41a131, Ib9ac275061
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Build Date              : 07/31/26
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Shader Compiler Version : E031.45.02.43
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Local Branch            : 
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Remote Branch           : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.14.3.0.R1.00.00.00.000.225
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Remote Branch           : NONE
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Reconstruct Branch      : NOTHING
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Build Config            : S P 16.1.2 AArch64
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Driver Path             : /vendor/lib64/hw/vulkan.adreno.so
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Driver Version          : 0762.49
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: PFP                     : 0x01520181
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: ME                      : 0x01520023
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Application Name    : WiesbadenSurvivors2
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Application Version : 0x039ecd39
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Engine Name         : UnrealEngine5.9
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Engine Version      : 0x00000009
+12-19 00:48:52.683 32754   368 I AdrenoVK-0: Api Version         : 0x00401000
+12-19 00:48:52.743 32754 32764 I ensurvivors.ws2: Compiler allocated 6824KB to compile void android.view.ViewRootImpl.performTraversals(long)
+12-19 00:48:52.769 32754   420 W qdgralloc: GetSize: Pixel format: 0x3b is not supported by gralloc
+12-19 00:48:52.769 32754   420 W qdgralloc: gralloc failed to allocate buffer for size 0 format 59 AWxAH 1x1 usage 2816
+12-19 00:48:52.769 32754   420 E Gralloc4: isSupported(1, 1, 59, 1, ...) failed with 7
+12-19 00:48:52.769 32754   420 E GraphicBufferAllocator: Failed to allocate (4 x 4) layerCount 1 format 59 usage b00: 2
+12-19 00:48:52.769 32754   420 E AHardwareBuffer: GraphicBuffer(w=4, h=4, lc=1) failed (Unknown error -2), handle=0x0
+12-19 00:48:52.769 32754   420 W qdgralloc: GetSize: Pixel format: 0x3b is not supported by gralloc
+12-19 00:48:52.769 32754   420 W qdgralloc: gralloc failed to allocate buffer for size 0 format 59 AWxAH 1x1 usage 2816
+12-19 00:48:52.769 32754   420 E Gralloc4: isSupported(1, 1, 59, 1, ...) failed with 7
+12-19 00:48:52.770 32754   420 E GraphicBufferAllocator: Failed to allocate (4 x 4) layerCount 1 format 59 usage b00: 2
+12-19 00:48:52.770 32754   420 E AHardwareBuffer: GraphicBuffer(w=4, h=4, lc=1) failed (Unknown error -2), handle=0x0
+12-19 00:48:52.770 32754   420 I SurfaceExtension-GPP: setPresentMode: present mode 1
+12-19 00:48:52.770 32754   420 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+12-19 00:48:52.771 32754   420 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+12-19 00:48:52.771 32754   420 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+12-19 00:48:52.772 32754   420 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+12-19 00:48:52.779 32754   420 I SwappyDisplayManager: Using internal com/google/androidgamesdk/SwappyDisplayManager class from dex bytes.
+12-19 00:48:52.780 32754   420 E SwappyDisplayManager: dalvik.system.InMemoryDexClassLoader[DexPathList[[dex file "InMemoryDexFile[cookie=[0, -5476376659016787760]]"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]] couldn't find "libUnreal.so"
+12-19 00:48:52.781 32754   426 I SwappyDisplayManager: Starting looper thread
+12-19 00:48:52.804 32754   420 E vndksupport: Could not load mapper.qti.so from sphal namespace: dlopen failed: library "mapper.qti.so" not found.
+12-19 00:48:52.804 32754   420 W ensurvivors.ws2: Failed to load mapper.qti.so
+12-19 00:48:53.043 32754   436 I AdrenoVK-0: Unknown ext struct 1000241002
+12-19 00:48:53.043 32754   437 I AdrenoVK-0: Unknown ext struct 1000241002
+12-19 00:48:53.109 32754   368 D AudioSystem: onNewServiceWithAdapter: media.audio_flinger service obtained 0xb4000071171a3820
+12-19 00:48:53.109  2379  4690 D AudioFlinger: onStateChanged: pid:32754  uid:10681  state:unfrozen - no freeze activity
+12-19 00:48:53.111 32754   368 D AudioSystem: getService: IAudioFlingerService retrieved: 0xb4000070d71168b0  IAudioFlinger cached: 0xb4000071171a3820
+12-19 00:48:53.188 32754   368 D ensurvivors.ws2: PlayerBase::PlayerBase()
+12-19 00:48:53.188 32754   368 D ensurvivors.ws2: TrackPlayerBase::TrackPlayerBase()
+12-19 00:48:53.188 32754   368 I libOpenSLES: Emulating old channel mask behavior (ignoring positional mask 0x3, using default mask 0x3 based on channel count of 2)
+12-19 00:48:53.189 32754   368 E AudioTrack: Failed to load XML file: /odm/etc/audio/audio_lowpower_app_list.xml
+12-19 00:48:53.192 32754   368 I AudioTrackImpl: initAudioTrackImpl()
+12-19 00:48:53.192 32754   368 W AudioTrackStub: mSchedDyEnable=0, dynamic audio scheduling disabled or untrusted_app domain
+12-19 00:48:53.192 32754   368 D AudioTrackImpl: binder call: getPackageName de.wiesbadensurvivors.ws2 for uid 10681
+12-19 00:48:53.192 32754   368 D AudioTrack: set(): (sessionId=3617), mcallback is 1, streamType -1, sampleRate 48000, format 0x1, channelMask 0x3, frameCount 0, flags 0x104, notificationFrames -1,transferType 0, mClientAttributionSource AttributionSourceState{pid: -1, uid: -1, deviceId: 0, packageName: de.wiesbadensurvivors.ws2, attributionTag: (null), token: (null), renouncedPermissions: (null), next: []}
+12-19 00:48:53.197 32754   368 I AudioTrack: createTrack_l(0): AUDIO_OUTPUT_FLAG_FAST successful; frameCount 0 -> 192
+12-19 00:48:53.198 32754   368 D xlog_client: xlog_open: Error in open xlog
+12-19 00:48:53.199 32754   368 D ensurvivors.ws2: mBigdataVersion = 2
+12-19 00:48:53.199 32754   368 D xlog_client: xlog_format_msg: send msg 29
+12-19 00:48:53.199 32754   368 W xlog_client: fail to load xml: /vendor/etc/audio_global_xlog_package_name.xml
+12-19 00:48:53.199 32754   368 D ensurvivors.ws2: operator() app_name_map.size() = 0
+12-19 00:48:53.199 32754   368 D ensurvivors.ws2: EventReporter , Link to mediaGatherservice death notification successful
+12-19 00:48:53.200 32754   368 D ensurvivors.ws2: Report:  Event = {"name":"audio_track_message","audio_event":{"app_name":"audio_app_other", "scenario":"playback","data_format":"AUDIO_FORMAT_PCM_16_BIT", "frame_count":"192", "sample_rate":"48000", "channel_Mask1":"3", "notif_frame_act":"192", "transfer_type":"1", "afframe_count":"960", "afsample_rate":"48000", "aflatency":"61", "fcnt_times":"0"},"dgt":"null","audio_ext":"null" }
+12-19 00:48:53.200 32754   368 D AudioTrackImpl: [APM]-AT reScheduleCpu() cpuSet=248 tid=440
+12-19 00:48:53.200 32754   368 D AudioTrackImpl: audioCpuSched: thread 440 cpuset to default mode - 0xf8
+12-19 00:48:53.200 32754   368 E libprocessgroup: set_timerslack_ns write failed: Operation not permitted
+12-19 00:48:53.200 32754   368 D AudioTrack: audio_time_msg enable=1 mStreamType=3 usage=1 content_type=0
+12-19 00:48:53.193 32754 32754 W GameThread: type=1400 audit(0.0:71780): avc:  denied  { search } for  name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app_34:s0:c169,c258,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=de.wiesbadensurvivors.ws2
+12-19 00:48:53.193 32754 32754 W GameThread: type=1400 audit(0.0:71781): avc:  denied  { search } for  name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app_34:s0:c169,c258,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=de.wiesbadensurvivors.ws2
+12-19 00:48:53.193 32754 32754 W GameThread: type=1400 audit(0.0:71782): avc:  denied  { search } for  name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app_34:s0:c169,c258,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=de.wiesbadensurvivors.ws2
+12-19 00:48:53.209 32754   441 I AudioAppRegistry: loadXmlOnce: loaded from /system_ext/etc/audio_app_registry.xml
+12-19 00:48:53.210 32754   368 I AudioTrack: start(925): prior state:STATE_STOPPED packageName: de.wiesbadensurvivors.ws2
+12-19 00:48:53.214  2379  2561 I UsecaseValidator: verifyAudioAttributes update usage: 1 to AUDIO_USAGE_GAME for output: 13 pid: 32754 package: de.wiesbadensurvivors.ws2
+12-19 00:48:53.214  2379  2561 I UsecaseValidator: verifyAudioAttributes update usage: 1 to AUDIO_USAGE_GAME for output: 13 pid: 32754 package: de.wiesbadensurvivors.ws2
+12-19 00:48:53.214  2379  5381 D BatteryNotifier: batteryHandler::send audio start msg! 10681, 32754, 3617, 2
+12-19 00:48:53.215  2379  3271 D BatteryNotifier: batteryHandler::send audio final volume update msg! 10681, 32754, 3617
+12-19 00:48:53.215 32754   368 D AudioTrackImpl: [APM]-AT reScheduleCpu() cpuSet=248 tid=368
+12-19 00:48:53.215 32754   368 D AudioTrackImpl: audioCpuSched: thread 368 cpuset to default mode - 0xf8
+12-19 00:48:53.215 32754   368 D AudioRepeatStartCheck: [AudioRepeatStartStopCheck], enter: uid = 10681, session = 3617, uidnowTime = 0
+12-19 00:48:53.215 32754   368 D AudioRepeatStartCheck: [AudioRepeatStartStopCheck] isAnomaly = 0
+12-19 00:48:53.215  2379  2538 D BatteryNotifier: BatteryNotifier::update audio start to power insight! 10681, 32754, 3617, 2, isneedReport 1
+12-19 00:48:53.215  2379  2538 D BatteryNotifier: BatteryNotifier::update finalvolume to power insight! 10681, 32754, 3617, finalvolume 0.298539
+12-19 00:48:53.216  2706  2993 E BatteryStatsService: note StartAudioToPower BatteryStatsservices10681 32754 3617 925 2
+12-19 00:48:53.216  2706  2993 D BatteryStatsManagerStub: noteStartAudioInNeed uid is 10681, pid is 32754, session is 3617, port is 925, type is 2
+12-19 00:48:53.216 32754   321 D AudioSystem: onNewService: media.audio_policy service obtained 0xb4000070d7115960
+12-19 00:48:53.216  2706  2993 E BatteryStatsService: note final volume change AudioToPower BatteryStatsservices 10681 32754 3617 0.29853904
+12-19 00:48:53.216  2706  5429 D AwareResourceControl: noteStartAudioInNeed: uid=10681 pid=32754 session=3617 port=925 type=2
+12-19 00:48:53.216 32754   321 D AudioSystem: getService: IAudioPolicyService retrieved: 0xb4000070d7115960  cached: 0xb4000070d7115960
+12-19 00:48:53.216 20338 20367 D PowerInsight_AudioCollector: get eventType audiostart 10681 32754 3617 isAudioIn2
+12-19 00:48:53.217 20338 20367 D PowerInsight_BluetoothCollector: get eventType audiostart 10681 32754 3617 isAudioIn2
+12-19 00:48:53.217 20338 20367 D PowerInsight_AudioCollector: get eventType AUDIO_FINAL_VOLUME_UPDATE 10681 32754 3617 finalVolume 0.29853904
+12-19 00:48:53.217 20338 20367 D PowerInsight_BluetoothCollector: get eventType AUDIO_FINAL_VOLUME_UPDATE 10681 32754 3617 finalVolume 0.29853904
+12-19 00:48:53.218 32754   321 D AudioTrack: onAudioDeviceUpdate AudioPortDebug[ID:00000003] deviceType:AUDIO_DEVICE_OUT_SPEAKER(00000002)
+12-19 00:48:53.218 32754   321 D BatteryNotifier: Batteryhandler init with status: 0
+12-19 00:48:53.218 32754   321 D BatteryNotifier: batteryHandler::send audio device update msg! 10681, 32754, 3617, 2
+12-19 00:48:53.218 20338 20665 D PowerInsight_AudioCollector: get eventType audiostart 10681 32754 3617 isAudioIn2
+12-19 00:48:53.219 32754   442 D BatteryNotifier: BatteryNotifier::update device to power insight! 10681, 32754, 3617, 2
+12-19 00:48:53.220 20338 20665 D PowerInsight_AudioCollector: add audio raw info and left msg need to be filled later, raw audio info{starttimeStamp:1797637733218, formartStartTimeStamp:2026-12-19 00:48:53endtimeStamp:-1, formartEndTimeStamp:NULL, type:2, uid:10681, packageName:de.wiesbadensurvivors.ws2, pid:32754, sessionid:3617, device:speaker, trackLeftVolume:-1.0, trackRightVolume:-1.0, finalVolume:-1.0, devicevolume:110, isSreenOn:true, isChargOn:true, isFg:false}
+12-19 00:48:53.220  2706  2993 E BatteryStatsService: note device change AudioToPower BatteryStatsservices 10681 32754 3617 2
+12-19 00:48:53.220 20338 20367 D PowerInsight_AudioCollector: get eventType AUDIO_DEVICE_UPDATE 10681 32754 3617 device 2
+12-19 00:48:53.220 20338 20367 D PowerInsight_BluetoothCollector: get eventType AUDIO_DEVICE_UPDATE 10681 32754 3617 device 2
+12-19 00:48:53.318 20338 20667 D PowerInsight_AudioCollector: get eventType MSG_AUDIO_FINAL_VOLUME_UPDATE 10681 32754 3617 finalVolume 0.29853904
+12-19 00:48:53.318 20338 20667 D PowerInsight_AudioCollector: complete old half final volume record complete raw audio info{starttimeStamp:1797637733218, formartStartTimeStamp:2026-12-19 00:48:53endtimeStamp:-1, formartEndTimeStamp:NULL, type:2, uid:10681, packageName:de.wiesbadensurvivors.ws2, pid:32754, sessionid:3617, device:speaker, trackLeftVolume:-1.0, trackRightVolume:-1.0, finalVolume:0.29853904, devicevolume:110, isSreenOn:true, isChargOn:true, isFg:false}
+12-19 00:48:53.318 20338 20667 D PowerInsight_AudioCollector: new final volume record complete raw audio info{starttimeStamp:1797637733218, formartStartTimeStamp:2026-12-19 00:48:53endtimeStamp:-1, formartEndTimeStamp:NULL, type:2, uid:10681, packageName:de.wiesbadensurvivors.ws2, pid:32754, sessionid:3617, device:speaker, trackLeftVolume:-1.0, trackRightVolume:-1.0, finalVolume:0.29853904, devicevolume:110, isSreenOn:true, isChargOn:true, isFg:false}
+12-19 00:48:53.320 20338 20641 D PowerInsight_AudioCollector: new device change record complete raw audio info{starttimeStamp:1797637733218, formartStartTimeStamp:2026-12-19 00:48:53endtimeStamp:-1, formartEndTimeStamp:NULL, type:2, uid:10681, packageName:de.wiesbadensurvivors.ws2, pid:32754, sessionid:3617, device:speaker, trackLeftVolume:-1.0, trackRightVolume:-1.0, finalVolume:0.29853904, devicevolume:110, isSreenOn:true, isChargOn:true, isFg:false}
+12-19 00:48:53.376 32754   437 I AdrenoVK-0: Unknown ext struct 1000241002
+12-19 00:48:53.493 32754   436 I AdrenoVK-0: Shader compilation failed for shaderType: 0
+12-19 00:48:53.493 32754   436 I AdrenoVK-0: Pipeline create failed
+12-19 00:48:53.494 32754   435 I AdrenoVK-0: Shader compilation failed for shaderType: 0
+12-19 00:48:53.494 32754   435 I AdrenoVK-0: Pipeline create failed
+12-19 00:48:53.624 32754   392 I AdrenoVK-0: Unknown ext struct 1000241002
+12-19 00:48:53.624 32754   393 I AdrenoVK-0: Unknown ext struct 1000241002
+12-19 00:48:53.628 32754   390 I AdrenoVK-0: Shader compilation failed for shaderType: 0
+12-19 00:48:53.628 32754   390 I AdrenoVK-0: Pipeline create failed
+12-19 00:48:53.630 32754   393 I AdrenoVK-0: Shader compilation failed for shaderType: 0
+12-19 00:48:53.630 32754   393 I AdrenoVK-0: Pipeline create failed
+12-19 00:48:53.642 32754   420 I AdrenoVK-0: Unknown ext struct 1000241002
+12-19 00:48:53.643 32754   420 I AdrenoVK-0: Unknown ext struct 1000241002
+12-19 00:48:53.654 32754   368 D ensurvivors.ws2: PlayerBase::pause() from IPlayer
+12-19 00:48:53.654 32754   368 I AudioTrack: pause(sessionID=3617) pause(925): prior state:STATE_ACTIVE packageName: de.wiesbadensurvivors.ws2
+12-19 00:48:53.655 32754   368 D AudioTrack: reportAudioTimeMsg(925) de.wiesbadensurvivors.ws2 create:4 start:5 write:144 frames:192 ret:0 (worst sum=149, samples=1)
+12-19 00:48:53.691 32754   426 I SwappyDisplayManager: Terminating looper thread
+12-19 00:48:53.692 32754   420 D BufferQueueProducer: [a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]#2(BLAST Consumer)2](id:7ff200000002,api:1,p:32754,c:32754) disconnect: api 1 (caller=32754)
+12-19 00:48:53.693 32754 32754 D BufferQueueProducer: [a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]#2(BLAST Consumer)2](id:7ff200000002,api:0,p:-1,c:32754) disconnect: api -1 (caller=32754)
+12-19 00:48:53.693  2439  5517 D GameOptimizeReporter: removeParameterListener: remove listener QueuedBuffer - a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]#2BLAST#2
+12-19 00:48:53.694 32754 32754 D BufferQueueConsumer: [a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]#2(BLAST Consumer)2](id:7ff200000002,api:0,p:-1,c:32754) disconnect: caller 32754
+12-19 00:48:53.695 32754 32754 D ViewRootImplStubImpl: onSurfaceViewDetached:
+12-19 00:48:53.695 32754 32754 D ViewRootImplStubImpl: , vri:android.view.ViewRootImpl@3a6b535, de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+12-19 00:48:53.695 32754 32754 D ViewRootImplStubImpl: , vri size:1440x3200
+12-19 00:48:53.695 32754 32754 D ViewRootImplStubImpl: , surfaceView:android.view.SurfaceView{a550c1f V.E...... ........ 0,0-1440,3200}, SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity]
+12-19 00:48:53.695 32754 32754 D ViewRootImplStubImpl: , surfaceView size:1440x3200
+12-19 00:48:53.695 32754 32754 D ViewRootImplStubImpl: , surfaceControl:Surface(name=a550c1f SurfaceView[de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity](BLAST)#19131)/@0x52f7dca
+12-19 00:48:53.731  2379  3271 D BatteryNotifier: batteryHandler::send audio stop msg! 10681, 32754, 3617, 2
+12-19 00:48:53.732  2379  2538 D BatteryNotifier: BatteryNotifier::update audio stop to power insight! 10681, 32754, 3617, 2, isneedReport 1
+12-19 00:48:53.735  2706  2993 E BatteryStatsService: note StopAudioToPower BatteryStatsservices10681 32754 3617 925 2
+12-19 00:48:53.735  2706  2993 D BatteryStatsManagerStub: noteStopAudioInNeed uid is 10681, pid is 32754, session is 3617, port is 925, type is 2
+12-19 00:48:53.738 20338 20367 D PowerInsight_AudioCollector: get eventType AUDIO_END 10681 32754 3617 isAudioIn2
+12-19 00:48:53.738 20338 20367 D PowerInsight_BluetoothCollector: get eventType AUDIO_END 10681 32754 3617 isAudioIn2
+12-19 00:48:53.739  2706  5429 D AwareResourceControl: noteStopAudioInNeed: uid=10681 pid=32754 session=3617 port=925 type=2 elapsedRealtime=260330029
+12-19 00:48:53.745 20338 20671 D PowerInsight_AudioCollector: get eventType AUDIO_END 10681 32754 3617
+12-19 00:48:53.745 20338 20671 D PowerInsight_AudioCollector: audio stop record complete raw audio info{starttimeStamp:1797637733218, formartStartTimeStamp:2026-12-19 00:48:53endtimeStamp:1797637733745, formartEndTimeStamp:2026-12-19 00:48:53, type:2, uid:10681, packageName:de.wiesbadensurvivors.ws2, pid:32754, sessionid:3617, device:speaker, trackLeftVolume:-1.0, trackRightVolume:-1.0, finalVolume:0.29853904, devicevolume:110, isSreenOn:true, isChargOn:true, isFg:false} index 0
+12-19 00:48:53.764 32754 32754 I Choreographer: Skipped 193 frames!  The application may be doing too much work on its main thread.
+12-19 00:48:53.766 32754   335 D BufferQueueProducer: [VRI[GameActivity]#1(BLAST Consumer)1](id:7ff200000001,api:1,p:32754,c:32754) disconnect: api 1 (caller=32754)
+12-19 00:48:53.766 32754   335 D BufferQueueConsumer: [VRI[GameActivity]#1(BLAST Consumer)1](id:7ff200000001,api:0,p:-1,c:32754) disconnect: caller 32754
+12-19 00:48:53.767 32754   335 W libbinder.Binder: Binder 0xb4000070770d6380 destroyed after setInheritRt before being parceled.
+12-19 00:48:53.769  2706  6449 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:53.769  2706  6449 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19127)/@0xf65664a
+12-19 00:48:53.769  2706  6449 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:53.769  2706  6449 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:53.782 32754 32754 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): null
+12-19 00:48:53.783 32754 32754 D DecorViewImmersiveImpl: onDetachedFromWindow
+12-19 00:48:53.783  2706  6449 D CoreBackPreview: Window{29aead7 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}: Setting back callback null
+12-19 00:48:53.784 32754   335 D BufferQueueProducer: [VRI[GameActivity]#0(BLAST Consumer)0](id:7ff200000000,api:1,p:32754,c:32754) disconnect: api 1 (caller=32754)
+12-19 00:48:53.784 32754   335 D BufferQueueConsumer: [VRI[GameActivity]#0(BLAST Consumer)0](id:7ff200000000,api:0,p:-1,c:32754) disconnect: caller 32754
+12-19 00:48:53.784 32754   335 W libbinder.Binder: Binder 0xb4000070770d3360 destroyed after setInheritRt before being parceled.
+12-19 00:48:53.785 32754 32754 D ViewRootImpl: Skipping stats log for color mode
+12-19 00:48:53.787  2706  5442 I SchedBoost: type: 539 scene: FOREGROUND_ACTIVITY_ROTATION active: false procName: de.wiesbadensurvivors.ws2 Pid: 32754
+12-19 00:48:53.787  2706  5442 I SchedBoostThread: handleThreadSched, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, level: 73
+12-19 00:48:53.787  2706  5442 I SchedBoostAffinity: handleThreadAffinity, tids: [32754, 335], duration: 0, procName: de.wiesbadensurvivors.ws2, type: 539, state: 0, affinity: [2, 3, 4, 5, 6, 7]
+12-19 00:48:53.787  2706  7171 I WindowManager: commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:53.787  2706  7171 D WindowManager: wms.commitFinishDrawingLocked: mDrawState=READY_TO_SHOW Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity} in Surface(name=VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128)/@0x724606d
+12-19 00:48:53.791  2706  6713 I WindowManager: Saving icicle of ActivityRecord{25076785 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4778}: Bundle[mParcelledData.dataSize=648]
+12-19 00:48:53.792  2706  6713 D WindowManager: Clear animatingExit: reason=destroySurface win=Window{8dd443e u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity}
+12-19 00:48:53.799 32754 32754 D ViewRootImpl: Dark Mode mAppVisible = false
+12-19 00:48:53.802  2439  2439 I SurfaceFlinger: sf.setBuffer but null. VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128
+12-19 00:48:53.802  2439  2439 I SurfaceFlinger: sf.setBuffer drawingN:1 frN:0 VRI-de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity#19128
+12-19 00:48:53.813  5914  6328 I hyper_launcher_app:  mainTaskId=4778   userId=0   windowMode=1   hasExcludeFromRecentsFlag=false   baseIntent=Intent { act=null flag=268435456 cmp=ComponentInfo{de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity} }
+12-19 00:48:56.628 32754   531 D ProfileInstaller: Installing profile for de.wiesbadensurvivors.ws2
+12-19 00:49:01.326 32754   389 D ActivityThread: invoke error.
+12-19 00:49:01.530 32754   389 D ActivityThread: invoke error.
+12-19 00:49:07.147  2706  6449 I ActivityManager: unbindService [ com.google.android.gms/.games.chimera.GamesAndroidServiceProxy ] from PID:32754
+12-19 00:49:26.570 16876  5583 D UnionPower.BpfDataForwarding:   Process[5]: 32754|10681|de.wiesbadensurvivors.ws2|7257
+12-19 00:51:26.685 16876  5583 D UnionPower.BpfDataForwarding:   Process[5]: 32754|10681|de.wiesbadensurvivors.ws2|11742

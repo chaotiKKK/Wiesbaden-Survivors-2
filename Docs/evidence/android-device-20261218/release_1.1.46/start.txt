@@ -1,0 +1,6 @@
+Starting: Intent { cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity
+WaitTime: 421
+Complete

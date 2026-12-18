@@ -1,18 +1,19 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.45 für Windows und Android (veröffentlicht am 18. Dezember 2026).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.46 für Windows und Android (veröffentlicht am 18. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.45 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.45/WiesbadenSurvivors2-1.1.45-Windows-x64.zip)** · **[Android ARM64 1.1.45 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.45/WiesbadenSurvivors2-1.1.45-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md)
+**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.46 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.46/WiesbadenSurvivors2-1.1.46-Windows-x64.zip)** · **[Android ARM64 1.1.46 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.46/WiesbadenSurvivors2-1.1.46-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.46](Docs/Release/v1.1.46/NOTIZEN.md)
 
-Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.45 einen lesbaren
-Android-Shop, der die Höhe füllt, synchrone Spawn-Vorankündigungen mit rund
-einer Sekunde Vorlauf, ausblendbare Einsteiger-Tipps, eine einstellbare
-HUD-Größe (80–140 %), leichtere erste Wellen und eine teilbare tägliche
-Herausforderung samt Diagnose-Export mit echten Logzeilen. Alle Punkte aus
-1.1.44 bleiben enthalten, darunter Endlosmodus, Boss-Fähigkeiten, Internet-Koop
-per Relay und alle früheren Verbesserungen. Details und Prüfsummen stehen in
-den [Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md) und im
-[GitHub-Release 1.1.45](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.45).
+Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.46 einen aufgeräumten
+Solo-Einstieg ohne Netzwerktexte, die Arena-Auswahl für alle freigeschalteten
+Arenen und den korrigierten Touch-Hinweis `Stick / Steuerkreuz` statt `WASD`.
+Die 1.1.46-APK wurde auf einem physischen ARM64-Telefon über 1.1.45
+installiert und gestartet. Alle Punkte aus 1.1.45 bleiben enthalten, darunter
+lesbarer Android-Shop, synchrone Spawn-Vorankündigungen, einstellbare
+HUD-Größe, leichtere erste Wellen und die teilbare tägliche Herausforderung.
+Details und Prüfsummen stehen in den
+[Release-Notizen 1.1.46](Docs/Release/v1.1.46/NOTIZEN.md) und im
+[GitHub-Release 1.1.46](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.46).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -23,7 +24,7 @@ Leonidas hält Gegner mit dem Löschwasserstrahl auf Abstand. Sylvia wirft zwöl
 
 Unter Windows das ZIP vollständig entpacken und `Windows/WiesbadenSurvivors2.exe` starten. Unter Android die APK auf einem ARM64-Gerät mit Vulkan oder OpenGL ES 3.2 installieren. Für LAN-Koop brauchen beide Geräte dieselbe Version und dasselbe lokale Netzwerk. Für Online-Koop braucht der Host eine erreichbare öffentliche IP und eine Portfreigabe UDP 7777.
 
-Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel starten** die Figurenauswahl. Wer **Mehrspieler** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte, 3rd-Person-Kamera und Tastenbelegung einstellen.
+Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIELER** den Solo-Einstieg mit Figuren- und Arenaauswahl. Wer **MEHRSPIELER · ONLINE / LAN** wählt, wartet in der Lobby auf Mitspieler. Sobald mindestens zwei Personen verbunden sind, kann der Gastgeber **Partie starten** wählen. **Laden** setzt ein Solospiel ab der zuletzt gespeicherten Wellenpause fort. Im Spiel öffnet **Menü** die Optionen und die Befehle zum Zurückkehren oder Beenden. In den Optionen lassen sich Schriftgröße, Lautstärke, Farbkorrektur, Kameraeffekte, 3rd-Person-Kamera und Tastenbelegung einstellen.
 
 Über **Brandmauer** öffnen Spieler die Wahlchronik und den Einsatz mit Solo- und LAN-Auswahl. Die Einzelspielstände des Modus liegen in eigenen Slots. Das Spiel prüft Updates automatisch und lädt das passende Windows- oder Android-Paket samt Fortschrittsanzeige herunter.
 
@@ -41,32 +42,34 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.45 (Windows und Android, veröffentlicht)
+### Release 1.1.46 (Windows und Android, veröffentlicht)
 
-Die Windows-Archive in `Dist` sind der 1.1.45-Stand mit lesbarem Android-Shop,
-synchronen Spawn-Vorankündigungen, ausblendbaren Einsteiger-Tipps, HUD-Größe
-80–140 %, leichteren Wellen 1–4 und teilbarer täglicher Herausforderung.
-Änderungen, Prüfungen und bekannte Einschränkungen stehen in den
-[Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md) und
-[Docs/Release-1.1.45.md](Docs/Release-1.1.45.md). Der Stand ist am 18. Dezember 2026
-auf GitHub veröffentlicht:
+Die Windows-Archive in `Dist` sind der 1.1.46-Stand mit aufgeräumtem
+Solo-Einstieg, Arena-Auswahl für freigeschaltete Arenen und korrigiertem
+Touch-Hinweis `Stick / Steuerkreuz`. Änderungen, Prüfungen und bekannte
+Einschränkungen stehen in den
+[Release-Notizen 1.1.46](Docs/Release/v1.1.46/NOTIZEN.md),
+[Docs/Release-1.1.46.md](Docs/Release-1.1.46.md) und der
+[Android-Geräteprüfung 1.1.46](Docs/Android-Geraetepruefung-1.1.46.md). Der
+Stand ist am 18. Dezember 2026 auf GitHub veröffentlicht:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-082106F3D8ADFA8899D20FFCCC0E992ABAF6F935DD9C8E5447F1060AE99B01F3  479358056  WiesbadenSurvivors2-1.1.45.zip
-8A1D30B41FB158DABA3C94EB02B070E607EC775B2B7FB8831A3C15410BD1C60A   75883859  WiesbadenSurvivors2-1.1.45-debug-symbols.zip
-757860CA710D2B51CF201465992E745091B2A59615C6B3F6F69DD5721D2183D0   21828121  WiesbadenSurvivors2-1.1.45-engine-extras.zip
-CFB334298E21D5A1C7457811FAFE9393765C3CCD8650BE8CC619A9BF54C522EE        319  WiesbadenSurvivors2-1.1.45.sha256
+0384779CEE0B2B6DE2625336272EFA42C2384AD9CC0CF8AE720C042E6558B9BE  479367203  WiesbadenSurvivors2-1.1.46.zip
+99C673B48EFCFEB4FE11D5E565BEF7822C55466F682AF8ECF94FAECF9F121A8D   75572330  WiesbadenSurvivors2-1.1.46-debug-symbols.zip
+7FBA264548532EBFAEE29A86F872C85E5EBF524FB266A7522E45FC9ECA34B644   21828121  WiesbadenSurvivors2-1.1.46-engine-extras.zip
+045DB6981FED274945BA49B14C84E6512C01CDFC8355A9E8F3BFEB9AE20E65B2        319  WiesbadenSurvivors2-1.1.46.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.45 liegt als
-`WiesbadenSurvivors2-1.1.45-Android-arm64.apk` bereit. Ihre Prüfsumme ist
-`3AC8DFA28792DB8D698C937F5BC034E7CF9D8F58A3FD435FA3E7D804D9966AC2` (323.169.651
-Bytes, Versionscode 62, Paket
-`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36). Sie ist veröffentlicht
-und verifiziert, aber nicht auf einem realen ARM64-Telefon getestet. Weitere
-Angaben stehen in den Release-Notizen.
+Die Android-ARM64-APK für 1.1.46 liegt als
+`WiesbadenSurvivors2-1.1.46-Android-arm64.apk` bereit. Ihre Prüfsumme ist
+`AE45EA0BEA916109E3E24A1F22045F4C7063E4BA8001EA6DE9B6449DF6EB0757` (323.169.179
+Bytes, Versionscode 63, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
+targetSdk 36). Sie ist auf dem physischen ARM64-Telefon `24117RK2CG` über
+1.1.45 installiert und gestartet worden; die Sichtprüfung der neuen Menüs auf
+dem Gerät blieb wegen aktivem Sperrbildschirm offen. Weitere Angaben stehen in
+den Release-Notizen und der Android-Geräteprüfung.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 

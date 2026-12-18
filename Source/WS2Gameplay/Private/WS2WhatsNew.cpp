@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.46"),
+			{
+				TEXT("Solo-Einstieg aufgeräumt: Der Einzelspieler-Bildschirm zeigt keine Koop- oder Netzwerktexte und keine Team-Boni mehr; Figur, Arena und Start sind schneller erreichbar."),
+				TEXT("Arena-Auswahl: Alle per Profil-Level freigeschalteten Arenen lassen sich im Einstieg antippen und durchwechseln; die nächste Arena bleibt als Ziel sichtbar."),
+				TEXT("Android-Hinweis: Die Erste-Schritte-Karte nennt auf Touch-Geräten Stick bzw. Steuerkreuz statt WASD."),
+				TEXT("Erhalten aus 1.1.45: synchrone Spawn-Vorankündigungen, lesbarer Android-Shop, HUD-Größe, Einsteiger-Tipps und leichtere erste Wellen."),
+			}
+		},
+		{
 			TEXT("1.1.45"),
 			{
 				TEXT("Spawn-Vorankündigungen: Gegner erscheinen erst nach gut einer Sekunde sichtbarer Warnfläche auf dem Boden – synchron zu HUD und Ankunft."),
