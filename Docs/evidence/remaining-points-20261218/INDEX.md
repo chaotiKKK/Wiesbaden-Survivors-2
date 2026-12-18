@@ -130,6 +130,49 @@ bereits erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
   zurückgesetzt; QA-App nach dem Test vom Telefon deinstalliert, WLAN wieder
   aktiviert, stabile App `de.wiesbadensurvivors.ws2` unangetastet.
 
+## Abschluss-End-to-End-Lauf am Stand `905307e` (18. Dezember 2026, `final-e2e-r9/`)
+
+- Aufbau: Editor-Host auf Windows im Starlink-WLAN, Android-QA-APK
+  `de.wiesbadensurvivors.ws2.qa` auf Telefon `f030379a` im Mobilfunk
+  (`10.33.2.46`, WLAN aus), Logging-Relay auf `udp://127.0.0.1:7780`.
+  Pinggy-Daemon hatte zu Beginn keinen aktiven Tunnel (`tunnels: []`);
+  Pinggy wurde neu gestartet. Der neue Free-Tunnel
+  `etvxq-2a0d-3344-520e-4610-4450-be95-ae62-ccbf.run.pinggy-free.link:26950`
+  löst auf die geforderte numerische Adresse `172.104.241.168:26950` auf
+  (`endpoint.txt`, `pinggy_keylines.log`, `pinggy.log`).
+- Host mit `-ws2relay=127.0.0.1:7780 -ws2relaypublic=172.104.241.168:26950
+  -ws2evadetrace=1`: `host_keylines.log`/`.trace` zeigen `RELAY HOST start
+  code=DWQKF4 relay=127.0.0.1:7780 public=172.104.241.168:26950
+  proxyPort=7776`, `RELAY HOST registered code=DWQKF4
+  link=ws2-relay://DWQKF4@172.104.241.168:26950` (16:33:06 lokal).
+  `host_waitlobby_public_link_small.jpg`: Wartelobby mit Link und Status.
+- Gast: `phone_link_typed_small.jpg` (Link im VERBINDEN-Feld),
+  `phone_waitlobby_joined_by_link_small.jpg` (Wartelobby `Spieler 2/4 ·
+  0/2 bereit`, `Verbindung: schlecht (244 ms)`); Host-Log: `POSTLOGIN
+  WS2PlayerController_1 local=0`, `PLAYER JOIN slot=1 ... players=2`
+  (16:34:53). `host_waitlobby_2of4_small.jpg`, `host_ready_small.jpg`,
+  `phone_ready_small.jpg`, `host_ready_start_enabled_small.jpg`.
+- Partie und Gaststeuerung: `RUN START players=2 full=1 arena=kurpark
+  hero=Leonidas ... serial=1` (16:36:18), `REMOTE INPUT` (16:36:19),
+  `REMOTE MOVE distance=61 pos=V(X=-77.78, Y=138.94, Z=42.00)`,
+  `REMOTE ACTION fire weapon=loeschwasser`, `REMOTE ACTION ability
+  accepted=1`, `EVADE START/END owner=remote distance=125.00
+  reason=complete` (16:36:20–21); `RUN OUTCOME run=1 outcome=defeat wave=1
+  kills=4 level=1 players=2 materials=50` (16:36:28). Screenshots:
+  `host_run_started_small.jpg` (beide Spieler 93/110 und 45/110),
+  `phone_run_controls_alive_small.jpg` (Telefon bei 110/110 LP im Lauf),
+  `host_run_result_small.jpg`/`phone_run_result_small.jpg` (beide `Runde
+  verloren`, Welle 1, 4 besiegt, Level 1).
+- Optionskarte: `host_options_internet_coop_small.jpg` (Status `Relay:
+  172.104.241.168:26950 · Host verbindet über 127.0.0.1:7780 · lokal/LAN
+  aktiv`), `phone_options_internet_coop_small.jpg` (`Relay: nicht
+  eingerichtet (lokal/LAN möglich) · lokal/LAN aktiv`).
+- Relay-Log: 44× `WS2JOIN-OK`, 59× `WS2REG-OK`, 1× `WS2ERR` (eigener
+  ungültiger Kontroll-Probe); Pinggy-Statistik 2 Verbindungen, >383 KB.
+  Tests auf `905307e`: `automation_focused.log` (4/4 `Success`),
+  `python_tests.log` (246 OK, `skipped=1`), `weapon_balance.log`,
+  `docs_check.log`, `diff_check.log`.
+
 ## Live-Nachweis öffentlicher Relay-Link (18. Dezember 2026, `public-relay-link-r8/`)
 
 - Aufbau: Host = Editor-Build auf Windows im Starlink-WLAN, Gast =

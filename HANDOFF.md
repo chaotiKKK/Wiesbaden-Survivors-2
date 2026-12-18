@@ -1,3 +1,49 @@
+## Abschlussnachweis 905307e: End-to-End über 172.104.241.168:26950 (18. Dezember 2026)
+
+Der Stand `905307e` wurde über den öffentlichen UDP-Endpunkt
+`172.104.241.168:26950` (temporärer Pinggy-Free-Tunnel, lokales
+Logging-Relay auf `127.0.0.1:7780`) vollständig Ende-zu-Ende geprüft. Keine
+Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten
+Paketen; keine neuen Binär-Assets.
+
+- **Tunnel:** Der Pinggy-Daemon hatte nach dem vorherigen Aufräumen keinen
+  aktiven Tunnel (`tunnels: []`). Pinggy wurde neu gestartet; der Free-Tunnel
+  `etvxq-2a0d-3344-520e-4610-4450-be95-ae62-ccbf.run.pinggy-free.link:26950`
+  löst per DNS auf dieselbe numerische Adresse `172.104.241.168:26950` auf
+  (Beleg `final-e2e-r9/endpoint.txt`, `pinggy_keylines.log`).
+- **Host/Gast (Code `DWQKF4`):** Editor-Host mit `-ws2relay=127.0.0.1:7780
+  -ws2relaypublic=172.104.241.168:26950 -ws2evadetrace=1`:
+  `RELAY HOST start code=DWQKF4 relay=127.0.0.1:7780
+  public=172.104.241.168:26950 proxyPort=7776`, `RELAY HOST registered
+  code=DWQKF4 link=ws2-relay://DWQKF4@172.104.241.168:26950` (16:33:06
+  lokal), Wartelobby mit öffentlichem Link und Status. Android-QA-Gast im
+  Mobilfunk (`10.33.2.46`, WLAN aus) trat über genau diesen Link bei:
+  `POSTLOGIN WS2PlayerController_1 local=0`, `PLAYER JOIN slot=1 ...
+  players=2` (16:34:53), Wartelobby 2/4 (`Verbindung: schlecht (244 ms)`),
+  beide `BEREIT`; `RUN START players=2 full=1 arena=kurpark hero=Leonidas
+  ... serial=1` (16:36:18).
+- **Gaststeuerung und Ergebnis:** 16:36:19–21 `REMOTE INPUT ... forward=0.00
+  right=0.02`, `REMOTE MOVE ... distance=61 pos=V(X=-77.78, Y=138.94,
+  Z=42.00)`, `REMOTE ACTION fire ... weapon=loeschwasser`, `REMOTE ACTION
+  ability ... accepted=1`, `EVADE START/END role=AUTH ... owner=remote ...
+  distance=125.00 reason=complete`; `RUN OUTCOME run=1 outcome=defeat wave=1
+  kills=4 level=1 players=2 materials=50` (16:36:28); `Runde verloren` auf
+  beiden Geräten (Host `Erneut spielen`/`Zum Hauptmenü`, Telefon `Warte auf
+  den Gastgeber`). Optionskarte `INTERNET-COOP` auf beiden Geräten
+  gesichtet (Host-Status `Relay: 172.104.241.168:26950 · Host verbindet über
+  127.0.0.1:7780 · lokal/LAN aktiv`).
+- **Relay/Belege:** Relay-Log 44× `WS2JOIN-OK`, 59× `WS2REG-OK`, 1× `WS2ERR`
+  (eigener ungültiger Probe); Pinggy 2 Verbindungen, >383 KB. Tests auf
+  `905307e`: Automation fokussiert 4/4 `Success` (`RelayLoopback`,
+  `RelayCode`, `LanComfort`, `BufferedEvadeAndLanInput`), Python 246 Tests OK
+  (`skipped=1`), `weapon_balance.py --check` PASS, `--check-docs`
+  `DOC_ARTIFACTS_OK`, `git diff --check` Exit 0. Belege:
+  [Docs/evidence/remaining-points-20261218/final-e2e-r9/](Docs/evidence/remaining-points-20261218/final-e2e-r9/).
+- **Aufräumen:** Editor-Host beendet, QA-App deinstalliert, APK-/Probe-Dateien
+  vom Telefon gelöscht, WLAN wieder aktiviert, stabile App
+  `de.wiesbadensurvivors.ws2` unangetastet. Pinggy-Tunnel und Logging-Relay
+  bleiben für Nachprüfungen aktiv (Tunnel läuft bis ca. 17:32 lokal).
+
 ## Nach 1.1.43: Öffentlicher Relay-Link, Optionskarte und Gaststeuerung live geprüft (18. Dezember 2026)
 
 Der offene Kernpunkt der Internet-Koop ist geschlossen: Der Host zeigt im

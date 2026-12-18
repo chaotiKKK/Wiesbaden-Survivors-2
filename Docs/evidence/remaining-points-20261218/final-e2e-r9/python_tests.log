@@ -1,0 +1,21 @@
+.................................................s...........................QR_MATRIX_OK size=53 quiet_zone=4; public URL and on-screen scan not checked
+LAN_INVITE_ACCESS_OK codes=2 qr_rows=21 qr_version=1-L qr_mask=0; camera scan and real LAN not checked
+merge result: FAIL endpoint=192.168.1.100:7777 host(wave=5 level=6) client(wave=1 level=6)
+PASS  both_side_reports_pass
+PASS  roles_are_host_and_client
+PASS  same_endpoint
+PASS  endpoint_is_not_loopback
+PASS  both_saw_two_players
+FAIL  shared_wave_progress
+PASS  shared_level_progress
+PASS  clean_shutdown_both_sides
+report: C:\Users\HP\AppData\Local\Temp\tmpsq3s5_t5\merged.json
+report: D:\WS2-FamilyFriendsBeta-1.1.23\Saved\WS2\ws2_mp_merge_report.json
+PROXY_READY 127.0.0.1:62549 -> 127.0.0.1:62548 loss=0.0000 delay_ms=80.0
+.PROXY_READY 127.0.0.1:62552 -> 127.0.0.1:62551 loss=0.5000 delay_ms=0.0
+.PROXY_READY 127.0.0.1:58296 -> 127.0.0.1:58295 loss=0.0000 delay_ms=0.0
+........................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 246 tests in 18.006s
+
+OK (skipped=1)

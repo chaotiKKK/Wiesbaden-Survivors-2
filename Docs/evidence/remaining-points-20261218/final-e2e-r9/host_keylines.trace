@@ -1,0 +1,22 @@
+[2026-12-18 16:32:28 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026-12-18 16:32:29 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0 players=1 mod=0
+[2026-12-18 16:33:06 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RELAY HOST start code=DWQKF4 relay=127.0.0.1:7780 public=172.104.241.168:26950 proxyPort=7776
+[2026-12-18 16:33:06 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RELAY HOST registered code=DWQKF4 link=ws2-relay://DWQKF4@172.104.241.168:26950
+[2026-12-18 16:33:06 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0
+[2026-12-18 16:33:06 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0 players=1 mod=0
+[2026-12-18 16:34:53 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_1 local=0 worldReady=1 players=1
+[2026-12-18 16:34:53 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=1 name=WS2PlayerController_1 hero=leonidas pawn=WS2PlayerPawn_1 players=2 mod=0
+PLAYER JOIN slot=1 name=WS2PlayerController_1 hero=leonidas pawn=WS2PlayerPawn_1
+[2026-12-18 16:36:18 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN START players=2 full=1 arena=kurpark hero=Leonidas run=899CA3434897D0745F24DE949541AAA0 serial=1
+[2026-12-18 16:36:19 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] REMOTE INPUT pawn=WS2PlayerPawn_1 controller=WS2PlayerController_1 forward=0.00 right=0.02
+[2026-12-18 16:36:20 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] REMOTE MOVE pawn=WS2PlayerPawn_1 controller=WS2PlayerController_1 distance=61 pos=V(X=-77.78, Y=138.94, Z=42.00)
+[2026-12-18 16:36:20 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] REMOTE ACTION fire pawn=WS2PlayerPawn_1 controller=WS2PlayerController_1 weapon=loeschwasser
+[2026-12-18 16:36:20 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] REMOTE ACTION ability pawn=WS2PlayerPawn_1 accepted=1
+[2026-12-18 16:36:20 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] EVADE START role=AUTH pawn=WS2PlayerPawn_1 owner=remote planned=125.00 headingX=0.000 headingY=1.000
+[2026-12-18 16:36:21 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] EVADE END role=AUTH pawn=WS2PlayerPawn_1 owner=remote distance=125.00 reason=complete
+[2026-12-18 16:36:28 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] RUN OUTCOME run=1 outcome=defeat wave=1 kills=4 level=1 players=2 materials=50
+[2026-12-18 16:36:59 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] POSTLOGIN WS2PlayerController_0 local=1 worldReady=0 players=0
+[2026-12-18 16:36:59 pid=2920 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0 players=1 mod=0
+PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=leonidas pawn=WS2PlayerPawn_0

@@ -169,6 +169,32 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   `weapon_balance.py --check` `PASS 48 weapons, 240 tiers`,
   `package_windows_release.py --check-docs` `DOC_ARTIFACTS_OK`,
   `git diff --check` Exit 0 (nur CRLF-Hinweise).
+- **Abschluss-End-to-End-Lauf auf `905307e` (18.12.2026, Code `DWQKF4`):**
+  Der Pinggy-Daemon hatte nach dem vorherigen Aufräumen keinen aktiven Tunnel
+  (`tunnels: []`); Pinggy wurde neu gestartet. Der Free-Tunnel
+  `etvxq-2a0d-3344-520e-4610-4450-be95-ae62-ccbf.run.pinggy-free.link:26950`
+  löst per DNS auf dieselbe numerische Adresse `172.104.241.168:26950` auf
+  (`endpoint.txt`). Editor-Host mit `-ws2relay=127.0.0.1:7780
+  -ws2relaypublic=172.104.241.168:26950 -ws2evadetrace=1`: `RELAY HOST
+  start code=DWQKF4 ... public=172.104.241.168:26950`, `RELAY HOST registered
+  code=DWQKF4 link=ws2-relay://DWQKF4@172.104.241.168:26950` (16:33:06
+  lokal), Wartelobby mit öffentlichem Link. Android-QA-Gast im Mobilfunk
+  (`10.33.2.46`, WLAN aus) trat per Link bei: `POSTLOGIN
+  WS2PlayerController_1 local=0`, `PLAYER JOIN slot=1 ... players=2`
+  (16:34:53), Wartelobby 2/4 (`Verbindung: schlecht (244 ms)`); beide
+  `BEREIT`, Host startete `RUN START players=2 full=1 arena=kurpark
+  hero=Leonidas ... serial=1` (16:36:18). Gaststeuerung 16:36:19–21:
+  `REMOTE INPUT ... forward=0.00 right=0.02`, `REMOTE MOVE ... distance=61
+  pos=V(X=-77.78, Y=138.94, Z=42.00)`, `REMOTE ACTION fire ...
+  weapon=loeschwasser`, `REMOTE ACTION ability ... accepted=1`, `EVADE
+  START/END role=AUTH ... owner=remote ... distance=125.00
+  reason=complete`; `RUN OUTCOME run=1 outcome=defeat wave=1 kills=4 level=1
+  players=2 materials=50` (16:36:28), `Runde verloren` auf beiden Geräten,
+  Optionskarte auf beiden gesichtet. Relay-Log: 44× `WS2JOIN-OK`, 59×
+  `WS2REG-OK`; Pinggy-Statistik 2 Verbindungen, >383 KB. Automation 4/4
+  `Success`, Python 246 Tests OK (`skipped=1`), `weapon_balance` PASS,
+  `--check-docs` `DOC_ARTIFACTS_OK`, `git diff --check` Exit 0. Belege:
+  `Docs/evidence/remaining-points-20261218/final-e2e-r9/`.
 - **Grenzen des Live-Nachweises (externe Abnahme):** Der Lauf nutzte einen
   temporären Pinggy-Free-Tunnel und ein lokales Logging-Relay, keinen dauerhaft
   gehosteten Relay-Dienst. Pinggy kollabiert die Relay-Antworten auf einen
