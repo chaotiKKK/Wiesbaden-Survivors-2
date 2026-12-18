@@ -1,0 +1,4 @@
+/system/bin/timeout
+Terminated 
+NC_RC=124
+Fri Dec 18 23:22:46     2026

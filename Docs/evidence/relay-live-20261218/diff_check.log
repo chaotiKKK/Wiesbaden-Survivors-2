@@ -1,0 +1,5 @@
+warning: in the working copy of 'Docs/Relay-Server-Windows.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/Release-1.1.45.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/evidence/relay-server-20261218/INDEX.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Tools/test_ws2_relay_server.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Tools/ws2_relay_server.py', LF will be replaced by CRLF the next time Git touches it

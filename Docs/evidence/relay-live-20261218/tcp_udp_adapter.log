@@ -1,0 +1,19 @@
+[23:20:37] adapter listening TCP 127.0.0.1:17781 -> UDP 127.0.0.1:7780
+[23:21:02] TCP connect from ('127.0.0.1', 57950)
+[23:21:02] TCP->UDP 14B b'WS2JOIN TRN234'
+[23:21:02] UDP->TCP 17B b'WS2JOIN-OK TRN234'
+[23:21:02] TCP->UDP 35B b'TRACE7 guest->host seq=1 cellular=1'
+[23:21:02] UDP->TCP 40B b'ECHO:TRACE7 host->guest seq=1 cellular=1'
+[23:21:03] TCP->UDP 35B b'TRACE7 guest->host seq=2 cellular=1'
+[23:21:03] UDP->TCP 40B b'ECHO:TRACE7 host->guest seq=2 cellular=1'
+[23:21:03] TCP->UDP 4B b'QUIT'
+[23:21:03] TCP closed by peer
+[23:22:08] TCP connect from ('127.0.0.1', 60883)
+[23:22:09] TCP->UDP 14B b'WS2JOIN TRN234'
+[23:22:09] UDP->TCP 17B b'WS2JOIN-OK TRN234'
+[23:22:09] TCP->UDP 35B b'TRACE7 guest->host seq=1 cellular=1'
+[23:22:09] UDP->TCP 40B b'ECHO:TRACE7 host->guest seq=1 cellular=1'
+[23:22:09] TCP->UDP 35B b'TRACE7 guest->host seq=2 cellular=1'
+[23:22:09] UDP->TCP 40B b'ECHO:TRACE7 host->guest seq=2 cellular=1'
+[23:22:10] TCP->UDP 4B b'QUIT'
+[23:22:10] TCP closed by peer

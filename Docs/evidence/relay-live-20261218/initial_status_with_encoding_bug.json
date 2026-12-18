@@ -1,0 +1,42 @@
+{
+  "product": "WS2 Relay Server",
+  "started_at": "2026-12-18T23:05:02+0100",
+  "bind": "0.0.0.0",
+  "port": 7780,
+  "lease_seconds": 120.0,
+  "lan_host": "192.168.1.100",
+  "lan_endpoint": "192.168.1.100:7780",
+  "public_host": "145.224.83.97",
+  "public_endpoint": "145.224.83.97:7780",
+  "firewall": {
+    "enabled": true,
+    "rule": "WS2 Relay Server UDP 7780",
+    "port": 7780,
+    "status": "added_elevated",
+    "message": "Regel 'WS2 Relay Server UDP 7780' wurde mit UAC-Bestaetigung angelegt.",
+    "manual": "powershell -Command \"New-NetFirewallRule -DisplayName 'WS2 Relay Server UDP 7780' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 7780 -Profile Any\""
+  },
+  "upnp": {
+    "enabled": true,
+    "mapped": false,
+    "external_ip": null,
+    "message": "Kein UPnP-Internetgateway gefunden."
+  },
+  "game_configs": [],
+  "rooms": [],
+  "room_count": 0,
+  "guest_count": 0,
+  "stats": {
+    "host_registers": 0,
+    "guests_joined": 0,
+    "guests_rejected": 0,
+    "rooms_expired": 0,
+    "guests_expired": 0,
+    "guest_packets": 0,
+    "host_packets": 0,
+    "guest_bytes": 0,
+    "host_bytes": 0,
+    "control_errors": 0
+  },
+  "stopped_at": "2026-12-18T23:05:15+0100"
+}

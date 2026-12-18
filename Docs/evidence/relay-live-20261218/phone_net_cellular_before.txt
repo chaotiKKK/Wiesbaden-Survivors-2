@@ -1,0 +1,6 @@
+WIFI=0
+DATA=1
+    inet 10.33.2.46/30 scope global rmnet_data2
+10.33.2.44/30 dev rmnet_data2 proto kernel scope link src 10.33.2.46 
+  mCurrentFocus=Window{86f846a u0 NotificationShade}
+    mShowingDream=false mDreamingLockscreen=true

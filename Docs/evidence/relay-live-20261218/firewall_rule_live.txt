@@ -1,0 +1,1 @@
+Rule=WS2 Relay Server UDP 7780 Enabled=True Direction=Inbound Action=Allow Profile=Any Protocol=UDP LocalPort=7780 LocalAddress=Any

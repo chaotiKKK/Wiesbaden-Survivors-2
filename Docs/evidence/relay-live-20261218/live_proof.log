@@ -1,0 +1,19 @@
+[23:22:08] proof start: tunnel=qultg-2a0d-3344-520e-4610-fcff-3761-82fb-affd.run.pinggy-free.link:34727 code=TRN234
+[23:22:08] host proxy started local=('127.0.0.1', 51458) game_port=51457
+[23:22:08] host proxy registered=True
+[23:22:08] starting phone cellular guest: C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe -s f030379a shell nc -w 25 qultg-2a0d-3344-520e-4610-fcff-3761-82fb-affd.run.pinggy-free.link 34727
+[23:22:09] PHONE send b'WS2JOIN TRN234'
+[23:22:09] PHONE received (join) b'WS2JOIN-OK TRN234'
+[23:22:09] PHONE send b'TRACE7 guest->host seq=1 cellular=1'
+[23:22:09] GAME received b'TRACE7 guest->host seq=1 cellular=1' from host-proxy ('127.0.0.1', 51461)
+[23:22:09] GAME sent b'ECHO:TRACE7 host->guest seq=1 cellular=1' to ('127.0.0.1', 51461)
+[23:22:09] PHONE received (seq 1) b'ECHO:TRACE7 host->guest seq=1 cellular=1'
+[23:22:09] PHONE send b'TRACE7 guest->host seq=2 cellular=1'
+[23:22:09] GAME received b'TRACE7 guest->host seq=2 cellular=1' from host-proxy ('127.0.0.1', 51461)
+[23:22:09] GAME sent b'ECHO:TRACE7 host->guest seq=2 cellular=1' to ('127.0.0.1', 51461)
+[23:22:09] PHONE received (seq 2) b'ECHO:TRACE7 host->guest seq=2 cellular=1'
+[23:22:10] proof_ok=True game_packets=2
+[23:22:10] PHONE send b'QUIT'
+[23:22:10] GAME received b'QUIT' from host-proxy ('127.0.0.1', 51461)
+[23:22:10] GAME sent b'ECHO:QUIT' to ('127.0.0.1', 51461)
+[23:22:10] proof finished

@@ -1,3 +1,53 @@
+## Relay-Server live geprüft (18. Dezember 2026)
+
+Der Windows-Relay-Server (`Tools/ws2_relay_server.py`) wurde auf dem echten
+Windows-PC live geprüft und um vier dabei gefundene Fehler bereinigt. Keine
+Änderung an Spielcode oder 1.1.45-Paketen; Windows-ZIP und Android-APK haben
+weiterhin Größe/SHA-256 wie in der 1.1.45-Doku. Kein Push.
+
+- **Firewall live:** Die fehlende Regel `WS2 Relay Server UDP 7780` wurde per
+  UAC angelegt (`status=added_elevated`), danach `Enabled=True Direction=Inbound
+  Action=Allow Profile=Any Protocol=UDP LocalPort=7780 LocalAddress=Any`.
+  Telefon im WLAN (`192.168.1.157`) → PC `192.168.1.100:7780`: `WS2REG ABC234`
+  → `WS2REG-OK ABC234`; Server-Log `[HOST] Raum ABC234 registriert von
+  192.168.1.157:38016`.
+- **UPnP live:** Starlink-Router (`192.168.1.1`, HTTP-Titel `Starlink`) ohne
+  UPnP-IGD; SSDP-M-SEARCH an Multicast/`192.168.1.1:1900`/`:49152` → 0
+  Antworten; Server meldet `Kein UPnP-Internetgateway gefunden.` Echte
+  UPnP-Portfreigabe daher auf diesem Anschluss nicht möglich (Mapping bleibt
+  per Mock getestet).
+- **Öffentliche IPv4 live:** `145.224.83.97` per HTTPS-Echo und im Server
+  erkannt; direkter UDP-Test vom Telefon im Mobilfunk (`10.33.2.46`, WLAN aus)
+  an `145.224.83.97:7780` blieb ohne Antwort (Starlink-CGNAT blockiert Inbound).
+- **Host/Gast über zwei Netze:** Pinggy-UDP-Tunnel baute an diesem Abend nicht
+  auf (`waiting for connection`); daher temporärer Pinggy-Free-TCP-Tunnel
+  `qultg-2a0d-3344-520e-4610-fcff-3761-82fb-affd.run.pinggy-free.link:34727`
+  plus lokaler TCP→UDP-Eingangsadapter auf 7780. Relay-Server mit
+  `--public-host <host>:34727`; Host = echter `RelayHostProxy` + UDP-Echo auf
+  dem PC; Gast = Telefon `f030379a` im Mobilfunk per `adb shell nc` (gesperrt,
+  daher Protokollstrecke statt Spiel-UI). `WS2JOIN TRN234` → `WS2JOIN-OK`; zwei
+  Nutzdatenpakete je Richtung (`guest_packets=3 host_packets=3` inkl. `QUIT`,
+  74/89 Bytes) live in der Statusdatei; Link
+  `ws2-relay://TRN234@…run.pinggy-free.link:34727` ohne doppelten Port.
+- **Behobene Fehler:** (1) `_run_powershell_script` `UnicodeDecodeError` bei
+  cp1252/`0x81` → `errors="replace"`; (2) `--public-host host:port` verdoppelte
+  den Port (`host:port:port` in Link/Config/Status) → `parse_public_endpoint`/
+  `format_endpoint`; (3) Statusdatei ließ Paket-/Bytezähler bis zum nächsten
+  Raumereignis veraltet → Aktualisierung ca. 1×/s; (4) `parse_public_ip`
+  verwirft jetzt CGNAT (`100.64.0.0/10`) und RFC1918.
+- **Tests/EXE:** `test_ws2_relay_server.py` 31 Tests OK, `test_ws2_relay.py`
+  4 Tests OK, Python-Gesamtsuite 283 Tests OK (`skipped=1`), `weapon_balance`
+  PASS, `--check-docs` `DOC_ARTIFACTS_OK`, `git diff --check` Exit 0. EXE neu
+  gebaut (10.206.530 Bytes): Smoke Exit 0, Loopback-Host/Gast-Proof Exit 0
+  inkl. externem Port `relay.example.org:26950` und Live-Zählern vor dem
+  Beenden. Belege: [Docs/evidence/relay-live-20261218/INDEX.md](Docs/evidence/relay-live-20261218/INDEX.md),
+  Anleitung aktualisiert: [Docs/Relay-Server-Windows.md](Docs/Relay-Server-Windows.md).
+- **Grenzen:** CGNAT/kein UPnP beim Starlink-Anschluss lässt sich nicht auf
+  PC-Seite beheben; der Live-Zwei-Netz-Lauf nutzte temporären TCP-Tunnel +
+  Adapter und die Relay-Protokollstrecke (Telefon gesperrt), nicht die
+  Spiel-UI. Der frühere 1.1.44-Spiel-UI-Lauf über Mobilfunk/Pinggy bleibt in
+  `Docs/evidence/remaining-points-20261218/final-e2e-r9/` belegt.
+
 ## Release 1.1.45 (18. Dezember 2026)
 
 Version 1.1.45 setzt das priorisierte Tester-Feedback um: lesbarer Android-Shop,

@@ -1,0 +1,38 @@
+====================================================================
+  WS2 RELAY SERVER - Wiesbaden Survivors 2 Internet-Koop
+====================================================================
+[NETZ] UDP-Socket: 0.0.0.0:7780
+[NETZ] LAN-Adresse: 192.168.1.100:7780
+Exception in thread Thread-2 (_readerthread):
+Traceback (most recent call last):
+  File "C:\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Python314\Lib\threading.py", line 1024, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\subprocess.py", line 1614, in _readerthread
+    buffer.append(fh.read())
+                  ~~~~~~~^^
+  File "C:\Python314\Lib\encodings\cp1252.py", line 23, in decode
+    return codecs.charmap_decode(input,self.errors,decoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeDecodeError: 'charmap' codec can't decode byte 0x81 in position 271: character maps to <undefined>
+[FIREWALL] Regel 'WS2 Relay Server UDP 7780' ist vorhanden.
+[UPnP] Automatische Portweiterleitung nicht aktiv: Kein UPnP-Internetgateway gefunden.
+[NETZ] Oeffentliche IP erkannt: 145.224.83.97
+[NETZ] Router-Portfreigabe pruefen: UDP 7780 an 192.168.1.100 (oder UPnP im Router aktivieren).
+[SPIEL] Automatische Spiel-Konfiguration ausgeschaltet.
+
+NAECHSTE SCHRITTE
+  Server oeffentlich: 145.224.83.97:7780  (LAN: 192.168.1.100:7780)
+  Host-Spiel auf anderem PC: RELAY-SERVER = 145.224.83.97:7780, RELAY OEFFENTLICH = 145.224.83.97:7780
+  Host-Spiel auf diesem PC: Lobby -> INTERNET-PARTIE UEBER RELAY.
+  Gaeste: Link ws2-relay://<CODE>@<SERVER>:<PORT> im Feld VERBINDEN einfuegen oder Code eintragen.
+  Der Server zeigt Host-Code und Einladungslink automatisch an, sobald das Host-Spiel verbindet.
+  Beenden: Strg+C (entfernt die UPnP-Portfreigabe wieder).
+
+[BEREIT] Relay laeuft auf UDP 0.0.0.0:7780. Warte auf Host und Gaeste ...
+[HOST] Raum ABC234 registriert von 192.168.1.157:38016 (Gaeste: 0).
+[LINK] ws2-relay://ABC234@145.224.83.97:7780
+[RAUM] Raum ABC234 abgelaufen (Host nicht mehr aktiv).

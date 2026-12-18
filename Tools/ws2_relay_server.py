@@ -58,6 +58,14 @@ PUBLIC_IP_URLS = (
 # Addresses and network helpers
 # --------------------------------------------------------------------------
 
+CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+PRIVATE_NETWORKS = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+)
+
+
 def parse_public_ip(text):
     """Return a usable IPv4 address from a probe response, or None."""
     if not text:
@@ -70,6 +78,8 @@ def parse_public_ip(text):
     if not isinstance(address, ipaddress.IPv4Address):
         return None
     if address.is_loopback or address.is_unspecified or address.is_link_local or address.is_multicast:
+        return None
+    if address in CGNAT_NETWORK or any(address in network for network in PRIVATE_NETWORKS):
         return None
     return str(address)
 
@@ -137,18 +147,38 @@ def fetch_public_ip(urls=None, opener=urllib.request.urlopen, timeout=3.0):
     return None
 
 
-def clean_public_host(raw, port):
-    """Normalize --public-host; accepts host, udp://host and host:port."""
+def parse_public_endpoint(raw, local_port):
+    """Return (host, port) for --public-host; accepts host, udp://host and host:port."""
     text = (raw or "").strip()
     if text.lower().startswith("udp://"):
         text = text[6:]
-    if text.startswith("[") and "]" in text:
-        text = text[1:text.index("]")]
+    port = int(local_port)
+    if text.startswith("["):
+        end = text.find("]")
+        if end != -1:
+            host = text[1:end]
+            tail = text[end + 1:]
+            if tail.startswith(":") and tail[1:].isdigit() and 0 < int(tail[1:]) <= 65535:
+                port = int(tail[1:])
+            return host, port
     if text.count(":") == 1:
         host, tail = text.rsplit(":", 1)
-        if tail.isdigit() and int(tail) == int(port):
-            return host
-    return text
+        if tail.isdigit() and 0 < int(tail) <= 65535:
+            return host, int(tail)
+    return text, port
+
+
+def clean_public_host(raw, port):
+    """Normalize --public-host; accepts host, udp://host and host:port."""
+    return parse_public_endpoint(raw, port)[0]
+
+
+def format_endpoint(host, port):
+    """Format host:port; brackets IPv6 literals."""
+    host_text = str(host)
+    if host_text.count(":") >= 2 and not host_text.startswith("["):
+        host_text = f"[{host_text}]"
+    return f"{host_text}:{int(port)}"
 
 
 # --------------------------------------------------------------------------
@@ -200,7 +230,10 @@ def _run_powershell_script(script, runner=subprocess.run, timeout=30):
         "-ExecutionPolicy", "Bypass", "-EncodedCommand", _ps_encode(script),
     ]
     try:
-        completed = runner(command, capture_output=True, text=True, timeout=timeout, check=False)
+        completed = runner(
+            command, capture_output=True, text=True, errors="replace",
+            timeout=timeout, check=False,
+        )
         return int(getattr(completed, "returncode", 1))
     except (OSError, subprocess.SubprocessError, ValueError):
         return -1
@@ -634,11 +667,13 @@ def update_game_settings_ini(path, relay_server, public_server=None):
     return result
 
 
-def configure_game_configs(port, public_host, extra_paths=(), local_appdata=None, project_roots=None):
+def configure_game_configs(port, public_host, extra_paths=(), local_appdata=None,
+                           project_roots=None, public_port=None):
     """Update all detected local game configs for a relay on this PC."""
     paths = find_game_config_paths(extra_paths, local_appdata=local_appdata, project_roots=project_roots)
     relay_server = f"127.0.0.1:{int(port)}"
-    public_server = f"{public_host}:{int(port)}" if public_host else None
+    public_server = (format_endpoint(public_host, public_port or port)
+                     if public_host else None)
     results = []
     for path in paths:
         try:
@@ -693,7 +728,7 @@ def build_arg_parser():
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="UDP-Port (Standard 7780; 0 = freier Port)")
     parser.add_argument("--bind", default="0.0.0.0", help="Lokale Bind-Adresse (Standard 0.0.0.0)")
     parser.add_argument("--lease", type=float, default=120.0, help="Raum-/Client-Timeout in Sekunden (Standard 120)")
-    parser.add_argument("--public-host", default="", help="Oeffentliche IP oder Hostname fuer Links erzwingen")
+    parser.add_argument("--public-host", default="", help="Oeffentliche IP oder Hostname (optional :port) fuer Links erzwingen")
     parser.add_argument("--game-config", action="append", default=[], metavar="PATH", help="Zusaetzliche GameUserSettings.ini")
     parser.add_argument("--no-firewall", action="store_true", help="Windows-Firewall-Regel nicht anlegen")
     parser.add_argument("--no-upnp", action="store_true", help="UPnP-Portfreigabe nicht versuchen")
@@ -728,8 +763,9 @@ def _describe_firewall(firewall):
     return f"[FIREWALL] {firewall.get('message', 'Regel fehlt')}"
 
 
-def _print_next_steps(port, local_ip, public_host):
-    public_endpoint = f"{public_host}:{port}" if public_host else ""
+def _print_next_steps(port, local_ip, public_host, public_port=None):
+    public_endpoint = (format_endpoint(public_host, public_port or port)
+                       if public_host else "")
     print("", flush=True)
     print("NAECHSTE SCHRITTE", flush=True)
     if public_endpoint:
@@ -754,7 +790,7 @@ def run_server(args):
         return 2
     port = relay.port
     local_ip = detect_local_ip()
-    public_host = clean_public_host(args.public_host, port)
+    public_host, public_port = parse_public_endpoint(args.public_host, port)
     _print_banner(port, args.bind, local_ip)
 
     firewall = ensure_firewall_rule(port, enabled=not args.no_firewall)
@@ -785,6 +821,7 @@ def run_server(args):
                 print(f"[UPnP] Automatische Portweiterleitung nicht aktiv: {upnp_status['message']}", flush=True)
             if upnp_manager.external_ip and not public_host:
                 public_host = upnp_manager.external_ip
+                public_port = port
     else:
         upnp_status["message"] = "deaktiviert"
         print("[UPnP] Automatik ausgeschaltet.", flush=True)
@@ -793,11 +830,14 @@ def run_server(args):
         detected = fetch_public_ip()
         if detected:
             public_host = detected
+            public_port = port
             print(f"[NETZ] Oeffentliche IP erkannt: {detected}", flush=True)
         else:
             print("[NETZ] Oeffentliche IP konnte nicht automatisch erkannt werden.", flush=True)
     elif public_host:
-        print(f"[NETZ] Oeffentliche Adresse: {public_host}", flush=True)
+        print(f"[NETZ] Oeffentliche Adresse: {format_endpoint(public_host, public_port)}", flush=True)
+
+    public_endpoint = (format_endpoint(public_host, public_port) if public_host else "")
 
     if not upnp_status.get("mapped") and local_ip != "127.0.0.1":
         print(
@@ -808,7 +848,8 @@ def run_server(args):
     config_results = []
     if not args.no_configure_game:
         config_results = configure_game_configs(
-            port, public_host or None, extra_paths=args.game_config
+            port, public_host or None, extra_paths=args.game_config,
+            public_port=public_port,
         )
         if config_results:
             for result in config_results:
@@ -829,15 +870,14 @@ def run_server(args):
             print(
                 "[SPIEL] Keine lokale GameUserSettings.ini gefunden; Felder im Spiel eintragen: "
                 f"RELAY-SERVER=127.0.0.1:{port}"
-                + (f", RELAY OEFFENTLICH={public_host}:{port}" if public_host else ""),
+                + (f", RELAY OEFFENTLICH={public_endpoint}" if public_endpoint else ""),
                 flush=True,
             )
     else:
         print("[SPIEL] Automatische Spiel-Konfiguration ausgeschaltet.", flush=True)
 
-    _print_next_steps(port, local_ip, public_host)
+    _print_next_steps(port, local_ip, public_host, public_port)
 
-    public_endpoint = f"{public_host}:{port}" if public_host else ""
     status_data = {
         "product": "WS2 Relay Server",
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -847,6 +887,7 @@ def run_server(args):
         "lan_host": local_ip,
         "lan_endpoint": f"{local_ip}:{port}",
         "public_host": public_host or None,
+        "public_port": public_port if public_host else None,
         "public_endpoint": public_endpoint or None,
         "firewall": firewall,
         "upnp": upnp_status,
@@ -880,7 +921,7 @@ def run_server(args):
                 flush=True,
             )
             if public_host:
-                link = f"ws2-relay://{code}@{public_host}:{port}"
+                link = f"ws2-relay://{code}@{public_endpoint}"
                 print(f"[LINK] {link}", flush=True)
                 if copy_enabled and copy_to_clipboard(link):
                     print("[LINK] Einladungslink in die Zwischenablage kopiert.", flush=True)
@@ -913,6 +954,7 @@ def run_server(args):
     print(f"[BEREIT] Relay laeuft auf UDP {args.bind}:{port}. Warte auf Host und Gaeste ...", flush=True)
 
     last_upnp_refresh = time.monotonic()
+    last_status_publish = last_upnp_refresh
     started = last_upnp_refresh
     exit_code = 0
     try:
@@ -923,6 +965,11 @@ def run_server(args):
             if upnp_manager and upnp_manager.mapped and now - last_upnp_refresh >= 1800.0:
                 upnp_manager.refresh(port, local_ip)
                 last_upnp_refresh = now
+            # Packet counters change without room events; refresh the status file
+            # once per second so live monitors see current traffic statistics.
+            if now - last_status_publish >= 1.0:
+                publish_status()
+                last_status_publish = now
             time.sleep(0.2)
     except KeyboardInterrupt:
         print("\n[BEENDEN] Strg+C empfangen, Server wird beendet ...", flush=True)

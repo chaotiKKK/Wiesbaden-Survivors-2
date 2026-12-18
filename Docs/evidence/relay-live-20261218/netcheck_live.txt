@@ -1,0 +1,7 @@
+=== Firewall rule WS2 Relay ===
+Rule=WS2 Relay Server UDP 7780 Enabled=True Direction=Inbound Action=Allow Profile=Any Protocol=UDP LocalPort=7780 LocalAddress=Any
+=== UPnP services ===
+FDResPub=Stopped/Manual
+SSDPSRV=Running/Manual
+upnphost=Stopped/Manual
+=== Adapters / default routes ===

@@ -105,6 +105,22 @@ Binär-Assets.
   (`Docs/evidence/tester-feedback-20261218/automation/check_wave_balance.txt`).
   Die Spielbalance selbst wurde dafür nicht geändert.
 
+## Nachtrag: Relay-Server live geprüft (18. Dezember 2026)
+
+Der Windows-Relay-Server (`Tools/ws2_relay_server.py`) wurde auf einem echten
+Windows-PC live geprüft: Firewall-Regel per UAC angelegt und bestätigt,
+LAN-Test vom Telefon erfolgreich, Starlink-Router ohne UPnP-IGD, öffentliche
+IPv4 `145.224.83.97` erkannt aber wegen CGNAT vom Mobilfunk nicht direkt
+erreichbar. Host/Gast-Protokolllauf über zwei Netze (PC-Host-Proxy, Android im
+Mobilfunk) lief über einen temporären Pinggy-TCP-Tunnel mit lokalem TCP→UDP-
+Eingangsadapter (inkl. `WS2JOIN-OK` und zwei Echo-Paketen je Richtung).
+Dabei behoben: PowerShell-`UnicodeDecodeError`, doppelter Port bei
+`--public-host host:port`, veraltete Paketzähler in der Statusdatei und
+Annahme von CGNAT-/RFC1918-Adressen in `parse_public_ip`. Nur Werkzeug/Doku
+geändert; Spielcode und 1.1.45-Pakete blieben unverändert (Windows-ZIP und
+Android-APK: Größen/SHA-256 unverändert). Belege:
+[Docs/evidence/relay-live-20261218/INDEX.md](evidence/relay-live-20261218/INDEX.md).
+
 ## Bekannte Grenzen
 
 - Android wurde gebaut, signiert und verifiziert, aber nicht auf einem

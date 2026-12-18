@@ -1,0 +1,4 @@
+Fri Dec 18 23:25:25 CET 2026
+WIFI=0
+DATA=1
+    inet 10.33.2.46/30 scope global rmnet_data2

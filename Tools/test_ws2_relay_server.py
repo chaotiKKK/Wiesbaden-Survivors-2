@@ -168,6 +168,46 @@ class AddressTests(unittest.TestCase):
         self.assertEqual(srv.clean_public_host("udp://relay.example.org:7780", 7780), "relay.example.org")
         self.assertEqual(srv.clean_public_host("relay.example.org:7780", 7780), "relay.example.org")
         self.assertEqual(srv.clean_public_host("[2001:db8::1]", 7780), "2001:db8::1")
+        # A tunnel endpoint keeps its own external port instead of appending the
+        # local relay port a second time (e.g. ws2-relay://CODE@host:26950).
+        self.assertEqual(srv.clean_public_host("relay.example.org:26950", 7780), "relay.example.org")
+        self.assertEqual(srv.parse_public_endpoint("udp://relay.example.org:26950", 7780),
+                         ("relay.example.org", 26950))
+        self.assertEqual(srv.parse_public_endpoint("203.0.113.5", 7780), ("203.0.113.5", 7780))
+        self.assertEqual(srv.parse_public_endpoint("[2001:db8::1]:26950", 7780),
+                         ("2001:db8::1", 26950))
+        self.assertEqual(srv.format_endpoint("203.0.113.5", 26950), "203.0.113.5:26950")
+        self.assertEqual(srv.format_endpoint("2001:db8::1", 26950), "[2001:db8::1]:26950")
+
+    def test_external_public_port_written_to_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "GameUserSettings.ini"
+            results = srv.configure_game_configs(
+                7780, "relay.example.org", extra_paths=[str(path)],
+                local_appdata=str(Path(tmp) / "none"), project_roots=[],
+                public_port=26950,
+            )
+            self.assertTrue(results[0]["updated"])
+            self.assertEqual(results[0]["public_server"], "relay.example.org:26950")
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("RelayServer=127.0.0.1:7780", text)
+            self.assertIn("RelayPublicServer=relay.example.org:26950", text)
+
+    def test_parse_public_ip_rejects_cgnat_and_private(self):
+        self.assertIsNone(srv.parse_public_ip("100.64.12.7"))
+        self.assertIsNone(srv.parse_public_ip("192.168.1.100"))
+        self.assertIsNone(srv.parse_public_ip("10.33.2.46"))
+        self.assertEqual(srv.parse_public_ip("145.224.83.97"), "145.224.83.97")
+
+    def test_powershell_runner_uses_lossy_decode(self):
+        calls = []
+
+        def runner(command, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(returncode=0)
+
+        self.assertEqual(srv._run_powershell_script("exit 0", runner=runner), 0)
+        self.assertEqual(calls[0].get("errors"), "replace")
 
     def test_fetch_public_ip_fallback(self):
         calls = []

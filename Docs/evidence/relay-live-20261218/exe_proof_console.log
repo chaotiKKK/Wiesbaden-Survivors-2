@@ -1,0 +1,30 @@
+SMOKE OK stopped_at= 2026-12-18T23:23:12+0100
+EXE: ====================================================================
+EXE:   WS2 RELAY SERVER - Wiesbaden Survivors 2 Internet-Koop
+EXE: ====================================================================
+EXE: [NETZ] UDP-Socket: 127.0.0.1:17783
+EXE: [NETZ] LAN-Adresse: 192.168.1.100:17783
+EXE: [FIREWALL] Automatik ausgeschaltet.
+EXE: [UPnP] Automatik ausgeschaltet.
+EXE: [NETZ] Oeffentliche Adresse: relay.example.org:26950
+EXE: [NETZ] Router-Portfreigabe pruefen: UDP 17783 an 192.168.1.100 (oder UPnP im Router aktivieren).
+EXE: [SPIEL] Automatische Spiel-Konfiguration ausgeschaltet.
+EXE: 
+EXE: NAECHSTE SCHRITTE
+EXE:   Server oeffentlich: relay.example.org:26950  (LAN: 192.168.1.100:17783)
+EXE:   Host-Spiel auf anderem PC: RELAY-SERVER = relay.example.org:26950, RELAY OEFFENTLICH = relay.example.org:26950
+EXE:   Host-Spiel auf diesem PC: Lobby -> INTERNET-PARTIE UEBER RELAY.
+EXE:   Gaeste: Link ws2-relay://<CODE>@<SERVER>:<PORT> im Feld VERBINDEN einfuegen oder Code eintragen.
+EXE:   Der Server zeigt Host-Code und Einladungslink automatisch an, sobald das Host-Spiel verbindet.
+EXE:   Beenden: Strg+C (entfernt die UPnP-Portfreigabe wieder).
+EXE: 
+EXE: [BEREIT] Relay laeuft auf UDP 127.0.0.1:17783. Warte auf Host und Gaeste ...
+EXE: [HOST] Raum ABC234 registriert von 127.0.0.1:59247 (Gaeste: 0).
+EXE: [LINK] ws2-relay://ABC234@relay.example.org:26950
+EXE: [CLIENT] Gast beigetreten: Raum ABC234 von 127.0.0.1:59249 (Gaeste im Raum: 1).
+GAME got b'EXE guest->host 7B' from ('127.0.0.1', 59252)
+GUEST got b'EXE host->guest 8B!'
+LIVE status stats= {'host_registers': 1, 'guests_joined': 1, 'guests_rejected': 0, 'rooms_expired': 0, 'guests_expired': 0, 'guest_packets': 1, 'host_packets': 1, 'guest_bytes': 18, 'host_bytes': 19, 'control_errors': 0} public_endpoint= relay.example.org:26950
+EXE: [CLIENT] Gast getrennt: Raum ABC234 127.0.0.1:59249 (Grund: shutdown, verbleibend: 0).
+EXE: [ENDE] Stats: hosts=1 guests=1 guest_packets=1 host_packets=1 rooms_expired=0 guests_expired=0
+EXIT 0 proof_ok= True

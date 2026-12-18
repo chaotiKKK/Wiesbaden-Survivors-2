@@ -6,6 +6,14 @@ Räume/Verbindungen verwaltet. Keine Änderung an Tag `v1.1.43`,
 `Dist/Release-1.1.43`, veröffentlichten Paketen oder Spielcode; keine
 Binärdatei im Repo.
 
+## Nachtrag: Live-Prüfung (18. Dezember 2026)
+
+Die später auf einem echten Windows-PC durchgeführte Live-Prüfung
+(Firewall/UAC, UPnP-Suche, öffentliche IPv4, Host/Gast über zwei Netze) sowie
+die dabei behobenen Fehler stehen in
+[Docs/evidence/relay-live-20261218/INDEX.md](../relay-live-20261218/INDEX.md).
+Die Angaben unten beschreiben den früheren Mock-/Loopback-Stand (28 Tests).
+
 ## Ergebnis
 
 - `Tools/ws2_relay_server.py` (neu): UDP-Relay mit Auto-Konfiguration

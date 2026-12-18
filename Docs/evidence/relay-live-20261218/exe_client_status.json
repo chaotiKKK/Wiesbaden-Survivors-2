@@ -1,0 +1,43 @@
+{
+  "product": "WS2 Relay Server",
+  "started_at": "2026-12-18T23:23:13+0100",
+  "bind": "127.0.0.1",
+  "port": 17783,
+  "lease_seconds": 20.0,
+  "lan_host": "192.168.1.100",
+  "lan_endpoint": "192.168.1.100:17783",
+  "public_host": "relay.example.org",
+  "public_port": 26950,
+  "public_endpoint": "relay.example.org:26950",
+  "firewall": {
+    "enabled": false,
+    "rule": "WS2 Relay Server UDP 17783",
+    "port": 17783,
+    "status": "disabled",
+    "message": "Firewall-Automatik ist ausgeschaltet.",
+    "manual": "powershell -Command \"New-NetFirewallRule -DisplayName 'WS2 Relay Server UDP 17783' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 17783 -Profile Any\""
+  },
+  "upnp": {
+    "enabled": false,
+    "mapped": false,
+    "external_ip": null,
+    "message": "deaktiviert"
+  },
+  "game_configs": [],
+  "rooms": [],
+  "room_count": 0,
+  "guest_count": 0,
+  "stats": {
+    "host_registers": 1,
+    "guests_joined": 1,
+    "guests_rejected": 0,
+    "rooms_expired": 0,
+    "guests_expired": 0,
+    "guest_packets": 1,
+    "host_packets": 1,
+    "guest_bytes": 18,
+    "host_bytes": 19,
+    "control_errors": 0
+  },
+  "stopped_at": "2026-12-18T23:23:25+0100"
+}
