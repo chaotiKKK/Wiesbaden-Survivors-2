@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "WS2Data.h"
 #include "WS2Hud.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ShopRankFiveTest, "WS2.UI.Shop.RankFive",
@@ -29,6 +30,36 @@ bool FWS2ShopRankFiveTest::RunTest(const FString& Parameters)
 		WeaponCardKind(4, INDEX_NONE).Len(), WeaponCardKind(3, INDEX_NONE).Len());
 	TestEqual(TEXT("item rarity names remain unchanged"),
 		FString(ShopRarityName(4)), FString(TEXT("LEGENDÄR")));
+
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!TestTrue(TEXT("weapon data loaded"), Db.EnsureLoaded())) return false;
+	const WS2::FWeaponDef* Giftblick = Db.FindWeapon(TEXT("giftblick"));
+	const WS2::FWeaponDef* Shotgun = Db.FindWeapon(TEXT("shotgun"));
+	if (!TestNotNull(TEXT("Giftblick catalog entry"), Giftblick)
+		|| !TestNotNull(TEXT("Schrotflinte catalog entry"), Shotgun)) return false;
+	TestEqual(TEXT("hero-bound secondary card is labelled ZWEITWAFFE"),
+		WeaponOfferKind(*Giftblick, 0, INDEX_NONE, false), FString(TEXT("ZWEITWAFFE · STUFE 1")));
+	TestEqual(TEXT("secondary upgrade keeps the AUSBAU label"),
+		WeaponOfferKind(*Giftblick, 3, 2, false), FString(TEXT("AUSBAU · STUFE 3 AUF 4")));
+	const FString SecondaryEffect = WeaponOfferEffect(*Giftblick, 4, INDEX_NONE);
+	TestTrue(TEXT("secondary card shows damage, cooldown and poison effect"),
+		SecondaryEffect.Contains(TEXT("Zweitwaffe: Schaden 23"))
+		&& SecondaryEffect.Contains(TEXT("Takt 2,60 s"))
+		&& SecondaryEffect.Contains(TEXT("Wirkung: Strahl"))
+		&& SecondaryEffect.Contains(TEXT("Gift 14/s für 3 s")));
+	const FString UpgradeEffect = WeaponOfferEffect(*Giftblick, 4, 3);
+	TestTrue(TEXT("secondary upgrade compares damage and cooldown with the owned tier"),
+		UpgradeEffect.Contains(TEXT("Schaden 19 → 23"))
+		&& UpgradeEffect.Contains(TEXT("Takt 2,60 → 2,60 s")));
+	TestEqual(TEXT("regular weapon card keeps the WAFFE label"),
+		WeaponOfferKind(*Shotgun, 0, INDEX_NONE, false), FString(TEXT("WAFFE · STUFE 1")));
+	TestEqual(TEXT("secondary HUD text shows readiness"),
+		SecondaryWeaponStateText(TEXT("Giftblick"), 0.f, true), FString(TEXT("Giftblick · Bereit")));
+	TestEqual(TEXT("secondary HUD text rounds the remaining cooldown up"),
+		SecondaryWeaponStateText(TEXT("Giftblick"), 1.21f, false), FString(TEXT("Giftblick · 1,3 s")));
+	TestTrue(TEXT("secondary HUD bar charges with remaining cooldown"),
+		FMath::IsNearlyEqual(SecondaryWeaponCharge(1.6f, 3.2f, false), 0.5f, 0.001f)
+		&& FMath::IsNearlyEqual(SecondaryWeaponCharge(0.4f, 3.2f, true), 1.f, 0.001f));
 	return true;
 }
 #endif

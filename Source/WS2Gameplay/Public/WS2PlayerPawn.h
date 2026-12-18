@@ -189,6 +189,8 @@ public:
 	float GetPickupRadius() const { return PickupRadius; }
 	FString GetHeroName() const;
 	FString GetWeaponDisplayName() const;
+	/** Name, tier and cooldown of the first occupied secondary slot. */
+	FWS2SecondaryWeaponHud GetSecondaryWeaponHud() const;
 
 	/**
 	 * Applies one item's stat block; the shop calls this for every purchased item.

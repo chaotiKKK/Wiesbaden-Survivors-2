@@ -719,6 +719,32 @@ FString AWS2PlayerPawn::GetWeaponDisplayName() const
 	return Result.IsEmpty() ? FString(TEXT("-")) : Result;
 }
 
+FWS2SecondaryWeaponHud AWS2PlayerPawn::GetSecondaryWeaponHud() const
+{
+	for (int32 Slot = 1; Slot < Weapons.Num(); ++Slot)
+	{
+		const UWS2WeaponComponent* Equipped = Weapons[Slot];
+		if (!Equipped || Equipped->GetWeaponId().IsEmpty() || !Equipped->GetDef())
+		{
+			continue;
+		}
+		FWS2SecondaryWeaponHud Result;
+		Result.Name = Equipped->GetDisplayName();
+		Result.Id = FName(*Equipped->GetWeaponId());
+		Result.Tier = Equipped->GetTier();
+		Result.CooldownLeft = FMath::Max(0.f, Equipped->GetCheckpointCooldown());
+		Result.CooldownLength = FMath::Max(0.04f, Equipped->GetAttackInterval());
+		Result.bReady = Result.CooldownLeft <= KINDA_SMALL_NUMBER;
+		if (Equipped->GetDartRoundsRemaining() == 0)
+		{
+			Result.CooldownLeft = FMath::Max(Result.CooldownLeft, Result.CooldownLength);
+			Result.bReady = false;
+		}
+		return Result;
+	}
+	return FWS2SecondaryWeaponHud();
+}
+
 void AWS2PlayerPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);

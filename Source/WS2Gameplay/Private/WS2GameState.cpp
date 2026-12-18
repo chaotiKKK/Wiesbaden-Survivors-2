@@ -277,6 +277,12 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.MaxHp = LocalPlayer->MaxHp;
 		OutState.HeroName = LocalPlayer->HeroName;
 		OutState.WeaponName = LocalPlayer->WeaponName;
+		OutState.SecondaryWeaponName = LocalPlayer->SecondaryWeaponName;
+		OutState.SecondaryWeaponId = LocalPlayer->SecondaryWeaponId;
+		OutState.SecondaryWeaponTier = LocalPlayer->SecondaryWeaponTier;
+		OutState.SecondaryCooldownLeft = LocalPlayer->SecondaryCooldownLeft;
+		OutState.SecondaryCooldownLength = LocalPlayer->SecondaryCooldownLength;
+		OutState.bSecondaryWeaponReady = LocalPlayer->bSecondaryWeaponReady;
 		OutState.Level = LocalPlayer->Level;
 		OutState.Xp = LocalPlayer->Xp;
 		OutState.XpNext = LocalPlayer->XpNext;
@@ -293,6 +299,12 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.MaxHp = First.MaxHp;
 		OutState.HeroName = First.HeroName;
 		OutState.WeaponName = First.WeaponName;
+		OutState.SecondaryWeaponName = First.SecondaryWeaponName;
+		OutState.SecondaryWeaponId = First.SecondaryWeaponId;
+		OutState.SecondaryWeaponTier = First.SecondaryWeaponTier;
+		OutState.SecondaryCooldownLeft = First.SecondaryCooldownLeft;
+		OutState.SecondaryCooldownLength = First.SecondaryCooldownLength;
+		OutState.bSecondaryWeaponReady = First.bSecondaryWeaponReady;
 		OutState.Level = First.Level;
 		OutState.Xp = First.Xp;
 		OutState.XpNext = First.XpNext;

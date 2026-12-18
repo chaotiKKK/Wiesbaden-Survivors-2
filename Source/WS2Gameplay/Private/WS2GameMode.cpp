@@ -1603,6 +1603,13 @@ void AWS2GameMode::UpdateNetState()
 			Row.HeroName = Pawn->GetHeroName();
 		}
 		Row.WeaponName = Pawn->GetWeaponDisplayName();
+		const FWS2SecondaryWeaponHud Secondary = Pawn->GetSecondaryWeaponHud();
+		Row.SecondaryWeaponName = Secondary.Name;
+		Row.SecondaryWeaponId = Secondary.Id;
+		Row.SecondaryWeaponTier = Secondary.Tier;
+		Row.SecondaryCooldownLeft = Secondary.CooldownLeft;
+		Row.SecondaryCooldownLength = Secondary.CooldownLength;
+		Row.bSecondaryWeaponReady = Secondary.bReady;
 		Row.Hp = Pawn->Hp;
 		Row.MaxHp = Pawn->MaxHp;
 		Row.Level = State.Level;

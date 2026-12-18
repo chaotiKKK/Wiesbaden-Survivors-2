@@ -34,6 +34,24 @@ struct FWS2CoopPlayer
 	FString WeaponName;
 
 	UPROPERTY()
+	FString SecondaryWeaponName;
+
+	UPROPERTY()
+	FName SecondaryWeaponId = NAME_None;
+
+	UPROPERTY()
+	int32 SecondaryWeaponTier = INDEX_NONE;
+
+	UPROPERTY()
+	float SecondaryCooldownLeft = 0.f;
+
+	UPROPERTY()
+	float SecondaryCooldownLength = 0.f;
+
+	UPROPERTY()
+	bool bSecondaryWeaponReady = false;
+
+	UPROPERTY()
 	float Hp = 100.f;
 
 	UPROPERTY()

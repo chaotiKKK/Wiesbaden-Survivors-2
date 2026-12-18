@@ -2901,6 +2901,16 @@ void AWS2PlayerController::RefreshHudState()
 		HudState->PresentedWeaponId = FName(*LocalPawn->GetPresentedWeaponId());
 		HudState->DartRounds = LocalPawn->GetDartRoundsRemaining();
 		HudState->DartReloadLeft = LocalPawn->GetDartReloadSecondsLeft();
+		const FWS2SecondaryWeaponHud Secondary = LocalPawn->GetSecondaryWeaponHud();
+		if (Secondary.Tier != INDEX_NONE)
+		{
+			HudState->SecondaryWeaponName = Secondary.Name;
+			HudState->SecondaryWeaponId = Secondary.Id;
+			HudState->SecondaryWeaponTier = Secondary.Tier;
+			HudState->SecondaryCooldownLeft = Secondary.CooldownLeft;
+			HudState->SecondaryCooldownLength = Secondary.CooldownLength;
+			HudState->bSecondaryWeaponReady = Secondary.bReady;
+		}
 		HudState->bEvadeAvailable = NetState && NetState->bRunStarted && NetState->bWaveActive &&
 			!NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress && !LocalPawn->bDown;
 		HudState->EvadeCooldownLeft = LocalPawn->GetEvadeCooldownLeft();

@@ -6,6 +6,8 @@
 #include "Widgets/SCompoundWidget.h"
 #include "WS2RunState.h"
 
+namespace WS2 { struct FWeaponDef; }
+
 class SBox;
 class SButton;
 class STextBlock;
@@ -51,6 +53,14 @@ namespace WS2HudStyle
 	WS2UI_API FLinearColor ShopRankColor(int32 Rank);
 	WS2UI_API const TCHAR* ShopRarityName(int32 Rank);
 	WS2UI_API FString WeaponCardKind(int32 OfferTier, int32 CurrentWeaponTier);
+	/** Card label incl. hero-bound secondary weapons and synergy picks. */
+	WS2UI_API FString WeaponOfferKind(const WS2::FWeaponDef& Weapon, int32 OfferTier, int32 CurrentWeaponTier, bool bSynergyWeapon);
+	/** Damage, cooldown and effect line for a weapon card, with upgrade comparison. */
+	WS2UI_API FString WeaponOfferEffect(const WS2::FWeaponDef& Weapon, int32 OfferTier, int32 CurrentWeaponTier);
+	/** HUD text of the secondary slot: name plus "Bereit" or remaining seconds. */
+	WS2UI_API FString SecondaryWeaponStateText(const FString& Name, float CooldownLeft, bool bReady);
+	/** 0..1 readiness fill of the secondary slot bar. */
+	WS2UI_API float SecondaryWeaponCharge(float CooldownLeft, float CooldownLength, bool bReady);
 }
 
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
@@ -135,6 +145,7 @@ private:
 	TSharedPtr<SBox> LayoutAdrenalineBar;
 	TSharedPtr<SBox> LayoutLevelRow;
 	TSharedPtr<SBox> LayoutWeaponRow;
+	TSharedPtr<SBox> LayoutSecondaryRow;
 	mutable double NextLayoutTrace = 0.0;
 
 	TArray<TSharedPtr<SButton>> ShopPurchaseButtons;

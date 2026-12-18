@@ -652,6 +652,17 @@ namespace WS2::CombatReport
 	}
 }
 
+/** Readiness of the first occupied secondary weapon slot for the HUD. */
+struct FWS2SecondaryWeaponHud
+{
+	FString Name;
+	FName Id = NAME_None;
+	int32 Tier = INDEX_NONE;
+	float CooldownLeft = 0.f;
+	float CooldownLength = 0.f;
+	bool bReady = false;
+};
+
 /** Snapshot both the simulation and the Slate HUD read from. */
 struct FWS2RunState
 {
@@ -697,6 +708,12 @@ struct FWS2RunState
 	FName PresentedWeaponId = NAME_None;
 	int32 DartRounds = INDEX_NONE;
 	float DartReloadLeft = 0.f;
+	FString SecondaryWeaponName;
+	FName SecondaryWeaponId = NAME_None;
+	int32 SecondaryWeaponTier = INDEX_NONE;
+	float SecondaryCooldownLeft = 0.f;
+	float SecondaryCooldownLength = 0.f;
+	bool bSecondaryWeaponReady = false;
 	FString Status = TEXT("");
 	FString HeroName = TEXT("Leonidas");
 	FWS2AbilityHudState Ability;

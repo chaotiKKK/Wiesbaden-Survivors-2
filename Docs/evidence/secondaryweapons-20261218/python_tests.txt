@@ -1,0 +1,6 @@
+python -m unittest Tools.test_release_flow Tools.test_asset_pipeline Tools.test_lan_tools Tools.test_update_delta Tools.test_android_update_install
+..............................................................................
+----------------------------------------------------------------------
+Ran 208 tests in 11.227s
+
+OK

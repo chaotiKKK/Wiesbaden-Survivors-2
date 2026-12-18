@@ -1,3 +1,49 @@
+## Nach 1.1.43: Zweitwaffen im Laden und HUD (18. Dezember 2026)
+
+Der Laden zeigt Schaden, Abklingzeit und Wirkung von Zweitwaffen jetzt
+vollständig und mit Ausbauvergleich. Das HUD hat eine eigene Zeile für den
+Zweitwaffen-Slot mit Name, „Bereit“ bzw. Restsekunden und Abklingzeitbalken.
+Details und Belege: [Docs/SecondaryWeapons-20261218.md](Docs/SecondaryWeapons-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen offen; 2 (Laserzirkel-Bögen) erledigt; 3 (Koop-Zugang)
+  umgesetzt und belegt, echte Zwei-Geräte-Abnahme offen; 4 (kleinere/Delta-
+  Updates) umgesetzt und belegt, echte Android-In-App-Abnahme und echter
+  Delta-Upload offen; 5 (Zweitwaffen im Laden/HUD) umgesetzt und belegt,
+  gerenderte Sichtprüfung und der Ausbau um 2–3 weitere Zweitwaffen offen;
+  6 (Statusanzeigen barrierefrei), 7 (Leistung/Qualitätsstufen),
+  8 (Einstieg/Wiedereinstieg), 9 (Brandmauer-Mod) und 10 (Audio-Feinschliff)
+  bleiben offen.
+- `WS2HudStyle::WeaponOfferKind`/`WeaponOfferEffect` (`WS2Hud.h/.cpp`):
+  heldengebundene neue Waffe = `ZWEITWAFFE · STUFE n`, Ausbau mit
+  `Schaden alt → neu · Takt alt → neu s`, neue Waffe mit Schaden/Takt und
+  `Wirkung: <Art> · ...` aus den Waffendaten (Giftblick z. B. `Gift 14/s für
+  3 s`). `GetShopCard` nutzt die Helfer generisch; keine Giftblick-Sonderzeile
+  mehr im HUD-Code.
+- `FWS2SecondaryWeaponHud` + `AWS2PlayerPawn::GetSecondaryWeaponHud`: erster
+  belegter Slot ab Index 1, Name/Id/Stufe, Restabklingzeit
+  (`GetCheckpointCooldown`), Balkenlänge (`GetAttackInterval`), bereit bei 0 s;
+  leerer Dart-Slot mit leerem Magazin meldet nicht bereit.
+- Koop: `FWS2CoopPlayer` und `FWS2RunState` tragen die Zweitwaffen-Felder;
+  `UpdateNetState` füllt sie, `BuildHudState` kopiert sie, `RefreshHudState`
+  übernimmt lokale Live-Werte nur bei gültigem Zweitwaffen-Slot, sonst
+  bleiben die replizierten Serverwerte.
+- HUD (`WS2Hud.cpp`): Zeile `ZWEITWAFFE · <Name> · Bereit` grün oder
+  `... · <x,y> s` orange plus 4-px-Balken (grün bereit, orange ladend,
+  Füllung `1 - Rest/Laenge`), ohne Zweitwaffe ausgeblendet; mobil 20-px-Text
+  mit Umbruch; Layout-Trace zusätzlich `secondaryRow=`.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK`; Automation 130/130 `Success`, 0
+  `Fail` inkl. neu `WS2.Gameplay.SecondaryWeapon.HudState` und
+  `WS2.Gameplay.SecondaryWeapon.HudSnapshot` sowie erweitertem
+  `WS2.UI.Shop.RankFive`; Python 208 Tests OK; `git diff --check` grün;
+  `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`. Belege:
+  `Docs/evidence/secondaryweapons-20261218/`.
+- Grenzen: keine gerenderte HUD-Sichtprüfung und kein Zwei-Geräte-LAN-Lauf
+  mit sichtbarem HUD in diesem Lauf; 2–3 weitere heldengebundene Zweitwaffen
+  bleiben offen (eigenes Modell/Icon/Audio, fünf Stufen, Balance- und
+  Muzzle-Proof-Abgleich nötig, siehe Doku); Tag `v1.1.43`,
+  `Dist/Release-1.1.43` und veröffentlichte Pakete unberührt.
+
 ## Nach 1.1.43: Kleinere und zuverlässigere Updates (18. Dezember 2026)
 
 Windows-Updates können jetzt als kleineres Delta-Paket geladen werden,

@@ -85,15 +85,27 @@ namespace
 		return FString::Printf(TEXT("%d,%d s"), Tenths / 10, Tenths % 10);
 	}
 
-	FString DescribeWeaponOffer(const WS2::FWeaponTier& Tier, const WS2::FWeaponTier* Current)
+	FString FormatGermanFloat(float Value, int32 Decimals)
 	{
-		const FString Seconds = FormatCooldown(Tier.Cooldown);
-		if (Current)
-		{
-			return FString::Printf(TEXT("Basisschaden %.0f auf %.0f\nTakt %s auf %s s"),
-				Current->Damage, Tier.Damage, *FormatCooldown(Current->Cooldown), *Seconds);
-		}
-		return FString::Printf(TEXT("%.0f Basisschaden  ·  %s s Takt"), Tier.Damage, *Seconds);
+		FString Text;
+		if (Decimals <= 0) Text = FString::Printf(TEXT("%.0f"), Value);
+		else if (Decimals == 1) Text = FString::Printf(TEXT("%.1f"), Value);
+		else Text = FString::Printf(TEXT("%.2f"), Value);
+		Text.ReplaceInline(TEXT("."), TEXT(","));
+		return Text;
+	}
+
+	FString WeaponKindLabel(const FString& Kind)
+	{
+		if (Kind == TEXT("melee")) return TEXT("Nahkampf");
+		if (Kind == TEXT("aura")) return TEXT("Aura");
+		if (Kind == TEXT("hitscan")) return TEXT("Strahl");
+		if (Kind == TEXT("stream")) return TEXT("Wasserstrahl");
+		if (Kind == TEXT("cone")) return TEXT("Kegel");
+		if (Kind == TEXT("chain")) return TEXT("Kettenblitz");
+		if (Kind == TEXT("projectile")) return TEXT("Geschoss");
+		if (Kind == TEXT("charge")) return TEXT("Ladung");
+		return Kind;
 	}
 
 	FString DescribeItemOffer(const WS2::FItemDef& Item, const WS2::FDatabase& Db)
@@ -534,6 +546,115 @@ FString WS2HudStyle::WeaponCardKind(int32 OfferTier, int32 CurrentWeaponTier)
 		: FString::Printf(TEXT("WAFFE · STUFE %d"), OfferTier + 1);
 }
 
+FString WS2HudStyle::WeaponOfferKind(const WS2::FWeaponDef& Weapon, int32 OfferTier, int32 CurrentWeaponTier, bool bSynergyWeapon)
+{
+	if (CurrentWeaponTier == INDEX_NONE && !Weapon.RequiredHero.IsEmpty())
+	{
+		return FString::Printf(TEXT("ZWEITWAFFE · STUFE %d"), OfferTier + 1);
+	}
+	if (bSynergyWeapon && CurrentWeaponTier == INDEX_NONE)
+	{
+		return FString::Printf(TEXT("STUFE %d · PASSEND"), OfferTier + 1);
+	}
+	return WeaponCardKind(OfferTier, CurrentWeaponTier);
+}
+
+FString WS2HudStyle::WeaponOfferEffect(const WS2::FWeaponDef& Weapon, int32 OfferTier, int32 CurrentWeaponTier)
+{
+	if (!Weapon.Tiers.IsValidIndex(OfferTier))
+	{
+		return FString();
+	}
+	const WS2::FWeaponTier& Tier = Weapon.Tiers[OfferTier];
+	const WS2::FWeaponTier* Current = Weapon.Tiers.IsValidIndex(CurrentWeaponTier) ? &Weapon.Tiers[CurrentWeaponTier] : nullptr;
+	FString Text;
+	if (Current)
+	{
+		Text = FString::Printf(TEXT("Schaden %.0f → %.0f  ·  Takt %s → %s s"),
+			Current->Damage, Tier.Damage, *FormatGermanFloat(Current->Cooldown, 2), *FormatGermanFloat(Tier.Cooldown, 2));
+	}
+	else
+	{
+		Text = FString::Printf(TEXT("%sSchaden %.0f  ·  Takt %s s"),
+			Weapon.RequiredHero.IsEmpty() ? TEXT("") : TEXT("Zweitwaffe: "),
+			Tier.Damage, *FormatGermanFloat(Tier.Cooldown, 2));
+	}
+	TArray<FString> Effects;
+	if (!Weapon.Kind.IsEmpty())
+	{
+		Effects.Add(FString::Printf(TEXT("Wirkung: %s"), *WeaponKindLabel(Weapon.Kind)));
+	}
+	if (Weapon.Id == TEXT("giftblick"))
+	{
+		Effects.Add(FString::Printf(TEXT("Gift %.0f/s für 3 s"), Tier.Burn));
+	}
+	else if (Tier.Burn > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Brand %.0f/s"), Tier.Burn));
+	}
+	if (Tier.Slow > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Verlangsamt %.0f %% für %s s"), Tier.Slow * 100.f, *FormatGermanFloat(Tier.SlowTime, 1)));
+	}
+	if (Tier.Stun > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Betäubt %s s"), *FormatGermanFloat(Tier.Stun, 1)));
+	}
+	if (Tier.Chain > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Kette auf %.0f Ziele"), Tier.Chain));
+	}
+	if (Tier.Pellets > 1)
+	{
+		Effects.Add(FString::Printf(TEXT("%d Projektile"), Tier.Pellets));
+	}
+	if (Tier.Pierce > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Durchschlag %.0f"), Tier.Pierce));
+	}
+	if (Tier.Lifesteal > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Heilt %.0f"), Tier.Lifesteal));
+	}
+	if (Tier.Knockback > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Rückstoß %.0f"), Tier.Knockback));
+	}
+	if (Tier.BlastRadius > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Fläche %.0f"), Tier.BlastRadius));
+	}
+	if (Tier.Heal > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Heilung %.0f"), Tier.Heal));
+	}
+	if (!Effects.IsEmpty())
+	{
+		Text += TEXT("\n") + FString::Join(Effects, TEXT(" · "));
+	}
+	return Text;
+}
+
+FString WS2HudStyle::SecondaryWeaponStateText(const FString& Name, float CooldownLeft, bool bReady)
+{
+	const FString DisplayName = Name.IsEmpty() ? FString(TEXT("-")) : Name;
+	if (bReady || CooldownLeft <= 0.f)
+	{
+		return DisplayName + TEXT(" · Bereit");
+	}
+	const int32 Tenths = FMath::CeilToInt(FMath::Max(0.f, CooldownLeft) * 10.f);
+	return FString::Printf(TEXT("%s · %d,%d s"), *DisplayName, Tenths / 10, Tenths % 10);
+}
+
+float WS2HudStyle::SecondaryWeaponCharge(float CooldownLeft, float CooldownLength, bool bReady)
+{
+	if (bReady || CooldownLength <= 0.f)
+	{
+		return 1.f;
+	}
+	return 1.f - FMath::Clamp(CooldownLeft / CooldownLength, 0.f, 1.f);
+}
+
 void SWS2Hud::AddMaterialFlight(FVector2D ViewportPosition, int32 Amount)
 {
 	if (MaterialFlights.Num() == MaxMaterialFlights)
@@ -937,13 +1058,13 @@ void SWS2Hud::WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeom
 	const FVector2D RootSize = RootGeometry.GetAbsoluteSize();
 	const FString Line = FString::Printf(
 		TEXT("HUD LAYOUT root=%.2f,%.2f,%.2f,%.2f dpi=%.3f window=%.1f,%.1f card=%s dodgeRow=%s dodgeBar=%s ")
-		TEXT("adrenalineRow=%s adrenalineBar=%s levelRow=%s weaponRow=%s time=%.6f\n"),
+		TEXT("adrenalineRow=%s adrenalineBar=%s levelRow=%s weaponRow=%s secondaryRow=%s time=%.6f\n"),
 		RootPosition.X, RootPosition.Y, RootSize.X, RootSize.Y,
 		RootGeometry.GetAccumulatedLayoutTransform().GetScale(),
 		WindowOrigin.X, WindowOrigin.Y,
 		*Rect(LayoutCard), *Rect(LayoutDodgeRow), *Rect(LayoutDodgeBar),
 		*Rect(LayoutAdrenalineRow), *Rect(LayoutAdrenalineBar),
-		*Rect(LayoutLevelRow), *Rect(LayoutWeaponRow), FPlatformTime::Seconds());
+		*Rect(LayoutLevelRow), *Rect(LayoutWeaponRow), *Rect(LayoutSecondaryRow), FPlatformTime::Seconds());
 	FFileHelper::SaveStringToFile(Line, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
 		&IFileManager::Get(), EFileWrite::FILEWRITE_Append);
 }
@@ -1203,14 +1324,51 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 										? FLinearColor(1.f, 0.57f, 0.19f) : FLinearColor(0.82f, 0.16f, 0.25f); })
 									.Percent_Lambda([this] {
 										if (!State.IsValid()) { return 0.f; }
-										return State->DartReloadLeft > 0.f
+																				return State->DartReloadLeft > 0.f
 											? 1.f - FMath::Clamp(State->DartReloadLeft / WS2Dart::ReloadSeconds, 0.f, 1.f)
 											: FMath::Clamp(static_cast<float>(State->DartRounds) / WS2Dart::MagazineSize, 0.f, 1.f);
 									})
 								]
 							]
 						]
-				)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 2.f)
+						[
+							SAssignNew(LayoutSecondaryRow, SBox)
+							[
+								SNew(SVerticalBox)
+								.Visibility_Lambda([this] { return State.IsValid() && State->SecondaryWeaponTier != INDEX_NONE
+									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
+								[
+									SNew(STextBlock)
+									.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 11.f); })
+									.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->bSecondaryWeaponReady
+										? FLinearColor(0.54f, 0.93f, 0.68f) : FLinearColor(1.f, 0.70f, 0.37f); })
+									.AutoWrapText(bMobileLayout)
+									.Text_Lambda([this] {
+										if (!State.IsValid()) { return FText::GetEmpty(); }
+										return FText::FromString(TEXT("ZWEITWAFFE · ") + WS2HudStyle::SecondaryWeaponStateText(
+											State->SecondaryWeaponName, State->SecondaryCooldownLeft, State->bSecondaryWeaponReady));
+									})
+								]
+								+ SVerticalBox::Slot().AutoHeight()
+								[
+									SNew(SBox).HeightOverride(4.f)
+									[
+										SNew(SProgressBar)
+										.FillImage(WS2InterfaceStyle::ProgressFill())
+										.FillColorAndOpacity_Lambda([this] { return State.IsValid() && State->bSecondaryWeaponReady
+											? FLinearColor(0.35f, 0.86f, 0.58f) : FLinearColor(1.f, 0.57f, 0.19f); })
+										.Percent_Lambda([this] {
+											if (!State.IsValid()) { return 0.f; }
+											return WS2HudStyle::SecondaryWeaponCharge(
+												State->SecondaryCooldownLeft, State->SecondaryCooldownLength, State->bSecondaryWeaponReady);
+										})
+									]
+								]
+							]
+						]
+					)
 			]
 		]
 
@@ -2546,29 +2704,15 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 			{
 				Card.Rank = Offer.Tier + 1;
 				Card.Portrait = WeaponPortrait(FName(*Offer.Id));
-				Card.Kind = FText::FromString(WS2HudStyle::WeaponCardKind(Offer.Tier, Offer.CurrentWeaponTier));
-				if (Offer.bSynergyWeapon && Offer.CurrentWeaponTier == INDEX_NONE)
-				{
-					Card.Kind = FText::FromString(FString::Printf(TEXT("STUFE %d · PASSEND"), Offer.Tier + 1));
-				}
+				Card.Kind = FText::FromString(WS2HudStyle::WeaponOfferKind(
+					WS2::FWeaponDef{}, Offer.Tier, Offer.CurrentWeaponTier, Offer.bSynergyWeapon));
 				if (const WS2::FWeaponDef* Weapon = Db.FindWeapon(Offer.Id))
 				{
 					Card.Title = FText::FromString(Weapon->Name);
-					if (!Weapon->RequiredHero.IsEmpty() && Offer.CurrentWeaponTier == INDEX_NONE)
-					{
-						Card.Kind = FText::FromString(FString::Printf(TEXT("ZWEITWAFFE · STUFE %d"), Offer.Tier + 1));
-					}
+					Card.Kind = FText::FromString(WS2HudStyle::WeaponOfferKind(*Weapon, Offer.Tier, Offer.CurrentWeaponTier, Offer.bSynergyWeapon));
 					if (Offer.Effect.IsEmpty() && Weapon->Tiers.IsValidIndex(Offer.Tier))
 					{
-						const WS2::FWeaponTier& Tier = Weapon->Tiers[Offer.Tier];
-						const WS2::FWeaponTier* Current = Weapon->Tiers.IsValidIndex(Offer.CurrentWeaponTier)
-							? &Weapon->Tiers[Offer.CurrentWeaponTier] : nullptr;
-						FString Effect = DescribeWeaponOffer(Tier, Current);
-						if (Weapon->Id == TEXT("giftblick"))
-						{
-							Effect += FString::Printf(TEXT("\nGift %.0f/s für 3 s"), Tier.Burn);
-						}
-						Card.Effect = FText::FromString(Effect);
+						Card.Effect = FText::FromString(WS2HudStyle::WeaponOfferEffect(*Weapon, Offer.Tier, Offer.CurrentWeaponTier));
 					}
 				}
 			}

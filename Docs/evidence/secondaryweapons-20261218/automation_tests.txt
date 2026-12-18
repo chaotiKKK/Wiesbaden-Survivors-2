@@ -1,0 +1,15 @@
+Automation RunTests WS2. (Build/automation_secondary.log)
+Tests performed: 130 success, 0 fail
+
+Secondary/Shop/Balance tests:
+Test Completed. Result={Success} Name={HeroWeapons} Path={WS2.Gameplay.Merchant.HeroWeapons}
+Test Completed. Result={Success} Name={HudSnapshot} Path={WS2.Gameplay.SecondaryWeapon.HudSnapshot}
+Test Completed. Result={Success} Name={HudState} Path={WS2.Gameplay.SecondaryWeapon.HudState}
+Test Completed. Result={Success} Name={RankFive} Path={WS2.UI.Shop.RankFive}
+Test Completed. Result={Success} Name={SylviaGiftblick} Path={WS2.Gameplay.Merchant.SylviaGiftblick}
+Test Completed. Result={Success} Name={TtkWindows} Path={WS2.Balance.TtkWindows}
+Test Completed. Result={Success} Name={WeaponPriceBands} Path={WS2.Gameplay.Merchant.WeaponPriceBands}
+
+Queue:
+[2026.12.18-04.22.08:110][610]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 130 tests performed.
+[2026.12.18-04.22.08:123][611]LogExit: Display: **** TestExit: Automation Test Queue Empty ****
