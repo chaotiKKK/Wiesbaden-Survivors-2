@@ -1,0 +1,39 @@
+Brandmauer HUD-Screenshot-Proof (18. Dezember 2026)
+Gerendertes Editor-Spiel, D3D12 SM6, 1920x1080, NVIDIA GeForce RTX 5070 Laptop GPU.
+
+[PASS] brandmauer_cdu: png_1920x1080
+[PASS] brandmauer_cdu: clean_engine_exit
+[PASS] brandmauer_cdu: hardware_gpu
+[PASS] brandmauer_cdu: mod_hero_joined
+[PASS] brandmauer_cdu: mod_run_innenstadt
+[PASS] brandmauer_cdu: fallback_sprite_trace
+[PASS] brandmauer_cdu: hud_capture
+[PASS] brandmauer_cdu: screenshot_taken_1920x1080
+[PASS] brandmauer_cdu: weapon_row_layout
+[PASS] brandmauer_cdu: icon_color_dominance
+  Datei: Docs/evidence/brandmauer-20261218/hud_screenshots/brandmauer_cdu_hud_1920x1080.png (1920x1080, 2379843 Bytes, SHA-256 19410f961ed6aecdf85f6c622d23cab5505b98d6c4facfd600c12abb67ac9567)
+  HUD: Held=CDU-Überläufer, Waffe=Ordnungsgewehr; Fallback=T_WS2Starter_sniper, tint=0.92,0.30,0.34; Trace fallback=1
+  Icon-Bereich: bbox=(320, 352, 344, 365), Mittelwert RGB=(70.9, 44.8, 50.9), erwartete Dominanz=R>G,B
+
+[PASS] brandmauer_afd: png_1920x1080
+[PASS] brandmauer_afd: clean_engine_exit
+[PASS] brandmauer_afd: hardware_gpu
+[PASS] brandmauer_afd: mod_hero_joined
+[PASS] brandmauer_afd: mod_run_innenstadt
+[PASS] brandmauer_afd: fallback_sprite_trace
+[PASS] brandmauer_afd: hud_capture
+[PASS] brandmauer_afd: screenshot_taken_1920x1080
+[PASS] brandmauer_afd: weapon_row_layout
+[PASS] brandmauer_afd: icon_color_dominance
+  Datei: Docs/evidence/brandmauer-20261218/hud_screenshots/brandmauer_afd_hud_1920x1080.png (1920x1080, 2349376 Bytes, SHA-256 99ce32cbd78c2416d67ae3fbab439f83466f4c2c733da02d15d61aafb8f86dae)
+  HUD: Held=AfD-Defender, Waffe=Schildstoß; Fallback=T_WS2Starter_wrench, tint=0.31,0.68,0.90; Trace fallback=1
+  Icon-Bereich: bbox=(320, 352, 360, 368), Mittelwert RGB=(50.8, 93.2, 110.2), erwartete Dominanz=B>G>R
+
+Sichtprüfung am gerenderten Bild (beide Vollbilder und HUD-Karten geöffnet):
+- brandmauer_cdu: HUD-Karte oben links zeigt "CDU-Überläufer" und "WAFFE Ordnungsgewehr". Rechts in der Waffenzeile steht das Sniper-Fallback-Symbol dunkelrot getönt; die roten Pixel überwiegen (Mittelwert R=70.9, G=44.8, B=50.9).
+- brandmauer_afd: HUD-Karte oben links zeigt "AfD-Defender" und "WAFFE Schildstoß". Rechts in der Waffenzeile steht das vorhandene Wrench-Symbol blau getönt; die blauen Pixel überwiegen (Mittelwert R=50.8, G=93.2, B=110.2).
+- In beiden Vollbildern ist die Waffenzeile vollständig sichtbar. Das Mod-Overlay "FIKTIVES SZENARIO / 01 AUSZÄHLUNG" überlappt nur die obere Kartenkante, nicht die Waffenzeile oder das Icon.
+- Die Sniper-Quelle ist dunkel; das Icon erscheint deshalb dunkelrot statt hellrot, bleibt aber klar rot getönt und als Gewehr erkennbar.
+- Kein Screenshot einer normalen Waffe in diesem Proof; die Logs zeigen für spätere normale Waffen im Shop jedoch fallback=0 tint=1.00,1.00,1.00.
+
+ALL_CHECKS_PASS

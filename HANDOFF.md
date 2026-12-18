@@ -3,8 +3,8 @@
 Punkt 9 der Verbesserungsliste ist umgesetzt und belegt. Beide
 Brandmauer-Startwaffen haben fünf Stufen, eigene Audio-Cues, vorhandene
 Meshes/Texturen mit klarer Farbkennzeichnung (ohne neue Binär-Assets), sind im
-Laden/HUD angebunden und mit Automation, Headless-Proof, Mündungs-Proof und
-Android-ARM64-Paket geprüft. Details und Belege:
+Laden/HUD angebunden und mit Automation, Headless-Proof, Mündungs-Proof,
+HUD-Screenshot-Proof und Android-ARM64-Paket geprüft. Details und Belege:
 [Docs/Brandmauer-20261218.md](Docs/Brandmauer-20261218.md).
 
 - **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
@@ -17,9 +17,10 @@ Android-ARM64-Paket geprüft. Details und Belege:
   7 (Leistung/Qualitätsstufen) umgesetzt und belegt, echte Laptop-/Telefon-
   messungen offen; 8 (Einstieg/Wiedereinstieg) umgesetzt und belegt,
   gerenderte Sichtprüfung offen; 9 (Brandmauer-Mod) umgesetzt und belegt,
-  echte Geräte-/LAN-/Sichtprüfung offen; 10 (Audio-Feinschliff) umgesetzt und
-  belegt, echte Geräte-/Hörabnahme offen. Damit ist die Liste fachlich
-  abgeschlossen; offen bleiben nur die unten genannten Geräte-/LAN-Grenzen.
+  HUD-Fallback-Sichtprüfung per Screenshot erledigt, Geräte-/LAN-Abnahme offen;
+  10 (Audio-Feinschliff) umgesetzt und belegt, echte Geräte-/Hörabnahme offen.
+  Damit ist die Liste fachlich abgeschlossen; offen bleiben nur die unten
+  genannten Geräte-/LAN-Grenzen.
 - **Daten und Balance:** `weapons.json` hat für `brandmauer_schildstoss` und
   `brandmauer_ordnungsgewehr` fünf Tiers (0..4, bereits seit 1.1.36)
   einschließlich Preis-, Schadens-, `arc/stun/knock`- bzw.
@@ -35,6 +36,16 @@ Android-ARM64-Paket geprüft. Details und Belege:
   `T_WS2Starter_wrench`/`T_WS2Starter_sniper` mit 70-%-Katalogfarben-Tint und
   Trace `WEAPON HUD SPRITE ... fallback=1 tint=...`; normale Waffen bleiben
   weiß. Keine neuen PNG-/`.uasset`-Dateien.
+- **HUD-Screenshot-Proof (18. Dezember 2026):** Gerenderte Editor-Läufe
+  (D3D12 SM6, 1920×1080, NVIDIA GeForce RTX 5070 Laptop GPU, isoliertes
+  `-UserDir`) mit `-ws2brandmauer=2`, `-ws2brandmauerhero=brandmauer_cdu`
+  bzw. `brandmauer_afd`, `-ws2hudshot=<Pfad>` und `-ws2weaponvisualtrace`.
+  Beide enden in `innenstadt`, Welle 1, Exit 0, `HUD CAPTURE` 1920×1080 und
+  `WEAPON HUD SPRITE ... fallback=1`: CDU zeigt `Ordnungsgewehr` mit dunkelrot
+  getöntem Sniper-Symbol (`tint=0.92,0.30,0.34`), AfD zeigt `Schildstoß` mit
+  blau getöntem Wrench-Symbol (`tint=0.31,0.68,0.90`). Sichtprüfung an beiden
+  Vollbildern und HUD-Ausschnitten erledigt; `ALL_CHECKS_PASS`. Belege:
+  `Docs/evidence/brandmauer-20261218/hud_screenshots/`.
 - **Laden/Aufstieg/Effekte:** Heldengating, Shop-Labels `Schildstoß`/
   `Ordnungsgewehr`, echte Aufstiege T1..T5, Händler-T5 erst ab Welle 16 (nicht
   Welle 15), Schildstoß-Feuern mit Arc/Treffer/Stun/Knockback und
@@ -66,10 +77,12 @@ Android-ARM64-Paket geprüft. Details und Belege:
   Client-Darstellung (nur Automation `WS2.Brandmauer.ClientPresentation` in
   `WS2BrandmauerModelTest.cpp`; Loopback-Proof deckt Brandmauer nicht ab).
   Android-APK nicht auf echtem ARM64-Gerät/Emulator installiert oder gespielt.
-  HUD-Fallback-Icons/Tints nicht als Screenshot gesichtet (nur Helfer/Tint/
-  Textur-Laden automatisiert). Kein hörbarer Audio-Beleg und kein Headless-
-  Hörbeleg (`-nosound`). Schildstoß nutzt absichtlich vorhandenes Wrench-Mesh
-  und Fallback statt neuer Binär-Assets. Tag `v1.1.43`, `Dist/Release-1.1.43`
+  HUD-Fallback-Icons/Tints sind für beide Mod-Helden per Screenshot im
+  gerenderten Editor-Spiel gesichtet; ein LAN-Client- oder Android-Screenshot
+  sowie ein Normalwaffen-Screenshot bleiben offen. Kein hörbarer Audio-Beleg
+  und kein Headless-Hörbeleg (`-nosound`). Schildstoß nutzt absichtlich
+  vorhandenes Wrench-Mesh und Fallback statt neuer Binär-Assets. Tag `v1.1.43`,
+  `Dist/Release-1.1.43`
   und veröffentlichte Pakete blieben unberührt.
 
 ## Nach 1.1.43: Audio-Feinschliff (18. Dezember 2026)

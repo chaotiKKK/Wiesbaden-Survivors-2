@@ -3,8 +3,10 @@
 Punkt 9 der Verbesserungsliste ist umgesetzt und belegt. Beide
 Brandmauer-Startwaffen haben fünf Stufen, sind im Laden und HUD angebunden,
 spielen ihre eigenen Audio-Cues, nutzen vorhandene Meshes/Texturen mit
-Farbkennzeichnung und sind mit Automation, Headless-Proof, Mündungs-Proof und
-Android-ARM64-Paket geprüft. Der frühere Blocker „braucht
+Farbkennzeichnung und sind mit Automation, Headless-Proof, Mündungs-Proof,
+HUD-Screenshot-Proof und Android-ARM64-Paket geprüft. Die HUD-Fallback-Icons
+und Tints wurden dafür im gerenderten Editor-Spiel für beide Mod-Helden per
+Screenshot gesichtet. Der frühere Blocker „braucht
 Modelle/Icons/Audio“ war kein fehlendes Pflicht-Asset: Das Ordnungsgewehr hat
 ein eigenes Mesh und beide Waffen eigene synthetische Cues; für die Icons gibt
 es im Projekt den vorhandenen Starter-Textur-Fallback mit Katalogfarbe. Neue
@@ -50,6 +52,38 @@ Binär-Assets wurden nicht angelegt.
   (`WeaponFallbackIconId` leer). Trace:
   `WEAPON HUD SPRITE id=... asset=... fallback=1 tint=...`.
   Es wurden keine neuen PNG- oder `.uasset`-Dateien angelegt.
+
+## Screenshot-Proof HUD-Fallback
+
+Die Fallback-Symbole und Tints wurden im gerenderten Editor-Spiel (`-game
+-RenderOffscreen -d3d12 -sm6`, 1920×1080, NVIDIA GeForce RTX 5070 Laptop GPU,
+isoliertes `-UserDir`) mit dem vorhandenen Aufnahme-Haken
+`-ws2hudshot=<absoluter Pfad>` und `-ws2weaponvisualtrace` für beide
+Mod-Helden geprüft. Beide Läufe endeten in `innenstadt`, Welle 1, mit Exit 0,
+`HUD CAPTURE ... viewport=1920x1080 wave=1` und `Tracing Screenshot ... taken
+with size: 1920 x 1080`; die Screenshots zeigen jeweils die vollständige obere
+linke HUD-Karte mit der Waffenzeile.
+
+- **`brandmauer_cdu`:** Das HUD zeigt `CDU-Überläufer` und `WAFFE
+  Ordnungsgewehr`. Trace: `WEAPON HUD SPRITE id=brandmauer_ordnungsgewehr
+  asset=/Game/Art/Weapons/Starter/T_WS2Starter_sniper.T_WS2Starter_sniper
+  fallback=1 tint=0.92,0.30,0.34`. Der Screenshot zeigt das Sniper-Symbol
+  dunkelrot getönt; die farbigen Bildpunkte im Icon-Bereich sind rotdominant
+  (Mittelwert RGB 70,9/44,8/50,9). Das Quell-Symbol ist dunkel, deshalb
+  erscheint das Icon dunkelrot statt hellrot.
+- **`brandmauer_afd`:** Das HUD zeigt `AfD-Defender` und `WAFFE Schildstoß`.
+  Trace: `WEAPON HUD SPRITE id=brandmauer_schildstoss
+  asset=/Game/Art/Weapons/Starter/T_WS2Starter_wrench.T_WS2Starter_wrench
+  fallback=1 tint=0.31,0.68,0.90`. Der Screenshot zeigt das vorhandene
+  Wrench-Symbol blau getönt; die farbigen Bildpunkte sind blaudominant
+  (Mittelwert RGB 50,8/93,2/110,2).
+- **Einordnung:** In beiden Vollbildern ist die Waffenzeile vollständig
+  sichtbar. Das Mod-Overlay `FIKTIVES SZENARIO / 01 AUSZÄHLUNG` überlappt nur
+  die obere Kante der HUD-Karte, nicht die Waffenzeile oder das Icon. Belege:
+  `Docs/evidence/brandmauer-20261218/hud_screenshots/` (Vollbilder
+  `brandmauer_cdu_hud_1920x1080.png` und `brandmauer_afd_hud_1920x1080.png`,
+  HUD-Karten, dreifach vergrößerte Waffenzeilen-Ausschnitte,
+  `hud_screenshot_trace.txt` und `hud_screenshot_check.txt`).
 
 ## Laden, Aufstieg und Effekte
 
@@ -106,6 +140,14 @@ Melee) und `idx=44 brandmauer_ordnungsgewehr fired=1` (eigenes Mesh,
   `SM_WS2Starter_brandmauer_ordnungsgewehr` rot), `WEAPON MATRIX fired=225/225`
   und im `weapon_matrix.json` je 225/225 sowie 10/10 gefeuerte
   Brandmauer-Stufenzeilen (beide Waffen, T1..T5).
+- **HUD-Screenshot-Proof:** Gerenderte Editor-Läufe (D3D12 SM6, 1920×1080,
+  NVIDIA GeForce RTX 5070 Laptop GPU, isoliertes `-UserDir`) mit
+  `-ws2brandmauer=2`, `-ws2brandmauerhero=brandmauer_cdu` bzw.
+  `brandmauer_afd`, `-ws2hudshot=<Pfad>`, `-ws2hudlayout=<Pfad>` und
+  `-ws2weaponvisualtrace` → Exit 0, `HUD CAPTURE` 1920×1080 Welle 1,
+  `WEAPON HUD SPRITE ... fallback=1 tint=...` für beide Waffen;
+  Sichtprüfung der zwei Vollbilder und Ausschnitte bestanden
+  (`ALL_CHECKS_PASS`). Details im Abschnitt „Screenshot-Proof HUD-Fallback“.
 - **Android-ARM64-APK:** `python -B Tools/package_android.py --out
   Build/brandmauer_proof/android --ue-root D:/Epic-Unreal/UE_5.9
   --architecture arm64 --configuration Shipping --texture-format ETC2` →
@@ -141,6 +183,9 @@ Alle Belege liegen unter `Docs/evidence/brandmauer-20261218/`:
 - `check_wave_balance.txt`
 - `headless_brandmauer.txt`, `weapon_matrix_cdu.json`,
   `weapon_matrix_afd.json`
+- `hud_screenshots/`: Vollbilder (`brandmauer_cdu_hud_1920x1080.png`,
+  `brandmauer_afd_hud_1920x1080.png`), HUD-Karten, Waffenzeilen-Ausschnitte,
+  `hud_screenshot_trace.txt`, `hud_screenshot_check.txt`, `docs_check.txt`
 - `android_package.txt`, `android-package.json`
 - `build_and_docs.txt`
 
@@ -156,11 +201,12 @@ Alle Belege liegen unter `Docs/evidence/brandmauer-20261218/`:
   aber nicht auf einem echten ARM64-Gerät oder Emulator installiert und
   gespielt. Der frühere Emulatorlauf in `Docs/Release-1.1.43.md` bezog sich auf
   einen älteren Paketstand.
-- **Gerenderte Sichtprüfung:** Die HUD-Fallback-Symbole und Tints sind über
-  reine Helfer, Textur-/Tint-Laden und Automation geprüft, aber nicht als
-  Screenshot gesichtet. Beim nächsten sichtbaren HUD-Lauf prüfen:
-  Schildstoß zeigt das Wrench-Symbol blau getönt, Ordnungsgewehr das
-  Sniper-Symbol rot getönt, und normale Waffen bleiben ungetönt.
+- **LAN-/Android-Sichtprüfung:** Die HUD-Sichtprüfung ist für beide
+  Mod-Helden im gerenderten Editor-Spiel per Screenshot erledigt (siehe
+  oben). Ein LAN-Client-Screenshot mit Mod-Helden-HUD und ein
+  Android-Screenshot bleiben offen. Normale Waffen bleiben laut Trace
+  (`fallback=0 tint=1.00,1.00,1.00`) ungetönt, wurden in diesem Proof aber
+  nicht als Screenshot gesichtet.
 - **Audio:** Keine hörbare Abnahme auf Gerät/Laptop und kein Headless-Hörbeleg
   (`-nosound`); geprüft sind Cue-Zuordnung und synthetische PCM-Varianten.
 - Der Schildstoß nutzt absichtlich das vorhandene Wrench-Mesh und den

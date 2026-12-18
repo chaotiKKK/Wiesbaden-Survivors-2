@@ -1,0 +1,10 @@
+$ git diff --check
+warning: in the working copy of 'Docs/Brandmauer-20261218.md', LF will be replaced by CRLF the next time Git touches it
+exit=0
+
+$ python Tools/package_windows_release.py --version 1.1.43 --check-docs
+PASS  docs  4 Dist artifacts match README.md, AGENTS.md, Docs\LAN_VALIDATION_RUNBOOK.md; 0 inline claims match
+DOC_ARTIFACTS_OK
+exit=0
+
+RESULT=PASS
