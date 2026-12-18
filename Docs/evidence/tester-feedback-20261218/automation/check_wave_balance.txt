@@ -1,0 +1,331 @@
+# Balance-Prüfung Wellen 1-20 (Formeln, Spawns, 20/60 Hz, Waffen)
+
+Dieses Werkzeug startet kein Unreal. Es prüft Kurven, Verbraucher, Daten und die Zeitunabhängigkeit. Ein echter Spiel-, Render- oder LAN-Test ist damit nicht belegt.
+
+## Wellen 1-3
+
+| Welle | Dauer | Picks | Health-Scale | Damage-Scale | Kontakt 3 s (20 Hz / 60 Hz) |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 20 s | 16 | 1.30x | 0.708x | 34.41 / 34.41 |
+| 2 | 25 s | 24 | 1.56x | 1.028x | 49.99 / 49.99 |
+| 3 | 30 s | 32 | 1.82x | 1.035x | 50.32 / 50.32 |
+
+Kontaktspalte: Schlurfer-Treffer pro Sekunde aus Welle 3, 3 s Körperkontakt, gleiche Formel wie `ApplyContactDamage(Enemy.Damage * Dt * 1.8)`. Verglichen werden 20 Hz und 60 Hz.
+
+## Volleys und Rüstung
+
+- Volley-Verbraucher im Quelltext: 3 (erwartet 3).
+- Rüstungs-Untergrenze: 15% des Treffers (Faktor 0.30 pro Rüstungspunkt).
+- Höchste Rüstung im Bestand: 22 (Gegner und Bosse; Rüstungswerte 0, 4, 5, 6, 7, 9, 10, 11, 12, 13, 16, 18, 20, 22).
+- Sirenen-Schuss Welle 20: 29.8 (23.2% von 128 HP).
+- Bolt Welle 20: 12.8 (10.0% von 128 HP).
+- Schützen-Salven in 19 s: 10 bei 20 Hz, 10 bei 60 Hz.
+
+## Rüstungs-Untergrenze: was 15 % genau ändern
+
+| Rüstung | Stufen mit 0 Schaden ohne Untergrenze | davon mit Untergrenze 0 | kleinster Treffer (roh → nachher) | größter Treffer (roh → nachher) |
+| ---: | ---: | ---: | --- | --- |
+| 0 | 0 | 0 | 1 → 1.09 | 72 → 72.3 |
+| 4 | 2 | 0 | 1 → 0.16 | 72 → 71.1 |
+| 5 | 2 | 0 | 1 → 0.16 | 72 → 70.8 |
+| 6 | 5 | 0 | 1 → 0.16 | 72 → 70.5 |
+| 7 | 5 | 0 | 1 → 0.16 | 72 → 70.2 |
+| 9 | 8 | 0 | 1 → 0.16 | 72 → 69.6 |
+| 10 | 16 | 0 | 1 → 0.16 | 72 → 69.3 |
+| 11 | 16 | 0 | 1 → 0.16 | 72 → 69.0 |
+| 12 | 18 | 0 | 1 → 0.16 | 72 → 68.7 |
+| 13 | 23 | 0 | 1 → 0.16 | 72 → 68.4 |
+| 16 | 33 | 0 | 1 → 0.16 | 72 → 67.5 |
+| 18 | 39 | 0 | 1 → 0.16 | 72 → 66.9 |
+| 20 | 46 | 0 | 1 → 0.16 | 72 → 66.3 |
+| 22 | 52 | 0 | 1 → 0.16 | 72 → 65.7 |
+
+240 Waffenstufen geprüft. Untergrenze wirkt gegen Rüstung 22 bei 64 Stufen:
+
+| Waffe | T | Treffer roh | ohne Untergrenze | mit 15% | Anteil am Treffer | DPS mit Untergrenze |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Kettenkanone | 0 | 1 | 0.00 | 0.16 | 15% | 1.49 |
+| Wirbelkanone | 0 | 1 | 0.00 | 0.16 | 15% | 0.34 |
+| Feuerwehrflammer | 0 | 2 | 0.00 | 0.26 | 15% | 2.15 |
+| Heilnadelwerfer | 0 | 2 | 0.00 | 0.26 | 15% | 1.72 |
+| Wirbelkanone | 1 | 2 | 0.00 | 0.26 | 15% | 0.57 |
+| Schrottkanone | 0 | 2 | 0.00 | 0.34 | 15% | 2.49 |
+| MP Rheingau | 0 | 2 | 0.00 | 0.34 | 15% | 1.88 |
+| Kettenkanone | 1 | 2 | 0.00 | 0.34 | 15% | 3.39 |
+| Schrotflinte | 0 | 3 | 0.00 | 0.42 | 15% | 1.61 |
+| Feuerwehrflammer | 1 | 3 | 0.00 | 0.42 | 15% | 3.83 |
+| Schallkanone | 0 | 3 | 0.00 | 0.42 | 15% | 0.84 |
+| Löschwasserstrahl | 0 | 3 | 0.00 | 0.42 | 15% | 1.41 |
+| Laserzirkel | 0 | 3 | 0.00 | 0.42 | 15% | 0.68 |
+| Heilnadelwerfer | 1 | 3 | 0.00 | 0.42 | 15% | 3.01 |
+| Wirbelkanone | 2 | 3 | 0.00 | 0.42 | 15% | 1.00 |
+| Dartpfeile | 0 | 3 | 0.00 | 0.42 | 15% | 2.11 |
+| Medi-Strahler | 0 | 3 | 0.00 | 0.50 | 15% | 1.12 |
+| Sporenwerfer | 0 | 3 | 0.00 | 0.50 | 15% | 0.63 |
+| Schrottkanone | 1 | 4 | 0.00 | 0.56 | 15% | 4.99 |
+| MP Rheingau | 1 | 4 | 0.00 | 0.58 | 15% | 3.44 |
+| Kettenkanone | 2 | 4 | 0.00 | 0.58 | 15% | 6.50 |
+| Schredder | 0 | 4 | 0.00 | 0.58 | 15% | 0.84 |
+| Nagelpistole | 0 | 4 | 0.00 | 0.58 | 15% | 2.66 |
+| Taubenschwarm | 0 | 4 | 0.00 | 0.63 | 15% | 3.06 |
+| RHEINGOLD-ORGEL | 0 | 4 | 0.00 | 0.65 | 15% | 3.98 |
+| Dienstpistole | 0 | 5 | 0.00 | 0.68 | 15% | 1.04 |
+| Schrotflinte | 1 | 5 | 0.00 | 0.68 | 15% | 3.39 |
+| Plasmawerfer | 0 | 5 | 0.00 | 0.68 | 15% | 0.75 |
+| Löschwasserstrahl | 1 | 5 | 0.00 | 0.68 | 15% | 2.42 |
+| Laserzirkel | 1 | 5 | 0.00 | 0.68 | 15% | 1.17 |
+| Teslaspule | 0 | 5 | 0.00 | 0.68 | 15% | 1.13 |
+| Wirbelkanone | 3 | 5 | 0.00 | 0.68 | 15% | 1.69 |
+| Dartpfeile | 1 | 5 | 0.00 | 0.68 | 15% | 3.57 |
+| Kettensäge | 0 | 5 | 0.00 | 0.75 | 15% | 4.16 |
+| Feuerwehrflammer | 2 | 5 | 0.00 | 0.76 | 15% | 7.61 |
+| Schallkanone | 1 | 5 | 0.00 | 0.76 | 15% | 1.69 |
+| Heilnadelwerfer | 2 | 5 | 0.00 | 0.76 | 15% | 5.85 |
+| NEROBERG-STURM | 0 | 5 | 0.00 | 0.76 | 15% | 1.38 |
+| Sternenbogen | 0 | 5 | 0.00 | 0.79 | 15% | 2.14 |
+| Medi-Strahler | 1 | 6 | 0.00 | 0.84 | 15% | 2.01 |
+| Gute Ratschläge | 0 | 6 | 0.00 | 0.84 | 15% | 1.69 |
+| Sporenwerfer | 1 | 6 | 0.00 | 0.84 | 15% | 1.12 |
+| Lichtbogenwerfer | 0 | 6 | 0.00 | 0.84 | 15% | 0.84 |
+| THERMAL-DAMPFKANONE | 0 | 6 | 0.00 | 0.84 | 15% | 2.48 |
+| Wirbelkanone | 4 | 6 | 0.00 | 0.85 | 15% | 2.12 |
+| Schrottkanone | 2 | 6 | 0.00 | 0.90 | 15% | 10.70 |
+| MP Rheingau | 2 | 6 | 0.00 | 0.92 | 15% | 5.77 |
+| Nagelpistole | 1 | 6 | 0.00 | 0.92 | 15% | 4.62 |
+| Blitzableiter | 0 | 6 | 0.00 | 0.92 | 15% | 0.92 |
+| Giftblick | 0 | 6 | 0.00 | 0.94 | 15% | 0.29 |
+| Schraubenschlüssel | 0 | 6 | 0.00 | 0.95 | 15% | 1.58 |
+| Taubenschwarm | 1 | 7 | 0.00 | 0.98 | 15% | 6.78 |
+| Kettenkanone | 3 | 7 | 0.11 | 1.01 | 15% | 12.58 |
+| Schredder | 1 | 7 | 0.11 | 1.01 | 15% | 1.52 |
+| Frostkanone | 0 | 7 | 0.11 | 1.01 | 15% | 0.84 |
+| RHEINGOLD-ORGEL | 1 | 7 | 0.36 | 1.04 | 15% | 8.70 |
+| Taschenmesser | 0 | 7 | 0.46 | 1.06 | 15% | 2.12 |
+| Schaumfächer | 0 | 7 | 0.60 | 1.08 | 15% | 2.57 |
+| Dienstpistole | 1 | 7 | 0.73 | 1.10 | 15% | 1.83 |
+| Schrotflinte | 2 | 7 | 0.73 | 1.10 | 15% | 6.94 |
+| Laserzirkel | 2 | 7 | 0.73 | 1.10 | 15% | 2.04 |
+| Teslaspule | 1 | 7 | 0.73 | 1.10 | 15% | 1.96 |
+| Dartpfeile | 2 | 7 | 0.73 | 1.10 | 15% | 6.11 |
+| Nunchaku | 0 | 8 | 1.07 | 1.15 | 15% | 2.88 |
+
+Kleinster Treffer gegen Rüstung 22 behält 15%, größter 91%. Rüstung belohnt damit weiter den schweren Treffer.
+
+## Datenabgleich JSON ↔ Referenz-CSV
+
+- Gegner: 28 Einträge in `Content/Data/enemies.json` und `Data/enemies.csv`; HP, Schaden, Rüstung, Mindestwelle, Gewicht und Pack stimmen je Zeile überein.
+- Gepinnte HP (28 Typen) und Gewichte (28 Typen) entsprechen dem Stand 2026-12-16 in JSON und CSV.
+- Waffen: 240 Stufen in `Data/weapons.csv` stimmen mit `Content/Data/weapons.json` überein (alle Spalten inkl. Extras; fehlende optionale Werte nutzen die Laufzeit-Standardwerte).
+
+## Wellen 1-20: Spawn-Anteile und Alive-Cap
+
+Exakte Simulation von `BuildSpawnQueue` (Seed 1984, xorshift64*, Cadence-Picks, Bosswellen-Begleitung, Packs aus den Daten). Kontrolle: dasselbe Modell reproduziert die alte Trace-Queue der Wellen 1-5 (W1 67, W2 77, W3 85, W4 86, W5 25) und den Stand vor dem Horden-Pass (W1-W3 118/129/135, Boss-off W20 793).
+
+StandardRosterPicks (aus `WS2WaveCadence.cpp` gelesen): `SoloCount = (Welle <= 4 ? 8 : 32) + Welle * 8`, Wellen auf 20 begrenzt, Uhrfaktor `max(1, Dauer / 40 s)` bis 90 s. Solo-Picks der Formel: W1 16, W2 24, W3 32, W4 40, W5 72, W9 156, W20 432; Boss-Wellen nutzen die Begleitung.
+
+Druck = geplante Spawns je nominalem Wellenfenster (`wave_duration`); in Boss-Wellen endet die Welle mit dem Boss, die Queue ist seine Begleitung.
+
+### Druck und Alive-Cap
+
+| Welle | Fenster | Spawns vorher | Spawns neu | Faktor | Spawns/s vorher | Spawns/s neu | Alive-Cap |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 20 s | 118 | 37 | 0.31x | 5.90 | 1.85 | 320 |
+| 2 | 25 s | 129 | 56 | 0.43x | 5.16 | 2.24 | 320 |
+| 3 | 30 s | 135 | 76 | 0.56x | 4.50 | 2.53 | 320 |
+| 4 | 35 s | 159 | 84 | 0.53x | 4.54 | 2.40 | 320 |
+| 5 | 40 s | 49 | 56 | 1.14x | 1.23 | 1.40 | 320 |
+| 6 | 45 s | 195 | 202 | 1.04x | 4.33 | 4.49 | 320 |
+| 7 | 50 s | 238 | 235 | 0.99x | 4.76 | 4.70 | 320 |
+| 8 | 55 s | 286 | 289 | 1.01x | 5.20 | 5.25 | 320 |
+| 9 | 60 s | 325 | 359 | 1.10x | 5.42 | 5.98 | 379 |
+| 10 | 60 s | 69 | 97 | 1.41x | 1.15 | 1.62 | 320 |
+| 11 | 60 s | 344 | 377 | 1.10x | 5.73 | 6.28 | 397 |
+| 12 | 60 s | 350 | 428 | 1.22x | 5.83 | 7.13 | 448 |
+| 13 | 60 s | 380 | 425 | 1.12x | 6.33 | 7.08 | 445 |
+| 14 | 60 s | 420 | 469 | 1.12x | 7.00 | 7.82 | 489 |
+| 15 | 60 s | 91 | 130 | 1.43x | 1.52 | 2.17 | 320 |
+| 16 | 60 s | 443 | 495 | 1.12x | 7.38 | 8.25 | 515 |
+| 17 | 60 s | 466 | 522 | 1.12x | 7.77 | 8.70 | 542 |
+| 18 | 60 s | 492 | 574 | 1.17x | 8.20 | 9.57 | 594 |
+| 19 | 60 s | 497 | 594 | 1.20x | 8.28 | 9.90 | 614 |
+| 20 | 90 s | 127 | 153 | 1.20x | 1.41 | 1.70 | 320 |
+
+### Gegnerzusammensetzung pro Welle (Vorher/Nachher)
+
+| Welle | Nahkampf vorher | Nahkampf neu | Kern-Horde vorher | Kern-Horde neu | Fernkampf vorher | Fernkampf neu | Fernkampf 1.1.28 | Mehrfach-Pack vorher | Mehrfach-Pack neu |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 118 | 37 | 118 | 37 | 0 (0.0%) | 0 (0.0%) | 1 (1.5%) | 118 | 37 |
+| 2 | 129 | 56 | 129 | 56 | 0 (0.0%) | 0 (0.0%) | 1 (1.3%) | 129 | 56 |
+| 3 | 135 | 76 | 127 | 75 | 0 (0.0%) | 0 (0.0%) | 14 (16.5%) | 127 | 75 |
+| 4 | 158 | 84 | 150 | 79 | 1 (0.6%) | 0 (0.0%) | 17 (19.8%) | 150 | 79 |
+| 5 | 49 | 55 | 43 | 49 | 0 (0.0%) | 0 (0.0%) | 6 (24.0%) | 43 | 49 |
+| 6 | 193 | 199 | 154 | 168 | 0 (0.0%) | 1 (0.5%) | 24 (22.4%) | 178 | 189 |
+| 7 | 236 | 233 | 179 | 178 | 0 (0.0%) | 0 (0.0%) | 46 (36.8%) | 223 | 214 |
+| 8 | 279 | 284 | 206 | 213 | 4 (1.4%) | 1 (0.3%) | 45 (29.8%) | 264 | 267 |
+| 9 | 319 | 355 | 247 | 257 | 1 (0.3%) | 0 (0.0%) | 44 (25.7%) | 297 | 332 |
+| 10 | 69 | 97 | 43 | 73 | 0 (0.0%) | 0 (0.0%) | 8 (20.0%) | 61 | 91 |
+| 11 | 335 | 369 | 230 | 260 | 2 (0.6%) | 0 (0.0%) | 42 (21.3%) | 292 | 332 |
+| 12 | 343 | 419 | 220 | 274 | 1 (0.3%) | 0 (0.0%) | 55 (26.4%) | 288 | 391 |
+| 13 | 373 | 422 | 265 | 282 | 1 (0.3%) | 0 (0.0%) | 60 (27.3%) | 321 | 375 |
+| 14 | 410 | 465 | 293 | 343 | 1 (0.2%) | 0 (0.0%) | 62 (27.1%) | 369 | 427 |
+| 15 | 87 | 129 | 62 | 90 | 1 (1.1%) | 0 (0.0%) | 9 (17.0%) | 76 | 123 |
+| 16 | 430 | 484 | 303 | 343 | 2 (0.5%) | 1 (0.2%) | 61 (24.2%) | 377 | 430 |
+| 17 | 455 | 515 | 306 | 368 | 2 (0.4%) | 1 (0.2%) | 56 (21.6%) | 402 | 458 |
+| 18 | 481 | 570 | 335 | 376 | 4 (0.8%) | 0 (0.0%) | 59 (21.7%) | 425 | 523 |
+| 19 | 490 | 587 | 323 | 380 | 1 (0.2%) | 1 (0.2%) | 63 (22.7%) | 425 | 527 |
+| 20 | 124 | 147 | 81 | 109 | 0 (0.0%) | 0 (0.0%) | 18 (26.9%) | 115 | 133 |
+
+- Normale Kampagne (mit Bosswellen): 5313 → 5658 Spawns (+6.5 %). Öffnungswellen 1-4 sind nach dem Playtest bewusst leichter als der vorherige TTK-Stand (Faktor 0.31–0.56); ab Welle 9 wächst jede Welle (Faktor 1.10–1.43; Welle 9-20 zusammen 4004 → 4623, +15.5 %). Normale Wellen bleiben unter der Obergrenze 1.35x (max. 1.22x). Max. Queue 594 (vorher 497), Alive-Cap hoechstens 614; MaxAliveCap 1024.
+- Variante ohne Bosse (Welle 20 90 s, volle Queue): max. Queue 905 (vorher 793), Alive-Cap 925 < MaxAliveCap 1024. Alle Wellen halten Queue + 20 <= 1024.
+- Fernkampf-Anteil normale Kampagne: 21 (0.40%) → 5 (0.09%) Spawns; hoechster Wellenanteil 1.4% → 0.5%; alte Vergleichssimulation (Gewichte/Packs 1.1.28): Wellenanteil 1.3%-36.8%; jede Welle mindestens 20 % relativ niedriger als diese Vergleichslage und insgesamt mindestens 50 % unter dem vorherigen TTK-Stand.
+- Nahkampf-Horden: mindestens 96.1% aller Spawns in jeder Welle (ohne reine Unterstuetzer); Kern-Horde (Laeufer/Brut/Schlurfer) 3814 → 4010 (+5.1 %); Mehrfach-Pack-Spawns 4680 → 5108 (90.3% aller Spawns). Ab Welle 9 hat jede Welle mehr Spawns, Kern-Horde und Mehrfach-Pack als der vorherige TTK-Stand (Kern-Horde W9-20 2708 → 3155, Mehrfach-Pack 3448 → 4142).
+- Packs: Daten `charger=3`, `ghost=3`, `leech=3`, `runner=2`, `spliter=3`, `swarm=3`, `vampire=3`, `walker=2`, alle anderen 1. Jede der 20 Wellen wurde mit genau der Daten-Packgroesse expandiert; kleinstes und groesstes beobachtetes Pack stimmt mit der Tabelle ueberein. Laufzeit liest `Def.Pack` direkt, ohne ID-Sonderfall und ohne Zufallspack.
+
+## Hordenpuls: echte Spawn-Reihenfolge und Pulsregeln je normaler Welle
+
+Simulierte `BuildSpawnQueue`-Queue, geordnet mit `OrderQueueForPulses`, geparste Puls-Konstanten aus `WS2WaveCadence.cpp` und gespiegelter `ScheduledSpawnTime`. Pulse, Pausen, Dichten und Nahkampfanteile werden aus dem Spawn-Zeitplan abgeleitet, nicht aus einer Erwartungstabelle. Bosswellen (5, 10, 15, 20) sind ausgenommen. Nahkampfblock = Boden-Gegner mit Nahkampf-KI (charger, chase, exploder, juggernaut, leech, shielded) laut `enemies.json`.
+
+| Welle | Fenster | Pulse | Pausen (s) | Schübe | Dichte (Gegner/s) | Nahkampf letzter Schub | Gesamt vorher/nachher | Fernkampf vorher/nachher | Regel |
+| ---: | ---: | ---: | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 20 s | 2 | 1.25 | 14 / 23 | 1.78 / 2.92 | 23/23 (100.0%) | 37 / 37 | 0 (0.0%) / 0 (0.0%) | OK |
+| 2 | 25 s | 2 | 1.25 | 21 / 35 | 2.07 / 3.46 | 35/35 (100.0%) | 56 / 56 | 0 (0.0%) / 0 (0.0%) | OK |
+| 3 | 30 s | 3 | 1.50, 1.50 | 19 / 23 / 34 | 2.48 / 3.00 / 4.43 | 34/34 (100.0%) | 76 / 76 | 0 (0.0%) / 0 (0.0%) | OK |
+| 4 | 35 s | 3 | 1.75, 1.75 | 21 / 25 / 38 | 2.33 / 2.78 / 4.22 | 38/38 (100.0%) | 84 / 84 | 0 (0.0%) / 0 (0.0%) | OK |
+| 6 | 45 s | 3 | 2.25, 2.25 | 51 / 60 / 91 | 4.29 / 5.04 / 7.65 | 91/91 (100.0%) | 202 / 202 | 1 (0.5%) / 1 (0.5%) | OK |
+| 7 | 50 s | 3 | 2.50, 2.50 | 59 / 70 / 106 | 4.40 / 5.22 / 7.91 | 106/106 (100.0%) | 235 / 235 | 0 (0.0%) / 0 (0.0%) | OK |
+| 8 | 55 s | 3 | 2.75, 2.75 | 72 / 87 / 130 | 4.83 / 5.84 / 8.72 | 130/130 (100.0%) | 289 / 289 | 1 (0.3%) / 1 (0.3%) | OK |
+| 9 | 60 s | 3 | 3.00, 3.00 | 90 / 107 / 162 | 5.49 / 6.52 / 9.88 | 162/162 (100.0%) | 359 / 359 | 0 (0.0%) / 0 (0.0%) | OK |
+| 11 | 60 s | 3 | 3.00, 3.00 | 94 / 113 / 170 | 5.73 / 6.89 / 10.37 | 170/170 (100.0%) | 377 / 377 | 0 (0.0%) / 0 (0.0%) | OK |
+| 12 | 60 s | 3 | 3.00, 3.00 | 107 / 128 / 193 | 6.52 / 7.80 / 11.77 | 193/193 (100.0%) | 428 / 428 | 0 (0.0%) / 0 (0.0%) | OK |
+| 13 | 60 s | 3 | 3.00, 3.00 | 106 / 128 / 191 | 6.46 / 7.80 / 11.65 | 191/191 (100.0%) | 425 / 425 | 0 (0.0%) / 0 (0.0%) | OK |
+| 14 | 60 s | 3 | 3.00, 3.00 | 117 / 141 / 211 | 7.13 / 8.60 / 12.87 | 211/211 (100.0%) | 469 / 469 | 0 (0.0%) / 0 (0.0%) | OK |
+| 16 | 60 s | 3 | 3.00, 3.00 | 124 / 148 / 223 | 7.56 / 9.02 / 13.60 | 223/223 (100.0%) | 495 / 495 | 1 (0.2%) / 1 (0.2%) | OK |
+| 17 | 60 s | 3 | 3.00, 3.00 | 131 / 156 / 235 | 7.99 / 9.51 / 14.33 | 235/235 (100.0%) | 522 / 522 | 1 (0.2%) / 1 (0.2%) | OK |
+| 18 | 60 s | 3 | 3.00, 3.00 | 144 / 172 / 258 | 8.78 / 10.49 / 15.73 | 258/258 (100.0%) | 574 / 574 | 0 (0.0%) / 0 (0.0%) | OK |
+| 19 | 60 s | 3 | 3.00, 3.00 | 149 / 178 / 267 | 9.09 / 10.85 / 16.28 | 267/267 (100.0%) | 594 / 594 | 1 (0.2%) / 1 (0.2%) | OK |
+
+- Geprüft: 16 normale Wellen; 2 Pulse in Welle 1-2; 3 Pulse in Welle 3-4, 6-9, 11-14, 16-19; Pausen 1.25-3.00 s; Pulszahl-Regel: OK; Pausen-Regel: OK.
+- Letzter Schub: Nahkampfanteil 100.0%-100.0%; größer als frühere Schübe in allen Wellen: ja; dichter in allen Wellen: ja; Nahkampfblock-Regel: OK; Gesamt/Fernkampf unverändert: ja.
+- Gelesene Cadence: Pulszahlen Welle <= 2 = 2, sonst 3; Schubanteile 0.38 / 0.25+0.30 (W20 Nicht-Boss 0.30+0.32); Pausenziel 0.05 der Dauer, begrenzt auf 1.25-3.50 s; Nahkampf-KI: charger, chase, exploder, juggernaut, leech, shielded; Flieger ausgeschlossen: ja; Catch-up: 4/1er-Beat, 10er-Kappe, Vorlauf 1.10/0.42 s.
+
+### Laufzeit-Rückstau: volle Lieferung trotz verworfener Erstversuche
+
+Simulierte `TickSpawnBeat`-Takte (60 Hz) mit den gelesenen Warnvorläufen, Catch-up-Beats und Retry-Abständen. Jeder fünfte Queue-Eintrag (20 %) wird beim ersten Versuch verworfen und im nächsten Beat wiederholt. Geprüft: kein Rest, voller letzter Block, größer als frühere Schübe, 100 % Nahkampf und Ende mindestens 3 s vor dem Abpfiff.
+
+| Welle | Queue | Spawns | Rest | Drops | Letzter Block ist/Plan | Nahkampf | Ende letzter Block (s) | Reserve bis Abpfiff (s) | Regel |
+| ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | --- |
+| 9 | 359 | 359 | 0 | 72 | 162/162 | 162/162 | 55.917 | 4.083 | OK |
+| 11 | 377 | 377 | 0 | 76 | 170/170 | 170/170 | 56.550 | 3.450 | OK |
+| 12 | 428 | 428 | 0 | 86 | 193/193 | 193/193 | 56.133 | 3.867 | OK |
+| 13 | 425 | 425 | 0 | 85 | 191/191 | 191/191 | 56.217 | 3.783 | OK |
+| 14 | 469 | 469 | 0 | 94 | 211/211 | 211/211 | 56.067 | 3.933 | OK |
+| 16 | 495 | 495 | 0 | 99 | 223/223 | 223/223 | 56.367 | 3.633 | OK |
+| 17 | 522 | 522 | 0 | 105 | 235/235 | 235/235 | 56.150 | 3.850 | OK |
+| 18 | 574 | 574 | 0 | 115 | 258/258 | 258/258 | 56.300 | 3.700 | OK |
+| 19 | 594 | 594 | 0 | 119 | 267/267 | 267/267 | 56.367 | 3.633 | OK |
+
+- Rückstau-Prüfung Wellen 9-19 (normale Timer-Wellen): 9 Wellen, Rest 0 in 9/9, letzter Block voll in 9/9: OK.
+
+### Späte Wellen 16-19: Beat-Drosselung und mehrfache Unsafe-Retries
+
+Gleiche 60-Hz-Simulation. **Beat-Takt**: keine Unsafe-Drops, geprüft wird die reine Beat-Drosselung samt Catch-up (Reserve >= 3 s). **Unsafe-Retries**: 20% Fehler je Versuch, auch bei Wiederholungen, über 5 feste Seeds; gezeigt wird der schlechteste Lauf und die Drop-Summe (Reserve >= 2 s). Jeder Rückstau, ein unvollständiger letzter Block oder ein Ende nach dem Abpfiff lässt den Check fehlschlagen.
+
+| Welle | Queue | Szenario | Rest | Letzter Block ist/Plan | Nahkampf | Drops | Ende letzter Block (s) | Reserve bis Abpfiff (s) | Regel |
+| ---: | ---: | --- | ---: | --- | --- | ---: | ---: | ---: | --- |
+| 16 | 495 | Beat-Takt (0 % Unsafe) | 0 | 223/223 | 223/223 | 0 | 56.067 | 3.933 | OK |
+| 16 | 495 | Unsafe 20% je Versuch (5 Seeds) | 0 | 223/223 | 223/223 | 630 | 57.033 | 2.967 | OK |
+| 17 | 522 | Beat-Takt (0 % Unsafe) | 0 | 235/235 | 235/235 | 0 | 55.933 | 4.067 | OK |
+| 17 | 522 | Unsafe 20% je Versuch (5 Seeds) | 0 | 235/235 | 235/235 | 665 | 56.933 | 3.067 | OK |
+| 18 | 574 | Beat-Takt (0 % Unsafe) | 0 | 258/258 | 258/258 | 0 | 55.767 | 4.233 | OK |
+| 18 | 574 | Unsafe 20% je Versuch (5 Seeds) | 0 | 258/258 | 258/258 | 724 | 57.083 | 2.917 | OK |
+| 19 | 594 | Beat-Takt (0 % Unsafe) | 0 | 267/267 | 267/267 | 0 | 55.850 | 4.150 | OK |
+| 19 | 594 | Unsafe 20% je Versuch (5 Seeds) | 0 | 267/267 | 267/267 | 757 | 57.900 | 2.100 | OK |
+
+- Rückstau-Prüfung späte Wellen 16-19 (Beat-Takt + Unsafe-Retries): 8/8 Szenarien OK, Rest 0 in 8/8, letzter Block voll in 8/8: OK.
+
+## Wellen 1-20: Zeit bis zum Kill (Dienstpistole T3 = Standardwaffe)
+
+TTK ohne Crit/Boni, Rüstung mit 15-%-Untergrenze. Ausgangslage: alte Daten 1.1.28 (Pistole T3 34 Schaden / 0,5 s, HP 1,22 + 0,18 je Welle). Ab Welle 13 erhalten Horden-Typen mit Basis-HP <= 100 zusaetzlich +5 % HP je Welle (Welle 20: +40 %); ab Welle 16 kommt ein Spaet-Schub von +2,44 % je Welle dazu (Welle 20: +12,2 %). Schwere Einzelziele bleiben auf der Basiskurve.
+
+| Welle | HP-Faktor | Schlurfer neu | Schlurfer alt | schwerster Typ neu | schwerster Typ alt |
+| ---: | ---: | ---: | ---: | --- | --- |
+| 1 | 1.30x | 1.46 s | 0.77 s | walker 1.46 s | walker 0.77 s |
+| 2 | 1.56x | 1.76 s | 0.89 s | walker 1.76 s | walker 0.89 s |
+| 3 | 1.82x | 2.05 s | 1.00 s | walker 2.05 s | walker 1.00 s |
+| 4 | 2.08x | 2.34 s | 1.11 s | spinner 3.32 s | spinner 1.58 s |
+| 5 | 2.34x | 2.63 s | 1.23 s | tank 8.25 s | tank 3.65 s |
+| 6 | 2.60x | 2.93 s | 1.34 s | tank 9.17 s | tank 3.99 s |
+| 7 | 2.86x | 3.22 s | 1.45 s | tank 10.09 s | tank 4.33 s |
+| 8 | 3.12x | 3.51 s | 1.57 s | tank 11.01 s | tank 4.66 s |
+| 9 | 3.38x | 3.80 s | 1.68 s | tank 11.92 s | tank 5.00 s |
+| 10 | 3.64x | 4.10 s | 1.80 s | tank 12.84 s | tank 5.34 s |
+| 11 | 3.90x | 4.39 s | 1.91 s | juggernaut 17.60 s | elite 7.00 s |
+| 12 | 4.16x | 4.68 s | 2.02 s | juggernaut 18.77 s | elite 7.41 s |
+| 13 | 4.42x | 5.22 s | 2.14 s | juggernaut 19.95 s | elite 7.83 s |
+| 14 | 4.68x | 5.79 s | 2.25 s | juggernaut 21.12 s | elite 8.25 s |
+| 15 | 4.94x | 6.39 s | 2.37 s | juggernaut 22.30 s | elite 8.66 s |
+| 16 | 5.20x | 7.19 s | 2.48 s | juggernaut 23.47 s | elite 9.08 s |
+| 17 | 5.46x | 8.05 s | 2.59 s | juggernaut 24.64 s | elite 9.50 s |
+| 18 | 5.72x | 8.98 s | 2.71 s | juggernaut 25.82 s | elite 9.91 s |
+| 19 | 5.98x | 9.97 s | 2.82 s | juggernaut 26.99 s | elite 10.33 s |
+| 20 | 6.24x | 11.03 s | 2.93 s | juggernaut 28.16 s | elite 10.75 s |
+
+- Schlurfer-TTK waechst streng monoton von 1.46 s (W1) auf 11.03 s (W20); in jeder Welle mindestens +25 % gegenueber der Ausgangslage.
+- Schwerster verfuegbarer Typ waechst ebenfalls streng monoton von 1.46 s auf 28.16 s (juggernaut, W20) gegen 10.75 s alt. Obergrenze 30 s eingehalten.
+- Auch mit wellengerechter Pistolenstufe bleibt der langsamste Gegnertyp bei 39.37 s (tank, Welle 7, T1); Grenze 40 s.
+- Welle 1 mit Pistole T0: Renner 4.49 s (alt 2.38 s), Schlurfer 8.04 s; Spawns W1-W3: 37/56/76 (alt 67/77/85).
+
+## Waffen gegen Welle 3
+
+| Waffe | T | Treffer nach Rüstung (22) | TTK Schlurfer W3 |
+| --- | ---: | ---: | ---: |
+| Dienstpistole | 0 | 0.68 | 11.3 s |
+| Dienstpistole | 1 | 1.10 | 6.4 s |
+| Dienstpistole | 2 | 5.18 | 3.7 s |
+| Dienstpistole | 3 | 12.51 | 2.0 s |
+| Dienstpistole | 4 | 17.29 | 1.6 s |
+| MP Rheingau | 0 | 0.34 | 6.2 s |
+| MP Rheingau | 1 | 0.58 | 3.4 s |
+| MP Rheingau | 2 | 0.92 | 2.0 s |
+| MP Rheingau | 3 | 3.54 | 1.2 s |
+| MP Rheingau | 4 | 6.08 | 0.9 s |
+| Kettenkanone | 0 | 0.16 | 7.9 s |
+| Kettenkanone | 1 | 0.34 | 3.5 s |
+| Kettenkanone | 2 | 0.58 | 1.8 s |
+| Kettenkanone | 3 | 1.01 | 0.9 s |
+| Kettenkanone | 4 | 1.79 | 0.7 s |
+| Scharfschützengewehr | 0 | 5.72 | 6.4 s |
+| Scharfschützengewehr | 1 | 13.60 | 3.7 s |
+| Scharfschützengewehr | 2 | 26.00 | 2.2 s |
+| Scharfschützengewehr | 3 | 45.04 | 1.3 s |
+| Scharfschützengewehr | 4 | 57.95 | 1.0 s |
+| Taschenmesser | 0 | 1.06 | 5.5 s |
+| Taschenmesser | 1 | 4.59 | 3.3 s |
+| Taschenmesser | 2 | 5.10 | 2.9 s |
+| Taschenmesser | 3 | 12.28 | 1.7 s |
+| Taschenmesser | 4 | 17.00 | 1.3 s |
+| Vorschlaghammer | 0 | 14.39 | 5.0 s |
+| Vorschlaghammer | 1 | 28.10 | 2.9 s |
+| Vorschlaghammer | 2 | 29.55 | 2.7 s |
+| Vorschlaghammer | 3 | 51.25 | 1.6 s |
+| Vorschlaghammer | 4 | 65.71 | 1.3 s |
+| Löschwasserstrahl | 0 | 0.42 | 8.4 s |
+| Löschwasserstrahl | 1 | 0.68 | 4.8 s |
+| Löschwasserstrahl | 2 | 2.37 | 2.3 s |
+| Löschwasserstrahl | 3 | 7.99 | 1.3 s |
+| Löschwasserstrahl | 4 | 11.64 | 1.0 s |
+| Frostkanone | 0 | 1.01 | 14.0 s |
+| Frostkanone | 1 | 4.63 | 7.7 s |
+| Frostkanone | 2 | 11.34 | 4.4 s |
+| Frostkanone | 3 | 21.48 | 2.5 s |
+| Frostkanone | 4 | 28.50 | 2.0 s |
+
+Wave-3-Schlurfer: 78.3 HP, Rüstung 0.
+
+## Ergebnis
+
+**PASS**: Kurve wächst, alle drei Volley-Stellen nutzen die Rampe, 20 Hz und 60 Hz liefern dasselbe Ergebnis, keine Waffenstufe wird von Rüstung bis 22 neutralisiert, die Untergrenze hebt nur Treffer unter ihr an, der Alive-Cap folgt dem Wellenplan, JSON und Referenz-CSV sind synchron, die Packs werden aus den Daten gesetzt, die Wellen-Picks folgen der aus WS2WaveCadence.cpp gelesenen StandardRosterPicks-Formel, die Öffnungswellen 1-4 sind nach dem Playtest leichter als der vorherige TTK-Stand, ab Welle 9 hat jede Welle mehr Spawns, mehr Mehrfach-Pack-Horden und mehr Kern-Horde als der vorherige TTK-Stand (normale Wellen maximal 1,35x, Welle 9-20 zusammen mindestens +15 %), der Fernkampf-Anteil ist insgesamt mindestens halbiert und in jeder Welle mindestens 20 % unter der 1.1.28-Vergleichslage, Nahkampf-Horden stellen in jeder Welle die Mehrheit, die Pulsordnung hält normale Wellen in 2-3 Schüben mit kurzen Pausen und einem dichten Nahkampfblock am Ende, ohne Gesamtgegnerzahlen oder Fernkampfanteil zu verändern, der Laufzeit-Rückstau-Test liefert Wellen 9-19 auch bei 20 % verworfenen Erstversuchen vollständig mit vollem, größerem Nahkampfblock, in Wellen 16-19 bleibt der letzte Schub auch bei reiner Beat-Drosselung und bei 20 % Unsafe-Fehlern je Versuch über mehrere Seeds vollständig innerhalb der Wellenzeit, und die Dienstpistole bleibt mit 30 s/40 s ohne TTK-Ausreißer.
+
+Grenzen: berechnete Werte und Quelltext-/Datenpruefung, kein Auto-Zielen, kein Trefferbild, keine Android-Messung. Ein echter Spiel-, Render- oder LAN-Test fuer die Wellen 1-20 bleibt offen.
+
+Report: D:\WS2-FamilyFriendsBeta-1.1.23\Build\gameplay-balance-check.md

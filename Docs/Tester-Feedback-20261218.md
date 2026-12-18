@@ -58,7 +58,8 @@ Alle gerenderten Belege liegen unter
   `WS2WaveClockTest` (1,10/0,42/0,85 s), `WS2LowVisionTest`
   (HUD-Größe/Onboarding-Persistenz), `Diagnostics` und `Daily Share`.
 - **Python:** `280 Tests ... OK (skipped=1)` (`automation/python_tests.log`),
-  `weapon_balance.py --check` PASS.
+  `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`,
+  `check_wave_balance.py` → **PASS**, Exit 0 (`automation/check_wave_balance.txt`).
 - **Options-Proof Desktop/Touch:** `OPTIONS PROOF DONE ... fails=0`; HUD-Größe
   100 → 110 %, Einsteiger-Tipps AN → AUS → AN; Diagnose-Export mit
   `log=…/engine.log` und echten `[LOG]`-Zeilen
@@ -80,7 +81,7 @@ Alle gerenderten Belege liegen unter
   (`daily/dailyshare_valid.png`, `daily/dailyshare_invalid.png`).
 - **Grenzen:** WARP-Software-Rendering (~2 fps), kein physisches Android-Gerät
   und kein realer LAN-Zwei-Geräte-Lauf. Der Design-Report
-  `check_wave_balance.py` ist kein CI-Gate und meldet weiterhin veraltete
-  W1–W3-Pins (56/77/88 statt 37/56/76 Abfahrten) sowie den alten
-  Hordenpuls-Schwellwert; die Rückstau-Prüfungen W9–W19 bestehen nach der
-  Catch-up-Anpassung.
+  `check_wave_balance.py` ist kein CI-Gate, wurde aber auf die 1.1.45-Balance
+  angepasst (Pins 37/56/76 Abfahrten, Boss-off-W20 905, Hordenpuls-Schwelle
+  0,75 s) und läuft ohne Stale-Meldungen mit Exit 0 durch; die Spielbalance
+  selbst blieb unverändert.

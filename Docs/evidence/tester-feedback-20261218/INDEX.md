@@ -90,6 +90,8 @@ Android-Gerät und kein realer LAN-Zwei-Geräte-Lauf.
 - WARP-Software-Rendering (~2 fps); Zeitabweichungen von 0,2 s bei
   Spawn-Release sind ein WARP-Tick.
 - Kein Android-Gerätetest (nur Kompilierung, APK-Build und Verifikation).
-- `Tools/check_wave_balance.py` ist kein Gate und meldet weiterhin veraltete
-  W1–W3-Pins und den alten Hordenpuls-Schwellwert; die Rückstau-Prüfungen
-  W9–W19 bestehen mit der Catch-up-Gruppe bis zehn Gegner.
+- `Tools/check_wave_balance.py` ist kein CI-Gate, aber auf die 1.1.45-Balance
+  angepasst (Pins 37/56/76 Abfahrten, Boss-off-W20 905, Hordenpuls-Schwelle
+  0,75 s zwischen max. 0,61 s Schub-Abstand und min. 1,25 s Pause) und endet
+  mit **PASS**, Exit 0; Report unter `automation/check_wave_balance.txt`.
+  Die Spielbalance selbst blieb unverändert.

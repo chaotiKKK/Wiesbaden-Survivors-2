@@ -307,8 +307,10 @@ PREVIOUS_ACTIVE_PACKS = {
 }
 PREVIOUS_EARLY_QUEUES = {1: 118, 2: 129, 3: 135}
 PREVIOUS_WAVE20_BOSS_OFF_QUEUE = 793
-PINNED_EARLY_QUEUES = {1: 56, 2: 77, 3: 88}
-PINNED_WAVE20_BOSS_OFF_QUEUE = 924
+# 1.1.45: opening base 8 picks for waves 1-4 (W1 16, W2 24, W3 32, W4 40 picks)
+# gives 37/56/76 packed arrivals in waves 1-3; wave 5+ is unchanged.
+PINNED_EARLY_QUEUES = {1: 37, 2: 56, 3: 76}
+PINNED_WAVE20_BOSS_OFF_QUEUE = 905
 BOSS_ACCOMPANIMENT_BASES = (28, 42, 56, 75)
 PREVIOUS_SOLO_PICKS_BASE = 43
 PREVIOUS_SOLO_PICKS_PER_WAVE = 7
@@ -329,7 +331,11 @@ WAVE_TIER_TTK_MAX = 40.0
 # Hordenpuls-Regeln: ein Schub ist eine Zusammenfassung von Ankuenften; eine
 # laengere Luecke trennt zwei Schuebe. Kurze Pausen sind laenger als diese
 # Luecke und hoechstens 4 s. Nahkampfblock sind Boden-Gegner mit Nahkampf-KI.
-PULSE_GAP_SPLIT = 0.5
+# 1.1.45: with the lighter opening waves 1-4 (16/24/32/40 picks) the widest
+# gap inside a pulse is 0.606 s (W1) and 0.506 s (W2), while the shortest
+# pause between two pulses is 1.25 s. 0.75 s separates them cleanly; the old
+# 0.5 s value split W1 and W2 into single arrivals.
+PULSE_GAP_SPLIT = 0.75
 PULSE_PAUSE_MAX_OK = 4.0
 MELEE_BLOCK_AI = {"chase", "exploder", "charger", "leech", "juggernaut", "shielded"}
 
@@ -723,7 +729,7 @@ def read_roster_config(cadence_source: str, errors: list[str]) -> dict:
         errors.append("StandardRosterPicks-Quelle nicht lesbar: " + ", ".join(missing))
     # Fallback only keeps the report readable after a parse error; that error forces FAIL.
     fallback = {
-        "opening_wave_limit": 4, "opening_base": 16, "regular_base": 32,
+        "opening_wave_limit": 4, "opening_base": 8, "regular_base": 32,
         "picks_per_wave": 8, "opening_pressure_share": 0.16,
         "opening_pressure_wave": 5, "opening_pressure_divisor": 4.0,
         "party_base": 1.0, "party_step": 0.44, "party_max_players": 4,

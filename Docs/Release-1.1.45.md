@@ -99,9 +99,11 @@ Binär-Assets.
   Score 1.000.010, „Heute: 1.000.010 / Bestwert: 1.000.010“).
 - Belege: [Docs/evidence/tester-feedback-20261218/INDEX.md](evidence/tester-feedback-20261218/INDEX.md)
   und [Docs/Tester-Feedback-20261218.md](Tester-Feedback-20261218.md).
-- Design-Report `check_wave_balance.py`: kein Gate; die Rückstau-Prüfungen
-  W9–W19 bestehen nach der Catch-up-Anpassung, veraltete W1–W3-Pins und der
-  alte Hordenpuls-Schwellwert melden weiterhin FAIL.
+- Design-Report `check_wave_balance.py`: kein CI-Gate, aber auf die
+  1.1.45-Balance angepasst (Pins 37/56/76, Boss-off-W20 905,
+  Hordenpuls-Schwelle 0,75 s) und mit **PASS**, Exit 0 grün
+  (`Docs/evidence/tester-feedback-20261218/automation/check_wave_balance.txt`).
+  Die Spielbalance selbst wurde dafür nicht geändert.
 
 ## Bekannte Grenzen
 

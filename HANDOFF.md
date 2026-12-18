@@ -64,8 +64,10 @@ und `Dist/Release-1.1.44` blieben unverändert, keine neuen Binär-Assets.
   [Docs/evidence/tester-feedback-20261218/INDEX.md](Docs/evidence/tester-feedback-20261218/INDEX.md).
 - **Grenzen:** kein physischer Android-Gerätetest, kein LAN-Lauf mit zwei
   realen Geräten, Proofs nur per WARP (~2 fps); `check_wave_balance.py` ist
-  kein Gate und meldet veraltete W1–W3-Pins und den alten
-  Hordenpuls-Schwellwert (Rückstau W9–W19 besteht); nicht veröffentlicht.
+  an die 1.1.45-Balance angepasst (Pins 37/56/76, Boss-off-W20 905,
+  Hordenpuls-Schwelle 0,75 s) und endet mit Exit 0; nicht veröffentlicht.
+  Die 1.1.45-Pakete und ihre Hashes blieben durch die reine Prüfwerkszeug-
+  Anpassung unverändert.
 
 ## Release 1.1.44 (18. Dezember 2026)
 
