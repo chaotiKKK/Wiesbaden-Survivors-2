@@ -49,8 +49,8 @@ Welle 9 Schlussblock 2/2 `serial=191`, Beschwörer 4/4), Bosse (8/24) und HUD
 (8 Aufnahmen) bestanden. David-Läufe mit `-ws2hero=david` (16:9 `warmerdamm`,
 21:9 `kurpark`) zeigen dunkleren Boden und nähere Kamera. Giftblick-Proof:
 45 Waffen gefeuert, `proj_giftblick.png` zeigt Doppelstrahl und Gift-Ring mit
-Bläschen; `proj_frost.png` zeigt Brand-/Betäubungsring. Evidence 83 Aufnahmen
-und 9 Trace-Dateien + `INDEX.md`. Python-Gates: `package_windows_release.py
+Bläschen; `proj_frost.png` zeigt Brand-/Betäubungsring. Giftblick als Zweitwaffe ist separat belegt (Lauf 21 gegen die finale Shipping-EXE, Exit 0): Kauf im ersten Laden (`SHOP pick=[0] kind=weapon id=giftblick`, `WEAPON CARRY ... slot=1 id=giftblick`), Hauptwaffe Dartpfeile; 7 `GIFTBLICK`-Feuerungen, 4× Strahl `slot=1`, 0× `SIGNAL PROTECT kind=beam` und 0× `SIGNAL PROTECT ... family=toxin slot=1`; `giftblick_secondary.png` zeigt Doppelstrahl durch den eigenen Schutzring mit Gift-Ring am Ziel (`traces/giftblick_secondary_proof.txt`). Android-Ersatzprüfung (kein physisches ADB-Gerät, AVD/Images nur x86_64): Im AVD `ws2-qa-116` (Android 16/API 36) APK installiert (`Success`, 1.1.43, Versionscode 60, `primaryCpuAbi=arm64-v8a`) und gestartet (`pid=3280`, `GameActivity`, UnrealEngine5.9); Spieldarstellung im Software-Emulator ohne Vulkan-Treiber nicht möglich (Screenshot „No Vulkan driver found!“; `traces/android_device_check.txt`, `android/android_emulator_launch.png`). Evidence 85 Aufnahmen
+und 11 Trace-Dateien + `INDEX.md`. Python-Gates: `package_windows_release.py
 --version 1.1.43 --verify/--check-docs/--check-reproducible`,
 `check_android_release.py --version 1.1.43`, `git diff --check`;
 `check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`.
@@ -66,7 +66,7 @@ veröffentlicht (`publishedAt` 22:48:42 UTC = 23:48:42 MEZ, `isDraft=false`,
 den Tag nicht. Release-URL:
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
 
-**Offen:** Android-APK nicht auf einem Gerät gestartet (`adb devices` leer).
+**Android-Gerätetest:** Umgebungsbedingt nicht möglich – kein physisches ADB-Gerät angeschlossen, vorhandene Emulator-Images nur x86_64. Die Ersatzprüfung im x86_64-Emulator belegt Installation und Start der arm64-APK (1.1.43, Versionscode 60), aber keine sichtbare Spieldarstellung (fehlender Vulkan-Treiber im Software-Emulator). Nachweis: `Docs/Release/v1.1.43/evidence/traces/android_device_check.txt` und `Docs/Release/v1.1.43/evidence/android/android_emulator_launch.png`.
 
 ## Release 1.1.42 (17. Dezember 2026)
 

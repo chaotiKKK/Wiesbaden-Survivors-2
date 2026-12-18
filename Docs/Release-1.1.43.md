@@ -1,6 +1,7 @@
 # Sichtbare Effekte, Statusanzeigen, dunklere Böden und nähere Kamera – 1.1.43 (Windows und Android)
 
-Stand 17. Dezember 2026. 1.1.43 baut auf dem veröffentlichten 1.1.42 auf.
+Stand 18. Dezember 2026 (Nachträge; Release-Build vom 17. Dezember 2026).
+1.1.43 baut auf dem veröffentlichten 1.1.42 auf.
 Giftblick und Gegnerstatus sind jetzt deutlich sichtbar, die Arenaböden sind
 dunkler und die Topdown-Kamera ist 10 % näher. Version 1.1.43,
 Android-Versionscode 60.
@@ -113,6 +114,19 @@ Android-Versionscode 60.
     `giftblick/status_brand_betaubung_frost.png` (`proj_frost.png`) zeigt
     Brand- und Betäubungsring am Gegner. Die Ringe für Gift, Brand,
     Verlangsamung, Markierung und Betäubung nutzen denselben Renderpfad.
+  - Giftblick als Zweitwaffe (18. Dezember 2026, Lauf 21 gegen dieselbe finale
+    Shipping-EXE, Exit 0): `-ws2shoptestsolo=1 -ws2campaignproof` mit
+    `-ws2arena=neroberg -ws2hero=sylvia -ws2campaignproofrunseed=1146` auf
+    1920×1080; der Bot kaufte im ersten Laden Giftblick (`SHOP pick=[0]
+    kind=weapon id=giftblick cost=16`, `WEAPON CARRY ... slot=1
+    id=giftblick`), Hauptwaffe Dartpfeile (`LOADOUT weapon=dart`, `WEAPON STATS
+    stage=COMPLETE weapon=dart`). Trace: 7 `GIFTBLICK`-Feuerungen, 4×
+    `WEAPON FX VIEW kind=beam family=toxin ... slot=1`, 0× `SIGNAL PROTECT
+    kind=beam`, 0× `SIGNAL PROTECT ... family=toxin ... slot=1` (nur
+    Deko-Impacts `slot=-1` werden unterdrückt), `CAMPAIGN PROOF COMPLETE
+    wave=2`. `giftblick/giftblick_secondary.png` zeigt HUD „Waffe Dartpfeile +
+    Giftblick“, Doppelstrahl durch den Spieler-Schutzring zum Gegner, grünen
+    Gift-Ring und Einschlagfunken (`traces/giftblick_secondary_proof.txt`).
   - Hinweis zu drei Läufen: `title169`, `camera` und `boss` hatten im
     Parallel-Lauf ihre Prüfung jeweils mit `TITLE PROOF DONE fails=0`,
     `CAMERA PROOF DONE result=PASS fails=0` bzw. `BOSS PROOF DONE bosses=8
@@ -120,8 +134,8 @@ Android-Versionscode 60.
     Zeitlimits (Exit 124). Alle drei wurden einzeln mit frischem Profil und
     Exit 0 wiederholt; die Evidence stammt aus diesen Wiederholungen. Der
     Touch-Titel (`title_mobile`) wurde ebenfalls einzeln mit Exit 0 gefahren.
-- Evidence-Sammlung `Docs/Release/v1.1.43/evidence/` mit 83 Aufnahmen und
-  9 Trace-Dateien, Index in `Docs/Release/v1.1.43/evidence/INDEX.md`.
+- Evidence-Sammlung `Docs/Release/v1.1.43/evidence/` mit 85 Aufnahmen und
+  11 Trace-Dateien, Index in `Docs/Release/v1.1.43/evidence/INDEX.md`.
 - Python-Gates grün: `package_windows_release.py --version 1.1.43 --verify`
   (`PASS` für Manifest, Runtime-ZIP, Debug-ZIP, Engine-Extras und `.sha256`),
   `--check-docs` (`DOC_ARTIFACTS_OK`), `--check-reproducible`
@@ -134,6 +148,19 @@ Android-Versionscode 60.
   `RELEASE_WORKFLOW_PREFLIGHT_OK`; `python -m unittest Tools.test_lan_tools
   Tools.test_android_update_install Tools.test_asset_pipeline` → 123 Tests OK
   (`Build/unittest_release_1.1.43.log`).
+- Android-Ersatzprüfung (18. Dezember 2026, `traces/android_device_check.txt`,
+  `android/android_emulator_launch.png`): kein physisches ADB-Gerät
+  angeschlossen, vorhandene AVDs/System-Images nur `x86_64`. Im AVD
+  `ws2-qa-116` (Android 16/API 36, `x86_64,arm64-v8a`, 6,2 GB frei):
+  Installation `Success` (`de.wiesbadensurvivors.ws2`, `versionName=1.1.43`,
+  `versionCode=60`, `primaryCpuAbi=arm64-v8a`), Start `pid=3280`,
+  `topResumedActivity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`,
+  Emulator-Log `VkInstance ... application:'WiesbadenSurvivors2'
+  engine:'UnrealEngine5.9'`. Die Spieldarstellung scheitert im Software-Emulator
+  am fehlenden Vulkan-Treiber; der Screenshot zeigt den Unreal-Dialog „No
+  Vulkan driver found! Vulkan failed to select physical device after passing
+  profile checks.“ Ein Test auf einem realen ARM64-Telefon war umgebungsbedingt
+  nicht möglich.
 
 ## Finale Pakete
 
@@ -167,12 +194,12 @@ Die Android-ARM64-APK hat den Versionscode 60, das Paket
 
 ## Bekannte Grenzen
 
-- Die Android-APK wurde gebaut, signiert und verifiziert, aber nicht auf einem
-  realen ARM64-Telefon gestartet; `adb devices` meldete kein angeschlossenes
-  Gerät.
-- Giftblick als Zweitwaffe wurde nicht separat per Screenshot geprüft; der
-  Proof nutzt die Hauptwaffe, der Schutzbereich-Blocker für eigene Strahlen ist
-  im Code entfernt und die Automation ist grün.
+- Die Android-APK wurde gebaut, signiert und verifiziert. Ein Test auf einem
+  realen ARM64-Telefon war umgebungsbedingt nicht möglich (kein ADB-Gerät
+  angeschlossen); die Ersatzprüfung im x86_64-Emulator belegt Installation und
+  Start (1.1.43, Versionscode 60, `arm64-v8a`), aber keine sichtbare
+  Spieldarstellung, weil dem Software-Emulator der Vulkan-Treiber fehlt
+  (`traces/android_device_check.txt`, `android/android_emulator_launch.png`).
 - `Tools/validate_brandmauer_mod.py` meldet unabhängig von dieser Änderung
   fehlende vierstufige Tiers bei `brandmauer_schildstoss` und
   `brandmauer_ordnungsgewehr` (bestehende Brandmauer-Prüfung, nicht Teil der

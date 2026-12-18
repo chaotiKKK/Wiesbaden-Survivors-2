@@ -1,11 +1,14 @@
 # Evidence v1.1.43 – finaler Release-Build
 
-Stand 17. Dezember 2026. Alle Aufnahmen und Trace-Auszüge in diesem Ordner
+Stand 18. Dezember 2026 (Nachträge). Alle Aufnahmen und Trace-Auszüge in diesem Ordner
 stammen aus dem finalen Quellstand für 1.1.43 vom 17. Dezember 2026
 (`Build/release_all_1.1.43_local.log`, `PASS shipping`, `PASS editor`,
 `PASS buildcookrun`, `PASS Android BuildCookRun`, Update-Simulation 1.1.42 →
 1.1.43 bestanden, `RELEASE_ALL_LOCAL_OK local steps passed for v1.1.43 (not
 published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
+Die Nachträge vom 18. Dezember 2026 (Giftblick als Zweitwaffe,
+Android-Ersatzprüfung im Emulator) liefen gegen dieselbe finale Shipping-EXE
+bzw. dieselbe finale Android-APK.
 
 ## Build-Stempel und Version
 
@@ -63,6 +66,33 @@ published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
     `giftblick/status_brand_betaubung_frost.png` (`proj_frost.png`) zeigt
     Brand- und Betäubungsring am Gegner. Alle fünf Statusarten nutzen denselben
     Renderpfad (`EnsureEnemyStatusMeshes`/`DrawEnemyStatus`).
+  - **Giftblick als Zweitwaffe** (`traces/giftblick_secondary_proof.txt`):
+    Lauf 21 gegen die finale Shipping-EXE mit `-ws2shoptestsolo=1
+    -ws2campaignproof` (`neroberg`, `-ws2hero=sylvia`, Seed 1146, 1920×1080,
+    Exit 0). Der Kampagnen-Bot kaufte im ersten Laden Giftblick
+    (`SHOP pick=[0] kind=weapon id=giftblick`, 16 Material; `WEAPON CARRY ...
+    slot=1 id=giftblick`), Hauptwaffe blieb Dartpfeile (`LOADOUT weapon=dart`,
+    `WEAPON STATS stage=COMPLETE weapon=dart`). Trace: 7 `GIFTBLICK`-Feuerungen,
+    4× `WEAPON FX VIEW kind=beam family=toxin ... slot=1`, 0× `SIGNAL PROTECT
+    kind=beam`, 0× `SIGNAL PROTECT ... family=toxin ... slot=1` (`SIGNAL
+    PROTECT` trifft nur Deko-Treffer `kind=impact slot=-1`), `CAMPAIGN PROOF
+    COMPLETE wave=2`. `giftblick/giftblick_secondary.png` (1920×1080) zeigt HUD
+    „Waffe Dartpfeile + Giftblick“, den Gelb-Limetten-Doppelstrahl vom Spieler
+    durch den eigenen Schutzring zum Gegner sowie grünen Gift-Ring und
+    Einschlagfunken am Ziel.
+- Android-Ersatzprüfung (`traces/android_device_check.txt`,
+  `android/android_emulator_launch.png`): kein physisches ADB-Gerät
+  angeschlossen; vorhandene AVDs und System-Images nur `x86_64`. Im AVD
+  `ws2-qa-116` (Android 16/API 36, `x86_64,arm64-v8a`, 6,2 GB frei) ließ sich
+  `WiesbadenSurvivors2-Android-arm64.apk` installieren (`Success`, Paket
+  `de.wiesbadensurvivors.ws2`, `versionName=1.1.43`, `versionCode=60`,
+  `primaryCpuAbi=arm64-v8a`) und starten (`pid=3280`, `topResumedActivity=
+  de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`, Emulator-Log
+  `VkInstance ... WiesbadenSurvivors2 ... UnrealEngine5.9`). Eine sichtbare
+  Spieldarstellung scheiterte im Software-Emulator am fehlenden Vulkan-Treiber:
+  Der Screenshot zeigt den Unreal-Dialog „No Vulkan driver found! Vulkan failed
+  to select physical device after passing profile checks.“ Ein Test auf einem
+  realen ARM64-Telefon war umgebungsbedingt nicht möglich.
 - Python-Gates: `package_windows_release.py --version 1.1.43 --verify`,
   `--check-docs` (`DOC_ARTIFACTS_OK`), `--check-reproducible`
   (`REPRODUCIBLE_OK`), `check_android_release.py --version 1.1.43`
@@ -71,8 +101,10 @@ published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
 
 ## Ordner
 
-- `giftblick/`: Giftblick-Doppelstrahl mit Gift-Ring und Bläschen sowie
-  Brand-/Betäubungsring am Gegner aus dem finalen 1.1.43-Build.
+- `giftblick/`: Giftblick-Doppelstrahl mit Gift-Ring und Bläschen,
+  Brand-/Betäubungsring am Gegner sowie `giftblick_secondary.png` (Giftblick
+  als Zweitwaffe mit Schutzring, Doppelstrahl und Gift-Ring) aus dem finalen
+  1.1.43-Build.
 - `david/`: David in der Arena auf 16:9 (1920×1080) und 21:9 (2560×1080),
   zeigt dunkleren Boden und nähere Kamera.
 - `whatsnew/`: Dialog „Was ist neu“ in 1920×1080, 960×540 (Touch) und
@@ -82,7 +114,10 @@ published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
 - `camera/`, `camera_persist/`, `camera_alley/`: Kamera, Persistenz,
   Wand/Gebäude und Gassen Kurpark/Innenstadt.
 - `telegraph/`, `bosses/`, `hud/`: Regressionsnachweis aus diesem Quellstand.
-- `traces/`: Trace-Auszüge der Proof-Läufe und der Automationstests.
+- `android/`: `android_emulator_launch.png` (2400×1080) aus der
+  Android-Ersatzprüfung im x86_64-Emulator.
+- `traces/`: Trace-Auszüge der Proof-Läufe, der Automationstests sowie
+  `giftblick_secondary_proof.txt` und `android_device_check.txt`.
 
 ## Finale Pakete
 
@@ -96,8 +131,10 @@ published)`). Kein Bild und kein Trace stammt aus einem älteren Quellstand.
 
 Die Android-ARM64-APK hat den Versionscode 60, das Paket
 `de.wiesbadensurvivors.ws2`, minSdk 26 und targetSdk 36. Sie wurde gebaut,
-signiert und verifiziert, aber nicht auf einem Gerät gestartet (`adb devices`
-meldete kein Gerät).
+signiert und verifiziert. Auf einem realen ARM64-Gerät konnte sie nicht
+installiert werden (kein ADB-Gerät angeschlossen); die Ersatzprüfung im
+x86_64-Emulator ist oben beschrieben und in `traces/android_device_check.txt`
+belegt.
 
 ## Veröffentlichung
 
@@ -105,3 +142,5 @@ meldete kein Gerät).
   `--verify-only` bestätigt: sieben Assets mit Größe und SHA-256 über die
   GitHub-API geprüft (`RELEASE_ALL_OK verified published release v1.1.43`).
 - Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
+- Die Nachträge vom 18. Dezember 2026 (Giftblick-Zweitwaffen-Proof,
+  Android-Ersatzprüfung) ändern Tag, Release-Assets und Version nicht.

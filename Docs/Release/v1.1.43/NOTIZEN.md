@@ -1,6 +1,7 @@
 # Wiesbaden Survivors 2 · 1.1.43 (Windows und Android)
 
-Stand 17. Dezember 2026. 1.1.43 baut auf dem veröffentlichten 1.1.42 auf und
+Stand 18. Dezember 2026 (Nachträge; Release-Build vom 17. Dezember 2026).
+1.1.43 baut auf dem veröffentlichten 1.1.42 auf und
 macht Effekte, Statusanzeigen, Untergründe und Kamera deutlich lesbarer.
 Version 1.1.43, Android-Versionscode 60.
 
@@ -54,10 +55,18 @@ Version 1.1.43, Android-Versionscode 60.
   - Giftblick: 45 Waffen nacheinander gefeuert, 45 Aufnahmen;
     `proj_giftblick.png` zeigt den hellen Doppelstrahl und den grünen Gift-Ring
     mit Bläschen am Ziel.
+  - Giftblick als Zweitwaffe (Lauf 21 gegen die finale Shipping-EXE, Exit 0):
+    Der Kampagnen-Bot kaufte im ersten Laden Giftblick (`SHOP pick=[0]
+    kind=weapon id=giftblick`, `WEAPON CARRY ... slot=1 id=giftblick`), die
+    Hauptwaffe blieb Dartpfeile. Der Trace enthält 7 `GIFTBLICK`-Feuerungen,
+    4× Strahl `slot=1`, 0× `SIGNAL PROTECT kind=beam` und 0× `SIGNAL PROTECT
+    ... family=toxin slot=1`; `giftblick_secondary.png` zeigt den Doppelstrahl
+    durch den eigenen Schutzring mit Gift-Ring am Ziel
+    (`traces/giftblick_secondary_proof.txt`).
   - Titel 16:9, Kamera und Bosse liefen im Parallel-Lauf nach bestandener
     Prüfung in den Zeitrahmen und wurden einzeln mit frischem Profil und
     Exit 0 wiederholt. Die Evidence stammt aus diesen Wiederholungen.
-- Evidence: 83 Aufnahmen und 9 Trace-Dateien in
+- Evidence: 85 Aufnahmen und 11 Trace-Dateien in
   [Docs/Release/v1.1.43/evidence/INDEX.md](evidence/INDEX.md).
 - Windows-Paket `WiesbadenSurvivors2-1.1.43.zip`: 479.187.535 Bytes, SHA-256
   `57C1C41C7FB5285FAFED390A76F5FABF51B1959F14A140D7935924B41A391619`;
@@ -69,14 +78,23 @@ Version 1.1.43, Android-Versionscode 60.
   322.948.091 Bytes, SHA-256
   `41BFF1C69BDD5FBD95375BE8134F5025C35C159A7298FA773FFFF42BF4C1F83B`,
   Versionscode 60, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
-  targetSdk 36. Gebaut und verifiziert; es war kein Android-Gerät angeschlossen,
-  daher nicht auf einem Gerät gestartet.
+  targetSdk 36. Gebaut und verifiziert. Ein Test auf einem realen ARM64-Gerät
+  war nicht möglich (kein ADB-Gerät angeschlossen); die vorhandenen
+  Emulator-Images sind nur x86_64 (`traces/android_device_check.txt`).
+  Ersatzprüfung im AVD `ws2-qa-116` (Android 16/API 36): Installation
+  `Success` (Paket 1.1.43, Versionscode 60, `primaryCpuAbi=arm64-v8a`), Start
+  mit `pid=3280` und `topResumedActivity=...GameActivity`, Unreal-Log
+  `UnrealEngine5.9`; eine sichtbare Spieldarstellung scheitert im
+  Software-Emulator am fehlenden Vulkan-Treiber (`android_emulator_launch.png`:
+  „No Vulkan driver found!“).
 
 ## Veröffentlichung
 
 - Am 17. Dezember 2026 über `Tools/release_all.py` veröffentlicht und mit
   `--verify-only` bestätigt: sieben Assets, Größen und SHA-256 stimmen
   (`RELEASE_ALL_OK verified published release v1.1.43`).
+- Die Nachträge vom 18. Dezember 2026 (Giftblick-Zweitwaffen-Proof,
+  Android-Ersatzprüfung) ändern Tag, Release-Assets und Version nicht.
 - Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
 
 Eine vollständige technische Fassung steht in

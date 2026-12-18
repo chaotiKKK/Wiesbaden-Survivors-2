@@ -59,8 +59,9 @@ Die Android-ARM64-APK für 1.1.43 wird separat als
 `WiesbadenSurvivors2-1.1.43-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
 ist `41BFF1C69BDD5FBD95375BE8134F5025C35C159A7298FA773FFFF42BF4C1F83B`
 (322.948.091 Bytes, Versionscode 60, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert, aber für 1.1.43 nicht
-auf einem Gerät geprüft; weitere Angaben stehen in den Release-Notizen.
+minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert; ein Test auf einem
+realen Gerät war nicht möglich (kein physisches ADB-Gerät, Emulator nur
+x86_64). Angaben zur Ersatzprüfung stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 
