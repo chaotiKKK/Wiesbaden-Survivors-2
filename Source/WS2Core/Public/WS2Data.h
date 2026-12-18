@@ -125,6 +125,8 @@ namespace WS2
 		float At = 1.f;
 		float Speed = 60.f;
 		FString Pattern = TEXT("radial");
+		/** Data-driven phase ability: bulwark, mend, blink, rally (or none). */
+		FString Ability = TEXT("none");
 		float Cooldown = 2.f;
 		int32 Count = 8;
 		float BulletSpeed = 200.f;

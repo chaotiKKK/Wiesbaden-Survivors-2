@@ -1,3 +1,44 @@
+## Bossphasen-Fähigkeiten für mehr Gegner-Vielfalt (18. Dezember 2026)
+
+Punkt 4 (`Docs/Remaining-Points-20261218.md`) ist über Ereignisse, Wellenmuster
+und Elite-Affixe hinaus um datengetriebene Bossphasen-Fähigkeiten erweitert.
+Keine Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43`, veröffentlichten
+Paketen oder bestehenden Gegnerwerten; keine neuen Binär-Assets.
+
+- **Daten:** `Content/Data/bosses.json` hat für alle 24 Phasen das Feld
+  `ability`; je Boss 3 unterschiedliche Fähigkeiten, alle 4 Mechaniken
+  vertreten: `bulwark` (Startschild 16/18/20 % LP, Puls +6 % bis Cap
+  28/32/36 %, Absorption vor LP), `mend` (Radius 340, 1,8/2,2/2,6 % der
+  Boss-LP, min. 16, max. 160, mit Heil-Cue), `blink` (Flanke des nächsten
+  Spielers in 280/310/340 Einheiten, Arena-Auflösung, 0,55 s Angriffsdelay)
+  und `rally` (Radius 580, 3,5/4,0/4,5 s Tempo ×1,22/1,26/1,30 für
+  Nicht-Boss-Gegner).
+- **Code:** Neuer Helper `Source/WS2Core/Public/WS2BossAbilities.h`
+  (Parsing, Schlüssel, Anzeigename, Cooldown/Tuning); `FBossPhase::Ability`
+  und Parser in `WS2Data`; `FEnemy`-Felder `BossAbilityTimer`, `HasteTime`,
+  `HasteMul`; `FBossRuntime::PhaseAbilities`/`AbilityCasts`; Phasenstart und
+  Fähigkeitsauslösung in `WS2Crowd.cpp`/`WS2BossAttacks.cpp` (nur im
+  Boss-Leerlauf, Pause bei Betäubung); HUD-Aufgabe hängt den Fähigkeitsnamen
+  an; Traces `BOSS PHASE ... ability=...` und `BOSS ABILITY ...`;
+  Boss-Ergebnis-JSON additiv um `abilities` und `abilityCasts`.
+- **Tests/Proof:** Neue Automation `WS2.Combat.Boss.PhaseAbilities`
+  (Datenvertrag, 24 Phasen/8 Bosse/4 Mechaniken, Runtime-Log und HUD-Aufgabe,
+  Schildabsorption und Puls-Cap, Mend für Boss und Add mit Cue,
+  Blink-Flanke/Arena/Fire-Delay, Rally-Haste nahe/ferne Adds samt
+  Bewegungstempo, Stun-Pause). Editor-Build `PASS editor`,
+  `RELEASE_BUILD_OK`, Exit 0; fokussiert
+  `WS2.Combat.Boss+WS2.Wave.ArenaEvents` → 7/7 `Success`, 0 `Fail`;
+  Gesamtlauf `Automation RunTests WS2` → **155/155 `Success`**, 0 `Fail`,
+  Exit 0; Python 274 Tests OK (`skipped=1`), `weapon_balance` PASS,
+  `--check-docs` `DOC_ARTIFACTS_OK`, `git diff --check` Exit 0 (nur
+  CRLF-Hinweise).
+- **Grenze:** keine neuen 3D-Modelle; Schildwall/HUD nutzen vorhandenes
+  Schadensfeedback und die Aufgabenzeile statt eigener Schild-VFX, keine
+  Sichtprüfung der HUD-/Toast-Anzeige; Fähigkeiten laufen nur auf der
+  Autorität ohne neue Replikationsfelder.
+- **Doku/Belege:** `Docs/Remaining-Points-20261218.md` Punkt 4,
+  [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](Docs/evidence/boss-phase-abilities-20261218/INDEX.md).
+
 ## Kleiner Windows-Relay-Server für Multiplayer (18. Dezember 2026)
 
 Ein eigenständiger UDP-Relay-Server für Windows läuft auf einem Rechner mit

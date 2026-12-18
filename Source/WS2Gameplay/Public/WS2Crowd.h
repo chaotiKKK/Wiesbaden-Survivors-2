@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Engine/NetSerialization.h"
 #include "WS2Data.h"
+#include "WS2BossAbilities.h"
 #include "WS2AutoAim.h"
 #include "WS2CameraImpactTypes.h"
 #include "WS2EnemyHealTypes.h"
@@ -422,6 +423,8 @@ public:
 		float SlowTime = 0.f;
 		// 0 means no active slow; 0.3 slows movement to 70 % for the active weapon.
 		float SlowStrength = 0.f;
+		float HasteTime = 0.f;
+		float HasteMul = 1.f;
 		float BurnTime = 0.f;
 		float BurnDps = 0.f;
 		EWS2WeaponStyle BurnStyle = EWS2WeaponStyle::Count;
@@ -432,6 +435,7 @@ public:
 		float AbilityMarkTime = 0.f;
 		float AbilityMarkBonus = 0.f;
 		float FireTimer = 0.f;
+		float BossAbilityTimer = 0.f;
 		float AbilityTimer = 0.f;
 		float ChargeTimer = 0.f;
 		float ChargeCooldown = 0.f;
@@ -546,6 +550,8 @@ public:
 		float MaxHp = 0.f;
 		TArray<int32> PhaseReached;
 		TArray<FString> PhasePatterns;
+		TArray<WS2BossAbilities::EAbility> PhaseAbilities;
+		int32 AbilityCasts = 0;
 	};
 
 	bool HasBossAlive() const;
@@ -588,6 +594,7 @@ private:
 	friend class FWS2SlowStrengthTest;
 	friend class FWS2BounceTest;
 	friend class FWS2BossArenaStatesTest;
+	friend class FWS2BossPhaseAbilitiesTest;
 	friend class FWS2BossAddAITest;
 	friend class FWS2BossGuardianAuraTest;
 	void RebuildGrid();
@@ -596,6 +603,10 @@ private:
 		const FVector2D& ChaseDir);
 	void UpdateEnemyProfile(FEnemy& Enemy, float Dt, const FVector2D& PlayerPos, float Dist);
 	void UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVector2D& PlayerPos);
+	/** Starts a boss phase: clears old shield state, applies the initial bulwark shield and arms the phase ability. */
+	void BeginBossPhaseAbility(FEnemy& Enemy, const WS2::FBossDef& Def, int32 PhaseIndex);
+	/** Casts the phase ability when its timer is due during the boss idle window. Returns true on cast. */
+	bool TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossDef& Def, const FVector2D& PlayerPos);
 	/** Applies the gameplay effect of the active boss phase arena state (burn, pull). Runs on authority only. */
 	void UpdateBossArena(float Dt);
 	void BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const FVector2D& PlayerPos);

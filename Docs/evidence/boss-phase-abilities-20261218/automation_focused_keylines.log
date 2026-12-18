@@ -1,0 +1,83 @@
+LogCsvProfiler: Display: Metadata set : commandline="" D:/WS2-FamilyFriendsBeta-1.1.23/WiesbadenSurvivors2.uproject -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/boss_phase_automation.log -ExecCmds="Automation RunTests WS2.Combat.Boss+WS2.Wave.ArenaEvents" -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4 -UserDir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/tmp_boss_phase_automation_user""
+LogInit: Command Line: -NullRHI -ForceLogFlush -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Build/boss_phase_automation.log -ExecCmds="Automation RunTests WS2.Combat.Boss+WS2.Wave.ArenaEvents" -TestExit="Automation Test Queue Empty" -unattended -nosplash -nop4 -UserDir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/tmp_boss_phase_automation_user
+[2026.12.18-17.08.39:633][  0]Cmd: Automation RunTests WS2.Combat.Boss+WS2.Wave.ArenaEvents
+[2026.12.18-17.08.45:436][302]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:449][303]LogAutomationController: Display: Test Completed. Result={Success} Name={AddAI} Path={WS2.Combat.Boss.AddAI}
+[2026.12.18-17.08.45:472][304]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:473][304]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=2 at=65% pattern=charge arenaState=slow arenaName=Kurhaus-Sog addAI=bomber ability=rally time=0.000 hp=2209.5 maxhp=3400.0
+[2026.12.18-17.08.45:474][304]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=3 at=30% pattern=lasergrid arenaState=overdrive arenaName=Laserparcours addAI=orbiter ability=blink time=0.000 hp=1019.5 maxhp=3400.0
+[2026.12.18-17.08.45:479][304]LogWS2Crowd: Display: BOSS SPAWN id=nerobahn name=NEROBERG-WURM hp=5700 (scale 1.000) phases=3 arena=rheinufer ability=blink
+[2026.12.18-17.08.45:480][304]LogWS2Boss: Display: BOSS PHASE id=nerobahn name=NEROBERG-WURM phase=2 at=60% pattern=shotgunBurst arenaState=slow arenaName=Uferschlick addAI=flanker ability=mend time=0.000 hp=3419.5 maxhp=5700.0
+[2026.12.18-17.08.45:482][304]LogWS2Boss: Display: BOSS PHASE id=nerobahn name=NEROBERG-WURM phase=3 at=28% pattern=shockwave arenaState=burn arenaName=Wurmgrab addAI=bomber ability=rally time=0.000 hp=1595.5 maxhp=5700.0
+[2026.12.18-17.08.45:489][304]LogWS2Crowd: Display: BOSS SPAWN id=kochbrunnen name=KOCHBRUNNEN-GOLEM hp=11000 (scale 1.000) phases=3 arena=labor ability=bulwark
+[2026.12.18-17.08.45:489][304]LogWS2Boss: Display: BOSS PHASE id=kochbrunnen name=KOCHBRUNNEN-GOLEM phase=2 at=62% pattern=charge arenaState=pull arenaName=Kesselzug addAI=guardian ability=mend time=0.000 hp=6819.5 maxhp=11000.0
+[2026.12.18-17.08.45:490][304]LogWS2Boss: Display: BOSS PHASE id=kochbrunnen name=KOCHBRUNNEN-GOLEM phase=3 at=30% pattern=orbitMines arenaState=overdrive arenaName=Überdruck addAI=orbiter ability=rally time=0.000 hp=3299.5 maxhp=11000.0
+[2026.12.18-17.08.45:497][304]LogWS2Crowd: Display: BOSS SPAWN id=rogueki name=SEBBOS ROGUE-KI hp=22000 (scale 1.000) phases=3 arena=neroberg ability=blink
+[2026.12.18-17.08.45:499][304]LogWS2Boss: Display: BOSS PHASE id=rogueki name=SEBBOS ROGUE-KI phase=2 at=66% pattern=shotgunBurst arenaState=slow arenaName=Firewall addAI=bomber ability=bulwark time=0.000 hp=14519.5 maxhp=22000.0
+[2026.12.18-17.08.45:501][304]LogWS2Boss: Display: BOSS PHASE id=rogueki name=SEBBOS ROGUE-KI phase=3 at=33% pattern=lasergrid arenaState=pull arenaName=Kernzugriff addAI=guardian ability=mend time=0.000 hp=7259.5 maxhp=22000.0
+[2026.12.18-17.08.45:507][304]LogWS2Crowd: Display: BOSS SPAWN id=bergbahn name=BERGBAHN-KOLOSS hp=2600 (scale 1.000) phases=3 arena=neroberg ability=bulwark
+[2026.12.18-17.08.45:508][304]LogWS2Boss: Display: BOSS PHASE id=bergbahn name=BERGBAHN-KOLOSS phase=2 at=62% pattern=waterjet arenaState=slow arenaName=Nebelhang addAI=orbiter ability=mend time=0.000 hp=1611.5 maxhp=2600.0
+[2026.12.18-17.08.45:509][304]LogWS2Boss: Display: BOSS PHASE id=bergbahn name=BERGBAHN-KOLOSS phase=3 at=30% pattern=cablewhip arenaState=pull arenaName=Seilzug addAI=bomber ability=blink time=0.000 hp=779.5 maxhp=2600.0
+[2026.12.18-17.08.45:515][304]LogWS2Crowd: Display: BOSS SPAWN id=sirenkollektiv name=SIRENEN-KOLLEKTIV hp=5400 (scale 1.000) phases=3 arena=schlachthof ability=mend
+[2026.12.18-17.08.45:515][304]LogWS2Boss: Display: BOSS PHASE id=sirenkollektiv name=SIRENEN-KOLLEKTIV phase=2 at=64% pattern=crossbeams arenaState=burn arenaName=Schlachtraum addAI=flanker ability=rally time=0.000 hp=3455.5 maxhp=5400.0
+[2026.12.18-17.08.45:516][304]LogWS2Boss: Display: BOSS PHASE id=sirenkollektiv name=SIRENEN-KOLLEKTIV phase=3 at=30% pattern=wailRings arenaState=pull arenaName=Chorzug addAI=guardian ability=blink time=0.000 hp=1619.5 maxhp=5400.0
+[2026.12.18-17.08.45:524][304]LogWS2Crowd: Display: BOSS SPAWN id=thermalquelle name=THERMALQUELLE hp=9500 (scale 1.000) phases=3 arena=warmerdamm ability=mend
+[2026.12.18-17.08.45:524][304]LogWS2Boss: Display: BOSS PHASE id=thermalquelle name=THERMALQUELLE phase=2 at=63% pattern=steamCone arenaState=slow arenaName=Dampfschleier addAI=bomber ability=rally time=0.000 hp=5984.5 maxhp=9500.0
+[2026.12.18-17.08.45:526][304]LogWS2Boss: Display: BOSS PHASE id=thermalquelle name=THERMALQUELLE phase=3 at=28% pattern=boilRain arenaState=pull arenaName=Quellensog addAI=guardian ability=bulwark time=0.000 hp=2659.5 maxhp=9500.0
+[2026.12.18-17.08.45:531][304]LogWS2Crowd: Display: BOSS SPAWN id=marktturm name=MARKTKIRCHEN-TURM hp=27000 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:531][304]LogWS2Boss: Display: BOSS PHASE id=marktturm name=MARKTKIRCHEN-TURM phase=2 at=66% pattern=spireLasers arenaState=overdrive arenaName=Turmgitter addAI=flanker ability=blink time=0.000 hp=17819.5 maxhp=27000.0
+[2026.12.18-17.08.45:532][305]LogWS2Boss: Display: BOSS PHASE id=marktturm name=MARKTKIRCHEN-TURM phase=3 at=32% pattern=stoneRain arenaState=burn arenaName=Trümmerfeld addAI=guardian ability=mend time=0.000 hp=8639.5 maxhp=27000.0
+[2026.12.18-17.08.45:533][305]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:534][305]LogWS2Crowd: Display: BOSS SPAWN id=nerobahn name=NEROBERG-WURM hp=5700 (scale 1.000) phases=3 arena=rheinufer ability=blink
+[2026.12.18-17.08.45:534][305]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:538][305]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=2 at=65% pattern=charge arenaState=slow arenaName=Kurhaus-Sog addAI=bomber ability=rally time=0.000 hp=2209.5 maxhp=3400.0
+[2026.12.18-17.08.45:539][305]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:542][305]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=2 at=65% pattern=charge arenaState=slow arenaName=Kurhaus-Sog addAI=bomber ability=rally time=0.000 hp=2209.5 maxhp=3400.0
+[2026.12.18-17.08.45:543][305]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=3 at=30% pattern=lasergrid arenaState=overdrive arenaName=Laserparcours addAI=orbiter ability=blink time=0.000 hp=1019.5 maxhp=3400.0
+[2026.12.18-17.08.45:548][305]LogAutomationController: Display: Test Completed. Result={Success} Name={ArenaStates} Path={WS2.Combat.Boss.ArenaStates}
+[2026.12.18-17.08.45:560][307]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:570][307]LogAutomationController: Display: Test Completed. Result={Success} Name={GuardianAura} Path={WS2.Combat.Boss.GuardianAura}
+[2026.12.18-17.08.45:594][308]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:629][308]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:639][309]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:649][309]LogAutomationController: Display: Test Completed. Result={Success} Name={PartyDamage} Path={WS2.Combat.Boss.PartyDamage}
+[2026.12.18-17.08.45:664][310]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:665][310]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=2 at=65% pattern=charge arenaState=slow arenaName=Kurhaus-Sog addAI=bomber ability=rally time=0.000 hp=2209.5 maxhp=3400.0
+[2026.12.18-17.08.45:665][310]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=3 at=30% pattern=lasergrid arenaState=overdrive arenaName=Laserparcours addAI=orbiter ability=blink time=0.000 hp=1019.5 maxhp=3400.0
+[2026.12.18-17.08.45:667][310]LogWS2Crowd: Display: BOSS SPAWN id=nerobahn name=NEROBERG-WURM hp=5700 (scale 1.000) phases=3 arena=rheinufer ability=blink
+[2026.12.18-17.08.45:668][310]LogWS2Boss: Display: BOSS PHASE id=nerobahn name=NEROBERG-WURM phase=2 at=60% pattern=shotgunBurst arenaState=slow arenaName=Uferschlick addAI=flanker ability=mend time=0.000 hp=3419.5 maxhp=5700.0
+[2026.12.18-17.08.45:668][310]LogWS2Boss: Display: BOSS PHASE id=nerobahn name=NEROBERG-WURM phase=3 at=28% pattern=shockwave arenaState=burn arenaName=Wurmgrab addAI=bomber ability=rally time=0.000 hp=1595.5 maxhp=5700.0
+[2026.12.18-17.08.45:670][310]LogWS2Crowd: Display: BOSS SPAWN id=kochbrunnen name=KOCHBRUNNEN-GOLEM hp=11000 (scale 1.000) phases=3 arena=labor ability=bulwark
+[2026.12.18-17.08.45:670][311]LogWS2Boss: Display: BOSS PHASE id=kochbrunnen name=KOCHBRUNNEN-GOLEM phase=2 at=62% pattern=charge arenaState=pull arenaName=Kesselzug addAI=guardian ability=mend time=0.000 hp=6819.5 maxhp=11000.0
+[2026.12.18-17.08.45:671][311]LogWS2Boss: Display: BOSS PHASE id=kochbrunnen name=KOCHBRUNNEN-GOLEM phase=3 at=30% pattern=orbitMines arenaState=overdrive arenaName=Überdruck addAI=orbiter ability=rally time=0.000 hp=3299.5 maxhp=11000.0
+[2026.12.18-17.08.45:673][311]LogWS2Crowd: Display: BOSS SPAWN id=rogueki name=SEBBOS ROGUE-KI hp=22000 (scale 1.000) phases=3 arena=neroberg ability=blink
+[2026.12.18-17.08.45:673][311]LogWS2Boss: Display: BOSS PHASE id=rogueki name=SEBBOS ROGUE-KI phase=2 at=66% pattern=shotgunBurst arenaState=slow arenaName=Firewall addAI=bomber ability=bulwark time=0.000 hp=14519.5 maxhp=22000.0
+[2026.12.18-17.08.45:675][311]LogWS2Boss: Display: BOSS PHASE id=rogueki name=SEBBOS ROGUE-KI phase=3 at=33% pattern=lasergrid arenaState=pull arenaName=Kernzugriff addAI=guardian ability=mend time=0.000 hp=7259.5 maxhp=22000.0
+[2026.12.18-17.08.45:676][311]LogWS2Crowd: Display: BOSS SPAWN id=bergbahn name=BERGBAHN-KOLOSS hp=2600 (scale 1.000) phases=3 arena=neroberg ability=bulwark
+[2026.12.18-17.08.45:678][311]LogWS2Boss: Display: BOSS PHASE id=bergbahn name=BERGBAHN-KOLOSS phase=2 at=62% pattern=waterjet arenaState=slow arenaName=Nebelhang addAI=orbiter ability=mend time=0.000 hp=1611.5 maxhp=2600.0
+[2026.12.18-17.08.45:678][311]LogWS2Boss: Display: BOSS PHASE id=bergbahn name=BERGBAHN-KOLOSS phase=3 at=30% pattern=cablewhip arenaState=pull arenaName=Seilzug addAI=bomber ability=blink time=0.000 hp=779.5 maxhp=2600.0
+[2026.12.18-17.08.45:680][311]LogWS2Crowd: Display: BOSS SPAWN id=sirenkollektiv name=SIRENEN-KOLLEKTIV hp=5400 (scale 1.000) phases=3 arena=schlachthof ability=mend
+[2026.12.18-17.08.45:681][311]LogWS2Boss: Display: BOSS PHASE id=sirenkollektiv name=SIRENEN-KOLLEKTIV phase=2 at=64% pattern=crossbeams arenaState=burn arenaName=Schlachtraum addAI=flanker ability=rally time=0.000 hp=3455.5 maxhp=5400.0
+[2026.12.18-17.08.45:682][311]LogWS2Boss: Display: BOSS PHASE id=sirenkollektiv name=SIRENEN-KOLLEKTIV phase=3 at=30% pattern=wailRings arenaState=pull arenaName=Chorzug addAI=guardian ability=blink time=0.000 hp=1619.5 maxhp=5400.0
+[2026.12.18-17.08.45:683][311]LogWS2Crowd: Display: BOSS SPAWN id=thermalquelle name=THERMALQUELLE hp=9500 (scale 1.000) phases=3 arena=warmerdamm ability=mend
+[2026.12.18-17.08.45:684][311]LogWS2Boss: Display: BOSS PHASE id=thermalquelle name=THERMALQUELLE phase=2 at=63% pattern=steamCone arenaState=slow arenaName=Dampfschleier addAI=bomber ability=rally time=0.000 hp=5984.5 maxhp=9500.0
+[2026.12.18-17.08.45:684][311]LogWS2Boss: Display: BOSS PHASE id=thermalquelle name=THERMALQUELLE phase=3 at=28% pattern=boilRain arenaState=pull arenaName=Quellensog addAI=guardian ability=bulwark time=0.000 hp=2659.5 maxhp=9500.0
+[2026.12.18-17.08.45:686][311]LogWS2Crowd: Display: BOSS SPAWN id=marktturm name=MARKTKIRCHEN-TURM hp=27000 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:687][311]LogWS2Boss: Display: BOSS PHASE id=marktturm name=MARKTKIRCHEN-TURM phase=2 at=66% pattern=spireLasers arenaState=overdrive arenaName=Turmgitter addAI=flanker ability=blink time=0.000 hp=17819.5 maxhp=27000.0
+[2026.12.18-17.08.45:688][311]LogWS2Boss: Display: BOSS PHASE id=marktturm name=MARKTKIRCHEN-TURM phase=3 at=32% pattern=stoneRain arenaState=burn arenaName=Trümmerfeld addAI=guardian ability=mend time=0.000 hp=8639.5 maxhp=27000.0
+[2026.12.18-17.08.45:689][311]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:689][311]LogWS2Boss: Display: BOSS ABILITY boss=kurhaus phase=1 ability=bulwark name=SCHILDWALL slot=0 time=0.000 hp=3400.0 shield=708.0 maxShield=952.0 shield=708.0 gained=204.0 maxShield=952.0
+[2026.12.18-17.08.45:691][311]LogWS2Crowd: Display: BOSS SPAWN id=nerobahn name=NEROBERG-WURM hp=5700 (scale 1.000) phases=3 arena=rheinufer ability=blink
+[2026.12.18-17.08.45:691][311]LogWS2Boss: Display: BOSS PHASE id=nerobahn name=NEROBERG-WURM phase=2 at=60% pattern=shotgunBurst arenaState=slow arenaName=Uferschlick addAI=flanker ability=mend time=0.000 hp=3419.5 maxhp=5700.0
+[2026.12.18-17.08.45:694][311]LogWS2Boss: Display: BOSS ABILITY boss=nerobahn phase=2 ability=mend name=REGENERATION slot=0 time=0.000 hp=5425.4 shield=0.0 maxShield=0.0 amount=125.4 radius=340 bossGain=125.4 cue=1
+[2026.12.18-17.08.45:694][311]LogWS2Crowd: Display: BOSS SPAWN id=nerobahn name=NEROBERG-WURM hp=5700 (scale 1.000) phases=3 arena=rheinufer ability=blink
+[2026.12.18-17.08.45:695][311]LogWS2Boss: Display: BOSS ABILITY boss=nerobahn phase=1 ability=blink name=PHASENSPRUNG slot=0 time=0.000 hp=5700.0 shield=0.0 maxShield=0.0 from=(950.0,750.0) to=(1250.0,1030.0) moved=410.4
+[2026.12.18-17.08.45:696][311]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:697][311]LogWS2Boss: Display: BOSS PHASE id=kurhaus name=KURHAUS-KOLOSS phase=2 at=65% pattern=charge arenaState=slow arenaName=Kurhaus-Sog addAI=bomber ability=rally time=0.000 hp=2209.5 maxhp=3400.0
+[2026.12.18-17.08.45:697][311]LogWS2Boss: Display: BOSS ABILITY boss=kurhaus phase=2 ability=rally name=SCHLACHTRUF slot=0 time=0.000 hp=2209.5 shield=0.0 maxShield=0.0 radius=580 duration=4.00 mult=1.26 affected=1
+[2026.12.18-17.08.45:698][311]LogWS2Crowd: Display: BOSS SPAWN id=kurhaus name=KURHAUS-KOLOSS hp=3400 (scale 1.000) phases=3 arena=innenstadt ability=bulwark
+[2026.12.18-17.08.45:699][311]LogWS2Boss: Display: BOSS ABILITY boss=kurhaus phase=1 ability=bulwark name=SCHILDWALL slot=0 time=0.000 hp=3400.0 shield=748.0 maxShield=952.0 shield=748.0 gained=204.0 maxShield=952.0
+[2026.12.18-17.08.45:703][311]LogAutomationController: Display: Test Completed. Result={Success} Name={PhaseAbilities} Path={WS2.Combat.Boss.PhaseAbilities}
+[2026.12.18-17.08.45:720][313]LogWS2Crowd: Display: BOSS SPAWN id=bergbahn name=BERGBAHN-KOLOSS hp=2600 (scale 1.000) phases=3 arena=neroberg ability=bulwark
+[2026.12.18-17.08.45:724][313]LogAutomationController: Display: Test Completed. Result={Success} Name={BossEliteEdge} Path={WS2.Combat.BossEliteEdge}
+[2026.12.18-17.08.45:756][315]LogAutomationController: Display: Test Completed. Result={Success} Name={ArenaEvents} Path={WS2.Wave.ArenaEvents}

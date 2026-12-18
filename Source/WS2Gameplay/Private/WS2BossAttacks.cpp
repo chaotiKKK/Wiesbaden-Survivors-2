@@ -2,6 +2,7 @@
 
 #include "WS2Arena.h"
 #include "WS2Audio.h"
+#include "WS2BossAbilities.h"
 #include "WS2BossPattern.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
@@ -84,23 +85,33 @@ void AWS2Crowd::UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVect
 		CancelBossWarning(Enemy, TEXT("phase"));
 		Enemy.ActiveBossCharge.Reset();
 		++Enemy.Phase;
+		const WS2::FBossPhase& NewPhase = Def.Phases[Enemy.Phase];
 		if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate([EnemySlot](const FBossRuntime& Entry)
 			{ return Entry.EnemySlot == EnemySlot && !Entry.bDefeated; }))
 		{
 			Runtime->Phase = Enemy.Phase;
 			Runtime->PhaseReached.AddUnique(Enemy.Phase);
-			Runtime->PhasePatterns.Add(Def.Phases[Enemy.Phase].Pattern);
+			Runtime->PhasePatterns.Add(NewPhase.Pattern);
+			Runtime->PhaseAbilities.Add(WS2BossAbilities::Parse(NewPhase.Ability));
 			Runtime->Hp = Enemy.Hp;
 		}
 		Enemy.FireTimer = 0.30f;
-		const WS2::FBossPhase& NewPhase = Def.Phases[Enemy.Phase];
+		BeginBossPhaseAbility(Enemy, Def, Enemy.Phase);
 		const FString PhaseLine = FString::Printf(
-			TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s arenaState=%s arenaName=%s addAI=%s time=%.3f hp=%.1f maxhp=%.1f"),
+			TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s arenaState=%s arenaName=%s addAI=%s ability=%s time=%.3f hp=%.1f maxhp=%.1f"),
 			*Def.Id, *Def.Name, Enemy.Phase + 1, NewPhase.At * 100.f,
 			*NewPhase.Pattern, *NewPhase.ArenaState, *NewPhase.ArenaName, *NewPhase.AddAI,
+			WS2BossAbilities::Key(WS2BossAbilities::Parse(NewPhase.Ability)),
 			GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, Enemy.Hp, Enemy.MaxHp);
 		UE_LOG(LogWS2Boss, Display, TEXT("%s"), *PhaseLine);
 		WS2PackageTrace::Write(PhaseLine);
+	}
+
+	// Keep the phase-ability clock real-time during warnings and charges; it
+	// freezes while the boss is stunned (UpdateBoss is not called then).
+	if (Enemy.BossAbilityTimer > 0.f)
+	{
+		Enemy.BossAbilityTimer = FMath::Max(0.f, Enemy.BossAbilityTimer - Dt);
 	}
 
 	if (Enemy.ActiveBossCharge.IsValid())
@@ -119,11 +130,138 @@ void AWS2Crowd::UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVect
 		return;
 	}
 
+	// Abilities cast only in the idle window between telegraphed attacks.
+	TryBossAbility(Enemy, EnemySlot, Def, PlayerPos);
+
 	Enemy.FireTimer -= Dt;
 	if (Enemy.FireTimer <= 0.f && Def.Phases.IsValidIndex(Enemy.Phase))
 	{
 		BeginBossWarning(Enemy, Def, PlayerPos);
 	}
+}
+
+void AWS2Crowd::BeginBossPhaseAbility(FEnemy& Enemy, const WS2::FBossDef& Def, int32 PhaseIndex)
+{
+	const WS2::FBossPhase* Phase = Def.Phases.IsValidIndex(PhaseIndex) ? &Def.Phases[PhaseIndex] : nullptr;
+	const WS2BossAbilities::EAbility Ability = Phase
+		? WS2BossAbilities::Parse(Phase->Ability) : WS2BossAbilities::EAbility::None;
+	const int32 ClampedPhase = FMath::Clamp(PhaseIndex, 0, 2);
+	Enemy.Shield = 0.f;
+	Enemy.MaxShield = 0.f;
+	Enemy.BossAbilityTimer = 0.f;
+	if (Ability == WS2BossAbilities::EAbility::Bulwark)
+	{
+		Enemy.MaxShield = Enemy.MaxHp * WS2BossAbilities::BulwarkMaxFraction(ClampedPhase);
+		Enemy.Shield = FMath::Min(Enemy.MaxShield, Enemy.MaxHp * WS2BossAbilities::BulwarkFraction(ClampedPhase));
+	}
+	if (Ability != WS2BossAbilities::EAbility::None)
+	{
+		Enemy.BossAbilityTimer = WS2BossAbilities::InitialDelay(Ability, ClampedPhase);
+	}
+}
+
+bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossDef& Def, const FVector2D& PlayerPos)
+{
+	if (!Enemy.bAlive || Enemy.BossAbilityTimer > 0.f || !Def.Phases.IsValidIndex(Enemy.Phase) || !Arena)
+	{
+		return false;
+	}
+	const WS2::FBossPhase& Phase = Def.Phases[Enemy.Phase];
+	const WS2BossAbilities::EAbility Ability = WS2BossAbilities::Parse(Phase.Ability);
+	if (Ability == WS2BossAbilities::EAbility::None)
+	{
+		return false;
+	}
+	const int32 PhaseIndex = FMath::Clamp(Enemy.Phase, 0, 2);
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	FString Detail;
+	switch (Ability)
+	{
+	case WS2BossAbilities::EAbility::Bulwark:
+	{
+		const float Before = Enemy.Shield;
+		Enemy.MaxShield = FMath::Max(Enemy.MaxShield, Enemy.MaxHp * WS2BossAbilities::BulwarkMaxFraction(PhaseIndex));
+		Enemy.Shield = FMath::Min(Enemy.MaxShield, Enemy.Shield + Enemy.MaxHp * WS2BossAbilities::BulwarkPulseFraction);
+		Detail = FString::Printf(TEXT("shield=%.1f gained=%.1f maxShield=%.1f"), Enemy.Shield, Enemy.Shield - Before, Enemy.MaxShield);
+		break;
+	}
+	case WS2BossAbilities::EAbility::Mend:
+	{
+		const float Amount = WS2BossAbilities::MendAmount(Enemy.MaxHp, PhaseIndex);
+		const float HpBefore = Enemy.Hp;
+		const int32 CuesBefore = HealCues.Num();
+		HealEnemiesNear(Enemy.Pos, WS2BossAbilities::MendRadius, Amount);
+		Enemy.HealPoseUntil = Now + 1.1;
+		Detail = FString::Printf(TEXT("amount=%.1f radius=%.0f bossGain=%.1f cue=%d"),
+			Amount, WS2BossAbilities::MendRadius, Enemy.Hp - HpBefore, HealCues.Num() > CuesBefore ? 1 : 0);
+		break;
+	}
+	case WS2BossAbilities::EAbility::Blink:
+	{
+		const float Distance = WS2BossAbilities::BlinkDistance(PhaseIndex);
+		const FVector2D OldPos = Enemy.Pos;
+		const FVector2D ToPlayer = PlayerPos - OldPos;
+		const FVector2D Dir = ToPlayer.IsNearlyZero() ? FVector2D(0.f, 1.f) : ToPlayer.GetSafeNormal();
+		const FVector2D Tangent(-Dir.Y, Dir.X);
+		const float Side = (EnemySlot & 1) ? -1.f : 1.f;
+		FVector2D Target = PlayerPos + Tangent * (Side * Distance);
+		Arena->ResolveCircle(Target, Enemy.Radius);
+		if (FVector2D::DistSquared(Target, OldPos) < FMath::Square(4.f))
+		{
+			Target = PlayerPos + Tangent * (-Side * Distance);
+			Arena->ResolveCircle(Target, Enemy.Radius);
+		}
+		Enemy.Pos = Target;
+		Enemy.Vel = FVector2D::ZeroVector;
+		Enemy.FireTimer = FMath::Max(Enemy.FireTimer, WS2BossAbilities::BlinkFireDelay);
+		FaceCityBoss(Enemy, PlayerPos - Enemy.Pos, 360.f);
+		Detail = FString::Printf(TEXT("from=(%.1f,%.1f) to=(%.1f,%.1f) moved=%.1f"),
+			OldPos.X, OldPos.Y, Target.X, Target.Y, FVector2D::Distance(OldPos, Target));
+		break;
+	}
+	case WS2BossAbilities::EAbility::Rally:
+	{
+		const float Duration = WS2BossAbilities::RallyDuration(PhaseIndex);
+		const float Multiplier = WS2BossAbilities::RallyHasteMultiplier(PhaseIndex);
+		int32 Affected = 0;
+		for (FEnemy& Other : Enemies)
+		{
+			if (!Other.bAlive || Other.bBoss || Other.Life == Enemy.Life)
+			{
+				continue;
+			}
+			if (FVector2D::DistSquared(Other.Pos, Enemy.Pos) > FMath::Square(WS2BossAbilities::RallyRadius + Other.Radius))
+			{
+				continue;
+			}
+			++Affected;
+			if (Other.HasteTime <= 0.f || Other.HasteMul < Multiplier)
+			{
+				Other.HasteMul = Multiplier;
+			}
+			Other.HasteTime = FMath::Max(Other.HasteTime, Duration);
+		}
+		Detail = FString::Printf(TEXT("radius=%.0f duration=%.2f mult=%.2f affected=%d"),
+			WS2BossAbilities::RallyRadius, Duration, Multiplier, Affected);
+		break;
+	}
+	default:
+		return false;
+	}
+	Enemy.BossAbilityTimer = WS2BossAbilities::Cooldown(Ability, PhaseIndex);
+	if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate([EnemySlot](const FBossRuntime& Entry)
+		{ return Entry.EnemySlot == EnemySlot && !Entry.bDefeated; }))
+	{
+		++Runtime->AbilityCasts;
+		Runtime->Hp = Enemy.Hp;
+	}
+	const FString AbilityLine = FString::Printf(
+		TEXT("BOSS ABILITY boss=%s phase=%d ability=%s name=%s slot=%d time=%.3f hp=%.1f shield=%.1f maxShield=%.1f %s"),
+		*Def.Id, Enemy.Phase + 1, WS2BossAbilities::Key(Ability), WS2BossAbilities::DisplayName(Ability),
+		EnemySlot, Now, Enemy.Hp, Enemy.Shield, Enemy.MaxShield, *Detail);
+	UE_LOG(LogWS2Boss, Display, TEXT("%s"), *AbilityLine);
+	WS2PackageTrace::Write(AbilityLine);
+	return true;
 }
 
 void AWS2Crowd::BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const FVector2D& PlayerPos)

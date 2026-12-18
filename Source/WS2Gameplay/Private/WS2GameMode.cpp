@@ -2,6 +2,7 @@
 #include "WS2LanLobbyRules.h"
 #include "WS2Mastery.h"
 #include "WS2ArenaEvents.h"
+#include "WS2BossAbilities.h"
 
 #include "WS2AutoQuality.h"
 #include "WS2Benchmark.h"
@@ -3880,12 +3881,19 @@ void AWS2GameMode::WriteArenaResult()
 				PatternList += Runtime.PhasePatterns[p];
 				if (p + 1 < Runtime.PhasePatterns.Num()) PatternList += TEXT(",");
 			}
+			FString AbilityList;
+			for (int32 p = 0; p < Runtime.PhaseAbilities.Num(); ++p)
+			{
+				AbilityList += WS2BossAbilities::Key(Runtime.PhaseAbilities[p]);
+				if (p + 1 < Runtime.PhaseAbilities.Num()) AbilityList += TEXT(",");
+			}
 			BossRows += FString::Printf(
-				TEXT("    { \"id\": \"%s\", \"name\": \"%s\", \"defeated\": %s, \"phase\": %d, \"phases\": [%s], \"patterns\": \"%s\", \"attacks\": %d, \"hp\": %.1f, \"maxHp\": %.1f }%s\n"),
+				TEXT("    { \"id\": \"%s\", \"name\": \"%s\", \"defeated\": %s, \"phase\": %d, \"phases\": [%s], \"patterns\": \"%s\", \"abilities\": \"%s\", \"attacks\": %d, \"abilityCasts\": %d, \"hp\": %.1f, \"maxHp\": %.1f }%s\n"),
 				Boss ? *EscapeJson(Boss->Id) : TEXT("unknown"),
 				Boss ? *EscapeJson(Boss->Name) : TEXT("unknown"),
 				Runtime.bDefeated ? TEXT("true") : TEXT("false"), Runtime.Phase,
-				*PhaseList, *EscapeJson(PatternList), Runtime.Attacks, Runtime.Hp, Runtime.MaxHp,
+				*PhaseList, *EscapeJson(PatternList), *EscapeJson(AbilityList), Runtime.Attacks,
+				Runtime.AbilityCasts, Runtime.Hp, Runtime.MaxHp,
 				(i == Runtimes.Num() - 1) ? TEXT("") : TEXT(","));
 		}
 	}

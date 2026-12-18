@@ -380,6 +380,7 @@ namespace WS2
 						Phase.At = Num(PhaseObj, TEXT("at"), 1.f);
 						Phase.Speed = Num(PhaseObj, TEXT("spd"), Boss.Speed);
 						Phase.Pattern = Str(PhaseObj, TEXT("pattern"), TEXT("radial"));
+						Phase.Ability = Str(PhaseObj, TEXT("ability"), TEXT("none"));
 						Phase.Cooldown = Num(PhaseObj, TEXT("cd"), 2.f);
 						Phase.Count = Int(PhaseObj, TEXT("n"), 8);
 						Phase.BulletSpeed = Num(PhaseObj, TEXT("bs"), 200.f);

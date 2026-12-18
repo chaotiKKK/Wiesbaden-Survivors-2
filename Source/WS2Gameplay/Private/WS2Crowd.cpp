@@ -24,6 +24,7 @@
 #include "UnrealClient.h"
 #include "WS2Arena.h"
 #include "WS2Audio.h"
+#include "WS2BossAbilities.h"
 #include "WS2CharacterMotion.h"
 #include "WS2EnemyNavigation.h"
 #include "WS2BrandmauerFactions.h"
@@ -1644,12 +1645,16 @@ int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, 
 	if (Def.Phases.Num() > 0)
 	{
 		Runtime.PhasePatterns.Add(Def.Phases[0].Pattern);
+		Runtime.PhaseAbilities.Add(WS2BossAbilities::Parse(Def.Phases[0].Ability));
 	}
 	BossRuntimes.Add(Runtime);
+	BeginBossPhaseAbility(Enemies[Slot], Def, 0);
 
+	const TCHAR* FirstAbility = Def.Phases.Num() > 0
+		? WS2BossAbilities::Key(WS2BossAbilities::Parse(Def.Phases[0].Ability)) : TEXT("none");
 	UE_LOG(LogWS2Crowd, Display,
-		TEXT("BOSS SPAWN id=%s name=%s hp=%.0f (scale %.3f) phases=%d arena=%s"),
-		*Def.Id, *Def.Name, Enemy.MaxHp, HpScale, Def.Phases.Num(), *Def.Arena);
+		TEXT("BOSS SPAWN id=%s name=%s hp=%.0f (scale %.3f) phases=%d arena=%s ability=%s"),
+		*Def.Id, *Def.Name, Enemy.MaxHp, HpScale, Def.Phases.Num(), *Def.Arena, FirstAbility);
 	return Slot;
 }
 
@@ -1711,8 +1716,15 @@ bool AWS2Crowd::GetActiveBossTask(FString& OutTask, FString& OutCounter) const
 		if (Runtime.bDefeated || Runtime.Hp <= 0.f || !Bosses.IsValidIndex(Runtime.BossDefIndex)) continue;
 		const WS2::FBossDef& Def = Bosses[Runtime.BossDefIndex];
 		if (!Def.Phases.IsValidIndex(Runtime.Phase)) continue;
-		OutTask = Def.Phases[Runtime.Phase].Task;
-		OutCounter = Def.Phases[Runtime.Phase].Counter;
+		const WS2::FBossPhase& Phase = Def.Phases[Runtime.Phase];
+		OutTask = Phase.Task;
+		const WS2BossAbilities::EAbility Ability = WS2BossAbilities::Parse(Phase.Ability);
+		if (Ability != WS2BossAbilities::EAbility::None)
+		{
+			if (!OutTask.IsEmpty()) OutTask += TEXT(" · ");
+			OutTask += WS2BossAbilities::DisplayName(Ability);
+		}
+		OutCounter = Phase.Counter;
 		return true;
 	}
 	OutTask.Reset();
@@ -3106,6 +3118,14 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			Enemy.AbilityStunTime = FMath::Max(0.f, Enemy.AbilityStunTime - Dt);
 		}
+		if (Enemy.HasteTime > 0.f)
+		{
+			Enemy.HasteTime = FMath::Max(0.f, Enemy.HasteTime - Dt);
+			if (Enemy.HasteTime <= 0.f)
+			{
+				Enemy.HasteMul = 1.f;
+			}
+		}
 
 		if (Enemy.BurnTime > 0.f)
 		{
@@ -3305,7 +3325,8 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 				TEXT("WEAPON SLOW MOVE enemy=%d strength=%.3f factor=%.3f baseSpeed=%.1f slowTime=%.2f"),
 				Index, ActiveSlowStrength, SlowFactor, Enemy.Speed * SpeedMul, Enemy.SlowTime));
 		}
-		const double StepLength = Enemy.Speed * SpeedMul * SlowFactor * Dt;
+		const float HasteFactor = Enemy.HasteTime > 0.f ? FMath::Max(1.f, Enemy.HasteMul) : 1.f;
+		const double StepLength = Enemy.Speed * SpeedMul * SlowFactor * HasteFactor * Dt;
 		const FVector2D MotionStart = Enemy.Pos;
 		bool bDirect = false;
 		FVector2D NavigationStep = FVector2D::ZeroVector;

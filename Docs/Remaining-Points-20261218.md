@@ -4,7 +4,8 @@ Stand nach Bearbeitung der Liste vom 18.12.2026, 09:19, auf Basis 1.1.43.
 Keine Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten
 Paketen; keine neuen Binär-Assets. Punkte 3 (Endlos/Täglich) und 6
 (Boss-Telegramme, gebündelte Schadenszahlen, Offscreen-Pfeile) waren bereits
-erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md](evidence/remaining-points-20261218/INDEX.md).
+erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md](evidence/remaining-points-20261218/INDEX.md)
+und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-abilities-20261218/INDEX.md).
 
 ## 1. Diagnose und Hardware-Abnahme
 
@@ -227,14 +228,50 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
     `BRUTAL` (+35 % Schaden), deterministisch je Welle.
   - Proof-Slices (`-ws2shortrun`/Roster-Proof) bleiben unverändert; Schalter
     `-ws2arenaevents=1` erzwingt Ereignisse, `-ws2noevents` schaltet sie ab.
-- **Bossphasen:** bereits vorher datengetrieben vorhanden (alle 8 Bosse in
+  - **Bossphasen-Fähigkeiten (Nachtrag 18.12.2026):** Jede der 24 Bossphasen
+    in `bosses.json` hat das neue datengetriebene Feld `ability`; alle 8
+    Bosse nutzen je 3 unterschiedliche Fähigkeiten, alle 4 Mechaniken kommen
+    vor:
+    - `bulwark` (Schildwall): Startschild 16/18/20 % der Boss-LP, Puls
+      +6 % bis Cap 28/32/36 %; Schild absorbiert Schaden vor den LP.
+    - `mend` (Regeneration): heilt Boss und Gegner im Radius 340 um
+      1,8/2,2/2,6 % der Boss-LP (min. 16, max. 160) mit sichtbarem Heil-Cue.
+    - `blink` (Phasensprung): springt auf die Flanke des nächsten Spielers
+      in 280/310/340 Einheiten (Arena-`ResolveCircle`) und verzögert den
+      nächsten Angriff um mindestens 0,55 s.
+    - `rally` (Schlachtruf): Nicht-Boss-Gegner im Radius 580 erhalten
+      3,5/4,0/4,5 s Tempo ×1,22/1,26/1,30; die Bewegung multipliziert den
+      Schritt entsprechend.
+    Fähigkeiten laufen nur im Boss-Leerlauf zwischen den Telegrammen,
+    pausieren bei Betäubung (`AbilityStunTime`), setzen bei Phasenstart
+    Schild und Timer zurück. Zuordnung: kurhaus bulwark/rally/blink,
+    nerobahn blink/mend/rally, kochbrunnen bulwark/mend/rally,
+    rogueki blink/bulwark/mend, bergbahn bulwark/mend/blink,
+    sirenkollektiv mend/rally/blink, thermalquelle mend/rally/bulwark,
+    marktturm bulwark/blink/mend. Hilfsfunktionen in
+    `WS2BossAbilities.h` (Parsing, Schlüssel, Anzeigename, Cooldown,
+    Tuning); Laufzeit in `WS2Crowd.cpp` und `WS2BossAttacks.cpp`; HUD-Aufgabe
+    hängt den Fähigkeitsnamen an (`· SCHILDWALL`); Trace-Zeilen
+    `BOSS SPAWN ... ability=...`, `BOSS PHASE ... ability=...` und
+    `BOSS ABILITY ...`; Boss-Ergebnis-JSON additiv um `abilities` und
+    `abilityCasts` erweitert.
+- **Bossphasen-Basis:** datengetrieben vorhanden (alle 8 Bosse in
   `bosses.json` mit 3 Phasen inkl. Aufgaben, Arena-Zuständen und Add-KI);
-  nicht neu erweitert.
+  jetzt um die Phase-Fähigkeiten erweitert.
 - **Geprüft:** Automation `WS2.Wave.ArenaEvents`; Headless-Lauf mit
   `-ws2arenaevents=1`: `ARENA EVENT wave=2 event=sturm pattern=SCHWARM`,
   Welle 2 mit 61 Gegnern; Wellen 1/3 `pattern=FERNKAMPF`/`ELITE`.
-- **Offene Grenze:** keine neuen 3D-Modelle; nur Mechanik- und
-  Zusammensetzungsvielfalt. Keine Sichtprüfung der Toast-Anzeige.
+  Neue Automation `WS2.Combat.Boss.PhaseAbilities`: Datenvertrag (24 Phasen,
+  gültige Fähigkeiten, 4 Mechaniken, 3 verschiedene je Boss), Runtime-Log und
+  HUD-Aufgabe für alle 8 Bosse, Schildabsorption und Puls-Cap, Mend für Boss
+  und Add mit Cue, Blink-Flanke/Arena/Fire-Verzögerung, Rally-Haste für nahe
+  und nicht für ferne Adds samt Bewegungstempo, Stun-Pause; fokussierter Lauf
+  `WS2.Combat.Boss+WS2.Wave.ArenaEvents` 7/7 `Success`, Gesamtlauf
+  `Automation RunTests WS2` 155/155 `Success`, 0 `Fail`; Editor-Build `PASS`.
+- **Offene Grenze:** keine neuen 3D-Modelle; Schildwall nutzt vorhandenes
+  Schadensfeedback/HUD-Aufgabe statt eigener Schild-VFX, keine Sichtprüfung
+  der Toast-/HUD-Anzeige; Fähigkeiten laufen nur auf der Autorität und
+  benötigen keine neuen Replikationsfelder.
 
 ## 5. Meisterschaftsziele und Bedrohungsstufen
 
@@ -332,7 +369,8 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
 ## Gesamtprüfung
 
 - Editor-Build `release_build.py --version 1.1.43 --step editor`: `PASS`,
-  `RELEASE_BUILD_OK`, Exit 0.
+  `RELEASE_BUILD_OK`, Exit 0; nach den Bossphasen-Fähigkeiten erneut `PASS`,
+  `RELEASE_BUILD_OK`, Exit 0 (`boss-phase-abilities-20261218/editor_build.log`).
 - Android-QA-Build `package_android.py --android-qa` (nach den Relay-Fixes):
   `PASS  Android BuildCookRun  (exit 0 ...)`, `BUILD SUCCESSFUL`, Exit 0;
   `AndroidEngine.ini` danach zurückgesetzt.
@@ -346,6 +384,10 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   Relay-Adresse (18.12.2026): `WS2.Network.RelayLoopback+
   WS2.Network.RelayCode+WS2.Network.LanComfort+
   WS2.Movement.BufferedEvadeAndLanInput` → 4/4 `Success`, Exit 0.
+  Nach den Bossphasen-Fähigkeiten (18.12.2026): `Automation RunTests WS2`
+  → **155/155 `Success`**, 0 `Fail`, Exit 0; fokussiert
+  `WS2.Combat.Boss+WS2.Wave.ArenaEvents` → 7/7 `Success`, 0 `Fail`, Exit 0;
+  Belege in `Docs/evidence/boss-phase-abilities-20261218/`.
 - Live-Zwei-Netz-Test (18.12.2026, Code `FCXFQJ`): Beitritt, Wartelobby,
   Bereit/Start, Spielstart und Ergebnis auf beiden Geräten bestätigt; Details
   und Grenzen in Abschnitt 2 und
@@ -356,9 +398,11 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   Gaststeuerung (`REMOTE INPUT/MOVE/ACTION`, `EVADE START/END`);
   Optionskarte `INTERNET-COOP` auf Host und Telefon gesichtet; Belege unter
   `Docs/evidence/remaining-points-20261218/public-relay-link-r8/`.
-- Python: `Ran 246 tests ... OK (skipped=1)` (inkl. 4 Relay-Loopback-Tests);
+- Python: `Ran 274 tests ... OK (skipped=1)` (inkl. Relay- und
+  Relay-Server-Tests; nach den Bossphasen-Fähigkeiten erneut);
   `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`;
-  `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`.
+  `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`;
+  `git diff --check` Exit 0 (nur CRLF-Hinweise).
 - Headless-Proofs: `-ws2threat=1 -ws2runoutcomeproof=solo` (Bedrohung,
   Mastery, Backup) und `-ws2arenaevents=1` (Ereignis/Muster). Beide Prozesse
   wurden nach dem Nachweis per Timeout beendet (Exit 124), wie bei früheren
