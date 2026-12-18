@@ -1,0 +1,51 @@
+{
+  "product": "WS2 Relay Server",
+  "started_at": "2026-12-18T17:39:16+0100",
+  "bind": "127.0.0.1",
+  "port": 53837,
+  "lease_seconds": 120.0,
+  "lan_host": "192.168.1.100",
+  "lan_endpoint": "192.168.1.100:53837",
+  "public_host": "203.0.113.50",
+  "public_endpoint": "203.0.113.50:53837",
+  "firewall": {
+    "enabled": false,
+    "rule": "WS2 Relay Server UDP 53837",
+    "port": 53837,
+    "status": "disabled",
+    "message": "Firewall-Automatik ist ausgeschaltet.",
+    "manual": "powershell -Command \"New-NetFirewallRule -DisplayName 'WS2 Relay Server UDP 53837' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 53837 -Profile Any\""
+  },
+  "upnp": {
+    "enabled": false,
+    "mapped": false,
+    "external_ip": null,
+    "message": "deaktiviert"
+  },
+  "game_configs": [
+    {
+      "path": "D:\\WS2-FamilyFriendsBeta-1.1.23\\Build\\relay_server_proof\\config\\GameUserSettings.ini",
+      "updated": true,
+      "created": false,
+      "backup": "D:\\WS2-FamilyFriendsBeta-1.1.23\\Build\\relay_server_proof\\config\\GameUserSettings.ini.ws2-relay-backup",
+      "relay_server": "127.0.0.1:53837",
+      "public_server": "203.0.113.50:53837"
+    }
+  ],
+  "rooms": [],
+  "room_count": 0,
+  "guest_count": 0,
+  "stats": {
+    "host_registers": 0,
+    "guests_joined": 0,
+    "guests_rejected": 0,
+    "rooms_expired": 0,
+    "guests_expired": 0,
+    "guest_packets": 0,
+    "host_packets": 0,
+    "guest_bytes": 0,
+    "host_bytes": 0,
+    "control_errors": 0
+  },
+  "stopped_at": "2026-12-18T17:39:17+0100"
+}

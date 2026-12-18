@@ -1,0 +1,12 @@
+6277 INFO: checking EXE
+6277 INFO: Building EXE because EXE-00.toc is non existent
+6277 INFO: Building EXE from EXE-00.toc
+6278 INFO: Copying bootloader EXE to D:\WS2-FamilyFriendsBeta-1.1.23\Dist\WS2-Relay-Server\WS2-Relay-Server.exe
+6309 INFO: Copying icon to EXE
+6338 INFO: Copying 0 resources to EXE
+6338 INFO: Embedding manifest in EXE
+6369 INFO: Appending PKG archive to EXE
+6422 INFO: Fixing EXE headers
+6601 INFO: Building EXE from EXE-00.toc completed successfully.
+6603 INFO: Build complete! The results are available in: D:\WS2-FamilyFriendsBeta-1.1.23\Dist\WS2-Relay-Server
+PASS relay server build: D:\WS2-FamilyFriendsBeta-1.1.23\Dist\WS2-Relay-Server\WS2-Relay-Server.exe (10206674 bytes)

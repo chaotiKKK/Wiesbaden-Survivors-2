@@ -1,0 +1,33 @@
+test_clean_public_host (__main__.AddressTests.test_clean_public_host) ... ok
+test_fetch_public_ip_fallback (__main__.AddressTests.test_fetch_public_ip_fallback) ... ok
+test_fetch_public_ip_returns_none (__main__.AddressTests.test_fetch_public_ip_returns_none) ... ok
+test_parse_public_ip (__main__.AddressTests.test_parse_public_ip) ... ok
+test_pick_lan_ipv4 (__main__.AddressTests.test_pick_lan_ipv4) ... ok
+test_extra_config_path_is_created (__main__.ConfigTests.test_extra_config_path_is_created) ... ok
+test_find_and_configure_detected_game_configs (__main__.ConfigTests.test_find_and_configure_detected_game_configs) ... ok
+test_status_file_writes_json (__main__.ConfigTests.test_status_file_writes_json) ... ok
+test_update_ini_backup_is_written_once (__main__.ConfigTests.test_update_ini_backup_is_written_once) ... ok
+test_update_text_adds_missing_public_key_inside_section (__main__.ConfigTests.test_update_text_adds_missing_public_key_inside_section) ... ok
+test_update_text_creates_section (__main__.ConfigTests.test_update_text_creates_section) ... ok
+test_update_text_replaces_existing_keys_and_keeps_crlf (__main__.ConfigTests.test_update_text_replaces_existing_keys_and_keeps_crlf) ... ok
+test_firewall_added_direct (__main__.FirewallTests.test_firewall_added_direct) ... ok
+test_firewall_added_via_uac (__main__.FirewallTests.test_firewall_added_via_uac) ... ok
+test_firewall_disabled_and_non_windows (__main__.FirewallTests.test_firewall_disabled_and_non_windows) ... ok
+test_firewall_failed_contains_manual_hint (__main__.FirewallTests.test_firewall_failed_contains_manual_hint) ... ok
+test_firewall_present_skips_add (__main__.FirewallTests.test_firewall_present_skips_add) ... ok
+test_scripts_include_rule_and_port (__main__.FirewallTests.test_scripts_include_rule_and_port) ... ok
+test_control_errors_and_stats (__main__.RelayServerManagementTests.test_control_errors_and_stats) ... ok
+test_host_replacement_drops_old_guests (__main__.RelayServerManagementTests.test_host_replacement_drops_old_guests) ... ok
+test_room_and_guest_expire_without_heartbeat (__main__.RelayServerManagementTests.test_room_and_guest_expire_without_heartbeat) ... ok
+test_room_events_status_and_roundtrip (__main__.RelayServerManagementTests.test_room_events_status_and_roundtrip) ... ok
+test_find_wan_service_resolves_control_url (__main__.UPnPTests.test_find_wan_service_resolves_control_url) ... ok
+test_find_wan_service_uses_urlbase_and_ppp_fallback (__main__.UPnPTests.test_find_wan_service_uses_urlbase_and_ppp_fallback) ... ok
+test_parse_ssdp_response (__main__.UPnPTests.test_parse_ssdp_response) ... ok
+test_soap_request_and_value_parsing (__main__.UPnPTests.test_soap_request_and_value_parsing) ... ok
+test_upnp_manager_no_gateway_and_mapping_failure (__main__.UPnPTests.test_upnp_manager_no_gateway_and_mapping_failure) ... ok
+test_upnp_manager_setup_refresh_close (__main__.UPnPTests.test_upnp_manager_setup_refresh_close) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 1.556s
+
+OK

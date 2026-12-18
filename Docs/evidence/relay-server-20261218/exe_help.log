@@ -1,0 +1,26 @@
+usage: ws2_relay_server [-h] [--port PORT] [--bind BIND] [--lease LEASE]
+                        [--public-host PUBLIC_HOST] [--game-config PATH]
+                        [--no-firewall] [--no-upnp] [--no-public-lookup]
+                        [--no-configure-game] [--no-copy-link]
+                        [--run-seconds RUN_SECONDS]
+                        [--status-file STATUS_FILE]
+
+Kleiner Windows-Relay-Server fuer Wiesbaden Survivors 2 Internet-Koop.
+
+options:
+  -h, --help            show this help message and exit
+  --port PORT           UDP-Port (Standard 7780; 0 = freier Port)
+  --bind BIND           Lokale Bind-Adresse (Standard 0.0.0.0)
+  --lease LEASE         Raum-/Client-Timeout in Sekunden (Standard 120)
+  --public-host PUBLIC_HOST
+                        Oeffentliche IP oder Hostname fuer Links erzwingen
+  --game-config PATH    Zusaetzliche GameUserSettings.ini
+  --no-firewall         Windows-Firewall-Regel nicht anlegen
+  --no-upnp             UPnP-Portfreigabe nicht versuchen
+  --no-public-lookup    Keine oeffentliche IP per HTTPS abfragen
+  --no-configure-game   Lokale GameUserSettings.ini nicht aendern
+  --no-copy-link        Einladungslink nicht in die Zwischenablage kopieren
+  --run-seconds RUN_SECONDS
+                        Nach N Sekunden beenden (0 = bis Strg+C)
+  --status-file STATUS_FILE
+                        Pfad fuer eine JSON-Statusdatei

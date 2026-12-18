@@ -1,0 +1,9 @@
+test_code_helpers (__main__.RelayLoopbackTest.test_code_helpers) ... ok
+test_host_registered (__main__.RelayLoopbackTest.test_host_registered) ... ok
+test_roundtrip_through_relay (__main__.RelayLoopbackTest.test_roundtrip_through_relay) ... ok
+test_two_guests_get_distinct_host_sources (__main__.RelayLoopbackTest.test_two_guests_get_distinct_host_sources) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.761s
+
+OK

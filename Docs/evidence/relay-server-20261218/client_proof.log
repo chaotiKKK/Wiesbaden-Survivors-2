@@ -1,0 +1,9 @@
+SERVER_READY port=52135 bind=127.0.0.1
+HOST_REGISTERED code=ABC234
+GUEST_REGISTERED code=ABC234
+RELAY guest->host ok bytes=17
+RELAY host->guest ok bytes=17
+STATUS room_count=1 guest_count=1 code=ABC234
+SERVER_EXIT 0
+FINAL_STATS {"control_errors": 0, "guest_bytes": 17, "guest_packets": 1, "guests_expired": 0, "guests_joined": 1, "guests_rejected": 0, "host_bytes": 17, "host_packets": 1, "host_registers": 1, "rooms_expired": 0}
+PROOF_OK

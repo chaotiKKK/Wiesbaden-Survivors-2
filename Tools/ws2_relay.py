@@ -33,20 +33,54 @@ def valid_code(text):
     return len(text) == CODE_LEN and normalize_code(text) == text
 
 
-class RelayServer:
-    """Pairs one host per code with any number of guests over UDP."""
+def format_endpoint(addr):
+    return f"{addr[0]}:{addr[1]}"
 
-    def __init__(self, host="0.0.0.0", port=7780, lease_seconds=120.0):
+
+class RelayServer:
+    """Pairs one host per code with any number of guests over UDP.
+
+    A room lives while its host refreshes ``WS2REG`` (the game does this every
+    few seconds). Each guest gets its own upstream socket to the host so the
+    game sees a distinct source endpoint per guest. Stale rooms/guests are
+    removed after ``lease_seconds``.
+    """
+
+    def __init__(self, host="0.0.0.0", port=7780, lease_seconds=120.0, on_event=None):
         self.host = host
-        self.lease_seconds = lease_seconds
+        self.lease_seconds = max(1.0, float(lease_seconds))
+        self.on_event = on_event
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((host, port))
         self.sock.setblocking(False)
         self.port = self.sock.getsockname()[1]
         self._stop = threading.Event()
         self._thread = None
-        # code -> {"addr": host addr, "seen": ts, "guests": {guest addr: upstream socket}}
+        self._lock = threading.RLock()
+        # code -> {"addr": host addr, "seen": ts,
+        #          "guests": {guest addr: {"sock": upstream socket, "seen": ts}}}
         self.rooms = {}
+        self.stats = {
+            "host_registers": 0,
+            "guests_joined": 0,
+            "guests_rejected": 0,
+            "rooms_expired": 0,
+            "guests_expired": 0,
+            "guest_packets": 0,
+            "host_packets": 0,
+            "guest_bytes": 0,
+            "host_bytes": 0,
+            "control_errors": 0,
+        }
+
+    def _emit(self, event, **fields):
+        callback = self.on_event
+        if callback is None:
+            return
+        try:
+            callback(event, fields)
+        except Exception:
+            pass
 
     def _reply(self, addr, text):
         try:
@@ -54,13 +88,20 @@ class RelayServer:
         except OSError:
             pass
 
-    def _drop_guest(self, room, guest_addr):
-        upstream = room["guests"].pop(guest_addr, None)
+    def _drop_guest(self, code, room, guest_addr, reason, notify=False):
+        entry = room["guests"].pop(guest_addr, None)
+        if entry is None:
+            return
+        upstream = entry.get("sock") if isinstance(entry, dict) else entry
         if upstream is not None:
             try:
                 upstream.close()
             except OSError:
                 pass
+        if notify:
+            self._reply(guest_addr, "WS2ERR host")
+        self._emit("guest_left", code=code, addr=format_endpoint(guest_addr),
+                   guests=len(room["guests"]), reason=reason)
 
     def _handle_control(self, data, addr):
         try:
@@ -73,25 +114,37 @@ class RelayServer:
         if len(parts) == 2 and parts[0] == "WS2REG":
             code = normalize_code(parts[1])
             if not valid_code(code):
+                self.stats["control_errors"] += 1
                 self._reply(addr, "WS2ERR code")
                 return True
+            now = time.monotonic()
             old = self.rooms.get(code)
-            if old and old["addr"] != addr:
+            previous_addr = old["addr"] if old else None
+            replaced = bool(old and previous_addr != addr)
+            if replaced:
                 for guest_addr in list(old["guests"]):
-                    self._drop_guest(old, guest_addr)
+                    self._drop_guest(code, old, guest_addr, "host_replaced", notify=True)
             room = old or {"guests": {}}
             room["addr"] = addr
-            room["seen"] = time.monotonic()
+            room["seen"] = now
             self.rooms[code] = room
+            self.stats["host_registers"] += 1
             self._reply(addr, f"WS2REG-OK {code}")
+            if old is None or replaced:
+                self._emit("host_registered", code=code, addr=format_endpoint(addr),
+                           guests=len(room["guests"]), replaced=replaced)
             return True
         if len(parts) == 2 and parts[0] == "WS2JOIN":
             code = normalize_code(parts[1])
             room = self.rooms.get(code)
             if not valid_code(code) or not room:
+                if valid_code(code):
+                    self.stats["control_errors"] += 1
                 self._reply(addr, "WS2ERR unknown")
                 return True
-            if addr not in room["guests"]:
+            now = time.monotonic()
+            entry = room["guests"].get(addr)
+            if entry is None:
                 upstream = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 upstream.bind((self.host, 0))
                 upstream.setblocking(False)
@@ -99,81 +152,147 @@ class RelayServer:
                     upstream.connect(room["addr"])
                 except OSError:
                     upstream.close()
+                    self.stats["guests_rejected"] += 1
                     self._reply(addr, "WS2ERR host")
                     return True
-                room["guests"][addr] = upstream
-            room["seen"] = time.monotonic()
+                entry = {"sock": upstream, "seen": now}
+                room["guests"][addr] = entry
+                self.stats["guests_joined"] += 1
+                self._emit("guest_joined", code=code, addr=format_endpoint(addr),
+                           guests=len(room["guests"]))
+            else:
+                entry["seen"] = now
             self._reply(addr, f"WS2JOIN-OK {code}")
             return True
         return False
 
     def _expire(self):
         now = time.monotonic()
-        for code in list(self.rooms):
-            room = self.rooms[code]
-            if now - room["seen"] > self.lease_seconds:
-                for guest_addr in list(room["guests"]):
-                    self._drop_guest(room, guest_addr)
-                del self.rooms[code]
+        with self._lock:
+            for code in list(self.rooms):
+                room = self.rooms.get(code)
+                if room is None:
+                    continue
+                for guest_addr, entry in list(room["guests"].items()):
+                    seen = entry.get("seen", 0.0) if isinstance(entry, dict) else 0.0
+                    if now - seen > self.lease_seconds:
+                        self.stats["guests_expired"] += 1
+                        self._drop_guest(code, room, guest_addr, "expired")
+                if now - room["seen"] > self.lease_seconds:
+                    for guest_addr in list(room["guests"]):
+                        self._drop_guest(code, room, guest_addr, "room_expired", notify=True)
+                    del self.rooms[code]
+                    self.stats["rooms_expired"] += 1
+                    self._emit("room_expired", code=code, guests=0)
+
+    def status(self):
+        with self._lock:
+            now = time.monotonic()
+            rooms = []
+            total_guests = 0
+            for code in sorted(self.rooms):
+                room = self.rooms[code]
+                guests = sorted(format_endpoint(addr) for addr in room["guests"])
+                rooms.append({
+                    "code": code,
+                    "host": format_endpoint(room["addr"]),
+                    "guests": len(guests),
+                    "guest_endpoints": guests,
+                    "host_last_seen_seconds": round(max(0.0, now - room["seen"]), 1),
+                })
+                total_guests += len(guests)
+            return {
+                "rooms": rooms,
+                "room_count": len(rooms),
+                "guest_count": total_guests,
+                "stats": dict(self.stats),
+            }
 
     def serve_forever(self, poll=0.1):
         while not self._stop.is_set():
-            read_list = [self.sock]
-            upstream_owner = {}
-            for room in self.rooms.values():
-                for upstream in room["guests"].values():
-                    read_list.append(upstream)
-                    upstream_owner[upstream] = room
+            with self._lock:
+                read_list = [self.sock]
+                upstream_owner = {}
+                for code, room in self.rooms.items():
+                    for entry in room["guests"].values():
+                        upstream = entry["sock"]
+                        read_list.append(upstream)
+                        upstream_owner[upstream] = (code, room)
             try:
                 ready, _, _ = select.select(read_list, [], [], poll)
             except (OSError, ValueError):
                 break
             for sock in ready:
+                if self._stop.is_set():
+                    break
                 if sock is self.sock:
                     try:
                         data, addr = self.sock.recvfrom(65535)
                     except OSError:
                         continue
-                    if self._handle_control(data, addr):
-                        continue
-                    for room in self.rooms.values():
-                        upstream = room["guests"].get(addr)
-                        if upstream is not None:
-                            room["seen"] = time.monotonic()
-                            try:
-                                upstream.send(data)
-                            except OSError:
-                                self._drop_guest(room, addr)
-                            break
+                    with self._lock:
+                        if self._handle_control(data, addr):
+                            continue
+                        for code, room in self.rooms.items():
+                            entry = room["guests"].get(addr)
+                            if entry is not None:
+                                now = time.monotonic()
+                                entry["seen"] = now
+                                upstream = entry["sock"]
+                                try:
+                                    upstream.send(data)
+                                    self.stats["guest_packets"] += 1
+                                    self.stats["guest_bytes"] += len(data)
+                                except OSError:
+                                    self._drop_guest(code, room, addr, "guest_send_error")
+                                break
                 else:
-                    room = upstream_owner.get(sock)
-                    if room is None:
-                        continue
-                    try:
-                        data = sock.recv(65535)
-                    except OSError:
-                        continue
-                    for guest_addr, upstream in list(room["guests"].items()):
-                        if upstream is sock:
-                            try:
-                                self.sock.sendto(data, guest_addr)
-                            except OSError:
-                                pass
-                            break
+                    with self._lock:
+                        owner = upstream_owner.get(sock)
+                        if owner is None:
+                            continue
+                        code, room = owner
+                        if self.rooms.get(code) is not room:
+                            continue
+                        try:
+                            data = sock.recv(65535)
+                        except OSError:
+                            data = None
+                        guest_addr = None
+                        for addr, entry in room["guests"].items():
+                            if entry["sock"] is sock:
+                                guest_addr = addr
+                                break
+                        if guest_addr is None:
+                            continue
+                        if data is None:
+                            self._drop_guest(code, room, guest_addr, "host_error")
+                            continue
+                        try:
+                            self.sock.sendto(data, guest_addr)
+                            self.stats["host_packets"] += 1
+                            self.stats["host_bytes"] += len(data)
+                        except OSError:
+                            pass
             self._expire()
 
     def start(self):
-        self._thread = threading.Thread(target=self.serve_forever, daemon=True)
-        self._thread.start()
+        if self._thread is None:
+            self._thread = threading.Thread(target=self.serve_forever, daemon=True)
+            self._thread.start()
         return self
 
     def stop(self):
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=2.0)
-        for room in self.rooms.values():
-            for guest_addr in list(room["guests"]):
-                self._drop_guest(room, guest_addr)
+        with self._lock:
+            for code in list(self.rooms):
+                room = self.rooms.get(code)
+                if room is not None:
+                    for guest_addr in list(room["guests"]):
+                        self._drop_guest(code, room, guest_addr, "shutdown")
+                self.rooms.pop(code, None)
         try:
             self.sock.close()
         except OSError:

@@ -1,3 +1,45 @@
+## Kleiner Windows-Relay-Server für Multiplayer (18. Dezember 2026)
+
+Ein eigenständiger UDP-Relay-Server für Windows läuft auf einem Rechner mit
+Internetverbindung, konfiguriert sich selbst und verwaltet Hosts/Gäste. Keine
+Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43`, veröffentlichten Paketen oder
+Spielcode; keine Binärdatei im Repo.
+
+- **Server:** `Tools/ws2_relay_server.py` (Standardbibliothek) bindet UDP 7780
+  (konfigurierbar), legt die Windows-Firewallregel `WS2 Relay Server UDP
+  <port>` direkt oder per UAC an, sucht per SSDP/UPnP ein Gateway und mappt
+  den UDP-Port (Lease 3600 s, Refresh 1800 s, Cleanup beim Beenden), ermittelt
+  die öffentliche IPv4 per UPnP oder HTTPS-Echo, aktualisiert lokale
+  `GameUserSettings.ini`-Dateien (`[WS2.Network] RelayServer=127.0.0.1:<port>`,
+  `RelayPublicServer=<öffentlich>:<port>`; einmaliges Backup
+  `.ws2-relay-backup`), zeigt Host-Code/Link und kopiert den Link optional in
+  die Zwischenablage. `--status-file` schreibt Räume, Clients und Zähler als
+  JSON, `--run-seconds` beendet automatisch.
+- **Relay-Kern:** `Tools/ws2_relay.py` verwaltet Räume (Code → Host),
+  Gäste mit eigenem Upstream-Socket, getrennte Host-/Gast-Leases,
+  Gast-Entfernung mit `WS2ERR host` bei Host-Ersetzen/Beenden, Events und
+  Statistiken. Protokoll `WS2REG`/`WS2JOIN`/`WS2REG-OK`/`WS2JOIN-OK`/`WS2ERR`
+  bleibt unverändert; `RelayHostProxy`/`RelayClientProxy` bleiben kompatibel.
+- **Start/Build:** `Tools/WS2_Relay_Server.cmd` startet die EXE oder Python;
+  `Tools/build_relay_server_windows.py` baut
+  `Dist/WS2-Relay-Server/WS2-Relay-Server.exe` (PyInstaller 6.22.2, 10.206.674
+  Bytes, nicht eingecheckt).
+- **Tests/Proof:** `python Tools/test_ws2_relay_server.py` → 28 Tests OK,
+  `python Tools/test_ws2_relay.py` → 4 Tests OK, Gesamtsuite
+  `python -m unittest discover -s Tools -p "test_*.py"` → **274 Tests OK
+  (skipped=1)**; `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`,
+  `package_windows_release.py --version 1.1.43 --check-docs` →
+  `DOC_ARTIFACTS_OK`. Gepackte EXE: Smoke Exit 0; Host/Gast-Proof mit
+  `RelayHostProxy`/`RelayClientProxy` (Code `ABC234`, je 17 Bytes in beide
+  Richtungen, `room_count=1 guest_count=1`, Exit 0); Auto-INI-Proof mit
+  Backup in isoliertem Temp-Pfad.
+- **Grenze:** Firewall/UAC und UPnP/Router nur per Mocks/Unit-Tests geprüft,
+  nicht live freigeschaltet. Der Build-Rechner lieferte per HTTPS nur IPv6,
+  daher keine öffentliche IPv4 erkannt; im Proof wurde `--public-host
+  203.0.113.50` gesetzt. Echter Router-/IPv4-Test mit externem Gast steht aus.
+- **Doku/Belege:** `Docs/Relay-Server-Windows.md`,
+  [Docs/evidence/relay-server-20261218/INDEX.md](Docs/evidence/relay-server-20261218/INDEX.md).
+
 ## P5: Medaillenvergabe im Headless-Sieg-Proof belegt (18. Dezember 2026)
 
 Der offene P5-Punkt ist geschlossen: Die Arena-Medaille wird nicht mehr nur
