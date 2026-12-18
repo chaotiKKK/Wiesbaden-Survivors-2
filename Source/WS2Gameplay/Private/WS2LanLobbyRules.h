@@ -120,4 +120,33 @@ namespace WS2LanLobbyRules
 		}
 		return Count;
 	}
+
+	inline const TCHAR* ConnectionQualityLabel(int32 PingMs)
+	{
+		if (PingMs <= 0) { return TEXT("unbekannt"); }
+		if (PingMs <= 60) { return TEXT("gut"); }
+		if (PingMs <= 140) { return TEXT("mittel"); }
+		return TEXT("schlecht");
+	}
+
+	inline FString FormatReadySummary(int32 Ready, int32 Total)
+	{
+		return FString::Printf(TEXT("%d/%d bereit"), FMath::Max(0, Ready), FMath::Max(1, Total));
+	}
+
+	inline FString FormatLobbySettings(const FString& Arena, bool bFusion, int32 Players, int32 MaxPlayers, bool bConfirmed)
+	{
+		return FString::Printf(TEXT("Arena %s · Waffenfusion %s · %d/%d Spieler · Einstellungen %s"),
+			Arena.IsEmpty() ? TEXT("-") : *Arena, bFusion ? TEXT("AN") : TEXT("AUS"),
+			FMath::Max(0, Players), FMath::Max(1, MaxPlayers), bConfirmed ? TEXT("bestätigt") : TEXT("noch nicht bestätigt"));
+	}
+
+	inline FString FormatRosterLine(const FString& Name, const FString& Hero, bool bReady, bool bHost, int32 PingMs)
+	{
+		const FString Connection = bHost ? FString(TEXT("Host"))
+			: FString::Printf(TEXT("Verbindung %s (%d ms)"), ConnectionQualityLabel(PingMs), FMath::Max(0, PingMs));
+		return FString::Printf(TEXT("%s · %s · %s · %s"),
+			Name.IsEmpty() ? TEXT("-") : *Name, Hero.IsEmpty() ? TEXT("-") : *Hero,
+			bReady ? TEXT("BEREIT") : TEXT("NICHT BEREIT"), *Connection);
+	}
 }

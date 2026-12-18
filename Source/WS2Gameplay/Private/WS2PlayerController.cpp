@@ -101,6 +101,10 @@
 #include "WS2LanInviteCode.h"
 #include "WS2LanLobbyRules.h"
 #include "WS2LanLobbyNetProof.h"
+#include "WS2ProfileBackup.h"
+#include "WS2Mastery.h"
+#include "WS2Diagnostics.h"
+#include "Misc/App.h"
 #include "WS2LanQr.h"
 #include "WS2LobbyMiniGame.h"
 #include "WS2PlayMode.h"
@@ -137,6 +141,57 @@ namespace
 		if (!GConfig) return;
 		GConfig->SetBool(TEXT("WS2.Gameplay"), TEXT("WeaponFusion"), !WeaponFusionPreference(), GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+
+	int32 SelectedThreatTier()
+	{
+		int32 Tier = 0;
+		if (GConfig) GConfig->GetInt(TEXT("WS2.Game"), TEXT("ThreatTier"), Tier, GGameUserSettingsIni);
+		return FMath::Clamp(Tier, 0, WS2Mastery::MaxThreatTier);
+	}
+
+	void SetSelectedThreatTier(int32 Tier)
+	{
+		if (!GConfig) return;
+		GConfig->SetInt(TEXT("WS2.Game"), TEXT("ThreatTier"), FMath::Clamp(Tier, 0, WS2Mastery::MaxThreatTier), GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+
+	FString StoredMasterySummary(int32& OutMedals, int32& OutUnlocked)
+	{
+		OutMedals = 0;
+		OutUnlocked = 0;
+		UWS2SaveGame* StoredProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0));
+		if (!StoredProfile)
+		{
+			return TEXT("Meisterschaft: noch keine XP");
+		}
+		OutMedals = WS2Mastery::TotalMedals(StoredProfile->ArenaMedals);
+		OutUnlocked = WS2Mastery::UnlockedThreatTier(OutMedals);
+		const FString* BestHero = nullptr;
+		int32 BestXp = -1;
+		for (const TPair<FString, int32>& Entry : StoredProfile->HeroMasteryXp)
+		{
+			if (Entry.Value > BestXp) { BestXp = Entry.Value; BestHero = &Entry.Key; }
+		}
+		return BestHero
+			? FString::Printf(TEXT("Meisterschaft: %s"), *WS2Mastery::FormatHeroMastery(*BestHero, BestXp))
+			: FString(TEXT("Meisterschaft: noch keine XP"));
+	}
+
+	FString DescribeThreatProgress(int32 Current, int32 Unlocked, const FString& MasteryLine, int32 MedalCount)
+	{
+		const WS2Mastery::FThreatModifiers Mods = WS2Mastery::ThreatModifiers(Current);
+		FString Text = FString::Printf(
+			TEXT("Gewählt: %s (Gegner-LP x%.2f, Schaden x%.2f, Tempo x%.2f, XP +%.0f%%, Material +%d%%). Freigeschaltet bis: %s (%d Medaillen)."),
+			WS2Mastery::ThreatName(Current), Mods.EnemyHp, Mods.EnemyDamage, Mods.EnemySpeed,
+			Mods.XpBonus * 100.f, Mods.MaterialBonusPercent, WS2Mastery::ThreatName(Unlocked), MedalCount);
+		Text += TEXT("\n") + MasteryLine;
+		if (Unlocked < WS2Mastery::MaxThreatTier)
+		{
+			Text += TEXT("\nWeitere Stufen: 1 Medaille schaltet SCHWER frei, 3 Medaillen ALBTRAUM, 5 Medaillen MEISTER. Medaillen gibt es für Arena-Siege im Standardmodus (Bronze/Silber/Gold je Bedrohungsstufe).");
+		}
+		return Text;
 	}
 	bool IsBeta2ProfileUnlocked()
 	{
@@ -3435,6 +3490,10 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 		WS2Touch::FHandlers Handlers;
 		Handlers.OnAction = [this](WS2Touch::EAction Action, bool bPressed)
 		{
+			if (bPressed)
+			{
+				WS2Touch::PlayHaptic(TouchLayout);
+			}
 			HandleTouchAction(Action, bPressed);
 		};
 		Handlers.IsEnabled = [this](WS2Touch::EAction Action)
@@ -5058,8 +5117,12 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 			FString Record = TEXT("Noch kein Rekord");
 		if (Profile)
 		{
-			Record = FString::Printf(TEXT("Rekord: Level %d / Welle %d / %d besiegt / %d Runden"),
-				ProfileLevel, BestWave, Profile->BestKills, Profile->Runs);
+			int32 StoredMedals = 0;
+			int32 StoredUnlocked = 0;
+			const FString MasteryLine = StoredMasterySummary(StoredMedals, StoredUnlocked);
+			Record = FString::Printf(TEXT("Rekord: Level %d / Welle %d / %d besiegt / %d Runden / %d Medaillen (%s freigeschaltet)\n%s"),
+				ProfileLevel, BestWave, Profile->BestKills, Profile->Runs, StoredMedals,
+				WS2Mastery::ThreatName(StoredUnlocked), *MasteryLine);
 		}
 	const FString LocalInviteCode = WS2LanInviteCode::Encode(LocalLanAddress(), LanGamePort);
 	Lobby->Message = FString::Printf(
@@ -5341,6 +5404,7 @@ namespace
 void AWS2PlayerController::ShowLanWaitingLobby()
 {
 	const bool bHost = HasAuthority() && GetNetMode() == NM_ListenServer;
+	bLanSettingsConfirmed = false;
 	FString HostInviteCode;
 	FString HostInviteAddress;
 	if (bHost)
@@ -5369,6 +5433,43 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 	};
 	TSharedPtr<SButton> StartButton;
 	TSharedPtr<SButton> ReadyButton;
+	const auto KickButton = [GetState, WeakThis, bHost, bTouch](int32 Index) -> TSharedRef<SWidget>
+	{
+		return SNew(SWS2FocusButton)
+			.ButtonStyle(&WS2InterfaceStyle::Button())
+			.Visibility_Lambda([GetState, WeakThis, bHost, Index]()
+			{
+				const AWS2PlayerController* PC = WeakThis.Get();
+				const AWS2GameState* State = GetState();
+				if (!bHost || !PC || !State || State->bRunStarted || !State->Players.IsValidIndex(Index)) return EVisibility::Collapsed;
+				const AWS2PlayerState* Self = PC->GetPlayerState<AWS2PlayerState>();
+				return (!Self || Self->Slot != State->Players[Index].Slot) ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			.ContentPadding(bTouch ? FMargin(12.f, 10.f) : FMargin(8.f, 5.f))
+			.OnClicked_Lambda([GetState, WeakThis, Index]()
+			{
+				if (AWS2PlayerController* PC = WeakThis.Get())
+				{
+					if (const AWS2GameState* State = GetState())
+					{
+						if (State->Players.IsValidIndex(Index)) PC->ServerKickLobbyPlayer(State->Players[Index].Slot);
+					}
+				}
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock)
+				.Text_Lambda([GetState, Index]()
+				{
+					const AWS2GameState* State = GetState();
+					return FText::FromString(State && State->Players.IsValidIndex(Index)
+						? FString::Printf(TEXT("ENTFERNEN · %s"), *State->Players[Index].PlayerName) : FString(TEXT("ENTFERNEN")));
+				})
+				.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 15.f, false); })
+				.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			]
+			.AccessibleText(FText::FromString(TEXT("Mitspieler entfernen")));
+	};
 	const float FontSize = bTouch ? 32.f : 19.f;
 	const TSharedRef<SWidget> Form = SNew(SBox)
 	.WidthOverride_Lambda([bTouch]() -> FOptionalSize
@@ -5394,7 +5495,7 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 24.f)
 		[
 			SNew(STextBlock)
-			.Text_Lambda([GetState, bHost]()
+			.Text_Lambda([GetState, WeakThis, bHost]()
 			{
 				const AWS2GameState* State = GetState();
 				const int32 Count = State ? State->NumPlayers() : 0;
@@ -5403,12 +5504,29 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 				{
 					Arena = TEXT("Brandmauer · ") + Arena;
 				}
+				int32 ReadyCount = 0;
+				if (State)
+				{
+					TArray<bool> ReadyStates;
+					for (const FWS2CoopPlayer& Row : State->Players)
+					{
+						const AWS2PlayerState* Player = LobbyPlayerForSlot(State, Row.Slot);
+						ReadyStates.Add(Player && Player->bLobbyReady);
+					}
+					ReadyCount = WS2LanLobbyRules::CountReady(ReadyStates);
+				}
 				const FString Status = Count < 2 ? TEXT("Warte auf mindestens einen Mitspieler …") :
 					(!LobbyAllPlayersReady(State) ? TEXT("Warte, bis alle bereit sind …") :
 					(bHost ? TEXT("Alle bereit. Du kannst starten.") : TEXT("Alle bereit. Warte auf den Gastgeber …")));
 				const FString Role = bHost ? TEXT("Du: GASTGEBER") : TEXT("Du: MITSPIELER");
-				return FText::FromString(FString::Printf(TEXT("Arena: %s\nWaffenfusion: %s (Gastgeber)\nSpieler: %d / 4\n%s\n%s"),
-					*Arena, State && State->bWeaponFusionEnabled ? TEXT("AN") : TEXT("AUS"), Count, *Role, *Status));
+				const AWS2PlayerController* PC = WeakThis.Get();
+				const AWS2PlayerState* LocalPS = PC ? PC->GetPlayerState<AWS2PlayerState>() : nullptr;
+				const int32 PingMs = LocalPS ? FMath::RoundToInt(LocalPS->GetPingInMilliseconds()) : 0;
+				const FString Connection = bHost ? FString(TEXT("Host"))
+					: FString::Printf(TEXT("%s (%d ms)"), WS2LanLobbyRules::ConnectionQualityLabel(PingMs), PingMs);
+				return FText::FromString(FString::Printf(TEXT("Arena: %s\nWaffenfusion: %s (Gastgeber)\nSpieler: %d / 4 · %s\nVerbindung: %s\n%s\n%s"),
+					*Arena, State && State->bWeaponFusionEnabled ? TEXT("AN") : TEXT("AUS"), Count,
+					*WS2LanLobbyRules::FormatReadySummary(ReadyCount, Count), *Connection, *Role, *Status));
 			})
 			.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
@@ -5453,26 +5571,95 @@ void AWS2PlayerController::ShowLanWaitingLobby()
 				]
 			]
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 24.f)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
 		[
-			SNew(STextBlock)
-			.Text_Lambda([GetState]()
-			{
-				const AWS2GameState* State = GetState();
-				FString Roster;
-				if (State)
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock)
+				.Text_Lambda([GetState, WeakThis, bHost]()
 				{
-					for (const FWS2CoopPlayer& Player : State->Players)
+					const AWS2GameState* State = GetState();
+					const AWS2PlayerController* PC = WeakThis.Get();
+					const AWS2PlayerState* Self = PC ? PC->GetPlayerState<AWS2PlayerState>() : nullptr;
+					FString Roster;
+					if (State)
 					{
-						const AWS2PlayerState* PS = LobbyPlayerForSlot(State, Player.Slot);
-						Roster += FString::Printf(TEXT("%s  ·  %s  ·  %s\n"), *Player.PlayerName, *Player.HeroName,
-							PS && PS->bLobbyReady ? TEXT("BEREIT") : TEXT("NICHT BEREIT"));
+						for (const FWS2CoopPlayer& Player : State->Players)
+						{
+							const AWS2PlayerState* PS = LobbyPlayerForSlot(State, Player.Slot);
+							const bool bRowHost = bHost && Self && Self->Slot == Player.Slot;
+							const int32 PingMs = PS ? FMath::RoundToInt(PS->GetPingInMilliseconds()) : 0;
+							Roster += WS2LanLobbyRules::FormatRosterLine(Player.PlayerName, Player.HeroName,
+								PS && PS->bLobbyReady, bRowHost, PingMs) + TEXT("\n");
+						}
 					}
-				}
-				return FText::FromString(Roster.IsEmpty() ? TEXT("Spielerliste wird geladen …") : Roster);
-			})
-			.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); })
-			.ColorAndOpacity(FLinearColor::White)
+					return FText::FromString(Roster.IsEmpty() ? TEXT("Spielerliste wird geladen …") : Roster);
+				})
+				.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize); })
+				.ColorAndOpacity(FLinearColor::White)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+			[
+				SNew(SHorizontalBox)
+				.Visibility(bHost ? EVisibility::Visible : EVisibility::Collapsed)
+				+ SHorizontalBox::Slot().AutoWidth()[ KickButton(0) ]
+				+ SHorizontalBox::Slot().AutoWidth()[ KickButton(1) ]
+				+ SHorizontalBox::Slot().AutoWidth()[ KickButton(2) ]
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+		[
+			SNew(SBorder)
+			.BorderImage(WS2InterfaceStyle::Panel())
+			.Padding(FMargin(14.f, 10.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(FText::FromString(TEXT("SPIEL-EINSTELLUNGEN")))
+					.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize * 0.75f, false); })
+					.ColorAndOpacity(WS2InterfaceStyle::Muted)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 6.f)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([GetState, WeakThis]()
+					{
+						const AWS2GameState* State = GetState();
+						const AWS2PlayerController* PC = WeakThis.Get();
+						const FString Arena = State && !State->ArenaName.IsEmpty() ? State->ArenaName : FString(TEXT("-"));
+						return FText::FromString(WS2LanLobbyRules::FormatLobbySettings(Arena,
+							State && State->bWeaponFusionEnabled, State ? State->NumPlayers() : 0, 4,
+							PC && PC->bLanSettingsConfirmed));
+					})
+					.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize * 0.8f, false); })
+					.ColorAndOpacity(WS2InterfaceStyle::Text)
+					.AutoWrapText(true)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SWS2FocusButton)
+					.ButtonStyle(&WS2InterfaceStyle::Button())
+					.Visibility(bHost ? EVisibility::Visible : EVisibility::Collapsed)
+					.IsEnabled_Lambda([GetState] { const AWS2GameState* State = GetState(); return !State || !State->bRunStarted; })
+					.ContentPadding(bTouch ? FMargin(12.f, 10.f) : FMargin(8.f, 5.f))
+					.OnClicked_Lambda([WeakThis]()
+					{
+						if (AWS2PlayerController* PC = WeakThis.Get())
+						{
+							PC->bLanSettingsConfirmed = true;
+							PC->ForceNetUpdate();
+						}
+						return FReply::Handled();
+					})
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("EINSTELLUNGEN BESTÄTIGEN")))
+						.Font_Lambda([FontSize] { return WS2InterfaceStyle::Font(FontSize * 0.8f); })
+						.ColorAndOpacity(WS2InterfaceStyle::Accent)
+					]
+				]
+			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
 		[
@@ -7101,13 +7288,133 @@ void AWS2PlayerController::ShowOptionsMenu()
 			UE_LOG(LogWS2Net, Display, TEXT("CAMERA MODE thirdPerson=%d"), WS2Settings::ThirdPersonCamera() ? 1 : 0);
 		}), bTouch)
 	];
+	const TSharedRef<SWidget> DiagnosticsBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock)
+			.Text_Lambda([this]
+			{
+				FWS2DiagnosticsSnapshot Snapshot;
+				const float Delta = FMath::Max(0.0005f, static_cast<float>(FApp::GetDeltaTime()));
+				Snapshot.Fps = FMath::Clamp(1.f / Delta, 0.f, 999.f);
+				Snapshot.FrameMs = Delta * 1000.f;
+				Snapshot.QualityLabel = WS2VideoOptions::QualityLabel(AutoQualityController.Tier());
+				Snapshot.bAutoQuality = WS2AutoQuality::Enabled();
+				Snapshot.Device = WS2Diagnostics::DeviceSummary();
+				Snapshot.SessionStartUtc = WS2Diagnostics::SessionStartText();
+				Snapshot.LastCrashUtc = WS2Diagnostics::LastCrashText();
+				return FText::FromString(WS2Diagnostics::Format(Snapshot));
+			})
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 15.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Text)
+			.AutoWrapText(true)
+		];
+	const TSharedRef<FText> ProfileFeedback = MakeShared<FText>();
+	const TSharedRef<SWidget> ProfileBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeSettingControl(GetWorld(), FText::FromString(TEXT("Sicherung jetzt erstellen")),
+				FSimpleDelegate::CreateWeakLambda(this, [this, ProfileFeedback]
+				{
+					AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
+					FString Message;
+					if (GameMode) GameMode->CreateProfileBackupNow(Message);
+					else Message = TEXT("Sicherung nur auf dem Gastgeber verfügbar.");
+					*ProfileFeedback = FText::FromString(Message);
+				}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), FText::FromString(TEXT("Spielstand exportieren")),
+				FSimpleDelegate::CreateWeakLambda(this, [this, ProfileFeedback]
+				{
+					FString Message;
+					if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+					{
+						GameMode->ExportProfileBackup(Message);
+					}
+					else
+					{
+						WS2ProfileBackup::ExportStoredProfile(Message);
+					}
+					*ProfileFeedback = FText::FromString(Message);
+				}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			MakeSettingControl(GetWorld(), FText::FromString(TEXT("Spielstand importieren")),
+				FSimpleDelegate::CreateWeakLambda(this, [this, ProfileFeedback]
+				{
+					FString Message;
+					if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+					{
+						GameMode->ImportProfileBackup(Message);
+					}
+					else
+					{
+						WS2ProfileBackup::ImportStoredProfile(Message);
+					}
+					*ProfileFeedback = FText::FromString(Message);
+				}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Text_Lambda([ProfileFeedback] { return *ProfileFeedback; })
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 15.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.AutoWrapText(true)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Automatische Sicherungen entstehen nach jeder Runde (die letzten fünf bleiben erhalten). Der Export legt eine Datei unter Gespeichert/WS2/ProfileExport.ws2save an; Import liest genau diese Datei und legt vorher eine Sicherung an.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 14.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.AutoWrapText(true)
+		];
+	const TSharedRef<FText> ThreatStatus = MakeShared<FText>();
+	{
+		int32 InitialMedals = 0;
+		int32 InitialUnlocked = 0;
+		const FString MasteryLine = StoredMasterySummary(InitialMedals, InitialUnlocked);
+		*ThreatStatus = FText::FromString(DescribeThreatProgress(
+			FMath::Min(SelectedThreatTier(), InitialUnlocked), InitialUnlocked, MasteryLine, InitialMedals));
+	}
+	const TSharedRef<SWidget> ThreatBody = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeSettingControl(GetWorld(), FText::FromString(TEXT("Bedrohungsstufe wechseln")),
+				FSimpleDelegate::CreateWeakLambda(this, [ThreatStatus]
+				{
+					int32 Medals = 0;
+					int32 Unlocked = 0;
+					const FString MasteryLine = StoredMasterySummary(Medals, Unlocked);
+					int32 Next = FMath::Min(SelectedThreatTier(), Unlocked) + 1;
+					if (Next > Unlocked) Next = 0;
+					SetSelectedThreatTier(Next);
+					*ThreatStatus = FText::FromString(DescribeThreatProgress(Next, Unlocked, MasteryLine, Medals));
+				}), bTouch)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Text_Lambda([ThreatStatus] { return *ThreatStatus; })
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 22.f : 14.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.AutoWrapText(true)
+		];
 	const TSharedRef<SVerticalBox> Settings = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("SEHHILFE"), LowVisionBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("BEDROHUNGSSTUFE"), ThreatBody, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("SPIELSTAND"), ProfileBody, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("AUDIO"), AudioBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("LESBARKEIT UND FARBEN"), ReadBody, bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+		[ SettingsCard(TEXT("DIAGNOSE"), DiagnosticsBody, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
 		[ SettingsCard(TEXT("BILD UND BEWEGUNG"), MotionBody, bTouch) ];
 	const TSharedRef<FText> BindingFeedback = MakeShared<FText>();
@@ -8761,10 +9068,13 @@ void AWS2PlayerController::StartSolo(const FString& HeroId, const FString& Arena
 	}
 	// Reload the arena with the lobby's choice. This also keeps solo and LAN
 	// hosting on the same initialization path, so hero and arena cannot diverge.
-	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s%s%s%s"),
+	const int32 ThreatTier = SelectedThreatTier();
+	const FString ThreatOptions = ThreatTier > 0
+		? FString::Printf(TEXT("?ws2threat=%s"), WS2Mastery::ThreatOption(ThreatTier)) : FString();
+	const FString Options = FString::Printf(TEXT("autostart=1?arena=%s?hero=%s%s%s%s%s%s"),
 		*ArenaId, *HeroId, bResume ? TEXT("?ws2resume=1") : TEXT(""),
 		bSelectedBrandmauer ? TEXT("?ws2theme=brandmauer") : TEXT(""),
-		WeaponFusionPreference() ? TEXT("?ws2fusion=1") : TEXT(""), *ModeOptions);
+		WeaponFusionPreference() ? TEXT("?ws2fusion=1") : TEXT(""), *ModeOptions, *ThreatOptions);
 	UGameplayStatics::OpenLevel(this, FName(TEXT("L_Arena")), true, Options);
 }
 
@@ -9013,6 +9323,40 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 	}
 	WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER start local=%s broadcast=255.255.255.255:%d window=%.1f list=%d"),
 		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort, DiscoveryWindow, bAutoJoin ? 0 : 1));
+}
+
+void AWS2PlayerController::ServerKickLobbyPlayer_Implementation(int32 Slot)
+{
+	UWorld* World = GetWorld();
+	AWS2GameState* State = World ? World->GetGameState<AWS2GameState>() : nullptr;
+	const AWS2PlayerState* Self = GetPlayerState<AWS2PlayerState>();
+	const bool bHost = HasAuthority() && GetNetMode() == NM_ListenServer;
+	if (!bHost || !State || State->bRunStarted || (Self && Self->Slot == Slot))
+	{
+		UE_LOG(LogTemp, Display, TEXT("LAN LOBBY kick slot=%d ok=0 reason=not_allowed"), Slot);
+		return;
+	}
+	APlayerController* Target = nullptr;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* Candidate = It->Get();
+		const AWS2PlayerState* PS = IsValid(Candidate) ? Candidate->GetPlayerState<AWS2PlayerState>() : nullptr;
+		if (PS && PS->Slot == Slot) { Target = Candidate; break; }
+	}
+	if (!Target || Target == this)
+	{
+		UE_LOG(LogTemp, Display, TEXT("LAN LOBBY kick slot=%d ok=0 reason=not_found"), Slot);
+		return;
+	}
+	if (AWS2PlayerState* TargetPS = Target->GetPlayerState<AWS2PlayerState>())
+	{
+		TargetPS->bLobbyReady = false;
+		TargetPS->ForceNetUpdate();
+	}
+	const FText Reason = FText::FromString(TEXT("Vom Gastgeber aus der Lobby entfernt."));
+	Target->ClientWasKicked(Reason);
+	Target->ClientReturnToMainMenuWithTextReason(Reason);
+	UE_LOG(LogTemp, Display, TEXT("LAN LOBBY kick slot=%d ok=1"), Slot);
 }
 
 void AWS2PlayerController::ServerSetLobbyReady_Implementation(bool bReady)

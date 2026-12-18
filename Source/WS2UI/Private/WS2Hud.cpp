@@ -745,6 +745,105 @@ FString WS2HudStyle::BestWeaponSummary(const FString& BestWeaponName, double Dam
 	return FString::Printf(TEXT("Beste Waffe: noch kein Schaden erfasst (%s)"), *Current);
 }
 
+FString WS2HudStyle::BuildSummary(const FString& PrimaryWeapon, int32 PrimaryTier, const FString& SecondaryWeapon,
+	const FString& FusionGoalName, int32 DonorCount)
+{
+	const FString Primary = PrimaryWeapon.IsEmpty() ? FString(TEXT("-")) : PrimaryWeapon;
+	const FString Secondary = SecondaryWeapon.IsEmpty() ? FString(TEXT("keine")) : SecondaryWeapon;
+	const FString Goal = FusionGoalName.IsEmpty() ? FString(TEXT("frei kombinierbar")) : FusionGoalName;
+	FString Text = FString::Printf(TEXT("DEIN BUILD · %s · Stufe %d · Zweitwaffe: %s · Fusion: %s"),
+		*Primary, FMath::Max(1, PrimaryTier + 1), *Secondary, *Goal);
+	if (DonorCount > 0)
+	{
+		Text += FString::Printf(TEXT(" · %d Zutaten eingebaut"), DonorCount);
+	}
+	return Text;
+}
+
+FString WS2HudStyle::FusionOverview(const TArray<FWS2FusionRecipeView>& Recipes, bool bFusionEnabled)
+{
+	if (!bFusionEnabled)
+	{
+		return FString();
+	}
+	if (Recipes.IsEmpty())
+	{
+		return FString(TEXT("FUSIONEN · noch keine Rezepte"));
+	}
+	int32 Ready = 0;
+	int32 Started = 0;
+	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	{
+		if (Recipe.bReady) ++Ready;
+		else if (Recipe.Progress > 0) ++Started;
+	}
+	const int32 Open = Recipes.Num() - Ready - Started;
+	return FString::Printf(TEXT("FUSIONEN · %d bereit · %d angefangen · %d offen · Rezepte im Laden"),
+		Ready, Started, Open);
+}
+
+FString WS2HudStyle::FusionOfferHint(const FString& OfferId, const TArray<FWS2FusionRecipeView>& Recipes,
+	const TArray<FWS2ShopWeaponSlot>& Slots, bool bFusionEnabled)
+{
+	if (!bFusionEnabled || OfferId.IsEmpty())
+	{
+		return FString();
+	}
+	TArray<FString> Owned;
+	for (const FWS2ShopWeaponSlot& Slot : Slots)
+	{
+		if (!Slot.WeaponId.IsEmpty())
+		{
+			Owned.AddUnique(Slot.WeaponId);
+			for (const FString& Donor : Slot.DonorIds)
+			{
+				Owned.AddUnique(Donor);
+			}
+		}
+	}
+	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	{
+		if (Recipe.bReady && (Recipe.BaseId == OfferId || Recipe.Requires.Contains(OfferId)))
+		{
+			return FString::Printf(TEXT("FUSION-BEREIT · %s"), *Recipe.Name);
+		}
+	}
+	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	{
+		if (Recipe.BaseId == OfferId)
+		{
+			bool bHasIngredient = false;
+			for (const FString& Required : Recipe.Requires)
+			{
+				if (Owned.Contains(Required)) { bHasIngredient = true; break; }
+			}
+			if (bHasIngredient)
+			{
+				return FString::Printf(TEXT("FUSION-BASIS · %s"), *Recipe.Name);
+			}
+		}
+		else if (Recipe.Requires.Contains(OfferId) && Owned.Contains(Recipe.BaseId))
+		{
+			return FString::Printf(TEXT("FUSION-ZUTAT · %s"), *Recipe.Name);
+		}
+	}
+	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	{
+		if (Recipe.BaseId == OfferId)
+		{
+			return FString::Printf(TEXT("FUSIONS-BASIS · %s"), *Recipe.Name);
+		}
+	}
+	return FString();
+}
+
+FString WS2HudStyle::ShopBuildHelp(bool bFusionEnabled)
+{
+	return bFusionEnabled
+		? FString(TEXT("BUILD-TIPP · Basis + Zutaten ergeben eine Fusion. Die Basis bestimmt den Angriff, die Reihenfolge zählt. Passende Angebote sind mit FUSION-BASIS oder FUSION-ZUTAT markiert."))
+		: FString(TEXT("BUILD-TIPP · Waffen mit höherer Stufe machen mehr Schaden; eine Zweitwaffe kämpft automatisch mit."));
+}
+
 void SWS2Hud::AddMaterialFlight(FVector2D ViewportPosition, int32 Amount)
 {
 	if (MaterialFlights.Num() == MaxMaterialFlights)
@@ -1713,6 +1812,39 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
+							.Visibility_Lambda([this] { return BuildSummaryText().IsEmpty()
+								? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							.Text_Lambda([this] { return BuildSummaryText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 15.f, false); })
+							.ColorAndOpacity(ValueColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return FusionOverviewText().IsEmpty()
+								? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							.Text_Lambda([this] { return FusionOverviewText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 21.f : 14.f, false); })
+							.ColorAndOpacity(LabelColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && State->bShopOpen && !State->bLevelUp && !State->bWaitingForShopPeers
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return FText::FromString(WS2HudStyle::ShopBuildHelp(State.IsValid() && State->bWeaponFusionEnabled)); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 13.f, false); })
+							.ColorAndOpacity(LabelColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
 							.Visibility_Lambda([this] { return State.IsValid() && !State->ShopHint.IsEmpty()
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 							.Text_Lambda([this] { return State.IsValid() ? FText::FromString(State->ShopHint) : FText::GetEmpty(); })
@@ -2653,6 +2785,62 @@ FText SWS2Hud::FirstShopHintText() const
 	return FText::FromString(WS2HudStyle::FirstShopHint());
 }
 
+FText SWS2Hud::BuildSummaryText() const
+{
+	if (!State.IsValid() || !State->bShopOpen || State->bWaitingForShopPeers || State->bLevelUp)
+	{
+		return FText::GetEmpty();
+	}
+	FString PrimaryName;
+	FString SecondaryName;
+	int32 PrimaryTier = INDEX_NONE;
+	int32 Donors = 0;
+	for (const FWS2ShopWeaponSlot& Slot : State->ShopWeaponSlots)
+	{
+		if (Slot.WeaponId.IsEmpty())
+		{
+			continue;
+		}
+		Donors += Slot.DonorIds.Num();
+		if (PrimaryName.IsEmpty())
+		{
+			PrimaryName = Slot.Label.IsEmpty() ? Slot.WeaponId : Slot.Label;
+			PrimaryTier = Slot.Tier;
+		}
+		else if (SecondaryName.IsEmpty())
+		{
+			SecondaryName = Slot.Label.IsEmpty() ? Slot.WeaponId : Slot.Label;
+		}
+	}
+	if (PrimaryName.IsEmpty() && State->ShopWeaponSlots.Num() == 0)
+	{
+		return FText::GetEmpty();
+	}
+	if (PrimaryName.IsEmpty())
+	{
+		PrimaryName = State->WeaponName;
+		PrimaryTier = 0;
+	}
+	FString GoalName;
+	if (!FusionGoalId.IsEmpty())
+	{
+		for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
+		{
+			if (Recipe.Id == FusionGoalId) { GoalName = Recipe.Name; break; }
+		}
+	}
+	return FText::FromString(WS2HudStyle::BuildSummary(PrimaryName, PrimaryTier, SecondaryName, GoalName, Donors));
+}
+
+FText SWS2Hud::FusionOverviewText() const
+{
+	if (!State.IsValid() || !State->bShopOpen || State->bWaitingForShopPeers || !State->bWeaponFusionEnabled)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2HudStyle::FusionOverview(State->FusionRecipes, State->bWeaponFusionEnabled));
+}
+
 FText SWS2Hud::ResultGoalText() const
 {
 	if (!State.IsValid() || !HasRunResult())
@@ -2692,13 +2880,22 @@ FText SWS2Hud::WaveText() const
 	}
 	const TCHAR* ModeSuffix = State->RunMode == EWS2RunMode::Endless ? TEXT(" · ENDLOS")
 		: (State->RunMode == EWS2RunMode::Daily ? TEXT(" · TÄGLICH") : TEXT(""));
+	// Active arena event: the status line reads "WELLE n · EVENT".
+	FString EventSuffix;
+	if (State->Status.Contains(TEXT(" · ")))
+	{
+		FString StatusHead;
+		FString StatusTail;
+		State->Status.Split(TEXT(" · "), &StatusHead, &StatusTail);
+		if (!StatusTail.IsEmpty()) EventSuffix = FString::Printf(TEXT(" · %s"), *StatusTail);
+	}
 	if (State->Clock.Mode == EWS2WaveClockMode::Countdown)
 	{
-		return FText::FromString(FString::Printf(TEXT("WELLE %d%s"), State->Wave + 1, ModeSuffix));
+		return FText::FromString(FString::Printf(TEXT("WELLE %d%s%s"), State->Wave + 1, *EventSuffix, ModeSuffix));
 	}
 	return FText::FromString(!bMobileLayout && State->bShopOpen && !State->bWaveActive
-		? FString::Printf(TEXT("WELLE %d GESCHAFFT%s"), State->Wave, ModeSuffix)
-		: FString::Printf(TEXT("WELLE %d%s"), State->Wave, ModeSuffix));
+		? FString::Printf(TEXT("WELLE %d GESCHAFFT%s%s"), State->Wave, *EventSuffix, ModeSuffix)
+		: FString::Printf(TEXT("WELLE %d%s%s"), State->Wave, *EventSuffix, ModeSuffix));
 }
 
 FText SWS2Hud::TimerText() const
@@ -3503,14 +3700,20 @@ FText SWS2Hud::FusionPreviewText() const
 
 FText SWS2Hud::FusionOfferTag(int32 Index) const
 {
-	if (!State.IsValid() || FusionGoalId.IsEmpty() || !State->ShopOffers.IsValidIndex(Index)) return FText::GetEmpty();
-	const FWS2FusionRecipeView* Recipe = State->FusionRecipes.FindByPredicate(
-		[this](const FWS2FusionRecipeView& Entry) { return Entry.Id == FusionGoalId; });
-	if (!Recipe) return FText::GetEmpty();
+	if (!State.IsValid() || !State->ShopOffers.IsValidIndex(Index)) return FText::GetEmpty();
 	const FString& Id = State->ShopOffers[Index].Id;
-	if (Id == Recipe->BaseId) return FText::FromString(FString::Printf(TEXT("FUSION-BASIS · %s"), *Recipe->Name));
-	if (Recipe->Requires.Contains(Id)) return FText::FromString(FString::Printf(TEXT("FUSION-ZUTAT · %s"), *Recipe->Name));
-	return FText::GetEmpty();
+	if (!FusionGoalId.IsEmpty())
+	{
+		const FWS2FusionRecipeView* Recipe = State->FusionRecipes.FindByPredicate(
+			[this](const FWS2FusionRecipeView& Entry) { return Entry.Id == FusionGoalId; });
+		if (Recipe)
+		{
+			if (Id == Recipe->BaseId) return FText::FromString(FString::Printf(TEXT("FUSION-BASIS · %s"), *Recipe->Name));
+			if (Recipe->Requires.Contains(Id)) return FText::FromString(FString::Printf(TEXT("FUSION-ZUTAT · %s"), *Recipe->Name));
+		}
+	}
+	const FString Hint = WS2HudStyle::FusionOfferHint(Id, State->FusionRecipes, State->ShopWeaponSlots, State->bWeaponFusionEnabled);
+	return FText::FromString(Hint);
 }
 
 FText SWS2Hud::ToastText() const

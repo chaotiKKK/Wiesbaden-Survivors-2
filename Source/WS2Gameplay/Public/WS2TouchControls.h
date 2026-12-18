@@ -62,9 +62,26 @@ namespace WS2Touch
 		int32 SizePercent = 100;
 		int32 MarginPercent = 2;
 		bool bLeftHanded = false;
+		/** Both clusters sit on the same screen edge for one-handed play. */
+		bool bOneHand = false;
+		/** Short haptic tick on touch presses; off means silent buttons. */
+		bool bVibration = true;
+		/** Cluster offsets in percent of one cell (-100..100, 25 % steps). */
+		int32 DPadOffsetX = 0;
+		int32 DPadOffsetY = 0;
+		int32 FaceOffsetX = 0;
+		int32 FaceOffsetY = 0;
 		EAction Controls[ControlCount];
 
 		FLayout();
+	};
+
+	enum class EPreset : uint8
+	{
+		BothHands,
+		OneHandRight,
+		OneHandLeft,
+		Count
 	};
 
 	/**
@@ -95,6 +112,13 @@ namespace WS2Touch
 	void Save(const FLayout& In);
 	/** Next compatible, unused action for this control; the current one if none. */
 	FLayout NextAction(const FLayout& In, EControl Control);
+	EPreset PresetFor(const FLayout& In);
+	FLayout ApplyPreset(const FLayout& In, EPreset Preset);
+	const TCHAR* PresetLabel(EPreset Preset);
+	/** Moves the D-pad or face cluster by one of the saved offset steps. */
+	FLayout NudgeCluster(const FLayout& In, bool bFaceCluster, int32 DeltaXPercent, int32 DeltaYPercent);
+	/** Plays one short haptic tick when vibration is enabled; no-op on desktop. */
+	void PlayHaptic(const FLayout& In);
 
 	bool IsCompatible(EControl Control, EAction Action);
 	bool IsMoveAction(EAction Action);
@@ -124,6 +148,22 @@ namespace WS2Touch
 
 	/** Run controller, or the single large Y button while the shop is open. */
 	TSharedRef<SWidget> MakeOverlay(const FLayout& Layout, FHandlers Handlers);
+
+	/** Screen-edge metrics of the touch overlay; shared with the layout check. */
+	struct FOverlayMetrics
+	{
+		float Scale = 1.f;
+		float Cell = 92.f;
+		float Face = 108.f;
+		float Margin = 22.f;
+		float ShopCell = 176.f;
+		float DPadWidth() const { return Cell * 3.f; }
+		float FaceWidth() const { return Face * 5.f; }
+		float ClusterWidth() const { return DPadWidth() + FaceWidth(); }
+		float ContentWidth() const { return ClusterWidth() + 2.f * Margin; }
+		float GapAtWidth(float ViewportWidth) const { return ViewportWidth - ContentWidth(); }
+	};
+	WS2GAMEPLAY_API FOverlayMetrics MeasureOverlay(const FLayout& Layout, bool bLowVision, int32 EffectiveSize);
 
 	/** Body for the options card "Touch-Steuerung"; calls OnChanged after a save. */
 	TSharedRef<SWidget> MakeSettingsSection(bool bTouch, TFunction<void()> OnChanged);

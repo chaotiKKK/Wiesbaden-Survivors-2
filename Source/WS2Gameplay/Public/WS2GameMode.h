@@ -36,6 +36,7 @@ public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void InitGameState() override;
 	virtual void StartPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId,
 		const FString& Options, const FString& Portal) override;
@@ -85,6 +86,11 @@ public:
 	bool IsRunStarted() const { return bRunStarted; }
 	bool HasFinishedRun() const { return State.Outcome != EWS2RunOutcome::InProgress; }
 	bool IsFullRun() const { return !bProofMode || bForceFullRun; }
+	/** Re-reads the local profile after an export/import from the options menu. */
+	void ReloadProfileFromDisk();
+	bool CreateProfileBackupNow(FString& OutMessage);
+	bool ExportProfileBackup(FString& OutMessage);
+	bool ImportProfileBackup(FString& OutMessage);
 	EWS2RunMode GetRunMode() const { return RunMode; }
 	int32 GetRunSeed() const { return RunSeed; }
 	const FString& GetRunDateKey() const { return RunDateKey; }
@@ -408,6 +414,11 @@ private:
 	EWS2RunMode RunMode = EWS2RunMode::Standard;
 	int32 RunSeed = 0;
 	FString RunDateKey;
+	/** 0 normal, 1 schwer, 2 albtraum, 3 meister; scales enemies and rewards. */
+	int32 ThreatTier = 0;
+	/** Reward multipliers of the current arena event (1 when none is active). */
+	float WaveEventXpMul = 1.f;
+	float WaveEventMaterialMul = 1.f;
 	bool bLanContinuationRun = false;
 	bool bProofMode = false;
 	bool bWaitForDiscovery = false;

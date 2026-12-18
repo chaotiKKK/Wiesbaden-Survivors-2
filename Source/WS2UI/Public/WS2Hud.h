@@ -75,6 +75,16 @@ namespace WS2HudStyle
 		int32 NextArenaLevel, bool bBrandmauer);
 	/** Best weapon line on the result panel. */
 	WS2UI_API FString BestWeaponSummary(const FString& BestWeaponName, double Damage, const FString& CurrentWeaponName);
+	/** Short build line for the shop: primary, secondary, fusion goal and donors. */
+	WS2UI_API FString BuildSummary(const FString& PrimaryWeapon, int32 PrimaryTier, const FString& SecondaryWeapon,
+		const FString& FusionGoalName, int32 DonorCount);
+	/** One-line fusion overview: ready, started and open recipes. */
+	WS2UI_API FString FusionOverview(const TArray<FWS2FusionRecipeView>& Recipes, bool bFusionEnabled);
+	/** Fusion fit tag for a shop offer based on the owned weapons, empty when nothing fits. */
+	WS2UI_API FString FusionOfferHint(const FString& OfferId, const TArray<FWS2FusionRecipeView>& Recipes,
+		const TArray<FWS2ShopWeaponSlot>& Slots, bool bFusionEnabled);
+	/** Short build tip shown in the shop header. */
+	WS2UI_API FString ShopBuildHelp(bool bFusionEnabled);
 }
 
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
@@ -201,6 +211,8 @@ private:
 	FText ArenaText() const;
 	FText OnboardingHintText() const;
 	FText FirstShopHintText() const;
+	FText BuildSummaryText() const;
+	FText FusionOverviewText() const;
 	FText ResultGoalText() const;
 	FText ResultBestWeaponText() const;
 	FText HeroText() const;

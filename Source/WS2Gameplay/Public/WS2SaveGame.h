@@ -46,6 +46,18 @@ public:
 
 	UPROPERTY()
 	int32 DailyBestKills = 0;
+
+	/** Hero mastery XP by hero name; levels and titles are derived. */
+	UPROPERTY()
+	TMap<FString, int32> HeroMasteryXp;
+
+	/** Best medal (1 bronze, 2 silver, 3 gold) per cleared arena. */
+	UPROPERTY()
+	TMap<FString, int32> ArenaMedals;
+
+	/** Last threat tier picked in the options; unlocks come from arena medals. */
+	UPROPERTY()
+	int32 SelectedThreatTier = 0;
 };
 
 USTRUCT()

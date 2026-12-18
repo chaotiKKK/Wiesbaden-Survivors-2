@@ -3,6 +3,7 @@
 #include "WS2InterfaceStyle.h"
 
 #include "HAL/PlatformMisc.h"
+#include "Rendering/SlateRenderTransform.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
@@ -22,6 +23,7 @@ namespace
 	constexpr TCHAR TouchSection[] = TEXT("WS2.Touch");
 	constexpr int32 SizeSteps[] = { 85, 100, 115, 130 };
 	constexpr int32 MarginSteps[] = { 0, 2, 4, 6 };
+	constexpr int32 OffsetSteps[] = { -100, -75, -50, -25, 0, 25, 50, 75, 100 };
 
 	const TCHAR* ControlKey(WS2Touch::EControl Control)
 	{
@@ -89,6 +91,12 @@ namespace
 			}
 		}
 		return Best;
+	}
+
+	int32 SanitizeOffset(int32 Value)
+	{
+		const int32 Clamped = FMath::Clamp(Value, -100, 100);
+		return NearestStep(Clamped, OffsetSteps, static_cast<int32>(UE_ARRAY_COUNT(OffsetSteps)));
 	}
 
 	TSharedRef<SWidget> TouchButton(WS2Touch::EAction Action, const TCHAR* Glyph, float Cell,
@@ -279,6 +287,10 @@ WS2Touch::FLayout WS2Touch::Sanitize(const FLayout& In)
 	FLayout Out = In;
 	Out.SizePercent = NearestStep(In.SizePercent, SizeSteps, static_cast<int32>(UE_ARRAY_COUNT(SizeSteps)));
 	Out.MarginPercent = NearestStep(In.MarginPercent, MarginSteps, static_cast<int32>(UE_ARRAY_COUNT(MarginSteps)));
+	Out.DPadOffsetX = SanitizeOffset(In.DPadOffsetX);
+	Out.DPadOffsetY = SanitizeOffset(In.DPadOffsetY);
+	Out.FaceOffsetX = SanitizeOffset(In.FaceOffsetX);
+	Out.FaceOffsetY = SanitizeOffset(In.FaceOffsetY);
 	const FLayout Default = Defaults();
 
 	bool Used[ActionCount] = {};
@@ -331,6 +343,12 @@ TMap<FString, FString> WS2Touch::ToConfig(const FLayout& Layout)
 	Values.Add(TEXT("SizePercent"), FString::FromInt(Layout.SizePercent));
 	Values.Add(TEXT("MarginPercent"), FString::FromInt(Layout.MarginPercent));
 	Values.Add(TEXT("LeftHanded"), Layout.bLeftHanded ? TEXT("1") : TEXT("0"));
+	Values.Add(TEXT("OneHand"), Layout.bOneHand ? TEXT("1") : TEXT("0"));
+	Values.Add(TEXT("Vibration"), Layout.bVibration ? TEXT("1") : TEXT("0"));
+	Values.Add(TEXT("DPadOffsetX"), FString::FromInt(Layout.DPadOffsetX));
+	Values.Add(TEXT("DPadOffsetY"), FString::FromInt(Layout.DPadOffsetY));
+	Values.Add(TEXT("FaceOffsetX"), FString::FromInt(Layout.FaceOffsetX));
+	Values.Add(TEXT("FaceOffsetY"), FString::FromInt(Layout.FaceOffsetY));
 	for (int32 Index = 0; Index < ControlCount; ++Index)
 	{
 		const EControl Control = static_cast<EControl>(Index);
@@ -355,6 +373,8 @@ WS2Touch::FLayout WS2Touch::FromConfig(const TMap<FString, FString>& Values)
 	};
 	Layout.bEnabled = Flag(TEXT("Enabled"), Layout.bEnabled);
 	Layout.bLeftHanded = Flag(TEXT("LeftHanded"), Layout.bLeftHanded);
+	Layout.bOneHand = Flag(TEXT("OneHand"), Layout.bOneHand);
+	Layout.bVibration = Flag(TEXT("Vibration"), Layout.bVibration);
 	if (const FString* Value = Values.Find(TEXT("SizePercent")); Value && Value->IsNumeric())
 	{
 		Layout.SizePercent = FCString::Atoi(**Value);
@@ -363,6 +383,17 @@ WS2Touch::FLayout WS2Touch::FromConfig(const TMap<FString, FString>& Values)
 	{
 		Layout.MarginPercent = FCString::Atoi(**Value);
 	}
+	const auto ReadOffset = [&Values](const TCHAR* Key, int32& Out)
+	{
+		if (const FString* Value = Values.Find(Key); Value && Value->IsNumeric())
+		{
+			Out = FCString::Atoi(**Value);
+		}
+	};
+	ReadOffset(TEXT("DPadOffsetX"), Layout.DPadOffsetX);
+	ReadOffset(TEXT("DPadOffsetY"), Layout.DPadOffsetY);
+	ReadOffset(TEXT("FaceOffsetX"), Layout.FaceOffsetX);
+	ReadOffset(TEXT("FaceOffsetY"), Layout.FaceOffsetY);
 	for (int32 Index = 0; Index < ControlCount; ++Index)
 	{
 		const EControl Control = static_cast<EControl>(Index);
@@ -390,14 +421,32 @@ WS2Touch::FLayout WS2Touch::Load()
 	int32 SizePercent = 100;
 	int32 MarginPercent = 2;
 	bool bLeftHanded = false;
+	bool bOneHand = false;
+	bool bVibration = true;
+	int32 DPadOffsetX = 0;
+	int32 DPadOffsetY = 0;
+	int32 FaceOffsetX = 0;
+	int32 FaceOffsetY = 0;
 	GConfig->GetBool(TouchSection, TEXT("Enabled"), bEnabled, GGameUserSettingsIni);
 	GConfig->GetInt(TouchSection, TEXT("SizePercent"), SizePercent, GGameUserSettingsIni);
 	GConfig->GetInt(TouchSection, TEXT("MarginPercent"), MarginPercent, GGameUserSettingsIni);
 	GConfig->GetBool(TouchSection, TEXT("LeftHanded"), bLeftHanded, GGameUserSettingsIni);
+	GConfig->GetBool(TouchSection, TEXT("OneHand"), bOneHand, GGameUserSettingsIni);
+	GConfig->GetBool(TouchSection, TEXT("Vibration"), bVibration, GGameUserSettingsIni);
+	GConfig->GetInt(TouchSection, TEXT("DPadOffsetX"), DPadOffsetX, GGameUserSettingsIni);
+	GConfig->GetInt(TouchSection, TEXT("DPadOffsetY"), DPadOffsetY, GGameUserSettingsIni);
+	GConfig->GetInt(TouchSection, TEXT("FaceOffsetX"), FaceOffsetX, GGameUserSettingsIni);
+	GConfig->GetInt(TouchSection, TEXT("FaceOffsetY"), FaceOffsetY, GGameUserSettingsIni);
 	Values.Add(TEXT("Enabled"), bEnabled ? TEXT("1") : TEXT("0"));
 	Values.Add(TEXT("SizePercent"), FString::FromInt(SizePercent));
 	Values.Add(TEXT("MarginPercent"), FString::FromInt(MarginPercent));
 	Values.Add(TEXT("LeftHanded"), bLeftHanded ? TEXT("1") : TEXT("0"));
+	Values.Add(TEXT("OneHand"), bOneHand ? TEXT("1") : TEXT("0"));
+	Values.Add(TEXT("Vibration"), bVibration ? TEXT("1") : TEXT("0"));
+	Values.Add(TEXT("DPadOffsetX"), FString::FromInt(DPadOffsetX));
+	Values.Add(TEXT("DPadOffsetY"), FString::FromInt(DPadOffsetY));
+	Values.Add(TEXT("FaceOffsetX"), FString::FromInt(FaceOffsetX));
+	Values.Add(TEXT("FaceOffsetY"), FString::FromInt(FaceOffsetY));
 	for (int32 Index = 0; Index < ControlCount; ++Index)
 	{
 		const EControl Control = static_cast<EControl>(Index);
@@ -421,11 +470,14 @@ void WS2Touch::Save(const FLayout& In)
 	const TMap<FString, FString> Values = ToConfig(Layout);
 	for (const TPair<FString, FString>& Pair : Values)
 	{
-		if (Pair.Key == TEXT("Enabled") || Pair.Key == TEXT("LeftHanded"))
+		if (Pair.Key == TEXT("Enabled") || Pair.Key == TEXT("LeftHanded")
+			|| Pair.Key == TEXT("OneHand") || Pair.Key == TEXT("Vibration"))
 		{
 			GConfig->SetBool(TouchSection, *Pair.Key, Pair.Value == TEXT("1"), GGameUserSettingsIni);
 		}
-		else if (Pair.Key == TEXT("SizePercent") || Pair.Key == TEXT("MarginPercent"))
+		else if (Pair.Key == TEXT("SizePercent") || Pair.Key == TEXT("MarginPercent")
+			|| Pair.Key == TEXT("DPadOffsetX") || Pair.Key == TEXT("DPadOffsetY")
+			|| Pair.Key == TEXT("FaceOffsetX") || Pair.Key == TEXT("FaceOffsetY"))
 		{
 			GConfig->SetInt(TouchSection, *Pair.Key, FCString::Atoi(*Pair.Value), GGameUserSettingsIni);
 		}
@@ -459,6 +511,73 @@ WS2Touch::FLayout WS2Touch::NextAction(const FLayout& In, EControl Control)
 		}
 	}
 	return Out;
+}
+
+WS2Touch::EPreset WS2Touch::PresetFor(const FLayout& In)
+{
+	if (!In.bOneHand)
+	{
+		return EPreset::BothHands;
+	}
+	return In.bLeftHanded ? EPreset::OneHandLeft : EPreset::OneHandRight;
+}
+
+WS2Touch::FLayout WS2Touch::ApplyPreset(const FLayout& In, EPreset Preset)
+{
+	FLayout Out = Sanitize(In);
+	switch (Preset)
+	{
+	case EPreset::OneHandRight:
+		Out.bOneHand = true;
+		Out.bLeftHanded = false;
+		break;
+	case EPreset::OneHandLeft:
+		Out.bOneHand = true;
+		Out.bLeftHanded = true;
+		break;
+	default:
+		Out.bOneHand = false;
+		break;
+	}
+	Out.DPadOffsetX = Out.DPadOffsetY = Out.FaceOffsetX = Out.FaceOffsetY = 0;
+	return Sanitize(Out);
+}
+
+const TCHAR* WS2Touch::PresetLabel(EPreset Preset)
+{
+	switch (Preset)
+	{
+	case EPreset::OneHandRight: return TEXT("Ein Hand rechts");
+	case EPreset::OneHandLeft:  return TEXT("Ein Hand links");
+	default:                    return TEXT("Beide Hände");
+	}
+}
+
+WS2Touch::FLayout WS2Touch::NudgeCluster(const FLayout& In, bool bFaceCluster, int32 DeltaXPercent, int32 DeltaYPercent)
+{
+	FLayout Out = Sanitize(In);
+	if (bFaceCluster)
+	{
+		Out.FaceOffsetX += DeltaXPercent;
+		Out.FaceOffsetY += DeltaYPercent;
+	}
+	else
+	{
+		Out.DPadOffsetX += DeltaXPercent;
+		Out.DPadOffsetY += DeltaYPercent;
+	}
+	return Sanitize(Out);
+}
+
+void WS2Touch::PlayHaptic(const FLayout& In)
+{
+	if (!In.bVibration)
+	{
+		return;
+	}
+	FPlatformMisc::PrepareMobileHaptics(EMobileHapticsType::ImpactLight);
+	FPlatformMisc::TriggerMobileHaptics();
+	FPlatformMisc::ReleaseMobileHaptics();
 }
 
 const TCHAR* WS2Touch::ActionLabel(EAction Action)
@@ -579,16 +698,29 @@ FVector2D WS2Touch::FHoldState::MoveAxis() const
 	return Axis.GetSafeNormal();
 }
 
+WS2Touch::FOverlayMetrics WS2Touch::MeasureOverlay(const FLayout& InLayout, bool bLowVision, int32 EffectiveSize)
+{
+	const FLayout Layout = Sanitize(InLayout);
+	FOverlayMetrics Metrics;
+	Metrics.Scale = FMath::Clamp(static_cast<float>(EffectiveSize) / 100.f, 0.85f, 1.3f);
+	Metrics.Cell = FMath::RoundToFloat(92.f * Metrics.Scale);
+	Metrics.Face = FMath::RoundToFloat(108.f * Metrics.Scale);
+	Metrics.Margin = 8.f + Layout.MarginPercent * 7.f;
+	Metrics.ShopCell = FMath::RoundToFloat(176.f * Metrics.Scale);
+	return Metrics;
+}
+
 TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Handlers)
 {
 	const FLayout Layout = Sanitize(InLayout);
 	const TSharedPtr<FHandlers> H = MakeShared<FHandlers>(MoveTemp(Handlers));
 	const int32 EffectiveSize = EffectiveSizePercent(Layout.SizePercent, WS2InterfaceStyle::LowVisionEnabled());
-	const float Scale = FMath::Clamp(static_cast<float>(EffectiveSize) / 100.f, 0.85f, 1.3f);
-	const float Cell = FMath::RoundToFloat(92.f * Scale);
-	const float Face = FMath::RoundToFloat(108.f * Scale);
-	const float Margin = 8.f + Layout.MarginPercent * 7.f;
-	const float ShopCell = FMath::RoundToFloat(176.f * Scale);
+	const FOverlayMetrics Metrics = MeasureOverlay(Layout, WS2InterfaceStyle::LowVisionEnabled(), EffectiveSize);
+	const float Scale = Metrics.Scale;
+	const float Cell = Metrics.Cell;
+	const float Face = Metrics.Face;
+	const float Margin = Metrics.Margin;
+	const float ShopCell = Metrics.ShopCell;
 
 	const auto RunVisibility = [H]
 	{
@@ -664,36 +796,61 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 			]
 		];
 
+	// Saved per-cluster offsets move the controls freely in 25 % cell steps.
+	const float DPadOffX = Layout.DPadOffsetX * 0.01f * Cell;
+	const float DPadOffY = Layout.DPadOffsetY * 0.01f * Cell;
+	const float FaceOffX = Layout.FaceOffsetX * 0.01f * Face;
+	const float FaceOffY = Layout.FaceOffsetY * 0.01f * Face;
+	const TSharedRef<SWidget> DPadBox = SNew(SBox).Visibility_Lambda(RunVisibility)
+		.RenderTransform(FSlateRenderTransform(FVector2f(DPadOffX, DPadOffY)))
+		[ DPad ];
+	const TSharedRef<SWidget> FaceBox = SNew(SBox).Visibility_Lambda(RunVisibility)
+		.RenderTransform(FSlateRenderTransform(FVector2f(FaceOffX, FaceOffY)))
+		[ FaceCluster ];
+
 	// The two clusters end at 58 % of the height. Below that band live the
 	// virtual stick (left) and the thumb rest, so the controller never sits on
 	// the stick's touch area regardless of the screen height.
-	const TSharedRef<SWidget> RunLayer = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().FillHeight(0.58f)
-		[
-			// Each cluster keeps its own screen edge; handedness only swaps which
-			// cluster lives on the left edge. Aligning the swapped cluster inward
-			// would push both clusters to the middle of the screen.
-			SNew(SHorizontalBox)
+	TSharedRef<SWidget> ClusterRow = DPadBox;
+	if (Layout.bOneHand)
+	{
+		// One-handed profile: both clusters share the thumb side as one block.
+		ClusterRow = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			.HAlign(Layout.bLeftHanded ? HAlign_Left : HAlign_Right)
+			.VAlign(VAlign_Bottom)
+			.Padding(FMargin(Margin, 0.f, Margin, 0.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[ Layout.bLeftHanded ? FaceBox : DPadBox ]
+				+ SHorizontalBox::Slot().AutoWidth()[ Layout.bLeftHanded ? DPadBox : FaceBox ]
+			];
+	}
+	else
+	{
+		// Each cluster keeps its own screen edge; handedness only swaps which
+		// cluster lives on the left edge. Aligning the swapped cluster inward
+		// would push both clusters to the middle of the screen.
+		ClusterRow = SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f)
 			.HAlign(HAlign_Left)
 			.VAlign(VAlign_Bottom)
 			.Padding(FMargin(Margin, 0.f, 0.f, 0.f))
 			[
-				SNew(SBox).Visibility_Lambda(RunVisibility)
-				[
-					Layout.bLeftHanded ? StaticCastSharedRef<SWidget>(FaceCluster) : StaticCastSharedRef<SWidget>(DPad)
-				]
+				Layout.bLeftHanded ? FaceBox : DPadBox
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f)
 			.HAlign(HAlign_Right)
 			.VAlign(VAlign_Bottom)
 			.Padding(FMargin(0.f, 0.f, Margin, 0.f))
 			[
-				SNew(SBox).Visibility_Lambda(RunVisibility)
-				[
-					Layout.bLeftHanded ? StaticCastSharedRef<SWidget>(DPad) : StaticCastSharedRef<SWidget>(FaceCluster)
-				]
-			]
+				Layout.bLeftHanded ? DPadBox : FaceBox
+			];
+	}
+	const TSharedRef<SWidget> RunLayer = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().FillHeight(0.58f)
+		[
+			ClusterRow
 		]
 		+ SVerticalBox::Slot().FillHeight(0.42f)
 		[
@@ -905,6 +1062,64 @@ TSharedRef<SWidget> WS2Touch::MakeSettingsSection(bool bTouch, TFunction<void()>
 		Row(TEXT("Touch-Hand"),
 			[Layout] { return FText::FromString(Layout->bLeftHanded ? TEXT("Linkshänder") : TEXT("Rechtshänder")); },
 			[Layout, Commit] { Layout->bLeftHanded = !Layout->bLeftHanded; Commit(); })
+	];
+	const auto MoveRow = [TextSize, bTouch, Layout, Commit](const FString& Caption, bool bFace) -> TSharedRef<SWidget>
+	{
+		const auto Arrow = [Layout, Commit, bFace, TextSize, bTouch, Caption](const TCHAR* Glyph, int32 DX, int32 DY) -> TSharedRef<SWidget>
+		{
+			return SNew(SWS2FocusButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.ContentPadding(bTouch ? FMargin(9.f, 8.f) : FMargin(6.f, 4.f))
+				.OnClicked_Lambda([Layout, Commit, bFace, DX, DY]
+				{
+					*Layout = NudgeCluster(*Layout, bFace, DX, DY);
+					Commit();
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Text(FText::FromString(Glyph))
+					.Justification(ETextJustify::Center)
+					.Font_Lambda([TextSize] { return WS2InterfaceStyle::Font(FMath::Max(16.f, TextSize - 2.f)); })
+					.ColorAndOpacity(WS2InterfaceStyle::Text)
+				]
+				.AccessibleText(FText::FromString(FString::Printf(TEXT("%s %s"), *Caption, Glyph)));
+		};
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(0.55f).VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				SNew(STextBlock).Text(FText::FromString(Caption)).AutoWrapText(true)
+				.Font_Lambda([TextSize] { return WS2InterfaceStyle::Font(TextSize); })
+				.ColorAndOpacity(WS2InterfaceStyle::Text)
+			]
+			+ SHorizontalBox::Slot().AutoWidth()[ Arrow(TEXT("<"), -25, 0) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ Arrow(TEXT(">"), 25, 0) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ Arrow(TEXT("^"), 0, -25) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ Arrow(TEXT("v"), 0, 25) ];
+	};
+	Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		Row(TEXT("Touch-Profil"),
+			[Layout] { return FText::FromString(PresetLabel(PresetFor(*Layout))); },
+			[Layout, Commit]
+			{
+				const EPreset Next = static_cast<EPreset>((static_cast<int32>(PresetFor(*Layout)) + 1) % static_cast<int32>(EPreset::Count));
+				*Layout = ApplyPreset(*Layout, Next);
+				Commit();
+		})
+	];
+	Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		Row(TEXT("Vibration"),
+			[Layout] { return FText::FromString(Layout->bVibration ? TEXT("An") : TEXT("Aus")); },
+			[Layout, Commit] { Layout->bVibration = !Layout->bVibration; Commit(); })
+	];
+	Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		MoveRow(TEXT("Steuerkreuz verschieben"), false)
+	];
+	Body->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		MoveRow(TEXT("Tastenfeld verschieben"), true)
 	];
 	for (int32 Index = 0; Index < ControlCount; ++Index)
 	{

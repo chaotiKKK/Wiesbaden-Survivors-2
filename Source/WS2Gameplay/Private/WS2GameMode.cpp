@@ -1,5 +1,7 @@
 #include "WS2GameMode.h"
 #include "WS2LanLobbyRules.h"
+#include "WS2Mastery.h"
+#include "WS2ArenaEvents.h"
 
 #include "WS2AutoQuality.h"
 #include "WS2Benchmark.h"
@@ -48,6 +50,8 @@
 #include "WS2PlayerState.h"
 #include "WS2ProjectileCover.h"
 #include "WS2SaveGame.h"
+#include "WS2ProfileBackup.h"
+#include "WS2Diagnostics.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
 
@@ -138,6 +142,15 @@ void AWS2GameMode::InitGame(const FString& MapName, const FString& Options, FStr
 			ModeOption = CommandMode;
 		}
 		RunMode = WS2RunModes::ParseModeOption(ModeOption);
+		{
+			FString ThreatOption = UGameplayStatics::ParseOption(Options, TEXT("ws2threat"));
+			FString CommandThreat;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2threat="), CommandThreat) && !CommandThreat.IsEmpty())
+			{
+				ThreatOption = CommandThreat;
+			}
+			ThreatTier = WS2Mastery::ParseThreatOption(ThreatOption);
+		}
 		RunDateKey.Reset();
 		RunSeed = 0;
 		int32 SeedOption = 0;
@@ -193,6 +206,7 @@ void AWS2GameMode::InitGameState()
 
 void AWS2GameMode::StartPlay()
 {
+	WS2Diagnostics::BeginSession(FDateTime::UtcNow());
 	Super::StartPlay();
 
 	HudState = MakeShared<FWS2RunState>();
@@ -768,6 +782,15 @@ void AWS2GameMode::StartRun()
 		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
 		WS2PackageTrace::Write(Marker);
 	}
+	if (ThreatTier > 0)
+	{
+		const WS2Mastery::FThreatModifiers ThreatMods = WS2Mastery::ThreatModifiers(ThreatTier);
+		const FString Marker = FString::Printf(TEXT("RUN THREAT tier=%d name=%s hp=%.2f dmg=%.2f speed=%.2f xp=+%.0f%% material=+%d%%"),
+			ThreatTier, WS2Mastery::ThreatName(ThreatTier), ThreatMods.EnemyHp, ThreatMods.EnemyDamage, ThreatMods.EnemySpeed,
+			ThreatMods.XpBonus * 100.f, ThreatMods.MaterialBonusPercent);
+		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
+		WS2PackageTrace::Write(Marker);
+	}
 	for (AWS2PlayerPawn* Pawn : PlayerPawns)
 	{
 		SpawnHenryForPlayer(Pawn);
@@ -778,6 +801,8 @@ void AWS2GameMode::StartRun()
 	}
 	bProfileCommitted = false;
 	bVictoryReportWritten = false;
+	WaveEventXpMul = 1.f;
+	WaveEventMaterialMul = 1.f;
 	State.CombatReport = FWS2WaveCombatReport();
 	if (NetState)
 	{
@@ -1036,6 +1061,10 @@ void AWS2GameMode::SpawnWorld()
 	Director = NewObject<UWS2WaveDirector>(this, TEXT("WaveDirector"));
 	AddInstanceComponent(Director);
 	Director->RegisterComponent();
+	{
+		const WS2Mastery::FThreatModifiers ThreatMods = WS2Mastery::ThreatModifiers(ThreatTier);
+		Director->SetThreatModifiers(ThreatMods.EnemyHp, ThreatMods.EnemyDamage, ThreatMods.EnemySpeed);
+	}
 
 	State.ArenaName = ArenaDef->Name;
 	State.ArenaMods = Arena ? Arena->GetModSummary() : FString();
@@ -2835,7 +2864,8 @@ void AWS2GameMode::AddKill(int32 Xp)
 		return;
 	}
 	++State.Kills;
-	State.Xp += FMath::Max(1, Xp);
+	const float XpMul = (1.f + WS2Mastery::ThreatModifiers(ThreatTier).XpBonus) * WaveEventXpMul;
+	State.Xp += FMath::Max(1, FMath::RoundToInt(Xp * XpMul));
 
 	while (State.Xp >= State.XpNext)
 	{
@@ -3055,6 +3085,14 @@ void AWS2GameMode::CollectMaterials(AWS2PlayerPawn* Collector, int32 Amount, TOp
 		return;
 	}
 
+	if (WaveEventMaterialMul > 1.f)
+	{
+		Amount = FMath::Max(Amount, FMath::RoundToInt(Amount * WaveEventMaterialMul));
+	}
+	if (ThreatTier > 0)
+	{
+		Amount = FMath::Max(Amount, FMath::RoundToInt(Amount * (1.f + 0.01f * WS2Mastery::ThreatModifiers(ThreatTier).MaterialBonusPercent)));
+	}
 	const int32 Before = State.Materials;
 	AddMaterials(Amount);
 	static const bool bTraceRewards = FParse::Param(FCommandLine::Get(), TEXT("ws2bossrewardtrace"));
@@ -3145,6 +3183,12 @@ void AWS2GameMode::CompleteWaveClear()
 	}
 }
 
+void AWS2GameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	WS2Diagnostics::MarkCleanExit();
+	Super::EndPlay(EndPlayReason);
+}
+
 void AWS2GameMode::OnSliceComplete()
 {
 	FinishRun(HasStandingPlayers() ? EWS2RunOutcome::Victory : EWS2RunOutcome::Defeat);
@@ -3155,6 +3199,18 @@ void AWS2GameMode::LoadProfile()
 	Profile = UGameplayStatics::DoesSaveGameExist(TEXT("WS2Profile"), 0)
 		? Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0))
 		: nullptr;
+	if (!Profile)
+	{
+		if (UGameplayStatics::DoesSaveGameExist(TEXT("WS2Profile"), 0))
+		{
+			// The main slot exists but did not load: try the newest local backup.
+			Profile = WS2ProfileBackup::LoadNewestBackup();
+			if (Profile)
+			{
+				UE_LOG(LogWS2, Warning, TEXT("PROFILE main slot damaged; restored newest backup"));
+			}
+		}
+	}
 	if (!Profile)
 	{
 		Profile = Cast<UWS2SaveGame>(UGameplayStatics::CreateSaveGameObject(UWS2SaveGame::StaticClass()));
@@ -3168,6 +3224,7 @@ void AWS2GameMode::LoadProfile()
 
 void AWS2GameMode::CommitProfile()
 {
+
 	if (!Profile || bProfileCommitted || !IsFullRun())
 	{
 		return;
@@ -3192,10 +3249,69 @@ void AWS2GameMode::CommitProfile()
 		}
 		Profile->bArenaCleared |= State.Outcome == EWS2RunOutcome::Victory;
 	}
+	const bool bVictory = State.Outcome == EWS2RunOutcome::Victory;
+	const int32 MasteryGain = WS2Mastery::XpGainForRun(State.Kills, bVictory, ThreatTier);
+	int32& MasteryXp = Profile->HeroMasteryXp.FindOrAdd(State.HeroName);
+	MasteryXp += MasteryGain;
+	if (RunMode == EWS2RunMode::Standard && bVictory && !ArenaId.IsEmpty())
+	{
+		int32& Medal = Profile->ArenaMedals.FindOrAdd(ArenaId);
+		Medal = FMath::Max(Medal, WS2Mastery::MedalForClear(ThreatTier));
+	}
 	UGameplayStatics::SaveGameToSlot(Profile, TEXT("WS2Profile"), 0);
-	UE_LOG(LogWS2, Display, TEXT("PROFILE saved: mode=%d seed=%d bestWave=%d bestKills=%d runs=%d endlessBestWave=%d dailyDate=%s dailyBestWave=%d"),
+	FString BackupSlot;
+	const bool bBackedUp = WS2ProfileBackup::SaveBackup(Profile, FDateTime::UtcNow(), &BackupSlot);
+	UE_LOG(LogWS2, Display, TEXT("PROFILE saved: mode=%d seed=%d bestWave=%d bestKills=%d runs=%d endlessBestWave=%d dailyDate=%s dailyBestWave=%d backup=%s threat=%d mastery=%s masteryXp=%d medals=%d"),
 		static_cast<int32>(RunMode), RunSeed, Profile->BestWave, Profile->BestKills, Profile->Runs,
-		Profile->BestEndlessWave, Profile->DailyDateKey.IsEmpty() ? TEXT("-") : *Profile->DailyDateKey, Profile->DailyBestWave);
+		Profile->BestEndlessWave, Profile->DailyDateKey.IsEmpty() ? TEXT("-") : *Profile->DailyDateKey, Profile->DailyBestWave,
+		bBackedUp ? *BackupSlot : TEXT("failed"), ThreatTier, *State.HeroName, MasteryXp,
+		WS2Mastery::TotalMedals(Profile->ArenaMedals));
+}
+
+void AWS2GameMode::ReloadProfileFromDisk()
+{
+	LoadProfile();
+}
+
+bool AWS2GameMode::CreateProfileBackupNow(FString& OutMessage)
+{
+	UWS2SaveGame* Stored = Profile;
+	if (!Stored && UGameplayStatics::DoesSaveGameExist(TEXT("WS2Profile"), 0))
+	{
+		Stored = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0));
+	}
+	if (!Stored)
+	{
+		OutMessage = TEXT("Kein Spielstand vorhanden.");
+		return false;
+	}
+	FString Slot;
+	if (!WS2ProfileBackup::SaveBackup(Stored, FDateTime::UtcNow(), &Slot))
+	{
+		OutMessage = TEXT("Sicherung fehlgeschlagen.");
+		return false;
+	}
+	OutMessage = FString::Printf(TEXT("Sicherung erstellt: %s"), *Slot);
+	UE_LOG(LogWS2, Display, TEXT("PROFILE backup manual slot=%s"), *Slot);
+	return true;
+}
+
+bool AWS2GameMode::ExportProfileBackup(FString& OutMessage)
+{
+	const bool bOk = WS2ProfileBackup::ExportStoredProfile(OutMessage);
+	UE_LOG(LogWS2, Display, TEXT("PROFILE export ok=%d message=%s"), bOk ? 1 : 0, *OutMessage);
+	return bOk;
+}
+
+bool AWS2GameMode::ImportProfileBackup(FString& OutMessage)
+{
+	const bool bOk = WS2ProfileBackup::ImportStoredProfile(OutMessage);
+	if (bOk)
+	{
+		LoadProfile();
+	}
+	UE_LOG(LogWS2, Display, TEXT("PROFILE import ok=%d message=%s"), bOk ? 1 : 0, *OutMessage);
+	return bOk;
 }
 
 
@@ -3318,6 +3434,17 @@ void AWS2GameMode::OnWaveStarted(int32 Wave, float Duration)
 	State.WaveDuration = Duration;
 	State.WaveTimeLeft = Duration;
 	State.Status = FString::Printf(TEXT("WELLE %d"), Wave);
+	{
+		const WS2ArenaEvents::EWaveEvent WaveEvent = Director ? Director->GetActiveWaveEvent() : WS2ArenaEvents::EWaveEvent::None;
+		const WS2ArenaEvents::FEventModifiers EventMods = WS2ArenaEvents::EventModifiers(WaveEvent);
+		WaveEventXpMul = EventMods.XpMul;
+		WaveEventMaterialMul = EventMods.MaterialMul;
+		if (WaveEvent != WS2ArenaEvents::EWaveEvent::None)
+		{
+			State.Status = FString::Printf(TEXT("WELLE %d · %s"), Wave, WS2ArenaEvents::EventName(WaveEvent));
+			AddToast(WS2ArenaEvents::EventSummary(WaveEvent), 4.f);
+		}
+	}
 	if (bBrandmauer)
 	{
 		const TCHAR* Briefing = WS2Brandmauer::BriefingForWave(Wave);

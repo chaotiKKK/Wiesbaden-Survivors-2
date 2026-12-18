@@ -1,3 +1,37 @@
+## Nach 1.1.43: Restliche Verbesserungspunkte 1, 2, 4, 5, 7, 8, 9, 10, 11 (18. Dezember 2026)
+
+Die restlichen Punkte der Liste vom 18.12.2026 sind umgesetzt, soweit sie ohne
+Geräte oder gehosteten Dienst umsetzbar sind; Punkte 3 und 6 waren bereits
+erledigt. Keine Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43` oder
+veröffentlichten Paketen; keine neuen Binär-Assets. Details:
+[Docs/Remaining-Points-20261218.md](Docs/Remaining-Points-20261218.md), Belege:
+[Docs/evidence/remaining-points-20261218/INDEX.md](Docs/evidence/remaining-points-20261218/INDEX.md).
+
+- **Umgesetzt:** Diagnosekarte + Sitzungs-/Absturzmarker (P1);
+  Backup-Slots/Export/Import `ws2-profile-1` + Optionskarte `SPIELSTAND` (P9);
+  Shop-Build-Hilfe/Fusionsübersicht (P7); Touch-Ein-Hand/Vibration/Cluster-
+  Verschiebung/Haptik (P8); Lobby-Qualität, Bereit-Zusammenfassung,
+  Einstellungsblock und Host-Kick (P10); Layoutlogik + Viewport-Test (P11);
+  Meisterschaft pro Held, Arena-Medaillen und Bedrohungsstufen NORMAL/SCHWER/
+  ALBTRAUM/MEISTER inkl. Optionskarte und `StartSolo`-Parameter (P5);
+  Arena-Ereignisse ELITEALARM/GOLDRAUSCH/STURM/BLUTMOND, Wellenmuster und
+  Elite-Fähigkeiten (P4, ohne neue Modelle; Bossphasen waren bereits
+  dreistufig vorhanden); Relay-Prototyp `Tools/ws2_relay.py` plus Code-/Link-
+  Helfer `WS2NetRelay` (P2, Prototyp).
+- **Prüfungen:** Editor-Build `release_build.py` → `RELEASE_BUILD_OK`, Exit 0;
+  Automation `RunTests WS2` → **153/153 `Success`**, 0 `Fail`, Exit 0 (vorher
+  144); Python **246 Tests OK** (`skipped=1`), `weapon_balance.py --check` →
+  `PASS 48 weapons, 240 tiers`, `--check-docs` → `DOC_ARTIFACTS_OK`;
+  `git diff --check` sauber (nur CRLF-Hinweise). Headless: `-ws2threat=1` →
+  `RUN THREAT tier=1 name=SCHWER ...`, `PROFILE saved ... backup=
+  WS2ProfileBackup-20261218-123252 threat=1 mastery=Leonidas masteryXp=1`,
+  `RUN OUTCOME PROOF RESULT ... PASS`; `-ws2arenaevents=1` → `ARENA EVENT
+  wave=2 event=sturm pattern=SCHWARM elitePack=0`, 61 Gegner in Welle 2.
+- **Offene Grenzen:** echte Geräte-/Hardware-/Zwei-PC-Abnahme und
+  Hörabnahme fehlen weiterhin; Punkt 2 hat keinen gehosteten Relay und keinen
+  echten Internet-Test (nur lokaler Loopback-Prototyp, UI nicht angebunden);
+  keine neuen Screenshots von Optionskarten, Shop, Lobby oder Event-Toast.
+
 ## Punkt 3: Lokaler Bestwert für Endlos und Täglich (18. Dezember 2026)
 
 Der lokale Bestwert für Endlosmodus und tägliche Herausforderung ist jetzt

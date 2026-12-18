@@ -54,11 +54,15 @@ bool FWS2TouchSanitizeTest::RunTest(const FString& Parameters)
 	FLayout Broken = Defaults();
 	Broken.SizePercent = 999;
 	Broken.MarginPercent = -4;
+	Broken.DPadOffsetX = 140;
+	Broken.FaceOffsetY = -140;
 	Broken.Controls[static_cast<int32>(EControl::DPadUp)] = EAction::Pause;
 	Broken.Controls[static_cast<int32>(EControl::FaceB)] = EAction::Fire;
 	const FLayout Fixed = Sanitize(Broken);
 	TestEqual(TEXT("Oversized scale snaps to the largest step"), Fixed.SizePercent, 130);
 	TestEqual(TEXT("Negative margin snaps to zero"), Fixed.MarginPercent, 0);
+	TestEqual(TEXT("Oversized D-pad offset clamps to 100"), Fixed.DPadOffsetX, 100);
+	TestEqual(TEXT("Oversized face offset clamps to -100"), Fixed.FaceOffsetY, -100);
 	TestEqual(TEXT("Incompatible D-pad action falls back to forward"),
 		static_cast<int32>(Fixed.Controls[static_cast<int32>(EControl::DPadUp)]), static_cast<int32>(EAction::MoveUp));
 	TestEqual(TEXT("Duplicate face action falls back to close"),
@@ -97,6 +101,12 @@ bool FWS2TouchConfigTest::RunTest(const FString& Parameters)
 	Layout.SizePercent = 130;
 	Layout.MarginPercent = 6;
 	Layout.bLeftHanded = true;
+	Layout.bOneHand = true;
+	Layout.bVibration = false;
+	Layout.DPadOffsetX = 50;
+	Layout.DPadOffsetY = -25;
+	Layout.FaceOffsetX = 75;
+	Layout.FaceOffsetY = -50;
 	Layout.Controls[static_cast<int32>(EControl::FaceY)] = EAction::Slap;
 	Layout.Controls[static_cast<int32>(EControl::FaceA)] = EAction::Pause;
 	const TMap<FString, FString> Values = ToConfig(Layout);
@@ -105,6 +115,12 @@ bool FWS2TouchConfigTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Size survives the round trip"), Restored.SizePercent, 130);
 	TestEqual(TEXT("Margin survives the round trip"), Restored.MarginPercent, 6);
 	TestTrue(TEXT("Handedness survives the round trip"), Restored.bLeftHanded);
+	TestTrue(TEXT("One-hand profile survives the round trip"), Restored.bOneHand);
+	TestFalse(TEXT("Vibration off survives the round trip"), Restored.bVibration);
+	TestEqual(TEXT("D-pad X offset survives the round trip"), Restored.DPadOffsetX, 50);
+	TestEqual(TEXT("D-pad Y offset survives the round trip"), Restored.DPadOffsetY, -25);
+	TestEqual(TEXT("Face X offset survives the round trip"), Restored.FaceOffsetX, 75);
+	TestEqual(TEXT("Face Y offset survives the round trip"), Restored.FaceOffsetY, -50);
 	TestEqual(TEXT("Rebound A survives the round trip"),
 		static_cast<int32>(Restored.Controls[static_cast<int32>(EControl::FaceA)]), static_cast<int32>(EAction::Pause));
 	TestEqual(TEXT("Y still slaps after the round trip"),
@@ -114,12 +130,32 @@ bool FWS2TouchConfigTest::RunTest(const FString& Parameters)
 	Garbage.Add(TEXT("SizePercent"), TEXT("banana"));
 	Garbage.Add(TEXT("MarginPercent"), TEXT("-99"));
 	Garbage.Add(TEXT("Control_FaceY"), TEXT("Teleport"));
+	Garbage.Add(TEXT("DPadOffsetX"), TEXT("banana"));
 	const FLayout Fallback = FromConfig(Garbage);
 	TestEqual(TEXT("Unknown text falls back to the default size"), Fallback.SizePercent, 100);
 	TestEqual(TEXT("Unknown margin falls back to zero"), Fallback.MarginPercent, 0);
 	TestEqual(TEXT("Unknown action falls back to the default Y action"),
 		static_cast<int32>(Fallback.Controls[static_cast<int32>(EControl::FaceY)]), static_cast<int32>(EAction::Slap));
 	TestTrue(TEXT("Garbage config still produces unique actions"), LayoutHasUniqueActions(Fallback));
+	TestEqual(TEXT("Garbage offset falls back to zero"), Fallback.DPadOffsetX, 0);
+
+	FLayout Preset = Defaults();
+	TestTrue(TEXT("Default layout is the both-hands preset"), PresetFor(Preset) == EPreset::BothHands);
+	Preset = ApplyPreset(Preset, EPreset::OneHandRight);
+	TestTrue(TEXT("One-hand right enables one-hand and right side"), Preset.bOneHand && !Preset.bLeftHanded);
+	TestTrue(TEXT("One-hand right is reported as its preset"), PresetFor(Preset) == EPreset::OneHandRight);
+	Preset = ApplyPreset(Preset, EPreset::OneHandLeft);
+	TestTrue(TEXT("One-hand left enables one-hand and left side"), Preset.bOneHand && Preset.bLeftHanded);
+	TestTrue(TEXT("One-hand left is reported as its preset"), PresetFor(Preset) == EPreset::OneHandLeft);
+	TestTrue(TEXT("Preset labels are readable"), FString(PresetLabel(EPreset::OneHandLeft)).Contains(TEXT("links")));
+	Preset = ApplyPreset(Preset, EPreset::BothHands);
+	TestFalse(TEXT("Both-hands preset clears one-hand"), Preset.bOneHand);
+	const FLayout Nudged = NudgeCluster(Defaults(), true, 25, 0);
+	TestEqual(TEXT("Nudge moves the face cluster right"), Nudged.FaceOffsetX, 25);
+	TestEqual(TEXT("Nudge leaves the D-pad alone"), Nudged.DPadOffsetX, 0);
+	FLayout Bounded = Defaults();
+	Bounded.FaceOffsetX = 100;
+	TestEqual(TEXT("Nudge stops at the saved offset limit"), NudgeCluster(Bounded, true, 25, 0).FaceOffsetX, 100);
 	return true;
 }
 

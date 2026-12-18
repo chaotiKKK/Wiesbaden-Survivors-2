@@ -164,6 +164,11 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerSetLobbyReady(bool bReady);
+	/** Host-only: removes a guest from the waiting lobby. */
+	UFUNCTION(Server, Reliable)
+	void ServerKickLobbyPlayer(int32 Slot);
+	/** Host confirmation of the visible lobby settings before the start. */
+	bool bLanSettingsConfirmed = false;
 
 	UFUNCTION(Server, Reliable)
 	void ServerPickShop(int32 Index, int32 ExpectedRevision);

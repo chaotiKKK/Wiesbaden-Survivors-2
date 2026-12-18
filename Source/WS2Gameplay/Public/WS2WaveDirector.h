@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "WS2Data.h"
+#include "WS2ArenaEvents.h"
 #include "WS2Math.h"
 #include "WS2WaveDirector.generated.h"
 
@@ -37,6 +38,13 @@ public:
 	uint64 GetPlacementRandomState() const { return PlacementRng.State; }
 	void StartWave(int32 InWave);
 	void StopRun(bool bCompleted);
+	/** Higher threat tiers scale enemy health, damage and speed. */
+	void SetThreatModifiers(float InHealthMul, float InDamageMul, float InSpeedMul)
+	{
+		ThreatHealthMul = FMath::Max(0.1f, InHealthMul);
+		ThreatDamageMul = FMath::Max(0.1f, InDamageMul);
+		ThreatSpeedMul = FMath::Max(0.1f, InSpeedMul);
+	}
 	void SpawnPerfHorde(int32 Count);
 
 	static constexpr int32 SliceWaves = 5;
@@ -45,6 +53,8 @@ public:
 	static constexpr int32 EndlessWaves = 999;
 
 	int32 GetWave() const { return Wave; }
+	WS2ArenaEvents::EWaveEvent GetActiveWaveEvent() const { return ActiveWaveEvent; }
+	WS2ArenaEvents::EWavePattern GetActiveWavePattern() const { return ActiveWavePattern; }
 	int32 GetMaxWave() const { return MaxWaves; }
 	bool IsSliceComplete() const { return bSliceComplete; }
 	float GetWaveTimeLeft() const { return FMath::Max(0.f, WaveTimer); }
@@ -174,6 +184,11 @@ private:
 	bool bSpawnBoss = true;
 	float BossHpScale = 1.f;
 	float ProofBossHp = 0.f;
+	float ThreatHealthMul = 1.f;
+	float ThreatDamageMul = 1.f;
+	float ThreatSpeedMul = 1.f;
+	WS2ArenaEvents::EWaveEvent ActiveWaveEvent = WS2ArenaEvents::EWaveEvent::None;
+	WS2ArenaEvents::EWavePattern ActiveWavePattern = WS2ArenaEvents::EWavePattern::Mixed;
 	TArray<int32> BossDefIndices;
 	TArray<int32> Queue;
 	TArray<FSpawnEntry, TInlineAllocator<5>> PendingSpawns;

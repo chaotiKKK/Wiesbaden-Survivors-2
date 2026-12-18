@@ -298,9 +298,33 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 		SpawnTimer = 0.f;
 	}
 	bActive = true;
+	// Encounter variety: deterministic arena events and wave patterns. Proof
+	// slices keep the legacy roster unless -ws2arenaevents=1 forces them.
+	static const int32 ArenaEventsOverride = []()
+	{
+		int32 Value = -1;
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2noevents"))) return 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2arenaevents="), Value);
+		return Value;
+	}();
+	const bool bEventsAllowed = !bAllTypes && !bBossWave && ArenaEventsOverride != 0
+		&& ((!bShortRun || bEndless) || ArenaEventsOverride == 1);
+	const int32 EventSeed = GameMode ? GameMode->GetRunSeed() : 0;
+	const FString StartWaveArenaId = GameMode && GameMode->GetArena() ? GameMode->GetArena()->GetDef().Id : FString(TEXT("kurpark"));
+	ActiveWaveEvent = bEventsAllowed
+		? WS2ArenaEvents::EventForWave(Wave, EventSeed, StartWaveArenaId) : WS2ArenaEvents::EWaveEvent::None;
+	ActiveWavePattern = bEventsAllowed
+		? WS2ArenaEvents::PatternForWave(Wave, EventSeed, StartWaveArenaId, ActiveWaveEvent) : WS2ArenaEvents::EWavePattern::Mixed;
 	Queue.Reset();
 	ResetWaveCounters();
 	BuildSpawnQueue();
+	if (bEventsAllowed)
+	{
+		const FString EventMarker = FString::Printf(TEXT("ARENA EVENT wave=%d event=%s pattern=%s elitePack=%d"),
+			Wave, WS2ArenaEvents::EventKey(ActiveWaveEvent), WS2ArenaEvents::PatternName(ActiveWavePattern),
+			WS2ArenaEvents::EventModifiers(ActiveWaveEvent).bElitePack ? 1 : 0);
+		WS2PackageTrace::Write(EventMarker);
+	}
 	WaveQueueSize = Queue.Num();
 
 	if (bTraceCadence)
@@ -412,10 +436,10 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 	const float EndlessDmgMul = 1.f + 0.025f * ExtraWaves;
 	const float EndlessArmorAdd = FMath::Min(12.f, 0.25f * ExtraWaves);
 	const float NormHp = WS2::WaveCadence::BossNormalizedHpScale(Wave, Boss.Hp);
-	const float WaveHp = (bCampaignSlot ? NormHp : WS2::WaveCadence::BossWaveHealthScale(Wave)) * EndlessHpMul;
+	const float WaveHp = (bCampaignSlot ? NormHp : WS2::WaveCadence::BossWaveHealthScale(Wave)) * EndlessHpMul * ThreatHealthMul;
 	const float BossDamageScaleWithParty = (bCampaignSlot
 		? WS2::WaveCadence::BossNormalizedDamageScale(Wave, Boss.Dmg, PartySize)
-		: WS2::WaveCadence::BossDamageScale(PartySize) * WS2::WaveCadence::BossWaveDamageScale(Wave)) * EndlessDmgMul;
+		: WS2::WaveCadence::BossDamageScale(PartySize) * WS2::WaveCadence::BossWaveDamageScale(Wave)) * EndlessDmgMul * ThreatDamageMul;
 	const float EffectiveArmor = (bCampaignSlot
 		? WS2::WaveCadence::BossEffectiveArmor(Wave, Boss.Armor)
 		: Boss.Armor + WS2::WaveCadence::BossWaveArmorBonus(Wave)) + EndlessArmorAdd;
@@ -443,7 +467,7 @@ int32 UWS2WaveDirector::PickEnemyDefIndex()
 	{
 		if ((bAllTypes || Enemy.MinWave <= Wave) && !Enemy.Id.Contains(TEXT("shardling")))
 		{
-			TotalWeight += FMath::Max(0.1f, Enemy.Weight);
+			TotalWeight += FMath::Max(0.1f, Enemy.Weight) * WS2ArenaEvents::PatternWeightMultiplier(ActiveWavePattern, Enemy.Id);
 		}
 	}
 	if (TotalWeight <= 0.f)
@@ -459,7 +483,7 @@ int32 UWS2WaveDirector::PickEnemyDefIndex()
 		{
 			continue;
 		}
-		Roll -= FMath::Max(0.1f, Enemy.Weight);
+		Roll -= FMath::Max(0.1f, Enemy.Weight) * WS2ArenaEvents::PatternWeightMultiplier(ActiveWavePattern, Enemy.Id);
 		if (Roll <= 0.f)
 		{
 			return Index;
@@ -494,6 +518,19 @@ void UWS2WaveDirector::BuildSpawnQueue()
 			for (int32 p = 0; p < PackSize; ++p)
 			{
 				Queue.Add(DefIndex);
+			}
+		}
+	}
+	if (WS2ArenaEvents::EventModifiers(ActiveWaveEvent).bElitePack)
+	{
+		const WS2::FDatabase& EventDb = WS2::FDatabase::Get();
+		TArray<FString> PackIds;
+		WS2ArenaEvents::ElitePackIds(PackIds);
+		for (const FString& PackId : PackIds)
+		{
+			for (int32 Index = 0; Index < EventDb.Enemies.Num(); ++Index)
+			{
+				if (EventDb.Enemies[Index].Id == PackId) { Queue.Add(Index); break; }
 			}
 		}
 	}
@@ -945,12 +982,17 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		}
 		const WS2::FEnemyDef& Def = Db.EnemyByIndex(Entry.DefIndex);
 		const int32 ExtraWaves = bEndless ? FMath::Max(0, Wave - 20) : 0;
-		const float HealthScale = WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, PartySize)
-			* (1.f + 0.06f * ExtraWaves);
-		const float DamageScale = WS2::WaveCadence::EnemyDamageScale(Wave, PartySize)
-			* (1.f + 0.025f * ExtraWaves);
-		const float SpeedScale = WS2::WaveCadence::EnemySpeedScale(Wave)
-			* (1.f + FMath::Min(0.25f, 0.005f * ExtraWaves));
+		const WS2ArenaEvents::FEventModifiers EventMods = WS2ArenaEvents::EventModifiers(ActiveWaveEvent);
+		float HealthScale = WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, PartySize)
+			* (1.f + 0.06f * ExtraWaves) * ThreatHealthMul;
+		float DamageScale = WS2::WaveCadence::EnemyDamageScale(Wave, PartySize)
+			* (1.f + 0.025f * ExtraWaves) * ThreatDamageMul * EventMods.EnemyDamageMul;
+		float SpeedScale = WS2::WaveCadence::EnemySpeedScale(Wave)
+			* (1.f + FMath::Min(0.25f, 0.005f * ExtraWaves)) * ThreatSpeedMul * EventMods.EnemySpeedMul;
+		if (WS2ArenaEvents::IsEliteClass(Def.Id))
+		{
+			WS2ArenaEvents::ApplyEliteAffix(WS2ArenaEvents::EliteAffixFor(Wave, Entry.DefIndex), HealthScale, DamageScale, SpeedScale);
+		}
 		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale, SpeedScale);
 		if (EnemySlot == INDEX_NONE)
 		{
