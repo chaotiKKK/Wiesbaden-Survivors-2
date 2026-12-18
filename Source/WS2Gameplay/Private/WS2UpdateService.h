@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "WS2UpdateCheck.h"
@@ -43,9 +44,17 @@ public:
 
 private:
 	void HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
-	void StartDownload();
+	void StartDownload(bool bManual = false);
 	void BeginDownload(const WS2Update::FPackage& Package, const FString& Folder);
 	void FinishDownload(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
+	void StartVerifySaved(const WS2Update::FPackage& Package, const FString& Folder, const FString& SavedPath);
+	void StartVerifyDownloaded(const WS2Update::FPackage& Package, const FString& Folder, const FString& PartialPath, bool bResumed);
+	void ScheduleRetry(const FString& PartialPath);
+	void WriteDeltaHelpers(const FString& Folder, const FString& PackageName);
+	bool TickBackgroundUpdate(float DeltaSeconds);
+	WS2Update::FPackage SelectedPackage() const;
+	bool IsPackageCurrent(const WS2Update::FPackage& Package) const;
+	bool IsDeltaPackage(const WS2Update::FPackage& Package) const;
 	FString BuildEndpoint() const;
 	static bool DisabledByCommandLine();
 
@@ -54,13 +63,24 @@ private:
 	WS2Update::FRelease LatestPublished;
 	FString DownloadDigest;
 	FString DownloadedPath;
+	WS2Update::FPackage ActivePackage;
+	FString ActiveFolder;
+	FString ActiveSavedPath;
+	FString ActivePartialPath;
 	TSharedPtr<FWS2UpdateArchive> DownloadStream;
 	FHttpRequestPtr DownloadRequest;
 	uint64 DownloadReceivedBytes = 0;
 	int64 DownloadTotalBytes = 0;
+	int64 DownloadResumeFrom = 0;
+	int32 DownloadRetryAttempt = 0;
+	double DownloadRetryAt = 0.0;
+	FTSTicker::FDelegateHandle RetryTicker;
 	bool bDownloadPairedUpdates = false;
 	bool bDownloadFailed = false;
+	bool bDownloadedDelta = false;
 	bool bVerifyingSavedPackage = false;
+	bool bVerifyingDownloadPackage = false;
+	bool bVerifyFromResume = false;
 	bool bStarted = false;
 	bool bInFlight = false;
 	bool bShowCheckStatus = false;

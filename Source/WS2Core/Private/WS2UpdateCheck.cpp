@@ -371,6 +371,24 @@ namespace WS2Update
 				continue;
 			}
 			Package.Sha256 = MoveTemp(Digest);
+			const FString DeltaPrefix(TEXT("WiesbadenSurvivors2-"));
+			const FString DeltaSuffix = FString::Printf(TEXT("-to-%s-Windows-x64-delta.zip"), *Version);
+			if (Release.WindowsDelta.Name.IsEmpty() && Package.Name.StartsWith(DeltaPrefix, ESearchCase::CaseSensitive)
+				&& Package.Name.EndsWith(DeltaSuffix, ESearchCase::CaseSensitive))
+			{
+				const FString Base = Package.Name.Mid(DeltaPrefix.Len(),
+					Package.Name.Len() - DeltaPrefix.Len() - DeltaSuffix.Len());
+				const FVersion BaseVersion = ParseVersion(Base);
+				const FVersion TargetVersion = ParseVersion(Version);
+				if (BaseVersion.bValid && TargetVersion.bValid
+					&& DisplayVersion(Base).Equals(Base, ESearchCase::IgnoreCase)
+					&& CompareVersions(BaseVersion, TargetVersion) < 0)
+				{
+					Release.WindowsDeltaBaseVersion = DisplayVersion(Base);
+					Release.WindowsDelta = MoveTemp(Package);
+					continue;
+				}
+			}
 			if (Package.Name == Prefix + TEXT("-Windows-x64.zip"))
 			{
 				Release.Windows = MoveTemp(Package);
@@ -465,6 +483,19 @@ namespace WS2Update
 		// An empty array (or one with only drafts/pageless entries) is a valid
 		// answer: the caller must clear a previously shown notice.
 		return true;
+	}
+
+	const FPackage* SelectWindowsDelta(const FRelease& Release, const FString& LocalVersion)
+	{
+		if (!Release.WindowsDelta.IsValid() || !Release.Windows.IsValid()
+			|| Release.WindowsDeltaBaseVersion.IsEmpty()
+			|| !IsNewer(LocalVersion, Release.Tag)
+			|| !DisplayVersion(LocalVersion).Equals(Release.WindowsDeltaBaseVersion, ESearchCase::IgnoreCase)
+			|| Release.WindowsDelta.Size >= Release.Windows.Size)
+		{
+			return nullptr;
+		}
+		return &Release.WindowsDelta;
 	}
 
 	bool SelectLatestPublished(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages)

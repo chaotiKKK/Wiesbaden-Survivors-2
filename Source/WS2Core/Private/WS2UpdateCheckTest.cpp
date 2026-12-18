@@ -260,6 +260,46 @@ bool FWS2PairedReleaseTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("wrong origin feed parses"), ParseReleases(
 		Feed.Replace(TEXT("github.com/chaotiKKK/"), TEXT("github.com/another-owner/")), Releases, Error));
 	TestFalse(TEXT("files from another GitHub repository are rejected"), SelectNewest(Releases, TEXT("1.1.0"), Result, true));
+
+	const auto SizedAsset = [&Hash, &Url](const TCHAR* Name, int64 Size)
+	{
+		return FString::Printf(TEXT(R"({"name":"%s","size":%lld,"digest":"sha256:%s","browser_download_url":"%sdownload/v1.2.0/%s"})"),
+			Name, Size, *Hash, *Url, Name);
+	};
+	const TCHAR* const DeltaName = TEXT("WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip");
+	const FString DeltaFeed = FString::Printf(TEXT(R"([{"tag_name":"v1.2.0","html_url":"%stag/v1.2.0","assets":[%s,%s,%s]}])"),
+		*Url, *Asset(TEXT("WiesbadenSurvivors2-1.2.0-Windows-x64.zip")),
+		*Asset(TEXT("WiesbadenSurvivors2-1.2.0-Android-arm64.apk")), *SizedAsset(DeltaName, 20));
+	TestTrue(TEXT("delta feed parses"), ParseReleases(DeltaFeed, Releases, Error));
+	TestEqual(TEXT("delta asset is kept beside the full pair"), Releases.Num(), 1);
+	if (Releases.Num() == 1)
+	{
+		Result = Releases[0];
+		TestEqual(TEXT("delta asset name"), Result.WindowsDelta.Name, FString(DeltaName));
+		TestEqual(TEXT("delta base version"), Result.WindowsDeltaBaseVersion, FString(TEXT("1.1.0")));
+		const FPackage* Delta = SelectWindowsDelta(Result, TEXT("1.1.0"));
+		const FPackage* Prefixed = SelectWindowsDelta(Result, TEXT("v1.1.0"));
+		TestTrue(TEXT("matching base selects the delta"), Delta && Delta->Name == DeltaName && Delta->Size == 20);
+		TestTrue(TEXT("tag prefix still matches the base"), Prefixed && Prefixed->Name == DeltaName);
+		TestFalse(TEXT("other base versions get the full package"), SelectWindowsDelta(Result, TEXT("1.0.0")) != nullptr);
+		TestFalse(TEXT("current target does not select a delta"), SelectWindowsDelta(Result, TEXT("1.2.0")) != nullptr);
+		TestFalse(TEXT("unknown base strings do not match"), SelectWindowsDelta(Result, TEXT("1.1")) != nullptr);
+	}
+	const FString LargeDelta = FString::Printf(TEXT(R"([{"tag_name":"v1.2.0","html_url":"%stag/v1.2.0","assets":[%s,%s,%s]}])"),
+		*Url, *Asset(TEXT("WiesbadenSurvivors2-1.2.0-Windows-x64.zip")),
+		*Asset(TEXT("WiesbadenSurvivors2-1.2.0-Android-arm64.apk")), *SizedAsset(DeltaName, 50));
+	TestTrue(TEXT("large delta feed parses"), ParseReleases(LargeDelta, Releases, Error));
+	if (Releases.Num() == 1)
+	{
+		TestFalse(TEXT("a delta larger than the full archive is ignored"), SelectWindowsDelta(Releases[0], TEXT("1.1.0")) != nullptr);
+	}
+	const FString BadBase = FString::Printf(TEXT(R"([{"tag_name":"v1.2.0","html_url":"%stag/v1.2.0","assets":[%s]}])"),
+		*Url, *SizedAsset(TEXT("WiesbadenSurvivors2-nightly-to-1.2.0-Windows-x64-delta.zip"), 20));
+	TestTrue(TEXT("bad base feed parses"), ParseReleases(BadBase, Releases, Error));
+	if (Releases.Num() == 1)
+	{
+		TestTrue(TEXT("unparsable delta base is ignored"), Releases[0].WindowsDelta.Name.IsEmpty());
+	}
 	return true;
 }
 

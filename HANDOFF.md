@@ -1,3 +1,65 @@
+## Nach 1.1.43: Kleinere und zuverlässigere Updates (18. Dezember 2026)
+
+Windows-Updates können jetzt als kleineres Delta-Paket geladen werden,
+abgebrochene Downloads setzen mit der vorhandenen Teil-Datei per HTTP-Range
+fort, und der Update-Dienst versucht unterbrochene Downloads im Hintergrund
+automatisch weiter (3/6/12/24/30 s, höchstens fünf Versuche). Android bleibt
+beim vollständigen signierten APK. Details und Belege:
+[Docs/UpdateAccess-20261218.md](Docs/UpdateAccess-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen (FPS/Wärme/Adreno) offen; 2 (Laserzirkel-Bögen)
+  erledigt; 3 (Koop-Zugang) umgesetzt und belegt, echte Zwei-Geräte-Abnahme
+  offen; 4 (kleinere/zuverlässigere Updates) umgesetzt und belegt, echte
+  Android-In-App-Update-Abnahme und ein echter Delta-Upload offen;
+  5 (Zweitwaffen im Laden/HUD), 6 (Statusanzeigen barrierefrei),
+  7 (Leistung/Qualitätsstufen), 8 (Einstieg/Wiedereinstieg),
+  9 (Brandmauer-Mod) und 10 (Audio-Feinschliff) bleiben offen.
+- `WS2UpdateCheck.h/.cpp`: optionales Delta-Asset
+  `WiesbadenSurvivors2-<basis>-to-<ziel>-Windows-x64-delta.zip` im Feed
+  (gleicher fester Download-Root, Digest/Größe geprüft);
+  `SelectWindowsDelta` liefert es nur bei exakt passender installierter
+  Basisversion und wenn es kleiner als das vollständige ZIP ist. Das Paar aus
+  Windows-ZIP + Android-APK bleibt Pflicht.
+- `Tools/package_windows_delta.py`: deterministisches Delta-ZIP mit nur
+  geänderten/neuen Laufzeitdateien, entfernten Dateien und
+  `WS2_DELTA.json` (`ws2-delta-1`, Basis-/Zielversion, Hashes, Größen);
+  `Tools/release_all.py` baut das Delta aus dem vorherigen gestagten
+  Release-Ordner und nimmt höchstens ein Delta-Asset in Upload/Prüfung auf
+  (`SHA256SUMS.txt` bleibt unverändert).
+- `WS2UpdateApplyScript.h` + `Apply-WS2Update.ps1/.cmd`: Das geprüfte Delta
+  legt den PowerShell-Helfer (per Python-Test aus dem Header extrahiert und
+  ausgeführt) samt vorbelegtem
+  `.cmd` im Update-Ordner ab. Er prüft Manifest, Pfade (kein `..`/absolut),
+  Basis- und Ziel-Hashes, rollt bei Fehler zurück, ist idempotent und startet
+  optional die App neu. Keine automatische Installation.
+- `WS2UpdateResume.h` + `FWS2UpdateArchive`: stabile `<paket>.part`-Datei,
+  Append bei vorhandener Teil-Datei, `Range: bytes=N-`, Prüfung von Status
+  206/`Content-Range`, Fallback ohne Range bei 200/416/falscher Range,
+  Löschen korrupter Teil-Dateien, SHA-256-Prüfung im ThreadPool vor dem
+  Verschieben; Teil-Datei bleibt bei Abbruch und beim App-Ende erhalten.
+- Hintergrund: `FTSTicker` (1 s) startet nach Abbruch automatisch den
+  nächsten Versuch mit Backoff; Statuszeile meldet Unterbrechung, Knopf
+  `WIRD GELADEN …`, danach `ERNEUT VERSUCHEN`; manueller Lauf setzt den
+  Zähler zurück. Android bleibt beim vollen APK/Installer-Vertrag.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK` (Exit 0); Automation 128/128
+  `Success` inkl. neuem `WS2.Update.ResumeAndRetry` und erweitertem
+  `WS2.Update.PairedRelease`/`VerifiedArchive`; Python 208 Tests OK
+  (`test_update_delta.py` 9 Tests OK, `test_android_update_install.py` 13 OK);
+  Headless-Loopback-Proof `Tools/run_update_resume_proof.py` →
+  `UPDATE_RESUME_PROOF_OK`: Delta gewählt (nicht Voll-ZIP/APK), Abbruch nach
+  333.843 Bytes, automatischer Retry mit `Range: bytes=333843-` und 206,
+  Größe/Hash verifiziert, keine `.part` mehr, Apply-Skript ändert Test-Basis
+  korrekt; zweites Szenario „Server ignoriert Range“ → Fallback frisch ohne
+  Range → verifiziert. `git diff --check` und `--check-docs` grün. Belege:
+  `Docs/evidence/updateaccess-20261218/`.
+- Grenzen: kein neues Release/Tag gebaut, Tag `v1.1.43`,
+  `Dist/Release-1.1.43` und veröffentlichte Pakete unberührt; kein echtes
+  Delta-Asset auf GitHub; keine echte Android-Geräte-Abnahme; `.cmd`-Wrapper
+  nicht per Doppelklick in gepackter Installation geprüft; kein echter
+  GitHub-Abbruch und kein Resume nach vollständigem App-Neustart live,
+  nur Loopback (Abbruch + Retry in derselben Sitzung) und Automation.
+
 ## Nach 1.1.43: Koop-Zugang mit Einladungscode, QR und Serverliste (18. Dezember 2026)
 
 LAN-Koop ist leichter zugänglich: Der Gastgeber sieht in der Wartelobby einen

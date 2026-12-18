@@ -39,6 +39,9 @@ namespace WS2Update
 		FString Notes;
 		FPackage Windows;
 		FPackage Android;
+		/** Optional smaller Windows delta from one base version to this release. */
+		FPackage WindowsDelta;
+		FString WindowsDeltaBaseVersion;
 	};
 
 	/** The service's whole notice state: one valid feed answer decides it. */
@@ -80,6 +83,11 @@ namespace WS2Update
 	 * LocalVersion; drafts and the other product line never win.
 	 */
 	WS2CORE_API bool SelectNewest(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages = false);
+	/**
+	 * Returns the release's Windows delta asset only when the installed version
+	 * matches its base version and the delta is smaller than the full archive.
+	 */
+	WS2CORE_API const FPackage* SelectWindowsDelta(const FRelease& Release, const FString& LocalVersion);
 	/** Newest published release of the same product line, including the installed version. */
 	WS2CORE_API bool SelectLatestPublished(const TArray<FRelease>& Releases, const FString& LocalVersion, FRelease& OutRelease, bool bRequirePairedPackages = false);
 

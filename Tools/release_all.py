@@ -531,6 +531,33 @@ def link_or_copy(source: Path, target: Path) -> None:
         shutil.copyfile(source, target)
 
 
+def local_delta_assets(version: str, dist: Path) -> List[Path]:
+    """Optional Windows delta archives prepared for this version."""
+    return sorted(dist.glob("%s-*-to-%s-Windows-x64-delta.zip" % (PRODUCT, version)))
+
+
+def build_release_delta(version: str, base_version: Optional[str], dist: Path,
+                        echo: Callable[[str], None] = print) -> Optional[dict]:
+    """Build the Windows delta from the previous staged release when possible."""
+    if not base_version:
+        echo("SKIP  delta: no previous stable release")
+        return None
+    base_dir = dist / ("Release-%s" % base_version)
+    target_dir = dist / ("Release-%s" % version)
+    if not base_dir.is_dir() or not target_dir.is_dir():
+        echo("SKIP  delta: staged release folder missing (%s or %s)" % (base_dir, target_dir))
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import package_windows_delta as delta_pkg
+
+    output = dist / delta_pkg.delta_asset_name(base_version, version)
+    try:
+        return delta_pkg.build_delta(base_dir, target_dir, base_version, version, output)
+    except SystemExit as error:
+        echo("SKIP  delta: %s" % error)
+        return None
+
+
 def prepare_upload_assets(version: str, dist: Path, android_out: Path) -> List[Asset]:
     """Create the release-named files and the checksum files, then hash them."""
     names = network_asset_names(version)
@@ -560,7 +587,7 @@ def prepare_upload_assets(version: str, dist: Path, android_out: Path) -> List[A
         sums_text((windows.name, windows.sha256), (android.name, android.sha256)),
         encoding="ascii", newline="\n")
 
-    return [
+    assets = [
         windows,
         make_asset(names["windows_sha"], dist / names["windows_sha"]),
         android,
@@ -569,6 +596,13 @@ def prepare_upload_assets(version: str, dist: Path, android_out: Path) -> List[A
         extras,
         make_asset(names["sums"], dist / names["sums"]),
     ]
+    delta_files = local_delta_assets(version, dist)
+    if len(delta_files) > 1:
+        raise ReleaseError("more than one Windows delta archive in %s: %s"
+                           % (dist, ", ".join(path.name for path in delta_files)))
+    if delta_files:
+        assets.append(make_asset(delta_files[0].name, delta_files[0]))
+    return assets
 
 
 def ensure_release(repo: str, tag: str, version: str, policy: RetryPolicy,
@@ -786,6 +820,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 path = (dist / network_asset_names(version)[key])
                 if path.is_file():
                     expected.append(make_asset(network_asset_names(version)[key], path))
+            for delta_path in local_delta_assets(version, dist):
+                expected.append(make_asset(delta_path.name, delta_path))
             verify_published(repo, tag, expected, policy)
             print("RELEASE_ALL_OK  verified published release %s" % tag)
             return 0
@@ -818,8 +854,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         else:
             print("SKIP  package")
 
+        from_version = args.sim_from or previous_version(version, stable_tags())
+        print_banner(version, "delta package")
+        delta_built = build_release_delta(version, from_version, dist)
+        if delta_built:
+            print("PASS  delta %s (%d changed, %d removed, %.1f MiB)"
+                  % (delta_built["path"].name, delta_built["files"], delta_built["removed"],
+                     delta_built["size"] / (1024.0 * 1024.0)))
+        else:
+            print("SKIP  delta")
+
         if not args.skip_sim:
-            from_version = args.sim_from or previous_version(version, stable_tags())
             if not from_version:
                 raise ReleaseError("no older stable tag found for the simulation; pass --sim-from")
             work = args.sim_work or Path("D:/WS2-Update-Sim-%s" % version)

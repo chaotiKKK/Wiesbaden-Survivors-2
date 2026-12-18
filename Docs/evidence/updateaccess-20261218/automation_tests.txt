@@ -1,0 +1,18 @@
+Automation RunTests WS2. (Build/automation_update.log)
+Tests performed: 128
+Result Success: 128
+Result Fail/Error: 0
+
+Update-Tests:
+Success WS2.Update.DownloadProgress (DownloadProgress)
+Success WS2.Update.EndpointPolicy (EndpointPolicy)
+Success WS2.Update.NoticeState (NoticeState)
+Success WS2.Update.PairedRelease (PairedRelease)
+Success WS2.Update.ReleaseNotes (ReleaseNotes)
+Success WS2.Update.ReleaseSelection (ReleaseSelection)
+Success WS2.Update.ResumeAndRetry (ResumeAndRetry)
+Success WS2.Update.VerifiedArchive (VerifiedArchive)
+Success WS2.Update.VersionComparison (VersionComparison)
+
+Queue:
+LogExit: Display: **** TestExit: Automation Test Queue Empty ****

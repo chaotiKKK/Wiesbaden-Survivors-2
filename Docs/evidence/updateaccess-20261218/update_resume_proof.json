@@ -1,0 +1,278 @@
+{
+  "ok": true,
+  "from": "1.1.0",
+  "to": "1.2.0",
+  "delta": {
+    "name": "WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+    "size": 1001531,
+    "sha256": "58a192fd6245a88004b1eed4df8948100affd931b6fd93fb7ccd6dfb06d93981",
+    "files": 3,
+    "removed": 1
+  },
+  "full": {
+    "name": "WiesbadenSurvivors2-1.2.0-Windows-x64.zip",
+    "size": 1601244
+  },
+  "scenarios": {
+    "resume": {
+      "mode": "resume",
+      "endpoint": "http://127.0.0.1:53887/releases",
+      "download_base": "http://127.0.0.1:53887/download/v1.2.0/",
+      "assets": [
+        {
+          "name": "WiesbadenSurvivors2-1.2.0-Windows-x64.zip",
+          "size": 1601244,
+          "digest": "sha256:21c3267db3a40371474f8d72f9726a691240b6cf0204a2e2246a25a49d31292e"
+        },
+        {
+          "name": "WiesbadenSurvivors2-1.2.0-Android-arm64.apk",
+          "size": 4105,
+          "digest": "sha256:a15ea2677df2d54bd8a68b69f7b52ad9dddd7c6fee2b2be7b90baeba0d333f14"
+        },
+        {
+          "name": "WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+          "size": 1001531,
+          "digest": "sha256:58a192fd6245a88004b1eed4df8948100affd931b6fd93fb7ccd6dfb06d93981"
+        }
+      ],
+      "requests": [
+        {
+          "path": "/releases",
+          "range": "",
+          "status": 200,
+          "sent": 985
+        },
+        {
+          "path": "/download/v1.2.0/WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+          "range": "",
+          "status": 200,
+          "sent": 333843
+        },
+        {
+          "path": "/download/v1.2.0/WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+          "range": "bytes=333843-",
+          "status": 206,
+          "sent": 667688
+        }
+      ],
+      "update_log": [
+        "[2026.12.18-04.07.10:923][  0]LogTemp: Display: WS2 UPDATE check local=1.1.0 endpoint=http://127.0.0.1:53887/releases",
+        "[2026.12.18-04.07.12:792][  0]LogTemp: Display: WS2 UPDATE feed releases=1 windows=1 android=1 override=http://127.0.0.1:53887/download/v1.2.0/",
+        "[2026.12.18-04.07.12:792][  0]LogTemp: Display: WS2 UPDATE download start target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip size=1001531 resume=0 delta=1 attempt=0",
+        "[2026.12.18-04.07.12:793][  0]LogTemp: Display: WS2 UPDATE check local=1.1.0 status=update tag=v1.2.0 url=https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.2.0",
+        "[2026.12.18-04.07.12:867][  5]LogTemp: Display: WS2 UPDATE download incomplete target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip offset=333843 connected=0 code=200",
+        "[2026.12.18-04.07.12:869][  5]LogTemp: Display: WS2 UPDATE download interrupted target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip offset=333843 retry_attempt=1 retry_in=3s",
+        "[2026.12.18-04.07.16:745][234]LogTemp: Display: WS2 UPDATE retry target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip attempt=1",
+        "[2026.12.18-04.07.16:747][238]LogTemp: Display: WS2 UPDATE download start target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip size=1001531 resume=333843 delta=1 attempt=1",
+        "[2026.12.18-04.07.16:749][241]LogTemp: Display: WS2 UPDATE download complete target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip bytes=1001531 resume=333843 delta=1",
+        "[2026.12.18-04.07.16:756][256]LogTemp: Display: WS2 UPDATE delta helper=Apply-WS2Update.ps1 install_root=none",
+        "[2026.12.18-04.07.16:756][257]LogTemp: Display: WS2 UPDATE package result=verified target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip source=delta resumed=1"
+      ],
+      "staged_present": true,
+      "staged_digest": "58a192fd6245a88004b1eed4df8948100affd931b6fd93fb7ccd6dfb06d93981",
+      "expected_digest": "58a192fd6245a88004b1eed4df8948100affd931b6fd93fb7ccd6dfb06d93981",
+      "checks": [
+        {
+          "check": "feed-requested",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "delta-selected",
+          "ok": true,
+          "detail": "delta=2 full=0 apk=0"
+        },
+        {
+          "check": "delta-log-start",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "interrupted-partial-kept",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "background-retry",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "first-response-truncated",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "range-request-sent",
+          "ok": true,
+          "detail": "bytes=333843-"
+        },
+        {
+          "check": "resume-offset-log",
+          "ok": true,
+          "detail": "cut=333843"
+        },
+        {
+          "check": "verified-delta",
+          "ok": true,
+          "detail": "[2026.12.18-04.07.16:756][257]LogTemp: Display: WS2 UPDATE package result=verified target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip source=delta resumed=1"
+        },
+        {
+          "check": "staged-package-verified",
+          "ok": true,
+          "detail": "size=1001531"
+        },
+        {
+          "check": "no-partial-left",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "helper-written",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "delta-applies-to-base",
+          "ok": true,
+          "detail": "WS2_DELTA_APPLIED target=1.2.0 files=3 removed=1"
+        },
+        {
+          "check": "target-files-match",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "helper_present": true,
+      "apply_stdout": [
+        "WS2_DELTA_APPLIED target=1.2.0 files=3 removed=1"
+      ],
+      "ok": true
+    },
+    "ignore-range": {
+      "mode": "ignore-range",
+      "endpoint": "http://127.0.0.1:53925/releases",
+      "download_base": "http://127.0.0.1:53925/download/v1.2.0/",
+      "assets": [
+        {
+          "name": "WiesbadenSurvivors2-1.2.0-Windows-x64.zip",
+          "size": 1601244,
+          "digest": "sha256:21c3267db3a40371474f8d72f9726a691240b6cf0204a2e2246a25a49d31292e"
+        },
+        {
+          "name": "WiesbadenSurvivors2-1.2.0-Android-arm64.apk",
+          "size": 4105,
+          "digest": "sha256:a15ea2677df2d54bd8a68b69f7b52ad9dddd7c6fee2b2be7b90baeba0d333f14"
+        },
+        {
+          "name": "WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+          "size": 1001531,
+          "digest": "sha256:58a192fd6245a88004b1eed4df8948100affd931b6fd93fb7ccd6dfb06d93981"
+        }
+      ],
+      "requests": [
+        {
+          "path": "/releases",
+          "range": "",
+          "status": 200,
+          "sent": 985
+        },
+        {
+          "path": "/download/v1.2.0/WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+          "range": "",
+          "status": 200,
+          "sent": 333843
+        },
+        {
+          "path": "/download/v1.2.0/WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+          "range": "bytes=333843-",
+          "status": 200,
+          "sent": 1001531
+        },
+        {
+          "path": "/download/v1.2.0/WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip",
+          "range": "",
+          "status": 200,
+          "sent": 1001531
+        }
+      ],
+      "update_log": [
+        "[2026.12.18-04.07.26:313][  0]LogTemp: Display: WS2 UPDATE check local=1.1.0 endpoint=http://127.0.0.1:53925/releases",
+        "[2026.12.18-04.07.28:150][  0]LogTemp: Display: WS2 UPDATE feed releases=1 windows=1 android=1 override=http://127.0.0.1:53925/download/v1.2.0/",
+        "[2026.12.18-04.07.28:150][  0]LogTemp: Display: WS2 UPDATE download start target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip size=1001531 resume=0 delta=1 attempt=0",
+        "[2026.12.18-04.07.28:150][  0]LogTemp: Display: WS2 UPDATE check local=1.1.0 status=update tag=v1.2.0 url=https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.2.0",
+        "[2026.12.18-04.07.28:218][  6]LogTemp: Display: WS2 UPDATE download incomplete target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip offset=333843 connected=0 code=200",
+        "[2026.12.18-04.07.28:218][  6]LogTemp: Display: WS2 UPDATE download interrupted target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip offset=333843 retry_attempt=1 retry_in=3s",
+        "[2026.12.18-04.07.32:096][267]LogTemp: Display: WS2 UPDATE retry target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip attempt=1",
+        "[2026.12.18-04.07.32:098][271]LogTemp: Display: WS2 UPDATE download start target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip size=1001531 resume=333843 delta=1 attempt=1",
+        "[2026.12.18-04.07.32:102][277]LogTemp: Display: WS2 UPDATE resume fallback=fresh target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip code=200 reason=ignored",
+        "[2026.12.18-04.07.32:102][278]LogTemp: Display: WS2 UPDATE download start target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip size=1001531 resume=0 delta=1 attempt=1",
+        "[2026.12.18-04.07.32:103][278]LogTemp: Display: WS2 UPDATE download complete target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip bytes=1001531 resume=0 delta=1",
+        "[2026.12.18-04.07.32:110][295]LogTemp: Display: WS2 UPDATE delta helper=Apply-WS2Update.ps1 install_root=none",
+        "[2026.12.18-04.07.32:111][296]LogTemp: Display: WS2 UPDATE package result=verified target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip source=delta resumed=0"
+      ],
+      "staged_present": true,
+      "staged_digest": "58a192fd6245a88004b1eed4df8948100affd931b6fd93fb7ccd6dfb06d93981",
+      "expected_digest": "58a192fd6245a88004b1eed4df8948100affd931b6fd93fb7ccd6dfb06d93981",
+      "checks": [
+        {
+          "check": "feed-requested",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "delta-selected",
+          "ok": true,
+          "detail": "delta=3 full=0 apk=0"
+        },
+        {
+          "check": "delta-log-start",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "interrupted-partial-kept",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "background-retry",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "ignored-range-fallback",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "fresh-restart-without-range",
+          "ok": true,
+          "detail": "2 complete 200 response(s)"
+        },
+        {
+          "check": "verified-after-fallback",
+          "ok": true,
+          "detail": "[2026.12.18-04.07.32:111][296]LogTemp: Display: WS2 UPDATE package result=verified target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip source=delta resumed=0"
+        },
+        {
+          "check": "staged-package-verified",
+          "ok": true,
+          "detail": "size=1001531"
+        },
+        {
+          "check": "no-partial-left",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "check": "helper-written",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "helper_present": true,
+      "ok": true
+    }
+  }
+}

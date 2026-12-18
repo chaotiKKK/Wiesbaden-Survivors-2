@@ -1,0 +1,20 @@
+python -m unittest Tools.test_release_flow Tools.test_asset_pipeline Tools.test_lan_tools Tools.test_update_delta Tools.test_android_update_install
+.PROXY_READY 127.0.0.1:62516 -> 127.0.0.1:62515 loss=0.0000 delay_ms=0.0
+..............................................................................
+----------------------------------------------------------------------
+Ran 208 tests in 10.929s
+
+OK
+
+Delta-Tests (Einzelausgabe):
+test_applies_delta_and_is_idempotent (__main__.ApplyScriptTests.test_applies_delta_and_is_idempotent) ... ok
+test_changed_base_file_aborts_without_touching_install (__main__.ApplyScriptTests.test_changed_base_file_aborts_without_touching_install) ... ok
+test_existing_unknown_target_file_is_not_overwritten (__main__.ApplyScriptTests.test_existing_unknown_target_file_is_not_overwritten) ... ok
+test_unsafe_manifest_path_is_rejected (__main__.ApplyScriptTests.test_unsafe_manifest_path_is_rejected) ... ok
+test_cli_reports_asset_name_and_writes_archive (__main__.DeltaBuilderTests.test_cli_reports_asset_name_and_writes_archive) ... ok
+test_delta_contains_only_changed_new_and_removed_files (__main__.DeltaBuilderTests.test_delta_contains_only_changed_new_and_removed_files) ... ok
+test_delta_is_reproducible (__main__.DeltaBuilderTests.test_delta_is_reproducible) ... ok
+test_identical_payloads_and_bad_versions_are_rejected (__main__.DeltaBuilderTests.test_identical_payloads_and_bad_versions_are_rejected) ... ok
+test_release_flow_builds_delta_from_previous_release_folder (__main__.DeltaBuilderTests.test_release_flow_builds_delta_from_previous_release_folder) ... ok
+Ran 9 tests in 2.993s
+OK

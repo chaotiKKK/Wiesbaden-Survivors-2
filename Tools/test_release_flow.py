@@ -886,6 +886,28 @@ class ReleaseAllTests(unittest.TestCase):
                 "%s  WiesbadenSurvivors2-9.9.9-Android-arm64.apk\n"
                 % (windows.sha256, android_apk.sha256))
 
+    def test_asset_preparation_includes_optional_delta_and_rejects_duplicates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            android = root / "android"
+            dist.mkdir()
+            android.mkdir()
+            (dist / "WiesbadenSurvivors2-9.9.9.zip").write_bytes(b"windows-zip")
+            (dist / "WiesbadenSurvivors2-9.9.9-debug-symbols.zip").write_bytes(b"symbols")
+            (dist / "WiesbadenSurvivors2-9.9.9-engine-extras.zip").write_bytes(b"extras")
+            (android / "WiesbadenSurvivors2-Android-arm64.apk").write_bytes(b"apk")
+            delta = dist / "WiesbadenSurvivors2-9.9.8-to-9.9.9-Windows-x64-delta.zip"
+            delta.write_bytes(b"delta")
+            assets = release_all.prepare_upload_assets("9.9.9", dist, android)
+            by_name = {asset.name: asset for asset in assets}
+            self.assertIn(delta.name, by_name)
+            self.assertEqual(by_name[delta.name].sha256, release_all.sha256_file(delta))
+            self.assertEqual(len(assets), 8)
+            (dist / "WiesbadenSurvivors2-9.9.7-to-9.9.9-Windows-x64-delta.zip").write_bytes(b"other")
+            with self.assertRaisesRegex(release_all.ReleaseError, "more than one Windows delta"):
+                release_all.prepare_upload_assets("9.9.9", dist, android)
+
     def test_checksum_parser_accepts_both_separators_and_rejects_noise(self):
         digest = "a" * 64
         self.assertEqual(release_all.parse_checksums("%s  a.zip\n%s *b.apk\n" % (digest, digest)),

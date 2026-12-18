@@ -1,5 +1,7 @@
 #include "WS2UpdateService.h"
+#include "WS2UpdateApplyScript.h"
 #include "WS2UpdateProgress.h"
+#include "WS2UpdateResume.h"
 
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
@@ -9,6 +11,7 @@
 #include "Interfaces/IHttpResponse.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -18,7 +21,6 @@
 
 #if WITH_DEV_AUTOMATION_TESTS && (PLATFORM_WINDOWS || PLATFORM_ANDROID)
 #include "Misc/AutomationTest.h"
-#include "Misc/FileHelper.h"
 #endif
 
 #if PLATFORM_ANDROID
@@ -87,39 +89,39 @@ namespace
 	}
 }
 
+// Streams one response body into the stable partial file.  The partial file is
+// kept on failures so the next attempt can continue with a Range request; the
+// caller verifies the complete file asynchronously before moving it into place.
 class FWS2UpdateArchive final : public FArchive
 {
 public:
-	FWS2UpdateArchive(const FString& InPath, int64 InSize)
-		: Path(InPath), ExpectedSize(InSize)
+	FWS2UpdateArchive(const FString& InPath, int64 InSize, int64 InResumeFrom)
+		: Path(InPath), ExpectedSize(InSize), Received(InResumeFrom)
 	{
 #if PLATFORM_WINDOWS || PLATFORM_ANDROID
 		SetIsSaving(true);
-		Digest = EVP_MD_CTX_new();
-		if (Digest && EVP_DigestInit_ex(Digest, EVP_sha256(), nullptr) == 1)
+		if (Received > 0 && IFileManager::Get().FileSize(*Path) != Received)
 		{
-			Writer.Reset(IFileManager::Get().CreateFileWriter(*Path));
+			return;
 		}
+		Writer.Reset(IFileManager::Get().CreateFileWriter(*Path,
+			Received > 0 ? EFileWrite::FILEWRITE_Append : EFileWrite::FILEWRITE_None));
 #endif
 	}
 
 	~FWS2UpdateArchive() override
 	{
-		Writer.Reset();
-		IFileManager::Get().Delete(*Path, false, false, true);
-#if PLATFORM_WINDOWS || PLATFORM_ANDROID
-		EVP_MD_CTX_free(Digest);
-#endif
+		// Closing keeps a partial file for a later Range resume.
+		CloseWriter();
 	}
 
-	bool IsReady() const { return Writer.IsValid(); }
+	bool IsReady() const { return Writer.IsValid() && Received <= ExpectedSize; }
 
 	virtual void Serialize(void* Data, int64 Size) override
 	{
 		FScopeLock Guard(&Lock);
 #if PLATFORM_WINDOWS || PLATFORM_ANDROID
-		if (Writer && Size >= 0 && Size <= ExpectedSize - Received &&
-			EVP_DigestUpdate(Digest, Data, static_cast<size_t>(Size)) == 1)
+		if (Writer && !IsError() && Size >= 0 && Size <= ExpectedSize - Received)
 		{
 			Writer->Serialize(Data, Size);
 			if (!Writer->IsError())
@@ -132,18 +134,40 @@ public:
 		SetError();
 	}
 
-	bool Commit(const FString& ExpectedDigest, const FString& Destination)
+	// Closes the writer without deleting the partial file.  Safe to call twice.
+	void CloseWriter()
+	{
+		FScopeLock Guard(&Lock);
+		if (Writer)
+		{
+			Writer->Close();
+			Writer.Reset();
+		}
+	}
+
+	// True only after every expected byte arrived without a stream error.
+	bool Finish()
 	{
 		FScopeLock Guard(&Lock);
 #if PLATFORM_WINDOWS || PLATFORM_ANDROID
-		const bool bVerified = Writer && !IsError() && Received == ExpectedSize &&
-			MatchesUpdateDigest(Digest, ExpectedDigest);
+		const bool bComplete = Writer && !IsError() && Received == ExpectedSize;
 		const bool bClosed = Writer && Writer->Close();
 		Writer.Reset();
-		return bVerified && bClosed && IFileManager::Get().Move(*Destination, *Path, true, false, false, true);
+		return bComplete && bClosed;
 #else
 		return false;
 #endif
+	}
+
+	bool MoveTo(const FString& Destination)
+	{
+		return IFileManager::Get().Move(*Destination, *Path, true, false, false, true);
+	}
+
+	void Discard()
+	{
+		CloseWriter();
+		IFileManager::Get().Delete(*Path, false, true, true);
 	}
 
 private:
@@ -152,9 +176,6 @@ private:
 	int64 Received = 0;
 	FCriticalSection Lock;
 	TUniquePtr<FArchive> Writer;
-#if PLATFORM_WINDOWS || PLATFORM_ANDROID
-	EVP_MD_CTX* Digest = nullptr;
-#endif
 };
 
 namespace
@@ -211,6 +232,11 @@ void UWS2UpdateService::EnsureStarted(const FString& InLocalVersion)
 		// Without a comparable local version no remote release could ever win.
 		UE_LOG(LogTemp, Warning, TEXT("WS2 UPDATE check skipped reason=invalid-local-version local=%s"), *LocalVersion);
 		return;
+	}
+	if (!RetryTicker.IsValid())
+	{
+		RetryTicker = FTSTicker::GetCoreTicker().AddTicker(
+			FTickerDelegate::CreateUObject(this, &UWS2UpdateService::TickBackgroundUpdate), 1.0f);
 	}
 	CheckNow();
 }
@@ -342,119 +368,402 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 		*LocalVersion, Notice.bUpdateAvailable ? TEXT("update") : TEXT("current"), *Notice.Release.Tag, *Notice.Release.Url);
 }
 
-namespace
+WS2Update::FPackage UWS2UpdateService::SelectedPackage() const
 {
-	const WS2Update::FPackage& PackageForPlatform(const WS2Update::FRelease& Release)
+	if (!Notice.bUpdateAvailable)
 	{
-#if PLATFORM_ANDROID
-		return Release.Android;
-#else
-		return Release.Windows;
-#endif
+		return WS2Update::FPackage();
 	}
+#if PLATFORM_ANDROID
+	// The system installer needs the full signed APK; deltas are Windows-only.
+	return Notice.Release.Android;
+#else
+	if (const WS2Update::FPackage* Delta = WS2Update::SelectWindowsDelta(Notice.Release, LocalVersion))
+	{
+		return *Delta;
+	}
+	return Notice.Release.Windows;
+#endif
 }
 
-void UWS2UpdateService::StartDownload()
+bool UWS2UpdateService::IsPackageCurrent(const WS2Update::FPackage& Package) const
+{
+	if (!Notice.bUpdateAvailable)
+	{
+		return false;
+	}
+	const WS2Update::FPackage Current = SelectedPackage();
+	return Current.IsValid() && Current.Name == Package.Name && Current.Sha256 == Package.Sha256
+		&& Current.Url == Package.Url;
+}
+
+bool UWS2UpdateService::IsDeltaPackage(const WS2Update::FPackage& Package) const
+{
+#if PLATFORM_ANDROID
+	return false;
+#else
+	const WS2Update::FPackage* Delta = WS2Update::SelectWindowsDelta(Notice.Release, LocalVersion);
+	return Delta && Delta->Name == Package.Name && Delta->Sha256 == Package.Sha256;
+#endif
+}
+
+void UWS2UpdateService::StartDownload(bool bManual)
 {
 	if (DownloadRequest || bVerifyingSavedPackage || !Notice.bUpdateAvailable)
 	{
 		return;
 	}
-	const WS2Update::FPackage& Package = PackageForPlatform(Notice.Release);
+	const WS2Update::FPackage Package = SelectedPackage();
 	if (!Package.IsValid() || (DownloadDigest == Package.Sha256 && !DownloadedPath.IsEmpty() &&
 		IFileManager::Get().FileExists(*DownloadedPath)))
 	{
 		return;
 	}
+	const bool bNewTarget = DownloadDigest != Package.Sha256;
+	if (bNewTarget || bManual)
+	{
+		DownloadRetryAttempt = 0;
+	}
 	bDownloadFailed = false;
+	DownloadRetryAt = 0.0;
 	DownloadDigest = Package.Sha256;
 	DownloadedPath.Reset();
+	bDownloadedDelta = false;
 	DownloadReceivedBytes = 0;
 	DownloadTotalBytes = Package.Size;
-	const FString Folder = FPaths::ProjectPersistentDownloadDir() / TEXT("Updates");
-	const FString SavedPath = Folder / Package.Name;
-	if (IFileManager::Get().FileSize(*SavedPath) == Package.Size)
+	DownloadResumeFrom = 0;
+	ActivePackage = Package;
+	ActiveFolder = FPaths::ProjectPersistentDownloadDir() / TEXT("Updates");
+	ActiveSavedPath = ActiveFolder / Package.Name;
+	if (IFileManager::Get().FileSize(*ActiveSavedPath) == Package.Size)
 	{
-		bVerifyingSavedPackage = true;
-		const TWeakObjectPtr<UWS2UpdateService> WeakThis(this);
-		Async(EAsyncExecution::ThreadPool, [WeakThis, Package, Folder, SavedPath]
-		{
-			const bool bVerified = VerifySavedPackage(SavedPath, Package);
-			AsyncTask(ENamedThreads::GameThread, [WeakThis, Package, Folder, SavedPath, bVerified]
-			{
-				UWS2UpdateService* Self = WeakThis.Get();
-				if (!Self || !Self->bStarted)
-				{
-					return;
-				}
-				Self->bVerifyingSavedPackage = false;
-				const WS2Update::FPackage& Current = PackageForPlatform(Self->Notice.Release);
-				if (!Self->Notice.bUpdateAvailable || Current.Sha256 != Package.Sha256 || Current.Url != Package.Url)
-				{
-					Self->StartDownload();
-				}
-				else if (bVerified)
-				{
-					Self->DownloadedPath = SavedPath;
-					UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE package result=reused"));
-				}
-				else
-				{
-					Self->BeginDownload(Package, Folder);
-				}
-			});
-		});
+		StartVerifySaved(Package, ActiveFolder, ActiveSavedPath);
 		return;
 	}
-	BeginDownload(Package, Folder);
+	BeginDownload(Package, ActiveFolder);
+}
+
+void UWS2UpdateService::StartVerifySaved(const WS2Update::FPackage& Package, const FString& Folder, const FString& SavedPath)
+{
+	bVerifyingSavedPackage = true;
+	bVerifyingDownloadPackage = false;
+	bVerifyFromResume = false;
+	const TWeakObjectPtr<UWS2UpdateService> WeakThis(this);
+	Async(EAsyncExecution::ThreadPool, [WeakThis, Package, Folder, SavedPath]
+	{
+		const bool bVerified = VerifySavedPackage(SavedPath, Package);
+		AsyncTask(ENamedThreads::GameThread, [WeakThis, Package, Folder, SavedPath, bVerified]
+		{
+			UWS2UpdateService* Self = WeakThis.Get();
+			if (!Self || !Self->bStarted)
+			{
+				return;
+			}
+			Self->bVerifyingSavedPackage = false;
+			if (!Self->IsPackageCurrent(Package))
+			{
+				Self->StartDownload();
+			}
+			else if (bVerified)
+			{
+				Self->DownloadedPath = SavedPath;
+				Self->bDownloadedDelta = Self->IsDeltaPackage(Package);
+				Self->DownloadRetryAttempt = 0;
+				Self->bDownloadFailed = false;
+				if (Self->bDownloadedDelta)
+				{
+					Self->WriteDeltaHelpers(Folder, Package.Name);
+				}
+				UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE package result=reused target=%s source=%s"),
+					*Package.Name, Self->bDownloadedDelta ? TEXT("delta") : TEXT("full"));
+			}
+			else
+			{
+				Self->BeginDownload(Package, Folder);
+			}
+		});
+	});
 }
 
 void UWS2UpdateService::BeginDownload(const WS2Update::FPackage& Package, const FString& Folder)
 {
 	IFileManager::Get().MakeDirectory(*Folder, true);
-	const FString TemporaryName = Package.Name + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".part");
-	DownloadStream = MakeShared<FWS2UpdateArchive>(Folder / TemporaryName, Package.Size);
+	ActivePackage = Package;
+	ActiveFolder = Folder;
+	ActiveSavedPath = Folder / Package.Name;
+	ActivePartialPath = WS2UpdateResume::PartialPath(Folder, Package.Name);
+	int64 PartialSize = IFileManager::Get().FileSize(*ActivePartialPath);
+	if (PartialSize < 0)
+	{
+		PartialSize = 0;
+	}
+	if (PartialSize > Package.Size)
+	{
+		IFileManager::Get().Delete(*ActivePartialPath, false, true, true);
+		PartialSize = 0;
+	}
+	if (PartialSize == Package.Size && Package.Size > 0)
+	{
+		// A complete partial file from an earlier session only needs verification.
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download resume=verify target=%s bytes=%lld"),
+			*Package.Name, PartialSize);
+		DownloadResumeFrom = 0;
+		DownloadReceivedBytes = static_cast<uint64>(PartialSize);
+		StartVerifyDownloaded(Package, Folder, ActivePartialPath, false);
+		return;
+	}
+	DownloadResumeFrom = WS2UpdateResume::ResumeOffset(PartialSize, Package.Size);
+	const bool bResumed = DownloadResumeFrom > 0;
+	DownloadReceivedBytes = static_cast<uint64>(DownloadResumeFrom);
+	DownloadTotalBytes = Package.Size;
+	DownloadStream = MakeShared<FWS2UpdateArchive>(ActivePartialPath, Package.Size, DownloadResumeFrom);
+	if (!DownloadStream->IsReady())
+	{
+		DownloadStream.Reset();
+		bDownloadFailed = true;
+		ScheduleRetry(ActivePartialPath);
+		return;
+	}
 	DownloadRequest = FHttpModule::Get().CreateRequest();
 	DownloadRequest->SetURL(Package.Url);
 	DownloadRequest->SetVerb(TEXT("GET"));
 	DownloadRequest->SetActivityTimeout(45.f);
 	DownloadRequest->SetTimeout(3600.f);
 	DownloadRequest->SetHeader(TEXT("User-Agent"), TEXT("WiesbadenSurvivors2"));
+	if (bResumed)
+	{
+		DownloadRequest->SetHeader(TEXT("Range"), WS2UpdateResume::RangeHeader(DownloadResumeFrom));
+	}
 	// Slate reads these fields on the game thread; the HTTP implementation may
 	// otherwise choose its own delegate thread.
 	DownloadRequest->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
-	DownloadRequest->OnRequestProgress64().BindWeakLambda(this, [this](FHttpRequestPtr Request, uint64, uint64 Received)
+	DownloadRequest->OnRequestProgress64().BindWeakLambda(this,
+		[this, ResumeFrom = DownloadResumeFrom, Expected = Package.Size](FHttpRequestPtr Request, uint64, uint64 Received)
 	{
-		if (Request == DownloadRequest) DownloadReceivedBytes = Received;
+		if (Request == DownloadRequest)
+		{
+			const uint64 Remaining = static_cast<uint64>(FMath::Max<int64>(0, Expected - ResumeFrom));
+			DownloadReceivedBytes = static_cast<uint64>(ResumeFrom) + FMath::Min(Received, Remaining);
+		}
 	});
 	DownloadRequest->OnProcessRequestComplete().BindUObject(this, &UWS2UpdateService::FinishDownload);
-	if (!DownloadStream->IsReady() ||
-		!DownloadRequest->SetResponseBodyReceiveStream(StaticCastSharedRef<FArchive>(DownloadStream.ToSharedRef())) ||
+	if (!DownloadRequest->SetResponseBodyReceiveStream(StaticCastSharedRef<FArchive>(DownloadStream.ToSharedRef())) ||
 		!DownloadRequest->ProcessRequest())
 	{
+		if (DownloadStream) DownloadStream->CloseWriter();
 		DownloadRequest.Reset();
 		DownloadStream.Reset();
 		bDownloadFailed = true;
+		ScheduleRetry(ActivePartialPath);
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download start target=%s size=%lld resume=%lld delta=%d attempt=%d"),
+		*Package.Name, Package.Size, DownloadResumeFrom, IsDeltaPackage(Package) ? 1 : 0, DownloadRetryAttempt);
+}
+
+void UWS2UpdateService::ScheduleRetry(const FString& PartialPath)
+{
+	bDownloadFailed = true;
+	const int64 Offset = FMath::Max<int64>(0, IFileManager::Get().FileSize(*PartialPath));
+	if (WS2UpdateResume::ShouldAutoRetry(DownloadRetryAttempt))
+	{
+		++DownloadRetryAttempt;
+		const int32 Delay = WS2UpdateResume::RetryDelaySeconds(DownloadRetryAttempt);
+		DownloadRetryAt = FPlatformTime::Seconds() + Delay;
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download interrupted target=%s offset=%lld retry_attempt=%d retry_in=%ds"),
+			*ActivePackage.Name, Offset, DownloadRetryAttempt, Delay);
+	}
+	else
+	{
+		DownloadRetryAt = 0.0;
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download failed target=%s offset=%lld reason=retries-exhausted"),
+			*ActivePackage.Name, Offset);
 	}
 }
 
 void UWS2UpdateService::FinishDownload(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected)
 {
-	const WS2Update::FPackage& Package = PackageForPlatform(Notice.Release);
-	const bool bCurrent = Notice.bUpdateAvailable && DownloadDigest == Package.Sha256 &&
-		Request->GetURL() == Package.Url;
-	const FString Destination = FPaths::ProjectPersistentDownloadDir() / TEXT("Updates") / Package.Name;
-	const bool bVerified = bCurrent && bConnected && Response && Response->GetResponseCode() == 200 &&
-		DownloadStream && DownloadStream->Commit(Package.Sha256, Destination);
+	if (Request != DownloadRequest)
+	{
+		return;
+	}
+	const WS2Update::FPackage Package = ActivePackage;
+	const FString Folder = ActiveFolder;
+	const FString SavedPath = ActiveSavedPath;
+	const FString PartialPath = ActivePartialPath;
+	const int64 ResumeFrom = DownloadResumeFrom;
+	const bool bResumedRequest = ResumeFrom > 0;
+	const bool bCurrent = IsPackageCurrent(Package);
+	const int32 Code = Response.IsValid() ? Response->GetResponseCode() : 0;
+
+	int64 RangeStart = -1;
+	int64 RangeEnd = -1;
+	int64 RangeTotal = -1;
+	const FString ContentRange = Response.IsValid() ? Response->GetHeader(TEXT("Content-Range")) : FString();
+	const bool bHasContentRange = !ContentRange.IsEmpty();
+	const bool bRangeHeaderOk = !bHasContentRange
+		|| (WS2UpdateResume::ParseContentRange(ContentRange, RangeStart, RangeEnd, RangeTotal)
+			&& RangeStart == ResumeFrom
+			&& (RangeTotal < 0 || RangeTotal == Package.Size)
+			&& RangeEnd <= Package.Size - 1);
+
+	// A server that ignores Range answers 200 (or 416): drop the partial file
+	// and restart once without a Range header.  The overflow guard in the
+	// streaming archive may already mark the transfer as disconnected, so the
+	// status code alone decides this fallback.
+	const bool bRangeIgnored = bResumedRequest && Response.IsValid()
+		&& (Code == 200 || Code == 416);
+	const bool bBadRange = bResumedRequest && Response.IsValid() && Code == 206
+		&& bHasContentRange && !bRangeHeaderOk;
+	if (bCurrent && (bRangeIgnored || bBadRange))
+	{
+		if (DownloadStream) DownloadStream->Discard();
+		DownloadStream.Reset();
+		DownloadRequest.Reset();
+		DownloadResumeFrom = 0;
+		bDownloadFailed = false;
+		DownloadRetryAt = 0.0;
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE resume fallback=fresh target=%s code=%d reason=%s"),
+			*Package.Name, Code, bBadRange ? TEXT("range") : TEXT("ignored"));
+		BeginDownload(Package, Folder);
+		return;
+	}
+
+	const bool bStatusOk = Response.IsValid()
+		&& ((bResumedRequest && Code == 206) || (!bResumedRequest && Code == 200));
+	bool bComplete = false;
+	if (DownloadStream)
+	{
+		bComplete = bCurrent && bConnected && bStatusOk && DownloadStream->Finish();
+		if (!bComplete) DownloadStream->CloseWriter();
+	}
 	DownloadStream.Reset();
 	DownloadRequest.Reset();
-	DownloadedPath = bVerified ? Destination : FString();
-	bDownloadFailed = bCurrent && !bVerified;
-	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE package result=%s"), bVerified ? TEXT("verified") : TEXT("unavailable"));
-	if (!bCurrent && Notice.bUpdateAvailable)
+
+	if (!bCurrent)
 	{
+		IFileManager::Get().Delete(*PartialPath, false, true, true);
+		if (Notice.bUpdateAvailable)
+		{
+			StartDownload();
+		}
+		return;
+	}
+	if (!bComplete)
+	{
+		const int64 Offset = FMath::Max<int64>(0, IFileManager::Get().FileSize(*PartialPath));
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download incomplete target=%s offset=%lld connected=%d code=%d"),
+			*Package.Name, Offset, bConnected ? 1 : 0, Code);
+		ScheduleRetry(PartialPath);
+		return;
+	}
+
+	DownloadReceivedBytes = static_cast<uint64>(Package.Size);
+	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download complete target=%s bytes=%lld resume=%lld delta=%d"),
+		*Package.Name, Package.Size, ResumeFrom, IsDeltaPackage(Package) ? 1 : 0);
+	StartVerifyDownloaded(Package, Folder, PartialPath, bResumedRequest);
+}
+
+void UWS2UpdateService::StartVerifyDownloaded(const WS2Update::FPackage& Package, const FString& Folder,
+	const FString& PartialPath, bool bResumed)
+{
+	bVerifyingSavedPackage = true;
+	bVerifyingDownloadPackage = true;
+	bVerifyFromResume = bResumed;
+	const TWeakObjectPtr<UWS2UpdateService> WeakThis(this);
+	Async(EAsyncExecution::ThreadPool, [WeakThis, Package, Folder, PartialPath, bResumed]
+	{
+		const bool bVerified = VerifySavedPackage(PartialPath, Package);
+		AsyncTask(ENamedThreads::GameThread, [WeakThis, Package, Folder, PartialPath, bVerified, bResumed]
+		{
+			UWS2UpdateService* Self = WeakThis.Get();
+			if (!Self || !Self->bStarted)
+			{
+				return;
+			}
+			Self->bVerifyingSavedPackage = false;
+			Self->bVerifyingDownloadPackage = false;
+			if (!Self->IsPackageCurrent(Package))
+			{
+				IFileManager::Get().Delete(*PartialPath, false, true, true);
+				Self->StartDownload();
+				return;
+			}
+			const FString SavedPath = Folder / Package.Name;
+			if (bVerified)
+			{
+				if (!IFileManager::Get().Move(*SavedPath, *PartialPath, true, false, false, true))
+				{
+					Self->bDownloadFailed = true;
+					Self->DownloadRetryAt = 0.0;
+					UE_LOG(LogTemp, Warning, TEXT("WS2 UPDATE package result=unavailable target=%s reason=move"), *Package.Name);
+					return;
+				}
+				Self->DownloadedPath = SavedPath;
+				Self->bDownloadedDelta = Self->IsDeltaPackage(Package);
+				Self->DownloadRetryAttempt = 0;
+				Self->bDownloadFailed = false;
+				Self->DownloadRetryAt = 0.0;
+				if (Self->bDownloadedDelta)
+				{
+					Self->WriteDeltaHelpers(Folder, Package.Name);
+				}
+				UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE package result=verified target=%s source=%s resumed=%d"),
+					*Package.Name, Self->bDownloadedDelta ? TEXT("delta") : TEXT("full"), bResumed ? 1 : 0);
+				return;
+			}
+			IFileManager::Get().Delete(*PartialPath, false, true, true);
+			if (bResumed)
+			{
+				UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE verify failed target=%s reason=resumed-partial retry=fresh"), *Package.Name);
+				Self->bDownloadFailed = false;
+				Self->DownloadRetryAt = 0.0;
+				Self->BeginDownload(Package, Folder);
+				return;
+			}
+			Self->bDownloadFailed = true;
+			Self->DownloadRetryAt = 0.0;
+			UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE package result=unavailable target=%s reason=digest"), *Package.Name);
+		});
+	});
+}
+
+void UWS2UpdateService::WriteDeltaHelpers(const FString& Folder, const FString& PackageName)
+{
+#if PLATFORM_WINDOWS
+	IFileManager::Get().MakeDirectory(*Folder, true);
+	const FString ScriptPath = Folder / TEXT("Apply-WS2Update.ps1");
+	FFileHelper::SaveStringToFile(WS2UpdateApply::Script(), *ScriptPath,
+		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	const FString InstallRoot = WS2UpdateResume::ReleaseRootFromProjectDir(FPaths::ProjectDir());
+	if (!InstallRoot.IsEmpty())
+	{
+		const FString CommandPath = Folder / TEXT("Apply-WS2Update.cmd");
+		const FString Command = FString::Printf(
+			TEXT("@echo off\r\nsetlocal\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%%~dp0Apply-WS2Update.ps1\" -DeltaZip \"%%~dp0%s\" -InstallDir \"%s\" %%*\r\nif errorlevel 1 pause\r\n"),
+			*PackageName, *InstallRoot);
+		FFileHelper::SaveStringToFile(Command, *CommandPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	}
+	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE delta helper=Apply-WS2Update.ps1 install_root=%s"),
+		InstallRoot.IsEmpty() ? TEXT("none") : *InstallRoot);
+#endif
+}
+
+bool UWS2UpdateService::TickBackgroundUpdate(float DeltaSeconds)
+{
+	if (!bStarted)
+	{
+		return false;
+	}
+	if (bDownloadPairedUpdates && Notice.bUpdateAvailable && !DownloadRequest && !bVerifyingSavedPackage
+		&& (DownloadedPath.IsEmpty() || !IFileManager::Get().FileExists(*DownloadedPath))
+		&& bDownloadFailed && DownloadRetryAt > 0.0 && FPlatformTime::Seconds() >= DownloadRetryAt)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE retry target=%s attempt=%d"),
+			*SelectedPackage().Name, DownloadRetryAttempt);
 		StartDownload();
 	}
+	return true;
 }
 
 FText UWS2UpdateService::GetReleaseNotesText() const
@@ -510,7 +819,7 @@ FText UWS2UpdateService::GetActionLabel() const
 	{
 		return FText::GetEmpty();
 	}
-	if (bVerifyingSavedPackage || DownloadRequest.IsValid())
+	if (bVerifyingSavedPackage || DownloadRequest.IsValid() || (bDownloadFailed && DownloadRetryAt > 0.0))
 	{
 		return NSLOCTEXT("WS2.Update", "ActionLoading", "WIRD GELADEN …");
 	}
@@ -527,7 +836,8 @@ FText UWS2UpdateService::GetActionLabel() const
 
 bool UWS2UpdateService::IsDownloadActive() const
 {
-	return bDownloadPairedUpdates && Notice.bUpdateAvailable && (bVerifyingSavedPackage || DownloadRequest.IsValid());
+	return bDownloadPairedUpdates && Notice.bUpdateAvailable
+		&& (bVerifyingSavedPackage || DownloadRequest.IsValid() || (bDownloadFailed && DownloadRetryAt > 0.0));
 }
 
 TOptional<float> UWS2UpdateService::GetDownloadFraction() const
@@ -546,6 +856,11 @@ FText UWS2UpdateService::GetDownloadLabel() const
 	if (bVerifyingSavedPackage)
 	{
 		return FText::FromString(FString::Printf(TEXT("Gespeichertes Paket %s wird geprüft"), *Tag));
+	}
+	if (bDownloadFailed && DownloadRetryAt > 0.0)
+	{
+		return FText::FromString(FString::Printf(
+			TEXT("Version %s: Verbindung unterbrochen, wird automatisch fortgesetzt."), *Tag));
 	}
 	if (DownloadRequest)
 	{
@@ -571,6 +886,11 @@ FText UWS2UpdateService::GetDownloadLabel() const
 #if PLATFORM_ANDROID
 	return FText::FromString(FString::Printf(TEXT("Version %s geprüft. APK installieren."), *Tag));
 #else
+	if (bDownloadedDelta)
+	{
+		return FText::FromString(FString::Printf(
+			TEXT("Version %s Delta-Update geprüft. Downloadordner öffnen und Apply-WS2Update.cmd starten."), *Tag));
+	}
 	return FText::FromString(FString::Printf(TEXT("Version %s geprüft. Downloadordner öffnen."), *Tag));
 #endif
 }
@@ -583,7 +903,10 @@ bool UWS2UpdateService::HandleDownloadAction()
 	}
 	if (DownloadedPath.IsEmpty() || !IFileManager::Get().FileExists(*DownloadedPath))
 	{
-		StartDownload();
+		DownloadRetryAttempt = 0;
+		DownloadRetryAt = 0.0;
+		bDownloadFailed = false;
+		StartDownload(true);
 		return true;
 	}
 	const FString LocalPath = IFileManager::Get().ConvertToAbsolutePathForExternalAppForRead(*DownloadedPath);
@@ -642,6 +965,11 @@ bool UWS2UpdateService::DisabledByCommandLine()
 void UWS2UpdateService::Deinitialize()
 {
 	bStarted = false;
+	if (RetryTicker.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(RetryTicker);
+		RetryTicker.Reset();
+	}
 	if (HttpRequest.IsValid())
 	{
 		HttpRequest->OnProcessRequestComplete().Unbind();
@@ -654,6 +982,11 @@ void UWS2UpdateService::Deinitialize()
 		DownloadRequest->OnRequestProgress64().Unbind();
 		DownloadRequest->CancelRequest();
 		DownloadRequest.Reset();
+	}
+	if (DownloadStream)
+	{
+		// Keep the partial file for a Range resume in the next session.
+		DownloadStream->CloseWriter();
 	}
 	DownloadStream.Reset();
 	Super::Deinitialize();
@@ -668,35 +1001,64 @@ bool FWS2UpdateArchiveTest::RunTest(const FString& Parameters)
 	const FString Path = FPaths::ProjectSavedDir() / (TEXT("WS2Update-") + FGuid::NewGuid().ToString());
 	const FString Temporary = Path + TEXT(".part");
 	const FString Verified = Path + TEXT(".zip");
+	const FString Resumed = Path + TEXT(".resumed");
 	const FString Digest = TEXT("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 	uint8 Bytes[] = {'a', 'b', 'c'};
+	WS2Update::FPackage Cached;
+	Cached.Size = UE_ARRAY_COUNT(Bytes);
+	Cached.Sha256 = Digest;
 	{
-		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes));
+		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes), 0);
 		if (!TestTrue(TEXT("an archive can be staged"), Archive.IsReady()))
 		{
 			return false;
 		}
 		Archive.Serialize(Bytes, 1);
 		Archive.Serialize(Bytes + 1, 2);
-		TestTrue(TEXT("matched SHA-256 commits the file"), Archive.Commit(Digest, Verified));
-		WS2Update::FPackage Cached;
-		Cached.Size = UE_ARRAY_COUNT(Bytes);
-		Cached.Sha256 = Digest;
-		TestTrue(TEXT("a verified existing download can be reused"), VerifySavedPackage(Verified, Cached));
+		TestTrue(TEXT("all bytes finish the partial file"), Archive.Finish());
+		TestTrue(TEXT("a verified existing download can be reused"), VerifySavedPackage(Temporary, Cached));
+		TestTrue(TEXT("verified partial moves to its final path"), Archive.MoveTo(Verified));
 		FString Data;
-		TestTrue(TEXT("commit preserves content and removes the partial path"),
+		TestTrue(TEXT("move preserves content and removes the partial path"),
 			FFileHelper::LoadFileToString(Data, *Verified) && Data == TEXT("abc") && !IFileManager::Get().FileExists(*Temporary));
 	}
 	{
-		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes));
-		Archive.Serialize(Bytes, 2);
-		TestFalse(TEXT("truncated response cannot replace the verified file"), Archive.Commit(Digest, Verified));
+		// A connection dropped after two bytes: the partial file survives and
+		// the next attempt appends the missing byte from a Range response.
+		FWS2UpdateArchive First(Temporary, UE_ARRAY_COUNT(Bytes), 0);
+		First.Serialize(Bytes, 2);
+		TestFalse(TEXT("truncated response does not finish"), First.Finish());
+		FString Partial;
+		TestTrue(TEXT("truncated response keeps its partial bytes"),
+			FFileHelper::LoadFileToString(Partial, *Temporary) && Partial == TEXT("ab"));
+		TestFalse(TEXT("a partial size mismatch refuses to append"),
+			FWS2UpdateArchive(Temporary, UE_ARRAY_COUNT(Bytes), 1).IsReady());
+		FWS2UpdateArchive Second(Temporary, UE_ARRAY_COUNT(Bytes), 2);
+		if (!TestTrue(TEXT("a partial file can resume"), Second.IsReady())) return false;
+		Second.Serialize(Bytes + 2, 1);
+		TestTrue(TEXT("resume finishes the file"), Second.Finish());
+		TestTrue(TEXT("resumed content has the expected digest"), VerifySavedPackage(Temporary, Cached));
+		TestTrue(TEXT("resumed file moves into place"), Second.MoveTo(Resumed));
+		FString Data;
+		TestTrue(TEXT("resumed content is complete"),
+			FFileHelper::LoadFileToString(Data, *Resumed) && Data == TEXT("abc"));
+		IFileManager::Get().Delete(*Resumed, false, false, true);
 	}
 	{
-		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes));
+		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes), 0);
+		Archive.Serialize(Bytes, 2);
+		TestFalse(TEXT("too few bytes do not finish"), Archive.Finish());
+		Archive.Discard();
+		TestFalse(TEXT("discard leaves no partial file"), IFileManager::Get().FileExists(*Temporary));
+	}
+	{
+		FWS2UpdateArchive Archive(Temporary, UE_ARRAY_COUNT(Bytes), 0);
 		Bytes[0] = 'x';
 		Archive.Serialize(Bytes, UE_ARRAY_COUNT(Bytes));
-		TestFalse(TEXT("wrong digest cannot replace the verified file"), Archive.Commit(Digest, Verified));
+		TestTrue(TEXT("wrong content still finishes the size check"), Archive.Finish());
+		TestFalse(TEXT("wrong digest is rejected before moving"), VerifySavedPackage(Temporary, Cached));
+		Archive.Discard();
+		TestFalse(TEXT("a rejected partial file is removed"), IFileManager::Get().FileExists(*Temporary));
 	}
 	FString Preserved;
 	TestTrue(TEXT("invalid retries leave the verified download intact"),

@@ -1,0 +1,26 @@
+PASS feed-requested
+PASS delta-selected delta=2 full=0 apk=0
+PASS delta-log-start
+PASS interrupted-partial-kept
+PASS background-retry
+PASS first-response-truncated
+PASS range-request-sent bytes=333843-
+PASS resume-offset-log cut=333843
+PASS verified-delta [2026.12.18-04.07.16:756][257]LogTemp: Display: WS2 UPDATE package result=verified target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip source=delta resumed=1
+PASS staged-package-verified size=1001531
+PASS no-partial-left
+PASS helper-written
+PASS delta-applies-to-base WS2_DELTA_APPLIED target=1.2.0 files=3 removed=1
+PASS target-files-match
+PASS feed-requested
+PASS delta-selected delta=3 full=0 apk=0
+PASS delta-log-start
+PASS interrupted-partial-kept
+PASS background-retry
+PASS ignored-range-fallback
+PASS fresh-restart-without-range 2 complete 200 response(s)
+PASS verified-after-fallback [2026.12.18-04.07.32:111][296]LogTemp: Display: WS2 UPDATE package result=verified target=WiesbadenSurvivors2-1.1.0-to-1.2.0-Windows-x64-delta.zip source=delta resumed=0
+PASS staged-package-verified size=1001531
+PASS no-partial-left
+PASS helper-written
+UPDATE_RESUME_PROOF_OK
