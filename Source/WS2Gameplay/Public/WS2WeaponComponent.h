@@ -71,6 +71,7 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2WaveCombatReportFireTest;
 	friend class FWS2FusionGameplayTest;
+	friend class FWS2BrandmauerWeaponsTest;
 	friend class FWS2AutoAimTest;
 	float GetAutoAimClearance(const WS2::FWeaponTier& TierData) const;
 	bool SelectAutoAimTarget(const FVector2D& From, float TargetRange, float Clearance, bool bMeasureToEnemyEdge,

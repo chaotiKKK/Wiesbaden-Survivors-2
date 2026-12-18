@@ -559,6 +559,45 @@ FString WS2HudStyle::WeaponOfferKind(const WS2::FWeaponDef& Weapon, int32 OfferT
 	return WeaponCardKind(OfferTier, CurrentWeaponTier);
 }
 
+FString WS2HudStyle::WeaponFallbackIconId(const FString& WeaponId)
+{
+	// The two mod weapons have no own PNG/T_ texture yet. They reuse an
+	// existing starter sprite and carry their catalog color as a clear tint.
+	if (WeaponId == TEXT("brandmauer_schildstoss")) return TEXT("wrench");
+	if (WeaponId == TEXT("brandmauer_ordnungsgewehr")) return TEXT("sniper");
+	return FString();
+}
+
+FLinearColor WS2HudStyle::WeaponFallbackIconTint(const FString& WeaponId)
+{
+	if (WeaponFallbackIconId(WeaponId).IsEmpty())
+	{
+		return FLinearColor::White;
+	}
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	Db.EnsureLoaded();
+	const WS2::FWeaponDef* Def = Db.FindWeapon(WeaponId);
+	if (!Def || Def->Color.Len() < 6)
+	{
+		return FLinearColor::White;
+	}
+	FString Value = Def->Color;
+	Value.RemoveFromStart(TEXT("#"));
+	if (Value.Len() < 6)
+	{
+		return FLinearColor::White;
+	}
+	const FLinearColor Color(
+		FParse::HexNumber(*Value.Mid(0, 2)) / 255.f,
+		FParse::HexNumber(*Value.Mid(2, 2)) / 255.f,
+		FParse::HexNumber(*Value.Mid(4, 2)) / 255.f, 1.f);
+	// Keep the existing sprite readable while making the weapon color clear.
+	return FLinearColor(
+		FMath::Lerp(1.f, Color.R, 0.7f),
+		FMath::Lerp(1.f, Color.G, 0.7f),
+		FMath::Lerp(1.f, Color.B, 0.7f), 1.f);
+}
+
 FString WS2HudStyle::WeaponOfferEffect(const WS2::FWeaponDef& Weapon, int32 OfferTier, int32 CurrentWeaponTier)
 {
 	if (!Weapon.Tiers.IsValidIndex(OfferTier))
@@ -2438,9 +2477,9 @@ FText SWS2Hud::WeaponText() const
 	return State.IsValid() ? FText::FromString(State->WeaponName) : FText::GetEmpty();
 }
 
-SWS2Hud::FWeaponSprite::FWeaponSprite(UTexture2D* InTexture)
+SWS2Hud::FWeaponSprite::FWeaponSprite(UTexture2D* InTexture, FLinearColor InTint)
 	: Texture(InTexture)
-	, Brush(InTexture, FVector2D(56.0, 56.0))
+	, Brush(InTexture, FVector2D(56.0, 56.0), InTint)
 {
 }
 
@@ -2469,16 +2508,34 @@ const FSlateBrush* SWS2Hud::WeaponPortrait(FName Id) const
 	{
 		Texture = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
+	FLinearColor Tint = FLinearColor::White;
+	if (!Texture)
+	{
+		const FString FallbackKey = WS2HudStyle::WeaponFallbackIconId(Key);
+		if (!FallbackKey.IsEmpty())
+		{
+			const FString FallbackAsset = TEXT("T_WS2Starter_") + FallbackKey;
+			const FString FallbackPath = FString::Printf(TEXT("/Game/Art/Weapons/Starter/%s.%s"),
+				*FallbackAsset, *FallbackAsset);
+			Texture = LoadObject<UTexture2D>(nullptr, *FallbackPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Texture)
+			{
+				Tint = WS2HudStyle::WeaponFallbackIconTint(Key);
+			}
+		}
+	}
 	if (!Texture)
 	{
 		return nullptr;
 	}
 
-	Cached = MakeUnique<FWeaponSprite>(Texture);
+	Cached = MakeUnique<FWeaponSprite>(Texture, Tint);
 	static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ws2weaponvisualtrace"));
 	if (bTrace)
 	{
-		UE_LOG(LogWS2Hud, Display, TEXT("WEAPON HUD SPRITE id=%s asset=%s"), *Key, *Texture->GetPathName());
+		UE_LOG(LogWS2Hud, Display, TEXT("WEAPON HUD SPRITE id=%s asset=%s fallback=%d tint=%.2f,%.2f,%.2f"),
+			*Key, *Texture->GetPathName(), Tint.Equals(FLinearColor::White, 0.001f) ? 0 : 1,
+			Tint.R, Tint.G, Tint.B);
 	}
 	return &Cached->Brush;
 }

@@ -847,7 +847,52 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			return;
 		}
 		Crowd->ClearAll();
+		// FireProofOnce locks onto a live target since 1.1.35; keep one harmless
+		// stationary dummy in range for the single-shot and ring checks.
+		const WS2::FEnemyDef* DummyDef = nullptr;
+		for (const WS2::FEnemyDef& Candidate : Db.Enemies)
+		{
+			if (Candidate.Id == TEXT("walker"))
+			{
+				DummyDef = &Candidate;
+				break;
+			}
+		}
+		if (!DummyDef && Db.Enemies.Num() > 0)
+		{
+			DummyDef = &Db.Enemies[0];
+		}
+		FString DummyInfo = TEXT("none");
+		if (DummyDef)
+		{
+			const FVector2D From = Pawn->GetArenaPos();
+			const FVector2D DummyPos = From + FVector2D(160.0, 0.0);
+			const int32 DummySlot = Crowd->SpawnEnemy(*DummyDef, DummyPos, false, true, 100000.f);
+			if (Crowd->Enemies.IsValidIndex(DummySlot))
+			{
+				AWS2Crowd::FEnemy& Enemy = Crowd->Enemies[DummySlot];
+				Enemy.Pos = DummyPos;
+				Enemy.Vel = FVector2D::ZeroVector;
+				Enemy.Hp = Enemy.MaxHp;
+				Enemy.Speed = 0.f;
+				Enemy.Damage = 0.f;
+				Enemy.DamageScale = 0.f;
+				Enemy.Armor = 0.f;
+				Enemy.FireTimer = 1e6f;
+				Enemy.AbilityTimer = 1e6f;
+				Enemy.ChargeCooldown = 1e6f;
+				Enemy.MeleeReadyAt = 1e9f;
+				Enemy.Shield = 0.f;
+				Enemy.MaxShield = 0.f;
+				Enemy.bTelegraphedShooter = false;
+				Enemy.bSpitter = false;
+				Enemy.bMortar = false;
+				DummyInfo = FString::Printf(TEXT("(%.2f,%.2f)"), DummyPos.X, DummyPos.Y);
+			}
+		}
 		LogRing(GameMode, TEXT("hose-pair"));
+		LogLine(FString::Printf(TEXT("MUZZLE PROOF DUMMY id=%s pos=%s"),
+			DummyDef ? *DummyDef->Id : TEXT("none"), *DummyInfo));
 		const FVector P = Pawn->GetActorLocation();
 		SyncCloseUp(GameMode, P + FVector(60.0, 45.0, 50.0), FVector(0.0, -120.0, 340.0));
 		Stage = 11;

@@ -277,6 +277,8 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionPresentationTest;
 	friend class FWS2FusionGameplayTest;
+	friend class FWS2BrandmauerWeaponsTest;
+	friend class FWS2BrandmauerClientPresentationTest;
 	friend struct FWS2WeaponMuzzleProof;
 	friend class UWS2WeaponComponent;
 	void RefreshWeaponLoadout();

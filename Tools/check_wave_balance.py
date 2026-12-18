@@ -55,6 +55,7 @@ CADENCE = ROOT / "Source/WS2Gameplay/Private/WS2WaveCadence.cpp"
 CROWD = ROOT / "Source/WS2Gameplay/Private/WS2Crowd.cpp"
 SHOOTER = ROOT / "Source/WS2Gameplay/Private/WS2EnemyShooter.cpp"
 DIRECTOR = ROOT / "Source/WS2Gameplay/Private/WS2WaveDirector.cpp"
+TELEGRAPH_STATE = ROOT / "Source/WS2Core/Public/WS2RunState.h"
 DATA_H = ROOT / "Source/WS2Core/Public/WS2Data.h"
 DATA_CPP = ROOT / "Source/WS2Core/Private/WS2Data.cpp"
 ENEMIES = ROOT / "Data/enemies.csv"
@@ -454,7 +455,15 @@ def share_counts(queue: list[str]) -> tuple[int, int]:
 
 def parse_float_const(source: str, name: str) -> float | None:
     match = re.search(rf"constexpr\s+float\s+{re.escape(name)}\s*=\s*([0-9.]+)f\s*;", source)
-    return float(match.group(1)) if match else None
+    if match:
+        return float(match.group(1))
+    # 1.1.38 moved the telegraph lead values into WS2RunState.h and keeps
+    # SpawnWarningLead/CatchUpWarningLead as aliases in WS2WaveDirector.cpp.
+    alias = re.search(rf"constexpr\s+float\s+{re.escape(name)}\s*=\s*WS2SpawnTelegraphVisual::(\w+)\s*;", source)
+    if alias and TELEGRAPH_STATE.is_file():
+        state_source = TELEGRAPH_STATE.read_text(encoding="utf-8")
+        return parse_float_const(state_source, alias.group(1))
+    return None
 
 
 def extract_cpp_function_body(source: str, name: str) -> str | None:
@@ -602,12 +611,14 @@ def read_pulse_config(cadence_source: str, director_source: str,
          "director pulse cap"),
         (director_compact, "ScheduledSpawnTime(AlreadySpawned, WaveQueueSize, WaveDuration, Wave, bBossWave)",
          "director pulse schedule"),
-        (director_compact, "Elapsed + SpawnWarningLead > Due", "director catch-up trigger"),
         (director_compact, "if (bComplete || bCatchUpRelease)", "director catch-up retry cadence"),
     )
     for haystack, needle, label in required_fragments:
         if needle not in haystack:
             errors.append(f"Hordenpuls-Quelle: {label} fehlt in WS2WaveCadence.cpp/WS2WaveDirector.cpp")
+    if ("Elapsed + SpawnWarningLead > Due" not in director_compact
+            and "Elapsed + Lead < Due" not in director_compact):
+        errors.append("Hordenpuls-Quelle: director catch-up trigger fehlt in WS2WaveCadence.cpp/WS2WaveDirector.cpp")
     melee_body = extract_cpp_function_body(cadence_source, "IsMeleeBlockEnemy")
     if melee_body is None:
         errors.append("Hordenpuls-Quelle: IsMeleeBlockEnemy fehlt oder ist nicht lesbar")

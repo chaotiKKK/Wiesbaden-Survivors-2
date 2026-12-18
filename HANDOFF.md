@@ -1,3 +1,77 @@
+## Nach 1.1.43: Brandmauer-Mod vollständig angebunden (18. Dezember 2026)
+
+Punkt 9 der Verbesserungsliste ist umgesetzt und belegt. Beide
+Brandmauer-Startwaffen haben fünf Stufen, eigene Audio-Cues, vorhandene
+Meshes/Texturen mit klarer Farbkennzeichnung (ohne neue Binär-Assets), sind im
+Laden/HUD angebunden und mit Automation, Headless-Proof, Mündungs-Proof und
+Android-ARM64-Paket geprüft. Details und Belege:
+[Docs/Brandmauer-20261218.md](Docs/Brandmauer-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen offen; 2 (Laserzirkel-Bögen) erledigt; 3 (Koop-Zugang)
+  umgesetzt und belegt, echte Zwei-Geräte-Abnahme offen; 4 (kleinere/Delta-
+  Updates) umgesetzt und belegt, echte Android-In-App-Abnahme und echter
+  Delta-Upload offen; 5 (Zweitwaffen im Laden/HUD) umgesetzt und belegt,
+  gerenderte Sichtprüfung und 2–3 weitere Zweitwaffen offen; 6 (Statusanzeigen
+  barrierefrei) umgesetzt und belegt, gerenderte Sichtprüfung/Gerätetest offen;
+  7 (Leistung/Qualitätsstufen) umgesetzt und belegt, echte Laptop-/Telefon-
+  messungen offen; 8 (Einstieg/Wiedereinstieg) umgesetzt und belegt,
+  gerenderte Sichtprüfung offen; 9 (Brandmauer-Mod) umgesetzt und belegt,
+  echte Geräte-/LAN-/Sichtprüfung offen; 10 (Audio-Feinschliff) umgesetzt und
+  belegt, echte Geräte-/Hörabnahme offen. Damit ist die Liste fachlich
+  abgeschlossen; offen bleiben nur die unten genannten Geräte-/LAN-Grenzen.
+- **Daten und Balance:** `weapons.json` hat für `brandmauer_schildstoss` und
+  `brandmauer_ordnungsgewehr` fünf Tiers (0..4, bereits seit 1.1.36)
+  einschließlich Preis-, Schadens-, `arc/stun/knock`- bzw.
+  `pierce`/Geschwindigkeitsfortschritt. `weapon_balance.py --check` →
+  `PASS 45 weapons, 225 tiers`; `validate_brandmauer_mod.py` (auf fünf Tiers
+  und vorhandene Assets/Cues/Tests erweitert) und `test_melee_balance_data.py`
+  sind grün.
+- **Darstellung und Audio:** `brandmauer_ordnungsgewehr` nutzt sein eigenes
+  Mesh `SM_WS2Starter_brandmauer_ordnungsgewehr`, `brandmauer_schildstoss`
+  bewusst das vorhandene `SM_WS2Starter_wrench`; beide haben eigene Cues und
+  synthetische PCM-Varianten. HUD-Fallback (`WS2HudStyle::WeaponFallbackIconId`/
+  `WeaponFallbackIconTint`, `SWS2Hud::WeaponPortrait`) nutzt vorhandene
+  `T_WS2Starter_wrench`/`T_WS2Starter_sniper` mit 70-%-Katalogfarben-Tint und
+  Trace `WEAPON HUD SPRITE ... fallback=1 tint=...`; normale Waffen bleiben
+  weiß. Keine neuen PNG-/`.uasset`-Dateien.
+- **Laden/Aufstieg/Effekte:** Heldengating, Shop-Labels `Schildstoß`/
+  `Ordnungsgewehr`, echte Aufstiege T1..T5, Händler-T5 erst ab Welle 16 (nicht
+  Welle 15), Schildstoß-Feuern mit Arc/Treffer/Stun/Knockback und
+  Gewehr-Projektil mit Zielschaden sind in `WS2.Brandmauer.Weapons` geprüft.
+- **Mündungs-Proof repariert:** Seit 1.1.35 verlangt `FireProofOnce()` ein
+  gültiges Auto-Ziel; der Proof setzt nach `ClearAll()` jetzt ein harmloses,
+  stationäres `walker`-Testziel (`WS2WeaponMuzzleProof.cpp`,
+  `Docs/WEAPON-MUZZLE-PROOF.md`). Frischer Lauf: `MUZZLE_PROOF_OK weapons=45/45
+  chains=3/3 fused=5/5 shots=62/62 stream_counts=3x2 live_samples=11` mit
+  Brandmauer-Zeilen `idx=43`/`idx=44 fired=1`.
+- **Automatisiert und geprüft:** Editor-Build `RELEASE_BUILD_OK`; Automation
+  140/140 `Success`, 0 `Fail` inkl. neu `WS2.Brandmauer.Weapons` und
+  `WS2.Brandmauer.ClientPresentation` (Slot-/Fusions-Cache, gehaltenes Modell,
+  späte Fusion `dart_glut` auf Slot 2 lässt Mod-Slots intakt); Python 242 Tests
+  OK (`skipped=1`) plus `validate_brandmauer_mod.py`, `weapon_balance.py`,
+  `test_lan_invite.py`, `check_cpp_balance.py`,
+  `check_brandmauer_logo_contrast.py` und `check_wave_balance.py` (dort nur
+  das veraltete Quelltextmuster an die 1.1.38-Pulsquelle angepasst) grün;
+  Headless-Läufe für `brandmauer_cdu` und
+  `brandmauer_afd` in `innenstadt` mit `WEAPON MATRIX fired=225/225` und je
+  10/10 gefeuerten Brandmauer-Stufen; Android-ARM64-APK über
+  `Tools/package_android.py` gebaut und verifiziert (Exit 0, 323.003.963 Bytes,
+  Version 1.1.43/Versionscode 60, `arm64-v8a`, v2-Signatur; `gradlew.bat`-Fix
+  greift); `git diff --check` grün;
+  `package_windows_release.py --version 1.1.43 --check-docs` →
+  `DOC_ARTIFACTS_OK`. Belege:
+  `Docs/evidence/brandmauer-20261218/`.
+- **Offene Grenzen:** Kein echter Zwei-Geräte-LAN-/WLAN-Lauf für die
+  Client-Darstellung (nur Automation `WS2.Brandmauer.ClientPresentation` in
+  `WS2BrandmauerModelTest.cpp`; Loopback-Proof deckt Brandmauer nicht ab).
+  Android-APK nicht auf echtem ARM64-Gerät/Emulator installiert oder gespielt.
+  HUD-Fallback-Icons/Tints nicht als Screenshot gesichtet (nur Helfer/Tint/
+  Textur-Laden automatisiert). Kein hörbarer Audio-Beleg und kein Headless-
+  Hörbeleg (`-nosound`). Schildstoß nutzt absichtlich vorhandenes Wrench-Mesh
+  und Fallback statt neuer Binär-Assets. Tag `v1.1.43`, `Dist/Release-1.1.43`
+  und veröffentlichte Pakete blieben unberührt.
+
 ## Nach 1.1.43: Audio-Feinschliff (18. Dezember 2026)
 
 Die angezeigte Zweitwaffe bekommt ein eigenes Bereit-Signal: ein kurzer

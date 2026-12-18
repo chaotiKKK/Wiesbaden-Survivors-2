@@ -1,0 +1,39 @@
+== unittest (stdlib core + Brandmauer/Balance/Muzzle/LAN suites) ==
+PASS  shared_level_progress
+PASS  clean_shutdown_both_sides
+report: C:\Users\HP\AppData\Local\Temp\tmpnl6pw6n2\merged.json
+report: D:\WS2-FamilyFriendsBeta-1.1.23\Saved\WS2\ws2_mp_merge_report.json
+PROXY_READY 127.0.0.1:61032 -> 127.0.0.1:61031 loss=0.0000 delay_ms=80.0
+.PROXY_READY 127.0.0.1:61035 -> 127.0.0.1:61034 loss=0.5000 delay_ms=0.0
+.PROXY_READY 127.0.0.1:53251 -> 127.0.0.1:53250 loss=0.0000 delay_ms=0.0
+.........................................................................................................s.......
+----------------------------------------------------------------------
+Ran 242 tests in 16.571s
+
+OK (skipped=1)
+
+== weapon_balance ==
+PASS 45 weapons, 225 tiers
+
+== validate_brandmauer_mod ==
+Brandmauer mod static checks
+  heroes: ['brandmauer_afd', 'brandmauer_cdu']
+  weapons: ['brandmauer_ordnungsgewehr', 'brandmauer_schildstoss']
+  factions: ['afd', 'bsw', 'cdu', 'gruene', 'linke', 'spd']
+  enemies mapped: 28/28
+  new data file: 2351 bytes
+  existing logo textures: 6 files, 177467 bytes (already in v1.1.17)
+  field badges reuse /Engine/BasicShapes/Plane and M_WS2ArenaZoneOverlay; no new asset
+  weapon icons reuse T_WS2Starter_wrench/T_WS2Starter_sniper with color tint; no new icon asset
+
+OK: all checks passed
+
+== test_lan_invite ==
+LAN_INVITE_ACCESS_OK codes=2 qr_rows=21 qr_version=1-L qr_mask=0; camera scan and real LAN not checked
+
+== check_cpp_balance ==
+balanced
+
+== check_brandmauer_logo_contrast ==
+
+OK: every mark clears 60 luminance against its plate

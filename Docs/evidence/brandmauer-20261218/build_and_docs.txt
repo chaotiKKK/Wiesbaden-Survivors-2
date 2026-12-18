@@ -1,0 +1,17 @@
+== build ==
+PASS  editor  (exit 0, 1 attempt(s), waited 0s)
+RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
+== docs ==
+PASS  docs  4 Dist artifacts match README.md, AGENTS.md, Docs\LAN_VALIDATION_RUNBOOK.md; 0 inline claims match
+DOC_ARTIFACTS_OK
+== diff-check ==
+clean
+== wave-balance ==
+
+## Ergebnis
+
+**PASS**: Kurve wächst, alle drei Volley-Stellen nutzen die Rampe, 20 Hz und 60 Hz liefern dasselbe Ergebnis, keine Waffenstufe wird von Rüstung bis 22 neutralisiert, die Untergrenze hebt nur Treffer unter ihr an, der Alive-Cap folgt dem Wellenplan, JSON und Referenz-CSV sind synchron, die Packs werden aus den Daten gesetzt, die Wellen-Picks folgen der aus WS2WaveCadence.cpp gelesenen StandardRosterPicks-Formel, die Öffnungswellen 1-4 sind nach dem Playtest leichter als der vorherige TTK-Stand, ab Welle 9 hat jede Welle mehr Spawns, mehr Mehrfach-Pack-Horden und mehr Kern-Horde als der vorherige TTK-Stand (normale Wellen maximal 1,35x, Welle 9-20 zusammen mindestens +15 %), der Fernkampf-Anteil ist insgesamt mindestens halbiert und in jeder Welle mindestens 20 % unter der 1.1.28-Vergleichslage, Nahkampf-Horden stellen in jeder Welle die Mehrheit, die Pulsordnung hält normale Wellen in 2-3 Schüben mit kurzen Pausen und einem dichten Nahkampfblock am Ende, ohne Gesamtgegnerzahlen oder Fernkampfanteil zu verändern, der Laufzeit-Rückstau-Test liefert Wellen 9-19 auch bei 20 % verworfenen Erstversuchen vollständig mit vollem, größerem Nahkampfblock, in Wellen 16-19 bleibt der letzte Schub auch bei reiner Beat-Drosselung und bei 20 % Unsafe-Fehlern je Versuch über mehrere Seeds vollständig innerhalb der Wellenzeit, und die Dienstpistole bleibt mit 30 s/40 s ohne TTK-Ausreißer.
+
+Grenzen: berechnete Werte und Quelltext-/Datenpruefung, kein Auto-Zielen, kein Trefferbild, keine Android-Messung. Ein echter Spiel-, Render- oder LAN-Test fuer die Wellen 1-20 bleibt offen.
+
+Report: Build\brandmauer_proof\wave_balance.md

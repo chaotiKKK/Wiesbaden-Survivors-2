@@ -1,0 +1,7 @@
+BUILD SUCCESSFUL in 16s
+BUILD SUCCESSFUL in 45s
+BUILD SUCCESSFUL
+PASS  Android BuildCookRun  (exit 0, 1 attempt(s), waited 0s)
+Android package verified: D:\WS2-FamilyFriendsBeta-1.1.23\Build\brandmauer_proof\android\WiesbadenSurvivors2-Android-arm64.apk
+EXIT=0
+package_android.py --out Build/brandmauer_proof/android --ue-root D:/Epic-Unreal/UE_5.9 --architecture arm64 --configuration Shipping --texture-format ETC2

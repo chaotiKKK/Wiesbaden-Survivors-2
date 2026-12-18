@@ -73,7 +73,7 @@ def main() -> int:
         weapon = weapon_by_id.get(hero.get("startWeapon"))
         if check(weapon is not None, f"{hero_id} start weapon missing"):
             check(weapon.get("requiredHero") == hero_id, f"{hero['startWeapon']} is not bound to {hero_id}")
-            check(len(weapon.get("tiers", [])) == 4, f"{hero['startWeapon']} does not have four tiers")
+            check(len(weapon.get("tiers", [])) == 5, f"{hero['startWeapon']} does not have five tiers")
             start_weapons.add(weapon["id"])
         check(isinstance(hero.get("skin", {}).get("chest"), str) and HEX.match(hero["skin"]["chest"]),
               f"{hero_id} chest colour is not #RRGGBB")
@@ -85,9 +85,30 @@ def main() -> int:
               f"{weapon_id} has an unknown type {weapon.get('type')}")
         check(weapon.get("unlockDefault") is True, f"{weapon_id} is not available from the start")
         tiers = weapon.get("tiers", [])
-        check([tier.get("tier") for tier in tiers] == [0, 1, 2, 3], f"{weapon_id} tiers are not 0..3")
+        check([tier.get("tier") for tier in tiers] == [0, 1, 2, 3, 4], f"{weapon_id} tiers are not 0..4")
         check(all(tier.get("damage", 0) > 0 and tier.get("cooldown", 0) > 0 for tier in tiers),
               f"{weapon_id} has a non-positive damage or cooldown")
+        check(all(tier.get("price", 0) > 0 for tier in tiers), f"{weapon_id} has a non-positive price")
+        check(all(b["damage"] > a["damage"] for a, b in zip(tiers, tiers[1:])),
+              f"{weapon_id} damage does not grow across all five tiers")
+        check(all(b["price"] > a["price"] for a, b in zip(tiers, tiers[1:])),
+              f"{weapon_id} price does not grow across all five tiers")
+        if weapon_id == "brandmauer_schildstoss":
+            for key in ("arc", "stun", "knock"):
+                values = [tier.get("extras", {}).get(key, 0) for tier in tiers]
+                check(all(value > 0 for value in values), f"{weapon_id} tier is missing {key}")
+                check(values == sorted(values), f"{weapon_id} {key} does not progress across tiers")
+            check(tiers[-1]["extras"]["arc"] >= 1.8 and tiers[-1]["extras"]["stun"] >= 0.8
+                  and tiers[-1]["extras"]["knock"] >= 370,
+                  "brandmauer_schildstoss tier five lost its max arc/stun/knock")
+        if weapon_id == "brandmauer_ordnungsgewehr":
+            pierce = [tier.get("extras", {}).get("pierce", 0) for tier in tiers]
+            check(all(value >= 2 for value in pierce), f"{weapon_id} pierce is below tier one value")
+            check(pierce == sorted(pierce), f"{weapon_id} pierce does not progress across tiers")
+            check(pierce[-1] >= 5, "brandmauer_ordnungsgewehr tier five lost its pierce")
+            speeds = [tier.get("speed", 0) for tier in tiers]
+            check(speeds == sorted(speeds) and speeds[-1] >= 900,
+                  "brandmauer_ordnungsgewehr speed does not reach 900 u/s")
 
     # Shipping heroes must stay untouched by the mod roster filter.
     shipping_mod = [hero["id"] for hero in characters if hero["id"] not in WANTED_HEROES and hero.get("mod")]
@@ -123,6 +144,34 @@ def main() -> int:
     check({faction["id"] for faction in factions if faction["role"] == "enemy"} == ENEMY_FACTIONS,
           "enemy factions are not spd, gruene, linke, bsw")
     check(set(assigned) == enemy_ids, f"unassigned enemies: {sorted(enemy_ids - set(assigned))}")
+
+    # --- weapon delivery: existing mesh/icon fallbacks, own cues ------------
+    starter_art = ROOT / "Content" / "Art" / "Weapons" / "Starter"
+    check((starter_art / "SM_WS2Starter_brandmauer_ordnungsgewehr.uasset").is_file(),
+          "brandmauer_ordnungsgewehr mesh is missing")
+    if not (DATA / "Icons" / "Weapons" / "brandmauer_schildstoss.png").is_file():
+        check((starter_art / "T_WS2Starter_wrench.uasset").is_file(),
+              "brandmauer_schildstoss fallback texture T_WS2Starter_wrench.uasset is missing")
+    if not (DATA / "Icons" / "Weapons" / "brandmauer_ordnungsgewehr.png").is_file():
+        check((starter_art / "T_WS2Starter_sniper.uasset").is_file(),
+              "brandmauer_ordnungsgewehr fallback texture T_WS2Starter_sniper.uasset is missing")
+    hud_h = (SRC / "WS2UI" / "Public" / "WS2Hud.h").read_text(encoding="utf-8")
+    for symbol in ("WeaponFallbackIconId", "WeaponFallbackIconTint"):
+        check(symbol in hud_h, f"HUD header is missing {symbol}")
+    hud_cpp = (SRC / "WS2UI" / "Private" / "WS2Hud.cpp").read_text(encoding="utf-8")
+    for symbol in ("WeaponFallbackIconId", "WeaponFallbackIconTint", "brandmauer_schildstoss",
+                   "brandmauer_ordnungsgewehr", "T_WS2Starter_", "FWeaponSprite", "InTint"):
+        check(symbol in hud_cpp, f"HUD implementation is missing {symbol}")
+    audio_h = (SRC / "WS2Gameplay" / "Public" / "WS2Audio.h").read_text(encoding="utf-8")
+    for symbol in ("WeaponBrandmauerSchildstoss", "WeaponBrandmauerOrdnungsgewehr"):
+        check(symbol in audio_h, f"audio header is missing {symbol}")
+    visual_cpp = (SRC / "WS2Gameplay" / "Private" / "WS2WeaponVisualProfile.cpp").read_text(encoding="utf-8")
+    for symbol in ("WeaponBrandmauerSchildstoss", "WeaponBrandmauerOrdnungsgewehr",
+                   "brandmauer_ordnungsgewehr"):
+        check(symbol in visual_cpp, f"weapon visual profile is missing {symbol}")
+    audio_cpp = (SRC / "WS2Gameplay" / "Private" / "WS2Audio.cpp").read_text(encoding="utf-8")
+    for symbol in ("weapon_brandmauer_schildstoss", "weapon_brandmauer_ordnungsgewehr"):
+        check(symbol in audio_cpp, f"audio trace table is missing {symbol}")
 
     # --- source hooks -----------------------------------------------------
     screen_h = (SRC / "WS2Gameplay" / "Public" / "WS2BrandmauerScreen.h").read_text(encoding="utf-8")
@@ -163,6 +212,9 @@ def main() -> int:
           "a join option still overwrites the mode-filtered figure unchecked")
     gate_tests = (SRC / "WS2Gameplay" / "Private" / "WS2BrandmauerModelTest.cpp").read_text(encoding="utf-8")
     check("WS2.Brandmauer.HeroGate" in gate_tests, "the hero gate has no automation test")
+    check("WS2.Brandmauer.Weapons" in gate_tests, "the Brandmauer weapon contract has no automation test")
+    check("WS2.Brandmauer.ClientPresentation" in gate_tests,
+          "the Brandmauer client presentation path has no automation test")
     pose = (SRC / "WS2Gameplay" / "Private" / "WS2PlayerCombatPose.cpp").read_text(encoding="utf-8")
     check("HeroDef->Rig" in pose, "arena rig does not use the rig alias")
     preview = (SRC / "WS2Gameplay" / "Private" / "WS2HeroPreview.cpp").read_text(encoding="utf-8")
@@ -176,6 +228,7 @@ def main() -> int:
     notes.append(f"new data file: {data_bytes} bytes")
     notes.append(f"existing logo textures: {len(list(logo_dir.glob('T_*.uasset')))} files, {logo_bytes} bytes (already in v1.1.17)")
     notes.append("field badges reuse /Engine/BasicShapes/Plane and M_WS2ArenaZoneOverlay; no new asset")
+    notes.append("weapon icons reuse T_WS2Starter_wrench/T_WS2Starter_sniper with color tint; no new icon asset")
     check(data_bytes < 16 * 1024, "new data file exceeds the 16 KiB budget")
     # This package adds no texture, mesh or material asset; the six logos ship since v1.1.17.
 

@@ -39,7 +39,10 @@ Ergebnis liegt unter `<userdir>/Saved/WS2/MuzzleProof/` (`muzzle_proof.log`,
 für `FScreenshotRequest` noch schwarz sein können. Waffen-Nahaufnahmen werden
 12 ms nach dem Schuss angefragt, damit der kurze Mündungsblitz im Bild ist.
 Der Proof pausiert die Wellen und macht den Helden unverwundbar; die vorherige
-Live-Phase zeigt den normalen Wellenbetrieb. Belegte Paketausgabe 1.1.27:
+Live-Phase zeigt den normalen Wellenbetrieb. Seit 1.1.35 verlangt
+`FireProofOnce()` ein gültiges Auto-Ziel; für die Einzel- und Ringprüfungen
+setzt der Proof deshalb ein harmloses, stationäres `walker`-Testziel in
+Reichweite (`MUZZLE PROOF DUMMY`). Belegte Paketausgabe 1.1.27:
 60/60 Aufnahmen, 0 schwarz, `Build/smoke-1.1.27/visual/index.md`.
 
 ## Automatische Prüfung

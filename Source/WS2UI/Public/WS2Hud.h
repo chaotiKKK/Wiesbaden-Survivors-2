@@ -55,6 +55,10 @@ namespace WS2HudStyle
 	WS2UI_API FString WeaponCardKind(int32 OfferTier, int32 CurrentWeaponTier);
 	/** Card label incl. hero-bound secondary weapons and synergy picks. */
 	WS2UI_API FString WeaponOfferKind(const WS2::FWeaponDef& Weapon, int32 OfferTier, int32 CurrentWeaponTier, bool bSynergyWeapon);
+	/** Existing starter texture used when a weapon ships without its own catalog icon. */
+	WS2UI_API FString WeaponFallbackIconId(const FString& WeaponId);
+	/** Readable color tint for the fallback icon; white when no fallback is needed. */
+	WS2UI_API FLinearColor WeaponFallbackIconTint(const FString& WeaponId);
 	/** Damage, cooldown and effect line for a weapon card, with upgrade comparison. */
 	WS2UI_API FString WeaponOfferEffect(const WS2::FWeaponDef& Weapon, int32 OfferTier, int32 CurrentWeaponTier);
 	/** HUD text of the secondary slot: name plus "Bereit" or remaining seconds. */
@@ -249,7 +253,7 @@ private:
 
 	struct FWeaponSprite
 	{
-		explicit FWeaponSprite(UTexture2D* InTexture);
+		explicit FWeaponSprite(UTexture2D* InTexture, FLinearColor InTint = FLinearColor::White);
 		TStrongObjectPtr<UObject> Texture;
 		FSlateImageBrush Brush;
 	};
