@@ -1,3 +1,28 @@
+## Punkt 3: Lokaler Bestwert für Endlos und Täglich (18. Dezember 2026)
+
+Der lokale Bestwert für Endlosmodus und tägliche Herausforderung ist jetzt
+zentral in `WS2RunModes::UpdateBestResult`/`UpdateDailyBestResult` geregelt
+(höhere Welle gewinnt, gleiche Welle mit mehr Kills gewinnt, Daily startet an
+einem neuen UTC-Tag neu), von `CommitProfile` genutzt und mit
+`WS2.Gameplay.RunModes.LocalBest` getestet. `PROFILE loaded/saved` schreibt
+zusätzlich `endlessBestWave`, `dailyDate` und `dailyBestWave`. Keine Änderung
+an Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten Paketen.
+
+- **Prüfungen:** Editor-Build `RELEASE_BUILD_OK` (Exit 0); Automation
+  `WS2.Gameplay.RunModes` **2/2 `Success`** (`DailySeed`, `LocalBest`), Exit 0.
+  Headless-Proof `-ws2runoutcomeproof=solo`: Daily speichert
+  `dailyBestWave=1` (`dailyDate=2026-12-18`, Seed `1323782819`), `HELD ...
+  storedBest=1 ... dailyBest=1`, `RESULT ... PASS`; Neustart mit demselben
+  `-UserDir` lädt `dailyDate=2026-12-18 dailyBestWave=1`. Endlos speichert
+  `endlessBestWave=1`, `HELD ... storedBest=1 endlessBest=1`, `RESULT ... PASS`.
+  Die Proof-Prozesse enden ohne Screenshot-Schalter nicht selbst und wurden
+  nach `PASS` gestoppt. `git diff --check` sauber (nur CRLF-Hinweise).
+- **Belege:** [Docs/evidence/runmodes-localbest-20261218/INDEX.md](Docs/evidence/runmodes-localbest-20261218/INDEX.md),
+  Details in [Docs/RunModes-Telegraphs-20261218.md](Docs/RunModes-Telegraphs-20261218.md).
+- **Offene Grenze:** Bestwert-Prüfung headless (`-NullRHI`), kein neuer
+  Screenshot; die Anzeige im HUD/Ergebnisbild ist über den Daily-WARP-Beleg und
+  den Automationstest abgedeckt.
+
 ## Nach 1.1.43: Endlosmodus, tägliche Herausforderung und Boss-Telegramme (18. Dezember 2026)
 
 Endlosmodus und tägliche Herausforderung mit festem UTC-Tages-Seed sowie klare

@@ -355,13 +355,22 @@ void AWS2GameMode::TickRunOutcomeProof()
 			return;
 		}
 		const UWS2SaveGame* SavedProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0));
-		if (!SavedProfile || SavedProfile->Runs != 1 || SavedProfile->bArenaCleared != bVictory || SavedProfile->BestWave != ExpectedWave)
+		const int32 StoredBest = SavedProfile
+			? (RunMode == EWS2RunMode::Daily ? SavedProfile->DailyBestWave
+				: (RunMode == EWS2RunMode::Endless ? SavedProfile->BestEndlessWave : SavedProfile->BestWave))
+			: -1;
+		const bool bDailyDateOk = !SavedProfile || RunMode != EWS2RunMode::Daily
+			|| SavedProfile->DailyDateKey == RunDateKey;
+		if (!SavedProfile || SavedProfile->Runs != 1 || SavedProfile->bArenaCleared != bVictory
+			|| StoredBest != ExpectedWave || !bDailyDateOk)
 		{
 			Finish(false, TEXT("outcome_profile_not_persisted"));
 			return;
 		}
-		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF HELD mode=%s elapsed=%.3f outcome=%s wave=%d profileRuns=%d cleared=%d"),
-			*Mode, Held, OutcomeName(State.Outcome), ExpectedWave, Profile->Runs, Profile->bArenaCleared ? 1 : 0));
+		WriteRunProof(FString::Printf(TEXT("RUN OUTCOME PROOF HELD mode=%s elapsed=%.3f outcome=%s wave=%d profileRuns=%d cleared=%d storedBest=%d dailyDate=%s endlessBest=%d dailyBest=%d"),
+			*Mode, Held, OutcomeName(State.Outcome), ExpectedWave, Profile->Runs, Profile->bArenaCleared ? 1 : 0,
+			StoredBest, SavedProfile->DailyDateKey.IsEmpty() ? TEXT("-") : *SavedProfile->DailyDateKey,
+			SavedProfile->BestEndlessWave, SavedProfile->DailyBestWave));
 
 		APlayerController* HostController = Host->GetController<APlayerController>();
 		APlayerController* GuestController = Guest ? Guest->GetController<APlayerController>() : nullptr;

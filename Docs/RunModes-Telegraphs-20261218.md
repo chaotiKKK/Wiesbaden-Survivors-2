@@ -25,6 +25,12 @@ Belege: [Docs/evidence/runmodes-telegraphs-20261218/INDEX.md](evidence/runmodes-
 - **Profile und Checkpoints:** `WS2Profile` speichert `BestEndlessWave`,
   `BestEndlessKills`, `DailyDateKey`, `DailyBestWave`, `DailyBestKills` getrennt
   von den Standard-Bestwerten. Endlos/Daily speichern keine Solo-Checkpoints.
+- **Lokaler Bestwert:** `WS2RunModes::UpdateBestResult` und
+  `UpdateDailyBestResult` wählen die höhere Welle bzw. bei gleicher Welle mehr
+  Kills; der Daily-Bestwert gilt nur für sein UTC-Datum und startet am Folgetag
+  neu. `CommitProfile` nutzt die Helfer; `PROFILE loaded/saved` protokolliert
+  `endlessBestWave`, `dailyDate`, `dailyBestWave`. HUD und Ergebnisbild zeigen
+  `Bestwelle` bzw. `Heute Welle`.
 - **HUD:** `WELLE n · ENDLOS` bzw. `WELLE n · TÄGLICH`, Meta-Zeile mit Modus,
   Seed und Datum, Ergebnisbild-Schalter für Endlos/Täglich.
 
@@ -75,7 +81,21 @@ Belege: [Docs/evidence/runmodes-telegraphs-20261218/INDEX.md](evidence/runmodes-
   zeigt `GEYSIRE · 0,3 s` mit `Nicht stehen bleiben` sowie Offscreen-Chevrons
   am unteren Rand; Trace `OFFSCREEN ARROWS count=3..5 threats=3..6` im
   Boss-Lauf und `count=1..6` im Daily-Lauf.
+- **Lokaler Bestwert (Nachprüfung 18.12.2026):** Editor-Build erneut
+  `RELEASE_BUILD_OK` (Exit 0, `build_editor_localbest.log`); Automation
+  `WS2.Gameplay.RunModes` **2/2 `Success`** (`DailySeed`, `LocalBest`, Exit 0,
+  `automation_localbest.log`). Headless-Proof `-ws2runoutcomeproof=solo`: Daily
+  speichert `PROFILE saved: mode=2 seed=1323782819 ... dailyDate=2026-12-18
+  dailyBestWave=1`, `RUN OUTCOME PROOF HELD ... storedBest=1 ... dailyBest=1`
+  und `RESULT ... PASS`; ein Neustart mit demselben `-UserDir` lädt
+  `PROFILE loaded: ... dailyDate=2026-12-18 dailyBestWave=1` mit demselben Seed
+  `1323782819`. Endlos (`-ws2runmode=endless -ws2runseed=20261218`) speichert
+  `endlessBestWave=1` und liefert `HELD ... storedBest=1 endlessBest=1` sowie
+  `RESULT ... PASS`. Die Proof-Prozesse enden ohne Screenshot-Schalter nicht
+  selbst und wurden nach `PASS` gestoppt. Belege:
+  [Docs/evidence/runmodes-localbest-20261218/INDEX.md](evidence/runmodes-localbest-20261218/INDEX.md).
 - **Grenzen:** WARP statt Hardware-GPU; kein physisches Touch-/Android-Gerät,
   keine Hörabnahme. Visuell geprüft sind Titelmenü, Daily-HUD, Boss-Callout
   und Offscreen-Pfeile; die übrigen Warnlabel sind über den Automationstest
-  abgedeckt.
+  abgedeckt. Der lokale Bestwert wurde headless über Proof-Läufe und
+  Profile-Neustart geprüft, nicht erneut per Screenshot.

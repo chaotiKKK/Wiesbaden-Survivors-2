@@ -35,6 +35,43 @@ bool FWS2RunModesDailySeedTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2RunModesLocalBestTest, "WS2.Gameplay.RunModes.LocalBest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2RunModesLocalBestTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2RunModes;
+	int32 BestWave = 3;
+	int32 BestKills = 50;
+	TestFalse(TEXT("Lower wave keeps the stored best"), UpdateBestResult(2, 999, BestWave, BestKills).bImproved);
+	TestEqual(TEXT("Lower wave leaves best wave unchanged"), BestWave, static_cast<int32>(3));
+	TestEqual(TEXT("Lower wave leaves best kills unchanged"), BestKills, static_cast<int32>(50));
+	TestFalse(TEXT("Equal wave with fewer kills keeps the best"), UpdateBestResult(3, 49, BestWave, BestKills).bImproved);
+	TestTrue(TEXT("Equal wave with more kills improves the best"), UpdateBestResult(3, 70, BestWave, BestKills).bImproved);
+	TestEqual(TEXT("Equal wave keeps the wave"), BestWave, static_cast<int32>(3));
+	TestEqual(TEXT("Equal wave stores the higher kill count"), BestKills, static_cast<int32>(70));
+	TestTrue(TEXT("Higher wave improves even with fewer kills"), UpdateBestResult(5, 10, BestWave, BestKills).bImproved);
+	TestEqual(TEXT("Higher wave replaces the best wave"), BestWave, static_cast<int32>(5));
+	TestEqual(TEXT("Higher wave stores its kill count"), BestKills, static_cast<int32>(10));
+
+	FString DailyDateKey = TEXT("2026-12-17");
+	int32 DailyBestWave = 12;
+	int32 DailyBestKills = 200;
+	const FBestResultUpdate NewDay = UpdateDailyBestResult(TEXT("2026-12-18"), 1, 15, DailyDateKey, DailyBestWave, DailyBestKills);
+	TestTrue(TEXT("A new UTC day resets the daily best"), NewDay.bNewDay && NewDay.bImproved);
+	TestEqual(TEXT("Daily date key follows the new day"), DailyDateKey, FString(TEXT("2026-12-18")));
+	TestEqual(TEXT("Daily best wave restarts on a new day"), DailyBestWave, static_cast<int32>(1));
+	TestEqual(TEXT("Daily best kills restart on a new day"), DailyBestKills, static_cast<int32>(15));
+	const FBestResultUpdate SameDay = UpdateDailyBestResult(TEXT("2026-12-18"), 4, 30, DailyDateKey, DailyBestWave, DailyBestKills);
+	TestTrue(TEXT("Same day keeps improving the daily best"), SameDay.bImproved && !SameDay.bNewDay);
+	TestEqual(TEXT("Same day updates the daily best wave"), DailyBestWave, static_cast<int32>(4));
+	const FBestResultUpdate WorseSameDay = UpdateDailyBestResult(TEXT("2026-12-18"), 2, 90, DailyDateKey, DailyBestWave, DailyBestKills);
+	TestFalse(TEXT("Same day with lower wave keeps the daily best"), WorseSameDay.bImproved || WorseSameDay.bNewDay);
+	TestEqual(TEXT("Daily best wave stays at the higher result"), DailyBestWave, static_cast<int32>(4));
+	TestEqual(TEXT("Daily best kills stay with the best wave"), DailyBestKills, static_cast<int32>(30));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2DamageNumberBundleTest, "WS2.Combat.DamageNumbers.Bundle",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

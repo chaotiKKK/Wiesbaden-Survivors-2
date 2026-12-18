@@ -3159,9 +3159,11 @@ void AWS2GameMode::LoadProfile()
 	{
 		Profile = Cast<UWS2SaveGame>(UGameplayStatics::CreateSaveGameObject(UWS2SaveGame::StaticClass()));
 	}
-	UE_LOG(LogWS2, Display, TEXT("PROFILE loaded: bestWave=%d bestKills=%d runs=%d totalKills=%d"),
+	UE_LOG(LogWS2, Display, TEXT("PROFILE loaded: bestWave=%d bestKills=%d runs=%d totalKills=%d endlessBestWave=%d dailyDate=%s dailyBestWave=%d"),
 		Profile ? Profile->BestWave : 0, Profile ? Profile->BestKills : 0,
-		Profile ? Profile->Runs : 0, Profile ? Profile->TotalKills : 0);
+		Profile ? Profile->Runs : 0, Profile ? Profile->TotalKills : 0,
+		Profile ? Profile->BestEndlessWave : 0, Profile && !Profile->DailyDateKey.IsEmpty() ? *Profile->DailyDateKey : TEXT("-"),
+		Profile ? Profile->DailyBestWave : 0);
 }
 
 void AWS2GameMode::CommitProfile()
@@ -3175,39 +3177,25 @@ void AWS2GameMode::CommitProfile()
 	Profile->TotalKills += State.Kills;
 	if (RunMode == EWS2RunMode::Endless)
 	{
-		if (State.Wave > Profile->BestEndlessWave || (State.Wave == Profile->BestEndlessWave && State.Kills > Profile->BestEndlessKills))
-		{
-			Profile->BestEndlessWave = State.Wave;
-			Profile->BestEndlessKills = State.Kills;
-		}
+		WS2RunModes::UpdateBestResult(State.Wave, State.Kills, Profile->BestEndlessWave, Profile->BestEndlessKills);
 	}
 	else if (RunMode == EWS2RunMode::Daily)
 	{
-		if (Profile->DailyDateKey != RunDateKey)
-		{
-			Profile->DailyDateKey = RunDateKey;
-			Profile->DailyBestWave = 0;
-			Profile->DailyBestKills = 0;
-		}
-		if (State.Wave > Profile->DailyBestWave || (State.Wave == Profile->DailyBestWave && State.Kills > Profile->DailyBestKills))
-		{
-			Profile->DailyBestWave = State.Wave;
-			Profile->DailyBestKills = State.Kills;
-		}
+		WS2RunModes::UpdateDailyBestResult(RunDateKey, State.Wave, State.Kills,
+			Profile->DailyDateKey, Profile->DailyBestWave, Profile->DailyBestKills);
 	}
 	else
 	{
-		if (State.Wave > Profile->BestWave || (State.Wave == Profile->BestWave && State.Kills > Profile->BestKills))
+		if (WS2RunModes::UpdateBestResult(State.Wave, State.Kills, Profile->BestWave, Profile->BestKills).bImproved)
 		{
-			Profile->BestWave = State.Wave;
-			Profile->BestKills = State.Kills;
 			Profile->BestArena = ArenaId;
 		}
 		Profile->bArenaCleared |= State.Outcome == EWS2RunOutcome::Victory;
 	}
 	UGameplayStatics::SaveGameToSlot(Profile, TEXT("WS2Profile"), 0);
-	UE_LOG(LogWS2, Display, TEXT("PROFILE saved: mode=%d seed=%d bestWave=%d bestKills=%d runs=%d"),
-		static_cast<int32>(RunMode), RunSeed, Profile->BestWave, Profile->BestKills, Profile->Runs);
+	UE_LOG(LogWS2, Display, TEXT("PROFILE saved: mode=%d seed=%d bestWave=%d bestKills=%d runs=%d endlessBestWave=%d dailyDate=%s dailyBestWave=%d"),
+		static_cast<int32>(RunMode), RunSeed, Profile->BestWave, Profile->BestKills, Profile->Runs,
+		Profile->BestEndlessWave, Profile->DailyDateKey.IsEmpty() ? TEXT("-") : *Profile->DailyDateKey, Profile->DailyBestWave);
 }
 
 

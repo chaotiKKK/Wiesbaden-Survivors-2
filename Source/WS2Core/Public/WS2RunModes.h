@@ -60,6 +60,42 @@ namespace WS2RunModes
 		return Seed == 0 ? 0 : static_cast<int32>(static_cast<uint32>(Seed) & 0x7fffffffu);
 	}
 
+	/** Local best value for a run mode: a higher wave wins, then more kills. */
+	struct FBestResultUpdate
+	{
+		bool bImproved = false;
+		bool bNewDay = false;
+	};
+
+	inline FBestResultUpdate UpdateBestResult(int32 Wave, int32 Kills, int32& OutBestWave, int32& OutBestKills)
+	{
+		FBestResultUpdate Result;
+		if (Wave > OutBestWave || (Wave == OutBestWave && Kills > OutBestKills))
+		{
+			OutBestWave = Wave;
+			OutBestKills = Kills;
+			Result.bImproved = true;
+		}
+		return Result;
+	}
+
+	/** The daily best only counts for its UTC date and resets on a new day. */
+	inline FBestResultUpdate UpdateDailyBestResult(const FString& RunDateKey, int32 Wave, int32 Kills,
+		FString& OutDailyDateKey, int32& OutBestWave, int32& OutBestKills)
+	{
+		FBestResultUpdate Result;
+		if (OutDailyDateKey != RunDateKey)
+		{
+			OutDailyDateKey = RunDateKey;
+			OutBestWave = 0;
+			OutBestKills = 0;
+			Result.bNewDay = true;
+		}
+		const FBestResultUpdate WaveResult = UpdateBestResult(Wave, Kills, OutBestWave, OutBestKills);
+		Result.bImproved = WaveResult.bImproved;
+		return Result;
+	}
+
 	inline const TCHAR* ModeOption(EWS2RunMode Mode)
 	{
 		switch (Mode)
