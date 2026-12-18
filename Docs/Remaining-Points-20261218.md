@@ -18,19 +18,40 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
   Touch mit echten Fingern, QR-Scan, Audio) ist ohne physisches Gerät und ohne
   Hardware-GPU nicht möglich. Nur WARP/Headless belegt.
 
-## 2. Internet-Koop per Einladungslink oder Code (Prototyp)
+## 2. Internet-Koop per Einladungslink oder Code
 
 - **Umgesetzt:** `WS2NetRelay` (reine Helfer für 6-stelligen Code ohne
-  verwechselbare Zeichen, `ws2-relay://CODE@host:port`-Link, Parsing) mit
-  Automation `WS2.Network.RelayCode`. UDP-Relay-Prototyp `Tools/ws2_relay.py`
-  (Server, Host-Proxy, Gast-Proxy; reine Standardbibliothek, keine
-  Spielpaket-Änderung) und Loopback-Test `Tools/test_ws2_relay.py`
-  (Registrierung, Durchleitung, zwei Gäste mit getrennten Host-Quellports).
-- **Geprüft:** 4 Python-Tests OK; Python-Gesamtsuite 246 Tests OK.
-- **Offene Grenze:** Es gibt keinen gehosteten Relay und keinen echten
-  Internet-Test über zwei Netze. Die Relay-Anbindung ist nicht in der
-  Spiel-UI verdrahtet; der Code ist vorbereitet, der Link-Editor folgt mit
-  einem erreichbaren Relay. Die Gravity-Suche lieferte keinen passenden
+  verwechselbare Zeichen, `ws2-relay://CODE@host:port`-Link, Endpoint-,
+  Reply- und Status-Parsing) mit Automation `WS2.Network.RelayCode`.
+  Im Spiel: `WS2RelayTransport` mit `FWS2RelayHostProxy` (bindet lokalen
+  Proxy-Port, registriert `WS2REG <CODE>`, leitet pro Gast über einen eigenen
+  lokalen Socket an den Spielport weiter) und `FWS2RelayClientProxy` (bindet
+  Loopback-Port 7791–7799, sendet `WS2JOIN <CODE>`, leitet den Spielverkehr
+  über das Relay); `UWS2RelaySubsystem` hält beide Proxys über Level-Travel
+  und liefert Status, Fehler und Hinweise. Verdrahtet in der Lobby:
+  Schaltfläche `INTERNET-PARTIE ÜBER RELAY`, Eingabefeld `RELAY-SERVER`
+  (Konfig `[WS2.Network] RelayServer` oder `-ws2relay=host:port`), Statuszeile;
+  das Feld VERBINDEN akzeptiert 6-stelligen Relay-Code oder
+  `ws2-relay://CODE@host:port` und startet den Relay-Join, danach normalen
+  Loopback-Join. Wartelobby zeigt Relay-Code, Link und Status; Optionskarte
+  `INTERNET-COOP` zeigt Server und Status. Fehlerfälle (ungültiger Server/Code,
+  Bind-/Portfehler, Timeout, `WS2ERR unknown/code/host`, Relay-Verlust) werden
+  als Hinweis angezeigt; LAN, direkte IP und Offline bleiben als Rückfall
+  nutzbar, laufende lokale Verbindungen bleiben bei Relay-Verlust aktiv.
+  `Tools/ws2_relay.py` bleibt der eigenständige UDP-Relay-Server
+  (Standardbibliothek, keine Spielpaket-Änderung) mit Test
+  `Tools/test_ws2_relay.py`.
+- **Geprüft:** Automation `WS2.Network.RelayLoopback`: Loopback-Test mit
+  In-Process-Test-Relay (Host-Registrierung, Gast-Join, Datenrundlauf
+  Gast→Host→Gast, unbekannter Code `WS2ERR unknown`, nicht erreichbarer
+  Relay mit Timeout, ungültige Relay-Adresse, Relay-Verlust mit lokalem
+  Rückfall); `WS2.Network.RelayCode` prüft Code, Link, Endpoint, Reply- und
+  Status-Helfer; 4 Python-Tests OK; Python-Gesamtsuite 246 Tests OK;
+  Automation-Gesamtlauf 154/154.
+- **Offene Grenze (externe Abnahme):** Es gibt keinen gehosteten Relay und
+  keinen echten Internet-Test über zwei Netze; der Relay-Weg ist im Spiel
+  verdrahtet und per In-Process-Loopback belegt, die Sichtprüfung der neuen
+  Lobby-/Optionszeilen steht aus. Die Gravity-Suche lieferte keinen passenden
   UDP-Relay-Dienst im Katalog.
 
 ## 3. (erledigt, siehe RunModes-Telegraphs-20261218.md)
@@ -77,9 +98,9 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
 - **Geprüft:** Automation `WS2.Progression.MasteryAndThreat`; Headless-Proof
   `-ws2threat=1`: `RUN THREAT tier=1 name=SCHWER hp=1.35 ...` und
   `PROFILE saved ... threat=1 mastery=Leonidas masteryXp=1 medals=0`.
-- **Offene Grenze:** Medaillenvergabe bei Sieg ist nur über die Formeltests
-  belegt (Proof endete mit Niederlage in Welle 1); keine Sichtprüfung der
-  Optionskarte.
+- **Offene Grenze (externe Abnahme):** Medaillenvergabe bei Sieg ist über
+  die Formeltests und den `CommitProfile`-Pfad belegt (der Headless-Proof
+  endete mit Niederlage in Welle 1); Sichtprüfung der Optionskarte steht aus.
 
 ## 7. Laden- und Fusionserklärung
 
@@ -142,13 +163,13 @@ erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md]
 ## Gesamtprüfung
 
 - Editor-Build `release_build.py --version 1.1.43 --step editor`: `PASS`,
-  `RELEASE_BUILD_OK`, Exit 0 (nach manuellem Zwischenbau mit separatem
-  UBT-Log, weil ein fremder PaxAeterna-Build kurzzeitig das globale UBT-Log
-  sperrte).
-- Automation `Automation RunTests WS2`: **153/153 `Success`**, 0 `Fail`,
-  Exit 0 (vorher 144, +9 neue Tests: Diagnostics, BackupAndTransfer,
+  `RELEASE_BUILD_OK`, Exit 0.
+- Automation `Automation RunTests WS2`: **154/154 `Success`**, 0 `Fail`,
+  Exit 0 (vorher 144; +10 neue Tests: Diagnostics, BackupAndTransfer,
   BuildGuide, Viewports, LanComfort, MasteryAndThreat, ArenaEvents,
-  RelayCode und ein zusätzlicher Touch-Test).
+  RelayCode, RelayLoopback und ein zusätzlicher Touch-Test). Fokussiert:
+  `WS2.Network.RelayLoopback+WS2.Network.RelayCode+WS2.Network.LanComfort`
+  → 3/3 `Success`, Exit 0.
 - Python: `Ran 246 tests ... OK (skipped=1)` (inkl. 4 Relay-Loopback-Tests);
   `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`;
   `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`.

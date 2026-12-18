@@ -1,3 +1,30 @@
+## Nach 1.1.43: Internet-Koop (P2) in Spiel-UI verdrahtet (18. Dezember 2026)
+
+Punkt 2 ist nicht mehr Prototyp: Der Relay-Weg ist im Spiel verdrahtet und
+per Automation belegt. Keine Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43`
+oder veröffentlichten Paketen; keine neuen Binär-Assets.
+
+- **Umgesetzt:** `FWS2RelayHostProxy`/`FWS2RelayClientProxy` (`WS2RelayTransport`)
+  und `UWS2RelaySubsystem` als In-Process-UDP-Proxys für Host/Gast;
+  `WS2PlayerController` verdrahtet Lobby-Schaltfläche `INTERNET-PARTIE ÜBER
+  RELAY`, Feld `RELAY-SERVER` (Konfig `[WS2.Network] RelayServer` oder
+  `-ws2relay=host:port`), Statuszeile, Join per 6-stelligem Code oder
+  `ws2-relay://CODE@host:port` im VERBINDEN-Feld, Relay-Code/Link/Status in
+  der Wartelobby, Optionskarte `INTERNET-COOP`; Fehler/Timeout/`WS2ERR` und
+  Relay-Verlust mit Hinweis und LAN/Offline-Rückfall; `Tools/ws2_relay.py`
+  bleibt eigenständiger Relay-Server. Doku und Belege aktualisiert
+  ([Docs/Remaining-Points-20261218.md](Docs/Remaining-Points-20261218.md),
+  [Docs/evidence/remaining-points-20261218/INDEX.md](Docs/evidence/remaining-points-20261218/INDEX.md)).
+- **Prüfungen:** Editor-Build `release_build.py` → `RELEASE_BUILD_OK`, Exit 0;
+  Automation `RunTests WS2` → **154/154 `Success`**, 0 `Fail`, Exit 0;
+  fokussiert `WS2.Network.RelayLoopback+WS2.Network.RelayCode+WS2.Network.LanComfort`
+  → 3/3 `Success`; Python **246 Tests OK** (`skipped=1`), `weapon_balance.py
+  --check` → `PASS 48 weapons, 240 tiers`, `--check-docs` → `DOC_ARTIFACTS_OK`;
+  `git diff --check` sauber (nur CRLF-Hinweise).
+- **Offene Grenzen (externe Abnahme):** kein gehosteter Relay, kein echtes
+  Zwei-Netz-Internet, kein zweiter PC; Sichtprüfung der neuen Lobby-/Options-
+  zeilen steht aus.
+
 ## Nach 1.1.43: Restliche Verbesserungspunkte 1, 2, 4, 5, 7, 8, 9, 10, 11 (18. Dezember 2026)
 
 Die restlichen Punkte der Liste vom 18.12.2026 sind umgesetzt, soweit sie ohne
@@ -16,11 +43,12 @@ veröffentlichten Paketen; keine neuen Binär-Assets. Details:
   ALBTRAUM/MEISTER inkl. Optionskarte und `StartSolo`-Parameter (P5);
   Arena-Ereignisse ELITEALARM/GOLDRAUSCH/STURM/BLUTMOND, Wellenmuster und
   Elite-Fähigkeiten (P4, ohne neue Modelle; Bossphasen waren bereits
-  dreistufig vorhanden); Relay-Prototyp `Tools/ws2_relay.py` plus Code-/Link-
-  Helfer `WS2NetRelay` (P2, Prototyp).
+  dreistufig vorhanden); Relay-Weg inzwischen im Spiel verdrahtet (siehe
+  Eintrag oben; `Tools/ws2_relay.py` plus Code-/Link-Helfer `WS2NetRelay`, P2).
 - **Prüfungen:** Editor-Build `release_build.py` → `RELEASE_BUILD_OK`, Exit 0;
-  Automation `RunTests WS2` → **153/153 `Success`**, 0 `Fail`, Exit 0 (vorher
-  144); Python **246 Tests OK** (`skipped=1`), `weapon_balance.py --check` →
+  Automation `RunTests WS2` → **153/153 `Success`**, 0 `Fail`, Exit 0 (Stand
+  dieses Eintrags; mit RelayLoopback inzwischen 154/154, siehe oben); Python
+  **246 Tests OK** (`skipped=1`), `weapon_balance.py --check` →
   `PASS 48 weapons, 240 tiers`, `--check-docs` → `DOC_ARTIFACTS_OK`;
   `git diff --check` sauber (nur CRLF-Hinweise). Headless: `-ws2threat=1` →
   `RUN THREAT tier=1 name=SCHWER ...`, `PROFILE saved ... backup=
@@ -28,9 +56,10 @@ veröffentlichten Paketen; keine neuen Binär-Assets. Details:
   `RUN OUTCOME PROOF RESULT ... PASS`; `-ws2arenaevents=1` → `ARENA EVENT
   wave=2 event=sturm pattern=SCHWARM elitePack=0`, 61 Gegner in Welle 2.
 - **Offene Grenzen:** echte Geräte-/Hardware-/Zwei-PC-Abnahme und
-  Hörabnahme fehlen weiterhin; Punkt 2 hat keinen gehosteten Relay und keinen
-  echten Internet-Test (nur lokaler Loopback-Prototyp, UI nicht angebunden);
-  keine neuen Screenshots von Optionskarten, Shop, Lobby oder Event-Toast.
+  Hörabnahme fehlen weiterhin; Punkt 2 inzwischen mit In-Game-Relay
+  verdrahtet und per Loopback-Automation belegt (kein gehosteter Relay, kein
+  echtes Zwei-Netz-Internet); keine neuen Screenshots von Optionskarten, Shop,
+  Lobby oder Event-Toast.
 
 ## Punkt 3: Lokaler Bestwert für Endlos und Täglich (18. Dezember 2026)
 

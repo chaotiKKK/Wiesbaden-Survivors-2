@@ -169,6 +169,12 @@ protected:
 	void ServerKickLobbyPlayer(int32 Slot);
 	/** Host confirmation of the visible lobby settings before the start. */
 	bool bLanSettingsConfirmed = false;
+	bool bKeepRelayHostOnHostLan = false;
+	FString PendingRelayHostHero;
+	FString PendingRelayHostArena;
+	FString PendingRelayJoinHero;
+	double PendingRelayDeadline = 0.0;
+	FString LastRelayNotice;
 
 	UFUNCTION(Server, Reliable)
 	void ServerPickShop(int32 Index, int32 ExpectedRevision);
@@ -305,7 +311,12 @@ private:
 	void StartSolo(const FString& HeroId, const FString& ArenaId, bool bResume = false,
 		EWS2RunMode Mode = EWS2RunMode::Standard, int32 Seed = 0);
 	void HostLan(const FString& HeroId, const FString& ArenaId);
+	void HostRelay(const FString& HeroId, const FString& ArenaId);
 	void JoinLan(const FString& Address, const FString& HeroId);
+	bool BeginRelayJoin(const FString& RelayHost, int32 RelayPort, const FString& Code, const FString& HeroId);
+	void TickRelaySession(float DeltaSeconds);
+	void ShowRelayFallbackMessage(const FString& Reason);
+	class UWS2RelaySubsystem* GetRelaySubsystem() const;
 	void StartLanDiscovery(bool bAutoJoin);
 	void UpdateHostLoss();
 	bool HasLiveServerLink() const;

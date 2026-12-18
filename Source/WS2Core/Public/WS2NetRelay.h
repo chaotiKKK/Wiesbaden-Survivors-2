@@ -5,7 +5,7 @@
 /**
  * Invite codes and links for internet co-op through a WS2 relay
  * (see Tools/ws2_relay.py). Pure helpers so UI, tests and tools agree on the
- * format; the relay transport itself lives outside the game build.
+ * format; the in-game transport proxies live in WS2RelayTransport.
  */
 namespace WS2NetRelay
 {
@@ -60,6 +60,133 @@ namespace WS2NetRelay
 			return FString();
 		}
 		return FString::Printf(TEXT("ws2-relay://%s@%s:%d"), *Normalized, *RelayHost, RelayPort);
+	}
+
+	enum class EReplyKind : uint8
+	{
+		None = 0,
+		RegisterOk,
+		JoinOk,
+		ErrorCode,
+		ErrorUnknown,
+		ErrorHost,
+		ErrorMalformed
+	};
+
+	/** Parses "host:port" (port defaults to 7780) or "host". */
+	inline bool ParseRelayEndpoint(const FString& Input, FString& OutHost, int32& OutPort)
+	{
+		OutHost.Reset();
+		OutPort = 0;
+		FString Text = Input.TrimStartAndEnd();
+		if (Text.StartsWith(TEXT("udp://"), ESearchCase::IgnoreCase))
+		{
+			Text = Text.Mid(6);
+		}
+		if (Text.IsEmpty())
+		{
+			return false;
+		}
+		FString HostPart;
+		FString PortPart = TEXT("7780");
+		int32 Colon = INDEX_NONE;
+		if (Text.FindLastChar(TEXT(':'), Colon))
+		{
+			HostPart = Text.Left(Colon);
+			PortPart = Text.Mid(Colon + 1);
+		}
+		else
+		{
+			HostPart = Text;
+		}
+		if (HostPart.IsEmpty() || HostPart.Len() > 253 || !PortPart.IsNumeric())
+		{
+			return false;
+		}
+		const int32 Port = FCString::Atoi(*PortPart);
+		if (Port <= 0 || Port > 65535)
+		{
+			return false;
+		}
+		for (const TCHAR Ch : HostPart)
+		{
+			const bool bAllowed = FChar::IsAlnum(Ch) || Ch == TEXT('.') || Ch == TEXT('-') || Ch == TEXT('_');
+			if (!bAllowed)
+			{
+				return false;
+			}
+		}
+		OutHost = HostPart;
+		OutPort = Port;
+		return true;
+	}
+
+	inline FString BuildRegisterMessage(const FString& Code)
+	{
+		return FString::Printf(TEXT("WS2REG %s"), *NormalizeCode(Code));
+	}
+
+	inline FString BuildJoinMessage(const FString& Code)
+	{
+		return FString::Printf(TEXT("WS2JOIN %s"), *NormalizeCode(Code));
+	}
+
+	inline bool LooksLikeControlReply(const FString& Text)
+	{
+		return Text.StartsWith(TEXT("WS2REG-")) || Text.StartsWith(TEXT("WS2JOIN-")) || Text.StartsWith(TEXT("WS2ERR "));
+	}
+
+	inline EReplyKind ParseReply(const FString& InReply, FString& OutCode)
+	{
+		OutCode.Reset();
+		const FString Reply = InReply.TrimStartAndEnd();
+		TArray<FString> Parts;
+		Reply.ParseIntoArrayWS(Parts);
+		if (Parts.Num() == 0)
+		{
+			return EReplyKind::None;
+		}
+		if (Parts[0] == TEXT("WS2REG-OK") || Parts[0] == TEXT("WS2JOIN-OK"))
+		{
+			if (Parts.Num() < 2)
+			{
+				return EReplyKind::ErrorMalformed;
+			}
+			const FString Normalized = NormalizeCode(Parts[1]);
+			if (!IsValidCode(Normalized))
+			{
+				return EReplyKind::ErrorMalformed;
+			}
+			OutCode = Normalized;
+			return Parts[0] == TEXT("WS2REG-OK") ? EReplyKind::RegisterOk : EReplyKind::JoinOk;
+		}
+		if (Parts[0] == TEXT("WS2ERR"))
+		{
+			if (Parts.Num() >= 2 && Parts[1] == TEXT("code")) return EReplyKind::ErrorCode;
+			if (Parts.Num() >= 2 && Parts[1] == TEXT("unknown")) return EReplyKind::ErrorUnknown;
+			if (Parts.Num() >= 2 && Parts[1] == TEXT("host")) return EReplyKind::ErrorHost;
+			return EReplyKind::ErrorMalformed;
+		}
+		return EReplyKind::None;
+	}
+
+	inline FString ReplyErrorText(EReplyKind Kind)
+	{
+		switch (Kind)
+		{
+		case EReplyKind::ErrorCode: return TEXT("Relay lehnt den Code ab. Bitte erneut versuchen.");
+		case EReplyKind::ErrorUnknown: return TEXT("Kein Host mit diesem Code im Relay gefunden.");
+		case EReplyKind::ErrorHost: return TEXT("Der Host ist im Relay nicht mehr erreichbar.");
+		case EReplyKind::ErrorMalformed: return TEXT("Relay hat unerwartet geantwortet.");
+		default: return FString();
+		}
+	}
+
+	inline FString FormatStatusLine(const FString& Server, const FString& StateText)
+	{
+		return FString::Printf(TEXT("Relay: %s · %s"),
+			Server.IsEmpty() ? TEXT("nicht eingerichtet (lokal/LAN moeglich)") : *Server,
+			StateText.IsEmpty() ? TEXT("lokal/LAN aktiv") : *StateText);
 	}
 
 	inline bool ParseInviteLink(const FString& Link, FString& OutHost, int32& OutPort, FString& OutCode)

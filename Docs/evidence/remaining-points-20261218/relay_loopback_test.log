@@ -4,6 +4,6 @@ test_roundtrip_through_relay (__main__.RelayLoopbackTest.test_roundtrip_through_
 test_two_guests_get_distinct_host_sources (__main__.RelayLoopbackTest.test_two_guests_get_distinct_host_sources) ... ok
 
 ----------------------------------------------------------------------
-Ran 4 tests in 2.776s
+Ran 4 tests in 4.020s
 
 OK

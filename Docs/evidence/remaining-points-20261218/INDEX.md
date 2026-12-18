@@ -1,8 +1,8 @@
 # Belege: Restliche Verbesserungspunkte (18. Dezember 2026)
 
 Stand: finaler Editor-Build und vollständige Automation nach Umsetzung der
-Punkte 1, 2 (Prototyp), 4, 5, 7, 8, 9, 10, 11; Punkte 3 und 6 waren bereits
-erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
+Punkte 1, 2 (inkl. In-Game-Relay), 4, 5, 7, 8, 9, 10, 11; Punkte 3 und 6 waren
+bereits erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
 `Dist/Release-1.1.43` oder veröffentlichten Paketen.
 
 ## Automatisierte Prüfungen
@@ -12,12 +12,19 @@ erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
   (`python Tools/release_build.py --version 1.1.43 --step editor
   --ue-root D:/Epic-Unreal/UE_5.9`).
 - `automation_all.log`: `Automation RunTests WS2` →
-  `Automation Test Queue Empty 153 tests performed`, **153 `Result={Success}`**,
-  0 `Result={Fail}`, Exit 0. Enthalten u. a. `WS2.Profile.BackupAndTransfer`,
-  `WS2.UI.Shop.BuildGuide`, `WS2.UI.Layout.Viewports`,
-  `WS2.Options.Diagnostics`, `WS2.Input.Touch.*`, `WS2.Network.LanComfort`,
-  `WS2.Progression.MasteryAndThreat`, `WS2.Wave.ArenaEvents`,
-  `WS2.Network.RelayCode`.
+  **154 `Result={Success}`**, 0 `Result={Fail}`, Exit 0. Enthalten u. a.
+  `WS2.Profile.BackupAndTransfer`, `WS2.UI.Shop.BuildGuide`,
+  `WS2.UI.Layout.Viewports`, `WS2.Options.Diagnostics`, `WS2.Input.Touch.*`,
+  `WS2.Network.LanComfort`, `WS2.Progression.MasteryAndThreat`,
+  `WS2.Wave.ArenaEvents`, `WS2.Network.RelayCode`,
+  `WS2.Network.RelayLoopback`.
+- `automation_relay_suite.log`: fokussierter Lauf
+  `WS2.Network.RelayLoopback+WS2.Network.RelayCode+WS2.Network.LanComfort`
+  → 3 `Success`, 0 `Fail`, Exit 0. `RelayLoopback` belegt mit In-Process-
+  Test-Relay: Host-Registrierung, Gast-Join, Datenrundlauf Gast→Host→Gast,
+  unbekannter Code (`WS2ERR unknown` → Fehlermeldung), nicht erreichbarer
+  Relay (Timeout), ungültige Relay-Adresse und Relay-Verlust mit lokalem
+  Rückfall (`IsRelayLost`/`IsLinkLost`).
 - `automation_focused_suite.log`: fokussierter Lauf der neuen Tests
   `WS2.Profile.BackupAndTransfer+WS2.UI.Shop.BuildGuide+
   WS2.UI.Layout.Viewports+WS2.Options.Diagnostics+WS2.Input.Touch+
@@ -61,7 +68,10 @@ erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
   kein zweiter PC für LAN/Kick, kein echtes Zwei-Netz-Internet, kein
   gehosteter Relay-Dienst, keine Hörabnahme, keine neuen Screenshots der
   Optionskarten, des Shops, der Lobby oder der Ereignis-Toasts.
-- Punkt 2 ist ein lokaler Prototyp (Code-/Link-Helfer, UDP-Relay-Skript,
-  Loopback-Test); die Spiel-UI ist noch nicht an einen Relay angebunden.
+- Punkt 2 ist im Spiel verdrahtet (Lobby-Schaltfläche `INTERNET-PARTIE ÜBER
+  RELAY`, `RELAY-SERVER`, Status, Join per Code/Link, Wartelobby- und
+  Optionsanzeige, Fehler-/Trennhinweise, LAN/Offline-Rückfall) und per
+  In-Process-Loopback-Automation belegt. Externe Abnahme: kein gehosteter
+  Relay, kein echtes Zwei-Netz-Internet, keine Sichtprüfung der neuen UI-Zeilen.
 - Punkt 4 nutzt vorhandene Gegnermodelle; Bossphasen waren bereits
   datengetrieben vorhanden und wurden nicht erweitert.

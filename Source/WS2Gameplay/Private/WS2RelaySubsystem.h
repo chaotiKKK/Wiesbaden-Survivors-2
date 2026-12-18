@@ -1,0 +1,60 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "WS2RelayTransport.h"
+#include "WS2RelaySubsystem.generated.h"
+
+/**
+ * Keeps the internet relay proxies alive across level travel (host proxy) and
+ * while a guest connects through the relay (client proxy). All state is local;
+ * nothing here is replicated or saved.
+ */
+UCLASS()
+class UWS2RelaySubsystem final : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Deinitialize() override;
+
+	/** Starts a host proxy and registers the code with the relay. */
+	bool StartHost(const FString& RelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError);
+	/** Starts a guest proxy with the first free loopback port in [FirstLocalPort, FirstLocalPort+8]. */
+	bool StartJoin(const FString& RelayServer, const FString& Code, int32 FirstLocalPort, FString& OutError);
+	void Tick(float DeltaSeconds);
+	void StopHost();
+	void StopJoin();
+
+	bool IsHostActive() const { return HostProxy.IsValid(); }
+	bool IsHostRegistered() const { return HostProxy.IsValid() && HostProxy->IsRegistered(); }
+	bool HasHostFailed() const { return HostProxy.IsValid() && HostProxy->HasFailed(); }
+	bool IsHostRelayLost() const { return HostProxy.IsValid() && HostProxy->IsRelayLost(); }
+	FString GetHostError() const { return HostProxy.IsValid() ? HostProxy->GetError() : FString(); }
+	FString GetHostCode() const { return HostProxy.IsValid() ? HostProxy->GetCode() : FString(); }
+	int32 GetHostProxyPort() const { return HostProxy.IsValid() ? HostProxy->GetProxyPort() : 0; }
+	FString GetHostLink() const;
+
+	bool IsJoinActive() const { return JoinProxy.IsValid(); }
+	bool IsJoinConnected() const { return JoinProxy.IsValid() && JoinProxy->IsConnected(); }
+	bool HasJoinFailed() const { return JoinProxy.IsValid() && JoinProxy->HasFailed(); }
+	bool IsJoinLinkLost() const { return JoinProxy.IsValid() && JoinProxy->IsLinkLost(); }
+	FString GetJoinError() const { return JoinProxy.IsValid() ? JoinProxy->GetError() : FString(); }
+	int32 GetJoinLocalPort() const { return JoinProxy.IsValid() ? JoinProxy->GetLocalPort() : 0; }
+	FString GetJoinCode() const { return JoinProxy.IsValid() ? JoinProxy->GetCode() : FString(); }
+
+	/** Short status line for the lobby/options; reflects active state or fallback. */
+	FString GetStatusText(bool bConfigured, const FString& RelayServer) const;
+	/** Notice to surface once (connection lost, relay errors); empty when nothing new. */
+	const FString& GetNotice() const { return Notice; }
+	void ClearNotice() { Notice.Reset(); }
+
+	const FString& GetLastRelayServer() const { return LastRelayServer; }
+
+private:
+	TUniquePtr<FWS2RelayHostProxy> HostProxy;
+	TUniquePtr<FWS2RelayClientProxy> JoinProxy;
+	FString LastRelayServer;
+	FString Notice;
+	FString LastHostLinkLogged;
+};

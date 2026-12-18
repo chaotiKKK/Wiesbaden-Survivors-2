@@ -7,12 +7,29 @@ Determining max actions to execute in parallel (8 physical cores, 16 logical cor
   Executing up to 8 processes, one per physical core
 Using 'git status' to determine working set for adaptive non-unity build (D:\WS2-FamilyFriendsBeta-1.1.23).
 UbaServer - Listening on 0.0.0.0:1345
-Target is up to date
-Using Unreal Build Accelerator local executor to run 0 action(s)
-Total time in Unreal Build Accelerator local executor: 0.13 seconds
+Invalidating makefile for WiesbadenSurvivors2Editor (working set of source files changed)
+Building WiesbadenSurvivors2Editor...
+===== Toolchain Information =====
+Using ISPC compiler (D:\Epic-Unreal\UE_5.9\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35229 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[Adaptive Build] Excluded from WS2Gameplay unity file: WS2LanChat.cpp, WS2NetRelayTest.cpp, WS2PlayerController.cpp, WS2RelayLoopbackTest.cpp, WS2RelaySubsystem.cpp, WS2RelayTransport.cpp, WS2ReleaseUiProof.cpp, WS2ShopIntermissionNetProof.cpp
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 5 action(s)
+  CPU 8 physical cores, 16 logical cores
+  Memory 31.02 GB physical, 29.36 GB/127.02 GB committed
+  UBA Storage capacity 40 GB
+[1/5] Compile [x64] WS2NetRelayTest.cpp
+[2/5] Compile [x64] Module.WS2Gameplay.5.cpp
+[3/5] Link [x64] UnrealEditor-WS2Gameplay.lib
+   Bibliothek "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.lib" und Objekt "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2Gameplay/UnrealEditor-WS2Gameplay.exp" werden erstellt.
+[4/5] Link [x64] UnrealEditor-WS2Gameplay.dll
+[5/5] WriteMetadata WiesbadenSurvivors2Editor.target [NoUba]
+
+Total time in Unreal Build Accelerator local executor: 9.68 seconds
 Output binary: D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
 
 Result: Succeeded
-Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 5.2kb
+Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 9.9kb
 PASS  editor  (exit 0, 1 attempt(s), waited 0s)
 RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
