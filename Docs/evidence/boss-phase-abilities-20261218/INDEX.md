@@ -69,3 +69,13 @@ veröffentlichten Paketen; keine neuen Binär-Assets.
   `BossTask`-Pfad übertragen).
 - Kein neuer Headless-Screenshot-Proof; die bestehenden Headless-Proofs
   wurden für diese Änderung nicht erneut ausgeführt.
+
+## Abschluss 18.12.2026: sichtbares HUD und Schildfeedback
+
+Die hier beschriebene Grenze (keine Sichtprüfung von Toast/HUD, kein eigenes
+Schild-VFX) ist geschlossen: Boss-Fähigkeitsfelder und Schildzustand werden
+repliziert, Bosskarte und Toast zeigen Name/Wirkung/Schild-Prozent, und der
+Schild nutzt die vorhandenen Effektstile als Ring mit Puls und Bruch-Sparks
+(keine neuen 3D-Modelle). Proof `-ws2proof=bossability` ACTIVE/PULSE/END PASS
+und Automation `WS2.Combat.Boss.AbilityPresentation`; Belege:
+[Docs/evidence/remaining-points-closure-20261218/INDEX.md](../remaining-points-closure-20261218/INDEX.md).

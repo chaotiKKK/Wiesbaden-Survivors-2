@@ -242,6 +242,9 @@ private:
 	FText PartyText() const;
 	FText MetaText() const;
 	FText BossText() const;
+	FText BossAbilityText() const;
+	FText BossAbilityEffectText() const;
+	FText BossShieldText() const;
 	FText ShopTitleText() const;
 	FText ShopRerollText() const;
 	bool AllShopOffersReserved() const;

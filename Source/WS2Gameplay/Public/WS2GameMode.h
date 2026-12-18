@@ -164,6 +164,7 @@ private:
 	void SyncMaterialView();
 	void CheckAutomation(float RealTime);
 	void TickWeaponAudioProof(float RealTime);
+	void TickProfileTransferProof(float RealTime);
 	void TickWeaponProjectileProof(float RealTime);
 	void TickReloadProof(float RealTime);
 	void TickShopIntermissionProof();

@@ -1,3 +1,67 @@
+## Abschluss: Restliche Verbesserungspunkte geschlossen (18. Dezember 2026)
+
+Alle Punkte 1–11 aus `Docs/Remaining-Points-20261218.md` sind umgesetzt und
+geprüft; die Liste enthält keine offenen Punkte mehr. Keine Änderung an Tag
+`v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten Paketen; keine neuen
+Binär-Assets. Belege: [Docs/evidence/remaining-points-closure-20261218/INDEX.md](Docs/evidence/remaining-points-closure-20261218/INDEX.md).
+
+- **Boss-HUD und Schildfeedback (Punkt 4):** `BossAbilityName`,
+  `BossAbilityEffect` und `BossShieldPct` werden repliziert; die Bosskarte
+  zeigt dauerhaft `FÄHIGKEIT · <Name>` mit Schild-Prozent und Wirkungszeile,
+  bei Phasenstart/Auslösung erscheint ein einzeiliger Toast (`NEUE PHASE ·
+  SCHILDWALL — Schild absorbiert · Puls +6 %` bzw. `SCHILDWALL — Schild
+  absorbiert · Puls +6 %`; `AutoWrapText(false)` + `WrapTextAt`, weil
+  Auto-Wrap im WARP-Proof das letzte `%` in eine zweite Zeile schob). Der
+  neue Zustandsautomat `WS2BossShieldVisual.h` zeichnet den Schild mit den
+  vorhandenen Instanced-Cube/Sphere-Effektstilen als Ring (Füllung nach
+  Prozent, Puls bei Auslösung, Bruch-Sparks); `ShieldPct`,
+  `ShieldPulseSerial`, `ShieldBreakSerial` laufen über `FWS2NetEnemy` an Host
+  und Client. Proof `-ws2proof=bossability` (WARP 1280×720): ACTIVE/PULSE/END
+  `PASS`, `fails=0`; Automation `WS2.Combat.Boss.AbilityPresentation` grün.
+- **Optionskarte, Shop, Touch (Punkte 5, 7, 8):** Desktop- und Touch-Proof
+  `OPTIONS PROOF DONE mode=desktop|touch fails=0`; `BEDROHUNGSSTUFE`,
+  `SPIELSTAND` und die neuen Touch-Zeilen (`Touch-Profil`, `Vibration`,
+  `Steuerkreuz verschieben`, `Tastenfeld verschieben`) sind mit `inside=1`
+  gesichtet, Klick auf `Linkshänder` wechselt das Ein-Hand-Profil. Shop-Shot
+  `shop/shop_merchant.png` zeigt Händlerladen, `DEIN BUILD`, `BUILD-TIPP`,
+  Fusionsübersicht. Android-1.1.43-APK (`de.wiesbadensurvivors.ws2`) startet
+  im Emulator bis `GameActivity` (Logcat: `libUnreal.so` geladen,
+  `SupportsVulkan=true`; Screenshot des Android-Vollbildhinweises). Der
+  headless Emulator lieferte wegen eines GPU-/Screenshot-Hängers kein
+  Gameplay-PNG; Touch-Bedienung ist über den Touch-UI-Proof belegt.
+- **Gerätewechsel (Punkt 9):** Zwei isolierte `-UserDir` (`deviceA`/`deviceB`)
+  mit echtem Sieg-Proof, Export und Import: `bestWave=20 bestKills=7 runs=1
+  totalKills=7 arena=kurpark masteryXp=157 medals=2 threat=1 appliedThreat=1`,
+  `[WS2.Game] ThreatTier=1` auf `deviceB`. Dafür schreibt `CommitProfile`
+  `SelectedThreatTier` ins Profil und der Import übernimmt die Stufe in
+  `GameUserSettings.ini`; der bestehende BackupAndTransfer-Test deckt
+  Mastery/Medaillen/Threat zusätzlich ab.
+- **LAN-Kick (Punkt 10):** Zwei-Prozess-Loopback (WARP-Host 1280×720,
+  NullRHI-Gast): `LAN PROOF TWO PLAYERS players=2 result=PASS`, Klick
+  `ENTFERNEN`, `LAN LOBBY kick slot=1 ok=1`, `LAN KICK PROOF before=2 after=1
+  result=PASS`, Gast `Connection failed; returning to Entry`; Screenshots
+  zeigen Wartelobby mit 2/4 Spielern, QR (`2ZR0-000H-WRAP`, per `zxingcpp`
+  dekodiert), Einstellungsblock und danach 1/4 Spieler.
+- **Hardware, Audio (Punkt 1):** Benchmark auf `NVIDIA GeForce RTX 5070
+  Laptop GPU` (1920×1080, 220 Gegner, 4 Stufen × 8 s): 195,69 / 184,18 /
+  137,33 / 111,89 avg FPS, p95 6,33 / 6,77 / 13,21 / 15,42 ms, alle
+  `meetsTarget=1`, Empfehlung `EPISCH`, GPU 45,91 → 50,94 °C;
+  `benchmark.json` nennt die RTX 5070. Audio-Lauf mit realem Gerät (MG248,
+  4 Ausgabegeräte): 106 `AUDIO TRIGGER`, alle `channelOpen=1`,
+  `audioDevice=1`, `soundEnabled=1`.
+- **Layoutprüfung/CI (Punkt 11):** `Tools/test_layout_screenshots.py` (6 Tests)
+  prüft 1280×720-Screenshots auf Format/Nicht-Leere, pixelweise
+  Schildring-Änderungen ACTIVE/PULSE/END, `inside=1`/`textInside=1` in den
+  UI-Logs und die Grenzen in `layout/hud_layout.txt`. Workflow
+  `.github/workflows/python-tests.yml` installiert Pillow, läuft auch auf
+  `ws2/**` und führt das Modul aus.
+- **Abschlussprüfungen:** Editor-Build `PASS editor`, `RELEASE_BUILD_OK`,
+  Exit 0; Automation `Automation RunTests WS2` → **156/156 `Success`**, 0
+  `Fail`, Exit 0; Python `Ran 280 tests ... OK (skipped=1)`;
+  `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`;
+  `package_windows_release.py --version 1.1.43 --check-docs` →
+  `DOC_ARTIFACTS_OK`; `git diff --check` Exit 0 (nur CRLF-Hinweise).
+
 ## Bossphasen-Fähigkeiten für mehr Gegner-Vielfalt (18. Dezember 2026)
 
 Punkt 4 (`Docs/Remaining-Points-20261218.md`) ist über Ereignisse, Wellenmuster

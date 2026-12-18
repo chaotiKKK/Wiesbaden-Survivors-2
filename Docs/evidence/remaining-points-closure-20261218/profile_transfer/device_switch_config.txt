@@ -1,0 +1,20 @@
+--- DeviceA Exportdatei ---
+ws2-profile-1
+bestWave=20
+bestKills=7
+runs=1
+totalKills=7
+bestArena=kurpark
+arenaCleared=1
+bestEndlessWave=0
+bestEndlessKills=0
+dailyDate=
+dailyBestWave=0
+dailyBestKills=0
+heroMastery=Leonidas:157
+arenaMedals=kurpark:2
+threatTier=1
+--- DeviceB GameUserSettings [WS2.Game] ---
+[WS2.Game]
+ThreatTier=1
+

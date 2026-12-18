@@ -1,0 +1,18 @@
+{
+  "arena": "kurpark",
+  "enemies": 220,
+  "secondsPerTier": 8.00,
+  "targetFps": 60.0,
+  "targetFrameMs": 16.667,
+  "recommendedTier": 3,
+  "recommendedQuality": "EPISCH",
+  "stages": [
+    { "tier": 0, "quality": "NIEDRIG", "frames": 1567, "avgFps": 195.69, "avgFrameMs": 5.11, "p95FrameMs": 6.33, "minFps": 15.15, "meetsTarget": true },
+    { "tier": 1, "quality": "MITTEL", "frames": 1474, "avgFps": 184.18, "avgFrameMs": 5.43, "p95FrameMs": 6.77, "minFps": 48.15, "meetsTarget": true },
+    { "tier": 2, "quality": "HOCH", "frames": 1100, "avgFps": 137.33, "avgFrameMs": 7.28, "p95FrameMs": 13.21, "minFps": 13.96, "meetsTarget": true },
+    { "tier": 3, "quality": "EPISCH", "frames": 896, "avgFps": 111.89, "avgFrameMs": 8.94, "p95FrameMs": 15.42, "minFps": 31.59, "meetsTarget": true }
+  ],
+  "cpu": "AMD Ryzen AI 7 350 w/ Radeon 860M              ",
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "note": "Real frame times of the local process while a dense horde is active. A -nullrhi run measures CPU and game thread only, not GPU rendering."
+}

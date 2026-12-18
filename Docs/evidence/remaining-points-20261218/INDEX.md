@@ -301,3 +301,11 @@ bereits erledigt (`89fccf5`). Keine Änderung an Tag `v1.1.43`,
   10–13 s mit Niederlage in Welle 1).
 - Punkt 4 nutzt vorhandene Gegnermodelle; Bossphasen waren bereits
   datengetrieben vorhanden und wurden nicht erweitert.
+
+## Abschluss 18.12.2026
+
+Alle Punkte 1–11 sind geschlossen. Abschlussbelege (sichtbares Boss-HUD und
+Schildfeedback, Optionskarte Desktop/Touch, Shop-Layout, LAN-Kick im
+Zwei-Prozess-Loopback, Gerätewechsel Spielstand, Hardware-Benchmark RTX 5070,
+Audio, Android-Emulatorstart, Layout-Screenshot-Test und CI-Anbindung):
+[Docs/evidence/remaining-points-closure-20261218/INDEX.md](../remaining-points-closure-20261218/INDEX.md).

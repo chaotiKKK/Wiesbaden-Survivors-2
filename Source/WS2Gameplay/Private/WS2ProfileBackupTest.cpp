@@ -22,6 +22,9 @@ bool FWS2ProfileBackupTest::RunTest(const FString& Parameters)
 	Source.DailyDateKey = TEXT("2026-12-18");
 	Source.DailyBestWave = 6;
 	Source.DailyBestKills = 88;
+	Source.HeroMasteryXp.Add(TEXT("Leonidas"), 753);
+	Source.ArenaMedals.Add(TEXT("kurpark"), 2);
+	Source.SelectedThreatTier = 1;
 
 	const FString Text = Serialize(Source);
 	TestTrue(TEXT("Export text carries the format tag"), Text.StartsWith(FormatTag()));
@@ -38,6 +41,9 @@ bool FWS2ProfileBackupTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Daily date survives"), Parsed.DailyDateKey, Source.DailyDateKey);
 	TestEqual(TEXT("Daily best survives"), Parsed.DailyBestWave, Source.DailyBestWave);
 	TestEqual(TEXT("Daily kills survive"), Parsed.DailyBestKills, Source.DailyBestKills);
+	TestEqual(TEXT("Hero mastery survives"), Parsed.HeroMasteryXp.FindRef(TEXT("Leonidas")), 753);
+	TestEqual(TEXT("Arena medals survive"), Parsed.ArenaMedals.FindRef(TEXT("kurpark")), 2);
+	TestEqual(TEXT("Selected threat tier survives"), Parsed.SelectedThreatTier, 1);
 
 	FWS2ProfileSnapshot Rejected;
 	TestFalse(TEXT("Garbage text is rejected"), Parse(TEXT("not-a-profile\nbestWave=99"), Rejected));
@@ -74,6 +80,27 @@ bool FWS2ProfileBackupTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Missing file fails with a message"), ImportSnapshotFromFile(ExportPath + TEXT(".missing"), Imported, Error));
 	TestFalse(TEXT("Missing file explains the failure"), Error.IsEmpty());
 	IFileManager::Get().Delete(*ExportPath, false, true, true);
+
+	// Simulated device change: export in device directory A and import in a
+	// fresh device directory B, then persist and reload on device B.
+	const FString DeviceADir = FPaths::ProjectSavedDir() / TEXT("WS2/DeviceA");
+	const FString DeviceBDir = FPaths::ProjectSavedDir() / TEXT("WS2/DeviceB");
+	const FString DeviceExport = DeviceADir / TEXT("ProfileExport.ws2save");
+	TestTrue(TEXT("Device A exports profile"), ExportSnapshotToFile(Source, DeviceExport, Error));
+	FWS2ProfileSnapshot ImportedOnB;
+	TestTrue(TEXT("Device B imports device A export"), ImportSnapshotFromFile(DeviceExport, ImportedOnB, Error));
+	TestEqual(TEXT("Device B keeps mastery"), ImportedOnB.HeroMasteryXp.FindRef(TEXT("Leonidas")), 753);
+	TestEqual(TEXT("Device B keeps medals"), ImportedOnB.ArenaMedals.FindRef(TEXT("kurpark")), 2);
+	TestEqual(TEXT("Device B keeps threat tier"), ImportedOnB.SelectedThreatTier, 1);
+	const FString DeviceBStored = DeviceBDir / TEXT("ProfileImportCopy.ws2save");
+	TestTrue(TEXT("Device B persists imported snapshot"), ExportSnapshotToFile(ImportedOnB, DeviceBStored, Error));
+	FWS2ProfileSnapshot ReloadedOnB;
+	TestTrue(TEXT("Device B reloads persisted snapshot"), ImportSnapshotFromFile(DeviceBStored, ReloadedOnB, Error));
+	TestEqual(TEXT("Device B reload keeps best wave"), ReloadedOnB.BestWave, Source.BestWave);
+	TestEqual(TEXT("Device B reload keeps arena clear"), ReloadedOnB.bArenaCleared, Source.bArenaCleared);
+	TestEqual(TEXT("Device B reload keeps mastery"), ReloadedOnB.HeroMasteryXp.FindRef(TEXT("Leonidas")), 753);
+	IFileManager::Get().Delete(*DeviceExport, false, true, true);
+	IFileManager::Get().Delete(*DeviceBStored, false, true, true);
 	return true;
 }
 #endif

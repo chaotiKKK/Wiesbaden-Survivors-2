@@ -1,0 +1,2 @@
+Build/shop_proof/engine.log:[2026.12.18-18.09.00:121][ 10]LogWS2Net: Display: SHOP HUD SHOT REQUEST screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_proof/shop_merchant.png
+Build/shop_proof/trace.log:[2026-12-18 19:09:00 pid=32112 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] SHOP HUD SHOT REQUEST screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/shop_proof/shop_merchant.png

@@ -383,4 +383,217 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2BossAbilityPresentationTest, "WS2.Combat.Boss.AbilityPresentation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2BossAbilityPresentationTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2BossAbilities;
+	// HUD and toast copy: every supported ability names its mechanic and effect.
+	const TArray<EAbility> Supported = { EAbility::Bulwark, EAbility::Mend, EAbility::Blink, EAbility::Rally };
+	for (const EAbility Ability : Supported)
+	{
+		const FString Effect = EffectText(Ability);
+		const FString CastToast = ToastText(Ability, false);
+		const FString PhaseToast = ToastText(Ability, true);
+		TestTrue(*FString::Printf(TEXT("%s has a non-empty effect text"), Key(Ability)), !Effect.IsEmpty());
+		TestTrue(*FString::Printf(TEXT("%s cast toast names ability and effect"), Key(Ability)),
+			CastToast.Contains(DisplayName(Ability)) && CastToast.Contains(Effect));
+		TestTrue(*FString::Printf(TEXT("%s phase toast names ability and effect"), Key(Ability)),
+			PhaseToast.Contains(TEXT("NEUE PHASE")) && PhaseToast.Contains(DisplayName(Ability)) && PhaseToast.Contains(Effect));
+	}
+	TestEqual(TEXT("shield HUD line shows percent"), ShieldHudText(0.5f), FString(TEXT("SCHILD 50 %")));
+	TestTrue(TEXT("shield HUD line hides at zero"), ShieldHudText(0.f).IsEmpty());
+	TestEqual(TEXT("shield ring fills all segments at full"), WS2BossShieldVisual::FilledSegments(1.f), WS2BossShieldVisual::RingSegments);
+	TestEqual(TEXT("shield ring is empty at zero"), WS2BossShieldVisual::FilledSegments(0.f), 0);
+
+	// Shared shield visual state machine: active start pulse, cast pulse and break end.
+	{
+		WS2BossShieldVisual::FState State;
+		const WS2BossShieldVisual::FFrame Start = WS2BossShieldVisual::Advance(State, 0.57f, 0, 0, 10.0);
+		TestTrue(TEXT("first active shield frame is visible with a start pulse"), Start.bActive && Start.bPulseEdge && Start.Pulse > 0.99f);
+		const WS2BossShieldVisual::FFrame Decay = WS2BossShieldVisual::Advance(State, 0.57f, 0, 0, 10.1);
+		TestTrue(TEXT("shield pulse decays without a new edge"), !Decay.bPulseEdge && Decay.Pulse > 0.80f && Decay.Pulse < 1.f);
+		const WS2BossShieldVisual::FFrame Pulse = WS2BossShieldVisual::Advance(State, 0.79f, 1, 0, 10.2);
+		TestTrue(TEXT("pulse serial restarts the pulse and tracks the new fill"), Pulse.bPulseEdge && Pulse.Pulse > 0.99f && Nearly(Pulse.Pct, 0.79f, 0.001f));
+		const WS2BossShieldVisual::FFrame PulseDone = WS2BossShieldVisual::Advance(State, 0.79f, 1, 0, 10.9);
+		TestTrue(TEXT("pulse ends within PulseDuration"), FMath::IsNearlyZero(PulseDone.Pulse, 0.001f));
+		const WS2BossShieldVisual::FFrame Break = WS2BossShieldVisual::Advance(State, 0.f, 1, 1, 11.0);
+		TestTrue(TEXT("break serial starts the visible end burst and hides the active ring"), Break.bBreakEdge && !Break.bActive && Break.Break > 0.99f);
+		const WS2BossShieldVisual::FFrame BreakDone = WS2BossShieldVisual::Advance(State, 0.f, 1, 1, 11.8);
+		TestTrue(TEXT("break burst ends within BreakDuration"), FMath::IsNearlyZero(BreakDone.Break, 0.001f));
+	}
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("test world"), World))
+	{
+		return false;
+	}
+	AWS2Arena* Arena = World->SpawnActor<AWS2Arena>();
+	AWS2Crowd* Crowd = World->SpawnActor<AWS2Crowd>();
+	AWS2PlayerPawn* Player = World->SpawnActor<AWS2PlayerPawn>();
+	AWS2GameState* Net = World->SpawnActor<AWS2GameState>();
+	if (!TestNotNull(TEXT("arena"), Arena) || !TestNotNull(TEXT("crowd"), Crowd) ||
+		!TestNotNull(TEXT("player"), Player) || !TestNotNull(TEXT("game state"), Net))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	World->SetGameState(Net);
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	if (!Db.EnsureLoaded())
+	{
+		AddError(TEXT("Could not load the game database"));
+		World->DestroyWorld(false);
+		return false;
+	}
+	const WS2::FBossDef* Kurhaus = Db.FindBoss(TEXT("kurhaus"));
+	const WS2::FBossDef* Kochbrunnen = Db.FindBoss(TEXT("kochbrunnen"));
+	if (!TestNotNull(TEXT("kurhaus"), Kurhaus) || !TestNotNull(TEXT("kochbrunnen"), Kochbrunnen) ||
+		Kochbrunnen->Phases.Num() < 2)
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Arena->Blocks.Reset();
+	const FVector2D Center = Arena->GetCenter();
+	const auto PlacePlayerInArena = [Arena, Player](const FVector2D& ArenaPos)
+	{
+		const FVector2D WorldPos = Arena->ArenaToWorld(ArenaPos);
+		Player->SetActorLocation(FVector(WorldPos.X, WorldPos.Y, 42.0));
+	};
+	PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
+	Player->MaxHp = 1000.f;
+	Player->Hp = 1000.f;
+	Player->bInvulnerable = true;
+	Crowd->Init(Arena, Player, nullptr);
+
+	// Bulwark HUD state, announcements, replicated snapshot and break end.
+	Crowd->ResetForRun();
+	PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
+	const int32 Slot = Crowd->SpawnBoss(*Kurhaus, Center, 1.f, true, 1.f);
+	if (TestTrue(TEXT("kurhaus spawned"), Crowd->Enemies.IsValidIndex(Slot)))
+	{
+		AWS2Crowd::FEnemy& Enemy = Crowd->Enemies[Slot];
+		TArray<AWS2Crowd::FBossAbilityAnnouncement> Announcements;
+		Crowd->DrainBossAbilityAnnouncements(Announcements);
+		TestTrue(TEXT("phase start announces the ability"), Announcements.Num() >= 1 &&
+			Announcements.Last().Ability == EAbility::Bulwark && Announcements.Last().bPhaseStart);
+		if (!Announcements.IsEmpty())
+		{
+			const FString PhaseToast = ToastText(Announcements.Last().Ability, Announcements.Last().bPhaseStart);
+			TestTrue(TEXT("phase start toast has name and effect"),
+				PhaseToast.Contains(TEXT("SCHILDWALL")) && PhaseToast.Contains(TEXT("Schild absorbiert")));
+		}
+		FString Key, Name, Effect;
+		float ShieldPct = 0.f;
+		TestTrue(TEXT("active boss ability is exposed for the HUD"), Crowd->GetActiveBossAbility(Key, Name, Effect, ShieldPct));
+		TestEqual(TEXT("active ability key"), Key, FString(TEXT("bulwark")));
+		TestEqual(TEXT("active ability name"), Name, FString(TEXT("SCHILDWALL")));
+		TestTrue(TEXT("active ability effect"), Effect.Contains(TEXT("Schild absorbiert")));
+		TestTrue(TEXT("initial shield fraction matches the phase start"),
+			Nearly(ShieldPct, WS2BossAbilities::BulwarkFraction(0) / WS2BossAbilities::BulwarkMaxFraction(0), 0.01f));
+
+		Crowd->UpdateNetSnapshot();
+		const auto FindRow = [Crowd](uint64 Life) -> const FWS2NetEnemy*
+		{
+			for (const FWS2NetEnemy& Row : Crowd->NetEnemies.Rows)
+			{
+				if (Row.Life == Life) return &Row;
+			}
+			return nullptr;
+		};
+		const FWS2NetEnemy* Row = FindRow(Enemy.Life);
+		if (TestNotNull(TEXT("boss row in the replicated snapshot"), Row))
+		{
+			TestTrue(TEXT("snapshot carries the active shield"), Row->ShieldPct > 0 && Row->ShieldPulseSerial == 0 && Row->ShieldBreakSerial == 0);
+		}
+
+		const float ShieldBeforePulse = ShieldPct;
+		Enemy.BossAbilityTimer = 0.f;
+		Enemy.FireTimer = 10.f;
+		Enemy.BossAttack.Reset();
+		Enemy.ActiveBossCharge.Reset();
+		Crowd->DrainBossAbilityAnnouncements(Announcements);
+		Crowd->UpdateBoss(Enemy, Slot, 0.01f, Player->GetArenaPos());
+		TestEqual(TEXT("bulwark pulse increments the visual pulse serial"), static_cast<int32>(Enemy.ShieldPulseSerial), 1);
+		Crowd->DrainBossAbilityAnnouncements(Announcements);
+		TestTrue(TEXT("pulse announces a cast"), Announcements.Num() >= 1 &&
+			Announcements.Last().Ability == EAbility::Bulwark && !Announcements.Last().bPhaseStart);
+		if (!Announcements.IsEmpty())
+		{
+			const FString CastToast = ToastText(Announcements.Last().Ability, Announcements.Last().bPhaseStart);
+			TestTrue(TEXT("cast toast has name and effect"),
+				CastToast.Contains(TEXT("SCHILDWALL")) && CastToast.Contains(TEXT("Schild absorbiert")) && CastToast.Contains(TEXT("Puls +6 %")));
+		}
+		TestTrue(TEXT("active ability shield fraction rises with the pulse"),
+			Crowd->GetActiveBossAbility(Key, Name, Effect, ShieldPct) && ShieldPct > ShieldBeforePulse + 0.1f);
+		Crowd->UpdateNetSnapshot();
+		Row = FindRow(Enemy.Life);
+		if (TestNotNull(TEXT("boss row after pulse"), Row))
+		{
+			TestTrue(TEXT("snapshot shield rises with the pulse"), Row->ShieldPct > 0 && Row->ShieldPulseSerial == 1);
+		}
+
+		const float ShieldToBreak = Enemy.Shield;
+		Crowd->DamageEnemy(Slot, ShieldToBreak + 1.f, false, FVector2D::ZeroVector, 0.f, FString(),
+			0.f, 0.f, 0.f, 0.f, true, EWS2WeaponStyle::Brass, nullptr, nullptr, false, FString(), 0.f);
+		TestTrue(TEXT("breaking the shield ends it before HP"), FMath::IsNearlyZero(Enemy.Shield, 0.01f));
+		TestEqual(TEXT("breaking the shield increments the break serial"), static_cast<int32>(Enemy.ShieldBreakSerial), 1);
+		Crowd->UpdateNetSnapshot();
+		Row = FindRow(Enemy.Life);
+		if (TestNotNull(TEXT("boss row after break"), Row))
+		{
+			TestTrue(TEXT("snapshot ends the shield and keeps the break serial"), Row->ShieldPct == 0 && Row->ShieldBreakSerial == 1);
+		}
+		TestTrue(TEXT("ability stays named after the shield breaks"), Crowd->GetActiveBossAbility(Key, Name, Effect, ShieldPct) &&
+			Name == TEXT("SCHILDWALL") && ShieldPct <= 0.001f);
+		TestTrue(TEXT("HUD hides the shield line at zero"), ShieldHudText(ShieldPct).IsEmpty());
+	}
+
+	// A phase transition ends an active shield and switches the HUD ability.
+	{
+		Crowd->ResetForRun();
+		PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
+		Player->Hp = Player->MaxHp;
+		Player->bDown = false;
+		Player->bInvulnerable = true;
+		const int32 PhaseSlot = Crowd->SpawnBoss(*Kochbrunnen, Center, 1.f, true, 1.f);
+		if (TestTrue(TEXT("kochbrunnen spawned"), Crowd->Enemies.IsValidIndex(PhaseSlot)))
+		{
+			AWS2Crowd::FEnemy& Target = Crowd->Enemies[PhaseSlot];
+			TestTrue(TEXT("kochbrunnen starts with a shield"), Target.Shield > 0.f);
+			Target.Hp = Target.MaxHp * Kochbrunnen->Phases[1].At - 0.5f;
+			Target.FireTimer = 10.f;
+			Target.BossAttack.Reset();
+			Target.ActiveBossCharge.Reset();
+			Crowd->UpdateEnemies(0.01f);
+			TestTrue(TEXT("phase change ends the old shield and records a break"),
+				Target.Shield <= 0.001f && Target.ShieldBreakSerial >= 1);
+			const EAbility NextAbility = Parse(Kochbrunnen->Phases[1].Ability);
+			FString Key, Name, Effect;
+			float ShieldPct = 1.f;
+			TestTrue(TEXT("phase change updates the active ability"), Crowd->GetActiveBossAbility(Key, Name, Effect, ShieldPct));
+			TestEqual(TEXT("phase change HUD name"), Name, FString(DisplayName(NextAbility)));
+			TestTrue(TEXT("non-bulwark phase has no shield percentage"), ShieldPct <= 0.001f);
+		}
+	}
+
+	// The replicated HUD state carries the ability name, effect and shield fraction.
+	{
+		Net->bBossAlive = true;
+		Net->BossAbilityName = TEXT("SCHILDWALL");
+		Net->BossAbilityEffect = TEXT("Schild absorbiert · Puls +6 %");
+		Net->BossShieldPct = 0.57f;
+		FWS2RunState Hud;
+		Net->BuildHudState(0, Hud);
+		TestEqual(TEXT("replicated HUD ability name"), Hud.BossAbilityName, FString(TEXT("SCHILDWALL")));
+		TestEqual(TEXT("replicated HUD ability effect"), Hud.BossAbilityEffect, FString(TEXT("Schild absorbiert · Puls +6 %")));
+		TestTrue(TEXT("replicated HUD shield fraction"), Nearly(Hud.BossShieldPct, 0.57f, 0.001f));
+	}
+
+	World->DestroyWorld(false);
+	return true;
+}
+
 #endif

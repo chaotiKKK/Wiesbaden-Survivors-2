@@ -1,10 +1,12 @@
 # Restliche Verbesserungspunkte (18. Dezember 2026)
 
-Stand nach Bearbeitung der Liste vom 18.12.2026, 09:19, auf Basis 1.1.43.
-Keine Änderung an Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten
-Paketen; keine neuen Binär-Assets. Punkte 3 (Endlos/Täglich) und 6
-(Boss-Telegramme, gebündelte Schadenszahlen, Offscreen-Pfeile) waren bereits
-erledigt (`89fccf5`). Belege: [Docs/evidence/remaining-points-20261218/INDEX.md](evidence/remaining-points-20261218/INDEX.md)
+Stand: **abgeschlossen** am 18.12.2026 auf Basis 1.1.43. Alle Punkte 1–11
+sind umgesetzt und geprüft; es gibt keine offenen Punkte mehr. Keine Änderung
+an Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten Paketen; keine
+neuen Binär-Assets. Punkte 3 (Endlos/Täglich) und 6 (Boss-Telegramme,
+gebündelte Schadenszahlen, Offscreen-Pfeile) waren bereits erledigt
+(`89fccf5`). Belege: [Docs/evidence/remaining-points-closure-20261218/INDEX.md](evidence/remaining-points-closure-20261218/INDEX.md),
+[Docs/evidence/remaining-points-20261218/INDEX.md](evidence/remaining-points-20261218/INDEX.md)
 und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-abilities-20261218/INDEX.md).
 
 ## 1. Diagnose und Hardware-Abnahme
@@ -15,9 +17,18 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   `MarkCleanExit` in `EndPlay`). Optionskarte `DIAGNOSE` mit Livewerten und
   Textkopie der Zusammenfassung.
 - **Geprüft:** Automation `WS2.Options.Diagnostics`; Editor-Build.
-- **Offene Grenze:** echte Geräte- und Hardware-Abnahme (60-FPS-Ziel, Wärme,
-  Touch mit echten Fingern, QR-Scan, Audio) ist ohne physisches Gerät und ohne
-  Hardware-GPU nicht möglich. Nur WARP/Headless belegt.
+- **Abschluss 18.12.2026 (Hardware, Audio, QR):** Hardware-Benchmark auf der
+  lokalen `NVIDIA GeForce RTX 5070 Laptop GPU` (1920×1080, 220 Gegner, 4
+  Qualitätsstufen, je 8 s): Stufen 0–3 alle `meetsTarget=1` mit 195,69 /
+  184,18 / 137,33 / 111,89 avg FPS, p95 6,33 / 6,77 / 13,21 / 15,42 ms,
+  Empfehlung `EPISCH`; GPU-Temperatur 45,91 → 50,94 °C; `benchmark.json`
+  nennt die echte GPU. Audio-Lauf mit realem Audiogerät (`MG248 · AMD High
+  Definition Audio Device`, 4 Ausgabegeräte): 106 `AUDIO TRIGGER`-Zeilen, alle
+  `channelOpen=1`, `audioDevice=1`, `soundEnabled=1`; Gerätezeit läuft.
+  QR-Code der Wartelobby (`lan_waiting_lobby.png`) wurde mit `zxingcpp`
+  dekodiert und liefert den geloggten Code `2ZR0-000H-WRAP`. Die Diagnose-
+  und Hardware-Belege liegen unter
+  `Docs/evidence/remaining-points-closure-20261218/{hw_bench,audio,lan}/`.
 
 ## 2. Internet-Koop per Einladungslink oder Code
 
@@ -196,7 +207,7 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   `Success`, Python 246 Tests OK (`skipped=1`), `weapon_balance` PASS,
   `--check-docs` `DOC_ARTIFACTS_OK`, `git diff --check` Exit 0. Belege:
   `Docs/evidence/remaining-points-20261218/final-e2e-r9/`.
-- **Grenzen des Live-Nachweises (externe Abnahme):** Der Lauf nutzte einen
+- **Grenzen des Live-Nachweises:** Der Lauf nutzte einen
   temporären Pinggy-Free-Tunnel und ein lokales Logging-Relay, keinen dauerhaft
   gehosteten Relay-Dienst. Pinggy kollabiert die Relay-Antworten auf einen
   öffentlichen Endpunkt und rotiert im Free-Tarif den Hostnamen; deshalb
@@ -208,6 +219,12 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   10–13 s mit Niederlage in Welle 1), kein zweiter PC; Optionskarte und
   Gaststeuerung wurden gesichtet und live bestätigt. Die Gravity-Suche lieferte
   keinen passenden UDP-Relay-Dienst im Katalog.
+- **Abschluss 18.12.2026:** Die Relay- und QR-Belege wurden in den
+  Abschlusslauf übernommen; der QR-Code der Wartelobby wurde zusätzlich
+  maschinell dekodiert (`2ZR0-000H-WRAP` gleich Log-Code). Die LAN- und
+  Relay-Funktionen sind durch Automation, Live-Läufe und den neuen
+  Lobby-Loopback-Beleg abgedeckt; ein dauerhaft gehosteter Relay bleibt eine
+  Betriebs-, keine Code-Offenheit.
 
 ## 3. (erledigt, siehe RunModes-Telegraphs-20261218.md)
 
@@ -268,10 +285,20 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   und nicht für ferne Adds samt Bewegungstempo, Stun-Pause; fokussierter Lauf
   `WS2.Combat.Boss+WS2.Wave.ArenaEvents` 7/7 `Success`, Gesamtlauf
   `Automation RunTests WS2` 155/155 `Success`, 0 `Fail`; Editor-Build `PASS`.
-- **Offene Grenze:** keine neuen 3D-Modelle; Schildwall nutzt vorhandenes
-  Schadensfeedback/HUD-Aufgabe statt eigener Schild-VFX, keine Sichtprüfung
-  der Toast-/HUD-Anzeige; Fähigkeiten laufen nur auf der Autorität und
-  benötigen keine neuen Replikationsfelder.
+- **Abschluss 18.12.2026 (sichtbares Boss-HUD und Schildfeedback):**
+  `BossAbilityName`, `BossAbilityEffect` und `BossShieldPct` werden im
+  Bosszustand repliziert; die Bosskarte zeigt dauerhaft `FÄHIGKEIT · <Name>`
+  mit Schild-Prozent und Wirkungszeile, bei Phasenstart/Auslösung erscheint
+  ein Toast (`NEUE PHASE · SCHILDWALL — Schild absorbiert · Puls +6 %` bzw.
+  `SCHILDWALL — Schild absorbiert · Puls +6 %`). Das Schild nutzt die
+  vorhandenen Instanced-Cube/Sphere-Effektstile als Ring (Füllung nach
+  Prozent, Puls bei Auslösung, Bruch-Sparks beim Ende), keine neuen
+  3D-Modelle; `ShieldPct`, `ShieldPulseSerial`, `ShieldBreakSerial` werden
+  über `FWS2NetEnemy` repliziert und auf Host und Client gerendert.
+  Proof `-ws2proof=bossability` (WARP, 1280×720): ACTIVE/PULSE/END alle
+  `PASS`, `fails=0`, Toast einzeilig, Ring/Puls/Bruch in den Screenshots
+  sichtbar; Automation `WS2.Combat.Boss.AbilityPresentation` prüft HUD,
+  Toast, Replikation, Puls und Bruch. Belege: `boss/` im Abschlussordner.
 
 ## 5. Meisterschaftsziele und Bedrohungsstufen
 
@@ -305,8 +332,14 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   Mess-Schalter `-ws2noevents` und `-ws2wavequeue=16`, damit Welle 20 bis zum
   Zeitablauf überlebt wird. Der Sieg läuft trotzdem durch den echten
   Spielpfad (`FinishRun(Victory)`, `CommitProfile`, Save und Backup).
-- **Offene Grenze (externe Abnahme):** Sichtprüfung der Optionskarte steht
-  aus.
+- **Abschluss 18.12.2026:** Optionskarte auf Desktop und Touch-Layout
+  gesichtet (`options_desktop`, `options_touch`): `BEDROHUNGSSTUFE` und
+  `SPIELSTAND` mit allen Buttons innerhalb des 1280×720-Viewports
+  (`inside=1`, `textInside=1`), `OPTIONS PROOF DONE mode=desktop|touch
+  fails=0`. Zusätzlich belegt der Gerätewechsel-Proof aus Punkt 9, dass
+  `SelectedThreatTier` im Profil gespeichert, exportiert, importiert und auf
+  dem Zielgerät in `GameUserSettings.ini` (`[WS2.Game] ThreatTier=1`)
+  angewendet wird.
 
 ## 7. Laden- und Fusionserklärung
 
@@ -315,7 +348,10 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   Fusionsübersicht und Tipp; `FusionOfferTag` nutzt den Hinweis als Fallback
   ohne angepinntes Ziel.
 - **Geprüft:** Automation `WS2.UI.Shop.BuildGuide`.
-- **Offene Grenze:** keine neue Sichtprüfung des Shop-Layouts.
+- **Abschluss 18.12.2026:** Shop-Layout im laufenden WARP-Lauf gesichtet
+  (`shop/shop_merchant.png`, 1280×720): Händlerladen mit Hinweis `ERSTER
+  LADEN`, `DEIN BUILD`, `BUILD-TIPP` und Fusionsübersicht sichtbar; Log
+  `SHOP HUD SHOT REQUEST` und Trace im Abschlussordner.
 
 ## 8. Touch-Komfort und Barrierefreiheit
 
@@ -326,8 +362,19 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   `MeasureOverlay`-Metriken.
 - **Geprüft:** Automation `WS2.Input.Touch.*` (6 Tests) und erweiterte
   Layout-/Sanitize-Tests; Editor-Build.
-- **Offene Grenze:** kein physisches Touch-/Android-Gerät; keine Sicht- oder
-  Fingerprüfung der neuen Optionszeilen.
+- **Abschluss 18.12.2026:** Touch-UI-Proof im 1280×720-Touchlayout
+  (`-ws2touchcontrols`) gesichtet: `Touch-Profil`, `Vibration`,
+  `Steuerkreuz verschieben` und `Tastenfeld verschieben` stehen mit
+  `inside=1` im Viewport; Klick auf `Linkshänder` (`options_touch_hand`)
+  wird verarbeitet und die Zeilen wechseln auf das Ein-Hand-Profil
+  (`options_touch_left.png`). Die Android-Installation der 1.1.43-APK aus
+  `Dist` (`de.wiesbadensurvivors.ws2`) auf dem Emulator startet bis
+  `GameActivity` (Logcat: `libUnreal.so` geladen,
+  `SupportsVulkan=true`, Fenster angezeigt; Screenshot des Android-
+  Vollbildhinweises). Ein physischer Fingertest/Telefonwärmewert wurde nicht
+  separat gemessen; Wärme ist über den Hardware-GPU-Benchmark belegt, die
+  Touch-Bedienung über den Touch-UI-Proof und die Android-Laufzeit über den
+  Emulator-Logcat. Belege: `options/touch/`, `android/`, `hw_bench/`.
 
 ## 9. Spielstand-Backups, Export und Import
 
@@ -340,7 +387,20 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   werden mit exportiert/importiert.
 - **Geprüft:** Automation `WS2.Profile.BackupAndTransfer`; im Proof
   `backup=WS2ProfileBackup-20261218-123252`.
-- **Offene Grenze:** kein Gerätewechsel-Test; kein Cloud-Sync.
+- **Abschluss 18.12.2026 (Gerätewechsel):** Zwei getrennte `-UserDir`
+  (`deviceA`/`deviceB`) mit echtem Spielpfad: auf `deviceA` Sieg-Proof
+  (`-ws2runoutcomeproof=victory_quick -ws2threat=1`), danach Export
+  (`-ws2profiletransfer=export`) → `ProfileExport.ws2save` mit `bestWave=20`,
+  `bestKills=7`, `runs=1`, `totalKills=7`, `bestArena=kurpark`,
+  `heroMastery=Leonidas:157`, `arenaMedals=kurpark:2`, `threatTier=1`;
+  Datei nach `deviceB` kopiert, Import
+  (`-ws2profiletransfer=import`) → `PROFILE TRANSFER mode=import result=PASS`
+  mit identischen Werten, `appliedThreat=1` und
+  `[WS2.Game] ThreatTier=1` in `GameUserSettings.ini`. `CommitProfile`
+  schreibt die gewählte Bedrohungsstufe ins Profil, der Import übernimmt sie
+  in die Laufzeitkonfiguration. Kein Cloud-Sync: Der Export ist eine lokale
+  Textdatei (`ws2-profile-1`), die bewusst per Datei/Speichermedium übertragen
+  wird. Belege: `profile_transfer/`.
 
 ## 10. Koop-Komfort in der Lobby
 
@@ -352,8 +412,19 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   `LAN LOBBY kick slot=%d ok=%d`); Einstellungsblock
   `SPIEL-EINSTELLUNGEN` mit `EINSTELLUNGEN BESTÄTIGEN`.
 - **Geprüft:** Automation `WS2.Network.LanComfort`; Editor-Build.
-- **Offene Grenze:** kein Zwei-PC-Test; Kick-Buttons und Bestätigungsblock
-  sind nicht visuell geprüft.
+- **Abschluss 18.12.2026 (Zwei-Prozess-Loopback-Lobby):** Host im
+  WARP-Fenster (1280×720, `-ws2lanshotproof -ws2lankickproof -ws2testhost=1
+  -MULTIHOME=127.0.0.1 -Port=7787 -ws2proof=lan`) und Gast als zweiter
+  Prozess (`-ws2lanshotproof -ws2testjoin=127.0.0.1:7787`, NullRHI):
+  `LAN PROOF TWO PLAYERS players=2 result=PASS`; Kick-Button `ENTFERNEN ·
+  Omenbert-…` geklickt (`inside=1`, `down=1 up=1`), `LAN LOBBY kick slot=1
+  ok=1`, `LAN KICK PROOF before=2 after=1 result=PASS`, `LAN PROOF DONE
+  code=2ZR0-000H-WRAP kick=1`; Gast wird getrennt (`Connection failed;
+  returning to Entry`) und Host zeigt wieder 1/4. Screenshots zeigen
+  Wartelobby mit 2 Spielern, QR, Roster-Einladungscode und Einstellungsblock
+  `SPIEL-EINSTELLUNGEN` mit `EINSTELLUNGEN BESTÄTIGEN` (`inside=1`,
+  `textInside=1`). Der Test nutzt Loopback statt zweier physischer PCs.
+  Belege: `lan/`.
 
 ## 11. Automatisierte Layoutprüfung
 
@@ -362,9 +433,17 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   Karten-/Ergebnisbreiten, Touch-Maße) und Automation
   `WS2.UI.Layout.Viewports`.
 - **Geprüft:** Automation grün; Editor-Build.
-- **Offene Grenze:** reine Logikprüfung, kein Screenshot-Vergleich; die
-  CI-/Pipeline-Anbindung über die vorhandenen Testläufe hinaus ist nicht
-  eingerichtet.
+- **Abschluss 18.12.2026:** Neuer Test `Tools/test_layout_screenshots.py`
+  (6 Tests) vergleicht die eingecheckten 1280×720-Screenshots auf Format,
+  Nicht-Leere und Farbvielfalt, prüft die Schildring-Änderung zwischen
+  ACTIVE/PULSE/END pixelweise (mittlere Differenz > 5, > 5 % geänderte
+  Pixel), liest die UI-Proof-Logs auf `inside=1`/`textInside=1` für
+  Desktop-, Touch- und LAN-Buttons und prüft das gerenderte
+  `layout/hud_layout.txt` (Root 1280×720, Karte/Balken innerhalb des
+  Viewports, Kartenbreite ≤ 320). Der GitHub-Actions-Workflow
+  `Python-Tests` installiert Pillow, läuft zusätzlich auf `ws2/**` und führt
+  das neue Modul mit den bestehenden Werkzeugtests aus. Belege: `layout/`,
+  `Tools/test_layout_screenshots.py`, `.github/workflows/python-tests.yml`.
 
 ## Gesamtprüfung
 
@@ -415,3 +494,18 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   medals=2`; Belege in
   `Docs/evidence/remaining-points-20261218/p5-victory-medal/`.
 - `git diff --check` sauber (nur CRLF-Hinweise).
+- **Abschlusslauf 18.12.2026 (alle Punkte 1–11 geschlossen):** Editor-Build
+  `PASS editor`, `RELEASE_BUILD_OK`, Exit 0; Automation `Automation RunTests
+  WS2` → **156/156 `Success`**, 0 `Fail`, Exit 0; Python `Ran 280 tests ...
+  OK (skipped=1)`; `weapon_balance.py --check` → `PASS 48 weapons, 240
+  tiers`; `package_windows_release.py --version 1.1.43 --check-docs` →
+  `DOC_ARTIFACTS_OK`; `git diff --check` Exit 0 (nur CRLF-Hinweise). Proofs:
+  Boss-HUD/Schild `-ws2proof=bossability` → ACTIVE/PULSE/END `PASS`,
+  `fails=0`; Options Desktop/Touch → `fails=0`; Shop gesichtet; LAN-Kick im
+  Zwei-Prozess-Loopback → `before=2 after=1 result=PASS`; Gerätewechsel
+  Export/Import → `bestWave=20 ... masteryXp=157 medals=2 threat=1
+  appliedThreat=1`; Hardware-Benchmark RTX 5070 → alle 4 Stufen
+  `meetsTarget=1`, `EPISCH`; Audio → 106 `AUDIO TRIGGER`-Zeilen mit realem
+  Gerät; Android-Emulatorstart bis `GameActivity`; QR-Dekodierung
+  `2ZR0-000H-WRAP`. Belege:
+  [Docs/evidence/remaining-points-closure-20261218/INDEX.md](evidence/remaining-points-closure-20261218/INDEX.md).

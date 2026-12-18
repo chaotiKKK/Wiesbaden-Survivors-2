@@ -71,6 +71,40 @@ namespace WS2BossAbilities
 			|| Ability == EAbility::Blink || Ability == EAbility::Rally;
 	}
 
+	/** One-line player-facing effect shown in the boss HUD and in cast toasts. */
+	inline const TCHAR* EffectText(EAbility Ability)
+	{
+		switch (Ability)
+		{
+		case EAbility::Bulwark: return TEXT("Schild absorbiert · Puls +6 %");
+		case EAbility::Mend: return TEXT("Heilt Boss und Gegner im Umkreis");
+		case EAbility::Blink: return TEXT("Springt auf die Spielerflanke · Angriff verzögert");
+		case EAbility::Rally: return TEXT("Beschleunigt Gegner in der Nähe");
+		default: return TEXT("");
+		}
+	}
+
+	/** HUD/toast line with ability name and effect; bPhaseStart marks the phase introduction. */
+	inline FString ToastText(EAbility Ability, bool bPhaseStart)
+	{
+		if (!IsSupported(Ability))
+		{
+			return FString();
+		}
+		return bPhaseStart
+			? FString::Printf(TEXT("NEUE PHASE · %s — %s"), DisplayName(Ability), EffectText(Ability))
+			: FString::Printf(TEXT("%s — %s"), DisplayName(Ability), EffectText(Ability));
+	}
+
+	inline FString ShieldHudText(float Fraction)
+	{
+		if (Fraction <= 0.f)
+		{
+			return FString();
+		}
+		return FString::Printf(TEXT("SCHILD %d %%"), FMath::Clamp(FMath::RoundToInt(Fraction * 100.f), 1, 100));
+	}
+
 	inline float Cooldown(EAbility Ability, int32 PhaseIndex)
 	{
 		const float Scale = 1.f - 0.07f * FMath::Clamp(PhaseIndex, 0, 2);

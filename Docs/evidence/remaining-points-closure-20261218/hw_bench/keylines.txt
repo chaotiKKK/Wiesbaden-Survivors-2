@@ -1,0 +1,13 @@
+[2026.12.18-18.41.45:464][  1]LogWS2: Display: WS2 BENCHMARK STAGE START tier=0 quality=NIEDRIG density=MINIMAL enemies=220 seconds=8
+[2026.12.18-18.41.53:943][627]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=0 avgFps=195.69 p95Ms=6.33 minFps=15.15 frames=1567 meetsTarget=1
+[2026.12.18-18.41.53:962][627]LogWS2: Display: WS2 BENCHMARK STAGE START tier=1 quality=MITTEL density=REDUZIERT enemies=220 seconds=8
+[2026.12.18-18.42.02:443][198]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=1 avgFps=184.18 p95Ms=6.77 minFps=48.15 frames=1474 meetsTarget=1
+[2026.12.18-18.42.02:460][198]LogWS2: Display: WS2 BENCHMARK STAGE START tier=2 quality=HOCH density=VOLL enemies=220 seconds=8
+[2026.12.18-18.42.10:951][394]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=2 avgFps=137.33 p95Ms=13.21 minFps=13.96 frames=1100 meetsTarget=1
+[2026.12.18-18.42.10:982][394]LogWS2: Display: WS2 BENCHMARK STAGE START tier=3 quality=EPISCH density=VOLL enemies=220 seconds=8
+[2026.12.18-18.42.19:457][327]LogWS2: Display: WS2 BENCHMARK STAGE DONE tier=3 avgFps=111.89 p95Ms=15.42 minFps=31.59 frames=896 meetsTarget=1
+[2026.12.18-18.42.19:458][327]LogWS2: Display: WS2 BENCHMARK COMPLETE recommendedTier=3 targetFps=60 stages=4 -> Saved/WS2/benchmark.json
+GPU vorher:
+45.91, 0 %, NVIDIA GeForce RTX 5070 Laptop GPU
+GPU nachher:
+50.94, 0 %, NVIDIA GeForce RTX 5070 Laptop GPU

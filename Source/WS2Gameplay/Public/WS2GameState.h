@@ -232,6 +232,16 @@ public:
 	FString BossCounter;
 
 	UPROPERTY(Replicated)
+	FString BossAbilityName;
+
+	UPROPERTY(Replicated)
+	FString BossAbilityEffect;
+
+	/** Remaining bulwark shield as a fraction of its phase cap, 0 when no shield lives. */
+	UPROPERTY(Replicated)
+	float BossShieldPct = 0.f;
+
+	UPROPERTY(Replicated)
 	FName BossArenaState;
 
 	UPROPERTY(Replicated)

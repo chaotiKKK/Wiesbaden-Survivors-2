@@ -2,7 +2,7 @@ name: Python-Tests
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'ws2/**']
   pull_request:
   workflow_dispatch:
 
@@ -27,5 +27,8 @@ jobs:
         with:
           python-version: '3.14'
 
-      - name: Asset-, Release- und LAN-Werkzeuge prüfen
-        run: python -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_lan_tools Tools.test_lan_lobby_proof
+      - name: Pillow für Screenshot-Vergleiche installieren
+        run: python -m pip install pillow
+
+      - name: Asset-, Release-, LAN- und Layout-Werkzeuge prüfen
+        run: python -B -m unittest -v Tools.test_asset_pipeline Tools.test_release_flow Tools.test_lan_tools Tools.test_lan_lobby_proof Tools.test_layout_screenshots

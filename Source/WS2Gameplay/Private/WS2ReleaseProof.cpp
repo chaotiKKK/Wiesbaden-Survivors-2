@@ -71,7 +71,7 @@ namespace
 void AWS2Crowd::StepReleaseProof()
 {
 	const FString& Mode = ReleaseProofMode();
-	if (Mode != TEXT("boss") && Mode != TEXT("summoner") && Mode != TEXT("status"))
+	if (Mode != TEXT("boss") && Mode != TEXT("summoner") && Mode != TEXT("status") && Mode != TEXT("bossability"))
 	{
 		return;
 	}
@@ -223,6 +223,239 @@ void AWS2Crowd::StepReleaseProof()
 			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 		}
 		return;
+	}
+
+	if (Mode == TEXT("bossability"))
+	{
+		struct FBossAbilityProof
+		{
+			bool bSetup = false;
+			int32 Stage = 0;
+			int32 Slot = INDEX_NONE;
+			int32 Fails = 0;
+			double FirstSeenReal = 0.0;
+			double At = 0.0;
+			double DoneAt = 0.0;
+			uint16 SerialBefore = 0;
+			float PctBeforePulse = 0.f;
+			double CastReal = 0.0;
+			FString ProofDir;
+		};
+		static FBossAbilityProof Proof;
+		const double RealNow = FPlatformTime::Seconds();
+		if (Proof.FirstSeenReal == 0.0)
+		{
+			Proof.FirstSeenReal = RealNow;
+			if (!FParse::Value(FCommandLine::Get(), TEXT("ws2proofdir="), Proof.ProofDir) || Proof.ProofDir.IsEmpty())
+			{
+				TraceReleaseProof(TEXT("BOSS ABILITY PROOF FAIL reason=missing_proof_dir"));
+				Proof.Stage = 99;
+				Proof.DoneAt = RealNow + 0.5;
+			}
+			else
+			{
+				Proof.ProofDir = FPaths::ConvertRelativePathToFull(Proof.ProofDir);
+			}
+		}
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 99 && RealNow >= Proof.DoneAt)
+			{
+				Proof.Stage = 100;
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		if (!Proof.bSetup)
+		{
+			if (RealNow < Proof.FirstSeenReal + 7.0)
+			{
+				return;
+			}
+			const WS2::FBossDef* BulwarkBoss = WS2::FDatabase::Get().FindBoss(TEXT("kurhaus"));
+			if (!BulwarkBoss)
+			{
+				TraceReleaseProof(TEXT("BOSS ABILITY PROOF FAIL reason=missing_boss"));
+				Proof.Stage = 99;
+				Proof.DoneAt = RealNow + 0.5;
+				return;
+			}
+			Proof.bSetup = true;
+			Director->SetComponentTickEnabled(false);
+			ClearAll();
+			BossRuntimes.Reset();
+			FVector2D Anchor = Target->GetArenaPos();
+			if (!FindReleaseProofAnchor(*Arena, 300.f, Anchor))
+			{
+				Anchor = Target->GetArenaPos();
+			}
+			Anchor = Arena->ClampToBounds(Anchor, Target->GetRadius());
+			Arena->ResolveCircle(Anchor, Target->GetRadius());
+			MoveProofPawnTo(*Arena, *Target, Anchor);
+			FVector2D SpawnPos = Anchor + FVector2D(-90.f, 0.f);
+			Arena->ResolveCircle(SpawnPos, FMath::Max(140.f, BulwarkBoss->Radius * 1.6f));
+			Proof.Slot = SpawnBoss(*BulwarkBoss, SpawnPos, 1.f, true, 1.f);
+			if (!Enemies.IsValidIndex(Proof.Slot))
+			{
+				TraceReleaseProof(TEXT("BOSS ABILITY PROOF FAIL reason=spawn_failed"));
+				Proof.Stage = 99;
+				Proof.DoneAt = RealNow + 0.5;
+				return;
+			}
+			FEnemy& Enemy = Enemies[Proof.Slot];
+			Enemy.Speed = 0.f;
+			Enemy.FireTimer = 999.f;
+			Enemy.BossAbilityTimer = 999.f;
+			TraceReleaseProof(FString::Printf(
+				TEXT("BOSS ABILITY PROOF SETUP result=PASS slot=%d anchor=(%.1f,%.1f) boss=(%.1f,%.1f) bossId=%s shield=%.1f maxShield=%.1f dir=%s"),
+				Proof.Slot, Anchor.X, Anchor.Y, SpawnPos.X, SpawnPos.Y, *BulwarkBoss->Id, Enemy.Shield, Enemy.MaxShield, *Proof.ProofDir));
+			Proof.Stage = 1;
+			Proof.At = RealNow + 0.90;
+			return;
+		}
+		if (!Enemies.IsValidIndex(Proof.Slot))
+		{
+			TraceReleaseProof(TEXT("BOSS ABILITY PROOF FAIL reason=boss_lost"));
+			Proof.Stage = 99;
+			Proof.DoneAt = RealNow + 0.5;
+			return;
+		}
+		const auto RequestShot = [&](const TCHAR* FileName)
+		{
+			const FString Path = FPaths::Combine(Proof.ProofDir, FileName);
+			IFileManager::Get().MakeDirectory(*Proof.ProofDir, true);
+			FScreenshotRequest::RequestScreenshot(Path, true, false);
+			TraceReleaseProof(FString::Printf(TEXT("BOSS ABILITY PROOF SHOT file=%s path=%s"), FileName, *Path));
+		};
+		const auto LayerCount = [this](int32 Index) -> int32
+		{
+			return BossShieldLayers.IsValidIndex(Index) && BossShieldLayers[Index] ? BossShieldLayers[Index]->GetInstanceCount() : -1;
+		};
+		const AWS2GameState* Net = World->GetGameState<AWS2GameState>();
+		const bool bShotBusy = FScreenshotRequest::IsScreenshotRequested();
+		FEnemy& Enemy = Enemies[Proof.Slot];
+		switch (Proof.Stage)
+		{
+		case 1:
+			if (RealNow < Proof.At || bShotBusy)
+			{
+				return;
+			}
+			{
+				const bool bActive = Enemy.Shield > 0.f && Net && Net->bBossAlive &&
+					Net->BossAbilityName == TEXT("SCHILDWALL") && !Net->BossAbilityEffect.IsEmpty() &&
+					Net->BossShieldPct > 0.f && Net->Toast.Contains(TEXT("SCHILDWALL")) &&
+					Net->Toast.Contains(TEXT("Schild absorbiert"));
+				if (!bActive) ++Proof.Fails;
+				TraceReleaseProof(FString::Printf(
+					TEXT("BOSS ABILITY PROOF ACTIVE result=%s boss=%s ability=%s shieldPct=%.2f toast=\"%s\" effect=\"%s\" shield=%.1f maxShield=%.1f ring=%d fill=%d pulse=%d sparks=%d"),
+					bActive ? TEXT("PASS") : TEXT("FAIL"), Net ? *Net->BossName : TEXT(""), Net ? *Net->BossAbilityName : TEXT(""),
+					Net ? Net->BossShieldPct : 0.f, Net ? *Net->Toast : TEXT(""), Net ? *Net->BossAbilityEffect : TEXT(""),
+					Enemy.Shield, Enemy.MaxShield, LayerCount(0), LayerCount(1), LayerCount(2), LayerCount(3)));
+			}
+			RequestShot(TEXT("bossability_active.png"));
+			Proof.At = RealNow + 0.50;
+			Proof.Stage = 2;
+			return;
+		case 2:
+			if (RealNow < Proof.At || bShotBusy)
+			{
+				return;
+			}
+			Proof.PctBeforePulse = Net ? Net->BossShieldPct : 0.f;
+			Proof.SerialBefore = Enemy.ShieldPulseSerial;
+			Enemy.BossAbilityTimer = 0.f;
+			Enemy.FireTimer = 999.f;
+			Enemy.BossAttack.Reset();
+			Enemy.ActiveBossCharge.Reset();
+			Proof.Stage = 3;
+			Proof.CastReal = 0.0;
+			return;
+		case 3:
+			if (Enemy.ShieldPulseSerial == Proof.SerialBefore)
+			{
+				if (RealNow > Proof.FirstSeenReal + 25.0)
+				{
+					++Proof.Fails;
+					TraceReleaseProof(TEXT("BOSS ABILITY PROOF PULSE FAIL reason=no_cast"));
+					Proof.Stage = 99;
+					Proof.DoneAt = RealNow + 0.5;
+				}
+				return;
+			}
+			if (Proof.CastReal == 0.0)
+			{
+				Proof.CastReal = RealNow;
+			}
+			if (RealNow < Proof.CastReal + 0.16 || bShotBusy)
+			{
+				return;
+			}
+			{
+				const bool bPulseOk = Net && Net->BossShieldPct > Proof.PctBeforePulse &&
+					Net->Toast.Contains(TEXT("SCHILDWALL")) && Net->Toast.Contains(TEXT("Schild absorbiert")) &&
+					Net->Toast.Contains(TEXT("Puls +6 %")) && LayerCount(2) > 0;
+				if (!bPulseOk) ++Proof.Fails;
+				TraceReleaseProof(FString::Printf(
+					TEXT("BOSS ABILITY PROOF PULSE result=%s pulseSerial=%d shieldPct=%.2f beforePct=%.2f toast=\"%s\" shield=%.1f maxShield=%.1f ring=%d fill=%d pulse=%d sparks=%d"),
+					bPulseOk ? TEXT("PASS") : TEXT("FAIL"), static_cast<int32>(Enemy.ShieldPulseSerial),
+					Net ? Net->BossShieldPct : 0.f, Proof.PctBeforePulse, Net ? *Net->Toast : TEXT(""),
+					Enemy.Shield, Enemy.MaxShield, LayerCount(0), LayerCount(1), LayerCount(2), LayerCount(3)));
+			}
+			RequestShot(TEXT("bossability_pulse.png"));
+			Proof.At = RealNow + 0.50;
+			Proof.Stage = 4;
+			return;
+		case 4:
+			if (RealNow < Proof.At || bShotBusy)
+			{
+				return;
+			}
+			{
+				Proof.SerialBefore = Enemy.ShieldBreakSerial;
+				Enemy.BossAbilityTimer = 999.f;
+				Enemy.FireTimer = 999.f;
+				Enemy.BossAttack.Reset();
+				Enemy.ActiveBossCharge.Reset();
+				const float BreakDamage = Enemy.Shield + 1.f;
+				DamageEnemy(Proof.Slot, BreakDamage, false, FVector2D::ZeroVector, 0.f, FString(),
+					0.f, 0.f, 0.f, 0.f, true, EWS2WeaponStyle::Brass, nullptr, nullptr, false, FString(), 0.f);
+			}
+			Proof.CastReal = RealNow;
+			Proof.Stage = 5;
+			return;
+		case 5:
+			if (RealNow < Proof.CastReal + 0.20 || bShotBusy)
+			{
+				return;
+			}
+			{
+				const bool bEndOk = Enemy.Shield <= 0.001f && Enemy.ShieldBreakSerial > Proof.SerialBefore &&
+					Net && Net->BossShieldPct <= 0.001f && LayerCount(1) == 0 && LayerCount(2) > 0;
+				if (!bEndOk) ++Proof.Fails;
+				TraceReleaseProof(FString::Printf(
+					TEXT("BOSS ABILITY PROOF END result=%s breakSerial=%d shield=%.2f shieldPct=%.2f ability=%s toast=\"%s\" ring=%d fill=%d pulse=%d sparks=%d"),
+					bEndOk ? TEXT("PASS") : TEXT("FAIL"), static_cast<int32>(Enemy.ShieldBreakSerial), Enemy.Shield,
+					Net ? Net->BossShieldPct : 0.f, Net ? *Net->BossAbilityName : TEXT(""), Net ? *Net->Toast : TEXT(""),
+					LayerCount(0), LayerCount(1), LayerCount(2), LayerCount(3)));
+			}
+			RequestShot(TEXT("bossability_end.png"));
+			Proof.At = RealNow + 0.50;
+			Proof.Stage = 6;
+			return;
+		case 6:
+			if (RealNow < Proof.At || bShotBusy)
+			{
+				return;
+			}
+			TraceReleaseProof(FString::Printf(TEXT("BOSS ABILITY PROOF RESULT result=%s fails=%d"),
+				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
+			Proof.Stage = 99;
+			Proof.DoneAt = RealNow + 0.45;
+			return;
+		default:
+			return;
+		}
 	}
 
 	if (Mode == TEXT("summoner"))

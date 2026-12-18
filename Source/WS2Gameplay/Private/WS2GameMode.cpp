@@ -26,9 +26,11 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "RHIGlobals.h"
 #include "UnrealClient.h"
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
@@ -1317,6 +1319,7 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 	}
 
 	TickWeaponAudioProof(RealTime);
+	TickProfileTransferProof(RealTime);
 	TickWeaponProjectileProof(RealTime);
 	TickReloadProof(RealTime);
 	WeaponRateProof.Tick(*this, RealTime);
@@ -1489,6 +1492,22 @@ void AWS2GameMode::NetVerifyTick(float RealTime)
 
 void AWS2GameMode::UpdateState(float DeltaSeconds)
 {
+	if (Crowd)
+	{
+		TArray<AWS2Crowd::FBossAbilityAnnouncement> Announcements;
+		Crowd->DrainBossAbilityAnnouncements(Announcements);
+		for (const AWS2Crowd::FBossAbilityAnnouncement& Event : Announcements)
+		{
+			const FString Line = WS2BossAbilities::ToastText(Event.Ability, Event.bPhaseStart);
+			if (!Line.IsEmpty())
+			{
+				AddToast(Line, 3.2f);
+				WS2PackageTrace::Write(FString::Printf(
+					TEXT("BOSS ABILITY TOAST phaseStart=%d ability=%s phase=%d text=%s"),
+					Event.bPhaseStart ? 1 : 0, WS2BossAbilities::Key(Event.Ability), Event.PhaseIndex + 1, *Line));
+			}
+		}
+	}
 	if (PlayerPawn)
 	{
 		PlayerPawn->bInvulnerable = InvulnRequest > 0 || CVarInvulnerable.GetValueOnGameThread() > 0;
@@ -1547,12 +1566,25 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		State.BossPhase = bNamedBoss ? Crowd->GetActiveBossPhase() + 1 : 0;
 		State.BossTask.Reset();
 		State.BossCounter.Reset();
+		State.BossAbilityName.Reset();
+		State.BossAbilityEffect.Reset();
+		State.BossShieldPct = 0.f;
 		State.BossArenaName.Reset();
 		State.BossArenaEffect.Reset();
 		State.BossArenaCode.Reset();
 		if (bNamedBoss)
 		{
 			Crowd->GetActiveBossTask(State.BossTask, State.BossCounter);
+			{
+				FString AbilityKey, AbilityName, AbilityEffect;
+				float ShieldPct = 0.f;
+				if (Crowd->GetActiveBossAbility(AbilityKey, AbilityName, AbilityEffect, ShieldPct))
+				{
+					State.BossAbilityName = AbilityName;
+					State.BossAbilityEffect = AbilityEffect;
+					State.BossShieldPct = ShieldPct;
+				}
+			}
 			FString ArenaState, ArenaLabel, AddAIRole;
 			if (Crowd->GetActiveBossArenaInfo(ArenaState, ArenaLabel, AddAIRole))
 			{
@@ -1690,6 +1722,9 @@ void AWS2GameMode::UpdateNetState()
 	NetState->BossPhase = State.BossPhase;
 	NetState->BossTask = State.BossTask;
 	NetState->BossCounter = State.BossCounter;
+	NetState->BossAbilityName = State.BossAbilityName;
+	NetState->BossAbilityEffect = State.BossAbilityEffect;
+	NetState->BossShieldPct = State.BossShieldPct;
 	NetState->BossArenaName = State.BossArenaName;
 	NetState->ArenaName = State.ArenaName;
 	NetState->ArenaMods = State.ArenaMods;
@@ -2682,6 +2717,91 @@ void AWS2GameMode::LogPerformance(float RealTime)
 	}
 }
 
+void AWS2GameMode::TickProfileTransferProof(float RealTime)
+{
+	static const int32 Mode = []()
+	{
+		FString Value;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("ws2profiletransfer="), Value))
+		{
+			return 0;
+		}
+		if (Value.Equals(TEXT("export"), ESearchCase::IgnoreCase)) return 1;
+		if (Value.Equals(TEXT("import"), ESearchCase::IgnoreCase)) return 2;
+		return 0;
+	}();
+	static bool bDone = false;
+	static double StartReal = 0.0;
+	if (Mode == 0 || bDone || !bRunStarted)
+	{
+		return;
+	}
+	const double RealNow = FPlatformTime::Seconds();
+	if (StartReal == 0.0)
+	{
+		StartReal = RealNow;
+		return;
+	}
+	if (RealNow < StartReal + 1.5)
+	{
+		return;
+	}
+	bDone = true;
+	FString Message;
+	bool bOk = false;
+	FWS2ProfileSnapshot Snapshot;
+	if (Mode == 1)
+	{
+		bOk = ExportProfileBackup(Message);
+		if (bOk)
+		{
+			FString Error;
+			bOk = WS2ProfileBackup::ImportSnapshotFromFile(WS2ProfileBackup::DefaultExportPath(), Snapshot, Error);
+			if (!bOk)
+			{
+				Message += TEXT(" | readback: ") + Error;
+			}
+		}
+	}
+	else
+	{
+		bOk = ImportProfileBackup(Message);
+		if (UWS2SaveGame* Stored = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0)))
+		{
+			Snapshot = FWS2ProfileSnapshot::FromSaveGame(*Stored);
+		}
+		else
+		{
+			bOk = false;
+			Message += TEXT(" | reload: slot missing");
+		}
+	}
+	int32 MasterySum = 0;
+	for (const TPair<FString, int32>& Entry : Snapshot.HeroMasteryXp)
+	{
+		MasterySum += Entry.Value;
+	}
+	int32 MedalSum = 0;
+	for (const TPair<FString, int32>& Entry : Snapshot.ArenaMedals)
+	{
+		MedalSum += Entry.Value;
+	}
+	int32 AppliedThreat = Snapshot.SelectedThreatTier;
+	if (Mode == 2 && GConfig)
+	{
+		GConfig->GetInt(TEXT("WS2.Game"), TEXT("ThreatTier"), AppliedThreat, GGameUserSettingsIni);
+		bOk = bOk && AppliedThreat == Snapshot.SelectedThreatTier;
+	}
+	const FString Line = FString::Printf(
+		TEXT("PROFILE TRANSFER mode=%s result=%s message=\"%s\" path=%s bestWave=%d bestKills=%d runs=%d totalKills=%d arena=%s masteryXp=%d medals=%d threat=%d appliedThreat=%d"),
+		Mode == 1 ? TEXT("export") : TEXT("import"), bOk ? TEXT("PASS") : TEXT("FAIL"), *Message,
+		*WS2ProfileBackup::DefaultExportPath(), Snapshot.BestWave, Snapshot.BestKills, Snapshot.Runs, Snapshot.TotalKills,
+		*Snapshot.BestArena, MasterySum, MedalSum, Snapshot.SelectedThreatTier, AppliedThreat);
+	UE_LOG(LogWS2, Display, TEXT("%s"), *Line);
+	WS2PackageTrace::Write(Line);
+	UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+}
+
 void AWS2GameMode::TickBenchmark(float RealTime)
 {
 	if (!bBenchmark || bBenchmarkFinished || !bRunStarted)
@@ -2758,9 +2878,15 @@ void AWS2GameMode::TickBenchmark(float RealTime)
 
 	const int32 RecommendedTier = WS2Benchmark::RecommendTier(BenchmarkStages, WS2AutoQuality::TargetFps);
 	const FString Note = TEXT("Real frame times of the local process while a dense horde is active. A -nullrhi run measures CPU and game thread only, not GPU rendering.");
+	FString BenchmarkGpu(GRHIAdapterName);
+	BenchmarkGpu.TrimStartAndEndInline();
+	if (BenchmarkGpu.IsEmpty())
+	{
+		BenchmarkGpu = FPlatformMisc::GetPrimaryGPUBrand();
+	}
 	const FString Json = WS2Benchmark::BuildJson(ArenaId, BenchmarkEnemies, static_cast<float>(BenchmarkSeconds),
 		WS2AutoQuality::TargetFps, BenchmarkStages, RecommendedTier, FPlatformMisc::GetCPUBrand(),
-		FPlatformMisc::GetPrimaryGPUBrand(), Note);
+		BenchmarkGpu, Note);
 	const FString Directory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WS2"));
 	IFileManager::Get().MakeDirectory(*Directory, true);
 	if (!FFileHelper::SaveStringToFile(Json, *FPaths::Combine(Directory, TEXT("benchmark.json")),
@@ -3259,6 +3385,7 @@ void AWS2GameMode::CommitProfile()
 		int32& Medal = Profile->ArenaMedals.FindOrAdd(ArenaId);
 		Medal = FMath::Max(Medal, WS2Mastery::MedalForClear(ThreatTier));
 	}
+	Profile->SelectedThreatTier = FMath::Clamp(ThreatTier, 0, WS2Mastery::MaxThreatTier);
 	UGameplayStatics::SaveGameToSlot(Profile, TEXT("WS2Profile"), 0);
 	FString BackupSlot;
 	const bool bBackedUp = WS2ProfileBackup::SaveBackup(Profile, FDateTime::UtcNow(), &BackupSlot);
@@ -3310,6 +3437,12 @@ bool AWS2GameMode::ImportProfileBackup(FString& OutMessage)
 	if (bOk)
 	{
 		LoadProfile();
+		const int32 ImportedThreat = Profile ? FMath::Clamp(Profile->SelectedThreatTier, 0, WS2Mastery::MaxThreatTier) : 0;
+		if (GConfig)
+		{
+			GConfig->SetInt(TEXT("WS2.Game"), TEXT("ThreatTier"), ImportedThreat, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
 	}
 	UE_LOG(LogWS2, Display, TEXT("PROFILE import ok=%d message=%s"), bOk ? 1 : 0, *OutMessage);
 	return bOk;

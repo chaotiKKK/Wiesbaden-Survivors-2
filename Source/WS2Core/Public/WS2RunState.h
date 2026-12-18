@@ -770,6 +770,10 @@ struct FWS2RunState
 	int32 BossPhase = 0;
 	FString BossTask = TEXT("");
 	FString BossCounter = TEXT("");
+	/** Active boss phase ability: display name, player-facing effect and shield cap fraction. */
+	FString BossAbilityName = TEXT("");
+	FString BossAbilityEffect = TEXT("");
+	float BossShieldPct = 0.f;
 	/** Active attack callout: label, seconds left and counter-play hint. */
 	FString BossWarningText = TEXT("");
 	FString BossWarningHint = TEXT("");

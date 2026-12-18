@@ -1,5 +1,6 @@
 #include "WS2Hud.h"
 #include "WS2AbilityTuning.h"
+#include "WS2BossAbilities.h"
 #include "WS2InterfaceStyle.h"
 
 #include "WS2CombatFeel.h"
@@ -1690,6 +1691,38 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.FillColorAndOpacity(FLinearColor(1.f, 0.32f, 0.28f, 1.f))
 							]
 						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(SHorizontalBox)
+							.Visibility_Lambda([this] { return State.IsValid() && State->bBossAlive && !State->BossAbilityName.IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this] { return BossAbilityText(); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 13.f); })
+								.ColorAndOpacity(FLinearColor(0.56f, 0.90f, 1.f, 1.f))
+							]
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+							[
+								SNew(STextBlock)
+								.Visibility_Lambda([this] { return BossShieldText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+								.Text_Lambda([this] { return BossShieldText(); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 19.f : 13.f); })
+								.ColorAndOpacity(FLinearColor(0.82f, 0.97f, 1.f, 1.f))
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && State->bBossAlive && !State->BossAbilityEffect.IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return BossAbilityEffectText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 16.f : 11.f, false); })
+							.ColorAndOpacity(FLinearColor(0.78f, 0.92f, 0.97f, 1.f))
+						]
 					)
 				]
 			]
@@ -2056,10 +2089,17 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
-				SNew(STextBlock)
-				.Text_Lambda([this] { return ToastText(); })
-				.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 24.f : 16.f); })
-				.ColorAndOpacity(FLinearColor(0.65f, 1.f, 0.78f, 0.95f))
+				SNew(SBox).HAlign(HAlign_Center).WidthOverride(bMobileLayout ? 900.f : 760.f)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this] { return ToastText(); })
+					.Visibility_Lambda([this] { return ToastText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+					.Justification(ETextJustify::Center)
+					.AutoWrapText(false)
+					.WrapTextAt_Lambda([this] { return bMobileLayout ? 900.f : 760.f; })
+					.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 16.f); })
+					.ColorAndOpacity(FLinearColor(0.65f, 1.f, 0.78f, 0.95f))
+				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
@@ -2996,6 +3036,33 @@ FText SWS2Hud::BossText() const
 float SWS2Hud::BossPercent() const
 {
 	return State.IsValid() ? FMath::Clamp(State->BossHpPct, 0.f, 1.f) : 0.f;
+}
+
+FText SWS2Hud::BossAbilityText() const
+{
+	if (!State.IsValid() || !State->bBossAlive || State->BossAbilityName.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(FString::Printf(TEXT("FÄHIGKEIT · %s"), *State->BossAbilityName));
+}
+
+FText SWS2Hud::BossAbilityEffectText() const
+{
+	if (!State.IsValid() || !State->bBossAlive || State->BossAbilityEffect.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(State->BossAbilityEffect);
+}
+
+FText SWS2Hud::BossShieldText() const
+{
+	if (!State.IsValid() || !State->bBossAlive || State->BossShieldPct <= 0.f)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2BossAbilities::ShieldHudText(State->BossShieldPct));
 }
 
 FText SWS2Hud::ShopTitleText() const

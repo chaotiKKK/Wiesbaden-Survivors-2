@@ -1732,6 +1732,46 @@ bool AWS2Crowd::GetActiveBossTask(FString& OutTask, FString& OutCounter) const
 	return false;
 }
 
+bool AWS2Crowd::GetActiveBossAbility(FString& OutKey, FString& OutName, FString& OutEffect, float& OutShieldPct) const
+{
+	OutKey.Reset();
+	OutName.Reset();
+	OutEffect.Reset();
+	OutShieldPct = 0.f;
+	const auto& Bosses = WS2::FDatabase::Get().Bosses;
+	for (const FBossRuntime& Runtime : BossRuntimes)
+	{
+		if (Runtime.bDefeated || Runtime.Hp <= 0.f || !Bosses.IsValidIndex(Runtime.BossDefIndex)) continue;
+		const WS2::FBossDef& Def = Bosses[Runtime.BossDefIndex];
+		if (!Def.Phases.IsValidIndex(Runtime.Phase)) continue;
+		const WS2BossAbilities::EAbility Ability = WS2BossAbilities::Parse(Def.Phases[Runtime.Phase].Ability);
+		if (!WS2BossAbilities::IsSupported(Ability))
+		{
+			return false;
+		}
+		OutKey = WS2BossAbilities::Key(Ability);
+		OutName = WS2BossAbilities::DisplayName(Ability);
+		OutEffect = WS2BossAbilities::EffectText(Ability);
+		if (Ability == WS2BossAbilities::EAbility::Bulwark && Enemies.IsValidIndex(Runtime.EnemySlot))
+		{
+			const FEnemy& Enemy = Enemies[Runtime.EnemySlot];
+			if (Enemy.bAlive && Enemy.bBoss && Enemy.MaxShield > 0.f)
+			{
+				OutShieldPct = FMath::Clamp(Enemy.Shield / Enemy.MaxShield, 0.f, 1.f);
+			}
+		}
+		return true;
+	}
+	return false;
+}
+
+void AWS2Crowd::DrainBossAbilityAnnouncements(TArray<FBossAbilityAnnouncement>& Out)
+{
+	Out.Reset();
+	Out.Append(PendingBossAbilityAnnouncements);
+	PendingBossAbilityAnnouncements.Reset();
+}
+
 bool AWS2Crowd::GetActiveBossArenaInfo(FString& OutState, FString& OutName, FString& OutAddAI) const
 {
 	const auto& Bosses = WS2::FDatabase::Get().Bosses;
@@ -2708,6 +2748,8 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 	}
 	BossSummons.Reset();
 	PendingCrowdSpawns.Reset();
+	BossShieldVisualStates.Reset();
+	PendingBossAbilityAnnouncements.Reset();
 	DamageNumbers.Reset();
 	if (AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr)
 	{
@@ -4942,6 +4984,11 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	{
 		Absorbed = FMath::Min(Enemy.Shield, Remaining);
 		Enemy.Shield -= Absorbed;
+		if (Enemy.Shield <= 0.f)
+		{
+			Enemy.Shield = 0.f;
+			++Enemy.ShieldBreakSerial;
+		}
 		Remaining -= Absorbed;
 	}
 
@@ -6081,6 +6128,12 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 		EnemyStatusSparkLayers.Add(CreateLayer(Sphere, SparkColors[Type]));
 		EnemyStatusGlyphLayers.Add(CreateLayer(Cube, GlyphColors[Type]));
 	}
+	// Bulwark shield wall: same cube/sphere instanced layers as the status rings.
+	BossShieldLayers.Reset();
+	BossShieldLayers.Add(CreateLayer(Cube, FLinearColor(0.05f, 0.14f, 0.30f)));
+	BossShieldLayers.Add(CreateLayer(Cube, FLinearColor(0.16f, 0.72f, 1.00f)));
+	BossShieldLayers.Add(CreateLayer(Cube, FLinearColor(0.66f, 0.94f, 1.00f)));
+	BossShieldLayers.Add(CreateLayer(Sphere, FLinearColor(0.86f, 0.98f, 1.00f)));
 }
 
 void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags)
@@ -6238,9 +6291,130 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 	}
 }
 
+void AWS2Crowd::DrawBossShield(const FVector2D& World, float Radius, float ShieldPct, uint16 PulseSerial, uint16 BreakSerial, uint64 Life)
+{
+	if (!GetWorld() || BossShieldLayers.Num() < 4)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* TrackLayer = BossShieldLayers[0];
+	UInstancedStaticMeshComponent* FillLayer = BossShieldLayers[1];
+	UInstancedStaticMeshComponent* PulseLayer = BossShieldLayers[2];
+	UInstancedStaticMeshComponent* SparkLayer = BossShieldLayers[3];
+	if (!TrackLayer || !FillLayer || !PulseLayer || !SparkLayer)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	const WS2BossShieldVisual::FFrame Frame = WS2BossShieldVisual::Advance(
+		BossShieldVisualStates.FindOrAdd(Life), ShieldPct, PulseSerial, BreakSerial, Now);
+	static const bool bTraceShield = FParse::Param(FCommandLine::Get(), TEXT("ws2shieldvisualtrace"));
+	if (Frame.bPulseEdge || Frame.bBreakEdge || bTraceShield)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("BOSS SHIELD VISUAL life=%llu state=%s active=%d pct=%.2f pulse=%.2f break=%.2f time=%.3f"),
+			Life, Frame.bBreakEdge ? TEXT("break") : (Frame.bPulseEdge ? TEXT("pulse") : (Frame.bActive ? TEXT("active") : TEXT("idle"))),
+			Frame.bActive ? 1 : 0, Frame.Pct, Frame.Pulse, Frame.Break, Now));
+	}
+	if (!Frame.bActive && Frame.Pulse <= 0.f && Frame.Break <= 0.f)
+	{
+		return;
+	}
+	const double R = FMath::Max(58.0, static_cast<double>(Radius) * 2.05 + 14.0);
+	const double Thick = FMath::Clamp(static_cast<double>(Radius) * 0.11, 5.5, 11.0);
+	const double Arc = 2.0 * UE_DOUBLE_PI * R / WS2BossShieldVisual::RingSegments;
+	const double Spin = Now * 0.35;
+	const double Breathe = 1.0 + 0.06 * FMath::Sin(Now * 4.0);
+	const auto AddBar = [&](UInstancedStaticMeshComponent* Layer, double Angle, double RingRadius, double Length, double Width, double Z)
+	{
+		const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+		const FVector2D Pos = World + Dir * RingRadius;
+		EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(
+			FRotator(0.0, FMath::RadiansToDegrees(Angle) + 90.0, 0.0),
+			FVector(Pos.X, Pos.Y, Z), FVector(Length / 100.0, Width / 100.0, 0.035)));
+	};
+	const auto AddSpark = [&](const FVector2D& At, double Z, double Size)
+	{
+		EnemyInstanceLayers.FindOrAdd(SparkLayer).Add(FTransform(FRotator::ZeroRotator,
+			FVector(At.X, At.Y, Z), FVector(Size / 100.0)));
+	};
+	constexpr double SegmentStep = 2.0 * UE_DOUBLE_PI / WS2BossShieldVisual::RingSegments;
+	if (Frame.bActive)
+	{
+		for (int32 Bar = 0; Bar < WS2BossShieldVisual::RingSegments; ++Bar)
+		{
+			AddBar(TrackLayer, (Bar + 0.5) * SegmentStep + Spin, R, Arc * 0.80, Thick * 1.10, 2.8);
+		}
+		const double FillThick = Thick * Breathe * (1.0 + 0.18 * Frame.Pulse);
+		for (int32 Bar = 0; Bar < WS2BossShieldVisual::RingSegments; ++Bar)
+		{
+			const double Fraction = FMath::Clamp(static_cast<double>(Frame.Pct) * WS2BossShieldVisual::RingSegments - Bar, 0.0, 1.0);
+			if (Fraction <= 0.001)
+			{
+				continue;
+			}
+			AddBar(FillLayer, (Bar + 0.5 * Fraction) * SegmentStep + Spin, R, Arc * 0.88 * Fraction, FillThick, 4.6);
+		}
+		const double NodeSize = FMath::Max(8.0, Thick * (1.20 + 0.30 * Frame.Pulse));
+		for (int32 Node = 0; Node < 4; ++Node)
+		{
+			const double Angle = Node * (UE_DOUBLE_PI * 0.5) + Spin;
+			const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+			const FVector2D Pos = World + Dir * (R * 1.02);
+			EnemyInstanceLayers.FindOrAdd(FillLayer).Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Angle) + 45.0, 0.0),
+				FVector(Pos.X, Pos.Y, 5.2), FVector(NodeSize / 100.0, NodeSize / 100.0, 0.055)));
+		}
+		for (int32 Spark = 0; Spark < 6; ++Spark)
+		{
+			const double Angle = Spark * (2.0 * UE_DOUBLE_PI / 6.0) + Now * 1.25;
+			const double Dist = R * (1.0 + 0.015 * FMath::Sin(Now * 2.4 + Spark));
+			AddSpark(World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+				30.0 + 14.0 * FMath::Sin(Now * 2.1 + Spark * 1.7), 8.5 + 1.8 * FMath::Sin(Now * 3.0 + Spark));
+		}
+	}
+	if (Frame.Pulse > 0.f)
+	{
+		const double Progress = 1.0 - static_cast<double>(Frame.Pulse);
+		const double PulseRadius = R * (1.05 + 0.42 * Progress);
+		const double PulseWidth = Thick * (1.25 + 1.10 * Frame.Pulse);
+		const double PulseArc = 2.0 * UE_DOUBLE_PI * PulseRadius / WS2BossShieldVisual::RingSegments;
+		for (int32 Bar = 0; Bar < WS2BossShieldVisual::RingSegments; ++Bar)
+		{
+			AddBar(PulseLayer, (Bar + 0.5) * SegmentStep - Spin * 0.8, PulseRadius,
+				PulseArc * 0.82, PulseWidth * (0.35 + 0.65 * Frame.Pulse), 5.7);
+		}
+		for (int32 Spark = 0; Spark < 10; ++Spark)
+		{
+			const double Angle = Spark * (2.0 * UE_DOUBLE_PI / 10.0) + Spin * 0.5;
+			const double Dist = R * (1.02 + 0.55 * Progress);
+			AddSpark(World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+				26.0 + 62.0 * Progress, 4.0 + 9.0 * Frame.Pulse);
+		}
+	}
+	if (Frame.Break > 0.f)
+	{
+		const double Progress = 1.0 - static_cast<double>(Frame.Break);
+		const double BurstRadius = R * (1.0 + 0.78 * Progress);
+		const double BurstArc = 2.0 * UE_DOUBLE_PI * BurstRadius / 12.0;
+		for (int32 Bar = 0; Bar < 12; ++Bar)
+		{
+			const double Angle = (Bar + 0.5) * (2.0 * UE_DOUBLE_PI / 12.0) + Spin * 1.6;
+			AddBar(PulseLayer, Angle, BurstRadius, BurstArc * 0.60 * (0.35 + 0.65 * Frame.Break),
+				Thick * 1.45 * Frame.Break, 6.4 + 8.0 * Progress);
+		}
+		for (int32 Spark = 0; Spark < 14; ++Spark)
+		{
+			const double Angle = Spark * (2.0 * UE_DOUBLE_PI / 14.0) - Spin * 1.2;
+			const double Dist = R * (1.04 + 0.86 * Progress);
+			AddSpark(World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+				24.0 + 76.0 * Progress, 3.5 + 10.5 * Frame.Break);
+		}
+	}
+}
+
 void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
 	bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
-	const FWS2NetEnemy* ClientRow, uint8 StatusFlags)
+	const FWS2NetEnemy* ClientRow, uint8 StatusFlags, float ShieldPct, uint16 ShieldPulseSerial, uint16 ShieldBreakSerial)
 {
 	const TArray<UInstancedStaticMeshComponent*>& Meshes = bBoss ? BossMeshes : EnemyMeshes;
 	const int32 Key = bBoss ? BossIndex : DefIndex;
@@ -6483,6 +6657,10 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		DrawHitFeedback(Feedback.Kind, Feedback.Strength, FVector(World.X, World.Y, CueHeight), Radius, Camera, HitFeedbackHeading);
 	}
 	DrawEnemyStatus(World, Radius, StatusFlags);
+	if (bBoss)
+	{
+		DrawBossShield(World, Radius, ShieldPct, ShieldPulseSerial, ShieldBreakSerial, ClientRow ? ClientRow->Life : PendingGaitLife);
+	}
 }
 
 void AWS2Crowd::TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
@@ -7158,7 +7336,9 @@ void AWS2Crowd::UpdateRender()
 		RenderEnemy(World, Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
 			EncodeHitFeedback(Enemy.HitFeedback, Enemy.HitFeedbackTime), Enemy.HitFeedbackHeading, Yaw,
 			QuantizeHealPose(Now, Enemy.HealPoseUntil), GetRangedPose(Enemy, Now),
-			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin, nullptr, EnemyStatusFlags(Enemy));
+			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin, nullptr, EnemyStatusFlags(Enemy),
+			Enemy.bBoss && Enemy.MaxShield > 0.f ? FMath::Clamp(Enemy.Shield / Enemy.MaxShield, 0.f, 1.f) : 0.f,
+			Enemy.ShieldPulseSerial, Enemy.ShieldBreakSerial);
 		if (!Enemy.bBoss)
 		{
 			RenderFactionBadge(World, Enemy.Radius, Enemy.DefIndex);
@@ -7250,6 +7430,10 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.HealPose = QuantizeHealPose(Now, Enemy.HealPoseUntil);
 		Row.RangedPose = GetRangedPose(Enemy, Now);
 		Row.StatusFlags = EnemyStatusFlags(Enemy);
+		Row.ShieldPct = Enemy.Shield > 0.f && Enemy.MaxShield > 0.f
+			? static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Enemy.Shield / Enemy.MaxShield * 255.f), 1, 255)) : 0;
+		Row.ShieldPulseSerial = Enemy.ShieldPulseSerial;
+		Row.ShieldBreakSerial = Enemy.ShieldBreakSerial;
 		NetEnemies.Rows.Add(Row);
 	}
 	if (GetNetMode() == NM_ListenServer && TraceTankHeadingEnabled())

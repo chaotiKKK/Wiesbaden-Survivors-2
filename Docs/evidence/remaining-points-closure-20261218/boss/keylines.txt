@@ -1,0 +1,9 @@
+[2026.12.18-19.09.12:050][ 11]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF SETUP result=PASS slot=0 anchor=(494.0,750.0) boss=(404.0,750.0) bossId=kurhaus shield=544.0 maxShield=952.0 dir=D:/WS2-FamilyFriendsBeta-1.1.23/Build/boss_ability_proof
+[2026.12.18-19.09.13:574][ 15]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF ACTIVE result=PASS boss=KURHAUS-KOLOSS ability=SCHILDWALL shieldPct=0.56 toast="NEUE PHASE · SCHILDWALL — Schild absorbiert · Puls +6 %" effect="Schild absorbiert · Puls +6 %" shield=534.7 maxShield=952.0 ring=16 fill=14 pulse=0 sparks=6
+[2026.12.18-19.09.13:574][ 15]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF SHOT file=bossability_active.png path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/boss_ability_proof/bossability_active.png
+[2026.12.18-19.09.15:670][ 16]LogWS2Boss: Display: BOSS ABILITY boss=kurhaus phase=1 ability=bulwark name=SCHILDWALL slot=0 time=5.117 hp=3400.0 shield=735.6 maxShield=952.0 shield=735.6 gained=204.0 maxShield=952.0
+[2026.12.18-19.09.16:258][ 20]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF PULSE result=PASS pulseSerial=1 shieldPct=0.77 beforePct=0.56 toast="SCHILDWALL — Schild absorbiert · Puls +6 %" shield=732.5 maxShield=952.0 ring=16 fill=17 pulse=16 sparks=16
+[2026.12.18-19.09.16:258][ 20]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF SHOT file=bossability_pulse.png path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/boss_ability_proof/bossability_pulse.png
+[2026.12.18-19.09.18:612][ 25]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF END result=PASS breakSerial=1 shield=0.00 shieldPct=0.00 ability=SCHILDWALL toast="SCHILDWALL — Schild absorbiert · Puls +6 %" ring=0 fill=0 pulse=12 sparks=14
+[2026.12.18-19.09.18:612][ 25]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF SHOT file=bossability_end.png path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/boss_ability_proof/bossability_end.png
+[2026.12.18-19.09.20:771][ 26]LogWS2ReleaseProof: Display: BOSS ABILITY PROOF RESULT result=PASS fails=0

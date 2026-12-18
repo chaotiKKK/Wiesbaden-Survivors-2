@@ -550,9 +550,13 @@ void AWS2PlayerController::TickReleaseProof()
 			int32 Stage = 0;
 			double At = 0.0;
 			double QuitAt = 0.0;
+			double WaitStarted = 0.0;
+			double KickDeadline = 0.0;
+			bool bKickProof = false;
 			FString Code;
 		};
 		static FLanProof Proof;
+		const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
 		if (Proof.Stage >= 90)
 		{
 			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
@@ -573,10 +577,25 @@ void AWS2PlayerController::TickReleaseProof()
 		{
 			return;
 		}
+		const auto FindKickButton = [&]() -> TSharedPtr<SButton>
+		{
+			TArray<TSharedPtr<SButton>> Buttons;
+			CollectReleaseButtons(Root.ToSharedRef(), Buttons);
+			for (const TSharedPtr<SButton>& Button : Buttons)
+			{
+				if (ReleaseButtonText(Button).Contains(TEXT("ENTFERNEN")))
+				{
+					return Button;
+				}
+			}
+			return nullptr;
+		};
 		if (Proof.Stage == 0)
 		{
 			if (Proof.At == 0.0)
 			{
+				Proof.bKickProof = FParse::Param(FCommandLine::Get(), TEXT("ws2lankickproof"));
+				Proof.WaitStarted = Now;
 				TArray<TSharedPtr<STextBlock>> Blocks;
 				CollectReleaseTextBlocks(Root.ToSharedRef(), Blocks);
 				for (const TSharedPtr<STextBlock>& Block : Blocks)
@@ -588,7 +607,18 @@ void AWS2PlayerController::TickReleaseProof()
 						break;
 					}
 				}
-				Proof.At = Now + 0.8;
+				Proof.At = Now + (Proof.bKickProof ? 0.3 : 0.8);
+				return;
+			}
+			const int32 Players = NetState ? NetState->NumPlayers() : 0;
+			if (Proof.bKickProof && Players < 2)
+			{
+				if (Now - Proof.WaitStarted > 35.0)
+				{
+					ReleaseUiTrace(TEXT("LAN KICK PROOF FAIL reason=guest_join_timeout"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.5;
+				}
 				return;
 			}
 			if (Now < Proof.At)
@@ -600,12 +630,20 @@ void AWS2PlayerController::TickReleaseProof()
 			LogReleaseTextBlock(TEXT("lan_invite_header"), FindReleaseTextBlock(Root, TEXT("EINLADUNGSCODE")));
 			LogReleaseTextBlock(TEXT("lan_invite_code"), FindReleaseTextBlock(Root, Proof.Code));
 			LogReleaseTextBlock(TEXT("lan_invite_address"), FindReleaseTextBlock(Root, TEXT("ADRESSE")));
+			LogReleaseTextBlock(TEXT("lan_roster"), FindReleaseTextBlock(Root, TEXT("Spieler:")));
+			LogReleaseButton(TEXT("lan_kick_button"), FindKickButton());
+			LogReleaseTextBlock(TEXT("lan_settings_header"), FindReleaseTextBlock(Root, TEXT("SPIEL-EINSTELLUNGEN")));
+			LogReleaseButton(TEXT("lan_settings_confirm"), FindReleaseButton(Root, TEXT("EINSTELLUNGEN BESTÄTIGEN")));
 			{
 				FVector2D QrPos(0.0, 0.0);
 				FVector2D QrSize(0.0, 0.0);
 				const bool bQr = FindReleaseWidgetBounds(Root.ToSharedRef(), FName(TEXT("SWS2LanInviteQr")), QrPos, QrSize);
 				ReleaseUiTrace(FString::Printf(TEXT("UI PROOF QR tag=lan_invite_qr found=%d pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f"),
 					bQr ? 1 : 0, QrPos.X, QrPos.Y, QrSize.X, QrSize.Y, ReleaseViewportSize().X, ReleaseViewportSize().Y));
+			}
+			if (Proof.bKickProof)
+			{
+				ReleaseUiTrace(FString::Printf(TEXT("LAN PROOF TWO PLAYERS players=%d result=%s"), Players, Players >= 2 ? TEXT("PASS") : TEXT("FAIL")));
 			}
 			Proof.At = Now + 0.6;
 			Proof.Stage = 1;
@@ -621,7 +659,54 @@ void AWS2PlayerController::TickReleaseProof()
 			{
 				return;
 			}
-			ReleaseUiTrace(FString::Printf(TEXT("LAN PROOF DONE code=%s"), *Proof.Code));
+			if (!Proof.bKickProof)
+			{
+				ReleaseUiTrace(FString::Printf(TEXT("LAN PROOF DONE code=%s"), *Proof.Code));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			const TSharedPtr<SButton> Kick = FindKickButton();
+			if (!Kick.IsValid() || !ClickReleaseButton(Kick, TEXT("lan_kick_button")))
+			{
+				ReleaseUiTrace(TEXT("LAN KICK PROOF FAIL reason=kick_button_missing_or_click_failed"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Proof.KickDeadline = Now + 6.0;
+			Proof.At = Now + 0.4;
+			Proof.Stage = 2;
+			return;
+		}
+		if (Proof.Stage == 2)
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			const int32 After = NetState ? NetState->NumPlayers() : 0;
+			if (After >= 2 && Now < Proof.KickDeadline)
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("LAN KICK PROOF before=2 after=%d result=%s"), After, After == 1 ? TEXT("PASS") : TEXT("FAIL")));
+			RequestReleaseShot(ReleaseShotPath(TEXT("lan_after_kick.png")), TEXT("lan_after_kick"));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 3;
+			return;
+		}
+		if (Proof.Stage == 3)
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 2.0)
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("LAN PROOF DONE code=%s kick=1"), *Proof.Code));
 			Proof.Stage = 90;
 			Proof.QuitAt = Now + 0.8;
 			return;
@@ -637,6 +722,7 @@ void AWS2PlayerController::TickReleaseProof()
 			double QuitAt = 0.0;
 			int32 Fails = 0;
 			int32 TouchHandBefore = 0;
+			bool bTouch = false;
 		};
 		static FOptionsProof Proof;
 		if (Proof.Stage >= 90)
@@ -818,17 +904,14 @@ void AWS2PlayerController::TickReleaseProof()
 			{
 				return;
 			}
-			// The value button of this row is off-screen before the scroll, so
-			// its tick geometry is not usable yet; the label is enough to know
-			// that the touch-layout options exist.
 			const TSharedPtr<STextBlock> Label = FindReleaseTextBlock(Root, TEXT("Touch-Hand"));
 			if (!Label.IsValid())
 			{
-				ReleaseUiTrace(TEXT("OPTIONS PROOF DONE mode=desktop fails=0"));
-				Proof.Stage = 90;
-				Proof.QuitAt = Now + 0.8;
+				Proof.bTouch = false;
+				Proof.Stage = 13;
 				return;
 			}
+			Proof.bTouch = true;
 			Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(Label).ToSharedRef(),
 				false, EDescendantScrollDestination::Center);
 			Proof.At = Now + 0.65;
@@ -887,11 +970,113 @@ void AWS2PlayerController::TickReleaseProof()
 			Proof.Stage = 12;
 			return;
 		case 12:
+		{
 			if (WaitShot())
 			{
 				return;
 			}
-			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF DONE mode=touch fails=%d"), Proof.Fails));
+			const TSharedPtr<STextBlock> ProfileLabel = FindReleaseTextBlock(Root, TEXT("Touch-Profil"));
+			if (!ProfileLabel.IsValid())
+			{
+				FailStage(TEXT("touch_profile_label_missing"));
+				Proof.Stage = 13;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(ProfileLabel).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 24;
+			return;
+		}
+		case 24:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_touch_rows.png")), TEXT("options_touch_rows"));
+			LogReleaseTextBlock(TEXT("options_touch_profile_label"), FindReleaseTextBlock(Root, TEXT("Touch-Profil")));
+			LogReleaseTextBlock(TEXT("options_touch_vibration_label"), FindReleaseTextBlock(Root, TEXT("Vibration")));
+			LogReleaseTextBlock(TEXT("options_touch_dpad_label"), FindReleaseTextBlock(Root, TEXT("Steuerkreuz verschieben")));
+			LogReleaseTextBlock(TEXT("options_touch_keys_label"), FindReleaseTextBlock(Root, TEXT("Tastenfeld verschieben")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 25;
+			return;
+		case 25:
+			if (WaitShot())
+			{
+				return;
+			}
+			Proof.Stage = 13;
+			return;
+		case 13:
+		{
+			const TSharedPtr<STextBlock> Header = FindReleaseTextBlock(Root, TEXT("BEDROHUNGSSTUFE"));
+			if (!Header.IsValid())
+			{
+				FailStage(TEXT("threat_header_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(Header).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 15;
+			return;
+		}
+		case 15:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_threat.png")), TEXT("options_threat"));
+			LogReleaseTextBlock(TEXT("options_threat_header"), FindReleaseTextBlock(Root, TEXT("BEDROHUNGSSTUFE")));
+			LogReleaseButton(TEXT("options_threat_button"), FindReleaseSettingRow(Root, TEXT("Bedrohungsstufe wechseln")));
+			LogReleaseTextBlock(TEXT("options_threat_status"), FindReleaseTextBlock(Root, TEXT("Gewählt:")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 17;
+			return;
+		case 17:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const TSharedPtr<STextBlock> Header = FindReleaseTextBlock(Root, TEXT("SPIELSTAND"));
+			if (!Header.IsValid())
+			{
+				FailStage(TEXT("profile_header_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(Header).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 19;
+			return;
+		}
+		case 19:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_profile.png")), TEXT("options_profile"));
+			LogReleaseTextBlock(TEXT("options_profile_header"), FindReleaseTextBlock(Root, TEXT("SPIELSTAND")));
+			LogReleaseButton(TEXT("options_profile_backup"), FindReleaseSettingRow(Root, TEXT("Sicherung jetzt erstellen")));
+			LogReleaseButton(TEXT("options_profile_export"), FindReleaseSettingRow(Root, TEXT("Spielstand exportieren")));
+			LogReleaseButton(TEXT("options_profile_import"), FindReleaseSettingRow(Root, TEXT("Spielstand importieren")));
+			LogReleaseTextBlock(TEXT("options_profile_help"), FindReleaseTextBlock(Root, TEXT("Automatische Sicherungen entstehen")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 21;
+			return;
+		case 21:
+			if (WaitShot())
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF DONE mode=%s fails=%d"),
+				Proof.bTouch ? TEXT("touch") : TEXT("desktop"), Proof.Fails));
 			Proof.Stage = 90;
 			Proof.QuitAt = Now + 0.8;
 			return;

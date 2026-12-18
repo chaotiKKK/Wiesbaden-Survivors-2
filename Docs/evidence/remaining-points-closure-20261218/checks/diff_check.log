@@ -1,0 +1,17 @@
+warning: in the working copy of 'Docs/Remaining-Points-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/evidence/boss-phase-abilities-20261218/INDEX.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/evidence/remaining-points-20261218/INDEX.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Core/Public/WS2BossAbilities.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Core/Public/WS2RunState.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2BossAttacks.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2BossPhaseAbilitiesTest.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2Crowd.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2GameMode.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2GameState.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2ProfileBackupTest.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2ReleaseProof.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2ReleaseUiProof.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2Crowd.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2GameMode.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2GameState.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2UI/Private/WS2Hud.cpp', LF will be replaced by CRLF the next time Git touches it

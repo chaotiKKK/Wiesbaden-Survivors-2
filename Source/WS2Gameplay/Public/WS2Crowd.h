@@ -5,6 +5,7 @@
 #include "Engine/NetSerialization.h"
 #include "WS2Data.h"
 #include "WS2BossAbilities.h"
+#include "WS2BossShieldVisual.h"
 #include "WS2AutoAim.h"
 #include "WS2CameraImpactTypes.h"
 #include "WS2EnemyHealTypes.h"
@@ -55,6 +56,10 @@ struct FWS2NetEnemy
 	UPROPERTY() uint8 RangedPose = 0;
 	/** Bit mask: 1 poison, 2 burn, 4 slow, 8 mark, 16 stun. */
 	UPROPERTY() uint8 StatusFlags = 0;
+	/** Bulwark shield fraction of its cap, 0 = no shield, 1..255 = 0.4 %..100 %. */
+	UPROPERTY() uint8 ShieldPct = 0;
+	UPROPERTY() uint16 ShieldPulseSerial = 0;
+	UPROPERTY() uint16 ShieldBreakSerial = 0;
 };
 
 USTRUCT()
@@ -442,6 +447,8 @@ public:
 		float MeleeReadyAt = 0.f;
 		float Shield = 0.f;
 		float MaxShield = 0.f;
+		uint16 ShieldPulseSerial = 0;
+		uint16 ShieldBreakSerial = 0;
 		int32 DefIndex = 0;
 		int32 BossIndex = -1;
 		int32 Phase = 0;
@@ -554,8 +561,19 @@ public:
 		int32 AbilityCasts = 0;
 	};
 
+	struct FBossAbilityAnnouncement
+	{
+		WS2BossAbilities::EAbility Ability = WS2BossAbilities::EAbility::None;
+		int32 PhaseIndex = 0;
+		bool bPhaseStart = false;
+	};
+
 	bool HasBossAlive() const;
 	int32 GetActiveBossPhase() const;
+	/** Active boss phase ability for the HUD; false without a live named boss ability. */
+	bool GetActiveBossAbility(FString& OutKey, FString& OutName, FString& OutEffect, float& OutShieldPct) const;
+	/** Moves pending phase-start/cast announcements out for the game mode's toast path. */
+	void DrainBossAbilityAnnouncements(TArray<FBossAbilityAnnouncement>& Out);
 	/** Current phase goal and counter hint; false when no named boss is alive. */
 	bool GetActiveBossTask(FString& OutTask, FString& OutCounter) const;
 	/** Active boss phase arena state, display name and add AI role; false without a live named boss. */
@@ -595,6 +613,7 @@ private:
 	friend class FWS2BounceTest;
 	friend class FWS2BossArenaStatesTest;
 	friend class FWS2BossPhaseAbilitiesTest;
+	friend class FWS2BossAbilityPresentationTest;
 	friend class FWS2BossAddAITest;
 	friend class FWS2BossGuardianAuraTest;
 	void RebuildGrid();
@@ -615,7 +634,7 @@ private:
 	void RemoveBossWarning(int32 Serial);
 	void StepBossCharge(FEnemy& Enemy, float Dt);
 	void StepBossWarningProof();
-	/** Verification-only: -ws2proof=boss|summoner screenshots and traces. */
+	/** Verification-only: -ws2proof=boss|summoner|status|bossability screenshots and traces. */
 	void StepReleaseProof();
 	void StepEnemyNavigationProof(float Dt);
 	void StepEnemyMeleeProof(float Dt);
@@ -703,9 +722,11 @@ private:
 	void ClearHitFeedbackMeshes();
 	void EnsureEnemyStatusMeshes();
 	void DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags);
+	void DrawBossShield(const FVector2D& World, float Radius, float ShieldPct, uint16 PulseSerial, uint16 BreakSerial, uint64 Life);
 	void RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
 		bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
-		const FWS2NetEnemy* ClientRow = nullptr, uint8 StatusFlags = 0);
+		const FWS2NetEnemy* ClientRow = nullptr, uint8 StatusFlags = 0,
+		float ShieldPct = 0.f, uint16 ShieldPulseSerial = 0, uint16 ShieldBreakSerial = 0);
 	uint8 GetRangedPose(const FEnemy& Enemy, double Now) const;
 	void TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
 		float VisualYaw, float RenderYaw, float Cast, bool bAuthored);
@@ -1091,6 +1112,11 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusSparkLayers;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusGlyphLayers;
+	/** 0 track, 1 shield fill, 2 pulse/break ring, 3 shield sparks; existing cube/sphere layers. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> BossShieldLayers;
+	TMap<uint64, WS2BossShieldVisual::FState> BossShieldVisualStates;
+	TArray<FBossAbilityAnnouncement> PendingBossAbilityAnnouncements;
 	bool bEnemyStatusMeshesReady = false;
 
 	static constexpr int32 HitFeedbackKindCount = 3;

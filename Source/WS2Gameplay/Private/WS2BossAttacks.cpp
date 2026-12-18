@@ -146,6 +146,10 @@ void AWS2Crowd::BeginBossPhaseAbility(FEnemy& Enemy, const WS2::FBossDef& Def, i
 	const WS2BossAbilities::EAbility Ability = Phase
 		? WS2BossAbilities::Parse(Phase->Ability) : WS2BossAbilities::EAbility::None;
 	const int32 ClampedPhase = FMath::Clamp(PhaseIndex, 0, 2);
+	if (Enemy.Shield > 0.f)
+	{
+		++Enemy.ShieldBreakSerial;
+	}
 	Enemy.Shield = 0.f;
 	Enemy.MaxShield = 0.f;
 	Enemy.BossAbilityTimer = 0.f;
@@ -157,6 +161,11 @@ void AWS2Crowd::BeginBossPhaseAbility(FEnemy& Enemy, const WS2::FBossDef& Def, i
 	if (Ability != WS2BossAbilities::EAbility::None)
 	{
 		Enemy.BossAbilityTimer = WS2BossAbilities::InitialDelay(Ability, ClampedPhase);
+		FBossAbilityAnnouncement Announcement;
+		Announcement.Ability = Ability;
+		Announcement.PhaseIndex = Enemy.Phase;
+		Announcement.bPhaseStart = true;
+		PendingBossAbilityAnnouncements.Add(Announcement);
 	}
 }
 
@@ -182,6 +191,7 @@ bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossD
 		const float Before = Enemy.Shield;
 		Enemy.MaxShield = FMath::Max(Enemy.MaxShield, Enemy.MaxHp * WS2BossAbilities::BulwarkMaxFraction(PhaseIndex));
 		Enemy.Shield = FMath::Min(Enemy.MaxShield, Enemy.Shield + Enemy.MaxHp * WS2BossAbilities::BulwarkPulseFraction);
+		++Enemy.ShieldPulseSerial;
 		Detail = FString::Printf(TEXT("shield=%.1f gained=%.1f maxShield=%.1f"), Enemy.Shield, Enemy.Shield - Before, Enemy.MaxShield);
 		break;
 	}
@@ -254,6 +264,13 @@ bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossD
 	{
 		++Runtime->AbilityCasts;
 		Runtime->Hp = Enemy.Hp;
+	}
+	{
+		FBossAbilityAnnouncement Announcement;
+		Announcement.Ability = Ability;
+		Announcement.PhaseIndex = Enemy.Phase;
+		Announcement.bPhaseStart = false;
+		PendingBossAbilityAnnouncements.Add(Announcement);
 	}
 	const FString AbilityLine = FString::Printf(
 		TEXT("BOSS ABILITY boss=%s phase=%d ability=%s name=%s slot=%d time=%.3f hp=%.1f shield=%.1f maxShield=%.1f %s"),

@@ -114,6 +114,9 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, BossPhase);
 	DOREPLIFETIME(AWS2GameState, BossTask);
 	DOREPLIFETIME(AWS2GameState, BossCounter);
+	DOREPLIFETIME(AWS2GameState, BossAbilityName);
+	DOREPLIFETIME(AWS2GameState, BossAbilityEffect);
+	DOREPLIFETIME(AWS2GameState, BossShieldPct);
 	DOREPLIFETIME(AWS2GameState, BossArenaState);
 	DOREPLIFETIME(AWS2GameState, BossArenaName);
 	DOREPLIFETIME(AWS2GameState, BossAddAI);
@@ -225,6 +228,9 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.BossPhase = BossPhase;
 	OutState.BossTask = BossTask;
 	OutState.BossCounter = BossCounter;
+	OutState.BossAbilityName = BossAbilityName;
+	OutState.BossAbilityEffect = BossAbilityEffect;
+	OutState.BossShieldPct = BossShieldPct;
 	OutState.BossArenaName = BossArenaName;
 	OutState.BossArenaEffect = BossArenaState == TEXT("burn") ? TEXT("Brennender Boden: ständiger Schaden, bleib in Bewegung")
 		: BossArenaState == TEXT("pull") ? TEXT("Sog zur Bossmitte: arbeite gegen den Zug an")

@@ -1,0 +1,12 @@
+[2026.12.18-18.08.28:777][ 32]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_touch_label found=1 text="Touch-Hand" pos=(382.9,394.5) size=(264.2,29.0) viewport=1280x720 inside=1
+[2026.12.18-18.08.28:780][ 32]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_touch_help found=1 text="TOUCH-LAYOUT · Tippe eine Taste, um ihre Aktion zu wechseln." pos=(382.9,553.8) size=(495.5,50.0) viewport=1280x720 inside=1
+[2026.12.18-18.08.30:072][ 33]LogWS2ReleaseUiProof: Display: UI PROOF CLICK tag=options_touch_hand found=1 text="Linkshänder" center=(766.1,409.0) size=(224.6,47.6) viewport=1280x720 inside=1 down=1 up=1
+[2026.12.18-18.08.32:661][ 44]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_touch_profile_label found=1 text="Touch-Profil" pos=(382.9,394.5) size=(264.2,29.0) viewport=1280x720 inside=1
+[2026.12.18-18.08.32:662][ 44]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_touch_vibration_label found=1 text="Vibration" pos=(382.9,447.5) size=(264.2,29.0) viewport=1280x720 inside=1
+[2026.12.18-18.08.32:662][ 44]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_touch_dpad_label found=1 text="Steuerkreuz verschieben" pos=(382.9,495.9) size=(386.6,29.0) viewport=1280x720 inside=1
+[2026.12.18-18.08.32:662][ 44]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_touch_keys_label found=1 text="Tastenfeld verschieben" pos=(382.9,539.9) size=(386.6,29.0) viewport=1280x720 inside=1
+[2026.12.18-18.08.34:819][ 51]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_threat_button found=1 text="Bedrohungsstufe wechseln" pos=(382.9,436.6) size=(495.5,77.0) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.08.37:010][ 58]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_backup found=1 text="Sicherung jetzt erstellen" pos=(382.9,436.6) size=(495.5,77.0) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.08.37:010][ 58]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_export found=1 text="Spielstand exportieren" pos=(382.9,518.9) size=(495.5,77.0) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.08.37:010][ 58]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_import found=1 text="Spielstand importieren" pos=(382.9,601.2) size=(495.5,77.0) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.08.38:267][ 59]LogWS2ReleaseUiProof: Display: OPTIONS PROOF DONE mode=touch fails=0
