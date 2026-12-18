@@ -61,6 +61,15 @@ namespace WS2HudStyle
 	WS2UI_API FString SecondaryWeaponStateText(const FString& Name, float CooldownLeft, bool bReady);
 	/** 0..1 readiness fill of the secondary slot bar. */
 	WS2UI_API float SecondaryWeaponCharge(float CooldownLeft, float CooldownLength, bool bReady);
+	/** First-run hints: movement, shop, safe zone and secondary weapon. */
+	WS2UI_API FString OnboardingHint(bool bMobile, const FString& MovementShortcut, const FString& SecondaryWeaponName);
+	/** Short reminder shown in the first shop. */
+	WS2UI_API FString FirstShopHint();
+	/** Goal and progress line on the result panel. */
+	WS2UI_API FString DefeatGoalSummary(int32 ProfileLevel, int32 BestWave, const FString& NextArenaName,
+		int32 NextArenaLevel, bool bBrandmauer);
+	/** Best weapon line on the result panel. */
+	WS2UI_API FString BestWeaponSummary(const FString& BestWeaponName, double Damage, const FString& CurrentWeaponName);
 }
 
 /** Minimal slice HUD: HP, wave clock, materials, kills, enemy count, FPS. */
@@ -184,6 +193,10 @@ private:
 	FText PeakEnemyText() const;
 	FText FpsText() const;
 	FText ArenaText() const;
+	FText OnboardingHintText() const;
+	FText FirstShopHintText() const;
+	FText ResultGoalText() const;
+	FText ResultBestWeaponText() const;
 	FText HeroText() const;
 	FText WeaponText() const;
 	const FSlateBrush* WeaponSpriteBrush() const;

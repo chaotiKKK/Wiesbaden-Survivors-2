@@ -1610,6 +1610,12 @@ void AWS2GameMode::UpdateNetState()
 		Row.SecondaryCooldownLeft = Secondary.CooldownLeft;
 		Row.SecondaryCooldownLength = Secondary.CooldownLength;
 		Row.bSecondaryWeaponReady = Secondary.bReady;
+		FWS2WaveWeaponReport RunBestWeapon;
+		if (Crowd && Crowd->GetRunBestWeapon(Pawn, RunBestWeapon))
+		{
+			Row.RunBestWeaponName = RunBestWeapon.WeaponName;
+			Row.RunBestWeaponDamage = RunBestWeapon.DamageDealt;
+		}
 		Row.Hp = Pawn->Hp;
 		Row.MaxHp = Pawn->MaxHp;
 		Row.Level = State.Level;

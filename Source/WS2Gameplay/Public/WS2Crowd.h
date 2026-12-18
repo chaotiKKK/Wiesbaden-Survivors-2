@@ -148,6 +148,8 @@ public:
 	/** Server-only totals for the wave report; bKnown is false per player without reliable credit. */
 	void GetWaveReportStats(AWS2PlayerPawn* Pawn, double& OutWeaponDamage, bool& bOutKnown, int32& OutKills) const;
 	void GetWaveWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2WaveWeaponReport>& OutRows) const;
+	/** Server-only run-wide best weapon by confirmed damage; survives wave resets. */
+	bool GetRunBestWeapon(AWS2PlayerPawn* Pawn, FWS2WaveWeaponReport& OutRow) const;
 	double GetWaveAbilityDamage(AWS2PlayerPawn* Pawn, bool& bOutKnown) const;
 	double GetWaveUnattributedDamageForPlayer(AWS2PlayerPawn* Pawn) const;
 	double GetWaveUnattributedDamage() const { return WaveUnattributedDamageTotal; }
@@ -1093,6 +1095,8 @@ private:
 	// Kampfbericht: serverautoritative, pro Spieler getrennt erfasste Werte.
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveWeaponDamageByPlayer;
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TMap<FString, double>> WaveWeaponDamageByWeaponId;
+	// Run-wide weapon damage, never reset at wave start (see GetRunBestWeapon).
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, TMap<FString, double>> RunWeaponDamageByWeaponId;
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveAbilityDamageByPlayer;
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> WaveUnattributedDamageByPlayer;
 	double WaveUnattributedDamageTotal = 0.0;

@@ -236,6 +236,16 @@ bool FWS2WaveCombatReportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("B wave taken reset while parked"), B->GetWaveDamageTakenTotal(), 0.0);
 	TestEqual(TEXT("A cumulative taken NOT reset"), A->GetTotalDamageTaken(), CumulativeTakenBeforeWaveTwo);
 	TestTrue(TEXT("campaign proof difference still works"), A->GetTotalDamageTaken() - CumulativeTakenBeforeWaveTwo == 0.0);
+	// Run-wide best weapon survives the wave reset for the defeat summary.
+	{
+		FWS2WaveWeaponReport RunBest;
+		TestTrue(TEXT("run best weapon exists after wave reset"), Crowd->GetRunBestWeapon(A, RunBest));
+		TestEqual(TEXT("run best weapon is the pistol"), RunBest.WeaponId, FString(TEXT("pistol")));
+		TestTrue(TEXT("run best weapon carries confirmed damage"), RunBest.DamageDealt >= KillHp);
+		TestFalse(TEXT("run best weapon has a display name"), RunBest.WeaponName.IsEmpty());
+		FWS2WaveWeaponReport EmptyRow;
+		TestFalse(TEXT("missing player has no run best weapon"), Crowd->GetRunBestWeapon(nullptr, EmptyRow));
+	}
 
 	World->DestroyWorld(false);
 	return true;

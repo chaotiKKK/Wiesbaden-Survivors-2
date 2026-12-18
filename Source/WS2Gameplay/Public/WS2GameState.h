@@ -51,6 +51,13 @@ struct FWS2CoopPlayer
 	UPROPERTY()
 	bool bSecondaryWeaponReady = false;
 
+	// Run-wide best weapon (confirmed damage) for the result summary.
+	UPROPERTY()
+	FString RunBestWeaponName;
+
+	UPROPERTY()
+	double RunBestWeaponDamage = 0.0;
+
 	UPROPERTY()
 	float Hp = 100.f;
 

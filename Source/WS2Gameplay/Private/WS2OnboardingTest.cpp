@@ -1,0 +1,51 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#include "WS2Hud.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2OnboardingHintsTest, "WS2.UI.Onboarding.Hints",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2OnboardingHintsTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2HudStyle;
+	const FString Desktop = OnboardingHint(false, TEXT("WASD / Pfeiltasten"), FString());
+	TestTrue(TEXT("desktop hint has a title"), Desktop.Contains(TEXT("ERSTE SCHRITTE")));
+	TestTrue(TEXT("desktop hint explains movement"), Desktop.Contains(TEXT("BEWEGUNG · WASD / Pfeiltasten")));
+	TestTrue(TEXT("desktop hint explains the shop"), Desktop.Contains(TEXT("LADEN ·")) && Desktop.Contains(TEXT("Händler")));
+	TestTrue(TEXT("desktop hint explains the safe zone"), Desktop.Contains(TEXT("SCHUTZBEREICH ·")) && Desktop.Contains(TEXT("sicher")));
+	TestTrue(TEXT("desktop hint explains the secondary weapon"), Desktop.Contains(TEXT("ZWEITWAFFE ·")) && Desktop.Contains(TEXT("Laden")));
+
+	const FString Mobile = OnboardingHint(true, TEXT("Stick"), FString());
+	TestTrue(TEXT("mobile hint uses the touch shortcut"), Mobile.Contains(TEXT("BEWEGUNG · Stick")));
+	const FString Owned = OnboardingHint(false, TEXT("WASD"), TEXT("Giftblick"));
+	TestTrue(TEXT("owned secondary weapon is shown as active"), Owned.Contains(TEXT("ZWEITWAFFE · aktiv: Giftblick")));
+	const FString FirstShop = FirstShopHint();
+	TestTrue(TEXT("first shop hint names the secondary weapon"),
+		FirstShop.Contains(TEXT("ERSTER LADEN")) && FirstShop.Contains(TEXT("Zweitwaffe")) && FirstShop.Contains(TEXT("Fertig")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ResultSummaryTest, "WS2.UI.Result.Summary",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ResultSummaryTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2HudStyle;
+	const FString Goal = DefeatGoalSummary(1, 1, TEXT("WARMER DAMM"), 2, false);
+	TestTrue(TEXT("defeat goal names the next arena and required level"),
+		Goal.Contains(TEXT("Nächste Arena: WARMER DAMM ab Level 2")));
+	TestTrue(TEXT("defeat goal shows profile progress"), Goal.Contains(TEXT("Profil-Level 1")) && Goal.Contains(TEXT("Bestwelle 1")));
+	const FString All = DefeatGoalSummary(5, 20, FString(), 0, false);
+	TestTrue(TEXT("all arenas unlocked is stated"), All.Contains(TEXT("Alle Arenen freigeschaltet")));
+	const FString Mod = DefeatGoalSummary(1, 1, FString(), 0, true);
+	TestTrue(TEXT("brandmauer result names the mode"), Mod.Contains(TEXT("Brandmauer-Arena")));
+
+	const FString Best = BestWeaponSummary(TEXT("Giftblick"), 1234.4, TEXT("Dienstpistole"));
+	TestTrue(TEXT("best weapon includes name and damage"), Best.Contains(TEXT("Giftblick")) && Best.Contains(TEXT("1234 Schaden")));
+	const FString None = BestWeaponSummary(FString(), 0.0, TEXT("Dienstpistole"));
+	TestTrue(TEXT("no damage names the current weapon"), None.Contains(TEXT("noch kein Schaden erfasst")) && None.Contains(TEXT("Dienstpistole")));
+	const FString Unknown = BestWeaponSummary(FString(), 0.0, FString());
+	TestTrue(TEXT("empty current weapon falls back to dash"), Unknown.Contains(TEXT("(-)")));
+	return true;
+}
+#endif

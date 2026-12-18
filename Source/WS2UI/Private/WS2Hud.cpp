@@ -655,6 +655,49 @@ float WS2HudStyle::SecondaryWeaponCharge(float CooldownLeft, float CooldownLengt
 	return 1.f - FMath::Clamp(CooldownLeft / CooldownLength, 0.f, 1.f);
 }
 
+FString WS2HudStyle::OnboardingHint(bool bMobile, const FString& MovementShortcut, const FString& SecondaryWeaponName)
+{
+	const FString Move = MovementShortcut.IsEmpty()
+		? FString(bMobile ? TEXT("Stick") : TEXT("WASD")) : MovementShortcut;
+	const FString SecondaryLine = SecondaryWeaponName.IsEmpty()
+		? FString(TEXT("ZWEITWAFFE · Im Laden kaufen; sie kämpft automatisch mit"))
+		: FString::Printf(TEXT("ZWEITWAFFE · aktiv: %s"), *SecondaryWeaponName);
+	return FString::Printf(TEXT("ERSTE SCHRITTE\nBEWEGUNG · %s\nLADEN · Zwischen den Wellen öffnet der Händler\nSCHUTZBEREICH · Zwischen den Wellen bist du sicher\n%s"),
+		*Move, *SecondaryLine);
+}
+
+FString WS2HudStyle::FirstShopHint()
+{
+	return TEXT("ERSTER LADEN · Kauf eine Zweitwaffe oder ein Angebot. Mit Fertig geht es weiter.");
+}
+
+FString WS2HudStyle::DefeatGoalSummary(int32 ProfileLevel, int32 BestWave, const FString& NextArenaName,
+	int32 NextArenaLevel, bool bBrandmauer)
+{
+	if (bBrandmauer)
+	{
+		return FString::Printf(TEXT("Ziel · Brandmauer-Arena · Profil-Level %d · Bestwelle %d"),
+			ProfileLevel, BestWave);
+	}
+	if (!NextArenaName.IsEmpty() && NextArenaLevel > 0)
+	{
+		return FString::Printf(TEXT("Ziel · Nächste Arena: %s ab Level %d · Profil-Level %d · Bestwelle %d"),
+			*NextArenaName, NextArenaLevel, ProfileLevel, BestWave);
+	}
+	return FString::Printf(TEXT("Ziel · Alle Arenen freigeschaltet · Profil-Level %d · Bestwelle %d"),
+		ProfileLevel, BestWave);
+}
+
+FString WS2HudStyle::BestWeaponSummary(const FString& BestWeaponName, double Damage, const FString& CurrentWeaponName)
+{
+	if (Damage > 0.0 && !BestWeaponName.IsEmpty())
+	{
+		return FString::Printf(TEXT("Beste Waffe: %s · %.0f Schaden"), *BestWeaponName, Damage);
+	}
+	const FString Current = CurrentWeaponName.IsEmpty() ? FString(TEXT("-")) : CurrentWeaponName;
+	return FString::Printf(TEXT("Beste Waffe: noch kein Schaden erfasst (%s)"), *Current);
+}
+
 void SWS2Hud::AddMaterialFlight(FVector2D ViewportPosition, int32 Amount)
 {
 	if (MaterialFlights.Num() == MaxMaterialFlights)
@@ -1454,8 +1497,22 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 						]
 					]
-				)
+								)
 			]
+		]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(430.f)
+				.Visibility_Lambda([this] { return State.IsValid() && State->Wave <= 1 && !State->bShopOpen && !HasRunResult()
+					? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					Card(SNew(STextBlock)
+						.Text_Lambda([this] { return OnboardingHintText(); })
+						.Justification(ETextJustify::Center)
+						.AutoWrapText(true)
+						.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 20.f : 12.f, false); })
+						.ColorAndOpacity(ValueColor))
+				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 			[
@@ -1564,6 +1621,17 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 30.f : 21.f); })
 								.ColorAndOpacity(ValueColor)
 							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return FirstShopHintText().IsEmpty()
+								? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							.Text_Lambda([this] { return FirstShopHintText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 16.f); })
+							.ColorAndOpacity(AccentColor)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
@@ -1933,6 +2001,28 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 									return State.IsValid() ? FText::AsNumber(State->Level) : FText::GetEmpty();
 								}))
 							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 5.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return HasRunResult() && !ResultGoalText().IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return ResultGoalText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 15.f, false); })
+							.ColorAndOpacity(ValueColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 14.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return HasRunResult() && !ResultBestWeaponText().IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return ResultBestWeaponText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 17.f); })
+							.ColorAndOpacity(RewardColor)
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
 						[
@@ -2427,6 +2517,46 @@ const FSlateBrush* SWS2Hud::ShopItemPortrait(FName Id) const
 FText SWS2Hud::ArenaText() const
 {
 	return State.IsValid() ? FText::FromString(State->ArenaName) : FText::GetEmpty();
+}
+
+FText SWS2Hud::OnboardingHintText() const
+{
+	if (!State.IsValid() || State->Wave > 1 || State->bShopOpen || HasRunResult())
+	{
+		return FText::GetEmpty();
+	}
+	const FString Move = MovementShortcut.Get(FText::FromString(bMobileLayout ? TEXT("Stick") : TEXT("WASD"))).ToString();
+	return FText::FromString(WS2HudStyle::OnboardingHint(bMobileLayout, Move, State->SecondaryWeaponName));
+}
+
+FText SWS2Hud::FirstShopHintText() const
+{
+	if (!State.IsValid() || !State->bShopOpen || State->Wave != 1 || State->bLevelUp
+		|| State->SecondaryWeaponTier != INDEX_NONE)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2HudStyle::FirstShopHint());
+}
+
+FText SWS2Hud::ResultGoalText() const
+{
+	if (!State.IsValid() || !HasRunResult())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2HudStyle::DefeatGoalSummary(State->ProfileLevel, State->BestWave,
+		State->NextArenaName, State->NextArenaLevel, State->bRunIsBrandmauer));
+}
+
+FText SWS2Hud::ResultBestWeaponText() const
+{
+	if (!State.IsValid() || !HasRunResult())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2HudStyle::BestWeaponSummary(State->RunBestWeaponName,
+		State->RunBestWeaponDamage, State->WeaponName));
 }
 
 FText SWS2Hud::WaveText() const

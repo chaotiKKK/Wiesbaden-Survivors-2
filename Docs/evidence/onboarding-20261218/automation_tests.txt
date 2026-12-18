@@ -1,0 +1,13 @@
+Automation RunTests WS2. (Build/automation_onboarding.log)
+Tests performed: 135 success, 0 fail
+
+Onboarding/Result tests:
+Test Completed. Result={Success} Name={Capture} Path={WS2.Combat.WaveReport.Capture}
+Test Completed. Result={Success} Name={Hints} Path={WS2.UI.Onboarding.Hints}
+Test Completed. Result={Success} Name={ReduceFlash} Path={WS2.Options.ReduceFlash}
+Test Completed. Result={Success} Name={Shapes} Path={WS2.Combat.StatusGlyphs.Shapes}
+Test Completed. Result={Success} Name={Summary} Path={WS2.UI.Result.Summary}
+
+Queue:
+[2026.12.18-04.40.21:398][593]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 135 tests performed.
+[2026.12.18-04.40.21:413][594]LogExit: Display: **** TestExit: Automation Test Queue Empty ****

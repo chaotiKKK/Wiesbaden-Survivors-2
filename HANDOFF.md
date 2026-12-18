@@ -1,3 +1,46 @@
+## Nach 1.1.43: Einstieg und Wiedereinstieg (18. Dezember 2026)
+
+Welle 1 zeigt eine kompakte Karte „ERSTE SCHRITTE“ zu Bewegung, Laden,
+Schutzbereich und Zweitwaffe; der erste Laden erhält einen kurzen Hinweis.
+Das Ergebnisbild zeigt Ziel und Fortschritt (nächste Arena/Level, Profil-Level,
+Bestwelle) und die beste Waffe der Runde aus laufweit erfasstem Schaden.
+Details und Belege: [Docs/Onboarding-20261218.md](Docs/Onboarding-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen offen; 2 (Laserzirkel-Bögen) erledigt; 3 (Koop-Zugang)
+  umgesetzt und belegt, echte Zwei-Geräte-Abnahme offen; 4 (kleinere/Delta-
+  Updates) umgesetzt und belegt, echte Android-In-App-Abnahme und echter
+  Delta-Upload offen; 5 (Zweitwaffen im Laden/HUD) umgesetzt und belegt,
+  gerenderte Sichtprüfung und 2–3 weitere Zweitwaffen offen; 6 (Statusanzeigen
+  barrierefrei) umgesetzt und belegt, gerenderte Sichtprüfung/Gerätetest offen;
+  7 (Leistung/Qualitätsstufen) bleibt offen; 8 (Einstieg/Wiedereinstieg)
+  umgesetzt und belegt, gerenderte Sichtprüfung offen; 9 (Brandmauer-Mod) und
+  10 (Audio-Feinschliff) bleiben offen.
+- `WS2HudStyle::OnboardingHint`/`FirstShopHint` (`WS2Hud.h/.cpp`): Karte
+  `ERSTE SCHRITTE` in Welle 1 mit Bewegung (Tastenbelegung/Stick), Laden,
+  Schutzbereich (Zwischenwellen sicher) und Zweitwaffe (Kauf im Laden; danach
+  `aktiv: <Name>`); im ersten Laden ohne Zweitwaffe der Hinweis
+  `ERSTER LADEN · …`.
+- `WS2Crowd`: laufweite Schadenssumme pro Waffe (`RunWeaponDamageByWeaponId`),
+  Wellenreset lässt sie stehen, `GetRunBestWeapon` wählt die beste Waffe samt
+  Name; `ResetForRun` leert sie.
+- `WS2GameState`/`WS2GameMode`: neue replizierte `FWS2CoopPlayer`-Felder
+  `RunBestWeaponName`/`RunBestWeaponDamage`; `FWS2RunState` erhält Profil-Level,
+  Bestwelle, nächste Arena samt Level, Brandmauer-Kennung und beste Waffe.
+- Ergebnisbild (`WS2Hud.cpp`): zwei neue Zeilen `Ziel · …` (nächste Arena ab
+  Level n bzw. alle Arenen freigeschaltet bzw. Brandmauer-Arena) und
+  `Beste Waffe: …`; Formatierung in `WS2HudStyle::DefeatGoalSummary` und
+  `BestWeaponSummary`.
+- Geprüft: Editor-Build `RELEASE_BUILD_OK`; Automation 135/135 `Success`, 0
+  `Fail` inkl. neu `WS2.UI.Onboarding.Hints`, `WS2.UI.Result.Summary` und
+  erweitertem `WS2.Combat.WaveReport.Capture` (laufweite beste Waffe über
+  Wellenreset); Python 208 Tests OK; `git diff --check` grün;
+  `package_windows_release.py --check-docs` → `DOC_ARTIFACTS_OK`. Belege:
+  `Docs/evidence/onboarding-20261218/`.
+- Grenzen: keine gerenderte Sichtprüfung von Hinweiskarte, erstem Laden und
+  Ergebniszeilen; kein echter Durchlauf mit neuem Spielstand; Tag `v1.1.43`,
+  `Dist/Release-1.1.43` und veröffentlichte Pakete unberührt.
+
 ## Nach 1.1.43: Statusanzeigen und Barrierefreiheit (18. Dezember 2026)
 
 Statusanzeigen am Bodenring tragen jetzt feste Formen zusätzlich zu Farbe und

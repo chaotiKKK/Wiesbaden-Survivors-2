@@ -15,7 +15,7 @@ bool FWS2StatusGlyphShapesTest::RunTest(const FString& Parameters)
 	using namespace WS2StatusGlyphs;
 	const int32 ExpectedBars[StatusCount] = { 3, 3, 4, 2, 2 };
 	TSet<FString> Signatures;
-	TSet<FString> Labels;
+	TSet<FString> SeenLabels;
 	bool bGeometryValid = true;
 	bool bFixedGeometry = true;
 	for (int32 Index = 0; Index < StatusCount; ++Index)
@@ -25,7 +25,7 @@ bool FWS2StatusGlyphShapesTest::RunTest(const FString& Parameters)
 		const TArray<FBar> Again = Build(Status);
 		TestEqual(*FString::Printf(TEXT("%s has the expected bar count"), Label(Status)), Bars.Num(), ExpectedBars[Index]);
 		Signatures.Add(FString(ShapeSignature(Status)));
-		Labels.Add(FString(Label(Status)));
+		SeenLabels.Add(FString(Label(Status)));
 		for (int32 BarIndex = 0; BarIndex < Bars.Num(); ++BarIndex)
 		{
 			const FBar& Bar = Bars[BarIndex];
@@ -47,7 +47,7 @@ bool FWS2StatusGlyphShapesTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("all five status silhouettes have distinct signatures"), Signatures.Num(), StatusCount);
-	TestEqual(TEXT("all five status symbols have distinct labels"), Labels.Num(), StatusCount);
+	TestEqual(TEXT("all five status symbols have distinct labels"), SeenLabels.Num(), StatusCount);
 	TestTrue(TEXT("glyph geometry stays inside the normalised square"), bGeometryValid);
 	TestTrue(TEXT("glyph geometry is deterministic and time-independent"), bFixedGeometry);
 	TestEqual(TEXT("poison uses three square pips"), FString(ShapeSignature(EStatus::Poison)), FString(TEXT("pips:3")));

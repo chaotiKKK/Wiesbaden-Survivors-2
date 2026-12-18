@@ -771,6 +771,15 @@ struct FWS2RunState
 
 	// Optionaler Kampfbericht der letzten abgeschlossenen Welle.
 	FWS2WaveCombatReport CombatReport;
+
+	// Ergebnisbild: Fortschritt zum naechsten Ziel und beste Waffe der Runde.
+	int32 ProfileLevel = 1;
+	int32 BestWave = 0;
+	FString NextArenaName;
+	int32 NextArenaLevel = 0;
+	bool bRunIsBrandmauer = false;
+	FString RunBestWeaponName;
+	double RunBestWeaponDamage = 0.0;
 };
 
 /**

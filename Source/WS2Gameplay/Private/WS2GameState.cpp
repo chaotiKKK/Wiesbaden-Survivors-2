@@ -8,6 +8,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "WS2ArenaCamera.h"
+#include "WS2ArenaProgression.h"
 #include "WS2CameraImpact.h"
 #include "WS2CameraImpactFilter.h"
 #include "WS2PackageTrace.h"
@@ -228,6 +229,22 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.MetaText = BestWave > 0
 		? FString::Printf(TEXT("REKORD  Welle %d  -  %d besiegt  -  %d Runden"), BestWave, BestKills, TotalRuns)
 		: FString::Printf(TEXT("NOCH KEIN REKORD  -  %d Runden"), TotalRuns);
+	OutState.ProfileLevel = WS2ArenaProgression::ProfileLevel(BestWave);
+	OutState.BestWave = BestWave;
+	OutState.bRunIsBrandmauer = bBrandmauer;
+	if (!bBrandmauer)
+	{
+		WS2::FDatabase& Db = WS2::FDatabase::Get();
+		if (!Db.bLoaded)
+		{
+			Db.EnsureLoaded();
+		}
+		if (const WS2::FArenaDef* NextArena = WS2ArenaProgression::NextArena(Db, BestWave))
+		{
+			OutState.NextArenaName = NextArena->Name;
+			OutState.NextArenaLevel = WS2ArenaProgression::RequiredLevel(*NextArena);
+		}
+	}
 
 	if (LocalPlayer)
 	{
@@ -311,6 +328,11 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.bPlayerDown = First.bDown;
 	}
 
+	if (const FWS2CoopPlayer* SummaryPlayer = LocalPlayer ? LocalPlayer : (Players.Num() > 0 ? &Players[0] : nullptr))
+	{
+		OutState.RunBestWeaponName = SummaryPlayer->RunBestWeaponName;
+		OutState.RunBestWeaponDamage = SummaryPlayer->RunBestWeaponDamage;
+	}
 	if (OutState.HeroName.IsEmpty())
 	{
 		OutState.HeroName = TEXT("LEONIDAS");

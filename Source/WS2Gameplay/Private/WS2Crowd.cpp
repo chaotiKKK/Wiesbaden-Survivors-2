@@ -2746,6 +2746,7 @@ void AWS2Crowd::ResetForRun()
 		HitFeedbackTotals[Index] = HitFeedbackPeak[Index] = 0;
 		bHitFeedbackLogged[Index] = bHitFeedbackShotRequested[Index] = false;
 	}
+	RunWeaponDamageByWeaponId.Reset();
 	// Warning serials belong to the connection, so clients cannot confuse a new warning with an old one.
 }
 
@@ -5556,6 +5557,8 @@ void AWS2Crowd::CreditWaveWeaponDamage(AWS2PlayerPawn* Pawn, double Amount, cons
 	TMap<FString, double>& ByWeapon = WaveWeaponDamageByWeaponId.FindOrAdd(Key);
 	double& WeaponTotal = ByWeapon.FindOrAdd(Origin);
 	WeaponTotal += Amount;
+	TMap<FString, double>& RunByWeapon = RunWeaponDamageByWeaponId.FindOrAdd(Key);
+	RunByWeapon.FindOrAdd(Origin) += Amount;
 }
 
 void AWS2Crowd::CreditWaveUnattributedDamage(AWS2PlayerPawn* Pawn, double Amount)
@@ -5660,6 +5663,44 @@ void AWS2Crowd::GetWaveWeaponDamageByWeapon(AWS2PlayerPawn* Pawn, TArray<FWS2Wav
 	{
 		return A.DamageDealt == B.DamageDealt ? A.WeaponId < B.WeaponId : A.DamageDealt > B.DamageDealt;
 	});
+}
+
+bool AWS2Crowd::GetRunBestWeapon(AWS2PlayerPawn* Pawn, FWS2WaveWeaponReport& OutRow) const
+{
+	OutRow = FWS2WaveWeaponReport();
+	if (!Pawn)
+	{
+		return false;
+	}
+	const TMap<FString, double>* ByWeapon = RunWeaponDamageByWeaponId.Find(TWeakObjectPtr<AWS2PlayerPawn>(Pawn));
+	if (!ByWeapon)
+	{
+		return false;
+	}
+	const TPair<FString, double>* Best = nullptr;
+	for (const TPair<FString, double>& Entry : *ByWeapon)
+	{
+		if (Entry.Value > 0.0 && (!Best || Entry.Value > Best->Value
+			|| (Entry.Value == Best->Value && Entry.Key < Best->Key)))
+		{
+			Best = &Entry;
+		}
+	}
+	if (!Best)
+	{
+		return false;
+	}
+	OutRow.WeaponId = Best->Key;
+	OutRow.DamageDealt = Best->Value;
+	if (const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Best->Key))
+	{
+		OutRow.WeaponName = Def->Name;
+	}
+	if (OutRow.WeaponName.IsEmpty())
+	{
+		OutRow.WeaponName = Best->Key;
+	}
+	return true;
 }
 
 double AWS2Crowd::GetWaveAbilityDamage(AWS2PlayerPawn* Pawn, bool& bOutKnown) const
