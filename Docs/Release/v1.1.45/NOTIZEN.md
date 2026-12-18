@@ -75,6 +75,8 @@ Version 1.1.45, Android-Versionscode 62.
   323169651 Bytes, SHA-256
   `3AC8DFA28792DB8D698C937F5BC034E7CF9D8F58A3FD435FA3E7D804D9966AC2`,
   Versionscode 62, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36.
+- GitHub-Release (18. Dezember 2026):
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.45
 
 ## Bekannte Grenzen
 

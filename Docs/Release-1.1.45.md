@@ -121,6 +121,40 @@ geändert; Spielcode und 1.1.45-Pakete blieben unverändert (Windows-ZIP und
 Android-APK: Größen/SHA-256 unverändert). Belege:
 [Docs/evidence/relay-live-20261218/INDEX.md](evidence/relay-live-20261218/INDEX.md).
 
+## Veröffentlichung
+
+- Am 18. Dezember 2026 veröffentlicht (`publishedAt` 2026-12-18T22:50:01Z =
+  23:50:01 MEZ), `isDraft=false`, `isPrerelease=false`, GitHub-Release „Latest“.
+- Release-URL:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.45
+- Über `Tools/release_all.py --version 1.1.45 --android-out Dist/Android-1.1.45
+  --skip-build --skip-package --skip-sim` hochgeladen (vorhandene Pakete;
+  Delta 1.1.44 → 1.1.45 automatisch gebaut) und mit der GitHub-API gegen Größe
+  und SHA-256 geprüft; acht Assets: Windows-x64-ZIP (479.358.056 Bytes,
+  `082106F3D8ADFA8899D20FFCCC0E992ABAF6F935DD9C8E5447F1060AE99B01F3`),
+  Windows-Sidecar (109 Bytes,
+  `74D066868D2AE1302BB5301141656BF1DFA06F542B2E3AC9D1DFAEEBB39BB254`),
+  Android-ARM64-APK (323.169.651 Bytes,
+  `3AC8DFA28792DB8D698C937F5BC034E7CF9D8F58A3FD435FA3E7D804D9966AC2`),
+  Android-Sidecar (111 Bytes,
+  `8D7DD4709998B6712E24AEE58C489573CCC2D3C4F983BF1CBE92B75FC6404A3C`),
+  Debug-Symbole (75.883.859 Bytes,
+  `8A1D30B41FB158DABA3C94EB02B070E607EC775B2B7FB8831A3C15410BD1C60A`),
+  Engine-Extras (21.828.121 Bytes,
+  `757860CA710D2B51CF201465992E745091B2A59615C6B3F6F69DD5721D2183D0`),
+  `SHA256SUMS.txt` (220 Bytes,
+  `0594DEF5B27FF199F0DCDBF69ECECCB7C047869AFDF35689F337C900C6FAB32E`),
+  Delta 1.1.44 → 1.1.45 (100.436.908 Bytes,
+  `B5BC057F93E2B512AEC1C1832AE357C2B5E24F5971E0F608A83FC1138EA331BA`).
+- Logs: `Build/release_all_1.1.45_publish.log`
+  (`RELEASE_ALL_OK v1.1.45 published and verified (8 assets)`) und
+  `Build/release_all_1.1.45_verify.log`
+  (`RELEASE_ALL_OK verified published release v1.1.45`); Belege unter
+  [Docs/Release/v1.1.45/evidence/INDEX.md](Release/v1.1.45/evidence/INDEX.md).
+- Tag `v1.1.45` zeigt auf Commit `5e7672c1a6a593af3cbe2e81d56da01b859a2070`
+  (Release-Notizen); dieser Doku-Nachtrag zum Veröffentlichungsstatus
+  verschiebt den Tag nicht.
+
 ## Bekannte Grenzen
 
 - Android wurde gebaut, signiert und verifiziert, aber nicht auf einem
@@ -128,5 +162,3 @@ Android-APK: Größen/SHA-256 unverändert). Belege:
   lief per WARP mit Touch-Steuerung im Editor.
 - Die Proofs liefen mit WARP-Software-Rendering (~2 fps); ein LAN-Lauf mit zwei
   realen Geräten für die replizierten Spawn-Vorankündigungen steht aus.
-- Nicht veröffentlicht: Dieser Stand ist lokal gebaut und paketiert; ein
-  Upload oder Tag `v1.1.45` ist nicht Teil dieser Runde.

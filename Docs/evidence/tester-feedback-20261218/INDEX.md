@@ -56,6 +56,25 @@ Android-Gerät und kein realer LAN-Zwei-Geräte-Lauf.
   und gültige Vergleichsmeldung.
 - `daily/dailyshare_invalid.png`: ungültige Eingabe mit Fehlermeldung.
 
+## Veröffentlichung 1.1.45
+
+- GitHub-Release „Wiesbaden Survivors 2 1.1.45“ am 18. Dezember 2026
+  veröffentlicht (`publishedAt` 2026-12-18T22:50:01Z, `isDraft=false`,
+  `isPrerelease=false`, GitHub „Latest“):
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.45
+- Acht Assets über `Tools/release_all.py --version 1.1.45 --android-out
+  Dist/Android-1.1.45 --skip-build --skip-package --skip-sim` hochgeladen und
+  per GitHub-API gegen Größe/SHA-256 geprüft: Windows-x64-ZIP (479.358.056
+  Bytes, `082106F3…9B01F3`), Windows-Sidecar (109 Bytes), Android-ARM64-APK
+  (323.169.651 Bytes, `3AC8DFA2…966AC2`), Android-Sidecar (111 Bytes),
+  Debug-Symbole (75.883.859 Bytes), Engine-Extras (21.828.121 Bytes),
+  `SHA256SUMS.txt` (220 Bytes) und Delta 1.1.44 → 1.1.45 (100.436.908 Bytes,
+  `B5BC057F…A331BA`).
+- Tag `v1.1.45` zeigt auf Commit `5e7672c1a6a593af3cbe2e81d56da01b859a2070`;
+  Logs und API-Antwort unter
+  [Docs/Release/v1.1.45/evidence/INDEX.md](../../Release/v1.1.45/evidence/INDEX.md)
+  (`publish.log`, `verify.log`, `release_api.json`, `prepublish_docs_check.log`).
+
 ## Tests
 
 - `automation/full.log`: `Automation RunTests WS2` → 157/157 `Success`, 0

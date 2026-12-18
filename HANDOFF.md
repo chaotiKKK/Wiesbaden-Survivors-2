@@ -59,7 +59,7 @@ Diagnose-Export mit echten Logzeilen. Details:
 [Docs/Release/v1.1.45/NOTIZEN.md](Docs/Release/v1.1.45/NOTIZEN.md),
 [Docs/Tester-Feedback-20261218.md](Docs/Tester-Feedback-20261218.md),
 [Docs/evidence/tester-feedback-20261218/INDEX.md](Docs/evidence/tester-feedback-20261218/INDEX.md).
-Der Stand ist lokal gebaut und paketiert, nicht veröffentlicht; Tag `v1.1.44`
+Der Stand ist seit 18. Dezember 2026 veröffentlicht (GitHub-Release 1.1.45); Tag `v1.1.44`
 und `Dist/Release-1.1.44` blieben unverändert, keine neuen Binär-Assets.
 
 - **Version:** `ProjectVersion=1.1.45` / `Tag=v1.1.45`,
@@ -112,10 +112,27 @@ und `Dist/Release-1.1.44` blieben unverändert, keine neuen Binär-Assets.
   2026-12-18, Seed 1323782819, Score 1.000.010, „Heute: 1.000.010 /
   Bestwert: 1.000.010“). Belege:
   [Docs/evidence/tester-feedback-20261218/INDEX.md](Docs/evidence/tester-feedback-20261218/INDEX.md).
+- **Veröffentlicht:** Am 18. Dezember 2026 über `Tools/release_all.py --version
+  1.1.45 --android-out Dist/Android-1.1.45 --skip-build --skip-package --skip-sim`
+  als Draft angelegt, mit acht Assets hochgeladen, per GitHub-API gegen Größe und
+  SHA-256 geprüft und öffentlich geschaltet (`publishedAt`
+  2026-12-18T22:50:01Z = 23:50:01 MEZ, `isDraft=false`, `isPrerelease=false`,
+  GitHub „Latest“); `--verify-only` bestätigte
+  `RELEASE_ALL_OK verified published release v1.1.45`. Acht Assets: Windows-x64-ZIP
+  (479.358.056 Bytes), Windows-Sidecar (109), Android-ARM64-APK (323.169.651),
+  Android-Sidecar (111), Debug-Symbole (75.883.859), Engine-Extras (21.828.121),
+  `SHA256SUMS.txt` (220) und Delta 1.1.44 → 1.1.45 (100.436.908 Bytes, SHA-256
+  `B5BC057F93E2B512AEC1C1832AE357C2B5E24F5971E0F608A83FC1138EA331BA`).
+  Release-URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.45.
+  Logs: `Build/release_all_1.1.45_publish.log` und
+  `Build/release_all_1.1.45_verify.log`; Belege:
+  [Docs/Release/v1.1.45/evidence/INDEX.md](Docs/Release/v1.1.45/evidence/INDEX.md).
+  Tag `v1.1.45` zeigt auf Commit `5e7672c1a6a593af3cbe2e81d56da01b859a2070`
+  (Release-Notizen); dieser Doku-Nachtrag verschiebt den Tag nicht.
 - **Grenzen:** kein physischer Android-Gerätetest, kein LAN-Lauf mit zwei
   realen Geräten, Proofs nur per WARP (~2 fps); `check_wave_balance.py` ist
   an die 1.1.45-Balance angepasst (Pins 37/56/76, Boss-off-W20 905,
-  Hordenpuls-Schwelle 0,75 s) und endet mit Exit 0; nicht veröffentlicht.
+  Hordenpuls-Schwelle 0,75 s) und endet mit Exit 0.
   Die 1.1.45-Pakete und ihre Hashes blieben durch die reine Prüfwerkszeug-
   Anpassung unverändert.
 

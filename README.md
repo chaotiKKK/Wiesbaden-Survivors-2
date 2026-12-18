@@ -1,8 +1,8 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.45 für Windows und Android (lokaler Build, Veröffentlichung steht aus).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.45 für Windows und Android (veröffentlicht am 18. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Windows-x64.zip)** · **[Android ARM64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.44](Docs/Release/v1.1.44/NOTIZEN.md)
+**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.45 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.45/WiesbadenSurvivors2-1.1.45-Windows-x64.zip)** · **[Android ARM64 1.1.45 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.45/WiesbadenSurvivors2-1.1.45-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md)
 
 Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.45 einen lesbaren
 Android-Shop, der die Höhe füllt, synchrone Spawn-Vorankündigungen mit rund
@@ -11,8 +11,8 @@ HUD-Größe (80–140 %), leichtere erste Wellen und eine teilbare tägliche
 Herausforderung samt Diagnose-Export mit echten Logzeilen. Alle Punkte aus
 1.1.44 bleiben enthalten, darunter Endlosmodus, Boss-Fähigkeiten, Internet-Koop
 per Relay und alle früheren Verbesserungen. Details und Prüfsummen stehen in
-den [Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md); der Stand ist
-lokal gebaut und noch nicht veröffentlicht.
+den [Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md) und im
+[GitHub-Release 1.1.45](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.45).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -41,15 +41,15 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.45 (Windows und Android, lokaler Build)
+### Release 1.1.45 (Windows und Android, veröffentlicht)
 
 Die Windows-Archive in `Dist` sind der 1.1.45-Stand mit lesbarem Android-Shop,
 synchronen Spawn-Vorankündigungen, ausblendbaren Einsteiger-Tipps, HUD-Größe
 80–140 %, leichteren Wellen 1–4 und teilbarer täglicher Herausforderung.
 Änderungen, Prüfungen und bekannte Einschränkungen stehen in den
 [Release-Notizen 1.1.45](Docs/Release/v1.1.45/NOTIZEN.md) und
-[Docs/Release-1.1.45.md](Docs/Release-1.1.45.md). Der Stand ist lokal gebaut
-und noch nicht veröffentlicht:
+[Docs/Release-1.1.45.md](Docs/Release-1.1.45.md). Der Stand ist am 18. Dezember 2026
+auf GitHub veröffentlicht:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
@@ -64,9 +64,9 @@ Die Android-ARM64-APK für 1.1.45 liegt als
 `WiesbadenSurvivors2-1.1.45-Android-arm64.apk` bereit. Ihre Prüfsumme ist
 `3AC8DFA28792DB8D698C937F5BC034E7CF9D8F58A3FD435FA3E7D804D9966AC2` (323.169.651
 Bytes, Versionscode 62, Paket
-`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36). Sie ist lokal gebaut und
-verifiziert, aber noch nicht veröffentlicht und nicht auf einem realen
-ARM64-Telefon getestet. Weitere Angaben stehen in den Release-Notizen.
+`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36). Sie ist veröffentlicht
+und verifiziert, aber nicht auf einem realen ARM64-Telefon getestet. Weitere
+Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 
