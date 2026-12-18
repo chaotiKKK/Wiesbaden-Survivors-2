@@ -80,19 +80,22 @@ bzw. dieselbe finale Android-APK.
     „Waffe Dartpfeile + Giftblick“, den Gelb-Limetten-Doppelstrahl vom Spieler
     durch den eigenen Schutzring zum Gegner sowie grünen Gift-Ring und
     Einschlagfunken am Ziel.
-- Android-Ersatzprüfung (`traces/android_device_check.txt`,
-  `android/android_emulator_launch.png`): kein physisches ADB-Gerät
-  angeschlossen; vorhandene AVDs und System-Images nur `x86_64`. Im AVD
-  `ws2-qa-116` (Android 16/API 36, `x86_64,arm64-v8a`, 6,2 GB frei) ließ sich
-  `WiesbadenSurvivors2-Android-arm64.apk` installieren (`Success`, Paket
+- Android-Ersatzprüfung (`traces/android_device_check.txt`): kein physisches
+  ADB-Gerät angeschlossen; vorhandene AVDs und System-Images nur `x86_64`. Im
+  AVD `ws2-qa-116` (Android 16/API 36, `x86_64,arm64-v8a`, 6,2 GB frei) ließ
+  sich `WiesbadenSurvivors2-Android-arm64.apk` installieren (`Success`, Paket
   `de.wiesbadensurvivors.ws2`, `versionName=1.1.43`, `versionCode=60`,
-  `primaryCpuAbi=arm64-v8a`) und starten (`pid=3280`, `topResumedActivity=
-  de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`, Emulator-Log
-  `VkInstance ... WiesbadenSurvivors2 ... UnrealEngine5.9`). Eine sichtbare
-  Spieldarstellung scheiterte im Software-Emulator am fehlenden Vulkan-Treiber:
-  Der Screenshot zeigt den Unreal-Dialog „No Vulkan driver found! Vulkan failed
-  to select physical device after passing profile checks.“ Ein Test auf einem
-  realen ARM64-Telefon war umgebungsbedingt nicht möglich.
+  `primaryCpuAbi=arm64-v8a`). Mit Software-GPU (`swiftshader_indirect`): Start
+  `pid=3280`, aber keine Darstellung; `android/android_emulator_launch.png`
+  zeigt den Unreal-Dialog „No Vulkan driver found! Vulkan failed to select
+  physical device after passing profile checks.“ Mit `-gpu host` (Vulkan über
+  NVIDIA GeForce RTX 5070 Laptop GPU): Start `pid=2996`,
+  `topResumedActivity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`,
+  Emulator-Log mit `VkInstance ... WiesbadenSurvivors2 ... UnrealEngine5.9`
+  und GPU-Decompression-Pipeline; `android/android_emulator_menu.png`
+  (2400×1080) zeigt den Titelbildschirm mit „Version 1.1.43“. Ein Test auf
+  einem realen ARM64-Telefon und eine gespielte Runde auf Android waren
+  umgebungsbedingt nicht möglich.
 - Python-Gates: `package_windows_release.py --version 1.1.43 --verify`,
   `--check-docs` (`DOC_ARTIFACTS_OK`), `--check-reproducible`
   (`REPRODUCIBLE_OK`), `check_android_release.py --version 1.1.43`
@@ -114,8 +117,10 @@ bzw. dieselbe finale Android-APK.
 - `camera/`, `camera_persist/`, `camera_alley/`: Kamera, Persistenz,
   Wand/Gebäude und Gassen Kurpark/Innenstadt.
 - `telegraph/`, `bosses/`, `hud/`: Regressionsnachweis aus diesem Quellstand.
-- `android/`: `android_emulator_launch.png` (2400×1080) aus der
-  Android-Ersatzprüfung im x86_64-Emulator.
+- `android/`: `android_emulator_launch.png` (Software-GPU, Unreal-Dialog „No
+  Vulkan driver found!“) und `android_emulator_menu.png` (Host-GPU,
+  Titelbildschirm mit „Version 1.1.43“) aus der Android-Ersatzprüfung im
+  x86_64-Emulator.
 - `traces/`: Trace-Auszüge der Proof-Läufe, der Automationstests sowie
   `giftblick_secondary_proof.txt` und `android_device_check.txt`.
 

@@ -66,7 +66,7 @@ Version 1.1.43, Android-Versionscode 60.
   - Titel 16:9, Kamera und Bosse liefen im Parallel-Lauf nach bestandener
     Prüfung in den Zeitrahmen und wurden einzeln mit frischem Profil und
     Exit 0 wiederholt. Die Evidence stammt aus diesen Wiederholungen.
-- Evidence: 85 Aufnahmen und 11 Trace-Dateien in
+- Evidence: 86 Aufnahmen und 11 Trace-Dateien in
   [Docs/Release/v1.1.43/evidence/INDEX.md](evidence/INDEX.md).
 - Windows-Paket `WiesbadenSurvivors2-1.1.43.zip`: 479.187.535 Bytes, SHA-256
   `57C1C41C7FB5285FAFED390A76F5FABF51B1959F14A140D7935924B41A391619`;
@@ -82,11 +82,15 @@ Version 1.1.43, Android-Versionscode 60.
   war nicht möglich (kein ADB-Gerät angeschlossen); die vorhandenen
   Emulator-Images sind nur x86_64 (`traces/android_device_check.txt`).
   Ersatzprüfung im AVD `ws2-qa-116` (Android 16/API 36): Installation
-  `Success` (Paket 1.1.43, Versionscode 60, `primaryCpuAbi=arm64-v8a`), Start
-  mit `pid=3280` und `topResumedActivity=...GameActivity`, Unreal-Log
-  `UnrealEngine5.9`; eine sichtbare Spieldarstellung scheitert im
-  Software-Emulator am fehlenden Vulkan-Treiber (`android_emulator_launch.png`:
-  „No Vulkan driver found!“).
+  `Success` (Paket 1.1.43, Versionscode 60, `primaryCpuAbi=arm64-v8a`). Mit
+  Software-GPU (`swiftshader_indirect`) scheiterte die Darstellung am
+  fehlenden Vulkan-Treiber (`android_emulator_launch.png`: „No Vulkan driver
+  found!“). Mit `-gpu host` (Vulkan über NVIDIA GeForce RTX 5070 Laptop GPU)
+  startete das Spiel sichtbar: `pid=2996`, `topResumedActivity=...GameActivity`,
+  Emulator-Log mit `VkInstance` für `WiesbadenSurvivors2` (`UnrealEngine5.9`)
+  und GPU-Decompression-Pipeline; `android_emulator_menu.png` (2400×1080) zeigt
+  den Titelbildschirm mit „Version 1.1.43“. Ein Test auf einem realen Gerät
+  und eine gespielte Runde auf Android bleiben offen.
 
 ## Veröffentlichung
 

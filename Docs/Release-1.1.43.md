@@ -134,7 +134,7 @@ Android-Versionscode 60.
     Zeitlimits (Exit 124). Alle drei wurden einzeln mit frischem Profil und
     Exit 0 wiederholt; die Evidence stammt aus diesen Wiederholungen. Der
     Touch-Titel (`title_mobile`) wurde ebenfalls einzeln mit Exit 0 gefahren.
-- Evidence-Sammlung `Docs/Release/v1.1.43/evidence/` mit 85 Aufnahmen und
+- Evidence-Sammlung `Docs/Release/v1.1.43/evidence/` mit 86 Aufnahmen und
   11 Trace-Dateien, Index in `Docs/Release/v1.1.43/evidence/INDEX.md`.
 - Python-Gates grün: `package_windows_release.py --version 1.1.43 --verify`
   (`PASS` für Manifest, Runtime-ZIP, Debug-ZIP, Engine-Extras und `.sha256`),
@@ -148,19 +148,24 @@ Android-Versionscode 60.
   `RELEASE_WORKFLOW_PREFLIGHT_OK`; `python -m unittest Tools.test_lan_tools
   Tools.test_android_update_install Tools.test_asset_pipeline` → 123 Tests OK
   (`Build/unittest_release_1.1.43.log`).
-- Android-Ersatzprüfung (18. Dezember 2026, `traces/android_device_check.txt`,
-  `android/android_emulator_launch.png`): kein physisches ADB-Gerät
-  angeschlossen, vorhandene AVDs/System-Images nur `x86_64`. Im AVD
-  `ws2-qa-116` (Android 16/API 36, `x86_64,arm64-v8a`, 6,2 GB frei):
-  Installation `Success` (`de.wiesbadensurvivors.ws2`, `versionName=1.1.43`,
-  `versionCode=60`, `primaryCpuAbi=arm64-v8a`), Start `pid=3280`,
-  `topResumedActivity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`,
-  Emulator-Log `VkInstance ... application:'WiesbadenSurvivors2'
-  engine:'UnrealEngine5.9'`. Die Spieldarstellung scheitert im Software-Emulator
-  am fehlenden Vulkan-Treiber; der Screenshot zeigt den Unreal-Dialog „No
-  Vulkan driver found! Vulkan failed to select physical device after passing
-  profile checks.“ Ein Test auf einem realen ARM64-Telefon war umgebungsbedingt
-  nicht möglich.
+- Android-Ersatzprüfung (18. Dezember 2026, `traces/android_device_check.txt`):
+  kein physisches ADB-Gerät angeschlossen, vorhandene AVDs/System-Images nur
+  `x86_64`. Im AVD `ws2-qa-116` (Android 16/API 36, `x86_64,arm64-v8a`, 6,2 GB
+  frei): Installation `Success` (`de.wiesbadensurvivors.ws2`,
+  `versionName=1.1.43`, `versionCode=60`, `primaryCpuAbi=arm64-v8a`). Mit
+  Software-GPU (`swiftshader_indirect`): Start `pid=3280`,
+  `topResumedActivity=...GameActivity`, aber keine Darstellung
+  (`android/android_emulator_launch.png`: „No Vulkan driver found! Vulkan failed
+  to select physical device after passing profile checks.“). Mit `-gpu host`
+  (Vulkan über NVIDIA GeForce RTX 5070 Laptop GPU, Emulator-Log
+  `vulkan_mode_selected:host`, `Created VkInstance ... WiesbadenSurvivors2 ...
+  UnrealEngine5.9`, GPU-Decompression-Pipeline für ETC2/ASTC): Start
+  `pid=2996`,
+  `topResumedActivity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity`;
+  `android/android_emulator_menu.png` (2400×1080) zeigt den Titelbildschirm mit
+  „Wiesbaden Survivors 2“, „Einzelspieler“/„Mehrspieler“ und „Version 1.1.43“.
+  Ein Test auf einem realen ARM64-Telefon und eine gespielte Runde auf Android
+  waren umgebungsbedingt nicht möglich.
 
 ## Finale Pakete
 
@@ -196,10 +201,12 @@ Die Android-ARM64-APK hat den Versionscode 60, das Paket
 
 - Die Android-APK wurde gebaut, signiert und verifiziert. Ein Test auf einem
   realen ARM64-Telefon war umgebungsbedingt nicht möglich (kein ADB-Gerät
-  angeschlossen); die Ersatzprüfung im x86_64-Emulator belegt Installation und
-  Start (1.1.43, Versionscode 60, `arm64-v8a`), aber keine sichtbare
-  Spieldarstellung, weil dem Software-Emulator der Vulkan-Treiber fehlt
-  (`traces/android_device_check.txt`, `android/android_emulator_launch.png`).
+  angeschlossen); eine gespielte Runde auf Android ebenfalls nicht. Die
+  Ersatzprüfung im x86_64-Emulator belegt Installation, Start (1.1.43,
+  Versionscode 60, `arm64-v8a`) und mit Host-GPU die sichtbare Darstellung des
+  Titelbildschirms mit „Version 1.1.43“ (`traces/android_device_check.txt`,
+  `android/android_emulator_menu.png`). Ohne Host-GPU (Software-Emulator) fehlt
+  der Vulkan-Treiber (`android/android_emulator_launch.png`).
 - `Tools/validate_brandmauer_mod.py` meldet unabhängig von dieser Änderung
   fehlende vierstufige Tiers bei `brandmauer_schildstoss` und
   `brandmauer_ordnungsgewehr` (bestehende Brandmauer-Prüfung, nicht Teil der
