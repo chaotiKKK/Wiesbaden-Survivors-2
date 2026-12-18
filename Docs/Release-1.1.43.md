@@ -219,6 +219,14 @@ Die Android-ARM64-APK hat den Versionscode 60, das Paket
   Der Host-GPU-Weg (`-gpu host`) blieb beim Laden der Arena hängen; ohne
   Host-GPU und ohne `-AllowSoftwareRendering` meldet das Spiel „No Vulkan
   driver found!“ (`android/android_emulator_launch.png`).
+- Aufräumzustand des Emulatorlaufs (18. Dezember 2026): Emulator, ADB-Daemon,
+  `netsimd` und `crashpad_handler` sind beendet. Zwei QEMU-Prozesse
+  (`qemu-system-x86_64-headless`, PID 27092 und PID 31260) aus den
+  gescheiterten `-gpu host`-Versuchen ließen sich auch als Administrator nicht
+  beenden (`taskkill /F /T`: „Von dieser Aufgabe wird momentan keine Instanz
+  ausgeführt“, WMI/CIM `Terminate`: `ReturnValue=2`, .NET `Process.Kill()`:
+  „Zugriff verweigert“). Sie hängen mit dem Host-GPU-Treiberhänger zusammen;
+  ein Neustart von Windows räumt sie ab.
 - `Tools/validate_brandmauer_mod.py` meldet unabhängig von dieser Änderung
   fehlende vierstufige Tiers bei `brandmauer_schildstoss` und
   `brandmauer_ordnungsgewehr` (bestehende Brandmauer-Prüfung, nicht Teil der

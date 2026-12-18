@@ -99,6 +99,17 @@ Version 1.1.43, Android-Versionscode 60.
   9 Gegner) und `android_emulator_gameplay_2.png` (Welle 1, 10 s, 36/110 LP,
   23 Gegner, 2 besiegt) zeigen Gameplay; Logcat 0 Fatals. Nur ein Test auf
   einem realen ARM64-Gerät bleibt umgebungsbedingt offen.
+- Aufräum-Hinweis (18. Dezember 2026): Die Emulator-, ADB- und Hilfsprozesse
+  des letzten Laufs (`emulator-5556`, `netsimd`, `crashpad_handler`, `adb`)
+  sind beendet. Zwei QEMU-Prozesse aus den gescheiterten `-gpu host`-Versuchen
+  bleiben als bekannte Einschränkung hängen: `qemu-system-x86_64-headless`
+  PID 27092 (ca. 5,3 GB Arbeitsspeicher) und PID 31260. Beide ließen sich mit
+  `taskkill /F /T`, PowerShell `Stop-Process -Force`, WMI-/CIM-`Terminate` und
+  .NET `Process.Kill()` – auch als Administrator – nicht beenden. Meldungen:
+  `taskkill` „Von dieser Aufgabe wird momentan keine Instanz ausgeführt“,
+  WMI/CIM `ReturnValue=2`, .NET „Zugriff verweigert“. Sie hängen mit dem
+  Host-GPU-Treiberhänger beim Laden der Arena zusammen und verschwinden
+  voraussichtlich erst mit einem Neustart von Windows.
 
 ## Veröffentlichung
 

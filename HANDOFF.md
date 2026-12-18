@@ -68,6 +68,8 @@ https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.43
 
 **Android-Gerätetest:** Umgebungsbedingt nicht möglich – kein physisches ADB-Gerät angeschlossen, vorhandene Emulator-Images nur x86_64. Die Ersatzprüfung im x86_64-Emulator belegt Installation und Start der arm64-APK (1.1.43, Versionscode 60), den Titelbildschirm mit „Version 1.1.43“ (`-gpu host`) und eine gespielte Runde in Kurpark, Welle 1 (`-gpu lavapipe` + `-AllowSoftwareRendering`, 1280×720; `pid=5093`): Timer, Gegner, LP, Material und Bewegung per `input swipe`, Logcat 0 Fatals. Der Host-GPU-Weg blieb beim Laden der Arena hängen. Nur ein Test auf einem realen ARM64-Telefon bleibt offen. Nachweis: `Docs/Release/v1.1.43/evidence/traces/android_device_check.txt`, `Docs/Release/v1.1.43/evidence/android/android_emulator_gameplay_1.png`, `android_emulator_gameplay_2.png`, `android_emulator_menu.png` und `android_emulator_launch.png`.
 
+**Aufräumzustand:** Emulator, ADB-Daemon sowie die Hilfsprozesse `netsimd` und `crashpad_handler` sind beendet. Zwei QEMU-Prozesse aus den gescheiterten `-gpu host`-Versuchen bleiben hängen: `qemu-system-x86_64-headless` PID 27092 (ca. 5,3 GB Arbeitsspeicher) und PID 31260. `taskkill /F /T` (auch als Administrator) meldet „Von dieser Aufgabe wird momentan keine Instanz ausgeführt“, WMI/CIM-`Terminate` liefert `ReturnValue=2`, .NET `Process.Kill()` meldet „Zugriff verweigert“, PowerShell `Stop-Process -Force` lässt beide bestehen. Sie hängen mit dem Host-GPU-Treiberhänger beim Laden der Arena zusammen; ein Neustart von Windows beseitigt sie.
+
 ## Release 1.1.42 (17. Dezember 2026)
 
 Version 1.1.42 ersetzt Kiosk-Manni durch den neuen Charakter **David**.
