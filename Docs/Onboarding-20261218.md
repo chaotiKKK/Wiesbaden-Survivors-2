@@ -61,16 +61,29 @@ Runde.
 - `git diff --check` grün; `python Tools/package_windows_release.py
   --check-docs` → `DOC_ARTIFACTS_OK`.
 - Belege: `Docs/evidence/onboarding-20261218/`.
+- Gerenderte Sichtprüfung (Editor-Build, WARP, 1280×720):
+  `Docs/evidence/visual-checks-20261218/hud/hud_wave1_desktop.png` zeigt in
+  Welle 1 die Karte `ERSTE SCHRITTE` (BEWEGUNG · W A S D, LADEN,
+  SCHUTZBEREICH, ZWEITWAFFE) vollständig unter den oberen HUD-Karten ohne
+  Überlappung. Der erste Laden-Hinweis `ERSTER LADEN · Kauf eine Zweitwaffe
+  oder ein Angebot. Mit Fertig geht es weiter.` ist in
+  `Docs/evidence/hero_weapons-20261218/hud_shots/david_shop.png` sichtbar.
+  Ergebnisbilder (`outcome/defeat_result.png`, `victory_result.png`,
+  `defeat_result_touch.png`, `victory_result_touch.png`) zeigen Ziel- und
+  Beste-Waffe-Zeile inkl. langer Texte ohne Überlappung mit den Knöpfen; Logs
+  `RUN OUTCOME SHOT` und `RUN OUTCOME PROOF RESULT mode=solo|victory_quick
+  result=PASS`. Die Sichtprüfung fand zuvor überlappende Umbruchzeilen im
+  Ergebnisbild und behob sie in `WS2Hud.cpp` (feste Breite 680 px plus
+  `WrapTextAt(680)`).
 
 ## Offene Grenzen
 
-- Keine gerenderte Sichtprüfung der neuen Hinweiskarte, des ersten Laden-Hinweises
-  und der zwei neuen Ergebniszeilen in diesem Lauf (kein Screenshot, kein echter
-  Durchlauf mit neuem Spielstand). Die Automation prüft Texte und die
-  laufweite Waffenauswahl, aber keine Pixel/Bildschirmgrößen. Beim nächsten
-  sichtbaren Lauf auf Desktop und Touch prüfen: Karte in Welle 1 ohne Überlappung
-  mit den oberen HUD-Karten, erster Laden-Hinweis, Ergebnisbild bei Niederlage
-  und Sieg mit langen Arena-/Waffennamen.
+- Die Sichtprüfung lief offscreen per WARP (Software-D3D12) auf dem Desktop,
+  nicht auf einem Touch-Gerät; die Touch-Ergebnisbilder wurden mit
+  `-ws2touchcontrols` im Editor gerendert (1280×720), nicht mit echtem Finger
+  bedient. Echte Geräte-/Hardware-GPU-Prüfung bleibt offen. Der erste
+  Laden-Hinweis wurde im vorhandenen WARP-Laden-Screenshot (`david_shop.png`)
+  gesichtet, nicht in einem neuen Lauf mit frischem Spielstand.
 - Die „beste Waffe“ zählt bestätigten Waffenschaden der ganzen Runde; bei
   Brandmauer- oder Sonderwaffen ohne Katalogeintrag wird die ID als Name
   gezeigt. Keine Änderung an Schaden, Katalog oder bestehenden Kampfberichten.

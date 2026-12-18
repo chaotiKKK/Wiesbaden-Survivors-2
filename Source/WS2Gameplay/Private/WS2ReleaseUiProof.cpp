@@ -343,6 +343,28 @@ namespace
 		return bDown && bUp && bInside;
 	}
 
+	bool FindReleaseWidgetBounds(const TSharedRef<SWidget>& Widget, const FName Type, FVector2D& OutPos, FVector2D& OutSize)
+	{
+		if (Widget->GetType() == Type)
+		{
+			const FGeometry Geometry = Widget->GetTickSpaceGeometry();
+			OutPos = Geometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			OutSize = Geometry.GetAbsoluteSize();
+			return true;
+		}
+		if (FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				if (FindReleaseWidgetBounds(Children->GetChildAt(Index), Type, OutPos, OutSize))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	bool ClickReleaseAt(const TSharedPtr<SWidget>& Root, const FVector2D& Point, const TCHAR* Tag)
 	{
 		const FVector2D View = ReleaseViewportSize();
@@ -519,6 +541,363 @@ void AWS2PlayerController::TickReleaseProof()
 			Proof.DoneAt = Now + 0.3;
 		}
 		return;
+	}
+
+	if (Mode == TEXT("lan"))
+	{
+		struct FLanProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			FString Code;
+		};
+		static FLanProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(TEXT("LAN PROOF QUIT"));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		const TSharedPtr<SWidget> Root = MenuWidget;
+		if (!bMenuVisible || !Root.IsValid())
+		{
+			return;
+		}
+		const TSharedPtr<STextBlock> Title = FindReleaseTextBlock(Root, TEXT("LAN-WARTELOBBY"));
+		if (!Title.IsValid())
+		{
+			return;
+		}
+		if (Proof.Stage == 0)
+		{
+			if (Proof.At == 0.0)
+			{
+				TArray<TSharedPtr<STextBlock>> Blocks;
+				CollectReleaseTextBlocks(Root.ToSharedRef(), Blocks);
+				for (const TSharedPtr<STextBlock>& Block : Blocks)
+				{
+					const FString Text = Block->GetText().ToString().TrimStartAndEnd();
+					if (Text.Len() == 14 && Text[4] == TEXT('-') && Text[9] == TEXT('-'))
+					{
+						Proof.Code = Text;
+						break;
+					}
+				}
+				Proof.At = Now + 0.8;
+				return;
+			}
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("lan_waiting_lobby.png")), TEXT("lan_waiting_lobby"));
+			LogReleaseTextBlock(TEXT("lan_title"), Title);
+			LogReleaseTextBlock(TEXT("lan_invite_header"), FindReleaseTextBlock(Root, TEXT("EINLADUNGSCODE")));
+			LogReleaseTextBlock(TEXT("lan_invite_code"), FindReleaseTextBlock(Root, Proof.Code));
+			LogReleaseTextBlock(TEXT("lan_invite_address"), FindReleaseTextBlock(Root, TEXT("ADRESSE")));
+			{
+				FVector2D QrPos(0.0, 0.0);
+				FVector2D QrSize(0.0, 0.0);
+				const bool bQr = FindReleaseWidgetBounds(Root.ToSharedRef(), FName(TEXT("SWS2LanInviteQr")), QrPos, QrSize);
+				ReleaseUiTrace(FString::Printf(TEXT("UI PROOF QR tag=lan_invite_qr found=%d pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f"),
+					bQr ? 1 : 0, QrPos.X, QrPos.Y, QrSize.X, QrSize.Y, ReleaseViewportSize().X, ReleaseViewportSize().Y));
+			}
+			Proof.At = Now + 0.6;
+			Proof.Stage = 1;
+			return;
+		}
+		if (Proof.Stage == 1)
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 2.0)
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("LAN PROOF DONE code=%s"), *Proof.Code));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.8;
+			return;
+		}
+	}
+
+	if (Mode == TEXT("options"))
+	{
+		struct FOptionsProof
+		{
+			int32 Stage = 0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			int32 Fails = 0;
+			int32 TouchHandBefore = 0;
+		};
+		static FOptionsProof Proof;
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Proof.QuitAt > 0.0 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF QUIT fails=%d"), Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		const TSharedPtr<SWidget> Root = MenuWidget;
+		if (!bMenuVisible || !Root.IsValid())
+		{
+			return;
+		}
+		TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(Root.ToSharedRef());
+		if (!Scroll.IsValid())
+		{
+			return;
+		}
+		const auto FailStage = [&](const TCHAR* Reason)
+		{
+			++Proof.Fails;
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF FAIL stage=%d reason=%s"), Proof.Stage, Reason));
+		};
+		const auto WaitShot = [&]() -> bool
+		{
+			if (Now < Proof.At)
+			{
+				return true;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 2.0)
+			{
+				return true;
+			}
+			return false;
+		};
+		const auto FindTouchHandButton = [&]() -> TSharedPtr<SButton>
+		{
+			const TSharedPtr<STextBlock> Label = FindReleaseTextBlock(Root, TEXT("Touch-Hand"));
+			TSharedPtr<SWidget> RowWidget = Label.IsValid() ? Label->GetParentWidget() : nullptr;
+			for (int32 Depth = 0; RowWidget.IsValid() && Depth < 3; ++Depth)
+			{
+				TArray<TSharedPtr<SButton>> Buttons;
+				CollectReleaseButtons(RowWidget.ToSharedRef(), Buttons);
+				if (Buttons.Num() > 0)
+				{
+					return Buttons[0];
+				}
+				if (RowWidget->GetType() == FName(TEXT("SHorizontalBox")))
+				{
+					break;
+				}
+				RowWidget = RowWidget->GetParentWidget();
+			}
+			return nullptr;
+		};
+		switch (Proof.Stage)
+		{
+		case 0:
+			if (Proof.At == 0.0)
+			{
+				Proof.At = Now + 0.8;
+				return;
+			}
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			Scroll->ScrollToStart();
+			Proof.At = Now + 0.65;
+			Proof.Stage = 1;
+			return;
+		case 1:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_top.png")), TEXT("options_top"));
+			LogReleaseButton(TEXT("options_top_lowvision"), FindReleaseSettingRow(Root, TEXT("SEHHILFE-MODUS")));
+			LogReleaseButton(TEXT("options_top_flash"), FindReleaseSettingRow(Root, TEXT("Weniger Blitzen")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 2;
+			return;
+		case 2:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("Weniger Blitzen"));
+			if (!Row.IsValid())
+			{
+				FailStage(TEXT("flash_row_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(Row, false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 3;
+			return;
+		}
+		case 3:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_accessibility.png")), TEXT("options_accessibility"));
+			LogReleaseButton(TEXT("options_flash_row"), FindReleaseSettingRow(Root, TEXT("Weniger Blitzen")));
+			LogReleaseTextBlock(TEXT("options_flash_help"), FindReleaseTextBlock(Root, TEXT("Weniger Blitzen dämpft")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 4;
+			return;
+		case 4:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("KAMERAEFFEKTE"));
+			if (!Row.IsValid())
+			{
+				FailStage(TEXT("camera_row_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(Row, false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 5;
+			return;
+		}
+		case 5:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_motion.png")), TEXT("options_motion"));
+			LogReleaseButton(TEXT("options_camera_row"), FindReleaseSettingRow(Root, TEXT("KAMERAEFFEKTE")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 6;
+			return;
+		case 6:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(Root, TEXT("Auto-Qualität"));
+			if (!Row.IsValid())
+			{
+				FailStage(TEXT("autoquality_row_missing"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(Row, false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 7;
+			return;
+		}
+		case 7:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_autoquality.png")), TEXT("options_autoquality"));
+			LogReleaseButton(TEXT("options_autoquality_row"), FindReleaseSettingRow(Root, TEXT("Auto-Qualität")));
+			LogReleaseTextBlock(TEXT("options_autoquality_help"), FindReleaseTextBlock(Root, TEXT("Auto-Qualität hält ein Ziel von 60 FPS")));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 8;
+			return;
+		case 8:
+		{
+			if (WaitShot())
+			{
+				return;
+			}
+			// The value button of this row is off-screen before the scroll, so
+			// its tick geometry is not usable yet; the label is enough to know
+			// that the touch-layout options exist.
+			const TSharedPtr<STextBlock> Label = FindReleaseTextBlock(Root, TEXT("Touch-Hand"));
+			if (!Label.IsValid())
+			{
+				ReleaseUiTrace(TEXT("OPTIONS PROOF DONE mode=desktop fails=0"));
+				Proof.Stage = 90;
+				Proof.QuitAt = Now + 0.8;
+				return;
+			}
+			Scroll->ScrollDescendantIntoView(StaticCastSharedPtr<SWidget>(Label).ToSharedRef(),
+				false, EDescendantScrollDestination::Center);
+			Proof.At = Now + 0.65;
+			Proof.Stage = 9;
+			return;
+		}
+		case 9:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_touch.png")), TEXT("options_touch"));
+			LogReleaseButton(TEXT("options_touch_hand"), FindTouchHandButton());
+			LogReleaseTextBlock(TEXT("options_touch_label"), FindReleaseTextBlock(Root, TEXT("Touch-Hand")));
+			LogReleaseTextBlock(TEXT("options_touch_help"), FindReleaseTextBlock(Root, TEXT("TOUCH-LAYOUT")));
+			Proof.TouchHandBefore = ReleaseButtonText(FindTouchHandButton()).Contains(TEXT("Links")) ? 1 : 0;
+			Proof.At = Now + 0.6;
+			Proof.Stage = 10;
+			return;
+		case 10:
+			if (WaitShot())
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Row = FindTouchHandButton();
+				if (!Row.IsValid() || !ClickReleaseButton(Row, TEXT("options_touch_hand")))
+				{
+					FailStage(TEXT("touch_hand_click_failed"));
+					Proof.Stage = 90;
+					Proof.QuitAt = Now + 0.8;
+					return;
+				}
+			}
+			Proof.At = Now + 0.5;
+			Proof.Stage = 11;
+			return;
+		case 11:
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			{
+				const TSharedPtr<SButton> Row = FindTouchHandButton();
+				LogReleaseButton(TEXT("options_touch_hand_after"), Row);
+				const int32 After = ReleaseButtonText(Row).Contains(TEXT("Links")) ? 1 : 0;
+				ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF TOUCH HAND before=%d after=%d result=%s"),
+					Proof.TouchHandBefore, After, Proof.TouchHandBefore != After ? TEXT("PASS") : TEXT("FAIL")));
+				if (Proof.TouchHandBefore == After)
+				{
+					FailStage(TEXT("touch_hand_toggle_no_change"));
+				}
+			}
+			RequestReleaseShot(ReleaseShotPath(TEXT("options_touch_left.png")), TEXT("options_touch_left"));
+			Proof.At = Now + 0.6;
+			Proof.Stage = 12;
+			return;
+		case 12:
+			if (WaitShot())
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("OPTIONS PROOF DONE mode=touch fails=%d"), Proof.Fails));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.8;
+			return;
+		default:
+			return;
+		}
 	}
 
 	if (Mode == TEXT("title"))

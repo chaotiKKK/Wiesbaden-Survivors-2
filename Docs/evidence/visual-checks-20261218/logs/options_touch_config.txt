@@ -1,0 +1,2 @@
+6:[WS2.Touch]
+10:LeftHanded=True

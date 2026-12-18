@@ -184,7 +184,7 @@ void AWS2GameMode::TickRunOutcomeProof()
 		}
 		AddKill(State.XpNext);
 		AddMaterials(41);
-		if (State.Kills < 1 || State.Level < 2 || State.Materials < 121)
+		if (State.Kills < 1 || State.Level < 2 || State.Materials < StartingMaterials + 41)
 		{
 			Finish(false, TEXT("fixture_progression_missing"));
 			return;
@@ -399,7 +399,7 @@ void AWS2GameMode::TickRunOutcomeProof()
 			*Mode, RunSerial, OutcomeName(State.Outcome), Director->GetWave(), bHostSame ? 1 : 0, bGuestSame ? 1 : 0, PlayerPawns.Num(),
 			State.Kills, State.Level, State.Xp, State.Materials));
 		if (!bHostSame || !bGuestSame || (ExpectedPlayers == 2 && !GuestController) || RunSerial != 2 ||
-			State.Kills != 0 || State.Level != 1 || State.Xp != 0 || State.Materials != 80 || bShopOpen)
+			State.Kills != 0 || State.Level != 1 || State.Xp != 0 || State.Materials != StartingMaterials || bShopOpen)
 		{
 			Finish(false, TEXT("restart_did_not_reset_progress_or_preserve_players"));
 			return;

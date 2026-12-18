@@ -1,0 +1,8 @@
+warning: in the working copy of 'Docs/Accessibility-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/AutoQuality-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/LanAccess-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/Onboarding-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2ReleaseProof.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2ReleaseUiProof.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2UI/Private/WS2Hud.cpp', LF will be replaced by CRLF the next time Git touches it
+diff_exit=0

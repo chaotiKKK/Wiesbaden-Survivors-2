@@ -75,16 +75,29 @@ die linkshändige Touch-Anordnung war bereits vorhanden und ist geprüft.
 - `git diff --check` grün; `python Tools/package_windows_release.py
   --check-docs` → `DOC_ARTIFACTS_OK`.
 - Belege: `Docs/evidence/accessibility-20261218/`.
+- Gerenderte Sichtprüfung (Editor-Build, WARP, 1280×720, getrenntes `-UserDir`):
+  `Docs/evidence/visual-checks-20261218/hud/status_glyphs.png` zeigt fünf
+  Panzer mit Gift (drei Punkte), Brand (Dreieck), Verlangsamung (Quadrat),
+  Markierung (Kreuz) und Betäubung (zwei Balken); Log
+  `STATUS PROOF SETUP result=PASS spawned=5`. Die Options-Screenshots zeigen
+  `Weniger Blitzen`, die volle Statusformen-Hilfe und `KAMERAEFFEKTE`
+  (`OPTIONS PROOF DONE mode=desktop fails=0`, `inside=1`, `textInside=1`).
+  Touch: `options_touch.png` und `options_touch_left.png` zeigen
+  `TOUCH-LAYOUT` und `Touch-Hand` von `Rechtshänder` auf `Linkshänder`
+  (`OPTIONS PROOF TOUCH HAND before=0 after=1 result=PASS`, Config
+  `[WS2.Touch] LeftHanded=True`). `hud/touch_hud_left.png` zeigt die
+  linkshändige Anordnung (Gesichtsknöpfe links, D-Pad rechts);
+  `hud/touch_hud_right.png` ist die rechtshändige Basis.
 
 ## Offene Grenzen
 
-- Keine gerenderte Sichtprüfung in diesem Lauf: Die Formen am Bodenring,
-  „Weniger Blitzen“ im laufenden Gefecht und die linkshändige Touch-Anordnung
-  wurden nicht als Screenshot/Aufnahme auf einem echten Gerät geprüft. Die
-  Headless-Automation prüft Geometrie, Option/Persistenz und Skalierung, aber
-  keine Pixel. Beim nächsten sichtbaren Lauf prüfen: alle fünf Formen auch in
-  Graustufen/Farbsehschwäche-Simulation, Blitze bei AN/AUS, Linkshänder-Layout
-  auf einem Touch-Gerät.
+- Die Sichtprüfung lief offscreen per WARP (Software-D3D12), nicht auf einem
+  Touch-Gerät. Keine Graustufen-/Farbsehschwäche-Simulation, kein
+  Blitzvergleich im laufenden Gefecht und keine Linkshänder-Bedienung mit
+  echtem Finger. Die Sichtprüfung fand zuvor einen Layoutfehler: Linkshändig
+  rutschten beide Knopfgruppen zur Bildmitte und überdeckten die
+  Erste-Schritte-Karte; `WS2TouchControls.cpp` hält die Gruppen jetzt an den
+  äußeren Rändern und tauscht nur ihre Seiten.
 - Keine Änderung an bestehenden Statusfarben/Partikeln, kein neues
   Kamerawackel-Verhalten (die vorhandene Option wurde nur deutlicher verknüpft
   und getestet).

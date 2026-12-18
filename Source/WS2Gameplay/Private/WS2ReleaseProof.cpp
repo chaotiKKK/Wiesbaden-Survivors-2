@@ -71,7 +71,7 @@ namespace
 void AWS2Crowd::StepReleaseProof()
 {
 	const FString& Mode = ReleaseProofMode();
-	if (Mode != TEXT("boss") && Mode != TEXT("summoner"))
+	if (Mode != TEXT("boss") && Mode != TEXT("summoner") && Mode != TEXT("status"))
 	{
 		return;
 	}
@@ -93,6 +93,137 @@ void AWS2Crowd::StepReleaseProof()
 		return;
 	}
 	const double Now = World->GetTimeSeconds();
+
+	if (Mode == TEXT("status"))
+	{
+		struct FStatusProof
+		{
+			bool bSetup = false;
+			bool bShot = false;
+			bool bQuit = false;
+			double FirstSeenReal = 0.0;
+			double ShotAtReal = 0.0;
+			int32 Spawned = 0;
+		};
+		static FStatusProof Proof;
+		const double RealNow = FPlatformTime::Seconds();
+		if (Proof.FirstSeenReal == 0.0)
+		{
+			Proof.FirstSeenReal = RealNow;
+		}
+		// Let the map settle and the first wave finish starting before the
+		// fixture replaces it with five held enemies.
+		if (!Proof.bSetup && RealNow < Proof.FirstSeenReal + 7.0)
+		{
+			return;
+		}
+		if (!Proof.bSetup)
+		{
+			FString ShotPath;
+			if (!FParse::Value(FCommandLine::Get(), TEXT("ws2statusglyphshot="), ShotPath) || ShotPath.IsEmpty())
+			{
+				TraceReleaseProof(TEXT("STATUS PROOF FAIL reason=missing_shot_path"));
+				return;
+			}
+			const WS2::FEnemyDef* Tank = WS2::FDatabase::Get().FindEnemy(TEXT("tank"));
+			if (!Tank)
+			{
+				TraceReleaseProof(TEXT("STATUS PROOF FAIL reason=missing_tank_def"));
+				return;
+			}
+			Proof.bSetup = true;
+			Director->SetComponentTickEnabled(false);
+			ClearAll();
+			BossRuntimes.Reset();
+			FVector2D Anchor = Target->GetArenaPos();
+			if (!FindReleaseProofAnchor(*Arena, 280.f, Anchor))
+			{
+				Anchor = Target->GetArenaPos();
+			}
+			Anchor = Arena->ClampToBounds(Anchor, Target->GetRadius());
+			Arena->ResolveCircle(Anchor, Target->GetRadius());
+			MoveProofPawnTo(*Arena, *Target, Anchor);
+			static const TCHAR* StatusNames[5] = { TEXT("poison"), TEXT("burn"), TEXT("slow"), TEXT("mark"), TEXT("stun") };
+			// Screen-space layout of the top-down camera: arena +X points up and
+			// arena +Y points right. Keep every enemy clear of the top-center
+			// objective card and the corner HUD panels.
+			static const FVector2D ScreenOffsets[5] = {
+				FVector2D(14.4f, -222.6f), FVector2D(-140.8f, -215.1f), FVector2D(-140.8f, -77.9f),
+				FVector2D(-140.8f, 103.9f), FVector2D(36.1f, 244.8f) };
+			for (int32 Type = 0; Type < 5; ++Type)
+			{
+				FVector2D SpawnPos = Anchor + ScreenOffsets[Type];
+				SpawnPos = Arena->ClampToBounds(SpawnPos, Tank->Radius);
+				Arena->ResolveCircle(SpawnPos, Tank->Radius);
+				const int32 Slot = SpawnEnemy(*Tank, SpawnPos, false, true);
+				if (!Enemies.IsValidIndex(Slot))
+				{
+					TraceReleaseProof(FString::Printf(TEXT("STATUS PROOF FAIL reason=spawn_failed type=%s"), StatusNames[Type]));
+					return;
+				}
+				FEnemy& Enemy = Enemies[Slot];
+				Enemy.MaxHp = 100000.f;
+				Enemy.Hp = 100000.f;
+				Enemy.Speed = 0.f;
+				Enemy.AbilityTimer = 999.f;
+				Enemy.FireTimer = 999.f;
+				Enemy.MeleeReadyAt = 999.f;
+				Enemy.BurnTime = 0.f;
+				Enemy.BurnDps = 0.f;
+				Enemy.BurnStyle = EWS2WeaponStyle::Count;
+				Enemy.SlowTime = 0.f;
+				Enemy.SlowStrength = 0.f;
+				Enemy.AbilityMarkTime = 0.f;
+				Enemy.AbilityStunTime = 0.f;
+				Enemy.ShockTime = 0.f;
+				switch (Type)
+				{
+				case 0: Enemy.BurnTime = 999.f; Enemy.BurnStyle = EWS2WeaponStyle::Toxin; break;
+				case 1: Enemy.BurnTime = 999.f; Enemy.BurnStyle = EWS2WeaponStyle::Ember; break;
+				case 2: Enemy.SlowTime = 999.f; Enemy.SlowStrength = 0.35f; break;
+				case 3: Enemy.AbilityMarkTime = 999.f; Enemy.AbilityMarkBonus = 0.2f; break;
+				case 4: Enemy.AbilityStunTime = 999.f; break;
+				default: break;
+				}
+				uint8 Flags = 0;
+				if (Enemy.BurnTime > 0.f)
+				{
+					Flags |= Enemy.BurnStyle == EWS2WeaponStyle::Toxin ? 1u : 2u;
+				}
+				if (Enemy.SlowTime > 0.f) { Flags |= 1u << 2; }
+				if (Enemy.AbilityMarkTime > 0.f) { Flags |= 1u << 3; }
+				if (Enemy.AbilityStunTime > 0.f || Enemy.ShockTime > 0.f) { Flags |= 1u << 4; }
+				TraceReleaseProof(FString::Printf(
+					TEXT("STATUS PROOF ENEMY type=%s slot=%d pos=(%.1f,%.1f) radius=%.1f flags=%u"),
+					StatusNames[Type], Slot, Enemy.Pos.X, Enemy.Pos.Y, Enemy.Radius, static_cast<uint32>(Flags)));
+				++Proof.Spawned;
+			}
+			TraceReleaseProof(FString::Printf(TEXT("STATUS PROOF SETUP result=%s spawned=%d anchor=(%.1f,%.1f)"),
+				Proof.Spawned == 5 ? TEXT("PASS") : TEXT("FAIL"), Proof.Spawned, Anchor.X, Anchor.Y));
+			return;
+		}
+		if (!Proof.bShot && Proof.Spawned == 5 && RealNow >= Proof.FirstSeenReal + 8.2)
+		{
+			FString ShotPath;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2statusglyphshot="), ShotPath) && !ShotPath.IsEmpty())
+			{
+				ShotPath = FPaths::ConvertRelativePathToFull(ShotPath);
+				IFileManager::Get().MakeDirectory(*FPaths::GetPath(ShotPath), true);
+				FScreenshotRequest::RequestScreenshot(ShotPath, true, false);
+				Proof.bShot = true;
+				Proof.ShotAtReal = RealNow;
+				TraceReleaseProof(FString::Printf(TEXT("STATUS PROOF SHOT path=%s"), *ShotPath));
+			}
+			return;
+		}
+		if (Proof.bShot && !Proof.bQuit && RealNow >= Proof.ShotAtReal + 1.5 && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			Proof.bQuit = true;
+			TraceReleaseProof(TEXT("STATUS PROOF DONE"));
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		}
+		return;
+	}
 
 	if (Mode == TEXT("summoner"))
 	{

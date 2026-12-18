@@ -1,0 +1,11 @@
+[2026.12.18-09.00.50:527][  1]LogWS2Net: Display: RUN OUTCOME VIEW role=SOLO run=1 outcome=in_progress wave=1 players=1 materials=46
+[2026.12.18-09.00.50:912][  4]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF READY mode=solo run=1 wave=1 maxWave=20 active=1 players=1 kills=1 level=2 materials=87 weaponTier=1
+[2026.12.18-09.00.51:403][  5]LogWS2RunOutcome: Display: RUN OUTCOME run=1 outcome=defeat wave=1 kills=1 level=2 players=1 materials=87
+[2026.12.18-09.00.51:403][  5]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF FIRST_DOWN mode=solo slot=0 run=1 wave=1 remaining=0.000 ownTimer=0 hp=0.00
+[2026.12.18-09.00.51:403][  5]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF FINISHED mode=solo run=1 outcome=defeat wave=1 pawnsDown=1 profileRuns=1 cleared=0
+[2026.12.18-09.00.51:813][  6]LogWS2Net: Display: RUN OUTCOME VIEW role=SOLO run=1 outcome=defeat wave=1 players=1 materials=87
+[2026.12.18-09.00.51:821][  6]LogWS2Net: Display: RUN OUTCOME SHOT role=SOLO run=1 outcome=defeat screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/round2_proof/outcome_defeat/defeat_result.png
+[2026.12.18-09.00.57:885][ 24]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF HELD mode=solo elapsed=4.878 outcome=defeat wave=1 profileRuns=1 cleared=0
+[2026.12.18-09.00.57:898][ 24]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF RESTART mode=solo run=2 outcome=in_progress wave=1 sameHost=1 sameGuest=1 players=1 kills=0 level=1 xp=0 materials=46
+[2026.12.18-09.00.57:898][ 24]LogWS2Net: Display: RUN OUTCOME VIEW role=SOLO run=2 outcome=in_progress wave=1 players=1 materials=46
+[2026.12.18-09.00.58:177][ 25]LogWS2RunOutcomeProof: Display: RUN OUTCOME PROOF RESULT mode=solo result=PASS reason=terminal_held_and_clean_run_restarted run=2 outcome=in_progress wave=1 active=1 players=1 kills=0 level=1 xp=0 materials=46 profileRuns=1

@@ -670,11 +670,14 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 	const TSharedRef<SWidget> RunLayer = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().FillHeight(0.58f)
 		[
+			// Each cluster keeps its own screen edge; handedness only swaps which
+			// cluster lives on the left edge. Aligning the swapped cluster inward
+			// would push both clusters to the middle of the screen.
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f)
-			.HAlign(Layout.bLeftHanded ? HAlign_Right : HAlign_Left)
+			.HAlign(HAlign_Left)
 			.VAlign(VAlign_Bottom)
-			.Padding(Layout.bLeftHanded ? FMargin(0.f, 0.f, Margin, 0.f) : FMargin(Margin, 0.f, 0.f, 0.f))
+			.Padding(FMargin(Margin, 0.f, 0.f, 0.f))
 			[
 				SNew(SBox).Visibility_Lambda(RunVisibility)
 				[
@@ -682,9 +685,9 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 				]
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f)
-			.HAlign(Layout.bLeftHanded ? HAlign_Left : HAlign_Right)
+			.HAlign(HAlign_Right)
 			.VAlign(VAlign_Bottom)
-			.Padding(Layout.bLeftHanded ? FMargin(Margin, 0.f, 0.f, 0.f) : FMargin(0.f, 0.f, Margin, 0.f))
+			.Padding(FMargin(0.f, 0.f, Margin, 0.f))
 			[
 				SNew(SBox).Visibility_Lambda(RunVisibility)
 				[

@@ -103,7 +103,13 @@ Empfehlung und JSON-Beleg.
   Effektdichte. Eigene Schatten-/Partikel-Budgets je Stufe über diese beiden
   vorhandenen Regler hinaus wurden nicht neu eingeführt; die Effektdichte
   steuert bereits Akzentbudget, Partikelzahl und Sekundäreffekte.
-- Keine gerenderte Sichtprüfung des neuen Optionsknopfs und des Erklärtexts.
+- Gerenderte Sichtprüfung (WARP, 1280×720): `desktop_options_top.png` und
+  `desktop_options_autoquality.png` in `Docs/evidence/visual-checks-20261218/`
+  zeigen `Auto-Qualität · AN · ZIEL 60 FPS` samt voller Hilfe (`inside=1`,
+  `textInside=1`, `OPTIONS PROOF DONE mode=desktop fails=0`). Der WARP-Lauf
+  meldete selbst `AUTOQUALITY tier=1 reason=slow avgMs≈165 quality=MITTEL
+  density=REDUZIERT` – Software-Rendering, keine Geräteeinordnung. Echte
+  Messung auf schwächeren Laptops/Telefonen und Hardware-GPU bleibt offen.
 - Der Benchmark speichert die ursprünglichen Einstellungen am Ende zurück;
   bei einem harten Abbruch mitten im Lauf kann die zuletzt gesetzte Stufe
   gespeichert bleiben.

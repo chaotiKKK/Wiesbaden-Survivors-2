@@ -2049,27 +2049,37 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 								}))
 							]
 						]
+						// A fixed width lets Slate measure wrapped lines before arranging
+						// the next slot; otherwise wrapped result lines overlap the buttons.
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 5.f)
 						[
-							SNew(STextBlock)
-							.Visibility_Lambda([this] { return HasRunResult() && !ResultGoalText().IsEmpty()
-								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-							.Text_Lambda([this] { return ResultGoalText(); })
-							.Justification(ETextJustify::Center)
-							.AutoWrapText(true)
-							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 15.f, false); })
-							.ColorAndOpacity(ValueColor)
+							SNew(SBox).WidthOverride(680.f)
+							[
+								SNew(STextBlock)
+								.Visibility_Lambda([this] { return HasRunResult() && !ResultGoalText().IsEmpty()
+									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								.Text_Lambda([this] { return ResultGoalText(); })
+								.Justification(ETextJustify::Center)
+								.AutoWrapText(true)
+								.WrapTextAt(680.f)
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 22.f : 15.f, false); })
+								.ColorAndOpacity(ValueColor)
+							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 14.f)
 						[
-							SNew(STextBlock)
-							.Visibility_Lambda([this] { return HasRunResult() && !ResultBestWeaponText().IsEmpty()
-								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-							.Text_Lambda([this] { return ResultBestWeaponText(); })
-							.Justification(ETextJustify::Center)
-							.AutoWrapText(true)
-							.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 17.f); })
-							.ColorAndOpacity(RewardColor)
+							SNew(SBox).WidthOverride(680.f)
+							[
+								SNew(STextBlock)
+								.Visibility_Lambda([this] { return HasRunResult() && !ResultBestWeaponText().IsEmpty()
+									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+								.Text_Lambda([this] { return ResultBestWeaponText(); })
+								.Justification(ETextJustify::Center)
+								.AutoWrapText(true)
+								.WrapTextAt(680.f)
+								.Font_Lambda([this] { return WS2InterfaceStyle::Font(bMobileLayout ? 24.f : 17.f); })
+								.ColorAndOpacity(RewardColor)
+							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
 						[

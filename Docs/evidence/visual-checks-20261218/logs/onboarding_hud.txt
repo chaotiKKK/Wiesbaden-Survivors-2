@@ -1,0 +1,1 @@
+[2026.12.18-08.27.56:394][ 31]LogWS2Net: Display: HUD CAPTURE file=D:/WS2-FamilyFriendsBeta-1.1.23/Build/round2_proof/onboarding_hud/hud_wave1.png viewport=1280x720 wave=1 fps=3 allbars=0 mobile=0

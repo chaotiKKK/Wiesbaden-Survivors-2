@@ -72,6 +72,15 @@ Wiederverbindungsversuch (inklusive Host-Wechsel) bleibt erhalten.
   `lobby_invite_code_summary.txt`.
 - `git diff --check` grün; `python Tools/package_windows_release.py --version
   1.1.43 --check-docs` → `DOC_ARTIFACTS_OK`.
+- Gerenderte Sichtprüfung Wartelobby (Editor-Build, WARP, 1280×720, Testhost
+  nur Loopback): `Docs/evidence/visual-checks-20261218/lan/lan_waiting_lobby.png`
+  zeigt `LAN-WARTELOBBY`, `EINLADUNGSCODE 2ZR0-000H-WRAP`, `ADRESSE
+  127.0.0.1:7777`, QR-Code, Spielerliste, Chat und Wartehinweis; Logs
+  `UI PROOF QR tag=lan_invite_qr found=1 pos=(772.5,228.3) size=(69.3,69.3)
+  viewport=1280x720`, `UI PROOF TEXT tag=lan_invite_code ...
+  text="2ZR0-000H-WRAP"`, `LAN PROOF DONE code=2ZR0-000H-WRAP`. Der Lauf
+  nutzte `-ws2lanshotproof -ws2testhost=1 -MULTIHOME=127.0.0.1
+  -UDPMESSAGING_TRANSPORT_ENABLE=false` ohne echten Broadcast.
 
 ## Offene Grenzen
 
@@ -80,8 +89,8 @@ Wiederverbindungsversuch (inklusive Host-Wechsel) bleibt erhalten.
 - Serverliste: Parsing, Dedupe, Sortierung und UI-Aufbau sind automatisiert
   belegt, aber es lief kein realer Mehrfach-Host-Broadcast im WLAN. Die
   neue Listen-UI wurde nicht per Screenshot gesichtet oder angeklickt.
-- QR-Code: Matrix gegen qrcode-Referenz geprüft und Widget im Headless-Lauf
-  gebaut; kein Kamera-Scan und keine Sichtprüfung der Darstellung.
+- QR-Code: Matrix gegen qrcode-Referenz geprüft; im WARP-Screenshot ist der
+  QR-Code sichtbar, aber nicht mit einer Kamera gescannt.
 - Reconnect inklusive Host-Wechsel war bereits vorhanden und wurde hier
   nicht neu auf zwei echten Geräten durchgespielt; die Code-Auflösung und der
   Join sind über Automation und Loopback belegt, die Auto-Suchpfade und

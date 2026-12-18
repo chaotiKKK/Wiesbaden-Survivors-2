@@ -1,0 +1,8 @@
+[2026.12.18-08.36.31:460][ 23]LogWS2ReleaseProof: Display: STATUS PROOF ENEMY type=poison slot=0 pos=(1420.4,527.4) radius=21.0 flags=1
+[2026.12.18-08.36.31:460][ 23]LogWS2ReleaseProof: Display: STATUS PROOF ENEMY type=burn slot=1 pos=(1265.2,534.9) radius=21.0 flags=2
+[2026.12.18-08.36.31:460][ 23]LogWS2ReleaseProof: Display: STATUS PROOF ENEMY type=slow slot=2 pos=(1265.2,672.1) radius=21.0 flags=4
+[2026.12.18-08.36.31:460][ 23]LogWS2ReleaseProof: Display: STATUS PROOF ENEMY type=mark slot=3 pos=(1265.2,853.9) radius=21.0 flags=8
+[2026.12.18-08.36.31:460][ 23]LogWS2ReleaseProof: Display: STATUS PROOF ENEMY type=stun slot=4 pos=(1442.1,994.8) radius=21.0 flags=16
+[2026.12.18-08.36.31:460][ 23]LogWS2ReleaseProof: Display: STATUS PROOF SETUP result=PASS spawned=5 anchor=(1406.0,750.0)
+[2026.12.18-08.36.33:926][ 28]LogWS2ReleaseProof: Display: STATUS PROOF SHOT path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/round2_proof/status/status_glyphs.png
+[2026.12.18-08.36.35:541][ 38]LogWS2ReleaseProof: Display: STATUS PROOF DONE

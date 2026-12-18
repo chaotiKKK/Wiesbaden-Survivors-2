@@ -2419,6 +2419,7 @@ void AWS2PlayerController::BeginPlay()
 	const bool bCanRejoin = IsLocalController() && GetNetMode() == NM_Standalone && Reconnect && !Reconnect->GetAddress().IsEmpty();
 	const bool bShowLobbyDirectly = bCanRejoin || !DirectJoin.IsEmpty() || bNetVerify || bPauseVerify || bFocusPauseProof || bRunOutcomeProof
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lobbyproof"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lanshotproof"))
 		|| GLastNetClientAt > 0.0 || GReconnectDeadline > 0.0
 		|| !GPendingManualLanTarget.IsEmpty()
 		|| (FParse::Value(FCommandLine::Get(), TEXT("ws2discover="), AutoDiscover) && AutoDiscover > 0)
@@ -2467,6 +2468,7 @@ void AWS2PlayerController::BeginPlay()
 	if ((bNetVerify || ShopLanProof > 0 || CadenceLanProof > 0 || bRunOutcomeProof
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2doveproof"))
 		|| FParse::Param(FCommandLine::Get(), TEXT("ws2muzzlelan"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("ws2lanshotproof"))
 		|| WS2LanLobbyNetProof::IsRequested()) && !GTestLinkStarted)
 	{
 		int32 TestHost = 0;
@@ -3830,6 +3832,12 @@ void AWS2PlayerController::UpdateRunOutcomeProof(const AWS2GameState* NetState)
 	if (RunOutcomeScreenshotName.IsEmpty() || Outcome == EWS2RunOutcome::InProgress || !HudWidget.IsValid() ||
 		FScreenshotRequest::IsScreenshotRequested() || !RefreshHiddenCaptureHud())
 	{
+		if (!RunOutcomeScreenshotName.IsEmpty() && Outcome != EWS2RunOutcome::InProgress && bRunOutcomeProof)
+		{
+			UE_LOG(LogWS2Net, Display, TEXT("RUN OUTCOME SHOT WAIT outcome=%s name=%d hud=%d requested=%d menu=%d created=%d"),
+				OutcomeName, RunOutcomeScreenshotName.IsEmpty() ? 0 : 1, HudWidget.IsValid() ? 1 : 0,
+				FScreenshotRequest::IsScreenshotRequested() ? 1 : 0, bMenuVisible ? 1 : 0, bHudCreated ? 1 : 0);
+		}
 		return;
 	}
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(RunOutcomeScreenshotName), true);
@@ -8571,7 +8579,8 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	{
 		BindAddress = TEXT("0.0.0.0");
 	}
-	if (WS2LanLobbyNetProof::IsRequested())
+	const bool bLanShotProof = FParse::Param(FCommandLine::Get(), TEXT("ws2lanshotproof"));
+	if (WS2LanLobbyNetProof::IsRequested() || bLanShotProof)
 	{
 		int32 ProofPort = 0;
 		if (BindAddress != TEXT("127.0.0.1") || !FParse::Value(FCommandLine::Get(), TEXT("Port="), ProofPort) ||
@@ -8599,7 +8608,7 @@ void AWS2PlayerController::HostLan(const FString& HeroId, const FString& ArenaId
 	// Existing automated multi-process proofs explicitly opt into the legacy
 	// autostart path; ordinary hosted games always wait in the lobby.
 	int32 AutomatedHost = 0;
-	const bool bAutomatedHost = !WS2LanLobbyNetProof::IsRequested() &&
+	const bool bAutomatedHost = !WS2LanLobbyNetProof::IsRequested() && !bLanShotProof &&
 		FParse::Value(FCommandLine::Get(), TEXT("ws2testhost="), AutomatedHost) && AutomatedHost > 0;
 	const FString Options = FString::Printf(TEXT("listen?autostart=%d?arena=%s?hero=%s%s%s"),
 		bAutomatedHost ? 1 : 0, *ArenaId, *HeroId,

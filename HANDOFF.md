@@ -1,3 +1,51 @@
+## Nach 1.1.43: Gerenderte Sichtprüfung der Verbesserungsliste (18. Dezember 2026)
+
+Die offenen gerenderten Sichtprüfungen aus den Punkten 3, 6, 7 und 8 sind mit
+WARP-Screenshots (Software-D3D12, 1280×720, getrennte `-UserDir`) erledigt und
+gesichtet; Punkte 1–10 der Liste sind damit umgesetzt und belegt. Offen bleiben
+nur echte Geräte-, Hardware-GPU-, WLAN-/Zwei-Geräte-, Kamera- und Hörabnahmen.
+Belege: [Docs/evidence/visual-checks-20261218/INDEX.md](Docs/evidence/visual-checks-20261218/INDEX.md).
+
+- **Sichtgeprüft:** Optionen Desktop (`Weniger Blitzen`, Statusformen-Hilfe,
+  `KAMERAEFFEKTE`, `Auto-Qualität · AN · ZIEL 60 FPS`) und Touch
+  (`TOUCH-LAYOUT`, `Touch-Hand` von `Rechtshänder` auf `Linkshänder` geklickt,
+  `OPTIONS PROOF TOUCH HAND before=0 after=1 result=PASS`, Config
+  `[WS2.Touch] LeftHanded=True`); Statusglyphen (fünf Panzer: Gift drei Punkte,
+  Brand Dreieck, Verlangsamung Quadrat, Markierung Kreuz, Betäubung zwei
+  Balken; `STATUS PROOF SETUP result=PASS spawned=5`); Erste-Schritte-Karte in
+  Welle 1 ohne Überlappung; erster Laden-Hinweis in
+  `Docs/evidence/hero_weapons-20261218/hud_shots/david_shop.png`; Touch-HUD
+  rechts- und linkshändig (`touch_hud_right.png`, `touch_hud_left.png`);
+  Ergebnisbilder Niederlage und Sieg auf Desktop und Touch (Logs
+  `RUN OUTCOME SHOT`, `RUN OUTCOME PROOF RESULT mode=solo|victory_quick
+  result=PASS`); LAN-Wartelobby mit Code `2ZR0-000H-WRAP`, Adresse
+  `127.0.0.1:7777` und sichtbarem QR-Code (Loopback-Testhost,
+  `LAN PROOF DONE code=2ZR0-000H-WRAP`).
+- **Zwei Produktfehler durch die Sichtprüfung gefunden und behoben:**
+  `WS2TouchControls.cpp` richtete linkshändig beide Knopfgruppen zur
+  Bildmitte aus (Überdeckung der Erste-Schritte-Karte); jetzt bleiben die
+  Gruppen an den äußeren Rändern und nur ihre Seiten tauschen.
+  `WS2Hud.cpp` ließ umgebrochene Ziel-/Beste-Waffe-Zeilen im Ergebnisbild auf
+  die Knöpfe laufen; feste Breite 680 px plus `WrapTextAt(680)` lässt beide
+  Zeilen auf Desktop einzeilig und im Touch-Layout zweizeilig mit Abstand
+  umbrechen.
+- **Proof-Harnisse:** `-ws2proof=options` (Desktop/Touch inkl. Handklick),
+  `-ws2proof=status` (fünf Statusfixture auf festen Bildschirmpositionen),
+  `-ws2lanshotproof` (Wartelobby-Screenshot ohne Qt-Beacon) und
+  `-ws2runoutcomeshot`/`-ws2runoutcomeproof=victory_quick`; `ws2runoutcomeproof`
+  braucht für `victory_quick` einen frischen Lauf/`-UserDir`. Keine Änderung
+  an Tag `v1.1.43`, `Dist/Release-1.1.43` oder veröffentlichten Paketen.
+- **Prüfungen final:** Editor-Build `RELEASE_BUILD_OK` (Exit 0); Automation
+  **141/141 `Success`**, 0 `Fail`/`Error` (Exit 0, `Build/automation_visual_final.log`);
+  Python **242 Tests OK** (`skipped=1`); `weapon_balance.py --check` →
+  `PASS 48 weapons, 240 tiers`; `--check-docs` → `DOC_ARTIFACTS_OK`;
+  `git diff --check` Exit 0 (nur CRLF-Hinweise).
+- **Offene Grenzen:** WARP-Software-Rendering statt Hardware-GPU; kein
+  physisches Touch-/Android-Gerät, kein hörbarer Audio-Beleg, kein echtes
+  Zwei-Geräte-WLAN, QR nicht mit Kamera gescannt, Serverliste nicht gerendert/
+  angeklickt, keine Graustufen-/Farbsehschwäche-Simulation und kein
+  Blitzvergleich im laufenden Gefecht.
+
 ## Nach 1.1.43: Drei weitere heldengebundene Zweitwaffen (18. Dezember 2026)
 
 Punkt 5 der Verbesserungsliste ist jetzt auch um drei weitere heldengebundene

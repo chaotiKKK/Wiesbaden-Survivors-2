@@ -1,0 +1,8 @@
+[2026.12.18-08.44.43:407][  5]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=lan_waiting_lobby path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/round2_proof/lan_lobby/shots/lan_waiting_lobby.png
+[2026.12.18-08.44.43:408][  5]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=lan_title found=1 text="LAN-WARTELOBBY" pos=(419.6,32.0) size=(432.9,38.0) viewport=1280x720 inside=1
+[2026.12.18-08.44.43:408][  5]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=lan_invite_header found=1 text="EINLADUNGSCODE" pos=(430.2,219.9) size=(331.7,17.0) viewport=1280x720 inside=1
+[2026.12.18-08.44.43:408][  5]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=lan_invite_code found=1 text="2ZR0-000H-WRAP" pos=(430.2,236.9) size=(331.7,35.0) viewport=1280x720 inside=1
+[2026.12.18-08.44.43:408][  5]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=lan_invite_address found=1 text="ADRESSE  127.0.0.1:7777
+[2026.12.18-08.44.43:408][  5]LogWS2ReleaseUiProof: Display: UI PROOF QR tag=lan_invite_qr found=1 pos=(772.5,228.3) size=(69.3,69.3) viewport=1280x720
+[2026.12.18-08.44.45:567][  6]LogWS2ReleaseUiProof: Display: LAN PROOF DONE code=2ZR0-000H-WRAP
+[2026.12.18-08.44.46:481][ 12]LogWS2ReleaseUiProof: Display: LAN PROOF QUIT
