@@ -1,0 +1,4 @@
+[2026-12-18 20:43:30 pid=27360 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF LAYOUT closeInside=1 heading=1 pos=(573.4,454.4) size=(133.2,37.3) viewport=1280x720
+[2026-12-18 20:43:49 pid=27360 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF AUTO closed=1 elapsed=19.5 solo=1 result=PASS
+[2026-12-18 20:43:52 pid=27360 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF DONE fails=0
+[2026-12-18 20:43:52 pid=27360 pkg=../../../WiesbadenSurvivors2/] WHATSNEW PROOF QUIT

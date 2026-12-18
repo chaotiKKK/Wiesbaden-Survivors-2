@@ -1,0 +1,26 @@
+Android 1.1.43 APK auf Emulator (ws2-qa-116/ws2-qa-117) installiert und gestartet:
+12-18 18:45:03.139  5893  5893 D UE      : [GameActivity] LIFECYCLE: GameActivity.onCreate() called!, this=com.epicgames.unreal.GameActivity@1417d20
+12-18 18:45:03.141  5893  5893 D UE      : [GameActivity] Found ProjectName = WiesbadenSurvivors2
+12-18 18:45:03.142  5893  5893 D UE      : [GameActivity] BuildConfiguration set to Shipping
+12-18 18:45:03.142  5893  5893 D UE      : [GameActivity] SupportsVulkan set to true
+12-18 18:45:03.231  5893  5951 D UE      : [GameActivity] Using APK commandline
+12-18 18:45:04.923  5893  5893 D nativeloader: Load /data/app/~~DgGVcz8__1FLbMIgsKVc8w==/de.wiesbadensurvivors.ws2-JBKc94wrB-UYuvTpDHkFNQ==/lib/arm64/libUnreal.so using class loader ns clns-9 (caller=/data/app/~~DgGVcz8__1FLbMIgsKVc8w==/de.wiesbadensurvivors.ws2-JBKc94wrB-UYuvTpDHkFNQ==/base.apk!classes14.dex): ok
+12-18 18:45:04.949  5893  5893 D nativeloader: Load /data/app/~~DgGVcz8__1FLbMIgsKVc8w==/de.wiesbadensurvivors.ws2-JBKc94wrB-UYuvTpDHkFNQ==/lib/arm64/libUnreal.so using class loader ns clns-9 (caller=<unknown>): ok
+12-18 18:45:04.981  5893  5893 D UE      : [GameActivity] LIFECYCLE: GameActivity.onCreateBody(), activityContext = com.epicgames.unreal.GameActivity@1417d20
+12-18 18:45:05.720  2116  2136 I ActivityTaskManager: Displayed de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity for user 0: +5s501ms
+12-18 18:45:11.141  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkCmdEndRendering2KHR
+12-18 18:45:11.141  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkCmdExecuteGeneratedCommandsEXT
+12-18 18:45:11.141  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkCmdPreprocessGeneratedCommandsEXT
+12-18 18:45:11.141  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkCreateIndirectCommandsLayoutEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkCreateIndirectExecutionSetEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkDestroyIndirectCommandsLayoutEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkDestroyIndirectExecutionSetEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkGetGeneratedCommandsMemoryRequirementsEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkUpdateIndirectExecutionSetPipelineEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkUpdateIndirectExecutionSetShaderEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkGetPastPresentationTimingEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkGetSwapchainTimeDomainPropertiesEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkGetSwapchainTimingPropertiesEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkSetSwapchainPresentTimingQueueSizeEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkCmdBindResourceHeapEXT
+12-18 18:45:11.142  5893  5959 E berberis: Unknown function is used with vkGetInstanceProcAddr: vkCmdBindSamplerHeapEXT

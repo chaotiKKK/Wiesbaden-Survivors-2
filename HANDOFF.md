@@ -1,3 +1,78 @@
+## Release 1.1.44 (18. Dezember 2026)
+
+Version 1.1.44 baut auf dem veröffentlichten 1.1.43 auf und bringt
+Endlosmodus und tägliche Herausforderung, Boss-Telegramme, datengetriebene
+Boss-Fähigkeiten mit sichtbarem Schild, Internet-Koop per Relay-Link samt
+Windows-Relay-Server sowie die restlichen Komfort-, Schutz- und
+Übersichtspunkte. Details: [Docs/Release-1.1.44.md](Docs/Release-1.1.44.md),
+[Docs/Release/v1.1.44/NOTIZEN.md](Docs/Release/v1.1.44/NOTIZEN.md),
+[Docs/Release/v1.1.44/evidence/INDEX.md](Docs/Release/v1.1.44/evidence/INDEX.md).
+Tag `v1.1.43`, `Dist/Release-1.1.43` und die veröffentlichten 1.1.43-Pakete
+blieben unverändert; keine neuen Binär-Assets.
+
+- **Version:** `ProjectVersion=1.1.44` / `Tag=v1.1.44`,
+  `VersionDisplayName=1.1.44` / `StoreVersion=61`, Eintrag `1.1.44` in
+  `WS2WhatsNew.cpp`.
+- **Umgesetzt:** Endlos/Täglich (`WS2RunModes.h`, Run-State/GameMode/Controller),
+  Boss-Telegramme, gebündelte Schadenszahlen und Offscreen-Pfeile; 24
+  Bossphasen-Fähigkeiten (`bulwark`/`mend`/`blink`/`rally`) mit replizierten
+  HUD-/Schildfeldern, Bosskarte, einzeiligem Toast und Schildring/Puls/Bruch
+  (`WS2BossAbilities.h`, `WS2BossShieldVisual.h`); Relay-Transport, Lobby-
+  und Optionsfelder für Internet-Koop (`WS2NetRelay.h`, `WS2RelayTransport`,
+  `UWS2RelaySubsystem`) und Windows-Relay-Server (`Tools/ws2_relay_server.py`,
+  `Tools/WS2_Relay_Server.cmd`, Anleitung `Docs/Relay-Server-Windows.md`);
+  Diagnose, Meisterschaft/Bedrohungsstufen, Backups/Export/Import mit
+  Threat-Sync, Shop-Hilfe, Lobby-Kick, Touch-Komfort, Arena-Ereignisse,
+  Layout-Screenshot-Test und CI.
+- **Gebaut:** Shipping, Editor und BuildCookRun `PASS`; Windows-Paket
+  `--verify` bestanden (`33` Dateien im Staged-Manifest); Android
+  `Android package verified`; Delta 1.1.43 → 1.1.44 (8 geändert, 0 entfernt,
+  97,2 MiB); Update-Simulation 1.1.43 → 1.1.44 bestanden;
+  `RELEASE_ALL_LOCAL_OK local steps passed for v1.1.44 (not published)`
+  (`Build/release_all_1.1.44_local.log`).
+- **Windows-Paket:** `Dist/WiesbadenSurvivors2-1.1.44.zip` (479.329.333 Bytes,
+  SHA-256 `913D2671F360B9BC44DAB3D43C4C642CA334F201165B9AA813C0815E7274EAAA`),
+  Debug-Symbole (75.445.491 Bytes, SHA-256
+  `ED5A0EBBF1A86882E937472854A1D61E66A783D8A75D89EBF9C005094633A9F6`),
+  Engine-Extras (21.828.121 Bytes, SHA-256
+  `EC82CD6BB4D97D949B8B752C9FE360F1BEC175884202E9E21DBBEC71B6511815`),
+  Outer-Sidecar 319 Bytes (SHA-256
+  `502B73EC7E54A126F28FBEF7A985EE54AF6627FCB681EB173B506427C33412B4`).
+- **Android-ARM64-APK:** `WiesbadenSurvivors2-1.1.44-Android-arm64.apk`
+  (323.127.535 Bytes, SHA-256
+  `2197ECE29D47E9CCF99C3AF5AE36BB718A3438217BE37C277C70894BA960D665`,
+  Versionscode 61, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36);
+  Quelle `C:/WS2-Android-1.1.44/WiesbadenSurvivors2-Android-arm64.apk`, Spiegel
+  `Dist/Android-1.1.44/` und `Dist/WiesbadenSurvivors2-1.1.44-Android-arm64.apk`.
+  Startet im x86_64-Emulator bis `GameActivity` (Logcat: `libUnreal.so`,
+  `SupportsVulkan=true`; Android-Vollbildhinweis als Screenshot). Der headless
+  Emulator lieferte wegen eines GPU-/Screenshot-Hängers kein Gameplay-PNG;
+  kein Test auf einem realen ARM64-Telefon.
+- **Tests:** Automation `Automation RunTests WS2` → **156/156 `Success`**,
+  0 `Fail`, Exit 0 (`Build/automation_1.1.44.log`); Python `Ran 280 tests ...
+  OK (skipped=1)`; `weapon_balance.py --check` → `PASS 48 weapons, 240
+  tiers`; `package_windows_release.py --version 1.1.44 --check-docs` →
+  `DOC_ARTIFACTS_OK`; `check_android_release.py --version 1.1.44` →
+  `ANDROID_ARTIFACT_OK`; `git diff --check` Exit 0 (nur CRLF-Hinweise).
+- **Shipping-Proofs 1.1.44 (1280×720):** Titel `Version 1.1.44`, `TITLE PROOF
+  DONE fails=0`; „Was ist neu“ `WHATSNEW PROOF DONE fails=0`
+  (`elapsed=19.5 solo=1 result=PASS`); Boss-HUD/Schild ACTIVE/PULSE/END `PASS`,
+  `BOSS ABILITY PROOF RESULT result=PASS fails=0`; Aufnahmen und Traces unter
+  `Docs/Release/v1.1.44/evidence/shipping/` und `traces/shipping_*.txt`.
+  Weitere gerenderte Belege und Messungen: Boss-HUD/Schild, Optionskarte
+  Desktop/Touch, Shop, LAN-Kick (`before=2 after=1 result=PASS`), Gerätewechsel
+  (`threat=1 appliedThreat=1`, `ThreatTier=1`), Hardware-Benchmark RTX 5070
+  (alle Stufen `meetsTarget=1`, Empfehlung `EPISCH`), Audio (106 Trigger),
+  QR `2ZR0-000H-WRAP`, Layout-Test; Links in
+  [Docs/Release/v1.1.44/evidence/INDEX.md](Docs/Release/v1.1.44/evidence/INDEX.md).
+- **Veröffentlichung:** Upload, Prüfung und Veröffentlichung über
+  `Tools/release_all.py --version 1.1.44`; Status und Logs werden im
+  Nachtrag nach dem Upload ergänzt.
+- **Grenzen:** Internet-Koop live über temporären Tunnel/öffentlichen
+  UDP-Endpunkt belegt, kein dauerhaft gehosteter Relay; Firewall/UPnP des
+  Windows-Servers per Mocks/Unit-Tests belegt; WARP-Proofs ohne physischen
+  Touch-/Geräte-Fingertest.
+
 ## Abschluss: Restliche Verbesserungspunkte geschlossen (18. Dezember 2026)
 
 Alle Punkte 1–11 aus `Docs/Remaining-Points-20261218.md` sind umgesetzt und

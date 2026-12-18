@@ -1,0 +1,5 @@
+[2026.12.18-18.43.27:016][  0]LogWS2Net: Display: LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,IP_JOIN heroes=19 arenas=1 address=127.0.0.1:7777
+[2026.12.18-18.43.38:008][943]LogNet: UPendingNetGame::SendInitialJoin: Sending hello. [UNetConnection] RemoteAddr: 127.0.0.1:7787, Name: IpConnection_0, Driver: Name:PendingNetDriver Def:GameNetDriver IpNetDriver_0, IsServer: NO, PC: NULL, Owner: NULL, UniqueId: INVALID
+[2026.12.18-18.43.44:321][425]LogWS2Net: Display: LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,IP_JOIN heroes=19 arenas=1 address=127.0.0.1:7777
+[2026.12.18-18.43.46:318][426]LogNet: Connection failed; returning to Entry
+[2026.12.18-18.43.46:484][426]LogWS2Net: Display: LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,IP_JOIN heroes=19 arenas=1 address=127.0.0.1:7777

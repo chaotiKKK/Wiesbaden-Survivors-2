@@ -1,0 +1,13 @@
+[2026.12.18-18.07.28:873][  7]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_top path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/options_desktop/shots/options_top.png
+[2026.12.18-18.07.31:090][ 14]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_accessibility path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/options_desktop/shots/options_accessibility.png
+[2026.12.18-18.07.33:223][ 21]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_motion path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/options_desktop/shots/options_motion.png
+[2026.12.18-18.07.35:542][ 28]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_autoquality path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/options_desktop/shots/options_autoquality.png
+[2026.12.18-18.07.37:465][ 34]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_threat path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/options_desktop/shots/options_threat.png
+[2026.12.18-18.07.37:471][ 34]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_threat_header found=1 text="BEDROHUNGSSTUFE" pos=(531.3,395.0) size=(198.7,28.0) viewport=1280x720 inside=1
+[2026.12.18-18.07.37:471][ 34]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_threat_button found=1 text="Bedrohungsstufe wechseln" pos=(377.6,429.6) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.07.39:665][ 41]LogWS2ReleaseUiProof: Display: UI PROOF SHOT tag=options_profile path=D:/WS2-FamilyFriendsBeta-1.1.23/Build/options_desktop/shots/options_profile.png
+[2026.12.18-18.07.39:665][ 41]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=options_profile_header found=1 text="SPIELSTAND" pos=(567.8,395.0) size=(125.7,28.0) viewport=1280x720 inside=1
+[2026.12.18-18.07.39:665][ 41]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_backup found=1 text="Sicherung jetzt erstellen" pos=(377.6,429.6) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.07.39:665][ 41]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_export found=1 text="Spielstand exportieren" pos=(377.6,466.3) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.07.39:665][ 41]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=options_profile_import found=1 text="Spielstand importieren" pos=(377.6,502.9) size=(506.2,31.3) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.07.40:905][ 42]LogWS2ReleaseUiProof: Display: OPTIONS PROOF DONE mode=desktop fails=0

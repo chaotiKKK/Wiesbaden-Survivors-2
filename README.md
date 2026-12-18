@@ -1,16 +1,17 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.43 für Windows und Android.
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.44 für Windows und Android.
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**[Windows x64 1.1.43 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.43/WiesbadenSurvivors2-1.1.43-Windows-x64.zip)** · **[Android ARM64 1.1.43 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.43/WiesbadenSurvivors2-1.1.43-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.43/NOTIZEN.md)
+**[Windows x64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Windows-x64.zip)** · **[Android ARM64 1.1.44 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.44/WiesbadenSurvivors2-1.1.44-Android-arm64.apk)** · [Deutsche Release-Notizen](Docs/Release/v1.1.44/NOTIZEN.md)
 
-Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.43 klar sichtbare
-Effekte und Statusanzeigen: Giftblick („böser Blick“) feuert einen kräftigen,
-länger sichtbaren Doppelstrahl, und Gift, Brand, Verlangsamung, Markierung
-sowie Betäubung zeigen sich als Bodenring und Partikel am Gegner. Die
-Untergründe sind dunkler, die Kamera ist 10 % näher an der Arena. Alle Punkte
-aus 1.1.42 bleiben enthalten, darunter David als neuer Charakter. Details und
-Prüfsummen stehen in den [Release-Notizen](Docs/Release/v1.1.43/NOTIZEN.md).
+Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.44 den Endlosmodus und
+die tägliche Herausforderung mit eigenen Bestwerten, Boss-Telegramme und
+sichtbare Boss-Fähigkeiten mit Schildwall samt Schildring. Internet-Koop läuft
+per Einladungslink oder Code über ein Relay, dazu kommen Meisterschaftsziele,
+Bedrohungsstufen, Spielstand-Backups und Gerätewechsel, Lobby-Kick,
+Shop-Hilfe und Touch-Komfort. Alle Punkte aus 1.1.43 bleiben enthalten,
+darunter der Giftblick-Doppelstrahl und die Statusanzeigen. Details und
+Prüfsummen stehen in den [Release-Notizen](Docs/Release/v1.1.44/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -32,38 +33,37 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **Spiel start
 - Ein vollständiger Release läuft mit `python Tools/release_all.py`: Build, Windows-ZIP, Android-APK, Update-Simulation, Upload mit Wiederholung bei Netzfehlern und danach die Prüfung von Größe und SHA-256 über die GitHub-API. `python Tools/release_all.py --version <version> --verify-only` prüft ein veröffentlichtes Release ohne Änderung.
 - [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` prüft read-only, ob ein echtes ARM64-Ziel angeschlossen ist.
 - Der lokale Paketbau verwendet `python Tools/package_lan_pair.py --out <neuer Zielordner>`. Das Skript erstellt und überprüft das Windows-ZIP und die signierte Android-APK aus demselben Quellstand.
-- [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Ergebnisse zur LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Aktuelle Übergabe](HANDOFF.md)
+- [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Windows-Relay-Server](Docs/Relay-Server-Windows.md) · [Ergebnisse zur LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Aktuelle Übergabe](HANDOFF.md)
 - [Historische Build- und Testprotokolle der Version 0.2.0](Docs/Release/v0.2.0/TECHNISCHES-ARCHIV.md)
 
 ### Windows-Firewall für LAN
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.43 (Windows und Android)
+### Release 1.1.44 (Windows und Android)
 
-Die Windows-Archive in `Dist` sind der 1.1.43-Stand mit sichtbarem
-Giftblick-Strahl, Statusanzeigen, dunkleren Untergründen und einer 10 % näheren
-Kamera. Änderungen, Downloadlinks und bekannte Einschränkungen stehen in den
-[Release-Notizen](Docs/Release/v1.1.43/NOTIZEN.md):
+Die Windows-Archive in `Dist` sind der 1.1.44-Stand mit Endlosmodus, täglicher
+Herausforderung, Boss-Fähigkeiten samt sichtbarem Schild, Internet-Koop über
+Relay-Link sowie Meisterschaft, Backups, Lobby-Kick und Touch-Komfort.
+Änderungen, Downloadlinks und bekannte Einschränkungen stehen in den
+[Release-Notizen](Docs/Release/v1.1.44/NOTIZEN.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-57C1C41C7FB5285FAFED390A76F5FABF51B1959F14A140D7935924B41A391619  479187535  WiesbadenSurvivors2-1.1.43.zip
-DAFF5C3CBEE4488F847E920DE1186B9B5C7009D5B2A68376896E1205E451699D   75429134  WiesbadenSurvivors2-1.1.43-debug-symbols.zip
-706867A03037E1D3C5C8215774A049EC04BE91C95D85B932D92D7C1F12C5B2CB   21828121  WiesbadenSurvivors2-1.1.43-engine-extras.zip
-80CA94302FD11F194089033319C1E27D349F31ECFAEB97B172CFA521D0A5F788        319  WiesbadenSurvivors2-1.1.43.sha256
+913D2671F360B9BC44DAB3D43C4C642CA334F201165B9AA813C0815E7274EAAA  479329333  WiesbadenSurvivors2-1.1.44.zip
+ED5A0EBBF1A86882E937472854A1D61E66A783D8A75D89EBF9C005094633A9F6   75445491  WiesbadenSurvivors2-1.1.44-debug-symbols.zip
+EC82CD6BB4D97D949B8B752C9FE360F1BEC175884202E9E21DBBEC71B6511815   21828121  WiesbadenSurvivors2-1.1.44-engine-extras.zip
+502B73EC7E54A126F28FBEF7A985EE54AF6627FCB681EB173B506427C33412B4        319  WiesbadenSurvivors2-1.1.44.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.43 wird separat als
-`WiesbadenSurvivors2-1.1.43-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
-ist `41BFF1C69BDD5FBD95375BE8134F5025C35C159A7298FA773FFFF42BF4C1F83B`
-(322.948.091 Bytes, Versionscode 60, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert; ein Test auf einem
-realen Gerät war nicht möglich (kein physisches ADB-Gerät). Im x86_64-Emulator
-erscheint der Titelbildschirm mit „Version 1.1.43“, und mit Software-Vulkan
-(`-gpu lavapipe`, `-AllowSoftwareRendering`) lief eine gespielte Runde in Welle 1;
-Angaben zur Ersatzprüfung stehen in den Release-Notizen.
+Die Android-ARM64-APK für 1.1.44 wird separat als
+`WiesbadenSurvivors2-1.1.44-Android-arm64.apk` veröffentlicht. Ihre Prüfsumme
+ist `2197ECE29D47E9CCF99C3AF5AE36BB718A3438217BE37C277C70894BA960D665`
+(323.127.535 Bytes, Versionscode 61, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Sie ist gebaut und verifiziert und startet im
+x86_64-Emulator bis `GameActivity`; ein Test auf einem realen ARM64-Telefon
+war nicht möglich. Weitere Angaben stehen in den Release-Notizen.
 
 ### Eigenständige Mod-Ausgabe 1.0.0-Brandmauer (Windows und Android)
 

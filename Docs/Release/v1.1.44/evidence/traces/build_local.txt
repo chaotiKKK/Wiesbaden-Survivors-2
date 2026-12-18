@@ -1,0 +1,43 @@
+== preflight  1.1.44
+PASS  config  ProjectVersion=1.1.44 StoreVersion=61
+PASS  StoreVersion=61 is newer than 60 in the previous release
+== build  1.1.44
+cache:  cook Zen store C:\Users\HP\AppData\Local\UnrealEngine\Common\Zen\Data (E:\, 3.5 GiB free)
+cache:  E:\ is below the 4.0 GiB this cook needs, so the cook uses D:\WS2-FamilyFriendsBeta-1.1.23\Build\ue-cache\zen (D:\, 14.7 GiB free) via UE-ZenDataPath; config, registry and junctions stay untouched
+===== Toolchain Information =====
+===== End Toolchain Information =====
+PASS  shipping  (exit 0, 1 attempt(s), waited 0s)
+===== Toolchain Information =====
+===== End Toolchain Information =====
+PASS  editor  (exit 0, 1 attempt(s), waited 0s)
+PASS  buildcookrun  (exit 0, 1 attempt(s), waited 0s)
+PASS  archive  (D:\WS2-FamilyFriendsBeta-1.1.23\Dist\Release-1.1.44\Windows\WiesbadenSurvivors2.exe)
+== package windows  1.1.44
+== package android  1.1.44
+===== Toolchain Information =====
+===== End Toolchain Information =====
+====18.12.2026 20:38:20====PREPARING TO MAKE APK=================================================================
+==== Writing to OBB data file D:\WS2-FamilyFriendsBeta-1.1.23\Build\Android\src\de\wiesbadensurvivors\ws2\OBBData.java ====
+==== Writing to shim file D:\WS2-FamilyFriendsBeta-1.1.23\Build\Android\src\com\epicgames\unreal\DownloadShim.java ====
+==== Writing to template target file D:\WS2-FamilyFriendsBeta-1.1.23\Build\Android\src\de\wiesbadensurvivors\ws2\AlarmReceiver.java ====
+==== Writing to template target file D:\WS2-FamilyFriendsBeta-1.1.23\Build\Android\src\de\wiesbadensurvivors\ws2\DownloaderActivity.java ====
+==== Writing to template target file D:\WS2-FamilyFriendsBeta-1.1.23\Build\Android\src\de\wiesbadensurvivors\ws2\OBBDownloaderService.java ====
+====18.12.2026 20:38:22====PREPARING NATIVE CODE=====arm64============================================================
+==== Writing to OBB data file D:\WS2-FamilyFriendsBeta-1.1.23\Intermediate\Android\arm64\src\de\wiesbadensurvivors\ws2\OBBData.java ====
+==== OBB data file up to date so not writing. ====
+====18.12.2026 20:38:22====PERFORMING FINAL APK PACKAGE OPERATION=====arm64===========================================
+====18.12.2026 20:39:46====COMPLETED MAKE APK=======================================================================
+PASS  Android BuildCookRun  (exit 0, 1 attempt(s), waited 0s)
+Android package verified: C:\WS2-Android-1.1.44\WiesbadenSurvivors2-Android-arm64.apk
+== delta package  1.1.44
+PASS  delta WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip (8 changed, 0 removed, 97.2 MiB)
+== update simulation 1.1.43 -> 1.1.44  1.1.44
+PASS stage packaged build plays 1.1.43 (test override)
+PASS check 2 requests, package requested: True
+PASS download C:\WS2-Update-Sim-1.1.44\user\ProjectUserDir\Saved\PersistentDownloadDir\Updates\WiesbadenSurvivors2-1.1.44-Windows-x64.zip
+PASS verify sha256 004c97dd1d07457a6ab2cc954b55d45b722ef24631d6316947bb579d6771a556 size 581675845
+PASS paired feed offers WiesbadenSurvivors2-1.1.44-Android-arm64.apk, android download not expected on Windows
+PASS install 30 entries unpacked, binary rewritten: True (same 1.1.44 build on both sides)
+PASS restart feed reached: True, new download requests: 0
+STOP  after simulation; nothing uploaded
+RELEASE_ALL_LOCAL_OK  local steps passed for v1.1.44 (not published)

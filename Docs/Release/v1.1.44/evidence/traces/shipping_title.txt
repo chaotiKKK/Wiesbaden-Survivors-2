@@ -1,0 +1,6 @@
+[2026-12-18 20:43:30 pid=33936 pkg=../../../WiesbadenSurvivors2/] TITLE PROOF MENU READY
+[2026-12-18 20:43:33 pid=33936 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_search index=1 text="Version 1.1.44" pos=(597.5,697.5) size=(85.0,17.0) viewport=1280x720 inside=1
+[2026-12-18 20:43:36 pid=33936 pkg=../../../WiesbadenSurvivors2/] UI PROOF STATUS tag=title_update_result index=1 text="Version 1.1.44" pos=(597.5,697.5) size=(85.0,17.0) viewport=1280x720 inside=1
+[2026-12-18 20:43:39 pid=33936 pkg=../../../WiesbadenSurvivors2/] TITLE PROOF OPTIONS TOGGLE before=0 after=1 result=PASS
+[2026-12-18 20:43:43 pid=33936 pkg=../../../WiesbadenSurvivors2/] TITLE PROOF DONE fails=0
+[2026-12-18 20:43:44 pid=33936 pkg=../../../WiesbadenSurvivors2/] TITLE PROOF QUIT

@@ -1,0 +1,1 @@
+[2026.12.18-17.42.13:420][  0]LogAudioMixer: Display: Using Audio Hardware Device 3 - MG248 (AMD High Definition Audio Device)

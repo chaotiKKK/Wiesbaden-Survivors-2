@@ -1,0 +1,11 @@
+[2026.12.18-18.43.38:597][  4]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=lan_title found=1 text="LAN-WARTELOBBY" pos=(419.6,32.0) size=(432.9,38.0) viewport=1280x720 inside=1
+[2026.12.18-18.43.38:597][  4]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=lan_invite_code found=1 text="2ZR0-000H-WRAP" pos=(430.2,258.9) size=(331.7,35.0) viewport=1280x720 inside=1
+[2026.12.18-18.43.38:597][  4]LogWS2ReleaseUiProof: Display: UI PROOF TEXT tag=lan_settings_header found=1 text="SPIEL-EINSTELLUNGEN" pos=(428.9,435.5) size=(414.3,17.0) viewport=1280x720 inside=1
+[2026.12.18-18.43.38:597][  4]LogWS2ReleaseUiProof: Display: UI PROOF BUTTON tag=lan_settings_confirm found=1 text="EINSTELLUNGEN BESTÄTIGEN" pos=(428.9,491.9) size=(414.3,23.7) viewport=1280x720 inside=1 textInside=1 enabled=1
+[2026.12.18-18.43.38:597][  4]LogWS2ReleaseUiProof: Display: UI PROOF QR tag=lan_invite_qr found=1 pos=(772.5,260.1) size=(69.3,69.3) viewport=1280x720
+[2026.12.18-18.43.38:597][  4]LogWS2ReleaseUiProof: Display: LAN PROOF TWO PLAYERS players=2 result=PASS
+[2026.12.18-18.43.44:265][  5]LogTemp: Display: LAN LOBBY kick slot=1 ok=1
+[2026.12.18-18.43.44:265][  5]LogWS2ReleaseUiProof: Display: UI PROOF CLICK tag=lan_kick_button found=1 text="ENTFERNEN · Omenbert-8DD468AA46B" center=(542.0,452.1) size=(245.0,23.7) viewport=1280x720 inside=1 down=1 up=1
+[2026.12.18-18.43.47:902][ 13]LogWS2ReleaseUiProof: Display: LAN KICK PROOF before=2 after=1 result=PASS
+[2026.12.18-18.43.48:749][ 18]LogWS2ReleaseUiProof: Display: LAN PROOF DONE code=2ZR0-000H-WRAP kick=1
+[2026.12.18-18.43.49:924][ 21]LogWS2ReleaseUiProof: Display: LAN PROOF QUIT
