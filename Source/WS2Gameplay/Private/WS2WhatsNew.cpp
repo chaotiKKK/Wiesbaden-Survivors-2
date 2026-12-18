@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.44"),
+			{
+				TEXT("Neue Spielmodi: Endlosmodus und tägliche Herausforderung mit eigenem Bestwert; Boss-Telegramme kündigen Spezialangriffe an."),
+				TEXT("Bossphasen nutzen datengetriebene Fähigkeiten wie Schildwall; Bosskarte und Schildring zeigen Fähigkeit, Schild-Prozent und Bruch."),
+				TEXT("Internet-Koop per Einladungslink oder Code über Relay-Server, dazu ein Windows-Relay-Server mit Auto-Konfiguration und Status."),
+				TEXT("Mehr Komfort: Meisterschaftsziele, Bedrohungsstufen, Spielstand-Backup und Gerätewechsel, Lobby-Kick, Shop-Hilfe und Touch-Optionen."),
+			}
+		},
+		{
 			TEXT("1.1.43"),
 			{
 				TEXT("Giftblick feuert einen kräftigen, länger sichtbaren Doppelstrahl aus beiden Augen."),
