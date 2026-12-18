@@ -12,15 +12,17 @@ und startet mit `-ws2muzzleproof=1`.
   "D:/WS2-FamilyFriendsBeta-1.1.23/WiesbadenSurvivors2.uproject" \
   "L_Arena?autostart=1?arena=kurpark?hero=leonidas" -game -windowed \
   -ResX=1280 -ResY=720 -nosplash -nosound -nop4 \
-  -ws2muzzleproof=1 -ws2invuln=1 -ws2quit=200 \
+  -ws2muzzleproof=1 -ws2invuln=1 -ws2quit=3000 \
   -ws2weaponvisualtrace -ws2hoseanchortrace \
   -ws2trace=D:/WS2-FamilyFriendsBeta-1.1.23/Saved/WS2/MuzzleProof/runtime.trace \
   -abslog=D:/WS2-FamilyFriendsBeta-1.1.23/Saved/WS2/MuzzleProof/run.log
 ```
 
 Ergebnis: `Saved/WS2/MuzzleProof/muzzle_proof.log`, `run.log`,
-`runtime.trace` und `shots/` (62 Aufnahmen). Der Lauf endet selbst mit Exit 0.
-Etwa 30 s einplanen.
+`runtime.trace` und `shots/` (65 Aufnahmen). Der Lauf endet selbst mit Exit 0.
+Etwa 30 s einplanen. `-ws2quit=3000` ist nur ein Sicherheits-Selbstabbruch;
+bei langsamer GPU oder fremder GPU-Last verhindert der hohe Wert, dass
+Frame-Stalls den Proof vorzeitig beenden.
 
 ## Shipping / entpacktes Paket
 
@@ -28,7 +30,7 @@ Der Shipping-Proof nutzt denselben Schalter und ein eigenes `-UserDir`:
 
 ```text
 <entpackt>/Release-1.1.27/Windows/WiesbadenSurvivors2.exe \
-  -ws2arena=kurpark -ws2muzzleproof=1 -ws2invuln=1 -ws2quit=200 \
+  -ws2arena=kurpark -ws2muzzleproof=1 -ws2invuln=1 -ws2quit=3000 \
   -ws2weaponvisualtrace -ws2hoseanchortrace -ws2effectdensity=full \
   -ws2trace=<trace.log> -UserDir=<userdir> \
   -windowed -resx=1280 -resy=720 -nosplash
@@ -51,17 +53,24 @@ Reichweite (`MUZZLE PROOF DUMMY`). Belegte Paketausgabe 1.1.27:
 `-ws2effectdensity=full`, eigenes Lauf-Log unter `Saved/WS2/MuzzleProof/`)
 und prüft danach `Saved/WS2/MuzzleProof/muzzle_proof.log`. Ein altes Log wird
 vor dem Start gelöscht, damit ein Fehlschlag nicht als alter Erfolg durchgeht.
+Wenn die Hardware-GPU anderweitig voll ausgelastet ist, kann der Proof
+offscreen mit Software-D3D12 laufen: statt `-game -windowed -ResX=1280
+-ResY=720` die Argumente `-game -RenderOffscreen -dx12 -sm6 -WARP
+-AllowSoftwareRendering -NoVSync -ForceRes -ResX=640 -ResY=360` verwenden und
+danach mit `python Tools/check_muzzle_proof.py --log
+Saved/WS2/MuzzleProof/muzzle_proof.log` prüfen. Parser und Schwellen bleiben
+gleich.
 
 `python Tools/check_muzzle_proof.py --log <datei>` prüft nur ein vorhandenes
 Log. Das Skript braucht nur Python 3.9 oder neuer und die Standardbibliothek.
 
-Geprüft werden 45 Waffen, 3 Kettenwaffen, 5 Fusionsrezepte, die
+Geprüft werden 48 Waffen, 3 Kettenwaffen, 5 Fusionsrezepte, die
 Wasserfähigkeit, je zwei Strahlen in beiden Testimpulsen und in der laufenden
-Welle und der Waffenwechsel im Strahl. Die 62 Aufnahmen ergeben sich aus dem
-Proof-Umfang: 45 Waffen, 2 zusätzliche `held`-Aufnahmen (Dart und
+Welle und der Waffenwechsel im Strahl. Die 65 Aufnahmen ergeben sich aus dem
+Proof-Umfang: 48 Waffen, 2 zusätzliche `held`-Aufnahmen (Dart und
 Getränkekisten), 4 Ring-/Schlauch-Aufnahmen, 1 Ingame-Aufnahme, 3
 Kettenwaffen, 5 Fusionsrezepte, 1 Wasserfähigkeits-Aufnahme und 1
-Live-Aufnahme (`45 + 2 + 4 + 1 + 3 + 5 + 1 + 1 = 62`).
+Live-Aufnahme (`48 + 2 + 4 + 1 + 3 + 5 + 1 + 1 = 65`).
 
 Der Parser verlangt für jede Waffenzeile `kind` und `flash` sowie
 `rendered_set=1` für alle Waffen außer den bewusst mesh-losen Fällen `knife`,
@@ -73,10 +82,17 @@ liegen. Für Fernkampf-Kinds verlangt der Parser `flash=1` (außer `dart`,
 `getraenkekisten` und `giftblick`) und für `kind=stream` `stream=1`. Für die
 laufende Welle gilt unverändert `live_max_start_delta <= 3,0 cm`. Zusätzlich
 prüft der Parser die Aufnahme-Kategorien: 2 `held`-Aufnahmen, 4 Ring-/Hose-,
-1 Ingame-, 3 Ketten-, 5 Fused-, 1 Ability- und 1 Live-Aufnahme sowie 47
-Waffenaufnahmen (45 Waffen plus 2 `held`-Aufnahmen). Jede Zeile liefert
+1 Ingame-, 3 Ketten-, 5 Fused-, 1 Ability- und 1 Live-Aufnahme sowie 50
+Waffenaufnahmen (48 Waffen plus 2 `held`-Aufnahmen). Jede Zeile liefert
 `MUZZLE_PROOF_OK ...` mit Exit 0 oder `MUZZLE_PROOF_FAIL ...` mit den
 einzelnen Fehlern und Exit 1.
+
+Frischer WARP-Lauf auf dem finalen Editor-Build (18. Dezember 2026, 640×360):
+`MUZZLE_PROOF_OK weapons=48/48 chains=3/3 fused=5/5 shots=65/65
+stream_counts=3x2 live_samples=10 live_max_streams=2
+live_max_start_delta=2.408 live_max_tip_delta=0.000`; Belege unter
+`Docs/evidence/hero_weapons-20261218/` (`muzzle_proof.log`, `muzzle_check.txt`,
+`muzzle_run_summary.txt`, `muzzle_shots/`).
 
 `python -m unittest Tools.test_muzzle_proof` prüft Parser und CLI mit einem
 synthetischen gültigen Log und mehreren Fehlerfällen.
@@ -84,7 +100,7 @@ synthetischen gültigen Log und mehreren Fehlerfällen.
 ## Phasen
 
 1. Ring mit sechs Waffen, zwei Löschwasserwaffen, zwei Impulse, echte Kamera.
-2. Alle 45 Waffen einzeln (Mündungsfeuer, Projektil, Strahl, Blitz).
+2. Alle 48 Waffen einzeln (Mündungsfeuer, Projektil, Strahl, Blitz).
 3. Drei Kettenwaffen mit sechs stehenden Testgegnern.
 4. Fünf Fusionsrezepte (Darts sind geworfen und haben kein Rohr).
 5. Wasserstrahl der Heldenfähigkeit.

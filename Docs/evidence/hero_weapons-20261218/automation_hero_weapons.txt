@@ -1,0 +1,7 @@
+success=141 fail=0
+[2026.12.18-07.49.47:335][448]LogAutomationController: Display: Test Started. Name={HeroWeapons} Path={WS2.Gameplay.Merchant.HeroWeapons}
+[2026.12.18-07.49.47:336][448]LogAutomationWorker: Received RunTests HeroWeapons from C67F0A8744A57B5784AB4E88D6FE732E
+[2026.12.18-07.49.47:682][449]LogAutomationController: Display: Test Completed. Result={Success} Name={HeroWeapons} Path={WS2.Gameplay.Merchant.HeroWeapons}
+[2026.12.18-07.49.48:191][476]LogAutomationController: Display: Test Started. Name={HeroWeapons} Path={WS2.Gameplay.HeroWeapons}
+[2026.12.18-07.49.48:203][476]LogAutomationWorker: Received RunTests HeroWeapons from C67F0A8744A57B5784AB4E88D6FE732E
+[2026.12.18-07.49.48:255][477]LogAutomationController: Display: Test Completed. Result={Success} Name={HeroWeapons} Path={WS2.Gameplay.HeroWeapons}

@@ -122,6 +122,7 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionGameplayTest;
 	friend class FWS2BrandmauerWeaponsTest;
+	friend class FWS2HeroWeaponsTest;
 	friend struct FWS2WeaponRateProof;
 	friend struct FWS2WeaponMuzzleProof;
 	static constexpr int32 StartingMaterials = 46;

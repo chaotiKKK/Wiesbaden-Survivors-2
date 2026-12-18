@@ -25,7 +25,7 @@ DEFAULT_UE_ROOT = Path(os.environ.get("UE_ROOT", "D:/Epic-Unreal/UE_5.9"))
 DEFAULT_UPROJECT = ROOT / "WiesbadenSurvivors2.uproject"
 PROOF_LOG = ROOT / "Saved/WS2/MuzzleProof/muzzle_proof.log"
 
-EXPECTED_WEAPONS = 45
+EXPECTED_WEAPONS = 48
 EXPECTED_HELD_SHOTS = 2
 EXPECTED_RING_SHOTS = 4
 EXPECTED_INGAME_SHOTS = 1
@@ -33,9 +33,9 @@ EXPECTED_CHAINS = 3
 EXPECTED_FUSED = 5
 EXPECTED_ABILITY_SHOTS = 1
 EXPECTED_LIVE_SHOTS = 1
-# Derived from the proof scope: 45 weapons + 2 held shots (dart, crate) + 4
+# Derived from the proof scope: 48 weapons + 2 held shots (dart, crate) + 4
 # ring/hose shots + 1 ingame shot + 3 chains + 5 fused recipes + 1 ability
-# shot + 1 live shot = 62.
+# shot + 1 live shot = 65.
 EXPECTED_SHOTS = (EXPECTED_WEAPONS + EXPECTED_HELD_SHOTS + EXPECTED_RING_SHOTS
                   + EXPECTED_INGAME_SHOTS + EXPECTED_CHAINS + EXPECTED_FUSED
                   + EXPECTED_ABILITY_SHOTS + EXPECTED_LIVE_SHOTS)
@@ -130,7 +130,7 @@ def check_log_text(text: str) -> List[str]:
         if start.get("weapons") != str(EXPECTED_WEAPONS):
             errors.append(f"start: weapons={start.get('weapons')} expected {EXPECTED_WEAPONS}")
 
-    # 45 weapons: each one fired, unique index and id. Weapons with a rendered
+    # 48 weapons: each one fired, unique index and id. Weapons with a rendered
     # model must have the live emitter and firing emitter on that model.
     if len(weapons) != EXPECTED_WEAPONS:
         errors.append(f"weapons: expected {EXPECTED_WEAPONS} lines, found {len(weapons)}")
@@ -302,7 +302,7 @@ def check_log_text(text: str) -> List[str]:
         tip_delta = _number(fields, "max_tip_delta", label, errors)
         _in_range(tip_delta, 0.0, LIVE_TIP_TOLERANCE_CM, "max_tip_delta", label, errors)
 
-    # 62 screenshots, none missing and all requested under a unique name.
+    # 65 screenshots, none missing and all requested under a unique name.
     if missing_shots:
         errors.append(f"shots: {len(missing_shots)} screenshot(s) missing, first={missing_shots[0]}")
     if len(shots) != EXPECTED_SHOTS:
@@ -379,7 +379,7 @@ def _proof_command(ue_root: Path, uproject: Path, res_x: int, res_y: int,
         "L_Arena?autostart=1?arena=kurpark?hero=leonidas",
         "-game", "-windowed", f"-ResX={res_x}", f"-ResY={res_y}",
         "-nosplash", "-nosound", "-nop4",
-        "-ws2muzzleproof=1", "-ws2invuln=1", "-ws2nofocuspause", "-ws2quit=200",
+        "-ws2muzzleproof=1", "-ws2invuln=1", "-ws2nofocuspause", "-ws2quit=3000",
         "-ws2weaponvisualtrace", "-ws2hoseanchortrace", "-ws2effectdensity=full",
         f"-ws2trace={trace}", f"-abslog={run_log}",
     ]

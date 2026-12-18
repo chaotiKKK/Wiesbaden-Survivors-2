@@ -1,0 +1,7 @@
+[2026.12.18-07.46.09:041][  7]LogWS2: Display: SHOP open wave=1 rerolls=0 offers=[weapon | Goliathschleuder] [item | Analysebrille] [item | Blutkonserve] [item | Kurhaus-Kaffee]  auto=0
+[2026.12.18-07.46.09:126][  8]LogWS2Hud: Display: WEAPON HUD SPRITE id=david_goliathschleuder asset=/Game/Art/Weapons/Starter/T_WS2Starter_sniper.T_WS2Starter_sniper fallback=1 tint=0.62,0.83,0.99
+[2026.12.18-07.46.09:143][  8]LogWS2Hud: Display: WEAPON HUD SPRITE id=david_goliathschleuder asset=/Game/Art/Weapons/Starter/T_WS2Starter_sniper.T_WS2Starter_sniper fallback=1 tint=0.62,0.83,0.99
+[2026.12.18-07.46.09:144][  8]LogWS2Net: Display: SHOP HUD mode=shop cards=4 affordable=2 materials=50 costs=14,70,74,20 available=1,1,1,1 owned=0,0,0,0
+[2026.12.18-07.46.09:144][  8]LogWS2Net: Display: SHOP HUD SHOT REQUEST screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/hero_weapon_hud_proof/david/david_shop.png
+[2026.12.18-07.46.19:735][ 47]LogWS2: Display: SHOP pick=[0] kind=weapon id=david_goliathschleuder tier=0 cost=14 (level=1 dmg=+0% speed=+0% items=0) materials=36 buyerSlot=0
+[2026.12.18-07.46.40:799][231]LogWS2Net: Display: HUD CAPTURE file=D:/WS2-FamilyFriendsBeta-1.1.23/Build/hero_weapon_hud_proof/david/david_hud.png viewport=1280x720 wave=3 fps=9 allbars=0 mobile=0

@@ -1,3 +1,44 @@
+## Nach 1.1.43: Drei weitere heldengebundene Zweitwaffen (18. Dezember 2026)
+
+Punkt 5 der Verbesserungsliste ist jetzt auch um drei weitere heldengebundene
+Zweitwaffen erweitert und belegt: Leonidas' Schaumfächer (Kegel/Verlangsamung),
+Davids Goliathschleuder (schwerer Durchschlag) und Petras Rüstungsbrecher
+(Nahkampf/Rüstungsbrecher). Der Katalog steht damit bei **48 Waffen/240 Tiers**,
+der Mündungs-Proof bei **48 Waffen/65 Aufnahmen**. Es gab keine neuen
+Binär-Assets; die Waffen nutzen vorhandene Starter-Meshes/-Texturen und eigene
+synthetische Audio-Cues/HUD-Fallbacks. Details und Belege:
+[Docs/HeroWeapons-20261218.md](Docs/HeroWeapons-20261218.md).
+
+- **Fortschritt der Verbesserungsliste:** 1 (Android-Fokus-Pause) umgesetzt,
+  echte Gerätemessungen offen; 2 (Laserzirkel-Bögen) erledigt; 3 (Koop-Zugang)
+  umgesetzt und belegt, echte Zwei-Geräte-Abnahme offen; 4 (kleinere/Delta-
+  Updates) umgesetzt und belegt, echte Android-In-App-Abnahme und echter
+  Delta-Upload offen; 5 (Zweitwaffen im Laden/HUD) umgesetzt und belegt,
+  inklusive drei weiterer heldengebundener Zweitwaffen für Leonidas, David und
+  Petra; gerenderte Laden-/HUD-Sichtprüfung der neuen Waffen per WARP-Screenshots erledigt; 6
+  (Statusanzeigen barrierefrei) umgesetzt und belegt, gerenderte
+  Sichtprüfung/Gerätetest offen; 7 (Leistung/Qualitätsstufen) umgesetzt und
+  belegt, echte Laptop-/Telefonmessungen offen; 8 (Einstieg/Wiedereinstieg)
+  umgesetzt und belegt, gerenderte Sichtprüfung offen; 9 (Brandmauer-Mod)
+  umgesetzt und belegt, HUD-Fallback-Sichtprüfung per Screenshot erledigt,
+  Geräte-/LAN-Abnahme offen; 10 (Audio-Feinschliff) umgesetzt und belegt,
+  echte Geräte-/Hörabnahme offen.
+- **Daten und Balance:** `leonidas_schaumfaecher`, `david_goliathschleuder` und
+  `petra_ruestungsbrecher` stehen mit je fünf Tiers (24/48/96/200/400) in
+  `weapons.json`, `weapons.csv` hat 240 Datenzeilen. Preis-Mitten 14/26/69
+  bleiben erhalten; T4/T3-DPS-Verhältnis 1,27/1,269/1,274; TTK-Median-Ratio
+  0,783. `weapon_balance.py --check` → `PASS 48 weapons, 240 tiers`;
+  `check_wave_balance.py` und `check_cpp_balance.py` grün.
+- **Darstellung, Audio, Laden/HUD:** Style/Modell/Cue-Zuordnung in
+  `WS2WeaponVisualProfile.cpp` (vorhandene Meshes `loeschwasser`, `sniper`,
+  `hammer`), HUD-Fallbacks in `WS2Hud.cpp`, drei neue Cues in
+  `WS2Audio.h/.cpp`, Palette und Mixer. Heldengating blockiert fremde Helden
+  (`InvalidOffer`), Eröffnungsangebot enthält die eigene Waffe als
+  `ZWEITWAFFE · STUFE 1`, Ausbau T1→T5 bleibt im selben Slot.
+- **Tests:** Editor-Build `RELEASE_BUILD_OK`; Automation **141/141 `Success`**, 0 `Fail` inkl. neuem `WS2.Gameplay.HeroWeapons`; Python **242 Tests OK** (`skipped=1`), `test_muzzle_proof.py` + `test_melee_balance_data.py` 21/21, `test_release_flow.py` 75/75; Mündungs-Proof-Erwartungen auf 48/65 aktualisiert. Laden-/HUD-Sichtprüfung per WARP-Screenshots (1280×720, Exit 0, getrenntes `-UserDir`): erster Laden zeigt je Held die eigene Waffe (`SHOP pick=[0] ... cost=14`), Karten zeigen vollständigen Header und volle Effektzeile, HUD zeigt `ZWEITWAFFE · <Name> · Bereit` mit grünem Balken; Layoutfix für Header-Einpassung, volle Effektzeile, `AutoHeight`-Slot mit Spacer, konservative Umbruchbreite und lange Waffentexte in `WS2Hud.cpp`. Beweise: `Docs/evidence/hero_weapons-20261218/` inkl. `hud_shots/`.
+- **Mündungs-Proof:** `MUZZLE_PROOF_OK weapons=48/48 chains=3/3 fused=5/5 shots=65/65 stream_counts=3x2 live_samples=10 live_max_streams=2 live_max_start_delta=2.408 live_max_tip_delta=0.000`; neue Zeilen `idx=45/46/47 fired=1`, 65 PNG-Aufnahmen. Wegen dauerhafter fremder GPU-Last (100 %) und eines hängenden Hardware-D3D12-Laufs lief der Proof offscreen mit Software-D3D12 (`-dx12 -sm6 -WARP -AllowSoftwareRendering -RenderOffscreen`, 640×360) auf dem finalen Build, `warp_exit=0`, `real=49.794`; `check_muzzle_proof.py --log` prüfte das Log mit unveränderten Schwellen. Der Proof-Guard steht auf `-ws2quit=3000`. Die drei neuen Waffenaufnahmen wurden gesichtet (Belege: `muzzle_check.txt`, `muzzle_proof.log`, `muzzle_run_summary.txt`, `muzzle_shots/`).
+- **Offene Grenzen:** Keine neuen Binär-Assets (bewusste Wiederverwendung vorhandener Meshes/Texturen und HUD-Fallbacks); kein LAN-/Android-Gerätelauf speziell mit den drei neuen Waffen; die Laden-/HUD-Sichtprüfung lief offscreen per WARP (kein Hardware-GPU- oder Geräte-Screenshot); kein hörbarer Audio-Beleg. Tag `v1.1.43`, `Dist/Release-1.1.43` und veröffentlichte Pakete blieben unberührt.
+
 ## Nach 1.1.43: Brandmauer-Mod vollständig angebunden (18. Dezember 2026)
 
 Punkt 9 der Verbesserungsliste ist umgesetzt und belegt. Beide

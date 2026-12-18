@@ -187,6 +187,9 @@ namespace
 		case WS2Audio::ESfx::WeaponGiftblick: return TEXT("weapon_giftblick");
 		case WS2Audio::ESfx::WeaponBrandmauerSchildstoss: return TEXT("weapon_brandmauer_schildstoss");
 		case WS2Audio::ESfx::WeaponBrandmauerOrdnungsgewehr: return TEXT("weapon_brandmauer_ordnungsgewehr");
+		case WS2Audio::ESfx::WeaponLeonidasSchaumfaecher: return TEXT("weapon_leonidas_schaumfaecher");
+		case WS2Audio::ESfx::WeaponDavidGoliathschleuder: return TEXT("weapon_david_goliathschleuder");
+		case WS2Audio::ESfx::WeaponPetraRuestungsbrecher: return TEXT("weapon_petra_ruestungsbrecher");
 		case WS2Audio::ESfx::SecondaryReady: return TEXT("secondary_ready");
 
 		default: return TEXT("unknown");

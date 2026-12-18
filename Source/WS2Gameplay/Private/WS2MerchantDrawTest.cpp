@@ -288,8 +288,8 @@ bool FWS2MerchantWeaponPriceTest::RunTest(const FString& Parameters)
 	const auto Median = [](const TArray<int32>& Prices) { return 0.5 * (Prices[(Prices.Num() - 1) / 2] + Prices[Prices.Num() / 2]); };
 	TestEqual(TEXT("opening catalog median stays at fourteen"), Median(OpeningPrices), 14.0);
 	TestEqual(TEXT("wave four tier II catalog median stays at twenty-six"), Median(WaveFourTierTwoPrices), 26.0);
-	TestEqual(TEXT("tier V catalog covers all 45 weapons"), TierFivePrices.Num(), 45);
-	if (!TestTrue(TEXT("tier V catalog has all wave sixteen prices"), TierFivePrices.Num() == 45)) return false;
+	TestEqual(TEXT("tier V catalog covers all 48 weapons"), TierFivePrices.Num(), 48);
+	if (!TestTrue(TEXT("tier V catalog has all wave sixteen prices"), TierFivePrices.Num() == 48)) return false;
 	TierFivePrices.Sort();
 	TestEqual(TEXT("tier V wave sixteen median shop price stays at sixty-nine"), Median(TierFivePrices), 69.0);
 	for (int32 Price : TierFivePrices)
@@ -312,14 +312,14 @@ bool FWS2MerchantTierFiveTest::RunTest(const FString& Parameters)
 {
 	WS2::FDatabase& Db = WS2::FDatabase::Get();
 	if (!TestTrue(TEXT("game data loaded"), Db.EnsureLoaded())) return false;
-	TestEqual(TEXT("catalog has all 45 weapons"), Db.Weapons.Num(), 45);
+	TestEqual(TEXT("catalog has all 48 weapons"), Db.Weapons.Num(), 48);
 	int32 CatalogTiers = 0;
 	for (const WS2::FWeaponDef& Weapon : Db.Weapons)
 	{
 		TestEqual(*FString::Printf(TEXT("%s has five tiers"), *Weapon.Id), Weapon.Tiers.Num(), 5);
 		CatalogTiers += Weapon.Tiers.Num();
 	}
-	TestEqual(TEXT("catalog has all 225 tiers"), CatalogTiers, 225);
+	TestEqual(TEXT("catalog has all 240 tiers"), CatalogTiers, 240);
 
 	const auto CanBuyAll = [](const WS2::FWeaponDef&, int32) { return true; };
 	const auto OwnedNone = [](const WS2::FWeaponDef&) { return INDEX_NONE; };

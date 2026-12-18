@@ -1,0 +1,36 @@
+Laden- und HUD-Sichtpruefung der drei neuen heldengebundenen Zweitwaffen (18. Dezember 2026)
+
+Lauf: UnrealEditor.exe WiesbadenSurvivors2.uproject "L_Arena?autostart=1?arena=kurpark?hero=<held>" -game -RenderOffscreen -dx12 -sm6 -WARP -AllowSoftwareRendering -NoVSync -ForceRes -ResX=1280 -ResY=720 -nosplash -nosound -nop4 -unattended -nopause -ws2nofocuspause -ws2hero=<held> -ws2arena=kurpark -ws2invuln=1 -ws2noboss=1 -ws2shot=-1 -ws2quit=45 -ws2shoptestsolo=1 -ws2campaignproof -ws2campaignproofmove -ws2campaignproofevade -ws2campaignproofwaves=6 -ws2wavecap=2 -ws2campaignproofstrategy=ranged -ws2campaignproofrunseed=1146 -ws2fast=10 -ws2shopproof=1 -ws2shopmerchantproof -ws2shopshots=<...>/${held}_shop.png -ws2hudshot=<...>/${held}_hud.png -ws2hudlayout=<...>/hud_layout.txt -ws2weaponvisualtrace -ws2trace=<...>/trace.log -UserDir=<...>/user -abslog=<...>/engine.log
+
+Alle drei Laeufe: Exit 0, getrenntes UserDir, 1280x720, Software-D3D12 (WARP), offscreen.
+
+David:
+- Erster Laden: offers=[weapon | Goliathschleuder] [item | Analysebrille] [item | Blutkonserve] [item | Kurhaus-Kaffee]
+- Kauf: SHOP pick=[0] kind=weapon id=david_goliathschleuder tier=0 cost=14
+- HUD: card=15.98,13.32,239.76,278.58 secondaryRow=26.64,264.91,218.45,17.66; ZWEITWAFFE · Goliathschleuder · Bereit; Waffe Dienstpistole + Goliathschleuder + Taschenmesser
+- HUD-Fallback: WEAPON HUD SPRITE id=david_goliathschleuder asset=T_WS2Starter_sniper fallback=1 tint=0.62,0.83,0.99
+
+Petra:
+- Erster Laden: offers=[weapon | Rüstungsbrecher] [item | Kurhaus-Kaffee] [item | Fluch des Zorns] [item | Fluch des Echos]
+- Kauf: SHOP pick=[0] kind=weapon id=petra_ruestungsbrecher tier=0 cost=14
+- HUD: card=15.98,13.32,239.76,278.58 secondaryRow=26.64,264.91,218.45,17.66; ZWEITWAFFE · Rüstungsbrecher · Bereit; Waffe Vorschlaghammer + Rüstungsbrecher + Kettensäge
+- HUD-Fallback: WEAPON HUD SPRITE id=petra_ruestungsbrecher asset=T_WS2Starter_hammer fallback=1 tint=1.00,0.79,0.50
+
+Leonidas:
+- Erster Laden: offers=[weapon | Schaumfächer] [item | Kurhaus-Kaffee] [item | Fluch des Zorns] [item | Fluch des Echos]
+- Kauf: SHOP pick=[0] kind=weapon id=leonidas_schaumfaecher tier=0 cost=14
+- HUD: card=15.98,13.32,239.76,278.58 secondaryRow=26.64,264.91,218.45,17.66; ZWEITWAFFE · Schaumfächer · Bereit; Waffe Löschwasserstrahl + Schaumfächer + Taschenmesser
+- HUD-Fallback: WEAPON HUD SPRITE id=leonidas_schaumfaecher asset=T_WS2Starter_loeschwasser fallback=1 tint=0.43,0.84,0.96
+
+Sichtpruefung (Vollbild, Ladenpanel, Kartenausschnitt, HUD-Ausschnitt):
+- Alle drei Karten zeigen den vollstaendigen Header ZWEITWAFFE · STUFE 1 und die vollstaendige Effektzeile ohne Abschneiden am Preisbalken:
+  David: Schaden 14, Takt 1,15 s, Wirkung Geschoss, Betäubt 0,2 s, Durchschlag 3, Rüstungsdurchdringung 30 %, Rückstoß 140.
+  Petra: Schaden 18, Takt 1,25 s, Wirkung Nahkampf, Betäubt 0,5 s, Rüstungsdurchdringung 35 %, Rückstoß 180.
+  Leonidas: Schaden 7, Takt 0,42 s, Wirkung Kegel, Verlangsamt 35 % für 1,1 s, Rückstoß 80.
+- Alle drei HUDs zeigen die Zweitwaffen-Zeile mit Name, Bereit und gruenem Balken; die Waffenzeile nennt die neue Zweitwaffe; die Fallback-Symbole sind cyan (Leonidas), blau (David) und warmgelb (Petra) getoent.
+
+Layoutfix in Source/WS2UI/Private/WS2Hud.cpp:
+- Header-Label wird per Fontmessung an die Kartenbreite eingepasst (ZWEITWAFFE · STUFE 1 bleibt vollstaendig).
+- Waffenkarten zeigen die volle Effektzeile (FShopCard::bShowFullEffect); WeaponOfferEffect ergaenzt Ruestungsdurchdringung als Prozentwert.
+- Effekt-Slot nutzt AutoHeight, ein flexibler Spacer haelt den Preisbalken unten; konservative Umbruchbreite TextWidth-12 verhindert abgeschnittene letzte Zeilen.
+- Lange Waffeneffekte nutzen 12/13 (Desktop) bzw. 18/20 (Mobil), kurze Texte und Gegenstandskarten bleiben unveraendert.

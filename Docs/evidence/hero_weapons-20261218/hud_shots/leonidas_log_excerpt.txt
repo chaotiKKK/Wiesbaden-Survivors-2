@@ -1,0 +1,7 @@
+[2026.12.18-07.48.16:199][  9]LogWS2: Display: SHOP open wave=1 rerolls=0 offers=[weapon | Schaumfächer] [item | Kurhaus-Kaffee] [item | Fluch des Zorns] [item | Fluch des Echos]  auto=0
+[2026.12.18-07.48.16:507][ 10]LogWS2Hud: Display: WEAPON HUD SPRITE id=leonidas_schaumfaecher asset=/Game/Art/Weapons/Starter/T_WS2Starter_loeschwasser.T_WS2Starter_loeschwasser fallback=1 tint=0.43,0.84,0.96
+[2026.12.18-07.48.16:523][ 10]LogWS2Hud: Display: WEAPON HUD SPRITE id=leonidas_schaumfaecher asset=/Game/Art/Weapons/Starter/T_WS2Starter_loeschwasser.T_WS2Starter_loeschwasser fallback=1 tint=0.43,0.84,0.96
+[2026.12.18-07.48.16:523][ 10]LogWS2Net: Display: SHOP HUD mode=shop cards=4 affordable=2 materials=46 costs=14,20,90,95 available=1,1,1,1 owned=0,0,0,0
+[2026.12.18-07.48.16:523][ 10]LogWS2Net: Display: SHOP HUD SHOT REQUEST screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/hero_weapon_hud_proof/leonidas/leonidas_shop.png
+[2026.12.18-07.48.26:823][ 46]LogWS2: Display: SHOP pick=[0] kind=weapon id=leonidas_schaumfaecher tier=0 cost=14 (level=1 dmg=+0% speed=+0% items=0) materials=32 buyerSlot=0
+[2026.12.18-07.48.47:898][247]LogWS2Net: Display: HUD CAPTURE file=D:/WS2-FamilyFriendsBeta-1.1.23/Build/hero_weapon_hud_proof/leonidas/leonidas_hud.png viewport=1280x720 wave=3 fps=10 allbars=0 mobile=0

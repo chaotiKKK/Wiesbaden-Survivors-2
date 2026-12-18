@@ -2,9 +2,10 @@
 
 Der Laden zeigt Wirkung, Abklingzeit und Schaden einer Zweitwaffe jetzt
 vollständig und vergleichbar. Das HUD zeigt den Zweitwaffen-Slot mit Name,
-Bereitschaft und Abklingzeitbalken. Der Katalog bleibt in diesem Schritt bei
-45 Waffen; weitere heldengebundene Zweitwaffen sind als nächster Ausbauschritt
-unten beschrieben.
+Bereitschaft und Abklingzeitbalken. Der Katalog umfasste in diesem Schritt
+45 Waffen; inzwischen kamen drei weitere heldengebundene Zweitwaffen für
+Leonidas, David und Petra hinzu (48 Waffen/240 Tiers, siehe
+[HeroWeapons-20261218.md](HeroWeapons-20261218.md)).
 
 ## Laden
 
@@ -76,20 +77,17 @@ unten beschrieben.
 
 ## Offene Grenzen
 
-- Keine gerenderte Sichtprüfung der neuen HUD-Zeile in diesem Lauf
-  (Headless-Automation prüft Zustand, Text und Balkenlogik, aber kein
-  Screenshot); ein Zwei-Geräte-LAN-Lauf mit sichtbarem HUD steht aus.
-  Beim nächsten sichtbaren HUD-Lauf prüfen: Zeile sitzt unter den Darts, ist
-  bei Sylvia mit Giftblick sichtbar und wechselt beim Feuern von „Bereit“ auf
-  Sekundenanzeige.
-- Keine 2–3 weiteren heldengebundenen Zweitwaffen in diesem Schritt. Jede
-  neue Katalogwaffe braucht eigenes Modell/Icon/Audio, fünf Stufen im
-  Balance-Rahmen (`Tools/weapon_balance.py`), Muzzle-Proof-Erwartungen
-  (`Tools/check_muzzle_proof.py`, 45 → neue Zahl) und eigene
-  Balancing-Abnahme; ohne diese Daten wäre die Wahl nur ein Daten-Duplikat.
-  Vorschlag für den nächsten Schritt: je eine weitere taktische Zweitwaffe
-  für Leonidas (Fläche/Kegel), David (schwerer Durchschlag) und Petra
-  (Rüstungsbrecher) mit eigener Art/Audio; danach `HeroWeapons`, Preisbänder
-  und Muzzle-Proof gemeinsam aktualisieren.
+- Die neue HUD-Zeile wurde im ursprünglichen Lauf nicht gerendert geprüft;
+  inzwischen liegt für die drei neuen heldengebundenen Zweitwaffen (Leonidas,
+  David, Petra) eine gerenderte WARP-Sichtprüfung vor: Zeile sitzt unter der
+  Waffenzeile, zeigt Name, „Bereit“ und grünen Balken (`hud_shots/` in
+  [HeroWeapons-20261218.md](HeroWeapons-20261218.md)). Ein Zwei-Geräte-LAN-Lauf
+  mit sichtbarem HUD und die Sekundenanzeige beim Feuern in einem gerenderten
+  Lauf stehen weiter aus.
+- Die im nächsten Ausbauschritt vorgeschlagenen drei heldengebundenen
+  Zweitwaffen sind inzwischen umgesetzt und belegt: Leonidas' Schaumfächer
+  (Kegel/Verlangsamung), Davids Goliathschleuder (schwerer Durchschlag) und
+  Petras Rüstungsbrecher (Nahkampf/Rüstungsbrecher). Details, Balance und
+  Belege stehen in [HeroWeapons-20261218.md](HeroWeapons-20261218.md).
 - Tag `v1.1.43`, `Dist/Release-1.1.43` und veröffentlichte Pakete wurden
   nicht verändert.

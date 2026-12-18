@@ -1,0 +1,15 @@
+Kommando:
+UnrealEditor.exe WiesbadenSurvivors2.uproject L_Arena?autostart=1?arena=kurpark?hero=leonidas -game -RenderOffscreen -dx12 -sm6 -WARP -AllowSoftwareRendering -NoVSync -ForceRes -ResX=640 -ResY=360 -nosplash -nosound -nop4 -unattended -ws2muzzleproof=1 -ws2invuln=1 -ws2nofocuspause -ws2quit=3000 -ws2weaponvisualtrace -ws2hoseanchortrace -ws2effectdensity=full -ws2trace=Saved/WS2/MuzzleProof/check_muzzle_proof.trace -abslog=Saved/WS2/MuzzleProof/check_muzzle_proof_run.log
+
+Stand: finaler Editor-Build nach dem HUD-/Laden-Layoutfix, Software-D3D12 (WARP), offscreen 640x360.
+
+Exit: warp_exit=0
+
+Pruefung:
+MUZZLE_PROOF_OK weapons=48/48 chains=3/3 fused=5/5 shots=65/65 stream_counts=3x2 live_samples=10 live_max_streams=2 live_max_start_delta=2.408 live_max_tip_delta=0.000 log=Saved\WS2\MuzzleProof\muzzle_proof.log
+
+Ergebniszeile:
+MUZZLE PROOF RESULT weapons=48 chains=3 fused=5 shots_requested=65 shots_verified=65 live_samples=10 live_max_streams=2 live_max_start_delta=2.408 live_max_tip_delta=0.000 real=49.794
+
+Umfang: 48 WEAPON-Zeilen, 65 SHOT-Zeilen, 65 PNG-Dateien in Saved/WS2/MuzzleProof/shots.
+Neue Waffen: idx=45 leonidas_schaumfaecher fired=1, idx=46 david_goliathschleuder fired=1, idx=47 petra_ruestungsbrecher fired=1.

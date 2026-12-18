@@ -561,10 +561,14 @@ FString WS2HudStyle::WeaponOfferKind(const WS2::FWeaponDef& Weapon, int32 OfferT
 
 FString WS2HudStyle::WeaponFallbackIconId(const FString& WeaponId)
 {
-	// The two mod weapons have no own PNG/T_ texture yet. They reuse an
-	// existing starter sprite and carry their catalog color as a clear tint.
+	// The mod and hero-bound catalog weapons have no own PNG/T_ texture yet.
+	// They reuse an existing starter sprite and carry their catalog color as a
+	// clear tint.
 	if (WeaponId == TEXT("brandmauer_schildstoss")) return TEXT("wrench");
 	if (WeaponId == TEXT("brandmauer_ordnungsgewehr")) return TEXT("sniper");
+	if (WeaponId == TEXT("leonidas_schaumfaecher")) return TEXT("loeschwasser");
+	if (WeaponId == TEXT("david_goliathschleuder")) return TEXT("sniper");
+	if (WeaponId == TEXT("petra_ruestungsbrecher")) return TEXT("hammer");
 	return FString();
 }
 
@@ -650,6 +654,10 @@ FString WS2HudStyle::WeaponOfferEffect(const WS2::FWeaponDef& Weapon, int32 Offe
 	if (Tier.Pierce > 0.f)
 	{
 		Effects.Add(FString::Printf(TEXT("Durchschlag %.0f"), Tier.Pierce));
+	}
+	if (Tier.ArmorPierce > 0.f)
+	{
+		Effects.Add(FString::Printf(TEXT("Rüstungsdurchdringung %.0f %%"), Tier.ArmorPierce * 100.f));
 	}
 	if (Tier.Lifesteal > 0.f)
 	{
@@ -2891,6 +2899,7 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 
 			if (Offer.Kind == TEXT("weapon"))
 			{
+				Card.bShowFullEffect = true;
 				Card.Rank = Offer.Tier + 1;
 				Card.Portrait = WeaponPortrait(FName(*Offer.Id));
 				Card.Kind = FText::FromString(WS2HudStyle::WeaponOfferKind(
@@ -3064,15 +3073,24 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				]
 				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(7.f, 0.f, 0.f, 0.f)
 				[
-					FitShopLabel(
-						SNew(STextBlock)
-						.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Kind : FText::GetEmpty(); })
-						.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 20.f : 14.f); })
-						.ColorAndOpacity_Lambda([this, Index]
-						{
-							const FShopCard* Card = GetShopCard(Index);
-							return FSlateColor(WS2HudStyle::ShopRankColor(Card ? Card->Rank : 0));
-						}))
+					SNew(STextBlock)
+					.Text_Lambda([this, Index] { const FShopCard* Card = GetShopCard(Index); return Card ? Card->Kind : FText::GetEmpty(); })
+					.Font_Lambda([this, Index, TextWidth]
+					{
+						const float BaseSize = bMobileLayout ? 20.f : 14.f;
+						const FSlateFontInfo Font = WS2InterfaceStyle::Font(BaseSize);
+						const FShopCard* Card = GetShopCard(Index);
+						const FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer();
+						if (!Card || !Renderer) return Font;
+						const float TextW = static_cast<float>(Renderer->GetFontMeasureService()->Measure(Card->Kind.ToString(), Font).X);
+						const float Available = FMath::Max(40.f, TextWidth() - (bMobileLayout ? 48.f : 34.f));
+						return TextW > Available ? WS2InterfaceStyle::Font(BaseSize * Available / TextW) : Font;
+					})
+					.ColorAndOpacity_Lambda([this, Index]
+					{
+						const FShopCard* Card = GetShopCard(Index);
+						return FSlateColor(WS2HudStyle::ShopRankColor(Card ? Card->Rank : 0));
+					})
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
@@ -3125,17 +3143,30 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					.WrapTextAt_Lambda(TextWidth)
 					.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping))
 			]
-			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 5.f, 0.f, 10.f)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 10.f)
 			[
 				SNew(SBox).MinDesiredHeight(40.f).VAlign(VAlign_Top)
 				[
-					FitShopLabel(
-						SNew(STextBlock)
-						.Text_Lambda([this, Index, ShortEffect] { const FShopCard* Card = GetShopCard(Index); return Card ? ShortEffect(Card->Effect) : FText::GetEmpty(); })
-						.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 23.f : 16.f, false); })
-						.ColorAndOpacity(ValueColor)
-						.WrapTextAt_Lambda(TextWidth)
-						.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping))
+					SNew(STextBlock)
+					.AutoWrapText(true)
+					.Text_Lambda([this, Index, ShortEffect]
+					{
+						const FShopCard* Card = GetShopCard(Index);
+						if (!Card) return FText::GetEmpty();
+						return Card->bShowFullEffect ? Card->Effect : ShortEffect(Card->Effect);
+					})
+					.Font_Lambda([this, Index]
+					{
+						const FShopCard* Card = GetShopCard(Index);
+						const bool bFullEffect = Card && Card->bShowFullEffect;
+						if (!bFullEffect) return WS2InterfaceStyle::Font(bMobileLayout ? 23.f : 16.f, false);
+						const int32 EffectChars = Card->Effect.ToString().Len();
+						const float Size = bMobileLayout ? (EffectChars > 100 ? 18.f : 20.f) : (EffectChars > 100 ? 12.f : 13.f);
+						return WS2InterfaceStyle::Font(Size, false);
+					})
+					.ColorAndOpacity(ValueColor)
+					.WrapTextAt_Lambda([TextWidth] { return FMath::Max(80.f, TextWidth() - 12.f); })
+					.WrappingPolicy(ETextWrappingPolicy::DefaultWrapping)
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
@@ -3146,6 +3177,10 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				.Text_Lambda([this, Index] { return FusionOfferTag(Index); })
 				.Font_Lambda([this] { return WS2InterfaceStyle::Font(	bMobileLayout ? 22.f : 14.f); })
 				.ColorAndOpacity(AccentColor)
+			]
+			+ SVerticalBox::Slot().FillHeight(1.f)
+			[
+				SNullWidget::NullWidget
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[

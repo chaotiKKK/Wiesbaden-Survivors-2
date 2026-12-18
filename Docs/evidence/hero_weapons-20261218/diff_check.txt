@@ -1,0 +1,18 @@
+warning: in the working copy of 'Content/Data/weapons.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/Brandmauer-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/SecondaryWeapons-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/WEAPON-MUZZLE-PROOF.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2Audio.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2AudioMix.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2AudioMix.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2AudioPalette.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2WeaponTierBalanceTest.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2WeaponVisualProfile.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2Audio.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2Crowd.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2GameMode.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Public/WS2PlayerPawn.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2UI/Private/WS2Hud.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Tools/check_muzzle_proof.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Tools/test_release_flow.py', LF will be replaced by CRLF the next time Git touches it
+diff_exit=0

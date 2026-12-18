@@ -276,6 +276,7 @@ private:
 	friend class FWS2BossArenaStatesTest;
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionPresentationTest;
+	friend class FWS2HeroWeaponsTest;
 	friend class FWS2FusionGameplayTest;
 	friend class FWS2BrandmauerWeaponsTest;
 	friend class FWS2BrandmauerClientPresentationTest;

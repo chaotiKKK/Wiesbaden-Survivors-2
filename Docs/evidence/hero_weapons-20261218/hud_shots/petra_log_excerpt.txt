@@ -1,0 +1,7 @@
+[2026.12.18-07.47.15:852][  7]LogWS2: Display: SHOP open wave=1 rerolls=0 offers=[weapon | Rüstungsbrecher] [item | Kurhaus-Kaffee] [item | Fluch des Zorns] [item | Fluch des Echos]  auto=0
+[2026.12.18-07.47.15:943][  8]LogWS2Hud: Display: WEAPON HUD SPRITE id=petra_ruestungsbrecher asset=/Game/Art/Weapons/Starter/T_WS2Starter_hammer.T_WS2Starter_hammer fallback=1 tint=1.00,0.79,0.50
+[2026.12.18-07.47.15:956][  8]LogWS2Hud: Display: WEAPON HUD SPRITE id=petra_ruestungsbrecher asset=/Game/Art/Weapons/Starter/T_WS2Starter_hammer.T_WS2Starter_hammer fallback=1 tint=1.00,0.79,0.50
+[2026.12.18-07.47.15:957][  8]LogWS2Net: Display: SHOP HUD mode=shop cards=4 affordable=2 materials=46 costs=14,20,90,95 available=1,1,1,1 owned=0,0,0,0
+[2026.12.18-07.47.15:957][  8]LogWS2Net: Display: SHOP HUD SHOT REQUEST screenshot=D:/WS2-FamilyFriendsBeta-1.1.23/Build/hero_weapon_hud_proof/petra/petra_shop.png
+[2026.12.18-07.47.27:586][ 44]LogWS2: Display: SHOP pick=[0] kind=weapon id=petra_ruestungsbrecher tier=0 cost=14 (level=1 dmg=+0% speed=+-4% items=0) materials=32 buyerSlot=0
+[2026.12.18-07.47.48:508][211]LogWS2Net: Display: HUD CAPTURE file=D:/WS2-FamilyFriendsBeta-1.1.23/Build/hero_weapon_hud_proof/petra/petra_hud.png viewport=1280x720 wave=3 fps=8 allbars=0 mobile=0

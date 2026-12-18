@@ -80,6 +80,9 @@ namespace WS2Audio
 		WeaponGiftblick,
 		WeaponBrandmauerSchildstoss,
 		WeaponBrandmauerOrdnungsgewehr,
+		WeaponLeonidasSchaumfaecher,
+		WeaponDavidGoliathschleuder,
+		WeaponPetraRuestungsbrecher,
 		SecondaryReady
 	};
 

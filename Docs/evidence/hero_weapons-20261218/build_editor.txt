@@ -1,0 +1,35 @@
+engine:  D:\Epic-Unreal\UE_5.9
+archive: D:\WS2-FamilyFriendsBeta-1.1.23\Dist\Release-1.1.43
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" WiesbadenSurvivors2Editor Win64 Development -Project=D:\WS2-FamilyFriendsBeta-1.1.23\WiesbadenSurvivors2.uproject -WaitMutex
+Log file: C:\Users\HP\AppData\Local\UnrealBuildTool\Log.txt
+Determining max actions to execute in parallel (8 physical cores, 16 logical cores)
+  Executing up to 8 processes, one per physical core
+  Requested 1.5 GB memory per action, 8.69 GB available: limiting max parallel actions to 5
+Using 'git status' to determine working set for adaptive non-unity build (D:\WS2-FamilyFriendsBeta-1.1.23).
+UbaServer - Listening on 0.0.0.0:1345
+Building WiesbadenSurvivors2Editor...
+===== Toolchain Information =====
+Using ISPC compiler (D:\Epic-Unreal\UE_5.9\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2) 
+Using Visual Studio 14.44.35229 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[Adaptive Build] Excluded from WS2UI unity file: WS2Hud.cpp
+[Adaptive Build] Excluded from WS2Gameplay unity file: WS2Audio.cpp, WS2AudioMix.cpp, WS2AudioPalette.cpp, WS2BossAttacks.cpp, WS2BossDefeat.cpp, WS2BossDefeatRender.cpp, WS2BossWarningProof.cpp, WS2CameraImpactProof.cpp, WS2CampaignProof.cpp, WS2CityBossVisuals.cpp, WS2Crowd.cpp, WS2CrowdApproachProof.cpp, WS2CrowdCitySightlines.cpp, WS2CrowdMelee.cpp, WS2CrowdVisualProof.cpp, WS2DoveProof.cpp, WS2EnemyDefeat.cpp, WS2EnemyHeal.cpp, WS2EnemyHealProof.cpp, WS2EnemyHealRender.cpp, WS2EnemyMeleeProof.cpp, WS2EnemyMeleeRender.cpp, WS2EnemyMortar.cpp, WS2EnemyMotionRender.cpp, WS2EnemyNavigationProof.cpp, WS2EnemyShooter.cpp, WS2FriendlyProjectileRender.cpp, WS2GameMode.cpp, WS2HeldWeapon.cpp, WS2HeroAbility.cpp, WS2HeroWeaponsTest.cpp, WS2HitFeedbackProof.cpp, WS2LanReconnectServer.cpp, WS2MerchantDrawTest.cpp, WS2PlayerCombatPose.cpp, WS2PlayerEvade.cpp, WS2PlayerPawn.cpp, WS2ProjectileCoverProof.cpp, WS2ReleaseProof.cpp, WS2ReloadProof.cpp, WS2RunOutcome.cpp, WS2RunOutcomeProof.cpp, WS2ShooterProof.cpp, WS2ShopIntermissionProof.cpp, WS2WeaponAudioProof.cpp, WS2WeaponComponent.cpp, WS2WeaponEffects.cpp, WS2WeaponTierBalanceTest.cpp, WS2WeaponVisualProfile.cpp
+===== End Toolchain Information =====
+Using Unreal Build Accelerator local executor to run 4 action(s)
+  CPU 8 physical cores, 16 logical cores
+  Memory 31.02 GB physical, 31.79 GB/127.02 GB committed
+  UBA Storage capacity 40 GB
+[1/4] Compile [x64] WS2Hud.cpp
+[2/4] Link [x64] UnrealEditor-WS2UI.lib
+   Bibliothek "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2UI/UnrealEditor-WS2UI.lib" und Objekt "D:/WS2-FamilyFriendsBeta-1.1.23/Intermediate/Build/Win64/x64/UnrealEditor/Development/WS2UI/UnrealEditor-WS2UI.exp" werden erstellt.
+[3/4] Link [x64] UnrealEditor-WS2UI.dll
+[4/4] WriteMetadata WiesbadenSurvivors2Editor.target [NoUba]
+
+Total time in Unreal Build Accelerator local executor: 10.80 seconds
+Output binary: D:\Epic-Unreal\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe
+
+Result: Succeeded
+Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 9.1kb
+PASS  editor  (exit 0, 1 attempt(s), waited 0s)
+RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s

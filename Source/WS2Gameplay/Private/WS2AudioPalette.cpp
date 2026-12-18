@@ -20,7 +20,7 @@ namespace WS2Audio::Palette
 
 		bool IsSignatureWeaponCue(ESfx Sfx)
 		{
-			return Sfx >= ESfx::WeaponCrate && Sfx <= ESfx::WeaponBrandmauerOrdnungsgewehr;
+			return Sfx >= ESfx::WeaponCrate && Sfx <= ESfx::WeaponPetraRuestungsbrecher;
 		}
 
 		FClipLevel ClipLevel(ESfx Sfx)

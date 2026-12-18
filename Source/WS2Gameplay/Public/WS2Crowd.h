@@ -560,6 +560,7 @@ private:
 	friend class FWS2FusionHitTest;
 	friend class FWS2FusionGameplayTest;
 	friend class FWS2BrandmauerWeaponsTest;
+	friend class FWS2HeroWeaponsTest;
 	friend class FWS2WaterJetTimingTest;
 	friend class FWS2EnemyDefeatBudgetTest;
 	friend class FWS2CrowdLayerTest;

@@ -69,7 +69,7 @@ bool FWS2WeaponTierBalanceTest::RunTest(const FString& Parameters)
 			TierPriceDps[TierIndex].Add(Tier.Price / Dps);
 		}
 	}
-	TestEqual(TEXT("all 45 weapons entered the TTK window check"), T4Ttks.Num(), 45);
+	TestEqual(TEXT("all 48 weapons entered the TTK window check"), T4Ttks.Num(), 48);
 
 	const auto Median = [](TArray<float>& Values)
 	{
@@ -82,13 +82,13 @@ bool FWS2WeaponTierBalanceTest::RunTest(const FString& Parameters)
 		T4Median < T3Median * 0.85f && T4Median > T3Median * 0.70f);
 	for (int32 TierIndex = 0; TierIndex < 5; ++TierIndex)
 	{
-		if (!TestTrue(TEXT("tier has price/DPS samples"), TierPriceDps[TierIndex].Num() == 45)) return false;
+		if (!TestTrue(TEXT("tier has price/DPS samples"), TierPriceDps[TierIndex].Num() == 48)) return false;
 		TierPriceDps[TierIndex].Sort();
-		const double MedianPriceDps = 0.5 * (TierPriceDps[TierIndex][22] + TierPriceDps[TierIndex][23]);
+		const double MedianPriceDps = 0.5 * (TierPriceDps[TierIndex][23] + TierPriceDps[TierIndex][24]);
 		if (TierIndex > 0)
 		{
 			TierPriceDps[TierIndex - 1].Sort();
-			const double LowerMedian = 0.5 * (TierPriceDps[TierIndex - 1][22] + TierPriceDps[TierIndex - 1][23]);
+			const double LowerMedian = 0.5 * (TierPriceDps[TierIndex - 1][23] + TierPriceDps[TierIndex - 1][24]);
 			TestTrue(*FString::Printf(TEXT("median price/DPS rises from T%d to T%d"), TierIndex - 1, TierIndex),
 				MedianPriceDps > LowerMedian);
 		}

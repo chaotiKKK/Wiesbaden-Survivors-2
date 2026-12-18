@@ -1070,7 +1070,7 @@ class WeaponBalanceGateTests(unittest.TestCase):
             "weapon_balance.py --check failed:\nstdout:\n%s\nstderr:\n%s"
             % (result.stdout, result.stderr),
         )
-        self.assertIn("PASS 45 weapons, 225 tiers", result.stdout)
+        self.assertIn("PASS 48 weapons, 240 tiers", result.stdout)
 
     def test_weapon_balance_rejects_empty_catalog(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1079,7 +1079,7 @@ class WeaponBalanceGateTests(unittest.TestCase):
             errors, rows = weapon_balance.audit(path)
         self.assertEqual(rows, [])
         self.assertTrue(
-            any("expected 45 weapons" in error for error in errors), errors)
+            any("expected 48 weapons" in error for error in errors), errors)
 
     def test_weapon_balance_rejects_reduced_catalog(self):
         data = json.loads(
@@ -1090,7 +1090,7 @@ class WeaponBalanceGateTests(unittest.TestCase):
             errors, rows = weapon_balance.audit(path)
         self.assertEqual(len(rows), 1)
         self.assertTrue(
-            any("expected 45 weapons" in error for error in errors), errors)
+            any("expected 48 weapons" in error for error in errors), errors)
 
     def test_weapon_balance_rejects_tier_band_outliers(self):
         cases = ((0, 0.01, "low"), (0, 1000.0, "high"),

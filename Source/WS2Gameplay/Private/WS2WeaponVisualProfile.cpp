@@ -156,6 +156,9 @@ EWS2WeaponStyle WS2WeaponVisual::StyleFor(const FString& Id, const FString& Kind
 	if (Id == TEXT("blitzableiter")) return EStyle::Storm;
 	if (Id == TEXT("tesla")) return EStyle::Plasma;
 	if (Id == TEXT("leg_neroberg")) return EStyle::Gravity;
+	// Hero-bound secondaries reuse existing starter meshes in a matching style.
+	if (Id == TEXT("leonidas_schaumfaecher")) return EStyle::Water;
+	if (Id == TEXT("david_goliathschleuder")) return EStyle::Slug;
 	if (const FStarter* Starter = Starters().Find(Id)) return Starter->Style;
 	if (Id == TEXT("giftblick")) return EStyle::Toxin;
 	if (Kind == TEXT("melee")) return EStyle::Steel;
@@ -227,6 +230,10 @@ FString WS2WeaponVisual::ModelId(const FString& Id, EWS2WeaponStyle Style)
 	if (Id == TEXT("blitzableiter") || Id == TEXT("tesla") || Id == TEXT("leg_neroberg"))
 	{
 		return TEXT("tesla");
+	}
+	if (Id == TEXT("petra_ruestungsbrecher"))
+	{
+		return TEXT("hammer");
 	}
 	return Starters().Contains(Id) ? Id : FString(Profile(Style).FallbackModel);
 }
@@ -459,6 +466,9 @@ WS2Audio::ESfx WS2WeaponVisual::SoundFor(const FString& Id, EWS2WeaponStyle Styl
 		{ TEXT("leg_rheingold"), ECue::WeaponLegRheingold }, { TEXT("leg_neroberg"), ECue::WeaponLegNeroberg },
 		{ TEXT("leg_thermal"), ECue::WeaponLegThermal }, { TEXT("giftblick"), ECue::WeaponGiftblick },
 		{ TEXT("brandmauer_schildstoss"), ECue::WeaponBrandmauerSchildstoss },
+		{ TEXT("leonidas_schaumfaecher"), ECue::WeaponLeonidasSchaumfaecher },
+		{ TEXT("david_goliathschleuder"), ECue::WeaponDavidGoliathschleuder },
+		{ TEXT("petra_ruestungsbrecher"), ECue::WeaponPetraRuestungsbrecher },
 		// brandmauer_ordnungsgewehr intentionally has no entry here: its cue lives in Starters().
 	};
 	if (const ECue* Cue = WeaponCues.Find(Id))

@@ -9,8 +9,13 @@ und Tints wurden dafür im gerenderten Editor-Spiel für beide Mod-Helden per
 Screenshot gesichtet. Der frühere Blocker „braucht
 Modelle/Icons/Audio“ war kein fehlendes Pflicht-Asset: Das Ordnungsgewehr hat
 ein eigenes Mesh und beide Waffen eigene synthetische Cues; für die Icons gibt
-es im Projekt den vorhandenen Starter-Textur-Fallback mit Katalogfarbe. Neue
-Binär-Assets wurden nicht angelegt.
+es im Projekt den vorhandenen Starter-Textur-Fallback mit Katalogfarbe. Neue Binär-Assets wurden nicht angelegt.
+
+> Hinweis: Mit den drei weiteren heldengebundenen Zweitwaffen vom
+> 18. Dezember 2026 umfasst der Katalog inzwischen 48 Waffen/240 Tiers und der
+> Mündungs-Proof 65 Aufnahmen (siehe
+> [HeroWeapons-20261218.md](HeroWeapons-20261218.md)). Die Zahlen in diesem
+> Dokument belegen den Brandmauer-Lauf mit 45 Waffen/225 Tiers/62 Aufnahmen.
 
 ## Datendefinition und Balance
 

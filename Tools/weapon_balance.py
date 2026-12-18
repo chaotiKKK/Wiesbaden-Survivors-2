@@ -28,8 +28,8 @@ T4_DPS_MIN_RATIO = 1.15
 T4_DPS_MAX_RATIO = 1.35
 T4_PRICE_MIN_RATIO = 1.8
 T4_PRICE_MAX_RATIO = 2.2
-EXPECTED_WEAPONS = 45
-EXPECTED_TIERS = 225
+EXPECTED_WEAPONS = 48
+EXPECTED_TIERS = 240
 # Measured hulls from the 16 December 2026 catalog after the 0.78 damage
 # scale: lower floors sit roughly 10-18% below the current minimum, upper
 # bounds stay above the current maximum. They freeze T0-T3 until a deliberate

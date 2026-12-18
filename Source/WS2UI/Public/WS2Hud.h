@@ -185,6 +185,7 @@ private:
 		bool bAvailable = true;
 		bool bAlreadyEquipped = false;
 		bool bReserved = false;
+		bool bShowFullEffect = false;
 	};
 	FText WaveText() const;
 	FText TimerText() const;
