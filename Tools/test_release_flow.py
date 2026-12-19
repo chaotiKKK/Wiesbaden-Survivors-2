@@ -915,6 +915,25 @@ class ReleaseAllTests(unittest.TestCase):
                 runner=runner, sleep=sleeps.append, echo=lambda _line: None)
         self.assertEqual(sleeps, [5, 10])
 
+    def test_github_access_accepts_installation_token_with_false_push_flag(self):
+        data = {"full_name": "o/r", "permissions": {
+            "admin": False, "maintain": False, "push": False, "triage": False, "pull": True}}
+        messages = []
+        with patch.dict(os.environ, {"GH_TOKEN": "ghs_dummy", "GITHUB_TOKEN": ""}), \
+                patch.object(release_all, "gh", return_value=json.dumps(data)) as gh_mock:
+            release_all.check_github_access("o/r", release_all.RetryPolicy(),
+                                            echo=messages.append)
+        gh_mock.assert_called_once()
+        self.assertTrue(any("PASS  GitHub access: o/r" in line for line in messages))
+
+    def test_github_access_rejects_read_only_user_token(self):
+        data = {"full_name": "o/r", "permissions": {"push": False, "pull": True}}
+        with patch.dict(os.environ, {"GH_TOKEN": "ghp_dummy", "GITHUB_TOKEN": ""}), \
+                patch.object(release_all, "gh", return_value=json.dumps(data)):
+            with self.assertRaisesRegex(release_all.ReleaseError, "read-only permission"):
+                release_all.check_github_access("o/r", release_all.RetryPolicy(),
+                                                echo=lambda _line: None)
+
     def test_release_names_and_checksum_text_match_the_published_format(self):
         names = release_all.network_asset_names("1.2.3")
         self.assertEqual(names["windows_zip"], "WiesbadenSurvivors2-1.2.3-Windows-x64.zip")

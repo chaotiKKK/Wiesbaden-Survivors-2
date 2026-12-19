@@ -856,9 +856,18 @@ def check_github_access(repo: str, policy: RetryPolicy,
                         echo: Callable[[str], None] = print) -> None:
     data = json.loads(gh(["api", "repos/%s" % repo], policy))
     permissions = data.get("permissions") or {}
+    full_name = data.get("full_name") or repo
+    # GitHub App installation tokens (the Actions GITHUB_TOKEN, prefix ghs_)
+    # always report every user-permission flag as false in GET /repos, even
+    # with contents: write. Only user/PAT tokens expose a usable push flag.
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
     if permissions and permissions.get("push") is False:
-        raise ReleaseError("the GitHub token cannot push to %s (read-only permission)" % repo)
-    echo("PASS  GitHub access: %s" % (data.get("full_name") or repo))
+        if not token.startswith("ghs_"):
+            raise ReleaseError("the GitHub token cannot push to %s (read-only permission)" % repo)
+        echo("PASS  GitHub access: %s (installation token; write access is verified on first write)"
+             % full_name)
+        return
+    echo("PASS  GitHub access: %s" % full_name)
 
 
 def upload_assets(repo: str, tag: str, assets: Sequence[Asset], policy: RetryPolicy,
