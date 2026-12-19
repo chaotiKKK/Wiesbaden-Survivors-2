@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.49"),
+			{
+				TEXT("Flow und Zugabe: Schnelle Kills füllen drei Flow-Stufen; auf Stufe 3 kostet die nächste Heldenfähigkeit keine Abklingzeit. HUD-Leiste und Licht am Spieler zeigen den Stand."),
+				TEXT("Perfektes Ausweichen: Ein perfekter Dodge gibt 20 % Abklingzeit zurück, zeigt einen Goldring und verlangsamt das Spiel kurz."),
+				TEXT("Wellen-Vorschau und Aufträge: Vor jeder Welle zeigt das HUD Muster, Ereignis oder Boss; wählt „Ohne Treffer“ (+20 Material) oder „Kopfgeldjagd“ (+1 Gratis-Reroll)."),
+				TEXT("Mehr Feedback: Markierte Kopfgeld-Elite mit Belohnung, Arena-Kills durch Gift und bewegte Wände, Synergie- und Buff-Leiste sowie ein Todes-Coach mit Ursache und Tipp."),
+			}
+		},
+		{
 			TEXT("1.1.48"),
 			{
 				TEXT("Release-Technik: Der Tag-Workflow baut und veröffentlicht mit Unreal Engine 5.9; alle Pakete landen zuerst als Draft und werden vor der Freigabe vollständig geprüft."),
