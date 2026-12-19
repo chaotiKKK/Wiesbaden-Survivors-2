@@ -6,19 +6,17 @@ Usage:
 
 The check is intentionally repeatable and does not require a GitHub runner:
 it lints the workflow, resolves action pins and inputs over HTTPS, compares
-the workflow's commands with the repository's real CLIs, and executes the
-packaging step in a temporary synthetic build.  It never writes to the real
-``Dist`` tree.
+the workflow's commands with the repository's real CLIs, and dry-runs the
+release_all.py draft -> verify -> publish state machine against synthetic
+assets.  It never writes to the real ``Dist`` tree.
 
-Requires Python 3.9+ with PyYAML and PowerShell.  If actionlint is installed
-(or present at ``Build/tools/actionlint.exe``) it is used; otherwise a small
-static fallback validates the workflow structure and fails on any finding.
+Requires Python 3.9+ with PyYAML.  If actionlint is installed (or present at
+``Build/tools/actionlint.exe``) it is used; otherwise a small static fallback
+validates the workflow structure and fails on any finding.
 """
 
 from __future__ import annotations
 
-import glob
-import hashlib
 import json
 import os
 import re
@@ -45,23 +43,6 @@ except ImportError:  # pragma: no cover - exercised only on a bare Python
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW_PATH = ROOT / ".github" / "workflows" / "windows-release.yml"
 VERSION = "9.9.9"
-DEBUG_MANIFEST = "WiesbadenSurvivors2/Binaries/Win64/WiesbadenSurvivors2.pdb"
-SYNTHETIC_EXTRAS = (
-    "Windows/WiesbadenSurvivors2/Binaries/Win64/D3D12/x64/d3d12SDKLayers.dll",
-    "Windows/WiesbadenSurvivors2/Binaries/Win64/DML/x64/DirectML.dll",
-    "Windows/Engine/Plugins/NNE/NNERuntimeORT/Binaries/ThirdParty/Onnxruntime/Win64/onnxruntime.dll",
-    "Windows/Engine/Binaries/ThirdParty/NVIDIA/NVaftermath/Win64/GFSDK_Aftermath_Lib.x64.dll",
-    "Windows/Engine/Binaries/ThirdParty/MsQuic/v220/win64/msquic.dll",
-    "Windows/Engine/Binaries/ThirdParty/DbgHelp/dbghelp.dll",
-)
-EXPECTED_RELEASE_ASSETS = (
-    "Dist/WiesbadenSurvivors2-{version}.zip",
-    "Dist/WiesbadenSurvivors2-{version}.zip.sha256",
-    "Dist/WiesbadenSurvivors2-{version}-debug-symbols.zip",
-    "Dist/WiesbadenSurvivors2-{version}-engine-extras.zip",
-    "Dist/WiesbadenSurvivors2-{version}.sha256",
-    "Dist/SHA256SUMS",
-)
 BUILD_FLAGS = (
     "-noP4",
     "-platform=Win64",
@@ -277,21 +258,46 @@ def resolve_actions(workflow: dict[str, Any]) -> list[str]:
     return resolved
 
 
+FORBIDDEN_RELEASE_PUBLISH = (
+    "softprops/action-gh-release",
+    "gh release create",
+    "gh release upload",
+    "gh release edit",
+    "draft: false",
+    "prerelease: false",
+)
+
+
 def check_release_permissions(workflow: dict[str, Any]) -> None:
-    for job_name, job in workflow["jobs"].items():
-        for step in job["steps"]:
-            use = str(step.get("uses", ""))
-            if not use.startswith("softprops/action-gh-release@"):
-                continue
-            permissions = job.get("permissions", workflow.get("permissions"))
-            require(isinstance(permissions, dict), "release job has no permissions mapping")
-            require(
-                permissions.get("contents") == "write",
-                "permissions.contents must be 'write' for the release job (found %r)"
-                % permissions.get("contents"),
-            )
-            return
-    fail("workflow has no softprops/action-gh-release step")
+    """Only release_all.py may publish; every workflow must route through it."""
+    job = workflow["jobs"]["build"]
+    permissions = job.get("permissions", workflow.get("permissions"))
+    require(isinstance(permissions, dict), "release job has no permissions mapping")
+    require(
+        permissions.get("contents") == "write",
+        "permissions.contents must be 'write' for the release job (found %r)"
+        % permissions.get("contents"),
+    )
+    publish_steps = [
+        step for step in job["steps"]
+        if "Tools/release_all.py" in str(step.get("run", ""))
+    ]
+    require(len(publish_steps) == 1,
+            "workflow must have exactly one Tools/release_all.py publish step")
+    env = publish_steps[0].get("env") or {}
+    require(env.get("GH_TOKEN") == "${{ github.token }}",
+            "release_all.py step must receive GH_TOKEN: ${{ github.token }}")
+
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+    require(workflows, "no workflow files found")
+    for path in workflows:
+        text = path.read_text(encoding="utf-8")
+        lowered = text.lower()
+        for needle in FORBIDDEN_RELEASE_PUBLISH:
+            require(needle not in lowered,
+                    "%s contains forbidden direct release publishing %r; "
+                    "all releases must go through Tools/release_all.py"
+                    % (path.name, needle))
 
 
 MUTEX_SAMPLE = (
@@ -371,7 +377,8 @@ def check_entry_point_retry(unreal_step: Any) -> None:
             "the mutex timeout repeats AutomationTool's misleading SDK label: %s" % cause)
 
 
-def check_command_contract(workflow: dict[str, Any], package_step: dict[str, Any]) -> list[str]:
+def check_command_contract(workflow: dict[str, Any],
+                           publish_step: dict[str, Any]) -> list[str]:
     steps = workflow["jobs"]["build"]["steps"]
     shipping = find_step(steps, "Build Shipping target", "Shipping build")
     editor = find_step(steps, "Build Editor target", "Editor build")
@@ -499,21 +506,51 @@ def check_command_contract(workflow: dict[str, Any], package_step: dict[str, Any
 
     check_entry_point_retry(unreal_step)
 
-    package_command = normalized(package_step["run"])
+    publish_command = normalized(publish_step["run"])
     for needle in (
-        "python Tools/package_windows_release.py",
-        "--release-dir", "--release-name", "--version", "--verify",
+        "python Tools/release_all.py",
+        "--version $env:VERSION",
+        "--skip-build",
+        "--skip-sim",
+        "--android-out",
+        'Join-Path $env:GITHUB_WORKSPACE "Dist\\Android-$env:VERSION"',
+        "$LASTEXITCODE",
+        "RELEASE_ALL_OK",
+        "Select-String",
+        "Build\\ci_release_publish.log",
     ):
-        require_text(package_command, needle, "package step")
+        require_text(publish_command, needle, "publish step")
+    require("release_all.py" in publish_command.lower()
+            and "package_windows_release.py" not in publish_command.lower(),
+            "publish step must route packaging and publishing through release_all.py")
+
+    tools = str(ROOT / "Tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import release_all  # noqa: PLC0415
+
+    expected = {
+        "windows_zip": "WiesbadenSurvivors2-9.9.9-Windows-x64.zip",
+        "windows_sha": "WiesbadenSurvivors2-9.9.9-Windows-x64.sha256",
+        "android_apk": "WiesbadenSurvivors2-9.9.9-Android-arm64.apk",
+        "android_sha": "WiesbadenSurvivors2-9.9.9-Android-arm64.sha256",
+        "debug_symbols": "WiesbadenSurvivors2-9.9.9-debug-symbols.zip",
+        "engine_extras": "WiesbadenSurvivors2-9.9.9-engine-extras.zip",
+        "sums": "SHA256SUMS.txt",
+        "android_alias": "WiesbadenSurvivors2-Android-arm64.apk",
+    }
+    require(release_all.network_asset_names("9.9.9") == expected,
+            "release_all.network_asset_names no longer lists all Windows and Android assets")
     result = subprocess.run(
-        [sys.executable, "Tools/package_windows_release.py", "--help"],
+        [sys.executable, "Tools/release_all.py", "--help"],
         cwd=ROOT,
         capture_output=True,
         text=True,
     )
-    require(result.returncode == 0, "package_windows_release.py --help failed:\n%s" % result.stderr)
-    for flag in ("--release-dir", "--release-name", "--version", "--verify"):
-        require_text(result.stdout, flag, "package_windows_release.py argparse")
+    require(result.returncode == 0, "release_all.py --help failed:\n%s" % result.stderr)
+    for flag in ("--version", "--android-out", "--skip-build", "--skip-sim",
+                 "--verify-only", "--replace"):
+        require_text(result.stdout, flag, "release_all.py argparse")
 
     return [
         "workflow calls Tools/release_build.py (shipping, editor, buildcookrun)",
@@ -521,137 +558,152 @@ def check_command_contract(workflow: dict[str, Any], package_step: dict[str, Any
         "release_build.py BuildCookRun flags and archive directory",
         "UBT mutex retry: bounded wait, mutex cause on expiry, no SDK label",
         "UnrealEditor-Cmd verify flags/report",
-        "package_windows_release.py argparse",
+        "release_all.py publish path: draft, Android APK, checksum and signature checks",
     ]
 
 
-def write_file(path: Path, data: bytes | str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(data, str):
-        with path.open("w", encoding="utf-8", newline="\n") as handle:
-            handle.write(data)
-    else:
-        path.write_bytes(data)
+def check_packaging(workflow: dict[str, Any],
+                    publish_step: dict[str, Any]) -> dict[str, Any]:
+    """Check artifact globs and dry-run draft -> verify -> publish in-process."""
+    from unittest.mock import patch
 
+    tools = str(ROOT / "Tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import release_all  # noqa: PLC0415
 
-def create_synthetic(workspace: Path) -> Path:
-    release = workspace / "Dist" / ("Release-%s" % VERSION)
-    shutil.copytree(ROOT / "Packaging" / "Runtime", workspace / "Packaging" / "Runtime")
-    (workspace / "Tools").mkdir(parents=True)
-    shutil.copy2(ROOT / "Tools" / "package_windows_release.py", workspace / "Tools" / "package_windows_release.py")
-    write_file(release / "Windows/WiesbadenSurvivors2.exe", b"synthetic launcher\n")
-    write_file(
-        release / "Windows/WiesbadenSurvivors2/Binaries/Win64/WiesbadenSurvivors2-Win64-Shipping.exe",
-        b"synthetic shipping executable\n",
+    upload = find_step(workflow["jobs"]["build"]["steps"],
+                       "Upload release artifacts", "upload step")
+    paths = [line.strip() for line in str(upload.get("with", {}).get("path", "")).splitlines()
+             if line.strip()]
+    required_paths = (
+        "Dist/WiesbadenSurvivors2-${{ env.VERSION }}-Windows-x64.zip",
+        "Dist/WiesbadenSurvivors2-${{ env.VERSION }}-Windows-x64.sha256",
+        "Dist/WiesbadenSurvivors2-${{ env.VERSION }}-debug-symbols.zip",
+        "Dist/WiesbadenSurvivors2-${{ env.VERSION }}-engine-extras.zip",
+        "Dist/WiesbadenSurvivors2-${{ env.VERSION }}.sha256",
+        "Dist/WiesbadenSurvivors2-${{ env.VERSION }}-*-delta.zip",
+        "Dist/SHA256SUMS.txt",
+        "Dist/Android-${{ env.VERSION }}/**",
+        "Build/ci_*.log",
     )
-    write_file(release / "Windows/WiesbadenSurvivors2/Content/Paks/test.pak", b"synthetic pak\n")
-    write_file(release / "Windows/WiesbadenSurvivors2/Binaries/Win64/WiesbadenSurvivors2.pdb", b"synthetic pdb\n")
-    write_file(
-        release / "Windows/Manifest_DebugFiles_Win64.txt",
-        DEBUG_MANIFEST + "\n",
-    )
-    for relative in SYNTHETIC_EXTRAS:
-        write_file(release / relative, b"synthetic optional engine dll\n")
-    write_file(workspace / "Build" / "ci_shipping.log", "synthetic build log\n")
-    return release
-
-
-def run_extracted_package(workspace: Path, package_step: dict[str, Any]) -> str:
-    script = workspace / "package_step.ps1"
-    with script.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(package_step["run"])
-    shell = shutil.which("pwsh") or shutil.which("powershell")
-    require(shell is not None, "PowerShell (pwsh or powershell) is required to execute the packaging step")
-    command = [shell, "-NoProfile"]
-    if os.name == "nt":
-        command.extend(["-ExecutionPolicy", "Bypass"])
-    command.extend(["-File", str(script)])
-    env = os.environ.copy()
-    env["VERSION"] = VERSION
-    env["GITHUB_WORKSPACE"] = str(workspace)
-    result = subprocess.run(command, cwd=workspace, env=env, capture_output=True, text=True)
-    if result.returncode != 0:
-        fail(
-            "extracted packaging step failed (exit %d):\n%s\n%s"
-            % (result.returncode, result.stdout, result.stderr)
-        )
-    require("PASS" in result.stdout, "extracted packaging step did not report PASS:\n%s" % result.stdout)
-    return result.stdout
-
-
-def check_globs(workspace: Path, label: str, text: str) -> list[str]:
-    patterns = [line.strip() for line in text.splitlines() if line.strip()]
-    require(patterns, "%s has no file patterns" % label)
-    matched = []
-    for pattern in patterns:
-        concrete = pattern.replace("${{ env.VERSION }}", VERSION)
-        found = sorted(glob.glob(str(workspace / concrete)))
-        require(found, "%s pattern matched no files: %s" % (label, concrete))
-        matched.append(concrete)
-    return matched
-
-
-def verify_manifest(path: Path) -> int:
-    require(path.is_file(), "checksum manifest is missing: %s" % path)
-    count = 0
-    for line in path.read_text(encoding="ascii").splitlines():
-        if not line.strip():
-            continue
-        try:
-            digest, name = line.split(" *", 1)
-        except ValueError:
-            fail("malformed checksum line in %s: %r" % (path, line))
-        target = path.parent / name
-        require(target.is_file(), "checksum target is missing: %s" % target)
-        actual = hashlib.sha256(target.read_bytes()).hexdigest()
-        require(digest.lower() == actual, "%s: checksum mismatch for %s" % (path, name))
-        count += 1
-    require(count > 0, "checksum manifest is empty: %s" % path)
-    return count
-
-
-def check_packaging(workflow: dict[str, Any], package_step: dict[str, Any]) -> dict[str, Any]:
-    upload = find_step(workflow["jobs"]["build"]["steps"], "Upload release artifacts", "upload step")
-    release = find_step(workflow["jobs"]["build"]["steps"], "Publish GitHub release", "release step")
-    require(
-        release.get("with", {}).get("fail_on_unmatched_files") is True,
-        "release step must set fail_on_unmatched_files: true",
-    )
+    missing = [pattern for pattern in required_paths if pattern not in paths]
+    require(not missing, "upload step is missing artifact paths: %s" % ", ".join(missing))
 
     with tempfile.TemporaryDirectory(prefix="ws2-release-preflight-") as temp:
-        workspace = Path(temp) / "workspace"
-        workspace.mkdir()
-        create_synthetic(workspace)
-        output = run_extracted_package(workspace, package_step)
+        root = Path(temp)
+        dist = root / "dist"
+        android = root / "android"
+        dist.mkdir()
+        android.mkdir()
+        (dist / "WiesbadenSurvivors2-9.9.9.zip").write_bytes(b"synthetic windows zip\n")
+        (dist / "WiesbadenSurvivors2-9.9.9-debug-symbols.zip").write_bytes(b"synthetic symbols\n")
+        (dist / "WiesbadenSurvivors2-9.9.9-engine-extras.zip").write_bytes(b"synthetic extras\n")
+        (android / "WiesbadenSurvivors2-Android-arm64.apk").write_bytes(b"synthetic apk\n")
+        assets = release_all.prepare_upload_assets("9.9.9", dist, android)
+        names = release_all.network_asset_names("9.9.9")
+        require({asset.name for asset in assets} == set(names.values()),
+                "prepared assets differ from the expected release names")
+        paths_by_name = {asset.name: asset.path for asset in assets}
 
-        release_globs = check_globs(workspace, "release files", release["with"]["files"])
-        upload_globs = check_globs(workspace, "upload paths", upload["with"]["path"])
-        upload_assets = [item for item in upload_globs if not item.startswith("Build/ci_")]
-        expected = [item.format(version=VERSION) for item in EXPECTED_RELEASE_ASSETS]
-        require(
-            release_globs == expected,
-            "release asset globs differ from expected: %r != %r" % (release_globs, expected),
-        )
-        require(
-            upload_assets == expected,
-            "upload asset globs differ from release assets: %r != %r" % (upload_assets, expected),
-        )
-        require(
-            any(item.startswith("Build/ci_") for item in upload_globs),
-            "upload step lost its build-log glob",
-        )
+        def run_pipeline(*, draft: bool, include_alias: bool = True,
+                         wrong_alias: bool = False, corrupt_sums: bool = False):
+            tag = "v9.9.9"
+            state = {"release": {"tag_name": tag, "draft": draft, "prerelease": False},
+                     "uploaded": not draft, "uploads": 0, "publishes": [], "latest": []}
+
+            def published_assets():
+                result = []
+                if not state["uploaded"]:
+                    return result
+                for index, asset in enumerate(assets):
+                    if not include_alias and asset.name == names["android_alias"]:
+                        continue
+                    digest = "ff" * 32 if wrong_alias and asset.name == names["android_alias"] else asset.sha256
+                    result.append({
+                        "id": index + 1, "name": asset.name, "size": asset.size,
+                        "state": "uploaded", "digest": "sha256:" + digest.lower(),
+                        "url": "https://api.github.com/repos/o/r/releases/assets/%d" % (index + 1),
+                    })
+                return result
+
+            def fake_get_release(repo, release_tag, policy):
+                rev = dict(state["release"])
+                rev["assets"] = published_assets()
+                return rev
+
+            def fake_ensure_release(repo, release_tag, version, policy, **kwargs):
+                return fake_get_release(repo, release_tag, policy)
+
+            def fake_upload_assets(repo, release_tag, items, policy, replace, **kwargs):
+                state["uploads"] += 1
+                state["uploaded"] = True
+
+            def fake_download_asset(repo, release_tag, name, directory, policy, **kwargs):
+                target = Path(directory) / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(paths_by_name[name], target)
+                if corrupt_sums and name == names["sums"]:
+                    target.write_text("%s  %s\n%s  %s\n"
+                                      % ("0" * 64, names["windows_zip"],
+                                         "0" * 64, names["android_apk"]),
+                                      encoding="ascii", newline="\n")
+                return target
+
+            def fake_publish_release(repo, release_tag, policy, **kwargs):
+                state["publishes"].append(release_tag)
+                state["release"]["draft"] = False
+
+            def fake_verify_latest(repo, release_tag, policy, **kwargs):
+                state["latest"].append(release_tag)
+                return {"tag_name": release_tag, "draft": False, "prerelease": False}
+
+            with patch.object(release_all, "get_release", side_effect=fake_get_release), \
+                    patch.object(release_all, "ensure_release", side_effect=fake_ensure_release), \
+                    patch.object(release_all, "upload_assets", side_effect=fake_upload_assets), \
+                    patch.object(release_all, "download_asset", side_effect=fake_download_asset), \
+                    patch.object(release_all, "publish_release", side_effect=fake_publish_release), \
+                    patch.object(release_all, "verify_latest_release", side_effect=fake_verify_latest):
+                outcome = "ok"
+                try:
+                    release_all.publish_release_assets(
+                        "o/r", tag, "9.9.9", assets, release_all.RetryPolicy(),
+                        ue_root=None, apk_verifier=lambda _asset: None,
+                        echo=lambda _line: None)
+                except release_all.ReleaseError:
+                    outcome = "failed"
+            return outcome, state
+
+        outcome, state = run_pipeline(draft=True)
+        require(outcome == "ok", "draft -> verify -> publish dry-run failed")
+        require(state["publishes"] == ["v9.9.9"] and state["latest"] == ["v9.9.9"],
+                "draft dry-run did not publish and confirm releases/latest")
+        require(state["uploads"] == 1 and not state["release"]["draft"],
+                "draft dry-run did not upload to the draft before publishing")
+
+        outcome, state = run_pipeline(draft=True, corrupt_sums=True)
+        require(outcome == "failed", "corrupt SHA256SUMS.txt in a draft was accepted")
+        require(state["publishes"] == [] and state["release"]["draft"],
+                "failed draft verification must leave the release as a draft")
+
+        outcome, state = run_pipeline(draft=False, include_alias=False)
+        require(outcome == "failed" and state["uploads"] == 0 and state["publishes"] == [],
+                "incomplete public release was mutated or accepted")
+
+        outcome, state = run_pipeline(draft=False, wrong_alias=True)
+        require(outcome == "failed" and state["uploads"] == 0 and state["publishes"] == [],
+                "public release with mismatched QR alias was accepted")
+
+        outcome, state = run_pipeline(draft=False)
+        require(outcome == "ok" and state["uploads"] == 0
+                and state["publishes"] == [] and state["latest"] == ["v9.9.9"],
+                "complete public release must verify without upload or edit")
 
         checks = {
-            "combined sidecar": verify_manifest(workspace / "Dist" / ("WiesbadenSurvivors2-%s.sha256" % VERSION)),
-            "runtime ZIP sidecar": verify_manifest(workspace / "Dist" / ("WiesbadenSurvivors2-%s.zip.sha256" % VERSION)),
-            "Dist/SHA256SUMS": verify_manifest(workspace / "Dist" / "SHA256SUMS"),
-            "staged SHA256SUMS.txt": verify_manifest(workspace / "Dist" / ("Release-%s" % VERSION) / "SHA256SUMS.txt"),
+            "SHA256SUMS.txt": len((dist / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()),
+            "draft dry-run": 5,
         }
-        return {
-            "assets": expected,
-            "checks": checks,
-            "output_sha256": hashlib.sha256(output.encode("utf-8")).hexdigest(),
-        }
+        return {"assets": [asset.name for asset in assets], "checks": checks}
 
 
 def check_documented_artifacts() -> None:
@@ -706,17 +758,18 @@ def main() -> int:
     for action in resolve_actions(workflow):
         print("PASS action: %s" % action)
     check_release_permissions(workflow)
-    print("PASS permissions: release job contents=write")
+    print("PASS permissions: release job contents=write; only release_all.py publishes")
 
-    package_step = find_step(
+
+    publish_step = find_step(
         workflow["jobs"]["build"]["steps"],
-        "Package split archives and checksums",
-        "packaging step",
+        "Package Android, publish draft, verify and release",
+        "release_all.py publish step",
     )
-    for item in check_command_contract(workflow, package_step):
+    for item in check_command_contract(workflow, publish_step):
         print("PASS command: %s" % item)
 
-    result = check_packaging(workflow, package_step)
+    result = check_packaging(workflow, publish_step)
     for item in result["assets"]:
         print("PASS asset: %s" % item)
     for label, lines in result["checks"].items():

@@ -1,3 +1,27 @@
+## Release-Pfad gehärtet (19. Dezember 2026)
+
+- `.github/workflows/windows-release.yml` veröffentlicht nicht mehr direkt
+  per `softprops/action-gh-release`, sondern baut Windows und Android und ruft
+  danach `Tools/release_all.py --version $env:VERSION --skip-build --skip-sim
+  --android-out Dist/Android-<version>` mit `GH_TOKEN` auf. Kein Workflow
+  enthält mehr einen direkten Veröffentlichungsbefehl.
+- `Tools/release_all.py` legt alle Assets zuerst in einem Draft-Release ab
+  (Windows-ZIP, Sidecars, Debug-Symbole, Engine-Extras, versionierte APK,
+  QR-Alias, `SHA256SUMS.txt`, optionales Delta). Die Draft-Prüfung lädt nun
+  auch die Prüfsummendateien über den authentifizierten Asset-Endpunkt,
+  vergleicht Größe und SHA-256 aller Assets, prüft die APK mit `apksigner`
+  (v2, Paket, Version, ABI) und veröffentlicht erst danach mit `--latest`
+  und anschließender `releases/latest`-Kontrolle. Fehler lassen das Release
+  Draft; bestehende öffentliche Releases werden nur geprüft und nie mutiert.
+- `Tools/check_release_workflow.py` dry-runt den Draft→Prüfung→Publish-Pfad
+  mit synthetischen Assets (Erfolg, korrupte Prüfsumme, unvollständiges
+  öffentliches Release) und scannt alle Workflows auf verbotene direkte
+  Veröffentlichungen. `Tools/test_release_flow.py` deckt Draft-Prüfung,
+  APK-Signatur, Asset-Download, Latest-Prüfung und öffentliche Unveränderlichkeit
+  ab. Kein neues Release/Tag angelegt; kein Workflow-Lauf auf GitHub.
+- Offen bleibt die separate CI-Umstellung des Runners von `unreal-5.8`/`UE_5.8`
+  auf UE 5.9 (siehe `Docs/BUILD-UE59.md`).
+
 ## Release 1.1.47 (18. Dezember 2026)
 
 Version 1.1.47 setzt die voll implementierbaren P1-Punkte aus

@@ -1,4 +1,4 @@
-name: Windows release
+name: Release (Windows und Android)
 
 on:
   push:
@@ -9,12 +9,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: windows-release-${{ github.ref_name }}
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Build and publish Windows release
+    name: Build, verify and publish release
     # UE 5.8 is not available on GitHub-hosted runners. Register a Windows
     # runner with these labels and either set the repository variable UE_ROOT
     # or install the engine in the default Epic Games location.
@@ -161,101 +161,42 @@ jobs:
             throw "BuildCookRun did not produce $launcher."
           }
 
-      - name: Package split archives and checksums
+      - name: Package Android, publish draft, verify and release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
-          $archiveDir = Join-Path $env:GITHUB_WORKSPACE "Dist\Release-$env:VERSION"
-          & python Tools/package_windows_release.py `
-            --release-dir "$archiveDir" `
-            --release-name "Release-$env:VERSION" `
-            --version $env:VERSION
+          $androidOut = Join-Path $env:GITHUB_WORKSPACE "Dist\Android-$env:VERSION"
+          $log = Join-Path $env:GITHUB_WORKSPACE "Build\ci_release_publish.log"
+          # Tools/release_all.py is the single publication path: it packages the
+          # Windows archives and the Android APK (including the QR alias), creates
+          # or reuses a DRAFT release, uploads every asset, verifies presence,
+          # sizes, SHA-256, checksum files and the APK v2 signature, and only then
+          # publishes the release and checks releases/latest. Any failure leaves
+          # the release as a draft and exits non-zero.
+          & python Tools/release_all.py --version $env:VERSION --skip-build --skip-sim --android-out "$androidOut" 2>&1 |
+            Tee-Object -FilePath $log | Out-Host
           if ($LASTEXITCODE -ne 0) {
-            throw "Release packaging failed with exit code $LASTEXITCODE."
+            throw "release_all.py failed with exit code $LASTEXITCODE; the release remains a draft (see $log)."
           }
-          & python Tools/package_windows_release.py `
-            --release-dir "$archiveDir" `
-            --release-name "Release-$env:VERSION" `
-            --version $env:VERSION `
-            --verify
-          if ($LASTEXITCODE -ne 0) {
-            throw "Release archive verification failed with exit code $LASTEXITCODE."
+          if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_ALL_OK" -Quiet)) {
+            throw "release_all.py did not report RELEASE_ALL_OK; the release remains a draft (see $log)."
           }
-
-          $dist = Join-Path $env:GITHUB_WORKSPACE "Dist"
-          $runtimeZip = Join-Path $dist "WiesbadenSurvivors2-$env:VERSION.zip"
-          if (-not (Test-Path -LiteralPath $runtimeZip)) {
-            throw "Runtime ZIP is missing: $runtimeZip"
-          }
-
-          # The package script writes the combined .sha256 sidecar; this
-          # additional sidecar is the conventional checksum for the main ZIP
-          # asset itself.
-          $runtimeHash = (Get-FileHash -LiteralPath $runtimeZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [IO.File]::WriteAllText(
-            "${runtimeZip}.sha256",
-            "$runtimeHash *$([IO.Path]::GetFileName($runtimeZip))`n",
-            [Text.Encoding]::ASCII)
-
-          $archiveNames = @(
-            "WiesbadenSurvivors2-$env:VERSION.zip",
-            "WiesbadenSurvivors2-$env:VERSION-debug-symbols.zip",
-            "WiesbadenSurvivors2-$env:VERSION-engine-extras.zip"
-          )
-          $sums = foreach ($name in $archiveNames) {
-            $path = Join-Path $dist $name
-            if (-not (Test-Path -LiteralPath $path)) { throw "Release asset is missing: $path" }
-            "$((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()) *$name"
-          }
-          [IO.File]::WriteAllText(
-            (Join-Path $dist "SHA256SUMS"),
-            (($sums -join "`n") + "`n"),
-            [Text.Encoding]::ASCII)
-
-          Get-Content -LiteralPath (Join-Path $dist "SHA256SUMS")
-          Get-Content -LiteralPath "${runtimeZip}.sha256"
 
       - name: Upload release artifacts and logs
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: windows-release-${{ env.VERSION || github.ref_name }}
+          name: release-${{ env.VERSION || github.ref_name }}
           path: |
-            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip
-            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip.sha256
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-Windows-x64.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-Windows-x64.sha256
             Dist/WiesbadenSurvivors2-${{ env.VERSION }}-debug-symbols.zip
             Dist/WiesbadenSurvivors2-${{ env.VERSION }}-engine-extras.zip
+            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-*-delta.zip
             Dist/WiesbadenSurvivors2-${{ env.VERSION }}.sha256
-            Dist/SHA256SUMS
+            Dist/SHA256SUMS.txt
+            Dist/Android-${{ env.VERSION }}/**
             Build/ci_*.log
           if-no-files-found: ignore
-
-      - name: Detect existing release notes
-        id: release_metadata
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $tags = & gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
-          if ($LASTEXITCODE -ne 0) {
-            throw "Could not read the existing GitHub releases."
-          }
-          $create = -not ($tags -ccontains $env:GITHUB_REF_NAME)
-          "create=$($create.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: Publish GitHub release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ steps.release_metadata.outputs.create == 'true' && format('Wiesbaden Survivors 2 {0}', env.VERSION) || '' }}
-          generate_release_notes: ${{ steps.release_metadata.outputs.create == 'true' }}
-          draft: false
-          prerelease: false
-          fail_on_unmatched_files: true
-          files: |
-            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip
-            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.zip.sha256
-            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-debug-symbols.zip
-            Dist/WiesbadenSurvivors2-${{ env.VERSION }}-engine-extras.zip
-            Dist/WiesbadenSurvivors2-${{ env.VERSION }}.sha256
-            Dist/SHA256SUMS

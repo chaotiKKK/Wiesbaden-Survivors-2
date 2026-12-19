@@ -8,8 +8,9 @@ repeat:
     2. build       Tools/release_build.py --step all
     3. package     Windows archives, then the Android APK
     4. simulate    Tools/update_cycle_sim.py proves the in-game updater
-    5. publish     create a draft when missing, upload each asset
-    6. verify      size and SHA-256 through the GitHub API, then publish
+    5. publish     create a draft when missing, upload every asset
+    6. verify      size, SHA-256, checksum files and APK signature; only then
+                   make the release public and check releases/latest
 
 Uploads are retried on network errors only (DNS, reset, timeout, 5xx).  An
 authentication error, a missing release or a rejected asset stops at once.
@@ -27,7 +28,8 @@ Usage:
 
 ``--verify-only`` makes no changes: it reads the published release through the
 API, compares every asset with the published ``SHA256SUMS.txt`` and the two
-sidecar files, and prints ``RELEASE_ALL_OK`` only when all of them agree.
+sidecar files, verifies the APK v2 signature, and prints ``RELEASE_ALL_OK``
+only when all of them agree.
 
 The release tag must exist on origin and point at HEAD.  The tool creates the
 GitHub release as a draft, uploads and verifies every asset, and only then
@@ -441,30 +443,141 @@ def asset_problems(expected: Sequence[Asset], published: Dict[str, dict]) -> Lis
     return problems
 
 
-def download_asset(repo: str, tag: str, name: str, directory: Path, policy: RetryPolicy) -> Path:
-    gh(["release", "download", tag, "--repo", repo, "--pattern", name,
-        "--dir", str(directory), "--clobber"], policy)
-    target = Path(directory) / name
+def asset_download_endpoint(repo: str, asset: dict) -> Optional[str]:
+    """Return the authenticated API endpoint for a release asset, draft or public."""
+    asset_id = asset.get("id")
+    if asset_id is not None:
+        return "repos/%s/releases/assets/%s" % (repo, asset_id)
+    url = str(asset.get("url") or "")
+    prefix = "https://api.github.com/"
+    if url.startswith(prefix):
+        return url[len(prefix):]
+    return None
+
+
+def download_asset(repo: str, tag: str, name: str, directory: Path, policy: RetryPolicy,
+                   *, asset: Optional[dict] = None,
+                   echo: Callable[[str], None] = print) -> Path:
+    """Download one asset; drafts use the authenticated asset API endpoint."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / name
+    endpoint = asset_download_endpoint(repo, asset or {})
+    if endpoint:
+        command = ["gh", "api", "--method", "GET",
+                   "-H", "Accept: application/octet-stream", endpoint]
+
+        def runner(item):
+            with target.open("wb") as handle:
+                completed = subprocess.run(
+                    [str(part) for part in item], cwd=str(ROOT), stdout=handle,
+                    stderr=subprocess.PIPE, timeout=600,
+                    env={**os.environ, "GH_PROMPT_DISABLED": "1"})
+            error = (completed.stderr or b"").decode("utf-8", errors="replace")
+            return subprocess.CompletedProcess(item, completed.returncode, "", error)
+
+        run_with_retry(command, label="download %s" % name, policy=policy,
+                       timeout=600.0, runner=runner, echo=echo)
+    else:
+        gh(["release", "download", tag, "--repo", repo, "--pattern", name,
+            "--dir", str(directory), "--clobber"], policy)
     if not target.is_file():
-        raise ReleaseError("gh release download did not write %s" % target)
+        raise ReleaseError("download did not write %s" % target)
     return target
+
+
+def verify_apk_signature(apk: Path, version: str, *, ue_root: Optional[Path] = None,
+                         expected_asset: Optional[Asset] = None,
+                         echo: Callable[[str], None] = print) -> dict:
+    """Prove the Android APK is v2-signed and carries the release identity."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import package_android
+
+    apk = Path(apk)
+    if expected_asset is not None:
+        if not apk.is_file():
+            raise ReleaseError("local Android APK is missing: %s" % apk)
+        if apk.stat().st_size != expected_asset.size:
+            raise ReleaseError("local Android APK size changed: %d != %d"
+                               % (apk.stat().st_size, expected_asset.size))
+        if sha256_file(apk).lower() != expected_asset.sha256.lower():
+            raise ReleaseError("local Android APK hash changed: %s" % apk)
+    project = ROOT / "WiesbadenSurvivors2.uproject"
+    root = Path(ue_root).resolve() if ue_root else default_ue_root()
+    try:
+        engine = package_android.find_ue_root(str(root) if root else None, project=project)
+    except SystemExit as error:
+        raise ReleaseError("cannot verify APK signature: %s" % error) from error
+    sdk_versions = json.loads(
+        (engine / "Engine/Config/Android/Android_SDK.json").read_text(encoding="utf-8-sig"))
+    tools_version = str(sdk_versions.get("build-tools") or "")
+    sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+               or Path(os.environ.get("LOCALAPPDATA", "")) / "Android/Sdk").resolve()
+    tools = sdk / "build-tools" / tools_version
+    aapt2 = tools / "aapt2.exe"
+    signer = tools / "lib" / "apksigner.jar"
+    missing = [str(path) for path in (aapt2, signer) if not path.is_file()]
+    if missing:
+        raise ReleaseError("cannot verify APK signature; missing Android build tools: %s"
+                           % ", ".join(missing))
+    java = package_android.find_java_home(None)
+    if java is None or not (java / "bin" / "java.exe").is_file():
+        raise ReleaseError("cannot verify APK signature; JDK 21 was not found")
+    try:
+        contract_version, contract_code = package_android.android_version_contract(project)
+        expected_min_sdk, expected_target_sdk = package_android.android_sdk_contract(project)
+    except (OSError, ValueError, configparser.Error) as error:
+        raise ReleaseError("cannot verify APK signature: %s" % error) from error
+    expected_code = contract_code if version == contract_version else None
+    require_installer = package_android.installer_required(version)
+    try:
+        verified = package_android.verify_apk(
+            apk, aapt2, signer, java, "arm64",
+            expected_package=package_android.RELEASE_PACKAGE,
+            expected_version=version, expected_version_code=expected_code,
+            expected_min_sdk=expected_min_sdk, expected_target_sdk=expected_target_sdk,
+            require_v2=True, require_installer=require_installer)
+    except Exception as error:
+        raise ReleaseError("APK signature check failed for %s: %s" % (apk.name, error)) from error
+    echo("PASS  APK signature  %s (v2, package=%s, version=%s, arm64)"
+         % (apk.name, package_android.RELEASE_PACKAGE, version))
+    return verified
+
+
+def verify_latest_release(repo: str, tag: str, policy: RetryPolicy,
+                          *, echo: Callable[[str], None] = print) -> dict:
+    """Require GitHub's latest release pointer to name the verified release."""
+    latest = json.loads(gh(["api", "repos/%s/releases/latest" % repo], policy))
+    if latest.get("tag_name") != tag:
+        raise ReleaseError("GitHub releases/latest points to %r, expected %r"
+                           % (latest.get("tag_name"), tag))
+    if latest.get("draft") or latest.get("prerelease"):
+        raise ReleaseError("releases/latest %s is draft=%r prerelease=%r, expected public stable"
+                           % (tag, latest.get("draft"), latest.get("prerelease")))
+    echo("PASS  releases/latest = %s" % tag)
+    return latest
 
 
 def verify_published(repo: str, tag: str, expected: Sequence[Asset], policy: RetryPolicy,
                      *, allow_draft: bool = False,
+                     ue_root: Optional[Path] = None,
+                     apk_verifier: Optional[Callable[[Asset], object]] = None,
                      echo: Callable[[str], None] = print) -> dict:
-    """Prove the assets match their published sums (and the release is visible)."""
+    """Prove assets, checksums and APK signature match the uploaded release."""
     release = get_release(repo, tag, policy)
     if release is None:
         raise ReleaseError("release %s does not exist" % tag)
     if release.get("draft") and not allow_draft:
         raise ReleaseError("release %s is still a draft" % tag)
+    if not release.get("draft") and release.get("prerelease"):
+        raise ReleaseError("release %s is still a prerelease" % tag)
     if release.get("tag_name") != tag:
         raise ReleaseError("release reports tag %r, expected %r" % (release.get("tag_name"), tag))
+    version = tag[1:] if tag.startswith("v") else tag
+    names = network_asset_names(version)
     published = release_assets(release)
     problems = asset_problems(expected, published)
-    names = network_asset_names(tag[1:] if tag.startswith("v") else tag)
-    missing_required = [name for key, name in names.items() if name not in published]
+    missing_required = [name for name in names.values() if name not in published]
     for name in missing_required:
         if not any(name in problem for problem in problems):
             problems.append("%s is missing from the release" % name)
@@ -479,37 +592,60 @@ def verify_published(repo: str, tag: str, expected: Sequence[Asset], policy: Ret
                             % (alias_name, alias_digest or "missing",
                                names["android_apk"], apk_digest or "missing"))
 
-    # The published checksum files must agree with the API's own digests.
-    # Before publishing, the API digests already prove every asset; the small
-    # files are checked again after the release is public.
-    if not release.get("draft"):
-        with tempfile.TemporaryDirectory(prefix="ws2-release-verify-") as temp:
-            checksum_dir = Path(temp)
-            sums_path = download_asset(repo, tag, names["sums"], checksum_dir, policy)
-            sums = parse_checksums(sums_path.read_text(encoding="utf-8", errors="replace"))
-            for key in ("windows_zip", "android_apk"):
-                name = names[key]
-                asset = published.get(name)
-                if asset is None:
-                    continue  # already reported
-                digest = digest_of(asset).removeprefix("sha256:")
-                if name not in sums:
-                    problems.append("%s is not listed in %s" % (name, names["sums"]))
-                elif sums[name] != digest:
-                    problems.append("%s: %s says %s, API digest is %s"
-                                    % (name, names["sums"], sums[name], digest or "missing"))
-            for key, asset_key in (("windows_sha", "windows_zip"), ("android_sha", "android_apk")):
-                sidecar = published.get(names[key])
-                if sidecar is None:
-                    continue
-                sidecar_path = download_asset(repo, tag, names[key], checksum_dir, policy)
-                entries = parse_checksums(sidecar_path.read_text(encoding="utf-8", errors="replace"))
-                expected_name = names[asset_key]
-                asset = published.get(expected_name)
-                digest = digest_of(asset).removeprefix("sha256:") if asset else ""
-                if entries != {expected_name: digest}:
-                    problems.append("%s does not match %s (expected one line %s *%s)"
-                                    % (names[key], expected_name, digest or "?", expected_name))
+    # Check the uploaded checksum files for drafts and public releases alike.
+    # Draft assets are hidden from release-by-tag URLs, so download_asset uses
+    # the authenticated asset API endpoint.
+    with tempfile.TemporaryDirectory(prefix="ws2-release-verify-") as temp:
+        checksum_dir = Path(temp)
+        sums_path = download_asset(repo, tag, names["sums"], checksum_dir, policy,
+                                   asset=published.get(names["sums"]), echo=echo)
+        sums = parse_checksums(sums_path.read_text(encoding="utf-8", errors="replace"))
+        for key in ("windows_zip", "android_apk"):
+            name = names[key]
+            asset = published.get(name)
+            if asset is None:
+                continue  # already reported
+            digest = digest_of(asset).removeprefix("sha256:")
+            if name not in sums:
+                problems.append("%s is not listed in %s" % (name, names["sums"]))
+            elif sums[name] != digest:
+                problems.append("%s: %s says %s, API digest is %s"
+                                % (name, names["sums"], sums[name], digest or "missing"))
+        for key, asset_key in (("windows_sha", "windows_zip"), ("android_sha", "android_apk")):
+            sidecar = published.get(names[key])
+            if sidecar is None:
+                continue
+            sidecar_path = download_asset(repo, tag, names[key], checksum_dir, policy,
+                                          asset=sidecar, echo=echo)
+            entries = parse_checksums(sidecar_path.read_text(encoding="utf-8", errors="replace"))
+            expected_name = names[asset_key]
+            asset = published.get(expected_name)
+            digest = digest_of(asset).removeprefix("sha256:") if asset else ""
+            if entries != {expected_name: digest}:
+                problems.append("%s does not match %s (expected one line %s *%s)"
+                                % (names[key], expected_name, digest or "?", expected_name))
+
+    expected_apk = next((asset for asset in expected if asset.name == names["android_apk"]), None)
+    if expected_apk is None:
+        problems.append("local %s is required to verify the APK signature" % names["android_apk"])
+    else:
+        apk_matches = (
+            android_apk is not None
+            and android_apk.get("state") == "uploaded"
+            and int(android_apk.get("size") or -1) == expected_apk.size
+            and digest_of(android_apk) == "sha256:" + expected_apk.sha256.lower()
+        )
+        if not apk_matches:
+            if not any(names["android_apk"] in problem for problem in problems):
+                problems.append("%s does not match the local APK; signature not verified"
+                                % names["android_apk"])
+        else:
+            verifier = apk_verifier or (lambda asset: verify_apk_signature(
+                asset.path, version, ue_root=ue_root, expected_asset=asset, echo=echo))
+            try:
+                verifier(expected_apk)
+            except Exception as error:
+                problems.append("Android APK signature verification failed: %s" % error)
 
     if problems:
         raise ReleaseError("release %s failed verification:\n  %s" % (tag, "\n  ".join(problems)))
@@ -526,6 +662,7 @@ def verify_published(repo: str, tag: str, expected: Sequence[Asset], policy: Ret
         echo("PASS  %-52s size=%s sha256=%s"
              % (name, current.get("size"), digest_of(current).removeprefix("sha256:")))
     return release
+
 
 
 def make_asset(name: str, path: Path) -> Asset:
@@ -667,7 +804,7 @@ def ensure_release(repo: str, tag: str, version: str, policy: RetryPolicy,
 def publish_release(repo: str, tag: str, policy: RetryPolicy,
                     echo: Callable[[str], None] = print) -> None:
     echo("PUBLISH %s" % tag)
-    gh(["release", "edit", tag, "--repo", repo, "--draft=false"], policy)
+    gh(["release", "edit", tag, "--repo", repo, "--draft=false", "--latest"], policy)
     release = get_release(repo, tag, policy)
     if release is None or release.get("draft"):
         raise ReleaseError("release %s is still a draft after publish" % tag)
@@ -689,6 +826,7 @@ def upload_assets(repo: str, tag: str, assets: Sequence[Asset], policy: RetryPol
     release = get_release(repo, tag, policy)
     if release is None:
         raise ReleaseError("release %s disappeared before the upload" % tag)
+    is_draft = bool(release.get("draft"))
     published = release_assets(release)
     state = {"failed_once": False}
     for asset in assets:
@@ -700,6 +838,9 @@ def upload_assets(repo: str, tag: str, assets: Sequence[Asset], policy: RetryPol
         if current and current.get("state") == "uploaded" and not replace:
             raise ReleaseError("%s already exists with different bytes; rerun with --replace"
                                % asset.name)
+        if not is_draft:
+            raise ReleaseError("public release %s is immutable; %s cannot be uploaded or replaced"
+                               % (tag, asset.name))
         # Always clobber: a retry after a broken transfer must replace the
         # partial asset, and --clobber makes the command repeatable.
         args = ["gh", "release", "upload", tag, str(asset.path), "--repo", repo, "--clobber"]
@@ -721,6 +862,50 @@ def upload_assets(repo: str, tag: str, assets: Sequence[Asset], policy: RetryPol
         # A 424 MB upload at 220 KB/s needs about 32 minutes; allow an hour.
         run_with_retry(args, label="upload %s" % asset.name, policy=policy, runner=runner)
         echo("PASS  uploaded %s" % asset.name)
+
+
+def publish_release_assets(repo: str, tag: str, version: str,
+                           assets: Sequence[Asset], policy: RetryPolicy, *,
+                           fail_first: bool = False,
+                           ue_root: Optional[Path] = None,
+                           apk_verifier: Optional[Callable[[Asset], object]] = None,
+                           require_latest: bool = True,
+                           echo: Callable[[str], None] = print) -> dict:
+    """Upload all assets to a draft, verify them completely, then publish."""
+    names = network_asset_names(version)
+    expected_names = {asset.name for asset in assets}
+    missing = [name for name in names.values() if name not in expected_names]
+    if missing:
+        raise ReleaseError("refusing to publish %s: required local assets are missing: %s"
+                           % (tag, ", ".join(missing)))
+    verifier = apk_verifier or (lambda asset: verify_apk_signature(
+        asset.path, version, ue_root=ue_root, expected_asset=asset, echo=echo))
+    release = get_release(repo, tag, policy)
+    if release is None:
+        release = ensure_release(repo, tag, version, policy, echo=echo)
+    if not release.get("draft"):
+        echo("PASS  release %s is already public; verifying without changes" % tag)
+        verify_published(repo, tag, assets, policy, allow_draft=False, echo=echo,
+                         ue_root=ue_root, apk_verifier=verifier)
+        if require_latest:
+            verify_latest_release(repo, tag, policy, echo=echo)
+        return release
+
+    echo("PASS  draft release ready: %s" % tag)
+    # A draft is repaired automatically on rerun; public releases are never
+    # uploaded to because the branch above returns or fails in verify_published.
+    upload_assets(repo, tag, assets, policy, True,
+                  fail_first=fail_first, echo=echo)
+    echo("VERIFY draft release %s" % tag)
+    verify_published(repo, tag, assets, policy, allow_draft=True, echo=echo,
+                     ue_root=ue_root, apk_verifier=verifier)
+    publish_release(repo, tag, policy, echo=echo)
+    echo("VERIFY public release %s" % tag)
+    verify_published(repo, tag, assets, policy, allow_draft=False, echo=echo,
+                     ue_root=ue_root, apk_verifier=verifier)
+    if require_latest:
+        verify_latest_release(repo, tag, policy, echo=echo)
+    return release
 
 
 def run_live(command: Sequence[str], *, label: str, cwd: Path = ROOT) -> None:
@@ -789,9 +974,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=("Release rules: the working tree must be clean, and tag v<version> must point "
                 "at HEAD and exist on origin. A new release is created as a draft, every asset "
-                "is uploaded and checked, and only then the release becomes public. After a "
-                "failed upload, rerun the same command with --skip-build --skip-package "
-                "--skip-sim; matching assets are skipped."))
+                "is uploaded and checked (size, SHA-256, checksum files, APK signature), and only "
+                "then the release becomes public. A failed check leaves the release as a draft; "
+                "rerun the same command with --skip-build --skip-package --skip-sim to repair it. "
+                "Public releases are verified only and are never modified."))
     parser.add_argument("--version", default=None,
                         help="release version (default: ProjectVersion from DefaultGame.ini)")
     parser.add_argument("--repo", default=None, help="owner/name (default: origin remote)")
@@ -814,7 +1000,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--verify-only", action="store_true",
                         help="only check the published release; no build, upload or change")
     parser.add_argument("--replace", action="store_true",
-                        help="replace assets that exist with different bytes")
+                        help="kept for compatibility; drafts are repaired automatically and "
+                             "public releases stay immutable")
     parser.add_argument("--fail-first-upload", action="store_true",
                         help="test only: make the first upload attempt fail through a dead "
                              "proxy to prove the retry path")
@@ -846,13 +1033,15 @@ def main(argv: Optional[List[str]] = None) -> int:
                 path = (dist / names[key])
                 if path.is_file():
                     expected.append(make_asset(names[key], path))
-            for candidate in (android_out / names["android_alias"], dist / names["android_alias"]):
+            for candidate in (android_out / names["android_alias"],
+                              dist / ("Android-%s" % version) / names["android_alias"],
+                              dist / names["android_alias"]):
                 if candidate.is_file():
                     expected.append(make_asset(names["android_alias"], candidate))
                     break
             for delta_path in local_delta_assets(version, dist):
                 expected.append(make_asset(delta_path.name, delta_path))
-            verify_published(repo, tag, expected, policy)
+            verify_published(repo, tag, expected, policy, ue_root=ue_root)
             print("RELEASE_ALL_OK  verified published release %s" % tag)
             return 0
 
@@ -920,18 +1109,10 @@ def main(argv: Optional[List[str]] = None) -> int:
               % (len(assets), sum(asset.size for asset in assets) / (1024.0 * 1024.0)))
 
         print_banner(version, "publish")
-        release = ensure_release(repo, tag, version, policy)
-        upload_assets(repo, tag, assets, policy, args.replace,
-                      fail_first=args.fail_first_upload)
-        was_draft = bool(release.get("draft"))
-
-        print_banner(version, "verify draft" if was_draft else "verify")
-        verify_published(repo, tag, assets, policy, allow_draft=was_draft)
-        if was_draft:
-            publish_release(repo, tag, policy)
-            print_banner(version, "verify published")
-            verify_published(repo, tag, assets, policy)
-        print("RELEASE_ALL_OK  %s published and verified (%d assets)" % (tag, len(assets)))
+        publish_release_assets(
+            repo, tag, version, assets, policy,
+            fail_first=args.fail_first_upload, ue_root=ue_root)
+        print("RELEASE_ALL_OK  %s verified and public (%d assets)" % (tag, len(assets)))
         return 0
     except ReleaseError as error:
         print("RELEASE_ALL_FAILED: %s" % error, file=sys.stderr)

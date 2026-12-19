@@ -14,8 +14,10 @@ Covered here:
 * the release commands carry exactly the documented targets, flags and paths.
 """
 import contextlib
+import hashlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -775,6 +777,53 @@ class ReleaseStagingOverrideTests(unittest.TestCase):
 class ReleaseAllTests(unittest.TestCase):
     """The one-command release: retries only network errors and checks every byte."""
 
+    def _checksum_download(self, assets, names):
+        by_name = {asset.name: asset for asset in assets}
+
+        def fake_download(repo, tag, name, directory, policy, *, asset=None, echo=print):
+            target = Path(directory) / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if name == names["sums"]:
+                text = release_all.sums_text(
+                    (names["windows_zip"], by_name[names["windows_zip"]].sha256),
+                    (names["android_apk"], by_name[names["android_apk"]].sha256))
+            elif name == names["windows_sha"]:
+                text = release_all.sidecar_text(
+                    names["windows_zip"], by_name[names["windows_zip"]].sha256)
+            elif name == names["android_sha"]:
+                text = release_all.sidecar_text(
+                    names["android_apk"], by_name[names["android_apk"]].sha256)
+            else:
+                raise AssertionError("unexpected checksum download: %s" % name)
+            target.write_text(text, encoding="ascii")
+            return target
+
+        return fake_download
+
+    def _release_assets(self, version="9.9.9"):
+        names = release_all.network_asset_names(version)
+        assets = [release_all.Asset(name, Path(name), ("%02x" % index) * 32, 100 + index)
+                  for index, name in enumerate(names.values())]
+        by_name = {asset.name: asset for asset in assets}
+        apk = by_name[names["android_apk"]]
+        by_name[names["android_alias"]] = release_all.Asset(
+            names["android_alias"], Path(names["android_alias"]), apk.sha256, apk.size)
+        assets = [by_name[name] for name in names.values()]
+        return names, assets
+
+    def _asset_dicts(self, assets, *, include=None, override_digest=None):
+        result = []
+        for index, asset in enumerate(assets):
+            if include is not None and asset.name not in include:
+                continue
+            digest = asset.sha256
+            if override_digest and asset.name in override_digest:
+                digest = override_digest[asset.name]
+            result.append({"id": index + 1, "name": asset.name, "size": asset.size,
+                           "state": "uploaded", "digest": "sha256:" + digest,
+                           "url": "https://api.github.com/repos/o/r/releases/assets/%d" % (index + 1)})
+        return result
+
     def test_dns_and_server_errors_are_transient(self):
         self.assertTrue(release_all.is_transient_network_error(
             "dial tcp: lookup uploads.github.com: getaddrinfow: No such host is known."))
@@ -937,40 +986,288 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertIsNone(release_all.VERSION_PATTERN.fullmatch("1.2.3+meta"))
 
     def test_verify_published_requires_qr_alias_and_matching_digest(self):
-        names = release_all.network_asset_names("9.9.9")
+        names, assets = self._release_assets()
         alias_name = names["android_alias"]
-        assets = [release_all.Asset(name, Path(name), ("%02x" % index) * 32, 100 + index)
-                  for index, name in enumerate(names.values()) if name != alias_name]
-        android_apk = next(asset for asset in assets if asset.name == names["android_apk"])
-        assets.append(release_all.Asset(alias_name, Path(alias_name),
-                                        android_apk.sha256, android_apk.size))
-        assets_by_name = {
-            asset.name: {"name": asset.name, "size": asset.size, "state": "uploaded",
-                         "digest": "sha256:" + asset.sha256}
-            for asset in assets
-        }
-        release = {"tag_name": "v9.9.9", "draft": True, "assets": list(assets_by_name.values())}
-        with patch.object(release_all, "get_release", return_value=release):
+        release = {"tag_name": "v9.9.9", "draft": True,
+                   "assets": self._asset_dicts(assets)}
+        downloads = self._checksum_download(assets, names)
+        with patch.object(release_all, "get_release", return_value=release), \
+                patch.object(release_all, "download_asset", side_effect=downloads):
             release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
-                                         allow_draft=True, echo=lambda _line: None)
+                                         allow_draft=True, apk_verifier=lambda _asset: None,
+                                         echo=lambda _line: None)
 
-        without_alias = dict(assets_by_name)
-        without_alias.pop(alias_name)
-        missing = {"tag_name": "v9.9.9", "draft": True, "assets": list(without_alias.values())}
-        with patch.object(release_all, "get_release", return_value=missing):
+        missing = {"tag_name": "v9.9.9", "draft": True,
+                   "assets": self._asset_dicts(assets, include=set(names.values()) - {alias_name})}
+        with patch.object(release_all, "get_release", return_value=missing), \
+                patch.object(release_all, "download_asset", side_effect=downloads):
             with self.assertRaisesRegex(release_all.ReleaseError, "QR alias|Android-arm64\\.apk"):
                 release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
-                                             allow_draft=True, echo=lambda _line: None)
-
-        wrong_alias = dict(assets_by_name)
-        wrong_alias[alias_name] = {**wrong_alias[alias_name], "digest": "sha256:" + "ff" * 32}
-        mismatched = {"tag_name": "v9.9.9", "draft": True, "assets": list(wrong_alias.values())}
-        with patch.object(release_all, "get_release", return_value=mismatched):
-            with self.assertRaisesRegex(release_all.ReleaseError, "QR alias"):
-                release_all.verify_published("o/r", "v9.9.9",
-                                             [asset for asset in assets if asset.name != alias_name],
-                                             release_all.RetryPolicy(), allow_draft=True,
+                                             allow_draft=True, apk_verifier=lambda _asset: None,
                                              echo=lambda _line: None)
+
+        mismatched = {"tag_name": "v9.9.9", "draft": True,
+                      "assets": self._asset_dicts(
+                          assets, override_digest={alias_name: "ff" * 32})}
+        with patch.object(release_all, "get_release", return_value=mismatched), \
+                patch.object(release_all, "download_asset", side_effect=downloads):
+            with self.assertRaisesRegex(release_all.ReleaseError, "QR alias"):
+                release_all.verify_published("o/r", "v9.9.9", assets,
+                                             release_all.RetryPolicy(), allow_draft=True,
+                                             apk_verifier=lambda _asset: None,
+                                             echo=lambda _line: None)
+
+    def test_draft_verification_downloads_and_checks_all_checksum_files(self):
+        names, assets = self._release_assets()
+        release = {"tag_name": "v9.9.9", "draft": True,
+                   "assets": self._asset_dicts(assets)}
+        downloads = self._checksum_download(assets, names)
+        verified = []
+        with patch.object(release_all, "get_release", return_value=release), \
+                patch.object(release_all, "download_asset", side_effect=downloads):
+            release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                                         allow_draft=True,
+                                         apk_verifier=lambda asset: verified.append(asset.name),
+                                         echo=lambda _line: None)
+        self.assertEqual(verified, [names["android_apk"]])
+
+        def corrupt_download(repo, tag, name, directory, policy, *, asset=None, echo=print):
+            target = downloads(repo, tag, name, directory, policy, asset=asset, echo=echo)
+            if name == names["sums"]:
+                target.write_text("%s  %s\n%s  %s\n"
+                                  % ("0" * 64, names["windows_zip"],
+                                     "0" * 64, names["android_apk"]),
+                                  encoding="ascii")
+            return target
+
+        with patch.object(release_all, "get_release", return_value=release), \
+                patch.object(release_all, "download_asset", side_effect=corrupt_download):
+            with self.assertRaisesRegex(release_all.ReleaseError, "SHA256SUMS\\.txt|failed verification"):
+                release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                                             allow_draft=True,
+                                             apk_verifier=lambda _asset: None,
+                                             echo=lambda _line: None)
+
+        def bad_sidecar(repo, tag, name, directory, policy, *, asset=None, echo=print):
+            target = downloads(repo, tag, name, directory, policy, asset=asset, echo=echo)
+            if name == names["android_sha"]:
+                target.write_text("%s *wrong.apk\n" % ("0" * 64), encoding="ascii")
+            return target
+
+        with patch.object(release_all, "get_release", return_value=release), \
+                patch.object(release_all, "download_asset", side_effect=bad_sidecar):
+            with self.assertRaisesRegex(release_all.ReleaseError, "does not match"):
+                release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                                             allow_draft=True,
+                                             apk_verifier=lambda _asset: None,
+                                             echo=lambda _line: None)
+
+    def test_verify_published_rejects_an_unsigned_or_invalid_apk(self):
+        names, assets = self._release_assets()
+        release = {"tag_name": "v9.9.9", "draft": True,
+                   "assets": self._asset_dicts(assets)}
+        downloads = self._checksum_download(assets, names)
+
+        def fail_signature(asset):
+            raise release_all.ReleaseError("APK is not signed with APK Signature Scheme v2")
+
+        with patch.object(release_all, "get_release", return_value=release), \
+                patch.object(release_all, "download_asset", side_effect=downloads):
+            with self.assertRaisesRegex(release_all.ReleaseError, "signature"):
+                release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                                             allow_draft=True, apk_verifier=fail_signature,
+                                             echo=lambda _line: None)
+
+    def test_download_asset_uses_authenticated_asset_endpoint(self):
+        self.assertEqual(release_all.asset_download_endpoint("o/r", {"id": 42}),
+                         "repos/o/r/releases/assets/42")
+        self.assertEqual(
+            release_all.asset_download_endpoint(
+                "o/r", {"url": "https://api.github.com/repos/o/r/releases/assets/43"}),
+            "repos/o/r/releases/assets/43")
+        self.assertIsNone(release_all.asset_download_endpoint("o/r", {}))
+        captured = {}
+
+        def fake_subprocess(command, **kwargs):
+            kwargs["stdout"].write(b"checksum bytes")
+            return subprocess.CompletedProcess(command, 0, b"", b"")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_retry(command, **kwargs):
+                captured["command"] = list(command)
+                return kwargs["runner"](command)
+
+            with patch.object(release_all.subprocess, "run", side_effect=fake_subprocess), \
+                    patch.object(release_all, "run_with_retry", side_effect=fake_retry):
+                path = release_all.download_asset(
+                    "o/r", "v9.9.9", "SHA256SUMS.txt", Path(tmp),
+                    release_all.RetryPolicy(), asset={"id": 42}, echo=lambda _line: None)
+            self.assertEqual(path.read_bytes(), b"checksum bytes")
+        self.assertEqual(captured["command"][:6],
+                         ["gh", "api", "--method", "GET", "-H",
+                          "Accept: application/octet-stream"])
+        self.assertEqual(captured["command"][-1], "repos/o/r/releases/assets/42")
+
+    def test_verify_latest_release_requires_exact_public_tag(self):
+        with patch.object(release_all, "gh",
+                          return_value=json.dumps({"tag_name": "v9.9.9", "draft": False,
+                                                   "prerelease": False})):
+            latest = release_all.verify_latest_release(
+                "o/r", "v9.9.9", release_all.RetryPolicy(), echo=lambda _line: None)
+        self.assertEqual(latest["tag_name"], "v9.9.9")
+        with patch.object(release_all, "gh",
+                          return_value=json.dumps({"tag_name": "v9.9.8", "draft": False,
+                                                   "prerelease": False})):
+            with self.assertRaisesRegex(release_all.ReleaseError, "releases/latest"):
+                release_all.verify_latest_release(
+                    "o/r", "v9.9.9", release_all.RetryPolicy(), echo=lambda _line: None)
+
+    def test_verify_apk_signature_checks_v2_and_release_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / "app.apk"
+            apk.write_bytes(b"signed apk bytes")
+            engine = root / "UE"
+            (engine / "Engine" / "Config" / "Android").mkdir(parents=True)
+            (engine / "Engine" / "Config" / "Android" / "Android_SDK.json").write_text(
+                json.dumps({"build-tools": "36.0.0"}), encoding="utf-8")
+            sdk = root / "sdk"
+            tools = sdk / "build-tools" / "36.0.0"
+            (tools / "lib").mkdir(parents=True)
+            (tools / "aapt2.exe").write_bytes(b"aapt2")
+            (tools / "lib" / "apksigner.jar").write_bytes(b"apksigner")
+            java = root / "jdk"
+            (java / "bin").mkdir(parents=True)
+            (java / "bin" / "java.exe").write_bytes(b"java")
+            captured = {}
+
+            def fake_verify(*args, **kwargs):
+                captured["args"] = args
+                captured["kwargs"] = kwargs
+                return {"sha256": release_all.sha256_file(apk)}
+
+            asset = release_all.Asset("app.apk", apk, release_all.sha256_file(apk),
+                                      apk.stat().st_size)
+            env = {key: value for key, value in os.environ.items()
+                   if key not in ("ANDROID_HOME", "ANDROID_SDK_ROOT")}
+            env["ANDROID_HOME"] = str(sdk)
+            with patch.dict(os.environ, env, clear=True), \
+                    patch.object(package_android, "find_ue_root", return_value=engine), \
+                    patch.object(package_android, "find_java_home", return_value=java), \
+                    patch.object(package_android, "android_version_contract",
+                                 return_value=("1.1.47", "64")), \
+                    patch.object(package_android, "android_sdk_contract",
+                                 return_value=("26", "36")), \
+                    patch.object(package_android, "verify_apk", side_effect=fake_verify):
+                verified = release_all.verify_apk_signature(
+                    apk, "9.9.9", ue_root=engine, expected_asset=asset,
+                    echo=lambda _line: None)
+            self.assertEqual(verified["sha256"], asset.sha256)
+            self.assertTrue(captured["kwargs"]["require_v2"])
+            self.assertEqual(captured["kwargs"]["expected_version"], "9.9.9")
+            self.assertIsNone(captured["kwargs"]["expected_version_code"])
+            self.assertEqual(captured["kwargs"]["expected_package"],
+                             package_android.RELEASE_PACKAGE)
+            self.assertEqual(captured["kwargs"]["expected_min_sdk"], "26")
+            self.assertEqual(captured["kwargs"]["expected_target_sdk"], "36")
+
+    def test_publish_pipeline_verifies_draft_before_public_and_keeps_failures_draft(self):
+        names, assets = self._release_assets()
+        downloads = self._checksum_download(assets, names)
+
+        def run(asset_release, *, corrupt=False):
+            state = {"release": dict(asset_release), "uploaded": not asset_release["draft"],
+                     "uploads": [], "publishes": [], "latest": []}
+
+            def current_assets():
+                if not state["uploaded"]:
+                    return []
+                return self._asset_dicts(assets)
+
+            def fake_get(repo, tag, policy):
+                release = dict(state["release"])
+                release["assets"] = current_assets()
+                return release
+
+            def fake_ensure(repo, tag, version, policy, **kwargs):
+                return fake_get(repo, tag, policy)
+
+            def fake_upload(repo, tag, items, policy, replace, **kwargs):
+                state["uploads"].append(list(items))
+                state["uploaded"] = True
+
+            def fake_download(repo, tag, name, directory, policy, *, asset=None, echo=print):
+                target = downloads(repo, tag, name, directory, policy,
+                                   asset=asset, echo=echo)
+                if corrupt and name == names["sums"]:
+                    target.write_text("%s  %s\n%s  %s\n"
+                                      % ("0" * 64, names["windows_zip"],
+                                         "0" * 64, names["android_apk"]),
+                                      encoding="ascii")
+                return target
+
+            def fake_publish(repo, tag, policy, **kwargs):
+                state["publishes"].append(tag)
+                state["release"]["draft"] = False
+
+            def fake_latest(repo, tag, policy, **kwargs):
+                state["latest"].append(tag)
+                return {"tag_name": tag, "draft": False, "prerelease": False}
+
+            with patch.object(release_all, "get_release", side_effect=fake_get), \
+                    patch.object(release_all, "ensure_release", side_effect=fake_ensure), \
+                    patch.object(release_all, "upload_assets", side_effect=fake_upload), \
+                    patch.object(release_all, "download_asset", side_effect=fake_download), \
+                    patch.object(release_all, "publish_release", side_effect=fake_publish), \
+                    patch.object(release_all, "verify_latest_release", side_effect=fake_latest):
+                error = None
+                try:
+                    release_all.publish_release_assets(
+                        "o/r", "v9.9.9", "9.9.9", assets, release_all.RetryPolicy(),
+                        apk_verifier=lambda _asset: None, echo=lambda _line: None)
+                except release_all.ReleaseError as exc:
+                    error = exc
+            return error, state
+
+        error, state = run({"tag_name": "v9.9.9", "draft": True, "prerelease": False})
+        self.assertIsNone(error)
+        self.assertEqual(state["publishes"], ["v9.9.9"])
+        self.assertEqual(state["latest"], ["v9.9.9"])
+        self.assertEqual(len(state["uploads"]), 1)
+        self.assertFalse(state["release"]["draft"])
+
+        error, state = run({"tag_name": "v9.9.9", "draft": True, "prerelease": False},
+                           corrupt=True)
+        self.assertIsInstance(error, release_all.ReleaseError)
+        self.assertEqual(state["publishes"], [])
+        self.assertTrue(state["release"]["draft"])
+        self.assertEqual(state["latest"], [])
+
+        public = {"tag_name": "v9.9.9", "draft": False, "prerelease": False}
+        error, state = run(public)
+        self.assertIsNone(error)
+        self.assertEqual(state["uploads"], [])
+        self.assertEqual(state["publishes"], [])
+        self.assertEqual(state["latest"], ["v9.9.9"])
+
+    def test_publish_pipeline_never_mutates_an_incomplete_public_release(self):
+        names, assets = self._release_assets()
+        downloads = self._checksum_download(assets, names)
+        public_missing_alias = {
+            "tag_name": "v9.9.9", "draft": False, "prerelease": False,
+            "assets": self._asset_dicts(assets,
+                                        include=set(names.values()) - {names["android_alias"]}),
+        }
+        with patch.object(release_all, "get_release", return_value=public_missing_alias), \
+                patch.object(release_all, "download_asset", side_effect=downloads), \
+                patch.object(release_all, "upload_assets") as upload, \
+                patch.object(release_all, "publish_release") as publish:
+            with self.assertRaisesRegex(release_all.ReleaseError, "QR alias|missing"):
+                release_all.publish_release_assets(
+                    "o/r", "v9.9.9", "9.9.9", assets, release_all.RetryPolicy(),
+                    apk_verifier=lambda _asset: None, echo=lambda _line: None)
+            upload.assert_not_called()
+            publish.assert_not_called()
 
     def test_asset_problems_name_every_difference(self):
         asset = release_all.Asset("a.zip", Path("a.zip"), "ab" * 32, 10)
@@ -1027,6 +1324,7 @@ class ReleaseAllTests(unittest.TestCase):
             release_all.publish_release("o/r", "v9.9.9", release_all.RetryPolicy(),
                                         echo=lambda _line: None)
         self.assertIn("--draft=false", calls[0])
+        self.assertIn("--latest", calls[0])
 
     def test_upload_skips_matching_assets_and_allows_partial_ones(self):
         asset = release_all.Asset("a.zip", Path("x/a.zip"), "ab" * 32, 10)
@@ -1039,8 +1337,8 @@ class ReleaseAllTests(unittest.TestCase):
                                       False, echo=lambda _line: None)
         self.assertEqual(calls, [])
 
-        partial = {"assets": [{"name": "a.zip", "size": 10, "state": "starter",
-                                "digest": ""}]}
+        partial = {"draft": True, "assets": [{"name": "a.zip", "size": 10, "state": "starter",
+                                             "digest": ""}]}
         uploads = []
 
         def fake_upload(args, **kwargs):
@@ -1053,14 +1351,29 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertEqual(uploads[0][0], "gh")
         self.assertIn("--clobber", uploads[0])
 
-        complete = {"assets": [{"name": "a.zip", "size": 99, "state": "uploaded",
-                                 "digest": "sha256:" + "cd" * 32}]}
+        complete = {"draft": False, "assets": [{"name": "a.zip", "size": 99, "state": "uploaded",
+                                                   "digest": "sha256:" + "cd" * 32}]}
         with patch.object(release_all, "get_release", return_value=complete), \
                 patch.object(release_all, "run_with_retry") as upload:
             with self.assertRaisesRegex(release_all.ReleaseError, "--replace"):
                 release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
                                           False, echo=lambda _line: None)
             upload.assert_not_called()
+            with self.assertRaisesRegex(release_all.ReleaseError, "immutable"):
+                release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
+                                          True, echo=lambda _line: None)
+            upload.assert_not_called()
+
+        draft_mismatch = {"draft": True, "assets": [{"name": "a.zip", "size": 99,
+                                                       "state": "uploaded",
+                                                       "digest": "sha256:" + "cd" * 32}]}
+        reruns = []
+        with patch.object(release_all, "get_release", return_value=draft_mismatch), \
+                patch.object(release_all, "run_with_retry",
+                             side_effect=lambda *a, **k: reruns.append(a)):
+            release_all.upload_assets("o/r", "v9.9.9", [asset], release_all.RetryPolicy(),
+                                      True, echo=lambda _line: None)
+        self.assertEqual(len(reruns), 1)
 
     def test_fail_first_upload_uses_the_dead_proxy_only_once(self):
         assets = [release_all.Asset("a.zip", Path("x/a.zip"), "ab" * 32, 10),
@@ -1075,7 +1388,8 @@ class ReleaseAllTests(unittest.TestCase):
             kwargs["runner"](command)  # failed attempt
             kwargs["runner"](command)  # retry
 
-        with patch.object(release_all, "get_release", return_value={"assets": []}), \
+        with patch.object(release_all, "get_release",
+                          return_value={"draft": True, "assets": []}), \
                 patch.object(release_all, "run_with_retry", side_effect=fake_retry), \
                 patch.object(release_all, "run_upload", side_effect=fake_upload):
             release_all.upload_assets("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
