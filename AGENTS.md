@@ -47,16 +47,18 @@ Layout:
 Engine: **UE 5.9** (this checkout requires 5.9). Set `UE_ROOT`/`--ue-root` to the
 installation; the current restore target and exact build steps are in
 `Docs/BUILD-UE59.md`. The `UE_5.8` reference in the historical release sections
-is not the target for this checkout. The GitHub release workflow now targets
-`unreal-5.9` and verifies `Engine/Build/Build.version` is 5.9; do not use it as
-evidence of a run until it has executed on that runner.
+is not the target for this checkout. The GitHub release workflow targets
+`unreal-5.9` and verifies `Engine/Build/Build.version` is 5.9; the v1.1.48 tag
+run completed successfully on runner `WS2-HP-UE59`.
 
-Current release candidate: **1.1.48** (`StoreVersion=65`). It is built and
-verified locally, but not yet tagged or published; see `Docs/Release-1.1.48.md`.
-`Dist` and the `DIST_ARTIFACTS` blocks describe the locally packaged 1.1.48
-candidate (Windows, Android, delta and checksums); 1.1.47 remains the latest
-public release. The Android preflight gate now runs the full
-`check_android_release.py --version 1.1.48` check.
+Current release: **1.1.48** (`StoreVersion=65`). It was built and published by
+the tag workflow on 19 December 2026; tag `v1.1.48` points to
+`574cae2ac7c41151a5fb6ea1ec59f12a5d09c159`, and the public release is GitHub
+`latest` with nine assets. The workflow rebuilt the packages on the runner, and
+`Dist` now contains those published packages; the earlier local candidate build
+logs differ slightly. See `Docs/Release-1.1.48.md` and its evidence index. The
+`DIST_ARTIFACTS` blocks describe the current `Dist` files. The Android
+preflight gate runs the full `check_android_release.py --version 1.1.48` check.
 
 ## Builds
 
@@ -342,17 +344,17 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7  479371638  WiesbadenSurvivors2-1.1.48.zip
-C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3   75565049  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
+0705357DB5919A97198B0DE5F7210558AF60CA86C50468CFBE2DF8C5B22E613F  479373294  WiesbadenSurvivors2-1.1.48.zip
+332C51DA011265E09A18133DD2E65667E62F6CB40DB0DD977EC7625F3F029DE9   75613122  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
 913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85   21828121  WiesbadenSurvivors2-1.1.48-engine-extras.zip
-1B384DA1C617FA6AD5DF894EBD388EB946A76051CC6A755C3B9602D58D50C744        319  WiesbadenSurvivors2-1.1.48.sha256
+E29D171D5CA8F38D1595E393BE3DAB25BF073316DEC035DD55423FA2C15290FE        319  WiesbadenSurvivors2-1.1.48.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
   extracted release; `-CheckOnly` reports without changing rules.
 - Other runners: `Tools/run_lan_acceptance.py`, `Tools/run_lan_resilience.py
   --scenario all`, `Tools/run_packaged_proof.py --arena <arena>`.
-- Runner-only gaps: the GitHub release workflow and a real two-device session
-  have not been exercised in this checkout; the self-hosted `unreal-5.9` runner
-  `WS2-HP-UE59` is registered and online (labels `unreal-5.9`, `gpu`). Do not
-  claim the workflow or the device session as verified.
+- Runner-only gaps: the GitHub release workflow ran successfully for `v1.1.48`
+  on the self-hosted `unreal-5.9` runner `WS2-HP-UE59` (labels `unreal-5.9`,
+  `gpu`); a real two-device LAN session has not been exercised in this
+  checkout. Do not claim the device session as verified.

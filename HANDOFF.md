@@ -1,10 +1,13 @@
-## Release-Kandidat 1.1.48 (19. Dezember 2026)
+## Release 1.1.48 (19. Dezember 2026)
 
-Version 1.1.48 ist lokal gebaut und geprüft, aber **nicht getaggt und nicht
-veröffentlicht**. Der lokale Lauf endete am 19. Dezember 2026 mit Exit 0 und
-`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.48 (not published)`. `Dist`
-und die `DIST_ARTIFACTS`-Blöcke beschreiben jetzt den lokal gebauten
-1.1.48-Kandidaten; 1.1.47 bleibt die zuletzt veröffentlichte Version. Details:
+Version 1.1.48 ist gebaut, getaggt und **veröffentlicht**. Der lokale Lauf endete am 19. Dezember 2026 mit Exit 0 und
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.48 (not published)`. Tag
+`v1.1.48` zeigt auf Commit `574cae2ac7c41151a5fb6ea1ec59f12a5d09c159`; der
+GitHub-Tag-Lauf `50479498219` war erfolgreich und veröffentlichte 1.1.48 am
+19. Dezember 2026, 12:35:34 MEZ, als öffentliches `latest`-Release mit neun
+Assets. `Dist` enthält inzwischen die veröffentlichten Workflow-Pakete; die
+`DIST_ARTIFACTS`-Blöcke passen dazu. Die früheren Werte des lokalen
+Kandidatenlaufs weichen leicht ab und stehen in den Build-Logs. Details:
 [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md),
 [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md),
 [Belege 1.1.48](Docs/Release/v1.1.48/evidence/INDEX.md).
@@ -19,7 +22,7 @@ und die `DIST_ARTIFACTS`-Blöcke beschreiben jetzt den lokal gebauten
   Releases unveränderlich, einzelner Veröffentlicher), UE-5.9-Workflow mit
   Runner-Label `unreal-5.9` und `Build.version`-Prüfung sowie stabiler
   QR-APK-Alias mit dekodiertem QR-Test.
-- **Build und Pakete:** `release_all.py --version 1.1.48 --ue-root
+- **Build und Pakete (lokaler Kandidat):** `release_all.py --version 1.1.48 --ue-root
   D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.48 --sim-work
   C:/WS2-Update-Sim-1.1.48 --zen-cache C:/WS2-Android-Zen-1.1.48
   --stop-after-sim` → Exit 0; `PASS shipping`, `PASS editor`,
@@ -32,19 +35,19 @@ und die `DIST_ARTIFACTS`-Blöcke beschreiben jetzt den lokal gebauten
   SHA-256 `9c54e31b82def73dccbbe986c593a12d1077334ed5b0b318cce1a5d422077923`,
   30 Einträge entpackt, Neustart ohne neue Download-Anfrage);
   `STOP after simulation; nothing uploaded`.
-- **Windows-Paket:** `Dist/WiesbadenSurvivors2-1.1.48.zip` (479.371.638 Bytes,
-  SHA-256 `EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7`),
-  Debug-Symbole 75.565.049 Bytes (`C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3`),
+- **Windows-Paket:** `Dist/WiesbadenSurvivors2-1.1.48.zip` (479.373.294 Bytes,
+  SHA-256 `0705357DB5919A97198B0DE5F7210558AF60CA86C50468CFBE2DF8C5B22E613F`),
+  Debug-Symbole 75.613.122 Bytes (`332C51DA011265E09A18133DD2E65667E62F6CB40DB0DD977EC7625F3F029DE9`),
   Engine-Extras 21.828.121 Bytes (`913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85`),
-  Outer-Sidecar 319 Bytes (`1B384DA1C617FA6AD5DF894EBD388EB946A76051CC6A755C3B9602D58D50C744`),
+  Outer-Sidecar 319 Bytes (`E29D171D5CA8F38D1595E393BE3DAB25BF073316DEC035DD55423FA2C15290FE`),
   Alias `WiesbadenSurvivors2-1.1.48-Windows-x64.zip`; `--verify` → Exit 0,
   `PASS staged manifest files=33`.
 - **Android-ARM64-APK:** `WiesbadenSurvivors2-1.1.48-Android-arm64.apk`
-  (323.179.191 Bytes, SHA-256
-  `081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E`,
+  (323.181.171 Bytes, SHA-256
+  `861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6`,
   Versionscode 65, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36,
-  Signatur v2 gültig); Quelle `C:/WS2-Android-1.1.48/`, Spiegel
-  `Dist/Android-1.1.48/` und `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`.
+  Signatur v2 gültig); Spiegel `Dist/Android-1.1.48/` und
+  `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`, QR-Alias bytegleich.
 - **Tests:** Python `Ran 310 tests in 25.999s`, `OK (skipped=2)`;
   `ReleaseAllTests` 27 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK;
   `check_android_release.py --version 1.1.48` → `ANDROID_ARTIFACT_OK`;
@@ -69,9 +72,34 @@ und die `DIST_ARTIFACTS`-Blöcke beschreiben jetzt den lokal gebauten
   und dem öffentlichen 1.1.47-Release bytegenau wiederhergestellt
   (`--verify`, `--check-docs`, Android- und Workflow-Gate grün). Beleg:
   [Dist-Wiederherstellung](Docs/Release/v1.1.48/evidence/traces/dist_restore_1_1_48.log).
-- **Offen bis zur Veröffentlichung:** Änderungen und Tag `v1.1.48` pushen
-  (nicht erfolgt), GitHub-Tag-Lauf und `--verify-only` prüfen sowie die
-  bekannten geräteabhängigen Punkte aus 1.1.47.
+- **Dist-Abgleich nach Veröffentlichung:** `Dist` wurde auf die veröffentlichten
+  Workflow-Pakete aktualisiert (Windows-ZIP 479.373.294 Bytes, Android-APK
+  323.181.171 Bytes, Delta 474.901.106 Bytes, `SHA256SUMS.txt` 220 Bytes);
+  `package_windows_release.py --version 1.1.48 --verify` → `PASS staged
+  manifest files=33`, `check_android_release.py --version 1.1.48` →
+  `ANDROID_ARTIFACT_OK`, `--check-docs` → `DOC_ARTIFACTS_OK`. Beleg:
+  [Dist-Prüfung](Docs/Release/v1.1.48/evidence/traces/dist_published_checks.log).
+- **Veröffentlicht:** GitHub-Release `v1.1.48` ist öffentlich und `latest`
+  (neun Assets; Windows-x64 479.373.294 Bytes
+  `0705357DB5919A97198B0DE5F7210558AF60CA86C50468CFBE2DF8C5B22E613F`,
+  Android-APK 323.181.171 Bytes
+  `861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6`,
+  QR-Alias gleich, Delta 474.901.106 Bytes
+  `181C92AF240D1785C13C5B6FC3892177605CD7B2013DBD35D518047333A86532`,
+  `SHA256SUMS.txt` 220 Bytes
+  `2398059F9544B036A1654EA157791C901342863C020E0B84F3C5FF8D174AEE4E`).
+  Workflow-Lauf
+  [`50479498219`](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50479498219)
+  war erfolgreich, endete mit `RELEASE_ALL_OK  v1.1.48 verified and public
+  (9 assets)` und bestätigte `releases/latest = v1.1.48`. Zwei vorherige
+  Tag-Läufe waren an einer Python-Syntaxwarnung in `Tools/unreal_step.py`
+  (behoben in `a7a6f0e`) und der Installationstoken-Prüfung in
+  `Tools/release_all.py` (behoben in `574cae2`) gescheitert; Tag `v1.1.48`
+  zeigt auf `574cae2`. Belege:
+  [Evidence-Index](Docs/Release/v1.1.48/evidence/INDEX.md).
+- **Offen und geräteabhängig:** die bekannten Punkte aus 1.1.47 (LAN mit zwei
+  echten Geräten, Leistung/Thermik am Telefon, In-App-Update auf physischem
+  Gerät, hörbare Audio-/Barrierefreiheitsabnahme, Sichtprüfung am Telefon).
 
 ## Tag-Release-Workflow auf UE 5.9 umgestellt (19. Dezember 2026)
 

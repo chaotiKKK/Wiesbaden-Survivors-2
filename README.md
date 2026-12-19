@@ -1,10 +1,10 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.48 für Windows und Android (Release-Kandidat, lokal gebaut am 19. Dezember 2026; zuletzt veröffentlicht ist 1.1.47).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.48 für Windows und Android (veröffentlicht am 19. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.47 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.47/WiesbadenSurvivors2-1.1.47-Windows-x64.zip)** · **[Android ARM64 1.1.47 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.47/WiesbadenSurvivors2-1.1.47-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.47](Docs/Release/v1.1.47/NOTIZEN.md)
+**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.48 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.48/WiesbadenSurvivors2-1.1.48-Windows-x64.zip)** · **[Android ARM64 1.1.48 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.48/WiesbadenSurvivors2-1.1.48-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md)
 
-**Release-Kandidat 1.1.48 (lokal gebaut und geprüft, nicht veröffentlicht):** Der Kandidat enthält den UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-, Prüfsummen- und APK-Signaturprüfung sowie den stabilen QR-APK-Alias. Am Spiel selbst ändert sich gegenüber 1.1.47 nichts. Die Pakete für Windows und Android, das Delta 1.1.47 → 1.1.48 und `SHA256SUMS.txt` liegen in `Dist`; Build, Android-Paketierung und Update-Simulation 1.1.47 → 1.1.48 sind bestanden. Tag `v1.1.48` und Veröffentlichung stehen noch aus; 1.1.47 bleibt die zuletzt veröffentlichte Version. [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) · [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md).
+**Release 1.1.48 (veröffentlicht am 19. Dezember 2026):** Der Stand enthält den UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-, Prüfsummen- und APK-Signaturprüfung sowie den stabilen QR-APK-Alias. Am Spiel selbst ändert sich gegenüber 1.1.47 nichts. Der Tag-Lauf auf dem selbstgehosteten Runner hat 1.1.48 gebaut, geprüft und mit neun Assets veröffentlicht; `v1.1.48` ist GitHub `latest` und ersetzt 1.1.47 als zuletzt veröffentlichte Version. Die Pakete für Windows und Android, das Delta 1.1.47 → 1.1.48 und `SHA256SUMS.txt` liegen in `Dist` und entsprechen den veröffentlichten Workflow-Paketen. [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) · [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md) · [GitHub-Release 1.1.48](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.48).
 
 Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.47 die vollständige
 Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit mit eigenem
@@ -44,24 +44,28 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release-Kandidat 1.1.48 (Windows und Android, lokal gebaut, nicht veröffentlicht)
+### Release 1.1.48 (Windows und Android, veröffentlicht)
 
-Die Windows-Archive in `Dist` sind der lokal gebaute 1.1.48-Kandidat. Gegenüber
-1.1.47 ändern sich am Spiel keine Inhalte; hinzugekommen sind der
+Die Windows-Archive in `Dist` entsprechen den veröffentlichten 1.1.48-Paketen.
+Gegenüber 1.1.47 ändern sich am Spiel keine Inhalte; hinzugekommen sind der
 UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-,
 Prüfsummen- und APK-Signaturprüfung sowie der stabile QR-APK-Alias. Änderungen,
 Prüfungen und die verbleibenden Punkte stehen in den
 [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) und
 [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md). Der lokale Lauf am
-19. Dezember 2026 endete mit `RELEASE_ALL_LOCAL_OK`; Tag `v1.1.48` und
-Veröffentlichung stehen aus, 1.1.47 bleibt die zuletzt veröffentlichte Version:
+19. Dezember 2026 endete mit `RELEASE_ALL_LOCAL_OK`; Tag `v1.1.48` zeigt auf
+Commit `574cae2`, und der
+[GitHub-Tag-Lauf](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50479498219)
+veröffentlichte 1.1.48 mit neun Assets. Die folgenden `Dist`-Werte entsprechen den
+veröffentlichten Release-Assets; die vollständige Liste steht in
+[Docs/Release-1.1.48.md](Docs/Release-1.1.48.md):
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7  479371638  WiesbadenSurvivors2-1.1.48.zip
-C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3   75565049  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
+0705357DB5919A97198B0DE5F7210558AF60CA86C50468CFBE2DF8C5B22E613F  479373294  WiesbadenSurvivors2-1.1.48.zip
+332C51DA011265E09A18133DD2E65667E62F6CB40DB0DD977EC7625F3F029DE9   75613122  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
 913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85   21828121  WiesbadenSurvivors2-1.1.48-engine-extras.zip
-1B384DA1C617FA6AD5DF894EBD388EB946A76051CC6A755C3B9602D58D50C744        319  WiesbadenSurvivors2-1.1.48.sha256
+E29D171D5CA8F38D1595E393BE3DAB25BF073316DEC035DD55423FA2C15290FE        319  WiesbadenSurvivors2-1.1.48.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
@@ -69,12 +73,12 @@ Die Android-ARM64-APK für 1.1.48 liegt als
 `WiesbadenSurvivors2-1.1.48-Android-arm64.apk` und
 `Dist/Android-1.1.48/WiesbadenSurvivors2-Android-arm64.apk` bereit. Ihre
 Prüfsumme ist
-`081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E`
-(323.179.191 Bytes, Versionscode 65, Paket `de.wiesbadensurvivors.ws2`,
+`861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6`
+(323.181.171 Bytes, Versionscode 65, Paket `de.wiesbadensurvivors.ws2`,
 minSdk 26, targetSdk 36). Das Delta
-`WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip` hat 100.450.487
+`WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip` hat 474.901.106
 Bytes und SHA-256
-`F512734947AAEA53283EAA912D89540BA0E0FCE2C45ABB21E2C43A3B5FBD4786`.
+`181C92AF240D1785C13C5B6FC3892177605CD7B2013DBD35D518047333A86532`.
 Ein neuer Geräte- oder Sichtprüfungslauf am Telefon war weder zu 1.1.47 noch zu
 1.1.48 möglich (kein entsperrtes ARM64-Gerät angeschlossen); die Menüs,
 Kontraste und LAN-Texte sind durch Automation und Python-Gates abgesichert. Die

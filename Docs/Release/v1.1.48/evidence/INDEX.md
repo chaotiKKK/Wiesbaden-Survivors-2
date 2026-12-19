@@ -1,12 +1,65 @@
-# Belege Release-Kandidat 1.1.48
+# Belege Release 1.1.48
 
-Stand 19. Dezember 2026. 1.1.48 wurde lokal gebaut und geprüft, ist aber
-**nicht veröffentlicht**: kein Tag `v1.1.48`, kein Push, kein GitHub-Lauf und
-kein Upload. Die 1.1.47-Pakete, der Tag `v1.1.47` und seine Belege blieben
-unverändert. `Dist` und die drei `DIST_ARTIFACTS`-Blöcke beschreiben den lokal
-gebauten 1.1.48-Kandidaten.
+Stand 19. Dezember 2026. 1.1.48 ist **veröffentlicht**: Tag `v1.1.48` zeigt
+auf Commit `574cae2ac7c41151a5fb6ea1ec59f12a5d09c159`, der GitHub-Tag-Lauf
+`50479498219` war erfolgreich, und das
+[GitHub-Release v1.1.48](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.48)
+ist öffentlich und `latest` mit neun Assets. Die 1.1.47-Pakete, der Tag
+`v1.1.47` und seine Belege blieben unverändert. `Dist` und die drei
+`DIST_ARTIFACTS`-Blöcke beschreiben inzwischen die veröffentlichten
+Workflow-Pakete; die früheren Werte des lokalen Kandidatenlaufs weichen leicht
+ab und stehen in den Build-Logs.
 
-## Bau, Pakete und Update-Simulation
+## GitHub-Tag-Lauf und Veröffentlichung
+
+- [Release-API](traces/release_api.json): `tag_name=v1.1.48`, `draft=false`,
+  `prerelease=false`, `published_at=2026-12-19T11:35:34Z`, neun Assets, alle
+  `state=uploaded`; Windows-ZIP 479.373.294 Bytes
+  `0705357DB5919A97198B0DE5F7210558AF60CA86C50468CFBE2DF8C5B22E613F`,
+  Android-APK 323.181.171 Bytes
+  `861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6`,
+  QR-Alias mit gleichem Hash und gleicher Größe, Delta 474.901.106 Bytes
+  `181C92AF240D1785C13C5B6FC3892177605CD7B2013DBD35D518047333A86532`.
+- [Latest-API](traces/release_latest_api.json): `releases/latest` liefert
+  `v1.1.48` mit derselben Release-ID.
+- [Tag-Workflow-Lauf](traces/github_release_run.log): Lauf
+  [`50479498219`](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50479498219)
+  auf `574cae2…` war erfolgreich (50m26s); `PASS shipping`, `PASS editor`,
+  `PASS buildcookrun`, `PASS archive`, `PASS Android BuildCookRun`,
+  `Android package verified`, `PASS delta … (8 changed, 0 removed,
+  452.9 MiB)`, neun Uploads, `VERIFY draft release v1.1.48`,
+  `PASS APK signature … (v2, package=de.wiesbadensurvivors.ws2,
+  version=1.1.48, arm64)`, `PUBLISH v1.1.48`, `PASS release is public:
+  v1.1.48`, `PASS releases/latest = v1.1.48`,
+  `RELEASE_ALL_OK  v1.1.48 verified and public (9 assets)`.
+- [Öffentliche Prüfsummenprüfung](traces/verify_public.log): die von GitHub
+  geladenen Dateien `SHA256SUMS.txt`,
+  `WiesbadenSurvivors2-1.1.48-Windows-x64.sha256` und
+  `WiesbadenSurvivors2-1.1.48-Android-arm64.sha256` stimmen bytegenau mit den
+  API-Digests überein; `SHA256SUMS.txt` und beide Sidecars nennen die
+  API-Digests von Windows-ZIP und Android-APK; der QR-Alias ist bytegleich mit
+  der versionierten APK; `RELEASE_PUBLIC_OK tag=v1.1.48 assets=9
+  published_at=2026-12-19T11:35:34Z latest=v1.1.48`.
+- **`Dist` nach Veröffentlichung:** [Dist-Prüfung](traces/dist_published_checks.log):
+  `package_windows_release.py --version 1.1.48 --verify` → Exit 0,
+  `PASS staged manifest files=33`, ZIP/Debug/Extras/Sidecar `PASS`;
+  `check_android_release.py --version 1.1.48` → `ANDROID_ARTIFACT_OK 1.1.48
+  arm64-v8a 323181171
+  861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6`;
+  `package_windows_release.py --version 1.1.48 --check-docs` →
+  `DOC_ARTIFACTS_OK` (4 Dist-Artefakte passen zu `README.md`, `AGENTS.md`,
+  `Docs/LAN_VALIDATION_RUNBOOK.md`).
+- **Korrekturhistorie:** Lauf `50476965988` brach an einer
+  Python-3.14-`SyntaxWarning` in `Tools/unreal_step.py` ab (behoben in
+  `a7a6f0e`); Lauf `50478293387` an der Ablehnung eines
+  GitHub-Actions-Installationstokens in `Tools/release_all.py` (behoben in
+  `574cae2`, zwei neue Tests). Der dritte Lauf `50479498219` war erfolgreich.
+
+## Bau, Pakete und Update-Simulation (lokaler Kandidat vor Veröffentlichung)
+
+Die folgenden Belege halten den lokalen Kandidatenlauf fest. Die dort genannten
+`Dist`-Werte wurden nach der Veröffentlichung durch die Workflow-Pakete ersetzt
+(siehe oben).
 
 - [Lokaler Build und Simulation](traces/local_build_and_sim.log):
   `release_all.py --version 1.1.48 --ue-root D:/Epic-Unreal/UE_5.9
@@ -72,8 +125,8 @@ gebauten 1.1.48-Kandidaten.
 - [Geräteprüfung](traces/android_arm64_device.log):
   `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein physisches ARM64-Gerät und kein
   nutzbarer Emulator angeschlossen).
-- [Diff-Check](traces/git_diff_check.log): Exit 0; die fünf fremden
-  Worktree-Dateien blieben ungestaged und unverändert.
+- [Diff-Check](traces/git_diff_check.log): `git diff --check` → Exit 0,
+  keine Whitespace-Fehler im aktuellen Release-Doku- und Evidence-Stand.
 
 ## Runner
 
@@ -85,7 +138,7 @@ gebauten 1.1.48-Kandidaten.
 
 ## Nicht ausgeführt
 
-Kein Tag `v1.1.48`, kein Push, kein Upload, kein GitHub-Actions-Lauf und keine
-Abnahme auf einem physischen ARM64-Telefon. Ein Lauf auf dem registrierten
-`unreal-5.9`-Runner steht aus. Details und offene Schritte:
+Die Abnahme auf einem physischen ARM64-Telefon wurde nicht ausgeführt
+(`check_android_arm64_device.py` → `ANDROID_ARM64_ACCEPTANCE_BLOCKED`); die
+bekannten geräteabhängigen Punkte stehen in
 [Docs/Release-1.1.48.md](../../Release-1.1.48.md).

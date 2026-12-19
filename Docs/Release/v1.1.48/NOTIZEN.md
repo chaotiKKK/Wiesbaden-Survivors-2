@@ -7,6 +7,12 @@ Assets, Prüfsummen, QR-Alias und APK-Signatur. Waffen, Figuren, Gegner,
 Arenen, Audio und Content bleiben gegenüber 1.1.47 unverändert. Version
 1.1.48, Android-Versionscode 65.
 
+**Veröffentlicht:** 19. Dezember 2026 als
+[GitHub-Release v1.1.48](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.48)
+(`latest`, neun Assets); Tag `v1.1.48` zeigt auf Commit `574cae2`, der
+[Tag-Lauf 50479498219](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50479498219)
+war erfolgreich.
+
 ## Das ist neu
 
 - **UE-5.9-Tag-Workflow.** Der Tag-Workflow baut und veröffentlicht mit
@@ -34,13 +40,19 @@ Arenen, Audio und Content bleiben gegenüber 1.1.47 unverändert. Version
 - Lokaler Release-Lauf mit Shipping-, Editor- und Windows-Build,
   Android-ARM64-Paket, Delta 1.1.47 → 1.1.48 und Update-Simulation
   1.1.47 → 1.1.48: Exit 0, `RELEASE_ALL_LOCAL_OK`.
+- GitHub-Tag-Lauf `50479498219`: erfolgreich nach 50m26s; Draft geprüft,
+  Release öffentlich als `latest` mit neun Assets, Windows-Delta 8 geändert,
+  0 entfernt, 452,9 MiB, `PASS  APK signature` (v2),
+  `PASS  SHA256SUMS.txt`, `PASS  releases/latest = v1.1.48`,
+  `RELEASE_ALL_OK  v1.1.48 verified and public (9 assets)`.
 - Python-Gesamtsuite 310 Tests OK (`skipped=2`); `ReleaseAllTests` 27 Tests OK;
   1.1.47-UX-/Versionsgate 4 Tests OK; `check_android_release.py --version
   1.1.48` → `ANDROID_ARTIFACT_OK`; `--check-docs` → `DOC_ARTIFACTS_OK`;
   `check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`.
-- Windows-Paket `--verify` → `PASS staged manifest files=33`; Android-APK
-  Versionscode 65, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36,
-  Signatur v2 gültig; Delta 6 geändert, 0 entfernt, 95,8 MiB.
+- Lokaler Kandidat: Windows-Paket `--verify` → `PASS staged manifest
+  files=33`; Android-APK Versionscode 65, Paket `de.wiesbadensurvivors.ws2`,
+  minSdk 26, targetSdk 36, Signatur v2 gültig; Delta 6 geändert, 0 entfernt,
+  95,8 MiB.
 - Genaue Größen, SHA-256-Werte und Belege stehen in
   [Docs/Release-1.1.48.md](../../Release-1.1.48.md) und unter
   [Docs/Release/v1.1.48/evidence/INDEX.md](evidence/INDEX.md).

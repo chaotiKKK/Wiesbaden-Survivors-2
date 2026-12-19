@@ -1,0 +1,54 @@
+Run: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50479498219
+Head: 574cae2ac7c41151a5fb6ea1ec59f12a5d09c159 (tag v1.1.48)
+Result: completed success
+PASS  shipping  (exit 0, 1 attempt(s), waited 0s)
+RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
+PASS  editor  (exit 0, 1 attempt(s), waited 0s)
+RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
+PASS  buildcookrun  (exit 0, 1 attempt(s), waited 0s)
+PASS  archive  (C:\WS2-Actions-Runner\_work\Wiesbaden-Survivors-2\Wiesbaden-Survivors-2\Dist\Release-1.1.48\Windows\WiesbadenSurvivors2.exe)
+RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
+PASS  config  ProjectVersion=1.1.48 StoreVersion=65
+PASS  StoreVersion=65 is newer than 64 in the previous release
+PASS  tree clean, tag v1.1.48 on origin and at HEAD
+PASS  GitHub access: chaotiKKK/Wiesbaden-Survivors-2 (installation token; write access is verified on first write)
+PASS  Android BuildCookRun  (exit 0, 1 attempt(s), waited 0s)
+Android package verified: C:\WS2-Actions-Runner\_work\Wiesbaden-Survivors-2\Wiesbaden-Survivors-2\Dist\Android-1.1.48\WiesbadenSurvivors2-Android-arm64.apk
+PASS  delta WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip (8 changed, 0 removed, 452.9 MiB)
+PASS  tree still clean, tag v1.1.48 unchanged
+PASS  9 assets prepared (1619.4 MiB)
+PASS  draft release ready: v1.1.48
+PASS  uploaded WiesbadenSurvivors2-1.1.48-Windows-x64.zip
+PASS  uploaded WiesbadenSurvivors2-1.1.48-Windows-x64.sha256
+PASS  uploaded WiesbadenSurvivors2-1.1.48-Android-arm64.apk
+PASS  uploaded WiesbadenSurvivors2-1.1.48-Android-arm64.sha256
+PASS  uploaded WiesbadenSurvivors2-1.1.48-debug-symbols.zip
+PASS  uploaded WiesbadenSurvivors2-1.1.48-engine-extras.zip
+PASS  uploaded SHA256SUMS.txt
+PASS  uploaded WiesbadenSurvivors2-Android-arm64.apk
+PASS  uploaded WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip
+VERIFY draft release v1.1.48
+PASS  APK signature  WiesbadenSurvivors2-1.1.48-Android-arm64.apk (v2, package=de.wiesbadensurvivors.ws2, version=1.1.48, arm64)
+PASS  WiesbadenSurvivors2-1.1.48-Windows-x64.zip           size=479373294 sha256=0705357db5919a97198b0de5f7210558af60ca86c50468cfbe2df8c5b22e613f
+PASS  WiesbadenSurvivors2-1.1.48-Windows-x64.sha256        size=109 sha256=f669f6f9180e69c83fdfbe2b0a37d845e007e4250f99bba4bd35ab5c113d6d6a
+PASS  WiesbadenSurvivors2-1.1.48-Android-arm64.apk         size=323181171 sha256=861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6
+PASS  WiesbadenSurvivors2-1.1.48-Android-arm64.sha256      size=111 sha256=40c9e828581435e6d6556a97175d794bfd9033fa8cb51bc872a5b079a1d61f1f
+PASS  WiesbadenSurvivors2-1.1.48-debug-symbols.zip         size=75613122 sha256=332c51da011265e09a18133dd2e65667e62f6cb40db0dd977ec7625f3f029de9
+PASS  WiesbadenSurvivors2-1.1.48-engine-extras.zip         size=21828121 sha256=913265806b9efdbc6aa902d7e946f50972fda22aa95f6d173f245126dfbc5f85
+PASS  SHA256SUMS.txt                                       size=220 sha256=2398059f9544b036a1654ea157791c901342863c020e0b84f3c5ff8d174aee4e
+PASS  WiesbadenSurvivors2-Android-arm64.apk                size=323181171 sha256=861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6
+PASS  WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip size=474901106 sha256=181c92af240d1785c13c5b6fc3892177605cd7b2013dbd35d518047333a86532
+PUBLISH v1.1.48
+PASS  release is public: v1.1.48
+PASS  APK signature  WiesbadenSurvivors2-1.1.48-Android-arm64.apk (v2, package=de.wiesbadensurvivors.ws2, version=1.1.48, arm64)
+PASS  WiesbadenSurvivors2-1.1.48-Windows-x64.zip           size=479373294 sha256=0705357db5919a97198b0de5f7210558af60ca86c50468cfbe2df8c5b22e613f
+PASS  WiesbadenSurvivors2-1.1.48-Windows-x64.sha256        size=109 sha256=f669f6f9180e69c83fdfbe2b0a37d845e007e4250f99bba4bd35ab5c113d6d6a
+PASS  WiesbadenSurvivors2-1.1.48-Android-arm64.apk         size=323181171 sha256=861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6
+PASS  WiesbadenSurvivors2-1.1.48-Android-arm64.sha256      size=111 sha256=40c9e828581435e6d6556a97175d794bfd9033fa8cb51bc872a5b079a1d61f1f
+PASS  WiesbadenSurvivors2-1.1.48-debug-symbols.zip         size=75613122 sha256=332c51da011265e09a18133dd2e65667e62f6cb40db0dd977ec7625f3f029de9
+PASS  WiesbadenSurvivors2-1.1.48-engine-extras.zip         size=21828121 sha256=913265806b9efdbc6aa902d7e946f50972fda22aa95f6d173f245126dfbc5f85
+PASS  SHA256SUMS.txt                                       size=220 sha256=2398059f9544b036a1654ea157791c901342863c020e0b84f3c5ff8d174aee4e
+PASS  WiesbadenSurvivors2-Android-arm64.apk                size=323181171 sha256=861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6
+PASS  WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip size=474901106 sha256=181c92af240d1785c13c5b6fc3892177605cd7b2013dbd35d518047333a86532
+PASS  releases/latest = v1.1.48
+RELEASE_ALL_OK  v1.1.48 verified and public (9 assets)

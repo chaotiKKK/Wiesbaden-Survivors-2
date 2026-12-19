@@ -1,0 +1,15 @@
+== package_windows_release.py --version 1.1.48 --verify ==
+PASS  staged manifest  files=33
+PASS  WiesbadenSurvivors2-1.1.48.zip  files=24 raw=581.8 MiB zip=457.2 MiB
+PASS  WiesbadenSurvivors2-1.1.48-debug-symbols.zip  files=3 raw=261.8 MiB zip=72.1 MiB
+PASS  WiesbadenSurvivors2-1.1.48-engine-extras.zip  files=6 raw=49.0 MiB zip=20.8 MiB
+PASS  WiesbadenSurvivors2-1.1.48.sha256
+VERIFY_EXIT=0
+== check_android_release.py --version 1.1.48 ==
+ANDROID_INSTALLER_GATE on version=1.1.48
+ANDROID_ARTIFACT_OK 1.1.48 arm64-v8a 323181171 861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6
+ANDROID_EXIT=0
+== package_windows_release.py --version 1.1.48 --check-docs ==
+PASS  docs  4 Dist artifacts match README.md, AGENTS.md, Docs\LAN_VALIDATION_RUNBOOK.md; 0 inline claims match
+DOC_ARTIFACTS_OK
+CHECK_DOCS_EXIT=0

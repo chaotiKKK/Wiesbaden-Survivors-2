@@ -1,16 +1,21 @@
-# Release 1.1.48 (Windows und Android) – Release-Kandidat
+# Release 1.1.48 (Windows und Android)
 
-Stand 19. Dezember 2026. 1.1.48 ist lokal gebaut und geprüft, aber
-**nicht veröffentlicht**: Tag `v1.1.48` ist nicht angelegt oder gepusht, es
-gibt keinen GitHub-Lauf und keinen Upload. `Dist` und die
+Stand 19. Dezember 2026. 1.1.48 ist **veröffentlicht**: Tag `v1.1.48` zeigt
+auf Commit `574cae2ac7c41151a5fb6ea1ec59f12a5d09c159`, der GitHub-Tag-Lauf
+`50479498219` war erfolgreich, und das
+[GitHub-Release v1.1.48](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.48)
+ist seit 19. Dezember 2026, 12:35:34 MEZ (`published_at=2026-12-19T11:35:34Z`),
+öffentlich und `releases/latest`. Es enthält neun Assets. `Dist` und die
 `DIST_ARTIFACTS`-Blöcke in `README.md`, `AGENTS.md` und
-`Docs/LAN_VALIDATION_RUNBOOK.md` beschreiben jetzt den lokal gebauten
-1.1.48-Kandidaten; 1.1.47 bleibt die zuletzt auf GitHub veröffentlichte
-Version. Die 1.1.47-Pakete und -Belege wurden nicht verändert.
+`Docs/LAN_VALIDATION_RUNBOOK.md` beschreiben die auf dem Runner gebauten und
+veröffentlichten 1.1.48-Pakete; die früheren Werte des lokalen Kandidatenlaufs
+weichen leicht ab (siehe [Veröffentlichte Assets](#veröffentlichte-assets) und
+[Pakete in `Dist`](#pakete-in-dist)). Die 1.1.47-Pakete und -Belege wurden nicht
+verändert.
 
 Gegenüber 1.1.47 ändern sich keine Spielinhalte: Waffen, Figuren, Gegner,
-Arenen, Audio und Content bleiben unverändert. Der Kandidat nimmt die Release-
-und QR-Nachträge seit dem 1.1.47-Tag auf.
+Arenen, Audio und Content bleiben unverändert. 1.1.48 nimmt die Release- und
+QR-Nachträge seit dem 1.1.47-Tag auf.
 
 ## Änderungen
 
@@ -49,39 +54,62 @@ und QR-Nachträge seit dem 1.1.47-Tag auf.
 - **Dokumentation:** Diese Datei, `Docs/Release/v1.1.48/NOTIZEN.md`,
   `Docs/Release/v1.1.48/evidence/INDEX.md`, `README.md`, `AGENTS.md`,
   `Docs/LAN_VALIDATION_RUNBOOK.md` und `HANDOFF.md` enthalten die echten
-  1.1.48-Paketwerte und den Stand „lokal gebaut, nicht veröffentlicht“.
+  1.1.48-Paketwerte sowie den Veröffentlichungsstand mit Tag, Lauf und
+  Release-Assets.
   `Tools/test_release_147_ux.py` prüft den aktuellen Versions-Bump und den
   erhaltenen 1.1.47-Eintrag.
 - **Android-Gate im Preflight:** `Tools/check_release_workflow.py` führt jetzt
   `check_android_release.py --version 1.1.48` vollständig aus, weil
   `Dist/Android-1.1.48` und die versionierte 1.1.48-APK existieren.
 
-## Dateien und Prüfsummen
+## Veröffentlichte Assets
 
-| Paket | Bytes | SHA-256 |
+Der GitHub-Tag-Lauf `50479498219` hat 1.1.48 auf dem Runner `WS2-HP-UE59`
+gebaut, in einem Draft geprüft und anschließend veröffentlicht. Alle neun
+Assets sind `state=uploaded`; die API-Antworten, der gefilterte Lauf-Log und
+die Prüfung der öffentlichen Prüfsummendateien stehen im
+[Evidence-Index](Release/v1.1.48/evidence/INDEX.md).
+
+| Asset | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `WiesbadenSurvivors2-1.1.48.zip` | 479.371.638 | `EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7` |
-| `WiesbadenSurvivors2-1.1.48-debug-symbols.zip` | 75.565.049 | `C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3` |
+| `WiesbadenSurvivors2-1.1.48-Windows-x64.zip` | 479.373.294 | `0705357DB5919A97198B0DE5F7210558AF60CA86C50468CFBE2DF8C5B22E613F` |
+| `WiesbadenSurvivors2-1.1.48-Windows-x64.sha256` | 109 | `F669F6F9180E69C83FDFBE2B0A37D845E007E4250F99BBA4BD35AB5C113D6D6A` |
+| `WiesbadenSurvivors2-1.1.48-Android-arm64.apk` | 323.181.171 | `861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6` |
+| `WiesbadenSurvivors2-1.1.48-Android-arm64.sha256` | 111 | `40C9E828581435E6D6556A97175D794BFD9033FA8CB51BC872A5B079A1D61F1F` |
+| `WiesbadenSurvivors2-1.1.48-debug-symbols.zip` | 75.613.122 | `332C51DA011265E09A18133DD2E65667E62F6CB40DB0DD977EC7625F3F029DE9` |
 | `WiesbadenSurvivors2-1.1.48-engine-extras.zip` | 21.828.121 | `913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85` |
-| `WiesbadenSurvivors2-1.1.48.sha256` | 319 | `1B384DA1C617FA6AD5DF894EBD388EB946A76051CC6A755C3B9602D58D50C744` |
-| `WiesbadenSurvivors2-1.1.48-Windows-x64.zip` (Alias) | 479.371.638 | `EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7` |
-| `WiesbadenSurvivors2-1.1.48-Windows-x64.sha256` | 109 | `5D7F3628EC8A88A09FC7C64F5D6B49FF956BAFEB347857118071542A85E521E3` |
-| `WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip` | 100.450.487 | `F512734947AAEA53283EAA912D89540BA0E0FCE2C45ABB21E2C43A3B5FBD4786` |
-| `WiesbadenSurvivors2-1.1.48-Android-arm64.apk` | 323.179.191 | `081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E` |
-| `WiesbadenSurvivors2-1.1.48-Android-arm64.sha256` | 111 | `BDCD9B2D1C98E58173C1310DFD02364F997BEFAFA1FA6930F53CA2AEF407159F0` |
-| `WiesbadenSurvivors2-Android-arm64.apk` (QR-Alias) | 323.179.191 | `081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E` |
-| `SHA256SUMS.txt` | 220 | `875E3720BC821D23FEE05885FB32CCA2C8D402320A189D685A5DB20BC74B3CF4` |
+| `WiesbadenSurvivors2-Android-arm64.apk` (QR-Alias) | 323.181.171 | `861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6` |
+| `WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip` | 474.901.106 | `181C92AF240D1785C13C5B6FC3892177605CD7B2013DBD35D518047333A86532` |
+| `SHA256SUMS.txt` | 220 | `2398059F9544B036A1654EA157791C901342863C020E0B84F3C5FF8D174AEE4E` |
 
+Der Workflow-Lauf meldete `PASS  config ProjectVersion=1.1.48 StoreVersion=65`,
+`PASS  APK signature ... (v2, package=de.wiesbadensurvivors.ws2, version=1.1.48, arm64)`,
+`PASS  release is public: v1.1.48`, `PASS  releases/latest = v1.1.48` und
+`RELEASE_ALL_OK  v1.1.48 verified and public (9 assets)`. Der neu gebaute
+Windows-Delta enthält im Runner-Lauf 8 geänderte und 0 entfernte Dateien
+(452,9 MiB); die öffentliche Prüfsummendatei und die Sidecars stimmen mit den
+GitHub-API-Digests überein. Die Android-APK hat Versionscode 65, Paket
+`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36, ABI arm64-v8a und eine
+gültige APK-v2-Signatur.
+
+## Pakete in `Dist`
+
+Nach der Veröffentlichung wurde `Dist` auf die veröffentlichten Workflow-Pakete
+aktualisiert: Windows-ZIP, Debug-Symbole, Engine-Extras, Outer-Sidecar,
+Android-APK samt QR-Alias und Sidecars, Delta sowie `SHA256SUMS.txt`. Die
+`DIST_ARTIFACTS`-Blöcke in `README.md`, `AGENTS.md` und
+`Docs/LAN_VALIDATION_RUNBOOK.md` passen zu diesen Dateien; die früheren Werte
+des lokalen Kandidatenlaufs stehen unverändert in den Build-Logs unter
+`Docs/Release/v1.1.48/evidence/traces/`.
+
+`package_windows_release.py --version 1.1.48 --verify` meldet
+`PASS staged manifest files=33`, ZIP 24 Dateien (581,8 MiB roh, 457,2 MiB ZIP),
+Debug-Symbole 3 Dateien (261,8 MiB roh, 72,1 MiB ZIP), Engine-Extras 6 Dateien
+(49,0 MiB roh, 20,8 MiB ZIP) und `PASS WiesbadenSurvivors2-1.1.48.sha256`.
 Die Android-APK hat Versionscode 65, Paket `de.wiesbadensurvivors.ws2`,
-minSdk 26, targetSdk 36, ABI arm64-v8a und eine gültige APK-v2-Signatur.
-Quelle ist `C:/WS2-Android-1.1.48/WiesbadenSurvivors2-Android-arm64.apk`,
-gespiegelt nach `Dist/Android-1.1.48/` und
-`Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`; die Sidecars nennen
-jeweils den passenden Dateinamen. Das Windows-Archiv enthält 24 Dateien
-(581,8 MiB roh, 457,2 MiB ZIP); Debug-Symbole 3 Dateien (261,7 MiB roh,
-72,1 MiB ZIP); Engine-Extras 6 Dateien (49,0 MiB roh, 20,8 MiB ZIP). Das
-Delta enthält 6 geänderte und 0 entfernte Dateien (95,8 MiB). Das
-Staged-Manifest listet 33 Dateien.
+minSdk 26, targetSdk 36, ABI arm64-v8a und eine gültige APK-v2-Signatur; der
+QR-Alias ist bytegleich. Der Runner-Delta enthält 8 geänderte und 0 entfernte
+Dateien (452,9 MiB).
 
 ## Speicher und Voraussetzungen
 
@@ -124,23 +152,41 @@ Update-Simulation liefen auf `C:`.
   `check_release_workflow.py` und `git diff --check` stehen im
   [Evidence-Index](Release/v1.1.48/evidence/INDEX.md).
 
-## Runner und offene Schritte bis zur Veröffentlichung
+## Runner und Veröffentlichung
 
 Der selbstgehostete Runner `WS2-HP-UE59` ist seit 19. Dezember 2026
 registriert und online (Version 2.339.1, Labels `self-hosted`, `Windows`,
 `X64`, `unreal-5.9`, `gpu`, Verzeichnis `C:/WS2-Actions-Runner`). Er läuft
 in der Benutzersitzung; nach einem Neustart muss
-`C:/WS2-Actions-Runner/run.cmd` erneut gestartet werden. Ein GitHub-Tag-Lauf
-auf dem Runner ist noch nicht erfolgt. Beleg:
+`C:/WS2-Actions-Runner/run.cmd` erneut gestartet werden. Beleg:
 [Runner-Log](Release/v1.1.48/evidence/traces/github_runner.log).
 
-1. Die Änderungen auf dem geprüften Commit zusammenführen und Tag `v1.1.48`
-   pushen; der Tag-Workflow baut und veröffentlicht über
-   `Tools/release_all.py` (Draft-first). Bis dahin bleiben Tag und Upload
-   ausdrücklich unangetastet.
-2. Das veröffentlichte 1.1.48-Release mit `release_all.py --verify-only`
-   prüfen, inklusive neun Assets und QR-Alias.
-3. Die geräteabhängigen Punkte aus 1.1.47 bleiben offen: LAN mit zwei echten
-   Geräten, Leistung/Thermik am Telefon, In-App-Update auf einem physischen
-   Gerät, hörbare Audio- und Barrierefreiheitsabnahme sowie Sichtprüfung am
-   Telefon.
+Der erste Tag-Lauf brach an einer Python-Syntaxwarnung in
+`Tools/unreal_step.py` ab, der zweite an der Token-Prüfung in
+`Tools/release_all.py` (GitHub-Actions-Installationstokens werden jetzt
+erkannt). Beide Ursachen sind in den Commits `a7a6f0e` und `574cae2` behoben;
+Tag `v1.1.48` zeigt auf `574cae2`. Der dritte Lauf
+[`50479498219`](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50479498219)
+war nach 50m26s erfolgreich: Build, Android-Paket, Draft, Verifikation,
+Veröffentlichung und Upload der Artefakte sind grün. Der Workflow hat den
+Draft vor der Freigabe vollständig geprüft und nach der Veröffentlichung
+`release is public` sowie `releases/latest` bestätigt.
+
+Offen und geräteabhängig bleiben die Punkte aus 1.1.47:
+
+- LAN mit zwei echten Geräten (Windows-Host und Android-Gast im selben WLAN,
+  zwei Wellen, Lobby/Kick/Reconnect und Spawn-Synchronität mit Logs auf beiden
+  Geräten).
+- Leistung, Bildrate und Wärme auf dem Telefon (Messreihe über drei Wellen mit
+  `gfxinfo`/Frametimes und Temperatur; Auto-Qualität und Startstufe bleiben
+  ohne Geräteprüfung unbestätigt).
+- In-App-Update auf einem physischen Android-Gerät (Update-Suche, Download,
+  Fortschritt, Wiederaufnahme und Neustart über den Update-Banner sind auf
+  Desktop und in der Simulation belegt, nicht auf dem Telefon durchgespielt).
+- Hörbare Audio- und Barrierefreiheitsabnahme mit echtem Finger /
+  Farbsehschwäche (Lautstärke- und Balanceprüfung auf Telefonlautsprecher,
+  Laptop und Kopfhörer sowie Linkshänder-/140-%-HUD-Lauf und
+  Kontrast-/Blitzprüfung im Gefecht).
+- Sichtprüfung am Telefon (`check_android_arm64_device.py` meldet
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED`; kein physisches ARM64-Gerät und kein
+  nutzbarer Emulator angeschlossen).
