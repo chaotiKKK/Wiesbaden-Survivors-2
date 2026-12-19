@@ -22,6 +22,15 @@ dem Upload mit Größe und SHA-256 der GitHub-API abgeglichen.
   --android-out Dist/Android-1.1.47 --verify-only` → Exit 0,
   `RELEASE_ALL_OK verified published release v1.1.47` (`traces/verify.log`).
 - Vor dem Upload: `DOC_ARTIFACTS_OK` (`traces/prepublish_docs_check.log`).
+- **Nachtrag QR-Code (19. Dezember 2026):** Das feste Alias-Asset
+  `WiesbadenSurvivors2-Android-arm64.apk` fehlte (QR-URL → HTTP 404). Es wurde
+  dem Release v1.1.47 hinzugefügt; die QR-URL liefert anonym HTTP 200,
+  323.178.899 Bytes und SHA-256
+  `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`.
+  `release_all.py --verify-only` prüft seither neun Assets
+  (  `traces/verify_qrfix.log`, `traces/qr_download_check.log`,
+  `traces/release_api_qrfix.json`, `traces/release_flow_tests_qrfix.log`,
+  `traces/python_tests_qrfix.log`).
 
 ## Hochgeladene Assets (GitHub-API)
 
@@ -30,6 +39,7 @@ dem Upload mit Größe und SHA-256 der GitHub-API abgeglichen.
 | `WiesbadenSurvivors2-1.1.47-Windows-x64.zip` | 479370428 | `65E25A23F0738BD2CAFA79F3F88D62C30695CA00D3AB049C18834502DBAD55C3` |
 | `WiesbadenSurvivors2-1.1.47-Windows-x64.sha256` | 109 | `D9BAF70C96708B40A3F739E6C800FC710AEC85BB29294D2997559E699FF639A2` |
 | `WiesbadenSurvivors2-1.1.47-Android-arm64.apk` | 323178899 | `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F` |
+| `WiesbadenSurvivors2-Android-arm64.apk` (QR-Alias, nachgetragen) | 323178899 | `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F` |
 | `WiesbadenSurvivors2-1.1.47-Android-arm64.sha256` | 111 | `284103415FC4DDDCB1A7B0EC96C476BA893D097752541C72C5D2E4C856843B89` |
 | `WiesbadenSurvivors2-1.1.47-debug-symbols.zip` | 75706674 | `EC5F0415B990E6555228A0DD39ADA5994ADA94EB2EAE59ACED6D6CEFA31B97E1` |
 | `WiesbadenSurvivors2-1.1.47-engine-extras.zip` | 21828121 | `27D47717F1613471E5313E524BB517AE834F77F30E141547EC3A35021F8D1831` |
@@ -114,6 +124,11 @@ dem Upload mit Größe und SHA-256 der GitHub-API abgeglichen.
   `traces/release_latest_api.json`: Upload-/Prüflauf, unabhängige Nachprüfung,
   GitHub-API-Antwort und `releases/latest`-Antwort (nach der Veröffentlichung
   ergänzt).
+- `traces/verify_qrfix.log`, `traces/qr_download_check.log`,
+  `traces/release_api_qrfix.json`, `traces/release_flow_tests_qrfix.log`,
+  `traces/python_tests_qrfix.log`: QR-Nachtrag mit Pflicht-Alias, anonymem
+  Download, Nachprüfung (neun Assets) und Python-Gesamtsuite (289 Tests OK,
+  `skipped=1`).
 
 ## Geräteabhängig offen
 

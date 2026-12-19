@@ -853,6 +853,7 @@ class ReleaseAllTests(unittest.TestCase):
         names = release_all.network_asset_names("1.2.3")
         self.assertEqual(names["windows_zip"], "WiesbadenSurvivors2-1.2.3-Windows-x64.zip")
         self.assertEqual(names["android_apk"], "WiesbadenSurvivors2-1.2.3-Android-arm64.apk")
+        self.assertEqual(names["android_alias"], "WiesbadenSurvivors2-Android-arm64.apk")
         self.assertEqual(names["sums"], "SHA256SUMS.txt")
         self.assertEqual(release_all.sidecar_text("x.zip", "AB"), "ab *x.zip\n")
         self.assertEqual(
@@ -875,8 +876,11 @@ class ReleaseAllTests(unittest.TestCase):
             self.assertEqual(set(by_name), set(release_all.network_asset_names("9.9.9").values()))
             windows = by_name["WiesbadenSurvivors2-9.9.9-Windows-x64.zip"]
             android_apk = by_name["WiesbadenSurvivors2-9.9.9-Android-arm64.apk"]
+            alias = by_name["WiesbadenSurvivors2-Android-arm64.apk"]
             self.assertEqual(windows.sha256, release_all.sha256_file(windows.path))
             self.assertEqual(android_apk.sha256, release_all.sha256_file(android_apk.path))
+            self.assertEqual(alias.sha256, android_apk.sha256)
+            self.assertEqual(alias.path.name, "WiesbadenSurvivors2-Android-arm64.apk")
             self.assertEqual(
                 (dist / "WiesbadenSurvivors2-9.9.9-Windows-x64.sha256").read_text(encoding="ascii"),
                 "%s *WiesbadenSurvivors2-9.9.9-Windows-x64.zip\n" % windows.sha256)
@@ -903,7 +907,7 @@ class ReleaseAllTests(unittest.TestCase):
             by_name = {asset.name: asset for asset in assets}
             self.assertIn(delta.name, by_name)
             self.assertEqual(by_name[delta.name].sha256, release_all.sha256_file(delta))
-            self.assertEqual(len(assets), 8)
+            self.assertEqual(len(assets), 9)
             (dist / "WiesbadenSurvivors2-9.9.7-to-9.9.9-Windows-x64-delta.zip").write_bytes(b"other")
             with self.assertRaisesRegex(release_all.ReleaseError, "more than one Windows delta"):
                 release_all.prepare_upload_assets("9.9.9", dist, android)
@@ -931,6 +935,42 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertIsNotNone(release_all.VERSION_PATTERN.fullmatch("1.2.3"))
         self.assertIsNotNone(release_all.VERSION_PATTERN.fullmatch("1.2.3-beta.1"))
         self.assertIsNone(release_all.VERSION_PATTERN.fullmatch("1.2.3+meta"))
+
+    def test_verify_published_requires_qr_alias_and_matching_digest(self):
+        names = release_all.network_asset_names("9.9.9")
+        alias_name = names["android_alias"]
+        assets = [release_all.Asset(name, Path(name), ("%02x" % index) * 32, 100 + index)
+                  for index, name in enumerate(names.values()) if name != alias_name]
+        android_apk = next(asset for asset in assets if asset.name == names["android_apk"])
+        assets.append(release_all.Asset(alias_name, Path(alias_name),
+                                        android_apk.sha256, android_apk.size))
+        assets_by_name = {
+            asset.name: {"name": asset.name, "size": asset.size, "state": "uploaded",
+                         "digest": "sha256:" + asset.sha256}
+            for asset in assets
+        }
+        release = {"tag_name": "v9.9.9", "draft": True, "assets": list(assets_by_name.values())}
+        with patch.object(release_all, "get_release", return_value=release):
+            release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                                         allow_draft=True, echo=lambda _line: None)
+
+        without_alias = dict(assets_by_name)
+        without_alias.pop(alias_name)
+        missing = {"tag_name": "v9.9.9", "draft": True, "assets": list(without_alias.values())}
+        with patch.object(release_all, "get_release", return_value=missing):
+            with self.assertRaisesRegex(release_all.ReleaseError, "QR alias|Android-arm64\\.apk"):
+                release_all.verify_published("o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                                             allow_draft=True, echo=lambda _line: None)
+
+        wrong_alias = dict(assets_by_name)
+        wrong_alias[alias_name] = {**wrong_alias[alias_name], "digest": "sha256:" + "ff" * 32}
+        mismatched = {"tag_name": "v9.9.9", "draft": True, "assets": list(wrong_alias.values())}
+        with patch.object(release_all, "get_release", return_value=mismatched):
+            with self.assertRaisesRegex(release_all.ReleaseError, "QR alias"):
+                release_all.verify_published("o/r", "v9.9.9",
+                                             [asset for asset in assets if asset.name != alias_name],
+                                             release_all.RetryPolicy(), allow_draft=True,
+                                             echo=lambda _line: None)
 
     def test_asset_problems_name_every_difference(self):
         asset = release_all.Asset("a.zip", Path("a.zip"), "ab" * 32, 10)

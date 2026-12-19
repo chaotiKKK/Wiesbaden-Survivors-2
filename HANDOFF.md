@@ -65,12 +65,16 @@ hörbare Abnahme, Sichtprüfung am Telefon) bleiben ausdrücklich offen. Details
   Audio-/Barrierefreiheitsabnahme und Sichtprüfung am Telefon.
 - **Veröffentlicht:** Am 19. Dezember 2026 über `Tools/release_all.py
   --version 1.1.47 --android-out Dist/Android-1.1.47 --skip-build
-  --skip-package --skip-sim` als Draft angelegt, mit acht Assets hochgeladen,
-  per GitHub-API gegen Größe und SHA-256 geprüft und öffentlich geschaltet
-  (`publishedAt` 2026-12-19T01:33:30Z = 02:33:30 MEZ, `isDraft=false`,
+  --skip-package --skip-sim` als Draft angelegt, mit acht Assets hochgeladen
+  (nach QR-Nachtrag neun), per GitHub-API gegen Größe und SHA-256 geprüft
+  und öffentlich geschaltet (`publishedAt` 2026-12-19T01:33:30Z = 02:33:30 MEZ,
+  `isDraft=false`,
   `isPrerelease=false`, GitHub „Latest“; `releases/latest` liefert `v1.1.47`);
   `--verify-only` bestätigte `RELEASE_ALL_OK verified published release
-  v1.1.47`. Acht Assets: Windows-x64-ZIP (479.370.428 Bytes), Windows-Sidecar
+  v1.1.47`. Neun Assets (acht ursprünglich plus stabiler QR-Alias
+  `WiesbadenSurvivors2-Android-arm64.apk`, 323.178.899 Bytes, SHA-256
+  `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`):
+  Windows-x64-ZIP (479.370.428 Bytes), Windows-Sidecar
   (109), Android-ARM64-APK (323.178.899), Android-Sidecar (111), Debug-Symbole
   (75.706.674), Engine-Extras (21.828.121), `SHA256SUMS.txt` (220) und Delta
   1.1.46 → 1.1.47 (474.898.240 Bytes). Release-URL:
@@ -78,6 +82,21 @@ hörbare Abnahme, Sichtprüfung am Telefon) bleiben ausdrücklich offen. Details
   Logs: `Build/release_all_1.1.47_publish.log` und
   `Build/release_all_1.1.47_verify.log`; Belege:
   [Docs/Release/v1.1.47/evidence/INDEX.md](Docs/Release/v1.1.47/evidence/INDEX.md).
+
+- **QR-Code-Nachtrag (19. Dezember 2026):** Der QR-Code im Windows-Titelmenü
+  und der Teilen-Link zeigen auf das feste Alias-Asset
+  `WiesbadenSurvivors2-Android-arm64.apk` unter `releases/latest/download/`;
+  dieses Alias fehlte im Release v1.1.47 (HTTP 404). `Tools/release_all.py`
+  führt den Alias jetzt als Pflicht-Asset mit Digest-Gleichheit zur
+  versionierten APK; `Tools/test_release_flow.py` prüft Aufnahme und
+  Fehlerfälle. Das Alias-Asset wurde dem Release v1.1.47 hinzugefügt
+  (323.178.899 Bytes, SHA-256
+  `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`).
+  Anonymer Download über die QR-URL: HTTP 200 und identische Prüfsumme;
+  `release_all.py --version 1.1.47 --android-out Dist/Android-1.1.47
+  --verify-only` → `RELEASE_ALL_OK verified published release v1.1.47`
+  (neun Assets), `releases/latest` bleibt `v1.1.47`. Die Kamera-Sichtprüfung
+  des QR-Codes auf einem entsperrten Telefon bleibt offen.
 
 ## Release 1.1.46 (18. Dezember 2026)
 

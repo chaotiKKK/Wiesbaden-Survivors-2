@@ -119,7 +119,13 @@ def is_transient_network_error(text: str) -> bool:
 
 
 def network_asset_names(version: str) -> Dict[str, str]:
-    """The seven published names, exactly as v1.1.9 and earlier releases use them."""
+    """The eight published names: seven versioned files plus the QR alias.
+
+    The stable alias ``WiesbadenSurvivors2-Android-arm64.apk`` is the target of
+    the Windows QR code and share link
+    (``releases/latest/download/<alias>``). It must have the same bytes as the
+    versioned APK.
+    """
     return {
         "windows_zip": f"{PRODUCT}-{version}-Windows-x64.zip",
         "windows_sha": f"{PRODUCT}-{version}-Windows-x64.sha256",
@@ -128,6 +134,7 @@ def network_asset_names(version: str) -> Dict[str, str]:
         "debug_symbols": f"{PRODUCT}-{version}-debug-symbols.zip",
         "engine_extras": f"{PRODUCT}-{version}-engine-extras.zip",
         "sums": "SHA256SUMS.txt",
+        "android_alias": f"{PRODUCT}-Android-arm64.apk",
     }
 
 
@@ -461,6 +468,16 @@ def verify_published(repo: str, tag: str, expected: Sequence[Asset], policy: Ret
     for name in missing_required:
         if not any(name in problem for problem in problems):
             problems.append("%s is missing from the release" % name)
+    alias_name = names["android_alias"]
+    alias = published.get(alias_name)
+    android_apk = published.get(names["android_apk"])
+    if alias is not None and android_apk is not None:
+        alias_digest = digest_of(alias)
+        apk_digest = digest_of(android_apk)
+        if not alias_digest or not apk_digest or alias_digest != apk_digest:
+            problems.append("%s (QR alias) digest %s does not match %s digest %s"
+                            % (alias_name, alias_digest or "missing",
+                               names["android_apk"], apk_digest or "missing"))
 
     # The published checksum files must agree with the API's own digests.
     # Before publishing, the API digests already prove every asset; the small
@@ -587,6 +604,13 @@ def prepare_upload_assets(version: str, dist: Path, android_out: Path) -> List[A
         sums_text((windows.name, windows.sha256), (android.name, android.sha256)),
         encoding="ascii", newline="\n")
 
+    alias_name = names["android_alias"]
+    if apk_local.name != alias_name:
+        raise ReleaseError("QR alias source is %s, expected %s" % (apk_local.name, alias_name))
+    alias = make_asset(alias_name, apk_local)
+    if alias.sha256 != android.sha256:
+        raise ReleaseError("%s (QR alias) differs from %s" % (alias_name, android.name))
+
     assets = [
         windows,
         make_asset(names["windows_sha"], dist / names["windows_sha"]),
@@ -595,6 +619,7 @@ def prepare_upload_assets(version: str, dist: Path, android_out: Path) -> List[A
         symbols,
         extras,
         make_asset(names["sums"], dist / names["sums"]),
+        alias,
     ]
     delta_files = local_delta_assets(version, dist)
     if len(delta_files) > 1:
@@ -815,11 +840,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("release %s  repo %s" % (tag, repo), flush=True)
 
         if args.verify_only:
+            names = network_asset_names(version)
             expected = []
             for key in ("windows_zip", "debug_symbols", "engine_extras", "android_apk"):
-                path = (dist / network_asset_names(version)[key])
+                path = (dist / names[key])
                 if path.is_file():
-                    expected.append(make_asset(network_asset_names(version)[key], path))
+                    expected.append(make_asset(names[key], path))
+            for candidate in (android_out / names["android_alias"], dist / names["android_alias"]):
+                if candidate.is_file():
+                    expected.append(make_asset(names["android_alias"], candidate))
+                    break
             for delta_path in local_delta_assets(version, dist):
                 expected.append(make_asset(delta_path.name, delta_path))
             verify_published(repo, tag, expected, policy)

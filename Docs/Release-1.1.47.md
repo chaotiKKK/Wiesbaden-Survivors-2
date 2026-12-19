@@ -125,7 +125,8 @@ Engine-Extras 6 Dateien (49,0 MiB roh, 20,8 MiB ZIP). Das Delta enthält
   --skip-sim` lud acht Assets hoch, prüfte Größe und SHA-256 gegen die
   GitHub-API und schaltete den Release öffentlich (`RELEASE_ALL_OK v1.1.47
   published and verified (8 assets)`); `--verify-only` bestätigte
-  `RELEASE_ALL_OK verified published release v1.1.47`.
+  `RELEASE_ALL_OK verified published release v1.1.47`. Nach dem QR-Nachtrag
+  unten enthält das Release neun Assets.
 
 ## Geräteabhängig offen (nicht in 1.1.47 abgenommen)
 
@@ -168,3 +169,33 @@ https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.47.
 Logs: `Build/release_all_1.1.47_publish.log` und
 `Build/release_all_1.1.47_verify.log`; Belege:
 [Release/v1.1.47/evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md).
+
+### QR-Code-Nachtrag (19. Dezember 2026)
+
+Der QR-Code im Windows-Titelmenü und der Teilen-Link zeigen auf
+`https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk`.
+Dieses feste Alias-Asset fehlte im Release v1.1.47 (und in den Releases
+davor); die URL antwortete mit HTTP 404. Ursache: `Tools/release_all.py` lud
+nur die versionierte APK hoch, obwohl
+[Docs/Android-QR-Download-20261211.md](Android-QR-Download-20261211.md) das
+Alias-Asset verlangt. Behoben:
+
+- `Tools/release_all.py` führt `android_alias` jetzt als Pflicht-Asset in
+  `network_asset_names`, `prepare_upload_assets` (Digest-Gleichheit zur
+  versionierten APK) und `verify_published` (fehlendes oder abweichendes
+  Alias-Asset schlägt fehl); `--verify-only` prüft neun Assets.
+- `Tools/test_release_flow.py` prüft die Aufnahme des Alias und die
+  Fehlerfälle fehlendes bzw. abweichendes Alias-Asset.
+- Das Alias-Asset `WiesbadenSurvivors2-Android-arm64.apk` wurde dem
+  öffentlichen Release v1.1.47 hinzugefügt (323.178.899 Bytes, SHA-256
+  `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`,
+  identisch zur versionierten APK).
+- Anonymer Download über die QR-URL: HTTP 200, 323.178.899 Bytes, SHA-256
+  `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`.
+  `release_all.py --version 1.1.47 --android-out Dist/Android-1.1.47
+  --verify-only` → `RELEASE_ALL_OK verified published release v1.1.47`
+  (neun Assets); `releases/latest` liefert weiterhin `v1.1.47`. Belege:
+  [Release/v1.1.47/evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md).
+- Die Kamera-Sichtprüfung des QR-Codes auf einem entsperrten Telefon bleibt
+  offen (kein Gerät angeschlossen); das Ziel der QR-URL ist per Download und
+  Prüfsumme belegt.

@@ -1,0 +1,8 @@
+Stand: 2026-12-19T01:55:13Z
+URL: https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk
+HEAD http=200 final=https://release-assets.githubusercontent.com/github-production-release-asset/1473250427/1b6503cb-beee-47d6-968c-1d4ff86a5e9d?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-19T02%3A46%3A45Z&rscd=attachment%3B+filename%3DWiesbadenSurvivors2-Android-arm64.apk&rsct=application%2Fvnd.android.package-archive&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-19T01%3A46%3A12Z&ske=2026-12-19T02%3A46%3A45Z&sks=b&skv=2018-11-09&sig=rRHqPnqRw4aq0MtPzlWAnjB1%2FBwhmB6xFsyyuc2Wdu4%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzY0ODc4MCwibmJmIjoxNzk3NjQ1MTgwLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.1Kiq893Y8Ip2A-i2Ta73jAA6p95MqaEor4duIiCXLkQ&response-content-disposition=attachment%3B%20filename%3DWiesbadenSurvivors2-Android-arm64.apk&response-content-type=application%2Fvnd.android.package-archive
+GET http=200 bytes=323178899 time=57.955366s
+CURL_EXIT=0
+29f2ab09375bd8e0f9ba531312f61b745c15ce3cb26fdbe3d9060d3318070d8f *WiesbadenSurvivors2-Android-arm64.apk
+EXPECTED_SHA256=29f2ab09375bd8e0f9ba531312f61b745c15ce3cb26fdbe3d9060d3318070d8f
+EXPECTED_BYTES=323178899

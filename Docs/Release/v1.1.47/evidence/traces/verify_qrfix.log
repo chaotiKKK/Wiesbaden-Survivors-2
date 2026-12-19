@@ -1,0 +1,11 @@
+release v1.1.47  repo chaotiKKK/Wiesbaden-Survivors-2
+PASS  WiesbadenSurvivors2-1.1.47-Windows-x64.zip           size=479370428 sha256=65e25a23f0738bd2cafa79f3f88d62c30695ca00d3ab049c18834502dbad55c3
+PASS  WiesbadenSurvivors2-1.1.47-debug-symbols.zip         size=75706674 sha256=ec5f0415b990e6555228a0dd39ada5994ada94eb2eae59aced6d6cefa31b97e1
+PASS  WiesbadenSurvivors2-1.1.47-engine-extras.zip         size=21828121 sha256=27d47717f1613471e5313e524bb517ae834f77f30e141547ec3a35021f8d1831
+PASS  WiesbadenSurvivors2-1.1.47-Android-arm64.apk         size=323178899 sha256=29f2ab09375bd8e0f9ba531312f61b745c15ce3cb26fdbe3d9060d3318070d8f
+PASS  WiesbadenSurvivors2-Android-arm64.apk                size=323178899 sha256=29f2ab09375bd8e0f9ba531312f61b745c15ce3cb26fdbe3d9060d3318070d8f
+PASS  WiesbadenSurvivors2-1.1.46-to-1.1.47-Windows-x64-delta.zip size=474898240 sha256=bf81eb96e2709e42ed2c09086f3defa5e3d5fc7777a73ffed34e69761850e366
+PASS  WiesbadenSurvivors2-1.1.47-Windows-x64.sha256        size=109 sha256=d9baf70c96708b40a3f739e6c800fc710aec85bb29294d2997559e699ff639a2
+PASS  WiesbadenSurvivors2-1.1.47-Android-arm64.sha256      size=111 sha256=284103415fc4dddcb1a7b0ec96c476ba893d097752541c72c5d2e4c856843b89
+PASS  SHA256SUMS.txt                                       size=220 sha256=800cbd8f9db37a09fa8d0dc957bf2463d70d459c06668c502d2723969acee3aa
+RELEASE_ALL_OK  verified published release v1.1.47
