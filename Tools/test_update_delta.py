@@ -117,6 +117,19 @@ class DeltaBuilderTests(unittest.TestCase):
         self.assertTrue(result["path"].is_file())
         self.assertEqual(result["files"], 3)
 
+    def test_runtime_only_base_with_debug_manifest_is_supported(self):
+        manifest = self.base / "Windows" / "Manifest_DebugFiles_Win64.txt"
+        manifest.write_text(
+            "WiesbadenSurvivors2/Binaries/Win64/Game.pdb\tdebug\n", encoding="utf-8")
+        files = delta.runtime_files(self.base)
+        self.assertIn("Windows/Manifest_DebugFiles_Win64.txt", files)
+        self.assertIn("Windows/Game.exe", files)
+        self.assertNotIn("Windows/WiesbadenSurvivors2/Binaries/Win64/Game.pdb", files)
+        output = self.root / "runtime-base-delta.zip"
+        result = delta.build_delta(self.base, self.target, "1.1.0", "1.2.0", output)
+        self.assertTrue(output.is_file())
+        self.assertGreater(result["files"], 0)
+
     def test_cli_reports_asset_name_and_writes_archive(self):
         output = self.root / "out.zip"
         result = subprocess.run(

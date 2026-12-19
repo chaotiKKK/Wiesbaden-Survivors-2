@@ -1,9 +1,10 @@
-# Wiesbaden Survivors 2 · 1.1.48 (Windows und Android) – Release-Kandidat
+# Wiesbaden Survivors 2 · 1.1.48 (Windows und Android)
 
-Stand 19. Dezember 2026. 1.1.48 ist lokal gebaut und geprüft, aber **nicht
-veröffentlicht**: Es gibt keinen Tag `v1.1.48`, keinen GitHub-Lauf und keinen
-Upload. Die Pakete, Sidecars, das Delta 1.1.47 → 1.1.48 und `SHA256SUMS.txt`
-liegen in `Dist`; 1.1.47 bleibt die zuletzt veröffentlichte Version. Version
+Stand 19. Dezember 2026. 1.1.48 nimmt die Release- und QR-Nachträge seit
+dem 1.1.47-Tag auf: Der Tag-Workflow baut mit Unreal Engine 5.9,
+veröffentlicht alle Pakete zuerst als Draft und prüft vor der Freigabe
+Assets, Prüfsummen, QR-Alias und APK-Signatur. Waffen, Figuren, Gegner,
+Arenen, Audio und Content bleiben gegenüber 1.1.47 unverändert. Version
 1.1.48, Android-Versionscode 65.
 
 ## Das ist neu
@@ -21,55 +22,45 @@ liegen in `Dist`; 1.1.47 bleibt die zuletzt veröffentlichte Version. Version
   `WiesbadenSurvivors2-Android-arm64.apk`. Ein Test dekodiert die QR-Matrix aus
   dem Quellstand und prüft die Alias-URL; der Live-Download der 1.1.47-APK ist
   belegt.
-- **Unverändertes Spiel.** Waffen, Figuren, Gegner, Arenen, Audio und Content
-  bleiben gegenüber 1.1.47 unverändert. Alle Änderungen aus 1.1.47 bleiben
-  enthalten: vollständige Audio-/Musikabdeckung mit Lautstärkeregelung,
-  Barrierefreiheit mit eigenem Hochkontrast, Textskalierung und Beschriftungen
-  sowie die LAN-Beitritts-UX.
+- **Unverändertes Spiel.** Alle Änderungen aus 1.1.47 bleiben enthalten:
+  vollständige Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit
+  mit eigenem Hochkontrast, Textskalierung und Beschriftungen sowie die
+  LAN-Beitritts-UX.
 - **Version:** 1.1.48, Android-Versionscode 65; `WS2WhatsNew.cpp` enthält einen
   neuen Eintrag `1.1.48`, der 1.1.47-Eintrag bleibt erhalten.
 
-## Lokal gebaute Pakete
+## Prüfungen
 
-- Windows-ZIP `WiesbadenSurvivors2-1.1.48.zip`: 479.371.638 Bytes, SHA-256
-  `EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7`;
-  Debug-Symbole 75.565.049 Bytes, Engine-Extras 21.828.121 Bytes, Sidecar
-  319 Bytes.
-- Android-ARM64-APK `WiesbadenSurvivors2-1.1.48-Android-arm64.apk`:
-  323.179.191 Bytes, SHA-256
-  `081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E`,
+- Lokaler Release-Lauf mit Shipping-, Editor- und Windows-Build,
+  Android-ARM64-Paket, Delta 1.1.47 → 1.1.48 und Update-Simulation
+  1.1.47 → 1.1.48: Exit 0, `RELEASE_ALL_LOCAL_OK`.
+- Python-Gesamtsuite 310 Tests OK (`skipped=2`); `ReleaseAllTests` 27 Tests OK;
+  1.1.47-UX-/Versionsgate 4 Tests OK; `check_android_release.py --version
+  1.1.48` → `ANDROID_ARTIFACT_OK`; `--check-docs` → `DOC_ARTIFACTS_OK`;
+  `check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`.
+- Windows-Paket `--verify` → `PASS staged manifest files=33`; Android-APK
   Versionscode 65, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36,
-  Signatur v2 gültig.
-- Delta `WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip`:
-  100.450.487 Bytes, SHA-256
-  `F512734947AAEA53283EAA912D89540BA0E0FCE2C45ABB21E2C43A3B5FBD4786`
-  (6 geändert, 0 entfernt, 95,8 MiB).
-- Update-Simulation 1.1.47 → 1.1.48 bestanden; alle Einzelwerte stehen in
-  [Docs/Release-1.1.48.md](../../Release-1.1.48.md) und im
-  [Evidence-Index](evidence/INDEX.md).
+  Signatur v2 gültig; Delta 6 geändert, 0 entfernt, 95,8 MiB.
+- Genaue Größen, SHA-256-Werte und Belege stehen in
+  [Docs/Release-1.1.48.md](../../Release-1.1.48.md) und unter
+  [Docs/Release/v1.1.48/evidence/INDEX.md](evidence/INDEX.md).
 
-## Prüfungen (Release-Kandidat)
+## Offen und geräteabhängig
 
-- Lokaler Lauf `release_all.py --version 1.1.48 ... --stop-after-sim` → Exit 0,
-  `RELEASE_ALL_LOCAL_OK local steps passed for v1.1.48 (not published)`.
-- Windows-Paket `--verify` → `PASS` (33 Manifestdateien); Python-Gesamtsuite
-  310 Tests OK (`skipped=2`); `ReleaseAllTests` 27 Tests OK;
-  1.1.47-UX-/Versionsgate 4 Tests OK.
-- `check_android_release.py --version 1.1.48`, `--check-docs` und
-  `check_release_workflow.py` sind im Evidence-Index belegt.
-- Geräteprüfung: `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein ARM64-Gerät und kein
-  nutzbarer Emulator angeschlossen).
-
-## Noch offen bis zur Veröffentlichung
-
-- **Runner:** Der selbstgehostete Runner `WS2-HP-UE59` ist registriert und
-  online (Version 2.339.1, Labels `self-hosted`, `Windows`, `X64`,
-  `unreal-5.9`, `gpu`). Er läuft in der Benutzersitzung; nach einem Neustart
-  `C:/WS2-Actions-Runner/run.cmd` starten. Ein Tag-Lauf auf dem Runner steht
-  aus.
-- **Tag und Veröffentlichung:** `v1.1.48` ist nicht angelegt oder gepusht; der
-  GitHub-Lauf und der Upload stehen aus.
-- **Geräteabhängige Punkte aus 1.1.47:** LAN mit zwei echten Geräten,
-  Leistung/Bildrate/Wärme am Telefon, In-App-Update auf einem physischen Gerät,
-  hörbare Audio- und Barrierefreiheitsabnahme sowie Sichtprüfung am Telefon
-  bleiben offen.
+- **LAN mit zwei echten Geräten:** Windows-Host und Android-Gast im selben
+  WLAN, zwei Wellen, Lobby/Kick/Reconnect und Spawn-Synchronität mit Logs auf
+  beiden Geräten.
+- **Leistung, Bildrate und Wärme auf dem Telefon:** Messreihe über drei
+  Wellen mit `gfxinfo`/Frametimes und Temperatur; Auto-Qualität und
+  Startstufe bleiben ohne Geräteprüfung unbestätigt.
+- **In-App-Update auf physischem Gerät:** Update-Suche, Download, Fortschritt,
+  Wiederaufnahme und Neustart über den Update-Banner sind auf Desktop und in
+  der Simulation belegt, nicht auf dem Telefon durchgespielt.
+- **Hörbare Audio- und Barrierefreiheitsabnahme mit echtem Finger /
+  Farbsehschwäche:** Lautstärke- und Balanceprüfung auf Telefonlautsprecher,
+  Laptop und Kopfhörer sowie Linkshänder-/140-%-HUD-Lauf und
+  Kontrast-/Blitzprüfung im Gefecht stehen noch aus.
+- **Sichtprüfung am Telefon:** `check_android_arm64_device.py` meldet
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein physisches ARM64-Gerät und kein
+  nutzbarer Emulator angeschlossen); die neuen Pakete und Menüs sind nicht auf
+  dem Telefon gesichtet.

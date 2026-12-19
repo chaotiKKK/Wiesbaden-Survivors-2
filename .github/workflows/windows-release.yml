@@ -174,6 +174,41 @@ jobs:
             throw "BuildCookRun did not produce $launcher."
           }
 
+      - name: Prepare previous release for the Windows delta
+        run: |
+          $ErrorActionPreference = "Stop"
+          $baseTag = & git tag --list "v*" --sort=-v:refname |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and $_ -ne "v$env:VERSION" } |
+            Select-Object -First 1
+          if (-not $baseTag) {
+            throw "No previous stable release tag found for the delta base."
+          }
+          $baseVersion = $baseTag.Substring(1)
+          $base = Join-Path $env:GITHUB_WORKSPACE "Dist/Release-$baseVersion"
+          if (Test-Path -LiteralPath $base) {
+            Remove-Item -LiteralPath $base -Recurse -Force
+          }
+          $zip = Join-Path $env:RUNNER_TEMP "WiesbadenSurvivors2-$baseVersion-Windows-x64.zip"
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$baseTag/WiesbadenSurvivors2-$baseVersion-Windows-x64.zip"
+          & curl.exe -fL --retry 3 -o $zip $url
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download base release $baseTag (exit $LASTEXITCODE)."
+          }
+          if ($baseVersion -eq "1.1.47") {
+            $expected = "65E25A23F0738BD2CAFA79F3F88D62C30695CA00D3AB049C18834502DBAD55C3"
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
+            if ($actual -ne $expected) {
+              throw "Base release $baseTag checksum mismatch: $actual"
+            }
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "Dist") -Force
+          Remove-Item -LiteralPath $zip -Force
+          $launcher = Join-Path $base "Windows/WiesbadenSurvivors2.exe"
+          if (-not (Test-Path -LiteralPath $launcher)) {
+            throw "Base release folder is incomplete: $launcher"
+          }
+          Write-Host "Base release $baseTag ready at $base for the Windows delta."
+
       - name: Package Android, publish draft, verify and release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -57,15 +57,22 @@ def runtime_files(release):
     """Runtime payload names (without the runtime manifest), sorted.
 
     Real staged releases use the same split as the Windows packager, so PDBs,
-    debug symbols and optional engine extras never enter a runtime delta.
+    debug symbols and optional engine extras never enter a runtime delta. A
+    runtime-only folder extracted from a published ZIP carries the debug
+    manifest but not the split files, so only files that actually exist are
+    filtered instead of requiring the full split.
     """
     release = Path(release)
     if (release / "Windows" / "Manifest_DebugFiles_Win64.txt").is_file():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import package_windows_release as release_pkg
 
-        runtime, _, _ = release_pkg.split_payload(release)
-        return sorted(runtime)
+        available = set(release_pkg.payload_files(release))
+        split = set(release_pkg.debug_files(release)) | set(release_pkg.ENGINE_EXTRAS)
+        runtime = sorted(available - split)
+        if not runtime:
+            raise SystemExit("runtime payload is empty: %s" % release)
+        return runtime
     files = []
     for path in release.rglob("*"):
         if not path.is_file():
