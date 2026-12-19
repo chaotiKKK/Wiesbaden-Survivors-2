@@ -12,7 +12,8 @@ assets.  It never writes to the real ``Dist`` tree.
 
 Requires Python 3.9+ with PyYAML.  If actionlint is installed (or present at
 ``Build/tools/actionlint.exe``) it is used; otherwise a small static fallback
-validates the workflow structure and fails on any finding.
+validates the workflow structure and fails on any finding.  An existing
+``GH_TOKEN``/``GITHUB_TOKEN`` is used for GitHub API requests if present.
 """
 
 from __future__ import annotations
@@ -162,12 +163,17 @@ def lint_workflow(workflow: dict[str, Any]) -> str:
     return "static fallback (actionlint unavailable)"
 
 
-def github_json(url: str) -> dict[str, Any]:
+def github_headers() -> dict[str, str]:
+    """Use an existing token when present so rate limits do not block preflight."""
     headers = dict(HTTP_HEADERS)
-    token = os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = "Bearer %s" % token
-    request = urllib.request.Request(url, headers=headers)
+    return headers
+
+
+def github_json(url: str) -> dict[str, Any]:
+    request = urllib.request.Request(url, headers=github_headers())
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -181,7 +187,7 @@ def github_json(url: str) -> dict[str, Any]:
 
 
 def raw_text(url: str) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": HTTP_HEADERS["User-Agent"]})
+    request = urllib.request.Request(url, headers=github_headers())
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             return response.read().decode("utf-8")
