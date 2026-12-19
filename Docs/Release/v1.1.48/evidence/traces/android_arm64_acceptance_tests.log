@@ -1,0 +1,31 @@
+# Vertragstests geschaerfter ARM64-Abnahmecheck
+Zeitpunkt: 2026-12-19 13:45:43    
+$ python -m unittest Tools.test_check_android_arm64_device -v
+test_crash_buffer_anr_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_crash_buffer_anr_fails) ... ok
+test_crash_in_logcat_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_crash_in_logcat_fails) ... ok
+test_foreground_lost_during_window_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_foreground_lost_during_window_fails) ... ok
+test_full_pass_requires_version_hash_start_foreground_and_no_crash (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_full_pass_requires_version_hash_start_foreground_and_no_crash) ... ok
+test_full_pass_with_local_apk_identity (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_full_pass_with_local_apk_identity) ... ok
+test_hash_mismatch_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_hash_mismatch_fails) ... ok
+test_hash_query_failure_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_hash_query_failure_fails) ... ok
+test_installed_detection_alone_never_passes (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_installed_detection_alone_never_passes) ... ok
+test_local_apk_version_mismatch_fails_before_launch (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_local_apk_version_mismatch_fails_before_launch) ... ok
+test_missing_app_is_not_installed (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_missing_app_is_not_installed) ... ok
+test_no_device_is_blocked_not_pass (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_no_device_is_blocked_not_pass) ... ok
+test_not_foreground_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_not_foreground_fails) ... ok
+test_old_installed_version_is_mismatch_and_not_launched (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_old_installed_version_is_mismatch_and_not_launched) ... ok
+test_pid_change_during_window_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_pid_change_during_window_fails) ... ok
+test_start_failure_blocks_pass (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_start_failure_blocks_pass) ... ok
+test_wrong_installed_abi_fails (Tools.test_check_android_arm64_device.AcceptanceGateTests.test_wrong_installed_abi_fails) ... ok
+test_classify_rejects_translated_emulator_and_accepts_hardware (Tools.test_check_android_arm64_device.ParseTests.test_classify_rejects_translated_emulator_and_accepts_hardware) ... ok
+test_find_crash_hits_detects_package_anr (Tools.test_check_android_arm64_device.ParseTests.test_find_crash_hits_detects_package_anr) ... ok
+test_find_crash_hits_ignores_other_packages (Tools.test_check_android_arm64_device.ParseTests.test_find_crash_hits_ignores_other_packages) ... ok
+test_parse_am_start (Tools.test_check_android_arm64_device.ParseTests.test_parse_am_start) ... ok
+test_parse_foreground (Tools.test_check_android_arm64_device.ParseTests.test_parse_foreground) ... ok
+test_parse_package_info (Tools.test_check_android_arm64_device.ParseTests.test_parse_package_info) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.141s
+
+OK
+exit_code=0

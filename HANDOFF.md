@@ -60,13 +60,18 @@ Kandidatenlaufs weichen leicht ab und stehen in den Build-Logs. Details:
   --verify-only` → `RELEASE_ALL_OK  verified published release v1.1.48`.
 - **Gerät (Poco `f030379a`):** Die 1.1.48-APK wurde per `adb install -r`
   installiert (`Performing Streamed Install` / `Success`, Exit 0, 14 s). Der
-  vorherige `check_android_arm64_device.py`-Lauf war grün
-  (`ANDROID_ARM64_ACCEPTANCE_OK`, Gerät `hardware-arm64`, APK 1.1.48 (65)
-  `861A…8CE6`), ist aber read-only und kein Installations-/Startnachweis.
-  Direkt nach der Installation war das Telefon nicht mehr am USB-Bus
-  (`adb devices -l` leer, PnP `Present=False`); Versionsabfrage nach der
-  Installation, App-Start und Testplan auf dem Gerät stehen daher aus. Details,
-  Blocker und exakte Befehle:
+  frühere read-only `check_android_arm64_device.py`-Lauf vor der Installation
+  war grün (`ANDROID_ARM64_ACCEPTANCE_OK`, Gerät `hardware-arm64`, APK 1.1.48
+  (65) `861A…8CE6`), belegte aber nur Gerät und APK-Datei. Das Skript ist jetzt
+  der vollständige Abnahmecheck: lokale APK, installierte Version 1.1.48/65/ABI,
+  installierter APK-Hash, `am force-stop` + `am start -W`, 15 s stabiler
+  Vordergrund und kein Crash/ANR; sonst Exit 1 mit differenziertem Urteil. 22
+  Vertragstests sind grün; der reale Lauf ohne Gerät endete mit
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (Exit 1). Direkt nach der Installation war
+  das Telefon nicht mehr am USB-Bus (`adb devices -l` leer, PnP
+  `Present=False`, `adb connect 192.168.1.157:5555` abgelehnt);
+  Versionsabfrage nach der Installation, APK-Hash, App-Start und Testplan auf
+  dem Gerät stehen daher aus. Details, Blocker und exakte Befehle:
   [Android-Geräteprüfung 1.1.48](Docs/evidence/android-device-20261219/INDEX.md)
   und Abschnitt „Android-ARM64-Geräteprüfung 1.1.48“ unten.
 - **Speicher:** 130 Altdateien nach GitHub-Abgleich (Name, Größe, SHA-256)
@@ -112,12 +117,14 @@ Kandidatenlaufs weichen leicht ab und stehen in den Build-Logs. Details:
   echten Geräten, Leistung/Thermik am Telefon, In-App-Update auf physischem
   Gerät, hörbare Audio-/Barrierefreiheitsabnahme, vollständige Geräte- und
   Sichtprüfung am Telefon). Die 1.1.48-APK ist installiert (`Success`); nach
-  dem USB-Verlust des Telefons fehlen Versionsbestätigung, App-Start und der
-  Testplan auf dem Gerät.
+  dem USB-Verlust des Telefons fehlen nur noch der Geräteanschluss sowie
+  Versionsbestätigung, APK-Hash, App-Start und der Testplan/Sichtprüfung auf
+  dem Gerät (geschärfter Check und 22 Vertragstests grün; Lauf ohne Gerät
+  korrekt `ANDROID_ARM64_ACCEPTANCE_BLOCKED`).
 
 ## Android-ARM64-Geräteprüfung 1.1.48 (19. Dezember 2026)
 
-Stand 19. Dezember 2026, 13:24 MEZ. Telefon: Poco `f030379a` (Modell
+Stand 19. Dezember 2026, 13:45 MEZ. Telefon: Poco `f030379a` (Modell
 `24117RK2CG`, Android 17 / API 37, ABI `arm64-v8a`, kein Emulator, kein
 Native-Bridge). APK: `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`
 (323.181.171 Bytes, SHA-256
@@ -126,54 +133,76 @@ Vollständige Belege: [Docs/evidence/android-device-20261219/INDEX.md](Docs/evid
 
 - **Ausgangsstand:** 1.1.46 (`versionCode=63`, `primaryCpuAbi=arm64-v8a`,
   `firstInstallTime=2026-12-09 19:53:40`, `lastUpdateTime=2026-12-19 00:48:49`).
-- **Geräte-/APK-Check vor Installation:**
+- **Historischer Geräte-/APK-Check vor Installation (alter read-only
+  Skriptstand):**
   `python Tools/check_android_arm64_device.py --apk
   Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk --json
   Build/android_1.1.48_device/device_check_pre.json` → Exit 0,
   `PASS f030379a: hardware-arm64`, `PASS apk: de.wiesbadensurvivors.ws2 1.1.48
   (65) minSdk=26 targetSdk=36 native=arm64-v8a 323181171 bytes
-  sha256=861A…8CE6`, `ANDROID_ARM64_ACCEPTANCE_OK`. Der Check ist read-only:
-  er belegt Gerät und APK-Datei, nicht Installation oder Start.
+  sha256=861A…8CE6`, `ANDROID_ARM64_ACCEPTANCE_OK`. Der damalige Check belegte
+  nur Gerät und APK-Datei, nicht Installation oder Start; er ist nach dem
+  geschärften Skriptstand kein Abnahmebeleg.
 - **Installation:** `adb -s f030379a install -r
   Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` → `Performing Streamed
   Install` / `Success`, Exit 0, 14 s
   ([install_1.1.48.txt](Docs/evidence/android-device-20261219/install_1.1.48.txt)).
+- **Geschärfter Abnahmecheck (aktueller Skriptstand):**
+  `Tools/check_android_arm64_device.py` verlangt jetzt standardmäßig die
+  veröffentlichte 1.1.48-APK und prüft lokale APK-Identität, installierte
+  `versionName=1.1.48`/`versionCode=65`/`primaryCpuAbi=arm64-v8a`, den
+  installierten APK-SHA256 (`pm path` + `sha256sum`), `am force-stop`,
+  `logcat -c`, `am start -W` (`Status: ok`, Startzeitpunkt/Aktivität), 15 s
+  stabilen Vordergrund mit gleichem PID und kein `FATAL EXCEPTION`/ANR im
+  Fenster. Ohne diese Nachweise oder ohne Gerät endet es mit Exit 1 und
+  differenziertem `ANDROID_ARM64_ACCEPTANCE_*`-Urteil. 22 Vertragstests in
+  `Tools/test_check_android_arm64_device.py` sind grün (Exit 0). Der reale Lauf
+  ohne Gerät am 19. Dezember 2026, 13:45 MEZ lieferte lokale APK-Identität
+  `PASS`, dann `ANDROID_ARM64_ACCEPTANCE_BLOCKED` und Exit 1. `check_poco_qa.py`
+  bleibt ein QA-Paar-/Paket-Erhalt-Teilziel ohne Versions-/Start-/Crash-Prüfung.
+  Belege:
+  [acceptance_no_device_1.1.48.txt](Docs/evidence/android-device-20261219/acceptance_no_device_1.1.48.txt),
+  [acceptance_no_device_1.1.48.json](Docs/evidence/android-device-20261219/acceptance_no_device_1.1.48.json),
+  [acceptance_tests_1.1.48.txt](Docs/evidence/android-device-20261219/acceptance_tests_1.1.48.txt).
 - **Blocker nach Installation:** Unmittelbar danach war `f030379a` nicht mehr
   am USB-Bus (`adb devices -l` leer; Windows-PnP `Present=False` für
   `USB\VID_2717&PID_FF48\F030379A` und `VID_18D1&PID_4E11\F030379A`; Poco per
   WLAN `192.168.1.157` pingbar, `adb connect 192.168.1.157:5555` abgelehnt;
-  ADB-Server-Neustart und 45 s Polling halfen nicht). Ein erneuter
-  `check_android_arm64_device.py`-Lauf meldete
-  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (leere Geräteliste; Skriptfehler
-  ausgeschlossen). Damit ist `versionName=1.1.48` auf dem Gerät **nicht**
-  per adb belegt, obwohl der Installationsbefehl `Success` meldete; App-Start
-  und Testplan liefen nicht. Belege:
+  ADB-Server-Neustart und 45 s Polling halfen nicht; Watcher bis 13:31 ohne
+  Gerät, erneute Anschlussversuche um 13:33, 13:43 und 13:45 ohne Gerät;
+  [reconnect_attempts_1.1.48.txt](Docs/evidence/android-device-20261219/reconnect_attempts_1.1.48.txt)).
+  Damit ist `versionName=1.1.48` auf dem Gerät **nicht** per adb belegt,
+  obwohl der Installationsbefehl `Success` meldete; APK-Hash, App-Start und
+  Testplan liefen nicht. Die früheren Blocker-Belege:
   [disconnect_1.1.48.txt](Docs/evidence/android-device-20261219/disconnect_1.1.48.txt),
   [device_check_after_disconnect_1.1.48.txt](Docs/evidence/android-device-20261219/device_check_after_disconnect_1.1.48.txt).
 - **Nächste Befehle nach erneutem USB-Verbinden und Entsperren:**
 
   ```bash
   ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
+  mkdir -p Build/android_1.1.48_device
   "$ADB" devices -l   # muss f030379a device zeigen
+  "$ADB" connect 192.168.1.157:5555   # optional erneut kabellos versuchen
   "$ADB" -s f030379a shell dumpsys package de.wiesbadensurvivors.ws2 \
-    | grep -E 'versionName|versionCode|primaryCpuAbi'
+    | grep -E 'versionName|versionCode|primaryCpuAbi' \
+    | tee Build/android_1.1.48_device/version.txt
   # Erwartet: versionName=1.1.48, versionCode=65, primaryCpuAbi=arm64-v8a
   # Falls noch 1.1.46: "$ADB" -s f030379a install -r Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk
+
   python Tools/check_android_arm64_device.py \
     --apk Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk \
-    --json Build/android_1.1.48_device/android-arm64-device-check.json
-  PKG_PATH=$("$ADB" -s f030379a shell pm path de.wiesbadensurvivors.ws2 | tr -d '\r' | sed 's/^package://')
-  "$ADB" -s f030379a shell "sha256sum '$PKG_PATH'"   # erwartet 861a92a1...8ce6
-  "$ADB" -s f030379a logcat -c
-  "$ADB" -s f030379a shell am start -W \
-    -n de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity \
-    | tee Build/android_1.1.48_device/start.txt
-  sleep 15
-  "$ADB" -s f030379a shell 'dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"'
+    --json Build/android_1.1.48_device/android-arm64-acceptance.json \
+    --logcat-out Build/android_1.1.48_device/acceptance-logcat.txt
+  # Exit 0 + ANDROID_ARM64_ACCEPTANCE_OK nur bei Version 1.1.48/65, ABI arm64-v8a,
+  # installiertem APK-Hash 861a92a1...8ce6, Status: ok, 15 s stabilem Vordergrund
+  # und keinem FATAL EXCEPTION/ANR im Fenster; sonst Exit 1 mit differenziertem Urteil.
+
+  # Zusatzbelege nach dem Lauf (App bleibt im Vordergrund):
+  "$ADB" -s f030379a shell 'dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"' \
+    | tee Build/android_1.1.48_device/activity.txt
   "$ADB" -s f030379a exec-out screencap -p > Build/android_1.1.48_device/title.png
-  "$ADB" -s f030379a logcat -d -v threadtime > Build/android_1.1.48_device/logcat.txt
   grep -E 'FATAL EXCEPTION|ANR in|WS2 PERF|LAN |UPL Init' \
-    Build/android_1.1.48_device/logcat.txt > Build/android_1.1.48_device/logcat_filtered.txt
+    Build/android_1.1.48_device/acceptance-logcat.txt > Build/android_1.1.48_device/logcat_filtered.txt
   ```
 
 - **Verbleibende manuelle Sichtprüfung auf dem Telefon:** Nach dem Start

@@ -75,8 +75,13 @@ war erfolgreich.
   Kontrast-/Blitzprüfung im Gefecht stehen noch aus.
 - **Geräte- und Sichtprüfung am Telefon:** Die 1.1.48-APK wurde auf dem Poco
   `f030379a` per `adb install -r` installiert (`Success`, Exit 0, 14 s). Der
-  vorherige read-only `check_android_arm64_device.py`-Lauf meldete
-  `ANDROID_ARM64_ACCEPTANCE_OK`; direkt nach der Installation war das Telefon
-  nicht mehr per USB/ADB verbunden. Versionsabfrage nach der Installation,
-  App-Start, Testplan und Sichtprüfung stehen daher aus; exakte Befehle und
-  Belege stehen in `Docs/evidence/android-device-20261219/INDEX.md`.
+  frühere read-only `check_android_arm64_device.py`-Lauf meldete
+  `ANDROID_ARM64_ACCEPTANCE_OK`, belegte aber nur Gerät und APK-Datei. Das
+  Skript ist jetzt der vollständige Abnahmecheck (Version 1.1.48/65,
+  APK-Hash, Kaltstart, stabiler Vordergrund, kein Crash/ANR; sonst Exit 1 mit
+  differenziertem Urteil); 22 Vertragstests sind grün, der reale Lauf ohne
+  Gerät endete mit `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (Exit 1). Direkt nach
+  der Installation war das Telefon nicht mehr per USB/ADB verbunden.
+  Versionsabfrage nach der Installation, App-Start, Hash-Nachweis, Testplan
+  und Sichtprüfung stehen daher aus; exakte Befehle und Belege stehen in
+  `Docs/evidence/android-device-20261219/INDEX.md`.

@@ -1,0 +1,9 @@
+# Android-ARM64-Abnahme 1.1.48 ohne Geraet (geschaerftes Skript)
+Zeitpunkt: 2026-12-19 13:45:41    
+$ python Tools/check_android_arm64_device.py --apk Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk --json Build/android_1.1.48_device/acceptance_no_device.json
+ANDROID_ARM64_DEVICE_CHECK adb=C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe
+PASS apk: de.wiesbadensurvivors.ws2 1.1.48 (65) minSdk=26 targetSdk=36 native=arm64-v8a 323181171 bytes sha256=861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6
+FAIL target: no physical ARM64 device attached (adb devices returned 0 device(s))
+INFO next: connect/unlock the physical ARM64 phone over USB and verify it with 'adb devices -l'
+ANDROID_ARM64_ACCEPTANCE_BLOCKED
+exit_code=1

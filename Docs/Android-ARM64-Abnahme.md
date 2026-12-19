@@ -7,21 +7,83 @@ Paket- und Teststand steht in der [Übergabe](../HANDOFF.md).
 
 **Stand 1.1.48 (19. Dezember 2026):** Die Installation der 1.1.48-APK per
 `adb install -r` auf `f030379a` meldete `Success` (Exit 0, 14 s); direkt danach
-war das Gerät vom USB getrennt (`adb devices -l` leer, PnP `Present=False`).
-Der vorherige read-only `check_android_arm64_device.py`-Lauf war grün
-(`ANDROID_ARM64_ACCEPTANCE_OK`), ist aber kein Installations-/Startnachweis.
+war das Gerät vom USB getrennt (`adb devices -l` leer, PnP `Present=False`,
+`adb connect 192.168.1.157:5555` abgelehnt). Der frühere read-only
+`check_android_arm64_device.py`-Lauf war grün (`ANDROID_ARM64_ACCEPTANCE_OK`),
+ist aber kein Installations-/Startnachweis. Das Skript wurde geschärft und
+meldet ohne die vollständige Nachweiskette nie mehr PASS (siehe unten).
 Ergebnisse, Blocker und die exakten Befehle für die verbleibende Geräte- und
 Sichtprüfung stehen in
 [Docs/evidence/android-device-20261219/INDEX.md](../evidence/android-device-20261219/INDEX.md).
 Die Abschnitte unten beschreiben den früheren 1.0.0-Brandmauer-Testplan.
+
+## Aktueller Abnahmecheck 1.1.48 (geschärft, 19. Dezember 2026)
+
+`python Tools/check_android_arm64_device.py` ist der einzige vollständige
+physische ARM64-Abnahmecheck. Er erwartet standardmäßig
+`Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` mit `versionName=1.1.48`,
+`versionCode=65`, `native=arm64-v8a` und SHA-256
+`861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6`.
+
+Ein Lauf endet nur dann mit `ANDROID_ARM64_ACCEPTANCE_OK` (Exit 0), wenn alle
+Nachweise real vorliegen:
+
+1. physisches, nicht übersetztes `arm64-v8a`-Gerät (kein Emulator, keine
+   NDK-/Houdini-Translation; mehrere Geräte brauchen `--serial`),
+2. lokale APK-Identität stimmt (Paket, Version 1.1.48/65, `arm64-v8a`,
+   minSdk 26, targetSdk 36, Größe, SHA-256),
+3. `dumpsys package de.wiesbadensurvivors.ws2` meldet `versionName=1.1.48`,
+   `versionCode=65`, `primaryCpuAbi=arm64-v8a`,
+4. `pm path` + `sha256sum` auf dem Gerät liefern denselben APK-Hash wie die
+   veröffentlichte 1.1.48-APK (ohne Vergleichshash kein PASS:
+   `ANDROID_ARM64_ACCEPTANCE_HASH_NOT_VERIFIED`),
+5. `am force-stop`, `logcat -c`, `am start -W -n
+de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity` liefern
+   `Status: ok`; Startzeitpunkt und Aktivität werden ins JSON geschrieben,
+6. die App bleibt im 15-Sekunden-Fenster (Standard, `--observe-seconds`,
+   alle 2 s abgefragt) durchgehend im Vordergrund (`topResumedActivity` bzw.
+   `mResumedActivity`) und der PID bleibt gleich,
+7. Logcat und Crash-Buffer enthalten im Fenster kein `FATAL EXCEPTION` und
+   kein `ANR in de.wiesbadensurvivors.ws2`.
+
+Differenzierte Urteile (jeder Nicht-OK-Fall endet mit Exit 1, nie mit PASS):
+`ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein physisches Gerät, mehrere Geräte ohne
+`--serial`, Wunsch-Serial fehlt), `..._EMULATOR_ONLY`, `..._APK_FAILED`,
+`..._APP_NOT_INSTALLED`, `..._VERSION_MISMATCH`, `..._ABI_MISMATCH`,
+`..._HASH_FAILED`, `..._HASH_MISMATCH`, `..._HASH_NOT_VERIFIED`,
+`..._DEVICE_QUERY_FAILED`, `..._LOGCAT_FAILED`, `..._START_FAILED`,
+`..._NOT_FOREGROUND`, `..._NOT_STABLE`, `..._CRASH_DETECTED`,
+`..._CRASH_CHECK_FAILED`. Eine reine Geräte-Detection oder ein grüner
+APK-Dateicheck ergibt nie `ANDROID_ARM64_ACCEPTANCE_OK`.
+
+Weitere Skripte decken nur Teilziele ab und tragen **nicht** die volle
+ARM64-Abnahme:
+
+| Skript | Prüft | Trägt volle Abnahme? |
+| --- | --- | --- |
+| `Tools/check_android_arm64_device.py` | Gerät, APK, installierte Version/ABI, APK-Hash, Kaltstart, Vordergrund, Crash/ANR | **Ja**, nur `ANDROID_ARM64_ACCEPTANCE_OK` bei Exit 0 |
+| `Tools/test_check_android_arm64_device.py` | 22 Vertragstests für Parsing, Klassifikation, PASS-Kette und Fehlerpfade | Nein, Host-Test |
+| `Tools/check_poco_qa.py` | QA-Receipt und Paket-Erhalt/Hashes von stabilem und QA-Paket | Nein: prüft keine stabile Version, keinen Start, keinen Vordergrund und kein Crash-/ANR-Fenster; kein QA-Receipt vorhanden |
+| `Tools/check_android_release.py` | Host-Gate für die APK-Datei (Version, ABI, Signatur, Fingerprint) | Nein: kein Gerätezugriff, kein Start |
+
+Reale Belege vom 19. Dezember 2026: 22 Vertragstests OK
+(`acceptance_tests_1.1.48.txt`), realer Lauf gegen das getrennte Poco
+`f030379a` endet mit `ANDROID_ARM64_ACCEPTANCE_BLOCKED` und Exit 1
+(`acceptance_no_device_1.1.48.txt`/`.json`), APK-Identität dabei PASS;
+Installation der APK zuvor `Success` (Exit 0, 14 s). Alle Dateien liegen unter
+[Docs/evidence/android-device-20261219/](../evidence/android-device-20261219/INDEX.md).
+Es fehlen nur noch der physische Geräteanschluss und die manuelle
+Sichtprüfung; die exakten Befehle stehen im Evidenzdokument und in
+[HANDOFF.md](../HANDOFF.md).
 
 ## Früherer Prüfstand der eigenständigen 1.0.0-Brandmauer
 
 Stand 8. Dezember 2026. Dieses Dokument beantwortet eine Frage: **steht auf
 diesem Rechner ein echtes ARM64-Gerät oder ein belastbarer Emulator für die
 Abnahme der Android-ARM64-APK bereit?** Es ändert keine APK, baut nichts und
-installiert nichts. Die Prüfung ist mit
-`python Tools/check_android_arm64_device.py` wiederholbar.
+installiert nichts. Der damalige read-only Detection-Check ist durch den
+vollständigen Abnahmecheck oben ersetzt; seine historische Ausgabe bleibt zur
+Einordnung stehen.
 
 ### Ergebnis beim damaligen Stand
 
@@ -70,12 +132,13 @@ INFO smoke only (NDK translation, not an ARM64 acceptance run): emulator-5554
 ANDROID_ARM64_ACCEPTANCE_BLOCKED
 ```
 
-Exit 0 bedeutet `ANDROID_ARM64_ACCEPTANCE_OK` (Hardware) oder
+Damaliger Skriptstand (vor der Schärfung am 19. Dezember 2026): Exit 0
+bedeutete `ANDROID_ARM64_ACCEPTANCE_OK` (Hardware) oder
 `ANDROID_ARM64_ACCEPTANCE_EMULATOR_ONLY` (echtes ARM64-Image auf ARM64-Host,
-nur funktional). Exit 1 bedeutet `ANDROID_ARM64_ACCEPTANCE_BLOCKED` oder –
-wenn `--apk` gesetzt ist und die Identität nicht stimmt –
-`ANDROID_ARM64_ACCEPTANCE_APK_FAILED`. Ohne APK-Prüfung `--apk none` setzen;
-das Geräteurteil bleibt dann eigenständig.
+nur funktional), ohne Installation oder Start zu prüfen. Das ist ausdrücklich
+kein Abnahmebeleg mehr. Heute gilt die Urteilstabelle im Abschnitt „Aktueller
+Abnahmecheck 1.1.48“; `ANDROID_ARM64_ACCEPTANCE_OK` gibt es nur mit
+vollständiger Nachweiskette und Exit 0, Emulatoren enden mit Exit 1.
 
 ## 2. Warum der laufende Emulator keine ARM64-Abnahme trägt
 
@@ -138,8 +201,9 @@ arm64 mit KVM) wäre der einzige Emulator-Fallback; er ist hier nicht vorhanden.
 - Android 8.0 oder neuer (minSdk 26), `arm64-v8a`, USB-Debugging aktiv.
 - Kabel mit Datenleitung, `adb devices -l` zeigt das Gerät als `device`, nicht
   `unauthorized`.
-- `python Tools/check_android_arm64_device.py` meldet
-  `ANDROID_ARM64_ACCEPTANCE_OK` und das Gerät als `hardware-arm64`.
+- `python Tools/check_android_arm64_device.py` meldet nur nach vollständiger
+  Nachweiskette (Version, Hash, Start, Vordergrund, kein Crash/ANR)
+  `ANDROID_ARM64_ACCEPTANCE_OK`; ein Gerätefund allein genügt nicht.
 
 ### 5.2 APK unverändert prüfen (kein Neubau)
 
@@ -403,8 +467,9 @@ Auch nach bestandenem Testplan A bleibt offen:
 ## 9. Nächster Schritt
 
 1. ARM64-Telefon anschließen, USB-Debugging erlauben.
-2. `python Tools/check_android_arm64_device.py --json Build/android-arm64-device-check.json`
-   muss `ANDROID_ARM64_ACCEPTANCE_OK` melden.
+2. `python Tools/check_android_arm64_device.py --apk Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk --json Build/android-arm64-device-check.json`
+   muss die vollständige Nachweiskette (Version, Hash, Start, Vordergrund,
+   kein Crash/ANR) mit `ANDROID_ARM64_ACCEPTANCE_OK` bestätigen.
 3. Testplan A ab 5.3 ausführen, Belege unter `Build/android-arm64-<YYYYMMDD>/`
    sammeln.
 4. Erst danach in `Docs/Release-1.0.0-Brandmauer.md` und
@@ -416,4 +481,4 @@ Auch nach bestandenem Testplan A bleibt offen:
 - [Buildumgebung UE 5.9](BUILD-UE59.md)
 - [LAN-Abnahme](LAN_VALIDATION_RUNBOOK.md) · [LAN-Stabilität](LAN_RESILIENCE_RESULTS.md)
 - [Release 1.0.0-Brandmauer](Release-1.0.0-Brandmauer.md) · [Paketstatus](../Mods/Brandmauer/Release/status.md)
-- Prüfwerkzeug: `Tools/check_android_arm64_device.py` (read-only)
+- Prüfwerkzeug: `Tools/check_android_arm64_device.py` (vollständiger Abnahmecheck; startet die installierte App und verändert sonst keine Dateien)

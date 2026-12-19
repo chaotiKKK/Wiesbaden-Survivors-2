@@ -1,4 +1,12 @@
-"""Read-only package and installed-identity checks for physical Windows and Poco QA."""
+"""Read-only QA-pair receipt and installed-package preservation sub-check.
+
+This is NOT the full Android ARM64 acceptance gate. It verifies a Windows/
+Android-QA receipt, the QA package version code and the installed APK hashes of
+the stable and QA packages. It does not verify the stable app's installed
+versionName/versionCode, start it, observe its foreground activity or check
+logcat for crashes/ANRs. Use ``Tools/check_android_arm64_device.py`` for the
+full physical ARM64 acceptance run.
+"""
 
 from __future__ import annotations
 

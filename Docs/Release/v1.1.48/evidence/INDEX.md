@@ -128,15 +128,24 @@ Die Build- und Simulationsbelege stammen aus dem lokalen Kandidatenlauf; seine
   `release_all.py --version 1.1.48 --android-out C:/WS2-Android-1.1.48
   --verify-only` → Exit 0, `RELEASE_ALL_OK  verified published release
   v1.1.48` (neun Assets, Größen, SHA-256, Sidecars und APK-v2-Signatur).
-- [Geräteprüfung](traces/android_arm64_device.log): vor der Installation
-  `ANDROID_ARM64_ACCEPTANCE_OK` (`f030379a` hardware-arm64, APK 1.1.48 (65)
-  `861A…8CE6`); der read-only Check belegt nur Gerät und APK-Datei. Danach
-  [`adb install -r` → `Success`](traces/android_install_1.1.48.log) (Exit 0,
-  14 s); unmittelbar anschließend war das Gerät vom USB getrennt
+- [Geräteprüfung, alter read-only Lauf](traces/android_arm64_device.log): vor
+  der Installation `ANDROID_ARM64_ACCEPTANCE_OK` (`f030379a` hardware-arm64,
+  APK 1.1.48 (65) `861A…8CE6`); der damalige read-only Check belegte nur Gerät
+  und APK-Datei. Danach [`adb install -r` → `Success`](traces/android_install_1.1.48.log)
+  (Exit 0, 14 s); unmittelbar anschließend war das Gerät vom USB getrennt
   ([Blocker und Check danach](traces/android_device_post_disconnect.log),
-  [Watcher](traces/android_device_watch_1.1.48.log)). Versionsabfrage nach der
-  Installation, App-Start und Testplan auf dem Gerät stehen aus. Details und
-  exakte Befehle:
+  [Watcher](traces/android_device_watch_1.1.48.log),
+  [erneute Anschlussversuche 13:45](traces/android_device_reconnect_attempts.log)).
+- [Geschärfter ARM64-Abnahmecheck](traces/android_arm64_acceptance_no_device.log):
+  `Tools/check_android_arm64_device.py` verlangt jetzt Gerät, lokale APK,
+  installierte Version 1.1.48 (65)/ABI, installierten APK-SHA256, Kaltstart
+  (`am force-stop` + `am start -W`), 15 s stabilen Vordergrund und kein
+  Crash/ANR; sonst Exit 1 mit differenziertem Urteil. Realer Lauf ohne Gerät
+  am 19. Dezember 2026, 13:45 MEZ: APK-Identität PASS, dann
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (Exit 1; kein PASS).
+  [22 Vertragstests OK](traces/android_arm64_acceptance_tests.log).
+  Versionsabfrage nach der Installation, APK-Hash, App-Start und Testplan auf
+  dem Gerät stehen aus. Details und exakte Befehle:
   [Android-Geräteprüfung 1.1.48](../../../evidence/android-device-20261219/INDEX.md).
 - [Diff-Check](traces/git_diff_check.log): `git diff --check` → Exit 0,
   keine Whitespace-Fehler im aktuellen Release-Doku- und Evidence-Stand.
@@ -154,9 +163,12 @@ Die Build- und Simulationsbelege stammen aus dem lokalen Kandidatenlauf; seine
 Die vollständige Abnahme auf dem physischen ARM64-Telefon wurde nicht
 ausgeführt. Die 1.1.48-APK wurde per `adb install -r` installiert (`Success`,
 Exit 0, 14 s); danach war `f030379a` nicht mehr am USB-Bus (`adb devices -l`
-leer). Ein erneuter `check_android_arm64_device.py`-Lauf meldete
-`ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein Gerät). Offen sind die
-Versionsabfrage nach der Installation, App-Start, Testplan und Sichtprüfung;
-Details und exakte Befehle stehen in
+leer; erneute `adb connect`-Versuche bis 13:45 MEZ abgelehnt, Telefon im WLAN
+per Ping erreichbar). Der geschärfte `check_android_arm64_device.py`-Lauf
+meldete ohne Gerät real `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (Exit 1) und kann
+ohne Version/Code/Hash/Start/Vordergrund/Crash-Nachweis nie PASS melden; 22
+Vertragstests sind grün. Offen sind nur der physische Geräteanschluss sowie
+Versionsabfrage, APK-Hash, App-Start, Testplan und Sichtprüfung auf dem
+Telefon; Details und exakte Befehle stehen in
 [Docs/evidence/android-device-20261219/INDEX.md](../../../evidence/android-device-20261219/INDEX.md)
 und in [Docs/Release-1.1.48.md](../../Release-1.1.48.md).

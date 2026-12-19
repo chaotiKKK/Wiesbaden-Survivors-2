@@ -1,0 +1,15 @@
+# Erneuter Anschlussversuch Poco f030379a
+Zeitpunkt: 2026-12-19 13:45:44    
+$ "$ADB" devices -l
+List of devices attached
+
+$ "$ADB" connect 192.168.1.157:5555
+cannot connect to 192.168.1.157:5555: Es konnte keine Verbindung hergestellt werden, da der Zielcomputer die Verbindung verweigerte. (10061)
+connect_exit=0
+$ ping -n 1 192.168.1.157
+    Pakete: Gesendet = 1, Empfangen = 1, Verloren = 0
+    (0% Verlust),
+Ca. Zeitangaben in Millisek.:
+    Minimum = 15ms, Maximum = 15ms, Mittelwert = 15ms
+$ Windows PnP PresentOnly VID_2717/VID_18D1
+pnp_done

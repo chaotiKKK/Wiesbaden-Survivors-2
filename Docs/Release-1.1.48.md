@@ -148,15 +148,22 @@ Update-Simulation liefen auf `C:`.
 - Python: Gesamtsuite `Ran 318 tests in 48.595s`, `OK (skipped=2)`;
   Release-Flow-Suite `Ran 86 tests in 9.384s`, OK, davon `ReleaseAllTests`
   29 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK.
-- Gerät: `check_android_arm64_device.py` vor der Installation →
-  `ANDROID_ARM64_ACCEPTANCE_OK` (`PASS f030379a: hardware-arm64`, `PASS apk:
-  de.wiesbadensurvivors.ws2 1.1.48 (65) ... sha256=861A…8CE6`); read-only,
-  kein Installations-/Startnachweis. `adb -s f030379a install -r
+- Gerät: `adb -s f030379a install -r
   Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` → `Success` (Exit 0,
   14 s). Direkt danach war das Telefon nicht mehr per USB/ADB verbunden
-  (`adb devices -l` leer, PnP `Present=False`); Versionsabfrage nach der
-  Installation, App-Start und Testplan auf dem Gerät stehen deshalb aus.
-  Belege und exakte Befehle:
+  (`adb devices -l` leer, PnP `Present=False`, `adb connect` abgelehnt);
+  Versionsabfrage nach der Installation, App-Start und Testplan auf dem Gerät
+  stehen deshalb aus. Der vor der Installation dokumentierte
+  `ANDROID_ARM64_ACCEPTANCE_OK`-Lauf stammte vom früheren read-only
+  Skriptstand und belegte nur Gerät und APK-Datei. Das Skript wurde geschärft:
+  Es prüft jetzt zusätzlich lokale APK-Identität, installierte
+  Version/Code/ABI, installierten APK-SHA256, realen Kaltstart,
+  15-Sekunden-Vordergrundfenster und Crash-/ANR-Freiheit; ohne diese Nachweise
+  oder ohne Gerät endet es mit Exit 1 und differenziertem Urteil. 22
+  Vertragstests in `Tools/test_check_android_arm64_device.py` sind grün. Der
+  reale Lauf ohne Gerät am 19. Dezember 2026, 13:45 MEZ endete mit
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (Exit 1, APK-Identität PASS). Belege und
+  exakte Befehle:
   [Android-Geräteprüfung 1.1.48](evidence/android-device-20261219/INDEX.md).
 - Abschlussgates: `package_windows_release.py --version 1.1.48 --check-docs` →
   `DOC_ARTIFACTS_OK`, `check_android_release.py --version 1.1.48` →
@@ -169,24 +176,44 @@ Update-Simulation liefen auf `C:`.
 Die 1.1.48-APK wurde auf dem Poco `f030379a` (Modell `24117RK2CG`, Android
 17/API 37, `arm64-v8a`) per `adb -s f030379a install -r
 Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` installiert; die Ausgabe
-war `Performing Streamed Install` / `Success` (Exit 0, 14 s). Der vorherige
-`check_android_arm64_device.py`-Lauf meldete `ANDROID_ARM64_ACCEPTANCE_OK`
-(`PASS f030379a: hardware-arm64`, `PASS apk: ... 1.1.48 (65) ... sha256=861A…8CE6`)
-und ist read-only, also kein Nachweis für Installation oder Start.
+war `Performing Streamed Install` / `Success` (Exit 0, 14 s). Der frühere
+read-only `check_android_arm64_device.py`-Lauf vor der Installation meldete
+zwar `ANDROID_ARM64_ACCEPTANCE_OK` (`PASS f030379a: hardware-arm64`, `PASS apk:
+... 1.1.48 (65) ... sha256=861A…8CE6`), belegte aber nur Gerät und APK-Datei
+und nicht Installation oder Start. Dieses Nachweis-Defizit ist behoben.
+
+Der aktuelle `Tools/check_android_arm64_device.py` ist der vollständige
+Abnahmecheck und meldet `ANDROID_ARM64_ACCEPTANCE_OK` (Exit 0) nur noch bei:
+physischem, nicht übersetztem ARM64-Gerät; passender lokaler APK und
+installierter `versionName=1.1.48`/`versionCode=65`/`primaryCpuAbi=arm64-v8a`;
+passendem installiertem APK-SHA256; erfolgreichem `am force-stop` + `am start
+-W` (`Status: ok`) und stabilem Vordergrundfenster (15 s) ohne
+`FATAL EXCEPTION`/ANR. Ohne Gerät, mit falscher Version, falschem Hash,
+Startfehler, Vordergrundverlust oder Crash endet er mit Exit 1 und einem
+differenzierten `ANDROID_ARM64_ACCEPTANCE_*`-Urteil. `Tools/check_poco_qa.py`
+bleibt ausdrücklich ein QA-Paar-/Paket-Erhalt-Teilziel ohne Start- und
+Vordergrundprüfung. 22 Vertragstests in
+`Tools/test_check_android_arm64_device.py` decken PASS- und Fehlerpfade ab.
 
 Unmittelbar nach der Installation war `f030379a` nicht mehr am USB-Bus:
 `adb devices -l` war leer, Windows-PnP führte das Gerät nur noch als
 `Present=False`, `adb connect 192.168.1.157:5555` wurde abgelehnt und ein
-erneuter Geräte-Check meldete `ANDROID_ARM64_ACCEPTANCE_BLOCKED`. Somit ist
-`versionName=1.1.48` auf dem Gerät derzeit nicht per adb belegt; App-Start,
-Touch-/Solo-Prüfung, 10-Minuten-Lauf, LAN und Sichtprüfung stehen aus.
-Belege: [Android-Geräteprüfung 1.1.48](evidence/android-device-20261219/INDEX.md).
+erneuter Check meldete `ANDROID_ARM64_ACCEPTANCE_BLOCKED`. Erneute
+Anschlussversuche um 13:33, 13:43 und 13:45 MEZ blieben ohne Gerät (Telefon
+per Ping erreichbar; PnP ohne VID_2717/VID_18D1). Der reale Lauf des
+geschärften Skripts ohne Gerät am 19. Dezember 2026, 13:45 MEZ endete mit
+`ANDROID_ARM64_ACCEPTANCE_BLOCKED` (Exit 1; nur die lokale APK-Identität war
+PASS). Somit ist `versionName=1.1.48` auf dem Gerät derzeit nicht per adb
+belegt; App-Start, Hash-Nachweis am Gerät, Touch-/Solo-Prüfung,
+10-Minuten-Lauf, LAN und Sichtprüfung stehen aus. Belege:
+[Android-Geräteprüfung 1.1.48](evidence/android-device-20261219/INDEX.md).
 
 Nach erneutem USB-Verbinden und Entsperren die Befehle aus
 [HANDOFF.md](../HANDOFF.md#android-arm64-geräteprüfung-1148-19-dezember-2026)
-ausführen (Versionsabfrage, Geräte-/APK-Check, Hash des installierten APK,
-Start, Screenshot, Logcat). Es bleiben keine Host-Skriptfehler offen; der
-Blocker ist die physische USB-Trennung.
+ausführen (Versionsabfrage, geschärfter Abnahmecheck mit APK/Hash/Start/
+Vordergrund/Crash-Fenster, Screenshot, manuelle Sichtprüfung). Es bleiben keine
+Host-Skriptfehler offen; nur der physische Geräteanschluss und die manuelle
+Sichtprüfung stehen aus.
 
 ## Runner und Veröffentlichung
 
@@ -225,8 +252,12 @@ Offen und geräteabhängig bleiben die Punkte aus 1.1.47:
   Kontrast-/Blitzprüfung im Gefecht).
 - Geräte- und Sichtprüfung am Telefon: Die 1.1.48-APK wurde auf dem Poco
   `f030379a` per `adb install -r` installiert (`Success`, Exit 0, 14 s);
-  danach wurde das Telefon vom USB getrennt. Versionsabfrage nach der
-  Installation, App-Start und der Testplan auf dem Gerät stehen aus; die
-  exakten Befehle und die manuellen Sichtprüfungsschritte stehen in
+  danach wurde das Telefon vom USB getrennt. Der geschärfte
+  `check_android_arm64_device.py` verlangt für PASS jetzt Version 1.1.48/65,
+  APK-Hash, realen Start, stabilen Vordergrund und kein Crash/ANR und meldet
+  ohne Gerät korrekt `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (Exit 1; 22
+  Vertragstests grün). Versionsabfrage nach der Installation, App-Start,
+  Hash-Nachweis und der Testplan auf dem Gerät stehen noch aus; die exakten
+  Befehle und die manuellen Sichtprüfungsschritte stehen in
   [Docs/evidence/android-device-20261219/INDEX.md](evidence/android-device-20261219/INDEX.md)
   und in [HANDOFF.md](../HANDOFF.md).
