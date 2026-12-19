@@ -1,0 +1,101 @@
+# Progression und Shop: Prüfung der Formeln
+
+Dieses Werkzeug startet kein Unreal. Es simuliert die Kurve mit den
+gemessenen 68 Stufenkarten eines echten 20-Wellen-Laufs
+(Stufe 74, Gruppe C vom 10.12.). Gegner-HP folgt der
+aktuellen Formel inklusive Spät-Horden-Faktoren; Ankunftsraten kommen aus
+dem aktuellen Solo-Spawnplan (StandardRosterPicks, Bosswellen-Begleitung,
+autorisierte Packs). Ein echter Spiel-, Render-, Android- oder LAN-Test
+ist damit nicht belegt.
+
+## Aufbau der Kurve
+
+- Wiederholung: n-te Karte einer Eigenschaft = 0.72^(n-1), nie unter 30% des Katalogwerts.
+- Obergrenzen: Tempo 30 %, Angriffstempo 100 %, Schaden 150 %, Fernkampf 100 %, Krit 60 Punkte.
+- Stufenaufstieg: drei Karten, je eine aus Angriff, Verteidigung/Bewegung und Nutzen.
+- Shop: Ausrüstung kostet 6% mehr je Welle nach Welle 1.
+
+## Drei Builds nach 68 Karten
+
+| Build | Schaden % | Angriffstempo % | Tempo % | Leben |
+| --- | ---: | ---: | ---: | ---: |
+| balanced neu | 99 | 22 | 26 | 548 |
+| balanced alt | 113 | 30 | 40 | 548 |
+| damage neu | 111 | 35 | 0 | 548 |
+| damage alt | 153 | 70 | 0 | 548 |
+| mobility neu | 73 | 0 | 30 | 548 |
+| mobility alt | 73 | 0 | 120 | 548 |
+
+„alt“ ist die bisherige Regel (volle Menge, keine Grenze) auf derselben
+Kartenfolge. Sie zeigt den alten Ausreißer, nicht einen Spielstand.
+
+## Stehenbleiben, nur Stufenkarten und Startwaffe
+
+| Welle | Ankünfte/s | Quelle | Kills/s balanced | Kills/s damage | Kills/s mobility |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 1 | 1.85 | Spawnplan | 0.23 | 0.27 | 0.21 |
+| 2 | 2.24 | Spawnplan | 0.23 | 0.28 | 0.18 |
+| 3 | 2.53 | Spawnplan | 0.23 | 0.25 | 0.16 |
+| 8 | 5.25 | Spawnplan | 0.39 | 0.59 | 0.25 |
+| 13 | 7.08 | Spawnplan | 0.53 | 0.87 | 0.29 |
+| 20 | 1.70 | Spawnplan | 0.46 | 0.82 | 0.22 |
+
+Welle 20 ist eine Bosswelle: 153 Begleiter in 90 s.
+
+| Welle | Ankünfte/s | Kills/s damage, alte Regel |
+| ---: | ---: | ---: |
+| 3 | 2.53 | 0.25 |
+| 8 | 5.25 | 0.79 |
+| 13 | 7.08 | 1.70 |
+| 20 | 1.70 | 2.54 |
+
+## Verdienter Sieg: gemessene Ausrüstung (19 Käufe, 6 Waffen)
+
+Ankünfte Welle 20: 1.70/s, Ø Gegner-HP 412.
+
+| Build | Kills/s mit Ausrüstung |
+| --- | ---: |
+| balanced | 2.21 |
+| damage | 3.94 |
+| mobility | 1.04 |
+
+## Welle 1 bis 3
+
+| Prüfung | Wert |
+| --- | ---: |
+| Welle-1-Renner-TTK (Startpistole, 3 Karten) | balanced 3.83 s / damage 3.28 s / mobility 4.20 s (Grenze 5.0 s) |
+| Tod eines Welle-3-Stehers (3 Kontakte, 146 LP) | 2.4 s |
+| Kontaktschaden 3 s, 20 Hz / 60 Hz | 60.26 / 60.26 |
+| Schützen-Salven in 19 s, 20 Hz / 60 Hz | 10 / 10 |
+
+## Shop
+
+| Größe | Welle 1 | Welle 20 |
+| --- | ---: | ---: |
+| Ø Ausrüstungspreis | 60 | 128 |
+| Käufe für 6544 Restmaterial | 110 | 51 |
+
+## Verdrahtung im Spielcode
+
+- OK: Stufenkarten kommen aus WS2::Progression::LevelOffers
+- OK: das Brett kennt die Käufe des Spielers
+- OK: eine Karte zählt ihren Kauf
+- OK: der Stufenbonus nutzt dieselbe Grenze
+- OK: ApplyStat begrenzt jeden positiven Gewinn
+- OK: der Shop nimmt den Wellenpreis
+- OK: Nahkampf-Start bekommt fruehe passende Waffenangebote
+- OK: Proof-Bot fokussiert lebende Bosse
+- OK: die Abschwächung steht im Header
+
+## Ergebnis
+
+**PASS**: Kein Build überschreitet eine Obergrenze, Stehenbleiben räumt
+mit Stufenkarten allein keine Welle ab, die gemessene Ausrüstung gewinnt
+Welle 20, Welle 1 bleibt schnell, Welle 3 bestraft Stehen, 20 Hz und
+60 Hz liefern dasselbe, und der Shop ist ein Materialabfluss.
+
+Grenzen: berechnete Werte, keine Bewegung, kein Ausweichen, kein echter
+Einkauf, kein Bild, kein Android, kein LAN. Spielspaß ist damit nicht belegt.
+
+Report: D:\WS2-FamilyFriendsBeta-1.1.23\Build\progression-check.md
+EXIT=0

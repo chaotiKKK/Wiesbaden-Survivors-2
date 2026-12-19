@@ -1,3 +1,72 @@
+## Release 1.1.47 (18. Dezember 2026)
+
+Version 1.1.47 setzt die voll implementierbaren P1-Punkte aus
+[Docs/Naechste-Schritte-20261218.md](Docs/Naechste-Schritte-20261218.md) um:
+Audio (vollständige Sound-/Musikabdeckung und Lautstärkeregelung),
+Barrierefreiheit (Hochkontrast, Textskalierung, Beschriftungen, Touch-Ziele)
+sowie die ohne zweites Gerät prüfbare LAN-Beitritts-UX. Die geräteabhängigen
+Punkte (LAN mit zwei echten Geräten, Leistung/Thermik, In-App-Update am Gerät,
+hörbare Abnahme, Sichtprüfung am Telefon) bleiben ausdrücklich offen. Details:
+[Docs/Release-1.1.47.md](Docs/Release-1.1.47.md),
+[Release-Notizen 1.1.47](Docs/Release/v1.1.47/NOTIZEN.md),
+[Belege 1.1.47](Docs/Release/v1.1.47/evidence/INDEX.md).
+
+- **Version:** `ProjectVersion=1.1.47` / `Tag=v1.1.47`,
+  `VersionDisplayName=1.1.47` / `StoreVersion=64`, Eintrag `1.1.47` in
+  `WS2WhatsNew.cpp`. Keine neuen Binär-Assets; Waffen, Gegner und
+  Wellenkurven unverändert.
+- **Audio:** `ESfx::PerfectEvade` hat wieder Klangerzeugung im modernen Mixer
+  (3 Varianten, Peak 0,56). Nach Sieg/Niederlage läuft im Ergebnisbildschirm
+  `Hauptmenue_Abend_ueber_Wiesbaden` statt Stille (`ERecordedContext::Result`,
+  `TickRecordedMusic`); neue Tests `WS2.Audio.FullCoverage` (74 SFX, 6
+  Menütöne), `WS2.Audio.VolumeMix` (Mix, Clamping, Persistenz, Musik-Schalter)
+  und `WS2.Audio.RecordedMusicAssets` (7 Musikdateien). Lautstärkeregler
+  speichern sofort, haben Prozent-Beschriftungen und spielen beim Musik-Regler
+  eine Vorschau mit `MusicGain()` über `WS2MenuAudio::PlayWithGain`.
+- **Barrierefreiheit:** Unabhängiger persistierter Hochkontrast
+  (`KONTRAST · HOCH`) in `WS2InterfaceStyle` für Panels, Karten, Schaltflächen,
+  Rahmen und Textkonturen; Sehhilfe-Modus aktiviert ihn automatisch.
+  `ResetPreferences()` und `WS2VideoOptions::ResetAll` setzen alle
+  Lesbarkeitsoptionen zurück. Zugängliche Beschriftungen für Musik-Schalter,
+  Bewegungseffekt, Figuren-/Host-/LAN-Schaltflächen; Touch-Felder bleiben
+  selbst bei 85 % über 48 logischen Pixeln (Shop >64).
+- **LAN-UX:** `WS2LanLobbyRules.h` ergänzt `TrimJoinInput`,
+  `FormatLanHostLabel`, `FormatLanHostAccessibleLabel`,
+  `FormatLanHostHeading`, `LanSearchButtonLabel`, `FormatLocalLanHint`.
+  Host-Zeilen zeigen Arena-Anzeigenamen und Live-Zähler, der Suchknopf zeigt
+  `SUCHE LÄUFT …` und ist während der Suche gesperrt; leere Eingaben werden mit
+  Meldung und Hinweiston abgefangen; eigener LAN-Zugang (Code + Adresse),
+  Hinweistexte und größere Touch-Innenabstände stehen am Beitritt.
+- **Tests/Build:** Editor-Build `PASS`; Automation `Automation RunTests WS2`
+  → **161/161 `Success`**, 0 `Fail`, Exit 0 (`Build/automation_1.1.47.log`);
+  Python **287 Tests OK** (`skipped=1`); `check_lobby_ui.py`
+  `LOBBY_UI_CHECK_OK`; `check_touch_controls.py` OK; `weapon_balance --check`
+  PASS 48 Waffen/240 Stufen; `check_wave_balance.py` Exit 0;
+  Brandmauer-/Progression-Check OK; `check_android_arm64_device.py`
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein ARM64-Gerät angeschlossen);
+  `package_windows_release.py --version 1.1.47 --verify` PASS (33
+  Manifestdateien); `--check-docs` `DOC_ARTIFACTS_OK`;
+  `check_android_release.py --version 1.1.47` `ANDROID_ARTIFACT_OK`;
+  `check_release_workflow.py` Exit 0; `git diff --check` Exit 0.
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.47
+  --ue-root D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.47
+  --sim-work C:/WS2-Update-Sim-1.1.47 --zen-cache C:/WS2-Android-Zen-1.1.47
+  --stop-after-sim` → Exit 0, Shipping/Editor/BuildCookRun `PASS`,
+  `PASS Android BuildCookRun`, `Android package verified`, Delta 1.1.46 →
+  1.1.47 `PASS` (8 geändert, 0 entfernt, 452,9 MiB), Update-Simulation
+  1.1.46 → 1.1.47 `PASS`, `RELEASE_ALL_LOCAL_OK local steps passed for
+  v1.1.47 (not published)` (`Build/release_all_1.1.47.log`).
+- **Android/Gerät:** Die 1.1.47-APK (`323.178.899` Bytes, SHA-256
+  `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`,
+  Versionscode 64) wurde gebaut und signiert (v2) geprüft; ein neuer
+  Geräte- oder Sichtprüfungslauf war wegen fehlendem ARM64-Telefon nicht
+  möglich. Offen und geräteabhängig: LAN mit zwei echten Geräten,
+  Leistung/Thermik am Telefon, In-App-Update am Gerät, hörbare
+  Audio-/Barrierefreiheitsabnahme und Sichtprüfung am Telefon.
+- **Veröffentlicht:** mit Tag `v1.1.47`; Einzelheiten zu Upload, Assets und
+  GitHub-API-Belegen ergänzt der Doku-Nachtrag nach der Veröffentlichung
+  (`Docs/Release/v1.1.47/evidence/INDEX.md`).
+
 ## Release 1.1.46 (18. Dezember 2026)
 
 Version 1.1.46 setzt die höchstpriorisierten Punkte aus dem Projekt-Ranking

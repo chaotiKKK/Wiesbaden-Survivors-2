@@ -1,0 +1,12 @@
+Brandmauer mod static checks
+  heroes: ['brandmauer_afd', 'brandmauer_cdu']
+  weapons: ['brandmauer_ordnungsgewehr', 'brandmauer_schildstoss']
+  factions: ['afd', 'bsw', 'cdu', 'gruene', 'linke', 'spd']
+  enemies mapped: 28/28
+  new data file: 2351 bytes
+  existing logo textures: 6 files, 177467 bytes (already in v1.1.17)
+  field badges reuse /Engine/BasicShapes/Plane and M_WS2ArenaZoneOverlay; no new asset
+  weapon icons reuse T_WS2Starter_wrench/T_WS2Starter_sniper with color tint; no new icon asset
+
+OK: all checks passed
+EXIT=0

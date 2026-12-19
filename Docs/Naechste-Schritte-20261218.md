@@ -4,8 +4,11 @@ Grundlage: veröffentlichter Stand 1.1.45, Quelltext, automatisierte Tests,
 Dokumente und eine echte Geräteprüfung der 1.1.45-APK auf dem angeschlossenen
 ARM64-Telefon (Modell `24117RK2CG`, Android 17, 3200×1440, Adreno/Vulkan).
 Bewertet wurde nach Spielerwirkung, Häufigkeit, belegter Lücke sowie Aufwand
-und Risiko. Die Punkte 1 und 2 sind in 1.1.46 umgesetzt; die übrigen Punkte
-sind als nächste Runde geordnet.
+und Risiko. Die Punkte 1 und 2 sind in 1.1.46 umgesetzt. In 1.1.47 sind die
+voll implementierbaren P1-Teile aus Audio (Abdeckung + Lautstärkeregelung),
+Barrierefreiheit (Kontrast, Textskalierung, Beschriftungen, Touch-Ziele) und
+LAN-Beitritts-UX umgesetzt. Die verbleibenden Punkte sind geräteabhängig und
+unten ausdrücklich als offen markiert.
 
 ## Rangfolge
 
@@ -100,6 +103,45 @@ sind als nächste Runde geordnet.
   auf echten Geräten belegt sind. Die bestehenden sieben Arenen, 48 Waffen und
   Bossphasen bieten genug Umfang; die Lücke liegt derzeit in Abnahme und
   Bedienung, nicht in der Inhaltsmenge.
+
+## Umsetzung in 1.1.47 (18. Dezember 2026)
+
+- **Version 1.1.47, Android-Versionscode 64.** Keine neuen Binär-Assets;
+  Waffen, Gegner und Wellenkurven bleiben unverändert.
+- **Audio (P1 umgesetzt, hörbare Abnahme geräteabhängig):**
+  `ESfx::PerfectEvade` hat jetzt Klangerzeugung im modernen Mixer (vorher
+  stumm); nach Sieg/Niederlage läuft im Ergebnisbildschirm der ruhige
+  Menü-Track statt Stille (`ERecordedContext::Result`). Neue Tests prüfen
+  alle 74 SFX, 6 Menütöne, 7 Musikdateien sowie Lautstärke-Mix, Clamping,
+  Persistenz und den getrennten Musik-Schalter. Die Lautstärkeregler zeigen
+  zugängliche Prozentwerte, speichern sofort und geben beim Musik-Regler eine
+  Vorschau mit Musiklautstärke aus. Punkt 5 (Gehörtest auf Telefon, Laptop,
+  Kopfhörern) bleibt offen.
+- **Barrierefreiheit (P1 umgesetzt, Geräteabnahme offen):** Eigener
+  persistierter Hochkontrast (`KONTRAST · HOCH`) wirkt auf Schaltflächen,
+  Karten, Rahmen und Textkonturen und wird vom Sehhilfe-Modus automatisch
+  aktiviert. Schriftgröße (90–135 %, Sehhilfe 160 %), HUD-Größe (80–140 %) und
+  alle Lesbarkeitsoptionen werden beim Zurücksetzen vollständig erneuert.
+  Wichtige Menü-/Lobby-Schaltflächen haben zugängliche Beschriftungen;
+  Touch-Felder bleiben selbst bei 85 % über 48 logischen Pixeln (Shop >64).
+  Punkt 6 (echter Finger, Farbsehschwäche-Simulation, Kontrast im Gefecht)
+  bleibt offen.
+- **LAN-Beitritt (ohne zweites Gerät umgesetzt):** Gefundene Runden zeigen
+  Arena-Anzeigenamen, Live-Host-Zähler und `SUCHE LÄUFT …`; leere Eingaben
+  werden mit Meldung und Hinweiston abgefangen; eigener LAN-Zugang
+  (Code + Adresse) steht direkt am Beitritt, ebenso Hinweistext und größere
+  Touch-Abstände. Helfer sind durch `WS2.UI.Lobby.*` und
+  `Tools/test_release_147_ux.py` abgesichert. Punkt 3 (zwei echte Geräte,
+  Windows↔Android) bleibt offen.
+- **Weiter geräteabhängig offen:** Punkt 3 (LAN mit zwei echten Geräten),
+  Punkt 4 (Leistung/Thermik am Telefon), Punkt 5 (hörbare Abnahme),
+  Punkt 6 (Finger/Farbsehschwäche) und Punkt 7 (In-App-Update am physischen
+  Gerät). `check_android_arm64_device.py` meldet
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED`, weil kein nutzbares ARM64-Telefon
+  angeschlossen war; die 1.1.47-Änderungen sind daher nicht am Telefon
+  gesichtet.
+- **Belege:** [Docs/Release-1.1.47.md](Release-1.1.47.md) und
+  [Docs/Release/v1.1.47/NOTIZEN.md](Release/v1.1.47/NOTIZEN.md).
 
 ## Umsetzung in 1.1.46
 

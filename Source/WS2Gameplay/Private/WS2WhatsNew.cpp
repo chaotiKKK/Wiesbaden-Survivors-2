@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.47"),
+			{
+				TEXT("Audio komplett: Perfect-Evade hat jetzt einen hörbaren Sound, und nach Sieg oder Niederlage läuft im Ergebnisbildschirm eigene Musik statt Stille."),
+				TEXT("Lautstärke: Die drei Regler speichern sofort und zeigen ihren Prozentwert auch als Beschriftung; der Musik-Regler spielt eine Vorschau mit Musiklautstärke, MUSIK AN/AUS bleibt getrennt."),
+				TEXT("Barrierefreiheit: Eigener Hochkontrast-Schalter für Schaltflächen, Karten, Rahmen und Textkonturen; Schriftgröße, HUD-Größe und alle Lesbarkeitsoptionen werden beim Zurücksetzen vollständig erneuert."),
+				TEXT("LAN-Beitritt: Gefundene Runden zeigen Arena-Namen, Host-Zähler und Suchstatus; leere Eingaben werden abgefangen, und Code sowie Adresse des eigenen LAN-Zugangs stehen direkt am Beitritt."),
+			}
+		},
+		{
 			TEXT("1.1.46"),
 			{
 				TEXT("Solo-Einstieg aufgeräumt: Der Einzelspieler-Bildschirm zeigt keine Koop- oder Netzwerktexte und keine Team-Boni mehr; Figur, Arena und Start sind schneller erreichbar."),

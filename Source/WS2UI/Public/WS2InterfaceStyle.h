@@ -31,6 +31,12 @@ namespace WS2InterfaceStyle
 	WS2UI_API void SetTextPercent(int32 Percent);
 	WS2UI_API bool LowVisionEnabled();
 	WS2UI_API void SetLowVisionEnabled(bool bEnabled);
+	/** Independent high-contrast switch; Low Vision also enables it automatically. */
+	WS2UI_API bool HighContrastEnabled();
+	WS2UI_API void SetHighContrastEnabled(bool bEnabled);
+	WS2UI_API bool HighContrastActive();
+	/** Restores all readability and interface preferences to their defaults. */
+	WS2UI_API void ResetPreferences();
 	/** Accessibility option "Weniger Blitzen": dims full-screen hurt and shop-slap flashes. */
 	WS2UI_API bool ReduceFlashEnabled();
 	WS2UI_API void SetReduceFlashEnabled(bool bEnabled);

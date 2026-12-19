@@ -1,0 +1,6 @@
+warning: in the working copy of 'Config/DefaultGame.ini', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/Naechste-Schritte-20261218.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2AudioMix.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2AudioPalette.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2WhatsNew.cpp', LF will be replaced by CRLF the next time Git touches it
+EXIT=0

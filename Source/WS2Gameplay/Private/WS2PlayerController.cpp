@@ -899,6 +899,9 @@ namespace
 		FString RelayServer;
 		FString RelayPublicServer;
 		FString RelayStatus;
+		FString LocalInviteCode;
+		FString LocalAddress;
+		bool bLanDiscovering = false;
 		TArray<WS2LanLobbyRules::FLanHost> LanHosts;
 	};
 
@@ -1308,6 +1311,10 @@ namespace
 			GLanDiscovery->Stop();
 			GLanDiscovery.Reset();
 		}
+		if (const TSharedPtr<FWS2LobbyModel> Lobby = GCurrentLobby.Pin())
+		{
+			Lobby->bLanDiscovering = false;
+		}
 	}
 
 	void StopLanBeacon()
@@ -1370,6 +1377,11 @@ namespace
 			.ButtonStyle(&WS2InterfaceStyle::Button())
 			.HAlign(HAlign_Center)
 			.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
+			.AccessibleText(TAttribute<FText>::CreateLambda([]()
+			{
+				return FText::FromString(UWS2MusicSubsystem::IsMusicEnabled()
+					? TEXT("Musik ist an. Musik ausschalten") : TEXT("Musik ist aus. Musik einschalten"));
+			}))
 			.OnClicked_Lambda([AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 			{
 				WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
@@ -1395,6 +1407,7 @@ namespace
 					.ButtonStyle(&WS2InterfaceStyle::Button())
 				.HAlign(HAlign_Center)
 				.ContentPadding(bLargeTouchTarget ? FMargin(24.f, 18.f) : FMargin(4.f, 2.f))
+				.AccessibleText(TAttribute<FText>::CreateLambda([]() { return FText::FromString(WS2ImpactMotion::Label()); }))
 				.IsEnabled_Lambda([]() { return !WS2ImpactMotion::IsOverridden(); })
 				.OnClicked_Lambda([AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 				{
@@ -1452,6 +1465,7 @@ namespace
 	TSharedRef<SWidget> MakeVolumeRow(UWorld* World, const TCHAR* Label, WS2Settings::EVolume Channel, bool bTouch)
 	{
 		const FText Caption = FText::FromString(Label);
+		const FString LabelText(Label);
 		const float TextSize = bTouch ? 30.f : 16.f;
 		const TSharedRef<double> LastSoundAt = MakeShared<double>(-1.0);
 		const TWeakObjectPtr<UWorld> AudioWorld(World);
@@ -1470,17 +1484,33 @@ namespace
 				[
 					SNew(SSlider)
 					.Style(&VolumeSliderStyle(bTouch))
-					.AccessibleText(Caption)
+					.AccessibleText(TAttribute<FText>::CreateLambda([LabelText, Channel]()
+					{
+						return FText::FromString(FString::Printf(TEXT("%s, %d Prozent"), *LabelText,
+							FMath::RoundToInt(100.f * WS2Settings::Level(Channel))));
+					}))
 					.Value_Lambda([Channel] { return WS2Settings::Level(Channel); })
 					.StepSize(0.05f)
 					.OnValueChanged_Lambda([Channel, AudioWorld, LastSoundAt](float Level)
 					{
 						const float Previous = WS2Settings::Level(Channel);
 						WS2Settings::SetLevel(Channel, Level);
+						if (WS2Settings::Level(Channel) != Previous)
+						{
+							WS2Settings::Save();
+						}
 						const double Now = FPlatformTime::Seconds();
 						if (WS2Settings::Level(Channel) != Previous && (*LastSoundAt < 0.0 || Now - *LastSoundAt >= 0.15))
 						{
-							WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
+							if (Channel == WS2Settings::EVolume::Music)
+							{
+								WS2MenuAudio::PlayWithGain(AudioWorld.Get(), WS2MenuAudio::ECue::Reward,
+									WS2Settings::MusicGain() * 0.75f);
+							}
+							else
+							{
+								WS2MenuAudio::Play(AudioWorld.Get(), WS2MenuAudio::ECue::Select);
+							}
 							*LastSoundAt = Now;
 						}
 					})
@@ -1514,10 +1544,12 @@ namespace
 		}
 	}
 
-	TSharedRef<SWidget> MakeSettingControl(UWorld* World, TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch)
+	TSharedRef<SWidget> MakeSettingControl(UWorld* World, TAttribute<FText> Text, FSimpleDelegate OnActivate, bool bTouch,
+		TAttribute<bool> Enabled = TAttribute<bool>(true))
 	{
 		return SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Fill)
 			.ContentPadding(bTouch ? FMargin(26.f, 30.f) : FMargin(12.f, 10.f))
+			.IsEnabled(Enabled)
 			.AccessibleText(Text)
 			.OnClicked_Lambda([OnActivate, AudioWorld = TWeakObjectPtr<UWorld>(World)]
 			{
@@ -1806,7 +1838,20 @@ namespace
 				})
 			];
 
-		const auto MakeHostRow = [Lobby, OnJoin, ButtonSize, ButtonPadding](int32 Index) -> TSharedRef<SWidget>
+		const auto ResolveHostArena = [](const FString& ArenaId) -> FString
+		{
+			if (ArenaId.IsEmpty())
+			{
+				return FString(TEXT("Wiesbaden"));
+			}
+			WS2::FDatabase& HostDb = WS2::FDatabase::Get();
+			if (const WS2::FArenaDef* Arena = HostDb.FindArena(ArenaId))
+			{
+				return Arena->Name;
+			}
+			return ArenaId;
+		};
+		const auto MakeHostRow = [Lobby, OnJoin, ButtonSize, ButtonPadding, ResolveHostArena](int32 Index) -> TSharedRef<SWidget>
 		{
 			return SNew(SWS2FocusButton)
 				.ButtonStyle(&WS2InterfaceStyle::Button())
@@ -1816,6 +1861,15 @@ namespace
 				{
 					return Lobby->LanHosts.IsValidIndex(Index) ? EVisibility::Visible : EVisibility::Collapsed;
 				})
+				.AccessibleText(TAttribute<FText>::CreateLambda([Lobby, Index, ResolveHostArena]()
+				{
+					if (!Lobby->LanHosts.IsValidIndex(Index))
+					{
+						return FText::GetEmpty();
+					}
+					const WS2LanLobbyRules::FLanHost& Host = Lobby->LanHosts[Index];
+					return FText::FromString(WS2LanLobbyRules::FormatLanHostAccessibleLabel(Host.Address, ResolveHostArena(Host.Arena)));
+				}))
 				.OnClicked_Lambda([Lobby, OnJoin, Index]()
 				{
 					if (Lobby->LanHosts.IsValidIndex(Index))
@@ -1827,15 +1881,14 @@ namespace
 				})
 				[
 					SNew(STextBlock)
-					.Text_Lambda([Lobby, Index]()
+					.Text_Lambda([Lobby, Index, ResolveHostArena]()
 					{
 						if (!Lobby->LanHosts.IsValidIndex(Index))
 						{
 							return FText::GetEmpty();
 						}
 						const WS2LanLobbyRules::FLanHost& Host = Lobby->LanHosts[Index];
-						const FString Arena = Host.Arena.IsEmpty() ? FString(TEXT("Wiesbaden")) : Host.Arena;
-						return FText::FromString(FString::Printf(TEXT("BEITRETEN  %s  ·  %s"), *Host.Address, *Arena));
+						return FText::FromString(WS2LanLobbyRules::FormatLanHostLabel(Host.Address, ResolveHostArena(Host.Arena)));
 					})
 					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 				];
@@ -1854,7 +1907,7 @@ namespace
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 2.f)
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(TEXT("LAN-RUNDEN IN DER NÄHE")))
+				.Text_Lambda([Lobby]() { return FText::FromString(WS2LanLobbyRules::FormatLanHostHeading(Lobby->LanHosts.Num())); })
 				.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 				.ColorAndOpacity(Muted)
 			]
@@ -1912,6 +1965,7 @@ namespace
 					[
 						SAssignNew(PreviousHeroPage, SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
 						.ContentPadding(bTouch ? FMargin(12.f, 14.f) : FMargin(8.f, 6.f))
+						.AccessibleText(FText::FromString(TEXT("Vorherige Figurenseite")))
 						.IsEnabled_Lambda([HeroPage] { return *HeroPage > 0; })
 						.OnClicked_Lambda([Lobby, HeroPage, PageSize]()
 						{
@@ -1930,6 +1984,7 @@ namespace
 					[
 						SAssignNew(NextHeroPage, SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
 						.ContentPadding(bTouch ? FMargin(12.f, 14.f) : FMargin(8.f, 6.f))
+						.AccessibleText(FText::FromString(TEXT("Nächste Figurenseite")))
 						.IsEnabled_Lambda([HeroPage, PageCount] { return *HeroPage + 1 < PageCount; })
 						.OnClicked_Lambda([Lobby, HeroPage, PageSize, PageCount]()
 						{
@@ -1999,6 +2054,7 @@ namespace
 						.IsEnabled_Lambda([Lobby] { return Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex); })
 						.ButtonStyle(&WS2InterfaceStyle::Button())
 						.ContentPadding(ButtonPadding)
+						.AccessibleText(FText::FromString(TEXT("Figur bestätigen")))
 						.HAlign(HAlign_Center)
 						.OnClicked_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)]()
 						{
@@ -2128,6 +2184,7 @@ namespace
 						.HAlign(HAlign_Center)
 						.VAlign(VAlign_Center)
 						.ContentPadding(ButtonPadding)
+						.AccessibleText(FText::FromString(WS2PlayMode::StartLabel(WS2PlayMode::EMode::Solo)))
 						.OnClicked_Lambda([OnSolo]() { OnSolo(); return FReply::Handled(); })
 						[
 							SNew(STextBlock)
@@ -2150,6 +2207,7 @@ namespace
 							.HAlign(HAlign_Center)
 							.VAlign(VAlign_Center)
 							.ContentPadding(ButtonPadding)
+							.AccessibleText(FText::FromString(WS2PlayMode::StartLabel(WS2PlayMode::EMode::Multiplayer)))
 							.OnClicked_Lambda([OnHost]() { OnHost(); return FReply::Handled(); })
 							[
 								SNew(STextBlock)
@@ -2164,6 +2222,7 @@ namespace
 							.HAlign(HAlign_Center)
 							.VAlign(VAlign_Center)
 							.ContentPadding(ButtonPadding)
+							.AccessibleText(FText::FromString(TEXT("Internet-Partie über Relay eröffnen")))
 							.OnClicked_Lambda([OnRelayHost]() { OnRelayHost(); return FReply::Handled(); })
 							[
 								SNew(STextBlock)
@@ -2242,8 +2301,9 @@ namespace
 								SNew(SEditableTextBox)
 								.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
 								.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
+								.HintText(FText::FromString(TEXT("Einladungscode, IP:Port oder Relay-Code")))
 								.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
-								.Padding(bTouch ? FMargin(18.f, 12.f) : FMargin(4.f))
+								.Padding(bTouch ? FMargin(18.f, 16.f) : FMargin(4.f))
 							]
 							+ SHorizontalBox::Slot().AutoWidth()
 							[
@@ -2251,6 +2311,7 @@ namespace
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.HAlign(HAlign_Center)
 								.ContentPadding(ButtonPadding)
+								.AccessibleText(FText::FromString(TEXT("Mit Einladungscode oder Adresse verbinden")))
 								.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
 								[
 									SNew(STextBlock)
@@ -2264,10 +2325,15 @@ namespace
 								.ButtonStyle(&WS2InterfaceStyle::Button())
 								.HAlign(HAlign_Center)
 								.ContentPadding(ButtonPadding)
+								.IsEnabled_Lambda([Lobby]() { return !Lobby->bLanDiscovering; })
+								.AccessibleText(TAttribute<FText>::CreateLambda([Lobby]()
+								{
+									return FText::FromString(Lobby->bLanDiscovering ? TEXT("LAN-Suche läuft") : TEXT("Im LAN nach Runden suchen"));
+								}))
 								.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
 								[
 									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("LAN SUCHEN")))
+									.Text_Lambda([Lobby]() { return FText::FromString(WS2LanLobbyRules::LanSearchButtonLabel(Lobby->bLanDiscovering)); })
 									.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
 								]
 							]
@@ -2275,6 +2341,15 @@ namespace
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 						[
 							HostListBox
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([Lobby]() { return FText::FromString(WS2LanLobbyRules::FormatLocalLanHint(Lobby->LocalInviteCode, Lobby->LocalAddress)); })
+							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+							.ColorAndOpacity(Muted)
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
 						]
 					]
 				]
@@ -5340,6 +5415,8 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 	Lobby->RelayPublicServer = ConfiguredRelayPublicServer();
 	RefreshLobbyRelayStatus(GetWorld(), Lobby);
 	const FString LocalInviteCode = WS2LanInviteCode::Encode(LocalLanAddress(), LanGamePort);
+	Lobby->LocalInviteCode = LocalInviteCode;
+	Lobby->LocalAddress = FString::Printf(TEXT("%s:%d"), *LocalLanAddress(), LanGamePort);
 	if (Mode == WS2PlayMode::EMode::Solo)
 	{
 		Lobby->Message = FString::Printf(TEXT("%s\nArena antippen, um zwischen freigeschalteten Arenen zu wechseln."), *Record);
@@ -5395,10 +5472,18 @@ void AWS2PlayerController::ShowPartyMenu(WS2PlayMode::EMode Mode)
 		},
 		[this, Lobby](const FString& Address)
 		{
+			const FString Target = WS2LanLobbyRules::TrimJoinInput(Address);
+			if (Target.IsEmpty())
+			{
+				Lobby->Message = TEXT("Bitte Einladungscode, IP:Port oder LAN-Eintrag eingeben.");
+				WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Unavailable);
+				return;
+			}
+			Lobby->Address = Target;
 			const FString Hero = Lobby->HeroIds.IsValidIndex(Lobby->HeroIndex) ? Lobby->HeroIds[Lobby->HeroIndex] : TEXT("leonidas");
 			WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Confirm);
 			StopLanDiscovery();
-			JoinLan(Address, Hero);
+			JoinLan(Target, Hero);
 		},
 		[this]()
 		{
@@ -7432,8 +7517,30 @@ void AWS2PlayerController::ShowOptionsMenu()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 		[
+			MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]()
+			{
+				if (WS2InterfaceStyle::LowVisionEnabled())
+				{
+					return FText::FromString(TEXT("KONTRAST  ·  HOCH (SEHHILFE-MODUS)"));
+				}
+				return FText::FromString(WS2InterfaceStyle::HighContrastEnabled()
+					? TEXT("KONTRAST  ·  HOCH") : TEXT("KONTRAST  ·  STANDARD"));
+			}), FSimpleDelegate::CreateWeakLambda(this, [this]()
+			{
+				WS2InterfaceStyle::SetHighContrastEnabled(!WS2InterfaceStyle::HighContrastEnabled());
+				if (HudWidget.IsValid() && GEngine && GEngine->GameViewport)
+				{
+					GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
+					HudWidget.Reset();
+					bHudCreated = false;
+				}
+				ShowOptionsMenu();
+			}), bTouch, TAttribute<bool>::CreateLambda([]() { return !WS2InterfaceStyle::LowVisionEnabled(); }))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
 			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Für stark eingeschränktes Sehen: größere Schrift mit Konturen, kontrastreiche Schaltflächen und größere Touch-Tasten. Ausschalten stellt deine persönlichen Größen wieder her.")))
+			.Text(FText::FromString(TEXT("Für stark eingeschränktes Sehen: größere Schrift mit Konturen, kontrastreiche Schaltflächen und größere Touch-Tasten. Ausschalten stellt deine persönlichen Größen wieder her. Hoher Kontrast verstärkt zusätzlich Rahmen, Karten und Textkonturen; der Sehhilfe-Modus aktiviert ihn automatisch.")))
 			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Text)
 			.AutoWrapText(true)
@@ -7443,7 +7550,15 @@ void AWS2PlayerController::ShowOptionsMenu()
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Musik"), WS2Settings::EVolume::Music, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight()[ MakeVolumeRow(GetWorld(), TEXT("Effekte"), WS2Settings::EVolume::Effects, bTouch) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-		[ MakeMusicToggle(GetWorld(), bTouch) ];
+		[ MakeMusicToggle(GetWorld(), bTouch) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(STextBlock)
+			.Text(FText::FromString(TEXT("Die drei Regler stellen Gesamt-, Musik- und Effektlautstärke in 5-%-Schritten ein und speichern sofort. Der Musik-Regler spielt zur Kontrolle einen kurzen Ton mit Musiklautstärke; Effekte und Gesamt nutzen den Auswahlton. MUSIK AN/AUS schaltet nur die Musik, nicht die Effekte.")))
+			.Font_Lambda([bTouch] { return WS2InterfaceStyle::Font(bTouch ? 23.f : 16.f, false); })
+			.ColorAndOpacity(WS2InterfaceStyle::Muted)
+			.AutoWrapText(true)
+		];
 	const TSharedRef<SWidget> ReadBody = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
@@ -8015,6 +8130,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 			FSimpleDelegate::CreateWeakLambda(this, [this, BindingFeedback, ResetFeedback]
 			{
 				const bool bWasLowVision = WS2InterfaceStyle::LowVisionEnabled();
+				const bool bWasHighContrast = WS2InterfaceStyle::HighContrastEnabled();
 				const bool bWasHudScaled = WS2InterfaceStyle::InterfaceScalePercent() != 100;
 				const bool bWasOnboardingHidden = WS2InterfaceStyle::OnboardingHidden();
 				WS2VideoOptions::ResetAll();
@@ -8022,7 +8138,7 @@ void AWS2PlayerController::ShowOptionsMenu()
 				RefreshConfiguredKeys();
 				*BindingFeedback = FText::FromString(TEXT("Alle Einstellungen stehen wieder auf Standard."));
 				*ResetFeedback = FText::FromString(TEXT("Zurückgesetzt: Audio, Lesbarkeit, Bild, Kamera und Tasten."));
-				if (bWasLowVision || bWasHudScaled || bWasOnboardingHidden)
+				if (bWasLowVision || bWasHighContrast || bWasHudScaled || bWasOnboardingHidden)
 				{
 					if (bWasLowVision)
 					{
@@ -9848,6 +9964,7 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 		if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 		{
 			Lobby->LanHosts.Reset();
+			Lobby->bLanDiscovering = true;
 			Lobby->Message = TEXT("LAN-Suche läuft …");
 		}
 	}
@@ -9892,6 +10009,7 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 				WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER timeout waited=%.1f"), DiscoveryWindow));
 				if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 				{
+					Lobby->bLanDiscovering = false;
 					Lobby->Message = TEXT("Keine LAN-Runde gefunden. Beim Gastgeber ONLINE-PARTIE ERÖFFNEN wählen, Firewall UDP 7777/7779 prüfen, Einladungscode oder IP eintragen.");
 				}
 				return;
@@ -9900,6 +10018,7 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 			if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 			{
 				Count = Lobby->LanHosts.Num();
+				Lobby->bLanDiscovering = false;
 				Lobby->Message = Count > 0
 					? FString::Printf(TEXT("Suche beendet: %d LAN-Runde(n) gefunden. Eintrag wählen oder Einladungscode eingeben."), Count)
 					: FString(TEXT("Keine LAN-Runde gefunden. Beim Gastgeber ONLINE-PARTIE ERÖFFNEN wählen, Firewall UDP 7777/7779 prüfen, Einladungscode oder IP eintragen."));
@@ -9911,10 +10030,19 @@ void AWS2PlayerController::StartLanDiscovery(bool bAutoJoin)
 	{
 		if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
 		{
-			Lobby->Message = TEXT("LAN-Suche konnte keinen UDP-Socket oeffnen. Firewall/Port 7779 pruefen.");
+			Lobby->bLanDiscovering = false;
+			Lobby->Message = TEXT("LAN-Suche konnte keinen UDP-Socket öffnen. Firewall/Port 7779 prüfen.");
 		}
 		GLanDiscovery.Reset();
 		return;
+	}
+	if (!bAutoJoin)
+	{
+		if (const TSharedPtr<FWS2LobbyModel> Lobby = WeakLobby.Pin())
+		{
+			Lobby->bLanDiscovering = true;
+			Lobby->Message = FString::Printf(TEXT("LAN-Suche läuft … (bis zu %.0f s). Gefundene Runden erscheinen unten und lassen sich direkt antippen."), DiscoveryWindow);
+		}
 	}
 	WS2PackageTrace::Write(FString::Printf(TEXT("LAN DISCOVER start local=%s broadcast=255.255.255.255:%d window=%.1f list=%d"),
 		LocalIp.IsEmpty() ? TEXT("auto") : *LocalIp, LanDiscoveryPort, DiscoveryWindow, bAutoJoin ? 0 : 1));

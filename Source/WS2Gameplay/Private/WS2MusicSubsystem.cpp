@@ -8,6 +8,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Sound/SoundWave.h"
 #include "WS2AudioMix.h"
 #include "WS2GameState.h"
@@ -41,11 +42,15 @@ namespace
 	constexpr int32 ShopTrack = 5;
 	constexpr int32 PauseTrack = 6;
 
-	ERecordedContext ScoreContext(bool bRun, bool bStudio, bool bPause, bool bShop)
+	ERecordedContext ScoreContext(bool bRun, bool bStudio, bool bPause, bool bShop, bool bResult)
 	{
 		if (!bRun)
 		{
 			return bStudio ? ERecordedContext::Studio : ERecordedContext::Title;
+		}
+		if (bResult)
+		{
+			return ERecordedContext::Result;
 		}
 		if (bPause)
 		{
@@ -80,6 +85,7 @@ namespace
 		case ERecordedContext::Title: return TEXT("title");
 		case ERecordedContext::Shop: return TEXT("shop");
 		case ERecordedContext::Pause: return TEXT("pause");
+		case ERecordedContext::Result: return TEXT("result");
 		default: return TEXT("arena");
 		}
 	}
@@ -296,15 +302,16 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 {
 	const bool bTitle = !State || !State->bRunStarted;
 	const int32 RunSerial = bTitle ? INDEX_NONE : State->RunSerial;
-	if (!bTitle && (RunSerial <= 0 || State->Outcome != EWS2RunOutcome::InProgress))
+	if (!bTitle && RunSerial <= 0)
 	{
 		StopPlayback(true);
 		return true;
 	}
+	const bool bResult = !bTitle && State->Outcome != EWS2RunOutcome::InProgress;
 
-	const bool bPaused = bLocalRunMenuOpen || UGameplayStatics::IsGamePaused(GetWorld());
-	const bool bShop = State && State->bShopOpen && !State->bWaveActive;
-	const ERecordedContext Desired = ScoreContext(!bTitle, bStudioIntroActive, bPaused, bShop);
+	const bool bPaused = !bResult && (bLocalRunMenuOpen || UGameplayStatics::IsGamePaused(GetWorld()));
+	const bool bShop = !bResult && State && State->bShopOpen && !State->bWaveActive;
+	const ERecordedContext Desired = ScoreContext(!bTitle, bStudioIntroActive, bPaused, bShop, bResult);
 	if (Desired != ERecordedContext::Arena && RecordedContext == ERecordedContext::Arena
 		&& Playback && Playback->IsPlaying() && RunSerial == CurrentRunSerial)
 	{
@@ -332,11 +339,12 @@ bool UWS2MusicSubsystem::TickRecordedMusic(const AWS2GameState* State, double No
 	case ERecordedContext::Title: Track = TitleTrack; Alternate = INDEX_NONE; break;
 	case ERecordedContext::Shop: Track = ShopTrack; Alternate = ArenaTrack; break;
 	case ERecordedContext::Pause: Track = PauseTrack; Alternate = ArenaTrack; break;
+	case ERecordedContext::Result: Track = NewTitleTrack; Alternate = INDEX_NONE; break;
 	default: break;
 	}
 
 	const UWS2AudioMixSubsystem* Mix = GetWorld()->GetSubsystem<UWS2AudioMixSubsystem>();
-	const bool bDuck = !bTitle && Mix && Mix->IsCombatDucked();
+	const bool bDuck = !bTitle && !bResult && Mix && Mix->IsCombatDucked();
 	if (bPlaying)
 	{
 		Track = RecordedTrackIndex;
@@ -520,7 +528,8 @@ void UWS2MusicSubsystem::Tick(float DeltaSeconds)
 	const bool bFixture = IsFixtureRequested(World);
 	const double Now = FPlatformTime::Seconds();
 	const UWS2AudioMixSubsystem* Mix = World->GetSubsystem<UWS2AudioMixSubsystem>();
-	const bool bSawFocus = !bFixture && State && State->bRunStarted && Mix && Mix->IsSawFocused(Now);
+	const bool bSawFocus = !bFixture && State && State->bRunStarted
+		&& State->Outcome == EWS2RunOutcome::InProgress && Mix && Mix->IsSawFocused(Now);
 	if (!bFixture && TickRecordedMusic(State, Now, bSawFocus))
 	{
 		return;
@@ -576,11 +585,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2MenuMusicContextTest, "WS2.Audio.MenuMusicC
 
 bool FWS2MenuMusicContextTest::RunTest(const FString& Parameters)
 {
-	TestTrue(TEXT("Studio stays on its own cue"), ScoreContext(false, true, false, false) == ERecordedContext::Studio);
-	TestTrue(TEXT("Completing or skipping the intro selects the title"), ScoreContext(false, false, false, false) == ERecordedContext::Title);
-	TestTrue(TEXT("Shop uses its own loop"), ScoreContext(true, false, false, true) == ERecordedContext::Shop);
-	TestTrue(TEXT("Local pause takes precedence over shop, including LAN"), ScoreContext(true, false, true, true) == ERecordedContext::Pause);
-	TestTrue(TEXT("Leaving a menu restores the arena"), ScoreContext(true, false, false, false) == ERecordedContext::Arena);
+	TestTrue(TEXT("Studio stays on its own cue"), ScoreContext(false, true, false, false, false) == ERecordedContext::Studio);
+	TestTrue(TEXT("Completing or skipping the intro selects the title"), ScoreContext(false, false, false, false, false) == ERecordedContext::Title);
+	TestTrue(TEXT("Shop uses its own loop"), ScoreContext(true, false, false, true, false) == ERecordedContext::Shop);
+	TestTrue(TEXT("Local pause takes precedence over shop, including LAN"), ScoreContext(true, false, true, true, false) == ERecordedContext::Pause);
+	TestTrue(TEXT("Leaving a menu restores the arena"), ScoreContext(true, false, false, false, false) == ERecordedContext::Arena);
+	TestTrue(TEXT("Finished run selects the result music"), ScoreContext(true, false, false, false, true) == ERecordedContext::Result);
+	TestTrue(TEXT("Finished run keeps result music instead of pause or shop"), ScoreContext(true, false, true, true, true) == ERecordedContext::Result);
+	TestEqual(TEXT("Dedicated result track needs no extra attenuation"), RecordedContextGainDb(ERecordedContext::Result, NewTitleTrack), 0.f);
 	TestEqual(TEXT("Dedicated shop track needs no extra attenuation"), RecordedContextGainDb(ERecordedContext::Shop, ShopTrack), 0.f);
 	TestEqual(TEXT("Dedicated pause track needs no extra attenuation"), RecordedContextGainDb(ERecordedContext::Pause, PauseTrack), 0.f);
 	TestEqual(TEXT("Shop arena fallback remains attenuated"), RecordedContextGainDb(ERecordedContext::Shop, FirstArenaTrack), -5.f);
@@ -598,6 +610,29 @@ bool FWS2SawMusicFocusTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Music returns to the normal arena level"), CombatMusicGainDb(0.f, false, false), 0.f);
 	TestEqual(TEXT("The boss warning remains stronger than the saw focus"), CombatMusicGainDb(0.f, true, true), WarningMusicDuckDb);
 	TestEqual(TEXT("The lower pause level is preserved during either cue"), CombatMusicGainDb(-9.f, true, true), -9.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2RecordedMusicAssetsTest, "WS2.Audio.RecordedMusicAssets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2RecordedMusicAssetsTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("All seven recorded tracks are registered"), static_cast<int32>(UE_ARRAY_COUNT(RecordedTracks)), 7);
+	for (const TCHAR* Path : RecordedTracks)
+	{
+		FString Relative(Path);
+		Relative.RemoveFromStart(TEXT("/Game/"));
+		int32 DotIndex = INDEX_NONE;
+		if (Relative.FindLastChar(TEXT('.'), DotIndex))
+		{
+			Relative.LeftInline(DotIndex);
+		}
+		const FString AssetFile = FPaths::Combine(FPaths::ProjectContentDir(), Relative + TEXT(".uasset"));
+		TestTrue(*FString::Printf(TEXT("Recorded track exists: %s"), Path), FPaths::FileExists(AssetFile));
+	}
+	TestTrue(TEXT("Title context uses the supplied title theme"), TitleTrack == 0);
+	TestTrue(TEXT("Result context reuses the calm menu recording"), NewTitleTrack == 3);
 	return true;
 }
 #endif

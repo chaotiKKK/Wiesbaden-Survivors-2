@@ -7,10 +7,15 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "WS2AudioPalette.h"
 #include "WS2ImpactAudio.h"
+#include "WS2MenuAudio.h"
+#include "WS2MusicSubsystem.h"
 #include "WS2PackageTrace.h"
 #include "WS2Settings.h"
 
@@ -505,6 +510,107 @@ bool FWS2SecondaryReadyAudioTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("each ready cue take is distinct"), Clips.Contains(Clip));
 		Clips.Add(MoveTemp(Clip));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2AudioCoverageTest, "WS2.Audio.FullCoverage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2AudioCoverageTest::RunTest(const FString& Parameters)
+{
+	using namespace WS2Audio;
+	const int32 CueCount = static_cast<int32>(ESfx::SecondaryReady) + 1;
+	TestTrue(TEXT("The cue palette covers every registered SFX"), CueCount >= 70);
+	for (int32 RawCue = 0; RawCue < CueCount; ++RawCue)
+	{
+		const ESfx Cue = static_cast<ESfx>(RawCue);
+		const FString Name(Detail::CueName(Cue));
+		TestTrue(*FString::Printf(TEXT("Cue %d has a trace name"), RawCue), !Name.IsEmpty() && Name != TEXT("unknown"));
+		TArray<TArray<int16>> Takes;
+		const int32 Variations = IsBossDefeatCue(Cue) ? 1 : Palette::VariationCount;
+		for (int32 Variation = 0; Variation < Variations; ++Variation)
+		{
+			TArray<int16> Pcm;
+			Palette::Generate(Cue, Variation, Pcm);
+			int32 Peak = 0;
+			for (const int16 Sample : Pcm)
+			{
+				Peak = FMath::Max(Peak, FMath::Abs(static_cast<int32>(Sample)));
+			}
+			TestTrue(*FString::Printf(TEXT("%s take %d has audible samples"), *Name, Variation),
+				!Pcm.IsEmpty() && Peak >= 512);
+			if (Variations > 1)
+			{
+				TestFalse(*FString::Printf(TEXT("%s take %d is distinct"), *Name, Variation), Takes.Contains(Pcm));
+				Takes.Add(MoveTemp(Pcm));
+			}
+		}
+	}
+
+	for (int32 RawCue = 0; RawCue <= static_cast<int32>(WS2MenuAudio::ECue::Reward); ++RawCue)
+	{
+		FString Relative(WS2MenuAudio::CueAssetPath(static_cast<WS2MenuAudio::ECue>(RawCue)));
+		Relative.RemoveFromStart(TEXT("/Game/"));
+		int32 DotIndex = INDEX_NONE;
+		if (Relative.FindLastChar(TEXT('.'), DotIndex)) { Relative.LeftInline(DotIndex); }
+		const FString AssetFile = FPaths::Combine(FPaths::ProjectContentDir(), Relative + TEXT(".uasset"));
+		TestTrue(*FString::Printf(TEXT("Menu cue asset exists: %s"), *Relative), FPaths::FileExists(AssetFile));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2VolumeMixTest, "WS2.Audio.VolumeMix",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2VolumeMixTest::RunTest(const FString& Parameters)
+{
+	if (!TestNotNull(TEXT("config cache"), GConfig)) { return false; }
+	struct FScopedAudioFixture
+	{
+		FString OriginalIni = GGameUserSettingsIni;
+		float OriginalMaster = WS2Settings::Level(WS2Settings::EVolume::Master);
+		float OriginalMusic = WS2Settings::Level(WS2Settings::EVolume::Music);
+		float OriginalEffects = WS2Settings::Level(WS2Settings::EVolume::Effects);
+		bool bOriginalMusicEnabled = UWS2MusicSubsystem::IsMusicEnabled();
+		FString TestIni;
+		FScopedAudioFixture()
+		{
+			TestIni = FConfigCacheIni::NormalizeConfigIniPath(FPaths::CreateTempFilename(
+				*FPaths::ProjectSavedDir(), TEXT("WS2AudioVolume-"), TEXT(".ini")));
+			GConfig->Add(TestIni, FConfigFile());
+			GGameUserSettingsIni = TestIni;
+		}
+		~FScopedAudioFixture()
+		{
+			WS2Settings::SetLevel(WS2Settings::EVolume::Master, OriginalMaster);
+			WS2Settings::SetLevel(WS2Settings::EVolume::Music, OriginalMusic);
+			WS2Settings::SetLevel(WS2Settings::EVolume::Effects, OriginalEffects);
+			UWS2MusicSubsystem::SetMusicEnabled(bOriginalMusicEnabled);
+			GGameUserSettingsIni = OriginalIni;
+			GConfig->UnloadFile(TestIni);
+			IFileManager::Get().Delete(*TestIni, false, true);
+		}
+	} Fixture;
+
+	WS2Settings::SetLevel(WS2Settings::EVolume::Master, 0.8f);
+	WS2Settings::SetLevel(WS2Settings::EVolume::Music, 0.5f);
+	WS2Settings::SetLevel(WS2Settings::EVolume::Effects, 0.25f);
+	TestTrue(TEXT("Master and music multiply into music gain"), FMath::IsNearlyEqual(WS2Settings::MusicGain(), 0.4f, 0.001f));
+	TestTrue(TEXT("Master and effects multiply into effects gain"), FMath::IsNearlyEqual(WS2Settings::EffectsGain(), 0.2f, 0.001f));
+	int32 StoredMaster = 0;
+	TestTrue(TEXT("Volume persists in WS2.Audio"),
+		GConfig->GetInt(TEXT("WS2.Audio"), TEXT("MasterPercent"), StoredMaster, Fixture.TestIni) && StoredMaster == 80);
+	WS2Settings::SetLevel(WS2Settings::EVolume::Master, 2.f);
+	TestEqual(TEXT("Volume clamps at 100 percent"), WS2Settings::Level(WS2Settings::EVolume::Master), 1.f);
+	WS2Settings::SetLevel(WS2Settings::EVolume::Master, -1.f);
+	TestEqual(TEXT("Volume clamps at 0 percent"), WS2Settings::Level(WS2Settings::EVolume::Master), 0.f);
+	UWS2MusicSubsystem::SetMusicEnabled(false);
+	TestFalse(TEXT("Music can be switched off independently"), UWS2MusicSubsystem::IsMusicEnabled());
+	bool bStoredEnabled = true;
+	TestTrue(TEXT("Music toggle persists in WS2.Audio"),
+		GConfig->GetBool(TEXT("WS2.Audio"), TEXT("MusicEnabled"), bStoredEnabled, Fixture.TestIni) && !bStoredEnabled);
+	UWS2MusicSubsystem::SetMusicEnabled(true);
+	TestTrue(TEXT("Music can be enabled again"), UWS2MusicSubsystem::IsMusicEnabled());
 	return true;
 }
 #endif

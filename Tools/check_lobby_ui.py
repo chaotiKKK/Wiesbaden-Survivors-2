@@ -58,6 +58,20 @@ CHECKS: list[tuple[str, str]] = [
     # In-game chat stays in place.
     ("Source/WS2Gameplay/Private/WS2LanChat.cpp", "UpdateLanChat"),
     ("Source/WS2Gameplay/Private/WS2LanChat.cpp", "LAN-Chat"),
+    # LAN join UX: resolved arena names, host count, search state, input validation and local access.
+    ("Source/WS2Gameplay/Private/WS2LanLobbyRules.h", "FormatLanHostLabel"),
+    ("Source/WS2Gameplay/Private/WS2LanLobbyRules.h", "FormatLanHostHeading"),
+    ("Source/WS2Gameplay/Private/WS2LanLobbyRules.h", "LanSearchButtonLabel"),
+    ("Source/WS2Gameplay/Private/WS2LanLobbyRules.h", "TrimJoinInput"),
+    ("Source/WS2Gameplay/Private/WS2LanLobbyRules.h", "FormatLocalLanHint"),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "TrimJoinInput"),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "FormatLocalLanHint"),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "Bitte Einladungscode, IP:Port oder LAN-Eintrag eingeben."),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "LAN-Suche läuft"),
+    # Accessibility: accessible names for the key lobby buttons and the contrast option.
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "KONTRAST  ·  HOCH"),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "Mit Einladungscode oder Adresse verbinden"),
+    ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "Figurenseite"),
 ]
 
 REMOVED = [

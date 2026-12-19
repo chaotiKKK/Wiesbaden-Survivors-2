@@ -42,6 +42,31 @@ bool FWS2LanLobbyTest::RunTest(const FString& Parameters)
 	TArray<bool> All = { true, true, true, true };
 	TestTrue(TEXT("all ready players allow start"), AllPlayersReady(All));
 	TestEqual(TEXT("all ready count"), CountReady(All), 4);
+
+	// LAN join UX helpers: readable arena names, host count, search state and input trimming.
+	TestEqual(TEXT("Host button shows address and resolved arena"),
+		WS2LanLobbyRules::FormatLanHostLabel(TEXT("192.168.1.20:7777"), TEXT("KURPARK")),
+		FString(TEXT("BEITRETEN  192.168.1.20:7777  ·  KURPARK")));
+	TestEqual(TEXT("Missing arena name falls back to Wiesbaden"),
+		WS2LanLobbyRules::FormatLanHostLabel(TEXT("10.0.0.5:7777"), TEXT("  ")),
+		FString(TEXT("BEITRETEN  10.0.0.5:7777  ·  Wiesbaden")));
+	TestTrue(TEXT("Accessible host label names the action and arena"),
+		WS2LanLobbyRules::FormatLanHostAccessibleLabel(TEXT("10.0.0.5:7777"), TEXT("INNENSTADT")).Contains(TEXT("INNENSTADT"))
+		&& WS2LanLobbyRules::FormatLanHostAccessibleLabel(TEXT("10.0.0.5:7777"), TEXT("INNENSTADT")).Contains(TEXT("10.0.0.5:7777")));
+	TestEqual(TEXT("Host heading carries the live count"),
+		WS2LanLobbyRules::FormatLanHostHeading(3), FString(TEXT("LAN-RUNDEN IN DER NÄHE  ·  3")));
+	TestEqual(TEXT("Search button shows running state"),
+		FString(WS2LanLobbyRules::LanSearchButtonLabel(true)), FString(TEXT("SUCHE LÄUFT …")));
+	TestEqual(TEXT("Search button returns to idle label"),
+		FString(WS2LanLobbyRules::LanSearchButtonLabel(false)), FString(TEXT("LAN SUCHEN")));
+	TestEqual(TEXT("Join input trims outer whitespace"),
+		WS2LanLobbyRules::TrimJoinInput(TEXT("  ABC123\t")), FString(TEXT("ABC123")));
+	TestTrue(TEXT("Blank join input stays empty"), WS2LanLobbyRules::TrimJoinInput(TEXT("   ")).IsEmpty());
+	const FString LocalHint = WS2LanLobbyRules::FormatLocalLanHint(TEXT("ABC123"), TEXT("192.168.1.10:7777"));
+	TestTrue(TEXT("Local LAN hint contains invite code and address"),
+		LocalHint.Contains(TEXT("ABC123")) && LocalHint.Contains(TEXT("192.168.1.10:7777")));
+	TestTrue(TEXT("Empty local LAN hint explains what will appear"),
+		WS2LanLobbyRules::FormatLocalLanHint(FString(), FString()).Contains(TEXT("DEIN LAN-ZUGANG")));
 	return true;
 }
 #endif

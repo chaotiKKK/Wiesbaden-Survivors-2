@@ -17,4 +17,7 @@ namespace WS2MenuAudio
 	};
 
 	void Play(UWorld* World, ECue Cue);
+	/** Plays a UI cue scaled by an explicit gain (used for the music volume preview). */
+	void PlayWithGain(UWorld* World, ECue Cue, float Gain);
+	const TCHAR* CueAssetPath(ECue Cue);
 }

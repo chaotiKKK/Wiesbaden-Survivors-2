@@ -220,11 +220,7 @@ void WS2VideoOptions::ApplySavedPixelFilter()
 void WS2VideoOptions::ResetAll()
 {
 	WS2Settings::ResetAll();
-	WS2InterfaceStyle::SetLowVisionEnabled(false);
-	WS2InterfaceStyle::SetReduceFlashEnabled(false);
-	WS2InterfaceStyle::SetTextPercent(100);
-	WS2InterfaceStyle::SetInterfaceScalePercent(100);
-	WS2InterfaceStyle::SetOnboardingHidden(false);
+	WS2InterfaceStyle::ResetPreferences();
 	WS2ImpactMotion::Reset();
 	WS2AutoQuality::Reset();
 	WS2EffectDensity::Reset();

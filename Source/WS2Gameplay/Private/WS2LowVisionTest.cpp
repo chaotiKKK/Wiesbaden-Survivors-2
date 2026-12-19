@@ -18,6 +18,8 @@ bool FWS2LowVisionTest::RunTest(const FString& Parameters)
 		FString OriginalIni = GGameUserSettingsIni;
 		int32 OriginalText = WS2InterfaceStyle::PreferredTextPercent();
 		bool bOriginalLowVision = WS2InterfaceStyle::LowVisionEnabled();
+		bool bOriginalHighContrast = WS2InterfaceStyle::HighContrastEnabled();
+		bool bOriginalReduceFlash = WS2InterfaceStyle::ReduceFlashEnabled();
 		int32 OriginalScale = WS2InterfaceStyle::InterfaceScalePercent();
 		bool bOriginalOnboardingHidden = WS2InterfaceStyle::OnboardingHidden();
 		FString TestIni;
@@ -32,6 +34,8 @@ bool FWS2LowVisionTest::RunTest(const FString& Parameters)
 		{
 			WS2InterfaceStyle::SetTextPercent(OriginalText);
 			WS2InterfaceStyle::SetLowVisionEnabled(bOriginalLowVision);
+			WS2InterfaceStyle::SetHighContrastEnabled(bOriginalHighContrast);
+			WS2InterfaceStyle::SetReduceFlashEnabled(bOriginalReduceFlash);
 			WS2InterfaceStyle::SetInterfaceScalePercent(OriginalScale);
 			WS2InterfaceStyle::SetOnboardingHidden(bOriginalOnboardingHidden);
 			GGameUserSettingsIni = OriginalIni;
@@ -78,6 +82,60 @@ bool FWS2LowVisionTest::RunTest(const FString& Parameters)
 		&& bStoredHidden);
 	WS2InterfaceStyle::SetOnboardingHidden(false);
 	TestFalse(TEXT("onboarding tips can be shown again"), WS2InterfaceStyle::OnboardingHidden());
+
+	// Independent high-contrast switch, text clamp and complete reset.
+	WS2InterfaceStyle::SetLowVisionEnabled(false);
+	WS2InterfaceStyle::SetHighContrastEnabled(false);
+	TestFalse(TEXT("high contrast starts off in the fixture"), WS2InterfaceStyle::HighContrastActive());
+	WS2InterfaceStyle::SetHighContrastEnabled(true);
+	TestTrue(TEXT("high contrast can be enabled alone"), WS2InterfaceStyle::HighContrastEnabled());
+	TestTrue(TEXT("high contrast activates the stronger surfaces"), WS2InterfaceStyle::HighContrastActive());
+	bool bStoredContrast = false;
+	TestTrue(TEXT("high contrast persists in WS2.Interface"),
+		GConfig->GetBool(TEXT("WS2.Interface"), TEXT("HighContrast"), bStoredContrast, Fixture.TestIni)
+		&& bStoredContrast);
+	WS2InterfaceStyle::SetLowVisionEnabled(true);
+	TestTrue(TEXT("low vision keeps contrast active"), WS2InterfaceStyle::HighContrastActive());
+	WS2InterfaceStyle::SetLowVisionEnabled(false);
+	TestTrue(TEXT("personal contrast choice returns after low vision"), WS2InterfaceStyle::HighContrastEnabled());
+	WS2InterfaceStyle::SetHighContrastEnabled(false);
+	TestFalse(TEXT("contrast can be switched off again"), WS2InterfaceStyle::HighContrastActive());
+
+	WS2InterfaceStyle::SetTextPercent(200);
+	TestEqual(TEXT("text size clamps above 135"), WS2InterfaceStyle::PreferredTextPercent(), 135);
+	int32 StoredText = 0;
+	TestTrue(TEXT("text size persists in WS2.Interface"),
+		GConfig->GetInt(TEXT("WS2.Interface"), TEXT("TextPercent"), StoredText, Fixture.TestIni) && StoredText == 135);
+	WS2InterfaceStyle::SetTextPercent(10);
+	TestEqual(TEXT("text size clamps below 90"), WS2InterfaceStyle::PreferredTextPercent(), 90);
+	WS2InterfaceStyle::SetReduceFlashEnabled(true);
+	TestTrue(TEXT("reduce flash persists and scales flashes"),
+		WS2InterfaceStyle::ReduceFlashEnabled() && FMath::IsNearlyEqual(WS2InterfaceStyle::FlashAlpha(1.f), 0.2f, 0.001f));
+	bool bStoredFlash = false;
+	TestTrue(TEXT("reduce flash is stored in WS2.Interface"),
+		GConfig->GetBool(TEXT("WS2.Interface"), TEXT("ReduceFlash"), bStoredFlash, Fixture.TestIni) && bStoredFlash);
+
+	WS2InterfaceStyle::SetLowVisionEnabled(true);
+	WS2InterfaceStyle::SetHighContrastEnabled(true);
+	WS2InterfaceStyle::SetTextPercent(115);
+	WS2InterfaceStyle::SetInterfaceScalePercent(125);
+	WS2InterfaceStyle::SetOnboardingHidden(true);
+	WS2InterfaceStyle::ResetPreferences();
+	TestEqual(TEXT("reset restores 100 percent text"), WS2InterfaceStyle::PreferredTextPercent(), 100);
+	TestEqual(TEXT("reset restores 100 percent HUD scale"), WS2InterfaceStyle::InterfaceScalePercent(), 100);
+	TestFalse(TEXT("reset disables low vision"), WS2InterfaceStyle::LowVisionEnabled());
+	TestFalse(TEXT("reset disables high contrast"), WS2InterfaceStyle::HighContrastEnabled());
+	TestFalse(TEXT("reset disables reduced flash"), WS2InterfaceStyle::ReduceFlashEnabled());
+	TestFalse(TEXT("reset re-enables onboarding tips"), WS2InterfaceStyle::OnboardingHidden());
+
+	// The smallest touch setting still leaves a generous finger target.
+	WS2Touch::FLayout SmallTouch = WS2Touch::Defaults();
+	SmallTouch.SizePercent = 85;
+	const WS2Touch::FOverlayMetrics SmallMetrics = WS2Touch::MeasureOverlay(SmallTouch, false,
+		WS2Touch::EffectiveSizePercent(SmallTouch.SizePercent, false));
+	TestTrue(TEXT("smallest touch cells stay above 48 logical pixels"),
+		SmallMetrics.Cell - 4.f >= 48.f && SmallMetrics.Face - 4.f >= 48.f);
+	TestTrue(TEXT("shop touch button stays above 64 logical pixels"), SmallMetrics.ShopCell >= 64.f);
 	return true;
 }
 #endif

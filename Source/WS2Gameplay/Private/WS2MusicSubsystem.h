@@ -15,7 +15,8 @@ enum class ERecordedContext : uint8
 	Title,
 	Arena,
 	Shop,
-	Pause
+	Pause,
+	Result
 };
 
 UCLASS()

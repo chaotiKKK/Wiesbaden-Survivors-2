@@ -49,6 +49,56 @@ namespace WS2LanLobbyRules
 		return true;
 	}
 
+	inline FString TrimJoinInput(const FString& Raw)
+	{
+		return Raw.TrimStartAndEnd();
+	}
+
+	inline FString FormatLanHostLabel(const FString& Address, const FString& ArenaName)
+	{
+		const FString CleanAddress = Address.TrimStartAndEnd();
+		const FString CleanArena = ArenaName.TrimStartAndEnd();
+		const FString DisplayArena = CleanArena.IsEmpty() ? FString(TEXT("Wiesbaden")) : CleanArena;
+		return FString::Printf(TEXT("BEITRETEN  %s  ·  %s"), *CleanAddress, *DisplayArena);
+	}
+
+	inline FString FormatLanHostAccessibleLabel(const FString& Address, const FString& ArenaName)
+	{
+		const FString CleanAddress = Address.TrimStartAndEnd();
+		const FString CleanArena = ArenaName.TrimStartAndEnd();
+		const FString DisplayArena = CleanArena.IsEmpty() ? FString(TEXT("Wiesbaden")) : CleanArena;
+		return FString::Printf(TEXT("LAN-Runde %s beitreten, Arena %s"), *CleanAddress, *DisplayArena);
+	}
+
+	inline FString FormatLanHostHeading(int32 HostCount)
+	{
+		return FString::Printf(TEXT("LAN-RUNDEN IN DER NÄHE  ·  %d"), FMath::Max(0, HostCount));
+	}
+
+	inline const TCHAR* LanSearchButtonLabel(bool bSearching)
+	{
+		return bSearching ? TEXT("SUCHE LÄUFT …") : TEXT("LAN SUCHEN");
+	}
+
+	inline FString FormatLocalLanHint(const FString& InviteCode, const FString& Address)
+	{
+		const FString Code = InviteCode.TrimStartAndEnd();
+		const FString CleanAddress = Address.TrimStartAndEnd();
+		if (Code.IsEmpty() && CleanAddress.IsEmpty())
+		{
+			return TEXT("DEIN LAN-ZUGANG  ·  Code und Adresse erscheinen nach dem Start des Hosts.");
+		}
+		if (Code.IsEmpty())
+		{
+			return FString::Printf(TEXT("DEIN LAN-ZUGANG  ·  %s"), *CleanAddress);
+		}
+		if (CleanAddress.IsEmpty())
+		{
+			return FString::Printf(TEXT("DEIN LAN-ZUGANG  ·  Code %s"), *Code);
+		}
+		return FString::Printf(TEXT("DEIN LAN-ZUGANG  ·  Code %s  ·  %s"), *Code, *CleanAddress);
+	}
+
 	// Adds a discovered host once, keeps the list sorted and bounded.
 	inline bool AddDiscoveredHost(TArray<FLanHost>& Hosts, const FString& HostIp, int32 Port, const FString& Arena)
 	{

@@ -18,6 +18,7 @@ namespace
 	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
 	constexpr TCHAR TextScaleKey[] = TEXT("TextPercent");
 	constexpr TCHAR LowVisionKey[] = TEXT("LowVision");
+	constexpr TCHAR HighContrastKey[] = TEXT("HighContrast");
 	constexpr TCHAR ReduceFlashKey[] = TEXT("ReduceFlash");
 	constexpr TCHAR InterfaceScaleKey[] = TEXT("InterfaceScalePercent");
 	constexpr TCHAR OnboardingHiddenKey[] = TEXT("OnboardingHidden");
@@ -65,6 +66,17 @@ namespace
 		{
 			bool Value = false;
 			if (GConfig) { GConfig->GetBool(InterfaceSection, LowVisionKey, Value, GGameUserSettingsIni); }
+			return Value;
+		}();
+		return bEnabled;
+	}
+
+	bool& HighContrastPreference()
+	{
+		static bool bEnabled = []
+		{
+			bool Value = false;
+			if (GConfig) { GConfig->GetBool(InterfaceSection, HighContrastKey, Value, GGameUserSettingsIni); }
 			return Value;
 		}();
 		return bEnabled;
@@ -137,10 +149,13 @@ namespace
 		TStrongObjectPtr<UTexture2D> Texture;
 		TUniquePtr<FSlateBrush> Brush;
 		FSlateRoundedBoxBrush Fallback;
+		FSlateRoundedBoxBrush HighContrastFallback;
 
 		FPanelAssets()
 			: Fallback(FLinearColor(0.045f, 0.070f, 0.105f, 0.97f), 14.f,
-				FLinearColor(0.36f, 0.44f, 0.52f, 0.96f), 2.f)
+				FLinearColor(0.36f, 0.44f, 0.52f, 0.96f), 2.f),
+			  HighContrastFallback(FLinearColor(0.003f, 0.012f, 0.020f, 0.99f), 14.f,
+				FLinearColor(1.f, 1.f, 1.f, 1.f), 3.f)
 		{
 			const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/UI/WS2_MenuPanel.png"));
 			if (FPaths::FileExists(Path))
@@ -158,22 +173,31 @@ namespace
 			}
 		}
 
-		const FSlateBrush* Get() const { return Brush ? Brush.Get() : &Fallback; }
+		const FSlateBrush* Get(bool bHighContrast) const
+		{
+			return bHighContrast ? &HighContrastFallback : (Brush ? Brush.Get() : &Fallback);
+		}
 	};
 
 	struct FCardAssets
 	{
 		FTextureBrush Texture;
 		FSlateRoundedBoxBrush Fallback;
+		FSlateRoundedBoxBrush HighContrastFallback;
 
 		FCardAssets()
 			: Fallback(FLinearColor(0.070f, 0.105f, 0.150f, 0.94f), 10.f,
-				FLinearColor(0.28f, 0.36f, 0.45f, 0.92f), 1.6f)
+				FLinearColor(0.28f, 0.36f, 0.45f, 0.92f), 1.6f),
+			  HighContrastFallback(FLinearColor(0.005f, 0.018f, 0.030f, 0.98f), 10.f,
+				FLinearColor(0.92f, 0.97f, 1.f, 1.f), 2.6f)
 		{
 			Texture.Load(TEXT("WS2_Card.png"), FMargin(0.12f));
 		}
 
-		const FSlateBrush* Get() const { return Texture.Get() ? Texture.Get() : &Fallback; }
+		const FSlateBrush* Get(bool bHighContrast) const
+		{
+			return bHighContrast ? &HighContrastFallback : (Texture.Get() ? Texture.Get() : &Fallback);
+		}
 	};
 
 	struct FButtonAssets
@@ -230,13 +254,13 @@ namespace
 const FSlateBrush* WS2InterfaceStyle::Panel()
 {
 	static FPanelAssets Assets;
-	return Assets.Get();
+	return Assets.Get(HighContrastActive());
 }
 
 const FSlateBrush* WS2InterfaceStyle::Card()
 {
 	static FCardAssets Assets;
-	return Assets.Get();
+	return Assets.Get(HighContrastActive());
 }
 
 const FSlateBrush* WS2InterfaceStyle::ProgressFill()
@@ -280,7 +304,7 @@ const FButtonStyle& WS2InterfaceStyle::Button(bool bPrimary)
 		.SetNormalForeground(FLinearColor::White).SetHoveredForeground(FLinearColor::White)
 		.SetPressedForeground(FLinearColor::White).SetDisabledForeground(Muted)
 		.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
-	if (LowVisionEnabled()) { return bPrimary ? HighContrastPrimary : HighContrast; }
+	if (HighContrastActive()) { return bPrimary ? HighContrastPrimary : HighContrast; }
 	return bPrimary ? Assets.Primary : Assets.Secondary;
 }
 
@@ -307,7 +331,7 @@ FSlateFontInfo WS2InterfaceStyle::Font(float Points, bool bBold, bool bOutline)
 	const FName Face = bBold ? TEXT("Bold") : TEXT("Regular");
 	FSlateFontInfo Result = Typeface ? FSlateFontInfo(Typeface, Size, Face)
 		: FCoreStyle::GetDefaultFontStyle(Face, Size);
-	if (bOutline || LowVisionEnabled())
+	if (bOutline || HighContrastActive())
 	{
 		Result.OutlineSettings.OutlineSize = Size >= 30.f ? 3 : (Size >= 20.f ? 2 : 1);
 		Result.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 1.f);
@@ -349,6 +373,47 @@ void WS2InterfaceStyle::SetLowVisionEnabled(bool bEnabled)
 	if (GConfig)
 	{
 		GConfig->SetBool(InterfaceSection, LowVisionKey, bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+bool WS2InterfaceStyle::HighContrastEnabled()
+{
+	return HighContrastPreference();
+}
+
+void WS2InterfaceStyle::SetHighContrastEnabled(bool bEnabled)
+{
+	if (HighContrastPreference() == bEnabled) { return; }
+	HighContrastPreference() = bEnabled;
+	if (GConfig)
+	{
+		GConfig->SetBool(InterfaceSection, HighContrastKey, bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+bool WS2InterfaceStyle::HighContrastActive()
+{
+	return LowVisionEnabled() || HighContrastEnabled();
+}
+
+void WS2InterfaceStyle::ResetPreferences()
+{
+	TextPreference() = 100;
+	LowVisionPreference() = false;
+	HighContrastPreference() = false;
+	ReduceFlashPreference() = false;
+	InterfaceScalePreference() = 100;
+	OnboardingHiddenPreference() = false;
+	if (GConfig)
+	{
+		GConfig->SetInt(InterfaceSection, TextScaleKey, 100, GGameUserSettingsIni);
+		GConfig->SetBool(InterfaceSection, LowVisionKey, false, GGameUserSettingsIni);
+		GConfig->SetBool(InterfaceSection, HighContrastKey, false, GGameUserSettingsIni);
+		GConfig->SetBool(InterfaceSection, ReduceFlashKey, false, GGameUserSettingsIni);
+		GConfig->SetInt(InterfaceSection, InterfaceScaleKey, 100, GGameUserSettingsIni);
+		GConfig->SetBool(InterfaceSection, OnboardingHiddenKey, false, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }

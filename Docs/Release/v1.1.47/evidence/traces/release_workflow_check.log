@@ -1,0 +1,24 @@
+PASS lint: static fallback (actionlint unavailable)
+PASS action: actions/checkout@v7 (latest v7.0.1)
+PASS action: actions/upload-artifact@v7 (latest v7.0.2)
+PASS action: softprops/action-gh-release@v3 (latest v3.0.6)
+PASS permissions: release job contents=write
+PASS command: workflow calls Tools/release_build.py (shipping, editor, buildcookrun)
+PASS command: release_build.py Shipping/Editor targets (-WaitMutex, -Project)
+PASS command: release_build.py BuildCookRun flags and archive directory
+PASS command: UBT mutex retry: bounded wait, mutex cause on expiry, no SDK label
+PASS command: UnrealEditor-Cmd verify flags/report
+PASS command: package_windows_release.py argparse
+PASS asset: Dist/WiesbadenSurvivors2-9.9.9.zip
+PASS asset: Dist/WiesbadenSurvivors2-9.9.9.zip.sha256
+PASS asset: Dist/WiesbadenSurvivors2-9.9.9-debug-symbols.zip
+PASS asset: Dist/WiesbadenSurvivors2-9.9.9-engine-extras.zip
+PASS asset: Dist/WiesbadenSurvivors2-9.9.9.sha256
+PASS asset: Dist/SHA256SUMS
+PASS checksum: combined sidecar (3 lines)
+PASS checksum: runtime ZIP sidecar (1 lines)
+PASS checksum: Dist/SHA256SUMS (3 lines)
+PASS checksum: staged SHA256SUMS.txt (14 lines)
+PASS docs: README.md, AGENTS.md and Docs/LAN_VALIDATION_RUNBOOK.md match the packaged Dist artifacts
+PASS android: APK, receipt, sidecar and release notes match
+RELEASE_WORKFLOW_PREFLIGHT_OK

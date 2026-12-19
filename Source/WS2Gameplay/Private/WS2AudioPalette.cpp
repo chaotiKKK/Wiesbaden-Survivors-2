@@ -39,6 +39,7 @@ namespace WS2Audio::Palette
 			case ESfx::HitElectric:   return { 0.108f, 0.41f };
 			case ESfx::Kill:          return { 0.172f, 0.65f };
 			case ESfx::Pickup:        return { 0.192f, 0.44f };
+			case ESfx::PerfectEvade:  return { 0.260f, 0.56f };
 			case ESfx::SecondaryReady: return { 0.230f, 0.46f };
 			case ESfx::LevelUp:       return { 0.455f, 0.62f };
 			case ESfx::Wave:          return { 0.453f, 0.50f };
@@ -184,6 +185,10 @@ namespace WS2Audio::Palette
 					+ 0.42f * Bell(T - 0.145f, 163.f, Pitch, 19.f);
 			case ESfx::Shop:
 				return 0.63f * Bell(T, 587.33f, Pitch, 22.f) + 0.63f * Bell(T - 0.078f, 880.f, Pitch, 20.f);
+			case ESfx::PerfectEvade:
+				return Strike(T, 0.005f, 21.f) * (0.72f * Sine(T, 392.f, Pitch, 3400.f) + 0.36f * Noise.Air)
+					+ 0.56f * Bell(T - 0.042f, 1046.50f, Pitch, 23.f)
+					+ 0.43f * Bell(T - 0.112f, 1567.98f, Pitch, 19.f);
 			case ESfx::SecondaryReady:
 				return 0.58f * Bell(T, 783.99f, Pitch, 18.f) + 0.62f * Bell(T - 0.088f, 1174.66f, Pitch, 16.f);
 			case ESfx::Win:
