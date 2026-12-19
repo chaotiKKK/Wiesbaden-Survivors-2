@@ -1,0 +1,27 @@
+release v1.1.48  repo chaotiKKK/Wiesbaden-Survivors-2
+== preflight  1.1.48
+PASS  config  ProjectVersion=1.1.48 StoreVersion=65
+PASS  StoreVersion=65 is newer than 64 in the previous release
+== build  1.1.48
+RUN   release build
+engine:  D:\Epic-Unreal\UE_5.9
+archive: D:\WS2-FamilyFriendsBeta-1.1.23\Dist\Release-1.1.48
+cache:  cook Zen store C:\Users\HP\AppData\Local\UnrealEngine\Common\Zen\Data (E:\, 2.1 GiB free)
+cache:  E:\ is below the 4.0 GiB this cook needs, so the cook uses D:\WS2-FamilyFriendsBeta-1.1.23\Build\ue-cache\zen (D:\, 25.3 GiB free) via UE-ZenDataPath; config, registry and junctions stay untouched
+Using bundled DotNet SDK version: 10.0 win-x64
+Running UnrealBuildTool: dotnet "..\..\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" WiesbadenSurvivors2 Win64 Shipping -Project=D:\WS2-FamilyFriendsBeta-1.1.23\WiesbadenSurvivors2.uproject -WaitMutex
+Log file: C:\Users\HP\AppData\Local\UnrealBuildTool\Log.txt
+Unhandled exception: IOException: The process cannot access the file because it is being used by another process.
+   at System.IO.FileSystem.MoveFile(String sourceFullPath, String destFullPath, Boolean overwrite)
+   at EpicGames.Core.FileReference.Move(FileReference sourceLocation, FileReference targetLocation)
+   at EpicGames.Core.Log.BackupLogFile(FileReference outputFile)
+   at EpicGames.Core.DefaultLogger.AddFileWriter(String name, FileReference outputFile, Boolean allowNumericalSuffix)
+   at EpicGames.Core.Log.AddFileWriter(String name, FileReference outputFile, Boolean allowNumericalSuffix)
+   at UnrealBuildTool.UnrealBuildTool.Main(String[] ArgumentsArray)
+
+Result: Failed (OtherCompilationError)
+Trace written to file C:\Users\HP\AppData\Local\UnrealBuildTool\Trace.uba with size 666b
+FAIL  shipping  (exit 6, 1 attempt(s), waited 0s)
+      cause: exit code 6: Result: Failed (OtherCompilationError)
+      log:   D:\WS2-FamilyFriendsBeta-1.1.23\Build\release_shipping.log
+RELEASE_ALL_FAILED: release build failed with exit code 1

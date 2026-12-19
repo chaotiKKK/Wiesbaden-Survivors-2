@@ -1,9 +1,10 @@
 ## Release-Kandidat 1.1.48 (19. Dezember 2026)
 
-Version 1.1.48 ist als Release-Kandidat vorbereitet, aber **weder gebaut noch
-getaggt noch veröffentlicht**. Tag `v1.1.48`, 1.1.48-Pakete, GitHub-Lauf und
-Upload stehen noch aus; `Dist` und die `DIST_ARTIFACTS`-Blöcke beschreiben
-weiterhin die veröffentlichte 1.1.47. Details:
+Version 1.1.48 ist lokal gebaut und geprüft, aber **nicht getaggt und nicht
+veröffentlicht**. Der lokale Lauf endete am 19. Dezember 2026 mit Exit 0 und
+`RELEASE_ALL_LOCAL_OK local steps passed for v1.1.48 (not published)`. `Dist`
+und die `DIST_ARTIFACTS`-Blöcke beschreiben jetzt den lokal gebauten
+1.1.48-Kandidaten; 1.1.47 bleibt die zuletzt veröffentlichte Version. Details:
 [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md),
 [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md),
 [Belege 1.1.48](Docs/Release/v1.1.48/evidence/INDEX.md).
@@ -18,18 +19,50 @@ weiterhin die veröffentlichte 1.1.47. Details:
   Releases unveränderlich, einzelner Veröffentlicher), UE-5.9-Workflow mit
   Runner-Label `unreal-5.9` und `Build.version`-Prüfung sowie stabiler
   QR-APK-Alias mit dekodiertem QR-Test.
-- **Preflight/Test:** `check_release_workflow.py` mit `GH_TOKEN` →
-  `RELEASE_WORKFLOW_PREFLIGHT_OK` (184 gescannte Skripte, 12 Draft-Dry-Run-
-  Zeilen, Doku-Blöcke passen zu `Dist` 1.1.47, Android-Gate meldet sichtbar
-  `SKIP` für den noch nicht gebauten 1.1.48-Stand); `ReleaseAllTests` 27 Tests
-  OK; CI-Suite 220 Tests OK (`skipped=1`); 1.1.47-UX-/Versionsgate 4 Tests OK;
-  `py_compile`, YAML-Parsing und `git diff --check` OK.
-- **Offen bis zur Veröffentlichung:** mindestens 20 GiB auf `D:` freimachen
-  (zuletzt 8,3 GiB frei), lokaler Lauf `release_all.py --version 1.1.48 ...
-  --stop-after-sim`, Windows-/Android-Verifikation, `DIST_ARTIFACTS` auf
-  1.1.48 aktualisieren, Tag `v1.1.48` anlegen und pushen, registrierten
-  `unreal-5.9`-Runner nutzen (aktuell 0 Runner) sowie die bekannten
-  geräteabhängigen Punkte aus 1.1.47.
+- **Build und Pakete:** `release_all.py --version 1.1.48 --ue-root
+  D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.48 --sim-work
+  C:/WS2-Update-Sim-1.1.48 --zen-cache C:/WS2-Android-Zen-1.1.48
+  --stop-after-sim` → Exit 0; `PASS shipping`, `PASS editor`,
+  `PASS buildcookrun`, `PASS archive`, `RELEASE_BUILD_OK steps=3 attempts=3
+  waited=0s`; `PASS Android BuildCookRun` (30m 01s), `Android package
+  verified`; Delta `WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip`
+  `PASS` (6 geändert, 0 entfernt, 95,8 MiB, 100.450.487 Bytes, SHA-256
+  `F512734947AAEA53283EAA912D89540BA0E0FCE2C45ABB21E2C43A3B5FBD4786`);
+  Update-Simulation 1.1.47 → 1.1.48 `PASS` (Download 581.840.195 Bytes,
+  SHA-256 `9c54e31b82def73dccbbe986c593a12d1077334ed5b0b318cce1a5d422077923`,
+  30 Einträge entpackt, Neustart ohne neue Download-Anfrage);
+  `STOP after simulation; nothing uploaded`.
+- **Windows-Paket:** `Dist/WiesbadenSurvivors2-1.1.48.zip` (479.371.638 Bytes,
+  SHA-256 `EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7`),
+  Debug-Symbole 75.565.049 Bytes (`C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3`),
+  Engine-Extras 21.828.121 Bytes (`913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85`),
+  Outer-Sidecar 319 Bytes (`1B384DA1C617FA6AD5DF894EBD388EB946A76051CC6A755C3B9602D58D50C744`),
+  Alias `WiesbadenSurvivors2-1.1.48-Windows-x64.zip`; `--verify` → Exit 0,
+  `PASS staged manifest files=33`.
+- **Android-ARM64-APK:** `WiesbadenSurvivors2-1.1.48-Android-arm64.apk`
+  (323.179.191 Bytes, SHA-256
+  `081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E`,
+  Versionscode 65, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36,
+  Signatur v2 gültig); Quelle `C:/WS2-Android-1.1.48/`, Spiegel
+  `Dist/Android-1.1.48/` und `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`.
+- **Tests:** Python `Ran 310 tests in 25.999s`, `OK (skipped=2)`;
+  `ReleaseAllTests` 27 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK;
+  `check_android_release.py --version 1.1.48` → `ANDROID_ARTIFACT_OK`;
+  `package_windows_release.py --version 1.1.48 --check-docs` →
+  `DOC_ARTIFACTS_OK`; `check_release_workflow.py` mit `GH_TOKEN` →
+  `RELEASE_WORKFLOW_PREFLIGHT_OK` (184 Skripte, 12 Draft-Dry-Run-Zeilen,
+  Doku-Blöcke passen zu `Dist` 1.1.48, Android-Gate vollständig).
+- **Gerät:** `check_android_arm64_device.py` →
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein ARM64-Gerät und kein nutzbarer
+  Emulator angeschlossen).
+- **Speicher:** 130 Altdateien nach GitHub-Abgleich (Name, Größe, SHA-256)
+  gelöscht, 16,915 GiB freigegeben; `D:` 8,46 → 25,378 GiB frei;
+  `check_ue59_build_env.py --ue-root D:/Epic-Unreal/UE_5.9 --android` →
+  `UE59_BUILD_ENV_OK`.
+- **Offen bis zur Veröffentlichung:** registrierten `unreal-5.9`-Runner
+  einrichten (aktuell 0 Runner), Änderungen committen und Tag `v1.1.48`
+  pushen (nicht erfolgt), GitHub-Tag-Lauf und `--verify-only` prüfen sowie die
+  bekannten geräteabhängigen Punkte aus 1.1.47.
 
 ## Tag-Release-Workflow auf UE 5.9 umgestellt (19. Dezember 2026)
 

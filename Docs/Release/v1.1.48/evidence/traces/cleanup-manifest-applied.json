@@ -1,0 +1,1529 @@
+{
+  "timestamp": "2026-12-19T06:27:44",
+  "applied": true,
+  "dist": "D:\\WS2-FamilyFriendsBeta-1.1.23\\Dist",
+  "free_before_bytes": 9085911040,
+  "delete_files": 130,
+  "delete_unique_bytes": 18162608225,
+  "delete_unique_gib": 16.915,
+  "delete": [
+    {
+      "name": "WiesbadenSurvivors2-1.1.24-debug-symbols.zip",
+      "size": 75103049,
+      "sha256": "f0c5ceff65653f233e40a9d8db16e12370fe0214227aa483bcb75833b7ba8d8c",
+      "release": "v1.1.24",
+      "inode": 1407374883737453,
+      "verified_name": "WiesbadenSurvivors2-1.1.24-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.24-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "598f73c0aa6a1822f43e2360fc6a438fec27387a0a157027764a26a4c9fff263",
+      "release": "v1.1.24",
+      "inode": 1407374883737539,
+      "verified_name": "WiesbadenSurvivors2-1.1.24-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.25-debug-symbols.zip",
+      "size": 74164744,
+      "sha256": "0d70e216459d99afa1ef2a9bf735cc23c2370002dd6862ac3353b2716337de19",
+      "release": "v1.1.25",
+      "inode": 6473924464791375,
+      "verified_name": "WiesbadenSurvivors2-1.1.25-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.25-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "629e0e409ead67c2dd8350c387e09e0087f9313daccb32d292aa955e655ffc3f",
+      "release": "v1.1.25",
+      "inode": 2533274790842520,
+      "verified_name": "WiesbadenSurvivors2-1.1.25-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.25-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "541c86b391d0499cbcbf1e451d94060a5e4a0a4f74efa51816b527f98876228f",
+      "release": "v1.1.25",
+      "inode": 1125899907352535,
+      "verified_name": "WiesbadenSurvivors2-1.1.25-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.25-Windows-x64.zip",
+      "size": 449553492,
+      "sha256": "10cf19bd0e119f898eccfff3a0d01bd0b45f984f867a1ae0d154545876d078fa",
+      "release": "v1.1.25",
+      "inode": 2814749767552769,
+      "verified_name": "WiesbadenSurvivors2-1.1.25-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.25.zip",
+      "size": 449553492,
+      "sha256": "10cf19bd0e119f898eccfff3a0d01bd0b45f984f867a1ae0d154545876d078fa",
+      "release": "v1.1.25",
+      "inode": 2814749767552769,
+      "verified_name": "WiesbadenSurvivors2-1.1.25-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.26-debug-symbols.zip",
+      "size": 74197533,
+      "sha256": "83530303d0d4fcd630d746e2b4e162b9d37ea40dc109d5014960cbab2ee761a4",
+      "release": "v1.1.26",
+      "inode": 3096224744264448,
+      "verified_name": "WiesbadenSurvivors2-1.1.26-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.26-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "8d06bd881accdab5746cf8dfef3fb57369e274b7f79df810a0f5fecaef7b3f6b",
+      "release": "v1.1.26",
+      "inode": 2533274790843436,
+      "verified_name": "WiesbadenSurvivors2-1.1.26-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.26-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "84304b7a562ea53f5d8490ea843078033170d0a66bfb5ef91ff0d9bc8a3907ef",
+      "release": "v1.1.26",
+      "inode": 562949953978199,
+      "verified_name": "WiesbadenSurvivors2-1.1.26-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.26-Windows-x64.zip",
+      "size": 449552161,
+      "sha256": "5b7a6f49205f6d09856bff663d3dd128e86273807b971996179bd719c34781f1",
+      "release": "v1.1.26",
+      "inode": 562949953977933,
+      "verified_name": "WiesbadenSurvivors2-1.1.26-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.26.zip",
+      "size": 449552161,
+      "sha256": "5b7a6f49205f6d09856bff663d3dd128e86273807b971996179bd719c34781f1",
+      "release": "v1.1.26",
+      "inode": 562949953977933,
+      "verified_name": "WiesbadenSurvivors2-1.1.26-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27-Android-arm64.apk",
+      "size": 292552075,
+      "sha256": "2a70c0dcb1aa98a628650d7cb8de032fba8d3f2fb943fa077bcfe242f0e4111b",
+      "release": "v1.1.27",
+      "inode": 1407374884109910,
+      "verified_name": "WiesbadenSurvivors2-1.1.27-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27-debug-symbols.zip",
+      "size": 74538347,
+      "sha256": "651d19d9ece3563c673dab2731ed055500252e2a837a690735fe0d72f4d207a2",
+      "release": "v1.1.27",
+      "inode": 844424930688847,
+      "verified_name": "WiesbadenSurvivors2-1.1.27-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "45d2e8ca77e0df1fa21ed47eb08fd73b687509c7448019c65573b9238de99da4",
+      "release": "v1.1.27",
+      "inode": 844424930688848,
+      "verified_name": "WiesbadenSurvivors2-1.1.27-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "6fe041fe807c5deede3b5f0cd8c96cb1d1191ce6a2e28a1a4644f2bdaf716271",
+      "release": "v1.1.27",
+      "inode": 1407374884110736,
+      "verified_name": "WiesbadenSurvivors2-1.1.27-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27-Windows-x64.zip",
+      "size": 449582278,
+      "sha256": "7d3524041780bd5a9ab32da20a970d0d3ee71a51dc215b2c2de0749768d476ce",
+      "release": "v1.1.27",
+      "inode": 1125899907399502,
+      "verified_name": "WiesbadenSurvivors2-1.1.27-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27.zip",
+      "size": 449582278,
+      "sha256": "7d3524041780bd5a9ab32da20a970d0d3ee71a51dc215b2c2de0749768d476ce",
+      "release": "v1.1.27",
+      "inode": 1125899907399502,
+      "verified_name": "WiesbadenSurvivors2-1.1.27-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28-Android-arm64.apk",
+      "size": 292575751,
+      "sha256": "13bdf975a7b0e8952b91a1ea8d08ea357971859c65be92e89087c14dc8af7dc1",
+      "release": "v1.1.28",
+      "inode": 6755399441563181,
+      "verified_name": "WiesbadenSurvivors2-1.1.28-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28-debug-symbols.zip",
+      "size": 75202091,
+      "sha256": "66523440e942a594b32eef965a6db3c7dce83a71cd04a02c20130819e65aaf76",
+      "release": "v1.1.28",
+      "inode": 844424930689698,
+      "verified_name": "WiesbadenSurvivors2-1.1.28-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "457a06fa549f417ca62e5e0abfd97cbb363d23997e7a1a324d9fdf0c19e33982",
+      "release": "v1.1.28",
+      "inode": 844424930689700,
+      "verified_name": "WiesbadenSurvivors2-1.1.28-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "b50749ae0ef4d759dc737e5afd3a107e3c57136dd0ef31e5c586ccf02a7430aa",
+      "release": "v1.1.28",
+      "inode": 844424930642974,
+      "verified_name": "WiesbadenSurvivors2-1.1.28-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28-Windows-x64.zip",
+      "size": 449603720,
+      "sha256": "1b2c5d5a45a6f61fae73f45fe96f0b6ab3bb93e2e634443f050e164d13359b9b",
+      "release": "v1.1.28",
+      "inode": 844424930689697,
+      "verified_name": "WiesbadenSurvivors2-1.1.28-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28.zip",
+      "size": 449603720,
+      "sha256": "1b2c5d5a45a6f61fae73f45fe96f0b6ab3bb93e2e634443f050e164d13359b9b",
+      "release": "v1.1.28",
+      "inode": 844424930689697,
+      "verified_name": "WiesbadenSurvivors2-1.1.28-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30-Android-arm64.apk",
+      "size": 299822135,
+      "sha256": "0c0662868ffa178b8b33a8f59f2867537e46c07e2770965d168ea8d898360b62",
+      "release": "v1.1.30",
+      "inode": 844424930146465,
+      "verified_name": "WiesbadenSurvivors2-1.1.30-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30-debug-symbols.zip",
+      "size": 74645613,
+      "sha256": "dc919714858b82edd483ab56731306c1ac23284543a5d35ea7ac63db92f1ca88",
+      "release": "v1.1.30",
+      "inode": 562949953980760,
+      "verified_name": "WiesbadenSurvivors2-1.1.30-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "d35948a2a3255a81a660d934c2942223ded6f53dbec105864a47c7a54903003b",
+      "release": "v1.1.30",
+      "inode": 562949953980761,
+      "verified_name": "WiesbadenSurvivors2-1.1.30-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "87fd7f54bc97b0e2565fefce42ee2b6cb979b8ca8f1b1972327160f9b4f2a9ea",
+      "release": "v1.1.30",
+      "inode": 3659174697620815,
+      "verified_name": "WiesbadenSurvivors2-1.1.30-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30-Windows-x64.zip",
+      "size": 456402994,
+      "sha256": "dd4d50391d820799491679c5c9c554d7d42f71b517cd43c4a0078cb2ec92b061",
+      "release": "v1.1.30",
+      "inode": 562949953980759,
+      "verified_name": "WiesbadenSurvivors2-1.1.30-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30.zip",
+      "size": 456402994,
+      "sha256": "dd4d50391d820799491679c5c9c554d7d42f71b517cd43c4a0078cb2ec92b061",
+      "release": "v1.1.30",
+      "inode": 562949953980759,
+      "verified_name": "WiesbadenSurvivors2-1.1.30-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31-Android-arm64.apk",
+      "size": 297284911,
+      "sha256": "b22394927078926076e85717bdd547989d6661a5e0cd810461a1e7f95fc03e09",
+      "release": "v1.1.31",
+      "inode": 1407374883949900,
+      "verified_name": "WiesbadenSurvivors2-1.1.31-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31-debug-symbols.zip",
+      "size": 75664123,
+      "sha256": "97f5152331e92105e7bea0741f23bf2efef1516ee2d7f77c807985900f777c68",
+      "release": "v1.1.31",
+      "inode": 1688849860660183,
+      "verified_name": "WiesbadenSurvivors2-1.1.31-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "6eb3d9678b2b44e072d7455e002b0ee3fb625cbfbee68941ade3ca0fffc48c5c",
+      "release": "v1.1.31",
+      "inode": 1688849860660184,
+      "verified_name": "WiesbadenSurvivors2-1.1.31-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "8f85b53a717e1a3ba44dcbfa7e7f1aa218e89a50315adc50ee85f28d7361b4b2",
+      "release": "v1.1.31",
+      "inode": 1407374883949926,
+      "verified_name": "WiesbadenSurvivors2-1.1.31-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31-Windows-x64.zip",
+      "size": 454222692,
+      "sha256": "479917e3eeac5ff2a1b739119a1a33b9552e1080b794a8968b22c042d6643a20",
+      "release": "v1.1.31",
+      "inode": 1688849860660182,
+      "verified_name": "WiesbadenSurvivors2-1.1.31-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31.zip",
+      "size": 454222692,
+      "sha256": "479917e3eeac5ff2a1b739119a1a33b9552e1080b794a8968b22c042d6643a20",
+      "release": "v1.1.31",
+      "inode": 1688849860660182,
+      "verified_name": "WiesbadenSurvivors2-1.1.31-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32-Android-arm64.apk",
+      "size": 297284411,
+      "sha256": "29dadddd9a8805a9ac57796d58efbd0a0b6fa05c79010fc12c226918f718c5cf",
+      "release": "v1.1.32",
+      "inode": 1407374883950684,
+      "verified_name": "WiesbadenSurvivors2-1.1.32-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32-debug-symbols.zip",
+      "size": 75175975,
+      "sha256": "908625d14557762bfe2ffd592d26c7ff1f60d788cad08e3529d3529f6126afd3",
+      "release": "v1.1.32",
+      "inode": 1970324837371844,
+      "verified_name": "WiesbadenSurvivors2-1.1.32-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "dc446aa3b341b8d96ebc652f586c4e40abaa23e8faa6e21912a1d809e5046955",
+      "release": "v1.1.32",
+      "inode": 1970324837371845,
+      "verified_name": "WiesbadenSurvivors2-1.1.32-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "28f8a386868b48e666cdb2d83a8c5d56f1fa59cf28f3589754db6b8dc4631ff2",
+      "release": "v1.1.32",
+      "inode": 1407374883950689,
+      "verified_name": "WiesbadenSurvivors2-1.1.32-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32-Windows-x64.zip",
+      "size": 454222809,
+      "sha256": "3945873fcee41d882582345c294742057559169df393d177a87a603b8e4859d9",
+      "release": "v1.1.32",
+      "inode": 1970324837371843,
+      "verified_name": "WiesbadenSurvivors2-1.1.32-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32.zip",
+      "size": 454222809,
+      "sha256": "3945873fcee41d882582345c294742057559169df393d177a87a603b8e4859d9",
+      "release": "v1.1.32",
+      "inode": 1970324837371843,
+      "verified_name": "WiesbadenSurvivors2-1.1.32-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33-Android-arm64.apk",
+      "size": 297341943,
+      "sha256": "c1b61184234beed87c5445d4793fb4cb2e7df585b28958e5efd7b0b9d58c518b",
+      "release": "v1.1.33",
+      "inode": 1407374883952075,
+      "verified_name": "WiesbadenSurvivors2-1.1.33-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33-debug-symbols.zip",
+      "size": 74929567,
+      "sha256": "4778afe635bdad5baef9c45f0068ae9c577cca855726568cc730c1c16f6081a7",
+      "release": "v1.1.33",
+      "inode": 1407374883951919,
+      "verified_name": "WiesbadenSurvivors2-1.1.33-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "a9b2fc58e1aa842690ba74e539364ac974b3993fe4ab645b74eef0d2a6f1fa5d",
+      "release": "v1.1.33",
+      "inode": 1407374883951920,
+      "verified_name": "WiesbadenSurvivors2-1.1.33-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "f3e1bccdd4a2ff7f5a13c80c0ab51adef826e68bb220f39e186e3eddff4991af",
+      "release": "v1.1.33",
+      "inode": 1407374883952079,
+      "verified_name": "WiesbadenSurvivors2-1.1.33-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33-Windows-x64.zip",
+      "size": 454252841,
+      "sha256": "7c1142725cfca5ab950acc1ab4398f591e5051d111cf187554f36a24eb7f07fe",
+      "release": "v1.1.33",
+      "inode": 1407374883951918,
+      "verified_name": "WiesbadenSurvivors2-1.1.33-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33.zip",
+      "size": 454252841,
+      "sha256": "7c1142725cfca5ab950acc1ab4398f591e5051d111cf187554f36a24eb7f07fe",
+      "release": "v1.1.33",
+      "inode": 1407374883951918,
+      "verified_name": "WiesbadenSurvivors2-1.1.33-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34-Android-arm64.apk",
+      "size": 297856015,
+      "sha256": "5540c288ad55b1aa47a718f8b4a82ddda8b25d6b06c4af9e96c7352a58b3eac4",
+      "release": "v1.1.34",
+      "inode": 1125899907292914,
+      "verified_name": "WiesbadenSurvivors2-1.1.34-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34-debug-symbols.zip",
+      "size": 75401182,
+      "sha256": "3e08252198c5067f8a2a477801768ad639438420e4db6822135fa64511f2b6a7",
+      "release": "v1.1.34",
+      "inode": 1407374884003386,
+      "verified_name": "WiesbadenSurvivors2-1.1.34-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "6e49f4cb49024b121c24049dc94d289589d2499792b09ef519da6dbb34d94e45",
+      "release": "v1.1.34",
+      "inode": 1407374884003387,
+      "verified_name": "WiesbadenSurvivors2-1.1.34-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "54dab37704eeb85b7845e3d37382565878989d7610154c941d33d04d37388cda",
+      "release": "v1.1.34",
+      "inode": 11821949022231222,
+      "verified_name": "WiesbadenSurvivors2-1.1.34-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34-Windows-x64.zip",
+      "size": 454763240,
+      "sha256": "534884fd6cbd028cb016dce8ee6f85edce0d5f5f81a349a43338b03e1d3aea76",
+      "release": "v1.1.34",
+      "inode": 1407374884003384,
+      "verified_name": "WiesbadenSurvivors2-1.1.34-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34.zip",
+      "size": 454763240,
+      "sha256": "534884fd6cbd028cb016dce8ee6f85edce0d5f5f81a349a43338b03e1d3aea76",
+      "release": "v1.1.34",
+      "inode": 1407374884003384,
+      "verified_name": "WiesbadenSurvivors2-1.1.34-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.35-debug-symbols.zip",
+      "size": 75483947,
+      "sha256": "66ad426b93dfed7821a7d64ce5812368ea107249a5f13d958fe87a0589edbe1e",
+      "release": "v1.1.35",
+      "inode": 1125899907293131,
+      "verified_name": "WiesbadenSurvivors2-1.1.35-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.35-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "fdb9b98779749c649e4072ca673dfbda84dc1fa32d12bd5d2eb58519ba991c1e",
+      "release": "v1.1.35",
+      "inode": 1125899907293132,
+      "verified_name": "WiesbadenSurvivors2-1.1.35-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.35-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "ec0a8204f02bf924bc7aea35bf26993b0361386c7416c0ab0b2c37ed851bc9e7",
+      "release": "v1.1.35",
+      "inode": 2533274790794820,
+      "verified_name": "WiesbadenSurvivors2-1.1.35-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.35-Windows-x64.zip",
+      "size": 454761237,
+      "sha256": "d3a6449fbee89aafba56d5e9e3fbb969cb75ef04be9741c69982a6f6c4922ac0",
+      "release": "v1.1.35",
+      "inode": 1688849860714442,
+      "verified_name": "WiesbadenSurvivors2-1.1.35-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.35.zip",
+      "size": 454761237,
+      "sha256": "d3a6449fbee89aafba56d5e9e3fbb969cb75ef04be9741c69982a6f6c4922ac0",
+      "release": "v1.1.35",
+      "inode": 1688849860714442,
+      "verified_name": "WiesbadenSurvivors2-1.1.35-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36-Android-arm64.apk",
+      "size": 297856787,
+      "sha256": "852ca5ae878f9b79a4d17c49572f3664565e8beafa6f516149248643dcd32612",
+      "release": "v1.1.36",
+      "inode": 1125899907293692,
+      "verified_name": "WiesbadenSurvivors2-1.1.36-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36-debug-symbols.zip",
+      "size": 74711152,
+      "sha256": "4ae063380f9c151c25b6a6f6bd4ba3af2b53589afa76fc72f549107eceba3e48",
+      "release": "v1.1.36",
+      "inode": 1125899907293503,
+      "verified_name": "WiesbadenSurvivors2-1.1.36-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "abf83b6c29ca922a7c88b7b671462ccd17f1129cd04e4807eafdbb9770373c17",
+      "release": "v1.1.36",
+      "inode": 1125899907293504,
+      "verified_name": "WiesbadenSurvivors2-1.1.36-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "ec3c7ec872e9cc3c331a01f37ab48201c5cb84dc5494131f668eca26524579e5",
+      "release": "v1.1.36",
+      "inode": 1407374884004321,
+      "verified_name": "WiesbadenSurvivors2-1.1.36-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36-Windows-x64.zip",
+      "size": 454764521,
+      "sha256": "c78912d58eebeaa313490e628fc4393011b93cf7c2e5da21b91a211d65a1e59e",
+      "release": "v1.1.36",
+      "inode": 1125899907293502,
+      "verified_name": "WiesbadenSurvivors2-1.1.36-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36.zip",
+      "size": 454764521,
+      "sha256": "c78912d58eebeaa313490e628fc4393011b93cf7c2e5da21b91a211d65a1e59e",
+      "release": "v1.1.36",
+      "inode": 1125899907293502,
+      "verified_name": "WiesbadenSurvivors2-1.1.36-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37-Android-arm64.apk",
+      "size": 320406723,
+      "sha256": "cbb1a58bc488cf406d90a715939c00fd21a3c9c2626e9e772ea25b714994c387",
+      "release": "v1.1.37",
+      "inode": 1125899907315041,
+      "verified_name": "WiesbadenSurvivors2-1.1.37-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37-Android-arm64.sha256",
+      "size": 111,
+      "sha256": "cd33bddb6560d816615f2d7b039f567ae5b0fd07154091772aded5513075aba3",
+      "release": "v1.1.37",
+      "inode": 1125899907315042,
+      "verified_name": "WiesbadenSurvivors2-1.1.37-Android-arm64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37-debug-symbols.zip",
+      "size": 75322724,
+      "sha256": "55670da100badcfdc6608ea20ee6e4084355457a0836e648473d321f08e55581",
+      "release": "v1.1.37",
+      "inode": 1125899907314610,
+      "verified_name": "WiesbadenSurvivors2-1.1.37-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "c4666525047504017d0db12efd2e7830a287539b68a365854d12adc13772a503",
+      "release": "v1.1.37",
+      "inode": 1407374884025267,
+      "verified_name": "WiesbadenSurvivors2-1.1.37-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "6a40d1bc079506d6d1fd431d051ac551e2907f586e2b839c350886ef68c0a67e",
+      "release": "v1.1.37",
+      "inode": 1407374884025693,
+      "verified_name": "WiesbadenSurvivors2-1.1.37-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37-Windows-x64.zip",
+      "size": 476857344,
+      "sha256": "78519bd1e6a8e923f6cc15d4b6b07ac3054e60053f888cfefc33b4ca4b68927e",
+      "release": "v1.1.37",
+      "inode": 1688849860735921,
+      "verified_name": "WiesbadenSurvivors2-1.1.37-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37.zip",
+      "size": 476857344,
+      "sha256": "78519bd1e6a8e923f6cc15d4b6b07ac3054e60053f888cfefc33b4ca4b68927e",
+      "release": "v1.1.37",
+      "inode": 1688849860735921,
+      "verified_name": "WiesbadenSurvivors2-1.1.37-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38-Android-arm64.apk",
+      "size": 320434343,
+      "sha256": "6ef496f784b8313e27e1ca9eb73238f0cf068d106c42819d18cdf16c907e6f8e",
+      "release": "v1.1.38",
+      "inode": 1125899907321332,
+      "verified_name": "WiesbadenSurvivors2-1.1.38-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38-debug-symbols.zip",
+      "size": 75581648,
+      "sha256": "44f48c5a105247c49a6978a33d58d8323dea428b47238ecc0b19131771207a06",
+      "release": "v1.1.38",
+      "inode": 1125899907321067,
+      "verified_name": "WiesbadenSurvivors2-1.1.38-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "3425fc5f0186e1669777db8963538be25d1e3fc3eac833cd7c8ac56044c2cbdf",
+      "release": "v1.1.38",
+      "inode": 1125899907321068,
+      "verified_name": "WiesbadenSurvivors2-1.1.38-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "81784f816003696ce6ed856f0c70fe1c4a453a7a9a1e048af5d02d4baf63f63b",
+      "release": "v1.1.38",
+      "inode": 1125899907321437,
+      "verified_name": "WiesbadenSurvivors2-1.1.38-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38-Windows-x64.zip",
+      "size": 476891686,
+      "sha256": "4779ceeb63f3678ebd5b0ada0deb3271dff2a361fdf7156907230aca98ffa65f",
+      "release": "v1.1.38",
+      "inode": 1125899907321066,
+      "verified_name": "WiesbadenSurvivors2-1.1.38-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38.zip",
+      "size": 476891686,
+      "sha256": "4779ceeb63f3678ebd5b0ada0deb3271dff2a361fdf7156907230aca98ffa65f",
+      "release": "v1.1.38",
+      "inode": 1125899907321066,
+      "verified_name": "WiesbadenSurvivors2-1.1.38-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39-Android-arm64.apk",
+      "size": 320440243,
+      "sha256": "c08fcd38b153d99526b5d2212806df1c161f76ec8723cabf7dbba6e2956c76e3",
+      "release": "v1.1.39",
+      "inode": 1407374884030889,
+      "verified_name": "WiesbadenSurvivors2-1.1.39-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39-debug-symbols.zip",
+      "size": 74882116,
+      "sha256": "4152267467b45d237d87e30f4b8ea3d325ed0684b4db556a775fe0617a5d1c07",
+      "release": "v1.1.39",
+      "inode": 1688849860741083,
+      "verified_name": "WiesbadenSurvivors2-1.1.39-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "4e7f1f574ad6102ef6605a16eac37ab9f9455bc3cde97405cd617505352962bc",
+      "release": "v1.1.39",
+      "inode": 1688849860741155,
+      "verified_name": "WiesbadenSurvivors2-1.1.39-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "a67d2f27d8221a70645ce8b2ce6ba3504c94fb7fe1e051fc21e0462db04b5e52",
+      "release": "v1.1.39",
+      "inode": 2814749767584325,
+      "verified_name": "WiesbadenSurvivors2-1.1.39-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39-Windows-x64.zip",
+      "size": 476892566,
+      "sha256": "f3142f7741b173fc26a266759ac4ef568215e4a3b3b6159458a2c1a7fa90c0f1",
+      "release": "v1.1.39",
+      "inode": 1688849860741030,
+      "verified_name": "WiesbadenSurvivors2-1.1.39-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39.zip",
+      "size": 476892566,
+      "sha256": "f3142f7741b173fc26a266759ac4ef568215e4a3b3b6159458a2c1a7fa90c0f1",
+      "release": "v1.1.39",
+      "inode": 1688849860741030,
+      "verified_name": "WiesbadenSurvivors2-1.1.39-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40-Android-arm64.apk",
+      "size": 320443663,
+      "sha256": "cb19605eb72fbeebaa620c4696a0fb7b0b238c9b2ca0a80847d551e195c17fab",
+      "release": "v1.1.40",
+      "inode": 6755399441438755,
+      "verified_name": "WiesbadenSurvivors2-1.1.40-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40-debug-symbols.zip",
+      "size": 75459475,
+      "sha256": "9fb7b36deb2c68b1ec7f311d381568eb55942053092f390494453d9b7c48acbd",
+      "release": "v1.1.40",
+      "inode": 3377699721005645,
+      "verified_name": "WiesbadenSurvivors2-1.1.40-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "032ee92546591ddb911fd4552fb6f113fa12d21af0019c7dede3ac7de7860975",
+      "release": "v1.1.40",
+      "inode": 1970324837452816,
+      "verified_name": "WiesbadenSurvivors2-1.1.40-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "9a9b5b87cf082e5840c2a0a18c8324aafd0a1ede4689081cd1b94bcc0734ddb0",
+      "release": "v1.1.40",
+      "inode": 6755399441438895,
+      "verified_name": "WiesbadenSurvivors2-1.1.40-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40-Windows-x64.zip",
+      "size": 476896377,
+      "sha256": "5153ad08d28f9b4ac573508c9e9cfcce7274d469984989864e995d8ae74c67a5",
+      "release": "v1.1.40",
+      "inode": 1688849860742750,
+      "verified_name": "WiesbadenSurvivors2-1.1.40-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40.zip",
+      "size": 476896377,
+      "sha256": "5153ad08d28f9b4ac573508c9e9cfcce7274d469984989864e995d8ae74c67a5",
+      "release": "v1.1.40",
+      "inode": 1688849860742750,
+      "verified_name": "WiesbadenSurvivors2-1.1.40-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41-Android-arm64.apk",
+      "size": 320427131,
+      "sha256": "dbaca4f4493ce3e21e19f3e4df4e7153e57976c6bd2dacbc263b245719cb3f23",
+      "release": "v1.1.41",
+      "inode": 1970324837371154,
+      "verified_name": "WiesbadenSurvivors2-1.1.41-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41-debug-symbols.zip",
+      "size": 74848675,
+      "sha256": "8ea90e0d285617895281fc09fc67492cc086a38ca96d0f90569b32d78ad04dea",
+      "release": "v1.1.41",
+      "inode": 1688849860660475,
+      "verified_name": "WiesbadenSurvivors2-1.1.41-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "ce5ed3e18cd3ab66f12a48ac07a11997f22b7f695b1e48de91d40141292aa3dd",
+      "release": "v1.1.41",
+      "inode": 1970324837371132,
+      "verified_name": "WiesbadenSurvivors2-1.1.41-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "83c2289c482b9e9ed0926d3339b9abeb1f2c8957df9000f6468a7c9f34d35b5c",
+      "release": "v1.1.41",
+      "inode": 1688849860660513,
+      "verified_name": "WiesbadenSurvivors2-1.1.41-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41-Windows-x64.zip",
+      "size": 476874915,
+      "sha256": "9eac91cd88a6dba04657769f15a4d00556614626444c2f7fb732b19fba885f37",
+      "release": "v1.1.41",
+      "inode": 1688849860660472,
+      "verified_name": "WiesbadenSurvivors2-1.1.41-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41.zip",
+      "size": 476874915,
+      "sha256": "9eac91cd88a6dba04657769f15a4d00556614626444c2f7fb732b19fba885f37",
+      "release": "v1.1.41",
+      "inode": 1688849860660472,
+      "verified_name": "WiesbadenSurvivors2-1.1.41-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42-Android-arm64.apk",
+      "size": 322943387,
+      "sha256": "1620f72306bc6958ccbb1e0c917573ec7adcd26db9aa116ddee1961fe9515c2f",
+      "release": "v1.1.42",
+      "inode": 1407374884003790,
+      "verified_name": "WiesbadenSurvivors2-1.1.42-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42-debug-symbols.zip",
+      "size": 74910165,
+      "sha256": "548f61cf4b23bc7f517ce66801600a861720166f81c3b96b13250acac9b6bb73",
+      "release": "v1.1.42",
+      "inode": 1688849860662704,
+      "verified_name": "WiesbadenSurvivors2-1.1.42-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "ff7d694826e4ae15e8ee9209e109d9dc3de1aa988469e0511afa2b18f7d9b4d0",
+      "release": "v1.1.42",
+      "inode": 1688849860662705,
+      "verified_name": "WiesbadenSurvivors2-1.1.42-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "f22f7f31d36c36a501d56d9ef27c7f992d762a6cf43ac72fa18183b72825b2a8",
+      "release": "v1.1.42",
+      "inode": 2533274790793223,
+      "verified_name": "WiesbadenSurvivors2-1.1.42-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42-Windows-x64.zip",
+      "size": 479186998,
+      "sha256": "30ff9cd82dffca5aa6ba6a283a6f7d541bc910a5f8c1a720aa975f9ac631aeed",
+      "release": "v1.1.42",
+      "inode": 1688849860662703,
+      "verified_name": "WiesbadenSurvivors2-1.1.42-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42.zip",
+      "size": 479186998,
+      "sha256": "30ff9cd82dffca5aa6ba6a283a6f7d541bc910a5f8c1a720aa975f9ac631aeed",
+      "release": "v1.1.42",
+      "inode": 1688849860662703,
+      "verified_name": "WiesbadenSurvivors2-1.1.42-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-Android-arm64.apk",
+      "size": 322948091,
+      "sha256": "41bff1c69bdd5fbd95375be8134f5025c35c159a7298fa773ffff42bf4c1f83b",
+      "release": "v1.1.43",
+      "inode": 1688849860661123,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-Android-arm64.sha256",
+      "size": 111,
+      "sha256": "55bc423472b42f398447d17625dc621765382de34293e7ebaba07b711722f303",
+      "release": "v1.1.43",
+      "inode": 1688849860661127,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-Android-arm64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-debug-symbols.zip",
+      "size": 75429134,
+      "sha256": "daff5c3cbee4488f847e920de1186b9b5c7009d5b2a68376896e1205e451699d",
+      "release": "v1.1.43",
+      "inode": 5066549581184665,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "706867a03037e1d3c5c8215774a049ec04be91c95d85b932d92d7c1f12c5b2cb",
+      "release": "v1.1.43",
+      "inode": 4503599627766157,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip",
+      "size": 101894213,
+      "sha256": "288f22a5ae87643197deee395e06e2f9eb142678b2930751ea56c2002dd282da",
+      "release": "v1.1.44",
+      "inode": 3096224744286363,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-to-1.1.44-Windows-x64-delta.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "7b510080ec4d66187fb82e1706aace5676fb4b03dbcb2b357341d0b1e4da3d1a",
+      "release": "v1.1.43",
+      "inode": 3940649674345517,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-Windows-x64.zip",
+      "size": 479187535,
+      "sha256": "57c1c41c7fb5285fafed390a76f5fabf51b1959f14a140d7935924b41a391619",
+      "release": "v1.1.43",
+      "inode": 3940649674333365,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43.zip",
+      "size": 479187535,
+      "sha256": "57c1c41c7fb5285fafed390a76f5fabf51b1959f14a140d7935924b41a391619",
+      "release": "v1.1.43",
+      "inode": 3940649674333365,
+      "verified_name": "WiesbadenSurvivors2-1.1.43-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44-Android-arm64.apk",
+      "size": 323127535,
+      "sha256": "2197ece29d47e9ccf99c3af5ae36bb718a3438217be37c277c70894ba960d665",
+      "release": "v1.1.44",
+      "inode": 844424930617885,
+      "verified_name": "WiesbadenSurvivors2-1.1.44-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44-debug-symbols.zip",
+      "size": 75445491,
+      "sha256": "ed5a0ebbf1a86882e937472854a1d61e66a783d8a75d89ebf9c005094633a9f6",
+      "release": "v1.1.44",
+      "inode": 844424930617812,
+      "verified_name": "WiesbadenSurvivors2-1.1.44-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "ec82cd6bb4d97d949b8b752c9fe360f1bec175884202e9e21dbbec71b6511815",
+      "release": "v1.1.44",
+      "inode": 844424930617813,
+      "verified_name": "WiesbadenSurvivors2-1.1.44-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44-to-1.1.45-Windows-x64-delta.zip",
+      "size": 100436908,
+      "sha256": "b5bc057f93e2b512aec1c1832ae357c2b5e24f5971e0f608a83fc1138ea331ba",
+      "release": "v1.1.45",
+      "inode": 2251799814182844,
+      "verified_name": "WiesbadenSurvivors2-1.1.44-to-1.1.45-Windows-x64-delta.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "a658c450f298b584d0925eae7a2b1b37e0134b452f9ff70717c7d690fbaa342d",
+      "release": "v1.1.44",
+      "inode": 1970324837441270,
+      "verified_name": "WiesbadenSurvivors2-1.1.44-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44-Windows-x64.zip",
+      "size": 479329333,
+      "sha256": "913d2671f360b9bc44dab3d43c4c642ca334f201165b9aa813c0815e7274eaaa",
+      "release": "v1.1.44",
+      "inode": 844424930617811,
+      "verified_name": "WiesbadenSurvivors2-1.1.44-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44.zip",
+      "size": 479329333,
+      "sha256": "913d2671f360b9bc44dab3d43c4c642ca334f201165b9aa813c0815e7274eaaa",
+      "release": "v1.1.44",
+      "inode": 844424930617811,
+      "verified_name": "WiesbadenSurvivors2-1.1.44-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45-Android-arm64.apk",
+      "size": 323169651,
+      "sha256": "3ac8dfa28792db8d698c937f5bc034e7cf9d8f58a3fd435fa3e7d804d9966ac2",
+      "release": "v1.1.45",
+      "inode": 1407374884019976,
+      "verified_name": "WiesbadenSurvivors2-1.1.45-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45-debug-symbols.zip",
+      "size": 75883859,
+      "sha256": "8a1d30b41fb158daba3c94eb02b070e607ec775b2b7fb8831a3c15410bd1c60a",
+      "release": "v1.1.45",
+      "inode": 1125899907340035,
+      "verified_name": "WiesbadenSurvivors2-1.1.45-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "757860ca710d2b51cf201465992e745091b2a59615c6b3f6f69dd5721d2183d0",
+      "release": "v1.1.45",
+      "inode": 1125899907340036,
+      "verified_name": "WiesbadenSurvivors2-1.1.45-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45-to-1.1.46-Windows-x64-delta.zip",
+      "size": 474895019,
+      "sha256": "340011c2ddd2519e63ccc65922b00d0ed46cab523d1a3aa2bdb06101f49b62b1",
+      "release": "v1.1.46",
+      "inode": 1407374884003774,
+      "verified_name": "WiesbadenSurvivors2-1.1.45-to-1.1.46-Windows-x64-delta.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "74d066868d2ae1302bb5301141656bf1dfa06f542b2e3ac9d1dfaeebb39bb254",
+      "release": "v1.1.45",
+      "inode": 1125899907340324,
+      "verified_name": "WiesbadenSurvivors2-1.1.45-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45-Windows-x64.zip",
+      "size": 479358056,
+      "sha256": "082106f3d8adfa8899d20ffccc0e992abaf6f935dd9c8e5447f1060ae99b01f3",
+      "release": "v1.1.45",
+      "inode": 1125899907340032,
+      "verified_name": "WiesbadenSurvivors2-1.1.45-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45.zip",
+      "size": 479358056,
+      "sha256": "082106f3d8adfa8899d20ffccc0e992abaf6f935dd9c8e5447f1060ae99b01f3",
+      "release": "v1.1.45",
+      "inode": 1125899907340032,
+      "verified_name": "WiesbadenSurvivors2-1.1.45-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46-Android-arm64.apk",
+      "size": 323169179,
+      "sha256": "ae45ea0bea916109e3e24a1f22045f4c7063e4ba8001ea6de9b6449df6eb0757",
+      "release": "v1.1.46",
+      "inode": 1407374884003743,
+      "verified_name": "WiesbadenSurvivors2-1.1.46-Android-arm64.apk",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46-debug-symbols.zip",
+      "size": 75572330,
+      "sha256": "99c673b48efcfeb4fe11d5e565bef7822c55466f682af8ecf94faecf9f121a8d",
+      "release": "v1.1.46",
+      "inode": 2251799814135261,
+      "verified_name": "WiesbadenSurvivors2-1.1.46-debug-symbols.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46-engine-extras.zip",
+      "size": 21828121,
+      "sha256": "7fba264548532ebfaee29a86f872c85e5ebf524fb266a7522e45fc9eca34b644",
+      "release": "v1.1.46",
+      "inode": 2251799814135262,
+      "verified_name": "WiesbadenSurvivors2-1.1.46-engine-extras.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46-Windows-x64.sha256",
+      "size": 109,
+      "sha256": "9aeb973a70192a2e6bf608c979e679a8ba6fdee3662b753724ce49ab809a05a7",
+      "release": "v1.1.46",
+      "inode": 1407374884003775,
+      "verified_name": "WiesbadenSurvivors2-1.1.46-Windows-x64.sha256",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46-Windows-x64.zip",
+      "size": 479367203,
+      "sha256": "0384779cee0b2b6de2625336272efa42c2384ad9cc0cf8ae720c042e6558b9be",
+      "release": "v1.1.46",
+      "inode": 2251799814135260,
+      "verified_name": "WiesbadenSurvivors2-1.1.46-Windows-x64.zip",
+      "recovery": "direct"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46.zip",
+      "size": 479367203,
+      "sha256": "0384779cee0b2b6de2625336272efa42c2384ad9cc0cf8ae720c042e6558b9be",
+      "release": "v1.1.46",
+      "inode": 2251799814135260,
+      "verified_name": "WiesbadenSurvivors2-1.1.46-Windows-x64.zip",
+      "recovery": "hardlink_sibling"
+    }
+  ],
+  "keep": [
+    {
+      "name": "SHA256SUMS.txt",
+      "reason": "protected",
+      "inode": 1125899907353081
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46-to-1.1.47-Windows-x64-delta.zip",
+      "reason": "protected",
+      "inode": 1688849860731643
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47-Android-arm64.apk",
+      "reason": "protected",
+      "inode": 1970324837442024
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47-Android-arm64.apk.sha256",
+      "reason": "protected",
+      "inode": 1970324837442194
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47-debug-symbols.zip",
+      "reason": "protected",
+      "inode": 2814749767556602
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47-engine-extras.zip",
+      "reason": "protected",
+      "inode": 1688849860730837
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47-Windows-x64.sha256",
+      "reason": "protected",
+      "inode": 2251799814152669
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47-Windows-x64.zip",
+      "reason": "protected",
+      "inode": 3096224744284111
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47.sha256",
+      "reason": "protected",
+      "inode": 3377699720994911
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.47.zip",
+      "reason": "protected",
+      "inode": 3096224744284111
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.23-debug-symbols.zip",
+      "size": 73968362,
+      "inode": 1688849860767867,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.23-engine-extras.zip",
+      "size": 21828121,
+      "inode": 844424930644041,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.23.sha256",
+      "size": 319,
+      "inode": 562949953934186,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.23.zip",
+      "size": 427773449,
+      "inode": 562949953934184,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.24.sha256",
+      "size": 319,
+      "inode": 1407374883737540,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.24.zip",
+      "size": 449542820,
+      "inode": 1407374883737451,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.25.sha256",
+      "size": 319,
+      "inode": 5629499534659817,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.26.sha256",
+      "size": 319,
+      "inode": 844424930640568,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27-Android-arm64.apk.sha256",
+      "size": 112,
+      "inode": 9007199255130507,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.27.sha256",
+      "size": 319,
+      "inode": 844424930688849,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 844424930642975,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.28.sha256",
+      "size": 319,
+      "inode": 844424930689712,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.29-debug-symbols.zip",
+      "size": 75395872,
+      "inode": 844424930691091,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.29-engine-extras.zip",
+      "size": 21828121,
+      "inode": 844424930691092,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.29.sha256",
+      "size": 319,
+      "inode": 844424930691093,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.29.zip",
+      "size": 449615946,
+      "inode": 1125899907401745,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 844424930146473,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.30.sha256",
+      "size": 319,
+      "inode": 562949953980762,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1407374883949921,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.31.sha256",
+      "size": 319,
+      "inode": 1688849860660185,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1407374883950685,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.32.sha256",
+      "size": 319,
+      "inode": 1970324837371846,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1407374883952076,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.33.sha256",
+      "size": 319,
+      "inode": 1407374883951921,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1125899907292915,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.34.sha256",
+      "size": 319,
+      "inode": 1407374884003388,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.35.sha256",
+      "size": 319,
+      "inode": 1125899907293133,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1125899907293693,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.36.sha256",
+      "size": 319,
+      "inode": 1125899907293505,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1125899907315043,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.37.sha256",
+      "size": 319,
+      "inode": 1407374884025269,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1125899907321333,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.38.sha256",
+      "size": 319,
+      "inode": 1125899907321069,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1407374884030895,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.39.sha256",
+      "size": 319,
+      "inode": 1688849860741156,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 3377699720910888,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.40.sha256",
+      "size": 319,
+      "inode": 1407374884032139,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1688849860660504,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.41.sha256",
+      "size": 319,
+      "inode": 1688849860660477,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1688849860714557,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.42.sha256",
+      "size": 319,
+      "inode": 1688849860662706,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 2533274790793094,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.43.sha256",
+      "size": 319,
+      "inode": 3940649674345241,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 844424930617937,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.44.sha256",
+      "size": 319,
+      "inode": 1125899907328470,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1407374884019977,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.45.sha256",
+      "size": 319,
+      "inode": 1125899907340037,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46-Android-arm64.apk.sha256",
+      "size": 111,
+      "inode": 1407374884003746,
+      "reason": "no_public_asset"
+    },
+    {
+      "name": "WiesbadenSurvivors2-1.1.46.sha256",
+      "size": 319,
+      "inode": 2251799814135263,
+      "reason": "no_public_asset"
+    }
+  ],
+  "free_after_bytes": 27249475584,
+  "free_after_gib": 25.378
+}

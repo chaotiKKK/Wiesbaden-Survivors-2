@@ -21,6 +21,5 @@ PASS asset: WiesbadenSurvivors2-Android-arm64.apk
 PASS checksum: SHA256SUMS.txt (2 lines)
 PASS checksum: draft dry-run (12 lines)
 PASS docs: README.md, AGENTS.md and Docs/LAN_VALIDATION_RUNBOOK.md match the packaged Dist artifacts
-SKIP android: current version 1.1.48 has no Android package in Dist yet; 19 older APK(s) remain (newest WiesbadenSurvivors2-1.1.47-Android-arm64.apk)
+PASS android: APK, receipt, sidecar and release notes match
 RELEASE_WORKFLOW_PREFLIGHT_OK
-EXIT=0

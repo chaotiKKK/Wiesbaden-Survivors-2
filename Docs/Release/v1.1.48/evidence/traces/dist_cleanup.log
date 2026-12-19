@@ -1,0 +1,10 @@
+mode: APPLY
+timestamp: 2026-12-19T06:27:44
+deletable files: 130 unique GiB: 16.915
+kept files: 59
+keep reasons: {'protected': 10, 'no_public_asset': 49}
+free before GiB: 8.462
+free after GiB: 25.378
+verification: name, size and SHA-256 matched a public GitHub release asset
+protected: 1.1.47, 1.1.48, SHA256SUMS.txt and non-public older files
+manifest: cleanup-manifest-applied.json

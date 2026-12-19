@@ -1,10 +1,10 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.47 für Windows und Android (veröffentlicht am 18. Dezember 2026).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.48 für Windows und Android (Release-Kandidat, lokal gebaut am 19. Dezember 2026; zuletzt veröffentlicht ist 1.1.47).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
 **Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.47 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.47/WiesbadenSurvivors2-1.1.47-Windows-x64.zip)** · **[Android ARM64 1.1.47 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.47/WiesbadenSurvivors2-1.1.47-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.47](Docs/Release/v1.1.47/NOTIZEN.md)
 
-**Release-Kandidat 1.1.48 (in Vorbereitung, nicht veröffentlicht):** Der Kandidat enthält den UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-, Prüfsummen- und APK-Signaturprüfung sowie den stabilen QR-APK-Alias. Am Spiel selbst ändert sich gegenüber 1.1.47 nichts. [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) · [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md). Pakete, Tag und Veröffentlichung stehen noch aus.
+**Release-Kandidat 1.1.48 (lokal gebaut und geprüft, nicht veröffentlicht):** Der Kandidat enthält den UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-, Prüfsummen- und APK-Signaturprüfung sowie den stabilen QR-APK-Alias. Am Spiel selbst ändert sich gegenüber 1.1.47 nichts. Die Pakete für Windows und Android, das Delta 1.1.47 → 1.1.48 und `SHA256SUMS.txt` liegen in `Dist`; Build, Android-Paketierung und Update-Simulation 1.1.47 → 1.1.48 sind bestanden. Tag `v1.1.48` und Veröffentlichung stehen noch aus; 1.1.47 bleibt die zuletzt veröffentlichte Version. [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) · [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md).
 
 Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.47 die vollständige
 Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit mit eigenem
@@ -44,33 +44,41 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.47 (Windows und Android, veröffentlicht)
+### Release-Kandidat 1.1.48 (Windows und Android, lokal gebaut, nicht veröffentlicht)
 
-Die Windows-Archive in `Dist` sind der 1.1.47-Stand mit vollständiger
-Audio-/Musikabdeckung und Lautstärkeregelung, Barrierefreiheit (Hochkontrast,
-Textskalierung, Beschriftungen, Touch-Ziele) und LAN-Beitritts-UX. Änderungen,
-Prüfungen und die verbleibenden geräteabhängigen Punkte stehen in den
-[Release-Notizen 1.1.47](Docs/Release/v1.1.47/NOTIZEN.md) und
-[Docs/Release-1.1.47.md](Docs/Release-1.1.47.md). Der Stand ist am
-18. Dezember 2026 auf GitHub veröffentlicht:
+Die Windows-Archive in `Dist` sind der lokal gebaute 1.1.48-Kandidat. Gegenüber
+1.1.47 ändern sich am Spiel keine Inhalte; hinzugekommen sind der
+UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-,
+Prüfsummen- und APK-Signaturprüfung sowie der stabile QR-APK-Alias. Änderungen,
+Prüfungen und die verbleibenden Punkte stehen in den
+[Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) und
+[Docs/Release-1.1.48.md](Docs/Release-1.1.48.md). Der lokale Lauf am
+19. Dezember 2026 endete mit `RELEASE_ALL_LOCAL_OK`; Tag `v1.1.48` und
+Veröffentlichung stehen aus, 1.1.47 bleibt die zuletzt veröffentlichte Version:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-65E25A23F0738BD2CAFA79F3F88D62C30695CA00D3AB049C18834502DBAD55C3  479370428  WiesbadenSurvivors2-1.1.47.zip
-EC5F0415B990E6555228A0DD39ADA5994ADA94EB2EAE59ACED6D6CEFA31B97E1   75706674  WiesbadenSurvivors2-1.1.47-debug-symbols.zip
-27D47717F1613471E5313E524BB517AE834F77F30E141547EC3A35021F8D1831   21828121  WiesbadenSurvivors2-1.1.47-engine-extras.zip
-C672475735C5789B0ECEA219E0519AD2CFD3A2B9F850F02D5C68D28C0DF33E02        319  WiesbadenSurvivors2-1.1.47.sha256
+EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7  479371638  WiesbadenSurvivors2-1.1.48.zip
+C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3   75565049  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
+913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85   21828121  WiesbadenSurvivors2-1.1.48-engine-extras.zip
+1B384DA1C617FA6AD5DF894EBD388EB946A76051CC6A755C3B9602D58D50C744        319  WiesbadenSurvivors2-1.1.48.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
-Die Android-ARM64-APK für 1.1.47 liegt als
-`WiesbadenSurvivors2-1.1.47-Android-arm64.apk` bereit. Ihre Prüfsumme ist
-`29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F` (323.178.899
-Bytes, Versionscode 64, Paket `de.wiesbadensurvivors.ws2`, minSdk 26,
-targetSdk 36). Ein neuer Geräte- oder Sichtprüfungslauf am Telefon war zu
-1.1.47 nicht möglich (kein entsperrtes ARM64-Gerät angeschlossen); die neuen
-Menüs, Kontraste und LAN-Texte sind durch Automation und Python-Gates
-abgesichert. Die Geräteprüfung 1.1.46 bleibt unter
+Die Android-ARM64-APK für 1.1.48 liegt als
+`WiesbadenSurvivors2-1.1.48-Android-arm64.apk` und
+`Dist/Android-1.1.48/WiesbadenSurvivors2-Android-arm64.apk` bereit. Ihre
+Prüfsumme ist
+`081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E`
+(323.179.191 Bytes, Versionscode 65, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36). Das Delta
+`WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip` hat 100.450.487
+Bytes und SHA-256
+`F512734947AAEA53283EAA912D89540BA0E0FCE2C45ABB21E2C43A3B5FBD4786`.
+Ein neuer Geräte- oder Sichtprüfungslauf am Telefon war weder zu 1.1.47 noch zu
+1.1.48 möglich (kein entsperrtes ARM64-Gerät angeschlossen); die Menüs,
+Kontraste und LAN-Texte sind durch Automation und Python-Gates abgesichert. Die
+Geräteprüfung 1.1.46 bleibt unter
 [Docs/Android-Geraetepruefung-1.1.46.md](Docs/Android-Geraetepruefung-1.1.46.md)
 dokumentiert.
 

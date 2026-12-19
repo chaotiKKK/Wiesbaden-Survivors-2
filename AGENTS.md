@@ -51,11 +51,12 @@ is not the target for this checkout. The GitHub release workflow now targets
 `unreal-5.9` and verifies `Engine/Build/Build.version` is 5.9; do not use it as
 evidence of a run until it has executed on that runner.
 
-Current release candidate: **1.1.48** (`StoreVersion=65`). It is prepared but
-not yet built, tagged or published; see `Docs/Release-1.1.48.md`. `Dist` and the
-`DIST_ARTIFACTS` blocks still describe the packaged 1.1.47 release. The Android
-preflight gate reports a visible skip until `Android-1.1.48` or its versioned
-APK exists, and fails on a partial 1.1.48 package.
+Current release candidate: **1.1.48** (`StoreVersion=65`). It is built and
+verified locally, but not yet tagged or published; see `Docs/Release-1.1.48.md`.
+`Dist` and the `DIST_ARTIFACTS` blocks describe the locally packaged 1.1.48
+candidate (Windows, Android, delta and checksums); 1.1.47 remains the latest
+public release. The Android preflight gate now runs the full
+`check_android_release.py --version 1.1.48` check.
 
 ## Builds
 
@@ -341,10 +342,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-65E25A23F0738BD2CAFA79F3F88D62C30695CA00D3AB049C18834502DBAD55C3  479370428  WiesbadenSurvivors2-1.1.47.zip
-EC5F0415B990E6555228A0DD39ADA5994ADA94EB2EAE59ACED6D6CEFA31B97E1   75706674  WiesbadenSurvivors2-1.1.47-debug-symbols.zip
-27D47717F1613471E5313E524BB517AE834F77F30E141547EC3A35021F8D1831   21828121  WiesbadenSurvivors2-1.1.47-engine-extras.zip
-C672475735C5789B0ECEA219E0519AD2CFD3A2B9F850F02D5C68D28C0DF33E02        319  WiesbadenSurvivors2-1.1.47.sha256
+EE798F5F500CC96346FF03C00FA926189B4E4B82CE86FB9DDCAA6DB757BF65C7  479371638  WiesbadenSurvivors2-1.1.48.zip
+C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3   75565049  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
+913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85   21828121  WiesbadenSurvivors2-1.1.48-engine-extras.zip
+1B384DA1C617FA6AD5DF894EBD388EB946A76051CC6A755C3B9602D58D50C744        319  WiesbadenSurvivors2-1.1.48.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
