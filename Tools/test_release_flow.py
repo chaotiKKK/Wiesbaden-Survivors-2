@@ -1048,6 +1048,34 @@ class ReleaseAllTests(unittest.TestCase):
             self.assertIn(names["android_alias"], assets)
             self.assertEqual(assets[names["windows_zip"]].size, 1)
 
+    def test_verify_only_assets_prefers_android_output_apk_over_stale_dist_copy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "Dist"
+            android = Path(folder) / "Android-9.9.9"
+            dist.mkdir()
+            android.mkdir()
+            names = release_all.network_asset_names("9.9.9")
+            (dist / names["android_apk"]).write_bytes(b"stale")
+            (android / names["android_apk"]).write_bytes(b"fresh")
+            assets = {asset.name: asset for asset in release_all.verify_only_assets("9.9.9", dist, android)}
+            apk = assets[names["android_apk"]]
+            self.assertEqual(apk.path, android / names["android_apk"])
+            self.assertEqual(apk.sha256, hashlib.sha256(b"fresh").hexdigest())
+            self.assertEqual(apk.size, len(b"fresh"))
+
+    def test_verify_only_assets_omits_missing_android_apk(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "Dist"
+            android = Path(folder) / "Android-9.9.9"
+            dist.mkdir()
+            android.mkdir()
+            names = release_all.network_asset_names("9.9.9")
+            (dist / names["windows_zip"]).write_bytes(b"x")
+            assets = {asset.name: asset for asset in release_all.verify_only_assets("9.9.9", dist, android)}
+            self.assertNotIn(names["android_apk"], assets)
+            self.assertNotIn(names["android_alias"], assets)
+            self.assertIn(names["windows_zip"], assets)
+
     def test_verify_published_requires_qr_alias_and_matching_digest(self):
         names, assets = self._release_assets()
         alias_name = names["android_alias"]

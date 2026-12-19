@@ -92,15 +92,17 @@ sind davon unberührt und wurden unabhängig geprüft.
 - `python Tools/release_all.py --version 1.1.49 --verify-only` (mit den
   lokalen Dateien aus dem Runner-Arbeitsordner) endete mit
   `RELEASE_ALL_OK  verified published release v1.1.49`: alle neun Assets
-  stimmen in Größe und SHA-256 mit der GitHub-API, den Prüfsummendateien und
-  den Sidecars überein; die APK-v2-Signatur ist gültig; der anonyme HEAD auf
-  den QR-Alias liefert HTTP 200 mit 323.231.311 Bytes; `releases/latest` ist
-  `v1.1.49`.
+  stimmen in Größe und SHA-256 mit der GitHub-API und den Dateien des
+  Runner-Laufs überein; Windows-ZIP und Android-APK stimmen zusätzlich mit
+  `SHA256SUMS.txt` und den beiden Sidecars überein; die APK-v2-Signatur ist
+  gültig; der anonyme HEAD auf den QR-Alias liefert HTTP 200 mit 323.231.311
+  Bytes; `releases/latest` ist `v1.1.49`.
 - Vor dieser Prüfung wurde `--verify-only` so korrigiert, dass es die
-  versionierte APK auch im Android-Ausgabeverzeichnis findet
-  (`verify_only_assets` in `Tools/release_all.py`); ein Test in
-  `Tools/test_release_flow.py` deckt diesen Pfad ab. `Tools.test_release_flow`
-  lief danach mit 90 Tests grün.
+  versionierte APK auch im Android-Ausgabeverzeichnis findet und dort einer
+  älteren Kopie in `Dist` vorzieht (`verify_only_assets` in
+  `Tools/release_all.py`); Tests in `Tools/test_release_flow.py` decken Pfad,
+  Vorrang und fehlende APK ab. `Tools.test_release_flow` lief danach mit
+  92 Tests grün.
 - Lokal vor dem Tag: Editor-Build `PASS`, 8/8 Automationstests
   (`WS2.Combat.Evade.PerfectRewards`, `WS2.Combat.Evade.PerfectWindow`,
   `WS2.Combat.Flow.StagesAndZugabe`, `WS2.Gameplay.Bounty.Conditions`,

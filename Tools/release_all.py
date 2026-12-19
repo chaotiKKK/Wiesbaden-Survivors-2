@@ -840,8 +840,9 @@ def verify_only_assets(version: str, dist: Path, android_out: Path) -> List[Asse
         "debug_symbols": (dist / names["debug_symbols"],),
         "engine_extras": (dist / names["engine_extras"],),
         # The publisher writes the versioned APK into the Android output
-        # directory; older local runs may also have a copy in Dist.
-        "android_apk": (dist / names["android_apk"], android_out / names["android_apk"]),
+        # directory; older local runs may also have a copy in Dist, so prefer
+        # the Android output copy.
+        "android_apk": (android_out / names["android_apk"], dist / names["android_apk"]),
     }
     for key, candidates in sources.items():
         path = next((candidate for candidate in candidates if candidate.is_file()), None)

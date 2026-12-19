@@ -97,7 +97,9 @@ ging). Größen und SHA-256-Werte stehen in
   `WS2.LAN.HostContinuation.WorstCase` (14.666 Bytes bei Limit 16.384).
 - Download-Größen-Gate an der gebauten 1.1.49-APK:
   `DOWNLOAD_SIZE_OK 1.1.49 apk_bytes=323229907 budget_bytes=350000000`
-  (26,8 MB Luft).
+  (lokaler Kandidat, 26,8 MB Luft). Im Tag-Lauf an der veröffentlichten APK:
+  `DOWNLOAD_SIZE_OK 1.1.49 apk_bytes=323231311 budget_bytes=350000000`
+  (26.768.689 Bytes Luft).
 - Python: `Tools.test_release_147_ux`, `Tools.test_release_flow`,
   `Tools.test_android_update_install`, `Tools.test_download_size` und
   `Tools.test_android_download_qr` OK; `check_progression.py` PASS;

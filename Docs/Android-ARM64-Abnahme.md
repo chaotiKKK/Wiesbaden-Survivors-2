@@ -20,10 +20,12 @@ Die Abschnitte unten beschreiben den früheren 1.0.0-Brandmauer-Testplan.
 ## Aktueller Abnahmecheck 1.1.48 (geschärft, 19. Dezember 2026)
 
 `python Tools/check_android_arm64_device.py` ist der einzige vollständige
-physische ARM64-Abnahmecheck. Er erwartet standardmäßig
+physische ARM64-Abnahmecheck. Für 1.1.48 erwartete er standardmäßig
 `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` mit `versionName=1.1.48`,
 `versionCode=65`, `native=arm64-v8a` und SHA-256
 `861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6`.
+Seit 1.1.49 ist der Default 1.1.49 (66); für die 1.1.48-APK
+`--expected-version 1.1.48 --expected-version-code 65` mitgeben.
 
 Ein Lauf endet nur dann mit `ANDROID_ARM64_ACCEPTANCE_OK` (Exit 0), wenn alle
 Nachweise real vorliegen:
@@ -467,7 +469,7 @@ Auch nach bestandenem Testplan A bleibt offen:
 ## 9. Nächster Schritt
 
 1. ARM64-Telefon anschließen, USB-Debugging erlauben.
-2. `python Tools/check_android_arm64_device.py --apk Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk --json Build/android-arm64-device-check.json`
+2. `python Tools/check_android_arm64_device.py --apk Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk --expected-version 1.1.48 --expected-version-code 65 --json Build/android-arm64-device-check.json`
    muss die vollständige Nachweiskette (Version, Hash, Start, Vordergrund,
    kein Crash/ANR) mit `ANDROID_ARM64_ACCEPTANCE_OK` bestätigen.
 3. Testplan A ab 5.3 ausführen, Belege unter `Build/android-arm64-<YYYYMMDD>/`
