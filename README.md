@@ -79,9 +79,11 @@ minSdk 26, targetSdk 36). Das Delta
 `WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip` hat 474.901.106
 Bytes und SHA-256
 `181C92AF240D1785C13C5B6FC3892177605CD7B2013DBD35D518047333A86532`.
-Ein neuer Geräte- oder Sichtprüfungslauf am Telefon war weder zu 1.1.47 noch zu
-1.1.48 möglich (kein entsperrtes ARM64-Gerät angeschlossen); die Menüs,
-Kontraste und LAN-Texte sind durch Automation und Python-Gates abgesichert. Die
+Ein neuer Geräte- oder Sichtprüfungslauf am Telefon war zu 1.1.47 nicht möglich;
+für 1.1.48 ist inzwischen ein physisches ARM64-Telefon (`f030379a`, Poco
+`24117RK2CG`, API 37) per ADB verbunden (`ANDROID_ARM64_ACCEPTANCE_OK`), die
+vollständige Geräte- und Sichtprüfung steht aber noch aus. Die Menüs, Kontraste
+und LAN-Texte sind durch Automation und Python-Gates abgesichert. Die
 Geräteprüfung 1.1.46 bleibt unter
 [Docs/Android-Geraetepruefung-1.1.46.md](Docs/Android-Geraetepruefung-1.1.46.md)
 dokumentiert.

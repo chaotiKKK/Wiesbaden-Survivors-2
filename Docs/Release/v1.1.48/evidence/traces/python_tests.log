@@ -9,13 +9,15 @@ PASS  both_saw_two_players
 FAIL  shared_wave_progress
 PASS  shared_level_progress
 PASS  clean_shutdown_both_sides
-report: C:\Users\HP\AppData\Local\Temp\tmpn79aeyfe\merged.json
+report: C:\Users\HP\AppData\Local\Temp\tmps92jywe_\merged.json
 report: D:\WS2-FamilyFriendsBeta-1.1.23\Saved\WS2\ws2_mp_merge_report.json
-PROXY_READY 127.0.0.1:64828 -> 127.0.0.1:64827 loss=0.0000 delay_ms=80.0
-.PROXY_READY 127.0.0.1:64831 -> 127.0.0.1:64830 loss=0.5000 delay_ms=0.0
-.PROXY_READY 127.0.0.1:64834 -> 127.0.0.1:64833 loss=0.0000 delay_ms=0.0
-.....................................................................................................................................................................................................................................
+PROXY_READY 127.0.0.1:60879 -> 127.0.0.1:60878 loss=0.0000 delay_ms=80.0
+.PROXY_READY 127.0.0.1:60882 -> 127.0.0.1:60881 loss=0.5000 delay_ms=0.0
+.PROXY_READY 127.0.0.1:56458 -> 127.0.0.1:56457 loss=0.0000 delay_ms=0.0
+.............................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 310 tests in 25.999s
+Ran 318 tests in 48.595s
 
 OK (skipped=2)
+MUZZLE_PROOF_FAIL
+ - stop

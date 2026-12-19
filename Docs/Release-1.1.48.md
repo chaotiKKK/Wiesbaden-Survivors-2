@@ -141,16 +141,22 @@ Update-Simulation liefen auf `C:`.
   `RELEASE_ALL_LOCAL_OK local steps passed for v1.1.48 (not published)`.
 - Windows-Paket: `python Tools/package_windows_release.py --version 1.1.48
   --verify` → Exit 0, `PASS staged manifest files=33`, ZIP/Debug/Extras/
-  Sidecar `PASS`.
-- Python: Gesamtsuite `Ran 310 tests in 25.999s`, `OK (skipped=2)`;
-  `ReleaseAllTests` 27 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK.
-- Gerät: `check_android_arm64_device.py` →
-  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein physisches ARM64-Gerät und kein
-  nutzbarer Emulator angeschlossen).
-- Abschlussgates: Ergebnisse von `package_windows_release.py --version 1.1.48
-  --check-docs`, `check_android_release.py --version 1.1.48`,
-  `check_release_workflow.py` und `git diff --check` stehen im
-  [Evidence-Index](Release/v1.1.48/evidence/INDEX.md).
+  Sidecar `PASS` (Werte siehe `Dist` oben).
+- Veröffentlichte Release-Prüfung: `python Tools/release_all.py --version 1.1.48
+  --android-out C:/WS2-Android-1.1.48 --verify-only` → Exit 0,
+  `RELEASE_ALL_OK  verified published release v1.1.48` (neun Assets).
+- Python: Gesamtsuite `Ran 318 tests in 48.595s`, `OK (skipped=2)`;
+  Release-Flow-Suite `Ran 86 tests in 9.384s`, OK, davon `ReleaseAllTests`
+  29 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK.
+- Gerät: `check_android_arm64_device.py` → `ANDROID_ARM64_ACCEPTANCE_OK`:
+  physisches ARM64-Gerät `f030379a` (Modell `24117RK2CG`, API 37,
+  `arm64-v8a`) per ADB verbunden. Die vollständige 1.1.48-Geräteabnahme
+  (Installation, Testplan, Sichtprüfung) wurde nicht ausgeführt.
+- Abschlussgates: `package_windows_release.py --version 1.1.48 --check-docs` →
+  `DOC_ARTIFACTS_OK`, `check_android_release.py --version 1.1.48` →
+  `ANDROID_ARTIFACT_OK`, `check_release_workflow.py` →
+  `RELEASE_WORKFLOW_PREFLIGHT_OK`, `git diff --check` → Exit 0; Ergebnisse und
+  Logs stehen im [Evidence-Index](Release/v1.1.48/evidence/INDEX.md).
 
 ## Runner und Veröffentlichung
 
@@ -187,6 +193,8 @@ Offen und geräteabhängig bleiben die Punkte aus 1.1.47:
   Farbsehschwäche (Lautstärke- und Balanceprüfung auf Telefonlautsprecher,
   Laptop und Kopfhörer sowie Linkshänder-/140-%-HUD-Lauf und
   Kontrast-/Blitzprüfung im Gefecht).
-- Sichtprüfung am Telefon (`check_android_arm64_device.py` meldet
-  `ANDROID_ARM64_ACCEPTANCE_BLOCKED`; kein physisches ARM64-Gerät und kein
-  nutzbarer Emulator angeschlossen).
+- Sichtprüfung am Telefon: Inzwischen ist ein physisches ARM64-Gerät
+  (`f030379a`, Poco `24117RK2CG`, API 37, `arm64-v8a`) per ADB verbunden;
+  `check_android_arm64_device.py` meldet `ANDROID_ARM64_ACCEPTANCE_OK`. Die
+  vollständige 1.1.48-Geräteabnahme (Installation, Testplan, Sichtprüfung) und
+  damit auch die Sichtprüfung am Telefon stehen noch aus.

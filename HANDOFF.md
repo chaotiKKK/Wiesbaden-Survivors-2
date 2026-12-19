@@ -48,16 +48,20 @@ Kandidatenlaufs weichen leicht ab und stehen in den Build-Logs. Details:
   Versionscode 65, Paket `de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36,
   Signatur v2 gültig); Spiegel `Dist/Android-1.1.48/` und
   `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`, QR-Alias bytegleich.
-- **Tests:** Python `Ran 310 tests in 25.999s`, `OK (skipped=2)`;
-  `ReleaseAllTests` 27 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK;
+- **Tests:** Python `Ran 318 tests in 48.595s`, `OK (skipped=2)`;
+  Release-Flow-Suite `Ran 86 tests in 9.384s`, OK, davon `ReleaseAllTests`
+  29 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK;
   `check_android_release.py --version 1.1.48` → `ANDROID_ARTIFACT_OK`;
   `package_windows_release.py --version 1.1.48 --check-docs` →
   `DOC_ARTIFACTS_OK`; `check_release_workflow.py` mit `GH_TOKEN` →
   `RELEASE_WORKFLOW_PREFLIGHT_OK` (184 Skripte, 12 Draft-Dry-Run-Zeilen,
-  Doku-Blöcke passen zu `Dist` 1.1.48, Android-Gate vollständig).
-- **Gerät:** `check_android_arm64_device.py` →
-  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein ARM64-Gerät und kein nutzbarer
-  Emulator angeschlossen).
+  Doku-Blöcke passen zu `Dist` 1.1.48, Android-Gate vollständig);
+  `release_all.py --version 1.1.48 --android-out C:/WS2-Android-1.1.48
+  --verify-only` → `RELEASE_ALL_OK  verified published release v1.1.48`.
+- **Gerät:** `check_android_arm64_device.py` → `ANDROID_ARM64_ACCEPTANCE_OK`:
+  physisches ARM64-Gerät `f030379a` (Modell `24117RK2CG`, API 37, `arm64-v8a`)
+  per ADB verbunden. Die vollständige 1.1.48-Geräteabnahme (Installation,
+  Testplan, Sichtprüfung) steht noch aus.
 - **Speicher:** 130 Altdateien nach GitHub-Abgleich (Name, Größe, SHA-256)
   gelöscht, 16,915 GiB freigegeben; `D:` 8,46 → 25,378 GiB frei;
   `check_ue59_build_env.py --ue-root D:/Epic-Unreal/UE_5.9 --android` →
@@ -99,7 +103,9 @@ Kandidatenlaufs weichen leicht ab und stehen in den Build-Logs. Details:
   [Evidence-Index](Docs/Release/v1.1.48/evidence/INDEX.md).
 - **Offen und geräteabhängig:** die bekannten Punkte aus 1.1.47 (LAN mit zwei
   echten Geräten, Leistung/Thermik am Telefon, In-App-Update auf physischem
-  Gerät, hörbare Audio-/Barrierefreiheitsabnahme, Sichtprüfung am Telefon).
+  Gerät, hörbare Audio-/Barrierefreiheitsabnahme, vollständige Geräte- und
+  Sichtprüfung am Telefon). Ein ARM64-Telefon ist inzwischen per ADB verbunden;
+  die vollständige 1.1.48-Geräteabnahme wurde noch nicht ausgeführt.
 
 ## Tag-Release-Workflow auf UE 5.9 umgestellt (19. Dezember 2026)
 

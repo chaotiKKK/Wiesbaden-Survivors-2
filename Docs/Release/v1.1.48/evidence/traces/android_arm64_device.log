@@ -1,5 +1,4 @@
 ANDROID_ARM64_DEVICE_CHECK adb=C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe
-FAIL target: no physical ARM64 device and no genuine ARM64 emulator attached
-INFO smoke only: no usable emulator either
-INFO next: connect an ARM64 phone with USB debugging and rerun this check
-ANDROID_ARM64_ACCEPTANCE_BLOCKED
+PASS f030379a: hardware-arm64 (model=24117RK2CG api=37 abi=arm64-v8a abi-list=arm64-v8a bridge=0)
+PASS target: physical ARM64 device attached: f030379a
+ANDROID_ARM64_ACCEPTANCE_OK

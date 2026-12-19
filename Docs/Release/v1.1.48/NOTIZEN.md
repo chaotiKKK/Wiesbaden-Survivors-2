@@ -45,8 +45,9 @@ war erfolgreich.
   0 entfernt, 452,9 MiB, `PASS  APK signature` (v2),
   `PASS  SHA256SUMS.txt`, `PASS  releases/latest = v1.1.48`,
   `RELEASE_ALL_OK  v1.1.48 verified and public (9 assets)`.
-- Python-Gesamtsuite 310 Tests OK (`skipped=2`); `ReleaseAllTests` 27 Tests OK;
-  1.1.47-UX-/Versionsgate 4 Tests OK; `check_android_release.py --version
+- Python-Gesamtsuite 318 Tests OK (`skipped=2`); Release-Flow-Suite 86 Tests
+  OK, davon `ReleaseAllTests` 29 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK;
+  `check_android_release.py --version
   1.1.48` → `ANDROID_ARTIFACT_OK`; `--check-docs` → `DOC_ARTIFACTS_OK`;
   `check_release_workflow.py` → `RELEASE_WORKFLOW_PREFLIGHT_OK`.
 - Lokaler Kandidat: Windows-Paket `--verify` → `PASS staged manifest
@@ -72,7 +73,8 @@ war erfolgreich.
   Farbsehschwäche:** Lautstärke- und Balanceprüfung auf Telefonlautsprecher,
   Laptop und Kopfhörer sowie Linkshänder-/140-%-HUD-Lauf und
   Kontrast-/Blitzprüfung im Gefecht stehen noch aus.
-- **Sichtprüfung am Telefon:** `check_android_arm64_device.py` meldet
-  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein physisches ARM64-Gerät und kein
-  nutzbarer Emulator angeschlossen); die neuen Pakete und Menüs sind nicht auf
-  dem Telefon gesichtet.
+- **Sichtprüfung am Telefon:** Ein physisches ARM64-Gerät (`f030379a`, Poco
+  `24117RK2CG`, API 37, `arm64-v8a`) ist inzwischen per ADB verbunden;
+  `check_android_arm64_device.py` meldet `ANDROID_ARM64_ACCEPTANCE_OK`. Die
+  vollständige 1.1.48-Geräteabnahme (Installation, Testplan, Sichtprüfung) steht
+  noch aus; die neuen Pakete und Menüs sind nicht auf dem Telefon gesichtet.

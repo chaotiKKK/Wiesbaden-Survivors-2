@@ -55,11 +55,11 @@ ab und stehen in den Build-Logs.
   GitHub-Actions-Installationstokens in `Tools/release_all.py` (behoben in
   `574cae2`, zwei neue Tests). Der dritte Lauf `50479498219` war erfolgreich.
 
-## Bau, Pakete und Update-Simulation (lokaler Kandidat vor Veröffentlichung)
+## Bau, Pakete und Update-Simulation
 
-Die folgenden Belege halten den lokalen Kandidatenlauf fest. Die dort genannten
+Die Build- und Simulationsbelege stammen aus dem lokalen Kandidatenlauf; seine
 `Dist`-Werte wurden nach der Veröffentlichung durch die Workflow-Pakete ersetzt
-(siehe oben).
+(siehe oben). Die Verifikationen unten prüfen den abgeglichenen `Dist`-Stand.
 
 - [Lokaler Build und Simulation](traces/local_build_and_sim.log):
   `release_all.py --version 1.1.48 --ue-root D:/Epic-Unreal/UE_5.9
@@ -82,13 +82,13 @@ Die folgenden Belege halten den lokalen Kandidatenlauf fest. Die dort genannten
 - [Windows-Verifikation](traces/windows_verify.log):
   `package_windows_release.py --version 1.1.48 --verify` → Exit 0,
   `PASS staged manifest files=33`, ZIP/Debug/Extras/Sidecar `PASS`
-  (`Dist/WiesbadenSurvivors2-1.1.48.zip` 479.371.638 Bytes
-  `EE798F5F…65C7`, Debug 75.565.049 Bytes `C3CAEF40…7EA3`, Extras
-  21.828.121 Bytes `91326580…5F85`, Sidecar 319 Bytes `1B384DA1…C744`).
+  (`Dist/WiesbadenSurvivors2-1.1.48.zip` 479.373.294 Bytes
+  `0705357D…613F`, Debug 75.613.122 Bytes `332C51DA…9DE9`, Extras
+  21.828.121 Bytes `91326580…5F85`, Sidecar 319 Bytes `E29D171D…90FE`).
 - [Android-Verifikation](traces/android_check.log):
   `check_android_release.py --version 1.1.48` → `ANDROID_ARTIFACT_OK 1.1.48
-  arm64-v8a 323179191
-  081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E`;
+  arm64-v8a 323181171
+  861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6`;
   Paket `de.wiesbadensurvivors.ws2`, Versionscode 65, minSdk 26, targetSdk 36,
   Signatur v2 gültig; Spiegel in `Dist/Android-1.1.48/` und Root-Alias.
 - [Docs/Hashes](traces/docs_check.log):
@@ -114,17 +114,24 @@ Die folgenden Belege halten den lokalen Kandidatenlauf fest. Die dort genannten
 
 ## Tests und Preflight
 
-- [CI-/Python-Suite](traces/python_tests.log): `Ran 310 tests in 25.999s`,
+- [CI-/Python-Suite](traces/python_tests.log): `Ran 318 tests in 48.595s`,
   `OK (skipped=2)`.
-- [Release-Tests](traces/release_flow_tests.log): `ReleaseAllTests` 27 Tests
-  OK; [1.1.47-UX-/Versionsgate](traces/release_147_ux_tests.log): 4 Tests OK.
+- [Release-Tests](traces/release_flow_tests.log): Release-Flow-Suite
+  `Ran 86 tests in 9.384s`, OK; [ReleaseAllTests](traces/release_all_tests.log):
+  29 Tests OK; [1.1.47-UX-/Versionsgate](traces/release_147_ux_tests.log):
+  4 Tests OK.
 - [Release-Workflow-Preflight](traces/release_workflow_check.log):
   `RELEASE_WORKFLOW_PREFLIGHT_OK`; 184 Skripte, 12 Draft-Dry-Run-Szenarien,
   Doku-Blöcke passen zu `Dist` 1.1.48, Android-Gate für 1.1.48 vollständig
   gelaufen.
+- [Veröffentlichte Release-Prüfung](traces/release_verify_only.log):
+  `release_all.py --version 1.1.48 --android-out C:/WS2-Android-1.1.48
+  --verify-only` → Exit 0, `RELEASE_ALL_OK  verified published release
+  v1.1.48` (neun Assets, Größen, SHA-256, Sidecars und APK-v2-Signatur).
 - [Geräteprüfung](traces/android_arm64_device.log):
-  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (kein physisches ARM64-Gerät und kein
-  nutzbarer Emulator angeschlossen).
+  `ANDROID_ARM64_ACCEPTANCE_OK`: physisches ARM64-Gerät `f030379a` (Modell
+  `24117RK2CG`, API 37, `arm64-v8a`) per ADB verbunden; die vollständige
+  Geräteabnahme (Installation, Testplan, Sichtprüfung) wurde nicht ausgeführt.
 - [Diff-Check](traces/git_diff_check.log): `git diff --check` → Exit 0,
   keine Whitespace-Fehler im aktuellen Release-Doku- und Evidence-Stand.
 
@@ -138,7 +145,8 @@ Die folgenden Belege halten den lokalen Kandidatenlauf fest. Die dort genannten
 
 ## Nicht ausgeführt
 
-Die Abnahme auf einem physischen ARM64-Telefon wurde nicht ausgeführt
-(`check_android_arm64_device.py` → `ANDROID_ARM64_ACCEPTANCE_BLOCKED`); die
-bekannten geräteabhängigen Punkte stehen in
+Die vollständige Abnahme auf dem physischen ARM64-Telefon (Installation der
+1.1.48-APK, Testplan, Sichtprüfung) wurde nicht ausgeführt. Das Telefon
+`f030379a` ist per ADB verbunden und `check_android_arm64_device.py` meldet
+`ANDROID_ARM64_ACCEPTANCE_OK`; die bekannten geräteabhängigen Punkte stehen in
 [Docs/Release-1.1.48.md](../../Release-1.1.48.md).
