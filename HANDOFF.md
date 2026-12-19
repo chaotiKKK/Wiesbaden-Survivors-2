@@ -1,3 +1,19 @@
+## Tag-Release-Workflow auf UE 5.9 umgestellt (19. Dezember 2026)
+
+- `.github/workflows/windows-release.yml` nutzt das Runner-Label
+  `unreal-5.9`, sucht die Engine in `UE_ROOT`, `ProgramFiles`,
+  `C:\Program Files\Epic Games\UE_5.9` und `D:\Epic-Unreal\UE_5.9`, prüft
+  `Engine/Build/Build.version` auf 5.9 und meldet fehlende UE-5.9-Installationen
+  klar. Der Draft-first-Publish-Schritt (`release_all.py --skip-build --skip-sim`)
+  und seine Prüfungen bleiben unverändert.
+- `Tools/release_build.py` nutzt ohne `UE_ROOT` den UE-5.9-Standardpfad;
+  `Tools/check_release_workflow.py` erzwingt Label, Locator und 5.9-Prüfung und
+  lehnt `unreal-5.8`/`UE_5.8` im Release-Workflow ab. `Tools/test_release_flow.py`
+  prüft den UE-5.9-Fallback. `.github/actionlint.yaml` führt nur noch
+  `unreal-5.9` und `gpu`.
+- Preflight und Tests laufen lokal grün; ein echter GitHub-Actions-Lauf auf
+  einem registrierten `unreal-5.9`-Runner ist weiterhin nicht live belegt.
+
 ## Release-Pfad gehärtet (19. Dezember 2026)
 
 - `.github/workflows/windows-release.yml` veröffentlicht nicht mehr direkt
@@ -26,8 +42,8 @@
   `persist-credentials: false`, und der Preflight scannt alle verfolgten
   Skripte auf direkte Release-Schreibbefehle sowie im Dry-Run jedes fehlende
   Pflicht-Asset und einen Signaturfehler.
-- Offen bleibt die separate CI-Umstellung des Runners von `unreal-5.8`/`UE_5.8`
-  auf UE 5.9 (siehe `Docs/BUILD-UE59.md`).
+- Die frühere offene CI-Umstellung von `unreal-5.8`/`UE_5.8` auf UE 5.9 ist
+  inzwischen erfolgt (siehe oberen Abschnitt und `Docs/BUILD-UE59.md`).
 
 ## Release 1.1.47 (18. Dezember 2026)
 

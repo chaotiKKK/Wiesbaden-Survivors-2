@@ -297,8 +297,24 @@ class ReleaseBuildCommandTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "incomplete.*Build.bat"):
                     release_build.find_ue_root(str(missing))
 
+    def test_find_ue_root_defaults_to_ue59_without_ue_root(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            project = root / "WiesbadenSurvivors2.uproject"
+            project.write_text('{"EngineAssociation": "5.9"}', encoding="utf-8")
+            program_files = root / "ProgramFiles"
+            engine = program_files / "Epic Games" / "UE_5.9"
+            for entry in (release_build.BUILD_BAT, release_build.RUN_UAT, release_build.EDITOR_CMD):
+                tool = engine / entry
+                tool.parent.mkdir(parents=True, exist_ok=True)
+                tool.touch()
+            (engine / "Engine/Build/Build.version").write_text(
+                json.dumps({"MajorVersion": 5, "MinorVersion": 9}), encoding="utf-8")
+            with patch.dict("os.environ", {"ProgramFiles": str(program_files), "UE_ROOT": ""}):
+                self.assertEqual(release_build.find_ue_root(None, project=project), engine.resolve())
+
     def test_shipping_command_matches_the_documented_target(self):
-        command = release_build.shipping_command(Path("C:/UE_5.8"))
+        command = release_build.shipping_command(Path("C:/UE_5.9"))
         self.assertEqual(command[1:4], ["WiesbadenSurvivors2", "Win64", "Shipping"])
         self.assertTrue(Path(command[0]).as_posix().endswith("Engine/Build/BatchFiles/Build.bat"))
         self.assertIn("-WaitMutex", command)
@@ -306,13 +322,13 @@ class ReleaseBuildCommandTests(unittest.TestCase):
                             for item in command))
 
     def test_editor_command_matches_the_documented_target(self):
-        command = release_build.editor_command(Path("C:/UE_5.8"))
+        command = release_build.editor_command(Path("C:/UE_5.9"))
         self.assertEqual(command[1:4], ["WiesbadenSurvivors2Editor", "Win64", "Development"])
         self.assertIn("-WaitMutex", command)
 
     def test_buildcookrun_command_matches_the_workflow_flags(self):
         archive = Path("C:/repo/Dist/Release-1.2.3")
-        command = release_build.buildcookrun_command(Path("C:/UE_5.8"), archive)
+        command = release_build.buildcookrun_command(Path("C:/UE_5.9"), archive)
         self.assertEqual(command[1], "BuildCookRun")
         for flag in ("-noP4", "-platform=Win64", "-clientconfig=Shipping",
                      "-serverconfig=Shipping", "-cook", "-build", "-stage", "-pak",

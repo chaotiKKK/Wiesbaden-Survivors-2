@@ -15,10 +15,10 @@ concurrency:
 jobs:
   build:
     name: Build, verify and publish release
-    # UE 5.8 is not available on GitHub-hosted runners. Register a Windows
+    # UE 5.9 is not available on GitHub-hosted runners. Register a Windows
     # runner with these labels and either set the repository variable UE_ROOT
-    # or install the engine in the default Epic Games location.
-    runs-on: [self-hosted, windows, x64, unreal-5.8]
+    # or install UE 5.9 in a default location checked below.
+    runs-on: [self-hosted, windows, x64, unreal-5.9]
     timeout-minutes: 240
     defaults:
       run:
@@ -52,8 +52,9 @@ jobs:
 
           $candidates = @()
           if ($env:UE_ROOT) { $candidates += $env:UE_ROOT }
-          if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles "Epic Games\UE_5.8") }
-          $candidates += "C:\Program Files\Epic Games\UE_5.8"
+          if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles "Epic Games\UE_5.9") }
+          $candidates += "C:\Program Files\Epic Games\UE_5.9"
+          $candidates += "D:\Epic-Unreal\UE_5.9"
 
           $ue = $null
           foreach ($candidate in ($candidates | Select-Object -Unique)) {
@@ -61,13 +62,24 @@ jobs:
             $build = Join-Path $candidate "Engine\Build\BatchFiles\Build.bat"
             $uat = Join-Path $candidate "Engine\Build\BatchFiles\RunUAT.bat"
             $editor = Join-Path $candidate "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
-            if ((Test-Path -LiteralPath $build) -and (Test-Path -LiteralPath $uat) -and (Test-Path -LiteralPath $editor)) {
-              $ue = (Resolve-Path -LiteralPath $candidate).Path
-              break
+            $engineVersionFile = Join-Path $candidate "Engine\Build\Build.version"
+            if (-not ((Test-Path -LiteralPath $build) -and (Test-Path -LiteralPath $uat) -and (Test-Path -LiteralPath $editor) -and (Test-Path -LiteralPath $engineVersionFile))) {
+              continue
             }
+            try {
+              $engineVersion = Get-Content -LiteralPath $engineVersionFile -Raw | ConvertFrom-Json
+            } catch {
+              continue
+            }
+            if ($engineVersion.MajorVersion -ne 5 -or $engineVersion.MinorVersion -ne 9) {
+              Write-Host "Skipping $candidate (Unreal Engine $($engineVersion.MajorVersion).$($engineVersion.MinorVersion), expected 5.9)"
+              continue
+            }
+            $ue = (Resolve-Path -LiteralPath $candidate).Path
+            break
           }
           if (-not $ue) {
-            throw "Unreal Engine 5.8 was not found. Set the UE_ROOT repository variable to the engine root containing Engine\Build\BatchFiles\Build.bat."
+            throw "Unreal Engine 5.9 was not found. Set the UE_ROOT repository variable or install UE 5.9 at C:\Program Files\Epic Games\UE_5.9 or D:\Epic-Unreal\UE_5.9."
           }
           [IO.File]::AppendAllText($env:GITHUB_ENV, "UE_ROOT=$ue`n", $utf8)
           Write-Host "Building version $version with $ue"

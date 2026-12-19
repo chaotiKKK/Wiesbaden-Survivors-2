@@ -439,7 +439,24 @@ def check_entry_point_retry(unreal_step: Any) -> None:
 
 def check_command_contract(workflow: dict[str, Any],
                            publish_step: dict[str, Any]) -> list[str]:
-    steps = workflow["jobs"]["build"]["steps"]
+    job = workflow["jobs"]["build"]
+    steps = job["steps"]
+    runs_on = job.get("runs-on")
+    require(isinstance(runs_on, list) and "unreal-5.9" in runs_on,
+            "release workflow must run on the self-hosted unreal-5.9 runner: %r" % (runs_on,))
+    require("unreal-5.8" not in runs_on,
+            "release workflow still targets the retired unreal-5.8 runner")
+    locate = find_step(steps, "Validate tag and locate Unreal Engine", "UE locator")
+    locate_command = normalized(locate["run"])
+    for needle in ("Epic Games\\UE_5.9", "D:\\Epic-Unreal\\UE_5.9",
+                   "Engine\\Build\\Build.version", "Unreal Engine 5.9",
+                   "MajorVersion -ne 5", "MinorVersion -ne 9"):
+        require_text(locate_command, needle, "UE 5.9 locator")
+    workflow_text = read_text(WORKFLOW_PATH)
+    for stale in ("unreal-5.8", "UE_5.8", "Unreal Engine 5.8"):
+        require(stale.lower() not in workflow_text.lower(),
+                "release workflow still contains stale UE 5.8 reference %r" % stale)
+
     shipping = find_step(steps, "Build Shipping target", "Shipping build")
     editor = find_step(steps, "Build Editor target", "Editor build")
     verify = find_step(steps, "-run=pythonscript", "asset verification")
@@ -480,7 +497,7 @@ def check_command_contract(workflow: dict[str, Any],
                    "find_ue_root", "UE_ROOT", "unreal_step"):
         require_text(entry_source, needle, "Tools/release_build.py")
 
-    engine = Path("C:/UE_5.8")
+    engine = Path("C:/UE_5.9")
     shipping_command = list(release_build.shipping_command(engine))
     require(Path(shipping_command[0]).name == "Build.bat",
             "release_build.py no longer builds through Build.bat")
@@ -613,6 +630,7 @@ def check_command_contract(workflow: dict[str, Any],
         require_text(result.stdout, flag, "release_all.py argparse")
 
     return [
+        "workflow targets UE 5.9: runner unreal-5.9, UE_5.9 locator, Build.version check",
         "workflow calls Tools/release_build.py (shipping, editor, buildcookrun)",
         "release_build.py Shipping/Editor targets (-WaitMutex, -Project)",
         "release_build.py BuildCookRun flags and archive directory",

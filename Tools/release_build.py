@@ -59,7 +59,7 @@ def find_ue_root(explicit: Optional[str] = None, *, project: Path = PROJECT) -> 
         candidate = Path(requested).resolve()
     else:
         program_files = Path(os.environ.get("ProgramFiles", "C:/Program Files"))
-        candidate = program_files / "Epic Games" / f"UE_{expected or '5.8'}"
+        candidate = program_files / "Epic Games" / f"UE_{expected or '5.9'}"
 
     missing = [entry.as_posix() for entry in required if not (candidate / entry).is_file()]
     if missing:

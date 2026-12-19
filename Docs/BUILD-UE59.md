@@ -45,11 +45,14 @@ abschließend geprüft werden.
 ## Geltungsbereich und CI-Grenze
 
 Dieses Dokument beschreibt den **Windows-x64-Shipping-Build**. Android ARM64
-ist ein separater Cook und steht in Abschnitt 4. Der bestehende
-GitHub-Workflow `.github/workflows/windows-release.yml` ist noch auf
-`unreal-5.8`/`UE_5.8` festgelegt und darf für diesen 5.9-Lauf nicht als grüner
-Nachweis verwendet werden. Die lokale Wrapper-Kette ist die maßgebliche
-Quelle; die CI-Umstellung auf einen 5.9-Runner ist eine separate Änderung.
+ist ein separater Cook und steht in Abschnitt 4. Der GitHub-Workflow
+`.github/workflows/windows-release.yml` ist auf UE 5.9 umgestellt: Runner-Label
+`unreal-5.9`, Engine-Kandidaten `UE_5.9` (`UE_ROOT`, `ProgramFiles`,
+`D:\Epic-Unreal\UE_5.9`) und Prüfung der `Engine/Build/Build.version` auf
+Version 5.9. Der Preflight prüft diese Vorgaben und den unveränderten
+Draft-first-Publish-Pfad. Solange kein `unreal-5.9`-Runner registriert und ein
+Tag-Lauf ausgeführt ist, bleibt der GitHub-Lauf ein offener Nachweis; die
+lokale Wrapper-Kette ist die maßgebliche Quelle.
 
 ## 1. Engine wiederherstellen
 

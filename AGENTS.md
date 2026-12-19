@@ -47,8 +47,9 @@ Layout:
 Engine: **UE 5.9** (this checkout requires 5.9). Set `UE_ROOT`/`--ue-root` to the
 installation; the current restore target and exact build steps are in
 `Docs/BUILD-UE59.md`. The `UE_5.8` reference in the historical release sections
-is not the target for this checkout. The GitHub release workflow is still on
-`unreal-5.8`; do not use it as evidence of a 5.9 build.
+is not the target for this checkout. The GitHub release workflow now targets
+`unreal-5.9` and verifies `Engine/Build/Build.version` is 5.9; do not use it as
+evidence of a run until it has executed on that runner.
 
 ## Builds
 
@@ -344,6 +345,6 @@ C672475735C5789B0ECEA219E0519AD2CFD3A2B9F850F02D5C68D28C0DF33E02        319  Wie
   extracted release; `-CheckOnly` reports without changing rules.
 - Other runners: `Tools/run_lan_acceptance.py`, `Tools/run_lan_resilience.py
   --scenario all`, `Tools/run_packaged_proof.py --arena <arena>`.
-- Runner-only gaps: the GitHub release workflow, the self-hosted `unreal-5.8`
+- Runner-only gaps: the GitHub release workflow, the self-hosted `unreal-5.9`
   runner and a real two-device session have not been exercised in this checkout.
   Do not claim them as verified.
