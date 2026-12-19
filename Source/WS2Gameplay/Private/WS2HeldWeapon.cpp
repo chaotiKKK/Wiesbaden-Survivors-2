@@ -16,6 +16,7 @@
 #include "WS2GameState.h"
 #include "WS2HeroHandPose.h"
 #include "WS2PackageTrace.h"
+#include "WS2StageThreeMotion.h"
 #include "WS2WeaponComponent.h"
 #include "WS2WeaponVisualProfile.h"
 #include "WS2WeaponSlotPresentation.h"
@@ -131,16 +132,59 @@ namespace
 		}
 	}
 
-	// Six fixed positions make the loadout legible while the body turns freely.
-	// Both server emitter and visible meshes use this same local transform.
-	FVector2D WeaponRingDirection(int32 Slot)
-	{
-		const double Angle = FMath::DegreesToRadians(90.0 - 60.0 * Slot);
-		return FVector2D(FMath::Cos(Angle), FMath::Sin(Angle));
-	}
-
 	constexpr float HeldWeaponScale = 0.58f;
 	constexpr float RingWeaponScale = 0.50f;
+
+	bool UseStageThreeProofHandWeapon()
+	{
+		static const bool bRequested = []()
+		{
+			FString Prefix;
+			return FParse::Param(FCommandLine::Get(), TEXT("ws2stage3view"))
+				|| (FParse::Value(FCommandLine::Get(), TEXT("ws2stage3poseshots="), Prefix) && !Prefix.IsEmpty());
+		}();
+		return bRequested;
+	}
+
+	bool ShouldDockActiveWeaponInHand(int32 HeldSlot, const TArray<FName>& CarriedIds)
+	{
+		// A lone weapon is carried in the hero's right hand. The proof lens keeps
+		// that hand dock even when the test loadout fills all six ring slots; a
+		// full loadout keeps every slot on the separated ring.
+		if (HeldSlot == INDEX_NONE || UseStageThreeProofHandWeapon())
+		{
+			return true;
+		}
+		int32 Occupied = 0;
+		for (const FName& Id : CarriedIds)
+		{
+			if (!Id.IsNone())
+			{
+				++Occupied;
+			}
+		}
+		return Occupied <= 1;
+	}
+
+	// The loadout ring is locked to the body: it turns with the hero, while
+	// every barrel follows the live aim. Slot 0 rides beside the weapon hand so
+	// the primary reads as carried instead of parked on a separate platform.
+	FVector2D WeaponRingDirection(int32 Slot, const FVector2D& BodyFacing)
+	{
+		// Slot 0 is docked at the hand; slots 1-5 fill the opposite flank and
+		// the front/back pairs so every pair keeps a wide, readable spacing.
+		static const double Angles[] = { -90.0, -30.0, 30.0, 150.0, -150.0, 90.0 };
+		const int32 Index = ((Slot % 6) + 6) % 6;
+		const double Angle = FMath::DegreesToRadians(Angles[Index]);
+		const FVector2D Forward = BodyFacing.IsNearlyZero() ? FVector2D(1.0, 0.0) : BodyFacing.GetSafeNormal();
+		const FVector2D Right(-Forward.Y, Forward.X);
+		return Forward * FMath::Cos(Angle) + Right * FMath::Sin(Angle);
+	}
+
+	float RingHandHeight(const FVector& RigBaseLocation)
+	{
+		return FMath::Clamp(static_cast<float>(RigBaseLocation.Z) * 0.92f, 46.f, 68.f);
+	}
 
 	FLinearColor WeaponFlatColor(const FString& Id, EWS2WeaponStyle Style)
 	{
@@ -194,16 +238,48 @@ namespace
 			Tint.R, Tint.G, Tint.B);
 	}
 
-	FTransform WeaponRingPose(int32 Slot, const FVector2D& Aim, const WS2WeaponVisual::FAttackPose& Motion)
+	FTransform WeaponRingPose(int32 Slot, const FVector2D& BodyFacing, const FVector2D& Aim,
+		const WS2WeaponVisual::FAttackPose& Motion, float HoverTime, float HandHeight,
+		float HitJolt, float SwapLift, const TOptional<FVector>& HandAnchor)
 	{
-		const FVector2D Facing = Aim.IsNearlyZero() ? WeaponRingDirection(Slot) : Aim.GetSafeNormal();
+		const FVector2D Body = BodyFacing.IsNearlyZero() ? FVector2D(1.0, 0.0) : BodyFacing.GetSafeNormal();
+		const FVector2D Facing = Aim.IsNearlyZero() ? Body : Aim.GetSafeNormal();
 		const FVector2D Right(-Facing.Y, Facing.X);
-		// Smaller models on a tighter ring: the six weapons read as one loadout
-		// instead of a wide wheel.
-		const FVector2D Position = WeaponRingDirection(Slot) * 56.0 - Facing * Motion.Back + Right * Motion.Side;
+		const FVector2D BodyRight(-Body.Y, Body.X);
 		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
-		return FTransform(WS2WeaponVisual::HeldRotation(Yaw, Motion),
-			FVector(Position.X, Position.Y, 60.0 + Motion.Lift), FVector(0.50f));
+		if (HandAnchor.IsSet())
+		{
+			// The active weapon sits in the animated right hand. The hand anchor
+			// already carries the rig pose, locomotion bob, lean and hit pulse, so
+			// only the short local swap lift and a small weapon lag are added here.
+			const FVector Hand = HandAnchor.GetValue();
+			const double Hover = FMath::Sin(HoverTime * 2.3 + Slot * 1.37) * 0.6;
+			FVector Position = Hand + FVector(0.0, 0.0, Hover + SwapLift - HitJolt * 0.8);
+			Position -= FVector(Facing.X, Facing.Y, 0.0) * (HitJolt * 1.0);
+			FRotator Rotation = WS2WeaponVisual::HeldRotation(Yaw, Motion);
+			Rotation.Pitch -= HitJolt * 3.0 + (SwapLift / WS2StageThree::WeaponSwapLiftCm) * 2.5;
+			Rotation.Roll += FMath::Sin(HoverTime * 1.7 + Slot * 0.9) * 0.6
+				+ HitJolt * 2.0 * ((Slot & 1) ? 1.f : -1.f);
+			return FTransform(Rotation, Position, FVector(RingWeaponScale));
+		}
+		// Weapons without a hand dock fan out on a body-locked ring around the
+		// hero: every pair keeps a wide, readable spacing.
+		const FVector2D Anchor = WeaponRingDirection(Slot, Body) * 56.0;
+		const double Height = FMath::Clamp(HandHeight + 11.0, 58.0, 76.0);
+		// Each floating weapon breathes on its own phase so the rack feels alive.
+		const double Hover = FMath::Sin(HoverTime * 2.3 + Slot * 1.37) * 1.5;
+		const double Drift = FMath::Sin(HoverTime * 1.1 + Slot * 2.11) * 0.7;
+		const FVector2D Position = Anchor + BodyRight * Drift - Facing * Motion.Back + Right * Motion.Side
+			- Facing * (HitJolt * WS2StageThree::HitReactBackCm);
+		FRotator Rotation = WS2WeaponVisual::HeldRotation(Yaw, Motion);
+		// A short flinch jolt tilts the barrel up and rolls the weapon ring; the
+		// raise lift after a swap settles the new primary into the hand.
+		Rotation.Pitch -= HitJolt * WS2StageThree::WeaponHitPitchDegrees;
+		Rotation.Pitch -= (SwapLift / WS2StageThree::WeaponSwapLiftCm) * 2.5;
+		Rotation.Roll += FMath::Sin(HoverTime * 1.7 + Slot * 0.9) * 1.1
+			+ HitJolt * WS2StageThree::WeaponHitRollDegrees * ((Slot & 1) ? 1.f : -1.f);
+		return FTransform(Rotation, FVector(Position.X, Position.Y,
+			Height + Hover + Motion.Lift + SwapLift - HitJolt * WS2StageThree::WeaponHitDipCm), FVector(RingWeaponScale));
 	}
 
 }
@@ -245,8 +321,13 @@ FVector2D AWS2PlayerPawn::ResolveWeaponFacing(const FString& Id, float Phase)
 		WeaponFacingSequence = WeaponFireView.Sequence;
 		BladePresentationSide = 0;
 	}
-	// Before the first shot, use the normal aim. Afterward the weapon retains
-	// its actual last shot direction rather than tracking movement direction.
+	// Every barrel follows the live aim, including after the recoil ends. The
+	// stored shot direction is only a fallback for a missing aim vector.
+	const FVector2D Aim = AimDir.GetSafeNormal();
+	if (!Aim.IsNearlyZero())
+	{
+		return Aim;
+	}
 	if ((WeaponFireView.bDartWindup || WeaponFireView.FiredAt >= 0.f)
 		&& WeaponFireView.WeaponId == FName(*Id) && !WeaponFireView.Direction.IsNearlyZero())
 	{
@@ -346,7 +427,14 @@ FVector AWS2PlayerPawn::GetWeaponEmitterWorld(const FString& Id, const FVector2D
 	FTransform Pose;
 	if (RingSlot != INDEX_NONE)
 	{
-		Pose = WeaponRingPose(RingSlot, Facing, Motion);
+		TOptional<FVector> RingHand;
+		if (ShouldDockActiveWeaponInHand(RingSlot, CarriedWeaponIds)
+			&& RingSlot == ResolveWeaponSlot(GetPresentedWeaponId(), WeaponFireView.WeaponSlot))
+		{
+			RingHand = HeroRigGrip(BodyFacingDirection(), Motion, true);
+		}
+		Pose = WeaponRingPose(RingSlot, BodyFacingDirection(), Facing, Motion, VisualMotionTime,
+			RingHandHeight(HeroRigBaseLocation), 0.f, 0.f, RingHand);
 	}
 	else
 	{
@@ -456,6 +544,16 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 	// the emitter. IndexOfByKey would pick the first duplicate weapon id and
 	// read the wrong recipe; the preferred replicated slot keeps them aligned.
 	const int32 HeldSlot = ResolveWeaponSlot(Id, WeaponFireView.WeaponSlot);
+	const float Now = HeroAbilityNow();
+	if (!LastPresentedWeaponForAnimation.IsEmpty()
+		&& (Id != LastPresentedWeaponForAnimation || HeldSlot != LastPresentedSlotForAnimation))
+	{
+		WeaponSwapStartTime = Now;
+	}
+	LastPresentedWeaponForAnimation = Id;
+	LastPresentedSlotForAnimation = HeldSlot;
+	const float SwapLift = WS2StageThree::WeaponSwapLift(Now - WeaponSwapStartTime);
+	const float HitJolt = CurrentHitReactPulse();
 	// Include the replicated fusion recipe in the cache key so the mesh reloads
 	// when a weapon is fused or recycled.
 	FName FusionRecipeId = NAME_None;
@@ -528,16 +626,24 @@ void AWS2PlayerPawn::UpdateWeaponPresentation()
 		? WS2WeaponVisual::ReloadPose(Id, ReloadProgress)
 		: WS2WeaponVisual::AttackPose(Id, Style, bSwing, bRecent ? Age : Duration);
 	TOptional<FVector> Hand;
-	if (HeldSlot == INDEX_NONE)
+	if (ShouldDockActiveWeaponInHand(HeldSlot, CarriedWeaponIds))
 	{
 		Hand = HeroRigGrip(BodyFacingDirection(), Motion, true);
 		if (!Hand.IsSet() && bHeroHandPose && HeroPinnedFrame != INDEX_NONE)
 		{
 			Hand = Body->GetRelativeTransform().TransformPosition(WS2HeroHandPose::LocalHand(HeroPinnedFrame, HeroVat->Extent));
 		}
+		if (!Hand.IsSet() && HeldSlot != INDEX_NONE)
+		{
+			const FVector2D BodyDir = BodyFacingDirection().IsNearlyZero() ? FVector2D(1.0, 0.0) : BodyFacingDirection().GetSafeNormal();
+			const FVector2D BodyRight(-BodyDir.Y, BodyDir.X);
+			const FVector2D Fallback = BodyDir * 10.0 + BodyRight * 20.0;
+			Hand = FVector(Fallback.X, Fallback.Y, RingHandHeight(HeroRigBaseLocation));
+		}
 	}
 	HeldWeapon->SetRelativeTransform(HeldSlot == INDEX_NONE ? HeldWeaponPose(Body, Facing, Motion, Hand)
-		: WeaponRingPose(HeldSlot, Facing, Motion));
+		: WeaponRingPose(HeldSlot, BodyFacingDirection(), Facing, Motion, VisualMotionTime,
+			RingHandHeight(HeroRigBaseLocation), HitJolt, SwapLift, Hand));
 #if !UE_BUILD_SHIPPING
 	// Verification-only: capture the visible magazine reload at its midpoint.
 	static const FString ReloadShotStem = []()
@@ -805,7 +911,9 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 		{
 			continue;
 		}
-		const FVector2D Facing = WS2WeaponSlotPresentation::Facing(CarriedWeaponFacings, Slot, Id, WeaponRingDirection(Slot));
+		const FVector2D BodyFacing = BodyFacingDirection();
+		const FVector2D Facing = !AimDir.IsNearlyZero() ? AimDir.GetSafeNormal()
+			: WS2WeaponSlotPresentation::Facing(CarriedWeaponFacings, Slot, Id, WeaponRingDirection(Slot, BodyFacing));
 		WS2WeaponVisual::FAttackPose Motion{};
 		if (Id == TEXT("dart") && WeaponFireView.bDartReloading)
 		{
@@ -827,6 +935,7 @@ void AWS2PlayerPawn::UpdateCarriedWeaponPresentation(int32 HeldSlot)
 				}
 			}
 		}
-		Carry->SetRelativeTransform(WeaponRingPose(Slot, Facing, Motion));
+		Carry->SetRelativeTransform(WeaponRingPose(Slot, BodyFacing, Facing, Motion, VisualMotionTime,
+			RingHandHeight(HeroRigBaseLocation), CurrentHitReactPulse(), 0.f, TOptional<FVector>()));
 	}
 }

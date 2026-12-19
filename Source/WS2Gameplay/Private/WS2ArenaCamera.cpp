@@ -23,6 +23,7 @@ void AWS2ArenaCamera::SetArena(AWS2Arena* InArena)
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2Henry.h"
+#include "WS2StageThreeProofView.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2Cam, Log, All);
 
@@ -415,9 +416,71 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		}
 	}
 
+	// Stage-three proof lens: a quarter-front close-up of the rendered hero.
+	// The facing comes from the pawn's body-facing direction, not the rig's
+	// component axis (the first skeletal lookup was the hidden legacy body).
+	// The figure is framed between the top HUD cards and the bottom status row.
+	// The normal arena camera and the existing charproof lens stay untouched
+	// without the explicit `-ws2stage3view` switch.
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2stage3view")))
+	{
+		const FVector2D BodyFacing = Player->GetBodyFacingDirection();
+		const WS2StageThreeProof::FCloseUpView View = WS2StageThreeProof::FrontalCloseUp(
+			Player->GetActorLocation(), BodyFacing);
+		if (Camera)
+		{
+			Camera->SetFieldOfView(View.FOV);
+		}
+		SetActorLocationAndRotation(View.Location, (View.Target - View.Location).Rotation());
+		static double LastStage3ViewTrace = -1.0;
+		const double ViewNow = GetWorld()->GetTimeSeconds();
+		if (ViewNow - LastStage3ViewTrace >= 0.4)
+		{
+			LastStage3ViewTrace = ViewNow;
+			const USkeletalMeshComponent* VisibleRig = nullptr;
+			TArray<USkeletalMeshComponent*> RigCandidates;
+			Player->GetComponents(RigCandidates);
+			for (USkeletalMeshComponent* Candidate : RigCandidates)
+			{
+				if (Candidate && Candidate->IsRegistered() && Candidate->IsVisible() && Candidate->GetSkeletalMeshAsset())
+				{
+					VisibleRig = Candidate;
+					break;
+				}
+			}
+			const FVector P = Player->GetActorLocation();
+			const auto Bone = [VisibleRig, &P](const TCHAR* Name)
+			{
+				if (!VisibleRig || VisibleRig->GetBoneIndex(FName(Name)) == INDEX_NONE)
+				{
+					return FVector::ZeroVector;
+				}
+				return VisibleRig->GetSocketLocation(FName(Name)) - P;
+			};
+			const FVector RigRight = VisibleRig ? VisibleRig->GetRightVector() : FVector::ZeroVector;
+			const FVector RigFwd = VisibleRig ? VisibleRig->GetForwardVector() : FVector::ZeroVector;
+			const FVector Head = Bone(TEXT("Head"));
+			const FVector FootR = Bone(TEXT("RightFoot"));
+			const FVector ToeR = Bone(TEXT("RightToeBase"));
+			const FVector HandR = Bone(TEXT("RightHand"));
+			const FVector HandL = Bone(TEXT("LeftHand"));
+			const FVector Ahead = P + FVector(BodyFacing.X, BodyFacing.Y, 0.0) * 100.0;
+			FVector2D ScreenAhead = FVector2D::ZeroVector;
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				PC->ProjectWorldLocationToScreen(Ahead, ScreenAhead, true);
+			}
+			WS2PackageTrace::Write(FString::Printf(
+				TEXT("STAGE3 VIEW facing=(%.2f,%.2f) rigRight=(%.2f,%.2f) rigFwd=(%.2f,%.2f) head=(%.1f,%.1f,%.1f) footR=(%.1f,%.1f,%.1f) toeR=(%.1f,%.1f,%.1f) handR=(%.1f,%.1f,%.1f) handL=(%.1f,%.1f,%.1f) aheadScreen=(%.0f,%.0f) camRel=(%.0f,%.0f,%.0f)"),
+				BodyFacing.X, BodyFacing.Y, RigRight.X, RigRight.Y, RigFwd.X, RigFwd.Y,
+				Head.X, Head.Y, Head.Z, FootR.X, FootR.Y, FootR.Z, ToeR.X, ToeR.Y, ToeR.Z,
+				HandR.X, HandR.Y, HandR.Z, HandL.X, HandL.Y, HandL.Z, ScreenAhead.X, ScreenAhead.Y,
+				View.Location.X - P.X, View.Location.Y - P.Y, View.Location.Z - P.Z));
+		}
+	}
 	// Close-up proof view for the imported character review. The normal arena
 	// camera stays untouched unless this explicit debug switch is present.
-	if (FParse::Param(FCommandLine::Get(), TEXT("ws2charproof")))
+	else if (FParse::Param(FCommandLine::Get(), TEXT("ws2charproof")))
 	{
 		const bool bHenryProof = FParse::Param(FCommandLine::Get(), TEXT("ws2henryproof"));
 		// The combat lens is a narrow 35-degree horizontal frame. Character

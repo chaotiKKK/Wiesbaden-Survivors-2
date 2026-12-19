@@ -160,6 +160,8 @@ public:
 	float GetFlowProgress() const { return FlowProgress; }
 	bool IsFlowZugabeReady() const { return FlowStage >= WS2StageOne::MaxFlowStage; }
 	bool ConsumeFlowZugabe();
+	/** Verification-only: arms the Adrenalin buff so the build bar can be captured with a running timer. */
+	void GrantHudProofBuff();
 	/** Build bar snapshot: hero class synergy and running buffs with remaining seconds. */
 	FWS2BuildBarHud GetBuildBarHud() const;
 	const FString& GetDeathSourceName() const { return DeathSourceName; }
@@ -184,6 +186,8 @@ public:
 	bool IsProofClearCloseAdds() const { return bProofClearCloseAdds; }
 	float GetProofAddThreatRange() const { return ProofAddThreatRange; }
 	FVector2D GetAimDir() const { return AimDir; }
+	/** Gameplay-facing direction of the rendered hero; used by the frontal proof lens. */
+	FVector2D GetBodyFacingDirection() const { return BodyFacingDirection(); }
 	/** Instantaneous movement direction of the last step; used for manual throws so they do not lag behind the smoothed aim. */
 	FVector2D GetLastMoveDirection() const { return LastMoveDirection; }
 	/** Whether the authoritative movement step actually displaced the pawn. */
@@ -302,6 +306,8 @@ public:
 
 private:
 	friend class FWS2HeroRunAttackContinuityTest;
+	friend class FWS2StageThreeAnimationTest;
+	friend class UWS2StageThreeAudioSubsystem;
 	friend class FWS2RingWeaponMuzzleTest;
 	friend class FWS2BodyFacingTest;
 	friend class FWS2MovementStepTest;
@@ -358,6 +364,8 @@ private:
 	void BuildHeroRig();
 	void UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion,
 		bool bMoving, bool bEvading, bool bAttack, float AttackPhase, float DeltaSeconds);
+	/** Current 0..1 hit flinch envelope used by the rig fallback and the carried weapons. */
+	float CurrentHitReactPulse() const;
 	TOptional<FVector> HeroRigGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion, bool bCosmetic) const;
 	TOptional<FVector> HeroAimGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const;
 	void UpdateWeaponPresentation();
@@ -577,6 +585,8 @@ private:
 	const WS2::FVatInfo* HeroVat = nullptr;
 	FVector BodyCarryLocation = FVector::ZeroVector;
 	FVector HeroRigBaseLocation = FVector::ZeroVector;
+	/** Local forward yaw of the loaded skeletal mesh (most Meshy rigs face +Y). */
+	float HeroRigForwardYaw = 0.f;
 	FDelegateHandle FinalizedGripHandle;
 	int32 FinalizedGripTraceCount = 0;
 	float HeroLocomotionClock = 0.f;
@@ -584,6 +594,19 @@ private:
 	float HeroRunWeight = 0.f;
 	float HeroAttackWeight = 0.f;
 	float HeroEvadeWeight = 0.f;
+	// Smooth crossfade weights for the separate Idle/Walk/Run humanoid takes.
+	float HeroIdleWeight = 1.f;
+	float HeroWalkWeight = 0.f;
+	float HeroRunClipWeight = 0.f;
+	// Short visual flinch triggered by incoming damage.
+	float HitReactAge = -1.f;
+	float HitReactStrength = 0.f;
+	float HitReactCooldown = 0.f;
+	float LastPresentedHp = -1.f;
+	// Raise animation after a presented weapon changes.
+	float WeaponSwapStartTime = -1000.f;
+	FString LastPresentedWeaponForAnimation;
+	int32 LastPresentedSlotForAnimation = INDEX_NONE;
 	float HeroAttackTime = 50.f / 24.f;
 	float HeroEvadeTime = 75.f / 24.f;
 	bool bHeroHandPose = false;

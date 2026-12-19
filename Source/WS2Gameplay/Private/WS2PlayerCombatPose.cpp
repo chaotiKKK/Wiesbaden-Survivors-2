@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "AnimationRuntime.h"
 #include "AnimSequencerInstance.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -10,10 +11,13 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
 #include "WS2PackageTrace.h"
 #include "WS2HeroHandPose.h"
 #include "WS2CharacterMotion.h"
 #include "WS2HeroRigMaterial.h"
+#include "WS2StageThreeMotion.h"
 #include "WS2WeaponVisualProfile.h"
 
 namespace
@@ -22,6 +26,11 @@ namespace
 	const FName MeshyHandBone(TEXT("RightHand"));
 	const FName UeHandBone(TEXT("hand_r"));
 	constexpr float IdleMinLengthSeconds = 0.01f;
+
+	float HitRollSide(const AActor& Actor)
+	{
+		return (Actor.GetUniqueID() & 1u) ? 1.f : -1.f;
+	}
 
 	bool HasUsableIdle(const UAnimSequence* Idle)
 	{
@@ -67,10 +76,30 @@ namespace
 		return Local;
 	}
 
-	FTransform RigPose(const FVector& Location, const FVector& Scale, const FVector2D& Facing,
-		const WS2WeaponVisual::FAttackPose& Motion, float ExtraPitch = 0.f, float ExtraRoll = 0.f, float ExtraZ = 0.f)
+	double ModelForwardYawOf(const USkeletalMesh& Mesh)
 	{
-		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+		// Mirrors the hero preview: the shipped rigs face local +Y, so their
+		// foot-to-toe reference vector is the real visual forward. Rendering the
+		// rig with the raw movement yaw turned the run 90 degrees sideways.
+		const FReferenceSkeleton& Ref = Mesh.GetRefSkeleton();
+		const int32 Foot = Ref.FindBoneIndex(FName(TEXT("RightFoot"))) != INDEX_NONE
+			? Ref.FindBoneIndex(FName(TEXT("RightFoot"))) : Ref.FindBoneIndex(FName(TEXT("foot_r")));
+		const int32 Toe = Ref.FindBoneIndex(FName(TEXT("RightToeBase"))) != INDEX_NONE
+			? Ref.FindBoneIndex(FName(TEXT("RightToeBase"))) : Ref.FindBoneIndex(FName(TEXT("ball_r")));
+		if (Foot == INDEX_NONE || Toe == INDEX_NONE)
+		{
+			return 0.0;
+		}
+		const FVector FootPosition = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Foot).GetLocation();
+		const FVector ToePosition = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Toe).GetLocation();
+		return (ToePosition - FootPosition).GetSafeNormal2D().Rotation().Yaw;
+	}
+
+	FTransform RigPose(const FVector& Location, const FVector& Scale, const FVector2D& Facing,
+		const WS2WeaponVisual::FAttackPose& Motion, float ModelForwardYaw,
+		float ExtraPitch = 0.f, float ExtraRoll = 0.f, float ExtraZ = 0.f)
+	{
+		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X)) - ModelForwardYaw;
 		const FVector2D Right(-Facing.Y, Facing.X);
 		const FVector2D Shift = -Facing * Motion.Back + Right * Motion.Side;
 		FVector Posed = Location + FVector(Shift, Motion.Lift);
@@ -83,6 +112,7 @@ void AWS2PlayerPawn::BuildHeroRig()
 {
 	bStableHeroRigValid = false;
 	bStableWeaponAimRigValid = false;
+	HeroRigForwardYaw = 0.f;
 	const TCHAR* Name = *HeroId;
 	double Height = 0.0;
 	const bool bAkanusak = HeroId == TEXT("akanusak");
@@ -150,19 +180,29 @@ void AWS2PlayerPawn::BuildHeroRig()
 			Timeline = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/%s_Anim.%s_Anim"),
 				*LegacyRoot, *Package, *Package));
 		}
-		if (!Timeline && (HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike")))
+		if (HeroId == TEXT("jasmin") || HeroId == TEXT("ulrike"))
 		{
+			// These two delivered humanoids ship dedicated Idle/Walk/Run takes.
+			// Prefer them over the broad timeline so the locomotion crossfade
+			// runs on the authored takes even when a combined file is present.
 			auto LoadSeparateClip = [&MeshyRoot, &Name](const TCHAR* Suffix)
 			{
 				const FString Asset = FString::Printf(TEXT("SK_%s_%s"), Name, Suffix);
 				return LoadObject<UAnimSequence>(nullptr,
 					*FString::Printf(TEXT("%s/%s.%s"), *MeshyRoot, *Asset, *Asset), nullptr, LOAD_NoWarn);
 			};
-			HeroIdleClip = LoadSeparateClip(TEXT("Idle"));
-			HeroWalkClip = LoadSeparateClip(TEXT("Walk"));
-			HeroRunClip = LoadSeparateClip(TEXT("Run"));
-			bHeroSeparateClips = Mesh && HeroIdleClip && HeroWalkClip && HeroRunClip;
-			bMeshy = bHeroSeparateClips;
+			UAnimSequence* IdleTake = LoadSeparateClip(TEXT("Idle"));
+			UAnimSequence* WalkTake = LoadSeparateClip(TEXT("Walk"));
+			UAnimSequence* RunTake = LoadSeparateClip(TEXT("Run"));
+			if (Mesh && IdleTake && WalkTake && RunTake)
+			{
+				HeroIdleClip = IdleTake;
+				HeroWalkClip = WalkTake;
+				HeroRunClip = RunTake;
+				bHeroSeparateClips = true;
+				bMeshy = true;
+				Timeline = nullptr;
+			}
 		}
 	}
 	const bool bReady = Mesh && (Timeline || bHeroSeparateClips);
@@ -202,6 +242,7 @@ void AWS2PlayerPawn::BuildHeroRig()
 		return;
 	}
 
+	HeroRigForwardYaw = static_cast<float>(ModelForwardYawOf(*Mesh));
 	const FBoxSphereBounds Bounds = Mesh->GetImportedBounds();
 	const double Scale = Height / FMath::Max(1.0, Bounds.BoxExtent.Z * 2.0);
 	HeroRigBaseLocation = FVector(0.0, 0.0, (Bounds.BoxExtent.Z - Bounds.Origin.Z) * Scale);
@@ -209,19 +250,26 @@ void AWS2PlayerPawn::BuildHeroRig()
 	HeroRig->SetRelativeScale3D(FVector(Scale));
 	if (bHeroSeparateClips)
 	{
-		// The delivered humans ship three separate takes. A single-node instance
-		// plays the selected take directly; UpdateHeroRig swaps it by gait.
-		// SetAnimationMode is required here: setting only the instance class can
-		// leave the component in its reference pose until the first clip swap.
-		HeroRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-		// The stand file has no authored idle take. The candidate ships a
-		// one-frame walk-baked SK_*_Idle instead; it plays at a low rate while
-		// standing. Walk/run still select normally, and the walk fallback only
-		// applies if that idle take is missing or empty.
-		const bool bIdleUsable = HasUsableIdle(HeroIdleClip);
-		HeroCurrentClip = bIdleUsable ? HeroIdleClip : HeroWalkClip;
-		HeroRig->PlayAnimation(HeroCurrentClip, true);
-		HeroRig->SetPlayRate(bIdleUsable ? 0.8f : 0.25f);
+		// The delivered humans ship three separate takes. The sequencer instance
+		// blends them as weighted tracks, so standing/walking/running crossfade
+		// instead of hard-swapping one clip. If the native blend instance is not
+		// available, fall back to the previous single-node swap.
+		HeroRig->SetAnimInstanceClass(UAnimSequencerInstance::StaticClass());
+		if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
+		{
+			Anim->UpdateAnimTrack(HeroIdleClip, 0, 0.f, 1.f, false);
+			Anim->UpdateAnimTrack(HeroWalkClip, 1, 0.f, 0.f, false);
+			Anim->UpdateAnimTrack(HeroRunClip, 2, 0.f, 0.f, false);
+			HeroCurrentClip = HeroIdleClip;
+		}
+		else if (HeroRig->IsRegistered())
+		{
+			HeroRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+			const bool bIdleUsable = HasUsableIdle(HeroIdleClip);
+			HeroCurrentClip = bIdleUsable ? HeroIdleClip : HeroWalkClip;
+			HeroRig->PlayAnimation(HeroCurrentClip, true);
+			HeroRig->SetPlayRate(bIdleUsable ? 0.8f : 0.25f);
+		}
 	}
 	else
 	{
@@ -309,14 +357,21 @@ void AWS2PlayerPawn::BuildHeroRig()
 	HeroRunWeight = 0.f;
 	HeroAttackWeight = 0.f;
 	HeroEvadeWeight = 0.f;
+	HeroIdleWeight = 1.f;
+	HeroWalkWeight = 0.f;
+	HeroRunClipWeight = 0.f;
+	HitReactAge = -1.f;
+	HitReactStrength = 0.f;
+	HitReactCooldown = 0.f;
+	LastPresentedHp = Hp;
 	HeroAttackTime = 50.f / 24.f;
 	HeroEvadeTime = 75.f / 24.f;
 	const FString ClipTrace = bHeroSeparateClips
 		? FString::Printf(TEXT("idle:%s,walk:%s,run:%s"), *GetNameSafe(HeroIdleClip), *GetNameSafe(HeroWalkClip), *GetNameSafe(HeroRunClip))
 		: GetNameSafe(Timeline);
 	WS2PackageTrace::Write(FString::Printf(
-		TEXT("HERO RIG hero=%s mesh=%s clip=%s height=%.1f grip=%s source=%s separateClips=%d clips=%d"),
-		*HeroId, *GetNameSafe(Mesh), *ClipTrace, Height, *WeaponGripBone(*HeroRig).ToString(),
+		TEXT("HERO RIG hero=%s mesh=%s clip=%s height=%.1f grip=%s forwardYaw=%.1f source=%s separateClips=%d clips=%d"),
+		*HeroId, *GetNameSafe(Mesh), *ClipTrace, Height, *WeaponGripBone(*HeroRig).ToString(), HeroRigForwardYaw,
 		bMeshy ? TEXT("meshy") : TEXT("blender"), bHeroSeparateClips ? 1 : 0,
 		bHeroSeparateClips ? 3 : (Timeline ? 1 : 0)));
 }
@@ -356,15 +411,21 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 	const FVector2D Right(-FacingDir.Y, FacingDir.X);
 	const float ForwardDot = FVector2D::DotProduct(LastEvadeHeading, FacingDir);
 	const float RightDot = FVector2D::DotProduct(LastEvadeHeading, Right);
-	const float ExtraPitch = VisualLeanPitch + WS2CharacterMotion::EvadeLeanPitch(HeroEvadeWeight, ForwardDot);
-	const float ExtraRoll = VisualLeanRoll + WS2CharacterMotion::EvadeLeanRoll(HeroEvadeWeight, RightDot);
-	const FVector RigLocation = HeroRigBaseLocation + FVector(Right.X, Right.Y, 0.0) * VisualSway;
+	const float HitPulse = CurrentHitReactPulse();
+	const float HitSide = HitRollSide(*this);
+	const float ExtraPitch = VisualLeanPitch + WS2CharacterMotion::EvadeLeanPitch(HeroEvadeWeight, ForwardDot)
+		+ WS2StageThree::HitReactPitchDegrees * HitPulse;
+	const float ExtraRoll = VisualLeanRoll + WS2CharacterMotion::EvadeLeanRoll(HeroEvadeWeight, RightDot)
+		+ WS2StageThree::HitReactRollDegrees * HitPulse * HitSide;
+	const FVector RigLocation = HeroRigBaseLocation + FVector(Right.X, Right.Y, 0.0) * VisualSway
+		- FVector(FacingDir.X, FacingDir.Y, 0.0) * (WS2StageThree::HitReactBackCm * HitPulse);
+	const float ExtraZ = VisualBob - WS2StageThree::HitReactDipCm * HitPulse;
 	// Keep one pose without cosmetic lean. Gameplay emitters and the eye beam use
 	// this pose; only the rendered rig and the held weapon use the leaned one.
-	StableHeroRigTransform = RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion);
+	StableHeroRigTransform = RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion, HeroRigForwardYaw);
 	bStableHeroRigValid = true;
-	HeroRig->SetRelativeTransform(RigPose(RigLocation, HeroRig->GetRelativeScale3D(), Facing, Motion,
-		ExtraPitch, ExtraRoll, VisualBob));
+	HeroRig->SetRelativeTransform(RigPose(RigLocation, HeroRig->GetRelativeScale3D(), Facing, Motion, HeroRigForwardYaw,
+		ExtraPitch, ExtraRoll, ExtraZ));
 
 	// Dev proof: report the stable gameplay origins next to the leaned visual
 	// socket. The delta must grow with the cosmetic motion, while the stable
@@ -400,39 +461,67 @@ void AWS2PlayerPawn::UpdateHeroRig(const FVector2D& Facing, const WS2WeaponVisua
 	if (bHeroSeparateClips)
 	{
 		// The humanoid candidates have no combined timeline and no authored
-		// attack/evade take. Walk/run carries the gait; a held attack keeps the
-		// current locomotion pose instead of freezing the rig.
-		const bool bIdleUsable = HasUsableIdle(HeroIdleClip);
-		UAnimSequence* Desired = bIdleUsable ? HeroIdleClip : HeroWalkClip;
-		if (bEvading)
+		// attack/evade take. Their Idle/Walk/Run takes crossfade as weighted
+		// sequencer tracks; standing, starting and sprinting read as one motion.
+		if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
 		{
-			Desired = HeroRunClip ? HeroRunClip : HeroIdleClip;
+			const WS2StageThree::FLocomotionBlend Target = WS2StageThree::LocomotionBlend(bGaitMoving, bEvading, VisualSpeed);
+			const float Rate = bEvading ? 16.f : (bGaitMoving ? 11.f : 8.5f);
+			HeroIdleWeight = WS2StageThree::BlendWeight(HeroIdleWeight, Target.Idle, Rate, Dt);
+			HeroWalkWeight = WS2StageThree::BlendWeight(HeroWalkWeight, Target.Walk, Rate, Dt);
+			HeroRunClipWeight = WS2StageThree::BlendWeight(HeroRunClipWeight, Target.Run, Rate, Dt);
+			const float Sum = FMath::Max(0.0001f, HeroIdleWeight + HeroWalkWeight + HeroRunClipWeight);
+			const float StridePhase = FMath::Frac(HeroLocomotionClock / CycleLength);
+			const float IdleLength = HasUsableIdle(HeroIdleClip) ? HeroIdleClip->GetPlayLength() : 0.f;
+			const float WalkLength = HeroWalkClip ? HeroWalkClip->GetPlayLength() : 0.f;
+			const float RunLength = HeroRunClip ? HeroRunClip->GetPlayLength() : 0.f;
+			const float IdleTime = IdleLength > 0.f ? FMath::Fmod(VisualMotionTime * 0.8f, IdleLength) : 0.f;
+			const float WalkTime = WalkLength > 0.f ? StridePhase * WalkLength : 0.f;
+			const float RunTime = RunLength > 0.f ? StridePhase * RunLength : 0.f;
+			Anim->UpdateAnimTrack(HeroIdleClip, 0, IdleTime, HeroIdleWeight / Sum, false);
+			Anim->UpdateAnimTrack(HeroWalkClip, 1, WalkTime, HeroWalkWeight / Sum, false);
+			Anim->UpdateAnimTrack(HeroRunClip, 2, RunTime, HeroRunClipWeight / Sum, false);
+			HeroCurrentClip = nullptr;
 		}
-		else if (bMoving)
+		else
 		{
-			Desired = (VisualSpeed < 170.f && HeroWalkClip) ? HeroWalkClip : (HeroRunClip ? HeroRunClip : HeroIdleClip);
-		}
-		if (Desired)
-		{
-			if (HeroCurrentClip != Desired)
+			// Single-node fallback for devices without the native blend instance.
+			// The stand file has no authored idle take. The candidate ships a
+			// one-frame walk-baked SK_*_Idle instead; it plays at a low rate while
+			// standing. Walk/run still select normally.
+			const bool bIdleUsable = HasUsableIdle(HeroIdleClip);
+			UAnimSequence* Desired = bIdleUsable ? HeroIdleClip : HeroWalkClip;
+			if (bEvading)
 			{
-				HeroCurrentClip = Desired;
-				HeroRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-				HeroRig->PlayAnimation(Desired, true);
+				Desired = HeroRunClip ? HeroRunClip : HeroIdleClip;
 			}
-			const float ReferenceSpeed = Desired == HeroWalkClip ? 140.f : 260.f;
-			const float PlayRate = !bGaitMoving && !bIdleUsable ? 0.25f
-				: (Desired == HeroIdleClip ? 0.8f : FMath::Clamp(VisualSpeed / ReferenceSpeed, 0.65f, 1.8f));
-			HeroRig->SetPlayRate(PlayRate);
+			else if (bMoving)
+			{
+				Desired = (VisualSpeed < 170.f && HeroWalkClip) ? HeroWalkClip : (HeroRunClip ? HeroRunClip : HeroIdleClip);
+			}
+			if (Desired)
+			{
+				if (HeroCurrentClip != Desired)
+				{
+					HeroCurrentClip = Desired;
+					HeroRig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+					HeroRig->PlayAnimation(Desired, true);
+				}
+				const float ReferenceSpeed = Desired == HeroWalkClip ? 140.f : 260.f;
+				const float PlayRate = !bGaitMoving && !bIdleUsable ? 0.25f
+					: (Desired == HeroIdleClip ? 0.8f : FMath::Clamp(VisualSpeed / ReferenceSpeed, 0.65f, 1.8f));
+				HeroRig->SetPlayRate(PlayRate);
+			}
 		}
 	}
 	else if (UAnimSequencerInstance* Anim = Cast<UAnimSequencerInstance>(HeroRig->GetAnimInstance()))
 	{
 		// Keep some locomotion visible during a running attack. While standing,
-		// the full attack can play; evade remains a full-body action.
-		HeroRunWeight = FMath::FInterpConstantTo(HeroRunWeight, bMoving ? 1.f : 0.f, Dt, bMoving ? 10.f : 8.f);
+		// the full attack can play; evade remains a full-body action. Exponential
+		// weight approaches remove the velocity jump between hold and release.
+		HeroRunWeight = WS2StageThree::BlendWeight(HeroRunWeight, bMoving ? 1.f : 0.f, bMoving ? 12.f : 9.f, Dt);
 		const float AttackTarget = bAttack && !bEvading ? (bMoving ? 0.72f : 1.f) : 0.f;
-		HeroAttackWeight = FMath::FInterpConstantTo(HeroAttackWeight, AttackTarget, Dt, bAttack ? 14.f : 8.f);
+		HeroAttackWeight = WS2StageThree::BlendWeight(HeroAttackWeight, AttackTarget, bAttack ? 16.f : 10.f, Dt);
 		HeroEvadeWeight = WS2CharacterMotion::EvadeBlend(HeroEvadeWeight, bEvading, 22.f, 7.f, Dt);
 		const float ActionAvailable = 1.f - HeroEvadeWeight;
 		const float LocomotionWeight = ActionAvailable * (1.f - HeroAttackWeight);
@@ -460,16 +549,26 @@ TOptional<FVector> AWS2PlayerPawn::HeroRigGrip(const FVector2D& Facing, const WS
 	if (!bCosmetic)
 	{
 		const FTransform Stable = bStableHeroRigValid ? StableHeroRigTransform
-			: RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion);
+			: RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion, HeroRigForwardYaw);
 		return Stable.TransformPosition(Local.GetValue());
 	}
+	const float HitPulse = CurrentHitReactPulse();
+	const float HitSide = HitRollSide(*this);
 	const float ExtraPitch = VisualLeanPitch + WS2CharacterMotion::EvadeLeanPitch(HeroEvadeWeight,
-		FVector2D::DotProduct(LastEvadeHeading, FacingDir));
+		FVector2D::DotProduct(LastEvadeHeading, FacingDir)) + WS2StageThree::HitReactPitchDegrees * HitPulse;
 	const float ExtraRoll = VisualLeanRoll + WS2CharacterMotion::EvadeLeanRoll(HeroEvadeWeight,
-		FVector2D::DotProduct(LastEvadeHeading, Right));
-	const FVector RigLocation = HeroRigBaseLocation + FVector(Right.X, Right.Y, 0.0) * VisualSway;
-	return RigPose(RigLocation, HeroRig->GetRelativeScale3D(), Facing, Motion,
-		ExtraPitch, ExtraRoll, VisualBob).TransformPosition(Local.GetValue());
+		FVector2D::DotProduct(LastEvadeHeading, Right)) + WS2StageThree::HitReactRollDegrees * HitPulse * HitSide;
+	const FVector RigLocation = HeroRigBaseLocation + FVector(Right.X, Right.Y, 0.0) * VisualSway
+		- FVector(FacingDir.X, FacingDir.Y, 0.0) * (WS2StageThree::HitReactBackCm * HitPulse);
+	return RigPose(RigLocation, HeroRig->GetRelativeScale3D(), Facing, Motion, HeroRigForwardYaw,
+		ExtraPitch, ExtraRoll, VisualBob - WS2StageThree::HitReactDipCm * HitPulse).TransformPosition(Local.GetValue());
+}
+
+float AWS2PlayerPawn::CurrentHitReactPulse() const
+{
+	return HitReactAge >= 0.f
+		? FMath::Clamp(HitReactStrength, 0.f, 1.f) * WS2StageThree::HitReactPulse(HitReactAge)
+		: 0.f;
 }
 
 TOptional<FVector> AWS2PlayerPawn::HeroAimGrip(const FVector2D& Facing, const WS2WeaponVisual::FAttackPose& Motion) const
@@ -477,7 +576,7 @@ TOptional<FVector> AWS2PlayerPawn::HeroAimGrip(const FVector2D& Facing, const WS
 	const TOptional<FVector> Local = ReadGripInRigSpace(*HeroRig);
 	if (!Local.IsSet()) { return {}; }
 	const FTransform Stable = bStableWeaponAimRigValid ? StableWeaponAimRigTransform
-		: RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion);
+		: RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), Facing, Motion, HeroRigForwardYaw);
 	return Stable.TransformPosition(Local.GetValue());
 }
 
@@ -504,9 +603,13 @@ FTransform AWS2PlayerPawn::MakeHeroVisualPose(const FVector2D& Facing, const WS2
 	if (bCosmetic)
 	{
 		// Visual-only weight: the collision capsule and the aim direction never move.
+		const float HitPulse = CurrentHitReactPulse();
+		const float HitSide = HitRollSide(*this);
 		Location += FVector(Right.X, Right.Y, 0.0) * VisualSway;
-		Location.Z += VisualBob;
-		return FTransform(FRotator(Motion.BodyPitch + VisualLeanPitch, VisualYaw, Motion.BodyRoll + VisualLeanRoll),
+		Location -= FVector(Facing.X, Facing.Y, 0.0) * (WS2StageThree::HitReactBackCm * HitPulse);
+		Location.Z += VisualBob - WS2StageThree::HitReactDipCm * HitPulse;
+		return FTransform(FRotator(Motion.BodyPitch + VisualLeanPitch + WS2StageThree::HitReactPitchDegrees * HitPulse,
+			VisualYaw, Motion.BodyRoll + VisualLeanRoll + WS2StageThree::HitReactRollDegrees * HitPulse * HitSide),
 			Location, Body->GetRelativeScale3D());
 	}
 	return FTransform(FRotator(Motion.BodyPitch, VisualYaw, Motion.BodyRoll), Location, Body->GetRelativeScale3D());
@@ -626,10 +729,12 @@ void AWS2PlayerPawn::UpdateVisualMotion(float DeltaSeconds, bool bMoving, bool b
 	if (bTraceMotion && FMath::Fmod(VisualMotionTime, 0.25f) < Dt)
 	{
 		WS2PackageTrace::Write(FString::Printf(
-			TEXT("HERO MOTION role=%s pawn=%s hero=%s speed=%.1f gait=%.3f bob=%.2f pitch=%.2f roll=%.2f evade=%d moving=%d"),
+			TEXT("HERO MOTION role=%s pawn=%s hero=%s speed=%.1f gait=%.3f bob=%.2f pitch=%.2f roll=%.2f evade=%d moving=%d bodyYaw=%.1f aimYaw=%.1f forwardYaw=%.1f idleW=%.2f walkW=%.2f runW=%.2f hit=%.2f"),
 			HasAuthority() ? TEXT("authority") : TEXT("client"), *GetName(), *HeroId,
 			VisualSpeed, VisualGaitPhase, VisualBob, VisualLeanPitch, VisualLeanRoll,
-			bEvading ? 1 : 0, bMoving ? 1 : 0));
+			bEvading ? 1 : 0, bMoving ? 1 : 0, BodyFacingYaw,
+			FMath::RadiansToDegrees(FMath::Atan2(AimDir.Y, AimDir.X)), HeroRigForwardYaw,
+			HeroIdleWeight, HeroWalkWeight, HeroRunClipWeight, CurrentHitReactPulse()));
 	}
 }
 
@@ -671,6 +776,65 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 	}
 	const bool bMoving = bCanMove && (bEvading || MovingPoseLeft > 0.f);
 	const bool bInterrupt = !bCanMove || bEvading;
+
+	// Short body flinch after real HP loss. It is cosmetic only: the stable
+	// rig transform and the gameplay emitters stay on the un-leaned pose.
+	if (LastPresentedHp < 0.f)
+	{
+		LastPresentedHp = Hp;
+	}
+	if (HitReactCooldown > 0.f)
+	{
+		HitReactCooldown = FMath::Max(0.f, HitReactCooldown - DeltaSeconds);
+	}
+	const float HpDrop = LastPresentedHp - Hp;
+	LastPresentedHp = Hp;
+	if (bDown)
+	{
+		HitReactAge = -1.f;
+		HitReactStrength = 0.f;
+	}
+	else if (HpDrop > 0.25f && HitReactCooldown <= 0.f)
+	{
+		HitReactAge = 0.f;
+		HitReactStrength = FMath::Clamp(0.35f + (HpDrop / FMath::Max(1.f, MaxHp)) * 5.f, 0.35f, 1.f);
+		HitReactCooldown = 0.11f;
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("HERO HIT REACT pawn=%s hero=%s drop=%.2f strength=%.2f hp=%.1f maxHp=%.1f"),
+			*GetName(), *HeroId, HpDrop, HitReactStrength, Hp, MaxHp));
+	}
+	if (HitReactAge >= 0.f)
+	{
+		HitReactAge += DeltaSeconds;
+#if !UE_BUILD_SHIPPING
+		// Verification-only: capture the flinch near its peak from the close-up
+		// character camera when `-ws2stage3hitshot=<file>` is set.
+		static const FString HitShotPath = []()
+		{
+			FString Value;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ws2stage3hitshot="), Value) && !Value.IsEmpty())
+			{
+				return FPaths::ConvertRelativePathToFull(Value);
+			}
+			return FString();
+		}();
+		static bool bHitShotTaken = false;
+		if (!HitShotPath.IsEmpty() && !bHitShotTaken && IsLocallyControlled()
+			&& GetWorld() && GetWorld()->GetTimeSeconds() >= 8.0
+			&& HitReactAge >= 0.07f && !FScreenshotRequest::IsScreenshotRequested())
+		{
+			bHitShotTaken = true;
+			FScreenshotRequest::RequestScreenshot(HitShotPath, true, false);
+			WS2PackageTrace::Write(FString::Printf(TEXT("STAGE3 HIT SHOT path=%s age=%.3f pulse=%.3f"),
+				*HitShotPath, HitReactAge, CurrentHitReactPulse()));
+		}
+#endif
+		if (HitReactAge >= WS2StageThree::HitReactDuration)
+		{
+			HitReactAge = -1.f;
+			HitReactStrength = 0.f;
+		}
+	}
 
 	const float FiredAt = WeaponFireView.FiredAt;
 	if (bInterrupt)
@@ -715,10 +879,13 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 	// been resolved. The owner uses local prediction; observers use the
 	// authority's replicated direction. Stopping holds the last real movement.
 	const FVector2D Desired = IsLocallyControlled() ? LocalBodyMoveDirection : ReplicatedBodyMoveDirection;
-	if (!Desired.ContainsNaN() && !Desired.IsNearlyZero())
+	// Running faces the real movement. Standing turns the hero toward the live
+	// aim, so he squares up to the enemies the weapon ring is tracking.
+	const FVector2D DesiredFacing = (!bMoving && bCanMove && !AimDir.IsNearlyZero()) ? AimDir : Desired;
+	if (!DesiredFacing.ContainsNaN() && !DesiredFacing.IsNearlyZero())
 	{
-		const float DesiredYaw = FMath::RadiansToDegrees(FMath::Atan2(Desired.Y, Desired.X));
-		BodyFacingYaw = FMath::FixedTurn(BodyFacingYaw, DesiredYaw, 540.f * FMath::Clamp(DeltaSeconds, 0.f, 0.1f));
+		const float DesiredYaw = FMath::RadiansToDegrees(FMath::Atan2(DesiredFacing.Y, DesiredFacing.X));
+		BodyFacingYaw = FMath::FixedTurn(BodyFacingYaw, DesiredYaw, 720.f * FMath::Clamp(DeltaSeconds, 0.f, 0.1f));
 	}
 	const FVector2D Facing = BodyFacingDirection();
 	UpdateVisualMotion(DeltaSeconds, bMoving, bEvading, Facing, MeasuredSpeed);
@@ -733,7 +900,7 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 	if (bStableHeroRigValid)
 	{
 		const FVector2D AimFacing = ResolveWeaponFacing(AttackId, Phase);
-		StableWeaponAimRigTransform = RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), AimFacing, Pose);
+		StableWeaponAimRigTransform = RigPose(HeroRigBaseLocation, HeroRig->GetRelativeScale3D(), AimFacing, Pose, HeroRigForwardYaw);
 		bStableWeaponAimRigValid = true;
 	}
 
