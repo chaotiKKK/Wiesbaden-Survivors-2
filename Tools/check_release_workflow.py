@@ -268,6 +268,50 @@ FORBIDDEN_RELEASE_PUBLISH = (
 )
 
 
+DIRECT_SCRIPT_PUBLISH = (
+    re.compile(r"(?i)\bgh\s+release\s+(create|edit|upload)\b"),
+    re.compile(r"(?i)softprops/action-gh-release"),
+    re.compile(r"(?i)\bdraft\s*:\s*false\b"),
+    re.compile(r"(?i)[\"']--draft=false[\"']"),
+    re.compile(r"(?i)[\"']gh[\"']\s*,\s*[\"']release[\"']\s*,\s*"
+               r"[\"'](create|edit|upload)[\"']"),
+    re.compile(r"(?i)gh\s*\(\s*\[\s*[\"']release[\"']\s*,\s*"
+               r"[\"'](create|edit|upload)[\"']"),
+)
+SCRIPT_SUFFIXES = {".py", ".ps1", ".sh", ".bat", ".cmd", ".yml", ".yaml", ".js", ".mjs"}
+
+
+def check_single_publisher() -> int:
+    """No tracked script outside release_all.py may invoke a release write."""
+    completed = subprocess.run(["git", "ls-files", "-z"], cwd=str(ROOT),
+                               capture_output=True, timeout=60)
+    require(completed.returncode == 0,
+            "git ls-files failed while scanning for direct release publishers")
+    scanned = 0
+    checked = 0
+    for raw in completed.stdout.decode("utf-8", errors="replace").split("\0"):
+        if not raw:
+            continue
+        rel = raw.replace("\\", "/")
+        path = ROOT / rel
+        if path.suffix.lower() not in SCRIPT_SUFFIXES or not path.is_file():
+            continue
+        scanned += 1
+        if rel == "Tools/release_all.py" or rel == "Tools/check_release_workflow.py":
+            continue
+        if rel.startswith("Tools/test_") or "/test_" in rel:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for pattern in DIRECT_SCRIPT_PUBLISH:
+            match = pattern.search(text)
+            if match is not None:
+                fail("%s contains a direct release publishing command %r; "
+                     "only Tools/release_all.py may publish" % (rel, match.group(0)))
+        checked += 1
+    require(scanned > 0, "no tracked scripts found for direct-publisher scan")
+    return checked
+
+
 def check_release_permissions(workflow: dict[str, Any]) -> None:
     """Only release_all.py may publish; every workflow must route through it."""
     job = workflow["jobs"]["build"]
@@ -278,6 +322,13 @@ def check_release_permissions(workflow: dict[str, Any]) -> None:
         "permissions.contents must be 'write' for the release job (found %r)"
         % permissions.get("contents"),
     )
+    checkout = find_step(job["steps"], "Check out the tagged revision", "checkout step")
+    require(str(checkout.get("uses", "")).startswith("actions/checkout@"),
+            "checkout step does not use actions/checkout")
+    with_values = checkout.get("with") or {}
+    require(with_values.get("persist-credentials") is False,
+            "checkout step must set persist-credentials: false so build steps "
+            "do not keep a write token")
     publish_steps = [
         step for step in job["steps"]
         if "Tools/release_all.py" in str(step.get("run", ""))
@@ -287,6 +338,9 @@ def check_release_permissions(workflow: dict[str, Any]) -> None:
     env = publish_steps[0].get("env") or {}
     require(env.get("GH_TOKEN") == "${{ github.token }}",
             "release_all.py step must receive GH_TOKEN: ${{ github.token }}")
+    require(all("GH_TOKEN" not in (step.get("env") or {})
+                for step in job["steps"] if step is not publish_steps[0]),
+            "only the release_all.py step may receive GH_TOKEN")
 
     workflows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
     require(workflows, "no workflow files found")
@@ -607,7 +661,8 @@ def check_packaging(workflow: dict[str, Any],
         paths_by_name = {asset.name: asset.path for asset in assets}
 
         def run_pipeline(*, draft: bool, include_alias: bool = True,
-                         wrong_alias: bool = False, corrupt_sums: bool = False):
+                         wrong_alias: bool = False, corrupt_sums: bool = False,
+                         fail_signature: bool = False, omit_key: str | None = None):
             tag = "v9.9.9"
             state = {"release": {"tag_name": tag, "draft": draft, "prerelease": False},
                      "uploaded": not draft, "uploads": 0, "publishes": [], "latest": []}
@@ -617,6 +672,8 @@ def check_packaging(workflow: dict[str, Any],
                 if not state["uploaded"]:
                     return result
                 for index, asset in enumerate(assets):
+                    if omit_key and asset.name == names[omit_key]:
+                        continue
                     if not include_alias and asset.name == names["android_alias"]:
                         continue
                     digest = "ff" * 32 if wrong_alias and asset.name == names["android_alias"] else asset.sha256
@@ -650,9 +707,14 @@ def check_packaging(workflow: dict[str, Any],
                                       encoding="ascii", newline="\n")
                 return target
 
-            def fake_publish_release(repo, release_tag, policy, **kwargs):
-                state["publishes"].append(release_tag)
+            def fake_gh(args, policy, timeout=180.0):
+                if args[:2] != ["release", "edit"]:
+                    raise AssertionError("unexpected gh call in dry-run: %r" % (args,))
+                require("--draft=false" in args and "--latest" in args,
+                        "publish edit must set --draft=false and --latest")
+                state["publishes"].append(args[2])
                 state["release"]["draft"] = False
+                return ""
 
             def fake_verify_latest(repo, release_tag, policy, **kwargs):
                 state["latest"].append(release_tag)
@@ -662,46 +724,59 @@ def check_packaging(workflow: dict[str, Any],
                     patch.object(release_all, "ensure_release", side_effect=fake_ensure_release), \
                     patch.object(release_all, "upload_assets", side_effect=fake_upload_assets), \
                     patch.object(release_all, "download_asset", side_effect=fake_download_asset), \
-                    patch.object(release_all, "publish_release", side_effect=fake_publish_release), \
+                    patch.object(release_all, "gh", side_effect=fake_gh), \
                     patch.object(release_all, "verify_latest_release", side_effect=fake_verify_latest):
+                def verifier(_asset):
+                    if fail_signature:
+                        raise release_all.ReleaseError("not signed with APK Signature Scheme v2")
+
                 outcome = "ok"
                 try:
                     release_all.publish_release_assets(
                         "o/r", tag, "9.9.9", assets, release_all.RetryPolicy(),
-                        ue_root=None, apk_verifier=lambda _asset: None,
+                        ue_root=None, apk_verifier=verifier,
                         echo=lambda _line: None)
                 except release_all.ReleaseError:
                     outcome = "failed"
             return outcome, state
 
-        outcome, state = run_pipeline(draft=True)
+        outcome, state = run_pipeline(draft=True, fail_signature=False, omit_key=None)
         require(outcome == "ok", "draft -> verify -> publish dry-run failed")
         require(state["publishes"] == ["v9.9.9"] and state["latest"] == ["v9.9.9"],
                 "draft dry-run did not publish and confirm releases/latest")
         require(state["uploads"] == 1 and not state["release"]["draft"],
                 "draft dry-run did not upload to the draft before publishing")
 
-        outcome, state = run_pipeline(draft=True, corrupt_sums=True)
+        outcome, state = run_pipeline(draft=True, corrupt_sums=True, fail_signature=False, omit_key=None)
         require(outcome == "failed", "corrupt SHA256SUMS.txt in a draft was accepted")
         require(state["publishes"] == [] and state["release"]["draft"],
                 "failed draft verification must leave the release as a draft")
 
-        outcome, state = run_pipeline(draft=False, include_alias=False)
+        outcome, state = run_pipeline(draft=True, fail_signature=True, omit_key=None)
+        require(outcome == "failed" and state["publishes"] == [] and state["release"]["draft"],
+                "failed APK signature must leave the release as a draft")
+
+        for key in names:
+            outcome, state = run_pipeline(draft=True, omit_key=key, fail_signature=False)
+            require(outcome == "failed" and state["publishes"] == [] and state["release"]["draft"],
+                    "draft missing required asset %s was published or accepted" % key)
+
+        outcome, state = run_pipeline(draft=False, include_alias=False, fail_signature=False, omit_key=None)
         require(outcome == "failed" and state["uploads"] == 0 and state["publishes"] == [],
                 "incomplete public release was mutated or accepted")
 
-        outcome, state = run_pipeline(draft=False, wrong_alias=True)
+        outcome, state = run_pipeline(draft=False, wrong_alias=True, fail_signature=False, omit_key=None)
         require(outcome == "failed" and state["uploads"] == 0 and state["publishes"] == [],
                 "public release with mismatched QR alias was accepted")
 
-        outcome, state = run_pipeline(draft=False)
+        outcome, state = run_pipeline(draft=False, fail_signature=False, omit_key=None)
         require(outcome == "ok" and state["uploads"] == 0
                 and state["publishes"] == [] and state["latest"] == ["v9.9.9"],
                 "complete public release must verify without upload or edit")
 
         checks = {
             "SHA256SUMS.txt": len((dist / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()),
-            "draft dry-run": 5,
+            "draft dry-run": 12,
         }
         return {"assets": [asset.name for asset in assets], "checks": checks}
 
@@ -758,7 +833,10 @@ def main() -> int:
     for action in resolve_actions(workflow):
         print("PASS action: %s" % action)
     check_release_permissions(workflow)
-    print("PASS permissions: release job contents=write; only release_all.py publishes")
+    print("PASS permissions: release job contents=write; persist-credentials=false; "
+          "only release_all.py publishes")
+    print("PASS single publisher: %d tracked scripts scanned, no direct release writes"
+          % check_single_publisher())
 
 
     publish_step = find_step(

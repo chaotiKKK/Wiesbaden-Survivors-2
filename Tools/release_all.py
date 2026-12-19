@@ -9,8 +9,9 @@ repeat:
     3. package     Windows archives, then the Android APK
     4. simulate    Tools/update_cycle_sim.py proves the in-game updater
     5. publish     create a draft when missing, upload every asset
-    6. verify      size, SHA-256, checksum files and APK signature; only then
-                   make the release public and check releases/latest
+    6. verify      size, SHA-256, checksum files and APK signature; the guarded
+                   publish_release() verifies the draft again before making it
+                   public and checks the public release and releases/latest
 
 Uploads are retried on network errors only (DNS, reset, timeout, 5xx).  An
 authentication error, a missing release or a rejected asset stops at once.
@@ -581,6 +582,21 @@ def verify_published(repo: str, tag: str, expected: Sequence[Asset], policy: Ret
     for name in missing_required:
         if not any(name in problem for problem in problems):
             problems.append("%s is missing from the release" % name)
+    expected_names = {asset.name for asset in expected}
+    for name in names.values():
+        current = published.get(name)
+        if current is None or name in expected_names:
+            continue
+        if current.get("state") != "uploaded":
+            problems.append("%s state is %r, expected 'uploaded'"
+                            % (name, current.get("state")))
+        size = current.get("size")
+        if not isinstance(size, int) or size <= 0:
+            problems.append("%s size is %r, expected a positive integer" % (name, size))
+        digest = digest_of(current)
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            problems.append("%s digest is %r, expected sha256:<64 hex>"
+                            % (name, digest or "missing"))
     alias_name = names["android_alias"]
     alias = published.get(alias_name)
     android_apk = published.get(names["android_apk"])
@@ -801,14 +817,39 @@ def ensure_release(repo: str, tag: str, version: str, policy: RetryPolicy,
     raise ReleaseError("release %s was created but the API does not show it" % tag)
 
 
-def publish_release(repo: str, tag: str, policy: RetryPolicy,
-                    echo: Callable[[str], None] = print) -> None:
+def publish_release(repo: str, tag: str, policy: RetryPolicy, *,
+                    expected: Optional[Sequence[Asset]] = None,
+                    ue_root: Optional[Path] = None,
+                    apk_verifier: Optional[Callable[[Asset], object]] = None,
+                    require_latest: bool = True,
+                    echo: Callable[[str], None] = print) -> dict:
+    """Verify a draft completely, publish it, then verify public state and latest."""
+    version = tag[1:] if tag.startswith("v") else tag
+    names = network_asset_names(version)
+    if not expected:
+        raise ReleaseError("refusing to publish %s without expected assets" % tag)
+    expected_names = {asset.name for asset in expected}
+    missing = [name for name in names.values() if name not in expected_names]
+    if missing:
+        raise ReleaseError("refusing to publish %s: required assets are missing: %s"
+                           % (tag, ", ".join(missing)))
+    draft = verify_published(repo, tag, expected, policy, allow_draft=True, echo=echo,
+                             ue_root=ue_root, apk_verifier=apk_verifier)
+    if not draft.get("draft"):
+        raise ReleaseError("refusing to publish %s: release is not a draft" % tag)
     echo("PUBLISH %s" % tag)
     gh(["release", "edit", tag, "--repo", repo, "--draft=false", "--latest"], policy)
     release = get_release(repo, tag, policy)
     if release is None or release.get("draft"):
         raise ReleaseError("release %s is still a draft after publish" % tag)
+    if release.get("prerelease"):
+        raise ReleaseError("release %s is still a prerelease after publish" % tag)
     echo("PASS  release is public: %s" % tag)
+    verify_published(repo, tag, expected, policy, allow_draft=False, echo=echo,
+                     ue_root=ue_root, apk_verifier=apk_verifier)
+    if require_latest:
+        verify_latest_release(repo, tag, policy, echo=echo)
+    return release
 
 
 def check_github_access(repo: str, policy: RetryPolicy,
@@ -897,15 +938,11 @@ def publish_release_assets(repo: str, tag: str, version: str,
     upload_assets(repo, tag, assets, policy, True,
                   fail_first=fail_first, echo=echo)
     echo("VERIFY draft release %s" % tag)
-    verify_published(repo, tag, assets, policy, allow_draft=True, echo=echo,
-                     ue_root=ue_root, apk_verifier=verifier)
-    publish_release(repo, tag, policy, echo=echo)
-    echo("VERIFY public release %s" % tag)
-    verify_published(repo, tag, assets, policy, allow_draft=False, echo=echo,
-                     ue_root=ue_root, apk_verifier=verifier)
-    if require_latest:
-        verify_latest_release(repo, tag, policy, echo=echo)
-    return release
+    # publish_release() repeats the full draft verification itself before any
+    # edit, then verifies the public release and releases/latest.
+    return publish_release(repo, tag, policy, expected=assets, ue_root=ue_root,
+                           apk_verifier=verifier, require_latest=require_latest,
+                           echo=echo)
 
 
 def run_live(command: Sequence[str], *, label: str, cwd: Path = ROOT) -> None:

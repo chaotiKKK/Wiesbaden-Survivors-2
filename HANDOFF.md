@@ -19,6 +19,13 @@
   Veröffentlichungen. `Tools/test_release_flow.py` deckt Draft-Prüfung,
   APK-Signatur, Asset-Download, Latest-Prüfung und öffentliche Unveränderlichkeit
   ab. Kein neues Release/Tag angelegt; kein Workflow-Lauf auf GitHub.
+- Nachprüfung auf dem committeten Stand: `publish_release()` verlangt selbst
+  alle erwarteten Assets und führt vor jedem `gh release edit --draft=false
+  --latest` die vollständige Draft-Prüfung aus; erst danach prüft es die
+  öffentliche Sicht und `releases/latest`. Der Workflow-Checkout nutzt
+  `persist-credentials: false`, und der Preflight scannt alle verfolgten
+  Skripte auf direkte Release-Schreibbefehle sowie im Dry-Run jedes fehlende
+  Pflicht-Asset und einen Signaturfehler.
 - Offen bleibt die separate CI-Umstellung des Runners von `unreal-5.8`/`UE_5.8`
   auf UE 5.9 (siehe `Docs/BUILD-UE59.md`).
 

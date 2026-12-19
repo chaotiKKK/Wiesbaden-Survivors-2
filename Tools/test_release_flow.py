@@ -1206,9 +1206,13 @@ class ReleaseAllTests(unittest.TestCase):
                                       encoding="ascii")
                 return target
 
-            def fake_publish(repo, tag, policy, **kwargs):
-                state["publishes"].append(tag)
+            def fake_gh(args, policy, timeout=180.0):
+                if args[:2] != ["release", "edit"]:
+                    raise AssertionError("unexpected gh call: %r" % (args,))
+                state["publishes"].append(args[2])
+                state["gh_edit"] = list(args)
                 state["release"]["draft"] = False
+                return ""
 
             def fake_latest(repo, tag, policy, **kwargs):
                 state["latest"].append(tag)
@@ -1218,7 +1222,7 @@ class ReleaseAllTests(unittest.TestCase):
                     patch.object(release_all, "ensure_release", side_effect=fake_ensure), \
                     patch.object(release_all, "upload_assets", side_effect=fake_upload), \
                     patch.object(release_all, "download_asset", side_effect=fake_download), \
-                    patch.object(release_all, "publish_release", side_effect=fake_publish), \
+                    patch.object(release_all, "gh", side_effect=fake_gh), \
                     patch.object(release_all, "verify_latest_release", side_effect=fake_latest):
                 error = None
                 try:
@@ -1312,19 +1316,89 @@ class ReleaseAllTests(unittest.TestCase):
                                                  release_all.RetryPolicy(), echo=lambda _line: None)
         self.assertTrue(release["draft"])
 
-    def test_publish_makes_the_draft_public(self):
+    def test_publish_makes_the_draft_public_only_after_full_verification(self):
+        names, assets = self._release_assets()
+        downloads = self._checksum_download(assets, names)
         calls = []
+        state = {"draft": True}
+
+        def fake_get(repo, tag, policy):
+            return {"tag_name": tag, "draft": state["draft"], "prerelease": False,
+                    "assets": self._asset_dicts(assets)}
 
         def fake_gh(args, policy, timeout=180.0):
             calls.append(list(args))
+            if args[:2] == ["release", "edit"]:
+                state["draft"] = False
+            return ""
 
         with patch.object(release_all, "gh", side_effect=fake_gh), \
-                patch.object(release_all, "get_release",
-                             return_value={"draft": False, "assets": []}):
-            release_all.publish_release("o/r", "v9.9.9", release_all.RetryPolicy(),
-                                        echo=lambda _line: None)
+                patch.object(release_all, "get_release", side_effect=fake_get), \
+                patch.object(release_all, "download_asset", side_effect=downloads), \
+                patch.object(release_all, "verify_latest_release") as latest:
+            published = release_all.publish_release(
+                "o/r", "v9.9.9", release_all.RetryPolicy(), expected=assets,
+                apk_verifier=lambda _asset: None, echo=lambda _line: None)
+        self.assertFalse(published["draft"])
+        self.assertEqual(len(calls), 1)
         self.assertIn("--draft=false", calls[0])
         self.assertIn("--latest", calls[0])
+        latest.assert_called_once()
+
+        calls.clear()
+        state["draft"] = True
+        with patch.object(release_all, "gh", side_effect=fake_gh) as gh:
+            with self.assertRaisesRegex(release_all.ReleaseError, "without expected assets"):
+                release_all.publish_release("o/r", "v9.9.9", release_all.RetryPolicy(),
+                                            echo=lambda _line: None)
+            gh.assert_not_called()
+        for key, name in names.items():
+            incomplete = [asset for asset in assets if asset.name != name]
+            with patch.object(release_all, "gh") as gh:
+                with self.subTest(missing=key):
+                    with self.assertRaisesRegex(release_all.ReleaseError,
+                                                "required assets are missing"):
+                        release_all.publish_release(
+                            "o/r", "v9.9.9", release_all.RetryPolicy(), expected=incomplete,
+                            apk_verifier=lambda _asset: None, echo=lambda _line: None)
+                    gh.assert_not_called()
+
+        def rejection(assets_state, *, verifier=None):
+            draft = {"tag_name": "v9.9.9", "draft": True, "prerelease": False,
+                     "assets": assets_state}
+            with patch.object(release_all, "get_release", return_value=draft), \
+                    patch.object(release_all, "download_asset", side_effect=downloads), \
+                    patch.object(release_all, "gh") as gh:
+                with self.assertRaises(release_all.ReleaseError):
+                    release_all.publish_release(
+                        "o/r", "v9.9.9", release_all.RetryPolicy(), expected=assets,
+                        apk_verifier=verifier or (lambda _asset: None),
+                        echo=lambda _line: None)
+                gh.assert_not_called()
+
+        for key, name in names.items():
+            with self.subTest(bad_api_asset=key):
+                omission = [item for item in self._asset_dicts(assets)
+                            if item["name"] != name]
+                rejection(omission)
+                for field, value in (("size", 1), ("digest", "sha256:" + "ff" * 32),
+                                     ("state", "starter")):
+                    mutated = self._asset_dicts(assets)
+                    target = next(item for item in mutated if item["name"] == name)
+                    target[field] = value
+                    rejection(mutated)
+        rejection(self._asset_dicts(assets), verifier=lambda _asset: (_ for _ in ()).throw(
+            release_all.ReleaseError("not signed with v2")))
+        public = {"tag_name": "v9.9.9", "draft": False, "prerelease": False,
+                  "assets": self._asset_dicts(assets)}
+        with patch.object(release_all, "get_release", return_value=public), \
+                patch.object(release_all, "download_asset", side_effect=downloads), \
+                patch.object(release_all, "gh") as gh:
+            with self.assertRaisesRegex(release_all.ReleaseError, "not a draft"):
+                release_all.publish_release(
+                    "o/r", "v9.9.9", release_all.RetryPolicy(), expected=assets,
+                    apk_verifier=lambda _asset: None, echo=lambda _line: None)
+            gh.assert_not_called()
 
     def test_upload_skips_matching_assets_and_allows_partial_ones(self):
         asset = release_all.Asset("a.zip", Path("x/a.zip"), "ab" * 32, 10)
