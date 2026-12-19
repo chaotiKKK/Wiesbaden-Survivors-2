@@ -191,6 +191,9 @@ bool FWS2StageOneDeathCoachTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Unknown source still gets a concrete tip"), !MakeDeathCoach(TEXT(""), TEXT(""), 5.f, 0).Tip.IsEmpty());
 	TestTrue(TEXT("Empty source falls back to the damage kind"), FormatDeathCauseLine(TEXT(""), TEXT(""), 7.f, 5).Contains(TEXT("Gift")));
 	TestTrue(TEXT("Rounded damage appears in the cause line"), FormatDeathCauseLine(TEXT("X"), TEXT("Y"), 47.6f, 2).Contains(TEXT("48")));
+	const FString Tick = FormatDeathCauseLine(TEXT("Teleporter"), TEXT("Kontakt"), 0.04f, 1);
+	TestTrue(TEXT("Lethal contact tick below one still shows damage"), Tick.Contains(TEXT("1 Schaden")) && !Tick.Contains(TEXT("0 Schaden")));
+	TestTrue(TEXT("Zero damage stays zero"), FormatDeathCauseLine(TEXT("X"), TEXT("Y"), 0.f, 1).Contains(TEXT("0 Schaden")));
 	return true;
 }
 

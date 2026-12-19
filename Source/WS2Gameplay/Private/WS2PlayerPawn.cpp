@@ -1516,6 +1516,11 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, c
 		DeathAttackName = LastHitAttackName;
 		DeathDamage = LastHitDamage;
 		DeathDamageKind = LastHitKind;
+		{
+			const WS2StageOne::FDeathCoach Coach = WS2StageOne::MakeDeathCoach(DeathSourceName, DeathAttackName, DeathDamage, DeathDamageKind);
+			WS2PackageTrace::Write(FString::Printf(TEXT("DEATH COACH source=%s attack=%s damage=%.2f kind=%d cause=%s tip=%s"),
+				*DeathSourceName, *DeathAttackName, DeathDamage, DeathDamageKind, *Coach.CauseLine, *Coach.Tip));
+		}
 		ResetFlowState();
 		FinishEvade(TEXT("down"));
 		if (GameMode)

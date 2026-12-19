@@ -3007,6 +3007,16 @@ void AWS2GameMode::CheckAutomation(float RealTime)
 		bAbilityAutoCastDone = true;
 		PlayerPawn->RequestHeroAbility();
 	}
+	static const bool bAutoZugabeProof = []()
+	{
+		int32 Value = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2autozugabe="), Value) && Value > 0;
+	}();
+	if (bAutoZugabeProof && GetNetMode() == NM_Standalone && IsValid(PlayerPawn) && Director
+		&& Director->IsWaveActive() && !bShopOpen && PlayerPawn->IsFlowZugabeReady())
+	{
+		PlayerPawn->RequestHeroAbility();
+	}
 	const int32 ShotAt = bNoScreenshots ? 0 : (ShotRequest > 0 ? ShotRequest : CVarAutoShot.GetValueOnGameThread());
 	if (!bShotTaken && ShotAt > 0 && RealTime >= static_cast<float>(ShotAt))
 	{
@@ -4257,6 +4267,19 @@ void AWS2GameMode::UpdateWavePreview()
 		}
 		WS2PackageTrace::Write(FString::Printf(TEXT("WAVE PREVIEW wave=%d boss=%d event=%s pattern=%s headline=%s"),
 			NextWave, bBossWave ? 1 : 0, WS2ArenaEvents::EventKey(Event), WS2ArenaEvents::PatternName(Pattern), *State.PreviewHeadline));
+	}
+	static const int32 AutoContractProof = []()
+	{
+		int32 Value = 0;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2autocontract="), Value) ? Value : 0;
+	}();
+	if (AutoContractProof > 0 && State.SelectedWaveContract == 0 && ContractChoiceWave != NextWave
+		&& PlayerPawns.Num() > 0 && IsValid(PlayerPawns[0]))
+	{
+		const uint8 Choice = (NextWave % 2 == 1)
+			? static_cast<uint8>(WS2StageOne::EWaveContract::BountyHunter)
+			: static_cast<uint8>(WS2StageOne::EWaveContract::Untouched);
+		SelectWaveContract(PlayerPawns[0], Choice, NextWave);
 	}
 }
 

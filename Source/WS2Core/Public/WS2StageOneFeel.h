@@ -321,7 +321,9 @@ namespace WS2StageOne
 	{
 		const FString Source = SourceName.IsEmpty() ? FString(DamageKindLabel(Kind)) : SourceName;
 		const FString Attack = AttackName.IsEmpty() ? FString(DamageKindLabel(Kind)) : AttackName;
-		return FString::Printf(TEXT("%s · %s · %.0f Schaden"), *Source, *Attack, FMath::Max(0.f, Damage));
+		const float Clamped = FMath::Max(0.f, Damage);
+		const int32 Rounded = Clamped > 0.f ? FMath::Max(1, FMath::RoundToInt(Clamped)) : 0;
+		return FString::Printf(TEXT("%s · %s · %d Schaden"), *Source, *Attack, Rounded);
 	}
 
 	inline FString DeathCoachTip(const FString& SourceName, const FString& AttackName, uint8 Kind)
