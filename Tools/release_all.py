@@ -1104,9 +1104,9 @@ def android_package_command(version: str, android_out: Path, ue_root: Optional[P
     return command
 
 
-def download_size_command(version: str, dist: Path) -> List[str]:
+def download_size_command(version: str, dist: Path, android_out: Path) -> List[str]:
     return [sys.executable, TOOLS / "check_download_size.py",
-            "--version", version, "--dist", str(dist)]
+            "--version", version, "--dist", str(dist), "--android-dir", str(android_out)]
 
 
 def sim_command(version: str, from_version: str, dist: Path, android_out: Path,
@@ -1229,7 +1229,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("SKIP  package")
 
         print_banner(version, "download size")
-        run_live(download_size_command(version, dist), label="download size gate")
+        run_live(download_size_command(version, dist, android_out), label="download size gate")
 
         from_version = args.sim_from or previous_version(version, stable_tags())
         print_banner(version, "delta package")

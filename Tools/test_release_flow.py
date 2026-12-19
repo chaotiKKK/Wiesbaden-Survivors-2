@@ -934,6 +934,16 @@ class ReleaseAllTests(unittest.TestCase):
                 release_all.check_github_access("o/r", release_all.RetryPolicy(),
                                                 echo=lambda _line: None)
 
+    def test_download_size_command_uses_the_android_output_directory(self):
+        dist = Path("C:/repo/Dist")
+        android = dist / "Android-1.2.3"
+        command = release_all.download_size_command("1.2.3", dist, android)
+        joined = " ".join(str(part) for part in command)
+        self.assertIn("check_download_size.py", joined)
+        self.assertEqual(command[command.index("--version") + 1], "1.2.3")
+        self.assertEqual(command[command.index("--dist") + 1], str(dist))
+        self.assertEqual(command[command.index("--android-dir") + 1], str(android))
+
     def test_release_names_and_checksum_text_match_the_published_format(self):
         names = release_all.network_asset_names("1.2.3")
         self.assertEqual(names["windows_zip"], "WiesbadenSurvivors2-1.2.3-Windows-x64.zip")

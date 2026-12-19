@@ -53,25 +53,44 @@ def human(number: int) -> str:
     return "{:,}".format(number).replace(",", ".")
 
 
-def resolve_apk(dist: Path, version: str | None = None) -> tuple[Path, dict]:
+def resolve_apk(dist: Path, version: str | None = None,
+                android_dir: Path | None = None) -> tuple[Path, dict]:
+    """Find the packaged APK and its receipt.
+
+    release_all runs this gate right after package_android.py, before the
+    versioned upload name exists in Dist. The packaged APK therefore lives next
+    to its receipt in the Android output directory; a versioned copy in Dist is
+    accepted as well.
+    """
     dist = Path(dist)
-    receipts = sorted(dist.glob("Android-*/android-package.json"),
-                      key=lambda path: path.stat().st_mtime, reverse=True)
-    if not receipts:
-        raise SystemExit("DOWNLOAD_SIZE_FAILED: no Android receipt below %s" % dist)
-    receipt_path = receipts[0]
-    if version:
-        receipt_path = next((path for path in receipts
-                             if path.parent.name == "Android-%s" % version), None)
-        if receipt_path is None:
-            raise SystemExit("DOWNLOAD_SIZE_FAILED: no Android receipt for version %s" % version)
+    if android_dir is not None:
+        android_dir = Path(android_dir)
+        receipt_path = android_dir / "android-package.json"
+        if not receipt_path.is_file():
+            raise SystemExit("DOWNLOAD_SIZE_FAILED: no Android receipt in %s" % android_dir)
+    else:
+        receipts = sorted(dist.glob("Android-*/android-package.json"),
+                          key=lambda path: path.stat().st_mtime, reverse=True)
+        if not receipts:
+            raise SystemExit("DOWNLOAD_SIZE_FAILED: no Android receipt below %s" % dist)
+        receipt_path = receipts[0]
+        if version:
+            receipt_path = next((path for path in receipts
+                                 if path.parent.name == "Android-%s" % version), None)
+            if receipt_path is None:
+                raise SystemExit("DOWNLOAD_SIZE_FAILED: no Android receipt for version %s" % version)
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if version and str(receipt.get("version")) != str(version):
+        raise SystemExit("DOWNLOAD_SIZE_FAILED: receipt %s names version %s, expected %s"
+                         % (receipt_path, receipt.get("version"), version))
     arch = ARCHES.get(str(receipt.get("abi", "")))
     if arch is None:
         raise SystemExit("DOWNLOAD_SIZE_FAILED: unsupported ABI %r" % receipt.get("abi"))
-    apk = dist / ("WiesbadenSurvivors2-%s-Android-%s.apk" % (receipt["version"], arch))
+    versioned = dist / ("WiesbadenSurvivors2-%s-Android-%s.apk" % (receipt["version"], arch))
+    packaged = receipt_path.parent / ("WiesbadenSurvivors2-Android-%s.apk" % arch)
+    apk = versioned if versioned.is_file() else packaged
     if not apk.is_file():
-        raise SystemExit("DOWNLOAD_SIZE_FAILED: missing versioned APK %s" % apk)
+        raise SystemExit("DOWNLOAD_SIZE_FAILED: missing APK %s (or %s)" % (versioned, packaged))
     if apk.stat().st_size != int(receipt["bytes"]):
         raise SystemExit("DOWNLOAD_SIZE_FAILED: %s is %d bytes, receipt says %s"
                          % (apk, apk.stat().st_size, receipt["bytes"]))
@@ -260,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", help="release version; defaults to the newest Android receipt")
     parser.add_argument("--dist", type=Path, default=DEFAULT_DIST, help="Dist root")
+    parser.add_argument("--android-dir", type=Path, default=None,
+                        help="packaged Android output directory with android-package.json and the APK")
     parser.add_argument("--max-apk-mb", type=float, default=None,
                         help="override the budget in decimal megabytes")
     parser.add_argument("--unreal-pak", default=None, help="path to UnrealPak.exe for the content listing")
@@ -274,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("DOWNLOAD_SIZE_FAILED: --max-apk-mb must be positive")
         budget = int(args.max_apk_mb * 1_000_000)
 
-    apk, receipt = resolve_apk(args.dist, args.version)
+    apk, receipt = resolve_apk(args.dist, args.version, args.android_dir)
     version = str(receipt["version"])
     content_entries: list[dict] | None = None
     if not args.skip_content:

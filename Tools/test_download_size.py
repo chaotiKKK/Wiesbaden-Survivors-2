@@ -101,6 +101,26 @@ class DownloadSizeTest(unittest.TestCase):
                                     "--max-apk-mb", "0.001"])
             self.assertEqual(over, 1)
 
+    def test_packaged_apk_is_read_from_the_android_output_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "Dist"
+            android = Path(folder) / "WS2-Android-9.9.9"
+            dist.mkdir()
+            android.mkdir()
+            apk = android / "WiesbadenSurvivors2-Android-arm64.apk"
+            make_apk(apk, b"\0" * 2000)
+            receipt = {"version": "9.9.9", "abi": "arm64-v8a", "bytes": apk.stat().st_size,
+                       "texture_format": "ETC2", "sha256": "0" * 64}
+            (android / "android-package.json").write_text(json.dumps(receipt), encoding="utf-8")
+            resolved, loaded = size_check.resolve_apk(dist, "9.9.9", android)
+            self.assertEqual(resolved, apk)
+            self.assertEqual(loaded["version"], "9.9.9")
+            self.assertEqual(size_check.main(["--dist", str(dist), "--version", "9.9.9",
+                                              "--android-dir", str(android), "--skip-content"]), 0)
+            with self.assertRaises(SystemExit) as missing:
+                size_check.resolve_apk(dist, "1.0.0", android)
+            self.assertIn("names version 9.9.9", str(missing.exception))
+
     def test_published_apk_has_a_budget_entry(self) -> None:
         self.assertGreater(size_check.APK_WARN_BYTES, 0)
         self.assertGreater(size_check.APK_BUDGET_BYTES, size_check.APK_WARN_BYTES)
