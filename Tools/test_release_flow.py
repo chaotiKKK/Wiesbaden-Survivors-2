@@ -1031,6 +1031,23 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertIsNotNone(release_all.VERSION_PATTERN.fullmatch("1.2.3-beta.1"))
         self.assertIsNone(release_all.VERSION_PATTERN.fullmatch("1.2.3+meta"))
 
+    def test_verify_only_assets_reads_the_android_output_directory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "Dist"
+            android = Path(folder) / "Android-9.9.9"
+            dist.mkdir()
+            android.mkdir()
+            names = release_all.network_asset_names("9.9.9")
+            for name in (names["windows_zip"], names["debug_symbols"], names["engine_extras"]):
+                (dist / name).write_bytes(b"x")
+            (android / names["android_apk"]).write_bytes(b"apk")
+            (android / names["android_alias"]).write_bytes(b"apk")
+            assets = {asset.name: asset for asset in release_all.verify_only_assets("9.9.9", dist, android)}
+            self.assertIn(names["android_apk"], assets)
+            self.assertEqual(assets[names["android_apk"]].path, android / names["android_apk"])
+            self.assertIn(names["android_alias"], assets)
+            self.assertEqual(assets[names["windows_zip"]].size, 1)
+
     def test_verify_published_requires_qr_alias_and_matching_digest(self):
         names, assets = self._release_assets()
         alias_name = names["android_alias"]

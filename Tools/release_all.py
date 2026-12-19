@@ -831,6 +831,33 @@ def build_release_delta(version: str, base_version: Optional[str], dist: Path,
         return None
 
 
+def verify_only_assets(version: str, dist: Path, android_out: Path) -> List[Asset]:
+    """Local files to compare against an already published release."""
+    names = network_asset_names(version)
+    expected: List[Asset] = []
+    sources = {
+        "windows_zip": (dist / names["windows_zip"],),
+        "debug_symbols": (dist / names["debug_symbols"],),
+        "engine_extras": (dist / names["engine_extras"],),
+        # The publisher writes the versioned APK into the Android output
+        # directory; older local runs may also have a copy in Dist.
+        "android_apk": (dist / names["android_apk"], android_out / names["android_apk"]),
+    }
+    for key, candidates in sources.items():
+        path = next((candidate for candidate in candidates if candidate.is_file()), None)
+        if path is not None:
+            expected.append(make_asset(names[key], path))
+    for candidate in (android_out / names["android_alias"],
+                      dist / ("Android-%s" % version) / names["android_alias"],
+                      dist / names["android_alias"]):
+        if candidate.is_file():
+            expected.append(make_asset(names["android_alias"], candidate))
+            break
+    for delta_path in local_delta_assets(version, dist):
+        expected.append(make_asset(delta_path.name, delta_path))
+    return expected
+
+
 def prepare_upload_assets(version: str, dist: Path, android_out: Path) -> List[Asset]:
     """Create the release-named files and the checksum files, then hash them."""
     names = network_asset_names(version)
@@ -1181,20 +1208,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("release %s  repo %s" % (tag, repo), flush=True)
 
         if args.verify_only:
-            names = network_asset_names(version)
-            expected = []
-            for key in ("windows_zip", "debug_symbols", "engine_extras", "android_apk"):
-                path = (dist / names[key])
-                if path.is_file():
-                    expected.append(make_asset(names[key], path))
-            for candidate in (android_out / names["android_alias"],
-                              dist / ("Android-%s" % version) / names["android_alias"],
-                              dist / names["android_alias"]):
-                if candidate.is_file():
-                    expected.append(make_asset(names["android_alias"], candidate))
-                    break
-            for delta_path in local_delta_assets(version, dist):
-                expected.append(make_asset(delta_path.name, delta_path))
+            expected = verify_only_assets(version, dist, android_out)
             verify_published(repo, tag, expected, policy, ue_root=ue_root)
             verify_latest_release(repo, tag, policy, allow_older=True)
             print("RELEASE_ALL_OK  verified published release %s" % tag)
