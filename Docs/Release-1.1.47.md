@@ -121,7 +121,11 @@ Engine-Extras 6 Dateien (49,0 MiB roh, 20,8 MiB ZIP). Das Delta enthält
   `check_android_arm64_device.py` → `ANDROID_ARM64_ACCEPTANCE_BLOCKED`
   (kein physisches ARM64-Telefon angeschlossen,
   `Build/android_arm64_device_1.1.47.log`), siehe geräteabhängig offen.
-- GitHub-API und Paketprüfung: PENDING_PUBLISH.
+- GitHub-API und Paketprüfung: `release_all.py --skip-build --skip-package
+  --skip-sim` lud acht Assets hoch, prüfte Größe und SHA-256 gegen die
+  GitHub-API und schaltete den Release öffentlich (`RELEASE_ALL_OK v1.1.47
+  published and verified (8 assets)`); `--verify-only` bestätigte
+  `RELEASE_ALL_OK verified published release v1.1.47`.
 
 ## Geräteabhängig offen (nicht in 1.1.47 abgenommen)
 
@@ -147,7 +151,20 @@ Engine-Extras 6 Dateien (49,0 MiB roh, 20,8 MiB ZIP). Das Delta enthält
 
 ## Veröffentlichung
 
-Der Stand wird mit Tag `v1.1.47` veröffentlicht. Die Prüfung von
-GitHub-Release, Assets, SHA-256-Werten und der Nachveröffentlichungs-Verifikation
-ergänzt der Doku-Nachtrag nach dem Upload; Belege liegen unter
-[evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md).
+Am 19. Dezember 2026 wurde 1.1.47 über `Tools/release_all.py --version 1.1.47
+--android-out Dist/Android-1.1.47 --skip-build --skip-package --skip-sim` als
+Draft angelegt, mit acht Assets hochgeladen, per GitHub-API gegen Größe und
+SHA-256 geprüft und öffentlich geschaltet (`publishedAt`
+2026-12-19T01:33:30Z = 02:33:30 MEZ, `isDraft=false`, `isPrerelease=false`,
+GitHub „Latest“; `releases/latest` liefert `v1.1.47`). `--verify-only`
+bestätigte `RELEASE_ALL_OK verified published release v1.1.47`. Acht Assets:
+Windows-x64-ZIP (479.370.428 Bytes), Windows-Sidecar (109),
+Android-ARM64-APK (323.178.899), Android-Sidecar (111), Debug-Symbole
+(75.706.674), Engine-Extras (21.828.121), `SHA256SUMS.txt` (220) und Delta
+1.1.46 → 1.1.47 (474.898.240 Bytes). Tag `v1.1.47` zeigt auf
+`58fba2f14367303907068d7d537e3707342aaf8e` und ist auf dem Branch gepusht.
+Release-URL:
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.47.
+Logs: `Build/release_all_1.1.47_publish.log` und
+`Build/release_all_1.1.47_verify.log`; Belege:
+[Release/v1.1.47/evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md).

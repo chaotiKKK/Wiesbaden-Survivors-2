@@ -63,9 +63,21 @@ hörbare Abnahme, Sichtprüfung am Telefon) bleiben ausdrücklich offen. Details
   möglich. Offen und geräteabhängig: LAN mit zwei echten Geräten,
   Leistung/Thermik am Telefon, In-App-Update am Gerät, hörbare
   Audio-/Barrierefreiheitsabnahme und Sichtprüfung am Telefon.
-- **Veröffentlicht:** mit Tag `v1.1.47`; Einzelheiten zu Upload, Assets und
-  GitHub-API-Belegen ergänzt der Doku-Nachtrag nach der Veröffentlichung
-  (`Docs/Release/v1.1.47/evidence/INDEX.md`).
+- **Veröffentlicht:** Am 19. Dezember 2026 über `Tools/release_all.py
+  --version 1.1.47 --android-out Dist/Android-1.1.47 --skip-build
+  --skip-package --skip-sim` als Draft angelegt, mit acht Assets hochgeladen,
+  per GitHub-API gegen Größe und SHA-256 geprüft und öffentlich geschaltet
+  (`publishedAt` 2026-12-19T01:33:30Z = 02:33:30 MEZ, `isDraft=false`,
+  `isPrerelease=false`, GitHub „Latest“; `releases/latest` liefert `v1.1.47`);
+  `--verify-only` bestätigte `RELEASE_ALL_OK verified published release
+  v1.1.47`. Acht Assets: Windows-x64-ZIP (479.370.428 Bytes), Windows-Sidecar
+  (109), Android-ARM64-APK (323.178.899), Android-Sidecar (111), Debug-Symbole
+  (75.706.674), Engine-Extras (21.828.121), `SHA256SUMS.txt` (220) und Delta
+  1.1.46 → 1.1.47 (474.898.240 Bytes). Release-URL:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.47.
+  Logs: `Build/release_all_1.1.47_publish.log` und
+  `Build/release_all_1.1.47_verify.log`; Belege:
+  [Docs/Release/v1.1.47/evidence/INDEX.md](Docs/Release/v1.1.47/evidence/INDEX.md).
 
 ## Release 1.1.46 (18. Dezember 2026)
 

@@ -6,7 +6,45 @@ dem Upload mit Größe und SHA-256 der GitHub-API abgeglichen.
 
 ## Release
 
-PENDING_RELEASE_EVIDENCE
+- Tag `v1.1.47` (annotiert) zeigt auf Commit
+  `58fba2f14367303907068d7d537e3707342aaf8e`
+  („1.1.47: Audio-, Barrierefreiheits- und LAN-UX-Verbesserungen“).
+- GitHub-Release „Wiesbaden Survivors 2 1.1.47“:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.47
+- `publishedAt` 2026-12-19T01:33:30Z (02:33:30 MEZ), `isDraft=false`,
+  `isPrerelease=false`; `releases/latest` liefert `v1.1.47`
+  (`traces/release_api.json`, `traces/release_latest_api.json`).
+- Kommando: `python Tools/release_all.py --version 1.1.47 --android-out
+  Dist/Android-1.1.47 --skip-build --skip-package --skip-sim` → Exit 0,
+  `RELEASE_ALL_OK v1.1.47 published and verified (8 assets)`
+  (`traces/publish.log`).
+- Unabhängige Nachprüfung: `python Tools/release_all.py --version 1.1.47
+  --android-out Dist/Android-1.1.47 --verify-only` → Exit 0,
+  `RELEASE_ALL_OK verified published release v1.1.47` (`traces/verify.log`).
+- Vor dem Upload: `DOC_ARTIFACTS_OK` (`traces/prepublish_docs_check.log`).
+
+## Hochgeladene Assets (GitHub-API)
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.47-Windows-x64.zip` | 479370428 | `65E25A23F0738BD2CAFA79F3F88D62C30695CA00D3AB049C18834502DBAD55C3` |
+| `WiesbadenSurvivors2-1.1.47-Windows-x64.sha256` | 109 | `D9BAF70C96708B40A3F739E6C800FC710AEC85BB29294D2997559E699FF639A2` |
+| `WiesbadenSurvivors2-1.1.47-Android-arm64.apk` | 323178899 | `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F` |
+| `WiesbadenSurvivors2-1.1.47-Android-arm64.sha256` | 111 | `284103415FC4DDDCB1A7B0EC96C476BA893D097752541C72C5D2E4C856843B89` |
+| `WiesbadenSurvivors2-1.1.47-debug-symbols.zip` | 75706674 | `EC5F0415B990E6555228A0DD39ADA5994ADA94EB2EAE59ACED6D6CEFA31B97E1` |
+| `WiesbadenSurvivors2-1.1.47-engine-extras.zip` | 21828121 | `27D47717F1613471E5313E524BB517AE834F77F30E141547EC3A35021F8D1831` |
+| `SHA256SUMS.txt` | 220 | `800CBD8F9DB37A09FA8D0DC957BF2463D70D459C06668C502D2723969ACEE3AA` |
+| `WiesbadenSurvivors2-1.1.46-to-1.1.47-Windows-x64-delta.zip` | 474898240 | `BF81EB96E2709E42ED2C09086F3DEFA5E3D5FC7777A73FFED34E69761850E366` |
+
+- `SHA256SUMS.txt` enthält die Prüfsummen für Windows-ZIP und Android-APK;
+  beide Sidecar-Dateien nennen jeweils eine Zeile mit der passenden Prüfsumme.
+- Die lokalen Dateien in `Dist` haben dieselben Größen und SHA-256-Werte:
+  Windows-ZIP 479.370.428 Bytes, Android-APK 323.178.899 Bytes,
+  Debug-Symbole 75.706.674 Bytes, Engine-Extras 21.828.121 Bytes,
+  Delta 474.898.240 Bytes.
+- Tag `v1.1.46` blieb unverändert auf
+  `b62886d344a5d486508335ea7844882db6eac7fa`; `Dist/Release-1.1.46` und die
+  1.1.46-Pakete wurden nicht verändert.
 
 ## Lokale Prüfläufe
 
@@ -72,9 +110,10 @@ PENDING_RELEASE_EVIDENCE
   `traces/validate_brandmauer_mod.log`, `traces/check_progression.log`,
   `traces/git_diff_check.log`: statische und Balance-Prüfungen.
 - `traces/android_arm64_device.log`: Gerätegrenze (blockiert, kein Gerät).
-- `traces/publish.log`, `traces/verify.log`, `traces/release_api.json`:
-  Upload-/Prüflauf, unabhängige Nachprüfung und GitHub-API-Antwort (nach der
-  Veröffentlichung ergänzt).
+- `traces/publish.log`, `traces/verify.log`, `traces/release_api.json`,
+  `traces/release_latest_api.json`: Upload-/Prüflauf, unabhängige Nachprüfung,
+  GitHub-API-Antwort und `releases/latest`-Antwort (nach der Veröffentlichung
+  ergänzt).
 
 ## Geräteabhängig offen
 
