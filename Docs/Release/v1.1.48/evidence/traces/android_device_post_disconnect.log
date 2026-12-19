@@ -1,0 +1,33 @@
+== check after disconnect (Build/android_1.1.48_device/device_check.txt) ==
+ANDROID_ARM64_DEVICE_CHECK adb=C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe
+PASS apk: de.wiesbadensurvivors.ws2 1.1.48 (65) minSdk=26 targetSdk=36 native=arm64-v8a 323181171 bytes sha256=861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6
+FAIL target: no physical ARM64 device and no genuine ARM64 emulator attached
+INFO smoke only: no usable emulator either
+INFO next: connect an ARM64 phone with USB debugging and rerun this check
+INFO report: Build\android_1.1.48_device\android-arm64-device-check.json
+ANDROID_ARM64_ACCEPTANCE_BLOCKED
+
+== disconnect evidence ==
+# Ger√§tezustand nach dem Installationslauf (2026-12-19 13:23:16 +0100)
+## adb devices -l
+List of devices attached
+
+## PnP (Poco/ADB, Present)
+## PnP bekannte Instanz (nicht mehr vorhanden)
+
+Status  Class                 FriendlyName          InstanceId                                   Present
+------  -----                 ------------          ----------                                   -------
+Unknown USBDevice             ADB Interface         USB\VID_2717&PID_FF48&MI_01\8&3D06AE9&0&0001   False
+Unknown WPD                   POCO F7 Pro           USB\VID_2717&PID_FF48&MI_00\8&3D06AE9&0&0000   False
+Unknown USB                   USB-VerbundgerÑt      USB\VID_2717&PID_FF48\F030379A                 False
+Unknown AndroidUsbDeviceClass Android ADB Interface USB\VID_18D1&PID_4E11\F030379A                 False
+
+
+## Ping Telefon-WLAN
+Ping-Statistik fÅr 192.168.1.157:
+    Pakete: Gesendet = 2, Empfangen = 2, Verloren = 0
+    (0% Verlust),
+Ca. Zeitangaben in Millisek.:
+    Minimum = 31ms, Maximum = 169ms, Mittelwert = 100ms
+## adb connect 192.168.1.157:5555
+cannot connect to 192.168.1.157:5555: Es konnte keine Verbindung hergestellt werden, da der Zielcomputer die Verbindung verweigerte. (10061)

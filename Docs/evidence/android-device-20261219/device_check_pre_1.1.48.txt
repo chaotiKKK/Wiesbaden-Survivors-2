@@ -1,0 +1,6 @@
+ANDROID_ARM64_DEVICE_CHECK adb=C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe
+PASS f030379a: hardware-arm64 (model=24117RK2CG api=37 abi=arm64-v8a abi-list=arm64-v8a bridge=0)
+PASS apk: de.wiesbadensurvivors.ws2 1.1.48 (65) minSdk=26 targetSdk=36 native=arm64-v8a 323181171 bytes sha256=861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6
+PASS target: physical ARM64 device attached: f030379a
+INFO report: Build\android_1.1.48_device\device_check_pre.json
+ANDROID_ARM64_ACCEPTANCE_OK

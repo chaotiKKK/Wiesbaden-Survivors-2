@@ -58,10 +58,17 @@ Kandidatenlaufs weichen leicht ab und stehen in den Build-Logs. Details:
   Doku-Blöcke passen zu `Dist` 1.1.48, Android-Gate vollständig);
   `release_all.py --version 1.1.48 --android-out C:/WS2-Android-1.1.48
   --verify-only` → `RELEASE_ALL_OK  verified published release v1.1.48`.
-- **Gerät:** `check_android_arm64_device.py` → `ANDROID_ARM64_ACCEPTANCE_OK`:
-  physisches ARM64-Gerät `f030379a` (Modell `24117RK2CG`, API 37, `arm64-v8a`)
-  per ADB verbunden. Die vollständige 1.1.48-Geräteabnahme (Installation,
-  Testplan, Sichtprüfung) steht noch aus.
+- **Gerät (Poco `f030379a`):** Die 1.1.48-APK wurde per `adb install -r`
+  installiert (`Performing Streamed Install` / `Success`, Exit 0, 14 s). Der
+  vorherige `check_android_arm64_device.py`-Lauf war grün
+  (`ANDROID_ARM64_ACCEPTANCE_OK`, Gerät `hardware-arm64`, APK 1.1.48 (65)
+  `861A…8CE6`), ist aber read-only und kein Installations-/Startnachweis.
+  Direkt nach der Installation war das Telefon nicht mehr am USB-Bus
+  (`adb devices -l` leer, PnP `Present=False`); Versionsabfrage nach der
+  Installation, App-Start und Testplan auf dem Gerät stehen daher aus. Details,
+  Blocker und exakte Befehle:
+  [Android-Geräteprüfung 1.1.48](Docs/evidence/android-device-20261219/INDEX.md)
+  und Abschnitt „Android-ARM64-Geräteprüfung 1.1.48“ unten.
 - **Speicher:** 130 Altdateien nach GitHub-Abgleich (Name, Größe, SHA-256)
   gelöscht, 16,915 GiB freigegeben; `D:` 8,46 → 25,378 GiB frei;
   `check_ue59_build_env.py --ue-root D:/Epic-Unreal/UE_5.9 --android` →
@@ -104,8 +111,85 @@ Kandidatenlaufs weichen leicht ab und stehen in den Build-Logs. Details:
 - **Offen und geräteabhängig:** die bekannten Punkte aus 1.1.47 (LAN mit zwei
   echten Geräten, Leistung/Thermik am Telefon, In-App-Update auf physischem
   Gerät, hörbare Audio-/Barrierefreiheitsabnahme, vollständige Geräte- und
-  Sichtprüfung am Telefon). Ein ARM64-Telefon ist inzwischen per ADB verbunden;
-  die vollständige 1.1.48-Geräteabnahme wurde noch nicht ausgeführt.
+  Sichtprüfung am Telefon). Die 1.1.48-APK ist installiert (`Success`); nach
+  dem USB-Verlust des Telefons fehlen Versionsbestätigung, App-Start und der
+  Testplan auf dem Gerät.
+
+## Android-ARM64-Geräteprüfung 1.1.48 (19. Dezember 2026)
+
+Stand 19. Dezember 2026, 13:24 MEZ. Telefon: Poco `f030379a` (Modell
+`24117RK2CG`, Android 17 / API 37, ABI `arm64-v8a`, kein Emulator, kein
+Native-Bridge). APK: `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`
+(323.181.171 Bytes, SHA-256
+`861A92A1701682B841BB2E2FF7A051B02071C773CEBA2E2267C218F1AC038CE6`).
+Vollständige Belege: [Docs/evidence/android-device-20261219/INDEX.md](Docs/evidence/android-device-20261219/INDEX.md).
+
+- **Ausgangsstand:** 1.1.46 (`versionCode=63`, `primaryCpuAbi=arm64-v8a`,
+  `firstInstallTime=2026-12-09 19:53:40`, `lastUpdateTime=2026-12-19 00:48:49`).
+- **Geräte-/APK-Check vor Installation:**
+  `python Tools/check_android_arm64_device.py --apk
+  Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk --json
+  Build/android_1.1.48_device/device_check_pre.json` → Exit 0,
+  `PASS f030379a: hardware-arm64`, `PASS apk: de.wiesbadensurvivors.ws2 1.1.48
+  (65) minSdk=26 targetSdk=36 native=arm64-v8a 323181171 bytes
+  sha256=861A…8CE6`, `ANDROID_ARM64_ACCEPTANCE_OK`. Der Check ist read-only:
+  er belegt Gerät und APK-Datei, nicht Installation oder Start.
+- **Installation:** `adb -s f030379a install -r
+  Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` → `Performing Streamed
+  Install` / `Success`, Exit 0, 14 s
+  ([install_1.1.48.txt](Docs/evidence/android-device-20261219/install_1.1.48.txt)).
+- **Blocker nach Installation:** Unmittelbar danach war `f030379a` nicht mehr
+  am USB-Bus (`adb devices -l` leer; Windows-PnP `Present=False` für
+  `USB\VID_2717&PID_FF48\F030379A` und `VID_18D1&PID_4E11\F030379A`; Poco per
+  WLAN `192.168.1.157` pingbar, `adb connect 192.168.1.157:5555` abgelehnt;
+  ADB-Server-Neustart und 45 s Polling halfen nicht). Ein erneuter
+  `check_android_arm64_device.py`-Lauf meldete
+  `ANDROID_ARM64_ACCEPTANCE_BLOCKED` (leere Geräteliste; Skriptfehler
+  ausgeschlossen). Damit ist `versionName=1.1.48` auf dem Gerät **nicht**
+  per adb belegt, obwohl der Installationsbefehl `Success` meldete; App-Start
+  und Testplan liefen nicht. Belege:
+  [disconnect_1.1.48.txt](Docs/evidence/android-device-20261219/disconnect_1.1.48.txt),
+  [device_check_after_disconnect_1.1.48.txt](Docs/evidence/android-device-20261219/device_check_after_disconnect_1.1.48.txt).
+- **Nächste Befehle nach erneutem USB-Verbinden und Entsperren:**
+
+  ```bash
+  ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
+  "$ADB" devices -l   # muss f030379a device zeigen
+  "$ADB" -s f030379a shell dumpsys package de.wiesbadensurvivors.ws2 \
+    | grep -E 'versionName|versionCode|primaryCpuAbi'
+  # Erwartet: versionName=1.1.48, versionCode=65, primaryCpuAbi=arm64-v8a
+  # Falls noch 1.1.46: "$ADB" -s f030379a install -r Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk
+  python Tools/check_android_arm64_device.py \
+    --apk Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk \
+    --json Build/android_1.1.48_device/android-arm64-device-check.json
+  PKG_PATH=$("$ADB" -s f030379a shell pm path de.wiesbadensurvivors.ws2 | tr -d '\r' | sed 's/^package://')
+  "$ADB" -s f030379a shell "sha256sum '$PKG_PATH'"   # erwartet 861a92a1...8ce6
+  "$ADB" -s f030379a logcat -c
+  "$ADB" -s f030379a shell am start -W \
+    -n de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity \
+    | tee Build/android_1.1.48_device/start.txt
+  sleep 15
+  "$ADB" -s f030379a shell 'dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"'
+  "$ADB" -s f030379a exec-out screencap -p > Build/android_1.1.48_device/title.png
+  "$ADB" -s f030379a logcat -d -v threadtime > Build/android_1.1.48_device/logcat.txt
+  grep -E 'FATAL EXCEPTION|ANR in|WS2 PERF|LAN |UPL Init' \
+    Build/android_1.1.48_device/logcat.txt > Build/android_1.1.48_device/logcat_filtered.txt
+  ```
+
+- **Verbleibende manuelle Sichtprüfung auf dem Telefon:** Nach dem Start
+  `EINZELSPIELER` antippen und `"$ADB" -s f030379a exec-out screencap -p >
+  Build/android_1.1.48_device/solo.png` ausführen. Prüfen: Kopf
+  `EINZELSPIELER`, Untertitel `FIGUR UND ARENA WÄHLEN`, kein `Team-Bonus`,
+  keine lange Host-/Relay-/LAN-Anleitung; Arena-Knopf wechselt z. B.
+  `NEROBERG-ARENA` → `KURPARK` → `INNENSTADT`; `PARTIE STARTEN` ist ohne
+  langes Scrollen erreichbar (`solo_arena.png`). `PARTIE STARTEN` antippen,
+  in Welle 1 prüfen: `ERSTE SCHRITTE` zeigt `BEWEGUNG · Stick / Steuerkreuz`
+  (nicht `WASD`), Touch-Joystick und Aktionsknöpfe reagieren, Gegner/HUD sind
+  sichtbar (`wave1.png`); Pause/Resume und Home-Rückkehr ohne Neustart oder
+  schwarzes Bild (`resume.png`). Danach wie oben Logcat sichern und
+  `WAVE 1 start` prüfen. Die vollständige Liste (10-Minuten-Lauf, LAN mit
+  Windows-Host, In-App-Update, Audio/Barrierefreiheit) steht im
+  [Evidenzdokument](Docs/evidence/android-device-20261219/INDEX.md).
 
 ## Tag-Release-Workflow auf UE 5.9 umgestellt (19. Dezember 2026)
 

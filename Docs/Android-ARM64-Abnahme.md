@@ -5,6 +5,16 @@ Upgrade über die installierte Basis-APK, die dichte Welle und das WLAN-Spiel
 mit dem Poco als Gastgeber wurden auf diesem Gerät geprüft. Der aktuelle
 Paket- und Teststand steht in der [Übergabe](../HANDOFF.md).
 
+**Stand 1.1.48 (19. Dezember 2026):** Die Installation der 1.1.48-APK per
+`adb install -r` auf `f030379a` meldete `Success` (Exit 0, 14 s); direkt danach
+war das Gerät vom USB getrennt (`adb devices -l` leer, PnP `Present=False`).
+Der vorherige read-only `check_android_arm64_device.py`-Lauf war grün
+(`ANDROID_ARM64_ACCEPTANCE_OK`), ist aber kein Installations-/Startnachweis.
+Ergebnisse, Blocker und die exakten Befehle für die verbleibende Geräte- und
+Sichtprüfung stehen in
+[Docs/evidence/android-device-20261219/INDEX.md](../evidence/android-device-20261219/INDEX.md).
+Die Abschnitte unten beschreiben den früheren 1.0.0-Brandmauer-Testplan.
+
 ## Früherer Prüfstand der eigenständigen 1.0.0-Brandmauer
 
 Stand 8. Dezember 2026. Dieses Dokument beantwortet eine Frage: **steht auf

@@ -73,8 +73,10 @@ war erfolgreich.
   Farbsehschwäche:** Lautstärke- und Balanceprüfung auf Telefonlautsprecher,
   Laptop und Kopfhörer sowie Linkshänder-/140-%-HUD-Lauf und
   Kontrast-/Blitzprüfung im Gefecht stehen noch aus.
-- **Sichtprüfung am Telefon:** Ein physisches ARM64-Gerät (`f030379a`, Poco
-  `24117RK2CG`, API 37, `arm64-v8a`) ist inzwischen per ADB verbunden;
-  `check_android_arm64_device.py` meldet `ANDROID_ARM64_ACCEPTANCE_OK`. Die
-  vollständige 1.1.48-Geräteabnahme (Installation, Testplan, Sichtprüfung) steht
-  noch aus; die neuen Pakete und Menüs sind nicht auf dem Telefon gesichtet.
+- **Geräte- und Sichtprüfung am Telefon:** Die 1.1.48-APK wurde auf dem Poco
+  `f030379a` per `adb install -r` installiert (`Success`, Exit 0, 14 s). Der
+  vorherige read-only `check_android_arm64_device.py`-Lauf meldete
+  `ANDROID_ARM64_ACCEPTANCE_OK`; direkt nach der Installation war das Telefon
+  nicht mehr per USB/ADB verbunden. Versionsabfrage nach der Installation,
+  App-Start, Testplan und Sichtprüfung stehen daher aus; exakte Befehle und
+  Belege stehen in `Docs/evidence/android-device-20261219/INDEX.md`.

@@ -1,0 +1,41 @@
+{
+  "adb": "C:\\Users\\HP\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+  "min_sdk": 26,
+  "devices": [
+    {
+      "serial": "f030379a",
+      "state": "device",
+      "model": "24117RK2CG",
+      "release": "17",
+      "sdk": 37,
+      "avd": "",
+      "abi": "arm64-v8a",
+      "abilist": [
+        "arm64-v8a"
+      ],
+      "native_bridge": "0",
+      "isa_arm64": "",
+      "emulator": false,
+      "kind": "hardware-arm64",
+      "reason": "physical ARM64 device"
+    }
+  ],
+  "apk": {
+    "path": "Dist\\WiesbadenSurvivors2-1.1.48-Android-arm64.apk",
+    "bytes": 323181171,
+    "sha256": "861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6",
+    "aapt2": "C:\\Users\\HP\\AppData\\Local\\Android\\Sdk\\build-tools\\36.1.0\\aapt2.exe",
+    "ok": true,
+    "package": "de.wiesbadensurvivors.ws2",
+    "version_code": "65",
+    "version_name": "1.1.48",
+    "min_sdk": 26,
+    "target_sdk": 36,
+    "native_code": [
+      "arm64-v8a"
+    ]
+  },
+  "smoke_only": [],
+  "verdict": "ANDROID_ARM64_ACCEPTANCE_OK",
+  "exit_code": 0
+}

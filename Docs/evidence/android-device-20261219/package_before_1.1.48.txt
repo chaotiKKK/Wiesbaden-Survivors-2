@@ -1,0 +1,6 @@
+    codePath=/data/app/~~Bid-VqaQBlGIdLtvbC9-fw==/de.wiesbadensurvivors.ws2-19_0JEy7DAIkIghlSsy91w==
+    primaryCpuAbi=arm64-v8a
+    versionCode=63 minSdk=26 targetSdk=36
+    versionName=1.1.46
+    lastUpdateTime=2026-12-19 00:48:49
+      firstInstallTime=2026-12-09 19:53:40

@@ -148,15 +148,45 @@ Update-Simulation liefen auf `C:`.
 - Python: Gesamtsuite `Ran 318 tests in 48.595s`, `OK (skipped=2)`;
   Release-Flow-Suite `Ran 86 tests in 9.384s`, OK, davon `ReleaseAllTests`
   29 Tests OK; 1.1.47-UX-/Versionsgate 4 Tests OK.
-- Gerät: `check_android_arm64_device.py` → `ANDROID_ARM64_ACCEPTANCE_OK`:
-  physisches ARM64-Gerät `f030379a` (Modell `24117RK2CG`, API 37,
-  `arm64-v8a`) per ADB verbunden. Die vollständige 1.1.48-Geräteabnahme
-  (Installation, Testplan, Sichtprüfung) wurde nicht ausgeführt.
+- Gerät: `check_android_arm64_device.py` vor der Installation →
+  `ANDROID_ARM64_ACCEPTANCE_OK` (`PASS f030379a: hardware-arm64`, `PASS apk:
+  de.wiesbadensurvivors.ws2 1.1.48 (65) ... sha256=861A…8CE6`); read-only,
+  kein Installations-/Startnachweis. `adb -s f030379a install -r
+  Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` → `Success` (Exit 0,
+  14 s). Direkt danach war das Telefon nicht mehr per USB/ADB verbunden
+  (`adb devices -l` leer, PnP `Present=False`); Versionsabfrage nach der
+  Installation, App-Start und Testplan auf dem Gerät stehen deshalb aus.
+  Belege und exakte Befehle:
+  [Android-Geräteprüfung 1.1.48](evidence/android-device-20261219/INDEX.md).
 - Abschlussgates: `package_windows_release.py --version 1.1.48 --check-docs` →
   `DOC_ARTIFACTS_OK`, `check_android_release.py --version 1.1.48` →
   `ANDROID_ARTIFACT_OK`, `check_release_workflow.py` →
   `RELEASE_WORKFLOW_PREFLIGHT_OK`, `git diff --check` → Exit 0; Ergebnisse und
   Logs stehen im [Evidence-Index](Release/v1.1.48/evidence/INDEX.md).
+
+## Android-ARM64-Geräteprüfung 1.1.48
+
+Die 1.1.48-APK wurde auf dem Poco `f030379a` (Modell `24117RK2CG`, Android
+17/API 37, `arm64-v8a`) per `adb -s f030379a install -r
+Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` installiert; die Ausgabe
+war `Performing Streamed Install` / `Success` (Exit 0, 14 s). Der vorherige
+`check_android_arm64_device.py`-Lauf meldete `ANDROID_ARM64_ACCEPTANCE_OK`
+(`PASS f030379a: hardware-arm64`, `PASS apk: ... 1.1.48 (65) ... sha256=861A…8CE6`)
+und ist read-only, also kein Nachweis für Installation oder Start.
+
+Unmittelbar nach der Installation war `f030379a` nicht mehr am USB-Bus:
+`adb devices -l` war leer, Windows-PnP führte das Gerät nur noch als
+`Present=False`, `adb connect 192.168.1.157:5555` wurde abgelehnt und ein
+erneuter Geräte-Check meldete `ANDROID_ARM64_ACCEPTANCE_BLOCKED`. Somit ist
+`versionName=1.1.48` auf dem Gerät derzeit nicht per adb belegt; App-Start,
+Touch-/Solo-Prüfung, 10-Minuten-Lauf, LAN und Sichtprüfung stehen aus.
+Belege: [Android-Geräteprüfung 1.1.48](evidence/android-device-20261219/INDEX.md).
+
+Nach erneutem USB-Verbinden und Entsperren die Befehle aus
+[HANDOFF.md](../HANDOFF.md#android-arm64-geräteprüfung-1148-19-dezember-2026)
+ausführen (Versionsabfrage, Geräte-/APK-Check, Hash des installierten APK,
+Start, Screenshot, Logcat). Es bleiben keine Host-Skriptfehler offen; der
+Blocker ist die physische USB-Trennung.
 
 ## Runner und Veröffentlichung
 
@@ -193,8 +223,10 @@ Offen und geräteabhängig bleiben die Punkte aus 1.1.47:
   Farbsehschwäche (Lautstärke- und Balanceprüfung auf Telefonlautsprecher,
   Laptop und Kopfhörer sowie Linkshänder-/140-%-HUD-Lauf und
   Kontrast-/Blitzprüfung im Gefecht).
-- Sichtprüfung am Telefon: Inzwischen ist ein physisches ARM64-Gerät
-  (`f030379a`, Poco `24117RK2CG`, API 37, `arm64-v8a`) per ADB verbunden;
-  `check_android_arm64_device.py` meldet `ANDROID_ARM64_ACCEPTANCE_OK`. Die
-  vollständige 1.1.48-Geräteabnahme (Installation, Testplan, Sichtprüfung) und
-  damit auch die Sichtprüfung am Telefon stehen noch aus.
+- Geräte- und Sichtprüfung am Telefon: Die 1.1.48-APK wurde auf dem Poco
+  `f030379a` per `adb install -r` installiert (`Success`, Exit 0, 14 s);
+  danach wurde das Telefon vom USB getrennt. Versionsabfrage nach der
+  Installation, App-Start und der Testplan auf dem Gerät stehen aus; die
+  exakten Befehle und die manuellen Sichtprüfungsschritte stehen in
+  [Docs/evidence/android-device-20261219/INDEX.md](evidence/android-device-20261219/INDEX.md)
+  und in [HANDOFF.md](../HANDOFF.md).
