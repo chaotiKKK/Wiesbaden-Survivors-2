@@ -50,6 +50,14 @@ gebauten 1.1.48-Kandidaten.
   `UE59_BUILD_ENV_OK`. 1.1.47, 1.1.48, `SHA256SUMS.txt` und 49 nicht
   öffentliche Altdateien blieben erhalten. Vollständiges Manifest:
   [cleanup-manifest-applied.json](traces/cleanup-manifest-applied.json).
+- [Dist-Wiederherstellung](traces/dist_restore_1_1_48.log): `Dist` war
+  außerhalb dieses Laufs entfernt worden. Die 1.1.48-Pakete wurden aus
+  `Saved/StagedBuilds/Windows`, `C:/WS2-Android-1.1.48` und dem öffentlichen
+  1.1.47-Release bytegenau neu erzeugt; alle Größen und SHA-256-Werte stimmen.
+  `--verify`, `--check-docs`, `check_android_release.py` und
+  `check_release_workflow.py` sind grün. Die ebenfalls extern entfernten
+  1.1.47-Dateien und 49 nicht öffentlichen Altdateien wurden nicht
+  wiederhergestellt; das öffentliche GitHub-Release v1.1.47 ist unverändert.
 
 ## Tests und Preflight
 
@@ -67,9 +75,17 @@ gebauten 1.1.48-Kandidaten.
 - [Diff-Check](traces/git_diff_check.log): Exit 0; die fünf fremden
   Worktree-Dateien blieben ungestaged und unverändert.
 
+## Runner
+
+- [GitHub-Runner](traces/github_runner.log): Runner `WS2-HP-UE59` ist mit
+  Version 2.339.1 und den Labels `self-hosted`, `Windows`, `X64`,
+  `unreal-5.9`, `gpu` registriert und online; Verzeichnis
+  `C:/WS2-Actions-Runner`. Er läuft in der Benutzersitzung und muss nach einem
+  Neustart über `run.cmd` gestartet werden.
+
 ## Nicht ausgeführt
 
-Kein Tag `v1.1.48`, kein Push, kein Upload, kein GitHub-Actions-Lauf, kein
-Lauf auf einem registrierten `unreal-5.9`-Runner (aktuell 0 Runner) und keine
-Abnahme auf einem physischen ARM64-Telefon. Details und offene Schritte:
+Kein Tag `v1.1.48`, kein Push, kein Upload, kein GitHub-Actions-Lauf und keine
+Abnahme auf einem physischen ARM64-Telefon. Ein Lauf auf dem registrierten
+`unreal-5.9`-Runner steht aus. Details und offene Schritte:
 [Docs/Release-1.1.48.md](../../Release-1.1.48.md).

@@ -352,6 +352,7 @@ C3CAEF404A1144B6AEB9F5319B2077F5B86D0A3BD99DBB3C0465DF40C8CE7EA3   75565049  Wie
   extracted release; `-CheckOnly` reports without changing rules.
 - Other runners: `Tools/run_lan_acceptance.py`, `Tools/run_lan_resilience.py
   --scenario all`, `Tools/run_packaged_proof.py --arena <arena>`.
-- Runner-only gaps: the GitHub release workflow, the self-hosted `unreal-5.9`
-  runner and a real two-device session have not been exercised in this checkout.
-  Do not claim them as verified.
+- Runner-only gaps: the GitHub release workflow and a real two-device session
+  have not been exercised in this checkout; the self-hosted `unreal-5.9` runner
+  `WS2-HP-UE59` is registered and online (labels `unreal-5.9`, `gpu`). Do not
+  claim the workflow or the device session as verified.

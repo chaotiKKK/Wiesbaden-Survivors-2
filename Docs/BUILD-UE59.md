@@ -50,9 +50,10 @@ ist ein separater Cook und steht in Abschnitt 4. Der GitHub-Workflow
 `unreal-5.9`, Engine-Kandidaten `UE_5.9` (`UE_ROOT`, `ProgramFiles`,
 `D:\Epic-Unreal\UE_5.9`) und Prüfung der `Engine/Build/Build.version` auf
 Version 5.9. Der Preflight prüft diese Vorgaben und den unveränderten
-Draft-first-Publish-Pfad. Solange kein `unreal-5.9`-Runner registriert und ein
-Tag-Lauf ausgeführt ist, bleibt der GitHub-Lauf ein offener Nachweis; die
-lokale Wrapper-Kette ist die maßgebliche Quelle.
+Draft-first-Publish-Pfad. Der selbstgehostete Runner `WS2-HP-UE59` ist mit
+Label `unreal-5.9` registriert und online; solange kein Tag-Lauf auf ihm
+ausgeführt ist, bleibt der GitHub-Lauf ein offener Nachweis. Die lokale
+Wrapper-Kette ist die maßgebliche Quelle.
 
 ## 1. Engine wiederherstellen
 

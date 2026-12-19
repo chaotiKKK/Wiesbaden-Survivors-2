@@ -1,0 +1,14 @@
+# GitHub Actions Runner (19. Dezember 2026)
+
+$ gh api repos/chaotiKKK/Wiesbaden-Survivors-2/actions/runners --jq '.total_count, (.runners[]? | [.name,.status,.busy,([.labels[].name]|join(",")),.version] | @tsv)'
+1
+WS2-HP-UE59	online	false	self-hosted,Windows,X64,unreal-5.9,gpu	2.339.1
+
+Runner directory: C:/WS2-Actions-Runner
+Runner package: actions-runner-win-x64-2.339.1.zip
+Diag log: Runner_20261219-101315-utc.log
+[2026-12-19 10:13:17Z INFO BrokerMessageListener] Session created.
+[2026-12-19 10:13:17Z INFO Terminal] WRITE LINE: Current runner version: '2.339.1'
+[2026-12-19 10:13:17Z INFO Terminal] WRITE LINE: 2026-12-19 10:13:17Z: Listening for Jobs
+
+Kein Tag, kein Push und kein Workflow-Lauf ausgeloest.

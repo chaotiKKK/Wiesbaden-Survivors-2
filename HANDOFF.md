@@ -59,9 +59,18 @@ und die `DIST_ARTIFACTS`-Blöcke beschreiben jetzt den lokal gebauten
   gelöscht, 16,915 GiB freigegeben; `D:` 8,46 → 25,378 GiB frei;
   `check_ue59_build_env.py --ue-root D:/Epic-Unreal/UE_5.9 --android` →
   `UE59_BUILD_ENV_OK`.
-- **Offen bis zur Veröffentlichung:** registrierten `unreal-5.9`-Runner
-  einrichten (aktuell 0 Runner), Änderungen committen und Tag `v1.1.48`
-  pushen (nicht erfolgt), GitHub-Tag-Lauf und `--verify-only` prüfen sowie die
+- **Runner:** Selbstgehosteter Runner `WS2-HP-UE59` registriert und online
+  (Version 2.339.1, Labels `self-hosted`, `Windows`, `X64`, `unreal-5.9`,
+  `gpu`; Verzeichnis `C:/WS2-Actions-Runner`). Er läuft in der
+  Benutzersitzung; nach einem Neustart `C:/WS2-Actions-Runner/run.cmd` starten.
+  Beleg: [Runner-Log](Docs/Release/v1.1.48/evidence/traces/github_runner.log).
+- **Dist-Wiederherstellung:** `Dist` war außerhalb des Laufs entfernt; die
+  1.1.48-Pakete wurden aus dem erhaltenen Staging-Build, der Android-Quelle
+  und dem öffentlichen 1.1.47-Release bytegenau wiederhergestellt
+  (`--verify`, `--check-docs`, Android- und Workflow-Gate grün). Beleg:
+  [Dist-Wiederherstellung](Docs/Release/v1.1.48/evidence/traces/dist_restore_1_1_48.log).
+- **Offen bis zur Veröffentlichung:** Änderungen und Tag `v1.1.48` pushen
+  (nicht erfolgt), GitHub-Tag-Lauf und `--verify-only` prüfen sowie die
   bekannten geräteabhängigen Punkte aus 1.1.47.
 
 ## Tag-Release-Workflow auf UE 5.9 umgestellt (19. Dezember 2026)

@@ -1,0 +1,36 @@
+# Dist-Wiederherstellung 1.1.48 (19. Dezember 2026)
+
+Ausgangslage: Dist fehlte zu Beginn der Doku-Pruefung.
+Quellen: Saved/StagedBuilds/Windows, C:/WS2-Android-1.1.48 und
+oeffentliches GitHub-Release v1.1.47 (WiesbadenSurvivors2-1.1.47-Windows-x64.zip).
+
+Wiederhergestellte 1.1.48-Dateien:
+ee798f5f500cc96346ff03c00fa926189b4e4b82ce86fb9ddcaa6db757bf65c7  479371638  WiesbadenSurvivors2-1.1.48.zip
+c3caef404a1144b6aeb9f5319b2077f5b86d0a3bd99dbb3c0465df40c8ce7ea3  75565049  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
+913265806b9efdbc6aa902d7e946f50972fda22aa95f6d173f245126dfbc5f85  21828121  WiesbadenSurvivors2-1.1.48-engine-extras.zip
+1b384da1c617fa6ad5df894ebd388eb946a76051cc6a755c3b9602d58d50c744  319  WiesbadenSurvivors2-1.1.48.sha256
+ee798f5f500cc96346ff03c00fa926189b4e4b82ce86fb9ddcaa6db757bf65c7  479371638  WiesbadenSurvivors2-1.1.48-Windows-x64.zip
+5d7f3628ec8a88a09fc7c64f5d6b49ff956bafeb347857118071542a85e521e3  109  WiesbadenSurvivors2-1.1.48-Windows-x64.sha256
+f512734947aaea53283eaa912d89540ba0e0fce2c45abb21e2c43a3b5fbd4786  100450487  WiesbadenSurvivors2-1.1.47-to-1.1.48-Windows-x64-delta.zip
+081eff767cfd8bc72b5daf3546153debc3f0d3eaac82293c8cc99e90f73c960e  323179191  WiesbadenSurvivors2-1.1.48-Android-arm64.apk
+bdcd9b2d1c98e58173c1310dfd02364f997befaf1fa6930f53ca2aef407159f0  111  WiesbadenSurvivors2-1.1.48-Android-arm64.apk.sha256
+875e3720bc821d23fee05885fb32cca2c8d402320a189d685a5db20bc74b3cf4  220  SHA256SUMS.txt
+
+Android-Spiegel:
+081eff767cfd8bc72b5daf3546153debc3f0d3eaac82293c8cc99e90f73c960e  323179191  Android-1.1.48/WiesbadenSurvivors2-1.1.48-Android-arm64.apk
+bdcd9b2d1c98e58173c1310dfd02364f997befaf1fa6930f53ca2aef407159f0  111  Android-1.1.48/WiesbadenSurvivors2-1.1.48-Android-arm64.sha256
+081eff767cfd8bc72b5daf3546153debc3f0d3eaac82293c8cc99e90f73c960e  323179191  Android-1.1.48/WiesbadenSurvivors2-Android-arm64.apk
+e520b5841dcfd1b286fca006a962110648518849163e90c5fba3777c42628053  104  Android-1.1.48/WiesbadenSurvivors2-Android-arm64.apk.sha256
+a3b11f064422b3e55dc23a8de538783e7241004da5c7d6b322b807b8cae6b0b1  732  Android-1.1.48/android-build-fingerprint.json
+e1fe9c79efe76eccf2e31debfc8a10aa558cc59e672d8db702c5d8ab48bc3b7d  469103  Android-1.1.48/android-build.log
+ead89f9ac8b651858c47bbf3ef0863857320f3ce7a791cdf79a2e344529e7ec3  2034  Android-1.1.48/android-package.json
+
+Gates:
+PASS  package_windows_release.py --version 1.1.48 --verify (33 Manifestdateien)
+DOC_ARTIFACTS_OK
+ANDROID_ARTIFACT_OK 1.1.48 arm64-v8a 323179191 081EFF767CFD8BC72B5DAF3546153DEBC3F0D3EAAC82293C8CC99E90F73C960E
+RELEASE_WORKFLOW_PREFLIGHT_OK
+
+Hinweis: Die ebenfalls extern entfernten 1.1.47-Dateien und 49 nicht
+oeffentliche Altdateien wurden nicht wiederhergestellt; das oeffentliche
+GitHub-Release v1.1.47 ist unveraendert.

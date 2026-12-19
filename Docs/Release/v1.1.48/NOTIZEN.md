@@ -62,8 +62,11 @@ liegen in `Dist`; 1.1.47 bleibt die zuletzt veröffentlichte Version. Version
 
 ## Noch offen bis zur Veröffentlichung
 
-- **Runner:** Für den Tag-Workflow ist kein selbstgehosteter Runner mit Label
-  `unreal-5.9` registriert.
+- **Runner:** Der selbstgehostete Runner `WS2-HP-UE59` ist registriert und
+  online (Version 2.339.1, Labels `self-hosted`, `Windows`, `X64`,
+  `unreal-5.9`, `gpu`). Er läuft in der Benutzersitzung; nach einem Neustart
+  `C:/WS2-Actions-Runner/run.cmd` starten. Ein Tag-Lauf auf dem Runner steht
+  aus.
 - **Tag und Veröffentlichung:** `v1.1.48` ist nicht angelegt oder gepusht; der
   GitHub-Lauf und der Upload stehen aus.
 - **Geräteabhängige Punkte aus 1.1.47:** LAN mit zwei echten Geräten,

@@ -124,17 +124,23 @@ Update-Simulation liefen auf `C:`.
   `check_release_workflow.py` und `git diff --check` stehen im
   [Evidence-Index](Release/v1.1.48/evidence/INDEX.md).
 
-## Offene Schritte bis zur Veröffentlichung
+## Runner und offene Schritte bis zur Veröffentlichung
 
-1. Einen registrierten selbstgehosteten Runner mit Label `unreal-5.9` und
-   `UE_ROOT` einrichten; aktuell ist kein solcher Runner registriert.
-2. Die Änderungen auf dem geprüften Commit zusammenführen und Tag `v1.1.48`
+Der selbstgehostete Runner `WS2-HP-UE59` ist seit 19. Dezember 2026
+registriert und online (Version 2.339.1, Labels `self-hosted`, `Windows`,
+`X64`, `unreal-5.9`, `gpu`, Verzeichnis `C:/WS2-Actions-Runner`). Er läuft
+in der Benutzersitzung; nach einem Neustart muss
+`C:/WS2-Actions-Runner/run.cmd` erneut gestartet werden. Ein GitHub-Tag-Lauf
+auf dem Runner ist noch nicht erfolgt. Beleg:
+[Runner-Log](Release/v1.1.48/evidence/traces/github_runner.log).
+
+1. Die Änderungen auf dem geprüften Commit zusammenführen und Tag `v1.1.48`
    pushen; der Tag-Workflow baut und veröffentlicht über
    `Tools/release_all.py` (Draft-first). Bis dahin bleiben Tag und Upload
    ausdrücklich unangetastet.
-3. Das veröffentlichte 1.1.48-Release mit `release_all.py --verify-only`
+2. Das veröffentlichte 1.1.48-Release mit `release_all.py --verify-only`
    prüfen, inklusive neun Assets und QR-Alias.
-4. Die geräteabhängigen Punkte aus 1.1.47 bleiben offen: LAN mit zwei echten
+3. Die geräteabhängigen Punkte aus 1.1.47 bleiben offen: LAN mit zwei echten
    Geräten, Leistung/Thermik am Telefon, In-App-Update auf einem physischen
    Gerät, hörbare Audio- und Barrierefreiheitsabnahme sowie Sichtprüfung am
    Telefon.
