@@ -1,3 +1,26 @@
+## Release 1.1.49 (19. Dezember 2026)
+
+Version 1.1.49 ist **veröffentlicht**. Tag `v1.1.49` zeigt auf Commit
+`5005486397d40d1050ffb9ed246165be03a6d13f`; der GitHub-Tag-Lauf `50500364269`
+baute und prüfte 1.1.49 auf Runner `WS2-HP-UE59` und veröffentlichte das
+Release am 19. Dezember 2026, 16:46:45 MEZ (`published_at=2026-12-19T15:46:45Z`),
+als öffentliches `latest` mit neun Assets. Version 1.1.49, Android-Versionscode
+66. Die unabhängige Prüfung mit
+`python Tools/release_all.py --version 1.1.49 --verify-only` meldete
+`RELEASE_ALL_OK verified published release v1.1.49` (APK-v2-Signatur,
+Prüfsummen, QR-Alias mit 323.231.311 Bytes, `releases/latest`). Der
+Veröffentlichungsschritt des Tag-Laufs endete `success`; der Lauf wurde als
+`failure` abgeschlossen, weil Runner `WS2-HP-UE59` während des nachgelagerten,
+nicht blockierenden Artifact-Uploads offline ging. Der Runner ist derzeit
+offline und muss vor dem nächsten Tag-Lauf wieder gestartet werden; das
+Workflow-Artifact des Laufs fehlt. Details,
+Größen und SHA-256-Werte stehen in
+[Docs/Release-1.1.49.md](Docs/Release-1.1.49.md) und in den
+[Release-Notizen 1.1.49](Docs/Release/v1.1.49/NOTIZEN.md). Der lokale `Dist`
+enthält weiterhin die 1.1.48-Pakete; die `DIST_ARTIFACTS`-Blöcke beschreiben
+diese. Weitere uncommittete Quelländerungen einer parallelen Sitzung an
+Evade-, HUD- und Interface-Dateien sind nicht Teil von 1.1.49.
+
 ## Release 1.1.48 (19. Dezember 2026)
 
 Version 1.1.48 ist gebaut, getaggt und **veröffentlicht**. Der lokale Lauf endete am 19. Dezember 2026 mit Exit 0 und

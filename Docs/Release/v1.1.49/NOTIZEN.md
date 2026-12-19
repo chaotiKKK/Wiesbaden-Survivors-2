@@ -8,6 +8,15 @@ Härtungen seit dem 1.1.48-Release: gepinntes Android-Signaturzertifikat,
 Download-Größenbudget, öffentliche QR-Alias-Prüfung, Testgate im Tag-Workflow
 und der LAN-Worst-Case-Checkpoint. Version 1.1.49, Android-Versionscode 66.
 
+**Veröffentlicht:** 19. Dezember 2026, 16:46:45 MEZ
+[GitHub-Release v1.1.49](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.49)
+(`latest`, neun Assets); Tag `v1.1.49` zeigt auf Commit `5005486`, der
+[Tag-Lauf 50500364269](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50500364269)
+hat das Release veröffentlicht (Veröffentlichungsschritt `success`; Lauf
+`failure`, weil Runner `WS2-HP-UE59` beim nachgelagerten Artifact-Upload offline
+ging). Größen und SHA-256-Werte stehen in
+[Docs/Release-1.1.49.md](../../Release-1.1.49.md).
+
 ## Das ist neu
 
 ### Gameplay und Gunplay

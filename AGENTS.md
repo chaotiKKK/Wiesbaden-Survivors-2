@@ -48,17 +48,23 @@ Engine: **UE 5.9** (this checkout requires 5.9). Set `UE_ROOT`/`--ue-root` to th
 installation; the current restore target and exact build steps are in
 `Docs/BUILD-UE59.md`. The `UE_5.8` reference in the historical release sections
 is not the target for this checkout. The GitHub release workflow targets
-`unreal-5.9` and verifies `Engine/Build/Build.version` is 5.9; the v1.1.48 tag
-run completed successfully on runner `WS2-HP-UE59`.
+`unreal-5.9` and verifies `Engine/Build/Build.version` is 5.9; the v1.1.49 tag
+run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
+because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.48** (`StoreVersion=65`). It was built and published by
-the tag workflow on 19 December 2026; tag `v1.1.48` points to
-`574cae2ac7c41151a5fb6ea1ec59f12a5d09c159`, and the public release is GitHub
-`latest` with nine assets. The workflow rebuilt the packages on the runner, and
-`Dist` now contains those published packages; the earlier local candidate build
-logs differ slightly. See `Docs/Release-1.1.48.md` and its evidence index. The
-`DIST_ARTIFACTS` blocks describe the current `Dist` files. The Android
-preflight gate runs the full `check_android_release.py --version 1.1.48` check.
+Current release: **1.1.49** (`StoreVersion=66`). It was built and published by
+the tag workflow on 19 December 2026 (16:46:45 CET,
+`published_at=2026-12-19T15:46:45Z`); tag `v1.1.49` points to
+`5005486397d40d1050ffb9ed246165be03a6d13f`, and the public release is GitHub
+`latest` with nine assets. The publish step ended `success`; the run conclusion
+is `failure` because `WS2-HP-UE59` went offline during the non-blocking
+`Upload release artifacts and logs` step, and the runner is offline now (the
+workflow artifact is missing). Runner `WS2-HP-UE59` built the packages; local
+`Dist` still holds the published 1.1.48 packages, so the `DIST_ARTIFACTS`
+blocks keep describing 1.1.48. See `Docs/Release-1.1.49.md` and
+`Docs/Release/v1.1.49/NOTIZEN.md` for the changes, sizes and SHA-256 values.
+The Android preflight gate checks the current version's package once a 1.1.49
+package is in local `Dist`; until then it stays inactive.
 
 ## Builds
 
@@ -354,7 +360,9 @@ E29D171D5CA8F38D1595E393BE3DAB25BF073316DEC035DD55423FA2C15290FE        319  Wie
   extracted release; `-CheckOnly` reports without changing rules.
 - Other runners: `Tools/run_lan_acceptance.py`, `Tools/run_lan_resilience.py
   --scenario all`, `Tools/run_packaged_proof.py --arena <arena>`.
-- Runner-only gaps: the GitHub release workflow ran successfully for `v1.1.48`
-  on the self-hosted `unreal-5.9` runner `WS2-HP-UE59` (labels `unreal-5.9`,
-  `gpu`); a real two-device LAN session has not been exercised in this
-  checkout. Do not claim the device session as verified.
+- Runner-only gaps: the GitHub release workflow built, verified and published
+  `v1.1.49` on the self-hosted `unreal-5.9` runner `WS2-HP-UE59` (labels
+  `unreal-5.9`, `gpu`); the runner went offline during the non-blocking
+  artifact upload, so the run conclusion is `failure`, the workflow artifact is
+  missing and the runner is offline now. A real two-device LAN session has not
+  been exercised in this checkout. Do not claim the device session as verified.

@@ -1,10 +1,10 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.48 für Windows und Android (veröffentlicht am 19. Dezember 2026).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.49 für Windows und Android (veröffentlicht am 19. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.48 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.48/WiesbadenSurvivors2-1.1.48-Windows-x64.zip)** · **[Android ARM64 1.1.48 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.48/WiesbadenSurvivors2-1.1.48-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md)
+**Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.49 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.49/WiesbadenSurvivors2-1.1.49-Windows-x64.zip)** · **[Android ARM64 1.1.49 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.49/WiesbadenSurvivors2-1.1.49-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.49](Docs/Release/v1.1.49/NOTIZEN.md)
 
-**Release 1.1.48 (veröffentlicht am 19. Dezember 2026):** Der Stand enthält den UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-, Prüfsummen- und APK-Signaturprüfung sowie den stabilen QR-APK-Alias. Am Spiel selbst ändert sich gegenüber 1.1.47 nichts. Der Tag-Lauf auf dem selbstgehosteten Runner hat 1.1.48 gebaut, geprüft und mit neun Assets veröffentlicht; `v1.1.48` ist GitHub `latest` und ersetzt 1.1.47 als zuletzt veröffentlichte Version. Die Pakete für Windows und Android, das Delta 1.1.47 → 1.1.48 und `SHA256SUMS.txt` liegen in `Dist` und entsprechen den veröffentlichten Workflow-Paketen. [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) · [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md) · [GitHub-Release 1.1.48](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.48).
+**Release 1.1.49 (veröffentlicht am 19. Dezember 2026):** Der Stand bringt die erste Ausbaustufe „Sofort spürbar“ für Gameplay und Gunplay: Flow-Meter mit Zugabe, perfektes Ausweichen mit Zeitlupe und Abklingzeit-Rückgabe, Wellen-Vorschau mit Aufträgen, Kopfgeld-Elite, Arena-Kills, Build-Leiste und Todes-Coach. Dazu kommen der gepinnte Android-Signaturschlüssel, das Download-Größenbudget, die öffentliche QR-Alias-Prüfung und der LAN-Worst-Case-Checkpoint. Der Tag-Lauf 50500364269 auf dem selbstgehosteten Runner hat 1.1.49 gebaut, in einem Draft geprüft und am 19. Dezember 2026 um 16:46:45 MEZ mit neun Assets veröffentlicht; `v1.1.49` ist GitHub `latest`. Die Pakete liegen im GitHub-Release; der lokale `Dist`-Ordner enthält weiterhin die 1.1.48-Pakete. [Release-Notizen 1.1.49](Docs/Release/v1.1.49/NOTIZEN.md) · [Docs/Release-1.1.49.md](Docs/Release-1.1.49.md) · [GitHub-Release 1.1.49](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.49).
 
 Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.47 die vollständige
 Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit mit eigenem
@@ -43,6 +43,43 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 ### Windows-Firewall für LAN
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
+
+### Release 1.1.49 (Windows und Android, veröffentlicht)
+
+Das GitHub-Release
+[v1.1.49](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.49)
+ist seit 19. Dezember 2026, 16:46:45 MEZ (`published_at=2026-12-19T15:46:45Z`),
+öffentlich und `latest`. Tag `v1.1.49` zeigt auf Commit
+`5005486397d40d1050ffb9ed246165be03a6d13f`; der
+[GitHub-Tag-Lauf 50500364269](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/actions/runs/50500364269)
+hat 1.1.49 auf dem Runner `WS2-HP-UE59` gebaut, in einem Draft geprüft und mit
+neun Assets veröffentlicht. Alle Assets sind `state=uploaded`. Der
+Veröffentlichungsschritt endete `success`; der Lauf selbst wurde als `failure`
+abgeschlossen, weil Runner `WS2-HP-UE59` während des nachgelagerten, nicht
+blockierenden Artifact-Uploads offline ging. Das Release blieb davon unberührt.
+Größen, SHA-256 und die unabhängige Prüfung stehen in
+[Docs/Release-1.1.49.md](Docs/Release-1.1.49.md):
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.49-Windows-x64.zip` | 479.403.927 | `AE1891D06DEB98A7640DE7A01E90D9B021C3316CF5B230E027F74D16139FDECF` |
+| `WiesbadenSurvivors2-1.1.49-Windows-x64.sha256` | 109 | `7B2001E18835F9148E6A18F3692F6F2FF5B8C6BDA86FCC62BE5C3B98AFAE55BE` |
+| `WiesbadenSurvivors2-1.1.49-Android-arm64.apk` | 323.231.311 | `E55B448055640C5D244743B0098EB85418C5E12983E23D70A07AA6D35F3EAAD8` |
+| `WiesbadenSurvivors2-1.1.49-Android-arm64.sha256` | 111 | `13078D2010AC02899E524FD36E4BC970C9562E97A16168123B3434876C10CC35` |
+| `WiesbadenSurvivors2-1.1.49-debug-symbols.zip` | 75.675.037 | `CA156AB2AAB1BA2F2B7DF3F8EC8243E21EB4DA31D152300343BA6BCE9A6E60D4` |
+| `WiesbadenSurvivors2-1.1.49-engine-extras.zip` | 21.828.121 | `3A06685C2884E4A545C9D745023518E97549DC7F0CE0F8F7DAEBB5C57555F6C4` |
+| `WiesbadenSurvivors2-Android-arm64.apk` (QR-Alias) | 323.231.311 | `E55B448055640C5D244743B0098EB85418C5E12983E23D70A07AA6D35F3EAAD8` |
+| `WiesbadenSurvivors2-1.1.48-to-1.1.49-Windows-x64-delta.zip` | 101.969.205 | `4E8343BB428AC883514D3D6DA1FC80FC6044D32317585E59E700AF077B4E81BA` |
+| `SHA256SUMS.txt` | 220 | `52B31A2E2F494AAE439DA61B311B09302ED1E2268391DD46C03D804C487B55FB` |
+
+Die Android-APK hat Versionscode 66, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36, ABI arm64-v8a und eine gültige APK-v2-Signatur mit dem
+gepinnten Zertifikat `34ee8756…a1c9`. Der QR-Download-Alias
+`releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk` liefert
+dieselbe APK (HTTP 200, 323.231.311 Bytes). Der lokale `Dist` auf diesem
+Rechner enthält weiterhin die veröffentlichten 1.1.48-Pakete; die
+`DIST_ARTIFACTS`-Blöcke in `README.md`, `AGENTS.md` und
+`Docs/LAN_VALIDATION_RUNBOOK.md` beschreiben deshalb 1.1.48.
 
 ### Release 1.1.48 (Windows und Android, veröffentlicht)
 
