@@ -572,6 +572,12 @@ bool FWS2OptionsEffectDensityTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("evade duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::PerfectEvade), 55);
 	TestEqual(TEXT("ability duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::Ability), 45);
 	TestEqual(TEXT("level-up duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::LevelUp), 65);
+	TestEqual(TEXT("flow-ready duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::FlowReady), 60);
+	TestEqual(TEXT("zugabe-spent duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::ZugabeSpent), 50);
+	TestEqual(TEXT("bresche-break duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::BrescheBreak), 45);
+	TestEqual(TEXT("flow-ready name"), FString(WS2Haptics::EventName(WS2Haptics::EEvent::FlowReady)), FString(TEXT("flow_ready")));
+	TestEqual(TEXT("zugabe-spent name"), FString(WS2Haptics::EventName(WS2Haptics::EEvent::ZugabeSpent)), FString(TEXT("zugabe_spent")));
+	TestEqual(TEXT("bresche-break name"), FString(WS2Haptics::EventName(WS2Haptics::EEvent::BrescheBreak)), FString(TEXT("bresche_break")));
 	TestFalse(TEXT("toggle reports off"), WS2Haptics::Toggle());
 	TestFalse(TEXT("live switch is off"), WS2Haptics::IsEnabled());
 	bool bStoredHaptics = true;

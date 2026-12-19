@@ -30,6 +30,8 @@
 #include "WS2GameMode.h"
 #include "WS2EvadeFeel.h"
 #include "WS2StageOneFeel.h"
+#include "WS2Haptics.h"
+#include "WS2PlayerController.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
@@ -1569,7 +1571,15 @@ void AWS2PlayerPawn::RegisterFlowKill(bool bElite, bool bBoss)
 	FlowProgress = Flow.Progress;
 	if (NewStage > OldStage)
 	{
-		MulticastPlaySfx(static_cast<uint8>(NewStage >= WS2StageOne::MaxFlowStage ? WS2Audio::ESfx::LevelUp : WS2Audio::ESfx::Pickup), GetActorLocation());
+		const bool bZugabeReady = NewStage >= WS2StageOne::MaxFlowStage;
+		MulticastPlaySfx(static_cast<uint8>(bZugabeReady ? WS2Audio::ESfx::ZugabeReady : WS2Audio::ESfx::FlowStageUp), GetActorLocation());
+		if (bZugabeReady)
+		{
+			if (AWS2PlayerController* PC = Cast<AWS2PlayerController>(GetController()))
+			{
+				PC->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::FlowReady));
+			}
+		}
 	}
 	if (NewStage > OldStage || FlowStage == 0)
 	{
@@ -1585,6 +1595,7 @@ bool AWS2PlayerPawn::ConsumeFlowZugabe()
 		return false;
 	}
 	ResetFlowState();
+	MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::ZugabeSpent), GetActorLocation());
 	WS2PackageTrace::Write(TEXT("FLOW ZUGABE consumed cooldown=0"));
 	ForceNetUpdate();
 	return true;

@@ -83,7 +83,19 @@ namespace WS2Audio
 		WeaponLeonidasSchaumfaecher,
 		WeaponDavidGoliathschleuder,
 		WeaponPetraRuestungsbrecher,
-		SecondaryReady
+		SecondaryReady,
+		FlowStageUp,
+		ZugabeReady,
+		ZugabeSpent,
+		ContractChosen,
+		ContractFulfilled,
+		ContractFailed,
+		BountySpawn,
+		BountyKill,
+		BountyMiss,
+		ArenaKill,
+		BrescheBreak,
+		BrescheShatter
 	};
 
 	constexpr bool IsBossDefeatCue(ESfx Sfx)
@@ -94,6 +106,18 @@ namespace WS2Audio
 	constexpr bool IsCoverImpactCue(ESfx Sfx)
 	{
 		return Sfx == ESfx::CoverRicochet || Sfx == ESfx::CoverSplash;
+	}
+
+	/**
+	 * Picks the single extra kill highlight cue. ESfx::Kill means "no extra cue";
+	 * the regular Kill cue still plays from the crowd.
+	 */
+	constexpr ESfx KillHighlightCue(bool bContractFulfilled, bool bBountyKilled, bool bArenaKill, bool bBountyFailed)
+	{
+		return bContractFulfilled ? ESfx::ContractFulfilled
+			: (bBountyKilled ? ESfx::BountyKill
+			: (bArenaKill ? ESfx::ArenaKill
+			: (bBountyFailed ? ESfx::BountyMiss : ESfx::Kill)));
 	}
 
 	/** Edge detector for the HUD secondary-weapon ready cue. */

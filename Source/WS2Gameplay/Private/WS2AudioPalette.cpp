@@ -74,6 +74,18 @@ namespace WS2Audio::Palette
 			case ESfx::WeaponDart:      return { 0.104f, 0.38f };
 			case ESfx::CoverRicochet:   return { 0.116f, 0.41f };
 			case ESfx::CoverSplash:     return { 0.190f, 0.43f };
+			case ESfx::FlowStageUp:      return { 0.200f, 0.52f };
+			case ESfx::ZugabeReady:      return { 0.540f, 0.68f };
+			case ESfx::ZugabeSpent:      return { 0.360f, 0.62f };
+			case ESfx::ContractChosen:   return { 0.230f, 0.48f };
+			case ESfx::ContractFulfilled: return { 0.480f, 0.64f };
+			case ESfx::ContractFailed:   return { 0.340f, 0.48f };
+			case ESfx::BountySpawn:      return { 0.440f, 0.66f };
+			case ESfx::BountyKill:       return { 0.380f, 0.64f };
+			case ESfx::BountyMiss:       return { 0.300f, 0.42f };
+			case ESfx::ArenaKill:        return { 0.360f, 0.62f };
+			case ESfx::BrescheBreak:     return { 0.320f, 0.70f };
+			case ESfx::BrescheShatter:   return { 0.480f, 0.74f };
 			default:                  return { 0.f, 0.f };
 			}
 		}
@@ -375,6 +387,75 @@ namespace WS2Audio::Palette
 					+ 0.17f * Strike(SecondDrop, 0.0021f, 135.f) * Sine(SecondDrop, 1130.f, Pitch, -4700.f)
 					+ 0.12f * Strike(LastDrop, 0.0016f, 155.f) * (Sine(LastDrop, 869.f, Pitch, 2900.f) + 0.40f * Noise.Air);
 			}
+			case ESfx::FlowStageUp:
+				// Rising two-note forge ping for the next Flow stage.
+				return 0.62f * Bell(T, 659.25f, Pitch, 30.f)
+					+ 0.56f * Bell(T - 0.045f, 880.f, Pitch, 28.f)
+					+ 0.20f * Strike(T, 0.002f, 95.f) * Noise.Air;
+			case ESfx::ZugabeReady:
+				// Bright four-note arpeggio over a warm swell: the Zugabe is armed.
+				return 0.62f * Bell(T, 523.25f, Pitch, 17.f) + 0.56f * Bell(T - 0.07f, 659.25f, Pitch, 16.f)
+					+ 0.60f * Bell(T - 0.14f, 783.99f, Pitch, 15.f) + 0.72f * Bell(T - 0.22f, 1046.50f, Pitch, 12.f)
+					+ Strike(T, 0.02f, 11.f) * (0.60f * Sine(T, 65.f, Pitch, -38.f) + 0.34f * Sine(T, 131.f, Pitch, -72.f))
+					+ 0.25f * Strike(T - 0.22f, 0.003f, 70.f) * Noise.Air;
+			case ESfx::ZugabeSpent:
+				// Falling power sweep with a bright impact tick: the Zugabe is spent.
+				return Strike(T, 0.008f, 12.f) * (0.82f * Sine(T, 196.f, Pitch, -1460.f) + 0.34f * Noise.Low)
+					+ 0.48f * Bell(T - 0.05f, 1174.66f, Pitch, 28.f)
+					+ 0.38f * Strike(T - 0.03f, 0.004f, 34.f) * Noise.Band;
+			case ESfx::ContractChosen:
+			{
+				// Two-part wax seal stamp with a quiet confirmation ping.
+				const float Stamp = T - 0.018f;
+				return Strike(T, 0.004f, 62.f) * (0.76f * Noise.Low + 0.42f * Sine(T, 128.f, Pitch, -240.f))
+					+ Strike(Stamp, 0.0025f, 74.f) * (0.66f * Noise.Band + 0.46f * Sine(Stamp, 412.f, Pitch, -820.f))
+					+ 0.30f * Bell(T - 0.085f, 987.77f, Pitch, 38.f);
+			}
+			case ESfx::ContractFulfilled:
+				// Rising major arpeggio: the wave contract paid out.
+				return 0.62f * Bell(T, 587.33f, Pitch, 16.f) + 0.64f * Bell(T - 0.08f, 739.99f, Pitch, 15.f)
+					+ 0.70f * Bell(T - 0.17f, 880.f, Pitch, 13.f) + 0.66f * Bell(T - 0.255f, 1174.66f, Pitch, 12.f)
+					+ 0.24f * Strike(T - 0.255f, 0.002f, 120.f) * Noise.Air;
+			case ESfx::ContractFailed:
+				// Dark, low minor fall: the contract is lost.
+				return 0.62f * Bell(T, 233.08f, Pitch, 22.f) + 0.54f * Bell(T - 0.11f, 185.f, Pitch, 20.f)
+					+ 0.28f * Strike(T, 0.004f, 58.f) * (Noise.Low + 0.30f * Sine(T, 98.f, Pitch, -170.f));
+			case ESfx::BountySpawn:
+				// Two-claxon alert with a low boom under it.
+				return 0.86f * AlarmPulse(T, 277.18f, Pitch, 0.17f, Noise)
+					+ 0.74f * AlarmPulse(T - 0.20f, 293.66f, Pitch, 0.20f, Noise)
+					+ Strike(T, 0.02f, 8.5f) * (0.48f * Sine(T, 73.42f, Pitch, -30.f) + 0.26f * Noise.Low);
+			case ESfx::BountyKill:
+				// Quick bright bounty chime with a small low thump.
+				return 0.62f * Bell(T, 1318.51f, Pitch, 24.f) + 0.50f * Bell(T - 0.048f, 1760.f, Pitch, 26.f)
+					+ 0.40f * Bell(T - 0.096f, 2093.f, Pitch, 30.f) + 0.34f * Strike(T, 0.002f, 90.f) * Noise.Air
+					+ 0.24f * Strike(T - 0.15f, 0.006f, 24.f) * (0.50f * Noise.Low + 0.36f * Sine(T - 0.15f, 196.f, Pitch, -400.f));
+			case ESfx::BountyMiss:
+				// Dropping two-tone sigh: the bounty escaped.
+				return 0.64f * Sine(T, 246.94f, Pitch, -180.f) * Strike(T - 0.02f, 0.02f, 12.f)
+					+ 0.54f * Sine(T - 0.13f, 185.f, Pitch, -130.f) * Strike(T - 0.13f, 0.02f, 14.f)
+					+ 0.18f * Strike(T, 0.01f, 44.f) * Noise.Low;
+			case ESfx::ArenaKill:
+				// Heavy arena slam with shard-like metallic ticks.
+				return Strike(T, 0.0025f, 34.f) * (0.94f * Noise.Low + 0.58f * Noise.Band + 0.42f * Sine(T, 92.f, Pitch, -310.f))
+					+ Strike(T - 0.032f, 0.002f, 70.f) * (0.52f * Noise.Air + 0.34f * Noise.Band)
+					+ 0.48f * Bell(T - 0.11f, 1479.98f, Pitch, 32.f) + 0.38f * Bell(T - 0.16f, 1975.53f, Pitch, 34.f);
+			case ESfx::BrescheBreak:
+			{
+				// Sharp crack: crystal snap over a short low thump.
+				const float Crack = T - 0.012f;
+				return Strike(T, 0.0012f, 82.f) * (0.96f * Noise.Air + 0.62f * Noise.Band)
+					+ Strike(T, 0.002f, 38.f) * (0.86f * Sine(T, 154.f, Pitch, -960.f) + 0.50f * Noise.Low)
+					+ 0.66f * Bell(Crack, 1870.f, Pitch, 34.f) + 0.50f * Bell(T - 0.034f, 2670.f, Pitch, 48.f)
+					+ 0.30f * Strike(T - 0.058f, 0.002f, 96.f) * Noise.Band;
+			}
+			case ESfx::BrescheShatter:
+				// Guard shatters into a bright cascade of falling shards.
+				return Strike(T, 0.0018f, 48.f) * (1.02f * Noise.Air + 0.68f * Noise.Band + 0.44f * Noise.Low)
+					+ Strike(T, 0.003f, 13.f) * (0.76f * Sine(T, 87.f, Pitch, -390.f) + 0.36f * Noise.Low)
+					+ 0.62f * Bell(T - 0.022f, 2140.f, Pitch, 30.f) + 0.52f * Bell(T - 0.055f, 2875.f, Pitch, 38.f)
+					+ 0.46f * Bell(T - 0.092f, 3580.f, Pitch, 46.f) + 0.38f * Bell(T - 0.14f, 4320.f, Pitch, 52.f)
+					+ 0.34f * Strike(T - 0.06f, 0.002f, 88.f) * (Noise.Air + 0.5f * Noise.Band);
 			default:
 				return 0.f;
 			}

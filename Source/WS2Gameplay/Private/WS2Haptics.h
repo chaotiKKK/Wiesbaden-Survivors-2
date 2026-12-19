@@ -14,6 +14,9 @@ namespace WS2Haptics
 		PerfectEvade,
 		Ability,
 		LevelUp,
+		FlowReady,
+		ZugabeSpent,
+		BrescheBreak,
 		Count
 	};
 

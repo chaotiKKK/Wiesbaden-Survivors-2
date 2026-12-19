@@ -191,6 +191,18 @@ namespace
 		case WS2Audio::ESfx::WeaponDavidGoliathschleuder: return TEXT("weapon_david_goliathschleuder");
 		case WS2Audio::ESfx::WeaponPetraRuestungsbrecher: return TEXT("weapon_petra_ruestungsbrecher");
 		case WS2Audio::ESfx::SecondaryReady: return TEXT("secondary_ready");
+		case WS2Audio::ESfx::FlowStageUp: return TEXT("flow_stage_up");
+		case WS2Audio::ESfx::ZugabeReady: return TEXT("zugabe_ready");
+		case WS2Audio::ESfx::ZugabeSpent: return TEXT("zugabe_spent");
+		case WS2Audio::ESfx::ContractChosen: return TEXT("contract_chosen");
+		case WS2Audio::ESfx::ContractFulfilled: return TEXT("contract_fulfilled");
+		case WS2Audio::ESfx::ContractFailed: return TEXT("contract_failed");
+		case WS2Audio::ESfx::BountySpawn: return TEXT("bounty_spawn");
+		case WS2Audio::ESfx::BountyKill: return TEXT("bounty_kill");
+		case WS2Audio::ESfx::BountyMiss: return TEXT("bounty_miss");
+		case WS2Audio::ESfx::ArenaKill: return TEXT("arena_kill");
+		case WS2Audio::ESfx::BrescheBreak: return TEXT("bresche_break");
+		case WS2Audio::ESfx::BrescheShatter: return TEXT("bresche_shatter");
 
 		default: return TEXT("unknown");
 		}

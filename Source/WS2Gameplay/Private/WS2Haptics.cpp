@@ -120,6 +120,9 @@ int32 WS2Haptics::DurationMs(EEvent Event)
 	case EEvent::PerfectEvade: return 55;
 	case EEvent::Ability: return 45;
 	case EEvent::LevelUp: return 65;
+	case EEvent::FlowReady: return 60;
+	case EEvent::ZugabeSpent: return 50;
+	case EEvent::BrescheBreak: return 45;
 	default: return 35;
 	}
 }
@@ -132,6 +135,9 @@ const TCHAR* WS2Haptics::EventName(EEvent Event)
 	case EEvent::PerfectEvade: return TEXT("perfect_evade");
 	case EEvent::Ability: return TEXT("ability");
 	case EEvent::LevelUp: return TEXT("level_up");
+	case EEvent::FlowReady: return TEXT("flow_ready");
+	case EEvent::ZugabeSpent: return TEXT("zugabe_spent");
+	case EEvent::BrescheBreak: return TEXT("bresche_break");
 	default: return TEXT("unknown");
 	}
 }

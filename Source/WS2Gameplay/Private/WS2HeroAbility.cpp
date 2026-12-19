@@ -616,7 +616,9 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	WS2PackageTrace::Write(Marker);
 	if (AWS2PlayerController* PC = Cast<AWS2PlayerController>(GetController()))
 	{
-		PC->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::Ability));
+		// One pulse per cast: spending the Zugabe replaces the regular ability pulse
+		// instead of being dropped by the 120 ms shared haptic gap.
+		PC->ClientHaptic(static_cast<uint8>(bUsedZugabe ? WS2Haptics::EEvent::ZugabeSpent : WS2Haptics::EEvent::Ability));
 	}
 	return true;
 }

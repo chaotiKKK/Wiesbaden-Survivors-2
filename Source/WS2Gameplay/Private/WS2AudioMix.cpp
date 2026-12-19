@@ -108,6 +108,18 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::PerfectEvade:  return {EBus::Feedback, 1.5f, 0.180, 74.f};
 	case ESfx::Pickup:        return {EBus::Feedback,-6.f, 0.100, 37.f};
 	case ESfx::SecondaryReady: return {EBus::Feedback,-7.f, 0.350, 38.f};
+	case ESfx::FlowStageUp:    return {EBus::Feedback,-2.f, 0.160, 58.f};
+	case ESfx::ZugabeReady:    return {EBus::Feedback, 0.5f, 0.200, 80.f};
+	case ESfx::ZugabeSpent:    return {EBus::Feedback,-0.5f, 0.200, 71.f};
+	case ESfx::ContractChosen: return {EBus::Feedback,-3.f, 0.150, 45.f};
+	case ESfx::ContractFulfilled: return {EBus::Feedback, 0.5f, 0.200, 78.f};
+	case ESfx::ContractFailed: return {EBus::Feedback,-2.5f, 0.200, 47.f};
+	case ESfx::BountySpawn:    return {EBus::Alert,   2.f, 0.200, 86.f, 0.25};
+	case ESfx::BountyKill:     return {EBus::Feedback, 0.5f, 0.150, 79.f};
+	case ESfx::BountyMiss:     return {EBus::Feedback,-2.f, 0.200, 49.f};
+	case ESfx::ArenaKill:      return {EBus::Feedback, 0.5f, 0.075, 73.f};
+	case ESfx::BrescheBreak:   return {EBus::Feedback, 0.f, 0.085, 60.f};
+	case ESfx::BrescheShatter: return {EBus::Feedback, 1.f, 0.120, 74.f};
 	case ESfx::LevelUp:       return {EBus::Feedback,-1.f, 0.180, 64.f};
 	case ESfx::Wave:          return {EBus::Feedback,-2.f, 0.200, 52.f};
 	case ESfx::Shop:          return {EBus::Feedback,-3.f, 0.125, 45.f};
@@ -519,7 +531,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2AudioCoverageTest, "WS2.Audio.FullCoverage"
 bool FWS2AudioCoverageTest::RunTest(const FString& Parameters)
 {
 	using namespace WS2Audio;
-	const int32 CueCount = static_cast<int32>(ESfx::SecondaryReady) + 1;
+	const int32 CueCount = static_cast<int32>(ESfx::BrescheShatter) + 1;
 	TestTrue(TEXT("The cue palette covers every registered SFX"), CueCount >= 70);
 	for (int32 RawCue = 0; RawCue < CueCount; ++RawCue)
 	{

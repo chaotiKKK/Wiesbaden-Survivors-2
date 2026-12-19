@@ -31,6 +31,7 @@
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2HitMarkerPlacement.h"
+#include "WS2Haptics.h"
 #include "WS2ImpactAudio.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerController.h"
@@ -64,6 +65,7 @@ namespace
 	constexpr uint8 EnemyStatusSlow = 1u << 2;
 	constexpr uint8 EnemyStatusMark = 1u << 3;
 	constexpr uint8 EnemyStatusStun = 1u << 4;
+	constexpr uint8 EnemyStatusBrittle = 1u << 5;
 
 	uint8 EnemyStatusFlags(const AWS2Crowd::FEnemy& Enemy)
 	{
@@ -83,6 +85,10 @@ namespace
 		if (Enemy.AbilityStunTime > 0.f || Enemy.ShockTime > 0.f)
 		{
 			Flags |= EnemyStatusStun;
+		}
+		if (Enemy.Bresche.BrittleTime > 0.f)
+		{
+			Flags |= EnemyStatusBrittle;
 		}
 		return Flags;
 	}
@@ -1538,6 +1544,7 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	}
 	Enemy.bElite = bElite || bBounty || Def.Id.Contains(TEXT("elite")) || Def.Id.Contains(TEXT("juggernaut"));
 	Enemy.bBounty = bBounty;
+	WS2CombatDepth::InitBresche(Enemy.Bresche, WS2CombatDepth::BrescheThreshold(Enemy.MaxHp, Enemy.bElite, Enemy.bBoss));
 	Enemy.FireTimer = Rng.Range(0.6f, 1.8f);
 	Enemy.AbilityTimer = Rng.Range(1.5f, 3.5f);
 	Enemy.ChargeCooldown = Rng.Range(1.0f, 2.5f);
@@ -1603,6 +1610,7 @@ int32 AWS2Crowd::SpawnBoss(const WS2::FBossDef& Def, const FVector2D& Position, 
 	Enemy.bBoss = true;
 	Enemy.MaxHp = FMath::Max(1.f, Def.Hp * FMath::Max(0.001f, HpScale));
 	Enemy.Hp = Enemy.MaxHp;
+	WS2CombatDepth::InitBresche(Enemy.Bresche, WS2CombatDepth::BrescheThreshold(Enemy.MaxHp, true, true));
 	Enemy.Radius = Def.Radius;
 	Enemy.Speed = Def.Speed;
 	Enemy.Damage = Def.Dmg * DamageScale;
@@ -3176,6 +3184,10 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			continue;
 		}
+		if (Enemy.BrescheFeedback > 0.f)
+		{
+			WS2StatusGlyphs::TickPressurePulse(Enemy.BrescheFeedback, Dt);
+		}
 		AWS2PlayerPawn* TargetPlayer = NearestPlayer(Enemy.Pos);
 		if (!TargetPlayer)
 		{
@@ -3196,6 +3208,7 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		{
 			Enemy.AbilityMarkTime = FMath::Max(0.f, Enemy.AbilityMarkTime - Dt);
 		}
+		WS2CombatDepth::TickBresche(Enemy.Bresche, Dt);
 		const bool bAbilityStunned = Enemy.AbilityStunTime > 0.f;
 		if (bAbilityStunned)
 		{
@@ -4999,6 +5012,46 @@ float AWS2Crowd::MitigateEnemyDamage(float Damage, float Armor, float ArmorPierc
 	return FMath::Max(Floor, Damage - EffectiveArmor * ArmorMitigationPerPoint);
 }
 
+void AWS2Crowd::BreakBresche(int32 Index, AWS2PlayerPawn* Shooter, bool bFromShatter)
+{
+	if (!Enemies.IsValidIndex(Index))
+	{
+		return;
+	}
+	FEnemy& Enemy = Enemies[Index];
+	if (!Enemy.bAlive || Enemy.Bresche.BrittleTime <= 0.f)
+	{
+		return;
+	}
+	const bool bBoss = Enemy.bBoss;
+	if (!bBoss)
+	{
+		const float Stun = bFromShatter ? WS2CombatDepth::ShatterStunSeconds : WS2CombatDepth::BreakStunSeconds;
+		Enemy.AbilityStunTime = FMath::Max(Enemy.AbilityStunTime, Stun);
+	}
+	if (!bFromShatter)
+	{
+		const int32 ShooterId = Shooter && Shooter->GetPlayerState() ? Shooter->GetPlayerState()->GetPlayerId() : -1;
+		PendingCameraImpact.Offer(EWS2CameraImpactKind::Critical, Enemy.Pos, ShooterId);
+		PendingHitStop = FMath::Max(PendingHitStop, WS2CombatFeel::HitStopSeconds(WS2CombatFeel::EHitWeight::Critical));
+		if (AWS2PlayerController* PC = Shooter ? Cast<AWS2PlayerController>(Shooter->GetController()) : nullptr)
+		{
+			PC->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::BrescheBreak));
+		}
+	}
+	if (Arena)
+	{
+		const FVector2D World = Arena->ArenaToWorld(Enemy.Pos);
+		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::BrescheBreak), FVector(World.X, World.Y, 0.f));
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ws2combattrace")))
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("BRESCHE BREAK enemy=%d boss=%d elite=%d hp=%.1f brittle=%.2f splash=%d"),
+			Index, bBoss ? 1 : 0, Enemy.bElite ? 1 : 0, Enemy.Hp, Enemy.Bresche.BrittleTime, bFromShatter ? 1 : 0));
+	}
+}
+
 float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVector2D& Dir, float Knockback,
 	const FString& Element, float SlowTime, float BurnDps, float StunTime, float ArmorPierce, bool bPeriodic,
 	EWS2WeaponStyle Style, const FProjectile* Projectile, AWS2PlayerPawn* Shooter, bool bEmitContact,
@@ -5018,6 +5071,10 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	{
 		return 0.f;
 	}
+	if (Enemy.Bresche.Threshold <= 0.f)
+	{
+		WS2CombatDepth::InitBresche(Enemy.Bresche, WS2CombatDepth::BrescheThreshold(Enemy.MaxHp, Enemy.bElite || Enemy.bBounty, Enemy.bBoss));
+	}
 
 	float Remaining = FMath::Max(0.f, Damage);
 	float Absorbed = 0.f;
@@ -5035,7 +5092,8 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 
 	const float Mitigated = MitigateEnemyDamage(Remaining, Enemy.Armor, ArmorPierce);
 	const float MarkMultiplier = Enemy.AbilityMarkTime > 0.f ? 1.f + Enemy.AbilityMarkBonus : 1.f;
-	float Applied = Mitigated * MarkMultiplier;
+	const float BrescheMultiplier = WS2CombatDepth::DamageMultiplierFor(Enemy.Bresche.IsBrittle());
+	float Applied = Mitigated * MarkMultiplier * BrescheMultiplier;
 	if (Enemy.BossAddAI != TEXT("guardian"))
 	{
 		// A living guardian add shields nearby adds and the boss with a damage aura.
@@ -5077,6 +5135,19 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 			{
 				Targets->Add(Index);
 			}
+		}
+	}
+	if (!bPeriodic && Damage > 0.f && RemovedHp > 0.f && Shooter)
+	{
+		// Only HP actually removed builds pressure: no shield absorption, no overkill.
+		const float PressureBefore = Enemy.Bresche.Pressure;
+		if (WS2CombatDepth::AddPressure(Enemy.Bresche, RemovedHp, bCrit))
+		{
+			BreakBresche(Index, Shooter, false);
+		}
+		else if (Enemy.Bresche.Pressure > PressureBefore)
+		{
+			Enemy.BrescheFeedback = WS2StatusGlyphs::PressurePulseSeconds;
 		}
 	}
 	// Periodic ticks (burn) stay silent. Sustained LaserOrbit slices run with
@@ -5264,6 +5335,8 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 	{
 		FinishWaveApproachOnDeath(Index, Enemy.Life);
 	}
+	const bool bBrittleShatter = Shooter != nullptr && !bArenaHazard && !Enemy.bBoss && Enemy.Bresche.BrittleTime > 0.f;
+	const FVector2D ShatterPos = Enemy.Pos;
 	CancelBossWarning(Enemy, TEXT("death"));
 	CancelEnemyMelee(Enemy, TEXT("death"));
 	CancelEnemyShooter(Enemy, TEXT("death"));
@@ -5357,6 +5430,50 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 			Shooter && Shooter->GetPlayerState() ? Shooter->GetPlayerState()->GetPlayerId() : -1);
 	}
 
+	if (bBrittleShatter)
+	{
+		const float RadiusSq = FMath::Square(WS2CombatDepth::ShatterRadius);
+		int32 Splashed = 0;
+		int32 NeighborBreaks = 0;
+		for (int32 OtherIndex = 0; OtherIndex < Enemies.Num(); ++OtherIndex)
+		{
+			if (OtherIndex == Index)
+			{
+				continue;
+			}
+			FEnemy& Other = Enemies[OtherIndex];
+			if (!Other.bAlive || Other.bBoss || FVector2D::DistSquared(Other.Pos, ShatterPos) > RadiusSq)
+			{
+				continue;
+			}
+			if (Other.Bresche.Threshold <= 0.f)
+			{
+				WS2CombatDepth::InitBresche(Other.Bresche, WS2CombatDepth::BrescheThreshold(Other.MaxHp, Other.bElite || Other.bBounty, false));
+			}
+			const float PressureBefore = Other.Bresche.Pressure;
+			++Splashed;
+			if (WS2CombatDepth::AddShatterPressure(Other.Bresche))
+			{
+				BreakBresche(OtherIndex, Shooter, true);
+				++NeighborBreaks;
+			}
+			else if (Other.Bresche.Pressure > PressureBefore)
+			{
+				Other.BrescheFeedback = WS2StatusGlyphs::PressurePulseSeconds;
+			}
+		}
+		if (Arena)
+		{
+			const FVector2D ShatterWorld = Arena->ArenaToWorld(ShatterPos);
+			MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::BrescheShatter), FVector(ShatterWorld.X, ShatterWorld.Y, 0.f));
+		}
+		PendingHitStop = FMath::Max(PendingHitStop, WS2CombatFeel::HitStopSeconds(WS2CombatFeel::EHitWeight::EliteKill));
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2combattrace")))
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("BRESCHE SHATTER enemy=%d splashed=%d breaks=%d radius=%.0f"),
+				Index, Splashed, NeighborBreaks, WS2CombatDepth::ShatterRadius));
+		}
+	}
 	if (GameMode)
 	{
 		GameMode->AddKill(Def.Xp);
@@ -6127,25 +6244,28 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 	}
 	bEnemyStatusMeshesReady = true;
 	// Strong saturated colours for the floor ring; paler tints for the sparks.
-	const FLinearColor RingColors[5] = {
+	const FLinearColor RingColors[WS2StatusGlyphs::StatusCount] = {
 		FLinearColor(0.16f, 0.90f, 0.08f), // poison
 		FLinearColor(1.00f, 0.24f, 0.03f), // burn
 		FLinearColor(0.10f, 0.50f, 1.00f), // slow
 		FLinearColor(1.00f, 0.08f, 0.24f), // mark
-		FLinearColor(1.00f, 0.74f, 0.06f)}; // stun
-	const FLinearColor SparkColors[5] = {
+		FLinearColor(1.00f, 0.74f, 0.06f), // stun
+		FLinearColor(0.90f, 0.82f, 1.00f)}; // brittle
+	const FLinearColor SparkColors[WS2StatusGlyphs::StatusCount] = {
 		FLinearColor(0.80f, 1.00f, 0.34f),
 		FLinearColor(1.00f, 0.76f, 0.24f),
 		FLinearColor(0.58f, 0.88f, 1.00f),
 		FLinearColor(1.00f, 0.62f, 0.72f),
-		FLinearColor(1.00f, 0.97f, 0.66f)};
+		FLinearColor(1.00f, 0.97f, 0.66f),
+		FLinearColor(0.92f, 0.90f, 1.00f)};
 	// Brighter fixed glyphs: the silhouette carries the meaning, the colour helps.
-	const FLinearColor GlyphColors[5] = {
+	const FLinearColor GlyphColors[WS2StatusGlyphs::StatusCount] = {
 		FLinearColor(0.66f, 1.00f, 0.52f),
 		FLinearColor(1.00f, 0.62f, 0.32f),
 		FLinearColor(0.62f, 0.86f, 1.00f),
 		FLinearColor(1.00f, 0.56f, 0.68f),
-		FLinearColor(1.00f, 0.92f, 0.58f)};
+		FLinearColor(1.00f, 0.92f, 0.58f),
+		FLinearColor(0.94f, 0.94f, 1.00f)};
 	const auto CreateLayer = [this, Material](UStaticMesh* Shape, const FLinearColor& Color)
 	{
 		UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
@@ -6166,12 +6286,16 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 		Mesh->RegisterComponent();
 		return Mesh;
 	};
-	for (int32 Type = 0; Type < 5; ++Type)
+	for (int32 Type = 0; Type < WS2StatusGlyphs::StatusCount; ++Type)
 	{
 		EnemyStatusRingLayers.Add(CreateLayer(Cube, RingColors[Type]));
 		EnemyStatusSparkLayers.Add(CreateLayer(Sphere, SparkColors[Type]));
 		EnemyStatusGlyphLayers.Add(CreateLayer(Cube, GlyphColors[Type]));
 	}
+	// Bresche pressure ring: dark capacity track, warm amber fill, pale gain sparks.
+	BrescheTrackLayer = CreateLayer(Cube, FLinearColor(0.20f, 0.24f, 0.30f));
+	BrescheFillLayer = CreateLayer(Cube, FLinearColor(1.00f, 0.70f, 0.22f));
+	BreschePulseLayer = CreateLayer(Sphere, FLinearColor(1.00f, 0.94f, 0.70f));
 	// Bulwark shield wall: same cube/sphere instanced layers as the status rings.
 	BossShieldLayers.Reset();
 	BossShieldLayers.Add(CreateLayer(Cube, FLinearColor(0.05f, 0.14f, 0.30f)));
@@ -6180,17 +6304,89 @@ void AWS2Crowd::EnsureEnemyStatusMeshes()
 	BossShieldLayers.Add(CreateLayer(Sphere, FLinearColor(0.86f, 0.98f, 1.00f)));
 }
 
+void AWS2Crowd::DrawBreschePressure(const FVector2D& World, float Radius, uint8 StatusFlags, float Fraction, float Pulse)
+{
+	// The brittle status ring replaces the pressure ring in the same moment the
+	// guard breaks (pressure resets, bit 32 becomes visible).
+	if (Fraction <= 0.f || (StatusFlags & EnemyStatusBrittle) || !GetWorld()
+		|| !BrescheTrackLayer || !BrescheFillLayer || !BreschePulseLayer)
+	{
+		return;
+	}
+	constexpr double StartAngle = UE_DOUBLE_PI; // Screen-up at 12 o'clock; fill grows clockwise.
+	const double Step = 2.0 * UE_DOUBLE_PI / WS2StatusGlyphs::PressureRingSegments;
+	constexpr double TrackBarScale = 0.78;
+	constexpr double FillBarScale = 0.88;
+	constexpr double FillWidthScale = 1.30;
+	constexpr double TipOffset = 0.4;
+	// Shared layout with the status ring: inner lane with a fixed gap, so the
+	// two bands never overlap at any body radius.
+	const WS2StatusGlyphs::FPressureRingLayout Layout = WS2StatusGlyphs::PressureRingLayout(Radius);
+	const double R = Layout.PressureRadius;
+	const double Thick = Layout.PressureThickness;
+	const double Arc = 2.0 * UE_DOUBLE_PI * R / WS2StatusGlyphs::PressureRingSegments;
+	const auto AddBar = [&](UInstancedStaticMeshComponent* Layer, double Angle, double LengthScale, double Width, double Z)
+	{
+		const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
+		const FVector2D Pos = World + Dir * R;
+		EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(
+			FRotator(0.0, FMath::RadiansToDegrees(Angle) + 90.0, 0.0),
+			FVector(Pos.X, Pos.Y, Z), FVector(Arc * LengthScale / 100.0, Width / 100.0, 0.035)));
+	};
+	for (int32 Segment = 0; Segment < WS2StatusGlyphs::PressureRingSegments; ++Segment)
+	{
+		AddBar(BrescheTrackLayer, StartAngle + (Segment + 0.5) * Step, TrackBarScale, Thick, 3.6);
+	}
+	const float Fill = FMath::Clamp(Fraction, 0.f, 1.f);
+	for (int32 Segment = 0; Segment < WS2StatusGlyphs::PressureRingSegments; ++Segment)
+	{
+		const float Coverage = WS2StatusGlyphs::PressureSegmentCoverage(Fill, Segment);
+		if (Coverage <= 0.01f)
+		{
+			break;
+		}
+		// Clockwise fill: decreasing angle, growing from the segment's leading edge.
+		AddBar(BrescheFillLayer, StartAngle - (Segment + 0.5 * Coverage) * Step,
+			FillBarScale * Coverage, Thick * FillWidthScale, 4.2);
+	}
+	const double TipAngle = StartAngle - Fill * 2.0 * UE_DOUBLE_PI;
+	const FVector2D TipDir(FMath::Cos(TipAngle), FMath::Sin(TipAngle));
+	const FVector2D TipPos = World + TipDir * (R + TipOffset);
+	const double TipSize = FMath::Max(4.2, Thick * 1.5);
+	EnemyInstanceLayers.FindOrAdd(BrescheFillLayer).Add(FTransform(
+		FRotator(0.0, FMath::RadiansToDegrees(TipAngle) + 45.0, 0.0),
+		FVector(TipPos.X, TipPos.Y, 5.4), FVector(TipSize / 100.0, TipSize / 100.0, 0.05)));
+	// Short, non-intrusive gain pulse: four pale sparks leave the fill front and fade.
+	const double PulseAlpha = FMath::Clamp(static_cast<double>(Pulse), 0.0, 1.0);
+	if (PulseAlpha > 0.0)
+	{
+		const double Age = 1.0 - PulseAlpha;
+		for (int32 Spark = 0; Spark < 4; ++Spark)
+		{
+			const double Angle = TipAngle + (Spark - 1.5) * (0.14 + 0.10 * Age);
+			const double Dist = R + 3.0 + 11.0 * Age + (Spark % 2) * 2.0;
+			const FVector2D SparkPos = World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist;
+			const double Size = (5.4 - 2.8 * Age) * (0.4 + 0.6 * PulseAlpha);
+			EnemyInstanceLayers.FindOrAdd(BreschePulseLayer).Add(FTransform(
+				FRotator(0.0, FMath::RadiansToDegrees(Angle), 0.0),
+				FVector(SparkPos.X, SparkPos.Y, 8.0 + 12.0 * Age), FVector(Size / 100.0)));
+		}
+	}
+}
+
 void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags)
 {
-	if (StatusFlags == 0 || !GetWorld() || EnemyStatusRingLayers.Num() < 5 || EnemyStatusSparkLayers.Num() < 5
-		|| EnemyStatusGlyphLayers.Num() < 5)
+	if (StatusFlags == 0 || !GetWorld() || EnemyStatusRingLayers.Num() < WS2StatusGlyphs::StatusCount
+		|| EnemyStatusSparkLayers.Num() < WS2StatusGlyphs::StatusCount
+		|| EnemyStatusGlyphLayers.Num() < WS2StatusGlyphs::StatusCount)
 	{
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
-	const double R = FMath::Max(24.0, static_cast<double>(Radius) * 1.9 + 4.0);
+	const WS2StatusGlyphs::FPressureRingLayout Layout = WS2StatusGlyphs::PressureRingLayout(Radius);
+	const double R = Layout.StatusRadius;
 	const double ParticleTop = FMath::Clamp(static_cast<double>(Radius) * 2.4, 92.0, 210.0);
-	const double Thick = FMath::Clamp(static_cast<double>(Radius) * 0.20, 3.4, 6.5);
+	const double Thick = Layout.StatusThickness;
 	const auto AddRing = [&](int32 Type, double RingRadius, double Phase)
 	{
 		UInstancedStaticMeshComponent* Layer = EnemyStatusRingLayers[Type];
@@ -6200,7 +6396,7 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 		}
 		constexpr int32 Bars = 8;
 		const double Arc = 2.0 * UE_DOUBLE_PI * RingRadius / Bars;
-		const double Speed = Type == 4 ? 2.4 : (Type == 1 || Type == 3 ? -0.7 : 0.7);
+		const double Speed = Type == 5 ? 3.0 : (Type == 4 ? 2.4 : (Type == 1 || Type == 3 ? -0.7 : 0.7));
 		const double Spin = Now * Speed;
 		for (int32 Bar = 0; Bar < Bars; ++Bar)
 		{
@@ -6235,7 +6431,7 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 		{
 			return;
 		}
-		const double Angle = Type * (2.0 * UE_DOUBLE_PI / 5.0);
+		const double Angle = Type * (2.0 * UE_DOUBLE_PI / static_cast<double>(WS2StatusGlyphs::StatusCount));
 		const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
 		const FVector2D Anchor = World + Dir * (InRingRadius + GlyphSize * 1.25 + 2.0);
 		const TArray<WS2StatusGlyphs::FBar> Bars = WS2StatusGlyphs::Build(static_cast<WS2StatusGlyphs::EStatus>(Type));
@@ -6261,7 +6457,7 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 	};
 	const double StunZ = FMath::Max(96.0, ParticleTop * 0.78);
 	int32 Active = 0;
-	for (int32 Type = 0; Type < 5; ++Type)
+	for (int32 Type = 0; Type < WS2StatusGlyphs::StatusCount; ++Type)
 	{
 		if (!(StatusFlags & static_cast<uint8>(1u << Type)))
 		{
@@ -6322,7 +6518,7 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 			}
 			break;
 		}
-		default: // Stun: yellow stars circling above the head.
+		case 4: // Stun: yellow stars circling above the head.
 			for (int32 Star = 0; Star < 3; ++Star)
 			{
 				const double Angle = Star * (2.0 * UE_DOUBLE_PI / 3.0) + Now * 4.8;
@@ -6330,6 +6526,19 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 				AddSpark(4, World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
 					StunZ + 9.0 * FMath::Sin(Now * 5.5 + Star), 9.5);
 			}
+			break;
+		case 5: // Brittle: sharp ivory shards flickering around the cracked guard.
+			for (int32 Shard = 0; Shard < 5; ++Shard)
+			{
+				const double Phase = FMath::Fmod(Now * 2.2 + Shard * 0.21, 1.0);
+				const double Angle = Shard * (2.0 * UE_DOUBLE_PI / 5.0) - Now * 1.9;
+				const double Dist = RingRadius * (0.62 + 0.30 * Phase);
+				const double Size = 11.0 * (1.0 - 0.55 * Phase);
+				AddSpark(5, World + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Dist,
+					20.0 + Phase * (ParticleTop - 20.0), Size);
+			}
+			break;
+		default:
 			break;
 		}
 	}
@@ -6458,7 +6667,8 @@ void AWS2Crowd::DrawBossShield(const FVector2D& World, float Radius, float Shiel
 
 void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
 	bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
-	const FWS2NetEnemy* ClientRow, uint8 StatusFlags, float ShieldPct, uint16 ShieldPulseSerial, uint16 ShieldBreakSerial)
+	const FWS2NetEnemy* ClientRow, uint8 StatusFlags, float ShieldPct, uint16 ShieldPulseSerial, uint16 ShieldBreakSerial,
+	float BreschePressure, float BreschePulse)
 {
 	const TArray<UInstancedStaticMeshComponent*>& Meshes = bBoss ? BossMeshes : EnemyMeshes;
 	const int32 Key = bBoss ? BossIndex : DefIndex;
@@ -6701,6 +6911,7 @@ void AWS2Crowd::RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex
 		DrawHitFeedback(Feedback.Kind, Feedback.Strength, FVector(World.X, World.Y, CueHeight), Radius, Camera, HitFeedbackHeading);
 	}
 	DrawEnemyStatus(World, Radius, StatusFlags);
+	DrawBreschePressure(World, Radius, StatusFlags, BreschePressure, BreschePulse);
 	if (bBoss)
 	{
 		DrawBossShield(World, Radius, ShieldPct, ShieldPulseSerial, ShieldBreakSerial, ClientRow ? ClientRow->Life : PendingGaitLife);
@@ -7382,7 +7593,9 @@ void AWS2Crowd::UpdateRender()
 			QuantizeHealPose(Now, Enemy.HealPoseUntil), GetRangedPose(Enemy, Now),
 			static_cast<int32>(&Enemy - Enemies.GetData()), ProjectionOrigin, nullptr, EnemyStatusFlags(Enemy),
 			Enemy.bBoss && Enemy.MaxShield > 0.f ? FMath::Clamp(Enemy.Shield / Enemy.MaxShield, 0.f, 1.f) : 0.f,
-			Enemy.ShieldPulseSerial, Enemy.ShieldBreakSerial);
+			Enemy.ShieldPulseSerial, Enemy.ShieldBreakSerial,
+			WS2CombatDepth::PressureFraction(Enemy.Bresche),
+			WS2StatusGlyphs::PressurePulseEnvelope(Enemy.BrescheFeedback));
 		if (!Enemy.bBoss)
 		{
 			RenderFactionBadge(World, Enemy.Radius, Enemy.DefIndex);
@@ -7475,6 +7688,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.HealPose = QuantizeHealPose(Now, Enemy.HealPoseUntil);
 		Row.RangedPose = GetRangedPose(Enemy, Now);
 		Row.StatusFlags = EnemyStatusFlags(Enemy);
+		Row.BreschePct = WS2StatusGlyphs::EncodePressurePct(WS2CombatDepth::PressureFraction(Enemy.Bresche));
 		Row.ShieldPct = Enemy.Shield > 0.f && Enemy.MaxShield > 0.f
 			? static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Enemy.Shield / Enemy.MaxShield * 255.f), 1, 255)) : 0;
 		Row.ShieldPulseSerial = Enemy.ShieldPulseSerial;

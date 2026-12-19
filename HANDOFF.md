@@ -1,3 +1,40 @@
+## Uncommitteter Arbeitsstand: Stage Zwei (19. Dezember 2026)
+
+Zusätzlich zum veröffentlichten Stand 1.1.49 liegt im Arbeitsbaum ein nicht
+committeter, nicht veröffentlichter Beitrag "Stage Zwei" (kein Version-Bump):
+neues **Bresche-/Splitter-System** (Druck aus tatsächlich entzogenen HP,
+4 s brüchig mit ×1,30 HP-Schaden, kurze Betäubung für Nicht-Bosse,
+Ketten-Splitter im Radius 170, Status-Bit 32 und sechste Glyphe "Brüchig"),
+**sichtbare Bresche-Druckanzeige am Gegner** (12-Segment-Ring mit dunkler Spur,
+Bernstein-Füllung, Führungspunkt und kurzem 0,22-s-Aufbau-Puls; geht beim
+Bruch in den brüchigen Statusring über; netzwerkfähig über das neue Byte
+`FWS2NetEnemy::BreschePct` im bestehenden Gegner-Snapshot, Client-Puls lokal
+erkannt, keine HUD-Datei angefasst), **Balance-Justierung für schwache Gegner**
+(Schwellen-Floor von 14 auf 6 gesenkt, damit `swarm`/`runner`/`flyer`/`exploder`
+auf der 32-%-Kurve liegen und die Deckung mit typischen Treffern bei 40 %
+Rest-HP statt erst beim Tod brechen; belegt durch `WS2.Combat.Bresche.WeakThresholds`),
+**12 neue Paletten-Klang-Cues** für Flow, Zugabe, Aufträge, Kopfgeld,
+Arena-Kill und Bresche sowie **drei neue Haptik-Ereignisse** (`FlowReady`,
+`ZugabeSpent`, `BrescheBreak`). Editor-Build erfolgreich (`BUILD_RC=0`, Log
+`Build/build_bresche_ui_editor2.log`); voller WS2-Testlauf **173 Tests,
+173 Erfolge, 0 Fehlschläge** (`TEST_RC=0`, Log
+`Build/automation_bresche_ui_full2.log`), inklusive der bisherigen 172 Tests,
+dem neuen Schwellen-Test und den erweiterten Druckanzeige-Prüfungen (Regeln,
+Byte-Kodierung, Puls, Snapshot, Client-Puls, Ringsegmente). Einmalige
+Abschlussprüfung durch den Auditor; lohnende Befunde selbst behoben
+(doppelter `ContractFailed`-Cue, Zugabe-Haptik verdrängte Ability-Haptik, tote
+Grenzwerte, Druckbasis ohne Overkill, testbare Cue-Priorität; in der
+Druckanzeige-Runde: Überlappung der Ringbahnen bei großen Gegnern über
+`PressureRingLayout`, Füllrichtung Uhrzeigersinn, Trennung von Core-Regeln und
+Präsentationshelfern in `WS2StatusGlyphs`, toter Rückgabewert entfernt,
+direkter Zeichenpfad-Test für `DrawBreschePressure`). Kein Playtest,
+kein Anhören, keine visuelle Begutachtung der Druckanzeige im Spiel, keine
+Geräte- oder LAN-Prüfung. Die sechs fremden uncommitteten Dateien anderer
+Sitzungen blieben von mir unangetastet; während der Arbeit änderten andere
+Sitzungen zusätzlich `WS2PlayerController.cpp` und `WS2Hud.cpp` weiter.
+Details, Werte und offene Punkte:
+[Docs/Stage-Zwei-Bresche-und-Klang.md](Docs/Stage-Zwei-Bresche-und-Klang.md).
+
 ## Release 1.1.49 (19. Dezember 2026)
 
 Version 1.1.49 ist **veröffentlicht**. Tag `v1.1.49` zeigt auf Commit

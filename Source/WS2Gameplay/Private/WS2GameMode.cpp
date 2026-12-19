@@ -4357,6 +4357,10 @@ void AWS2GameMode::SpawnBountyElite(int32 InWave)
 	State.BountySecondsLeft = Window;
 	WS2PackageTrace::Write(FString::Printf(TEXT("BOUNTY SPAWN wave=%d enemy=%s affix=%s reward=%s window=%.1f slot=%d pos=%.0f,%.0f"),
 		InWave, *Def.Id, WS2ArenaEvents::EliteAffixName(Affix), *State.BountyRewardText, Window, Slot, Pos.X, Pos.Y));
+	if (NetState)
+	{
+		NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::BountySpawn), FVector::ZeroVector);
+	}
 }
 
 void AWS2GameMode::ExpireBounty(bool bShowToast)
@@ -4375,6 +4379,10 @@ void AWS2GameMode::ExpireBounty(bool bShowToast)
 		if (bShowToast && !HasFinishedRun())
 		{
 			AddToast(TEXT("KOPFGELD VERPASST"), 1.8f);
+			if (NetState)
+			{
+				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::BountyMiss), FVector::ZeroVector);
+			}
 		}
 		WS2PackageTrace::Write(FString::Printf(TEXT("BOUNTY EXPIRE wave=%d enemy=%s"), BountyWave, *BountyEnemyName));
 	}
@@ -4410,6 +4418,7 @@ bool AWS2GameMode::SelectWaveContract(AWS2PlayerPawn* Chooser, uint8 Contract, i
 		State.PreviewWave, *WS2StageOne::ContractName(Choice), *WS2StageOne::ContractRewardText(Choice)));
 	if (NetState)
 	{
+		NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::ContractChosen), FVector::ZeroVector);
 		NetState->ForceNetUpdate();
 	}
 	return true;
@@ -4431,6 +4440,10 @@ void AWS2GameMode::NotifyPlayerDamaged(AWS2PlayerPawn* DamagedPawn)
 	}
 	bContractTookDamage = true;
 	AddToast(TEXT("AUFTRAG GESCHEITERT · OHNE TREFFER"), 2.0f);
+	if (NetState)
+	{
+		NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::ContractFailed), FVector::ZeroVector);
+	}
 	WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT FAILED wave=%d contract=untouched"), State.Wave));
 }
 
@@ -4448,6 +4461,8 @@ void AWS2GameMode::OnEnemyKilled(const FString& EnemyId, const FString& EnemyNam
 		Shooter->RegisterFlowKill(bElite, bBoss);
 	}
 	bool bBountyKilledInTime = false;
+	bool bBountyFailedNow = false;
+	bool bContractPaidNow = false;
 	if (bBounty)
 	{
 		if (bBountyActive && bBountySpawned && !bArenaHazard)
@@ -4467,7 +4482,11 @@ void AWS2GameMode::OnEnemyKilled(const FString& EnemyId, const FString& EnemyNam
 		if (!bBountyKilledInTime)
 		{
 			WS2PackageTrace::Write(FString::Printf(TEXT("BOUNTY FAILED wave=%d enemy=%s hazard=%d"), BountyWave, *EnemyId, bArenaHazard ? 1 : 0));
-			if (!bArenaHazard) Messages.Add(TEXT("KOPFGELD VERPASST"));
+			if (!bArenaHazard)
+			{
+				Messages.Add(TEXT("KOPFGELD VERPASST"));
+				bBountyFailedNow = bBountyActive && bBountySpawned;
+			}
 		}
 		bBountyActive = false;
 		bBountySpawned = false;
@@ -4491,6 +4510,7 @@ void AWS2GameMode::OnEnemyKilled(const FString& EnemyId, const FString& EnemyNam
 			const FString RewardText = AddContractReward(Outcome, ActiveContract);
 			if (!RewardText.IsEmpty()) Messages.Add(RewardText);
 			bContractBonusPaid = true;
+			bContractPaidNow = true;
 			WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT FULFILLED wave=%d contract=bounty_hunter material=%d freererolls=%d"),
 				State.Wave, Outcome.Material, Outcome.FreeRerolls));
 		}
@@ -4498,6 +4518,14 @@ void AWS2GameMode::OnEnemyKilled(const FString& EnemyId, const FString& EnemyNam
 	if (!Messages.IsEmpty())
 	{
 		AddToast(FString::Join(Messages, TEXT(" · ")), 2.8f);
+	}
+	if (NetState)
+	{
+		const WS2Audio::ESfx Cue = WS2Audio::KillHighlightCue(bContractPaidNow, bBountyKilledInTime, bArenaHazard && !bBoss, bBountyFailedNow);
+		if (Cue != WS2Audio::ESfx::Kill)
+		{
+			NetState->MulticastSfx(static_cast<uint8>(Cue), FVector::ZeroVector);
+		}
 	}
 }
 
@@ -4527,12 +4555,23 @@ FString AWS2GameMode::EvaluateWaveContractOnClear()
 		if (Outcome.bFulfilled)
 		{
 			Notice = AddContractReward(Outcome, Contract);
+			if (NetState)
+			{
+				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::ContractFulfilled), FVector::ZeroVector);
+			}
 			WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT CLEAR FULFILLED wave=%d contract=%s material=%d freererolls=%d"),
 				State.Wave, *WS2StageOne::ContractName(Contract), Outcome.Material, Outcome.FreeRerolls));
 		}
 		else
 		{
 			Notice = FString::Printf(TEXT("AUFTRAG GESCHEITERT · %s"), *WS2StageOne::ContractName(Contract));
+			// "Untouched" already plays its failure cue at the hit; only contracts
+			// that fail at wave clear announce it here.
+			const bool bFailureAlreadyCued = Contract == WS2StageOne::EWaveContract::Untouched && bContractTookDamage;
+			if (NetState && !bFailureAlreadyCued)
+			{
+				NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::ContractFailed), FVector::ZeroVector);
+			}
 			WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT CLEAR FAILED wave=%d contract=%s tookDamage=%d"),
 				State.Wave, *WS2StageOne::ContractName(Contract), bContractTookDamage ? 1 : 0));
 		}

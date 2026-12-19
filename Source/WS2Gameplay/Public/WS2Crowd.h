@@ -6,6 +6,7 @@
 #include "WS2Data.h"
 #include "WS2BossAbilities.h"
 #include "WS2BossShieldVisual.h"
+#include "WS2CombatDepth.h"
 #include "WS2AutoAim.h"
 #include "WS2CameraImpactTypes.h"
 #include "WS2EnemyHealTypes.h"
@@ -55,8 +56,10 @@ struct FWS2NetEnemy
 	UPROPERTY() uint8 FacingYaw = 0;
 	UPROPERTY() uint8 HealPose = 0;
 	UPROPERTY() uint8 RangedPose = 0;
-	/** Bit mask: 1 poison, 2 burn, 4 slow, 8 mark, 16 stun. */
+	/** Bit mask: 1 poison, 2 burn, 4 slow, 8 mark, 16 stun, 32 brittle. */
 	UPROPERTY() uint8 StatusFlags = 0;
+	/** Bresche pressure fill: 0 = empty or brittle, 1..255 = 0.4 %..100 % of the threshold. */
+	UPROPERTY() uint8 BreschePct = 0;
 	/** Bulwark shield fraction of its cap, 0 = no shield, 1..255 = 0.4 %..100 %. */
 	UPROPERTY() uint8 ShieldPct = 0;
 	UPROPERTY() uint16 ShieldPulseSerial = 0;
@@ -444,6 +447,10 @@ public:
 		float AbilityStunTime = 0.f;
 		float AbilityMarkTime = 0.f;
 		float AbilityMarkBonus = 0.f;
+		/** Guard pressure ("Bresche"): direct hits crack it, brittle amplifies damage. */
+		WS2CombatDepth::FBrescheState Bresche;
+		/** Remaining seconds of the short visual pressure-gain pulse. */
+		float BrescheFeedback = 0.f;
 		float FireTimer = 0.f;
 		float BossAbilityTimer = 0.f;
 		float AbilityTimer = 0.f;
@@ -602,6 +609,7 @@ private:
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2WaveCombatReportFireTest;
 	friend class FWS2LaserOrbitDamageTest;
+	friend class FWS2BrescheCrowdTest;
 	friend class FWS2FusionHitTest;
 	friend class FWS2FusionGameplayTest;
 	friend class FWS2BrandmauerWeaponsTest;
@@ -728,11 +736,13 @@ private:
 	void ClearHitFeedbackMeshes();
 	void EnsureEnemyStatusMeshes();
 	void DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags);
+	void DrawBreschePressure(const FVector2D& World, float Radius, uint8 StatusFlags, float Fraction, float Pulse);
 	void DrawBossShield(const FVector2D& World, float Radius, float ShieldPct, uint16 PulseSerial, uint16 BreakSerial, uint64 Life);
 	void RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
 		bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
 		const FWS2NetEnemy* ClientRow = nullptr, uint8 StatusFlags = 0,
-		float ShieldPct = 0.f, uint16 ShieldPulseSerial = 0, uint16 ShieldBreakSerial = 0);
+		float ShieldPct = 0.f, uint16 ShieldPulseSerial = 0, uint16 ShieldBreakSerial = 0,
+		float BreschePressure = 0.f, float BreschePulse = 0.f);
 	uint8 GetRangedPose(const FEnemy& Enemy, double Now) const;
 	void TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
 		float VisualYaw, float RenderYaw, float Cast, bool bAuthored);
@@ -747,6 +757,7 @@ private:
 	void KillEnemy(int32 Index, const FVector2D& FinalBlow = FVector2D::ZeroVector,
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr,
 		bool bArenaHazard = false, const FString& HazardName = FString());
+	void BreakBresche(int32 Index, AWS2PlayerPawn* Shooter, bool bFromShatter);
 	void InitEnemyDefeatMeshes();
 	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def, const FVector2D& FinalBlow,
 		EWS2WeaponStyle Style);
@@ -1111,7 +1122,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> HitFeedbackOutlineMesh;
 
-	// Status overlays (poison, burn, slow, mark, stun): flat floor rings plus
+	// Status overlays (poison, burn, slow, mark, stun, brittle): flat floor rings plus
 	// bright rising particles, shared by every enemy to keep draw calls low.
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusRingLayers;
@@ -1119,6 +1130,13 @@ private:
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusSparkLayers;
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> EnemyStatusGlyphLayers;
+	/** Bresche pressure ring: dark track, amber fill and the short gain-pulse sparks. */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> BrescheTrackLayer;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> BrescheFillLayer;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> BreschePulseLayer;
 	/** 0 track, 1 shield fill, 2 pulse/break ring, 3 shield sparks; existing cube/sphere layers. */
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> BossShieldLayers;
@@ -1223,6 +1241,9 @@ private:
 	};
 
 	TMap<uint64, FClientEnemyTrack> ClientEnemyTracks;
+	// Guest-side pressure memory: detects gains for the local pulse and retires with the life.
+	TMap<uint64, uint8> ClientBreschePct;
+	TMap<uint64, double> ClientBreschePulseUntil;
 	TMap<UInstancedStaticMeshComponent*, FClientEnemyMesh> ClientEnemyMeshes;
 	// Body/badge and ground layers flush independently: on guests the latter
 	// only change with a server snapshot, whereas bodies blend every frame.

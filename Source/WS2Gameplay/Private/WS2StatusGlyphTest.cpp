@@ -13,7 +13,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2StatusGlyphShapesTest, "WS2.Combat.StatusGl
 bool FWS2StatusGlyphShapesTest::RunTest(const FString& Parameters)
 {
 	using namespace WS2StatusGlyphs;
-	const int32 ExpectedBars[StatusCount] = { 3, 3, 4, 2, 2 };
+	const int32 ExpectedBars[StatusCount] = { 3, 3, 4, 2, 2, 3 };
 	TSet<FString> GlyphSignatures;
 	TSet<FString> SeenLabels;
 	bool bGeometryValid = true;
@@ -46,8 +46,8 @@ bool FWS2StatusGlyphShapesTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	TestEqual(TEXT("all five status silhouettes have distinct signatures"), GlyphSignatures.Num(), StatusCount);
-	TestEqual(TEXT("all five status symbols have distinct labels"), SeenLabels.Num(), StatusCount);
+	TestEqual(TEXT("all six status silhouettes have distinct signatures"), GlyphSignatures.Num(), StatusCount);
+	TestEqual(TEXT("all six status symbols have distinct labels"), SeenLabels.Num(), StatusCount);
 	TestTrue(TEXT("glyph geometry stays inside the normalised square"), bGeometryValid);
 	TestTrue(TEXT("glyph geometry is deterministic and time-independent"), bFixedGeometry);
 	TestEqual(TEXT("poison uses three square pips"), FString(ShapeSignature(EStatus::Poison)), FString(TEXT("pips:3")));
@@ -55,6 +55,62 @@ bool FWS2StatusGlyphShapesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("slow uses a square"), FString(ShapeSignature(EStatus::Slow)), FString(TEXT("square:4")));
 	TestEqual(TEXT("mark uses a cross"), FString(ShapeSignature(EStatus::Mark)), FString(TEXT("cross:2")));
 	TestEqual(TEXT("stun uses two parallel bars"), FString(ShapeSignature(EStatus::Stun)), FString(TEXT("equals:2")));
+	TestEqual(TEXT("brittle uses a cracked wedge"), FString(ShapeSignature(EStatus::Brittle)), FString(TEXT("shard:3")));
+	TestEqual(TEXT("brittle label is German"), FString(Label(EStatus::Brittle)), FString(TEXT("Brüchig")));
+
+	// Pressure ring fill: a fixed 12-segment track around the status ring.
+	TestEqual(TEXT("pressure ring uses twelve segments"), PressureRingSegments, 12);
+	bool bEmptyRing = true;
+	for (int32 Segment = 0; Segment < PressureRingSegments; ++Segment)
+	{
+		bEmptyRing &= FMath::IsNearlyEqual(PressureSegmentCoverage(0.f, Segment), 0.f, 1e-6f);
+		bEmptyRing &= FMath::IsNearlyEqual(PressureSegmentCoverage(-1.f, Segment), 0.f, 1e-6f);
+		bEmptyRing &= FMath::IsNearlyEqual(PressureSegmentCoverage(1.5f, Segment), 1.f, 1e-6f);
+	}
+	TestTrue(TEXT("empty pressure lights no segment"), bEmptyRing);
+	bool bHalfRing = true;
+	for (int32 Segment = 0; Segment < PressureRingSegments; ++Segment)
+	{
+		const float Expected = Segment < PressureRingSegments / 2 ? 1.f : 0.f;
+		bHalfRing &= FMath::IsNearlyEqual(PressureSegmentCoverage(0.5f, Segment), Expected, 1e-6f);
+	}
+	TestTrue(TEXT("half pressure fills exactly the first six segments"), bHalfRing);
+	bool bAlmostFull = true;
+	float CoverageSum = 0.f;
+	for (int32 Segment = 0; Segment < PressureRingSegments; ++Segment)
+	{
+		const float Coverage = PressureSegmentCoverage(0.95f, Segment);
+		CoverageSum += Coverage;
+		const float Expected = Segment < 11 ? 1.f : 0.4f;
+		bAlmostFull &= FMath::IsNearlyEqual(Coverage, Expected, 1e-4f);
+	}
+	TestTrue(TEXT("partial last segment grows with the fill front"), bAlmostFull);
+	TestTrue(TEXT("segment coverage sums to the fill fraction"), FMath::IsNearlyEqual(CoverageSum, 0.95f * PressureRingSegments, 1e-3f));
+	TestTrue(TEXT("segment coverage is monotonic per segment"),
+		PressureSegmentCoverage(0.7f, 8) >= PressureSegmentCoverage(0.6f, 8) && PressureSegmentCoverage(1.f, 0) == 1.f);
+	TestTrue(TEXT("invalid pressure segment indices return zero"),
+		PressureSegmentCoverage(0.5f, -1) == 0.f && PressureSegmentCoverage(0.5f, PressureRingSegments) == 0.f);
+
+	// Shared ring layout: the pressure lane stays clear of the status ring at every body size.
+	const float Radii[] = { 8.f, 12.f, 20.f, 35.f, 60.f };
+	bool bLanesSeparate = true;
+	bool bLanesPositive = true;
+	bool bLayoutMatchesLegacy = true;
+	for (float Radius : Radii)
+	{
+		const FPressureRingLayout Layout = PressureRingLayout(Radius);
+		bLanesPositive &= Layout.PressureRadius > Radius && Layout.PressureThickness > 0.f
+			&& Layout.StatusThickness > 0.f && Layout.Gap > 0.f;
+		const float PressureOuter = Layout.PressureRadius + Layout.PressureThickness * 0.5f;
+		const float StatusInner = Layout.StatusRadius - Layout.StatusThickness * 0.5f;
+		bLanesSeparate &= PressureOuter <= StatusInner - Layout.Gap + 1e-3f;
+		bLayoutMatchesLegacy &= FMath::IsNearlyEqual(Layout.StatusRadius, FMath::Max(24.f, Radius * 1.9f + 4.f), 1e-3f)
+			&& FMath::IsNearlyEqual(Layout.StatusThickness, FMath::Clamp(Radius * 0.20f, 3.4f, 6.5f), 1e-4f);
+	}
+	TestTrue(TEXT("pressure lane stays clear of the status ring for all body radii"), bLanesSeparate);
+	TestTrue(TEXT("pressure ring sits outside the body and keeps the status ring metrics"), bLanesPositive && bLayoutMatchesLegacy);
+	TestTrue(TEXT("ring layout handles zero and negative radius"), PressureRingLayout(0.f).PressureRadius > 0.f
+		&& PressureRingLayout(-5.f).PressureRadius == PressureRingLayout(0.f).PressureRadius);
 	return true;
 }
 

@@ -6,6 +6,7 @@
 #include "Misc/Parse.h"
 #include "WS2GameMode.h"
 #include "WS2PackageTrace.h"
+#include "WS2StatusGlyphs.h"
 
 namespace
 {
@@ -43,6 +44,32 @@ void AWS2Crowd::BeginClientEnemySnapshot()
 		ClientSnapshotLives.Add(Enemy.Life);
 		const FClientEnemyTrack* Track = ClientEnemyTracks.Find(Enemy.Life);
 		EnemyBlendOrigins.Add(EnemyBlendOrigin(ClientEnemyPose(Enemy), Track ? &Track->Displayed : nullptr));
+		// Pressure gain triggers the same short visual pulse as on the host; the
+		// byte itself arrives in the existing enemy snapshot (no extra net field).
+		const uint8* KnownPct = ClientBreschePct.Find(Enemy.Life);
+		if (Enemy.BreschePct == 0)
+		{
+			ClientBreschePulseUntil.Remove(Enemy.Life);
+		}
+		else if (!KnownPct || Enemy.BreschePct > *KnownPct)
+		{
+			ClientBreschePulseUntil.Add(Enemy.Life, ArrivalAt + WS2StatusGlyphs::PressurePulseSeconds);
+		}
+		ClientBreschePct.Add(Enemy.Life, Enemy.BreschePct);
+	}
+	for (auto It = ClientBreschePct.CreateIterator(); It; ++It)
+	{
+		if (!ClientSnapshotLives.Contains(It.Key()))
+		{
+			It.RemoveCurrent();
+		}
+	}
+	for (auto It = ClientBreschePulseUntil.CreateIterator(); It; ++It)
+	{
+		if (!ClientSnapshotLives.Contains(It.Key()))
+		{
+			It.RemoveCurrent();
+		}
 	}
 
 	TArray<int32> Retired;
@@ -194,6 +221,7 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 	const bool bTraceFacing = bNewSnapshot && !bNetVerifyVisualFacingLogged && AWS2GameMode::IsNetVerifyRequested();
 	uint16 FacingMask = 0;
 	int32 FacingCount = 0;
+	const double ClientNow = GetWorld()->GetTimeSeconds();
 	for (int32 Index = 0; Index < NetEnemies.Rows.Num(); ++Index)
 	{
 		const FWS2NetEnemy& Enemy = NetEnemies.Rows[Index];
@@ -201,7 +229,9 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 		RenderEnemy(FVector2D(Pose.Position), Enemy.Radius, Enemy.DefIndex, Enemy.BossIndex, Enemy.bBoss,
 			Enemy.Flash, Enemy.HitFeedbackHeading, Pose.Heading, Enemy.HealPose, Enemy.RangedPose, Index, Camera, &Enemy, Enemy.StatusFlags,
 			Enemy.ShieldPct > 0 ? static_cast<float>(Enemy.ShieldPct) / 255.f : 0.f,
-			Enemy.ShieldPulseSerial, Enemy.ShieldBreakSerial);
+			Enemy.ShieldPulseSerial, Enemy.ShieldBreakSerial,
+			Enemy.BreschePct > 0 ? WS2StatusGlyphs::DecodePressurePct(Enemy.BreschePct) : 0.f,
+			WS2StatusGlyphs::PressurePulseEnvelope(static_cast<float>(ClientBreschePulseUntil.FindRef(Enemy.Life) - ClientNow)));
 		if (!Enemy.bBoss)
 		{
 			RenderFactionBadge(FVector2D(Pose.Position), Enemy.Radius, Enemy.DefIndex);
