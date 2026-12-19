@@ -81,49 +81,10 @@ Die ersten beiden Wellen verwenden eigene Anmarschrichtungen innerhalb der vorha
 - `Mods/Brandmauer/Tools/meshy_generate.py`: erzeugt die Meshy-Charge neu.
 - `Mods/Brandmauer/Tools/import_meshy.py`: importiert die übrigen GLBs als
   `/Game/Art/Brandmauer/<slug>` in den Editor. Für einen isolierten Testlauf
-  ohne bestehende Assets zu ändern, können `WS2_MESHY_DEST`,
-  `WS2_MESHY_SOURCES` und `WS2_MESHY_REPORT` auf temporäre Pfade zeigen und
-  `WS2_MESHY_FORCE_FS_FALLBACK=1` den Dateisystem-Fallback in `flatten_scene()`
-  erzwingen.
-
-### Isolierter Batch-Test
-
-In Git Bash muss `MSYS_NO_PATHCONV=1` gesetzt sein, damit `/Game/...` nicht in
-einen Windows-Pfad umgeschrieben wird. Temp-Quellen mit `ballot_box` und der
-geskippten Waffe anlegen, dann normal und mit Fallback importieren:
-
-```bash
-python - <<'PY'
-import json
-src = "Mods/Brandmauer/Assets/Meshy/sources.json"
-data = json.load(open(src, encoding="utf-8"))
-assets = {k: data["assets"][k] for k in ("ballot_box", "brandmauer_ordnungsgewehr")}
-json.dump({"version": data.get("version", 1), "assets": assets},
-          open("Build/ordnungsgewehr-batch-sources.json", "w", encoding="utf-8"),
-          indent=2, ensure_ascii=False)
-PY
-UE="/d/Epic-Unreal/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
-UP="$PWD/WiesbadenSurvivors2.uproject"
-SCRIPT="$PWD/Mods/Brandmauer/Tools/import_meshy.py"
-MSYS_NO_PATHCONV=1 WS2_MESHY_DEST=/Game/__WS2MeshyBatchTest \
-  WS2_MESHY_SOURCES="$PWD/Build/ordnungsgewehr-batch-sources.json" \
-  WS2_MESHY_REPORT="$PWD/Build/ordnungsgewehr-batch-report.json" \
-  "$UE" "$UP" -run=pythonscript -script="$SCRIPT" -unattended -nosplash \
-  -nullrhi -nosound -nop4 -abslog="$PWD/Build/ordnungsgewehr-batch-main.log"
-MSYS_NO_PATHCONV=1 WS2_MESHY_FORCE_FS_FALLBACK=1 \
-  WS2_MESHY_DEST=/Game/__WS2MeshyFallbackTest \
-  WS2_MESHY_SOURCES="$PWD/Build/ordnungsgewehr-batch-sources.json" \
-  WS2_MESHY_REPORT="$PWD/Build/ordnungsgewehr-batch-fallback-report.json" \
-  "$UE" "$UP" -run=pythonscript -script="$SCRIPT" -unattended -nosplash \
-  -nullrhi -nosound -nop4 -abslog="$PWD/Build/ordnungsgewehr-batch-fallback.log"
-```
-
-Danach die temporären Ziele `/Game/__WS2MeshyBatchTest` und
-`/Game/__WS2MeshyFallbackTest` mit
-`unreal.EditorAssetLibrary.delete_directory` löschen. Beide Läufe importieren
-nur `ballot_box` in das Temp-Ziel und überspringen die Waffe; das
-Content-Manifest bleibt unverändert. Belege: `Build/ordnungsgewehr-batch-main.log`,
-`Build/ordnungsgewehr-batch-fallback.log` und `Build/ordnungsgewehr-batch-cleanup.log`.
+  ohne bestehende Assets zu ändern, können `WS2_MESHY_DEST` (ein temporäres
+  `/Game/...`-Ziel), `WS2_MESHY_SOURCES` und `WS2_MESHY_REPORT` (temporäre
+  Dateien) gesetzt werden; `WS2_MESHY_FORCE_FS_FALLBACK=1` erzwingt den
+  Dateisystem-Fallback in `flatten_scene()`.
 - `Mods/Brandmauer/Tools/import_weapon.py`: importiert die Waffen-GLBs als
   `/Game/Art/Weapons/Starter/SM_WS2Starter_<slug>` (Ordnungsgewehr:
   `SM_WS2Starter_brandmauer_ordnungsgewehr`) und ersetzt das Meshy-Material
@@ -139,6 +100,47 @@ Content-Manifest bleibt unverändert. Belege: `Build/ordnungsgewehr-batch-main.l
 - `Mods/Brandmauer/Release/android_solo_proof_r4.log`: Logcat-Auszug des
   Android-Solo-Starts (Development-APK, gleicher Quellstand) mit Kartenladen,
   Welle 1 und sechs `BRANDMAUER SKIN`-Zeilen.
+
+### Isolierter Batch-Test
+
+In Git Bash muss `MSYS_NO_PATHCONV=1` gesetzt sein, damit `/Game/...` nicht in
+einen Windows-Pfad umgeschrieben wird. Deshalb werden die Dateipfade mit
+`pwd -W` in Windows-Form gebildet. Temp-Quellen mit `ballot_box` und der
+geskippten Waffe anlegen, dann normal und mit Fallback importieren:
+
+```bash
+python - <<'PY'
+import json
+src = "Mods/Brandmauer/Assets/Meshy/sources.json"
+data = json.load(open(src, encoding="utf-8"))
+assets = {k: data["assets"][k] for k in ("ballot_box", "brandmauer_ordnungsgewehr")}
+json.dump({"version": data.get("version", 1), "assets": assets},
+          open("Build/ordnungsgewehr-batch-sources.json", "w", encoding="utf-8"),
+          indent=2, ensure_ascii=False)
+PY
+ROOT="$(pwd -W)"
+UE="D:/Epic-Unreal/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+UP="$ROOT/WiesbadenSurvivors2.uproject"
+SCRIPT="$ROOT/Mods/Brandmauer/Tools/import_meshy.py"
+MSYS_NO_PATHCONV=1 WS2_MESHY_DEST=/Game/__WS2MeshyBatchTest \
+  WS2_MESHY_SOURCES="$ROOT/Build/ordnungsgewehr-batch-sources.json" \
+  WS2_MESHY_REPORT="$ROOT/Build/ordnungsgewehr-batch-report.json" \
+  "$UE" "$UP" -run=pythonscript -script="$SCRIPT" -unattended -nosplash \
+  -nullrhi -nosound -nop4 -abslog="$ROOT/Build/ordnungsgewehr-batch-main.log"
+MSYS_NO_PATHCONV=1 WS2_MESHY_FORCE_FS_FALLBACK=1 \
+  WS2_MESHY_DEST=/Game/__WS2MeshyFallbackTest \
+  WS2_MESHY_SOURCES="$ROOT/Build/ordnungsgewehr-batch-sources.json" \
+  WS2_MESHY_REPORT="$ROOT/Build/ordnungsgewehr-batch-fallback-report.json" \
+  "$UE" "$UP" -run=pythonscript -script="$SCRIPT" -unattended -nosplash \
+  -nullrhi -nosound -nop4 -abslog="$ROOT/Build/ordnungsgewehr-batch-fallback.log"
+```
+
+Danach die temporären Ziele `/Game/__WS2MeshyBatchTest` und
+`/Game/__WS2MeshyFallbackTest` mit
+`unreal.EditorAssetLibrary.delete_directory` löschen. Beide Läufe importieren
+nur `ballot_box` in das Temp-Ziel und überspringen die Waffe; das
+Content-Manifest bleibt unverändert. Belege: `Build/ordnungsgewehr-batch-main.log`,
+`Build/ordnungsgewehr-batch-fallback.log` und `Build/ordnungsgewehr-batch-cleanup.log`.
 
 ## Meshy
 

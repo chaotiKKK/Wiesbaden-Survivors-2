@@ -53,13 +53,11 @@ Reichweite (`MUZZLE PROOF DUMMY`). Belegte Paketausgabe 1.1.27:
 `-ws2effectdensity=full`, eigenes Lauf-Log unter `Saved/WS2/MuzzleProof/`)
 und prüft danach `Saved/WS2/MuzzleProof/muzzle_proof.log`. Ein altes Log wird
 vor dem Start gelöscht, damit ein Fehlschlag nicht als alter Erfolg durchgeht.
-Wenn die Hardware-GPU anderweitig voll ausgelastet ist, kann der Proof
-offscreen mit Software-D3D12 laufen: statt `-game -windowed -ResX=1280
--ResY=720` die Argumente `-game -RenderOffscreen -dx12 -sm6 -WARP
--AllowSoftwareRendering -NoVSync -ForceRes -ResX=640 -ResY=360` verwenden und
-danach mit `python Tools/check_muzzle_proof.py --log
-Saved/WS2/MuzzleProof/muzzle_proof.log` prüfen. Parser und Schwellen bleiben
-gleich.
+Wenn die Hardware-GPU nicht nutzbar ist, startet `python
+Tools/check_muzzle_proof.py --warp` den Proof offscreen mit Software-D3D12
+(`-RenderOffscreen -dx12 -sm6 -WARP -AllowSoftwareRendering -NoVSync
+-ForceRes`) und standardmäßig 640×360. Mit `--res-x` und `--res-y` lässt sich
+die Auflösung überschreiben. Parser und Schwellen bleiben gleich.
 
 `python Tools/check_muzzle_proof.py --log <datei>` prüft nur ein vorhandenes
 Log. Das Skript braucht nur Python 3.9 oder neuer und die Standardbibliothek.
@@ -78,14 +76,16 @@ Der Parser verlangt für jede Waffenzeile `kind` und `flash` sowie
 `forward=1`, `emitter_rendered_delta` und `fire_rendered_delta` innerhalb von
 0,05 cm liegen. `zero_emitter=1` ist nur für Melee-Waffen erlaubt; für alle
 anderen Waffen (`zero_emitter=0`) muss `axis_error` innerhalb von ±0,05 cm
-liegen. Für Fernkampf-Kinds verlangt der Parser `flash=1` (außer `dart`,
-`getraenkekisten` und `giftblick`) und für `kind=stream` `stream=1`. Für die
-laufende Welle gilt unverändert `live_max_start_delta <= 3,0 cm`. Zusätzlich
-prüft der Parser die Aufnahme-Kategorien: 2 `held`-Aufnahmen, 4 Ring-/Hose-,
-1 Ingame-, 3 Ketten-, 5 Fused-, 1 Ability- und 1 Live-Aufnahme sowie 50
-Waffenaufnahmen (48 Waffen plus 2 `held`-Aufnahmen). Jede Zeile liefert
-`MUZZLE_PROOF_OK ...` mit Exit 0 oder `MUZZLE_PROOF_FAIL ...` mit den
-einzelnen Fehlern und Exit 1.
+liegen. Für Fernkampf-Kinds (`projectile`, `cone`, `charge`, `hitscan`,
+`chain`) verlangt der Parser `flash=1` (außer `dart`, `getraenkekisten` und
+`giftblick`) und für `kind=stream` `stream=1`. Für die laufende Welle gilt
+unverändert `live_max_start_delta <= 3,0 cm`. Zusätzlich prüft der Parser die
+Aufnahme-Kategorien: 50 `weapon-`-Aufnahmen (davon 2 `held`), 4 Ring-/Hose-,
+1 Ingame-, 3 Ketten-, 5 Fused-, 1 Ability- und 1 Live-Aufnahme. Für die
+beiden gerenderten Fusionen `wasser_tesla` und `schrot_frost` verlangt der
+Parser `rendered_set=1`, für die drei Dart-Fusionen `rendered_set=0`. Jede
+Zeile liefert `MUZZLE_PROOF_OK ...` mit Exit 0 oder `MUZZLE_PROOF_FAIL ...`
+mit den einzelnen Fehlern und Exit 1.
 
 Frischer WARP-Lauf auf dem finalen Editor-Build (18. Dezember 2026, 640×360):
 `MUZZLE_PROOF_OK weapons=48/48 chains=3/3 fused=5/5 shots=65/65
@@ -108,7 +108,7 @@ synthetischen gültigen Log und mehreren Fehlerfällen.
    Strahl. Im Waffenwechsel-Frame wird bewusst nicht gesamplet: Zu diesem
    Zeitpunkt enthält `ActiveWeaponFx` noch den alten Löschwasserstrahl von
    Slot 1, während Slot 1 bereits die Pistole trägt. Eine Probe in diesem
-   Frame würde den Start des vorherigen Weapons statt den echten Startframe
+   Frame würde den Start der vorherigen Waffe statt den echten Startframe
    des neuen Loadouts messen. Der Proof wartet 0,05 s und samplet dann; die
    Schwelle `live_max_start_delta <= 3,0 cm` bleibt unverändert.
 

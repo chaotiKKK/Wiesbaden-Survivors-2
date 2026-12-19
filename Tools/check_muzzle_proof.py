@@ -3,7 +3,8 @@
 
 Without --log this starts the proof in the development editor
 (1280x720) and then checks Saved/WS2/MuzzleProof/muzzle_proof.log.
-With --log it only checks an existing proof log.
+With --warp it runs the proof offscreen with software D3D12 (WARP),
+640x360 by default. With --log it only checks an existing proof log.
 
 Exit 0 prints MUZZLE_PROOF_OK. Any missing or failing check prints
 MUZZLE_PROOF_FAIL with the individual errors and exits 1.
@@ -23,7 +24,6 @@ from typing import Dict, List, Optional, Sequence, Tuple
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_UE_ROOT = Path(os.environ.get("UE_ROOT", "D:/Epic-Unreal/UE_5.9"))
 DEFAULT_UPROJECT = ROOT / "WiesbadenSurvivors2.uproject"
-PROOF_LOG = ROOT / "Saved/WS2/MuzzleProof/muzzle_proof.log"
 
 EXPECTED_WEAPONS = 48
 EXPECTED_HELD_SHOTS = 2
@@ -43,6 +43,7 @@ EXPECTED_STREAM_PULSES = ("pulse1", "pulse2", "ingame")
 STREAM_COUNT = 2
 CHAIN_IDS = ("blitzableiter", "tesla", "leg_neroberg")
 FUSED_RECIPES = ("dart_thermoschock", "dart_glut", "dart_frost", "wasser_tesla", "schrot_frost")
+RENDERED_FUSED_RECIPES = ("wasser_tesla", "schrot_frost")
 RING_SHOT_NAMES = ("hoses-pair-ring", "hoses-two-streams", "hoses-second-pulse", "ring-loadout")
 INGAME_SHOT_NAME = "ingame-hoses-pair"
 ABILITY_SHOT_NAME = "ability-water-stream"
@@ -164,7 +165,9 @@ def check_log_text(text: str) -> List[str]:
             if kind == "stream" and fields.get("stream") != "1":
                 errors.append(f"{label}: stream={fields.get('stream')} expected 1 for kind=stream")
         rendered_set = fields.get("rendered_set")
-        if rendered_set == "1":
+        if rendered_set is None:
+            errors.append(f"{label}: missing rendered_set")
+        elif rendered_set == "1":
             if fields.get("forward") != "1":
                 errors.append(f"{label}: forward={fields.get('forward')} expected 1")
             for key in ("emitter_rendered_delta", "fire_rendered_delta"):
@@ -182,9 +185,10 @@ def check_log_text(text: str) -> List[str]:
                     axis_error = _number(fields, "axis_error", label, errors)
                     _in_range(axis_error, -RENDER_TOLERANCE_CM, RENDER_TOLERANCE_CM,
                               "axis_error", label, errors)
-        elif rendered_set is None:
-            errors.append(f"{label}: missing rendered_set")
-        elif weapon_id not in NO_RENDERED_EMITTER_IDS:
+        elif weapon_id in NO_RENDERED_EMITTER_IDS:
+            if rendered_set != "0":
+                errors.append(f"{label}: rendered_set={rendered_set} expected 0")
+        else:
             errors.append(f"{label}: rendered_set={rendered_set} expected 1")
 
     # Three chain weapons: visible links, first link starts at the muzzle cue
@@ -225,7 +229,13 @@ def check_log_text(text: str) -> List[str]:
         seen_recipes.add(recipe)
         if fields.get("fired") != "1":
             errors.append(f"{label}: fired={fields.get('fired')} expected 1")
-        if fields.get("rendered_set") == "1":
+        rendered_set = fields.get("rendered_set")
+        if recipe in RENDERED_FUSED_RECIPES:
+            if rendered_set != "1":
+                errors.append(f"{label}: rendered_set={rendered_set} expected 1")
+        elif rendered_set != "0":
+            errors.append(f"{label}: rendered_set={rendered_set} expected 0")
+        if rendered_set == "1":
             if fields.get("fire_rendered_set") != "1":
                 errors.append(f"{label}: fire_rendered_set={fields.get('fire_rendered_set')} expected 1")
             for key in ("fire_rendered_delta", "fire_emitter_tip_delta", "rendered_tip_delta"):
@@ -275,8 +285,8 @@ def check_log_text(text: str) -> List[str]:
 
     # Live wave: both streams stay active until the weapon switch, the weapon
     # switch happens in the stream, and all sampled deltas stay small.
-    if not live_switches:
-        errors.append("live: missing MUZZLE PROOF LIVE SWITCH line")
+    if len(live_switches) != 1:
+        errors.append(f"live: expected one MUZZLE PROOF LIVE SWITCH line, found {len(live_switches)}")
     else:
         switch = parse_fields(live_switches[0])
         if switch.get("from") != "loeschwasser" or switch.get("to") != "pistol" or switch.get("slot") != "1":
@@ -371,23 +381,42 @@ def summarize_log(text: str) -> Tuple[Dict[str, str], Dict[str, int]]:
     return result, counts
 
 
+WINDOWED_RESOLUTION = (1280, 720)
+WARP_RESOLUTION = (640, 360)
+
+
+def _proof_resolution(warp: bool, res_x: Optional[int],
+                      res_y: Optional[int]) -> Tuple[int, int]:
+    default_x, default_y = WARP_RESOLUTION if warp else WINDOWED_RESOLUTION
+    return (default_x if res_x is None else res_x,
+            default_y if res_y is None else res_y)
+
+
 def _proof_command(ue_root: Path, uproject: Path, res_x: int, res_y: int,
-                   proof_log: Path, run_log: Path, trace: Path) -> List[str]:
+                   run_log: Path, trace: Path, warp: bool = False) -> List[str]:
     editor = ue_root / "Engine/Binaries/Win64/UnrealEditor.exe"
-    return [
-        str(editor), str(uproject),
-        "L_Arena?autostart=1?arena=kurpark?hero=leonidas",
-        "-game", "-windowed", f"-ResX={res_x}", f"-ResY={res_y}",
-        "-nosplash", "-nosound", "-nop4",
+    command = [str(editor), str(uproject), "L_Arena?autostart=1?arena=kurpark?hero=leonidas", "-game"]
+    if warp:
+        command += ["-RenderOffscreen", "-dx12", "-sm6", "-WARP", "-AllowSoftwareRendering",
+                    "-NoVSync", "-ForceRes"]
+    else:
+        command += ["-windowed"]
+    command += [f"-ResX={res_x}", f"-ResY={res_y}", "-nosplash", "-nosound", "-nop4"]
+    if warp:
+        command += ["-unattended"]
+    command += [
         "-ws2muzzleproof=1", "-ws2invuln=1", "-ws2nofocuspause", "-ws2quit=3000",
         "-ws2weaponvisualtrace", "-ws2hoseanchortrace", "-ws2effectdensity=full",
         f"-ws2trace={trace}", f"-abslog={run_log}",
     ]
+    return command
 
 
-def run_proof(ue_root: Path, uproject: Path, res_x: int = 1280, res_y: int = 720,
-              timeout: int = 180) -> Tuple[Optional[Path], Optional[str]]:
+def run_proof(ue_root: Path, uproject: Path, res_x: Optional[int] = None,
+              res_y: Optional[int] = None, timeout: int = 180,
+              warp: bool = False) -> Tuple[Optional[Path], Optional[str]]:
     """Start the proof and return its log path, or an error text."""
+    res_x, res_y = _proof_resolution(warp, res_x, res_y)
     editor = ue_root / "Engine/Binaries/Win64/UnrealEditor.exe"
     if not editor.is_file():
         return None, f"editor not found: {editor}"
@@ -395,14 +424,14 @@ def run_proof(ue_root: Path, uproject: Path, res_x: int = 1280, res_y: int = 720
         return None, f"project not found: {uproject}"
     out_dir = uproject.parent / "Saved/WS2/MuzzleProof"
     out_dir.mkdir(parents=True, exist_ok=True)
+    proof_log = out_dir / "muzzle_proof.log"
     # An old log must never pass as the result of a failed new run.
-    if PROOF_LOG.exists():
-        PROOF_LOG.unlink()
+    proof_log.unlink(missing_ok=True)
     run_log = out_dir / "check_muzzle_proof_run.log"
     trace = out_dir / "check_muzzle_proof.trace"
     run_log.unlink(missing_ok=True)
     trace.unlink(missing_ok=True)
-    command = _proof_command(ue_root, uproject, res_x, res_y, PROOF_LOG, run_log, trace)
+    command = _proof_command(ue_root, uproject, res_x, res_y, run_log, trace, warp=warp)
     print("MUZZLE_PROOF_RUN " + " ".join(command), flush=True)
     try:
         completed = subprocess.run(command, cwd=str(uproject.parent), timeout=timeout)
@@ -412,9 +441,9 @@ def run_proof(ue_root: Path, uproject: Path, res_x: int = 1280, res_y: int = 720
         return None, f"could not start proof: {exc}"
     if completed.returncode != 0:
         return None, f"proof exited with code {completed.returncode} (see {run_log})"
-    if not PROOF_LOG.is_file():
-        return None, f"proof did not write {PROOF_LOG} (see {run_log})"
-    return PROOF_LOG, None
+    if not proof_log.is_file():
+        return None, f"proof did not write {proof_log} (see {run_log})"
+    return proof_log, None
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -422,8 +451,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--log", type=Path, help="check this proof log instead of starting Unreal")
     parser.add_argument("--ue-root", type=Path, default=DEFAULT_UE_ROOT, help="Unreal Engine 5.9 installation")
     parser.add_argument("--uproject", type=Path, default=DEFAULT_UPROJECT, help="project file for the proof run")
-    parser.add_argument("--res-x", type=int, default=1280)
-    parser.add_argument("--res-y", type=int, default=720)
+    parser.add_argument("--warp", action="store_true",
+                        help="run offscreen with software D3D12 (WARP); default resolution 640x360")
+    parser.add_argument("--res-x", type=int, default=None, help="default: 1280, or 640 with --warp")
+    parser.add_argument("--res-y", type=int, default=None, help="default: 720, or 360 with --warp")
     parser.add_argument("--timeout", type=int, default=180, help="proof run timeout in seconds")
     args = parser.parse_args(argv)
 
@@ -433,7 +464,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"MUZZLE_PROOF_FAIL\n - log not found: {log_path}")
             return 1
     else:
-        log_path, error = run_proof(args.ue_root, args.uproject, args.res_x, args.res_y, args.timeout)
+        log_path, error = run_proof(args.ue_root, args.uproject, args.res_x, args.res_y,
+                                    args.timeout, warp=args.warp)
         if error is not None or log_path is None:
             print(f"MUZZLE_PROOF_FAIL\n - {error}")
             return 1

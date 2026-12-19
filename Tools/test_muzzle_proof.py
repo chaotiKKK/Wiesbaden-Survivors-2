@@ -242,6 +242,50 @@ class MuzzleProofParserTest(unittest.TestCase):
         errors = proof.check_log_text(text)
         self.assertTrue(any("result" in error for error in errors), errors)
 
+    def test_ranged_fusion_missing_rendered_set_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF FUSED recipe=wasser_tesla fired=1 rendered_set=1 fire_rendered_set=1 ",
+            "MUZZLE PROOF FUSED recipe=wasser_tesla fired=1 rendered_set=0 fire_rendered_set=1 ",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("wasser_tesla" in error and "rendered_set=0 expected 1" in error
+                            for error in errors), errors)
+
+    def test_meshless_weapon_invalid_rendered_set_fails(self) -> None:
+        text = make_valid_log().replace(
+            "MUZZLE PROOF WEAPON idx=0 id=w0 kind=projectile flash=1 fired=1 rendered_set=1 ",
+            "MUZZLE PROOF WEAPON idx=0 id=knife kind=projectile flash=1 fired=1 rendered_set=2 ",
+        )
+        errors = proof.check_log_text(text)
+        self.assertTrue(any("knife" in error and "rendered_set=2 expected 0" in error
+                            for error in errors), errors)
+
+    def test_warp_command_uses_offscreen_software_rendering(self) -> None:
+        command = proof._proof_command(
+            Path("UE"), Path("project.uproject"), 640, 360,
+            Path("run.log"), Path("trace.log"), warp=True,
+        )
+        for flag in ("-RenderOffscreen", "-dx12", "-sm6", "-WARP",
+                     "-AllowSoftwareRendering", "-NoVSync", "-ForceRes",
+                     "-ResX=640", "-ResY=360", "-unattended"):
+            self.assertIn(flag, command)
+        self.assertNotIn("-windowed", command)
+        self.assertIn("-ws2quit=3000", command)
+
+    def test_resolution_defaults_and_override(self) -> None:
+        self.assertEqual(proof._proof_resolution(False, None, None), (1280, 720))
+        self.assertEqual(proof._proof_resolution(True, None, None), (640, 360))
+        self.assertEqual(proof._proof_resolution(True, 1024, None), (1024, 360))
+
+    def test_cli_warp_passes_flag_and_optional_resolution(self) -> None:
+        from unittest import mock
+        with mock.patch.object(proof, "run_proof", return_value=(None, "stop")) as run:
+            exit_code = proof.main(["--warp"])
+        self.assertEqual(exit_code, 1)
+        run.assert_called_once_with(
+            proof.DEFAULT_UE_ROOT, proof.DEFAULT_UPROJECT, None, None, 180, warp=True,
+        )
+
     def test_cli_passes_with_log_and_fails_with_bad_log(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             good = Path(temp) / "good.log"

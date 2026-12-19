@@ -11,13 +11,13 @@ reported extent so a metre/centimetre mix-up is visible. Weapon assets are
 skipped here and imported by `import_weapon.py` into /Game/Art/Weapons/Starter.
 
 For an isolated test run without touching existing content, set
-`WS2_MESHY_DEST`, `WS2_MESHY_SOURCES` and `WS2_MESHY_REPORT` to temporary
-paths before running this script. Set `WS2_MESHY_FORCE_FS_FALLBACK=1` to force
-the filesystem scan branch in `flatten_scene()` as a test.
+`WS2_MESHY_DEST` to a temporary `/Game/...` target and `WS2_MESHY_SOURCES`
+and `WS2_MESHY_REPORT` to temporary files before running this script. Set
+`WS2_MESHY_FORCE_FS_FALLBACK=1` to force the filesystem scan branch in
+`flatten_scene()` as a test.
 """
 import json
 import os
-import sys
 
 import unreal
 
@@ -26,6 +26,8 @@ MESHY = os.path.join(PROJECT, "Mods", "Brandmauer", "Assets", "Meshy")
 DEST = os.environ.get("WS2_MESHY_DEST", "/Game/Art/Brandmauer")
 SOURCES = os.environ.get("WS2_MESHY_SOURCES", os.path.join(MESHY, "sources.json"))
 REPORT = os.environ.get("WS2_MESHY_REPORT", os.path.join(MESHY, "import_report.json"))
+# Test hook: force flatten_scene() through its filesystem scan branch.
+FORCE_FS_FALLBACK = os.environ.get("WS2_MESHY_FORCE_FS_FALLBACK") == "1"
 
 
 def log(message):
@@ -111,10 +113,10 @@ def import_glb(slug, source, destination, stem=None, entry=None):
     task.save = True
     task.replace_existing = True
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-    imported = [str(path) for path in task.imported_object_paths]
-    if os.environ.get("WS2_MESHY_FORCE_FS_FALLBACK") == "1":
-        # Test hook: make flatten_scene use its filesystem scan branch.
+    if FORCE_FS_FALLBACK:
         imported = []
+    else:
+        imported = [str(path) for path in task.imported_object_paths]
     source_stem = os.path.splitext(os.path.basename(source))[0]
     asset = flatten_scene(destination, stem, imported, source_stem=source_stem) or (
         imported[0].split(".")[0] if imported else None)
@@ -132,7 +134,9 @@ def import_glb(slug, source, destination, stem=None, entry=None):
 
 
 def write_report(path, report):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, ensure_ascii=False)
 
@@ -140,7 +144,8 @@ def write_report(path, report):
 def main():
     if not DEST.startswith("/Game/"):
         raise RuntimeError("WS2_MESHY_DEST must be a /Game/ path: %s" % DEST)
-    data = json.load(open(SOURCES, encoding="utf-8"))
+    with open(SOURCES, encoding="utf-8") as handle:
+        data = json.load(handle)
     report = {"imported": [], "failed": [], "destination": DEST}
     for slug, entry in sorted(data["assets"].items()):
         if entry.get("category") == "weapon":
