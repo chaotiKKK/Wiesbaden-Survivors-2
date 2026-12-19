@@ -311,7 +311,8 @@ class ReleaseBuildCommandTests(unittest.TestCase):
             (engine / "Engine/Build/Build.version").write_text(
                 json.dumps({"MajorVersion": 5, "MinorVersion": 9}), encoding="utf-8")
             with patch.dict("os.environ", {"ProgramFiles": str(program_files), "UE_ROOT": ""}):
-                self.assertEqual(release_build.find_ue_root(None, project=project), engine.resolve())
+                found = release_build.find_ue_root(None, project=project)
+            self.assertEqual(found.resolve(), engine.resolve())
 
     def test_shipping_command_matches_the_documented_target(self):
         command = release_build.shipping_command(Path("C:/UE_5.9"))
