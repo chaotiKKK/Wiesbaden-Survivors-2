@@ -61,6 +61,10 @@ void AWS2GameMode::FinishRun(EWS2RunOutcome Outcome)
 	State.ToastTime = 0.f;
 	bShopOpen = false;
 	bLevelUpShop = false;
+	ExpireBounty(false);
+	State.ActiveWaveContract = 0;
+	bContractTookDamage = false;
+	bContractBonusPaid = false;
 	ShopOffers.Reset();
 	ShopTimer = 0.f;
 	WaveClearTimer = 0.f;
@@ -164,6 +168,16 @@ void AWS2GameMode::RestartFinishedRun()
 	HitStopStartedAt = 0.0;
 	ActiveHitStopSeconds = 0.f;
 	NextHitStopAt = 0.0;
+	SlowMoUntil = 0.0;
+	SlowMoScale = 1.f;
+	bBountySpawned = false;
+	bBountyActive = false;
+	BountyWave = 0;
+	BountyDeadline = 0.0;
+	BountyEnemyName.Reset();
+	bContractTookDamage = false;
+	bContractBonusPaid = false;
+	ContractChoiceWave = 0;
 	LastCameraImpactAt = -1.0;
 	LastCameraImpactKind = EWS2CameraImpactKind::None;
 	PendingCameraImpact = {};

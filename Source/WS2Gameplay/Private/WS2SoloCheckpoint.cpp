@@ -19,7 +19,6 @@
 
 namespace
 {
-	constexpr int32 MaxLanContinuationBytes = 8192;
 	const TCHAR* CheckpointSlot(bool bBrandmauer, int32 Index)
 	{
 		static const TCHAR* const BaseSlots[] = { TEXT("WS2SoloRun"), TEXT("WS2SoloRunBackup") };
@@ -89,8 +88,10 @@ bool UWS2SoloCheckpoint::IsValidForCurrentData() const
 		|| !RunId.IsValid() || Generation <= 0 || Generation >= MAX_int64
 		|| NextWave < (bLanContinuation ? 1 : 2) || NextWave > UWS2WaveDirector::FullWaves || Materials < 0 || Kills < 0
 		|| Level < 1 || Level > 100000 || Xp < 0 || Xp >= XpNext || XpNext != WS2::Progression::NextLevelXp(Level)
-		|| Rerolls < 0 || Rerolls > 1000000 || ShopRevision < 0 || ShopRevision > 1000020 || ItemsApplied < 0
-		|| LevelUpShops < 0 || PeakEnemies < 0 || RosterRng == 0 || PlacementRng == 0)
+		|| Rerolls < 0 || Rerolls > 1000000 || FreeRerolls < 0 || FreeRerolls > 1000000
+		|| ShopRevision < 0 || ShopRevision > 1000020 || ItemsApplied < 0
+		|| LevelUpShops < 0 || PeakEnemies < 0 || ShopPicks.Len() > UWS2SoloCheckpoint::MaxShopPicksChars
+		|| RosterRng == 0 || PlacementRng == 0)
 	{
 		return false;
 	}
@@ -161,7 +162,7 @@ TArray<uint8> UWS2SoloCheckpoint::SerializeLanContinuation() const
 		FMemoryWriter Writer(Bytes);
 		FObjectAndNameAsStringProxyArchive Archive(Writer, false);
 		const_cast<UWS2SoloCheckpoint*>(this)->Serialize(Archive);
-		if (Archive.IsError() || Bytes.Num() > MaxLanContinuationBytes)
+		if (Archive.IsError() || Bytes.Num() > UWS2SoloCheckpoint::MaxLanContinuationBytes)
 		{
 			Bytes.Reset();
 		}
@@ -171,13 +172,13 @@ TArray<uint8> UWS2SoloCheckpoint::SerializeLanContinuation() const
 
 UWS2SoloCheckpoint* UWS2SoloCheckpoint::ReadLanContinuation(const TArray<uint8>& Bytes)
 {
-	if (Bytes.IsEmpty() || Bytes.Num() > MaxLanContinuationBytes)
+	if (Bytes.IsEmpty() || Bytes.Num() > UWS2SoloCheckpoint::MaxLanContinuationBytes)
 	{
 		return nullptr;
 	}
 	FMemoryReader Reader(Bytes);
 	FObjectAndNameAsStringProxyArchive Archive(Reader, false);
-	Archive.ArMaxSerializeSize = MaxLanContinuationBytes;
+	Archive.ArMaxSerializeSize = UWS2SoloCheckpoint::MaxLanContinuationBytes;
 	UWS2SoloCheckpoint* Save = NewObject<UWS2SoloCheckpoint>();
 	Save->Serialize(Archive);
 	return !Archive.IsError() && Reader.AtEnd() && Save->bLanContinuation && Save->IsValidForCurrentData() ? Save : nullptr;
@@ -220,6 +221,7 @@ void AWS2GameMode::SaveSoloCheckpoint()
 	Save->Xp = State.Xp;
 	Save->XpNext = State.XpNext;
 	Save->Rerolls = RerollCount;
+	Save->FreeRerolls = State.FreeRerolls;
 	Save->ShopRevision = State.ShopRevision;
 	Save->ItemsApplied = ItemsApplied;
 	Save->LevelUpShops = LevelUpShops;
@@ -254,6 +256,7 @@ void AWS2GameMode::RestoreSoloCheckpoint(const UWS2SoloCheckpoint& Save)
 	State.ShopRevision = Save.ShopRevision;
 	State.PeakEnemies = Save.PeakEnemies;
 	RerollCount = Save.Rerolls;
+	State.FreeRerolls = Save.FreeRerolls;
 	ItemsApplied = Save.ItemsApplied;
 	LevelUpCount = Save.Level - 1;
 	LevelUpShops = Save.LevelUpShops;

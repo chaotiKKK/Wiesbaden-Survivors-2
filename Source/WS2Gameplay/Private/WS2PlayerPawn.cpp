@@ -4,6 +4,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
@@ -28,6 +29,7 @@
 #include "WS2Crowd.h"
 #include "WS2GameMode.h"
 #include "WS2EvadeFeel.h"
+#include "WS2StageOneFeel.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerState.h"
@@ -119,6 +121,15 @@ AWS2PlayerPawn::AWS2PlayerPawn()
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetCastShadow(false);
 
+	FlowLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FlowLight"));
+	FlowLight->SetupAttachment(VisualAnchor);
+	FlowLight->SetMobility(EComponentMobility::Movable);
+	FlowLight->SetRelativeLocation(FVector(0.f, 0.f, 105.f));
+	FlowLight->SetIntensity(0.f);
+	FlowLight->SetAttenuationRadius(520.f);
+	FlowLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.32f));
+	FlowLight->SetCastShadows(false);
+
 	HeroRig = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("HeroRig"));
 	HeroRig->SetupAttachment(VisualAnchor);
 	HeroRig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -187,6 +198,12 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, AimDir);
 	DOREPLIFETIME_CONDITION(AWS2PlayerPawn, ReplicatedBodyMoveDirection, COND_SkipOwner);
 	DOREPLIFETIME(AWS2PlayerPawn, bDown);
+	DOREPLIFETIME(AWS2PlayerPawn, FlowStage);
+	DOREPLIFETIME(AWS2PlayerPawn, FlowProgress);
+	DOREPLIFETIME(AWS2PlayerPawn, DeathSourceName);
+	DOREPLIFETIME(AWS2PlayerPawn, DeathAttackName);
+	DOREPLIFETIME(AWS2PlayerPawn, DeathDamage);
+	DOREPLIFETIME(AWS2PlayerPawn, DeathDamageKind);
 	DOREPLIFETIME(AWS2PlayerPawn, WeaponFireView);
 	DOREPLIFETIME(AWS2PlayerPawn, CarriedWeaponIds);
 	DOREPLIFETIME(AWS2PlayerPawn, CarriedWeaponFacings);
@@ -237,6 +254,7 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 	AimAutoAim.Reset();
 
 	AppliedWeaponSynergy.Reset();
+	StatPickCounts.Reset();
 	const float AuthoredHp = Hero ? Hero->Stat(TEXT("maxHp")) : 0.f;
 	MaxHp = FMath::Max(1.f, 100.f + AuthoredHp);
 	Hp = bResetHealth ? MaxHp : FMath::Min(Hp, MaxHp);
@@ -252,6 +270,8 @@ void AWS2PlayerPawn::ApplyHeroStats(const FString& InHeroId, bool bResetHealth)
 		SpeedPct = Hero ? Hero->Stat(TEXT("speed")) : 0.f;
 		if (bResetHealth) CarriedWeaponFacings.Init(FWS2WeaponSlotFacing{}, Weapons.Num());
 		ResetHeroAbility();
+		ResetFlowState();
+		ResetDeathCause();
 		AbilityRankBonus = Hero ? Hero->Stat(TEXT("abilityRank")) : 0.f;
 		AbilityCooldownPoints = Hero ? Hero->Stat(TEXT("abilityCdMod")) : 0.f;
 	}
@@ -849,6 +869,7 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	bMovedDuringLastStep = false;
+	UpdateFlowLight(DeltaSeconds);
 
 	// The controller can pause while this frame's actor ticks are already queued.
 	if (GetWorld()->IsPaused())
@@ -860,6 +881,7 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 		}
 		return;
 	}
+	TickFlowState();
 	if (bLanVisualBlendActive)
 	{
 		constexpr float BlendSeconds = 0.050f;
@@ -1285,6 +1307,13 @@ bool AWS2PlayerPawn::HasValidSoloCheckpointStats(const FWS2SoloPawnCheckpoint& S
 			return false;
 		}
 	}
+	for (const TPair<FString, int32>& Pick : Saved.StatPickCounts)
+	{
+		if (!FindStatMember(Pick.Key) || Pick.Value < 0 || Pick.Value > 100000)
+		{
+			return false;
+		}
+	}
 	const float SavedMaxHp = Saved.Stats.FindRef(TEXT("maxHp"));
 	return SavedMaxHp >= 1.f && Saved.Hp > 0.f && Saved.Hp <= SavedMaxHp;
 }
@@ -1295,6 +1324,7 @@ void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
 	Out.ArenaPosition = GetArenaPos();
 	Out.AimDirection = AimDir;
 	Out.bHasDartStarterRules = true;
+	Out.StatPickCounts = StatPickCounts;
 	for (const TPair<FString, FStatMember>& Stat : PlayerStatMembers())
 	{
 		Out.Stats.Add(Stat.Key, (this->*Stat.Value) - AppliedWeaponSynergy.FindRef(Stat.Key));
@@ -1318,6 +1348,7 @@ void AWS2PlayerPawn::CaptureSoloCheckpoint(FWS2SoloPawnCheckpoint& Out) const
 void AWS2PlayerPawn::RestoreSoloCheckpoint(const FWS2SoloPawnCheckpoint& Saved, AWS2Arena& Arena)
 {
 	AppliedWeaponSynergy.Reset();
+	StatPickCounts = Saved.StatPickCounts;
 	CarriedWeaponFacings.Init(FWS2WeaponSlotFacing{}, Weapons.Num());
 	for (const TPair<FString, FStatMember>& Stat : PlayerStatMembers())
 	{
@@ -1432,7 +1463,8 @@ float AWS2PlayerPawn::IncomingDamageMultiplier(EWS2IncomingDamage Kind)
 	}
 }
 
-void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, const FVector2D& TowardSource)
+void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, const FVector2D& TowardSource,
+	const FString& SourceName, const FString& AttackName)
 {
 	if (!HasAuthority() || bLanReconnectParked || bDown || bInvulnerable || Amount <= 0.f ||
 		GetWorld()->GetTimeSeconds() < ReviveProtectionUntil ||
@@ -1464,7 +1496,11 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, c
 	Hp -= Mitigated;
 	if (Hp < Before)
 	{
-		ReportIncomingDamage(Kind, TowardSource, Before);
+		ReportIncomingDamage(Kind, TowardSource, Before, SourceName, AttackName);
+		if (GameMode)
+		{
+			GameMode->NotifyPlayerDamaged(this);
+		}
 	}
 
 	if (Hp <= 0.f)
@@ -1476,12 +1512,127 @@ void AWS2PlayerPawn::ApplyContactDamage(float Amount, EWS2IncomingDamage Kind, c
 		Hp = 0.f;
 		bDown = true;
 		AdrenalineUntil = 0.f;
+		DeathSourceName = LastHitSourceName;
+		DeathAttackName = LastHitAttackName;
+		DeathDamage = LastHitDamage;
+		DeathDamageKind = LastHitKind;
+		ResetFlowState();
 		FinishEvade(TEXT("down"));
 		if (GameMode)
 		{
 			GameMode->OnPlayerDown(this);
 		}
 	}
+}
+
+void AWS2PlayerPawn::ResetFlowState()
+{
+	FlowStage = 0;
+	FlowProgress = 0.f;
+	FlowChainKills = 0;
+	FlowLastKillAt = -1000.0;
+}
+
+void AWS2PlayerPawn::ResetDeathCause()
+{
+	DeathSourceName.Reset();
+	DeathAttackName.Reset();
+	DeathDamage = 0.f;
+	DeathDamageKind = 0;
+	LastHitSourceName.Reset();
+	LastHitAttackName.Reset();
+	LastHitKind = 0;
+	LastHitDamage = 0.f;
+}
+
+void AWS2PlayerPawn::RegisterFlowKill(bool bElite, bool bBoss)
+{
+	if (!HasAuthority() || bDown)
+	{
+		return;
+	}
+	WS2StageOne::FFlowState Flow;
+	Flow.ChainKills = FlowChainKills;
+	Flow.Stage = FlowStage;
+	Flow.LastKillAt = FlowLastKillAt;
+	const int32 OldStage = Flow.Stage;
+	const double Now = static_cast<double>(HeroAbilityNow());
+	const int32 NewStage = WS2StageOne::FlowRegisterKill(Flow, Now, WS2StageOne::FlowWeightForKill(bElite, bBoss));
+	FlowChainKills = Flow.ChainKills;
+	FlowLastKillAt = Flow.LastKillAt;
+	FlowStage = Flow.Stage;
+	FlowProgress = Flow.Progress;
+	if (NewStage > OldStage)
+	{
+		MulticastPlaySfx(static_cast<uint8>(NewStage >= WS2StageOne::MaxFlowStage ? WS2Audio::ESfx::LevelUp : WS2Audio::ESfx::Pickup), GetActorLocation());
+	}
+	if (NewStage > OldStage || FlowStage == 0)
+	{
+		WS2PackageTrace::Write(FString::Printf(TEXT("FLOW stage=%d progress=%.3f chain=%d source=kill"), FlowStage, FlowProgress, FlowChainKills));
+	}
+	ForceNetUpdate();
+}
+
+bool AWS2PlayerPawn::ConsumeFlowZugabe()
+{
+	if (!HasAuthority() || FlowStage < WS2StageOne::MaxFlowStage)
+	{
+		return false;
+	}
+	ResetFlowState();
+	WS2PackageTrace::Write(TEXT("FLOW ZUGABE consumed cooldown=0"));
+	ForceNetUpdate();
+	return true;
+}
+
+void AWS2PlayerPawn::TickFlowState()
+{
+	if (!HasAuthority() || bDown)
+	{
+		return;
+	}
+	WS2StageOne::FFlowState Flow;
+	Flow.ChainKills = FlowChainKills;
+	Flow.Stage = FlowStage;
+	Flow.LastKillAt = FlowLastKillAt;
+	if (WS2StageOne::FlowExpireIfStale(Flow, static_cast<double>(HeroAbilityNow())))
+	{
+		const int32 OldStage = FlowStage;
+		ResetFlowState();
+		WS2PackageTrace::Write(FString::Printf(TEXT("FLOW expire oldStage=%d"), OldStage));
+		ForceNetUpdate();
+	}
+}
+
+void AWS2PlayerPawn::UpdateFlowLight(float DeltaSeconds)
+{
+	if (!FlowLight)
+	{
+		return;
+	}
+	const AWS2GameState* NetState = GetWorld() ? GetWorld()->GetGameState<AWS2GameState>() : nullptr;
+	const bool bCombat = !bDown && NetState && NetState->bRunStarted && NetState->bWaveActive
+		&& !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
+	const int32 Stage = bCombat ? FlowStage : 0;
+	float TargetIntensity = 0.f;
+	FLinearColor TargetColor(1.f, 0.78f, 0.32f);
+	if (Stage == 1)
+	{
+		TargetIntensity = 320.f;
+	}
+	else if (Stage == 2)
+	{
+		TargetIntensity = 680.f;
+		TargetColor = FLinearColor(1.f, 0.62f, 0.22f);
+	}
+	else if (Stage >= WS2StageOne::MaxFlowStage)
+	{
+		FlowLightPulse += DeltaSeconds * 9.f;
+		TargetIntensity = 1150.f + 420.f * (0.5f + 0.5f * FMath::Sin(FlowLightPulse));
+		TargetColor = FLinearColor(1.f, 0.88f, 0.42f);
+	}
+	FlowLight->SetLightColor(TargetColor);
+	FlowLight->SetIntensity(TargetIntensity);
 }
 
 double AWS2PlayerPawn::GetTotalDamageTaken() const
@@ -1532,7 +1683,8 @@ void AWS2PlayerPawn::ResetWaveDamageTaken()
 	}
 }
 
-void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before)
+void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before,
+	const FString& SourceName, const FString& AttackName)
 {
 	static const bool bTraceDamage = [] {
 		int32 Requested = 0;
@@ -1543,6 +1695,10 @@ void AWS2PlayerPawn::ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector
 	const double Now = GetWorld()->GetTimeSeconds();
 	const float Remaining = FMath::Max(0.f, Hp);
 	const float Taken = Before - Remaining;
+	LastHitSourceName = SourceName;
+	LastHitAttackName = AttackName;
+	LastHitKind = static_cast<uint8>(Kind);
+	LastHitDamage = Taken;
 	const FVector2D Direction = TowardSource.GetSafeNormal();
 	const bool bShow = Now >= NextDamageCueAt[Index];
 	uint16 Sequence = 0;
@@ -1622,6 +1778,8 @@ void AWS2PlayerPawn::ReviveAt(const FVector& Location)
 	InputVector = RemoteInput = FVector2D::ZeroVector;
 	Hp = MaxHp;
 	bDown = false;
+	ResetDeathCause();
+	ResetFlowState();
 	ReviveProtectionUntil = GetWorld()->GetTimeSeconds() + 1.25;
 	ForceNetUpdate();
 }

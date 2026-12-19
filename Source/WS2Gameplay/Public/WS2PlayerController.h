@@ -104,6 +104,7 @@ public:
 	void PickShopThree() { PickShop(2); }
 	void PickShopFour() { PickShop(3); }
 	void RerollShop();
+	void ChooseWaveContract(int32 Contract);
 	void ToggleShopReservation(int32 Index);
 	void SkipShop();
 	void RequestShopSlap();
@@ -187,6 +188,8 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerRerollShop(int32 ExpectedRevision);
+	UFUNCTION(Server, Reliable)
+	void ServerChooseWaveContract(uint8 Contract, int32 ExpectedPreviewWave);
 	UFUNCTION(Server, Reliable)
 	void ServerToggleShopReservation(int32 Index, int32 ExpectedRevision);
 

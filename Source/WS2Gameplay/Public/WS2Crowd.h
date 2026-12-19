@@ -50,6 +50,7 @@ struct FWS2NetEnemy
 	UPROPERTY() int32 BossIndex = -1;
 	UPROPERTY() bool bBoss = false;
 	UPROPERTY() bool bElite = false;
+	UPROPERTY() bool bBounty = false;
 	UPROPERTY() bool bFlying = false;
 	UPROPERTY() uint8 FacingYaw = 0;
 	UPROPERTY() uint8 HealPose = 0;
@@ -77,6 +78,7 @@ struct FWS2ThreatMarker
 	FVector WorldLocation = FVector::ZeroVector;
 	bool bBoss = false;
 	bool bElite = false;
+	bool bBounty = false;
 };
 
 USTRUCT()
@@ -184,7 +186,10 @@ public:
 
 	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false,
 		bool bResolvedPosition = false, float HealthScale = 1.f, float DamageScale = 1.f,
-		float SpeedScale = 1.f);
+		float SpeedScale = 1.f, bool bBounty = false);
+	/** Kills non-boss enemies that stand in poison pools or moving walls. */
+	void ApplyArenaHazardDamage(const AWS2Arena& InArena, float DeltaSeconds);
+	void ClearBountyMarkers();
 	void TrackWaveApproachRelease(int32 Wave, int32 Beat, uint32 WarningSerial, int32 EnemySlot, const FString& EnemyId);
 	void FinishWaveApproachAtHorn(int32 Wave);
 	FVector2D ResolveWaveSpawnPosition(const FVector2D& Position, float Radius, FWS2Rng& PositionRng);
@@ -460,6 +465,7 @@ public:
 		bool bAlive = false;
 		bool bElite = false;
 		bool bBoss = false;
+		bool bBounty = false;
 		bool bFlying = false;
 		bool bTrackVisualFacing = false;
 		bool bTelegraphedShooter = false;
@@ -739,7 +745,8 @@ private:
 	bool DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, const FVector2D& Fallback,
 		float PushDistance) const;
 	void KillEnemy(int32 Index, const FVector2D& FinalBlow = FVector2D::ZeroVector,
-		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr);
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Count, AWS2PlayerPawn* Shooter = nullptr,
+		bool bArenaHazard = false, const FString& HazardName = FString());
 	void InitEnemyDefeatMeshes();
 	void PublishEnemyDefeat(const FEnemy& Enemy, const WS2::FEnemyDef& Def, const FVector2D& FinalBlow,
 		EWS2WeaponStyle Style);

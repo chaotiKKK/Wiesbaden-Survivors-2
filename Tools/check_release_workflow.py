@@ -457,7 +457,14 @@ def check_command_contract(workflow: dict[str, Any],
         require(stale.lower() not in workflow_text.lower(),
                 "release workflow still contains stale UE 5.8 reference %r" % stale)
 
+    test_gate = find_step(steps, "Tools.test_release_flow", "release tool test gate")
+    test_gate_command = normalized(test_gate["run"])
+    require_text(test_gate_command, "Tools.test_android_download_qr", "release tool test gate")
+    require_text(test_gate_command, "$LASTEXITCODE", "release tool test gate exit-code guard")
+    require_text(test_gate_command, "throw", "release tool test gate failure guard")
     shipping = find_step(steps, "Build Shipping target", "Shipping build")
+    require(steps.index(test_gate) < steps.index(shipping),
+            "release tool tests must run before the Shipping build")
     editor = find_step(steps, "Build Editor target", "Editor build")
     verify = find_step(steps, "-run=pythonscript", "asset verification")
     cook = find_step(steps, "Cook, stage, and archive", "BuildCookRun")
@@ -631,6 +638,7 @@ def check_command_contract(workflow: dict[str, Any],
 
     return [
         "workflow targets UE 5.9: runner unreal-5.9, UE_5.9 locator, Build.version check",
+        "release tool tests (test_release_flow, test_android_download_qr) run before the build",
         "workflow calls Tools/release_build.py (shipping, editor, buildcookrun)",
         "release_build.py Shipping/Editor targets (-WaitMutex, -Project)",
         "release_build.py BuildCookRun flags and archive directory",

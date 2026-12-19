@@ -25,6 +25,12 @@ ANDROID_SETTINGS = "/Script/AndroidRuntimeSettings.AndroidRuntimeSettings"
 GAME_SETTINGS = "/Script/EngineSettings.GeneralProjectSettings"
 RELEASE_PACKAGE = "de.wiesbadensurvivors.ws2"
 QA_PACKAGE = RELEASE_PACKAGE + ".qa"
+# Every published APK is signed with the debug certificate in
+# %USERPROFILE%/.android/debug.keystore (CN=Android Debug). Android installs an
+# update only over an app with the same signer, so a different keystore would
+# pass the v2 check but break every in-app update and `adb install -r`.
+# The release gates pin the certificate and fail closed on a mismatch.
+RELEASE_SIGNER_SHA256 = "34ee8756d4504618438c34fdf9b5c16025b5abaf763abd5005a8859f9f91a1c9"
 QA_DISPLAY_NAME = "Wiesbaden Survivors 2 (Test)"
 FINGERPRINT = "android-build-fingerprint.json"
 VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?")
@@ -241,11 +247,41 @@ def manifest_provider_block(xml: str, class_name: str) -> str:
     return ""
 
 
+def apk_signer_digests(output: str) -> list[str]:
+    """Return every signer certificate SHA-256 from `apksigner --print-certs` output."""
+    return [digest.lower() for digest in re.findall(
+        r"^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})\s*$", output, re.MULTILINE)]
+
+
+def default_debug_keystore() -> Path:
+    return Path(os.environ.get("USERPROFILE") or str(Path.home())) / ".android" / "debug.keystore"
+
+
+def keystore_signer_sha256(keystore: Path, keytool: Path) -> str:
+    """Check the debug keystore before a long build and return the pinned digest."""
+    if not keystore.is_file():
+        raise RuntimeError(f"Android signing keystore is missing: {keystore}")
+    result = subprocess.run(
+        [str(keytool), "-J-Duser.language=en", "-list", "-v", "-keystore", str(keystore),
+         "-storepass", "android"],
+        check=True, capture_output=True, text=True)
+    digests = [digest.replace(":", "").lower() for digest in re.findall(
+        r"^\s*(?:SHA256|SHA-256):\s*((?:[0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2})\s*$", result.stdout,
+        re.MULTILINE)]
+    if RELEASE_SIGNER_SHA256 not in digests:
+        found = ", ".join(digests) or "none"
+        raise RuntimeError(
+            f"Android signing keystore {keystore} does not carry the release certificate "
+            f"{RELEASE_SIGNER_SHA256} (found: {found}); existing installations could not install this update")
+    return RELEASE_SIGNER_SHA256
+
+
 def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: str, *,
                expected_package: str = RELEASE_PACKAGE, expected_version: str | None = None,
                expected_version_code: str | None = None, expected_min_sdk: str | None = None,
                expected_target_sdk: str | None = None, staged_paks: Path | None = None,
-               require_v2: bool = False, require_installer: bool = False) -> dict:
+               require_v2: bool = False, require_installer: bool = False,
+               expected_signer_sha256: str | None = None) -> dict:
     abi = ABIS[architecture]
     with zipfile.ZipFile(apk) as bundle:
         names = set(bundle.namelist())
@@ -281,11 +317,19 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
                     if embedded_hash != staged_hash:
                         raise RuntimeError(f"Embedded {entry.filename} differs from the staged Android cook")
     signed = subprocess.run(
-        [str(java / "bin/java.exe"), "-jar", str(signer), "verify", "--verbose", str(apk)],
+        [str(java / "bin/java.exe"), "-jar", str(signer), "verify", "--verbose", "--print-certs", str(apk)],
         check=True, capture_output=True, text=True,
     )
     if require_v2 and "Verified using v2 scheme (APK Signature Scheme v2): true" not in signed.stdout:
         raise RuntimeError("The Android APK is not signed with APK Signature Scheme v2")
+    signer_digests = apk_signer_digests(signed.stdout)
+    if expected_signer_sha256 is not None:
+        if len(signer_digests) != 1:
+            raise RuntimeError(f"Expected exactly one APK signer certificate, found {len(signer_digests)}")
+        if signer_digests[0] != expected_signer_sha256.lower():
+            raise RuntimeError(
+                f"The Android APK signer certificate is {signer_digests[0]}, expected "
+                f"{expected_signer_sha256.lower()}; existing installations could not install this update")
     manifest = subprocess.run(
         [str(aapt), "dump", "badging", str(apk)], check=True, capture_output=True, text=True,
     ).stdout
@@ -346,6 +390,7 @@ def verify_apk(apk: Path, aapt: Path, signer: Path, java: Path, architecture: st
         "package": package[1], "version_code": package[2], "version": package[3],
         "abi": abi, "permissions": sorted(permissions),
         "embedded_game_data": True, "signature": signed.stdout.strip(),
+        "signer_sha256": signer_digests[0] if len(signer_digests) == 1 else None,
     }
 
 
@@ -421,6 +466,12 @@ def main() -> int:
         missing.extend(fingerprint_problems(output, fingerprint))
     if java is None or not is_jdk_21(java):
         missing.append("Set --java or JAVA_HOME to an installed JDK 21")
+    elif not args.skip_build:
+        keytool = java / "bin" / ("keytool.exe" if os.name == "nt" else "keytool")
+        try:
+            keystore_signer_sha256(default_debug_keystore(), keytool)
+        except (OSError, subprocess.CalledProcessError, RuntimeError) as error:
+            missing.append(f"Android signing keystore: {error}")
     cache_dir = (args.zen_cache or output.parent / "WS2-Android-Zen").resolve()
     disk = {str(path): ue_cache_plan.free_bytes(path) for path in (project.parent, output, cache_dir)}
     minimum_native_bytes = sum(binary.stat().st_size for binary in engine_binaries if binary.is_file())
@@ -470,7 +521,8 @@ def main() -> int:
         package = verify_apk(source, aapt, signer, java, arch, expected_package=expected_package,
                              expected_version=expected_version, expected_version_code=expected_code,
                              expected_min_sdk=expected_min_sdk, expected_target_sdk=expected_target_sdk,
-                             staged_paks=staged_paks, require_v2=True, require_installer=True)
+                             staged_paks=staged_paks, require_v2=True, require_installer=True,
+                             expected_signer_sha256=RELEASE_SIGNER_SHA256)
         destination = output / f"WiesbadenSurvivors2-Android-{arch}.apk"
         package["apk"] = str(destination)
         verified.append((source, destination, package))

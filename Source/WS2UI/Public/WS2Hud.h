@@ -48,6 +48,7 @@ DECLARE_DELEGATE_TwoParams(FWS2GatherAbilityPaths, TArray<FWS2AbilityScreenPath>
 DECLARE_DELEGATE_OneParam(FWS2GatherDamageNumbers, TArray<FWS2DamageNumberView>&);
 DECLARE_DELEGATE_OneParam(FWS2PickShop, int32);
 DECLARE_DELEGATE_TwoParams(FWS2FuseShop, int32, int32);
+DECLARE_DELEGATE_OneParam(FWS2ChooseWaveContract, int32);
 
 /** Pure shop-card labels and rank colors; shared by the HUD and its tests. */
 namespace WS2HudStyle
@@ -109,6 +110,7 @@ public:
 		SLATE_EVENT(FWS2PickShop, OnRecycleShopWeapon)
 		SLATE_EVENT(FWS2FuseShop, OnFuseShopWeapons)
 		SLATE_EVENT(FSimpleDelegate, OnRerollShop)
+		SLATE_EVENT(FWS2ChooseWaveContract, OnChooseWaveContract)
 		SLATE_EVENT(FSimpleDelegate, OnSkipShop)
 		SLATE_EVENT(FSimpleDelegate, OnRestartRun)
 		SLATE_EVENT(FSimpleDelegate, OnLeaveRun)
@@ -226,6 +228,24 @@ private:
 	FText StatusText() const;
 	FText LevelText() const;
 	FText AbilityNameText() const;
+	FText FlowText() const;
+	float FlowCharge() const;
+	FText BuildSynergyText() const;
+	float BuildSynergyCharge() const;
+	FText BuildBuffsText() const;
+	FText WavePreviewHeadlineText() const;
+	FText WavePreviewDetailText() const;
+	FText SelectedContractText() const;
+	FText ActiveContractText() const;
+	FText BountyTitleText() const;
+	FText BountyRewardLineText() const;
+	FString ContractChoiceLabel(int32 Choice) const;
+	bool CanChooseContract() const;
+	bool IsContractSelected(int32 Choice) const;
+	TSharedRef<SWidget> ContractChoiceButton(int32 Choice);
+	FText FreeRerollsText() const;
+	FText DeathCoachCauseText() const;
+	FText DeathCoachTipText() const;
 	FText AbilityStateText() const;
 	float AbilityCharge() const;
 	TSharedRef<SWidget> AbilityCard();
@@ -302,6 +322,7 @@ private:
 	FWS2PickShop OnRecycleShopWeapon;
 	FWS2FuseShop OnFuseShopWeapons;
 	FSimpleDelegate OnRerollShop;
+	FWS2ChooseWaveContract OnChooseWaveContract;
 	FSimpleDelegate OnSkipShop;
 	FSimpleDelegate OnRestartRun;
 	FSimpleDelegate OnLeaveRun;

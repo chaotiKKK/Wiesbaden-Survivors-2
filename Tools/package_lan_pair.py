@@ -94,7 +94,8 @@ def verify_android(apk: Path, engine: Path, version: str, android_code: str, *,
     if java is None or not package_android.is_jdk_21(java):
         raise RuntimeError("A JDK 21 is required to verify the Android APK signature.")
     result = package_android.verify_apk(apk, tools / "aapt2.exe", tools / "lib/apksigner.jar", java, "arm64",
-                                        expected_package=expected_package)
+                                        expected_package=expected_package,
+                                        expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256)
     if result["version"] != version or result["version_code"] != android_code:
         raise RuntimeError(f"The Android APK reports {result['version']} ({result['version_code']}), "
                            f"expected {version} ({android_code}).")

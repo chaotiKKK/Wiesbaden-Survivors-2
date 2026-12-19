@@ -29,8 +29,9 @@ Usage:
 
 ``--verify-only`` makes no changes: it reads the published release through the
 API, compares every asset with the published ``SHA256SUMS.txt`` and the two
-sidecar files, verifies the APK v2 signature, and prints ``RELEASE_ALL_OK``
-only when all of them agree.
+sidecar files, verifies the APK v2 signature, checks the anonymous public
+QR/latest download URL when this release is ``releases/latest``, and prints
+``RELEASE_ALL_OK`` only when all of them agree.
 
 The release tag must exist on origin and point at HEAD.  The tool creates the
 GitHub release as a draft, uploads and verifies every asset, and only then
@@ -456,6 +457,82 @@ def asset_download_endpoint(repo: str, asset: dict) -> Optional[str]:
     return None
 
 
+def public_latest_download_url(repo: str, asset_name: str) -> str:
+    """Return the stable anonymous URL used by the QR code and releases/latest."""
+    return "https://github.com/%s/releases/latest/download/%s" % (repo.strip("/"), asset_name)
+
+
+def parse_public_head_size(headers_text: str) -> int:
+    """Read the final HTTP 200 Content-Length from a ``curl -I -L`` transcript."""
+    blocks = [block.strip() for block in re.split(r"\r?\n\r?\n", headers_text or "") if block.strip()]
+    final = None
+    for block in blocks:
+        if re.match(r"HTTP/\S+\s+\d{3}\b", block):
+            final = block
+    if final is None:
+        raise ReleaseError("anonymous public download check returned no HTTP response headers")
+    status = re.match(r"HTTP/\S+\s+(\d{3})\b", final)
+    if status is None or int(status.group(1)) != 200:
+        raise ReleaseError("anonymous public download check did not end in HTTP 200")
+    lengths = re.findall(r"(?im)^content-length:\s*(\d+)\s*$", final)
+    if not lengths:
+        raise ReleaseError("anonymous public download response has no Content-Length")
+    return int(lengths[-1])
+
+
+def probe_public_download(url: str, *, timeout: float = 60.0) -> int:
+    """Probe a public release asset with an anonymous HEAD request (no token)."""
+    curl = os.environ.get("WS2_CURL") or shutil.which("curl")
+    if not curl:
+        raise ReleaseError("curl is required for the anonymous public download check")
+    command = [curl, "-fsSIL", "--max-redirs", "5", "--max-time", str(max(1, int(timeout))),
+               "-A", "ws2-release-verify/1", url]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout + 15)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ReleaseError("anonymous public download check failed: %s" % error) from error
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout or "").strip().replace("\n", " ")[:300]
+        raise ReleaseError("anonymous public download check failed for %s (curl exit %d%s)"
+                           % (url, completed.returncode, ": " + detail if detail else ""))
+    return parse_public_head_size(completed.stdout or "")
+
+
+def verify_public_latest_alias(repo: str, alias_name: str, expected_size: int, *,
+                               probe: Optional[Callable[[str], int]] = None,
+                               policy: Optional[RetryPolicy] = None,
+                               echo: Callable[[str], None] = print) -> int:
+    """Prove the public QR/latest URL resolves anonymously to the expected APK size.
+
+    A propagation lag can show either an HTTP error or the previous asset size;
+    both are retried with the release RetryPolicy before the public release is
+    declared verified.
+    """
+    policy = policy or RetryPolicy()
+    url = public_latest_download_url(repo, alias_name)
+    probe = probe or probe_public_download
+    for attempt in range(1, policy.attempts + 1):
+        try:
+            size = probe(url)
+        except ReleaseError as error:
+            if attempt >= policy.attempts:
+                raise ReleaseError("public QR download %s is not reachable: %s" % (url, error)) from error
+            reason = str(error)
+        else:
+            if size == expected_size:
+                echo("PASS  public QR download  %s (anonymous HEAD, bytes=%d)" % (url, size))
+                return size
+            if attempt >= policy.attempts:
+                raise ReleaseError("public QR download %s reports %d bytes, expected %d for %s"
+                                   % (url, size, expected_size, alias_name))
+            reason = "reports %d bytes, expected %d" % (size, expected_size)
+        delay = policy.delay_for(attempt)
+        echo("RETRY public QR download in %.0fs (attempt %d/%d: %s)"
+             % (delay, attempt, policy.attempts, reason[:200]))
+        time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def download_asset(repo: str, tag: str, name: str, directory: Path, policy: RetryPolicy,
                    *, asset: Optional[dict] = None,
                    echo: Callable[[str], None] = print) -> Path:
@@ -537,7 +614,8 @@ def verify_apk_signature(apk: Path, version: str, *, ue_root: Optional[Path] = N
             expected_package=package_android.RELEASE_PACKAGE,
             expected_version=version, expected_version_code=expected_code,
             expected_min_sdk=expected_min_sdk, expected_target_sdk=expected_target_sdk,
-            require_v2=True, require_installer=require_installer)
+            require_v2=True, require_installer=require_installer,
+            expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256)
     except Exception as error:
         raise ReleaseError("APK signature check failed for %s: %s" % (apk.name, error)) from error
     echo("PASS  APK signature  %s (v2, package=%s, version=%s, arm64)"
@@ -546,15 +624,40 @@ def verify_apk_signature(apk: Path, version: str, *, ue_root: Optional[Path] = N
 
 
 def verify_latest_release(repo: str, tag: str, policy: RetryPolicy,
-                          *, echo: Callable[[str], None] = print) -> dict:
-    """Require GitHub's latest release pointer to name the verified release."""
-    latest = json.loads(gh(["api", "repos/%s/releases/latest" % repo], policy))
-    if latest.get("tag_name") != tag:
-        raise ReleaseError("GitHub releases/latest points to %r, expected %r"
-                           % (latest.get("tag_name"), tag))
+                          *, allow_older: bool = False,
+                          public_probe: Optional[Callable[[str], int]] = None,
+                          echo: Callable[[str], None] = print) -> dict:
+    """Require GitHub's latest release to name this public release and serve the QR alias."""
+    for attempt in range(1, policy.attempts + 1):
+        latest = json.loads(gh(["api", "repos/%s/releases/latest" % repo], policy))
+        if latest.get("tag_name") == tag:
+            break
+        if allow_older:
+            echo("SKIP  public QR download: releases/latest is %s, checking older %s"
+                 % (latest.get("tag_name"), tag))
+            return latest
+        if attempt >= policy.attempts:
+            raise ReleaseError("GitHub releases/latest points to %r, expected %r"
+                               % (latest.get("tag_name"), tag))
+        delay = policy.delay_for(attempt)
+        echo("RETRY releases/latest in %.0fs (attempt %d/%d: points to %r, expected %r)"
+             % (delay, attempt, policy.attempts, latest.get("tag_name"), tag))
+        time.sleep(delay)
     if latest.get("draft") or latest.get("prerelease"):
         raise ReleaseError("releases/latest %s is draft=%r prerelease=%r, expected public stable"
                            % (tag, latest.get("draft"), latest.get("prerelease")))
+    version = tag[1:] if tag.startswith("v") else tag
+    alias_name = network_asset_names(version)["android_alias"]
+    aliases = [asset for asset in latest.get("assets", []) if isinstance(asset, dict)
+               and asset.get("name") == alias_name]
+    alias = aliases[0] if len(aliases) == 1 else None
+    expected_size = alias.get("size") if alias else None
+    if (alias is None or alias.get("state") != "uploaded"
+            or not isinstance(expected_size, int) or expected_size <= 0):
+        raise ReleaseError("releases/latest %s has no uploaded %s asset for the public QR download"
+                           % (tag, alias_name))
+    verify_public_latest_alias(repo, alias_name, expected_size, probe=public_probe,
+                               policy=policy, echo=echo)
     echo("PASS  releases/latest = %s" % tag)
     return latest
 
@@ -1001,6 +1104,11 @@ def android_package_command(version: str, android_out: Path, ue_root: Optional[P
     return command
 
 
+def download_size_command(version: str, dist: Path) -> List[str]:
+    return [sys.executable, TOOLS / "check_download_size.py",
+            "--version", version, "--dist", str(dist)]
+
+
 def sim_command(version: str, from_version: str, dist: Path, android_out: Path,
                 work: Path, timeout: float) -> List[str]:
     return [sys.executable, TOOLS / "update_cycle_sim.py",
@@ -1088,6 +1196,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             for delta_path in local_delta_assets(version, dist):
                 expected.append(make_asset(delta_path.name, delta_path))
             verify_published(repo, tag, expected, policy, ue_root=ue_root)
+            verify_latest_release(repo, tag, policy, allow_older=True)
             print("RELEASE_ALL_OK  verified published release %s" % tag)
             return 0
 
@@ -1118,6 +1227,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                      label="Android package")
         else:
             print("SKIP  package")
+
+        print_banner(version, "download size")
+        run_live(download_size_command(version, dist), label="download size gate")
 
         from_version = args.sim_from or previous_version(version, stable_tags())
         print_banner(version, "delta package")

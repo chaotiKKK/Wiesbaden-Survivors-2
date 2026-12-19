@@ -37,6 +37,8 @@ public:
 	uint64 GetRosterRandomState() const { return Rng.State; }
 	uint64 GetPlacementRandomState() const { return PlacementRng.State; }
 	void StartWave(int32 InWave);
+	/** Fills event, pattern and boss flag for InWave without starting it. */
+	void PreviewWave(int32 InWave, WS2ArenaEvents::EWaveEvent& OutEvent, WS2ArenaEvents::EWavePattern& OutPattern, bool& bOutBossWave) const;
 	void StopRun(bool bCompleted);
 	/** Higher threat tiers scale enemy health, damage and speed. */
 	void SetThreatModifiers(float InHealthMul, float InDamageMul, float InSpeedMul)

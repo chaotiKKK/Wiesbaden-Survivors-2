@@ -678,6 +678,31 @@ struct FWS2SecondaryWeaponHud
 	bool bReady = false;
 };
 
+/** One active buff row in the HUD build bar. */
+struct FWS2BuildBuffHud
+{
+	FString Label;
+	float SecondsLeft = 0.f;
+};
+
+/** Build bar snapshot: hero class synergy, next threshold and running buffs. */
+struct FWS2BuildBarHud
+{
+	FString SynergyTitle;
+	FString SynergyState;
+	FString SynergyHint;
+	float SynergyProgress = 0.f;
+	int32 SynergyCount = 0;
+	int32 SynergyRequired = 0;
+	bool bSynergyActive = false;
+	TArray<FWS2BuildBuffHud> Buffs;
+
+	bool HasContent() const
+	{
+		return !SynergyState.IsEmpty() || Buffs.Num() > 0;
+	}
+};
+
 /** Snapshot both the simulation and the Slate HUD read from. */
 struct FWS2RunState
 {
@@ -759,6 +784,28 @@ struct FWS2RunState
 	TArray<FWS2ShopWeaponSlot> ShopWeaponSlots;
 	TArray<FWS2FusionRecipeView> FusionRecipes;
 	FString ShopHint = TEXT("");
+
+	// Stage one feel: flow, preview, contracts, bounty, death coach, build bar.
+	int32 FlowStage = 0;
+	float FlowProgress = 0.f;
+	bool bFlowZugabeReady = false;
+	bool bWavePreviewValid = false;
+	int32 PreviewWave = 0;
+	bool bPreviewBossWave = false;
+	uint8 PreviewEvent = 0;
+	uint8 PreviewPattern = 0;
+	FString PreviewHeadline;
+	FString PreviewDetail;
+	uint8 SelectedWaveContract = 0;
+	uint8 ActiveWaveContract = 0;
+	bool bBountyActive = false;
+	float BountySecondsLeft = 0.f;
+	FString BountyRewardText;
+	FString BountyEnemyName;
+	int32 FreeRerolls = 0;
+	FString DeathCauseText;
+	FString DeathTipText;
+	FWS2BuildBarHud BuildBar;
 	/** Base 5 + 2 x wave, +50 % per reroll in the same shop, capped at 500. */
 	static int32 ShopRerollCost(int32 InWave, int32 InShopRerolls)
 	{

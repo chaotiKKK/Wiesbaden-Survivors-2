@@ -26,4 +26,16 @@ namespace WS2EvadeFeel
 
 	/** Whole and fractional seconds left on the surge, never negative. */
 	WS2CORE_API float RemainingSeconds(double Until, double Now);
+
+	/** Short time warp on a perfect dodge: the world slows down briefly. */
+	WS2CORE_API float SlowMoSeconds();
+	WS2CORE_API float SlowMoScale();
+	/** Share of the evade cooldown refunded on a perfect dodge, in percent. */
+	WS2CORE_API float CooldownRefundPct();
+	WS2CORE_API float RefundedCooldownSeconds(float CooldownLength);
+	/** Evade ready time after the perfect-dodge refund, never earlier than Now. */
+	WS2CORE_API double ReadyAtAfterPerfectEvade(double ReadyAt, double Now, float CooldownLength);
+	/** Gold ring cue drawn around the dodging pawn. */
+	WS2CORE_API float RingRadius();
+	WS2CORE_API float RingCueSeconds();
 }

@@ -1,6 +1,8 @@
 #include "WS2PlayerPawn.h"
 #include "WS2AbilityTuning.h"
 #include "WS2EvadeFeel.h"
+#include "WS2StageOneFeel.h"
+#include "WS2WeaponComponent.h"
 
 #include "GameFramework/GameStateBase.h"
 #include "WS2Arena.h"
@@ -115,6 +117,60 @@ FWS2AbilityHudState AWS2PlayerPawn::GetHeroAbilityHud() const
 		}
 	}
 	return Status;
+}
+
+FWS2BuildBarHud AWS2PlayerPawn::GetBuildBarHud() const
+{
+	FWS2BuildBarHud Hud;
+	const WS2::FHeroDef* Hero = WS2::FDatabase::Get().FindHero(HeroId);
+	if (Hero && Hero->Synergy.IsConfigured())
+	{
+		const FString ClassLabel = WS2StageOne::WeaponClassLabel(Hero->Synergy.WeaponClass);
+		const int32 Count = WeaponSynergyCount;
+		const int32 Required = FMath::Max(1, Hero->Synergy.RequiredCount);
+		const bool bActive = Count >= Required;
+		Hud.SynergyTitle = TEXT("SYNERGIE");
+		Hud.SynergyCount = Count;
+		Hud.SynergyRequired = Required;
+		Hud.bSynergyActive = bActive;
+		Hud.SynergyProgress = FMath::Clamp(static_cast<float>(Count) / static_cast<float>(Required), 0.f, 1.f);
+		Hud.SynergyState = bActive
+			? FString::Printf(TEXT("AKTIV · %s %d/%d"), *ClassLabel, Count, Required)
+			: FString::Printf(TEXT("%s %d/%d · NÄCHSTE STUFE"), *ClassLabel, Count, Required);
+		Hud.SynergyHint = Hero->Synergy.Description;
+	}
+	const float Now = HeroAbilityNow();
+	const UWorld* World = GetWorld();
+	const float WorldNow = World ? World->GetTimeSeconds() : Now;
+	const auto AddBuff = [&Hud, Now](const TCHAR* Label, float Until)
+	{
+		const float Left = Until - Now;
+		if (Left > 0.05f)
+		{
+			FWS2BuildBuffHud& Buff = Hud.Buffs.AddDefaulted_GetRef();
+			Buff.Label = Label;
+			Buff.SecondsLeft = Left;
+		}
+	};
+	AddBuff(TEXT("ADRENALIN"), AdrenalineUntil);
+	AddBuff(TEXT("ANGRIFF"), AbilityAttackUntil);
+	AddBuff(TEXT("TEMPO"), AbilityMoveUntil);
+	AddBuff(TEXT("KRIT"), AbilityCritUntil);
+	AddBuff(TEXT("RÜSTUNG"), AbilityArmorUntil);
+	AddBuff(TEXT("SCHUTZ"), AbilityProtectionUntil);
+	AddBuff(TEXT("GIFTSCHUTZ"), AbilityPoisonUntil);
+	const float ReviveLeft = ReviveProtectionUntil - WorldNow;
+	if (ReviveLeft > 0.05f)
+	{
+		FWS2BuildBuffHud& Buff = Hud.Buffs.AddDefaulted_GetRef();
+		Buff.Label = TEXT("REANIMATION");
+		Buff.SecondsLeft = ReviveLeft;
+	}
+	Hud.Buffs.Sort([](const FWS2BuildBuffHud& A, const FWS2BuildBuffHud& B)
+	{
+		return A.SecondsLeft > B.SecondsLeft;
+	});
+	return Hud;
 }
 
 void AWS2PlayerPawn::ResetHeroAbility()
@@ -234,13 +290,19 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	AWS2Arena* Arena = GameMode.GetArena();
 	AWS2Crowd* Crowd = GameMode.GetCrowd();
 	const float Now = HeroAbilityNow();
-	if (!Ability || !Arena || !Crowd || Now < HeroAbilityReadyAt)
+	if (!Ability || !Arena || !Crowd)
 	{
 		return false;
 	}
 	const EHeroPower Power = GetPower(Ability->Id);
 	const bool bEmergency = Power == EHeroPower::Emergency;
-	if (bEmergency != bPassive || (bEmergency && HeroAbilityLastEmergencyWave == Director->GetWave()))
+	const bool bZugabe = FlowStage >= WS2StageOne::MaxFlowStage;
+	if (bEmergency != bPassive)
+	{
+		return false;
+	}
+	const bool bPassiveSpent = bEmergency && HeroAbilityLastEmergencyWave == Director->GetWave();
+	if (!bZugabe && (Now < HeroAbilityReadyAt || bPassiveSpent))
 	{
 		return false;
 	}
@@ -530,17 +592,26 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 
 	++HeroAbilitySequence;
 	HeroAbilityLastEffect = Effect;
-	HeroAbilityCooldownLength = HeroAbilityBaseCooldown(*Ability);
-	HeroAbilityReadyAt = Now + HeroAbilityCooldownLength;
+	const bool bUsedZugabe = bZugabe && ConsumeFlowZugabe();
+	if (bUsedZugabe)
+	{
+		HeroAbilityCooldownLength = 0.f;
+		HeroAbilityReadyAt = Now;
+	}
+	else
+	{
+		HeroAbilityCooldownLength = HeroAbilityBaseCooldown(*Ability);
+		HeroAbilityReadyAt = Now + HeroAbilityCooldownLength;
+	}
 	ForceNetUpdate();
 	if (Power != EHeroPower::Water)
 	{
 		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::Ability), HeroAbilityCue.Origin);
 	}
 	const AWS2PlayerState* OwnerState = GetPlayerState<AWS2PlayerState>();
-	const FString Marker = FString::Printf(TEXT("ABILITY CAST id=%s hero=%s playerId=%d slot=%d passive=%d cooldown=%.3f effect=%d"),
+	const FString Marker = FString::Printf(TEXT("ABILITY CAST id=%s hero=%s playerId=%d slot=%d passive=%d zugabe=%d cooldown=%.3f effect=%d"),
 		*Ability->Id, *HeroId, OwnerState ? OwnerState->GetPlayerId() : INDEX_NONE, OwnerState ? OwnerState->Slot : INDEX_NONE,
-		bPassive ? 1 : 0, HeroAbilityCooldownLength, Effect);
+		bPassive ? 1 : 0, bUsedZugabe ? 1 : 0, HeroAbilityCooldownLength, Effect);
 	UE_LOG(LogWS2Ability, Display, TEXT("%s"), *Marker);
 	WS2PackageTrace::Write(Marker);
 	if (AWS2PlayerController* PC = Cast<AWS2PlayerController>(GetController()))

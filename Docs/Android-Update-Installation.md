@@ -95,6 +95,37 @@ angepasst.
   `sha256:<Digest>` im GitHub-Release führen; der Feed-Parser akzeptiert nur
   diesen Namen und diese Download-Wurzel.
 
+## Signaturzertifikat in den Release-Schranken gepinnt (19. Dezember 2026)
+
+Alle veröffentlichten APKs seit 1.1.12 tragen dasselbe Zertifikat
+`CN=Android Debug` mit SHA-256
+`34ee8756d4504618438c34fdf9b5c16025b5abaf763abd5005a8859f9f91a1c9`.
+Android installiert ein Update nur über eine App mit demselben
+Signaturschlüssel. Ein anderer Schlüssel würde die v2-Prüfung bestehen, aber
+jedes In-App-Update und `adb install -r` brechen.
+
+- `Tools/package_android.py` hält den erwarteten Digest in
+  `RELEASE_SIGNER_SHA256` fest. `verify_apk` ruft
+  `apksigner verify --verbose --print-certs` auf und verlangt genau ein
+  Signaturzertifikat mit diesem Digest. Fehlt das Zertifikat, gibt es mehrere
+  oder weicht der Digest ab, bricht die Prüfung ab. Der Digest steht als
+  `signer_sha256` im `android-package.json`.
+- Die Schranke gilt beim Paketbau (`package_android.py`), in
+  `Tools/check_android_release.py`, in `Tools/package_lan_pair.py` und im
+  Veröffentlichungspfad (`Tools/release_all.py` für Draft-Prüfung und
+  `--verify-only`).
+- Der Schlüssel liegt außerhalb des Repos in
+  `%USERPROFILE%\.android\debug.keystore`. Diese Datei muss erhalten bleiben.
+  Wird sie neu erzeugt oder auf einem anderen Rechner gebaut, schlägt die
+  Schranke fehl, statt ein nicht installierbares Update zu veröffentlichen.
+- Vor dem langen Android-Build prüft `package_android.py` den Debug-Keystore
+  mit `keytool` gegen denselben Pin. Fehlt die Datei oder trägt sie ein anderes
+  Zertifikat, steht der Grund in `blocking_prerequisites`. Der Lauf endet dann
+  vor dem Build statt nach dem Kochen.
+- Geprüft mit `python -m unittest Tools.test_android_update_install
+  Tools.test_release_flow -v` und `python Tools/check_android_release.py
+  --version 1.1.48` (bestehende 1.1.48-APK trägt denselben Digest).
+
 ## Tests
 
 Statische Vertragsprüfung ohne UE-Build:

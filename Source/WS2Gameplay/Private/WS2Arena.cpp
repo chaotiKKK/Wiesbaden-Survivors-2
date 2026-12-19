@@ -1805,6 +1805,23 @@ float AWS2Arena::GetPoisonDpsAt(const FVector2D& Pos) const
 	return Dps;
 }
 
+float AWS2Arena::GetMovingWallDpsAt(const FVector2D& Pos, float Radius) const
+{
+	for (const FBlock& Block : Blocks)
+	{
+		if (Block.MovingWall < 0)
+		{
+			continue;
+		}
+		if (Pos.X >= Block.Min.X - Radius && Pos.X <= Block.Max.X + Radius
+			&& Pos.Y >= Block.Min.Y - Radius && Pos.Y <= Block.Max.Y + Radius)
+		{
+			return 60.f;
+		}
+	}
+	return 0.f;
+}
+
 float AWS2Arena::GetSpeedMultiplierAt(const FVector2D& Pos) const
 {
 	float Multiplier = 1.f;

@@ -7,6 +7,7 @@
 #include "WS2AutoQuality.h"
 #include "WS2Benchmark.h"
 #include "WS2CombatFeel.h"
+#include "WS2EvadeFeel.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2MusicSubsystem.h"
 #include "WS2VideoOptions.h"
@@ -743,6 +744,14 @@ void AWS2GameMode::StartRun()
 	TickLanReconnect(FPlatformTime::Seconds());
 	PersonalMaterialBalances.Reset();
 	BossRewardSeen.Reset(); BossWaveClearedSeen.Reset(); bShopOpenedForWave = false; ShopForWave = 0;
+	bBountySpawned = false; bBountyActive = false; BountyWave = 0; BountyDeadline = 0.0; BountyEnemyName.Reset();
+	bContractTookDamage = false; bContractBonusPaid = false; ContractChoiceWave = 0;
+	SlowMoUntil = 0.0; SlowMoScale = 1.f;
+	State.SelectedWaveContract = 0; State.ActiveWaveContract = 0;
+	State.FreeRerolls = Resume ? FMath::Max(0, Resume->FreeRerolls) : 0;
+	State.bWavePreviewValid = false; State.PreviewWave = 0; State.bPreviewBossWave = false;
+	State.PreviewEvent = 0; State.PreviewPattern = 0; State.PreviewHeadline.Reset(); State.PreviewDetail.Reset();
+	State.bBountyActive = false; State.BountySecondsLeft = 0.f; State.BountyRewardText.Reset(); State.BountyEnemyName.Reset();
 	State.bPersonalMaterials = GetNetMode() != NM_Standalone || PlayerPawns.Num() > 1;
 	if (State.bPersonalMaterials)
 	{
@@ -1166,7 +1175,8 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 
 	if (HitStopUntil > 0.0 && (Now >= HitStopUntil || HasFinishedRun() || bShopOpen))
 	{
-		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		const bool bSlowMoActive = SlowMoUntil > Now && !HasFinishedRun() && !bShopOpen;
+		UGameplayStatics::SetGlobalTimeDilation(this, bSlowMoActive ? SlowMoScale : 1.f);
 		HitStopUntil = 0.0;
 		ActiveHitStopSeconds = 0.f;
 		if (WS2CameraImpact::TraceEnabled())
@@ -1174,6 +1184,15 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 			WS2PackageTrace::Write(FString::Printf(TEXT("HIT STOP END elapsed=%.4f dilation=%.2f"),
 				Now - HitStopStartedAt, UGameplayStatics::GetGlobalTimeDilation(this)));
 		}
+	}
+	if (SlowMoUntil > 0.0 && (Now >= SlowMoUntil || HasFinishedRun() || bShopOpen))
+	{
+		SlowMoUntil = 0.0;
+		if (HitStopUntil <= Now)
+		{
+			UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		}
+		WS2PackageTrace::Write(TEXT("SLOWMO END"));
 	}
 
 	if (Crowd)
@@ -1528,9 +1547,13 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 			const float Dps = Arena->GetPoisonDpsAt(Pawn->GetArenaPos());
 			if (Dps > 0.f && !Pawn->IsProtectedFromPoison())
 			{
-				Pawn->ApplyContactDamage(Dps * DeltaSeconds, EWS2IncomingDamage::Poison);
+				Pawn->ApplyContactDamage(Dps * DeltaSeconds, EWS2IncomingDamage::Poison, FVector2D::ZeroVector, TEXT("Giftfläche"), TEXT("Gift"));
 			}
 		}
+	}
+	if (Crowd && Arena && Director && Director->IsWaveActive() && !HasFinishedRun())
+	{
+		Crowd->ApplyArenaHazardDamage(*Arena, DeltaSeconds);
 	}
 	if (Crowd)
 	{
@@ -1544,6 +1567,23 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 		State.WaveTimeLeft = Director->GetWaveTimeLeft();
 		State.WaveDuration = Director->GetWaveDuration();
 		State.bWaveActive = Director->IsWaveActive();
+	}
+	UpdateWavePreview();
+	if (bBountyActive && bRunStarted && !HasFinishedRun() && Director && Director->IsWaveActive())
+	{
+		const double NowSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		State.BountySecondsLeft = FMath::Max(0.f, static_cast<float>(BountyDeadline - NowSec));
+		if (State.BountySecondsLeft <= 0.f)
+		{
+			ExpireBounty(true);
+		}
+	}
+	State.bBountyActive = bBountyActive;
+	State.BountyEnemyName = bBountyActive ? BountyEnemyName : FString();
+	State.BountyRewardText = bBountyActive ? WS2StageOne::BountyRewardText(BountyWave) : FString();
+	if (!bBountyActive)
+	{
+		State.BountySecondsLeft = 0.f;
 	}
 	if (Arena)
 	{
@@ -1747,6 +1787,27 @@ void AWS2GameMode::UpdateNetState()
 	NetState->DailyBestKills = bDailyBestToday ? Profile->DailyBestKills : 0;
 	NetState->DailyBestScore = bDailyBestToday ? Profile->DailyBestScore : 0;
 	NetState->ShopOffers = ShopOffers;
+	NetState->bWavePreviewValid = State.bWavePreviewValid;
+	NetState->PreviewWave = State.PreviewWave;
+	NetState->bPreviewBossWave = State.bPreviewBossWave;
+	NetState->PreviewEvent = State.PreviewEvent;
+	NetState->PreviewPattern = State.PreviewPattern;
+	NetState->SelectedWaveContract = State.SelectedWaveContract;
+	NetState->ActiveWaveContract = State.ActiveWaveContract;
+	NetState->bBountyActive = State.bBountyActive;
+	NetState->BountySecondsLeft = State.BountySecondsLeft;
+	NetState->BountyRewardText = State.BountyRewardText;
+	NetState->BountyEnemyName = State.BountyEnemyName;
+	NetState->FreeRerolls = State.FreeRerolls;
+	int32 MaxFlowStage = 0;
+	for (const AWS2PlayerPawn* Pawn : PlayerPawns)
+	{
+		if (IsValid(Pawn))
+		{
+			MaxFlowStage = FMath::Max(MaxFlowStage, Pawn->GetFlowStage());
+		}
+	}
+	NetState->FlowStage = MaxFlowStage;
 
 	if (Crowd)
 	{
@@ -2320,16 +2381,24 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
 	if (Reservations && Reservations->Num() == WS2::MerchantOfferCount) return;
 	const int32 Cost = FWS2RunState::ShopRerollCost(State.Wave, Personal->ShopRerolls);
 	int32& Balance = MutableMaterialBalance(Buyer);
-	if (Balance < Cost)
+	const bool bFreeReroll = State.FreeRerolls > 0;
+	if (!bFreeReroll && Balance < Cost)
 	{
 		UE_LOG(LogWS2, Display, TEXT("REROLL skipped: %d mats < %d"), Balance, Cost);
 		return;
 	}
-	Balance -= Cost;
+	if (bFreeReroll)
+	{
+		--State.FreeRerolls;
+	}
+	else
+	{
+		Balance -= Cost;
+		++Personal->ShopRerolls;
+	}
 	SyncMaterialView();
 	++RerollCount;
 	++Personal->MerchantRerolls;
-	++Personal->ShopRerolls;
 	RefillMerchant(Buyer, *Personal);
 	SyncHostShopView();
 	if (ShopEvents.Num() > 0)
@@ -2346,9 +2415,13 @@ void AWS2GameMode::RerollShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer)
 	{
 		ShopTimer = FMath::Max(ShopTimer, 0.6f);
 	}
-	State.Status = FString::Printf(TEXT("NEUE ANGEBOTE %d  (-%d)"), RerollCount, Cost);
-	UE_LOG(LogWS2, Display, TEXT("REROLL %d bought for %d mats (wave=%d offers=%d)"),
-		RerollCount, Cost, State.Wave, ShopOffers.Num());
+	State.Status = bFreeReroll
+		? FString::Printf(TEXT("NEUE ANGEBOTE %d  (GRATIS-REROLL)"), RerollCount)
+		: FString::Printf(TEXT("NEUE ANGEBOTE %d  (-%d)"), RerollCount, Cost);
+	WS2PackageTrace::Write(FString::Printf(TEXT("REROLL %d mode=%s cost=%d freererollsLeft=%d wave=%d"),
+		RerollCount, bFreeReroll ? TEXT("free") : TEXT("paid"), bFreeReroll ? 0 : Cost, State.FreeRerolls, State.Wave));
+	UE_LOG(LogWS2, Display, TEXT("REROLL %d bought for %d mats free=%d (wave=%d offers=%d)"),
+		RerollCount, bFreeReroll ? 0 : Cost, bFreeReroll ? 1 : 0, State.Wave, ShopOffers.Num());
 }
 
 bool AWS2GameMode::ToggleShopReservation(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision)
@@ -3149,6 +3222,7 @@ bool AWS2GameMode::MakeLanContinuation(AWS2PlayerController*& Recipient, TArray<
 		Save->Xp = State.Xp;
 		Save->XpNext = State.XpNext;
 		Save->Rerolls = RerollCount;
+		Save->FreeRerolls = State.FreeRerolls;
 		Save->ShopRevision = State.ShopRevision;
 		Save->ItemsApplied = ItemsApplied;
 		Save->LevelUpShops = LevelUpShops;
@@ -3248,9 +3322,12 @@ void AWS2GameMode::OnWaveCleared(bool bBossDefeated)
 	State.Status = FString::Printf(TEXT("WELLE %d GESCHAFFT"), State.Wave);
 	UE_LOG(LogWS2, Display, TEXT("WAVE %d clear: kills=%d level=%d mats=%d hp=%.0f"),
 		State.Wave, State.Kills, State.Level, State.Materials, State.Hp);
+	ExpireBounty(false);
+	const FString ContractNotice = EvaluateWaveContractOnClear();
 
 	if (bBossDefeated)
 	{
+		if (!ContractNotice.IsEmpty()) AddToast(ContractNotice, 2.6f);
 		// Let the defeat impulse play before the shop or result covers the arena.
 		const float Duration = WS2CameraImpact::Profile(EWS2CameraImpactKind::BossDown).Duration;
 		// Deterministic proof runs must not let wall-clock jitter shift the shop
@@ -3264,6 +3341,10 @@ void AWS2GameMode::OnWaveCleared(bool bBossDefeated)
 		return;
 	}
 	CompleteWaveClear();
+	if (!ContractNotice.IsEmpty() && State.Outcome == EWS2RunOutcome::InProgress && bShopOpen)
+	{
+		AddToast(ContractNotice, 2.8f);
+	}
 }
 
 void AWS2GameMode::CompleteWaveClear()
@@ -3575,6 +3656,17 @@ void AWS2GameMode::OnWaveStarted(int32 Wave, float Duration)
 		if (Pawn) Pawn->ResetWaveDamageTaken();
 	}
 	State.WaveDuration = Duration;
+	State.WaveTimeLeft = Duration;
+	bContractTookDamage = false;
+	bContractBonusPaid = false;
+	State.ActiveWaveContract = (Wave == ContractChoiceWave && WS2StageOne::IsValidContractChoice(State.SelectedWaveContract))
+		? State.SelectedWaveContract : 0;
+	State.SelectedWaveContract = 0;
+	ContractChoiceWave = 0;
+	State.bWavePreviewValid = false;
+	State.Wave = Wave;
+	ExpireBounty(false);
+	SpawnBountyElite(Wave);
 	State.WaveTimeLeft = Duration;
 	State.Status = FString::Printf(TEXT("WELLE %d"), Wave);
 	{
@@ -4101,6 +4193,330 @@ void AWS2GameMode::FlushCameraImpact(double Now)
 			Packet.WorldOrigin.Y, UGameplayStatics::GetGlobalTimeDilation(this)));
 	}
 	NetState->MulticastCameraImpact(Packet);
+}
+
+void AWS2GameMode::RequestPerfectEvadeSlowMo()
+{
+	if (GetNetMode() != NM_Standalone || !bRunStarted || bShopOpen || HasFinishedRun() || bCampaignProofDeterministic)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	SlowMoScale = WS2EvadeFeel::SlowMoScale();
+	SlowMoUntil = FMath::Max(SlowMoUntil, Now + static_cast<double>(WS2EvadeFeel::SlowMoSeconds()));
+	if (HitStopUntil <= Now)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, SlowMoScale);
+	}
+	++PerfectSlowMoCount;
+	WS2PackageTrace::Write(FString::Printf(TEXT("SLOWMO START seconds=%.2f scale=%.2f count=%d"),
+		WS2EvadeFeel::SlowMoSeconds(), SlowMoScale, PerfectSlowMoCount));
+}
+
+void AWS2GameMode::UpdateWavePreview()
+{
+	const bool bHadPreview = State.bWavePreviewValid;
+	const int32 OldPreviewWave = State.PreviewWave;
+	State.bWavePreviewValid = false;
+	State.PreviewWave = 0;
+	State.bPreviewBossWave = false;
+	State.PreviewEvent = 0;
+	State.PreviewPattern = 0;
+	State.PreviewHeadline.Reset();
+	State.PreviewDetail.Reset();
+	if (!bRunStarted || HasFinishedRun() || !Director || Director->IsWaveActive())
+	{
+		return;
+	}
+	const int32 NextWave = Director->GetWave() + 1;
+	if (NextWave < 1 || NextWave > Director->GetMaxWave())
+	{
+		return;
+	}
+	WS2ArenaEvents::EWaveEvent Event = WS2ArenaEvents::EWaveEvent::None;
+	WS2ArenaEvents::EWavePattern Pattern = WS2ArenaEvents::EWavePattern::Mixed;
+	bool bBossWave = false;
+	Director->PreviewWave(NextWave, Event, Pattern, bBossWave);
+	WS2StageOne::FWavePreview Preview;
+	Preview.Wave = NextWave;
+	Preview.bBossWave = bBossWave;
+	Preview.Event = Event;
+	Preview.Pattern = Pattern;
+	State.bWavePreviewValid = true;
+	State.PreviewWave = NextWave;
+	State.bPreviewBossWave = bBossWave;
+	State.PreviewEvent = static_cast<uint8>(Event);
+	State.PreviewPattern = static_cast<uint8>(Pattern);
+	State.PreviewHeadline = WS2StageOne::PreviewHeadline(Preview);
+	State.PreviewDetail = WS2StageOne::PreviewDetail(Preview);
+	if (!bHadPreview || OldPreviewWave != NextWave)
+	{
+		if (ContractChoiceWave != NextWave)
+		{
+			State.SelectedWaveContract = 0;
+		}
+		WS2PackageTrace::Write(FString::Printf(TEXT("WAVE PREVIEW wave=%d boss=%d event=%s pattern=%s headline=%s"),
+			NextWave, bBossWave ? 1 : 0, WS2ArenaEvents::EventKey(Event), WS2ArenaEvents::PatternName(Pattern), *State.PreviewHeadline));
+	}
+}
+
+void AWS2GameMode::SpawnBountyElite(int32 InWave)
+{
+	if (!Crowd || !Arena)
+	{
+		return;
+	}
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	Db.EnsureLoaded();
+	if (Db.Enemies.IsEmpty())
+	{
+		return;
+	}
+	TArray<int32> Candidates;
+	for (int32 Index = 0; Index < Db.Enemies.Num(); ++Index)
+	{
+		const WS2::FEnemyDef& Def = Db.Enemies[Index];
+		if (WS2ArenaEvents::IsEliteClass(Def.Id) && Def.Radius > 0.f && Def.Hp > 0.f)
+		{
+			Candidates.Add(Index);
+		}
+	}
+	if (Candidates.IsEmpty())
+	{
+		for (int32 Index = 0; Index < Db.Enemies.Num(); ++Index)
+		{
+			const WS2::FEnemyDef& Def = Db.Enemies[Index];
+			if (Def.Radius > 0.f && Def.Hp > 0.f)
+			{
+				Candidates.Add(Index);
+			}
+		}
+	}
+	if (Candidates.IsEmpty())
+	{
+		return;
+	}
+	const uint64 Seed = static_cast<uint64>(FCrc::StrCrc32(*FString::Printf(TEXT("bounty:%d:%d:%s"), RunSeed, InWave, *ArenaId))) ^ 0x9E3779B97F4A7C15ull;
+	FWS2Rng Rng(Seed);
+	const WS2::FEnemyDef& Def = Db.Enemies[Candidates[Rng.RangeI(0, Candidates.Num() - 1)]];
+	FVector2D Pos = Arena->GetRandomOpenPoint(Rng, Def.Radius * 1.4f + 36.f);
+	if (const AWS2PlayerPawn* Primary = IsValid(PlayerPawn) ? PlayerPawn : (PlayerPawns.Num() > 0 ? PlayerPawns[0] : nullptr))
+	{
+		for (int32 Try = 0; Try < 10 && FVector2D::Distance(Pos, Primary->GetArenaPos()) < 360.f; ++Try)
+		{
+			Pos = Arena->GetRandomOpenPoint(Rng, Def.Radius * 1.4f + 36.f);
+		}
+	}
+	const int32 PartySize = FMath::Clamp(PlayerPawns.Num(), 1, 4);
+	const int32 ExtraWaves = RunMode == EWS2RunMode::Endless ? FMath::Max(0, InWave - 20) : 0;
+	const WS2ArenaEvents::FEventModifiers EventMods = WS2ArenaEvents::EventModifiers(Director ? Director->GetActiveWaveEvent() : WS2ArenaEvents::EWaveEvent::None);
+	const WS2Mastery::FThreatModifiers Threat = WS2Mastery::ThreatModifiers(ThreatTier);
+	float HealthScale = WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, InWave, PartySize) * (1.f + 0.06f * ExtraWaves) * Threat.EnemyHp;
+	float DamageScale = WS2::WaveCadence::EnemyDamageScale(InWave, PartySize) * (1.f + 0.025f * ExtraWaves) * Threat.EnemyDamage * EventMods.EnemyDamageMul;
+	float SpeedScale = WS2::WaveCadence::EnemySpeedScale(InWave) * (1.f + FMath::Min(0.25f, 0.005f * ExtraWaves)) * Threat.EnemySpeed * EventMods.EnemySpeedMul;
+	const int32 Affix = WS2ArenaEvents::EliteAffixFor(InWave, 97);
+	WS2ArenaEvents::ApplyEliteAffix(Affix, HealthScale, DamageScale, SpeedScale);
+	const int32 Slot = Crowd->SpawnEnemy(Def, Pos, true, false, HealthScale, DamageScale, SpeedScale, true);
+	if (Slot == INDEX_NONE)
+	{
+		return;
+	}
+	const double NowSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const float Window = FMath::Min(WS2StageOne::BountyWindowSeconds, FMath::Max(6.f, Director ? Director->GetWaveDuration() : WS2StageOne::BountyWindowSeconds));
+	bBountySpawned = true;
+	bBountyActive = true;
+	BountyWave = InWave;
+	BountyEnemyName = Def.Name;
+	BountyDeadline = NowSec + Window;
+	State.bBountyActive = true;
+	State.BountyEnemyName = BountyEnemyName;
+	State.BountyRewardText = WS2StageOne::BountyRewardText(InWave);
+	State.BountySecondsLeft = Window;
+	WS2PackageTrace::Write(FString::Printf(TEXT("BOUNTY SPAWN wave=%d enemy=%s affix=%s reward=%s window=%.1f slot=%d pos=%.0f,%.0f"),
+		InWave, *Def.Id, WS2ArenaEvents::EliteAffixName(Affix), *State.BountyRewardText, Window, Slot, Pos.X, Pos.Y));
+}
+
+void AWS2GameMode::ExpireBounty(bool bShowToast)
+{
+	const bool bWasActive = bBountyActive;
+	bBountyActive = false;
+	bBountySpawned = false;
+	State.bBountyActive = false;
+	State.BountySecondsLeft = 0.f;
+	if (Crowd)
+	{
+		Crowd->ClearBountyMarkers();
+	}
+	if (bWasActive)
+	{
+		if (bShowToast && !HasFinishedRun())
+		{
+			AddToast(TEXT("KOPFGELD VERPASST"), 1.8f);
+		}
+		WS2PackageTrace::Write(FString::Printf(TEXT("BOUNTY EXPIRE wave=%d enemy=%s"), BountyWave, *BountyEnemyName));
+	}
+}
+
+bool AWS2GameMode::SelectWaveContract(AWS2PlayerPawn* Chooser, uint8 Contract, int32 ExpectedPreviewWave)
+{
+	if (!bRunStarted || HasFinishedRun() || !Director || !IsValid(Chooser) || !PlayerPawns.Contains(Chooser))
+	{
+		return false;
+	}
+	if (Director->IsWaveActive() || !State.bWavePreviewValid || State.PreviewWave < 1)
+	{
+		return false;
+	}
+	if (ExpectedPreviewWave > 0 && ExpectedPreviewWave != State.PreviewWave)
+	{
+		return false;
+	}
+	if (!WS2StageOne::IsValidContractChoice(Contract))
+	{
+		return false;
+	}
+	if (ContractChoiceWave == State.PreviewWave && State.SelectedWaveContract != 0)
+	{
+		return State.SelectedWaveContract == Contract;
+	}
+	State.SelectedWaveContract = Contract;
+	ContractChoiceWave = State.PreviewWave;
+	const auto Choice = static_cast<WS2StageOne::EWaveContract>(Contract);
+	AddToast(FString::Printf(TEXT("AUFTRAG · %s · %s"), *WS2StageOne::ContractName(Choice), *WS2StageOne::ContractRewardText(Choice)), 2.6f);
+	WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT CHOOSE wave=%d contract=%s reward=%s"),
+		State.PreviewWave, *WS2StageOne::ContractName(Choice), *WS2StageOne::ContractRewardText(Choice)));
+	if (NetState)
+	{
+		NetState->ForceNetUpdate();
+	}
+	return true;
+}
+
+void AWS2GameMode::NotifyPlayerDamaged(AWS2PlayerPawn* DamagedPawn)
+{
+	if (!bRunStarted || HasFinishedRun() || !IsValid(DamagedPawn))
+	{
+		return;
+	}
+	if (State.ActiveWaveContract != static_cast<uint8>(WS2StageOne::EWaveContract::Untouched) || bContractTookDamage)
+	{
+		return;
+	}
+	if (Director && !Director->IsWaveActive())
+	{
+		return;
+	}
+	bContractTookDamage = true;
+	AddToast(TEXT("AUFTRAG GESCHEITERT · OHNE TREFFER"), 2.0f);
+	WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT FAILED wave=%d contract=untouched"), State.Wave));
+}
+
+void AWS2GameMode::OnEnemyKilled(const FString& EnemyId, const FString& EnemyName, bool bElite, bool bBoss, bool bBounty,
+	int32 Xp, const FVector2D& ArenaPosition, AWS2PlayerPawn* Shooter, bool bArenaHazard, const FString& HazardName)
+{
+	if (!bRunStarted || HasFinishedRun())
+	{
+		return;
+	}
+	const double NowSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	TArray<FString> Messages;
+	if (IsValid(Shooter) && !bArenaHazard)
+	{
+		Shooter->RegisterFlowKill(bElite, bBoss);
+	}
+	bool bBountyKilledInTime = false;
+	if (bBounty)
+	{
+		if (bBountyActive && bBountySpawned && !bArenaHazard)
+		{
+			const float SecondsLeft = static_cast<float>(BountyDeadline - NowSec);
+			const WS2StageOne::FBountyReward Reward = WS2StageOne::AwardBounty(bBountySpawned, IsValid(Shooter) != 0, bArenaHazard, bBountyActive, SecondsLeft, BountyWave);
+			bBountyKilledInTime = Reward.bAwarded;
+			if (Reward.bAwarded)
+			{
+				if (Reward.Material > 0) AddMaterials(Reward.Material);
+				State.FreeRerolls += Reward.FreeRerolls;
+				Messages.Add(FString::Printf(TEXT("KOPFGELD · %s"), *WS2StageOne::BountyRewardText(BountyWave)));
+				WS2PackageTrace::Write(FString::Printf(TEXT("BOUNTY KILL wave=%d enemy=%s material=%d freererolls=%d secondsLeft=%.2f"),
+					BountyWave, *EnemyId, Reward.Material, Reward.FreeRerolls, SecondsLeft));
+			}
+		}
+		if (!bBountyKilledInTime)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("BOUNTY FAILED wave=%d enemy=%s hazard=%d"), BountyWave, *EnemyId, bArenaHazard ? 1 : 0));
+			if (!bArenaHazard) Messages.Add(TEXT("KOPFGELD VERPASST"));
+		}
+		bBountyActive = false;
+		bBountySpawned = false;
+		State.BountySecondsLeft = 0.f;
+		if (Crowd) Crowd->ClearBountyMarkers();
+	}
+	if (bArenaHazard && !bBoss)
+	{
+		AddKill(WS2StageOne::ArenaKillBonusXp);
+		AddMaterials(WS2StageOne::ArenaKillBonusMaterial);
+		Messages.Insert(WS2StageOne::ArenaKillToast(), 0);
+		WS2PackageTrace::Write(FString::Printf(TEXT("ARENA KILL enemy=%s hazard=%s xp=%d material=%d pos=%.0f,%.0f"),
+			*EnemyId, *HazardName, WS2StageOne::ArenaKillBonusXp, WS2StageOne::ArenaKillBonusMaterial, ArenaPosition.X, ArenaPosition.Y));
+	}
+	const WS2StageOne::EWaveContract ActiveContract = static_cast<WS2StageOne::EWaveContract>(State.ActiveWaveContract);
+	if (ActiveContract == WS2StageOne::EWaveContract::BountyHunter && !bContractBonusPaid && bBounty && bBountyKilledInTime)
+	{
+		const WS2StageOne::FContractOutcome Outcome = WS2StageOne::EvaluateWaveContract(ActiveContract, bContractTookDamage, true);
+		if (Outcome.bFulfilled)
+		{
+			const FString RewardText = AddContractReward(Outcome, ActiveContract);
+			if (!RewardText.IsEmpty()) Messages.Add(RewardText);
+			bContractBonusPaid = true;
+			WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT FULFILLED wave=%d contract=bounty_hunter material=%d freererolls=%d"),
+				State.Wave, Outcome.Material, Outcome.FreeRerolls));
+		}
+	}
+	if (!Messages.IsEmpty())
+	{
+		AddToast(FString::Join(Messages, TEXT(" · ")), 2.8f);
+	}
+}
+
+FString AWS2GameMode::AddContractReward(const WS2StageOne::FContractOutcome& Outcome, WS2StageOne::EWaveContract Contract)
+{
+	if (!Outcome.bFulfilled)
+	{
+		return FString();
+	}
+	if (Outcome.Material > 0) AddMaterials(Outcome.Material);
+	if (Outcome.FreeRerolls > 0) State.FreeRerolls += Outcome.FreeRerolls;
+	return FString::Printf(TEXT("AUFTRAG · %s · %s"), *WS2StageOne::ContractName(Contract), *WS2StageOne::ContractRewardText(Contract));
+}
+
+FString AWS2GameMode::EvaluateWaveContractOnClear()
+{
+	const WS2StageOne::EWaveContract Contract = static_cast<WS2StageOne::EWaveContract>(State.ActiveWaveContract);
+	if (Contract == WS2StageOne::EWaveContract::None)
+	{
+		State.ActiveWaveContract = 0;
+		return FString();
+	}
+	FString Notice;
+	if (!bContractBonusPaid)
+	{
+		const WS2StageOne::FContractOutcome Outcome = WS2StageOne::EvaluateWaveContract(Contract, bContractTookDamage, false);
+		if (Outcome.bFulfilled)
+		{
+			Notice = AddContractReward(Outcome, Contract);
+			WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT CLEAR FULFILLED wave=%d contract=%s material=%d freererolls=%d"),
+				State.Wave, *WS2StageOne::ContractName(Contract), Outcome.Material, Outcome.FreeRerolls));
+		}
+		else
+		{
+			Notice = FString::Printf(TEXT("AUFTRAG GESCHEITERT · %s"), *WS2StageOne::ContractName(Contract));
+			WS2PackageTrace::Write(FString::Printf(TEXT("CONTRACT CLEAR FAILED wave=%d contract=%s tookDamage=%d"),
+				State.Wave, *WS2StageOne::ContractName(Contract), bContractTookDamage ? 1 : 0));
+		}
+		bContractBonusPaid = true;
+	}
+	State.ActiveWaveContract = 0;
+	return Notice;
 }
 
 void AWS2GameMode::RequestHitStop(float Seconds)

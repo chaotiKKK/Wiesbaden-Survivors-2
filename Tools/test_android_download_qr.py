@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 QR_HEADER = ROOT / "Source/WS2Gameplay/Private/WS2AndroidDownloadQr.h"
 QR_RENDER = ROOT / "Source/WS2Gameplay/Private/WS2TitleMenu.cpp"
 SHARE_SOURCE = ROOT / "Source/WS2Gameplay/Private/WS2Share.cpp"
+SHARE_HEADER = ROOT / "Source/WS2Gameplay/Private/WS2Share.h"
 REPO_URL = "https://github.com/chaotiKKK/Wiesbaden-Survivors-2"
 PRODUCT = "WiesbadenSurvivors2"
 
@@ -72,7 +73,8 @@ def expected_alias_url() -> str:
 
     version = current_version()
     alias = release_all.network_asset_names(version)["android_alias"]
-    return "%s/releases/latest/download/%s" % (REPO_URL, alias)
+    slug = REPO_URL.removeprefix("https://github.com/")
+    return release_all.public_latest_download_url(slug, alias)
 
 
 def read_matrix() -> tuple[str, list[str]]:
@@ -162,12 +164,8 @@ class AndroidDownloadQrTests(unittest.TestCase):
         self.assertFalse(any("1" in row for row in rows[:4] + rows[-4:]))
         self.assertFalse(any("1" in row[:4] + row[-4:] for row in rows))
 
-    def test_rendered_matrix_decodes_to_share_link_alias_url(self):
-        if not HAS_RENDERER:
-            self.skipTest("Pillow missing")
-        if not HAS_DECODER:
-            self.skipTest("QR decoder missing (zxing-cpp, pyzbar or OpenCV)")
-        url, rows = read_matrix()
+    def test_share_and_windows_menu_offer_direct_download(self):
+        url, _rows = read_matrix()
         expected = expected_alias_url()
         self.assertEqual(url, expected)
         self.assertEqual(url, "%s/releases/latest/download/%s-Android-arm64.apk"
@@ -177,13 +175,14 @@ class AndroidDownloadQrTests(unittest.TestCase):
         self.assertNotIn(version, url.rsplit("/", 1)[-1])
 
         share = SHARE_SOURCE.read_text(encoding="utf-8-sig")
-        for function in ("ShareText", "CopyAndroidLink", "OpenTelegram"):
+        for function in ("ShareText", "CopyAndroidLink", "OpenTelegram", "OpenAndroidDownload"):
             body = re.search(r"%s\(\)\s*\{(.*?)\n\t\}" % function, share, re.S)
             self.assertIsNotNone(body, "function %s missing in WS2Share.cpp" % function)
             self.assertIn("WS2AndroidDownloadQr::Url", body.group(1),
                           "share function %s must use the QR URL constant" % function)
         self.assertNotIn("https://github.com/", share,
                          "WS2Share.cpp must not duplicate the download URL")
+        self.assertIn("void OpenAndroidDownload();", SHARE_HEADER.read_text(encoding="utf-8-sig"))
 
         render = QR_RENDER.read_text(encoding="utf-8-sig")
         for needle in (
@@ -194,6 +193,20 @@ class AndroidDownloadQrTests(unittest.TestCase):
             "SNew(SWS2AndroidDownloadQr)",
         ):
             self.assertIn(needle, render, "title renderer lost %s" % needle)
+        self.assertIn('TEXT("Android-App herunterladen")', render)
+        windows_share = re.search(r"#elif PLATFORM_WINDOWS\n(.*?)\n#endif", render, re.S)
+        self.assertIsNotNone(windows_share, "Windows share block missing in WS2TitleMenu.cpp")
+        self.assertIn("WS2Share::OpenAndroidDownload", windows_share.group(1),
+                      "the direct Android download button must stay in the Windows share block")
+
+    def test_rendered_matrix_decodes_to_share_link_alias_url(self):
+        if not HAS_RENDERER:
+            self.skipTest("Pillow missing")
+        if not HAS_DECODER:
+            self.skipTest("QR decoder missing (zxing-cpp, pyzbar or OpenCV)")
+        url, rows = read_matrix()
+        expected = expected_alias_url()
+        self.assertEqual(url, expected)
 
         proof_path = os.environ.get("WS2_QR_PROOF_IMAGE")
         for module in (2, 3, 6):

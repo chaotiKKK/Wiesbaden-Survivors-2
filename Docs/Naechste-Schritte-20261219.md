@@ -1,0 +1,131 @@
+# Nächste Schritte – Stand 19. Dezember 2026
+
+Dieser Stand trennt meinen Beitrag von den parallelen Änderungen anderer
+Sitzungen im selben Arbeitsbaum `D:/WS2-FamilyFriendsBeta-1.1.23`. Der
+Arbeitsbaum enthält viele uncommittete Änderungen. Ich habe nichts committet,
+nichts gepusht und keine Pakete veröffentlicht. Fremde Dateien und Prozesse
+habe ich nicht verändert.
+
+## Mein Beitrag: Signaturzertifikat gepinnt
+
+Mein umgesetzter Beitrag ist die Schranke für das Android-Signaturzertifikat.
+
+- `Tools/package_android.py` hält den erwarteten Digest in
+  `RELEASE_SIGNER_SHA256` fest:
+  `34ee8756d4504618438c34fdf9b5c16025b5abaf763abd5005a8859f9f91a1c9`.
+- `verify_apk` ruft `apksigner verify --verbose --print-certs` auf und verlangt
+  genau ein Zertifikat mit diesem Digest. Fehlt das Zertifikat, gibt es mehrere
+  oder weicht der Digest ab, bricht die Prüfung ab. Der Digest steht als
+  `signer_sha256` in `android-package.json`.
+- `check_android_release.py` prüft `signer_sha256` im Receipt und übergibt den
+  Pin an `verify_apk`. `release_all.py`, `package_lan_pair.py` und
+  `package_android.py` nutzen dieselbe Prüfung im Paket- und
+  Veröffentlichungspfad.
+- Neu: `package_android.py` prüft den Debug-Keystore
+  (`%USERPROFILE%\.android\debug.keystore`) schon vor dem langen Build mit
+  `keytool` gegen denselben Pin. Fehlt der Keystore oder trägt er ein anderes
+  Zertifikat, steht der Grund in `blocking_prerequisites` und der Lauf endet
+  vor dem Kochen.
+- Doku: `Docs/Android-Update-Installation.md`. Tests:
+  `Tools/test_android_update_install.py` und `Tools/test_release_flow.py`.
+
+### Prüfung gegen die echte 1.1.48-APK
+
+- Datei: `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk`,
+  323.181.171 Bytes, SHA-256
+  `861a92a1701682b841bb2ee2ff7a051b02071c773ceba2e2267c218f1ac038ce6`
+  (von `sha256sum` bestätigt), unverändert.
+- Direkter Aufruf von `package_android.verify_apk` mit dem echten Pin ergibt
+  `ACCEPTED signer_sha256=34ee…a1c9`.
+- Mit einer falschen Erwartung (`0…0`) bricht `verify_apk` ab mit:
+  `The Android APK signer certificate is 34ee…a1c9, expected 000…; existing
+  installations could not install this update`.
+- `keystore_signer_sha256` liefert mit `keytool` und dem echten Debug-Keystore
+  denselben Pin.
+- `python -m unittest Tools.test_android_update_install Tools.test_release_flow`
+  läuft grün (103 Tests). Details stehen im Abschlussbericht.
+- `python Tools/check_android_release.py --version 1.1.48` endet derzeit mit
+  `ANDROID_ARTIFACT_FAILED: … android-build-fingerprint.json does not match the
+  current source/cook state: code_sha256`. Ursache sind parallele
+  C++-Änderungen im Arbeitsbaum, nicht die Zertifikatsschranke. Dieselbe
+  Ursache trifft `Tools/check_release_workflow.py`. Sobald der Quellstand
+  wieder zum Paket passt, greift die Schranke auch dort.
+
+## Parallele Änderungen anderer Sitzungen (nicht mein Beitrag)
+
+Diese Punkte sind im selben Arbeitsbaum von anderen Sitzungen umgesetzt worden.
+Sie gehören nicht zu meinem Beitrag.
+
+- **Workflow-Testgate vor dem Shipping-Build:**
+  `.github/workflows/windows-release.yml` führt vor dem Shipping-Build
+  `Tools.test_release_flow` und `Tools.test_android_download_qr` aus.
+  `Tools/check_release_workflow.py` prüft diesen Schritt. Die Module
+  `Tools.test_android_update_install` und `Tools.test_download_size` laufen in
+  diesem Gate noch nicht.
+- **Öffentlicher QR-Probe:** `Tools/release_all.py` prüft den Alias-Link
+  `releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk` anonym per
+  `curl`-HEAD auf HTTP 200 und exakte Asset-Größe. Der Probe läuft im
+  Veröffentlichungspfad und bei `--verify-only` für die neueste Version. Tests
+  stehen in `Tools/test_release_flow.py`; Doku in
+  `Docs/Android-QR-Download-20261211.md`.
+- **Download-Größenbudget:** `Tools/check_download_size.py` zerlegt die APK und
+  setzt ein Budget von 350 MB (Warnung ab 335 MB). `check_android_release.py`
+  bindet die Prüfung ein und meldet `DOWNLOAD_SIZE OK/WARN`. `release_all.py`
+  führt das Gate vor dem Delta-Paket aus. Tests stehen in
+  `Tools/test_download_size.py`.
+- **Direktdownload-Knopf:** Die Windows-Teileite bekommt den Knopf
+  `Android-App herunterladen` über `WS2Share::OpenAndroidDownload`
+  (`WS2Share.cpp/.h`, `WS2TitleMenu.cpp`). Der Test in
+  `Tools/test_android_download_qr.py` prüft das.
+- **Solo-Checkpoint speichert Stufenkarten-Zähler:** Der Checkpoint speichert,
+  prüft und lädt `StatPickCounts`. Ein neuer Held setzt die Zähler zurück.
+  Dazu gehören `WS2PlayerPawn.cpp`, `WS2SaveGame.h`,
+  `WS2SoloCheckpointTest.cpp` (Test `WS2.Solo.Checkpoint.PickDecay`),
+  `Tools/check_progression.py` und `Docs/Gameplay-Progression-20261210.md`.
+- **Gerätebelege 1.1.48:** In `Docs/evidence/android-device-20261219/` liegen
+  Belege einer anderen Sitzung. Danach wurde die 1.1.48-APK per
+  `adb install -r` über 1.1.46 auf dem Telefon `f030379a` installiert
+  (`Success`, 14 s). Das Telefon wurde danach getrennt; die Prüfung ohne Gerät
+  meldet `ANDROID_ARM64_ACCEPTANCE_BLOCKED`. Diese Belege belegen die
+  ADB-Installation, nicht das In-App-Update.
+
+## Aktuelle Rangfolge nach Nutzen
+
+1. **Signaturzertifikat und Keystore-Vorprüfung (mein Beitrag, umgesetzt).**
+   Ohne passendes Zertifikat bricht jedes In-App-Update und `adb install -r`.
+   Der Pin schützt jede neue Veröffentlichung. Die Vorprüfung spart einen
+   langen Build mit falschem Schlüssel. Offen bleibt nur eine Sicherung des
+   Keystores außerhalb dieses Rechners.
+2. **Android-Geräteabnahme (offen, hoher Nutzen).** Die ADB-Installation von
+   1.1.46 auf 1.1.48 ist belegt. Offen sind das echte In-App-Update auf dem
+   Telefon, LAN mit zwei Geräten, Leistung und Wärme sowie Audio und
+   Barrierefreiheit mit dem Finger. Das Telefon ist derzeit getrennt.
+3. **Android-Download ohne automatischen 323-MB-Download (mein Vorschlag,
+   offen).** `UWS2UpdateService::HandleResponse` startet den Voll-Download auf
+   Android sofort, sobald `bDownloadPairedUpdates` aktiv ist. Besser wäre ein
+   Hinweis mit Knopf „Herunterladen“ und einer Erinnerung an WLAN, bevor die
+   APK geladen wird. Das braucht eine C++-Änderung und einen Gerätetest.
+4. **Fernkampf-Gegner sichtbarer machen (mein Vorschlag, offen, nicht
+   angefasst).** Fernkampfgegner sind im Getümmel schwer zu erkennen. Eine
+   andere Sitzung misst gerade in `D:/WS2-Balance-20261212`. Ich ändere keine
+   Balance-Werte ohne eigene Messung.
+5. **Testgate erweitern (fremder Beitrag, kleine Lücke).** Das Gate vor dem
+   Shipping-Build sollte auch `Tools.test_android_update_install` und
+   `Tools.test_download_size` ausführen. Dann schützt es den Zertifikat-Pin und
+   das Größenbudget automatisch.
+6. **Prüfsumme für den Alias-Link (offen, geringer Nutzen).** Der öffentliche
+   Probe prüft Erreichbarkeit und Größe. Eine kleine Prüfsummendatei neben dem
+   versionierten APK würde zusätzlich die Integrität des Alias-Downloads
+   belegen.
+7. **Keystore-Sicherung (offen, geringer Aufwand).** Der Keystore liegt nur
+   lokal. Eine verschlüsselte Sicherung verhindert, dass der Pin nach einem
+   Rechnerwechsel neue Updates blockiert.
+
+## Nächste Schritte
+
+1. Testgate um die beiden fehlenden Testmodule erweitern, sobald die andere
+   Sitzung an den Dateien fertig ist.
+2. Android-Geräteabnahme starten, sobald das Telefon wieder verfügbar ist.
+3. Danach den manuellen Download-Knopf im Update-Dienst umsetzen.
+4. Fernkampf-Anteil erst nach Abschluss der laufenden Balance-Messung messen
+   und ändern.

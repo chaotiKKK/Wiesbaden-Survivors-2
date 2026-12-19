@@ -8,6 +8,7 @@
 #include "WS2Data.h"
 #include "WS2Dart.h"
 #include "WS2EvadeFeel.h"
+#include "WS2StageOneFeel.h"
 #include "WS2RunModes.h"
 
 #include "Brushes/SlateColorBrush.h"
@@ -1360,6 +1361,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 	OnRecycleShopWeapon = InArgs._OnRecycleShopWeapon;
 	OnFuseShopWeapons = InArgs._OnFuseShopWeapons;
 	OnRerollShop = InArgs._OnRerollShop;
+	OnChooseWaveContract = InArgs._OnChooseWaveContract;
 	OnToggleShopReservation = InArgs._OnToggleShopReservation;
 	OnSkipShop = InArgs._OnSkipShop;
 	OnRestartRun = InArgs._OnRestartRun;
@@ -1429,6 +1431,69 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						.Text_Lambda([this] { return HpText(); })
 						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 20.f : 13.f, false); })
 						.ColorAndOpacity(ValueColor)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 5.f)
+					[
+						SNew(SVerticalBox)
+						.Visibility_Lambda([this] { return State.IsValid() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return FlowText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 11.f, true); })
+							.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->bFlowZugabeReady
+								? FLinearColor(1.f, 0.86f, 0.32f, 1.f) : LabelColor; })
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(SBox).HeightOverride(bMobileLayout ? 6.f : 5.f)
+							[
+								SNew(SProgressBar)
+								.FillImage(WS2InterfaceStyle::ProgressFill())
+								.Percent_Lambda([this] { return FlowCharge(); })
+								.FillColorAndOpacity_Lambda([this] { return State.IsValid() && State->bFlowZugabeReady
+									? FLinearColor(1.f, 0.82f, 0.30f, 1.f) : FLinearColor(0.42f, 0.78f, 1.f, 1.f); })
+							]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 5.f)
+					[
+						SNew(SVerticalBox)
+						.Visibility_Lambda([this] { return State.IsValid() && State->BuildBar.HasContent()
+							? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && !State->BuildBar.SynergyState.IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return BuildSynergyText(); })
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 10.f, false); })
+							.ColorAndOpacity_Lambda([this] { return State.IsValid() && State->BuildBar.bSynergyActive
+								? RewardColor : LabelColor; })
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 2.f)
+						[
+							SNew(SBox).HeightOverride(4.f)
+							.Visibility_Lambda([this] { return State.IsValid() && !State->BuildBar.SynergyState.IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							[
+								SNew(SProgressBar)
+								.FillImage(WS2InterfaceStyle::ProgressFill())
+								.Percent_Lambda([this] { return BuildSynergyCharge(); })
+								.FillColorAndOpacity(FLinearColor(0.56f, 0.86f, 0.62f, 1.f))
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && !State->BuildBar.Buffs.IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return BuildBuffsText(); })
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 10.f, false); })
+							.ColorAndOpacity(FLinearColor(1.f, 0.78f, 0.46f, 1.f))
+						]
 					]
 					// The touch HUD keeps the top-left card compact so the large on-screen
 					// controls never cover the player's status rows.
@@ -1663,6 +1728,95 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 			[
+				SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 470.f)
+				.Visibility_Lambda([this] { return State.IsValid() && State->bWavePreviewValid && !State->bShopOpen && !HasRunResult()
+					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+				[
+					Card(SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+						[
+							SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+							.Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+							[
+								SNew(STextBlock)
+								.Justification(ETextJustify::Center)
+								.Text_Lambda([this] { return WavePreviewHeadlineText(); })
+								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 15.f, true); })
+								.ColorAndOpacity(FLinearColor(1.f, 0.86f, 0.42f, 1.f))
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return WavePreviewDetailText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 11.f, false); })
+							.ColorAndOpacity(ValueColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 3.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return !SelectedContractText().IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return SelectedContractText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 11.f, true); })
+							.ColorAndOpacity(RewardColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 0.f)
+						[
+							SNew(SHorizontalBox)
+							.Visibility_Lambda([this] { return CanChooseContract() ? EVisibility::Visible : EVisibility::Collapsed; })
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 4.f, 0.f)[ ContractChoiceButton(1) ]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f, 0.f, 0.f, 0.f)[ ContractChoiceButton(2) ]
+						]
+					)
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 460.f)
+				.Visibility_Lambda([this] { return State.IsValid() && State->ActiveWaveContract != 0 && State->bWaveActive
+					&& !State->bShopOpen && !HasRunResult() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					Card(SNew(STextBlock)
+						.Text_Lambda([this] { return ActiveContractText(); })
+						.Justification(ETextJustify::Center)
+						.AutoWrapText(true)
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, true); })
+						.ColorAndOpacity(RewardColor))
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(bMobileLayout ? 480.f : 460.f)
+				.Visibility_Lambda([this] { return State.IsValid() && State->bBountyActive && !State->bShopOpen && !HasRunResult()
+					? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					Card(SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return BountyTitleText(); })
+							.Justification(ETextJustify::Center)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 15.f, true); })
+							.ColorAndOpacity(FLinearColor(1.f, 0.84f, 0.26f, 1.f))
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return BountyRewardLineText(); })
+							.Justification(ETextJustify::Center)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 11.f, false); })
+							.ColorAndOpacity(ValueColor)
+						]
+					)
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+			[
 				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 520.f : 450.f))
 				.Visibility_Lambda([this] { return State.IsValid() && State->Wave <= 1 && !State->bShopOpen && !HasRunResult()
 					&& !WS2InterfaceStyle::OnboardingHidden() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
@@ -1869,6 +2023,62 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.ColorAndOpacity(ValueColor)
 							]
 						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && State->FreeRerolls > 0
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return FreeRerollsText(); })
+							.Justification(ETextJustify::Center)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 17.f, true); })
+							.ColorAndOpacity(RewardColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
+						[
+							SNew(SBorder)
+							.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+							.BorderBackgroundColor(FLinearColor(0.03f, 0.09f, 0.13f, 0.90f))
+							.Padding(FMargin(12.f, 8.f))
+							.Visibility_Lambda([this] { return State.IsValid() && State->bWavePreviewValid
+								? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this] { return WavePreviewHeadlineText(); })
+									.Justification(ETextJustify::Center)
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 16.f, true); })
+									.ColorAndOpacity(FLinearColor(1.f, 0.86f, 0.42f, 1.f))
+								]
+								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this] { return WavePreviewDetailText(); })
+									.Justification(ETextJustify::Center)
+									.AutoWrapText(true)
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 13.f, false); })
+									.ColorAndOpacity(ValueColor)
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+								[
+									SNew(SHorizontalBox)
+									.Visibility_Lambda([this] { return CanChooseContract() ? EVisibility::Visible : EVisibility::Collapsed; })
+									+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 4.f, 0.f)[ ContractChoiceButton(1) ]
+									+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f, 0.f, 0.f, 0.f)[ ContractChoiceButton(2) ]
+								]
+								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 3.f, 0.f, 0.f)
+								[
+									SNew(STextBlock)
+									.Visibility_Lambda([this] { return !SelectedContractText().IsEmpty()
+										? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+									.Text_Lambda([this] { return SelectedContractText(); })
+									.Justification(ETextJustify::Center)
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 13.f, true); })
+									.ColorAndOpacity(RewardColor)
+								]
+							]
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
@@ -2059,7 +2269,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								.IsEnabled_Lambda([this]
 								{
 									return State.IsValid() && !State->bLevelUp && State->bCanSkipShop && OnRerollShop.IsBound()
-										&& !AllShopOffersReserved() && State->Materials >= State->GetShopRerollCost();
+										&& !AllShopOffersReserved() && (State->FreeRerolls > 0 || State->Materials >= State->GetShopRerollCost());
 								})
 								.AccessibleText_Lambda([this] { return ShopRerollText(); })
 								.OnClicked_Lambda([this] { OnRerollShop.ExecuteIfBound(); return FReply::Handled(); })
@@ -2374,6 +2584,46 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 								.WrapTextAt(680.f)
 								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 24.f : 17.f); })
 								.ColorAndOpacity(RewardColor)
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
+						[
+							SNew(SBorder)
+							.Visibility_Lambda([this] { return State.IsValid() && State->Outcome == EWS2RunOutcome::Defeat
+								&& !State->DeathCauseText.IsEmpty() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+							.BorderImage(White)
+							.BorderBackgroundColor(FLinearColor(0.20f, 0.035f, 0.03f, 0.94f))
+							.Padding(FMargin(14.f, 10.f))
+							[
+								SNew(SBox).WidthOverride(680.f)
+								[
+									SNew(SVerticalBox)
+									+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+									[
+										SNew(STextBlock)
+										.Text(FText::FromString(TEXT("TODES-COACH")))
+										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 15.f, true); })
+										.ColorAndOpacity(ShortageColor)
+									]
+									+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+									[
+										SNew(STextBlock)
+										.Text_Lambda([this] { return DeathCoachCauseText(); })
+										.Justification(ETextJustify::Center)
+										.AutoWrapText(true)
+										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 15.f, true); })
+										.ColorAndOpacity(ValueColor)
+									]
+									+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+									[
+										SNew(STextBlock)
+										.Text_Lambda([this] { return DeathCoachTipText(); })
+										.Justification(ETextJustify::Center)
+										.AutoWrapText(true)
+										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false); })
+										.ColorAndOpacity(FLinearColor(1.f, 0.90f, 0.72f, 1.f))
+									]
+								]
 							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 12.f)
@@ -2805,6 +3055,10 @@ FText SWS2Hud::AbilityStateText() const
 	{
 		return FText::FromString(TEXT("Nicht verfügbar"));
 	}
+	if (State->bFlowZugabeReady)
+	{
+		return FText::FromString(bMobileLayout ? TEXT("ZUGABE · 0 s") : TEXT("ZUGABE  ·  0 Abklingzeit"));
+	}
 	if (State->Ability.bPassive)
 	{
 		const FWS2AbilityHudState& Ability = State->Ability;
@@ -2833,7 +3087,15 @@ FText SWS2Hud::AbilityStateText() const
 
 float SWS2Hud::AbilityCharge() const
 {
-	if (!State.IsValid() || !State->Ability.bAvailable || State->Ability.bPassive)
+	if (!State.IsValid() || !State->Ability.bAvailable)
+	{
+		return 0.f;
+	}
+	if (State->bFlowZugabeReady)
+	{
+		return 1.f;
+	}
+	if (State->Ability.bPassive)
 	{
 		return 0.f;
 	}
@@ -3374,9 +3636,13 @@ FText SWS2Hud::ShopRerollText() const
 		return FText::GetEmpty();
 	}
 	if (AllShopOffersReserved()) return FText::FromString(TEXT("Alle Angebote vorgemerkt"));
+	const FString Prefix = bMobileLayout ? FString() : TEXT("R  ·  ");
+	if (State->FreeRerolls > 0)
+	{
+		return FText::FromString(FString::Printf(TEXT("%sNeue Angebote  ·  GRATIS-REROLL (%d)"), *Prefix, State->FreeRerolls));
+	}
 	const int32 Cost = State->GetShopRerollCost();
 	const int32 Missing = Cost - State->Materials;
-	const FString Prefix = bMobileLayout ? FString() : TEXT("R  ·  ");
 	return FText::FromString(Missing > 0
 		? FString::Printf(TEXT("%sNeue Angebote  ·  %d Material  ·  %d fehlen"), *Prefix, Cost, Missing)
 		: FString::Printf(TEXT("%sNeue Angebote  ·  %d Material"), *Prefix, Cost));
@@ -3977,6 +4243,164 @@ FText SWS2Hud::FusionOfferTag(int32 Index) const
 FText SWS2Hud::ToastText() const
 {
 	return State.IsValid() && State->ToastTime > 0.f ? FText::FromString(State->Toast) : FText::GetEmpty();
+}
+
+FText SWS2Hud::FlowText() const
+{
+	if (!State.IsValid()) return FText::GetEmpty();
+	return FText::FromString(FString::Printf(TEXT("FLOW · %s"), *WS2StageOne::FlowLabel(State->FlowStage)));
+}
+
+float SWS2Hud::FlowCharge() const
+{
+	return State.IsValid() ? FMath::Clamp(State->FlowProgress, 0.f, 1.f) : 0.f;
+}
+
+FText SWS2Hud::BuildSynergyText() const
+{
+	if (!State.IsValid() || State->BuildBar.SynergyState.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	const FString Title = State->BuildBar.SynergyTitle.IsEmpty() ? FString(TEXT("SYNERGIE")) : State->BuildBar.SynergyTitle;
+	FString Text = FString::Printf(TEXT("%s · %s"), *Title, *State->BuildBar.SynergyState);
+	if (!State->BuildBar.SynergyHint.IsEmpty())
+	{
+		Text += TEXT("\n") + State->BuildBar.SynergyHint;
+	}
+	return FText::FromString(Text);
+}
+
+float SWS2Hud::BuildSynergyCharge() const
+{
+	return State.IsValid() ? FMath::Clamp(State->BuildBar.SynergyProgress, 0.f, 1.f) : 0.f;
+}
+
+FText SWS2Hud::BuildBuffsText() const
+{
+	if (!State.IsValid() || State->BuildBar.Buffs.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	TArray<FString> Parts;
+	Parts.Reserve(State->BuildBar.Buffs.Num());
+	for (const FWS2BuildBuffHud& Buff : State->BuildBar.Buffs)
+	{
+		Parts.Add(WS2StageOne::FormatBuffChip(Buff.Label, Buff.SecondsLeft));
+	}
+	return FText::FromString(TEXT("BUFFS · ") + FString::Join(Parts, TEXT("  ·  ")));
+}
+
+FText SWS2Hud::WavePreviewHeadlineText() const
+{
+	return State.IsValid() ? FText::FromString(State->PreviewHeadline) : FText::GetEmpty();
+}
+
+FText SWS2Hud::WavePreviewDetailText() const
+{
+	return State.IsValid() ? FText::FromString(State->PreviewDetail) : FText::GetEmpty();
+}
+
+FText SWS2Hud::SelectedContractText() const
+{
+	if (!State.IsValid() || !WS2StageOne::IsValidContractChoice(State->SelectedWaveContract))
+	{
+		return FText::GetEmpty();
+	}
+	const auto Choice = static_cast<WS2StageOne::EWaveContract>(State->SelectedWaveContract);
+	return FText::FromString(FString::Printf(TEXT("GEWÄHLT · %s · %s"), *WS2StageOne::ContractName(Choice), *WS2StageOne::ContractRewardText(Choice)));
+}
+
+FText SWS2Hud::ActiveContractText() const
+{
+	if (!State.IsValid() || !WS2StageOne::IsValidContractChoice(State->ActiveWaveContract))
+	{
+		return FText::GetEmpty();
+	}
+	const auto Choice = static_cast<WS2StageOne::EWaveContract>(State->ActiveWaveContract);
+	return FText::FromString(FString::Printf(TEXT("AUFTRAG · %s · %s"), *WS2StageOne::ContractName(Choice), *WS2StageOne::ContractRewardText(Choice)));
+}
+
+FText SWS2Hud::BountyTitleText() const
+{
+	if (!State.IsValid()) return FText::GetEmpty();
+	return FText::FromString(FString::Printf(TEXT("KOPFGELD · %s · %d s"), *State->BountyEnemyName, FMath::CeilToInt(FMath::Max(0.f, State->BountySecondsLeft))));
+}
+
+FText SWS2Hud::BountyRewardLineText() const
+{
+	if (!State.IsValid()) return FText::GetEmpty();
+	return FText::FromString(FString::Printf(TEXT("Belohnung: %s · markierte Elite besiegen"), *State->BountyRewardText));
+}
+
+FString SWS2Hud::ContractChoiceLabel(int32 Choice) const
+{
+	if (!WS2StageOne::IsValidContractChoice(static_cast<uint8>(Choice)))
+	{
+		return FString();
+	}
+	const auto Contract = static_cast<WS2StageOne::EWaveContract>(Choice);
+	FString Label = WS2StageOne::ContractName(Contract);
+	if (IsContractSelected(Choice))
+	{
+		Label += TEXT(" · GEWÄHLT");
+	}
+	Label += TEXT("\n") + WS2StageOne::ContractDescription(Contract);
+	Label += TEXT("\n") + WS2StageOne::ContractRewardText(Contract);
+	return Label;
+}
+
+bool SWS2Hud::CanChooseContract() const
+{
+	return State.IsValid() && State->bWavePreviewValid && !State->bWaveActive
+		&& State->Outcome == EWS2RunOutcome::InProgress && OnChooseWaveContract.IsBound();
+}
+
+bool SWS2Hud::IsContractSelected(int32 Choice) const
+{
+	return State.IsValid() && State->SelectedWaveContract == static_cast<uint8>(Choice);
+}
+
+TSharedRef<SWidget> SWS2Hud::ContractChoiceButton(int32 Choice)
+{
+	return SNew(SWS2FocusButton)
+		.ButtonStyle(&WS2InterfaceStyle::Button())
+		.ContentPadding(bMobileLayout ? FMargin(10.f, 7.f) : FMargin(8.f, 6.f))
+		.IsEnabled_Lambda([this] { return CanChooseContract() && State->SelectedWaveContract == 0; })
+		.AccessibleText_Lambda([this, Choice] { return FText::FromString(ContractChoiceLabel(Choice)); })
+		.OnClicked_Lambda([this, Choice]
+		{
+			if (CanChooseContract() && State->SelectedWaveContract == 0)
+			{
+				OnChooseWaveContract.ExecuteIfBound(Choice);
+			}
+			return FReply::Handled();
+		})
+		[
+			SNew(STextBlock)
+			.Text_Lambda([this, Choice] { return FText::FromString(ContractChoiceLabel(Choice)); })
+			.Justification(ETextJustify::Center)
+			.AutoWrapText(true)
+			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 11.f, false); })
+			.ColorAndOpacity_Lambda([this, Choice] { return IsContractSelected(Choice) ? RewardColor : ValueColor; })
+		];
+}
+
+FText SWS2Hud::FreeRerollsText() const
+{
+	if (!State.IsValid() || State->FreeRerolls <= 0) return FText::GetEmpty();
+	return FText::FromString(FString::Printf(TEXT("GRATIS-REROLLS · %d"), State->FreeRerolls));
+}
+
+FText SWS2Hud::DeathCoachCauseText() const
+{
+	return State.IsValid() ? FText::FromString(State->DeathCauseText) : FText::GetEmpty();
+}
+
+FText SWS2Hud::DeathCoachTipText() const
+{
+	if (!State.IsValid() || State->DeathTipText.IsEmpty()) return FText::GetEmpty();
+	return FText::FromString(TEXT("TIPP · ") + State->DeathTipText);
 }
 
 float SWS2Hud::HpPercent() const

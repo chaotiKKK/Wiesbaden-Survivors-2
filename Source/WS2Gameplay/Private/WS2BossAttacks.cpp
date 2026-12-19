@@ -432,7 +432,7 @@ void AWS2Crowd::StepBossCharge(FEnemy& Enemy, float Dt)
 		}
 		Plan->ChargeVictims.Add(Victim);
 		const float HpBefore = Pawn->Hp;
-		Pawn->ApplyContactDamage(Plan->ChargeDamage, EWS2IncomingDamage::BossCharge, -Delta);
+		Pawn->ApplyContactDamage(Plan->ChargeDamage, EWS2IncomingDamage::BossCharge, -Delta, TEXT("Boss"), TEXT("Vorstoß"));
 		TraceBossAttack(FString::Printf(TEXT("BOSS CHARGE CONTACT serial=%d damage=%.2f pawn=%s"),
 			Plan->Warning.Serial, FMath::Max(0.f, HpBefore - Pawn->Hp), *Pawn->GetName()));
 	}

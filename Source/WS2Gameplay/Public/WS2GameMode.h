@@ -7,6 +7,7 @@
 #include "WS2Data.h"
 #include "WS2RunState.h"
 #include "WS2RunModes.h"
+#include "WS2StageOneFeel.h"
 #include "WS2FrameProbe.h"
 #include "WS2FireRateProof.h"
 #include "WS2WeaponMuzzleProof.h"
@@ -59,6 +60,11 @@ public:
 	void OnWaveStarted(int32 Wave, float Duration);
 	void QueueCameraImpact(const FVector2D& ArenaPosition, EWS2CameraImpactKind Kind, int32 ShooterPlayerId = -1);
 	void RequestHitStop(float Seconds);
+	void RequestPerfectEvadeSlowMo();
+	void OnEnemyKilled(const FString& EnemyId, const FString& EnemyName, bool bElite, bool bBoss, bool bBounty,
+		int32 Xp, const FVector2D& ArenaPosition, AWS2PlayerPawn* Shooter, bool bArenaHazard, const FString& HazardName);
+	bool SelectWaveContract(AWS2PlayerPawn* Chooser, uint8 Contract, int32 ExpectedPreviewWave);
+	void NotifyPlayerDamaged(AWS2PlayerPawn* DamagedPawn);
 	void OnSliceComplete();
 	/** Labels the current frame for the frame-time proof (wave, shop, first-use...). */
 	void SetFrameTag(const FString& Tag) { CurrentFrameTag = Tag; }
@@ -267,6 +273,22 @@ private:
 	bool bPendingOutcomeCleanup = false;
 	double HitStopUntil = 0.0;
 	double HitStopStartedAt = 0.0;
+	double SlowMoUntil = 0.0;
+	float SlowMoScale = 1.f;
+	int32 PerfectSlowMoCount = 0;
+	bool bBountySpawned = false;
+	bool bBountyActive = false;
+	int32 BountyWave = 0;
+	double BountyDeadline = 0.0;
+	FString BountyEnemyName;
+	bool bContractTookDamage = false;
+	bool bContractBonusPaid = false;
+	int32 ContractChoiceWave = 0;
+	void UpdateWavePreview();
+	void SpawnBountyElite(int32 InWave);
+	void ExpireBounty(bool bShowToast);
+	FString AddContractReward(const WS2StageOne::FContractOutcome& Outcome, WS2StageOne::EWaveContract Contract);
+	FString EvaluateWaveContractOnClear();
 	float ActiveHitStopSeconds = 0.f;
 	double NextHitStopAt = 0.0;
 	double LastCameraImpactAt = -1.0;

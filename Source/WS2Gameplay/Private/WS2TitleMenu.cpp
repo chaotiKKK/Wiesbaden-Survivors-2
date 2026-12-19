@@ -1088,6 +1088,10 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 #elif PLATFORM_WINDOWS
 	ShareContent->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
+		ButtonRow(ActionButton(TEXT("Android-App herunterladen"), FSimpleDelegate::CreateStatic(&WS2Share::OpenAndroidDownload)))
+	];
+	ShareContent->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
 		ButtonRow(ActionButton(TEXT("WhatsApp öffnen"), FSimpleDelegate::CreateStatic(&WS2Share::OpenWhatsApp)))
 	];
 	ShareContent->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)

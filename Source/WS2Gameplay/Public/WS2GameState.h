@@ -321,4 +321,33 @@ public:
 	/** Optionaler Kampfbericht der letzten abgeschlossenen Welle (repliziert, reconnectsicher). */
 	UPROPERTY(Replicated)
 	FWS2WaveCombatReport WaveCombatReport;
+
+	// Stage one feel: shared wave preview, contracts, bounty, free rerolls, flow.
+	UPROPERTY(Replicated)
+	bool bWavePreviewValid = false;
+	UPROPERTY(Replicated)
+	int32 PreviewWave = 0;
+	UPROPERTY(Replicated)
+	bool bPreviewBossWave = false;
+	UPROPERTY(Replicated)
+	uint8 PreviewEvent = 0;
+	UPROPERTY(Replicated)
+	uint8 PreviewPattern = 0;
+	UPROPERTY(Replicated)
+	uint8 SelectedWaveContract = 0;
+	UPROPERTY(Replicated)
+	uint8 ActiveWaveContract = 0;
+	UPROPERTY(Replicated)
+	bool bBountyActive = false;
+	UPROPERTY(Replicated)
+	float BountySecondsLeft = 0.f;
+	UPROPERTY(Replicated)
+	FString BountyRewardText;
+	UPROPERTY(Replicated)
+	FString BountyEnemyName;
+	UPROPERTY(Replicated)
+	int32 FreeRerolls = 0;
+	/** Highest flow stage among living pawns; drives the music pressure layer. */
+	UPROPERTY(Replicated)
+	int32 FlowStage = 0;
 };

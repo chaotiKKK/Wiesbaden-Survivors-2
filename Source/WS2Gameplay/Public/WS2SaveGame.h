@@ -97,6 +97,9 @@ struct FWS2SoloPawnCheckpoint
 	FVector2D AimDirection = FVector2D(1.0, 0.0);
 	UPROPERTY()
 	TMap<FString, float> Stats;
+	/** Level-up cards already taken per stat; legacy checkpoints leave this empty. */
+	UPROPERTY()
+	TMap<FString, int32> StatPickCounts;
 	UPROPERTY()
 	TArray<FWS2SoloWeaponCheckpoint> Weapons;
 	UPROPERTY()
@@ -120,6 +123,12 @@ class WS2GAMEPLAY_API UWS2SoloCheckpoint : public USaveGame
 
 public:
 	static constexpr int32 CurrentVersion = 2;
+	/** Hard cap for the reliable LAN continuation snapshot; raise only with the worst-case test.
+	 *  With all 24 stats, 6 fused weapons (24 ingredients) and ShopPicks at
+	 *  MaxShopPicksChars, the tagged snapshot stays below this cap. */
+	static constexpr int32 MaxLanContinuationBytes = 16384;
+	/** Validation cap for the ShopPicks progress log. */
+	static constexpr int32 MaxShopPicksChars = 8192;
 	bool IsValidForCurrentData() const;
 	TArray<uint8> SerializeLanContinuation() const;
 	static UWS2SoloCheckpoint* ReadLanContinuation(const TArray<uint8>& Bytes);
@@ -155,6 +164,9 @@ public:
 	int32 XpNext = 0;
 	UPROPERTY()
 	int32 Rerolls = 0;
+	/** Team-wide free shop rerolls earned by bounties and contracts. */
+	UPROPERTY()
+	int32 FreeRerolls = 0;
 	UPROPERTY()
 	int32 ShopRevision = 0;
 	UPROPERTY()

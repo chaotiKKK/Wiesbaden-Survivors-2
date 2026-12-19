@@ -1480,7 +1480,7 @@ FVector2D AWS2Crowd::ResolveWaveSpawnPosition(const FVector2D& Position, float R
 }
 
 int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite, bool bResolvedPosition,
-	float HealthScale, float DamageScale, float SpeedScale)
+	float HealthScale, float DamageScale, float SpeedScale, bool bBounty)
 {
 	if (!IsValid(Arena) || Position.ContainsNaN() || !FMath::IsFinite(Def.Radius) || Def.Radius <= 0.f)
 	{
@@ -1536,7 +1536,8 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 			Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X));
 		}
 	}
-	Enemy.bElite = bElite || Def.Id.Contains(TEXT("elite")) || Def.Id.Contains(TEXT("juggernaut"));
+	Enemy.bElite = bElite || bBounty || Def.Id.Contains(TEXT("elite")) || Def.Id.Contains(TEXT("juggernaut"));
+	Enemy.bBounty = bBounty;
 	Enemy.FireTimer = Rng.Range(0.6f, 1.8f);
 	Enemy.AbilityTimer = Rng.Range(1.5f, 3.5f);
 	Enemy.ChargeCooldown = Rng.Range(1.0f, 2.5f);
@@ -1808,6 +1809,7 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 			Marker.WorldLocation = FVector(World.X, World.Y, 0.0);
 			Marker.bBoss = Enemy.bBoss;
 			Marker.bElite = Enemy.bElite && !Enemy.bBoss;
+			Marker.bBounty = Enemy.bBounty;
 		}
 	}
 	else
@@ -1823,15 +1825,54 @@ void AWS2Crowd::GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const
 			Marker.WorldLocation = Row.WorldPos;
 			Marker.bBoss = Row.bBoss;
 			Marker.bElite = Row.bElite && !Row.bBoss;
+			Marker.bBounty = Row.bBounty;
 		}
 	}
-	// Bosses and elites first so a full arrow list never drops them.
+	// Bounty, bosses and elites first so a full arrow list never drops them.
 	OutMarkers.StableSort([](const FWS2ThreatMarker& A, const FWS2ThreatMarker& B)
 	{
-		const int32 APriority = A.bBoss ? 2 : (A.bElite ? 1 : 0);
-		const int32 BPriority = B.bBoss ? 2 : (B.bElite ? 1 : 0);
+		const int32 APriority = A.bBounty ? 3 : (A.bBoss ? 2 : (A.bElite ? 1 : 0));
+		const int32 BPriority = B.bBounty ? 3 : (B.bBoss ? 2 : (B.bElite ? 1 : 0));
 		return APriority > BPriority;
 	});
+}
+
+void AWS2Crowd::ClearBountyMarkers()
+{
+	for (FEnemy& Enemy : Enemies)
+	{
+		Enemy.bBounty = false;
+	}
+}
+
+void AWS2Crowd::ApplyArenaHazardDamage(const AWS2Arena& InArena, float DeltaSeconds)
+{
+	if (!HasAuthority() || !Arena || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
+	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
+	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
+	{
+		if (!Enemies[Index].bAlive || Enemies[Index].bBoss)
+		{
+			continue;
+		}
+		const FVector2D Pos = Enemies[Index].Pos;
+		const float PoisonDps = InArena.GetPoisonDpsAt(Pos) * 5.f;
+		const float WallDps = InArena.GetMovingWallDpsAt(Pos, Enemies[Index].Radius * 0.5f);
+		const float Dps = FMath::Max(PoisonDps, WallDps);
+		if (Dps <= 0.f)
+		{
+			continue;
+		}
+		const TCHAR* Hazard = WallDps >= PoisonDps && WallDps > 0.f ? TEXT("Bewegte Wand") : TEXT("Giftfläche");
+		Enemies[Index].Hp -= Dps * Dt;
+		if (Enemies[Index].Hp <= 0.f)
+		{
+			KillEnemy(Index, FVector2D::ZeroVector, EWS2WeaponStyle::Count, nullptr, true, Hazard);
+		}
+	}
 }
 
 bool AWS2Crowd::GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const
@@ -3464,7 +3505,7 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 			else
 			{
 				TargetPlayer->ApplyContactDamage(Enemy.Damage * Dt * 1.8f, EWS2IncomingDamage::Contact,
-					Enemy.Pos - TargetPlayer->GetArenaPos());
+					Enemy.Pos - TargetPlayer->GetArenaPos(), Def.Name, TEXT("Kontakt"));
 				if (Enemy.bAlive && (Def.AI == TEXT("leech") || Def.AI == TEXT("vampire")))
 				{
 					Enemy.Hp = FMath::Min(Enemy.MaxHp, Enemy.Hp + Enemy.Damage * Dt * 0.6f);
@@ -3582,7 +3623,7 @@ void AWS2Crowd::UpdateBossArena(float Dt)
 		{
 			if (IsValid(Pawn) && !Pawn->bDown)
 			{
-				Pawn->ApplyContactDamage(1.7f * Dt, EWS2IncomingDamage::Poison, Pawn->GetArenaPos() - BossPos);
+				Pawn->ApplyContactDamage(1.7f * Dt, EWS2IncomingDamage::Poison, Pawn->GetArenaPos() - BossPos, TEXT("Boss"), TEXT("Giftnebel"));
 			}
 		}
 	}
@@ -4772,7 +4813,7 @@ bool AWS2Crowd::AdvanceGroundEnemyShot(FEnemyShot& Shot, float DeltaSeconds)
 	}
 	if (Victim)
 	{
-		Victim->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Shot.Vel);
+		Victim->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Shot.Vel, TEXT("Gegner"), TEXT("Projektil"));
 	}
 	else if (bWall)
 	{
@@ -4835,7 +4876,7 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 			{
 				if (IsValid(Target) && FVector2D::Distance(Shot.Pos, Target->GetArenaPos()) < Target->GetRadius() + Shot.Radius)
 				{
-					Target->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Shot.Vel);
+					Target->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Shot.Vel, TEXT("Gegner"), TEXT("Projektil"));
 					bDead = true;
 					break;
 				}
@@ -5196,7 +5237,8 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 	return RemovedHp;
 }
 
-void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponStyle Style, AWS2PlayerPawn* Shooter)
+void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponStyle Style, AWS2PlayerPawn* Shooter,
+	bool bArenaHazard, const FString& HazardName)
 {
 	if (!Enemies.IsValidIndex(Index))
 	{
@@ -5282,6 +5324,7 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 			if (GameMode)
 			{
 				GameMode->AddBossKill(Def.Id, Def.Mat, Def.Xp);
+				GameMode->OnEnemyKilled(Def.Id, Def.Name, true, true, Enemy.bBounty, Def.Xp, Enemy.Pos, Shooter, bArenaHazard, HazardName);
 			}
 		}
 		return;
@@ -5317,6 +5360,7 @@ void AWS2Crowd::KillEnemy(int32 Index, const FVector2D& FinalBlow, EWS2WeaponSty
 	if (GameMode)
 	{
 		GameMode->AddKill(Def.Xp);
+		GameMode->OnEnemyKilled(Def.Id, Def.Name, Enemy.bElite, false, Enemy.bBounty, Def.Xp, Enemy.Pos, Shooter, bArenaHazard, HazardName);
 	}
 }
 
@@ -7425,6 +7469,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.BossIndex = Enemy.BossIndex;
 		Row.bBoss = Enemy.bBoss;
 		Row.bElite = Enemy.bElite;
+		Row.bBounty = Enemy.bBounty;
 		Row.bFlying = Enemy.bFlying;
 		Row.FacingYaw = FRotator::CompressAxisToByte(Enemy.VisualYaw);
 		Row.HealPose = QuantizeHealPose(Now, Enemy.HealPoseUntil);

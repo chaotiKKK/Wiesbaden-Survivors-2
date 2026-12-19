@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import package_android
+import check_download_size
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,6 +64,10 @@ def main() -> int:
         fail(f"unsupported ABI {abi!r} in {receipt_path}")
     if not re.fullmatch(r"[0-9]+", str(receipt.get("version_code", ""))):
         fail(f"receipt {receipt_path} has no numeric version_code")
+    recorded_signer = str(receipt.get("signer_sha256") or "").strip().lower()
+    if recorded_signer and recorded_signer != package_android.RELEASE_SIGNER_SHA256:
+        fail(f"receipt {receipt_path} names signer {recorded_signer}, "
+             f"expected {package_android.RELEASE_SIGNER_SHA256}")
 
     project = Path(str(receipt.get("project", "")))
     engine = Path(str(receipt.get("engine", "")))
@@ -80,6 +85,13 @@ def main() -> int:
             fail(f"{candidate} is {candidate.stat().st_size} bytes, receipt says {size}")
         if sha256_file(candidate) != digest:
             fail(f"{candidate} does not match the receipt SHA-256")
+    download_status = check_download_size.evaluate(size)
+    if download_status == "fail":
+        fail(f"Android download {size} bytes exceeds the budget of "
+             f"{check_download_size.APK_BUDGET_BYTES} bytes; shrink the package or "
+             f"raise the budget in Tools/check_download_size.py on purpose")
+    print(f"DOWNLOAD_SIZE {'WARN' if download_status == 'warn' else 'OK'} {version} "
+          f"apk_bytes={size} budget_bytes={check_download_size.APK_BUDGET_BYTES}")
 
     sidecar = apk.with_name(apk.name + ".sha256")
     if not sidecar.is_file():
@@ -127,6 +139,7 @@ def main() -> int:
         expected_version_code=str(receipt["version_code"]), expected_min_sdk=expected_min_sdk,
         expected_target_sdk=expected_target_sdk, staged_paks=staged_paks, require_v2=True,
         require_installer=require_installer,
+        expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256,
     )
 
     documents = [ROOT / "README.md", ROOT / "HANDOFF.md", ROOT / f"Docs/Release-{version}.md"]

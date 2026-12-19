@@ -73,3 +73,21 @@ Belege: `Build/qr_decode_live_1.1.47.log`,
 Weiterhin offen: Die Kamera-Sichtprüfung des QR-Codes auf einem entsperrten
 Telefon (kein Gerät angeschlossen); Decode der gerenderten Matrix und echter
 APK-Download mit Prüfsumme sind belegt.
+
+## Nachtrag 19. Dezember 2026: öffentliche Alias-Prüfung und Direktdownload
+
+- `Tools/release_all.py` prüft den QR-Alias jetzt nicht nur über die GitHub-API,
+  sondern nach der Veröffentlichung und bei `--verify-only` (wenn das Release
+  `releases/latest` ist) anonym per HTTP-HEAD auf
+  `https://github.com/<repo>/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk`.
+  Erwartet werden HTTP 200 und die exakte Asset-Größe aus dem Release; der Check
+  wiederholt Netzfehler und eine noch veraltete Alias-Größe mit der
+  Release-Retry-Policy und schlägt bei 404 oder abweichender Größe laut fehl.
+  Damit ist der historische 404-Fehler direkt im Release-Gate abgedeckt.
+- Der Windows-Tag-Workflow führt vor dem Shipping-Build
+  `Tools.test_release_flow` und `Tools.test_android_download_qr` aus; ein Fehler
+  stoppt den Lauf, bevor gebaut oder veröffentlicht wird.
+- Die Seite `Spiel teilen` bietet unter Windows den dauerhaften Knopf
+  `Android-App herunterladen`, der dieselbe Alias-URL im Browser öffnet. Der
+  bisherige QR-Ticker im Hauptmenü bleibt unverändert; der Link ist damit auch
+  außerhalb des 16-Sekunden-Fensters direkt erreichbar.

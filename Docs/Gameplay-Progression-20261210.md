@@ -164,7 +164,28 @@ durch kostenlose Karten allein.
 3. Android: Karten lesbar (längere Effekttexte mit Dezimalbetrag) und
    Preiswachstum im Shop auf kleinem Bildschirm prüfen.
 4. LAN: zwei Spieler, unterschiedliche Kartenzahl, gleiche Karten-IDs prüfen.
-5. Stufenkarten-Zähler (`StatPickCounts`) wird im Solo-Checkpoint nicht gespeichert:
-   nach „Fortsetzen“ startet die Abschwächung je Eigenschaft wieder bei der ersten
-   Karte. Bewusst offen gelassen, weil das Checkpoint-Format dann wächst.
-6. Welle-13-Ankunftsrate echt messen, um die geschätzte Zahl zu ersetzen.
+5. **(behoben 19.12.2026)** Stufenkarten-Zähler (`StatPickCounts`) liegen jetzt in
+   `FWS2SoloPawnCheckpoint`, werden validiert (bekannte Eigenschaft, 0..100000),
+   mitgespeichert und beim Fortsetzen sowie in der LAN-Fortsetzung
+   wiederhergestellt. Alte Checkpoints ohne das Feld laden mit leerer Zählung.
+   `WS2.Solo.Checkpoint.PickDecay` prüft, dass eine fortgesetzte Runde weiter
+   abgeschwächte Karten erhält.
+6. **(LAN-Worst-Case, 19.12.2026)** `WS2.LAN.HostContinuation.WorstCase`
+   konstruiert einen gültigen LAN-Checkpoint mit allen 24 Stats am Obergrenzwert,
+   allen 24 `StatPickCounts` (68 Karten je Stat als realistisches Kampagnen-
+   Maximum; der int32-Wert 100000 hat dieselbe Bytegröße), sechs voll
+   fusionierten Waffen (24 Zutaten) und maximalem Fortschrittslog: `ShopPicks`
+   füllt die neue Validierungsgrenze von 8192 Zeichen (409 Einträge
+   `item:bollwerkplatte;` plus ein 12-Zeichen-Eintrag `item:kaffee;`, zusammen
+   410 Shop-Einträge). Der tagged Snapshot braucht **14666 Bytes** und überschritt
+   damit die alte 8192-Byte-Grenze. `ShopPicks` ist jetzt in
+   `IsValidForCurrentData` auf `MaxShopPicksChars = 8192` begrenzt; größere Logs
+   werden abgelehnt und erzeugen keinen LAN-Snapshot.
+   `UWS2SoloCheckpoint::MaxLanContinuationBytes` liegt bei **16384** (vorher
+   8192): 1718 Bytes Reserve für den geprüften Worst Case, ohne Feldformat oder
+   LAN-RPC zu ändern; bestehende Checkpoints mit normalem Log bleiben lesbar.
+   Der Test prüft jedes Fortschritts-, Pawn- und Waffenfeld im Roundtrip sowie
+   alle sechs Slots mit 18 Donoren und die Stat-Zähler beim Restore in einen
+   Gast-Pawn. Die Zählergrenze 100000 (und 100001 als ungültig) prüft
+   `WS2.Solo.Checkpoint.TierFive`.
+7. Welle-13-Ankunftsrate echt messen, um die geschätzte Zahl zu ersetzen.

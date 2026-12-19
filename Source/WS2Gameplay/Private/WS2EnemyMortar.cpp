@@ -157,7 +157,7 @@ void AWS2Crowd::AdvanceMortarCues(double Now)
 			{
 				// The shell descends from above and the published landing area defines the splash.
 				const float Before = Pawn->Hp;
-				Pawn->ApplyContactDamage(MortarDamage, EWS2IncomingDamage::Projectile, TowardImpact);
+				Pawn->ApplyContactDamage(MortarDamage, EWS2IncomingDamage::Projectile, TowardImpact, TEXT("Mörser"), TEXT("Mörserbeschuss"));
 				++Hits;
 				Damaged += Pawn->Hp < Before ? 1 : 0;
 			}

@@ -115,6 +115,8 @@ bool AWS2Crowd::UpdateEnemyMelee(FEnemy& Enemy, AWS2PlayerPawn* Target, float No
 		const FWS2MeleeCue Cue = *Active;
 		const FVector2D Origin = Enemy.MeleeOrigin;
 		const float Damage = Enemy.Damage;
+		const FString AttackerName = WS2::FDatabase::Get().Enemies.IsValidIndex(Enemy.DefIndex)
+			? WS2::FDatabase::Get().EnemyByIndex(Enemy.DefIndex).Name : FString(TEXT("Gegner"));
 		Enemy.MeleeReadyAt = Now + Profile.Recovery;
 		ReleaseEnemyMelee(Enemy);
 		int32 Hits = 0;
@@ -130,7 +132,7 @@ bool AWS2Crowd::UpdateEnemyMelee(FEnemy& Enemy, AWS2PlayerPawn* Target, float No
 				&& WS2EnemyMelee::IsClear(*Arena, Origin, VictimPos))
 			{
 				const float Before = Victim->Hp;
-				Victim->ApplyContactDamage(Damage, EWS2IncomingDamage::EnemyMelee, Origin - VictimPos);
+				Victim->ApplyContactDamage(Damage, EWS2IncomingDamage::EnemyMelee, Origin - VictimPos, AttackerName, TEXT("Nahkampf"));
 				++Hits;
 				Damaged += Victim->Hp < Before ? 1 : 0;
 			}

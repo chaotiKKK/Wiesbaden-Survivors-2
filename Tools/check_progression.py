@@ -410,10 +410,27 @@ def main() -> int:
     player = PLAYER.read_text(encoding="utf-8")
     merchant = MERCHANT.read_text(encoding="utf-8")
     header = HEADER.read_text(encoding="utf-8")
+    # The pick-counter check must live in the validation loop over Saved.StatPickCounts,
+    # not only mention the field name. Strip comments so a comment cannot satisfy it.
+    validation_source = re.sub(r"/\*.*?\*/", "", player, flags=re.S)
+    validation_source = re.sub(r"//[^\n]*", "", validation_source)
+    pick_loop = re.search(
+        r"for\s*\(\s*const\s+TPair\s*<\s*FString\s*,\s*int32\s*>\s*&\s*Pick\s*:\s*Saved\.StatPickCounts\s*\)\s*\{([^}]*)\}",
+        validation_source, flags=re.S)
+    pick_body = pick_loop.group(1) if pick_loop else ""
+    pick_validation_ok = bool(
+        pick_loop
+        and re.search(r"!\s*FindStatMember\s*\(\s*Pick\.Key\s*\)", pick_body)
+        and re.search(r"Pick\.Value\s*<\s*0\b", pick_body)
+        and re.search(r"Pick\.Value\s*>\s*100000\b", pick_body))
     wiring = {
         "Stufenkarten kommen aus WS2::Progression::LevelOffers": "WS2::Progression::LevelOffers(" in gamemode,
         "das Brett kennt die Käufe des Spielers": "DrawLevelRewardOffers(Db, State.Wave, Seed, PlayerPawn)" in gamemode,
         "eine Karte zählt ihren Kauf": "Buyer->NoteStatPick(Offer.Id)" in gamemode,
+        "der Solo-Checkpoint speichert die Kartenzaehler": "Out.StatPickCounts = StatPickCounts;" in player,
+        "der Solo-Checkpoint stellt die Kartenzaehler wieder her": "StatPickCounts = Saved.StatPickCounts;" in player,
+        "der Checkpoint validiert die Kartenzaehler in der Schleife": pick_validation_ok,
+        "ein neuer Held startet ohne alte Kartenzaehler": "StatPickCounts.Reset();" in player,
         "der Stufenbonus nutzt dieselbe Grenze": 'Pawn->ApplyStat(TEXT("dmgP"), 1.f)' in gamemode,
         "ApplyStat begrenzt jeden positiven Gewinn": "WS2::Progression::ClampGain(Id, GetStatValue(Id), Amount)" in player,
         "der Shop nimmt den Wellenpreis": "WS2::Progression::ItemPriceAtWave(Item.Price, Wave)" in merchant,

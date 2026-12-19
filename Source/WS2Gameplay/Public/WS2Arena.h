@@ -51,6 +51,8 @@ public:
 
 	/** Arena modifiers from the source data, actually sampled by the simulation. */
 	float GetPoisonDpsAt(const FVector2D& Pos) const;
+	/** Crush damage per second when a circle overlaps a moving wall block. */
+	float GetMovingWallDpsAt(const FVector2D& Pos, float Radius) const;
 	float GetSpeedMultiplierAt(const FVector2D& Pos) const;
 	FString GetModSummary() const;
 

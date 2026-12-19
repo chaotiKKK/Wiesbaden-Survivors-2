@@ -259,7 +259,7 @@ bool AWS2Crowd::AdvanceShooterBolt(FEnemyShot& Shot, float DeltaSeconds)
 	const bool bCover = Clear + 0.00001 < Requested;
 	if (Victim)
 	{
-		Victim->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Aim);
+		Victim->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Aim, TEXT("Schütze"), TEXT("Projektil"));
 	}
 	if (Victim || bCover || Shot.Life <= 0.f || Shot.DistanceLeft <= 0.00001)
 	{

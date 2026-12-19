@@ -182,7 +182,8 @@ class AndroidUpdateApkGateTest(unittest.TestCase):
             archive.writestr("assets/main.obb.png", obb.getvalue())
         return apk
 
-    def _run(self, permissions: str, manifest_xml: str):
+    def _run(self, permissions: str, manifest_xml: str,
+             signer_digest: str = package_android.RELEASE_SIGNER_SHA256, signers: int = 1):
         def run(args, **_kwargs):
             if "badging" in args:
                 stdout = ("package: name='de.wiesbadensurvivors.ws2' versionCode='30' versionName='1.1.13'\n"
@@ -194,6 +195,9 @@ class AndroidUpdateApkGateTest(unittest.TestCase):
                 stdout = manifest_xml
             else:
                 stdout = "Verified using v2 scheme (APK Signature Scheme v2): true\n"
+                for index in range(1, signers + 1):
+                    stdout += (f"Signer #{index} certificate DN: C=US, O=Android, CN=Android Debug\n"
+                               f"Signer #{index} certificate SHA-256 digest: {signer_digest}\n")
             return subprocess.CompletedProcess(args, 0, stdout, "")
         return run
 
@@ -216,8 +220,10 @@ class AndroidUpdateApkGateTest(unittest.TestCase):
             with patch.object(package_android.subprocess, "run", side_effect=self._run(permission, manifest)):
                 info = package_android.verify_apk(apk, *tools, expected_version="1.1.13",
                                                   expected_version_code="30", require_v2=True,
-                                                  require_installer=True)
+                                                  require_installer=True,
+                                                  expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256)
                 self.assertEqual(info["package"], "de.wiesbadensurvivors.ws2")
+                self.assertEqual(info["signer_sha256"], package_android.RELEASE_SIGNER_SHA256)
             with patch.object(package_android.subprocess, "run", side_effect=self._run("", manifest)):
                 with self.assertRaisesRegex(RuntimeError, "REQUEST_INSTALL_PACKAGES"):
                     package_android.verify_apk(apk, *tools, require_installer=True)
@@ -228,6 +234,57 @@ class AndroidUpdateApkGateTest(unittest.TestCase):
             with patch.object(package_android.subprocess, "run", side_effect=self._run(permission, exposed)):
                 with self.assertRaisesRegex(RuntimeError, "exported=false"):
                     package_android.verify_apk(apk, *tools, require_installer=True)
+
+    def test_release_gate_pins_the_android_signer_certificate(self) -> None:
+        tools = (Path("aapt2"), Path("apksigner.jar"), Path("jdk"), "arm64")
+        with tempfile.TemporaryDirectory() as work:
+            apk = self._apk(Path(work))
+            with patch.object(package_android.subprocess, "run",
+                              side_effect=self._run("", "", signer_digest=package_android.RELEASE_SIGNER_SHA256.upper())):
+                info = package_android.verify_apk(
+                    apk, *tools, require_v2=True,
+                    expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256)
+            self.assertEqual(info["signer_sha256"], package_android.RELEASE_SIGNER_SHA256)
+            wrong = "0" * 64
+            with patch.object(package_android.subprocess, "run",
+                              side_effect=self._run("", "", signer_digest=wrong)):
+                with self.assertRaisesRegex(RuntimeError, "signer certificate"):
+                    package_android.verify_apk(
+                        apk, *tools, require_v2=True,
+                        expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256)
+            with patch.object(package_android.subprocess, "run",
+                              side_effect=self._run("", "", signers=0)):
+                with self.assertRaisesRegex(RuntimeError, "exactly one APK signer"):
+                    package_android.verify_apk(
+                        apk, *tools, require_v2=True,
+                        expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256)
+            with patch.object(package_android.subprocess, "run",
+                              side_effect=self._run("", "", signers=2)):
+                with self.assertRaisesRegex(RuntimeError, "exactly one APK signer"):
+                    package_android.verify_apk(
+                        apk, *tools, require_v2=True,
+                        expected_signer_sha256=package_android.RELEASE_SIGNER_SHA256)
+
+
+    def test_debug_keystore_is_checked_before_the_build(self) -> None:
+        pin = package_android.RELEASE_SIGNER_SHA256
+        colon = ":".join(pin[i:i + 2] for i in range(0, len(pin), 2)).upper()
+        with tempfile.TemporaryDirectory() as work:
+            keystore = Path(work) / "debug.keystore"
+            keystore.write_bytes(b"keystore")
+            output = ("Alias name: androiddebugkey\nOwner: C=US, O=Android, CN=Android Debug\n"
+                      f"\t SHA256: {colon}\nSignature algorithm name: SHA256withRSA\n")
+            completed = package_android.subprocess.CompletedProcess([], 0, output, "")
+            with patch.object(package_android.subprocess, "run", return_value=completed) as run:
+                self.assertEqual(package_android.keystore_signer_sha256(keystore, Path("keytool")), pin)
+            self.assertIn("-storepass", run.call_args.args[0])
+            wrong = package_android.subprocess.CompletedProcess(
+                [], 0, "\t SHA256: " + ":".join(["00"] * 32) + "\n", "")
+            with patch.object(package_android.subprocess, "run", return_value=wrong):
+                with self.assertRaisesRegex(RuntimeError, "does not carry the release certificate"):
+                    package_android.keystore_signer_sha256(keystore, Path("keytool"))
+            with self.assertRaisesRegex(RuntimeError, "keystore is missing"):
+                package_android.keystore_signer_sha256(Path(work) / "missing.keystore", Path("keytool"))
 
 
 if __name__ == "__main__":

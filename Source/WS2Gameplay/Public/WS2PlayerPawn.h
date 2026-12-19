@@ -5,6 +5,7 @@
 #include "WS2Data.h"
 #include "WS2AutoAim.h"
 #include "WS2RunState.h"
+#include "WS2StageOneFeel.h"
 #include "WS2FootstepCadence.h"
 #include "WS2MovementInput.h"
 #include "WS2WeaponVisualTypes.h"
@@ -17,6 +18,7 @@ class USoundWave;
 class USkeletalMeshComponent;
 class USceneComponent;
 class UStaticMeshComponent;
+class UPointLightComponent;
 class UWS2WeaponComponent;
 class AWS2Arena;
 class AWS2Crowd;
@@ -73,7 +75,8 @@ public:
 	void SetTouchMovement(const FVector2D& ScreenAxis);
 
 	void ApplyContactDamage(float Amount, EWS2IncomingDamage Kind = EWS2IncomingDamage::Unspecified,
-		const FVector2D& TowardSource = FVector2D::ZeroVector);
+		const FVector2D& TowardSource = FVector2D::ZeroVector, const FString& SourceName = FString(),
+		const FString& AttackName = FString());
 	/** Source multiplier applied before armor; shared with the evade proof. */
 	static float IncomingDamageMultiplier(EWS2IncomingDamage Kind);
 	const FWS2PlayerDamageCue& GetDamageCue() const { return DamageCue; }
@@ -151,6 +154,18 @@ public:
 	/** Remaining seconds of the perfect-dodge fire-rate surge, zero when inactive. */
 	float GetAdrenalineSecondsLeft() const;
 	bool HasAdrenaline() const;
+	/** Flow meter: fast kills build three stages; stage 3 arms a free hero ability. */
+	void RegisterFlowKill(bool bElite, bool bBoss);
+	int32 GetFlowStage() const { return FlowStage; }
+	float GetFlowProgress() const { return FlowProgress; }
+	bool IsFlowZugabeReady() const { return FlowStage >= WS2StageOne::MaxFlowStage; }
+	bool ConsumeFlowZugabe();
+	/** Build bar snapshot: hero class synergy and running buffs with remaining seconds. */
+	FWS2BuildBarHud GetBuildBarHud() const;
+	const FString& GetDeathSourceName() const { return DeathSourceName; }
+	const FString& GetDeathAttackName() const { return DeathAttackName; }
+	float GetDeathDamage() const { return DeathDamage; }
+	uint8 GetDeathDamageKind() const { return DeathDamageKind; }
 	const FWS2AbilityCue& GetEvadeCue() const { return EvadeCue; }
 	static constexpr float EvadeCooldown = 1.60f;
 
@@ -254,6 +269,24 @@ public:
 	UPROPERTY(Replicated)
 	bool bDown = false;
 
+	UPROPERTY(Replicated)
+	int32 FlowStage = 0;
+
+	UPROPERTY(Replicated)
+	float FlowProgress = 0.f;
+
+	UPROPERTY(Replicated)
+	FString DeathSourceName;
+
+	UPROPERTY(Replicated)
+	FString DeathAttackName;
+
+	UPROPERTY(Replicated)
+	float DeathDamage = 0.f;
+
+	UPROPERTY(Replicated)
+	uint8 DeathDamageKind = 0;
+
 	bool bInvulnerable = false;
 	float RemoteInputTimeout = 0.f;
 	bool bLanReconnectParked = false;
@@ -287,7 +320,22 @@ private:
 	TMap<FString, float> AppliedWeaponSynergy;
 	TMap<FString, int32> StatPickCounts;
 	FString WeaponSynergyHint;
-	void ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before);
+	void ReportIncomingDamage(EWS2IncomingDamage Kind, const FVector2D& TowardSource, float Before,
+		const FString& SourceName, const FString& AttackName);
+	void ResetFlowState();
+	void TickFlowState();
+	void UpdateFlowLight(float DeltaSeconds);
+	void ResetDeathCause();
+	int32 FlowChainKills = 0;
+	double FlowLastKillAt = -1000.0;
+	FString LastHitSourceName;
+	FString LastHitAttackName;
+	uint8 LastHitKind = 0;
+	float LastHitDamage = 0.f;
+	float FlowLightPulse = 0.f;
+
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> FlowLight = nullptr;
 
 	UFUNCTION(Client, Unreliable)
 	void ClientShowDamageCue(uint8 Kind, FVector2D TowardSource, float Severity, uint16 Sequence);

@@ -486,6 +486,10 @@ EWS2ScoreMode UWS2MusicSubsystem::GetGameModeForScore(const AWS2GameState& State
 	{
 		return EWS2ScoreMode::Calm;
 	}
+	if (State.FlowStage >= 3)
+	{
+		return EWS2ScoreMode::Pressure;
+	}
 
 	const int32 EnterPressure = 10 + 3 * FMath::Max(0, State.NumPlayers() - 1);
 	const int32 Threshold = CurrentMode == EWS2ScoreMode::Pressure ? EnterPressure - 3 : EnterPressure;

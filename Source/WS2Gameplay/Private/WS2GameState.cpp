@@ -14,6 +14,7 @@
 #include "WS2PackageTrace.h"
 #include "WS2DailyShare.h"
 #include "WS2RunModes.h"
+#include "WS2StageOneFeel.h"
 
 AWS2GameState::AWS2GameState()
 {
@@ -144,6 +145,19 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, DailyBestKills);
 	DOREPLIFETIME(AWS2GameState, DailyBestScore);
 	DOREPLIFETIME(AWS2GameState, WaveCombatReport);
+	DOREPLIFETIME(AWS2GameState, bWavePreviewValid);
+	DOREPLIFETIME(AWS2GameState, PreviewWave);
+	DOREPLIFETIME(AWS2GameState, bPreviewBossWave);
+	DOREPLIFETIME(AWS2GameState, PreviewEvent);
+	DOREPLIFETIME(AWS2GameState, PreviewPattern);
+	DOREPLIFETIME(AWS2GameState, SelectedWaveContract);
+	DOREPLIFETIME(AWS2GameState, ActiveWaveContract);
+	DOREPLIFETIME(AWS2GameState, bBountyActive);
+	DOREPLIFETIME(AWS2GameState, BountySecondsLeft);
+	DOREPLIFETIME(AWS2GameState, BountyRewardText);
+	DOREPLIFETIME(AWS2GameState, BountyEnemyName);
+	DOREPLIFETIME(AWS2GameState, FreeRerolls);
+	DOREPLIFETIME(AWS2GameState, FlowStage);
 }
 
 void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
@@ -258,6 +272,29 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.bWaitingForShopPeers = false;
 
 	OutState.CombatReport = WaveCombatReport;
+	OutState.bWavePreviewValid = bWavePreviewValid;
+	OutState.PreviewWave = PreviewWave;
+	OutState.bPreviewBossWave = bPreviewBossWave;
+	OutState.PreviewEvent = PreviewEvent;
+	OutState.PreviewPattern = PreviewPattern;
+	if (bWavePreviewValid)
+	{
+		WS2StageOne::FWavePreview Preview;
+		Preview.Wave = PreviewWave;
+		Preview.bBossWave = bPreviewBossWave;
+		Preview.Event = static_cast<WS2ArenaEvents::EWaveEvent>(PreviewEvent);
+		Preview.Pattern = static_cast<WS2ArenaEvents::EWavePattern>(PreviewPattern);
+		OutState.PreviewHeadline = WS2StageOne::PreviewHeadline(Preview);
+		OutState.PreviewDetail = WS2StageOne::PreviewDetail(Preview);
+	}
+	OutState.SelectedWaveContract = SelectedWaveContract;
+	OutState.ActiveWaveContract = ActiveWaveContract;
+	OutState.bBountyActive = bBountyActive;
+	OutState.BountySecondsLeft = BountySecondsLeft;
+	OutState.BountyRewardText = BountyRewardText;
+	OutState.BountyEnemyName = BountyEnemyName;
+	OutState.FreeRerolls = FreeRerolls;
+	OutState.FlowStage = FlowStage;
 	OutState.PartyLines.Reset(Players.Num());
 	const FWS2CoopPlayer* LocalPlayer = nullptr;
 	for (const FWS2CoopPlayer& Player : Players)

@@ -221,6 +221,38 @@ void UWS2WaveDirector::SpawnRoster()
 		Spawned, *Arena->GetDef().Id);
 }
 
+void UWS2WaveDirector::PreviewWave(int32 InWave, WS2ArenaEvents::EWaveEvent& OutEvent, WS2ArenaEvents::EWavePattern& OutPattern, bool& bOutBossWave) const
+{
+	OutEvent = WS2ArenaEvents::EWaveEvent::None;
+	OutPattern = WS2ArenaEvents::EWavePattern::Mixed;
+	bOutBossWave = false;
+	if (InWave < 1 || InWave > MaxWaves)
+	{
+		return;
+	}
+	const int32 BossOrdinal = bEndless
+		? (BossDefIndices.IsEmpty() || InWave % 5 != 0 ? INDEX_NONE : ((InWave / 5 - 1) % BossDefIndices.Num()))
+		: WS2::WaveCadence::BossWaveOrdinal(InWave, MaxWaves, BossDefIndices.Num());
+	bOutBossWave = bSpawnBoss && BossOrdinal != INDEX_NONE;
+	static const int32 ArenaEventsOverride = []()
+	{
+		int32 Value = -1;
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2noevents"))) return 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ws2arenaevents="), Value);
+		return Value;
+	}();
+	const bool bEventsAllowed = !bAllTypes && !bOutBossWave && ArenaEventsOverride != 0
+		&& ((!bShortRun || bEndless) || ArenaEventsOverride == 1);
+	if (!bEventsAllowed)
+	{
+		return;
+	}
+	const int32 EventSeed = GameMode ? GameMode->GetRunSeed() : 0;
+	const FString PreviewArenaId = GameMode && GameMode->GetArena() ? GameMode->GetArena()->GetDef().Id : FString(TEXT("kurpark"));
+	OutEvent = WS2ArenaEvents::EventForWave(InWave, EventSeed, PreviewArenaId);
+	OutPattern = WS2ArenaEvents::PatternForWave(InWave, EventSeed, PreviewArenaId, OutEvent);
+}
+
 void UWS2WaveDirector::StartWave(int32 InWave)
 {
 	GameMode = Cast<AWS2GameMode>(GetOwner());

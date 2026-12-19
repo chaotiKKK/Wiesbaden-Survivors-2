@@ -39,6 +39,16 @@ namespace WS2Share
 		FPlatformApplicationMisc::ClipboardCopy(WS2AndroidDownloadQr::Url);
 	}
 
+	void OpenAndroidDownload()
+	{
+		FString LaunchError;
+		FPlatformProcess::LaunchURL(WS2AndroidDownloadQr::Url, nullptr, &LaunchError);
+		if (!LaunchError.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("WS2 SHARE download open failed error=%s"), *LaunchError);
+		}
+	}
+
 	void OpenWhatsApp()
 	{
 		const FString Url = TEXT("https://wa.me/?text=") + FGenericPlatformHttp::UrlEncode(ShareText());

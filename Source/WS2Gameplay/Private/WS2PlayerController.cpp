@@ -20,6 +20,7 @@
 #include "WS2EffectDensitySettings.h"
 #include "WS2FrameRateMeter.h"
 #include "WS2Haptics.h"
+#include "WS2StageOneFeel.h"
 #include "WS2WhatsNew.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2Audio.h"
@@ -3317,6 +3318,12 @@ void AWS2PlayerController::RefreshHudState()
 	HudState->EvadeCooldownLength = 0.f;
 	HudState->AdrenalineSecondsLeft = 0.f;
 	HudState->AdrenalineLength = 0.f;
+	HudState->FlowStage = 0;
+	HudState->FlowProgress = 0.f;
+	HudState->bFlowZugabeReady = false;
+	HudState->BuildBar = FWS2BuildBarHud();
+	HudState->DeathCauseText.Reset();
+	HudState->DeathTipText.Reset();
 	if (const AWS2PlayerPawn* LocalPawn = IsLocalController() ? GetPawn<AWS2PlayerPawn>() : nullptr)
 	{
 		HudState->Ability = LocalPawn->GetHeroAbilityHud();
@@ -3339,6 +3346,17 @@ void AWS2PlayerController::RefreshHudState()
 		HudState->EvadeCooldownLength = AWS2PlayerPawn::EvadeCooldown;
 		HudState->AdrenalineSecondsLeft = LocalPawn->GetAdrenalineSecondsLeft();
 		HudState->AdrenalineLength = WS2EvadeFeel::AdrenalineSeconds();
+		HudState->FlowStage = LocalPawn->GetFlowStage();
+		HudState->FlowProgress = LocalPawn->GetFlowProgress();
+		HudState->bFlowZugabeReady = LocalPawn->IsFlowZugabeReady();
+		HudState->BuildBar = LocalPawn->GetBuildBarHud();
+		if (!LocalPawn->GetDeathSourceName().IsEmpty() || !LocalPawn->GetDeathAttackName().IsEmpty() || LocalPawn->GetDeathDamage() > 0.f)
+		{
+			const WS2StageOne::FDeathCoach Coach = WS2StageOne::MakeDeathCoach(LocalPawn->GetDeathSourceName(),
+				LocalPawn->GetDeathAttackName(), LocalPawn->GetDeathDamage(), LocalPawn->GetDeathDamageKind());
+			HudState->DeathCauseText = Coach.CauseLine;
+			HudState->DeathTipText = Coach.Tip;
+		}
 	}
 	if (IsLocalController())
 	{
@@ -3538,6 +3556,7 @@ void AWS2PlayerController::ShowHud(const TSharedPtr<FWS2RunState>& InState)
 		.OnRecycleShopWeapon_UObject(this, &AWS2PlayerController::RecycleShopWeapon)
 		.OnFuseShopWeapons_UObject(this, &AWS2PlayerController::FuseShopWeapons)
 		.OnRerollShop_UObject(this, &AWS2PlayerController::RerollShop)
+		.OnChooseWaveContract_UObject(this, &AWS2PlayerController::ChooseWaveContract)
 		.OnToggleShopReservation_UObject(this, &AWS2PlayerController::ToggleShopReservation)
 		.OnSkipShop_UObject(this, &AWS2PlayerController::SkipShop)
 		.OnRestartRun_UObject(this, &AWS2PlayerController::RestartFinishedRun)
@@ -4854,16 +4873,17 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			{
 				continue;
 			}
-			const FLinearColor Tint = Marker.bBoss ? FLinearColor(1.f, 0.24f, 0.16f, 0.96f)
+			const FLinearColor Tint = Marker.bBounty ? FLinearColor(1.f, 0.86f, 0.26f, 0.98f)
+				: (Marker.bBoss ? FLinearColor(1.f, 0.24f, 0.16f, 0.96f)
 				: (Marker.bElite ? FLinearColor(1.f, 0.55f, 0.18f, 0.94f)
-				: FLinearColor(1.f, 0.84f, 0.36f, 0.86f));
+				: FLinearColor(1.f, 0.84f, 0.36f, 0.86f)));
 			FWS2AbilityScreenPath& ArrowPath = Paths.AddDefaulted_GetRef();
 			ArrowPath.Tint = Tint;
 			ArrowPath.Points = { Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right) };
-			if (Marker.bBoss || Marker.bElite)
+			if (Marker.bBounty || Marker.bBoss || Marker.bElite)
 			{
 				FWS2AbilityScreenPath& LabelPath = Paths.AddDefaulted_GetRef();
-				LabelPath.Label = Marker.bBoss ? TEXT("BOSS") : TEXT("ELITE");
+				LabelPath.Label = Marker.bBounty ? TEXT("KOPFGELD") : (Marker.bBoss ? TEXT("BOSS") : TEXT("ELITE"));
 				LabelPath.Tint = Tint;
 				LabelPath.Points.Add(Normalize(Arrow.LabelAnchor));
 			}
@@ -10193,6 +10213,34 @@ void AWS2PlayerController::RerollShop()
 		return;
 	}
 	ServerRerollShop(HudState->ShopRevision);
+}
+
+void AWS2PlayerController::ChooseWaveContract(int32 Contract)
+{
+	if (!IsLocalController() || !HudState.IsValid() || HasRunOutcome() || !HudState->bWavePreviewValid)
+	{
+		return;
+	}
+	if (!WS2StageOne::IsValidContractChoice(static_cast<uint8>(Contract)))
+	{
+		return;
+	}
+	const int32 PreviewWave = HudState->PreviewWave;
+	WS2MenuAudio::Play(GetWorld(), WS2MenuAudio::ECue::Select);
+	if (HasAuthority())
+	{
+		ServerChooseWaveContract_Implementation(static_cast<uint8>(Contract), PreviewWave);
+		return;
+	}
+	ServerChooseWaveContract(static_cast<uint8>(Contract), PreviewWave);
+}
+
+void AWS2PlayerController::ServerChooseWaveContract_Implementation(uint8 Contract, int32 ExpectedPreviewWave)
+{
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->SelectWaveContract(Cast<AWS2PlayerPawn>(GetPawn()), Contract, ExpectedPreviewWave);
+	}
 }
 
 void AWS2PlayerController::ToggleShopReservation(int32 Index)

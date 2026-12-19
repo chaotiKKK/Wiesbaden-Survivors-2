@@ -1144,19 +1144,114 @@ class ReleaseAllTests(unittest.TestCase):
                           "Accept: application/octet-stream"])
         self.assertEqual(captured["command"][-1], "repos/o/r/releases/assets/42")
 
+    def _latest_with_alias(self, tag="v9.9.9", *, alias_size=323181171, include_alias=True):
+        names = release_all.network_asset_names(tag[1:] if tag.startswith("v") else tag)
+        assets = []
+        if include_alias:
+            assets.append({"id": 99, "name": names["android_alias"], "size": alias_size,
+                           "state": "uploaded", "digest": "sha256:" + "ab" * 32})
+        return {"tag_name": tag, "draft": False, "prerelease": False, "assets": assets}
+
     def test_verify_latest_release_requires_exact_public_tag(self):
-        with patch.object(release_all, "gh",
-                          return_value=json.dumps({"tag_name": "v9.9.9", "draft": False,
-                                                   "prerelease": False})):
+        probed = []
+        with patch.object(release_all, "gh", return_value=json.dumps(self._latest_with_alias())):
             latest = release_all.verify_latest_release(
-                "o/r", "v9.9.9", release_all.RetryPolicy(), echo=lambda _line: None)
+                "o/r", "v9.9.9", release_all.RetryPolicy(),
+                public_probe=lambda url: (probed.append(url) or 323181171),
+                echo=lambda _line: None)
         self.assertEqual(latest["tag_name"], "v9.9.9")
-        with patch.object(release_all, "gh",
-                          return_value=json.dumps({"tag_name": "v9.9.8", "draft": False,
-                                                   "prerelease": False})):
+        self.assertEqual(probed, [
+            "https://github.com/o/r/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk"])
+
+        with patch.object(release_all, "gh", return_value=json.dumps(self._latest_with_alias("v9.9.9"))):
             with self.assertRaisesRegex(release_all.ReleaseError, "releases/latest"):
                 release_all.verify_latest_release(
-                    "o/r", "v9.9.9", release_all.RetryPolicy(), echo=lambda _line: None)
+                    "o/r", "v9.9.8", release_all.RetryPolicy(attempts=1),
+                    public_probe=lambda _url: 323181171, echo=lambda _line: None)
+            older = release_all.verify_latest_release(
+                "o/r", "v9.9.8", release_all.RetryPolicy(), allow_older=True,
+                public_probe=lambda _url: self.fail("older release must not probe the latest alias"),
+                echo=lambda _line: None)
+            self.assertEqual(older["tag_name"], "v9.9.9")
+
+        with patch.object(release_all, "gh", side_effect=[
+                    json.dumps(self._latest_with_alias("v9.9.8")),
+                    json.dumps(self._latest_with_alias("v9.9.9"))]) as gh, \
+                patch.object(release_all.time, "sleep") as sleep:
+            latest = release_all.verify_latest_release(
+                "o/r", "v9.9.9", release_all.RetryPolicy(attempts=2, first_delay=1, max_delay=2),
+                public_probe=lambda _url: 323181171, echo=lambda _line: None)
+        self.assertEqual(latest["tag_name"], "v9.9.9")
+        self.assertEqual(gh.call_count, 2)
+        sleep.assert_called_once_with(1.0)
+
+    def test_verify_latest_release_rejects_unreachable_or_wrong_public_alias(self):
+        def missing(_url):
+            raise release_all.ReleaseError("curl exit 22: HTTP 404")
+
+        retry = release_all.RetryPolicy(attempts=3, first_delay=1, max_delay=2)
+        with patch.object(release_all, "gh", return_value=json.dumps(self._latest_with_alias())):
+            with patch.object(release_all.time, "sleep") as sleep:
+                with self.assertRaisesRegex(release_all.ReleaseError,
+                                            r"public QR download.*reports 123455 bytes, expected 323181171"):
+                    release_all.verify_latest_release(
+                        "o/r", "v9.9.9", retry,
+                        public_probe=lambda _url: 123455, echo=lambda _line: None)
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [1.0, 2.0])
+            sizes = iter([123455, 323181171])
+            with patch.object(release_all.time, "sleep") as sleep:
+                latest = release_all.verify_latest_release(
+                    "o/r", "v9.9.9", release_all.RetryPolicy(attempts=2, first_delay=1, max_delay=2),
+                    public_probe=lambda _url: next(sizes), echo=lambda _line: None)
+            self.assertEqual(latest["tag_name"], "v9.9.9")
+            sleep.assert_called_once_with(1.0)
+            with patch.object(release_all.time, "sleep") as sleep:
+                with self.assertRaisesRegex(release_all.ReleaseError,
+                                            r"public QR download.*not reachable"):
+                    release_all.verify_latest_release(
+                        "o/r", "v9.9.9", retry,
+                        public_probe=missing, echo=lambda _line: None)
+            self.assertEqual(sleep.call_count, 2)
+        with patch.object(release_all, "gh",
+                          return_value=json.dumps(self._latest_with_alias(include_alias=False))):
+            with self.assertRaisesRegex(release_all.ReleaseError, "no uploaded.*Android-arm64\\.apk"):
+                release_all.verify_latest_release(
+                    "o/r", "v9.9.9", release_all.RetryPolicy(attempts=1),
+                    public_probe=lambda _url: 323181171, echo=lambda _line: None)
+
+    def test_public_head_parser_and_anonymous_probe(self):
+        transcript = (
+            "HTTP/1.1 302 Found\r\nLocation: https://example.invalid/a\r\nContent-Length: 0\r\n\r\n"
+            "HTTP/2 200\r\ncontent-length: 323181171\r\n"
+            "content-type: application/vnd.android.package-archive\r\n\r\n"
+        )
+        self.assertEqual(release_all.parse_public_head_size(transcript), 323181171)
+        with self.assertRaisesRegex(release_all.ReleaseError, "HTTP 200"):
+            release_all.parse_public_head_size("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+        with self.assertRaisesRegex(release_all.ReleaseError, "Content-Length"):
+            release_all.parse_public_head_size("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n")
+
+        captured = {}
+        completed = subprocess.CompletedProcess(
+            ["curl"], 0,
+            "HTTP/1.1 302 Found\r\nLocation: https://example.invalid/b\r\n\r\n"
+            "HTTP/1.1 200 OK\r\nContent-Length: 77\r\n\r\n", "")
+
+        def fake_run(command, **kwargs):
+            captured["command"] = list(command)
+            return completed
+
+        url = release_all.public_latest_download_url("o/r/", "app.apk")
+        self.assertEqual(url, "https://github.com/o/r/releases/latest/download/app.apk")
+        with patch.dict(os.environ, {"WS2_CURL": ""}), \
+                patch.object(release_all.shutil, "which", return_value="curl"), \
+                patch.object(release_all.subprocess, "run", side_effect=fake_run):
+            self.assertEqual(release_all.probe_public_download(url, timeout=5), 77)
+        self.assertEqual(captured["command"][0], "curl")
+        self.assertIn("-fsSIL", captured["command"])
+        self.assertEqual(captured["command"][-1], url)
+        self.assertFalse(any("token" in str(part).lower() or "authorization" in str(part).lower()
+                             for part in captured["command"]))
 
     def test_verify_apk_signature_checks_v2_and_release_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1206,6 +1301,8 @@ class ReleaseAllTests(unittest.TestCase):
                              package_android.RELEASE_PACKAGE)
             self.assertEqual(captured["kwargs"]["expected_min_sdk"], "26")
             self.assertEqual(captured["kwargs"]["expected_target_sdk"], "36")
+            self.assertEqual(captured["kwargs"]["expected_signer_sha256"],
+                             package_android.RELEASE_SIGNER_SHA256)
 
     def test_publish_pipeline_verifies_draft_before_public_and_keeps_failures_draft(self):
         names, assets = self._release_assets()
