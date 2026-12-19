@@ -1,0 +1,9 @@
+test_live_alias_url_serves_expected_apk (Tools.test_android_download_qr.AndroidDownloadQrTests.test_live_alias_url_serves_expected_apk) ... skipped 'set WS2_QR_LIVE_CHECK=1 for the live alias URL download'
+test_matrix_matches_reference_encoding (Tools.test_android_download_qr.AndroidDownloadQrTests.test_matrix_matches_reference_encoding) ... ok
+test_rendered_matrix_decodes_to_share_link_alias_url (Tools.test_android_download_qr.AndroidDownloadQrTests.test_rendered_matrix_decodes_to_share_link_alias_url) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.052s
+
+OK (skipped=1)
+QR_DECODE_OK decoder=zxing-cpp modules=2,3,6 url=https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk

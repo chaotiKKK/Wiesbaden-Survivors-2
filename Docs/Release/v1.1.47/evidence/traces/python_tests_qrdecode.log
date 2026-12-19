@@ -1,0 +1,21 @@
+s...................................................s...........................LAN_INVITE_ACCESS_OK codes=2 qr_rows=21 qr_version=1-L qr_mask=0; camera scan and real LAN not checked
+QR_DECODE_OK decoder=zxing-cpp modules=2,3,6 url=https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk
+merge result: FAIL endpoint=192.168.1.100:7777 host(wave=5 level=6) client(wave=1 level=6)
+PASS  both_side_reports_pass
+PASS  roles_are_host_and_client
+PASS  same_endpoint
+PASS  endpoint_is_not_loopback
+PASS  both_saw_two_players
+FAIL  shared_wave_progress
+PASS  shared_level_progress
+PASS  clean_shutdown_both_sides
+report: C:\Users\HP\AppData\Local\Temp\tmpkix_u5km\merged.json
+report: D:\WS2-FamilyFriendsBeta-1.1.23\Saved\WS2\ws2_mp_merge_report.json
+PROXY_READY 127.0.0.1:54836 -> 127.0.0.1:54835 loss=0.0000 delay_ms=80.0
+.PROXY_READY 127.0.0.1:54839 -> 127.0.0.1:54838 loss=0.5000 delay_ms=0.0
+.PROXY_READY 127.0.0.1:50503 -> 127.0.0.1:50502 loss=0.0000 delay_ms=0.0
+...................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 292 tests in 24.413s
+
+OK (skipped=2)

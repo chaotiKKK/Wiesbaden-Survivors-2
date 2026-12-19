@@ -95,8 +95,18 @@ hörbare Abnahme, Sichtprüfung am Telefon) bleiben ausdrücklich offen. Details
   Anonymer Download über die QR-URL: HTTP 200 und identische Prüfsumme;
   `release_all.py --version 1.1.47 --android-out Dist/Android-1.1.47
   --verify-only` → `RELEASE_ALL_OK verified published release v1.1.47`
-  (neun Assets), `releases/latest` bleibt `v1.1.47`. Die Kamera-Sichtprüfung
-  des QR-Codes auf einem entsperrten Telefon bleibt offen.
+  (neun Assets), `releases/latest` bleibt `v1.1.47`. **Decode-Beweis:**
+  `Tools/test_android_download_qr.py` zeichnet die Matrix aus
+  `WS2AndroidDownloadQr.h` wie `SWS2AndroidDownloadQr::OnPaint` (Module 2, 3,
+  6), dekodiert sie mit `zxing-cpp 3.2.2` exakt zur Alias-URL, prüft die
+  Nutzung derselben Konstante in `WS2Share.cpp` und ist im Python-Tests-Workflow
+  samt `pillow`/`qrcode`/`zxing-cpp` verankert (Skips ohne Decoder). Live-Lauf
+  `WS2_QR_LIVE_CHECK=1`: `QR_LIVE_OK http=200 bytes=323178899
+  sha256=29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`;
+  Gesamtsuite 292 Tests OK (`skipped=2`). Beweisbild:
+  [qr_alias_render.png](Docs/Release/v1.1.47/evidence/qr_alias_render.png).
+  Die Kamera-Sichtprüfung des QR-Codes auf einem entsperrten Telefon bleibt
+  offen.
 
 ## Release 1.1.46 (18. Dezember 2026)
 

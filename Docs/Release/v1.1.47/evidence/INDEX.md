@@ -28,9 +28,24 @@ dem Upload mit Größe und SHA-256 der GitHub-API abgeglichen.
   323.178.899 Bytes und SHA-256
   `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`.
   `release_all.py --verify-only` prüft seither neun Assets
-  (  `traces/verify_qrfix.log`, `traces/qr_download_check.log`,
+  (`traces/verify_qrfix.log`, `traces/qr_download_check.log`,
   `traces/release_api_qrfix.json`, `traces/release_flow_tests_qrfix.log`,
   `traces/python_tests_qrfix.log`).
+- **Decode-Beweis QR-Code (19. Dezember 2026):**
+  `Tools/test_android_download_qr.py` zeichnet `WS2AndroidDownloadQr::Rows`
+  mit der Slate-Logik aus `WS2TitleMenu.cpp` (Module 2, 3 und 6) und dekodiert
+  das Bild mit `zxing-cpp 3.2.2` exakt zur Alias-URL
+  `https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk`.
+  Der Test prüft auch `WS2Share.cpp` (gleiche `WS2AndroidDownloadQr::Url` für
+  Teilen/Kopieren/Telegram) und ist im Workflow `Python-Tests` mit
+  `pillow`/`qrcode`/`zxing-cpp` verankert. Live-Lauf mit
+  `WS2_QR_LIVE_CHECK=1`: `QR_LIVE_OK http=200 bytes=323178899
+  sha256=29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`;
+  Gesamtsuite 292 Tests OK (`skipped=2`). Belege:
+  [qr_alias_render.png](qr_alias_render.png) (183×183, per `zxing-cpp`
+  dekodiert), `traces/qr_decode_live.log`,
+  `traces/qr_proof_png_decode.log`, `traces/qr_module_test_default.log`,
+  `traces/python_tests_qrdecode.log`.
 
 ## Hochgeladene Assets (GitHub-API)
 
@@ -127,8 +142,12 @@ dem Upload mit Größe und SHA-256 der GitHub-API abgeglichen.
 - `traces/verify_qrfix.log`, `traces/qr_download_check.log`,
   `traces/release_api_qrfix.json`, `traces/release_flow_tests_qrfix.log`,
   `traces/python_tests_qrfix.log`: QR-Nachtrag mit Pflicht-Alias, anonymem
-  Download, Nachprüfung (neun Assets) und Python-Gesamtsuite (289 Tests OK,
-  `skipped=1`).
+  Download und Nachprüfung (neun Assets).
+- `traces/qr_decode_live.log`, `traces/qr_proof_png_decode.log`,
+  `traces/qr_module_test_default.log`, `traces/python_tests_qrdecode.log` und
+  [qr_alias_render.png](qr_alias_render.png): Decode der vom Client-Code
+  gerenderten QR-Matrix mit `zxing-cpp`, Live-Download mit Prüfsumme,
+  Standard-Testlauf und Python-Gesamtsuite (292 Tests OK, `skipped=2`).
 
 ## Geräteabhängig offen
 

@@ -4,7 +4,7 @@ Im Windows-Hauptmenü erscheint alle 90 Sekunden für 16 Sekunden ein nicht ankl
 
 Der Code enthält `https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk`. Damit er funktioniert, muss jedes relevante öffentliche **normale** GitHub-Release (nicht Pre-Release) zusätzlich zur versionierten APK ein identisches Asset `WiesbadenSurvivors2-Android-arm64.apk` enthalten. Die versionierten Windows-/Android-Assets bleiben für den bestehenden Update-Feed erforderlich. Vor Veröffentlichung SHA-256 des Alias mit der versionierten APK vergleichen; danach URL anonym und mit echtem Download prüfen. GitHub `latest` ignoriert Pre-Releases. Ein älteres normales Release bleibt solange Ziel, bis das neue normale Release samt Alias veröffentlicht wurde.
 
-`python Tools/test_android_download_qr.py` prüft Matrix, hinterlegte Adresse und Ruhezone; benötigt das Python-Paket `qrcode`. Das beweist weder das öffentliche Ziel noch die Scanbarkeit des tatsächlichen Slate-Bilds. UE-Kompilierung, Windows-Sichtprüfung/QR-Scan (verschiedene Bildschirmauflösungen) und tatsächlicher APK-Download sind offen.
+`python Tools/test_android_download_qr.py` prüft die Matrix gegen die Python-Referenz `qrcode` (optionaler Skip, wenn das Paket fehlt), dekodiert das aus der Matrix gerenderte Bild mit einem echten Decoder (`zxing-cpp`, alternativ `pyzbar`/OpenCV) und prüft die Verankerung von `WS2Share.cpp` und `WS2TitleMenu.cpp`. Das Ziel der URL und der echte APK-Download sind damit ohne Telefon belegt; die Kamera-Sichtprüfung des Slate-Bilds auf einem entsperrten Telefon bleibt offen.
 
 ## Ursache und Behebung (19. Dezember 2026)
 
@@ -34,10 +34,42 @@ Behoben:
   Dist/Android-1.1.47 --verify-only` → Exit 0,
   `RELEASE_ALL_OK verified published release v1.1.47` (neun Assets);
   `releases/latest` bleibt `v1.1.47`.
-- `python -m unittest discover -s Tools -p "test_*.py"` → 289 Tests OK
-  (`skipped=1`).
+- `python -m unittest discover -s Tools -p "test_*.py"` → 292 Tests OK
+  (`skipped=2`).
+
+## Decode-Beweis ohne Telefon (19. Dezember 2026)
+
+`Tools/test_android_download_qr.py` prüft jetzt die gesamte Kette bis zum
+fertigen Link:
+
+- Die Matrix `WS2AndroidDownloadQr::Rows` wird gelesen und wie in
+  `SWS2AndroidDownloadQr::OnPaint` (`WS2TitleMenu.cpp`) als weißes QR-Feld mit
+  schwarzen Modulen auf einer dunklen Karte gezeichnet. Der Test prüft, dass
+  der Title-Renderer weiterhin `WS2AndroidDownloadQr::Rows`, `::Size` und den
+  Header verwendet, und dass `WS2Share.cpp` für Teilen, Kopieren und Telegram
+  ausschließlich `WS2AndroidDownloadQr::Url` nutzt (keine zweite URL-Konstante).
+- Das gerenderte Bild wird mit dem echten Decoder `zxing-cpp 3.2.2` bei den
+  Modulgrößen 2 px, 3 px und 6 px (1× und 3× DPI) dekodiert. Alle drei
+  Ergebnisse sind exakt
+  `https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk`
+  und damit identisch zur erwarteten Alias-URL aus
+  `release_all.network_asset_names(1.1.47)["android_alias"]` und zum
+  Teilen-Link.
+- Der Live-Lauf `WS2_QR_LIVE_CHECK=1 python Tools/test_android_download_qr.py`
+  ruft die dekodierte URL anonym ab: `QR_LIVE_OK http=200
+  bytes=323178899 sha256=29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`.
+  Das Beweisbild (`module=3`, 183×183) liegt unter
+  [Docs/Release/v1.1.47/evidence/qr_alias_render.png](Release/v1.1.47/evidence/qr_alias_render.png)
+  und wird von `zxing-cpp` ebenfalls exakt zur Alias-URL dekodiert.
+- Der Standardlauf (`python -B -m unittest -v Tools.test_android_download_qr`)
+  überspringt nur den Live-Abruf (ohne `WS2_QR_LIVE_CHECK=1`) und die
+  `qrcode`-Referenz, falls `qrcode` fehlt; ohne Decoder werden die
+  Decode-Tests sauber übersprungen. Der GitHub-Workflow `Python-Tests`
+  installiert `pillow`, `qrcode` und `zxing-cpp` und führt das Modul aus.
+
+Belege: `Build/qr_decode_live_1.1.47.log`,
+[Docs/Release/v1.1.47/evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md).
 
 Weiterhin offen: Die Kamera-Sichtprüfung des QR-Codes auf einem entsperrten
-Telefon (kein Gerät angeschlossen); das Ziel der QR-URL ist per echtem Download
-und Prüfsumme belegt. Belege:
-[Docs/Release/v1.1.47/evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md).
+Telefon (kein Gerät angeschlossen); Decode der gerenderten Matrix und echter
+APK-Download mit Prüfsumme sind belegt.

@@ -1,0 +1,10 @@
+test_live_alias_url_serves_expected_apk (__main__.AndroidDownloadQrTests.test_live_alias_url_serves_expected_apk) ... ok
+test_matrix_matches_reference_encoding (__main__.AndroidDownloadQrTests.test_matrix_matches_reference_encoding) ... ok
+test_rendered_matrix_decodes_to_share_link_alias_url (__main__.AndroidDownloadQrTests.test_rendered_matrix_decodes_to_share_link_alias_url) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 35.644s
+
+OK
+QR_LIVE_OK http=200 bytes=323178899 sha256=29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F url=https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk
+QR_DECODE_OK decoder=zxing-cpp modules=2,3,6 url=https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk

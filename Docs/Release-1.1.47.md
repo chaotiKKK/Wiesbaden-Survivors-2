@@ -194,8 +194,20 @@ Alias-Asset verlangt. Behoben:
   `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`.
   `release_all.py --version 1.1.47 --android-out Dist/Android-1.1.47
   --verify-only` → `RELEASE_ALL_OK verified published release v1.1.47`
-  (neun Assets); `releases/latest` liefert weiterhin `v1.1.47`. Belege:
-  [Release/v1.1.47/evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md).
+  (neun Assets); `releases/latest` liefert weiterhin `v1.1.47`.
+- Decode-Beweis ohne Telefon: `Tools/test_android_download_qr.py` baut die
+  Matrix aus `WS2AndroidDownloadQr.h` mit der Slate-Zeichenlogik aus
+  `WS2TitleMenu.cpp` für die Module 2, 3 und 6 nach und dekodiert sie mit
+  `zxing-cpp 3.2.2`; das Ergebnis ist exakt die Alias-URL. Der Test prüft
+  zusätzlich, dass `WS2Share.cpp` dieselbe URL-Konstante nutzt und
+  `WS2TitleMenu.cpp` die Matrix rendert; der Python-Tests-Workflow installiert
+  `pillow`, `qrcode` und `zxing-cpp` und führt das Modul aus (saubere Skips,
+  falls Decoder fehlen). Live-Lauf mit `WS2_QR_LIVE_CHECK=1`: HTTP 200,
+  323.178.899 Bytes, SHA-256
+  `29F2AB09375BD8E0F9BA531312F61B745C15CE3CB26FDBE3D9060D3318070D8F`;
+  Gesamtsuite 292 Tests OK (`skipped=2`). Belege:
+  [Release/v1.1.47/evidence/INDEX.md](Release/v1.1.47/evidence/INDEX.md),
+  [qr_alias_render.png](Release/v1.1.47/evidence/qr_alias_render.png).
 - Die Kamera-Sichtprüfung des QR-Codes auf einem entsperrten Telefon bleibt
-  offen (kein Gerät angeschlossen); das Ziel der QR-URL ist per Download und
-  Prüfsumme belegt.
+  offen (kein Gerät angeschlossen); Decode der gerenderten Matrix und echter
+  Download mit Prüfsumme sind belegt.
