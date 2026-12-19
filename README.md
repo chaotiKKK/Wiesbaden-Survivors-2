@@ -4,6 +4,8 @@ Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.47 für Windows und Android (
 
 **Zuletzt veröffentlichte Downloads:** **[Windows x64 1.1.47 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.47/WiesbadenSurvivors2-1.1.47-Windows-x64.zip)** · **[Android ARM64 1.1.47 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.47/WiesbadenSurvivors2-1.1.47-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.47](Docs/Release/v1.1.47/NOTIZEN.md)
 
+**Release-Kandidat 1.1.48 (in Vorbereitung, nicht veröffentlicht):** Der Kandidat enthält den UE-5.9-Tag-Workflow, die Draft-first-Veröffentlichung mit vollständiger Paket-, Prüfsummen- und APK-Signaturprüfung sowie den stabilen QR-APK-Alias. Am Spiel selbst ändert sich gegenüber 1.1.47 nichts. [Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md) · [Docs/Release-1.1.48.md](Docs/Release-1.1.48.md). Pakete, Tag und Veröffentlichung stehen noch aus.
+
 Die gemeinsame Family-&-Friends-Fassung bringt in 1.1.47 die vollständige
 Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit mit eigenem
 Hochkontrast, Textskalierung und Beschriftungen sowie die ohne zweites Gerät

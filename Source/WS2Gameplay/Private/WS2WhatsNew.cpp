@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.48"),
+			{
+				TEXT("Release-Technik: Der Tag-Workflow baut und veröffentlicht mit Unreal Engine 5.9; alle Pakete landen zuerst als Draft und werden vor der Freigabe vollständig geprüft."),
+				TEXT("Draft-Schutz: Fehlende Assets, falsche Größen oder Prüfsummen, beschädigte Sidecars oder eine ungültige APK-v2-Signatur verhindern die Veröffentlichung; das Release bleibt dann Draft."),
+				TEXT("QR-Download: Der Android-QR-Code zeigt auf den stabilen APK-Alias; ein Test dekodiert die QR-Matrix aus dem Quellstand und prüft die Veröffentlichung."),
+				TEXT("Unverändertes Spiel: Waffen, Figuren, Gegner, Arenen und Audio bleiben gegenüber 1.1.47 unverändert; alle Änderungen aus 1.1.47 bleiben enthalten."),
+			}
+		},
+		{
 			TEXT("1.1.47"),
 			{
 				TEXT("Audio komplett: Perfect-Evade hat jetzt einen hörbaren Sound, und nach Sieg oder Niederlage läuft im Ergebnisbildschirm eigene Musik statt Stille."),

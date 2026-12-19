@@ -829,11 +829,24 @@ def current_project_version() -> str:
 
 
 def check_android_artifact() -> None:
-    """When an Android APK is present, run the gate for the current project version."""
-    packages = sorted((ROOT / "Dist").glob("WiesbadenSurvivors2-*-Android-arm64.apk"))
-    if not packages:
-        return
+    """Gate the current version's Android package once it is in Dist.
+
+    Before a release candidate is packaged, Dist can still hold only the
+    previous version. That old APK cannot attest the new source state, so the
+    gate stays inactive until Android-<version> or its versioned APK exists;
+    a partially written package for the current version still fails loudly.
+    """
     version = current_project_version()
+    dist = ROOT / "Dist"
+    current_dir = dist / ("Android-%s" % version)
+    current_apk = dist / ("WiesbadenSurvivors2-%s-Android-arm64.apk" % version)
+    if not (current_dir.exists() or current_apk.exists()):
+        older = sorted(dist.glob("WiesbadenSurvivors2-*-Android-arm64.apk"))
+        if older:
+            newest = max(older, key=lambda path: path.stat().st_mtime)
+            print("SKIP android: current version %s has no Android package in Dist yet; "
+                  "%d older APK(s) remain (newest %s)" % (version, len(older), newest.name))
+        return
     completed = subprocess.run(
         [sys.executable, str(ROOT / "Tools" / "check_android_release.py"), "--version", version],
         cwd=str(ROOT), capture_output=True, text=True, timeout=300,

@@ -51,6 +51,12 @@ is not the target for this checkout. The GitHub release workflow now targets
 `unreal-5.9` and verifies `Engine/Build/Build.version` is 5.9; do not use it as
 evidence of a run until it has executed on that runner.
 
+Current release candidate: **1.1.48** (`StoreVersion=65`). It is prepared but
+not yet built, tagged or published; see `Docs/Release-1.1.48.md`. `Dist` and the
+`DIST_ARTIFACTS` blocks still describe the packaged 1.1.47 release. The Android
+preflight gate reports a visible skip until `Android-1.1.48` or its versioned
+APK exists, and fails on a partial 1.1.48 package.
+
 ## Builds
 
 Run the release builds through the wrapper. It is the single release entry

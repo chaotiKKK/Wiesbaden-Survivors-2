@@ -18,10 +18,11 @@ class Release147UxTests(unittest.TestCase):
         game = read("Config/DefaultGame.ini")
         android = read("Config/Android/AndroidEngine.ini")
         notes = read("Source/WS2Gameplay/Private/WS2WhatsNew.cpp")
-        self.assertRegex(game, r"ProjectVersion=1\.1\.47")
-        self.assertRegex(game, r"Tag=v1\.1\.47")
-        self.assertRegex(android, r"VersionDisplayName=1\.1\.47")
-        self.assertRegex(android, r"StoreVersion=64")
+        self.assertRegex(game, r"ProjectVersion=1\.1\.48")
+        self.assertRegex(game, r"Tag=v1\.1\.48")
+        self.assertRegex(android, r"VersionDisplayName=1\.1\.48")
+        self.assertRegex(android, r"StoreVersion=65")
+        self.assertIn('TEXT("1.1.48")', notes)
         self.assertIn('TEXT("1.1.47")', notes)
 
     def test_audio_coverage_is_complete(self) -> None:

@@ -1,0 +1,26 @@
+PASS lint: static fallback (actionlint unavailable)
+PASS action: actions/checkout@v7 (latest v7.0.1)
+PASS action: actions/upload-artifact@v7 (latest v7.0.2)
+PASS permissions: release job contents=write; persist-credentials=false; only release_all.py publishes
+PASS single publisher: 184 tracked scripts scanned, no direct release writes
+PASS command: workflow targets UE 5.9: runner unreal-5.9, UE_5.9 locator, Build.version check
+PASS command: workflow calls Tools/release_build.py (shipping, editor, buildcookrun)
+PASS command: release_build.py Shipping/Editor targets (-WaitMutex, -Project)
+PASS command: release_build.py BuildCookRun flags and archive directory
+PASS command: UBT mutex retry: bounded wait, mutex cause on expiry, no SDK label
+PASS command: UnrealEditor-Cmd verify flags/report
+PASS command: release_all.py publish path: draft, Android APK, checksum and signature checks
+PASS asset: WiesbadenSurvivors2-9.9.9-Windows-x64.zip
+PASS asset: WiesbadenSurvivors2-9.9.9-Windows-x64.sha256
+PASS asset: WiesbadenSurvivors2-9.9.9-Android-arm64.apk
+PASS asset: WiesbadenSurvivors2-9.9.9-Android-arm64.sha256
+PASS asset: WiesbadenSurvivors2-9.9.9-debug-symbols.zip
+PASS asset: WiesbadenSurvivors2-9.9.9-engine-extras.zip
+PASS asset: SHA256SUMS.txt
+PASS asset: WiesbadenSurvivors2-Android-arm64.apk
+PASS checksum: SHA256SUMS.txt (2 lines)
+PASS checksum: draft dry-run (12 lines)
+PASS docs: README.md, AGENTS.md and Docs/LAN_VALIDATION_RUNBOOK.md match the packaged Dist artifacts
+SKIP android: current version 1.1.48 has no Android package in Dist yet; 19 older APK(s) remain (newest WiesbadenSurvivors2-1.1.47-Android-arm64.apk)
+RELEASE_WORKFLOW_PREFLIGHT_OK
+EXIT=0

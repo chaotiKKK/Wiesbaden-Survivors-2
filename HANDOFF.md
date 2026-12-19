@@ -1,3 +1,36 @@
+## Release-Kandidat 1.1.48 (19. Dezember 2026)
+
+Version 1.1.48 ist als Release-Kandidat vorbereitet, aber **weder gebaut noch
+getaggt noch veröffentlicht**. Tag `v1.1.48`, 1.1.48-Pakete, GitHub-Lauf und
+Upload stehen noch aus; `Dist` und die `DIST_ARTIFACTS`-Blöcke beschreiben
+weiterhin die veröffentlichte 1.1.47. Details:
+[Docs/Release-1.1.48.md](Docs/Release-1.1.48.md),
+[Release-Notizen 1.1.48](Docs/Release/v1.1.48/NOTIZEN.md),
+[Belege 1.1.48](Docs/Release/v1.1.48/evidence/INDEX.md).
+
+- **Version:** `ProjectVersion=1.1.48` / `Tag=v1.1.48`,
+  `VersionDisplayName=1.1.48` / `StoreVersion=65` (vorher 64), Eintrag
+  `1.1.48` in `WS2WhatsNew.cpp`; der 1.1.47-Eintrag bleibt erhalten.
+  Keine Gameplay-, Content- oder Binär-Asset-Änderungen gegenüber 1.1.47.
+- **Inhalt:** Release- und QR-Nachträge seit dem 1.1.47-Tag: Draft-first-Tag-
+  Workflow über `Tools/release_all.py` (Asset-/Größen-/SHA-256-/Prüfsummen-/
+  APK-v2-Signaturprüfung vor `--latest`, Fehler lassen Draft, öffentliche
+  Releases unveränderlich, einzelner Veröffentlicher), UE-5.9-Workflow mit
+  Runner-Label `unreal-5.9` und `Build.version`-Prüfung sowie stabiler
+  QR-APK-Alias mit dekodiertem QR-Test.
+- **Preflight/Test:** `check_release_workflow.py` mit `GH_TOKEN` →
+  `RELEASE_WORKFLOW_PREFLIGHT_OK` (184 gescannte Skripte, 12 Draft-Dry-Run-
+  Zeilen, Doku-Blöcke passen zu `Dist` 1.1.47, Android-Gate meldet sichtbar
+  `SKIP` für den noch nicht gebauten 1.1.48-Stand); `ReleaseAllTests` 27 Tests
+  OK; CI-Suite 220 Tests OK (`skipped=1`); 1.1.47-UX-/Versionsgate 4 Tests OK;
+  `py_compile`, YAML-Parsing und `git diff --check` OK.
+- **Offen bis zur Veröffentlichung:** mindestens 20 GiB auf `D:` freimachen
+  (zuletzt 8,3 GiB frei), lokaler Lauf `release_all.py --version 1.1.48 ...
+  --stop-after-sim`, Windows-/Android-Verifikation, `DIST_ARTIFACTS` auf
+  1.1.48 aktualisieren, Tag `v1.1.48` anlegen und pushen, registrierten
+  `unreal-5.9`-Runner nutzen (aktuell 0 Runner) sowie die bekannten
+  geräteabhängigen Punkte aus 1.1.47.
+
 ## Tag-Release-Workflow auf UE 5.9 umgestellt (19. Dezember 2026)
 
 - `.github/workflows/windows-release.yml` nutzt das Runner-Label

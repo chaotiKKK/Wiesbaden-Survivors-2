@@ -1,0 +1,6 @@
+warning: in the working copy of 'Config/DefaultGame.ini', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Docs/WEAPON-MUZZLE-PROOF.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Source/WS2Gameplay/Private/WS2WhatsNew.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Tools/check_muzzle_proof.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Tools/test_release_147_ux.py', LF will be replaced by CRLF the next time Git touches it
+EXIT=0
