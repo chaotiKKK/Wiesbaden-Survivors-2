@@ -85,6 +85,9 @@ Engine-Extras 6 Dateien (49,0 MiB roh, 20,8 MiB ZIP). Das Delta enthält
   `DOC_ARTIFACTS_OK` (README, AGENTS, LAN_VALIDATION_RUNBOOK).
 - Gerätebelege: [Docs/Android-Geraetepruefung-1.1.46.md](Android-Geraetepruefung-1.1.46.md),
   [Docs/evidence/android-device-20261218/INDEX.md](evidence/android-device-20261218/INDEX.md).
+- GitHub-API und Paketprüfung: `check_release_workflow.py` →
+  `RELEASE_WORKFLOW_PREFLIGHT_OK`; `--verify-only` →
+  `RELEASE_ALL_OK verified published release v1.1.46`.
 
 ## Geräteabnahme und Grenzen
 
@@ -105,3 +108,38 @@ Engine-Extras 6 Dateien (49,0 MiB roh, 20,8 MiB ZIP). Das Delta enthält
   Arena-Schaltfläche sind durch Automation und Compile abgesichert, aber nicht
   auf dem Gerät gesehen. Ebenfalls offen: LAN mit zwei echten Geräten, neue
   Audio- und Barrierefreiheitsprüfung, In-App-Update auf dem Gerät.
+
+## Veröffentlichung
+
+- Am 18. Dezember 2026 über `Tools/release_all.py --version 1.1.46
+  --android-out Dist/Android-1.1.46 --skip-build --skip-package --skip-sim`
+  als Draft angelegt, mit acht Assets hochgeladen, per GitHub-API gegen Größe
+  und SHA-256 geprüft und öffentlich geschaltet (`publishedAt`
+  2026-12-19T00:16:08Z = 01:16:08 MEZ, `isDraft=false`, `isPrerelease=false`,
+  GitHub „Latest“). `--verify-only` bestätigte `RELEASE_ALL_OK verified
+  published release v1.1.46`.
+- Release-URL:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.46
+- Acht Assets: Windows-x64-ZIP (479.367.203 Bytes, SHA-256
+  `0384779CEE0B2B6DE2625336272EFA42C2384AD9CC0CF8AE720C042E6558B9BE`),
+  Windows-Sidecar (109 Bytes,
+  `9AEB973A70192A2E6BF608C979E679A8BA6FDEE3662B753724CE49AB809A05A7`),
+  Android-ARM64-APK (323.169.179 Bytes,
+  `AE45EA0BEA916109E3E24A1F22045F4C7063E4BA8001EA6DE9B6449DF6EB0757`),
+  Android-Sidecar (111 Bytes,
+  `82A145DF5018FFEEE194896B4E613AF19A0FBC4AAC3151424F930452C93D7851`),
+  Debug-Symbole (75.572.330 Bytes,
+  `99C673B48EFCFEB4FE11D5E565BEF7822C55466F682AF8ECF94FAECF9F121A8D`),
+  Engine-Extras (21.828.121 Bytes,
+  `7FBA264548532EBFAEE29A86F872C85E5EBF524FB266A7522E45FC9ECA34B644`),
+  `SHA256SUMS.txt` (220 Bytes,
+  `5C42372151987DC03A5C4FB40FFAD1AA7CC6005CBAE3DA6FCC1691CDB9F9C08A`) und
+  Delta 1.1.45 → 1.1.46 (474.895.019 Bytes,
+  `340011C2DDD2519E63CCC65922B00D0ED46CAB523D1A3AA2BDB06101F49B62B1`).
+- Logs: `Build/release_all_1.1.46_publish.log` und
+  `Build/release_all_1.1.46_verify.log`; Belege:
+  [Docs/Release/v1.1.46/evidence/INDEX.md](Release/v1.1.46/evidence/INDEX.md).
+  Tag `v1.1.46` zeigt auf Commit
+  `b62886d344a5d486508335ea7844882db6eac7fa` (Release-Notizen); dieser
+  Doku-Nachtrag verschiebt den Tag nicht. Tag `v1.1.45` bleibt auf
+  `5e7672c1a6a593af3cbe2e81d56da01b859a2070`.

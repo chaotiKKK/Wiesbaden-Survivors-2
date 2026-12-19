@@ -53,6 +53,24 @@ Arena-Auswahl für alle freigeschalteten Arenen sowie Touch-Hinweis
   aktivem Sperrbildschirm nicht möglich; kein PIN umgangen. Offen bleiben
   Sichtprüfung am Gerät, LAN mit zwei echten Geräten, Geräteleistung/Thermik,
   Audio, Barrierefreiheit und In-App-Update am Gerät.
+- **Veröffentlicht:** Am 18. Dezember 2026 über `Tools/release_all.py
+  --version 1.1.46 --android-out Dist/Android-1.1.46 --skip-build
+  --skip-package --skip-sim` als Draft angelegt, mit acht Assets hochgeladen,
+  per GitHub-API gegen Größe und SHA-256 geprüft und öffentlich geschaltet
+  (`publishedAt` 2026-12-19T00:16:08Z = 01:16:08 MEZ, `isDraft=false`,
+  `isPrerelease=false`, GitHub „Latest“); `--verify-only` bestätigte
+  `RELEASE_ALL_OK verified published release v1.1.46`. Acht Assets:
+  Windows-x64-ZIP (479.367.203 Bytes), Windows-Sidecar (109), Android-ARM64-APK
+  (323.169.179), Android-Sidecar (111), Debug-Symbole (75.572.330),
+  Engine-Extras (21.828.121), `SHA256SUMS.txt` (220) und Delta 1.1.45 →
+  1.1.46 (474.895.019 Bytes). Release-URL:
+  https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.46.
+  Logs: `Build/release_all_1.1.46_publish.log` und
+  `Build/release_all_1.1.46_verify.log`; Belege:
+  [Docs/Release/v1.1.46/evidence/INDEX.md](Docs/Release/v1.1.46/evidence/INDEX.md).
+  Tag `v1.1.46` zeigt auf Commit
+  `b62886d344a5d486508335ea7844882db6eac7fa`; Tag `v1.1.45` bleibt auf
+  `5e7672c1a6a593af3cbe2e81d56da01b859a2070`.
 
 ## Relay-Server live geprüft (18. Dezember 2026)
 
