@@ -102,10 +102,16 @@ jobs:
           # used locally): it issues the Build.bat command and retries a UBT mutex
           # conflict with a bounded wait instead of dying with AutomationTool's
           # misleading ExitCode=10 (Error_SDKNotFound).
+          # Native stderr (including harmless Python warnings) must not become a
+          # terminating PowerShell error; the exit code and RELEASE_BUILD_OK marker
+          # below are the authoritative checks.
+          $ErrorActionPreference = "Continue"
           & python Tools/release_build.py --version $env:VERSION --step shipping 2>&1 |
             Tee-Object -FilePath $log | Out-Host
-          if ($LASTEXITCODE -ne 0) {
-            throw "Shipping build failed with exit code $LASTEXITCODE (see $log)."
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($exitCode -ne 0) {
+            throw "Shipping build failed with exit code $exitCode (see $log)."
           }
           if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_BUILD_OK" -Quiet)) {
             throw "release_build.py did not report RELEASE_BUILD_OK for the Shipping target (see $log)."
@@ -117,10 +123,13 @@ jobs:
           # verify_assets.py is an Unreal Python script, so the Editor target
           # must exist even when only the Shipping package is published.
           $log = Join-Path $env:GITHUB_WORKSPACE "Build\ci_editor.log"
+          $ErrorActionPreference = "Continue"
           & python Tools/release_build.py --version $env:VERSION --step editor 2>&1 |
             Tee-Object -FilePath $log | Out-Host
-          if ($LASTEXITCODE -ne 0) {
-            throw "Editor build failed with exit code $LASTEXITCODE (see $log)."
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($exitCode -ne 0) {
+            throw "Editor build failed with exit code $exitCode (see $log)."
           }
           if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_BUILD_OK" -Quiet)) {
             throw "release_build.py did not report RELEASE_BUILD_OK for the Editor target (see $log)."
@@ -131,6 +140,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $report = Join-Path $env:GITHUB_WORKSPACE "Saved\WS2\asset_report.json"
           Remove-Item -LiteralPath $report -Force -ErrorAction SilentlyContinue
+          $ErrorActionPreference = "Continue"
           & "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
             "$env:GITHUB_WORKSPACE\WiesbadenSurvivors2.uproject" `
             -run=pythonscript `
@@ -138,8 +148,10 @@ jobs:
             -unattended -nopriv -nosplash -NullRHI `
             "-abslog=$env:GITHUB_WORKSPACE\Build\ci_verify_assets.log" 2>&1 |
             Tee-Object -FilePath (Join-Path $env:GITHUB_WORKSPACE "Build\ci_verify_assets_console.log")
-          if ($LASTEXITCODE -ne 0) {
-            throw "verify_assets.py failed with exit code $LASTEXITCODE."
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($exitCode -ne 0) {
+            throw "verify_assets.py failed with exit code $exitCode."
           }
           if (-not (Test-Path -LiteralPath $report)) {
             throw "verify_assets.py did not write $report."
@@ -161,10 +173,13 @@ jobs:
           Remove-Item -LiteralPath $archiveDir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path (Join-Path $env:GITHUB_WORKSPACE "Dist") -Force | Out-Null
           $log = Join-Path $env:GITHUB_WORKSPACE "Build\ci_buildcookrun.log"
+          $ErrorActionPreference = "Continue"
           & python Tools/release_build.py --version $env:VERSION --step buildcookrun --dist (Join-Path $env:GITHUB_WORKSPACE "Dist") 2>&1 |
             Tee-Object -FilePath $log | Out-Host
-          if ($LASTEXITCODE -ne 0) {
-            throw "BuildCookRun failed with exit code $LASTEXITCODE (see $log)."
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($exitCode -ne 0) {
+            throw "BuildCookRun failed with exit code $exitCode (see $log)."
           }
           if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_BUILD_OK" -Quiet)) {
             throw "release_build.py did not report RELEASE_BUILD_OK for BuildCookRun (see $log)."
@@ -190,7 +205,7 @@ jobs:
           }
           $zip = Join-Path $env:RUNNER_TEMP "WiesbadenSurvivors2-$baseVersion-Windows-x64.zip"
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$baseTag/WiesbadenSurvivors2-$baseVersion-Windows-x64.zip"
-          & curl.exe -fL --retry 3 -o $zip $url
+          & curl.exe -fsSL --retry 3 -o $zip $url
           if ($LASTEXITCODE -ne 0) {
             throw "Could not download base release $baseTag (exit $LASTEXITCODE)."
           }
@@ -222,10 +237,13 @@ jobs:
           # sizes, SHA-256, checksum files and the APK v2 signature, and only then
           # publishes the release and checks releases/latest. Any failure leaves
           # the release as a draft and exits non-zero.
+          $ErrorActionPreference = "Continue"
           & python Tools/release_all.py --version $env:VERSION --skip-build --skip-sim --android-out "$androidOut" 2>&1 |
             Tee-Object -FilePath $log | Out-Host
-          if ($LASTEXITCODE -ne 0) {
-            throw "release_all.py failed with exit code $LASTEXITCODE; the release remains a draft (see $log)."
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($exitCode -ne 0) {
+            throw "release_all.py failed with exit code $exitCode; the release remains a draft (see $log)."
           }
           if (-not (Select-String -LiteralPath $log -Pattern "RELEASE_ALL_OK" -Quiet)) {
             throw "release_all.py did not report RELEASE_ALL_OK; the release remains a draft (see $log)."

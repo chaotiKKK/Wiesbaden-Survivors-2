@@ -1,4 +1,4 @@
-"""Run an Unreal build step and survive the global UnrealBuildTool mutex.
+r"""Run an Unreal build step and survive the global UnrealBuildTool mutex.
 
 `Build.bat` accepts `-WaitMutex`, but `RunUAT.bat BuildCookRun` forwards the
 build to UnrealBuildTool without waiting.  When another Unreal project is
