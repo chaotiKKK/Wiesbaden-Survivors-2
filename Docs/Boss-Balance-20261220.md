@@ -112,9 +112,14 @@ Auswertung `analysis_1.1.53.txt`; die Werte sind identisch mit 1.1.52).
   `UpdateEnemyProjectiles(Dt)` um `max(0, Dt)` voranschreitet und in `ClearAll`
   zurückgesetzt wird. Das Fenster pausiert damit mit dem Spiel und ist ohne
   Schreiben in privaten Zustand testbar: Drei Salvenschüsse im selben Frame
-  treffen nur einmal (15 Schaden). Ein weiterer Schuss bei +0,10 s nach dem
-  Treffer wird blockiert und verbraucht. Nach `UpdateEnemyProjectiles(0,15)`
-  (Uhr bei +0,25 s nach dem Treffer) trifft der nächste Salvenschuss wieder.
+  treffen nur einmal (15 Schaden). Ein weiterer Schuss bei +0,21 s nach dem
+  Treffer (Projektuhr 0,41 s < 0,42 s) wird blockiert und verbraucht; 0,02 s
+  später (Projektuhr 0,43 s) trifft der nächste Salvenschuss wieder. Damit
+  diskriminiert der Test das Fenster auf 0,22 s ± 0,01 s; `BossVolleyHitGuard`
+  ist zusätzlich literal auf 0,22 s und `BlinkRetryDelay` literal auf 1,5 s
+  gepinnt. Diese Schärfung ist ein Branch-Nachlauf nach Release 1.1.53 (Tag
+  `v1.1.53` enthält noch die weitere Fassung +0,10 s/+0,25 s); die
+  Produktionslogik ist unverändert.
 - **Nicht-Salven-Kontrollschuss:** Zwei gewöhnliche Schüsse (`bBossVolley =
   false`), die im selben Frame überlappen, treffen beide (30 Schaden).
 - **Koop-Reihenfolge:** Zwei Spieler überlappen am selben Punkt. Zwei
