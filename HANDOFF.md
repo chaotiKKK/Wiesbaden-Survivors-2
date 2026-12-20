@@ -61,7 +61,21 @@ bytegleich; Delta `WiesbadenSurvivors2-1.1.52-to-1.1.53-Windows-x64-delta.zip`
 Werte stehen in [Docs/Release-1.1.53.md](Docs/Release-1.1.53.md), die
 Änderungen in [Docs/Release/v1.1.53/NOTIZEN.md](Docs/Release/v1.1.53/NOTIZEN.md).
 
-PUBLISH_INFO_PENDING_HANDOFF
+Veröffentlichung: 1.1.53 ist **veröffentlicht**. Tag `v1.1.53` zeigt auf
+Commit `79a5a6c45b869309fde52a183662f2ce885ed30d`; das Release ist seit dem
+20. Dezember 2026, 08:54:02 MEZ (`published_at=2026-12-20T07:54:02Z`), als
+öffentliches `latest` mit neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.53
+verfügbar. Weil Runner `WS2-HP-UE59` offline ist, wurde es lokal über
+denselben Draft-first-Pfad von `Tools/release_all.py` veröffentlicht
+(`RELEASE_ALL_OK  v1.1.53 verified and public (9 assets)`,
+`Build/release_all_1.1.53_publish.log`); die unabhängige Nachprüfung mit
+`python Tools/release_all.py --version 1.1.53 --verify-only --android-out
+C:/WS2-Android-1.1.53` meldete `RELEASE_ALL_OK  verified published release
+v1.1.53` (`Build/release_all_1.1.53_verify.log`). Die wartenden Tag-Läufe
+`50597233219` und `50597291671` wurden abgebrochen; `Python-Tests` auf
+`79a5a6c` ist grün (Lauf `50597230237`).
+
 Offen bleiben die geräteabhängigen Punkte (LAN mit zwei echten Geräten,
 Telefon-Leistung/Wärme, echtes In-App-Update am Gerät, hörbare Abnahme,
 Sichtprüfung der 1.1.53-APK), die manuelle Spielprüfung der Boss-Balance und

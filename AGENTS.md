@@ -65,9 +65,13 @@ player does not consume the shot before an unguarded partner is checked; from
 `Tools/release_all.py --version 1.1.53 ... --stop-after-sim`
 (`RELEASE_ALL_LOCAL_OK`; delta and update simulation re-run in the
 `--skip-build --skip-package --stop-after-sim` finish log).
-PUBLISH_INFO_PENDING_AGENTS
-Runner `WS2-HP-UE59` is offline, so the tag workflow could not build it and the
-queued tag run was cancelled. Local `Dist` holds the 1.1.53 packages, so the
+It was published on 20 December 2026 (08:54:02 CET,
+`published_at=2026-12-20T07:54:02Z`) as public `latest` with nine assets
+through the same draft-first `release_all.py` path; tag `v1.1.53` points to
+`79a5a6c45b869309fde52a183662f2ce885ed30d`. Runner `WS2-HP-UE59` is offline,
+so the tag workflow could not build it and the two queued tag runs
+`50597233219` and `50597291671` were cancelled; `Python-Tests` on `79a5a6c` is
+green (run `50597230237`). Local `Dist` holds the 1.1.53 packages, so the
 `DIST_ARTIFACTS` blocks describe 1.1.53. See `Docs/Release-1.1.53.md`,
 `Docs/Release/v1.1.53/NOTIZEN.md` and `Docs/Boss-Balance-20261220.md` for the
 changes, sizes and SHA-256 values. The Android preflight gate checks the 1.1.53

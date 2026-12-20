@@ -4,7 +4,10 @@ Stand 20. Dezember 2026. 1.1.53 schließt die Test- und Härtungspunkte aus dem
 Audit von 1.1.52 und macht den Boss-Salvenschutz in Koop fair. Die Balance
 bleibt unverändert. Version 1.1.53, Android-Versionscode 70.
 
-**Veröffentlichung:** Wird nach dem Publish-Lauf ergänzt.
+**Veröffentlichung:** 20. Dezember 2026, 08:54:02 MEZ, öffentliches `latest` mit
+neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.53
+(Tag `v1.1.53`, Commit `79a5a6c45b869309fde52a183662f2ce885ed30d`).
 
 ## Das ist neu
 
@@ -65,7 +68,11 @@ bleibt unverändert. Version 1.1.53, Android-Versionscode 70.
   `check_android_release.py --version 1.1.53` `ANDROID_ARTIFACT_OK 1.1.53
   arm64-v8a 323302007
   B5CC0AED1F5E12201AE4DC37E4577B62D8A0521FEFF0255946C9F1E00669460B`.
-- **Veröffentlichung:** Wird nach dem Publish-Lauf ergänzt.
+- **Veröffentlichung:** `RELEASE_ALL_OK  v1.1.53 verified and public (9 assets)`
+  (`Build/release_all_1.1.53_publish.log`) und `RELEASE_ALL_OK  verified
+  published release v1.1.53` (`Build/release_all_1.1.53_verify.log`); die
+  wartenden Tag-Läufe `50597233219` und `50597291671` wurden abgebrochen,
+  `Python-Tests` auf dem Commit `79a5a6c` ist grün (Lauf `50597230237`).
 
 Alle Größen und SHA-256-Werte stehen in
 [Docs/Release-1.1.53.md](../../Release-1.1.53.md).

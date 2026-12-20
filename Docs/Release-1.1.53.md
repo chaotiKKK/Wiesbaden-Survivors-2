@@ -130,4 +130,21 @@ Update-Simulation im Nachlauf).
 
 ## Veröffentlichung
 
-Wird nach dem Publish-Lauf ergänzt.
+1.1.53 ist seit dem 20. Dezember 2026, 08:54:02 MEZ
+(`published_at=2026-12-20T07:54:02Z`), als öffentliches `latest` mit neun Assets
+unter https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.53
+veröffentlicht. Tag `v1.1.53` zeigt auf Commit
+`79a5a6c45b869309fde52a183662f2ce885ed30d`. Die Veröffentlichung lief lokal
+über `python Tools/release_all.py --version 1.1.53 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.53 --skip-build --skip-package --skip-sim`
+(Draft anlegen, alle Assets hochladen, Größe, SHA-256, Prüfsummen, QR-Alias,
+APK-v2-Signatur und `releases/latest` prüfen, erst dann `--latest` setzen);
+Log `Build/release_all_1.1.53_publish.log` endet mit
+`RELEASE_ALL_OK  v1.1.53 verified and public (9 assets)`. Die unabhängige
+Nachprüfung `python Tools/release_all.py --version 1.1.53 --verify-only
+--android-out C:/WS2-Android-1.1.53` meldete `RELEASE_ALL_OK  verified
+published release v1.1.53` (`Build/release_all_1.1.53_verify.log`). Der
+Tag-Workflow-Lauf wartete auf den offline gegangenen Runner `WS2-HP-UE59` und
+wurde abgebrochen (Läufe `50597233219` und `50597291671`); gebaut und
+veröffentlicht wurde deshalb lokal. `Python-Tests` auf `79a5a6c` ist grün
+(Lauf `50597230237`).

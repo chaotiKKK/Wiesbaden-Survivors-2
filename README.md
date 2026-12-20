@@ -63,7 +63,13 @@ D:/WS2-Update-Sim-1.1.53 --zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim`
 endete mit Exit 0 und `RELEASE_ALL_LOCAL_OK` (Delta und Update-Simulation im
 Nachlauf mit `--skip-build --skip-package --stop-after-sim`); Shipping, Editor,
 BuildCookRun, Windows-Paket und Android-APK sind bestanden.
-PUBLISH_INFO_PENDING_README
+Das Release
+[v1.1.53](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.53)
+ist seit 20. Dezember 2026, 08:54:02 MEZ, öffentliches `latest` mit neun Assets;
+da der Runner `WS2-HP-UE59` offline ist, wurde es lokal über denselben
+Draft-first-Pfad von `release_all.py` mit vollständiger Prüfung vor `--latest`
+veröffentlicht. Alle Größen und SHA-256-Werte stehen in
+[Docs/Release-1.1.53.md](Docs/Release-1.1.53.md):
 
 | Asset | Bytes | SHA-256 |
 | --- | ---: | --- |
