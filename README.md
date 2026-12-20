@@ -46,7 +46,7 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 ### Release 1.1.52 (Windows und Android, veröffentlicht)
 
 1.1.52 behebt die Boss-Balance-Lücke in Welle 5: Der Bergbahn-Koloss startet
-Phase 1 mit `rally` statt `bulwark`, `blink` landete nicht mehr geclampt auf dem
+Phase 1 mit `rally` statt `bulwark`, `blink` landet nicht mehr geclampt auf dem
 Spieler (bis zu zwölf Landekandidaten mit Mindestabstand
 `max(120, 0,75 × BlinkDistance)` und 1,5 s Aussetzen ohne sicheren Punkt), und
 Boss-Salven treffen denselben Spieler nur einmal pro 0,22 s. Die

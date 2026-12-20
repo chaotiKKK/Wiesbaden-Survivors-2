@@ -73,8 +73,8 @@ Auswertung `analysis.txt`).
   Spieler kommen nicht mehr vor.
 - **Boss-Fähigkeiten:** Bergbahn castet `rally` (Phase 1), `mend` (Phase 2)
   und `blink` (Phase 3); die übrigen Bosse (Sirenenkollektiv, Kochbrunnen,
-  Marktturm) gewinnen und verlieren ihre Phasen wie zuvor. `bulwark` bleibt
-  bei den Bossen erhalten, die es weiterhin nutzen.
+  Marktturm) durchlaufen ihre Phasen wie zuvor. `bulwark` bleibt bei den
+  Bossen erhalten, die es weiterhin nutzen.
 - **Rest-Schaden in Welle 5:** Bollwerk nimmt weiter Schaden (überwiegend
   Boss-Muster wie Waterjet und Cablewhip, aber nicht mehr als tödlicher
   Salven-Stapel), Petra 78,4. Beide überleben Welle 5 und die gesamte
@@ -99,3 +99,13 @@ Auswertung `analysis.txt`).
   stehen weiter aus.
 - `bulwark` bleibt bei anderen Bossen unverändert; ob es dort in
   Hand-Situationen zu stark wirkt, ist nicht gemessen.
+- **Nachbesserung nach Veröffentlichung:** Ein Nachfolge-Commit nach `f98e350`
+  (nicht Teil des Tags `v1.1.52`) prüft bei einem Boss-Salvenschuss zuerst
+  alle überlappenden Spieler: Ein noch geschützter Spieler wird übersprungen,
+  damit ein ungeschützter Koop-Partner im selben Frame getroffen werden kann;
+  wurde niemand getroffen, wird der Schuss wie bisher verbraucht (der
+  Einzelspieler-Fall bleibt identisch). Außerdem entfernt
+  `RemovePlayer`/`PrunePlayers` die Sperrkarte für ausgeschiedene Spieler. Dazu
+  kommt ein Kontrolltest, dass gewöhnliche Schüsse im selben Frame weiterhin
+  beide treffen; Editor-Build Succeeded, `WS2.Combat.Boss` 7/7 Success
+  (`Build/boss-balance-20261220/automation_boss4.log`).

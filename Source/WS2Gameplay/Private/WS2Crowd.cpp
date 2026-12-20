@@ -643,6 +643,7 @@ void AWS2Crowd::RemovePlayer(AWS2PlayerPawn* InPlayer)
 	}
 	MeleeCadences.Remove(TWeakObjectPtr<AWS2PlayerPawn>(InPlayer));
 	ShooterCadences.Remove(TWeakObjectPtr<AWS2PlayerPawn>(InPlayer));
+	BossVolleyNextHitAt.Remove(TWeakObjectPtr<AWS2PlayerPawn>(InPlayer));
 	if (Player == InPlayer)
 	{
 		Player = Players.Num() > 0 ? Players[0] : nullptr;
@@ -665,6 +666,13 @@ void AWS2Crowd::PrunePlayers()
 	};
 	PruneCadences(MeleeCadences);
 	PruneCadences(ShooterCadences);
+	for (auto It = BossVolleyNextHitAt.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
 	if (!IsValid(Player))
 	{
 		Player = Players.Num() > 0 ? Players[0] : nullptr;
@@ -4887,6 +4895,7 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 			Shot.Pos.X > Extent.X || Shot.Pos.Y > Extent.Y;
 		if (!bDead)
 		{
+			bool bSkippedByVolleyGuard = false;
 			for (AWS2PlayerPawn* Target : Players)
 			{
 				if (IsValid(Target) && FVector2D::Distance(Shot.Pos, Target->GetArenaPos()) < Target->GetRadius() + Shot.Radius)
@@ -4899,8 +4908,10 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 						double& NextHitAt = BossVolleyNextHitAt.FindOrAdd(TWeakObjectPtr<AWS2PlayerPawn>(Target));
 						if (Now < NextHitAt)
 						{
-							bDead = true;
-							break;
+							// Check the remaining players first so an unguarded
+							// co-op partner in the same frame can still be hit.
+							bSkippedByVolleyGuard = true;
+							continue;
 						}
 						NextHitAt = Now + WS2BossAbilities::BossVolleyHitGuard;
 					}
@@ -4908,6 +4919,12 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 					bDead = true;
 					break;
 				}
+			}
+			if (bSkippedByVolleyGuard && !bDead)
+			{
+				// No other player was hit: consume the shot like before so a fan
+				// cannot hit the same guarded player again after the window.
+				bDead = true;
 			}
 		}
 		if (bDead)

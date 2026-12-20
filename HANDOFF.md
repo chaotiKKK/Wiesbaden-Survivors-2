@@ -58,7 +58,14 @@ denselben Draft-first-Pfad von `Tools/release_all.py` veröffentlicht
 C:/WS2-Android-1.1.52` meldete `RELEASE_ALL_OK  verified published release
 v1.1.52` (`Build/release_all_1.1.52_verify.log`). Der wartende Tag-Lauf
 `50591536741` wurde abgebrochen; `Python-Tests` auf `2359504` ist grün (Lauf
-`50591533887`). Offen bleiben die geräteabhängigen Punkte (LAN mit zwei
+`50591533887`). Ein nachgelagerter Branch-Commit nach `f98e350` härtet den
+Salven-Schutz für Koop (ein geschützter Spieler wird übersprungen, damit ein
+ungeschützter Partner im selben Frame getroffen werden kann; ohne Treffer
+wird der Schuss wie bisher verbraucht) und räumt `BossVolleyNextHitAt` in
+`RemovePlayer`/`PrunePlayers` auf; Editor-Build Succeeded, `WS2.Combat.Boss`
+7/7 Success (`Build/boss-balance-20261220/automation_boss4.log`). Er ist nicht
+Teil des Tags `v1.1.52`. Offen bleiben die geräteabhängigen Punkte
+(LAN mit zwei
 echten Geräten, Telefon-Leistung/Wärme, echtes In-App-Update am Gerät,
 hörbare Abnahme, Sichtprüfung der 1.1.52-APK), die manuelle Spielprüfung der
 neuen Boss-Balance und die Keystore-Sicherung.

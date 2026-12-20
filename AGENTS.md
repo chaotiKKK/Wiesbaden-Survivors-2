@@ -69,7 +69,11 @@ was cancelled. Local `Dist` holds the 1.1.52 packages, so the `DIST_ARTIFACTS`
 blocks describe 1.1.52. See `Docs/Release-1.1.52.md`,
 `Docs/Release/v1.1.52/NOTIZEN.md` and `Docs/Boss-Balance-20261220.md` for the
 changes, sizes and SHA-256 values. The Android preflight gate checks the
-1.1.52 package in local `Dist`.
+1.1.52 package in local `Dist`. A follow-up branch commit after `f98e350`
+hardens the boss-volley guard for co-op (a guarded player is skipped so an
+unguarded partner in the same frame can still be hit; otherwise the shot is
+consumed as before) and prunes `BossVolleyNextHitAt` in
+`RemovePlayer`/`PrunePlayers`; it is not part of tag `v1.1.52`.
 
 Previous release: **1.1.51** (`StoreVersion=68`, Android version code 68,
 tag `v1.1.51` = `883f8e15f95eeba648baf41a36585168b1c1392b`, published on
@@ -82,7 +86,7 @@ the queued tag run was cancelled and the release was built and published
 locally through the same draft-first `release_all.py` path. See
 `Docs/Release-1.1.51.md` and `Docs/Release/v1.1.51/NOTIZEN.md`.
 
-Previous release: **1.1.50** (`StoreVersion=67`, Android version code 67). It
+Earlier release: **1.1.50** (`StoreVersion=67`, Android version code 67). It
 added the Bresche/splinter system with pressure ring, sound and haptics, the
 Stage-3 hero animation and live-aim weapon tracking, the structural Build bar
 that stays readable with large text, LowVision and touch, and the explicit

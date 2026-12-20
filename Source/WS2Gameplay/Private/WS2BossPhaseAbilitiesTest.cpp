@@ -374,6 +374,7 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("simultaneous boss volley shots deal one hit only"),
 			Nearly(Before - Player->Hp, 15.f, 0.1f) && Crowd->EnemyProjectiles.IsEmpty());
 
+		// The test world clock stays static, so reopen the window directly.
 		Crowd->BossVolleyNextHitAt.FindOrAdd(TWeakObjectPtr<AWS2PlayerPawn>(Player)) = -1.0;
 		Crowd->FireEnemyShot(PlayerPos + FVector2D(-30.f, 0.f), FVector2D(1.f, 0.f),
 			300.f, 10.f, FLinearColor::White, 9.f, false, true);
@@ -381,6 +382,27 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 		Crowd->UpdateEnemyProjectiles(0.2f);
 		TestTrue(TEXT("boss volley hits again after the guard window"),
 			Nearly(BeforeSecond - Player->Hp, 15.f, 0.1f));
+
+		// Control: ordinary shots are not affected by the boss-volley guard and
+		// both overlapping in the same frame deal damage.
+		Crowd->ResetForRun();
+		PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
+		Player->MaxHp = 1000.f;
+		Player->Hp = 1000.f;
+		Player->Armor = 0.f;
+		Player->DodgePct = 0.f;
+		Player->bDown = false;
+		Player->bInvulnerable = false;
+		const FVector2D ControlPos = Player->GetArenaPos();
+		for (int32 ShotIndex = 0; ShotIndex < 2; ++ShotIndex)
+		{
+			Crowd->FireEnemyShot(ControlPos + FVector2D(-40.f - ShotIndex * 6.f, 0.f), FVector2D(1.f, 0.f),
+				300.f, 10.f, FLinearColor::White, 9.f, false, false);
+		}
+		const float BeforeControl = Player->Hp;
+		Crowd->UpdateEnemyProjectiles(0.2f);
+		TestTrue(TEXT("ordinary shots in the same frame both hit"),
+			Nearly(BeforeControl - Player->Hp, 30.f, 0.1f));
 	}
 
 	// Rally: nearby adds gain a visible haste buff and move faster; a far add
