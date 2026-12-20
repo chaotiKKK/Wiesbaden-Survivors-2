@@ -62,9 +62,11 @@ endete mit Exit 0 und `RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
 Windows-Paket, Android-APK, Delta 1.1.53 → 1.1.54 und Update-Simulation sind
 bestanden. Das Release
 [v1.1.54](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.54)
-ist seit 20. Dezember 2026 öffentliches `latest` mit neun Assets; da der Runner
-`WS2-HP-UE59` offline ist, wurde es lokal über denselben Draft-first-Pfad von
-`release_all.py` mit vollständiger Prüfung vor `--latest` veröffentlicht. Alle
+ist seit 20. Dezember 2026, 14:58:45 MEZ (`published_at=2026-12-20T13:58:45Z`),
+öffentliches `latest` mit neun Assets; Tag `v1.1.54` zeigt auf Commit `9bd26ad`.
+Da der Runner `WS2-HP-UE59` offline ist, wurde es lokal über denselben
+Draft-first-Pfad von `release_all.py` mit vollständiger Prüfung vor `--latest`
+veröffentlicht. Alle
 Größen und SHA-256-Werte stehen in [Docs/Release-1.1.54.md](Docs/Release-1.1.54.md):
 
 | Asset | Bytes | SHA-256 |

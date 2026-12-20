@@ -65,10 +65,12 @@ line and both contract buttons fit, and adds the reproducible
 `Tools/release_all.py --version 1.1.54 ... --stop-after-sim`
 (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Android, Windows
 package, delta 1.1.53 -> 1.1.54 and update simulation all PASS; 178/178
-automation tests). It was published on 20 December 2026 as public `latest`
-with nine assets through the same draft-first `release_all.py` path; tag
-`v1.1.54` points to the release commit. Runner `WS2-HP-UE59` is offline, so
-the tag workflow could not build it and the queued tag run was cancelled.
+automation tests). It was published on 20 December 2026 (14:58:45 CET,
+`published_at=2026-12-20T13:58:45Z`) as public `latest` with nine assets
+through the same draft-first `release_all.py` path; tag `v1.1.54` points to
+`9bd26ad01331b38fc2cd54a9d34aed79ddc204b5`. Runner `WS2-HP-UE59` is offline,
+so the tag workflow could not build it and the queued tag run `50632739265`
+was cancelled; `Python-Tests` on `9bd26ad` is green (run `50632737401`).
 Local `Dist` holds the 1.1.54 packages, so the `DIST_ARTIFACTS` blocks describe
 1.1.54. See `Docs/Release-1.1.54.md`, `Docs/Release/v1.1.54/NOTIZEN.md`,
 `Docs/Boss-Balance-20261220.md` and `Build/automation_full_1.1.54.log` for the

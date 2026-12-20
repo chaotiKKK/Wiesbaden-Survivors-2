@@ -57,14 +57,21 @@ bytegleich; Delta `WiesbadenSurvivors2-1.1.53-to-1.1.54-Windows-x64-delta.zip`
 Werte stehen in [Docs/Release-1.1.54.md](Docs/Release-1.1.54.md), die
 Änderungen in [Docs/Release/v1.1.54/NOTIZEN.md](Docs/Release/v1.1.54/NOTIZEN.md).
 
-Veröffentlichung: 1.1.54 ist am 20. Dezember 2026 als **veröffentlicht**
-gemeldet; Tag `v1.1.54` zeigt auf den Release-Commit. Das Release ist als
+Veröffentlichung: 1.1.54 ist **veröffentlicht**. Tag `v1.1.54` zeigt auf
+Commit `9bd26ad01331b38fc2cd54a9d34aed79ddc204b5`; das Release ist seit dem
+20. Dezember 2026, 14:58:45 MEZ (`published_at=2026-12-20T13:58:45Z`), als
 öffentliches `latest` mit neun Assets unter
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.54
 verfügbar. Weil Runner `WS2-HP-UE59` offline ist, wurde es lokal über
-denselben Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. Die
-unabhängige Nachprüfung mit `--verify-only` prüft das Release gegen die lokalen
-Artefakte; die wartenden Tag-Läufe werden nach dem Push abgebrochen.
+denselben Draft-first-Pfad von `Tools/release_all.py` veröffentlicht; Log
+`Build/release_all_1.1.54_publish.log` endet mit
+`RELEASE_ALL_OK  v1.1.54 verified and public (9 assets)` (Exit 0). Die
+unabhängige Nachprüfung `python Tools/release_all.py --version 1.1.54
+--verify-only --android-out C:/WS2-Android-1.1.54` meldete
+`RELEASE_ALL_OK  verified published release v1.1.54`
+(`Build/release_all_1.1.54_verify.log`, Exit 0). Der wartende Tag-Lauf
+`50632739265` wurde abgebrochen; `Python-Tests` auf `9bd26ad` ist grün (Lauf
+`50632737401`).
 
 Offen bleiben die geräteabhängigen Punkte (LAN mit zwei echten Geräten,
 Telefon-Leistung/Wärme, echtes In-App-Update am Gerät, hörbare Abnahme,

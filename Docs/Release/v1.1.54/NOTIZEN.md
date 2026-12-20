@@ -7,10 +7,10 @@ Detailzeile passt hinein. Dazu kommt der reproduzierbare Boss-Balance-Runner.
 Die Balance bleibt gegenüber 1.1.53 unverändert. Version 1.1.54,
 Android-Versionscode 71.
 
-**Veröffentlichung:** 20. Dezember 2026 als öffentliches `latest` mit neun
-Assets unter
+**Veröffentlichung:** 20. Dezember 2026, 14:58:45 MEZ, öffentliches `latest` mit
+neun Assets unter
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.54
-(Tag `v1.1.54`).
+(Tag `v1.1.54`, Commit `9bd26ad01331b38fc2cd54a9d34aed79ddc204b5`).
 
 ## Das ist neu
 
@@ -101,11 +101,11 @@ https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.54
   `check_android_release.py --version 1.1.54` `ANDROID_ARTIFACT_OK 1.1.54
   arm64-v8a 323310655
   C6E1668A14F89CF5F90DA396FB3ABD963D0FA93332BB7C3607B8C4FCE6E10247`.
-- **Veröffentlichung:** Draft-first über `Tools/release_all.py`: erst nach
-  bestandener Prüfung von Größe, SHA-256, Prüfsummen, QR-Alias,
-  APK-v2-Signatur und `releases/latest` wird das Release öffentlich und auf
-  `latest` gesetzt; die unabhängige Nachprüfung mit `--verify-only` prüft danach
-  neun Assets und die Signatur.
+- **Veröffentlichung:** `RELEASE_ALL_OK  v1.1.54 verified and public (9 assets)`
+  (`Build/release_all_1.1.54_publish.log`) und `RELEASE_ALL_OK  verified
+  published release v1.1.54` (`Build/release_all_1.1.54_verify.log`); der
+  wartende Tag-Lauf `50632739265` wurde abgebrochen, `Python-Tests` auf dem
+  Commit `9bd26ad` ist grün (Lauf `50632737401`).
 
 Alle Größen und SHA-256-Werte stehen in
 [Docs/Release-1.1.54.md](../../Release-1.1.54.md).
