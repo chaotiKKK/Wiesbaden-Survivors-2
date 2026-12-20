@@ -1,3 +1,76 @@
+## Release 1.1.54 (20. Dezember 2026)
+
+1.1.54 ist ein Fehlerbehebungs- und Nachweis-Release. Der Update-Download prüft
+vor dem Start den freien Speicherplatz (noch fehlende Paketbytes plus 16 MiB
+Reserve, `PartReserveBytes=16777216`; vorhandene `.part`-Dateien werden
+angerechnet) und zeigt bei zu wenig Platz die benötigte und verfügbare Größe;
+Benötigter und freier Platz sind im Log `WS2 UPDATE download blocked
+reason=storage` enthalten. Alte `.part`-Dateien anderer Pakete werden entfernt, das eigene
+`.part` bleibt für die Fortsetzung erhalten. Die mobile Vorschaukarte ist 540
+statt 520 Design-Pixel breit, sodass die längste Ereignis-Detailzeile und beide
+Auftrags-Knöpfe hineinpassen. Der Boss-Balance-Nachweis läuft reproduzierbar
+mit `Tools/run_boss_balance_proofs.py`; der Blink-Trace loggt zusätzlich
+`landingDistance` und `minLanding`. Der Vorschau-Override
+(`-ws2proofpreview=...`) und der Handle `GetPreviewCard` sind auf den
+Nicht-Shipping-Build begrenzt; die Release-UI-Prüfungen sind Shipping-safe und
+laufen nur im Proof-Modus. Die Balance bleibt gegenüber 1.1.53 unverändert.
+Version `1.1.54`, Android-Versionscode `71` (`StoreVersion=71`), Eintrag
+`1.1.54` in `WS2WhatsNew.cpp`; `check_android_arm64_device.py` erwartet
+standardmäßig 1.1.54 (71).
+
+Lokaler Gesamtlauf mit `Tools/release_all.py --version 1.1.54 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.54 --sim-work
+D:/WS2-Update-Sim-1.1.54 --zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim`:
+Exit 0, `RELEASE_ALL_LOCAL_OK`; Shipping, Editor und BuildCookRun `PASS`
+(`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s`), Android-BuildCookRun `PASS`,
+Download-Größenbudget `DOWNLOAD_SIZE_OK 1.1.54 apk_bytes=323310655
+budget_bytes=350000000 headroom_bytes=26689345`, Delta 1.1.53 → 1.1.54 `PASS`
+(6 geändert, 0 entfernt, 100.551.287 Bytes, 95,9 MiB), Update-Simulation
+1.1.53 → 1.1.54 `PASS` (Download 582.592.703 Bytes, 30 Einträge, Neustart ohne
+neue Anfrage), Log `Build/release_all_1.1.54_local.log`. Automation
+`Automation RunTests WS2`: **178/178 Success**, 0 Fehlschläge, Exit 0
+(`Build/automation_full_1.1.54.log`), inklusive `WS2.Update.StorageSpace` und
+`WS2.Update` 11/11; `check_cpp_balance.py` `balanced`, `check_wave_balance.py`
+und `check_progression.py` Exit 0; 374 Python-Tests über 19 Module OK
+(1 übersprungen, `Build/python_workflow_1.1.54.log`), `test_release_147_ux`
+und `test_check_android_arm64_device` 26 Tests OK, `test_android_update_install`
+18 Tests OK, `test_run_boss_balance_proofs` 5 Tests OK;
+`package_windows_release.py --verify` `PASS staged manifest files=33`;
+`check_release_workflow.py` `RELEASE_WORKFLOW_PREFLIGHT_OK`;
+`check_android_release.py --version 1.1.54` `ANDROID_ARTIFACT_OK 1.1.54
+arm64-v8a 323310655
+C6E1668A14F89CF5F90DA396FB3ABD963D0FA93332BB7C3607B8C4FCE6E10247`
+(`Build/android_release_check_1.1.54.log`).
+
+Wichtigste Paketwerte: Windows-ZIP 479.472.217 Bytes, SHA-256
+`1110AC6A146DEE0928E9842E011AC06486D1346954B0BF5A5218129B38E4B209`;
+Android-APK 323.310.655 Bytes, SHA-256
+`C6E1668A14F89CF5F90DA396FB3ABD963D0FA93332BB7C3607B8C4FCE6E10247`
+(`WiesbadenSurvivors2-1.1.54-Android-arm64.apk`, Paket
+`de.wiesbadensurvivors.ws2`, Versionscode 71, minSdk 26, targetSdk 36, ABI
+arm64-v8a, Signatur v2 mit gepinntem Zertifikat `34ee8756…a1c9`); QR-Alias
+bytegleich; Delta `WiesbadenSurvivors2-1.1.53-to-1.1.54-Windows-x64-delta.zip`
+100.551.287 Bytes, SHA-256
+`07A360F1AC198FF41B6C1BC353FECACF4C83E1926475469ACA94B6E37A1FB40C`.
+`SHA256SUMS.txt` 220 Bytes, SHA-256
+`0694B6A413B2A233A235997B4C849F1849751AD00442D4DBEDC7082368BE900A`. Alle
+Werte stehen in [Docs/Release-1.1.54.md](Docs/Release-1.1.54.md), die
+Änderungen in [Docs/Release/v1.1.54/NOTIZEN.md](Docs/Release/v1.1.54/NOTIZEN.md).
+
+Veröffentlichung: 1.1.54 ist am 20. Dezember 2026 als **veröffentlicht**
+gemeldet; Tag `v1.1.54` zeigt auf den Release-Commit. Das Release ist als
+öffentliches `latest` mit neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.54
+verfügbar. Weil Runner `WS2-HP-UE59` offline ist, wurde es lokal über
+denselben Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. Die
+unabhängige Nachprüfung mit `--verify-only` prüft das Release gegen die lokalen
+Artefakte; die wartenden Tag-Läufe werden nach dem Push abgebrochen.
+
+Offen bleiben die geräteabhängigen Punkte (LAN mit zwei echten Geräten,
+Telefon-Leistung/Wärme, echtes In-App-Update am Gerät, hörbare Abnahme,
+Sichtprüfung der 1.1.54-APK), die manuelle Spielprüfung der Boss-Balance und
+die Keystore-Sicherung.
+
 ## Release 1.1.53 (20. Dezember 2026)
 
 1.1.53 schließt die Audit-Punkte zu 1.1.52 ohne Balance-Änderung (Details:

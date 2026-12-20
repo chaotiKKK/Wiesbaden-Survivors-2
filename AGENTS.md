@@ -52,7 +52,30 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.53** (`StoreVersion=70`, Android version code 70). It
+Current release: **1.1.54** (`StoreVersion=71`, Android version code 71). It
+adds the update storage preflight and stale-partial cleanup (free-space check
+from the release feed package size plus `PartReserveBytes=16777216`, a
+resumable `.part` credited, clear German shortfall label, stale `.part` files
+removed; new `WS2.Update.StorageSpace` automation), widens the touch
+wave-preview card from 520 to 540 design pixels so the longest event detail
+line and both contract buttons fit, and adds the reproducible
+`Tools/run_boss_balance_proofs.py` runner with Blink `landingDistance` /
+`minLanding` trace fields. Balance, weapons and content are unchanged from
+1.1.53. It was built, packaged and rehearsed locally on 20 December 2026 with
+`Tools/release_all.py --version 1.1.54 ... --stop-after-sim`
+(`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Android, Windows
+package, delta 1.1.53 -> 1.1.54 and update simulation all PASS; 178/178
+automation tests). It was published on 20 December 2026 as public `latest`
+with nine assets through the same draft-first `release_all.py` path; tag
+`v1.1.54` points to the release commit. Runner `WS2-HP-UE59` is offline, so
+the tag workflow could not build it and the queued tag run was cancelled.
+Local `Dist` holds the 1.1.54 packages, so the `DIST_ARTIFACTS` blocks describe
+1.1.54. See `Docs/Release-1.1.54.md`, `Docs/Release/v1.1.54/NOTIZEN.md`,
+`Docs/Boss-Balance-20261220.md` and `Build/automation_full_1.1.54.log` for the
+changes, sizes and SHA-256 values. The Android preflight gate checks the 1.1.54
+package in local `Dist`.
+
+Previous release: **1.1.53** (`StoreVersion=70`, Android version code 70). It
 closes the 1.1.52 audit points without balance changes: the blink skip path
 (no safe landing: position unchanged, 1.5 s retry, `skipped=no_safe_landing`
 in the trace) has an automation assertion; the boss-volley 0.22 s hit window
@@ -74,8 +97,8 @@ so the tag workflow could not build it and the two queued tag runs
 green (run `50597230237`). Local `Dist` holds the 1.1.53 packages, so the
 `DIST_ARTIFACTS` blocks describe 1.1.53. See `Docs/Release-1.1.53.md`,
 `Docs/Release/v1.1.53/NOTIZEN.md` and `Docs/Boss-Balance-20261220.md` for the
-changes, sizes and SHA-256 values. The Android preflight gate checks the 1.1.53
-package in local `Dist`.
+changes, sizes and SHA-256 values. The branch commits `0d0c7e4`, `8b4ceb9` and
+`12a02b1` are part of 1.1.54, not of tag `v1.1.53`.
 
 Previous release: **1.1.52** (`StoreVersion=69`, Android version code 69,
 tag `v1.1.52` = `2359504b79bcc78c2eba8d778423951976a55ded`, published on
@@ -410,10 +433,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-5DA4DCBBB1B127810D10CB5D77BA6899380496AE39F3AC385D39E3EE05113EFB  479461760  WiesbadenSurvivors2-1.1.53.zip
-D4F9CC85D1D9C30C14F6156276C309821FC777574E1BC1A31D62B9438E745EC4   76152106  WiesbadenSurvivors2-1.1.53-debug-symbols.zip
-D4E1A378C24D2C8B04C2E5305696DA8F981BC3221DC7B2B3AD72244425543553   21828121  WiesbadenSurvivors2-1.1.53-engine-extras.zip
-803AA5452B5DFA72FAFF56A93EAF2FD18C1DBF2E0021C90503E2AACC0325C26F        319  WiesbadenSurvivors2-1.1.53.sha256
+1110AC6A146DEE0928E9842E011AC06486D1346954B0BF5A5218129B38E4B209  479472217  WiesbadenSurvivors2-1.1.54.zip
+8CEF28B136ACC27ECF212B5EAD611ABF62F33DDEB8B9963316A99E50978BCA4E   76193529  WiesbadenSurvivors2-1.1.54-debug-symbols.zip
+BFF5C0129C4D27B3642C0BE5807721FCF0910C04A7E4F96A353CA67ABCA72CA4   21828121  WiesbadenSurvivors2-1.1.54-engine-extras.zip
+78E8EC05B52C97536E7357790DAD608E62BA8D5A16DA50028EF0C9206B9306BE        319  WiesbadenSurvivors2-1.1.54.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
@@ -424,7 +447,7 @@ D4E1A378C24D2C8B04C2E5305696DA8F981BC3221DC7B2B3AD72244425543553   21828121  Wie
   `v1.1.49` on the self-hosted `unreal-5.9` runner `WS2-HP-UE59` (labels
   `unreal-5.9`, `gpu`); the runner went offline during the non-blocking
   artifact upload, so that run concluded `failure` and the workflow artifact
-  is missing. `v1.1.50`, `v1.1.51`, `v1.1.52` and `v1.1.53` were built, verified and published
+  is missing. `v1.1.50`, `v1.1.51`, `v1.1.52`, `v1.1.53` and `v1.1.54` were built, verified and published
   locally because the runner is still offline; their queued tag runs were
   cancelled. A real two-device LAN session has not been exercised in this
   checkout. Do not claim the device session as verified.

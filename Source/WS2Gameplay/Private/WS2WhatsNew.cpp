@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.54"),
+			{
+				TEXT("Update-Speicher: Vor dem Herunterladen prüft das Spiel den freien Speicherplatz und nennt bei zu wenig Platz die benötigte und die verfügbare Größe. Alte Teil-Dateien anderer Pakete werden vorher entfernt; ein eigenes unterbrochenes Paket bleibt für die Fortsetzung erhalten."),
+				TEXT("Wellen-Vorschau auf Touch: Die Vorschaukarte ist 540 statt 520 Design-Pixel breit. Lange Überschriften, Ereignistexte und beide Auftrags-Knöpfe bleiben vollständig in der Karte sichtbar."),
+				TEXT("Nachweise: Der Boss-Balance-Nachweis läuft reproduzierbar mit dem Runner und loggt die Blink-Landungsdistanz; Vorschaukarten-, Text- und Datenprüfungen sind erweitert. Die Balance bleibt gegenüber 1.1.53 unverändert."),
+				TEXT("Android: Versionscode 71; das Update von 1.1.53 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.53"),
 			{
 				TEXT("Boss-Salven in Koop: Ein geschützter Spieler verbraucht den Salvenschuss nicht mehr, bevor ein ungeschützter Partner geprüft wurde; ohne weiteren Treffer wird der Schuss wie bisher verbraucht."),
