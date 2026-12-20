@@ -260,6 +260,7 @@ def run_upload(command: Sequence[str], *, timeout: float,
     started = time.monotonic()
     next_beat = started + interval
     with log_path.open("ab") as log:
+        start = log.tell()
         log.write(("\n===== upload %s =====\n" % time.strftime("%Y-%m-%d %H:%M:%S")).encode("utf-8"))
         log.flush()
         hidden = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
@@ -279,7 +280,8 @@ def run_upload(command: Sequence[str], *, timeout: float,
                 next_beat = now + interval
         process.wait()
     with log_path.open("rb") as log:
-        log.seek(max(0, log_path.stat().st_size - 8192))
+        end = log.seek(0, os.SEEK_END)
+        log.seek(max(start, end - 8192))
         tail = log.read().decode("utf-8", errors="replace")
     return subprocess.CompletedProcess(command, process.returncode, tail, "")
 

@@ -56,7 +56,22 @@ try {
     $temp = Join-Path ([IO.Path]::GetTempPath()) ("ws2delta-" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $temp -Force | Out-Null
     try {
-        Expand-Archive -LiteralPath $zipPath -DestinationPath $temp -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $tempPrefix = $temp.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+        $zipFile = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+        try {
+            foreach ($zipEntry in $zipFile.Entries) {
+                $entryRelative = $zipEntry.FullName -replace '/', '\'
+                if ([string]::IsNullOrWhiteSpace($entryRelative) -or $entryRelative.EndsWith('\')) { continue }
+                if ($entryRelative.StartsWith('\') -or $entryRelative.Contains(":") -or $entryRelative -match '(^|[\\/])\.\.([\\/]|$)') { Stop-Delta "unsafe_path" }
+                $extractPath = [IO.Path]::GetFullPath((Join-Path $temp $entryRelative))
+                if (-not $extractPath.StartsWith($tempPrefix, [StringComparison]::OrdinalIgnoreCase)) { Stop-Delta "path_escape" }
+                New-Item -ItemType Directory -Path (Split-Path -Parent $extractPath) -Force | Out-Null
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zipEntry, $extractPath, $true)
+            }
+        } finally {
+            $zipFile.Dispose()
+        }
         $manifestPath = Join-Path $temp "WS2_DELTA.json"
         if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { Stop-Delta "manifest_missing" }
         $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json

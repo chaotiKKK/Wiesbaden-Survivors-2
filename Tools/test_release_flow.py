@@ -887,6 +887,20 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(sleeps, [5])
 
+    def test_run_upload_reports_only_current_upload_output(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = Path(tmp) / "upload.log"
+            log_path.write_text("HTTP 404: Not Found\n", encoding="utf-8")
+            command = [sys.executable, "-c",
+                       "import sys; print('HTTP 408: Upload body timed out'); sys.exit(1)"]
+            result = release_all.run_upload(command, timeout=30.0, log_path=log_path,
+                                            interval=60.0, echo=lambda _line: None)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("http 404", result.stdout.lower())
+        self.assertIn("timed out", result.stdout.lower())
+
     def test_permanent_error_is_not_retried(self):
         calls, sleeps = [], []
 
