@@ -60,8 +60,13 @@ fixes the wave-5 boss balance gap: `bergbahn` phase 1 uses `rally` instead of
 0.22 s. The deterministic 20-wave campaign proofs win 2/2 again (Bollwerk and
 Petra). It was built, packaged and rehearsed locally on 20 December 2026 with
 `Tools/release_all.py --version 1.1.52 ... --stop-after-sim`
-(`RELEASE_ALL_LOCAL_OK`). Local `Dist` holds the 1.1.52 packages, so the
-`DIST_ARTIFACTS` blocks describe 1.1.52. See `Docs/Release-1.1.52.md`,
+(`RELEASE_ALL_LOCAL_OK`) and was published on 20 December 2026 (07:49:54 CET,
+`published_at=2026-12-20T06:49:54Z`) as public `latest` with nine assets
+through the same draft-first `release_all.py` path; tag `v1.1.52` points to
+`2359504b79bcc78c2eba8d778423951976a55ded`. Runner `WS2-HP-UE59` is offline,
+so the tag workflow could not build it and the queued tag run `50591536741`
+was cancelled. Local `Dist` holds the 1.1.52 packages, so the `DIST_ARTIFACTS`
+blocks describe 1.1.52. See `Docs/Release-1.1.52.md`,
 `Docs/Release/v1.1.52/NOTIZEN.md` and `Docs/Boss-Balance-20261220.md` for the
 changes, sizes and SHA-256 values. The Android preflight gate checks the
 1.1.52 package in local `Dist`.

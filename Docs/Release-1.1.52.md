@@ -94,11 +94,20 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 
 ## Veröffentlichung
 
-Das Release [v1.1.52](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.52)
-(Tag `v1.1.52`) wird lokal über `python Tools/release_all.py --version 1.1.52
---ue-root D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.52 --skip-build
---skip-package --skip-sim` über denselben Draft-first-Pfad veröffentlicht
+1.1.52 ist seit dem 20. Dezember 2026, 07:49:54 MEZ
+(`published_at=2026-12-20T06:49:54Z`), als öffentliches `latest` mit neun Assets
+unter https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.52
+veröffentlicht. Tag `v1.1.52` zeigt auf Commit
+`2359504b79bcc78c2eba8d778423951976a55ded`. Die Veröffentlichung lief lokal
+über `python Tools/release_all.py --version 1.1.52 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.52 --skip-build --skip-package --skip-sim`
 (Draft anlegen, alle Assets hochladen, Größe, SHA-256, Prüfsummen, QR-Alias,
-APK-v2-Signatur und `releases/latest` prüfen, erst dann `--latest` setzen).
-Der Tag-Workflow wartet auf den offline gegangenen Runner `WS2-HP-UE59` und
-wird abgebrochen; gebaut und veröffentlicht wird deshalb lokal.
+APK-v2-Signatur und `releases/latest` prüfen, erst dann `--latest` setzen);
+Log `Build/release_all_1.1.52_publish.log` endet mit
+`RELEASE_ALL_OK  v1.1.52 verified and public (9 assets)`. Die unabhängige
+Nachprüfung `python Tools/release_all.py --version 1.1.52 --verify-only
+--android-out C:/WS2-Android-1.1.52` meldete `RELEASE_ALL_OK  verified
+published release v1.1.52` (`Build/release_all_1.1.52_verify.log`). Der
+Tag-Workflow-Lauf `50591536741` wartete auf den offline gegangenen Runner
+`WS2-HP-UE59` und wurde abgebrochen; gebaut und veröffentlicht wurde deshalb
+lokal. `Python-Tests` auf `2359504` ist grün (Lauf `50591533887`).

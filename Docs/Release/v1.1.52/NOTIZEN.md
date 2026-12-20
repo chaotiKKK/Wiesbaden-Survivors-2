@@ -5,10 +5,10 @@ in der [Fernkampf-Messung vom 19. Dezember](../../Fernkampf-Messung-20261219.md)
 aufgefallen war, und macht die 20-Wellen-Kampagne wieder gewinnbar. Version
 1.1.52, Android-Versionscode 69.
 
-**Veröffentlichung:** 20. Dezember 2026 als öffentliches `latest` mit neun
-Assets unter
+**Veröffentlichung:** 20. Dezember 2026, 07:49:54 MEZ, öffentliches `latest` mit
+neun Assets unter
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.52
-(Tag `v1.1.52`).
+(Tag `v1.1.52`, Commit `2359504b79bcc78c2eba8d778423951976a55ded`).
 
 ## Das ist neu
 
@@ -62,11 +62,11 @@ https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.52
   `check_android_release.py --version 1.1.52` `ANDROID_ARTIFACT_OK 1.1.52
   arm64-v8a 323299851
   D954DA40AE2E670CCF3D2D8B9573D3D1918BF437A5702260066043FBB7FDDFFA`.
-- **Veröffentlichung:** Lokal über den Draft-first-Pfad von
-  `Tools/release_all.py` veröffentlicht (Draft, Assets, SHA-256, QR-Alias,
-  APK-v2-Signatur und `releases/latest` geprüft, dann `--latest`); der
-  wartende Tag-Lauf auf dem offline gegangenen Runner `WS2-HP-UE59` wird
-  abgebrochen.
+- **Veröffentlichung:** `RELEASE_ALL_OK  v1.1.52 verified and public (9 assets)`
+  (`Build/release_all_1.1.52_publish.log`) und `RELEASE_ALL_OK  verified
+  published release v1.1.52` (`Build/release_all_1.1.52_verify.log`); der
+  wartende Tag-Lauf `50591536741` wurde abgebrochen, `Python-Tests` auf dem
+  Commit `2359504` ist grün (Lauf `50591533887`).
 
 Alle Größen und SHA-256-Werte stehen in
 [Docs/Release-1.1.52.md](../../Release-1.1.52.md).

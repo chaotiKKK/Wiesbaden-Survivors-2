@@ -57,7 +57,12 @@ deterministischen 20-Wellen-Proofs gewinnen wieder 2/2 (Bollwerk/ranged Seed
 --android-out C:/WS2-Android-1.1.52 --sim-work D:/WS2-Update-Sim-1.1.52
 --zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim` endete mit Exit 0 und
 `RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Windows-Paket und
-Android-APK sind bestanden. Alle Größen und SHA-256-Werte stehen in
+Android-APK sind bestanden. Das Release
+[v1.1.52](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.52)
+ist seit 20. Dezember 2026, 07:49:54 MEZ, öffentliches `latest` mit neun Assets;
+da der Runner `WS2-HP-UE59` offline ist, wurde es lokal über denselben
+Draft-first-Pfad von `release_all.py` mit vollständiger Prüfung vor `--latest`
+veröffentlicht. Alle Größen und SHA-256-Werte stehen in
 [Docs/Release-1.1.52.md](Docs/Release-1.1.52.md):
 
 | Asset | Bytes | SHA-256 |

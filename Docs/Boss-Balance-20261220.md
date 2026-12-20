@@ -1,7 +1,7 @@
 # Boss-Balance Welle 5 – 20. Dezember 2026
 
-Stand: 20. Dezember 2026, Arbeitsstand für Version 1.1.52 (Version und
-Android-Code 69). Die offene Lücke aus
+Stand: 20. Dezember 2026, Version 1.1.52 (veröffentlicht, Android-Code 69).
+Die offene Lücke aus
 [Fernkampf-Messung 19. Dezember 2026](Fernkampf-Messung-20261219.md) ist
 behoben: Die 20-Wellen-Kampagnenproofs gewinnen wieder **2/2**.
 
