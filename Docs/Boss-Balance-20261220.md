@@ -1,7 +1,8 @@
 # Boss-Balance Welle 5 – 20. Dezember 2026
 
-Stand: 20. Dezember 2026, Version 1.1.52 (veröffentlicht, Android-Code 69).
-Die offene Lücke aus
+Stand: 20. Dezember 2026. Der Fix ist seit Version 1.1.52 veröffentlicht;
+Version 1.1.53 (Android-Code 70) ergänzt die Tests für Skip-Pfad und
+Trefferfenster sowie die Koop-Nachbesserung. Die offene Lücke aus
 [Fernkampf-Messung 19. Dezember 2026](Fernkampf-Messung-20261219.md) ist
 behoben: Die 20-Wellen-Kampagnenproofs gewinnen wieder **2/2**.
 
@@ -51,7 +52,10 @@ Auf dem Stand nach 1.1.51 endeten die beiden deterministischen
 
 Die Tests in `Source/WS2Gameplay/Private/WS2BossPhaseAbilitiesTest.cpp`
 prüfen die Kandidatenwinkel und die Mindestdistanz, einen Eck-Blink mit
-sicherem Ausweichkandidaten sowie den Salven-Trefferschutz. Die Zahl der
+sicherem Ausweichkandidaten sowie den Salven-Trefferschutz. In 1.1.53 kommen
+Assertions für den Blink-Skip-Pfad, das Ablaufen des 0,22-s-Fensters auf der
+Projektuhr, den Nicht-Salven-Kontrollschuss und die Koop-Reihenfolge hinzu
+(s. Abschnitt „Tests und Nachbesserungen in 1.1.53“). Die Zahl der
 Automatisierungstests bleibt 177 (die Assertions wurden in bestehende Tests
 eingefügt).
 
@@ -60,7 +64,7 @@ eingefügt).
 Gleiche Seeds, Strategien und Schalter wie in der Ausgangsmessung; je ein
 sauberer Einzellauf pro Trace, Logs und Traces unter
 `Build/boss-balance-20261220/` (`r_bollwerk_81201.*`, `s_petra_2026.*`,
-Auswertung `analysis.txt`).
+Auswertung `analysis_1.1.53.txt`; die Werte sind identisch mit 1.1.52).
 
 | Lauf | Ergebnis | Bergbahn Phase 2/3 (s) | Kills / Level / Material | Welle-5-Schaden | End-HP / Endzeit |
 |---|---|---|---|---|---|
@@ -82,15 +86,49 @@ Auswertung `analysis.txt`).
 
 ## Prüfungen
 
-| Prüfung | Ergebnis |
+| Prüfung (Stand 1.1.53) | Ergebnis |
 |---|---|
-| Editor-Build (`WiesbadenSurvivors2Editor Win64 Development`) | **Succeeded**, Exit 0 (`Build/boss-balance-20261220/editor_build.log`) |
-| Automation `Automation RunTests WS2` | **177/177 Success**, 0 Fehlschläge, Exit 0 (`Build/boss-balance-20261220/automation_full.log`) |
-| Automatisierung `WS2.Combat.Boss` | 7/7 Success (`Build/boss-balance-20261220/automation_boss.log`) |
-| `python Tools/check_cpp_balance.py` | `balanced` (`Build/boss-balance-20261220/check_cpp_balance.log`) |
-| `python Tools/check_wave_balance.py` | Exit 0, PASS (`Build/boss-balance-20261220/check_wave_balance.log`) |
-| `python Tools/check_progression.py` | Exit 0 (`Build/boss-balance-20261220/check_progression.log`) |
+| Editor-Build (`WiesbadenSurvivors2Editor Win64 Development`) | **Succeeded**, Exit 0 (`Build/boss-balance-20261220/editor_build_1.1.53.log`) |
+| Automation `Automation RunTests WS2` | **177/177 Success**, 0 Fehlschläge, Exit 0 (`Build/boss-balance-20261220/automation_full_1.1.53.log`) |
+| Automatisierung `WS2.Combat.Boss` | 7/7 Success (`Build/boss-balance-20261220/automation_boss_1.1.53.log`) |
+| `python Tools/check_cpp_balance.py` | `balanced`, Exit 0 |
+| `python Tools/check_wave_balance.py` | Exit 0, PASS |
+| `python Tools/check_progression.py` | Exit 0 |
 | 20-Wellen-Kampagnenproofs | **2/2 Victory W20** (Bollwerk und Petra, s. oben) |
+
+## Tests und Nachbesserungen in 1.1.53
+
+- **Blink-Skip-Pfad (`WS2.Combat.Boss.PhaseAbilities`):** In einer
+  320 × 320 großen Testarena steht der Spieler in der Mitte; alle zwölf
+  Landekandidaten werden in die Arena-Mitte nahe am Spieler geclampt und sind
+  damit unsicher. Die Assertions prüfen: Bossposition unverändert,
+  `BossAbilityTimer == BlinkRetryDelay` (1,5 s), kein neuer Cast und
+  `skipped=no_safe_landing` mit `ability=blink` im Trace. Für die Trace-Prüfung
+  kopiert der Test-Hook `WS2PackageTrace::GCaptureLines` jede Zeile von
+  `WS2PackageTrace::Write` mit; danach wird die Arena wiederhergestellt
+  (`Arena->Configure(OriginalArenaDef)`).
+- **0,22-s-Trefferfenster auf der Projektuhr:** Der Salven-Schutz nutzt nicht
+  mehr `GetWorld()->GetTimeSeconds()`, sondern `BossVolleyClock`, die nur in
+  `UpdateEnemyProjectiles(Dt)` um `max(0, Dt)` voranschreitet und in `ClearAll`
+  zurückgesetzt wird. Das Fenster pausiert damit mit dem Spiel und ist ohne
+  Schreiben in privaten Zustand testbar: Drei Salvenschüsse im selben Frame
+  treffen nur einmal (15 Schaden). Ein weiterer Schuss bei +0,10 s nach dem
+  Treffer wird blockiert und verbraucht. Nach `UpdateEnemyProjectiles(0,15)`
+  (Uhr bei +0,25 s nach dem Treffer) trifft der nächste Salvenschuss wieder.
+- **Nicht-Salven-Kontrollschuss:** Zwei gewöhnliche Schüsse (`bBossVolley =
+  false`), die im selben Frame überlappen, treffen beide (30 Schaden).
+- **Koop-Reihenfolge:** Zwei Spieler überlappen am selben Punkt. Zwei
+  Salvenschüsse im selben Frame: Spieler A (zuerst in der Liste) nimmt den
+  ersten Treffer und ist danach geschützt; beim zweiten Schuss wird A
+  übersprungen und Partner B getroffen. Beide nehmen je einen Treffer, der
+  Schuss wird also nicht vor der Prüfung des ungeschützten Partners
+  verbraucht. Ohne weiteren Treffer bleibt es beim bisherigen Verbrauch.
+- **Aufräumen und Tabelle:** `RemovePlayer`/`PrunePlayers` entfernen
+  `BossVolleyNextHitAt`-Einträge ausgeschiedener Spieler (aus 1.1.52-Nachbesserung,
+  jetzt Teil von 1.1.53). `BlinkCandidateDegrees` nutzt die Tabelle
+  `BlinkCandidateTable[12]` statt eines Switch mit stillem Default;
+  Indizes außerhalb des Bereichs liefern weiter 0. Die Konstante
+  `BossVolleyHitGuard = 0,22 s` wird im Test mitgeprüft.
 
 ## Grenzen
 
@@ -99,13 +137,9 @@ Auswertung `analysis.txt`).
   stehen weiter aus.
 - `bulwark` bleibt bei anderen Bossen unverändert; ob es dort in
   Hand-Situationen zu stark wirkt, ist nicht gemessen.
-- **Nachbesserung nach Veröffentlichung:** Ein Nachfolge-Commit nach `f98e350`
-  (nicht Teil des Tags `v1.1.52`) prüft bei einem Boss-Salvenschuss zuerst
-  alle überlappenden Spieler: Ein noch geschützter Spieler wird übersprungen,
-  damit ein ungeschützter Koop-Partner im selben Frame getroffen werden kann;
-  wurde niemand getroffen, wird der Schuss wie bisher verbraucht (der
-  Einzelspieler-Fall bleibt identisch). Außerdem entfernt
-  `RemovePlayer`/`PrunePlayers` die Sperrkarte für ausgeschiedene Spieler. Dazu
-  kommt ein Kontrolltest, dass gewöhnliche Schüsse im selben Frame weiterhin
-  beide treffen; Editor-Build Succeeded, `WS2.Combat.Boss` 7/7 Success
-  (`Build/boss-balance-20261220/automation_boss4.log`).
+- **Koop-Nachbesserung und Tests:** Die Nachbesserung aus Commit `95f6927`
+  (geschützter Spieler verbraucht den Schuss nicht vor Prüfung eines
+  ungeschützten Partners; `BossVolleyNextHitAt` wird bei `RemovePlayer` und
+  `PrunePlayers` aufgeräumt) ist ab 1.1.53 enthalten und durch die Tests oben
+  abgedeckt. Der Einzelspieler-Fall bleibt identisch: Ohne weiteren Treffer wird
+  der Schuss wie bisher verbraucht.

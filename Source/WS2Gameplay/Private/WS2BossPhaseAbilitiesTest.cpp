@@ -11,6 +11,7 @@
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2PlayerPawn.h"
+#include "WS2PackageTrace.h"
 
 namespace
 {
@@ -143,10 +144,14 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 			WS2BossAbilities::BlinkCandidateDegrees(1, 0) == 90.f &&
 			WS2BossAbilities::BlinkCandidateDegrees(1, 1) == -90.f &&
 			WS2BossAbilities::BlinkCandidateDegrees(1, 6) == 180.f &&
-			WS2BossAbilities::BlinkCandidateDegrees(-1, 0) == -90.f);
+			WS2BossAbilities::BlinkCandidateDegrees(-1, 0) == -90.f &&
+			WS2BossAbilities::BlinkCandidateDegrees(1, 11) == 0.f &&
+			WS2BossAbilities::BlinkCandidateDegrees(1, WS2BossAbilities::BlinkCandidateCount) == 0.f &&
+			Nearly(WS2BossAbilities::BossVolleyHitGuard, 0.22f, 0.0001f));
 	}
 
 	Arena->Blocks.Reset();
+	const WS2::FArenaDef OriginalArenaDef = Arena->GetDef();
 	const FVector2D Center = Arena->GetCenter();
 	const auto PlacePlayerInArena = [Arena, Player](const FVector2D& ArenaPos)
 	{
@@ -352,8 +357,57 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	// Blink with no safe landing: in a tiny arena every candidate is clamped
+	// near the player, so the boss stays in place, retries after 1.5 s and
+	// writes the skip marker to the trace.
+	{
+		const int32 Slot = SpawnBossAtPhase(*Nerobahn, 0);
+		if (TestTrue(TEXT("skip blink boss spawned"), Crowd->Enemies.IsValidIndex(Slot)))
+		{
+			WS2::FArenaDef TinyDef;
+			TinyDef.Id = TEXT("kurpark");
+			TinyDef.W = 320.f;
+			TinyDef.H = 320.f;
+			Arena->Configure(TinyDef);
+			Arena->Blocks.Reset();
+			PlacePlayerInArena(FVector2D(160.f, 160.f));
+			AWS2Crowd::FEnemy& Enemy = Crowd->Enemies[Slot];
+			Enemy.Pos = FVector2D(300.f, 160.f);
+			Enemy.Vel = FVector2D::ZeroVector;
+			PrepareCast(Slot, 0.05f);
+			const int32 CastsBefore = CurrentCasts();
+			const FVector2D OldPos = Enemy.Pos;
+			const FVector2D PlayerPos = Player->GetArenaPos();
+			TestTrue(TEXT("skip test player stands in the tiny arena center"),
+				Nearly(static_cast<float>(PlayerPos.X), 160.f, 1.f) &&
+				Nearly(static_cast<float>(PlayerPos.Y), 160.f, 1.f));
+			TArray<FString> Captured;
+			WS2PackageTrace::GCaptureLines = &Captured;
+			Crowd->UpdateBoss(Enemy, Slot, 0.01f, PlayerPos);
+			WS2PackageTrace::GCaptureLines = nullptr;
+			TestTrue(TEXT("unsafe blink leaves the boss position unchanged"),
+				Nearly(static_cast<float>(FVector2D::Distance(Enemy.Pos, OldPos)), 0.f, 0.01f));
+			TestTrue(TEXT("unsafe blink retries after BlinkRetryDelay"),
+				Nearly(Enemy.BossAbilityTimer, WS2BossAbilities::BlinkRetryDelay, 0.001f));
+			TestEqual(TEXT("unsafe blink is not counted as an ability cast"), CurrentCasts(), CastsBefore);
+			const bool bSkipTraced = Captured.ContainsByPredicate([](const FString& Line)
+				{ return Line.Contains(TEXT("ability=blink")) && Line.Contains(TEXT("skipped=no_safe_landing")); });
+			TestTrue(TEXT("unsafe blink writes skipped=no_safe_landing to the trace"), bSkipTraced);
+			if (!bSkipTraced)
+			{
+				for (const FString& Line : Captured)
+				{
+					AddInfo(Line);
+				}
+			}
+			Arena->Configure(OriginalArenaDef);
+			Arena->Blocks.Reset();
+		}
+	}
+
 	// Boss volley burst guard: several fan shots hitting in the same frame deal
-	// one hit only, and the guard opens again after its window.
+	// one hit only; the 0.22 s window runs on the projectile clock advanced by
+	// UpdateEnemyProjectiles, which blocks at +0.10 s and opens again by +0.25 s.
 	{
 		Crowd->ResetForRun();
 		PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
@@ -374,13 +428,22 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("simultaneous boss volley shots deal one hit only"),
 			Nearly(Before - Player->Hp, 15.f, 0.1f) && Crowd->EnemyProjectiles.IsEmpty());
 
-		// The test world clock stays static, so reopen the window directly.
-		Crowd->BossVolleyNextHitAt.FindOrAdd(TWeakObjectPtr<AWS2PlayerPawn>(Player)) = -1.0;
+		// 0.10 s after the hit: the next volley shot is still blocked and consumed.
+		const float HpAfterFirstVolley = Player->Hp;
+		Crowd->FireEnemyShot(PlayerPos + FVector2D(-30.f, 0.f), FVector2D(1.f, 0.f),
+			300.f, 10.f, FLinearColor::White, 9.f, false, true);
+		Crowd->UpdateEnemyProjectiles(0.1f);
+		TestTrue(TEXT("boss volley guard blocks inside the 0.22 s window"),
+			Nearly(HpAfterFirstVolley - Player->Hp, 0.f, 0.001f) && Crowd->EnemyProjectiles.IsEmpty());
+
+		// Advance the projectile clock to 0.45 s (0.25 s after the hit); the next
+		// volley shot lands again without writing any guard state.
+		Crowd->UpdateEnemyProjectiles(0.15f);
 		Crowd->FireEnemyShot(PlayerPos + FVector2D(-30.f, 0.f), FVector2D(1.f, 0.f),
 			300.f, 10.f, FLinearColor::White, 9.f, false, true);
 		const float BeforeSecond = Player->Hp;
 		Crowd->UpdateEnemyProjectiles(0.2f);
-		TestTrue(TEXT("boss volley hits again after the guard window"),
+		TestTrue(TEXT("boss volley hits again after the guard window elapsed"),
 			Nearly(BeforeSecond - Player->Hp, 15.f, 0.1f));
 
 		// Control: ordinary shots are not affected by the boss-volley guard and
@@ -403,6 +466,47 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 		Crowd->UpdateEnemyProjectiles(0.2f);
 		TestTrue(TEXT("ordinary shots in the same frame both hit"),
 			Nearly(BeforeControl - Player->Hp, 30.f, 0.1f));
+	}
+
+	// Co-op order: a guarded player must not consume the volley shot before an
+	// unguarded partner overlapping in the same frame is checked.
+	{
+		Crowd->ResetForRun();
+		PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
+		AWS2PlayerPawn* Partner = World->SpawnActor<AWS2PlayerPawn>();
+		if (TestNotNull(TEXT("co-op partner pawn"), Partner))
+		{
+			const FVector2D WorldPos = Arena->ArenaToWorld(Center + FVector2D(300.f, 0.f));
+			Partner->SetActorLocation(FVector(WorldPos.X, WorldPos.Y, 42.0));
+			for (AWS2PlayerPawn* Member : {Player, Partner})
+			{
+				Member->MaxHp = 1000.f;
+				Member->Hp = 1000.f;
+				Member->Armor = 0.f;
+				Member->DodgePct = 0.f;
+				Member->bDown = false;
+				Member->bInvulnerable = false;
+			}
+			Crowd->AddPlayer(Partner);
+			const FVector2D PlayerPos = Player->GetArenaPos();
+			const FVector2D PartnerPos = Partner->GetArenaPos();
+			TestTrue(TEXT("co-op partner stands at the shared hit point"),
+				Nearly(static_cast<float>(FVector2D::Distance(PlayerPos, PartnerPos)), 0.f, 1.f));
+			for (int32 ShotIndex = 0; ShotIndex < 2; ++ShotIndex)
+			{
+				Crowd->FireEnemyShot(PlayerPos + FVector2D(-40.f - ShotIndex * 6.f, 0.f), FVector2D(1.f, 0.f),
+					300.f, 10.f, FLinearColor::White, 9.f, false, true);
+			}
+			const float PlayerBefore = Player->Hp;
+			const float PartnerBefore = Partner->Hp;
+			Crowd->UpdateEnemyProjectiles(0.2f);
+			TestTrue(TEXT("first volley shot hits the first player"),
+				Nearly(PlayerBefore - Player->Hp, 15.f, 0.1f));
+			TestTrue(TEXT("guarded first player does not consume the shot before the unguarded partner"),
+				Nearly(PartnerBefore - Partner->Hp, 15.f, 0.1f) && Crowd->EnemyProjectiles.IsEmpty());
+			Crowd->RemovePlayer(Partner);
+			World->DestroyActor(Partner);
+		}
 	}
 
 	// Rally: nearby adds gain a visible haste buff and move faster; a far add

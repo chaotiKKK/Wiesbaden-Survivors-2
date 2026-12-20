@@ -891,8 +891,10 @@ private:
 
 	int32 NextShooterSerial = 0;
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, FMeleeCadence> ShooterCadences;
-	/** Per player: earliest world time a boss volley projectile may hit again. */
+	/** Per player: earliest projectile clock time a boss volley projectile may hit again. */
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> BossVolleyNextHitAt;
+	/** Advances only in UpdateEnemyProjectiles, so the volley window is testable and pauses with the game. */
+	double BossVolleyClock = 0.0;
 	TSet<int32> TracedShooterCueSerials;
 	TSet<int32> TracedMortarCueSerials;
 	bool bShooterCaptureTaken = false;

@@ -11,9 +11,16 @@
 
 namespace WS2PackageTrace
 {
+	/** Test hook: when set, every trace line is copied here before the file write. */
+	inline TArray<FString>* GCaptureLines = nullptr;
+
 	/** Appends one acceptance line to the path passed with -ws2trace=<file>. */
 	inline void Write(const FString& Line)
 	{
+		if (GCaptureLines)
+		{
+			GCaptureLines->Add(Line);
+		}
 		FString Path;
 		if (!FParse::Value(FCommandLine::Get(), TEXT("ws2trace="), Path) || Path.IsEmpty())
 		{

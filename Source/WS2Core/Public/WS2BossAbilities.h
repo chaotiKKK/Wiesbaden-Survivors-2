@@ -172,24 +172,20 @@ namespace WS2BossAbilities
 	 */
 	inline constexpr int32 BlinkCandidateCount = 12;
 
+	/** Candidate order: flanks first, then rotate inward; 180 and 0 are side-independent. */
+	inline constexpr float BlinkCandidateTable[BlinkCandidateCount] = {
+		90.f, -90.f, 120.f, -120.f, 60.f, -60.f,
+		180.f, 150.f, -150.f, 30.f, -30.f, 0.f
+	};
+
 	inline float BlinkCandidateDegrees(int32 Side, int32 CandidateIndex)
 	{
-		const float S = Side >= 0 ? 1.f : -1.f;
-		switch (CandidateIndex)
+		if (CandidateIndex < 0 || CandidateIndex >= BlinkCandidateCount)
 		{
-		case 0: return 90.f * S;
-		case 1: return -90.f * S;
-		case 2: return 120.f * S;
-		case 3: return -120.f * S;
-		case 4: return 60.f * S;
-		case 5: return -60.f * S;
-		case 6: return 180.f;
-		case 7: return 150.f * S;
-		case 8: return -150.f * S;
-		case 9: return 30.f * S;
-		case 10: return -30.f * S;
-		default: return 0.f;
+			return 0.f;
 		}
+		const float Angle = BlinkCandidateTable[CandidateIndex];
+		return (Angle == 180.f || Angle == 0.f) ? Angle : Angle * (Side >= 0 ? 1.f : -1.f);
 	}
 
 	/** Landing point at Distance from the player, rotated from the boss-to-player line. */

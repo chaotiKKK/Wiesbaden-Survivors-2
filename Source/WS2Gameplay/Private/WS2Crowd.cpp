@@ -2825,6 +2825,7 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 	ExpiredPickupCredits.Reset();
 	UnattributedExpiredPickupCredits = 0;
 	BossVolleyNextHitAt.Reset();
+	BossVolleyClock = 0.0;
 	AliveCount = 0;
 	MeleeCadences.Reset();
 	MeleeCues.Reset();
@@ -4868,6 +4869,8 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 		return;
 	}
 	const FVector2D Extent = Arena->GetExtent();
+	BossVolleyClock += FMath::Max(0.f, Dt);
+	const double Now = BossVolleyClock;
 
 	for (int32 Index = EnemyProjectiles.Num() - 1; Index >= 0; --Index)
 	{
@@ -4904,7 +4907,6 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 					{
 						// A whole fan spawning at close range must not stack in one frame:
 						// one volley hit per player, then a short guard before the next.
-						const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 						double& NextHitAt = BossVolleyNextHitAt.FindOrAdd(TWeakObjectPtr<AWS2PlayerPawn>(Target));
 						if (Now < NextHitAt)
 						{
