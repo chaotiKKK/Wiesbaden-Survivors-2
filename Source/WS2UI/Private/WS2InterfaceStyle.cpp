@@ -363,6 +363,21 @@ int32 WS2InterfaceStyle::TextPercent()
 
 bool WS2InterfaceStyle::LowVisionEnabled()
 {
+#if !UE_BUILD_SHIPPING
+	static const bool bProof = []()
+	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2lowvisionproof")))
+		{
+			UE_LOG(LogTemp, Display, TEXT("WS2 LOW VISION PROOF active=1 (not saved)"));
+			return true;
+		}
+		return false;
+	}();
+	if (bProof)
+	{
+		return true;
+	}
+#endif
 	return LowVisionPreference();
 }
 
@@ -379,6 +394,21 @@ void WS2InterfaceStyle::SetLowVisionEnabled(bool bEnabled)
 
 bool WS2InterfaceStyle::HighContrastEnabled()
 {
+#if !UE_BUILD_SHIPPING
+	static const bool bProof = []()
+	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2highcontrastproof")))
+		{
+			UE_LOG(LogTemp, Display, TEXT("WS2 HIGH CONTRAST PROOF active=1 (not saved)"));
+			return true;
+		}
+		return false;
+	}();
+	if (bProof)
+	{
+		return true;
+	}
+#endif
 	return HighContrastPreference();
 }
 
@@ -420,6 +450,21 @@ void WS2InterfaceStyle::ResetPreferences()
 
 bool WS2InterfaceStyle::ReduceFlashEnabled()
 {
+#if !UE_BUILD_SHIPPING
+	static const bool bProof = []()
+	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2reduceflashproof")))
+		{
+			UE_LOG(LogTemp, Display, TEXT("WS2 REDUCE FLASH PROOF active=1 (not saved)"));
+			return true;
+		}
+		return false;
+	}();
+	if (bProof)
+	{
+		return true;
+	}
+#endif
 	return ReduceFlashPreference();
 }
 

@@ -105,6 +105,27 @@ class AndroidUpdateInstallContractTest(unittest.TestCase):
         self.assertIn('"UPDATE ÖFFNEN"', service)
         self.assertIn('"UPDATE INSTALLIEREN"', service)
 
+    def test_android_update_download_needs_an_explicit_tap(self) -> None:
+        service = SERVICE.read_text(encoding="utf-8")
+        consent = (ROOT / "Source/WS2Gameplay/Private/WS2UpdateConsent.h").read_text(encoding="utf-8")
+        self.assertIn('"HERUNTERLADEN"', service)
+        self.assertIn("WS2UpdateConsent::CanAutoStart", service)
+        self.assertIn("WS2UpdateConsent::SelectAction", service)
+        self.assertIn("WS2UpdateConsent::PendingLabel", service)
+        self.assertIn("WS2 UPDATE download waiting reason=consent", service)
+        self.assertIn("Download über WLAN empfohlen.", consent)
+
+    def test_brandmauer_banner_uses_the_dynamic_action_label(self) -> None:
+        screen = (ROOT / "Source/WS2Gameplay/Private/WS2BrandmauerScreen.cpp").read_text(encoding="utf-8")
+        header = (ROOT / "Source/WS2Gameplay/Public/WS2BrandmauerScreen.h").read_text(encoding="utf-8")
+        controller = (ROOT / "Source/WS2Gameplay/Private/WS2PlayerController.cpp").read_text(encoding="utf-8")
+        self.assertNotIn('BannerButton(TEXT("UPDATE ÖFFNEN")', screen)
+        self.assertIn("BannerButton(UpdateActionLabel, OpenAction, true)", screen)
+        self.assertIn("UpdateActionLabel(UpdateActions.ActionLabel)", screen)
+        self.assertIn("TAttribute<FText> ActionLabel;", header)
+        self.assertIn("UpdateActions.ActionLabel = TAttribute<FText>::CreateLambda", controller)
+        self.assertIn("Service->GetActionLabel()", controller)
+
     def test_release_gate_starts_with_the_next_version_and_can_be_overridden(self) -> None:
         source = (ROOT / "Tools/check_android_release.py").read_text(encoding="utf-8")
         self.assertIn("package_android.installer_required(version, args.require_installer)", source)

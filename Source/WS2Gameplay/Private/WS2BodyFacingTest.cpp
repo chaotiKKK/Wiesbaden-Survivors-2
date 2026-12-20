@@ -22,25 +22,42 @@ bool FWS2BodyFacingTest::RunTest(const FString& Parameters)
 	}
 	WS2::FDatabase::Get().EnsureLoaded();
 
-	// Enemy retargeting and firing can change weapon aim without turning the body.
+	// The visible weapon follows the live aim instead of a stale shot vector,
+	// and a standing hero squares up toward the enemies he is tracking.
 	Pawn->AimDir = FVector2D(-1.0, 0.0);
 	Pawn->WeaponFireView.Direction = FVector2D(0.0, -1.0);
 	Pawn->WeaponFireView.WeaponId = FName(TEXT("pistol"));
 	Pawn->WeaponFireView.FiredAt = 0.f;
 	Pawn->UpdateBodyPresentation(0.05f, false, false);
-	TestTrue(TEXT("stationary body ignores enemy aim"), Pawn->BodyFacingDirection().Equals(FVector2D(1.0, 0.0), 0.01));
-	TestTrue(TEXT("firing direction remains independent"),
-		Pawn->ResolveWeaponFacing(TEXT("pistol"), 0.f).Equals(FVector2D(0.0, -1.0), 0.01));
+	TestTrue(TEXT("standing body starts turning toward the live aim"),
+		FMath::Abs(FMath::FindDeltaAngleDegrees(0.f, Pawn->BodyFacingYaw)) > 1.f
+		&& FMath::Abs(FMath::FindDeltaAngleDegrees(0.f, Pawn->BodyFacingYaw)) < 179.f);
+	TestTrue(TEXT("weapon aims along the live aim, not the stale shot direction"),
+		Pawn->ResolveWeaponFacing(TEXT("pistol"), 0.f).Equals(FVector2D(-1.0, 0.0), 0.01));
+	for (int32 Step = 0; Step < 8; ++Step) { Pawn->UpdateBodyPresentation(0.1f, false, false); }
+	TestTrue(TEXT("standing body settles facing the live aim"),
+		Pawn->BodyFacingDirection().Equals(FVector2D(-1.0, 0.0), 0.01));
 
-	// Actual movement changes the desired yaw, while presentation turns smoothly.
+	// Actual movement takes over the desired yaw, while presentation turns smoothly.
+	Pawn->BodyFacingYaw = 0.f;
+	Pawn->AimDir = FVector2D(-1.0, 0.0);
 	Pawn->ApplyMovementStep(0.1f, FVector2D(0.0, 1.0));
 	Pawn->UpdateBodyPresentation(0.1f, false, false);
 	TestTrue(TEXT("turn is neither instant nor stationary"), Pawn->BodyFacingYaw > 1.f && Pawn->BodyFacingYaw < 89.f);
-	for (int32 Step = 0; Step < 4; ++Step) { Pawn->UpdateBodyPresentation(0.1f, false, false); }
+	for (int32 Step = 0; Step < 4; ++Step)
+	{
+		Pawn->ApplyMovementStep(0.1f, FVector2D(0.0, 1.0));
+		Pawn->UpdateBodyPresentation(0.1f, false, false);
+	}
 	TestTrue(TEXT("body settles facing actual movement"), Pawn->BodyFacingDirection().Equals(FVector2D(0.0, 1.0), 0.01));
 	Pawn->AimDir = FVector2D(1.0, 0.0);
 	Pawn->UpdateBodyPresentation(0.1f, false, false);
-	TestTrue(TEXT("stopping retains movement facing despite retargeting"), Pawn->BodyFacingDirection().Equals(FVector2D(0.0, 1.0), 0.01));
+	TestTrue(TEXT("stopping starts turning the body toward the new aim"),
+		FMath::Abs(FMath::FindDeltaAngleDegrees(0.f, Pawn->BodyFacingYaw)) > 1.f
+		&& FMath::Abs(FMath::FindDeltaAngleDegrees(0.f, Pawn->BodyFacingYaw)) < 89.f);
+	for (int32 Step = 0; Step < 8; ++Step) { Pawn->UpdateBodyPresentation(0.1f, false, false); }
+	TestTrue(TEXT("idle hero faces the enemy he is aiming at"),
+		Pawn->BodyFacingDirection().Equals(FVector2D(1.0, 0.0), 0.01));
 
 	// An attempted move into the boundary is not actual movement and must not
 	// overwrite the last direction.

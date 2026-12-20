@@ -241,8 +241,14 @@ void UWS2WaveDirector::PreviewWave(int32 InWave, WS2ArenaEvents::EWaveEvent& Out
 		FParse::Value(FCommandLine::Get(), TEXT("ws2arenaevents="), Value);
 		return Value;
 	}();
+	static const bool bStageOneProof = []()
+	{
+		FString ProofMode;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2proof="), ProofMode)
+			&& ProofMode.Equals(TEXT("stageone"), ESearchCase::IgnoreCase);
+	}();
 	const bool bEventsAllowed = !bAllTypes && !bOutBossWave && ArenaEventsOverride != 0
-		&& ((!bShortRun || bEndless) || ArenaEventsOverride == 1);
+		&& ((!bShortRun || bEndless) || ArenaEventsOverride == 1 || bStageOneProof);
 	if (!bEventsAllowed)
 	{
 		return;
@@ -339,8 +345,14 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 		FParse::Value(FCommandLine::Get(), TEXT("ws2arenaevents="), Value);
 		return Value;
 	}();
+	static const bool bStageOneProof = []()
+	{
+		FString ProofMode;
+		return FParse::Value(FCommandLine::Get(), TEXT("ws2proof="), ProofMode)
+			&& ProofMode.Equals(TEXT("stageone"), ESearchCase::IgnoreCase);
+	}();
 	const bool bEventsAllowed = !bAllTypes && !bBossWave && ArenaEventsOverride != 0
-		&& ((!bShortRun || bEndless) || ArenaEventsOverride == 1);
+		&& ((!bShortRun || bEndless) || ArenaEventsOverride == 1 || bStageOneProof);
 	const int32 EventSeed = GameMode ? GameMode->GetRunSeed() : 0;
 	const FString StartWaveArenaId = GameMode && GameMode->GetArena() ? GameMode->GetArena()->GetDef().Id : FString(TEXT("kurpark"));
 	ActiveWaveEvent = bEventsAllowed

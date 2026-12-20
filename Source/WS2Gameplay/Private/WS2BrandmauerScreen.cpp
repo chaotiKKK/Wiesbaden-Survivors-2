@@ -546,7 +546,7 @@ namespace
 	}
 
 	/** Compact update action that still meets the 1600x900 title's touch scale. */
-	TSharedRef<SWidget> BannerButton(const FString& Label, FSimpleDelegate Action, bool bPrimary)
+	TSharedRef<SWidget> BannerButton(const TAttribute<FText>& Label, FSimpleDelegate Action, bool bPrimary)
 	{
 		return SNew(SBox).MinDesiredHeight(36.f)
 			[
@@ -562,7 +562,16 @@ namespace
 					return FReply::Handled();
 				})
 				[
-					Text(Label, 12.f, bPrimary ? BrandInk : BrandText, true)
+					SNew(STextBlock)
+					.Text_Lambda([Label]
+					{
+						const FText Value = Label.Get(FText::GetEmpty());
+						return Value.IsEmpty() ? FText::FromString(TEXT("UPDATE ÖFFNEN")) : Value;
+					})
+					.Font(FontFor(12.f, true))
+					.ColorAndOpacity(bPrimary ? BrandInk : BrandText)
+					.ShadowOffset(FVector2D(0.0, 2.0))
+					.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.72f))
 				]
 			];
 	}
@@ -571,7 +580,7 @@ namespace
 	{
 	public:
 		SLATE_BEGIN_ARGS(SBrandmauerScreen)
-			: _OnStart(), _OnQuit(), _UpdateVisibility(), _UpdateLabel(), _OnOpenUpdate(), _OnDismissUpdate()
+			: _OnStart(), _OnQuit(), _UpdateVisibility(), _UpdateLabel(), _UpdateActionLabel(), _OnOpenUpdate(), _OnDismissUpdate()
 		{}
 			SLATE_EVENT(FSimpleDelegate, OnStart)
 			SLATE_EVENT(FSimpleDelegate, OnQuit)
@@ -579,6 +588,7 @@ namespace
 			SLATE_EVENT(WS2Brandmauer::FDeploy, OnDeploy)
 			SLATE_ATTRIBUTE(EVisibility, UpdateVisibility)
 			SLATE_ATTRIBUTE(FText, UpdateLabel)
+			SLATE_ATTRIBUTE(FText, UpdateActionLabel)
 			SLATE_ATTRIBUTE(EVisibility, UpdateProgressVisibility)
 			SLATE_ATTRIBUTE(TOptional<float>, UpdateProgress)
 			SLATE_EVENT(FSimpleDelegate, OnOpenUpdate)
@@ -593,6 +603,7 @@ namespace
 			OnDeploy = InArgs._OnDeploy;
 			UpdateVisibility = InArgs._UpdateVisibility;
 			UpdateLabel = InArgs._UpdateLabel;
+			UpdateActionLabel = InArgs._UpdateActionLabel;
 			UpdateProgressVisibility = InArgs._UpdateProgressVisibility;
 			UpdateProgress = InArgs._UpdateProgress;
 			OnOpenUpdate = InArgs._OnOpenUpdate;
@@ -1260,11 +1271,11 @@ namespace
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 					[
-						BannerButton(TEXT("UPDATE ÖFFNEN"), OpenAction, true)
+						BannerButton(UpdateActionLabel, OpenAction, true)
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(7.f, 0.f, 8.f, 0.f)
 					[
-						BannerButton(TEXT("AUSBLENDEN"), DismissAction, false)
+						BannerButton(TAttribute<FText>(FText::FromString(TEXT("AUSBLENDEN"))), DismissAction, false)
 					]
 				];
 		}
@@ -1390,7 +1401,7 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 						[
-							BannerButton(TEXT("WAHLBERICHT ÖFFNEN"), FSimpleDelegate::CreateLambda([]
+							BannerButton(TAttribute<FText>(FText::FromString(TEXT("WAHLBERICHT ÖFFNEN"))), FSimpleDelegate::CreateLambda([]
 							{
 								FPlatformProcess::LaunchURL(TEXT("https://apnews.com/article/germany-far-right-alternative-for-germany-afd-85c284538c12f85fe6049dab4bfa8ac2"),
 									nullptr, nullptr);
@@ -1424,6 +1435,7 @@ namespace
 		WS2Brandmauer::FDeploy OnDeploy;
 		TAttribute<EVisibility> UpdateVisibility;
 		TAttribute<FText> UpdateLabel;
+		TAttribute<FText> UpdateActionLabel;
 		TAttribute<EVisibility> UpdateProgressVisibility;
 		TAttribute<TOptional<float>> UpdateProgress;
 		FSimpleDelegate OnOpenUpdate;
@@ -1591,6 +1603,7 @@ TSharedRef<SWidget> WS2Brandmauer::MakeScreen(FSimpleDelegate OnStart, FSimpleDe
 		.OnDeploy(OnDeploy)
 		.UpdateVisibility(UpdateActions.Visibility)
 		.UpdateLabel(UpdateActions.Label)
+		.UpdateActionLabel(UpdateActions.ActionLabel)
 		.UpdateProgressVisibility(UpdateActions.ProgressVisibility)
 		.UpdateProgress(UpdateActions.Progress)
 		.OnOpenUpdate(UpdateActions.OnOpen)

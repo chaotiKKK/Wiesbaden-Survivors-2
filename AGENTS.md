@@ -52,19 +52,28 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.49** (`StoreVersion=66`). It was built and published by
+Current release: **1.1.50** (`StoreVersion=67`, Android version code 67). It
+adds the Bresche/splinter system with pressure ring, sound and haptics, the
+Stage-3 hero animation and live-aim weapon tracking, the structural Build bar
+that stays readable with large text, LowVision and touch, and the explicit
+Android update download (`WS2UpdateConsent.h`). It was built, packaged and
+rehearsed locally on 20 December 2026 with `Tools/release_all.py --version
+1.1.50 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`), and is published through
+the same draft-first `release_all.py` path; runner `WS2-HP-UE59` is offline,
+so the tag workflow cannot build it. Local `Dist` holds the 1.1.50 packages, so
+the `DIST_ARTIFACTS` blocks describe 1.1.50. See `Docs/Release-1.1.50.md` and
+`Docs/Release/v1.1.50/NOTIZEN.md` for the changes, sizes and SHA-256 values.
+The Android preflight gate checks the 1.1.50 package in local `Dist`.
+
+Previous release: **1.1.49** (`StoreVersion=66`). It was built and published by
 the tag workflow on 19 December 2026 (16:46:45 CET,
 `published_at=2026-12-19T15:46:45Z`); tag `v1.1.49` points to
 `5005486397d40d1050ffb9ed246165be03a6d13f`, and the public release is GitHub
-`latest` with nine assets. The publish step ended `success`; the run conclusion
-is `failure` because `WS2-HP-UE59` went offline during the non-blocking
-`Upload release artifacts and logs` step, and the runner is offline now (the
-workflow artifact is missing). Runner `WS2-HP-UE59` built the packages; local
-`Dist` still holds the published 1.1.48 packages, so the `DIST_ARTIFACTS`
-blocks keep describing 1.1.48. See `Docs/Release-1.1.49.md` and
-`Docs/Release/v1.1.49/NOTIZEN.md` for the changes, sizes and SHA-256 values.
-The Android preflight gate checks the current version's package once a 1.1.49
-package is in local `Dist`; until then it stays inactive.
+`latest` with nine assets before 1.1.50. The publish step ended `success`; the
+run conclusion is `failure` because `WS2-HP-UE59` went offline during the
+non-blocking `Upload release artifacts and logs` step. See
+`Docs/Release-1.1.49.md` and `Docs/Release/v1.1.49/NOTIZEN.md` for its changes,
+sizes and SHA-256 values.
 
 ## Builds
 
@@ -350,10 +359,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-0705357DB5919A97198B0DE5F7210558AF60CA86C50468CFBE2DF8C5B22E613F  479373294  WiesbadenSurvivors2-1.1.48.zip
-332C51DA011265E09A18133DD2E65667E62F6CB40DB0DD977EC7625F3F029DE9   75613122  WiesbadenSurvivors2-1.1.48-debug-symbols.zip
-913265806B9EFDBC6AA902D7E946F50972FDA22AA95F6D173F245126DFBC5F85   21828121  WiesbadenSurvivors2-1.1.48-engine-extras.zip
-E29D171D5CA8F38D1595E393BE3DAB25BF073316DEC035DD55423FA2C15290FE        319  WiesbadenSurvivors2-1.1.48.sha256
+D7D886C6B426E83D1FB25A00C2BEF53C0B8D05EA917BBDCE4DEB6AEF2DC721E4  479456314  WiesbadenSurvivors2-1.1.50.zip
+26C31261A9FA206BAD64CAC1F4BB9645B712EACA450C349258E87F3D04274094   76307125  WiesbadenSurvivors2-1.1.50-debug-symbols.zip
+CE8B085E93BDB45CC50705C7AC6D47BDDB40EEE472F50F495889FFB3744941E6   21828121  WiesbadenSurvivors2-1.1.50-engine-extras.zip
+04F173EAB593765CB492CB743820764256EB018898F043C170C55A1D38FD6E58        319  WiesbadenSurvivors2-1.1.50.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

@@ -129,3 +129,122 @@ Sie gehören nicht zu meinem Beitrag.
 3. Danach den manuellen Download-Knopf im Update-Dienst umsetzen.
 4. Fernkampf-Anteil erst nach Abschluss der laufenden Balance-Messung messen
    und ändern.
+
+## Nachtrag 19. Dezember 2026: Rangfolge umgesetzt
+
+Umgesetzt sind die drei lokal umsetzbaren Punkte mit dem größten Nutzen:
+
+1. **Android-Download ohne automatischen 323-MB-Download (Punkt 3).**
+   `UWS2UpdateService` startet auf Android erst nach Tipp auf `HERUNTERLADEN`.
+   Der Banner nennt Größe und WLAN-Empfehlung; die Zustimmung gilt nur für
+   genau eine Release-Marke. Windows lädt unverändert automatisch. Regeln in
+   `WS2UpdateConsent.h`, Automationstest `WS2.Update.AndroidConsent`, Vertrag in
+   `Tools/test_android_update_install.py`, Doku in
+   `Docs/Android-Update-Installation.md`.
+2. **Testgate vor dem Shipping-Build erweitert (Punkt 5).**
+   `.github/workflows/windows-release.yml` und `python-tests.yml` führen jetzt
+   zusätzlich `Tools.test_android_update_install`, `Tools.test_download_size`
+   und `Tools.test_update_delta` aus. `Tools/check_release_workflow.py` verlangt
+   alle fünf Module im Gate vor dem Shipping-Build.
+3. **Öffentliche Prüfsumme für den Alias-Link (Punkt 6).**
+   `Tools/release_all.py` prüft nach dem anonymen HEAD auf den Alias zusätzlich
+   anonym per GET die stabile `releases/latest/download/SHA256SUMS.txt` gegen
+   den Alias-Digest. Fehler und alte Prüfsummen laufen über die Retry-Policy;
+   Nutzer können den Alias-Download damit gegen dieselbe Datei prüfen. Doku in
+   `Docs/Android-QR-Download-20261211.md`.
+
+Weiter offen und nicht ohne externe Voraussetzung machbar:
+
+- **Android-Geräteabnahme (Punkt 2):** braucht ein verbundenes Telefon; das
+  echte In-App-Update, LAN mit zwei Geräten, Leistung/Wärme, Audio und
+  Barrierefreiheit mit dem Finger sind nicht geprüft.
+- **Fernkampf-Gegner sichtbarer (Punkt 4):** andere Sitzung misst Balance; keine
+  Änderung an fremden Gameplay-Dateien ohne eigene Messung.
+- **Keystore-Sicherung (Punkt 7):** braucht eine verschlüsselte Sicherung
+  außerhalb dieses Rechners durch den Nutzer; der Keystore bleibt unangetastet.
+- **Download-Größe (323 MB):** mögliche Verkleinerungen brauchen einen neuen
+  Android-Cook und mehr freien Speicher als die vorhandenen 9,1 GB auf `D:`.
+
+## Nachtrag 19. Dezember 2026: Fernkampf gemessen, Brandmauer-Banner dynamisch
+
+Details und Messprotokoll stehen in `Docs/Fernkampf-Messung-20261219.md`; die
+Logs liegen unter `Build/ranged-measurement-20261219/`.
+
+1. **Fernkampf-Messung ausgeführt, kein Gameplay-Fehler gefunden.**
+   `-ws2shooterproof=1` lief **5/5 PASS**, `-ws2enemycoverproof` lief
+   **9/9 PASS** (auf `warmerdamm`). Gemessen wurden 9 HP Schaden pro Schützen-
+   bzw. Spitter-Bolzen und 15 HP pro Mörser, 0,56 s/0,50 s/0,34 s Windup,
+   Flugzeiten 0,56 s/0,42 s/1,35 s, 57 Einheiten Ausweichabstand, 0 Schaden
+   durch Deckung/Ausweichen/Stun/Reichweitenende und endliche Reichweiten
+   (720/700/820/620 Einheiten). Schussintervall 1,9 s ergibt 4,74 HP/s pro
+   Bahn (maximal 2 Bahnen pro Spieler = 9,47 HP/s). Die Messung zeigt faire
+   Gewinn- und Verlustfenster; daher wurde kein Gameplay-Code geändert.
+   `python Tools/check_wave_balance.py` bleibt PASS.
+2. **Brandmauer-Banner zeigt den dynamischen Knopftext.**
+   `WS2BrandmauerScreen.h/.cpp` binden `FUpdateActions.ActionLabel` an den
+   Knopf; `ShowBrandmauer` in `WS2PlayerController.cpp` setzt es additiv aus
+   `GetActionLabel()`, ohne den fremden LowVision-Diff anzutasten. Auf Android
+   steht vor dem Tipp `Version <x> ist verfügbar · <n> MB · Download über WLAN
+   empfohlen.` und `HERUNTERLADEN`; danach folgen Laden, Fehler, Installieren
+   oder Öffnen. Neuer Vertragstest in `Tools/test_android_update_install.py`.
+   Eine gerenderte Sichtprüfung des Banners steht aus.
+3. **Aktuelle 20-Wellen-Proofs enden in Welle 5 mit Defeat; Ursache sind die
+   Boss-Fähigkeiten `blink` und `bulwark`, nicht Fernkampf.** Isolierter
+   Vergleichslauf (nur `bergbahn`-`ability`-Felder temporär geändert, JSON
+   danach wiederhergestellt): Basis 0/2; `bulwark`/`mend` aus (nur `blink`)
+   weiter 0/2; `blink` aus lässt Bollwerk mit 4126 Kills W20 gewinnen, Petra
+   verliert weiter mit 155 Kills; alle drei Fähigkeiten aus = 2/2 Siege W20;
+   Petra nur `bulwark` = Defeat W5 identisch, nur `mend` = Sieg W20 (3654
+   Kills). Konkret: `blink` (Phase 3) tötet Bollwerk nach Ecken-Clamp über den
+   Cablewhip-Ring mit 9/9 Strahlen in einem Frame (89,61 Schaden);
+   `bulwark` (Phase 1) absorbiert bei Petra 867 Schild, verlängert Phase 1 um
+   9,1 s und sie stirbt mit 0 Projektil-Schaden an Nahkampf/Weber-Kontakt.
+   Fernkampf-Anteil Welle 5: regulärer Roster `ranged=0`; nur Boss-Bomber-
+   Bolzen 30,61 (12,27 %) bei Bollwerk und 0 bei Petra. Kein Gameplay- oder
+   Boss-Code geändert; offene Boss-Balance-Lücke, Details und Messmatrix in
+   `Docs/Fernkampf-Messung-20261219.md`.
+4. **Checks:** Editor-Build Succeeded; Automation `WS2.Update` 10/10 Success
+   inkl. `AndroidConsent` und `WS2.HUD.StageOne.PreviewAndBuildText` Success;
+   Python-Gate 131 Tests OK (1 Skip); `check_release_workflow.py` PASS;
+   `git diff --check` Exit 0.
+5. **HUD-Sichtprüfung und -Härtung (Offscreen):** Flow-Leiste (Stufe 1/3, 2/3,
+   Zugabe bereit), Build-Leiste, Wellen-Vorschau mit Auftragsbuttons,
+   gewählter Auftrag, aktive Kopfgeld-Karte mit Elite-Karte sowie Todes-Coach
+   gerendert und als Screenshots geprüft. Die Build-Leiste rendert Titel,
+   Zustand, „NÄCHSTE STUFE“ mit geschütztem Leerzeichen (U+00A0), Hinweiszeile und
+   Bonus-Zeilen als getrennte Widgets; der Hinweis wird an Doppelpunkt und
+   `, ` (Komma mit Leerzeichen; Dezimalkommas bleiben zusammen) in kurze
+   semantische Zeilen geteilt. `BuildSynergyText` mit den
+   Zeichenzahl-Schwellen ist ersetzt durch `SynergyTitleText`,
+   `SynergyStateText` und `SynergyThresholdText`; Hinweis- und Waffenzeilen
+   werden zur Laufzeit aus den Daten aufgebaut (keine feste Zeilenobergrenze),
+   lange Zeilen schrumpfen per ScaleBox, bevor sie clippen. Die Vorschau-Karte
+   wurde zusätzlich mit dem Arena-Event „WELLE 4 · ELITE · ELITEALARM“ und
+   seiner Detailzeile gerendert (`stageone_preview_event.png`; der Proof
+   aktiviert Arena-Events für Welle 4 selbst). Auftragsbuttons prüfen im Proof
+   jetzt zusätzlich `textInside` als echte Assertion
+   (`ReleaseButtonTextInside`), nicht nur Position/Enabled. Screenshot-Ordner
+   unter `Build/hud-visual-20261219/`: `final_stageone_leonidas/` (Leonidas,
+   1920x1080, 26 Checks), `final_stageone_support/`
+   (Sebastian/Unterstützung, 26 Checks), `final_text135/`
+   (TextPercent 135 %, 26 Checks), `final_mobile/` (Touch/Mobil 1280x720,
+   25 Checks), `extra_lowvision160/` (LowVision/TextPercent 160 %, 26 Checks),
+   `extra_mobile_support/` (Touch/Mobil mit aktivem Synergie-Zustand,
+   25 Checks) und `final_death/` (`death_coach.png`, 3 Checks); Proof-Checks
+   `stageone` und `death`: alle PASS, 0 Fehler. Sichtprüfung bei 135 %,
+   LowVision 160 % und Touch/Mobil behob: „30 s“-Orphan auf der mobilen Kopfgeld-Karte (NBSP),
+   geclippte Fähigkeits-/Waffen-/Zweitwaffen-Zeilen der linken Karte bei
+   135 % (zweizeilige Fähigkeitskarte, eine Zeile pro Waffe, ScaleBox) sowie
+   Einzelwort-Umbruch der Event-Detailzeile bei 135 % (Desktop skaliert
+   Vorschauzeilen auf eine Zeile). Automation `WS2.Update` 10/10 Success
+   inkl. `WS2.HUD.StageOne.PreviewAndBuildText` Success (neue Assertions für
+   die NBSP-Schwelle, den getrennten Zustand und den Hinweis-Split);
+   Python-Gate und `git diff --check` Exit 0. Für den Unity-Build bleibt die
+   lokale Variable `Gap` in `WS2ShooterProof.cpp` als `ShooterGap` umbenannt
+   (Namenskollision mit `WS2StageThreeAudio.cpp`).
+
+Weiter offen bleiben die Android-Geräteabnahme (kein Telefon verbunden), der
+vollständige Android-Cook/Platz für die 323-MB-Verkleinerung, die
+Off-Machine-Keystore-Sicherung mit Nutzer-Passphrase, die Sichtprüfung des
+Brandmauer-Banners und die Boss-Balance in Welle 5 (`blink`/`bulwark` bei
+`bergbahn`; `mend` ist nicht ursächlich).

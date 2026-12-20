@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.50"),
+			{
+				TEXT("Bresche und Splitter: Schaden bröckelt Gegner; brüchige Gegner nehmen 30 % mehr Schaden und werden kurz betäubt. Ein Ring am Gegner zeigt den Bresche-Druck, Ketten-Splitter treffen Nachbarn, neue Klänge und Haptik begleiten den Bruch."),
+				TEXT("Build-Leiste lesbar: Synergie, Zustand, „Nächste Stufe“ und Bonus-Hinweise stehen in eigenen Zeilen; lange Hinweise und Waffenlisten wachsen mit und bleiben bei großer Schrift, LowVision und Touch vollständig sichtbar."),
+				TEXT("Update auf Android: Neue Versionen werden erst nach Tipp auf „Herunterladen“ geladen; der Banner nennt Größe und WLAN-Empfehlung. Windows lädt weiter automatisch, und der Knopf im Brandmauer-Banner zeigt den passenden Zustand."),
+				TEXT("Zielen und Bewegung: Auch im Stand dreht sich die Spielfigur zum Ziel, aktive und getragene Waffen folgen dem aktuellen Ziel statt dem letzten Schuss; Charakter- und Waffenbewegung wirken flüssiger."),
+			}
+		},
+		{
 			TEXT("1.1.49"),
 			{
 				TEXT("Flow und Zugabe: Schnelle Kills füllen drei Flow-Stufen; auf Stufe 3 kostet die nächste Heldenfähigkeit keine Abklingzeit. HUD-Leiste und Licht am Spieler zeigen den Stand."),

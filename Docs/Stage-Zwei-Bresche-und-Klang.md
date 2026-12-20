@@ -339,14 +339,17 @@ Geändert:
     mehr zurück.
   - Direkter Zeichenpfad-Test für `DrawBreschePressure` ergänzt (Ebenen-Ausgabe
     für Spur/Füllung/Führungspunkt/Pulsfunken, Füllrichtung, keine Instanzen
-    bei leerem Druck oder Brüchig-Flag).
+    bei leerem Druck oder Brüchig-Flag); er läuft jetzt über die echten
+    Gegner-Radien (schwache Gegner, Elite, Bossen aus `Content/Data`).)
 - `python Tools/check_cpp_balance.py` → `balanced`; `git diff --check` ohne
   Befund (nur Git-Zeilenendehinweise LF/CRLF).
 - **Nicht geprüft:** kein Playtest, kein Anhören der neuen Cues (nur
   Synthese-/Coverage-Tests, keine Lautstärke-/Mischbewertung), keine
   Android-Geräteprüfung (Haptik, Audio, Leistung), kein LAN-Test mit zwei
   Clients. Die Druckanzeige ist regel-, snapshot- und client-pulsgetestet und
-  kompiliert, aber nicht im laufenden Spiel visuell begutachtet (kein
+  kompiliert; der direkte Zeichenpfad-Test und die gemeinsame Layout-Prüfung
+  decken jetzt die echten Gegner-Radien (schwache Gegner, Elite, Bossen)
+  ab. Sie ist nicht im laufenden Spiel visuell begutachtet (kein
   Screenshot, keine Lesbarkeits-/Überlappungsprüfung im Getümmel, kein
   Render-/Leistungstest der drei zusätzlichen Instanz-Ebenen). Die Werte sind
   regel-, integrier- und bausteingetestet, nicht im Spiel gefühlt oder gehört

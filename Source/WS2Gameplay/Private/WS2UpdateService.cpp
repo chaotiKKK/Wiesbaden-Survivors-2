@@ -1,5 +1,6 @@
 #include "WS2UpdateService.h"
 #include "WS2UpdateApplyScript.h"
+#include "WS2UpdateConsent.h"
 #include "WS2UpdateProgress.h"
 #include "WS2UpdateResume.h"
 
@@ -44,6 +45,15 @@ namespace
 	{
 		Text.ReplaceInline(TEXT("\u2192"), TEXT("->"));
 		return Text;
+	}
+
+	bool IsAndroidPlatform()
+	{
+#if PLATFORM_ANDROID
+		return true;
+#else
+		return false;
+#endif
 	}
 
 #if PLATFORM_WINDOWS || PLATFORM_ANDROID
@@ -360,9 +370,29 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 	}
 	WS2Update::ApplyCheckResult(Releases, LocalVersion, Notice, bDownloadPairedUpdates);
 	bCheckSucceeded = true;
-	if (bDownloadPairedUpdates && Notice.bUpdateAvailable)
+	if (Notice.bUpdateAvailable && !HasDownloadConsent() && !DownloadRequest.IsValid() && !bVerifyingSavedPackage)
+	{
+		// Android waits for an explicit tap; a new release must not inherit an
+		// old failure or package from a previous tag.
+		bDownloadFailed = false;
+		DownloadRetryAt = 0.0;
+		const WS2Update::FPackage Pending = SelectedPackage();
+		if (!DownloadedPath.IsEmpty() && FPaths::GetCleanFilename(DownloadedPath) != Pending.Name)
+		{
+			DownloadedPath.Reset();
+			DownloadDigest.Reset();
+		}
+	}
+	if (bDownloadPairedUpdates && Notice.bUpdateAvailable
+		&& WS2UpdateConsent::CanAutoStart(bDownloadPairedUpdates, IsAndroidPlatform(), HasDownloadConsent()))
 	{
 		StartDownload();
+	}
+	else if (bDownloadPairedUpdates && Notice.bUpdateAvailable)
+	{
+		const WS2Update::FPackage Pending = SelectedPackage();
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download waiting reason=consent target=%s size=%lld"),
+			*Pending.Name, Pending.Size);
 	}
 	UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE check local=%s status=%s tag=%s url=%s"),
 		*LocalVersion, Notice.bUpdateAvailable ? TEXT("update") : TEXT("current"), *Notice.Release.Tag, *Notice.Release.Url);
@@ -412,6 +442,19 @@ void UWS2UpdateService::StartDownload(bool bManual)
 	if (DownloadRequest || bVerifyingSavedPackage || !Notice.bUpdateAvailable)
 	{
 		return;
+	}
+	if (IsAndroidPlatform())
+	{
+		if (bManual)
+		{
+			DownloadApprovedTag = Notice.Release.Tag;
+		}
+		else if (!HasDownloadConsent())
+		{
+			UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download blocked reason=consent target=%s"),
+				*Notice.Release.Tag);
+			return;
+		}
 	}
 	const WS2Update::FPackage Package = SelectedPackage();
 	if (!Package.IsValid() || (DownloadDigest == Package.Sha256 && !DownloadedPath.IsEmpty() &&
@@ -755,7 +798,8 @@ bool UWS2UpdateService::TickBackgroundUpdate(float DeltaSeconds)
 	{
 		return false;
 	}
-	if (bDownloadPairedUpdates && Notice.bUpdateAvailable && !DownloadRequest && !bVerifyingSavedPackage
+	if (bDownloadPairedUpdates && Notice.bUpdateAvailable && HasDownloadConsent()
+		&& !DownloadRequest && !bVerifyingSavedPackage
 		&& (DownloadedPath.IsEmpty() || !IFileManager::Get().FileExists(*DownloadedPath))
 		&& bDownloadFailed && DownloadRetryAt > 0.0 && FPlatformTime::Seconds() >= DownloadRetryAt)
 	{
@@ -815,23 +859,25 @@ FText UWS2UpdateService::GetCheckStatusText() const
 
 FText UWS2UpdateService::GetActionLabel() const
 {
-	if (!bDownloadPairedUpdates || !Notice.bUpdateAvailable)
+	const bool bActive = bVerifyingSavedPackage || DownloadRequest.IsValid()
+		|| (bDownloadFailed && DownloadRetryAt > 0.0);
+	switch (WS2UpdateConsent::SelectAction(bDownloadPairedUpdates, Notice.bUpdateAvailable,
+		IsAndroidPlatform(), HasDownloadConsent(), bActive, bDownloadFailed, !DownloadedPath.IsEmpty()))
 	{
+	case WS2UpdateConsent::EAction::Loading:
+		return NSLOCTEXT("WS2.Update", "ActionLoading", "WIRD GELADEN …");
+	case WS2UpdateConsent::EAction::Download:
+		return NSLOCTEXT("WS2.Update", "ActionDownload", "HERUNTERLADEN");
+	case WS2UpdateConsent::EAction::Retry:
+		return NSLOCTEXT("WS2.Update", "ActionRetry", "ERNEUT VERSUCHEN");
+	case WS2UpdateConsent::EAction::Install:
+		return NSLOCTEXT("WS2.Update", "ActionInstall", "UPDATE INSTALLIEREN");
+	case WS2UpdateConsent::EAction::Open:
+		return NSLOCTEXT("WS2.Update", "ActionOpen", "UPDATE ÖFFNEN");
+	case WS2UpdateConsent::EAction::Hidden:
+	default:
 		return FText::GetEmpty();
 	}
-	if (bVerifyingSavedPackage || DownloadRequest.IsValid() || (bDownloadFailed && DownloadRetryAt > 0.0))
-	{
-		return NSLOCTEXT("WS2.Update", "ActionLoading", "WIRD GELADEN …");
-	}
-	if (bDownloadFailed || DownloadedPath.IsEmpty())
-	{
-		return NSLOCTEXT("WS2.Update", "ActionRetry", "ERNEUT VERSUCHEN");
-	}
-#if PLATFORM_ANDROID
-	return NSLOCTEXT("WS2.Update", "ActionInstall", "UPDATE INSTALLIEREN");
-#else
-	return NSLOCTEXT("WS2.Update", "ActionOpen", "UPDATE ÖFFNEN");
-#endif
 }
 
 bool UWS2UpdateService::IsDownloadActive() const
@@ -878,6 +924,11 @@ FText UWS2UpdateService::GetDownloadLabel() const
 	if (bDownloadFailed)
 	{
 		return FText::FromString(FString::Printf(TEXT("Version %s konnte nicht geladen werden."), *Tag));
+	}
+	if (IsAndroidPlatform() && !HasDownloadConsent() && DownloadedPath.IsEmpty())
+	{
+		const WS2Update::FPackage Pending = SelectedPackage();
+		return FText::FromString(WS2UpdateConsent::PendingLabel(Tag, Pending.Size));
 	}
 	if (DownloadedPath.IsEmpty())
 	{
@@ -960,6 +1011,12 @@ FString UWS2UpdateService::BuildEndpoint() const
 bool UWS2UpdateService::DisabledByCommandLine()
 {
 	return FParse::Param(FCommandLine::Get(), TEXT("ws2noupdate"));
+}
+
+bool UWS2UpdateService::HasDownloadConsent() const
+{
+	return !IsAndroidPlatform()
+		|| WS2UpdateConsent::IsApproved(DownloadApprovedTag, Notice.Release.Tag);
 }
 
 void UWS2UpdateService::Deinitialize()

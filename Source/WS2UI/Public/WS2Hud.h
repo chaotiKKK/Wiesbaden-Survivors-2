@@ -11,6 +11,7 @@ namespace WS2 { struct FWeaponDef; }
 class SBox;
 class SButton;
 class SEditableTextBox;
+class SHorizontalBox;
 class STextBlock;
 class SVerticalBox;
 class UTexture2D;
@@ -119,6 +120,7 @@ public:
 	void Construct(const FArguments& InArgs);
 	FString GetShopProofSummary() const;
 	bool IsShopInventoryOpen() const;
+	bool IsMobileLayout() const { return bMobileLayout; }
 #if !UE_BUILD_SHIPPING
 	/** Dev-only handles for the real-pointer shop click test. */
 	TSharedPtr<SButton> GetShopPurchaseButton(int32 Index) const { return ShopPurchaseButtons.IsValidIndex(Index) ? ShopPurchaseButtons[Index] : nullptr; }
@@ -152,6 +154,9 @@ private:
 	int32 PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const;
 	void WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeometry) const;
 	EActiveTimerReturnType AdvanceTransientEffects(double CurrentTime, float DeltaTime);
+	void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+	void RebuildSynergyHintRows();
+	void RebuildWeaponRows();
 	void RequestTransientPaint();
 	double ShopSlapFlashAt = -1.0;
 	FLinearColor HurtTint = FLinearColor(0.86f, 0.06f, 0.05f);
@@ -166,6 +171,19 @@ private:
 	// Test-only anchors for the rendered evade HUD check. The proof samples these
 	// actual widget rectangles; it does not scan for colours or text rows.
 	TSharedPtr<SBox> LayoutCard;
+	TSharedPtr<SVerticalBox> LayoutFlowRow;
+	TSharedPtr<SVerticalBox> LayoutBuildBar;
+	TSharedPtr<SVerticalBox> LayoutSynergyHints;
+	TSharedPtr<SVerticalBox> LayoutWeaponRows;
+	FString BuiltSynergyHint;
+	FString BuiltWeaponName;
+	bool bSynergyRowsBuilt = false;
+	bool bWeaponRowsBuilt = false;
+	TSharedPtr<SBox> LayoutPreviewCard;
+	TSharedPtr<SBox> LayoutPreviewButtons;
+	TSharedPtr<SBox> LayoutDeathCoach;
+	TSharedPtr<STextBlock> LayoutDeathCause;
+	TSharedPtr<STextBlock> LayoutDeathTip;
 	TSharedPtr<SVerticalBox> LayoutDodgeRow;
 	TSharedPtr<SBox> LayoutDodgeBar;
 	TSharedPtr<SVerticalBox> LayoutAdrenalineRow;
@@ -230,7 +248,9 @@ private:
 	FText AbilityNameText() const;
 	FText FlowText() const;
 	float FlowCharge() const;
-	FText BuildSynergyText() const;
+	FText SynergyTitleText() const;
+	FText SynergyStateText() const;
+	FText SynergyThresholdText() const;
 	float BuildSynergyCharge() const;
 	FText BuildBuffsText() const;
 	FText WavePreviewHeadlineText() const;

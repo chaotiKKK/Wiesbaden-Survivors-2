@@ -1207,25 +1207,35 @@ class ReleaseAllTests(unittest.TestCase):
                            "state": "uploaded", "digest": "sha256:" + "ab" * 32})
         return {"tag_name": tag, "draft": False, "prerelease": False, "assets": assets}
 
+    def _latest_sums(self, tag="v9.9.9", digest="ab" * 32):
+        names = release_all.network_asset_names(tag[1:] if tag.startswith("v") else tag)
+        return "%s  %s\n" % (digest, names["android_apk"])
+
     def test_verify_latest_release_requires_exact_public_tag(self):
         probed = []
+        checksum_probed = []
         with patch.object(release_all, "gh", return_value=json.dumps(self._latest_with_alias())):
             latest = release_all.verify_latest_release(
                 "o/r", "v9.9.9", release_all.RetryPolicy(),
                 public_probe=lambda url: (probed.append(url) or 323181171),
+                public_checksum_probe=lambda url: (checksum_probed.append(url) or self._latest_sums()),
                 echo=lambda _line: None)
         self.assertEqual(latest["tag_name"], "v9.9.9")
         self.assertEqual(probed, [
             "https://github.com/o/r/releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk"])
+        self.assertEqual(checksum_probed, [
+            "https://github.com/o/r/releases/latest/download/SHA256SUMS.txt"])
 
         with patch.object(release_all, "gh", return_value=json.dumps(self._latest_with_alias("v9.9.9"))):
             with self.assertRaisesRegex(release_all.ReleaseError, "releases/latest"):
                 release_all.verify_latest_release(
                     "o/r", "v9.9.8", release_all.RetryPolicy(attempts=1),
-                    public_probe=lambda _url: 323181171, echo=lambda _line: None)
+                    public_probe=lambda _url: 323181171,
+                    public_checksum_probe=lambda _url: self._latest_sums(), echo=lambda _line: None)
             older = release_all.verify_latest_release(
                 "o/r", "v9.9.8", release_all.RetryPolicy(), allow_older=True,
                 public_probe=lambda _url: self.fail("older release must not probe the latest alias"),
+                public_checksum_probe=lambda _url: self.fail("older release must not probe the checksum"),
                 echo=lambda _line: None)
             self.assertEqual(older["tag_name"], "v9.9.9")
 
@@ -1235,7 +1245,8 @@ class ReleaseAllTests(unittest.TestCase):
                 patch.object(release_all.time, "sleep") as sleep:
             latest = release_all.verify_latest_release(
                 "o/r", "v9.9.9", release_all.RetryPolicy(attempts=2, first_delay=1, max_delay=2),
-                public_probe=lambda _url: 323181171, echo=lambda _line: None)
+                public_probe=lambda _url: 323181171,
+                public_checksum_probe=lambda _url: self._latest_sums(), echo=lambda _line: None)
         self.assertEqual(latest["tag_name"], "v9.9.9")
         self.assertEqual(gh.call_count, 2)
         sleep.assert_called_once_with(1.0)
@@ -1251,13 +1262,16 @@ class ReleaseAllTests(unittest.TestCase):
                                             r"public QR download.*reports 123455 bytes, expected 323181171"):
                     release_all.verify_latest_release(
                         "o/r", "v9.9.9", retry,
-                        public_probe=lambda _url: 123455, echo=lambda _line: None)
+                        public_probe=lambda _url: 123455,
+                        public_checksum_probe=lambda _url: self._latest_sums(),
+                        echo=lambda _line: None)
             self.assertEqual([call.args[0] for call in sleep.call_args_list], [1.0, 2.0])
             sizes = iter([123455, 323181171])
             with patch.object(release_all.time, "sleep") as sleep:
                 latest = release_all.verify_latest_release(
                     "o/r", "v9.9.9", release_all.RetryPolicy(attempts=2, first_delay=1, max_delay=2),
-                    public_probe=lambda _url: next(sizes), echo=lambda _line: None)
+                    public_probe=lambda _url: next(sizes),
+                    public_checksum_probe=lambda _url: self._latest_sums(), echo=lambda _line: None)
             self.assertEqual(latest["tag_name"], "v9.9.9")
             sleep.assert_called_once_with(1.0)
             with patch.object(release_all.time, "sleep") as sleep:
@@ -1265,14 +1279,49 @@ class ReleaseAllTests(unittest.TestCase):
                                             r"public QR download.*not reachable"):
                     release_all.verify_latest_release(
                         "o/r", "v9.9.9", retry,
-                        public_probe=missing, echo=lambda _line: None)
+                        public_probe=missing,
+                        public_checksum_probe=lambda _url: self._latest_sums(),
+                        echo=lambda _line: None)
             self.assertEqual(sleep.call_count, 2)
         with patch.object(release_all, "gh",
                           return_value=json.dumps(self._latest_with_alias(include_alias=False))):
             with self.assertRaisesRegex(release_all.ReleaseError, "no uploaded.*Android-arm64\\.apk"):
                 release_all.verify_latest_release(
                     "o/r", "v9.9.9", release_all.RetryPolicy(attempts=1),
-                    public_probe=lambda _url: 323181171, echo=lambda _line: None)
+                    public_probe=lambda _url: 323181171,
+                    public_checksum_probe=lambda _url: self._latest_sums(), echo=lambda _line: None)
+
+    def test_verify_latest_release_rejects_missing_or_wrong_public_checksum(self):
+        retry = release_all.RetryPolicy(attempts=3, first_delay=1, max_delay=2)
+        with patch.object(release_all, "gh", return_value=json.dumps(self._latest_with_alias())):
+            with patch.object(release_all.time, "sleep") as sleep:
+                with self.assertRaisesRegex(release_all.ReleaseError,
+                                            "public checksum .*SHA256SUMS\\.txt.*digest " + "cd" * 32):
+                    release_all.verify_latest_release(
+                        "o/r", "v9.9.9", retry,
+                        public_probe=lambda _url: 323181171,
+                        public_checksum_probe=lambda _url: self._latest_sums(digest="cd" * 32),
+                        echo=lambda _line: None)
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [1.0, 2.0])
+            texts = iter([self._latest_sums(digest="cd" * 32), self._latest_sums()])
+            with patch.object(release_all.time, "sleep") as sleep:
+                latest = release_all.verify_latest_release(
+                    "o/r", "v9.9.9", release_all.RetryPolicy(attempts=2, first_delay=1, max_delay=2),
+                    public_probe=lambda _url: 323181171,
+                    public_checksum_probe=lambda _url: next(texts), echo=lambda _line: None)
+            self.assertEqual(latest["tag_name"], "v9.9.9")
+            sleep.assert_called_once_with(1.0)
+
+            def missing(_url):
+                raise release_all.ReleaseError("curl exit 22: HTTP 404")
+
+            with patch.object(release_all.time, "sleep") as sleep:
+                with self.assertRaisesRegex(release_all.ReleaseError, "public checksum.*not readable"):
+                    release_all.verify_latest_release(
+                        "o/r", "v9.9.9", retry,
+                        public_probe=lambda _url: 323181171,
+                        public_checksum_probe=missing, echo=lambda _line: None)
+            self.assertEqual(sleep.call_count, 2)
 
     def test_public_head_parser_and_anonymous_probe(self):
         transcript = (
@@ -1305,6 +1354,25 @@ class ReleaseAllTests(unittest.TestCase):
         self.assertEqual(captured["command"][0], "curl")
         self.assertIn("-fsSIL", captured["command"])
         self.assertEqual(captured["command"][-1], url)
+        self.assertFalse(any("token" in str(part).lower() or "authorization" in str(part).lower()
+                             for part in captured["command"]))
+
+        sums_url = release_all.public_latest_download_url("o/r/", "SHA256SUMS.txt")
+        captured.clear()
+        text_completed = subprocess.CompletedProcess(["curl"], 0, "ab" * 32 + "  app.apk\n", "")
+
+        def fake_text_run(command, **kwargs):
+            captured["command"] = list(command)
+            return text_completed
+
+        with patch.dict(os.environ, {"WS2_CURL": ""}), \
+                patch.object(release_all.shutil, "which", return_value="curl"), \
+                patch.object(release_all.subprocess, "run", side_effect=fake_text_run):
+            self.assertEqual(release_all.probe_public_text(sums_url, timeout=5), "ab" * 32 + "  app.apk\n")
+        self.assertEqual(captured["command"][0], "curl")
+        self.assertIn("-fsSL", captured["command"])
+        self.assertIn("--max-filesize", captured["command"])
+        self.assertEqual(captured["command"][-1], sums_url)
         self.assertFalse(any("token" in str(part).lower() or "authorization" in str(part).lower()
                              for part in captured["command"]))
 

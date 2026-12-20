@@ -99,7 +99,7 @@ jobs:
           # The tag workflow must fail before the multi-hour build when the
           # release and QR tooling no longer passes its own tests. Optional
           # QR image packages are skipped on runners without them.
-          python -B -m unittest Tools.test_release_flow Tools.test_android_download_qr
+          python -B -m unittest Tools.test_release_flow Tools.test_android_download_qr Tools.test_android_update_install Tools.test_download_size Tools.test_update_delta
           if ($LASTEXITCODE -ne 0) {
             throw "Release tool tests failed (exit $LASTEXITCODE); nothing was built or published."
           }

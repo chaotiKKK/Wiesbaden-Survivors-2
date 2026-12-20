@@ -689,7 +689,9 @@ struct FWS2BuildBuffHud
 struct FWS2BuildBarHud
 {
 	FString SynergyTitle;
+	/** State row only ("SCHUSSWAFFEN 0/3" or "AKTIV · ..."); threshold is its own HUD row. */
 	FString SynergyState;
+	/** Full reward hint; the HUD splits it into semantic rows. */
 	FString SynergyHint;
 	float SynergyProgress = 0.f;
 	int32 SynergyCount = 0;

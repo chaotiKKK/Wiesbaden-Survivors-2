@@ -85,9 +85,21 @@ APK-Download mit Prüfsumme sind belegt.
   Release-Retry-Policy und schlägt bei 404 oder abweichender Größe laut fehl.
   Damit ist der historische 404-Fehler direkt im Release-Gate abgedeckt.
 - Der Windows-Tag-Workflow führt vor dem Shipping-Build
-  `Tools.test_release_flow` und `Tools.test_android_download_qr` aus; ein Fehler
-  stoppt den Lauf, bevor gebaut oder veröffentlicht wird.
+  `Tools.test_release_flow`, `Tools.test_android_download_qr`,
+  `Tools.test_android_update_install`, `Tools.test_download_size` und
+  `Tools.test_update_delta` aus; ein Fehler stoppt den Lauf, bevor gebaut oder
+  veröffentlicht wird.
 - Die Seite `Spiel teilen` bietet unter Windows den dauerhaften Knopf
   `Android-App herunterladen`, der dieselbe Alias-URL im Browser öffnet. Der
   bisherige QR-Ticker im Hauptmenü bleibt unverändert; der Link ist damit auch
   außerhalb des 16-Sekunden-Fensters direkt erreichbar.
+- **Öffentliche Prüfsumme zum Alias:** `verify_latest_release` prüft zusätzlich
+  anonym per GET `https://github.com/<repo>/releases/latest/download/SHA256SUMS.txt`.
+  Die Zeile für `WiesbadenSurvivors2-<Version>-Android-arm64.apk` muss zum
+  SHA-256-Digest des Alias-Assets aus der GitHub-API passen; die Antwort ist
+  auf 64 KiB begrenzt, Netzfehler und veraltete Prüfsummen werden mit der
+  Release-Retry-Policy wiederholt. Damit lässt sich der Alias-Download prüfen:
+  `sha256sum WiesbadenSurvivors2-Android-arm64.apk` muss dem Android-Eintrag
+  in `releases/latest/download/SHA256SUMS.txt` entsprechen. Die Funktionen
+  heißen `probe_public_text` und `verify_public_latest_checksum`; Tests stehen
+  in `Tools/test_release_flow.py`.

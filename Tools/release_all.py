@@ -30,8 +30,8 @@ Usage:
 ``--verify-only`` makes no changes: it reads the published release through the
 API, compares every asset with the published ``SHA256SUMS.txt`` and the two
 sidecar files, verifies the APK v2 signature, checks the anonymous public
-QR/latest download URL when this release is ``releases/latest``, and prints
-``RELEASE_ALL_OK`` only when all of them agree.
+QR/latest download URL and its public ``SHA256SUMS.txt`` when this release is
+``releases/latest``, and prints ``RELEASE_ALL_OK`` only when all of them agree.
 
 The release tag must exist on origin and point at HEAD.  The tool creates the
 GitHub release as a draft, uploads and verifies every asset, and only then
@@ -498,6 +498,57 @@ def probe_public_download(url: str, *, timeout: float = 60.0) -> int:
     return parse_public_head_size(completed.stdout or "")
 
 
+def probe_public_text(url: str, *, timeout: float = 30.0, max_bytes: int = 65536) -> str:
+    """Fetch a small public text asset with an anonymous GET request (no token)."""
+    curl = os.environ.get("WS2_CURL") or shutil.which("curl")
+    if not curl:
+        raise ReleaseError("curl is required for the anonymous public checksum check")
+    command = [curl, "-fsSL", "--max-redirs", "5", "--max-time", str(max(1, int(timeout))),
+               "--max-filesize", str(max(1, int(max_bytes))),
+               "-A", "ws2-release-verify/1", url]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", timeout=timeout + 15)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ReleaseError("anonymous public checksum check failed: %s" % error) from error
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout or "").strip().replace("\n", " ")[:300]
+        raise ReleaseError("anonymous public checksum check failed for %s (curl exit %d%s)"
+                           % (url, completed.returncode, ": " + detail if detail else ""))
+    return completed.stdout or ""
+
+
+def verify_public_latest_checksum(repo: str, sums_name: str, apk_name: str, expected_digest: str, *,
+                                  probe: Optional[Callable[[str], str]] = None,
+                                  policy: Optional[RetryPolicy] = None,
+                                  echo: Callable[[str], None] = print) -> str:
+    """Prove the anonymous latest SHA256SUMS.txt names the alias APK digest."""
+    policy = policy or RetryPolicy()
+    url = public_latest_download_url(repo, sums_name)
+    probe = probe or probe_public_text
+    expected_digest = expected_digest.lower()
+    for attempt in range(1, policy.attempts + 1):
+        try:
+            entries = parse_checksums(probe(url))
+        except ReleaseError as error:
+            if attempt >= policy.attempts:
+                raise ReleaseError("public checksum %s is not readable: %s" % (url, error)) from error
+            reason = str(error)
+        else:
+            digest = entries.get(apk_name)
+            if digest == expected_digest:
+                echo("PASS  public checksum  %s (%s)" % (url, apk_name))
+                return expected_digest
+            reason = "names %s digest %s, expected %s" % (apk_name, digest or "missing", expected_digest)
+            if attempt >= policy.attempts:
+                raise ReleaseError("public checksum %s %s" % (url, reason))
+        delay = policy.delay_for(attempt)
+        echo("RETRY public checksum in %.0fs (attempt %d/%d: %s)"
+             % (delay, attempt, policy.attempts, reason[:200]))
+        time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def verify_public_latest_alias(repo: str, alias_name: str, expected_size: int, *,
                                probe: Optional[Callable[[str], int]] = None,
                                policy: Optional[RetryPolicy] = None,
@@ -626,6 +677,7 @@ def verify_apk_signature(apk: Path, version: str, *, ue_root: Optional[Path] = N
 def verify_latest_release(repo: str, tag: str, policy: RetryPolicy,
                           *, allow_older: bool = False,
                           public_probe: Optional[Callable[[str], int]] = None,
+                          public_checksum_probe: Optional[Callable[[str], str]] = None,
                           echo: Callable[[str], None] = print) -> dict:
     """Require GitHub's latest release to name this public release and serve the QR alias."""
     for attempt in range(1, policy.attempts + 1):
@@ -647,7 +699,8 @@ def verify_latest_release(repo: str, tag: str, policy: RetryPolicy,
         raise ReleaseError("releases/latest %s is draft=%r prerelease=%r, expected public stable"
                            % (tag, latest.get("draft"), latest.get("prerelease")))
     version = tag[1:] if tag.startswith("v") else tag
-    alias_name = network_asset_names(version)["android_alias"]
+    names = network_asset_names(version)
+    alias_name = names["android_alias"]
     aliases = [asset for asset in latest.get("assets", []) if isinstance(asset, dict)
                and asset.get("name") == alias_name]
     alias = aliases[0] if len(aliases) == 1 else None
@@ -656,8 +709,15 @@ def verify_latest_release(repo: str, tag: str, policy: RetryPolicy,
             or not isinstance(expected_size, int) or expected_size <= 0):
         raise ReleaseError("releases/latest %s has no uploaded %s asset for the public QR download"
                            % (tag, alias_name))
+    alias_digest = digest_of(alias) or ""
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", alias_digest):
+        raise ReleaseError("releases/latest %s has no sha256 digest for %s"
+                           % (tag, alias_name))
     verify_public_latest_alias(repo, alias_name, expected_size, probe=public_probe,
                                policy=policy, echo=echo)
+    verify_public_latest_checksum(repo, names["sums"], names["android_apk"],
+                                  alias_digest.removeprefix("sha256:"), probe=public_checksum_probe,
+                                  policy=policy, echo=echo)
     echo("PASS  releases/latest = %s" % tag)
     return latest
 

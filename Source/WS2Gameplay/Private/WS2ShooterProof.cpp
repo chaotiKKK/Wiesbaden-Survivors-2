@@ -20,7 +20,7 @@ namespace
 	constexpr float StartingHealth = 80.f;
 	constexpr float ExpectedDamage = 9.f;
 	constexpr float ExpectedWindup = 0.56f;
-	constexpr double Gap = 210.0;
+	constexpr double ShooterGap = 210.0;
 	constexpr double ShooterProofShotRadius = 9.0;
 	constexpr double ShotSpeed = 300.0;
 	constexpr double FullTravel = 720.0;
@@ -90,7 +90,7 @@ namespace
 				}
 				for (const FVector2D& Direction : Directions)
 				{
-					const FVector2D Target = Origin + Direction * Gap;
+					const FVector2D Target = Origin + Direction * ShooterGap;
 					if (!IsOpen(Arena, Target, PlayerRadius) ||
 						WS2EvadePath::ClearDistance(Arena, Origin, Direction, FullTravel, ShooterProofShotRadius) < FullTravel - 0.02)
 					{

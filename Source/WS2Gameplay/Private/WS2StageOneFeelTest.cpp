@@ -226,9 +226,41 @@ bool FWS2StageOnePreviewBuildTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("Buff chip formats tenths with comma"), FormatBuffChip(TEXT("ANGRIFF"), 4.21f), FString(TEXT("ANGRIFF 4,3 s")));
 	TestEqual(TEXT("Weapon class label is readable"), WeaponClassLabel(TEXT("medical")), FString(TEXT("MEDIZIN")));
+	TestEqual(TEXT("Gun class label is German"), WeaponClassLabel(TEXT("gun")), FString(TEXT("SCHUSSWAFFEN")));
+	TestEqual(TEXT("Support class label is German"), WeaponClassLabel(TEXT("support")), FString(TEXT("UNTERSTÜTZUNG")));
+	TestEqual(TEXT("Precise class label is German"), WeaponClassLabel(TEXT("precise")), FString(TEXT("PRÄZISION")));
+	TestEqual(TEXT("Primitive class label is German"), WeaponClassLabel(TEXT("primitive")), FString(TEXT("URZEIT")));
+	TestEqual(TEXT("Blunt class label is German"), WeaponClassLabel(TEXT("blunt")), FString(TEXT("STUMPF")));
 	TestEqual(TEXT("Unknown class stays uppercase"), WeaponClassLabel(TEXT("special")), FString(TEXT("SPECIAL")));
 	TestTrue(TEXT("Arena kill toast is short and names the bonus"), ArenaKillToast().Contains(TEXT("ARENA-KILL!")) && ArenaKillBonusXp > 0 && ArenaKillBonusMaterial > 0);
 	TestTrue(TEXT("Flow labels show stage or Zugabe"), FlowLabel(0).Contains(TEXT("0/3")) && FlowLabel(3).Contains(TEXT("ZUGABE")));
+
+	const FString Threshold = SynergyThresholdLabel();
+	TestTrue(TEXT("Synergy threshold keeps both words together with a protected space"),
+		Threshold.Contains(TEXT("NÄCHSTE\u00A0STUFE")) && !Threshold.Contains(TEXT("NÄCHSTE STUFE")));
+	TestEqual(TEXT("Synergy next state has no threshold suffix"),
+		SynergyStateLabel(TEXT("SCHUSSWAFFEN"), 0, 3, false), FString(TEXT("SCHUSSWAFFEN 0/3")));
+	TestEqual(TEXT("Synergy active state names the activation"),
+		SynergyStateLabel(TEXT("UNTERSTÜTZUNG"), 2, 2, true), FString(TEXT("AKTIV · UNTERSTÜTZUNG 2/2")));
+	TArray<FString> LongHint;
+	SynergyHintLines(TEXT("2× Medizin: +3 LP-Regeneration, +10% Lebensraub"), LongHint);
+	TestEqual(TEXT("Synergy hint splits into lead and two bonuses"), LongHint.Num(), 3);
+	if (LongHint.Num() == 3)
+	{
+		TestEqual(TEXT("Synergy hint lead keeps its colon"), LongHint[0], FString(TEXT("2× Medizin:")));
+		TestEqual(TEXT("First bonus is its own row"), LongHint[1], FString(TEXT("+3 LP-Regeneration")));
+		TestEqual(TEXT("Second bonus is its own row"), LongHint[2], FString(TEXT("+10% Lebensraub")));
+	}
+	TArray<FString> PlainHint;
+	SynergyHintLines(TEXT("3× Unterstützung: +15 Technik"), PlainHint);
+	TestEqual(TEXT("Single-bonus hint uses two rows"), PlainHint.Num(), 2);
+	TArray<FString> DecimalHint;
+	SynergyHintLines(TEXT("2× Schwer: +2,5% Tempo, +8% Schaden"), DecimalHint);
+	TestEqual(TEXT("Decimal comma does not split a bonus row"), DecimalHint.Num(), 3);
+	if (DecimalHint.Num() == 3)
+	{
+		TestEqual(TEXT("Decimal bonus stays intact"), DecimalHint[1], FString(TEXT("+2,5% Tempo")));
+	}
 	return true;
 }
 #endif

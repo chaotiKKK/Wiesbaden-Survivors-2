@@ -76,10 +76,13 @@ Toast den nächsten Schritt; der Bannerknopf startet denselben Weg erneut.
 
 ## Windows
 
-Der Windows-Zweig ist unverändert: `FPlatformProcess::ExploreFolder` öffnet den
-Downloadordner, der Knopf heißt weiter `UPDATE ÖFFNEN`, der Text weiter
-„Downloadordner öffnen“. Nur der Android-Text und der Android-Knopf wurden
-angepasst.
+Der Windows-Zweig ist im Ablauf unverändert: `FPlatformProcess::ExploreFolder`
+öffnet den Downloadordner, Windows lädt weiter automatisch. Sobald das Paket
+bereitliegt, heißt der Knopf `UPDATE ÖFFNEN` und der Text „Downloadordner
+öffnen“; während des automatischen Downloads zeigt der Knopf `WIRD GELADEN …`,
+bei Fehlern `ERNEUT VERSUCHEN`. Die Knopfaufschrift folgt auch im
+Brandmauer-Banner dem Zustand aus `GetActionLabel()`, vor dem ersten Tipp auf
+Android heißt sie `HERUNTERLADEN`.
 
 ## Release-Anforderungen
 
@@ -219,3 +222,30 @@ Erwartung: `firstInstallTime` bleibt gleich, `versionCode` steigt auf 30,
 `installer opened path=... authority=de.wiesbadensurvivors.ws2.ws2update`.
 Vor dem Build die Speicher- und Mutex-Regeln aus `AGENTS.md` beachten; keinen
 parallelen Release-Build starten.
+
+## Manueller Download auf Android (19. Dezember 2026)
+
+`UWS2UpdateService` startet auf Android den vollständigen APK-Download nicht
+mehr automatisch, sobald der Update-Check eine neue Version findet. Stattdessen
+zeigt der Banner:
+
+- Text: `Version <x> ist verfügbar · <n> MB · Download über WLAN empfohlen.`
+- Knopf: `HERUNTERLADEN`
+
+Erst ein Tipp auf den Knopf setzt die Zustimmung für genau diese Release-Marke
+und startet `StartDownload(true)`. Danach läuft der Download mit Fortschritt,
+SHA-256-Prüfung, Range-Wiederaufnahme und automatischen Wiederholungen wie
+bisher. Ein Wechsel auf eine neuere Release-Marke verwirft alten Fehler- und
+Dateizustand und verlangt wieder einen Tipp. `AUSBLENDEN` lädt nichts.
+Windows bleibt unverändert und lädt weiter automatisch (Delta, wenn passend).
+
+Die Regeln stehen in `Source/WS2Gameplay/Private/WS2UpdateConsent.h`
+(`CanAutoStart`, `IsApproved`, `SelectAction`, `PendingLabel`).
+`WS2.Update.AndroidConsent` prüft sie im Editor; der Vertragstest in
+`Tools/test_android_update_install.py` prüft die Android-Verdrahtung und den
+WLAN-Hinweis. Die Logzeile lautet
+`WS2 UPDATE download waiting reason=consent target=... size=...`.
+
+Für einen Dev-Lauf auf dem Gerät kann `-ws2openat=<Sekunden>` den Knopfdruck
+auslösen (`OpenUpdateRelease` ruft `HandleDownloadAction`). Ein echter Gerätetest
+steht noch aus, weil kein Telefon verbunden ist.

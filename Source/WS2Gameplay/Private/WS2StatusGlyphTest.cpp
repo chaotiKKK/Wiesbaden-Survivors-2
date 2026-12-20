@@ -92,7 +92,7 @@ bool FWS2StatusGlyphShapesTest::RunTest(const FString& Parameters)
 		PressureSegmentCoverage(0.5f, -1) == 0.f && PressureSegmentCoverage(0.5f, PressureRingSegments) == 0.f);
 
 	// Shared ring layout: the pressure lane stays clear of the status ring at every body size.
-	const float Radii[] = { 8.f, 12.f, 20.f, 35.f, 60.f };
+	const float Radii[] = { 8.f, 10.f, 11.f, 13.f, 19.f, 46.f, 48.f, 50.f, 52.f, 54.f, 56.f, 58.f, 60.f };
 	bool bLanesSeparate = true;
 	bool bLanesPositive = true;
 	bool bLayoutMatchesLegacy = true;

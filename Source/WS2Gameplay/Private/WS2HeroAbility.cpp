@@ -134,9 +134,7 @@ FWS2BuildBarHud AWS2PlayerPawn::GetBuildBarHud() const
 		Hud.SynergyRequired = Required;
 		Hud.bSynergyActive = bActive;
 		Hud.SynergyProgress = FMath::Clamp(static_cast<float>(Count) / static_cast<float>(Required), 0.f, 1.f);
-		Hud.SynergyState = bActive
-			? FString::Printf(TEXT("AKTIV · %s %d/%d"), *ClassLabel, Count, Required)
-			: FString::Printf(TEXT("%s %d/%d · NÄCHSTE STUFE"), *ClassLabel, Count, Required);
+		Hud.SynergyState = WS2StageOne::SynergyStateLabel(ClassLabel, Count, Required, bActive);
 		Hud.SynergyHint = Hero->Synergy.Description;
 	}
 	const float Now = HeroAbilityNow();

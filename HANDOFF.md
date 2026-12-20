@@ -1,3 +1,49 @@
+## Release 1.1.50 (20. Dezember 2026)
+
+Version 1.1.50 fasst den Arbeitsstand seit 1.1.49 zusammen: Stage-3-Charakter-
+und Waffenbewegung (026c015), Stage Zwei mit Bresche, Splitter, Druckanzeige,
+Klang und Haptik (39c5163) sowie die uncommitteten Beiträge zu Build-Leiste/HUD,
+manifester Android-Update-Zustimmung, öffentlicher Alias-Prüfsumme und
+Release-Testgate. Version `1.1.50`, Android-Versionscode `67`
+(`StoreVersion=67`), Eintrag `1.1.50` in `WS2WhatsNew.cpp`.
+
+Lokaler Gesamtlauf mit `Tools/release_all.py --version 1.1.50 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.50 --sim-work
+C:/WS2-Update-Sim-1.1.50 --zen-cache C:/WS2-Android-Zen-1.1.50
+--stop-after-sim`: Exit 0, `RELEASE_ALL_LOCAL_OK`; Shipping, Editor und
+BuildCookRun `PASS` (`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s`), Windows-
+Paket verifiziert (`--verify`, `--check-docs`), Android-BuildCookRun `PASS` und
+APK verifiziert, Download-Größenbudget `DOWNLOAD_SIZE_OK 1.1.50
+apk_bytes=323295823 budget_bytes=350000000`, Delta 1.1.49 → 1.1.50 `PASS`
+(8 geändert, 0 entfernt, 102.021.595 Bytes, 97,3 MiB), Update-Simulation
+1.1.49 → 1.1.50 `PASS` (Download 582.679.317 Bytes, 30 Einträge, Neustart ohne
+neue Anfrage). Automation `Automation RunTests WS2`: **177/177 Success**, 0
+Fehlschläge, Exit 0 (`Build/automation_1.1.50_full.log`). HUD-Proofs mit dem
+vorherigen Build desselben Codes: `stageone` 26/26/26/25/26/25 Checks und
+`death` 3 Checks, alle `fails=0` (`Build/hud-visual-20261219/`).
+
+Wichtigste Paketwerte: Windows-ZIP 479.456.314 Bytes, SHA-256
+`D7D886C6B426E83D1FB25A00C2BEF53C0B8D05EA917BBDCE4DEB6AEF2DC721E4`;
+Android-APK 323.295.823 Bytes, SHA-256
+`FC98574AD99D9C32282D71D33E17359069A8FF7E2BDE739A117D40AEE01D1064`
+(`WiesbadenSurvivors2-1.1.50-Android-arm64.apk`, Paket
+`de.wiesbadensurvivors.ws2`, Versionscode 67, minSdk 26, targetSdk 36, ABI
+arm64-v8a, Signatur v2 mit gepinntem Zertifikat `34ee8756…a1c9`); QR-Alias
+bytegleich; Delta `WiesbadenSurvivors2-1.1.49-to-1.1.50-Windows-x64-delta.zip`
+102.021.595 Bytes, SHA-256
+`56EFA61F5C5C9447041F7C00AEB7E7F7B6E5C45E027D8E567C77AC6FFAFB5807`.
+`SHA256SUMS.txt` 220 Bytes, SHA-256
+`526C6BE572DAB79E4B6E0F3B6837586C2105E95B238382944B6E16D303666891`. Alle
+Werte stehen in [Docs/Release-1.1.50.md](Docs/Release-1.1.50.md), die
+Änderungen in [Docs/Release/v1.1.50/NOTIZEN.md](Docs/Release/v1.1.50/NOTIZEN.md).
+
+Veröffentlichung: Draft-first über `release_all.py` mit Tag `v1.1.50`; der
+Runner `WS2-HP-UE59` ist offline, deshalb baut der Tag-Workflow nicht. Die
+Veröffentlichung und ihre unabhängige Prüfung werden nach dem Upload hier und
+in `Docs/Release-1.1.50.md` ergänzt. Offen bleiben die geräteabhängigen Punkte
+(LAN mit zwei echten Geräten, Telefon-Leistung/Wärme, echtes In-App-Update am
+Gerät, hörbare Abnahme, Sichtprüfung der 1.1.50-APK) und die Keystore-Sicherung.
+
 ## Uncommitteter Arbeitsstand: Stage Zwei (19. Dezember 2026)
 
 Zusätzlich zum veröffentlichten Stand 1.1.49 liegt im Arbeitsbaum ein nicht

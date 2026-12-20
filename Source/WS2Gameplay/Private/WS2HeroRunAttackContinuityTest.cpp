@@ -1,8 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "AnimationRuntime.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "WS2CharacterMotion.h"
 #include "WS2PlayerPawn.h"
@@ -74,6 +76,26 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the real skeleton keeps moving during a held attack"), LargestChange > 0.05);
 	TestTrue(TEXT("the attack changes the running pose independently of the control pawn"), LargestAttackDifference > 0.05);
+
+	// The shipped Meshy rigs face local +Y. Rendering them with the raw movement
+	// yaw turned the whole run sideways; the rendered forward must match facing.
+	Pawn->UpdateHeroRig(FVector2D(0.f, 1.f), WS2WeaponVisual::FAttackPose{}, true, false, false, 0.f, 0.04f);
+	const FReferenceSkeleton& Ref = Rig->GetSkeletalMeshAsset()->GetRefSkeleton();
+	const int32 Foot = Ref.FindBoneIndex(FName(TEXT("RightFoot"))) != INDEX_NONE
+		? Ref.FindBoneIndex(FName(TEXT("RightFoot"))) : Ref.FindBoneIndex(FName(TEXT("foot_r")));
+	const int32 Toe = Ref.FindBoneIndex(FName(TEXT("RightToeBase"))) != INDEX_NONE
+		? Ref.FindBoneIndex(FName(TEXT("RightToeBase"))) : Ref.FindBoneIndex(FName(TEXT("ball_r")));
+	if (TestTrue(TEXT("rig exposes a foot and toe reference"), Foot != INDEX_NONE && Toe != INDEX_NONE))
+	{
+		const FVector FootPosition = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Foot).GetLocation();
+		const FVector ToePosition = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Toe).GetLocation();
+		const FVector LocalForward = (ToePosition - FootPosition).GetSafeNormal2D();
+		const FVector WorldForward = Rig->GetComponentTransform().TransformVectorNoScale(LocalForward).GetSafeNormal2D();
+		TestTrue(TEXT("rendered rig forward follows the movement facing"),
+			WorldForward.Equals(FVector(0.0, 1.0, 0.0), 0.01));
+		TestTrue(TEXT("rig forward offset matches the shipped mesh orientation"),
+			FMath::Abs(Pawn->HeroRigForwardYaw) > 45.f);
+	}
 
 	// The firearm origin must not ride on the cosmetic lean. Pose the same
 	// skeleton twice: once leaned, once neutral. The visible rig moves, the
@@ -177,14 +199,19 @@ bool FWS2HeroRunAttackContinuityTest::RunTest(const FString& Parameters)
 	const TOptional<FVector> VisibleOrigin = Pawn->GetRenderedWeaponEmitter(TEXT("shotgun"), EWS2WeaponStyle::Scatter);
 	TestTrue(TEXT("shot origin agrees with the active weapon"), VisibleOrigin.IsSet() && FVector::Dist(ShotOrigin, VisibleOrigin.GetValue()) < 4.0);
 	Pawn->AimDir = FVector2D(0.f, -1.f);
-	TestTrue(TEXT("the active weapon keeps its actual shot direction when recovery ends and aim changes"),
-		Pawn->ResolveWeaponFacing(TEXT("shotgun"), 1.f).Equals(FVector2D(1.f, 0.f)));
+	TestTrue(TEXT("the active weapon returns to the live aim direction after recovery"),
+		Pawn->ResolveWeaponFacing(TEXT("shotgun"), 1.f).Equals(FVector2D(0.f, -1.f), 0.01));
+	Pawn->UpdateWeaponPresentation();
+	TestTrue(TEXT("the active ring weapon turns toward the live aim after recovery"),
+		FMath::Abs(FMath::FindDeltaAngleDegrees(Pawn->HeldWeapon->GetRelativeRotation().Yaw, -90.f)) < 0.5f);
 	Pawn->PlayWeaponAttack(TEXT("shotgun"), FVector2D(0.f, 1.f), EWS2WeaponStyle::Scatter, 4);
 	Pawn->UpdateWeaponPresentation();
 	const UStaticMeshComponent* EarlierSlot = FindObjectFast<UStaticMeshComponent>(Pawn, FName(TEXT("CarriedWeapon2")));
-	TestTrue(TEXT("a different duplicate slot remains aimed along its previous shot"), EarlierSlot
+	TestTrue(TEXT("a reserve duplicate slot also tracks the live aim instead of its last shot"), EarlierSlot
 		&& !EarlierSlot->bHiddenInGame
-		&& FMath::Abs(FMath::FindDeltaAngleDegrees(EarlierSlot->GetRelativeRotation().Yaw, 0.f)) < 0.1f);
+		&& FMath::Abs(FMath::FindDeltaAngleDegrees(EarlierSlot->GetRelativeRotation().Yaw, -90.f)) < 0.5f);
+	TestTrue(TEXT("the active weapon follows live aim even while its shot vector differs"),
+		FMath::Abs(FMath::FindDeltaAngleDegrees(Pawn->HeldWeapon->GetRelativeRotation().Yaw, -90.f)) < 0.5f);
 	TestTrue(TEXT("the new shot direction is stored separately for each slot"),
 		Pawn->CarriedWeaponFacings.IsValidIndex(4)
 		&& Pawn->CarriedWeaponFacings[2].Direction.Equals(FVector2D(1.f, 0.f))

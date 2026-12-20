@@ -55,6 +55,7 @@ private:
 	WS2Update::FPackage SelectedPackage() const;
 	bool IsPackageCurrent(const WS2Update::FPackage& Package) const;
 	bool IsDeltaPackage(const WS2Update::FPackage& Package) const;
+	bool HasDownloadConsent() const;
 	FString BuildEndpoint() const;
 	static bool DisabledByCommandLine();
 
@@ -62,6 +63,7 @@ private:
 	WS2Update::FNoticeState Notice;
 	WS2Update::FRelease LatestPublished;
 	FString DownloadDigest;
+	FString DownloadApprovedTag;
 	FString DownloadedPath;
 	WS2Update::FPackage ActivePackage;
 	FString ActiveFolder;

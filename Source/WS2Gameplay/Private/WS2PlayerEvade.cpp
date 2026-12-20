@@ -53,6 +53,19 @@ float AWS2PlayerPawn::GetAdrenalineSecondsLeft() const
 	return HasAdrenaline() ? WS2EvadeFeel::RemainingSeconds(AdrenalineUntil, HeroAbilityNow()) : 0.f;
 }
 
+void AWS2PlayerPawn::GrantHudProofBuff()
+{
+#if !UE_BUILD_SHIPPING
+	if (!HasAuthority() || bDown)
+	{
+		return;
+	}
+	AdrenalineUntil = FMath::Max(AdrenalineUntil, static_cast<float>(HeroAbilityNow()) + WS2EvadeFeel::AdrenalineSeconds());
+	ForceNetUpdate();
+	WS2PackageTrace::Write(TEXT("HUD PROOF BUFF label=ADRENALIN"));
+#endif
+}
+
 bool AWS2PlayerPawn::HasAdrenaline() const
 {
 	return WS2EvadeFeel::HasAdrenaline(AdrenalineUntil, HeroAbilityNow());

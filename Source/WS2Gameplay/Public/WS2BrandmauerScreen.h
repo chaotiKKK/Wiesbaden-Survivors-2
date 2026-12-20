@@ -67,6 +67,8 @@ namespace WS2Brandmauer
 	{
 		TAttribute<EVisibility> Visibility;
 		TAttribute<FText> Label;
+		/** Dynamic caption: HERUNTERLADEN, loading, retry, install or open. */
+		TAttribute<FText> ActionLabel;
 		TAttribute<EVisibility> ProgressVisibility;
 		TAttribute<TOptional<float>> Progress;
 		FSimpleDelegate OnOpen;

@@ -3656,9 +3656,10 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 			.Visibility(EVisibility::SelfHitTestInvisible)
 			[
 				SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
-				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(18.f, 225.f, 20.f, 0.f))
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(WS2InterfaceStyle::LowVisionEnabled()
+					? FMargin(18.f, 12.f, 20.f, 0.f) : FMargin(18.f, 12.f, 472.f, 0.f))
 				[
-					SNew(SBox).MinDesiredWidth(184.f).MinDesiredHeight(83.f)
+					SNew(SBox).MinDesiredWidth(184.f).MinDesiredHeight(WS2InterfaceStyle::LowVisionEnabled() ? 70.f : 83.f)
 					[
 						SNew(SWS2FocusButton)
 							.ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -5605,6 +5606,10 @@ void AWS2PlayerController::ShowBrandmauer()
 		UpdateService->EnsureStarted(RunningVersion());
 		UpdateActions.Visibility = TAttribute<EVisibility>::CreateLambda([this] { return UpdateBannerVisibility(); });
 		UpdateActions.Label = TAttribute<FText>::CreateLambda([this] { return UpdateBannerLabel(); });
+		UpdateActions.ActionLabel = TAttribute<FText>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
+		{
+			return Service.IsValid() ? Service->GetActionLabel() : FText::GetEmpty();
+		});
 		UpdateActions.ProgressVisibility = TAttribute<EVisibility>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]
 		{ return Service.IsValid() && Service->IsDownloadActive() ? EVisibility::Visible : EVisibility::Collapsed; });
 		UpdateActions.Progress = TAttribute<TOptional<float>>::CreateLambda([Service = TWeakObjectPtr<UWS2UpdateService>(UpdateService)]

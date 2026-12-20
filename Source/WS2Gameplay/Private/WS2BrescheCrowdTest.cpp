@@ -189,40 +189,44 @@ bool FWS2BrescheCrowdTest::RunTest(const FString& Parameters)
 		Crowd->BrescheFillLayer = FillLayer;
 		Crowd->BreschePulseLayer = PulseLayer;
 		const FVector2D Center(100.0, 200.0);
-		const float BodyRadius = 18.f;
-		Crowd->EnemyInstanceLayers.Reset();
-		Crowd->DrawBreschePressure(Center, BodyRadius, 0, 0.5f, 1.f);
-		const TArray<FTransform>* Track = Crowd->EnemyInstanceLayers.Find(TrackLayer);
-		const TArray<FTransform>* Fill = Crowd->EnemyInstanceLayers.Find(FillLayer);
-		const TArray<FTransform>* Sparks = Crowd->EnemyInstanceLayers.Find(PulseLayer);
-		TestTrue(TEXT("pressure draw emits the full twelve-segment track"),
-			Track && Track->Num() == WS2StatusGlyphs::PressureRingSegments);
-		TestTrue(TEXT("half pressure draw emits six bars plus the tip marker"),
-			Fill && Fill->Num() == WS2StatusGlyphs::PressureRingSegments / 2 + 1);
-		TestTrue(TEXT("pressure gain draw emits four pulse sparks"), Sparks && Sparks->Num() == 4);
-		if (Fill && !Fill->IsEmpty())
+		const float BodyRadii[] = { 8.f, 10.f, 11.f, 13.f, 19.f, 46.f, 48.f, 50.f, 52.f, 54.f, 56.f, 58.f, 60.f };
+		for (int32 RadiusIndex = 0; RadiusIndex < (int32)(sizeof(BodyRadii) / sizeof(BodyRadii[0])); ++RadiusIndex)
 		{
-			TestFalse(TEXT("pressure bar transforms are finite"), Fill->Last().GetLocation().ContainsNaN());
+			const float BodyRadius = BodyRadii[RadiusIndex];
+			Crowd->EnemyInstanceLayers.Reset();
+			Crowd->DrawBreschePressure(Center, BodyRadius, 0, 0.5f, 1.f);
+			const TArray<FTransform>* Track = Crowd->EnemyInstanceLayers.Find(TrackLayer);
+			const TArray<FTransform>* Fill = Crowd->EnemyInstanceLayers.Find(FillLayer);
+			const TArray<FTransform>* Sparks = Crowd->EnemyInstanceLayers.Find(PulseLayer);
+			TestTrue(TEXT("pressure draw emits the full twelve-segment track"),
+				Track && Track->Num() == WS2StatusGlyphs::PressureRingSegments);
+			TestTrue(TEXT("half pressure draw emits six bars plus the tip marker"),
+				Fill && Fill->Num() == WS2StatusGlyphs::PressureRingSegments / 2 + 1);
+			TestTrue(TEXT("pressure gain draw emits four pulse sparks"), Sparks && Sparks->Num() == 4);
+			if (Fill && !Fill->IsEmpty())
+			{
+				TestFalse(TEXT("pressure bar transforms are finite"), Fill->Last().GetLocation().ContainsNaN());
+			}
+			// Quarter fill ends at screen-right (+Y): the fill runs clockwise from 12 o'clock.
+			Crowd->EnemyInstanceLayers.Reset();
+			Crowd->DrawBreschePressure(Center, BodyRadius, 0, 0.25f, 0.f);
+			const TArray<FTransform>* QuarterFill = Crowd->EnemyInstanceLayers.Find(FillLayer);
+			if (TestTrue(TEXT("quarter pressure emits three bars plus the tip marker"),
+				QuarterFill && QuarterFill->Num() == WS2StatusGlyphs::PressureRingSegments / 4 + 1))
+			{
+				const FVector Tip = QuarterFill->Last().GetLocation();
+				const float LaneRadius = WS2StatusGlyphs::PressureRingLayout(BodyRadius).PressureRadius;
+				TestTrue(TEXT("quarter fill tip sits clockwise at screen-right"),
+					FMath::IsNearlyEqual(Tip.X, Center.X, 0.01) && FMath::IsNearlyEqual(Tip.Y, Center.Y + LaneRadius + 0.4, 0.05));
+			}
+			TestFalse(TEXT("quarter pressure draw without pulse emits no sparks"), Crowd->EnemyInstanceLayers.Contains(PulseLayer));
+			Crowd->EnemyInstanceLayers.Reset();
+			Crowd->DrawBreschePressure(Center, BodyRadius, 0, 0.f, 1.f);
+			TestEqual(TEXT("empty pressure draws no ring instances"), Crowd->EnemyInstanceLayers.Num(), 0);
+			Crowd->EnemyInstanceLayers.Reset();
+			Crowd->DrawBreschePressure(Center, BodyRadius, (1u << 5), 0.5f, 1.f);
+			TestEqual(TEXT("brittle flag draws no pressure ring instances"), Crowd->EnemyInstanceLayers.Num(), 0);
 		}
-		// Quarter fill ends at screen-right (+Y): the fill runs clockwise from 12 o'clock.
-		Crowd->EnemyInstanceLayers.Reset();
-		Crowd->DrawBreschePressure(Center, BodyRadius, 0, 0.25f, 0.f);
-		const TArray<FTransform>* QuarterFill = Crowd->EnemyInstanceLayers.Find(FillLayer);
-		if (TestTrue(TEXT("quarter pressure emits three bars plus the tip marker"),
-			QuarterFill && QuarterFill->Num() == WS2StatusGlyphs::PressureRingSegments / 4 + 1))
-		{
-			const FVector Tip = QuarterFill->Last().GetLocation();
-			const float LaneRadius = WS2StatusGlyphs::PressureRingLayout(BodyRadius).PressureRadius;
-			TestTrue(TEXT("quarter fill tip sits clockwise at screen-right"),
-				FMath::IsNearlyEqual(Tip.X, Center.X, 0.01) && FMath::IsNearlyEqual(Tip.Y, Center.Y + LaneRadius + 0.4, 0.05));
-		}
-		TestFalse(TEXT("quarter pressure draw without pulse emits no sparks"), Crowd->EnemyInstanceLayers.Contains(PulseLayer));
-		Crowd->EnemyInstanceLayers.Reset();
-		Crowd->DrawBreschePressure(Center, BodyRadius, 0, 0.f, 1.f);
-		TestEqual(TEXT("empty pressure draws no ring instances"), Crowd->EnemyInstanceLayers.Num(), 0);
-		Crowd->EnemyInstanceLayers.Reset();
-		Crowd->DrawBreschePressure(Center, BodyRadius, (1u << 5), 0.5f, 1.f);
-		TestEqual(TEXT("brittle flag draws no pressure ring instances"), Crowd->EnemyInstanceLayers.Num(), 0);
 		Crowd->BrescheTrackLayer = nullptr;
 		Crowd->BrescheFillLayer = nullptr;
 		Crowd->BreschePulseLayer = nullptr;

@@ -401,7 +401,11 @@ namespace WS2StageOne
 		const FString Class = InClass.ToLower();
 		if (Class == TEXT("medical")) return TEXT("MEDIZIN");
 		if (Class == TEXT("elemental")) return TEXT("ELEMENTAR");
-		if (Class == TEXT("support")) return TEXT("SUPPORT");
+		if (Class == TEXT("support")) return TEXT("UNTERSTÜTZUNG");
+		if (Class == TEXT("gun")) return TEXT("SCHUSSWAFFEN");
+		if (Class == TEXT("precise")) return TEXT("PRÄZISION");
+		if (Class == TEXT("primitive")) return TEXT("URZEIT");
+		if (Class == TEXT("blunt")) return TEXT("STUMPF");
 		if (Class == TEXT("ballistic")) return TEXT("BALLISTIK");
 		if (Class == TEXT("melee")) return TEXT("NAHKAMPF");
 		if (Class == TEXT("heavy")) return TEXT("SCHWER");
@@ -409,5 +413,61 @@ namespace WS2StageOne
 		if (Class == TEXT("occult")) return TEXT("OKKULT");
 		if (Class == TEXT("explosive")) return TEXT("EXPLOSIV");
 		return InClass.ToUpper();
+	}
+
+	// --------------------------------------------------------------- Build bar
+	/** Threshold caption; the protected space keeps the two words together. */
+	inline FString SynergyThresholdLabel()
+	{
+		return FString(TEXT("NÄCHSTE\u00A0STUFE"));
+	}
+
+	/** State row without the threshold; the HUD renders both as separate rows. */
+	inline FString SynergyStateLabel(const FString& ClassLabel, int32 Count, int32 Required, bool bActive)
+	{
+		return bActive
+			? FString::Printf(TEXT("AKTIV · %s %d/%d"), *ClassLabel, Count, Required)
+			: FString::Printf(TEXT("%s %d/%d"), *ClassLabel, Count, Required);
+	}
+
+	/** Splits a reward hint into short semantic rows: lead and one row per bonus. */
+	inline void SynergyHintLines(const FString& Hint, TArray<FString>& OutLines)
+	{
+		OutLines.Reset();
+		FString Rest = Hint.TrimStartAndEnd();
+		if (Rest.IsEmpty())
+		{
+			return;
+		}
+		int32 Colon = INDEX_NONE;
+		if (Rest.FindChar(TEXT(':'), Colon))
+		{
+			const FString Lead = Rest.Left(Colon + 1).TrimStartAndEnd();
+			if (!Lead.IsEmpty())
+			{
+				OutLines.Add(Lead);
+			}
+			Rest = Rest.Mid(Colon + 1).TrimStartAndEnd();
+		}
+		while (!Rest.IsEmpty())
+		{
+			// Separators use a comma followed by a space; decimal commas
+			// such as "+2,5% Tempo" stay inside their row.
+			const int32 Comma = Rest.Find(TEXT(", "), ESearchCase::IgnoreCase, ESearchDir::FromStart);
+			if (Comma != INDEX_NONE)
+			{
+				const FString Part = Rest.Left(Comma).TrimStartAndEnd();
+				if (!Part.IsEmpty())
+				{
+					OutLines.Add(Part);
+				}
+				Rest = Rest.Mid(Comma + 2).TrimStartAndEnd();
+			}
+			else
+			{
+				OutLines.Add(Rest);
+				Rest.Reset();
+			}
+		}
 	}
 }
