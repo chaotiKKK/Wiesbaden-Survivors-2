@@ -115,7 +115,8 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
   `WS2.Update.StorageSpace` und `WS2.Update` 11/11.
 - **Balance-Skripte:** `check_cpp_balance.py` `balanced`,
   `check_wave_balance.py` und `check_progression.py` Exit 0.
-- **Python und Android:** 374 Python-Tests über 19 Module OK (1 übersprungen,
+- **Python und Android:** 374 Python-Testläufe aus 18 Modulen OK (1 übersprungen;
+  `test_release_flow` läuft doppelt geladen,
   `Build/python_workflow_1.1.54.log`); `Tools.test_release_147_ux` und
   `Tools.test_check_android_arm64_device` 26 Tests OK;
   `Tools.test_android_update_install` 18 Tests OK;

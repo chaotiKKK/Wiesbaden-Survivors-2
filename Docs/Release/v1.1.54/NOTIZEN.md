@@ -92,7 +92,8 @@ https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.54
   `WS2.Update.StorageSpace` und `WS2.Update` 11/11.
 - **Balance-Skripte:** `check_cpp_balance.py` `balanced`,
   `check_wave_balance.py` und `check_progression.py` Exit 0.
-- **Python und Android:** 374 Python-Tests über 19 Module OK (1 übersprungen,
+- **Python und Android:** 374 Python-Testläufe aus 18 Modulen OK (1 übersprungen;
+  `test_release_flow` läuft doppelt geladen,
   `Build/python_workflow_1.1.54.log`); `test_release_147_ux` und
   `test_check_android_arm64_device` 26 Tests OK;
   `test_android_update_install` 18 Tests OK; `test_run_boss_balance_proofs`
@@ -122,5 +123,5 @@ Alle Größen und SHA-256-Werte stehen in
 - **Keystore-Sicherung:** Der gepinnte Debug-Keystore liegt weiterhin nur auf
   diesem Rechner; eine Sicherung außerhalb des Rechners steht aus.
 - **Runner:** Der selbstgehostete Runner `WS2-HP-UE59` ist offline; 1.1.54
-  wird deshalb lokal gebaut, geprüft und über denselben Draft-first-Pfad von
+  wurde deshalb lokal gebaut, geprüft und über denselben Draft-first-Pfad von
   `Tools/release_all.py` veröffentlicht.

@@ -31,8 +31,9 @@ neue Anfrage), Log `Build/release_all_1.1.54_local.log`. Automation
 `Automation RunTests WS2`: **178/178 Success**, 0 Fehlschläge, Exit 0
 (`Build/automation_full_1.1.54.log`), inklusive `WS2.Update.StorageSpace` und
 `WS2.Update` 11/11; `check_cpp_balance.py` `balanced`, `check_wave_balance.py`
-und `check_progression.py` Exit 0; 374 Python-Tests über 19 Module OK
-(1 übersprungen, `Build/python_workflow_1.1.54.log`), `test_release_147_ux`
+und `check_progression.py` Exit 0; 374 Python-Testläufe aus 18 Modulen OK
+(1 übersprungen; `test_release_flow` läuft doppelt geladen,
+`Build/python_workflow_1.1.54.log`), `test_release_147_ux`
 und `test_check_android_arm64_device` 26 Tests OK, `test_android_update_install`
 18 Tests OK, `test_run_boss_balance_proofs` 5 Tests OK;
 `package_windows_release.py --verify` `PASS staged manifest files=33`;
