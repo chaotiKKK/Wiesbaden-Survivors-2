@@ -6,7 +6,10 @@ Bresche-/Splitter-System mit sichtbarer Druckanzeige, Klang und Haptik, die
 große Schrift und Touch sowie den ausdrücklichen Android-Update-Download.
 Version 1.1.50, Android-Versionscode 67.
 
-**Veröffentlichung:** folgt in Kürze (lokaler Build und Prüfung laufen).
+**Veröffentlichung:** 20. Dezember 2026, 01:42:10 MEZ, öffentliches `latest` mit
+neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.50
+(Tag `v1.1.50`, Commit `446df1e78b7a5f2315e132f5ac2ce563d8f500c8`).
 
 ## Das ist neu
 
@@ -79,15 +82,27 @@ Version 1.1.50, Android-Versionscode 67.
 
 ## Prüfungen und Belege
 
-- **Editor-Build:** Ergebnis und Log werden nach dem lokalen Lauf ergänzt.
-- **Automation:** voller Lauf `WS2` wird nach dem Build ergänzt.
-- **Python:** Release-, Update-, QR-, Größen- und Delta-Tests werden ergänzt.
-- **Playouts:** `stageone` (Leonidas, Sebastian/Unterstützung, 135 %,
-  Touch/Mobil, LowVision 160 %) und `death` werden ergänzt.
+- **Lokaler Build:** Shipping, Editor und BuildCookRun `PASS`
+  (`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s`); Windows-Paket mit
+  `package_windows_release.py --verify` und `--check-docs` bestanden;
+  Android-APK `ANDROID_ARTIFACT_OK 1.1.50 arm64-v8a 323295823 FC98574A…1064`;
+  Delta 1.1.49 → 1.1.50 `PASS` (8 geändert, 0 entfernt, 102.021.595 Bytes);
+  Update-Simulation 1.1.49 → 1.1.50 `PASS` (Download 582.679.317 Bytes);
+  `RELEASE_ALL_LOCAL_OK`, Log `Build/release_all_1.1.50_local.log`.
+- **Automation:** voller Lauf `WS2`: **177/177 Success**, 0 Fehlschläge, Exit 0
+  (`Build/automation_1.1.50_full.log`).
+- **Python:** Workflow-Module 273 Tests OK (1 übersprungen,
+  `Build/python_workflow_1.1.50.log`), Release-Suite 157 Tests OK
+  (1 übersprungen, `Build/python_release_1.1.50.log`); `check_cpp_balance.py`
+  `balanced`, `check_wave_balance.py` und `check_progression.py` Exit 0.
+- **Playouts:** HUD-Proofs `stageone` 26/26/26/25/26/25 Checks und `death`
+  3 Checks, alle `fails=0` (`Build/hud-visual-20261219/`).
 - **Pakete und Veröffentlichung:** Windows-ZIP, Debug-Symbole, Engine-Extras,
-  Android-APK, QR-Alias, Delta 1.1.49 → 1.1.50 und `SHA256SUMS.txt` werden nach
-  der Veröffentlichung mit Größen und SHA-256 in
-  [Docs/Release-1.1.50.md](../../Release-1.1.50.md) geführt.
+  Android-APK, QR-Alias, Delta 1.1.49 → 1.1.50 und `SHA256SUMS.txt` sind mit
+  Größen und SHA-256 in [Docs/Release-1.1.50.md](../../Release-1.1.50.md)
+  geführt; `RELEASE_ALL_OK  v1.1.50 verified and public (9 assets)` und
+  `RELEASE_ALL_OK  verified published release v1.1.50`
+  (`Build/release_all_1.1.50_publish2.log`, `Build/release_all_1.1.50_verify.log`).
 
 ## Offene Punkte
 

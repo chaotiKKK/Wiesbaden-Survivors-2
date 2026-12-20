@@ -42,7 +42,35 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.50 (Windows und Android)
+### Release 1.1.51 (Windows und Android, veröffentlicht)
+
+1.1.51 ist ein Fehlerbehebungs-Release gegenüber 1.1.50 und ändert nichts am
+Spiel: Der Windows-Delta-Helfer entpackt sein ZIP ohne `Expand-Archive -Force`
+und läuft dadurch auch unter Windows PowerShell 5.1 mit .NET Framework 4.8;
+der Release-Upload wiederholt Zeitüberschreitungen sauber und liest für die
+Fehlerprüfung nur die Ausgabe des aktuellen Uploads. Der lokale Lauf
+`python Tools/release_all.py --version 1.1.51 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.51 --sim-work D:/WS2-Update-Sim-1.1.51
+--zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim` endete mit Exit 0 und
+`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Windows-Paket und
+Android-APK sind bestanden. Alle Größen und SHA-256-Werte stehen in
+[Docs/Release-1.1.51.md](Docs/Release-1.1.51.md):
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.51-Windows-x64.zip` | 479.460.287 | `A3FE1A04E1C2ABDC8D3771B866D5606C3C5D759C92FF723C53CED75BAA34A5B7` |
+| `WiesbadenSurvivors2-1.1.51-Android-arm64.apk` | 323.294.959 | `ED840571EFE2380B612DD83252C7C51E42B8009AED2316B5D25B464B0ED2F943` |
+| `WiesbadenSurvivors2-1.1.51-debug-symbols.zip` | 76.169.556 | `00906F5FCE38F6B5A143E41FE2B001B27838F96FB9478154095C989F4186C868` |
+| `WiesbadenSurvivors2-1.1.51-engine-extras.zip` | 21.828.121 | `157CB050978C4DAF004FD7C50E9286331B0A68A1B7294BD95FFE03D82B795FE5` |
+| `WiesbadenSurvivors2-Android-arm64.apk` (QR-Alias) | 323.294.959 | `ED840571EFE2380B612DD83252C7C51E42B8009AED2316B5D25B464B0ED2F943` |
+| `WiesbadenSurvivors2-1.1.50-to-1.1.51-Windows-x64-delta.zip` | 100.539.360 | `2EB8DF71504C1B3FCC32912EE985B98BCC3602DDBC73C94003292120586FF3B3` |
+| `SHA256SUMS.txt` | 220 | `3A73EF7FCE6C0B7FFA87665DCADBAC635E4488B6F2BF85E57DC3249247966D6E` |
+
+Die Android-APK für 1.1.51 hat Versionscode 68, Paket
+`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36, ABI arm64-v8a und eine
+gültige APK-v2-Signatur mit dem gepinnten Zertifikat `34ee8756…a1c9`.
+
+### Release 1.1.50 (Windows und Android, veröffentlicht)
 
 1.1.50 bringt Bresche, Splitter, Druckanzeige, Klang und Haptik, die
 überarbeitete Charakter- und Waffenbewegung, die belastbare Build-Leiste und
@@ -51,9 +79,12 @@ den manuellen Android-Update-Download. Der lokale Lauf
 --android-out C:/WS2-Android-1.1.50 --sim-work C:/WS2-Update-Sim-1.1.50
 --zen-cache C:/WS2-Android-Zen-1.1.50 --stop-after-sim` endete mit Exit 0 und
 `RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Windows-Paket und
-Android-APK sind bestanden, 177/177 Automationstests sind grün. Die
-Veröffentlichung läuft über `release_all.py` als Draft mit vollständiger
-Prüfung vor `--latest`. Alle Größen und SHA-256-Werte stehen in
+Android-APK sind bestanden, 177/177 Automationstests sind grün. Das Release
+[v1.1.50](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.50)
+ist seit 20. Dezember 2026, 01:42:10 MEZ, öffentliches `latest` mit neun Assets;
+da der Runner `WS2-HP-UE59` offline ist, wurde es lokal über denselben
+Draft-first-Pfad von `release_all.py` mit vollständiger Prüfung vor `--latest`
+veröffentlicht. Alle Größen und SHA-256-Werte stehen in
 [Docs/Release-1.1.50.md](Docs/Release-1.1.50.md):
 
 | Asset | Bytes | SHA-256 |
@@ -124,10 +155,10 @@ veröffentlichten Release-Assets; die vollständige Liste steht in
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-D7D886C6B426E83D1FB25A00C2BEF53C0B8D05EA917BBDCE4DEB6AEF2DC721E4  479456314  WiesbadenSurvivors2-1.1.50.zip
-26C31261A9FA206BAD64CAC1F4BB9645B712EACA450C349258E87F3D04274094   76307125  WiesbadenSurvivors2-1.1.50-debug-symbols.zip
-CE8B085E93BDB45CC50705C7AC6D47BDDB40EEE472F50F495889FFB3744941E6   21828121  WiesbadenSurvivors2-1.1.50-engine-extras.zip
-04F173EAB593765CB492CB743820764256EB018898F043C170C55A1D38FD6E58        319  WiesbadenSurvivors2-1.1.50.sha256
+A3FE1A04E1C2ABDC8D3771B866D5606C3C5D759C92FF723C53CED75BAA34A5B7  479460287  WiesbadenSurvivors2-1.1.51.zip
+00906F5FCE38F6B5A143E41FE2B001B27838F96FB9478154095C989F4186C868   76169556  WiesbadenSurvivors2-1.1.51-debug-symbols.zip
+157CB050978C4DAF004FD7C50E9286331B0A68A1B7294BD95FFE03D82B795FE5   21828121  WiesbadenSurvivors2-1.1.51-engine-extras.zip
+092609A0165808D344AD6686F18592385DCE31C55C744B51BDCCF405987FFEA6        319  WiesbadenSurvivors2-1.1.51.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

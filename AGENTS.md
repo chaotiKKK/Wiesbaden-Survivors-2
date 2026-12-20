@@ -52,20 +52,34 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.50** (`StoreVersion=67`, Android version code 67). It
-adds the Bresche/splinter system with pressure ring, sound and haptics, the
+Current release: **1.1.51** (`StoreVersion=68`, Android version code 68). It is
+a bugfix release over 1.1.50 and does not change gameplay, HUD, audio, haptics,
+Brandmauer, LAN co-op or the explicit Android update download: the Windows
+delta helper extracts via `ZipFile`/`ExtractToFile` so it also works on Windows
+PowerShell 5.1 with .NET Framework 4.8, and `release_all.py` reads only the
+current upload output for retry classification. It was built, packaged and
+rehearsed locally on 20 December 2026 with `Tools/release_all.py --version
+1.1.51 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`) and is published through
+the same draft-first `release_all.py` path; runner `WS2-HP-UE59` is offline, so
+the tag workflow cannot build it. Local `Dist` holds the 1.1.51 packages, so
+the `DIST_ARTIFACTS` blocks describe 1.1.51. See `Docs/Release-1.1.51.md` and
+`Docs/Release/v1.1.51/NOTIZEN.md` for the changes, sizes and SHA-256 values.
+The Android preflight gate checks the 1.1.51 package in local `Dist`.
+
+Previous release: **1.1.50** (`StoreVersion=67`, Android version code 67). It
+added the Bresche/splinter system with pressure ring, sound and haptics, the
 Stage-3 hero animation and live-aim weapon tracking, the structural Build bar
 that stays readable with large text, LowVision and touch, and the explicit
 Android update download (`WS2UpdateConsent.h`). It was built, packaged and
-rehearsed locally on 20 December 2026 with `Tools/release_all.py --version
-1.1.50 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`), and is published through
-the same draft-first `release_all.py` path; runner `WS2-HP-UE59` is offline,
-so the tag workflow cannot build it. Local `Dist` holds the 1.1.50 packages, so
-the `DIST_ARTIFACTS` blocks describe 1.1.50. See `Docs/Release-1.1.50.md` and
+rehearsed locally on 20 December 2026 (`RELEASE_ALL_LOCAL_OK`) and published on
+20 December 2026 (01:42:10 CET, `published_at=2026-12-20T00:42:10Z`) as public
+`latest` with nine assets through the same draft-first `release_all.py` path;
+tag `v1.1.50` points to `446df1e78b7a5f2315e132f5ac2ce563d8f500c8`. Because
+runner `WS2-HP-UE59` is offline, that tag workflow could not build it and the
+queued tag run was cancelled. See `Docs/Release-1.1.50.md` and
 `Docs/Release/v1.1.50/NOTIZEN.md` for the changes, sizes and SHA-256 values.
-The Android preflight gate checks the 1.1.50 package in local `Dist`.
 
-Previous release: **1.1.49** (`StoreVersion=66`). It was built and published by
+Earlier release: **1.1.49** (`StoreVersion=66`). It was built and published by
 the tag workflow on 19 December 2026 (16:46:45 CET,
 `published_at=2026-12-19T15:46:45Z`); tag `v1.1.49` points to
 `5005486397d40d1050ffb9ed246165be03a6d13f`, and the public release is GitHub
@@ -359,10 +373,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-D7D886C6B426E83D1FB25A00C2BEF53C0B8D05EA917BBDCE4DEB6AEF2DC721E4  479456314  WiesbadenSurvivors2-1.1.50.zip
-26C31261A9FA206BAD64CAC1F4BB9645B712EACA450C349258E87F3D04274094   76307125  WiesbadenSurvivors2-1.1.50-debug-symbols.zip
-CE8B085E93BDB45CC50705C7AC6D47BDDB40EEE472F50F495889FFB3744941E6   21828121  WiesbadenSurvivors2-1.1.50-engine-extras.zip
-04F173EAB593765CB492CB743820764256EB018898F043C170C55A1D38FD6E58        319  WiesbadenSurvivors2-1.1.50.sha256
+A3FE1A04E1C2ABDC8D3771B866D5606C3C5D759C92FF723C53CED75BAA34A5B7  479460287  WiesbadenSurvivors2-1.1.51.zip
+00906F5FCE38F6B5A143E41FE2B001B27838F96FB9478154095C989F4186C868   76169556  WiesbadenSurvivors2-1.1.51-debug-symbols.zip
+157CB050978C4DAF004FD7C50E9286331B0A68A1B7294BD95FFE03D82B795FE5   21828121  WiesbadenSurvivors2-1.1.51-engine-extras.zip
+092609A0165808D344AD6686F18592385DCE31C55C744B51BDCCF405987FFEA6        319  WiesbadenSurvivors2-1.1.51.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
@@ -372,6 +386,8 @@ CE8B085E93BDB45CC50705C7AC6D47BDDB40EEE472F50F495889FFB3744941E6   21828121  Wie
 - Runner-only gaps: the GitHub release workflow built, verified and published
   `v1.1.49` on the self-hosted `unreal-5.9` runner `WS2-HP-UE59` (labels
   `unreal-5.9`, `gpu`); the runner went offline during the non-blocking
-  artifact upload, so the run conclusion is `failure`, the workflow artifact is
-  missing and the runner is offline now. A real two-device LAN session has not
-  been exercised in this checkout. Do not claim the device session as verified.
+  artifact upload, so that run concluded `failure` and the workflow artifact
+  is missing. `v1.1.50` and `v1.1.51` were built, verified and published
+  locally because the runner is still offline; their queued tag runs were
+  cancelled. A real two-device LAN session has not been exercised in this
+  checkout. Do not claim the device session as verified.

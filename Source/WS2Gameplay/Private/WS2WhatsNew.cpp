@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.51"),
+			{
+				TEXT("Update-Helfer: Das Delta-Update entpackt sein ZIP jetzt ohne Expand-Archive und läuft dadurch auch unter Windows PowerShell 5.1 mit .NET Framework 4.8 zuverlässig."),
+				TEXT("Release-Technik: Der Upload wiederholt Zeitüberschreitungen sauber und liest für die Fehlerprüfung nur die Ausgabe des aktuellen Uploads."),
+				TEXT("Keine Spieländerungen: Gameplay, Balance, HUD, Klang und Android-Update aus 1.1.50 bleiben unverändert."),
+				TEXT("Android: Versionscode 68; das Update von 1.1.50 bleibt als Delta auf Windows verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.50"),
 			{
 				TEXT("Bresche und Splitter: Schaden bröckelt Gegner; brüchige Gegner nehmen 30 % mehr Schaden und werden kurz betäubt. Ein Ring am Gegner zeigt den Bresche-Druck, Ketten-Splitter treffen Nachbarn, neue Klänge und Haptik begleiten den Bruch."),

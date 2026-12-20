@@ -1,11 +1,12 @@
 # Release 1.1.50 (Windows und Android)
 
-Stand 20. Dezember 2026. 1.1.50 ist der Release-Kandidat mit Bresche- und
+Stand 20. Dezember 2026. 1.1.50 ist **veröffentlicht** mit Bresche- und
 Splitter-System, sichtbarer Bresche-Druckanzeige, Klang und Haptik,
 überarbeiteter Charakter- und Waffenbewegung, belastbarer Build-Leiste sowie
 dem ausdrücklichen Android-Update-Download. Version 1.1.50, Android-Versionscode
-67. Die Pakete wurden lokal mit `Tools/release_all.py` gebaut, geprüft und für
-die Veröffentlichung über denselben Draft-first-Pfad vorbereitet.
+67. Die Pakete wurden lokal mit `Tools/release_all.py` gebaut, geprüft und
+über denselben Draft-first-Pfad veröffentlicht, weil der self-hosted Runner
+`WS2-HP-UE59` offline ist.
 
 Änderungen und Prüfungen im Detail stehen in
 [Release-Notizen 1.1.50](Release/v1.1.50/NOTIZEN.md). Die Paketwerte unten
@@ -123,14 +124,27 @@ SHA-256 `FE8CFC9DA8CEA7211BBB2C7E81A040935001EAE7F39EC5EAD435C8557426B93D`).
 
 ## Veröffentlichung
 
-Die Veröffentlichung erfolgt nach Commit und Tag `v1.1.50` über
-`python Tools/release_all.py --version 1.1.50 --skip-build --skip-package
---skip-sim --android-out C:/WS2-Android-1.1.50`: Draft anlegen, alle Assets
-hochladen, Größe, SHA-256, Prüfsummen, QR-Alias, APK-v2-Signatur und
-`releases/latest` prüfen, erst dann `--latest` setzen. Der self-hosted Runner
-`WS2-HP-UE59` ist offline; der Tag-Lauf kann deshalb nicht auf ihm bauen.
-Nach der Veröffentlichung werden dieser Abschnitt, `README.md`, `AGENTS.md`
-und `HANDOFF.md` mit Zeitpunkt, Commit und Prüfungsergebnis aktualisiert.
+1.1.50 ist seit dem 20. Dezember 2026, 01:42:10 MEZ
+(`published_at=2026-12-20T00:42:10Z`), als öffentliches `latest` mit neun Assets
+unter https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.50
+veröffentlicht. Tag `v1.1.50` zeigt auf Commit
+`446df1e78b7a5f2315e132f5ac2ce563d8f500c8`. Die Veröffentlichung lief lokal
+über `python Tools/release_all.py --version 1.1.50 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.50 --skip-build --skip-package --skip-sim`
+(Draft anlegen, alle Assets hochladen, Größe, SHA-256, Prüfsummen, QR-Alias,
+APK-v2-Signatur und `releases/latest` prüfen, erst dann `--latest` setzen);
+Log `Build/release_all_1.1.50_publish2.log` endet mit
+`RELEASE_ALL_OK  v1.1.50 verified and public (9 assets)`. Ein erster
+Upload-Versuch brach mit HTTP 408 ab; der wiederholte Lauf lud alle Assets
+vollständig hoch. Die unabhängige Nachprüfung
+`python Tools/release_all.py --version 1.1.50 --verify-only --android-out
+C:/WS2-Android-1.1.50` meldete `RELEASE_ALL_OK  verified published release
+v1.1.50` (`Build/release_all_1.1.50_verify.log`). Der Tag-Workflow-Lauf
+`50558114838` wartete auf den offline gegangenen Runner `WS2-HP-UE59` und wurde
+abgebrochen; gebaut und veröffentlicht wurde deshalb lokal. Der nachgelagerte
+Branch-Commit `d47663d` behebt zwei Werkzeugprobleme (Delta-Entpacken unter
+Windows PowerShell 5.1/.NET Framework 4.8 und Upload-Log-Retry), ist nicht
+Teil des Tags `v1.1.50` und in 1.1.51 enthalten.
 
 ## Offene Punkte
 

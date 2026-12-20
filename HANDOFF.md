@@ -1,3 +1,46 @@
+## Release 1.1.51 (20. Dezember 2026)
+
+1.1.51 ist ein Fehlerbehebungs-Release gegenüber 1.1.50 ohne Spieländerungen:
+Der Windows-Delta-Helfer entpackt sein ZIP ohne `Expand-Archive -Force` (über
+`System.IO.Compression.ZipFile`/`ExtractToFile` mit Pfadprüfung) und läuft
+dadurch auch unter Windows PowerShell 5.1 mit .NET Framework 4.8;
+`Tools/release_all.py` liest in `run_upload` für die Fehlerklassifikation nur die
+Ausgabe des aktuellen Uploads. Version `1.1.51`, Android-Versionscode `68`
+(`StoreVersion=68`), Eintrag `1.1.51` in `WS2WhatsNew.cpp`.
+
+Lokaler Gesamtlauf mit `Tools/release_all.py --version 1.1.51 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.51 --sim-work
+D:/WS2-Update-Sim-1.1.51 --zen-cache C:/WS2-Android-Zen-1.1.51
+--stop-after-sim`: Exit 0, `RELEASE_ALL_LOCAL_OK`; Shipping, Editor und
+BuildCookRun `PASS` (`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s`),
+Android-BuildCookRun `PASS` und APK verifiziert, Download-Größenbudget
+`DOWNLOAD_SIZE_OK 1.1.51 apk_bytes=323294959 budget_bytes=350000000`, Delta
+1.1.50 → 1.1.51 `PASS` (6 geändert, 0 entfernt, 100.539.360 Bytes, 95,9 MiB),
+Update-Simulation 1.1.50 → 1.1.51 `PASS` (Download 582.549.505 Bytes, 30
+Einträge, Neustart ohne neue Anfrage). Automation `Automation RunTests WS2`:
+**177/177 Success**, 0 Fehlschläge, Exit 0
+(`Build/automation_1.1.51_full.log`); Python-Workflow-Module 301 Tests OK
+(1 übersprungen, `Build/python_workflow_1.1.51.log`); `check_cpp_balance.py`
+`balanced`, `check_wave_balance.py` und `check_progression.py` Exit 0,
+`check_release_workflow.py` `RELEASE_WORKFLOW_PREFLIGHT_OK`.
+
+Wichtigste Paketwerte: Windows-ZIP 479.460.287 Bytes, SHA-256
+`A3FE1A04E1C2ABDC8D3771B866D5606C3C5D759C92FF723C53CED75BAA34A5B7`;
+Android-APK 323.294.959 Bytes, SHA-256
+`ED840571EFE2380B612DD83252C7C51E42B8009AED2316B5D25B464B0ED2F943`
+(`WiesbadenSurvivors2-1.1.51-Android-arm64.apk`, Paket
+`de.wiesbadensurvivors.ws2`, Versionscode 68, minSdk 26, targetSdk 36, ABI
+arm64-v8a, Signatur v2 mit gepinntem Zertifikat `34ee8756…a1c9`); QR-Alias
+bytegleich; Delta `WiesbadenSurvivors2-1.1.50-to-1.1.51-Windows-x64-delta.zip`
+100.539.360 Bytes, SHA-256
+`2EB8DF71504C1B3FCC32912EE985B98BCC3602DDBC73C94003292120586FF3B3`.
+`SHA256SUMS.txt` 220 Bytes, SHA-256
+`3A73EF7FCE6C0B7FFA87665DCADBAC635E4488B6F2BF85E57DC3249247966D6E`. Alle
+Werte stehen in [Docs/Release-1.1.51.md](Docs/Release-1.1.51.md), die
+Änderungen in [Docs/Release/v1.1.51/NOTIZEN.md](Docs/Release/v1.1.51/NOTIZEN.md).
+
+Veröffentlichung: (wird nach Commit, Tag `v1.1.51` und lokalem Upload ergänzt).
+
 ## Release 1.1.50 (20. Dezember 2026)
 
 Version 1.1.50 fasst den Arbeitsstand seit 1.1.49 zusammen: Stage-3-Charakter-
@@ -37,12 +80,24 @@ bytegleich; Delta `WiesbadenSurvivors2-1.1.49-to-1.1.50-Windows-x64-delta.zip`
 Werte stehen in [Docs/Release-1.1.50.md](Docs/Release-1.1.50.md), die
 Änderungen in [Docs/Release/v1.1.50/NOTIZEN.md](Docs/Release/v1.1.50/NOTIZEN.md).
 
-Veröffentlichung: Draft-first über `release_all.py` mit Tag `v1.1.50`; der
-Runner `WS2-HP-UE59` ist offline, deshalb baut der Tag-Workflow nicht. Die
-Veröffentlichung und ihre unabhängige Prüfung werden nach dem Upload hier und
-in `Docs/Release-1.1.50.md` ergänzt. Offen bleiben die geräteabhängigen Punkte
-(LAN mit zwei echten Geräten, Telefon-Leistung/Wärme, echtes In-App-Update am
-Gerät, hörbare Abnahme, Sichtprüfung der 1.1.50-APK) und die Keystore-Sicherung.
+Veröffentlichung: 1.1.50 ist **veröffentlicht**. Tag `v1.1.50` zeigt auf
+Commit `446df1e78b7a5f2315e132f5ac2ce563d8f500c8`; das Release ist seit dem
+20. Dezember 2026, 01:42:10 MEZ (`published_at=2026-12-20T00:42:10Z`), als
+öffentliches `latest` mit neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.50
+verfügbar. Weil Runner `WS2-HP-UE59` offline ist, wurde es lokal über
+denselben Draft-first-Pfad von `Tools/release_all.py` veröffentlicht
+(`RELEASE_ALL_OK  v1.1.50 verified and public (9 assets)`,
+`Build/release_all_1.1.50_publish2.log`); die unabhängige Nachprüfung mit
+`python Tools/release_all.py --version 1.1.50 --verify-only --android-out
+C:/WS2-Android-1.1.50` meldete `RELEASE_ALL_OK  verified published release
+v1.1.50` (`Build/release_all_1.1.50_verify.log`). Der wartende Tag-Lauf
+`50558114838` wurde abgebrochen. Der nachgelagerte Branch-Commit `d47663d`
+behebt zwei Werkzeugprobleme (Delta-Entpacken unter Windows PowerShell
+5.1/.NET Framework 4.8 und Upload-Log-Retry) und ist nicht Teil des Tags
+`v1.1.50`. Offen bleiben die geräteabhängigen Punkte (LAN mit zwei echten
+Geräten, Telefon-Leistung/Wärme, echtes In-App-Update am Gerät, hörbare
+Abnahme, Sichtprüfung der 1.1.50-APK) und die Keystore-Sicherung.
 
 ## Uncommitteter Arbeitsstand: Stage Zwei (19. Dezember 2026)
 
