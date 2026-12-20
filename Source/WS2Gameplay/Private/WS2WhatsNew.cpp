@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.53"),
+			{
+				TEXT("Boss-Salven in Koop: Ein geschützter Spieler verbraucht den Salvenschuss nicht mehr, bevor ein ungeschützter Partner geprüft wurde; ohne weiteren Treffer wird der Schuss wie bisher verbraucht."),
+				TEXT("0,22-s-Trefferfenster: Der Salven-Schutz läuft jetzt auf der Projektuhr, die nur mit den gegnerischen Projektilen voranschreitet und mit dem Spiel pausiert."),
+				TEXT("Mehr Tests: Blink ohne sicheren Landepunkt (Position, 1,5 s Retry, Trace-Marker), echtes Ablaufen des Trefferfensters, gewöhnliche Schüsse im selben Frame und die Koop-Reihenfolge sind automatisiert abgesichert."),
+				TEXT("Android: Versionscode 70; das Update von 1.1.52 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.52"),
 			{
 				TEXT("Boss-Balance Welle 5: Der Bergbahn-Koloss startet Phase 1 mit Rally statt Bulwark; damit sind die 20-Wellen-Kampagnen mit Bollwerk und Petra wieder gewinnbar."),

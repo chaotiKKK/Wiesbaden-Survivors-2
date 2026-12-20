@@ -1,3 +1,72 @@
+## Release 1.1.53 (20. Dezember 2026)
+
+1.1.53 schließt die Audit-Punkte zu 1.1.52 ohne Balance-Änderung (Details:
+[Docs/Boss-Balance-20261220.md](Docs/Boss-Balance-20261220.md)): Der
+Blink-Skip-Pfad (kein sicherer Landepunkt: Position unverändert, 1,5 s Retry,
+`skipped=no_safe_landing` im Trace) ist durch eine Automation-Assertion
+abgedeckt. Das 0,22-s-Trefferfenster des Salvenschutzes läuft auf
+`BossVolleyClock` (nur in `UpdateEnemyProjectiles` um `max(0, Dt)`
+fortgeschrieben, in `ClearAll` zurückgesetzt) und wird durch einen Test mit
+fortschreitender Projektuhr belegt; dazu kommen ein Kontrolltest für zwei
+gewöhnliche Schüsse im selben Frame und ein Koop-Reihenfolge-Test (geschützter
+Spieler verbraucht den Schuss nicht vor Prüfung eines ungeschützten Partners).
+`BlinkCandidateDegrees` nutzt eine Tabelle, `WS2PackageTrace` hat den Test-Hook
+`GCaptureLines`; `Docs/Boss-Balance-20261220.md` zitiert keine nicht
+vorhandene Log-Datei mehr und nutzt „durchlaufen ihre Phasen wie zuvor“.
+Version `1.1.53`, Android-Versionscode `70` (`StoreVersion=70`), Eintrag
+`1.1.53` in `WS2WhatsNew.cpp`.
+
+Lokaler Gesamtlauf mit `Tools/release_all.py --version 1.1.53 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.53 --sim-work
+D:/WS2-Update-Sim-1.1.53 --zen-cache C:/WS2-Android-Zen-1.1.51
+--stop-after-sim`: Exit 0, `RELEASE_ALL_LOCAL_OK`; Shipping, Editor und
+BuildCookRun `PASS` (`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s`),
+Android-BuildCookRun `PASS`, Download-Größenbudget `DOWNLOAD_SIZE_OK 1.1.53
+apk_bytes=323302007 budget_bytes=350000000 headroom_bytes=26697993`.
+Delta 1.1.52 → 1.1.53 und Update-Simulation wurden im Nachlauf mit
+`--skip-build --skip-package --stop-after-sim` erneut ausgeführt: Delta `PASS`
+(6 geändert, 0 entfernt, 100.540.835 Bytes, 95,9 MiB), Update-Simulation
+1.1.52 → 1.1.53 `PASS` (Download 582.528.989 Bytes, 30 Einträge, Neustart ohne
+neue Anfrage), `RELEASE_ALL_LOCAL_OK`, Logs
+`Build/release_all_1.1.53_local.log` und
+`Build/release_all_1.1.53_local_finish.log`. Editor-Build Succeeded
+(`Build/boss-balance-20261220/editor_build_1.1.53.log`), Automation
+`Automation RunTests WS2`: **177/177 Success**, 0 Fehlschläge, Exit 0
+(`Build/boss-balance-20261220/automation_full_1.1.53.log`), `WS2.Combat.Boss`
+7/7 Success (`automation_boss_1.1.53.log`); Kampagnenproofs 2/2 Victory W20
+(Bollwerk/ranged Seed 81201: 3979 Kills, Level 24, 399,12 HP, 1082,683 s;
+Petra/melee Seed 2026: 3438 Kills, Level 21, 277,38 HP, 1079,000 s);
+`check_cpp_balance.py` `balanced`, `check_wave_balance.py` und
+`check_progression.py` Exit 0; Python-Workflow-Module 275 Tests OK
+(1 übersprungen, `Build/python_workflow_1.1.53.log`), `test_release_147_ux`
+und `test_check_android_arm64_device` 26 Tests OK;
+`check_release_workflow.py` `RELEASE_WORKFLOW_PREFLIGHT_OK`;
+`check_android_release.py --version 1.1.53` `ANDROID_ARTIFACT_OK 1.1.53
+arm64-v8a 323302007
+B5CC0AED1F5E12201AE4DC37E4577B62D8A0521FEFF0255946C9F1E00669460B`
+(`Build/android_release_check_1.1.53.log`).
+
+Wichtigste Paketwerte: Windows-ZIP 479.461.760 Bytes, SHA-256
+`5DA4DCBBB1B127810D10CB5D77BA6899380496AE39F3AC385D39E3EE05113EFB`;
+Android-APK 323.302.007 Bytes, SHA-256
+`B5CC0AED1F5E12201AE4DC37E4577B62D8A0521FEFF0255946C9F1E00669460B`
+(`WiesbadenSurvivors2-1.1.53-Android-arm64.apk`, Paket
+`de.wiesbadensurvivors.ws2`, Versionscode 70, minSdk 26, targetSdk 36, ABI
+arm64-v8a, Signatur v2 mit gepinntem Zertifikat `34ee8756…a1c9`); QR-Alias
+bytegleich; Delta `WiesbadenSurvivors2-1.1.52-to-1.1.53-Windows-x64-delta.zip`
+100.540.835 Bytes, SHA-256
+`5EA9F1E6F123183A80733E30D62CCBF72E92C938991369318FB085B24DB21AB4`.
+`SHA256SUMS.txt` 220 Bytes, SHA-256
+`0F4A3DC9316DABFE8B2403F391A7D337CF2114AD299AE371BFE59A591CCAC50A`. Alle
+Werte stehen in [Docs/Release-1.1.53.md](Docs/Release-1.1.53.md), die
+Änderungen in [Docs/Release/v1.1.53/NOTIZEN.md](Docs/Release/v1.1.53/NOTIZEN.md).
+
+PUBLISH_INFO_PENDING_HANDOFF
+Offen bleiben die geräteabhängigen Punkte (LAN mit zwei echten Geräten,
+Telefon-Leistung/Wärme, echtes In-App-Update am Gerät, hörbare Abnahme,
+Sichtprüfung der 1.1.53-APK), die manuelle Spielprüfung der Boss-Balance und
+die Keystore-Sicherung.
+
 ## Release 1.1.52 (20. Dezember 2026)
 
 1.1.52 behebt die Boss-Balance-Lücke in Welle 5 (Details:

@@ -1,20 +1,21 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.52 für Windows und Android (20. Dezember 2026).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.53 für Windows und Android (20. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Aktuelle Downloads 1.1.52:** **[Windows x64 1.1.52 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.52/WiesbadenSurvivors2-1.1.52-Windows-x64.zip)** · **[Android ARM64 1.1.52 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.52/WiesbadenSurvivors2-1.1.52-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.52](Docs/Release/v1.1.52/NOTIZEN.md)
+**Aktuelle Downloads 1.1.53:** **[Windows x64 1.1.53 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.53/WiesbadenSurvivors2-1.1.53-Windows-x64.zip)** · **[Android ARM64 1.1.53 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.53/WiesbadenSurvivors2-1.1.53-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.53](Docs/Release/v1.1.53/NOTIZEN.md)
 
-**Release 1.1.52 (20. Dezember 2026):** Boss-Balance in Welle 5: Der Bergbahn-Koloss startet Phase 1 mit Rally statt Bulwark, Phasensprünge landen nur mit sicherem Abstand zum Spieler und Boss-Salven treffen denselben Spieler nur einmal pro 0,22 s; die 20-Wellen-Kampagne gewinnt wieder 2/2 (Bollwerk und Petra). 1.1.52 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht; die Pakete liegen im GitHub-Release und im lokalen `Dist`-Ordner. [Release-Notizen 1.1.52](Docs/Release/v1.1.52/NOTIZEN.md) · [Docs/Release-1.1.52.md](Docs/Release-1.1.52.md) · [GitHub-Release 1.1.52](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.52).
+**Release 1.1.53 (20. Dezember 2026):** Schließt die Audit-Punkte zu 1.1.52 ohne Balance-Änderung: Blink-Skip-Pfad (Position unverändert, 1,5 s Retry, `skipped=no_safe_landing` im Trace), 0,22-s-Salvenfenster auf der Projektuhr und Koop-Reihenfolge (geschützter Spieler verbraucht den Schuss nicht vor Prüfung eines ungeschützten Partners) sind automatisiert geprüft; dazu ein Kontrolltest für zwei gewöhnliche Schüsse im selben Frame. Die 20-Wellen-Proofs gewinnen erneut 2/2. 1.1.53 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht; die Pakete liegen im GitHub-Release und im lokalen `Dist`-Ordner. [Release-Notizen 1.1.53](Docs/Release/v1.1.53/NOTIZEN.md) · [Docs/Release-1.1.53.md](Docs/Release-1.1.53.md) · [GitHub-Release 1.1.53](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.53).
 
 Die gemeinsame Family-&-Friends-Fassung enthält weiterhin die vollständige
 Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit mit eigenem
 Hochkontrast, Textskalierung und Beschriftungen, die prüfbare LAN-Beitritts-UX
 sowie Flow, Zugabe, perfektes Ausweichen, Wellen-Aufträge, Kopfgeld-Elite,
-Arena-Kills und Todes-Coach aus 1.1.47 bis 1.1.51 sowie die Boss-Balance für
-Welle 5 aus 1.1.52. Geräteabhängige Punkte (LAN
+Arena-Kills und Todes-Coach aus 1.1.47 bis 1.1.51, die Boss-Balance für
+Welle 5 aus 1.1.52 sowie die Boss-Tests und die Koop-Salven-Nachbesserung aus
+1.1.53. Geräteabhängige Punkte (LAN
 mit zwei echten Geräten, Leistung/Thermik, In-App-Update am Telefon, hörbare
 Abnahme und Sichtprüfung am Gerät) bleiben ausdrücklich offen. Details und
-Prüfsummen stehen in den [Release-Notizen 1.1.52](Docs/Release/v1.1.52/NOTIZEN.md).
+Prüfsummen stehen in den [Release-Notizen 1.1.53](Docs/Release/v1.1.53/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -34,7 +35,7 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 - Das Projekt läuft mit **Unreal Engine 5.9.0** (`WiesbadenSurvivors2.uproject` → `EngineAssociation 5.9`). Windows benötigt die C++-Werkzeuge von Visual Studio 2022. Für Android braucht der Paketbau ein von Unreal unterstütztes SDK, NDK und JDK.
 - Der Windows-Build entsteht mit `python Tools/release_build.py --version <version>`; liegt die Engine nicht unter `Program Files`, zeigt `UE_ROOT` oder `--ue-root` darauf. Gepackt wird mit `python Tools/package_windows_release.py --release-dir <staging> --version <version>`. Die Wiederherstellung der UE-5.9-Umgebung und die reproduzierbaren Shipping-Schritte stehen in [Docs/BUILD-UE59.md](Docs/BUILD-UE59.md); `python Tools/check_ue59_build_env.py` prüft die Voraussetzungen read-only.
 - Ein vollständiger Release läuft mit `python Tools/release_all.py`: Build, Windows-ZIP, Android-APK mit QR-Alias, Update-Simulation, Upload mit Wiederholung bei Netzfehlern. Alle Assets landen zuerst in einem Draft-Release; erst nach bestandener Prüfung von Vorhandensein, Größe, SHA-256, Prüfsummendateien, APK-v2-Signatur und `releases/latest` wird veröffentlicht. Bei einer Abweichung bleibt das Release Draft. Der Tag-Workflow `.github/workflows/windows-release.yml` nutzt denselben Pfad mit `--skip-build --skip-sim`; `--verify-only` prüft ein veröffentlichtes Release ohne Änderung.
-- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` ist der vollständige Abnahmecheck: physisches ARM64-Gerät, installierte Version `1.1.52` (69), APK-Hash, realer Kaltstart, stabiler Vordergrund und kein Crash/ANR im Beobachtungsfenster. Fehlt ein Nachweis oder das Gerät, endet es mit Exit 1 und einem differenzierten `ANDROID_ARM64_ACCEPTANCE_*`-Urteil statt PASS.
+- [Android-ARM64-Abnahme](Docs/Android-ARM64-Abnahme.md): Testmittel, Testplan für ein ARM64-Telefon, Cloud- und ARM-Host-Fallback sowie die Restgrenze. `python Tools/check_android_arm64_device.py` ist der vollständige Abnahmecheck: physisches ARM64-Gerät, installierte Version `1.1.53` (70), APK-Hash, realer Kaltstart, stabiler Vordergrund und kein Crash/ANR im Beobachtungsfenster. Fehlt ein Nachweis oder das Gerät, endet es mit Exit 1 und einem differenzierten `ANDROID_ARM64_ACCEPTANCE_*`-Urteil statt PASS.
 - Der lokale Paketbau verwendet `python Tools/package_lan_pair.py --out <neuer Zielordner>`. Das Skript erstellt und überprüft das Windows-ZIP und die signierte Android-APK aus demselben Quellstand.
 - [LAN-Testablauf](Docs/LAN_VALIDATION_RUNBOOK.md) · [Windows-Relay-Server](Docs/Relay-Server-Windows.md) · [Ergebnisse zur LAN-Stabilität](Docs/LAN_RESILIENCE_RESULTS.md) · [Aktuelle Übergabe](HANDOFF.md)
 - [Historische Build- und Testprotokolle der Version 0.2.0](Docs/Release/v0.2.0/TECHNISCHES-ARCHIV.md)
@@ -42,6 +43,41 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 ### Windows-Firewall für LAN
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
+
+### Release 1.1.53 (Windows und Android, veröffentlicht)
+
+1.1.53 schließt die Punkte aus dem Audit von 1.1.52: Der Blink-Skip-Pfad (kein
+sicherer Landepunkt: Position unverändert, 1,5 s Retry, `skipped=no_safe_landing`
+im Trace) ist durch eine Automation-Assertion abgedeckt, das 0,22-s-Trefferfenster
+des Boss-Salvenschutzes läuft auf einer eigenen Projektuhr (`BossVolleyClock`, nur
+in `UpdateEnemyProjectiles` fortgeschrieben) und wird durch einen Test mit
+fortschreitender Zeit belegt; Kontrollschuss (zwei gewöhnliche Schüsse im selben
+Frame treffen beide) und Koop-Reihenfolge (geschützter Spieler verbraucht den
+Schuss nicht vor Prüfung eines ungeschützten Partners) sind geprüft. Die Balance
+bleibt gegenüber 1.1.52 unverändert; die deterministischen 20-Wellen-Proofs
+gewinnen erneut 2/2 (Bollwerk/ranged Seed 81201: 3979 Kills, Level 24, 399,12 HP,
+1082,683 s; Petra/melee Seed 2026: 3438 Kills, Level 21, 277,38 HP, 1079,000 s).
+Der lokale Lauf `python Tools/release_all.py --version 1.1.53 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.53 --sim-work
+D:/WS2-Update-Sim-1.1.53 --zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim`
+endete mit Exit 0 und `RELEASE_ALL_LOCAL_OK` (Delta und Update-Simulation im
+Nachlauf mit `--skip-build --skip-package --stop-after-sim`); Shipping, Editor,
+BuildCookRun, Windows-Paket und Android-APK sind bestanden.
+PUBLISH_INFO_PENDING_README
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.53-Windows-x64.zip` | 479.461.760 | `5DA4DCBBB1B127810D10CB5D77BA6899380496AE39F3AC385D39E3EE05113EFB` |
+| `WiesbadenSurvivors2-1.1.53-Android-arm64.apk` | 323.302.007 | `B5CC0AED1F5E12201AE4DC37E4577B62D8A0521FEFF0255946C9F1E00669460B` |
+| `WiesbadenSurvivors2-1.1.53-debug-symbols.zip` | 76.152.106 | `D4F9CC85D1D9C30C14F6156276C309821FC777574E1BC1A31D62B9438E745EC4` |
+| `WiesbadenSurvivors2-1.1.53-engine-extras.zip` | 21.828.121 | `D4E1A378C24D2C8B04C2E5305696DA8F981BC3221DC7B2B3AD72244425543553` |
+| `WiesbadenSurvivors2-Android-arm64.apk` (QR-Alias) | 323.302.007 | `B5CC0AED1F5E12201AE4DC37E4577B62D8A0521FEFF0255946C9F1E00669460B` |
+| `WiesbadenSurvivors2-1.1.52-to-1.1.53-Windows-x64-delta.zip` | 100.540.835 | `5EA9F1E6F123183A80733E30D62CCBF72E92C938991369318FB085B24DB21AB4` |
+| `SHA256SUMS.txt` | 220 | `0F4A3DC9316DABFE8B2403F391A7D337CF2114AD299AE371BFE59A591CCAC50A` |
+
+Die Android-APK für 1.1.53 hat Versionscode 70, Paket
+`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36, ABI arm64-v8a und eine
+gültige APK-v2-Signatur mit dem gepinnten Zertifikat `34ee8756…a1c9`.
 
 ### Release 1.1.52 (Windows und Android, veröffentlicht)
 
@@ -197,10 +233,10 @@ veröffentlichten Release-Assets; die vollständige Liste steht in
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-92F5E9310787BF653221D5CB2AC2E04D8639E9836E57F58F6B756A394F3D736A  479461742  WiesbadenSurvivors2-1.1.52.zip
-E7C0D7C30EFBE23E78E30509853BE662BAC1CD3863AEB8CE9D83B84C2815E925   76164868  WiesbadenSurvivors2-1.1.52-debug-symbols.zip
-A317501882F02A948A62DFC351678C0329A535738D8383EA6D20BFAEBFEF27B0   21828121  WiesbadenSurvivors2-1.1.52-engine-extras.zip
-23EC5B07A93AF29B396141A5BE4A794161B2BF0EDBC13927CFCD37F2A440AC90        319  WiesbadenSurvivors2-1.1.52.sha256
+5DA4DCBBB1B127810D10CB5D77BA6899380496AE39F3AC385D39E3EE05113EFB  479461760  WiesbadenSurvivors2-1.1.53.zip
+D4F9CC85D1D9C30C14F6156276C309821FC777574E1BC1A31D62B9438E745EC4   76152106  WiesbadenSurvivors2-1.1.53-debug-symbols.zip
+D4E1A378C24D2C8B04C2E5305696DA8F981BC3221DC7B2B3AD72244425543553   21828121  WiesbadenSurvivors2-1.1.53-engine-extras.zip
+803AA5452B5DFA72FAFF56A93EAF2FD18C1DBF2E0021C90503E2AACC0325C26F        319  WiesbadenSurvivors2-1.1.53.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
