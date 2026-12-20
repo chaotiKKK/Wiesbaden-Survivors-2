@@ -1,6 +1,7 @@
 """Tests for the Windows delta builder and the shipped PowerShell applier."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,12 +27,26 @@ def extract_apply_script():
     return "".join(chunks)
 
 
+def windows_powershell_env():
+    """Start Windows PowerShell like the game's cmd launcher does.
+
+    A parent PowerShell 7 (for example the GitHub Actions pwsh shell) exports
+    its own PSModulePath; Windows PowerShell 5.1 then loads incompatible
+    modules from it and cannot auto-load Get-FileHash.
+    """
+    env = dict(os.environ)
+    for key in list(env):
+        if key.lower() == "psmodulepath":
+            del env[key]
+    return env
+
+
 def powershell_available():
     if sys.platform != "win32":
         return False
     try:
         result = subprocess.run(["powershell.exe", "-NoProfile", "-Command", "exit 0"],
-                                capture_output=True, timeout=30)
+                                capture_output=True, timeout=30, env=windows_powershell_env())
         return result.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -175,7 +190,7 @@ class ApplyScriptTests(unittest.TestCase):
         return subprocess.run(
             ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.script),
              "-DeltaZip", str(self.delta_zip), "-InstallDir", str(install or self.install)],
-            capture_output=True, text=True, timeout=120)
+            capture_output=True, text=True, timeout=120, env=windows_powershell_env())
 
     def test_applies_delta_and_is_idempotent(self):
         result = self.run_script()
