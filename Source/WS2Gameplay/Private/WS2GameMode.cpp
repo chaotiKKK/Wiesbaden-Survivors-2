@@ -4238,6 +4238,60 @@ void AWS2GameMode::UpdateWavePreview()
 	{
 		return;
 	}
+#if !UE_BUILD_SHIPPING
+	// Verification-only override for the preview-card proof: force one real
+	// preview state without waiting for its wave. Format: wave:pattern:event:boss.
+	struct FProofPreviewOverride
+	{
+		bool bValid = false;
+		int32 Wave = 0;
+		int32 Pattern = 0;
+		int32 Event = 0;
+		int32 Boss = 0;
+	};
+	static const FProofPreviewOverride ProofPreview = []()
+	{
+		FProofPreviewOverride Out;
+		FString Value;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("ws2proofpreview="), Value))
+		{
+			return Out;
+		}
+		TArray<FString> Parts;
+		Value.ParseIntoArray(Parts, TEXT(":"), false);
+		if (Parts.Num() == 4)
+		{
+			Out.Wave = FCString::Atoi(*Parts[0]);
+			Out.Pattern = FCString::Atoi(*Parts[1]);
+			Out.Event = FCString::Atoi(*Parts[2]);
+			Out.Boss = FCString::Atoi(*Parts[3]);
+			Out.bValid = Out.Wave > 0;
+		}
+		return Out;
+	}();
+	if (ProofPreview.bValid)
+	{
+		WS2StageOne::FWavePreview Preview;
+		Preview.Wave = ProofPreview.Wave;
+		Preview.bBossWave = ProofPreview.Boss != 0;
+		Preview.Event = static_cast<WS2ArenaEvents::EWaveEvent>(FMath::Clamp(ProofPreview.Event, 0, 4));
+		Preview.Pattern = static_cast<WS2ArenaEvents::EWavePattern>(FMath::Clamp(ProofPreview.Pattern, 0, 4));
+		State.bWavePreviewValid = true;
+		State.PreviewWave = Preview.Wave;
+		State.bPreviewBossWave = Preview.bBossWave;
+		State.PreviewEvent = static_cast<uint8>(Preview.Event);
+		State.PreviewPattern = static_cast<uint8>(Preview.Pattern);
+		State.PreviewHeadline = WS2StageOne::PreviewHeadline(Preview);
+		State.PreviewDetail = WS2StageOne::PreviewDetail(Preview);
+		if (!bHadPreview || OldPreviewWave != Preview.Wave)
+		{
+			WS2PackageTrace::Write(FString::Printf(TEXT("WAVE PREVIEW PROOF wave=%d boss=%d event=%s pattern=%s headline=%s"),
+				Preview.Wave, Preview.bBossWave ? 1 : 0, WS2ArenaEvents::EventKey(Preview.Event),
+				WS2ArenaEvents::PatternName(Preview.Pattern), *State.PreviewHeadline));
+		}
+		return;
+	}
+#endif
 	const int32 NextWave = Director->GetWave() + 1;
 	if (NextWave < 1 || NextWave > Director->GetMaxWave())
 	{

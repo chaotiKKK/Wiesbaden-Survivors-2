@@ -3,9 +3,11 @@
 #include "WS2UpdateConsent.h"
 #include "WS2UpdateProgress.h"
 #include "WS2UpdateResume.h"
+#include "WS2UpdateStorage.h"
 
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
 #include "HAL/PlatformProcess.h"
 #include "HttpModule.h"
 #include "Internationalization/Text.h"
@@ -231,6 +233,9 @@ void UWS2UpdateService::EnsureStarted(const FString& InLocalVersion)
 	}
 #if PLATFORM_WINDOWS || PLATFORM_ANDROID
 	GConfig->GetBool(TEXT("WS2.Update"), TEXT("bDownloadPairedUpdates"), bDownloadPairedUpdates, GGameIni);
+	PartReserveBytes = WS2UpdateStorage::DefaultPartReserveBytes;
+	GConfig->GetInt64(TEXT("WS2.Update"), TEXT("PartReserveBytes"), PartReserveBytes, GGameIni);
+	PartReserveBytes = FMath::Max<int64>(0, PartReserveBytes);
 #endif
 	if (DisabledByCommandLine())
 	{
@@ -375,6 +380,9 @@ void UWS2UpdateService::HandleResponse(FHttpRequestPtr Request, FHttpResponsePtr
 		// Android waits for an explicit tap; a new release must not inherit an
 		// old failure or package from a previous tag.
 		bDownloadFailed = false;
+		bStorageBlocked = false;
+		StorageRequiredBytes = 0;
+		StorageFreeBytes = 0;
 		DownloadRetryAt = 0.0;
 		const WS2Update::FPackage Pending = SelectedPackage();
 		if (!DownloadedPath.IsEmpty() && FPaths::GetCleanFilename(DownloadedPath) != Pending.Name)
@@ -478,10 +486,46 @@ void UWS2UpdateService::StartDownload(bool bManual)
 	ActivePackage = Package;
 	ActiveFolder = FPaths::ProjectPersistentDownloadDir() / TEXT("Updates");
 	ActiveSavedPath = ActiveFolder / Package.Name;
+	bStorageBlocked = false;
+	StorageRequiredBytes = 0;
+	StorageFreeBytes = 0;
+	IFileManager::Get().MakeDirectory(*ActiveFolder, true);
+	const int32 StalePartials = WS2UpdateStorage::CleanupStalePartials(ActiveFolder, Package.Name);
+	if (StalePartials > 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE storage cleanup=partials removed=%d target=%s"),
+			StalePartials, *Package.Name);
+	}
 	if (IFileManager::Get().FileSize(*ActiveSavedPath) == Package.Size)
 	{
 		StartVerifySaved(Package, ActiveFolder, ActiveSavedPath);
 		return;
+	}
+	// Check the free space before the transfer starts: the package size comes
+	// from the release feed, a resumable ".part" file already on disk counts
+	// toward it, and PartReserveBytes covers the growing ".part" and file
+	// system slack.
+	const int64 ExistingPartialBytes = IFileManager::Get().FileSize(*WS2UpdateResume::PartialPath(ActiveFolder, Package.Name));
+	uint64 TotalBytes = 0;
+	uint64 FreeBytes = 0;
+	const bool bSpaceKnown = FPlatformMisc::GetDiskTotalAndFreeSpace(ActiveFolder, TotalBytes, FreeBytes);
+	const WS2UpdateStorage::FDownloadSpaceDecision Space = WS2UpdateStorage::EvaluateDownload(
+		Package.Size, ExistingPartialBytes, bSpaceKnown, FreeBytes, PartReserveBytes);
+	if (Space.bBlocked)
+	{
+		bDownloadFailed = true;
+		bStorageBlocked = true;
+		StorageRequiredBytes = Space.RequiredBytes;
+		StorageFreeBytes = Space.FreeBytes;
+		DownloadRetryAt = 0.0;
+		DownloadedPath.Reset();
+		UE_LOG(LogTemp, Display, TEXT("WS2 UPDATE download blocked reason=storage target=%s required=%lld free=%lld"),
+			*Package.Name, Space.RequiredBytes, static_cast<int64>(Space.FreeBytes));
+		return;
+	}
+	if (!bSpaceKnown)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WS2 UPDATE storage check unavailable target=%s"), *Package.Name);
 	}
 	BeginDownload(Package, ActiveFolder);
 }
@@ -903,6 +947,10 @@ FText UWS2UpdateService::GetDownloadLabel() const
 	{
 		return FText::FromString(FString::Printf(TEXT("Gespeichertes Paket %s wird geprüft"), *Tag));
 	}
+	if (bStorageBlocked)
+	{
+		return FText::FromString(WS2UpdateStorage::InsufficientSpaceLabel(Tag, StorageRequiredBytes, StorageFreeBytes));
+	}
 	if (bDownloadFailed && DownloadRetryAt > 0.0)
 	{
 		return FText::FromString(FString::Printf(
@@ -957,6 +1005,9 @@ bool UWS2UpdateService::HandleDownloadAction()
 		DownloadRetryAttempt = 0;
 		DownloadRetryAt = 0.0;
 		bDownloadFailed = false;
+		bStorageBlocked = false;
+		StorageRequiredBytes = 0;
+		StorageFreeBytes = 0;
 		StartDownload(true);
 		return true;
 	}

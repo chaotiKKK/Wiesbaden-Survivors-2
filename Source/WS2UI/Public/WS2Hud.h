@@ -122,11 +122,12 @@ public:
 	bool IsShopInventoryOpen() const;
 	bool IsMobileLayout() const { return bMobileLayout; }
 #if !UE_BUILD_SHIPPING
-	/** Dev-only handles for the real-pointer shop click test. */
+	/** Dev-only handles for the real-pointer shop click test and preview bounds. */
 	TSharedPtr<SButton> GetShopPurchaseButton(int32 Index) const { return ShopPurchaseButtons.IsValidIndex(Index) ? ShopPurchaseButtons[Index] : nullptr; }
 	TSharedPtr<SButton> GetShopReservationButton(int32 Index) const { return ShopReservationButtons.IsValidIndex(Index) ? ShopReservationButtons[Index] : nullptr; }
 	TSharedPtr<SButton> GetShopRerollButton() const { return ShopRerollButton; }
 	TSharedPtr<SButton> GetShopReadyButton() const { return ShopReadyButton; }
+	TSharedPtr<SBox> GetPreviewCard() const { return LayoutPreviewCard; }
 #endif
 	void AddMaterialFlight(FVector2D ViewportPosition, int32 Amount);
 	void ClearMaterialFlights();

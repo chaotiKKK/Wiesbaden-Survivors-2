@@ -241,8 +241,9 @@ bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossD
 		Enemy.Vel = FVector2D::ZeroVector;
 		Enemy.FireTimer = FMath::Max(Enemy.FireTimer, WS2BossAbilities::BlinkFireDelay);
 		FaceCityBoss(Enemy, PlayerPos - Enemy.Pos, 360.f);
-		Detail = FString::Printf(TEXT("from=(%.1f,%.1f) to=(%.1f,%.1f) moved=%.1f"),
-			OldPos.X, OldPos.Y, Target.X, Target.Y, FVector2D::Distance(OldPos, Target));
+		Detail = FString::Printf(TEXT("from=(%.1f,%.1f) to=(%.1f,%.1f) moved=%.1f landingDistance=%.1f minLanding=%.1f"),
+			OldPos.X, OldPos.Y, Target.X, Target.Y, FVector2D::Distance(OldPos, Target),
+			FVector2D::Distance(Target, PlayerPos), WS2BossAbilities::BlinkMinLandingDistance(Distance));
 		break;
 	}
 	case WS2BossAbilities::EAbility::Rally:

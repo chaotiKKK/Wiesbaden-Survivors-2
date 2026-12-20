@@ -129,6 +129,21 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 		WS2BossAbilities::Parse(TEXT("unknown")) == WS2BossAbilities::EAbility::None);
 	TestEqual(TEXT("none key"), FString(WS2BossAbilities::Key(WS2BossAbilities::EAbility::None)), FString(TEXT("none")));
 
+	// Wave-5 matrix (Docs/Fernkampf-Messung-20261219.md): only_bulwark_s shows
+	// phase-1 bulwark extended Petra's phase 1; base_r/both_off_r show the
+	// clamped phase-3 blink killed Bollwerk. Pin the data choice that removes it.
+	const WS2::FBossDef* Bergbahn = Db.FindBoss(TEXT("bergbahn"));
+	if (TestNotNull(TEXT("bergbahn boss data present"), Bergbahn) &&
+		TestEqual(TEXT("bergbahn has three phases"), Bergbahn->Phases.Num(), 3))
+	{
+		TestTrue(TEXT("bergbahn phase 1 uses rally instead of bulwark"),
+			WS2BossAbilities::Parse(Bergbahn->Phases[0].Ability) == WS2BossAbilities::EAbility::Rally);
+		TestTrue(TEXT("bergbahn phase 2 uses mend"),
+			WS2BossAbilities::Parse(Bergbahn->Phases[1].Ability) == WS2BossAbilities::EAbility::Mend);
+		TestTrue(TEXT("bergbahn phase 3 uses blink"),
+			WS2BossAbilities::Parse(Bergbahn->Phases[2].Ability) == WS2BossAbilities::EAbility::Blink);
+	}
+
 	// Blink landing helpers: flank first, safe distance enforced, no landing on the player.
 	{
 		const FVector2D PlayerPos = FVector2D(400.f, 400.f);
@@ -140,6 +155,9 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 			WS2BossAbilities::IsSafeBlinkLanding(Flank, PlayerPos, 280.f));
 		TestTrue(TEXT("blink landing rejects a clamped point near the player"),
 			!WS2BossAbilities::IsSafeBlinkLanding(PlayerPos + FVector2D(20.f, 20.f), PlayerPos, 280.f));
+		TestTrue(TEXT("blink minimum landing distance is 120 or 75 percent of the phase distance"),
+			Nearly(WS2BossAbilities::BlinkMinLandingDistance(340.f), 255.f, 0.01f) &&
+			Nearly(WS2BossAbilities::BlinkMinLandingDistance(100.f), 120.f, 0.01f));
 		TestTrue(TEXT("blink candidate angles cover both flanks and the far side"),
 			WS2BossAbilities::BlinkCandidateDegrees(1, 0) == 90.f &&
 			WS2BossAbilities::BlinkCandidateDegrees(1, 1) == -90.f &&
@@ -317,9 +335,37 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 			const int32 CastsBefore = CurrentCasts();
 			const FVector2D OldPos = Enemy.Pos;
 			const FVector2D PlayerPos = Player->GetArenaPos();
+			TArray<FString> Captured;
+			WS2PackageTrace::GCaptureLines = &Captured;
 			Crowd->UpdateBoss(Enemy, Slot, 0.01f, PlayerPos);
+			WS2PackageTrace::GCaptureLines = nullptr;
 			const float ExpectedDistance = WS2BossAbilities::BlinkDistance(0);
 			const float DistanceToPlayer = static_cast<float>(FVector2D::Distance(Enemy.Pos, PlayerPos));
+			const FString* BlinkLine = Captured.FindByPredicate([](const FString& Line)
+				{ return Line.Contains(TEXT("BOSS ABILITY boss=")) && Line.Contains(TEXT("ability=blink")); });
+			if (TestNotNull(TEXT("blink ability trace line"), BlinkLine))
+			{
+				const auto ReadFloat = [](const FString& Line, const TCHAR* Key, float& Out)
+				{
+					const int32 At = Line.Find(Key, ESearchCase::CaseSensitive);
+					if (At == INDEX_NONE)
+					{
+						return false;
+					}
+					Out = FCString::Atof(*Line.Mid(At + FCString::Strlen(Key)));
+					return true;
+				};
+				float LoggedLanding = 0.f;
+				float LoggedMinLanding = 0.f;
+				TestTrue(TEXT("blink trace logs landingDistance"),
+					ReadFloat(*BlinkLine, TEXT("landingDistance="), LoggedLanding));
+				TestTrue(TEXT("blink trace logs minLanding"),
+					ReadFloat(*BlinkLine, TEXT("minLanding="), LoggedMinLanding));
+				TestTrue(TEXT("blink trace landingDistance matches the actual landing"),
+					Nearly(LoggedLanding, DistanceToPlayer, 0.5f));
+				TestTrue(TEXT("blink trace landingDistance respects minLanding"),
+					LoggedLanding >= LoggedMinLanding - 0.5f);
+			}
 			TestTrue(TEXT("blink moves the boss a meaningful distance"),
 				FVector2D::Distance(OldPos, Enemy.Pos) > 100.f);
 			TestTrue(TEXT("blink lands on the player flank at the phase distance"),

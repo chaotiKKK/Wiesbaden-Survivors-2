@@ -6,9 +6,14 @@
 // Pure rules for interrupted update transfers and background retries.
 namespace WS2UpdateResume
 {
+	inline FString PartialFileName(const FString& PackageName)
+	{
+		return PackageName + TEXT(".part");
+	}
+
 	inline FString PartialPath(const FString& Folder, const FString& PackageName)
 	{
-		return Folder / (PackageName + TEXT(".part"));
+		return Folder / PartialFileName(PackageName);
 	}
 
 	inline FString RangeHeader(int64 Offset)

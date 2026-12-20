@@ -242,6 +242,40 @@ Logs liegen unter `Build/ranged-measurement-20261219/`.
    Python-Gate und `git diff --check` Exit 0. Für den Unity-Build bleibt die
    lokale Variable `Gap` in `WS2ShooterProof.cpp` als `ShooterGap` umbenannt
    (Namenskollision mit `WS2StageThreeAudio.cpp`).
+   **Nachtrag 2026-12-20 – Boss- und Arena-Event-Vorschau:** Der `stageone`-Proof
+   wartet nach dem Event-Screenshot auf die Wellen-5-Vorschau und prüft
+   `WELLE 5 · BOSSWELLE` / `Bosskampf: Der Boss beendet die Welle, sobald er fällt.`.
+   Standard-, Event- (`ELITEALARM` = längste Event-Detailzeile) und Boss-Vorschau
+   prüfen Headline, Detailzeile und Auftragsbuttons gegen das echte
+   `LayoutPreviewCard`-Rechteck (`inCard=1`, `fits=1`). Für jeden Auftragsbutton
+   prüft der Proof zusätzlich `textInside=1` (Textblock liegt innerhalb der
+   Button-Grenzen) und `textFits=1` (benötigte Textgröße passt in den gerenderten
+   Textblock, kein Abschneiden), vergleicht den kompletten dreizeiligen Button-Text
+   mit Name/Beschreibung/Belohnung und loggt pro Textblock
+   `UI PROOF BUTTON TEXT ... desired=... fits=1`; die `UI PROOF BUTTON`-Zeile
+   escaped Zeilenumbrüche und bleibt einzeilig. Dieselbe Prüfung deckt die zweite
+   Button-Montage im Shop-Panel ab (`stageone_shop_contract_*`, nach Welle 3 vor
+   dem Event-Preview). Der Proof läuft dafür ohne `-ws2noboss=1` und beendet vor
+   dem Start von Welle 5. Belege:
+   `Build/hud-visual-20261220/desktop_stageone/` (1920x1080, 33 Checks PASS) und
+   `Build/hud-visual-20261220/mobile_stageone/` (Touch/Mobil 1280x720, 32 Checks
+   PASS), jeweils mit `stageone_preview_event.png` und
+   `stageone_preview_boss.png`. Für die längste mögliche Event-Überschrift
+   (`WELLE 18 · FERNKAMPF · GOLDRAUSCH`) rendert der neue Proof-Modus `previewcard`
+   mit `-ws2proofpreview=18:2:2:0` die Karte deterministisch:
+   `Build/hud-visual-20261220/desktop_previewcard/preview_longest.png` (1920x1080)
+   und `mobile_previewcard/preview_longest.png` (1280x720 Touch), je 5 Checks PASS
+   inklusive `inCard=1`, `fits=1` und Auftragsbuttons in der Karte. Die mobile
+   Vorschau-Karte ist dafür von 520 auf 540 Design-Pixel verbreitert (Touch bricht
+   weiter um; die längste Detailzeile überschritt ihre Textbox zuvor um 3,7 px).
+   Die längste Detailzeile, der feste Boss-Text und die längste Überschrift sind
+   im Automationstest `WS2.HUD.StageOne.PreviewAndBuildText` verankert (Success);
+   Editor-Build Succeeded. Reproduktion (Editor-Binary, `DIR` = Belegordner;
+   vollständige Kommandozeile jeweils in `DIR/engine.log`):
+   `UnrealEditor.exe WiesbadenSurvivors2.uproject "L_Arena?autostart=1?arena=kurpark?hero=leonidas" -game -RenderOffscreen -d3d12 -sm6 -NoVSync -nosound -nosplash -nop4 -unattended -nopause -ws2nofocuspause -ws2shot=-1 -ForceRes -ResX=1920 -ResY=1080 -ws2invuln=1 -ws2quit=420 -ws2proof=stageone -ws2arenaevents=1 -ws2proofdir=DIR -ws2trace=DIR/trace.log -UserDir=DIR/user -abslog=DIR/engine.log`;
+   Touch zusätzlich `-ResX=1280 -ResY=720 -ws2touchcontrols -ws2mobilehudproof`,
+   für die Überschrift `-ws2proof=previewcard -ws2proofpreview=18:2:2:0 -ws2quit=240`
+   ohne `-ws2arenaevents=1`.
 
 Weiter offen bleiben die Android-Geräteabnahme (kein Telefon verbunden), der
 vollständige Android-Cook/Platz für die 323-MB-Verkleinerung, die
@@ -253,7 +287,10 @@ Brandmauer-Banners und die Boss-Balance in Welle 5 (`blink`/`bulwark` bei
 
 Die letzte lokal behebbare Spiel-Lücke aus der Fernkampf-Messung ist
 umgesetzt; Details in [Boss-Balance 20. Dezember 2026](Boss-Balance-20261220.md),
-Logs unter `Build/boss-balance-20261220/`.
+Logs unter `Build/boss-balance-20261220/`. Die Nachprüfung ist mit
+`python Tools/run_boss_balance_proofs.py <OUT_DIR>` reproduzierbar (erzeugt alle
+Logs, `EVIDENCE.txt`, `summary.json`, `blink_trace.txt` und die isolierte
+`bulwark`-Messung selbst).
 
 1. **Bergbahn Phase 1:** `bulwark` → `rally` in `Content/Data/bosses.json`
    (Phasen `rally`/`mend`/`blink`); globale `bulwark`-Werte unverändert.

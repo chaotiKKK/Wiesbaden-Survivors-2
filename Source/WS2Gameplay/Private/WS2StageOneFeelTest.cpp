@@ -216,8 +216,25 @@ bool FWS2StageOnePreviewBuildTest::RunTest(const FString& Parameters)
 	FWavePreview Boss;
 	Boss.Wave = 5;
 	Boss.bBossWave = true;
-	TestTrue(TEXT("Boss preview names the boss wave"), PreviewHeadline(Boss).Contains(TEXT("BOSSWELLE")));
-	TestTrue(TEXT("Boss preview has a detail"), !PreviewDetail(Boss).IsEmpty());
+	TestEqual(TEXT("Boss preview names the boss wave"), PreviewHeadline(Boss), FString(TEXT("WELLE 5 · BOSSWELLE")));
+	TestEqual(TEXT("Boss preview has the fixed boss detail"), PreviewDetail(Boss),
+		FString(TEXT("Bosskampf: Der Boss beendet die Welle, sobald er fällt.")));
+
+	FWavePreview LongestEvent;
+	LongestEvent.Wave = 18;
+	LongestEvent.Event = WS2ArenaEvents::EWaveEvent::Goldrausch;
+	LongestEvent.Pattern = WS2ArenaEvents::EWavePattern::Ranged;
+	TestEqual(TEXT("Longest event headline keeps wave, pattern and event"), PreviewHeadline(LongestEvent),
+		FString(TEXT("WELLE 18 · FERNKAMPF · GOLDRAUSCH")));
+	FWavePreview LongestDetail;
+	LongestDetail.Wave = 18;
+	LongestDetail.Event = WS2ArenaEvents::EWaveEvent::EliteAlarm;
+	LongestDetail.Pattern = WS2ArenaEvents::EWavePattern::Elite;
+	TestEqual(TEXT("Elite alarm keeps the longest event detail"), PreviewDetail(LongestDetail),
+		FString(TEXT("ELITEALARM: Elite-Wache und Schildträger verstärken die Welle.")));
+	TestTrue(TEXT("Longest event headline exceeds the elite alarm headline"),
+		PreviewHeadline(LongestEvent).Len() > PreviewHeadline(LongestDetail).Len());
+	TestTrue(TEXT("Longest event detail exceeds the boss detail"), PreviewDetail(LongestDetail).Len() > PreviewDetail(Boss).Len());
 
 	FWavePreview Plain;
 	Plain.Wave = 3;

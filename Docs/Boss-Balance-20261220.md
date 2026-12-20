@@ -72,9 +72,9 @@ Auswertung `analysis_1.1.53.txt`; die Werte sind identisch mit 1.1.52).
 | Petra/melee, Seed 2026 | **Victory W20** | 140,283 / 149,617 | 3438 / 21 / 3379 | 78,412: Projektil 44,837, Nahkampf 30,208, Kontakt 3,367 | 277,38 HP / 1079,000 s |
 
 - **Blink-Landungen:** 17 erfolgreiche Sprünge in beiden Läufen (7 bei
-  Bollwerk, 10 bei Petra), kein ausgelassener Sprung, kürzeste Landung
-  284,1 Einheiten vom Boss-Ursprung. Die geclampten Ecken-Sprünge auf den
-  Spieler kommen nicht mehr vor.
+  Bollwerk, 10 bei Petra), kein ausgelassener Sprung, kürzester Sprung
+  284,1 Einheiten (`moved`, Sprungdistanz). Die Landungsdistanz zum Spieler
+  wird in der reproduzierbaren Nachprüfung unten separat geloggt.
 - **Boss-Fähigkeiten:** Bergbahn castet `rally` (Phase 1), `mend` (Phase 2)
   und `blink` (Phase 3); die übrigen Bosse (Sirenenkollektiv, Kochbrunnen,
   Marktturm) durchlaufen ihre Phasen wie zuvor. `bulwark` bleibt bei den
@@ -134,6 +134,14 @@ Auswertung `analysis_1.1.53.txt`; die Werte sind identisch mit 1.1.52).
   `BlinkCandidateTable[12]` statt eines Switch mit stillem Default;
   Indizes außerhalb des Bereichs liefern weiter 0. Die Konstante
   `BossVolleyHitGuard = 0,22 s` wird im Test mitgeprüft.
+- **Messmatrix-Pin (Branch-Nachlauf nach Release 1.1.53):**
+  `WS2.Combat.Boss.PhaseAbilities` prüft zusätzlich die gemessene
+  Bergbahn-Phasenfolge `rally` / `mend` / `blink` aus der Welle-5-Matrix
+  (`only_bulwark_s` und `base_r` in
+  [Fernkampf-Messung 19. Dezember 2026](Fernkampf-Messung-20261219.md)).
+  Ein Daten-Rückfall auf `bulwark` in Phase 1 fällt damit im Test auf, statt
+  erst in einem 20-Wellen-Proof; die Mindestdistanz
+  `max(120, 0,75 × BlinkDistance)` ist zusätzlich literal gepinnt.
 
 ## Grenzen
 
@@ -148,3 +156,78 @@ Auswertung `analysis_1.1.53.txt`; die Werte sind identisch mit 1.1.52).
   `PrunePlayers` aufgeräumt) ist ab 1.1.53 enthalten und durch die Tests oben
   abgedeckt. Der Einzelspieler-Fall bleibt identisch: Ohne weiteren Treffer wird
   der Schuss wie bisher verbraucht.
+
+## Nachprüfung 20. Dezember 2026 (reproduzierbar mit Runner)
+
+Der Balance-Fix selbst ist in den vorherigen Commits (u. a. `6af5042`) enthalten
+und unverändert. Für die dauerhafte Nachprüfung ergänzt dieser Stand den
+getrackten Runner `Tools/run_boss_balance_proofs.py` und loggt beim Blink
+zusätzlich `landingDistance` sowie `minLanding` im Trace. Der Runner erzeugt
+sämtliche Belege selbst in ein beliebiges Ausgabeverzeichnis und schreibt
+`EVIDENCE.txt`, `summary.json` und `commands.log` programmatisch; es gibt keine
+manuell zusammengesetzte oder nachbearbeitete Evidence-Datei.
+
+Aufruf aus einem sauberen Checkout:
+
+```bash
+python Tools/run_boss_balance_proofs.py <OUT_DIR> [--ue-root D:/Epic-Unreal/UE_5.9]
+```
+
+`--ue-root` ist optional (sonst `UE_ROOT`/`WS2_UE_ROOT` oder Standardpfade). Der
+Runner baut den Editor, startet beide 20-Wellen-Kampagnen, erzeugt `analysis.txt`
+und `blink_trace.txt`, führt die Fernkampf-Proofs, `WS2.Update`,
+`WS2.Combat.Boss`, `check_cpp_balance.py`, `check_wave_balance.py` und
+`check_progression.py` aus und misst `bulwark` isoliert in
+`bulwark_ablation/`. Er endet nur dann mit Exit 0, wenn alle Schritte grün sind.
+Die folgenden Zahlen stammen aus einem vollständigen Runner-Lauf:
+
+- **Build, Kampagnen, Fernkampf, Automation, Checks:** Editor-Build **Succeeded**
+  (`editor_build.log`); Bollwerk/ranged Seed 81201 **Victory W20** (3979 Kills,
+  Level 24, 3802 Material, 399,12 HP, 1082,683 s) und Petra/melee Seed 2026
+  **Victory W20** (3438 Kills, Level 21, 3379 Material, 277,38 HP, 1079,000 s)
+  = **2/2 Siege** (`r_bollwerk_81201.trace`, `s_petra_2026.trace`,
+  `analysis.txt`); Schützen-Proof `cases=5 result=PASS` (5/5) und
+  Deckungs-/Ziel-Proof `result=PASS` mit 9/9 bestandenen Fällen
+  (`ranged/`); `WS2.Update` **11/11 Success** inkl.
+  `WS2.Update.StorageSpace` (`automation_update.log`); `WS2.Combat.Boss`
+  **7/7 Success** (`automation_boss.log`); `check_cpp_balance.py` meldet
+  `balanced`, `check_wave_balance.py` und `check_progression.py` Exit 0
+  (`check_cpp_balance.log`, `check_wave_balance.log`,
+  `check_progression.log`).
+- **Blink mit geloggter Landungsdistanz:** 17 Blink-Casts in den beiden
+  Kampagnen (7 Bollwerk, 10 Petra), 0 `skipped=no_safe_landing`; alle 17 Casts
+  enthalten `landingDistance` und `minLanding`, keiner liegt unter dem
+  eigenen geforderten Mindestabstand (`unsafe_landing=0`,
+  `missing_landing_metric=0`, kleinster Abstand zum eigenen Minimum
+  `min_margin=13,8`). Kürzeste geloggte Landungsdistanz zum Spieler: **268,8**;
+  der zugehörige Cast forderte mindestens **255,0** (Bergbahn Phase 3), der
+  niedrigste geforderte Mindestabstand irgendeines Casts ist **232,5**. Bei
+  Bergbahn Phase 3 (7 Casts): **268,8** Landungsdistanz bei gefordertem
+  Minimum **255,0** (Abstand **13,8**); kürzester Sprung `moved=284,1`. Die
+  vollständigen Trace-Zeilen stehen in `blink_trace.txt`; der Test
+  `WS2.Combat.Boss.PhaseAbilities` prüft die Felder, die tatsächliche Landung
+  und den Mindestabstand zusätzlich. Der 0,22-s-Salvenschutz verhindert den
+  tödlichen Cablewhip-Stapel; Welle-5-Schaden in den Kampagnen: Bollwerk
+  338,706 (davon 333,291 Projektil), Petra 78,412 (davon 44,837 Projektil).
+- **Isolierte `bulwark`-Messung für Petra:** Der Runner ändert `bergbahn` in
+  `Content/Data/bosses.json` temporär auf `bulwark / none / none` und stellt die
+  Datei danach byte-genau wieder her (SHA-256 vor/nach gleich in
+  `bulwark_ablation/restore_*.txt`). **Nur `bulwark` (Petra, Seed 2026):**
+  **Defeat in Welle 5** (155 Kills, Level 5, 164 Material), Tod durch Webers
+  Kontakt (`0,03` Schaden); **3 Casts** bei 128,417 s, 136,417 s und 144,517 s;
+  Schild startet bei **408**, Pulse gewinnen **459** dazu, Maximalwert **714**,
+  **3 Brüche**, insgesamt **867 absorbierter Schaden**; Welle-5-Schaden
+  **117,607** (davon 115,764 Melee aus 15 Treffern, 1,844 Kontakt aus 12
+  Treffern, 0 Projektil); Phase 2 bei 150,017 s. **Kontrolllauf ohne
+  Fähigkeiten (`none / none / none`):** **Victory W20** (3159 Kills, Level 20,
+  2919 Material, 271,38 HP bei 1065,417 s); Welle-5-Schaden 30,032 (28,685
+  Melee aus 4 Treffern, 1,348 Kontakt aus 11 Treffern, 0 Projektil); Phase 2
+  bei 140,917 s. Die isolierte Messung zeigt damit direkt **+87,575 Schaden**
+  und **+9,100 s** bis Phase 2 sowie den Ausgangswechsel von Sieg zu Niederlage
+  durch `bulwark` (`bulwark_ablation/analysis.txt`,
+  `petra_only_bulwark.trace`, `petra_no_abilities.trace`). Die globalen
+  `bulwark`-Werte und Bergbahn Phase 1 (`rally`) bleiben unverändert; in den
+  Hauptkampagnen begegnet Petra `bulwark` weiterhin bei späteren Bossen
+  (6 Casts) und gewinnt. Der Automationstest
+  `WS2.Combat.Boss.PhaseAbilities` pinnt die Bergbahn-Phasenfolge und die
+  Blink-/Salvenregeln.

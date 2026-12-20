@@ -115,6 +115,21 @@ class AndroidUpdateInstallContractTest(unittest.TestCase):
         self.assertIn("WS2 UPDATE download waiting reason=consent", service)
         self.assertIn("Download über WLAN empfohlen.", consent)
 
+    def test_android_update_checks_free_space_and_cleans_stale_partials(self) -> None:
+        service = SERVICE.read_text(encoding="utf-8")
+        storage = (ROOT / "Source/WS2Gameplay/Private/WS2UpdateStorage.h").read_text(encoding="utf-8")
+        resume = (ROOT / "Source/WS2Gameplay/Private/WS2UpdateResume.h").read_text(encoding="utf-8")
+        config = (ROOT / "Config/DefaultGame.ini").read_text(encoding="utf-8")
+        self.assertIn("FPlatformMisc::GetDiskTotalAndFreeSpace", service)
+        self.assertIn("WS2UpdateStorage::EvaluateDownload", service)
+        self.assertIn("WS2UpdateStorage::CleanupStalePartials", service)
+        self.assertIn("WS2UpdateStorage::InsufficientSpaceLabel", service)
+        self.assertIn("WS2 UPDATE download blocked reason=storage", service)
+        self.assertIn('GConfig->GetInt64(TEXT("WS2.Update"), TEXT("PartReserveBytes")', service)
+        self.assertIn("PartReserveBytes=16777216", config)
+        self.assertIn("PartialFileName", storage)
+        self.assertIn("PartialFileName", resume)
+
     def test_brandmauer_banner_uses_the_dynamic_action_label(self) -> None:
         screen = (ROOT / "Source/WS2Gameplay/Private/WS2BrandmauerScreen.cpp").read_text(encoding="utf-8")
         header = (ROOT / "Source/WS2Gameplay/Public/WS2BrandmauerScreen.h").read_text(encoding="utf-8")

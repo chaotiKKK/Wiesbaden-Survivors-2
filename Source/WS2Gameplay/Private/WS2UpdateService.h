@@ -76,9 +76,13 @@ private:
 	int64 DownloadResumeFrom = 0;
 	int32 DownloadRetryAttempt = 0;
 	double DownloadRetryAt = 0.0;
+	int64 PartReserveBytes = 0;
+	int64 StorageRequiredBytes = 0;
+	uint64 StorageFreeBytes = 0;
 	FTSTicker::FDelegateHandle RetryTicker;
 	bool bDownloadPairedUpdates = false;
 	bool bDownloadFailed = false;
+	bool bStorageBlocked = false;
 	bool bDownloadedDelta = false;
 	bool bVerifyingSavedPackage = false;
 	bool bVerifyingDownloadPackage = false;

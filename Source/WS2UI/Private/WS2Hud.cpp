@@ -1888,7 +1888,9 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 			[
-				SAssignNew(LayoutPreviewCard, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 520.f : 600.f))
+				// Touch keeps wrapping instead of scaling; 540 leaves the longest
+				// event detail line room inside the card padding.
+				SAssignNew(LayoutPreviewCard, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 540.f : 600.f))
 				.Visibility_Lambda([this] { return State.IsValid() && State->bWavePreviewValid && !State->bShopOpen && !HasRunResult()
 					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 				[

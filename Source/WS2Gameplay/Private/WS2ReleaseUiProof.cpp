@@ -153,6 +153,19 @@ namespace
 		return FString::Join(Texts, TEXT(" | "));
 	}
 
+	FString ReleaseContractLabel(WS2StageOne::EWaveContract Contract)
+	{
+		FString Label = WS2StageOne::ContractName(Contract);
+		Label += TEXT("\n") + WS2StageOne::ContractDescription(Contract);
+		Label += TEXT("\n") + WS2StageOne::ContractRewardText(Contract);
+		return Label;
+	}
+
+	bool ReleaseButtonTextMatches(const TSharedPtr<SButton>& Button, const FString& Expected)
+	{
+		return Button.IsValid() && ReleaseButtonText(Button).TrimStartAndEnd().Equals(Expected.TrimStartAndEnd());
+	}
+
 	TSharedPtr<SButton> FindReleaseButton(const TSharedPtr<SWidget>& Root, const FString& Label, bool bContains = false)
 	{
 		if (!Root.IsValid())
@@ -334,6 +347,44 @@ namespace
 		return true;
 	}
 
+	/** 2 px tolerance absorbs sub-pixel text-wrap rounding; larger overflow is clipping. */
+	bool ReleaseDesiredFits(const FVector2D& Size, const FVector2D& Desired)
+	{
+		return Size.X > 1.0 && Size.Y > 1.0
+			&& Desired.X <= Size.X + 2.0 && Desired.Y <= Size.Y + 2.0;
+	}
+
+	/** True when every visible text block's desired size fits its rendered box (no clipping). */
+	bool ReleaseButtonTextFits(const TSharedPtr<SButton>& Button)
+	{
+		if (!Button.IsValid() || !Button->GetVisibility().IsVisible())
+		{
+			return false;
+		}
+		TArray<TSharedPtr<STextBlock>> Blocks;
+		CollectReleaseTextBlocks(Button.ToSharedRef(), Blocks);
+		if (Blocks.Num() == 0)
+		{
+			return false;
+		}
+		for (const TSharedPtr<STextBlock>& Block : Blocks)
+		{
+			if (!Block.IsValid() || !Block->GetVisibility().IsVisible()
+				|| Block->GetText().ToString().TrimStartAndEnd().IsEmpty())
+			{
+				return false;
+			}
+			const FGeometry TextGeo = Block->GetTickSpaceGeometry();
+			const FVector2D TextSize = TextGeo.GetAbsoluteSize();
+			const FVector2D Desired = Block->GetDesiredSize() * TextGeo.GetAccumulatedLayoutTransform().GetScale();
+			if (!ReleaseDesiredFits(TextSize, Desired))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
 	void LogReleaseButton(const TCHAR* Tag, const TSharedPtr<SButton>& Button)
 	{
 		if (!Button.IsValid())
@@ -347,10 +398,28 @@ namespace
 		const FVector2D View = ReleaseViewportSize();
 		const bool bInside = Pos.X >= -1.0 && Pos.Y >= -1.0 && Pos.X + Size.X <= View.X + 1.0 && Pos.Y + Size.Y <= View.Y + 1.0;
 		const bool bTextInside = ReleaseButtonTextInside(Button);
+		const bool bTextFits = ReleaseButtonTextFits(Button);
 		ReleaseUiTrace(FString::Printf(
-			TEXT("UI PROOF BUTTON tag=%s found=1 text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d textInside=%d enabled=%d"),
-			Tag, *ReleaseButtonText(Button), Pos.X, Pos.Y, Size.X, Size.Y, View.X, View.Y, bInside ? 1 : 0, bTextInside ? 1 : 0,
-			Button->IsEnabled() ? 1 : 0));
+			TEXT("UI PROOF BUTTON tag=%s found=1 text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d textInside=%d textFits=%d enabled=%d"),
+			Tag, *ReleaseButtonText(Button).ReplaceCharWithEscapedChar(), Pos.X, Pos.Y, Size.X, Size.Y, View.X, View.Y, bInside ? 1 : 0,
+			bTextInside ? 1 : 0, bTextFits ? 1 : 0, Button->IsEnabled() ? 1 : 0));
+		TArray<TSharedPtr<STextBlock>> Blocks;
+		CollectReleaseTextBlocks(Button.ToSharedRef(), Blocks);
+		for (int32 Index = 0; Index < Blocks.Num(); ++Index)
+		{
+			const TSharedPtr<STextBlock>& Block = Blocks[Index];
+			const FGeometry TextGeo = Block->GetTickSpaceGeometry();
+			const FVector2D TextPos = TextGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D TextSize = TextGeo.GetAbsoluteSize();
+			const FVector2D Desired = Block->GetDesiredSize() * TextGeo.GetAccumulatedLayoutTransform().GetScale();
+			const bool bBlockInside = TextPos.X >= Pos.X - 1.0 && TextPos.Y >= Pos.Y - 1.0
+				&& TextPos.X + TextSize.X <= Pos.X + Size.X + 1.0 && TextPos.Y + TextSize.Y <= Pos.Y + Size.Y + 1.0;
+			const bool bBlockFits = ReleaseDesiredFits(TextSize, Desired);
+			ReleaseUiTrace(FString::Printf(
+				TEXT("UI PROOF BUTTON TEXT tag=%s index=%d text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) desired=(%.1f,%.1f) insideButton=%d fits=%d"),
+				Tag, Index, *Block->GetText().ToString().TrimStartAndEnd().ReplaceCharWithEscapedChar(), TextPos.X, TextPos.Y,
+				TextSize.X, TextSize.Y, Desired.X, Desired.Y, bBlockInside ? 1 : 0, bBlockFits ? 1 : 0));
+		}
 	}
 
 	void LogReleaseTextBlock(const TCHAR* Tag, const TSharedPtr<STextBlock>& Block)
@@ -435,6 +504,42 @@ namespace
 		return Size.X > 1.0 && Size.Y > 1.0 && Desired.X <= Size.X + 2.0 && Desired.Y <= Size.Y + 2.0;
 	}
 
+	bool ReleaseWidgetInCard(const TSharedPtr<SWidget>& Widget, const TSharedPtr<SWidget>& Card)
+	{
+		if (!Widget.IsValid() || !Card.IsValid() || !Widget->GetVisibility().IsVisible() || !Card->GetVisibility().IsVisible())
+		{
+			return false;
+		}
+		const FGeometry WidgetGeometry = Widget->GetTickSpaceGeometry();
+		const FGeometry CardGeometry = Card->GetTickSpaceGeometry();
+		const FVector2D Pos = WidgetGeometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+		const FVector2D Size = WidgetGeometry.GetAbsoluteSize();
+		const FVector2D CardPos = CardGeometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+		const FVector2D CardSize = CardGeometry.GetAbsoluteSize();
+		return Size.X > 1.0 && Size.Y > 1.0 && CardSize.X > 1.0 && CardSize.Y > 1.0
+			&& Pos.X >= CardPos.X - 1.0 && Pos.Y >= CardPos.Y - 1.0
+			&& Pos.X + Size.X <= CardPos.X + CardSize.X + 1.0 && Pos.Y + Size.Y <= CardPos.Y + CardSize.Y + 1.0;
+	}
+
+	bool ReleaseTextInCard(const TSharedPtr<STextBlock>& Block, const TSharedPtr<SWidget>& Card)
+	{
+		return Block.IsValid() && ReleaseWidgetInCard(StaticCastSharedPtr<SWidget>(Block), Card);
+	}
+
+	bool ReleaseButtonInCard(const TSharedPtr<SButton>& Button, const TSharedPtr<SWidget>& Card)
+	{
+		return Button.IsValid() && ReleaseWidgetInCard(StaticCastSharedPtr<SWidget>(Button), Card);
+	}
+
+	TSharedPtr<SWidget> ReleasePreviewCard(const TSharedPtr<SWS2Hud>& Hud)
+	{
+#if !UE_BUILD_SHIPPING
+		return Hud.IsValid() ? Hud->GetPreviewCard() : nullptr;
+#else
+		return nullptr;
+#endif
+	}
+
 	bool ReleaseButtonInside(const TSharedPtr<SButton>& Button)
 	{
 		if (!Button.IsValid())
@@ -449,7 +554,7 @@ namespace
 			&& Pos.X + Size.X <= View.X + 1.0 && Pos.Y + Size.Y <= View.Y + 1.0;
 	}
 
-	void LogStageOneText(const TCHAR* Tag, const TSharedPtr<STextBlock>& Block)
+	void LogStageOneText(const TCHAR* Tag, const TSharedPtr<STextBlock>& Block, const TSharedPtr<SWidget>& Card = nullptr)
 	{
 		if (!Block.IsValid())
 		{
@@ -464,10 +569,19 @@ namespace
 		const FVector2D View = ReleaseViewportSize();
 		const bool bInside = Pos.X >= -1.0 && Pos.Y >= -1.0 && Pos.X + Size.X <= View.X + 1.0 && Pos.Y + Size.Y <= View.Y + 1.0;
 		const bool bFits = Size.X > 1.0 && Size.Y > 1.0 && Desired.X <= Size.X + 2.0 && Desired.Y <= Size.Y + 2.0;
+		FString CardTrace;
+		if (Card.IsValid())
+		{
+			const FGeometry CardGeometry = Card->GetTickSpaceGeometry();
+			const FVector2D CardPos = CardGeometry.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D CardSize = CardGeometry.GetAbsoluteSize();
+			CardTrace = FString::Printf(TEXT(" card=(%.1f,%.1f,%.1f,%.1f) inCard=%d"),
+				CardPos.X, CardPos.Y, CardSize.X, CardSize.Y, ReleaseTextInCard(Block, Card) ? 1 : 0);
+		}
 		ReleaseUiTrace(FString::Printf(
-			TEXT("STAGEONE TEXT tag=%s found=1 text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) desired=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d fits=%d"),
+			TEXT("STAGEONE TEXT tag=%s found=1 text=\"%s\" pos=(%.1f,%.1f) size=(%.1f,%.1f) desired=(%.1f,%.1f) viewport=%.0fx%.0f inside=%d fits=%d%s"),
 			Tag, *Block->GetText().ToString().TrimStartAndEnd().ReplaceCharWithEscapedChar(), Pos.X, Pos.Y, Size.X, Size.Y,
-			Desired.X, Desired.Y, View.X, View.Y, bInside ? 1 : 0, bFits ? 1 : 0));
+			Desired.X, Desired.Y, View.X, View.Y, bInside ? 1 : 0, bFits ? 1 : 0, *CardTrace));
 	}
 
 	bool ClickReleaseButton(const TSharedPtr<SButton>& Button, const TCHAR* Tag)
@@ -699,12 +813,165 @@ void AWS2PlayerController::TickReleaseProof()
 		return;
 	}
 
+	if (Mode == TEXT("previewcard"))
+	{
+		struct FPreviewCardProof
+		{
+			int32 Stage = 0;
+			int32 Fails = 0;
+			double At = 0.0;
+			double QuitAt = 0.0;
+			double PreviewWaitAt = 0.0;
+			double ShotAt = 0.0;
+			FString ShotPath;
+		};
+		static FPreviewCardProof Proof;
+		const auto Freeze = [World]() { UGameplayStatics::SetGlobalTimeDilation(World, 0.05f); };
+		const auto SetNormalTime = [World]() { UGameplayStatics::SetGlobalTimeDilation(World, 1.f); };
+		const auto ShotReady = [&Now](double RequestedAt, const FString& Path) -> int
+		{
+			if (FScreenshotRequest::IsScreenshotRequested())
+			{
+				return Now - RequestedAt > 12.0 ? -1 : 0;
+			}
+			if (!IFileManager::Get().FileExists(*Path))
+			{
+				return Now - RequestedAt > 12.0 ? -1 : 0;
+			}
+			return Now - RequestedAt >= 0.35 ? 1 : 0;
+		};
+		const auto FailProof = [this, &Now](const TCHAR* Reason)
+		{
+			++Proof.Fails;
+			ReleaseUiTrace(FString::Printf(TEXT("PREVIEW CARD FAIL reason=%s"), Reason));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.5;
+			if (UWorld* FailWorld = GetWorld())
+			{
+				UGameplayStatics::SetGlobalTimeDilation(FailWorld, 1.f);
+			}
+		};
+		const auto Check = [](bool bOk, const TCHAR* Name, const FString& Detail)
+		{
+			if (!bOk)
+			{
+				++Proof.Fails;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("PREVIEW CARD CHECK name=%s pass=%d detail=\"%s\""),
+				Name, bOk ? 1 : 0, *Detail.ReplaceCharWithEscapedChar()));
+		};
+		if (Proof.Stage >= 90)
+		{
+			if (Proof.Stage == 90 && Now >= Proof.QuitAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				Proof.Stage = 91;
+				ReleaseUiTrace(FString::Printf(TEXT("PREVIEW CARD PROOF DONE result=%s fails=%d"),
+					Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+			return;
+		}
+		if (Proof.Stage == 0)
+		{
+			if (!HudState.IsValid() || !HudWidget.IsValid() || bMenuVisible)
+			{
+				return;
+			}
+			if (HasRunOutcome())
+			{
+				FailProof(TEXT("preview_card_outcome"));
+				return;
+			}
+			if (HudState->bWavePreviewValid && !HudState->bShopOpen && !HudState->bWaveActive && !HudState->bPlayerDown
+				&& HudState->PreviewWave > 0 && !HudState->PreviewHeadline.IsEmpty())
+			{
+				Freeze();
+				ReleaseUiTrace(FString::Printf(TEXT("PREVIEW CARD STATE step=seen wave=%d event=%d pattern=%d headline=\"%s\" detail=\"%s\""),
+					HudState->PreviewWave, static_cast<int32>(HudState->PreviewEvent), static_cast<int32>(HudState->PreviewPattern),
+					*HudState->PreviewHeadline, *HudState->PreviewDetail));
+				Proof.Stage = 1;
+				Proof.At = Now + 0.7;
+				return;
+			}
+			if (Proof.PreviewWaitAt <= 0.0)
+			{
+				Proof.PreviewWaitAt = Now;
+			}
+			else if (Now - Proof.PreviewWaitAt > 120.0)
+			{
+				FailProof(TEXT("preview_card_timeout"));
+			}
+			return;
+		}
+		if (Proof.Stage == 1)
+		{
+			Freeze();
+			if (Now < Proof.At) return;
+			if (!HudState->bWavePreviewValid || HudState->bWaveActive || HudState->bShopOpen || HudState->PreviewWave <= 0)
+			{
+				FailProof(TEXT("preview_card_lost"));
+				return;
+			}
+			const TSharedPtr<SWidget> Root = HudWidget;
+			const TSharedPtr<SWidget> PreviewCard = ReleasePreviewCard(HudWidget);
+			const TSharedPtr<STextBlock> Headline = FindReleaseTextBlockExact(Root, HudState->PreviewHeadline);
+			const TSharedPtr<STextBlock> Detail = FindReleaseTextBlockExact(Root, HudState->PreviewDetail);
+			LogStageOneText(TEXT("stageone_preview_longest_headline"), Headline, PreviewCard);
+			LogStageOneText(TEXT("stageone_preview_longest_detail"), Detail, PreviewCard);
+			const FString HeadlineStr = Headline.IsValid() ? Headline->GetText().ToString() : FString();
+			const FString DetailStr = Detail.IsValid() ? Detail->GetText().ToString() : FString();
+			Check(HudState->PreviewWave == 18 && !HudState->bPreviewBossWave
+				&& static_cast<int32>(HudState->PreviewPattern) == static_cast<int32>(WS2ArenaEvents::EWavePattern::Ranged)
+				&& static_cast<int32>(HudState->PreviewEvent) == static_cast<int32>(WS2ArenaEvents::EWaveEvent::Goldrausch),
+				TEXT("preview_card_state"), FString::Printf(TEXT("wave=%d boss=%d event=%d pattern=%d"), HudState->PreviewWave,
+					HudState->bPreviewBossWave ? 1 : 0, static_cast<int32>(HudState->PreviewEvent), static_cast<int32>(HudState->PreviewPattern)));
+			Check(Headline.IsValid() && ReleaseTextInside(Headline) && ReleaseTextFits(Headline) && ReleaseTextInCard(Headline, PreviewCard)
+				&& HeadlineStr.Equals(TEXT("WELLE 18 · FERNKAMPF · GOLDRAUSCH")), TEXT("preview_card_longest_headline"), HeadlineStr);
+			Check(Detail.IsValid() && ReleaseTextInside(Detail) && ReleaseTextFits(Detail) && ReleaseTextInCard(Detail, PreviewCard)
+				&& DetailStr.Equals(TEXT("GOLDRAUSCH: Doppelte Materialien in dieser Welle.")), TEXT("preview_card_longest_detail"), DetailStr);
+			const TSharedPtr<SButton> Untouched = FindReleaseButton(Root, TEXT("OHNE TREFFER"), true);
+			const TSharedPtr<SButton> Bounty = FindReleaseButton(Root, TEXT("KOPFGELDJAGD"), true);
+			LogReleaseButton(TEXT("preview_card_contract_untouched"), Untouched);
+			LogReleaseButton(TEXT("preview_card_contract_bounty"), Bounty);
+			Check(Untouched.IsValid() && ReleaseButtonInside(Untouched) && ReleaseButtonTextInside(Untouched) && ReleaseButtonTextFits(Untouched)
+				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
+				&& Untouched->IsEnabled(), TEXT("preview_card_contract_untouched"), ReleaseButtonText(Untouched));
+			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& Bounty->IsEnabled(), TEXT("preview_card_contract_bounty"), ReleaseButtonText(Bounty));
+			Proof.ShotPath = ReleaseShotPath(TEXT("preview_longest.png"));
+			if (!RequestReleaseShot(Proof.ShotPath, TEXT("preview_longest")))
+			{
+				FailProof(TEXT("preview_card_shot_request"));
+				return;
+			}
+			Proof.ShotAt = Now;
+			Proof.Stage = 2;
+			return;
+		}
+		if (Proof.Stage == 2)
+		{
+			Freeze();
+			const int32 Ready = ShotReady(Proof.ShotAt, Proof.ShotPath);
+			if (Ready == 0) return;
+			if (Ready < 0) { FailProof(TEXT("preview_card_shot_timeout")); return; }
+			SetNormalTime();
+			ReleaseUiTrace(FString::Printf(TEXT("PREVIEW CARD RESULT result=%s fails=%d"),
+				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.4;
+			return;
+		}
+		return;
+	}
+
 	if (Mode == TEXT("stageone"))
 	{
 		struct FStageOneHudProof
 		{
 			int32 Stage = 0;
 			int32 Fails = 0;
+			bool bShopContractsChecked = false;
 			double At = 0.0;
 			double QuitAt = 0.0;
 			double StartedAt = 0.0;
@@ -1019,19 +1286,26 @@ void AWS2PlayerController::TickReleaseProof()
 				FailProof(TEXT("preview_lost"));
 				return;
 			}
+			const TSharedPtr<SWidget> PreviewCard = ReleasePreviewCard(HudWidget);
 			const TSharedPtr<STextBlock> Headline = FindReleaseTextBlockExact(Root, HudState->PreviewHeadline);
 			const TSharedPtr<STextBlock> Detail = FindReleaseTextBlockExact(Root, HudState->PreviewDetail);
-			LogStageOneText(TEXT("stageone_preview_headline"), Headline);
-			LogStageOneText(TEXT("stageone_preview_detail"), Detail);
+			LogStageOneText(TEXT("stageone_preview_headline"), Headline, PreviewCard);
+			LogStageOneText(TEXT("stageone_preview_detail"), Detail, PreviewCard);
 			const TSharedPtr<SButton> Untouched = FindReleaseButton(Root, TEXT("OHNE TREFFER"), true);
 			const TSharedPtr<SButton> Bounty = FindReleaseButton(Root, TEXT("KOPFGELDJAGD"), true);
 			LogReleaseButton(TEXT("stageone_contract_untouched"), Untouched);
 			LogReleaseButton(TEXT("stageone_contract_bounty"), Bounty);
 			const FString HeadlineStr = Headline.IsValid() ? Headline->GetText().ToString() : FString();
-			Check(Headline.IsValid() && ReleaseTextInside(Headline) && ReleaseTextFits(Headline) && HeadlineStr.Contains(TEXT(" · ")), TEXT("preview_headline"), HeadlineStr);
-			Check(Detail.IsValid() && ReleaseTextInside(Detail) && ReleaseTextFits(Detail), TEXT("preview_detail"), HudState->PreviewDetail);
-			Check(Untouched.IsValid() && ReleaseButtonInside(Untouched) && ReleaseButtonTextInside(Untouched) && Untouched->IsEnabled(), TEXT("contract_untouched"), ReleaseButtonText(Untouched));
-			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && Bounty->IsEnabled(), TEXT("contract_bounty"), ReleaseButtonText(Bounty));
+			Check(Headline.IsValid() && ReleaseTextInside(Headline) && ReleaseTextFits(Headline) && ReleaseTextInCard(Headline, PreviewCard)
+				&& HeadlineStr.Contains(TEXT(" · ")), TEXT("preview_headline"), HeadlineStr);
+			Check(Detail.IsValid() && ReleaseTextInside(Detail) && ReleaseTextFits(Detail) && ReleaseTextInCard(Detail, PreviewCard),
+				TEXT("preview_detail"), HudState->PreviewDetail);
+			Check(Untouched.IsValid() && ReleaseButtonInside(Untouched) && ReleaseButtonTextInside(Untouched) && ReleaseButtonTextFits(Untouched)
+				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
+				&& Untouched->IsEnabled(), TEXT("contract_untouched"), ReleaseButtonText(Untouched));
+			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& Bounty->IsEnabled(), TEXT("contract_bounty"), ReleaseButtonText(Bounty));
 			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_preview.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_preview")))
 			{
@@ -1171,6 +1445,26 @@ void AWS2PlayerController::TickReleaseProof()
 		}
 		if (Proof.Stage == 15)
 		{
+			if (!Proof.bShopContractsChecked && HudState->bShopOpen && HudState->bWavePreviewValid
+				&& !HudState->bWaveActive && !HudState->bPlayerDown && HudState->PreviewWave == 4)
+			{
+				Freeze();
+				// The shop panel mounts the same contract buttons in a second layout.
+				const TSharedPtr<SButton> Untouched = FindReleaseButton(Root, TEXT("OHNE TREFFER"), true);
+				const TSharedPtr<SButton> Bounty = FindReleaseButton(Root, TEXT("KOPFGELDJAGD"), true);
+				LogReleaseButton(TEXT("stageone_shop_contract_untouched"), Untouched);
+				LogReleaseButton(TEXT("stageone_shop_contract_bounty"), Bounty);
+				Check(Untouched.IsValid() && ReleaseButtonInside(Untouched) && ReleaseButtonTextInside(Untouched) && ReleaseButtonTextFits(Untouched)
+					&& ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched)) && Untouched->IsEnabled(),
+					TEXT("contract_shop_untouched"), ReleaseButtonText(Untouched));
+				Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
+					&& ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter)) && Bounty->IsEnabled(),
+					TEXT("contract_shop_bounty"), ReleaseButtonText(Bounty));
+				Proof.bShopContractsChecked = true;
+				UGameplayStatics::SetGlobalTimeDilation(World, 2.5f);
+				ReleaseUiTrace(TEXT("STAGEONE STATE step=shop_contracts_checked"));
+				return;
+			}
 			if (HudState->bWavePreviewValid && !HudState->bShopOpen && !HudState->bWaveActive && !HudState->bPlayerDown
 				&& HudState->PreviewWave == 4 && !HudState->PreviewHeadline.IsEmpty())
 			{
@@ -1213,10 +1507,11 @@ void AWS2PlayerController::TickReleaseProof()
 				FailProof(TEXT("event_preview_lost"));
 				return;
 			}
+			const TSharedPtr<SWidget> PreviewCard = ReleasePreviewCard(HudWidget);
 			const TSharedPtr<STextBlock> Headline = FindReleaseTextBlockExact(Root, HudState->PreviewHeadline);
 			const TSharedPtr<STextBlock> Detail = FindReleaseTextBlockExact(Root, HudState->PreviewDetail);
-			LogStageOneText(TEXT("stageone_event_headline"), Headline);
-			LogStageOneText(TEXT("stageone_event_detail"), Detail);
+			LogStageOneText(TEXT("stageone_event_headline"), Headline, PreviewCard);
+			LogStageOneText(TEXT("stageone_event_detail"), Detail, PreviewCard);
 			const TSharedPtr<SButton> Untouched = FindReleaseButton(Root, TEXT("OHNE TREFFER"), true);
 			const TSharedPtr<SButton> Bounty = FindReleaseButton(Root, TEXT("KOPFGELDJAGD"), true);
 			LogReleaseButton(TEXT("stageone_event_contract_untouched"), Untouched);
@@ -1226,14 +1521,16 @@ void AWS2PlayerController::TickReleaseProof()
 			const FString EventName = WS2ArenaEvents::EventName(static_cast<WS2ArenaEvents::EWaveEvent>(HudState->PreviewEvent));
 			Check(HudState->PreviewEvent != 0, TEXT("event_preview_state"),
 				FString::Printf(TEXT("wave=%d event=%d name=%s"), HudState->PreviewWave, static_cast<int32>(HudState->PreviewEvent), *EventName));
-			Check(Headline.IsValid() && ReleaseTextInside(Headline) && ReleaseTextFits(Headline)
+			Check(Headline.IsValid() && ReleaseTextInside(Headline) && ReleaseTextFits(Headline) && ReleaseTextInCard(Headline, PreviewCard)
 				&& HeadlineStr.Contains(EventName) && HeadlineStr.Contains(TEXT(" · ")), TEXT("preview_event_headline"), HeadlineStr);
-			Check(Detail.IsValid() && ReleaseTextInside(Detail) && ReleaseTextFits(Detail)
+			Check(Detail.IsValid() && ReleaseTextInside(Detail) && ReleaseTextFits(Detail) && ReleaseTextInCard(Detail, PreviewCard)
 				&& DetailStr.Equals(HudState->PreviewDetail) && !DetailStr.IsEmpty(), TEXT("preview_event_detail"), DetailStr);
-			Check(Untouched.IsValid() && ReleaseButtonInside(Untouched) && ReleaseButtonTextInside(Untouched) && Untouched->IsEnabled(),
-				TEXT("contract_event_untouched"), ReleaseButtonText(Untouched));
-			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && Bounty->IsEnabled(),
-				TEXT("contract_event_bounty"), ReleaseButtonText(Bounty));
+			Check(Untouched.IsValid() && ReleaseButtonInside(Untouched) && ReleaseButtonTextInside(Untouched) && ReleaseButtonTextFits(Untouched)
+				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
+				&& Untouched->IsEnabled(), TEXT("contract_event_untouched"), ReleaseButtonText(Untouched));
+			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& Bounty->IsEnabled(), TEXT("contract_event_bounty"), ReleaseButtonText(Bounty));
 			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_preview_event.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_preview_event")))
 			{
@@ -1250,6 +1547,103 @@ void AWS2PlayerController::TickReleaseProof()
 			const int32 Ready = ShotReady(Proof.ShotAt, Proof.ShotPath);
 			if (Ready == 0) return;
 			if (Ready < 0) { FailProof(TEXT("event_preview_shot_timeout")); return; }
+			SetNormalTime();
+			// Keep going to wave 5: after the event wave 4 the next preview must
+			// show the boss headline and detail in the same card.
+			UGameplayStatics::SetGlobalTimeDilation(World, 2.5f);
+			Proof.PreviewWaitAt = Now;
+			Proof.Stage = 18;
+			ReleaseUiTrace(TEXT("STAGEONE STATE step=boss_preview_wait"));
+			return;
+		}
+		if (Proof.Stage == 18)
+		{
+			if (HasRunOutcome())
+			{
+				FailProof(TEXT("boss_preview_outcome"));
+				return;
+			}
+			if (HudState->bWavePreviewValid && !HudState->bShopOpen && !HudState->bWaveActive && !HudState->bPlayerDown
+				&& HudState->PreviewWave == 5 && !HudState->PreviewHeadline.IsEmpty())
+			{
+				Freeze();
+				if (!HudState->bPreviewBossWave)
+				{
+					ReleaseUiTrace(FString::Printf(TEXT("STAGEONE STATE step=boss_preview_missing wave=%d boss=%d event=%d pattern=%d headline=\"%s\""),
+						HudState->PreviewWave, HudState->bPreviewBossWave ? 1 : 0, static_cast<int32>(HudState->PreviewEvent),
+						static_cast<int32>(HudState->PreviewPattern), *HudState->PreviewHeadline));
+					FailProof(TEXT("boss_preview_missing"));
+					return;
+				}
+				ReleaseUiTrace(FString::Printf(TEXT("STAGEONE STATE step=boss_preview_seen wave=%d boss=%d event=%d pattern=%d headline=\"%s\" detail=\"%s\""),
+					HudState->PreviewWave, HudState->bPreviewBossWave ? 1 : 0, static_cast<int32>(HudState->PreviewEvent),
+					static_cast<int32>(HudState->PreviewPattern), *HudState->PreviewHeadline, *HudState->PreviewDetail));
+				Proof.Stage = 19;
+				Proof.At = Now + 0.7;
+				return;
+			}
+			if (HudState->bWavePreviewValid && HudState->PreviewWave > 5)
+			{
+				FailProof(TEXT("boss_preview_wrong_wave"));
+				return;
+			}
+			if (Now - Proof.PreviewWaitAt > 120.0)
+			{
+				FailProof(TEXT("boss_preview_timeout"));
+			}
+			return;
+		}
+		if (Proof.Stage == 19)
+		{
+			Freeze();
+			if (Now < Proof.At) return;
+			if (!HudState->bWavePreviewValid || HudState->bWaveActive || HudState->bShopOpen
+				|| HudState->PreviewWave != 5 || !HudState->bPreviewBossWave || HudState->PreviewHeadline.IsEmpty())
+			{
+				FailProof(TEXT("boss_preview_lost"));
+				return;
+			}
+			const TSharedPtr<SWidget> PreviewCard = ReleasePreviewCard(HudWidget);
+			const TSharedPtr<STextBlock> Headline = FindReleaseTextBlockExact(Root, HudState->PreviewHeadline);
+			const TSharedPtr<STextBlock> Detail = FindReleaseTextBlockExact(Root, HudState->PreviewDetail);
+			LogStageOneText(TEXT("stageone_boss_headline"), Headline, PreviewCard);
+			LogStageOneText(TEXT("stageone_boss_detail"), Detail, PreviewCard);
+			const FString HeadlineStr = Headline.IsValid() ? Headline->GetText().ToString() : FString();
+			const FString DetailStr = Detail.IsValid() ? Detail->GetText().ToString() : FString();
+			Check(HudState->PreviewWave == 5 && HudState->bPreviewBossWave, TEXT("boss_preview_state"),
+				FString::Printf(TEXT("wave=%d boss=%d event=%d pattern=%d"), HudState->PreviewWave,
+					HudState->bPreviewBossWave ? 1 : 0, static_cast<int32>(HudState->PreviewEvent),
+					static_cast<int32>(HudState->PreviewPattern)));
+			Check(Headline.IsValid() && ReleaseTextInside(Headline) && ReleaseTextFits(Headline) && ReleaseTextInCard(Headline, PreviewCard)
+				&& HeadlineStr.Contains(TEXT("BOSSWELLE")) && HeadlineStr.Contains(TEXT(" · ")), TEXT("preview_boss_headline"), HeadlineStr);
+			Check(Detail.IsValid() && ReleaseTextInside(Detail) && ReleaseTextFits(Detail) && ReleaseTextInCard(Detail, PreviewCard)
+				&& DetailStr.Equals(HudState->PreviewDetail) && !DetailStr.IsEmpty(), TEXT("preview_boss_detail"), DetailStr);
+			const TSharedPtr<SButton> Untouched = FindReleaseButton(Root, TEXT("OHNE TREFFER"), true);
+			const TSharedPtr<SButton> Bounty = FindReleaseButton(Root, TEXT("KOPFGELDJAGD"), true);
+			LogReleaseButton(TEXT("stageone_boss_contract_untouched"), Untouched);
+			LogReleaseButton(TEXT("stageone_boss_contract_bounty"), Bounty);
+			Check(Untouched.IsValid() && ReleaseButtonInside(Untouched) && ReleaseButtonTextInside(Untouched) && ReleaseButtonTextFits(Untouched)
+				&& ReleaseButtonInCard(Untouched, PreviewCard) && ReleaseButtonTextMatches(Untouched, ReleaseContractLabel(WS2StageOne::EWaveContract::Untouched))
+				&& Untouched->IsEnabled(), TEXT("contract_boss_untouched"), ReleaseButtonText(Untouched));
+			Check(Bounty.IsValid() && ReleaseButtonInside(Bounty) && ReleaseButtonTextInside(Bounty) && ReleaseButtonTextFits(Bounty)
+				&& ReleaseButtonInCard(Bounty, PreviewCard) && ReleaseButtonTextMatches(Bounty, ReleaseContractLabel(WS2StageOne::EWaveContract::BountyHunter))
+				&& Bounty->IsEnabled(), TEXT("contract_boss_bounty"), ReleaseButtonText(Bounty));
+			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_preview_boss.png"));
+			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_preview_boss")))
+			{
+				FailProof(TEXT("boss_preview_shot_request"));
+				return;
+			}
+			Proof.ShotAt = Now;
+			Proof.Stage = 20;
+			return;
+		}
+		if (Proof.Stage == 20)
+		{
+			Freeze();
+			const int32 Ready = ShotReady(Proof.ShotAt, Proof.ShotPath);
+			if (Ready == 0) return;
+			if (Ready < 0) { FailProof(TEXT("boss_preview_shot_timeout")); return; }
 			SetNormalTime();
 			ReleaseUiTrace(FString::Printf(TEXT("STAGEONE RESULT result=%s fails=%d"),
 				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
