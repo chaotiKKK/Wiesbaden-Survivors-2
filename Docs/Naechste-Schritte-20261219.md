@@ -248,3 +248,29 @@ vollständige Android-Cook/Platz für die 323-MB-Verkleinerung, die
 Off-Machine-Keystore-Sicherung mit Nutzer-Passphrase, die Sichtprüfung des
 Brandmauer-Banners und die Boss-Balance in Welle 5 (`blink`/`bulwark` bei
 `bergbahn`; `mend` ist nicht ursächlich).
+
+## Nachtrag 20. Dezember 2026: Boss-Balance Welle 5 behoben
+
+Die letzte lokal behebbare Spiel-Lücke aus der Fernkampf-Messung ist
+umgesetzt; Details in [Boss-Balance 20. Dezember 2026](Boss-Balance-20261220.md),
+Logs unter `Build/boss-balance-20261220/`.
+
+1. **Bergbahn Phase 1:** `bulwark` → `rally` in `Content/Data/bosses.json`
+   (Phasen `rally`/`mend`/`blink`); globale `bulwark`-Werte unverändert.
+2. **Sichere Blink-Landungen:** zwölf Kandidatenwinkel, Mindestabstand
+   `max(120, 0,75 × BlinkDistance)`, sonst Aussetzen mit erneutem Versuch nach
+   1,5 s (`skipped=no_safe_landing` im Trace).
+3. **Trefferschutz für Boss-Salven:** `bBossVolley`-Schüsse treffen denselben
+   Spieler nur einmal pro 0,22 s; Rücksetzen in `ClearAll`.
+4. **Neue Tests:** Assertions in `WS2BossPhaseAbilitiesTest.cpp` für
+   Blink-Kandidaten, Eck-Blink und Salven-Schutz. Editor-Build Succeeded;
+   Automation `RunTests WS2` **177/177 Success**; `check_cpp_balance.py`
+   balanced, `check_wave_balance.py` und `check_progression.py` Exit 0.
+5. **Kampagnenproofs:** Bollwerk/ranged Seed 81201 und Petra/melee Seed 2026
+   gewinnen beide W20 (**2/2**), 3979 bzw. 3438 Kills.
+
+Weiter offen bleiben nur die externen Punkte: Android-Geräteabnahme (Telefon
+weiterhin nicht erreichbar), echte LAN-Prüfung mit zwei Geräten,
+In-App-Update am Gerät, hörbare Abnahme, Sichtprüfung der APK,
+Off-Machine-Keystore-Sicherung und die mögliche Verkleinerung des 323-MB-Pakets
+(braucht neuen Android-Cook und Platz).

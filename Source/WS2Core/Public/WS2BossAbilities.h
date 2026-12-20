@@ -164,7 +164,59 @@ namespace WS2BossAbilities
 		return 280.f + 30.f * FMath::Clamp(PhaseIndex, 0, 2);
 	}
 
+	/**
+	 * Blink landing candidates. The first two try the flank on either side of the
+	 * boss-to-player line; the rest rotate toward the arena interior so a player
+	 * in a corner still gets a full-distance jump instead of a clamped landing
+	 * on top of them.
+	 */
+	inline constexpr int32 BlinkCandidateCount = 12;
+
+	inline float BlinkCandidateDegrees(int32 Side, int32 CandidateIndex)
+	{
+		const float S = Side >= 0 ? 1.f : -1.f;
+		switch (CandidateIndex)
+		{
+		case 0: return 90.f * S;
+		case 1: return -90.f * S;
+		case 2: return 120.f * S;
+		case 3: return -120.f * S;
+		case 4: return 60.f * S;
+		case 5: return -60.f * S;
+		case 6: return 180.f;
+		case 7: return 150.f * S;
+		case 8: return -150.f * S;
+		case 9: return 30.f * S;
+		case 10: return -30.f * S;
+		default: return 0.f;
+		}
+	}
+
+	/** Landing point at Distance from the player, rotated from the boss-to-player line. */
+	inline FVector2D BlinkTarget(const FVector2D& PlayerPos, const FVector2D& FromPos, float Distance,
+		int32 Side, int32 CandidateIndex)
+	{
+		const FVector2D ToPlayer = PlayerPos - FromPos;
+		const FVector2D Dir = ToPlayer.IsNearlyZero() ? FVector2D(0.f, 1.f) : ToPlayer.GetSafeNormal();
+		return PlayerPos + Dir.GetRotated(BlinkCandidateDegrees(Side, CandidateIndex)) * Distance;
+	}
+
+	/** A landing is safe only when arena clamping left most of the phase distance intact. */
+	inline float BlinkMinLandingDistance(float Distance)
+	{
+		return FMath::Max(120.f, Distance * 0.75f);
+	}
+
+	inline bool IsSafeBlinkLanding(const FVector2D& Landing, const FVector2D& PlayerPos, float Distance)
+	{
+		return FVector2D::Distance(Landing, PlayerPos) >= BlinkMinLandingDistance(Distance);
+	}
+
 	inline constexpr float BlinkFireDelay = 0.55f;
+	inline constexpr float BlinkRetryDelay = 1.5f;
+
+	/** Boss volley projectiles can hit one player only once inside this window. */
+	inline constexpr float BossVolleyHitGuard = 0.22f;
 
 	inline constexpr float RallyRadius = 580.f;
 

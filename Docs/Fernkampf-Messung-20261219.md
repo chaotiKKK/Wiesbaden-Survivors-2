@@ -276,3 +276,31 @@ Fernkampf-Gameplay-Code geändert**; die Boss-Lücke ist unten präzisiert.
     prüfen bzw. Cablewhip-Ring nicht auf der Spielerposition auflösen;
     `bulwark`-Schild/Phasenzeit für Petra prüfen). Messzahlen und Matrix stehen
     oben; die temporäre JSON-Änderung ist vollständig zurückgesetzt.
+
+## 5. Nachtrag 20. Dezember 2026: Boss-Lücke in Welle 5 behoben
+
+Die in Abschnitt 4 beschriebene Lücke ist umgesetzt und neu gemessen; Details,
+Dateien und Prüfprotokolle stehen in
+[Boss-Balance 20. Dezember 2026](Boss-Balance-20261220.md).
+
+- **`Content/Data/bosses.json`:** `bergbahn` startet Phase 1 mit `rally` statt
+  `bulwark` (Phasen: `rally` / `mend` / `blink`). Die globalen
+  `bulwark`-Werte blieben unverändert.
+- **`blink`:** bis zu zwölf Landekandidaten mit Mindestabstand
+  `max(120, 0,75 × BlinkDistance)` zum Spieler; ohne sicheren Punkt wird der
+  Sprung ausgelassen und nach 1,5 s erneut versucht.
+- **Boss-Salven:** Boss-Mustersschüsse tragen `bBossVolley` und treffen einen
+  Spieler nur einmal pro 0,22 s (`BossVolleyHitGuard`), damit ein Ring nicht
+  mehr mit neun Strahlen im selben Frame addiert.
+- **Neue Proofs (sauber, je ein Lauf pro Trace, Logs unter
+  `Build/boss-balance-20261220/`):** Bollwerk/ranged Seed 81201 **Victory W20**
+  (3979 Kills, Level 24, 399,12 HP, 1082,683 s; Bergbahn Phase 2/3 bei
+  168,450 / 223,817 s) und Petra/melee Seed 2026 **Victory W20** (3438 Kills,
+  Level 21, 277,38 HP, 1079,000 s; Phase 2/3 bei 140,283 / 149,617 s) =
+  **2/2 Siege**. 17 Blink-Sprünge, keiner ausgelassen, kürzeste Landung
+  284,1 Einheiten.
+- **Tests:** Editor-Build Succeeded; Automation `Automation RunTests WS2`
+  177/177 Success; `check_cpp_balance.py` balanced, `check_wave_balance.py`
+  und `check_progression.py` Exit 0.
+- **Offen:** manuelle Spielprüfung, Android-Geräteabnahme (Telefon weiterhin
+  getrennt) und die übrigen geräteabhängigen Punkte.

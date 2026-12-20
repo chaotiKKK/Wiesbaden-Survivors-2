@@ -280,7 +280,7 @@
         "at": 1,
         "spd": 58,
         "pattern": "rails",
-        "ability": "bulwark",
+        "ability": "rally",
         "cd": 3,
         "n": 3,
         "bs": 230,

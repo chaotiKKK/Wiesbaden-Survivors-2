@@ -128,6 +128,24 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 		WS2BossAbilities::Parse(TEXT("unknown")) == WS2BossAbilities::EAbility::None);
 	TestEqual(TEXT("none key"), FString(WS2BossAbilities::Key(WS2BossAbilities::EAbility::None)), FString(TEXT("none")));
 
+	// Blink landing helpers: flank first, safe distance enforced, no landing on the player.
+	{
+		const FVector2D PlayerPos = FVector2D(400.f, 400.f);
+		const FVector2D FromPos = FVector2D(300.f, 400.f);
+		const FVector2D Flank = WS2BossAbilities::BlinkTarget(PlayerPos, FromPos, 280.f, 1, 0);
+		TestTrue(TEXT("first blink candidate is the flank at phase distance"),
+			Nearly(static_cast<float>(Flank.X), 400.f, 0.5f) && Nearly(static_cast<float>(Flank.Y), 680.f, 0.5f));
+		TestTrue(TEXT("blink landing accepts the full flank distance"),
+			WS2BossAbilities::IsSafeBlinkLanding(Flank, PlayerPos, 280.f));
+		TestTrue(TEXT("blink landing rejects a clamped point near the player"),
+			!WS2BossAbilities::IsSafeBlinkLanding(PlayerPos + FVector2D(20.f, 20.f), PlayerPos, 280.f));
+		TestTrue(TEXT("blink candidate angles cover both flanks and the far side"),
+			WS2BossAbilities::BlinkCandidateDegrees(1, 0) == 90.f &&
+			WS2BossAbilities::BlinkCandidateDegrees(1, 1) == -90.f &&
+			WS2BossAbilities::BlinkCandidateDegrees(1, 6) == 180.f &&
+			WS2BossAbilities::BlinkCandidateDegrees(-1, 0) == -90.f);
+	}
+
 	Arena->Blocks.Reset();
 	const FVector2D Center = Arena->GetCenter();
 	const auto PlacePlayerInArena = [Arena, Player](const FVector2D& ArenaPos)
@@ -305,6 +323,64 @@ bool FWS2BossPhaseAbilitiesTest::RunTest(const FString& Parameters)
 				Enemy.FireTimer >= WS2BossAbilities::BlinkFireDelay - 0.02f && !Enemy.BossAttack.IsValid());
 			TestEqual(TEXT("blink counts as an ability cast"), CurrentCasts(), CastsBefore + 1);
 		}
+	}
+
+	// Blink in a corner: the flank target is clamped by the arena bounds, so the
+	// ability rotates to a safe landing instead of jumping onto the player.
+	{
+		const int32 Slot = SpawnBossAtPhase(*Nerobahn, 0);
+		if (TestTrue(TEXT("corner blink boss spawned"), Crowd->Enemies.IsValidIndex(Slot)))
+		{
+			AWS2Crowd::FEnemy& Enemy = Crowd->Enemies[Slot];
+			const FVector2D Extent = Arena->GetExtent();
+			const FVector2D CornerPlayer(120.f, 120.f);
+			PlacePlayerInArena(CornerPlayer);
+			Enemy.Pos = FVector2D(420.f, 420.f);
+			Enemy.Vel = FVector2D::ZeroVector;
+			PrepareCast(Slot, 0.05f);
+			const int32 CastsBefore = CurrentCasts();
+			const FVector2D PlayerPos = Player->GetArenaPos();
+			Crowd->UpdateBoss(Enemy, Slot, 0.01f, PlayerPos);
+			const float ExpectedDistance = WS2BossAbilities::BlinkDistance(0);
+			const float LandingDistance = static_cast<float>(FVector2D::Distance(Enemy.Pos, PlayerPos));
+			TestTrue(TEXT("corner blink keeps the safe landing distance"),
+				LandingDistance >= WS2BossAbilities::BlinkMinLandingDistance(ExpectedDistance) - 1.f);
+			TestTrue(TEXT("corner blink stays inside the arena bounds"),
+				Enemy.Pos.X >= Enemy.Radius && Enemy.Pos.X <= Extent.X - Enemy.Radius &&
+				Enemy.Pos.Y >= Enemy.Radius && Enemy.Pos.Y <= Extent.Y - Enemy.Radius);
+			TestEqual(TEXT("corner blink counts as an ability cast"), CurrentCasts(), CastsBefore + 1);
+		}
+	}
+
+	// Boss volley burst guard: several fan shots hitting in the same frame deal
+	// one hit only, and the guard opens again after its window.
+	{
+		Crowd->ResetForRun();
+		PlacePlayerInArena(Center + FVector2D(300.f, 0.f));
+		Player->MaxHp = 1000.f;
+		Player->Hp = 1000.f;
+		Player->Armor = 0.f;
+		Player->DodgePct = 0.f;
+		Player->bDown = false;
+		Player->bInvulnerable = false;
+		const FVector2D PlayerPos = Player->GetArenaPos();
+		for (int32 ShotIndex = 0; ShotIndex < 3; ++ShotIndex)
+		{
+			Crowd->FireEnemyShot(PlayerPos + FVector2D(-40.f - ShotIndex * 6.f, 0.f), FVector2D(1.f, 0.f),
+				300.f, 10.f, FLinearColor::White, 9.f, false, true);
+		}
+		const float Before = Player->Hp;
+		Crowd->UpdateEnemyProjectiles(0.2f);
+		TestTrue(TEXT("simultaneous boss volley shots deal one hit only"),
+			Nearly(Before - Player->Hp, 15.f, 0.1f) && Crowd->EnemyProjectiles.IsEmpty());
+
+		Crowd->BossVolleyNextHitAt.FindOrAdd(TWeakObjectPtr<AWS2PlayerPawn>(Player)) = -1.0;
+		Crowd->FireEnemyShot(PlayerPos + FVector2D(-30.f, 0.f), FVector2D(1.f, 0.f),
+			300.f, 10.f, FLinearColor::White, 9.f, false, true);
+		const float BeforeSecond = Player->Hp;
+		Crowd->UpdateEnemyProjectiles(0.2f);
+		TestTrue(TEXT("boss volley hits again after the guard window"),
+			Nearly(BeforeSecond - Player->Hp, 15.f, 0.1f));
 	}
 
 	// Rally: nearby adds gain a visible haste buff and move faster; a far add

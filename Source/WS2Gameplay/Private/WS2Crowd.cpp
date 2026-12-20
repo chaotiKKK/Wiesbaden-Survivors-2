@@ -2816,6 +2816,7 @@ void AWS2Crowd::ClearAll(bool bKeepBossDefeat)
 	Pickups.Reset();
 	ExpiredPickupCredits.Reset();
 	UnattributedExpiredPickupCredits = 0;
+	BossVolleyNextHitAt.Reset();
 	AliveCount = 0;
 	MeleeCadences.Reset();
 	MeleeCues.Reset();
@@ -3858,7 +3859,7 @@ void AWS2Crowd::SummonForBoss(const FVector2D& Origin, const FString& SummonId, 
 }
 
 void AWS2Crowd::FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
-	const FLinearColor& Color, float Radius, bool bBlockedByCover)
+	const FLinearColor& Color, float Radius, bool bBlockedByCover, bool bBossVolley)
 {
 	if (!Arena)
 	{
@@ -3872,6 +3873,7 @@ void AWS2Crowd::FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float
 	Shot.Damage = Damage;
 	Shot.Color = Color;
 	Shot.bBlockedByCover = bBlockedByCover;
+	Shot.bBossVolley = bBossVolley;
 	EnemyProjectiles.Add(Shot);
 }
 
@@ -4889,6 +4891,19 @@ void AWS2Crowd::UpdateEnemyProjectiles(float Dt)
 			{
 				if (IsValid(Target) && FVector2D::Distance(Shot.Pos, Target->GetArenaPos()) < Target->GetRadius() + Shot.Radius)
 				{
+					if (Shot.bBossVolley)
+					{
+						// A whole fan spawning at close range must not stack in one frame:
+						// one volley hit per player, then a short guard before the next.
+						const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+						double& NextHitAt = BossVolleyNextHitAt.FindOrAdd(TWeakObjectPtr<AWS2PlayerPawn>(Target));
+						if (Now < NextHitAt)
+						{
+							bDead = true;
+							break;
+						}
+						NextHitAt = Now + WS2BossAbilities::BossVolleyHitGuard;
+					}
 					Target->ApplyContactDamage(Shot.Damage, EWS2IncomingDamage::Projectile, -Shot.Vel, TEXT("Gegner"), TEXT("Projektil"));
 					bDead = true;
 					break;

@@ -548,6 +548,7 @@ public:
 		int32 ShooterSerial = 0;
 		bool bBlockedByCover = false;
 		bool bSaucerLaser = false;
+		bool bBossVolley = false;
 	};
 
 	struct FPickup
@@ -698,7 +699,7 @@ private:
 	void PrepareEnemyVisualProof();
 	void CaptureEnemyVisualProof();
 	void FireEnemyShot(const FVector2D& From, const FVector2D& Dir, float Speed, float Damage,
-		const FLinearColor& Color, float Radius = 10.f, bool bBlockedByCover = false);
+		const FLinearColor& Color, float Radius = 10.f, bool bBlockedByCover = false, bool bBossVolley = false);
 	void SummonForBoss(const FVector2D& Origin, const FString& SummonId, float DamageScale, const FString& AddAI);
 	void ResolveOverlaps(float Dt);
 	void ResolveOverlapsOnce(TArray<int32>& Neighbors);
@@ -890,6 +891,8 @@ private:
 
 	int32 NextShooterSerial = 0;
 	TMap<TWeakObjectPtr<AWS2PlayerPawn>, FMeleeCadence> ShooterCadences;
+	/** Per player: earliest world time a boss volley projectile may hit again. */
+	TMap<TWeakObjectPtr<AWS2PlayerPawn>, double> BossVolleyNextHitAt;
 	TSet<int32> TracedShooterCueSerials;
 	TSet<int32> TracedMortarCueSerials;
 	bool bShooterCaptureTaken = false;

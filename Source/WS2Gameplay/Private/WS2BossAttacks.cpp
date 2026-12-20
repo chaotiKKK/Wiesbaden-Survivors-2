@@ -210,16 +210,32 @@ bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossD
 	{
 		const float Distance = WS2BossAbilities::BlinkDistance(PhaseIndex);
 		const FVector2D OldPos = Enemy.Pos;
-		const FVector2D ToPlayer = PlayerPos - OldPos;
-		const FVector2D Dir = ToPlayer.IsNearlyZero() ? FVector2D(0.f, 1.f) : ToPlayer.GetSafeNormal();
-		const FVector2D Tangent(-Dir.Y, Dir.X);
-		const float Side = (EnemySlot & 1) ? -1.f : 1.f;
-		FVector2D Target = PlayerPos + Tangent * (Side * Distance);
-		Arena->ResolveCircle(Target, Enemy.Radius);
-		if (FVector2D::DistSquared(Target, OldPos) < FMath::Square(4.f))
+		const int32 Side = (EnemySlot & 1) ? -1 : 1;
+		FVector2D Target = OldPos;
+		bool bLanded = false;
+		for (int32 CandidateIndex = 0; CandidateIndex < WS2BossAbilities::BlinkCandidateCount; ++CandidateIndex)
 		{
-			Target = PlayerPos + Tangent * (-Side * Distance);
-			Arena->ResolveCircle(Target, Enemy.Radius);
+			FVector2D Candidate = WS2BossAbilities::BlinkTarget(PlayerPos, OldPos, Distance, Side, CandidateIndex);
+			Arena->ResolveCircle(Candidate, Enemy.Radius);
+			if (WS2BossAbilities::IsSafeBlinkLanding(Candidate, PlayerPos, Distance) &&
+				FVector2D::DistSquared(Candidate, OldPos) >= FMath::Square(4.f))
+			{
+				Target = Candidate;
+				bLanded = true;
+				break;
+			}
+		}
+		if (!bLanded)
+		{
+			// Never clamp the jump onto the player: wait and try a safer angle later.
+			Enemy.BossAbilityTimer = WS2BossAbilities::BlinkRetryDelay;
+			const FString SkipLine = FString::Printf(
+				TEXT("BOSS ABILITY boss=%s phase=%d ability=blink name=%s slot=%d time=%.3f skipped=no_safe_landing from=(%.1f,%.1f) player=(%.1f,%.1f)"),
+				*Def.Id, Enemy.Phase + 1, WS2BossAbilities::DisplayName(Ability), EnemySlot, Now,
+				OldPos.X, OldPos.Y, PlayerPos.X, PlayerPos.Y);
+			UE_LOG(LogWS2Boss, Display, TEXT("%s"), *SkipLine);
+			WS2PackageTrace::Write(SkipLine);
+			return false;
 		}
 		Enemy.Pos = Target;
 		Enemy.Vel = FVector2D::ZeroVector;
@@ -368,7 +384,7 @@ void AWS2Crowd::ResolveBossWarning(FEnemy& Enemy, int32 EnemySlot, const WS2::FB
 		GetActiveBossArenaInfo(ArenaState, ArenaName, AddAI);
 		const bool bOverdrive = ArenaState == TEXT("overdrive");
 		FireEnemyShot(Plan->Origin, Shot.Direction, Shot.Speed * (bOverdrive ? 1.14f : 1.f),
-			Shot.Damage * (bOverdrive ? 1.10f : 1.f), ShotColor, Shot.Radius);
+			Shot.Damage * (bOverdrive ? 1.10f : 1.f), ShotColor, Shot.Radius, false, true);
 		if (EnemyProjectiles.Num() > Before)
 		{
 			++Emitted;
