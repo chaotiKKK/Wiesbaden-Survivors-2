@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.52"),
+			{
+				TEXT("Boss-Balance Welle 5: Der Bergbahn-Koloss startet Phase 1 mit Rally statt Bulwark; damit sind die 20-Wellen-Kampagnen mit Bollwerk und Petra wieder gewinnbar."),
+				TEXT("Faire Phasensprünge: Blink prüft bis zu zwölf Landepunkte, verlangt mindestens 75 % der Sprungweite (mindestens 120 Einheiten) Abstand zum Spieler und wartet 1,5 s, wenn kein sicherer Punkt frei ist."),
+				TEXT("Faire Boss-Salven: Jeder Boss-Volley trifft denselben Spieler nur einmal pro 0,22 s; ein Ring aus vielen Strahlen addiert sich nicht mehr im selben Frame."),
+				TEXT("Android: Versionscode 69; das Update von 1.1.51 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.51"),
 			{
 				TEXT("Update-Helfer: Das Delta-Update entpackt sein ZIP jetzt ohne Expand-Archive und läuft dadurch auch unter Windows PowerShell 5.1 mit .NET Framework 4.8 zuverlässig."),

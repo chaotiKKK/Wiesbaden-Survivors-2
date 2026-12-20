@@ -1,3 +1,59 @@
+## Release 1.1.52 (20. Dezember 2026)
+
+1.1.52 behebt die Boss-Balance-Lücke in Welle 5 (Details:
+[Docs/Boss-Balance-20261220.md](Docs/Boss-Balance-20261220.md)): Bergbahn
+Phase 1 nutzt `rally` statt `bulwark` (Phasen `rally`/`mend`/`blink`), `blink`
+prüft bis zu zwölf Landekandidaten mit Mindestabstand
+`max(120, 0,75 × BlinkDistance)` und setzt ohne sicheren Punkt 1,5 s aus, und
+Boss-Salven (`bBossVolley`) treffen denselben Spieler nur einmal pro 0,22 s.
+Die globalen `bulwark`-Werte blieben unverändert. Version `1.1.52`,
+Android-Versionscode `69` (`StoreVersion=69`), Eintrag `1.1.52` in
+`WS2WhatsNew.cpp`.
+
+Lokaler Gesamtlauf mit `Tools/release_all.py --version 1.1.52 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.52 --sim-work
+D:/WS2-Update-Sim-1.1.52 --zen-cache C:/WS2-Android-Zen-1.1.51
+--stop-after-sim`: Exit 0, `RELEASE_ALL_LOCAL_OK`; Shipping, Editor und
+BuildCookRun `PASS` (`RELEASE_BUILD_OK steps=3 attempts=3 waited=0s`),
+Android-BuildCookRun `PASS`, Download-Größenbudget `DOWNLOAD_SIZE_OK 1.1.52
+apk_bytes=323299851 budget_bytes=350000000 headroom_bytes=26700149`, Delta
+1.1.51 → 1.1.52 `PASS` (6 geändert, 0 entfernt, 100.540.813 Bytes, 95,9 MiB),
+Update-Simulation 1.1.51 → 1.1.52 `PASS` (Download 582.542.536 Bytes, 30
+Einträge, Neustart ohne neue Anfrage). Automation `Automation RunTests WS2`:
+**177/177 Success**, 0 Fehlschläge, Exit 0
+(`Build/boss-balance-20261220/automation_full.log`); Kampagnenproofs 2/2
+Victory W20 (Bollwerk/ranged Seed 81201: 3979 Kills, Level 24, 399,12 HP,
+1082,683 s; Petra/melee Seed 2026: 3438 Kills, Level 21, 277,38 HP,
+1079,000 s); `check_cpp_balance.py` `balanced`, `check_wave_balance.py` und
+`check_progression.py` Exit 0; Python-Workflow-Module 275 Tests OK
+(1 übersprungen, `Build/python_workflow_1.1.52.log`), `test_release_147_ux`
+und `test_check_android_arm64_device` 26 Tests OK;
+`check_release_workflow.py` `RELEASE_WORKFLOW_PREFLIGHT_OK`.
+
+Wichtigste Paketwerte: Windows-ZIP 479.461.742 Bytes, SHA-256
+`92F5E9310787BF653221D5CB2AC2E04D8639E9836E57F58F6B756A394F3D736A`;
+Android-APK 323.299.851 Bytes, SHA-256
+`D954DA40AE2E670CCF3D2D8B9573D3D1918BF437A5702260066043FBB7FDDFFA`
+(`WiesbadenSurvivors2-1.1.52-Android-arm64.apk`, Paket
+`de.wiesbadensurvivors.ws2`, Versionscode 69, minSdk 26, targetSdk 36, ABI
+arm64-v8a, Signatur v2 mit gepinntem Zertifikat `34ee8756…a1c9`); QR-Alias
+bytegleich; Delta `WiesbadenSurvivors2-1.1.51-to-1.1.52-Windows-x64-delta.zip`
+100.540.813 Bytes, SHA-256
+`BB9E1376EBFCB967567655DC2CF5CC3AD738D68221AA95ACF6A0AD550FE1FBF0`.
+`SHA256SUMS.txt` 220 Bytes, SHA-256
+`01F45D24DEF6B98E20F64D274E446B04ECC76E778A7EE929C7DD07E6FDF16AEE`. Alle
+Werte stehen in [Docs/Release-1.1.52.md](Docs/Release-1.1.52.md), die
+Änderungen in [Docs/Release/v1.1.52/NOTIZEN.md](Docs/Release/v1.1.52/NOTIZEN.md).
+
+Veröffentlichung: Tag `v1.1.52` zeigt auf diesen Commit. Die Veröffentlichung
+läuft lokal über den Draft-first-Pfad von `Tools/release_all.py --version 1.1.52
+--ue-root D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.52 --skip-build
+--skip-package --skip-sim`, weil Runner `WS2-HP-UE59` offline ist; der
+wartende Tag-Lauf wird abgebrochen. Offen bleiben die geräteabhängigen Punkte
+(LAN mit zwei echten Geräten, Telefon-Leistung/Wärme, echtes In-App-Update am
+Gerät, hörbare Abnahme, Sichtprüfung der 1.1.52-APK), die manuelle
+Spielprüfung der neuen Boss-Balance und die Keystore-Sicherung.
+
 ## Release 1.1.51 (20. Dezember 2026)
 
 1.1.51 ist ein Fehlerbehebungs-Release gegenüber 1.1.50 ohne Spieländerungen:

@@ -41,8 +41,8 @@ GETPROP = """[ro.product.cpu.abi]: [arm64-v8a]
 
 INSTALLED = """Packages:
   Package [de.wiesbadensurvivors.ws2] (abc):
-    versionCode=68 minSdk=26 targetSdk=36
-    versionName=1.1.51
+    versionCode=69 minSdk=26 targetSdk=36
+    versionName=1.1.52
     primaryCpuAbi=arm64-v8a
 """
 
@@ -128,8 +128,8 @@ def invoke_main(responder, args):
 class ParseTests(unittest.TestCase):
     def test_parse_package_info(self) -> None:
         info = device_check.parse_package_info(INSTALLED)
-        self.assertEqual(info["version_name"], "1.1.51")
-        self.assertEqual(info["version_code"], "68")
+        self.assertEqual(info["version_name"], "1.1.52")
+        self.assertEqual(info["version_code"], "69")
         self.assertEqual(info["primary_cpu_abi"], "arm64-v8a")
 
     def test_parse_foreground(self) -> None:
@@ -354,7 +354,7 @@ class AcceptanceGateTests(unittest.TestCase):
             rc, out, _err, fake = invoke_main(responder, ["--apk", str(apk)])
         self.assertEqual(rc, 1)
         self.assertIn("ANDROID_ARM64_ACCEPTANCE_APK_FAILED", out)
-        self.assertIn("does not match expected 1.1.51 (68)", out)
+        self.assertIn("does not match expected 1.1.52 (69)", out)
         self.assertFalse(any("am start" in command for command in fake.commands))
 
     def test_full_pass_with_local_apk_identity(self) -> None:
@@ -369,7 +369,7 @@ class AcceptanceGateTests(unittest.TestCase):
                 if key.startswith("aapt2 dump badging"):
                     return (
                         0,
-                        "package: name='de.wiesbadensurvivors.ws2' versionCode='68' versionName='1.1.51'\n"
+                        "package: name='de.wiesbadensurvivors.ws2' versionCode='69' versionName='1.1.52'\n"
                         "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n",
                         "",
                     )
@@ -386,7 +386,7 @@ class AcceptanceGateTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_OK")
         self.assertTrue(report["checks"]["apk"])
         self.assertEqual(report["apk"]["sha256"], sha)
-        self.assertEqual(report["apk"]["version_name"], "1.1.51")
+        self.assertEqual(report["apk"]["version_name"], "1.1.52")
         self.assertEqual(report["apk"]["min_sdk"], "26")
         self.assertEqual(report["installed_sha256"], sha)
         self.assertEqual(report["expected_sha256"], sha)
@@ -421,8 +421,8 @@ class AcceptanceGateTests(unittest.TestCase):
         self.assertTrue(report["checks"]["foreground"])
         self.assertTrue(report["checks"]["crash_check"])
         self.assertTrue(report["checks"]["installed_hash"])
-        self.assertEqual(report["installed"]["version_name"], "1.1.51")
-        self.assertEqual(report["installed"]["version_code"], "68")
+        self.assertEqual(report["installed"]["version_name"], "1.1.52")
+        self.assertEqual(report["installed"]["version_code"], "69")
         self.assertEqual(report["installed_sha256"], SHA)
         self.assertEqual(report["start"]["status"], "ok")
         self.assertTrue(report["start"]["started_at"])

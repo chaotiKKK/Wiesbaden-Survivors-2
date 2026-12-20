@@ -24,8 +24,8 @@ physische ARM64-Abnahmecheck. Für 1.1.48 erwartete er standardmäßig
 `Dist/WiesbadenSurvivors2-1.1.48-Android-arm64.apk` mit `versionName=1.1.48`,
 `versionCode=65`, `native=arm64-v8a` und SHA-256
 `861a92a1701682b841bb2e2ff7a051b02071c773ceba2e2267c218f1ac038ce6`.
-Seit 1.1.51 ist der Default 1.1.51 (68); für die 1.1.50-APK
-`--expected-version 1.1.50 --expected-version-code 67` mitgeben.
+Seit 1.1.52 ist der Default 1.1.52 (69); für die 1.1.51-APK
+`--expected-version 1.1.51 --expected-version-code 68` mitgeben.
 
 Ein Lauf endet nur dann mit `ANDROID_ARM64_ACCEPTANCE_OK` (Exit 0), wenn alle
 Nachweise real vorliegen:
