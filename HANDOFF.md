@@ -39,7 +39,24 @@ bytegleich; Delta `WiesbadenSurvivors2-1.1.50-to-1.1.51-Windows-x64-delta.zip`
 Werte stehen in [Docs/Release-1.1.51.md](Docs/Release-1.1.51.md), die
 Änderungen in [Docs/Release/v1.1.51/NOTIZEN.md](Docs/Release/v1.1.51/NOTIZEN.md).
 
-Veröffentlichung: (wird nach Commit, Tag `v1.1.51` und lokalem Upload ergänzt).
+Veröffentlichung: 1.1.51 ist **veröffentlicht**. Tag `v1.1.51` zeigt auf
+Commit `883f8e15f95eeba648baf41a36585168b1c1392b`; das Release ist seit dem
+20. Dezember 2026, 02:27:40 MEZ (`published_at=2026-12-20T01:27:40Z`), als
+öffentliches `latest` mit neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.51
+verfügbar. Weil Runner `WS2-HP-UE59` offline ist, wurde es lokal über
+denselben Draft-first-Pfad von `Tools/release_all.py` veröffentlicht
+(`RELEASE_ALL_OK  v1.1.51 verified and public (9 assets)`,
+`Build/release_all_1.1.51_publish.log`); die unabhängige Nachprüfung mit
+`python Tools/release_all.py --version 1.1.51 --verify-only --android-out
+C:/WS2-Android-1.1.51` meldete `RELEASE_ALL_OK  verified published release
+v1.1.51` (`Build/release_all_1.1.51_verify.log`). Der wartende Tag-Lauf
+`50563483223` wurde abgebrochen. Der nachgelagerte Branch-Commit `f178b8d`
+startet Windows PowerShell im Delta-Test mit sauberem `PSModulePath` und ist
+nicht Teil des Tags `v1.1.51`; `Python-Tests` auf `f178b8d` ist grün (Lauf
+`50563995266`). Offen bleiben die geräteabhängigen Punkte (LAN mit zwei
+echten Geräten, Telefon-Leistung/Wärme, echtes In-App-Update am Gerät,
+hörbare Abnahme, Sichtprüfung der 1.1.51-APK) und die Keystore-Sicherung.
 
 ## Release 1.1.50 (20. Dezember 2026)
 

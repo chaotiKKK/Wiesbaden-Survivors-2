@@ -59,10 +59,16 @@ delta helper extracts via `ZipFile`/`ExtractToFile` so it also works on Windows
 PowerShell 5.1 with .NET Framework 4.8, and `release_all.py` reads only the
 current upload output for retry classification. It was built, packaged and
 rehearsed locally on 20 December 2026 with `Tools/release_all.py --version
-1.1.51 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`) and is published through
-the same draft-first `release_all.py` path; runner `WS2-HP-UE59` is offline, so
-the tag workflow cannot build it. Local `Dist` holds the 1.1.51 packages, so
-the `DIST_ARTIFACTS` blocks describe 1.1.51. See `Docs/Release-1.1.51.md` and
+1.1.51 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`) and was published on
+20 December 2026 (02:27:40 CET, `published_at=2026-12-20T01:27:40Z`) as public
+`latest` with nine assets through the same draft-first `release_all.py` path;
+tag `v1.1.51` points to `883f8e15f95eeba648baf41a36585168b1c1392b`. Runner
+`WS2-HP-UE59` is offline, so the tag workflow could not build it and the
+queued tag run was cancelled. Local `Dist` holds the 1.1.51 packages, so the
+`DIST_ARTIFACTS` blocks describe 1.1.51. The follow-up commit `f178b8d` starts
+Windows PowerShell in the delta test with a clean `PSModulePath` (because the
+GitHub Actions pwsh 7 shell broke Windows PowerShell 5.1 module autoloading)
+and is not part of tag `v1.1.51`. See `Docs/Release-1.1.51.md` and
 `Docs/Release/v1.1.51/NOTIZEN.md` for the changes, sizes and SHA-256 values.
 The Android preflight gate checks the 1.1.51 package in local `Dist`.
 

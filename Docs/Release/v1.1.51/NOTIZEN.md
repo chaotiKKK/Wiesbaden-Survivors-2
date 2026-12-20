@@ -4,7 +4,10 @@ Stand 20. Dezember 2026. 1.1.51 ist ein Fehlerbehebungs-Release gegenüber dem
 veröffentlichten 1.1.50 und ändert nichts am Spiel. Version 1.1.51,
 Android-Versionscode 68.
 
-**Veröffentlichung:** folgt in Kürze (Build und Prüfung laufen).
+**Veröffentlichung:** 20. Dezember 2026, 02:27:40 MEZ, öffentliches `latest` mit
+neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.51
+(Tag `v1.1.51`, Commit `883f8e15f95eeba648baf41a36585168b1c1392b`).
 
 ## Das ist neu
 
@@ -48,7 +51,11 @@ Android-Versionscode 68.
   `Build/python_workflow_1.1.51.log`); `check_cpp_balance.py` `balanced`,
   `check_wave_balance.py` und `check_progression.py` Exit 0;
   `check_release_workflow.py` `RELEASE_WORKFLOW_PREFLIGHT_OK`.
-- **Veröffentlichung:** (nach dem Upload ergänzt)
+- **Veröffentlichung:** `RELEASE_ALL_OK  v1.1.51 verified and public (9 assets)`
+  (`Build/release_all_1.1.51_publish.log`) und `RELEASE_ALL_OK  verified
+  published release v1.1.51` (`Build/release_all_1.1.51_verify.log`); der
+  wartende Tag-Lauf `50563483223` wurde abgebrochen, `Python-Tests` auf dem
+  nachgelagerten Commit `f178b8d` ist grün (Lauf `50563995266`).
 
 Alle Größen und SHA-256-Werte stehen in
 [Docs/Release-1.1.51.md](../../Release-1.1.51.md).

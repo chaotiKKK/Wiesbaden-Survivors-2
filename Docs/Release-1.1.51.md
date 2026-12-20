@@ -72,7 +72,26 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 
 ## Veröffentlichung
 
-(wird nach dem Upload ergänzt)
+1.1.51 ist seit dem 20. Dezember 2026, 02:27:40 MEZ
+(`published_at=2026-12-20T01:27:40Z`), als öffentliches `latest` mit neun Assets
+unter https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.51
+veröffentlicht. Tag `v1.1.51` zeigt auf Commit
+`883f8e15f95eeba648baf41a36585168b1c1392b`. Die Veröffentlichung lief lokal
+über `python Tools/release_all.py --version 1.1.51 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.51 --skip-build --skip-package --skip-sim`
+(Draft anlegen, alle Assets hochladen, Größe, SHA-256, Prüfsummen, QR-Alias,
+APK-v2-Signatur und `releases/latest` prüfen, erst dann `--latest` setzen);
+Log `Build/release_all_1.1.51_publish.log` endet mit
+`RELEASE_ALL_OK  v1.1.51 verified and public (9 assets)`. Die unabhängige
+Nachprüfung `python Tools/release_all.py --version 1.1.51 --verify-only
+--android-out C:/WS2-Android-1.1.51` meldete `RELEASE_ALL_OK  verified
+published release v1.1.51` (`Build/release_all_1.1.51_verify.log`). Der
+Tag-Workflow-Lauf `50563483223` wartete auf den offline gegangenen Runner
+`WS2-HP-UE59` und wurde abgebrochen; gebaut und veröffentlicht wurde deshalb
+lokal. Der nachgelagerte Branch-Commit `f178b8d` startet Windows PowerShell im
+Delta-Test mit sauberem `PSModulePath` (GitHub-Actions-pwsh-7-Problem) und ist
+nicht Teil des Tags `v1.1.51`; `Python-Tests` auf `f178b8d` ist grün (Lauf
+`50563995266`).
 
 ## Offene Punkte
 
