@@ -29,7 +29,10 @@
 #include "WS2GameMode.h"
 #include "WS2GameState.h"
 #include "WS2Hud.h"
+#include "WS2HudLayout.h"
 #include "WS2InterfaceStyle.h"
+#include "Layout/Clipping.h"
+#include "Misc/FileHelper.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2RunState.h"
@@ -156,6 +159,13 @@ namespace
 	FString ReleaseContractLabel(WS2StageOne::EWaveContract Contract)
 	{
 		FString Label = WS2StageOne::ContractName(Contract);
+		if (FParse::Param(FCommandLine::Get(), TEXT("ws2mobilehudproof")))
+		{
+			// Touch buttons use the compact two-line label.
+			Label += TEXT(" · ") + WS2StageOne::ContractRewardText(Contract);
+			Label += TEXT("\n") + WS2StageOne::ContractDescription(Contract);
+			return Label;
+		}
 		Label += TEXT("\n") + WS2StageOne::ContractDescription(Contract);
 		Label += TEXT("\n") + WS2StageOne::ContractRewardText(Contract);
 		return Label;
@@ -688,6 +698,241 @@ namespace
 		}
 		ReleaseUiTrace(FString::Printf(TEXT("UI PROOF STATUS tag=%s matches=%d"), Tag, Matches));
 	}
+#if !UE_BUILD_SHIPPING
+	// Mobile state proof helpers: clip-aware collection so buttons scrolled out
+	// of the recipe strip are not reported as off-screen controls.
+	void CollectMobileStateWidgets(const TSharedRef<SWidget>& Widget, const FString& Group, FBox2D Clip, bool bHasClip,
+		TArray<WS2HudLayout::FSnapshotButton>& Buttons, TArray<WS2HudLayout::FSnapshotText>& Texts,
+		bool& bSlapVisible, bool& bSlapEnabled, TSet<const SWidget*>& Visited)
+	{
+		if (!Widget->GetVisibility().IsVisible())
+		{
+			return;
+		}
+		Visited.Add(&Widget.Get());
+		const FGeometry Geo = Widget->GetTickSpaceGeometry();
+		const FVector2D Pos = Geo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+		const FVector2D Size = Geo.GetAbsoluteSize();
+		const bool bHasArea = Size.X > 0.5f && Size.Y > 0.5f;
+		const FBox2D Rect(Pos, Pos + Size);
+		if (bHasArea && bHasClip)
+		{
+			FBox2D Intersect = Rect;
+			if (!Intersect.Intersect(Clip) || Intersect.Max.X - Intersect.Min.X <= 0.5f || Intersect.Max.Y - Intersect.Min.Y <= 0.5f)
+			{
+				return;
+			}
+		}
+		FBox2D NextClip = Clip;
+		bool bNextHasClip = bHasClip;
+		const EWidgetClipping Clipping = Widget->GetClipping();
+		if (bHasArea && (Clipping == EWidgetClipping::ClipToBounds || Clipping == EWidgetClipping::ClipToBoundsWithoutIntersecting
+			|| Clipping == EWidgetClipping::ClipToBoundsAlways || Clipping == EWidgetClipping::OnDemand))
+		{
+			if (Clipping == EWidgetClipping::ClipToBoundsWithoutIntersecting || !bHasClip)
+			{
+				NextClip = Rect;
+			}
+			else
+			{
+				NextClip = Clip;
+				if (!NextClip.Intersect(Rect)) return;
+			}
+			bNextHasClip = true;
+			if (NextClip.Max.X - NextClip.Min.X <= 0.5f || NextClip.Max.Y - NextClip.Min.Y <= 0.5f) return;
+		}
+		const FName Type = Widget->GetType();
+		if (bHasArea && (Type == FName(TEXT("SButton")) || Type == FName(TEXT("SWS2FocusButton"))))
+		{
+			TSharedRef<SButton> Button = StaticCastSharedRef<SButton>(Widget);
+			WS2HudLayout::FSnapshotButton Entry;
+			Entry.Group = Group;
+			Entry.Text = ReleaseButtonText(Button);
+			Entry.Accessible = Button->GetAccessibleText().ToString();
+			Entry.X = Pos.X; Entry.Y = Pos.Y; Entry.W = Size.X; Entry.H = Size.Y;
+			Entry.bEnabled = Button->IsEnabled();
+			Entry.bTextInside = ReleaseButtonTextInside(Button);
+			Entry.bTextFits = ReleaseButtonTextFits(Button);
+			if (Group == TEXT("touch") && Entry.Accessible.Contains(TEXT("Schelle am Mitspieler")))
+			{
+				bSlapVisible = true;
+				bSlapEnabled = Button->IsEnabled();
+			}
+			Buttons.Add(Entry);
+		}
+		else if (Type == FName(TEXT("STextBlock")))
+		{
+			TSharedPtr<STextBlock> Block = StaticCastSharedRef<STextBlock>(Widget);
+			const FString Text = Block->GetText().ToString().TrimStartAndEnd();
+			if (!Text.IsEmpty() && bHasArea)
+			{
+				const float Scale = Geo.GetAccumulatedLayoutTransform().GetScale();
+				const FVector2D Desired = Block->GetDesiredSize() * Scale;
+				WS2HudLayout::FSnapshotText Entry;
+				Entry.Role = Group;
+				Entry.Text = Text;
+				Entry.X = Pos.X; Entry.Y = Pos.Y; Entry.W = Size.X; Entry.H = Size.Y;
+				Entry.DesiredW = Desired.X; Entry.DesiredH = Desired.Y;
+				Entry.bFits = ReleaseDesiredFits(Size, Desired);
+				Texts.Add(Entry);
+			}
+		}
+		if (const FChildren* Children = Widget->GetChildren())
+		{
+			for (int32 Index = 0; Index < Children->Num(); ++Index)
+			{
+				CollectMobileStateWidgets(ConstCastSharedRef<SWidget>(Children->GetChildAt(Index)), Group, NextClip, bNextHasClip,
+					Buttons, Texts, bSlapVisible, bSlapEnabled, Visited);
+			}
+		}
+	}
+
+	bool MobileStateVisibleRect(const TSharedPtr<SWidget>& Widget, const FString& Name, WS2HudLayout::FSnapshotRect& Out,
+		const TSet<const SWidget*>* Visited = nullptr)
+	{
+		if (!Widget.IsValid() || !Widget->GetVisibility().IsVisible()) return false;
+		if (Visited && !Visited->Contains(Widget.Get())) return false;
+		const FGeometry Geo = Widget->GetTickSpaceGeometry();
+		const FVector2D Pos = Geo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+		const FVector2D Size = Geo.GetAbsoluteSize();
+		if (Size.X <= 1.0f || Size.Y <= 1.0f) return false;
+		Out.Name = Name;
+		Out.X = Pos.X; Out.Y = Pos.Y; Out.W = Size.X; Out.H = Size.Y;
+		return true;
+	}
+
+	void BuildMobileStateSnapshot(const FString& StateName, const TSharedPtr<SWS2Hud>& Hud, const TSharedPtr<SWidget>& Touch,
+		const TSharedPtr<FWS2RunState>& HudState, WS2HudLayout::FMobileStateSnapshot& Out)
+	{
+		Out = WS2HudLayout::FMobileStateSnapshot();
+		Out.State = StateName;
+		const FVector2D View = ReleaseViewportSize();
+		Out.ViewportW = View.X;
+		Out.ViewportH = View.Y;
+		Out.TextPercent = WS2InterfaceStyle::TextPercent();
+		Out.bWaiting = HudState.IsValid() && HudState->bWaitingForShopPeers;
+		Out.bLevelUp = HudState.IsValid() && HudState->bLevelUp;
+		Out.OfferCount = HudState.IsValid() ? HudState->ShopOffers.Num() : 0;
+		Out.TopCardsReason = Out.bWaiting ? TEXT("waiting_on_peers") : TEXT("unmeasured");
+		if (!Hud.IsValid()) return;
+		bool bSlapVisible = false;
+		bool bSlapEnabled = false;
+		TSet<const SWidget*> Visited;
+		CollectMobileStateWidgets(StaticCastSharedPtr<SWidget>(Hud).ToSharedRef(), TEXT("hud"), FBox2D(ForceInit), false,
+			Out.Buttons, Out.Texts, bSlapVisible, bSlapEnabled, Visited);
+		if (Touch.IsValid())
+		{
+			bool bTouchVisible = false;
+			bool bTouchEnabled = false;
+			TSet<const SWidget*> TouchVisited;
+			CollectMobileStateWidgets(Touch.ToSharedRef(), TEXT("touch"), FBox2D(ForceInit), false,
+				Out.Buttons, Out.Texts, bTouchVisible, bTouchEnabled, TouchVisited);
+			if (bTouchVisible)
+			{
+				bSlapVisible = true;
+				bSlapEnabled = bTouchEnabled;
+			}
+		}
+		Out.bSlapVisible = bSlapVisible;
+		Out.bSlapEnabled = bSlapEnabled;
+		for (const WS2HudLayout::FSnapshotText& Text : Out.Texts)
+		{
+			if (Text.Text.Contains(TEXT("ERSTE SCHRITTE")) || Text.Text.Contains(TEXT("Tipp ausblenden")))
+			{
+				Out.bOnboardingVisible = true;
+			}
+		}
+		TSharedPtr<SWidget> Shop = Hud->GetMobileProofShopWidget();
+		Out.bShopVisible = MobileStateVisibleRect(Shop, TEXT("shop"), Out.Shop, &Visited);
+		if (!Out.bShopVisible) return;
+		TArray<TPair<FString, TSharedPtr<SWidget>>> Sections;
+		Hud->GetMobileProofSectionWidgets(Sections);
+		for (const TPair<FString, TSharedPtr<SWidget>>& Section : Sections)
+		{
+			WS2HudLayout::FSnapshotRect Rect;
+			if (MobileStateVisibleRect(Section.Value, Section.Key, Rect, &Visited)) Out.Sections.Add(Rect);
+		}
+		TArray<TPair<FString, TSharedPtr<SWidget>>> TopCards;
+		Hud->GetMobileProofTopCardWidgets(TopCards);
+		for (const TPair<FString, TSharedPtr<SWidget>>& Card : TopCards)
+		{
+			WS2HudLayout::FSnapshotRect Rect;
+			if (MobileStateVisibleRect(Card.Value, Card.Key, Rect, &Visited)) Out.TopCards.Add(Rect);
+		}
+		// Conscious hiding must be measured: all four known top cards (left, wave,
+		// preview, stats) were evaluated and none is visible while the shop is open.
+		Out.TopCardsCandidates = TopCards.Num();
+		Out.bTopCardsHiddenByDesign = HudState.IsValid() && HudState->bShopOpen && !Out.bWaiting
+			&& TopCards.Num() == 4 && Out.TopCards.Num() == 0;
+		if (Out.bTopCardsHiddenByDesign)
+		{
+			Out.TopCardsReason = TEXT("shop_open");
+		}
+		TArray<TSharedPtr<SWidget>> CardWidgets;
+		Hud->GetMobileProofCardWidgets(CardWidgets);
+		for (int32 Index = 0; Index < CardWidgets.Num(); ++Index)
+		{
+			WS2HudLayout::FSnapshotRect Rect;
+			if (MobileStateVisibleRect(CardWidgets[Index], FString::Printf(TEXT("card%d"), Index), Rect, &Visited)) Out.Cards.Add(Rect);
+		}
+		TArray<TSharedPtr<STextBlock>> EffectBlocks;
+		Hud->GetMobileProofEffectTexts(EffectBlocks);
+		for (int32 Index = 0; Index < EffectBlocks.Num(); ++Index)
+		{
+			const TSharedPtr<STextBlock>& Block = EffectBlocks[Index];
+			if (!Block.IsValid() || !Block->GetVisibility().IsVisible() || !Visited.Contains(Block.Get())) continue;
+			if (!CardWidgets.IsValidIndex(Index) || !CardWidgets[Index].IsValid() || !CardWidgets[Index]->GetVisibility().IsVisible()) continue;
+			const FString Text = Block->GetText().ToString().TrimStartAndEnd();
+			if (Text.IsEmpty()) continue;
+			const FGeometry Geo = Block->GetTickSpaceGeometry();
+			const FVector2D Pos = Geo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D Size = Geo.GetAbsoluteSize();
+			if (Size.X <= 1.0f || Size.Y <= 1.0f) continue;
+			const float Scale = Geo.GetAccumulatedLayoutTransform().GetScale();
+			const FVector2D Desired = Block->GetDesiredSize() * Scale;
+			WS2HudLayout::FSnapshotText Effect;
+			Effect.Role = TEXT("effect");
+			Effect.Text = Text;
+			Effect.X = Pos.X; Effect.Y = Pos.Y; Effect.W = Size.X; Effect.H = Size.Y;
+			Effect.DesiredW = Desired.X; Effect.DesiredH = Desired.Y;
+			Effect.bFits = ReleaseDesiredFits(Size, Desired);
+			Out.Effects.Add(Effect);
+		}
+		const auto AddProofText = [&](const TSharedPtr<STextBlock>& Block, const FString& Role, TArray<WS2HudLayout::FSnapshotText>& OutArray)
+		{
+			if (!Block.IsValid() || !Block->GetVisibility().IsVisible() || !Visited.Contains(Block.Get())) return;
+			const FString Text = Block->GetText().ToString().TrimStartAndEnd();
+			if (Text.IsEmpty()) return;
+			const FGeometry Geo = Block->GetTickSpaceGeometry();
+			const FVector2D Pos = Geo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D Size = Geo.GetAbsoluteSize();
+			if (Size.X <= 1.0f || Size.Y <= 1.0f) return;
+			const float Scale = Geo.GetAccumulatedLayoutTransform().GetScale();
+			const FVector2D Desired = Block->GetDesiredSize() * Scale;
+			WS2HudLayout::FSnapshotText Entry;
+			Entry.Role = Role;
+			Entry.Text = Text;
+			Entry.X = Pos.X; Entry.Y = Pos.Y; Entry.W = Size.X; Entry.H = Size.Y;
+			Entry.DesiredW = Desired.X; Entry.DesiredH = Desired.Y;
+			Entry.bFits = ReleaseDesiredFits(Size, Desired);
+			OutArray.Add(Entry);
+		};
+		TArray<TSharedPtr<STextBlock>> TitleBlocks;
+		Hud->GetMobileProofTitleTexts(TitleBlocks);
+		for (const TSharedPtr<STextBlock>& Block : TitleBlocks) AddProofText(Block, TEXT("title"), Out.Titles);
+		TArray<TSharedPtr<STextBlock>> PriceBlocks;
+		Hud->GetMobileProofPriceTexts(PriceBlocks);
+		for (const TSharedPtr<STextBlock>& Block : PriceBlocks) AddProofText(Block, TEXT("price"), Out.Prices);
+		Out.RecipePage = Hud->GetMobileRecipePage() + 1;
+		Out.RecipeCount = Hud->GetMobileRecipeCount();
+		TArray<TPair<FString, TSharedPtr<STextBlock>>> RecipeBlocks;
+		Hud->GetMobileProofRecipeTexts(RecipeBlocks);
+		for (const TPair<FString, TSharedPtr<STextBlock>>& Pair : RecipeBlocks)
+		{
+			AddProofText(Pair.Value, Pair.Key, Out.Recipes);
+		}
+	}
+#endif
 }
 
 void AWS2PlayerController::TickReleaseProof()
@@ -698,6 +943,7 @@ void AWS2PlayerController::TickReleaseProof()
 	{
 		return;
 	}
+	TickMobileHudStateProof();
 	const double Now = FPlatformTime::Seconds();
 	FViewport* Viewport = World->GetGameViewport() ? World->GetGameViewport()->GetGameViewport() : nullptr;
 
@@ -2922,6 +3168,25 @@ void AWS2PlayerController::TickReleaseProof()
 			{
 				Proof.FirstSeen = Now;
 			}
+			if (FParse::Param(FCommandLine::Get(), TEXT("ws2mobilehudproof")))
+			{
+				// Touch layout hides the dismissible onboarding card so wave 1 stays clear.
+				if (Now - Proof.FirstSeen < 0.8)
+				{
+					return;
+				}
+				const bool bHintGone = !FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE")).IsValid();
+				const bool bCloseGone = !FindReleaseButton(Root, TEXT("Tipp ausblenden")).IsValid();
+				const bool bPass = bHintGone && bCloseGone;
+				if (!bPass) { ++Proof.Fails; }
+				ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING PROOF RESULT result=%s fails=%d mobile=1 hint=0 hidden=%d hintGone=%d closeGone=%d text=\"\""),
+					bPass ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails, WS2InterfaceStyle::OnboardingHidden() ? 1 : 0,
+					bHintGone ? 1 : 0, bCloseGone ? 1 : 0));
+				RequestReleaseShot(ReleaseShotPath(TEXT("onboarding_after.png")), TEXT("onboarding_after"));
+				Proof.At = Now + 0.8;
+				Proof.Stage = 4;
+				return;
+			}
 			const TSharedPtr<STextBlock> Hint = FindReleaseTextBlock(Root, TEXT("ERSTE SCHRITTE"));
 			const TSharedPtr<SButton> Close = FindReleaseButton(Root, TEXT("Tipp ausblenden"));
 			if (!Hint.IsValid() || !Close.IsValid())
@@ -2996,6 +3261,22 @@ void AWS2PlayerController::TickReleaseProof()
 				return;
 			}
 			ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING PROOF DONE result=%s fails=%d"),
+				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
+			Proof.Stage = 90;
+			Proof.QuitAt = Now + 0.5;
+			return;
+		}
+		case 4:
+		{
+			if (Now < Proof.At)
+			{
+				return;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested() && Now < Proof.At + 5.0)
+			{
+				return;
+			}
+			ReleaseUiTrace(FString::Printf(TEXT("ONBOARDING PROOF DONE result=%s fails=%d mobile=1"),
 				Proof.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), Proof.Fails));
 			Proof.Stage = 90;
 			Proof.QuitAt = Now + 0.5;
@@ -4464,3 +4745,512 @@ void AWS2PlayerController::TickReleaseProof()
 		return;
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+void AWS2PlayerController::TickMobileHudStateProof()
+{
+	static const FString Dir = []()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ws2mobileuistatedir="), Value) && !Value.IsEmpty())
+		{
+			return FPaths::ConvertRelativePathToFull(Value);
+		}
+		return FString();
+	}();
+	if (Dir.IsEmpty() || !FParse::Param(FCommandLine::Get(), TEXT("ws2mobilehudproof")))
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	if (!World || !IsLocalController())
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	struct FMobileStateProofDriver
+	{
+		int32 Stage = 0;
+		double At = 0.0;
+		double ShotAt = 0.0;
+		int32 StateIndex = -1;
+		int32 Fails = 0;
+		int32 Shots = 0;
+		FString State;
+		FString ShotPath;
+		TArray<FString> Log;
+		int32 RecipeTourPage = 0;
+		bool bRecipeGoalSelected = false;
+		bool bRecipeReturning = false;
+		int32 RecipeShots = 0;
+		FString PendingKind;
+		FString PendingBefore;
+		bool bLastClicked = false;
+	};
+	static FMobileStateProofDriver D;
+	if (D.Stage == 101)
+	{
+		return;
+	}
+	const auto WriteLog = [&]()
+	{
+		TArray<FString> Lines = D.Log;
+		Lines.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF DONE result=%s fails=%d states=%d"),
+			D.Fails == 0 ? TEXT("PASS") : TEXT("FAIL"), D.Fails, D.Shots));
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		FFileHelper::SaveStringToFile(FString::Join(Lines, TEXT("\n")) + TEXT("\n"), *FPaths::Combine(Dir, TEXT("ui_state_proof.log")),
+			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		for (const FString& Line : Lines) ReleaseUiTrace(Line);
+	};
+	const auto FailProof = [&](const FString& Message)
+	{
+		++D.Fails;
+		const FString Line = FString::Printf(TEXT("MOBILE UI STATE PROOF detail state=%s kind=issue msg=\"%s\""),
+			*D.State, *Message.ReplaceCharWithEscapedChar());
+		D.Log.Add(Line);
+		ReleaseUiTrace(Line);
+	};
+	const auto LogAction = [&](const FString& Detail)
+	{
+		const FString Line = FString::Printf(TEXT("MOBILE UI STATE PROOF action %s"), *Detail);
+		D.Log.Add(Line);
+		ReleaseUiTrace(Line);
+	};
+	const auto BeginState = [&](const TCHAR* Name, double Delay)
+	{
+		D.State = Name;
+		D.At = Now + Delay;
+		D.Stage = 1;
+	};
+	const auto SwipeRecipeTouch = [this](const TSharedPtr<SWidget>& Widget, const FVector2D& Start, const FVector2D& End, const TCHAR* Tag) -> bool
+	{
+		if (!Widget.IsValid() || !FSlateApplication::IsInitialized()) return false;
+		TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow(Widget.ToSharedRef());
+		if (!Window.IsValid() || !Window->GetNativeWindow().IsValid()) return false;
+		const FVector2D View = ReleaseViewportSize();
+		const bool bInside = Start.X >= 0.0 && Start.Y >= 0.0 && Start.X <= View.X && Start.Y <= View.Y
+			&& End.X >= 0.0 && End.Y >= 0.0 && End.X <= View.X && End.Y <= View.Y;
+		const FInputDeviceId Device = FInputDeviceId::CreateFromInternalId(0);
+		const TSharedPtr<FGenericWindow> PlatformWindow = Window->GetNativeWindow();
+		FPointerEvent Down(Device, 0, Start, Start, 1.f, true);
+		FSlateApplication::Get().ProcessTouchStartedEvent(PlatformWindow, Down);
+		FVector2D Last = Start;
+		for (int32 Step = 1; Step <= 8; ++Step)
+		{
+			const FVector2D Point = FMath::Lerp(Start, End, static_cast<double>(Step) / 8.0);
+			FPointerEvent Move(Device, 0, Point, Last, 1.f, true);
+			FSlateApplication::Get().ProcessTouchMovedEvent(Move);
+			Last = Point;
+		}
+		FPointerEvent Up(Device, 0, End, End, 0.f, true);
+		FSlateApplication::Get().ProcessTouchEndedEvent(Up);
+		ReleaseUiTrace(FString::Printf(TEXT("UI PROOF SWIPE tag=%s start=(%.1f,%.1f) end=(%.1f,%.1f) dx=%.1f inside=%d"),
+			Tag, Start.X, Start.Y, End.X, End.Y, End.X - Start.X, bInside ? 1 : 0));
+		return bInside;
+	};
+	AWS2GameMode* GameMode = World->GetAuthGameMode<AWS2GameMode>();
+	AWS2PlayerPawn* BuyerPawn = Cast<AWS2PlayerPawn>(GetPawn());
+
+	switch (D.Stage)
+	{
+	case 0:
+	{
+		if (!GameMode || !HudWidget.IsValid() || !HudState.IsValid() || !IsValid(BuyerPawn)) return;
+		if (!HudWidget->IsMobileLayout() || !GameMode->IsShopOpen() || !HudState->bShopOpen || HudState->ShopOffers.Num() <= 0) return;
+		bMobileUiProofForceWaiting = true;
+		D.StateIndex = 0;
+		D.Fails = 0;
+		D.Shots = 0;
+		D.Log.Reset();
+		const FVector2D ProofView = ReleaseViewportSize();
+		D.Log.Add(FString::Printf(TEXT("MOBILE UI STATE PROOF config textPercent=%d interfaceScalePercent=%d highContrast=%d viewport=%.0fx%.0f"),
+			WS2InterfaceStyle::TextPercent(), WS2InterfaceStyle::InterfaceScalePercent(),
+			WS2InterfaceStyle::HighContrastActive() ? 1 : 0, ProofView.X, ProofView.Y));
+		D.RecipeTourPage = 0;
+		D.bRecipeGoalSelected = false;
+		D.bRecipeReturning = false;
+		D.RecipeShots = 0;
+		ReleaseUiTrace(FString::Printf(TEXT("MOBILE UI STATE PROOF begin states=5 dir=%s"), *Dir));
+		BeginState(TEXT("waiting"), 1.0);
+		return;
+	}
+	case 1:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid() || !HudState.IsValid())
+		{
+			FailProof(TEXT("hud_missing"));
+			D.Stage = 100; D.At = Now + 0.5;
+			return;
+		}
+		WS2HudLayout::FMobileStateSnapshot Snapshot;
+		BuildMobileStateSnapshot(D.State, HudWidget, MobileTouchWidget, HudState, Snapshot);
+		WS2HudLayout::FSnapshotCheckResult Result;
+		WS2HudLayout::CheckMobileStateSnapshot(Snapshot, Result);
+		for (const FString& Line : Result.Lines)
+		{
+			D.Log.Add(Line);
+			ReleaseUiTrace(Line);
+		}
+		D.Fails += Result.Fails;
+		D.ShotPath = FPaths::Combine(Dir, D.State + TEXT(".png"));
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		if (!RequestReleaseShot(D.ShotPath, *D.State)) FailProof(TEXT("shot_request_failed"));
+		D.ShotAt = Now;
+		D.Stage = 2;
+		return;
+	}
+	case 2:
+	{
+		if (Now - D.ShotAt < 0.45 || FScreenshotRequest::IsScreenshotRequested() || !IFileManager::Get().FileExists(*D.ShotPath))
+		{
+			if (Now - D.ShotAt > 12.0)
+			{
+				FailProof(FString::Printf(TEXT("shot_timeout path=%s"), *D.ShotPath));
+				D.Stage = 100; D.At = Now + 0.5;
+			}
+			return;
+		}
+		++D.Shots;
+		ReleaseUiTrace(FString::Printf(TEXT("MOBILE UI STATE PROOF shot state=%s path=%s"), *D.State, *D.ShotPath));
+		if (D.StateIndex == 0)
+		{
+			bMobileUiProofForceWaiting = false;
+			PickShop(1);
+			D.Stage = 4;
+			D.At = Now + 0.5;
+		}
+		else if (D.StateIndex == 1)
+		{
+			if (GameMode && IsValid(BuyerPawn) && HudWidget.IsValid())
+			{
+				if (!GameMode->GrantProofFusionPartner(BuyerPawn)) FailProof(TEXT("fusion_partner_grant_failed"));
+			}
+			else FailProof(TEXT("fusion_setup_missing"));
+			++D.StateIndex;
+			D.Stage = 10;
+			D.At = Now + 0.6;
+		}
+		else if (D.StateIndex == 2)
+		{
+			if (HudWidget.IsValid()) HudWidget->CloseShopInventory();
+			if (HudState.IsValid() && !HudState->bWavePreviewValid) FailProof(TEXT("contract_preview_invalid"));
+			ChooseWaveContract(1);
+			++D.StateIndex;
+			BeginState(TEXT("contract"), 1.0);
+		}
+		else if (D.StateIndex == 3)
+		{
+			if (HudWidget.IsValid()) HudWidget->CloseShopInventory();
+			if (GameMode && IsValid(BuyerPawn))
+			{
+				if (!GameMode->OpenProofLevelUpShop(BuyerPawn)) FailProof(TEXT("levelup_open_failed"));
+			}
+			else FailProof(TEXT("levelup_setup_missing"));
+			++D.StateIndex;
+			BeginState(TEXT("levelup"), 1.0);
+		}
+		else
+		{
+			D.Stage = 100;
+			D.At = Now + 0.6;
+		}
+		return;
+	}
+	case 4:
+	{
+		if (Now < D.At) return;
+		ToggleShopReservation(0);
+		++D.StateIndex;
+		BeginState(TEXT("reserved_sold"), 1.0);
+		return;
+	}
+	case 10:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid() || !HudState.IsValid() || !HudState->bShopOpen)
+		{
+			FailProof(TEXT("fusion_button_missing"));
+			D.Stage = 100; D.At = Now + 0.5;
+			return;
+		}
+		const TSharedPtr<SButton> FuseButton = HudWidget->GetShopFuseButton();
+		D.PendingBefore = FuseButton.IsValid() ? ReleaseButtonText(FuseButton) : FString();
+		D.bLastClicked = ClickReleaseButton(FuseButton, TEXT("fusion-enter"));
+		D.PendingKind = TEXT("enter");
+		D.At = Now + 0.4;
+		D.Stage = 11;
+		return;
+	}
+	case 11:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_enter_verify_missing")); D.Stage = 100; D.At = Now + 0.5; return; }
+		const FString After = HudWidget->GetShopFuseButton().IsValid() ? ReleaseButtonText(HudWidget->GetShopFuseButton()) : FString();
+		const bool bActive = HudWidget->IsMobileFusionSelectionActive();
+		if (!D.bLastClicked || !D.PendingBefore.Contains(TEXT("Waffen fusionieren")) || !bActive)
+		{
+			FailProof(FString::Printf(TEXT("fusion_enter_failed clicked=%d before=\"%s\" after=\"%s\" active=%d"),
+				D.bLastClicked ? 1 : 0, *D.PendingBefore, *After, bActive ? 1 : 0));
+		}
+		LogAction(FString::Printf(TEXT("state=fusion name=fusion_enter clicked=%d label_before=\"%s\" label_after=\"%s\" active=%d"),
+			D.bLastClicked ? 1 : 0, *D.PendingBefore, *After, bActive ? 1 : 0));
+		const TSharedPtr<SButton> BaseButton = HudWidget->GetShopInventoryButton(0);
+		D.PendingBefore = BaseButton.IsValid() ? ReleaseButtonText(BaseButton) : FString();
+		D.bLastClicked = ClickReleaseButton(BaseButton, TEXT("fusion-base"));
+		D.PendingKind = TEXT("base");
+		D.At = Now + 0.35;
+		D.Stage = 12;
+		return;
+	}
+	case 12:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_base_verify_missing")); D.Stage = 100; D.At = Now + 0.5; return; }
+		const FString After = HudWidget->GetShopInventoryButton(0).IsValid() ? ReleaseButtonText(HudWidget->GetShopInventoryButton(0)) : FString();
+		if (!D.bLastClicked || !After.Contains(TEXT("Basis gewählt")))
+		{
+			FailProof(FString::Printf(TEXT("fusion_base_failed clicked=%d before=\"%s\" after=\"%s\""), D.bLastClicked ? 1 : 0, *D.PendingBefore, *After));
+		}
+		LogAction(FString::Printf(TEXT("state=fusion name=fusion_base slot=0 clicked=%d label_before=\"%s\" label_after=\"%s\""),
+			D.bLastClicked ? 1 : 0, *D.PendingBefore, *After));
+		const TSharedPtr<SButton> SourceButton = HudWidget->GetShopInventoryButton(1);
+		D.PendingBefore = SourceButton.IsValid() ? ReleaseButtonText(SourceButton) : FString();
+		D.bLastClicked = ClickReleaseButton(SourceButton, TEXT("fusion-ingredient"));
+		D.PendingKind = TEXT("ingredient");
+		D.At = Now + 0.4;
+		D.Stage = 13;
+		return;
+	}
+	case 13:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_ingredient_verify_missing")); D.Stage = 100; D.At = Now + 0.5; return; }
+		const FString SourceAfter = HudWidget->GetShopInventoryButton(1).IsValid() ? ReleaseButtonText(HudWidget->GetShopInventoryButton(1)) : FString();
+		const FString FuseAfter = HudWidget->GetShopFuseButton().IsValid() ? ReleaseButtonText(HudWidget->GetShopFuseButton()) : FString();
+		if (!D.bLastClicked || !SourceAfter.Contains(TEXT("Zutat gewählt")) || !FuseAfter.Contains(TEXT("Fusion bestätigen")))
+		{
+			FailProof(FString::Printf(TEXT("fusion_ingredient_failed clicked=%d before=\"%s\" after=\"%s\" fuse=\"%s\""),
+				D.bLastClicked ? 1 : 0, *D.PendingBefore, *SourceAfter, *FuseAfter));
+		}
+		LogAction(FString::Printf(TEXT("state=fusion name=fusion_ingredient slot=1 clicked=%d label_before=\"%s\" label_after=\"%s\" fuse_label=\"%s\""),
+			D.bLastClicked ? 1 : 0, *D.PendingBefore, *SourceAfter, *FuseAfter));
+		D.RecipeTourPage = 0;
+		D.bRecipeGoalSelected = false;
+		D.bRecipeReturning = false;
+		D.RecipeShots = 0;
+		D.At = Now + 0.45;
+		D.Stage = 20;
+		return;
+	}
+	case 20:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_recipe_panel_missing")); D.Stage = 100; D.At = Now + 0.5; return; }
+		const int32 Count = HudWidget->GetMobileRecipeCount();
+		const int32 ActualPage = HudWidget->GetMobileRecipePage();
+		if (Count < 2 || ActualPage != D.RecipeTourPage)
+		{
+			FailProof(FString::Printf(TEXT("fusion_recipe_page_desync expected=%d actual=%d count=%d"), D.RecipeTourPage, ActualPage, Count));
+		}
+		WS2HudLayout::FSnapshotRect PanelRect;
+		const bool bPanel = MobileStateVisibleRect(HudWidget->GetMobileProofRecipePanel(), TEXT("recipes"), PanelRect);
+		FString Formula, Description;
+		int32 FormulaFits = 0, FormulaInside = 0, DescriptionFits = 0, DescriptionInside = 0;
+		TArray<TPair<FString, TSharedPtr<STextBlock>>> RecipeTexts;
+		HudWidget->GetMobileProofRecipeTexts(RecipeTexts);
+		for (const TPair<FString, TSharedPtr<STextBlock>>& Pair : RecipeTexts)
+		{
+			const TSharedPtr<STextBlock>& Block = Pair.Value;
+			if (!Block.IsValid() || !Block->GetVisibility().IsVisible()) continue;
+			const FGeometry Geo = Block->GetTickSpaceGeometry();
+			const FVector2D Pos = Geo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+			const FVector2D Size = Geo.GetAbsoluteSize();
+			const FVector2D Desired = Block->GetDesiredSize() * Geo.GetAccumulatedLayoutTransform().GetScale();
+			const int32 bFit = ReleaseDesiredFits(Size, Desired) ? 1 : 0;
+			const int32 bIn = bPanel && Size.X > 1.f && Size.Y > 1.f
+				&& Pos.X >= PanelRect.X - 1.5f && Pos.Y >= PanelRect.Y - 1.5f
+				&& Pos.X + Size.X <= PanelRect.X + PanelRect.W + 1.5f
+				&& Pos.Y + Size.Y <= PanelRect.Y + PanelRect.H + 1.5f ? 1 : 0;
+			const FString Text = Block->GetText().ToString().TrimStartAndEnd();
+			if (Pair.Key == TEXT("recipe_formula")) { Formula = Text; FormulaFits = bFit; FormulaInside = bIn; }
+			else if (Pair.Key == TEXT("recipe_description")) { Description = Text; DescriptionFits = bFit; DescriptionInside = bIn; }
+		}
+		const bool bComplete = !Formula.IsEmpty() && !Description.IsEmpty()
+			&& !Formula.Contains(TEXT("\u2026")) && !Description.Contains(TEXT("\u2026"))
+			&& FormulaFits == 1 && FormulaInside == 1 && DescriptionFits == 1 && DescriptionInside == 1;
+		if (!bComplete) FailProof(FString::Printf(TEXT("fusion_recipe_text_clipped page=%d name=\"%s\""), D.RecipeTourPage + 1, *HudWidget->GetMobileRecipeNameForPage(D.RecipeTourPage)));
+		const FString RecipeLine = FString::Printf(
+			TEXT("MOBILE UI STATE PROOF recipe_page state=fusion page=%d/%d name=\"%s\" formula=\"%s\" description=\"%s\" formulaFits=%d formulaInside=%d descriptionFits=%d descriptionInside=%d clipped=%d"),
+			D.RecipeTourPage + 1, Count, *HudWidget->GetMobileRecipeNameForPage(D.RecipeTourPage).ReplaceCharWithEscapedChar(),
+			*Formula.ReplaceCharWithEscapedChar(), *Description.ReplaceCharWithEscapedChar(),
+			FormulaFits, FormulaInside, DescriptionFits, DescriptionInside, bComplete ? 0 : 1);
+		D.Log.Add(RecipeLine);
+		ReleaseUiTrace(RecipeLine);
+		const FString RelShot = FString::Printf(TEXT("fusion_recipes/recipe_%d.png"), D.RecipeTourPage + 1);
+		D.ShotPath = FPaths::Combine(Dir, RelShot);
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(D.ShotPath), true);
+		if (!RequestReleaseShot(D.ShotPath, *FString::Printf(TEXT("fusion-recipe-%d"), D.RecipeTourPage + 1))) FailProof(TEXT("recipe_shot_request_failed"));
+		D.ShotAt = Now;
+		D.Stage = 21;
+		return;
+	}
+	case 21:
+	{
+		if (Now - D.ShotAt < 0.45 || FScreenshotRequest::IsScreenshotRequested() || !IFileManager::Get().FileExists(*D.ShotPath))
+		{
+			if (Now - D.ShotAt > 12.0)
+			{
+				FailProof(FString::Printf(TEXT("recipe_shot_timeout path=%s"), *D.ShotPath));
+				D.Stage = 100; D.At = Now + 0.5;
+			}
+			return;
+		}
+		++D.RecipeShots;
+		ReleaseUiTrace(FString::Printf(TEXT("MOBILE UI STATE PROOF recipe_shot page=%d path=%s"), D.RecipeTourPage + 1, *D.ShotPath));
+		D.At = Now + 0.05;
+		D.Stage = 22;
+		return;
+	}
+	case 22:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_tour_missing_hud")); D.Stage = 100; D.At = Now + 0.5; return; }
+		if (D.RecipeTourPage == 1 && !D.bRecipeGoalSelected)
+		{
+			const TSharedPtr<SButton> GoalButton = HudWidget->GetShopFusionGoalButton(0);
+			D.PendingBefore = GoalButton.IsValid() ? ReleaseButtonText(GoalButton) : FString();
+			D.bLastClicked = ClickReleaseButton(GoalButton, TEXT("fusion-recipe-goal"));
+			D.PendingKind = TEXT("goal");
+			D.bRecipeGoalSelected = true;
+			D.At = Now + 0.35;
+			D.Stage = 25;
+			return;
+		}
+		const int32 Count = HudWidget->GetMobileRecipeCount();
+		if (D.RecipeTourPage < Count - 1)
+		{
+			if (D.RecipeTourPage == 0)
+			{
+				WS2HudLayout::FSnapshotRect PanelRect;
+				const bool bPanel = MobileStateVisibleRect(HudWidget->GetMobileProofRecipePanel(), TEXT("recipes"), PanelRect);
+				const FVector2D Start(PanelRect.X + PanelRect.W * 0.40f, PanelRect.Y + PanelRect.H * 0.5f);
+				const FVector2D End(Start.X - 180.f, Start.Y);
+				D.PendingKind = TEXT("swipe");
+				D.PendingBefore = FString::Printf(TEXT("page=%d"), HudWidget->GetMobileRecipePage() + 1);
+				D.bLastClicked = bPanel && SwipeRecipeTouch(HudWidget->GetMobileProofRecipePanel(), Start, End, TEXT("fusion-recipe-swipe"));
+				++D.RecipeTourPage;
+				D.At = Now + 0.55;
+				D.Stage = 26;
+				return;
+			}
+			const TSharedPtr<SButton> NextButton = HudWidget->GetShopFusionNextButton();
+			D.PendingKind = TEXT("next");
+			D.PendingBefore = NextButton.IsValid() ? ReleaseButtonText(NextButton) : FString();
+			D.bLastClicked = ClickReleaseButton(NextButton, TEXT("fusion-recipe-next"));
+			++D.RecipeTourPage;
+			D.At = Now + 0.35;
+			D.Stage = 26;
+			return;
+		}
+		if (D.RecipeTourPage > 1)
+		{
+			const TSharedPtr<SButton> PrevButton = HudWidget->GetShopFusionPrevButton();
+			D.PendingKind = TEXT("prev");
+			D.PendingBefore = PrevButton.IsValid() ? ReleaseButtonText(PrevButton) : FString();
+			D.bLastClicked = ClickReleaseButton(PrevButton, TEXT("fusion-recipe-prev"));
+			--D.RecipeTourPage;
+			D.At = Now + 0.3;
+			D.Stage = 27;
+			return;
+		}
+		BeginState(TEXT("fusion"), 0.8);
+		return;
+	}
+	case 25:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_goal_verify_missing")); D.Stage = 100; D.At = Now + 0.5; return; }
+		const TSharedPtr<SButton> GoalButton = HudWidget->GetShopFusionGoalButton(0);
+		const FString After = GoalButton.IsValid() ? ReleaseButtonText(GoalButton) : FString();
+		const FString GoalId = HudWidget->GetMobileFusionGoalId();
+		const FString RecipeName = HudWidget->GetMobileRecipeNameForPage(1);
+		if (!D.bLastClicked || !After.Contains(TEXT("ZIEL LÖSEN")) || GoalId.IsEmpty())
+		{
+			FailProof(FString::Printf(TEXT("fusion_goal_click_failed clicked=%d before=\"%s\" after=\"%s\" goal=\"%s\""),
+				D.bLastClicked ? 1 : 0, *D.PendingBefore, *After, *GoalId));
+		}
+		LogAction(FString::Printf(TEXT("state=fusion name=fusion_recipe_goal page=2 recipe=\"%s\" clicked=%d label_before=\"%s\" label_after=\"%s\" goal=\"%s\""),
+			*RecipeName.ReplaceCharWithEscapedChar(), D.bLastClicked ? 1 : 0, *D.PendingBefore, *After, *GoalId));
+		D.At = Now + 0.1;
+		D.Stage = 22;
+		return;
+	}
+	case 26:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_nav_verify_missing")); D.Stage = 100; D.At = Now + 0.5; return; }
+		const int32 Actual = HudWidget->GetMobileRecipePage();
+		if (Actual != D.RecipeTourPage)
+		{
+			FailProof(FString::Printf(TEXT("fusion_recipe_navigation_failed kind=%s expected=%d actual=%d"), *D.PendingKind, D.RecipeTourPage, Actual));
+		}
+		if (D.PendingKind == TEXT("swipe"))
+		{
+			// handled reflects the measured page change; inside reflects the touch bounds.
+			const bool bPageChanged = Actual != 0;
+			LogAction(FString::Printf(TEXT("state=fusion name=fusion_recipe_swipe side=left handled=%d inside=%d page_before=\"%s\" page_after=%d dx=-180"),
+				bPageChanged ? 1 : 0, D.bLastClicked ? 1 : 0, *D.PendingBefore, Actual + 1));
+		}
+		else
+		{
+			LogAction(FString::Printf(TEXT("state=fusion name=fusion_recipe_%s clicked=%d label_before=\"%s\" page_after=%d"),
+				*D.PendingKind, D.bLastClicked ? 1 : 0, *D.PendingBefore, Actual + 1));
+		}
+		D.At = Now;
+		D.Stage = 20;
+		return;
+	}
+	case 27:
+	{
+		if (Now < D.At) return;
+		if (!HudWidget.IsValid()) { FailProof(TEXT("fusion_prev_verify_missing")); D.Stage = 100; D.At = Now + 0.5; return; }
+		const int32 Actual = HudWidget->GetMobileRecipePage();
+		if (Actual != D.RecipeTourPage)
+		{
+			FailProof(FString::Printf(TEXT("fusion_recipe_prev_failed expected=%d actual=%d"), D.RecipeTourPage, Actual));
+		}
+		LogAction(FString::Printf(TEXT("state=fusion name=fusion_recipe_prev clicked=%d label_before=\"%s\" page_after=%d"),
+			D.bLastClicked ? 1 : 0, *D.PendingBefore, Actual + 1));
+		if (D.RecipeTourPage > 1)
+		{
+			const TSharedPtr<SButton> PrevButton = HudWidget->GetShopFusionPrevButton();
+			D.PendingKind = TEXT("prev");
+			D.PendingBefore = PrevButton.IsValid() ? ReleaseButtonText(PrevButton) : FString();
+			D.bLastClicked = ClickReleaseButton(PrevButton, TEXT("fusion-recipe-prev"));
+			--D.RecipeTourPage;
+			D.At = Now + 0.3;
+			D.Stage = 27;
+			return;
+		}
+		if (HudWidget->GetMobileFusionGoalId().IsEmpty()) FailProof(TEXT("fusion_goal_lost_on_return"));
+		BeginState(TEXT("fusion"), 0.8);
+		return;
+	}
+	case 100:
+	{
+		if (Now < D.At || FScreenshotRequest::IsScreenshotRequested()) return;
+		WriteLog();
+		D.Stage = 101;
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		return;
+	}
+	default:
+		return;
+	}
+}
+#else
+void AWS2PlayerController::TickMobileHudStateProof()
+{
+}
+#endif

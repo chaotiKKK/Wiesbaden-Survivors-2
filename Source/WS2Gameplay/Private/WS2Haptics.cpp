@@ -2,6 +2,7 @@
 
 #include "HAL/PlatformTime.h"
 #include "Misc/ConfigCacheIni.h"
+#include "WS2PackageTrace.h"
 
 #if PLATFORM_ANDROID
 #include "Android/AndroidApplication.h"
@@ -103,9 +104,11 @@ bool WS2Haptics::ShouldFire(EEvent Event, bool bEnabled, bool bPaused, double No
 	{
 		return false;
 	}
-	// A fresh process (or a test reset) starts far in the past. After that,
-	// every event shares one gap so a burst cannot turn into a steady buzz.
-	if (LastFireAt >= 0.0 && NowSeconds - LastFireAt + 1e-6 < MinIntervalSeconds)
+	// A fresh process (or a test reset) starts far in the past. Regular events
+	// share one gap so a burst cannot turn into a steady buzz. The two rare
+	// flow milestones stay audible even when a Bresche pulse just fired.
+	const bool bPriority = Event == EEvent::FlowReady || Event == EEvent::ZugabeSpent;
+	if (!bPriority && LastFireAt >= 0.0 && NowSeconds - LastFireAt + 1e-6 < MinIntervalSeconds)
 	{
 		return false;
 	}
@@ -163,6 +166,8 @@ void WS2Haptics::Trigger(EEvent Event)
 		{
 			FJavaWrapper::CallVoidMethod(Env, FJavaWrapper::GameActivityThis, Vibrate,
 				static_cast<jint>(DurationMs(Event)));
+			WS2PackageTrace::Write(FString::Printf(TEXT("HAPTIC event=%s duration=%d usage=game"),
+				EventName(Event), DurationMs(Event)));
 		}
 	}
 #endif

@@ -22,13 +22,14 @@ namespace WS2LobbyMiniGame
 		Rad = 2
 	};
 
+	/** Plain words avoid missing geometric-shape glyphs on Android fonts. */
 	inline const TCHAR* SymbolLabel(uint8 Symbol)
 	{
 		switch (static_cast<ESymbol>(Symbol))
 		{
-		case ESymbol::Rathaus: return TEXT("▲");
-		case ESymbol::Brunnen: return TEXT("●");
-		case ESymbol::Rad: return TEXT("◆");
+		case ESymbol::Rathaus: return TEXT("RATHAUS");
+		case ESymbol::Brunnen: return TEXT("BRUNNEN");
+		case ESymbol::Rad: return TEXT("RAD");
 		default: return TEXT("?");
 		}
 	}

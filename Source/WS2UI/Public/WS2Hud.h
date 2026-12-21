@@ -9,6 +9,7 @@
 namespace WS2 { struct FWeaponDef; }
 
 class SBox;
+class SBorder;
 class SButton;
 class SEditableTextBox;
 class SHorizontalBox;
@@ -121,6 +122,10 @@ public:
 	FString GetShopProofSummary() const;
 	bool IsShopInventoryOpen() const;
 	bool IsMobileLayout() const { return bMobileLayout; }
+	/** Keeps the right footer end clear while the viewport LAN chat button is offered. */
+	void SetLanChatCornerVisible(bool bVisible);
+	/** Number of fusion recipe pages in the mobile pager (runtime, also in Shipping). */
+	int32 GetMobileRecipeCount() const;
 #if !UE_BUILD_SHIPPING
 	/** Dev-only handles for the real-pointer shop click test and preview bounds. */
 	TSharedPtr<SButton> GetShopPurchaseButton(int32 Index) const { return ShopPurchaseButtons.IsValidIndex(Index) ? ShopPurchaseButtons[Index] : nullptr; }
@@ -128,6 +133,25 @@ public:
 	TSharedPtr<SButton> GetShopRerollButton() const { return ShopRerollButton; }
 	TSharedPtr<SButton> GetShopReadyButton() const { return ShopReadyButton; }
 	TSharedPtr<SBox> GetPreviewCard() const { return LayoutPreviewCard; }
+	/** Dev-only handles for the rendered mobile non-default state proof. */
+	void GetMobileProofSectionWidgets(TArray<TPair<FString, TSharedPtr<SWidget>>>& Out) const;
+	void GetMobileProofTopCardWidgets(TArray<TPair<FString, TSharedPtr<SWidget>>>& Out) const;
+	void GetMobileProofCardWidgets(TArray<TSharedPtr<SWidget>>& Out) const;
+	void GetMobileProofEffectTexts(TArray<TSharedPtr<STextBlock>>& Out) const;
+	void GetMobileProofTitleTexts(TArray<TSharedPtr<STextBlock>>& Out) const;
+	void GetMobileProofPriceTexts(TArray<TSharedPtr<STextBlock>>& Out) const;
+	void GetMobileProofRecipeTexts(TArray<TPair<FString, TSharedPtr<STextBlock>>>& Out) const;
+	TSharedPtr<SWidget> GetMobileProofShopWidget() const { return ShopPanelWidget; }
+	TSharedPtr<SWidget> GetMobileProofRecipePanel() const { return LayoutShopRecipePanel; }
+	TSharedPtr<SButton> GetShopFuseButton() const { return ShopFuseButton; }
+	TSharedPtr<SButton> GetShopFusionGoalButton(int32 Index) const { return ShopFusionGoalButtons.IsValidIndex(Index) ? ShopFusionGoalButtons[Index] : nullptr; }
+	TSharedPtr<SButton> GetShopFusionPrevButton() const { return ShopFusionPrevButton; }
+	TSharedPtr<SButton> GetShopFusionNextButton() const { return ShopFusionNextButton; }
+	TSharedPtr<SButton> GetShopInventoryButton(int32 Slot) const { return ShopInventoryButtons.IsValidIndex(Slot) ? ShopInventoryButtons[Slot] : nullptr; }
+	bool IsMobileFusionSelectionActive() const { return bFusionSelection; }
+	int32 GetMobileRecipePage() const { return ClampMobileRecipePage(); }
+	FString GetMobileRecipeNameForPage(int32 Page) const;
+	FString GetMobileFusionGoalId() const { return FusionGoalId; }
 #endif
 	void AddMaterialFlight(FVector2D ViewportPosition, int32 Amount);
 	void ClearMaterialFlights();
@@ -154,6 +178,9 @@ private:
 	int32 PaintPerfectEvade(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId, double Now) const;
 	int32 PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, const FGeometry& Geometry, int32 LayerId) const;
 	void WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeometry) const;
+	FVector2D LogicalViewportSize() const;
+	float ResponsiveMobileWidth(float Preferred, float Fraction) const;
+	float ResponsiveMobileShopWidth() const;
 	EActiveTimerReturnType AdvanceTransientEffects(double CurrentTime, float DeltaTime);
 	void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	void RebuildSynergyHintRows();
@@ -165,6 +192,7 @@ private:
 	double HurtStartedAt = -1.0;
 	mutable double PerfectEvadeBannerAt = -1.0;
 	mutable float LastAdrenalineSecondsLeft = -1.f;
+	float LastResponsiveLayoutScale = -1.f;
 	TArray<FMaterialFlight, TInlineAllocator<8>> MaterialFlights;
 	TSharedPtr<STextBlock> MaterialCounter;
 	bool bTransientTimerActive = false;
@@ -182,6 +210,16 @@ private:
 	bool bWeaponRowsBuilt = false;
 	TSharedPtr<SBox> LayoutPreviewCard;
 	TSharedPtr<SBox> LayoutPreviewButtons;
+	TSharedPtr<SBox> LayoutWaveCard;
+	TSharedPtr<SBox> LayoutStatCard;
+	TSharedPtr<SBox> LayoutShopHeader;
+	TSharedPtr<SBorder> LayoutShopPreview;
+	TSharedPtr<SWidget> LayoutShopCardsRow;
+	TSharedPtr<SWidget> LayoutShopInventory;
+	TSharedPtr<SWidget> LayoutShopFusionInfoRow;
+	TSharedPtr<SWidget> LayoutShopRecipePanel;
+	TSharedPtr<SWidget> LayoutShopSlotsRow;
+	TSharedPtr<SWidget> LayoutShopFooter;
 	TSharedPtr<SBox> LayoutDeathCoach;
 	TSharedPtr<STextBlock> LayoutDeathCause;
 	TSharedPtr<STextBlock> LayoutDeathTip;
@@ -204,6 +242,15 @@ private:
 	TSharedPtr<SButton> ShopRecipesButton;
 	TSharedPtr<SButton> ShopFuseButton;
 	TArray<TSharedPtr<SButton>> ShopFusionGoalButtons;
+	TSharedPtr<SButton> ShopFusionPrevButton;
+	TSharedPtr<SButton> ShopFusionNextButton;
+	TSharedPtr<STextBlock> ShopRecipeFormulaText;
+	TSharedPtr<STextBlock> ShopRecipeDescriptionText;
+	TSharedPtr<STextBlock> ShopRecipePageText;
+	TArray<TSharedPtr<STextBlock>> ShopEffectTexts;
+	TArray<TSharedPtr<STextBlock>> ShopTitleTexts;
+	TArray<TSharedPtr<STextBlock>> ShopPriceTexts;
+	TArray<TSharedPtr<SWidget>> ShopCardWidgets;
 	TSharedPtr<SButton> RestartRunButton;
 	TSharedPtr<SButton> LeaveRunButton;
 	TSharedPtr<SEditableTextBox> DailyCodeBox;
@@ -260,7 +307,7 @@ private:
 	FText ActiveContractText() const;
 	FText BountyTitleText() const;
 	FText BountyRewardLineText() const;
-	FString ContractChoiceLabel(int32 Choice) const;
+	FString ContractChoiceLabel(int32 Choice, bool bCompact = false) const;
 	bool CanChooseContract() const;
 	bool IsContractSelected(int32 Choice) const;
 	TSharedRef<SWidget> ContractChoiceButton(int32 Choice);
@@ -297,7 +344,9 @@ private:
 	FSlateColor ShopPriceColor(int32 Index) const;
 	const FShopCard* GetShopCard(int32 Index) const;
 	const FSlateBrush* ShopItemPortrait(FName Id) const;
+	TSharedRef<SWidget> ShopHeaderWidget();
 	TSharedRef<SWidget> ShopOfferCard(int32 Index);
+	TSharedRef<SWidget> ShopOfferCardMobile(int32 Index);
 	TSharedRef<SWidget> ShopInventorySlot(int32 Slot);
 	FText ShopInventorySlotTitle(int32 Slot) const;
 	FText ShopInventorySlotAction(int32 Slot) const;
@@ -309,6 +358,12 @@ private:
 	FText FusionOfferTag(int32 Index) const;
 	TSharedRef<SWidget> FusionRecipePanel();
 	TSharedRef<SWidget> FusionRecipeRow(int32 Index);
+	TSharedRef<SWidget> FusionRecipeRowMobile();
+	int32 MobileRecipeSlotIndex(int32 DisplaySlot) const;
+	int32 ClampMobileRecipePage() const;
+	void StepMobileRecipePage(int32 Delta);
+	TSharedRef<SWidget> ShopRecipesControl();
+	TSharedRef<SWidget> ShopFuseControl();
 	float HpPercent() const;
 	float BossPercent() const;
 
@@ -328,12 +383,14 @@ private:
 	TAttribute<FText> EvadeShortcut;
 	TAttribute<FText> MovementShortcut;
 	bool bMobileLayout = false;
+	bool bLanChatCornerVisible = false;
 	int32 InventoryRun = INDEX_NONE;
 	int32 InventoryWave = INDEX_NONE;
 	int32 PendingRecycleSlot = INDEX_NONE;
 	int32 PendingRecycleRevision = INDEX_NONE;
 	bool bFusionSelection = false;
 	bool bShowFusionRecipes = true;
+	int32 MobileRecipePage = 0;
 	FString FusionGoalId;
 	int32 PendingFusionTarget = INDEX_NONE;
 	int32 PendingFusionSource = INDEX_NONE;

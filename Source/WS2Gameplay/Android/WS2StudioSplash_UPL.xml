@@ -61,8 +61,20 @@
 			final android.os.Vibrator vibrator = (android.os.Vibrator)getSystemService(
 				android.content.Context.VIBRATOR_SERVICE);
 			if (vibrator == null || !vibrator.hasVibrator()) return;
-			vibrator.vibrate(android.os.VibrationEffect.createOneShot(durationMs,
-				android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+			final android.os.VibrationEffect effect = android.os.VibrationEffect.createOneShot(durationMs,
+				android.os.VibrationEffect.DEFAULT_AMPLITUDE);
+			if (android.os.Build.VERSION.SDK_INT >= 31)
+			{
+				// 14 = VibrationAttributes.USAGE_GAME (constant is not public in every compile SDK)
+				final android.os.VibrationAttributes attributes = new android.os.VibrationAttributes.Builder()
+					.setUsage(14)
+					.build();
+				vibrator.vibrate(effect, attributes);
+			}
+			else
+			{
+				vibrator.vibrate(effect);
+			}
 		}
 		catch (RuntimeException ignored)
 		{

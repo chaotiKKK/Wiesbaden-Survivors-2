@@ -16,6 +16,26 @@ bool FWS2LobbyMiniGameTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("triple is rejected"), !ValidDeck({ 0, 0, 0, 1, 2, 2 }));
 	TestTrue(TEXT("unknown symbol is rejected"), !ValidDeck({ 0, 0, 1, 1, 2, 3 }));
 
+	// The phone font lacks ▲ ● ◆; the cards and legend use plain words instead.
+	TArray<FString> Labels;
+	for (uint8 Symbol = 0; Symbol < PairCount; ++Symbol)
+	{
+		Labels.Add(FString(SymbolLabel(Symbol)));
+	}
+	TestEqual(TEXT("Rathaus label is plain text"), Labels[0], FString(TEXT("RATHAUS")));
+	TestEqual(TEXT("Brunnen label is plain text"), Labels[1], FString(TEXT("BRUNNEN")));
+	TestEqual(TEXT("Rad label is plain text"), Labels[2], FString(TEXT("RAD")));
+	for (const FString& Label : Labels)
+	{
+		TestFalse(*FString::Printf(TEXT("label %s has no missing-shape glyphs"), *Label),
+			Label.Contains(TEXT("\u25B2")) || Label.Contains(TEXT("\u25CF")) || Label.Contains(TEXT("\u25C6")));
+		for (const TCHAR Ch : Label)
+		{
+			TestTrue(*FString::Printf(TEXT("label %s stays ASCII"), *Label), Ch < 128);
+		}
+	}
+	TestEqual(TEXT("unknown label stays question mark"), FString(SymbolLabel(9)), FString(TEXT("?")));
+
 	FBoard Board;
 	Board.Reset(Deck);
 	TestTrue(TEXT("new board is open"), !Board.IsSolved());

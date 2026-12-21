@@ -567,6 +567,11 @@ bool FWS2OptionsEffectDensityTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("paused blocks every pulse"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Ability, true, true, 1.0, -1000.0));
 	TestFalse(TEXT("shared gap blocks inside 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, true, false, 1.119, 1.0));
 	TestTrue(TEXT("shared gap allows at 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::Damage, true, false, 1.12, 1.0));
+	TestFalse(TEXT("shared gap blocks bresche inside 120 ms"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::BrescheBreak, true, false, 1.119, 1.0));
+	TestTrue(TEXT("flow-ready bypasses shared gap"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::FlowReady, true, false, 1.01, 1.0));
+	TestTrue(TEXT("zugabe-spent bypasses shared gap"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::ZugabeSpent, true, false, 1.01, 1.0));
+	TestFalse(TEXT("disabled blocks flow-ready"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::FlowReady, false, false, 1.0, -1000.0));
+	TestFalse(TEXT("paused blocks zugabe-spent"), WS2Haptics::ShouldFire(WS2Haptics::EEvent::ZugabeSpent, true, true, 1.0, -1000.0));
 	TestFalse(TEXT("unknown event is rejected"), WS2Haptics::ShouldFire(static_cast<WS2Haptics::EEvent>(200), true, false, 1.0, -1000.0));
 	TestEqual(TEXT("damage duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::Damage), 35);
 	TestEqual(TEXT("evade duration"), WS2Haptics::DurationMs(WS2Haptics::EEvent::PerfectEvade), 55);

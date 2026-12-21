@@ -292,6 +292,7 @@ private:
 	void ToggleCameraMode();
 	/** Shipping-safe release proof driver for HUD stress shots, title flows and the third-person camera. */
 	void TickReleaseProof();
+	void TickMobileHudStateProof();
 	void CancelShopOrLeaveRun();
 	FText GetMaterialPickupText() const;
 	TOptional<FVector2D> GetLocalPlayerMarkerPosition() const;
@@ -413,6 +414,7 @@ private:
 	bool bShopNetProofClockWentBackwards = false;
 	double ShopNetProofNextReadyAt = 0.0;
 	bool bShopProofRequested = false;
+	bool bMobileUiProofForceWaiting = false;
 	FString ShopProofScreenshotName;
 	bool bNetStatProof = false;
 	int32 NetStatProofRevision = 0;

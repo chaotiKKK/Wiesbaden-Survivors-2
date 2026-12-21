@@ -6,6 +6,7 @@ Layoutgrenzen (1280x720) sowie den im UI-Proof geloggten Rechtecken.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import unittest
 from pathlib import Path
@@ -17,6 +18,57 @@ except ImportError:  # pragma: no cover - CI installs Pillow explicitly
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "Docs" / "evidence" / "remaining-points-closure-20261218"
+MOBILE_STATES = ROOT / "Docs" / "evidence" / "android-mobile-states-20261220"
+MOBILE_STATE_CARDS = {
+    "waiting": 0,
+    "reserved_sold": 4,
+    "fusion": 4,
+    "contract": 4,
+    "levelup": 3,
+}
+# Tight bands around the measured 1600x720 phone proof (tolerance <= 0.5 % width, <= 0.3 % panel height).
+MOBILE_WIDTH_BAND = (0.980, 0.990)
+MOBILE_HEIGHT_BANDS = {
+    "waiting": (0.313, 0.319),
+    "levelup": (0.476, 0.482),
+    "reserved_sold": (0.957, 0.963),
+    "contract": (0.957, 0.963),
+    "fusion": (0.957, 0.963),
+}
+RECIPE_PAGE_TOKENS = (
+    "formulaFits=1",
+    "formulaInside=1",
+    "descriptionFits=1",
+    "descriptionInside=1",
+    "clipped=0",
+)
+
+
+def recipe_page_problems(page_lines: list[str]) -> list[str]:
+    """Return reasons a logged fusion recipe page is not fully readable."""
+    problems: list[str] = []
+    for line in page_lines:
+        for token in RECIPE_PAGE_TOKENS:
+            if token not in line:
+                problems.append(f"missing {token}: {line[:100]}")
+        formula = re.search(r'formula="([^"]*)"', line)
+        description = re.search(r'description="([^"]*)"', line)
+        if not formula or not formula.group(1).strip():
+            problems.append("empty recipe formula")
+        if not description or not description.group(1).strip():
+            problems.append("empty recipe description")
+        for match in (formula, description):
+            if match and ("…" in match.group(1) or "..." in match.group(1)):
+                problems.append(f"truncated recipe text: {match.group(1)}")
+    return problems
+
+
+def _mobile_rects(text: str) -> list[tuple[str, float, float, float, float]]:
+    rect_re = re.compile(
+        r"([A-Za-z0-9_]+)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)"
+    )
+    return [(m.group(1), *(float(v) for v in m.groups()[1:])) for m in rect_re.finditer(text)]
+
 
 WARP_SHOTS = (
     "boss/bossability_active.png",
@@ -189,6 +241,212 @@ class LayoutScreenshotTest(unittest.TestCase):
                     self.assertLessEqual(y + h, 721.0)
         self.assertTrue(saw_card, "Keine HUD-Karte im Layoutprotokoll")
 
+
+    def test_mobile_recipe_page_validation_rejects_clipped_text(self) -> None:
+        good = (
+            'MOBILE UI STATE PROOF recipe_page state=fusion page=2/5 name="Thermoschock-Darts" '
+            'formula="REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Dartpfeile + Feuerwehrflammer + Frostkanone" '
+            'description="Dartpfeile entzünden und verlangsamen Gegner." '
+            'formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1 clipped=0'
+        )
+        self.assertEqual(recipe_page_problems([good]), [])
+        clipped = good.replace("clipped=0", "clipped=1").replace("descriptionFits=1", "descriptionFits=0")
+        self.assertTrue(recipe_page_problems([clipped]), "Abgeschnittener Rezepttext muss abgelehnt werden")
+        ellipsis = good.replace("Dartpfeile entzünden und verlangsamen Gegner.", "Dartpfeile entzünden …")
+        self.assertTrue(recipe_page_problems([ellipsis]), "Gekürzter Rezepttext muss abgelehnt werden")
+
+    def test_mobile_state_screenshots_and_rendered_proof(self) -> None:
+        """1600x720 non-default phone states: readable cards, controls in view, no overlap."""
+        self.assertTrue(MOBILE_STATES.is_dir(), f"Evidenzordner fehlt: {MOBILE_STATES}")
+        digests = set()
+        for state in MOBILE_STATE_CARDS:
+            with self.subTest(state=state):
+                path = MOBILE_STATES / f"{state}.png"
+                self.assertTrue(path.is_file(), f"Screenshot fehlt: {path.name}")
+                digests.add(hashlib.sha256(path.read_bytes()).hexdigest())
+                with Image.open(path) as image:
+                    self.assertEqual(image.size, (1600, 720), state)
+                    rgb = image.convert("RGB")
+                    self.assertGreater(max(ImageStat.Stat(rgb).stddev), 12.0, f"Bild wirkt leer: {state}")
+                    colors = rgb.resize((160, 90)).getcolors(maxcolors=160 * 90)
+                    self.assertGreater(len(colors or []), 80, f"Zu wenige Farben: {state}")
+        self.assertEqual(len(digests), len(MOBILE_STATE_CARDS), "Zustandsbilder sind nicht unterscheidbar")
+
+        recipe_digests = set()
+        for page in range(1, 6):
+            with self.subTest(recipe_page=page):
+                path = MOBILE_STATES / "fusion_recipes" / f"recipe_{page}.png"
+                self.assertTrue(path.is_file(), f"Rezept-Screenshot fehlt: {path.name}")
+                recipe_digests.add(hashlib.sha256(path.read_bytes()).hexdigest())
+                with Image.open(path) as image:
+                    self.assertEqual(image.size, (1600, 720), f"recipe_{page}")
+                    colors = image.convert("RGB").resize((160, 90)).getcolors(maxcolors=160 * 90)
+                    self.assertGreater(len(colors or []), 80, f"Rezeptseite wirkt leer: {page}")
+        self.assertEqual(len(recipe_digests), 5, "Rezeptseiten sind nicht unterscheidbar")
+        self.assertTrue(recipe_digests.isdisjoint(digests), "Rezeptseite gleicht einem Zustandsbild")
+
+        log = (MOBILE_STATES / "ui_state_proof.log").read_text(encoding="utf-8")
+        self.assertIn("MOBILE UI STATE PROOF DONE result=PASS fails=0 states=5", log)
+        self.assertNotIn("kind=issue", log)
+        self.assertNotIn("Rezepte wischen", log)
+        lines = log.splitlines()
+        markers = {
+            "waiting": ("Warten auf Mitspieler", "Schelle"),
+            "reserved_sold": ("Vormerkung lösen", "Nicht verfügbar"),
+            "fusion": ("REZEPT", "Gewitterstrahl", "Wird:", "Fusion bestätigen", "Thermoschock-Darts", "ZIEL LÖSEN"),
+            "contract": ("GEWÄHLT", "OHNE TREFFER"),
+            "levelup": ("Stufenaufstieg",),
+        }
+        for state, expected_cards in MOBILE_STATE_CARDS.items():
+            with self.subTest(state=state):
+                result = [line for line in lines if line.startswith(f"MOBILE UI STATE PROOF state={state} ")]
+                self.assertEqual(len(result), 1, f"Ergebniszeile fehlt: {state}")
+                line = result[0]
+                self.assertIn("result=PASS fails=0 viewport=1600x720", line)
+                self.assertIn("onboarding=0", line)
+                fields = dict(re.findall(r"(\w+)=([^\s]+)", line))
+                self.assertEqual(fields["cards"], str(expected_cards), state)
+                self.assertEqual(fields["effects"], str(expected_cards), state)
+                self.assertEqual(fields["effectsReadable"], str(expected_cards), state)
+                self.assertEqual(fields["titles"], str(expected_cards), state)
+                self.assertEqual(fields["titlesReadable"], str(expected_cards), state)
+                self.assertEqual(fields["prices"], str(expected_cards), state)
+                self.assertEqual(fields["pricesReadable"], str(expected_cards), state)
+                self.assertEqual(fields["texts"], fields["textsReadable"], state)
+                self.assertGreater(int(fields["texts"]), 0, state)
+                self.assertEqual(fields["buttons"], fields["buttonsInside"], state)
+                width_share = float(fields["widthShare"])
+                self.assertGreaterEqual(width_share, MOBILE_WIDTH_BAND[0], state)
+                self.assertLessEqual(width_share, MOBILE_WIDTH_BAND[1], state)
+                height_share = float(fields["heightShare"])
+                low, high = MOBILE_HEIGHT_BANDS[state]
+                self.assertGreaterEqual(height_share, low, state)
+                self.assertLessEqual(height_share, high, state)
+                if state == "waiting":
+                    self.assertEqual(fields["slapVisible"], "1", state)
+                    self.assertEqual(fields["slapEnabled"], "1", state)
+                    self.assertEqual(fields["topCards"], "2", state)
+                    self.assertEqual(fields["topCardsHiddenByDesign"], "0", state)
+                elif state == "levelup":
+                    self.assertEqual(fields["levelup"], "1", state)
+                    self.assertEqual(fields["topCards"], "0", state)
+                    self.assertEqual(fields["topCardsHiddenByDesign"], "1", state)
+                else:
+                    self.assertEqual(fields["topCards"], "0", state)
+                    self.assertEqual(fields["topCardsHiddenByDesign"], "1", state)
+
+                card_texts = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF cardTexts state={state} ")]
+                self.assertEqual(len(card_texts), 1, f"cardTexts fehlt: {state}")
+                self.assertIn(
+                    f"titles={expected_cards} titlesReadable={expected_cards} prices={expected_cards} pricesReadable={expected_cards}",
+                    card_texts[0], state)
+                hud_texts = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF hudTexts state={state} ")]
+                self.assertEqual(len(hud_texts), 1, f"hudTexts fehlt: {state}")
+                hud_fields = dict(re.findall(r"(\w+)=([^\s]+)", hud_texts[0]))
+                self.assertEqual(hud_fields["readable"], hud_fields["total"], state)
+                self.assertEqual(hud_fields["clipped"], "0", state)
+
+                top = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF top state={state} ")]
+                self.assertEqual(len(top), 1, f"Top-Karten-Zeile fehlt: {state}")
+                if state == "waiting":
+                    self.assertIn("candidates=4 visible=2 hiddenByDesign=0 reason=waiting_on_peers", top[0])
+                    rects = _mobile_rects(top[0].split("reason=waiting_on_peers", 1)[1])
+                    self.assertGreaterEqual(len(rects), 2, "Mindestens zwei obere HUD-Karten messen")
+                    for name, x, y, w, h in rects:
+                        self.assertGreater(w, 1.0, name)
+                        self.assertGreater(h, 1.0, name)
+                        self.assertGreaterEqual(x, -1.5, name)
+                        self.assertGreaterEqual(y, -1.5, name)
+                        self.assertLessEqual(x + w, 1601.5, name)
+                        self.assertLessEqual(y + h, 721.5, name)
+                    for first in range(len(rects)):
+                        for second in range(first + 1, len(rects)):
+                            _, ax, ay, aw, ah = rects[first]
+                            _, bx, by, bw, bh = rects[second]
+                            overlap_x = min(ax + aw, bx + bw) - max(ax, bx)
+                            overlap_y = min(ay + ah, by + bh) - max(ay, by)
+                            self.assertFalse(overlap_x > 1.0 and overlap_y > 1.0,
+                                             f"Obere HUD-Karten überlappen: {rects[first][0]}/{rects[second][0]}")
+                else:
+                    self.assertIn("candidates=4 visible=0 hiddenByDesign=1 reason=shop_open", top[0], state)
+
+                buttons = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF button state={state} ")]
+                self.assertEqual(len(buttons), int(fields["buttons"]), state)
+                non_empty = 0
+                for button in buttons:
+                    if 'text=""' in button:
+                        continue
+                    non_empty += 1
+                    self.assertIn("textInside=1 textFits=1", button, f"Buttontext abgeschnitten: {button[:120]}")
+                if state != "levelup":
+                    self.assertGreater(non_empty, 0, state)
+
+                sections = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF sections state={state} ")]
+                self.assertEqual(len(sections), 1, f"Sektionszeile fehlt: {state}")
+                marker_lines = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF markers state={state} ")]
+                self.assertEqual(len(marker_lines), 1, f"Markerzeile fehlt: {state}")
+                for marker in markers[state]:
+                    self.assertIn(marker, marker_lines[0], f"Marker fehlt in {state}: {marker}")
+                state_text = "\n".join(l for l in lines if f"state={state}" in l)
+                if state == "fusion":
+                    self.assertIn("recipes=", sections[0])
+                    self.assertIn("Basis gewählt", state_text)
+                    self.assertIn("Zutat gewählt", state_text)
+
+        # Fusion must be reached and driven through the real UI paths.
+        actions = [l for l in lines if l.startswith("MOBILE UI STATE PROOF action state=fusion ")]
+        self.assertTrue(any('name=fusion_enter clicked=1 label_before="Waffen fusionieren"' in l for l in actions),
+                        "Einstieg über echten Waffen-fusionieren-Knopf fehlt")
+        self.assertTrue(any("name=fusion_base slot=0 clicked=1" in l for l in actions), "Basis-Auswahl fehlt")
+        self.assertTrue(any("name=fusion_ingredient slot=1 clicked=1" in l for l in actions), "Zutaten-Auswahl fehlt")
+        self.assertTrue(any("name=fusion_recipe_swipe side=left handled=1 inside=1" in l and "page_after=2" in l for l in actions),
+                        "Echter Wisch auf Rezeptseite 2 fehlt")
+        self.assertTrue(any(
+            'name=fusion_recipe_goal page=2 recipe="Thermoschock-Darts" clicked=1 label_before="ZIEL" label_after="ZIEL LÖSEN"' in l
+            for l in actions), "Tap auf zweites Rezept-ZIEL fehlt")
+        for page in (3, 4, 5):
+            self.assertTrue(any(f"name=fusion_recipe_next clicked=1" in l and f"page_after={page}" in l for l in actions),
+                            f"Weiterblättern auf Rezeptseite {page} fehlt")
+        for page in (4, 3, 2):
+            self.assertTrue(any(f"name=fusion_recipe_prev clicked=1" in l and f"page_after={page}" in l for l in actions),
+                            f"Zurückblättern auf Rezeptseite {page} fehlt")
+
+        recipe_pages = [l for l in lines if l.startswith("MOBILE UI STATE PROOF recipe_page state=fusion ")]
+        self.assertEqual(len(recipe_pages), 5, "Alle fünf Rezeptseiten müssen gemessen sein")
+        for page, line in enumerate(recipe_pages, start=1):
+            self.assertIn(f"page={page}/5 name=", line)
+        self.assertEqual(recipe_page_problems(recipe_pages), [], "Rezeptseite nicht vollständig lesbar")
+        self.assertIn(
+            'role=recipe_formula text="REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Dartpfeile + Feuerwehrflammer + Frostkanone" fits=1 inside=1',
+            log)
+        self.assertIn(
+            'role=recipe_description text="Dartpfeile entzünden und verlangsamen Gegner." fits=1 inside=1', log)
+        self.assertIn('role=recipe_page text="2/5" fits=1 inside=1', log)
+
+        # 135 % text on the compact phone scale: page 1 recipe row must stay complete.
+        proof_135 = ROOT / "Docs" / "evidence" / "android-mobile-states-20261221-135"
+        self.assertTrue((proof_135 / "ui_state_proof.log").is_file(), "135-%-Proof-Log fehlt")
+        log_135 = (proof_135 / "ui_state_proof.log").read_text(encoding="utf-8")
+        self.assertIn("MOBILE UI STATE PROOF config textPercent=135 interfaceScalePercent=80", log_135)
+        self.assertIn("MOBILE UI STATE PROOF DONE result=PASS fails=0 states=5", log_135)
+        self.assertNotIn("kind=issue", log_135)
+        lines_135 = log_135.splitlines()
+        recipe_pages_135 = [l for l in lines_135 if l.startswith("MOBILE UI STATE PROOF recipe_page state=fusion ")]
+        self.assertEqual(len(recipe_pages_135), 5, "135-%-Proof misst nicht alle fünf Rezeptseiten")
+        self.assertEqual(recipe_page_problems(recipe_pages_135), [], "Rezeptseite bei 135 % nicht vollständig")
+        self.assertTrue(any(
+            'page=2/5 name="Thermoschock-Darts"' in l and 'clipped=0' in l for l in recipe_pages_135),
+            "135-%-Proof Seite 1/2 Thermoschock-Darts fehlt")
+        for name in ("waiting", "reserved_sold", "fusion", "contract", "levelup"):
+            path = proof_135 / f"{name}.png"
+            self.assertTrue(path.is_file(), f"135-%-Screenshot fehlt: {path.name}")
+            with Image.open(path) as image:
+                self.assertEqual(image.size, (1600, 720), f"135 % {name}")
+        for page in range(1, 6):
+            path = proof_135 / "fusion_recipes" / f"recipe_{page}.png"
+            self.assertTrue(path.is_file(), f"135-%-Rezept-Screenshot fehlt: {path.name}")
+            with Image.open(path) as image:
+                self.assertEqual(image.size, (1600, 720), f"135 % recipe_{page}")
 
 if __name__ == "__main__":
     unittest.main()

@@ -1735,6 +1735,106 @@ namespace
 		const FMargin ButtonPadding = bTouch ? FMargin(24.f, 28.f) : FMargin(13.f, 9.f);
 		const float HelperSize = bTouch ? 26.f : 16.f;
 		const float ButtonSize = bTouch ? 34.f : 18.f;
+		// At 135% text scale a label and a text field no longer fit on one touch
+		// row. Touch stacks them; desktop keeps the compact row.
+		const auto MakeAdaptiveField = [bTouch, HelperSize, Muted](const FString& Label, TSharedRef<SWidget> Input) -> TSharedRef<SWidget>
+		{
+			if (bTouch)
+			{
+				return SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(FText::FromString(Label))
+						.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+						.ColorAndOpacity(Muted)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+					[
+						Input
+					];
+			}
+			return SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+				[
+					SNew(STextBlock).Text(FText::FromString(Label))
+					.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
+					.ColorAndOpacity(Muted)
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+					Input
+				];
+		};
+		const auto MakeRelayServerInput = [Lobby, bTouch, ButtonSize, AudioWorld = TWeakObjectPtr<UWorld>(World)]() -> TSharedRef<SWidget>
+		{
+			return SNew(SEditableTextBox)
+				.Text_Lambda([Lobby]() { return FText::FromString(Lobby->RelayServer); })
+				.OnTextChanged_Lambda([Lobby, AudioWorld](const FText& Text)
+				{
+					Lobby->RelayServer = Text.ToString().TrimStartAndEnd();
+					StoreRelayServer(Lobby->RelayServer);
+					RefreshLobbyRelayStatus(AudioWorld.Get(), Lobby);
+				})
+				.HintText(FText::FromString(bTouch ? TEXT("z.B. 127.0.0.1:7780") : TEXT("Verbindung: host:port, z.B. 127.0.0.1:7780")))
+				.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
+				.Padding(bTouch ? FMargin(14.f, 10.f) : FMargin(4.f));
+		};
+		const auto MakeRelayPublicInput = [Lobby, bTouch, ButtonSize, AudioWorld = TWeakObjectPtr<UWorld>(World)]() -> TSharedRef<SWidget>
+		{
+			return SNew(SEditableTextBox)
+				.Text_Lambda([Lobby]() { return FText::FromString(Lobby->RelayPublicServer); })
+				.OnTextChanged_Lambda([Lobby, AudioWorld](const FText& Text)
+				{
+					Lobby->RelayPublicServer = Text.ToString().TrimStartAndEnd();
+					StoreRelayPublicServer(Lobby->RelayPublicServer);
+					RefreshLobbyRelayStatus(AudioWorld.Get(), Lobby);
+				})
+				.HintText(FText::FromString(bTouch ? TEXT("leer = RELAY-SERVER") : TEXT("öffentlich für Link, z.B. 203.0.113.5:26950 (leer = RELAY-SERVER)")))
+				.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
+				.Padding(bTouch ? FMargin(14.f, 10.f) : FMargin(4.f));
+		};
+		const auto MakeAddressInput = [Lobby, bTouch, ButtonSize]() -> TSharedRef<SWidget>
+		{
+			return SNew(SEditableTextBox)
+				.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
+				.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
+				.HintText(FText::FromString(bTouch ? TEXT("Code, IP oder Relay-Link") : TEXT("Einladungscode, IP:Port oder Relay-Code")))
+				.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
+				.Padding(bTouch ? FMargin(18.f, 16.f) : FMargin(4.f));
+		};
+		const auto MakeJoinButton = [Lobby, OnJoin, ButtonSize, ButtonPadding]() -> TSharedRef<SWidget>
+		{
+			return SNew(SWS2FocusButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.HAlign(HAlign_Center)
+				.ContentPadding(ButtonPadding)
+				.AccessibleText(FText::FromString(TEXT("Mit Einladungscode oder Adresse verbinden")))
+				.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(TEXT("VERBINDEN")))
+					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+				];
+		};
+		const auto MakeLanSearchButton = [Lobby, OnDiscover, ButtonSize, ButtonPadding]() -> TSharedRef<SWidget>
+		{
+			return SNew(SWS2FocusButton)
+				.ButtonStyle(&WS2InterfaceStyle::Button())
+				.HAlign(HAlign_Center)
+				.ContentPadding(ButtonPadding)
+				.IsEnabled_Lambda([Lobby]() { return !Lobby->bLanDiscovering; })
+				.AccessibleText(TAttribute<FText>::CreateLambda([Lobby]()
+				{
+					return FText::FromString(Lobby->bLanDiscovering ? TEXT("LAN-Suche läuft") : TEXT("Im LAN nach Runden suchen"));
+				}))
+				.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
+				[
+					SNew(STextBlock)
+					.Text_Lambda([Lobby]() { return FText::FromString(WS2LanLobbyRules::LanSearchButtonLabel(Lobby->bLanDiscovering)); })
+					.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+				];
+		};
 		FString ProjectVersion;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), ProjectVersion, GGameIni);
 
@@ -2065,14 +2165,32 @@ namespace
 							if (Focus.IsValid()) { FSlateApplication::Get().SetKeyboardFocus(Focus); }
 							return FReply::Handled();
 						})
-						[ SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR BESTÄTIGEN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+						[
+							SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+							.HAlign(HAlign_Center).VAlign(VAlign_Center)
+							[
+								SNew(SBox).Padding(FMargin(2.f, 0.f))
+								[
+									SNew(STextBlock).Text(FText::FromString(TEXT("FIGUR BESTÄTIGEN"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+								]
+							]
+						]
 					]
 					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
 					[
 						SNew(SWS2FocusButton).ButtonStyle(&WS2InterfaceStyle::Button()).HAlign(HAlign_Center)
 						.ContentPadding(ButtonPadding)
 						.OnClicked_Lambda([OnBack]() { OnBack.ExecuteIfBound(); return FReply::Handled(); })
-						[ SNew(STextBlock).Text(FText::FromString(TEXT("ZUM TITELMENÜ"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); }) ]
+						[
+							SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
+							.HAlign(HAlign_Center).VAlign(VAlign_Center)
+							[
+								SNew(SBox).Padding(FMargin(2.f, 0.f))
+								[
+									SNew(STextBlock).Text(FText::FromString(TEXT("ZUM TITELMENÜ"))).Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
+								]
+							]
+						]
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight()
@@ -2233,51 +2351,11 @@ namespace
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
-							[
-								SNew(STextBlock).Text(FText::FromString(TEXT("RELAY-SERVER")))
-								.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
-								.ColorAndOpacity(Muted)
-							]
-							+ SHorizontalBox::Slot().FillWidth(1.f)
-							[
-								SNew(SEditableTextBox)
-								.Text_Lambda([Lobby]() { return FText::FromString(Lobby->RelayServer); })
-								.OnTextChanged_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)](const FText& Text)
-								{
-									Lobby->RelayServer = Text.ToString().TrimStartAndEnd();
-									StoreRelayServer(Lobby->RelayServer);
-									RefreshLobbyRelayStatus(AudioWorld.Get(), Lobby);
-								})
-								.HintText(FText::FromString(TEXT("Verbindung: host:port, z.B. 127.0.0.1:7780")))
-								.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
-								.Padding(bTouch ? FMargin(14.f, 10.f) : FMargin(4.f))
-							]
+							MakeAdaptiveField(TEXT("RELAY-SERVER"), MakeRelayServerInput())
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
-							[
-								SNew(STextBlock).Text(FText::FromString(TEXT("RELAY ÖFFENTLICH")))
-								.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false); })
-								.ColorAndOpacity(Muted)
-							]
-							+ SHorizontalBox::Slot().FillWidth(1.f)
-							[
-								SNew(SEditableTextBox)
-								.Text_Lambda([Lobby]() { return FText::FromString(Lobby->RelayPublicServer); })
-								.OnTextChanged_Lambda([Lobby, AudioWorld = TWeakObjectPtr<UWorld>(World)](const FText& Text)
-								{
-									Lobby->RelayPublicServer = Text.ToString().TrimStartAndEnd();
-									StoreRelayPublicServer(Lobby->RelayPublicServer);
-									RefreshLobbyRelayStatus(AudioWorld.Get(), Lobby);
-								})
-								.HintText(FText::FromString(TEXT("öffentlich für Link, z.B. 203.0.113.5:26950 (leer = RELAY-SERVER)")))
-								.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
-								.Padding(bTouch ? FMargin(14.f, 10.f) : FMargin(4.f))
-							]
+							MakeAdaptiveField(TEXT("RELAY ÖFFENTLICH"), MakeRelayPublicInput())
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
@@ -2293,51 +2371,23 @@ namespace
 							.Text(FText::FromString(TEXT("EINLADUNGSCODE, IP, RELAY-CODE/-LINK ODER LAN-SUCHE")))
 							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize); })
 							.ColorAndOpacity(Muted)
+							.AutoWrapText(true)
 						]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
-							[
-								SNew(SEditableTextBox)
-								.Text_Lambda([Lobby]() { return FText::FromString(Lobby->Address); })
-								.OnTextChanged_Lambda([Lobby](const FText& Text) { Lobby->Address = Text.ToString(); })
-								.HintText(FText::FromString(TEXT("Einladungscode, IP:Port oder Relay-Code")))
-								.Font(WS2InterfaceStyle::Font(ButtonSize, false, false))
-								.Padding(bTouch ? FMargin(18.f, 16.f) : FMargin(4.f))
-							]
-							+ SHorizontalBox::Slot().AutoWidth()
-							[
-								SNew(SWS2FocusButton)
-								.ButtonStyle(&WS2InterfaceStyle::Button())
-								.HAlign(HAlign_Center)
-								.ContentPadding(ButtonPadding)
-								.AccessibleText(FText::FromString(TEXT("Mit Einladungscode oder Adresse verbinden")))
-								.OnClicked_Lambda([Lobby, OnJoin]() { OnJoin(Lobby->Address); return FReply::Handled(); })
+							bTouch
+							? StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight()[ MakeAddressInput() ]
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f).HAlign(HAlign_Center)
 								[
-									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("VERBINDEN")))
-									.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-								]
-							]
-							+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
-							[
-								SNew(SWS2FocusButton)
-								.ButtonStyle(&WS2InterfaceStyle::Button())
-								.HAlign(HAlign_Center)
-								.ContentPadding(ButtonPadding)
-								.IsEnabled_Lambda([Lobby]() { return !Lobby->bLanDiscovering; })
-								.AccessibleText(TAttribute<FText>::CreateLambda([Lobby]()
-								{
-									return FText::FromString(Lobby->bLanDiscovering ? TEXT("LAN-Suche läuft") : TEXT("Im LAN nach Runden suchen"));
-								}))
-								.OnClicked_Lambda([OnDiscover]() { OnDiscover(); return FReply::Handled(); })
-								[
-									SNew(STextBlock)
-									.Text_Lambda([Lobby]() { return FText::FromString(WS2LanLobbyRules::LanSearchButtonLabel(Lobby->bLanDiscovering)); })
-									.Font_Lambda([ButtonSize] { return WS2InterfaceStyle::Font(ButtonSize); })
-								]
-							]
+									SNew(SHorizontalBox)
+									+ SHorizontalBox::Slot().AutoWidth()[ MakeJoinButton() ]
+									+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)[ MakeLanSearchButton() ]
+								])
+							: StaticCastSharedRef<SWidget>(SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)[ MakeAddressInput() ]
+								+ SHorizontalBox::Slot().AutoWidth()[ MakeJoinButton() ]
+								+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)[ MakeLanSearchButton() ])
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 						[
@@ -3308,6 +3358,22 @@ void AWS2PlayerController::RefreshHudState()
 	}
 	const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
 	HudState->bCanSkipShop = HudState->bCanSkipShop && IsLocalController() && !HasRunOutcome();
+	if (bMobileUiProofForceWaiting && HudState->bShopOpen)
+	{
+		// Verification-only: render the co-op wait screen (title, hint and the
+		// touch slap button) while the merchant shop is open.
+		HudState->bWaitingForShopPeers = true;
+		HudState->bLevelUp = false;
+		HudState->bCanSkipShop = false;
+		HudState->ShopWeaponSlots.Reset();
+		HudState->FusionRecipes.Reset();
+		HudState->ShopHint = TEXT("Geh zum Mitspieler. Y (Tastatur/Gamepad), Mittlere Maustaste oder Touch-Y gibt eine Schelle.");
+		for (FWS2ShopOffer& Offer : HudState->ShopOffers)
+		{
+			Offer.bAvailable = false;
+			Offer.bReserved = false;
+		}
+	}
 	HudState->bCanRestartRun = IsLocalController() && GameMode && HasRunOutcome() && !bLeavingFinishedRun;
 	HudState->Ability = {};
 	HudState->PresentedWeaponId = NAME_None;

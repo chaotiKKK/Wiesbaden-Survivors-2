@@ -76,6 +76,12 @@ public:
 	bool ToggleShopReservation(int32 Index, AWS2PlayerPawn* Buyer, int32 ExpectedRevision);
 	void SkipShop(int32 ExpectedRevision, AWS2PlayerPawn* Buyer = nullptr);
 	bool IsShopOpen() const { return bShopOpen; }
+#if !UE_BUILD_SHIPPING
+	/** Dev-only: grants one level and opens the level-up reward shop for the mobile state proof. */
+	bool OpenProofLevelUpShop(AWS2PlayerPawn* Buyer);
+	/** Dev-only: adds the Tesla partner weapon for the mobile fusion proof. */
+	bool GrantProofFusionPartner(AWS2PlayerPawn* Buyer);
+#endif
 	bool IsManualShopIntermission() const { return bShopOpen && !bProofMode; }
 	bool IsManualWaveBreak() const { return !bProofMode && (bShopOpen || NextWaveStartsAt > 0.0); }
 	void AddToast(const FString& Text, float Seconds = 2.4f);

@@ -192,18 +192,18 @@ namespace
 					}
 				})
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+					.Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
 					[
-						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("Y")))
-						.Font_Lambda([GlyphFont] { return WS2InterfaceStyle::Font(GlyphFont); })
-						.ColorAndOpacity(WS2InterfaceStyle::Text)
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-					[
-						SNew(SScaleBox).Stretch(EStretch::ScaleToFitX).StretchDirection(EStretchDirection::DownOnly)
-						.HAlign(HAlign_Center).VAlign(VAlign_Center)
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("Y")))
+							.Font_Lambda([GlyphFont] { return WS2InterfaceStyle::Font(GlyphFont); })
+							.ColorAndOpacity(WS2InterfaceStyle::Text)
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("Schelle")))
@@ -728,7 +728,13 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 	};
 	const auto ShopVisibility = [H]
 	{
-		return H->IsShopMode && H->IsShopMode() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+		if (!H->IsShopMode || !H->IsShopMode())
+		{
+			return EVisibility::Collapsed;
+		}
+		// Keep the shop offers clear while shopping; the large Y only appears
+		// once the player is done and waits for team-mates to slap.
+		return !H->IsEnabled || H->IsEnabled(EAction::Slap) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
 	};
 
 	const TSharedRef<SWidget> DPad = SNew(SVerticalBox)
@@ -778,7 +784,7 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 			+ SHorizontalBox::Slot().AutoWidth()[ EmptyCell(Face) ]
 		];
 
-	// The shop stays readable: only the large Y appears, above the shop card.
+	// The shop stays readable: only the large Y appears while waiting for peers.
 	const TSharedRef<SWidget> ShopSlap = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -869,7 +875,7 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Right)
 			.VAlign(VAlign_Top)
-			.Padding(FMargin(0.f, 320.f, Margin, 0.f))
+			.Padding(FMargin(0.f, 90.f, Margin, 0.f))
 			[
 				SNew(SBox).Visibility_Lambda(ShopVisibility)[ ShopSlap ]
 			]

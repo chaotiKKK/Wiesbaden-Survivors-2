@@ -18,6 +18,7 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 #include "WS2GameState.h"
+#include "WS2Hud.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2LanChatRules.h"
 #include "WS2PlayerState.h"
@@ -37,6 +38,14 @@ bool AWS2PlayerController::IsLanChatAvailable() const
 
 void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 {
+	const bool bChatTouch = PLATFORM_ANDROID != 0;
+	if (HudWidget.IsValid())
+	{
+		// Touch co-op always offers the floating chat button. The HUD footer
+		// keeps its right end clear so "Fertig" stays fully visible and tappable.
+		HudWidget->SetLanChatCornerVisible(bChatTouch && !PauseWidget.IsValid() && IsLanChatAvailable()
+			&& NetState && !bLanChatOpen);
+	}
 	if (!IsLocalController() || !GEngine || !GEngine->GameViewport || !NetState || !IsLanChatAvailable())
 	{
 		if (IsLocalController() && GEngine && GEngine->GameViewport)
@@ -97,6 +106,7 @@ void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 			{
 				return !bLanChatOpen && !PauseWidget.IsValid() && LanChatLastReceivedAt >= 0.0
 					&& FPlatformTime::Seconds() < LanChatLastReceivedAt + PreviewSeconds
+					&& !(HudState.IsValid() && HudState->bShopOpen)
 					? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 			})
 			[
@@ -376,6 +386,10 @@ void AWS2PlayerController::CloseLanChat()
 
 void AWS2PlayerController::RemoveLanChat()
 {
+	if (HudWidget.IsValid())
+	{
+		HudWidget->SetLanChatCornerVisible(false);
+	}
 	if (LanChatWidget.IsValid() && GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(LanChatWidget.ToSharedRef());

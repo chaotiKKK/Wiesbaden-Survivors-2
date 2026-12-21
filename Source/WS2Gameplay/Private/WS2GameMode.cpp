@@ -794,7 +794,8 @@ void AWS2GameMode::StartRun()
 		UE_LOG(LogWS2, Display, TEXT("%s"), *Marker);
 		WS2PackageTrace::Write(Marker);
 	}
-	if (ThreatTier > 0)
+	// Always log the effective tier: the campaign matrix verifies that each
+	// requested hero, arena and threat tier reached the run, including NORMAL.
 	{
 		const WS2Mastery::FThreatModifiers ThreatMods = WS2Mastery::ThreatModifiers(ThreatTier);
 		const FString Marker = FString::Printf(TEXT("RUN THREAT tier=%d name=%s hp=%.2f dmg=%.2f speed=%.2f xp=+%.0f%% material=+%d%%"),
@@ -1214,8 +1215,10 @@ void AWS2GameMode::Tick(float DeltaSeconds)
 		}
 	}
 
-	// Proof mode makes each outstanding choice on behalf of its owner.
-	if (bShopOpen && bProofMode)
+	// Proof mode makes each outstanding choice on behalf of its owner. The
+	// mobile state proof holds the shop open across all captured states.
+	static const bool bHoldShopForMobileStateProof = FParse::Param(FCommandLine::Get(), TEXT("ws2mobileuistatehold"));
+	if (bShopOpen && bProofMode && !bHoldShopForMobileStateProof)
 	{
 		ShopTimer -= DeltaSeconds;
 		if (ShopTimer <= 0.f)
@@ -2180,6 +2183,50 @@ FString AWS2GameMode::DescribeOffersJson(const TArray<FWS2ShopOffer>& Offers) co
 	}
 	return Out;
 }
+
+#if !UE_BUILD_SHIPPING
+bool AWS2GameMode::OpenProofLevelUpShop(AWS2PlayerPawn* Buyer)
+{
+	if (!bRunStarted || HasFinishedRun() || !bShopOpen || bLevelUpShop || !IsValid(Buyer) || !PlayerPawns.Contains(Buyer))
+	{
+		return false;
+	}
+	const int32 Needed = FMath::Max(1, State.XpNext - State.Xp);
+	AddKill(Needed);
+	if (!RewardQueue.Needs(TWeakObjectPtr<AWS2PlayerPawn>(Buyer)))
+	{
+		AddKill(Needed * 2);
+	}
+	if (!RewardQueue.Needs(TWeakObjectPtr<AWS2PlayerPawn>(Buyer)))
+	{
+		return false;
+	}
+	OpenShop(true);
+	return bShopOpen && bLevelUpShop;
+}
+
+bool AWS2GameMode::GrantProofFusionPartner(AWS2PlayerPawn* Buyer)
+{
+	if (!bWeaponFusionEnabled || !bShopOpen || bLevelUpShop || HasFinishedRun() || !IsValid(Buyer)
+		|| !PlayerPawns.Contains(Buyer))
+	{
+		return false;
+	}
+	if (Buyer->GetOwnedWeaponTier(TEXT("tesla")) < 0 && !Buyer->AddOrUpgradeWeapon(TEXT("tesla"), 0))
+	{
+		return false;
+	}
+	if (FPersonalShop* Personal = PersonalShops.Find(Buyer))
+	{
+		for (FWS2ShopOffer& Offer : Personal->Offers)
+		{
+			if (Offer.Kind == TEXT("weapon")) Offer.CurrentWeaponTier = Buyer->GetOwnedWeaponTier(Offer.Id);
+		}
+	}
+	SyncHostShopView();
+	return true;
+}
+#endif
 
 void AWS2GameMode::OpenShop(bool bLevelUp)
 {

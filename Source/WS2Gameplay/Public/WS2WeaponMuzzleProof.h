@@ -25,6 +25,7 @@ struct FWS2WeaponMuzzleProof
 	TOptional<FVector> FireRendered;
 	TOptional<FVector> FireTip;
 	bool bFiredThisWeapon = false;
+	bool bFusedHeldShot = false;
 	int32 WeaponCursor = -1;
 	int32 ChainCursor = -1;
 	int32 FusedCursor = -1;

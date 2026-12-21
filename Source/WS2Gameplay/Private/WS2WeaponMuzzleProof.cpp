@@ -1537,8 +1537,19 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		SyncCloseUp(GameMode, Pawn->GetActorLocation() + FVector(90.0, 0.0, 55.0), FVector(0.0, -145.0, 540.0));
 		LogLine(FString::Printf(TEXT("MUZZLE PROOF FUSED SETUP recipe=%s base=%s donors=%d targets=%d"),
 			Recipe.Recipe, Recipe.Base, Donors.Num(), DummyDef ? 1 : 0));
+		bFusedHeldShot = false;
 		Stage = 31;
 		WaitUntil = RealTime + 0.30f;
+		break;
+	}
+	case 41:
+	{
+		if (RealTime < WaitUntil || !ShotSettled(RealTime, 2.0f))
+		{
+			return;
+		}
+		Stage = 31;
+		WaitUntil = RealTime + 0.05f;
 		break;
 	}
 	case 31:
@@ -1555,6 +1566,17 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			return;
 		}
 		const FMuzzleProofFusedRecipe& Recipe = MuzzleProofFused[FusedCursor];
+		if (!bFusedHeldShot)
+		{
+			// Capture the held fused mesh before firing. Dart recipes hide the
+			// held mesh during the 44 ms throw, so the fired shot alone cannot
+			// show their imported mesh.
+			bFusedHeldShot = true;
+			RequestShot(FString::Printf(TEXT("fused-held-%s"), Recipe.Recipe));
+			Stage = 41;
+			WaitUntil = RealTime + 0.10f;
+			break;
+		}
 		FireGameTime = World->GetTimeSeconds();
 		FireReal = RealTime;
 		bFiredThisWeapon = Pawn->Weapons[0]->FireProofOnce();

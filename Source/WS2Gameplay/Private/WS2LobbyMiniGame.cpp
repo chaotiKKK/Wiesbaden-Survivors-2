@@ -5,6 +5,7 @@
 #include "SWS2FocusButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 #include "WS2InterfaceStyle.h"
@@ -47,7 +48,7 @@ void SWS2LobbyMiniGame::Construct(const FArguments& InArgs)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(TEXT("Optional, ohne Vorteil. Start und Chat laufen weiter. ▲ Rathaus · ● Brunnen · ◆ Rad")))
+			.Text(FText::FromString(TEXT("Optional, ohne Vorteil. Start und Chat laufen weiter. Paare: Rathaus, Brunnen und Rad.")))
 			.Font_Lambda([CaptionSize] { return WS2InterfaceStyle::Font(CaptionSize * 0.86f, false, false); })
 			.ColorAndOpacity(WS2InterfaceStyle::Muted)
 			.AutoWrapText(true)
@@ -79,24 +80,29 @@ TSharedRef<SWidget> SWS2LobbyMiniGame::MakeCard(int32 Index)
 			return FReply::Handled();
 		})
 		[
-			SNew(STextBlock)
-			.Text_Lambda([this, Index]()
-			{
-				if (!Board.IsValid() || !Board->IsFaceUp(Index))
+			SNew(SScaleBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+			.Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+			[
+				SNew(STextBlock)
+				.Text_Lambda([this, Index]()
 				{
-					return FText::FromString(TEXT("?"));
-				}
-				return FText::FromString(WS2LobbyMiniGame::SymbolLabel(Board->Cards[Index]));
-			})
-			.Font_Lambda([GlyphSize] { return WS2InterfaceStyle::Font(GlyphSize); })
-			.ColorAndOpacity_Lambda([this, Index]()
-			{
-				if (Board.IsValid() && Board->Matched.IsValidIndex(Index) && Board->Matched[Index])
+					if (!Board.IsValid() || !Board->IsFaceUp(Index))
+					{
+						return FText::FromString(TEXT("?"));
+					}
+					return FText::FromString(WS2LobbyMiniGame::SymbolLabel(Board->Cards[Index]));
+				})
+				.Justification(ETextJustify::Center)
+				.Font_Lambda([GlyphSize] { return WS2InterfaceStyle::Font(GlyphSize * 0.62f); })
+				.ColorAndOpacity_Lambda([this, Index]()
 				{
-					return FLinearColor(0.55f, 1.f, 0.72f);
-				}
-				return FLinearColor::White;
-			})
+					if (Board.IsValid() && Board->Matched.IsValidIndex(Index) && Board->Matched[Index])
+					{
+						return FLinearColor(0.55f, 1.f, 0.72f);
+					}
+					return FLinearColor::White;
+				})
+			]
 		];
 }
 
