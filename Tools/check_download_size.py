@@ -4,7 +4,9 @@
 The Android APK is the download every player waits for. This tool splits the
 versioned APK into its parts (embedded game data, native library, dex, rest),
 splits the embedded game data into cooked asset folders when UnrealPak is
-available, and fails when the APK grows beyond APK_BUDGET_BYTES.
+available, and fails when the APK grows beyond APK_BUDGET_BYTES.  Published
+releases up to 1.1.54 keep their historical 350 MB budget; local --android-dir
+builds and newer releases use the current 285 MB budget.
 
 The check is read-only. It resolves the APK through the Android receipt
 (``Dist/Android-<version>/android-package.json``) the same way
@@ -28,10 +30,46 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DIST = ROOT / "Dist"
 ARCHES = {"arm64-v8a": "arm64", "x86_64": "x64"}
 
-# 1.1.48 is 323.181.171 bytes. 350 MB leaves room for roughly one more small
+# The published 1.1.54 APK is 323.310.655 bytes.  Rank 5 shrinks the local
+# 1.1.54 build to 262.033.727 bytes (Meshy maps and fused textures at 1024,
+# music at BINKA quality 40).  285 MB keeps about 23 MB headroom for one small
 # content pack but stops a release that adds large audio or textures silently.
-APK_BUDGET_BYTES = 350_000_000
-APK_WARN_BYTES = 335_000_000
+APK_BUDGET_BYTES = 285_000_000
+APK_WARN_BYTES = 275_000_000
+# Published releases stay accepted at the budget they shipped with.  Every
+# version up to and including the immutable 1.1.54 APK (323.310.655 bytes)
+# predates rank 5; a local --android-dir build and every newer release use the
+# tighter budget above.
+LEGACY_BUDGET = (350_000_000, 335_000_000)
+LEGACY_LAST_VERSION = (1, 1, 54)
+
+
+def _version_key(version: str) -> tuple[int, ...] | None:
+    """Numeric version tuple (1.1.54 -> (1, 1, 54)); suffix letters are ignored."""
+    parts = []
+    for piece in str(version).split("."):
+        match = re.match(r"^(\d+)", piece)
+        if match is None:
+            return None
+        parts.append(int(match.group(1)))
+    return tuple(parts) if parts else None
+
+
+def budget_for_version(version: str, local_build: bool = False) -> tuple[int, int]:
+    """Budget and warning threshold for a receipt version.
+
+    Published versions up to and including 1.1.54 keep the historical
+    350.000.000 / 335.000.000 byte limits; newer versions use the current
+    285.000.000 / 275.000.000 budget.  An explicit --android-dir is a fresh
+    local build and always uses the current budget, even when its test version
+    equals a published release.  Unparseable version strings use the current
+    budget.
+    """
+    if not local_build:
+        key = _version_key(version)
+        if key is not None and key <= LEGACY_LAST_VERSION:
+            return LEGACY_BUDGET
+    return APK_BUDGET_BYTES, APK_WARN_BYTES
 
 OBB_ENTRY = "assets/main.obb.png"
 UNREAL_PAK_CANDIDATES = (
@@ -88,7 +126,13 @@ def resolve_apk(dist: Path, version: str | None = None,
         raise SystemExit("DOWNLOAD_SIZE_FAILED: unsupported ABI %r" % receipt.get("abi"))
     versioned = dist / ("WiesbadenSurvivors2-%s-Android-%s.apk" % (receipt["version"], arch))
     packaged = receipt_path.parent / ("WiesbadenSurvivors2-Android-%s.apk" % arch)
-    apk = versioned if versioned.is_file() else packaged
+    # An explicit --android-dir is a local test build.  It must be measured
+    # from that directory even when Dist holds a published APK of the same
+    # version (rank 5 shrinks 1.1.54 before a new version is cut).
+    if android_dir is not None and packaged.is_file():
+        apk = packaged
+    else:
+        apk = versioned if versioned.is_file() else packaged
     if not apk.is_file():
         raise SystemExit("DOWNLOAD_SIZE_FAILED: missing APK %s (or %s)" % (versioned, packaged))
     if apk.stat().st_size != int(receipt["bytes"]):
@@ -231,15 +275,16 @@ def evaluate(size: int, budget: int = APK_BUDGET_BYTES, warn: int = APK_WARN_BYT
     return "ok"
 
 
-def build_report(version: str, apk: Path, receipt: dict, content_entries: list[dict] | None) -> dict:
+def build_report(version: str, apk: Path, receipt: dict, content_entries: list[dict] | None,
+                 budget: int = APK_BUDGET_BYTES, warn: int = APK_WARN_BYTES) -> dict:
     breakdown = apk_breakdown(apk)
     report = {
         "version": version,
         "apk": str(apk),
         "bytes": apk.stat().st_size,
-        "budget_bytes": APK_BUDGET_BYTES,
-        "warn_bytes": APK_WARN_BYTES,
-        "status": evaluate(apk.stat().st_size),
+        "budget_bytes": budget,
+        "warn_bytes": warn,
+        "status": evaluate(apk.stat().st_size, budget, warn),
         "parts": breakdown["parts"],
         "embedded": breakdown["inner"],
         "content_groups": group_content(content_entries) if content_entries else {},
@@ -289,14 +334,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--top", type=int, default=10, help="how many content folders to print")
     args = parser.parse_args(argv)
 
-    budget = APK_BUDGET_BYTES
-    if args.max_apk_mb is not None:
-        if args.max_apk_mb <= 0:
-            raise SystemExit("DOWNLOAD_SIZE_FAILED: --max-apk-mb must be positive")
-        budget = int(args.max_apk_mb * 1_000_000)
+    if args.max_apk_mb is not None and args.max_apk_mb <= 0:
+        raise SystemExit("DOWNLOAD_SIZE_FAILED: --max-apk-mb must be positive")
 
     apk, receipt = resolve_apk(args.dist, args.version, args.android_dir)
     version = str(receipt["version"])
+    budget, warn = budget_for_version(version, local_build=args.android_dir is not None)
+    if args.max_apk_mb is not None:
+        budget = int(args.max_apk_mb * 1_000_000)
     content_entries: list[dict] | None = None
     if not args.skip_content:
         unreal_pak = find_unreal_pak(args.unreal_pak)
@@ -317,9 +362,8 @@ def main(argv: list[str] | None = None) -> int:
             if temporary is not None:
                 temporary.cleanup()
 
-    report = build_report(version, apk, receipt, content_entries)
-    report["budget_bytes"] = budget
-    report["status"] = evaluate(report["bytes"], budget)
+    report = build_report(version, apk, receipt, content_entries, budget, warn)
+    report["status"] = evaluate(report["bytes"], budget, warn)
     print_report(report, top=max(1, args.top))
     if args.json_out is not None:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)

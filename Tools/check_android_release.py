@@ -85,13 +85,14 @@ def main() -> int:
             fail(f"{candidate} is {candidate.stat().st_size} bytes, receipt says {size}")
         if sha256_file(candidate) != digest:
             fail(f"{candidate} does not match the receipt SHA-256")
-    download_status = check_download_size.evaluate(size)
+    budget, warn = check_download_size.budget_for_version(version)
+    download_status = check_download_size.evaluate(size, budget, warn)
     if download_status == "fail":
         fail(f"Android download {size} bytes exceeds the budget of "
-             f"{check_download_size.APK_BUDGET_BYTES} bytes; shrink the package or "
+             f"{budget} bytes; shrink the package or "
              f"raise the budget in Tools/check_download_size.py on purpose")
     print(f"DOWNLOAD_SIZE {'WARN' if download_status == 'warn' else 'OK'} {version} "
-          f"apk_bytes={size} budget_bytes={check_download_size.APK_BUDGET_BYTES}")
+          f"apk_bytes={size} budget_bytes={budget}")
 
     sidecar = apk.with_name(apk.name + ".sha256")
     if not sidecar.is_file():

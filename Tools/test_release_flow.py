@@ -1122,6 +1122,78 @@ class ReleaseAllTests(unittest.TestCase):
                                              apk_verifier=lambda _asset: None,
                                              echo=lambda _line: None)
 
+    def test_verify_published_accepts_release_text_matching_notes(self):
+        names, assets = self._release_assets()
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = Path(tmp) / "NOTIZEN.md"
+            notes.write_text("# Release 9.9.9\n\nText mit Umlauten: Größe, Wärme.\n", encoding="utf-8")
+            release = {"tag_name": "v9.9.9", "draft": True,
+                       "body": "# Release 9.9.9\r\n\r\nText mit Umlauten: Größe, Wärme.\r\n\r\n",
+                       "assets": self._asset_dicts(assets)}
+            downloads = self._checksum_download(assets, names)
+            with patch.object(release_all, "release_notes_path", return_value=notes), \
+                    patch.object(release_all, "get_release", return_value=release), \
+                    patch.object(release_all, "download_asset", side_effect=downloads):
+                release_all.verify_published(
+                    "o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                    allow_draft=True, apk_verifier=lambda _asset: None,
+                    echo=lambda _line: None)
+
+    def test_verify_published_rejects_release_text_that_differs_from_notes(self):
+        names, assets = self._release_assets()
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = Path(tmp) / "NOTIZEN.md"
+            notes.write_text("# Release 9.9.9\n\nErwarteter Text.\n", encoding="utf-8")
+            release = {"tag_name": "v9.9.9", "draft": True,
+                       "body": "# Release 9.9.9\n\nAbweichender Text.\n",
+                       "assets": self._asset_dicts(assets)}
+            downloads = self._checksum_download(assets, names)
+            with patch.object(release_all, "release_notes_path", return_value=notes), \
+                    patch.object(release_all, "get_release", return_value=release), \
+                    patch.object(release_all, "download_asset", side_effect=downloads):
+                with self.assertRaisesRegex(release_all.ReleaseError,
+                                            "release text does not match.*NOTIZEN\\.md"):
+                    release_all.verify_published(
+                        "o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                        allow_draft=True, apk_verifier=lambda _asset: None,
+                        echo=lambda _line: None)
+
+                missing_body = dict(release)
+                missing_body.pop("body")
+                with patch.object(release_all, "get_release", return_value=missing_body), \
+                        patch.object(release_all, "download_asset", side_effect=downloads):
+                    with self.assertRaisesRegex(release_all.ReleaseError,
+                                                "release text \\(body\\) is missing.*NOTIZEN\\.md"):
+                        release_all.verify_published(
+                            "o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                            allow_draft=True, apk_verifier=lambda _asset: None,
+                            echo=lambda _line: None)
+
+                missing_notes = Path(tmp) / "missing" / "NOTIZEN.md"
+                with patch.object(release_all, "release_notes_path", return_value=missing_notes):
+                    with self.assertRaisesRegex(release_all.ReleaseError,
+                                                "local release notes are missing.*NOTIZEN\\.md"):
+                        release_all.verify_published(
+                            "o/r", "v9.9.9", assets, release_all.RetryPolicy(),
+                            allow_draft=True, apk_verifier=lambda _asset: None,
+                            echo=lambda _line: None)
+
+                stderr = io.StringIO()
+                published = dict(release, draft=False, prerelease=False)
+                with patch.object(release_all, "verify_only_assets", return_value=assets), \
+                        patch.object(release_all, "get_release", return_value=published), \
+                        patch.object(release_all, "verify_apk_signature",
+                                     lambda *_args, **_kwargs: None), \
+                        patch.object(release_all, "verify_latest_release",
+                                     lambda *_args, **_kwargs: None), \
+                        contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(stderr):
+                    rc = release_all.main(["--version", "9.9.9", "--repo", "o/r",
+                                           "--verify-only"])
+        self.assertEqual(rc, 1)
+        self.assertIn("RELEASE_ALL_FAILED", stderr.getvalue())
+        self.assertIn("release text does not match", stderr.getvalue())
+
     def test_draft_verification_downloads_and_checks_all_checksum_files(self):
         names, assets = self._release_assets()
         release = {"tag_name": "v9.9.9", "draft": True,

@@ -9,9 +9,10 @@ repeat:
     3. package     Windows archives, then the Android APK
     4. simulate    Tools/update_cycle_sim.py proves the in-game updater
     5. publish     create a draft when missing, upload every asset
-    6. verify      size, SHA-256, checksum files and APK signature; the guarded
-                   publish_release() verifies the draft again before making it
-                   public and checks the public release and releases/latest
+    6. verify      size, SHA-256, checksum files, release text and APK signature;
+                   the guarded publish_release() verifies the draft again before
+                   making it public and checks the public release and
+                   releases/latest
 
 Uploads are retried on network errors only (DNS, reset, timeout, 5xx).  An
 authentication error, a missing release or a rejected asset stops at once.
@@ -29,9 +30,11 @@ Usage:
 
 ``--verify-only`` makes no changes: it reads the published release through the
 API, compares every asset with the published ``SHA256SUMS.txt`` and the two
-sidecar files, verifies the APK v2 signature, checks the anonymous public
-QR/latest download URL and its public ``SHA256SUMS.txt`` when this release is
-``releases/latest``, and prints ``RELEASE_ALL_OK`` only when all of them agree.
+sidecar files, compares the GitHub release text with
+``Docs/Release/v<version>/NOTIZEN.md`` when that file exists, verifies the APK
+v2 signature, checks the anonymous public QR/latest download URL and its
+public ``SHA256SUMS.txt`` when this release is ``releases/latest``, and prints
+``RELEASE_ALL_OK`` only when all of them agree.
 
 The release tag must exist on origin and point at HEAD.  The tool creates the
 GitHub release as a draft, uploads and verifies every asset, and only then
@@ -394,6 +397,32 @@ def release_notes_path(version: str) -> Path:
     return ROOT / "Docs" / "Release" / ("v%s" % version) / "NOTIZEN.md"
 
 
+def normalize_release_text(text: str) -> str:
+    """Compare release text independent of line endings and trailing spaces."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    return "\n".join(line.rstrip() for line in normalized.splitlines())
+
+
+def release_text_problems(version: str, release: dict) -> List[str]:
+    """Compare the GitHub release body with the local NOTIZEN.md when present."""
+    notes = release_notes_path(version)
+    try:
+        label = str(notes.relative_to(ROOT)).replace("\\", "/")
+    except ValueError:
+        label = str(notes)
+    body = release.get("body")
+    if not notes.is_file():
+        if body is None:
+            return []
+        return ["local release notes are missing: %s; cannot verify release text" % label]
+    if not isinstance(body, str):
+        return ["release text (body) is missing; expected %s" % label]
+    expected = notes.read_text(encoding="utf-8")
+    if normalize_release_text(body) != normalize_release_text(expected):
+        return ["release text does not match %s" % label]
+    return []
+
+
 def gh(args: Sequence[str], policy: RetryPolicy, *, timeout: Optional[float] = 180.0) -> str:
     result = run_with_retry(["gh", *args], label="gh %s" % (args[0] if args else ""),
                             policy=policy, timeout=timeout)
@@ -729,7 +758,7 @@ def verify_published(repo: str, tag: str, expected: Sequence[Asset], policy: Ret
                      ue_root: Optional[Path] = None,
                      apk_verifier: Optional[Callable[[Asset], object]] = None,
                      echo: Callable[[str], None] = print) -> dict:
-    """Prove assets, checksums and APK signature match the uploaded release."""
+    """Prove assets, checksums, release text and APK signature match the release."""
     release = get_release(repo, tag, policy)
     if release is None:
         raise ReleaseError("release %s does not exist" % tag)
@@ -742,7 +771,8 @@ def verify_published(repo: str, tag: str, expected: Sequence[Asset], policy: Ret
     version = tag[1:] if tag.startswith("v") else tag
     names = network_asset_names(version)
     published = release_assets(release)
-    problems = asset_problems(expected, published)
+    problems = release_text_problems(version, release)
+    problems.extend(asset_problems(expected, published))
     missing_required = [name for name in names.values() if name not in published]
     for name in missing_required:
         if not any(name in problem for problem in problems):

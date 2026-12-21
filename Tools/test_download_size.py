@@ -121,9 +121,48 @@ class DownloadSizeTest(unittest.TestCase):
                 size_check.resolve_apk(dist, "1.0.0", android)
             self.assertIn("names version 9.9.9", str(missing.exception))
 
+    def test_android_dir_wins_over_a_published_apk_of_the_same_version(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "Dist"
+            dist.mkdir()
+            published = dist / "WiesbadenSurvivors2-9.9.9-Android-arm64.apk"
+            make_apk(published, b"\0" * 2000)
+            local = Path(folder) / "WS2-Android-9.9.9-local"
+            local.mkdir()
+            apk = local / "WiesbadenSurvivors2-Android-arm64.apk"
+            make_apk(apk, b"\0" * 1000)
+            receipt = {"version": "9.9.9", "abi": "arm64-v8a", "bytes": apk.stat().st_size,
+                       "texture_format": "ETC2", "sha256": "0" * 64}
+            (local / "android-package.json").write_text(json.dumps(receipt), encoding="utf-8")
+            resolved, loaded = size_check.resolve_apk(dist, "9.9.9", local)
+            self.assertEqual(resolved, apk)
+            self.assertEqual(loaded["bytes"], apk.stat().st_size)
+            self.assertNotEqual(published.stat().st_size, apk.stat().st_size)
+
     def test_published_apk_has_a_budget_entry(self) -> None:
         self.assertGreater(size_check.APK_WARN_BYTES, 0)
         self.assertGreater(size_check.APK_BUDGET_BYTES, size_check.APK_WARN_BYTES)
+
+    def test_budget_locks_in_the_rank5_size(self) -> None:
+        self.assertGreater(size_check.APK_BUDGET_BYTES, 262_033_727)
+        self.assertGreater(size_check.APK_WARN_BYTES, 262_033_727)
+        self.assertLessEqual(size_check.APK_BUDGET_BYTES, 290_000_000)
+        self.assertEqual(size_check.evaluate(262_033_727), "ok")
+        self.assertEqual(size_check.evaluate(300_000_000), "fail")
+
+    def test_published_releases_keep_their_historical_budget(self) -> None:
+        for version in ("1.1.48", "1.1.52", "1.1.53", "1.1.54"):
+            legacy_budget, legacy_warn = size_check.budget_for_version(version)
+            self.assertEqual((legacy_budget, legacy_warn), (350_000_000, 335_000_000))
+        legacy_budget, legacy_warn = size_check.budget_for_version("1.1.54")
+        self.assertEqual(size_check.evaluate(323_310_655, legacy_budget, legacy_warn), "ok")
+        local = size_check.budget_for_version("1.1.54", local_build=True)
+        self.assertEqual(local, (size_check.APK_BUDGET_BYTES, size_check.APK_WARN_BYTES))
+        newer = size_check.budget_for_version("1.1.55")
+        self.assertEqual(newer, (size_check.APK_BUDGET_BYTES, size_check.APK_WARN_BYTES))
+        self.assertIsNone(size_check._version_key("not-a-version"))
+        self.assertEqual(size_check.budget_for_version("not-a-version"),
+                         (size_check.APK_BUDGET_BYTES, size_check.APK_WARN_BYTES))
 
 
 if __name__ == "__main__":
