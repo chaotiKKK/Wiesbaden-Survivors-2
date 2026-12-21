@@ -1,0 +1,3 @@
+List of devices attached
+f030379a               device product:zorn_global model:24117RK2CG device:zorn transport_id:8
+

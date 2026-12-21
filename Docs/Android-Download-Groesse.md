@@ -75,3 +75,22 @@ Der Windows-Delta `1.1.47 → 1.1.48` ist 474,9 MB gross (voller Download
 gepackt) und die Shipping-EXE (74,1 MB gepackt), weil beide bei jedem Build neu
 entstehen. Ein Datei-Delta hilft dort nicht; nur ein Block-Delta wuerde wirken.
 Das betrifft Windows, nicht den Android-Download.
+
+## Rang-9-Telefonabnahme (Nachtrag 21. Dezember 2026)
+
+- **Sichtpruefung:** die 1024er-Texturen der Meshy-Figuren und Fused-Waffen sind
+  am Telefon noch nicht gesichtet (im Rang-9-Lauf am 21. Dezember 2026 nicht
+  geoeffnet).
+- **Geraetepruefung:** Android-Geraeteabnahme (Rang 2) und Testrunde mit
+  Menschen (Rang 1) bleiben extern offen. Die Rang-9-Telefonabnahme mit dem
+  Branch-Build 1.1.54 ist am 21. Dezember 2026 durchgefuehrt
+  (`ANDROID_ARM64_ACCEPTANCE_OK`, Update 1.1.53->1.1.54 per adb inkl.
+  Datenpruefung, 30-min-Dauerlauf, 12 Screenshots (3 Skript, 9 eigene)); Lauf 2
+  mit gehaertetem FPS-Gate (Historie) und Lauf 3 mit dem finalen Skript (kein
+  `gfxinfo`-Fallback) ebenfalls `ANDROID_ARM64_ACCEPTANCE_OK` (Exit 0, alle 13
+  Checks `true`, `errors=[]`, 167 von 181 Proben aus fortgeschriebener
+  `Perf.json`, 0 Proben aus `gfxinfo`, je 9 Screenshots in `run2_gehaertet/`
+  und `run3_final/`, zusammen 30; Belege in
+  `Docs/evidence/android-device-20261221/INDEX.md`). Offen bleiben der
+  In-App-Update-Weg auf dem Telefon, Ton/Vibration, LAN mit zweitem Geraet
+  und die 1024er-Sichtpruefung (siehe `HANDOFF.md`).

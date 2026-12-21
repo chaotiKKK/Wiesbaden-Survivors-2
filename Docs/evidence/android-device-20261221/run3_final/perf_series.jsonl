@@ -1,0 +1,295 @@
+09:11:21	DRIVER_START duration=2020
+09:11:23	{ "t": 18.0, "arena": "neroberg", "avgFps": 61.33, "minFps": 3.63, "aliveEnemies": 0, "peakEnemies": 24, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:11:23	DEATH_RESTART n=1
+09:11:36	{ "t": 8.0, "arena": "neroberg", "avgFps": 61.02, "minFps": 42.16, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:11:41	DEATH_RESTART n=2
+09:11:47	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.39, "minFps": 45.51, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:11:59	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.65, "minFps": 3.61, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:11:59	DEATH_RESTART n=3
+09:12:11	{ "t": 8.0, "arena": "neroberg", "avgFps": 60.90, "minFps": 37.04, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:12:16	DEATH_RESTART n=4
+09:12:22	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.75, "minFps": 45.57, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:12:34	{ "t": 13.0, "arena": "neroberg", "avgFps": 57.64, "minFps": 3.69, "aliveEnemies": 0, "peakEnemies": 20, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:12:34	DEATH_RESTART n=5
+09:12:46	{ "t": 8.0, "arena": "neroberg", "avgFps": 60.59, "minFps": 38.14, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:12:51	DEATH_RESTART n=6
+09:12:57	{ "t": 3.0, "arena": "neroberg", "avgFps": 58.21, "minFps": 48.37, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:13:09	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.30, "minFps": 3.68, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:13:09	DEATH_RESTART n=7
+09:13:21	{ "t": 8.0, "arena": "neroberg", "avgFps": 60.65, "minFps": 44.89, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:13:26	DEATH_RESTART n=8
+09:13:32	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.85, "minFps": 48.11, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:13:43	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.55, "minFps": 3.66, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:13:43	DEATH_RESTART n=9
+09:13:56	{ "t": 8.0, "arena": "neroberg", "avgFps": 61.18, "minFps": 41.47, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:14:01	DEATH_RESTART n=10
+09:14:07	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.96, "minFps": 49.00, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:14:18	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.16, "minFps": 3.63, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:14:18	DEATH_RESTART n=11
+09:14:30	{ "t": 8.0, "arena": "neroberg", "avgFps": 61.63, "minFps": 41.88, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:14:36	DEATH_RESTART n=12
+09:14:41	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.38, "minFps": 45.63, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:14:53	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.18, "minFps": 3.76, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:14:53	DEATH_RESTART n=13
+09:15:05	{ "t": 8.0, "arena": "neroberg", "avgFps": 61.57, "minFps": 39.90, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:15:10	DEATH_RESTART n=14
+09:15:16	{ "t": 3.0, "arena": "neroberg", "avgFps": 56.46, "minFps": 38.60, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:15:28	{ "t": 13.0, "arena": "neroberg", "avgFps": 57.85, "minFps": 3.64, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:15:28	DEATH_RESTART n=15
+09:15:40	{ "t": 8.0, "arena": "neroberg", "avgFps": 62.17, "minFps": 39.46, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:15:45	DEATH_RESTART n=16
+09:15:51	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.87, "minFps": 47.59, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:16:03	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.11, "minFps": 3.60, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:16:03	DEATH_RESTART n=17
+09:16:15	{ "t": 8.0, "arena": "neroberg", "avgFps": 61.16, "minFps": 34.65, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:16:20	DEATH_RESTART n=18
+09:16:26	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.65, "minFps": 46.08, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:16:37	{ "t": 13.0, "arena": "neroberg", "avgFps": 59.29, "minFps": 3.59, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:16:37	DEATH_RESTART n=19
+09:16:50	{ "t": 8.0, "arena": "neroberg", "avgFps": 61.52, "minFps": 41.54, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:16:55	DEATH_RESTART n=20
+09:17:01	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.99, "minFps": 45.46, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:17:12	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.53, "minFps": 3.88, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:17:12	DEATH_RESTART n=21
+09:17:25	{ "t": 8.0, "arena": "neroberg", "avgFps": 60.84, "minFps": 46.61, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:17:30	DEATH_RESTART n=22
+09:17:35	{ "t": 3.0, "arena": "neroberg", "avgFps": 57.75, "minFps": 39.98, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:17:47	{ "t": 13.0, "arena": "neroberg", "avgFps": 58.53, "minFps": 3.69, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:17:47	DEATH_RESTART n=23
+09:17:59	{ "t": 8.0, "arena": "neroberg", "avgFps": 35.38, "minFps": 28.26, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:18:05	DEATH_RESTART n=24
+09:18:11	{ "t": 3.0, "arena": "neroberg", "avgFps": 42.68, "minFps": 28.01, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:18:22	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.46, "minFps": 3.08, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:18:22	DEATH_RESTART n=25
+09:18:35	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.66, "minFps": 28.05, "aliveEnemies": 13, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:18:40	DEATH_RESTART n=26
+09:18:46	{ "t": 3.0, "arena": "neroberg", "avgFps": 39.30, "minFps": 56.43, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:18:57	{ "t": 13.0, "arena": "neroberg", "avgFps": 49.14, "minFps": 3.66, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:18:57	DEATH_RESTART n=27
+09:19:09	{ "t": 8.0, "arena": "neroberg", "avgFps": 56.93, "minFps": 29.42, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:19:15	DEATH_RESTART n=28
+09:19:20	{ "t": 3.0, "arena": "neroberg", "avgFps": 40.53, "minFps": 54.72, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:19:32	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.11, "minFps": 3.72, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:19:32	DEATH_RESTART n=29
+09:19:44	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.76, "minFps": 27.39, "aliveEnemies": 12, "peakEnemies": 13, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:19:49	DEATH_RESTART n=30
+09:19:55	{ "t": 3.0, "arena": "neroberg", "avgFps": 37.95, "minFps": 30.14, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:20:07	{ "t": 13.0, "arena": "neroberg", "avgFps": 33.01, "minFps": 3.62, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:20:07	DEATH_RESTART n=31
+09:20:19	{ "t": 8.0, "arena": "neroberg", "avgFps": 49.43, "minFps": 28.70, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:20:24	DEATH_RESTART n=32
+09:20:30	{ "t": 3.0, "arena": "neroberg", "avgFps": 35.15, "minFps": 28.48, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:20:42	{ "t": 13.0, "arena": "neroberg", "avgFps": 39.00, "minFps": 3.33, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:20:42	DEATH_RESTART n=33
+09:20:54	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.68, "minFps": 28.22, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:20:59	DEATH_RESTART n=34
+09:21:05	{ "t": 3.0, "arena": "neroberg", "avgFps": 44.37, "minFps": 27.84, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:21:16	{ "t": 13.0, "arena": "neroberg", "avgFps": 51.59, "minFps": 3.15, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:21:16	DEATH_RESTART n=35
+09:21:29	{ "t": 8.0, "arena": "neroberg", "avgFps": 56.56, "minFps": 28.73, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:21:34	DEATH_RESTART n=36
+09:21:40	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.99, "minFps": 28.84, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:21:51	{ "t": 13.0, "arena": "neroberg", "avgFps": 42.92, "minFps": 3.17, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:21:51	DEATH_RESTART n=37
+09:22:03	{ "t": 8.0, "arena": "neroberg", "avgFps": 58.63, "minFps": 38.48, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:22:08	DEATH_RESTART n=38
+09:22:14	{ "t": 3.0, "arena": "neroberg", "avgFps": 45.99, "minFps": 27.04, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:22:26	{ "t": 13.0, "arena": "neroberg", "avgFps": 40.76, "minFps": 3.10, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:22:26	DEATH_RESTART n=39
+09:22:38	{ "t": 8.0, "arena": "neroberg", "avgFps": 53.42, "minFps": 29.25, "aliveEnemies": 13, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:22:44	DEATH_RESTART n=40
+09:22:49	{ "t": 3.0, "arena": "neroberg", "avgFps": 42.46, "minFps": 28.38, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:23:01	{ "t": 13.0, "arena": "neroberg", "avgFps": 54.11, "minFps": 3.07, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:23:01	DEATH_RESTART n=41
+09:23:13	{ "t": 8.0, "arena": "neroberg", "avgFps": 34.35, "minFps": 27.48, "aliveEnemies": 12, "peakEnemies": 13, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:23:19	DEATH_RESTART n=42
+09:23:24	{ "t": 3.0, "arena": "neroberg", "avgFps": 50.77, "minFps": 52.97, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:23:36	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.96, "minFps": 3.09, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:23:36	DEATH_RESTART n=43
+09:23:48	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.37, "minFps": 24.81, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:23:53	DEATH_RESTART n=44
+09:23:59	{ "t": 3.0, "arena": "neroberg", "avgFps": 53.75, "minFps": 39.16, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:24:11	{ "t": 13.0, "arena": "neroberg", "avgFps": 38.35, "minFps": 3.14, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:24:11	DEATH_RESTART n=45
+09:24:23	{ "t": 8.0, "arena": "neroberg", "avgFps": 49.94, "minFps": 28.32, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:24:28	DEATH_RESTART n=46
+09:24:34	{ "t": 3.0, "arena": "neroberg", "avgFps": 34.58, "minFps": 28.84, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:24:46	{ "t": 13.0, "arena": "neroberg", "avgFps": 50.08, "minFps": 3.24, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:24:46	DEATH_RESTART n=47
+09:24:58	{ "t": 8.0, "arena": "neroberg", "avgFps": 41.15, "minFps": 28.08, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:25:03	DEATH_RESTART n=48
+09:25:09	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.74, "minFps": 55.69, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:25:21	{ "t": 13.0, "arena": "neroberg", "avgFps": 54.99, "minFps": 3.08, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:25:21	DEATH_RESTART n=49
+09:25:33	{ "t": 8.0, "arena": "neroberg", "avgFps": 51.43, "minFps": 28.19, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:25:38	DEATH_RESTART n=50
+09:25:44	{ "t": 3.0, "arena": "neroberg", "avgFps": 29.24, "minFps": 28.63, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:25:56	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.37, "minFps": 3.07, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:25:56	DEATH_RESTART n=51
+09:26:08	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.88, "minFps": 28.06, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:26:13	DEATH_RESTART n=52
+09:26:19	{ "t": 3.0, "arena": "neroberg", "avgFps": 39.62, "minFps": 37.79, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:26:31	{ "t": 13.0, "arena": "neroberg", "avgFps": 55.13, "minFps": 3.46, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:26:31	DEATH_RESTART n=53
+09:26:43	{ "t": 8.0, "arena": "neroberg", "avgFps": 54.80, "minFps": 29.28, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:26:48	DEATH_RESTART n=54
+09:26:54	{ "t": 3.0, "arena": "neroberg", "avgFps": 44.29, "minFps": 29.65, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:27:06	{ "t": 13.0, "arena": "neroberg", "avgFps": 52.89, "minFps": 3.39, "aliveEnemies": 0, "peakEnemies": 20, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:27:06	DEATH_RESTART n=55
+09:27:18	{ "t": 8.0, "arena": "neroberg", "avgFps": 31.18, "minFps": 27.24, "aliveEnemies": 12, "peakEnemies": 13, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:27:23	DEATH_RESTART n=56
+09:27:29	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.30, "minFps": 37.24, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:27:41	{ "t": 13.0, "arena": "neroberg", "avgFps": 55.13, "minFps": 3.78, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:27:41	DEATH_RESTART n=57
+09:27:53	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.48, "minFps": 24.18, "aliveEnemies": 13, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:27:58	DEATH_RESTART n=58
+09:28:04	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.30, "minFps": 28.56, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:28:16	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.97, "minFps": 3.19, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:28:16	DEATH_RESTART n=59
+09:28:28	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.26, "minFps": 28.37, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:28:33	DEATH_RESTART n=60
+09:28:39	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.85, "minFps": 54.10, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:28:50	{ "t": 13.0, "arena": "neroberg", "avgFps": 40.82, "minFps": 3.62, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:28:50	DEATH_RESTART n=61
+09:29:03	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.48, "minFps": 27.61, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:29:08	DEATH_RESTART n=62
+09:29:14	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.84, "minFps": 51.97, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:29:25	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.07, "minFps": 3.13, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:29:25	DEATH_RESTART n=63
+09:29:37	{ "t": 8.0, "arena": "neroberg", "avgFps": 58.46, "minFps": 35.93, "aliveEnemies": 13, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:29:43	DEATH_RESTART n=64
+09:29:48	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.31, "minFps": 28.06, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:30:00	{ "t": 13.0, "arena": "neroberg", "avgFps": 54.93, "minFps": 3.06, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:30:00	DEATH_RESTART n=65
+09:30:12	{ "t": 8.0, "arena": "neroberg", "avgFps": 58.54, "minFps": 33.09, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:30:17	DEATH_RESTART n=66
+09:30:23	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.20, "minFps": 27.46, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:30:35	{ "t": 13.0, "arena": "neroberg", "avgFps": 47.16, "minFps": 3.64, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:30:35	DEATH_RESTART n=67
+09:30:47	{ "t": 8.0, "arena": "neroberg", "avgFps": 31.45, "minFps": 28.19, "aliveEnemies": 12, "peakEnemies": 13, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:30:52	DEATH_RESTART n=68
+09:30:58	{ "t": 3.0, "arena": "neroberg", "avgFps": 40.30, "minFps": 54.55, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:31:10	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.42, "minFps": 3.64, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:31:10	DEATH_RESTART n=69
+09:31:22	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.57, "minFps": 27.54, "aliveEnemies": 13, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:31:27	DEATH_RESTART n=70
+09:31:33	{ "t": 3.0, "arena": "neroberg", "avgFps": 36.65, "minFps": 29.58, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:31:45	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.38, "minFps": 3.18, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:31:45	DEATH_RESTART n=71
+09:31:57	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.78, "minFps": 27.68, "aliveEnemies": 13, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:32:02	DEATH_RESTART n=72
+09:32:08	{ "t": 3.0, "arena": "neroberg", "avgFps": 56.27, "minFps": 44.01, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:32:19	{ "t": 13.0, "arena": "neroberg", "avgFps": 46.62, "minFps": 3.92, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:32:19	DEATH_RESTART n=73
+09:32:31	{ "t": 8.0, "arena": "neroberg", "avgFps": 56.85, "minFps": 28.72, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:32:36	DEATH_RESTART n=74
+09:32:42	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.68, "minFps": 28.73, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:32:54	{ "t": 13.0, "arena": "neroberg", "avgFps": 39.84, "minFps": 3.50, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:32:54	DEATH_RESTART n=75
+09:33:06	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.36, "minFps": 27.65, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:33:11	DEATH_RESTART n=76
+09:33:17	{ "t": 3.0, "arena": "neroberg", "avgFps": 53.43, "minFps": 32.23, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:33:28	{ "t": 13.0, "arena": "neroberg", "avgFps": 56.06, "minFps": 3.95, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:33:28	DEATH_RESTART n=77
+09:33:40	{ "t": 8.0, "arena": "neroberg", "avgFps": 57.72, "minFps": 29.72, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:33:45	DEATH_RESTART n=78
+09:33:50	{ "t": 3.0, "arena": "neroberg", "avgFps": 56.26, "minFps": 52.33, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:34:02	{ "t": 13.0, "arena": "neroberg", "avgFps": 35.85, "minFps": 3.68, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:34:02	DEATH_RESTART n=79
+09:34:14	{ "t": 8.0, "arena": "neroberg", "avgFps": 58.64, "minFps": 32.60, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:34:20	DEATH_RESTART n=80
+09:34:25	{ "t": 3.0, "arena": "neroberg", "avgFps": 44.20, "minFps": 28.57, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:34:37	{ "t": 13.0, "arena": "neroberg", "avgFps": 53.72, "minFps": 3.10, "aliveEnemies": 20, "peakEnemies": 20, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:34:37	DEATH_RESTART n=81
+09:34:50	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.39, "minFps": 27.81, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:34:55	DEATH_RESTART n=82
+09:35:00	{ "t": 3.0, "arena": "neroberg", "avgFps": 43.33, "minFps": 28.71, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:35:12	{ "t": 13.0, "arena": "neroberg", "avgFps": 51.09, "minFps": 3.25, "aliveEnemies": 0, "peakEnemies": 22, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:35:12	DEATH_RESTART n=83
+09:35:24	{ "t": 8.0, "arena": "neroberg", "avgFps": 50.68, "minFps": 27.54, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:35:29	DEATH_RESTART n=84
+09:35:34	{ "t": 3.0, "arena": "neroberg", "avgFps": 50.88, "minFps": 30.11, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:35:46	{ "t": 13.0, "arena": "neroberg", "avgFps": 37.97, "minFps": 3.53, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:35:46	DEATH_RESTART n=85
+09:35:58	{ "t": 8.0, "arena": "neroberg", "avgFps": 47.35, "minFps": 29.40, "aliveEnemies": 13, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:36:03	DEATH_RESTART n=86
+09:36:09	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.74, "minFps": 55.00, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:36:21	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.22, "minFps": 3.61, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:36:21	DEATH_RESTART n=87
+09:36:33	{ "t": 8.0, "arena": "neroberg", "avgFps": 56.54, "minFps": 28.72, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:36:38	DEATH_RESTART n=88
+09:36:44	{ "t": 3.0, "arena": "neroberg", "avgFps": 40.66, "minFps": 41.05, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:36:56	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.87, "minFps": 3.67, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:36:56	DEATH_RESTART n=89
+09:37:07	{ "t": 8.0, "arena": "neroberg", "avgFps": 58.67, "minFps": 29.83, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:37:12	DEATH_RESTART n=90
+09:37:18	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.86, "minFps": 28.00, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:37:30	{ "t": 13.0, "arena": "neroberg", "avgFps": 56.11, "minFps": 3.86, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:37:30	DEATH_RESTART n=91
+09:37:42	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.67, "minFps": 27.89, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:37:47	DEATH_RESTART n=92
+09:37:53	{ "t": 3.0, "arena": "neroberg", "avgFps": 40.15, "minFps": 36.24, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:38:04	{ "t": 13.0, "arena": "neroberg", "avgFps": 39.69, "minFps": 3.92, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:38:04	DEATH_RESTART n=93
+09:38:16	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.77, "minFps": 27.81, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:38:21	DEATH_RESTART n=94
+09:38:27	{ "t": 3.0, "arena": "neroberg", "avgFps": 30.51, "minFps": 26.25, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:38:38	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.77, "minFps": 3.29, "aliveEnemies": 0, "peakEnemies": 22, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:38:38	DEATH_RESTART n=95
+09:38:50	{ "t": 8.0, "arena": "neroberg", "avgFps": 54.83, "minFps": 28.44, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:38:55	DEATH_RESTART n=96
+09:39:00	{ "t": 3.0, "arena": "neroberg", "avgFps": 29.56, "minFps": 28.97, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:39:12	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.17, "minFps": 3.29, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:39:12	DEATH_RESTART n=97
+09:39:23	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.48, "minFps": 28.13, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:39:29	DEATH_RESTART n=98
+09:39:34	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.95, "minFps": 51.76, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:39:45	{ "t": 13.0, "arena": "neroberg", "avgFps": 55.97, "minFps": 3.89, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:39:45	DEATH_RESTART n=99
+09:39:57	{ "t": 8.0, "arena": "neroberg", "avgFps": 54.83, "minFps": 28.05, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:40:02	DEATH_RESTART n=100
+09:40:08	{ "t": 3.0, "arena": "neroberg", "avgFps": 44.47, "minFps": 29.70, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:40:19	{ "t": 13.0, "arena": "neroberg", "avgFps": 55.75, "minFps": 3.80, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:40:19	DEATH_RESTART n=101
+09:40:31	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.57, "minFps": 27.87, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:40:36	DEATH_RESTART n=102
+09:40:42	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.73, "minFps": 28.77, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:40:53	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.26, "minFps": 3.26, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:40:53	DEATH_RESTART n=103
+09:41:05	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.17, "minFps": 27.27, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:41:10	DEATH_RESTART n=104
+09:41:15	{ "t": 3.0, "arena": "neroberg", "avgFps": 41.31, "minFps": 54.53, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:41:27	{ "t": 13.0, "arena": "neroberg", "avgFps": 32.96, "minFps": 4.00, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:41:27	DEATH_RESTART n=105
+09:41:38	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.38, "minFps": 28.37, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:41:44	DEATH_RESTART n=106
+09:41:49	{ "t": 3.0, "arena": "neroberg", "avgFps": 42.89, "minFps": 28.69, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:42:00	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.47, "minFps": 3.30, "aliveEnemies": 0, "peakEnemies": 18, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:42:00	DEATH_RESTART n=107
+09:42:12	{ "t": 8.0, "arena": "neroberg", "avgFps": 58.06, "minFps": 29.29, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:42:17	DEATH_RESTART n=108
+09:42:23	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.57, "minFps": 40.29, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:42:34	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.73, "minFps": 3.90, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:42:34	DEATH_RESTART n=109
+09:42:46	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.37, "minFps": 27.63, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:42:51	DEATH_RESTART n=110
+09:42:57	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.54, "minFps": 28.60, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:43:08	{ "t": 13.0, "arena": "neroberg", "avgFps": 36.32, "minFps": 3.29, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:43:08	DEATH_RESTART n=111
+09:43:20	{ "t": 8.0, "arena": "neroberg", "avgFps": 33.18, "minFps": 27.69, "aliveEnemies": 12, "peakEnemies": 13, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:43:25	DEATH_RESTART n=112
+09:43:30	{ "t": 3.0, "arena": "neroberg", "avgFps": 55.39, "minFps": 37.46, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:43:42	{ "t": 13.0, "arena": "neroberg", "avgFps": 30.33, "minFps": 3.98, "aliveEnemies": 0, "peakEnemies": 16, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:43:42	DEATH_RESTART n=113
+09:43:53	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.96, "minFps": 27.69, "aliveEnemies": 12, "peakEnemies": 13, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:43:59	DEATH_RESTART n=114
+09:44:04	{ "t": 3.0, "arena": "neroberg", "avgFps": 28.82, "minFps": 28.23, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:44:16	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.97, "minFps": 3.30, "aliveEnemies": 0, "peakEnemies": 20, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:44:16	DEATH_RESTART n=115
+09:44:27	{ "t": 8.0, "arena": "neroberg", "avgFps": 36.82, "minFps": 27.98, "aliveEnemies": 12, "peakEnemies": 14, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:44:32	DEATH_RESTART n=116
+09:44:38	{ "t": 3.0, "arena": "neroberg", "avgFps": 37.96, "minFps": 29.70, "aliveEnemies": 5, "peakEnemies": 5, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:44:49	{ "t": 13.0, "arena": "neroberg", "avgFps": 29.57, "minFps": 3.25, "aliveEnemies": 0, "peakEnemies": 17, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:44:49	DEATH_RESTART n=117
+09:45:01	{ "t": 8.0, "arena": "neroberg", "avgFps": 30.47, "minFps": 27.23, "aliveEnemies": 12, "peakEnemies": 13, "projectiles": 0, "wave": 1, "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2", "cpu": "24117RK2CG", "gpu": "Adreno (TM) 750" }
+09:45:05	DRIVER_DONE deaths=117 game_shots=1

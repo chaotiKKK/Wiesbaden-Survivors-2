@@ -44,6 +44,9 @@ GAME_ACTIVITY = "com.epicgames.unreal.GameActivity"
 DEFAULT_VERSION = "1.1.54"
 DEFAULT_VERSION_CODE = "71"
 DEFAULT_APK = Path("Dist") / f"WiesbadenSurvivors2-{DEFAULT_VERSION}-Android-arm64.apk"
+PERF_JSON_PATH = (
+    "files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/WS2/Perf.json"
+)
 
 TRANSLATORS = ("libndk_translation.so", "libhoudini.so", "libberberis.so")
 
@@ -64,6 +67,10 @@ VERDICT_NOT_FOREGROUND = "ANDROID_ARM64_ACCEPTANCE_NOT_FOREGROUND"
 VERDICT_NOT_STABLE = "ANDROID_ARM64_ACCEPTANCE_NOT_STABLE"
 VERDICT_CRASH_DETECTED = "ANDROID_ARM64_ACCEPTANCE_CRASH_DETECTED"
 VERDICT_CRASH_CHECK_FAILED = "ANDROID_ARM64_ACCEPTANCE_CRASH_CHECK_FAILED"
+VERDICT_UPDATE_FAILED = "ANDROID_ARM64_ACCEPTANCE_UPDATE_FAILED"
+VERDICT_SOAK_FAILED = "ANDROID_ARM64_ACCEPTANCE_SOAK_FAILED"
+VERDICT_METRICS_FAILED = "ANDROID_ARM64_ACCEPTANCE_METRICS_FAILED"
+VERDICT_SCREENSHOT_FAILED = "ANDROID_ARM64_ACCEPTANCE_SCREENSHOT_FAILED"
 
 
 def now_utc() -> str:
@@ -255,10 +262,16 @@ def parse_package_info(text: str) -> dict:
     version = re.search(r"^\s*versionName=(\S+)", text, re.M)
     code = re.search(r"^\s*versionCode=(\d+)", text, re.M)
     abi = re.search(r"^\s*primaryCpuAbi=(\S+)", text, re.M)
+    first = re.search(r"^\s*firstInstallTime=(.+?)\s*$", text, re.M)
+    last = re.search(r"^\s*lastUpdateTime=(.+?)\s*$", text, re.M)
+    data_dir = re.search(r"^\s*dataDir=(\S+)", text, re.M)
     return {
         "version_name": version.group(1).strip() if version else None,
         "version_code": code.group(1) if code else None,
         "primary_cpu_abi": abi.group(1).strip() if abi else None,
+        "first_install_time": first.group(1).strip() if first else None,
+        "last_update_time": last.group(1).strip() if last else None,
+        "data_dir": data_dir.group(1).strip() if data_dir else None,
     }
 
 
@@ -323,29 +336,559 @@ def find_crash_hits(log_text: str, package: str, pid: str | None) -> list[str]:
             seen.add(cleaned)
             hits.append(cleaned)
 
+    # A bare "died" after the package name is not a crash: Xiaomi's SmartPower
+    # logs process state transitions such as "<pkg>/10681(0): died->visible".
+    # Only process death/crash statements count.
     direct_patterns = (
         re.compile(rf"\bANR in\s+{re.escape(package)}\b"),
-        re.compile(rf"\bProcess:\s*{re.escape(package)}\b"),
+        re.compile(rf"(?<![A-Za-z])Process:\s*{re.escape(package)}\b"),
         re.compile(rf"Force finishing activity .*{re.escape(package)}"),
-        re.compile(rf"{re.escape(package)}.*\b(?:has died|died|crash(?:ed)?)\b", re.I),
+        re.compile(rf"\bProcess\s+{re.escape(package)}\b.*\b(?:has died|died|crashed)\b", re.I),
+        re.compile(rf"{re.escape(package)}.*\b(?:has died|app crash|crash(?:ed)?)\b", re.I),
         re.compile(rf"\bFATAL EXCEPTION\b.*{re.escape(package)}"),
     )
+    tombstone_marker = re.compile(rf">>>\s*{re.escape(package)}\s*<<<")
+    owner_process = re.compile(r"(?<![A-Za-z])Process:\s*([A-Za-z0-9_.]+)")
+    owner_anr = re.compile(r"\bANR in\s+([A-Za-z0-9_.]+)")
+    header_pattern = re.compile(
+        r"FATAL EXCEPTION|\bANR in\b|(?<![A-Za-z])Process:\s|Force finishing activity"
+    )
     for index, line in enumerate(lines):
+        if tombstone_marker.search(line):
+            # Native crash tombstone: "pid: ..., >>> <pkg> <<<" plus the
+            # preceding "Fatal signal ..." line.
+            add(line)
+            for back in range(max(0, index - 12), index):
+                if "Fatal signal" in lines[back]:
+                    add(lines[back])
+            continue
         if any(pattern.search(line) for pattern in direct_patterns):
             add(line)
             continue
-        if (
-            "FATAL EXCEPTION" in line
-            or "ANR in" in line
-            or "Process: " in line
-            or "Force finishing activity" in line
-        ):
-            start = max(0, index - 8)
-            end = min(len(lines), index + 25)
-            block = "\n".join(lines[start:end])
-            if package in block or (pid and f"PID: {pid}" in block):
+        # A crash header "Process: <pkg>" only counts with a word boundary in
+        # front; ActivityManager's "Slow operation ... startProcess:" warnings
+        # are not crash headers.
+        if not header_pattern.search(line):
+            continue
+        header_anr = owner_anr.search(line)
+        header_proc = owner_process.search(line)
+        if header_anr and header_anr.group(1) != package:
+            continue
+        if header_proc and header_proc.group(1) != package:
+            continue
+        start = max(0, index - 8)
+        end = min(len(lines), index + 25)
+        block_lines = lines[start:end]
+        owners = set()
+        for item in block_lines:
+            match = owner_process.search(item)
+            if match:
+                owners.add(match.group(1))
+        if owners:
+            # A crash block with an explicit "Process: <pkg>" belongs to that
+            # package only; another app's crash nearby is not ours.
+            if package in owners:
                 add(line)
+            continue
+        block = "\n".join(block_lines)
+        if package in block or (pid and f"PID: {pid}" in block):
+            add(line)
     return hits[:25]
+
+
+def parse_meminfo(text: str) -> dict:
+    pss = re.search(r"(?mi)^\s*TOTAL PSS:\s*(\d+)", text)
+    if not pss:
+        pss = re.search(r"(?mi)^\s*TOTAL:\s*(\d+)\b", text)
+    if not pss:
+        pss = re.search(r"(?mi)^\s*TOTAL\s+(\d+)\s+", text)
+    rss = re.search(r"(?i)TOTAL RSS:\s*(\d+)", text)
+    return {
+        "pss_kb": int(pss.group(1)) if pss else None,
+        "rss_kb": int(rss.group(1)) if rss else None,
+    }
+
+
+def parse_battery(text: str) -> dict:
+    temperature = re.search(r"(?mi)^\s*temperature:\s*(-?\d+)", text)
+    level = re.search(r"(?mi)^\s*level:\s*(\d+)", text)
+    return {
+        "temperature_c": round(int(temperature.group(1)) / 10.0, 1) if temperature else None,
+        "level": int(level.group(1)) if level else None,
+    }
+
+
+def parse_thermal(text: str) -> dict:
+    status = re.search(r"(?i)Thermal Status:\s*(\d+)", text) or re.search(r"(?i)mStatus=(\d+)", text)
+    values = []
+    for match in re.finditer(r"(?i)mValue=(-?\d+(?:\.\d+)?)", text):
+        values.append(float(match.group(1)))
+    return {
+        "status": int(status.group(1)) if status else None,
+        "values": values[:16],
+    }
+
+
+def parse_gfxinfo(text: str) -> dict:
+    frames = re.search(r"(?i)Total frames rendered:\s*(\d+)", text)
+    janky = re.search(r"(?i)Janky frames:\s*(\d+)", text)
+    return {
+        "frames": int(frames.group(1)) if frames else None,
+        "janky_frames": int(janky.group(1)) if janky else None,
+    }
+
+
+def parse_logcat_fps(text: str) -> float | None:
+    for pattern in (
+        r"WS2 PERF\b[^\n]*?\bavg=(\d+(?:\.\d+)?)fps",
+        r"\bavg=(\d+(?:\.\d+)?)fps",
+        r"\bfps\s*[=:]\s*(\d+(?:\.\d+)?)",
+    ):
+        matches = re.findall(pattern, text, re.I)
+        if matches:
+            return float(matches[-1])
+    return None
+
+
+def parse_perf_json(text: str) -> dict | None:
+    """Read average FPS and run time from the game's Saved/WS2/Perf.json."""
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    value = data.get("avgFps")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    run_time = data.get("t")
+    if isinstance(run_time, bool) or not isinstance(run_time, (int, float)):
+        run_time = None
+    else:
+        run_time = float(run_time)
+    return {"avg_fps": float(value), "t": run_time}
+
+
+def collect_metrics(adb: Path, serial: str, shell_fn=None) -> dict:
+    """Read FPS, thermal/battery and memory values through adb/dumpsys/logcat.
+
+    Shipping builds do not write ``WS2 PERF`` to logcat and ``dumpsys gfxinfo``
+    only counts HWUI frames, not the Unreal surface. The game's own
+    ``Saved/WS2/Perf.json`` (written every few seconds by ``LogPerformance``) is
+    therefore read through ``run-as`` as an additional FPS source when the app
+    is debuggable. ``gfx_frames``/``janky_frames`` are informational only and
+    never serve as FPS.
+    """
+    shell_cmd = shell_fn or shell
+    errors: list[str] = []
+
+    def query(command: str, timeout: int = 30) -> str:
+        result = shell_cmd(adb, serial, command, timeout=timeout)
+        if result is None or result.returncode != 0:
+            errors.append(f"{command} failed")
+            return ""
+        return result.stdout or ""
+
+    def optional_query(command: str, timeout: int = 20) -> str:
+        result = shell_cmd(adb, serial, command, timeout=timeout)
+        if result is None or result.returncode != 0:
+            return ""
+        return result.stdout or ""
+
+    memory = parse_meminfo(query(f"dumpsys meminfo {PACKAGE}", 30))
+    battery = parse_battery(query("dumpsys battery", 20))
+    thermal = parse_thermal(query("dumpsys thermalservice", 20))
+    gfx = parse_gfxinfo(query(f"dumpsys gfxinfo {PACKAGE}", 30))
+    logcat_fps = parse_logcat_fps(query("logcat -d -v brief -t 1000", 30))
+    perf = parse_perf_json(optional_query(f"run-as {PACKAGE} cat {PERF_JSON_PATH}"))
+    perf_fps = perf["avg_fps"] if perf else None
+    perf_t = perf["t"] if perf else None
+    if logcat_fps is not None:
+        fps, fps_source = logcat_fps, "logcat"
+    elif perf_fps is not None:
+        fps, fps_source = perf_fps, "perf_json"
+    else:
+        fps, fps_source = None, None
+    return {
+        "pss_kb": memory["pss_kb"],
+        "rss_kb": memory["rss_kb"],
+        "battery_temp_c": battery["temperature_c"],
+        "battery_level": battery["level"],
+        "thermal_status": thermal["status"],
+        "thermal_values_c": thermal["values"],
+        "gfx_frames": gfx["frames"],
+        "janky_frames": gfx["janky_frames"],
+        "logcat_fps": logcat_fps,
+        "perf_json_fps": perf_fps,
+        "perf_json_t": perf_t,
+        "fps": fps,
+        "fps_source": fps_source,
+        "errors": errors,
+    }
+
+
+def run_bytes(cmd: list[str], timeout: int = 60):
+    try:
+        return subprocess.run(
+            cmd,
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def capture_screenshots(
+    adb: Path,
+    serial: str,
+    out_dir: str | Path,
+    count: int = 1,
+    interval: float = 1.0,
+    sleep_fn=None,
+    capture_fn=None,
+) -> dict:
+    """Capture PNG screenshots with ``adb exec-out screencap -p``."""
+    sleep = sleep_fn or time.sleep
+    capture = capture_fn or run_bytes
+    directory = Path(out_dir)
+    files: list[str] = []
+    errors: list[str] = []
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        return {
+            "ok": False,
+            "dir": str(directory),
+            "count": int(count),
+            "files": files,
+            "errors": [f"cannot create screenshot directory: {error}"],
+        }
+    for index in range(max(1, int(count))):
+        if index > 0 and interval > 0:
+            sleep(float(interval))
+        result = capture(
+            [str(adb), "-s", serial, "exec-out", "screencap", "-p"],
+            timeout=60,
+        )
+        if result is None:
+            errors.append(f"screenshot {index + 1}: adb exec-out screencap failed")
+            continue
+        if result.returncode != 0:
+            errors.append(f"screenshot {index + 1}: screencap exit code {result.returncode}")
+            continue
+        data = result.stdout
+        if isinstance(data, str):
+            data = data.encode("utf-8", "replace")
+        if not isinstance(data, (bytes, bytearray)) or len(data) < 100 or not bytes(data).startswith(b"\x89PNG\r\n\x1a\n"):
+            errors.append(f"screenshot {index + 1}: output is not a PNG image")
+            continue
+        target = directory / f"ws2-{index + 1:02d}.png"
+        target.write_bytes(bytes(data))
+        files.append(str(target))
+    return {
+        "ok": not errors,
+        "dir": str(directory),
+        "count": int(count),
+        "files": files,
+        "errors": errors,
+    }
+
+
+def adb_install(
+    adb: Path,
+    serial: str,
+    apk_path: str | Path,
+    *,
+    allow_downgrade: bool = False,
+    runner=None,
+    timeout: int = 240,
+):
+    command = [str(adb), "-s", serial, "install", "-r"]
+    if allow_downgrade:
+        command.append("-d")
+    command.append(str(apk_path))
+    execute = runner or run
+    return execute(command, timeout=timeout)
+
+
+def _command_output(result) -> str:
+    if result is None:
+        return ""
+    return ((result.stdout or "") + (result.stderr or "")).strip()
+
+
+def perform_update(
+    adb: Path,
+    serial: str,
+    old_apk: str | Path,
+    new_apk: str | Path,
+    expected_version: str,
+    expected_version_code: str,
+    aapt2: str | None,
+    shell_fn=None,
+    runner=None,
+) -> dict:
+    """Install an old APK, install the new APK over it and verify preserved data."""
+    shell_cmd = shell_fn or shell
+    result: dict = {
+        "ok": False,
+        "old_apk": str(old_apk),
+        "new_apk": str(new_apk),
+        "steps": {},
+        "errors": [],
+        "data_preserved": False,
+    }
+    old_identity = apk_identity(Path(old_apk), aapt2)
+    result["old_identity"] = old_identity
+    if not old_identity.get("ok"):
+        result["errors"].append(
+            f"old APK identity failed: {old_identity.get('error', 'unknown error')}")
+        return result
+    old_version = str(old_identity.get("version_name"))
+    old_code = str(old_identity.get("version_code"))
+    result.update(
+        old_version_name=old_version,
+        old_version_code=old_code,
+        new_version_name=str(expected_version),
+        new_version_code=str(expected_version_code),
+    )
+    if old_version == str(expected_version) and old_code == str(expected_version_code):
+        result["errors"].append("old APK has the same version as the new APK")
+        return result
+
+    install_old = adb_install(adb, serial, old_apk, allow_downgrade=True,
+                              runner=runner, timeout=240)
+    old_output = _command_output(install_old)
+    result["steps"]["install_old"] = {
+        "returncode": None if install_old is None else install_old.returncode,
+        "output": old_output,
+    }
+    if install_old is None or install_old.returncode != 0 or "success" not in old_output.lower():
+        code = None if install_old is None else install_old.returncode
+        result["errors"].append(
+            f"old version install failed (returncode={code}): {old_output[:300] or 'no output'}")
+        return result
+
+    old_package = shell_cmd(adb, serial, f"dumpsys package {PACKAGE}", timeout=30)
+    old_info = (parse_package_info(old_package.stdout or "")
+                if old_package is not None and old_package.returncode == 0 else {})
+    result["installed_old"] = old_info
+    if str(old_info.get("version_name")) != old_version or str(old_info.get("version_code")) != old_code:
+        result["errors"].append("old version was not installed before the update")
+        return result
+    first_before = old_info.get("first_install_time")
+    data_dir_before = old_info.get("data_dir")
+    if not first_before:
+        result["errors"].append(
+            "old package firstInstallTime is missing; data preservation cannot be verified")
+        return result
+    if not data_dir_before:
+        result["errors"].append(
+            "old package dataDir is missing; data preservation cannot be verified")
+        return result
+
+    install_new = adb_install(adb, serial, new_apk, allow_downgrade=False,
+                              runner=runner, timeout=240)
+    new_output = _command_output(install_new)
+    result["steps"]["install_new"] = {
+        "returncode": None if install_new is None else install_new.returncode,
+        "output": new_output,
+    }
+    if install_new is None or install_new.returncode != 0 or "success" not in new_output.lower():
+        code = None if install_new is None else install_new.returncode
+        result["errors"].append(
+            f"new version install over old version failed (returncode={code}): {new_output[:300] or 'no output'}")
+        return result
+
+    new_package = shell_cmd(adb, serial, f"dumpsys package {PACKAGE}", timeout=30)
+    new_info = (parse_package_info(new_package.stdout or "")
+                if new_package is not None and new_package.returncode == 0 else {})
+    result["installed_new"] = new_info
+    if str(new_info.get("version_name")) != str(expected_version) or str(new_info.get("version_code")) != str(expected_version_code):
+        result["errors"].append(
+            "updated package version "
+            f"{new_info.get('version_name')} ({new_info.get('version_code')}) does not match expected "
+            f"{expected_version} ({expected_version_code})")
+        return result
+    first_after = new_info.get("first_install_time")
+    data_dir_after = new_info.get("data_dir")
+    result["first_install_time_before"] = first_before
+    result["first_install_time_after"] = first_after
+    result["data_dir_before"] = data_dir_before
+    result["data_dir_after"] = data_dir_after
+    result["data_preserved"] = bool(
+        first_after and first_after == first_before
+        and data_dir_after and data_dir_after == data_dir_before)
+    if not result["data_preserved"]:
+        if not first_after:
+            result["errors"].append(
+                "updated package firstInstallTime is missing; data preservation not verified")
+        elif first_after != first_before:
+            result["errors"].append(
+                "app data was not preserved: firstInstallTime changed from "
+                f"{first_before} to {first_after}")
+        elif not data_dir_after:
+            result["errors"].append(
+                "updated package dataDir is missing; data preservation not verified")
+        else:
+            result["errors"].append(
+                "app data was not preserved: dataDir changed from "
+                f"{data_dir_before} to {data_dir_after}")
+        return result
+    result["ok"] = True
+    return result
+
+
+def foreground_sample(adb: Path, serial: str, shell_fn=None) -> dict:
+    shell_cmd = shell_fn or shell
+    fg_result = shell_cmd(adb, serial, "dumpsys activity activities", timeout=30)
+    pid_result = shell_cmd(adb, serial, f"pidof {PACKAGE}", timeout=15)
+    error = None
+    activity = None
+    pid = None
+    if fg_result is None or fg_result.returncode != 0:
+        error = "dumpsys activity activities failed"
+    else:
+        activity = parse_foreground(fg_result.stdout or "")
+    if pid_result is None:
+        error = error or "pidof command failed"
+    elif pid_result.returncode not in (0, 1):
+        error = error or "pidof command failed"
+    elif pid_result.returncode == 0:
+        pid = parse_pid(pid_result.stdout or "")
+    return {
+        "activity": activity,
+        "foreground": bool(activity and activity.startswith(PACKAGE + "/")),
+        "pid": pid,
+        "error": error,
+    }
+
+
+def run_soak(
+    adb: Path,
+    serial: str,
+    duration_seconds: float,
+    poll_interval: float = 2.0,
+    metrics_interval: float = 5.0,
+    expected_pid: str | None = None,
+    sleep_fn=None,
+    shell_fn=None,
+) -> dict:
+    """Run the app for a defined time and collect stability plus metrics."""
+    sleep = sleep_fn or time.sleep
+    shell_cmd = shell_fn or shell
+    interval = max(0.1, float(poll_interval))
+    duration = max(0.0, float(duration_seconds))
+    polls = max(1, int(math.ceil(duration / interval)))
+    metrics_every = max(1, int(math.ceil(max(0.1, float(metrics_interval)) / interval)))
+    stable_pid = expected_pid
+    samples: list[dict] = []
+    metric_samples: list[dict] = []
+    query_errors: list[str] = []
+    foreground_lost = False
+    pid_changed = False
+    previous_perf_t: float | None = None
+    started = time.monotonic()
+
+    for index in range(polls):
+        if index > 0:
+            sleep(interval)
+        core = foreground_sample(adb, serial, shell_fn=shell_cmd)
+        if core["error"]:
+            query_errors.append(core["error"])
+        sample = {
+            "at_seconds": round(time.monotonic() - started, 2),
+            **core,
+        }
+        samples.append(sample)
+        if not (sample["foreground"] and sample["pid"]):
+            foreground_lost = True
+        if stable_pid is None and sample["pid"]:
+            stable_pid = sample["pid"]
+        if sample["pid"] and stable_pid and sample["pid"] != stable_pid:
+            pid_changed = True
+        if index % metrics_every == 0 or index == polls - 1:
+            metrics = collect_metrics(adb, serial, shell_fn=shell_cmd)
+            metrics["at_seconds"] = round(time.monotonic() - started, 2)
+            if metrics.get("fps_source") == "perf_json":
+                perf_t = metrics.get("perf_json_t")
+                if perf_t is None or previous_perf_t is None or perf_t == previous_perf_t:
+                    # Trust a Perf.json value only after the file's run time has
+                    # changed between two samples. A first or repeated value can
+                    # be a stale file from an earlier run or a frozen app.
+                    metrics["fps"] = None
+                    metrics["fps_source"] = None
+                if perf_t is not None:
+                    previous_perf_t = perf_t
+            if metrics.get("fps") is not None:
+                metrics["fps_source"] = metrics.get("fps_source") or "logcat"
+            # HWUI frames from dumpsys gfxinfo are informational only; they
+            # are not a game frame rate and never fill the FPS gate.
+            metric_samples.append(metrics)
+
+    log_result = shell_cmd(adb, serial, "logcat -d -v threadtime", timeout=90)
+    crash_buffer_result = shell_cmd(adb, serial, "logcat -d -b crash -v threadtime", timeout=30)
+    if log_result is None or log_result.returncode != 0:
+        query_errors.append("soak logcat -d failed")
+        crash_hits: list[str] = []
+        logcat_included = False
+    else:
+        log_parts = [log_result.stdout or ""]
+        if crash_buffer_result is not None and crash_buffer_result.returncode == 0:
+            log_parts.append(crash_buffer_result.stdout or "")
+        crash_hits = find_crash_hits("\n".join(log_parts), PACKAGE, stable_pid)
+        logcat_included = True
+
+    fps_values = [float(m["fps"]) for m in metric_samples if m.get("fps") is not None]
+    pss_values = [int(m["pss_kb"]) for m in metric_samples if m.get("pss_kb") is not None]
+    temp_values = [float(m["battery_temp_c"]) for m in metric_samples
+                   if m.get("battery_temp_c") is not None]
+    thermal_values: list[float] = []
+    thermal_statuses: list[int] = []
+    for item in metric_samples:
+        if item.get("thermal_status") is not None:
+            thermal_statuses.append(int(item["thermal_status"]))
+        thermal_values.extend(float(value) for value in (item.get("thermal_values_c") or []))
+    missing_metrics: list[str] = []
+    if not pss_values:
+        missing_metrics.append("memory")
+    if not temp_values and not thermal_values and not thermal_statuses:
+        missing_metrics.append("thermal")
+    if not fps_values:
+        missing_metrics.append("fps")
+
+    return {
+        "planned_seconds": duration,
+        "elapsed_seconds": round(time.monotonic() - started, 2),
+        "polls": polls,
+        "metrics_polls": len(metric_samples),
+        "samples": samples,
+        "metric_samples": metric_samples,
+        "foreground_lost": foreground_lost,
+        "pid_changed": pid_changed,
+        "query_errors": query_errors,
+        "crash_hits": crash_hits,
+        "logcat_included": logcat_included,
+        "crash_buffer_included": bool(crash_buffer_result is not None
+                                      and crash_buffer_result.returncode == 0),
+        "missing_metrics": missing_metrics,
+        "metric_query_errors": sorted({error for item in metric_samples
+                                       for error in item.get("errors", [])}),
+        "metrics": {
+            "samples": len(metric_samples),
+            "fps_min": min(fps_values) if fps_values else None,
+            "fps_max": max(fps_values) if fps_values else None,
+            "fps_avg": round(sum(fps_values) / len(fps_values), 1) if fps_values else None,
+            "pss_kb_min": min(pss_values) if pss_values else None,
+            "pss_kb_max": max(pss_values) if pss_values else None,
+            "battery_temp_c_min": min(temp_values) if temp_values else None,
+            "battery_temp_c_max": max(temp_values) if temp_values else None,
+            "thermal_status_max": max(thermal_statuses) if thermal_statuses else None,
+            "thermal_values_c": thermal_values,
+            "missing": missing_metrics,
+        },
+    }
 
 
 def observe_foreground(
@@ -366,30 +909,10 @@ def observe_foreground(
     started = time.monotonic()
 
     def poll_once() -> dict:
-        fg_result = shell(adb, serial, "dumpsys activity activities", timeout=30)
-        pid_result = shell(adb, serial, f"pidof {PACKAGE}", timeout=15)
-        error = None
-        activity = None
-        pid = None
-        if fg_result is None or fg_result.returncode != 0:
-            error = "dumpsys activity activities failed"
-        else:
-            activity = parse_foreground(fg_result.stdout)
-        if pid_result is None:
-            error = error or "pidof command failed"
-        elif pid_result.returncode not in (0, 1):
-            error = error or "pidof command failed"
-        elif pid_result.returncode == 0:
-            pid = parse_pid(pid_result.stdout)
-        if error:
-            query_errors.append(error)
-        return {
-            "at_seconds": round(time.monotonic() - started, 2),
-            "activity": activity,
-            "foreground": bool(activity and activity.startswith(PACKAGE + "/")),
-            "pid": pid,
-            "error": error,
-        }
+        core = foreground_sample(adb, serial)
+        if core["error"]:
+            query_errors.append(core["error"])
+        return {"at_seconds": round(time.monotonic() - started, 2), **core}
 
     first_foreground_index: int | None = None
     for index in range(start_polls):
@@ -457,8 +980,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Android ARM64 acceptance gate: physical device, installed versionName/versionCode, "
-            "installed APK sha256, real cold app start, foreground stability and crash/ANR window. "
-            "Stops the app first (am force-stop) before clearing logcat and starting it again."
+            "installed APK sha256, real cold app start, foreground stability and crash/ANR window, "
+            "optional update flow, defined-duration soak with FPS/thermal/memory metrics and "
+            "screenshots. Stops the app first (am force-stop) before clearing logcat and starting it again."
         )
     )
     parser.add_argument("--adb", help="path to adb (default: PATH, ADB, ANDROID_HOME)")
@@ -473,6 +997,18 @@ def main() -> int:
     parser.add_argument("--poll-interval", type=float, default=2.0, help="foreground/pid poll interval in seconds (default: 2)")
     parser.add_argument("--start-timeout", type=float, default=10.0, help="seconds to wait for the app to reach the foreground (default: 10)")
     parser.add_argument("--logcat-out", default=None, help="optional path to save the inspected logcat output")
+    parser.add_argument("--update-from-apk", default=None, metavar="OLD_APK",
+                        help="install this older APK first, then install the new --apk over it and verify version upgrade plus preserved firstInstallTime/data")
+    parser.add_argument("--duration-seconds", type=float, default=0.0,
+                        help="sustained run duration in seconds after the cold start (0 disables; default 0)")
+    parser.add_argument("--metrics-interval", type=float, default=5.0,
+                        help="FPS/thermal/memory sample interval during the sustained run in seconds (default 5)")
+    parser.add_argument("--screenshot-dir", default=None,
+                        help="capture PNG screenshots into this directory after the app reaches the foreground")
+    parser.add_argument("--screenshot-count", type=int, default=1,
+                        help="number of screenshots to capture (default 1)")
+    parser.add_argument("--screenshot-interval", type=float, default=1.0,
+                        help="seconds between screenshots (default 1)")
     parser.add_argument("--json", help="write the full machine-readable report to this path")
     args = parser.parse_args()
 
@@ -539,6 +1075,16 @@ def main() -> int:
     expected_version = args.expected_version or DEFAULT_VERSION
     expected_version_code = args.expected_version_code or DEFAULT_VERSION_CODE
     expected_sha256 = args.expected_sha256.lower() if args.expected_sha256 else None
+    if args.update_from_apk and apk_skipped:
+        message = "--update-from-apk requires a local --apk (not 'none')"
+        report["errors"].append(message)
+        report["checks"]["update"] = False
+        print(f"FAIL update: {message}")
+        return finalize(report, args.json, VERDICT_APK_FAILED, 1)
+    if args.screenshot_dir and args.screenshot_count < 1:
+        fail("--screenshot-count must be at least 1")
+    if args.duration_seconds < 0:
+        fail("--duration-seconds must not be negative")
 
     if apk_skipped:
         report["apk"] = {"path": "none", "skipped": True, "ok": True}
@@ -630,6 +1176,32 @@ def main() -> int:
     serial = target["serial"]
     report["target"] = target
     print(f"INFO target: using physical ARM64 device {serial}")
+
+    if args.update_from_apk:
+        new_apk_path = Path(args.apk) if args.apk else DEFAULT_APK
+        update = perform_update(
+            adb,
+            serial,
+            Path(args.update_from_apk),
+            new_apk_path,
+            expected_version,
+            expected_version_code,
+            find_aapt2(args.aapt2),
+        )
+        report["update"] = update
+        if not update.get("ok"):
+            detail = "; ".join(update.get("errors") or ["unknown error"])
+            message = f"update flow failed: {detail}"
+            report["errors"].append(message)
+            report["checks"]["update"] = False
+            print(f"FAIL update: {message}")
+            return finalize(report, args.json, VERDICT_UPDATE_FAILED, 1)
+        report["checks"]["update"] = True
+        print(
+            f"PASS update: {update.get('old_version_name')} ({update.get('old_version_code')}) "
+            f"-> {update.get('new_version_name')} ({update.get('new_version_code')}), "
+            f"data preserved (firstInstallTime={update.get('first_install_time_after')})"
+        )
 
     package_result = shell(adb, serial, f"dumpsys package {PACKAGE}", timeout=30)
     if package_result is None or package_result.returncode != 0:
@@ -852,6 +1424,77 @@ def main() -> int:
         f"PASS crash-check: no FATAL EXCEPTION/ANR for {PACKAGE} in "
         f"{foreground.get('observed_seconds')}s observation window"
     )
+
+    if args.screenshot_dir:
+        screenshots = capture_screenshots(
+            adb,
+            serial,
+            args.screenshot_dir,
+            count=args.screenshot_count,
+            interval=args.screenshot_interval,
+        )
+        report["screenshots"] = screenshots
+        report["checks"]["screenshots"] = bool(screenshots.get("ok"))
+        if not screenshots.get("ok"):
+            detail = "; ".join(screenshots.get("errors") or ["unknown error"])
+            message = f"screenshot capture failed: {detail}"
+            report["errors"].append(message)
+            print(f"FAIL screenshots: {message}")
+            return finalize(report, args.json, VERDICT_SCREENSHOT_FAILED, 1)
+        print(
+            f"PASS screenshots: {len(screenshots.get('files', []))} file(s) "
+            f"in {screenshots.get('dir')}"
+        )
+
+    if args.duration_seconds > 0:
+        soak = run_soak(
+            adb,
+            serial,
+            duration_seconds=args.duration_seconds,
+            poll_interval=args.poll_interval,
+            metrics_interval=args.metrics_interval,
+            expected_pid=foreground.get("stable_pid"),
+        )
+        report["soak"] = soak
+        report["checks"]["soak"] = not (
+            soak.get("query_errors") or soak.get("foreground_lost") or soak.get("pid_changed")
+        )
+        report["checks"]["soak_metrics"] = not soak.get("missing_metrics")
+        report["checks"]["soak_crash"] = not soak.get("crash_hits")
+        if soak.get("query_errors"):
+            message = "soak query failed: " + "; ".join(sorted(set(soak["query_errors"])))
+            report["errors"].append(message)
+            print(f"FAIL soak: {message}")
+            return finalize(report, args.json, VERDICT_DEVICE_QUERY_FAILED, 1)
+        if soak.get("foreground_lost") or soak.get("pid_changed"):
+            reasons = []
+            if soak.get("foreground_lost"):
+                reasons.append("app left the foreground during the sustained run")
+            if soak.get("pid_changed"):
+                reasons.append("app process PID changed during the sustained run")
+            message = "; ".join(reasons)
+            report["errors"].append(message)
+            print(f"FAIL soak: {message}")
+            return finalize(report, args.json, VERDICT_SOAK_FAILED, 1)
+        if soak.get("crash_hits"):
+            message = f"{len(soak['crash_hits'])} crash/ANR indicator(s) found during sustained run"
+            report["errors"].append(message)
+            print(f"FAIL soak-crash: {message}: {soak['crash_hits'][:3]}")
+            return finalize(report, args.json, VERDICT_CRASH_DETECTED, 1)
+        if soak.get("missing_metrics"):
+            message = "missing measurements during sustained run: " + ", ".join(soak["missing_metrics"])
+            report["errors"].append(message)
+            print(f"FAIL soak-metrics: {message}")
+            return finalize(report, args.json, VERDICT_METRICS_FAILED, 1)
+        metrics = soak.get("metrics", {})
+        print(
+            f"PASS soak: planned={soak.get('planned_seconds')}s elapsed={soak.get('elapsed_seconds')}s "
+            f"polls={soak.get('polls')} metrics_polls={soak.get('metrics_polls')} "
+            f"fps_avg={metrics.get('fps_avg')} fps_min={metrics.get('fps_min')} "
+            f"pss_kb={metrics.get('pss_kb_min')}..{metrics.get('pss_kb_max')} "
+            f"thermal_status_max={metrics.get('thermal_status_max')} "
+            f"battery_temp_c={metrics.get('battery_temp_c_min')}..{metrics.get('battery_temp_c_max')}"
+        )
 
     if not expected_sha256 or not report["checks"].get("installed_hash"):
         message = (

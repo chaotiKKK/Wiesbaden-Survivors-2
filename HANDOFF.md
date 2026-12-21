@@ -74,10 +74,89 @@ unabhängige Nachprüfung `python Tools/release_all.py --version 1.1.54
 `50632739265` wurde abgebrochen; `Python-Tests` auf `9bd26ad` ist grün (Lauf
 `50632737401`).
 
-Offen bleiben die geräteabhängigen Punkte (LAN mit zwei echten Geräten,
-Telefon-Leistung/Wärme, echtes In-App-Update am Gerät, hörbare Abnahme,
-Sichtprüfung der 1.1.54-APK), die manuelle Spielprüfung der Boss-Balance und
-die Keystore-Sicherung.
+Nachtrag 21. Dezember 2026 (Abend, Branch): **Rang 9 am physischen
+Poco-Telefon extern abgenommen.** Frischer Android-Shipping-Build des
+Branch-Arbeitsstands (`C:/WS2-Android-1.1.54-rank9/WiesbadenSurvivors2-Android-arm64.apk`,
+262.072.635 Bytes, SHA-256 `766baa12…2167`, `DOWNLOAD_SIZE_OK` bei 285 MB;
+Shipping-Guard-Fehler in `WS2Hud.h`/`WS2Hud.cpp`/`WS2ReleaseUiProof.cpp`
+vorher behoben) auf `f030379a` (Poco F7 Pro, Android 17/API 37): Update-Test
+1.1.53 (70) → 1.1.54 (71) per `adb install -r -d`/`-r` mit erhaltenen Daten
+(`firstInstallTime` unverändert, gleiche `dataDir`, Solo-Spielstände
+bytegleich, Titel-Ladehinweis `Welle 5 · Leonidas · NEROBERG-ARENA`
+erhalten), Kaltstart `Status: ok` (`TotalTime: 611` ms), 30-min-Dauerlauf
+(1800 s geplant, 2036,7 s, 900 Vordergrund-/PID-Proben, 181 Messproben): kein
+Vordergrundverlust, kein PID-Wechsel, 0 Crash/ANR, PSS 516.397–606.259 kB,
+Akkutemperatur 36,4–37,4 °C, Thermalstatus 0 in allen Proben. FPS aus
+`Saved/WS2/Perf.json` (Shipping loggt kein `WS2 PERF`, `gfxinfo` zählt nur
+HWUI-Frames): 181 Proben, min 28,08 (Rundendurchschnitt nach Neustart), max
+61,43, Mittel 48,3, Median 54,7; die 49 Perf-Proben vor dem Automatik-Start
+(06:52:31–07:00:37; erster Lauf ab 06:50:38 samt Niederlagen-Karte, ein
+manueller Neustart) lagen bei 59,86–61,32 fps (Mittel 60,06); ab 07:00:37
+steuerte eine Automatik (Feuern, Joystick, `Erneut spielen`) die Partie und
+protokollierte bis 07:26:11 94 kurze Neustarts, die jeweils in Welle 1
+endeten. `Tools/check_android_arm64_device.py` liest `Perf.json` dafür per
+`run-as` und wertet Xiaomis `SmartPower`-Zeile `died->visible` nicht mehr als
+Crash (der erste Versuch war ein Fehlalarm, archiviert unter
+`Build/rank9-device-20261221/attempt1_false_positive/`); **40 Tests OK**
+(eingefrorene `Perf.json` und der erste `Perf.json`-Wert als reine
+Vergleichsbasis gelten als fehlende FPS; `gfxinfo` zählt nie als FPS;
+Crash-Blöcke zählen nur für ihr `Process:`-Paket, native Tombstones werden
+über `>>> <pkg> <<<` samt `Fatal signal` erkannt).
+Lauf 2 (21.12.2026, ab 07:47) wiederholte die Abnahme mit derselben
+Branch-APK und dem gehärteten Skript vor dem Audit-Ausbau:
+`ANDROID_ARM64_ACCEPTANCE_OK`, Exit 0, alle 13 Checks `true`, `errors=[]`;
+Kaltstart `TotalTime: 575` ms, 30-min-Dauerlauf (1800 s geplant, 2041,66 s,
+900 Vordergrund-/PID-Proben, 181 Messproben), 0 Crash/ANR, PSS
+486.433–619.346 kB, 34,2–37,3 °C, Thermalstatus 0. FPS-Gate: 167 der 181
+Proben aus fortgeschriebener `Perf.json` (kein gleiches `t` in Folge; min
+28,2, max 61,88, Mittel 54,6, Median 58,16), 14 Proben verworfen (erste
+Vergleichsbasis, 13-mal unverändertes `t`), `gfxinfo` konstant 8 Frames; die
+Automatik (07:49:06–08:17:26) protokollierte 105 Neustarts, alle in Welle 1.
+Lauf 3 (21.12.2026, ab 09:10) prüfte das finale Skript (kein
+`gfxinfo`-Fallback; `find_crash_hits` mit Wortgrenze vor `Process:`):
+Versuch 1 brach mit `ANDROID_ARM64_ACCEPTANCE_CRASH_DETECTED` an fünf
+Fehlalarmen auf `ActivityManager: Slow operation: … startProcess: …` ab
+(archiviert unter `Build/rank9-device-20261221/run3_attempt1_false_positive/`);
+nach der Korrektur samt Regressionstest bestand Versuch 2 mit
+`ANDROID_ARM64_ACCEPTANCE_OK`, Exit 0, allen 13 Checks `true`, `errors=[]`:
+`TotalTime: 561` ms, 1800 s geplant / 2066,13 s gelaufen, 900
+Vordergrund-/PID-Proben, 181 Messproben, 0 Crash/ANR, PSS
+473.553–605.689 kB, 35,9–37,2 °C, Thermalstatus 0; 167 Proben aus
+fortgeschriebener `Perf.json` (min 28,2, max 61,72, Mittel 45,2, Median
+47,16), 14 verworfen (Vergleichsbasis, 13-mal unverändertes `t`), 0 Proben
+aus `gfxinfo`; Automatik 09:11:21–09:45:05 mit 117 Neustarts, alle in
+Welle 1. Belege:
+[Docs/evidence/android-device-20261221/INDEX.md](Docs/evidence/android-device-20261221/INDEX.md)
+— Lauf 3 in `run3_final/` (9 Screenshots: 3 Skript, 6 eigene), Lauf 2 als
+Historie in `run2_gehaertet/` (9: 3 Skript, 6 eigene), Lauf 1 als Historie
+im Hauptordner (12: 3 Skript, 9 eigene), zusammen 30 Screenshots.
+Offen bleiben Ton/Vibration (Q40), LAN mit zweitem Gerät,
+1024er-Texturen-Sichtprüfung, der In-App-Update-Weg auf dem Telefon und die
+menschliche Testrunde (Rang 1). Rang 2 (Geräteabnahme 1.1.54) ist für
+`adb`-Update, Kaltstart, 30-min-Dauerlauf und Screenshots belegt, für die
+übrigen Punkte offen.
+
+Die C++-Shipping-Guard-Fixes des Branch-Builds bleiben im Arbeitsbaum, weil sie
+ausschließlich neuen, nicht committeten UI-Code schützen und ohne ihn nicht
+eigenständig existieren können: `#if !UE_BUILD_SHIPPING` um die Mobile-Proof-Helfer
+und `TickMobileHudStateProof` samt `#else`-Shipping-Stub in
+`WS2ReleaseUiProof.cpp`, Guards um die neuen Mobile-Proof-Getter in
+`WS2Hud.cpp`, die shipping-guarded Funktion `GetMobileRecipeNameForPage`, das aus
+dem Guard verschobene `GetMobileRecipeCount` und die Pager-Hilfe
+`MobileRecipeSlotIndex` in `WS2Hud.h`/`WS2Hud.cpp`, der Guard um
+`OpenProofLevelUpShop`/`GrantProofFusionPartner` in
+`WS2GameMode.h`/`WS2GameMode.cpp` sowie die Deklaration
+`TickMobileHudStateProof` in `WS2PlayerController.h`. Proof-Treiber,
+Layout-Snapshots (`WS2HudLayout::FMobileStateSnapshot`) und Pager-API fehlen in
+HEAD; ein Guard-Fix ohne diesen UI-Satz wäre nur ein Platzhalter. Die Guards in
+HEAD (`ReleasePreviewCard`) bleiben unverändert. Die Rang-9-Absätze in
+`Docs/Android-UI-20261220.md` und `Docs/Android-Download-Groesse.md` sind
+Bestandteil des Commits zur Rang-9-Abnahme; die übrigen UI- bzw.
+Rang-5-Abschnitte dieser Dateien bleiben im Arbeitsbaum.
+
+Zum Abnahmezeitpunkt nichts committet oder veröffentlicht; Rang-5-Schutz
+unverändert (`bosses.json`, `Dist`-APK 1.1.54, 323.310.655 Bytes, SHA-256
+`c6e1668a…e10247`).
 
 ## Release 1.1.53 (20. Dezember 2026)
 

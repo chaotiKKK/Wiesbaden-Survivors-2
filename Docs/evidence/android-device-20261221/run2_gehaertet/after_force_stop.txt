@@ -1,0 +1,2 @@
+      topResumedActivity=ActivityRecord{68345402 u0 com.teslacoilsw.launcher/.NovaLauncher t4701}
+no_pid

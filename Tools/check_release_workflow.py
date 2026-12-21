@@ -463,6 +463,7 @@ def check_command_contract(workflow: dict[str, Any],
     require_text(test_gate_command, "Tools.test_android_update_install", "release tool test gate")
     require_text(test_gate_command, "Tools.test_download_size", "release tool test gate")
     require_text(test_gate_command, "Tools.test_update_delta", "release tool test gate")
+    require_text(test_gate_command, "Tools.test_check_android_arm64_device", "release tool test gate")
     require_text(test_gate_command, "$LASTEXITCODE", "release tool test gate exit-code guard")
     require_text(test_gate_command, "throw", "release tool test gate failure guard")
     shipping = find_step(steps, "Build Shipping target", "Shipping build")

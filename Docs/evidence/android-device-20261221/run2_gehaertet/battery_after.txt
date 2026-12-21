@@ -1,0 +1,4 @@
+  status: 2
+  level: 66
+  temperature: 364
+  Capacity level: -1

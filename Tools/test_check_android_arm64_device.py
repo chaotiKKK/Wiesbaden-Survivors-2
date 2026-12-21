@@ -44,6 +44,9 @@ INSTALLED = """Packages:
     versionCode=71 minSdk=26 targetSdk=36
     versionName=1.1.54
     primaryCpuAbi=arm64-v8a
+    dataDir=/data/user/0/de.wiesbadensurvivors.ws2
+    firstInstallTime=2026-12-15 18:00:00
+    lastUpdateTime=2026-12-20 13:00:00
 """
 
 INSTALLED_OLD = """Packages:
@@ -51,6 +54,9 @@ INSTALLED_OLD = """Packages:
     versionCode=63 minSdk=26 targetSdk=36
     versionName=1.1.46
     primaryCpuAbi=arm64-v8a
+    dataDir=/data/user/0/de.wiesbadensurvivors.ws2
+    firstInstallTime=2026-12-15 18:00:00
+    lastUpdateTime=2026-12-15 18:00:00
 """
 
 START_OK = """Starting: Intent { cmp=de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity }
@@ -107,12 +113,12 @@ def base_responder(**overrides):
     return values
 
 
-def invoke_main(responder, args):
+def invoke_main(responder, args, bytes_responder=None):
     handler = responder if callable(responder) else lambda key: responder.get(key, (0, "", ""))
     fake = FakeAdb(handler)
     stdout = io.StringIO()
     stderr = io.StringIO()
-    with (
+    patches = [
         patch.object(device_check, "find_adb", return_value=Path("adb")),
         patch.object(device_check, "find_aapt2", return_value="aapt2"),
         patch.object(device_check, "run", side_effect=fake.run),
@@ -120,7 +126,12 @@ def invoke_main(responder, args):
         patch.object(sys, "argv", ["check_android_arm64_device.py", *args]),
         contextlib.redirect_stdout(stdout),
         contextlib.redirect_stderr(stderr),
-    ):
+    ]
+    if bytes_responder is not None:
+        patches.append(patch.object(device_check, "run_bytes", side_effect=bytes_responder))
+    with contextlib.ExitStack() as stack:
+        for item in patches:
+            stack.enter_context(item)
         rc = device_check.main()
     return rc, stdout.getvalue(), stderr.getvalue(), fake
 
@@ -131,6 +142,8 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(info["version_name"], "1.1.54")
         self.assertEqual(info["version_code"], "71")
         self.assertEqual(info["primary_cpu_abi"], "arm64-v8a")
+        self.assertEqual(info["first_install_time"], "2026-12-15 18:00:00")
+        self.assertEqual(info["data_dir"], "/data/user/0/de.wiesbadensurvivors.ws2")
 
     def test_parse_foreground(self) -> None:
         self.assertEqual(device_check.parse_foreground(FOREGROUND_APP), ACTIVITY)
@@ -152,6 +165,107 @@ class ParseTests(unittest.TestCase):
         hits = device_check.find_crash_hits(text, PACKAGE, "12345")
         self.assertEqual(len(hits), 1)
         self.assertIn("ANR in de.wiesbadensurvivors.ws2", hits[0])
+
+    def test_find_crash_hits_detects_process_death_but_ignores_smartpower_state(self) -> None:
+        smartpower = (
+            "12-21 06:46:59.927  2706  7099 I SmartPower: "
+            "de.wiesbadensurvivors.ws2/10681(0): died->visible(381ms) R(become visible) adj=-10000\n"
+        )
+        self.assertEqual(device_check.find_crash_hits(smartpower, PACKAGE, "12345"), [])
+        died = (
+            "12-21 06:46:59.927  2706  7099 I ActivityManager: "
+            "Process de.wiesbadensurvivors.ws2 (pid 12345) has died: fg TOP\n"
+        )
+        hits = device_check.find_crash_hits(died, PACKAGE, "12345")
+        self.assertEqual(len(hits), 1)
+        self.assertIn("has died", hits[0])
+
+    def test_find_crash_hits_ignores_activity_manager_slow_startprocess(self) -> None:
+        text = "\n".join([
+            "12-21 08:32:54.900  2706  5702 I ActivityTaskManager: START u0 {cmp="
+            "de.wiesbadensurvivors.ws2/com.epicgames.unreal.SplashActivity}",
+            "12-21 08:32:55.022  2706  5702 W ActivityManager: Slow operation: 52ms "
+            "so far, now at startProcess: done updating battery stats",
+            "12-21 08:32:55.022  2706  5702 W ActivityManager: Slow operation: 53ms "
+            "so far, now at startProcess: building log message",
+            "12-21 08:32:55.022  2706  5702 W ActivityManager: Slow operation: 53ms "
+            "so far, now at startProcess: starting to update pids map",
+            "12-21 08:32:55.025  2706  5702 W ActivityManager: Slow operation: 56ms "
+            "so far, now at startProcess: done updating pids map",
+            "12-21 08:32:55.037  2706  2964 W ActivityManager: Slow operation: 67ms "
+            "so far, now at startProcess: returned from zygote!",
+            "12-21 08:32:55.211  2706  5702 I ActivityTaskManager: The Process "
+            "de.wiesbadensurvivors.ws2 Already Exists in BG. So sending its PID: 29009",
+        ])
+        self.assertEqual(device_check.find_crash_hits(text, PACKAGE, "29009"), [])
+        crash = (
+            "12-21 09:00:00.000  29009  29009 E AndroidRuntime: FATAL EXCEPTION: main\n"
+            "12-21 09:00:00.001  29009  29009 E AndroidRuntime: Process: "
+            "de.wiesbadensurvivors.ws2, PID: 29009\n"
+        )
+        hits = device_check.find_crash_hits(crash, PACKAGE, "29009")
+        self.assertEqual(len(hits), 2)
+        self.assertTrue(any("Process: de.wiesbadensurvivors.ws2" in hit for hit in hits))
+
+    def test_find_crash_hits_ignores_other_app_crash_with_package_in_window(self) -> None:
+        text = "\n".join([
+            "12-21 09:20:00.000  1000  1001 E AndroidRuntime: FATAL EXCEPTION: main",
+            "12-21 09:20:00.001  1000  1001 E AndroidRuntime: Process: com.example.other, PID: 999",
+            "12-21 09:20:00.002  1000  1001 E AndroidRuntime: java.lang.RuntimeException: boom",
+            "12-21 09:20:00.100  2706  5702 I ActivityManager: Start proc 29009:"
+            "de.wiesbadensurvivors.ws2/u0a123 for activity",
+            "12-21 09:20:00.101  2706  5702 I ActivityManager: Start proc 29010:"
+            "com.example.third/u0a124 for broadcast",
+        ])
+        self.assertEqual(device_check.find_crash_hits(text, PACKAGE, "29009"), [])
+        anr = (
+            "12-21 09:20:01.000  2706  5702 E ActivityManager: ANR in com.example.other "
+            "(pid 999)\n"
+            "12-21 09:20:01.001  2706  5702 I ActivityManager: Start proc 29009:"
+            "de.wiesbadensurvivors.ws2/u0a123 for activity\n"
+        )
+        self.assertEqual(device_check.find_crash_hits(anr, PACKAGE, "29009"), [])
+
+    def test_find_crash_hits_detects_native_tombstone_for_package(self) -> None:
+        text = "\n".join([
+            "12-21 09:21:00.000  2706  5702 F libc    : Fatal signal 11 (SIGSEGV), "
+            "code 1 (SEGV_MAPERR), fault addr 0x0 in tid 27301 (GameThread), pid 27300 (ws2)",
+            "12-21 09:21:00.100 27301 27301 F DEBUG   : pid: 27300, tid: 27301, name: "
+            "GameThread  >>> de.wiesbadensurvivors.ws2 <<<",
+            "12-21 09:21:00.200 27301 27301 F DEBUG   : Abort message: 'test'",
+        ])
+        hits = device_check.find_crash_hits(text, PACKAGE, "27300")
+        self.assertTrue(any(">>> de.wiesbadensurvivors.ws2 <<<" in hit for hit in hits))
+        self.assertTrue(any("Fatal signal 11" in hit for hit in hits))
+        other = "\n".join([
+            "12-21 09:21:00.000  2706  5702 F libc    : Fatal signal 11 (SIGSEGV) "
+            "in tid 999 (GameThread), pid 998 (other)",
+            "12-21 09:21:00.100   999   999 F DEBUG   : pid: 998, tid: 999, name: "
+            "GameThread  >>> com.example.other <<<",
+        ])
+        self.assertEqual(device_check.find_crash_hits(other, PACKAGE, "27300"), [])
+
+    def test_parse_metric_sources(self) -> None:
+        self.assertEqual(device_check.parse_meminfo("App Summary\n TOTAL PSS: 204800 kB\n")["pss_kb"], 204800)
+        self.assertEqual(device_check.parse_meminfo("App Summary\n TOTAL: 12345\n")["pss_kb"], 12345)
+        self.assertEqual(device_check.parse_battery("temperature: 305\nlevel: 88\n"),
+                         {"temperature_c": 30.5, "level": 88})
+        thermal = device_check.parse_thermal(
+            "Thermal Status: 1\nTemperature{mValue=30.5, mType=0}\nTemperature{mValue=34.0, mType=1}\n")
+        self.assertEqual(thermal, {"status": 1, "values": [30.5, 34.0]})
+        gfx = device_check.parse_gfxinfo("Total frames rendered: 120\nJanky frames: 2 (1.67%)\n")
+        self.assertEqual(gfx, {"frames": 120, "janky_frames": 2})
+        self.assertEqual(device_check.parse_logcat_fps(
+            "LogWS2: WS2 PERF t=20.0s arena=kurpark avg=58.5fps min=41.0fps enemies=20\n"), 58.5)
+        self.assertIsNone(device_check.parse_logcat_fps("no performance line here\n"))
+        self.assertEqual(device_check.parse_perf_json(
+            '{"t": 113.0, "avgFps": 59.92, "minFps": 3.55}\n'),
+            {"avg_fps": 59.92, "t": 113.0})
+        self.assertEqual(device_check.parse_perf_json('{"avgFps": 59.9}\n'),
+                         {"avg_fps": 59.9, "t": None})
+        self.assertIsNone(device_check.parse_perf_json("not json\n"))
+        self.assertIsNone(device_check.parse_perf_json('{"avgFps": "fast"}\n'))
+        self.assertIsNone(device_check.parse_perf_json(""))
 
     def test_classify_rejects_translated_emulator_and_accepts_hardware(self) -> None:
         hardware = {
@@ -431,6 +545,506 @@ class AcceptanceGateTests(unittest.TestCase):
         self.assertGreaterEqual(len(report["foreground"]["samples"]), 2)
         self.assertTrue(any("dumpsys package" in command for command in fake.commands))
         self.assertTrue(any("am start -W" in command for command in fake.commands))
+
+
+OLD_BADGING = (
+    "package: name='de.wiesbadensurvivors.ws2' versionCode='63' versionName='1.1.46'\n"
+    "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n"
+)
+NEW_BADGING = (
+    "package: name='de.wiesbadensurvivors.ws2' versionCode='71' versionName='1.1.54'\n"
+    "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n"
+)
+SOAK_METRICS = {
+    f"dumpsys meminfo {PACKAGE}": (
+        0, "App Summary\n TOTAL PSS: 204800 kB\n TOTAL RSS: 260000 kB\n", ""),
+    "dumpsys battery": (0, "temperature: 305\nlevel: 88\n", ""),
+    "dumpsys thermalservice": (
+        0, "Thermal Status: 1\nTemperature{mValue=30.5, mType=0, mName=cpu}\n"
+           "Temperature{mValue=34.0, mType=1, mName=gpu}\n", ""),
+    f"dumpsys gfxinfo {PACKAGE}": (
+        0, "Total frames rendered: 120\nJanky frames: 2 (1.67%)\n", ""),
+    "logcat -d -v brief -t 1000": (
+        0, "12-19 13:40:01.000 I LogWS2: WS2 PERF t=20.0s arena=kurpark "
+           "avg=58.5fps min=41.0fps enemies=20 peak=40 projectiles=2 wave=5\n", ""),
+}
+
+
+class Rank9FeatureTests(unittest.TestCase):
+    def _badging_responder(self, old_apk, new_apk, state, new_sha, fail_new_install=False,
+                           new_installed_text=INSTALLED):
+        def responder(key):
+            if key.startswith("aapt2 dump badging"):
+                return (0, OLD_BADGING if str(old_apk) in key else NEW_BADGING, "")
+            if " install -r -d " in key and str(old_apk) in key:
+                state["installed"] = "old"
+                return (0, "Performing Streamed Install\nSuccess\n", "")
+            if " install -r " in key and str(new_apk) in key:
+                if fail_new_install:
+                    return (1, "", "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]\n")
+                state["installed"] = "new"
+                return (0, "Performing Streamed Install\nSuccess\n", "")
+            if key == f"dumpsys package {PACKAGE}":
+                return (0, INSTALLED_OLD if state["installed"] == "old"
+                        else new_installed_text, "")
+            if key == f"sha256sum {APK_PATH}":
+                return (0, f"{new_sha}  {APK_PATH}\n", "")
+            return base_responder().get(key, (0, "", ""))
+        return responder
+
+    def test_update_flow_installs_old_then_new_and_preserves_data(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old_apk = root / "old.apk"
+            new_apk = root / "new.apk"
+            old_apk.write_bytes(b"old-apk")
+            new_apk.write_bytes(b"new-apk-payload")
+            new_sha = hashlib.sha256(new_apk.read_bytes()).hexdigest()
+            report_path = root / "report.json"
+            state = {"installed": "new"}
+            rc, out, err, fake = invoke_main(
+                self._badging_responder(old_apk, new_apk, state, new_sha),
+                [
+                    "--apk", str(new_apk),
+                    "--update-from-apk", str(old_apk),
+                    "--observe-seconds", "0",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_OK")
+        self.assertTrue(report["checks"]["update"])
+        update = report["update"]
+        self.assertTrue(update["ok"])
+        self.assertTrue(update["data_preserved"])
+        self.assertEqual(update["old_version_name"], "1.1.46")
+        self.assertEqual(update["installed_new"]["version_name"], "1.1.54")
+        self.assertEqual(update["first_install_time_before"],
+                         update["first_install_time_after"])
+        self.assertIn("Success", update["steps"]["install_old"]["output"])
+        self.assertIn("Success", update["steps"]["install_new"]["output"])
+        self.assertTrue(any(" install -r -d " in command for command in fake.commands))
+        self.assertTrue(any(str(new_apk) in command and " install -r " in command
+                            for command in fake.commands))
+        self.assertTrue(any("am start -W" in command for command in fake.commands))
+
+    def test_failed_update_fails_without_launch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old_apk = root / "old.apk"
+            new_apk = root / "new.apk"
+            old_apk.write_bytes(b"old-apk")
+            new_apk.write_bytes(b"new-apk-payload")
+            new_sha = hashlib.sha256(new_apk.read_bytes()).hexdigest()
+            report_path = root / "report.json"
+            state = {"installed": "new"}
+            rc, out, _err, fake = invoke_main(
+                self._badging_responder(old_apk, new_apk, state, new_sha, fail_new_install=True),
+                [
+                    "--apk", str(new_apk),
+                    "--update-from-apk", str(old_apk),
+                    "--observe-seconds", "0",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 1)
+        self.assertIn("ANDROID_ARM64_ACCEPTANCE_UPDATE_FAILED", out)
+        self.assertIn("new version install over old version failed", out)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_UPDATE_FAILED")
+        self.assertFalse(report["checks"]["update"])
+        self.assertFalse(any("am start" in command for command in fake.commands))
+
+    def test_update_rejects_unpreserved_or_missing_data_identity(self) -> None:
+        missing_first = "\n".join(
+            line for line in INSTALLED.splitlines() if "firstInstallTime=" not in line) + "\n"
+        changed_dir = INSTALLED.replace(
+            "dataDir=/data/user/0/de.wiesbadensurvivors.ws2",
+            "dataDir=/data/user/0/de.wiesbadensurvivors.other")
+        variants = (
+            ("firstInstallTime changed",
+             INSTALLED.replace("firstInstallTime=2026-12-15 18:00:00",
+                               "firstInstallTime=2026-12-20 12:00:00"),
+             "firstInstallTime changed"),
+            ("firstInstallTime missing", missing_first, "firstInstallTime is missing"),
+            ("dataDir changed", changed_dir, "dataDir changed"),
+        )
+        for label, installed_new, expected_error in variants:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                old_apk = root / "old.apk"
+                new_apk = root / "new.apk"
+                old_apk.write_bytes(b"old-apk")
+                new_apk.write_bytes(b"new-apk-payload")
+                new_sha = hashlib.sha256(new_apk.read_bytes()).hexdigest()
+                report_path = root / "report.json"
+                state = {"installed": "new"}
+                rc, out, _err, fake = invoke_main(
+                    self._badging_responder(old_apk, new_apk, state, new_sha,
+                                            new_installed_text=installed_new),
+                    [
+                        "--apk", str(new_apk),
+                        "--update-from-apk", str(old_apk),
+                        "--observe-seconds", "0",
+                        "--json", str(report_path),
+                    ],
+                )
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(rc, 1)
+                self.assertIn("ANDROID_ARM64_ACCEPTANCE_UPDATE_FAILED", out)
+                self.assertIn(expected_error, out)
+                self.assertEqual(report["verdict"],
+                                 "ANDROID_ARM64_ACCEPTANCE_UPDATE_FAILED")
+                self.assertFalse(report["update"]["data_preserved"])
+                self.assertFalse(any("am start" in command for command in fake.commands))
+
+    def test_soak_collects_fps_thermal_and_memory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            responder = base_responder(**SOAK_METRICS)
+            rc, out, err, fake = invoke_main(
+                responder,
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.3",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_OK")
+        soak = report["soak"]
+        self.assertTrue(report["checks"]["soak"])
+        self.assertTrue(report["checks"]["soak_metrics"])
+        self.assertTrue(report["checks"]["soak_crash"])
+        self.assertEqual(soak["planned_seconds"], 0.3)
+        self.assertEqual(soak["polls"], 3)
+        self.assertEqual(soak["metrics_polls"], 2)
+        self.assertEqual(soak["missing_metrics"], [])
+        self.assertEqual(soak["foreground_lost"], False)
+        self.assertEqual(soak["pid_changed"], False)
+        self.assertEqual(soak["metrics"]["fps_avg"], 58.5)
+        self.assertEqual(soak["metrics"]["pss_kb_min"], 204800)
+        self.assertEqual(soak["metrics"]["battery_temp_c_min"], 30.5)
+        self.assertEqual(soak["metrics"]["battery_temp_c_max"], 30.5)
+        self.assertEqual(soak["metrics"]["thermal_status_max"], 1)
+        self.assertEqual(soak["metrics"]["thermal_values_c"], [30.5, 34.0, 30.5, 34.0])
+        self.assertTrue(any("dumpsys meminfo" in command for command in fake.commands))
+        self.assertTrue(any("dumpsys battery" in command for command in fake.commands))
+        self.assertTrue(any("dumpsys thermalservice" in command for command in fake.commands))
+        self.assertTrue(any("logcat -d -v brief" in command for command in fake.commands))
+
+    def test_soak_reads_game_fps_from_perf_json_when_logcat_has_none(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            metrics = dict(SOAK_METRICS)
+            metrics["logcat -d -v brief -t 1000"] = (0, "", "")
+            perf_key = f"run-as {PACKAGE} cat {device_check.PERF_JSON_PATH}"
+            state = {"perf_calls": 0}
+
+            base = base_responder(**metrics)
+
+            def responder(key):
+                if key == perf_key:
+                    state["perf_calls"] += 1
+                    body = ('{\n  "t": %.1f,\n  "avgFps": 59.92,\n  "minFps": 3.55\n}\n'
+                            % (50.0 + 10.0 * state["perf_calls"]))
+                    return (0, body, "")
+                return base.get(key, (0, "", ""))
+
+            rc, out, err, fake = invoke_main(
+                responder,
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.3",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_OK")
+        soak = report["soak"]
+        self.assertEqual(soak["missing_metrics"], [])
+        self.assertEqual(soak["metrics"]["fps_avg"], 59.9)
+        # The first value is only a baseline; it counts after the run time changes.
+        self.assertIsNone(soak["metric_samples"][0]["fps"])
+        self.assertEqual(soak["metric_samples"][1]["fps_source"], "perf_json")
+        self.assertEqual(soak["metric_samples"][1]["fps"], 59.92)
+        self.assertTrue(any("run-as" in command and "Perf.json" in command
+                            for command in fake.commands))
+
+    def test_soak_rejects_frozen_perf_json_and_constant_gfxinfo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            metrics = dict(SOAK_METRICS)
+            metrics["logcat -d -v brief -t 1000"] = (0, "", "")
+            metrics[f"dumpsys gfxinfo {PACKAGE}"] = (
+                0, "Total frames rendered: 8\nJanky frames: 2 (25.00%)\n", "")
+            metrics[f"run-as {PACKAGE} cat {device_check.PERF_JSON_PATH}"] = (
+                0, '{"t": 60.0, "avgFps": 59.92}\n', "")
+            rc, out, _err, _fake = invoke_main(
+                base_responder(**metrics),
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.3",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ANDROID_ARM64_ACCEPTANCE_METRICS_FAILED", out)
+        self.assertEqual(report["soak"]["missing_metrics"], ["fps"])
+        self.assertTrue(all(m.get("fps") is None for m in report["soak"]["metric_samples"]))
+
+    def test_soak_rejects_stale_perf_json_even_with_animating_gfxinfo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            metrics = dict(SOAK_METRICS)
+            metrics["logcat -d -v brief -t 1000"] = (0, "", "")
+            gfx_key = f"dumpsys gfxinfo {PACKAGE}"
+            metrics[f"run-as {PACKAGE} cat {device_check.PERF_JSON_PATH}"] = (
+                0, '{"t": 60.0, "avgFps": 59.92}\n', "")
+            base = base_responder(**metrics)
+            state = {"gfx_calls": 0}
+
+            def responder(key):
+                if key == gfx_key:
+                    state["gfx_calls"] += 1
+                    frames = 8 + 16 * state["gfx_calls"]
+                    return (0, f"Total frames rendered: {frames}\nJanky frames: 2 (25.00%)\n", "")
+                return base.get(key, (0, "", ""))
+
+            rc, out, _err, _fake = invoke_main(
+                responder,
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.4",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ANDROID_ARM64_ACCEPTANCE_METRICS_FAILED", out)
+        self.assertEqual(report["soak"]["missing_metrics"], ["fps"])
+        self.assertTrue(all(m.get("fps_source") is None
+                            for m in report["soak"]["metric_samples"]))
+
+    def test_soak_rejects_repeated_perf_json_t_then_accepts_change(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            metrics = dict(SOAK_METRICS)
+            metrics["logcat -d -v brief -t 1000"] = (0, "", "")
+            perf_key = f"run-as {PACKAGE} cat {device_check.PERF_JSON_PATH}"
+            seq = [60.0, 60.0, 70.0]
+            state = {"i": 0}
+            base = base_responder(**metrics)
+
+            def responder(key):
+                if key == perf_key:
+                    idx = min(state["i"], len(seq) - 1)
+                    state["i"] += 1
+                    return (0, '{"t": %.1f, "avgFps": 59.92}\n' % seq[idx], "")
+                return base.get(key, (0, "", ""))
+
+            rc, out, err, _fake = invoke_main(
+                responder,
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.4",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 0, out + err)
+        samples = report["soak"]["metric_samples"]
+        self.assertEqual(len(samples), 3)
+        self.assertIsNone(samples[0]["fps"])
+        self.assertIsNone(samples[1]["fps"])
+        self.assertIsNone(samples[1]["fps_source"])
+        self.assertEqual(samples[2]["fps_source"], "perf_json")
+        self.assertEqual(samples[2]["fps"], 59.92)
+        self.assertEqual(report["soak"]["metrics"]["fps_avg"], 59.9)
+        self.assertEqual(report["soak"]["missing_metrics"], [])
+
+    def test_soak_missing_measurements_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            rc, out, _err, _fake = invoke_main(
+                base_responder(),
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.3",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 1)
+        self.assertIn("ANDROID_ARM64_ACCEPTANCE_METRICS_FAILED", out)
+        self.assertIn("missing measurements", out)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_METRICS_FAILED")
+        self.assertFalse(report["checks"]["soak_metrics"])
+        self.assertEqual(report["soak"]["missing_metrics"], ["memory", "thermal", "fps"])
+
+    def test_soak_foreground_loss_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            state = {"activity_calls": 0}
+
+            def responder(key):
+                if key == "dumpsys activity activities":
+                    state["activity_calls"] += 1
+                    output = FOREGROUND_APP if state["activity_calls"] == 1 else FOREGROUND_LAUNCHER
+                    return (0, output, "")
+                return base_responder(**SOAK_METRICS).get(key, (0, "", ""))
+
+            rc, out, _err, _fake = invoke_main(
+                responder,
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.3",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 1)
+        self.assertIn("ANDROID_ARM64_ACCEPTANCE_SOAK_FAILED", out)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_SOAK_FAILED")
+        self.assertFalse(report["checks"]["soak"])
+        self.assertTrue(report["soak"]["foreground_lost"])
+
+    def test_soak_crash_fails(self) -> None:
+        crash_log = (
+            "12-19 13:40:02.000 E AndroidRuntime: FATAL EXCEPTION: main\n"
+            "12-19 13:40:02.001 E AndroidRuntime: Process: de.wiesbadensurvivors.ws2, PID: 12345\n"
+            "12-19 13:40:02.002 E AndroidRuntime: java.lang.RuntimeException: soak boom\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            state = {"threadtime_calls": 0}
+
+            def responder(key):
+                if key == "logcat -d -v threadtime":
+                    state["threadtime_calls"] += 1
+                    if state["threadtime_calls"] >= 2:
+                        return (0, crash_log, "")
+                return base_responder(**SOAK_METRICS).get(key, (0, "", ""))
+
+            rc, out, _err, _fake = invoke_main(
+                responder,
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--duration-seconds", "0.3",
+                    "--poll-interval", "0.1",
+                    "--metrics-interval", "0.2",
+                    "--json", str(report_path),
+                ],
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(rc, 1)
+        self.assertIn("ANDROID_ARM64_ACCEPTANCE_CRASH_DETECTED", out)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_CRASH_DETECTED")
+        self.assertFalse(report["checks"]["soak_crash"])
+        self.assertTrue(report["soak"]["crash_hits"])
+
+    def test_screenshots_are_captured(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shot_dir = root / "shots"
+            report_path = root / "report.json"
+            captures = []
+
+            def capture(command, timeout=60):
+                captures.append((list(command), timeout))
+                return subprocess.CompletedProcess(
+                    command, 0, b"\x89PNG\r\n\x1a\n" + b"\x00" * 128, b"")
+
+            rc, out, err, _fake = invoke_main(
+                base_responder(),
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--screenshot-dir", str(shot_dir),
+                    "--screenshot-count", "2",
+                    "--screenshot-interval", "0.1",
+                    "--json", str(report_path),
+                ],
+                bytes_responder=capture,
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            files = [Path(path) for path in report["screenshots"]["files"]]
+            existing = [path.is_file() for path in files]
+            headers = [path.read_bytes()[:8] for path in files]
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_OK")
+        self.assertTrue(report["checks"]["screenshots"])
+        self.assertTrue(report["screenshots"]["ok"])
+        self.assertEqual(len(captures), 2)
+        self.assertIn("exec-out", captures[0][0])
+        self.assertIn("screencap", captures[0][0])
+        self.assertEqual(len(files), 2)
+        self.assertTrue(all(existing))
+        self.assertTrue(all(header == b"\x89PNG\r\n\x1a\n" for header in headers))
+
+    def test_failed_screenshot_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shot_dir = root / "shots"
+            report_path = root / "report.json"
+
+            def capture(command, timeout=60):
+                return subprocess.CompletedProcess(command, 0, b"not a png", b"")
+
+            rc, out, _err, _fake = invoke_main(
+                base_responder(),
+                [
+                    "--apk", "none",
+                    "--expected-sha256", SHA,
+                    "--observe-seconds", "0",
+                    "--screenshot-dir", str(shot_dir),
+                    "--json", str(report_path),
+                ],
+                bytes_responder=capture,
+            )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            files = list(shot_dir.glob("*.png"))
+        self.assertEqual(rc, 1)
+        self.assertIn("ANDROID_ARM64_ACCEPTANCE_SCREENSHOT_FAILED", out)
+        self.assertIn("not a PNG image", out)
+        self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_SCREENSHOT_FAILED")
+        self.assertFalse(report["checks"]["screenshots"])
+        self.assertEqual(files, [])
 
 
 if __name__ == "__main__":

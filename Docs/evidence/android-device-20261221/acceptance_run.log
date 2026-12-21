@@ -1,0 +1,15 @@
+ANDROID_ARM64_DEVICE_CHECK adb=C:\Users\HP\AppData\Local\Android\Sdk\platform-tools\adb.exe
+INFO device f030379a: physical ARM64 device (Android 17/API 37, arm64-v8a)
+PASS apk: de.wiesbadensurvivors.ws2 1.1.54 (71) minSdk=26 targetSdk=36 native=arm64-v8a 262072635 bytes sha256=766baa12f4e584df4289f1962e462777a3f6e39e20bca117d3f030ff24ab2167
+INFO target: using physical ARM64 device f030379a
+PASS update: 1.1.53 (70) -> 1.1.54 (71), data preserved (firstInstallTime=2026-12-09 19:53:40)
+PASS installed: de.wiesbadensurvivors.ws2 versionName=1.1.54 versionCode=71 primaryCpuAbi=arm64-v8a
+PASS installed-version: 1.1.54 (71)
+PASS installed-hash: 766baa12f4e584df4289f1962e462777a3f6e39e20bca117d3f030ff24ab2167 matches expected
+PASS start: started_at=2026-12-21T05:49:52+00:00 Status=ok activity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity WaitTime=613ms TotalTime=611ms
+PASS foreground: activity=de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity pid=3756 first_foreground=0.12s observed=17.16s samples=9
+PASS crash-check: no FATAL EXCEPTION/ANR for de.wiesbadensurvivors.ws2 in 17.16s observation window
+PASS screenshots: 3 file(s) in Docs\evidence\android-device-20261221\shots
+PASS soak: planned=1800.0s elapsed=2036.7s polls=900 metrics_polls=181 fps_avg=48.3 fps_min=28.08 pss_kb=516397..606259 thermal_status_max=0 battery_temp_c=36.4..37.4
+ANDROID_ARM64_ACCEPTANCE_OK
+EXIT=0

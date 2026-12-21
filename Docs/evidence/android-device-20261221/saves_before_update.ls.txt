@@ -1,0 +1,9 @@
+total 48
+-rw------- 1 u0_a681 u0_a681 6025 2026-12-16 17:47 WS2BrandmauerRun.sav
+-rw------- 1 u0_a681 u0_a681 6030 2026-12-16 17:47 WS2BrandmauerRunBackup.sav
+-rw------- 1 u0_a681 u0_a681 2314 2026-12-21 06:43 WS2Profile.sav
+-rw------- 1 u0_a681 u0_a681 2314 2026-12-18 23:58 WS2ProfileBackup-20261218-225839.sav
+-rw------- 1 u0_a681 u0_a681 2314 2026-12-21 06:39 WS2ProfileBackup-20261221-053929.sav
+-rw------- 1 u0_a681 u0_a681 2314 2026-12-21 06:43 WS2ProfileBackup-20261221-054319.sav
+-rw------- 1 u0_a681 u0_a681 6460 2026-12-20 21:52 WS2SoloRun.sav
+-rw------- 1 u0_a681 u0_a681 6380 2026-12-20 21:51 WS2SoloRunBackup.sav

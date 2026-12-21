@@ -1,0 +1,13 @@
+{
+  "t": 298.0,
+  "arena": "neroberg",
+  "avgFps": 29.97,
+  "minFps": 3.60,
+  "aliveEnemies": 0,
+  "peakEnemies": 17,
+  "projectiles": 0,
+  "wave": 1,
+  "mods": "poison=1 speedFields=4 movingWalls=2 pools=1 fields=4 walls=2",
+  "cpu": "24117RK2CG",
+  "gpu": "Adreno (TM) 750"
+}
