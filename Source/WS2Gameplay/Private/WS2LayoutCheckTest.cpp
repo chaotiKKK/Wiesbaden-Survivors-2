@@ -348,7 +348,7 @@ bool FWS2MobileStateLayoutTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("live chat proof has no issues"), LogChat.Contains(TEXT("kind=issue")));
 	TestFalse(TEXT("live chat proof reports no overlapped shop button"),
 		LogChat.Contains(TEXT("shop_button_overlapped_by_chat")));
-	const TCHAR* ChatStates[] = { TEXT("reserved_sold"), TEXT("fusion"), TEXT("contract") };
+	const TCHAR* ChatStates[] = { TEXT("reserved_sold"), TEXT("fusion"), TEXT("contract"), TEXT("levelup") };
 	for (const TCHAR* ChatState : ChatStates)
 	{
 		TestTrue(*FString::Printf(TEXT("live chat visible in %s"), ChatState),
@@ -362,6 +362,10 @@ bool FWS2MobileStateLayoutTest::RunTest(const FString& Parameters)
 		LogChat.Contains(TEXT("button state=fusion group=hud text=\"Fertig\" rect=1242.0,658.3,124.2,48.5 enabled=1 textInside=1 textFits=1")));
 	TestTrue(TEXT("live chat contract measures Fertig left of Chat"),
 		LogChat.Contains(TEXT("button state=contract group=hud text=\"Fertig\" rect=1267.6,656.5,129.4,49.9 enabled=1 textInside=1 textFits=1")));
+	TestTrue(TEXT("live chat levelup measures cards left of Chat"),
+		LogChat.Contains(TEXT("button state=levelup group=hud text=\"\" rect=943.7,539.6,447.5,160.9 enabled=1 textInside=0 textFits=0")));
+	TestTrue(TEXT("live chat levelup keeps third effect readable"),
+		LogChat.Contains(TEXT("effect state=levelup index=2 text=\"−12 % Abklingzeit der Heldenfähigkeit\" rect=955.6,620.6,423.8,30.0 desired=389.0,30.0 fits=1")));
 
 	// Live wave-1 run with bounty panel and elite bar on screen: measured Slate
 	// rectangles show the panels separated (bounty bottom 245.63, elite top 252.28).

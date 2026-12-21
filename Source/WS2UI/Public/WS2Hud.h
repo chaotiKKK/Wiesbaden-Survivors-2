@@ -142,8 +142,6 @@ public:
 	void GetMobileProofPriceTexts(TArray<TSharedPtr<STextBlock>>& Out) const;
 	void GetMobileProofRecipeTexts(TArray<TPair<FString, TSharedPtr<STextBlock>>>& Out) const;
 	TSharedPtr<SWidget> GetMobileProofShopWidget() const { return ShopPanelWidget; }
-	TSharedPtr<SWidget> GetMobileProofBountyWidget() const { return LayoutBountyPanel; }
-	TSharedPtr<SWidget> GetMobileProofBossWidget() const { return LayoutBossPanel; }
 	TSharedPtr<SWidget> GetMobileProofRecipePanel() const { return LayoutShopRecipePanel; }
 	TSharedPtr<SButton> GetShopFuseButton() const { return ShopFuseButton; }
 	TSharedPtr<SButton> GetShopFusionGoalButton(int32 Index) const { return ShopFusionGoalButtons.IsValidIndex(Index) ? ShopFusionGoalButtons[Index] : nullptr; }

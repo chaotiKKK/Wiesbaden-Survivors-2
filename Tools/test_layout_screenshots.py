@@ -462,7 +462,7 @@ class LayoutScreenshotTest(unittest.TestCase):
         rect_re = re.compile(
             r"=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)"
         )
-        for state in ("reserved_sold", "fusion", "contract"):
+        for state in ("reserved_sold", "fusion", "contract", "levelup"):
             state_line = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF state={state} ")]
             self.assertEqual(len(state_line), 1, f"Zustandszeile fehlt: {state}")
             self.assertIn("result=PASS fails=0 viewport=1600x720", state_line[0], state)
@@ -478,6 +478,17 @@ class LayoutScreenshotTest(unittest.TestCase):
             self.assertGreaterEqual(cy, 0.0, chat[0])
             self.assertLessEqual(cx + cw, 1600.5, chat[0])
             self.assertLessEqual(cy + ch, 720.5, chat[0])
+            if state == "levelup":
+                cards = [l for l in lines if l.startswith("MOBILE UI STATE PROOF button state=levelup ")
+                         and 'text=""' in l]
+                self.assertEqual(len(cards), 3, "Drei Stufenaufstiegs-Karten erwartet")
+                lm = rect_re.search(cards[-1].split("rect=", 1)[1] if False else cards[-1])
+                self.assertIsNotNone(lm, cards[-1])
+                lx, ly, lw, lh = (float(v) for v in lm.groups())
+                self.assertLessEqual(lx + lw, cx - 1.0,
+                                     f"Levelup-Karte ({lx + lw:.1f}) ueberlappt Chat ({cx:.1f})")
+                self.assertEqual(lw, 447.5, cards[-1])
+                continue
             fertig = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF button state={state} ")
                       and 'text="Fertig"' in l]
             self.assertEqual(len(fertig), 1, f"Fertig-Button fehlt: {state}")

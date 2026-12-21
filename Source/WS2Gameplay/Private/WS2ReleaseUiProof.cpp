@@ -4975,9 +4975,6 @@ void AWS2PlayerController::TickMobileHudStateProof()
 		}
 		else if (D.StateIndex == 3)
 		{
-#if !UE_BUILD_SHIPPING
-			bMobileUiProofChat = false;
-#endif
 			if (HudWidget.IsValid()) HudWidget->CloseShopInventory();
 			if (GameMode && IsValid(BuyerPawn))
 			{

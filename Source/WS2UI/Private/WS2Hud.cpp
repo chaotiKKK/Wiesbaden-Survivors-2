@@ -2542,6 +2542,14 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(1) ]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f)[ ShopOfferCard(2) ]
 							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(ShopCardGap * 0.5f, 0.f, 0.f, 0.f)[ ShopOfferCard(3) ]
+							+ SHorizontalBox::Slot().AutoWidth()
+							[
+								SNew(SSpacer).Size_Lambda([this]() -> FVector2D
+								{
+									return bMobileLayout && bLanChatCornerVisible && State.IsValid() && State->bLevelUp
+										? FVector2D(WS2HudLayout::Constants::LanChatShopReserve, 1.f) : FVector2D::ZeroVector;
+								})
+							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 2.f : 10.f)
 						[
