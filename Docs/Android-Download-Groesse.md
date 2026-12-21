@@ -199,8 +199,8 @@ Ein direkter Aufruf der Budgetfunktion fuer 1.1.48, 1.1.52, 1.1.53, 1.1.54 und
   und `run3_final/`, zusammen 30; Belege in
   `Docs/evidence/android-device-20261221/INDEX.md`); Rang 10 ist am
   veroeffentlichten GitHub-Release live abgeglichen.
-- **Branch-APK mit Layout-Fixes:** `C:/WS2-Android-1.1.54-mobilefix3/`
-  `WiesbadenSurvivors2-Android-arm64.apk`, 262.080.455 Bytes, 22,9 MB unter
+- **Branch-APK mit Layout-Fixes:** `C:/WS2-Android-1.1.54-mobilefix4/`
+  `WiesbadenSurvivors2-Android-arm64.apk`, 262.074.559 Bytes, 22,9 MB unter
   dem 285-MB-Budget, Version 1.1.54 / Code 71, nicht veroeffentlicht und
   nicht am Telefon installiert.
 - **Fingerprint-Grenze:** `check_android_release.py --version 1.1.54` und
@@ -239,7 +239,7 @@ Ein direkter Aufruf der Budgetfunktion fuer 1.1.48, 1.1.52, 1.1.53, 1.1.54 und
   44-ms-Wurfs absichtlich ausgeblendet, deshalb sind ihre 9 Texturen noch
   nicht direkt gesichtet (offener `fused-held-*`-Shot). Ein Upgrade aller 31
   Texturen auf 2048 wuerde rund 54,7 MB zusaetzlich brauchen und das
-  285-MB-Budget (`262.080.455 Bytes`, 22,9 MB Luft im Branch-Build) sprengen.
+  285-MB-Budget (`262.074.559 Bytes`, 22,9 MB Luft im Branch-Build) sprengen.
 - **Shop:** Die Shop-Icons sind separate 160-px-PNGs (`shop_icon_crop.png`),
   keine der 31 1024er-Texturen; sie sind im Shop (`final_shop_wave1.jpg`)
   scharf und unverzerrt.

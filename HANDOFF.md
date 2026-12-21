@@ -9,10 +9,10 @@ Durchlauf) und **262.078.543 Bytes** (`package3.log`, LAN/Koop/Warteschirm,
 MuzzleProof); das letzte APK **262.074.511 Bytes** (`package4.log`, mit
 `fused-held-*`-Shot) wurde **nicht installiert**, weil das Telefon während des
 Builds die ADB-Verbindung verlor. Aktueller Branch-APK-Stand mit allen
-Layout-Fixes: `C:/WS2-Android-1.1.54-mobilefix3/WiesbadenSurvivors2-Android-arm64.apk`,
-**262.080.455 Bytes** (22,9 MB unter dem 285-MB-Budget, Version 1.1.54 /
-Code 71, SHA-256 `964e047e…f6c525d`, Signatur v2 `34ee8756…a1c9`,
-`Build/mobilefix3_android_package.log`); auch dieser Bau ist nicht am Telefon
+Layout-Fixes: `C:/WS2-Android-1.1.54-mobilefix4/WiesbadenSurvivors2-Android-arm64.apk`,
+**262.074.559 Bytes** (22,9 MB unter dem 285-MB-Budget, Version 1.1.54 /
+Code 71, SHA-256 `b8f0e529…5057859d`, Signatur v2 `34ee8756…a1c9`,
+`Build/mobilefix4_android_package.log`); auch dieser Bau ist nicht am Telefon
 installiert.
 
 - **Haptik:** Android API 31+ sendet mit `VibrationAttributes.USAGE_GAME` (14),
@@ -34,9 +34,10 @@ installiert.
   1. Rezeptzeile bei 135 %: `FusionRecipeRowMobile` nutzt eine `SWrapBox` mit
      getrennten Slots für Formel und Beschreibung (14/13 px); alle fünf
      Rezeptseiten sind vollständig, `‹`/`›` und `ZIEL` erreichbar.
-  2. Chat über `Fertig`: Footer reserviert bei sichtbarem Touch-Chat-Knopf
-     180 logische Pixel (`LanChatShopReserve`); `WS2LanChat` setzt das Flag
-     über `SWS2Hud::SetLanChatCornerVisible`; Chat-Vorschau ist im Shop aus.
+  2. Chat über `Fertig`: Footer und Levelup-Kartenreihe reservieren bei
+     sichtbarem Touch-Chat-Knopf 180 logische Pixel (`LanChatShopReserve`);
+     `WS2LanChat` setzt das Flag über `SWS2Hud::SetLanChatCornerVisible`;
+     Chat-Vorschau ist im Shop aus.
   3. Kopfgeld/Elite: Schadenszahlen werden in `SWS2Hud::OnPaint` vor
      `SCompoundWidget::OnPaint` (unter den HUD-Kindern) gezeichnet; der
      Elite-Slot-Abstand steigt von 6 auf 10. Live-Lauf mit Elite:
@@ -48,24 +49,27 @@ installiert.
      statt `▲ ● ◆`; Beschreibung „Paare: Rathaus, Brunnen und Rad.“, Karten
      skalieren per `SScaleBox`.
 - **Prüfungen (dieser Stand):** Editor-Build `Result: Succeeded`
-  (`Build/layout-fix_editor7.log`); WARP 100 % `DONE result=PASS fails=0
+  (`Build/layout-fix_editor9.log`); WARP 100 % `DONE result=PASS fails=0
   states=5` (`Docs/evidence/android-mobile-states-20261220/`); WARP mit Text
   135 % / HUD 80 % `config textPercent=135 interfaceScalePercent=80`,
   `DONE result=PASS fails=0 states=5`, alle fünf Rezeptseiten `clipped=0`
   (`Docs/evidence/android-mobile-states-20261221-135/`); Live-Lauf 135 %/HUD
   80 % mit echtem Chat-Widget `DONE result=PASS fails=0 states=5`, Chat-Knopf
   `1495.7,662.0,92.3,46.0`, `Fertig` endet mindestens 98.7 px links davon
-  (`Docs/evidence/android-mobile-states-20261221-chat/`); Live-Lauf Welle 1
-  mit Elite (`BOUNTY SPAWN wave=1 enemy=juggernaut`) und gemessenem Abstand
-  Kopfgeld/Elite 6,65 px (`Docs/evidence/android-bounty-proof-20261221/`);
+  (`Docs/evidence/android-mobile-states-20261221-chat/`, Chat auch im
+  `levelup`-Zustand sichtbar, Karten enden 104.5 px links davon); Live-Lauf
+  Welle 1 mit Elite (`BOUNTY SPAWN wave=1 enemy=juggernaut`) und gemessenem
+  Abstand Kopfgeld/Elite 6,65 px (`Docs/evidence/android-bounty-proof-20261221/`,
+  Schadenszahlen-Layering nicht separat mit aktivem Schadenszahlen-Screenshot
+  belegt);
   UE-Automation `WS2.UI.Layout.Viewports`, `WS2.UI.Layout.MobileStates`,
   `WS2.UI.LobbyMiniGame.MemoryRules` **3/3 Success** Exit 0
-  (`Build/layout-fix_automation3.log`) mit `Fusion135`-Positivfall,
+  (`Build/layout-fix_automation4.log`) mit `Fusion135`-Positivfall,
   Rezept-Clipping-Negativfällen, `CoopShop`-Positivfall,
   Chat-Überdeckungs-Negativfall (`shop_button_overlapped_by_chat`),
   135-%-Proof-Log-Assertions, Live-Chat-Assertions und
   Kopfgeld/Elite-Geometrie-Assertion; Android-BuildCookRun `PASS`,
-  `Android package verified` (`Build/mobilefix3_android_package.log`);
+  `Android package verified` (`Build/mobilefix4_android_package.log`);
   Python-Gates (421 Tests, 2 übersprungen) und `git diff --check` sauber.
 - **Offene Punkte an einer Stelle:** Gerät nicht verbunden, Nachprüfung
   ausstehend (`adb devices` leer am 21. Dezember 2026):
