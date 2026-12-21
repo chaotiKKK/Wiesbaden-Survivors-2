@@ -16,26 +16,29 @@ der Dateizeitstempel:
 
 - **Build 262.074.487 Bytes** (`Build/mobilefix_android_package.log`, fertig
   12:36): Haptik- und finaler Normaldurchlauf, aufgenommen 12:37–12:45
-  (`haptic2_*`, `vib_*`, `haptic_*`, `final_*`, `hero_preview_crop.png`,
-  `shop_icon_crop.png`).
+  (`haptic2_*`, `vib_*`, `haptic_*`, `final_*` einschließlich
+  `final_lobby.jpg`/`final_lobby.png` mit Zeitstempel 12:40–12:42,
+  `hero_preview_crop.png`, `shop_icon_crop.png`).
 - **Build 262.078.543 Bytes** (`Build/mobilefix_android_package3.log`, fertig
   13:01): LAN-Lobby, echter LAN-Koop, Warteschirm, `lan_trace.txt` und
-  `muzzle_proof.log` (13:14), aufgenommen 13:01–13:14 (`v2_*`,
-  `final_lobby*` soweit nicht aus dem ersten Lauf).
+  `muzzle_proof.log` (13:14), aufgenommen 13:01–13:14 (`v2_*`).
 - **Build 262.074.511 Bytes** (`Build/mobilefix_android_package4.log`, fertig
   13:20): letztes APK mit dem zusätzlichen `fused-held-*`-Shot im MuzzleProof.
   Es wurde **nicht installiert**, weil das Telefon während des Builds die
   ADB-Verbindung verlor. Aus diesem Build gibt es keine Aufnahmen, keinen
   Logcat-Abschluss und keine Geräteprüfung.
 - **Layout-Fixes dieser Runde** (Rezeptzeile, Chat/Fertig, Kopfgeld/Elite,
-  Lobby-Glyphen) sind im Branch gebaut: `C:/WS2-Android-1.1.54-mobilefix2/`
-  `WiesbadenSurvivors2-Android-arm64.apk`, 262.080.955 Bytes, SHA-256
-  `fbc0d7c2…5799875`, Version 1.1.54, Code 71, Signatur v2 mit Zertifikat
-  `34ee8756…a1c9` (`Build/mobilefix2_android_package.log`). Auch dieser
+  Lobby-Glyphen) sind im Branch gebaut: `C:/WS2-Android-1.1.54-mobilefix3/`
+  `WiesbadenSurvivors2-Android-arm64.apk`, 262.080.455 Bytes, SHA-256
+  `964e047e…f6c525d`, Version 1.1.54, Code 71, Signatur v2 mit Zertifikat
+  `34ee8756…a1c9` (`Build/mobilefix3_android_package.log`). Auch dieser
   Nachfolgebau ist **nicht am Telefon installiert** (Gerät weiterhin nicht über
   ADB verbunden). Die Windows/WARP-Belege dazu liegen unter
-  `Docs/evidence/android-mobile-states-20261220/` (100 %) und
-  `Docs/evidence/android-mobile-states-20261221-135/` (Text 135 %, HUD 80 %).
+  `Docs/evidence/android-mobile-states-20261220/` (100 %),
+  `Docs/evidence/android-mobile-states-20261221-135/` (Text 135 %, HUD 80 %),
+  `Docs/evidence/android-mobile-states-20261221-chat/` (dasselbe mit echtem
+  Chat-Knopf) und `Docs/evidence/android-bounty-proof-20261221/` (Welle 1 mit
+  Kopfgeld und Elite).
 
 ## LAN-Lobby und Mehrspieler-Menü (135 % / Hochkontrast)
 
@@ -109,9 +112,10 @@ der Dateizeitstempel:
 ## Behobene Layout-Defekte dieser Runde (Code und Prüfweg)
 
 Die vier im Audit gemeldeten Darstellungsfehler sind im Branch-Code behoben.
-Die Belege sind WARP-Läufe mit derselben Slate-Oberfläche und
-UI-Automationstests; eine erneute Telefonaufnahme mit dem Nachfolge-APK steht
-aus, weil das Gerät nicht verbunden ist.
+Die Belege sind WARP-Läufe mit derselben Slate-Oberfläche, darunter zwei neue
+Live-Läufe mit echtem Chat-Widget im 135-%-Shop bzw. mit Kopfgeld-Panel und
+Elite-Leiste in Welle 1, sowie UI-Automationstests; eine erneute Telefonaufnahme
+mit dem Nachfolge-APK steht aus, weil das Gerät nicht verbunden ist.
 
 1. **Fusions-Rezeptzeile bei 135 % (Seite 1 Thermoschock-Darts):**
    `FusionRecipeRowMobile` in `WS2Hud.cpp` nutzt statt einer
@@ -125,7 +129,9 @@ aus, weil das Gerät nicht verbunden ist.
    clipped=0`, Seite 2 `Thermoschock-Darts` vollständig) und
    `recipe_1..5.png`. Automation `WS2.UI.Layout.MobileStates` prüft den
    `Fusion135`-Positivfall sowie negative Clipping-Fälle für Formel und
-   Beschreibung (`recipe_text_clipped`).
+   Beschreibung (`recipe_text_clipped`). Derselbe 135-%-Lauf mit sichtbarem
+   Chat-Knopf (`Docs/evidence/android-mobile-states-20261221-chat/`) misst
+   alle fünf Rezeptseiten erneut mit `clipped=0`.
 2. **Chat-Overlay über `Fertig` im Koop-Shop:** Der Footer reserviert bei
    sichtbarem Touch-Chat-Knopf 180 logische Pixel
    (`WS2HudLayout::Constants::LanChatShopReserve`); `WS2LanChat` synchronisiert
@@ -135,12 +141,33 @@ aus, weil das Gerät nicht verbunden ist.
    1230,656,123,52) und den Negativfall mit alter Footer-Geometrie
    (`Fertig` 1451,656,123,52 → `shop_button_overlapped_by_chat`) sowie
    Chat außerhalb des Viewports (`chat_corner_outside_viewport`).
+   **Live-Nachweis Chat/Fertig:** Der 135-%-/HUD-80-%-Lauf mit
+   `-ws2mobileuistatechat` zeigt das echte Slate-Chat-Widget
+   (`WS2LanChat`, Proof-Guard `#if !UE_BUILD_SHIPPING`) in den Shop-Zuständen;
+   die Proof-Auswertung liest die tatsächliche Chat-Knopf-Geometrie aus
+   `LanChatWidget` (`chat state=reserved_sold/fusion/contract visible=1
+   rect=1495.7,662.0,92.3,46.0`) und die echten Footer-Knöpfe:
+   `Fertig` endet bei 1385.3 (`reserved_sold`), 1366.2 (`fusion`) bzw. 1397.0
+   (`contract`), also mindestens 98.7 px links vom Chat-Knopf; alle Zustände
+   `result=PASS fails=0`, `DONE result=PASS fails=0 states=5`, kein
+   `shop_button_overlapped_by_chat`
+   (`Docs/evidence/android-mobile-states-20261221-chat/ui_state_proof.log`,
+   fünf 1600×720-PNGs). Entfernt man die Footer-Reserve, rutscht der echte
+   `Fertig`-Knopf unter den Chat-Knopf und die laufende Prüfung
+   `CheckMobileStateSnapshot` schlägt mit `shop_button_overlapped_by_chat`
+   fehl.
 3. **Kopfgeld-Panel über Elite-Leiste:** Die Schadenszahlen werden in
    `SWS2Hud::OnPaint` jetzt vor `SCompoundWidget::OnPaint` (unter den
    HUD-Kindern) gezeichnet, statt die Karten zu übermalen; der Abstand des
-   Elite-Slots wurde von 6 auf 10 erhöht. Die 100-%- und 135-%-WARP-Läufe
-   rendern die HUD-Zustände mit denselben Widgets; eine erneute Sichtprobe der
-   Welle mit Elite am Telefon steht mit dem Nachfolge-APK aus.
+   Elite-Slots wurde von 6 auf 10 erhöht. **Live-Nachweis Welle 1 mit Elite:**
+   WARP-Lauf ohne `-ws2shoptestsolo` mit `-ws2elite=1` spawnt
+   `BOUNTY SPAWN wave=1 enemy=juggernaut affix=BRUTAL reward=+18 Material`
+   (`Docs/evidence/android-bounty-proof-20261221/trace.log`); die echte
+   Slate-Messung in `hud_layout.txt` (18 Proben) zeigt Kopfgeld-Panel
+   `672.13,122.31,255.74,123.32` (Unterkante 245.63) und Elite-Leiste
+   `672.13,252.28,255.74,48.31/48.23` (Oberkante 252.28), also 6,65 px
+   Abstand ohne Überlappung; Sichtbeleg `bounty_wave1.png` (1600×720). Die
+   erneute Sichtprobe am Telefon steht mit dem Nachfolge-APK aus.
 4. **Lobby-Fußzeile ohne Ersatzglyphen:** `SymbolLabel` in
    `WS2LobbyMiniGameRules.h` liefert `RATHAUS`, `BRUNNEN`, `RAD` und `?` statt
    `▲ ● ◆`; die Beschreibung lautet „Paare: Rathaus, Brunnen und Rad.“, die

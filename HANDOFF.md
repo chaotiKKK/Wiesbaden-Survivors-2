@@ -9,10 +9,10 @@ Durchlauf) und **262.078.543 Bytes** (`package3.log`, LAN/Koop/Warteschirm,
 MuzzleProof); das letzte APK **262.074.511 Bytes** (`package4.log`, mit
 `fused-held-*`-Shot) wurde **nicht installiert**, weil das Telefon während des
 Builds die ADB-Verbindung verlor. Aktueller Branch-APK-Stand mit allen
-Layout-Fixes: `C:/WS2-Android-1.1.54-mobilefix2/WiesbadenSurvivors2-Android-arm64.apk`,
-**262.080.955 Bytes** (22,9 MB unter dem 285-MB-Budget, Version 1.1.54 /
-Code 71, SHA-256 `fbc0d7c2…5799875`, Signatur v2 `34ee8756…a1c9`,
-`Build/mobilefix2_android_package.log`); auch dieser Bau ist nicht am Telefon
+Layout-Fixes: `C:/WS2-Android-1.1.54-mobilefix3/WiesbadenSurvivors2-Android-arm64.apk`,
+**262.080.455 Bytes** (22,9 MB unter dem 285-MB-Budget, Version 1.1.54 /
+Code 71, SHA-256 `964e047e…f6c525d`, Signatur v2 `34ee8756…a1c9`,
+`Build/mobilefix3_android_package.log`); auch dieser Bau ist nicht am Telefon
 installiert.
 
 - **Haptik:** Android API 31+ sendet mit `VibrationAttributes.USAGE_GAME` (14),
@@ -39,24 +39,34 @@ installiert.
      über `SWS2Hud::SetLanChatCornerVisible`; Chat-Vorschau ist im Shop aus.
   3. Kopfgeld/Elite: Schadenszahlen werden in `SWS2Hud::OnPaint` vor
      `SCompoundWidget::OnPaint` (unter den HUD-Kindern) gezeichnet; der
-     Elite-Slot-Abstand steigt von 6 auf 10.
+     Elite-Slot-Abstand steigt von 6 auf 10. Live-Lauf mit Elite:
+     `Docs/evidence/android-bounty-proof-20261221/` (18 Proben:
+     Kopfgeld `672.13,122.31,255.74,123.32`, Elite
+     `672.13,252.28,255.74,48.31/48.23`, 6,65 px Abstand, Sichtbeleg
+     `bounty_wave1.png`).
   4. Lobby-Glyphen: `SymbolLabel` liefert `RATHAUS`, `BRUNNEN`, `RAD`, `?`
      statt `▲ ● ◆`; Beschreibung „Paare: Rathaus, Brunnen und Rad.“, Karten
      skalieren per `SScaleBox`.
 - **Prüfungen (dieser Stand):** Editor-Build `Result: Succeeded`
-  (`Build/layout-fix_editor5.log`); WARP 100 % `DONE result=PASS fails=0
+  (`Build/layout-fix_editor7.log`); WARP 100 % `DONE result=PASS fails=0
   states=5` (`Docs/evidence/android-mobile-states-20261220/`); WARP mit Text
   135 % / HUD 80 % `config textPercent=135 interfaceScalePercent=80`,
   `DONE result=PASS fails=0 states=5`, alle fünf Rezeptseiten `clipped=0`
-  (`Docs/evidence/android-mobile-states-20261221-135/`); UE-Automation
-  `WS2.UI.Layout.Viewports`, `WS2.UI.Layout.MobileStates`,
+  (`Docs/evidence/android-mobile-states-20261221-135/`); Live-Lauf 135 %/HUD
+  80 % mit echtem Chat-Widget `DONE result=PASS fails=0 states=5`, Chat-Knopf
+  `1495.7,662.0,92.3,46.0`, `Fertig` endet mindestens 98.7 px links davon
+  (`Docs/evidence/android-mobile-states-20261221-chat/`); Live-Lauf Welle 1
+  mit Elite (`BOUNTY SPAWN wave=1 enemy=juggernaut`) und gemessenem Abstand
+  Kopfgeld/Elite 6,65 px (`Docs/evidence/android-bounty-proof-20261221/`);
+  UE-Automation `WS2.UI.Layout.Viewports`, `WS2.UI.Layout.MobileStates`,
   `WS2.UI.LobbyMiniGame.MemoryRules` **3/3 Success** Exit 0
-  (`Build/layout-fix_automation2.log`) mit `Fusion135`-Positivfall,
+  (`Build/layout-fix_automation3.log`) mit `Fusion135`-Positivfall,
   Rezept-Clipping-Negativfällen, `CoopShop`-Positivfall,
-  Chat-Überdeckungs-Negativfall (`shop_button_overlapped_by_chat`) und
-  135-%-Proof-Log-Assertions; Android-BuildCookRun `PASS`,
-  `Android package verified` (`Build/mobilefix2_android_package.log`);
-  Python-Gates und `git diff --check` siehe Abschlussprüfung unten.
+  Chat-Überdeckungs-Negativfall (`shop_button_overlapped_by_chat`),
+  135-%-Proof-Log-Assertions, Live-Chat-Assertions und
+  Kopfgeld/Elite-Geometrie-Assertion; Android-BuildCookRun `PASS`,
+  `Android package verified` (`Build/mobilefix3_android_package.log`);
+  Python-Gates (421 Tests, 2 übersprungen) und `git diff --check` sauber.
 - **Offene Punkte an einer Stelle:** Gerät nicht verbunden, Nachprüfung
   ausstehend (`adb devices` leer am 21. Dezember 2026):
   `fused-held-*`-MuzzleProof-Lauf für die drei gehaltenen Dart-Modelle

@@ -194,22 +194,32 @@ UI-Automation); die erneute Telefonaufnahme steht aus (Gerät nicht verbunden):
    offenem Shop ausgeblendet. `WS2.UI.Layout.MobileStates` prüft
    `CoopShop` positiv und die alte Footer-Geometrie negativ
    (`Fertig` 1451,656,123,52 → `shop_button_overlapped_by_chat`) sowie
-   `chat_corner_outside_viewport`.
+   `chat_corner_outside_viewport`. **Live-Lauf 135 %/HUD 80 % mit echtem
+   Chat-Widget** (`-ws2mobileuistatechat`, Proof-Guard nur außerhalb Shipping):
+   Chat-Knopf `1495.7,662.0,92.3,46.0`, `Fertig` endet bei 1385.3
+   (`reserved_sold`), 1366.2 (`fusion`) und 1397.0 (`contract`) – mindestens
+   98.7 px Abstand, `DONE result=PASS fails=0 states=5`, alle fünf
+   Rezeptseiten `clipped=0`
+   (`Docs/evidence/android-mobile-states-20261221-chat/`).
 3. **Kopfgeld-Panel über Elite-Leiste:** `SWS2Hud::OnPaint` zeichnet die
    Schadenszahlen jetzt vor `SCompoundWidget::OnPaint` (unter den HUD-Kindern)
-   statt über die Karten; der Elite-Slot-Abstand steigt von 6 auf 10. Die
-   100-%- und 135-%-WARP-Läufe rendern die HUD-Zustände mit denselben Widgets;
-   die Sichtprobe einer Welle mit Elite am Telefon steht mit dem Nachfolge-APK
-   aus.
+   statt über die Karten; der Elite-Slot-Abstand steigt von 6 auf 10.
+   **Live-Lauf Welle 1 mit Elite** (`-ws2elite=1`, ohne Shop-Start):
+   `BOUNTY SPAWN wave=1 enemy=juggernaut affix=BRUTAL`; gemessen in
+   `Docs/evidence/android-bounty-proof-20261221/hud_layout.txt` (18 Proben):
+   Kopfgeld-Panel `672.13,122.31,255.74,123.32` (Unterkante 245.63),
+   Elite-Leiste `672.13,252.28,255.74,48.31/48.23` (Oberkante 252.28),
+   6,65 px Abstand, Sichtbeleg `bounty_wave1.png` (1600×720). Die Sichtprobe
+   einer Welle mit Elite am Telefon steht mit dem Nachfolge-APK aus.
 4. **Lobby-Fußzeile ohne Ersatzglyphen:** `SymbolLabel` liefert `RATHAUS`,
    `BRUNNEN`, `RAD` und `?`; die Beschreibung lautet „Paare: Rathaus, Brunnen
    und Rad.“, die Kartenlabels skalieren per `SScaleBox`
    (`WS2LobbyMiniGame.cpp`, `WS2LobbyMiniGameRules.h`).
    `WS2.UI.LobbyMiniGame.MemoryRules` prüft Wortsymbole und ASCII-Sicherheit.
 
-Neuer Branch-APK-Stand: `C:/WS2-Android-1.1.54-mobilefix2/`
-`WiesbadenSurvivors2-Android-arm64.apk`, 262.080.955 Bytes (22,9 MB unter dem
-285-MB-Budget, Version 1.1.54 / Code 71, SHA-256 `fbc0d7c2…5799875`), nicht
+Neuer Branch-APK-Stand: `C:/WS2-Android-1.1.54-mobilefix3/`
+`WiesbadenSurvivors2-Android-arm64.apk`, 262.080.455 Bytes (22,9 MB unter dem
+285-MB-Budget, Version 1.1.54 / Code 71, SHA-256 `964e047e…f6c525d`), nicht
 installiert und nicht veröffentlicht.
 
 ## Übrige Standardansichten (Android)
@@ -228,22 +238,25 @@ installiert und nicht veröffentlicht.
 
 ## Prüfungen
 
-- Editor-Build: `Result: Succeeded` (`Build/layout-fix_editor5.log`).
+- Editor-Build: `Result: Succeeded` (`Build/layout-fix_editor7.log`).
 - Automation fokussiert (21. Dezember 2026): **3/3 Success**, Exit 0
   (`WS2.UI.Layout.Viewports`, `WS2.UI.Layout.MobileStates` mit
   `Fusion135`-Positivfall, Negativfällen für abgeschnittene Rezeptformel und
   -beschreibung, `CoopShop`-Positivfall und Chat-Überdeckungs-Negativfall,
   135-%-Proof-Log-Assertions aus
   `Docs/evidence/android-mobile-states-20261221-135/ui_state_proof.log`,
+  Live-Chat-Assertions aus
+  `Docs/evidence/android-mobile-states-20261221-chat/ui_state_proof.log`,
+  Kopfgeld/Elite-Geometrie-Assertion aus
+  `Docs/evidence/android-bounty-proof-20261221/hud_layout.txt`,
   `WS2.UI.LobbyMiniGame.MemoryRules` mit Wortlabel-/ASCII-Asserts;
-  `Build/layout-fix_automation2.log`).
-- Python: **176 Tests OK**, Exit 0 (`test_android_download_plan`,
-  `test_download_size`, `test_release_flow`, `test_asset_pipeline`,
-  `test_check_android_arm64_device`, `test_layout_screenshots` inkl. Prüfung
-  der fünf 1600×720-Zustände, der fünf Rezeptseiten-Shots, der echten
-  Fusions-Aktionen, der Top-Karten-Regel, der Text-/Rezeptzeilen sowie eines
-  Negativfalls für abgeschnittenen Rezepttext;
-  `Build/ui-fix-20261220/python_tests25.log`);
+  `Build/layout-fix_automation3.log`).
+- Python: **421 Tests OK** (2 übersprungen), Exit 0
+  (`py -3 -m unittest discover -s Tools -p "test_*.py"`), darunter
+  `test_layout_screenshots` mit den fünf 1600×720-Zuständen, den fünf
+  Rezeptseiten-Shots, der 135-%-Prüfung, dem Live-Chat-Lauf mit echten
+  `Fertig`/Chat-Rechtecken und dem Live-Kopfgeld/Elite-Lauf
+  (`Build/final_python_gates2.log`);
   `check_touch_controls.py` → `TOUCH_CONTROLS_CHECK_OK controls=10 tests=6`.
 - Rang-5-Schutz: `bosses.json` und `Dist/WiesbadenSurvivors2-1.1.54-Android-arm64.apk`
   (323.310.655 Bytes, SHA-256 `c6e1668a…e10247`) unverändert;
@@ -263,8 +276,9 @@ und Hochkontrast durchgespielt und belegt
 - **LAN-Lobby ohne Clipping:** Die Touch-Lobby stapelt Labels über den
   Eingabefeldern, zeigt `RELAY-SERVER`/`RELAY ÖFFENTLICH` und die Adresse
   vollständig, legt `VERBINDEN` und `LAN SUCHEN` in eine eigene Zeile und lässt
-  die Überschrift umbrechen (`v2_relay_a.jpg`, `v2_relay_c.jpg`,
-  `v2_hostbtn2.jpg`).
+  die Überschrift umbrechen. `v2_relay_c.jpg` zeigt das Adressfeld mit
+  `VERBINDEN`/`LAN SUCHEN`; `v2_hostbtn2.jpg` zeigt die Relay-Felder und die
+  Online-Knöpfe (`v2_relay_a.jpg`).
 - **Echter LAN-Koop bis zum Warteschirm:** Der Poco hostete `neroberg`
   (`LAN HOST bind=0.0.0.0:7777 local=192.168.1.157:7777`, Invite
   `3G58-06EH-WR90`), ein Windows-Shipping-Gast trat per `-ws2join=192.168.1.157`
@@ -293,7 +307,8 @@ und Hochkontrast durchgespielt und belegt
   `final_options.jpg`) zeigen zugleich die vier Audit-Defekte
   (Rezeptseite 1 abgeschnitten, Chat über `Fertig`, Schadenszahlen über
   Kopfgeld/Elite, Lobby-Ersatzglyphen). Die Korrekturen sind im Branch per
-  WARP 135 %/HUD 80 % und Automation belegt; eine erneute Telefonaufnahme mit
+  WARP 135 %/HUD 80 % (inklusive Live-Chat-Widget), Welle-1-Lauf mit
+  Kopfgeld/Elite und Automation belegt; eine erneute Telefonaufnahme mit
   dem Nachfolge-APK steht aus, weil das Gerät nicht über ADB verbunden ist.
 
 ## Offen
