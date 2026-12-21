@@ -1423,7 +1423,7 @@ void SWS2Hud::WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeom
 	const FString Line = FString::Printf(
 		TEXT("HUD LAYOUT root=%.2f,%.2f,%.2f,%.2f dpi=%.3f window=%.1f,%.1f card=%s dodgeRow=%s dodgeBar=%s ")
 		TEXT("adrenalineRow=%s adrenalineBar=%s levelRow=%s weaponRow=%s secondaryRow=%s ")
-		TEXT("flow=%s buildBar=%s preview=%s previewButtons=%s deathCoach=%s deathCause=%s deathTip=%s shop=%s time=%.6f\n"),
+		TEXT("flow=%s buildBar=%s preview=%s previewButtons=%s deathCoach=%s deathCause=%s deathTip=%s shop=%s bounty=%s boss=%s time=%.6f\n"),
 		RootPosition.X, RootPosition.Y, RootSize.X, RootSize.Y,
 		RootGeometry.GetAccumulatedLayoutTransform().GetScale(),
 		WindowOrigin.X, WindowOrigin.Y,
@@ -1431,7 +1431,8 @@ void SWS2Hud::WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeom
 		*Rect(LayoutAdrenalineRow), *Rect(LayoutAdrenalineBar),
 		*Rect(LayoutLevelRow), *Rect(LayoutWeaponRow), *Rect(LayoutSecondaryRow),
 		*Rect(LayoutFlowRow), *Rect(LayoutBuildBar), *Rect(LayoutPreviewCard), *Rect(LayoutPreviewButtons),
-		*Rect(LayoutDeathCoach), *Rect(LayoutDeathCause), *Rect(LayoutDeathTip), *Rect(ShopPanelWidget), FPlatformTime::Seconds());
+		*Rect(LayoutDeathCoach), *Rect(LayoutDeathCause), *Rect(LayoutDeathTip), *Rect(ShopPanelWidget),
+		*Rect(LayoutBountyPanel), *Rect(LayoutBossPanel), FPlatformTime::Seconds());
 	FFileHelper::SaveStringToFile(Line, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
 		&IFileManager::Get(), EFileWrite::FILEWRITE_Append);
 }
@@ -2141,7 +2142,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
 			[
-				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
+				SAssignNew(LayoutBountyPanel, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
 				.Visibility_Lambda([this] { return State.IsValid() && State->bBountyActive && !State->bShopOpen && !HasRunResult()
 					? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
@@ -2215,7 +2216,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 10.f, 0.f, 0.f)
 			[
-				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
+				SAssignNew(LayoutBossPanel, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
 				.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && (State->bBossAlive || State->bEliteAlive) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
 					Card(SNew(SVerticalBox)

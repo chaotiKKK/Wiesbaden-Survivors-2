@@ -335,6 +335,41 @@ bool FWS2MobileStateLayoutTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("135 percent recipe page 2 Thermoschock-Darts is complete"),
 		Log135.Contains(TEXT("recipe_page state=fusion page=2/5 name=\"Thermoschock-Darts\""))
 		&& Log135.Contains(TEXT("description=\"Dartpfeile entzünden und verlangsamen Gegner.\" formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1 clipped=0")));
+	// Live 135 % run with the real floating Slate Chat button visible in the
+	// shop footer states. The proof measures the actual Chat button geometry
+	// and fails if the footer reserve is removed (Fertig slides under Chat).
+	const FString ProofChatPath = FPaths::ProjectDir() / TEXT("Docs/evidence/android-mobile-states-20261221-chat/ui_state_proof.log");
+	FString LogChat;
+	TestTrue(TEXT("live chat proof log exists"), FFileHelper::LoadFileToString(LogChat, *ProofChatPath));
+	TestTrue(TEXT("live chat proof ran with text 135 and interface scale 80"),
+		LogChat.Contains(TEXT("MOBILE UI STATE PROOF config textPercent=135 interfaceScalePercent=80")));
+	TestTrue(TEXT("live chat proof ends with overall PASS"),
+		LogChat.Contains(TEXT("MOBILE UI STATE PROOF DONE result=PASS fails=0 states=5")));
+	TestFalse(TEXT("live chat proof has no issues"), LogChat.Contains(TEXT("kind=issue")));
+	TestFalse(TEXT("live chat proof reports no overlapped shop button"),
+		LogChat.Contains(TEXT("shop_button_overlapped_by_chat")));
+	const TCHAR* ChatStates[] = { TEXT("reserved_sold"), TEXT("fusion"), TEXT("contract") };
+	for (const TCHAR* ChatState : ChatStates)
+	{
+		TestTrue(*FString::Printf(TEXT("live chat visible in %s"), ChatState),
+			LogChat.Contains(FString::Printf(TEXT("MOBILE UI STATE PROOF chat state=%s visible=1 rect=1495.7,662.0,92.3,46.0"), ChatState)));
+		TestTrue(*FString::Printf(TEXT("live chat state %s PASS at 1600x720"), ChatState),
+			LogChat.Contains(FString::Printf(TEXT("MOBILE UI STATE PROOF state=%s result=PASS fails=0 viewport=1600x720"), ChatState)));
+	}
+	TestTrue(TEXT("live chat reserved_sold measures Fertig left of Chat"),
+		LogChat.Contains(TEXT("button state=reserved_sold group=hud text=\"Fertig\" rect=1256.7,656.8,128.6,49.7 enabled=1 textInside=1 textFits=1")));
+	TestTrue(TEXT("live chat fusion measures Fertig left of Chat"),
+		LogChat.Contains(TEXT("button state=fusion group=hud text=\"Fertig\" rect=1242.0,658.3,124.2,48.5 enabled=1 textInside=1 textFits=1")));
+	TestTrue(TEXT("live chat contract measures Fertig left of Chat"),
+		LogChat.Contains(TEXT("button state=contract group=hud text=\"Fertig\" rect=1267.6,656.5,129.4,49.9 enabled=1 textInside=1 textFits=1")));
+
+	// Live wave-1 run with bounty panel and elite bar on screen: measured Slate
+	// rectangles show the panels separated (bounty bottom 245.63, elite top 252.28).
+	const FString BountyLayoutPath = FPaths::ProjectDir() / TEXT("Docs/evidence/android-bounty-proof-20261221/hud_layout.txt");
+	FString BountyLayout;
+	TestTrue(TEXT("live bounty HUD layout trace exists"), FFileHelper::LoadFileToString(BountyLayout, *BountyLayoutPath));
+	TestTrue(TEXT("live bounty run measured bounty and elite panels separated"),
+		BountyLayout.Contains(TEXT("bounty=672.13,122.31,255.74,123.32 boss=672.13,252.28,255.74,48.")));
 	return true;
 }
 #endif

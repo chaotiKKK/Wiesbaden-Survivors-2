@@ -415,6 +415,9 @@ private:
 	double ShopNetProofNextReadyAt = 0.0;
 	bool bShopProofRequested = false;
 	bool bMobileUiProofForceWaiting = false;
+#if !UE_BUILD_SHIPPING
+	bool bMobileUiProofChat = false;
+#endif
 	FString ShopProofScreenshotName;
 	bool bNetStatProof = false;
 	int32 NetStatProofRevision = 0;

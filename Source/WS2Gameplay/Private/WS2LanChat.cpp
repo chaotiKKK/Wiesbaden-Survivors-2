@@ -31,6 +31,14 @@ namespace
 
 bool AWS2PlayerController::IsLanChatAvailable() const
 {
+#if !UE_BUILD_SHIPPING
+	// Proof-only: render the real floating touch Chat overlay in the offline
+	// mobile-state run so the footer/"Fertig" clearance is measured live.
+	if (bMobileUiProofChat)
+	{
+		return true;
+	}
+#endif
 	return GetNetMode() != NM_Standalone && !bLanDeparturePending && !bLeavingFinishedRun
 		&& GetWorld() && GetWorld()->GetGameState<AWS2GameState>()
 		&& (HasAuthority() || HasLiveServerLink());
@@ -38,7 +46,12 @@ bool AWS2PlayerController::IsLanChatAvailable() const
 
 void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 {
-	const bool bChatTouch = PLATFORM_ANDROID != 0;
+#if !UE_BUILD_SHIPPING
+	const bool bProofTouch = bMobileUiProofChat;
+#else
+	const bool bProofTouch = false;
+#endif
+	const bool bChatTouch = PLATFORM_ANDROID != 0 || bProofTouch;
 	if (HudWidget.IsValid())
 	{
 		// Touch co-op always offers the floating chat button. The HUD footer
@@ -60,7 +73,7 @@ void AWS2PlayerController::UpdateLanChat(const AWS2GameState* NetState)
 		return;
 	}
 
-	const bool bTouch = PLATFORM_ANDROID != 0;
+	const bool bTouch = PLATFORM_ANDROID != 0 || bProofTouch;
 	const float TextSize = bTouch ? 26.f : 17.f;
 	const float ButtonHeight = bTouch ? 66.f : 37.f;
 	const FMargin ButtonPadding(bTouch ? 16.f : 9.f, 3.f);

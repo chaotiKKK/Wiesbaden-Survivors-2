@@ -448,5 +448,92 @@ class LayoutScreenshotTest(unittest.TestCase):
             with Image.open(path) as image:
                 self.assertEqual(image.size, (1600, 720), f"135 % recipe_{page}")
 
+    def test_live_chat_corner_keeps_fertig_clear(self) -> None:
+        """Der echte Slate-Chat-Button im 135-%-Lauf verdeckt 'Fertig' nicht."""
+        proof = ROOT / "Docs" / "evidence" / "android-mobile-states-20261221-chat"
+        log_path = proof / "ui_state_proof.log"
+        self.assertTrue(log_path.is_file(), f"Chat-Proof-Log fehlt: {log_path}")
+        log = log_path.read_text(encoding="utf-8")
+        self.assertIn("MOBILE UI STATE PROOF config textPercent=135 interfaceScalePercent=80", log)
+        self.assertIn("MOBILE UI STATE PROOF DONE result=PASS fails=0 states=5", log)
+        self.assertNotIn("kind=issue", log)
+        self.assertNotIn("shop_button_overlapped_by_chat", log)
+        lines = log.splitlines()
+        rect_re = re.compile(
+            r"=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)"
+        )
+        for state in ("reserved_sold", "fusion", "contract"):
+            state_line = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF state={state} ")]
+            self.assertEqual(len(state_line), 1, f"Zustandszeile fehlt: {state}")
+            self.assertIn("result=PASS fails=0 viewport=1600x720", state_line[0], state)
+            chat = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF chat state={state} ")]
+            self.assertEqual(len(chat), 1, f"Echte Chat-Geometrie fehlt: {state}")
+            self.assertIn("visible=1", chat[0], chat[0])
+            cm = rect_re.search(chat[0].split("visible=1", 1)[1])
+            self.assertIsNotNone(cm, chat[0])
+            cx, cy, cw, ch = (float(v) for v in cm.groups())
+            self.assertGreater(cw, 20.0, chat[0])
+            self.assertGreater(ch, 20.0, chat[0])
+            self.assertGreaterEqual(cx, 0.0, chat[0])
+            self.assertGreaterEqual(cy, 0.0, chat[0])
+            self.assertLessEqual(cx + cw, 1600.5, chat[0])
+            self.assertLessEqual(cy + ch, 720.5, chat[0])
+            fertig = [l for l in lines if l.startswith(f"MOBILE UI STATE PROOF button state={state} ")
+                      and 'text="Fertig"' in l]
+            self.assertEqual(len(fertig), 1, f"Fertig-Button fehlt: {state}")
+            self.assertIn("enabled=1 textInside=1 textFits=1", fertig[0], fertig[0])
+            fm = rect_re.search(fertig[0])
+            self.assertIsNotNone(fm, fertig[0])
+            fx, fy, fw, fh = (float(v) for v in fm.groups())
+            self.assertLessEqual(fx + fw, cx - 1.0,
+                                 f"Fertig ({fx + fw:.1f}) ueberlappt Chat ({cx:.1f}) in {state}")
+        if Image is not None:
+            for name in ("waiting", "reserved_sold", "fusion", "contract", "levelup"):
+                path = proof / f"{name}.png"
+                self.assertTrue(path.is_file(), f"Chat-Proof-Screenshot fehlt: {path.name}")
+                with Image.open(path) as image:
+                    self.assertEqual(image.size, (1600, 720), f"Chat-Proof {name}")
+
+    def test_live_bounty_panel_stays_above_elite_bar(self) -> None:
+        """Kopfgeld-Panel und Elite-Leiste im echten Welle-1-Lauf ueberlappen nicht."""
+        proof = ROOT / "Docs" / "evidence" / "android-bounty-proof-20261221"
+        log_path = proof / "hud_layout.txt"
+        self.assertTrue(log_path.is_file(), f"Bounty-Layoutlog fehlt: {log_path}")
+        lines = log_path.read_text(encoding="utf-8").splitlines()
+        rect_re = re.compile(
+            r"bounty=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?) "
+            r"boss=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)"
+        )
+        samples = 0
+        for line in lines:
+            if not line.startswith("HUD LAYOUT "):
+                continue
+            match = rect_re.search(line)
+            if not match:
+                continue
+            bx, by, bw, bh, ex, ey, ew, eh = (float(v) for v in match.groups())
+            with self.subTest(sample=samples):
+                self.assertGreater(bw, 40.0)
+                self.assertGreater(bh, 40.0)
+                self.assertGreater(ew, 40.0)
+                self.assertGreater(eh, 20.0)
+                self.assertGreaterEqual(bx, 0.0)
+                self.assertGreaterEqual(by, 0.0)
+                self.assertLessEqual(bx + bw, 1600.5)
+                self.assertLessEqual(ey + eh, 720.5)
+                self.assertAlmostEqual(bx, ex, delta=1.0)
+                self.assertLessEqual(by + bh, ey - 1.0,
+                                     f"Kopfgeld ({by + bh:.2f}) ueberlappt Elite ({ey:.2f})")
+            samples += 1
+        self.assertGreaterEqual(samples, 3, "Zu wenige Messungen mit Kopfgeld und Elite")
+        trace = (proof / "trace.log").read_text(encoding="utf-8")
+        self.assertIn("BOUNTY SPAWN wave=1 enemy=", trace)
+        if Image is not None:
+            shot = proof / "bounty_wave1.png"
+            self.assertTrue(shot.is_file(), "Bounty-Screenshot fehlt")
+            with Image.open(shot) as image:
+                self.assertEqual(image.size, (1600, 720))
+                self.assertGreater(max(ImageStat.Stat(image.convert("RGB")).stddev), 12.0)
+
 if __name__ == "__main__":
     unittest.main()

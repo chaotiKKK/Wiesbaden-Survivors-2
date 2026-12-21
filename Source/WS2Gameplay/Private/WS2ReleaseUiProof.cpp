@@ -802,7 +802,7 @@ namespace
 	}
 
 	void BuildMobileStateSnapshot(const FString& StateName, const TSharedPtr<SWS2Hud>& Hud, const TSharedPtr<SWidget>& Touch,
-		const TSharedPtr<FWS2RunState>& HudState, WS2HudLayout::FMobileStateSnapshot& Out)
+		const TSharedPtr<FWS2RunState>& HudState, const TSharedPtr<SWidget>& ChatWidget, WS2HudLayout::FMobileStateSnapshot& Out)
 	{
 		Out = WS2HudLayout::FMobileStateSnapshot();
 		Out.State = StateName;
@@ -835,6 +835,27 @@ namespace
 		}
 		Out.bSlapVisible = bSlapVisible;
 		Out.bSlapEnabled = bSlapEnabled;
+#if !UE_BUILD_SHIPPING
+		if (ChatWidget.IsValid())
+		{
+			const TSharedPtr<SButton> ChatButton = FindReleaseButton(ChatWidget, TEXT("Chat"), false);
+			if (ChatButton.IsValid() && ChatButton->GetVisibility().IsVisible())
+			{
+				const FGeometry ChatGeo = ChatButton->GetTickSpaceGeometry();
+				const FVector2D ChatPos = ChatGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.0, 0.0));
+				const FVector2D ChatSize = ChatGeo.GetAbsoluteSize();
+				if (ChatSize.X > 1.0f && ChatSize.Y > 1.0f)
+				{
+					Out.LanChatCorner.Name = TEXT("chat");
+					Out.LanChatCorner.X = ChatPos.X;
+					Out.LanChatCorner.Y = ChatPos.Y;
+					Out.LanChatCorner.W = ChatSize.X;
+					Out.LanChatCorner.H = ChatSize.Y;
+					Out.bLanChatCornerVisible = true;
+				}
+			}
+		}
+#endif
 		for (const WS2HudLayout::FSnapshotText& Text : Out.Texts)
 		{
 			if (Text.Text.Contains(TEXT("ERSTE SCHRITTE")) || Text.Text.Contains(TEXT("Tipp ausblenden")))
@@ -4858,6 +4879,9 @@ void AWS2PlayerController::TickMobileHudStateProof()
 		if (!GameMode || !HudWidget.IsValid() || !HudState.IsValid() || !IsValid(BuyerPawn)) return;
 		if (!HudWidget->IsMobileLayout() || !GameMode->IsShopOpen() || !HudState->bShopOpen || HudState->ShopOffers.Num() <= 0) return;
 		bMobileUiProofForceWaiting = true;
+#if !UE_BUILD_SHIPPING
+		bMobileUiProofChat = false;
+#endif
 		D.StateIndex = 0;
 		D.Fails = 0;
 		D.Shots = 0;
@@ -4884,7 +4908,14 @@ void AWS2PlayerController::TickMobileHudStateProof()
 			return;
 		}
 		WS2HudLayout::FMobileStateSnapshot Snapshot;
-		BuildMobileStateSnapshot(D.State, HudWidget, MobileTouchWidget, HudState, Snapshot);
+		BuildMobileStateSnapshot(D.State, HudWidget, MobileTouchWidget, HudState, LanChatWidget, Snapshot);
+		if (Snapshot.bLanChatCornerVisible)
+		{
+			const FString ChatLine = FString::Printf(TEXT("MOBILE UI STATE PROOF chat state=%s visible=1 rect=%.1f,%.1f,%.1f,%.1f"),
+				*D.State, Snapshot.LanChatCorner.X, Snapshot.LanChatCorner.Y, Snapshot.LanChatCorner.W, Snapshot.LanChatCorner.H);
+			D.Log.Add(ChatLine);
+			ReleaseUiTrace(ChatLine);
+		}
 		WS2HudLayout::FSnapshotCheckResult Result;
 		WS2HudLayout::CheckMobileStateSnapshot(Snapshot, Result);
 		for (const FString& Line : Result.Lines)
@@ -4916,6 +4947,9 @@ void AWS2PlayerController::TickMobileHudStateProof()
 		if (D.StateIndex == 0)
 		{
 			bMobileUiProofForceWaiting = false;
+#if !UE_BUILD_SHIPPING
+			bMobileUiProofChat = FParse::Param(FCommandLine::Get(), TEXT("ws2mobileuistatechat"));
+#endif
 			PickShop(1);
 			D.Stage = 4;
 			D.At = Now + 0.5;
@@ -4941,6 +4975,9 @@ void AWS2PlayerController::TickMobileHudStateProof()
 		}
 		else if (D.StateIndex == 3)
 		{
+#if !UE_BUILD_SHIPPING
+			bMobileUiProofChat = false;
+#endif
 			if (HudWidget.IsValid()) HudWidget->CloseShopInventory();
 			if (GameMode && IsValid(BuyerPawn))
 			{
