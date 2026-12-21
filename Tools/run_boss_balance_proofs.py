@@ -1,18 +1,24 @@
-"""Reproducible boss-balance recheck for wave 5 (bergbahn).
+"""Reproducible campaign-balance proof suite across heroes, arenas and threat tiers.
 
 Usage:
-    python Tools/run_boss_balance_proofs.py OUT_DIR [--ue-root UE_ROOT]
+    python Tools/run_boss_balance_proofs.py OUT_DIR [--ue-root UE_ROOT] [--baseline-only]
 
 The runner writes every log into OUT_DIR and exits 0 only when all checks pass:
 
   * editor build (Build.bat)
-  * 20-wave campaigns: Bollwerk/ranged seed 81201, Petra/melee seed 2026
+  * a fixed 20-wave campaign matrix across heroes, arenas, seeds and threat
+    tiers (the two original kurpark baselines are always part of it;
+    --baseline-only runs just those two)
   * trace analysis + blink trace (landing distance and minimum distance)
   * ranged proofs: shooter (5 cases), enemy cover/aim (9 cases)
   * automation: WS2.Update and WS2.Combat.Boss
   * Tools/check_cpp_balance.py, check_wave_balance.py, check_progression.py
   * isolated Petra-vs-bulwark measurement and control with Bergbahn phases
     changed temporarily in Content/Data/bosses.json and restored byte-for-byte
+
+Each campaign must execute cleanly and its trace must confirm the requested
+hero, arena, strategy and threat tier. Guard campaigns must win wave 20;
+coverage probes must at least reach their documented wave floor.
 
 OUT_DIR receives machine-written logs, summary.json and EVIDENCE.txt.  Build/
 artifacts stay outside git; pass any output directory you want.
@@ -28,6 +34,7 @@ import sys
 import time
 from collections import Counter
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,6 +52,161 @@ BUILD_TIMEOUT = 1800
 PROOF_TIMEOUT = 180
 AUTOMATION_TIMEOUT = 300
 SCRIPT_TIMEOUT = 180
+
+THREAT_OPTIONS = {
+    0: ("normal", "NORMAL"),
+    1: ("hard", "SCHWER"),
+    2: ("nightmare", "ALBTRAUM"),
+    3: ("master", "MEISTER"),
+}
+STRATEGIES = ("ranged", "melee", "defense", "mixed")
+EXPECTED_OUTCOMES = ("victory", "defeat", "any")
+BASELINE_KEYS = ("bollwerk_ranged_81201", "petra_melee_2026")
+
+
+@dataclass(frozen=True)
+class CampaignSpec:
+    key: str
+    label: str
+    hero: str
+    strategy: str
+    seed: int
+    arena: str
+    threat: int
+    expected_outcome: str = "victory"
+    expected_wave: int = 20
+    min_wave: int = 20
+
+
+def guard(key, label, hero, strategy, seed, arena):
+    return CampaignSpec(key, label, hero, strategy, seed, arena, 0)
+
+
+def probe(key, label, hero, strategy, seed, arena, threat=0, min_wave=5):
+    return CampaignSpec(key, label, hero, strategy, seed, arena, threat, "any", 0, min_wave)
+
+
+# The two published baselines keep their historical keys and labels.  Further
+# entries are added by the matrix below; every entry names its own arena and
+# threat tier, and the trace must confirm hero, arena, strategy and threat.
+DEFAULT_MATRIX = (
+    # Published 1.1.54 baselines (kurpark, NORMAL).
+    guard("bollwerk_ranged_81201", "r_bollwerk_81201", "bollwerk", "ranged", 81201, "kurpark"),
+    guard("petra_melee_2026", "s_petra_2026", "petra", "melee", 2026, "kurpark"),
+    # Victory guard for every arena, NORMAL (wave-20 wins verified on 20 Dec 2026).
+    guard("bollwerk_ranged_innenstadt_t0_81201", "m_bollwerk_innenstadt_t0", "bollwerk", "ranged", 81201, "innenstadt"),
+    guard("bollwerk_ranged_neroberg_t0_81201", "m_bollwerk_neroberg_t0", "bollwerk", "ranged", 81201, "neroberg"),
+    guard("sylvia_ranged_rheinufer_t0_1102", "m_sylvia_rheinufer_t0", "sylvia", "ranged", 1102, "rheinufer"),
+    guard("greta_melee_schlachthof_t0_1104", "m_greta_schlachthof_t0", "greta", "melee", 1104, "schlachthof"),
+    guard("greta_melee_warmerdamm_t0_1204", "m_greta_warmerdamm_t0", "greta", "melee", 1204, "warmerdamm"),
+    guard("greta_melee_labor_t0_1104", "m_greta_labor_t0", "greta", "melee", 1104, "labor"),
+    # NORMAL probes for further heroes: known wave-5 outliers, guarded by a floor.
+    probe("leonidas_ranged_innenstadt_t0_1101", "m_leonidas_innenstadt_t0", "leonidas", "ranged", 1101, "innenstadt"),
+    probe("marleen_ranged_labor_t0_1105", "m_marleen_labor_t0", "marleen", "ranged", 1105, "labor"),
+    probe("scharfschuetze_ranged_warmerdamm_t0_1103", "m_ranger_warmerdamm_t0", "scharfschuetze", "ranged", 1103, "warmerdamm"),
+    # Threat-tier probes across Kurpark, Rheinufer and Schlachthof. SCHWER reaches
+    # wave 12 with Petra; all other probes stop at wave 5. Floors guard earlier losses.
+    probe("bollwerk_ranged_kurpark_t1_81201", "m_bollwerk_kurpark_t1", "bollwerk", "ranged", 81201, "kurpark", 1),
+    probe("petra_melee_kurpark_t1_2026", "m_petra_kurpark_t1", "petra", "melee", 2026, "kurpark", 1, 12),
+    probe("sylvia_ranged_rheinufer_t1_1102", "m_sylvia_rheinufer_t1", "sylvia", "ranged", 1102, "rheinufer", 1),
+    probe("bollwerk_ranged_kurpark_t2_81201", "m_bollwerk_kurpark_t2", "bollwerk", "ranged", 81201, "kurpark", 2),
+    probe("petra_melee_kurpark_t2_2026", "m_petra_kurpark_t2", "petra", "melee", 2026, "kurpark", 2),
+    probe("greta_melee_schlachthof_t2_1104", "m_greta_schlachthof_t2", "greta", "melee", 1104, "schlachthof", 2),
+    probe("bollwerk_ranged_kurpark_t3_81201", "m_bollwerk_kurpark_t3", "bollwerk", "ranged", 81201, "kurpark", 3),
+    probe("petra_melee_kurpark_t3_2026", "m_petra_kurpark_t3", "petra", "melee", 2026, "kurpark", 3),
+    probe("greta_melee_schlachthof_t3_1104", "m_greta_schlachthof_t3", "greta", "melee", 1104, "schlachthof", 3),
+)
+
+
+def load_catalog():
+    data_dir = ROOT / "Content" / "Data"
+    with (data_dir / "characters.json").open(encoding="utf-8-sig") as handle:
+        characters = json.load(handle)
+    with (data_dir / "arenas.json").open(encoding="utf-8-sig") as handle:
+        arenas = json.load(handle)
+    return {
+        "heroes": {item["id"]: item for item in characters if isinstance(item, dict) and "id" in item},
+        "arenas": {item["id"]: item for item in arenas if isinstance(item, dict) and "id" in item},
+    }
+
+
+def validate_campaign_specs(specs, catalog):
+    errors = []
+    if not specs:
+        errors.append("matrix is empty")
+    keys = set()
+    labels = set()
+    for index, spec in enumerate(specs):
+        where = spec.key or "spec[%d]" % index
+        if not spec.key:
+            errors.append("%s: key is empty" % where)
+        elif not re.fullmatch(r"[A-Za-z0-9_.-]+", spec.key):
+            errors.append("%s: key has invalid characters" % where)
+        if spec.key in keys:
+            errors.append("%s: duplicate key" % where)
+        keys.add(spec.key)
+        if not spec.label:
+            errors.append("%s: label is empty" % where)
+        elif not re.fullmatch(r"[A-Za-z0-9_.-]+", spec.label):
+            errors.append("%s: label has invalid characters" % where)
+        if spec.label in labels:
+            errors.append("%s: duplicate label %s" % (where, spec.label))
+        labels.add(spec.label)
+        hero = catalog["heroes"].get(spec.hero)
+        if hero is None:
+            errors.append("%s: unknown hero %s" % (where, spec.hero))
+        elif hero.get("mod"):
+            errors.append("%s: themed hero %s is not available in the standard proof" % (where, spec.hero))
+        elif not hero.get("name"):
+            errors.append("%s: hero %s has no display name" % (where, spec.hero))
+        if spec.arena not in catalog["arenas"]:
+            errors.append("%s: unknown arena %s" % (where, spec.arena))
+        if spec.strategy not in STRATEGIES:
+            errors.append("%s: unknown strategy %s" % (where, spec.strategy))
+        if not isinstance(spec.seed, int) or isinstance(spec.seed, bool) or spec.seed <= 0:
+            errors.append("%s: seed must be a positive integer" % where)
+        if spec.threat not in THREAT_OPTIONS:
+            errors.append("%s: unknown threat tier %s" % (where, spec.threat))
+        if spec.expected_outcome not in EXPECTED_OUTCOMES:
+            errors.append("%s: unknown expected outcome %s" % (where, spec.expected_outcome))
+            continue
+        if spec.expected_outcome == "any":
+            if spec.expected_wave != 0:
+                errors.append("%s: any expectation must use expected_wave=0" % where)
+            if not isinstance(spec.min_wave, int) or spec.min_wave < 1 or spec.min_wave > 20:
+                errors.append("%s: any expectation needs min_wave between 1 and 20" % where)
+        else:
+            if not isinstance(spec.expected_wave, int) or not 1 <= spec.expected_wave <= 20:
+                errors.append("%s: expected_wave must be between 1 and 20" % where)
+            elif not isinstance(spec.min_wave, int) or not 0 <= spec.min_wave <= spec.expected_wave:
+                errors.append("%s: min_wave must be between 0 and expected_wave" % where)
+    return errors
+
+
+def matrix_coverage(specs):
+    threats = sorted({spec.threat for spec in specs})
+    return {
+        "campaigns": len(specs),
+        "heroes": sorted({spec.hero for spec in specs}),
+        "arenas": sorted({spec.arena for spec in specs}),
+        "threats": threats,
+        "threat_names": [THREAT_OPTIONS[tier][1] for tier in threats],
+        "seeds": sorted({spec.seed for spec in specs}),
+        "threat_counts": {
+            THREAT_OPTIONS[tier][0]: sum(1 for spec in specs if spec.threat == tier) for tier in threats
+        },
+        "hero_counts": dict(sorted(Counter(spec.hero for spec in specs).items())),
+        "arena_counts": dict(sorted(Counter(spec.arena for spec in specs).items())),
+        "victory_guards": sum(1 for spec in specs if spec.expected_outcome == "victory"),
+        "probes": sum(1 for spec in specs if spec.expected_outcome == "any"),
+    }
+
+
+def select_campaign_specs(baseline_only=False):
+    if not baseline_only:
+        return DEFAULT_MATRIX
+    by_key = {spec.key: spec for spec in DEFAULT_MATRIX}
+    return tuple(by_key[key] for key in BASELINE_KEYS)
 
 
 def find_ue_root(explicit):
@@ -100,6 +262,9 @@ def run_command(command, log_path, timeout, commands_log):
             timed_out = True
             returncode = -1
             log.write("\nTIMEOUT after %ss\n" % timeout)
+        except OSError as exc:
+            returncode = -1
+            log.write("\nOSERROR: %s\n" % exc)
     return {
         "returncode": returncode,
         "timed_out": timed_out,
@@ -158,6 +323,10 @@ def analyze_trace(trace_path):
     result = {
         "outcome": None,
         "outcome_line": "",
+        "run_start": None,
+        "joined_hero": None,
+        "threat": None,
+        "strategy": None,
         "complete": None,
         "death": "",
         "wave5_roster": "",
@@ -182,6 +351,33 @@ def analyze_trace(trace_path):
     damage = Counter()
     damage_counts = Counter()
     for line in payload:
+        if "RUN START " in line:
+            match = re.search(
+                r"RUN START players=(\d+) full=(\d+) arena=(\w+) hero=(.+?) run=(\w+)",
+                line,
+            )
+            if match:
+                result["run_start"] = {
+                    "players": int(match.group(1)),
+                    "full": int(match.group(2)),
+                    "arena": match.group(3),
+                    "hero": match.group(4),
+                }
+        if "PLAYER JOIN " in line and result["joined_hero"] is None:
+            match = re.search(r"PLAYER JOIN slot=0 .*?hero=(\w+)", line)
+            if match:
+                result["joined_hero"] = match.group(1)
+        if "RUN THREAT " in line:
+            match = re.search(r"RUN THREAT tier=(\d+) name=(\w+)", line)
+            if match:
+                result["threat"] = {
+                    "tier": int(match.group(1)),
+                    "name": match.group(2),
+                }
+        if "CAMPAIGN PROOF LOADOUT " in line:
+            match = re.search(r"CAMPAIGN PROOF LOADOUT .*?strategy=(\w+)", line)
+            if match:
+                result["strategy"] = match.group(1)
         if "RUN OUTCOME " in line:
             match = re.search(
                 r"RUN OUTCOME run=(\d+) outcome=(\w+) wave=(\d+) kills=(\d+) level=(\d+) "
@@ -347,14 +543,14 @@ def format_analysis(label, analysis):
     return "\n".join(lines)
 
 
-def campaign_args(hero, strategy, seed, label, out_dir, saved_suffix):
+def campaign_args(hero, strategy, seed, label, out_dir, saved_suffix, arena="kurpark", threat=0):
     trace = out_dir / ("%s.trace" % label)
     log = out_dir / ("%s.log" % label)
     stdout = out_dir / ("%s.stdout.log" % label)
     command = [
         None,  # filled with editor-cmd path
         str(UPROJECT),
-        "L_Arena?autostart=1?arena=kurpark?hero=%s" % hero,
+        "L_Arena?autostart=1?arena=%s?hero=%s" % (arena, hero),
         "-game", "-nullrhi", "-unattended", "-nosound", "-nosplash",
         "-saveddirsuffix=%s" % saved_suffix,
         "-abslog=%s" % log,
@@ -363,6 +559,8 @@ def campaign_args(hero, strategy, seed, label, out_dir, saved_suffix):
         "-ws2campaignproofdeterministic", "-ws2campaignprooffixedhz=60",
         "-ws2campaignproofrunseed=%d" % seed,
         "-ws2hero=%s" % hero,
+        "-ws2arena=%s" % arena,
+        "-ws2threat=%d" % threat,
         "-ws2campaignproofstrategy=%s" % strategy,
         "-ws2campaignproofwaves=20",
         "-ws2shot=-1",
@@ -374,11 +572,69 @@ def campaign_args(hero, strategy, seed, label, out_dir, saved_suffix):
     return command, log, trace, stdout
 
 
-def run_campaign(ue_root, out_dir, label, hero, strategy, seed, commands_log, expected_outcome):
-    suffix = "ws2bossproof_%d_%s_%d" % (os.getpid(), label, int(time.time() * 1000))
+def campaign_identity_ok(spec, analysis, catalog=None):
+    if not analysis:
+        return False
+    catalog = catalog or load_catalog()
+    hero = catalog["heroes"].get(spec.hero) or {}
+    display_name = hero.get("name")
+    run_start = analysis.get("run_start") or {}
+    threat = analysis.get("threat") or {}
+    option, threat_name = THREAT_OPTIONS.get(spec.threat, ("", ""))
+    return (
+        bool(display_name)
+        and analysis.get("joined_hero") == spec.hero
+        and run_start.get("arena") == spec.arena
+        and run_start.get("hero") == display_name
+        and run_start.get("players") == 1
+        and run_start.get("full") == 1
+        and analysis.get("strategy") == spec.strategy
+        and threat.get("tier") == spec.threat
+        and threat.get("name") == threat_name
+        and option != ""
+    )
+
+
+def campaign_expectation_ok(spec, outcome):
+    if not isinstance(outcome, dict):
+        return False
+    outcome_value = outcome.get("outcome")
+    wave = outcome.get("wave")
+    if outcome_value not in ("victory", "defeat"):
+        return False
+    if not isinstance(wave, int) or isinstance(wave, bool) or not 1 <= wave <= 20:
+        return False
+    if spec.expected_outcome != "any" and outcome_value != spec.expected_outcome:
+        return False
+    if spec.min_wave and wave < spec.min_wave:
+        return False
+    if spec.expected_outcome != "any" and spec.expected_wave and wave != spec.expected_wave:
+        return False
+    return True
+
+
+def campaign_ok(spec, run, analysis, saved_dir_removed, catalog=None):
+    return (
+        bool(run)
+        and run.get("returncode") == 0
+        and not run.get("timed_out")
+        and saved_dir_removed
+        and analysis is not None
+        and campaign_identity_ok(spec, analysis, catalog)
+        and campaign_expectation_ok(spec, analysis.get("outcome"))
+    )
+
+
+def run_campaign(ue_root, out_dir, spec, commands_log):
+    suffix = "ws2bossproof_%d_%s_%d" % (os.getpid(), spec.label, int(time.time() * 1000))
     saved_dir = ROOT / ("Saved_%s" % suffix)
-    command, log, trace, stdout = campaign_args(hero, strategy, seed, label, out_dir, suffix)
+    command, log, trace, stdout = campaign_args(
+        spec.hero, spec.strategy, spec.seed, spec.label, out_dir, suffix, spec.arena, spec.threat
+    )
     command[0] = str(ue_root / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe")
+    for stale in (trace, log, stdout):
+        if stale.exists():
+            stale.unlink()
     try:
         run = run_command(command, stdout, CAMPAIGN_TIMEOUT, commands_log)
     finally:
@@ -386,19 +642,22 @@ def run_campaign(ue_root, out_dir, label, hero, strategy, seed, commands_log, ex
             shutil.rmtree(saved_dir, ignore_errors=True)
     analysis = analyze_trace(trace) if trace.is_file() else None
     outcome = analysis["outcome"] if analysis else None
-    ok = (
-        run["returncode"] == 0
-        and not run["timed_out"]
-        and outcome is not None
-        and outcome["outcome"] == expected_outcome[0]
-        and outcome["wave"] == expected_outcome[1]
-        and not saved_dir.exists()
-    )
+    catalog = load_catalog()
+    identity_ok = campaign_identity_ok(spec, analysis, catalog)
+    expectation_ok = campaign_expectation_ok(spec, outcome)
+    ok = campaign_ok(spec, run, analysis, not saved_dir.exists(), catalog)
     return {
         "ok": ok,
         "run": run,
         "outcome": outcome,
         "analysis": analysis,
+        "identity_ok": identity_ok,
+        "expectation_ok": expectation_ok,
+        "hero": spec.hero,
+        "strategy": spec.strategy,
+        "seed": spec.seed,
+        "arena": spec.arena,
+        "threat": spec.threat,
         "trace": trace.name,
         "log": log.name,
         "stdout": stdout.name,
@@ -719,16 +978,18 @@ def run_bulwark_ablation(ue_root, out_dir, commands_log):
     ablation_dir = out_dir / "bulwark_ablation"
     ablation_dir.mkdir(parents=True, exist_ok=True)
     variants = [
-        ("petra_only_bulwark", ["bulwark", "none", "none"], ("defeat", 5)),
-        ("petra_no_abilities", ["none", "none", "none"], ("victory", 20)),
+        ("petra_only_bulwark", ["bulwark", "none", "none"], "defeat", 5),
+        ("petra_no_abilities", ["none", "none", "none"], "victory", 20),
     ]
     runs = {}
     restore_ok = True
-    for label, abilities, expected in variants:
+    for label, abilities, expected_outcome, expected_wave in variants:
+        spec = CampaignSpec(
+            label, label, "petra", "melee", 2026, "kurpark", 0,
+            expected_outcome, expected_wave, expected_wave,
+        )
         with override_bergbahn_abilities(out_dir, abilities, label):
-            result = run_campaign(
-                ue_root, ablation_dir, label, "petra", "melee", 2026, commands_log, expected
-            )
+            result = run_campaign(ue_root, ablation_dir, spec, commands_log)
         runs[label] = result
         restored_text = read_text(ablation_dir / ("restore_%s.txt" % label))
         if "restored_identical=1" not in restored_text or "git_diff_clean=diff" in restored_text:
@@ -807,7 +1068,56 @@ def run_bulwark_ablation(ue_root, out_dir, commands_log):
     }
 
 
-def build_evidence(out_dir, results, head, all_passed):
+def describe_expectation(spec):
+    if spec.expected_outcome == "any":
+        return "any(min_wave=%d)" % spec.min_wave
+    text = "%s@%d" % (spec.expected_outcome, spec.expected_wave)
+    if spec.min_wave and spec.min_wave != spec.expected_wave:
+        text += "(min_wave=%d)" % spec.min_wave
+    return text
+
+
+def format_campaign_evidence(spec, item):
+    outcome = item.get("outcome") or {}
+    option = THREAT_OPTIONS.get(spec.threat, ("?", "?"))[0]
+    return (
+        "campaign %s: ok=%d outcome=%s wave=%s kills=%s level=%s materials=%s "
+        "hero=%s strategy=%s seed=%d arena=%s threat=%s expected=%s identity=%d trace=%s log=%s" % (
+            spec.key, int(bool(item.get("ok"))), outcome.get("outcome"), outcome.get("wave"),
+            outcome.get("kills"), outcome.get("level"), outcome.get("materials"),
+            spec.hero, spec.strategy, spec.seed, spec.arena, option,
+            describe_expectation(spec), int(bool(item.get("identity_ok"))),
+            item.get("trace"), item.get("log"),
+        )
+    )
+
+
+def matrix_evidence_lines(specs, campaigns, coverage):
+    passed = sum(1 for spec in specs if (campaigns.get(spec.key) or {}).get("ok"))
+    victories = sum(
+        1 for spec in specs
+        if (((campaigns.get(spec.key) or {}).get("outcome") or {}).get("outcome") == "victory")
+    )
+    defeats = sum(
+        1 for spec in specs
+        if (((campaigns.get(spec.key) or {}).get("outcome") or {}).get("outcome") == "defeat")
+    )
+    return [
+        "matrix: campaigns=%d passed=%d victories=%d defeats=%d heroes=%s arenas=%s "
+        "threats=%s seeds=%s" % (
+            coverage["campaigns"], passed, victories, defeats,
+            ",".join(coverage["heroes"]), ",".join(coverage["arenas"]),
+            ",".join(coverage["threat_names"]),
+            ",".join(str(seed) for seed in coverage["seeds"]),
+        ),
+        "matrix coverage: threat_counts=%s victory_guards=%d probes=%d" % (
+            json.dumps(coverage["threat_counts"], sort_keys=True),
+            coverage["victory_guards"], coverage["probes"],
+        ),
+    ]
+
+
+def build_evidence(out_dir, results, head, all_passed, specs):
     lines = [
         "BOSS BALANCE PROOF EVIDENCE (generated by Tools/run_boss_balance_proofs.py)",
         "git_commit=%s" % head,
@@ -819,16 +1129,11 @@ def build_evidence(out_dir, results, head, all_passed):
     lines.append("build: ok=%d succeeded=%d log=editor_build.log" % (
         int(build["ok"]), int(build["succeeded"])
     ))
-    for key in ("bollwerk_ranged_81201", "petra_melee_2026"):
-        item = results["campaigns"][key]
-        outcome = item["outcome"] or {}
-        lines.append(
-            "campaign %s: ok=%d outcome=%s wave=%s kills=%s level=%s materials=%s trace=%s log=%s" % (
-                key, int(item["ok"]), outcome.get("outcome"), outcome.get("wave"),
-                outcome.get("kills"), outcome.get("level"), outcome.get("materials"),
-                item["trace"], item["log"],
-            )
-        )
+    campaigns = results["campaigns"]
+    for spec in specs:
+        lines.append(format_campaign_evidence(spec, campaigns[spec.key]))
+    coverage = results.get("matrix", {}).get("coverage") or matrix_coverage(specs)
+    lines.extend(matrix_evidence_lines(specs, campaigns, coverage))
     blink = results["blink"]["summary"]
     lines.append(
         "blink: ok=%d casts=%s skipped=%s min_moved=%s min_landingDistance=%s "
@@ -911,10 +1216,20 @@ def build_evidence(out_dir, results, head, all_passed):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Run the reproducible boss-balance proof suite.")
+    parser = argparse.ArgumentParser(description="Run the reproducible campaign-balance proof suite.")
     parser.add_argument("out_dir", type=Path, help="output directory for all generated logs")
     parser.add_argument("--ue-root", type=Path, default=None, help="Unreal Engine 5.9 installation")
+    parser.add_argument("--baseline-only", action="store_true",
+                        help="run only the two original kurpark baseline campaigns")
     args = parser.parse_args(argv)
+    specs = select_campaign_specs(args.baseline_only)
+    catalog = load_catalog()
+    errors = validate_campaign_specs(specs, catalog)
+    if errors:
+        for error in errors:
+            print("MATRIX FAIL %s" % error, flush=True)
+        return 2
+    coverage = matrix_coverage(specs)
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     commands_log = out_dir / "commands.log"
@@ -925,34 +1240,34 @@ def main(argv=None):
     shutil.rmtree(out_dir / "bulwark_ablation", ignore_errors=True)
     ue_root = find_ue_root(args.ue_root)
     head = git_head()
-    results = {}
+    results = {"matrix": {"baseline_only": bool(args.baseline_only), "coverage": coverage}}
     print("boss-balance proof: UE=%s out=%s" % (ue_root, out_dir), flush=True)
+    print("matrix: campaigns=%d heroes=%d arenas=%d threats=%s" % (
+        coverage["campaigns"], len(coverage["heroes"]), len(coverage["arenas"]),
+        ",".join(coverage["threat_names"])), flush=True)
 
     results["build"] = run_build(ue_root, out_dir, commands_log)
     print("build: %s" % ("PASS" if results["build"]["ok"] else "FAIL"), flush=True)
 
     campaigns = {}
-    if results["build"]["ok"]:
-        campaigns["bollwerk_ranged_81201"] = run_campaign(
-            ue_root, out_dir, "r_bollwerk_81201", "bollwerk", "ranged", 81201,
-            commands_log, ("victory", 20),
-        )
-        print("campaign bollwerk: %s" % ("PASS" if campaigns["bollwerk_ranged_81201"]["ok"] else "FAIL"),
-              flush=True)
-        campaigns["petra_melee_2026"] = run_campaign(
-            ue_root, out_dir, "s_petra_2026", "petra", "melee", 2026,
-            commands_log, ("victory", 20),
-        )
-        print("campaign petra: %s" % ("PASS" if campaigns["petra_melee_2026"]["ok"] else "FAIL"),
-              flush=True)
-    else:
-        for key, label in (("bollwerk_ranged_81201", "r_bollwerk_81201"),
-                           ("petra_melee_2026", "s_petra_2026")):
-            campaigns[key] = {
+    for spec in specs:
+        if results["build"]["ok"]:
+            campaigns[spec.key] = run_campaign(ue_root, out_dir, spec, commands_log)
+        else:
+            campaigns[spec.key] = {
                 "ok": False, "run": {}, "outcome": None, "analysis": None,
-                "trace": "%s.trace" % label, "log": "%s.log" % label,
-                "stdout": "%s.stdout.log" % label, "saved_dir_removed": True,
+                "identity_ok": False, "expectation_ok": False,
+                "hero": spec.hero, "strategy": spec.strategy, "seed": spec.seed,
+                "arena": spec.arena, "threat": spec.threat,
+                "trace": "%s.trace" % spec.label, "log": "%s.log" % spec.label,
+                "stdout": "%s.stdout.log" % spec.label, "saved_dir_removed": True,
             }
+        item = campaigns[spec.key]
+        outcome = item["outcome"] or {}
+        print("campaign %s: %s outcome=%s wave=%s identity=%d expected=%d" % (
+            spec.key, "PASS" if item["ok"] else "FAIL", outcome.get("outcome"),
+            outcome.get("wave"), int(bool(item["identity_ok"])),
+            int(bool(item["expectation_ok"]))), flush=True)
     results["campaigns"] = campaigns
 
     analyses = {
@@ -964,7 +1279,7 @@ def main(argv=None):
             format_analysis(item["trace"], item["analysis"]) for item in campaigns.values()
             if item.get("analysis")
         ) + "\n")
-    analysis_ok = len(analyses) == 2
+    analysis_ok = len(analyses) == len(specs)
     results["analysis_ok"] = analysis_ok
     summary = blink_summary(analyses) if analyses else {
         "casts": 0, "skipped": 0, "min_moved": None, "min_landingDistance": None,
@@ -975,7 +1290,7 @@ def main(argv=None):
         "bergbahn_phase3_min_margin": None, "all_casts": [], "skip_lines": [],
     }
     blink_ok = (
-        len(analyses) == 2 and summary["casts"] > 0 and summary["skipped"] == 0
+        len(analyses) == len(specs) and summary["casts"] > 0 and summary["skipped"] == 0
         and summary["missing_landing_metric"] == 0 and summary["unsafe_landing"] == 0
         and summary["min_margin"] is not None and summary["min_margin"] >= -0.5
         and summary["bergbahn_phase3_casts"] > 0
@@ -1049,8 +1364,8 @@ def main(argv=None):
     # Overall result: every named step must be ok (campaigns compared individually).
     step_ok = [
         results["build"]["ok"],
-        results["campaigns"]["bollwerk_ranged_81201"]["ok"],
-        results["campaigns"]["petra_melee_2026"]["ok"],
+        len(results["campaigns"]) == len(specs),
+        all(item["ok"] for item in results["campaigns"].values()),
         results["analysis_ok"],
         results["blink"]["ok"],
         results["ranged"]["ok"],
@@ -1062,7 +1377,7 @@ def main(argv=None):
         results["bulwark_ablation"]["ok"],
     ]
     all_passed = all(step_ok)
-    build_evidence(out_dir, dict(results), head, all_passed)
+    build_evidence(out_dir, dict(results), head, all_passed, specs)
     serializable = json.loads(json.dumps(results, default=str))
     summary_doc = {
         "git_commit": head,

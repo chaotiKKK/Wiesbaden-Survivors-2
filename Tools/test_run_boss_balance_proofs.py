@@ -1,5 +1,6 @@
 """Unit tests for the trace parsing and helper logic in run_boss_balance_proofs.py."""
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -122,6 +123,20 @@ class OverrideTests(unittest.TestCase):
             self.assertEqual(bosses.read_bytes(), b"{}")
 
 
+class RunCommandTests(unittest.TestCase):
+    def test_oserror_returns_failure_and_writes_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            with mock.patch.object(proofs.subprocess, "run", side_effect=OSError("missing")):
+                result = proofs.run_command(
+                    ["missing"], tmp_path / "out.log", 5, tmp_path / "commands.log")
+            self.assertEqual(result["returncode"], -1)
+            self.assertFalse(result["timed_out"])
+            self.assertIn(
+                "OSERROR: missing",
+                (tmp_path / "out.log").read_text(encoding="utf-8"))
+
+
 class AutomationParseTests(unittest.TestCase):
     def test_parse_named_tests_and_queue_count(self):
         log = "\n".join([
@@ -138,6 +153,405 @@ class AutomationParseTests(unittest.TestCase):
         self.assertEqual(parsed["tests"]["WS2.Update.StorageSpace"], "Success")
         self.assertEqual(parsed["tests"]["WS2.Update.Other"], "Fail")
         self.assertEqual(parsed["failures"], ["WS2.Update.Other"])
+
+
+def make_trace(path, hero="bollwerk", arena="kurpark", strategy="ranged", threat=0,
+               outcome="victory", wave=20, include_threat=True, include_join=True,
+               run_start_hero=None, players=1, full=1):
+    option, threat_name = proofs.THREAT_OPTIONS.get(threat, ("?", "?"))
+    if run_start_hero is None:
+        run_start_hero = proofs.load_catalog()["heroes"].get(hero, {}).get(
+            "name", "ProofHero")
+    lines = []
+    if include_join:
+        lines.append(trace_line(
+            "PLAYER JOIN slot=0 name=WS2PlayerController_0 hero=%s pawn=WS2PlayerPawn_0 "
+            "players=1 mod=0" % hero))
+    lines.append(trace_line(
+        "RUN START players=%d full=%d arena=%s hero=%s run=ABC serial=1"
+        % (players, full, arena, run_start_hero)))
+    if include_threat:
+        lines.append(trace_line(
+            "RUN THREAT tier=%d name=%s hp=1.00 dmg=1.00 speed=1.00 xp=+0%% material=+0%%"
+            % (threat, threat_name)))
+    lines.append(trace_line(
+        "CAMPAIGN PROOF LOADOUT weapon=test tier=0 fixed=0 deterministic=1 strategy=%s"
+        % strategy))
+    lines.append(trace_line(
+        "RUN OUTCOME run=1 outcome=%s wave=%d kills=10 level=2 players=1 materials=3"
+        % (outcome, wave)))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def make_spec(**overrides):
+    values = dict(
+        key="valid_key", label="valid_label", hero="leonidas", strategy="ranged",
+        seed=123, arena="kurpark", threat=0, expected_outcome="victory",
+        expected_wave=20, min_wave=20,
+    )
+    values.update(overrides)
+    return proofs.CampaignSpec(**values)
+
+
+class MatrixTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = proofs.load_catalog()
+
+    def test_default_matrix_is_valid_and_covers_rosters(self):
+        specs = proofs.DEFAULT_MATRIX
+        self.assertEqual(proofs.validate_campaign_specs(specs, self.catalog), [])
+        coverage = proofs.matrix_coverage(specs)
+        self.assertEqual(set(coverage["arenas"]), set(self.catalog["arenas"]))
+        self.assertEqual(coverage["threats"], [0, 1, 2, 3])
+        self.assertEqual(coverage["threat_names"], ["NORMAL", "SCHWER", "ALBTRAUM", "MEISTER"])
+        self.assertGreaterEqual(len(coverage["heroes"]), 7)
+        self.assertGreaterEqual(len(coverage["seeds"]), 7)
+        self.assertGreaterEqual(coverage["campaigns"], 18)
+        self.assertGreaterEqual(coverage["victory_guards"], 8)
+        self.assertGreaterEqual(coverage["probes"], 10)
+        guard_arenas = {
+            spec.arena for spec in specs if spec.expected_outcome == "victory"
+        }
+        self.assertEqual(guard_arenas, set(self.catalog["arenas"]))
+        guard_heroes = {
+            spec.hero for spec in specs if spec.expected_outcome == "victory"
+        }
+        self.assertGreaterEqual(len(guard_heroes), 4)
+        for tier in (1, 2, 3):
+            tier_specs = [spec for spec in specs if spec.threat == tier]
+            self.assertTrue(tier_specs, "tier %d is missing" % tier)
+            self.assertTrue(
+                any(spec.arena != "kurpark" for spec in tier_specs),
+                "tier %d needs a probe outside kurpark" % tier)
+            self.assertTrue(
+                any(spec.hero not in ("bollwerk", "petra") for spec in tier_specs),
+                "tier %d needs a hero beyond the baseline duo" % tier)
+        higher = [spec for spec in specs if spec.threat > 0]
+        self.assertGreaterEqual(len({spec.arena for spec in higher}), 3)
+        self.assertGreaterEqual(
+            len({spec.hero for spec in higher} - {"bollwerk", "petra"}), 2)
+        self.assertEqual(
+            sum(coverage["threat_counts"].values()), coverage["campaigns"])
+        for hero in coverage["heroes"]:
+            self.assertNotIn("mod", self.catalog["heroes"][hero])
+        self.assertEqual(
+            len(coverage["hero_counts"]), len(coverage["heroes"]))
+        self.assertEqual(
+            len(coverage["arena_counts"]), len(coverage["arenas"]))
+
+    def test_baseline_runs_keep_their_published_definition(self):
+        specs = {spec.key: spec for spec in proofs.DEFAULT_MATRIX}
+        bollwerk = specs["bollwerk_ranged_81201"]
+        self.assertEqual(
+            (bollwerk.label, bollwerk.hero, bollwerk.strategy, bollwerk.seed,
+             bollwerk.arena, bollwerk.threat, bollwerk.expected_outcome, bollwerk.expected_wave),
+            ("r_bollwerk_81201", "bollwerk", "ranged", 81201, "kurpark", 0, "victory", 20),
+        )
+        petra = specs["petra_melee_2026"]
+        self.assertEqual(
+            (petra.label, petra.hero, petra.strategy, petra.seed,
+             petra.arena, petra.threat, petra.expected_outcome, petra.expected_wave),
+            ("s_petra_2026", "petra", "melee", 2026, "kurpark", 0, "victory", 20),
+        )
+        selected = proofs.select_campaign_specs(baseline_only=True)
+        self.assertEqual([spec.key for spec in selected], list(proofs.BASELINE_KEYS))
+        self.assertEqual(len(proofs.select_campaign_specs(False)), len(proofs.DEFAULT_MATRIX))
+
+    def test_matrix_rejects_invalid_specs(self):
+        cases = (
+            ("unknown hero", dict(hero="missing_hero")),
+            ("unknown arena", dict(arena="missing_arena")),
+            ("themed hero", dict(hero="brandmauer_afd")),
+            ("unknown strategy", dict(strategy="tank")),
+            ("zero seed", dict(seed=0)),
+            ("negative seed", dict(seed=-4)),
+            ("unknown threat", dict(threat=4)),
+            ("unknown outcome", dict(expected_outcome="win")),
+            ("any with exact wave", dict(expected_outcome="any", expected_wave=20, min_wave=5)),
+            ("any without floor", dict(expected_outcome="any", expected_wave=0, min_wave=0)),
+            ("min above expected", dict(min_wave=21)),
+            ("unsafe label", dict(label="../escape")),
+            ("empty key", dict(key="")),
+        )
+        for label, overrides in cases:
+            with self.subTest(label=label):
+                errors = proofs.validate_campaign_specs([make_spec(**overrides)], self.catalog)
+                self.assertTrue(errors, "%s should be rejected" % label)
+        self.assertEqual(proofs.validate_campaign_specs([], self.catalog), ["matrix is empty"])
+        probe = make_spec(expected_outcome="any", expected_wave=0, min_wave=5)
+        self.assertEqual(proofs.validate_campaign_specs([probe], self.catalog), [])
+
+    def test_matrix_rejects_duplicate_key_or_label(self):
+        duplicate_key = [make_spec(key="same", label="one"), make_spec(key="same", label="two")]
+        errors = proofs.validate_campaign_specs(duplicate_key, self.catalog)
+        self.assertTrue(any("duplicate key" in error for error in errors), errors)
+        duplicate_label = [make_spec(key="one", label="same"), make_spec(key="two", label="same")]
+        errors = proofs.validate_campaign_specs(duplicate_label, self.catalog)
+        self.assertTrue(any("duplicate label" in error for error in errors), errors)
+
+
+class CampaignArgsTests(unittest.TestCase):
+    def test_campaign_args_carry_hero_arena_and_threat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            command, log, trace, stdout = proofs.campaign_args(
+                "scharfschuetze", "ranged", 1103, "m_ranger", out_dir, "suffix",
+                arena="warmerdamm", threat=2,
+            )
+            self.assertIn(
+                "L_Arena?autostart=1?arena=warmerdamm?hero=scharfschuetze", command)
+            for arg in (
+                "-ws2hero=scharfschuetze", "-ws2arena=warmerdamm", "-ws2threat=2",
+                "-ws2campaignproofrunseed=1103", "-ws2campaignproofstrategy=ranged",
+                "-ws2campaignproofwaves=20", "-saveddirsuffix=suffix",
+            ):
+                self.assertIn(arg, command)
+            self.assertNotIn("-ws2prooforbitang=2.0", command)
+            self.assertEqual(trace, out_dir / "m_ranger.trace")
+            self.assertEqual(log, out_dir / "m_ranger.log")
+            self.assertEqual(stdout, out_dir / "m_ranger.stdout.log")
+
+    def test_defaults_and_melee_orbit_arguments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            command, _, _, _ = proofs.campaign_args(
+                "petra", "melee", 2026, "s_petra", out_dir, "suffix")
+            self.assertIn("L_Arena?autostart=1?arena=kurpark?hero=petra", command)
+            self.assertIn("-ws2threat=0", command)
+            self.assertIn("-ws2prooforbitang=2.0", command)
+            self.assertIn("-ws2prooforbitradius=220", command)
+            self.assertIn("-ws2proofbossorbitang=2.0", command)
+
+
+class CampaignIdentityTests(unittest.TestCase):
+    def _analysis(self, tmp, **kwargs):
+        trace = Path(tmp) / "campaign.trace"
+        make_trace(trace, **kwargs)
+        return proofs.analyze_trace(trace)
+
+    def test_trace_confirms_requested_hero_arena_strategy_and_threat(self):
+        spec = proofs.DEFAULT_MATRIX[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            analysis = self._analysis(
+                tmp, hero="bollwerk", arena="kurpark", strategy="ranged", threat=0)
+        self.assertTrue(proofs.campaign_identity_ok(spec, analysis))
+        self.assertEqual(analysis["joined_hero"], "bollwerk")
+        self.assertEqual(analysis["run_start"]["hero"], "T.Boehmer")
+        self.assertEqual(analysis["run_start"]["players"], 1)
+        self.assertEqual(analysis["run_start"]["full"], 1)
+        self.assertEqual(analysis["run_start"]["arena"], "kurpark")
+        self.assertEqual(analysis["strategy"], "ranged")
+        self.assertEqual(analysis["threat"], {"tier": 0, "name": "NORMAL"})
+
+    def test_identity_rejects_each_wrong_or_missing_marker(self):
+        spec = proofs.DEFAULT_MATRIX[0]
+        variants = (
+            dict(hero="petra"),
+            dict(arena="labor"),
+            dict(strategy="melee"),
+            dict(threat=1),
+            dict(include_threat=False),
+            dict(include_join=False),
+            dict(run_start_hero="WRONG_HERO"),
+            dict(players=2),
+            dict(full=0),
+        )
+        for kwargs in variants:
+            with self.subTest(variant=kwargs), tempfile.TemporaryDirectory() as tmp:
+                values = dict(hero="bollwerk", arena="kurpark", strategy="ranged", threat=0)
+                values.update(kwargs)
+                analysis = self._analysis(tmp, **values)
+                self.assertFalse(proofs.campaign_identity_ok(spec, analysis))
+        self.assertFalse(proofs.campaign_identity_ok(spec, None))
+
+    def test_expectation_rules_for_guards_and_probes(self):
+        guard = proofs.DEFAULT_MATRIX[0]
+        self.assertTrue(proofs.campaign_expectation_ok(guard, {"outcome": "victory", "wave": 20}))
+        self.assertFalse(proofs.campaign_expectation_ok(guard, {"outcome": "defeat", "wave": 20}))
+        self.assertFalse(proofs.campaign_expectation_ok(guard, {"outcome": "victory", "wave": 19}))
+        self.assertFalse(proofs.campaign_expectation_ok(guard, None))
+        probe = make_spec(expected_outcome="any", expected_wave=0, min_wave=5)
+        self.assertTrue(proofs.campaign_expectation_ok(probe, {"outcome": "defeat", "wave": 5}))
+        self.assertFalse(proofs.campaign_expectation_ok(probe, {"outcome": "defeat", "wave": 4}))
+        self.assertTrue(proofs.campaign_expectation_ok(probe, {"outcome": "victory", "wave": 20}))
+        for bad_outcome in ("bogus", "", "Victory"):
+            self.assertFalse(proofs.campaign_expectation_ok(
+                probe, {"outcome": bad_outcome, "wave": 5}))
+            self.assertFalse(proofs.campaign_expectation_ok(
+                guard, {"outcome": bad_outcome, "wave": 20}))
+        for bad_wave in (0, 21, -1, None):
+            self.assertFalse(proofs.campaign_expectation_ok(
+                probe, {"outcome": "defeat", "wave": bad_wave}))
+
+    def test_campaign_ok_requires_clean_run_identity_and_expectation(self):
+        spec = proofs.DEFAULT_MATRIX[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            analysis = self._analysis(
+                tmp, hero="bollwerk", arena="kurpark", strategy="ranged", threat=0)
+        good_run = {"returncode": 0, "timed_out": False}
+        self.assertTrue(proofs.campaign_ok(spec, good_run, analysis, True))
+        self.assertFalse(proofs.campaign_ok(spec, good_run, analysis, False))
+        self.assertFalse(proofs.campaign_ok(
+            spec, {"returncode": 1, "timed_out": False}, analysis, True))
+        self.assertFalse(proofs.campaign_ok(
+            spec, {"returncode": 0, "timed_out": True}, analysis, True))
+        self.assertFalse(proofs.campaign_ok(spec, good_run, None, True))
+
+    def test_run_campaign_validates_the_written_trace(self):
+        spec = proofs.CampaignSpec(
+            "petra_probe", "petra_probe", "petra", "melee", 2026, "kurpark", 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+
+            def fake_run(command, log_path, timeout, commands_log):
+                trace_arg = next(arg for arg in command if arg.startswith("-ws2trace="))
+                make_trace(Path(trace_arg.split("=", 1)[1]), hero="petra", arena="kurpark",
+                           strategy="melee", threat=0, outcome="victory", wave=20)
+                return {"returncode": 0, "timed_out": False, "elapsed_s": 0.1}
+
+            with mock.patch.object(proofs, "run_command", side_effect=fake_run):
+                result = proofs.run_campaign(Path("D:/fake-ue"), out_dir, spec, out_dir / "commands.log")
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["identity_ok"])
+            self.assertTrue(result["expectation_ok"])
+            self.assertEqual(result["hero"], "petra")
+            self.assertEqual(result["arena"], "kurpark")
+
+            def mismatched_run(command, log_path, timeout, commands_log):
+                trace_arg = next(arg for arg in command if arg.startswith("-ws2trace="))
+                make_trace(Path(trace_arg.split("=", 1)[1]), hero="leonidas", arena="kurpark",
+                           strategy="melee", threat=0, outcome="victory", wave=20)
+                return {"returncode": 0, "timed_out": False, "elapsed_s": 0.1}
+
+            with mock.patch.object(proofs, "run_command", side_effect=mismatched_run):
+                result = proofs.run_campaign(Path("D:/fake-ue"), out_dir, spec, out_dir / "commands.log")
+            self.assertFalse(result["ok"])
+            self.assertFalse(result["identity_ok"])
+
+    def test_run_campaign_removes_stale_files_and_cleans_saved_dir(self):
+        spec = proofs.CampaignSpec(
+            "cleanup_probe", "cleanup_probe", "petra", "melee", 2026, "kurpark", 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            stale_log = out_dir / "cleanup_probe.log"
+            stale_stdout = out_dir / "cleanup_probe.stdout.log"
+            stale_trace = out_dir / "cleanup_probe.trace"
+            stale_log.write_text("old log", encoding="utf-8")
+            stale_stdout.write_text("old stdout", encoding="utf-8")
+            stale_trace.write_text("old trace", encoding="utf-8")
+            saved_dirs = []
+
+            def fake_run(command, log_path, timeout, commands_log):
+                trace_arg = next(arg for arg in command if arg.startswith("-ws2trace="))
+                make_trace(Path(trace_arg.split("=", 1)[1]), hero="petra", arena="kurpark",
+                           strategy="melee", threat=0, outcome="victory", wave=20)
+                suffix = next(arg.split("=", 1)[1] for arg in command
+                              if arg.startswith("-saveddirsuffix="))
+                saved = proofs.ROOT / ("Saved_%s" % suffix)
+                (saved / "Logs").mkdir(parents=True, exist_ok=True)
+                saved_dirs.append(saved)
+                return {"returncode": 0, "timed_out": False, "elapsed_s": 0.1}
+
+            try:
+                with mock.patch.object(proofs, "run_command", side_effect=fake_run):
+                    result = proofs.run_campaign(
+                        Path("D:/fake-ue"), out_dir, spec, out_dir / "commands.log")
+            finally:
+                for saved in saved_dirs:
+                    if saved.exists():
+                        shutil.rmtree(saved, ignore_errors=True)
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["saved_dir_removed"])
+            self.assertEqual(len(saved_dirs), 1)
+            self.assertFalse(saved_dirs[0].exists())
+            self.assertFalse(stale_log.exists())
+            self.assertFalse(stale_stdout.exists())
+            self.assertIn("RUN OUTCOME", stale_trace.read_text(encoding="utf-8"))
+
+
+class EvidenceTests(unittest.TestCase):
+    def _results(self, specs):
+        campaigns = {}
+        for spec in specs:
+            probe = spec.expected_outcome == "any"
+            campaigns[spec.key] = {
+                "ok": True,
+                "outcome": {
+                    "outcome": "defeat" if probe else "victory",
+                    "wave": max(spec.min_wave, 5) if probe else 20,
+                    "kills": 100, "level": 3, "materials": 50,
+                },
+                "identity_ok": True,
+                "trace": spec.label + ".trace",
+                "log": spec.label + ".log",
+            }
+        blink = {
+            "casts": 2, "skipped": 0, "min_moved": 250.0,
+            "min_landingDistance": 270.0, "min_landing_required": 250.0,
+            "min_margin": 20.0, "min_required_global": 232.5,
+            "unsafe_landing": 0, "missing_landing_metric": 0,
+            "bergbahn_phase3_casts": 1,
+            "bergbahn_phase3_min_landingDistance": 270.0,
+            "bergbahn_phase3_min_landing_required": 250.0,
+            "bergbahn_phase3_min_margin": 20.0,
+        }
+        only_summary = {
+            "outcome": {"outcome": "defeat", "wave": 5, "kills": 155, "level": 5, "materials": 164},
+            "bulwark_casts": 3, "bulwark_cast_times": [1.0, 2.0, 3.0],
+            "shield_initial": 408.0, "shield_pulse_gained_total": 459.0,
+            "shield_max": 714.0, "shield_breaks": 3, "shield_absorbed": 867.0,
+            "wave5_damage_total": 10.0, "wave5_damage": {"melee": 10.0},
+            "wave5_damage_counts": {"melee": 1}, "projectile_hits": 0,
+        }
+        control_summary = {
+            "outcome": {"outcome": "victory", "wave": 20, "kills": 100, "level": 10, "materials": 200},
+            "complete": {"hp": 100.0, "time": 1000.0}, "bulwark_casts": 0,
+            "wave5_damage_total": 0.0, "wave5_damage": {}, "wave5_damage_counts": {},
+        }
+        return {
+            "matrix": {"coverage": proofs.matrix_coverage(specs)},
+            "build": {"ok": True, "succeeded": True},
+            "campaigns": campaigns,
+            "blink": {"ok": True, "summary": blink},
+            "analysis_ok": True,
+            "ranged": {"ok": True, "shooter": {"summary": "PASS"},
+                      "cover": {"summary": "PASS", "aim": "PASS", "cases": 9, "passed": 9}},
+            "automation": {
+                "update": {"ok": True, "parsed": {"performed": 1, "success": 1, "failures": [],
+                                                 "missing_required": []}, "log": "u.log"},
+                "boss": {"ok": True, "parsed": {"performed": 1, "success": 1, "failures": [],
+                                               "missing_required": []}, "log": "b.log"},
+            },
+            "checks": {
+                "cpp_balance": {"ok": True, "balanced": True, "run": {"returncode": 0}, "log": "c.log"},
+                "wave_balance": {"ok": True, "balanced": None, "run": {"returncode": 0}, "log": "w.log"},
+                "progression": {"ok": True, "balanced": None, "run": {"returncode": 0}, "log": "p.log"},
+            },
+            "bulwark_ablation": {
+                "ok": True, "restore_ok": True, "bosses_json_clean": True,
+                "only_bulwark": {"ok": True, "summary": only_summary, "trace": "a.trace"},
+                "control": {"ok": True, "summary": control_summary, "trace": "c.trace"},
+            },
+        }
+
+    def test_evidence_lists_every_matrix_campaign_and_coverage(self):
+        specs = proofs.DEFAULT_MATRIX
+        results = self._results(specs)
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            proofs.build_evidence(out_dir, results, "abc123", True, specs)
+            text = (out_dir / "EVIDENCE.txt").read_text(encoding="utf-8")
+        self.assertIn("overall=PASS", text)
+        self.assertIn("matrix: campaigns=%d passed=%d" % (len(specs), len(specs)), text)
+        self.assertIn("threats=NORMAL,SCHWER,ALBTRAUM,MEISTER", text)
+        self.assertIn("victory_guards=", text)
+        for spec in specs:
+            self.assertIn("campaign %s: ok=1" % spec.key, text)
+            self.assertIn("hero=%s strategy=%s seed=%d arena=%s" % (
+                spec.hero, spec.strategy, spec.seed, spec.arena), text)
+        probe = next(spec for spec in specs if spec.expected_outcome == "any")
+        self.assertIn("expected=any(min_wave=%d)" % probe.min_wave, text)
 
 
 if __name__ == "__main__":
