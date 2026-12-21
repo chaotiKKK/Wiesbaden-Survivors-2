@@ -422,21 +422,21 @@ Ergebnis (`run2_gehaertet/acceptance.json`, `acceptance_run.log`):
 
 ## Offene Punkte
 
-- **Ton und Vibration** auf dem Telefon nicht geprüft; die Rang-5-Musik ist
-  mit BINKA Q40 nicht hörbar abgenommen.
-- **LAN mit zweitem Gerät** (Host/Client im selben WLAN) nicht geprüft.
-- **1024er-Texturen** der Meshy-Figuren und Fused-Waffen am Telefon nicht
-  gesichtet.
-- **In-App-Update** auf dem Telefon (Update-Hinweis, WLAN-Download,
-  Speicherprüfung, Fortsetzen, Systemdialog) nicht durchlaufen; der
-  Update-Test war die `adb`-Installation 1.1.53 → Branch-1.1.54.
+- **Geraetegebundene Punkte:** Der `fused-held-*`-Proof auf dem Telefon,
+  Logcat-Abschluss, In-App-Update, die Nachpruefung der Layout-Fixes am Gerät
+  und das Zuruecksetzen der Telefoneinstellungen stehen an der einen Stelle
+  `Docs/evidence/phone-abnahme-20261221/INDEX.md` unter
+  `Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)`; sie sind
+  nicht erledigt. Haptik mit `USAGE_GAME`, der LAN-Koop mit Windows-Gast und
+  die Sichtpruefung der Figuren- und Fused-Texturen (ausser den drei
+  gehaltenen Dart-Modellen) sind dort belegt.
 - **Menschliche Testrunde** (Rang 1) bleibt offen. Die automatisierte
-  Steuerung hielt keine Runde über Welle 1 hinaus am Leben (Lauf 1: 94, Lauf 2:
+  Steuerung hielt keine Runde ueber Welle 1 hinaus am Leben (Lauf 1: 94, Lauf 2:
   105, Lauf 3: 117 kurze Neustarts, jeweils in Welle 1); das ist keine
   Spielbarkeits-Abnahme.
-- **Nur ein Gerät:** Poco F7 Pro (Adreno 750, Android 17); keine Aussage über
-  andere ARM64-Geräte.
+- **Nur ein Gerät:** Poco F7 Pro (Adreno 750, Android 17); keine Aussage ueber
+  andere ARM64-Geraete.
 - **Nicht gesichtete Ansichten:** Optionen, Shop, Fusion, Level-up und
-  Pause wurden in keinem der drei Läufe auf dem Telefon geöffnet; gesichtet
-  sind Titel, Solo-Lobby, Solo-Bestätigung, Spielstart, Gameplay und
+  Pause wurden in keinem der drei Laufe auf dem Telefon geöffnet; gesichtet
+  sind Titel, Solo-Lobby, Solo-Bestaetigung, Spielstart, Gameplay und
   Niederlagen-Karte.

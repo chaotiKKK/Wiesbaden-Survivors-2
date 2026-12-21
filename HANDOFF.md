@@ -1,3 +1,76 @@
+## Nachtrag 21. Dezember 2026: Telefonabnahme Branch-Build 1.1.54
+
+Am 21. Dezember 2026 wurde der Branch-Build 1.1.54 mit echtem Touch auf dem
+Poco F7 Pro (`f030379a`, 3200×1440) bei 135 % Schrift und Hochkontrast
+abgenommen. Devices, Captions und Buildzuordnung stehen in
+`Docs/evidence/phone-abnahme-20261221/INDEX.md`: Die Telefonaufnahmen stammen
+von den früheren Builds **262.074.487 Bytes** (`package.log`, Haptik/finaler
+Durchlauf) und **262.078.543 Bytes** (`package3.log`, LAN/Koop/Warteschirm,
+MuzzleProof); das letzte APK **262.074.511 Bytes** (`package4.log`, mit
+`fused-held-*`-Shot) wurde **nicht installiert**, weil das Telefon während des
+Builds die ADB-Verbindung verlor. Aktueller Branch-APK-Stand mit allen
+Layout-Fixes: `C:/WS2-Android-1.1.54-mobilefix2/WiesbadenSurvivors2-Android-arm64.apk`,
+**262.080.955 Bytes** (22,9 MB unter dem 285-MB-Budget, Version 1.1.54 /
+Code 71, SHA-256 `fbc0d7c2…5799875`, Signatur v2 `34ee8756…a1c9`,
+`Build/mobilefix2_android_package.log`); auch dieser Bau ist nicht am Telefon
+installiert.
+
+- **Haptik:** Android API 31+ sendet mit `VibrationAttributes.USAGE_GAME` (14),
+  `FlowReady` und `ZugabeSpent` umgehen den Mindestabstand. Am Telefon belegt:
+  `bresche_break` 64× 45 ms, `flow_ready` 3× 60 ms, `zugabe_spent` 1× 50 ms,
+  `level_up` 2× 65 ms mit `usage=game`; `dumpsys vibrator_manager` zeigt
+  `usage: unknown usage 14` (`Docs/evidence/phone-abnahme-20261221/`).
+- **LAN-Lobby (135 %):** Adaptives Touch-Layout mit Labels über den Feldern,
+  vollen Relay-/Adressfeldern, `VERBINDEN` + `LAN SUCHEN` in eigener Zeile und
+  umbrechender Überschrift. Bildzuordnung: `v2_relay_c.jpg` zeigt das
+  Adressfeld `127.0.0.1:7777` mit `VERBINDEN`/`LAN SUCHEN`; `v2_hostbtn2.jpg`
+  zeigt die Relay-Felder und Online-Knöpfe.
+- **Echter LAN-Koop:** Poco hostete `neroberg` (`192.168.1.157:7777`, Invite
+  `3G58-06EH-WR90`), Windows-Shipping-Gast trat bei; `RUN START players=2
+  full=1`, Welle 1, Shop, Stufenaufstieg beider Spieler, `Fertig` →
+  `SHOP player ready wave=1 revision=3` und Warteschirm
+  (`v2_waiting_real.jpg/.png`).
+- **Vier Audit-Layoutdefekte im Code behoben:**
+  1. Rezeptzeile bei 135 %: `FusionRecipeRowMobile` nutzt eine `SWrapBox` mit
+     getrennten Slots für Formel und Beschreibung (14/13 px); alle fünf
+     Rezeptseiten sind vollständig, `‹`/`›` und `ZIEL` erreichbar.
+  2. Chat über `Fertig`: Footer reserviert bei sichtbarem Touch-Chat-Knopf
+     180 logische Pixel (`LanChatShopReserve`); `WS2LanChat` setzt das Flag
+     über `SWS2Hud::SetLanChatCornerVisible`; Chat-Vorschau ist im Shop aus.
+  3. Kopfgeld/Elite: Schadenszahlen werden in `SWS2Hud::OnPaint` vor
+     `SCompoundWidget::OnPaint` (unter den HUD-Kindern) gezeichnet; der
+     Elite-Slot-Abstand steigt von 6 auf 10.
+  4. Lobby-Glyphen: `SymbolLabel` liefert `RATHAUS`, `BRUNNEN`, `RAD`, `?`
+     statt `▲ ● ◆`; Beschreibung „Paare: Rathaus, Brunnen und Rad.“, Karten
+     skalieren per `SScaleBox`.
+- **Prüfungen (dieser Stand):** Editor-Build `Result: Succeeded`
+  (`Build/layout-fix_editor5.log`); WARP 100 % `DONE result=PASS fails=0
+  states=5` (`Docs/evidence/android-mobile-states-20261220/`); WARP mit Text
+  135 % / HUD 80 % `config textPercent=135 interfaceScalePercent=80`,
+  `DONE result=PASS fails=0 states=5`, alle fünf Rezeptseiten `clipped=0`
+  (`Docs/evidence/android-mobile-states-20261221-135/`); UE-Automation
+  `WS2.UI.Layout.Viewports`, `WS2.UI.Layout.MobileStates`,
+  `WS2.UI.LobbyMiniGame.MemoryRules` **3/3 Success** Exit 0
+  (`Build/layout-fix_automation2.log`) mit `Fusion135`-Positivfall,
+  Rezept-Clipping-Negativfällen, `CoopShop`-Positivfall,
+  Chat-Überdeckungs-Negativfall (`shop_button_overlapped_by_chat`) und
+  135-%-Proof-Log-Assertions; Android-BuildCookRun `PASS`,
+  `Android package verified` (`Build/mobilefix2_android_package.log`);
+  Python-Gates und `git diff --check` siehe Abschlussprüfung unten.
+- **Offene Punkte an einer Stelle:** Gerät nicht verbunden, Nachprüfung
+  ausstehend (`adb devices` leer am 21. Dezember 2026):
+  `fused-held-*`-MuzzleProof-Lauf für die drei gehaltenen Dart-Modelle
+  (9 Texturen), Logcat-Abschluss und Screenshot-Nachprüfung der vier
+  Layout-Fixes am Telefon, In-App-Update-Weg, Zurücksetzen der
+  Telefoneinstellungen (90 % Schrift, HUD 80 %, Hochkontrast aus,
+  `UECommandLine.txt` leeren) – vollständig geführt in
+  `Docs/evidence/phone-abnahme-20261221/INDEX.md` unter `Offene Punkte (Gerät
+  nicht verbunden, Nachprüfung ausstehend)`. Nicht gerätegebunden offen:
+  Hörprobe BINKA 40, visueller Empfänger-Flash der Schelle (0,23 s),
+  menschliche Testrunde (Rang 1). Version 1.1.54, `Content/Data/bosses.json`,
+  `Dist`-APK und Release bleiben unverändert; nichts veröffentlicht oder
+  gepusht.
+
 ## Release 1.1.54 (20. Dezember 2026)
 
 1.1.54 ist ein Fehlerbehebungs- und Nachweis-Release. Der Update-Download prüft
@@ -74,6 +147,249 @@ unabhängige Nachprüfung `python Tools/release_all.py --version 1.1.54
 `50632739265` wurde abgebrochen; `Python-Tests` auf `9bd26ad` ist grün (Lauf
 `50632737401`).
 
+Nachtrag 20. Dezember 2026 (Branch, nicht im Tag `v1.1.54`): Der
+Balance-Prüflauf ist auf eine feste Matrix aus 20 Kampagnen über 7 Helden,
+alle 7 Arenen, 8 Seeds und alle 4 Bedrohungsstufen erweitert
+(`Tools/run_boss_balance_proofs.py`); `--baseline-only` bleibt erhalten.
+Jede höhere Stufe hat eine Probe außerhalb Kurparks und mit einem Helden
+außerhalb des Baseline-Duos. Matrix, Ergebnisse und Tests stehen in
+[Docs/Balance-Matrix-20261220.md](Docs/Balance-Matrix-20261220.md). Der
+vollständige Lauf endete mit **20/20 PASS** (8 Siege, 12 Proben-Niederlagen),
+19 Runner-Tests OK. Die Spiel- und Balancewerte bleiben unverändert.
+
+Nachtrag 20. Dezember 2026 (Branch, nicht im Tag `v1.1.54`): **Rang 5 ist
+abgeschlossen.** Die Android-APK sinkt von 323,3 MB auf **262,0 MB**
+(323.310.655 → 262.033.727 Bytes, -61.276.928 Bytes / -19,0 %, Ziel etwa
+265 MB). Der lokale, nicht veröffentlichte Bau liegt unter
+`C:/WS2-Android-1.1.54-rank5-final/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `e0650ca79bfa…faa3c5bf`, Version 1.1.54, Versionscode 71, Signatur v2
+mit Zertifikat `34ee8756…a1c9`). Gesenkt wurden 7 Meshy-Normal-Maps und 9
+Base-Maps auf 1024 (−38,7 MB), 15 Fused-Waffen-Texturen auf 1024 (−16,0 MB)
+sowie die Musik auf BINKA-Qualität 40 (−6,6 MB); Engine-Ballast blieb bewusst
+unangetastet. `Tools/android_download_plan.py` hält den Plan fest,
+`Tools/optimize_android_download.py` setzt ihn in Unreal um (Beleg:
+`Build/rank5-android-size/asset_optimization.json`, 31 Texturen, 3 Titel,
+0 Fehler). Der neue Build hat `BuildCookRun PASS` und
+`Android package verified`; die Größengrenze liegt jetzt bei **285.000.000
+Bytes** (Warnung 275.000.000, `Tools/check_download_size.py`), der Bau hat
+23,0 MB Luft. Veröffentlichte Versionen bis einschließlich 1.1.54 behalten
+über `LEGACY_BUDGET`/`LEGACY_LAST_VERSION` das historische Budget
+350.000.000 / 335.000.000; neue Versionen ab 1.1.55 und lokale
+`--android-dir`-Bauten nutzen 285.000.000 / 275.000.000. Geprüft mit echten
+Aufrufen für 1.1.48, 1.1.52, 1.1.53, 1.1.54 (jeweils alt) und 1.1.55 (neu).
+
+Tests und Belege: `Tools.test_android_download_plan` **4 Tests** (darunter der
+Verhaltenstest `test_second_optimizer_run_changes_nothing`: erster Lauf ändert
+und speichert 34 Assets, zweiter Lauf `changed=0`, `saved=0`, alle Datei-mtimes
+exakt gleich); `Tools.test_download_size` **10 Tests** (inklusive Budgetfälle
+1.1.48/1.1.52/1.1.53/1.1.54 alt und 1.1.55 neu); `Tools.test_release_flow`
+(96) und `Tools.test_asset_pipeline` (26) — **122 Tests**, alle Exit 0. Der Unreal-Report
+`Build/rank5-android-size/asset_optimization_rerun.json` zeigt `changed=0,
+failed=0, saved=0`; `content_mtime_diff.txt` ist leer und
+`fingerprint_check.log` meldet `FINGERPRINT_OK`. Größenprüfung:
+`DOWNLOAD_SIZE_OK 1.1.54 apk_bytes=262033727 budget_bytes=285000000
+headroom_bytes=22966273` (Exit 0). `git diff --check` ist sauber,
+`Content/Data/bosses.json` und die veröffentlichte `Dist`-APK 1.1.54
+(323.310.655 Bytes, SHA-256 `C6E1668A…E10247`) sind unverändert; nichts ist
+committet oder veröffentlicht. Details, Messwerte und Reproduktion:
+[Docs/Android-Download-Groesse.md](Docs/Android-Download-Groesse.md).
+
+Bekannte, Rang 5 nicht blockierende Grenze: `Tools/check_android_release.py
+--version 1.1.54` und `Tools/check_release_workflow.py` scheitern derzeit am
+Build-Fingerprint des unveränderten veröffentlichten 1.1.54-Pakets in `Dist`
+(`android-build-fingerprint.json ... does not match the current source/cook
+state: code_sha256, content_sha256, content_mtime_ns, binary_sha256,
+binary_mtime_ns`). Ursache: Der Branch ändert die Content-Assets aus Rang 5
+und hat bereits Quell-/Binärabweichungen, ohne Version, Tag oder `Dist` zu
+überschreiben. Das Größengate für 1.1.54 bleibt `DOWNLOAD_SIZE OK 1.1.54
+apk_bytes=323310655 budget_bytes=350000000`; alle übrigen Workflow-Prüfungen
+bestehen. Der Rang-5-Bau wird separat per `--android-dir` mit
+`DOWNLOAD_SIZE_OK 1.1.54 apk_bytes=262033727 budget_bytes=285000000
+headroom_bytes=22966273` und `FINGERPRINT_OK` geprüft. Die vollständige
+Release-Prüfung wird mit der nächsten Version 1.1.55 neu erstellt; Rang 5 ist
+dadurch nicht blockiert. Logs: `Build/rank5-android-size/fingerprint_check.log`,
+`published_release_check.log`, `workflow_check.log`, `download_size_final.json`.
+
+Nachtrag 20. Dezember 2026 (Branch, nicht im Tag `v1.1.54`): **Rang 9 und
+Rang 10 sind offline umgesetzt und getestet.**
+
+- **Rang 9 — Abnahmeskript erweitert.** `Tools/check_android_arm64_device.py`
+  deckt zusätzlich ab: `--update-from-apk OLD_APK` installiert die Altversion
+  per `adb install -r -d`, sichert deren `firstInstallTime` und `dataDir`,
+  installiert die neue `--apk` darüber per `adb install -r` und verlangt
+  Erfolg, erwartete Version sowie unveränderte `firstInstallTime` und gleichen
+  `dataDir` als Beleg für erhaltene Daten (sonst
+  `ANDROID_ARM64_ACCEPTANCE_UPDATE_FAILED`). Die eigentlichen Spielstände
+  prüft zusätzlich die externe Telefonabnahme. `--duration-seconds` mit
+  `--metrics-interval` führt den Dauerlauf mit Vordergrund-/PID-Überwachung
+  aus und sammelt Speicher (`dumpsys meminfo`), Akkutemperatur
+  (`dumpsys battery`), Thermalstatus/-werte (`dumpsys thermalservice`) sowie
+  FPS aus `WS2 PERF ... avg=...fps` (Logcat) oder Gfxinfo-Frame-Delta;
+  fehlende Messwerte enden mit `ANDROID_ARM64_ACCEPTANCE_METRICS_FAILED`,
+  Verlust von Vordergrund/PID mit `..._SOAK_FAILED`, Crash/ANR mit
+  `..._CRASH_DETECTED`. Am Telefon müssen `WS2 PERF` oder Gfxinfo FPS
+  liefern; sonst meldet das Skript fehlende Messwerte. `--screenshot-dir`,
+  `--screenshot-count` und `--screenshot-interval` nehmen PNG-Screenshots per
+  `adb exec-out screencap -p` auf; ungültige oder fehlende Bilder enden mit
+  `..._SCREENSHOT_FAILED`. Alle bisherigen Argumente und Defaults bleiben
+  unverändert; die adb-Aufrufe laufen über die injizierbaren/mockbaren
+  Modulfunktionen `run`, `run_bytes` und `shell`. `Tools/test_check_android_arm64_device`
+  hat **32 Tests** (Update-Erfolg/-Fehler, Datenverlust/fehlende
+  `firstInstallTime` bzw. `dataDir`, Dauerlauf-Messwerte/fehlende Werte/
+  Vordergrundverlust/Crash, Screenshot-Erfolg/-Fehler, Parser) und läuft mit
+  Exit 0. Externe Abnahme: nur der echte Lauf am physischen Telefon mit Alt-
+  und Neu-APK.
+- **Rang 10 — Release-Text-Abgleich.** `Tools/release_all.py` vergleicht in
+  `verify_published()` den GitHub-Release-Text (`body`) mit
+  `Docs/Release/v<version>/NOTIZEN.md` (Zeilenenden und abschließende
+  Leerzeichen normalisiert). Fehlender oder abweichender Text führt mit
+  klarer Meldung `release text does not match ...NOTIZEN.md` zu `ReleaseError`
+  und über die CLI zu `RELEASE_ALL_FAILED` mit Exit 1; identischer Text
+  besteht. Fehlt die lokale Notiz bei vorhandenem Release-Text, endet die
+  Prüfung ebenso klar mit `local release notes are missing ...NOTIZEN.md`;
+  nur synthetische Fixtures ohne Body und ohne Notiz bleiben ausgenommen.
+  Das gilt für Draft-Prüfung, Veröffentlichung und `--verify-only`.
+  `Tools/test_release_flow` hat **96 Tests** (Abgleich OK, Abweichung,
+  fehlender Body, fehlende Notiz, CLI-Exit 1, alle bestehenden Release-Tests
+  grün) und läuft mit Exit 0. Live: `python Tools/release_all.py --version
+  1.1.54 --verify-only --android-out C:/WS2-Android-1.1.54` meldet
+  `RELEASE_ALL_OK  verified published release v1.1.54` (Exit 0, Log
+  `Build/rank9-10/release_all_verify_only_1.1.54.log`); der GitHub-Release-Text
+  von v1.1.54 ist identisch mit `Docs/Release/v1.1.54/NOTIZEN.md`. Externe
+  Abnahme: derselbe Abgleich am veröffentlichten GitHub-Release/API bei
+  künftigen Veröffentlichungen; 1.1.54 ist damit bereits per API geprüft.
+
+Belege: `Build/rank9-10/device_tests.log`,
+`Build/rank9-10/release_tests.log`,
+`Build/rank9-10/release_all_verify_only_1.1.54.log`,
+`Build/rank9-10/all_tests.log`.
+
+#### Rangfolge nach Nutzen (Stand 20. Dezember 2026)
+
+1. **Testrunde mit echten Spielern auf 1.1.54 — extern offen.** 3–5 Personen;
+   Welle 1–5/10/20, Solo/Koop, Bresche-Ring, Fernkampf, Boss-Warnungen, Laden,
+   Fusion, Ton, Touch und Schwierigkeit. Computer-Proofs ersetzen das nicht.
+2. **Android-Geräteabnahme 1.1.54 — extern offen.** Telefon getrennt; zuerst
+   In-App-Update 1.1.53→1.1.54 (Hinweis, WLAN, Download, Speicherprüfung,
+   Fortsetzen, Prüfsumme, Systemdialog, Versionscode 71), danach Kaltstart,
+   30 min mit FPS/Wärme, Touch/Ton/Vibration/Screenshots und LAN mit zweitem
+   Gerät. Dazu gehören die hörbare Prüfung der Rang-5-Musik (Q40) und die
+   Sichtprüfung der 1024er-Texturen am Telefon.
+3. **Keystore-Sicherung — abgeschlossen.** Verschlüsselte Sicherung außerhalb
+   des Repos, Wiederherstellung bytegleich geprüft;
+   [Docs/Release/Android-Keystore-Backup.md](Docs/Release/Android-Keystore-Backup.md).
+4. **Balance-Matrix — abgeschlossen.** 20/20 PASS (8 Siege, 12 Proben),
+   19 Runner-Tests; `Build/balance-matrix-20261220/runner_final/EVIDENCE.txt`,
+   [Docs/Balance-Matrix-20261220.md](Docs/Balance-Matrix-20261220.md).
+5. **APK von 323 MB auf etwa 265 MB — abgeschlossen** (dieser Nachtrag):
+   262.033.727 Bytes, Budget 285/275 MB.
+6. **Bresche an Aufträge/Bosse/perfektes Ausweichen koppeln — offen, bewusst
+   nach Rang 1.** Die Planung verlangt zuerst die menschliche Testrunde sowie
+   Lesbarkeit/Leistung im Getümmel; keine Gameplay-/Balanceänderung vorher.
+7. **Build-Rechner — extern offen.** Runner `WS2-HP-UE59` ist offline; der
+   lokale Buildweg ist belegt, ein fester Ersatz braucht Rechner/Infrastruktur.
+8. **Echte Vorversions-Spielstände als Kompatibilitätstest — extern offen.**
+   Lokal liegen `Saved/SaveGames/WS2Profile.sav`, `WS2SoloRun.sav` und
+   `WS2SoloRunBackup.sav` vom 15. Dezember 2026; ihre Herkunft ist nicht als
+   echte 1.1.53/1.1.54-Spielstände belegt. Als feste Fixtures fehlen echte
+   Profil-, Solo-Checkpoint- und Backup-Dateien aus 1.1.53/1.1.54; synthetische
+   Tests ersetzen sie nicht.
+9. **Abnahmeskript erweitern — offline umgesetzt und getestet; externe Abnahme
+   offen (Telefon).** Update-Ablauf, Dauerlauf mit FPS/Wärme/Speicher,
+   Screenshots und Logcat sind in `Tools/check_android_arm64_device.py`
+   ausführbar und mit 32 gemockten Tests abgesichert (siehe Nachtrag). Es
+   bleibt nur der echte Lauf am physischen Telefon mit Alt- und Neu-APK.
+10. **GitHub-Release-Text automatisch mit `NOTIZEN.md` abgleichen — offline
+    umgesetzt und getestet; externe Abnahme offen (veröffentlichter
+    GitHub-Release/API).** `verify_published()` prüft den Release-Text jetzt
+    gegen die Release-Notiz; 1.1.54 wurde per API live abgeglichen, künftige
+    Veröffentlichungen prüft der Lauf am veröffentlichten GitHub-Release.
+
+Rang 5 ist abgeschlossen. Rang 9 und Rang 10 sind offline umgesetzt und
+getestet; es bleibt nur die externe Abnahme am Telefon (Rang 9) bzw. am
+veröffentlichten GitHub-Release (Rang 10). Kein weiterer offline umsetzbarer
+Rang ist offen. Extern offen bleiben die menschliche Testrunde (Rang 1, davon
+abhängig Rang 6), die Android-Geräteabnahme (Rang 2, zusammen mit der
+Telefonabnahme für Rang 9), die Runner-Infrastruktur (Rang 7) und echte
+Vorversions-Spielstände (Rang 8). Der
+Android-Signaturschlüssel liegt zusätzlich verschlüsselt
+unter `C:\Users\HP\WS2-Android-Keystore-Backup\` (außerhalb des Repos); die
+Wiederherstellung wurde bytegleich geprüft. Die Passphrase liegt nur beim
+Nutzer. Anleitung:
+[Docs/Release/Android-Keystore-Backup.md](Docs/Release/Android-Keystore-Backup.md).
+
+Nachtrag 20. Dezember 2026 (Branch, nicht im Tag `v1.1.54`):
+**Android-Bedienung in Welle 1 und Shop.** Die Onboarding-Karte `ERSTE SCHRITTE`
+(inklusive `Tipp ausblenden`) wird im mobilen HUD ausgeblendet
+(`Visibility Collapsed`); Desktop bleibt option-gesteuert. Die oberen HUD-Karten
+sind responsiv (linke Karte max. 500/29 %, Vorschau max. 540/35 %, Wellenkarte
+330) und überlappen nicht; der Shop-Schelle-Knopf (`Y`) erscheint nur, wenn
+`Slap` verfügbar ist (die `Y`-Taste im Touch-Feld bleibt sichtbar, aber nur
+dann aktiv). Der mobile Shop nutzt eine responsive logische Breite
+(1240–1640 px, Bezugshöhe 700, 96 % der Höhe) mit fester äußerer
+Höhenreservierung und `ScaleBox`/`Both`; die logische Viewportgröße kommt aus
+der Slate-Ebene unter dem Game-Viewport-DPI-Scaler
+(`IGameLayerManager::GetViewportWidgetHostGeometry()`, Neuberechnung bei
+Skalenwechsel). Mobil sind Kopfzeile, Vorschau, Vertrags-Knöpfe, Angebotskarten
+mit vollständigem Effekttext (15–17 px je nach Länge), Inventar und Fußzeile
+kompakt; die langen Hinweiszeilen unter den Karten sind mobil ausgeblendet.
+Desktop bleibt unverändert (94-%-Höhenkappe, `DownOnly`, Hinweiszeilen und
+bisherige Kartendarstellung). Belege (WARP, Build 10): Welle 1 `PASS` ohne
+Onboarding-Karte
+(`Build/ui-fix-20261220/onboarding_mobile_final/shots/onboarding_after.png`),
+Mobil-Shop 1600×720 `shop=11.76,27.99,1576.48,685.35` = 98,5 % Breite /
+95,2 % Höhe mit vollständigem Effekttext
+(`Build/ui-fix-20261220/shop_mobile_final3/shots/shop_mobile.png`, vorher
+859×465 px), Desktop-Shop 1280×720 `shop=259.88,30.79,760.24,666.57`
+vollständig sichtbar mit Hinweiszeilen
+(`Build/ui-fix-20261220/shop_desktop_final2/shots/shop_desktop.png`).
+Editor-Build `Result: Succeeded`, Automation **8/8 Success**
+(`WS2.UI.Layout.Viewports`, `WS2.UI.Onboarding.Hints`, `WS2.Input.Touch.*`),
+174 Python-Tests OK, `check_touch_controls.py` OK. Rang-5-Schutz unverändert:
+`bosses.json` und `Dist`-APK 1.1.54 (323.310.655 Bytes, SHA-256
+`C6E1668A…E10247`) unverändert, `DOWNLOAD_SIZE_OK` mit 350.000.000 (Dist) und
+285.000.000 (Rang-5-Bau `C:/WS2-Android-1.1.54-rank5-final`). Nichts
+committet oder veröffentlicht; die echte Telefonabnahme (Rang 9) bleibt
+offen. Details: [Docs/Android-UI-20261220.md](Docs/Android-UI-20261220.md).
+
+Nachtrag 21. Dezember 2026 (Branch, nicht im Tag `v1.1.54`):
+**Mobile Nicht-Standard-Zustände bei 1600×720 gerendert und über echte
+UI-Pfade belegt.** Der Proof-Treiber `-ws2mobileuistatedir` (mit `-ws2fusion
+-ws2mobileuistatehold`) erreicht die Fusion durch Tap auf `Waffen
+fusionieren`, Slot 0 (Basis) und Slot 1 (Zutat), wechselt per echtem
+Touch-Wisch von Rezeptseite 1 auf 2, tippt dort auf `ZIEL` (`Thermoschock-
+Darts` → `ZIEL LÖSEN`), blättert per `›` über die Seiten 3–5 und per `‹`
+zurück auf Seite 2. Die Rezeptliste ist jetzt ein einzeiliger Pager mit einem
+vollständigen Rezept samt Effekttext pro Seite (Pfeilknöpfe, Zähler `n/5`);
+die alte horizontale Scroll-Leiste und `Rezepte wischen ›` sind entfernt.
+Warten auf Mitspieler prüft zwei obere HUD-Karten (`left`, `wave`) auf
+Überlappung und Viewport-Grenzen; in den Shop-Zuständen sind die oberen
+Karten bewusst ausgeblendet und als `candidates=4 visible=0 hiddenByDesign=1
+reason=shop_open` ausgewiesen (alle vier Karten gemessen; der Validator lehnt
+`hiddenByDesign` mit sichtbaren Karten ab). Die Snapshot-Prüfung umfasst zusätzlich Karten-Titel, Preiszeilen,
+alle sichtbaren HUD-Texte (18/18, 37/37, 46/46, 37/37, 16/16) und die
+Rezeptzeilen (alle fünf Seiten `clipped=0`, je eigener Screenshot unter
+`fusion_recipes/recipe_1..5.png`) mit engen Schwellen: Breite 0,980–0,990;
+Höhe Warten 0,320–0,326, Level-up 0,491–0,497, Händler 0,957–0,963, Fusion
+0,953–0,959. Log: `MOBILE UI STATE PROOF DONE result=PASS fails=0 states=5`;
+Button-Zahlen 3/3, 18/18, 22/22, 16/16, 3/3; Effekte 0/0, 4/4, 4/4, 4/4, 3/3
+vollständig lesbar; Shop 1575,3×688,6 (98,5 % / 95,6 %) in der Fusion,
+1581,4×232,6 (Warten), 1581,2×691,2 (Händler/Vertrag), 1581,4×355,5
+(Level-up); `onboarding=0` in allen Zuständen. Bilder/Log:
+`Docs/evidence/android-mobile-states-20261220/`. Onboarding neu mit Build 24
+geprüft: `ONBOARDING PROOF RESULT result=PASS fails=0 mobile=1 hint=0`
+(`onboarding_final24/`, Evidenz unter `.../onboarding/`). Editor-Build
+`Result: Succeeded` (`build24.log`); Automation **9/9 Success**
+(`WS2.UI.Layout.MobileStates` mit neuen Positivfällen, engen Schwellen und
+Negativfällen u. a. für abgeschnittenen Rezepttext sowie gerendertem
+Proof-Log; `automation24.log`); Python **176 Tests OK** (`python_tests25.log`,
+inkl. Negativfall für abgeschnittenen Rezepttext); `check_touch_controls.py`
+OK. Rang-5-Schutz weiter unverändert (`bosses.json`, `Dist`-APK 1.1.54,
+323.310.655 Bytes, SHA-256 `c6e1668a…e10247`, `DOWNLOAD_SIZE_OK` für
+350/285 MB). Nichts committet oder gepusht; die echte Telefonabnahme (Rang 9)
+bleibt offen. Details:
+[Docs/Android-UI-20261220.md](Docs/Android-UI-20261220.md).
+
 Nachtrag 21. Dezember 2026 (Abend, Branch): **Rang 9 am physischen
 Poco-Telefon extern abgenommen.** Frischer Android-Shipping-Build des
 Branch-Arbeitsstands (`C:/WS2-Android-1.1.54-rank9/WiesbadenSurvivors2-Android-arm64.apk`,
@@ -130,15 +446,21 @@ Welle 1. Belege:
 — Lauf 3 in `run3_final/` (9 Screenshots: 3 Skript, 6 eigene), Lauf 2 als
 Historie in `run2_gehaertet/` (9: 3 Skript, 6 eigene), Lauf 1 als Historie
 im Hauptordner (12: 3 Skript, 9 eigene), zusammen 30 Screenshots.
-Offen bleiben Ton/Vibration (Q40), LAN mit zweitem Gerät,
-1024er-Texturen-Sichtprüfung, der In-App-Update-Weg auf dem Telefon und die
-menschliche Testrunde (Rang 1). Rang 2 (Geräteabnahme 1.1.54) ist für
-`adb`-Update, Kaltstart, 30-min-Dauerlauf und Screenshots belegt, für die
-übrigen Punkte offen.
+Offen bleiben die Hörprobe BINKA 40 (Q40) und die menschliche Testrunde
+(Rang 1); Haptik mit `USAGE_GAME`, der LAN-Koop mit Windows-Gast und die
+Sichtprüfung der 1024er-Figuren- und Fused-Texturen (ausser den drei
+gehaltenen Dart-Modellen) sind in `Docs/evidence/phone-abnahme-20261221/`
+belegt. Die gerätegebundenen offenen Punkte (`fused-held-*`-Lauf,
+Logcat-Abschluss, In-App-Update, Nachprüfung der Layout-Fixes am Gerät,
+Zurücksetzen der Telefoneinstellungen) stehen an der einen Stelle
+`Docs/evidence/phone-abnahme-20261221/INDEX.md` unter
+`Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)`. Rang 2
+(Geräteabnahme 1.1.54) ist für `adb`-Update, Kaltstart, 30-min-Dauerlauf und
+Screenshots belegt, für die übrigen Punkte offen.
 
-Die C++-Shipping-Guard-Fixes des Branch-Builds bleiben im Arbeitsbaum, weil sie
-ausschließlich neuen, nicht committeten UI-Code schützen und ohne ihn nicht
-eigenständig existieren können: `#if !UE_BUILD_SHIPPING` um die Mobile-Proof-Helfer
+Die C++-Shipping-Guard-Fixes des Branch-Builds sind Teil des Branch-Commits,
+weil sie ausschließlich neuen UI-Code schützen und ohne ihn nicht eigenständig
+existieren können: `#if !UE_BUILD_SHIPPING` um die Mobile-Proof-Helfer
 und `TickMobileHudStateProof` samt `#else`-Shipping-Stub in
 `WS2ReleaseUiProof.cpp`, Guards um die neuen Mobile-Proof-Getter in
 `WS2Hud.cpp`, die shipping-guarded Funktion `GetMobileRecipeNameForPage`, das aus

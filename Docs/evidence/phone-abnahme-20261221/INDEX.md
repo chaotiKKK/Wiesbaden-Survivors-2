@@ -1,0 +1,197 @@
+# Telefonabnahme Branch-Build 1.1.54 (Poco F7 Pro, 21. Dezember 2026)
+
+Gerät: Poco F7 Pro (`f030379a`), 3200×1440, Android, Paket
+`de.wiesbadensurvivors.ws2`. Einstellungen während der Aufnahmen:
+Schriftgröße 135 %, Hochkontrast an, HUD-Skalierung 80 %, Musik an. Alle
+Aufnahmen sind echte Touch-Bedienung; die JPG-Dateien sind auf 1600×720
+verkleinerte Fassungen der 3200×1440-PNG-Screencaps.
+`v2_waiting_real.png`, `v2_hostbtn2.png` und `haptic2_zugabe_spent.png` liegen
+zusätzlich in voller Auflösung bei.
+
+## Buildzuordnung der Aufnahmen
+
+Die Telefonaufnahmen stammen von früheren Branch-Builds, **nicht** vom zuletzt
+gebauten APK 262.074.511 Bytes. Zuordnung anhand der Build-Logs in `Build/` und
+der Dateizeitstempel:
+
+- **Build 262.074.487 Bytes** (`Build/mobilefix_android_package.log`, fertig
+  12:36): Haptik- und finaler Normaldurchlauf, aufgenommen 12:37–12:45
+  (`haptic2_*`, `vib_*`, `haptic_*`, `final_*`, `hero_preview_crop.png`,
+  `shop_icon_crop.png`).
+- **Build 262.078.543 Bytes** (`Build/mobilefix_android_package3.log`, fertig
+  13:01): LAN-Lobby, echter LAN-Koop, Warteschirm, `lan_trace.txt` und
+  `muzzle_proof.log` (13:14), aufgenommen 13:01–13:14 (`v2_*`,
+  `final_lobby*` soweit nicht aus dem ersten Lauf).
+- **Build 262.074.511 Bytes** (`Build/mobilefix_android_package4.log`, fertig
+  13:20): letztes APK mit dem zusätzlichen `fused-held-*`-Shot im MuzzleProof.
+  Es wurde **nicht installiert**, weil das Telefon während des Builds die
+  ADB-Verbindung verlor. Aus diesem Build gibt es keine Aufnahmen, keinen
+  Logcat-Abschluss und keine Geräteprüfung.
+- **Layout-Fixes dieser Runde** (Rezeptzeile, Chat/Fertig, Kopfgeld/Elite,
+  Lobby-Glyphen) sind im Branch gebaut: `C:/WS2-Android-1.1.54-mobilefix2/`
+  `WiesbadenSurvivors2-Android-arm64.apk`, 262.080.955 Bytes, SHA-256
+  `fbc0d7c2…5799875`, Version 1.1.54, Code 71, Signatur v2 mit Zertifikat
+  `34ee8756…a1c9` (`Build/mobilefix2_android_package.log`). Auch dieser
+  Nachfolgebau ist **nicht am Telefon installiert** (Gerät weiterhin nicht über
+  ADB verbunden). Die Windows/WARP-Belege dazu liegen unter
+  `Docs/evidence/android-mobile-states-20261220/` (100 %) und
+  `Docs/evidence/android-mobile-states-20261221-135/` (Text 135 %, HUD 80 %).
+
+## LAN-Lobby und Mehrspieler-Menü (135 % / Hochkontrast)
+
+- `v2_title.jpg` – Titelmenü bei 135 %/HC.
+- `v2_multi_bottom.jpg` – Mehrspieler-Lobby unten, Buttons erreichbar.
+- `v2_relay_a.jpg` – oberer Mehrspieler-Bereich: `ONLINE-PARTIE ERÖFFNEN` und
+  `INTERNET-PARTIE ÜBER RELAY`, darunter `RELAY-SERVER` und `RELAY ÖFFENTLICH`
+  sowie der Hinweis `Relay: nicht eingerichtet (lokal/LAN möglich)`; Labels
+  über den Eingaben, keine abgeschnittenen Texte.
+- `v2_relay_c.jpg` – Adressfeld `127.0.0.1:7777` vollständig, `VERBINDEN` und
+  `LAN SUCHEN` nebeneinander vollständig, eigener LAN-Zugang
+  (`DEIN LAN-ZUGANG · Code 3G58-06EH-WR90 · 192.168.1.157:7777`) sichtbar,
+  Überschrift zweizeilig komplett.
+- `v2_hostbtn2.jpg` (auch `.png`) – Relay-Felder `RELAY-SERVER` und
+  `RELAY ÖFFENTLICH` sowie die beiden Online-Knöpfe; keine abgeschnittenen
+  Texte. Das Adressfeld mit `VERBINDEN`/`LAN SUCHEN` zeigt `v2_relay_c.jpg`.
+- `v2_hosted.jpg`, `v2_hosted_peer.jpg` – Host-Wartelobby (Invite
+  `3G58-06EH-WR90`, Arena `neroberg`), beigetretener Gast sichtbar.
+- `v2_host_guestready.jpg`, `v2_host_bothready.jpg`, `v2_host_bottom.jpg` –
+  Bereitschaftsstatus beider Spieler und Startknopf. `v2_host_bottom.jpg`
+  zeigt noch die alte Lobby-Fußzeile mit Ersatzglyphen (`Rathaus · Brunnen ·
+  Rad`); der Fix auf Wortsymbole ist unten beschrieben.
+
+## Echter LAN-Koop bis zum Warteschirm
+
+- `v2_coop_wave1.jpg` – gemeinsame Welle 1 nach `RUN START players=2 full=1`.
+- `v2_coop_shop.jpg`, `v2_coop_after_levelup.jpg`,
+  `v2_coop_shop_regular.jpg` – Shop mit Stufenaufstieg und regulärem Angebot.
+  `v2_coop_shop_regular.jpg` zeigt noch den alten Defekt: Das Chat-Overlay
+  verdeckt den `Fertig`-Knopf; der Fix ist unten beschrieben.
+- `v2_waiting_raw.jpg`, `v2_waiting_real.jpg` (auch `.png`) – echter
+  Warteschirm: `Warten auf Mitspieler …`, Welle-2-Vorschau, Hinweis auf die
+  Schelle und Touch-Y-Knopf `Schelle` vollständig lesbar.
+- `v2_slap_try.jpg` – Tap auf den Schelle-Knopf; der 0,23-s-Flash beim
+  Empfänger wurde nicht im Bild gefangen (Grenze, kein Fehlerbeleg).
+- `lan_trace.txt` – Android-Trace des Laufs: `LAN HOST
+  bind=0.0.0.0:7777 local=192.168.1.157:7777 arena=neroberg`,
+  `LAN WAITING LOBBY role=host`, `PLAYER JOIN slot=1 ... players=2`,
+  `RUN START players=2 full=1 arena=neroberg`, `SHOP intermission wave=1`,
+  `SHOP pick ... buyerSlot=0/1`, `SHOP player ready wave=1 revision=3`.
+
+## Haptik (Usage=Game, Prioritätsereignisse)
+
+- `haptic_proof_trace2.txt` – Trace: `bresche_break` 64× 45 ms,
+  `flow_ready` 3× 60 ms, `zugabe_spent` 1× 50 ms, `level_up` 2× 65 ms,
+  jeweils `usage=game`; `FLOW ZUGABE consumed` und `ABILITY CAST ... zugabe=1`.
+- `vib_after_zugabe2.txt` – `dumpsys vibrator_manager`: Einträge mit
+  `usage: unknown usage 14` (USAGE_GAME), Status `finished`, Steps 45/50/60/65
+  ms, `amplitude=1,00`.
+- `vib_bresche_break.txt` – früherer Dumpsys-Beleg derselben Usage.
+- `haptic2_flow_ready_3.jpg` – Flow-Stufe 3 am Telefon.
+- `haptic2_zugabe_spent.jpg` (auch `.png`), `haptic_bresche_screen.jpg` –
+  Zugabe ausgelöst und Bresche-Kampfzustand.
+
+## Finaler Normaldurchlauf (Titel, Lobby, Welle 1, Shop, Fusion, Pause, Optionen)
+
+- `final_title.jpg`, `final_lobby.jpg`, `final_lobby_confirmed.jpg`,
+  `final_lobby_start.jpg` – Titel, Lobby, Figur bestätigt, Startknopf.
+- `final_wave1_a.jpg`, `final_wave1_b.jpg`, `final_wave1_c.jpg` – Welle 1 mit
+  Warnstreifen und Meshy-Figuren. `final_wave1_b.jpg` zeigt noch den alten
+  Defekt: Schadenszahlen lagen über dem Kopfgeld-Panel und der Elite-Leiste;
+  der Fix ist unten beschrieben.
+- `final_shop_wave1.jpg` – Shop mit vier Karten, Preisen, Inventar und
+  Vertrags-Knöpfen bei 135 %.
+- `final_fusion_select.jpg`, `final_fusion_p2.jpg`–`p5.jpg` – Fusion im
+  Inventar, Rezeptseiten 1–5. `final_fusion_select.jpg` zeigt noch den alten
+  Defekt auf Seite 1 (`… verlangsamen Gegne` vor dem `›`-Knopf); der Fix ist
+  unten beschrieben und im 135-%-WARP-Proof belegt.
+- `final_pause.jpg`, `final_options.jpg` – Pause und Optionen.
+
+## Behobene Layout-Defekte dieser Runde (Code und Prüfweg)
+
+Die vier im Audit gemeldeten Darstellungsfehler sind im Branch-Code behoben.
+Die Belege sind WARP-Läufe mit derselben Slate-Oberfläche und
+UI-Automationstests; eine erneute Telefonaufnahme mit dem Nachfolge-APK steht
+aus, weil das Gerät nicht verbunden ist.
+
+1. **Fusions-Rezeptzeile bei 135 % (Seite 1 Thermoschock-Darts):**
+   `FusionRecipeRowMobile` in `WS2Hud.cpp` nutzt statt einer
+   `SScaleBox(ScaleToFitX)` eine `SWrapBox`: Formel und Beschreibung sind
+   eigene Slots, bei Platzmangel bricht der Beschreibungsblock auf Zeile 2 um,
+   `‹`/`›` und `ZIEL` bleiben stehen. Nachweis:
+   `Docs/evidence/android-mobile-states-20261221-135/ui_state_proof.log`
+   (`config textPercent=135 interfaceScalePercent=80`,
+   `DONE result=PASS fails=0 states=5`, alle fünf `recipe_page`-Zeilen mit
+   `formulaFits=1 formulaInside=1 descriptionFits=1 descriptionInside=1
+   clipped=0`, Seite 2 `Thermoschock-Darts` vollständig) und
+   `recipe_1..5.png`. Automation `WS2.UI.Layout.MobileStates` prüft den
+   `Fusion135`-Positivfall sowie negative Clipping-Fälle für Formel und
+   Beschreibung (`recipe_text_clipped`).
+2. **Chat-Overlay über `Fertig` im Koop-Shop:** Der Footer reserviert bei
+   sichtbarem Touch-Chat-Knopf 180 logische Pixel
+   (`WS2HudLayout::Constants::LanChatShopReserve`); `WS2LanChat` synchronisiert
+   das Flag über `SWS2Hud::SetLanChatCornerVisible`, und die Chat-Vorschau wird
+   bei offenem Shop ausgeblendet. Automation `WS2.UI.Layout.MobileStates`
+   prüft den Positivfall `CoopShop` (Chat-Ecke 1460,636,122,66; `Fertig`
+   1230,656,123,52) und den Negativfall mit alter Footer-Geometrie
+   (`Fertig` 1451,656,123,52 → `shop_button_overlapped_by_chat`) sowie
+   Chat außerhalb des Viewports (`chat_corner_outside_viewport`).
+3. **Kopfgeld-Panel über Elite-Leiste:** Die Schadenszahlen werden in
+   `SWS2Hud::OnPaint` jetzt vor `SCompoundWidget::OnPaint` (unter den
+   HUD-Kindern) gezeichnet, statt die Karten zu übermalen; der Abstand des
+   Elite-Slots wurde von 6 auf 10 erhöht. Die 100-%- und 135-%-WARP-Läufe
+   rendern die HUD-Zustände mit denselben Widgets; eine erneute Sichtprobe der
+   Welle mit Elite am Telefon steht mit dem Nachfolge-APK aus.
+4. **Lobby-Fußzeile ohne Ersatzglyphen:** `SymbolLabel` in
+   `WS2LobbyMiniGameRules.h` liefert `RATHAUS`, `BRUNNEN`, `RAD` und `?` statt
+   `▲ ● ◆`; die Beschreibung lautet „Paare: Rathaus, Brunnen und Rad.“, die
+   Kartenlabels skalieren per `SScaleBox` (`WS2LobbyMiniGame.cpp`).
+   Automation `WS2.UI.LobbyMiniGame.MemoryRules` prüft die Wortsymbole und
+   ASCII-Sicherheit (grün).
+
+## 1024er-Texturen (Sichtprüfung)
+
+- `hero_preview_crop.png` – Lobby-Vorschau der Meshy-Figur (1024er-Base-Map).
+- `shop_icon_crop.png` – Shop-Icon (separates 160-px-PNG, keine der 31
+  Texturen).
+- `fused-wasser_tesla.jpg`, `fused-schrot_frost.jpg` – Fused-Modelle
+  `Gewitterstrahl` und `Eisschrot` in Nahaufnahme (1024er-Texturen).
+- `fused-dart_thermoschock.jpg`, `fused-dart_glut.jpg`,
+  `fused-dart_frost.jpg` – Wurf-Shots der drei Dart-Rezepte; das gehaltene
+  Modell ist während des 44-ms-Wurfs ausgeblendet, die 9 Texturen dieser drei
+  Modelle sind daher noch nicht direkt gesichtet.
+- `muzzle_proof.log` – `MUZZLE PROOF RESULT weapons=48 chains=3 fused=5
+  shots_requested=65 shots_verified=65`. Der Lauf entstand mit Build
+  262.078.543; danach wurde nur der Proof um einen Shot vor dem Wurf
+  (`fused-held-*`) ergänzt (Build 262.074.511, nicht installiert), um die drei
+  gehaltenen Dart-Modelle am Telefon zu zeigen. Dieser zusätzliche Lauf steht
+  aus, weil das Telefon die ADB-Verbindung verlor.
+
+## Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)
+
+ADB-Abgleich am 21. Dezember 2026: `adb devices` liefert keine Geräte
+(`f030379a` nicht verbunden). Deshalb ist nichts hiervon erledigt oder
+behauptet; alle gerätegebundenen Punkte werden hier an dieser einen Stelle
+geführt:
+
+- **APK-Installation:** Das letzte APK 262.074.511 Bytes (mit
+  `fused-held-*`-Shot) und der Nachfolgebau mit den vier Layout-Fixes sind
+  nicht installiert.
+- **`fused-held-*` auf dem Gerät:** MuzzleProof-Lauf mit dem neuen Shot für
+  die drei gehaltenen Dart-Modelle (`ThermoschockDarts`, `Glutpfeile`,
+  `Frostpfeile`; 9 Texturen), nachdem das APK installiert ist.
+- **Logcat-Abschluss und Telefon-Nachprüfung:** Logcat-Dump für den neuen
+  Build sowie Screenshot-Nachprüfung der vier Layout-Fixes bei 135 % /
+  Hochkontrast am Telefon (Rezeptseite 1, Koop-Shop `Fertig` neben Chat,
+  Kopfgeld/Elite in Welle mit Elite, Lobby-Fußzeile).
+- **In-App-Update auf dem Telefon:** Update-Hinweis, WLAN-Download,
+  Speicherprüfung, Fortsetzen und Systemdialog sind nicht durchlaufen; belegt
+  ist nur die `adb`-Installation 1.1.53 → Branch-1.1.54.
+- **Telefoneinstellungen zurücksetzen:** Schriftgröße 90 %, HUD-Skalierung
+  80 %, Hochkontrast aus, `UECommandLine.txt` leeren (Normalstart).
+
+Nicht gerätegebunden, weiter offen:
+
+- Die Hörbarkeit der Musikqualität BINKA 40 ist nicht geprüft (Q40).
+- Der Empfänger-Flash der Schelle wurde nicht als Screenshot gefangen
+  (0,23 s); der Server-Pfad und der Warteschirm-Knopf sind belegt.
+- Kein Mensch hat eine vollständige Runde gespielt (Rang 1 bleibt extern).

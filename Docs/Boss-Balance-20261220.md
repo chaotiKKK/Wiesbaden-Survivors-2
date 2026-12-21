@@ -231,3 +231,13 @@ Die folgenden Zahlen stammen aus einem vollständigen Runner-Lauf:
   (6 Casts) und gewinnt. Der Automationstest
   `WS2.Combat.Boss.PhaseAbilities` pinnt die Bergbahn-Phasenfolge und die
   Blink-/Salvenregeln.
+
+## Erweiterter Balance-Prüflauf (20. Dezember 2026)
+
+Der Runner prüft standardmäßig eine feste Matrix aus 20 Kampagnen über 7
+Helden, alle 7 Arenen, 8 Seeds und alle 4 Bedrohungsstufen. Jede Kampagne muss
+Held, Heldname, Arena, Einzelspielerfelder, Strategie und Stufe im Trace
+bestätigen. `--baseline-only` bleibt
+für die beiden Kurpark-Läufe erhalten. Details, Matrix, Ergebnisse und Tests:
+[Balance-Matrix 20. Dezember 2026](Balance-Matrix-20261220.md). Keine
+Balancewerte wurden geändert.

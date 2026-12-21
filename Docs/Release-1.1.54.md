@@ -147,3 +147,31 @@ published release v1.1.54` (`Build/release_all_1.1.54_verify.log`). Der
 Tag-Workflow wartete auf den offline gegangenen Runner `WS2-HP-UE59`; der
 wartende Lauf `50632739265` wurde abgebrochen. `Python-Tests` auf `9bd26ad` ist
 grün (Lauf `50632737401`).
+
+## Keystore-Sicherung (Nachtrag 20. Dezember 2026)
+
+Die Android-Signatur bleibt unverändert. Die für 1.1.54 verwendete
+Schlüsseldatei `%USERPROFILE%\.android\debug.keystore` (PKCS12, Alias
+`androiddebugkey`) trägt das gepinnte Zertifikat `34ee…a1c9`; `apksigner`
+bestätigt denselben Signer für die 1.1.54-APK.
+
+Eine verschlüsselte Sicherung liegt außerhalb des Repos unter
+`C:\Users\HP\WS2-Android-Keystore-Backup\WiesbadenSurvivors2-Android-debug-keystore-34eea1c9.enc`
+(2.640 Bytes, SHA-256
+`2F85CA32ACB27B5AF07D072858089B5FB04542BEEE48C26489AAD73A94F3EC3`; daneben
+`.enc.sha256` und `README.txt`). Verschlüsselung: AES-256-CBC mit
+PBKDF2-HMAC-SHA256, 600.000 Runden und zufälligem Salz (OpenSSL 3.5.9). Die
+Passphrase steht nicht in der Sicherung, in dieser Doku oder im Repo. Sie
+liegt nur beim Nutzer.
+
+Die Wiederherstellung wurde real geprüft: Sicherung in ein temporäres
+Verzeichnis entschlüsselt, Datei bytegleich zur Quelle (`cmp` und SHA-256),
+`keytool` meldet `androiddebugkey` als `PrivateKeyEntry` mit Zertifikat
+`34:EE:87:56:…:A1:C9` und RSA 2048 Bit; ein PKCS12-Probeimport lud den
+Schlüssel erfolgreich. Befehle und Prüfprotokoll stehen in
+[Android-Keystore-Backup](Release/Android-Keystore-Backup.md).
+
+Offen bleibt nur die Kopie auf ein getrenntes Medium außerhalb dieses PCs
+und die getrennte Aufbewahrung der Passphrase durch den Nutzer. Die
+veröffentlichten 1.1.54-Pakete und der GitHub-Releasetext bleiben
+unverändert.

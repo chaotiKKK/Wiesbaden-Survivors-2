@@ -58,10 +58,11 @@ Sie gehören nicht zu meinem Beitrag.
 
 - **Workflow-Testgate vor dem Shipping-Build:**
   `.github/workflows/windows-release.yml` führt vor dem Shipping-Build
-  `Tools.test_release_flow` und `Tools.test_android_download_qr` aus.
-  `Tools/check_release_workflow.py` prüft diesen Schritt. Die Module
-  `Tools.test_android_update_install` und `Tools.test_download_size` laufen in
-  diesem Gate noch nicht.
+  `Tools.test_release_flow`, `Tools.test_android_download_qr`,
+  `Tools.test_android_update_install`, `Tools.test_download_size`,
+  `Tools.test_android_download_plan`, `Tools.test_update_delta` und
+  `Tools.test_check_android_arm64_device` aus (Stand Rang 5/9/10).
+  `Tools/check_release_workflow.py` prüft dieses Gate.
 - **Öffentlicher QR-Probe:** `Tools/release_all.py` prüft den Alias-Link
   `releases/latest/download/WiesbadenSurvivors2-Android-arm64.apk` anonym per
   `curl`-HEAD auf HTTP 200 und exakte Asset-Größe. Der Probe läuft im
@@ -69,10 +70,11 @@ Sie gehören nicht zu meinem Beitrag.
   stehen in `Tools/test_release_flow.py`; Doku in
   `Docs/Android-QR-Download-20261211.md`.
 - **Download-Größenbudget:** `Tools/check_download_size.py` zerlegt die APK und
-  setzt ein Budget von 350 MB (Warnung ab 335 MB). `check_android_release.py`
-  bindet die Prüfung ein und meldet `DOWNLOAD_SIZE OK/WARN`. `release_all.py`
-  führt das Gate vor dem Delta-Paket aus. Tests stehen in
-  `Tools/test_download_size.py`.
+  setzt ein Budget von 350 MB (Warnung ab 335 MB; historischer Stand, aktuell
+  285/275 MB für neue Bauten, siehe Rang-5-Nachtrag und
+  `Docs/Android-Download-Groesse.md`). `check_android_release.py` bindet die
+  Prüfung ein und meldet `DOWNLOAD_SIZE OK/WARN`. `release_all.py` führt das
+  Gate vor dem Delta-Paket aus. Tests stehen in `Tools/test_download_size.py`.
 - **Direktdownload-Knopf:** Die Windows-Teileite bekommt den Knopf
   `Android-App herunterladen` über `WS2Share::OpenAndroidDownload`
   (`WS2Share.cpp/.h`, `WS2TitleMenu.cpp`). Der Test in
@@ -164,6 +166,7 @@ Weiter offen und nicht ohne externe Voraussetzung machbar:
   außerhalb dieses Rechners durch den Nutzer; der Keystore bleibt unangetastet.
 - **Download-Größe (323 MB):** mögliche Verkleinerungen brauchen einen neuen
   Android-Cook und mehr freien Speicher als die vorhandenen 9,1 GB auf `D:`.
+  *(Historischer Stand; durch Rang 5 erledigt: 262,0 MB, siehe Nachtrag unten.)*
 
 ## Nachtrag 19. Dezember 2026: Fernkampf gemessen, Brandmauer-Banner dynamisch
 
@@ -278,10 +281,11 @@ Logs liegen unter `Build/ranged-measurement-20261219/`.
    ohne `-ws2arenaevents=1`.
 
 Weiter offen bleiben die Android-Geräteabnahme (kein Telefon verbunden), der
-vollständige Android-Cook/Platz für die 323-MB-Verkleinerung, die
-Off-Machine-Keystore-Sicherung mit Nutzer-Passphrase, die Sichtprüfung des
-Brandmauer-Banners und die Boss-Balance in Welle 5 (`blink`/`bulwark` bei
-`bergbahn`; `mend` ist nicht ursächlich).
+vollständige Android-Cook/Platz für die 323-MB-Verkleinerung (durch Rang 5
+erledigt: 262,0 MB), die Off-Machine-Keystore-Sicherung mit Nutzer-Passphrase
+(erledigt, siehe Keystore-Backup), die Sichtprüfung des Brandmauer-Banners und
+die Boss-Balance in Welle 5 (`blink`/`bulwark` bei `bergbahn`; `mend` ist
+nicht ursächlich; erledigt, siehe Boss-Balance-Nachtrag).
 
 ## Nachtrag 20. Dezember 2026: Boss-Balance Welle 5 behoben
 
@@ -309,5 +313,85 @@ Logs, `EVIDENCE.txt`, `summary.json`, `blink_trace.txt` und die isolierte
 Weiter offen bleiben nur die externen Punkte: Android-Geräteabnahme (Telefon
 weiterhin nicht erreichbar), echte LAN-Prüfung mit zwei Geräten,
 In-App-Update am Gerät, hörbare Abnahme, Sichtprüfung der APK,
-Off-Machine-Keystore-Sicherung und die mögliche Verkleinerung des 323-MB-Pakets
-(braucht neuen Android-Cook und Platz).
+Off-Machine-Keystore-Sicherung (erledigt, siehe Keystore-Backup) und die
+mögliche Verkleinerung des 323-MB-Pakets (erledigt durch Rang 5: 262,0 MB,
+siehe Nachtrag unten).
+
+## Nachtrag 20. Dezember 2026: Balance-Prüflauf erweitert (Rang 4)
+
+`Tools/run_boss_balance_proofs.py` prüft jetzt standardmäßig eine feste Matrix
+aus 20 Kampagnen über 7 Helden, alle 7 Arenen, 8 Seeds und alle 4
+Bedrohungsstufen (NORMAL, SCHWER, ALBTRAUM, MEISTER). Acht Wächterläufe müssen
+Welle 20 gewinnen und decken jede Arena ab; zwölf Erkundungsproben haben eine
+Mindestwellen-Grenze als Regressionsschutz, darunter je höhere Stufe eine
+Probe außerhalb Kurparks und mit einem Helden außerhalb des Baseline-Duos. Jede
+Kampagne muss Held, Heldname, Arena, Einzelspielerfelder, Strategie und Stufe
+im Trace bestätigen. `--baseline-only` führt weiterhin nur die beiden
+veröffentlichten Kurpark-Läufe aus. Der vollständige Lauf endete mit
+**20/20 PASS** (8 Siege, 12 Proben-Niederlagen), Evidenz `overall=PASS`.
+Keine Balancewerte geändert. Details, Ergebnisse und die 19 Runner-Tests:
+[Balance-Matrix 20. Dezember 2026](Balance-Matrix-20261220.md).
+
+## Nachtrag 20. Dezember 2026: Android-APK auf 262 MB verkleinert (Rang 5)
+
+Die Android-APK sinkt von 323,3 MB auf **262,0 MB** (323.310.655 →
+262.033.727 Bytes, -61.276.928 Bytes / -19,0 %; Ziel etwa 265 MB). Der lokale
+Bau `C:/WS2-Android-1.1.54-rank5-final/WiesbadenSurvivors2-Android-arm64.apk`
+(SHA-256 `e0650ca79bfa3897d734621c9a9d04a0eaeac6f1215c1d061b1ece42faa3c5bf`,
+Version 1.1.54 / Versionscode 71, Signatur v2 mit Zertifikat `34ee8756…a1c9`)
+ist nicht veröffentlicht; `Dist` und Tag `v1.1.54` sind unverändert.
+
+Umgesetzt wurden drei Hebel an getrackten Assets über
+`Tools/optimize_android_download.py` (Plan in `Tools/android_download_plan.py`):
+7 Meshy-Normal-Maps und 9 Base-Maps auf 1024 (−38,7 MB zusammen), 15
+Fused-Waffen-Texturen auf 1024 (−16,0 MB) sowie die drei Musik-Titel auf
+BINKA-Qualität 40 (−6,6 MB). Ein erster Cook ohne die Base-Maps erreichte
+275.347.643 Bytes; die Base-Maps schlossen die Restlücke zum Ziel. Der
+Engine-Ballast (`Interchange`, `New_LUT`, `FastBlueNoise`, `LastResort.ttf`,
+rund 13 MB) blieb als Laufzeitrisiko bewusst unangetastet. Der neue Build
+lief mit `BuildCookRun PASS` und `Android package verified`; die
+Größengrenze steht jetzt auf 285.000.000 Bytes (Warnung 275.000.000) mit
+23,0 MB Luft. Belege unter `Build/rank5-android-size/` und Details in
+[Docs/Android-Download-Groesse.md](Android-Download-Groesse.md). Tests:
+`Tools.test_android_download_plan` (4, darunter der Verhaltenstest
+`test_second_optimizer_run_changes_nothing` für `changed=0` und unveränderte
+Datei-mtimes), `Tools.test_download_size` (10, inklusive Budgetfälle 1.1.48,
+1.1.52, 1.1.53, 1.1.54 alt sowie 1.1.55 neu), `Tools.test_release_flow` (96) und
+`Tools.test_asset_pipeline` (26) — 122 Tests — OK; `Tools.test_android_download_plan` läuft
+jetzt auch im CI-Testgate (zusammen mit den anderen Release-Tool-Tests). Der
+bekannte Fingerprint-Konflikt von
+`check_android_release.py`/`check_release_workflow.py` gegen das
+veröffentlichte 1.1.54-Paket ist in `HANDOFF.md` als bekannte, Rang 5 nicht
+blockierende Grenze dokumentiert; der Rang-5-Bau hat `FINGERPRINT_OK`.
+
+Weiter offen bleiben die externen Punkte: Testrunde mit Menschen (Rang 1),
+Android-Geräteabnahme (Rang 2), hörbare Abnahme der Musik Q40 und Sichtprüfung
+der 1024er-Texturen am Telefon; die vollständige Rangfolge mit Status steht in
+`HANDOFF.md`. `Content/Data/bosses.json` ist unverändert. Die frühere offene
+Angabe „Download-Größe (323 MB)“ ist damit erledigt.
+
+## Nachtrag 20. Dezember 2026: Rang 9 und Rang 10 offline umgesetzt
+
+Rang 9 (Abnahmeskript) und Rang 10 (Release-Text-Abgleich) sind offline
+umgesetzt und gemockt getestet; offen ist nur die externe Abnahme am Telefon
+(Rang 9) bzw. am veröffentlichten GitHub-Release (Rang 10). Details und Belege
+stehen in `HANDOFF.md`; die Rang-5-Messwerte bleiben unverändert
+(262.033.727 Bytes, Budget 285.000.000 Bytes).
+
+- `Tools/check_android_arm64_device.py`: `--update-from-apk` (Altversion
+  installieren, neue APK darüber, Daten/`firstInstallTime` erhalten),
+  `--duration-seconds`/`--metrics-interval` (Dauerlauf mit FPS, Thermal/Akku
+  und Speicher) sowie `--screenshot-dir`/`--screenshot-count`/
+  `--screenshot-interval` (PNG-Screenshots); bestehende Argumente bleiben
+  kompatibel. `Tools/test_check_android_arm64_device` hat 32 Tests OK.
+- `Tools/release_all.py`: `verify_published()` vergleicht den GitHub-Release-
+  Text mit `Docs/Release/v<version>/NOTIZEN.md`; Abweichung, fehlender Text
+  oder fehlende lokale Notiz enden klar mit `RELEASE_ALL_FAILED` und Exit 1,
+  identischer Text besteht; `python Tools/release_all.py --version 1.1.54
+  --verify-only --android-out C:/WS2-Android-1.1.54` endet mit
+  `RELEASE_ALL_OK` und Exit 0. `Tools.test_release_flow` hat 96 Tests OK
+  (zusammen mit `Tools.test_asset_pipeline` 26 Tests = 122).
+- Alle betroffenen Suiten zusammen: `Tools.test_android_download_plan` (4),
+  `Tools.test_download_size` (10), `Tools.test_release_flow` (96),
+  `Tools.test_asset_pipeline` (26), `Tools.test_check_android_arm64_device`
+  (32) — 168 Tests OK, Exit 0.

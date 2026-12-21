@@ -125,6 +125,11 @@ jedes In-App-Update und `adb install -r` brechen.
   mit `keytool` gegen denselben Pin. Fehlt die Datei oder trägt sie ein anderes
   Zertifikat, steht der Grund in `blocking_prerequisites`. Der Lauf endet dann
   vor dem Build statt nach dem Kochen.
+- Eine verschlüsselte Sicherung der Schlüsseldatei liegt außerhalb des Repos
+  unter `C:\Users\HP\WS2-Android-Keystore-Backup\`. Erstellung,
+  Wiederherstellung und Prüfprotokoll stehen in
+  [Android-Keystore-Backup](Release/Android-Keystore-Backup.md). Die
+  Passphrase ist nicht in der Sicherung oder im Repo gespeichert.
 - Geprüft mit `python -m unittest Tools.test_android_update_install
   Tools.test_release_flow -v` und `python Tools/check_android_release.py
   --version 1.1.48` (bestehende 1.1.48-APK trägt denselben Digest).
