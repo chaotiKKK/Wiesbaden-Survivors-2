@@ -5,11 +5,13 @@
 #include "Kismet/GameplayStatics.h"
 #include "WS2Arena.h"
 #include "WS2Audio.h"
+#include "WS2CoopSignals.h"
 #include "WS2Crowd.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
+#include "WS2SaveGame.h"
 #include "WS2WaveDirector.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWS2RunOutcome, Log, All);
@@ -33,13 +35,14 @@ void AWS2GameMode::OnPlayerDown(AWS2PlayerPawn* DownedPawn)
 		FinishRun(EWS2RunOutcome::Defeat);
 		return;
 	}
-	constexpr double ReviveDelay = 3.2;
+	constexpr double ReviveDelay = static_cast<double>(WS2CoopSignals::DownReviveSeconds);
 	PlayerRespawnTimers.Add(DownedPawn, GetWorld()->GetTimeSeconds() + ReviveDelay);
 	if (NetState)
 	{
 		NetState->MulticastSfx(static_cast<uint8>(WS2Audio::ESfx::Down), DownedPawn->GetActorLocation());
 	}
 	AddToast(FString::Printf(TEXT("%s ist ausgeschaltet"), *DownedPawn->GetHeroName()), 2.2f);
+	ShowCoopSignal(WS2CoopSignals::EKind::Down, DownedPawn);
 }
 
 void AWS2GameMode::FinishRun(EWS2RunOutcome Outcome)
@@ -75,6 +78,13 @@ void AWS2GameMode::FinishRun(EWS2RunOutcome Outcome)
 	bPendingOutcomeCleanup = true;
 	SliceTimer = bWon ? 3.f : 0.f;
 	SetFrameTag(bWon ? TEXT("arena-complete") : TEXT("arena-defeat"));
+	State.RunBestWaveBefore = 0;
+	State.RunSummaryXpGain = 0;
+	State.RunSummaryMedal = 0;
+	State.bRunSummaryNewBest = false;
+	State.bRunSummaryProfileApplied = false;
+	// CommitProfile is the single owner of the profile delta and fills the
+	// completion summary from the profile update that really happened.
 	CommitProfile();
 	ClearOwnedSoloCheckpoint();
 

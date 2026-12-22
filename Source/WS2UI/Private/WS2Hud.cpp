@@ -1,16 +1,21 @@
 #include "WS2Hud.h"
 #include "WS2AbilityTuning.h"
+#include "WS2ArenaAtmosphere.h"
 #include "WS2BossAbilities.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2HudLayout.h"
 
 #include "WS2CombatFeel.h"
+#include "WS2CoopSignals.h"
 #include "WS2DailyShare.h"
 #include "WS2Data.h"
 #include "WS2Dart.h"
 #include "WS2EvadeFeel.h"
+#include "WS2FlowFeel.h"
 #include "WS2StageOneFeel.h"
 #include "WS2RunModes.h"
+#include "WS2RunProgress.h"
+#include "WS2UpgradeFeel.h"
 
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/GameViewportClient.h"
@@ -60,7 +65,8 @@ namespace
 	const FLinearColor LabelColor(0.56f, 0.66f, 0.77f, 1.f);
 	const FLinearColor ValueColor(0.94f, 0.97f, 1.f, 1.f);
 	const FLinearColor AccentColor = WS2InterfaceStyle::Accent;
-	const FLinearColor CatchUpWarningColor(1.f, 0.78f, 0.36f, 1.f);
+	const FLinearColor CatchUpWarningColor = WS2CombatReadability::MarkerStyle(
+		WS2CombatReadability::EMarker::EnemyAttack).AlertColor;
 	const FLinearColor PanelColor(0.008f, 0.033f, 0.066f, 0.75f);
 	const FLinearColor ShopPanel(0.009f, 0.037f, 0.064f, 0.97f);
 	const FLinearColor ShopTile(0.025f, 0.090f, 0.132f, 1.f);
@@ -73,6 +79,62 @@ namespace
 	constexpr int32 MaxMaterialFlights = 8;
 	const FLinearColor ShortageColor(1.f, 0.62f, 0.53f, 1.f);
 	const FLinearColor ResultShade(0.005f, 0.014f, 0.023f, 0.72f);
+
+	FString WrapHudTextToWidth(const FString& Text, const FSlateFontInfo& Font, float MaxWidth)
+	{
+		if (Text.IsEmpty() || MaxWidth <= 0.f || !FSlateApplication::IsInitialized())
+		{
+			return Text;
+		}
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		TArray<FString> Words;
+		Text.ParseIntoArray(Words, TEXT(" "), true);
+		FString Out;
+		FString Line;
+		for (const FString& Word : Words)
+		{
+			const FString Candidate = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+			if (!Line.IsEmpty() && Measure->Measure(Candidate, Font).X > MaxWidth)
+			{
+				if (!Out.IsEmpty())
+				{
+					Out += TEXT("\n");
+				}
+				Out += Line;
+				Line = Word;
+			}
+			else
+			{
+				Line = Candidate;
+			}
+		}
+		if (!Line.IsEmpty())
+		{
+			if (!Out.IsEmpty())
+			{
+				Out += TEXT("\n");
+			}
+			Out += Line;
+		}
+		return Out;
+	}
+
+	float MeasureWrappedHudTextHeight(const FString& WrappedText, const FSlateFontInfo& Font)
+	{
+		if (WrappedText.IsEmpty() || !FSlateApplication::IsInitialized())
+		{
+			return 0.f;
+		}
+		TArray<FString> Lines;
+		WrappedText.ParseIntoArray(Lines, TEXT("\n"), false);
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		// Slate's wrapped STextBlock under-measures multi-line height above 100 %
+		// text on the scaled mobile result panel. Measure one glyph row and reserve
+		// the full Slate line step (about 2x the glyph box, plus a small margin)
+		// for every wrapped line.
+		const float GlyphHeight = FMath::Max(1.f, static_cast<float>(Measure->Measure(TEXT("Ag"), Font).Y));
+		return FMath::CeilToFloat(GlyphHeight * FMath::Max(1, Lines.Num()) * 2.25f) + 6.f;
+	}
 	const FLinearColor ResultPanelColor(0.015f, 0.027f, 0.042f, 0.99f);
 	constexpr int32 ShopSlotCount = WS2::MerchantOfferCount;
 	// Mobile picks its logical shop width from the viewport so the ScaleBox
@@ -309,20 +371,57 @@ namespace
 						TopLeft = Label.Min + FVector2D(Outline, Outline);
 						TraceBullseyeLayout(View, Label, Impact, Marker, DpiScale);
 					}
+					if (Path.DangerKind > 0 && !Path.bBossGuideArrow)
+					{
+						// Shape pips beside the danger label: distinguishes kinds
+						// without relying on colour, even on a small touch screen.
+						const int32 Pattern = FMath::Max(0, Path.DangerPattern);
+						const int32 Pips = 1 + (Pattern % 4);
+						const float PipWidth = FMath::Max(1.6f, 2.2f * Unit);
+						const float PipGap = 4.0f * Unit;
+						const float PipHeight = FMath::Max(6.0f, TextSize.Y * 0.52f);
+						const float PipTop = TopLeft.Y + TextSize.Y * 0.24f;
+						const float StartX = TopLeft.X - (Pips * (PipWidth + PipGap)) - 2.0f * Unit;
+						for (int32 Pip = 0; Pip < Pips; ++Pip)
+						{
+							const float X = StartX + Pip * (PipWidth + PipGap);
+							TArray<FVector2f> Line;
+							Line.Emplace(X, PipTop);
+							Line.Emplace(X, PipTop + PipHeight);
+							FSlateDrawElement::MakeLines(DrawElements, Layer, PaintGeometry, Line,
+								ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.012f, 0.02f, 0.032f, Path.Tint.A),
+								true, PipWidth + 2.0f * Unit);
+							FSlateDrawElement::MakeLines(DrawElements, Layer + 1, PaintGeometry, MoveTemp(Line),
+								ESlateDrawEffect::NoPixelSnapping, Path.Tint, true, PipWidth);
+						}
+					}
 					FSlateDrawElement::MakeText(DrawElements, Layer + 1,
 						Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(TopLeft)),
 						Path.Label, Font, ESlateDrawEffect::NoPixelSnapping, Path.Tint);
 					continue;
 				}
 				const bool bBossWarning = Path.BossSerial > 0;
-				const float Opacity = Path.Tint.A * (Path.bAccent && !bBossWarning ? 0.58f : 1.f);
-				const float LineWidth = bBossWarning ? (Path.bAccent ? 1.7f : 2.6f) : (Path.bAccent ? 1.1f : 2.f);
-				const float Thickness = (PathLayer == EWS2AbilityPathLayer::LocalBlade ? 2.8f : LineWidth) * Unit;
-				const FLinearColor Edge(0.012f, 0.020f, 0.032f, Opacity);
-				Path.Tint.A = Opacity;
-				if (bBossWarning && !Path.bAccent)
+				const bool bDangerArrow = Path.DangerKind > 0 && !bBossWarning;
+				const float Opacity = Path.Tint.A * (Path.bAccent && !bBossWarning && !bDangerArrow ? 0.58f : 1.f);
+				float LineWidth = bBossWarning ? (Path.bAccent ? 1.7f : 2.6f) : (bDangerArrow ? 2.7f : (Path.bAccent ? 1.1f : 2.f));
+				if (bBossWarning)
 				{
-					const float DashLength = 12.f * Unit * DpiScale;
+					// Dashed boss warnings breathe in width; ReduceFlash lowers the pulse
+					// but never touches the readable base stroke or the dark outline.
+					const float PulseScale = WS2CombatReadability::IntensityScale(
+						WS2CombatReadability::EMarker::BossAttack, WS2InterfaceStyle::ReduceFlashEnabled());
+					const float Pulse = FMath::Sin(static_cast<float>(FPlatformTime::Seconds()) * 8.5f);
+					LineWidth *= 1.f + 0.10f * PulseScale * Pulse;
+				}
+				const float Thickness = (PathLayer == EWS2AbilityPathLayer::LocalBlade ? 2.8f : LineWidth) * Unit;
+				const FLinearColor EdgeColor = bBossWarning
+					? WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::BossAttack).Outline
+					: FLinearColor(0.012f, 0.020f, 0.032f);
+				const FLinearColor Edge(EdgeColor.R, EdgeColor.G, EdgeColor.B, Opacity);
+				Path.Tint.A = Opacity;
+				if ((bBossWarning && !Path.bAccent) || (bDangerArrow && (Path.DangerPattern % 2 == 0)))
+				{
+					const float DashLength = (bBossWarning ? 12.f : 9.f) * Unit * DpiScale;
 					FSlateDrawElement::MakeDashedLines(DrawElements, Layer, PaintGeometry, TArray<FVector2f>(Path.Points),
 						ESlateDrawEffect::NoPixelSnapping, Edge, Thickness + 2.5f * Unit, DashLength);
 					FSlateDrawElement::MakeDashedLines(DrawElements, Layer + 1, PaintGeometry, MoveTemp(Path.Points),
@@ -885,14 +984,32 @@ FString WS2HudStyle::FusionOverview(const TArray<FWS2FusionRecipeView>& Recipes,
 	}
 	int32 Ready = 0;
 	int32 Started = 0;
+	int32 Nearly = 0;
 	for (const FWS2FusionRecipeView& Recipe : Recipes)
 	{
 		if (Recipe.bReady) ++Ready;
+		else if (Recipe.bNearlyReady) ++Nearly;
 		else if (Recipe.Progress > 0) ++Started;
 	}
-	const int32 Open = Recipes.Num() - Ready - Started;
-	return FString::Printf(TEXT("FUSIONEN · %d bereit · %d angefangen · %d offen · Rezepte im Laden"),
-		Ready, Started, Open);
+	const int32 Open = FMath::Max(0, Recipes.Num() - Ready - Nearly - Started);
+	return FString::Printf(TEXT("FUSIONEN · %d bereit · %d gleich so weit · %d angefangen · %d offen · Rezepte im Laden"),
+		Ready, Nearly, Started, Open);
+}
+
+FString WS2HudStyle::MobileFusionRecipeLine(const FWS2FusionRecipeView& Recipe)
+{
+	const FString Head = FString::Printf(TEXT("REZEPT · %s · %s %d/%d"),
+		*Recipe.Name, *Recipe.Status, Recipe.Progress, Recipe.Total);
+	if (!Recipe.bReady && !Recipe.bActive && !Recipe.Missing.IsEmpty())
+	{
+		// Open recipes name the missing partners instead of repeating the whole
+		// ingredient list. This is shorter than the old single-line formula, so
+		// it fits the phone row even at 135 % text.
+		return Head + (Recipe.bNearlyReady
+			? FString::Printf(TEXT(" · Fehlt nur noch: %s"), *Recipe.Missing)
+			: FString::Printf(TEXT(" · Fehlt: %s"), *Recipe.Missing));
+	}
+	return FString::Printf(TEXT("%s · %s"), *Head, *Recipe.Formula);
 }
 
 FString WS2HudStyle::FusionOfferHint(const FString& OfferId, const TArray<FWS2FusionRecipeView>& Recipes,
@@ -923,6 +1040,13 @@ FString WS2HudStyle::FusionOfferHint(const FString& OfferId, const TArray<FWS2Fu
 	}
 	for (const FWS2FusionRecipeView& Recipe : Recipes)
 	{
+		if (Recipe.bNearlyReady && (Recipe.BaseId == OfferId || Recipe.Requires.Contains(OfferId)))
+		{
+			return FString::Printf(TEXT("FUSION GLEICH SO WEIT · %s"), *Recipe.Name);
+		}
+	}
+	for (const FWS2FusionRecipeView& Recipe : Recipes)
+	{
 		if (Recipe.BaseId == OfferId)
 		{
 			bool bHasIngredient = false;
@@ -948,6 +1072,111 @@ FString WS2HudStyle::FusionOfferHint(const FString& OfferId, const TArray<FWS2Fu
 		}
 	}
 	return FString();
+}
+
+int32 WS2HudStyle::DamageNumberDrawLimit()
+{
+	return 28;
+}
+
+WS2HudStyle::FLevelOfferGuide WS2HudStyle::EvaluateLevelOffer(const FString& StatId, int32 PriorPicks,
+	const TArray<FWS2FusionRecipeView>& Recipes, const TArray<FWS2ShopWeaponSlot>& Slots)
+{
+	WS2::FDatabase& Db = WS2::FDatabase::Get();
+	Db.EnsureLoaded();
+	const WS2::FWeaponDef* Primary = nullptr;
+	FString PrimaryId;
+	bool bAnyMelee = false;
+	bool bAnyRanged = false;
+	bool bAnyBlast = false;
+	bool bAnyElement = false;
+	const auto InspectWeapon = [&Db, &bAnyMelee, &bAnyRanged, &bAnyBlast, &bAnyElement](const FString& Id)
+	{
+		const WS2::FWeaponDef* Def = Db.FindWeapon(Id);
+		if (!Def) return;
+		const bool bMelee = Def->Kind == TEXT("melee") || Def->Kind == TEXT("aura");
+		bAnyMelee |= bMelee;
+		bAnyRanged |= !bMelee;
+		for (const WS2::FWeaponTier& Tier : Def->Tiers)
+		{
+			if (Tier.BlastRadius > 0.f) bAnyBlast = true;
+			if (!Tier.Element.IsEmpty()) bAnyElement = true;
+		}
+	};
+	for (const FWS2ShopWeaponSlot& Slot : Slots)
+	{
+		if (Slot.WeaponId.IsEmpty()) continue;
+		if (!Primary)
+		{
+			Primary = Db.FindWeapon(Slot.WeaponId);
+			PrimaryId = Slot.WeaponId;
+		}
+		InspectWeapon(Slot.WeaponId);
+		for (const FString& Donor : Slot.DonorIds) InspectWeapon(Donor);
+	}
+	const FString PrimaryName = Primary ? Primary->Name : (PrimaryId.IsEmpty() ? FString(TEXT("deine Waffe")) : PrimaryId);
+	FString Direction = TEXT("STÄRKT DEINEN BUILD");
+	bool bCompatible = true;
+	if (StatId == TEXT("ranged") && !bAnyRanged && bAnyMelee)
+	{
+		bCompatible = false;
+	}
+	else if (StatId == TEXT("melee") && !bAnyMelee && bAnyRanged)
+	{
+		bCompatible = false;
+	}
+	else if (StatId == TEXT("expSize") && !bAnyBlast)
+	{
+		bCompatible = false;
+	}
+	else if (StatId == TEXT("elem") && !bAnyElement)
+	{
+		bCompatible = false;
+	}
+	if (bCompatible)
+	{
+		if (StatId == TEXT("ranged") || StatId == TEXT("melee") || StatId == TEXT("dmgP")
+			|| StatId == TEXT("atkSpd") || StatId == TEXT("crit") || StatId == TEXT("critDmg")
+			|| StatId == TEXT("pierce") || StatId == TEXT("elem") || StatId == TEXT("expSize")
+			|| StatId == TEXT("lifesteal") || StatId == TEXT("range") || StatId == TEXT("knock"))
+		{
+			Direction = FString::Printf(TEXT("STÄRKT %s"), *PrimaryName.ToUpper());
+		}
+		else if (StatId == TEXT("abilityRank") || StatId == TEXT("abilityCdMod"))
+		{
+			Direction = TEXT("STÄRKT DEINE FÄHIGKEIT");
+		}
+		else
+		{
+			Direction = TEXT("SICHERT DEINEN BUILD");
+		}
+	}
+	const bool bRepeatWeak = PriorPicks >= 3;
+	FLevelOfferGuide Guide;
+	Guide.bWeak = !bCompatible || bRepeatWeak;
+	if (Guide.bWeak)
+	{
+		FString Reason;
+		if (!bCompatible) Reason = StatId == TEXT("melee") ? TEXT("Waffe kämpft auf Distanz")
+			: StatId == TEXT("ranged") ? TEXT("Waffe kämpft im Nahkampf")
+			: StatId == TEXT("expSize") ? TEXT("keine Explosionswaffe")
+			: TEXT("keine Elementarwaffe");
+		if (bRepeatWeak) Reason = Reason.IsEmpty() ? TEXT("oft gewählt") : Reason + TEXT(", oft gewählt");
+		Guide.Tag = FString::Printf(TEXT("BRINGT JETZT WENIG · %s"), *Reason);
+	}
+	else
+	{
+		Guide.Tag = Direction;
+		for (const FWS2FusionRecipeView& Recipe : Recipes)
+		{
+			if (Recipe.bNearlyReady && !Recipe.bReady && !Recipe.bActive)
+			{
+				Guide.Tag += FString::Printf(TEXT(" · FUSION NAH: %s"), *Recipe.Name.ToUpper());
+				break;
+			}
+		}
+	}
+	return Guide;
 }
 
 FString WS2HudStyle::ShopBuildHelp(bool bFusionEnabled)
@@ -1094,6 +1323,12 @@ int32 SWS2Hud::PaintDamageNumbers(FSlateWindowElementList& OutDrawElements, cons
 	if (Numbers.IsEmpty())
 	{
 		return LayerId;
+	}
+	const int32 DrawLimit = WS2HudStyle::DamageNumberDrawLimit();
+	if (Numbers.Num() > DrawLimit)
+	{
+		Numbers.Sort([](const FWS2DamageNumberView& A, const FWS2DamageNumberView& B) { return A.Age < B.Age; });
+		Numbers.SetNum(DrawLimit);
 	}
 	const FVector2D Size = Geometry.GetLocalSize();
 	if (Size.X <= 0.0 || Size.Y <= 0.0)
@@ -1390,6 +1625,30 @@ int32 SWS2Hud::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry
 			ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.34f, 1.f, 0.64f, Arrival * 0.94f), true, 1.8f * Unit);
 	}
 	return Layer + 3;
+}
+
+float SWS2Hud::GetTopHudStackBottomFraction() const
+{
+	// Measure the real rendered stack (wave card, contract/bounty cards, boss
+	// panel, boss warning card) instead of guessing from the viewport height.
+	// The stack sits inside a scale-to-fit box, so its cached geometry already
+	// includes every resolution, interface-scale and aspect-ratio adjustment.
+	if (!LayoutTopStack.IsValid())
+	{
+		return 0.f;
+	}
+	const FGeometry& RootGeometry = GetCachedGeometry();
+	const FGeometry& StackGeometry = LayoutTopStack->GetCachedGeometry();
+	const FVector2D RootLocal = RootGeometry.GetLocalSize();
+	const FVector2D StackLocal = StackGeometry.GetLocalSize();
+	if (RootLocal.Y <= 0.0 || StackLocal.Y <= 0.0 || StackLocal.X <= 0.0)
+	{
+		return 0.f;
+	}
+	const FVector2D BottomAbsolute = StackGeometry.LocalToAbsolute(FVector2D(StackLocal.X * 0.5, StackLocal.Y));
+	const FVector2D BottomLocal = RootGeometry.AbsoluteToLocal(BottomAbsolute);
+	const double Fraction = BottomLocal.Y / RootLocal.Y;
+	return FMath::IsFinite(Fraction) && Fraction > 0.0 && Fraction < 0.90 ? static_cast<float>(Fraction) : 0.f;
 }
 
 void SWS2Hud::WriteHudLayoutTrace(const FString& Path, const FGeometry& RootGeometry) const
@@ -1749,13 +2008,12 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 					[
-						SNew(STextBlock)
-						.Text_Lambda([this] { return PartyText(); })
-						.Visibility_Lambda([this] { return !bMobileLayout && State.IsValid() && State->PartyLines.Num() > 1
+						SNew(SBox)
+						.Visibility_Lambda([this] { return State.IsValid() && State->PartyRows.Num() > 1
 							? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-						.AutoWrapText(bMobileLayout)
-						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 20.f : 11.f, false); })
-						.ColorAndOpacity(LabelColor)
+						[
+							PartyPanel()
+						]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 3.f)
 					[
@@ -1798,6 +2056,15 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						]
 						]
 					]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 2.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return PrimaryUpgradeBadgeVisibility(); })
+							.Text_Lambda([this] { return UpgradeWeaponBadgeText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 18.f : 10.f, false); })
+							.ColorAndOpacity_Lambda([this] { return UpgradeBadgeColor(); })
+							.AutoWrapText(true)
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 2.f)
 						[
 							SNew(SVerticalBox)
@@ -1875,7 +2142,24 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 										})
 									]
 								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+								[
+									SNew(STextBlock)
+									.Visibility_Lambda([this] { return InlineSecondaryUpgradeBadgeVisibility(); })
+									.Text_Lambda([this] { return SecondaryUpgradeBadgeText(); })
+									.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(10.f, false); })
+									.ColorAndOpacity_Lambda([this] { return SecondaryUpgradeBadgeColor(); })
+								]
 							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 1.f, 0.f, 2.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return CompactSecondaryUpgradeBadgeVisibility(); })
+							.Text_Lambda([this] { return SecondaryUpgradeBadgeText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 15.f : 10.f, false); })
+							.ColorAndOpacity_Lambda([this] { return SecondaryUpgradeBadgeColor(); })
+							.AutoWrapText(true)
 						]
 					)
 			];
@@ -1938,7 +2222,154 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			.StretchDirection(EStretchDirection::DownOnly)
 			.Visibility(EVisibility::SelfHitTestInvisible)
 			[
-				SNew(SVerticalBox)
+				SAssignNew(LayoutTopStack, SBox)
+				.Visibility(EVisibility::SelfHitTestInvisible)
+				[
+					SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor_Lambda([this]
+				{
+					const FLinearColor Tint = CoopSignalColor();
+					return FLinearColor(0.025f, 0.032f, 0.052f,
+						FMath::Clamp(0.72f * Tint.A + 0.14f * (Tint.A > 0.f ? 1.f : 0.f), 0.f, 0.88f));
+				})
+				.Padding(FMargin(bMobileLayout ? 12.f : 16.f, bMobileLayout ? 2.f : 4.f))
+				.Visibility_Lambda([this] { return CoopSignalText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return CoopSignalText(); })
+						.Justification(ETextJustify::Center)
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 17.f, true); })
+						.ColorAndOpacity_Lambda([this] { return FSlateColor(CoopSignalColor()); })
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return CoopSignalSublineText(); })
+						.Visibility_Lambda([this] { return CoopSignalSublineText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+						.Justification(ETextJustify::Center)
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 19.f : 12.f, false); })
+						.ColorAndOpacity_Lambda([this] { return FSlateColor(CoopSignalColor()); })
+					]
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor_Lambda([this]
+				{
+					return FLinearColor(0.028f, 0.032f, 0.048f, 0.88f * FlowCalloutColor().A);
+				})
+				.Padding(0.f)
+				.Visibility_Lambda([this] { return FlowCalloutVisible() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SBorder)
+						.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+						.BorderBackgroundColor_Lambda([this] { return FlowCalloutColor(); })
+						.Padding(FMargin(bMobileLayout ? 3.f : 2.f, 0.f))
+						[
+							SNew(SSpacer).Size(FVector2D(1.f, bMobileLayout ? 44.f : 32.f))
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SSpacer).Size(FVector2D(bMobileLayout ? 9.f : 8.f, 1.f))
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return FlowCalloutText(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, true); })
+							.ColorAndOpacity_Lambda([this] { return FSlateColor(FlowCalloutColor()); })
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return FlowCalloutSublineText(); })
+							.Visibility_Lambda([this] { return FlowCalloutSublineText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 11.f, false); })
+							.ColorAndOpacity_Lambda([this]
+							{
+								FLinearColor Color = FlowCalloutColor();
+								Color.A *= 0.86f;
+								return FSlateColor(Color);
+							})
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SSpacer).Size(FVector2D(bMobileLayout ? 12.f : 10.f, 1.f))
+					]
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor_Lambda([this]
+				{
+					return FLinearColor(0.028f, 0.032f, 0.048f, 0.88f * ArenaIntroColor().A);
+				})
+				.Padding(0.f)
+				.Visibility_Lambda([this] { return ArenaIntroVisible() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SBorder)
+						.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+						.BorderBackgroundColor_Lambda([this] { return ArenaIntroColor(); })
+						.Padding(FMargin(bMobileLayout ? 3.f : 2.f, 0.f))
+						[
+							SNew(SSpacer).Size(FVector2D(1.f, bMobileLayout ? 44.f : 32.f))
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SSpacer).Size(FVector2D(bMobileLayout ? 9.f : 8.f, 1.f))
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return ArenaIntroTitle(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, true); })
+							.ColorAndOpacity_Lambda([this] { return FSlateColor(ArenaIntroColor()); })
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return ArenaIntroSubline(); })
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 11.f, false); })
+							.ColorAndOpacity_Lambda([this]
+							{
+								FLinearColor Color = ArenaIntroColor();
+								Color.A *= 0.86f;
+								return FSlateColor(Color);
+							})
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SSpacer).Size(FVector2D(bMobileLayout ? 12.f : 10.f, 1.f))
+					]
+				]
+			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 									SAssignNew(LayoutWaveCard, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 330.f : 360.f))
@@ -1952,6 +2383,14 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						.Text_Lambda([this] { return ArenaText(); })
 						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 20.f : 11.f, false); })
 						.ColorAndOpacity(LabelColor))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
+					[
+						FitMobileCenterLabel(SNew(STextBlock)
+						.Text_Lambda([this] { return ArenaMoodText(); })
+						.Visibility_Lambda([this] { return ArenaMoodText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 16.f : 10.f, false); })
+						.ColorAndOpacity_Lambda([this] { return FSlateColor(ArenaMoodColor()); }))
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(bMobileLayout ? HAlign_Fill : HAlign_Center)
 					[
@@ -1973,6 +2412,26 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							}
 							return FSlateColor(State.IsValid() && State->Clock.Mode == EWS2WaveClockMode::Countdown ? AccentColor : LabelColor);
 						})
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill).Padding(0.f, 2.f, 0.f, 0.f)
+					[
+						SNew(SBox)
+						.HeightOverride(bMobileLayout ? 4.f : 3.f)
+						.Visibility_Lambda([this] { return RunProgressVisible() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+						[
+							SNew(SProgressBar)
+							.FillImage(WS2InterfaceStyle::ProgressFill())
+							.Percent_Lambda([this] { return RunProgressFraction(); })
+							.FillColorAndOpacity(RewardColor)
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+					[
+						FitMobileCenterLabel(SNew(STextBlock)
+						.Visibility_Lambda([this] { return RunProgressVisible() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+						.Text_Lambda([this] { return RunProgressText(); })
+						.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 16.f : 10.f, false); })
+						.ColorAndOpacity(LabelColor))
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
 					[
@@ -2180,7 +2639,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				// Touch players get the essential controls without a dismissible card
 				// covering the middle of wave 1; desktop keeps the option-controlled tip.
 				.Visibility_Lambda([this] { return !bMobileLayout && State.IsValid() && State->Wave <= 1 && !State->bShopOpen
-					&& !State->bWavePreviewValid && !HasRunResult() && !WS2InterfaceStyle::OnboardingHidden()
+					&& !State->bWavePreviewValid && !State->bThirdPersonCamera && !HasRunResult()
+					&& !WS2InterfaceStyle::OnboardingHidden()
 					? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 				[
 					Card(SNew(SVerticalBox)
@@ -2270,7 +2730,10 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 							.Text_Lambda([this] { return BossAbilityEffectText(); })
 							.Justification(ETextJustify::Center)
-							.AutoWrapText(true)
+							// Fixed inner width instead of AutoWrapText: the one-line effect
+							// must not inherit a cached wrap width from a longer ability at
+							// this auto-width slot, which inflated the measured HUD stack.
+							.WrapTextAt_Lambda([this] { return bMobileLayout ? 440.f : 400.f; })
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 16.f : 11.f, false); })
 							.ColorAndOpacity(FLinearColor(0.78f, 0.92f, 0.97f, 1.f))
 						]
@@ -2309,6 +2772,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			[
 				RevivePanel()
 			]
+				]
 			]
 		]
 
@@ -2522,6 +2986,18 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 16.f); })
 							.ColorAndOpacity(LabelColor)
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Visibility_Lambda([this] { return State.IsValid() && State->bWaitingForShopPeers
+								&& State->PartyRows.Num() > 1 && !PartyStatusText().IsEmpty()
+								? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							.Text_Lambda([this] { return PartyStatusText(); })
+							.Justification(ETextJustify::Center)
+							.AutoWrapText(true)
+							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false); })
+							.ColorAndOpacity(LabelColor)
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
@@ -2532,6 +3008,31 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							.AutoWrapText(true)
 							.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 23.f : 17.f); })
 							.ColorAndOpacity(RewardColor)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(SVerticalBox)
+							.Visibility_Lambda([this] { return UpgradeBannerText().IsEmpty()
+								? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this] { return UpgradeBannerText(); })
+								.Justification(ETextJustify::Center)
+								.AutoWrapText(true)
+								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 25.f : 20.f, true); })
+								.ColorAndOpacity_Lambda([this] { return UpgradeBannerColor(); })
+							]
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this] { return UpgradeBannerDetailText(); })
+								.Visibility_Lambda([this] { return UpgradeBannerDetailText().IsEmpty()
+									? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+								.Justification(ETextJustify::Center)
+								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 20.f : 14.f, false); })
+								.ColorAndOpacity_Lambda([this] { return UpgradeBannerColor(); })
+							]
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 2.f : 13.f, 0.f, bMobileLayout ? 2.f : 12.f)
 						[
@@ -2964,19 +3465,84 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 								}))
 							]
 						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 14.f, 0.f, 0.f)
+						[
+							SNew(SBox).WidthOverride(680.f)
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight()
+								[
+									SNew(SBox).HeightOverride(5.f)
+									.Visibility_Lambda([this] { return HasRunResult() && State.IsValid() && State->WaveTarget > 0
+										? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+									[
+										SNew(SProgressBar)
+										.FillImage(WS2InterfaceStyle::ProgressFill())
+										.Percent_Lambda([this] { return ResultProgressFraction(); })
+										.FillColorAndOpacity_Lambda([this] { return RunResultColor(); })
+									]
+								]
+								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
+								[
+									SNew(SBox).WidthOverride(680.f)
+									.MinDesiredHeight_Lambda([this]() -> FOptionalSize
+									{
+										return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+											? FOptionalSize(MeasureWrappedHudTextHeight(ResultProgressDisplayText(),
+												WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 16.f, true)))
+											: FOptionalSize(0.f);
+									})
+									[
+										SNew(STextBlock)
+										.Visibility_Lambda([this] { return HasRunResult() && !ResultProgressText().IsEmpty()
+											? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+										.Text_Lambda([this] { return FText::FromString(ResultProgressDisplayText()); })
+										.Justification(ETextJustify::Center)
+										.AutoWrapText(false)
+										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 16.f, true); })
+										.ColorAndOpacity(ValueColor)
+									]
+								]
+								+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+								[
+									SNew(SBox).WidthOverride(680.f)
+									.MinDesiredHeight_Lambda([this]() -> FOptionalSize
+									{
+										return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+											? FOptionalSize(ResultSummaryDisplayHeight()) : FOptionalSize(0.f);
+									})
+									[
+										SNew(STextBlock)
+										.Visibility_Lambda([this] { return HasRunResult() && !ResultSummaryText().IsEmpty()
+											? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+										.Text_Lambda([this] { return FText::FromString(ResultSummaryDisplayText()); })
+										.Justification(ETextJustify::Center)
+										.AutoWrapText(false)
+										.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, false); })
+										.ColorAndOpacity(RewardColor)
+									]
+								]
+							]
+						]
 						// A fixed width lets Slate measure wrapped lines before arranging
 						// the next slot; otherwise wrapped result lines overlap the buttons.
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 5.f)
 						[
 							SNew(SBox).WidthOverride(680.f)
+							.MinDesiredHeight_Lambda([this]() -> FOptionalSize
+							{
+								return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+									? FOptionalSize(MeasureWrappedHudTextHeight(ResultGoalDisplayText(),
+										WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 15.f, false)))
+									: FOptionalSize(0.f);
+							})
 							[
 								SNew(STextBlock)
 								.Visibility_Lambda([this] { return HasRunResult() && !ResultGoalText().IsEmpty()
 									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-								.Text_Lambda([this] { return ResultGoalText(); })
+								.Text_Lambda([this] { return FText::FromString(ResultGoalDisplayText()); })
 								.Justification(ETextJustify::Center)
-								.AutoWrapText(true)
-								.WrapTextAt(680.f)
+								.AutoWrapText(false)
 								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 15.f, false); })
 								.ColorAndOpacity(ValueColor)
 							]
@@ -2984,14 +3550,20 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 14.f)
 						[
 							SNew(SBox).WidthOverride(680.f)
+							.MinDesiredHeight_Lambda([this]() -> FOptionalSize
+							{
+								return HasRunResult() && WS2InterfaceStyle::TextPercent() > 100
+									? FOptionalSize(MeasureWrappedHudTextHeight(ResultBestWeaponDisplayText(),
+										WS2InterfaceStyle::HudFont(bMobileLayout ? 24.f : 17.f)))
+									: FOptionalSize(0.f);
+							})
 							[
 								SNew(STextBlock)
 								.Visibility_Lambda([this] { return HasRunResult() && !ResultBestWeaponText().IsEmpty()
 									? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-								.Text_Lambda([this] { return ResultBestWeaponText(); })
+								.Text_Lambda([this] { return FText::FromString(ResultBestWeaponDisplayText()); })
 								.Justification(ETextJustify::Center)
-								.AutoWrapText(true)
-								.WrapTextAt(680.f)
+								.AutoWrapText(false)
 								.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 24.f : 17.f); })
 								.ColorAndOpacity(RewardColor)
 							]
@@ -3005,7 +3577,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 							.BorderBackgroundColor(FLinearColor(0.20f, 0.035f, 0.03f, 0.94f))
 							.Padding(FMargin(10.f, 10.f))
 							[
-								SAssignNew(LayoutDeathCoach, SBox).WidthOverride(680.f)
+								SAssignNew(LayoutDeathCoach, SBox).WidthOverride(660.f)
 								[
 									SNew(SVerticalBox)
 									+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -3023,6 +3595,7 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 											.Text_Lambda([this] { return DeathCoachCauseText(); })
 											.Justification(ETextJustify::Center)
 											.AutoWrapText(true)
+											.WrapTextAt(656.f)
 											.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 15.f, true); })
 											.ColorAndOpacity(ValueColor)
 										]
@@ -3034,7 +3607,9 @@ TSharedRef<SWidget> SWS2Hud::RunResultPanel()
 											SAssignNew(LayoutDeathTip, STextBlock)
 											.Text_Lambda([this] { return DeathCoachTipText(); })
 											.Justification(ETextJustify::Center)
+											.Margin(FMargin(0.f, 0.f, 0.f, 10.f))
 											.AutoWrapText(true)
+											.WrapTextAt(656.f)
 											.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(
 												bMobileLayout ? (WS2InterfaceStyle::LowVisionEnabled() ? 17.5f : 19.f) : 14.f, false); })
 											.ColorAndOpacity(FLinearColor(1.f, 0.90f, 0.72f, 1.f))
@@ -3544,6 +4119,160 @@ FText SWS2Hud::PartyText() const
 	return FText::FromString(FString::Join(State->PartyLines, TEXT("\n")));
 }
 
+FText SWS2Hud::PartyRowLineText(int32 Index) const
+{
+	if (!State.IsValid() || !State->PartyRows.IsValidIndex(Index))
+	{
+		return FText::GetEmpty();
+	}
+	const FWS2PartyRow& Row = State->PartyRows[Index];
+	const FString Who = Row.bLocal ? FString::Printf(TEXT("DU · %s"), *Row.HeroName) : Row.HeroName;
+	const FString StateTag = WS2CoopSignals::BuildPartyState(Row.bDown, Row.ReviveSecondsLeft, Row.bShopDone,
+		Row.bZugabeReady, State->bShopOpen);
+	FString Line = FString::Printf(TEXT("%s  %.0f/%.0f LP"), *Who, FMath::Max(0.f, Row.Hp), FMath::Max(1.f, Row.MaxHp));
+	if (!StateTag.IsEmpty())
+	{
+		Line += FString::Printf(TEXT(" · %s"), *StateTag);
+	}
+	return FText::FromString(Line);
+}
+
+FLinearColor SWS2Hud::PartyRowColor(int32 Index) const
+{
+	if (!State.IsValid() || !State->PartyRows.IsValidIndex(Index))
+	{
+		return LabelColor;
+	}
+	const FWS2PartyRow& Row = State->PartyRows[Index];
+	if (Row.bDown)
+	{
+		return WS2CoopSignals::Style(WS2CoopSignals::EKind::Down).Accent;
+	}
+	if (State->bShopOpen && Row.bShopDone)
+	{
+		return WS2CoopSignals::Style(WS2CoopSignals::EKind::Ready).Accent;
+	}
+	if (Row.bZugabeReady)
+	{
+		return WS2CoopSignals::Style(WS2CoopSignals::EKind::ZugabeReady).Accent;
+	}
+	return LabelColor;
+}
+
+float SWS2Hud::PartyRowHpFraction(int32 Index) const
+{
+	if (!State.IsValid() || !State->PartyRows.IsValidIndex(Index))
+	{
+		return 0.f;
+	}
+	const FWS2PartyRow& Row = State->PartyRows[Index];
+	return FMath::Clamp(Row.Hp / FMath::Max(1.f, Row.MaxHp), 0.f, 1.f);
+}
+
+TSharedRef<SWidget> SWS2Hud::PartyPanel()
+{
+	TSharedRef<SVerticalBox> Panel = SAssignNew(LayoutPartyPanel, SVerticalBox);
+	constexpr int32 MaxRows = 4;
+	for (int32 Index = 0; Index < MaxRows; ++Index)
+	{
+		Panel->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 2.f)
+		[
+			SNew(SHorizontalBox)
+			.Visibility_Lambda([this, Index]
+			{
+				return State.IsValid() && State->PartyRows.Num() > 1 && State->PartyRows.IsValidIndex(Index)
+					? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill).Padding(0.f, 0.f, 5.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(4.f).HeightOverride(bMobileLayout ? 26.f : 18.f)
+				[
+					SNew(SImage)
+					.Image(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.ColorAndOpacity_Lambda([this, Index]
+					{
+						const FLinearColor SlotTint = State.IsValid() && State->PartyRows.IsValidIndex(Index)
+							? WS2CoopSignals::SlotColor(State->PartyRows[Index].Slot) : FLinearColor::White;
+						return FSlateColor(SlotTint);
+					})
+				]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this, Index] { return PartyRowLineText(Index); })
+					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(bMobileLayout ? 17.f : 11.f, false); })
+					.ColorAndOpacity_Lambda([this, Index] { return FSlateColor(PartyRowColor(Index)); })
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, bMobileLayout ? 3.f : 2.f, 0.f, 0.f)
+				[
+					SNew(SBox).HeightOverride(bMobileLayout ? 5.f : 3.f)
+					[
+						SNew(SProgressBar)
+						.FillImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+						.Percent_Lambda([this, Index] { return PartyRowHpFraction(Index); })
+						.FillColorAndOpacity_Lambda([this, Index] { return FSlateColor(PartyRowColor(Index)); })
+					]
+				]
+			]
+		];
+	}
+	return Panel;
+}
+
+FText SWS2Hud::PartyStatusText() const
+{
+	if (!State.IsValid())
+	{
+		return FText::GetEmpty();
+	}
+	if (State->PartyRows.Num() > 1)
+	{
+		TArray<FString> Parts;
+		for (const FWS2PartyRow& Row : State->PartyRows)
+		{
+			const FString StateTag = WS2CoopSignals::BuildPartyState(Row.bDown, Row.ReviveSecondsLeft, Row.bShopDone,
+				Row.bZugabeReady, State->bShopOpen);
+			Parts.Add(StateTag.IsEmpty() ? Row.HeroName : FString::Printf(TEXT("%s %s"), *Row.HeroName, *StateTag));
+		}
+		return FText::FromString(FString::Join(Parts, TEXT(" · ")));
+	}
+	return PartyText();
+}
+
+FText SWS2Hud::CoopSignalText() const
+{
+	if (!State.IsValid() || State->CoopSignalTime <= 0.f || State->CoopSignalText.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(State->CoopSignalText);
+}
+
+FText SWS2Hud::CoopSignalSublineText() const
+{
+	if (!State.IsValid() || State->CoopSignalTime <= 0.f || State->CoopSignalSubline.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(State->CoopSignalSubline);
+}
+
+FLinearColor SWS2Hud::CoopSignalColor() const
+{
+	if (!State.IsValid())
+	{
+		return FLinearColor::White;
+	}
+	FLinearColor Color = State->CoopSignalColor;
+	Color.A = FMath::Clamp(WS2CoopSignals::BannerOpacity(State->CoopSignalTime, State->CoopSignalDuration,
+		WS2InterfaceStyle::ReduceFlashEnabled()), 0.f, 1.f);
+	return Color;
+}
+
 FText SWS2Hud::MetaText() const
 {
 	return State.IsValid() ? FText::FromString(State->MetaText) : FText::GetEmpty();
@@ -3653,6 +4382,91 @@ FText SWS2Hud::ArenaText() const
 	return State.IsValid() ? FText::FromString(State->ArenaName) : FText::GetEmpty();
 }
 
+FText SWS2Hud::ArenaMoodText() const
+{
+	return State.IsValid() && !State->ArenaMoodLabel.IsEmpty()
+		? FText::FromString(State->ArenaMoodLabel) : FText::GetEmpty();
+}
+
+FLinearColor SWS2Hud::ArenaMoodColor() const
+{
+	if (!State.IsValid())
+	{
+		return FLinearColor::White;
+	}
+	FLinearColor Color = State->ArenaMoodColor;
+	Color.A = 1.f;
+	return Color;
+}
+
+FText SWS2Hud::FlowCalloutText() const
+{
+	return FlowCalloutVisible() ? FText::FromString(State->FlowCalloutText) : FText::GetEmpty();
+}
+
+FText SWS2Hud::FlowCalloutSublineText() const
+{
+	return FlowCalloutVisible() && !State->FlowCalloutSubline.IsEmpty()
+		? FText::FromString(State->FlowCalloutSubline) : FText::GetEmpty();
+}
+
+bool SWS2Hud::FlowCalloutVisible() const
+{
+	// Single activity rule: the controller clears FlowCalloutTime whenever the
+	// callout must hide (shop, down phase, inactive wave, run outcome), so the
+	// HUD only trusts the timer and the text that belongs to it.
+	return State.IsValid() && State->FlowCalloutTime > 0.f && !State->FlowCalloutText.IsEmpty();
+}
+
+FLinearColor SWS2Hud::FlowCalloutColor() const
+{
+	if (!State.IsValid())
+	{
+		return FLinearColor(1.f, 1.f, 1.f, 0.f);
+	}
+	FLinearColor Color = State->FlowCalloutColor;
+	Color.A = FlowCalloutVisible()
+		? WS2FlowFeel::CalloutAlpha(State->FlowCalloutTime, State->FlowCalloutDuration,
+			WS2InterfaceStyle::ReduceFlashEnabled())
+		: 0.f;
+	return Color;
+}
+
+FText SWS2Hud::ArenaIntroTitle() const
+{
+	if (!State.IsValid() || State->ArenaMoodLabel.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2ArenaAtmosphere::BuildIntroTitle(
+		State->ArenaName, FString(State->ArenaMoodLabel)));
+}
+
+FText SWS2Hud::ArenaIntroSubline() const
+{
+	return State.IsValid() ? FText::FromString(State->ArenaMoodTagline) : FText::GetEmpty();
+}
+
+bool SWS2Hud::ArenaIntroVisible() const
+{
+	return State.IsValid() && State->ArenaIntroTime > 0.f && !State->ArenaMoodLabel.IsEmpty()
+		&& !State->bShopOpen && State->Outcome == EWS2RunOutcome::InProgress;
+}
+
+FLinearColor SWS2Hud::ArenaIntroColor() const
+{
+	if (!State.IsValid())
+	{
+		return FLinearColor::White;
+	}
+	FLinearColor Color = State->ArenaMoodColor;
+	Color.A = ArenaIntroVisible()
+		? WS2ArenaAtmosphere::IntroOpacity(State->ArenaIntroTime, State->ArenaIntroDuration,
+			WS2InterfaceStyle::ReduceFlashEnabled())
+		: 0.f;
+	return Color;
+}
+
 FText SWS2Hud::OnboardingHintText() const
 {
 	if (!State.IsValid() || State->Wave > 1 || State->bShopOpen || HasRunResult()
@@ -3730,6 +4544,111 @@ FText SWS2Hud::FusionOverviewText() const
 		return FText::GetEmpty();
 	}
 	return FText::FromString(WS2HudStyle::FusionOverview(State->FusionRecipes, State->bWeaponFusionEnabled));
+}
+
+bool SWS2Hud::RunProgressVisible() const
+{
+	return State.IsValid() && State->WaveTarget > 0 && !HasRunResult();
+}
+
+float SWS2Hud::RunProgressFraction() const
+{
+	if (!State.IsValid())
+	{
+		return 0.f;
+	}
+	return WS2RunProgress::ProgressFraction(State->WavesCleared, State->WaveTarget, State->RunMode, State->Outcome);
+}
+
+FText SWS2Hud::RunProgressText() const
+{
+	if (!State.IsValid() || State->WaveTarget <= 0)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2RunProgress::BuildTrackLine(State->WavesCleared, State->WaveTarget,
+		State->RunMode, State->Outcome, bMobileLayout));
+}
+
+float SWS2Hud::ResultProgressFraction() const
+{
+	if (!State.IsValid() || State->WaveTarget <= 0)
+	{
+		return 0.f;
+	}
+	return WS2RunProgress::ProgressFraction(State->WavesCleared, State->WaveTarget, State->RunMode, State->Outcome);
+}
+
+FText SWS2Hud::ResultProgressText() const
+{
+	if (!State.IsValid() || !HasRunResult() || State->WaveTarget <= 0)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2RunProgress::BuildTrackLine(State->WavesCleared, State->WaveTarget,
+		State->RunMode, State->Outcome, false));
+}
+
+FText SWS2Hud::ResultSummaryText() const
+{
+	if (!State.IsValid() || !HasRunResult() || State->WaveTarget <= 0)
+	{
+		return FText::GetEmpty();
+	}
+	WS2RunProgress::FCompletionInput Input;
+	Input.RunMode = State->RunMode;
+	Input.WavesCleared = State->WavesCleared;
+	Input.WaveTarget = State->WaveTarget;
+	Input.ProfileLevelBefore = State->ProfileLevelBefore;
+	Input.ProfileLevelAfter = State->ProfileLevel;
+	Input.MasteryXpGain = State->RunSummaryXpGain;
+	Input.bNewBest = State->bRunSummaryNewBest;
+	Input.bProfileApplied = State->bRunSummaryProfileApplied;
+	Input.bBrandmauer = State->bRunIsBrandmauer;
+	Input.UnlockedArenas = State->RunUnlockedArenas;
+	Input.Medal = State->RunSummaryMedal;
+	return FText::FromString(WS2RunProgress::BuildCompletionLine(Input));
+}
+
+FString SWS2Hud::ResultSummaryDisplayText() const
+{
+	const FString Source = ResultSummaryText().ToString();
+	const int32 Percent = WS2InterfaceStyle::TextPercent();
+	if (Source == CachedResultSummarySource && Percent == CachedResultSummaryPercent &&
+		bCachedResultSummaryMobile == bMobileLayout)
+	{
+		return CachedResultSummaryDisplay;
+	}
+	CachedResultSummarySource = Source;
+	CachedResultSummaryPercent = Percent;
+	bCachedResultSummaryMobile = bMobileLayout;
+	CachedResultSummaryDisplay = WrapHudTextToWidth(Source,
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, false), 640.f);
+	return CachedResultSummaryDisplay;
+}
+
+float SWS2Hud::ResultSummaryDisplayHeight() const
+{
+	return MeasureWrappedHudTextHeight(ResultSummaryDisplayText(),
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 21.f : 14.f, false));
+}
+
+FString SWS2Hud::ResultProgressDisplayText() const
+{
+	return WrapHudTextToWidth(ResultProgressText().ToString(),
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 23.f : 16.f, true), 640.f);
+}
+
+FString SWS2Hud::ResultGoalDisplayText() const
+{
+	return WrapHudTextToWidth(ResultGoalText().ToString(),
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 22.f : 15.f, false), 640.f);
+}
+
+FString SWS2Hud::ResultBestWeaponDisplayText() const
+{
+	return WrapHudTextToWidth(ResultBestWeaponText().ToString(),
+		WS2InterfaceStyle::HudFont(bMobileLayout ? 24.f : 17.f), 640.f);
 }
 
 FText SWS2Hud::ResultGoalText() const
@@ -3882,7 +4801,9 @@ FText SWS2Hud::BossText() const
 	}
 	if (State->bBossAlive)
 	{
-		FString Text = FString::Printf(TEXT("BOSS · %s  ·  PHASE %d  ·  %.0f%%"), *State->BossName, State->BossPhase, State->BossHpPct * 100.f);
+		FString Text = FString::Printf(TEXT("BOSS · %s"), *State->BossName);
+		if (!State->BossSignatureName.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossSignatureName);
+		Text += FString::Printf(TEXT("  ·  PHASE %d  ·  %.0f%%"), State->BossPhase, State->BossHpPct * 100.f);
 		if (!State->BossArenaName.IsEmpty()) Text += FString::Printf(TEXT("  ·  ARENAZUSTAND: %s"), *State->BossArenaName);
 		if (!State->BossArenaEffect.IsEmpty()) Text += FString::Printf(TEXT(" (%s)"), *State->BossArenaEffect);
 		if (!State->BossTask.IsEmpty()) Text += FString::Printf(TEXT("  ·  %s"), *State->BossTask);
@@ -4095,9 +5016,28 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 		return nullptr;
 	}
 
-	if (CachedShopRows != State->ShopOffers)
+	FString GuideKey;
+	if (State->bLevelUp)
+	{
+		GuideKey = TEXT("levelup");
+		for (const FWS2FusionRecipeView& Recipe : State->FusionRecipes)
+		{
+			GuideKey += FString::Printf(TEXT("|%s:%d/%d:%d%d%d"), *Recipe.Id, Recipe.Progress, Recipe.Total,
+				Recipe.bReady ? 1 : 0, Recipe.bNearlyReady ? 1 : 0, Recipe.bActive ? 1 : 0);
+		}
+		for (const FWS2ShopWeaponSlot& Slot : State->ShopWeaponSlots)
+		{
+			GuideKey += FString::Printf(TEXT("|%s:%d"), *Slot.WeaponId, Slot.Tier);
+			for (const FString& Donor : Slot.DonorIds)
+			{
+				GuideKey += FString::Printf(TEXT("+%s"), *Donor);
+			}
+		}
+	}
+	if (CachedShopRows != State->ShopOffers || CachedGuideKey != GuideKey)
 	{
 		CachedShopRows = State->ShopOffers;
+		CachedGuideKey = GuideKey;
 		CachedShopCards.Reset(ShopSlotCount);
 		WS2::FDatabase& Db = WS2::FDatabase::Get();
 		Db.EnsureLoaded();
@@ -4149,6 +5089,13 @@ const SWS2Hud::FShopCard* SWS2Hud::GetShopCard(int32 Index) const
 			{
 				Card.Kind = FText::FromString(TEXT("STATWERT"));
 				Card.Portrait = StatPortrait(FName(*Offer.Id));
+				if (State->bLevelUp)
+				{
+					const WS2HudStyle::FLevelOfferGuide Guide = WS2HudStyle::EvaluateLevelOffer(
+						Offer.Id, Offer.PriorPicks, State->FusionRecipes, State->ShopWeaponSlots);
+					Card.BuildTag = FText::FromString(Guide.Tag);
+					Card.bWeak = Guide.bWeak;
+				}
 			}
 		}
 	}
@@ -4303,7 +5250,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
 						.ColorAndOpacity_Lambda([this, Index]
 						{
 							const FShopCard* Card = GetShopCard(Index);
-							return FSlateColor(WS2HudStyle::ShopRankColor(Card ? Card->Rank : 0));
+							return FSlateColor(Card && Card->bWeak ? LabelColor : WS2HudStyle::ShopRankColor(Card ? Card->Rank : 0));
 						})
 					]
 				]
@@ -4370,7 +5317,11 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
 				? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			.Text_Lambda([this, Index] { return FusionOfferTag(Index); })
 			.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(21.f); })
-			.ColorAndOpacity(AccentColor)
+			.ColorAndOpacity_Lambda([this, Index]
+			{
+				const FShopCard* Card = GetShopCard(Index);
+				return FSlateColor(Card && Card->bWeak ? ShortageColor : AccentColor);
+			})
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f)
 		[
@@ -4418,6 +5369,10 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCardMobile(int32 Index)
 				}
 				FString Description = FString::Printf(TEXT("%s. %s. %s. %s"),
 					*Card->Kind.ToString(), *Card->Title.ToString(), *Card->Effect.ToString(), *ShopPriceText(Index).ToString());
+				if (!Card->BuildTag.IsEmpty())
+				{
+					Description += TEXT(". ") + Card->BuildTag.ToString();
+				}
 				const FText Shortage = ShopShortageText(Index);
 				if (!Shortage.IsEmpty())
 				{
@@ -4518,6 +5473,10 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 				}
 				FString Description = FString::Printf(TEXT("%s. %s. %s. %s"),
 					*Card->Kind.ToString(), *Card->Title.ToString(), *Card->Effect.ToString(), *ShopPriceText(Index).ToString());
+				if (!Card->BuildTag.IsEmpty())
+				{
+					Description += TEXT(". ") + Card->BuildTag.ToString();
+				}
 				const FText Shortage = ShopShortageText(Index);
 				if (!Shortage.IsEmpty())
 				{
@@ -4574,7 +5533,7 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					.ColorAndOpacity_Lambda([this, Index]
 					{
 						const FShopCard* Card = GetShopCard(Index);
-						return FSlateColor(WS2HudStyle::ShopRankColor(Card ? Card->Rank : 0));
+						return FSlateColor(Card && Card->bWeak ? LabelColor : WS2HudStyle::ShopRankColor(Card ? Card->Rank : 0));
 					})
 				]
 			]
@@ -4661,7 +5620,11 @@ TSharedRef<SWidget> SWS2Hud::ShopOfferCard(int32 Index)
 					? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 				.Text_Lambda([this, Index] { return FusionOfferTag(Index); })
 				.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 22.f : 14.f); })
-				.ColorAndOpacity(AccentColor)
+				.ColorAndOpacity_Lambda([this, Index]
+				{
+					const FShopCard* Card = GetShopCard(Index);
+					return FSlateColor(Card && Card->bWeak ? ShortageColor : AccentColor);
+				})
 			]
 			+ SVerticalBox::Slot().FillHeight(1.f)
 			[
@@ -4986,7 +5949,14 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
 							*Recipe.Name, *Recipe.Status, Recipe.Progress, Recipe.Total));
 					})
 					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 24.f : 16.f); })
-					.ColorAndOpacity(ValueColor)
+					.ColorAndOpacity_Lambda([this, Index]
+					{
+						if (!State.IsValid() || !State->FusionRecipes.IsValidIndex(Index)) return FSlateColor(ValueColor);
+						const FWS2FusionRecipeView& Recipe = State->FusionRecipes[Index];
+						if (Recipe.bReady || Recipe.bActive) return FSlateColor(RewardColor);
+						if (Recipe.bNearlyReady) return FSlateColor(FLinearColor(1.f, 0.78f, 0.35f, 1.f));
+						return FSlateColor(ValueColor);
+					})
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
 				[
@@ -5021,10 +5991,15 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRow(int32 Index)
 					.Text_Lambda([this, Index]
 					{
 						if (!State.IsValid() || !State->FusionRecipes.IsValidIndex(Index)) return FText::GetEmpty();
-						return FText::FromString(TEXT("Fehlt: ") + State->FusionRecipes[Index].Missing);
+						const FWS2FusionRecipeView& Recipe = State->FusionRecipes[Index];
+						return FText::FromString((Recipe.bNearlyReady && !Recipe.bReady ? TEXT("Fehlt nur noch: ") : TEXT("Fehlt: ")) + Recipe.Missing);
 					})
 					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(	bMobileLayout ? 20.f : 13.f, false); })
-					.ColorAndOpacity(ShortageColor)
+					.ColorAndOpacity_Lambda([this, Index]
+					{
+						return State.IsValid() && State->FusionRecipes.IsValidIndex(Index) && State->FusionRecipes[Index].bNearlyReady
+							? FSlateColor(FLinearColor(1.f, 0.78f, 0.35f, 1.f)) : FSlateColor(ShortageColor);
+					})
 				]
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
@@ -5100,14 +6075,15 @@ int32 SWS2Hud::MobileRecipeSlotIndex(int32 DisplaySlot) const
 	const int32 Count = FMath::Min(State->FusionRecipes.Num(), 8);
 	TArray<int32> Order;
 	Order.Reserve(Count);
-	for (int32 Pass = 0; Pass < 3; ++Pass)
+	for (int32 Pass = 0; Pass < 4; ++Pass)
 	{
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
 			if (Order.Contains(Index)) continue;
 			const FWS2FusionRecipeView& Recipe = State->FusionRecipes[Index];
 			const bool bMatch = Pass == 0 ? (Recipe.bActive || Recipe.bReady)
-				: (Pass == 1 ? Recipe.Progress > 0 : true);
+				: Pass == 1 ? Recipe.bNearlyReady
+				: Pass == 2 ? Recipe.Progress > 0 : true;
 			if (bMatch) Order.Add(Index);
 		}
 	}
@@ -5176,15 +6152,15 @@ TSharedRef<SWidget> SWS2Hud::FusionRecipeRowMobile()
 					.Text_Lambda([RecipeAt]
 					{
 						const FWS2FusionRecipeView* Recipe = RecipeAt();
-						if (!Recipe) return FText::GetEmpty();
-						return FText::FromString(FString::Printf(TEXT("REZEPT · %s · %s %d/%d · %s"),
-							*Recipe->Name, *Recipe->Status, Recipe->Progress, Recipe->Total, *Recipe->Formula));
+						return Recipe ? FText::FromString(WS2HudStyle::MobileFusionRecipeLine(*Recipe)) : FText::GetEmpty();
 					})
 					.Font_Lambda([this] { return WS2InterfaceStyle::HudFont(14.f, false); })
 					.ColorAndOpacity_Lambda([RecipeAt]
 					{
 						const FWS2FusionRecipeView* Recipe = RecipeAt();
-						return Recipe && (Recipe->bReady || Recipe->bActive) ? RewardColor : ValueColor;
+						if (Recipe && (Recipe->bReady || Recipe->bActive)) return RewardColor;
+						if (Recipe && Recipe->bNearlyReady) return FLinearColor(1.f, 0.78f, 0.35f, 1.f);
+						return ValueColor;
 					})
 				]
 				+ SWrapBox::Slot().VAlign(VAlign_Center)
@@ -5260,6 +6236,11 @@ FText SWS2Hud::FusionGoalText() const
 		if (Recipe.Id != FusionGoalId) continue;
 		FString Text = FString::Printf(TEXT("FUSION-ZIEL: %s  %d/%d"), *Recipe.Name, Recipe.Progress, Recipe.Total);
 		if (Recipe.bReady) Text += TEXT("  ·  BEREIT");
+		else if (Recipe.bNearlyReady)
+		{
+			Text += TEXT("  ·  GLEICH SO WEIT");
+			if (!Recipe.Missing.IsEmpty()) Text += TEXT("  ·  fehlt nur noch: ") + Recipe.Missing;
+		}
 		else if (!Recipe.Missing.IsEmpty()) Text += TEXT("  ·  fehlt: ") + Recipe.Missing;
 		return FText::FromString(Text);
 	}
@@ -5294,6 +6275,10 @@ FText SWS2Hud::FusionPreviewText() const
 FText SWS2Hud::FusionOfferTag(int32 Index) const
 {
 	if (!State.IsValid() || !State->ShopOffers.IsValidIndex(Index)) return FText::GetEmpty();
+	if (const FShopCard* Card = GetShopCard(Index); Card && !Card->BuildTag.IsEmpty())
+	{
+		return Card->BuildTag;
+	}
 	const FString& Id = State->ShopOffers[Index].Id;
 	if (!FusionGoalId.IsEmpty())
 	{
@@ -5313,6 +6298,240 @@ FText SWS2Hud::ToastText() const
 {
 	return State.IsValid() && State->ToastTime > 0.f ? FText::FromString(State->Toast) : FText::GetEmpty();
 }
+
+FText SWS2Hud::UpgradeBannerText() const
+{
+	return State.IsValid() && State->UpgradeBannerTime > 0.f
+		? FText::FromString(State->UpgradeBannerText) : FText::GetEmpty();
+}
+
+FText SWS2Hud::UpgradeBannerDetailText() const
+{
+	if (!State.IsValid() || State->UpgradeBannerTime <= 0.f)
+	{
+		return FText::GetEmpty();
+	}
+	FString Detail = State->UpgradeBannerSubline;
+	const FString Pips = WS2UpgradeFeel::PipMarks(State->UpgradeBannerPips);
+	if (!Pips.IsEmpty())
+	{
+		Detail += Detail.IsEmpty() ? Pips : FString(TEXT("  ·  ")) + Pips;
+	}
+	return FText::FromString(Detail);
+}
+
+FLinearColor SWS2Hud::UpgradeBannerColor() const
+{
+	if (!State.IsValid())
+	{
+		return FLinearColor::White;
+	}
+	FLinearColor Color = State->UpgradeBannerColor;
+	Color.A = FMath::Clamp(WS2UpgradeFeel::BannerOpacity(State->UpgradeBannerTime, State->UpgradeBannerDuration,
+		WS2InterfaceStyle::ReduceFlashEnabled()), 0.f, 1.f);
+	return Color;
+}
+
+FText SWS2Hud::UpgradeWeaponBadgeText() const
+{
+	if (!State.IsValid() || State->PrimaryWeaponTier == INDEX_NONE)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2UpgradeFeel::BuildWeaponBadge(State->PrimaryWeaponTier, State->PrimaryFusionName));
+}
+
+FText SWS2Hud::SecondaryUpgradeBadgeText() const
+{
+	if (!State.IsValid() || State->SecondaryWeaponTier == INDEX_NONE)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(WS2UpgradeFeel::BuildWeaponBadge(State->SecondaryWeaponTier, State->SecondaryFusionName));
+}
+
+FLinearColor SWS2Hud::UpgradeBadgeColorForTier(int32 TierIndex) const
+{
+	if (!State.IsValid())
+	{
+		return FLinearColor::White;
+	}
+	const int32 SafeTier = TierIndex == INDEX_NONE ? 0 : TierIndex;
+	FLinearColor Color = WS2UpgradeFeel::TierStyle(SafeTier).Accent;
+	Color.A = 0.95f;
+	return Color;
+}
+
+FLinearColor SWS2Hud::UpgradeBadgeColor() const
+{
+	return UpgradeBadgeColorForTier(State.IsValid() ? State->PrimaryWeaponTier : INDEX_NONE);
+}
+
+FLinearColor SWS2Hud::SecondaryUpgradeBadgeColor() const
+{
+	return UpgradeBadgeColorForTier(State.IsValid() ? State->SecondaryWeaponTier : INDEX_NONE);
+}
+
+EVisibility SWS2Hud::PrimaryUpgradeBadgeVisibility() const
+{
+	return UpgradeWeaponBadgeText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+}
+
+EVisibility SWS2Hud::InlineSecondaryUpgradeBadgeVisibility() const
+{
+	if (bMobileLayout || WS2InterfaceStyle::LowVisionEnabled() || SecondaryUpgradeBadgeText().IsEmpty())
+	{
+		return EVisibility::Collapsed;
+	}
+	return EVisibility::HitTestInvisible;
+}
+
+EVisibility SWS2Hud::CompactSecondaryUpgradeBadgeVisibility() const
+{
+	if (!(bMobileLayout || WS2InterfaceStyle::LowVisionEnabled()) || SecondaryUpgradeBadgeText().IsEmpty())
+	{
+		return EVisibility::Collapsed;
+	}
+	return EVisibility::HitTestInvisible;
+}
+
+#if !UE_BUILD_SHIPPING
+bool SWS2Hud::IsPrimaryUpgradeBadgeVisible() const
+{
+	return PrimaryUpgradeBadgeVisibility() != EVisibility::Collapsed;
+}
+
+bool SWS2Hud::IsSecondaryUpgradeBadgeVisible() const
+{
+	return InlineSecondaryUpgradeBadgeVisibility() != EVisibility::Collapsed
+		|| CompactSecondaryUpgradeBadgeVisibility() != EVisibility::Collapsed;
+}
+
+bool SWS2Hud::IsPartyPanelVisible() const
+{
+	return State.IsValid() && State->PartyRows.Num() > 1;
+}
+
+FString SWS2Hud::GetPartyRowLineForTest(int32 Index) const
+{
+	return PartyRowLineText(Index).ToString();
+}
+
+FLinearColor SWS2Hud::GetPartyRowColorForTest(int32 Index) const
+{
+	return PartyRowColor(Index);
+}
+
+bool SWS2Hud::IsCoopSignalBannerVisible() const
+{
+	return !CoopSignalText().IsEmpty();
+}
+
+FString SWS2Hud::GetCoopSignalBannerTextForTest() const
+{
+	return CoopSignalText().ToString();
+}
+
+FString SWS2Hud::GetCoopSignalBannerSublineForTest() const
+{
+	return CoopSignalSublineText().ToString();
+}
+
+FLinearColor SWS2Hud::GetCoopSignalBannerColorForTest() const
+{
+	return CoopSignalColor();
+}
+
+bool SWS2Hud::IsPartyStatusVisibleInWaiting() const
+{
+	return State.IsValid() && State->bWaitingForShopPeers && State->PartyRows.Num() > 1 && !PartyStatusText().IsEmpty();
+}
+
+FString SWS2Hud::GetPartyStatusTextForTest() const
+{
+	return PartyStatusText().ToString();
+}
+
+bool SWS2Hud::IsArenaIntroVisible() const
+{
+	return ArenaIntroVisible();
+}
+
+FString SWS2Hud::GetArenaIntroTitleForTest() const
+{
+	return ArenaIntroTitle().ToString();
+}
+
+FString SWS2Hud::GetArenaIntroSublineForTest() const
+{
+	return ArenaIntroSubline().ToString();
+}
+
+FLinearColor SWS2Hud::GetArenaIntroColorForTest() const
+{
+	return ArenaIntroColor();
+}
+
+FString SWS2Hud::GetArenaMoodLineForTest() const
+{
+	return ArenaMoodText().ToString();
+}
+
+FLinearColor SWS2Hud::GetArenaMoodColorForTest() const
+{
+	return ArenaMoodColor();
+}
+
+bool SWS2Hud::IsFlowCalloutVisible() const
+{
+	return FlowCalloutVisible();
+}
+
+FString SWS2Hud::GetFlowCalloutTextForTest() const
+{
+	return FlowCalloutText().ToString();
+}
+
+FString SWS2Hud::GetFlowCalloutSublineForTest() const
+{
+	return FlowCalloutSublineText().ToString();
+}
+
+FLinearColor SWS2Hud::GetFlowCalloutColorForTest() const
+{
+	return FlowCalloutColor();
+}
+
+FString SWS2Hud::GetRunProgressTextForTest() const
+{
+	return RunProgressText().ToString();
+}
+
+float SWS2Hud::GetRunProgressFractionForTest() const
+{
+	return RunProgressFraction();
+}
+
+FString SWS2Hud::GetResultProgressTextForTest() const
+{
+	return ResultProgressText().ToString();
+}
+
+FString SWS2Hud::GetResultSummaryTextForTest() const
+{
+	return ResultSummaryText().ToString();
+}
+
+FString SWS2Hud::GetResultProgressDisplayTextForTest() const
+{
+	return ResultProgressDisplayText();
+}
+
+FString SWS2Hud::GetResultSummaryDisplayTextForTest() const
+{
+	return ResultSummaryDisplayText();
+}
+#endif
 
 FText SWS2Hud::FlowText() const
 {

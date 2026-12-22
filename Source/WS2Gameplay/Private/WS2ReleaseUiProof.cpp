@@ -24,6 +24,7 @@
 #include "Widgets/Text/STextBlock.h"
 #include "WS2Arena.h"
 #include "WS2ArenaCamera.h"
+#include "WS2CombatCameraFraming.h"
 #include "WS2Crowd.h"
 #include "WS2DailyShare.h"
 #include "WS2GameMode.h"
@@ -1353,6 +1354,14 @@ void AWS2PlayerController::TickReleaseProof()
 			LogStageOneText(TEXT("stageone_flow_stage1"), Flow);
 			const FString FlowStr = Flow.IsValid() ? Flow->GetText().ToString() : FString();
 			Check(Flow.IsValid() && ReleaseTextInside(Flow) && ReleaseTextFits(Flow) && FlowStr.Contains(TEXT("STUFE 1/3")), TEXT("flow_stage1"), FlowStr);
+			const TSharedPtr<STextBlock> Callout = FindReleaseTextBlock(Root, TEXT("IM FLUSS ·"));
+			const TSharedPtr<STextBlock> CalloutSub = FindReleaseTextBlock(Root, TEXT("Kette "));
+			LogStageOneText(TEXT("stageone_flow_callout1"), Callout);
+			LogStageOneText(TEXT("stageone_flow_callout1_sub"), CalloutSub);
+			const FString CalloutStr = Callout.IsValid() ? Callout->GetText().ToString() : FString();
+			const FString CalloutSubStr = CalloutSub.IsValid() ? CalloutSub->GetText().ToString() : FString();
+			Check(Callout.IsValid() && ReleaseTextInside(Callout) && ReleaseTextFits(Callout) && CalloutStr.Contains(TEXT("STUFE 1/3")), TEXT("flow_callout1"), CalloutStr);
+			Check(CalloutSub.IsValid() && ReleaseTextInside(CalloutSub) && ReleaseTextFits(CalloutSub) && CalloutSubStr.Contains(TEXT("bis ZUGABE")), TEXT("flow_callout1_sub"), CalloutSubStr);
 			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_flow1.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_flow1")))
 			{
@@ -1387,6 +1396,14 @@ void AWS2PlayerController::TickReleaseProof()
 			LogStageOneText(TEXT("stageone_flow_stage2"), Flow);
 			const FString FlowStr = Flow.IsValid() ? Flow->GetText().ToString() : FString();
 			Check(Flow.IsValid() && ReleaseTextInside(Flow) && ReleaseTextFits(Flow) && FlowStr.Contains(TEXT("STUFE 2/3")), TEXT("flow_stage2"), FlowStr);
+			const TSharedPtr<STextBlock> Callout2 = FindReleaseTextBlock(Root, TEXT("IM FLUSS ·"));
+			const TSharedPtr<STextBlock> Callout2Sub = FindReleaseTextBlock(Root, TEXT("Kette "));
+			LogStageOneText(TEXT("stageone_flow_callout2"), Callout2);
+			LogStageOneText(TEXT("stageone_flow_callout2_sub"), Callout2Sub);
+			const FString Callout2Str = Callout2.IsValid() ? Callout2->GetText().ToString() : FString();
+			const FString Callout2SubStr = Callout2Sub.IsValid() ? Callout2Sub->GetText().ToString() : FString();
+			Check(Callout2.IsValid() && ReleaseTextInside(Callout2) && ReleaseTextFits(Callout2) && Callout2Str.Contains(TEXT("STUFE 2/3")), TEXT("flow_callout2"), Callout2Str);
+			Check(Callout2Sub.IsValid() && ReleaseTextInside(Callout2Sub) && ReleaseTextFits(Callout2Sub) && Callout2SubStr.Contains(TEXT("bis ZUGABE")), TEXT("flow_callout2_sub"), Callout2SubStr);
 			Proof.ShotPath = ReleaseShotPath(TEXT("stageone_flow2.png"));
 			if (!RequestReleaseShot(Proof.ShotPath, TEXT("stageone_flow2")))
 			{
@@ -1418,6 +1435,8 @@ void AWS2PlayerController::TickReleaseProof()
 			Freeze();
 			if (Now < Proof.At) return;
 			const TSharedPtr<STextBlock> Flow = FindReleaseTextBlock(Root, TEXT("FLOW ·"));
+			const TSharedPtr<STextBlock> CalloutGone = FindReleaseTextBlock(Root, TEXT("IM FLUSS ·"));
+			Check(!CalloutGone.IsValid(), TEXT("flow_callout3_hidden"), CalloutGone.IsValid() ? CalloutGone->GetText().ToString() : FString());
 			const FString SynergyTitleExpected = HudState->BuildBar.SynergyTitle.IsEmpty()
 				? FString(TEXT("SYNERGIE")) : HudState->BuildBar.SynergyTitle;
 			const TSharedPtr<STextBlock> SynergyTitle = FindReleaseTextBlockExact(Root, SynergyTitleExpected);
@@ -4097,7 +4116,7 @@ void AWS2PlayerController::TickReleaseProof()
 		const FVector2D Extent = Arena->GetExtent();
 		const FVector2D CamArena = Arena->WorldToArena(FVector2D(CamLoc.X, CamLoc.Y));
 		const FVector2D PawnArena = ProofPawn->GetArenaPos();
-		const FVector2D RawArena = PawnArena + FVector2D(-430.f, 70.f);
+		const FVector2D RawArena = PawnArena + FVector2D(-static_cast<float>(WS2::CombatFraming::ThirdPersonDistance), 0.f);
 		const float Margin = 70.f + 22.f;
 		const bool bInside = CamArena.X >= Margin - 0.5f && CamArena.X <= Extent.X - Margin + 0.5f
 			&& CamArena.Y >= Margin - 0.5f && CamArena.Y <= Extent.Y - Margin + 0.5f;
@@ -4160,7 +4179,9 @@ void AWS2PlayerController::TickReleaseProof()
 		{
 			Proof.FirstReadyAt = Now;
 		}
-		if (Now < Proof.FirstReadyAt + 4.2)
+		// Wait out the startup studio intro and title flash. Under software
+		// rendering that overlay can otherwise swallow the first V key press.
+		if (Now < Proof.FirstReadyAt + 8.0)
 		{
 			return;
 		}
@@ -4251,7 +4272,8 @@ void AWS2PlayerController::TickReleaseProof()
 	case 4:
 		if (Now >= Proof.At)
 		{
-			const bool bTopDown = !WS2Settings::ThirdPersonCamera() && !Camera->IsThirdPerson() && Camera->GetActorLocation().Z > 1500.0;
+			// Top-down now sits near 1300 cm (20 % closer); third person stays near 190 cm.
+			const bool bTopDown = !WS2Settings::ThirdPersonCamera() && !Camera->IsThirdPerson() && Camera->GetActorLocation().Z > WS2::CombatFraming::TopDownMinHeight;
 			if (!bTopDown)
 			{
 				Fail(4, TEXT("key_did_not_disable"));

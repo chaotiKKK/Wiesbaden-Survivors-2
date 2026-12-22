@@ -15,12 +15,16 @@
 #include "WS2MenuAudio.h"
 #include "WS2UpdateService.h"
 #include "WS2ArenaProgression.h"
+#include "WS2ArenaAtmosphere.h"
 #include "WS2AutoQuality.h"
 #include "WS2VideoOptions.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2FrameRateMeter.h"
 #include "WS2Haptics.h"
+#include "WS2FlowFeel.h"
 #include "WS2StageOneFeel.h"
+#include "WS2CombatFeel.h"
+#include "WS2DangerLanguage.h"
 #include "WS2WhatsNew.h"
 #include "WS2ImpactMotionSettings.h"
 #include "WS2Audio.h"
@@ -90,6 +94,8 @@
 #include "WS2ArenaCamera.h"
 #include "WS2BrandmauerScreen.h"
 #include "WS2CameraInputProof.h"
+#include "WS2CombatCameraFraming.h"
+#include "WS2CoopSignals.h"
 #include "WS2Crowd.h"
 #include "WS2Dart.h"
 #include "WS2EvadeFeel.h"
@@ -563,6 +569,15 @@ namespace
 			FVector2D LabelAnchor = FVector2D::ZeroVector;
 		};
 
+		// Fallback band below the top HUD stack (wave card, boss ability bar and
+		// boss warning card). Live play uses the measured HUD stack height; this
+		// value only bridges frames before the HUD has laid out.
+		inline constexpr double BossTopSafeFraction = WS2::CombatFraming::BossHudTopSafeFraction;
+		// The tall boss mesh can reach into the HUD band while its ground anchor
+		// is still inside the guide viewport; only anchors in this top fraction
+		// of the screen need the live silhouette check.
+		inline constexpr double BossGuideSilhouetteBandFraction = 0.35;
+
 		/**
 		 * Places a clamped screen-edge arrow for an off-screen target. Targets inside
 		 * the viewport get no arrow; corners clamp to the inset frame with the tip
@@ -608,6 +623,13 @@ namespace
 			Out.Right = Base - Side * (9.0 * Unit);
 			Out.LabelAnchor = Center + Dir * FMath::Max(0.0, Scale - (34.0 * Unit));
 			return true;
+		}
+
+		/** Boss guide arrows follow the tall silhouette when it reaches into the HUD band. */
+		FVector2D BossGuideArrowTarget(const FVector2D& AnchorScreen, const FVector2D& SilhouetteTopScreen,
+			bool bHasSilhouetteTop, const FBox2D& View)
+		{
+			return bHasSilhouetteTop && SilhouetteTopScreen.Y < View.Min.Y ? SilhouetteTopScreen : AnchorScreen;
 		}
 	}
 
@@ -2251,6 +2273,23 @@ namespace
 								]
 							]
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([Lobby]()
+							{
+								return FText::FromString(WS2ArenaAtmosphere::BuildLobbyMoodLine(
+									Lobby->ArenaIds, Lobby->ArenaIndex));
+							})
+							.Visibility_Lambda([Lobby]()
+							{
+								return WS2ArenaAtmosphere::BuildLobbyMoodLine(Lobby->ArenaIds, Lobby->ArenaIndex).IsEmpty()
+									? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+							})
+							.Font_Lambda([HelperSize] { return WS2InterfaceStyle::Font(HelperSize, false, false); })
+							.ColorAndOpacity(Accent)
+							.AutoWrapText(true)
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 						[
 							SNew(STextBlock)
@@ -2682,6 +2721,10 @@ void AWS2PlayerController::BeginPlay()
 	FString RunOutcomeProofMode;
 	bRunOutcomeProof = IsLocalController() &&
 		FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomeproof="), RunOutcomeProofMode) && !RunOutcomeProofMode.IsEmpty();
+#if !UE_BUILD_SHIPPING
+	FParse::Value(FCommandLine::Get(), TEXT("ws2coopverdict="), CoopVerdictOverride);
+	CoopVerdictOverride = CoopVerdictOverride.ToLower();
+#endif
 	if (IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomeshot="), RunOutcomeScreenshotName))
 	{
 		if (FPaths::IsRelative(RunOutcomeScreenshotName))
@@ -2692,6 +2735,20 @@ void AWS2PlayerController::BeginPlay()
 		else
 		{
 			FPaths::NormalizeFilename(RunOutcomeScreenshotName);
+		}
+	}
+	if (IsLocalController() && FParse::Value(FCommandLine::Get(), TEXT("ws2runprogressshot="), RunProgressScreenshotName))
+	{
+		if (FPaths::IsRelative(RunProgressScreenshotName))
+		{
+			UE_LOG(LogWS2Net, Warning, TEXT("ws2runprogressshot requires an absolute screenshot path"));
+			RunProgressScreenshotName.Reset();
+		}
+		else
+		{
+			FPaths::NormalizeFilename(RunProgressScreenshotName);
+			FParse::Value(FCommandLine::Get(), TEXT("ws2runprogresswave="), RunProgressScreenshotWave);
+			RunProgressScreenshotWave = FMath::Clamp(RunProgressScreenshotWave, 1, 1000);
 		}
 	}
 	int32 AbilityNetProof = 0;
@@ -3350,6 +3407,7 @@ void AWS2PlayerController::RefreshHudState()
 	{
 		MaterialPickupUntil = 0.0;
 		MaterialPickupBatch = 0;
+		FlowCallout = WS2FlowFeel::FCalloutState();
 		SecondaryReadyCue.Reset();
 		if (HudWidget.IsValid())
 		{
@@ -3358,6 +3416,7 @@ void AWS2PlayerController::RefreshHudState()
 	}
 	const AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr;
 	HudState->bCanSkipShop = HudState->bCanSkipShop && IsLocalController() && !HasRunOutcome();
+	HudState->bThirdPersonCamera = IsLocalController() && WS2Settings::ThirdPersonCamera();
 	if (bMobileUiProofForceWaiting && HudState->bShopOpen)
 	{
 		// Verification-only: render the co-op wait screen (title, hint and the
@@ -3414,6 +3473,7 @@ void AWS2PlayerController::RefreshHudState()
 		HudState->AdrenalineLength = WS2EvadeFeel::AdrenalineSeconds();
 		HudState->FlowStage = LocalPawn->GetFlowStage();
 		HudState->FlowProgress = LocalPawn->GetFlowProgress();
+		HudState->FlowChainKills = LocalPawn->GetFlowChainKills();
 		HudState->bFlowZugabeReady = LocalPawn->IsFlowZugabeReady();
 		HudState->BuildBar = LocalPawn->GetBuildBarHud();
 		if (!LocalPawn->GetDeathSourceName().IsEmpty() || !LocalPawn->GetDeathAttackName().IsEmpty() || LocalPawn->GetDeathDamage() > 0.f)
@@ -3424,6 +3484,18 @@ void AWS2PlayerController::RefreshHudState()
 			HudState->DeathTipText = Coach.Tip;
 		}
 	}
+	const bool bFlowCalloutActive = WS2FlowFeel::IsCalloutActive(IsLocalController(),
+		HudState->Outcome == EWS2RunOutcome::InProgress, HudState->bWaveActive, HudState->bShopOpen, HudState->bPlayerDown);
+	// HUD callouts run on real time like the Slate banners: hitstop and proof
+	// time dilation must not stretch or freeze the fade.
+	const float FlowDeltaSeconds = FMath::Clamp(static_cast<float>(FApp::GetDeltaTime()), 0.f, 0.25f);
+	WS2FlowFeel::AdvanceCallout(FlowCallout, HudState->FlowStage, HudState->FlowChainKills,
+		FlowDeltaSeconds, bFlowCalloutActive);
+	HudState->FlowCalloutText = FlowCallout.Text;
+	HudState->FlowCalloutSubline = FlowCallout.Subline;
+	HudState->FlowCalloutColor = FlowCallout.Accent;
+	HudState->FlowCalloutTime = FlowCallout.Remaining;
+	HudState->FlowCalloutDuration = FlowCallout.Duration;
 	if (IsLocalController())
 	{
 		const bool bActiveWave = HudState->Outcome == EWS2RunOutcome::InProgress && HudState->bWaveActive
@@ -4266,7 +4338,7 @@ void AWS2PlayerController::CaptureShopProof()
 
 void AWS2PlayerController::UpdateRunOutcomeProof(const AWS2GameState* NetState)
 {
-	if ((!bRunOutcomeProof && RunOutcomeScreenshotName.IsEmpty()) || !IsLocalController() || !NetState ||
+	if ((!bRunOutcomeProof && RunOutcomeScreenshotName.IsEmpty() && RunProgressScreenshotName.IsEmpty()) || !IsLocalController() || !NetState ||
 		!NetState->bRunStarted || !HudState.IsValid() || HudState->RunSerial <= 0)
 	{
 		return;
@@ -4283,6 +4355,88 @@ void AWS2PlayerController::UpdateRunOutcomeProof(const AWS2GameState* NetState)
 			RoleName, HudState->RunSerial, OutcomeName, HudState->Wave, NetState->NumPlayers(), HudState->Materials);
 		UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
 		TraceNet(Marker);
+	}
+
+	if (HudState->WaveTarget > 0 && HudWidget.IsValid())
+	{
+		FString TrackText, ResultTrackText, SummaryText;
+		float ProgressFraction = 0.f;
+#if !UE_BUILD_SHIPPING
+		TrackText = HudWidget->GetRunProgressTextForTest();
+		ResultTrackText = HudWidget->GetResultProgressTextForTest();
+		SummaryText = HudWidget->GetResultSummaryTextForTest();
+		ProgressFraction = HudWidget->GetRunProgressFractionForTest();
+#endif
+		const FString Signature = FString::Printf(TEXT("run=%d outcome=%s wave=%d cleared=%d target=%d bestBefore=%d best=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d unlocked=%s | %s | %s | %s"),
+			HudState->RunSerial, OutcomeName, HudState->Wave, HudState->WavesCleared, HudState->WaveTarget,
+			HudState->RunBestWaveBefore, HudState->BestWave, HudState->ProfileLevelBefore, HudState->ProfileLevel,
+			HudState->RunSummaryXpGain, HudState->bRunSummaryNewBest ? 1 : 0, HudState->bRunSummaryProfileApplied ? 1 : 0,
+			HudState->RunSummaryMedal, *HudState->RunUnlockedArenas, *TrackText, *ResultTrackText, *SummaryText);
+		if (LastTracedProgressSignature != Signature)
+		{
+			LastTracedProgressSignature = Signature;
+			const FString Marker = FString::Printf(TEXT("RUN PROGRESS VIEW role=%s run=%d outcome=%s wave=%d cleared=%d target=%d fraction=%.3f bestBefore=%d best=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d unlocked=[%s] track=[%s] resultTrack=[%s] summary=[%s]"),
+				RoleName, HudState->RunSerial, OutcomeName, HudState->Wave, HudState->WavesCleared, HudState->WaveTarget,
+				ProgressFraction, HudState->RunBestWaveBefore, HudState->BestWave, HudState->ProfileLevelBefore,
+				HudState->ProfileLevel, HudState->RunSummaryXpGain, HudState->bRunSummaryNewBest ? 1 : 0,
+				HudState->bRunSummaryProfileApplied ? 1 : 0, HudState->RunSummaryMedal, *HudState->RunUnlockedArenas,
+				*TrackText, *ResultTrackText, *SummaryText);
+			UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+			TraceNet(Marker);
+		}
+#if !UE_BUILD_SHIPPING
+		if (GetNetMode() == NM_Client && bRunOutcomeProof && Outcome == EWS2RunOutcome::Victory &&
+			LastCoopClientProofRun != HudState->RunSerial)
+		{
+			LastCoopClientProofRun = HudState->RunSerial;
+			const FString ProgressDisplay = HudWidget->GetResultProgressDisplayTextForTest();
+			const FString SummaryDisplay = HudWidget->GetResultSummaryDisplayTextForTest();
+			const bool bClientOk = HudState->Wave == 20 && HudState->WavesCleared == 20 && HudState->WaveTarget == 20 &&
+				HudState->bRunSummaryProfileApplied && HudState->bRunSummaryNewBest && HudState->RunBestWaveBefore == 0 &&
+				HudState->BestWave == 20 && HudState->RunSummaryXpGain > 0 && HudState->RunSummaryMedal > 0 &&
+				HudState->ProfileLevel > HudState->ProfileLevelBefore && !HudState->RunUnlockedArenas.IsEmpty() &&
+				ResultTrackText.Contains(TEXT("20/20")) && SummaryText.Contains(TEXT("20/20")) &&
+				SummaryText.Contains(TEXT("Profil-Level")) && SummaryText.Contains(TEXT("Arena-Medaille")) &&
+				!ProgressDisplay.IsEmpty() && !SummaryDisplay.IsEmpty();
+			const bool bSuppressVerdict = CoopVerdictOverride == TEXT("suppress");
+			const bool bForcedFail = CoopVerdictOverride == TEXT("fail");
+			const bool bForcedMismatch = CoopVerdictOverride == TEXT("mismatch");
+			const bool bSendPass = bClientOk && !bForcedFail;
+			const TCHAR* VerdictResult = bSuppressVerdict ? TEXT("SUPPRESSED") : (bSendPass ? TEXT("PASS") : TEXT("FAIL"));
+			const FString SentSummaryDisplay = bForcedMismatch ? SummaryDisplay + TEXT(" [forced mismatch]") : SummaryDisplay;
+			const FString LoggedProgressDisplay = ProgressDisplay.Replace(TEXT("\n"), TEXT("\\n"));
+			const FString LoggedSummaryDisplay = SummaryDisplay.Replace(TEXT("\n"), TEXT("\\n"));
+			const FString Marker = FString::Printf(TEXT("RUN COOP PROOF CLIENT result=%s clientOk=%d sent=%d override=[%s] run=%d outcome=victory wave=%d cleared=%d target=%d bestBefore=%d best=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d fraction=%.3f unlocked=[%s] track=[%s] resultTrack=[%s] summary=[%s] progressDisplay=[%s] summaryDisplay=[%s]"),
+				VerdictResult, bClientOk ? 1 : 0, bSuppressVerdict ? 0 : 1, *CoopVerdictOverride, HudState->RunSerial, HudState->Wave, HudState->WavesCleared,
+				HudState->WaveTarget, HudState->RunBestWaveBefore, HudState->BestWave, HudState->ProfileLevelBefore,
+				HudState->ProfileLevel, HudState->RunSummaryXpGain, HudState->bRunSummaryNewBest ? 1 : 0,
+				HudState->bRunSummaryProfileApplied ? 1 : 0, HudState->RunSummaryMedal, ProgressFraction,
+				*HudState->RunUnlockedArenas, *TrackText, *ResultTrackText, *SummaryText,
+				*LoggedProgressDisplay, *LoggedSummaryDisplay);
+			UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+			TraceNet(Marker);
+			if (!bSuppressVerdict)
+			{
+				ServerSubmitCoopProofVerdict(HudState->RunSerial, bSendPass, HudState->Wave, HudState->WavesCleared,
+					HudState->WaveTarget, HudState->RunBestWaveBefore, HudState->BestWave, HudState->ProfileLevelBefore,
+					HudState->ProfileLevel, HudState->RunSummaryXpGain, HudState->bRunSummaryNewBest,
+					HudState->bRunSummaryProfileApplied, HudState->RunSummaryMedal, ProgressFraction, TrackText,
+					ResultTrackText, SummaryText, ProgressDisplay, SentSummaryDisplay);
+			}
+		}
+#endif
+		if (!RunProgressScreenshotName.IsEmpty() && Outcome == EWS2RunOutcome::InProgress &&
+			HudState->WavesCleared == RunProgressScreenshotWave && !FScreenshotRequest::IsScreenshotRequested() &&
+			RefreshHiddenCaptureHud())
+		{
+			IFileManager::Get().MakeDirectory(*FPaths::GetPath(RunProgressScreenshotName), true);
+			const FString Marker = FString::Printf(TEXT("RUN PROGRESS SHOT role=%s run=%d wave=%d cleared=%d target=%d screenshot=%s"),
+				RoleName, HudState->RunSerial, HudState->Wave, HudState->WavesCleared, HudState->WaveTarget, *RunProgressScreenshotName);
+			UE_LOG(LogWS2Net, Display, TEXT("%s"), *Marker);
+			TraceNet(Marker);
+			FScreenshotRequest::RequestScreenshot(RunProgressScreenshotName, true, false);
+			RunProgressScreenshotName.Reset();
+		}
 	}
 
 	const bool bRevivePending = Outcome == EWS2RunOutcome::InProgress && HudState->bPlayerDown && HudState->ReviveSecondsLeft > 0.f;
@@ -4613,15 +4767,23 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 	const bool bDrawOffscreen = PathLayer == EWS2AbilityPathLayer::ScreenEdge
 		|| PathLayer == EWS2AbilityPathLayer::All;
 	TArray<FWS2ThreatMarker> ThreatMarkers;
+	TArray<FWS2DangerMarker> DangerMarkers;
+	TArray<FWS2CoopMarker> CoopMarkers;
+	const AWS2Crowd* Crowd = nullptr;
 	if (bDrawOffscreen)
 	{
+		const AWS2PlayerState* LocalState = GetPlayerState<AWS2PlayerState>();
+		NetState->GetCoopMarkers(LocalState ? LocalState->Slot : INDEX_NONE, CoopMarkers);
+		CoopMarkers.RemoveAll([](const FWS2CoopMarker& Marker) { return !Marker.bDown; });
 		TActorIterator<AWS2Crowd> CrowdIt(World);
 		if (CrowdIt)
 		{
+			Crowd = *CrowdIt;
 			CrowdIt->GetThreatMarkers(ThreatMarkers);
+			CrowdIt->GetDangerMarkers(DangerMarkers);
 		}
 	}
-	if (ActiveCues.IsEmpty() && !bHasBossWarning && ThreatMarkers.IsEmpty())
+	if (ActiveCues.IsEmpty() && !bHasBossWarning && ThreatMarkers.IsEmpty() && DangerMarkers.IsEmpty() && CoopMarkers.IsEmpty())
 	{
 		return;
 	}
@@ -4833,9 +4995,17 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			continue;
 		}
 		const float Phase = static_cast<float>((ServerTime - Warning.StartTime) / (Warning.ImpactTime - Warning.StartTime));
-		const FLinearColor Amber(1.f, 0.42f, 0.075f, 0.82f);
-		const FLinearColor Red(1.f, 0.095f, 0.055f, 1.f);
-		const FLinearColor Tint = FMath::Lerp(Amber, Red, Phase);
+		const WS2CombatReadability::FCombatMarkerStyle& BossStyle =
+			WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::BossAttack);
+		FLinearColor BossBase = BossStyle.Color;
+		BossBase.A = 0.84f;
+		FLinearColor BossAlert = BossStyle.AlertColor;
+		BossAlert.A = 1.f;
+		const float PulseScale = WS2CombatReadability::IntensityScale(
+			WS2CombatReadability::EMarker::BossAttack, WS2InterfaceStyle::ReduceFlashEnabled());
+		const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(ServerTime) * 8.5f);
+		const float Blend = FMath::Clamp(Phase * 0.84f + (Pulse - 0.5f) * 0.30f * PulseScale + 0.08f, 0.f, 1.f);
+		const FLinearColor Tint = FMath::Lerp(BossBase, BossAlert, Blend);
 		using BossWarningScreen::FIngressChevron;
 		TArray<FIngressChevron, TInlineAllocator<16>> Ingress;
 		FVector2D BossScreen;
@@ -4889,7 +5059,7 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 		}
 	}
-	if (bDrawOffscreen && !ThreatMarkers.IsEmpty())
+	if (bDrawOffscreen && (!ThreatMarkers.IsEmpty() || !DangerMarkers.IsEmpty()))
 	{
 		const auto ProjectMarker = [&](const FVector& WorldPos, FVector2D& OutScreen) -> bool
 		{
@@ -4919,6 +5089,41 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 		constexpr int32 MaxArrows = 8;
 		TArray<FVector2D, TInlineAllocator<MaxArrows>> DrawnArrowTips;
 		int32 ArrowsDrawn = 0;
+		// Downed teammates get a slot-coloured edge arrow with the revive countdown.
+		int32 CoopArrowsDrawn = 0;
+		for (const FWS2CoopMarker& Marker : CoopMarkers)
+		{
+			if (CoopArrowsDrawn >= 4)
+			{
+				break;
+			}
+			FVector2D Screen;
+			if (!ProjectMarker(Marker.WorldLocation, Screen))
+			{
+				continue;
+			}
+			if (FMath::IsWithinInclusive(Screen.X, PixelView.Min.X, PixelView.Max.X)
+				&& FMath::IsWithinInclusive(Screen.Y, PixelView.Min.Y, PixelView.Max.Y))
+			{
+				continue;
+			}
+			OffscreenIndicators::FEdgeArrow CoopArrow;
+			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, CoopArrow))
+			{
+				continue;
+			}
+			FLinearColor CoopTint = WS2CoopSignals::SlotColor(Marker.Slot);
+			CoopTint.A = 0.98f;
+			FWS2AbilityScreenPath& CoopPath = Paths.AddDefaulted_GetRef();
+			CoopPath.Tint = CoopTint;
+			CoopPath.Points = { Normalize(CoopArrow.Left), Normalize(CoopArrow.Tip), Normalize(CoopArrow.Right) };
+			FWS2AbilityScreenPath& CoopLabel = Paths.AddDefaulted_GetRef();
+			CoopLabel.Label = WS2CoopSignals::BuildDownMarkerLabel(Marker.ReviveSecondsLeft);
+			CoopLabel.Tint = CoopTint;
+			CoopLabel.Points.Add(Normalize(CoopArrow.LabelAnchor));
+			++CoopArrowsDrawn;
+			DrawnArrowTips.Add(CoopArrow.Tip);
+		}
 		for (const FWS2ThreatMarker& Marker : ThreatMarkers)
 		{
 			if (DrawnArrowTips.Num() == MaxArrows)
@@ -4930,8 +5135,42 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			{
 				continue;
 			}
+			// A boss guide arrow always lives below the top HUD stack, so it never
+			// covers the wave card or ability bars and stays readable for far bosses.
+			FBox2D ArrowView = PixelView;
+			FVector2D ArrowTarget = Screen;
+			if (Marker.bBoss)
+			{
+				const double ViewHeight = PixelView.Max.Y - PixelView.Min.Y;
+				ArrowView.Min.Y += ViewHeight * GetBossHudSafeTopFraction();
+				// The tall boss mesh rises above its ground anchor. While the anchor
+				// is still inside the guide viewport but near the top band, check the
+				// live silhouette top so the arrow appears before the HUD covers it.
+				if (Crowd && Marker.BossDefIndex != INDEX_NONE && Screen.Y >= ArrowView.Min.Y
+					&& Screen.Y < ArrowView.Min.Y + ViewHeight * OffscreenIndicators::BossGuideSilhouetteBandFraction)
+				{
+					FTransform BossTransform = FTransform::Identity;
+					const TArray<FVector>* LocalPoints = nullptr;
+					if (Crowd->GetBossVisualSilhouette(Marker.BossDefIndex, BossTransform, LocalPoints) && LocalPoints)
+					{
+						double TopY = TNumericLimits<double>::Max();
+						FVector2D TopScreen = Screen;
+						for (const FVector& LocalPoint : *LocalPoints)
+						{
+							FVector2D PointScreen = FVector2D::ZeroVector;
+							if (ProjectMarker(BossTransform.TransformPosition(LocalPoint), PointScreen) && PointScreen.Y < TopY)
+							{
+								TopY = PointScreen.Y;
+								TopScreen = PointScreen;
+							}
+						}
+						ArrowTarget = OffscreenIndicators::BossGuideArrowTarget(Screen, TopScreen,
+							TopY < TNumericLimits<double>::Max(), ArrowView);
+					}
+				}
+			}
 			OffscreenIndicators::FEdgeArrow Arrow;
-			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, Arrow))
+			if (!OffscreenIndicators::PlaceEdgeArrow(ArrowTarget, ArrowView, Unit, Arrow))
 			{
 				continue;
 			}
@@ -4940,12 +5179,29 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			{
 				continue;
 			}
-			const FLinearColor Tint = Marker.bBounty ? FLinearColor(1.f, 0.86f, 0.26f, 0.98f)
-				: (Marker.bBoss ? FLinearColor(1.f, 0.24f, 0.16f, 0.96f)
-				: (Marker.bElite ? FLinearColor(1.f, 0.55f, 0.18f, 0.94f)
-				: FLinearColor(1.f, 0.84f, 0.36f, 0.86f)));
+			FLinearColor Tint;
+			if (Marker.bBounty)
+			{
+				Tint = FLinearColor(1.f, 0.86f, 0.26f, 0.98f);
+			}
+			else if (Marker.bBoss)
+			{
+				Tint = WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::BossAttack).Color;
+				Tint.A = 0.96f;
+			}
+			else if (Marker.bElite)
+			{
+				Tint = WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EliteAura).Color;
+				Tint.A = 0.94f;
+			}
+			else
+			{
+				Tint = WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EnemyAttack).Color;
+				Tint.A = 0.90f;
+			}
 			FWS2AbilityScreenPath& ArrowPath = Paths.AddDefaulted_GetRef();
 			ArrowPath.Tint = Tint;
+			ArrowPath.bBossGuideArrow = Marker.bBoss;
 			ArrowPath.Points = { Normalize(Arrow.Left), Normalize(Arrow.Tip), Normalize(Arrow.Right) };
 			if (Marker.bBounty || Marker.bBoss || Marker.bElite)
 			{
@@ -4956,6 +5212,66 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 			}
 			++ArrowsDrawn;
 			DrawnArrowTips.Add(Arrow.Tip);
+		}
+		// Danger arrows: one labelled, patterned edge arrow for every attack
+		// wind-up whose attacker or impact area lies outside the visible area.
+		int32 DangerArrowsDrawn = 0;
+		constexpr int32 MaxDangerArrows = 6;
+		TArray<FVector2D, TInlineAllocator<MaxDangerArrows>> DrawnDangerTips;
+		for (const FWS2DangerMarker& Marker : DangerMarkers)
+		{
+			if (DangerArrowsDrawn >= MaxDangerArrows)
+			{
+				break;
+			}
+			WS2Danger::EKind DangerKind = WS2Danger::EKind::Count;
+			if (!WS2Danger::Decode(Marker.Kind, DangerKind) || !WS2Danger::IsValidKind(DangerKind))
+			{
+				continue;
+			}
+			FVector2D Screen;
+			if (!ProjectMarker(Marker.WorldLocation, Screen))
+			{
+				continue;
+			}
+			if (FMath::IsWithinInclusive(Screen.X, PixelView.Min.X, PixelView.Max.X)
+				&& FMath::IsWithinInclusive(Screen.Y, PixelView.Min.Y, PixelView.Max.Y))
+			{
+				continue;
+			}
+			OffscreenIndicators::FEdgeArrow DangerArrow;
+			if (!OffscreenIndicators::PlaceEdgeArrow(Screen, PixelView, Unit, DangerArrow))
+			{
+				continue;
+			}
+			const WS2Danger::FStyle& DangerStyle = WS2Danger::Style(DangerKind);
+			if (DrawnDangerTips.ContainsByPredicate([&](const FVector2D& Tip)
+				{ return (Tip - DangerArrow.Tip).SizeSquared() < FMath::Square(20.0 * Unit); }))
+			{
+				continue;
+			}
+			// A boss already has its magenta guide arrow at the same edge tip;
+			// keep one arrow there instead of stacking two labels.
+			if (DangerStyle.bBoss && DrawnArrowTips.ContainsByPredicate([&](const FVector2D& Tip)
+				{ return (Tip - DangerArrow.Tip).SizeSquared() < FMath::Square(24.0 * Unit); }))
+			{
+				continue;
+			}
+			FLinearColor DangerTint = DangerStyle.AlertColor;
+			DangerTint.A = 0.98f;
+			FWS2AbilityScreenPath& DangerPath = Paths.AddDefaulted_GetRef();
+			DangerPath.Tint = DangerTint;
+			DangerPath.DangerKind = WS2Danger::Encode(DangerKind);
+			DangerPath.DangerPattern = static_cast<int32>(DangerStyle.Pattern);
+			DangerPath.Points = { Normalize(DangerArrow.Left), Normalize(DangerArrow.Tip), Normalize(DangerArrow.Right) };
+			FWS2AbilityScreenPath& DangerLabel = Paths.AddDefaulted_GetRef();
+			DangerLabel.Label = DangerStyle.Label;
+			DangerLabel.Tint = DangerTint;
+			DangerLabel.DangerKind = DangerPath.DangerKind;
+			DangerLabel.DangerPattern = DangerPath.DangerPattern;
+			DangerLabel.Points.Add(Normalize(DangerArrow.LabelAnchor));
+			++DangerArrowsDrawn;
+			DrawnDangerTips.Add(DangerArrow.Tip);
 		}
 		int32 TraceOffscreen = 0;
 		static const bool bTraceOffscreen = FParse::Value(FCommandLine::Get(), TEXT("ws2offscreentrace="), TraceOffscreen) && TraceOffscreen != 0;
@@ -4968,8 +5284,81 @@ void AWS2PlayerController::GatherAbilityCuePaths(TArray<FWS2AbilityScreenPath>& 
 				WS2PackageTrace::Write(FString::Printf(TEXT("OFFSCREEN ARROWS count=%d threats=%d"),
 					ArrowsDrawn, ThreatMarkers.Num()));
 			}
+			static int32 LastDangerArrows = -1;
+			if (DangerArrowsDrawn != LastDangerArrows)
+			{
+				LastDangerArrows = DangerArrowsDrawn;
+				WS2PackageTrace::Write(FString::Printf(TEXT("OFFSCREEN DANGER arrows=%d markers=%d"),
+					DangerArrowsDrawn, DangerMarkers.Num()));
+			}
 		}
 	}
+}
+
+float AWS2PlayerController::GetTopHudStackBottomFraction() const
+{
+	if (HudWidget.IsValid())
+	{
+		const float Fraction = HudWidget->GetTopHudStackBottomFraction();
+		if (FMath::IsFinite(Fraction) && Fraction > 0.f && Fraction < 0.90f)
+		{
+			return Fraction;
+		}
+	}
+	return 0.f;
+}
+
+float AWS2PlayerController::GetBossHudSafeTopFraction() const
+{
+	const double StackBottom = GetTopHudStackBottomFraction();
+	if (StackBottom <= 0.0)
+	{
+		return static_cast<float>(OffscreenIndicators::BossTopSafeFraction);
+	}
+	return static_cast<float>(FMath::Clamp(StackBottom + WS2::CombatFraming::BossHudStackMarginFraction, 0.06, 0.75));
+}
+
+bool AWS2PlayerController::GetBossThreatArrowScreenBounds(FBox2D& OutPixelBounds, int32& OutLabelCount) const
+{
+	OutPixelBounds = FBox2D(ForceInit);
+	OutLabelCount = 0;
+	const UWorld* World = GetWorld();
+	const UGameViewportClient* ViewportClient = World ? World->GetGameViewport() : nullptr;
+	const FViewport* Viewport = ViewportClient ? ViewportClient->GetGameViewport() : nullptr;
+	if (!Viewport)
+	{
+		return false;
+	}
+	const FIntPoint Size = Viewport->GetSizeXY();
+	if (Size.X <= 0 || Size.Y <= 0)
+	{
+		return false;
+	}
+	TArray<FWS2AbilityScreenPath> Paths;
+	GatherAbilityCuePaths(Paths, EWS2AbilityPathLayer::ScreenEdge);
+	bool bHasPoint = false;
+	for (const FWS2AbilityScreenPath& Path : Paths)
+	{
+		const bool bBossLabel = Path.Label == TEXT("BOSS");
+		if (!bBossLabel && !Path.bBossGuideArrow)
+		{
+			continue;
+		}
+		if (bBossLabel)
+		{
+			++OutLabelCount;
+		}
+		for (const FVector2f& Point : Path.Points)
+		{
+			const FVector2D Pixel(Point.X * Size.X, Point.Y * Size.Y);
+			OutPixelBounds.Min.X = bHasPoint ? FMath::Min(OutPixelBounds.Min.X, Pixel.X) : Pixel.X;
+			OutPixelBounds.Min.Y = bHasPoint ? FMath::Min(OutPixelBounds.Min.Y, Pixel.Y) : Pixel.Y;
+			OutPixelBounds.Max.X = bHasPoint ? FMath::Max(OutPixelBounds.Max.X, Pixel.X) : Pixel.X;
+			OutPixelBounds.Max.Y = bHasPoint ? FMath::Max(OutPixelBounds.Max.Y, Pixel.Y) : Pixel.Y;
+			bHasPoint = true;
+		}
+	}
+	return OutLabelCount > 0 && bHasPoint;
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -4996,6 +5385,42 @@ bool FWS2OffscreenIndicatorTest::RunTest(const FString& Parameters)
 		Arrow.Tip.X < 640.0 && Arrow.Tip.Y < 360.0);
 	TestTrue(TEXT("A target below the view gets an arrow pointing down"),
 		PlaceEdgeArrow(FVector2D(640.0, 1400.0), View, 1.0, Arrow) && Arrow.Tip.Y > 360.0 && Arrow.Tip.Y < 720.0);
+	// A boss hidden under the top HUD stack still needs a guide arrow below it.
+	const double SafeTop = View.Min.Y + (View.Max.Y - View.Min.Y) * BossTopSafeFraction;
+	const FBox2D BossVisibleView(FVector2D(View.Min.X, SafeTop), View.Max);
+	TestTrue(TEXT("A boss hidden under the top HUD stack gets an arrow below the HUD"),
+		PlaceEdgeArrow(FVector2D(640.0, 90.0), BossVisibleView, 1.0, Arrow) &&
+		Arrow.Tip.Y >= SafeTop && Arrow.Tip.Y < 360.0);
+	TestTrue(TEXT("A far boss above the screen gets its arrow below the top HUD stack"),
+		PlaceEdgeArrow(FVector2D(640.0, -400.0), BossVisibleView, 1.0, Arrow) &&
+		Arrow.Tip.Y >= SafeTop && Arrow.Tip.Y < 360.0);
+	TestFalse(TEXT("A boss framed below the top HUD stack keeps its arrow hidden"),
+		PlaceEdgeArrow(FVector2D(640.0, 300.0), BossVisibleView, 1.0, Arrow));
+	// A tall boss silhouette in the HUD band still needs its guide arrow while the
+	// ground anchor is inside the safe viewport.
+	const FVector2D BossAnchorVisible(640.0, SafeTop + 110.0);
+	const FVector2D BossSilhouetteHidden(640.0, SafeTop - 40.0);
+	const FVector2D BossSilhouetteVisible(640.0, SafeTop + 60.0);
+	TestTrue(TEXT("A boss silhouette in the HUD band moves the guide target above the HUD"),
+		FVector2D::Distance(OffscreenIndicators::BossGuideArrowTarget(BossAnchorVisible, BossSilhouetteHidden, true, BossVisibleView), BossSilhouetteHidden) < 1.0);
+	TestTrue(TEXT("A boss silhouette below the HUD band keeps the anchor target"),
+		FVector2D::Distance(OffscreenIndicators::BossGuideArrowTarget(BossAnchorVisible, BossSilhouetteVisible, true, BossVisibleView), BossAnchorVisible) < 1.0);
+	TestTrue(TEXT("A missing boss silhouette keeps the anchor target"),
+		FVector2D::Distance(OffscreenIndicators::BossGuideArrowTarget(BossAnchorVisible, BossSilhouetteHidden, false, BossVisibleView), BossAnchorVisible) < 1.0);
+	// A far boss arrow must stay below the HUD band and above the player in every format.
+	const FVector2D Formats[] = { FVector2D(1280.0, 720.0), FVector2D(1920.0, 1080.0),
+		FVector2D(1024.0, 768.0), FVector2D(2560.0, 1080.0) };
+	for (const FVector2D& Format : Formats)
+	{
+		const FBox2D FormatView(FVector2D::ZeroVector, Format);
+		const double FormatSafeTop = Format.Y * BossTopSafeFraction;
+		const FBox2D BossVisible(FVector2D(0.0, FormatSafeTop), Format);
+		const double FormatUnit = FMath::Clamp(Format.Y / 900.0, 0.85, 1.5);
+		const bool bPlaced = PlaceEdgeArrow(FVector2D(Format.X * 0.5, -400.0), BossVisible, FormatUnit, Arrow);
+		TestTrue(TEXT("a far boss arrow sits below the HUD band and above the player in every format"),
+			bPlaced && Arrow.Tip.Y >= FormatSafeTop && Arrow.Tip.Y < Format.Y * 0.5 &&
+			Arrow.LabelAnchor.Y < Format.Y * 0.5 && Arrow.Tip.X > 0.0 && Arrow.Tip.X < Format.X);
+	}
 	return true;
 }
 
@@ -10171,6 +10596,25 @@ void AWS2PlayerController::ServerKickLobbyPlayer_Implementation(int32 Slot)
 	Target->ClientWasKicked(Reason);
 	Target->ClientReturnToMainMenuWithTextReason(Reason);
 	UE_LOG(LogTemp, Display, TEXT("LAN LOBBY kick slot=%d ok=1"), Slot);
+}
+
+void AWS2PlayerController::ServerSubmitCoopProofVerdict_Implementation(int32 InRunSerial, bool bInPass, int32 InWave,
+	int32 InCleared, int32 InTarget, int32 InBestBefore, int32 InBest, int32 InLevelBefore, int32 InLevel,
+	int32 InXpGain, bool bInNewBest, bool bInApplied, int32 InMedal, float InFraction, const FString& InTrack,
+	const FString& InResultTrack, const FString& InSummary, const FString& InProgressDisplay,
+	const FString& InSummaryDisplay)
+{
+	const AWS2PlayerState* SenderState = GetPlayerState<AWS2PlayerState>();
+	if (!SenderState || SenderState->Slot != 1)
+	{
+		return;
+	}
+	if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+	{
+		GameMode->ReceiveCoopProofClientVerdict(InRunSerial, bInPass, InWave, InCleared, InTarget, InBestBefore, InBest,
+			InLevelBefore, InLevel, InXpGain, bInNewBest, bInApplied, InMedal, InFraction, InTrack, InResultTrack,
+			InSummary, InProgressDisplay, InSummaryDisplay);
+	}
 }
 
 void AWS2PlayerController::ServerSetLobbyReady_Implementation(bool bReady)

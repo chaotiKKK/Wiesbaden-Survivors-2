@@ -1,0 +1,20 @@
+# logcat-Auszug finaler Kaltstart 22.12.2026 22:35, PID 26753, de.wiesbadensurvivors.ws2 1.1.54 (71)
+12-22 22:35:04.443 26753 26753 D UE      : [GameActivity] LIFECYCLE: GameActivity.onCreate() called!, this=com.epicgames.unreal.GameActivity@76f5b93
+12-22 22:35:04.443 26753 26753 D UE      : [GameActivity] Found ProjectName = WiesbadenSurvivors2
+12-22 22:35:04.443 26753 26753 D UE      : [GameActivity] Found AppType = 
+12-22 22:35:04.443 26753 26753 D UE      : [GameActivity] UI hiding set to true
+12-22 22:35:04.443 26753 26753 D UE      : [GameActivity] BuildConfiguration set to Shipping
+12-22 22:35:04.443 26753 26753 D UE      : [GameActivity] UseExternalFilesDir set to true
+12-22 22:35:04.444 26753 26753 D UE      : [GameActivity] SupportsVulkan set to true
+12-22 22:35:04.447 26753 26828 D UE      : [GameActivity] Using APK commandline
+12-22 22:35:04.447 26753 26828 D UE      : [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"
+12-22 22:35:04.452 26753 26828 D UE      : [GameActivity] failed to get bytes from asset java.io.FileNotFoundException: configrules.bin.png
+12-22 22:35:04.452 26753 26828 D UE      : [GameActivity] $$$ configrules: run config rules
+12-22 22:35:04.452 26753 26828 D UE      : [GameActivity] failed to get bytes from asset java.io.FileNotFoundException: configrules.bin.png
+12-22 22:35:04.453 26753 26828 D UE      : [GameActivity] configrulesversion: no data
+12-22 22:35:04.453 26753 26828 D UE      : [GameActivity] configrulesversion: no data
+12-22 22:35:04.453 26753 26828 D UE      : [GameActivity] configrulesversion: no data
+12-22 22:35:04.453 26753 26828 D UE      : [GameActivity] $$$ configrules: start parsing
+12-22 22:35:04.455 26753 26828 D UE      : [GameActivity] $$$ configrules: run completed
+12-22 22:35:04.589 26753 26753 D UE      : [GameActivity] LIFECYCLE: GameActivity.onCreateBody(), activityContext = com.epicgames.unreal.GameActivity@76f5b93
+12-22 22:35:04.605 26753 26753 D UE      : [GameActivity] Target SDK is 36.  This may cause issues if permissions are denied by the user.

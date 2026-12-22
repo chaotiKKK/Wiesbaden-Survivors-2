@@ -1,7 +1,14 @@
 # Telefonabnahme Branch-Build 1.1.54 (Poco F7 Pro, 21. Dezember 2026)
 
 Gerät: Poco F7 Pro (`f030379a`), 3200×1440, Android, Paket
-`de.wiesbadensurvivors.ws2`. Einstellungen während der Aufnahmen:
+`de.wiesbadensurvivors.ws2`. Einstellungen während der Aufnahmen (Stand
+21. Dezember; Reset auf Standard und Normalstart-Nachweis am 22. Dezember in
+[`reset-20261222/INDEX.md`](reset-20261222/INDEX.md); Layout-Fix-Nachprüfung am
+22. Dezember erneut bei 135 %/HUD 80 %/Hochkontrast und anschließendem Reset in
+[`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md); MuzzleProof-Lauf
+`fused-held` mit demselben APK am 22. Dezember 23:58 und anschließendem Reset
+mit finalem Kaltstart in
+[`muzzleproof-20261222/INDEX.md`](muzzleproof-20261222/INDEX.md)):
 Schriftgröße 135 %, Hochkontrast an, HUD-Skalierung 80 %, Musik an. Alle
 Aufnahmen sind echte Touch-Bedienung; die JPG-Dateien sind auf 1600×720
 verkleinerte Fassungen der 3200×1440-PNG-Screencaps.
@@ -23,17 +30,23 @@ der Dateizeitstempel:
   13:01): LAN-Lobby, echter LAN-Koop, Warteschirm, `lan_trace.txt` und
   `muzzle_proof.log` (13:14), aufgenommen 13:01–13:14 (`v2_*`).
 - **Build 262.074.511 Bytes** (`Build/mobilefix_android_package4.log`, fertig
-  13:20): letztes APK mit dem zusätzlichen `fused-held-*`-Shot im MuzzleProof.
+  13:20): damaliges letztes APK mit dem zusätzlichen `fused-held-*`-Shot im MuzzleProof.
   Es wurde **nicht installiert**, weil das Telefon während des Builds die
   ADB-Verbindung verlor. Aus diesem Build gibt es keine Aufnahmen, keinen
   Logcat-Abschluss und keine Geräteprüfung.
 - **Layout-Fixes dieser Runde** (Rezeptzeile, Chat/Fertig, Kopfgeld/Elite,
-  Lobby-Glyphen) sind im Branch gebaut: `C:/WS2-Android-1.1.54-mobilefix4/`
-  `WiesbadenSurvivors2-Android-arm64.apk`, 262.074.559 Bytes, SHA-256
-  `b8f0e529…5057859d`, Version 1.1.54, Code 71, Signatur v2 mit Zertifikat
-  `34ee8756…a1c9` (`Build/mobilefix4_android_package.log`). Auch dieser
-  Nachfolgebau ist **nicht am Telefon installiert** (Gerät weiterhin nicht über
-  ADB verbunden). Die Windows/WARP-Belege dazu liegen unter
+  Lobby-Glyphen) sind im Branch gebaut. Der `mobilefix4`-Bau
+  (`C:/WS2-Android-1.1.54-mobilefix4/`, 262.074.559 Bytes, SHA-256
+  `b8f0e529…5057859d`, `Build/mobilefix4_android_package.log`) wurde nicht
+  installiert; an seiner Stelle steht der Layout-Fix-Bau aus dem Arbeitsstand
+  vom 22. Dezember:
+  `C:/WS2-Android-1.1.54-layoutfix-20261222/WiesbadenSurvivors2-Android-arm64.apk`,
+  **262.242.935 Bytes**, SHA-256 `59a5e33f…da2d`, Version 1.1.54, Code 71
+  (`Build/layoutfix_android_package_20261222.log`). Er ist auf dem Poco
+  installiert, und die vier Layout-Fixes sind bei 135 %/Hochkontrast am Gerät
+  belegt (Screenshots, Trace, Logcat, Reset, finaler Kaltstart:
+  [`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md)). Die
+  Windows/WARP-Belege dazu liegen unter
   `Docs/evidence/android-mobile-states-20261220/` (100 %),
   `Docs/evidence/android-mobile-states-20261221-135/` (Text 135 %, HUD 80 %),
   `Docs/evidence/android-mobile-states-20261221-chat/` (dasselbe mit echtem
@@ -115,8 +128,11 @@ der Dateizeitstempel:
 Die vier im Audit gemeldeten Darstellungsfehler sind im Branch-Code behoben.
 Die Belege sind WARP-Läufe mit derselben Slate-Oberfläche, darunter zwei neue
 Live-Läufe mit echtem Chat-Widget im 135-%-Shop bzw. mit Kopfgeld-Panel und
-Elite-Leiste in Welle 1, sowie UI-Automationstests; eine erneute Telefonaufnahme
-mit dem Nachfolge-APK steht aus, weil das Gerät nicht verbunden ist.
+Elite-Leiste in Welle 1, sowie UI-Automationstests. Die erneute Telefonaufnahme
+mit dem Layout-Fix-APK vom 22. Dezember 2026 liegt vollständig in
+[`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md); der Windows-
+Shipping-Build 1.1.54 vom 20. Dezember ist mit diesem APK nicht
+netzwerkkompatibel (Details dort).
 
 1. **Fusions-Rezeptzeile bei 135 % (Seite 1 Thermoschock-Darts):**
    `FusionRecipeRowMobile` in `WS2Hud.cpp` nutzt statt einer
@@ -132,7 +148,10 @@ mit dem Nachfolge-APK steht aus, weil das Gerät nicht verbunden ist.
    `Fusion135`-Positivfall sowie negative Clipping-Fälle für Formel und
    Beschreibung (`recipe_text_clipped`). Derselbe 135-%-Lauf mit sichtbarem
    Chat-Knopf (`Docs/evidence/android-mobile-states-20261221-chat/`) misst
-   alle fünf Rezeptseiten erneut mit `clipped=0`.
+   alle fünf Rezeptseiten erneut mit `clipped=0`. Telefon (22. Dezember,
+   Layout-Fix-APK): `layoutfix-20261222/INDEX.md` (`fix1_fusion_recipe_page1.jpg`,
+   `fix1_fusion_recipe_page2.jpg`; beide Seiten vollständig, `‹`/`›`/`ZIEL`
+   sichtbar).
 2. **Chat-Overlay über `Fertig` im Koop-Shop:** Der Footer reserviert bei
    sichtbarem Touch-Chat-Knopf 180 logische Pixel
    (`WS2HudLayout::Constants::LanChatShopReserve`); `WS2LanChat` synchronisiert
@@ -160,7 +179,10 @@ mit dem Nachfolge-APK steht aus, weil das Gerät nicht verbunden ist.
    fünf 1600×720-PNGs). Entfernt man die Footer- oder Karten-Reserve, rutscht
    der echte `Fertig`-Knopf bzw. die dritte Levelup-Karte unter den Chat-Knopf
    und die laufende Prüfung `CheckMobileStateSnapshot` schlägt mit
-   `shop_button_overlapped_by_chat` fehl.
+   `shop_button_overlapped_by_chat` fehl. Telefon (22. Dezember, Layout-Fix-APK,
+   echter LAN-Koop): `layoutfix-20261222/INDEX.md`
+   (`fix2_shop_coop_fertig_chat.jpg`; `Fertig` links von `Chat` ohne
+   Überdeckung).
 3. **Kopfgeld-Panel über Elite-Leiste:** Die Schadenszahlen werden in
    `SWS2Hud::OnPaint` jetzt vor `SCompoundWidget::OnPaint` (unter den
    HUD-Kindern) gezeichnet, statt die Karten zu übermalen; der Abstand des
@@ -173,14 +195,19 @@ mit dem Nachfolge-APK steht aus, weil das Gerät nicht verbunden ist.
    `672.13,252.28,255.74,48.31/48.23` (Oberkante 252.28), also 6,65 px
    Abstand ohne Überlappung; Sichtbeleg `bounty_wave1.png` (1600×720). Die
    Zeichenreihenfolge der Schadenszahlen selbst ist nicht separat mit einem
-   Screenshot bei aktiven Schadenszahlen belegt; die erneute Sichtprobe am
-   Telefon steht mit dem Nachfolge-APK aus.
+   Screenshot bei aktiven Schadenszahlen belegt; die Sichtprobe am Telefon mit
+   dem Layout-Fix-APK liegt vor (`layoutfix-20261222/INDEX.md`,
+   `fix3_wave2_bounty_elite_damage.jpg`: Kopfgeld-Panel, Elite-Leiste und
+   Schadenszahlen ohne Überlappung).
 4. **Lobby-Fußzeile ohne Ersatzglyphen:** `SymbolLabel` in
    `WS2LobbyMiniGameRules.h` liefert `RATHAUS`, `BRUNNEN`, `RAD` und `?` statt
    `▲ ● ◆`; die Beschreibung lautet „Paare: Rathaus, Brunnen und Rad.“, die
    Kartenlabels skalieren per `SScaleBox` (`WS2LobbyMiniGame.cpp`).
    Automation `WS2.UI.LobbyMiniGame.MemoryRules` prüft die Wortsymbole und
-   ASCII-Sicherheit (grün).
+   ASCII-Sicherheit (grün). Telefon (22. Dezember, Layout-Fix-APK, echte
+   LAN-Wartelobby): `layoutfix-20261222/INDEX.md`
+   (`fix4_lobby_memory_footer.jpg` mit „Paare: Rathaus, Brunnen und Rad.“,
+   `fix4_lobby_memory_wordlabels.jpg` mit `BRUNNEN`/`RATHAUS`).
 
 ## 1024er-Texturen (Sichtprüfung)
 
@@ -190,38 +217,61 @@ mit dem Nachfolge-APK steht aus, weil das Gerät nicht verbunden ist.
 - `fused-wasser_tesla.jpg`, `fused-schrot_frost.jpg` – Fused-Modelle
   `Gewitterstrahl` und `Eisschrot` in Nahaufnahme (1024er-Texturen).
 - `fused-dart_thermoschock.jpg`, `fused-dart_glut.jpg`,
-  `fused-dart_frost.jpg` – Wurf-Shots der drei Dart-Rezepte; das gehaltene
-  Modell ist während des 44-ms-Wurfs ausgeblendet, die 9 Texturen dieser drei
-  Modelle sind daher noch nicht direkt gesichtet.
+  `fused-dart_frost.jpg` – Wurf-Shots der drei Dart-Rezepte aus dem Lauf mit
+  `mobilefix3`; das gehaltene Modell ist während des 44-ms-Wurfs ausgeblendet.
+  Die gehaltenen Modelle zeigen die am 22. Dezember 2026 nachgeholten Shots
+  (`fused-held-dart_*.jpg`; 5 `fused-held-*`-Shots, `shots_requested=70
+  shots_verified=70`): violettes Dreiring-Gerät, roter Nadeldart, rosa
+  Kristalldart. Belege und Bildzuordnung:
+  [`muzzleproof-20261222/INDEX.md`](muzzleproof-20261222/INDEX.md).
 - `muzzle_proof.log` – `MUZZLE PROOF RESULT weapons=48 chains=3 fused=5
   shots_requested=65 shots_verified=65`. Der Lauf entstand mit Build
   262.078.543; danach wurde nur der Proof um einen Shot vor dem Wurf
-  (`fused-held-*`) ergänzt (Build 262.074.511, nicht installiert), um die drei
-  gehaltenen Dart-Modelle am Telefon zu zeigen. Dieser zusätzliche Lauf steht
-  aus, weil das Telefon die ADB-Verbindung verlor.
+  (`fused-held-*`) ergänzt (Build 262.074.511, nicht installiert; der Shot ist
+  im Quellstand und damit im installierten Layout-Fix-APK vom 22. Dezember
+  enthalten), um die drei gehaltenen Dart-Modelle am Telefon zu zeigen. Dieser
+  Lauf wurde am 22. Dezember 2026 23:58 mit dem Layout-Fix-APK nachgeholt:
+  `MUZZLE PROOF RESULT weapons=48 chains=3 fused=5 shots_requested=70
+  shots_verified=70`, 5 `fused-held-*`-Shots, 0 fehlend
+  ([`muzzleproof-20261222/INDEX.md`](muzzleproof-20261222/INDEX.md)).
 
-## Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)
+## Offene Punkte (Stand 23. Dezember 2026)
 
-ADB-Abgleich am 21. Dezember 2026: `adb devices` liefert keine Geräte
-(`f030379a` nicht verbunden). Deshalb ist nichts hiervon erledigt oder
-behauptet; alle gerätegebundenen Punkte werden hier an dieser einen Stelle
-geführt:
+ADB-Stand 23. Dezember 2026: Das Poco F7 Pro (`f030379a`) ist verbunden. Auf
+dem Gerät erledigt und belegt:
 
-- **APK-Installation:** Das letzte APK 262.074.511 Bytes (mit
-  `fused-held-*`-Shot) und der Nachfolgebau mit den vier Layout-Fixes sind
-  nicht installiert.
-- **`fused-held-*` auf dem Gerät:** MuzzleProof-Lauf mit dem neuen Shot für
-  die drei gehaltenen Dart-Modelle (`ThermoschockDarts`, `Glutpfeile`,
-  `Frostpfeile`; 9 Texturen), nachdem das APK installiert ist.
-- **Logcat-Abschluss und Telefon-Nachprüfung:** Logcat-Dump für den neuen
-  Build sowie Screenshot-Nachprüfung der vier Layout-Fixes bei 135 % /
-  Hochkontrast am Telefon (Rezeptseite 1, Koop-Shop `Fertig` neben Chat,
-  Kopfgeld/Elite in Welle mit Elite, Lobby-Fußzeile).
+- **Reset und Normalstart:** Zurücksetzen der Telefoneinstellungen und
+  Normalstart ohne Proof-Kommandozeile; Belege in
+  [`reset-20261222/INDEX.md`](reset-20261222/INDEX.md). Der am 22. Dezember
+  gemeldete Fehler (kein Intro/Hauptmenü, direkt Leonidas-Arena, hängende
+  Kamera) kam von der `UECommandLine.txt` aus dem MuzzleProof-Lauf vom
+  21. Dezember 13:14; die Datei ist entfernt. Spielstände und Update-Verlauf
+  blieben unverändert; `LastCrash.txt` und `Updates/*.apk` blieben liegen. Die
+  Proof-Reste (`WS2PackageTrace.log`, `Saved/WS2/MuzzleProof`) wurden nach dem
+  MuzzleProof-Lauf vom 22. Dezember 2026 aus dem App-Ordner entfernt (siehe
+  [`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md)).
+- **Layout-Fix-APK:** `C:/WS2-Android-1.1.54-layoutfix-20261222/`
+  `WiesbadenSurvivors2-Android-arm64.apk`, 262.242.935 Bytes, SHA-256
+  `59a5e33f…da2d`, Version 1.1.54/Code 71, ist installiert (ersetzt
+  `mobilefix3`). Alle vier Layout-Fixes sind bei 135 %/Hochkontrast per
+  Screenshot und Trace belegt; danach Standardwerte, keine Proof-/Trace-
+  Kommandodateien, finaler Kaltstart mit nur APK-Kommandozeile (Intro →
+  Titelmenü): [`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md).
+- **MuzzleProof `fused-held` auf dem Gerät:** Lauf am 22. Dezember 2026 23:58
+  mit dem installierten Layout-Fix-APK: `MUZZLE PROOF RESULT weapons=48
+  chains=3 fused=5 shots_requested=70 shots_verified=70`, 5 `fused-held-*`-Shots
+  (gehaltene Dart-Modelle `ThermoschockDarts`, `Glutpfeile`, `Frostpfeile`
+  sowie `Gewitterstrahl`, `Eisschrot`), 0 fehlend; Proof-Log, Trace, Logcat
+  und Shots, danach zweiter Reset und finaler Kaltstart (23. Dezember 2026
+  00:04). Belege:
+  [`muzzleproof-20261222/INDEX.md`](muzzleproof-20261222/INDEX.md),
+  [`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md).
+
+Gerätegebunden weiter offen:
+
 - **In-App-Update auf dem Telefon:** Update-Hinweis, WLAN-Download,
   Speicherprüfung, Fortsetzen und Systemdialog sind nicht durchlaufen; belegt
   ist nur die `adb`-Installation 1.1.53 → Branch-1.1.54.
-- **Telefoneinstellungen zurücksetzen:** Schriftgröße 90 %, HUD-Skalierung
-  80 %, Hochkontrast aus, `UECommandLine.txt` leeren (Normalstart).
 
 Nicht gerätegebunden, weiter offen:
 

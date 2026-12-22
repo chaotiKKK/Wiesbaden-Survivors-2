@@ -26,6 +26,16 @@ that consume them and the data tables, then checks:
 * waves 1-20 horde pass: every wave adds more spawns, more multi-pack horde
   arrivals and higher spawn pressure than the previous TTK stand (bounded to
   35 % per wave), while the overall ranged share at least halves,
+* waves 1-20 patterns: the real spawn-queue simulation with arena events and
+  wave patterns (class predicates and per-mille class-share targets parsed from
+  WS2ArenaEvents.h, RNG stream and EliteAlarm pack identical to the runtime)
+  proves opening waves 2-3 announce only Heavy/Ranged (min. 1 unlocked type),
+  wave 4 stays Mixed and odd waves from wave 7 carry every class (min. 2 types).
+  FERNKAMPF waves are a clear ranged majority, Swarm is a majority, Heavy/Elite
+  reach their class share (Heavy is not overtaken by Ranged/Elite), Mixed/boss
+  waves are
+  bit-identical to the base roster; no regular pattern wave carries an event,
+  and type variety stays in every pattern wave,
 * waves 1-20: pistol T3 TTK grows monotonically for walker and worst unlocked
   enemy, rises clearly above the baseline, stays playable (wave 20 worst <= 30 s,
   wave-appropriate pistol <= 40 s), and early wave pistol T0 / wave size guards hold.
@@ -47,6 +57,7 @@ import math
 import random
 import re
 import sys
+import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -63,6 +74,9 @@ ENEMIES_JSON = ROOT / "Content/Data/enemies.json"
 BOSSES = ROOT / "Data/bosses.csv"
 WEAPONS = ROOT / "Data/weapons.csv"
 WEAPONS_JSON = ROOT / "Content/Data/weapons.json"
+ARENA_EVENTS_H = ROOT / "Source/WS2Core/Public/WS2ArenaEvents.h"
+STAGE_ONE_FEEL_H = ROOT / "Source/WS2Core/Public/WS2StageOneFeel.h"
+ARENAS_JSON = ROOT / "Content/Data/arenas.json"
 
 STARTER_POOL = 128.0
 SIREN_SHOT = 14.0
@@ -457,6 +471,184 @@ def share_counts(queue: list[str]) -> tuple[int, int]:
     melee = sum(1 for enemy_id in queue
                 if enemy_id not in DIRECT_RANGED and enemy_id not in SUPPORT)
     return ranged, melee
+
+
+PATTERN_NAMES = ("Mixed", "Swarm", "Ranged", "Heavy", "Elite")
+PATTERN_BITS = {"Swarm": 1, "Ranged": 2, "Heavy": 4, "Elite": 8}
+PATTERN_EVENT_NAMES = ("None", "EliteAlarm", "Goldrausch", "Sturm", "Blutmond")
+
+
+def unreal_str_crc32(text: str) -> int:
+    """Mirror FCrc::StrCrc32: each TCHAR is fed as one 4-byte CRC word."""
+    return zlib.crc32(text.encode("utf-32-le")) & 0xFFFFFFFF
+
+
+def arena_mix_hash(arena_id: str, seed: int, wave: int, salt: int) -> int:
+    return (unreal_str_crc32(arena_id)
+            ^ ((seed & 0xFFFFFFFF) * 2654435761 & 0xFFFFFFFF)
+            ^ ((max(0, wave) & 0xFFFFFFFF) * 40503 & 0xFFFFFFFF)
+            ^ (salt & 0xFFFFFFFF)) & 0xFFFFFFFF
+
+
+def pattern_event_for_wave(wave: int, seed: int, arena_id: str) -> int:
+    # WS2ArenaEvents::EventForWave: 0=None, 1=EliteAlarm, 2=Goldrausch,
+    # 3=Sturm, 4=Blutmond; events only on even waves and never on wave 1.
+    if wave < 2 or wave % 2 != 0:
+        return 0
+    return 1 + (arena_mix_hash(arena_id, seed, wave, 0x9E3779B9) % 4)
+
+
+def read_pattern_contract(header_source: str, errors: list[str]) -> dict:
+    """Read the pattern classes, schedule and share targets from WS2ArenaEvents.h."""
+    classes: dict[str, set[str]] = {}
+    for pattern in ("Swarm", "Ranged", "Heavy", "Elite"):
+        body = extract_cpp_function_body(header_source, f"Is{pattern}Enemy")
+        if not body:
+            errors.append(f"Wellenmuster: Is{pattern}Enemy nicht in WS2ArenaEvents.h lesbar")
+            classes[pattern] = set()
+            continue
+        classes[pattern] = set(re.findall(r'TEXT\("([a-z0-9_]+)"\)', body))
+        if not classes[pattern]:
+            errors.append(f"Wellenmuster: Is{pattern}Enemy liest keine Gegner-IDs")
+
+    def read_int(name: str, fallback: int) -> int:
+        match = re.search(rf"\b{name}\s*=\s*(\d+)\s*;", header_source)
+        if not match:
+            errors.append(f"Wellenmuster: {name} fehlt in WS2ArenaEvents.h")
+            return fallback
+        return int(match.group(1))
+
+    shares: dict[str, int] = {}
+    for pattern in ("Swarm", "Ranged", "Heavy", "Elite"):
+        match = re.search(rf"PatternSharePermille{pattern}\s*=\s*(\d+)\s*;", header_source)
+        if not match:
+            errors.append(f"Wellenmuster: PatternSharePermille{pattern} fehlt in WS2ArenaEvents.h")
+            shares[pattern] = 0
+        else:
+            shares[pattern] = int(match.group(1))
+    min_types = read_int("PatternMinAvailableTypes", 2)
+    first_wave = read_int("PatternFirstWave", 2)
+    opening_last_wave = read_int("PatternOpeningLastWave", 3)
+    regular_first_wave = read_int("PatternRegularFirstWave", 7)
+    opening_min_types = read_int("PatternOpeningMinAvailableTypes", 1)
+    heavy_opening_share = read_int("PatternSharePermilleHeavyOpening", shares.get("Heavy", 400))
+    ranged_opening_share = read_int(
+        "PatternSharePermilleRangedOpening", shares.get("Ranged", 520))
+    return {
+        "classes": classes,
+        "shares": shares,
+        "min_types": min_types,
+        "first_wave": first_wave,
+        "opening_last_wave": opening_last_wave,
+        "regular_first_wave": regular_first_wave,
+        "opening_min_types": opening_min_types,
+        "heavy_opening_share": heavy_opening_share,
+        "ranged_opening_share": ranged_opening_share,
+    }
+
+
+def is_opening_pattern_wave(wave: int, contract: dict) -> bool:
+    # WS2ArenaEvents::IsOpeningPatternWave: waves 2-3 (Heavy/Ranged only).
+    return contract["first_wave"] <= wave <= contract["opening_last_wave"]
+
+
+def is_pattern_wave(wave: int, contract: dict) -> bool:
+    # WS2ArenaEvents::IsPatternWave: opening waves 2-3 plus odd waves from 7 on.
+    return is_opening_pattern_wave(wave, contract) or (
+        wave >= contract["regular_first_wave"] and wave % 2 == 1)
+
+
+def simulate_pattern_rosters(enemy_defs: list[dict], boss_waves: set[int], roster: dict,
+                             arena_id: str, event_seed: int, contract: dict
+                             ) -> tuple[dict[int, list[str]], dict[int, list[str]], dict[int, list[tuple[str, int]]], dict[int, dict]]:
+    """Mirror StartWave/PreviewWave + BuildSpawnQueue with arena events/patterns.
+
+    Same FWaveRng(1984) stream and one RNG call per pick as the runtime, so
+    Mixed/boss waves reproduce simulate_rosters() bit for bit. Pattern waves use
+    the class predicates and per-mille class-share quota parsed from
+    WS2ArenaEvents.h; EliteAlarm adds its authored pack after the pick loop.
+    """
+    rng = FWaveRng(1984)
+    rosters: dict[int, list[str]] = {}
+    pick_rosters: dict[int, list[str]] = {}
+    groups: dict[int, list[tuple[str, int]]] = {}
+    info: dict[int, dict] = {}
+    classes = contract["classes"]
+    shares = contract["shares"]
+    min_types = contract["min_types"]
+    opening_min_types = contract["opening_min_types"]
+    by_id = {enemy["id"]: enemy for enemy in enemy_defs}
+    for wave in range(1, 21):
+        count = spawn_picks(wave, wave in boss_waves, roster)
+        pool = [enemy for enemy in enemy_defs
+                if int(enemy.get("minW", 1)) <= wave and "shardling" not in enemy["id"]]
+        mask = 0
+        event = 0
+        pattern = "Mixed"
+        if wave not in boss_waves:
+            event = pattern_event_for_wave(wave, event_seed, arena_id)
+            if is_pattern_wave(wave, contract):
+                opening = is_opening_pattern_wave(wave, contract)
+                for name in ("Swarm", "Ranged", "Heavy", "Elite"):
+                    if opening and name not in ("Heavy", "Ranged"):
+                        continue
+                    available = sum(1 for enemy in pool if enemy["id"] in classes[name])
+                    required = opening_min_types if opening else min_types
+                    if available >= required:
+                        mask |= PATTERN_BITS[name]
+                wanted = PATTERN_NAMES[1 + (arena_mix_hash(arena_id, event_seed, wave, 0x85EBCA6B) % 4)]
+                if mask & PATTERN_BITS[wanted]:
+                    pattern = wanted
+        opening = is_opening_pattern_wave(wave, contract)
+        share = shares.get(pattern, 0) if pattern != "Mixed" else 0
+        if opening and pattern == "Heavy":
+            share = contract["heavy_opening_share"]
+        elif opening and pattern == "Ranged":
+            share = contract["ranged_opening_share"]
+        class_ids = classes.get(pattern, set())
+        class_entries = 0
+        total_entries = 0
+        queue: list[str] = []
+        picks: list[str] = []
+        wave_groups: list[tuple[str, int]] = []
+        for _ in range(count):
+            class_pick = share > 0 and class_entries * 1000 < share * total_entries
+            candidates = [enemy for enemy in pool
+                          if not class_pick or enemy["id"] in class_ids]
+            total = f32(0.0)
+            for enemy in candidates:
+                total = f32(total + f32(max(0.1, float(enemy.get("w", 20)))))
+            roll = rng.range(0.0, total)
+            chosen = candidates[-1] if candidates else pool[-1]
+            for enemy in candidates:
+                roll = f32(roll - f32(max(0.1, float(enemy.get("w", 20)))))
+                if roll <= 0.0:
+                    chosen = enemy
+                    break
+            pack = max(1, int(chosen["pack"]))
+            picks.extend([chosen["id"]] * pack)
+            queue.extend([chosen["id"]] * pack)
+            wave_groups.append((chosen["id"], pack))
+            total_entries += pack
+            if pattern != "Mixed" and chosen["id"] in class_ids:
+                class_entries += pack
+        pick_rosters[wave] = picks
+        if event == 1:
+            for elite_id in ("elite", "shielded", "shielded"):
+                if elite_id in by_id:
+                    queue.append(elite_id)
+        rosters[wave] = queue
+        groups[wave] = wave_groups
+        info[wave] = {
+            "event": event,
+            "pattern": pattern,
+            "mask": mask,
+            "class_entries": (sum(1 for enemy_id in queue if enemy_id in class_ids)
+                              if pattern != "Mixed" else 0),
+            "total": len(queue),
+            "share": share,
+        }
+    return rosters, pick_rosters, groups, info
 
 
 def parse_float_const(source: str, name: str) -> float | None:
@@ -1056,6 +1248,9 @@ def main() -> int:
     warnings: list[str] = []
     cadence_source = CADENCE.read_text(encoding="utf-8")
     roster_config = read_roster_config(cadence_source, errors)
+    arena_events_source = ARENA_EVENTS_H.read_text(encoding="utf-8")
+    stageone_feel_source = STAGE_ONE_FEEL_H.read_text(encoding="utf-8")
+    pattern_contract = read_pattern_contract(arena_events_source, errors)
 
     # 1. The damage curve must grow and keep wave 1 an introduction.
     scales = {wave: curve.damage(wave) for wave in range(1, 21)}
@@ -1580,6 +1775,161 @@ def main() -> int:
         errors.append(f"horde pass peak wave ranged share did not halve: "
                       f"{previous_max_share:.1%} -> {current_max_share:.1%}")
 
+    # 10c. Wellenmuster: class-share quotas in the real spawn queue. The
+    #      simulation mirrors StartWave/PreviewWave + BuildSpawnQueue with the
+    #      class predicates and per-mille targets parsed from WS2ArenaEvents.h.
+    #      Mixed and boss waves must stay bit-identical to the base roster; every
+    #      announced pattern must carry its class in the queue (FERNKAMPF a
+    #      clear majority, Swarm a majority, Heavy/Elite clearly in class, Elite a
+    #      large class share well above baseline) while the rest of the roster
+    #      and the type variety stay in the wave. All arenas run with the
+    #      standard event seed 0; extra seeds cover Daily/Endless schedules.
+    if "PatternWeightMultiplier" in arena_events_source or "PatternWeightMultiplier" in director_source:
+        errors.append("Wellenmuster: feste Gewichtsmultiplikatoren sind noch vorhanden")
+    debug_token = "ws2" + "debug"
+    if debug_token in director_source.lower():
+        errors.append("Wellenmuster: Debug-Schalter stehen noch in WS2WaveDirector.cpp")
+    ranged_class = pattern_contract["classes"].get("Ranged", set())
+    if ranged_class != DIRECT_RANGED:
+        errors.append("Wellenmuster: Ranged-Klasse weicht von DIRECT_RANGED ab: "
+                      + ", ".join(sorted(ranged_class ^ DIRECT_RANGED)))
+    if "weaver" in ranged_class:
+        errors.append("Wellenmuster: weaver zaehlt noch zur Fernkampfklasse")
+    for fragment, label in (
+        ("PatternAvailabilityMaskForWave", "Verfuegbarkeitsmaske"),
+        ("PatternAvailabilityMaskForWave(InWave)", "Maskierung in PreviewWave"),
+        ("IsPatternWave(Wave)", "Wellenplan der Musterwellen in StartWave"),
+        ("IsPatternWave(InWave)", "Wellenplan der Musterwellen in PreviewWave"),
+        ("IsPatternClassEnemy(ActiveWavePattern", "Klassenpruefung im Spawn-Pfad"),
+        ("PatternSharePermilleForWave(ActiveWavePattern, Wave)", "Klassenanteil im Spawn-Pfad"),
+        ("WS2ArenaEvents::PatternOpeningMinAvailableTypes", "Oeffnungs-Verfuegbarkeit"),
+        ("PatternForWave(Wave, EventSeed, StartWaveArenaId, ActivePatternMask)",
+         "Musteraufloesung mit Maske in StartWave"),
+        ("ARENA PATTERN wave=%d pattern=%s", "Trace-Zeile ARENA PATTERN"),
+    ):
+        if fragment not in director_source:
+            errors.append(f"Wellenmuster: {label} fehlt in WS2WaveDirector.cpp")
+    if "PatternSummary(Preview.Pattern)" not in stageone_feel_source:
+        errors.append("Wellenmuster: PreviewDetail nutzt nicht WS2ArenaEvents::PatternSummary")
+    if "Gemischte Welle" in stageone_feel_source:
+        errors.append("Wellenmuster: PreviewDetail enthaelt noch den festen Gemischt-Text")
+    try:
+        arena_payload = json.loads(ARENAS_JSON.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"Wellenmuster: arenas.json nicht lesbar ({exc})")
+        arena_payload = []
+    pattern_arenas = sorted({item["id"] for item in arena_payload
+                             if isinstance(item, dict) and "id" in item})
+    if "kurpark" not in pattern_arenas:
+        pattern_arenas = sorted(set(pattern_arenas) | {"kurpark"})
+    pattern_seeds = (0, 7, 1984)
+    pattern_rows: list[dict] = []
+    pattern_stats: dict[str, dict] = {
+        name: {"count": 0, "min": 1.0, "max": 0.0, "sum": 0.0, "min_row": None}
+        for name in ("Swarm", "Ranged", "Heavy", "Elite")
+    }
+    pattern_mixed_checked = 0
+    for arena_id in pattern_arenas:
+        for event_seed in pattern_seeds:
+            pat_rosters, pat_picks, _, pat_info = simulate_pattern_rosters(
+                enemy_defs, boss_waves, roster_config, arena_id, event_seed, pattern_contract)
+            for wave in range(1, 21):
+                row_info = pat_info[wave]
+                pattern = row_info["pattern"]
+                queue = pat_rosters[wave]
+                baseline_queue = current_rosters[wave]
+                if pattern != "Mixed":
+                    if row_info["event"] != 0 and not is_opening_pattern_wave(wave, pattern_contract):
+                        errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave}: "
+                                      "Musterwelle traegt zusaetzlich ein Arena-Ereignis")
+                    if not is_pattern_wave(wave, pattern_contract):
+                        errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave}: "
+                                      "Muster auf einer Ereignis-/Boss-/Startwelle")
+                if pattern == "Mixed":
+                    pattern_mixed_checked += 1
+                    if pat_picks[wave] != baseline_queue:
+                        errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave}: "
+                                      "gemischte Welle weicht von der Basis-Queue ab")
+                    continue
+                total = len(queue)
+                class_entries = row_info["class_entries"]
+                share = class_entries / total if total else 0.0
+                class_ids = pattern_contract["classes"][pattern]
+                available_class_types = sum(
+                    1 for enemy in enemy_defs
+                    if int(enemy.get("minW", 1)) <= wave and "shardling" not in enemy["id"]
+                    and enemy["id"] in class_ids)
+                class_types = len({enemy_id for enemy_id in queue if enemy_id in class_ids})
+                distinct_types = len(set(queue))
+                baseline_types = len(set(baseline_queue))
+                baseline_class_entries = sum(1 for enemy_id in baseline_queue if enemy_id in class_ids)
+                baseline_share = (baseline_class_entries / len(baseline_queue)
+                                  if baseline_queue else 0.0)
+                minimum_share = {"Swarm": 0.50, "Ranged": 0.50, "Heavy": 0.38}.get(pattern, 0.0)
+                if pattern != "Elite" and share < minimum_share:
+                    errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                  f"({pattern}): Klassenanteil {share:.1%} unter "
+                                  f"{minimum_share:.0%}")
+                if pattern == "Elite":
+                    if share < 0.18:
+                        errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                      f"(Elite): Klassenanteil {share:.1%} unter 18 %")
+                    if baseline_share <= 0.0 or share < baseline_share * 1.20:
+                        errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                      f"(Elite): Anteil {share:.1%} nur {share / max(baseline_share, 1e-9):.1f}x "
+                                      f"der Basis {baseline_share:.1%}")
+                if pattern in ("Swarm", "Ranged", "Heavy"):
+                    # Swarm is the broadest baseline class; a 40 % Heavy target can
+                    # leave Swarm larger in total, so Heavy only has to stay ahead
+                    # of Ranged and Elite. Ranged and Swarm must beat every class.
+                    rival_names = (("Ranged", "Elite") if pattern == "Heavy"
+                                   else ("Swarm", "Ranged", "Heavy", "Elite"))
+                    rival = max(
+                        (sum(1 for enemy_id in queue
+                             if enemy_id in pattern_contract["classes"][other_name]) / total
+                         for other_name in rival_names if other_name != pattern),
+                        default=0.0)
+                    if rival > share + 1e-9:
+                        errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                      f"({pattern}): andere Klasse ({rival:.1%}) groesser als {share:.1%}")
+                if class_types < min(2, available_class_types):
+                    errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                  f"({pattern}): nur {class_types} Klassentypen in der Queue")
+                if distinct_types < max(3, int(baseline_types * 0.75)):
+                    errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                  f"({pattern}): Gegnervielfalt {distinct_types} Typen gegenueber "
+                                  f"Basis {baseline_types}")
+                if total - class_entries <= 0:
+                    errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                  f"({pattern}): keine Gegner ausserhalb der Musterklasse")
+                if pattern == "Ranged":
+                    ranged_entries, _ = share_counts(queue)
+                    if ranged_entries != class_entries:
+                        errors.append(f"Wellenmuster {arena_id} Seed {event_seed} Welle {wave} "
+                                      f"(Ranged): Trace-Zaehlung {ranged_entries} != "
+                                      f"Klasseneintraege {class_entries}")
+                row = {
+                    "arena": arena_id, "seed": event_seed, "wave": wave,
+                    "event": PATTERN_EVENT_NAMES[row_info["event"]], "pattern": pattern,
+                    "total": total, "class_entries": class_entries, "share": share,
+                    "class_types": class_types, "types": distinct_types,
+                    "baseline_types": baseline_types, "baseline_share": baseline_share,
+                }
+                pattern_rows.append(row)
+                stats = pattern_stats[pattern]
+                stats["count"] += 1
+                stats["sum"] += share
+                if share < stats["min"]:
+                    stats["min"] = share
+                    stats["min_row"] = row
+                if share > stats["max"]:
+                    stats["max"] = share
+    for name, stats in pattern_stats.items():
+        if stats["count"] == 0:
+            errors.append(f"Wellenmuster: keine {name}-Welle in der Simulation")
+    if pattern_mixed_checked == 0:
+        errors.append("Wellenmuster: keine gemischte Welle in der Simulation")
+
     # 11. TTK progression, no late outlier, early wave guard (pistol = standard weapon).
     current_tiers = pistol_tiers_from_json()
     baseline_tiers = {tier: {"damage": damage, "cooldown": cooldown, "pellets": 1}
@@ -1862,6 +2212,73 @@ def main() -> int:
                  "Pack stimmt mit der Tabelle ueberein. Laufzeit liest `Def.Pack` direkt, ohne "
                  "ID-Sonderfall und ohne Zufallspack.")
     lines.append("")
+    lines.append("## Wellenmuster: Klassenanteile in der echten Spawn-Queue")
+    lines.append("")
+    lines.append("Spiegel von `StartWave`/`PreviewWave` + `BuildSpawnQueue`: Picks mit "
+                 "`FWaveRng(1984)` und je einem RNG-Aufruf pro Pick wie zur Laufzeit, "
+                 "Ereignis-Seeds " + ", ".join(str(seed) for seed in pattern_seeds)
+                 + ", Arenen " + ", ".join(f"`{arena}`" for arena in pattern_arenas)
+                 + ". Klassenpraedikate, Wellenplan und Zielanteile werden aus "
+                 "`WS2ArenaEvents.h` gelesen. Gerade Wellen tragen Arena-Ereignisse. "
+                 f"Oeffnungswellen {pattern_contract['first_wave']}-{pattern_contract['opening_last_wave']} "
+                 "tragen Muster nur fuer PANZER/FERNKAMPF (mind. "
+                 f"{pattern_contract['opening_min_types']} freigeschalteter Typ); Welle 4 bleibt gemischt. "
+                 f"Ungerade Wellen ab Welle {pattern_contract['regular_first_wave']} tragen alle Klassen "
+                 f"(mind. {pattern_contract['min_types']} Typen). Nur die Oeffnungswelle 2 kann "
+                 "zusaetzlich ein Arena-Ereignis tragen; ab Welle 7 tragen Musterwellen kein Ereignis. "
+                 "`EliteAlarm` ergaenzt sein Pack wie im Code.")
+    lines.append("")
+    lines.append(f"- Gemischte, Ereignis- und Bosswellen: {pattern_mixed_checked} Faelle geprueft, "
+                 "alle bitgleich zur Basis-Queue (gleiche Picks, gleiche Packs, gleicher RNG-Stand); "
+                 "Wellen 1 und 4 bleiben unveraendert.")
+    lines.append("- Verfuegbarkeit: auf den Oeffnungswellen "
+                 f"{pattern_contract['first_wave']}-{pattern_contract['opening_last_wave']} werden nur "
+                 "PANZER/FERNKAMPF angekuendigt, sobald mindestens "
+                 f"{pattern_contract['opening_min_types']} Typ der Klasse freigeschaltet ist; ab Welle "
+                 f"{pattern_contract['regular_first_wave']} braucht jede Klasse mindestens "
+                 f"{pattern_contract['min_types']} freigeschaltete Typen. Sonst bleibt die Welle `GEMISCHT`.")
+    lines.append(f"- Zielanteile: SCHWARM {pattern_contract['shares'].get('Swarm', 0)}‰, "
+                 f"FERNKAMPF {pattern_contract['shares'].get('Ranged', 0)}‰ "
+                 f"(Oeffnung W3 kalibriert auf {pattern_contract['ranged_opening_share']}‰), "
+                 f"PANZER {pattern_contract['shares'].get('Heavy', 0)}‰ "
+                 f"(Oeffnung W2 kalibriert auf {pattern_contract['heavy_opening_share']}‰), "
+                 f"ELITE {pattern_contract['shares'].get('Elite', 0)}‰.")
+    lines.append("")
+    lines.append("| Muster | Faelle | Min-Anteil | Ø-Anteil | Max-Anteil | Ziel (‰) |")
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+    for name in ("Swarm", "Ranged", "Heavy", "Elite"):
+        stats = pattern_stats[name]
+        if stats["count"]:
+            lines.append(f"| {name} | {stats['count']} | {stats['min']:.1%} | "
+                         f"{stats['sum'] / stats['count']:.1%} | {stats['max']:.1%} | "
+                         f"{pattern_contract['shares'].get(name, 0)} |")
+        else:
+            lines.append(f"| {name} | 0 | - | - | - | {pattern_contract['shares'].get(name, 0)} |")
+    lines.append("")
+    lines.append("Kleinste beobachtete Anteile:")
+    lines.append("")
+    for name in ("Swarm", "Ranged", "Heavy", "Elite"):
+        row = pattern_stats[name]["min_row"]
+        if row:
+            lines.append(f"- {name}: {row['share']:.1%} ({row['class_entries']}/{row['total']}) "
+                         f"in `{row['arena']}` Welle {row['wave']} (Seed {row['seed']}, "
+                         f"Ereignis {row['event']}); {row['types']} Gegnertypen in der Queue, "
+                         f"davon {row['class_types']} Klassentypen; Basis {row['baseline_types']} Typen.")
+    lines.append("")
+    lines.append("FERNKAMPF-Wellen (Standard-Seed 0, alle Arenen):")
+    lines.append("")
+    lines.append("| Arena | Welle | Ereignis | Einträge | Fernkämpfer | Anteil | Typen |")
+    lines.append("| --- | ---: | --- | ---: | ---: | ---: | ---: |")
+    for row in pattern_rows:
+        if row["seed"] == 0 and row["pattern"] == "Ranged":
+            lines.append(f"| `{row['arena']}` | {row['wave']} | {row['event']} | {row['total']} | "
+                         f"{row['class_entries']} | {row['share']:.1%} | {row['types']} |")
+    lines.append("")
+    lines.append("Laufzeitbeleg: dieselben Werte stehen nach dem Lauf als additive Trace-Zeile "
+                 "`ARENA PATTERN wave=... pattern=... sharePermille=... classEntries=... total=... mask=...` "
+                 "und in `COMBAT ROSTER wave=... ranged=... total=...` im Kampagnen-Trace; "
+                 "die Spawn-Queue ist die echte Queue aus `BuildSpawnQueue`.")
+    lines.append("")
     lines.append("## Hordenpuls: echte Spawn-Reihenfolge und Pulsregeln je normaler Welle")
     lines.append("")
     if pulse_config is None or not pulse_rows:
@@ -2089,7 +2506,12 @@ def main() -> int:
                      "bei 20 % verworfenen Erstversuchen vollständig mit vollem, größerem Nahkampfblock, "
                      "in Wellen 16-19 bleibt der letzte Schub auch bei reiner Beat-Drosselung und bei "
                      "20 % Unsafe-Fehlern je Versuch über mehrere Seeds vollständig innerhalb der "
-                     "Wellenzeit, und die Dienstpistole bleibt mit "
+                     "Wellenzeit, die Musterwellen treffen ihre angekuendigten Klassenanteile "
+                     "an der echten Spawn-Queue (Oeffnungswellen 2-3 nur PANZER/FERNKAMPF mit mind. "
+                     "1 Typ, Welle 4 gemischt, ungerade Wellen ab Welle 7 alle Klassen mit mind. 2 Typen, "
+                     "FERNKAMPF mindestens 50 % Fernkaempfer, Schwarm Mehrheit, Panzer/Elite klar in Klasse, "
+                     "Elite ueber Basis, gemischte Wellen bitgleich), "
+                     "und die Dienstpistole bleibt mit "
                      f"{MAX_TTK_OUTLIER:.0f} s/{WAVE_TIER_TTK_MAX:.0f} s ohne TTK-Ausreißer.")
     lines.append("")
     lines.append("Grenzen: berechnete Werte und Quelltext-/Datenpruefung, kein Auto-Zielen, "

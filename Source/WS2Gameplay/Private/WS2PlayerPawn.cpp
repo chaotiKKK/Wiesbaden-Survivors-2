@@ -4,6 +4,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
@@ -29,6 +30,9 @@
 #include "WS2Crowd.h"
 #include "WS2GameMode.h"
 #include "WS2EvadeFeel.h"
+#include "WS2FlowFeel.h"
+#include "WS2GroundBars.h"
+#include "WS2InterfaceStyle.h"
 #include "WS2StageOneFeel.h"
 #include "WS2Haptics.h"
 #include "WS2PlayerController.h"
@@ -202,6 +206,7 @@ void AWS2PlayerPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AWS2PlayerPawn, bDown);
 	DOREPLIFETIME(AWS2PlayerPawn, FlowStage);
 	DOREPLIFETIME(AWS2PlayerPawn, FlowProgress);
+	DOREPLIFETIME(AWS2PlayerPawn, FlowChainKills);
 	DOREPLIFETIME(AWS2PlayerPawn, DeathSourceName);
 	DOREPLIFETIME(AWS2PlayerPawn, DeathAttackName);
 	DOREPLIFETIME(AWS2PlayerPawn, DeathDamage);
@@ -450,6 +455,20 @@ void AWS2PlayerPawn::RefreshWeaponLoadout()
 				*Hero->Synergy.Description)
 			: FString::Printf(TEXT("Heldenbonus aktiv · %s"), *Hero->Synergy.Description);
 	}
+}
+
+FString AWS2PlayerPawn::GetFusionRecipeIdForSlot(int32 Slot) const
+{
+	const UWS2WeaponComponent* Equipped = Weapons.IsValidIndex(Slot) ? Weapons[Slot] : nullptr;
+	if (!Equipped || Equipped->GetWeaponId().IsEmpty())
+	{
+		return FString();
+	}
+	if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Equipped->GetWeaponId(), Equipped->GetFusionDonors()))
+	{
+		return Recipe->Id;
+	}
+	return FString();
 }
 
 FWS2ShopWeaponSlot AWS2PlayerPawn::DescribeShopWeaponSlot(int32 Slot) const
@@ -754,6 +773,11 @@ FWS2SecondaryWeaponHud AWS2PlayerPawn::GetSecondaryWeaponHud() const
 		Result.Name = Equipped->GetDisplayName();
 		Result.Id = FName(*Equipped->GetWeaponId());
 		Result.Tier = Equipped->GetTier();
+		if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Equipped->GetWeaponId(), Equipped->GetFusionDonors()))
+		{
+			Result.FusionRecipeId = FName(*Recipe->Id);
+			Result.FusionName = Recipe->Name;
+		}
 		Result.CooldownLeft = FMath::Max(0.f, Equipped->GetCheckpointCooldown());
 		Result.CooldownLength = FMath::Max(0.04f, Equipped->GetAttackInterval());
 		Result.bReady = Result.CooldownLeft <= KINDA_SMALL_NUMBER;
@@ -765,6 +789,24 @@ FWS2SecondaryWeaponHud AWS2PlayerPawn::GetSecondaryWeaponHud() const
 		return Result;
 	}
 	return FWS2SecondaryWeaponHud();
+}
+
+int32 AWS2PlayerPawn::GetPrimaryWeaponTier() const
+{
+	return Weapon && !Weapon->GetWeaponId().IsEmpty() ? Weapon->GetTier() : INDEX_NONE;
+}
+
+FString AWS2PlayerPawn::GetPrimaryFusionName() const
+{
+	if (!Weapon || Weapon->GetWeaponId().IsEmpty())
+	{
+		return FString();
+	}
+	if (const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::MatchRecipe(Weapon->GetWeaponId(), Weapon->GetFusionDonors()))
+	{
+		return Recipe->Name;
+	}
+	return FString();
 }
 
 void AWS2PlayerPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -872,6 +914,7 @@ void AWS2PlayerPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	bMovedDuringLastStep = false;
 	UpdateFlowLight(DeltaSeconds);
+	UpdateFlowAura(DeltaSeconds);
 
 	// The controller can pause while this frame's actor ticks are already queued.
 	if (GetWorld()->IsPaused())
@@ -1575,6 +1618,10 @@ void AWS2PlayerPawn::RegisterFlowKill(bool bElite, bool bBoss)
 		MulticastPlaySfx(static_cast<uint8>(bZugabeReady ? WS2Audio::ESfx::ZugabeReady : WS2Audio::ESfx::FlowStageUp), GetActorLocation());
 		if (bZugabeReady)
 		{
+			if (AWS2GameMode* OwnerMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+			{
+				OwnerMode->ShowCoopSignal(WS2CoopSignals::EKind::ZugabeReady, this);
+			}
 			if (AWS2PlayerController* PC = Cast<AWS2PlayerController>(GetController()))
 			{
 				PC->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::FlowReady));
@@ -1649,6 +1696,90 @@ void AWS2PlayerPawn::UpdateFlowLight(float DeltaSeconds)
 	}
 	FlowLight->SetLightColor(TargetColor);
 	FlowLight->SetIntensity(TargetIntensity);
+}
+
+void AWS2PlayerPawn::EnsureFlowAuraMeshes()
+{
+	if (FlowAuraOutline && FlowAuraAccent)
+	{
+		return;
+	}
+	USceneComponent* SceneRoot = GetRootComponent();
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M_WS2Color.M_WS2Color"));
+	if (!SceneRoot || !Cube || !Base)
+	{
+		return;
+	}
+	const WS2FlowFeel::FAuraStyle& Style = WS2FlowFeel::AuraStyle(1);
+	FlowAuraOutline = WS2GroundBars::CreateMesh(*this, SceneRoot, Cube, Base, TEXT("FlowAuraOutline"), Style.OutlineColor);
+	FlowAuraAccent = WS2GroundBars::CreateMesh(*this, SceneRoot, Cube, Base, TEXT("FlowAuraAccent"), Style.Accent);
+	FlowAuraPaint = Cast<UMaterialInstanceDynamic>(FlowAuraAccent ? FlowAuraAccent->GetMaterial(0) : nullptr);
+	FlowAuraOutlinePaint = Cast<UMaterialInstanceDynamic>(FlowAuraOutline ? FlowAuraOutline->GetMaterial(0) : nullptr);
+}
+
+void AWS2PlayerPawn::UpdateFlowAura(float DeltaSeconds)
+{
+	const UWorld* World = GetWorld();
+	const AWS2GameState* NetState = World ? World->GetGameState<AWS2GameState>() : nullptr;
+	const bool bCombat = !bDown && NetState && NetState->bRunStarted && NetState->bWaveActive
+		&& !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
+	const bool bDedicated = World && World->GetNetMode() == NM_DedicatedServer;
+	const WS2FlowFeel::FAuraStyle& Style = WS2FlowFeel::AuraStyle(bCombat ? FlowStage : 0);
+	if (bDedicated || !World || !Style.bVisible)
+	{
+		if (FlowAuraStage != 0 || (FlowAuraAccent && FlowAuraAccent->GetInstanceCount() > 0))
+		{
+			if (FlowAuraAccent) { FlowAuraAccent->ClearInstances(); }
+			if (FlowAuraOutline) { FlowAuraOutline->ClearInstances(); }
+			FlowAuraStage = 0;
+		}
+		return;
+	}
+	EnsureFlowAuraMeshes();
+	if (!FlowAuraOutline || !FlowAuraAccent || !FlowAuraPaint || !FlowAuraOutlinePaint)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const bool bReduceFlash = WS2InterfaceStyle::ReduceFlashEnabled();
+	const float Pulse = WS2FlowFeel::AuraPulse(Now, FlowStage, bReduceFlash);
+	if (FlowAuraStage != FlowStage)
+	{
+		FlowAuraPaint->SetVectorParameterValue(TEXT("Color"), Style.Accent);
+		FlowAuraOutlinePaint->SetVectorParameterValue(TEXT("Color"), Style.OutlineColor);
+		FlowAuraStage = FlowStage;
+	}
+	const FVector Location = GetActorLocation();
+	const double GroundZ = Style.GroundZ;
+	FlowAuraOutline->SetWorldLocationAndRotation(FVector(Location.X, Location.Y, GroundZ), FRotator::ZeroRotator);
+	FlowAuraAccent->SetWorldLocationAndRotation(FVector(Location.X, Location.Y, GroundZ), FRotator::ZeroRotator);
+	TArray<FTransform> OutlineTransforms;
+	OutlineTransforms.Reserve(64);
+	TArray<FTransform> AccentTransforms;
+	AccentTransforms.Reserve(64);
+	WS2GroundBars::FBarSink Sink{ OutlineTransforms, AccentTransforms, Style.OutlineExtraWidth, Style.OutlineZDrop, Style.SegmentOverlap };
+	const double AuraRadius = static_cast<double>(Style.Radius) * Pulse;
+	const double Rotation = Now * Style.RotationSpeed;
+	const int32 ArcCount = FMath::Max(1, Style.ArcCount);
+	const double Span = 2.0 * PI / ArcCount;
+	const double Gap = Style.ArcGapRadians;
+	for (int32 Arc = 0; Arc < ArcCount; ++Arc)
+	{
+		const double Start = Rotation + Arc * Span + Gap * 0.5;
+		WS2GroundBars::AddArc(Sink, FVector2D::ZeroVector, AuraRadius, Start, Start + Span - Gap,
+			Style.BarWidth, 0.0, Style.BarHeight, Style.SegmentsPerArc);
+	}
+	for (int32 Pip = 0; Pip < Style.CrownPips; ++Pip)
+	{
+		const double Angle = Rotation + Pip * (2.0 * PI / FMath::Max(1, Style.CrownPips)) + Style.PipAngleOffsetRadians;
+		WS2GroundBars::AddBar(Sink,
+			WS2GroundBars::Polar(FVector2D::ZeroVector, AuraRadius + Style.PipInnerOffset, Angle),
+			WS2GroundBars::Polar(FVector2D::ZeroVector, AuraRadius + Style.PipOuterOffset, Angle),
+			Style.PipWidth, Style.PipZ, Style.PipHeight);
+	}
+	WS2GroundBars::FlushMesh(FlowAuraOutline, OutlineTransforms);
+	WS2GroundBars::FlushMesh(FlowAuraAccent, AccentTransforms);
 }
 
 double AWS2PlayerPawn::GetTotalDamageTaken() const

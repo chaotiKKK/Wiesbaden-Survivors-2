@@ -210,7 +210,8 @@ namespace WS2::Progression
 			Offer.Kind = TEXT("stat");
 			Offer.Id = Stat->Id;
 			Offer.Label = Stat->Name;
-			Offer.Amount = PickAmount(Stat->OfferAmount, PriorPicks(Stat->Id));
+			Offer.PriorPicks = PriorPicks(Stat->Id);
+			Offer.Amount = PickAmount(Stat->OfferAmount, Offer.PriorPicks);
 			Offer.Cost = 0;
 			Offer.bAvailable = Offer.Amount > 0.01f;
 			Offer.Effect = Stat->OfferEffect.Replace(TEXT("{amount}"), *FormatAmount(Offer.Amount));

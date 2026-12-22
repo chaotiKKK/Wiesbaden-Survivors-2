@@ -1,0 +1,58 @@
+[2026-12-22 21:54:04 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:54:08 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:54:08 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-22 21:54:11 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-22 21:54:13 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.000 chain=4 source=kill
+[2026-12-22 21:54:19 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=2 progress=0.000 chain=9 source=kill
+[2026-12-22 21:54:37 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:54:37 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-22 21:54:37 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-22 21:54:37 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.000 chain=4 source=kill
+[2026-12-22 21:54:37 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE STATE step=flow1 pawnStage=1 progress=0.00 buffLeft=2.50
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE TEXT tag=stageone_flow_stage1 found=1 text="FLOW · STUFE 1/3" pos=(40.0,119.0) size=(348.0,23.0) desired=(140.0,23.0) viewport=1920x1080 inside=1 fits=1
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_stage1 pass=1 detail="FLOW · STUFE 1/3"
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE TEXT tag=stageone_flow_callout1 found=1 text="IM FLUSS · STUFE 1/3" pos=(861.5,20.0) size=(200.0,27.0) desired=(200.0,27.0) viewport=1920x1080 inside=1 fits=1
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE TEXT tag=stageone_flow_callout1_sub found=1 text="Kette 4 · noch 11 bis ZUGABE" pos=(861.5,47.0) size=(200.0,22.0) desired=(192.0,22.0) viewport=1920x1080 inside=1 fits=1
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_callout1 pass=1 detail="IM FLUSS · STUFE 1/3"
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_callout1_sub pass=1 detail="Kette 4 · noch 11 bis ZUGABE"
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=2 progress=0.000 chain=9 source=kill
+[2026-12-22 21:54:38 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE STATE step=flow2 pawnStage=2 progress=0.00 buffLeft=2.44
+[2026-12-22 21:54:39 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE TEXT tag=stageone_flow_stage2 found=1 text="FLOW · STUFE 2/3" pos=(40.0,119.0) size=(348.0,23.0) desired=(142.0,23.0) viewport=1920x1080 inside=1 fits=1
+[2026-12-22 21:54:39 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_stage2 pass=1 detail="FLOW · STUFE 2/3"
+[2026-12-22 21:54:39 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE TEXT tag=stageone_flow_callout2 found=1 text="IM FLUSS · STUFE 2/3" pos=(860.0,20.0) size=(203.0,27.0) desired=(203.0,27.0) viewport=1920x1080 inside=1 fits=1
+[2026-12-22 21:54:39 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE TEXT tag=stageone_flow_callout2_sub found=1 text="Kette 9 · noch 6 bis ZUGABE" pos=(860.0,47.0) size=(203.0,22.0) desired=(189.0,22.0) viewport=1920x1080 inside=1 fits=1
+[2026-12-22 21:54:39 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_callout2 pass=1 detail="IM FLUSS · STUFE 2/3"
+[2026-12-22 21:54:39 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_callout2_sub pass=1 detail="Kette 9 · noch 6 bis ZUGABE"
+[2026-12-22 21:54:40 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=3 progress=1.000 chain=15 source=kill
+[2026-12-22 21:54:40 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE STATE step=flow3 pawnStage=3 progress=1.00 buffLeft=2.39
+[2026-12-22 21:54:40 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_callout3_hidden pass=1 detail=""
+[2026-12-22 21:54:40 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE TEXT tag=stageone_flow_zugabe found=1 text="FLOW · ZUGABE BEREIT" pos=(40.0,119.0) size=(348.0,23.0) desired=(186.0,23.0) viewport=1920x1080 inside=1 fits=1
+[2026-12-22 21:54:40 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGEONE CHECK name=flow_zugabe pass=1 detail="FLOW · ZUGABE BEREIT"
+[2026-12-22 21:54:45 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:54:45 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-22 21:54:46 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-22 21:54:47 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.000 chain=4 source=kill
+[2026-12-22 21:54:49 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=2 progress=0.000 chain=9 source=kill
+[2026-12-22 21:54:54 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=3 progress=1.000 chain=15 source=kill
+[2026-12-22 21:55:04 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:55:05 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-22 21:55:06 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-22 21:55:07 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.400 chain=6 source=kill
+[2026-12-22 21:55:07 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=2 progress=0.000 chain=9 source=kill
+[2026-12-22 21:55:45 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:55:47 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-22 21:55:47 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-22 21:55:48 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.000 chain=4 source=kill
+[2026-12-22 21:55:52 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:55:52 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-22 21:55:53 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-22 21:55:54 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.000 chain=4 source=kill
+[2026-12-22 21:55:57 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=2 progress=0.000 chain=9 source=kill
+[2026-12-22 21:55:59 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=3 progress=1.000 chain=17 source=kill
+[2026-12-22 21:56:32 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.250 chain=1 source=kill
+[2026-12-22 21:56:33 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.500 chain=2 source=kill
+[2026-12-22 21:56:33 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=0 progress=0.750 chain=3 source=kill
+[2026-12-22 21:56:34 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=1 progress=0.000 chain=4 source=kill
+[2026-12-22 21:56:36 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=2 progress=0.000 chain=9 source=kill
+[2026-12-22 21:56:41 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] FLOW stage=3 progress=1.000 chain=15 source=kill
+[2026-12-22 21:57:29 pid=15444 pkg=../../../../../WS2-FamilyFriendsBeta-1.1.23/] STAGE ONE HUD PROOF DONE result=PASS fails=0

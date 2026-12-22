@@ -287,9 +287,14 @@ namespace WS2StageOne
 		}
 		if (Preview.Event != WS2ArenaEvents::EWaveEvent::None)
 		{
-			return WS2ArenaEvents::EventSummary(Preview.Event);
+			const FString EventText = WS2ArenaEvents::EventSummary(Preview.Event);
+			if (Preview.Pattern != WS2ArenaEvents::EWavePattern::Mixed)
+			{
+				return EventText + TEXT(" ") + WS2ArenaEvents::PatternSummary(Preview.Pattern);
+			}
+			return EventText;
 		}
-		return FString(TEXT("Gemischte Welle ohne Sondereffekt."));
+		return WS2ArenaEvents::PatternSummary(Preview.Pattern);
 	}
 
 	// ---------------------------------------------------------- Arena kills

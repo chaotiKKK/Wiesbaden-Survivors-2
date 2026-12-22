@@ -9,6 +9,60 @@ gebündelte Schadenszahlen, Offscreen-Pfeile) waren bereits erledigt
 [Docs/evidence/remaining-points-20261218/INDEX.md](evidence/remaining-points-20261218/INDEX.md)
 und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-abilities-20261218/INDEX.md).
 
+> **Nachtrag 22.12.2026:** Zusätzlich ist Punkt 1 der neuen Ausbaurangfolge
+> (einheitliche Gefahrensprache für alle Gegnerangriffe) umgesetzt und belegt:
+> [Docs/Gefahrensprache-20261222.md](Gefahrensprache-20261222.md).
+>
+> **Nachtrag 22.12.2026 (Punkt 2):** Auch Punkt 2 der Ausbaurangfolge
+> (Boss-Signaturen: eigener Auftritt, eigenes Emblem, eigene Akzentfarbe,
+> eigener Klang und eigenes Bewegungs-/Körpermuster je Boss, ohne
+> Balanceänderung) ist umgesetzt und belegt:
+> [Docs/Boss-Signaturen-20261222.md](Boss-Signaturen-20261222.md).
+>
+> **Nachtrag 22.12.2026 (Punkt 3):** Auch Punkt 3 der Ausbaurangfolge
+> (Fusion/Waffenstufen fühlbar: Banner, dauerhafte Abzeichen, Welt-Cues mit
+> Stufen-/Rezept-Emblem, eigene Klänge und Haptik, Koop-Replikation,
+> „Weniger Blitze“-Dämpfung; ohne Balance- oder Datenänderung) ist umgesetzt
+> und belegt: [Docs/Fusion-Waffenstufen-20261222.md](Fusion-Waffenstufen-20261222.md).
+> Offen bleiben die Punkte 5 (Arena-Atmosphäre) und
+> 6 (Fortschritt sichtbar abschließen).
+>
+> **Nachtrag 22.12.2026 (Punkt 4):** Auch Punkt 4 der Ausbaurangfolge
+> (Koop-Signale: acht Aktionen/Zustände mit HUD-Banner, Partyleiste,
+> Welt-Cues, Randpfeil, eigenen Klängen, Replikation und
+> „Weniger Blitze“-Dämpfung; ausgelöst über die echten Spielpfade, ohne
+> Balance- oder Datenänderung) ist umgesetzt und belegt:
+> [Docs/Koop-Signale-20261222.md](Koop-Signale-20261222.md).
+> Offen bleiben die Punkte 5 (Arena-Atmosphäre) und 6 (Fortschritt sichtbar
+> abschließen).
+
+> **Nachtrag 22.12.2026 (Punkt 5):** Auch Punkt 5 der Ausbaurangfolge
+> (Arena-Atmosphäre: sieben eigenständige Moods aus Label, Tagline, Akzent,
+> Wolken-Tönung, eigenem Welt-Motiv, Intro-Karte, Lobby-Zeile und Klang,
+> repliziert und über „Weniger Blitze“ gedämpft; ohne Balance- oder
+> Datenänderung) ist umgesetzt und belegt:
+> [Docs/Arena-Atmosphaere-20261222.md](Arena-Atmosphaere-20261222.md).
+> Offen bleibt nur Punkt 6 (Fortschritt sichtbar abschließen).
+
+> **Nachtrag 22.12.2026 (Punkt 6):** Auch Punkt 6 der Ausbaurangfolge
+> (Fortschritt sichtbar abschließen: gemeinsamer Wellenfortschritt mit
+> Boss-Meilensteinen, Fortschrittsbalken und Track-Zeile in der Wellenkarte,
+> erweitertes Ergebnisbild mit Profil-Level vorher → nachher,
+> Meisterschafts-XP, neuer Bestwelle/Tagesrekord, neu freigeschalteten Arenen
+> und Arena-Medaille, repliziert über `AWS2GameState` und ausgelöst über
+> `StartRun`, `OnWaveCleared`, `FinishRun` und `BuildHudState`; ohne Balance-
+> oder Datenänderung) ist umgesetzt und belegt:
+> [Docs/Rundenfortschritt-20261222.md](Rundenfortschritt-20261222.md).
+> Die zuvor offenen Verifikationslücken sind geschlossen:
+> `WS2.Progress.RestartFinishedRun` beendet einen echten Lauf und startet ihn
+> über `RestartFinishedRun` neu (alle Fortschritts-/Bilanzfelder, Ziel 20,
+> Welle 1, NetState/HUD und Replikationsregistrierung geprüft);
+> `WS2.Progress.SoloResume` lädt einen Checkpoint über den echten
+> `StartRun`-→-`RestoreSoloCheckpoint`-Pfad (`WavesCleared = NextWave - 1`,
+> inklusive Randfall `NextWave = 1 → WavesCleared = 0`, Director/HUD
+> konsistent). Beide Tests laufen ohne Disk-Schreibzugriff. Alle Punkte der
+> Ausbaurangfolge (1–6) sind umgesetzt; es gibt keine offenen Punkte mehr.
+
 ## 1. Diagnose und Hardware-Abnahme
 
 - **Umgesetzt:** `WS2Diagnostics` (FPS, Bildzeit, Qualitätsstufe,
@@ -58,8 +112,8 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   Gast→Host→Gast, unbekannter Code `WS2ERR unknown`, nicht erreichbarer
   Relay mit Timeout, ungültige Relay-Adresse, Relay-Verlust mit lokalem
   Rückfall); `WS2.Network.RelayCode` prüft Code, Link, Endpoint, Reply- und
-  Status-Helfer; 4 Python-Tests OK; Python-Gesamtsuite 246 Tests OK;
-  Automation-Gesamtlauf 154/154.
+  Status-Helfer; Python-Gesamtsuite und Automation-Gesamtlauf
+  187/187 `Success` (Endstand 22.12.2026).
 - **Öffentliche Relay-Adresse (Nachtrag 18.12.2026):** Lokale
   Verbindungsadresse und öffentlich angezeigte Adresse sind getrennt:
   `RELAY-SERVER` (`[WS2.Network] RelayServer`, `-ws2relay=host:port`) für
@@ -238,8 +292,18 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
     Deterministisch aus Arena, Seed und Welle; Ankündigung als Toast und
     Wellenstatus `WELLE n · EVENT` (HUD zeigt den Zusatz).
   - **Wellenmuster** (`SCHWARM`, `FERNKAMPF`, `PANZER`, `ELITE`, sonst
-    `GEMISCHT`) mit Gewichtsmultiplikatoren 2,6–3,2 für die passende Klasse;
-    jede Klasse bleibt verfügbar.
+    `GEMISCHT`) steuern die Gegnerzusammensetzung über Klassenanteile in der
+    echten Spawn-Queue: Zielquoten 840 ‰ (SCHWARM), 520 ‰ (FERNKAMPF),
+    400 ‰ (PANZER) und 200 ‰ (ELITE) der Welleneinträge; die Restbelegung
+    bleibt aus dem normalen Pool, damit die Gegnervielfalt erhalten bleibt.
+    Muster laufen auf den Öffnungswellen 2–3 nur für PANZER/FERNKAMPF
+    (mindestens 1 freigeschalteter Typ; PANZER W2 auf 410 ‰ und FERNKAMPF
+    W3 auf 518 ‰ kalibriert, weil 500 ‰ die Meister-Probe in W3 verfehlt),
+    Welle 4 bleibt gemischt, ab Welle 7 laufen ungerade Wellen mit allen
+    Klassen (mindestens 2 freigeschaltete Typen, sonst `GEMISCHT`). Die
+    Vorschau-Detailzeile nennt den tatsächlichen Mustereffekt
+    (`WS2ArenaEvents::PatternSummary`). Temporäre Debug-Schalter für
+    Musterwellen und Anteils-Overrides sind restlos entfernt.
   - **Elite-Fähigkeiten** für Elite-Klasse (`elite`, `juggernaut`, `mirror`,
     `vampire`): `ROBUST` (+45 % LP), `FLINK` (+25 % Tempo, +10 % Schaden),
     `BRUTAL` (+35 % Schaden), deterministisch je Welle.
@@ -263,7 +327,8 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
     pausieren bei Betäubung (`AbilityStunTime`), setzen bei Phasenstart
     Schild und Timer zurück. Zuordnung: kurhaus bulwark/rally/blink,
     nerobahn blink/mend/rally, kochbrunnen bulwark/mend/rally,
-    rogueki blink/bulwark/mend, bergbahn bulwark/mend/blink,
+    rogueki blink/bulwark/mend, bergbahn rally/mend/blink (Phase 1 seit
+    20.12.2026; die globale `bulwark`-Mechanik bleibt unverändert),
     sirenkollektiv mend/rally/blink, thermalquelle mend/rally/bulwark,
     marktturm bulwark/blink/mend. Hilfsfunktionen in
     `WS2BossAbilities.h` (Parsing, Schlüssel, Anzeigename, Cooldown,
@@ -275,16 +340,17 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
 - **Bossphasen-Basis:** datengetrieben vorhanden (alle 8 Bosse in
   `bosses.json` mit 3 Phasen inkl. Aufgaben, Arena-Zuständen und Add-KI);
   jetzt um die Phase-Fähigkeiten erweitert.
-- **Geprüft:** Automation `WS2.Wave.ArenaEvents`; Headless-Lauf mit
-  `-ws2arenaevents=1`: `ARENA EVENT wave=2 event=sturm pattern=SCHWARM`,
-  Welle 2 mit 61 Gegnern; Wellen 1/3 `pattern=FERNKAMPF`/`ELITE`.
+- **Geprüft:** Automation `WS2.Wave.ArenaEvents` und
+  `WS2.Hud.StageOne.PreviewAndBuildText`; die Muster-Endregel ist in
+  `Tools/check_wave_balance.py` gespiegelt.
   Neue Automation `WS2.Combat.Boss.PhaseAbilities`: Datenvertrag (24 Phasen,
   gültige Fähigkeiten, 4 Mechaniken, 3 verschiedene je Boss), Runtime-Log und
   HUD-Aufgabe für alle 8 Bosse, Schildabsorption und Puls-Cap, Mend für Boss
   und Add mit Cue, Blink-Flanke/Arena/Fire-Verzögerung, Rally-Haste für nahe
   und nicht für ferne Adds samt Bewegungstempo, Stun-Pause; fokussierter Lauf
   `WS2.Combat.Boss+WS2.Wave.ArenaEvents` 7/7 `Success`, Gesamtlauf
-  `Automation RunTests WS2` 155/155 `Success`, 0 `Fail`; Editor-Build `PASS`.
+  `Automation RunTests WS2` 187/187 `Success`, 0 `Fail` (Endstand
+  22.12.2026); Editor-Build `PASS`.
 - **Abschluss 18.12.2026 (sichtbares Boss-HUD und Schildfeedback):**
   `BossAbilityName`, `BossAbilityEffect` und `BossShieldPct` werden im
   Bosszustand repliziert; die Bosskarte zeigt dauerhaft `FÄHIGKEIT · <Name>`
@@ -299,6 +365,45 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   `PASS`, `fails=0`, Toast einzeilig, Ring/Puls/Bruch in den Screenshots
   sichtbar; Automation `WS2.Combat.Boss.AbilityPresentation` prüft HUD,
   Toast, Replikation, Puls und Bruch. Belege: `boss/` im Abschlussordner.
+
+- **Abschluss 22.12.2026 (Wellenmuster-Endregel):** Muster steuern die
+  Gegnerzusammensetzung jetzt über Klassenanteile der echten Spawn-Queue
+  (Ziele: SCHWARM 840 ‰, FERNKAMPF 520 ‰, PANZER 400 ‰, ELITE 200 ‰;
+  Öffnungswellen kalibriert: PANZER W2 410 ‰, FERNKAMPF W3 518 ‰). W2/W3
+  zeigen nur PANZER/FERNKAMPF (mind. 1 freigeschalteter Typ), W4 bleibt
+  gemischt, ab W7 laufen ungerade Wellen mit allen Klassen (mind. 2 Typen,
+  sonst `GEMISCHT`). Die Vorschau-Detailzeile nutzt `PatternSummary` und
+  nennt den echten Mustereffekt; Debug-Schalter für Muster und
+  Anteils-Overrides sind restlos entfernt. **Geprüft:** Editor-Build PASS;
+  `check_wave_balance.py` PASS (echte Queue: SCHWARM 83,7–84,2 %,
+  FERNKAMPF 51,7–52,3 %, PANZER 40,1–42,4 %, ELITE 20,0–20,2 %);
+  Automation `WS2` 187/187 `Success`, 0 `Fail`; 20/20 Kampagnen der Matrix
+  bestanden (8/8 Wächter `victory` Welle 20, 12/12 Proben auf ihrem
+  Mindestwellenstand); Runtime-Traces gegen die Simulation: 160/160
+  `COMBAT ROSTER`, 128/128 `ARENA EVENT`, 64/64 `ARENA PATTERN`
+  deckungsgleich, FERNKAMPF 51,7–52,3 % in der echten Queue,
+  Gegnervielfalt mindestens 5 Typen (Basis 5) in den Runtime-Musterwellen.
+  Der Abgleich läuft als `Tools/check_runtime_trace_parity.py` fest im
+  kanonischen Gesamtlauf mit, schreibt `runtime_trace_parity.md` und geht
+  als Zeile `runtime trace parity: ok=1 rosters=160/160 events=128/128
+  patterns=64/64` in `EVIDENCE.txt` und den Exit-Code ein. Kanonischer
+  Gesamtlauf `Tools/run_boss_balance_proofs.py
+  Build/pattern_proof/final_matrix`: Exit 0, `EVIDENCE: PASS`; Build,
+  20/20 Kampagnen, Blink, Ranged, Automation, alle Checks, Runtime-Trace-
+  Abgleich und Bulwark-Ablation grün; `EVIDENCE.txt` und `summary.json`
+  sind aus diesem Lauf. Bulwark-Ablation: `petra_only_bulwark` endet unter der Endregel
+  deterministisch mit `victory` Welle 20 (Kontrolle ebenfalls `victory`
+  W20); W5-Startwerte und W5-Roster sind identisch zum Altstand, nur die
+  Öffnungs-RNG verschiebt die Spawnpositionen, daher war der alte
+  Ausgangswechsel eine fragile Annahme. Die Assertion prüft den messbaren
+  Effekt: 3 Casts, 3 Schildbrüche in W5, 867 absorbierter Schaden,
+  W5-Schaden 106,063 gegen 20,237 (+85,826; 5,24×), Phase-2-Zeit 150,750 s
+  gegen 139,700 s (+11,050 s), Kontrolle 0 Casts; `bosses.json` ist
+  bytegleich wiederhergestellt. Die `COMBAT ROSTER`-Klassifikation für
+  Ranged/Support nutzt jetzt die gemeinsamen Prädikate `IsRangedEnemy` und
+  `IsSupportEnemy` aus `WS2ArenaEvents.h`; `WS2.Wave.ArenaEvents` und
+  `Tools/test_wave_director_classification.py` sichern die Listen und die
+  gemeinsame Nutzung ab (Automation `WS2` 187/187 `Success`, 0 `Fail`).
 
 ## 5. Meisterschaftsziele und Bedrohungsstufen
 
@@ -453,18 +558,16 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
 - Android-QA-Build `package_android.py --android-qa` (nach den Relay-Fixes):
   `PASS  Android BuildCookRun  (exit 0 ...)`, `BUILD SUCCESSFUL`, Exit 0;
   `AndroidEngine.ini` danach zurückgesetzt.
-- Automation `Automation RunTests WS2`: **154/154 `Success`**, 0 `Fail`,
-  Exit 0 (vorher 144; +10 neue Tests: Diagnostics, BackupAndTransfer,
-  BuildGuide, Viewports, LanComfort, MasteryAndThreat, ArenaEvents,
-  RelayCode, RelayLoopback und ein zusätzlicher Touch-Test; Lauf vor den
-  Relay-Fixes). Fokussiert nach den Relay-Fixes:
+- Automation `Automation RunTests WS2`: **187/187 `Success`**, 0 `Fail`,
+  Exit 0 (Endstand 22.12.2026; die früheren kleineren Läufe vor den
+  später ergänzten Tests sind damit überholt). Fokussiert nach den Relay-Fixes:
   `WS2.Network.RelayLoopback+WS2.Network.RelayCode+WS2.Network.LanComfort`
   → 3/3 `Success`, Exit 0. Fokussiert nach dem Nachtrag öffentliche
   Relay-Adresse (18.12.2026): `WS2.Network.RelayLoopback+
   WS2.Network.RelayCode+WS2.Network.LanComfort+
   WS2.Movement.BufferedEvadeAndLanInput` → 4/4 `Success`, Exit 0.
   Nach den Bossphasen-Fähigkeiten (18.12.2026): `Automation RunTests WS2`
-  → **155/155 `Success`**, 0 `Fail`, Exit 0; fokussiert
+  → **187/187 `Success`**, 0 `Fail`, Exit 0 (Endstand 22.12.2026); fokussiert
   `WS2.Combat.Boss+WS2.Wave.ArenaEvents` → 7/7 `Success`, 0 `Fail`, Exit 0;
   Belege in `Docs/evidence/boss-phase-abilities-20261218/`.
 - Live-Zwei-Netz-Test (18.12.2026, Code `FCXFQJ`): Beitritt, Wartelobby,
@@ -494,9 +597,10 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
   medals=2`; Belege in
   `Docs/evidence/remaining-points-20261218/p5-victory-medal/`.
 - `git diff --check` sauber (nur CRLF-Hinweise).
-- **Abschlusslauf 18.12.2026 (alle Punkte 1–11 geschlossen):** Editor-Build
-  `PASS editor`, `RELEASE_BUILD_OK`, Exit 0; Automation `Automation RunTests
-  WS2` → **156/156 `Success`**, 0 `Fail`, Exit 0; Python `Ran 280 tests ...
+- **Abschlusslauf 18.12.2026 (alle Punkte 1–11 geschlossen), Endstand
+  22.12.2026:** Editor-Build `PASS editor`, `RELEASE_BUILD_OK`, Exit 0;
+  Automation `Automation RunTests WS2` → **187/187 `Success`**, 0 `Fail`,
+  Exit 0 (Endstand inkl. der später ergänzten Tests); Python `Ran 280 tests ...
   OK (skipped=1)`; `weapon_balance.py --check` → `PASS 48 weapons, 240
   tiers`; `package_windows_release.py --version 1.1.43 --check-docs` →
   `DOC_ARTIFACTS_OK`; `git diff --check` Exit 0 (nur CRLF-Hinweise). Proofs:

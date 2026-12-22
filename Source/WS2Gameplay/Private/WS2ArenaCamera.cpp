@@ -30,11 +30,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Cam, Log, All);
 namespace
 {
 	using namespace WS2::CombatFraming;
-	constexpr double ArenaEdgeMargin = 105.0;
-	constexpr double BossFramePlayerSpace = 0.75;
-	constexpr double BossFrameTopSpace = 0.36;
-	constexpr double BossFrameBottomSpace = 0.48;
-	constexpr double BossFrameSideSpace = 0.58;
 	constexpr double BossOverviewPitch = 81.0;
 	const FVector ReferenceViewForward = FRotator(-LegacyPitch, 0.0, 0.0).Vector();
 	const FVector2D ScreenUp = FVector2D(ReferenceViewForward.X, ReferenceViewForward.Y).GetSafeNormal();
@@ -68,27 +63,6 @@ namespace
 	float BlendAmount(float DeltaSeconds, float Rate)
 	{
 		return 1.f - FMath::Exp(-Rate * DeltaSeconds);
-	}
-
-	double ConstrainCenter(double Center, double HalfArena, const FAxisReach& Reach, double PlayerPosition)
-	{
-		const double Shift = (Reach.EdgePositive - Reach.EdgeNegative) * 0.5;
-		const double Limit = FMath::Max(0.0, HalfArena + ArenaEdgeMargin - (Reach.EdgePositive + Reach.EdgeNegative) * 0.5);
-		return FMath::Clamp(FMath::Clamp(Center, -Limit - Shift, Limit - Shift),
-			PlayerPosition - Reach.Positive * 0.70, PlayerPosition + Reach.Negative * 0.70);
-	}
-
-	double ConstrainBossCenter(double Center, double HalfArena, const FAxisReach& Reach, double PlayerPosition,
-		double BossPosition, double NegativeBossSpace, double PositiveBossSpace)
-	{
-		const double Shift = (Reach.EdgePositive - Reach.EdgeNegative) * 0.5;
-		const double Limit = FMath::Max(0.0, HalfArena + ArenaEdgeMargin - (Reach.EdgePositive + Reach.EdgeNegative) * 0.5);
-		const double MinCenter = FMath::Max3(-Limit - Shift, PlayerPosition - Reach.Positive * BossFramePlayerSpace,
-			BossPosition - Reach.Positive * PositiveBossSpace);
-		const double MaxCenter = FMath::Min3(Limit - Shift, PlayerPosition + Reach.Negative * BossFramePlayerSpace,
-			BossPosition + Reach.Negative * NegativeBossSpace);
-		// If the pair cannot fit, keep the normal player-follow frame on this axis.
-		return MinCenter <= MaxCenter ? FMath::Clamp(Center, MinCenter, MaxCenter) : Center;
 	}
 }
 
@@ -160,10 +134,11 @@ void AWS2ArenaCamera::SetTargetPlayer(AWS2PlayerPawn* InPlayer)
 		AddTickPrerequisiteActor(InPlayer);
 	}
 	bFrameInitialized = false;
-	Lead = FVector2D::ZeroVector;
 	BossBlend = 0.f;
+	BossNamedBlend = 0.f;
 	BossDefeatFrameUntil = 0.0;
 	bBossFrame = false;
+	bNamedBossFrame = false;
 	ActiveImpact = {};
 	ShopSlapStartedAt = -1.0;
 }
@@ -204,7 +179,7 @@ float AWS2ArenaCamera::ComputeHeight(int32 AliveEnemies) const
 	return static_cast<float>(WS2::CombatFraming::Height(Extent, AliveEnemies, BossBlend, UseLegacyFraming()));
 }
 
-void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct)
+void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct, bool bNamedBoss)
 {
 	if (bActive != bBossFrame)
 	{
@@ -216,6 +191,12 @@ void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& WorldPosition
 		}
 	}
 	bBossFrame = bActive;
+	// Keep the last target kind while the defeat frame holds (boss target is
+	// already cleared there) and overwrite it on the next activation.
+	if (bActive)
+	{
+		bNamedBossFrame = bNamedBoss;
+	}
 	if (bBossFrame)
 	{
 		BossPos = WorldPosition;
@@ -251,7 +232,7 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 	const int32 Alive = NetState ? NetState->AliveEnemies : 0;
 	if (GetNetMode() == NM_Client && NetState)
 	{
-		SetBossTarget(NetState->bBossAlive || NetState->bEliteAlive, NetState->BossWorldPos, NetState->BossHpPct);
+		SetBossTarget(NetState->bBossAlive || NetState->bEliteAlive, NetState->BossWorldPos, NetState->BossHpPct, NetState->bBossAlive);
 	}
 
 	const TCHAR* Band = DensityBand(Alive);
@@ -265,62 +246,40 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 
 	const float Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.10f);
 	const FVector2D PlayerPosition = Player->GetPos2D();
-	const FVector2D MovementLead = bFrameInitialized && Dt > UE_SMALL_NUMBER
-		? ((PlayerPosition - PreviousPlayerPosition) * (0.18 / Dt)).GetClampedToMaxSize(78.0)
-		: FVector2D::ZeroVector;
-	PreviousPlayerPosition = PlayerPosition;
-	const FVector2D TargetLead = Player->bDown ? FVector2D::ZeroVector
-		: (Player->GetAimDir() * 58.0 + MovementLead).GetClampedToMaxSize(100.0);
-	Lead = FMath::Lerp(Lead, TargetLead, BlendAmount(Dt, 6.f));
-	if (!bLeadLogged && Lead.SizeSquared() > FMath::Square(32.0))
-	{
-		bLeadLogged = true;
-		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA aim-lead active offset=%.0f"), Lead.Size());
-	}
 
 	const bool bHoldDefeatFrame = FPlatformTime::Seconds() < BossDefeatFrameUntil &&
 		NetState && NetState->bRunStarted && !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
 	const bool bTrackBoss = !Player->bDown && (bBossFrame || bHoldDefeatFrame);
 	const FVector2D BossTarget = bHoldDefeatFrame ? BossDefeatPosition : BossPos;
 	BossBlend = FMath::Lerp(BossBlend, bTrackBoss ? 1.f : 0.f, BlendAmount(Dt, 4.f));
+	// Blend named-boss framing with the elite fallback as well, so a target
+	// switch never steps the dolly target between two different frames.
+	BossNamedBlend = FMath::Lerp(BossNamedBlend, bNamedBossFrame ? 1.f : 0.f, BlendAmount(Dt, 4.f));
 	const float BaseHeight = ComputeHeight(Alive);
-	// Level the view slightly while the boss dolly backs out, so the camera
-	// can also move towards the enemy without losing the player at the near edge.
+	// Level the view slightly while the boss is active. The frame center stays
+	// on the player; the boss only adds a small pull-back to keep more threats visible.
 	FRotator ViewRotation = GetViewRotation();
 	ViewRotation.Pitch = FMath::Lerp(ViewRotation.Pitch, FMath::Min(ViewRotation.Pitch, -BossOverviewPitch), static_cast<double>(BossBlend));
 	const FVector ViewForward = ViewRotation.Vector();
 	const FVector2D HalfTangent(VerticalHalfTangent(), VerticalHalfTangent() * ViewAspect);
 	const FVector2D Separation = BossTarget - PlayerPosition;
-	const double BossVerticalSpace = Separation.X >= 0.0 ? BossFrameTopSpace : BossFrameBottomSpace;
 	const FFrameReach UnitReach = GroundReach(HalfTangent, 1.0, 0.0, ViewForward);
-	const double PairVerticalReach = Separation.X >= 0.0
-		? UnitReach.X.Negative * BossFramePlayerSpace + UnitReach.X.Positive * BossVerticalSpace
-		: UnitReach.X.Positive * BossFramePlayerSpace + UnitReach.X.Negative * BossVerticalSpace;
-	const double PairHeight = FMath::Max(
-		FMath::Abs(Separation.X) / PairVerticalReach,
-		FMath::Abs(Separation.Y) / (UnitReach.Y.Positive * (BossFramePlayerSpace + BossFrameSideSpace)));
-	const double Dolly = FMath::Clamp(PairHeight - BaseHeight, 0.0, BaseHeight * BossExtraHeight);
+	const double Named = static_cast<double>(BossNamedBlend);
+	const double SafeX = FMath::Lerp(BossDollySafeX(false), BossDollySafeX(true), Named);
+	const double SafeY = FMath::Lerp(BossDollySafeY(false), BossDollySafeY(true), Named);
+	const double DollyExtra = FMath::Lerp(EliteFramingExtraHeight, BossDollyExtra(true, Separation.Size()), Named);
+	const double FrameHeight = BossDollyFrameHeight(BaseHeight, Separation, UnitReach, SafeX, SafeY, DollyExtra);
+	const double Dolly = FrameHeight - BaseHeight;
 	CurrentHeight = FMath::Lerp(CurrentHeight, static_cast<float>(BaseHeight + Dolly * BossBlend), BlendAmount(Dt, 2.2f));
 
-	const FFrameReach FrameReach = GroundReach(HalfTangent, CurrentHeight, 0.0, ViewForward);
-	const FVector2D DesiredCenter = PlayerPosition + Lead * (1.0 - BossBlend * 0.62) + Separation * (BossBlend * 0.44);
-	FVector2D TargetCenter(
-		ConstrainCenter(DesiredCenter.X, Extent.X * 0.5, FrameReach.X, PlayerPosition.X),
-		ConstrainCenter(DesiredCenter.Y, Extent.Y * 0.5, FrameReach.Y, PlayerPosition.Y));
-	if (bTrackBoss)
-	{
-		// The wave HUD occupies the top of the frame. Reserve extra room on that side.
-		TargetCenter.X = ConstrainBossCenter(TargetCenter.X, Extent.X * 0.5, FrameReach.X, PlayerPosition.X,
-			BossTarget.X, BossFrameBottomSpace, BossFrameTopSpace);
-		TargetCenter.Y = ConstrainBossCenter(TargetCenter.Y, Extent.Y * 0.5, FrameReach.Y, PlayerPosition.Y,
-			BossTarget.Y, BossFrameSideSpace, BossFrameSideSpace);
-	}
+	// Always frame the player exactly: aim direction, boss position, arena edges
+	// and follow lag never pull the player away from the screen center.
+	const FVector2D PlayerCenter = PlayerPosition;
 	if (!bFrameInitialized)
 	{
-		FrameCenter = TargetCenter;
 		bFrameInitialized = true;
+		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA centered on player height=%.0f"), CurrentHeight);
 	}
-	FrameCenter = FMath::Lerp(FrameCenter, TargetCenter, BlendAmount(Dt, bTrackBoss ? 12.f : 9.f));
 
 	const double ImpactAge = FPlatformTime::Seconds() - ImpactStartedAt;
 	const WS2CameraImpact::FProfile& Impact = WS2CameraImpact::Profile(ActiveImpact.Kind);
@@ -375,8 +334,12 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 			FMath::Clamp(Center.X, PlayerPosition.X - Safety.X.Positive, PlayerPosition.X + Safety.X.Negative),
 			FMath::Clamp(Center.Y, PlayerPosition.Y - Safety.Y.Positive, PlayerPosition.Y + Safety.Y.Negative));
 	};
-	const FVector2D PresentCenter = KeepPlayerInFrame(FrameCenter + Shake);
-	const FVector2D PitchOffset(ViewForward.X * (Height / -ViewForward.Z), ViewForward.Y * (Height / -ViewForward.Z));
+	const FVector2D PresentCenter = KeepPlayerInFrame(PlayerCenter + Shake);
+	// The center ray passes through the player actor origin (not the floor at Z=0),
+	// so the character itself sits exactly in the middle of the screen.
+	const double FocusZ = Player->GetActorLocation().Z;
+	const double ForwardDepth = (Height - FocusZ) / -ViewForward.Z;
+	const FVector2D PitchOffset(ViewForward.X * ForwardDepth, ViewForward.Y * ForwardDepth);
 	const FVector World(PresentCenter - PitchOffset, Height);
 
 	ThirdBlend = FMath::Lerp(ThirdBlend, bThirdPerson && !Player->bDown ? 1.f : 0.f, BlendAmount(Dt, 7.f));
@@ -385,26 +348,23 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 	if (ThirdBlend > 0.001f)
 	{
 		const FVector Up3 = FVector(ScreenUp.X, ScreenUp.Y, 0.0);
-		const FVector Right3 = FVector(ScreenRight.X, ScreenRight.Y, 0.0);
 		const FVector PlayerWorld = Player->GetActorLocation();
-		const FVector DesiredThird = PlayerWorld - Up3 * 430.0 + Right3 * 70.0 + FVector(0.0, 0.0, 235.0) + FVector(Shake.X, Shake.Y, 0.0) * 0.6;
+		const FVector DesiredThird = PlayerWorld - Up3 * ThirdPersonDistance + FVector(0.0, 0.0, ThirdPersonHeight)
+			+ FVector(Shake.X, Shake.Y, 0.0) * 0.6;
 		const FVector ThirdView = ConstrainThirdPerson(PlayerWorld, DesiredThird);
-		// Frame from the player chest so the character keeps the same screen
-		// height when a wall or house pulls the lens in. The pitch lift and yaw
-		// offset reproduce the open-field follow framing; as the lens closes in,
-		// the view turns toward the player instead of sliding past the character.
-		const double ThirdReach = FMath::Clamp((ThirdView - PlayerWorld).Size2D() / 430.0, 0.0, 1.0);
-		FRotator ThirdRotation = (PlayerWorld + FVector(0.0, 0.0, 70.0) - ThirdView).Rotation();
-		ThirdRotation.Pitch = FMath::Clamp(ThirdRotation.Pitch + 8.42, -89.0, 89.0);
-		ThirdRotation.Yaw += 2.81 * ThirdReach;
-		ThirdRotation.Roll = 0.0;
 		FinalWorld = FMath::Lerp(World, ThirdView, static_cast<double>(ThirdBlend));
-		FinalRotation = FQuat::Slerp(ViewRotation.Quaternion(), ThirdRotation.Quaternion(), ThirdBlend).Rotator();
 	}
+	// The final center ray always points at the player. The look-at rotation
+	// reproduces ViewRotation in top-down and aims at the chest in third person.
+	// Hit shake moves the camera around the player, so the player stays centered.
+	const FVector PlayerWorld = Player->GetActorLocation();
+	const FVector Focus(PlayerWorld.X, PlayerWorld.Y, PlayerWorld.Z + ThirdPersonAimHeight * static_cast<double>(ThirdBlend));
+	FinalRotation = (Focus - FinalWorld).Rotation();
+	FinalRotation.Roll = 0.0;
 	SetActorLocationAndRotation(FinalWorld, FinalRotation);
 	if (ActiveImpact.Kind != EWS2CameraImpactKind::None && !bImpactFrameTraced && WS2CameraImpact::TraceEnabled())
 	{
-		const FVector2D Motion = PresentCenter - KeepPlayerInFrame(FrameCenter);
+		const FVector2D Motion = PresentCenter - KeepPlayerInFrame(PlayerCenter);
 		const float Zoom = CurrentHeight - Height;
 		if (!Motion.IsNearlyZero() || Zoom > 0.f)
 		{
@@ -610,10 +570,18 @@ FVector AWS2ArenaCamera::ConstrainThirdPerson(const FVector& PlayerWorld, const 
 		return DesiredView;
 	}
 	FVector Clipped = Pivot + (DesiredView - Pivot) * static_cast<double>(T);
-	// In front of a wall or house the lens cannot stay 430 units behind the
-	// player. Lift it as it closes in so the view looks down on the player
-	// instead of sitting inside the character.
-	Clipped.Z += (1.0 - static_cast<double>(T)) * 140.0;
+	// In front of a wall or house the lens cannot stay 344 units behind the
+	// player. A small lift is not enough once the horizontal distance collapses:
+	// the camera would sit directly over the hero's head. Blend smoothly into an
+	// overhead view so the player and the nearby floor stay readable.
+	const double Blocked = 1.0 - static_cast<double>(T);
+	Clipped.Z += Blocked * 140.0;
+	const double OverheadBlend = FMath::SmoothStep(0.45, 0.95, Blocked);
+	if (OverheadBlend > 0.0)
+	{
+		const FVector Overhead(PlayerWorld.X, PlayerWorld.Y, PlayerWorld.Z + ThirdPersonBlockedHeight);
+		Clipped = FMath::Lerp(Clipped, Overhead, OverheadBlend);
+	}
 	return Clipped;
 }
 

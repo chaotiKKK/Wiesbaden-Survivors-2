@@ -207,6 +207,32 @@ FLinearColor WS2WeaponVisual::WeaponFxColor(const FString& Id, EWS2WeaponStyle S
 	return Color;
 }
 
+FLinearColor WS2WeaponVisual::HitFeedbackColor(EWS2WeaponStyle Style, int32 PaletteKey)
+{
+	FLinearColor Color = Profile(Style).Tint;
+	FLinearColor Hsv = Color.LinearRGBToHSV();
+	Hsv.G = FMath::Clamp(FMath::Max(Hsv.G, 0.80f), 0.f, 1.f);
+	Hsv.B = FMath::Clamp(FMath::Max(Hsv.B, 0.72f), 0.f, 1.f);
+	if (Style == EWS2WeaponStyle::Frost)
+	{
+		// Frost and Storm share a source hue; keep their markers distinct.
+		Hsv.G = 0.86f;
+		Hsv.B = 0.88f;
+	}
+	if (PaletteKey > 0)
+	{
+		// Stable per-weapon shift. Hue, saturation and value each cycle on a
+		// different prime, so every weapon id keeps its own marker colour while
+		// the style still supplies the base hue and the family look.
+		Hsv.R = FMath::Frac(Hsv.R + ((PaletteKey * 4) % 11 - 5) * 0.009f + 1.f);
+		Hsv.G = 0.82f + ((PaletteKey * 2) % 7) * 0.02f;
+		Hsv.B = 0.82f + ((PaletteKey * 3) % 5) * 0.03f;
+	}
+	Color = Hsv.HSVToLinearRGB();
+	Color.A = 1.f;
+	return Color;
+}
+
 int32 WS2WeaponVisual::PaletteIndex(const FString& Id)
 {
 	if (Id.IsEmpty())

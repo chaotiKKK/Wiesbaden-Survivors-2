@@ -231,7 +231,8 @@ void AWS2Crowd::RenderClientEnemies(float DeltaSeconds)
 			Enemy.ShieldPct > 0 ? static_cast<float>(Enemy.ShieldPct) / 255.f : 0.f,
 			Enemy.ShieldPulseSerial, Enemy.ShieldBreakSerial,
 			Enemy.BreschePct > 0 ? WS2StatusGlyphs::DecodePressurePct(Enemy.BreschePct) : 0.f,
-			WS2StatusGlyphs::PressurePulseEnvelope(static_cast<float>(ClientBreschePulseUntil.FindRef(Enemy.Life) - ClientNow)));
+			WS2StatusGlyphs::PressurePulseEnvelope(static_cast<float>(ClientBreschePulseUntil.FindRef(Enemy.Life) - ClientNow)),
+            Enemy.HitFeedbackStyle, Enemy.bElite, Enemy.HitFeedbackVariant);
 		if (!Enemy.bBoss)
 		{
 			RenderFactionBadge(FVector2D(Pose.Position), Enemy.Radius, Enemy.DefIndex);

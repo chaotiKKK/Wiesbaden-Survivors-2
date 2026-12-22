@@ -114,14 +114,71 @@ namespace WS2ArenaEvents
 		return Mods;
 	}
 
-	inline EWavePattern PatternForWave(int32 Wave, int32 Seed, const FString& ArenaId, EWaveEvent Event)
+	inline constexpr uint32 PatternClassMaskAll = 0xFu;
+	// Opening pattern waves 2-3 announce only Heavy/Ranged as soon as one
+	// type of the class is unlocked; wave 4 stays mixed. From wave 7 on all
+	// classes are available on odd waves when at least PatternMinAvailableTypes
+	// enemies of the class are unlocked.
+	inline constexpr int32 PatternMinAvailableTypes = 2;
+	inline constexpr int32 PatternFirstWave = 2;
+	inline constexpr int32 PatternOpeningLastWave = 3;
+	inline constexpr int32 PatternRegularFirstWave = 7;
+	inline constexpr int32 PatternOpeningMinAvailableTypes = 1;
+	// Target share of queued arrivals per pattern, in per mille. Mixed (0) keeps
+	// the untouched base roster.
+	inline constexpr int32 PatternSharePermilleSwarm = 840;
+	inline constexpr int32 PatternSharePermilleRanged = 520;
+	inline constexpr int32 PatternSharePermilleHeavy = 400;
+	inline constexpr int32 PatternSharePermilleElite = 200;
+	// Opening W2 Heavy and opening W3 Ranged are calibrated slightly away from
+	// the regular targets so the opening rosters stay playable across all
+	// arenas and threat tiers. W3 Ranged 500 fixes the nightmare probe but
+	// misses the master probe in wave 3; 518 keeps both probes at wave 5.
+	inline constexpr int32 PatternSharePermilleHeavyOpening = 410;
+	inline constexpr int32 PatternSharePermilleRangedOpening = 518;
+
+	inline uint32 PatternClassBit(EWavePattern Pattern)
 	{
-		if (Event == EWaveEvent::EliteAlarm)
+		switch (Pattern)
 		{
-			return EWavePattern::Elite;
+		case EWavePattern::Swarm: return 1u << 0;
+		case EWavePattern::Ranged: return 1u << 1;
+		case EWavePattern::Heavy: return 1u << 2;
+		case EWavePattern::Elite: return 1u << 3;
+		default: return 0u;
 		}
+	}
+
+	inline bool IsPatternAvailable(EWavePattern Pattern, uint32 AvailableMask)
+	{
+		const uint32 Bit = PatternClassBit(Pattern);
+		return Bit != 0u && (AvailableMask & Bit) != 0u;
+	}
+
+	/** True on the opening pattern waves 2-3. */
+	inline bool IsOpeningPatternWave(int32 Wave)
+	{
+		return Wave >= PatternFirstWave && Wave <= PatternOpeningLastWave;
+	}
+
+	/** True on the opening waves 2-3 and on odd waves from wave 7 on. */
+	inline bool IsPatternWave(int32 Wave)
+	{
+		return IsOpeningPatternWave(Wave)
+			|| (Wave >= PatternRegularFirstWave && (Wave % 2) == 1);
+	}
+
+	/**
+	 * Picks the announced pattern deterministically. Only a class that is
+	 * available in the wave can be announced; otherwise the wave falls back to
+	 * Mixed (the untouched roster).
+	 */
+	inline EWavePattern PatternForWave(int32 Wave, int32 Seed, const FString& ArenaId,
+		uint32 AvailableMask = PatternClassMaskAll)
+	{
 		const uint32 Pick = MixHash(ArenaId, Seed, Wave, 0x85EBCA6Bu) % 4u;
-		return static_cast<EWavePattern>(1 + Pick);
+		const EWavePattern Wanted = static_cast<EWavePattern>(1 + Pick);
+		return IsPatternAvailable(Wanted, AvailableMask) ? Wanted : EWavePattern::Mixed;
 	}
 
 	inline const TCHAR* PatternName(EWavePattern Pattern)
@@ -144,8 +201,17 @@ namespace WS2ArenaEvents
 
 	inline bool IsRangedEnemy(const FString& Id)
 	{
+		// Weaver is a support spawner (COMBAT ROSTER counts it as support), not a
+		// direct ranged attacker, so it must not dominate the ranged pattern class.
 		return Id == TEXT("shooter") || Id == TEXT("spitter") || Id == TEXT("mortar") || Id == TEXT("sentinel")
-			|| Id == TEXT("siren") || Id == TEXT("bomber") || Id == TEXT("spinner") || Id == TEXT("weaver");
+			|| Id == TEXT("siren") || Id == TEXT("bomber") || Id == TEXT("spinner");
+	}
+
+	inline bool IsSupportEnemy(const FString& Id)
+	{
+		// Support spawners/buffers; COMBAT ROSTER reports them separately from
+		// ranged attackers and melee enemies.
+		return Id == TEXT("healer") || Id == TEXT("shielder") || Id == TEXT("summoner") || Id == TEXT("weaver");
 	}
 
 	inline bool IsHeavyEnemy(const FString& Id)
@@ -160,21 +226,58 @@ namespace WS2ArenaEvents
 			|| Id == TEXT("mirror") || Id == TEXT("vampire") || Id == TEXT("summoner") || Id == TEXT("siren");
 	}
 
-	/** Weight multiplier for the wave pattern; keeps every enemy available. */
-	inline float PatternWeightMultiplier(EWavePattern Pattern, const FString& Id)
+	/** Class membership of a wave pattern; Mixed has no pattern class. */
+	inline bool IsPatternClassEnemy(EWavePattern Pattern, const FString& Id)
 	{
 		switch (Pattern)
 		{
-		case EWavePattern::Swarm:
-			return IsSwarmEnemy(Id) ? 2.6f : (IsRangedEnemy(Id) ? 0.7f : 1.f);
-		case EWavePattern::Ranged:
-			return IsRangedEnemy(Id) ? 3.0f : (IsHeavyEnemy(Id) ? 0.7f : 1.f);
-		case EWavePattern::Heavy:
-			return IsHeavyEnemy(Id) ? 2.8f : (IsSwarmEnemy(Id) ? 0.7f : 1.f);
-		case EWavePattern::Elite:
-			return IsEliteEnemy(Id) ? 3.2f : 1.f;
-		default:
-			return 1.f;
+		case EWavePattern::Swarm: return IsSwarmEnemy(Id);
+		case EWavePattern::Ranged: return IsRangedEnemy(Id);
+		case EWavePattern::Heavy: return IsHeavyEnemy(Id);
+		case EWavePattern::Elite: return IsEliteEnemy(Id);
+		default: return false;
+		}
+	}
+
+	inline int32 PatternClassSharePermille(EWavePattern Pattern)
+	{
+		switch (Pattern)
+		{
+		case EWavePattern::Swarm: return PatternSharePermilleSwarm;
+		case EWavePattern::Ranged: return PatternSharePermilleRanged;
+		case EWavePattern::Heavy: return PatternSharePermilleHeavy;
+		case EWavePattern::Elite: return PatternSharePermilleElite;
+		default: return 0;
+		}
+	}
+
+	/** Effective per-mille target for this wave (opening shares are calibrated). */
+	inline int32 PatternSharePermilleForWave(EWavePattern Pattern, int32 Wave)
+	{
+		if (IsOpeningPatternWave(Wave))
+		{
+			if (Pattern == EWavePattern::Heavy)
+			{
+				return PatternSharePermilleHeavyOpening;
+			}
+			if (Pattern == EWavePattern::Ranged)
+			{
+				return PatternSharePermilleRangedOpening;
+			}
+		}
+		return PatternClassSharePermille(Pattern);
+	}
+
+	/** HUD detail line for a wave without an arena event. */
+	inline FString PatternSummary(EWavePattern Pattern)
+	{
+		switch (Pattern)
+		{
+		case EWavePattern::Swarm: return TEXT("SCHWARM: Viele schnelle, leichte Gegner in dichten Gruppen.");
+		case EWavePattern::Ranged: return TEXT("FERNKAMPF: Fernkämpfer dominieren, weicht ihren Salven aus.");
+		case EWavePattern::Heavy: return TEXT("PANZER: Schwere und gepanzerte Gegner dominieren die Welle.");
+		case EWavePattern::Elite: return TEXT("ELITE: Elite- und Spezialgegner dominieren die Welle.");
+		default: return TEXT("Gemischte Welle ohne Sondereffekt.");
 		}
 	}
 

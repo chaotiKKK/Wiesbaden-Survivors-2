@@ -7,11 +7,15 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "WS2ArenaProgression.h"
 #include "WS2Crowd.h"
+#include "WS2GameState.h"
 #include "WS2Mastery.h"
 #include "WS2PackageTrace.h"
 #include "WS2PlayerPawn.h"
 #include "WS2PlayerState.h"
+#include "WS2RunProgress.h"
+#include "WS2RunState.h"
 #include "WS2SaveGame.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
@@ -37,6 +41,21 @@ namespace
 	constexpr double ReviveUpperBound = 3.65;
 	constexpr double OutcomeHoldSeconds = 4.8;
 	constexpr double QuickVictoryHoldSeconds = 0.8;
+	constexpr double CoopProgressHoldSeconds = 2.5;
+	constexpr double CoopClientReadyDelaySeconds = 6.5;
+	constexpr double CoopClientVerdictTimeoutSeconds = 8.0;
+	constexpr int32 CoopExpectedKills = 123;
+
+	enum ECoopProgressProofStep : int32
+	{
+		CoopStepSetup = 0,
+		CoopStepHold5,
+		CoopStepHold10,
+		CoopStepAwaitVictory,
+		CoopStepHoldOutcome,
+		CoopStepAwaitClientVerdict,
+		CoopStepDone = 90
+	};
 
 	double EffectiveHoldSeconds(double DefaultSeconds)
 	{
@@ -52,6 +71,25 @@ namespace
 	{
 		UE_LOG(LogWS2RunOutcomeProof, Display, TEXT("%s"), *Line);
 		WS2PackageTrace::Write(Line);
+	}
+
+	FString NormalizeHudText(const FString& In)
+	{
+		FString Out;
+		Out.Reserve(In.Len());
+		for (const TCHAR Ch : In)
+		{
+			if (!FChar::IsWhitespace(Ch))
+			{
+				Out.AppendChar(Ch);
+			}
+		}
+		return Out;
+	}
+
+	FString EscapeHudText(const FString& In)
+	{
+		return In.Replace(TEXT("\n"), TEXT("\\n"));
 	}
 
 	const TCHAR* OutcomeName(EWS2RunOutcome Outcome)
@@ -98,6 +136,11 @@ void AWS2GameMode::TickRunOutcomeProof()
 		FParse::Value(FCommandLine::Get(), TEXT("ws2runoutcomeproof="), Value);
 		return Value;
 	}();
+	if (Mode == TEXT("coop"))
+	{
+		TickCoopProgressProof();
+		return;
+	}
 	if (Mode.IsEmpty() || RunOutcomeProofStep == Finished || !bRunStarted || !Director || !Crowd)
 	{
 		return;
@@ -458,4 +501,394 @@ void AWS2GameMode::TickRunOutcomeProof()
 			Director->IsWaveActive() && !bShopOpen && Profile->Runs == 1 && PlayerRespawnTimers.IsEmpty();
 		Finish(bPass, bPass ? TEXT("terminal_held_and_clean_run_restarted") : TEXT("restart_did_not_resume_wave_one_once"));
 	}
+}
+
+void AWS2GameMode::TickCoopProgressProof()
+{
+	if (!HasAuthority() || !Director || !Crowd || RunOutcomeProofStep == CoopStepDone)
+	{
+		return;
+	}
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const auto Finish = [&](bool bPass, const TCHAR* Reason)
+	{
+		bool bFinalPass = bPass;
+		const TCHAR* FinalReason = Reason;
+		// Never report PASS unless this host received and accepted an explicit PASS
+		// verdict from the guest over the live connection.
+		if (bFinalPass && (!bCoopClientVerdictReceived || CoopClientVerdictRunSerial != RunSerial))
+		{
+			bFinalPass = false;
+			FinalReason = TEXT("client_verdict_missing");
+		}
+		else if (bFinalPass && !bCoopClientVerdictPass)
+		{
+			bFinalPass = false;
+			FinalReason = TEXT("client_verdict_failed");
+		}
+		FWS2RunState Hud;
+		if (NetState)
+		{
+			NetState->BuildHudState(0, Hud);
+		}
+		WS2RunProgress::FCompletionInput Input;
+		Input.RunMode = Hud.RunMode;
+		Input.WavesCleared = Hud.WavesCleared;
+		Input.WaveTarget = Hud.WaveTarget;
+		Input.ProfileLevelBefore = Hud.ProfileLevelBefore;
+		Input.ProfileLevelAfter = Hud.ProfileLevel;
+		Input.MasteryXpGain = Hud.RunSummaryXpGain;
+		Input.bNewBest = Hud.bRunSummaryNewBest;
+		Input.bProfileApplied = Hud.bRunSummaryProfileApplied;
+		Input.bBrandmauer = Hud.bRunIsBrandmauer;
+		Input.UnlockedArenas = Hud.RunUnlockedArenas;
+		Input.Medal = Hud.RunSummaryMedal;
+		const FString ExpectedTrack = WS2RunProgress::BuildTrackLine(Hud.WavesCleared, Hud.WaveTarget, Hud.RunMode, Hud.Outcome, false);
+		const FString ExpectedSummary = WS2RunProgress::BuildCompletionLine(Input);
+		const int32* ResultMedal = Profile ? Profile->ArenaMedals.Find(ArenaId) : nullptr;
+		WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF RESULT mode=coop result=%s reason=%s run=%d outcome=%s wave=%d cleared=%d target=%d players=%d kills=%d profileRuns=%d bestWave=%d bestBefore=%d levelBefore=%d level=%d xpGain=%d newBest=%d applied=%d medal=%d profileMedal=%d clientVerdictReceived=%d clientVerdictPass=%d clientVerdictRun=%d unlocked=[%s] track=[%s] summary=[%s]"),
+			bFinalPass ? TEXT("PASS") : TEXT("FAIL"), FinalReason, RunSerial, OutcomeName(State.Outcome), Director ? Director->GetWave() : -1,
+			State.WavesCleared, State.WaveTarget, PlayerPawns.Num(), State.Kills, Profile ? Profile->Runs : -1,
+			Profile ? Profile->BestWave : -1, Hud.RunBestWaveBefore, Hud.ProfileLevelBefore, Hud.ProfileLevel,
+			Hud.RunSummaryXpGain, Hud.bRunSummaryNewBest ? 1 : 0, Hud.bRunSummaryProfileApplied ? 1 : 0,
+			Hud.RunSummaryMedal, ResultMedal ? *ResultMedal : 0, bCoopClientVerdictReceived ? 1 : 0,
+			bCoopClientVerdictPass ? 1 : 0, CoopClientVerdictRunSerial, *Hud.RunUnlockedArenas, *ExpectedTrack, *ExpectedSummary));
+		RunOutcomeProofStep = CoopStepDone;
+	};
+
+	if (!bRunStarted)
+	{
+		if (Now > 120.0)
+		{
+			Finish(false, TEXT("coop_run_did_not_start"));
+		}
+		return;
+	}
+
+	AWS2PlayerPawn* Host = nullptr;
+	AWS2PlayerPawn* Guest = nullptr;
+	for (AWS2PlayerPawn* Pawn : PlayerPawns)
+	{
+		const AController* Controller = IsValid(Pawn) ? Pawn->GetController() : nullptr;
+		const AWS2PlayerState* PlayerState = Controller ? Controller->GetPlayerState<AWS2PlayerState>() : nullptr;
+		if (PlayerState && PlayerState->Slot == 0)
+		{
+			Host = Pawn;
+		}
+		else if (PlayerState && PlayerState->Slot == 1)
+		{
+			Guest = Pawn;
+		}
+	}
+	if (PlayerPawns.Num() != 2 || !Host || !Guest)
+	{
+		if (Now > 120.0)
+		{
+			Finish(false, TEXT("expected_coop_roster_missing"));
+		}
+		return;
+	}
+	Host->bInvulnerable = true;
+	Guest->bInvulnerable = true;
+
+	if (RunOutcomeProofStep == CoopStepSetup)
+	{
+		if (bShopOpen)
+		{
+			Finish(false, TEXT("unexpected_shop_before_fixture"));
+			return;
+		}
+		if (Now > 120.0)
+		{
+			Finish(false, TEXT("coop_run_did_not_start"));
+			return;
+		}
+		if (!Director->IsWaveActive() || State.Outcome != EWS2RunOutcome::InProgress)
+		{
+			return;
+		}
+		if (RunSerial != 1 || !Profile || Profile->Runs != 0 || State.WaveTarget != 20 || State.WavesCleared != 0 ||
+			State.Wave != 1 || State.bRunSummaryProfileApplied)
+		{
+			Finish(false, TEXT("fixture_requires_fresh_coop_run"));
+			return;
+		}
+		Crowd->ClearAll();
+		if (RunOutcomeProofStartedAt <= 0.0)
+		{
+			RunOutcomeProofStartedAt = Now;
+			return;
+		}
+		// The listen server logs the guest before the guest has finished its
+		// map travel and built its HUD. Hold wave 1 empty until the client can
+		// observe the starting 0/20 card, then drive the shared progress fixture.
+		if (Now - RunOutcomeProofStartedAt < CoopClientReadyDelaySeconds)
+		{
+			return;
+		}
+		for (int32 Index = 0; Index < CoopExpectedKills; ++Index)
+		{
+			AddKill(20);
+		}
+		if (State.Kills != CoopExpectedKills)
+		{
+			Finish(false, TEXT("fixture_kills_missing"));
+			return;
+		}
+		Crowd->ClearAll();
+		Director->StartWave(5);
+		Crowd->ClearAll();
+		OnWaveCleared(true);
+		BossWaveClearAt = 0.0;
+		if (State.WavesCleared != 5 || State.Wave != 5 || State.Outcome != EWS2RunOutcome::InProgress || bShopOpen)
+		{
+			Finish(false, TEXT("progress_five_fixture_failed"));
+			return;
+		}
+		WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF PROGRESS step=5 run=%d wave=%d cleared=%d target=%d kills=%d players=%d"),
+			RunSerial, State.Wave, State.WavesCleared, State.WaveTarget, State.Kills, PlayerPawns.Num()));
+		RunOutcomeProofAt = Now;
+		RunOutcomeProofStep = CoopStepHold5;
+		return;
+	}
+
+	if (RunOutcomeProofStep == CoopStepHold5)
+	{
+		if (State.Outcome != EWS2RunOutcome::InProgress || State.WavesCleared != 5 || State.Wave != 5 || bShopOpen)
+		{
+			Finish(false, TEXT("progress_five_changed_during_hold"));
+			return;
+		}
+		if (Now - RunOutcomeProofAt < CoopProgressHoldSeconds)
+		{
+			return;
+		}
+		Crowd->ClearAll();
+		Director->StartWave(10);
+		Crowd->ClearAll();
+		OnWaveCleared(true);
+		BossWaveClearAt = 0.0;
+		if (State.WavesCleared != 10 || State.Wave != 10 || State.Outcome != EWS2RunOutcome::InProgress || bShopOpen)
+		{
+			Finish(false, TEXT("progress_ten_fixture_failed"));
+			return;
+		}
+		WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF PROGRESS step=10 run=%d wave=%d cleared=%d target=%d kills=%d players=%d"),
+			RunSerial, State.Wave, State.WavesCleared, State.WaveTarget, State.Kills, PlayerPawns.Num()));
+		RunOutcomeProofAt = Now;
+		RunOutcomeProofStep = CoopStepHold10;
+		return;
+	}
+
+	if (RunOutcomeProofStep == CoopStepHold10)
+	{
+		if (State.Outcome != EWS2RunOutcome::InProgress || State.WavesCleared != 10 || State.Wave != 10 || bShopOpen)
+		{
+			Finish(false, TEXT("progress_ten_changed_during_hold"));
+			return;
+		}
+		if (Now - RunOutcomeProofAt < CoopProgressHoldSeconds)
+		{
+			return;
+		}
+		Crowd->ClearAll();
+		Director->StartWave(20);
+		Crowd->ClearAll();
+		OnWaveCleared(true);
+		if (State.WavesCleared != 20 || State.Wave != 20 || State.Outcome != EWS2RunOutcome::InProgress || bShopOpen)
+		{
+			Finish(false, TEXT("progress_twenty_fixture_failed"));
+			return;
+		}
+		WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF PROGRESS step=20 run=%d wave=%d cleared=%d target=%d kills=%d players=%d"),
+			RunSerial, State.Wave, State.WavesCleared, State.WaveTarget, State.Kills, PlayerPawns.Num()));
+		RunOutcomeProofStartedAt = Now;
+		RunOutcomeProofStep = CoopStepAwaitVictory;
+		return;
+	}
+
+	if (RunOutcomeProofStep == CoopStepAwaitVictory)
+	{
+		if (State.Outcome == EWS2RunOutcome::Victory)
+		{
+			const int32 ExpectedXp = WS2Mastery::XpGainForRun(State.Kills, true, ThreatTier);
+			const int32 ExpectedMedal = WS2Mastery::MedalForClear(ThreatTier);
+			const bool bHostOk = Director->GetWave() == 20 && State.WavesCleared == 20 && State.WaveTarget == 20 &&
+				State.Wave == 20 && Profile && Profile->Runs == 1 && Profile->bArenaCleared && Profile->BestWave == 20 &&
+				State.bRunSummaryProfileApplied && State.bRunSummaryNewBest && State.RunBestWaveBefore == 0 &&
+				State.RunSummaryXpGain == ExpectedXp && State.RunSummaryMedal == ExpectedMedal && !bShopOpen;
+			const UWS2SaveGame* SavedProfile = Cast<UWS2SaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("WS2Profile"), 0));
+			const bool bSavedOk = SavedProfile && SavedProfile->Runs == 1 && SavedProfile->bArenaCleared &&
+				SavedProfile->BestWave == 20 && SavedProfile->ArenaMedals.FindRef(ArenaId) == ExpectedMedal;
+			if (!bHostOk || !bSavedOk)
+			{
+				Finish(false, TEXT("victory_profile_summary_mismatch"));
+				return;
+			}
+			WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF VICTORY outcome=victory wave=%d cleared=%d kills=%d expectedXp=%d expectedMedal=%d runs=%d best=%d saved=%d"),
+				State.Wave, State.WavesCleared, State.Kills, ExpectedXp, ExpectedMedal, Profile->Runs, Profile->BestWave, bSavedOk ? 1 : 0));
+			RunOutcomeProofAt = Now;
+			RunOutcomeProofStep = CoopStepHoldOutcome;
+			return;
+		}
+		if (State.Outcome != EWS2RunOutcome::InProgress || Now - RunOutcomeProofStartedAt > 5.0)
+		{
+			Finish(false, TEXT("timed_coop_victory_missing"));
+		}
+		return;
+	}
+
+	if (RunOutcomeProofStep == CoopStepHoldOutcome)
+	{
+		if (State.Outcome != EWS2RunOutcome::Victory)
+		{
+			Finish(false, TEXT("terminal_state_changed"));
+			return;
+		}
+		const double HoldSeconds = EffectiveHoldSeconds(3.0);
+		if (Now - RunOutcomeProofAt < HoldSeconds)
+		{
+			return;
+		}
+		if (!NetState)
+		{
+			Finish(false, TEXT("net_state_missing"));
+			return;
+		}
+		FWS2RunState Hud;
+		NetState->BuildHudState(0, Hud);
+		const int32 ExpectedXp = WS2Mastery::XpGainForRun(State.Kills, true, ThreatTier);
+		const int32 ExpectedMedal = WS2Mastery::MedalForClear(ThreatTier);
+		const bool bNetOk = NetState->Outcome == EWS2RunOutcome::Victory && NetState->WavesCleared == 20 &&
+			NetState->WaveTarget == 20 && NetState->bRunSummaryProfileApplied && NetState->bRunSummaryNewBest &&
+			NetState->RunBestWaveBefore == 0 && NetState->RunSummaryXpGain == ExpectedXp &&
+			NetState->RunSummaryMedal == ExpectedMedal && NetState->BestWave == 20;
+		const bool bHudOk = Hud.Outcome == EWS2RunOutcome::Victory && Hud.WavesCleared == 20 && Hud.WaveTarget == 20 &&
+			Hud.bRunSummaryProfileApplied && Hud.bRunSummaryNewBest && Hud.RunSummaryXpGain == ExpectedXp &&
+			Hud.RunSummaryMedal == ExpectedMedal && Hud.BestWave == 20 &&
+			Hud.ProfileLevel == WS2ArenaProgression::ProfileLevel(20) &&
+			Hud.ProfileLevelBefore == WS2ArenaProgression::ProfileLevel(0) && !bShopOpen;
+		if (!bNetOk || !bHudOk)
+		{
+			Finish(false, TEXT("host_hud_summary_mismatch"));
+			return;
+		}
+		WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF HOST_HUD run=%d outcome=victory cleared=%d target=%d bestBefore=%d best=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d unlocked=[%s]"),
+			Hud.RunSerial, Hud.WavesCleared, Hud.WaveTarget, Hud.RunBestWaveBefore, Hud.BestWave,
+			Hud.ProfileLevelBefore, Hud.ProfileLevel, Hud.RunSummaryXpGain, Hud.bRunSummaryNewBest ? 1 : 0,
+			Hud.bRunSummaryProfileApplied ? 1 : 0, Hud.RunSummaryMedal, *Hud.RunUnlockedArenas));
+		RunOutcomeProofStartedAt = Now;
+		RunOutcomeProofStep = CoopStepAwaitClientVerdict;
+		return;
+	}
+
+	if (RunOutcomeProofStep == CoopStepAwaitClientVerdict)
+	{
+		if (State.Outcome != EWS2RunOutcome::Victory)
+		{
+			Finish(false, TEXT("terminal_state_changed"));
+			return;
+		}
+		if (!bCoopClientVerdictReceived || CoopClientVerdictRunSerial != RunSerial)
+		{
+			if (Now - RunOutcomeProofStartedAt > CoopClientVerdictTimeoutSeconds)
+			{
+				Finish(false, TEXT("client_verdict_missing"));
+			}
+			return;
+		}
+		if (!bCoopClientVerdictPass)
+		{
+			Finish(false, TEXT("client_verdict_failed"));
+			return;
+		}
+		if (!NetState)
+		{
+			Finish(false, TEXT("net_state_missing"));
+			return;
+		}
+		// The verdict must carry the exact HUD values and visible result texts the
+		// guest displayed, matching the host's authoritative final state.
+		FWS2RunState Hud;
+		NetState->BuildHudState(0, Hud);
+		WS2RunProgress::FCompletionInput Input;
+		Input.RunMode = Hud.RunMode;
+		Input.WavesCleared = Hud.WavesCleared;
+		Input.WaveTarget = Hud.WaveTarget;
+		Input.ProfileLevelBefore = Hud.ProfileLevelBefore;
+		Input.ProfileLevelAfter = Hud.ProfileLevel;
+		Input.MasteryXpGain = Hud.RunSummaryXpGain;
+		Input.bNewBest = Hud.bRunSummaryNewBest;
+		Input.bProfileApplied = Hud.bRunSummaryProfileApplied;
+		Input.bBrandmauer = Hud.bRunIsBrandmauer;
+		Input.UnlockedArenas = Hud.RunUnlockedArenas;
+		Input.Medal = Hud.RunSummaryMedal;
+		const FString ExpectedTrack = WS2RunProgress::BuildTrackLine(Hud.WavesCleared, Hud.WaveTarget, Hud.RunMode, Hud.Outcome, false);
+		const FString ExpectedCompactTrack = WS2RunProgress::BuildTrackLine(Hud.WavesCleared, Hud.WaveTarget, Hud.RunMode, Hud.Outcome, true);
+		const FString ExpectedSummary = WS2RunProgress::BuildCompletionLine(Input);
+		const FString ExpectedProgressNorm = NormalizeHudText(ExpectedTrack);
+		const FString ExpectedSummaryNorm = NormalizeHudText(ExpectedSummary);
+		const FString ClientProgressNorm = NormalizeHudText(CoopClientVerdictProgressDisplay);
+		const FString ClientSummaryNorm = NormalizeHudText(CoopClientVerdictSummaryDisplay);
+		const bool bDisplayMatch = !ClientProgressNorm.IsEmpty() && ClientProgressNorm == ExpectedProgressNorm &&
+			ClientSummaryNorm == ExpectedSummaryNorm;
+		const bool bMatch = CoopClientVerdictWave == State.Wave && CoopClientVerdictCleared == Hud.WavesCleared &&
+			CoopClientVerdictTarget == Hud.WaveTarget && CoopClientVerdictBestBefore == Hud.RunBestWaveBefore &&
+			CoopClientVerdictBest == Hud.BestWave && CoopClientVerdictLevelBefore == Hud.ProfileLevelBefore &&
+			CoopClientVerdictLevel == Hud.ProfileLevel && CoopClientVerdictXpGain == Hud.RunSummaryXpGain &&
+			bCoopClientVerdictNewBest == Hud.bRunSummaryNewBest &&
+			bCoopClientVerdictApplied == Hud.bRunSummaryProfileApplied && CoopClientVerdictMedal == Hud.RunSummaryMedal &&
+			FMath::IsNearlyEqual(CoopClientVerdictFraction, 1.f, 0.001f) &&
+			(CoopClientVerdictTrack == ExpectedTrack || CoopClientVerdictTrack == ExpectedCompactTrack) &&
+			CoopClientVerdictResultTrack == ExpectedTrack && CoopClientVerdictSummary == ExpectedSummary && bDisplayMatch;
+		if (!bMatch)
+		{
+			Finish(false, TEXT("client_verdict_hud_mismatch"));
+			return;
+		}
+		WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF CLIENT_ACCEPTED run=%d clientResult=PASS displayMatch=1 wave=%d cleared=%d target=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d fraction=%.3f resultTrack=[%s] summary=[%s] progressDisplay=[%s] summaryDisplay=[%s]"),
+			RunSerial, CoopClientVerdictWave, CoopClientVerdictCleared, CoopClientVerdictTarget,
+			CoopClientVerdictLevelBefore, CoopClientVerdictLevel, CoopClientVerdictXpGain,
+			bCoopClientVerdictNewBest ? 1 : 0, bCoopClientVerdictApplied ? 1 : 0, CoopClientVerdictMedal,
+			CoopClientVerdictFraction, *CoopClientVerdictResultTrack, *CoopClientVerdictSummary,
+			*EscapeHudText(CoopClientVerdictProgressDisplay), *EscapeHudText(CoopClientVerdictSummaryDisplay)));
+		Finish(true, TEXT("coop_progress_and_summary_client_confirmed"));
+		return;
+	}
+}
+
+void AWS2GameMode::ReceiveCoopProofClientVerdict(int32 InRunSerial, bool bInPass, int32 InWave, int32 InCleared,
+	int32 InTarget, int32 InBestBefore, int32 InBest, int32 InLevelBefore, int32 InLevel, int32 InXpGain,
+	bool bInNewBest, bool bInApplied, int32 InMedal, float InFraction, const FString& InTrack,
+	const FString& InResultTrack, const FString& InSummary, const FString& InProgressDisplay,
+	const FString& InSummaryDisplay)
+{
+	if (!HasAuthority() || bCoopClientVerdictReceived)
+	{
+		return;
+	}
+	bCoopClientVerdictReceived = true;
+	bCoopClientVerdictPass = bInPass;
+	CoopClientVerdictRunSerial = InRunSerial;
+	CoopClientVerdictWave = InWave;
+	CoopClientVerdictCleared = InCleared;
+	CoopClientVerdictTarget = InTarget;
+	CoopClientVerdictBestBefore = InBestBefore;
+	CoopClientVerdictBest = InBest;
+	CoopClientVerdictLevelBefore = InLevelBefore;
+	CoopClientVerdictLevel = InLevel;
+	CoopClientVerdictXpGain = InXpGain;
+	bCoopClientVerdictNewBest = bInNewBest;
+	bCoopClientVerdictApplied = bInApplied;
+	CoopClientVerdictMedal = InMedal;
+	CoopClientVerdictFraction = InFraction;
+	CoopClientVerdictTrack = InTrack;
+	CoopClientVerdictResultTrack = InResultTrack;
+	CoopClientVerdictSummary = InSummary;
+	CoopClientVerdictProgressDisplay = InProgressDisplay;
+	CoopClientVerdictSummaryDisplay = InSummaryDisplay;
+	WriteRunProof(FString::Printf(TEXT("RUN COOP PROOF CLIENT_VERDICT received=1 result=%s run=%d wave=%d cleared=%d target=%d bestBefore=%d best=%d levelBefore=%d level=%d xp=%d newBest=%d applied=%d medal=%d fraction=%.3f track=[%s] resultTrack=[%s] summary=[%s] progressDisplay=[%s] summaryDisplay=[%s]"),
+		bInPass ? TEXT("PASS") : TEXT("FAIL"), InRunSerial, InWave, InCleared, InTarget, InBestBefore, InBest,
+		InLevelBefore, InLevel, InXpGain, bInNewBest ? 1 : 0, bInApplied ? 1 : 0, InMedal, InFraction,
+		*InTrack, *InResultTrack, *InSummary, *EscapeHudText(InProgressDisplay), *EscapeHudText(InSummaryDisplay)));
 }

@@ -248,6 +248,7 @@ void AWS2GameMode::RestoreSoloCheckpoint(const UWS2SoloCheckpoint& Save)
 {
 	SoloRunId = Save.RunId;
 	State.Wave = Save.NextWave - 1;
+	State.WavesCleared = FMath::Max(0, Save.NextWave - 1);
 	State.Materials = Save.Materials;
 	State.Kills = Save.Kills;
 	State.Level = Save.Level;

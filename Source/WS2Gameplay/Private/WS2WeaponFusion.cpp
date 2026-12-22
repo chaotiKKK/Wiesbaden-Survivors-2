@@ -143,8 +143,12 @@ TArray<FWS2FusionRecipeView> WS2WeaponFusion::DescribeRecipes(TConstArrayView<FS
 			}
 			if (bAll) View.bActive = true;
 		}
+		View.bHasBase = bHasBase;
 		View.bReady = bHasBase && View.Progress == View.Total;
-		View.Status = View.bActive ? TEXT("AKTIV") : (View.bReady ? TEXT("BEREIT") : TEXT("SAMMELN"));
+		View.bNearlyReady = bHasBase && !View.bActive && !View.bReady
+			&& View.Total > 0 && View.Progress == View.Total - 1;
+		View.Status = View.bActive ? TEXT("AKTIV") : (View.bReady ? TEXT("BEREIT")
+			: (View.bNearlyReady ? TEXT("GLEICH SO WEIT") : TEXT("SAMMELN")));
 		View.Missing = FString::Join(Missing, TEXT(", "));
 		Views.Add(MoveTemp(View));
 	}

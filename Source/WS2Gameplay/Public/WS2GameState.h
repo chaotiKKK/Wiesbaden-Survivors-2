@@ -34,6 +34,12 @@ struct FWS2CoopPlayer
 	FString WeaponName;
 
 	UPROPERTY()
+	int32 PrimaryWeaponTier = INDEX_NONE;
+
+	UPROPERTY()
+	FString PrimaryFusionName;
+
+	UPROPERTY()
 	FString SecondaryWeaponName;
 
 	UPROPERTY()
@@ -41,6 +47,9 @@ struct FWS2CoopPlayer
 
 	UPROPERTY()
 	int32 SecondaryWeaponTier = INDEX_NONE;
+
+	UPROPERTY()
+	FString SecondaryFusionName;
 
 	UPROPERTY()
 	float SecondaryCooldownLeft = 0.f;
@@ -63,6 +72,14 @@ struct FWS2CoopPlayer
 
 	UPROPERTY()
 	float MaxHp = 100.f;
+
+	/** World position of the pawn, used for the co-op world marker and arrow. */
+	UPROPERTY()
+	FVector WorldPos = FVector::ZeroVector;
+
+	/** True while the flow meter arms a free hero ability (Zugabe). */
+	UPROPERTY()
+	bool bZugabeReady = false;
 
 	UPROPERTY()
 	int32 Level = 1;
@@ -114,6 +131,16 @@ struct FWS2CoopPlayer
 	FWS2WavePlayerReport WaveReport;
 };
 
+/** One off-screen co-op marker target: a downed or Zugabe-ready teammate. */
+struct FWS2CoopMarker
+{
+	FVector WorldLocation = FVector::ZeroVector;
+	int32 Slot = INDEX_NONE;
+	bool bDown = false;
+	bool bZugabeReady = false;
+	float ReviveSecondsLeft = 0.f;
+};
+
 /**
  * Replicated view of the shared run. The game mode remains the authority; every
  * client builds its HUD from this snapshot, so joining mid-run needs no game mode
@@ -131,8 +158,16 @@ public:
 
 	/** Builds the exact HUD snapshot for one player slot. */
 	void BuildHudState(int32 InSlot, FWS2RunState& OutState) const;
+	/** Non-local teammates that need an edge marker (downed first, then Zugabe ready). */
+	void GetCoopMarkers(int32 LocalSlot, TArray<FWS2CoopMarker>& OutMarkers) const;
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastSfx(uint8 Sfx, FVector Location);
+	/** Local audio for a co-op signal; each client filters its own actions. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastCoopSignal(uint8 Kind, int32 InSlot, int32 TargetSlot, FVector Location);
+	/** Local arena atmosphere intro sound once at run start. */
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastArenaIntro(int32 MoodSlot);
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastCameraImpact(const FWS2CameraImpact& Impact);
 
@@ -164,6 +199,12 @@ public:
 
 	UPROPERTY(Replicated)
 	int32 Wave = 1;
+
+	UPROPERTY(Replicated)
+	int32 WavesCleared = 0;
+
+	UPROPERTY(Replicated)
+	int32 WaveTarget = 0;
 
 	UPROPERTY(Replicated)
 	float WaveTimeLeft = 0.f;
@@ -218,6 +259,9 @@ public:
 
 	UPROPERTY(Replicated)
 	FString BossName;
+
+	UPROPERTY(Replicated)
+	FString BossSignatureName;
 
 	UPROPERTY(Replicated)
 	float BossHpPct = 0.f;
@@ -277,6 +321,21 @@ public:
 	FVector2D ArenaExtent = FVector2D(1900.f, 1500.f);
 
 	UPROPERTY(Replicated)
+	FString ArenaMoodLabel;
+
+	UPROPERTY(Replicated)
+	FString ArenaMoodTagline;
+
+	UPROPERTY(Replicated)
+	FLinearColor ArenaMoodColor = FLinearColor::White;
+
+	UPROPERTY(Replicated)
+	float ArenaIntroTime = 0.f;
+
+	UPROPERTY(Replicated)
+	float ArenaIntroDuration = 0.f;
+
+	UPROPERTY(Replicated)
 	FString Status;
 
 	UPROPERTY(Replicated)
@@ -284,6 +343,44 @@ public:
 
 	UPROPERTY(Replicated)
 	float ToastTime = 0.f;
+
+	UPROPERTY(Replicated)
+	FString UpgradeBannerText;
+
+	UPROPERTY(Replicated)
+	FString UpgradeBannerSubline;
+
+	UPROPERTY(Replicated)
+	FLinearColor UpgradeBannerColor = FLinearColor::White;
+
+	UPROPERTY(Replicated)
+	int32 UpgradeBannerPips = 0;
+
+
+	UPROPERTY(Replicated)
+	float UpgradeBannerTime = 0.f;
+
+	UPROPERTY(Replicated)
+	float UpgradeBannerDuration = 0.f;
+
+	// Active co-op signal, replicated so every client renders the same banner.
+	UPROPERTY(Replicated)
+	int32 CoopSignalKind = INDEX_NONE;
+
+	UPROPERTY(Replicated)
+	int32 CoopSignalSlot = INDEX_NONE;
+
+	UPROPERTY(Replicated)
+	FString CoopSignalSubject;
+
+	UPROPERTY(Replicated)
+	FString CoopSignalDetail;
+
+	UPROPERTY(Replicated)
+	float CoopSignalTime = 0.f;
+
+	UPROPERTY(Replicated)
+	float CoopSignalDuration = 0.f;
 
 	UPROPERTY(Replicated)
 	bool bShopOpen = false;
@@ -299,6 +396,21 @@ public:
 
 	UPROPERTY(Replicated)
 	int32 BestWave = 0;
+
+	UPROPERTY(Replicated)
+	int32 RunBestWaveBefore = 0;
+
+	UPROPERTY(Replicated)
+	int32 RunSummaryXpGain = 0;
+
+	UPROPERTY(Replicated)
+	int32 RunSummaryMedal = 0;
+
+	UPROPERTY(Replicated)
+	bool bRunSummaryNewBest = false;
+
+	UPROPERTY(Replicated)
+	bool bRunSummaryProfileApplied = false;
 
 	UPROPERTY(Replicated)
 	int32 BestKills = 0;

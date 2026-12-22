@@ -1,0 +1,43 @@
+# Geraete- und Startpruefung Poco F7 Pro (f030379a), 22.12.2026
+# APK 1.1.54 (71), Build 262.078.543 Bytes (mobilefix3)
+
+## adb devices
+List of devices attached
+f030379a               device product:zorn_global model:24117RK2CG device:zorn transport_id:1
+
+
+## Paket
+    versionCode=71 minSdk=26 targetSdk=36
+    versionName=1.1.54
+    lastUpdateTime=2026-12-21 13:01:34
+
+## Kommandozeilen-Dateien im App-Ordner
+ls: files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt: No such file or directory
+
+## Einstellungen (GameUserSettings.ini, Auszug)
+MusicEnabled=True
+MusicPercent=100
+MasterPercent=100
+TextPercent=100
+ColorVision=0
+LowVision=False
+OnboardingHidden=False
+HighContrast=False
+InterfaceScalePercent=100
+ReduceFlash=False
+PixelFilter=False
+AutoQuality=True
+EffectDensity=full
+ImpactMotion=full
+Haptics=True
+
+## Prozess / Vordergrund
+26753
+    topResumedActivity=ActivityRecord{171488926 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4974}
+
+## Logcat: Kommandozeile des letzten Kaltstarts
+12-22 22:35:04.447 26753 26828 D UE      : [GameActivity] Using APK commandline
+12-22 22:35:04.447 26753 26828 D UE      : [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"
+
+## Trace-Datei: letzte Zeile (kein neuer Trace-Eintrag beim finalen Kaltstart)
+[2026-12-22 22:32:47 pid=25334 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=35 hits=128 kills=4 wallHits=0 misses=0 expired=0 hitsPer

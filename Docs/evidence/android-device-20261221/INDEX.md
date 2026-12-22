@@ -422,14 +422,17 @@ Ergebnis (`run2_gehaertet/acceptance.json`, `acceptance_run.log`):
 
 ## Offene Punkte
 
-- **Geraetegebundene Punkte:** Der `fused-held-*`-Proof auf dem Telefon,
-  Logcat-Abschluss, In-App-Update, die Nachpruefung der Layout-Fixes am Gerät
-  und das Zuruecksetzen der Telefoneinstellungen stehen an der einen Stelle
-  `Docs/evidence/phone-abnahme-20261221/INDEX.md` unter
-  `Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)`; sie sind
-  nicht erledigt. Haptik mit `USAGE_GAME`, der LAN-Koop mit Windows-Gast und
-  die Sichtpruefung der Figuren- und Fused-Texturen (ausser den drei
-  gehaltenen Dart-Modellen) sind dort belegt.
+- **Geraetegebundene Punkte:** Erledigt und belegt sind der `fused-held-*`-Proof
+  auf dem Telefon (22. Dezember 2026 23:58), die Nachpruefung der Layout-Fixes
+  am Geraet, der Logcat-Abschluss (Kaltstart nur mit APK-Kommandozeile) und
+  das Zuruecksetzen der Telefoneinstellungen (22./23. Dezember 2026); Belege:
+  `Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md` und
+  `Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`.
+  Geraetegebunden offen bleibt nur das In-App-Update. Status an der einen
+  Stelle `Docs/evidence/phone-abnahme-20261221/INDEX.md` unter
+  `Offene Punkte (Stand 23. Dezember 2026)`. Haptik mit `USAGE_GAME`, der
+  LAN-Koop mit Windows-Gast und die Sichtpruefung der Figuren- und
+  Fused-Texturen (inklusive der drei gehaltenen Dart-Modelle) sind belegt.
 - **Menschliche Testrunde** (Rang 1) bleibt offen. Die automatisierte
   Steuerung hielt keine Runde ueber Welle 1 hinaus am Leben (Lauf 1: 94, Lauf 2:
   105, Lauf 3: 117 kurze Neustarts, jeweils in Welle 1); das ist keine

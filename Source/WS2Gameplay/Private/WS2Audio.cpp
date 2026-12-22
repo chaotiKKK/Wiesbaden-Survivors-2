@@ -114,6 +114,61 @@ namespace
 
 	const TCHAR* SfxName(WS2Audio::ESfx Sfx)
 	{
+		if (WS2Audio::Detail::IsWeaponHitCue(Sfx))
+		{
+			static_assert(WS2Audio::Detail::WeaponHitCueCount == 48, "weapon hit cue table must cover all 48 weapons");
+			static const TCHAR* const WeaponHitNames[] = {
+				TEXT("hit_weapon_pistol"),
+				TEXT("hit_weapon_smg"),
+				TEXT("hit_weapon_shotgun"),
+				TEXT("hit_weapon_chaingun"),
+				TEXT("hit_weapon_sniper"),
+				TEXT("hit_weapon_medgun"),
+				TEXT("hit_weapon_shredder"),
+				TEXT("hit_weapon_knife"),
+				TEXT("hit_weapon_spear"),
+				TEXT("hit_weapon_hammer"),
+				TEXT("hit_weapon_wrench"),
+				TEXT("hit_weapon_chopper"),
+				TEXT("hit_weapon_nunchaku"),
+				TEXT("hit_weapon_flamer"),
+				TEXT("hit_weapon_railgun"),
+				TEXT("hit_weapon_plasma"),
+				TEXT("hit_weapon_sonic"),
+				TEXT("hit_weapon_loeschwasser"),
+				TEXT("hit_weapon_musiknoten"),
+				TEXT("hit_weapon_nagler"),
+				TEXT("hit_weapon_schrottkanone"),
+				TEXT("hit_weapon_bierwerfer"),
+				TEXT("hit_weapon_magnetmine"),
+				TEXT("hit_weapon_taubenschwarm"),
+				TEXT("hit_weapon_kettensaege"),
+				TEXT("hit_weapon_laserzirkel"),
+				TEXT("hit_weapon_blitzableiter"),
+				TEXT("hit_weapon_ratschlaege"),
+				TEXT("hit_weapon_gravgun"),
+				TEXT("hit_weapon_tesla"),
+				TEXT("hit_weapon_frost"),
+				TEXT("hit_weapon_spore"),
+				TEXT("hit_weapon_photon"),
+				TEXT("hit_weapon_arc"),
+				TEXT("hit_weapon_needle"),
+				TEXT("hit_weapon_vortex"),
+				TEXT("hit_weapon_starfall"),
+				TEXT("hit_weapon_leg_rheingold"),
+				TEXT("hit_weapon_leg_neroberg"),
+				TEXT("hit_weapon_leg_thermal"),
+				TEXT("hit_weapon_dart"),
+				TEXT("hit_weapon_getraenkekisten"),
+				TEXT("hit_weapon_giftblick"),
+				TEXT("hit_weapon_brandmauer_schildstoss"),
+				TEXT("hit_weapon_brandmauer_ordnungsgewehr"),
+				TEXT("hit_weapon_leonidas_schaumfaecher"),
+				TEXT("hit_weapon_david_goliathschleuder"),
+				TEXT("hit_weapon_petra_ruestungsbrecher")
+			};
+			return WeaponHitNames[static_cast<int32>(Sfx) - static_cast<int32>(WS2Audio::ESfx::HitWeaponPistol)];
+		}
 		switch (Sfx)
 		{
 		case WS2Audio::ESfx::Shot: return TEXT("shot");
@@ -121,6 +176,17 @@ namespace
 		case WS2Audio::ESfx::HitHeavy: return TEXT("hit_heavy");
 		case WS2Audio::ESfx::HitMelee: return TEXT("hit_melee");
 		case WS2Audio::ESfx::HitElectric: return TEXT("hit_electric");
+		case WS2Audio::ESfx::HitSlug: return TEXT("hit_slug");
+		case WS2Audio::ESfx::HitWater: return TEXT("hit_water");
+		case WS2Audio::ESfx::HitSonic: return TEXT("hit_sonic");
+		case WS2Audio::ESfx::HitNotes: return TEXT("hit_notes");
+		case WS2Audio::ESfx::HitDirective: return TEXT("hit_directive");
+		case WS2Audio::ESfx::HitRail: return TEXT("hit_rail");
+		case WS2Audio::ESfx::HitPlasma: return TEXT("hit_plasma");
+		case WS2Audio::ESfx::HitEmber: return TEXT("hit_ember");
+		case WS2Audio::ESfx::HitFrost: return TEXT("hit_frost");
+		case WS2Audio::ESfx::HitToxin: return TEXT("hit_toxin");
+		case WS2Audio::ESfx::HitGravity: return TEXT("hit_gravity");
 		case WS2Audio::ESfx::CrateBreak: return TEXT("crate_break");
 		case WS2Audio::ESfx::WeaponKnife: return TEXT("weapon_knife");
 		case WS2Audio::ESfx::WeaponChainsaw: return TEXT("weapon_chainsaw");
@@ -203,6 +269,47 @@ namespace
 		case WS2Audio::ESfx::ArenaKill: return TEXT("arena_kill");
 		case WS2Audio::ESfx::BrescheBreak: return TEXT("bresche_break");
 		case WS2Audio::ESfx::BrescheShatter: return TEXT("bresche_shatter");
+		case WS2Audio::ESfx::DangerMeleeRunner: return TEXT("danger_melee_runner");
+		case WS2Audio::ESfx::DangerMeleeWalker: return TEXT("danger_melee_walker");
+		case WS2Audio::ESfx::DangerRangedBolt: return TEXT("danger_ranged_bolt");
+		case WS2Audio::ESfx::DangerRangedSpitter: return TEXT("danger_ranged_spitter");
+		case WS2Audio::ESfx::DangerRangedBurst: return TEXT("danger_ranged_burst");
+		case WS2Audio::ESfx::DangerMortar: return TEXT("danger_mortar");
+		case WS2Audio::ESfx::DangerExploder: return TEXT("danger_exploder");
+		case WS2Audio::ESfx::DangerBossRing: return TEXT("danger_boss_ring");
+		case WS2Audio::ESfx::DangerBossFan: return TEXT("danger_boss_fan");
+		case WS2Audio::ESfx::DangerBossCross: return TEXT("danger_boss_cross");
+		case WS2Audio::ESfx::DangerBossScatter: return TEXT("danger_boss_scatter");
+		case WS2Audio::ESfx::DangerBossCharge: return TEXT("danger_boss_charge");
+		case WS2Audio::ESfx::DangerBossBulwark: return TEXT("danger_boss_bulwark");
+		case WS2Audio::ESfx::DangerBossMend: return TEXT("danger_boss_mend");
+		case WS2Audio::ESfx::DangerBossBlink: return TEXT("danger_boss_blink");
+		case WS2Audio::ESfx::DangerBossRally: return TEXT("danger_boss_rally");
+		case WS2Audio::ESfx::BossSigKurhaus: return TEXT("boss_sig_kurhaus");
+		case WS2Audio::ESfx::BossSigNerobahn: return TEXT("boss_sig_nerobahn");
+		case WS2Audio::ESfx::BossSigKochbrunnen: return TEXT("boss_sig_kochbrunnen");
+		case WS2Audio::ESfx::BossSigRogueki: return TEXT("boss_sig_rogueki");
+		case WS2Audio::ESfx::BossSigBergbahn: return TEXT("boss_sig_bergbahn");
+		case WS2Audio::ESfx::BossSigSirenkollektiv: return TEXT("boss_sig_sirenkollektiv");
+		case WS2Audio::ESfx::BossSigThermalquelle: return TEXT("boss_sig_thermalquelle");
+		case WS2Audio::ESfx::BossSigMarktturm: return TEXT("boss_sig_marktturm");
+		case WS2Audio::ESfx::WeaponTierUp: return TEXT("weapon_tier_up");
+		case WS2Audio::ESfx::FusionComplete: return TEXT("fusion_complete");
+		case WS2Audio::ESfx::CoopSignalDown: return TEXT("coop_down");
+		case WS2Audio::ESfx::CoopSignalRevive: return TEXT("coop_revive");
+		case WS2Audio::ESfx::CoopSignalReady: return TEXT("coop_ready");
+		case WS2Audio::ESfx::CoopSignalSlap: return TEXT("coop_slap");
+		case WS2Audio::ESfx::CoopSignalAbility: return TEXT("coop_ability");
+		case WS2Audio::ESfx::CoopSignalZugabeReady: return TEXT("coop_zugabe_ready");
+		case WS2Audio::ESfx::CoopSignalZugabe: return TEXT("coop_zugabe");
+		case WS2Audio::ESfx::CoopSignalEvade: return TEXT("coop_evade");
+		case WS2Audio::ESfx::ArenaMoodKurpark: return TEXT("arena_mood_kurpark");
+		case WS2Audio::ESfx::ArenaMoodInnenstadt: return TEXT("arena_mood_innenstadt");
+		case WS2Audio::ESfx::ArenaMoodSchlachthof: return TEXT("arena_mood_schlachthof");
+		case WS2Audio::ESfx::ArenaMoodLabor: return TEXT("arena_mood_labor");
+		case WS2Audio::ESfx::ArenaMoodRheinufer: return TEXT("arena_mood_rheinufer");
+		case WS2Audio::ESfx::ArenaMoodWarmerdamm: return TEXT("arena_mood_warmerdamm");
+		case WS2Audio::ESfx::ArenaMoodNeroberg: return TEXT("arena_mood_neroberg");
 
 		default: return TEXT("unknown");
 		}
@@ -241,20 +348,26 @@ const TCHAR* WS2Audio::Detail::CueName(ESfx Sfx)
 static void PlayLegacy(UWorld* World, WS2Audio::ESfx Sfx, const FVector& Location, float Volume, const AActor* Source)
 {
 	using WS2Audio::ESfx;
-	Sfx = WS2Audio::Detail::HitCadenceCue(Sfx);
-	if (WS2Audio::Detail::IsWeaponCue(Sfx))
+	const ESfx Input = Sfx;
+	const bool bCollapsedToHit = Input == ESfx::HitBlocked || Input == ESfx::HitCritical;
+	if (WS2Audio::Detail::IsWeaponCue(Input))
 	{
 		Sfx = ESfx::Shot;
 	}
-	else if (Sfx == ESfx::HitBlocked || Sfx == ESfx::HitCritical)
+	else
 	{
-		Sfx = ESfx::Hit;
+		Sfx = WS2Audio::Detail::LegacyPlaybackCue(Input);
 	}
+	// Styled and per-weapon hit cues stay intact so the legacy mix keeps their clips;
+	// only the cadence key collapses them onto the shared hit interval.
+	const ESfx CadenceCue = WS2Audio::Detail::IsWeaponCue(Input)
+		? ESfx::Shot : (bCollapsedToHit ? ESfx::Hit : WS2Audio::Detail::HitCadenceCue(Input));
+	const bool bSharedHit = Input == ESfx::Hit || bCollapsedToHit || WS2Audio::Detail::IsStyledHitCue(Input);
 
 	const double Now = FPlatformTime::Seconds();
 	static TMap<uint8, double> LastPlayed;
-	const double MinInterval = Sfx == ESfx::Shot ? 0.065 : (Sfx == ESfx::Hit ? 0.055 : 0.035);
-	const uint8 Key = static_cast<uint8>(Sfx);
+	const double MinInterval = Sfx == ESfx::Shot ? 0.065 : (bSharedHit ? 0.055 : 0.035);
+	const uint8 Key = static_cast<uint8>(CadenceCue);
 	if (const double* Last = LastPlayed.Find(Key))
 	{
 		if (Now - *Last < MinInterval)

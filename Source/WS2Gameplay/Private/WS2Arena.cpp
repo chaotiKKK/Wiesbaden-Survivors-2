@@ -470,7 +470,11 @@ void AWS2Arena::Build()
 		Backdrop->SetRelativeLocation(FVector(0.f, 0.f, -18.f));
 		Backdrop->SetRelativeScale3D(FVector(120.f, 120.f, 1.f));
 		UMaterialInstanceDynamic* BackdropMid = UMaterialInstanceDynamic::Create(BaseMat, this);
-		BackdropMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.025f, 0.04f, 0.07f, 1.f));
+		// The closer, always-centered camera shows the area beyond the perimeter
+		// at the arena edge. Use a dark terrain tone instead of a navy void so the
+		// surroundings read as ground beyond the wall.
+		BackdropMid->SetVectorParameterValue(TEXT("Color"),
+			FLinearColor(GroundColor.R * 0.34f, GroundColor.G * 0.44f, GroundColor.B * 0.34f, 1.f));
 		Backdrop->SetMaterial(0, BackdropMid);
 	}
 

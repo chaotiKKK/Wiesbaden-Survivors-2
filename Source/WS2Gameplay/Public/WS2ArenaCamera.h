@@ -11,7 +11,7 @@ class AWS2PlayerPawn;
 
 /**
  * Perspective camera with a stable vertical scale across window shapes.
- * Follows the local player and makes room for threats inside the arena.
+ * Keeps the local player in the exact screen center and follows every move.
  */
 UCLASS()
 class WS2GAMEPLAY_API AWS2ArenaCamera : public AActor
@@ -30,12 +30,14 @@ public:
 	/** Kicks the frame for one local player hit; severity comes from the damage cue. */
 	void PlayPlayerHurtShake(float Severity);
 	void ApplyCombatImpact(const FWS2CameraImpact& Impact, const APawn* LocalPawn);
-	void SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct);
+	void SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct, bool bNamedBoss);
 	void HoldBossDefeatFrame(const FVector2D& WorldPosition, double Seconds);
 	/** Input X is screen right and input Y is screen up. */
 	static FVector2D ScreenToWorldMovement(const FVector2D& ScreenInput);
 	static FVector2D WorldToScreenMovement(const FVector2D& WorldInput);
 	bool IsBossFrame() const { return bBossFrame; }
+	float GetCurrentHeight() const { return CurrentHeight; }
+	float GetBossBlend() const { return BossBlend; }
 	int32 GetShakeCount() const { return ShakeCount; }
 	int32 GetPunchCount() const { return PunchCount; }
 	int32 GetBossFrames() const { return BossFrames; }
@@ -44,6 +46,7 @@ public:
 	void ToggleThirdPerson();
 	void SetThirdPerson(bool bEnabled) { bThirdPerson = bEnabled; }
 	bool IsThirdPerson() const { return bThirdPerson; }
+	float GetThirdBlend() const { return ThirdBlend; }
 	/** Arena whose walls and houses keep the third-person lens out of geometry. */
 	void SetArena(AWS2Arena* InArena);
 	AWS2Arena* GetArena() const { return Arena.Get(); }
@@ -67,10 +70,8 @@ private:
 	FVector2D Extent = FVector2D(1900.f, 1500.f);
 	float CurrentHeight = 3200.f;
 	float ViewAspect = 16.f / 9.f;
-	FVector2D FrameCenter = FVector2D::ZeroVector;
-	FVector2D PreviousPlayerPosition = FVector2D::ZeroVector;
-	FVector2D Lead = FVector2D::ZeroVector;
 	float BossBlend = 0.f;
+	float BossNamedBlend = 0.f;
 	float ThirdBlend = 0.f;
 	bool bThirdPerson = false;
 	bool bFrameInitialized = false;
@@ -83,10 +84,10 @@ private:
 	int32 LastImpactSequence = 0;
 	bool bImpactFrameTraced = false;
 	bool bBossFrame = false;
+	bool bNamedBossFrame = false;
 	FVector2D BossPos = FVector2D::ZeroVector;
 	FVector2D BossDefeatPosition = FVector2D::ZeroVector;
 	double BossDefeatFrameUntil = 0.0;
-	bool bLeadLogged = false;
 	FString LastBand = TEXT("");
 	int32 ShakeCount = 0;
 	int32 PunchCount = 0;

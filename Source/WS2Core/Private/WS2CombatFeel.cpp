@@ -99,3 +99,63 @@ WS2CombatFeel::FHurtView WS2CombatFeel::HurtFeedback(float Severity, double AgeS
 	}
 	return View;
 }
+
+WS2CombatFeel::FDefeatFlashBudget WS2CombatFeel::DefeatFlashBudget(bool bReduceFlash, bool bElite)
+{
+	FDefeatFlashBudget Budget;
+	Budget.MaxPlumes = bElite ? 4 : 3;
+	Budget.MaxPopSparks = bElite ? 10 : 8;
+	if (bReduceFlash)
+	{
+		Budget.BurstAlphaScale = 0.20f;
+		Budget.SplashAlphaScale = 0.55f;
+		Budget.DustAlphaScale = 0.40f;
+		Budget.MaxPlumes = bElite ? 2 : 1;
+		Budget.MaxPopSparks = bElite ? 3 : 2;
+		Budget.MaxTrailSparks = 1;
+	}
+	return Budget;
+}
+
+namespace
+{
+	using WS2CombatReadability::EContour;
+	using WS2CombatReadability::EMarker;
+	using WS2CombatReadability::EMotion;
+	using WS2CombatReadability::FCombatMarkerStyle;
+
+	// Keep this table in enum order. Marker colours avoid amber (stun, Bresche,
+	// old attack warnings), green/blue hazard fields, red enemy shots and the
+	// dark floor; each marker owns a different motion and contour rule.
+	const FCombatMarkerStyle MarkerStyles[] = {
+		// EliteAura: violet, rotating double outline with pulsing nodes.
+		{ FLinearColor(0.68f, 0.24f, 1.00f), FLinearColor(0.88f, 0.62f, 1.00f),
+		  FLinearColor(0.045f, 0.012f, 0.075f), EMotion::RotatePulse, EContour::DoubleOutlineNodes, 0.60f },
+		// EnemyAttack: bright lime, sweeping progress fill inside a wide dark outline.
+		{ FLinearColor(0.62f, 1.00f, 0.18f), FLinearColor(0.88f, 1.00f, 0.52f),
+		  FLinearColor(0.035f, 0.050f, 0.010f), EMotion::SweepProgress, EContour::WideDarkOutline, 0.60f },
+		// BossAttack: magenta, dashed pulse with a dark dashed outline.
+		{ FLinearColor(1.00f, 0.12f, 0.76f), FLinearColor(1.00f, 0.55f, 0.92f),
+		  FLinearColor(0.055f, 0.010f, 0.040f), EMotion::DashedPulse, EContour::DashedDarkOutline, 0.60f },
+		// Reference palette used by the readability tests.
+		{ FLinearColor(0.07f, 0.075f, 0.085f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ FLinearColor(0.33f, 0.40f, 0.10f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ FLinearColor(0.13f, 0.34f, 0.43f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ FLinearColor(1.00f, 0.28f, 0.33f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ FLinearColor(0.30f, 0.88f, 1.00f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ FLinearColor(1.00f, 0.74f, 0.06f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+		{ FLinearColor(1.00f, 0.70f, 0.22f), FLinearColor::White, FLinearColor::Black, EMotion::Static, EContour::Flat, 1.f },
+	};
+	static_assert(UE_ARRAY_COUNT(MarkerStyles) == static_cast<int32>(EMarker::Count), "MarkerStyles must match EMarker");
+}
+
+const WS2CombatReadability::FCombatMarkerStyle& WS2CombatReadability::MarkerStyle(EMarker Marker)
+{
+	const int32 Index = FMath::Clamp(static_cast<int32>(Marker), 0, static_cast<int32>(EMarker::Count) - 1);
+	return MarkerStyles[Index];
+}
+
+float WS2CombatReadability::IntensityScale(EMarker Marker, bool bReduceFlash)
+{
+	return bReduceFlash ? FMath::Clamp(MarkerStyle(Marker).ReduceFlashScale, 0.25f, 1.f) : 1.f;
+}

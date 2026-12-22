@@ -4,10 +4,12 @@
 #include "GameFramework/Actor.h"
 #include "Engine/NetSerialization.h"
 #include "WS2Data.h"
+#include "WS2DangerLanguage.h"
 #include "WS2BossAbilities.h"
 #include "WS2BossShieldVisual.h"
 #include "WS2CombatDepth.h"
 #include "WS2AutoAim.h"
+#include "WS2CoopSignals.h"
 #include "WS2CameraImpactTypes.h"
 #include "WS2EnemyHealTypes.h"
 #include "WS2EnemyMeleeTypes.h"
@@ -27,6 +29,8 @@ class AWS2PlayerPawn;
 class AWS2GameMode;
 class APlayerController;
 class FWS2EnemyNavigation;
+struct FWS2DangerTestAccess;
+struct FWS2BossSignatureTestAccess;
 
 enum class EWS2ImpactFeedback : uint8
 {
@@ -47,6 +51,8 @@ struct FWS2NetEnemy
 	UPROPERTY() float Radius = 12.f;
 	UPROPERTY() float Flash = 0.f;
 	UPROPERTY() uint8 HitFeedbackHeading = 0;
+	UPROPERTY() uint8 HitFeedbackStyle = 0;
+	UPROPERTY() uint8 HitFeedbackVariant = 0;
 	UPROPERTY() int32 DefIndex = 0;
 	UPROPERTY() int32 BossIndex = -1;
 	UPROPERTY() bool bBoss = false;
@@ -56,6 +62,10 @@ struct FWS2NetEnemy
 	UPROPERTY() uint8 FacingYaw = 0;
 	UPROPERTY() uint8 HealPose = 0;
 	UPROPERTY() uint8 RangedPose = 0;
+	/** Encoded WS2Danger::EKind + 1 while the enemy winds up an attack, 0 otherwise. */
+	UPROPERTY() uint8 DangerKind = 0;
+	/** 0..255 wind-up progress for the attacker glow. */
+	UPROPERTY() uint8 DangerProgress = 0;
 	/** Bit mask: 1 poison, 2 burn, 4 slow, 8 mark, 16 stun, 32 brittle. */
 	UPROPERTY() uint8 StatusFlags = 0;
 	/** Bresche pressure fill: 0 = empty or brittle, 1..255 = 0.4 %..100 % of the threshold. */
@@ -75,10 +85,21 @@ struct FWS2NetEnemySnapshot
 	UPROPERTY() double SampleAt = 0.0;
 };
 
+/** Off-screen warning marker for any active enemy or boss danger. */
+struct FWS2DangerMarker
+{
+	FVector WorldLocation = FVector::ZeroVector;
+	/** Encoded WS2Danger::EKind + 1. */
+	uint8 Kind = 0;
+	float Progress = 0.f;
+};
+
 /** Lightweight world target for the local HUD's off-screen arrows. */
 struct FWS2ThreatMarker
 {
 	FVector WorldLocation = FVector::ZeroVector;
+	/** Boss definition index for the rendered silhouette; INDEX_NONE for other markers. */
+	int32 BossDefIndex = INDEX_NONE;
 	bool bBoss = false;
 	bool bElite = false;
 	bool bBounty = false;
@@ -94,6 +115,68 @@ struct FWS2BossDefeatCue
 	UPROPERTY() uint32 Serial = 0;
 	UPROPERTY() uint8 BossIndex = 0;
 	UPROPERTY() uint8 FacingYaw = 0;
+};
+
+/** Replicated lingering danger shape of a boss ability (ring, mend, blink, rally). */
+USTRUCT()
+struct FWS2DangerCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 Serial = 0;
+	UPROPERTY() uint8 Kind = 0;
+	UPROPERTY() FVector Origin = FVector::ZeroVector;
+	UPROPERTY() FVector Target = FVector::ZeroVector;
+	UPROPERTY() float Radius = 0.f;
+	UPROPERTY() float StartedAt = 0.f;
+	UPROPERTY() float EndsAt = 0.f;
+};
+
+/** Replicated intro/phase pulse of a boss signature (arrival or phase change). */
+USTRUCT()
+struct FWS2BossSignatureCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 Serial = 0;
+	UPROPERTY() uint8 BossIndex = 0;
+	/** 0 = arrival, 1 = phase change. */
+	UPROPERTY() uint8 Kind = 0;
+	UPROPERTY() uint8 Phase = 0;
+	UPROPERTY() FVector Origin = FVector::ZeroVector;
+	UPROPERTY() float StartedAt = 0.f;
+	UPROPERTY() float EndsAt = 0.f;
+};
+
+/** Replicated ground burst of a weapon tier upgrade or a completed fusion. */
+USTRUCT()
+struct FWS2WeaponUpgradeCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 Serial = 0;
+	/** 0 = tier/new weapon, 1 = fusion. */
+	UPROPERTY() uint8 Kind = 0;
+	UPROPERTY() uint8 Tier = 0;
+	/** Index into WS2UpgradeFeel fusion table, 255 for an unnamed experiment. */
+	UPROPERTY() uint8 FusionIndex = 255;
+	UPROPERTY() FVector Origin = FVector::ZeroVector;
+	UPROPERTY() float StartedAt = 0.f;
+	UPROPERTY() float EndsAt = 0.f;
+};
+
+/** Replicated ground burst of a co-op signal (down, revive, ready, slap, ...). */
+USTRUCT()
+struct FWS2CoopSignalCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 Serial = 0;
+	UPROPERTY() uint8 Kind = 0;
+	UPROPERTY() uint8 Slot = 0;
+	UPROPERTY() FVector Origin = FVector::ZeroVector;
+	UPROPERTY() float StartedAt = 0.f;
+	UPROPERTY() float EndsAt = 0.f;
 };
 
 USTRUCT()
@@ -158,6 +241,14 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	TConstArrayView<FWS2MeleeCue> GetMeleeCues() const { return MeleeCues; }
+	TConstArrayView<FWS2DangerCue> GetDangerCues() const { return DangerCues; }
+	TConstArrayView<FWS2BossSignatureCue> GetBossSignatureCues() const { return BossSignatureCues; }
+	TConstArrayView<FWS2WeaponUpgradeCue> GetWeaponUpgradeCues() const { return WeaponUpgradeCues; }
+	/** Server-side: queues a replicated world burst at the buyer. */
+	void EmitWeaponUpgradeCue(bool bFusion, int32 Tier, const FString& RecipeId, const FVector& WorldOrigin);
+	TConstArrayView<FWS2CoopSignalCue> GetCoopSignalCues() const { return CoopSignalCues; }
+	/** Server-side: queues a replicated ground cue for one co-op signal. */
+	void EmitCoopSignalCue(WS2CoopSignals::EKind Kind, int32 Slot, const FVector& WorldOrigin);
 
 	void Init(AWS2Arena* InArena, AWS2PlayerPawn* InPlayer, AWS2GameMode* InGameMode);
 	void AddPlayer(AWS2PlayerPawn* InPlayer);
@@ -206,8 +297,12 @@ public:
 	bool GetBossInfo(FString& OutName, FVector2D& OutWorldPosition, float& OutHpPct) const;
 	/** Boss/elite targets plus trailing enemies when only a few remain; works solo and on clients. */
 	void GetThreatMarkers(TArray<FWS2ThreatMarker>& OutMarkers) const;
+	/** All active attack wind-ups and ground dangers for screen-edge warning arrows. */
+	void GetDangerMarkers(TArray<FWS2DangerMarker>& OutMarkers) const;
 	/** Campaign-proof harness only: living boss data id and simulation clock for attack-lane tracking. */
 	bool GetProofBossDefId(FString& OutId) const;
+	/** Rendered boss instance transform and cached local mesh vertices for a true silhouette check. */
+	bool GetBossVisualSilhouette(int32 BossDefIndex, FTransform& OutTransform, const TArray<FVector>*& OutLocalPoints) const;
 	float GetProofElapsedTime() const { return ElapsedTime; }
 	void TraceBossVisualForWarning(const APlayerController& Controller, const FWS2BossWarning& Warning) const;
 	int32 SpawnBurst(const WS2::FEnemyDef& Def, int32 Count, float RingRadius);
@@ -341,6 +436,11 @@ public:
 	/** Merge rule for bundled floating damage numbers (same crit, nearby, fresh). */
 	static bool ShouldMergeDamageNumber(const FDamageNumber& Existing, const FVector& WorldLocation,
 		bool bCrit, double Now);
+	static constexpr int32 MaxDamageNumberCount = 48;
+	static float HitFeedbackPulseScale(EWS2WeaponStyle Style, bool bCrit, int32 PaletteKey = 0);
+	static int32 HitFeedbackPattern(EWS2WeaponStyle Style);
+	/** Stable per-weapon marker geometry signature; 0 is the generic style shape. */
+	static int32 HitFeedbackGeometryVariant(int32 PaletteKey);
 	const TArray<FDamageNumber>& GetDamageNumbers() const { return DamageNumbers; }
 	uint32 GetDamageNumberRevision() const { return DamageNumberRevision; }
 
@@ -453,6 +553,11 @@ public:
 		float BrescheFeedback = 0.f;
 		float FireTimer = 0.f;
 		float BossAbilityTimer = 0.f;
+		/** Encoded WS2Danger::EKind + 1 and 0..255 progress, computed on the authority. */
+		uint8 DangerKind = 0;
+		uint8 DangerProgress = 0;
+		bool bExploderAnnounced = false;
+		bool bBossAbilityAnnounced = false;
 		float AbilityTimer = 0.f;
 		float ChargeTimer = 0.f;
 		float ChargeCooldown = 0.f;
@@ -469,6 +574,8 @@ public:
 		int32 MortarSerial = 0;
 		EWS2MeleeKind MeleeKind = EWS2MeleeKind::None;
 		EWS2ImpactFeedback HitFeedback = EWS2ImpactFeedback::None;
+		uint8 HitFeedbackStyle = 0;
+		uint8 HitFeedbackVariant = 0;
 		bool bAlive = false;
 		bool bElite = false;
 		bool bBoss = false;
@@ -590,6 +697,8 @@ public:
 	void DrainBossAbilityAnnouncements(TArray<FBossAbilityAnnouncement>& Out);
 	/** Current phase goal and counter hint; false when no named boss is alive. */
 	bool GetActiveBossTask(FString& OutTask, FString& OutCounter) const;
+	/** Signature display name of the live named boss, empty when no named boss lives. */
+	FString GetActiveBossSignatureName() const;
 	/** Active boss phase arena state, display name and add AI role; false without a live named boss. */
 	bool GetActiveBossArenaInfo(FString& OutState, FString& OutName, FString& OutAddAI) const;
 	const TArray<FEnemy>& GetEnemies() const { return Enemies; }
@@ -603,6 +712,7 @@ public:
 	void PlaceProofTargetInFront(const FVector2D& From, const FVector2D& Direction, float Distance);
 private:
 	friend class FWS2ExpiredWavePickupTest;
+	friend class FWS2FlowPickupMagnetTest;
 	friend class FWS2BossPartyDamageTest;
 	friend class FWS2VolleyImpactBudgetTest;
 	friend class FWS2DartFlightTest;
@@ -613,6 +723,7 @@ private:
 	friend class FWS2BrescheCrowdTest;
 	friend class FWS2FusionHitTest;
 	friend class FWS2FusionGameplayTest;
+	friend class FWS2UpgradeFeelGameplayTest;
 	friend class FWS2BrandmauerWeaponsTest;
 	friend class FWS2HeroWeaponsTest;
 	friend class FWS2WaterJetTimingTest;
@@ -670,6 +781,25 @@ private:
 	void AdvanceMortarCues(double Now);
 	void InitMortarCueMeshes();
 	void RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues);
+	void InitDangerMeshes();
+	void RenderDangerLanguage();
+	double BossSignatureNow() const;
+	void InitBossSignatureMeshes();
+	void RenderBossSignatures();
+	void ClearBossSignatureRender();
+	void EmitBossSignatureCue(int32 BossIndex, uint8 Kind, int32 Phase, const FVector2D& ArenaPos, float Duration);
+	void PlayBossSignatureSfx(int32 BossIndex, const FVector2D& ArenaPos);
+	double WeaponUpgradeNow() const;
+	void InitWeaponUpgradeMeshes();
+	void RenderWeaponUpgrades();
+	void ClearWeaponUpgradeRender();
+	double CoopSignalNow() const;
+	void InitCoopSignalMeshes();
+	void RenderCoopSignals();
+	void ClearCoopSignalRender();
+	void UpdateEnemyDangerStates(double Now);
+	void PlayDangerSfx(WS2Danger::EKind Kind, const FVector& WorldLocation);
+	void EmitDangerCue(WS2Danger::EKind Kind, const FVector2D& Origin, const FVector2D& Target, float Radius, float Duration);
 	void StepShooterProof(float DeltaSeconds);
 	bool StepHealProof();
 	bool StepProjectileCoverProof();
@@ -736,14 +866,18 @@ private:
 	void InitHitFeedbackMeshes();
 	void ClearHitFeedbackMeshes();
 	void EnsureEnemyStatusMeshes();
+	/** Rendered boss instance transform and mesh-local bounds (scale, rotation, pulse and bob included). */
+	bool GetBossVisualBox(int32 BossDefIndex, FTransform& OutTransform, FBox& OutLocalBounds) const;
 	void DrawEnemyStatus(const FVector2D& World, float Radius, uint8 StatusFlags);
+	void DrawEliteAura(const FVector2D& World, float Radius);
 	void DrawBreschePressure(const FVector2D& World, float Radius, uint8 StatusFlags, float Fraction, float Pulse);
 	void DrawBossShield(const FVector2D& World, float Radius, float ShieldPct, uint16 PulseSerial, uint16 BreakSerial, uint64 Life);
 	void RenderEnemy(const FVector2D& World, float Radius, int32 DefIndex, int32 BossIndex,
 		bool bBoss, float Flash, uint8 HitFeedbackHeading, float VisualYaw, uint8 HealPose, uint8 RangedPose, int32 Row, const FVector& Camera,
 		const FWS2NetEnemy* ClientRow = nullptr, uint8 StatusFlags = 0,
 		float ShieldPct = 0.f, uint16 ShieldPulseSerial = 0, uint16 ShieldBreakSerial = 0,
-		float BreschePressure = 0.f, float BreschePulse = 0.f);
+		float BreschePressure = 0.f, float BreschePulse = 0.f,
+		uint8 HitFeedbackStyle = 0, bool bElite = false, uint8 HitFeedbackVariant = 0);
 	uint8 GetRangedPose(const FEnemy& Enemy, double Now) const;
 	void TraceHealerBody(const UInstancedStaticMeshComponent& Mesh, const FTransform& Transform, int32 Row,
 		float VisualYaw, float RenderYaw, float Cast, bool bAuthored);
@@ -751,7 +885,7 @@ private:
 	void FaceCityBoss(FEnemy& Enemy, const FVector2D& Direction, float MaxTurn) const;
 	float GetBossWindup(const FVector2D& World, float Radius) const;
 	void DrawHitFeedback(EWS2ImpactFeedback Feedback, float Strength, const FVector& Reference, float Radius, const FVector& Camera,
-		uint8 Heading = 0);
+		uint8 Heading = 0, uint8 HitFeedbackStyle = 0, uint8 HitFeedbackVariant = 0);
 	void TraceHitFeedback(int32 Index, const FVector& Reference, const FVector& Marker, int32 InstanceCount, bool bLegacy, uint8 Heading);
 	bool DisplaceAbilityEnemy(FEnemy& Enemy, const FVector2D& Origin, const FVector2D& Fallback,
 		float PushDistance) const;
@@ -913,6 +1047,47 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> MortarCueMeshes;
+
+	int32 NextDangerCueSerial = 0;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2DangerCue> DangerCues;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> DangerMeshes;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> EnemyShotCoreMesh = nullptr;
+
+	int32 NextBossSignatureSerial = 0;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2BossSignatureCue> BossSignatureCues;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> BossSignatureMeshes;
+
+	int32 NextWeaponUpgradeSerial = 0;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2WeaponUpgradeCue> WeaponUpgradeCues;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> WeaponUpgradeMeshes;
+
+	int32 NextCoopSignalSerial = 0;
+
+	UPROPERTY(Replicated)
+	TArray<FWS2CoopSignalCue> CoopSignalCues;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> CoopSignalMeshes;
+
+	friend struct FWS2DangerTestAccess;
+	friend struct FWS2BossSignatureTestAccess;
+	friend struct FWS2UpgradeFeelTestAccess;
+	friend struct FWS2CoopSignalsTestAccess;
+	friend class FWS2DangerLanguageRuntimeTest;
 
 	UPROPERTY(Replicated)
 	FWS2BossDefeatCue BossDefeatCue;
@@ -1127,6 +1302,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> HitFeedbackOutlineMesh;
 
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> HitFeedbackStyleMeshes;
+
 	// Status overlays (poison, burn, slow, mark, stun, brittle): flat floor rings plus
 	// bright rising particles, shared by every enemy to keep draw calls low.
 	UPROPERTY()
@@ -1145,6 +1323,11 @@ private:
 	/** 0 track, 1 shield fill, 2 pulse/break ring, 3 shield sparks; existing cube/sphere layers. */
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> BossShieldLayers;
+	/** Elite aura: dark outer rim and rotating amber-gold segments. */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> EliteAuraOutlineLayer;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> EliteAuraLayer;
 	TMap<uint64, WS2BossShieldVisual::FState> BossShieldVisualStates;
 	TArray<FBossAbilityAnnouncement> PendingBossAbilityAnnouncements;
 	bool bEnemyStatusMeshesReady = false;
@@ -1171,6 +1354,8 @@ private:
 	FString EnemyVisualShotStem;
 	int32 EnemyVisualProofTick = 0;
 	TMap<int32, float> BossScale;
+	TMap<int32, int32> BossInstanceIndex;
+	mutable TMap<int32, TArray<FVector>> BossSilhouettePoints;
 
 	TArray<int32> SpawnCounts;
 	TArray<int32> KillCounts;

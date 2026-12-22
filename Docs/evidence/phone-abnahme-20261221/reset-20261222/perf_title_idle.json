@@ -1,0 +1,13 @@
+{
+  "t": 63.0,
+  "arena": "kurpark",
+  "avgFps": 59.91,
+  "minFps": 4.39,
+  "aliveEnemies": 0,
+  "peakEnemies": 0,
+  "projectiles": 0,
+  "wave": 1,
+  "mods": "poison=2 speedFields=3 movingWalls=1 pools=2 fields=3 walls=1",
+  "cpu": "24117RK2CG",
+  "gpu": "Adreno (TM) 750"
+}

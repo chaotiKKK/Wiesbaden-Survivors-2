@@ -7,6 +7,7 @@
 #include "Layout/Visibility.h"
 #include "WS2Audio.h"
 #include "WS2AutoQuality.h"
+#include "WS2FlowFeel.h"
 #include "WS2LanChatRules.h"
 #include "WS2PlayMode.h"
 #include "WS2RunState.h"
@@ -152,12 +153,25 @@ public:
 
 	/** Read-only Adrenalin value from the local HUD state, for HUD/render proofs. */
 	float GetHudAdrenalineSecondsLeft() const;
+	/** Effective boss guide band below the measured top HUD stack, as a viewport-height fraction. */
+	float GetBossHudSafeTopFraction() const;
+	/** Measured bottom edge of the rendered top HUD card stack as a viewport-height fraction (0 if not laid out yet). */
+	float GetTopHudStackBottomFraction() const;
+	/** Proof helper: pixel bounds of the BOSS guide arrow and its label, plus the label count. */
+	bool GetBossThreatArrowScreenBounds(FBox2D& OutPixelBounds, int32& OutLabelCount) const;
 
 protected:
 	virtual void CreateTouchInterface() override;
 
 	UFUNCTION(Server, Reliable)
 	void ServerStartRun();
+
+	/** Sends the local coop-proof verdict with the real HUD values and visible texts to the host. */
+	UFUNCTION(Server, Reliable)
+	void ServerSubmitCoopProofVerdict(int32 InRunSerial, bool bInPass, int32 InWave, int32 InCleared, int32 InTarget,
+		int32 InBestBefore, int32 InBest, int32 InLevelBefore, int32 InLevel, int32 InXpGain, bool bInNewBest,
+		bool bInApplied, int32 InMedal, float InFraction, const FString& InTrack, const FString& InResultTrack,
+		const FString& InSummary, const FString& InProgressDisplay, const FString& InSummaryDisplay);
 
 	/** Only the owner may ask the host to change their own waiting-lobby hero. */
 	UFUNCTION(Server, Reliable)
@@ -343,6 +357,7 @@ private:
 	TSharedPtr<SWS2Hud> HudWidget;
 	TSharedPtr<SWidget> PauseWidget;
 	TSharedPtr<FWS2RunState> HudState;
+	WS2FlowFeel::FCalloutState FlowCallout;
 	TSharedPtr<SWidget> MobileTouchWidget;
 	uint32 LastHudDamageNumberRevision = 0;
 	double HudCaptureFirstSampleAt = -1.0;
@@ -400,6 +415,13 @@ private:
 	EWS2RunOutcome LastTracedRunOutcome = EWS2RunOutcome::InProgress;
 	bool bLastTracedRevivePending = false;
 	FString RunOutcomeScreenshotName;
+	FString RunProgressScreenshotName;
+	int32 RunProgressScreenshotWave = 5;
+	FString LastTracedProgressSignature;
+#if !UE_BUILD_SHIPPING
+	int32 LastCoopClientProofRun = 0;
+	FString CoopVerdictOverride;
+#endif
 	double ShopNetProofOpenedAt = -1.0;
 	double ShopNetProofDeadline = 0.0;
 	int32 ShopNetProofRevision = 0;

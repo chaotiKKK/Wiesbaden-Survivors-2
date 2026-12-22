@@ -1,6 +1,8 @@
 # Boss-Balance Welle 5 – 20. Dezember 2026
 
-Stand: 20. Dezember 2026. Der Fix ist seit Version 1.1.52 veröffentlicht;
+Stand: 20. Dezember 2026; Messwerte der Bulwark-Ablation nachgetragen am
+22. Dezember 2026 (Endregel der Wellenmuster). Der Fix ist seit Version
+1.1.52 veröffentlicht;
 Version 1.1.53 (Android-Code 70) ergänzt die Tests für Skip-Pfad und
 Trefferfenster sowie die Koop-Nachbesserung. Die offene Lücke aus
 [Fernkampf-Messung 19. Dezember 2026](Fernkampf-Messung-20261219.md) ist
@@ -212,25 +214,36 @@ Die folgenden Zahlen stammen aus einem vollständigen Runner-Lauf:
 - **Isolierte `bulwark`-Messung für Petra:** Der Runner ändert `bergbahn` in
   `Content/Data/bosses.json` temporär auf `bulwark / none / none` und stellt die
   Datei danach byte-genau wieder her (SHA-256 vor/nach gleich in
-  `bulwark_ablation/restore_*.txt`). **Nur `bulwark` (Petra, Seed 2026):**
-  **Defeat in Welle 5** (155 Kills, Level 5, 164 Material), Tod durch Webers
-  Kontakt (`0,03` Schaden); **3 Casts** bei 128,417 s, 136,417 s und 144,517 s;
-  Schild startet bei **408**, Pulse gewinnen **459** dazu, Maximalwert **714**,
-  **3 Brüche**, insgesamt **867 absorbierter Schaden**; Welle-5-Schaden
-  **117,607** (davon 115,764 Melee aus 15 Treffern, 1,844 Kontakt aus 12
-  Treffern, 0 Projektil); Phase 2 bei 150,017 s. **Kontrolllauf ohne
-  Fähigkeiten (`none / none / none`):** **Victory W20** (3159 Kills, Level 20,
-  2919 Material, 271,38 HP bei 1065,417 s); Welle-5-Schaden 30,032 (28,685
-  Melee aus 4 Treffern, 1,348 Kontakt aus 11 Treffern, 0 Projektil); Phase 2
-  bei 140,917 s. Die isolierte Messung zeigt damit direkt **+87,575 Schaden**
-  und **+9,100 s** bis Phase 2 sowie den Ausgangswechsel von Sieg zu Niederlage
-  durch `bulwark` (`bulwark_ablation/analysis.txt`,
-  `petra_only_bulwark.trace`, `petra_no_abilities.trace`). Die globalen
+  `bulwark_ablation/restore_*.txt`). **Nur `bulwark` (Petra, Seed 2026),
+  Endstand 22.12.2026:** **Victory W20** (3196 Kills, Level 22, 3578 Material);
+  **3 Casts** bei 128,417 s, 136,417 s und 144,517 s; Schild startet bei
+  **408**, Pulse gewinnen **459** dazu, Maximalwert **714**, **3 Brüche in
+  Welle 5**, insgesamt **867 absorbierter Schaden**; Welle-5-Schaden
+  **106,063** (102,446 Melee aus 14 Treffern, 3,617 Kontakt aus 15 Treffern,
+  0 Projektil); Phase 2 bei 150,750 s. **Kontrolllauf ohne Fähigkeiten
+  (`none / none / none`):** **Victory W20** (3198 Kills, Level 22, 3428
+  Material, 283,38 HP bei 1053,117 s); Welle-5-Schaden 20,237 (16,391 Melee
+  aus 2 Treffern, 3,846 Kontakt aus 13 Treffern, 0 Projektil); Phase 2 bei
+  139,700 s. Die isolierte Messung zeigt direkt **+85,826 Schaden**
+  (**5,24×**) und **+11,050 s** bis Phase 2 durch `bulwark`
+  (`bulwark_ablation/analysis.txt`, `petra_only_bulwark.trace`,
+  `petra_no_abilities.trace`). Der am 20.12. beobachtete Ausgangswechsel
+  Sieg→Niederlage war RNG-abhängig: W5 startet mit identischen Werten und
+  identischem Roster, die Endregel verschiebt nur die Spawnpositionen über
+  die Öffnungswellen; der Runner prüft deshalb Schaden, Brüche und
+  Phasenverzögerung statt des Ausgangswechsels. Die globalen
   `bulwark`-Werte und Bergbahn Phase 1 (`rally`) bleiben unverändert; in den
   Hauptkampagnen begegnet Petra `bulwark` weiterhin bei späteren Bossen
   (6 Casts) und gewinnt. Der Automationstest
   `WS2.Combat.Boss.PhaseAbilities` pinnt die Bergbahn-Phasenfolge und die
   Blink-/Salvenregeln.
+
+  **Nachtrag 22.12.2026 (Endstand):** Mit der Wellenmuster-Endregel ändert
+  sich die Öffnungsfolge W1–W4 (W2/W3 nur Heavy/Ranged, W4 gemischt) und
+  damit der Spawn-RNG-Strom. W5 startet weiterhin mit `hp=139/139` und
+  demselben W5-Roster; `petra_only_bulwark` gewinnt deterministisch W20.
+  Der kanonische Gesamtlauf `Build/pattern_proof/final_matrix/EVIDENCE.txt`
+  endet mit `overall=PASS`.
 
 ## Erweiterter Balance-Prüflauf (20. Dezember 2026)
 

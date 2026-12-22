@@ -19,6 +19,8 @@ class USkeletalMeshComponent;
 class USceneComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class UWS2WeaponComponent;
 class AWS2Arena;
 class AWS2Crowd;
@@ -124,6 +126,8 @@ public:
 	int32 GetWeaponSynergyCount() const { return WeaponSynergyCount; }
 	const FString& GetWeaponSynergyHint() const { return WeaponSynergyHint; }
 	FWS2ShopWeaponSlot DescribeShopWeaponSlot(int32 Slot) const;
+	/** Named fusion recipe active in one inventory slot, empty when unfused/experimental. */
+	FString GetFusionRecipeIdForSlot(int32 Slot) const;
 	/** Recipe list with progress for the local shop panel. */
 	TArray<FWS2FusionRecipeView> DescribeFusionRecipes() const;
 	bool RecycleSecondaryWeapon(int32 Slot);
@@ -158,6 +162,7 @@ public:
 	void RegisterFlowKill(bool bElite, bool bBoss);
 	int32 GetFlowStage() const { return FlowStage; }
 	float GetFlowProgress() const { return FlowProgress; }
+	int32 GetFlowChainKills() const { return FlowChainKills; }
 	bool IsFlowZugabeReady() const { return FlowStage >= WS2StageOne::MaxFlowStage; }
 	bool ConsumeFlowZugabe();
 	/** Verification-only: arms the Adrenalin buff so the build bar can be captured with a running timer. */
@@ -210,6 +215,10 @@ public:
 	FString GetWeaponDisplayName() const;
 	/** Name, tier and cooldown of the first occupied secondary slot. */
 	FWS2SecondaryWeaponHud GetSecondaryWeaponHud() const;
+	/** Tier of the primary weapon slot, INDEX_NONE when empty. */
+	int32 GetPrimaryWeaponTier() const;
+	/** Matching fusion recipe name of the primary weapon slot, empty if none. */
+	FString GetPrimaryFusionName() const;
 
 	/**
 	 * Applies one item's stat block; the shop calls this for every purchased item.
@@ -280,6 +289,9 @@ public:
 	float FlowProgress = 0.f;
 
 	UPROPERTY(Replicated)
+	int32 FlowChainKills = 0;
+
+	UPROPERTY(Replicated)
 	FString DeathSourceName;
 
 	UPROPERTY(Replicated)
@@ -317,6 +329,11 @@ private:
 	friend class FWS2FusionPresentationTest;
 	friend class FWS2HeroWeaponsTest;
 	friend class FWS2FusionGameplayTest;
+	friend class FWS2UpgradeFeelGameplayTest;
+	friend struct FWS2CoopSignalsTestAccess;
+	friend struct FWS2ArenaAtmosphereTestAccess;
+	friend struct FWS2RunProgressTestAccess;
+	friend struct FWS2FlowFeelTestAccess;
 	friend class FWS2BrandmauerWeaponsTest;
 	friend class FWS2BrandmauerClientPresentationTest;
 	friend struct FWS2WeaponMuzzleProof;
@@ -332,7 +349,6 @@ private:
 	void TickFlowState();
 	void UpdateFlowLight(float DeltaSeconds);
 	void ResetDeathCause();
-	int32 FlowChainKills = 0;
 	double FlowLastKillAt = -1000.0;
 	FString LastHitSourceName;
 	FString LastHitAttackName;
@@ -342,6 +358,19 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> FlowLight = nullptr;
+
+	/** Ground aura that mirrors the Flow stage; built lazily on first use. */
+	void EnsureFlowAuraMeshes();
+	void UpdateFlowAura(float DeltaSeconds);
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> FlowAuraOutline = nullptr;
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> FlowAuraAccent = nullptr;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> FlowAuraPaint = nullptr;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> FlowAuraOutlinePaint = nullptr;
+	int32 FlowAuraStage = 0;
 
 	UFUNCTION(Client, Unreliable)
 	void ClientShowDamageCue(uint8 Kind, FVector2D TowardSource, float Severity, uint16 Sequence);
@@ -460,6 +489,7 @@ private:
 	/** Replicated fusion recipe id per carried slot (NAME_None if unfused). */
 	UPROPERTY(Replicated)
 	TArray<FName> CarriedFusionRecipeIds;
+
 
 	UPROPERTY(Replicated)
 	FWS2WeaponFireView WeaponFireView;

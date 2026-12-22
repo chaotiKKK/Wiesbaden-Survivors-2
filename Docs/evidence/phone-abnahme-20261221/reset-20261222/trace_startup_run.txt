@@ -1,0 +1,18 @@
+# Auszug aus files/WS2PackageTrace.log (PID 25334), Kaltstart mit temporaerem reinem -ws2trace-Flag
+# 22.12.2026 22:32 (Geraetezeit), Build 1.1.54 (71); kein Proof-Flag, nur Trace-Pfad
+# Schluesselzeilen (STARTUP/RUN START/MUZZLE); MUZZLE PROOF: 0 Treffer, RUN START: 1 Treffer (hero=Leonidas)
+[2026-12-22 22:31:50 pid=25334 pkg=../../../WiesbadenSurvivors2/] POSTLOGIN WS2PlayerController_2147482396 local=1 worldReady=0 players=0
+[2026-12-22 22:31:50 pid=25334 pkg=../../../WiesbadenSurvivors2/] TRACE HEADER package=../../../WiesbadenSurvivors2/ exe=WiesbadenSurvivors2
+[2026-12-22 22:31:50 pid=25334 pkg=../../../WiesbadenSurvivors2/] TRACE PC pid=25334 auth=1 netmode=0 netverify=0 window=10.5 pawn=none
+[2026-12-22 22:31:51 pid=25334 pkg=../../../WiesbadenSurvivors2/] STARTUP studio
+[2026-12-22 22:31:51 pid=25334 pkg=../../../WiesbadenSurvivors2/] PLAYER JOIN slot=0 name=WS2PlayerController_2147482396 hero=leonidas pawn=WS2PlayerPawn_2147482190 players=1 mod=0
+[2026-12-22 22:31:54 pid=25334 pkg=../../../WiesbadenSurvivors2/] STARTUP title canLoad=1
+[2026-12-22 22:32:19 pid=25334 pkg=../../../WiesbadenSurvivors2/] STARTUP solo
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] LOGOUT WS2PlayerController_2147482396 pawn=0 players=0
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] POSTLOGIN WS2PlayerController_2147482043 local=1 worldReady=0 players=0
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] TRACE HEADER package=../../../WiesbadenSurvivors2/ exe=WiesbadenSurvivors2
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] TRACE PC pid=25334 auth=1 netmode=0 netverify=0 window=10.5 pawn=none
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] STARTUP title canLoad=1
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] PLAYER JOIN slot=0 name=WS2PlayerController_2147482043 hero=leonidas pawn=WS2PlayerPawn_2147481789 players=1 mod=0
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] RUN THREAT tier=0 name=NORMAL hp=1.00 dmg=1.00 speed=1.00 xp=+0% material=+0%
+[2026-12-22 22:32:24 pid=25334 pkg=../../../WiesbadenSurvivors2/] RUN START players=1 full=1 arena=neroberg hero=Leonidas run=D2B391676DC14CF38C63797C6BFCE26E serial=1

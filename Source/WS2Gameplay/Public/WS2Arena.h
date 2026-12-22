@@ -95,6 +95,8 @@ public:
 	TArray<FBlock> Blocks;
 
 private:
+	friend struct FWS2ArenaAtmosphereTestAccess;
+
 	struct FCityRoofSightline
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Mesh;
@@ -118,6 +120,8 @@ private:
 	void AddArenaMods();
 	void BuildAtmosphere();
 	void AnimateAtmosphere(double Seconds);
+	void BuildArenaMood();
+	void AnimateArenaMood(double Seconds);
 	void RegisterLivingDressing(UStaticMeshComponent& Component, const FString& Piece, bool bPaintedTree);
 	UInstancedStaticMeshComponent* AddAmbientLayer(FName Name, UStaticMesh* Mesh, UMaterialInterface* Material,
 		int32 SortPriority);
@@ -195,6 +199,12 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> CloudShadows;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> MoodMotes;
+
+	TArray<FTransform> MoodTransforms;
+	TArray<FVector> MoodAnchors;
 
 	WS2::FArenaDef Def;
 	FString KitName;

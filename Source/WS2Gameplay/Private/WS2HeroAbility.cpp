@@ -606,6 +606,8 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 	{
 		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::Ability), HeroAbilityCue.Origin);
 	}
+	GameMode.ShowCoopSignal(bUsedZugabe ? WS2CoopSignals::EKind::Zugabe : WS2CoopSignals::EKind::Ability,
+		this, Ability->Name);
 	const AWS2PlayerState* OwnerState = GetPlayerState<AWS2PlayerState>();
 	const FString Marker = FString::Printf(TEXT("ABILITY CAST id=%s hero=%s playerId=%d slot=%d passive=%d zugabe=%d cooldown=%.3f effect=%d"),
 		*Ability->Id, *HeroId, OwnerState ? OwnerState->GetPlayerId() : INDEX_NONE, OwnerState ? OwnerState->Slot : INDEX_NONE,

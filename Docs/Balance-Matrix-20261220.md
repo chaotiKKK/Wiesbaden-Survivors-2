@@ -168,10 +168,14 @@ Die 19 Python-Tests in `Tools/test_run_boss_balance_proofs.py` decken jetzt ab:
 - Automation: `WS2.Update` **11/11**, `WS2.Combat.Boss` **7/7**.
 - Balance- und Fortschrittschecks: `check_cpp_balance.py` **balanced/PASS**,
   `check_wave_balance.py` **PASS**, `check_progression.py` **PASS**.
-- Bulwark-Ablation: **PASS**; nur `bulwark` Niederlage W5 (155 Kills, 3 Casts),
-  Kontrolle Sieg W20 (3159 Kills). `Content/Data/bosses.json` ist vor und nach
-  dem Lauf bytegleich (SHA-256 `4b99b3ddf09c7653329d87511142703697c4224943753fb235b086cf81f59d03`)
-  und `git diff` dazu sauber.
+- Bulwark-Ablation (Endstand 22.12.2026 mit der Wellenmuster-Endregel):
+  **PASS**; `petra_only_bulwark` gewinnt W20 (3 Casts, 3 Schildbrüche in W5,
+  867 absorbierter Schaden), die Kontrolle gewinnt W20 mit 0 Casts. Der
+  Runner prüft den messbaren Effekt: W5-Schaden 106,063 gegen 20,237
+  (+85,826; 5,24×) und Phase 2 bei 150,750 s gegen 139,700 s (+11,050 s).
+  `Content/Data/bosses.json` ist vor und nach jedem Lauf bytegleich und
+  `git diff` dazu sauber; siehe `Docs/Remaining-Points-20261218.md` und
+  `Build/pattern_proof/final_matrix/EVIDENCE.txt`.
 - Evidenz: `EVIDENCE.txt` mit `overall=PASS`, `summary.json` mit
   `all_passed=true`; Logs und Traces liegen lokal unter
   `Build/balance-matrix-20261220/runner_final/` (gitignoriert).

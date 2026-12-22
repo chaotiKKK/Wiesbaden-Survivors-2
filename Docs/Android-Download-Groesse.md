@@ -180,13 +180,16 @@ Ein direkter Aufruf der Budgetfunktion fuer 1.1.48, 1.1.52, 1.1.53, 1.1.54 und
   die Fused-Texturen von `Gewitterstrahl` und `Eisschrot` (6) wurden am
   21. Dezember 2026 auf dem Poco F7 Pro gesichtet. Die drei Fused-Dart-Modelle
   (`ThermoschockDarts`, `Glutpfeile`, `Frostpfeile`) werden waehrend des
-  44-ms-Wurfs ausgeblendet; ihr gehaltener Modell-Shot (`fused-held-*`) und
-  die uebrigen gerätegebundenen Punkte (Logcat-Abschluss, Geraete-Nachpruefung
-  der Layout-Fixes, In-App-Update, Zuruecksetzen der Telefoneinstellungen)
-  stehen an der einen Stelle
+  44-ms-Wurfs ausgeblendet; ihre gehaltenen Modell-Shots (`fused-held-*`)
+  wurden mit dem installierten Layout-Fix-APK am 22. Dezember 2026 nachgeholt
+  (5 Shots, `shots_requested=70 shots_verified=70`, 0 fehlend;
+  `Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`).
+  Status und offene Punkte stehen an der einen Stelle
   `Docs/evidence/phone-abnahme-20261221/INDEX.md` unter
-  `Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)` und sind
-  nicht erledigt. Alle 31 Texturen bleiben auf 1024.
+  `Offene Punkte (Stand 23. Dezember 2026)`; Layout-Fix-Nachweis am Telefon,
+  Reset und finaler Kaltstart:
+  `Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`. Alle 31
+  Texturen bleiben auf 1024.
 - **Geraetepruefung:** Android-Geraeteabnahme (Rang 2) und Testrunde mit
   Menschen (Rang 1) bleiben extern offen. Die Rang-9-Telefonabnahme mit dem
   Branch-Build 1.1.54 ist am 21. Dezember 2026 durchgefuehrt
@@ -199,10 +202,14 @@ Ein direkter Aufruf der Budgetfunktion fuer 1.1.48, 1.1.52, 1.1.53, 1.1.54 und
   und `run3_final/`, zusammen 30; Belege in
   `Docs/evidence/android-device-20261221/INDEX.md`); Rang 10 ist am
   veroeffentlichten GitHub-Release live abgeglichen.
-- **Branch-APK mit Layout-Fixes:** `C:/WS2-Android-1.1.54-mobilefix4/`
-  `WiesbadenSurvivors2-Android-arm64.apk`, 262.074.559 Bytes, 22,9 MB unter
-  dem 285-MB-Budget, Version 1.1.54 / Code 71, nicht veroeffentlicht und
-  nicht am Telefon installiert.
+- **Branch-APK mit Layout-Fixes:** `C:/WS2-Android-1.1.54-layoutfix-20261222/`
+  `WiesbadenSurvivors2-Android-arm64.apk`, 262.242.935 Bytes, 22,8 MB unter
+  dem 285-MB-Budget, Version 1.1.54 / Code 71, SHA-256 `59a5e33f…da2d`,
+  nicht veroeffentlicht, am 22. Dezember 2026 auf dem Poco installiert und mit
+  den vier Layout-Fixes belegt
+  (`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`).
+  Vorgaenger `C:/WS2-Android-1.1.54-mobilefix4/` (262.074.559 Bytes) ist
+  ueberholt.
 - **Fingerprint-Grenze:** `check_android_release.py --version 1.1.54` und
   `check_release_workflow.py` scheitern am Fingerprint des veroeffentlichten
   1.1.54-Pakets, weil der Branch Content/Quellen aendert, ohne Version oder
@@ -231,15 +238,20 @@ Ein direkter Aufruf der Budgetfunktion fuer 1.1.48, 1.1.52, 1.1.53, 1.1.54 und
   verschwommenes oder fehlendes Textur-Asset im Spielabstand.
 - **Fused-Waffen:** `-ws2shoptestsolo=1 -ws2muzzleproof=1` am Telefon:
   `MUZZLE PROOF RESULT weapons=48 chains=3 fused=5 shots_requested=65
-  shots_verified=65`. `Gewitterstrahl` (`wasser_tesla`) und `Eisschrot`
-  (`schrot_frost`) sind in Nahaufnahme und im gehaltenen Modell scharf
-  (`fused-wasser_tesla.jpg`, `fused-schrot_frost.jpg`); ihre 6 Texturen sind
-  ohne Fehlfarbe/Platzhalter. Die drei Dart-Modelle werden im Wurf-Shot
-  (`fused-dart_*.jpg`) gezeigt; ihr gehaltenes Modell ist waehrend des
-  44-ms-Wurfs absichtlich ausgeblendet, deshalb sind ihre 9 Texturen noch
-  nicht direkt gesichtet (offener `fused-held-*`-Shot). Ein Upgrade aller 31
+  shots_verified=65` (Lauf mit `mobilefix3`, 21. Dezember). `Gewitterstrahl`
+  (`wasser_tesla`) und `Eisschrot` (`schrot_frost`) sind in Nahaufnahme und im
+  gehaltenen Modell scharf (`fused-wasser_tesla.jpg`, `fused-schrot_frost.jpg`);
+  ihre 6 Texturen sind ohne Fehlfarbe/Platzhalter. Mit dem Layout-Fix-APK
+  wurde der Lauf am 22. Dezember 2026 wiederholt und um die fuenf
+  `fused-held-*`-Shots ergaenzt: `MUZZLE PROOF RESULT weapons=48 chains=3
+  fused=5 shots_requested=70 shots_verified=70`, 0 fehlend; die gehaltenen
+  Dart-Modelle (`fused-held-dart_thermoschock/-glut/-frost.jpg`) zeigen das
+  violette Dreiring-Geraet, den roten Nadeldart und den rosa Kristalldart
+  ohne Fehlfarbe/Platzhalter
+  (`Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`). Ein
+  Upgrade aller 31
   Texturen auf 2048 wuerde rund 54,7 MB zusaetzlich brauchen und das
-  285-MB-Budget (`262.074.559 Bytes`, 22,9 MB Luft im Branch-Build) sprengen.
+  285-MB-Budget (`262.242.935 Bytes`, 22,8 MB Luft im Branch-Build) sprengen.
 - **Shop:** Die Shop-Icons sind separate 160-px-PNGs (`shop_icon_crop.png`),
   keine der 31 1024er-Texturen; sie sind im Shop (`final_shop_wave1.jpg`)
   scharf und unverzerrt.

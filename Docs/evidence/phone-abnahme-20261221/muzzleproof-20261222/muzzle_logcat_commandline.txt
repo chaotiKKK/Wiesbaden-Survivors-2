@@ -1,0 +1,2 @@
+D/UE      ( 9263): [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+D/UE      ( 9263): [GameActivity] Parsing commandline: -ws2trace=/data/data/de.wiesbadensurvivors.ws2/files/WS2MuzzleTrace.log -ws2invuln=1 -ws2muzzleproof=1 -ws2shoptestsolo=1

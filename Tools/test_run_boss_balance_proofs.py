@@ -61,6 +61,8 @@ class BulwarkSummaryTests(unittest.TestCase):
             "BOSS SHIELD VISUAL life=267 state=break active=0 pct=0.00 break=1.00 time=135.450",
             "BOSS SHIELD VISUAL life=267 state=break active=0 pct=0.00 break=1.00 time=138.583",
             "BOSS SHIELD VISUAL life=267 state=break active=0 pct=0.00 break=1.00 time=145.950",
+            "CAMPAIGN PROOF WAVE START wave=6 time=174.050 hp=47.48 maxhp=145.00",
+            "BOSS SHIELD VISUAL life=2987 state=break active=0 pct=0.00 break=1.00 time=707.300",
             "PLAYER DAMAGE attacker=weber kind=melee wave=5 taken=10.000",
         ]
         with tempfile.TemporaryDirectory() as tmp:
@@ -81,6 +83,93 @@ class BulwarkSummaryTests(unittest.TestCase):
         self.assertEqual(summary["outcome"]["outcome"], "defeat")
         self.assertEqual(summary["outcome"]["wave"], 5)
         self.assertIsNone(summary["complete"])
+
+
+class RangedStaleTests(unittest.TestCase):
+    def test_ranged_proofs_remove_stale_traces_before_running(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            ranged = out / "ranged"
+            ranged.mkdir()
+            (ranged / "shooter.trace").write_text("stale shooter\n", encoding="utf-8")
+            (ranged / "cover_clean.trace").write_text(
+                "stale ENEMY COVER PROOF CASE name=old result=PASS\n", encoding="utf-8")
+            (ranged / "shooter-backup-2026.01.01-00.00.00.log").write_text(
+                "stale backup\n", encoding="utf-8")
+
+            def fake_run(command, stdout, timeout, commands_log):
+                trace_arg = next(arg for arg in command if arg.startswith("-ws2trace="))
+                trace = Path(trace_arg.split("=", 1)[1])
+                self.assertFalse(trace.exists(), "stale trace must be removed before run")
+                if trace.name == "shooter.trace":
+                    lines = ["SHOOTER PROOF SUMMARY cases=5 result=PASS"]
+                    lines += ["SHOOTER PROOF CASE name=c%d result=PASS" % i for i in range(5)]
+                else:
+                    lines = [
+                        "ENEMY AIM PROOF RESULT result=PASS",
+                        "ENEMY COVER PROOF RESULT result=PASS",
+                    ]
+                    lines += ["ENEMY COVER PROOF CASE name=c%d result=PASS" % i for i in range(9)]
+                trace.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                return {"returncode": 0, "timed_out": False, "elapsed_s": 0.1}
+
+            with mock.patch.object(proofs, "run_command", side_effect=fake_run):
+                result = proofs.run_ranged_proofs(Path("D:/UE"), out, out / "commands.log")
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["shooter"]["ok"])
+        self.assertTrue(result["cover"]["ok"])
+        self.assertEqual(result["cover"]["cases"], 9)
+        self.assertEqual(result["cover"]["passed"], 9)
+        self.assertFalse((ranged / "shooter-backup-2026.01.01-00.00.00.log").exists())
+
+
+class BulwarkAssertionTests(unittest.TestCase):
+    def summaries(self):
+        only = {
+            "outcome": {"outcome": "victory", "wave": 20},
+            "bergbahn_phases": [{"phase": 2, "time": 150.75}],
+            "bulwark_casts": 3, "shield_breaks": 3, "shield_absorbed": 867.0,
+            "wave5_damage_total": 106.063,
+        }
+        control = {
+            "outcome": {"outcome": "victory", "wave": 20},
+            "bergbahn_phases": [{"phase": 2, "time": 139.7}],
+            "bulwark_casts": 0, "wave5_damage_total": 20.237,
+        }
+        return only, control
+
+    def test_positive_ablation_meets_every_threshold(self):
+        result = proofs.evaluate_bulwark_ablation(*self.summaries())
+        self.assertTrue(result["only_ok"])
+        self.assertTrue(result["control_ok"])
+        self.assertEqual(result["comparison"], {
+            "damage_delta": 85.826, "damage_ratio": 5.241,
+            "only_phase2_time": 150.75, "control_phase2_time": 139.7,
+            "phase2_delay_s": 11.05,
+        })
+
+    def test_each_threshold_violation_is_rejected(self):
+        mutations = {
+            "too_few_casts": ("only", "bulwark_casts", 2),
+            "too_few_breaks": ("only", "shield_breaks", 2),
+            "no_absorb": ("only", "shield_absorbed", 0.0),
+            "small_delta": ("only", "wave5_damage_total", 69.9),
+            "low_ratio": ("only", "wave5_damage_total", 190.0),
+            "slow_phase2": ("only", "bergbahn_phases", [{"phase": 2, "time": 143.0}]),
+            "control_cast": ("control", "bulwark_casts", 1),
+        }
+        for name, (side, key, value) in mutations.items():
+            only, control = self.summaries()
+            if name == "low_ratio":
+                control["wave5_damage_total"] = 100.0
+            elif name == "small_delta":
+                control["wave5_damage_total"] = 40.0
+            (only if side == "only" else control)[key] = value
+            result = proofs.evaluate_bulwark_ablation(only, control)
+            if side == "control":
+                self.assertFalse(result["control_ok"], name)
+            else:
+                self.assertFalse(result["only_ok"], name)
 
 
 class OverrideTests(unittest.TestCase):
@@ -497,17 +586,19 @@ class EvidenceTests(unittest.TestCase):
             "bergbahn_phase3_min_margin": 20.0,
         }
         only_summary = {
-            "outcome": {"outcome": "defeat", "wave": 5, "kills": 155, "level": 5, "materials": 164},
+            "outcome": {"outcome": "victory", "wave": 20, "kills": 3196, "level": 22, "materials": 3578},
+            "bergbahn_phases": [{"phase": 2, "time": 150.75}, {"phase": 3, "time": 159.967}],
             "bulwark_casts": 3, "bulwark_cast_times": [1.0, 2.0, 3.0],
             "shield_initial": 408.0, "shield_pulse_gained_total": 459.0,
             "shield_max": 714.0, "shield_breaks": 3, "shield_absorbed": 867.0,
-            "wave5_damage_total": 10.0, "wave5_damage": {"melee": 10.0},
+            "wave5_damage_total": 106.063, "wave5_damage": {"melee": 106.063},
             "wave5_damage_counts": {"melee": 1}, "projectile_hits": 0,
         }
         control_summary = {
-            "outcome": {"outcome": "victory", "wave": 20, "kills": 100, "level": 10, "materials": 200},
-            "complete": {"hp": 100.0, "time": 1000.0}, "bulwark_casts": 0,
-            "wave5_damage_total": 0.0, "wave5_damage": {}, "wave5_damage_counts": {},
+            "outcome": {"outcome": "victory", "wave": 20, "kills": 3198, "level": 22, "materials": 3428},
+            "bergbahn_phases": [{"phase": 2, "time": 139.7}, {"phase": 3, "time": 150.75}],
+            "complete": {"hp": 283.38, "time": 1053.117}, "bulwark_casts": 0,
+            "wave5_damage_total": 20.237, "wave5_damage": {}, "wave5_damage_counts": {},
         }
         return {
             "matrix": {"coverage": proofs.matrix_coverage(specs)},
@@ -528,8 +619,18 @@ class EvidenceTests(unittest.TestCase):
                 "wave_balance": {"ok": True, "balanced": None, "run": {"returncode": 0}, "log": "w.log"},
                 "progression": {"ok": True, "balanced": None, "run": {"returncode": 0}, "log": "p.log"},
             },
+            "runtime_trace": {
+                "ok": True, "roster_matches": 160, "expected_rosters": 160,
+                "event_matches": 128, "expected_events": 128,
+                "pattern_matches": 64, "expected_patterns": 64,
+                "ranged_waves": 21, "ranged_share_label": "51.7%-52.3%",
+                "report": "runtime_trace_parity.md", "errors": [],
+            },
             "bulwark_ablation": {
                 "ok": True, "restore_ok": True, "bosses_json_clean": True,
+                "comparison": {"damage_delta": 85.826, "damage_ratio": 5.241,
+                               "only_phase2_time": 150.75, "control_phase2_time": 139.7,
+                               "phase2_delay_s": 11.05},
                 "only_bulwark": {"ok": True, "summary": only_summary, "trace": "a.trace"},
                 "control": {"ok": True, "summary": control_summary, "trace": "c.trace"},
             },
@@ -552,6 +653,32 @@ class EvidenceTests(unittest.TestCase):
                 spec.hero, spec.strategy, spec.seed, spec.arena), text)
         probe = next(spec for spec in specs if spec.expected_outcome == "any")
         self.assertIn("expected=any(min_wave=%d)" % probe.min_wave, text)
+        self.assertIn(
+            "runtime trace parity: ok=1 rosters=160/160 events=128/128 patterns=64/64", text)
+
+
+class RuntimeParityIntegrationTests(unittest.TestCase):
+    def test_runtime_parity_uses_only_active_guard_specs(self):
+        calls = []
+
+        def fake_compare(trace_dir, guards=None, report_path=None):
+            calls.append((Path(trace_dir), list(guards), Path(report_path)))
+            return {"ok": True}
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                proofs.runtime_trace_parity, "compare_runtime_traces", side_effect=fake_compare):
+            proofs.run_runtime_trace_parity(Path(tmp), proofs.DEFAULT_MATRIX)
+            self.assertEqual(len(calls[-1][1]), 8)
+            self.assertEqual(calls[-1][2].name, "runtime_trace_parity.md")
+            proofs.run_runtime_trace_parity(Path(tmp), proofs.select_campaign_specs(True))
+            self.assertEqual(len(calls[-1][1]), 2)
+            self.assertEqual({guard[0] for guard in calls[-1][1]}, set(proofs.BASELINE_KEYS))
+
+    def test_overall_gate_requires_runtime_trace_parity(self):
+        results = EvidenceTests()._results(proofs.DEFAULT_MATRIX)
+        self.assertTrue(all(proofs.overall_step_ok(results)))
+        results["runtime_trace"]["ok"] = False
+        self.assertFalse(all(proofs.overall_step_ok(results)))
 
 
 if __name__ == "__main__":

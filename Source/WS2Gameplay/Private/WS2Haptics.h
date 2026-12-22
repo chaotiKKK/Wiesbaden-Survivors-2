@@ -17,6 +17,8 @@ namespace WS2Haptics
 		FlowReady,
 		ZugabeSpent,
 		BrescheBreak,
+		WeaponUpgrade,
+		Fusion,
 		Count
 	};
 

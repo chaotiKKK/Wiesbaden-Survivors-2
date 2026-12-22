@@ -85,6 +85,26 @@ bool FWS2CombatFeelTest::RunTest(const FString& Parameters)
 
 	const FHurtView NoHealth = HurtFeedback(0.f, 1.0, 0.f, 0.21);
 	TestEqual(TEXT("A downed player hands the pulse over to the result screen"), NoHealth.Pulse, 0.f);
+
+	const FDefeatFlashBudget NormalKill = DefeatFlashBudget(false, false);
+	const FDefeatFlashBudget EliteKill = DefeatFlashBudget(false, true);
+	const FDefeatFlashBudget CalmKill = DefeatFlashBudget(true, false);
+	const FDefeatFlashBudget CalmElite = DefeatFlashBudget(true, true);
+	TestTrue(TEXT("Weniger Blitzen dims the bright core and rim"),
+		CalmKill.BurstAlphaScale < NormalKill.BurstAlphaScale && CalmKill.BurstAlphaScale > 0.f);
+	TestTrue(TEXT("Weniger Blitzen keeps a visible ground splash"),
+		CalmKill.SplashAlphaScale > 0.f && CalmKill.SplashAlphaScale < NormalKill.SplashAlphaScale);
+	TestTrue(TEXT("Weniger Blitzen thins dust plumes"), CalmKill.DustAlphaScale < NormalKill.DustAlphaScale);
+	TestTrue(TEXT("Weniger Blitzen reduces plumes, pop sparks and trail sparks"),
+		CalmKill.MaxPlumes < NormalKill.MaxPlumes && CalmKill.MaxPlumes >= 1 &&
+		CalmKill.MaxPopSparks < NormalKill.MaxPopSparks && CalmKill.MaxPopSparks >= 2 &&
+		CalmKill.MaxTrailSparks < NormalKill.MaxTrailSparks && CalmKill.MaxTrailSparks >= 1);
+	TestTrue(TEXT("Elite kills keep the larger budget in both modes"),
+		EliteKill.MaxPlumes >= NormalKill.MaxPlumes && EliteKill.MaxPopSparks >= NormalKill.MaxPopSparks &&
+		CalmElite.MaxPlumes >= CalmKill.MaxPlumes && CalmElite.MaxPopSparks >= CalmKill.MaxPopSparks);
+	TestTrue(TEXT("A normal kill keeps the full burst"), NormalKill.BurstAlphaScale == 1.f
+		&& NormalKill.SplashAlphaScale == 1.f && NormalKill.DustAlphaScale == 1.f
+		&& NormalKill.MaxTrailSparks == EliteKill.MaxTrailSparks);
 	return true;
 }
 #endif

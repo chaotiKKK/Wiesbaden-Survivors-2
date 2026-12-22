@@ -1,5 +1,8 @@
 #include "WS2Crowd.h"
 
+#include "WS2Arena.h"
+#include "WS2DangerLanguage.h"
+
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "WS2Arena.h"
@@ -204,6 +207,12 @@ bool AWS2Crowd::UpdateEnemyShooter(FEnemy& Enemy, AWS2PlayerPawn* Target, float 
 	Cue.BurstCount = BurstCount;
 	Enemy.ShooterSerial = Cue.Serial;
 	Enemy.ShooterTarget = TargetKey;
+	if (Arena)
+	{
+		const WS2Danger::EKind DangerKind = WS2Danger::ForShooter(Enemy.bSpitter, BurstCount > 0);
+		const FVector2D World = Arena->ArenaToWorld(Cue.Start);
+		PlayDangerSfx(DangerKind, FVector(World.X, World.Y, 0.0));
+	}
 	Enemy.FireTimer = bSentinel ? 3.0f : BurstCount > 0 ? 2.4f : Cadence;
 	Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Aim.Y, Aim.X));
 	FMeleeCadence& TargetCadence = ShooterCadences.FindOrAdd(TargetKey);

@@ -14,6 +14,7 @@
 #include "SceneView.h"
 #include "UnrealClient.h"
 #include "WS2Arena.h"
+#include "WS2CombatFeel.h"
 #include "WS2EffectDensitySettings.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
@@ -238,14 +239,16 @@ void AWS2Crowd::LoadWeaponRenderAssets()
 		// Keep the first two layers exactly as before for normal waves, summoners
 		// and boss adds. The extra layers reuse the same cube and colour material
 		// for the larger catch-up cross-hatch and its bright afterglow ring.
+		const WS2CombatReadability::FCombatMarkerStyle& SpawnStyle =
+			WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EnemyAttack);
 		const FLinearColor LayerColors[SpawnTelegraphLayerCount] = {
-			FLinearColor(0.34f, 0.045f, 0.012f),
-			FLinearColor(1.0f, 0.66f, 0.10f),
-			FLinearColor(0.38f, 0.018f, 0.010f),
-			FLinearColor(1.0f, 0.96f, 0.72f),
-			FLinearColor(1.0f, 0.99f, 0.86f),
+			SpawnStyle.Outline,
+			SpawnStyle.Color,
+			SpawnStyle.Outline,
+			SpawnStyle.AlertColor,
+			FMath::Lerp(SpawnStyle.AlertColor, FLinearColor::White, 0.45f),
 			// The filling centre counts every warning down to the spawn.
-			FLinearColor(1.0f, 0.76f, 0.30f)
+			SpawnStyle.Color
 		};
 		for (int32 LayerIndex = 0; LayerIndex < SpawnTelegraphLayerCount; ++LayerIndex)
 		{

@@ -75,6 +75,10 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	{
 		return {EBus::Combat, -6.f, WeaponShotInterval, 16.f};
 	}
+	if (WS2Audio::Detail::IsWeaponHitCue(Sfx))
+	{
+		return {EBus::Combat, -4.f, 0.058, 24.f};
+	}
 	switch (Sfx)
 	{
 	case ESfx::Shot:          return {EBus::Combat,  -6.f, GenericShotInterval, 16.f};
@@ -101,6 +105,17 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::HitHeavy:
 	case ESfx::HitMelee:
 	case ESfx::HitElectric:
+	case ESfx::HitSlug:
+	case ESfx::HitWater:
+	case ESfx::HitSonic:
+	case ESfx::HitNotes:
+	case ESfx::HitDirective:
+	case ESfx::HitRail:
+	case ESfx::HitPlasma:
+	case ESfx::HitEmber:
+	case ESfx::HitFrost:
+	case ESfx::HitToxin:
+	case ESfx::HitGravity:
 	case ESfx::Hit:           return {EBus::Combat,  -4.f, 0.058, 24.f};
 	case ESfx::HitBlocked:    return {EBus::Combat,  -2.f, 0.085, 32.f};
 	case ESfx::Kill:          return {EBus::Combat,  -1.5f, 0.065, KillVoicePriority};
@@ -120,6 +135,47 @@ UWS2AudioMixSubsystem::FCuePolicy UWS2AudioMixSubsystem::GetPolicy(WS2Audio::ESf
 	case ESfx::ArenaKill:      return {EBus::Feedback, 0.5f, 0.075, 73.f};
 	case ESfx::BrescheBreak:   return {EBus::Feedback, 0.f, 0.085, 60.f};
 	case ESfx::BrescheShatter: return {EBus::Feedback, 1.f, 0.120, 74.f};
+	case ESfx::DangerMeleeRunner:   return {EBus::Alert, 0.5f, 0.085, 84.f};
+	case ESfx::DangerMeleeWalker:   return {EBus::Alert, 0.8f, 0.095, 86.f};
+	case ESfx::DangerRangedBolt:    return {EBus::Alert, 0.6f, 0.080, 82.f};
+	case ESfx::DangerRangedSpitter: return {EBus::Alert, 0.6f, 0.085, 83.f};
+	case ESfx::DangerRangedBurst:   return {EBus::Alert, 1.0f, 0.100, 87.f};
+	case ESfx::DangerMortar:        return {EBus::Alert, 1.2f, 0.110, 88.f};
+	case ESfx::DangerExploder:      return {EBus::Alert, 1.0f, 0.095, 86.f};
+	case ESfx::DangerBossRing:      return {EBus::Alert, 1.4f, 0.105, 90.f};
+	case ESfx::DangerBossFan:       return {EBus::Alert, 1.4f, 0.105, 91.f};
+	case ESfx::DangerBossCross:     return {EBus::Alert, 1.4f, 0.110, 92.f};
+	case ESfx::DangerBossScatter:   return {EBus::Alert, 1.4f, 0.110, 91.f};
+	case ESfx::DangerBossCharge:    return {EBus::Alert, 1.6f, 0.115, 94.f};
+	case ESfx::DangerBossBulwark:   return {EBus::Alert, 1.2f, 0.105, 90.f};
+	case ESfx::DangerBossMend:      return {EBus::Alert, 1.2f, 0.105, 89.f};
+	case ESfx::DangerBossBlink:     return {EBus::Alert, 1.2f, 0.100, 90.f};
+	case ESfx::DangerBossRally:     return {EBus::Alert, 1.2f, 0.105, 89.f};
+	case ESfx::BossSigKurhaus:      return {EBus::Alert, 1.6f, 0.125, 86.f, 0.30f};
+	case ESfx::BossSigNerobahn:     return {EBus::Alert, 1.4f, 0.115, 84.f, 0.28f};
+	case ESfx::BossSigKochbrunnen:  return {EBus::Alert, 1.4f, 0.120, 84.f, 0.26f};
+	case ESfx::BossSigRogueki:      return {EBus::Alert, 1.5f, 0.110, 85.f, 0.28f};
+	case ESfx::BossSigBergbahn:     return {EBus::Alert, 1.6f, 0.120, 86.f, 0.30f};
+	case ESfx::BossSigSirenkollektiv: return {EBus::Alert, 1.3f, 0.120, 84.f, 0.24f};
+	case ESfx::BossSigThermalquelle: return {EBus::Alert, 1.5f, 0.120, 85.f, 0.28f};
+	case ESfx::BossSigMarktturm:    return {EBus::Alert, 1.7f, 0.125, 86.f, 0.32f};
+	case ESfx::WeaponTierUp:        return {EBus::Feedback, 0.8f, 0.220, 82.f, 0.20f};
+	case ESfx::FusionComplete:      return {EBus::Feedback, 1.6f, 0.360, 89.f, 0.30f};
+	case ESfx::CoopSignalDown:        return {EBus::Alert, -1.0f, 0.200, 88.f, 0.28f};
+	case ESfx::CoopSignalRevive:      return {EBus::Feedback, 0.0f, 0.180, 78.f};
+	case ESfx::CoopSignalReady:       return {EBus::Feedback, -2.0f, 0.160, 62.f};
+	case ESfx::CoopSignalSlap:        return {EBus::Feedback, -1.0f, 0.120, 70.f};
+	case ESfx::CoopSignalAbility:     return {EBus::Feedback, -3.0f, 0.120, 56.f};
+	case ESfx::CoopSignalZugabeReady: return {EBus::Feedback, 0.0f, 0.200, 81.f};
+	case ESfx::CoopSignalZugabe:      return {EBus::Feedback, -1.0f, 0.180, 74.f};
+	case ESfx::CoopSignalEvade:       return {EBus::Feedback, -1.5f, 0.160, 70.f};
+	case ESfx::ArenaMoodKurpark:      return {EBus::Feedback, 0.6f, 1.200, 93.f, 0.18f};
+	case ESfx::ArenaMoodInnenstadt:   return {EBus::Feedback, 0.4f, 1.200, 93.f, 0.18f};
+	case ESfx::ArenaMoodSchlachthof:  return {EBus::Feedback, 0.8f, 1.200, 94.f, 0.20f};
+	case ESfx::ArenaMoodLabor:        return {EBus::Feedback, 0.2f, 1.200, 93.f, 0.16f};
+	case ESfx::ArenaMoodRheinufer:    return {EBus::Feedback, 0.5f, 1.200, 94.f, 0.18f};
+	case ESfx::ArenaMoodWarmerdamm:   return {EBus::Feedback, 0.8f, 1.200, 95.f, 0.20f};
+	case ESfx::ArenaMoodNeroberg:     return {EBus::Feedback, 0.6f, 1.200, 94.f, 0.18f};
 	case ESfx::LevelUp:       return {EBus::Feedback,-1.f, 0.180, 64.f};
 	case ESfx::Wave:          return {EBus::Feedback,-2.f, 0.200, 52.f};
 	case ESfx::Shop:          return {EBus::Feedback,-3.f, 0.125, 45.f};
@@ -456,24 +512,38 @@ bool FWS2ImpactFamilyAudioTest::RunTest(const FString& Parameters)
 	using Detail::WeaponContactCue;
 	using Detail::HitCadenceCue;
 
-	TestTrue(TEXT("shotgun, rifle and chain gun use the heavy contact"),
+	TestTrue(TEXT("shotgun and chain gun use the heavy contact, slug has its own punch"),
 		WeaponContactCue(EWS2WeaponStyle::Scatter) == ESfx::HitHeavy &&
-		WeaponContactCue(EWS2WeaponStyle::Slug) == ESfx::HitHeavy &&
+		WeaponContactCue(EWS2WeaponStyle::Slug) == ESfx::HitSlug &&
 		WeaponContactCue(EWS2WeaponStyle::Brass, EWS2ProjectileSilhouette::Chaingun) == ESfx::HitHeavy);
-	TestTrue(TEXT("melee and electrical hits have distinct contacts"),
+	TestTrue(TEXT("melee, electrical and rail hits have distinct contacts"),
 		WeaponContactCue(EWS2WeaponStyle::Steel) == ESfx::HitMelee &&
 		WeaponContactCue(EWS2WeaponStyle::Storm) == ESfx::HitElectric &&
-		WeaponContactCue(EWS2WeaponStyle::Rail) == ESfx::HitElectric);
+		WeaponContactCue(EWS2WeaponStyle::Rail) == ESfx::HitRail);
 	TestTrue(TEXT("standard light and unprofiled hits use the generic sound"),
 		WeaponContactCue(EWS2WeaponStyle::Brass, EWS2ProjectileSilhouette::Smg) == ESfx::Hit &&
-		WeaponContactCue(EWS2WeaponStyle::Water) == ESfx::Hit &&
 		WeaponContactCue(EWS2WeaponStyle::Count) == ESfx::Hit);
+	TestTrue(TEXT("water has its own wet contact"),
+		WeaponContactCue(EWS2WeaponStyle::Water) == ESfx::HitWater);
+	TArray<ESfx> StyleCues;
+	for (int32 RawStyle = 0; RawStyle < static_cast<int32>(EWS2WeaponStyle::Count); ++RawStyle)
+	{
+		const ESfx Cue = WeaponContactCue(static_cast<EWS2WeaponStyle>(RawStyle));
+		TestFalse(TEXT("every weapon style has its own normal contact cue"), StyleCues.Contains(Cue));
+		StyleCues.Add(Cue);
+	}
+	TestEqual(TEXT("all weapon styles keep distinct contact cues"), StyleCues.Num(), 15);
 	TestTrue(TEXT("blocks and crits keep their own budgets"),
 		HitCadenceCue(ESfx::HitBlocked) == ESfx::HitBlocked &&
 		HitCadenceCue(ESfx::HitCritical) == ESfx::HitCritical);
 
+	TArray<ESfx> ContactCues = { ESfx::HitHeavy, ESfx::HitMelee, ESfx::HitElectric, ESfx::Hit };
+	for (int32 RawCue = static_cast<int32>(ESfx::HitSlug); RawCue <= static_cast<int32>(ESfx::HitGravity); ++RawCue)
+	{
+		ContactCues.Add(static_cast<ESfx>(RawCue));
+	}
 	TArray<TArray<int16>> ContactClips;
-	for (const ESfx Cue : { ESfx::HitHeavy, ESfx::HitMelee, ESfx::HitElectric, ESfx::Hit })
+	for (const ESfx Cue : ContactCues)
 	{
 		TestTrue(TEXT("normal contacts share the original cadence"), HitCadenceCue(Cue) == ESfx::Hit);
 		for (int32 Variation = 0; Variation < Palette::VariationCount; ++Variation)
@@ -531,8 +601,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2AudioCoverageTest, "WS2.Audio.FullCoverage"
 bool FWS2AudioCoverageTest::RunTest(const FString& Parameters)
 {
 	using namespace WS2Audio;
-	const int32 CueCount = static_cast<int32>(ESfx::BrescheShatter) + 1;
-	TestTrue(TEXT("The cue palette covers every registered SFX"), CueCount >= 70);
+	const int32 CueCount = static_cast<int32>(ESfx::ArenaMoodNeroberg) + 1;
+	TestTrue(TEXT("The cue palette covers every registered SFX"), CueCount >= 123);
+	TestEqual(TEXT("Coverage reaches the final arena mood cue"),
+		CueCount, static_cast<int32>(ESfx::ArenaMoodNeroberg) + 1);
 	for (int32 RawCue = 0; RawCue < CueCount; ++RawCue)
 	{
 		const ESfx Cue = static_cast<ESfx>(RawCue);

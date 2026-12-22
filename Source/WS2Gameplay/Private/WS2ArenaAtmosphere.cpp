@@ -1,4 +1,5 @@
 #include "WS2Arena.h"
+#include "WS2ArenaAtmosphere.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -112,16 +113,17 @@ void AWS2Arena::BuildAtmosphere()
 	}
 
 	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	const WS2ArenaAtmosphere::FMood& Mood = WS2ArenaAtmosphere::FindOrFallback(Def.Id);
 	if (Def.Id != TEXT("labor"))
 	{
 		if (UMaterialInterface* Base = AtmosphereMaterial(TEXT("M_InvasionCloud")))
 		{
 			UMaterialInstanceDynamic* Shadow = UMaterialInstanceDynamic::Create(Base, this);
-			Shadow->SetVectorParameterValue(TEXT("CloudTint"), FLinearColor(.025f, .046f, .082f));
+			Shadow->SetVectorParameterValue(TEXT("CloudTint"), Mood.ShadowColor);
 			Shadow->SetScalarParameterValue(TEXT("Density"), 0.20f);
 			UMaterialInstanceDynamic* Haze = UMaterialInstanceDynamic::Create(Base, this);
-			Haze->SetVectorParameterValue(TEXT("CloudTint"), FLinearColor(.26f, .37f, .53f));
-			Haze->SetScalarParameterValue(TEXT("Density"), 0.55f);
+			Haze->SetVectorParameterValue(TEXT("CloudTint"), Mood.HazeColor);
+			Haze->SetScalarParameterValue(TEXT("Density"), Mood.HazeDensity);
 			RimClouds = AddAmbientLayer(TEXT("RimClouds"), Plane, Haze, 0);
 			CloudShadows = AddAmbientLayer(TEXT("CloudShadows"), Plane, Shadow, -4);
 			if (RimClouds && CloudShadows)
@@ -156,6 +158,7 @@ void AWS2Arena::BuildAtmosphere()
 			WaterRipples->AddInstances(RippleTransforms, false);
 		}
 	}
+	BuildArenaMood();
 	AnimateAtmosphere(GetWorld()->GetTimeSeconds());
 	WS2PackageTrace::Write(FString::Printf(TEXT("ARENA AMBIENCE arena=%s wind=%d fountains=%d spray=%d ripples=%d clouds=%d"),
 		*Def.Id, SwayingTrees, Fountains.Num(), SprayTransforms.Num(), RippleTransforms.Num(),
@@ -240,6 +243,7 @@ void AWS2Arena::AnimateAtmosphere(double Seconds)
 	{
 		WaterRipples->BatchUpdateInstancesTransforms(0, RippleTransforms, false, true);
 	}
+	AnimateArenaMood(Seconds);
 	if (bTraceSample && (RimClouds || WaterDrops))
 	{
 		const FVector Spray = SprayTransforms.IsEmpty() ? FVector::ZeroVector : SprayTransforms[0].GetLocation();

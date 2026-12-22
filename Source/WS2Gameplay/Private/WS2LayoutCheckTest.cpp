@@ -135,17 +135,18 @@ bool FWS2MobileStateLayoutTest::RunTest(const FString& Parameters)
 	FMobileStateSnapshot LevelUp;
 	LevelUp.State = TEXT("levelup");
 	LevelUp.ViewportW = 1600.f; LevelUp.ViewportH = 720.f;
-	LevelUp.bShopVisible = true; LevelUp.Shop = Rect(TEXT("shop"), 9.3f, 368.8f, 1581.4f, 344.5f);
+	LevelUp.bShopVisible = true; LevelUp.Shop = Rect(TEXT("shop"), 9.3f, 327.9f, 1581.4f, 385.5f);
 	LevelUp.OfferCount = 3; LevelUp.bLevelUp = true;
 	LevelUp.TopCardsCandidates = 4; LevelUp.bTopCardsHiddenByDesign = true; LevelUp.TopCardsReason = TEXT("shop_open");
-	LevelUp.Buttons.Add(Button(TEXT("hud"), TEXT(""), 25.f, 544.f, 506.f, 154.f));
-	LevelUp.Texts.Add(Text(TEXT("hud"), TEXT("Stufenaufstieg · Übersicht"), 25.f, 362.f, 500.f, 40.f));
+	LevelUp.Buttons.Add(Button(TEXT("hud"), TEXT(""), 25.f, 511.7f, 506.7f, 188.8f));
+	LevelUp.Texts.Add(Text(TEXT("hud"), TEXT("Stufenaufstieg · Übersicht"), 25.f, 332.8f, 500.f, 40.f));
 	for (int32 Index = 0; Index < 3; ++Index)
 	{
-		LevelUp.Cards.Add(Rect(TEXT("card"), 25.f + Index * 518.f, 544.f, 506.f, 154.f));
-		LevelUp.Titles.Add(Text(TEXT("title"), TEXT("Stufenangebot"), 37.f + Index * 518.f, 550.f, 480.f, 24.f));
-		LevelUp.Effects.Add(Text(TEXT("effect"), TEXT("+1 Stufe für die Heldenfähigkeit"), 37.f + Index * 518.f, 592.f, 480.f, 30.f));
-		LevelUp.Prices.Add(Text(TEXT("price"), TEXT("Kostenlos"), 37.f + Index * 518.f, 646.f, 480.f, 26.f));
+		LevelUp.Cards.Add(Rect(TEXT("card"), 25.f + Index * 518.f, 511.7f, 506.7f, 188.8f));
+		LevelUp.Titles.Add(Text(TEXT("title"), TEXT("Stufenangebot"), 37.f + Index * 518.f, 518.f, 483.f, 28.f));
+		LevelUp.Texts.Add(Text(TEXT("hud"), TEXT("BRINGT VIEL · SCHADEN"), 37.f + Index * 518.f, 548.f, 483.f, 24.f));
+		LevelUp.Effects.Add(Text(TEXT("effect"), TEXT("+1 Stufe für die Heldenfähigkeit"), 37.f + Index * 518.f, 586.6f, 483.f, 27.f));
+		LevelUp.Prices.Add(Text(TEXT("price"), TEXT("Kostenlos"), 37.f + Index * 518.f, 670.f, 483.f, 26.f));
 	}
 	CheckMobileStateSnapshot(LevelUp, Result);
 	TestTrue(*FString::Printf(TEXT("levelup snapshot passes (%s)"), *FString::Join(Result.Issues, TEXT("; "))), Result.bPass);
@@ -163,9 +164,9 @@ bool FWS2MobileStateLayoutTest::RunTest(const FString& Parameters)
 	Fusion.Buttons.Add(Button(TEXT("hud"), TEXT("Löschwasserstrahl · Stufe 1 | Basis gewählt"), 29.f, 570.f, 255.f, 70.f));
 	Fusion.Buttons.Add(Button(TEXT("hud"), TEXT("Teslaspule · Stufe 1 | Zutat gewählt"), 286.f, 570.f, 255.f, 70.f));
 	Fusion.Texts.Add(Text(TEXT("hud"), TEXT("Wird: Gewitterstrahl · Löschwasser trifft mit einem kurzen elektrischen Impuls."), 50.f, 497.f, 900.f, 31.f));
-	Fusion.Texts.Add(Text(TEXT("hud"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Dartpfeile + Feuerwehrflammer + Frostkanone"), 115.f, 536.f, 900.f, 24.f));
+	Fusion.Texts.Add(Text(TEXT("hud"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Fehlt: Feuerwehrflammer, Frostkanone"), 115.f, 536.f, 900.f, 24.f));
 	Fusion.Texts.Add(Text(TEXT("hud"), TEXT("Dartpfeile entzünden und verlangsamen Gegner."), 1030.f, 536.f, 400.f, 24.f));
-	Fusion.Recipes.Add(Text(TEXT("recipe_formula"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Dartpfeile + Feuerwehrflammer + Frostkanone"), 115.f, 536.f, 900.f, 24.f));
+	Fusion.Recipes.Add(Text(TEXT("recipe_formula"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Fehlt: Feuerwehrflammer, Frostkanone"), 115.f, 536.f, 900.f, 24.f));
 	Fusion.Recipes.Add(Text(TEXT("recipe_description"), TEXT("Dartpfeile entzünden und verlangsamen Gegner."), 1030.f, 536.f, 400.f, 24.f));
 	Fusion.Recipes.Add(Text(TEXT("recipe_page"), TEXT("2/5"), 65.f, 538.f, 25.f, 20.f));
 	for (int32 Index = 0; Index < 4; ++Index)
@@ -217,9 +218,9 @@ bool FWS2MobileStateLayoutTest::RunTest(const FString& Parameters)
 	Fusion135.TextPercent = 135;
 	Fusion135.RecipePage = 1;
 	Fusion135.Sections[0] = Rect(TEXT("recipes"), 43.2f, 518.f, 1513.7f, 84.f);
-	Fusion135.Texts[1] = Text(TEXT("hud"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Dartpfeile + Feuerwehrflammer + Frostkanone"), 115.f, 526.f, 1080.f, 26.f);
+	Fusion135.Texts[1] = Text(TEXT("hud"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Fehlt: Feuerwehrflammer, Frostkanone"), 115.f, 526.f, 1080.f, 26.f);
 	Fusion135.Texts[2] = Text(TEXT("hud"), TEXT("Dartpfeile entzünden und verlangsamen Gegner."), 150.f, 558.f, 760.f, 24.f);
-	Fusion135.Recipes[0] = Text(TEXT("recipe_formula"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Dartpfeile + Feuerwehrflammer + Frostkanone"), 115.f, 526.f, 1080.f, 26.f);
+	Fusion135.Recipes[0] = Text(TEXT("recipe_formula"), TEXT("REZEPT · Thermoschock-Darts · SAMMELN 0/2 · Fehlt: Feuerwehrflammer, Frostkanone"), 115.f, 526.f, 1080.f, 26.f);
 	Fusion135.Recipes[1] = Text(TEXT("recipe_description"), TEXT("Dartpfeile entzünden und verlangsamen Gegner."), 150.f, 558.f, 760.f, 24.f);
 	Fusion135.Recipes[2] = Text(TEXT("recipe_page"), TEXT("1/5"), 65.f, 532.f, 25.f, 22.f);
 	Fusion135.Buttons.Add(Button(TEXT("hud"), TEXT("Nächstes Rezept"), 1420.f, 532.f, 40.f, 29.f));

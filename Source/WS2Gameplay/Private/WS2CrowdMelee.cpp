@@ -1,5 +1,8 @@
 #include "WS2Crowd.h"
 
+#include "WS2Arena.h"
+#include "WS2DangerLanguage.h"
+
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "WS2Arena.h"
@@ -184,6 +187,11 @@ bool AWS2Crowd::UpdateEnemyMelee(FEnemy& Enemy, AWS2PlayerPawn* Target, float No
 	Cue.ResolveAt = Now + Profile.Windup;
 	Enemy.MeleeSerial = Cue.Serial;
 	Enemy.MeleeTarget = TargetKey;
+	if (Arena)
+	{
+		const FVector2D World = Arena->ArenaToWorld(Cue.Start);
+		PlayDangerSfx(WS2Danger::ForMelee(Enemy.MeleeKind == EWS2MeleeKind::Runner), FVector(World.X, World.Y, 0.0));
+	}
 	Enemy.MeleeOrigin = Enemy.Pos;
 	Enemy.MeleeReadyAt = Cue.ResolveAt + Profile.Recovery;
 	Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Aim.Y, Aim.X));

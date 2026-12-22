@@ -1,0 +1,29 @@
+# Geraetezustand Poco F7 Pro (f030379a), live per adb am 23.12.2026 nach dem finalen Kaltstart (00:04:16, PID 10321)
+# Jede Zeile '$ ...' ist der abgesetzte Befehl, darunter steht die Rohausgabe.
+$ adb -s f030379a shell "dumpsys package de.wiesbadensurvivors.ws2 | grep -E 'versionName|versionCode|lastUpdateTime|firstInstallTime'"
+    versionCode=71 minSdk=26 targetSdk=36
+    versionName=1.1.54
+    lastUpdateTime=2026-12-22 23:03:59
+      firstInstallTime=2026-12-09 19:53:40
+$ adb -s f030379a shell pm path de.wiesbadensurvivors.ws2
+package:/data/app/~~hFD1wLcPFnmPKHb4PPHrKQ==/de.wiesbadensurvivors.ws2-37oEEVDwMrVwyNwyJMR6tQ==/base.apk
+$ adb -s f030379a shell stat -c '%n %s' /data/app/~~hFD1wLcPFnmPKHb4PPHrKQ==/de.wiesbadensurvivors.ws2-37oEEVDwMrVwyNwyJMR6tQ==/base.apk
+/data/app/~~hFD1wLcPFnmPKHb4PPHrKQ==/de.wiesbadensurvivors.ws2-37oEEVDwMrVwyNwyJMR6tQ==/base.apk 262242935
+$ adb -s f030379a shell "dumpsys activity activities | grep -aE 'topResumedActivity' | head -1"
+topResumedActivity=ActivityRecord{187589155 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4982}
+$ adb -s f030379a shell pidof de.wiesbadensurvivors.ws2
+10321
+$ adb -s f030379a shell "run-as de.wiesbadensurvivors.ws2 sh -c 'sha256sum files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini; wc -c files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini; ls files/WS2LayoutTrace.log 2>&1; ls files/WS2MuzzleTrace.log 2>&1; ls files/WS2PackageTrace.log 2>&1; ls -d files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/WS2/MuzzleProof 2>&1; find files -iname "*commandline*" | wc -l; ls files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/WS2'"
+c77c874a1579dc8bda2a7732bd9db271f4bdd671ac16d85ac1d56139d3613533  files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini
+8306 files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini
+ls: files/WS2LayoutTrace.log: No such file or directory
+ls: files/WS2MuzzleTrace.log: No such file or directory
+ls: files/WS2PackageTrace.log: No such file or directory
+ls: files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/WS2/MuzzleProof: No such file or directory
+0
+LastCrash.txt
+Perf.json
+SessionState.txt
+$ adb -s f030379a shell "ls /data/local/tmp | grep -iE 'ws2|uecmd|muzzle' | wc -l; find /storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2 -iname '*commandline*' -o -iname '*muzzle*' -o -iname '*proof*' -o -iname '*trace*' 2>/dev/null | wc -l"
+0
+0

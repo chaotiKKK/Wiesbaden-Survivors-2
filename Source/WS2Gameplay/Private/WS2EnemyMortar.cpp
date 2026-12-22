@@ -1,5 +1,8 @@
 #include "WS2Crowd.h"
 
+#include "WS2Arena.h"
+#include "WS2DangerLanguage.h"
+
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -115,6 +118,11 @@ bool AWS2Crowd::UpdateEnemyMortar(FEnemy& Enemy, AWS2PlayerPawn* Target, double 
 	Cue.Radius = MortarRadius;
 	Enemy.MortarSerial = Cue.Serial;
 	Enemy.FireTimer = MortarCadence;
+	if (Arena)
+	{
+		const FVector2D World = Arena->ArenaToWorld(Cue.Target);
+		PlayDangerSfx(WS2Danger::EKind::Mortar, FVector(World.X, World.Y, 0.0));
+	}
 	if (!Offset.IsNearlyZero())
 	{
 		Enemy.VisualYaw = FMath::RadiansToDegrees(FMath::Atan2(Offset.Y, Offset.X));

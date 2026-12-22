@@ -11,7 +11,10 @@
 #include "WS2ArenaProgression.h"
 #include "WS2CameraImpact.h"
 #include "WS2CameraImpactFilter.h"
+#include "WS2CoopSignals.h"
+#include "WS2ArenaAtmosphere.h"
 #include "WS2PackageTrace.h"
+#include "WS2PlayerState.h"
 #include "WS2DailyShare.h"
 #include "WS2RunModes.h"
 #include "WS2StageOneFeel.h"
@@ -27,6 +30,45 @@ AWS2GameState::AWS2GameState()
 void AWS2GameState::MulticastSfx_Implementation(uint8 Sfx, FVector Location)
 {
 	WS2Audio::Play(GetWorld(), static_cast<WS2Audio::ESfx>(Sfx), Location, 0.5f);
+}
+
+void AWS2GameState::MulticastCoopSignal_Implementation(uint8 Kind, int32 InSlot, int32 TargetSlot, FVector Location)
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer || !WS2CoopSignals::IsValidKind(static_cast<int32>(Kind)))
+	{
+		return;
+	}
+	int32 LocalSlot = INDEX_NONE;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* Local = It->Get();
+		if (Local && Local->IsLocalController())
+		{
+			if (const AWS2PlayerState* LocalState = Local->GetPlayerState<AWS2PlayerState>())
+			{
+				LocalSlot = LocalState->Slot;
+			}
+			break;
+		}
+	}
+	const WS2CoopSignals::EKind SignalKind = static_cast<WS2CoopSignals::EKind>(Kind);
+	if (!WS2CoopSignals::ShouldPlayCueForLocal(SignalKind, InSlot, TargetSlot, LocalSlot))
+	{
+		return;
+	}
+	WS2Audio::Play(World, WS2Audio::CoopSignalCue(static_cast<int32>(Kind)), Location, 0.5f);
+}
+
+void AWS2GameState::MulticastArenaIntro_Implementation(int32 MoodSlot)
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer
+		|| MoodSlot < 0 || MoodSlot >= WS2ArenaAtmosphere::MoodCount)
+	{
+		return;
+	}
+	WS2Audio::Play(World, WS2Audio::ArenaMoodCue(MoodSlot), FVector::ZeroVector, 1.f);
 }
 
 void AWS2GameState::MulticastCameraImpact_Implementation(const FWS2CameraImpact& Impact)
@@ -95,6 +137,8 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, RunSeed);
 	DOREPLIFETIME(AWS2GameState, DailyDateKey);
 	DOREPLIFETIME(AWS2GameState, Wave);
+	DOREPLIFETIME(AWS2GameState, WavesCleared);
+	DOREPLIFETIME(AWS2GameState, WaveTarget);
 	DOREPLIFETIME(AWS2GameState, WaveTimeLeft);
 	DOREPLIFETIME(AWS2GameState, WaveClock);
 	DOREPLIFETIME(AWS2GameState, NextWaveStartsAt);
@@ -112,6 +156,7 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, bBossAlive);
 	DOREPLIFETIME(AWS2GameState, bEliteAlive);
 	DOREPLIFETIME(AWS2GameState, BossName);
+	DOREPLIFETIME(AWS2GameState, BossSignatureName);
 	DOREPLIFETIME(AWS2GameState, BossHpPct);
 	DOREPLIFETIME(AWS2GameState, BossPhase);
 	DOREPLIFETIME(AWS2GameState, BossTask);
@@ -130,14 +175,36 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWS2GameState, ArenaId);
 	DOREPLIFETIME(AWS2GameState, ArenaMods);
 	DOREPLIFETIME(AWS2GameState, ArenaExtent);
+	DOREPLIFETIME(AWS2GameState, ArenaMoodLabel);
+	DOREPLIFETIME(AWS2GameState, ArenaMoodTagline);
+	DOREPLIFETIME(AWS2GameState, ArenaMoodColor);
+	DOREPLIFETIME(AWS2GameState, ArenaIntroTime);
+	DOREPLIFETIME(AWS2GameState, ArenaIntroDuration);
 	DOREPLIFETIME(AWS2GameState, Status);
 	DOREPLIFETIME(AWS2GameState, Toast);
 	DOREPLIFETIME(AWS2GameState, ToastTime);
+	DOREPLIFETIME(AWS2GameState, UpgradeBannerText);
+	DOREPLIFETIME(AWS2GameState, UpgradeBannerSubline);
+	DOREPLIFETIME(AWS2GameState, UpgradeBannerColor);
+	DOREPLIFETIME(AWS2GameState, UpgradeBannerPips);
+	DOREPLIFETIME(AWS2GameState, UpgradeBannerTime);
+	DOREPLIFETIME(AWS2GameState, UpgradeBannerDuration);
+	DOREPLIFETIME(AWS2GameState, CoopSignalKind);
+	DOREPLIFETIME(AWS2GameState, CoopSignalSlot);
+	DOREPLIFETIME(AWS2GameState, CoopSignalSubject);
+	DOREPLIFETIME(AWS2GameState, CoopSignalDetail);
+	DOREPLIFETIME(AWS2GameState, CoopSignalTime);
+	DOREPLIFETIME(AWS2GameState, CoopSignalDuration);
 	DOREPLIFETIME(AWS2GameState, bShopOpen);
 	DOREPLIFETIME(AWS2GameState, bLevelUp);
 	DOREPLIFETIME(AWS2GameState, ShopOffers);
 	DOREPLIFETIME(AWS2GameState, Players);
 	DOREPLIFETIME(AWS2GameState, BestWave);
+	DOREPLIFETIME(AWS2GameState, RunBestWaveBefore);
+	DOREPLIFETIME(AWS2GameState, RunSummaryXpGain);
+	DOREPLIFETIME(AWS2GameState, RunSummaryMedal);
+	DOREPLIFETIME(AWS2GameState, bRunSummaryNewBest);
+	DOREPLIFETIME(AWS2GameState, bRunSummaryProfileApplied);
 	DOREPLIFETIME(AWS2GameState, BestKills);
 	DOREPLIFETIME(AWS2GameState, TotalRuns);
 	DOREPLIFETIME(AWS2GameState, BestEndlessWave);
@@ -173,6 +240,8 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.DailyBestKills = DailyBestKills;
 	OutState.DailyBestScore = DailyBestScore;
 	OutState.Wave = Wave;
+	OutState.WavesCleared = WavesCleared;
+	OutState.WaveTarget = WaveTarget;
 	OutState.WaveTimeLeft = WaveTimeLeft;
 	OutState.Clock = WaveClock;
 	OutState.WaveDuration = WaveDuration;
@@ -243,6 +312,7 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.bBossAlive = bBossAlive;
 	OutState.bEliteAlive = bEliteAlive;
 	OutState.BossName = BossName;
+	OutState.BossSignatureName = BossSignatureName;
 	OutState.BossHpPct = BossHpPct;
 	OutState.BossPhase = BossPhase;
 	OutState.BossTask = BossTask;
@@ -258,9 +328,31 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		: TEXT("");
 	OutState.ArenaName = ArenaName;
 	OutState.ArenaMods = ArenaMods;
+	OutState.ArenaMoodLabel = ArenaMoodLabel;
+	OutState.ArenaMoodTagline = ArenaMoodTagline;
+	OutState.ArenaMoodColor = ArenaMoodColor;
+	OutState.ArenaIntroTime = ArenaIntroTime;
+	OutState.ArenaIntroDuration = ArenaIntroDuration;
+	if (OutState.ArenaMoodLabel.IsEmpty())
+	{
+		// Joining or reconnecting before the mood fields replicate still gets
+		// the same identity from the already replicated arena id.
+		if (const WS2ArenaAtmosphere::FMood* Mood = WS2ArenaAtmosphere::Find(ArenaId))
+		{
+			OutState.ArenaMoodLabel = Mood->Label;
+			OutState.ArenaMoodTagline = Mood->Tagline;
+			OutState.ArenaMoodColor = Mood->Accent;
+		}
+	}
 	OutState.Status = Status;
 	OutState.Toast = Toast;
 	OutState.ToastTime = ToastTime;
+	OutState.UpgradeBannerText = UpgradeBannerText;
+	OutState.UpgradeBannerSubline = UpgradeBannerSubline;
+	OutState.UpgradeBannerColor = UpgradeBannerColor;
+	OutState.UpgradeBannerPips = UpgradeBannerPips;
+	OutState.UpgradeBannerTime = UpgradeBannerTime;
+	OutState.UpgradeBannerDuration = UpgradeBannerDuration;
 	OutState.bShopOpen = bShopOpen;
 	OutState.bWeaponFusionEnabled = bWeaponFusionEnabled;
 	OutState.bLevelUp = bLevelUp;
@@ -295,7 +387,15 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 	OutState.BountyEnemyName = BountyEnemyName;
 	OutState.FreeRerolls = FreeRerolls;
 	OutState.FlowStage = FlowStage;
+	OutState.CoopSignalKind = CoopSignalKind;
+	OutState.CoopSignalSlot = CoopSignalSlot;
+	OutState.CoopSignalSubject = CoopSignalSubject;
+	OutState.CoopSignalDetail = CoopSignalDetail;
+	OutState.CoopSignalTime = CoopSignalTime;
+	OutState.CoopSignalDuration = CoopSignalDuration;
 	OutState.PartyLines.Reset(Players.Num());
+	OutState.PartyRows.Reset(Players.Num());
+	const double PartyNow = GetServerWorldTimeSeconds();
 	const FWS2CoopPlayer* LocalPlayer = nullptr;
 	for (const FWS2CoopPlayer& Player : Players)
 	{
@@ -309,6 +409,29 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			Player.Hp,
 			Player.MaxHp,
 			Player.bDown ? TEXT("  K. o.") : TEXT("")));
+		FWS2PartyRow Row;
+		Row.Slot = Player.Slot;
+		Row.HeroName = Player.HeroName;
+		Row.PlayerName = Player.PlayerName;
+		Row.Hp = Player.Hp;
+		Row.MaxHp = Player.MaxHp;
+		Row.bDown = Player.bDown;
+		Row.ReviveSecondsLeft = Player.bDown ? static_cast<float>(FMath::Max(0.0, Player.ReviveAt - PartyNow)) : 0.f;
+		Row.bShopDone = Player.bShopDone;
+		Row.bZugabeReady = Player.bZugabeReady;
+		Row.bLocal = LocalPlayer == &Player;
+		OutState.PartyRows.Add(Row);
+	}
+	if (WS2CoopSignals::IsValidKind(CoopSignalKind) && CoopSignalTime > 0.f)
+	{
+		const WS2CoopSignals::EKind SignalKind = static_cast<WS2CoopSignals::EKind>(CoopSignalKind);
+		const WS2CoopSignals::FStyle& SignalStyle = WS2CoopSignals::Style(SignalKind);
+		const bool bSelfSignal = LocalPlayer ? LocalPlayer->Slot == CoopSignalSlot : InSlot == CoopSignalSlot;
+		const FString SignalSubject = LocalPlayer && bSelfSignal ? LocalPlayer->HeroName : CoopSignalSubject;
+		OutState.bCoopSignalSelf = bSelfSignal;
+		OutState.CoopSignalText = WS2CoopSignals::BuildHeadline(SignalKind, SignalSubject, bSelfSignal);
+		OutState.CoopSignalSubline = WS2CoopSignals::BuildSubline(SignalKind, CoopSignalDetail);
+		OutState.CoopSignalColor = SignalStyle.Accent;
 	}
 	if (RunMode == EWS2RunMode::Endless)
 	{
@@ -329,8 +452,15 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			: FString::Printf(TEXT("NOCH KEIN REKORD  -  %d Runden"), TotalRuns);
 	}
 	OutState.ProfileLevel = WS2ArenaProgression::ProfileLevel(BestWave);
+	OutState.ProfileLevelBefore = WS2ArenaProgression::ProfileLevel(RunBestWaveBefore);
 	OutState.BestWave = BestWave;
+	OutState.RunBestWaveBefore = RunBestWaveBefore;
+	OutState.RunSummaryXpGain = RunSummaryXpGain;
+	OutState.RunSummaryMedal = RunSummaryMedal;
+	OutState.bRunSummaryNewBest = bRunSummaryNewBest;
+	OutState.bRunSummaryProfileApplied = bRunSummaryProfileApplied;
 	OutState.bRunIsBrandmauer = bBrandmauer;
+	OutState.RunUnlockedArenas.Reset();
 	if (!bBrandmauer)
 	{
 		WS2::FDatabase& Db = WS2::FDatabase::Get();
@@ -342,6 +472,32 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		{
 			OutState.NextArenaName = NextArena->Name;
 			OutState.NextArenaLevel = WS2ArenaProgression::RequiredLevel(*NextArena);
+		}
+		if (bRunSummaryProfileApplied && RunMode == EWS2RunMode::Standard && BestWave > RunBestWaveBefore)
+		{
+			TArray<const WS2::FArenaDef*> Before;
+			TArray<const WS2::FArenaDef*> After;
+			WS2ArenaProgression::CollectUnlockedArenas(Db, RunBestWaveBefore, Before);
+			WS2ArenaProgression::CollectUnlockedArenas(Db, BestWave, After);
+			for (const WS2::FArenaDef* Arena : After)
+			{
+				if (!Arena)
+				{
+					continue;
+				}
+				const bool bHadBefore = Before.ContainsByPredicate([Arena](const WS2::FArenaDef* Old)
+				{
+					return Old && Old->Id == Arena->Id;
+				});
+				if (!bHadBefore)
+				{
+					if (!OutState.RunUnlockedArenas.IsEmpty())
+					{
+						OutState.RunUnlockedArenas += TEXT(", ");
+					}
+					OutState.RunUnlockedArenas += Arena->Name;
+				}
+			}
 		}
 	}
 
@@ -393,9 +549,12 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.MaxHp = LocalPlayer->MaxHp;
 		OutState.HeroName = LocalPlayer->HeroName;
 		OutState.WeaponName = LocalPlayer->WeaponName;
+		OutState.PrimaryWeaponTier = LocalPlayer->PrimaryWeaponTier;
+		OutState.PrimaryFusionName = LocalPlayer->PrimaryFusionName;
 		OutState.SecondaryWeaponName = LocalPlayer->SecondaryWeaponName;
 		OutState.SecondaryWeaponId = LocalPlayer->SecondaryWeaponId;
 		OutState.SecondaryWeaponTier = LocalPlayer->SecondaryWeaponTier;
+		OutState.SecondaryFusionName = LocalPlayer->SecondaryFusionName;
 		OutState.SecondaryCooldownLeft = LocalPlayer->SecondaryCooldownLeft;
 		OutState.SecondaryCooldownLength = LocalPlayer->SecondaryCooldownLength;
 		OutState.bSecondaryWeaponReady = LocalPlayer->bSecondaryWeaponReady;
@@ -415,9 +574,12 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.MaxHp = First.MaxHp;
 		OutState.HeroName = First.HeroName;
 		OutState.WeaponName = First.WeaponName;
+		OutState.PrimaryWeaponTier = First.PrimaryWeaponTier;
+		OutState.PrimaryFusionName = First.PrimaryFusionName;
 		OutState.SecondaryWeaponName = First.SecondaryWeaponName;
 		OutState.SecondaryWeaponId = First.SecondaryWeaponId;
 		OutState.SecondaryWeaponTier = First.SecondaryWeaponTier;
+		OutState.SecondaryFusionName = First.SecondaryFusionName;
 		OutState.SecondaryCooldownLeft = First.SecondaryCooldownLeft;
 		OutState.SecondaryCooldownLength = First.SecondaryCooldownLength;
 		OutState.bSecondaryWeaponReady = First.bSecondaryWeaponReady;
@@ -474,4 +636,32 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 			OutState.BossHpPct = 1.f;
 		}
 	}
+}
+
+void AWS2GameState::GetCoopMarkers(int32 LocalSlot, TArray<FWS2CoopMarker>& OutMarkers) const
+{
+	OutMarkers.Reset();
+	const double Now = GetServerWorldTimeSeconds();
+	for (const FWS2CoopPlayer& Player : Players)
+	{
+		if (Player.Slot == LocalSlot || (!Player.bDown && !Player.bZugabeReady))
+		{
+			continue;
+		}
+		FWS2CoopMarker& Marker = OutMarkers.AddDefaulted_GetRef();
+		Marker.WorldLocation = Player.WorldPos;
+		Marker.Slot = Player.Slot;
+		Marker.bDown = Player.bDown;
+		Marker.bZugabeReady = Player.bZugabeReady;
+		Marker.ReviveSecondsLeft = Player.bDown
+			? static_cast<float>(FMath::Max(0.0, Player.ReviveAt - Now)) : 0.f;
+	}
+	OutMarkers.Sort([](const FWS2CoopMarker& A, const FWS2CoopMarker& B)
+	{
+		if (A.bDown != B.bDown)
+		{
+			return A.bDown;
+		}
+		return A.Slot < B.Slot;
+	});
 }

@@ -29,14 +29,62 @@ bool FWS2ArenaEventsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Blood moon raises damage and xp"), Blood.EnemyDamageMul > 1.f && Blood.XpMul > 1.f);
 	TestEqual(TEXT("No event keeps values"), EventModifiers(EWaveEvent::None).EnemyDamageMul, 1.f);
 
-	TestTrue(TEXT("Elite alarm forces elite pattern"), PatternForWave(4, 7, TEXT("labor"), EWaveEvent::EliteAlarm) == EWavePattern::Elite);
-	TestTrue(TEXT("Pattern is deterministic"), PatternForWave(6, 7, TEXT("labor"), EWaveEvent::None) == PatternForWave(6, 7, TEXT("labor"), EWaveEvent::None));
-	TestTrue(TEXT("Swarm pattern boosts swarm enemies"), PatternWeightMultiplier(EWavePattern::Swarm, TEXT("runner")) > 2.f);
-	TestTrue(TEXT("Ranged pattern boosts shooters"), PatternWeightMultiplier(EWavePattern::Ranged, TEXT("shooter")) > 2.f);
-	TestTrue(TEXT("Heavy pattern boosts tanks"), PatternWeightMultiplier(EWavePattern::Heavy, TEXT("tank")) > 2.f);
-	TestTrue(TEXT("Elite pattern boosts elites"), PatternWeightMultiplier(EWavePattern::Elite, TEXT("juggernaut")) > 2.f);
-	TestEqual(TEXT("Mixed keeps base weights"), PatternWeightMultiplier(EWavePattern::Mixed, TEXT("runner")), 1.f);
-	TestTrue(TEXT("Off-pattern enemies stay available"), PatternWeightMultiplier(EWavePattern::Ranged, TEXT("tank")) >= 0.7f);
+	TestTrue(TEXT("Opening waves 2-3 and odd waves from 7 carry patterns"),
+		IsPatternWave(2) && IsPatternWave(3) && IsPatternWave(7) && IsPatternWave(9) && IsPatternWave(19)
+		&& !IsPatternWave(1) && !IsPatternWave(4) && !IsPatternWave(5) && !IsPatternWave(6)
+		&& !IsPatternWave(8) && !IsPatternWave(20));
+	TestTrue(TEXT("Only waves 2-3 are opening pattern waves"),
+		IsOpeningPatternWave(2) && IsOpeningPatternWave(3)
+		&& !IsOpeningPatternWave(1) && !IsOpeningPatternWave(4) && !IsOpeningPatternWave(7));
+	TestTrue(TEXT("Pattern is deterministic"), PatternForWave(7, 7, TEXT("labor")) == PatternForWave(7, 7, TEXT("labor")));
+	const uint32 NoEliteMask = PatternClassMaskAll & ~PatternClassBit(EWavePattern::Elite);
+	TestTrue(TEXT("No available class resolves to the untouched mixed wave"),
+		PatternForWave(7, 7, TEXT("labor"), 0u) == EWavePattern::Mixed);
+	TestTrue(TEXT("Swarm pattern class covers runners"), IsPatternClassEnemy(EWavePattern::Swarm, TEXT("runner")));
+	TestTrue(TEXT("Ranged pattern class covers shooters"), IsPatternClassEnemy(EWavePattern::Ranged, TEXT("shooter")));
+	TestTrue(TEXT("Ranged pattern class excludes the support weaver"),
+		!IsPatternClassEnemy(EWavePattern::Ranged, TEXT("weaver")) && !IsRangedEnemy(TEXT("weaver")));
+	const TCHAR* RangedIds[] = { TEXT("shooter"), TEXT("spitter"), TEXT("mortar"), TEXT("sentinel"),
+		TEXT("siren"), TEXT("bomber"), TEXT("spinner") };
+	for (const TCHAR* Id : RangedIds)
+	{
+		TestTrue(FString::Printf(TEXT("Ranged predicate covers %s"), Id), IsRangedEnemy(Id) && !IsSupportEnemy(Id));
+	}
+	const TCHAR* SupportIds[] = { TEXT("healer"), TEXT("shielder"), TEXT("summoner"), TEXT("weaver") };
+	for (const TCHAR* Id : SupportIds)
+	{
+		TestTrue(FString::Printf(TEXT("Support predicate covers %s"), Id), IsSupportEnemy(Id) && !IsRangedEnemy(Id));
+	}
+	TestTrue(TEXT("Ranged predicate excludes support and melee enemies"),
+		!IsRangedEnemy(TEXT("weaver")) && !IsRangedEnemy(TEXT("runner")) && !IsRangedEnemy(TEXT("tank")));
+	TestTrue(TEXT("Support predicate excludes ranged and melee enemies"),
+		!IsSupportEnemy(TEXT("shooter")) && !IsSupportEnemy(TEXT("runner")) && !IsSupportEnemy(TEXT("tank")));
+	TestTrue(TEXT("Heavy pattern class covers tanks"), IsPatternClassEnemy(EWavePattern::Heavy, TEXT("tank")));
+	TestTrue(TEXT("Elite pattern class covers juggernauts"), IsPatternClassEnemy(EWavePattern::Elite, TEXT("juggernaut")));
+	TestEqual(TEXT("Mixed has no pattern class share"), PatternClassSharePermille(EWavePattern::Mixed), 0);
+	TestEqual(TEXT("Swarm target is 840 per mille"), PatternClassSharePermille(EWavePattern::Swarm), 840);
+	TestEqual(TEXT("Ranged target is 520 per mille"), PatternClassSharePermille(EWavePattern::Ranged), 520);
+	TestEqual(TEXT("Heavy target is 400 per mille"), PatternClassSharePermille(EWavePattern::Heavy), 400);
+	TestEqual(TEXT("Elite target is 200 per mille"), PatternClassSharePermille(EWavePattern::Elite), 200);
+	TestEqual(TEXT("Opening W2 Heavy is calibrated to 410 per mille"),
+		PatternSharePermilleForWave(EWavePattern::Heavy, 2), 410);
+	TestEqual(TEXT("Regular Heavy waves keep 400 per mille"),
+		PatternSharePermilleForWave(EWavePattern::Heavy, 9), 400);
+	TestEqual(TEXT("Opening W3 Ranged is calibrated to 518 per mille"),
+		PatternSharePermilleForWave(EWavePattern::Ranged, 3), 518);
+	TestEqual(TEXT("Regular Ranged waves keep 520 per mille"),
+		PatternSharePermilleForWave(EWavePattern::Ranged, 9), 520);
+	TestTrue(TEXT("Pattern summaries name the announced pattern"),
+		PatternSummary(EWavePattern::Swarm).Contains(TEXT("SCHWARM"))
+		&& PatternSummary(EWavePattern::Ranged).Contains(TEXT("FERNKAMPF"))
+		&& PatternSummary(EWavePattern::Heavy).Contains(TEXT("PANZER"))
+		&& PatternSummary(EWavePattern::Elite).Contains(TEXT("ELITE")));
+	TestTrue(TEXT("Mixed summary stays the mixed placeholder"),
+		PatternSummary(EWavePattern::Mixed).Contains(TEXT("Gemischte Welle")));
+	TestTrue(TEXT("Availability helper honors class bits"),
+		IsPatternAvailable(EWavePattern::Ranged, PatternClassBit(EWavePattern::Ranged))
+		&& !IsPatternAvailable(EWavePattern::Mixed, PatternClassMaskAll)
+		&& !IsPatternAvailable(EWavePattern::Elite, NoEliteMask));
 
 	TArray<FString> Pack;
 	ElitePackIds(Pack);

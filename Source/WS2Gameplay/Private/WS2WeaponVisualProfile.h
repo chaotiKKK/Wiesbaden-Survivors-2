@@ -41,6 +41,8 @@ namespace WS2WeaponVisual
 	FLinearColor WeaponColor(const FString& Id, EWS2WeaponStyle Style);
 	/** Saturated, brightness-clamped variant of WeaponColor for unlit projectiles and FX. */
 	FLinearColor WeaponFxColor(const FString& Id, EWS2WeaponStyle Style);
+	/** High-contrast style tint for normal hit markers: saturated, bright, never white. */
+	FLinearColor HitFeedbackColor(EWS2WeaponStyle Style, int32 PaletteKey = 0);
 	/** Stable 1-based per-weapon palette key for visual effect layers; 0 for style default. */
 	int32 PaletteIndex(const FString& Id);
 	FString ModelId(const FString& Id, EWS2WeaponStyle Style);

@@ -174,7 +174,10 @@ Gefundene und behobene Darstellungsfehler dieser Runde:
 
 Die vier im Audit gemeldeten Layout-Defekte sind im Branch-Code behoben und
 durch laufende Prüfungen belegt (WARP 1600×720 mit Text 135 % / HUD 80 % und
-UI-Automation); die erneute Telefonaufnahme steht aus (Gerät nicht verbunden):
+UI-Automation). Die erneute Telefonaufnahme mit dem Layout-Fix-APK vom
+22. Dezember 2026 ist durchgeführt (Screenshots, Trace, Reset und finaler
+Kaltstart in
+`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`):
 
 1. **Rezeptseite 1 bei 135 %:** `FusionRecipeRowMobile` nutzt eine `SWrapBox`
    mit getrennten Slots für Formel und Beschreibung (14/13 px); bei Platzmangel
@@ -213,19 +216,29 @@ UI-Automation); die erneute Telefonaufnahme steht aus (Gerät nicht verbunden):
    Kopfgeld-Panel `672.13,122.31,255.74,123.32` (Unterkante 245.63),
    Elite-Leiste `672.13,252.28,255.74,48.31/48.23` (Oberkante 252.28),
    6,65 px Abstand, Sichtbeleg `bounty_wave1.png` (1600×720). Die
-   Zeichenreihenfolge der Schadenszahlen selbst ist nicht separat mit aktivem
-   Schadenszahlen-Screenshot belegt; die Sichtprobe einer Welle mit Elite am
-   Telefon steht mit dem Nachfolge-APK aus.
+   Zeichenreihenfolge der Schadenszahlen selbst war im WARP-Lauf nicht separat
+   mit aktivem Schadenszahlen-Screenshot belegt; die Sichtprobe am Telefon mit
+   dem Layout-Fix-APK liegt vor (`fix3_wave2_bounty_elite_damage.jpg` in
+   `Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/`).
 4. **Lobby-Fußzeile ohne Ersatzglyphen:** `SymbolLabel` liefert `RATHAUS`,
    `BRUNNEN`, `RAD` und `?`; die Beschreibung lautet „Paare: Rathaus, Brunnen
    und Rad.“, die Kartenlabels skalieren per `SScaleBox`
    (`WS2LobbyMiniGame.cpp`, `WS2LobbyMiniGameRules.h`).
    `WS2.UI.LobbyMiniGame.MemoryRules` prüft Wortsymbole und ASCII-Sicherheit.
 
-Neuer Branch-APK-Stand: `C:/WS2-Android-1.1.54-mobilefix4/`
-`WiesbadenSurvivors2-Android-arm64.apk`, 262.074.559 Bytes (22,9 MB unter dem
-285-MB-Budget, Version 1.1.54 / Code 71, SHA-256 `b8f0e529…5057859d`), nicht
-installiert und nicht veröffentlicht.
+Neuer Branch-APK-Stand: `C:/WS2-Android-1.1.54-layoutfix-20261222/`
+`WiesbadenSurvivors2-Android-arm64.apk`, 262.242.935 Bytes (22,8 MB unter dem
+285-MB-Budget, Version 1.1.54 / Code 71, SHA-256 `59a5e33f…da2d`), am
+22. Dezember 2026 auf dem Poco installiert und mit den vier Layout-Fixes bei
+135 %/Hochkontrast belegt
+(`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`); nicht
+veröffentlicht. Der frühere `mobilefix4`-Bau (262.074.559 Bytes) ist überholt.
+
+Mit demselben APK lief am 22. Dezember 2026 23:58 der MuzzleProof-Lauf
+inklusive der fünf neuen `fused-held-*`-Shots: `MUZZLE PROOF RESULT weapons=48
+chains=3 fused=5 shots_requested=70 shots_verified=70` (0 fehlend); danach
+erneut Reset und finaler Kaltstart
+(`Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`).
 
 ## Übrige Standardansichten (Android)
 
@@ -287,7 +300,12 @@ und Hochkontrast durchgespielt und belegt
 - **Echter LAN-Koop bis zum Warteschirm:** Der Poco hostete `neroberg`
   (`LAN HOST bind=0.0.0.0:7777 local=192.168.1.157:7777`, Invite
   `3G58-06EH-WR90`), ein Windows-Shipping-Gast trat per `-ws2join=192.168.1.157`
-  bei (`PLAYER JOIN slot=1 ... players=2`). Beide klickten `BEREIT`, der Host
+  bei (`PLAYER JOIN slot=1 ... players=2`) (Aufnahme vom 21. Dezember mit
+  `mobilefix3`; mit dem Layout-Fix-Build vom 22. Dezember ist der
+  Windows-Shipping-Build 1.1.54 wegen geänderter Replikationsklassen nicht
+  netzwerkkompatibel, Koop-Beleg dort mit Editor-`-game`-Gast:
+  `Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`). Beide
+  klickten `BEREIT`, der Host
   startete (`RUN START players=2 full=1`), Welle 1 lief 20 s, danach
   `SHOP intermission wave=1`; beide wählten den Stufenaufstieg
   (`SHOP pick ... buyerSlot=0/1`), der Host drückte `Fertig`
@@ -314,8 +332,11 @@ und Hochkontrast durchgespielt und belegt
   Kopfgeld/Elite, Lobby-Ersatzglyphen). Die Korrekturen sind im Branch per
   WARP 135 %/HUD 80 % (inklusive Live-Chat-Widget in allen vier
   Shop-Zuständen inklusive Levelup), Welle-1-Lauf mit Kopfgeld/Elite und
-  Automation belegt; eine erneute Telefonaufnahme mit dem Nachfolge-APK steht
-  aus, weil das Gerät nicht über ADB verbunden ist.
+  Automation belegt. Die erneute Telefonaufnahme mit dem Layout-Fix-APK vom
+  22. Dezember 2026 ist durchgeführt: alle vier Fixes sind am Gerät bei
+  135 %/Hochkontrast per Screenshot und Trace belegt, danach Reset auf
+  Standard und finaler Kaltstart
+  (`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`).
 
 ## Offen
 
@@ -331,14 +352,17 @@ und Hochkontrast durchgespielt und belegt
   `Docs/evidence/android-device-20261221/INDEX.md`).
   Der Proof der fünf Nicht-Standard-Zustände lief weiter auf Windows/WARP und
   wurde am 21. Dezember zusätzlich am Telefon durchgespielt (siehe Abschnitt
-  `Telefonabnahme Branch-Build 1.1.54`). Die gerätegebundenen offenen Punkte
-  (`fused-held-*`-Lauf, Logcat-Abschluss, In-App-Update, Nachprüfung der
-  Layout-Fixes am Gerät, Zurücksetzen der Telefoneinstellungen) stehen an der
-  einen Stelle `Docs/evidence/phone-abnahme-20261221/INDEX.md` unter
-  `Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)`. Nicht
-  gerätegebunden offen bleiben die Hörprobe der Musikqualität 40 (BINKA 40),
-  der visuelle Empfänger-Beleg der Schelle und die menschliche Testrunde
-  (Rang 1).
+  `Telefonabnahme Branch-Build 1.1.54`). Das Zurücksetzen der
+  Telefoneinstellungen und der Normalstart ohne Proof-Kommandozeile sind am
+  22. Dezember 2026 auf dem Gerät erledigt
+  (`Docs/evidence/phone-abnahme-20261221/reset-20261222/INDEX.md`). Die
+  Layout-Fixes sind mit dem Layout-Fix-APK vom 22. Dezember 2026 am Telefon
+  belegt (`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`).
+  Der MuzzleProof-Lauf `fused-held` wurde mit demselben APK am 22. Dezember
+  2026 nachgeholt (`Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`);
+  gerätegebunden offen bleibt nur das In-App-Update. Status und offene Punkte
+  stehen an der einen Stelle `Docs/evidence/phone-abnahme-20261221/INDEX.md`
+  unter `Offene Punkte (Stand 23. Dezember 2026)`.
 - Die mobile Angebotskarte ist weiterhin als eigene Funktion neben der
   Desktop-Karte umgesetzt; eine gemeinsame Kartenfunktion wäre ein separates
   Refactoring.

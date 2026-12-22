@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "WS2Benchmark.h"
 #include "WS2CameraImpactTypes.h"
+#include "WS2CoopSignals.h"
 #include "WS2Data.h"
 #include "WS2RunState.h"
 #include "WS2RunModes.h"
@@ -85,6 +86,11 @@ public:
 	bool IsManualShopIntermission() const { return bShopOpen && !bProofMode; }
 	bool IsManualWaveBreak() const { return !bProofMode && (bShopOpen || NextWaveStartsAt > 0.0); }
 	void AddToast(const FString& Text, float Seconds = 2.4f);
+	void ShowUpgradeBanner(const FString& Text, const FString& Subline, const FLinearColor& Color,
+		int32 Pips, float Seconds);
+	/** Sets the active co-op signal, emits its world cue and multicasts its local audio. */
+	void ShowCoopSignal(WS2CoopSignals::EKind Kind, const AWS2PlayerPawn* Pawn, const FString& Detail = FString(),
+		int32 TargetSlot = INDEX_NONE);
 	bool ShouldSpawnBoss() const { return NoBossRequest <= 0; }
 
 	/** Starts the shared wave/boss run. Clients call the server RPC on their controller. */
@@ -114,6 +120,11 @@ public:
 	/** Debug-only deterministic co-op acceptance run, enabled with -ws2netverify=1. */
 	static bool IsNetVerifyRequested();
 	bool IsNetVerifyActive() const { return bNetVerify; }
+	/** Client coop-proof verdict, sent by the guest controller over the existing connection. */
+	void ReceiveCoopProofClientVerdict(int32 InRunSerial, bool bInPass, int32 InWave, int32 InCleared, int32 InTarget,
+		int32 InBestBefore, int32 InBest, int32 InLevelBefore, int32 InLevel, int32 InXpGain, bool bInNewBest,
+		bool bInApplied, int32 InMedal, float InFraction, const FString& InTrack, const FString& InResultTrack,
+		const FString& InSummary, const FString& InProgressDisplay, const FString& InSummaryDisplay);
 	void NotifyNetVerifyPickup(AWS2PlayerPawn* Collector, int32 Amount, int32 CollectorTotal);
 
 	const TArray<AWS2PlayerPawn*>& GetPlayerPawns() const { return PlayerPawns; }
@@ -146,6 +157,12 @@ private:
 	friend class FWS2IntermissionIntegrationTest;
 	friend class FWS2MuzzleMovementTest;
 	friend class FWS2FusionGameplayTest;
+	friend class FWS2UpgradeFeelGameplayTest;
+	friend struct FWS2CoopSignalsTestAccess;
+	friend struct FWS2ArenaAtmosphereTestAccess;
+	friend struct FWS2RunProgressTestAccess;
+	friend class FWS2CoopSignalsShopTest;
+	friend class FWS2CoopSignalsCombatTest;
 	friend class FWS2BrandmauerWeaponsTest;
 	friend class FWS2HeroWeaponsTest;
 	friend struct FWS2WeaponRateProof;
@@ -174,6 +191,7 @@ private:
 	/** Resolves the replicated wave clock incl. bTimedWave and traces mode/wave/phase changes. */
 	void PublishWaveClock();
 	void UpdateNetState();
+	int32 ResolvePlayerSlot(const AWS2PlayerPawn* Pawn) const;
 	int32& MutableMaterialBalance(AWS2PlayerPawn* Pawn);
 	void SyncMaterialView();
 	void CheckAutomation(float RealTime);
@@ -184,6 +202,7 @@ private:
 	void TickShopIntermissionProof();
 	void TickCampaignProof();
 	void TickRunOutcomeProof();
+	void TickCoopProgressProof();
 	void NetVerifyTick(float RealTime);
 	void SpawnNetVerifyTargets();
 	void LogPerformance(float RealTime);
@@ -399,6 +418,26 @@ private:
 	int32 RunOutcomeProofStep = 0;
 	double RunOutcomeProofAt = 0.0;
 	double RunOutcomeProofStartedAt = 0.0;
+	bool bCoopClientVerdictReceived = false;
+	bool bCoopClientVerdictPass = false;
+	int32 CoopClientVerdictRunSerial = 0;
+	int32 CoopClientVerdictWave = 0;
+	int32 CoopClientVerdictCleared = 0;
+	int32 CoopClientVerdictTarget = 0;
+	int32 CoopClientVerdictBestBefore = 0;
+	int32 CoopClientVerdictBest = 0;
+	int32 CoopClientVerdictLevelBefore = 0;
+	int32 CoopClientVerdictLevel = 0;
+	int32 CoopClientVerdictXpGain = 0;
+	bool bCoopClientVerdictNewBest = false;
+	bool bCoopClientVerdictApplied = false;
+	int32 CoopClientVerdictMedal = 0;
+	float CoopClientVerdictFraction = 0.f;
+	FString CoopClientVerdictTrack;
+	FString CoopClientVerdictResultTrack;
+	FString CoopClientVerdictSummary;
+	FString CoopClientVerdictProgressDisplay;
+	FString CoopClientVerdictSummaryDisplay;
 	float SliceTimer = 0.f;
 	bool bVictoryReportWritten = false;
 	int32 HitStopCount = 0;
@@ -492,6 +531,10 @@ private:
 
 	UPROPERTY()
 	UWS2SaveGame* Profile = nullptr;
+#if WITH_DEV_AUTOMATION_TESTS
+	/** Automation seam: CommitProfile updates the in-memory profile without touching local save slots. */
+	bool bSkipProfileStorage = false;
+#endif
 
 	void WriteSliceResult();
 	void WriteArenaResult();

@@ -24,7 +24,9 @@ namespace WS2Audio::Detail
 	}
 	constexpr bool CompetesWithSaw(ESfx Cue)
 	{
-		return Cue == ESfx::Hit || Cue == ESfx::HitHeavy || Cue == ESfx::HitMelee || Cue == ESfx::HitElectric
+		return Cue == ESfx::Hit || (Cue >= ESfx::HitHeavy && Cue <= ESfx::HitElectric)
+			|| (Cue >= ESfx::HitSlug && Cue <= ESfx::HitGravity)
+			|| (Cue >= ESfx::HitWeaponPistol && Cue <= ESfx::HitWeaponPetraRuestungsbrecher)
 			|| Cue == ESfx::Kill || Cue == ESfx::CoverRicochet || Cue == ESfx::CoverSplash;
 	}
 	constexpr float CombatAttenuation(float AlertDb, float SawDb, bool bCompetesWithSaw)

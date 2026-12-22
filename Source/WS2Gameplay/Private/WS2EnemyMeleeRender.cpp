@@ -13,10 +13,13 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "WS2Arena.h"
+#include "WS2CombatFeel.h"
 #include "WS2EnemyMeleeTypes.h"
+#include "WS2InterfaceStyle.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
 #include "WS2ShooterTypes.h"
+#include "WS2DangerLanguage.h"
 
 namespace
 {
@@ -78,7 +81,8 @@ namespace
 	};
 
 	bool BuildShooterLane(const FMeleeCueProjection& Projection, const FVector2D& Start, const FVector2D& End,
-		double Progress, uint8 BurstCount, TArray<FTransform>& Outline, TArray<FTransform>& Tint)
+		double Progress, uint8 BurstCount, bool bSpitter, TArray<FTransform>& Outline, TArray<FTransform>& Tint,
+		double Intensity = 1.0)
 	{
 		const FVector2D Path = End - Start;
 		const double Length = Path.Size();
@@ -88,7 +92,8 @@ namespace
 		}
 
 		const FVector2D Forward = Path / Length;
-		const double Width = FMath::Min(FMath::Lerp(2.6, 3.6, Progress * Progress), Length * 0.24);
+		const FVector2D Across(-Forward.Y, Forward.X);
+		const double Width = FMath::Min(FMath::Lerp(2.6, 2.6 + 1.0 * Intensity, Progress * Progress), Length * 0.24);
 		const auto Stroke = [&](const FVector2D& From, const FVector2D& To, double Scale)
 		{
 			Projection.AddBar(Outline, From, To, Width * Scale + 1.4, ShooterAlertFaceZ - 2.0, false);
@@ -97,23 +102,57 @@ namespace
 
 		if (BurstCount > 0)
 		{
-			// Each spoke marks the initial path of one of the emitted bolts.
+			// Each spoke marks one emitted bolt; a closing ring plus a cross
+			// marks the burst pattern beyond its colour.
 			for (int32 Index = 0; Index < BurstCount; ++Index)
 			{
 				const FVector2D Ray = Path.GetRotated(Index * 360.0 / BurstCount);
 				Stroke(Start + Ray * 0.36, Start + Ray, 0.73);
 			}
+			constexpr int32 RingSegments = 10;
+			const double RingRadius = FMath::Max(6.5, Width * 2.1);
+			for (int32 Index = 0; Index < RingSegments; ++Index)
+			{
+				const double A0 = 2.0 * UE_PI * Index / RingSegments;
+				const double A1 = 2.0 * UE_PI * (Index + 1) / RingSegments;
+				Stroke(Start + FVector2D(FMath::Cos(A0), FMath::Sin(A0)) * RingRadius,
+					Start + FVector2D(FMath::Cos(A1), FMath::Sin(A1)) * RingRadius, 0.52);
+			}
+			Stroke(Start - Forward * RingRadius * 0.38, Start + Forward * RingRadius * 0.38, 0.55);
+			Stroke(Start - Across * RingRadius * 0.38, Start + Across * RingRadius * 0.38, 0.55);
+			return true;
+		}
+		if (bSpitter)
+		{
+			// Dotted lane and a lobed end mark: the spitter never reads as a bolt.
+			constexpr int32 Dashes = 6;
+			for (int32 Index = 0; Index < Dashes; ++Index)
+			{
+				const double T0 = (Index + 0.12) / Dashes;
+				const double T1 = (Index + 0.58) / Dashes;
+				const double EndT = FMath::Lerp(T0, T1, FMath::Clamp(Progress, 0.25, 1.0));
+				Stroke(Start + Path * T0, Start + Path * EndT, 0.68);
+			}
+			const FVector2D Blob = Start + Path * FMath::Lerp(0.28, 0.88, Progress);
+			const double BlobSize = FMath::Max(5.0, Width * 1.8);
+			const FVector2D Diag = (Forward + Across).GetSafeNormal() * BlobSize;
+			const FVector2D OtherDiag = (Forward - Across).GetSafeNormal() * BlobSize;
+			Stroke(Blob - Diag, Blob + Diag, 0.72);
+			Stroke(Blob - OtherDiag, Blob + OtherDiag, 0.72);
 			return true;
 		}
 
+		// Bolt: solid lane, forward arrow and a start diamond.
 		Stroke(Start + Path * 0.015, End, 1.0);
-		const FVector2D Across(-Forward.Y, Forward.X);
 		const double ArrowDepth = FMath::Min(11.0, Length * 0.12);
 		const FVector2D Tip = Start + Path * FMath::Lerp(0.57, 0.77, Progress);
 		const FVector2D Rear = Tip - Forward * ArrowDepth;
 		const FVector2D Wing = Across * FMath::Min(5.0, ArrowDepth * 0.55);
 		Stroke(Rear + Wing, Tip, 0.7);
 		Stroke(Rear - Wing, Tip, 0.7);
+		const double StartSize = FMath::Max(4.0, Width * 1.5);
+		Stroke(Start - Forward * StartSize, Start + Forward * StartSize, 0.62);
+		Stroke(Start - Across * StartSize, Start + Across * StartSize, 0.62);
 		return true;
 	}
 
@@ -254,11 +293,12 @@ void AWS2Crowd::InitMeleeCueMeshes()
 	}
 
 	const TCHAR* Names[] = { TEXT("MeleeCueOutline"), TEXT("RunnerMeleeCue"), TEXT("WalkerMeleeCue") };
-	const bool bLegacy = UseLegacyMeleeOutline();
+	const WS2CombatReadability::FCombatMarkerStyle& AttackStyle =
+		WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EnemyAttack);
 	const FLinearColor Colors[] = {
-		bLegacy ? FLinearColor(0.032f, 0.010f, 0.028f) : FLinearColor(0.018f, 0.012f, 0.024f),
-		bLegacy ? FLinearColor(0.94f, 0.25f, 0.52f) : FLinearColor(1.0f, 0.30f, 0.19f),
-		bLegacy ? FLinearColor(0.66f, 0.46f, 0.96f) : FLinearColor(0.64f, 0.51f, 1.0f)
+		AttackStyle.Outline,
+		AttackStyle.AlertColor,
+		AttackStyle.Color
 	};
 	for (int32 Layer = 0; Layer < UE_ARRAY_COUNT(Colors); ++Layer)
 	{
@@ -290,6 +330,8 @@ void AWS2Crowd::RenderMeleeCues(TConstArrayView<FWS2MeleeCue> Cues)
 	const FVector2D Offset = Extent * 0.5;
 	const FMeleeCueProjection Projection{ Cues.IsEmpty() ? FVector::ZeroVector : GetCueProjectionOrigin() };
 	const bool bLegacy = UseLegacyMeleeOutline();
+	const float ReduceScale = WS2CombatReadability::IntensityScale(
+		WS2CombatReadability::EMarker::EnemyAttack, WS2InterfaceStyle::ReduceFlashEnabled());
 	const double FaceZ = !bLegacy && Projection.Camera.Z > ReadableMeleeFaceZ + 16.0
 		? ReadableMeleeFaceZ : AlertFaceZ;
 	const bool bTrace = TraceMeleeViews();
@@ -327,8 +369,9 @@ void AWS2Crowd::RenderMeleeCues(TConstArrayView<FWS2MeleeCue> Cues)
 		const FVector2D Start = Cue.Start - Offset;
 		const FVector2D End = Cue.End - Offset;
 		const double Progress = 1.0 - FMath::Clamp(Remaining / Duration, 0.0, 1.0);
-		const double Stroke = bLegacy ? FMath::Lerp(3.2, 5.3, Progress * Progress)
-			: FMath::Lerp(5.8, 7.4, Progress * Progress);
+		const double StrokeBase = bLegacy ? 3.2 : 5.8;
+		const double StrokeGrowth = (bLegacy ? 2.1 : 1.6) * ReduceScale;
+		const double Stroke = StrokeBase + StrokeGrowth * Progress * Progress;
 		const double BorderWidth = Stroke + (bLegacy ? 4.0 : 4.8);
 		TArray<FTransform>& Tint = CueTransforms[bRunner ? 1 : 2];
 		FMeleeOutline Outline;
@@ -436,12 +479,14 @@ void AWS2Crowd::InitShooterCueMeshes()
 		return;
 	}
 
+	const WS2CombatReadability::FCombatMarkerStyle& AttackStyle =
+		WS2CombatReadability::MarkerStyle(WS2CombatReadability::EMarker::EnemyAttack);
 	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("ShooterCueOutline"),
-		FLinearColor(0.043f, 0.020f, 0.010f)));
-	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("ShooterCueAmber"),
-		FLinearColor(0.65f, 0.37f, 0.09f)));
-	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("SpitterCueLime"),
-		FLinearColor(0.49f, 0.63f, 0.28f)));
+		AttackStyle.Outline));
+	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("ShooterCueTelegraph"),
+		AttackStyle.Color));
+	ShooterCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("SpitterCueHighlight"),
+		AttackStyle.AlertColor));
 }
 
 void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
@@ -468,6 +513,8 @@ void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
 		: State ? State->GetServerWorldTimeSeconds() : 0.0;
 	const FVector2D Offset = Extent * 0.5;
 	const FMeleeCueProjection Projection{ Cues.IsEmpty() ? FVector::ZeroVector : GetCueProjectionOrigin() };
+	const float ReduceScale = WS2CombatReadability::IntensityScale(
+		WS2CombatReadability::EMarker::EnemyAttack, WS2InterfaceStyle::ReduceFlashEnabled());
 	const bool bTrace = TraceShooterViews();
 	static const bool bTraceSpitter = [] {
 		int32 Flag = 0;
@@ -506,7 +553,8 @@ void AWS2Crowd::RenderShooterCues(TConstArrayView<FWS2ShooterCue> Cues)
 		const FVector2D Start = Cue.Start - Offset;
 		const FVector2D End = Cue.End - Offset;
 		const double Progress = 1.0 - FMath::Clamp(Remaining / Duration, 0.0, 1.0);
-		if (!BuildShooterLane(Projection, Start, End, Progress, Cue.BurstCount, Outline, Cue.bSpitter ? Lime : Amber))
+		if (!BuildShooterLane(Projection, Start, End, Progress, Cue.BurstCount, Cue.bSpitter, Outline,
+			Cue.bSpitter ? Lime : Amber, ReduceScale))
 		{
 			continue;
 		}
@@ -569,21 +617,24 @@ void AWS2Crowd::InitMortarCueMeshes()
 	}
 
 	UStaticMesh* ShellMesh = Sphere ? Sphere : Cube;
+	const WS2Danger::FStyle& MortarStyle = WS2Danger::Style(WS2Danger::EKind::Mortar);
 	MortarCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("MortarCircleOutline"),
-		FLinearColor(0.058f, 0.020f, 0.013f)));
+		MortarStyle.Outline));
 	MortarCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("MortarCircle"),
-		FLinearColor(0.97f, 0.29f, 0.15f)));
+		MortarStyle.Color));
 	MortarCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("MortarFuse"),
-		FLinearColor(1.0f, 0.73f, 0.40f)));
+		MortarStyle.AlertColor));
 	MortarCueMeshes.Add(CreateCueMesh(*this, Root, ShellMesh, Material, TEXT("MortarShell"),
-		FLinearColor(1.0f, 0.89f, 0.70f)));
+		MortarStyle.AlertColor));
 	MortarCueMeshes.Add(CreateCueMesh(*this, Root, ShellMesh, Material, TEXT("MortarShellTrail"),
-		FLinearColor(0.97f, 0.41f, 0.17f)));
+		MortarStyle.Color));
+	MortarCueMeshes.Add(CreateCueMesh(*this, Root, Cube, Material, TEXT("MortarShellCore"),
+		FLinearColor(1.f, 0.96f, 0.78f)));
 }
 
 void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)
 {
-	if (MortarCueMeshes.Num() != 5)
+	if (MortarCueMeshes.Num() != 6)
 	{
 		return;
 	}
@@ -592,6 +643,8 @@ void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)
 	TArray<FTransform> Fuse;
 	TArray<FTransform> Shells;
 	TArray<FTransform> Trail;
+	TArray<FTransform> Core;
+	Core.Reserve(Cues.Num());
 	Outline.Reserve(Cues.Num() * MortarCircleSegments);
 	Ring.Reserve(Cues.Num() * MortarCircleSegments);
 	Fuse.Reserve(Cues.Num() * MortarCircleSegments);
@@ -639,16 +692,66 @@ void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)
 		}
 
 		const FVector2D Center = Cue.Target - Offset;
-		const double Flash = Cue.bImpacted
-			? FMath::Clamp(1.0 + Remaining / MortarImpactFlashSeconds, 0.0, 1.0) : 0.0;
-		const double Stroke = 4.0 + Flash * 4.0;
 		const auto RingPoint = [Center](double Radius, double Segment)
 		{
 			const double Angle = (2.0 * UE_PI * Segment / MortarCircleSegments) - UE_PI * 0.5;
 			return Center + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius;
 		};
-		// Ground attack warnings are boss-only by design. A mortar keeps its
-		// airborne shell and fuse sparks, but no landing circle on the floor.
+		if (!Cue.bImpacted)
+		{
+			// Visible landing area: dashed outer ring, inner ring, crosshair and
+			// a growing fuse arc. Distinct from Bresche/status rings by shape,
+			// height and the shared mortar danger colour.
+			const double Total = Cue.ImpactAt - Cue.StartedAt;
+			const double TotalProgress = FMath::Clamp((Now - Cue.StartedAt) / FMath::Max(Total, 0.001), 0.0, 1.0);
+			const double PulseScale = WS2Danger::PulseScale(WS2InterfaceStyle::ReduceFlashEnabled());
+			const double Pulse = 0.5 + 0.5 * FMath::Sin(static_cast<float>(Now) * 10.5f);
+			const double LineWidth = 3.2 + 1.6 * TotalProgress + 0.8 * PulseScale * Pulse;
+			const double FaceZ = WS2Danger::DangerGroundFaceZ;
+			for (int32 Index = 0; Index < MortarCircleSegments; ++Index)
+			{
+				if (Index % 6 == 5)
+				{
+					continue;
+				}
+				const FVector2D A = RingPoint(Cue.Radius, Index);
+				const FVector2D B = RingPoint(Cue.Radius, Index + 0.78);
+				Projection.AddBar(Outline, A, B, LineWidth + 4.4, FaceZ - 1.8, false);
+				Projection.AddBar(Ring, A, B, LineWidth, FaceZ, false);
+			}
+			for (int32 Index = 0; Index < 12; ++Index)
+			{
+				const int32 Segment = Index * 3;
+				const FVector2D A = RingPoint(Cue.Radius * 0.56, Segment);
+				const FVector2D B = RingPoint(Cue.Radius * 0.56, Segment + 1.8);
+				Projection.AddBar(Outline, A, B, LineWidth * 0.72 + 3.4, FaceZ - 1.2, false);
+				Projection.AddBar(Ring, A, B, LineWidth * 0.72, FaceZ, false);
+			}
+			for (int32 Index = 0; Index < 4; ++Index)
+			{
+				const FVector2D A = RingPoint(Cue.Radius * 0.64, Index * 9.0);
+				const FVector2D B = RingPoint(Cue.Radius * 0.86, Index * 9.0);
+				Projection.AddBar(Outline, A, B, 4.8, FaceZ - 1.2, false);
+				Projection.AddBar(Fuse, A, B, 2.6, FaceZ, false);
+			}
+			const FVector2D CrossFwd(0.0, Cue.Radius * 0.22);
+			const FVector2D CrossSide(Cue.Radius * 0.22, 0.0);
+			for (int32 Axis = 0; Axis < 2; ++Axis)
+			{
+				const FVector2D Delta = Axis == 0 ? CrossFwd : CrossSide;
+				Projection.AddBar(Outline, Center - Delta, Center + Delta, LineWidth + 2.8, FaceZ - 1.4, false);
+				Projection.AddBar(Ring, Center - Delta, Center + Delta, LineWidth * 0.8, FaceZ, false);
+			}
+			const int32 FuseSegs = 12;
+			const int32 Lit = FMath::Clamp(FMath::CeilToInt(TotalProgress * FuseSegs), 1, FuseSegs);
+			for (int32 Index = 0; Index < Lit; ++Index)
+			{
+				const int32 Segment = Index * 3;
+				const FVector2D A = RingPoint(Cue.Radius * 1.08, Segment);
+				const FVector2D B = RingPoint(Cue.Radius * 1.08, Segment + 2.2);
+				Projection.AddBar(Fuse, A, B, 2.8, FaceZ + 0.6, false);
+			}
+		}
 		if (Cue.bImpacted)
 		{
 			continue;
@@ -674,6 +777,8 @@ void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)
 		const FVector Tangent = MortarShellPosition(Start, Center, FMath::Min(Progress + 0.015, 1.0))
 			- MortarShellPosition(Start, Center, FMath::Max(Progress - 0.015, 0.0));
 		Shells.Emplace(Tangent.Rotation(), Shell, FVector(0.23, 0.105, 0.105));
+		const FRotator CoreRotation(Tangent.Rotation().Pitch, Tangent.Rotation().Yaw, 45.0);
+		Core.Emplace(CoreRotation, Shell, FVector(0.11, 0.11, 0.11) * static_cast<double>(WS2Danger::CoreScale(WS2InterfaceStyle::ReduceFlashEnabled())));
 		for (int32 Index = 1; Index <= 3; ++Index)
 		{
 			const double Sample = Progress - Index * 0.026;
@@ -697,6 +802,7 @@ void AWS2Crowd::RenderMortarCues(TConstArrayView<FWS2MortarCue> Cues)
 	UpdateCueInstances(*MortarCueMeshes[2], Fuse);
 	UpdateCueInstances(*MortarCueMeshes[3], Shells);
 	UpdateCueInstances(*MortarCueMeshes[4], Trail);
+	UpdateCueInstances(*MortarCueMeshes[5], Core);
 	if (CaptureCue && !FScreenshotRequest::IsScreenshotRequested())
 	{
 		IFileManager::Get().MakeDirectory(*FPaths::GetPath(CapturePath), true);

@@ -3,6 +3,7 @@
 #include "WS2Arena.h"
 #include "WS2Audio.h"
 #include "WS2BossAbilities.h"
+#include "WS2BossSignatures.h"
 #include "WS2BossPattern.h"
 #include "WS2GameState.h"
 #include "WS2PackageTrace.h"
@@ -97,6 +98,11 @@ void AWS2Crowd::UpdateBoss(FEnemy& Enemy, int32 EnemySlot, float Dt, const FVect
 		}
 		Enemy.FireTimer = 0.30f;
 		BeginBossPhaseAbility(Enemy, Def, Enemy.Phase);
+		if (const WS2BossSignatures::FSignature* Signature = WS2BossSignatures::ForBossIndex(Enemy.BossIndex))
+		{
+			EmitBossSignatureCue(Enemy.BossIndex, 1, Enemy.Phase, Enemy.Pos, Signature->PhaseSeconds);
+			PlayBossSignatureSfx(Enemy.BossIndex, Enemy.Pos);
+		}
 		const FString PhaseLine = FString::Printf(
 			TEXT("BOSS PHASE id=%s name=%s phase=%d at=%.0f%% pattern=%s arenaState=%s arenaName=%s addAI=%s ability=%s time=%.3f hp=%.1f maxhp=%.1f"),
 			*Def.Id, *Def.Name, Enemy.Phase + 1, NewPhase.At * 100.f,
@@ -153,6 +159,7 @@ void AWS2Crowd::BeginBossPhaseAbility(FEnemy& Enemy, const WS2::FBossDef& Def, i
 	Enemy.Shield = 0.f;
 	Enemy.MaxShield = 0.f;
 	Enemy.BossAbilityTimer = 0.f;
+	Enemy.bBossAbilityAnnounced = false;
 	if (Ability == WS2BossAbilities::EAbility::Bulwark)
 	{
 		Enemy.MaxShield = Enemy.MaxHp * WS2BossAbilities::BulwarkMaxFraction(ClampedPhase);
@@ -183,6 +190,12 @@ bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossD
 	}
 	const int32 PhaseIndex = FMath::Clamp(Enemy.Phase, 0, 2);
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const FVector2D AbilityOrigin = Enemy.Pos;
+	if (!Enemy.bBossAbilityAnnounced)
+	{
+		Enemy.bBossAbilityAnnounced = true;
+		PlayDangerSfx(WS2Danger::ForBossAbility(Ability), AsWorldPoint(*Arena, Enemy.Pos));
+	}
 	FString Detail;
 	switch (Ability)
 	{
@@ -229,6 +242,7 @@ bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossD
 		{
 			// Never clamp the jump onto the player: wait and try a safer angle later.
 			Enemy.BossAbilityTimer = WS2BossAbilities::BlinkRetryDelay;
+			Enemy.bBossAbilityAnnounced = false;
 			const FString SkipLine = FString::Printf(
 				TEXT("BOSS ABILITY boss=%s phase=%d ability=blink name=%s slot=%d time=%.3f skipped=no_safe_landing from=(%.1f,%.1f) player=(%.1f,%.1f)"),
 				*Def.Id, Enemy.Phase + 1, WS2BossAbilities::DisplayName(Ability), EnemySlot, Now,
@@ -276,6 +290,22 @@ bool AWS2Crowd::TryBossAbility(FEnemy& Enemy, int32 EnemySlot, const WS2::FBossD
 		return false;
 	}
 	Enemy.BossAbilityTimer = WS2BossAbilities::Cooldown(Ability, PhaseIndex);
+	Enemy.bBossAbilityAnnounced = false;
+	{
+		using namespace WS2Danger;
+		const EKind DangerKind = ForBossAbility(Ability);
+		FVector2D DangerTarget = AbilityOrigin;
+		float DangerRadius = Enemy.Radius + 54.f;
+		switch (Ability)
+		{
+		case WS2BossAbilities::EAbility::Bulwark: DangerRadius = Enemy.Radius + 54.f; break;
+		case WS2BossAbilities::EAbility::Mend: DangerRadius = WS2BossAbilities::MendRadius; break;
+		case WS2BossAbilities::EAbility::Blink: DangerTarget = Enemy.Pos; DangerRadius = 56.f; break;
+		case WS2BossAbilities::EAbility::Rally: DangerRadius = WS2BossAbilities::RallyRadius; break;
+		default: break;
+		}
+		EmitDangerCue(DangerKind, AbilityOrigin, DangerTarget, DangerRadius, 0.95f);
+	}
 	if (FBossRuntime* Runtime = BossRuntimes.FindByPredicate([EnemySlot](const FBossRuntime& Entry)
 		{ return Entry.EnemySlot == EnemySlot && !Entry.bDefeated; }))
 	{
@@ -363,7 +393,7 @@ void AWS2Crowd::BeginBossWarning(FEnemy& Enemy, const WS2::FBossDef& Def, const 
 		State->BossWarnings.Add(Warning);
 		State->ForceNetUpdate();
 	}
-	MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::BossWarning), Warning.Origin);
+	PlayDangerSfx(WS2Danger::ForBossWarning(Warning.Style), Warning.Origin);
 	TraceBossAttack(FString::Printf(TEXT("BOSS WARN START serial=%d boss=%s phase=%d pattern=%s style=%d lead=%.3f shots=%d"),
 		Warning.Serial, *Def.Id, Warning.Phase, *Phase.Pattern, static_cast<int32>(Warning.Style), Pattern.WarningSeconds, Plan.Shots.Num()));
 }

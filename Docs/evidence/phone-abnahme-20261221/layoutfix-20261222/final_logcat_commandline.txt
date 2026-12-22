@@ -1,0 +1,2 @@
+D/UE      (10321): [GameActivity] Using APK commandline
+D/UE      (10321): [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"

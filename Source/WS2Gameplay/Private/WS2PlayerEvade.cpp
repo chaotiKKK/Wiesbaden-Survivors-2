@@ -112,6 +112,10 @@ bool AWS2PlayerPawn::TryPerfectEvade(EWS2IncomingDamage Kind)
 			PC->ClientHaptic(static_cast<uint8>(WS2Haptics::EEvent::PerfectEvade));
 		}
 		MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::PerfectEvade), GetActorLocation());
+		if (AWS2GameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWS2GameMode>() : nullptr)
+		{
+			GameMode->ShowCoopSignal(WS2CoopSignals::EKind::Evade, this);
+		}
 	}
 	return true;
 }

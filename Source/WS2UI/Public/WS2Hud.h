@@ -25,7 +25,12 @@ struct FWS2AbilityScreenPath
 	FBox2D LabelSubjectBounds = FBox2D(ForceInit);
 	bool bAccent = false;
 	bool bLocal = false;
+	bool bBossGuideArrow = false;
 	int32 BossSerial = 0;
+	/** Encoded WS2Danger::EKind + 1 for off-screen danger arrows; 0 = normal path. */
+	int32 DangerKind = 0;
+	/** WS2Danger::EPattern index: picks dashed/solid stroke and label pips. */
+	int32 DangerPattern = 0;
 };
 
 enum class EWS2AbilityPathLayer : uint8
@@ -84,9 +89,21 @@ namespace WS2HudStyle
 		const FString& FusionGoalName, int32 DonorCount);
 	/** One-line fusion overview: ready, started and open recipes. */
 	WS2UI_API FString FusionOverview(const TArray<FWS2FusionRecipeView>& Recipes, bool bFusionEnabled);
+	/** Mobile recipe strip line; names missing partners in every open state. */
+	WS2UI_API FString MobileFusionRecipeLine(const FWS2FusionRecipeView& Recipe);
 	/** Fusion fit tag for a shop offer based on the owned weapons, empty when nothing fits. */
 	WS2UI_API FString FusionOfferHint(const FString& OfferId, const TArray<FWS2FusionRecipeView>& Recipes,
 		const TArray<FWS2ShopWeaponSlot>& Slots, bool bFusionEnabled);
+	/** Build guidance for a level-up card: what it strengthens, what is weak now. */
+	struct WS2UI_API FLevelOfferGuide
+	{
+		FString Tag;
+		bool bWeak = false;
+	};
+	WS2UI_API FLevelOfferGuide EvaluateLevelOffer(const FString& StatId, int32 PriorPicks,
+		const TArray<FWS2FusionRecipeView>& Recipes, const TArray<FWS2ShopWeaponSlot>& Slots);
+	/** Maximum simultaneous floating damage numbers painted by the HUD. */
+	WS2UI_API int32 DamageNumberDrawLimit();
 	/** Short build tip shown in the shop header. */
 	WS2UI_API FString ShopBuildHelp(bool bFusionEnabled);
 }
@@ -122,6 +139,8 @@ public:
 	FString GetShopProofSummary() const;
 	bool IsShopInventoryOpen() const;
 	bool IsMobileLayout() const { return bMobileLayout; }
+	/** Bottom edge of the top-center HUD card stack as a fraction of the viewport height. */
+	float GetTopHudStackBottomFraction() const;
 	/** Keeps the right footer end clear while the viewport LAN chat button is offered. */
 	void SetLanChatCornerVisible(bool bVisible);
 	/** Number of fusion recipe pages in the mobile pager (runtime, also in Shipping). */
@@ -152,6 +171,34 @@ public:
 	int32 GetMobileRecipePage() const { return ClampMobileRecipePage(); }
 	FString GetMobileRecipeNameForPage(int32 Page) const;
 	FString GetMobileFusionGoalId() const { return FusionGoalId; }
+	bool IsPrimaryUpgradeBadgeVisible() const;
+	bool IsSecondaryUpgradeBadgeVisible() const;
+	bool IsPartyPanelVisible() const;
+	FString GetPartyRowLineForTest(int32 Index) const;
+	FLinearColor GetPartyRowColorForTest(int32 Index) const;
+	bool IsCoopSignalBannerVisible() const;
+	FString GetCoopSignalBannerTextForTest() const;
+	FString GetCoopSignalBannerSublineForTest() const;
+	FLinearColor GetCoopSignalBannerColorForTest() const;
+	bool IsPartyStatusVisibleInWaiting() const;
+	FString GetPartyStatusTextForTest() const;
+	bool IsFlowCalloutVisible() const;
+	FString GetFlowCalloutTextForTest() const;
+	FString GetFlowCalloutSublineForTest() const;
+	FLinearColor GetFlowCalloutColorForTest() const;
+	bool IsArenaIntroVisible() const;
+	FString GetArenaIntroTitleForTest() const;
+	FString GetArenaIntroSublineForTest() const;
+	FLinearColor GetArenaIntroColorForTest() const;
+	FString GetArenaMoodLineForTest() const;
+	FLinearColor GetArenaMoodColorForTest() const;
+	FString GetRunProgressTextForTest() const;
+	float GetRunProgressFractionForTest() const;
+	FString GetResultProgressTextForTest() const;
+	FString GetResultSummaryTextForTest() const;
+	/** Wrapped result strings exactly as the result panel renders them. */
+	FString GetResultProgressDisplayTextForTest() const;
+	FString GetResultSummaryDisplayTextForTest() const;
 #endif
 	void AddMaterialFlight(FVector2D ViewportPosition, int32 Amount);
 	void ClearMaterialFlights();
@@ -210,7 +257,9 @@ private:
 	bool bWeaponRowsBuilt = false;
 	TSharedPtr<SBox> LayoutPreviewCard;
 	TSharedPtr<SBox> LayoutPreviewButtons;
+	TSharedPtr<SBox> LayoutTopStack;
 	TSharedPtr<SBox> LayoutWaveCard;
+	TSharedPtr<SVerticalBox> LayoutPartyPanel;
 	TSharedPtr<SBox> LayoutStatCard;
 	TSharedPtr<SBox> LayoutShopHeader;
 	TSharedPtr<SBorder> LayoutShopPreview;
@@ -269,6 +318,8 @@ private:
 		bool bAlreadyEquipped = false;
 		bool bReserved = false;
 		bool bShowFullEffect = false;
+		FText BuildTag;
+		bool bWeak = false;
 	};
 	FText WaveText() const;
 	FText TimerText() const;
@@ -281,11 +332,33 @@ private:
 	FText PeakEnemyText() const;
 	FText FpsText() const;
 	FText ArenaText() const;
+	FText ArenaMoodText() const;
+	FLinearColor ArenaMoodColor() const;
+	FText ArenaIntroTitle() const;
+	FText ArenaIntroSubline() const;
+	FLinearColor ArenaIntroColor() const;
+	bool ArenaIntroVisible() const;
+	FText FlowCalloutText() const;
+	FText FlowCalloutSublineText() const;
+	FLinearColor FlowCalloutColor() const;
+	bool FlowCalloutVisible() const;
 	FText OnboardingHintText() const;
 	FText FirstShopHintText() const;
 	FText BuildSummaryText() const;
 	FText FusionOverviewText() const;
 	FText ResultGoalText() const;
+	bool RunProgressVisible() const;
+	float RunProgressFraction() const;
+	FText RunProgressText() const;
+	float ResultProgressFraction() const;
+	FText ResultProgressText() const;
+	FText ResultSummaryText() const;
+	/** Explicitly wrapped completion line so Slate measures every displayed line at 135 %. */
+	FString ResultProgressDisplayText() const;
+	FString ResultSummaryDisplayText() const;
+	FString ResultGoalDisplayText() const;
+	FString ResultBestWeaponDisplayText() const;
+	float ResultSummaryDisplayHeight() const;
 	FString DailyShareCode() const;
 	FText ResultBestWeaponText() const;
 	FText HeroText() const;
@@ -333,6 +406,14 @@ private:
 	TSharedRef<SWidget> RunResultPanel();
 	TSharedRef<SWidget> RevivePanel();
 	FText PartyText() const;
+	FText PartyRowLineText(int32 Index) const;
+	FLinearColor PartyRowColor(int32 Index) const;
+	float PartyRowHpFraction(int32 Index) const;
+	TSharedRef<SWidget> PartyPanel();
+	FText PartyStatusText() const;
+	FText CoopSignalText() const;
+	FText CoopSignalSublineText() const;
+	FLinearColor CoopSignalColor() const;
 	FText MetaText() const;
 	FText BossText() const;
 	FText BossAbilityText() const;
@@ -354,7 +435,19 @@ private:
 	FText ShopInventorySlotAction(int32 Slot) const;
 	mutable TArray<FWS2ShopOffer> CachedShopRows;
 	mutable TArray<FShopCard> CachedShopCards;
+	mutable FString CachedGuideKey;
 	FText ToastText() const;
+	FText UpgradeBannerText() const;
+	FText UpgradeBannerDetailText() const;
+	FLinearColor UpgradeBannerColor() const;
+	FText UpgradeWeaponBadgeText() const;
+	FText SecondaryUpgradeBadgeText() const;
+	FLinearColor UpgradeBadgeColor() const;
+	FLinearColor SecondaryUpgradeBadgeColor() const;
+	FLinearColor UpgradeBadgeColorForTier(int32 TierIndex) const;
+	EVisibility PrimaryUpgradeBadgeVisibility() const;
+	EVisibility InlineSecondaryUpgradeBadgeVisibility() const;
+	EVisibility CompactSecondaryUpgradeBadgeVisibility() const;
 	FText FusionGoalText() const;
 	FText FusionPreviewText() const;
 	FText FusionOfferTag(int32 Index) const;
@@ -385,6 +478,10 @@ private:
 	TAttribute<FText> EvadeShortcut;
 	TAttribute<FText> MovementShortcut;
 	bool bMobileLayout = false;
+	mutable FString CachedResultSummarySource;
+	mutable FString CachedResultSummaryDisplay;
+	mutable int32 CachedResultSummaryPercent = -1;
+	mutable bool bCachedResultSummaryMobile = false;
 	bool bLanChatCornerVisible = false;
 	int32 InventoryRun = INDEX_NONE;
 	int32 InventoryWave = INDEX_NONE;

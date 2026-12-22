@@ -1,0 +1,66 @@
+Geraete-Endstand nach dem finalen Kaltstart (Poco F7 Pro, f030379a, 23.12.2026, 00:04:16)
+========================================================================================
+
+Rohausgaben: device_state.txt (Live-adb-Stand nach dem Kaltstart),
+final_logcat_commandline.txt (Logcat-Treffer), final_logcat_full.txt
+(vollstaendiges Logcat, 5557 Zeilen, 715715 Bytes), Dateien unten.
+
+Ablauf: Nach den Layout-Test-Laeufen wurde am 22.12.2026 zurueckgesetzt; am
+22.12.2026 23:58-23:58:42 lief der MuzzleProof-Lauf "fused-held" mit demselben
+APK (Belege: ../muzzleproof-20261222/INDEX.md). Danach zweiter Reset und
+finaler Kaltstart am 23.12.2026 00:04:16 (PID 10321).
+
+INI intern: files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini
+
+1) Vor den Layout-Tests gesicherte und vor dem finalen Kaltstart
+   zurueckgespielte Standard-INI: GameUserSettings.standard-before-layout.ini
+   Groesse 8410 Bytes (CRLF), SHA-256
+   7c9da67c4a68e7159170cf095b1308631ebe54699b5eafe60acffbac30927c96
+2) Endstand nach dem Kaltstart: GameUserSettings.final-standard.ini
+   Groesse 8306 Bytes (vom Spiel mit LF-Zeilenenden geschrieben), SHA-256
+   c77c874a1579dc8bda2a7732bd9db271f4bdd671ac16d85ac1d56139d3613533
+   diff gegen die Standard-INI (ohne CR): leer, also inhaltlich identisch.
+   Werte: TextPercent=100, InterfaceScalePercent=100, HighContrast=False,
+   LowVision=False, ColorVision=0, sg.ResolutionQuality=100, sg.* sonst 2,
+   PixelFilter=False, AutoQuality=True, EffectDensity=full.
+3) Kommando-, Proof- und Trace-Dateien (alle entfernt; device_state.txt):
+   - UECommandLine.txt: entfernt (find files -iname "*commandline*" -> 0;
+     extern unter /storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2
+     0 Treffer fuer *commandline*/*muzzle*/*proof*/*trace*).
+   - files/WS2LayoutTrace.log, files/WS2MuzzleTrace.log: entfernt; nach dem
+     Kaltstart nicht neu angelegt ("No such file or directory").
+   - files/WS2PackageTrace.log (alter Proof-Trace vom 21.12.2026,
+     640587 Bytes): entfernt.
+   - Saved/WS2/MuzzleProof/ (muzzle_proof.log und 70 Shots aus dem
+     MuzzleProof-Lauf vom 22.12.2026): entfernt ("No such file or directory");
+     Saved/WS2 enthaelt nur LastCrash.txt, Perf.json, SessionState.txt.
+   - /data/local/tmp: temporaere WS2-Dateien (ws2_std_ini.ini,
+     uecmd_muzzle.txt, ws2layout_cmd.txt, ws2layout_settings.ini) entfernt
+     (0 WS2-Treffer).
+4) Logcat nach `adb logcat -c` und Kaltstart (00:04:16, PID 10321), nur
+   Kommandozeile:
+   D/UE      (10321): [GameActivity] Using APK commandline
+   D/UE      (10321): [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"
+   (2 Treffer aus 5557 Zeilen; final_logcat_commandline.txt)
+5) Vordergrund und Paket (device_state.txt):
+   versionName=1.1.54, versionCode=71, lastUpdateTime=2026-12-22 23:03:59,
+   base.apk 262242935 Bytes,
+   topResumedActivity=...de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4982,
+   PID 10321.
+6) Screenshots: final_coldstart_intro.jpg (Screencap 00:04:19, ca. 3 s nach dem
+   Startbefehl 00:04:16; 3200x1440 -> 1600x720), final_coldstart_title.jpg
+   (Screencap 00:04:27, ca. 11 s nach dem Startbefehl, Titelmenue
+   "Version 1.1.54").
+
+Lauf L1 (LAN-Koop, PID 30100) und Lauf L2 (Solo-Elite + Shop, PID 3431):
+- Trace-Belege vollstaendig in l1_lan_host_trace_full.txt,
+  l1_lan_editor_guest_trace_full.txt, l2_solo_elite_trace_full.txt.
+- Die temporaeren UECommandLine.txt-Dateien beider Laeufe wurden entfernt;
+  WS2LayoutTrace.log wurde vor dem Kaltstart geloescht. Die Logcat-Zeile
+  "Using commandline from: .../UECommandLine.txt" dieser beiden Laeufe wurde
+  nicht archiviert (Puffer vor dem Kaltstart geleert); L1/L2 sind ueber
+  Trace-Header/PID, Flag-Wirkung im Trace, Screenshots und
+  GameUserSettings.layout-135-hc.ini belegt.
+- Fuer den MuzzleProof-Lauf (PID 9263) ist das Start-Logcat archiviert
+  (../muzzleproof-20261222/muzzle_logcat_commandline.txt); Proof-Log, Trace
+  und Shots liegen in ../muzzleproof-20261222/.

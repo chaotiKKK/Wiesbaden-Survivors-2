@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WS2DangerLanguage.h"
 
 class UWorld;
 
@@ -95,7 +96,107 @@ namespace WS2Audio
 		BountyMiss,
 		ArenaKill,
 		BrescheBreak,
-		BrescheShatter
+		BrescheShatter,
+		HitSlug,
+		HitWater,
+		HitSonic,
+		HitNotes,
+		HitDirective,
+		HitRail,
+		HitPlasma,
+		HitEmber,
+		HitFrost,
+		HitToxin,
+		HitGravity,
+		HitWeaponPistol,
+		HitWeaponSmg,
+		HitWeaponShotgun,
+		HitWeaponChaingun,
+		HitWeaponSniper,
+		HitWeaponMedgun,
+		HitWeaponShredder,
+		HitWeaponKnife,
+		HitWeaponSpear,
+		HitWeaponHammer,
+		HitWeaponWrench,
+		HitWeaponChopper,
+		HitWeaponNunchaku,
+		HitWeaponFlamer,
+		HitWeaponRailgun,
+		HitWeaponPlasma,
+		HitWeaponSonic,
+		HitWeaponLoeschwasser,
+		HitWeaponMusiknoten,
+		HitWeaponNagler,
+		HitWeaponSchrottkanone,
+		HitWeaponBierwerfer,
+		HitWeaponMagnetmine,
+		HitWeaponTaubenschwarm,
+		HitWeaponKettensaege,
+		HitWeaponLaserzirkel,
+		HitWeaponBlitzableiter,
+		HitWeaponRatschlaege,
+		HitWeaponGravgun,
+		HitWeaponTesla,
+		HitWeaponFrost,
+		HitWeaponSpore,
+		HitWeaponPhoton,
+		HitWeaponArc,
+		HitWeaponNeedle,
+		HitWeaponVortex,
+		HitWeaponStarfall,
+		HitWeaponLegRheingold,
+		HitWeaponLegNeroberg,
+		HitWeaponLegThermal,
+		HitWeaponDart,
+		HitWeaponGetraenkekisten,
+		HitWeaponGiftblick,
+		HitWeaponBrandmauerSchildstoss,
+		HitWeaponBrandmauerOrdnungsgewehr,
+		HitWeaponLeonidasSchaumfaecher,
+		HitWeaponDavidGoliathschleuder,
+		HitWeaponPetraRuestungsbrecher,
+		DangerMeleeRunner,
+		DangerMeleeWalker,
+		DangerRangedBolt,
+		DangerRangedSpitter,
+		DangerRangedBurst,
+		DangerMortar,
+		DangerExploder,
+		DangerBossRing,
+		DangerBossFan,
+		DangerBossCross,
+		DangerBossScatter,
+		DangerBossCharge,
+		DangerBossBulwark,
+		DangerBossMend,
+		DangerBossBlink,
+		DangerBossRally,
+		BossSigKurhaus,
+		BossSigNerobahn,
+		BossSigKochbrunnen,
+		BossSigRogueki,
+		BossSigBergbahn,
+		BossSigSirenkollektiv,
+		BossSigThermalquelle,
+		BossSigMarktturm,
+		WeaponTierUp,
+		FusionComplete,
+		CoopSignalDown,
+		CoopSignalRevive,
+		CoopSignalReady,
+		CoopSignalSlap,
+		CoopSignalAbility,
+		CoopSignalZugabeReady,
+		CoopSignalZugabe,
+		CoopSignalEvade,
+		ArenaMoodKurpark,
+		ArenaMoodInnenstadt,
+		ArenaMoodSchlachthof,
+		ArenaMoodLabor,
+		ArenaMoodRheinufer,
+		ArenaMoodWarmerdamm,
+		ArenaMoodNeroberg
 	};
 
 	constexpr bool IsBossDefeatCue(ESfx Sfx)
@@ -108,6 +209,54 @@ namespace WS2Audio
 		return Sfx == ESfx::CoverRicochet || Sfx == ESfx::CoverSplash;
 	}
 
+	constexpr bool IsDangerCue(ESfx Sfx)
+	{
+		return Sfx >= ESfx::DangerMeleeRunner && Sfx <= ESfx::DangerBossRally;
+	}
+
+	/** One run-start ambience cue per arena, in WS2ArenaAtmosphere table order. */
+	constexpr bool IsArenaMoodCue(ESfx Sfx)
+	{
+		return Sfx >= ESfx::ArenaMoodKurpark && Sfx <= ESfx::ArenaMoodNeroberg;
+	}
+
+	inline ESfx ArenaMoodCue(int32 MoodSlot)
+	{
+		const int32 Offset = FMath::Clamp(MoodSlot, 0,
+			static_cast<int32>(ESfx::ArenaMoodNeroberg) - static_cast<int32>(ESfx::ArenaMoodKurpark));
+		return static_cast<ESfx>(static_cast<int32>(ESfx::ArenaMoodKurpark) + Offset);
+	}
+
+	/** One arrival/phase cue per boss signature, in WS2BossSignatures table order. */
+	constexpr bool IsBossSignatureCue(ESfx Sfx)
+	{
+		return Sfx >= ESfx::BossSigKurhaus && Sfx <= ESfx::BossSigMarktturm;
+	}
+
+	constexpr bool IsUpgradeCue(ESfx Sfx)
+	{
+		return Sfx == ESfx::WeaponTierUp || Sfx == ESfx::FusionComplete;
+	}
+
+	constexpr bool IsCoopSignalCue(ESfx Sfx)
+	{
+		return Sfx >= ESfx::CoopSignalDown && Sfx <= ESfx::CoopSignalEvade;
+	}
+
+	/** One local co-op cue per WS2CoopSignals kind (CueSlot order). */
+	inline ESfx CoopSignalCue(int32 CueSlot)
+	{
+		const int32 Offset = FMath::Clamp(CueSlot, 0,
+			static_cast<int32>(ESfx::CoopSignalEvade) - static_cast<int32>(ESfx::CoopSignalDown));
+		return static_cast<ESfx>(static_cast<int32>(ESfx::CoopSignalDown) + Offset);
+	}
+
+	inline ESfx BossSignatureCue(int32 CueSlot)
+	{
+		const int32 Offset = FMath::Clamp(CueSlot, 0, static_cast<int32>(ESfx::BossSigMarktturm) - static_cast<int32>(ESfx::BossSigKurhaus));
+		return static_cast<ESfx>(static_cast<int32>(ESfx::BossSigKurhaus) + Offset);
+	}
+
 	/**
 	 * Picks the single extra kill highlight cue. ESfx::Kill means "no extra cue";
 	 * the regular Kill cue still plays from the crowd.
@@ -118,6 +267,31 @@ namespace WS2Audio
 			: (bBountyKilled ? ESfx::BountyKill
 			: (bArenaKill ? ESfx::ArenaKill
 			: (bBountyFailed ? ESfx::BountyMiss : ESfx::Kill)));
+	}
+
+	/** Own sound cue per danger kind; the palette and mixer share this mapping. */
+	inline ESfx DangerCue(WS2Danger::EKind Kind)
+	{
+		switch (Kind)
+		{
+		case WS2Danger::EKind::MeleeRunner: return ESfx::DangerMeleeRunner;
+		case WS2Danger::EKind::MeleeWalker: return ESfx::DangerMeleeWalker;
+		case WS2Danger::EKind::RangedBolt: return ESfx::DangerRangedBolt;
+		case WS2Danger::EKind::RangedSpitter: return ESfx::DangerRangedSpitter;
+		case WS2Danger::EKind::RangedBurst: return ESfx::DangerRangedBurst;
+		case WS2Danger::EKind::Mortar: return ESfx::DangerMortar;
+		case WS2Danger::EKind::Exploder: return ESfx::DangerExploder;
+		case WS2Danger::EKind::BossRing: return ESfx::DangerBossRing;
+		case WS2Danger::EKind::BossFan: return ESfx::DangerBossFan;
+		case WS2Danger::EKind::BossCross: return ESfx::DangerBossCross;
+		case WS2Danger::EKind::BossScatter: return ESfx::DangerBossScatter;
+		case WS2Danger::EKind::BossCharge: return ESfx::DangerBossCharge;
+		case WS2Danger::EKind::BossBulwark: return ESfx::DangerBossBulwark;
+		case WS2Danger::EKind::BossMend: return ESfx::DangerBossMend;
+		case WS2Danger::EKind::BossBlink: return ESfx::DangerBossBlink;
+		case WS2Danger::EKind::BossRally: return ESfx::DangerBossRally;
+		default: return ESfx::DangerMeleeRunner;
+		}
 	}
 
 	/** Edge detector for the HUD secondary-weapon ready cue. */

@@ -59,4 +59,75 @@ namespace WS2CombatFeel
 
 	/** Decaying hurt view for one damage cue plus the current health state. */
 	WS2CORE_API FHurtView HurtFeedback(float Severity, double AgeSeconds, float HpFraction, double NowSeconds);
+
+	/**
+	 * Visual budget of a kill burst. "Weniger Blitzen" keeps the kill mark,
+	 * ground splash and a few sparks, but dims the bright HDR core/rim and
+	 * removes most plume and spark cards so dense waves stay calm.
+	 */
+	struct WS2CORE_API FDefeatFlashBudget
+	{
+		float BurstAlphaScale = 1.f;
+		float SplashAlphaScale = 1.f;
+		float DustAlphaScale = 1.f;
+		int32 MaxPlumes = 4;
+		int32 MaxPopSparks = 10;
+		int32 MaxTrailSparks = 2;
+	};
+
+	WS2CORE_API FDefeatFlashBudget DefeatFlashBudget(bool bReduceFlash, bool bElite);
+}
+
+/**
+ * Shared colour, contour and motion rules for combat markers that must stay
+ * readable on a phone in a dense wave. The table also lists the reference
+ * colours of floor, hazards, enemy shots and status rings so tests can check
+ * that elite auras, enemy attack telegraphs and boss warnings never blend in.
+ */
+namespace WS2CombatReadability
+{
+	enum class EMarker : uint8
+	{
+		EliteAura,
+		EnemyAttack,
+		BossAttack,
+		Floor,
+		HazardPoison,
+		HazardSpeed,
+		Projectile,
+		ProjectileFriendly,
+		StatusStun,
+		StatusBresche,
+		Count
+	};
+
+	enum class EMotion : uint8
+	{
+		RotatePulse,
+		SweepProgress,
+		DashedPulse,
+		Static
+	};
+
+	enum class EContour : uint8
+	{
+		DoubleOutlineNodes,
+		WideDarkOutline,
+		DashedDarkOutline,
+		Flat
+	};
+
+	struct WS2CORE_API FCombatMarkerStyle
+	{
+		FLinearColor Color = FLinearColor::White;
+		FLinearColor AlertColor = FLinearColor::White;
+		FLinearColor Outline = FLinearColor::Black;
+		EMotion Motion = EMotion::Static;
+		EContour Contour = EContour::Flat;
+		float ReduceFlashScale = 1.f;
+	};
+
+	WS2CORE_API const FCombatMarkerStyle& MarkerStyle(EMarker Marker);
+	/** 1 without ReduceFlash, reduced (but never zero) with ReduceFlash. */
+	WS2CORE_API float IntensityScale(EMarker Marker, bool bReduceFlash);
 }

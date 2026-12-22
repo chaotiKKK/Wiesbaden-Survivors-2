@@ -50,6 +50,49 @@ namespace
 		}();
 		return Requested;
 	}
+
+	// Opening waves 2-3 announce only Heavy/Ranged as soon as one type of the
+	// class is unlocked; wave 4 stays mixed. From wave 7 every class needs at
+	// least PatternMinAvailableTypes unlocked types. shardling never enters the
+	// normal pool.
+	uint32 PatternAvailabilityMaskForWave(int32 InWave)
+	{
+		const WS2::FDatabase& Db = WS2::FDatabase::Get();
+		const bool bOpening = WS2ArenaEvents::IsOpeningPatternWave(InWave);
+		uint32 Mask = 0;
+		const WS2ArenaEvents::EWavePattern Patterns[] = {
+			WS2ArenaEvents::EWavePattern::Swarm, WS2ArenaEvents::EWavePattern::Ranged,
+			WS2ArenaEvents::EWavePattern::Heavy, WS2ArenaEvents::EWavePattern::Elite
+		};
+		for (const WS2ArenaEvents::EWavePattern Pattern : Patterns)
+		{
+			if (bOpening && Pattern != WS2ArenaEvents::EWavePattern::Heavy
+				&& Pattern != WS2ArenaEvents::EWavePattern::Ranged)
+			{
+				continue;
+			}
+			int32 Types = 0;
+			for (const WS2::FEnemyDef& Enemy : Db.Enemies)
+			{
+				if (Enemy.MinWave > InWave || Enemy.Id.Contains(TEXT("shardling")))
+				{
+					continue;
+				}
+				if (WS2ArenaEvents::IsPatternClassEnemy(Pattern, Enemy.Id))
+				{
+					++Types;
+				}
+			}
+			const int32 Required = bOpening
+				? WS2ArenaEvents::PatternOpeningMinAvailableTypes
+				: WS2ArenaEvents::PatternMinAvailableTypes;
+			if (Types >= Required)
+			{
+				Mask |= WS2ArenaEvents::PatternClassBit(Pattern);
+			}
+		}
+		return Mask;
+	}
 	constexpr uint64 RosterSeed = 1984ull;
 	constexpr uint64 PlacementSeed = 0xBAE5461ull;
 	constexpr float FirstArrival = 0.35f;
@@ -256,7 +299,11 @@ void UWS2WaveDirector::PreviewWave(int32 InWave, WS2ArenaEvents::EWaveEvent& Out
 	const int32 EventSeed = GameMode ? GameMode->GetRunSeed() : 0;
 	const FString PreviewArenaId = GameMode && GameMode->GetArena() ? GameMode->GetArena()->GetDef().Id : FString(TEXT("kurpark"));
 	OutEvent = WS2ArenaEvents::EventForWave(InWave, EventSeed, PreviewArenaId);
-	OutPattern = WS2ArenaEvents::PatternForWave(InWave, EventSeed, PreviewArenaId, OutEvent);
+	if (WS2ArenaEvents::IsPatternWave(InWave))
+	{
+		OutPattern = WS2ArenaEvents::PatternForWave(InWave, EventSeed, PreviewArenaId,
+			PatternAvailabilityMaskForWave(InWave));
+	}
 }
 
 void UWS2WaveDirector::StartWave(int32 InWave)
@@ -357,8 +404,11 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	const FString StartWaveArenaId = GameMode && GameMode->GetArena() ? GameMode->GetArena()->GetDef().Id : FString(TEXT("kurpark"));
 	ActiveWaveEvent = bEventsAllowed
 		? WS2ArenaEvents::EventForWave(Wave, EventSeed, StartWaveArenaId) : WS2ArenaEvents::EWaveEvent::None;
-	ActiveWavePattern = bEventsAllowed
-		? WS2ArenaEvents::PatternForWave(Wave, EventSeed, StartWaveArenaId, ActiveWaveEvent) : WS2ArenaEvents::EWavePattern::Mixed;
+	const bool bPatternsAllowed = bEventsAllowed && WS2ArenaEvents::IsPatternWave(Wave);
+	ActivePatternMask = bPatternsAllowed ? PatternAvailabilityMaskForWave(Wave) : 0u;
+	ActiveWavePattern = bPatternsAllowed
+		? WS2ArenaEvents::PatternForWave(Wave, EventSeed, StartWaveArenaId, ActivePatternMask)
+		: WS2ArenaEvents::EWavePattern::Mixed;
 	Queue.Reset();
 	ResetWaveCounters();
 	BuildSpawnQueue();
@@ -368,6 +418,26 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 			Wave, WS2ArenaEvents::EventKey(ActiveWaveEvent), WS2ArenaEvents::PatternName(ActiveWavePattern),
 			WS2ArenaEvents::EventModifiers(ActiveWaveEvent).bElitePack ? 1 : 0);
 		WS2PackageTrace::Write(EventMarker);
+	}
+	if (bPatternsAllowed)
+	{
+		// Additive evidence for the real queue: how many arrivals belong to the
+		// announced pattern class (0 for Mixed) and which classes were available.
+		const WS2::FDatabase& PatternDb = WS2::FDatabase::Get();
+		int32 PatternClassEntries = 0;
+		for (const int32 DefIndex : Queue)
+		{
+			if (PatternDb.Enemies.IsValidIndex(DefIndex)
+				&& WS2ArenaEvents::IsPatternClassEnemy(ActiveWavePattern, PatternDb.EnemyByIndex(DefIndex).Id))
+			{
+				++PatternClassEntries;
+			}
+		}
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("ARENA PATTERN wave=%d pattern=%s sharePermille=%d classEntries=%d total=%d mask=%u"),
+			Wave, WS2ArenaEvents::PatternName(ActiveWavePattern),
+			WS2ArenaEvents::PatternSharePermilleForWave(ActiveWavePattern, Wave),
+			PatternClassEntries, Queue.Num(), ActivePatternMask));
 	}
 	WaveQueueSize = Queue.Num();
 
@@ -406,10 +476,8 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 			const float EffectiveHp = Def.Hp * WS2::WaveCadence::EnemyHealthScaleFor(Def.Hp, Wave, TraceParty);
 			MinHp = FMath::Min(MinHp, EffectiveHp);
 			MaxHp = FMath::Max(MaxHp, EffectiveHp);
-			const bool bRanged = Def.Id == TEXT("shooter") || Def.Id == TEXT("spitter") || Def.Id == TEXT("spinner") ||
-				Def.Id == TEXT("mortar") || Def.Id == TEXT("sentinel") || Def.Id == TEXT("siren") || Def.Id == TEXT("bomber");
-			const bool bSupport = Def.Id == TEXT("healer") || Def.Id == TEXT("shielder") ||
-				Def.Id == TEXT("summoner") || Def.Id == TEXT("weaver");
+			const bool bRanged = WS2ArenaEvents::IsRangedEnemy(Def.Id);
+			const bool bSupport = WS2ArenaEvents::IsSupportEnemy(Def.Id);
 			if (bRanged) ++Ranged; else if (bSupport) ++Support; else ++Melee;
 		}
 		TArray<FString> TypeTexts;
@@ -503,16 +571,28 @@ void UWS2WaveDirector::SpawnArenaBoss(int32 BossOrdinal)
 		Wave, *Boss.Name, Pos.X, Pos.Y, UseScale, PartySize, BossDamageScaleWithParty, EffectiveArmor, Boss.Hp * UseScale, WS2::WaveCadence::BossSlotHealthTarget(Wave));
 }
 
-int32 UWS2WaveDirector::PickEnemyDefIndex()
+int32 UWS2WaveDirector::PickEnemyDefIndex(bool bClassPick)
 {
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
+	const bool bFilterClass = bClassPick && ActiveWavePattern != WS2ArenaEvents::EWavePattern::Mixed;
 	float TotalWeight = 0.f;
 	for (const WS2::FEnemyDef& Enemy : Db.Enemies)
 	{
-		if ((bAllTypes || Enemy.MinWave <= Wave) && !Enemy.Id.Contains(TEXT("shardling")))
+		if ((!bAllTypes && Enemy.MinWave > Wave) || Enemy.Id.Contains(TEXT("shardling")))
 		{
-			TotalWeight += FMath::Max(0.1f, Enemy.Weight) * WS2ArenaEvents::PatternWeightMultiplier(ActiveWavePattern, Enemy.Id);
+			continue;
 		}
+		if (bFilterClass && !WS2ArenaEvents::IsPatternClassEnemy(ActiveWavePattern, Enemy.Id))
+		{
+			continue;
+		}
+		TotalWeight += FMath::Max(0.1f, Enemy.Weight);
+	}
+	if (TotalWeight <= 0.f && bFilterClass)
+	{
+		// Defensive fallback: the availability mask only enables a pattern when
+		// the required number of types of its class is unlocked.
+		return PickEnemyDefIndex(false);
 	}
 	if (TotalWeight <= 0.f)
 	{
@@ -527,7 +607,11 @@ int32 UWS2WaveDirector::PickEnemyDefIndex()
 		{
 			continue;
 		}
-		Roll -= FMath::Max(0.1f, Enemy.Weight) * WS2ArenaEvents::PatternWeightMultiplier(ActiveWavePattern, Enemy.Id);
+		if (bFilterClass && !WS2ArenaEvents::IsPatternClassEnemy(ActiveWavePattern, Enemy.Id))
+		{
+			continue;
+		}
+		Roll -= FMath::Max(0.1f, Enemy.Weight);
 		if (Roll <= 0.f)
 		{
 			return Index;
@@ -550,15 +634,30 @@ void UWS2WaveDirector::BuildSpawnQueue()
 		return;
 	}
 	Queue.Reserve(Count);
+	const int32 PatternShare = WS2ArenaEvents::PatternSharePermilleForWave(ActiveWavePattern, Wave);
+	const bool bPatternClass = PatternShare > 0
+		&& WS2ArenaEvents::IsPatternAvailable(ActiveWavePattern, ActivePatternMask);
+	int32 PatternClassEntries = 0;
+	int32 PatternEntries = 0;
 	for (int32 i = 0; i < Count; ++i)
 	{
-		const int32 DefIndex = PickEnemyDefIndex();
+		// Class-share quota on queued arrivals (pack aware, counted on the real
+		// queue). Below the target the next pick comes from the pattern class;
+		// otherwise the full pool is used so the rest of the roster stays in
+		// the wave. Mixed keeps the untouched base weight pick.
+		const bool bClassPick = bPatternClass && PatternClassEntries * 1000 < PatternShare * PatternEntries;
+		const int32 DefIndex = PickEnemyDefIndex(bClassPick);
 		if (DefIndex != INDEX_NONE)
 		{
 			const WS2::FEnemyDef& Def = WS2::FDatabase::Get().EnemyByIndex(DefIndex);
 			// Pack size is authored in enemies.json (FEnemyDef::Pack); no enemy id
 			// is special-cased here, so every data value is the one that spawns.
 			const int32 PackSize = FMath::Max(1, Def.Pack);
+			if (bPatternClass && WS2ArenaEvents::IsPatternClassEnemy(ActiveWavePattern, Def.Id))
+			{
+				PatternClassEntries += PackSize;
+			}
+			PatternEntries += PackSize;
 			for (int32 p = 0; p < PackSize; ++p)
 			{
 				Queue.Add(DefIndex);

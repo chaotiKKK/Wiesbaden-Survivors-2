@@ -1,0 +1,47 @@
+Build-Info Layout-Fix-APK (Poco F7 Pro, 22. Dezember 2026)
+==========================================================
+
+APK: C:/WS2-Android-1.1.54-layoutfix-20261222/WiesbadenSurvivors2-Android-arm64.apk
+Groesse: 262242935 Bytes
+SHA-256: 59a5e33fcf859c13de1557a142bae7e08b9812510581b738040768c27bd6da2d
+Version: 1.1.54 / VersionCode 71 / arm64 / ETC2 / Shipping / Engine 5.9.0
+Paket: de.wiesbadensurvivors.ws2
+Zeitstempel: 22.12.2026 23:03
+
+Build-Auftrag:
+  PYTHONUTF8=1 py -3 Tools/package_android.py --out "C:/WS2-Android-1.1.54-layoutfix-20261222"
+    --ue-root "D:/Epic-Unreal/UE_5.9"
+    --java "C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot"
+Log: D:/WS2-FamilyFriendsBeta-1.1.23/Build/layoutfix_android_package_20261222.log
+  PACKAGE_EXIT=0
+  BuildCookRun time: 221.26 s
+  Android package verified: C:\WS2-Android-1.1.54-layoutfix-20261222\WiesbadenSurvivors2-Android-arm64.apk
+Fingerprint (android-build-fingerprint.json):
+  version=1.1.54, version_code=71, architecture=arm64, texture_format=ETC2,
+  configuration=Shipping, engine_version=5.9.0,
+  code_sha256=5ed1d970ad8236556659be31c71e60f85b78e281f387d2d38f23e75a21070818,
+  content_sha256=3a167c89724490013c037b4c158bdfaa97f7edf47b6a3bc198d4365dcfc21149,
+  binary_sha256=92a403e600185143e48c490d233eaa23878139f6226a33eee4e1f75a8b1bad17
+
+Vorgaenger (nicht verwendet): C:/WS2-Android-1.1.54-mobilefix4/...apk,
+262074559 Bytes, SHA-256 b8f0e529f383b6f603ba2192af783a58060f8e3b1fcc47cb72ac6035057859d0,
+21.12.2026 15:19, ohne Commit 95583a5 und ohne den Arbeitsstand vom 22.12.
+
+Baufixes im Quellcode (nur fuer den Shipping-Compile):
+- Source/WS2UI/Private/WS2Hud.cpp: #if !UE_BUILD_SHIPPING vor
+  SWS2Hud::IsPrimaryUpgradeBadgeVisible() bis nach
+  SWS2Hud::GetResultSummaryDisplayTextForTest() (Header WS2Hud.h bereits geguardet).
+- Source/WS2Core/Private/WS2UpgradeFeel.cpp: static_assert fuer
+  ReduceFlashPulseScale; Fallback-Pruefung mit lokaler Kopie FallbackCheck.
+
+Installation auf dem Geraet:
+  adb -s f030379a install -r ...apk  ->  Success
+  installiertes base.apk: 262242935 Bytes (= neues APK), lastUpdateTime=2026-12-22 23:03:59
+  Daten erhalten: GameUserSettings.ini bytegleich, Spielstaende (WS2Profile.sav,
+  WS2SoloRun.sav u. a.) unveraendert, direkt nach der Installation keine
+  UECommandLine.txt im App-Ordner.
+
+Netzwerk-Grenze: Der Windows-Shipping-Build 1.1.54 aus Dist (20.12.2026) hat
+gegenueber diesem Build geaenderte Replikationsklassen und wird beim LAN-
+Beitritt sofort nach dem Login getrennt (siehe INDEX.md, Lauf L1). Fuer den
+Koop-Nachweis lief daher der Editor--game-Client aus demselben Quellstand.

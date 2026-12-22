@@ -107,7 +107,7 @@ bool WS2Haptics::ShouldFire(EEvent Event, bool bEnabled, bool bPaused, double No
 	// A fresh process (or a test reset) starts far in the past. Regular events
 	// share one gap so a burst cannot turn into a steady buzz. The two rare
 	// flow milestones stay audible even when a Bresche pulse just fired.
-	const bool bPriority = Event == EEvent::FlowReady || Event == EEvent::ZugabeSpent;
+	const bool bPriority = Event == EEvent::FlowReady || Event == EEvent::ZugabeSpent || Event == EEvent::Fusion;
 	if (!bPriority && LastFireAt >= 0.0 && NowSeconds - LastFireAt + 1e-6 < MinIntervalSeconds)
 	{
 		return false;
@@ -126,6 +126,8 @@ int32 WS2Haptics::DurationMs(EEvent Event)
 	case EEvent::FlowReady: return 60;
 	case EEvent::ZugabeSpent: return 50;
 	case EEvent::BrescheBreak: return 45;
+	case EEvent::WeaponUpgrade: return 45;
+	case EEvent::Fusion: return 70;
 	default: return 35;
 	}
 }
@@ -141,6 +143,8 @@ const TCHAR* WS2Haptics::EventName(EEvent Event)
 	case EEvent::FlowReady: return TEXT("flow_ready");
 	case EEvent::ZugabeSpent: return TEXT("zugabe_spent");
 	case EEvent::BrescheBreak: return TEXT("bresche_break");
+	case EEvent::WeaponUpgrade: return TEXT("weapon_upgrade");
+	case EEvent::Fusion: return TEXT("fusion");
 	default: return TEXT("unknown");
 	}
 }

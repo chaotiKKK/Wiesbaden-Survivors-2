@@ -48,6 +48,34 @@ bool FWS2ShopGuideTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Fusion overview counts open recipes"), Overview.Contains(TEXT("1 offen")));
 	TestTrue(TEXT("Fusion overview is empty when fusion is off"), FusionOverview(Recipes, false).IsEmpty());
 
+	FWS2FusionRecipeView Nearly;
+	Nearly.Id = TEXT("dampfstoss");
+	Nearly.Name = TEXT("Dampfstoss");
+	Nearly.BaseId = TEXT("loeschwasser");
+	Nearly.Requires = { TEXT("giftblick") };
+	Nearly.Progress = 1;
+	Nearly.Total = 2;
+	Nearly.bHasBase = true;
+	Nearly.bNearlyReady = true;
+	Nearly.Status = TEXT("GLEICH SO WEIT");
+	Nearly.Missing = TEXT("Giftblick");
+	TArray<FWS2FusionRecipeView> NearlyRecipes = { Nearly };
+	TArray<FWS2ShopWeaponSlot> NearSlots;
+	FWS2ShopWeaponSlot NearSlot;
+	NearSlot.WeaponId = TEXT("loeschwasser");
+	NearSlots.Add(NearSlot);
+	const FString NearlyOverview = FusionOverview(NearlyRecipes, true);
+	TestTrue(TEXT("Fusion overview counts the nearly ready state"),
+		NearlyOverview.Contains(TEXT("1 gleich so weit")) && NearlyOverview.Contains(TEXT("0 angefangen")));
+	TestEqual(TEXT("Nearly ready base is tagged as one step away"),
+		FusionOfferHint(TEXT("loeschwasser"), NearlyRecipes, NearSlots, true),
+		FString(TEXT("FUSION GLEICH SO WEIT · Dampfstoss")));
+	TestEqual(TEXT("Missing partner is tagged as one step away"),
+		FusionOfferHint(TEXT("giftblick"), NearlyRecipes, NearSlots, true),
+		FString(TEXT("FUSION GLEICH SO WEIT · Dampfstoss")));
+	TestEqual(TEXT("Unrelated offer stays untagged while nearly ready"),
+		FusionOfferHint(TEXT("schrotflinte"), NearlyRecipes, NearSlots, true), FString());
+
 	TArray<FWS2ShopWeaponSlot> Slots;
 	FWS2ShopWeaponSlot Base;
 	Base.WeaponId = TEXT("giftblick");

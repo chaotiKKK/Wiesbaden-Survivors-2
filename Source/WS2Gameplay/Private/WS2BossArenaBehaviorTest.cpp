@@ -13,7 +13,7 @@
 
 namespace
 {
-	bool Nearly(float A, float B, float Tolerance = 0.05f)
+	bool BossArenaNearly(float A, float B, float Tolerance = 0.05f)
 	{
 		return FMath::Abs(A - B) <= Tolerance;
 	}
@@ -187,11 +187,11 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 		const float Before = Player->Hp;
 		Crowd->UpdateBossArena(0.5f);
 		TestTrue(TEXT("burn deals 1.7 damage per second to a living player"),
-			Nearly(Before - Player->Hp, 1.7f * 0.5f, 0.02f));
+			BossArenaNearly(Before - Player->Hp, 1.7f * 0.5f, 0.02f));
 		Player->bDown = true;
 		Player->Hp = 900.f;
 		Crowd->UpdateBossArena(0.5f);
-		TestTrue(TEXT("downed player takes no burn damage"), Nearly(Player->Hp, 900.f, 0.001f));
+		TestTrue(TEXT("downed player takes no burn damage"), BossArenaNearly(Player->Hp, 900.f, 0.001f));
 	}
 
 	// Pull: 82 units per second toward the boss, stopping inside the 90-unit core.
@@ -209,14 +209,14 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 		Crowd->UpdateBossArena(1.0f);
 		const FVector2D PullAfter = Player->GetArenaPos();
 		TestTrue(TEXT("pull moves a distant player 82 units toward the boss"),
-			Nearly(static_cast<float>(FVector2D::Distance(PullStart, PullAfter)), 82.f, 0.1f) &&
-			Nearly(PullAfter.X - PullStart.X, -82.f, 0.1f) &&
-			Nearly(PullAfter.Y, PullStart.Y, 0.1f));
+			BossArenaNearly(static_cast<float>(FVector2D::Distance(PullStart, PullAfter)), 82.f, 0.1f) &&
+			BossArenaNearly(PullAfter.X - PullStart.X, -82.f, 0.1f) &&
+			BossArenaNearly(PullAfter.Y, PullStart.Y, 0.1f));
 		const FVector2D CorePos = Center + FVector2D(80.f, 0.f);
 		PlacePlayerInArena(CorePos);
 		Crowd->UpdateBossArena(1.0f);
 		TestTrue(TEXT("pull leaves a player inside the 90-unit core in place"),
-			Nearly(static_cast<float>(FVector2D::Distance(CorePos, Player->GetArenaPos())), 0.f, 0.01f));
+			BossArenaNearly(static_cast<float>(FVector2D::Distance(CorePos, Player->GetArenaPos())), 0.f, 0.01f));
 	}
 
 	// Slow: adds move 1.12x faster, and the player moves 0.80x while a boss lives.
@@ -259,7 +259,7 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 			const float SlowedAddStep = MeasureAddStep();
 			TestTrue(TEXT("adds move at their base speed before slow"), BaseStep > 5.f);
 			TestTrue(TEXT("slow makes adds 1.12x faster"),
-				Nearly(SlowedAddStep / FMath::Max(BaseStep, 0.01f), 1.12f, 0.03f));
+				BossArenaNearly(SlowedAddStep / FMath::Max(BaseStep, 0.01f), 1.12f, 0.03f));
 		}
 	}
 	const auto MeasurePlayerStep = [&]() -> float
@@ -276,11 +276,11 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 	const float SlowedStep = MeasurePlayerStep();
 	TestTrue(TEXT("free player step is measurable"), FreeStep > 10.f);
 	TestTrue(TEXT("slow reduces player movement to 0.80x"),
-		Nearly(SlowedStep / FMath::Max(FreeStep, 0.01f), 0.80f, 0.02f));
+		BossArenaNearly(SlowedStep / FMath::Max(FreeStep, 0.01f), 0.80f, 0.02f));
 	Net->bBossAlive = false;
 	const float NoBossStep = MeasurePlayerStep();
 	TestTrue(TEXT("slow applies only while a boss is alive"),
-		Nearly(NoBossStep / FMath::Max(FreeStep, 0.01f), 1.0f, 0.01f));
+		BossArenaNearly(NoBossStep / FMath::Max(FreeStep, 0.01f), 1.0f, 0.01f));
 
 	// Overdrive: 0.78x cooldown, 1.14x shot speed and 1.10x shot damage.
 	Crowd->ResetForRun();
@@ -320,11 +320,11 @@ bool FWS2BossArenaStatesTest::RunTest(const FString& Parameters)
 			}
 			const AWS2Crowd::FEnemyShot& Fired = Crowd->EnemyProjectiles[BeforeShots];
 			TestTrue(*FString::Printf(TEXT("phase %d shot speed matches %.2fx"), PhaseIndex + 1, SpeedScale),
-				Nearly(static_cast<float>(Fired.Vel.Size()), PlannedSpeed * SpeedScale, 0.05f));
+				BossArenaNearly(static_cast<float>(Fired.Vel.Size()), PlannedSpeed * SpeedScale, 0.05f));
 			TestTrue(*FString::Printf(TEXT("phase %d shot damage matches %.2fx"), PhaseIndex + 1, DamageScale),
-				Nearly(Fired.Damage, PlannedDamage * DamageScale, 0.02f));
+				BossArenaNearly(Fired.Damage, PlannedDamage * DamageScale, 0.02f));
 			TestTrue(*FString::Printf(TEXT("phase %d boss cooldown matches %.2fx"), PhaseIndex + 1, CadenceScale),
-				Nearly(Enemy.FireTimer, ExpectedTimer, 0.01f));
+				BossArenaNearly(Enemy.FireTimer, ExpectedTimer, 0.01f));
 		};
 		CaptureAndResolve(0, 1.f, 1.f, 1.f);
 
@@ -421,7 +421,7 @@ bool FWS2BossAddAITest::RunTest(const FString& Parameters)
 			const float Speed = Crowd->Enemies[Slot].Speed;
 			const FVector2D Delta = StepAdd(Slot, Start);
 			TestTrue(TEXT("plain add chases the player at base speed"),
-				Nearly(static_cast<float>(Delta.Size()), Speed * Dt, 0.1f) &&
+				BossArenaNearly(static_cast<float>(Delta.Size()), Speed * Dt, 0.1f) &&
 				Delta.GetSafeNormal().Equals(FVector2D(1.f, 0.f), 0.01f));
 		}
 	}
@@ -441,7 +441,7 @@ bool FWS2BossAddAITest::RunTest(const FString& Parameters)
 			const FVector2D ExpectedDir = (Tangent * Side + Chase * Radial).GetSafeNormal();
 			const FVector2D Delta = StepAdd(Slot, Start);
 			TestTrue(TEXT("flanker follows its lateral orbit vector"),
-				Nearly(static_cast<float>(FVector2D::Distance(Delta, ExpectedDir * Speed * 1.18f * Dt)), 0.f, 0.05f));
+				BossArenaNearly(static_cast<float>(FVector2D::Distance(Delta, ExpectedDir * Speed * 1.18f * Dt)), 0.f, 0.05f));
 			TestTrue(TEXT("flanker moves sideways rather than straight at the player"),
 				Delta.GetSafeNormal().Y * Side > 0.8f && FMath::Abs(Delta.Y) > FMath::Abs(Delta.X));
 		}
@@ -462,7 +462,7 @@ bool FWS2BossAddAITest::RunTest(const FString& Parameters)
 			const FVector2D ExpectedDir = (Tangent * Side * 1.15f + Chase * Radial).GetSafeNormal();
 			const FVector2D Delta = StepAdd(Slot, Start);
 			TestTrue(TEXT("orbiter follows its orbit vector"),
-				Nearly(static_cast<float>(FVector2D::Distance(Delta, ExpectedDir * Speed * 1.04f * Dt)), 0.f, 0.05f));
+				BossArenaNearly(static_cast<float>(FVector2D::Distance(Delta, ExpectedDir * Speed * 1.04f * Dt)), 0.f, 0.05f));
 			TestTrue(TEXT("orbiter circles the player instead of charging"),
 				Delta.GetSafeNormal().Y * Side > 0.8f && FMath::Abs(Delta.Y) > FMath::Abs(Delta.X));
 		}
@@ -478,7 +478,7 @@ bool FWS2BossAddAITest::RunTest(const FString& Parameters)
 			const float Speed = Crowd->Enemies[Slot].Speed;
 			const FVector2D Delta = StepAdd(Slot, Start);
 			TestTrue(TEXT("bomber rushes the player at 1.32x speed"),
-				Nearly(static_cast<float>(Delta.Size()), Speed * 1.32f * Dt, 0.1f) &&
+				BossArenaNearly(static_cast<float>(Delta.Size()), Speed * 1.32f * Dt, 0.1f) &&
 				Delta.GetSafeNormal().Equals(FVector2D(1.f, 0.f), 0.01f));
 		}
 	}
@@ -503,7 +503,7 @@ bool FWS2BossAddAITest::RunTest(const FString& Parameters)
 				const FVector2D ExpectedDir = (GuardPoint - GuardStart).GetSafeNormal();
 				const FVector2D Delta = StepAdd(GuardSlot, GuardStart);
 				TestTrue(TEXT("guardian moves toward its guard point at 1.02x speed"),
-					Nearly(static_cast<float>(FVector2D::Distance(Delta, ExpectedDir * Speed * 1.02f * Dt)), 0.f, 0.05f));
+					BossArenaNearly(static_cast<float>(FVector2D::Distance(Delta, ExpectedDir * Speed * 1.02f * Dt)), 0.f, 0.05f));
 				for (int32 Tick = 0; Tick < 60; ++Tick)
 				{
 					Crowd->UpdateEnemies(0.05f);
@@ -600,9 +600,9 @@ bool FWS2BossGuardianAuraTest::RunTest(const FString& Parameters)
 	ResetHealth(EdgeSlot, 1000.f);
 	ResetHealth(FarSlot, 1000.f);
 	ResetHealth(BossSlot, BossHp);
-	TestTrue(TEXT("near add takes full damage without a guardian"), Nearly(DealDamage(NearSlot), 100.f));
-	TestTrue(TEXT("far add takes full damage without a guardian"), Nearly(DealDamage(FarSlot), 100.f));
-	TestTrue(TEXT("boss takes full damage without a guardian"), Nearly(DealDamage(BossSlot), 100.f));
+	TestTrue(TEXT("near add takes full damage without a guardian"), BossArenaNearly(DealDamage(NearSlot), 100.f));
+	TestTrue(TEXT("far add takes full damage without a guardian"), BossArenaNearly(DealDamage(FarSlot), 100.f));
+	TestTrue(TEXT("boss takes full damage without a guardian"), BossArenaNearly(DealDamage(BossSlot), 100.f));
 
 	const int32 GuardianSlot = Crowd->SpawnEnemy(*Swarm, Center + FVector2D(80.f, 0.f), false, true);
 	if (!TestTrue(TEXT("guardian add spawned"), Crowd->Enemies.IsValidIndex(GuardianSlot)))
@@ -618,18 +618,18 @@ bool FWS2BossGuardianAuraTest::RunTest(const FString& Parameters)
 	ResetHealth(FarSlot, 1000.f);
 	ResetHealth(BossSlot, BossHp);
 	ResetHealth(GuardianSlot, 1000.f);
-	TestTrue(TEXT("guardian shields a nearby add to 0.78x damage"), Nearly(DealDamage(NearSlot), 78.f));
-	TestTrue(TEXT("guardian aura covers targets up to 360 units"), Nearly(DealDamage(EdgeSlot), 78.f));
-	TestTrue(TEXT("guardian aura stops beyond 360 units"), Nearly(DealDamage(FarSlot), 100.f));
-	TestTrue(TEXT("guardian shields the boss to 0.78x damage"), Nearly(DealDamage(BossSlot), 78.f));
-	TestTrue(TEXT("guardian does not shield itself"), Nearly(DealDamage(GuardianSlot), 100.f));
+	TestTrue(TEXT("guardian shields a nearby add to 0.78x damage"), BossArenaNearly(DealDamage(NearSlot), 78.f));
+	TestTrue(TEXT("guardian aura covers targets up to 360 units"), BossArenaNearly(DealDamage(EdgeSlot), 78.f));
+	TestTrue(TEXT("guardian aura stops beyond 360 units"), BossArenaNearly(DealDamage(FarSlot), 100.f));
+	TestTrue(TEXT("guardian shields the boss to 0.78x damage"), BossArenaNearly(DealDamage(BossSlot), 78.f));
+	TestTrue(TEXT("guardian does not shield itself"), BossArenaNearly(DealDamage(GuardianSlot), 100.f));
 
 	Crowd->Enemies[GuardianSlot].bAlive = false;
 	Crowd->Enemies[GuardianSlot].Hp = 0.f;
 	ResetHealth(NearSlot, 1000.f);
 	ResetHealth(BossSlot, BossHp);
-	TestTrue(TEXT("near add loses guardian protection after the guardian dies"), Nearly(DealDamage(NearSlot), 100.f));
-	TestTrue(TEXT("boss loses guardian protection after the guardian dies"), Nearly(DealDamage(BossSlot), 100.f));
+	TestTrue(TEXT("near add loses guardian protection after the guardian dies"), BossArenaNearly(DealDamage(NearSlot), 100.f));
+	TestTrue(TEXT("boss loses guardian protection after the guardian dies"), BossArenaNearly(DealDamage(BossSlot), 100.f));
 
 	World->DestroyWorld(false);
 	return true;

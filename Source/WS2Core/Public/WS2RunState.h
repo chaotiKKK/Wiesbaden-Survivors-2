@@ -328,6 +328,14 @@ struct WS2CORE_API FWS2FusionRecipeView
 
 	UPROPERTY()
 	bool bActive = false;
+
+	/** The recipe base is owned, even when partners are still missing. */
+	UPROPERTY()
+	bool bHasBase = false;
+
+	/** Base owned and exactly one partner missing: the reward is one pick away. */
+	UPROPERTY()
+	bool bNearlyReady = false;
 };
 
 /** Authoritative shop card in the order offered to its buyer. */
@@ -350,6 +358,10 @@ struct WS2CORE_API FWS2ShopOffer
 
 	UPROPERTY()
 	float Amount = 0.f;
+
+	/** How often this stat was already picked when the card was drawn. */
+	UPROPERTY()
+	int32 PriorPicks = 0;
 
 	UPROPERTY()
 	int32 Tier = 0;
@@ -381,7 +393,8 @@ struct WS2CORE_API FWS2ShopOffer
 			&& Id.Equals(Other.Id, ESearchCase::CaseSensitive)
 			&& Label.Equals(Other.Label, ESearchCase::CaseSensitive)
 			&& Effect.Equals(Other.Effect, ESearchCase::CaseSensitive)
-			&& Amount == Other.Amount && Tier == Other.Tier && CurrentWeaponTier == Other.CurrentWeaponTier
+			&& Amount == Other.Amount && PriorPicks == Other.PriorPicks
+			&& Tier == Other.Tier && CurrentWeaponTier == Other.CurrentWeaponTier
 			&& Cost == Other.Cost && Revision == Other.Revision && bAvailable == Other.bAvailable
 			&& bSynergyWeapon == Other.bSynergyWeapon && bReserved == Other.bReserved
 			&& bAlreadyEquipped == Other.bAlreadyEquipped;
@@ -673,6 +686,8 @@ struct FWS2SecondaryWeaponHud
 	FString Name;
 	FName Id = NAME_None;
 	int32 Tier = INDEX_NONE;
+	FName FusionRecipeId = NAME_None;
+	FString FusionName;
 	float CooldownLeft = 0.f;
 	float CooldownLength = 0.f;
 	bool bReady = false;
@@ -703,6 +718,21 @@ struct FWS2BuildBarHud
 	{
 		return !SynergyState.IsEmpty() || Buffs.Num() > 0;
 	}
+};
+
+/** One player row of the co-op party panel. */
+struct FWS2PartyRow
+{
+	int32 Slot = 0;
+	FString HeroName;
+	FString PlayerName;
+	float Hp = 100.f;
+	float MaxHp = 100.f;
+	bool bDown = false;
+	float ReviveSecondsLeft = 0.f;
+	bool bShopDone = false;
+	bool bZugabeReady = false;
+	bool bLocal = false;
 };
 
 /** Snapshot both the simulation and the Slate HUD read from. */
@@ -753,13 +783,22 @@ struct FWS2RunState
 	float MinFps = 999.f;
 
 	FString ArenaName = TEXT("KURPARK");
+	/** Arena atmosphere identity for the wave card and the run-start card. */
+	FString ArenaMoodLabel;
+	FString ArenaMoodTagline;
+	FLinearColor ArenaMoodColor = FLinearColor::White;
+	float ArenaIntroTime = 0.f;
+	float ArenaIntroDuration = 0.f;
 	FString WeaponName = TEXT("Dienstpistole");
+	int32 PrimaryWeaponTier = INDEX_NONE;
+	FString PrimaryFusionName;
 	FName PresentedWeaponId = NAME_None;
 	int32 DartRounds = INDEX_NONE;
 	float DartReloadLeft = 0.f;
 	FString SecondaryWeaponName;
 	FName SecondaryWeaponId = NAME_None;
 	int32 SecondaryWeaponTier = INDEX_NONE;
+	FString SecondaryFusionName;
 	float SecondaryCooldownLeft = 0.f;
 	float SecondaryCooldownLength = 0.f;
 	bool bSecondaryWeaponReady = false;
@@ -775,6 +814,9 @@ struct FWS2RunState
 
 	// Shop / level-up flow -------------------------------------------------
 	bool bShopOpen = false;
+	// Presentation state: the optional close third-person lens hides the
+	// wave-1 tutorial card because it would cover the hero's head.
+	bool bThirdPersonCamera = false;
 	bool bWeaponFusionEnabled = false;
 	bool bLevelUp = false;
 	bool bCanSkipShop = false;
@@ -790,7 +832,14 @@ struct FWS2RunState
 	// Stage one feel: flow, preview, contracts, bounty, death coach, build bar.
 	int32 FlowStage = 0;
 	float FlowProgress = 0.f;
+	int32 FlowChainKills = 0;
 	bool bFlowZugabeReady = false;
+	/** Short local callout on a Flow stage-up; filled per frame by the controller. */
+	FString FlowCalloutText;
+	FString FlowCalloutSubline;
+	FLinearColor FlowCalloutColor = FLinearColor::White;
+	float FlowCalloutTime = 0.f;
+	float FlowCalloutDuration = 0.f;
 	bool bWavePreviewValid = false;
 	int32 PreviewWave = 0;
 	bool bPreviewBossWave = false;
@@ -818,12 +867,21 @@ struct FWS2RunState
 	int32 GetShopRerollCost() const { return ShopRerollCost(Wave, ShopRerolls); }
 	FString Toast = TEXT("");
 	float ToastTime = 0.f;
+	// Short upgrade/fusion callout with its own accent, pips and timer.
+	FString UpgradeBannerText;
+	FString UpgradeBannerSubline;
+	FLinearColor UpgradeBannerColor = FLinearColor::White;
+	int32 UpgradeBannerPips = 0;
+	float UpgradeBannerTime = 0.f;
+	float UpgradeBannerDuration = 0.f;
 
 	// Boss framing: bBossAlive means a named boss lives; bEliteAlive means the
 	// slice elite (elite/juggernaut) lives. They never share one flag.
 	bool bEliteAlive = false;
 	bool bBossWasAlive = false;
 	FString BossName = TEXT("");
+	/** Own boss signature name (arrival/movement motif) for the HUD. */
+	FString BossSignatureName = TEXT("");
 	float BossHpPct = 0.f;
 	int32 BossPhase = 0;
 	FString BossTask = TEXT("");
@@ -846,13 +904,37 @@ struct FWS2RunState
 
 	// Co-op roster, already formatted by the replicated game state.
 	TArray<FString> PartyLines;
+	/** Structured party rows for the co-op panel and the shop waiting line. */
+	TArray<FWS2PartyRow> PartyRows;
+	// Active co-op signal: replicated raw fields and derived presentation text.
+	int32 CoopSignalKind = INDEX_NONE;
+	int32 CoopSignalSlot = INDEX_NONE;
+	FString CoopSignalSubject;
+	FString CoopSignalDetail;
+	float CoopSignalTime = 0.f;
+	float CoopSignalDuration = 0.f;
+	FString CoopSignalText;
+	FString CoopSignalSubline;
+	FLinearColor CoopSignalColor = FLinearColor::White;
+	bool bCoopSignalSelf = false;
 	FString MetaText;
 
 	// Optionaler Kampfbericht der letzten abgeschlossenen Welle.
 	FWS2WaveCombatReport CombatReport;
 
+	// Run progress: cleared waves, goal and completion summary.
+	int32 WavesCleared = 0;
+	int32 WaveTarget = 0;
+	int32 RunBestWaveBefore = 0;
+	int32 RunSummaryXpGain = 0;
+	int32 RunSummaryMedal = 0;
+	bool bRunSummaryNewBest = false;
+	bool bRunSummaryProfileApplied = false;
+	FString RunUnlockedArenas;
+
 	// Ergebnisbild: Fortschritt zum naechsten Ziel und beste Waffe der Runde.
 	int32 ProfileLevel = 1;
+	int32 ProfileLevelBefore = 1;
 	int32 BestWave = 0;
 	FString NextArenaName;
 	int32 NextArenaLevel = 0;

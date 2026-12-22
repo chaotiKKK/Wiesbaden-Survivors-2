@@ -1,5 +1,11 @@
 # Fernkampf-Messung und Brandmauer-Banner – 19. Dezember 2026
 
+Nachtrag 22.12.2026: Die hier dokumentierte `only_bulwark`-Niederlage in
+Welle 5 ist ein historischer Stand vor der Wellenmuster-Endregel. Unter der
+Endregel gewinnt `petra_only_bulwark` W20; den messbaren Bulwark-Effekt
+belegt jetzt `Build/pattern_proof/final_matrix/EVIDENCE.txt` (siehe
+`Docs/Remaining-Points-20261218.md`, Abschluss 22.12.2026).
+
 Stand: Arbeitsbaum auf `HEAD 026c015` (1.1.49). Es wurde nichts committet oder
 gepusht, fremde uncommittete Änderungen blieben unangetastet. Die
 Fernkampf-Messung lief auf dem Editor-Build, der nach der

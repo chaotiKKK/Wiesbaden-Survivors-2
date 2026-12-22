@@ -168,7 +168,8 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 		const float HeightShare = Snapshot.Shop.H / FMath::Max(1.f, ViewH);
 		// Tight bands around the measured 1600x720 phone proof (tolerance <= 0.5 % width,
 		// <= 0.3 % panel height per state). The bands catch any scale drift instead of
-		// accepting a 30-45 % box: waiting 0.316, levelup 0.479, merchant 0.960, fusion 0.960.
+		// accepting a 30-45 % box: waiting 0.316, levelup 0.535 (three guide tag
+		// lines), merchant 0.960, fusion 0.960.
 		// At 135 % text the whole shop scales down uniformly to stay inside 96 % height,
 		// so only the large-text proof relaxes the width band; texts/cards/buttons are
 		// still checked with the same strict fit rules below.
@@ -201,7 +202,7 @@ void WS2HudLayout::CheckMobileStateSnapshot(const FMobileStateSnapshot& Snapshot
 			float MinHeight = 0.957f;
 			float MaxHeight = 0.963f;
 			if (bWaiting) { MinHeight = 0.313f; MaxHeight = 0.319f; }
-			else if (bLevelUp) { MinHeight = 0.476f; MaxHeight = 0.482f; }
+			else if (bLevelUp) { MinHeight = 0.531f; MaxHeight = 0.539f; }
 			else if (Snapshot.State == TEXT("fusion")) { MinHeight = 0.957f; MaxHeight = 0.963f; }
 			if (HeightShare < MinHeight)
 			{

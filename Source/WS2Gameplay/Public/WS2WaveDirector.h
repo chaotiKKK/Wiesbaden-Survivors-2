@@ -104,7 +104,7 @@ private:
 	/** Alive cap for the current wave: the plan plus headroom, at least 320. */
 	int32 WaveAliveCap() const;
 	void BuildSpawnQueue();
-	int32 PickEnemyDefIndex();
+	int32 PickEnemyDefIndex(bool bClassPick);
 	void SpawnRoster();
 	void SpawnArenaBoss(int32 BossOrdinal);
 	bool TryChooseInnenstadtBossEntry(const AWS2Arena& Arena, const AWS2Crowd& Crowd, float Radius,
@@ -191,6 +191,7 @@ private:
 	float ThreatSpeedMul = 1.f;
 	WS2ArenaEvents::EWaveEvent ActiveWaveEvent = WS2ArenaEvents::EWaveEvent::None;
 	WS2ArenaEvents::EWavePattern ActiveWavePattern = WS2ArenaEvents::EWavePattern::Mixed;
+	uint32 ActivePatternMask = 0;
 	TArray<int32> BossDefIndices;
 	TArray<int32> Queue;
 	TArray<FSpawnEntry, TInlineAllocator<5>> PendingSpawns;
