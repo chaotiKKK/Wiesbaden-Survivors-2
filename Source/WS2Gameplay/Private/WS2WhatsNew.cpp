@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.55"),
+			{
+				TEXT("Sechs Ausbaupunkte: Gefahrensprache (jede Angriffsart kündigt sich mit eigener Form, Klang und Randpfeil an), Boss-Signaturen für alle acht Bosse, fühlbare Fusionen und Waffenstufen, Koop-Signale, Arena-Atmosphäre, Rundenfortschritt und Flow-Spielgefühl."),
+				TEXT("Mobil-Feinschliff: Die Rezeptzeile passt bei 135 % Schrift, Fertig liegt im Koop-Shop frei neben dem Chat, Kopfgeld, Elite-Leiste und Schadenszahlen überlagern sich nicht mehr und die Lobby zeigt Wörter statt Ersatzglyphen."),
+				TEXT("Kleinere Android-APK: 31 Texturen auf 1024 Pixel und Musik in BINKA 40 senken den Download um rund 61 MB. Die Balance bleibt gegenüber 1.1.54 unverändert; die Kampagnen- und Boss-Nachweise decken alle 20 Wellen ab."),
+				TEXT("Android: Versionscode 72; das Update von 1.1.54 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.54"),
 			{
 				TEXT("Update-Speicher: Vor dem Herunterladen prüft das Spiel den freien Speicherplatz und nennt bei zu wenig Platz die benötigte und die verfügbare Größe. Alte Teil-Dateien anderer Pakete werden vorher entfernt; ein eigenes unterbrochenes Paket bleibt für die Fortsetzung erhalten."),

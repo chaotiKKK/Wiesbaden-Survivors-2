@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Android ARM64 acceptance check for the published 1.1.54 APK.
+"""Android ARM64 acceptance check for the published 1.1.55 APK.
 
 This check is the physical-device acceptance gate. It does not install or build
 anything, but it clears logcat, launches the installed app and observes it.
@@ -41,8 +41,8 @@ ABI = "arm64-v8a"
 PACKAGE = "de.wiesbadensurvivors.ws2"
 SPLASH_ACTIVITY = "com.epicgames.unreal.SplashActivity"
 GAME_ACTIVITY = "com.epicgames.unreal.GameActivity"
-DEFAULT_VERSION = "1.1.54"
-DEFAULT_VERSION_CODE = "71"
+DEFAULT_VERSION = "1.1.55"
+DEFAULT_VERSION_CODE = "72"
 DEFAULT_APK = Path("Dist") / f"WiesbadenSurvivors2-{DEFAULT_VERSION}-Android-arm64.apk"
 PERF_JSON_PATH = (
     "files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/WS2/Perf.json"
@@ -336,62 +336,82 @@ def find_crash_hits(log_text: str, package: str, pid: str | None) -> list[str]:
             seen.add(cleaned)
             hits.append(cleaned)
 
+    pkg = re.escape(package)
+    # Package names end at a char that cannot continue a Java package name. A
+    # plain word boundary would also accept "pkg.other" as "pkg".
+    pkg_end = rf"{pkg}(?![A-Za-z0-9_.])"
+
     # A bare "died" after the package name is not a crash: Xiaomi's SmartPower
     # logs process state transitions such as "<pkg>/10681(0): died->visible".
     # Only process death/crash statements count.
     direct_patterns = (
-        re.compile(rf"\bANR in\s+{re.escape(package)}\b"),
-        re.compile(rf"(?<![A-Za-z])Process:\s*{re.escape(package)}\b"),
-        re.compile(rf"Force finishing activity .*{re.escape(package)}"),
-        re.compile(rf"\bProcess\s+{re.escape(package)}\b.*\b(?:has died|died|crashed)\b", re.I),
-        re.compile(rf"{re.escape(package)}.*\b(?:has died|app crash|crash(?:ed)?)\b", re.I),
-        re.compile(rf"\bFATAL EXCEPTION\b.*{re.escape(package)}"),
+        re.compile(rf"\bANR in\s+{pkg_end}"),
+        re.compile(rf"(?<![A-Za-z0-9_])Process:\s*{pkg_end}"),
+        re.compile(rf"\bProcess\s+{pkg_end}.*\b(?:has died|died|crashed)\b", re.I),
+        re.compile(rf"{pkg_end}.*\b(?:has died|app crash|crash(?:ed)?)\b", re.I),
+        re.compile(rf"\bFATAL EXCEPTION\b.*{pkg_end}"),
     )
-    tombstone_marker = re.compile(rf">>>\s*{re.escape(package)}\s*<<<")
-    owner_process = re.compile(r"(?<![A-Za-z])Process:\s*([A-Za-z0-9_.]+)")
-    owner_anr = re.compile(r"\bANR in\s+([A-Za-z0-9_.]+)")
-    header_pattern = re.compile(
-        r"FATAL EXCEPTION|\bANR in\b|(?<![A-Za-z])Process:\s|Force finishing activity"
-    )
+    force_activity = re.compile(r"\bForce finishing activity\s+(\S+)")
+    force_owner = re.compile(rf"(?:^|[/=]){pkg_end}")
+    tombstone_marker = re.compile(rf">>>\s*{pkg}\s*<<<")
+    owner_process = re.compile(r"(?<![A-Za-z0-9_])Process:\s*([A-Za-z0-9_.]+)")
+    tombstone_pid = re.compile(r"\bpid:\s*(\d+)\b")
+    fatal_pid = re.compile(r"\bpid[:\s]+(\d+)\b")
+    stack_owned = re.compile(rf"(?m)^\s*(?:at\s+|Caused by:\s*){pkg}\.[A-Z]")
+    block_owned = re.compile(rf"(?<![A-Za-z0-9_.]){pkg}(?![A-Za-z0-9_.])")
+
     for index, line in enumerate(lines):
         if tombstone_marker.search(line):
             # Native crash tombstone: "pid: ..., >>> <pkg> <<<" plus the
-            # preceding "Fatal signal ..." line.
+            # preceding "Fatal signal ..." line of the same process.
             add(line)
-            for back in range(max(0, index - 12), index):
-                if "Fatal signal" in lines[back]:
-                    add(lines[back])
+            marker_pid = tombstone_pid.search(line)
+            for back in range(index - 1, max(-1, index - 33), -1):
+                candidate = lines[back]
+                if "Fatal signal" not in candidate:
+                    continue
+                fatal_match = fatal_pid.search(candidate)
+                if marker_pid is not None:
+                    if fatal_match is not None and fatal_match.group(1) != marker_pid.group(1):
+                        continue
+                elif fatal_match is not None and package not in candidate:
+                    # A pid-less marker cannot borrow an unrelated process signal.
+                    continue
+                add(candidate)
+                break
             continue
         if any(pattern.search(line) for pattern in direct_patterns):
             add(line)
             continue
-        # A crash header "Process: <pkg>" only counts with a word boundary in
-        # front; ActivityManager's "Slow operation ... startProcess:" warnings
-        # are not crash headers.
-        if not header_pattern.search(line):
-            continue
-        header_anr = owner_anr.search(line)
-        header_proc = owner_process.search(line)
-        if header_anr and header_anr.group(1) != package:
-            continue
-        if header_proc and header_proc.group(1) != package:
-            continue
-        start = max(0, index - 8)
-        end = min(len(lines), index + 25)
-        block_lines = lines[start:end]
-        owners = set()
-        for item in block_lines:
-            match = owner_process.search(item)
-            if match:
-                owners.add(match.group(1))
-        if owners:
-            # A crash block with an explicit "Process: <pkg>" belongs to that
-            # package only; another app's crash nearby is not ours.
-            if package in owners:
+        force = force_activity.search(line)
+        if force is not None:
+            # Match only the finished activity component, not a package that
+            # happens to appear later in the same log line.
+            if force_owner.search(force.group(1)):
                 add(line)
             continue
-        block = "\n".join(block_lines)
-        if package in block or (pid and f"PID: {pid}" in block):
+        if "FATAL EXCEPTION" not in line:
+            continue
+        # A Java crash header belongs to the "Process: <pkg>" line below it,
+        # up to the next crash header. Never borrow ownership from an unrelated
+        # process line in a wide log window.
+        owner = None
+        for follow in lines[index + 1:index + 9]:
+            if "FATAL EXCEPTION" in follow:
+                break
+            match = owner_process.search(follow)
+            if match:
+                owner = match.group(1)
+                break
+        if owner is not None:
+            if owner == package:
+                add(line)
+            continue
+        # Truncated crash dump without a Process line: only the header and its
+        # immediate stack lines may identify the app.
+        block = "\n".join(lines[index:index + 4])
+        pid_matches = bool(pid and re.search(rf"\bPID:\s*{re.escape(pid)}\b", block))
+        if block_owned.search(block) or stack_owned.search(block) or pid_matches:
             add(line)
     return hits[:25]
 

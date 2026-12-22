@@ -1,3 +1,378 @@
+## Nachtrag 23. Dezember 2026: MuzzleProof `fused-held` nachgeholt, zweiter Reset und Kaltstart
+
+Mit dem installierten Layout-Fix-APK (262.242.935 Bytes, SHA-256
+`59a5e33f…da2d`) lief am 22. Dezember 2026 23:58 der MuzzleProof-Lauf samt
+neuem `fused-held-*`-Shot (temporäre `UECommandLine.txt`:
+`-ws2trace=.../WS2MuzzleTrace.log -ws2invuln=1 -ws2muzzleproof=1
+-ws2shoptestsolo=1`, PID 9263, Start-Logcat archiviert):
+`MUZZLE PROOF RESULT weapons=48 chains=3 fused=5 shots_requested=70
+shots_verified=70 live_samples=11 live_max_streams=2
+live_max_start_delta=99.258 live_max_tip_delta=0.000 real=41.357`, 5
+`fused-held-*`-Shots, 0 fehlend. Belege (Proof-Log, Trace, Logcat, gehaltene
+und Schuss-Shots):
+`Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`. Danach
+wurde das Telefon erneut auf Standard gesetzt, `UECommandLine.txt`,
+`WS2MuzzleTrace.log`, `WS2PackageTrace.log` und `Saved/WS2/MuzzleProof/`
+wurden entfernt und der finale Kaltstart (23. Dezember 2026 00:04:16, PID
+10321) nutzt nur die APK-Kommandozeile (2 Treffer aus 5557 Logcat-Zeilen) mit
+Intro → Titelmenü:
+`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`.
+Gerätegebunden offen bleibt nur das In-App-Update; nicht gerätegebunden offen
+sind BINKA 40, der Empfänger-Flash und die menschliche Testrunde
+(`Docs/evidence/phone-abnahme-20261221/INDEX.md`, `Offene Punkte (Stand
+23. Dezember 2026)`).
+
+## Nachtrag 22. Dezember 2026: Layout-Fix-APK am Telefon belegt, danach Standard und Kaltstart
+
+Der Branch-Arbeitsstand ist als Android-Shipping-APK gebaut und auf dem Poco
+F7 Pro (`f030379a`) installiert:
+`C:/WS2-Android-1.1.54-layoutfix-20261222/WiesbadenSurvivors2-Android-arm64.apk`,
+262.242.935 Bytes, Version 1.1.54 / Code 71, SHA-256 `59a5e33f…da2d`
+(`Build/layoutfix_android_package_20261222.log`). Zwei minimale Shipping-Guards
+waren dafür nötig (`WS2Hud.cpp`-Testgetter, `WS2UpgradeFeel.cpp`-
+`static_assert`/`FallbackCheck`). Bei 135 % Schrift, HUD 80 % und Hochkontrast
+sind alle vier Layout-Fixes am Gerät per Screenshot und Trace belegt
+(Lobby-Fußzeile/Wortlabels, Koop-Shop `Fertig` links von `Chat`,
+Kopfgeld/Elite/Schadenszahlen, Rezeptseiten 1/5 und 2/5). Der Koop lief mit
+einem Editor-`-game`-Gast aus demselben Quellstand; der Windows-Shipping-Build
+1.1.54 vom 20. Dezember ist wegen geänderter Replikationsklassen nicht
+netzwerkkompatibel und wurde direkt nach dem Login getrennt. Danach wurden die
+Standardwerte wiederhergestellt, alle Proof-/Trace-Kommandodateien entfernt und
+der finale Kaltstart zeigt nur die APK-Kommandozeile mit Studio-Intro →
+Titelmenü (Logcat, Screenshots, INI-Endstand). Belege und offene Punkte:
+`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`,
+`Docs/evidence/phone-abnahme-20261221/INDEX.md`.
+
+## Nachtrag 22. Dezember 2026: Telefon zurückgesetzt, Normalstart bestätigt
+
+Das Poco F7 Pro (`f030379a`) ist wieder verbunden. Die aus dem MuzzleProof-Lauf
+vom 21. Dezember liegen gebliebene `UECommandLine.txt` (Ursache für fehlendes
+Intro/Hauptmenü, direkten Leonidas-Arena-Start und die hängende Proof-Kamera)
+ist entfernt; die noch gespeicherten von den Standardwerten abweichenden
+Werte (135 % Schrift, Hochkontrast, HUD 80 %, Master 61 %, Pixel-Filter an,
+Effektdichte minimal) sind über „Alle
+Einstellungen zurücksetzen“ auf Standard gesetzt (Schrift 100 %, HUD 100 %,
+Hochkontrast aus, Audio 100 %, Pixel-Filter aus, Effektdichte voll). Ein
+Kaltstart ohne Übersteuerung zeigt laut Logcat (`Using APK commandline`, nur
+`-project=...`) und Screenshots Studio-Intro und Titelmenü. Ein zusätzlicher
+Kaltstart mit temporärem reinem Trace-Flag (danach entfernt) belegt im Trace
+`STARTUP studio` → `STARTUP title canLoad=1` (0 `RUN START`, 0
+`MUZZLE PROOF`) und nach Touch-Auswahl `RUN START ... arena=neroberg
+hero=Leonidas`; Einzelspieler mit Leonidas in `neroberg` ist per Touch
+spielbar (gehaltene D-Pad-Tasten bewegen Held und Kamera). Belege:
+`Docs/evidence/phone-abnahme-20261221/reset-20261222/INDEX.md`.
+
+## Nachtrag 22. Dezember 2026: Flow-Spielgefühl für Gameplay, Grafik und Spielspaß
+
+Auftrag „Gameplay, Grafik und Spielspaß verbessern“: Das Flow-System meldet
+sich jetzt in allen drei Bereichen, ohne Balance-, JSON- oder Asset-Änderung.
+`Source/WS2Core/Public/WS2FlowFeel.h`/`WS2FlowFeel.cpp` sind die einzige Quelle
+für Magnet (Radius 330 + 65 je Stufe, Tempo 900 + 90 je Stufe), die komplette
+Bodenaura und den Callout. Die Aura-Tabelle (`FAuraStyle`) trägt auch
+Bogenzahl, Bogenlücke, Segmentzahl, Balkenbreite/-höhe, Überlappung,
+Konturfarbe, Konturbreite/-zversatz, Boden-Z (8,2), Drehung und Kronen-Balken
+(Offset, Breite, Höhe, Winkel); Stufe 1 = 3 blaue Bögen (5 Balken, Lücke
+0,46 rad, Breite 3,8), Stufe 2 = 6 orange Bögen (4 Balken, Lücke 0,30 rad,
+Breite 4,6), Stufe 3 = goldener Vollring (1 Bogen ohne Lücke, 18 Balken,
+Breite 5,4) mit 4 Kronen-Balken. `WS2PlayerPawn` rendert nur noch generisch
+über den neuen gemeinsamen Bodenbalken-Baukasten
+`Source/WS2Gameplay/Public/WS2GroundBars.h`/`WS2GroundBars.cpp` (`CreateMesh`,
+`FlushMesh`, `Polar`, `Segment`, `AddBar`, `AddArc`), den auch
+`WS2CoopSignalsRender.cpp` statt seiner eigenen Kopien nutzt (Standardwerte
+2,6/0,05 für Koop-Signale, Flow-Tabelle übergibt 2,4/0,04). `MaxStage` ist ein
+Alias auf `WS2StageOne::MaxFlowStage`, der Callout-Bereich kommt aus
+`CalloutFirstStage = 1` und `CalloutLastStage = MaxStage - 1` (`static_assert`
+in `WS2FlowFeel.cpp`). Die Callout-Aktivregel steht einmal in `WS2FlowFeel::IsCalloutActive` (der
+Controller übergibt sie an `AdvanceCallout`, das `FlowCalloutTime` bei Shop,
+Niedergang, inaktiver Welle und Ergebnis leert); `SWS2Hud::FlowCalloutVisible()`
+prüft nur `FlowCalloutTime > 0` und Text. `UpdateFlowAura` schreibt bei jedem
+Stufenwechsel Akzent- und Konturfarbe aus der aktiven Tabellenzeile in die
+beiden MIDs. `FlowChainKills` ist `UPROPERTY(Replicated)`
+mit `DOREPLIFETIME` neben `FlowStage`/`FlowProgress`, damit LAN- und
+Relay-Clients die echte Kette statt `Kette 0` zeigen; Felder `FlowChainKills`
+und `FlowCallout*` liegen in `FWS2RunState`; `SWS2Hud` zeigt die Karte
+zwischen Koop-Signal-Banner und Arena-Intro. Callout bei Stufe 1/2:
+`IM FLUSS · STUFE n/3`, `Kette n · noch x bis ZUGABE`, 1,4 s, Deckkraft
+0,95; mit „Wenige Blitze“ Puls ×0,35 und Deckkraft höchstens 0,72; ein
+Stufenabfall (auch 2 → 1) leert den Callout sofort, Stufe 3 nutzt das
+vorhandene Banner `DEINE ZUGABE IST BEREIT`. Gameplay:
+`AWS2Crowd::UpdatePickups` nutzt Magnet und Tempo der Flow-Stufe des nächsten
+Spielers (Aufnahme weiter 55; Ablauf-Gutschrift über `PreserveExpiredPickup`
+unverändert, Wirtschaft gleich). Grafik: `AWS2PlayerPawn::UpdateFlowAura`
+(direkt nach `UpdateFlowLight` im Tick) baut zwei
+`UInstancedStaticMeshComponent`-Ebenen (Kontur + Akzent,
+`/Engine/BasicShapes/Cube`, `/Game/Art/M_WS2Color` mit MID `Color`) auf
+`Style.GroundZ` um den Helden, rotierend und über `AuraPulse` pulsierend;
+ausgeblendet bei Liegen, Shop, inaktiver Welle, beendetem Ergebnis und
+Dedicated Server. Tests: `WS2.Combat.Flow.FeelRulesAndCallout` (Tabelle inklusive gepinnter
+Altwerte 66/76/86, Boden 8,2, Kontur 2,4/0,04, Bereich, `IsCalloutActive`-
+Wahrheitstabelle, `CPF_Net`, Callout-Automat, HUD mit Timer-Regel),
+`WS2.Combat.Flow.FeelWorldAura` (Balkenzahl, Breite, Kontur, Boden-Z und
+Akzent-/Konturfarbe auf allen drei Stufen direkt gegen die Tabelle) und `WS2.Combat.WavePickup.FlowMagnet`
+(Laufzeit mit echtem `UpdatePickups`: Stufe 0 zieht Drop bei 300 ein; Drop
+bei 360 außerhalb läuft ab und wird erst bei Wellenende gutgeschrieben; Drop
+bei 500 bleibt auf Stufe 0 liegen und wird auf Stufe 3 gezogen);
+`WS2.Combat.WavePickup.Expiry` nutzt Ablageplätze `PickupMagnetRadius(0)+30`.
+Proof `-ws2proof=stageone` prüft `flow_callout1`, `flow_callout1_sub`,
+`flow_callout2`, `flow_callout2_sub` und `flow_callout3_hidden`. Endstand:
+Editor-Build `Succeeded` (`Build/p14_build.log`), Automation `WS2.`
+**208/208 Success**, 0 Fehlschläge (`Build/p14_auto_full.log`), Python
+**434 Tests OK** (skipped=2, `Build/p14_python_tests.log`),
+`DOWNLOAD_SIZE_OK 1.1.54 ... apk_bytes=323310655 headroom_bytes=26689345`,
+`git diff --check` sauber. Sichtbelege mit dem End-Build, Desktop 1920×1080
+(PID 15444) und Touch 1280×720 (PID 30688):
+`STAGE ONE HUD PROOF DONE result=PASS fails=0`, Callouts jeweils
+`inside=1 fits=1`; sechs Screenshots per Auge geprüft (blau/orange/gold,
+Bild gegenüber vorherigem Build unverändert). Belege:
+`Docs/evidence/flow-spielgefuehl-20261222/INDEX.md`, Beschreibung:
+`Docs/Flow-Spielgefuehl-20261222.md`. Keine echte Android-Hardware und kein
+Gamepad-Lauf in dieser Runde; nichts committet oder gepusht.
+
+## Nachtrag 22. Dezember 2026: Punkt 6 im Live-Koop mit zweiseitigem Urteil belegt
+
+Punkt 6 wurde in echten Zwei-Spieler-Koop-Runden geprüft: zwei getrennte
+Spielprozesse auf einem PC über Loopback (Host Desktop 1280×720, Client Touch
+1600×720 mit 135 % Textskalierung, je eigenes `-UserDir`, Port 7793, echte
+`Saved/SaveGames` unberührt). Host-Proof `-ws2runoutcomeproof=coop` mit
+Peer-Gate `-ws2requirepeer=1` (nur Host-Kommandozeile; `bRequirePeerBeforeRun`
+in `WS2GameMode.cpp`, auch für `final`), Koop-Ablauf in
+`WS2RunOutcomeProof.cpp` (123 Kills, Boss-Abschluss 5 → 10 → 20, natürlicher
+Sieg) und `RUN PROGRESS VIEW`-Logging in `WS2PlayerController.cpp`.
+
+**Zweiseitiges Urteil:** Der Client prüft in `UpdateRunOutcomeProof` seinen
+replizierten HUD-Stand und die tatsächlich angezeigten HUD-Texte
+(`GetRunProgressTextForTest`, `GetResultProgressTextForTest`,
+`GetResultSummaryTextForTest`, `GetRunProgressFractionForTest` sowie die
+tatsächlich angezeigten umgebrochenen Texte
+`GetResultProgressDisplayTextForTest`/`GetResultSummaryDisplayTextForTest`),
+loggt `RUN COOP PROOF CLIENT result=PASS ... progressDisplay=[...]
+summaryDisplay=[...]` und sendet die Werte/Texte per Server-RPC
+`ServerSubmitCoopProofVerdict` an den Host. Der RPC akzeptiert nur Slot 1; der
+Host speichert das Urteil one-shot in `ReceiveCoopProofClientVerdict`
+(`RUN COOP PROOF CLIENT_VERDICT received=1 result=PASS ...`), wartet in
+`CoopStepAwaitClientVerdict` höchstens 8 s, vergleicht alle Felder sowie
+`track`/`resultTrack`/`summary` und die Anzeige-Texte (ohne Leerzeichen) mit
+seinem autoritativen `BuildHudState`-Stand, loggt `RUN COOP PROOF CLIENT_ACCEPTED
+... displayMatch=1` und beendet erst dann mit `Finish(true, ...)`. `Finish` setzt ein PASS ohne empfangenes PASS-Urteil auf
+FAIL zurück. Endstand (`Build/p11_build.log`): `RUN COOP PROOF RESULT mode=coop
+result=PASS reason=coop_progress_and_summary_client_confirmed run=1
+outcome=victory wave=20 cleared=20 target=20 players=2 kills=123 profileRuns=1
+bestWave=20 bestBefore=0 levelBefore=1 level=11 xpGain=223 newBest=1 applied=1
+medal=1 profileMedal=1 clientVerdictReceived=1 clientVerdictPass=1
+clientVerdictRun=1 ...`; Profil gespeichert (`runs=1 bestWave=20 kills=123
+mastery=Leonidas masteryXp=223 medals=1`). Negativläufe mit
+`-ws2coopverdict=fail` → Host `result=FAIL reason=client_verdict_failed
+... clientVerdictReceived=1 clientVerdictPass=0`; mit `-ws2coopverdict=suppress`
+→ Host `result=FAIL reason=client_verdict_missing ... clientVerdictReceived=0
+clientVerdictPass=0` nach 8 s, Client `result=SUPPRESSED clientOk=1 sent=0`;
+mit `-ws2coopverdict=mismatch` (PASS mit verfälschtem `summaryDisplay`) → Host
+`result=FAIL reason=client_verdict_hud_mismatch ... clientVerdictReceived=1
+clientVerdictPass=1`.
+Die laufende Track-Zeile unterscheidet sich nur als beabsichtigte Desktop-/Touch-
+Kurzform (`WELLEN 20/20 · Arena abgeschlossen` vs. `20/20 · Arena geschafft`);
+der Client zeigt im Siegpanel erwartungsgemäß `Warte auf den Gastgeber.` und
+nur `Zum Hauptmenü`. Außerdem bricht der Host-Proof bei fehlendem Peer nach
+120 s mit `coop_run_did_not_start` ab.
+
+Gefundene und behobene Abweichung: Im 135-%-Touch-Ergebnispanel verdeckte die
+Zielzeile die letzte Bilanzzeile (`Arena-Medaille: Bronze`). In
+`WS2Hud.cpp`/`WS2Hud.h` werden Fortschritt, Bilanz, Ziel und Beste Waffe jetzt
+vorab auf 640 px umbrochen (`*DisplayText()`, `AutoWrapText(false)`) und bei
+`TextPercent() > 100` mit `MeasureWrappedHudTextHeight` (2,25 × Glyphenhöhe je
+Zeile + 6) ausreichend hoch reserviert; bei 100 % bleibt das Desktop-Layout
+kompakt. Die Endstand-Aufnahme ersetzt
+`Docs/evidence/rundenfortschritt-20261222/touch/victory_result_135.png`.
+Belege: `Docs/evidence/rundenfortschritt-20261222/INDEX.md` (sechzehn
+Screenshots, davon vier unter `coop/`, sowie Markerlogs inklusive vier
+sechs Negativ-Markerlogs) und `Docs/Rundenfortschritt-20261222.md` (Abschnitt
+„Live-Koop mit zwei Prozessen“). Endstand-Prüfungen: Editor-Build `Succeeded`
+(`Build/p11_build.log`), Automation `WS2.` **205/205 Success**, 0 Fehlschläge
+(`Build/p11_auto_full.log`, `WS2.Progress.` 4/4), Python **434 Tests OK
+(2 skipped)** (`Build/p11_python.log`), `check_download_size.py`
+`DOWNLOAD_SIZE_OK 1.1.54 apk_bytes=323310655 ... headroom_bytes=26689345`
+(`Build/p11_size.log`), `git diff --check` sauber (`Build/p11_diffcheck.log`),
+`bosses.json`/`weapons.json`/`fusion_recipes.json` unverändert (Exit 0,
+`Build/p11_json_diff.log`). Rohlogs: `Build/coop-progress-20261222/`,
+`Build/coop-proof-negative-{fail,suppress,mismatch}/`, Stdout
+`Build/coop_run_stdout.log`, `Build/coop_{normal,fail,suppress,mismatch}_stdout.log`. Grenze: zwei Prozesse auf
+einem PC über Loopback, kein physisches zweites Gerät; echtes Telefon und
+andere Textskalierungen als 100 %/135 % bleiben ungeprüft. Alle Punkte 1–6 der
+Ausbaurangfolge bleiben umgesetzt; keine offenen Punkte.
+
+## Nachtrag 22. Dezember 2026: Fortschritt sichtbar abschließen (Punkt 6) umgesetzt
+
+Punkt 6 der Ausbaurangfolge ist umgesetzt und mit Build, Automation und
+Python-Tests belegt:
+[Docs/Rundenfortschritt-20261222.md](Docs/Rundenfortschritt-20261222.md).
+Kurz: Geschaffte Wellen, Wellenziel und nächste Boss-Welle laufen in einem
+gemeinsamen Modell (`WS2RunProgress`) und werden als Fortschrittsbalken samt
+Track-Zeile in der Wellenkarte sowie als Fortschritt + Abschlussbilanz im
+Ergebnisbild gezeigt (Profil-Level vorher auf nachher, Meisterschafts-XP, neue
+Bestwelle/Tagesrekord, neu freigeschaltete Arenen, Arena-Medaille). Die
+sieben rohen Felder (`WavesCleared`, `WaveTarget`, `RunBestWaveBefore`,
+`RunSummaryXpGain`, `RunSummaryMedal`, `bRunSummaryNewBest`,
+`bRunSummaryProfileApplied`) sind im `AWS2GameState` repliziert und in
+`GetLifetimeReplicatedProps` registriert; `StartRun`, `OnWaveCleared`,
+`FinishRun` und `BuildHudState` sind angebunden, die Abschlussbilanz kommt
+direkt aus dem echten `CommitProfile`. `RestartFinishedRun` und
+`RestoreSoloCheckpoint` setzen die neuen Felder zurück bzw. fort und werden
+über die echten Pfade automatisiert geprüft: `WS2.Progress.RestartFinishedRun`
+(Neustart nach Sieg mit zurückgesetzten Fortschritts-/Bilanzfeldern, Ziel 20,
+Welle 1, NetState/HUD konsistent) und `WS2.Progress.SoloResume`
+(`WavesCleared = NextWave - 1`, HUD/Director konsistent, inklusive Randfall
+`NextWave = 1 → WavesCleared = 0`), jeweils ohne Disk-Schreibzugriff. Der
+Abschluss nutzt weiterhin die bestehenden `Win`/`Defeat`-Cues. Balance,
+`Content/Data/bosses.json`, `weapons.json` und `fusion_recipes.json` sind
+unverändert; keine neuen Binär-Assets. Geprüft (Endstand): Editor-Build
+`Succeeded` (`Build/p9_build3.log`), Automation `WS2.` **205/205 Success**
+(`Build/p9_auto_full.log`, darunter `WS2.Progress.` 4/4 und
+`WS2.UI.Layout.` 2/2), Python **434 Tests OK (2 skipped)**
+(`Build/p9_python.log`), `check_download_size.py` grün
+(`headroom_bytes=26689345`, `Build/p9_size.log`), `git diff --check` sauber
+(`Build/p9_diffcheck.log`). Die Sichtprüfung im laufenden Spiel mit zwölf
+Screenshots (Desktop 1280×720, Touch 1600×720, Offscreen/WARP, isolierte
+`-UserDir`) ist unter `Docs/evidence/rundenfortschritt-20261222/INDEX.md`
+belegt und in `Docs/Rundenfortschritt-20261222.md` beschrieben: Die
+überlappenden Ergebniszeilen und der auf Touch abgeschnittene
+Todes-Coach-Tipp wurden in `WS2Hud.cpp` behoben (eigene
+`SBox.WidthOverride(680.f)`-Kapseln, `WrapTextAt(656.f)` und
+`.Margin(FMargin(0.f, 0.f, 0.f, 10.f))` am Tipp), und das fehlende
+`→`-Glyph der Bilanz wurde durch `auf` in `WS2RunProgress.cpp` ersetzt. Die
+Wellenkarte ist mit gefülltem Balken bei 25 % (Welle 6, 5/20) und 95 %
+(Welle 20, 19/20, längste Zeile `WELLEN 19/20 · Letzte Welle:
+Arena-Abschluss` bzw. Touch `19/20 · Boss 20`) auf Desktop und Touch belegt;
+die Touch-Ergebnispanels sind bei 100 % und 135 % Textskalierung
+(`-ws2textpercentproof=135`) ohne Überlappung, Abschneiden oder verdeckte
+Buttons sichtbar. Auf einem echten Telefon, mit anderen Textskalierungen als
+100 %/135 % und mit einem physischen zweiten Gerät im Live-Koop wurde nicht
+ gesichtet; der Loopback-Lauf mit zwei Prozessen ist im Nachtrag oben belegt.
+Alle Punkte 1–6 der
+Ausbaurangfolge sind damit umgesetzt; keine offenen Punkte.
+
+## Nachtrag 22. Dezember 2026: Arena-Atmosphäre (Punkt 5) umgesetzt
+
+Punkt 5 der Ausbaurangfolge ist umgesetzt und mit Build, Automation und
+Python-Tests belegt:
+[Docs/Arena-Atmosphaere-20261222.md](Docs/Arena-Atmosphaere-20261222.md).
+Kurz: Jede der sieben Arenen hat ein eigenes Mood aus Label, Tagline,
+Akzentfarbe, Dunst-/Schatten-Tönung der Wolken, eigenem Welt-Motiv
+(`Pollen`, `WindowGlow`, `SteamEmbers`, `LabSparks`, `RiverMist`,
+`EveningGold`, `SummitPetals`), Intro-Karte und eigenem Klang
+(`arena_mood_*`, sieben Cues). `StartRun` setzt die Mood-Felder und den
+4,6-s-Intro-Timer und sendet `MulticastArenaIntro`; der `AWS2GameState`
+repliziert Label, Tagline, Akzent, Intro-Zeit und -Dauer (alle fünf Felder in
+`GetLifetimeReplicatedProps` registriert). Die Wellenkarte
+zeigt dauerhaft das Mood-Label, beim Run-Start erscheint die Intro-Karte
+im oberen HUD-Stapel, die Lobby nennt `Label · Tagline`; „Weniger Blitze“
+dämpft Flackern und Intro-Deckkraft, Legacy/Dedicated-Server bleiben ohne
+Mood-Ebene. Balance, `Content/Data/bosses.json`, `weapons.json` und
+`fusion_recipes.json` sind unverändert; keine neuen Binär-Assets. Geprüft:
+Editor-Build `Succeeded`, fokussiert `WS2.Visual.ArenaAtmosphere` 2/2,
+Automation `WS2.` **201/201 Success**, Python **434 Tests OK (2 skipped)**,
+`check_download_size.py` grün (`headroom_bytes=26689345`),
+`git diff --check` sauber. Ein neuer Sicht-Screenshot von Intro-Karte,
+Wellenkarte, Lobby-Zeile und Welt-Motiven wurde nicht erstellt. Offen
+bleibt nur Punkt 6 (Fortschritt sichtbar abschließen).
+
+## Nachtrag 22. Dezember 2026: Koop-Signale (Punkt 4) umgesetzt
+
+Punkt 4 der Ausbaurangfolge ist umgesetzt und mit Build, Automation und
+Python-Tests belegt:
+[Docs/Koop-Signale-20261222.md](Docs/Koop-Signale-20261222.md).
+Kurz: Acht Signale (Down, Revive, Ready, Slap, Ability, ZugabeReady, Zugabe,
+Evade) sind in einer gemeinsamen Tabelle (`WS2CoopSignals`) definiert und
+werden aus den echten Pfaden `OnPlayerDown`/Revive-Tick, `SkipShop`,
+`TryShopSlap`, `TryHeroAbility`, `RegisterFlowKill` und `TryPerfectEvade`
+ausgelöst. Jedes Signal zeigt ein HUD-Banner im oberen Stapel, einen
+Boden-Cue mit Art-Emblem und Slot-Ring, bei Down einen Randpfeil mit
+Restzeit und einen lokalen prozeduralen Klang (`coop_*`, acht Cues); im Shop
+wartet eine Partyleiste mit LP/Status und der Warteschirm nennt den Status
+aller Spieler. `FWS2CoopPlayer::WorldPos`/`bZugabeReady`, die sechs
+Signal-Felder im `AWS2GameState` und `AWS2Crowd::CoopSignalCues` sind
+repliziert; „Weniger Blitze“ dämpft Puls und Banner, ohne den Cue zu
+entfernen. Klänge filtern je Client (eigene Aktionen außer Ready/Slap
+übersprungen, Slap-Ziel überspringt den gemeinsamen Cue). Balance,
+`Content/Data/bosses.json`, `weapons.json` und `fusion_recipes.json` sind
+unverändert; keine neuen Binär-Assets. Geprüft: Editor-Build `Succeeded`,
+Automation `WS2.` **199/199 Success**, Python **434 Tests OK (2 skipped)**,
+`check_download_size.py` grün (`headroom_bytes=26689345`),
+`git diff --check` sauber. Ein neuer Sicht-Screenshot von Partyleiste,
+Banner, Welt-Cue und Randpfeil wurde nicht erstellt. Offen bleiben die
+Punkte 5–6 (Arena-Atmosphäre, Fortschritt sichtbar abschließen).
+
+## Nachtrag 22. Dezember 2026: Fusion/Waffenstufen (Punkt 3) umgesetzt
+
+Punkt 3 der Ausbaurangfolge ist umgesetzt und mit Build, Automation und
+Python-Tests belegt:
+[Docs/Fusion-Waffenstufen-20261222.md](Docs/Fusion-Waffenstufen-20261222.md).
+Kurz: Waffenstufen und Fusionen erzeugen ein Akzent-Banner im Shop
+(`STUFENAUFSTIEG · …`/`FUSION · …`, Pips, Fade), dauerhafte Abzeichen
+`STUFE N · Rezeptname` unter Primär- und Sekundärwaffe (auch auf Touch/Mobil
+und bei Sehhilfe/LowVision als kompakte Zeile), einen Welt-Cue mit
+Bodenring, Pips/Diamant bzw. Rezept-Emblem und Lichtbalken, eigene
+prozedurale Klänge (`weapon_tier_up`, `fusion_complete`) und Haptik
+(`WeaponUpgrade` 45 ms, `Fusion` 70 ms). Stufen, Fusion-Cues und Banner werden
+im Koop repliziert; „Weniger Blitze“ dämpft Puls, Balken und Banner, ohne den
+Cue zu entfernen. Touch- und Gamepad-Wege nutzen weiterhin die bestehenden
+Kauf-/Fusionspfade. Balance, `Content/Data/weapons.json` und
+`Content/Data/fusion_recipes.json` sind unverändert; keine neuen
+Binär-Assets. Geprüft: Editor-Build `Succeeded`, Automation `WS2.`
+**195/195 Success**, Python **434 Tests OK (2 skipped)**,
+`check_download_size.py` grün, `git diff --check` sauber. Ein neuer
+Sicht-Screenshot von Banner, Abzeichen und Welt-Cue wurde nicht erstellt.
+Offen bleiben die Punkte 4–6 (Koop-Signale, Arena-Atmosphäre, Fortschritt
+sichtbar abschließen).
+
+## Nachtrag 22. Dezember 2026: Boss-Signaturen (Punkt 2) umgesetzt
+
+Punkt 2 der Ausbaurangfolge ist umgesetzt und mit Build, Automation und
+Python-Tests belegt:
+[Docs/Boss-Signaturen-20261222.md](Docs/Boss-Signaturen-20261222.md).
+Kurz: Jeder der acht Bosse hat eine eigene Signatur aus Name, Boden-Emblem,
+Akzentfarbe, prozeduralem Klang sowie einem eigenen Bewegungs- und
+Körper-Gait-Muster (`WS2BossSignatures`). Die Bewegung bleibt ein
+Einheitsvektor mit unverändertem Speed-Betrag; `Content/Data/bosses.json` ist
+unangetastet. Auftritt und Phasenwechsel erzeugen replizierte
+`BossSignatureCues` und spielen den Boss-Cue; der HUD-Bossname zeigt den
+Signaturnamen. „Weniger Blitze“ dämpft Puls und Körperpuls; die Gefahrensprache
+aus Punkt 1 bleibt unverändert. Geprüft: Editor-Build `Succeeded`, Automation
+`WS2.` **192/192 Success**, Python **434 Tests OK (2 skipped)**,
+`check_download_size.py` grün, `git diff --check` sauber. Ein neuer
+Sicht-Screenshot des Renderfensters wurde nicht erstellt.
+
+## Nachtrag 22. Dezember 2026: Gefahrensprache (Punkt 1) umgesetzt
+
+Punkt 1 der Ausbaurangfolge ist umgesetzt und mit Build, Automation und
+Python-Tests belegt:
+[Docs/Gefahrensprache-20261222.md](Docs/Gefahrensprache-20261222.md).
+Kurz: 16 Gefahrenarten (7 Gegner-, 5 Boss-Angriffsmuster, 4 Boss-Fähigkeiten)
+haben je eigene Form/Muster, eigenen prozeduralen Klang, Aufleuchten am
+Angreifer, sichtbare Boden-/Trefferform, hellen Geschosskern und bei
+Angriffen außerhalb des Bildes einen beschrifteten Randpfeil. Die Daten werden
+im Koop repliziert; „Weniger Blitze“ dämpft die neuen Effekte über
+`WS2Danger::GlowScale/CoreScale/PulseScale`, ohne Konturen und Formen zu
+entfernen. Status-, Bresche- und Elite-Anzeigen bleiben unverändert. Balance
+und `Content/Data/bosses.json` sind unverändert; keine neuen Binär-Assets.
+Geprüft: Editor-Build `Succeeded`, Automation `WS2.` **190/190 Success**,
+Python **434 Tests OK (2 skipped)**, `check_download_size.py`
+`DOWNLOAD_SIZE_OK`, `git diff --check` sauber. Ein neuer Sicht-Screenshot des
+Renderfensters wurde nicht erstellt.
+
+#### Ausbaurangfolge (Stand 22. Dezember 2026)
+
+1. **Gefahrensprache für alle Gegnerangriffe — umgesetzt** (siehe Nachtrag
+   oben und [Docs/Gefahrensprache-20261222.md](Docs/Gefahrensprache-20261222.md)).
+2. **Boss-Signaturen — umgesetzt** (siehe Nachtrag oben und
+   [Docs/Boss-Signaturen-20261222.md](Docs/Boss-Signaturen-20261222.md)).
+3. **Fusion/Waffenstufen fühlbar — umgesetzt** (siehe Nachtrag oben und
+   [Docs/Fusion-Waffenstufen-20261222.md](Docs/Fusion-Waffenstufen-20261222.md)).
+4. **Koop-Signale — umgesetzt** (siehe Nachtrag oben und
+   [Docs/Koop-Signale-20261222.md](Docs/Koop-Signale-20261222.md)).
+5. **Arena-Atmosphäre — umgesetzt** (siehe Nachtrag oben und
+   [Docs/Arena-Atmosphaere-20261222.md](Docs/Arena-Atmosphaere-20261222.md)).
+6. **Fortschritt sichtbar abschließen — umgesetzt** (siehe Nachtrag oben und
+   [Docs/Rundenfortschritt-20261222.md](Docs/Rundenfortschritt-20261222.md)).
+
 ## Nachtrag 21. Dezember 2026: Telefonabnahme Branch-Build 1.1.54
 
 Am 21. Dezember 2026 wurde der Branch-Build 1.1.54 mit echtem Touch auf dem
@@ -8,12 +383,15 @@ von den früheren Builds **262.074.487 Bytes** (`package.log`, Haptik/finaler
 Durchlauf) und **262.078.543 Bytes** (`package3.log`, LAN/Koop/Warteschirm,
 MuzzleProof); das letzte APK **262.074.511 Bytes** (`package4.log`, mit
 `fused-held-*`-Shot) wurde **nicht installiert**, weil das Telefon während des
-Builds die ADB-Verbindung verlor. Aktueller Branch-APK-Stand mit allen
-Layout-Fixes: `C:/WS2-Android-1.1.54-mobilefix4/WiesbadenSurvivors2-Android-arm64.apk`,
-**262.074.559 Bytes** (22,9 MB unter dem 285-MB-Budget, Version 1.1.54 /
-Code 71, SHA-256 `b8f0e529…5057859d`, Signatur v2 `34ee8756…a1c9`,
-`Build/mobilefix4_android_package.log`); auch dieser Bau ist nicht am Telefon
-installiert.
+Builds die ADB-Verbindung verlor. Der `mobilefix4`-Bau (262.074.559 Bytes,
+SHA-256 `b8f0e529…5057859d`, `Build/mobilefix4_android_package.log`) ist
+überholt: Aktueller Branch-APK-Stand mit allen Layout-Fixes ist der
+Layout-Fix-Bau vom 22. Dezember
+(`C:/WS2-Android-1.1.54-layoutfix-20261222/WiesbadenSurvivors2-Android-arm64.apk`,
+262.242.935 Bytes, SHA-256 `59a5e33f…da2d`,
+`Build/layoutfix_android_package_20261222.log`), installiert und am Telefon
+belegt (siehe Nachtrag oben und
+`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`).
 
 - **Haptik:** Android API 31+ sendet mit `VibrationAttributes.USAGE_GAME` (14),
   `FlowReady` und `ZugabeSpent` umgehen den Mindestabstand. Am Telefon belegt:
@@ -71,19 +449,66 @@ installiert.
   Kopfgeld/Elite-Geometrie-Assertion; Android-BuildCookRun `PASS`,
   `Android package verified` (`Build/mobilefix4_android_package.log`);
   Python-Gates (421 Tests, 2 übersprungen) und `git diff --check` sauber.
-- **Offene Punkte an einer Stelle:** Gerät nicht verbunden, Nachprüfung
-  ausstehend (`adb devices` leer am 21. Dezember 2026):
-  `fused-held-*`-MuzzleProof-Lauf für die drei gehaltenen Dart-Modelle
-  (9 Texturen), Logcat-Abschluss und Screenshot-Nachprüfung der vier
-  Layout-Fixes am Telefon, In-App-Update-Weg, Zurücksetzen der
-  Telefoneinstellungen (90 % Schrift, HUD 80 %, Hochkontrast aus,
-  `UECommandLine.txt` leeren) – vollständig geführt in
-  `Docs/evidence/phone-abnahme-20261221/INDEX.md` unter `Offene Punkte (Gerät
-  nicht verbunden, Nachprüfung ausstehend)`. Nicht gerätegebunden offen:
-  Hörprobe BINKA 40, visueller Empfänger-Flash der Schelle (0,23 s),
-  menschliche Testrunde (Rang 1). Version 1.1.54, `Content/Data/bosses.json`,
-  `Dist`-APK und Release bleiben unverändert; nichts veröffentlicht oder
-  gepusht.
+- **Status, Belege und offene Punkte:** an einer Stelle in
+  `Docs/evidence/phone-abnahme-20261221/INDEX.md` (Telefonabnahme und `Offene
+  Punkte (Stand 23. Dezember 2026)`); Layout-Fix-APK, Geräte-Nachweis, Reset
+  und finaler Kaltstart in
+  `Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md`;
+  MuzzleProof `fused-held` in
+  `Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`. Version
+  1.1.54, `Content/Data/bosses.json`, `Dist`-APK und Release bleiben
+  unverändert; nichts veröffentlicht oder gepusht.
+
+## Release 1.1.55 (23. Dezember 2026)
+
+1.1.55 ist das Ausbau-Release für Spielgefühl und Mobiltauglichkeit. Die
+sechs Punkte der Ausbaurangfolge sind umgesetzt – Gefahrensprache, Boss-
+Signaturen, Fusion und Waffenstufen, Koop-Signale, Arena-Atmosphäre und
+Rundenfortschritt –, dazu kommt das Flow-Spielgefühl für Gameplay, Grafik und
+Spielspaß. Die vier Layout-Fehler am Telefon sind behoben; die Android-APK ist
+mit 31 Texturen auf 1024 Pixel und Musik in BINKA 40 von 323.310.655 auf
+262.243.935 Bytes geschrumpft. Die Balance bleibt gegenüber 1.1.54
+unverändert (`bosses.json`, `weapons.json`, `arenas.json`,
+`fusion_recipes.json` unangetastet). Version `1.1.55`, Android-Versionscode
+`72` (`StoreVersion=72`), Eintrag `1.1.55` in `WS2WhatsNew.cpp`;
+`check_android_arm64_device.py` erwartet standardmäßig 1.1.55 (72).
+
+Details stehen in `Docs/Release-1.1.55.md`, `Docs/Release/v1.1.55/NOTIZEN.md`
+und den Feature-Dokus `Docs/Gefahrensprache-20261222.md`,
+`Docs/Boss-Signaturen-20261222.md`, `Docs/Fusion-Waffenstufen-20261222.md`,
+`Docs/Koop-Signale-20261222.md`, `Docs/Arena-Atmosphaere-20261222.md`,
+`Docs/Rundenfortschritt-20261222.md`, `Docs/Flow-Spielgefuehl-20261222.md`.
+
+Lokaler Gesamtlauf mit `Tools/release_all.py --version 1.1.55 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.55 --sim-work
+D:/WS2-Update-Sim-1.1.55 --zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim`:
+Exit 0, `RELEASE_ALL_LOCAL_OK`; Shipping, Editor und BuildCookRun `PASS`
+(`RELEASE_BUILD_OK  steps=3 attempts=3 waited=0s`), Android-BuildCookRun `PASS`,
+Download-Größenbudget `DOWNLOAD_SIZE_OK 1.1.55 apk_bytes=262243935 budget_bytes=285000000 headroom_bytes=22756065`, Delta 1.1.54 → 1.1.55 `PASS`
+(10 geändert, 0 entfernt, 416.736.813 Bytes, 397.4 MiB), Update-Simulation 1.1.54 → 1.1.55 `PASS` (Download 524.839.176 Bytes, 30 Einträge, Neustart ohne neue Anfrage),
+Log `Build/release_all_1.1.55_local.log`. Automation `Automation RunTests WS2`:
+**208/208 Success**, 0 Fehlschläge, Exit 0
+(`Build/automation_full_1.1.55.log`), inklusive `WS2.Visual.DangerLanguage.*`,
+`WS2.Audio.DangerLanguage.Cues`, `WS2.Visual.BossSignatures.*`,
+`WS2.Feel.UpgradeFeel.*`, `WS2.Feel.CoopSignals.*`,
+`WS2.Visual.ArenaAtmosphere.*`, `WS2.Progress.*`,
+`WS2.Combat.Flow.FeelRulesAndCallout` und `WS2.Combat.Flow.FeelWorldAura`.
+434 Python-Testläufe aus 23 Modulen OK (2 übersprungen), `Build/python_release_1.1.55.log`; `package_windows_release.py --verify` `PASS staged manifest
+files=33`; `check_cpp_balance.py` `balanced`, `check_wave_balance.py` und
+`check_progression.py` Exit 0; `check_release_workflow.py`
+`RELEASE_WORKFLOW_PREFLIGHT_OK`; `check_android_release.py --version 1.1.55`
+`ANDROID_ARTIFACT_OK 1.1.55 arm64-v8a 262243935 A13639134C545AC10A5F8FC05B3B45517EC2773A91F10C0DFCC13E14F4C8A62F`
+(`Build/android_release_check_1.1.55.log`).
+
+Die Veröffentlichung läuft über den Draft-first-Pfad von
+`Tools/release_all.py --version 1.1.55 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.55 --skip-build --skip-package --skip-sim`
+nach dem Push von Branch und Tag `v1.1.55`; Veröffentlichungszeit, Commit und
+Lauf-IDs werden nach Abschluss hier ergänzt. Offen bleiben das In-App-Update
+auf dem Telefon und die Sichtprüfung der 1.1.55-APK auf echter Hardware
+(Geräteabnahme der Layout-Fixes lief mit dem Branch-APK-Stand 1.1.54/71), BINKA
+40 (Q40), der Empfänger-Flash der Schelle als Screenshot und die menschliche
+Testrunde.
 
 ## Release 1.1.54 (20. Dezember 2026)
 
@@ -462,13 +887,13 @@ Historie in `run2_gehaertet/` (9: 3 Skript, 6 eigene), Lauf 1 als Historie
 im Hauptordner (12: 3 Skript, 9 eigene), zusammen 30 Screenshots.
 Offen bleiben die Hörprobe BINKA 40 (Q40) und die menschliche Testrunde
 (Rang 1); Haptik mit `USAGE_GAME`, der LAN-Koop mit Windows-Gast und die
-Sichtprüfung der 1024er-Figuren- und Fused-Texturen (ausser den drei
-gehaltenen Dart-Modellen) sind in `Docs/evidence/phone-abnahme-20261221/`
-belegt. Die gerätegebundenen offenen Punkte (`fused-held-*`-Lauf,
-Logcat-Abschluss, In-App-Update, Nachprüfung der Layout-Fixes am Gerät,
-Zurücksetzen der Telefoneinstellungen) stehen an der einen Stelle
-`Docs/evidence/phone-abnahme-20261221/INDEX.md` unter
-`Offene Punkte (Gerät nicht verbunden, Nachprüfung ausstehend)`. Rang 2
+Sichtprüfung der 1024er-Figuren- und Fused-Texturen (die drei gehaltenen
+Dart-Modelle seit dem MuzzleProof-Lauf vom 22. Dezember 2026) sind in
+`Docs/evidence/phone-abnahme-20261221/` belegt. Stand der Telefonabnahme
+(Reset, Layout-Fix-Nachweis am Gerät, MuzzleProof `fused-held`, offene
+Punkte): `Docs/evidence/phone-abnahme-20261221/INDEX.md`,
+`Docs/evidence/phone-abnahme-20261221/layoutfix-20261222/INDEX.md` und
+`Docs/evidence/phone-abnahme-20261221/muzzleproof-20261222/INDEX.md`. Rang 2
 (Geräteabnahme 1.1.54) ist für `adb`-Update, Kaltstart, 30-min-Dauerlauf und
 Screenshots belegt, für die übrigen Punkte offen.
 

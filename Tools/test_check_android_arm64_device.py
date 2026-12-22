@@ -41,8 +41,8 @@ GETPROP = """[ro.product.cpu.abi]: [arm64-v8a]
 
 INSTALLED = """Packages:
   Package [de.wiesbadensurvivors.ws2] (abc):
-    versionCode=71 minSdk=26 targetSdk=36
-    versionName=1.1.54
+    versionCode=72 minSdk=26 targetSdk=36
+    versionName=1.1.55
     primaryCpuAbi=arm64-v8a
     dataDir=/data/user/0/de.wiesbadensurvivors.ws2
     firstInstallTime=2026-12-15 18:00:00
@@ -139,8 +139,8 @@ def invoke_main(responder, args, bytes_responder=None):
 class ParseTests(unittest.TestCase):
     def test_parse_package_info(self) -> None:
         info = device_check.parse_package_info(INSTALLED)
-        self.assertEqual(info["version_name"], "1.1.54")
-        self.assertEqual(info["version_code"], "71")
+        self.assertEqual(info["version_name"], "1.1.55")
+        self.assertEqual(info["version_code"], "72")
         self.assertEqual(info["primary_cpu_abi"], "arm64-v8a")
         self.assertEqual(info["first_install_time"], "2026-12-15 18:00:00")
         self.assertEqual(info["data_dir"], "/data/user/0/de.wiesbadensurvivors.ws2")
@@ -225,6 +225,114 @@ class ParseTests(unittest.TestCase):
             "de.wiesbadensurvivors.ws2/u0a123 for activity\n"
         )
         self.assertEqual(device_check.find_crash_hits(anr, PACKAGE, "29009"), [])
+
+    def test_find_crash_hits_keeps_package_and_owner_boundaries(self) -> None:
+        # Only the later Process line counts; the foreign FATAL header must
+        # not be attributed to our package.
+        other_then_ours = "\n".join([
+            "12-21 09:20:00.000  1000  1001 E AndroidRuntime: FATAL EXCEPTION: main",
+            "12-21 09:20:00.001  1000  1001 E AndroidRuntime: Process: com.example.other, PID: 999",
+            "12-21 09:20:00.002  1000  1001 E AndroidRuntime: java.lang.RuntimeException: boom",
+        ] + [f"12-21 09:20:00.{100 + i:03d}  2706  5702 I ActivityManager: filler {i}" for i in range(4)] + [
+            "12-21 09:20:00.500  2706  5702 I ActivityManager: Process: " + PACKAGE,
+        ])
+        hits = device_check.find_crash_hits(other_then_ours, PACKAGE, "29009")
+        self.assertEqual(len(hits), 1)
+        self.assertIn(f"Process: {PACKAGE}", hits[0])
+        self.assertFalse(any("FATAL EXCEPTION" in hit for hit in hits))
+        # A package with our name as prefix is a different app.
+        prefixed = "\n".join([
+            "FATAL EXCEPTION: main",
+            f"Process: {PACKAGE}.beta, PID: 999",
+            f"ANR in {PACKAGE}.beta (pid 999)",
+            f"Force finishing activity {PACKAGE}.beta/.Main",
+            f"Process {PACKAGE}.beta (pid 999) has died",
+        ])
+        self.assertEqual(device_check.find_crash_hits(prefixed, PACKAGE, "29009"), [])
+        # A PID that only starts with the target PID is not the target PID.
+        truncated = "FATAL EXCEPTION: main\njava.lang.RuntimeException: boom\nPID: 123456\n"
+        self.assertEqual(device_check.find_crash_hits(truncated, PACKAGE, "12345"), [])
+        # A Process line six lines after the header still owns that header.
+        separated = "\n".join([
+            "FATAL EXCEPTION: main",
+            "java.lang.RuntimeException: boom",
+            "  at android.app.ActivityThread.main(ActivityThread.java:1)",
+            "line 3",
+            "line 4",
+            "line 5",
+            f"Process: {PACKAGE}, PID: 29009",
+        ])
+        hits = device_check.find_crash_hits(separated, PACKAGE, "29009")
+        self.assertEqual(len(hits), 2)
+        self.assertTrue(any("FATAL EXCEPTION" in hit for hit in hits))
+        # A truncated own crash still counts via its stack frame, while a
+        # prefixed foreign package in a stack frame does not.
+        own_stack = "FATAL EXCEPTION: main\njava.lang.RuntimeException: boom\n  at " + PACKAGE + ".GameActivity.onCreate(GameActivity.java:1)"
+        self.assertTrue(any("FATAL EXCEPTION" in hit for hit in device_check.find_crash_hits(own_stack, PACKAGE, None)))
+        foreign_stack = "FATAL EXCEPTION: main\njava.lang.RuntimeException: boom\n  at " + PACKAGE + ".beta.Other.run(Other.java:1)"
+        self.assertEqual(device_check.find_crash_hits(foreign_stack, PACKAGE, None), [])
+
+    def test_find_crash_hits_force_finishing_other_app_is_ignored(self) -> None:
+        text = "\n".join([
+            "12-21 09:20:00.000  2706  5702 I ActivityManager: Force finishing activity "
+            "com.example.other/.Main",
+            "12-21 09:20:00.050  2706  5702 I ActivityManager: Force finishing activity "
+            f"com.example.other/.Main cmp={PACKAGE}/.Main",
+            "12-21 09:20:00.100  2706  5702 I ActivityManager: Start proc 29009:"
+            f"{PACKAGE}/u0a123 for activity",
+            "12-21 09:20:00.200  2706  5702 I ActivityManager: Force finishing activity "
+            f"{PACKAGE}/com.epicgames.unreal.SplashActivity",
+        ])
+        hits = device_check.find_crash_hits(text, PACKAGE, "29009")
+        self.assertEqual(len(hits), 1)
+        self.assertIn(f"Force finishing activity {PACKAGE}/", hits[0])
+
+    def test_find_crash_hits_native_tombstone_uses_matching_fatal_signal(self) -> None:
+        # The Fatal signal line can be several debug header lines before the
+        # tombstone marker; it is still paired by PID.
+        long_tombstone = "\n".join([
+            "12-21 09:21:00.000  2706  5702 F libc    : Fatal signal 11 (SIGSEGV), "
+            "code 1 (SEGV_MAPERR), fault addr 0x0 in tid 27301 (GameThread), pid 27300 (ws2)",
+        ] + [f"12-21 09:21:00.{100 + i:03d} 27301 27301 F DEBUG   : header {i}" for i in range(18)] + [
+            "12-21 09:21:00.300 27301 27301 F DEBUG   : pid: 27300, tid: 27301, name: "
+            f"GameThread  >>> {PACKAGE} <<<",
+        ])
+        hits = device_check.find_crash_hits(long_tombstone, PACKAGE, "27300")
+        self.assertTrue(any(f">>> {PACKAGE} <<<" in hit for hit in hits))
+        self.assertTrue(any("Fatal signal 11" in hit for hit in hits))
+        # A short Fatal signal line without a pid still pairs with the tombstone.
+        short_tombstone = "\n".join([
+            "F libc    : Fatal signal 11 (SIGSEGV), code 1",
+            "F DEBUG   : pid: 27300, tid: 27301, name: GameThread  >>> " + PACKAGE + " <<<",
+        ])
+        hits = device_check.find_crash_hits(short_tombstone, PACKAGE, "27300")
+        self.assertTrue(any("Fatal signal 11" in hit for hit in hits))
+        # A foreign Fatal signal in the lookback window must not be attached to
+        # our tombstone; the marker itself still counts.
+        foreign_fatal = "\n".join([
+            "12-21 09:21:00.000  2706  5702 F libc    : Fatal signal 6 (SIGABRT) in tid 999, pid 998 (other)",
+            "12-21 09:21:00.100 27301 27301 F DEBUG   : pid: 27300, tid: 27301, name: "
+            f"GameThread  >>> {PACKAGE} <<<",
+        ])
+        hits = device_check.find_crash_hits(foreign_fatal, PACKAGE, "27300")
+        self.assertEqual(len(hits), 1)
+        self.assertIn(f">>> {PACKAGE} <<<", hits[0])
+        self.assertFalse(any("Fatal signal 6" in hit for hit in hits))
+        # A marker without pid also does not take an explicitly foreign PID.
+        pidless_marker = "\n".join([
+            "12-21 09:21:00.000  2706  5702 F libc    : Fatal signal 6 (SIGABRT) in tid 999, pid 998 (other)",
+            f"12-21 09:21:00.100   999   999 F DEBUG   : >>> {PACKAGE} <<<",
+        ])
+        hits = device_check.find_crash_hits(pidless_marker, PACKAGE, "27300")
+        self.assertEqual(len(hits), 1)
+        self.assertIn(f">>> {PACKAGE} <<<", hits[0])
+        # Our Fatal signal followed by another app's tombstone stays clean.
+        other_tombstone = "\n".join([
+            "12-21 09:21:00.000  2706  5702 F libc    : Fatal signal 11 (SIGSEGV) in tid 27301, pid 27300 (ws2)",
+            "12-21 09:21:00.100   999   999 F DEBUG   : pid: 998, tid: 999, name: "
+            "GameThread  >>> com.example.other <<<",
+        ])
+        self.assertEqual(device_check.find_crash_hits(other_tombstone, PACKAGE, "27300"), [])
 
     def test_find_crash_hits_detects_native_tombstone_for_package(self) -> None:
         text = "\n".join([
@@ -468,7 +576,7 @@ class AcceptanceGateTests(unittest.TestCase):
             rc, out, _err, fake = invoke_main(responder, ["--apk", str(apk)])
         self.assertEqual(rc, 1)
         self.assertIn("ANDROID_ARM64_ACCEPTANCE_APK_FAILED", out)
-        self.assertIn("does not match expected 1.1.54 (71)", out)
+        self.assertIn("does not match expected 1.1.55 (72)", out)
         self.assertFalse(any("am start" in command for command in fake.commands))
 
     def test_full_pass_with_local_apk_identity(self) -> None:
@@ -483,7 +591,7 @@ class AcceptanceGateTests(unittest.TestCase):
                 if key.startswith("aapt2 dump badging"):
                     return (
                         0,
-                        "package: name='de.wiesbadensurvivors.ws2' versionCode='71' versionName='1.1.54'\n"
+                        "package: name='de.wiesbadensurvivors.ws2' versionCode='72' versionName='1.1.55'\n"
                         "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n",
                         "",
                     )
@@ -500,7 +608,7 @@ class AcceptanceGateTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "ANDROID_ARM64_ACCEPTANCE_OK")
         self.assertTrue(report["checks"]["apk"])
         self.assertEqual(report["apk"]["sha256"], sha)
-        self.assertEqual(report["apk"]["version_name"], "1.1.54")
+        self.assertEqual(report["apk"]["version_name"], "1.1.55")
         self.assertEqual(report["apk"]["min_sdk"], "26")
         self.assertEqual(report["installed_sha256"], sha)
         self.assertEqual(report["expected_sha256"], sha)
@@ -535,8 +643,8 @@ class AcceptanceGateTests(unittest.TestCase):
         self.assertTrue(report["checks"]["foreground"])
         self.assertTrue(report["checks"]["crash_check"])
         self.assertTrue(report["checks"]["installed_hash"])
-        self.assertEqual(report["installed"]["version_name"], "1.1.54")
-        self.assertEqual(report["installed"]["version_code"], "71")
+        self.assertEqual(report["installed"]["version_name"], "1.1.55")
+        self.assertEqual(report["installed"]["version_code"], "72")
         self.assertEqual(report["installed_sha256"], SHA)
         self.assertEqual(report["start"]["status"], "ok")
         self.assertTrue(report["start"]["started_at"])
@@ -552,7 +660,7 @@ OLD_BADGING = (
     "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n"
 )
 NEW_BADGING = (
-    "package: name='de.wiesbadensurvivors.ws2' versionCode='71' versionName='1.1.54'\n"
+    "package: name='de.wiesbadensurvivors.ws2' versionCode='72' versionName='1.1.55'\n"
     "native-code: 'arm64-v8a'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n"
 )
 SOAK_METRICS = {
@@ -619,7 +727,7 @@ class Rank9FeatureTests(unittest.TestCase):
         self.assertTrue(update["ok"])
         self.assertTrue(update["data_preserved"])
         self.assertEqual(update["old_version_name"], "1.1.46")
-        self.assertEqual(update["installed_new"]["version_name"], "1.1.54")
+        self.assertEqual(update["installed_new"]["version_name"], "1.1.55")
         self.assertEqual(update["first_install_time_before"],
                          update["first_install_time_after"])
         self.assertIn("Success", update["steps"]["install_old"]["output"])

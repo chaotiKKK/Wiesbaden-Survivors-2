@@ -1,10 +1,10 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.54 für Windows und Android (20. Dezember 2026).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.55 für Windows und Android (23. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Aktuelle Downloads 1.1.54:** **[Windows x64 1.1.54 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.54/WiesbadenSurvivors2-1.1.54-Windows-x64.zip)** · **[Android ARM64 1.1.54 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.54/WiesbadenSurvivors2-1.1.54-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.54](Docs/Release/v1.1.54/NOTIZEN.md)
+**Aktuelle Downloads 1.1.55:** **[Windows x64 1.1.55 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.55/WiesbadenSurvivors2-1.1.55-Windows-x64.zip)** · **[Android ARM64 1.1.55 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.55/WiesbadenSurvivors2-1.1.55-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.55](Docs/Release/v1.1.55/NOTIZEN.md)
 
-**Release 1.1.54 (20. Dezember 2026):** Update-Speicherprüfung und Vorschaukarte: Vor dem Update-Download prüft das Spiel den freien Speicherplatz, räumt alte Teil-Dateien auf und nennt bei zu wenig Platz die benötigte und verfügbare Größe. Die mobile Wellen-Vorschaukarte ist 540 statt 520 Design-Pixel breit, sodass die längste Detailzeile und beide Auftrags-Knöpfe vollständig hineinpassen. Der Boss-Balance-Nachweis läuft reproduzierbar mit `Tools/run_boss_balance_proofs.py`; die Balance bleibt unverändert. 1.1.54 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht; die Pakete liegen im GitHub-Release und im lokalen `Dist`-Ordner. [Release-Notizen 1.1.54](Docs/Release/v1.1.54/NOTIZEN.md) · [Docs/Release-1.1.54.md](Docs/Release-1.1.54.md) · [GitHub-Release 1.1.54](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.54).
+**Release 1.1.55 (23. Dezember 2026):** Ausbau für Spielgefühl und Mobiltauglichkeit: Gefahrensprache, Boss-Signaturen, Fusion und Waffenstufen, Koop-Signale, Arena-Atmosphäre und Rundenfortschritt sind umgesetzt, dazu das Flow-Spielgefühl; die vier Layout-Fehler am Telefon sind behoben und die Android-APK ist mit 1024er-Texturen und BINKA 40 rund 61 MB kleiner. Die Balance bleibt unverändert. 1.1.55 wurde lokal gebaut und geprüft und wird über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. [Release-Notizen 1.1.55](Docs/Release/v1.1.55/NOTIZEN.md) · [Docs/Release-1.1.55.md](Docs/Release-1.1.55.md) · [GitHub-Release 1.1.55](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.55).
 
 Die gemeinsame Family-&-Friends-Fassung enthält weiterhin die vollständige
 Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit mit eigenem
@@ -12,11 +12,15 @@ Hochkontrast, Textskalierung und Beschriftungen, die prüfbare LAN-Beitritts-UX
 sowie Flow, Zugabe, perfektes Ausweichen, Wellen-Aufträge, Kopfgeld-Elite,
 Arena-Kills und Todes-Coach aus 1.1.47 bis 1.1.51, die Boss-Balance für
 Welle 5 aus 1.1.52, die Boss-Tests und die Koop-Salven-Nachbesserung aus
-1.1.53 sowie aus 1.1.54 die Update-Speicherprüfung, die breitere mobile
-Vorschaukarte und der Boss-Balance-Runner. Geräteabhängige Punkte (LAN
-mit zwei echten Geräten, Leistung/Thermik, In-App-Update am Telefon, hörbare
-Abnahme und Sichtprüfung am Gerät) bleiben ausdrücklich offen. Details und
-Prüfsummen stehen in den [Release-Notizen 1.1.54](Docs/Release/v1.1.54/NOTIZEN.md).
+1.1.53, aus 1.1.54 die Update-Speicherprüfung, die breitere mobile
+Vorschaukarte und der Boss-Balance-Runner sowie aus 1.1.55 die sechs
+Ausbaupunkte (Gefahrensprache, Boss-Signaturen, Fusion und Waffenstufen,
+Koop-Signale, Arena-Atmosphäre, Rundenfortschritt), das Flow-Spielgefühl, die
+vier Layout-Fixes am Telefon und die kleinere Android-APK. Geräteabhängige
+Punkte (LAN mit zwei echten Geräten, Leistung/Thermik, In-App-Update am
+Telefon, hörbare Abnahme und Sichtprüfung am Gerät) bleiben ausdrücklich offen.
+Details und Prüfsummen stehen in den
+[Release-Notizen 1.1.55](Docs/Release/v1.1.55/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -44,6 +48,44 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 ### Windows-Firewall für LAN
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
+
+### Release 1.1.55 (Windows und Android, veröffentlicht)
+
+1.1.55 ist das Ausbau-Release für Spielgefühl und Mobiltauglichkeit: Die sechs
+Punkte der Ausbaurangfolge sind umgesetzt – Gefahrensprache, Boss-Signaturen,
+Fusion und Waffenstufen, Koop-Signale, Arena-Atmosphäre und Rundenfortschritt –,
+dazu kommt das Flow-Spielgefühl für Gameplay, Grafik und Spielspaß. Die vier
+Layout-Fehler am Telefon sind behoben, und 31 Texturen auf 1024 Pixel sowie
+Musik in BINKA 40 senken die Android-APK von 323.310.655 auf
+262.243.935 Bytes. Die Balance bleibt gegenüber 1.1.54 unverändert. Der
+lokale Lauf `python Tools/release_all.py --version 1.1.55 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.55 --sim-work
+D:/WS2-Update-Sim-1.1.55 --zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim`
+endete mit Exit 0 und `RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
+Windows-Paket, Android-APK, Delta 1.1.54 → 1.1.55 und Update-Simulation sind
+bestanden. Das Release
+[v1.1.55](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.55)
+wird über den lokalen Draft-first-Pfad von `Tools/release_all.py` mit
+vollständiger Prüfung vor `--latest` veröffentlicht; Veröffentlichungsdaten und
+Commit stehen nach Abschluss in [Docs/Release-1.1.55.md](Docs/Release-1.1.55.md)
+und [HANDOFF.md](HANDOFF.md). Alle Größen und SHA-256-Werte stehen in
+[Docs/Release-1.1.55.md](Docs/Release-1.1.55.md):
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.55-Windows-x64.zip` | 419.722.978 | `F2AF5437E7646ED0B36A9393EB0B0E09A8F1C4A3EFEFB195A6E24DCACF0629B5` |
+| `WiesbadenSurvivors2-1.1.55-Windows-x64.sha256` | 109 | `51913BBE30339E04D1ADECE9A135D5B79839DD48E35E7344F6AFC2C93282F82F` |
+| `WiesbadenSurvivors2-1.1.55-Android-arm64.apk` | 262.243.935 | `A13639134C545AC10A5F8FC05B3B45517EC2773A91F10C0DFCC13E14F4C8A62F` |
+| `WiesbadenSurvivors2-1.1.55-Android-arm64.sha256` | 111 | `23F61474D2C6BBD2AF78361A1F06AB0459FF32FE82162FE8ABE797CB8D87EA05` |
+| `WiesbadenSurvivors2-1.1.55-debug-symbols.zip` | 78.185.373 | `BD1E2A0FE5F1E24CA7A7DF2A892806EB71A25047EEDED470836DCDF619674258` |
+| `WiesbadenSurvivors2-1.1.55-engine-extras.zip` | 21.828.121 | `DA961632F1208A5B2EC58A985229517652F118CB8A41540FD9B2D0D81FAFE6BB` |
+| `WiesbadenSurvivors2-Android-arm64.apk` (QR-Alias) | 262.243.935 | `A13639134C545AC10A5F8FC05B3B45517EC2773A91F10C0DFCC13E14F4C8A62F` |
+| `WiesbadenSurvivors2-1.1.54-to-1.1.55-Windows-x64-delta.zip` | 416.736.813 | `EFCF08AFC84EE0F72D810C5C5D99D0466D723F8F9723C804C420F966D479614D` |
+| `SHA256SUMS.txt` | 220 | `37ED0111797F7726E9DCC5F7CF0BD9B132B8CFD86F4E9F05CF89F1BAF53EC83B` |
+
+Die Android-APK für 1.1.55 hat Versionscode 72, Paket
+`de.wiesbadensurvivors.ws2`, minSdk 26, targetSdk 36, ABI arm64-v8a und eine
+gültige APK-v2-Signatur mit dem gepinnten Zertifikat `34ee8756…a1c9`.
 
 ### Release 1.1.54 (Windows und Android, veröffentlicht)
 
@@ -278,10 +320,10 @@ veröffentlichten Release-Assets; die vollständige Liste steht in
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-1110AC6A146DEE0928E9842E011AC06486D1346954B0BF5A5218129B38E4B209  479472217  WiesbadenSurvivors2-1.1.54.zip
-8CEF28B136ACC27ECF212B5EAD611ABF62F33DDEB8B9963316A99E50978BCA4E   76193529  WiesbadenSurvivors2-1.1.54-debug-symbols.zip
-BFF5C0129C4D27B3642C0BE5807721FCF0910C04A7E4F96A353CA67ABCA72CA4   21828121  WiesbadenSurvivors2-1.1.54-engine-extras.zip
-78E8EC05B52C97536E7357790DAD608E62BA8D5A16DA50028EF0C9206B9306BE        319  WiesbadenSurvivors2-1.1.54.sha256
+F2AF5437E7646ED0B36A9393EB0B0E09A8F1C4A3EFEFB195A6E24DCACF0629B5  419722978  WiesbadenSurvivors2-1.1.55.zip
+BD1E2A0FE5F1E24CA7A7DF2A892806EB71A25047EEDED470836DCDF619674258   78185373  WiesbadenSurvivors2-1.1.55-debug-symbols.zip
+DA961632F1208A5B2EC58A985229517652F118CB8A41540FD9B2D0D81FAFE6BB   21828121  WiesbadenSurvivors2-1.1.55-engine-extras.zip
+7B6A7738A796BF5FE84F166058A9DC27119DDE04BC0D7FA05E5B15E9F1194214        319  WiesbadenSurvivors2-1.1.55.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 

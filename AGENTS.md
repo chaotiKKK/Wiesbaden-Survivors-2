@@ -52,7 +52,37 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.54** (`StoreVersion=71`, Android version code 71). It
+Current release: **1.1.55** (`StoreVersion=72`, Android version code 72). It
+implements the six remaining expansion points and the flow feel without
+balance changes: danger language (16 attack kinds with form/pattern, sound,
+edge arrow and shot core; 16 new `danger_*` cues), boss signatures for all
+eight bosses (motion, emblem, accent, sound; replicated in co-op), weapon-tier
+and fusion feedback (banners, badges, world cues, haptics, replicated tier),
+coop signals (8 signals with labels, party bar, banners, ground ring, edge
+arrow and `coop_*` cues; `DownReviveSeconds = 3,2` is the single source for
+signal, HUD and respawn timer), arena atmosphere for the seven arenas (label,
+tagline, colours, motif, `arena_mood_*` cues, 4.6 s intro) and run
+progress/completion (`WS2RunProgress.*`, wave bar, result panel,
+`CommitProfile` as single source), plus the flow feel (`WS2FlowFeel.*` magnet,
+ground aura, callout; shared `WS2GroundBars.*`). `WS2Hud.cpp`/`WS2HudLayout.cpp`
+fix the four phone layout defects. Android uses 31 textures at 1024 px and
+BINKA 40: the APK is 262.243.935 bytes instead of 323.310.655. Balance data
+(`bosses.json`, `weapons.json`, `arenas.json`, `fusion_recipes.json`) is
+unchanged. It was built, packaged and rehearsed locally on 23 December 2026
+with `Tools/release_all.py --version 1.1.55 ... --stop-after-sim`
+(`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Android, Windows
+package, delta 1.1.54 -> 1.1.55 and update simulation all PASS; 208/208
+automation tests, 434 Python tests). Publication runs through the same
+draft-first `release_all.py` path from tag `v1.1.55`; the release commit is
+tagged locally and pushed with the branch. Runner `WS2-HP-UE59` is offline,
+so the tag workflow could not build it and the queued tag run is cancelled.
+Local `Dist` holds the 1.1.55 packages, so the `DIST_ARTIFACTS` blocks describe
+1.1.55. See `Docs/Release-1.1.55.md`, `Docs/Release/v1.1.55/NOTIZEN.md`, the
+feature docs `Docs/*-20261222.md` and `Build/automation_full_1.1.55.log` for
+the changes, sizes and SHA-256 values. The Android preflight gate checks the
+1.1.55 package in local `Dist`.
+
+Previous release: **1.1.54** (`StoreVersion=71`, Android version code 71). It
 adds the update storage preflight and stale-partial cleanup (free-space check
 from the release feed package size plus `PartReserveBytes=16777216`, a
 resumable `.part` credited, clear German shortfall label, stale `.part` files
@@ -61,21 +91,13 @@ wave-preview card from 520 to 540 design pixels so the longest event detail
 line and both contract buttons fit, and adds the reproducible
 `Tools/run_boss_balance_proofs.py` runner with Blink `landingDistance` /
 `minLanding` trace fields. Balance, weapons and content are unchanged from
-1.1.53. It was built, packaged and rehearsed locally on 20 December 2026 with
-`Tools/release_all.py --version 1.1.54 ... --stop-after-sim`
-(`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Android, Windows
-package, delta 1.1.53 -> 1.1.54 and update simulation all PASS; 178/178
-automation tests). It was published on 20 December 2026 (14:58:45 CET,
+1.1.53. It was built, packaged and rehearsed locally on 20 December 2026 and
+published on 20 December 2026 (14:58:45 CET,
 `published_at=2026-12-20T13:58:45Z`) as public `latest` with nine assets
 through the same draft-first `release_all.py` path; tag `v1.1.54` points to
-`9bd26ad01331b38fc2cd54a9d34aed79ddc204b5`. Runner `WS2-HP-UE59` is offline,
-so the tag workflow could not build it and the queued tag run `50632739265`
-was cancelled; `Python-Tests` on `9bd26ad` is green (run `50632737401`).
-Local `Dist` holds the 1.1.54 packages, so the `DIST_ARTIFACTS` blocks describe
-1.1.54. See `Docs/Release-1.1.54.md`, `Docs/Release/v1.1.54/NOTIZEN.md`,
-`Docs/Boss-Balance-20261220.md` and `Build/automation_full_1.1.54.log` for the
-changes, sizes and SHA-256 values. The Android preflight gate checks the 1.1.54
-package in local `Dist`.
+`9bd26ad01331b38fc2cd54a9d34aed79ddc204b5`. Runner `WS2-HP-UE59` was offline,
+so the queued tag run `50632739265` was cancelled; `Python-Tests` on `9bd26ad`
+is green (run `50632737401`).
 
 Previous release: **1.1.53** (`StoreVersion=70`, Android version code 70). It
 closes the 1.1.52 audit points without balance changes: the blink skip path
@@ -435,10 +457,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-1110AC6A146DEE0928E9842E011AC06486D1346954B0BF5A5218129B38E4B209  479472217  WiesbadenSurvivors2-1.1.54.zip
-8CEF28B136ACC27ECF212B5EAD611ABF62F33DDEB8B9963316A99E50978BCA4E   76193529  WiesbadenSurvivors2-1.1.54-debug-symbols.zip
-BFF5C0129C4D27B3642C0BE5807721FCF0910C04A7E4F96A353CA67ABCA72CA4   21828121  WiesbadenSurvivors2-1.1.54-engine-extras.zip
-78E8EC05B52C97536E7357790DAD608E62BA8D5A16DA50028EF0C9206B9306BE        319  WiesbadenSurvivors2-1.1.54.sha256
+F2AF5437E7646ED0B36A9393EB0B0E09A8F1C4A3EFEFB195A6E24DCACF0629B5  419722978  WiesbadenSurvivors2-1.1.55.zip
+BD1E2A0FE5F1E24CA7A7DF2A892806EB71A25047EEDED470836DCDF619674258   78185373  WiesbadenSurvivors2-1.1.55-debug-symbols.zip
+DA961632F1208A5B2EC58A985229517652F118CB8A41540FD9B2D0D81FAFE6BB   21828121  WiesbadenSurvivors2-1.1.55-engine-extras.zip
+7B6A7738A796BF5FE84F166058A9DC27119DDE04BC0D7FA05E5B15E9F1194214        319  WiesbadenSurvivors2-1.1.55.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
