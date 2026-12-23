@@ -52,29 +52,26 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.58** (`StoreVersion=75`, Android version code 75). It
-is a HUD bug-fix release without balance or gameplay changes: on phones the
-enemy/stat card vanished after the first shop in 1.1.57. In `WS2Hud.cpp` the
-visibility lambda (`bShopOpen` / low vision -> `Collapsed`) now sits on an
-outer `SBox` around the `SScaleBox` of `StatCardWidget`; the inner card stays
-`SelfHitTestInvisible`, so the card returns after the shop. It also records the
-long Poco F7 Pro run on 1.1.57 (CampaignProof, three played runs: 20 waves
-victory, 7 waves, 11 waves; 38 waves incl. boss waves 5/10/15/20; 0 crashes and
-0 app/engine logcat hits; 59.36/59.50/59.59 fps mean; PSS max 754/574/616 MB;
-battery max 36.0/34.1/35.2 C; thermal status always 0). It was built, packaged
-and rehearsed locally on 23 December 2026 with `Tools/release_all.py --version
-1.1.58 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor,
-BuildCookRun, Android, Windows package, delta 1.1.57 -> 1.1.58 and update
-simulation all PASS; 208/208 automation tests, 434 Python tests). The 1.1.58
-APK (75) was installed over 1.1.57 on the Poco F7 Pro (`f030379a`) with
-progress kept; the stat card is visible again after the first shop (wave 2),
-and reroll, `Fertig`, pause/resume and the X ability worked on device. Local
-`Dist` holds the 1.1.58 packages, so the `DIST_ARTIFACTS` blocks describe
-1.1.58. See `Docs/Release-1.1.58.md`, `Docs/Release/v1.1.58/NOTIZEN.md`,
-`Docs/Release/v1.1.58/evidence/INDEX.md`, `Build/release_all_1.1.58_local.log`
-and `Build/automation_full_1158.log` for changes, sizes, measurements and
-SHA-256 values. The Android preflight gate checks the 1.1.58 package in local
-`Dist`. Runner `WS2-HP-UE59` is offline.
+Current release: **1.1.62** (`StoreVersion=79`, Android version code 79). It
+is a clarity, HUD and test-polish release without balance or content changes:
+the enemy contact shadow is on by default (`EnemyShadowMode()` starts at 1,
+`-ws2enemyshadow=0` turns it off) and its layer is created in `BeginPlay`, so
+the first enemy causes no hitch; `SWS2Hud::RebuildSynergyHintRows` and
+`RebuildWeaponRows` compare string references instead of copying every frame;
+and the test expectations that 1.1.60 left behind are fixed (melee values in
+`WS2MeleeBalanceTest.cpp` and `Tools/test_melee_balance_data.py`, Giftblick
+card text in `WS2ShopRankTest.cpp`, and a version check in
+`Tools/test_release_147_ux.py` that no longer hardcodes 1.1.58). It was built,
+packaged and rehearsed locally on 24 December 2026 with `Tools/release_all.py
+--version 1.1.62 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping,
+Editor, BuildCookRun, Android, Windows package, delta 1.1.61 -> 1.1.62 and
+update simulation all PASS; 208/208 automation tests, 434 Python tests OK,
+2 skipped). Local `Dist` holds the 1.1.62 packages, so the `DIST_ARTIFACTS`
+blocks describe 1.1.62. See `Docs/Release/v1.1.62/NOTIZEN.md`,
+`Build/release_all_1.1.62_local.log`, `Build/automation_full_1162.log` and
+`Build/python_tests_1162.log` for changes, sizes and SHA-256 values. The
+Android preflight gate checks the 1.1.62 package in local `Dist`. Runner
+`WS2-HP-UE59` is offline.
 
 Previous release: **1.1.57** (`StoreVersion=74`, Android version code 74,
 tag `v1.1.57` = `572c9fccec40b658cfc903a0da7bc2f74b4afa7b`). It was a mobile
@@ -477,10 +474,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-9F6E9073FB21CAB9383CBAFBA18D01B0160BF47B7A29D3A907DA54359326DACE  419733578  WiesbadenSurvivors2-1.1.58.zip
-C920E5AF0500A2926B82EA21D6B4919712BE98CA80A19FB61A62F7EBA7A8265D   76984332  WiesbadenSurvivors2-1.1.58-debug-symbols.zip
-8E9DFFDF7EA81E1B0B67E62E2A4C7D902F4C0DA606B992F5EB27B6FA4F3B923D   21828121  WiesbadenSurvivors2-1.1.58-engine-extras.zip
-C0DAEA6EF3D2D69AA04E740F8418288FA9A46A2EB8D5FD0D16012DACF1AA799D        319  WiesbadenSurvivors2-1.1.58.sha256
+86D95ED0497ABFDD3E6C2955271E4DF43C80C6824FA44E834524C9D216CC9EC1  419733917  WiesbadenSurvivors2-1.1.62.zip
+7DCD7161CF1E26AA6E551D7DDA21090AB8F2EC9CBE88CD4EAD44C42B0F646D50   76882493  WiesbadenSurvivors2-1.1.62-debug-symbols.zip
+B298632E69BF5F1E78F97D0780994438CCAB8C8AC4550C7B5CCAC6BD0E29CBD5   21828121  WiesbadenSurvivors2-1.1.62-engine-extras.zip
+EBC9B17C8B8475E0347D946B3A1F44774DF5270FD90E5BAEF8C1AC05A72F2B70        319  WiesbadenSurvivors2-1.1.62.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

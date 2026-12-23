@@ -1,8 +1,10 @@
-Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.58 für Windows und Android (23. Dezember 2026).
+Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.62 für Windows und Android (24. Dezember 2026).
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Aktuelle Downloads 1.1.58:** **[Windows x64 1.1.58 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.58/WiesbadenSurvivors2-1.1.58-Windows-x64.zip)** · **[Android ARM64 1.1.58 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.58/WiesbadenSurvivors2-1.1.58-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.58](Docs/Release/v1.1.58/NOTIZEN.md)
+**Aktuelle Downloads 1.1.62:** **[Windows x64 1.1.62 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.62/WiesbadenSurvivors2-1.1.62-Windows-x64.zip)** · **[Android ARM64 1.1.62 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.62/WiesbadenSurvivors2-1.1.62-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.62](Docs/Release/v1.1.62/NOTIZEN.md)
+
+**Release 1.1.62 (24. Dezember 2026):** Der Kontakt-Schatten unter regulären Gegnern ist jetzt standardmäßig an und macht Figuren in dichten Wellen besser unterscheidbar (`-ws2enemyshadow=0` schaltet ihn ab). Die Schatten-Ebene entsteht schon in `BeginPlay` und kostet beim ersten Gegner keinen Ruckler. Das HUD kopiert Waffen- und Synergiehinweiszeilen nicht mehr in jedem Frame. Zwei Test-Erwartungen aus dem 1.1.60-Waffenschaden sind an der Ursache nachgezogen; Balance, Klang und Spielinhalte bleiben gegenüber 1.1.61 unverändert. 1.1.62 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. [Release-Notizen 1.1.62](Docs/Release/v1.1.62/NOTIZEN.md) · [GitHub-Release 1.1.62](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.62).
 
 **Release 1.1.58 (23. Dezember 2026):** Der HUD-Fix bringt die Gegner-/Statistik-Karte auf dem Telefon nach dem Schließen des Shops zurück (sie war in 1.1.57 nach dem ersten Shop unsichtbar geblieben). Dazu dokumentiert 1.1.58 den langen Gerätelauf auf dem Poco F7 Pro über drei gespielte Runden mit 38 Wellen inklusive Boss-Wellen: kein Absturz, kein `FATAL`, rund 60 fps, keine thermische Drosselung. Balance und Spielinhalte bleiben unverändert. 1.1.58 wurde lokal gebaut, geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. [Release-Notizen 1.1.58](Docs/Release/v1.1.58/NOTIZEN.md) · [Docs/Release-1.1.58.md](Docs/Release-1.1.58.md) · [GitHub-Release 1.1.58](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.58).
 
@@ -21,13 +23,14 @@ Koop-Signale, Arena-Atmosphäre, Rundenfortschritt), das Flow-Spielgefühl, die
 vier Layout-Fixes am Telefon und die kleinere Android-APK, aus 1.1.56 die
 rechtsbündige HUD-Anordnung und die Touch-Buttons unten rechts sowie aus
 1.1.57 die HUD-Spalte unter der Stat-Karte, tiefere Touch-Buttons, die
-Hitch-/Auflösungsregelung und den Boss-Silhouetten-Fix sowie aus 1.1.58 der
+Hitch-/Auflösungsregelung und den Boss-Silhouetten-Fix, aus 1.1.58 der
 HUD-Karten-Fix nach dem Shop und der dokumentierte Langzeitlauf über drei
-Runden.
+Runden sowie aus 1.1.62 die standardmäßigen Kontakt-Schatten unter Gegnern und
+die aufgeräumte HUD-Textverarbeitung.
 Geräteabhängige Punkte (LAN mit zwei echten Geräten, Leistung/Thermik,
 In-App-Update am Telefon, hörbare Abnahme und Sichtprüfung am Gerät) bleiben
 ausdrücklich offen. Details und Prüfsummen stehen in den
-[Release-Notizen 1.1.58](Docs/Release/v1.1.58/NOTIZEN.md).
+[Release-Notizen 1.1.62](Docs/Release/v1.1.62/NOTIZEN.md).
 [Mod-Beschreibung](Mods/Brandmauer/README.md) · [Übergabe](HANDOFF.md)
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia und Sebastian verteidigen mit dem Wiesbadener Team sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der aktuelle Quellstand baut mit **Unreal Engine 5.9.0**.
@@ -55,6 +58,38 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 ### Windows-Firewall für LAN
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
+
+### Release 1.1.62 (Windows und Android, veröffentlicht)
+
+1.1.62 ist ein Übersichts-, HUD- und Test-Feinschliff. Der Kontakt-Schatten
+unter regulären Gegnern ist standardmäßig an (`EnemyShadowMode()` startet bei
+1, `-ws2enemyshadow=0` schaltet ihn ab, `2` zeichnet ihn breiter) und wird in
+`BeginPlay` vor dem ersten Frame registriert, damit der erste Gegner keinen
+Ruckler erzeugt. Die HUD-Zeilen für Waffe und Synergiehinweis vergleichen
+Referenzen statt in jedem Frame zu kopieren. Zwei Test-Erwartungen aus 1.1.60
+(Nahkampf-Werte und Giftblick-Shopkarte) und der Versionscheck in
+`Tools/test_release_147_ux.py` sind an der Ursache nachgezogen. Balance, Klang
+und Spielinhalte sind gegenüber 1.1.61 unverändert. Der lokale Lauf
+`python Tools/release_all.py --version 1.1.62 --ue-root D:/Epic-Unreal/UE_5.9
+--android-out C:/WS2-Android-1.1.62 --sim-work D:/WS2-Update-Sim-1.1.62
+--zen-cache C:/WS2-Android-Zen-1.1.51 --stop-after-sim` endete mit Exit 0 und
+`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Windows-Paket,
+Android-APK, Delta 1.1.61 → 1.1.62 und Update-Simulation sind bestanden.
+Automation `WS2.` 208/208 Success, Python 434 Tests OK (2 skipped).
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `WiesbadenSurvivors2-1.1.62-Windows-x64.zip` | 419.733.917 | `86D95ED0497ABFDD3E6C2955271E4DF43C80C6824FA44E834524C9D216CC9EC1` |
+| `WiesbadenSurvivors2-1.1.62-Android-arm64.apk` | 262.246.415 | `7E73EC4C405DDABE54EADA92DE092BF93A12314A1FA112676A26963FC259D256` |
+| `WiesbadenSurvivors2-1.1.62-debug-symbols.zip` | 76.882.493 | `7DCD7161CF1E26AA6E551D7DDA21090AB8F2EC9CBE88CD4EAD44C42B0F646D50` |
+| `WiesbadenSurvivors2-1.1.62-engine-extras.zip` | 21.828.121 | `B298632E69BF5F1E78F97D0780994438CCAB8C8AC4550C7B5CCAC6BD0E29CBD5` |
+| `WiesbadenSurvivors2-1.1.61-to-1.1.62-Windows-x64-delta.zip` | 100.713.370 | `CEAA8DDB336A4C5490420D5130C347A79BB3996CDE6E00E27C1199C998DB5C4F` |
+
+Die 1.1.62-APK hat Versionscode 79, Paket `de.wiesbadensurvivors.ws2`,
+minSdk 26, targetSdk 36, ABI arm64-v8a und eine gültige APK-v2-Signatur mit dem
+gepinnten Zertifikat. Der QR-Alias `WiesbadenSurvivors2-Android-arm64.apk` ist
+bytegleich mit der versionierten APK. Details stehen in
+[Docs/Release/v1.1.62/NOTIZEN.md](Docs/Release/v1.1.62/NOTIZEN.md).
 
 ### Release 1.1.58 (Windows und Android, veröffentlicht)
 
@@ -424,10 +459,10 @@ veröffentlichten Release-Assets; die vollständige Liste steht in
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-9F6E9073FB21CAB9383CBAFBA18D01B0160BF47B7A29D3A907DA54359326DACE  419733578  WiesbadenSurvivors2-1.1.58.zip
-C920E5AF0500A2926B82EA21D6B4919712BE98CA80A19FB61A62F7EBA7A8265D   76984332  WiesbadenSurvivors2-1.1.58-debug-symbols.zip
-8E9DFFDF7EA81E1B0B67E62E2A4C7D902F4C0DA606B992F5EB27B6FA4F3B923D   21828121  WiesbadenSurvivors2-1.1.58-engine-extras.zip
-C0DAEA6EF3D2D69AA04E740F8418288FA9A46A2EB8D5FD0D16012DACF1AA799D        319  WiesbadenSurvivors2-1.1.58.sha256
+86D95ED0497ABFDD3E6C2955271E4DF43C80C6824FA44E834524C9D216CC9EC1  419733917  WiesbadenSurvivors2-1.1.62.zip
+7DCD7161CF1E26AA6E551D7DDA21090AB8F2EC9CBE88CD4EAD44C42B0F646D50   76882493  WiesbadenSurvivors2-1.1.62-debug-symbols.zip
+B298632E69BF5F1E78F97D0780994438CCAB8C8AC4550C7B5CCAC6BD0E29CBD5   21828121  WiesbadenSurvivors2-1.1.62-engine-extras.zip
+EBC9B17C8B8475E0347D946B3A1F44774DF5270FD90E5BAEF8C1AC05A72F2B70        319  WiesbadenSurvivors2-1.1.62.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 
