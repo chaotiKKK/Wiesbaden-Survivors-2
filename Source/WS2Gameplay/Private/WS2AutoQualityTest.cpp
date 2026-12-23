@@ -136,6 +136,32 @@ bool FWS2OptionsAutoQualityTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("cooldown keeps the tier"), SlowController.Tier(), 1);
 	}
 
+	// Hitch rule: mostly fast frames with one long frame drop the tier with reason "hitch".
+	{
+		WS2AutoQuality::FController HitchController(2);
+		int32 Decisions = 0;
+		WS2AutoQuality::FDecision LastDecision;
+		for (int32 Frame = 0; Frame < 300; ++Frame)
+		{
+			const WS2AutoQuality::FDecision Decision = HitchController.Observe(Frame == 250 ? 0.060 : 0.010);
+			if (Decision.bChanged)
+			{
+				++Decisions;
+				LastDecision = Decision;
+			}
+		}
+		TestEqual(TEXT("one hitch causes one downgrade"), Decisions, 1);
+		TestEqual(TEXT("hitch drops one tier"), LastDecision.Tier, 1);
+		TestEqual(TEXT("hitch reason is logged"), FString(LastDecision.Reason), FString(TEXT("hitch")));
+		TestTrue(TEXT("worst frame time is reported"), LastDecision.WorstFrameMs >= 59.0);
+		TestTrue(TEXT("average stays fast"), LastDecision.AverageFrameMs < 12.0);
+	}
+
+	TestEqual(TEXT("tier 0 resolution is 55 percent"), WS2VideoOptions::AutoQualityResolutionPercent(0), 55);
+	TestEqual(TEXT("tier 1 resolution is 70 percent"), WS2VideoOptions::AutoQualityResolutionPercent(1), 70);
+	TestEqual(TEXT("tier 2 resolution is 85 percent"), WS2VideoOptions::AutoQualityResolutionPercent(2), 85);
+	TestEqual(TEXT("tier 3 resolution is 100 percent"), WS2VideoOptions::AutoQualityResolutionPercent(3), 100);
+
 	// Hysteresis: 14 ms (71 fps) is above target but below the upgrade headroom.
 	{
 		WS2AutoQuality::FController SteadyController(1);

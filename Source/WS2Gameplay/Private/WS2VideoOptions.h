@@ -36,6 +36,13 @@ namespace WS2VideoOptions
 	/** Applies one automatic quality tier (0..3) with its effect density and saves it. */
 	void ApplyAutoQualityTier(int32 Tier);
 
+	/** Render scale for an automatic tier: 0=55 %, 1=70 %, 2=85 %, 3=100 %. */
+	int32 AutoQualityResolutionPercent(int32 Tier);
+	/** Android runtime render scale for a tier; never raises a smaller user scale. */
+	void ApplyAutoQualityResolution(int32 Tier);
+	/** Restores the saved resolution scale after automatic quality is switched off. */
+	void RestoreUserResolutionScale();
+
 	/** Optional point-sampled look. Persisted and applied to the live engine. */
 	bool TogglePixelFilter();
 	bool IsPixelFilterEnabled();

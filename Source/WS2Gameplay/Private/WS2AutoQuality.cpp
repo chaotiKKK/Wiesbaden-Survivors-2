@@ -126,6 +126,7 @@ void WS2AutoQuality::FController::Reset(int32 InTier)
 	Elapsed = 0.0;
 	WindowElapsed = 0.0;
 	WindowMs = 0.0;
+	WorstFrameMs = 0.0;
 	WindowFrames = 0;
 	Cooldown = 0.0;
 	AverageFrameMs = 0.0;
@@ -154,12 +155,14 @@ WS2AutoQuality::FDecision WS2AutoQuality::FController::Observe(double DeltaSecon
 		Cooldown = FMath::Max(0.0, Cooldown - Delta);
 		WindowElapsed = 0.0;
 		WindowMs = 0.0;
+		WorstFrameMs = 0.0;
 		WindowFrames = 0;
 		return Decision;
 	}
 
 	WindowElapsed += Delta;
 	WindowMs += Delta * 1000.0;
+	WorstFrameMs = FMath::Max(WorstFrameMs, Delta * 1000.0);
 	++WindowFrames;
 	if (WindowElapsed < WindowSeconds)
 	{
@@ -167,8 +170,11 @@ WS2AutoQuality::FDecision WS2AutoQuality::FController::Observe(double DeltaSecon
 	}
 
 	AverageFrameMs = WindowMs / FMath::Max(1, WindowFrames);
+	Decision.WorstFrameMs = WorstFrameMs;
+	const double WindowWorstMs = WorstFrameMs;
 	WindowElapsed = 0.0;
 	WindowMs = 0.0;
+	WorstFrameMs = 0.0;
 	WindowFrames = 0;
 
 	if (CurrentTier > MinTier && AverageFrameMs > DowngradeFrameMs)
@@ -180,7 +186,17 @@ WS2AutoQuality::FDecision WS2AutoQuality::FController::Observe(double DeltaSecon
 		Decision.AverageFrameMs = AverageFrameMs;
 		Decision.Reason = TEXT("slow");
 	}
-	else if (CurrentTier < MaxTier && AverageFrameMs < UpgradeFrameMs)
+	else if (CurrentTier > MinTier && WindowWorstMs >= HitchFrameMs)
+	{
+		// A single long hitch is visible even when the average stays near 60 fps.
+		--CurrentTier;
+		Cooldown = CooldownSeconds;
+		Decision.Tier = CurrentTier;
+		Decision.bChanged = true;
+		Decision.AverageFrameMs = AverageFrameMs;
+		Decision.Reason = TEXT("hitch");
+	}
+	else if (CurrentTier < MaxTier && AverageFrameMs < UpgradeFrameMs && WindowWorstMs < HitchFrameMs)
 	{
 		++CurrentTier;
 		Cooldown = CooldownSeconds;

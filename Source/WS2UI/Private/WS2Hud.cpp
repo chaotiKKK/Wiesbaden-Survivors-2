@@ -2196,29 +2196,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			TopLeftSlot
 		];
 	const EHorizontalAlignment StackAlign = bMobileLayout ? HAlign_Right : HAlign_Center;
-	const TSharedRef<SWidget> Cards = SNew(SOverlay)
-		// ----------------------------------------------------------- top left
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(bMobileLayout ? VAlign_Fill : VAlign_Top)
-		.Padding(bMobileLayout ? FMargin(14.f, 12.f, 0.f, 0.f) : FMargin(24.f, 20.f))
-		[
-			TopLeftSlot
-		]
-
-		// --------------------------------------------------------- top center
-		// Wave card, boss frame and revive panel stack in one column so extra
-		// HUD lines (warning, catch-up) can never slide behind the boss bar.
-		// The column scales down on short viewports so toast space at the bottom
-		// stays clear and large-text layouts never run off the screen.
-		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
-		.Padding(bMobileLayout
-			? (WS2InterfaceStyle::LowVisionEnabled()
-				? FMargin(0.f, 12.f, 14.f, WS2HudLayout::Constants::MobileTopStackBottomReserveLowVision)
-				: FMargin(0.f, 12.f,
-					14.f + WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::StatCardMobileWidth)
-						+ WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::TopStackGap),
-					WS2HudLayout::Constants::MobileTopStackBottomReserve))
-			: FMargin(0.f, 20.f, 0.f, 40.f))
-		[
+	const TSharedRef<SWidget> TopStackWidget =
 			SNew(SScaleBox)
 			.HAlign(StackAlign)
 			.VAlign(VAlign_Top)
@@ -2777,15 +2755,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				RevivePanel()
 			]
 				]
-			]
-		]
-
-		// ---------------------------------------------------------- top right
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(bMobileLayout ? FMargin(14.f, 12.f) : FMargin(24.f, 20.f))
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().FillHeight(bMobileLayout && WS2InterfaceStyle::LowVisionEnabled() ? 0.172f : 1.f).HAlign(HAlign_Right).VAlign(VAlign_Top)
-			[
+			];
+	const TSharedRef<SWidget> StatCardWidget =
 				SNew(SScaleBox)
 				.HAlign(HAlign_Right)
 				.VAlign(VAlign_Top)
@@ -2809,12 +2780,47 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 						)
 					]
-				]
-			]
-			+ SVerticalBox::Slot().FillHeight(bMobileLayout && WS2InterfaceStyle::LowVisionEnabled() ? 0.828f : 0.f)
+				];
+	const TSharedRef<SWidget> CardsBody = bMobileLayout
+		? StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
+			.Visibility(EVisibility::SelfHitTestInvisible)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 			[
-				SNullWidget::NullWidget
+				StatCardWidget
 			]
+			+ SVerticalBox::Slot().FillHeight(1.f).HAlign(HAlign_Fill)
+			.Padding(0.f, WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::TopStackGap), 0.f,
+				WS2InterfaceStyle::LowVisionEnabled()
+					? WS2HudLayout::Constants::MobileTopStackBottomReserveLowVision
+					: WS2HudLayout::Constants::MobileTopStackBottomReserve)
+			[
+				TopStackWidget
+			])
+		: StaticCastSharedRef<SWidget>(SNew(SOverlay)
+			.Visibility(EVisibility::SelfHitTestInvisible)
+			+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill).Padding(0.f, 20.f, 0.f, 40.f)
+			[
+				TopStackWidget
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24.f, 20.f)
+			[
+				StatCardWidget
+			]);
+	const TSharedRef<SWidget> Cards = SNew(SOverlay)
+		// ----------------------------------------------------------- top left
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(bMobileLayout ? VAlign_Fill : VAlign_Top)
+		.Padding(bMobileLayout ? FMargin(14.f, 12.f, 0.f, 0.f) : FMargin(24.f, 20.f))
+		[
+			TopLeftSlot
+		]
+
+		// ------------------------------------------------- top right column
+		// Mobile: stat card top right, wave stack right-aligned directly below
+		// it in the same column. Desktop: stack centered, stat card top right.
+		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+		.Padding(bMobileLayout ? FMargin(14.f, 12.f, 14.f, 0.f) : FMargin(0.f))
+		[
+			CardsBody
 		]
 
 		// --------------------------------------------------------------- shop

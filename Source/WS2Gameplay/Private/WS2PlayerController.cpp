@@ -3064,6 +3064,10 @@ void AWS2PlayerController::TickAutoQuality(float DeltaSeconds)
 	}
 	if (!WS2AutoQuality::Enabled())
 	{
+		if (bAutoQualityInitialized)
+		{
+			WS2VideoOptions::RestoreUserResolutionScale();
+		}
 		bAutoQualityInitialized = false;
 		return;
 	}
@@ -3072,11 +3076,13 @@ void AWS2PlayerController::TickAutoQuality(float DeltaSeconds)
 	{
 		AutoQualityController.Reset(CurrentQuality >= 0 ? CurrentQuality : 2);
 		bAutoQualityInitialized = true;
+		WS2VideoOptions::ApplyAutoQualityResolution(AutoQualityController.Tier());
 	}
 	else if (CurrentQuality >= 0 && CurrentQuality != AutoQualityController.Tier())
 	{
 		// A manual quality choice restarts the measuring window at that tier.
 		AutoQualityController.Reset(CurrentQuality);
+		WS2VideoOptions::ApplyAutoQualityResolution(CurrentQuality);
 	}
 	const WS2AutoQuality::FDecision Decision = AutoQualityController.Observe(DeltaSeconds);
 	if (Decision.bChanged)

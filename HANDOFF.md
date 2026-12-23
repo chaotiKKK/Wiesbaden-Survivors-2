@@ -7280,3 +7280,45 @@ unverändert nur für `-r2`/`-r4`.
   `2c1de26a381016daf8ad4f86139b937edb23038e`; Publish-Log
   `Build/release_all_1.1.56_publish.log` endet mit
   `RELEASE_ALL_OK  v1.1.56 verified and public (9 assets)`.
+
+## Arbeitsstand 23. Dezember 2026 – Release 1.1.57
+
+- **Auftrag:** HUD auf dem Telefon weiter nach rechts unter das Menü, Buttons
+  A/B usw. weiter nach unten, Performance überarbeiten, Absturz in Runde 3
+  beheben; alle Freigaben erteilt, keine Rückfragen.
+- **Code:** Die Änderungen liegen auf Branch `ws2/gamefeel-1.1.25-20261214`
+  (HUD-Spalte mit Stat-Karte und Stapel rechts untereinander,
+  `StackRight = Width - Margin`, `BottomEdgeInset=8`; `HitchFrameMs`,
+  Android-Auflösungsstufen 55/70/85/100 über `r.ScreenPercentage`,
+  FXAA-Standard auf Android; HUD-/GameMode-/Gegnerstatus-Optimierungen;
+  `GetBossVisualSilhouette` nur noch über Bounds-Ecken).
+- **Version:** `Config/DefaultGame.ini` `ProjectVersion=1.1.57` / `Tag=v1.1.57`;
+  `Config/Android/AndroidEngine.ini` `VersionDisplayName=1.1.57` /
+  `StoreVersion=74`; Eintrag `1.1.57` in `WS2WhatsNew.cpp`; Gerätecheck und
+  Tests auf 1.1.57 (74) aktualisiert.
+- **Build und Prüfung lokal:** `RELEASE_ALL_LOCAL_OK` für v1.1.57 (Shipping,
+  Editor, BuildCookRun, Windows-Paket, Android-APK, Delta 1.1.56 → 1.1.57 mit
+  100.707.867 Bytes und Update-Simulation PASS; `Build/release_all_1.1.57_local.log`);
+  Automation `208/208 Success` (`Build/automation_full_perf.log`); fokussiert
+  9/9 (`Build/automation_perf_focus.log`); Python `434 Tests OK (2 übersprungen)`
+  (`Build/python_release_1.1.57.log`); WARP-Sichtbelege bei 100 % sowie 135 %
+  Schrift / HUD 80 % und Low-Vision.
+- **Android-APK 1.1.57:** 262.250.919 Bytes, Version 1.1.57 (Versionscode 74),
+  SHA-256 `5BF8CC93993105832D164F21A5E2DDA703E9F43D2962BD953769FF57FAC0D051`;
+  Windows-ZIP 419.728.417 Bytes, SHA-256
+  `4CB9E2BD390773A3F32B24F50F33E500DDA98AF82C82DC53B4F21D5680D0A96A`.
+- **Gerätetest Poco F7 Pro (`f030379a`, Android 17):** 1.1.57 (74) per
+  `adb install -r` über 1.1.56 installiert, Fortschritt erhalten; WhatsNew
+  1.1.57, Solo-Start, HUD rechts unter der Stat-Karte und tiefere Buttons
+  gesehen (`Build/device_1.1.57_run.png`); Wave-5-Bosskampf rund 20 s bis
+  „Runde verloren“ ohne Absturz, Prozess aktiv, kein `SIGSEGV`/`FATAL` im
+  Logcat (`Build/device_1.1.57_boss20.png`); SurfaceFlinger TimeStats im
+  Bossfenster 1126 Frames, 0 Drops, 1057×16 ms, 25×25 ms, 3×33 ms, Ø 58,1 fps
+  (`Build/device_sf_1.1.57_boss.txt`) gegen 1.1.56-Baseline mit 17773 Frames,
+  11 Drops, 383×33 ms, Ø 61,0 fps (kein gleich langer Vergleich).
+- **Offen:** Vollständige manuelle Runde/mehrere Wellen mit 1.1.57 und ein
+  Langzeit-/Thermik-Lauf stehen aus; der Absturz in Runde 3 wurde nicht über
+  eine komplette Runde nachgestellt.
+- **Veröffentlichung:** Commit, Tag `v1.1.57`, Publish über `Tools/release_all.py`
+  und `--verify-only` folgen; danach werden Zeitpunkt, Release-Commit und
+  Publish-Log hier ergänzt.

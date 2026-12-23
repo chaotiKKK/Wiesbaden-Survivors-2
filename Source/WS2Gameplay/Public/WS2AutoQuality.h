@@ -28,6 +28,8 @@ namespace WS2AutoQuality
 	constexpr double DowngradeFrameMs = static_cast<double>(TargetFrameMs) * 1.12;
 	/** Headroom needed before the tier rises again; prevents up/down flapping. */
 	constexpr double UpgradeFrameMs = static_cast<double>(TargetFrameMs) * 0.72;
+	/** A single frame above this is a visible hitch even when the average is fine. */
+	constexpr double HitchFrameMs = static_cast<double>(TargetFrameMs) * 2.6;
 
 	/** Engine quality level (0..3) for a tier. */
 	int32 QualityLevelForTier(int32 Tier);
@@ -45,6 +47,7 @@ namespace WS2AutoQuality
 		int32 Tier = 2;
 		bool bChanged = false;
 		double AverageFrameMs = 0.0;
+		double WorstFrameMs = 0.0;
 		const TCHAR* Reason = TEXT("");
 	};
 
@@ -64,6 +67,7 @@ namespace WS2AutoQuality
 		double Elapsed = 0.0;
 		double WindowElapsed = 0.0;
 		double WindowMs = 0.0;
+		double WorstFrameMs = 0.0;
 		int32 WindowFrames = 0;
 		double Cooldown = 0.0;
 		double AverageFrameMs = 0.0;

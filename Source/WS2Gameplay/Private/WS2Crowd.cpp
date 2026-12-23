@@ -1,6 +1,7 @@
 #include "WS2Crowd.h"
 
 #include "WS2CombatFeel.h"
+#include "WS2EffectDensitySettings.h"
 #include "WS2FlowFeel.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2Dart.h"
@@ -2001,29 +2002,20 @@ bool AWS2Crowd::GetBossVisualSilhouette(int32 BossDefIndex, FTransform& OutTrans
 	TArray<FVector>& Points = BossSilhouettePoints.FindOrAdd(BossDefIndex);
 	if (Points.Num() == 0)
 	{
-		const FStaticMeshRenderData* RenderData = Asset->GetRenderData();
-		if (RenderData && RenderData->LODResources.Num() > 0)
+		// The Slate paint path runs while the renderer may already have released
+		// or moved the mesh vertex buffers. Reading RenderData->LODResources here
+		// crashed on Android (SIGSEGV in PositionVertexBuffer). The bounds box is
+		// available on every platform and keeps the guide arrow above the boss.
+		FTransform BoundsTransform = FTransform::Identity;
+		FBox LocalBounds(ForceInit);
+		if (GetBossVisualBox(BossDefIndex, BoundsTransform, LocalBounds))
 		{
-			const FPositionVertexBuffer& Positions = RenderData->LODResources[0].VertexBuffers.PositionVertexBuffer;
-			const uint32 VertexCount = Positions.GetNumVertices();
-			Points.Reserve(static_cast<int32>(VertexCount));
-			for (uint32 VertexIndex = 0; VertexIndex < VertexCount; ++VertexIndex)
+			Points.Reserve(8);
+			for (int32 Corner = 0; Corner < 8; ++Corner)
 			{
-				Points.Add(FVector(Positions.VertexPosition(VertexIndex)));
-			}
-		}
-		if (Points.Num() == 0)
-		{
-			FTransform FallbackTransform = FTransform::Identity;
-			FBox LocalBounds(ForceInit);
-			if (GetBossVisualBox(BossDefIndex, FallbackTransform, LocalBounds))
-			{
-				for (int32 Corner = 0; Corner < 8; ++Corner)
-				{
-					Points.Add(FVector((Corner & 1) ? LocalBounds.Max.X : LocalBounds.Min.X,
-						(Corner & 2) ? LocalBounds.Max.Y : LocalBounds.Min.Y,
-						(Corner & 4) ? LocalBounds.Max.Z : LocalBounds.Min.Z));
-				}
+				Points.Add(FVector((Corner & 1) ? LocalBounds.Max.X : LocalBounds.Min.X,
+					(Corner & 2) ? LocalBounds.Max.Y : LocalBounds.Min.Y,
+					(Corner & 4) ? LocalBounds.Max.Z : LocalBounds.Min.Z));
 			}
 		}
 	}
@@ -6674,6 +6666,10 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 	const double R = Layout.StatusRadius;
 	const double ParticleTop = FMath::Clamp(static_cast<double>(Radius) * 2.4, 92.0, 210.0);
 	const double Thick = Layout.StatusThickness;
+	const WS2EffectDensity::ELevel Density = WS2EffectDensity::Current();
+	const int32 RingBars = Density == WS2EffectDensity::ELevel::Minimal ? 4
+		: (Density == WS2EffectDensity::ELevel::Reduced ? 6 : 8);
+	const bool bSparks = Density == WS2EffectDensity::ELevel::Full;
 	const auto AddRing = [&](int32 Type, double RingRadius, double Phase)
 	{
 		UInstancedStaticMeshComponent* Layer = EnemyStatusRingLayers[Type];
@@ -6681,22 +6677,26 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 		{
 			return;
 		}
-		constexpr int32 Bars = 8;
-		const double Arc = 2.0 * UE_DOUBLE_PI * RingRadius / Bars;
+		TArray<FTransform>& Transforms = EnemyInstanceLayers.FindOrAdd(Layer);
+		const double Arc = 2.0 * UE_DOUBLE_PI * RingRadius / RingBars;
 		const double Speed = Type == 5 ? 3.0 : (Type == 4 ? 2.4 : (Type == 1 || Type == 3 ? -0.7 : 0.7));
 		const double Spin = Now * Speed;
-		for (int32 Bar = 0; Bar < Bars; ++Bar)
+		for (int32 Bar = 0; Bar < RingBars; ++Bar)
 		{
-			const double Angle = (Bar + 0.5) * (2.0 * UE_DOUBLE_PI / Bars) + Spin + Phase;
+			const double Angle = (Bar + 0.5) * (2.0 * UE_DOUBLE_PI / RingBars) + Spin + Phase;
 			const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
 			const FVector2D Pos = World + Dir * RingRadius;
 			const FTransform T(FRotator(0.0, FMath::RadiansToDegrees(Angle) + 90.0, 0.0),
 				FVector(Pos.X, Pos.Y, 3.5), FVector(Arc * 0.62 / 100.0, Thick / 100.0, 0.035));
-			EnemyInstanceLayers.FindOrAdd(Layer).Add(T);
+			Transforms.Add(T);
 		}
 	};
 	const auto AddSpark = [&](int32 Type, const FVector2D& At, double Z, double Size)
 	{
+		if (!bSparks)
+		{
+			return;
+		}
 		UInstancedStaticMeshComponent* Layer = EnemyStatusSparkLayers[Type];
 		if (!Layer)
 		{
@@ -6721,7 +6721,20 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 		const double Angle = Type * (2.0 * UE_DOUBLE_PI / static_cast<double>(WS2StatusGlyphs::StatusCount));
 		const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle));
 		const FVector2D Anchor = World + Dir * (InRingRadius + GlyphSize * 1.25 + 2.0);
-		const TArray<WS2StatusGlyphs::FBar> Bars = WS2StatusGlyphs::Build(static_cast<WS2StatusGlyphs::EStatus>(Type));
+		// The glyph silhouettes are fixed; build them once instead of allocating
+		// a fresh array for every status-bearing enemy on every frame.
+		static const TArray<TArray<WS2StatusGlyphs::FBar>> CachedBars = []()
+		{
+			TArray<TArray<WS2StatusGlyphs::FBar>> Built;
+			Built.SetNum(WS2StatusGlyphs::StatusCount);
+			for (int32 GlyphType = 0; GlyphType < WS2StatusGlyphs::StatusCount; ++GlyphType)
+			{
+				Built[GlyphType] = WS2StatusGlyphs::Build(static_cast<WS2StatusGlyphs::EStatus>(GlyphType));
+			}
+			return Built;
+		}();
+		TArray<FTransform>& Transforms = EnemyInstanceLayers.FindOrAdd(Layer);
+		const TArray<WS2StatusGlyphs::FBar>& Bars = CachedBars[Type];
 		for (const WS2StatusGlyphs::FBar& Bar : Bars)
 		{
 			const FVector2D Delta = Bar.B - Bar.A;
@@ -6731,15 +6744,15 @@ void AWS2Crowd::DrawEnemyStatus(const FVector2D& World, float Radius, uint8 Stat
 			if (LengthNorm < 0.5)
 			{
 				const double Side = FMath::Max(2.6, GlyphSize * 0.26);
-				EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(FRotator::ZeroRotator,
+				Transforms.Add(FTransform(FRotator::ZeroRotator,
 					FVector(Pos.X, Pos.Y, 4.6), FVector(Side / 100.0, Side / 100.0, 0.035)));
 				continue;
 			}
 			const FVector2D WorldDir = GlyphUp * Delta.X + GlyphRight * Delta.Y;
 			const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(WorldDir.Y, WorldDir.X));
-			const double Thick = FMath::Max(2.8, GlyphSize * 0.17);
-			EnemyInstanceLayers.FindOrAdd(Layer).Add(FTransform(FRotator(0.0, Yaw, 0.0),
-				FVector(Pos.X, Pos.Y, 4.6), FVector(LengthNorm * GlyphSize / 100.0, Thick / 100.0, 0.035)));
+			const double BarThick = FMath::Max(2.8, GlyphSize * 0.17);
+			Transforms.Add(FTransform(FRotator(0.0, Yaw, 0.0),
+				FVector(Pos.X, Pos.Y, 4.6), FVector(LengthNorm * GlyphSize / 100.0, BarThick / 100.0, 0.035)));
 		}
 	};
 	const double StunZ = FMath::Max(96.0, ParticleTop * 0.78);

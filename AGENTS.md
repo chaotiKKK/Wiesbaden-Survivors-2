@@ -52,25 +52,38 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.56** (`StoreVersion=73`, Android version code 73). It
-is a touch-layout release without balance or gameplay changes: on mobile the
-wave card, preview, bounty, elite/boss bar, warnings and callouts are aligned
-right in the top-right column next to the enemy stat card; the action buttons
-(Y/L/X/B/R/A) and the menu button sit bottom-right, while the D-pad stays on
-the left above the virtual stick. Desktop HUD and left-handed/one-hand-left
-profiles keep their upper band. It was built, packaged and rehearsed locally
-on 23 December 2026 with `Tools/release_all.py --version 1.1.56 ...
+Current release: **1.1.57** (`StoreVersion=74`, Android version code 74). It
+is a mobile layout, performance and stability release without balance or
+gameplay changes: on phones the HUD stack sits right-aligned directly below
+the enemy/stat card in the same right column (`StackRight = Width - Margin`),
+the action buttons sit lower (`BottomEdgeInset=8`), `WS2AutoQuality` catches
+single hitches (`HitchFrameMs = TargetFrameMs * 2.6`), Android auto quality
+sets `r.ScreenPercentage` in tiers 55/70/85/100 and defaults to FXAA
+(`r.AntiAliasingMethod=1`), HUD state/enemy status work is cheaper, and
+`GetBossVisualSilhouette` uses only bounds corners instead of render data.
+Balance and gameplay are unchanged. It was built, packaged and rehearsed
+locally on 23 December 2026 with `Tools/release_all.py --version 1.1.57 ...
 --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
-Android, Windows package, delta 1.1.55 -> 1.1.56 and update simulation all
-PASS; 208/208 automation tests, 434 Python tests). It was published on
-23 December 2026 (05:38:50 CET, `published_at=2026-12-23T04:38:50Z`) as public
-`latest` with nine assets through the local draft-first `release_all.py` path;
-tag `v1.1.56` points to `2c1de26a381016daf8ad4f86139b937edb23038e`. Local
-`Dist` holds the 1.1.56 packages, so the `DIST_ARTIFACTS` blocks describe
-1.1.56. See `Docs/Release-1.1.56.md`, `Docs/Release/v1.1.56/NOTIZEN.md` and
-`Build/automation_full_1.1.56.log` for changes, sizes and SHA-256 values. The
-Android preflight gate checks the 1.1.56 package in local `Dist`. Runner
+Android, Windows package, delta 1.1.56 -> 1.1.57 and update simulation all
+PASS; 208/208 automation tests, 434 Python tests). The local `Dist` holds the
+1.1.57 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.57; publish
+through the local draft-first path after commit and tag `v1.1.57`. The APK
+1.1.57 (74) was installed over 1.1.56 on the Poco F7 Pro (`f030379a`) with
+progress kept; HUD layout, WhatsNew, solo start and a ~20 s wave-5 boss fight
+were checked without crash/FATAL (no long multi-wave or thermal run). See
+`Docs/Release-1.1.57.md`, `Docs/Release/v1.1.57/NOTIZEN.md` and
+`Build/release_all_1.1.57_local.log` for changes, sizes and SHA-256 values.
+The Android preflight gate checks the 1.1.57 package in local `Dist`. Runner
 `WS2-HP-UE59` is offline.
+
+Previous release: **1.1.56** (`StoreVersion=73`, Android version code 73,
+tag `v1.1.56` = `2c1de26a381016daf8ad4f86139b937edb23038e`). It was a
+touch-layout release: on mobile the wave card, preview, bounty, elite/boss
+bar, warnings and callouts are aligned right in the top-right column next to
+the enemy stat card; the action buttons (Y/L/X/B/R/A) and the menu button sit
+bottom-right, while the D-pad stays on the left above the virtual stick. It
+was published on 23 December 2026 (05:38:50 CET) as public `latest` with nine
+assets. See `Docs/Release-1.1.56.md` and `Docs/Release/v1.1.56/NOTIZEN.md`.
 
 Previous release: **1.1.55** (`StoreVersion=72`, Android version code 72,
 tag `v1.1.55` = `3a2db3a192ab810b437e6ccb25616d96bb233f9f`). It added the six
@@ -455,10 +468,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-DF699CD0CD8F4AF75C1EC708FB5C134EC639094EC90F2FC96A16C4B3B0F01A49  419729605  WiesbadenSurvivors2-1.1.56.zip
-370714865838C2E202766760D8681F1B40505C82A810870B4D4FE2D30CF6FC4B   76860295  WiesbadenSurvivors2-1.1.56-debug-symbols.zip
-B3659B18EB70DD9716FCAAD751538342F8426E8DB295CBB744A8541A7DD40003   21828121  WiesbadenSurvivors2-1.1.56-engine-extras.zip
-49137528317C7B63F42454EEEF4B7EA93D6BB30E13D1DEAEAB522526F69F83F1        319  WiesbadenSurvivors2-1.1.56.sha256
+4CB9E2BD390773A3F32B24F50F33E500DDA98AF82C82DC53B4F21D5680D0A96A  419728417  WiesbadenSurvivors2-1.1.57.zip
+93F245DF762AF88AA41D6FA0DDEC15CD89D83C60567570F8151B4FF46C710338   77079576  WiesbadenSurvivors2-1.1.57-debug-symbols.zip
+58A4D147CAFF0592CA358249C1EDA4BBD1174330AB7F316A7377F510F6952BF0   21828121  WiesbadenSurvivors2-1.1.57-engine-extras.zip
+6B1309A3B15A030E179016E0B87C54063409DD7A6425A2F71D65BBEAF112E55D        319  WiesbadenSurvivors2-1.1.57.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

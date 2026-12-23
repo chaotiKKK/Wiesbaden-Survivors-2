@@ -229,7 +229,50 @@ void AWS2GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 
 void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 {
-	OutState = FWS2RunState();
+	// Keep the existing buffers and allocations. Rebuilding a complete
+	// FWS2RunState every frame (many FStrings and arrays) caused allocator and
+	// GC churn on phones. Fields that are only conditionally filled are reset
+	// explicitly below.
+	OutState.IncomingSpawns = 0;
+	OutState.bIncomingSpawnsCatchUp = false;
+	OutState.NextSpawnSeconds = 0.f;
+	OutState.BossWarningSecondsLeft = 0.f;
+	OutState.BossWarningText.Reset();
+	OutState.BossWarningHint.Reset();
+	OutState.ReviveSecondsLeft = 0.f;
+	OutState.ShopRevision = 0;
+	OutState.ShopRerolls = 0;
+	OutState.bCanSkipShop = false;
+	OutState.ShopOffers.Reset();
+	OutState.ShopWeaponSlots.Reset();
+	OutState.FusionRecipes.Reset();
+	OutState.ShopHint.Reset();
+	OutState.bWaitingForShopPeers = false;
+	OutState.bCoopSignalSelf = false;
+	OutState.CoopSignalText.Reset();
+	OutState.CoopSignalSubline.Reset();
+	OutState.CoopSignalColor = FLinearColor::White;
+	OutState.NextArenaName.Reset();
+	OutState.NextArenaLevel = 0;
+	OutState.RunBestWeaponName.Reset();
+	OutState.RunBestWeaponDamage = 0.0;
+	OutState.Hp = 100.f;
+	OutState.MaxHp = 100.f;
+	OutState.HeroName.Reset();
+	OutState.WeaponName.Reset();
+	OutState.PrimaryWeaponTier = INDEX_NONE;
+	OutState.PrimaryFusionName.Reset();
+	OutState.SecondaryWeaponName.Reset();
+	OutState.SecondaryWeaponId = NAME_None;
+	OutState.SecondaryWeaponTier = INDEX_NONE;
+	OutState.SecondaryFusionName.Reset();
+	OutState.SecondaryCooldownLeft = 0.f;
+	OutState.SecondaryCooldownLength = 0.f;
+	OutState.bSecondaryWeaponReady = false;
+	OutState.Level = 1;
+	OutState.Xp = 0;
+	OutState.XpNext = 55;
+	OutState.bPlayerDown = false;
 	OutState.Outcome = Outcome;
 	OutState.RunSerial = RunSerial;
 	OutState.RunMode = RunMode;
@@ -379,6 +422,11 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.PreviewHeadline = WS2StageOne::PreviewHeadline(Preview);
 		OutState.PreviewDetail = WS2StageOne::PreviewDetail(Preview);
 	}
+	else
+	{
+		OutState.PreviewHeadline.Reset();
+		OutState.PreviewDetail.Reset();
+	}
 	OutState.SelectedWaveContract = SelectedWaveContract;
 	OutState.ActiveWaveContract = ActiveWaveContract;
 	OutState.bBountyActive = bBountyActive;
@@ -433,23 +481,26 @@ void AWS2GameState::BuildHudState(int32 InSlot, FWS2RunState& OutState) const
 		OutState.CoopSignalSubline = WS2CoopSignals::BuildSubline(SignalKind, CoopSignalDetail);
 		OutState.CoopSignalColor = SignalStyle.Accent;
 	}
+	OutState.MetaText.Reset();
 	if (RunMode == EWS2RunMode::Endless)
 	{
-		OutState.MetaText = FString::Printf(TEXT("ENDLOSMODUS  ·  Seed %d  ·  Bestwelle %d"),
+		OutState.MetaText.Appendf(TEXT("ENDLOSMODUS  ·  Seed %d  ·  Bestwelle %d"),
 			RunSeed, FMath::Max(BestEndlessWave, 0));
 	}
 	else if (RunMode == EWS2RunMode::Daily)
 	{
 		const int32 TodayScore = WS2RunModes::DailyScore(OutState.Wave, OutState.Kills);
-		OutState.MetaText = FString::Printf(TEXT("TÄGLICH %s  ·  Seed %d  ·  %s"),
+		OutState.MetaText.Appendf(TEXT("TÄGLICH %s  ·  Seed %d  ·  %s"),
 			DailyDateKey.IsEmpty() ? TEXT("UTC") : *DailyDateKey, RunSeed,
 			*WS2DailyShare::TodayBestLine(TodayScore, DailyBestScore));
 	}
+	else if (BestWave > 0)
+	{
+		OutState.MetaText.Appendf(TEXT("REKORD  Welle %d  -  %d besiegt  -  %d Runden"), BestWave, BestKills, TotalRuns);
+	}
 	else
 	{
-		OutState.MetaText = BestWave > 0
-			? FString::Printf(TEXT("REKORD  Welle %d  -  %d besiegt  -  %d Runden"), BestWave, BestKills, TotalRuns)
-			: FString::Printf(TEXT("NOCH KEIN REKORD  -  %d Runden"), TotalRuns);
+		OutState.MetaText.Appendf(TEXT("NOCH KEIN REKORD  -  %d Runden"), TotalRuns);
 	}
 	OutState.ProfileLevel = WS2ArenaProgression::ProfileLevel(BestWave);
 	OutState.ProfileLevelBefore = WS2ArenaProgression::ProfileLevel(RunBestWaveBefore);

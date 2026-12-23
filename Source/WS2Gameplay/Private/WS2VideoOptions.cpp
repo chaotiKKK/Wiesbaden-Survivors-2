@@ -23,9 +23,14 @@ namespace
 	const TCHAR* GraphicsSection = TEXT("WS2.Graphics");
 	const TCHAR* PixelFilterKey = TEXT("PixelFilter");
 
-	// Off restores the project defaults: r.Upscale.Quality 3 and TAA (2).
+	// Off restores the project defaults: r.Upscale.Quality 3 and TAA (2)
+	// (FXAA (1) on Android, where TAA costs too much fill rate).
 	constexpr int32 DefaultUpscaleQuality = 3;
+#if PLATFORM_ANDROID
+	constexpr int32 DefaultAntiAliasing = 1;
+#else
 	constexpr int32 DefaultAntiAliasing = 2;
+#endif
 
 	const int32 ResolutionSteps[] = { 100, 85, 70, 55 };
 
@@ -151,6 +156,33 @@ int32 WS2VideoOptions::CycleQuality()
 	return Next;
 }
 
+int32 WS2VideoOptions::AutoQualityResolutionPercent(int32 Tier)
+{
+	static const int32 Steps[] = { 55, 70, 85, 100 };
+	return Steps[FMath::Clamp(Tier, WS2AutoQuality::MinTier, WS2AutoQuality::MaxTier)];
+}
+
+void WS2VideoOptions::ApplyAutoQualityResolution(int32 Tier)
+{
+#if PLATFORM_ANDROID
+	// Auto quality lowers the 3D render scale on phones (1440p panels stay at
+	// 100 % otherwise). The saved user scale is the ceiling, so a player who
+	// chose 70 % manually never gets raised to 85 %.
+	const int32 UserPercent = FMath::Clamp(ResolutionScalePercent(), 1, 100);
+	const int32 Percent = FMath::Min(UserPercent, AutoQualityResolutionPercent(Tier));
+	SetCVar(TEXT("r.ScreenPercentage"), Percent);
+#else
+	(void)Tier;
+#endif
+}
+
+void WS2VideoOptions::RestoreUserResolutionScale()
+{
+#if PLATFORM_ANDROID
+	SetCVar(TEXT("r.ScreenPercentage"), FMath::Clamp(ResolutionScalePercent(), 1, 100));
+#endif
+}
+
 void WS2VideoOptions::ApplyAutoQualityTier(int32 Tier)
 {
 	const int32 Clamped = FMath::Clamp(Tier, WS2AutoQuality::MinTier, WS2AutoQuality::MaxTier);
@@ -165,6 +197,7 @@ void WS2VideoOptions::ApplyAutoQualityTier(int32 Tier)
 		User->ApplySettings(false);
 		User->SaveSettings();
 	}
+	ApplyAutoQualityResolution(Clamped);
 }
 
 int32 WS2VideoOptions::CycleResolutionScale()
@@ -240,6 +273,7 @@ void WS2VideoOptions::ResetAll()
 		// Overall scalability also changes resolution quality. Apply the user's
 		// explicit 100% reset afterwards, or High leaves it at the preset value.
 		User->SetResolutionScaleNormalized(1.f);
+		RestoreUserResolutionScale();
 		// The window mode is part of "alle Einstellungen"; without this a
 		// windowed player would stay windowed after the reset.
 		User->SetFullscreenMode(UGameUserSettings::GetDefaultWindowMode());

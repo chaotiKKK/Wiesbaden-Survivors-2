@@ -75,9 +75,8 @@ bool WS2HudLayout::CheckViewport(int32 Width, int32 Height, bool bMobile, const 
 	{
 		const float PreviewWidth = FMath::Min(Constants::PreviewCardMobileMaxWidth,
 			static_cast<float>(Width) * Constants::PreviewCardMobileWidthFraction);
-		// The wave stack sits in the top-right column, left of the enemy stat card.
-		const float StackRight = static_cast<float>(Width) - Margin
-			- Constants::StatCardMobileWidth - Constants::TopStackGap;
+		// The wave stack sits below the enemy stat card and shares its right edge.
+		const float StackRight = static_cast<float>(Width) - Margin;
 		const float PreviewLeft = StackRight - PreviewWidth;
 		const float WaveLeft = StackRight - Constants::WaveCardMobileWidth;
 		const float TopCardRight = Margin + TopCardWidth;

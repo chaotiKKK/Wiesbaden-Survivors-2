@@ -1644,10 +1644,8 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	{
 		State.BountySecondsLeft = 0.f;
 	}
-	if (Arena)
-	{
-		State.ArenaMods = Arena->GetModSummary();
-	}
+	// ArenaMods is fixed once at arena setup (GetModSummary allocates a string);
+	// do not rebuild it on every frame.
 
 	// Both local cameras frame the boss in world space.
 	if (Crowd)
@@ -1725,11 +1723,20 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 
 	PublishWaveClock();
 
-	State.FusionRecipes = PlayerPawn ? PlayerPawn->DescribeFusionRecipes() : TArray<FWS2FusionRecipeView>();
+	// Fusion recipe descriptions allocate strings and scan the weapon list. The
+	// HUD only shows them while the shop is open, so keep them out of the hot
+	// combat frame.
+	if (bShopOpen)
+	{
+		State.FusionRecipes = PlayerPawn ? PlayerPawn->DescribeFusionRecipes() : TArray<FWS2FusionRecipeView>();
+	}
 	State.bShopOpen = bShopOpen;
 	State.bWeaponFusionEnabled = bWeaponFusionEnabled;
 	State.bLevelUp = bLevelUpShop;
-	State.ShopOffers = ShopOffers;
+	if (bShopOpen || State.ShopOffers.Num() != ShopOffers.Num())
+	{
+		State.ShopOffers = ShopOffers;
+	}
 	State.ShopHint.Reset();
 	if (bShopOpen && !bLevelUpShop && IsValid(PlayerPawn))
 	{
@@ -1756,10 +1763,8 @@ void AWS2GameMode::UpdateState(float DeltaSeconds)
 	{
 		State.ArenaIntroTime = FMath::Max(0.f, State.ArenaIntroTime - DeltaSeconds);
 	}
-	if (HudState.IsValid())
-	{
-		*HudState = State;
-	}
+	// The controller builds its HUD state from the replicated GameState; this
+	// local copy is not read during play, so no full struct copy every frame.
 }
 
 void AWS2GameMode::PublishWaveClock()

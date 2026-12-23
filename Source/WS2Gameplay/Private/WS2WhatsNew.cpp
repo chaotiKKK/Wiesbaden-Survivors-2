@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.57"),
+			{
+				TEXT("Mobiles HUD: Wellen-, Kopfgeld-, Elite- und Boss-Anzeigen stehen jetzt rechtsbündig direkt unter der Gegneranzeige; die Touch-Buttons A/B/L/R/X/Y und der Menü-Knopf sitzen weiter unten."),
+				TEXT("Leistung: Die automatische Qualität senkt auf Android bei Bedarf die 3D-Auflösung (55/70/85/100 %), reagiert auch auf einzelne Ruckler, FXAA ersetzt TAA, und HUD sowie Gegnerstatus erzeugen weniger Speicherarbeit pro Frame."),
+				TEXT("Stabilität: Der Absturz in der dritten Runde beim Boss-Pfeil ist behoben; die Silhouette nutzt jetzt die Bounding-Box statt des Vertex-Puffers. Balance und Spielinhalte bleiben gegenüber 1.1.56 unverändert."),
+				TEXT("Android: Versionscode 74; das Update von 1.1.56 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.56"),
 			{
 				TEXT("Mobiles HUD: Wellenkarte, Vorschau, Kopfgeld, Elite-/Boss-Leiste, Warnungen und Callouts stehen jetzt rechtsbündig oben rechts direkt links neben der Gegneranzeige. Der Mittelbereich bleibt frei; Desktop bleibt unverändert."),
