@@ -7274,3 +7274,9 @@ unverändert nur für `-r2`/`-r4`.
   Runner `WS2-HP-UE59` offline ist).
 - **Offen:** Manuelle Spielrunde und Geräteabnahme der 1.1.56-APK auf dem Poco
   F7 Pro stehen aus.
+- **Veröffentlicht:** 23. Dezember 2026 um 05:38:50 CET
+  (`published_at=2026-12-23T04:38:50Z`) als öffentliches `latest` mit neun
+  Assets; Tag `v1.1.56` = Release-Commit
+  `2c1de26a381016daf8ad4f86139b937edb23038e`; Publish-Log
+  `Build/release_all_1.1.56_publish.log` endet mit
+  `RELEASE_ALL_OK  v1.1.56 verified and public (9 assets)`.

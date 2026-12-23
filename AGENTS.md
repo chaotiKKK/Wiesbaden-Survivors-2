@@ -62,12 +62,15 @@ profiles keep their upper band. It was built, packaged and rehearsed locally
 on 23 December 2026 with `Tools/release_all.py --version 1.1.56 ...
 --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
 Android, Windows package, delta 1.1.55 -> 1.1.56 and update simulation all
-PASS; 208/208 automation tests, 434 Python tests). Local `Dist` holds the
-1.1.56 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.56. See
-`Docs/Release-1.1.56.md`, `Docs/Release/v1.1.56/NOTIZEN.md` and
+PASS; 208/208 automation tests, 434 Python tests). It was published on
+23 December 2026 (05:38:50 CET, `published_at=2026-12-23T04:38:50Z`) as public
+`latest` with nine assets through the local draft-first `release_all.py` path;
+tag `v1.1.56` points to `2c1de26a381016daf8ad4f86139b937edb23038e`. Local
+`Dist` holds the 1.1.56 packages, so the `DIST_ARTIFACTS` blocks describe
+1.1.56. See `Docs/Release-1.1.56.md`, `Docs/Release/v1.1.56/NOTIZEN.md` and
 `Build/automation_full_1.1.56.log` for changes, sizes and SHA-256 values. The
 Android preflight gate checks the 1.1.56 package in local `Dist`. Runner
-`WS2-HP-UE59` is offline; publishing uses the local draft-first path.
+`WS2-HP-UE59` is offline.
 
 Previous release: **1.1.55** (`StoreVersion=72`, Android version code 72,
 tag `v1.1.55` = `3a2db3a192ab810b437e6ccb25616d96bb233f9f`). It added the six

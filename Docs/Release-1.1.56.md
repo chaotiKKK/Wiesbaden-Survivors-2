@@ -90,10 +90,16 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 
 ## Veröffentlichung
 
-1.1.56 wird über den lokalen Draft-first-Pfad von `Tools/release_all.py` auf
-GitHub veröffentlicht. Der Tag `v1.1.56` zeigt auf den Release-Commit; die
-Veröffentlichung wird erst nach bestandener Prüfung aller neun Assets,
-Prüfsummen, der APK-v2-Signatur und von `releases/latest` öffentlich.
+1.1.56 wurde über den lokalen Draft-first-Pfad von `Tools/release_all.py` auf
+GitHub veröffentlicht: am 23. Dezember 2026 um 05:38:50 CET
+(`published_at=2026-12-23T04:38:50Z`) als öffentliches Release `latest` mit
+neun Assets. Tag `v1.1.56` zeigt auf den Release-Commit
+`2c1de26a381016daf8ad4f86139b937edb23038e`. Der Publish-Lauf
+(`Build/release_all_1.1.56_publish.log`) prüfte alle neun Assets, die
+APK-v2-Signatur, den anonymen QR-Download, `SHA256SUMS.txt` und
+`releases/latest = v1.1.56` und endete mit Exit 0 und
+`RELEASE_ALL_OK  v1.1.56 verified and public (9 assets)`. URL:
+<https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.56>.
 
 ## Offene Punkte
 
