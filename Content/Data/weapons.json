@@ -17,7 +17,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 0.65,
         "speed": 420,
         "crit": 0.06,
@@ -28,7 +28,7 @@
       },
       {
         "tier": 1,
-        "damage": 7.33,
+        "damage": 9.53,
         "cooldown": 0.6,
         "speed": 450,
         "crit": 0.07,
@@ -39,7 +39,7 @@
       },
       {
         "tier": 2,
-        "damage": 11.78,
+        "damage": 15.31,
         "cooldown": 0.55,
         "speed": 490,
         "crit": 0.08,
@@ -50,7 +50,7 @@
       },
       {
         "tier": 3,
-        "damage": 19.11,
+        "damage": 24.84,
         "cooldown": 0.5,
         "speed": 560,
         "crit": 0.1,
@@ -61,7 +61,7 @@
       },
       {
         "tier": 4,
-        "damage": 23.89,
+        "damage": 31.06,
         "cooldown": 0.5,
         "speed": 560,
         "crit": 0.1,
@@ -89,7 +89,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 2.26,
+        "damage": 2.94,
         "cooldown": 0.18,
         "speed": 340,
         "crit": 0.05,
@@ -100,7 +100,7 @@
       },
       {
         "tier": 1,
-        "damage": 3.9,
+        "damage": 5.07,
         "cooldown": 0.17,
         "speed": 360,
         "crit": 0.06,
@@ -111,7 +111,7 @@
       },
       {
         "tier": 2,
-        "damage": 6.16,
+        "damage": 8.01,
         "cooldown": 0.16,
         "speed": 390,
         "crit": 0.07,
@@ -122,7 +122,7 @@
       },
       {
         "tier": 3,
-        "damage": 10.14,
+        "damage": 13.18,
         "cooldown": 0.15,
         "speed": 450,
         "crit": 0.08,
@@ -133,7 +133,7 @@
       },
       {
         "tier": 4,
-        "damage": 12.68,
+        "damage": 16.48,
         "cooldown": 0.15,
         "speed": 450,
         "crit": 0.08,
@@ -162,7 +162,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 1.05,
         "speed": 260,
         "crit": 0.05,
@@ -176,7 +176,7 @@
       },
       {
         "tier": 1,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 1,
         "speed": 280,
         "crit": 0.06,
@@ -190,7 +190,7 @@
       },
       {
         "tier": 2,
-        "damage": 7.33,
+        "damage": 9.53,
         "cooldown": 0.95,
         "speed": 310,
         "crit": 0.07,
@@ -204,7 +204,7 @@
       },
       {
         "tier": 3,
-        "damage": 11.78,
+        "damage": 15.31,
         "cooldown": 0.9,
         "speed": 360,
         "crit": 0.08,
@@ -218,7 +218,7 @@
       },
       {
         "tier": 4,
-        "damage": 14.72,
+        "damage": 19.14,
         "cooldown": 0.9,
         "speed": 360,
         "crit": 0.08,
@@ -254,7 +254,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 1.09,
+        "damage": 1.42,
         "cooldown": 0.11,
         "speed": 320,
         "crit": 0.04,
@@ -265,7 +265,7 @@
       },
       {
         "tier": 1,
-        "damage": 2.26,
+        "damage": 2.94,
         "cooldown": 0.1,
         "speed": 340,
         "crit": 0.05,
@@ -276,7 +276,7 @@
       },
       {
         "tier": 2,
-        "damage": 3.9,
+        "damage": 5.07,
         "cooldown": 0.09,
         "speed": 370,
         "crit": 0.06,
@@ -287,7 +287,7 @@
       },
       {
         "tier": 3,
-        "damage": 6.71,
+        "damage": 8.72,
         "cooldown": 0.08,
         "speed": 420,
         "crit": 0.07,
@@ -298,7 +298,7 @@
       },
       {
         "tier": 4,
-        "damage": 8.39,
+        "damage": 10.91,
         "cooldown": 0.08,
         "speed": 420,
         "crit": 0.07,
@@ -331,7 +331,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 12.32,
+        "damage": 16.02,
         "cooldown": 1,
         "speed": 700,
         "crit": 0.18,
@@ -344,7 +344,7 @@
       },
       {
         "tier": 1,
-        "damage": 20.2,
+        "damage": 26.26,
         "cooldown": 0.95,
         "speed": 760,
         "crit": 0.2,
@@ -357,7 +357,7 @@
       },
       {
         "tier": 2,
-        "damage": 32.6,
+        "damage": 42.38,
         "cooldown": 0.9,
         "speed": 820,
         "crit": 0.22,
@@ -370,7 +370,7 @@
       },
       {
         "tier": 3,
-        "damage": 51.64,
+        "damage": 67.13,
         "cooldown": 0.85,
         "speed": 900,
         "crit": 0.25,
@@ -383,7 +383,7 @@
       },
       {
         "tier": 4,
-        "damage": 64.55,
+        "damage": 83.92,
         "cooldown": 0.85,
         "speed": 900,
         "crit": 0.25,
@@ -416,7 +416,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 3.35,
+        "damage": 4.36,
         "cooldown": 0.45,
         "speed": 380,
         "crit": 0.05,
@@ -429,7 +429,7 @@
       },
       {
         "tier": 1,
-        "damage": 5.62,
+        "damage": 7.31,
         "cooldown": 0.42,
         "speed": 410,
         "crit": 0.06,
@@ -442,7 +442,7 @@
       },
       {
         "tier": 2,
-        "damage": 8.97,
+        "damage": 11.66,
         "cooldown": 0.39,
         "speed": 450,
         "crit": 0.07,
@@ -455,7 +455,7 @@
       },
       {
         "tier": 3,
-        "damage": 14.59,
+        "damage": 18.97,
         "cooldown": 0.36,
         "speed": 520,
         "crit": 0.08,
@@ -468,7 +468,7 @@
       },
       {
         "tier": 4,
-        "damage": 18.24,
+        "damage": 23.71,
         "cooldown": 0.36,
         "speed": 520,
         "crit": 0.08,
@@ -503,7 +503,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 3.9,
+        "damage": 5.07,
         "cooldown": 0.7,
         "speed": 330,
         "crit": 0.05,
@@ -517,7 +517,7 @@
       },
       {
         "tier": 1,
-        "damage": 6.71,
+        "damage": 8.72,
         "cooldown": 0.66,
         "speed": 355,
         "crit": 0.06,
@@ -531,7 +531,7 @@
       },
       {
         "tier": 2,
-        "damage": 10.69,
+        "damage": 13.9,
         "cooldown": 0.62,
         "speed": 390,
         "crit": 0.07,
@@ -545,7 +545,7 @@
       },
       {
         "tier": 3,
-        "damage": 17.39,
+        "damage": 22.61,
         "cooldown": 0.58,
         "speed": 450,
         "crit": 0.08,
@@ -559,7 +559,7 @@
       },
       {
         "tier": 4,
-        "damage": 21.74,
+        "damage": 28.26,
         "cooldown": 0.58,
         "speed": 450,
         "crit": 0.08,
@@ -592,7 +592,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 7.06,
+        "damage": 9.18,
         "cooldown": 0.5,
         "speed": 90,
         "crit": 0.2,
@@ -605,7 +605,7 @@
       },
       {
         "tier": 1,
-        "damage": 11.19,
+        "damage": 14.55,
         "cooldown": 0.47,
         "speed": 100,
         "crit": 0.22,
@@ -618,7 +618,7 @@
       },
       {
         "tier": 2,
-        "damage": 11.7,
+        "damage": 15.21,
         "cooldown": 0.44,
         "speed": 110,
         "crit": 0.24,
@@ -631,7 +631,7 @@
       },
       {
         "tier": 3,
-        "damage": 18.88,
+        "damage": 24.54,
         "cooldown": 0.4,
         "speed": 125,
         "crit": 0.28,
@@ -644,7 +644,7 @@
       },
       {
         "tier": 4,
-        "damage": 23.6,
+        "damage": 30.68,
         "cooldown": 0.4,
         "speed": 125,
         "crit": 0.28,
@@ -676,7 +676,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 9.86,
+        "damage": 12.82,
         "cooldown": 0.8,
         "speed": 150,
         "crit": 0.08,
@@ -690,7 +690,7 @@
       },
       {
         "tier": 1,
-        "damage": 16.06,
+        "damage": 20.88,
         "cooldown": 0.76,
         "speed": 165,
         "crit": 0.09,
@@ -704,7 +704,7 @@
       },
       {
         "tier": 2,
-        "damage": 16.61,
+        "damage": 21.59,
         "cooldown": 0.72,
         "speed": 180,
         "crit": 0.1,
@@ -718,7 +718,7 @@
       },
       {
         "tier": 3,
-        "damage": 26.99,
+        "damage": 35.09,
         "cooldown": 0.68,
         "speed": 210,
         "crit": 0.12,
@@ -732,7 +732,7 @@
       },
       {
         "tier": 4,
-        "damage": 33.74,
+        "damage": 43.86,
         "cooldown": 0.68,
         "speed": 210,
         "crit": 0.12,
@@ -765,7 +765,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 20.99,
+        "damage": 27.29,
         "cooldown": 1.35,
         "speed": 120,
         "crit": 0.05,
@@ -780,7 +780,7 @@
       },
       {
         "tier": 1,
-        "damage": 34.7,
+        "damage": 45.11,
         "cooldown": 1.3,
         "speed": 132,
         "crit": 0.06,
@@ -795,7 +795,7 @@
       },
       {
         "tier": 2,
-        "damage": 36.15,
+        "damage": 46.99,
         "cooldown": 1.25,
         "speed": 145,
         "crit": 0.07,
@@ -810,7 +810,7 @@
       },
       {
         "tier": 3,
-        "damage": 57.85,
+        "damage": 75.2,
         "cooldown": 1.2,
         "speed": 165,
         "crit": 0.08,
@@ -825,7 +825,7 @@
       },
       {
         "tier": 4,
-        "damage": 72.31,
+        "damage": 94.0,
         "cooldown": 1.2,
         "speed": 165,
         "crit": 0.08,
@@ -860,7 +860,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 6.33,
+        "damage": 8.23,
         "cooldown": 0.6,
         "speed": 100,
         "crit": 0.06,
@@ -874,7 +874,7 @@
       },
       {
         "tier": 1,
-        "damage": 10.47,
+        "damage": 13.61,
         "cooldown": 0.57,
         "speed": 110,
         "crit": 0.07,
@@ -888,7 +888,7 @@
       },
       {
         "tier": 2,
-        "damage": 10.76,
+        "damage": 13.99,
         "cooldown": 0.54,
         "speed": 120,
         "crit": 0.08,
@@ -902,7 +902,7 @@
       },
       {
         "tier": 3,
-        "damage": 17.55,
+        "damage": 22.82,
         "cooldown": 0.5,
         "speed": 140,
         "crit": 0.09,
@@ -916,7 +916,7 @@
       },
       {
         "tier": 4,
-        "damage": 21.94,
+        "damage": 28.52,
         "cooldown": 0.5,
         "speed": 140,
         "crit": 0.09,
@@ -949,7 +949,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 13.99,
+        "damage": 18.19,
         "cooldown": 1,
         "speed": 135,
         "crit": 0.07,
@@ -962,7 +962,7 @@
       },
       {
         "tier": 1,
-        "damage": 23.12,
+        "damage": 30.06,
         "cooldown": 0.95,
         "speed": 150,
         "crit": 0.08,
@@ -975,7 +975,7 @@
       },
       {
         "tier": 2,
-        "damage": 23.79,
+        "damage": 30.93,
         "cooldown": 0.9,
         "speed": 165,
         "crit": 0.09,
@@ -988,7 +988,7 @@
       },
       {
         "tier": 3,
-        "damage": 38.22,
+        "damage": 49.69,
         "cooldown": 0.85,
         "speed": 180,
         "crit": 0.11,
@@ -1001,7 +1001,7 @@
       },
       {
         "tier": 4,
-        "damage": 47.77,
+        "damage": 62.1,
         "cooldown": 0.85,
         "speed": 180,
         "crit": 0.11,
@@ -1033,7 +1033,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 7.67,
+        "damage": 9.97,
         "cooldown": 0.4,
         "speed": 120,
         "crit": 0.15,
@@ -1047,7 +1047,7 @@
       },
       {
         "tier": 1,
-        "damage": 12.65,
+        "damage": 16.45,
         "cooldown": 0.38,
         "speed": 132,
         "crit": 0.16,
@@ -1061,7 +1061,7 @@
       },
       {
         "tier": 2,
-        "damage": 13.03,
+        "damage": 16.94,
         "cooldown": 0.36,
         "speed": 145,
         "crit": 0.18,
@@ -1075,7 +1075,7 @@
       },
       {
         "tier": 3,
-        "damage": 21.14,
+        "damage": 27.48,
         "cooldown": 0.34,
         "speed": 160,
         "crit": 0.2,
@@ -1089,7 +1089,7 @@
       },
       {
         "tier": 4,
-        "damage": 26.43,
+        "damage": 34.36,
         "cooldown": 0.34,
         "speed": 160,
         "crit": 0.2,
@@ -1125,7 +1125,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 1.72,
+        "damage": 2.24,
         "cooldown": 0.12,
         "speed": 200,
         "crit": 0.03,
@@ -1139,7 +1139,7 @@
       },
       {
         "tier": 1,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 0.11,
         "speed": 220,
         "crit": 0.03,
@@ -1153,7 +1153,7 @@
       },
       {
         "tier": 2,
-        "damage": 5.07,
+        "damage": 6.59,
         "cooldown": 0.1,
         "speed": 250,
         "crit": 0.04,
@@ -1167,7 +1167,7 @@
       },
       {
         "tier": 3,
-        "damage": 8.42,
+        "damage": 10.95,
         "cooldown": 0.09,
         "speed": 300,
         "crit": 0.05,
@@ -1181,7 +1181,7 @@
       },
       {
         "tier": 4,
-        "damage": 10.53,
+        "damage": 13.69,
         "cooldown": 0.09,
         "speed": 300,
         "crit": 0.05,
@@ -1217,7 +1217,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 14.04,
+        "damage": 18.25,
         "cooldown": 1.5,
         "speed": 800,
         "crit": 0.05,
@@ -1230,7 +1230,7 @@
       },
       {
         "tier": 1,
-        "damage": 22.46,
+        "damage": 29.2,
         "cooldown": 1.4,
         "speed": 850,
         "crit": 0.05,
@@ -1243,7 +1243,7 @@
       },
       {
         "tier": 2,
-        "damage": 33.7,
+        "damage": 43.81,
         "cooldown": 1.3,
         "speed": 900,
         "crit": 0.05,
@@ -1256,7 +1256,7 @@
       },
       {
         "tier": 3,
-        "damage": 50.54,
+        "damage": 65.7,
         "cooldown": 1.2,
         "speed": 1000,
         "crit": 0.05,
@@ -1269,7 +1269,7 @@
       },
       {
         "tier": 4,
-        "damage": 63.17,
+        "damage": 82.12,
         "cooldown": 1.2,
         "speed": 1000,
         "crit": 0.05,
@@ -1304,7 +1304,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 0.9,
         "speed": 450,
         "crit": 0.03,
@@ -1318,7 +1318,7 @@
       },
       {
         "tier": 1,
-        "damage": 7.88,
+        "damage": 10.24,
         "cooldown": 0.85,
         "speed": 480,
         "crit": 0.03,
@@ -1332,7 +1332,7 @@
       },
       {
         "tier": 2,
-        "damage": 12.32,
+        "damage": 16.02,
         "cooldown": 0.8,
         "speed": 520,
         "crit": 0.03,
@@ -1346,7 +1346,7 @@
       },
       {
         "tier": 3,
-        "damage": 19.66,
+        "damage": 25.56,
         "cooldown": 0.75,
         "speed": 600,
         "crit": 0.03,
@@ -1360,7 +1360,7 @@
       },
       {
         "tier": 4,
-        "damage": 24.57,
+        "damage": 31.94,
         "cooldown": 0.75,
         "speed": 600,
         "crit": 0.03,
@@ -1396,7 +1396,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 0.5,
         "speed": 350,
         "crit": 0.1,
@@ -1409,7 +1409,7 @@
       },
       {
         "tier": 1,
-        "damage": 5.07,
+        "damage": 6.59,
         "cooldown": 0.45,
         "speed": 380,
         "crit": 0.12,
@@ -1422,7 +1422,7 @@
       },
       {
         "tier": 2,
-        "damage": 8.42,
+        "damage": 10.95,
         "cooldown": 0.4,
         "speed": 420,
         "crit": 0.15,
@@ -1435,7 +1435,7 @@
       },
       {
         "tier": 3,
-        "damage": 14.04,
+        "damage": 18.25,
         "cooldown": 0.35,
         "speed": 500,
         "crit": 0.18,
@@ -1448,7 +1448,7 @@
       },
       {
         "tier": 4,
-        "damage": 17.55,
+        "damage": 22.82,
         "cooldown": 0.35,
         "speed": 500,
         "crit": 0.18,
@@ -1480,7 +1480,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 0.3,
         "speed": 700,
         "crit": 0.07,
@@ -1493,7 +1493,7 @@
       },
       {
         "tier": 1,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 0.28,
         "speed": 780,
         "crit": 0.08,
@@ -1506,7 +1506,7 @@
       },
       {
         "tier": 2,
-        "damage": 8.97,
+        "damage": 11.66,
         "cooldown": 0.26,
         "speed": 880,
         "crit": 0.09,
@@ -1519,7 +1519,7 @@
       },
       {
         "tier": 3,
-        "damage": 14.59,
+        "damage": 18.97,
         "cooldown": 0.24,
         "speed": 1000,
         "crit": 0.1,
@@ -1532,7 +1532,7 @@
       },
       {
         "tier": 4,
-        "damage": 18.24,
+        "damage": 23.71,
         "cooldown": 0.24,
         "speed": 1000,
         "crit": 0.1,
@@ -1564,7 +1564,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 8.97,
+        "damage": 11.66,
         "cooldown": 0.6,
         "speed": 900,
         "crit": 0.1,
@@ -1578,7 +1578,7 @@
       },
       {
         "tier": 1,
-        "damage": 14.59,
+        "damage": 18.97,
         "cooldown": 0.55,
         "speed": 980,
         "crit": 0.12,
@@ -1592,7 +1592,7 @@
       },
       {
         "tier": 2,
-        "damage": 22.46,
+        "damage": 29.2,
         "cooldown": 0.5,
         "speed": 1080,
         "crit": 0.14,
@@ -1606,7 +1606,7 @@
       },
       {
         "tier": 3,
-        "damage": 34.79,
+        "damage": 45.23,
         "cooldown": 0.45,
         "speed": 1200,
         "crit": 0.16,
@@ -1620,7 +1620,7 @@
       },
       {
         "tier": 4,
-        "damage": 43.49,
+        "damage": 56.54,
         "cooldown": 0.45,
         "speed": 1200,
         "crit": 0.16,
@@ -1653,7 +1653,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 3.9,
+        "damage": 5.07,
         "cooldown": 0.22,
         "speed": 480,
         "crit": 0.1,
@@ -1667,7 +1667,7 @@
       },
       {
         "tier": 1,
-        "damage": 6.16,
+        "damage": 8.01,
         "cooldown": 0.2,
         "speed": 520,
         "crit": 0.12,
@@ -1681,7 +1681,7 @@
       },
       {
         "tier": 2,
-        "damage": 10.14,
+        "damage": 13.18,
         "cooldown": 0.18,
         "speed": 560,
         "crit": 0.14,
@@ -1695,7 +1695,7 @@
       },
       {
         "tier": 3,
-        "damage": 16.3,
+        "damage": 21.19,
         "cooldown": 0.16,
         "speed": 620,
         "crit": 0.17,
@@ -1709,7 +1709,7 @@
       },
       {
         "tier": 4,
-        "damage": 20.38,
+        "damage": 26.49,
         "cooldown": 0.16,
         "speed": 620,
         "crit": 0.17,
@@ -1742,7 +1742,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 2.25,
+        "damage": 2.93,
         "cooldown": 0.95,
         "speed": 300,
         "crit": 0.06,
@@ -1756,7 +1756,7 @@
       },
       {
         "tier": 1,
-        "damage": 3.74,
+        "damage": 4.86,
         "cooldown": 0.9,
         "speed": 330,
         "crit": 0.07,
@@ -1770,7 +1770,7 @@
       },
       {
         "tier": 2,
-        "damage": 5.99,
+        "damage": 7.79,
         "cooldown": 0.84,
         "speed": 360,
         "crit": 0.08,
@@ -1784,7 +1784,7 @@
       },
       {
         "tier": 3,
-        "damage": 9.73,
+        "damage": 12.65,
         "cooldown": 0.78,
         "speed": 400,
         "crit": 0.1,
@@ -1798,7 +1798,7 @@
       },
       {
         "tier": 4,
-        "damage": 12.16,
+        "damage": 15.81,
         "cooldown": 0.78,
         "speed": 400,
         "crit": 0.1,
@@ -1831,7 +1831,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 8.97,
+        "damage": 11.66,
         "cooldown": 1.4,
         "speed": 380,
         "crit": 0.05,
@@ -1846,7 +1846,7 @@
       },
       {
         "tier": 1,
-        "damage": 14.59,
+        "damage": 18.97,
         "cooldown": 1.3,
         "speed": 410,
         "crit": 0.06,
@@ -1861,7 +1861,7 @@
       },
       {
         "tier": 2,
-        "damage": 23.56,
+        "damage": 30.63,
         "cooldown": 1.2,
         "speed": 450,
         "crit": 0.07,
@@ -1876,7 +1876,7 @@
       },
       {
         "tier": 3,
-        "damage": 38.22,
+        "damage": 49.69,
         "cooldown": 1.1,
         "speed": 500,
         "crit": 0.09,
@@ -1891,7 +1891,7 @@
       },
       {
         "tier": 4,
-        "damage": 47.77,
+        "damage": 62.1,
         "cooldown": 1.1,
         "speed": 500,
         "crit": 0.09,
@@ -1925,7 +1925,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 12.32,
+        "damage": 16.02,
         "cooldown": 1.5,
         "speed": 420,
         "crit": 0.08,
@@ -1940,7 +1940,7 @@
       },
       {
         "tier": 1,
-        "damage": 20.2,
+        "damage": 26.26,
         "cooldown": 1.4,
         "speed": 450,
         "crit": 0.09,
@@ -1955,7 +1955,7 @@
       },
       {
         "tier": 2,
-        "damage": 32.6,
+        "damage": 42.38,
         "cooldown": 1.3,
         "speed": 490,
         "crit": 0.11,
@@ -1970,7 +1970,7 @@
       },
       {
         "tier": 3,
-        "damage": 52.81,
+        "damage": 68.65,
         "cooldown": 1.2,
         "speed": 540,
         "crit": 0.13,
@@ -1985,7 +1985,7 @@
       },
       {
         "tier": 4,
-        "damage": 66.01,
+        "damage": 85.81,
         "cooldown": 1.2,
         "speed": 540,
         "crit": 0.13,
@@ -2019,7 +2019,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 4.21,
+        "damage": 5.47,
         "cooldown": 0.62,
         "speed": 620,
         "crit": 0.08,
@@ -2034,7 +2034,7 @@
       },
       {
         "tier": 1,
-        "damage": 6.55,
+        "damage": 8.52,
         "cooldown": 0.58,
         "speed": 660,
         "crit": 0.09,
@@ -2049,7 +2049,7 @@
       },
       {
         "tier": 2,
-        "damage": 10.76,
+        "damage": 13.99,
         "cooldown": 0.54,
         "speed": 700,
         "crit": 0.11,
@@ -2064,7 +2064,7 @@
       },
       {
         "tier": 3,
-        "damage": 17.32,
+        "damage": 22.52,
         "cooldown": 0.5,
         "speed": 760,
         "crit": 0.13,
@@ -2079,7 +2079,7 @@
       },
       {
         "tier": 4,
-        "damage": 21.65,
+        "damage": 28.14,
         "cooldown": 0.5,
         "speed": 760,
         "crit": 0.13,
@@ -2114,7 +2114,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 4.99,
+        "damage": 6.49,
         "cooldown": 0.18,
         "speed": 92,
         "crit": 0.07,
@@ -2129,7 +2129,7 @@
       },
       {
         "tier": 1,
-        "damage": 8.28,
+        "damage": 10.76,
         "cooldown": 0.17,
         "speed": 100,
         "crit": 0.08,
@@ -2144,7 +2144,7 @@
       },
       {
         "tier": 2,
-        "damage": 8.89,
+        "damage": 11.56,
         "cooldown": 0.16,
         "speed": 108,
         "crit": 0.1,
@@ -2159,7 +2159,7 @@
       },
       {
         "tier": 3,
-        "damage": 14.59,
+        "damage": 18.97,
         "cooldown": 0.15,
         "speed": 118,
         "crit": 0.12,
@@ -2174,7 +2174,7 @@
       },
       {
         "tier": 4,
-        "damage": 18.24,
+        "damage": 23.71,
         "cooldown": 0.15,
         "speed": 118,
         "crit": 0.12,
@@ -2208,7 +2208,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 0.62,
         "speed": 116,
         "crit": 0.06,
@@ -2222,7 +2222,7 @@
       },
       {
         "tier": 1,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 0.58,
         "speed": 128,
         "crit": 0.07,
@@ -2236,7 +2236,7 @@
       },
       {
         "tier": 2,
-        "damage": 7.33,
+        "damage": 9.53,
         "cooldown": 0.54,
         "speed": 142,
         "crit": 0.09,
@@ -2250,7 +2250,7 @@
       },
       {
         "tier": 3,
-        "damage": 11.23,
+        "damage": 14.6,
         "cooldown": 0.5,
         "speed": 158,
         "crit": 0.11,
@@ -2264,7 +2264,7 @@
       },
       {
         "tier": 4,
-        "damage": 14.04,
+        "damage": 18.25,
         "cooldown": 0.5,
         "speed": 158,
         "crit": 0.11,
@@ -2296,7 +2296,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 6.16,
+        "damage": 8.01,
         "cooldown": 1.0,
         "speed": 300,
         "crit": 0.07,
@@ -2312,7 +2312,7 @@
       },
       {
         "tier": 1,
-        "damage": 10.14,
+        "damage": 13.18,
         "cooldown": 0.94,
         "speed": 330,
         "crit": 0.08,
@@ -2328,7 +2328,7 @@
       },
       {
         "tier": 2,
-        "damage": 16.3,
+        "damage": 21.19,
         "cooldown": 0.88,
         "speed": 360,
         "crit": 0.1,
@@ -2344,7 +2344,7 @@
       },
       {
         "tier": 3,
-        "damage": 26.36,
+        "damage": 34.27,
         "cooldown": 0.82,
         "speed": 400,
         "crit": 0.12,
@@ -2360,7 +2360,7 @@
       },
       {
         "tier": 4,
-        "damage": 32.95,
+        "damage": 42.84,
         "cooldown": 0.82,
         "speed": 400,
         "crit": 0.12,
@@ -2395,7 +2395,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 5.62,
+        "damage": 7.31,
         "cooldown": 0.5,
         "speed": 560,
         "crit": 0.07,
@@ -2411,7 +2411,7 @@
       },
       {
         "tier": 1,
-        "damage": 8.97,
+        "damage": 11.66,
         "cooldown": 0.47,
         "speed": 600,
         "crit": 0.08,
@@ -2427,7 +2427,7 @@
       },
       {
         "tier": 2,
-        "damage": 14.59,
+        "damage": 18.97,
         "cooldown": 0.44,
         "speed": 660,
         "crit": 0.1,
@@ -2443,7 +2443,7 @@
       },
       {
         "tier": 3,
-        "damage": 23.56,
+        "damage": 30.63,
         "cooldown": 0.4,
         "speed": 740,
         "crit": 0.12,
@@ -2459,7 +2459,7 @@
       },
       {
         "tier": 4,
-        "damage": 29.45,
+        "damage": 38.29,
         "cooldown": 0.4,
         "speed": 740,
         "crit": 0.12,
@@ -2498,7 +2498,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 8.42,
+        "damage": 10.95,
         "cooldown": 1.8,
         "speed": 300,
         "crit": 0.03,
@@ -2512,7 +2512,7 @@
       },
       {
         "tier": 1,
-        "damage": 14.04,
+        "damage": 18.25,
         "cooldown": 1.7,
         "speed": 320,
         "crit": 0.03,
@@ -2526,7 +2526,7 @@
       },
       {
         "tier": 2,
-        "damage": 22.46,
+        "damage": 29.2,
         "cooldown": 1.6,
         "speed": 350,
         "crit": 0.03,
@@ -2540,7 +2540,7 @@
       },
       {
         "tier": 3,
-        "damage": 33.7,
+        "damage": 43.81,
         "cooldown": 1.5,
         "speed": 400,
         "crit": 0.03,
@@ -2554,7 +2554,7 @@
       },
       {
         "tier": 4,
-        "damage": 42.12,
+        "damage": 54.76,
         "cooldown": 1.5,
         "speed": 400,
         "crit": 0.03,
@@ -2591,7 +2591,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 0.6,
         "speed": 250,
         "crit": 0.08,
@@ -2605,7 +2605,7 @@
       },
       {
         "tier": 1,
-        "damage": 7.33,
+        "damage": 9.53,
         "cooldown": 0.56,
         "speed": 280,
         "crit": 0.08,
@@ -2619,7 +2619,7 @@
       },
       {
         "tier": 2,
-        "damage": 11.78,
+        "damage": 15.31,
         "cooldown": 0.52,
         "speed": 320,
         "crit": 0.1,
@@ -2633,7 +2633,7 @@
       },
       {
         "tier": 3,
-        "damage": 19.11,
+        "damage": 24.84,
         "cooldown": 0.48,
         "speed": 380,
         "crit": 0.1,
@@ -2647,7 +2647,7 @@
       },
       {
         "tier": 4,
-        "damage": 23.89,
+        "damage": 31.06,
         "cooldown": 0.48,
         "speed": 380,
         "crit": 0.1,
@@ -2683,7 +2683,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 6.71,
+        "damage": 8.72,
         "cooldown": 1.2,
         "speed": 500,
         "crit": 0.03,
@@ -2698,7 +2698,7 @@
       },
       {
         "tier": 1,
-        "damage": 11.23,
+        "damage": 14.6,
         "cooldown": 1.1,
         "speed": 550,
         "crit": 0.03,
@@ -2713,7 +2713,7 @@
       },
       {
         "tier": 2,
-        "damage": 17.94,
+        "damage": 23.32,
         "cooldown": 1,
         "speed": 600,
         "crit": 0.03,
@@ -2728,7 +2728,7 @@
       },
       {
         "tier": 3,
-        "damage": 28.08,
+        "damage": 36.5,
         "cooldown": 0.9,
         "speed": 700,
         "crit": 0.03,
@@ -2743,7 +2743,7 @@
       },
       {
         "tier": 4,
-        "damage": 35.1,
+        "damage": 45.63,
         "cooldown": 0.9,
         "speed": 700,
         "crit": 0.03,
@@ -2781,7 +2781,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 3.35,
+        "damage": 4.36,
         "cooldown": 0.8,
         "speed": 400,
         "crit": 0.05,
@@ -2796,7 +2796,7 @@
       },
       {
         "tier": 1,
-        "damage": 5.62,
+        "damage": 7.31,
         "cooldown": 0.75,
         "speed": 430,
         "crit": 0.05,
@@ -2811,7 +2811,7 @@
       },
       {
         "tier": 2,
-        "damage": 8.97,
+        "damage": 11.66,
         "cooldown": 0.7,
         "speed": 470,
         "crit": 0.05,
@@ -2826,7 +2826,7 @@
       },
       {
         "tier": 3,
-        "damage": 14.59,
+        "damage": 18.97,
         "cooldown": 0.65,
         "speed": 550,
         "crit": 0.05,
@@ -2841,7 +2841,7 @@
       },
       {
         "tier": 4,
-        "damage": 18.24,
+        "damage": 23.71,
         "cooldown": 0.65,
         "speed": 550,
         "crit": 0.05,
@@ -2878,7 +2878,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 10.14,
+        "damage": 13.18,
         "cooldown": 1.3,
         "speed": 600,
         "crit": 0.15,
@@ -2891,7 +2891,7 @@
       },
       {
         "tier": 1,
-        "damage": 16.85,
+        "damage": 21.91,
         "cooldown": 1.2,
         "speed": 650,
         "crit": 0.18,
@@ -2904,7 +2904,7 @@
       },
       {
         "tier": 2,
-        "damage": 26.99,
+        "damage": 35.09,
         "cooldown": 1.1,
         "speed": 720,
         "crit": 0.2,
@@ -2917,7 +2917,7 @@
       },
       {
         "tier": 3,
-        "damage": 42.12,
+        "damage": 54.76,
         "cooldown": 1,
         "speed": 800,
         "crit": 0.25,
@@ -2930,7 +2930,7 @@
       },
       {
         "tier": 4,
-        "damage": 52.65,
+        "damage": 68.45,
         "cooldown": 1,
         "speed": 800,
         "crit": 0.25,
@@ -2965,7 +2965,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 5.62,
+        "damage": 7.31,
         "cooldown": 1,
         "speed": 280,
         "crit": 0.03,
@@ -2980,7 +2980,7 @@
       },
       {
         "tier": 1,
-        "damage": 10.14,
+        "damage": 13.18,
         "cooldown": 0.95,
         "speed": 310,
         "crit": 0.03,
@@ -2995,7 +2995,7 @@
       },
       {
         "tier": 2,
-        "damage": 15.76,
+        "damage": 20.49,
         "cooldown": 0.9,
         "speed": 350,
         "crit": 0.03,
@@ -3010,7 +3010,7 @@
       },
       {
         "tier": 3,
-        "damage": 25.27,
+        "damage": 32.85,
         "cooldown": 0.85,
         "speed": 420,
         "crit": 0.03,
@@ -3025,7 +3025,7 @@
       },
       {
         "tier": 4,
-        "damage": 31.59,
+        "damage": 41.07,
         "cooldown": 0.85,
         "speed": 420,
         "crit": 0.03,
@@ -3063,7 +3063,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 1.72,
+        "damage": 2.24,
         "cooldown": 0.15,
         "speed": 400,
         "crit": 0.1,
@@ -3076,7 +3076,7 @@
       },
       {
         "tier": 1,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 0.14,
         "speed": 430,
         "crit": 0.12,
@@ -3089,7 +3089,7 @@
       },
       {
         "tier": 2,
-        "damage": 5.07,
+        "damage": 6.59,
         "cooldown": 0.13,
         "speed": 470,
         "crit": 0.15,
@@ -3102,7 +3102,7 @@
       },
       {
         "tier": 3,
-        "damage": 8.42,
+        "damage": 10.95,
         "cooldown": 0.12,
         "speed": 550,
         "crit": 0.18,
@@ -3115,7 +3115,7 @@
       },
       {
         "tier": 4,
-        "damage": 10.53,
+        "damage": 13.69,
         "cooldown": 0.12,
         "speed": 550,
         "crit": 0.18,
@@ -3151,7 +3151,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 1.09,
+        "damage": 1.42,
         "cooldown": 0.48,
         "speed": 200,
         "crit": 0.03,
@@ -3165,7 +3165,7 @@
       },
       {
         "tier": 1,
-        "damage": 1.72,
+        "damage": 2.24,
         "cooldown": 0.45,
         "speed": 230,
         "crit": 0.03,
@@ -3179,7 +3179,7 @@
       },
       {
         "tier": 2,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 0.42,
         "speed": 270,
         "crit": 0.03,
@@ -3193,7 +3193,7 @@
       },
       {
         "tier": 3,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 0.4,
         "speed": 330,
         "crit": 0.03,
@@ -3207,7 +3207,7 @@
       },
       {
         "tier": 4,
-        "damage": 5.65,
+        "damage": 7.35,
         "cooldown": 0.4,
         "speed": 330,
         "crit": 0.03,
@@ -3243,7 +3243,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 5.24,
+        "damage": 6.81,
         "cooldown": 1.1,
         "speed": 550,
         "crit": 0.08,
@@ -3258,7 +3258,7 @@
       },
       {
         "tier": 1,
-        "damage": 8.24,
+        "damage": 10.71,
         "cooldown": 1,
         "speed": 600,
         "crit": 0.1,
@@ -3273,7 +3273,7 @@
       },
       {
         "tier": 2,
-        "damage": 13.1,
+        "damage": 17.03,
         "cooldown": 0.9,
         "speed": 660,
         "crit": 0.12,
@@ -3288,7 +3288,7 @@
       },
       {
         "tier": 3,
-        "damage": 20.59,
+        "damage": 26.77,
         "cooldown": 0.8,
         "speed": 750,
         "crit": 0.15,
@@ -3303,7 +3303,7 @@
       },
       {
         "tier": 4,
-        "damage": 25.74,
+        "damage": 33.46,
         "cooldown": 0.8,
         "speed": 750,
         "crit": 0.15,
@@ -3338,7 +3338,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 4.31,
+        "damage": 5.6,
         "cooldown": 0.65,
         "speed": 380,
         "crit": 0.06,
@@ -3354,7 +3354,7 @@
       },
       {
         "tier": 1,
-        "damage": 6.96,
+        "damage": 9.05,
         "cooldown": 0.6,
         "speed": 420,
         "crit": 0.07,
@@ -3370,7 +3370,7 @@
       },
       {
         "tier": 2,
-        "damage": 11.27,
+        "damage": 14.65,
         "cooldown": 0.55,
         "speed": 470,
         "crit": 0.08,
@@ -3386,7 +3386,7 @@
       },
       {
         "tier": 3,
-        "damage": 17.9,
+        "damage": 23.27,
         "cooldown": 0.5,
         "speed": 540,
         "crit": 0.1,
@@ -3402,7 +3402,7 @@
       },
       {
         "tier": 4,
-        "damage": 22.38,
+        "damage": 29.09,
         "cooldown": 0.5,
         "speed": 540,
         "crit": 0.1,
@@ -3437,7 +3437,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 5.07,
+        "damage": 6.59,
         "cooldown": 0.55,
         "speed": 320,
         "crit": 0.08,
@@ -3451,7 +3451,7 @@
       },
       {
         "tier": 1,
-        "damage": 8.42,
+        "damage": 10.95,
         "cooldown": 0.5,
         "speed": 360,
         "crit": 0.1,
@@ -3465,7 +3465,7 @@
       },
       {
         "tier": 2,
-        "damage": 13.49,
+        "damage": 17.54,
         "cooldown": 0.46,
         "speed": 420,
         "crit": 0.12,
@@ -3479,7 +3479,7 @@
       },
       {
         "tier": 3,
-        "damage": 21.37,
+        "damage": 27.78,
         "cooldown": 0.42,
         "speed": 500,
         "crit": 0.15,
@@ -3493,7 +3493,7 @@
       },
       {
         "tier": 4,
-        "damage": 26.71,
+        "damage": 34.72,
         "cooldown": 0.42,
         "speed": 500,
         "crit": 0.15,
@@ -3527,7 +3527,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 5.62,
+        "damage": 7.31,
         "cooldown": 0.34,
         "speed": 330,
         "crit": 0.04,
@@ -3542,7 +3542,7 @@
       },
       {
         "tier": 1,
-        "damage": 9.52,
+        "damage": 12.38,
         "cooldown": 0.31,
         "speed": 370,
         "crit": 0.05,
@@ -3557,7 +3557,7 @@
       },
       {
         "tier": 2,
-        "damage": 15.76,
+        "damage": 20.49,
         "cooldown": 0.28,
         "speed": 420,
         "crit": 0.06,
@@ -3572,7 +3572,7 @@
       },
       {
         "tier": 3,
-        "damage": 25.27,
+        "damage": 32.85,
         "cooldown": 0.25,
         "speed": 500,
         "crit": 0.08,
@@ -3587,7 +3587,7 @@
       },
       {
         "tier": 4,
-        "damage": 31.59,
+        "damage": 41.07,
         "cooldown": 0.25,
         "speed": 500,
         "crit": 0.08,
@@ -3621,7 +3621,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 2.81,
+        "damage": 3.65,
         "cooldown": 0.2,
         "speed": 475,
         "crit": 0.08,
@@ -3632,7 +3632,7 @@
       },
       {
         "tier": 1,
-        "damage": 4.52,
+        "damage": 5.88,
         "cooldown": 0.19,
         "speed": 520,
         "crit": 0.09,
@@ -3643,7 +3643,7 @@
       },
       {
         "tier": 2,
-        "damage": 7.33,
+        "damage": 9.53,
         "cooldown": 0.18,
         "speed": 565,
         "crit": 0.1,
@@ -3654,7 +3654,7 @@
       },
       {
         "tier": 3,
-        "damage": 11.78,
+        "damage": 15.31,
         "cooldown": 0.17,
         "speed": 620,
         "crit": 0.12,
@@ -3665,7 +3665,7 @@
       },
       {
         "tier": 4,
-        "damage": 14.72,
+        "damage": 19.14,
         "cooldown": 0.17,
         "speed": 620,
         "crit": 0.12,
@@ -3694,7 +3694,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 8.42,
+        "damage": 10.95,
         "cooldown": 1.08,
         "speed": 445,
         "crit": 0.04,
@@ -3708,7 +3708,7 @@
       },
       {
         "tier": 1,
-        "damage": 12.32,
+        "damage": 16.02,
         "cooldown": 1.0,
         "speed": 470,
         "crit": 0.05,
@@ -3722,7 +3722,7 @@
       },
       {
         "tier": 2,
-        "damage": 17.94,
+        "damage": 23.32,
         "cooldown": 0.92,
         "speed": 495,
         "crit": 0.06,
@@ -3736,7 +3736,7 @@
       },
       {
         "tier": 3,
-        "damage": 25.82,
+        "damage": 33.57,
         "cooldown": 0.86,
         "speed": 525,
         "crit": 0.07,
@@ -3750,7 +3750,7 @@
       },
       {
         "tier": 4,
-        "damage": 32.27,
+        "damage": 41.95,
         "cooldown": 0.86,
         "speed": 525,
         "crit": 0.07,
@@ -3779,7 +3779,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 6.24,
+        "damage": 8.11,
         "cooldown": 3.2,
         "crit": 0,
         "price": 28,
@@ -3790,7 +3790,7 @@
       },
       {
         "tier": 1,
-        "damage": 9.36,
+        "damage": 12.17,
         "cooldown": 3.0,
         "crit": 0,
         "price": 60,
@@ -3801,7 +3801,7 @@
       },
       {
         "tier": 2,
-        "damage": 13.26,
+        "damage": 17.24,
         "cooldown": 2.8,
         "crit": 0,
         "price": 126,
@@ -3812,7 +3812,7 @@
       },
       {
         "tier": 3,
-        "damage": 18.72,
+        "damage": 24.34,
         "cooldown": 2.6,
         "crit": 0,
         "price": 260,
@@ -3823,7 +3823,7 @@
       },
       {
         "tier": 4,
-        "damage": 23.4,
+        "damage": 30.42,
         "cooldown": 2.6,
         "crit": 0,
         "price": 520,
@@ -3854,7 +3854,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 13.99,
+        "damage": 18.19,
         "cooldown": 1.05,
         "speed": 110,
         "crit": 0.05,
@@ -3869,7 +3869,7 @@
       },
       {
         "tier": 1,
-        "damage": 22.39,
+        "damage": 29.11,
         "cooldown": 1.0,
         "speed": 120,
         "crit": 0.06,
@@ -3884,7 +3884,7 @@
       },
       {
         "tier": 2,
-        "damage": 23.4,
+        "damage": 30.42,
         "cooldown": 0.95,
         "speed": 130,
         "crit": 0.07,
@@ -3899,7 +3899,7 @@
       },
       {
         "tier": 3,
-        "damage": 37.75,
+        "damage": 49.08,
         "cooldown": 0.9,
         "speed": 140,
         "crit": 0.08,
@@ -3914,7 +3914,7 @@
       },
       {
         "tier": 4,
-        "damage": 47.19,
+        "damage": 61.35,
         "cooldown": 0.9,
         "speed": 140,
         "crit": 0.08,
@@ -3948,7 +3948,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 13.49,
+        "damage": 17.54,
         "cooldown": 0.9,
         "speed": 720,
         "crit": 0.16,
@@ -3961,7 +3961,7 @@
       },
       {
         "tier": 1,
-        "damage": 22.46,
+        "damage": 29.2,
         "cooldown": 0.85,
         "speed": 780,
         "crit": 0.18,
@@ -3974,7 +3974,7 @@
       },
       {
         "tier": 2,
-        "damage": 35.96,
+        "damage": 46.75,
         "cooldown": 0.8,
         "speed": 840,
         "crit": 0.2,
@@ -3987,7 +3987,7 @@
       },
       {
         "tier": 3,
-        "damage": 55.07,
+        "damage": 71.59,
         "cooldown": 0.75,
         "speed": 900,
         "crit": 0.22,
@@ -4000,7 +4000,7 @@
       },
       {
         "tier": 4,
-        "damage": 68.84,
+        "damage": 89.49,
         "cooldown": 0.75,
         "speed": 900,
         "crit": 0.22,
@@ -4033,7 +4033,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 7.2,
+        "damage": 9.36,
         "cooldown": 0.42,
         "speed": 420,
         "crit": 0.04,
@@ -4049,7 +4049,7 @@
       },
       {
         "tier": 1,
-        "damage": 10.4,
+        "damage": 13.52,
         "cooldown": 0.4,
         "speed": 440,
         "crit": 0.05,
@@ -4065,7 +4065,7 @@
       },
       {
         "tier": 2,
-        "damage": 15.6,
+        "damage": 20.28,
         "cooldown": 0.38,
         "speed": 460,
         "crit": 0.06,
@@ -4081,7 +4081,7 @@
       },
       {
         "tier": 3,
-        "damage": 23.0,
+        "damage": 29.9,
         "cooldown": 0.36,
         "speed": 480,
         "crit": 0.07,
@@ -4097,7 +4097,7 @@
       },
       {
         "tier": 4,
-        "damage": 29.2,
+        "damage": 37.96,
         "cooldown": 0.36,
         "speed": 480,
         "crit": 0.07,
@@ -4132,7 +4132,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 14.5,
+        "damage": 18.85,
         "cooldown": 1.15,
         "speed": 880,
         "crit": 0.14,
@@ -4148,7 +4148,7 @@
       },
       {
         "tier": 1,
-        "damage": 21.5,
+        "damage": 27.95,
         "cooldown": 1.08,
         "speed": 920,
         "crit": 0.16,
@@ -4164,7 +4164,7 @@
       },
       {
         "tier": 2,
-        "damage": 31.5,
+        "damage": 40.95,
         "cooldown": 1.0,
         "speed": 960,
         "crit": 0.18,
@@ -4180,7 +4180,7 @@
       },
       {
         "tier": 3,
-        "damage": 46.5,
+        "damage": 60.45,
         "cooldown": 0.92,
         "speed": 1000,
         "crit": 0.2,
@@ -4196,7 +4196,7 @@
       },
       {
         "tier": 4,
-        "damage": 59.0,
+        "damage": 76.7,
         "cooldown": 0.92,
         "speed": 1000,
         "crit": 0.2,
@@ -4232,7 +4232,7 @@
     "tiers": [
       {
         "tier": 0,
-        "damage": 18.0,
+        "damage": 23.4,
         "cooldown": 1.25,
         "speed": 110,
         "crit": 0.05,
@@ -4248,7 +4248,7 @@
       },
       {
         "tier": 1,
-        "damage": 26.5,
+        "damage": 34.45,
         "cooldown": 1.15,
         "speed": 120,
         "crit": 0.06,
@@ -4264,7 +4264,7 @@
       },
       {
         "tier": 2,
-        "damage": 38.5,
+        "damage": 50.05,
         "cooldown": 1.05,
         "speed": 130,
         "crit": 0.07,
@@ -4280,7 +4280,7 @@
       },
       {
         "tier": 3,
-        "damage": 56.5,
+        "damage": 73.45,
         "cooldown": 0.98,
         "speed": 140,
         "crit": 0.08,
@@ -4296,7 +4296,7 @@
       },
       {
         "tier": 4,
-        "damage": 72.0,
+        "damage": 93.6,
         "cooldown": 0.98,
         "speed": 140,
         "crit": 0.08,

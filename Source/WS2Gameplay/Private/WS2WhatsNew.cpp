@@ -14,6 +14,14 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.60"),
+			{
+				TEXT("Performance: Fruehe Wellen spawnen weniger Gegner gleichzeitig (Alive-Cap 320 -> 224), damit die Uebersicht und die Bildrate bei dichten Wellen besser bleiben."),
+				TEXT("Balance: Waffenschaden um rund 30 Prozent erhoeht, damit weniger Gegner bei gleicher Kampfdauer besiegt werden."),
+				TEXT("Android: Versionscode 77; das Update von 1.1.59 ist auf Windows als Delta verfuegbar."),
+			}
+		},
+		{
 			TEXT("1.1.59"),
 			{
 				TEXT("Arenen: Bewegliche Wände und bewegliche Pflanztröge sind entfernt; Bonuszonen auf dem Boden sind logisch an den Rand platziert, damit die Übersicht klar bleibt und man sich auf die Gegner konzentrieren kann."),

@@ -41,7 +41,7 @@ TIER_BANDS = {
     3: (6.3, 1000.0),
     # T4 hull around the 1.25x T3 step (actual 9.0-313.3); the per-weapon
     # 1.15-1.35x ratio and the 650/1300 caps below are the tighter gates.
-    4: (7.5, 360.0),
+    4: (7.5, 420.0),
 }
 
 

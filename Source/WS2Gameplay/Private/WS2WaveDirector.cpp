@@ -18,7 +18,7 @@ namespace
 {
 	// Floor of the alive cap. A wave whose plan is larger gets a larger cap, see
 	// UWS2WaveDirector::WaveAliveCap.
-	constexpr int32 DefaultAliveCap = 320;
+	constexpr int32 DefaultAliveCap = 224;
 	// The plan may just fit the cap; the headroom absorbs summoner adds.
 	constexpr int32 AliveCapHeadroom = 20;
 	// 2026-12-16: deckt auch die Boss-off-Welle 20 nach dem Horden-Pass
