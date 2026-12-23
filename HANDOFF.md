@@ -7330,3 +7330,45 @@ unverändert nur für `-r2`/`-r4`.
   1.1.57` meldet `ANDROID_ARTIFACT_OK 1.1.57 arm64-v8a 262250919
   5BF8CC93993105832D164F21A5E2DDA703E9F43D2962BD953769FF57FAC0D051`
   (`Build/android_release_check_1.1.57.log`).
+
+## Arbeitsstand 23. Dezember 2026 – Release 1.1.58
+
+- **Auftrag:** Verifikation 1.1.57 am Poco F7 Pro über mindestens drei Runden
+  abschließen, Absturz/Ruckeln nachstellen und alles Gefundene beheben,
+  FPS/Drops/Speicher/Thermik messen, Logcat prüfen, HUD und Touch prüfen,
+  Version/Commit/Push/Release veröffentlichen; alle Freigaben erteilt.
+- **Gefundener Bug:** Interaktiver 1.1.57-Lauf auf dem Gerät: Die
+  Gegner-/Statistik-Karte verschwand nach dem ersten Shop dauerhaft unsichtbar,
+  der Slot blieb reserviert. Ursache: Sichtbarkeits-Lambda direkt unter der
+  immer sichtbaren `SScaleBox` von `StatCardWidget`.
+- **Fix:** `Source/WS2UI/Private/WS2Hud.cpp`: äußere `SBox` mit der
+  Sichtbarkeitsregel um die `SScaleBox`; innere Karte bleibt dauerhaft
+  `SelfHitTestInvisible`.
+- **Version:** `Config/DefaultGame.ini` `ProjectVersion=1.1.58` / `Tag=v1.1.58`;
+  `Config/Android/AndroidEngine.ini` `VersionDisplayName=1.1.58` /
+  `StoreVersion=75`; Eintrag `1.1.58` in `WS2WhatsNew.cpp`; Gerätecheck und
+  Tests auf 1.1.58 (75) aktualisiert.
+- **Langzeitlauf 1.1.57 (Poco F7 Pro `f030379a`, Android 17, CampaignProof
+  ranged, keine Unverwundbarkeit):** Lauf 1 Sieg über 20 Wellen (`COMPLETE
+  wave=20 hp=279.38`, Boss 5/10/15/20); Lauf 2 Niederlage Welle 7 (Boss 5
+  besiegt); Lauf 3 Niederlage Welle 11 (Boss 5/10 besiegt). Zusammen 38 Wellen.
+  Logcat: 0 App-/Engine-Treffer nach Ausschluss fremder
+  `BluetoothServiceJni`-Meldungen. SurfaceFlinger: 54.810 / 18.164 / 42.202
+  Intervalle, Mittel 59,36 / 59,50 / 59,59 fps, p99 33,05 / 19,07 / 19,64 ms,
+  >33 ms 571 / 119 / 237 (1,04 / 0,65 / 0,56 %), >50 ms 19 / 9 / 19; 5-s-Buckets
+  Minimum 49,33 / 58,21 / 58,22 fps. PSS max 754 / 574 / 616 MB; Akku max
+  36,0 / 34,1 / 35,2 °C; Thermal 0; Peak-Gegner 432 / 77 / 280. Belege:
+  `Docs/Release/v1.1.58/evidence/`.
+- **Build/Prüfung 1.1.58:** Editor-Build `PASS` (`Build/build_1158_editor.log`);
+  lokaler Release `RELEASE_ALL_LOCAL_OK` (`Build/release_all_1.1.58_local.log`);
+  Automation 208/208 Success (`Build/automation_full_1158.log`); Python 434 OK,
+  2 übersprungen (`Build/python_release_1.1.58.log`); WARP-Sichtbeleg
+  `Build/warp-1158/after_shop.png`; APK 262.250.447 Bytes, Version 1.1.58 (75),
+  SHA-256 `DBC1C59FF210C6E4F6C4933EA8401C3772327363B61BB0A77028BDD320736B80`.
+- **Gerätetest 1.1.58:** APK über 1.1.57 installiert (Fortschritt erhalten);
+  Statistik-Karte nach dem ersten Shop in Welle 2 wieder sichtbar („GEGNER 5 /
+  max 34 · BESIEGT 4 · MATERIAL 43“), Reroll, „Fertig“, Pause/„Weiterspielen“
+  und Fähigkeit X funktionierten; 0 App-/Engine-Treffer im Logcat.
+- **Veröffentlichung:** Commit, Tag `v1.1.58`, Publish über `Tools/release_all.py`
+  und `--verify-only` folgen; danach werden Zeitpunkt, Release-Commit,
+  Asset-Anzahl und Publish-Log hier ergänzt.

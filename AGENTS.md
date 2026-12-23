@@ -52,33 +52,38 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.57** (`StoreVersion=74`, Android version code 74). It
-is a mobile layout, performance and stability release without balance or
-gameplay changes: on phones the HUD stack sits right-aligned directly below
-the enemy/stat card in the same right column (`StackRight = Width - Margin`),
-the action buttons sit lower (`BottomEdgeInset=8`), `WS2AutoQuality` catches
-single hitches (`HitchFrameMs = TargetFrameMs * 2.6`), Android auto quality
-sets `r.ScreenPercentage` in tiers 55/70/85/100 and defaults to FXAA
-(`r.AntiAliasingMethod=1`), HUD state/enemy status work is cheaper, and
-`GetBossVisualSilhouette` uses only bounds corners instead of render data.
-Balance and gameplay are unchanged. It was built, packaged and rehearsed
-locally on 23 December 2026 with `Tools/release_all.py --version 1.1.57 ...
---stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
-Android, Windows package, delta 1.1.56 -> 1.1.57 and update simulation all
-PASS; 208/208 automation tests, 434 Python tests). It was published on
-23 December 2026 (12:38:39 CET, `published_at=2026-12-23T11:38:39Z`) as public
-`latest` with nine assets through the local draft-first `release_all.py` path;
-tag `v1.1.57` points to `572c9fccec40b658cfc903a0da7bc2f74b4afa7b`. Local
-`Dist` holds the 1.1.57 packages, so the `DIST_ARTIFACTS` blocks describe
-1.1.57. The APK
-1.1.57 (74) was installed over 1.1.56 on the Poco F7 Pro (`f030379a`) with
-progress kept; HUD layout, WhatsNew, solo start and a ~20 s wave-5 boss fight
-were checked without crash/FATAL (no long multi-wave or thermal run). See
-`Docs/Release-1.1.57.md`, `Docs/Release/v1.1.57/NOTIZEN.md`,
-`Build/release_all_1.1.57_local.log` and
-`Build/release_all_1.1.57_publish.log` for changes, sizes and SHA-256 values.
-The Android preflight gate checks the 1.1.57 package in local `Dist`. Runner
-`WS2-HP-UE59` is offline.
+Current release: **1.1.58** (`StoreVersion=75`, Android version code 75). It
+is a HUD bug-fix release without balance or gameplay changes: on phones the
+enemy/stat card vanished after the first shop in 1.1.57. In `WS2Hud.cpp` the
+visibility lambda (`bShopOpen` / low vision -> `Collapsed`) now sits on an
+outer `SBox` around the `SScaleBox` of `StatCardWidget`; the inner card stays
+`SelfHitTestInvisible`, so the card returns after the shop. It also records the
+long Poco F7 Pro run on 1.1.57 (CampaignProof, three played runs: 20 waves
+victory, 7 waves, 11 waves; 38 waves incl. boss waves 5/10/15/20; 0 crashes and
+0 app/engine logcat hits; 59.36/59.50/59.59 fps mean; PSS max 754/574/616 MB;
+battery max 36.0/34.1/35.2 C; thermal status always 0). It was built, packaged
+and rehearsed locally on 23 December 2026 with `Tools/release_all.py --version
+1.1.58 ... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor,
+BuildCookRun, Android, Windows package, delta 1.1.57 -> 1.1.58 and update
+simulation all PASS; 208/208 automation tests, 434 Python tests). The 1.1.58
+APK (75) was installed over 1.1.57 on the Poco F7 Pro (`f030379a`) with
+progress kept; the stat card is visible again after the first shop (wave 2),
+and reroll, `Fertig`, pause/resume and the X ability worked on device. Local
+`Dist` holds the 1.1.58 packages, so the `DIST_ARTIFACTS` blocks describe
+1.1.58. See `Docs/Release-1.1.58.md`, `Docs/Release/v1.1.58/NOTIZEN.md`,
+`Docs/Release/v1.1.58/evidence/INDEX.md`, `Build/release_all_1.1.58_local.log`
+and `Build/automation_full_1158.log` for changes, sizes, measurements and
+SHA-256 values. The Android preflight gate checks the 1.1.58 package in local
+`Dist`. Runner `WS2-HP-UE59` is offline.
+
+Previous release: **1.1.57** (`StoreVersion=74`, Android version code 74,
+tag `v1.1.57` = `572c9fccec40b658cfc903a0da7bc2f74b4afa7b`). It was a mobile
+layout, performance and stability release: HUD stack right-aligned below the
+enemy/stat card, lower action buttons (`BottomEdgeInset=8`), hitch detection
+and Android resolution tiers 55/70/85/100 with FXAA, cheaper HUD/enemy status
+work and a bounds-only boss silhouette. Published on 23 December 2026
+(12:38:39 CET) as public `latest` with nine assets. See
+`Docs/Release-1.1.57.md` and `Docs/Release/v1.1.57/NOTIZEN.md`.
 
 Previous release: **1.1.56** (`StoreVersion=73`, Android version code 73,
 tag `v1.1.56` = `2c1de26a381016daf8ad4f86139b937edb23038e`). It was a
@@ -472,10 +477,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-4CB9E2BD390773A3F32B24F50F33E500DDA98AF82C82DC53B4F21D5680D0A96A  419728417  WiesbadenSurvivors2-1.1.57.zip
-93F245DF762AF88AA41D6FA0DDEC15CD89D83C60567570F8151B4FF46C710338   77079576  WiesbadenSurvivors2-1.1.57-debug-symbols.zip
-58A4D147CAFF0592CA358249C1EDA4BBD1174330AB7F316A7377F510F6952BF0   21828121  WiesbadenSurvivors2-1.1.57-engine-extras.zip
-6B1309A3B15A030E179016E0B87C54063409DD7A6425A2F71D65BBEAF112E55D        319  WiesbadenSurvivors2-1.1.57.sha256
+9F6E9073FB21CAB9383CBAFBA18D01B0160BF47B7A29D3A907DA54359326DACE  419733578  WiesbadenSurvivors2-1.1.58.zip
+C920E5AF0500A2926B82EA21D6B4919712BE98CA80A19FB61A62F7EBA7A8265D   76984332  WiesbadenSurvivors2-1.1.58-debug-symbols.zip
+8E9DFFDF7EA81E1B0B67E62E2A4C7D902F4C0DA606B992F5EB27B6FA4F3B923D   21828121  WiesbadenSurvivors2-1.1.58-engine-extras.zip
+C0DAEA6EF3D2D69AA04E740F8418288FA9A46A2EB8D5FD0D16012DACF1AA799D        319  WiesbadenSurvivors2-1.1.58.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

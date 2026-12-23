@@ -2756,7 +2756,16 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 			]
 				]
 			];
+	// The shop/low-vision hide sits on a wrapper OUTSIDE the SScaleBox. Putting
+	// the visibility lambda on the SScaleBox's direct child left the card slot
+	// sized but unpainted after the first shop closed (on device the enemy/stat
+	// card vanished for the rest of the run).
 	const TSharedRef<SWidget> StatCardWidget =
+			SNew(SBox)
+			.Visibility_Lambda([this] { return (State.IsValid() && State->bShopOpen)
+				|| (bMobileLayout && WS2InterfaceStyle::LowVisionEnabled())
+				? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
+			[
 				SNew(SScaleBox)
 				.HAlign(HAlign_Right)
 				.VAlign(VAlign_Top)
@@ -2765,9 +2774,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				.Visibility(EVisibility::SelfHitTestInvisible)
 				[
 					SAssignNew(LayoutStatCard, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 350.f : 230.f))
-					.Visibility_Lambda([this] { return (State.IsValid() && State->bShopOpen)
-						|| (bMobileLayout && WS2InterfaceStyle::LowVisionEnabled())
-						? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
+					.Visibility(EVisibility::SelfHitTestInvisible)
 					[
 						Card(SNew(SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight()[ StatRow(bMobileLayout, TEXT("GEGNER"), TAttribute<FText>::CreateLambda([this] { return EnemyText(); })) ]
@@ -2780,7 +2787,8 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 							]
 						)
 					]
-				];
+				]
+			];
 	const TSharedRef<SWidget> CardsBody = bMobileLayout
 		? StaticCastSharedRef<SWidget>(SNew(SVerticalBox)
 			.Visibility(EVisibility::SelfHitTestInvisible)

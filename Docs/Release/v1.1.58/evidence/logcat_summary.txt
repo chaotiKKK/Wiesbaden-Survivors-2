@@ -1,0 +1,9 @@
+Filter: FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT|ANR in|Process: de.wiesbadensurvivors|Assertion failed| E UE | W UE |LogWS2 Error
+Ausgeschlossen: BluetoothServiceJni (fremder Bluetooth-Dienst, Prozess 5779, nicht de.wiesbadensurvivors.ws2)
+
+run1: logcat-Zeilen=546113  roh_treffer=111  davon_fremd_Bluetooth=111  app_oder_engine_treffer=0
+run2: logcat-Zeilen=50798   roh_treffer=9    davon_fremd_Bluetooth=9    app_oder_engine_treffer=0
+run3: logcat-Zeilen=147712  roh_treffer=30   davon_fremd_Bluetooth=30   app_oder_engine_treffer=0
+
+Zusaetzlich geprueft: kein FATAL EXCEPTION, kein Fatal signal, kein ANR, kein Absturz-Prozess im Logcat;
+die App wurde jeweils nach dem regulaeren LOGOUT per am force-stop beendet.

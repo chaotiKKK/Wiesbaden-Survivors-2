@@ -1,0 +1,9 @@
+Auszug aus WS2SoakTrace.log und Logcat des interaktiven Gerätelaufs (1.1.57, 23.12.2026, ~13:44-13:47):
+- Shop offen: Tap auf "Neue Angebote" (560,1357) -> Trace "REROLL 1 mode=paid cost=7"
+- Shop offen: Tap auf "Fertig" (3021,1357) -> Trace "SHOP player ready wave=1 revision=2", Welle 2 startet
+- Pause: Menue-Tap (3069,906) -> Pausenmenue sichtbar (touch_1157_pause.jpg); Tap "Weiterspielen" (1680,613) -> Resume, Welle laeuft weiter
+- Fähigkeit X gehalten: Fokusrahmen auf X, Trace "ABILITY CAST id=loeschstrahl"
+- A gehalten: Fokusrahmen auf A; L gehalten: Fokusrahmen (im Cooldown ggf. ohne Rahmen), CampaignProof weicht aus (Trace "evade")
+- Button-Layout 3200x1440: Menue (3069,906), Shop "Neue Angebote" (560,1357), "Fertig" (3021,1357),
+  Pause "Weiterspielen" (1680,613); Y (2822,1082), L (2506,1206), X (2637,1206), B (2966,1206),
+  R (3088,1206), A (2829,1334)

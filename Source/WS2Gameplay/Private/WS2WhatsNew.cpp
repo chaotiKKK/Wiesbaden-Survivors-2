@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.58"),
+			{
+				TEXT("Mobiles HUD: Die Gegner-/Statistik-Karte rechts oben bleibt nach dem Schließen des Shops sichtbar; vorher blieb ihr Platz nach dem ersten Shop leer."),
+				TEXT("Stabilität: Längerer Gerätetest auf dem Poco F7 Pro über drei Runden mit Boss-Wellen ohne Absturz und ohne FATAL im Logcat; durchgehend rund 60 fps und keine thermische Drosselung."),
+				TEXT("Balance und Spielinhalte bleiben gegenüber 1.1.57 unverändert."),
+				TEXT("Android: Versionscode 75; das Update von 1.1.57 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.57"),
 			{
 				TEXT("Mobiles HUD: Wellen-, Kopfgeld-, Elite- und Boss-Anzeigen stehen jetzt rechtsbündig direkt unter der Gegneranzeige; die Touch-Buttons A/B/L/R/X/Y und der Menü-Knopf sitzen weiter unten."),

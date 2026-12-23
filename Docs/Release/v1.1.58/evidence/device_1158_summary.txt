@@ -1,0 +1,4 @@
+1.1.58 interaktiver Gerätelauf (Poco F7 Pro f030379a, 14:08-14:11):
+logcat-Zeilen=12273 app_oder_engine_treffer=0
+Trace: REROLL 1 mode=paid cost=7 wave=1; SHOP player ready wave=1 revision=2; WAVE CLOCK wave=2;
+RUN MENU open soloPaused=1; ABILITY CAST id=loeschstrahl; SHOP intermission wave=2.
