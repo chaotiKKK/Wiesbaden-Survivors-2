@@ -127,14 +127,15 @@ namespace
 	}
 	constexpr float HitFeedbackDuration = 0.14f;
 
-	// Opt-in readability helper for dense waves. Mode 0 keeps the authored
-	// look, 1 draws a contact shadow inside the body footprint, 2 draws it
-	// wider so a dark rim stays visible where bodies overlap.
+	// Readability helper for dense waves, on by default since 1.1.62: 1 draws a
+	// contact shadow inside the body footprint, 2 draws it wider so a dark rim
+	// stays visible where bodies overlap, 0 restores the authored look without
+	// a shadow (-ws2enemyshadow=0).
 	int32 EnemyShadowMode()
 	{
 		static const int32 Mode = []
 		{
-			int32 Value = 0;
+			int32 Value = 1;
 			FParse::Value(FCommandLine::Get(), TEXT("ws2enemyshadow="), Value);
 			return FMath::Clamp(Value, 0, 2);
 		}();
@@ -572,6 +573,12 @@ void AWS2Crowd::BeginPlay()
 	InitShooterCueMeshes();
 	InitMortarCueMeshes();
 	InitDangerMeshes();
+	if (EnemyShadowMode() > 0)
+	{
+		// Register the shadow layer before the first frame: lazily registering
+		// it on the first spawned enemy would cost one visible hitch.
+		EnsureEnemyShadowMesh();
+	}
 	InitBossSignatureMeshes();
 	InitWeaponUpgradeMeshes();
 	InitCoopSignalMeshes();

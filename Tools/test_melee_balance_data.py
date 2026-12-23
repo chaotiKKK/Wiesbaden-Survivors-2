@@ -22,13 +22,13 @@ class MeleeBalanceDataTest(unittest.TestCase):
                 self.assertTrue(all(x > 0 for x in prices))
                 self.assertEqual(prices, sorted(prices))
         self.assertLess(melee['knife']['meleeRange'], melee['spear']['meleeRange'])
-        self.assertEqual(melee['knife']['tiers'][0]['damage'], 7.06)
-        self.assertEqual(melee['hammer']['tiers'][0]['damage'], 20.99)
-        self.assertEqual(melee['kettensaege']['tiers'][0]['damage'], 4.99)
+        self.assertEqual(melee['knife']['tiers'][0]['damage'], 9.18)
+        self.assertEqual(melee['hammer']['tiers'][0]['damage'], 27.29)
+        self.assertEqual(melee['kettensaege']['tiers'][0]['damage'], 6.49)
         schild = melee['brandmauer_schildstoss']
         self.assertEqual(len(schild['tiers']), 5)
-        self.assertEqual(schild['tiers'][0]['damage'], 13.99)
-        self.assertEqual(schild['tiers'][-1]['damage'], 47.19)
+        self.assertEqual(schild['tiers'][0]['damage'], 18.19)
+        self.assertEqual(schild['tiers'][-1]['damage'], 61.35)
         for key in ('arc', 'stun', 'knock'):
             values = [tier['extras'][key] for tier in schild['tiers']]
             self.assertEqual(values, sorted(values))
@@ -41,7 +41,7 @@ class MeleeBalanceDataTest(unittest.TestCase):
         self.assertEqual(brecher['requiredHero'], 'petra')
         self.assertTrue(140 <= brecher['meleeRange'] <= 160)
         self.assertEqual([tier['damage'] for tier in brecher['tiers']],
-                         [18.0, 26.5, 38.5, 56.5, 72.0])
+                         [23.4, 34.45, 50.05, 73.45, 93.6])
         for key in ('arc', 'armorPierce', 'stun', 'knock'):
             values = [tier['extras'][key] for tier in brecher['tiers']]
             self.assertEqual(values, sorted(values))

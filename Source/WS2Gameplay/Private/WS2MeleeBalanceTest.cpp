@@ -30,9 +30,9 @@ bool FWS2MeleeBalanceTest::RunTest(const FString&)
 	Weapon->SetWeapon(TEXT("knife"), 0);
 	TestTrue(TEXT("knife uses configured shorter reach"), FMath::IsNearlyEqual(Weapon->GetRange(), 120.f));
 	const float KnifeTierOneDamage = Weapon->GetDef() ? Weapon->GetDef()->GetTier(0).Damage : 0.f;
-	TestTrue(TEXT("knife tier one damage reduced"), FMath::IsNearlyEqual(KnifeTierOneDamage, 7.06f));
-	TestTrue(TEXT("knife tier one keeps the documented 22 % reduction from 9.05"),
-		KnifeTierOneDamage < 9.05f && FMath::IsNearlyEqual(KnifeTierOneDamage, 9.05f * 0.78f, 0.01f));
+	TestTrue(TEXT("knife tier one damage reduced"), FMath::IsNearlyEqual(KnifeTierOneDamage, 9.18f));
+	TestTrue(TEXT("knife tier one keeps the 1.1.60 +30 % step from the documented 7.06"),
+		FMath::IsNearlyEqual(KnifeTierOneDamage, 9.18f) && FMath::IsNearlyEqual(KnifeTierOneDamage, 7.06f * 1.30f, 0.01f));
 	Weapon->SetWeapon(TEXT("spear"), 0);
 	TestTrue(TEXT("spear remains longer than knife"), FMath::IsNearlyEqual(Weapon->GetRange(), 165.f));
 	Weapon->SetWeapon(TEXT("pistol"), 0);

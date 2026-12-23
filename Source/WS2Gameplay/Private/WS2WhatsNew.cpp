@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.62"),
+			{
+				TEXT("Übersicht: Kontakt-Schatten unter regulären Gegnern sind jetzt standardmäßig an und machen Figuren in dichten Wellen besser unterscheidbar (-ws2enemyshadow=0 schaltet sie ab, 2 macht sie breiter)."),
+				TEXT("HUD: Die Zeilen für Waffe und Synergiehinweis kopieren ihren Text nicht mehr in jedem Frame; die Anzeige bleibt gleich."),
+				TEXT("Balance, Klang und Spielinhalte bleiben gegenüber 1.1.61 unverändert."),
+				TEXT("Android: Versionscode 79; das Update von 1.1.61 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.61"),
 			{
 				TEXT("Fusion: Eine Basis, deren Waffe bereits in eine Fusion aufgenommen wurde, kann nicht mehr gekauft oder aufgewertet werden."),

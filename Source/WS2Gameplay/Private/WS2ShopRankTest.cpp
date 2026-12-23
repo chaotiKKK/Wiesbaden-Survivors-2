@@ -43,13 +43,13 @@ bool FWS2ShopRankFiveTest::RunTest(const FString& Parameters)
 		WeaponOfferKind(*Giftblick, 3, 2, false), FString(TEXT("AUSBAU · STUFE 3 AUF 4")));
 	const FString SecondaryEffect = WeaponOfferEffect(*Giftblick, 4, INDEX_NONE);
 	TestTrue(TEXT("secondary card shows damage, cooldown and poison effect"),
-		SecondaryEffect.Contains(TEXT("Zweitwaffe: Schaden 23"))
+		SecondaryEffect.Contains(TEXT("Zweitwaffe: Schaden 30"))
 		&& SecondaryEffect.Contains(TEXT("Takt 2,60 s"))
 		&& SecondaryEffect.Contains(TEXT("Wirkung: Strahl"))
 		&& SecondaryEffect.Contains(TEXT("Gift 14/s für 3 s")));
 	const FString UpgradeEffect = WeaponOfferEffect(*Giftblick, 4, 3);
 	TestTrue(TEXT("secondary upgrade compares damage and cooldown with the owned tier"),
-		UpgradeEffect.Contains(TEXT("Schaden 19 → 23"))
+		UpgradeEffect.Contains(TEXT("Schaden 24 → 30"))
 		&& UpgradeEffect.Contains(TEXT("Takt 2,60 → 2,60 s")));
 	TestEqual(TEXT("regular weapon card keeps the WAFFE label"),
 		WeaponOfferKind(*Shotgun, 0, INDEX_NONE, false), FString(TEXT("WAFFE · STUFE 1")));

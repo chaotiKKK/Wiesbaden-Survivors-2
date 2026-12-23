@@ -6611,7 +6611,8 @@ void SWS2Hud::RebuildSynergyHintRows()
 	{
 		return;
 	}
-	const FString Hint = State.IsValid() ? State->BuildBar.SynergyHint : FString();
+	static const FString EmptyText;
+	const FString& Hint = State.IsValid() ? State->BuildBar.SynergyHint : EmptyText;
 	if (bSynergyRowsBuilt && Hint == BuiltSynergyHint)
 	{
 		return;
@@ -6647,7 +6648,8 @@ void SWS2Hud::RebuildWeaponRows()
 	{
 		return;
 	}
-	const FString WeaponName = State.IsValid() ? State->WeaponName : FString();
+	static const FString EmptyText;
+	const FString& WeaponName = State.IsValid() ? State->WeaponName : EmptyText;
 	if (bWeaponRowsBuilt && WeaponName == BuiltWeaponName)
 	{
 		return;
