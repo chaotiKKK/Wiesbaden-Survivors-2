@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.56"),
+			{
+				TEXT("Mobiles HUD: Wellenkarte, Vorschau, Kopfgeld, Elite-/Boss-Leiste, Warnungen und Callouts stehen jetzt rechtsbündig oben rechts direkt links neben der Gegneranzeige. Der Mittelbereich bleibt frei; Desktop bleibt unverändert."),
+				TEXT("Touch-Steuerung: Die Aktionsbuttons (Y/L/X/B/R/A) und der Menü-Knopf sitzen unten rechts, mit Platz für die Beschriftungen. Das Steuerkreuz bleibt links über dem virtuellen Stick; Linkshänder-Layouts bleiben oben."),
+				TEXT("Die Balance und alle Spielinhalte bleiben gegenüber 1.1.55 unverändert. Geprüft mit Editor-Build, Layout-/Touch-Automationstests und Sichtbelegen bei 100 % sowie 135 % Schrift und HUD 80 %."),
+				TEXT("Android: Versionscode 73; das Update von 1.1.55 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.55"),
 			{
 				TEXT("Sechs Ausbaupunkte: Gefahrensprache (jede Angriffsart kündigt sich mit eigener Form, Klang und Randpfeil an), Boss-Signaturen für alle acht Bosse, fühlbare Fusionen und Waffenstufen, Koop-Signale, Arena-Atmosphäre, Rundenfortschritt und Flow-Spielgefühl."),

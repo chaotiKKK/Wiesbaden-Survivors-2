@@ -7245,3 +7245,32 @@ unverändert nur für `-r2`/`-r4`.
 - Der UE-5.9-Umgebungscheck für D: und Android meldet OK; C: hatte etwa 1,1 GiB frei. Freebuff führt im Fusions-Worktree gerade eigene Unreal-Host-/Client-Tests aus. Vor jedem eigenen UE-Lauf Prozesse und Speicher erneut prüfen; keine fremden Läufe stören.
 - Freebuff-VFX-Commit `15a1b70` verbessert statisch die replizierte Geschwindigkeit, skaliert Trails aber weiterhin über eine Helligkeitsheuristik, die etwa Taubenflügel verändert. Die Fusion-Optimierungen und Replikationskorrekturen liegen noch uncommittet im separaten Freebuff-Worktree; keine verfrühte Übernahme oder Releasebehauptung. Freebuff behauptete fehlende Android-Plattform-Binaries, jedoch existiert `Engine/Binaries/DotNET/AutomationTool/AutomationScripts/Platforms/Android/net10.0/Android.Automation.dll`; tatsächlichen Android-Buildweg prüfen, nicht allein aus dieser Behauptung schließen.
 - Halbstündliche Nachverfolgung im aktuellen Chat ist aktiv, Automation `a5674b69-9446-4e06-87c5-d27ee129d666`.
+
+## Arbeitsstand 23. Dezember 2026 – Release 1.1.56
+
+- **Auftrag:** Mobiles HUD und Touch-Steuerung nach rechts bzw. unten rechts
+  verschieben; danach Commit, Push und Release.
+- **Code:** Die HUD-/Touch-Änderungen liegen als Commit `1ebeb6a` auf Branch
+  `ws2/gamefeel-1.1.25-20261214` (Wellen-/Vorschau-/Kopfgeld-/Elite-/Boss- und
+  Warnanzeigen rechtsbündig oben rechts neben der Gegnerkarte; Aktionsbuttons
+  Y/L/X/B/R/A und Menü-Knopf unten rechts; Steuerkreuz links über dem
+  virtuellen Stick). Desktop, Linkshänder- und Einhand-Links-Layouts bleiben
+  unverändert.
+- **Version:** `Config/DefaultGame.ini` `ProjectVersion=1.1.56` / `Tag=v1.1.56`;
+  `Config/Android/AndroidEngine.ini` `VersionDisplayName=1.1.56` /
+  `StoreVersion=73`; Eintrag `1.1.56` in `WS2WhatsNew.cpp`; Gerätecheck und
+  Tests auf 1.1.56 (73) aktualisiert.
+- **Build und Prüfung lokal:** `RELEASE_ALL_LOCAL_OK` für v1.1.56 (Shipping,
+  Editor, BuildCookRun, Windows-Paket, Android-APK, Delta 1.1.55 → 1.1.56 mit
+  100.709.056 Bytes und Update-Simulation PASS; `Build/release_all_1.1.56_local.log`);
+  Automation `208/208 Success` (`Build/automation_full_1.1.56.log`); Python
+  `434 Tests OK (2 übersprungen)` (`Build/python_release_1.1.56.log`);
+  WARP-Sichtbelege bei 100 % sowie 135 % Schrift / HUD 80 % ohne Überlappung.
+- **Android-APK 1.1.56:** 262.244.835 Bytes, Version 1.1.56 (Versionscode 73),
+  SHA-256 `2C72F467F313DED0CE063DFDFADA0134F97DB9D3991346AE22416F85B672B27A`;
+  Windows-ZIP 419.729.605 Bytes, SHA-256
+  `DF699CD0CD8F4AF75C1EC708FB5C134EC639094EC90F2FC96A16C4B3B0F01A49`.
+  Veröffentlichung über `Tools/release_all.py` (Draft-first, lokaler Pfad, da
+  Runner `WS2-HP-UE59` offline ist).
+- **Offen:** Manuelle Spielrunde und Geräteabnahme der 1.1.56-APK auf dem Poco
+  F7 Pro stehen aus.

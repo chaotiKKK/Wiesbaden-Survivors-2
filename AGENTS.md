@@ -52,37 +52,30 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.55** (`StoreVersion=72`, Android version code 72). It
-implements the six remaining expansion points and the flow feel without
-balance changes: danger language (16 attack kinds with form/pattern, sound,
-edge arrow and shot core; 16 new `danger_*` cues), boss signatures for all
-eight bosses (motion, emblem, accent, sound; replicated in co-op), weapon-tier
-and fusion feedback (banners, badges, world cues, haptics, replicated tier),
-coop signals (8 signals with labels, party bar, banners, ground ring, edge
-arrow and `coop_*` cues; `DownReviveSeconds = 3,2` is the single source for
-signal, HUD and respawn timer), arena atmosphere for the seven arenas (label,
-tagline, colours, motif, `arena_mood_*` cues, 4.6 s intro) and run
-progress/completion (`WS2RunProgress.*`, wave bar, result panel,
-`CommitProfile` as single source), plus the flow feel (`WS2FlowFeel.*` magnet,
-ground aura, callout; shared `WS2GroundBars.*`). `WS2Hud.cpp`/`WS2HudLayout.cpp`
-fix the four phone layout defects. Android uses 31 textures at 1024 px and
-BINKA 40: the APK is 262.243.935 bytes instead of 323.310.655. Balance data
-(`bosses.json`, `weapons.json`, `arenas.json`, `fusion_recipes.json`) is
-unchanged. It was built, packaged and rehearsed locally on 23 December 2026
-with `Tools/release_all.py --version 1.1.55 ... --stop-after-sim`
-(`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Android, Windows
-package, delta 1.1.54 -> 1.1.55 and update simulation all PASS; 208/208
-automation tests, 434 Python tests). It was published on 23 December 2026
-(01:17:07 CET, `published_at=2026-12-23T00:17:07Z`) as public `latest` with nine assets
-through the same draft-first `release_all.py` path; tag `v1.1.55` points to
-`3a2db3a192ab810b437e6ccb25616d96bb233f9f`. Runner `WS2-HP-UE59` is offline,
-so the tag workflow could not build it and the queued tag run `51203150193`
-was cancelled; `Python-Tests` on `3a2db3a` is green (run `51203145889`).
-Local `Dist` holds the 1.1.55 packages, so the `DIST_ARTIFACTS` blocks describe
-1.1.55. See `Docs/Release-1.1.55.md`, `Docs/Release/v1.1.55/NOTIZEN.md`, the
-feature docs `Docs/*-20261222.md` and `Build/automation_full_1.1.55.log` for
-the changes, sizes and SHA-256 values. The Android preflight gate checks the
-1.1.55 package in local `Dist`.
+Current release: **1.1.56** (`StoreVersion=73`, Android version code 73). It
+is a touch-layout release without balance or gameplay changes: on mobile the
+wave card, preview, bounty, elite/boss bar, warnings and callouts are aligned
+right in the top-right column next to the enemy stat card; the action buttons
+(Y/L/X/B/R/A) and the menu button sit bottom-right, while the D-pad stays on
+the left above the virtual stick. Desktop HUD and left-handed/one-hand-left
+profiles keep their upper band. It was built, packaged and rehearsed locally
+on 23 December 2026 with `Tools/release_all.py --version 1.1.56 ...
+--stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
+Android, Windows package, delta 1.1.55 -> 1.1.56 and update simulation all
+PASS; 208/208 automation tests, 434 Python tests). Local `Dist` holds the
+1.1.56 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.56. See
+`Docs/Release-1.1.56.md`, `Docs/Release/v1.1.56/NOTIZEN.md` and
+`Build/automation_full_1.1.56.log` for changes, sizes and SHA-256 values. The
+Android preflight gate checks the 1.1.56 package in local `Dist`. Runner
+`WS2-HP-UE59` is offline; publishing uses the local draft-first path.
+
+Previous release: **1.1.55** (`StoreVersion=72`, Android version code 72,
+tag `v1.1.55` = `3a2db3a192ab810b437e6ccb25616d96bb233f9f`). It added the six
+expansion points (danger language, boss signatures, fusion/weapon tiers, coop
+signals, arena atmosphere, run progress), the flow feel, four phone layout
+fixes and a smaller Android APK (31 textures at 1024 px, BINKA 40,
+262.243.935 bytes); published on 23 December 2026 as public `latest` with
+nine assets. See `Docs/Release-1.1.55.md` and `Docs/Release/v1.1.55/NOTIZEN.md`.
 
 Previous release: **1.1.54** (`StoreVersion=71`, Android version code 71). It
 adds the update storage preflight and stale-partial cleanup (free-space check
@@ -459,10 +452,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-F2AF5437E7646ED0B36A9393EB0B0E09A8F1C4A3EFEFB195A6E24DCACF0629B5  419722978  WiesbadenSurvivors2-1.1.55.zip
-BD1E2A0FE5F1E24CA7A7DF2A892806EB71A25047EEDED470836DCDF619674258   78185373  WiesbadenSurvivors2-1.1.55-debug-symbols.zip
-DA961632F1208A5B2EC58A985229517652F118CB8A41540FD9B2D0D81FAFE6BB   21828121  WiesbadenSurvivors2-1.1.55-engine-extras.zip
-7B6A7738A796BF5FE84F166058A9DC27119DDE04BC0D7FA05E5B15E9F1194214        319  WiesbadenSurvivors2-1.1.55.sha256
+DF699CD0CD8F4AF75C1EC708FB5C134EC639094EC90F2FC96A16C4B3B0F01A49  419729605  WiesbadenSurvivors2-1.1.56.zip
+370714865838C2E202766760D8681F1B40505C82A810870B4D4FE2D30CF6FC4B   76860295  WiesbadenSurvivors2-1.1.56-debug-symbols.zip
+B3659B18EB70DD9716FCAAD751538342F8426E8DB295CBB744A8541A7DD40003   21828121  WiesbadenSurvivors2-1.1.56-engine-extras.zip
+49137528317C7B63F42454EEEF4B7EA93D6BB30E13D1DEAEAB522526F69F83F1        319  WiesbadenSurvivors2-1.1.56.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the
