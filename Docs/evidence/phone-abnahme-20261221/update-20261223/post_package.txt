@@ -1,0 +1,6 @@
+    versionCode=72 minSdk=26 targetSdk=36
+    versionName=1.1.55
+    lastUpdateTime=2026-12-23 02:28:05
+    signatures=PackageSignatures{96a1592 version:2, signatures:[7c25a7d9], past signatures:[]}
+      android.permission.REQUEST_INSTALL_PACKAGES
+      firstInstallTime=2026-12-09 19:53:40

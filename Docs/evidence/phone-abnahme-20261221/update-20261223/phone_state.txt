@@ -1,0 +1,40 @@
+# Geraetezustand Poco F7 Pro (f030379a), live per adb am 23.12.2026 nach finalem Kaltstart 1.1.55
+$ dumpsys package de.wiesbadensurvivors.ws2
+    versionCode=72 minSdk=26 targetSdk=36
+    versionName=1.1.55
+    lastUpdateTime=2026-12-23 02:28:05
+    signatures=PackageSignatures{96a1592 version:2, signatures:[7c25a7d9], past signatures:[]}
+      android.permission.REQUEST_INSTALL_PACKAGES
+      firstInstallTime=2026-12-09 19:53:40
+$ pm path
+/data/app/~~iC6B7zFQ4cWZ1RI_Uyzuew==/de.wiesbadensurvivors.ws2-NdFdwDsS9iZmR7xM9KbY3g==/base.apk
+/data/app/~~iC6B7zFQ4cWZ1RI_Uyzuew==/de.wiesbadensurvivors.ws2-NdFdwDsS9iZmR7xM9KbY3g==/base.apk 262243935
+a13639134c545ac10a5f8fc05b3b45517ec2773a91f10c0dfcc13e14f4c8a62f  /data/app/~~iC6B7zFQ4cWZ1RI_Uyzuew==/de.wiesbadensurvivors.ws2-NdFdwDsS9iZmR7xM9KbY3g==/base.apk
+$ pidof
+4106
+$ topResumedActivity
+    topResumedActivity=ActivityRecord{66522819 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4991}
+$ GameUserSettings.ini
+9d3a8c7465a820ce3b5554375ee631913afc4632ab283fc9d0ed4124d436f484  files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini
+8352 files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini
+TextPercent=100
+ColorVision=0
+LowVision=False
+HighContrast=False
+InterfaceScalePercent=100
+sg.ResolutionQuality=100
+SeenVersion=1.1.55
+PixelFilter=False
+AutoQuality=True
+EffectDensity=minimal
+Engine
+UnrealGame
+configrules.cache
+login-identifier.txt
+profileInstalled
+Engine
+NotAllowedUnattendedBugReports
+WiesbadenSurvivors2
+LastCrash.txt
+Perf.json
+SessionState.txt

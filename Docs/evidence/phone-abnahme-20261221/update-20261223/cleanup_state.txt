@@ -1,0 +1,19 @@
+9d3a8c7465a820ce3b5554375ee631913afc4632ab283fc9d0ed4124d436f484  files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini
+TextPercent=100
+HighContrast=False
+InterfaceScalePercent=100
+SeenVersion=1.1.55
+total 24
+drwxrwx--x 4 u0_a681 u0_a681 3452 2026-12-23 02:41 .
+drwx------ 8 u0_a681 u0_a681 3452 2026-12-10 02:21 ..
+drwx------ 3 u0_a681 u0_a681 3452 2026-12-09 19:54 Engine
+drwx------ 3 u0_a681 u0_a681 3452 2026-12-09 19:54 UnrealGame
+-rw------- 1 u0_a681 u0_a681 1095 2026-12-23 02:39 configrules.cache
+-rw------- 1 u0_a681 u0_a681   32 2026-12-09 19:54 login-identifier.txt
+-rw------- 1 u0_a681 u0_a681   24 2026-12-23 02:39 profileInstalled
+total 18
+drwx------ 2 u0_a681 u0_a681 3452 2026-12-23 00:03 .
+drwx------ 6 u0_a681 u0_a681 3452 2026-12-23 02:39 ..
+-rw------- 1 u0_a681 u0_a681   20 2026-12-23 02:39 LastCrash.txt
+-rw------- 1 u0_a681 u0_a681  278 2026-12-23 02:41 Perf.json
+-rw------- 1 u0_a681 u0_a681   39 2026-12-23 02:39 SessionState.txt

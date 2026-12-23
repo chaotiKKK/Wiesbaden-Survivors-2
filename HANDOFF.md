@@ -1,3 +1,48 @@
+## Nachtrag 23. Dezember 2026: In-App-Update auf 1.1.55 und Sichtpruefung der 1.1.55-APK am Poco F7 Pro
+
+Das Poco F7 Pro (`f030379a`, `192.168.1.157`) hat sich am 23. Dezember 2026 per
+**In-App-Update** von 1.1.54 (Code 71) auf die veroeffentlichte
+**1.1.55-APK (Code 72, 262.243.935 Bytes, SHA-256
+`a13639134c545ac10a5f8fc05b3b45517ec2773a91f10c0dfcc13e14f4c8a62f`)**
+aktualisiert (02:24:38–02:28:05): Update-Banner, WLAN-Download mit
+`am force-stop` bei 44 % (`.part` 121.794.807 Bytes), Neustart mit erneutem
+Banner, Fortsetzen ab altem Offset (sofort 53 % / 134,2 MiB, `.part`
+157.561.712 Bytes), Download-Ende mit SHA-256-Pruefung („Version 1.1.55
+geprueft.“), `UPDATE INSTALLIEREN` → Android-Resolver „Oeffnen mit“ (Einmalig)
+→ Google-Paketinstaller „Diese App aktualisieren?“ (Aktualisieren) →
+PackageManager „installation completed“ 02:28:05, App-Neustart PID 30293
+02:28:06 mit APK-Kommandozeile. Danach MIUI-Systemdialog „Riskante App“
+(Version 1.1.55) uebersprungen; kein App-Fehler. Paket danach 1.1.55/72,
+`lastUpdateTime=2026-12-23 02:28:05`, `firstInstallTime=2026-12-09 19:53:40`
+unveraendert, Signatur `7c25a7d9` gleich, `base.apk` SHA-256 = veroeffentlichte
+APK (`Dist/WiesbadenSurvivors2-1.1.55-Android-arm64.apk`); kein `adb install`
+noetig. Titel danach „Version 1.1.55“ ohne Update-Banner; 10 Spielstaende
+byte-identisch; INI nur `SeenVersion=1.1.54` → `1.1.55`; Kaltstart 02:29:59
+(PID 30844) Intro → Titel mit nur APK-Kommandozeile im Logcat.
+
+Sichtpruefung der 1.1.55-APK (Layout-Fixes bei 135 %/HUD 80 %/Hochkontrast):
+Fix 1 Rezepte 1/5 und 2/5 vollstaendig lesbar; Fix 2 im LAN-Koop-Shop mit
+Windows-Shipping 1.1.55 (`Dist/Release-1.1.55/Windows`, Gast David) als
+Telefon-Host (Leonidas, `192.168.1.157:7777`, neroberg): Gast 02:36:55
+beigetreten, `RUN START players=2` 02:38:30, `SHOP intermission wave=1
+revision=1 materials=54` 02:38:50, `Fertig` klar links von `Chat`; Fix 3 im
+Solo-Lauf 02:41:01–02:41:27: Kopfgeldpanel, ELITE-Leiste und Schadenszahlen
+(`6 ×2`, `41 ×16`, `8`) ohne Ueberlappung, Trace `BOUNTY SPAWN wave=2` /
+`BOUNTY KILL wave=2`; Fix 4 in der LAN-Wartelobby: Fusszeile, 6 Karten und
+Wortlabels `RATHAUS`/`BRUNNEN`. Danach Standard-INI zurueck (`TextPercent=100`,
+`InterfaceScalePercent=100`, `HighContrast=False`, `SeenVersion=1.1.55`,
+Hash `9d3a8c74…`), `UECommandLine.txt`, Trace und `/data/local/tmp`-Reste
+entfernt; finaler Kaltstart 02:41:53 (PID 4106) Intro → Titel „Version
+1.1.55“, Logcat 6391 Zeilen mit nur APK-Kommandozeile; 10 Spielstaende
+byte-identisch mit vor dem Update; `Updates/` enthaelt die 1.1.55-APK ohne
+`.part`-Reste. Belege: `Docs/evidence/phone-abnahme-20261221/update-20261223/`
+([`INDEX.md`](Docs/evidence/phone-abnahme-20261221/update-20261223/INDEX.md)).
+Der Host-Trace von L1 wurde vor L2 geloescht und liegt nicht als Rohdatei bei;
+L1 ist ueber Gast-Trace, Screenshots und die live abgerufenen Host-Trace-Zeilen
+belegt. Release-Assets und `Docs/Release/v1.1.55/NOTIZEN.md` blieben
+unveraendert. Damit sind die geraetegebundenen offenen Punkte der 1.1.55
+(In-App-Update und Sichtpruefung der APK Code 72) erledigt.
+
 ## Nachtrag 23. Dezember 2026: Windows-Shipping fuer Telefon-APK 1.1.54 gebaut und LAN-Koop geprueft
 
 Der Windows-Shipping-Build wurde aus dem aktuellen Branch-Stand (HEAD `e6f9a1a`,

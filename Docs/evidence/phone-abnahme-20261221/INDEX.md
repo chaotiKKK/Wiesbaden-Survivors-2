@@ -8,7 +8,9 @@ Gerät: Poco F7 Pro (`f030379a`), 3200×1440, Android, Paket
 [`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md); MuzzleProof-Lauf
 `fused-held` mit demselben APK am 22. Dezember 23:58 und anschließendem Reset
 mit finalem Kaltstart in
-[`muzzleproof-20261222/INDEX.md`](muzzleproof-20261222/INDEX.md)):
+[`muzzleproof-20261222/INDEX.md`](muzzleproof-20261222/INDEX.md);
+In-App-Update auf 1.1.55 und Sichtprüfung der 1.1.55-APK am 23. Dezember in
+[`update-20261223/INDEX.md`](update-20261223/INDEX.md)):
 Schriftgröße 135 %, Hochkontrast an, HUD-Skalierung 80 %, Musik an. Alle
 Aufnahmen sind echte Touch-Bedienung; die JPG-Dateien sind auf 1600×720
 verkleinerte Fassungen der 3200×1440-PNG-Screencaps.
@@ -272,15 +274,26 @@ dem Gerät erledigt und belegt:
   Shops (01:53–01:58); Guest-Trace, Host-Trace, Screenshots (Telefon; Gast:
   Shop und Welle 2), Build-Hashes und Endstand in
   [`coop-20261223/INDEX.md`](coop-20261223/INDEX.md).
+- **In-App-Update 1.1.54 → 1.1.55 und Sichtprüfung 1.1.55 (23. Dezember
+  2026):** Das Poco F7 Pro hat sich per In-App-Update von 1.1.54 (Code 71) auf
+  die veröffentlichte 1.1.55-APK (Code 72, 262.243.935 Bytes, SHA-256
+  `a1363913…a62f`) aktualisiert (02:24:38–02:28:05): Banner, WLAN-Download mit
+  Abbruch bei 44 % und Fortsetzen (`.part` 121.794.807 → 157.561.712 Bytes),
+  SHA-256-Prüfung, `UPDATE INSTALLIEREN` → Android-Resolver → Google-
+  Paketinstaller, MIUI-Dialog „Riskante App“ übersprungen. Danach Titel
+  „Version 1.1.55“ ohne Banner, Kaltstart 02:29:59, alle vier Layout-Fixes bei
+  135 %/HUD 80 %/Hochkontrast belegt (Rezepte 1/5 und 2/5, Koop-Shop `Fertig`
+  links von `Chat` mit Windows-Shipping 1.1.55, Welle-2-Kopfgeld/Elite/
+  Schadenszahlen, Lobby-Fußzeile und Wortlabels), Standardwerte zurück,
+  finaler Kaltstart 02:41:53 mit nur APK-Kommandozeile; 10 Spielstände
+  byte-identisch. Belege:
+  [`update-20261223/INDEX.md`](update-20261223/INDEX.md).
 
-Gerätegebunden weiter offen:
-
-- **In-App-Update auf dem Telefon:** Update-Hinweis, WLAN-Download,
-  Speicherprüfung, Fortsetzen und Systemdialog sind nicht durchlaufen; belegt
-  ist nur die `adb`-Installation 1.1.53 → Branch-1.1.54.
-  Das Telefon läuft weiter auf 1.1.54; der Windows-Kompatibilitätsbuild
-  `Dist/Release-1.1.55-phone154/Windows/` passt zu dieser APK, der normale
-  Release-Build 1.1.55 zur Android-APK 1.1.55 (Code 72).
+Gerätegebunden: keine offenen Punkte mehr (Stand 23. Dezember 2026). Das
+Telefon läuft auf der veröffentlichten 1.1.55-APK (Code 72); der
+Windows-Kompatibilitätsbuild `Dist/Release-1.1.55-phone154/Windows/` bleibt
+für die frühere APK 1.1.54 dokumentiert, der normale Release-Build 1.1.55
+passt zur Android-APK 1.1.55 (Code 72).
 
 Nicht gerätegebunden, weiter offen:
 

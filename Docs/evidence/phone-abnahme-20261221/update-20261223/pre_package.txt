@@ -1,0 +1,9 @@
+    versionCode=71 minSdk=26 targetSdk=36
+    versionName=1.1.54
+    lastUpdateTime=2026-12-22 23:03:59
+    signatures=PackageSignatures{96a1592 version:2, signatures:[7c25a7d9], past signatures:[]}
+      android.permission.REQUEST_INSTALL_PACKAGES
+    User 0: ceDataInode=1194393 deDataInode=1194446 pccCeDataInode=0 pccDeDataInode=0 installed=true hidden=false suspended=false appLockEnabled=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false quarantined=false
+      firstInstallTime=2026-12-09 19:53:40
+  User 0:
+    User 0:

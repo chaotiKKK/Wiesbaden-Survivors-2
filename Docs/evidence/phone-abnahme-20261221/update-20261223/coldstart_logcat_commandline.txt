@@ -1,0 +1,2 @@
+12-23 02:30:00.164 D/UE      (30844): [GameActivity] Using APK commandline
+12-23 02:30:00.165 D/UE      (30844): [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"

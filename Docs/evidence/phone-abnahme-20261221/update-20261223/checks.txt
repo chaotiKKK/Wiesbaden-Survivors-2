@@ -1,0 +1,26 @@
+# Pruefstand 23.12.2026 - In-App-Update 1.1.54 -> 1.1.55 und Sichtpruefung 1.1.55 (Poco F7 Pro f030379a)
+
+PRE_PACKAGE 1.1.54 code=71 lastUpdateTime=2026-12-22 23:03:59 firstInstallTime=2026-12-09 19:53:40 signature=7c25a7d9
+PRE_BASE_APK 262242935 bytes sha256=59a5e33fcf859c13de1557a142bae7e08b9812510581b738040768c27bd6da2d
+DOWNLOAD part_before_kill=121647351 bytes (stat waehrend Download)
+DOWNLOAD part_after_kill=121794807 bytes (am force-stop 02:25:15, 44% / 112.5 von 250.1 MiB)
+RESUME nach Neustart (PID 28998) + Tap HERUNTERLADEN: sofort 53% / 134.2 MiB; part_after_resume_tap=157561712 bytes
+PHONE_DOWNLOADED_APK 262243935 bytes sha256=a13639134c545ac10a5f8fc05b3b45517ec2773a91f10c0dfcc13e14f4c8a62f
+PUBLISHED_APK Dist/WiesbadenSurvivors2-1.1.55-Android-arm64.apk 262243935 bytes sha256=a13639134c545ac10a5f8fc05b3b45517ec2773a91f10c0dfcc13e14f4c8a62f
+POST_BASE_APK 262243935 bytes sha256=a13639134c545ac10a5f8fc05b3b45517ec2773a91f10c0dfcc13e14f4c8a62f
+DOWNLOAD_SHA256_MATCH phone == Dist == base.apk: PASS
+POST_PACKAGE 1.1.55 code=72 lastUpdateTime=2026-12-23 02:28:05 firstInstallTime=2026-12-09 19:53:40 signature=7c25a7d9
+INSTALL_LOG PackageManager Update package + installation completed 02:28:05; App-Neustart PID 30293 02:28:06 mit APK-Kommandozeile: PASS
+SAVES_PRE_POST_FINAL_IDENTICAL 10/10 Dateien (vor Update, nach Update, Endstand): PASS
+INI_POST_DIFF nur SeenVersion=1.1.54 -> 1.1.55 (8352 bytes, sonst gleich; sha256=9d3a8c7465a820ce3b5554375ee631913afc4632ab283fc9d0ed4124d436f484): PASS
+COLDSTART_022959 PID 30844 Intro -> Titel Version 1.1.55; Logcat 6883 Zeilen, nur APK-Kommandozeile (2 Zeilen): PASS
+LAYOUT_PRESET 135/80/HC sha256=08ba0b6f73706fb5f5c36fbb7cd6d13ed1d0350bbedcab669df1bb830a9040f6 (TextPercent=135 InterfaceScalePercent=80 HighContrast=True)
+L1_COOP 02:34:56 LAN HOST 0.0.0.0:7777 local=192.168.1.157 arena=neroberg; 02:36:55 Gast David players=2; 02:38:30 RUN START players=2 run=5DECF2538B994C5D8FA79CF154E82874; 02:38:50 SHOP wave=1 materials=54; fix2 Fertig links von Chat ohne Ueberlappung: PASS (Host-Trace L1 nicht als Rohdatei archiviert; Gast-Trace + Screenshots + Live-Host-Zeilen)
+L2_SOLO PID 2502 trace 1110 Zeilen 02:39:21-02:41:50: RUN START players=1 run=028398CED11D49A093A903ED0E9E8D43; SHOP wave=1 materials=53 02:39:42; Rezepte 1/5 und 2/5 vollstaendig; WAVE START RESUME wave=2 02:41:01; BOUNTY SPAWN wave=2 02:41:01; BOUNTY KILL wave=2 secondsLeft=5.77 02:41:21; SHOP wave=2 materials=66 02:41:27: PASS
+FIX1_RECIPES Seiten 1/5 und 2/5: Text vollstaendig lesbar, Buttons Rezepte schliessen/Fusion abbrechen/Fertig sichtbar: PASS
+FIX2_SHOP Fertig links von Chat (Reihenfolge Waffen fusionieren, Fertig, Chat): PASS
+FIX3_WAVE2 Kopfgeldpanel, ELITE-Leiste, Schadenszahlen (6 x2; 41 x16, 8) ohne Ueberlappung: PASS
+FIX4_LOBBY Fusszeile + 6 Karten; Wortlabels RATHAUS/BRUNNEN: PASS
+RESET_STANDARD GameUserSettings.final-standard.ini sha256=9d3a8c7465a820ce3b5554375ee631913afc4632ab283fc9d0ed4124d436f484 (diff vs post-Update-Standard leer; TextPercent=100 InterfaceScalePercent=100 HighContrast=False EffectDensity=minimal SeenVersion=1.1.55): PASS
+TEMP_CLEAN UECommandLine.txt + WS2LayoutTrace.log + /data/local/tmp/ws2_* + /sdcard/ui.xml entfernt; Saved/WS2 nur LastCrash.txt/Perf.json/SessionState.txt; Updates/ nur alte APKs + 1.1.55-APK, keine .part; Gastprozess beendet: PASS
+FINAL_COLDSTART_024153 PID 4106 topResumedActivity GameActivity; Titel Version 1.1.55; Logcat 6391 Zeilen, nur APK-Kommandozeile (2 Zeilen); Saves identisch: PASS

@@ -1,0 +1,8 @@
+start_cmd=02:29:59
+logcat_lines=6883
+30844
+    topResumedActivity=ActivityRecord{137608204 u0 de.wiesbadensurvivors.ws2/com.epicgames.unreal.GameActivity t4987}
+    versionCode=72 minSdk=26 targetSdk=36
+    versionName=1.1.55
+    lastUpdateTime=2026-12-23 02:28:05
+      firstInstallTime=2026-12-09 19:53:40
