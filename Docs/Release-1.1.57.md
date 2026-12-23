@@ -88,7 +88,10 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
   (`Build/automation_perf_focus.log`).
 - **Python und Android:** 434 Python-Testläufe aus 23 Modulen OK
   (2 übersprungen), `Build/python_release_1.1.57.log`; `git diff --check` ohne
-  Befund.
+  Befund; `check_android_release.py --version 1.1.57`
+  `ANDROID_ARTIFACT_OK 1.1.57 arm64-v8a 262250919
+  5BF8CC93993105832D164F21A5E2DDA703E9F43D2962BD953769FF57FAC0D051`
+  (`Build/android_release_check_1.1.57.log`).
 - **Sichtprüfung:** WARP-Screenshots bei 1600×720 mit 100 % sowie 135 % Schrift
   und HUD 80 % und im Low-Vision-Modus zeigen den rechtsbündigen Stapel unter
   der Stat-Karte, den tieferen A-Button mit sichtbarem Label und die passende
@@ -103,10 +106,22 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 
 ## Veröffentlichung
 
-Die Veröffentlichung über den lokalen Draft-first-Pfad von
-`Tools/release_all.py` wird nach Commit und Tag `v1.1.57` durchgeführt und
-danach hier mit Zeitpunkt, Release-Commit, Asset-Anzahl und Publish-Log
-ergänzt.
+1.1.57 wurde über den lokalen Draft-first-Pfad von `Tools/release_all.py` auf
+GitHub veröffentlicht: am 23. Dezember 2026 um 12:38:39 CET
+(`published_at=2026-12-23T11:38:39Z`) als öffentliches Release `latest` mit
+neun Assets. Tag `v1.1.57` zeigt auf den Release-Commit
+`572c9fccec40b658cfc903a0da7bc2f74b4afa7b`. Der Publish-Lauf
+(`Build/release_all_1.1.57_publish.log`) prüfte alle neun Assets, die
+APK-v2-Signatur, den anonymen QR-Download, `SHA256SUMS.txt` und
+`releases/latest = v1.1.57` und endete mit Exit 0 und
+`RELEASE_ALL_OK  v1.1.57 verified and public (9 assets)`. URL:
+<https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.57>.
+Der anschließende Lauf `--verify-only` endete mit Exit 0 und
+`RELEASE_ALL_OK  verified published release v1.1.57`
+(`Build/release_all_1.1.57_verify.log`). `check_android_release.py --version
+1.1.57` meldet `ANDROID_ARTIFACT_OK 1.1.57 arm64-v8a 262250919
+5BF8CC93993105832D164F21A5E2DDA703E9F43D2962BD953769FF57FAC0D051`
+(`Build/android_release_check_1.1.57.log`).
 
 ## Offene Punkte
 

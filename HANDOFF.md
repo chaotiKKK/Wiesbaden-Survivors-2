@@ -7319,6 +7319,14 @@ unverändert nur für `-r2`/`-r4`.
 - **Offen:** Vollständige manuelle Runde/mehrere Wellen mit 1.1.57 und ein
   Langzeit-/Thermik-Lauf stehen aus; der Absturz in Runde 3 wurde nicht über
   eine komplette Runde nachgestellt.
-- **Veröffentlichung:** Commit, Tag `v1.1.57`, Publish über `Tools/release_all.py`
-  und `--verify-only` folgen; danach werden Zeitpunkt, Release-Commit und
-  Publish-Log hier ergänzt.
+- **Veröffentlicht:** 23. Dezember 2026 um 12:38:39 CET
+  (`published_at=2026-12-23T11:38:39Z`) als öffentliches `latest` mit neun
+  Assets; Tag `v1.1.57` = Release-Commit
+  `572c9fccec40b658cfc903a0da7bc2f74b4afa7b`; Publish-Log
+  `Build/release_all_1.1.57_publish.log` endet mit
+  `RELEASE_ALL_OK  v1.1.57 verified and public (9 assets)`;
+  `--verify-only` endet mit `RELEASE_ALL_OK  verified published release v1.1.57`
+  (`Build/release_all_1.1.57_verify.log`); `check_android_release.py --version
+  1.1.57` meldet `ANDROID_ARTIFACT_OK 1.1.57 arm64-v8a 262250919
+  5BF8CC93993105832D164F21A5E2DDA703E9F43D2962BD953769FF57FAC0D051`
+  (`Build/android_release_check_1.1.57.log`).

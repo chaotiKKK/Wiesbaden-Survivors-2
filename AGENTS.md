@@ -65,14 +65,18 @@ Balance and gameplay are unchanged. It was built, packaged and rehearsed
 locally on 23 December 2026 with `Tools/release_all.py --version 1.1.57 ...
 --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
 Android, Windows package, delta 1.1.56 -> 1.1.57 and update simulation all
-PASS; 208/208 automation tests, 434 Python tests). The local `Dist` holds the
-1.1.57 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.57; publish
-through the local draft-first path after commit and tag `v1.1.57`. The APK
+PASS; 208/208 automation tests, 434 Python tests). It was published on
+23 December 2026 (12:38:39 CET, `published_at=2026-12-23T11:38:39Z`) as public
+`latest` with nine assets through the local draft-first `release_all.py` path;
+tag `v1.1.57` points to `572c9fccec40b658cfc903a0da7bc2f74b4afa7b`. Local
+`Dist` holds the 1.1.57 packages, so the `DIST_ARTIFACTS` blocks describe
+1.1.57. The APK
 1.1.57 (74) was installed over 1.1.56 on the Poco F7 Pro (`f030379a`) with
 progress kept; HUD layout, WhatsNew, solo start and a ~20 s wave-5 boss fight
 were checked without crash/FATAL (no long multi-wave or thermal run). See
-`Docs/Release-1.1.57.md`, `Docs/Release/v1.1.57/NOTIZEN.md` and
-`Build/release_all_1.1.57_local.log` for changes, sizes and SHA-256 values.
+`Docs/Release-1.1.57.md`, `Docs/Release/v1.1.57/NOTIZEN.md`,
+`Build/release_all_1.1.57_local.log` and
+`Build/release_all_1.1.57_publish.log` for changes, sizes and SHA-256 values.
 The Android preflight gate checks the 1.1.57 package in local `Dist`. Runner
 `WS2-HP-UE59` is offline.
 

@@ -4,7 +4,7 @@ Wiesbaden Survivors 2 · Family-&-Friends-Beta 1.1.57 für Windows und Android (
 
 **Aktuelle Downloads 1.1.57:** **[Windows x64 1.1.57 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.57/WiesbadenSurvivors2-1.1.57-Windows-x64.zip)** · **[Android ARM64 1.1.57 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.57/WiesbadenSurvivors2-1.1.57-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.57](Docs/Release/v1.1.57/NOTIZEN.md)
 
-**Release 1.1.57 (23. Dezember 2026):** Mobil-Layout, Performance und Stabilität: Die HUD-Anzeigen stehen auf dem Telefon rechtsbündig unter der Gegner-/Statistik-Karte, die Aktionsbuttons (Y/L/X/B/R/A) sitzen weiter unten, die automatische Qualitätsregelung erkennt einzelne Ruckler und stellt auf Android die Auflösung stufenweise ein, und die Boss-Silhouette nutzt nur noch Bounds-Ecken statt Renderdaten. Balance und Spielinhalte bleiben unverändert. 1.1.57 wurde lokal gebaut und geprüft. [Release-Notizen 1.1.57](Docs/Release/v1.1.57/NOTIZEN.md) · [Docs/Release-1.1.57.md](Docs/Release-1.1.57.md) · [GitHub-Release 1.1.57](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.57).
+**Release 1.1.57 (23. Dezember 2026):** Mobil-Layout, Performance und Stabilität: Die HUD-Anzeigen stehen auf dem Telefon rechtsbündig unter der Gegner-/Statistik-Karte, die Aktionsbuttons (Y/L/X/B/R/A) sitzen weiter unten, die automatische Qualitätsregelung erkennt einzelne Ruckler und stellt auf Android die Auflösung stufenweise ein, und die Boss-Silhouette nutzt nur noch Bounds-Ecken statt Renderdaten. Balance und Spielinhalte bleiben unverändert. 1.1.57 wurde lokal gebaut und geprüft und über den Draft-first-Pfad von `Tools/release_all.py` veröffentlicht. [Release-Notizen 1.1.57](Docs/Release/v1.1.57/NOTIZEN.md) · [Docs/Release-1.1.57.md](Docs/Release-1.1.57.md) · [GitHub-Release 1.1.57](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.57).
 
 Die gemeinsame Family-&-Friends-Fassung enthält weiterhin die vollständige
 Audio-/Musikabdeckung mit Lautstärkeregelung, Barrierefreiheit mit eigenem
@@ -52,7 +52,7 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.57 (Windows und Android, gebaut und geprüft)
+### Release 1.1.57 (Windows und Android, veröffentlicht)
 
 1.1.57 ist ein Layout-, Performance- und Stabilitäts-Release für Touch-Geräte:
 Die HUD-Anzeigen stehen auf dem Telefon rechtsbündig unter der
@@ -79,9 +79,9 @@ bestanden. Alle Größen und SHA-256-Werte stehen in
 | `WiesbadenSurvivors2-1.1.56-to-1.1.57-Windows-x64-delta.zip` | 100.707.867 | `7A4C40D12A7D409FF383AE76750F2437FAA066646BF8FDD39B9B333A27719595` |
 
 Das Geräte-Update auf dem Poco F7 Pro lief über `adb install -r` über 1.1.56
-(Fortschritt erhalten); Bosskampf und HUD-Layout sind dort geprüft. Die
-Veröffentlichung über `Tools/release_all.py` folgt nach Commit und Tag
-`v1.1.57`.
+(Fortschritt erhalten); Bosskampf und HUD-Layout sind dort geprüft. 1.1.57
+wurde am 23. Dezember 2026 um 12:38:39 CET als öffentliches `latest` mit neun
+Assets veröffentlicht; Tag `v1.1.57` zeigt auf Release-Commit `572c9fc`.
 
 ### Release 1.1.56 (Windows und Android, veröffentlicht)
 
