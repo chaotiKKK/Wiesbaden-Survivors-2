@@ -930,6 +930,9 @@ private:
 	void RenderEnemyShot(const FVector2D& World, float Radius, const FVector& ProjectionOrigin,
 		const FVector2D& LaserDirection);
 	UInstancedStaticMeshComponent* EnsurePickupMesh();
+
+	UInstancedStaticMeshComponent* EnsureEnemyShadowMesh();
+	void RenderEnemyShadow(const FVector2D& World, float Radius);
 	void RenderPickup(const FVector2D& World, bool bRich, const FVector& ProjectionOrigin);
 	void TracePickupVisual(int32 RichCount);
 	UStaticMesh* LoadEnemyArchetype(const WS2::FEnemyDef& Def, FString& OutAssetKey) const;
@@ -1292,6 +1295,12 @@ private:
 
 	UPROPERTY()
 	UInstancedStaticMeshComponent* PickupMesh = nullptr;
+
+	// Opt-in readability helper: a dark contact shadow under every regular
+	// enemy. It separates the pale bodies when the arena holds hundreds of
+	// them; without -ws2enemyshadow it costs nothing and changes nothing.
+	UPROPERTY()
+	UInstancedStaticMeshComponent* EnemyShadowMesh = nullptr;
 
 	bool bSalvagePickup = false;
 	int32 TracedPickupTier = INDEX_NONE;

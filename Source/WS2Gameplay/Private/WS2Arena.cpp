@@ -159,13 +159,13 @@ namespace
 		};
 		// Keep the published moving-cover and historical A/B fixtures reproducible.
 		const FLegacyCounts Previous[] = {
-			{TEXT("kurpark"), 5, 10, 2, 3, 1},
-			{TEXT("innenstadt"), 14, 14, 1, 2, 3},
-			{TEXT("rheinufer"), 4, 8, 3, 5, 2},
-			{TEXT("labor"), 18, 6, 4, 2, 4},
-			{TEXT("neroberg"), 2, 6, 1, 4, 2},
-			{TEXT("warmerdamm"), 6, 9, 1, 6, 2},
-			{TEXT("schlachthof"), 16, 12, 4, 2, 3},
+			{TEXT("kurpark"), 5, 10, 2, 3, 0},
+			{TEXT("innenstadt"), 14, 14, 1, 2, 0},
+			{TEXT("rheinufer"), 4, 8, 3, 5, 0},
+			{TEXT("labor"), 18, 6, 4, 2, 0},
+			{TEXT("neroberg"), 2, 6, 1, 4, 0},
+			{TEXT("warmerdamm"), 6, 9, 1, 6, 0},
+			{TEXT("schlachthof"), 16, 12, 4, 2, 0},
 		};
 		for (const FLegacyCounts& Counts : Previous)
 		{
@@ -784,6 +784,11 @@ void AWS2Arena::BuildOpenArenaLayout()
 
 	for (const FRimPiece& Row : RimFor(Def.Id))
 	{
+		// Remove moving planter/flower boxes from the rim for a clearer view.
+		if (Row.Piece == MovingPlanterPiece)
+		{
+			continue;
+		}
 		const bool bSide = IsSide(Row.Side);
 		const FVector2D Pos = AtRim(Row.Side, Row.Along * (bSide ? Extent.Y : Extent.X), Row.Setback);
 		const FVector2D Half = (bSide ? FVector2D(Row.Depth, Row.Width) : FVector2D(Row.Width, Row.Depth)) * .5;
@@ -866,8 +871,12 @@ TOptional<FVector2D> AWS2Arena::FindOpenRimZone(float& Radius, int32 Index) cons
 	const FVector2D Extent = GetExtent();
 	const FBox2D Court = OpenCourt(Extent);
 	const auto Entrances = OpenEntrances(Extent);
-	const FVector2D Corners[] = {{.13, .13}, {.87, .87}, {.87, .13}, {.13, .87}};
-	const FVector2D Preferred = Corners[Index % UE_ARRAY_COUNT(Corners)] * Extent;
+	// Spread bonus zones around the rim in eight directions so they stay readable
+	// and do not cluster in a single corner.
+	const FVector2D RimPoints[] = {
+		{.15, .15}, {.50, .12}, {.85, .15}, {.88, .50},
+		{.85, .85}, {.50, .88}, {.15, .85}, {.12, .50}};
+	const FVector2D Preferred = RimPoints[Index % UE_ARRAY_COUNT(RimPoints)] * Extent;
 	for (; Radius >= 60.f; Radius -= 12.f)
 	{
 		const double Margin = ArenaWallThickness + Radius + 9.0;
@@ -895,11 +904,11 @@ TOptional<FVector2D> AWS2Arena::FindOpenRimZone(float& Radius, int32 Index) cons
 				}
 				for (const FPoisonPool& Pool : PoisonPools)
 				{
-					bBlocked |= FVector2D::DistSquared(Candidate, Pool.Center) < FMath::Square(Radius + Pool.Radius + 18.0);
+					bBlocked |= FVector2D::DistSquared(Candidate, Pool.Center) < FMath::Square(Radius + Pool.Radius + 24.0);
 				}
 				for (const FSpeedField& Field : SpeedFields)
 				{
-					bBlocked |= FVector2D::DistSquared(Candidate, Field.Center) < FMath::Square(Radius + Field.Radius + 18.0);
+					bBlocked |= FVector2D::DistSquared(Candidate, Field.Center) < FMath::Square(Radius + Field.Radius + 24.0);
 				}
 				if (!bBlocked)
 				{

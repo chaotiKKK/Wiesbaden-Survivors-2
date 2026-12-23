@@ -126,6 +126,20 @@ namespace
 		return bTrace;
 	}
 	constexpr float HitFeedbackDuration = 0.14f;
+
+	// Opt-in readability helper for dense waves. Mode 0 keeps the authored
+	// look, 1 draws a contact shadow inside the body footprint, 2 draws it
+	// wider so a dark rim stays visible where bodies overlap.
+	int32 EnemyShadowMode()
+	{
+		static const int32 Mode = []
+		{
+			int32 Value = 0;
+			FParse::Value(FCommandLine::Get(), TEXT("ws2enemyshadow="), Value);
+			return FMath::Clamp(Value, 0, 2);
+		}();
+		return Mode;
+	}
 	constexpr double HitFeedbackFaceHeight = 215.0;
 	constexpr double HitFeedbackDepth = 3.0;
 	constexpr float HitFeedbackReferenceHeight = 720.f;
@@ -1363,6 +1377,53 @@ void AWS2Crowd::RenderEnemyShot(const FVector2D& World, float Radius, const FVec
 		const double CoreRelative = WS2Danger::ShotCoreScale * WS2Danger::CoreScale(WS2InterfaceStyle::ReduceFlashEnabled());
 		GroundInstanceLayers.FindOrAdd(EnemyShotCoreMesh).Add(LayerTransform(OutlineCenterZ + 5.0, 1.4, CoreRelative));
 	}
+}
+
+UInstancedStaticMeshComponent* AWS2Crowd::EnsureEnemyShadowMesh()
+{
+	if (EnemyShadowMesh)
+	{
+		return EnemyShadowMesh;
+	}
+	EnemyShadowMesh = NewObject<UInstancedStaticMeshComponent>(this, TEXT("EnemyShadow"));
+	EnemyShadowMesh->SetMobility(EComponentMobility::Movable);
+	EnemyShadowMesh->SetupAttachment(Root);
+	AddInstanceComponent(EnemyShadowMesh);
+	EnemyShadowMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+	EnemyShadowMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	EnemyShadowMesh->SetCastShadow(false);
+	if (UMaterialInterface* Base = CrowdColorMaterial())
+	{
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, EnemyShadowMesh);
+		Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.012f, 0.010f, 0.016f));
+		EnemyShadowMesh->SetMaterial(0, Mid);
+	}
+	EnemyShadowMesh->RegisterComponent();
+	WS2PackageTrace::Write(FString::Printf(TEXT("ENEMY SHADOW mode=%d mesh=Cylinder color=0.012,0.010,0.016"),
+		EnemyShadowMode()));
+	UE_LOG(LogWS2Crowd, Display, TEXT("ENEMY SHADOW layer ready mode=%d"), EnemyShadowMode());
+	return EnemyShadowMesh;
+}
+
+void AWS2Crowd::RenderEnemyShadow(const FVector2D& World, float Radius)
+{
+	const int32 Mode = EnemyShadowMode();
+	if (Mode <= 0 || Radius <= 0.f)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* Mesh = EnsureEnemyShadowMesh();
+	if (!Mesh)
+	{
+		return;
+	}
+	// Mode 1 stays inside the authored footprint, mode 2 reaches past it so the
+	// rim survives neighbours that stand on top of each other.
+	const float Factor = Mode >= 2 ? 1.95f : 1.35f;
+	const float DiscRadius = Radius * Factor;
+	const double Diameter = 100.0;
+	const FVector Scale(DiscRadius * 2.0 / Diameter, DiscRadius * 2.0 / Diameter, 0.04);
+	Mesh->AddInstance(FTransform(FRotator::ZeroRotator, FVector(World.X, World.Y, 2.0), Scale), false);
 }
 
 UInstancedStaticMeshComponent* AWS2Crowd::EnsurePickupMesh()
@@ -8035,6 +8096,10 @@ void AWS2Crowd::UpdateRender()
 	EnsureEnemyStatusMeshes();
 
 	ClearHitFeedbackMeshes();
+	if (EnemyShadowMode() > 0 && EnemyShadowMesh && EnemyShadowMesh->GetInstanceCount() > 0)
+	{
+		EnemyShadowMesh->ClearInstances();
+	}
 	const FVector ProjectionOrigin = GetCueProjectionOrigin();
 	const double Now = GetWorld()->GetTimeSeconds();
 	for (const FEnemy& Enemy : Enemies)
@@ -8045,6 +8110,10 @@ void AWS2Crowd::UpdateRender()
 		}
 
 		const FVector2D World = Arena->ArenaToWorld(Enemy.Pos);
+		if (!Enemy.bBoss)
+		{
+			RenderEnemyShadow(World, Enemy.Radius);
+		}
 		float Yaw = Enemy.VisualYaw;
 		if (Enemy.bBoss)
 		{

@@ -12,7 +12,7 @@
   "cover": 10,
   "poison": 2,
   "speedField": 3,
-  "movingWalls": 1,
+  "movingWalls": 0,
   "desc": "Offene Rasenflächen, Pavillons, Teich.",
   "fieldRow": 1,
   "unlockLevel": 1
@@ -30,7 +30,7 @@
   "cover": 14,
   "poison": 1,
   "speedField": 2,
-  "movingWalls": 3,
+  "movingWalls": 0,
   "desc": "Offene Gassen zwischen Gründerzeitfassaden.",
   "fieldRow": 2,
   "unlockLevel": 2
@@ -48,7 +48,7 @@
   "cover": 12,
   "poison": 4,
   "speedField": 2,
-  "movingWalls": 3,
+  "movingWalls": 0,
   "desc": "Verwaiste Schlachthallen voller Haken und Dampf.",
   "fieldRow": 2,
   "unlockLevel": 2
@@ -66,7 +66,7 @@
   "cover": 6,
   "poison": 4,
   "speedField": 2,
-  "movingWalls": 4,
+  "movingWalls": 0,
   "desc": "Kammerstruktur mit Schleusen und Chemieleckagen.",
   "fieldRow": 4,
   "unlockLevel": 3
@@ -84,7 +84,7 @@
   "cover": 8,
   "poison": 3,
   "speedField": 5,
-  "movingWalls": 2,
+  "movingWalls": 0,
   "desc": "Weite Uferpromenade, treibende Pontons.",
   "fieldRow": 3,
   "unlockLevel": 3
@@ -102,7 +102,7 @@
   "cover": 9,
   "poison": 1,
   "speedField": 6,
-  "movingWalls": 2,
+  "movingWalls": 0,
   "desc": "Freie Promenade mit Musikpavillon, Wegweiser und festen Pflanztrögen am Rand.",
   "fieldRow": 3,
   "unlockLevel": 3
@@ -120,7 +120,7 @@
   "cover": 6,
   "poison": 1,
   "speedField": 4,
-  "movingWalls": 2,
+  "movingWalls": 0,
   "desc": "Gewaltige offene Fläche unter dem Monopteros.",
   "fieldRow": 5,
   "unlockLevel": 4

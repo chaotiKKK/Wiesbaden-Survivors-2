@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.59"),
+			{
+				TEXT("Arenen: Bewegliche Wände und bewegliche Pflanztröge sind entfernt; Bonuszonen auf dem Boden sind logisch an den Rand platziert, damit die Übersicht klar bleibt und man sich auf die Gegner konzentrieren kann."),
+				TEXT("Gegner: Optionaler Kontakt-Schatten unter regulären Gegnern (ws2enemyshadow=) verbessert die Lesbarkeit bei dichten Wellen; standardmäßig aus, keine Änderung des Standardlooks."),
+				TEXT("Balance und Spielinhalte bleiben gegenüber 1.1.58 unverändert."),
+				TEXT("Android: Versionscode 76; das Update von 1.1.58 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.58"),
 			{
 				TEXT("Mobiles HUD: Die Gegner-/Statistik-Karte rechts oben bleibt nach dem Schließen des Shops sichtbar; vorher blieb ihr Platz nach dem ersten Shop leer."),
