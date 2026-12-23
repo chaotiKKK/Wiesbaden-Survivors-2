@@ -814,54 +814,106 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 		.RenderTransform(FSlateRenderTransform(FVector2f(FaceOffX, FaceOffY)))
 		[ FaceCluster ];
 
-	// The two clusters end at 58 % of the height. Below that band live the
-	// virtual stick (left) and the thumb rest, so the controller never sits on
-	// the stick's touch area regardless of the screen height.
-	TSharedRef<SWidget> ClusterRow = DPadBox;
-	if (Layout.bOneHand)
+	// The action buttons sit in the bottom-right corner so the middle of the
+	// screen stays clear. In two-handed play the D-pad keeps its upper-left
+	// band above the virtual stick; the one-hand-right profile moves both
+	// clusters as one block to the bottom-right. Left-handed and one-hand-left
+	// profiles keep the upper band above the stick.
+	TSharedPtr<SWidget> RunLayer;
+	if (!Layout.bLeftHanded)
 	{
-		// One-handed profile: both clusters share the thumb side as one block.
-		ClusterRow = SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f)
-			.HAlign(Layout.bLeftHanded ? HAlign_Left : HAlign_Right)
-			.VAlign(VAlign_Bottom)
-			.Padding(FMargin(Margin, 0.f, Margin, 0.f))
+		if (Layout.bOneHand)
+		{
+			RunLayer = SNew(SOverlay)
+				.Visibility(EVisibility::SelfHitTestInvisible)
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)
+				.Padding(FMargin(0.f, 0.f, Margin, BottomEdgeInset))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[ DPadBox ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[ FaceBox ]
+				];
+		}
+		else
+		{
+			RunLayer = SNew(SOverlay)
+				.Visibility(EVisibility::SelfHitTestInvisible)
+				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().FillHeight(0.58f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f)
+						.HAlign(HAlign_Left)
+						.VAlign(VAlign_Bottom)
+						.Padding(FMargin(Margin, 0.f, 0.f, 0.f))
+						[
+							DPadBox
+						]
+					]
+					+ SVerticalBox::Slot().FillHeight(0.42f)
+					[
+						SNullWidget::NullWidget
+					]
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)
+				.Padding(FMargin(0.f, 0.f, Margin, BottomEdgeInset))
+				[
+					FaceBox
+				];
+		}
+	}
+	else if (Layout.bOneHand)
+	{
+		// One-handed left: both clusters share the left thumb side above the stick.
+		RunLayer = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().FillHeight(0.58f)
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()[ Layout.bLeftHanded ? FaceBox : DPadBox ]
-				+ SHorizontalBox::Slot().AutoWidth()[ Layout.bLeftHanded ? DPadBox : FaceBox ]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				.HAlign(HAlign_Left)
+				.VAlign(VAlign_Bottom)
+				.Padding(FMargin(Margin, 0.f, Margin, 0.f))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[ FaceBox ]
+					+ SHorizontalBox::Slot().AutoWidth()[ DPadBox ]
+				]
+			]
+			+ SVerticalBox::Slot().FillHeight(0.42f)
+			[
+				SNullWidget::NullWidget
 			];
 	}
 	else
 	{
-		// Each cluster keeps its own screen edge; handedness only swaps which
-		// cluster lives on the left edge. Aligning the swapped cluster inward
-		// would push both clusters to the middle of the screen.
-		ClusterRow = SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f)
-			.HAlign(HAlign_Left)
-			.VAlign(VAlign_Bottom)
-			.Padding(FMargin(Margin, 0.f, 0.f, 0.f))
+		// Left-handed two-handed: face buttons stay left, D-pad stays right,
+		// both above the virtual stick.
+		RunLayer = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().FillHeight(0.58f)
 			[
-				Layout.bLeftHanded ? FaceBox : DPadBox
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				.HAlign(HAlign_Left)
+				.VAlign(VAlign_Bottom)
+				.Padding(FMargin(Margin, 0.f, 0.f, 0.f))
+				[
+					FaceBox
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				.HAlign(HAlign_Right)
+				.VAlign(VAlign_Bottom)
+				.Padding(FMargin(0.f, 0.f, Margin, 0.f))
+				[
+					DPadBox
+				]
 			]
-			+ SHorizontalBox::Slot().FillWidth(1.f)
-			.HAlign(HAlign_Right)
-			.VAlign(VAlign_Bottom)
-			.Padding(FMargin(0.f, 0.f, Margin, 0.f))
+			+ SVerticalBox::Slot().FillHeight(0.42f)
 			[
-				Layout.bLeftHanded ? DPadBox : FaceBox
+				SNullWidget::NullWidget
 			];
 	}
-	const TSharedRef<SWidget> RunLayer = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().FillHeight(0.58f)
-		[
-			ClusterRow
-		]
-		+ SVerticalBox::Slot().FillHeight(0.42f)
-		[
-			SNullWidget::NullWidget
-		];
 
 	return SNew(SSafeZone)
 		.Visibility(EVisibility::SelfHitTestInvisible)
@@ -870,7 +922,7 @@ TSharedRef<SWidget> WS2Touch::MakeOverlay(const FLayout& InLayout, FHandlers Han
 			.Visibility(EVisibility::SelfHitTestInvisible)
 			+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
 			[
-				RunLayer
+				RunLayer.ToSharedRef()
 			]
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Right)

@@ -137,6 +137,11 @@ namespace WS2HudLayout
 		constexpr float PreviewCardMobileMaxWidth = 540.f;
 		constexpr float PreviewCardMobileWidthFraction = 0.35f;
 		constexpr float WaveCardMobileWidth = 330.f;
+		constexpr float StatCardMobileWidth = 350.f;
+		constexpr float TopStackGap = 10.f;
+		/** Space kept clear above the bottom-right touch buttons and the Menue button. */
+		constexpr float MobileTopStackBottomReserve = 430.f;
+		constexpr float MobileTopStackBottomReserveLowVision = 540.f;
 		constexpr float MinTopCardGap = 8.f;
 		constexpr float ResultPanelWidth = 760.f;
 		constexpr float MinReadableShopScale = 0.70f;

@@ -75,9 +75,16 @@ bool WS2HudLayout::CheckViewport(int32 Width, int32 Height, bool bMobile, const 
 	{
 		const float PreviewWidth = FMath::Min(Constants::PreviewCardMobileMaxWidth,
 			static_cast<float>(Width) * Constants::PreviewCardMobileWidthFraction);
-		const float PreviewLeft = (static_cast<float>(Width) - PreviewWidth) * 0.5f;
-		const float WaveLeft = (static_cast<float>(Width) - Constants::WaveCardMobileWidth) * 0.5f;
+		// The wave stack sits in the top-right column, left of the enemy stat card.
+		const float StackRight = static_cast<float>(Width) - Margin
+			- Constants::StatCardMobileWidth - Constants::TopStackGap;
+		const float PreviewLeft = StackRight - PreviewWidth;
+		const float WaveLeft = StackRight - Constants::WaveCardMobileWidth;
 		const float TopCardRight = Margin + TopCardWidth;
+		if (PreviewLeft < Margin || WaveLeft < Margin)
+		{
+			OutIssues.Add(FString::Printf(TEXT("%s: right HUD stack %.0f px runs off the screen edge"), *Label, FMath::Min(PreviewLeft, WaveLeft)));
+		}
 		if (TopCardRight + Constants::MinTopCardGap > PreviewLeft)
 		{
 			OutIssues.Add(FString::Printf(TEXT("%s: top card right %.0f px overlaps the preview card at %.0f px"),

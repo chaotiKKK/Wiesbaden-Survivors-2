@@ -2195,6 +2195,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		[
 			TopLeftSlot
 		];
+	const EHorizontalAlignment StackAlign = bMobileLayout ? HAlign_Right : HAlign_Center;
 	const TSharedRef<SWidget> Cards = SNew(SOverlay)
 		// ----------------------------------------------------------- top left
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(bMobileLayout ? VAlign_Fill : VAlign_Top)
@@ -2211,12 +2212,15 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
 		.Padding(bMobileLayout
 			? (WS2InterfaceStyle::LowVisionEnabled()
-				? FMargin(382.f, 12.f, 722.f, WS2InterfaceStyle::HudMetric(330.f))
-				: FMargin(0.f, 12.f, 0.f, WS2InterfaceStyle::HudMetric(230.f)))
+				? FMargin(0.f, 12.f, 14.f, WS2HudLayout::Constants::MobileTopStackBottomReserveLowVision)
+				: FMargin(0.f, 12.f,
+					14.f + WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::StatCardMobileWidth)
+						+ WS2InterfaceStyle::HudMetric(WS2HudLayout::Constants::TopStackGap),
+					WS2HudLayout::Constants::MobileTopStackBottomReserve))
 			: FMargin(0.f, 20.f, 0.f, 40.f))
 		[
 			SNew(SScaleBox)
-			.HAlign(HAlign_Center)
+			.HAlign(StackAlign)
 			.VAlign(VAlign_Top)
 			.Stretch(EStretch::ScaleToFit)
 			.StretchDirection(EStretchDirection::DownOnly)
@@ -2226,7 +2230,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 				.Visibility(EVisibility::SelfHitTestInvisible)
 				[
 					SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
 			[
 				SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -2259,7 +2263,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
 			[
 				SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -2315,7 +2319,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 0.f, 0.f, bMobileLayout ? 4.f : 5.f)
 			[
 				SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -2370,7 +2374,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					]
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign)
 			[
 									SAssignNew(LayoutWaveCard, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 330.f : 360.f))
 						.Visibility_Lambda([this] { return State.IsValid() && State->bShopOpen && !State->bWaitingForShopPeers
@@ -2494,7 +2498,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 								)
 			]
 		]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 6.f, 0.f, 0.f)
 			[
 				// Touch keeps wrapping instead of scaling; the responsive width
 				// keeps the longest event detail line clear of the top-left card.
@@ -2585,7 +2589,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					)
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 5.f, 0.f, 0.f)
 			[
 				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
 				.Visibility_Lambda([this] { return State.IsValid() && State->ActiveWaveContract != 0 && State->bWaveActive
@@ -2599,7 +2603,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						.ColorAndOpacity(RewardColor))
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 5.f, 0.f, 0.f)
 			[
 				SAssignNew(LayoutBountyPanel, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
 				.Visibility_Lambda([this] { return State.IsValid() && State->bBountyActive && !State->bShopOpen && !HasRunResult()
@@ -2633,7 +2637,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					)
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 6.f, 0.f, 0.f)
 			[
 				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 520.f : 450.f))
 				// Touch players get the essential controls without a dismissible card
@@ -2674,7 +2678,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 						])
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 10.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 10.f, 0.f, 0.f)
 			[
 				SAssignNew(LayoutBossPanel, SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
 				.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && (State->bBossAlive || State->bEliteAlive) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
@@ -2740,7 +2744,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					)
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 5.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(0.f, 5.f, 0.f, 0.f)
 			[
 				SNew(SBox).WidthOverride(WS2InterfaceStyle::HudMetric(bMobileLayout ? 480.f : 460.f))
 				.Visibility_Lambda([this] { return State.IsValid() && !State->bShopOpen && !State->BossWarningText.IsEmpty() && !HasRunResult()
@@ -2768,7 +2772,7 @@ void SWS2Hud::Construct(const FArguments& InArgs)
 					)
 				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(18.f, 20.f, 18.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(StackAlign).Padding(18.f, 20.f, 18.f, 0.f)
 			[
 				RevivePanel()
 			]

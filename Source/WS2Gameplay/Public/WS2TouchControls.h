@@ -107,6 +107,8 @@ namespace WS2Touch
 	{
 		return FMath::Clamp(bLowVision ? FMath::Max(SavedPercent, 130) : SavedPercent, 85, 130);
 	}
+	/** Logical bottom gap that keeps the action-button labels above the screen edge. */
+	inline constexpr float BottomEdgeInset = 30.f;
 	FLayout Sanitize(const FLayout& In);
 	FLayout Load();
 	void Save(const FLayout& In);

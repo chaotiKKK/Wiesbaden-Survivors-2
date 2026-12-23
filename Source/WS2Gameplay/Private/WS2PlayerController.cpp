@@ -3790,12 +3790,28 @@ void AWS2PlayerController::UpdateMobileTouchControls(const AWS2GameState* NetSta
 		&& !NetState->bShopOpen && !PauseWidget.IsValid() && !HasRunOutcome();
 	if (bShowRunMenu && !MobileMenuWidget.IsValid())
 	{
+		if (!bTouchLayoutLoaded)
+		{
+			TouchLayout = WS2Touch::Load();
+			bTouchLayoutLoaded = true;
+		}
+		// Keep the run menu above the bottom-right touch button cluster so the
+		// top-right area stays free for the wave and enemy cards.
+		float MenuBottomPadding = 18.f;
+		if (!TouchLayout.bLeftHanded)
+		{
+			const int32 EffectiveTouchSize = WS2Touch::EffectiveSizePercent(TouchLayout.SizePercent,
+				WS2InterfaceStyle::LowVisionEnabled());
+			const WS2Touch::FOverlayMetrics MenuMetrics = WS2Touch::MeasureOverlay(TouchLayout,
+				WS2InterfaceStyle::LowVisionEnabled(), EffectiveTouchSize);
+			MenuBottomPadding = WS2Touch::BottomEdgeInset + 3.f * MenuMetrics.Face + 12.f;
+		}
 		MobileMenuWidget = SNew(SSafeZone)
 			.Visibility(EVisibility::SelfHitTestInvisible)
 			[
 				SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
-				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(WS2InterfaceStyle::LowVisionEnabled()
-					? FMargin(18.f, 12.f, 20.f, 0.f) : FMargin(18.f, 12.f, 472.f, 0.f))
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)
+				.Padding(FMargin(18.f, 0.f, 18.f, MenuBottomPadding))
 				[
 					SNew(SBox).MinDesiredWidth(184.f).MinDesiredHeight(WS2InterfaceStyle::LowVisionEnabled() ? 70.f : 83.f)
 					[
