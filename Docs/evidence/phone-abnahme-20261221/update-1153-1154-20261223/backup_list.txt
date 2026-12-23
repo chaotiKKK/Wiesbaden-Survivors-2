@@ -1,0 +1,12 @@
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2SoloRun.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2SoloRunBackup.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2Profile.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2BrandmauerRun.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2BrandmauerRunBackup.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2ProfileBackup-20261221-104034.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2ProfileBackup-20261222-212840.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2ProfileBackup-20261222-213001.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2ProfileBackup-20261222-213120.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/SaveGames/WS2ProfileBackup-20261222-213237.sav
+files/UnrealGame/WiesbadenSurvivors2/WiesbadenSurvivors2/Saved/Config/Android/GameUserSettings.ini

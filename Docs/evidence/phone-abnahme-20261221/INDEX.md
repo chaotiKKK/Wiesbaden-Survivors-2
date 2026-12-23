@@ -288,8 +288,26 @@ dem Gerät erledigt und belegt:
   finaler Kaltstart 02:41:53 mit nur APK-Kommandozeile; 10 Spielstände
   byte-identisch. Belege:
   [`update-20261223/INDEX.md`](update-20261223/INDEX.md).
+- **In-App-Update 1.1.53 → 1.1.54 und Rückkehr auf 1.1.55 (23. Dezember
+  2026):** Die veröffentlichte 1.1.53-APK wurde per `adb install -r -d` auf
+  dem Poco F7 Pro installiert (Spielstände erhalten) und der In-App-Weg
+  1.1.53 → 1.1.54 mit dem dokumentierten QA-Feed-Schalter
+  `-ws2updateapi=` auf die echte GitHub-Release v1.1.54 durchlaufen:
+  Update-Hinweis, WLAN-Download von GitHub mit Abbruch bei 50 % und
+  Fortsetzen (`.part` 170.065.179 → 203.325.228 Bytes), SHA-256-Prüfung
+  (`c6e1668a…0247`), `UPDATE INSTALLIEREN` → Android-Resolver → Google-
+  Paketinstaller, MIUI-Dialog „Riskante App“ übersprungen, Titel „Version
+  1.1.54“, 10 Spielstände unverändert. Die Speicherprüfung ist neu in 1.1.54
+  und im 1.1.53-Updater nicht enthalten; die Aufräumroutine des 1.1.54-Updaters
+  wurde mit dem Folge-Update 1.1.54 → 1.1.55 über den öffentlichen Feed
+  belegt (alte `.part`-Dateien weg), die Freiraum-Sperre bei 88 GB frei nicht
+  ausgelöst (Automation `WS2.Update.StorageSpace` Success). Telefon danach
+  wieder auf 1.1.55/72, Original-`Updates/`-Ordner und Spielstände
+  unverändert. Belege:
+  [`update-1153-1154-20261223/INDEX.md`](update-1153-1154-20261223/INDEX.md).
 
-Gerätegebunden: keine offenen Punkte mehr (Stand 23. Dezember 2026). Das
+Gerätegebunden: keine offenen Punkte mehr (Stand 23. Dezember 2026); auch
+der frühere Weg 1.1.53 → 1.1.54 ist auf dem Telefon belegt. Das
 Telefon läuft auf der veröffentlichten 1.1.55-APK (Code 72); der
 Windows-Kompatibilitätsbuild `Dist/Release-1.1.55-phone154/Windows/` bleibt
 für die frühere APK 1.1.54 dokumentiert, der normale Release-Build 1.1.55

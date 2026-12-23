@@ -1,0 +1,10 @@
+Quelle: Build/automation_full_1.1.54.log (Windows-Automation, 20.12.2026)
+
+[2026.12.20-13.25.25:734][707]LogAutomationController: Sending RunTest StorageSpace to 70F9746348256F37E63C219B225D44A5
+[2026.12.20-13.25.25:734][707]LogAutomationController: Display: Test Started. Name={StorageSpace} Path={WS2.Update.StorageSpace}
+[2026.12.20-13.25.25:747][707]LogAutomationWorker: Received RunTests StorageSpace from 7977E8494FF8C56624BD82828BEBFC4A
+[2026.12.20-13.25.25:780][709]LogAutomationController: Display: Test Completed. Result={Success} Name={StorageSpace} Path={WS2.Update.StorageSpace}
+[2026.12.20-13.25.25:781][709]LogAutomationController: BeginEvents: WS2.Update.StorageSpace
+[2026.12.20-13.25.25:782][710]LogAutomationController: EndEvents: WS2.Update.StorageSpace
+[2026.12.20-13.25.25:968][721]LogAutomationCommandLine: Display: ...Automation Test Queue Empty 178 tests performed.
+[2026.12.20-13.25.25:981][722]LogExit: Display: **** TestExit: Automation Test Queue Empty ****

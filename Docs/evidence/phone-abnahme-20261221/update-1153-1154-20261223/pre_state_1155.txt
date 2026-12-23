@@ -1,0 +1,62 @@
+=== package
+    versionCode=72 minSdk=26 targetSdk=36
+    versionName=1.1.55
+    lastUpdateTime=2026-12-23 02:28:05
+    signatures=PackageSignatures{96a1592 version:2, signatures:[7c25a7d9], past signatures:[]}
+      firstInstallTime=2026-12-09 19:53:40
+=== pm path
+/data/app/~~iC6B7zFQ4cWZ1RI_Uyzuew==/de.wiesbadensurvivors.ws2-NdFdwDsS9iZmR7xM9KbY3g==/base.apk
+262243935
+a13639134c545ac10a5f8fc05b3b45517ec2773a91f10c0dfcc13e14f4c8a62f  /data/app/~~iC6B7zFQ4cWZ1RI_Uyzuew==/de.wiesbadensurvivors.ws2-NdFdwDsS9iZmR7xM9KbY3g==/base.apk
+=== pid
+4106
+=== wifi
+Wifi is enabled
+Wifi scanning is always available
+==== Primary ClientModeManager instance ====
+Wifi is connected to "Sebbo"
+WifiInfo: SSID: "Sebbo", BSSID: ee:7f:6c:36:d3:44, MAC: 92:14:0b:83:24:5a, IP: /192.168.1.157, Security type: 4, Supplicant state: COMPLETED, Wi-Fi standard: 11ax, RSSI: -41, Link speed: 1200Mbps, Tx Link speed: 1200Mbps, Max Supported Tx Link speed: 1200Mbps, Calculated Tx : 1140Mbps, Rx Link speed: 1200Mbps, Max Supported Rx Link speed: 1200Mbps, Calculated Rx : 1140Mbps, Frequency: 5640MHz, Net ID: 17, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: 1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none>"Sebbo"wpa3-saeMLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>, Vendor Data: <none>
+successfulTxPackets: 9000
+=== df
+/dev/block/dm-86 232G 144G   88G  63% /data/user/0
+/dev/fuse        232G 144G   88G  63% /storage/emulated
+=== files
+Engine
+UnrealGame
+configrules.cache
+login-identifier.txt
+profileInstalled
+Engine
+NotAllowedUnattendedBugReports
+WiesbadenSurvivors2
+LastCrash.txt
+Perf.json
+SessionState.txt
+=== updates
+total 3756586
+drwxr-s--- 2 u0_a681 ext_data_rw      3452 2026-12-23 02:26 .
+drwxrws--- 5 u0_a681 ext_data_rw      3452 2026-12-09 23:09 ..
+-rw-rw---- 1 u0_a681 ext_data_rw 266801661 2026-12-09 23:09 WiesbadenSurvivors2-1.1.12-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 266834723 2026-12-10 15:01 WiesbadenSurvivors2-1.1.14-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 270751403 2026-12-10 18:36 WiesbadenSurvivors2-1.1.15-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 270815811 2026-12-11 20:20 WiesbadenSurvivors2-1.1.20-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 297284911 2026-12-16 21:16 WiesbadenSurvivors2-1.1.31-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 297284411 2026-12-16 22:37 WiesbadenSurvivors2-1.1.32-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 297852871 2026-12-17 07:11 WiesbadenSurvivors2-1.1.35-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 320406723 2026-12-17 17:17 WiesbadenSurvivors2-1.1.37-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 322948091 2026-12-18 04:15 WiesbadenSurvivors2-1.1.43-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 323127535 2026-12-18 21:19 WiesbadenSurvivors2-1.1.44-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 323231311 2026-12-19 17:12 WiesbadenSurvivors2-1.1.49-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 323310655 2026-12-20 21:48 WiesbadenSurvivors2-1.1.54-Android-arm64.apk
+-rw-rw---- 1 u0_a681 ext_data_rw 262243935 2026-12-23 02:26 WiesbadenSurvivors2-1.1.55-Android-arm64.apk
+=== saves
+6d4e4883f2d7f259059308b21752527b4c09f2f06a8440d9c77a4ad766a4cc74  WS2BrandmauerRun.sav
+3ff58ea0278732039aec2578c6864e2dffedc944733a43cb2d7575317f3ec6e4  WS2BrandmauerRunBackup.sav
+dd3192c44a7c8481db69506a2801d0b8d57bb4be3eecee993c2656633d2e5266  WS2Profile.sav
+8c5d64eccd9f341f8c8fba6d4b4a97faf7ac0f72e40632a195f8e5b617dfa0af  WS2ProfileBackup-20261221-104034.sav
+ca526b42c6b693a2369917182296b8228c7ed51d4b77ed6404c10d59dc0dbb55  WS2ProfileBackup-20261222-212840.sav
+92da713a9ef57bd8fbd17175df3c24432c08826f316cbe82ba4b07cfb1292eac  WS2ProfileBackup-20261222-213001.sav
+4c6f84ed3d9a3030241a0d0e738fab9975ccc59cc37d119b8ad656006aa5ee84  WS2ProfileBackup-20261222-213120.sav
+dd3192c44a7c8481db69506a2801d0b8d57bb4be3eecee993c2656633d2e5266  WS2ProfileBackup-20261222-213237.sav
+e1e8a7390e7d313e33bb50ec190a5a3e5e8d14c169870959d3615ab57ed8c254  WS2SoloRun.sav
+f0eeaa9cd8258a33b3187856f5a23b66ccaecbaced29d79c4a2f2596882bbc60  WS2SoloRunBackup.sav

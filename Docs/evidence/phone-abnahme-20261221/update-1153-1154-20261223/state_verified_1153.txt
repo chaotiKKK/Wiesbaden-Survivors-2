@@ -1,0 +1,5 @@
+total 316054
+drwxrwsr-x 2 shell   ext_data_rw      3452 2026-12-23 03:14 .
+drwxrws--- 6 u0_a681 ext_data_rw      3452 2026-12-23 03:11 ..
+-rw-rw---- 1 u0_a681 ext_data_rw 323310655 2026-12-23 03:14 WiesbadenSurvivors2-1.1.54-Android-arm64.apk
+c6e1668a14f89cf5f90da396fb3abd963d0fa93332bb7c3607b8c4fce6e10247  /storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2/files/Updates/WiesbadenSurvivors2-1.1.54-Android-arm64.apk

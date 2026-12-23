@@ -1,0 +1,35 @@
+--- l151_start
+12-23 03:11:41.341 D/UE      ( 8764): [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+12-23 03:11:41.342 D/UE      ( 8764): [GameActivity] Parsing commandline: -ws2updateapi=http://127.0.0.1:18754/releases
+--- l151_after_resume_tap
+12-23 03:13:22.282 D/UE      ( 9164): [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+12-23 03:13:22.282 D/UE      ( 9164): [GameActivity] Parsing commandline: -ws2updateapi=http://127.0.0.1:18754/releases
+--- l151_install_open
+12-23 03:13:22.282 D/UE      ( 9164): [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+12-23 03:13:22.282 D/UE      ( 9164): [GameActivity] Parsing commandline: -ws2updateapi=http://127.0.0.1:18754/releases
+12-23 03:14:58.050 I/WS2UpdateInstall( 9164): installer opened path=/storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2/files/Updates/WiesbadenSurvivors2-1.1.54-Android-arm64.apk authority=de.wiesbadensurvivors.ws2.ws2update
+--- l151_update
+12-23 03:13:22.282 D/UE      ( 9164): [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+12-23 03:13:22.282 D/UE      ( 9164): [GameActivity] Parsing commandline: -ws2updateapi=http://127.0.0.1:18754/releases
+12-23 03:14:58.050 I/WS2UpdateInstall( 9164): installer opened path=/storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2/files/Updates/WiesbadenSurvivors2-1.1.54-Android-arm64.apk authority=de.wiesbadensurvivors.ws2.ws2update
+12-23 03:15:40.419 I/PackageManager( 2706): Update package de.wiesbadensurvivors.ws2 code path from /data/app/~~XTETOqmtncy2KQpgNRZ1eg==/de.wiesbadensurvivors.ws2-HPSQQwVxri83yzRiAuII7A== to /data/app/~~cHIJHgsdylKa0yw49JS-Yg==/de.wiesbadensurvivors.ws2-45EDgBwnQz_nFgFmvntmNQ==; Retain data and using new
+12-23 03:15:40.480 I/PackageManager( 2706): installation completed for package:de.wiesbadensurvivors.ws2. Final code path: /data/app/~~cHIJHgsdylKa0yw49JS-Yg==/de.wiesbadensurvivors.ws2-45EDgBwnQz_nFgFmvntmNQ==
+12-23 03:15:41.137 D/UE      ( 9813): [GameActivity] Using commandline from: /data/user/0/de.wiesbadensurvivors.ws2/files/UnrealGame/WiesbadenSurvivors2/UECommandLine.txt
+12-23 03:15:41.138 D/UE      ( 9813): [GameActivity] Parsing commandline: -ws2updateapi=http://127.0.0.1:18754/releases
+--- l154_banner
+12-23 03:17:53.525 D/UE      (10338): [GameActivity] Using APK commandline
+12-23 03:17:53.525 D/UE      (10338): [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"
+--- l154_install
+12-23 03:19:31.177 I/WS2UpdateInstall(10338): installer opened path=/storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2/files/Updates/WiesbadenSurvivors2-1.1.55-Android-arm64.apk authority=de.wiesbadensurvivors.ws2.ws2update
+--- l154_update
+12-23 03:19:31.177 I/WS2UpdateInstall(10338): installer opened path=/storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2/files/Updates/WiesbadenSurvivors2-1.1.55-Android-arm64.apk authority=de.wiesbadensurvivors.ws2.ws2update
+12-23 03:19:52.561 I/PackageManager( 2706): Update package de.wiesbadensurvivors.ws2 code path from /data/app/~~cHIJHgsdylKa0yw49JS-Yg==/de.wiesbadensurvivors.ws2-45EDgBwnQz_nFgFmvntmNQ== to /data/app/~~xNDnCfOdtiEnlnciZyn1lQ==/de.wiesbadensurvivors.ws2-9AbAPuAOWJm1mq1SqGf8mA==; Retain data and using new
+12-23 03:19:52.653 I/PackageManager( 2706): installation completed for package:de.wiesbadensurvivors.ws2. Final code path: /data/app/~~xNDnCfOdtiEnlnciZyn1lQ==/de.wiesbadensurvivors.ws2-9AbAPuAOWJm1mq1SqGf8mA==
+12-23 03:19:53.021 D/UE      (10951): [GameActivity] Using APK commandline
+12-23 03:19:53.021 D/UE      (10951): [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"
+--- l154_title
+12-23 03:19:31.177 I/WS2UpdateInstall(10338): installer opened path=/storage/emulated/0/Android/data/de.wiesbadensurvivors.ws2/files/Updates/WiesbadenSurvivors2-1.1.55-Android-arm64.apk authority=de.wiesbadensurvivors.ws2.ws2update
+12-23 03:19:52.561 I/PackageManager( 2706): Update package de.wiesbadensurvivors.ws2 code path from /data/app/~~cHIJHgsdylKa0yw49JS-Yg==/de.wiesbadensurvivors.ws2-45EDgBwnQz_nFgFmvntmNQ== to /data/app/~~xNDnCfOdtiEnlnciZyn1lQ==/de.wiesbadensurvivors.ws2-9AbAPuAOWJm1mq1SqGf8mA==; Retain data and using new
+12-23 03:19:52.653 I/PackageManager( 2706): installation completed for package:de.wiesbadensurvivors.ws2. Final code path: /data/app/~~xNDnCfOdtiEnlnciZyn1lQ==/de.wiesbadensurvivors.ws2-9AbAPuAOWJm1mq1SqGf8mA==
+12-23 03:19:53.021 D/UE      (10951): [GameActivity] Using APK commandline
+12-23 03:19:53.021 D/UE      (10951): [GameActivity] Parsing commandline: -project="../../../WiesbadenSurvivors2/WiesbadenSurvivors2.uproject"

@@ -1,3 +1,58 @@
+## Nachtrag 23. Dezember 2026: In-App-Update 1.1.53 → 1.1.54 und Rueckkehr auf 1.1.55 am Poco F7 Pro
+
+Der In-App-Update-Weg **1.1.53 (Code 70) → 1.1.54 (Code 71)** wurde am
+23. Dezember 2026 auf dem Poco F7 Pro (`f030379a`) vollstaendig durchlaufen:
+Die veroeffentlichte 1.1.53-APK (323.302.007 Bytes, SHA-256 `b5cc0aed…69460b`)
+wurde per `adb install -r -d` ueber 1.1.55 installiert (03:08:05; Spielstaende
+und Daten blieben erhalten). Der oeffentliche Feed fuehrt inzwischen 1.1.55 als
+neueste Version; deshalb wurde fuer den 1.1.53-Client nur die Feed-Antwort
+ueber den dokumentierten QA-Schalter `-ws2updateapi=` auf die echte
+GitHub-Release `v1.1.54` begrenzt (Loopback-Server via `adb reverse`, echte
+GitHub-API-Daten mit unveraenderten Asset-URLs und Digests, kein
+`-ws2updatedlbase`-Override). Der vorhandene `Updates/`-Ordner wurde fuer den
+Test nach `Updates.keep` umbenannt, damit die 1.1.54-APK nicht wiederverwendet
+wird, und danach unveraendert zurueckbenannt.
+
+Belegt sind: Update-Hinweis „Version 1.1.54 ist verfuegbar · 308 MB · Download
+ueber WLAN empfohlen.“ mit `HERUNTERLADEN` auf 1.1.53 (03:12:20); WLAN-Download
+ab 03:12:38 von der offiziellen GitHub-Release-URL (Feed-Server nur
+`GET /releases`); Abbruch per `am force-stop` bei 50 % (03:13:05, `.part`
+170.065.179 Bytes); Neustart 03:13:23 ohne Auto-Download; Fortsetzen ab altem
+Offset nach Tipp 03:13:40 (59 % / 183,0 MiB, `.part` 203.325.228 Bytes; kein
+Neustart bei 0); Download-Ende 03:14:08 mit 323.310.655 Bytes und SHA-256
+`c6e1668a…0247` (veroeffentlichte 1.1.54-APK); `UPDATE INSTALLIEREN` →
+Android-Resolver „Oeffnen mit“ (Einmalig) → Google-Paketinstaller „Diese App
+aktualisieren?“ (Aktualisieren 03:15:37) → PackageManager „installation
+completed“ 03:15:40 → App-Neustart PID 9813; MIUI-Dialoge „Riskante App“ und
+„Scan ueberspringen?“ uebersprungen; Titel „Version 1.1.54“. Paket danach
+1.1.54/71, `lastUpdateTime=2026-12-23 03:15:40`, `firstInstallTime`
+unveraendert, Signatur `7c25a7d9`, `base.apk`-Hash = veroeffentlichte
+1.1.54-APK, 10 Spielstaende byte-identisch.
+
+**Speicherpruefung:** Sie wurde mit 1.1.54 neu eingefuehrt (`WS2UpdateStorage.h`,
+Cleanup alter `.part`-Dateien); der 1.1.53-Client, der den Download auf 1.1.54
+ausfuehrt, hat sie noch nicht (Tag `v1.1.53` ohne `WS2UpdateStorage`). Fuer die
+Geraetepruefung der 1.1.54-Speicher-/Aufraeumroutine wurde direkt anschliessend
+per In-App-Update **1.1.54 → 1.1.55** ueber den oeffentlichen Feed aktualisiert
+(ohne Override): Zwei vor dem Tipp kuenstlich angelegte alte `.part`-Dateien
+fremder Pakete waren 3 s nach `HERUNTERLADEN` entfernt, die neue `.part` wuchs;
+Download 03:18:25–03:19:09 (262.243.935 Bytes, SHA-256 `a1363913…a62f`),
+Systemdialoge, Installation 03:19:52 auf 1.1.55/72. Die positive Speicherpruefung
+selbst ist in der Shipping-App weder sichtbar noch im Logcat; der Freiraum lag
+bei 88 GB (benoetigt rund 324 MB). Die Sperrmeldung bei zu wenig Platz wurde
+auf dem Telefon nicht ausgeloest; sie ist ueber `WS2.Update.StorageSpace`
+(Success, 178/178 Tests) und `Tools/test_android_update_install.py` (18 Tests OK)
+abgedeckt.
+
+**Endstand:** `Updates/` wieder identisch mit dem Ausgangszustand (13 APKs),
+`UECommandLine.txt`, `/data/local/tmp`-Reste, `adb reverse` und Feed-Server
+entfernt; finaler Kaltstart 03:21:13 (PID 11642) Intro → Titel „Version
+1.1.55“, Logcat nur APK-Kommandozeile; Standard-INI `9d3a8c74…`,
+`SeenVersion=1.1.55`; 10 Spielstaende byte-identisch mit vorher. Belege:
+`Docs/evidence/phone-abnahme-20261221/update-1153-1154-20261223/`
+([`INDEX.md`](Docs/evidence/phone-abnahme-20261221/update-1153-1154-20261223/INDEX.md)).
+Release-Assets und `Docs/Release/v1.1.55/NOTIZEN.md` blieben unveraendert.
+
 ## Nachtrag 23. Dezember 2026: In-App-Update auf 1.1.55 und Sichtpruefung der 1.1.55-APK am Poco F7 Pro
 
 Das Poco F7 Pro (`f030379a`, `192.168.1.157`) hat sich am 23. Dezember 2026 per

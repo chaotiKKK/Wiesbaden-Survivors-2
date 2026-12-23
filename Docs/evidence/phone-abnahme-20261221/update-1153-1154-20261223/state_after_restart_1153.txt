@@ -1,0 +1,4 @@
+9164
+drwxrwsr-x 2 shell   ext_data_rw      3452 2026-12-23 03:12 .
+drwxrws--- 6 u0_a681 ext_data_rw      3452 2026-12-23 03:11 ..
+-rw-rw---- 1 u0_a681 ext_data_rw 170065179 2026-12-23 03:13 WiesbadenSurvivors2-1.1.54-Android-arm64.apk.part

@@ -1,0 +1,18 @@
+    versionCode=70 minSdk=26 targetSdk=36
+    versionName=1.1.53
+    lastUpdateTime=2026-12-23 03:08:05
+    signatures=PackageSignatures{96a1592 version:2, signatures:[7c25a7d9], past signatures:[]}
+      firstInstallTime=2026-12-09 19:53:40
+/data/app/~~XTETOqmtncy2KQpgNRZ1eg==/de.wiesbadensurvivors.ws2-HPSQQwVxri83yzRiAuII7A==/base.apk
+323302007
+b5cc0aed1f5e12201ae4dc37e4577b62d8a0521feff0255946c9f1e00669460b  /data/app/~~XTETOqmtncy2KQpgNRZ1eg==/de.wiesbadensurvivors.ws2-HPSQQwVxri83yzRiAuII7A==/base.apk
+6d4e4883f2d7f259059308b21752527b4c09f2f06a8440d9c77a4ad766a4cc74  WS2BrandmauerRun.sav
+3ff58ea0278732039aec2578c6864e2dffedc944733a43cb2d7575317f3ec6e4  WS2BrandmauerRunBackup.sav
+dd3192c44a7c8481db69506a2801d0b8d57bb4be3eecee993c2656633d2e5266  WS2Profile.sav
+8c5d64eccd9f341f8c8fba6d4b4a97faf7ac0f72e40632a195f8e5b617dfa0af  WS2ProfileBackup-20261221-104034.sav
+ca526b42c6b693a2369917182296b8228c7ed51d4b77ed6404c10d59dc0dbb55  WS2ProfileBackup-20261222-212840.sav
+92da713a9ef57bd8fbd17175df3c24432c08826f316cbe82ba4b07cfb1292eac  WS2ProfileBackup-20261222-213001.sav
+4c6f84ed3d9a3030241a0d0e738fab9975ccc59cc37d119b8ad656006aa5ee84  WS2ProfileBackup-20261222-213120.sav
+dd3192c44a7c8481db69506a2801d0b8d57bb4be3eecee993c2656633d2e5266  WS2ProfileBackup-20261222-213237.sav
+e1e8a7390e7d313e33bb50ec190a5a3e5e8d14c169870959d3615ab57ed8c254  WS2SoloRun.sav
+f0eeaa9cd8258a33b3187856f5a23b66ccaecbaced29d79c4a2f2596882bbc60  WS2SoloRunBackup.sav
