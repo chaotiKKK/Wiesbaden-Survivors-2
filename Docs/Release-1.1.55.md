@@ -151,13 +151,23 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 
 ## Veröffentlichung
 
-Die Veröffentlichung erfolgt über den Draft-first-Pfad von
-`Tools/release_all.py --version 1.1.55 --ue-root D:/Epic-Unreal/UE_5.9
---android-out C:/WS2-Android-1.1.55 --skip-build --skip-package` (Draft anlegen,
-alle Assets hochladen, Größe, SHA-256, Prüfsummen, QR-Alias, APK-v2-Signatur
-und `releases/latest` prüfen, erst dann `--latest` setzen) nach dem Push von
-Branch und Tag `v1.1.55`; Veröffentlichungszeit, Commit und Lauf-IDs werden
-nach Abschluss hier ergänzt.
+1.1.55 ist seit dem 23. Dezember 2026 2026, 01:17:07 MEZ
+(`published_at=2026-12-23T00:17:07Z`), als öffentliches `latest` mit neun Assets unter
+https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.55
+veröffentlicht. Tag `v1.1.55` zeigt auf Commit
+`3a2db3a192ab810b437e6ccb25616d96bb233f9f`. Die Veröffentlichung lief lokal
+über `python Tools/release_all.py --version 1.1.55 --ue-root
+D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.55 --skip-build
+--skip-package --skip-sim` (Draft anlegen, alle Assets hochladen, Größe,
+SHA-256, Prüfsummen, QR-Alias, APK-v2-Signatur und `releases/latest` prüfen,
+erst dann `--latest` setzen); Log `Build/release_all_1.1.55_publish.log` endet
+mit `RELEASE_ALL_OK  v1.1.55 verified and public (9 assets)`. Die unabhängige
+Nachprüfung `python Tools/release_all.py --version 1.1.55 --verify-only
+--android-out C:/WS2-Android-1.1.55` meldete `RELEASE_ALL_OK  verified
+published release v1.1.55` (`Build/release_all_1.1.55_verify.log`). Der
+Tag-Workflow wartete auf den offline gegangenen Runner `WS2-HP-UE59`; der
+wartende Lauf `51203150193` wurde abgebrochen. `Python-Tests` auf `3a2db3a` ist
+grün (Lauf `51203145889`).
 
 ## Offene Punkte
 

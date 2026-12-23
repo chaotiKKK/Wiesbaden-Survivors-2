@@ -72,10 +72,12 @@ unchanged. It was built, packaged and rehearsed locally on 23 December 2026
 with `Tools/release_all.py --version 1.1.55 ... --stop-after-sim`
 (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun, Android, Windows
 package, delta 1.1.54 -> 1.1.55 and update simulation all PASS; 208/208
-automation tests, 434 Python tests). Publication runs through the same
-draft-first `release_all.py` path from tag `v1.1.55`; the release commit is
-tagged locally and pushed with the branch. Runner `WS2-HP-UE59` is offline,
-so the tag workflow could not build it and the queued tag run is cancelled.
+automation tests, 434 Python tests). It was published on 23 December 2026
+(01:17:07 CET, `published_at=2026-12-23T00:17:07Z`) as public `latest` with nine assets
+through the same draft-first `release_all.py` path; tag `v1.1.55` points to
+`3a2db3a192ab810b437e6ccb25616d96bb233f9f`. Runner `WS2-HP-UE59` is offline,
+so the tag workflow could not build it and the queued tag run `51203150193`
+was cancelled; `Python-Tests` on `3a2db3a` is green (run `51203145889`).
 Local `Dist` holds the 1.1.55 packages, so the `DIST_ARTIFACTS` blocks describe
 1.1.55. See `Docs/Release-1.1.55.md`, `Docs/Release/v1.1.55/NOTIZEN.md`, the
 feature docs `Docs/*-20261222.md` and `Build/automation_full_1.1.55.log` for
