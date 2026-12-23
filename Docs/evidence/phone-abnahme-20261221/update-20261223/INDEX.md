@@ -20,7 +20,8 @@ nötig. Danach waren Start, Titelmenü, alle vier Layout-Fixes (bei 135 %/HUD
   `SeenVersion=1.1.54`.
 - **Update-Hinweis:** `update_01_banner_1154.jpg`: „Version 1.1.55 ist
   verfügbar · 250 MB · Download über WLAN empfohlen.“ mit `HERUNTERLADEN`.
-- **Download und Fortsetzen:** Start 02:24:38. Bei 44 % (112,5 / 250,1 MiB)
+- **Download und Fortsetzen:** Start 02:24:38 (`update_00_start_2pct.jpg`,
+  2 %). Bei 44 % (112,5 / 250,1 MiB)
   per `am force-stop` abgebrochen (02:25:15); die `.part`-Datei blieb mit
   121.794.807 Bytes liegen (`part_after_kill.txt`). Neustart 02:25:27
   (PID 28998) zeigte wieder das Banner, ohne Auto-Download
@@ -147,7 +148,7 @@ verkleinerte Fassungen der 3200×1440-Screencaps (Hochformat: 720×1600 aus
 
 | Zeit | Ereignis | Beleg |
 |---|---|---|
-| 02:24:38 | Download 1.1.55 gestartet | `update_01_banner_1154.jpg`, `update_02_progress.jpg` |
+| 02:24:38 | Download 1.1.55 gestartet (2 %) | `update_00_start_2pct.jpg`, `update_01_banner_1154.jpg`, `update_02_progress.jpg` |
 | 02:25:15 | Force-stop bei 44 %; `.part` 121.794.807 B | `part_after_kill.txt` |
 | 02:25:27 | Neustart PID 28998, Banner erneut, kein Auto-Download | `update_03_after_restart.jpg` |
 | 02:26:0x | Tipp `HERUNTERLADEN` → Fortsetzung bei 53 %, `.part` 157.561.712 B | `update_04_resume.jpg`, `part_after_resume_tap.txt` |
@@ -164,7 +165,8 @@ verkleinerte Fassungen der 3200×1440-Screencaps (Hochformat: 720×1600 aus
 
 ## Belege (Dateien in diesem Ordner)
 
-**Screenshots Update/Installation:** `update_01_banner_1154.jpg`,
+**Screenshots Update/Installation:** `update_00_start_2pct.jpg`,
+`update_01_banner_1154.jpg`,
 `update_02_progress.jpg`, `update_03_after_restart.jpg`,
 `update_04_resume.jpg`, `update_05_verified.jpg`, `install_01_chooser.jpg`,
 `install_02_confirm.jpg`, `install_03_miui_risk.jpg`,
@@ -184,7 +186,7 @@ verkleinerte Fassungen der 3200×1440-Screencaps (Hochformat: 720×1600 aus
 
 **Traces und Logs:** `host_solo_trace_full.log` (L2, PID 2502, 1110 Zeilen),
 `guest_coop_trace_full.log` (L1-Gast, PID 11584, 612 Zeilen),
-`update_logcat_full.log` (34628 Zeilen ab 02:25:27),
+`update_logcat_full.log` (34668 Zeilen ab 02:25:27),
 `coldstart_logcat_full.log` (6883 Zeilen),
 `coldstart_logcat_commandline.txt`, `final_logcat_full.log` (6391 Zeilen),
 `final_logcat_commandline.txt`.
@@ -209,8 +211,12 @@ verkleinerte Fassungen der 3200×1440-Screencaps (Hochformat: 720×1600 aus
   `l1_host_ready.jpg`, `fix2_shop_coop_fertig_chat.jpg`) und die während des
   Laufs abgerufenen Host-Trace-Zeilen (`LAN HOST …` 02:34:56, `PLAYER JOIN
   slot=1 … players=2` 02:36:55, `RUN START players=2 …` 02:38:30, `SHOP
-  intermission wave=1 … materials=54` 02:38:50). Der beiliegende Telefon-Trace
-  `host_solo_trace_full.log` ist der Lauf L2 (PID 2502).
+  intermission wave=1 … materials=54` 02:38:50). Der Gast-Trace bestätigt den
+  gemeinsamen Wellenstart direkt: 02:38:30 `AUDIO TRIGGER sfx=bounty_spawn`
+  und `sfx=wave`, 02:38:31 `sfx=weapon_pistol` und `sfx=weapon_water` von zwei
+  verschiedenen Pawns (`WS2PlayerPawn_2147481965`,
+  `WS2PlayerPawn_2147481957`), also beide Spieler aktiv. Der beiliegende
+  Telefon-Trace `host_solo_trace_full.log` ist der Lauf L2 (PID 2502).
 - Der Windows-Shipping-Gast 1.1.55 (Projektversion 1.1.55) ist mit der
   Android-APK 1.1.55 kompatibel (UE-Netzwerkversion passt); der
   Kompatibilitätsbuild `Dist/Release-1.1.55-phone154` und der frühere
@@ -220,6 +226,14 @@ verkleinerte Fassungen der 3200×1440-Screencaps (Hochformat: 720×1600 aus
   Systemdialoge des Telefons, keine App-Fehler; die App hat den Installer
   regulär über den `FileProvider` (`ws2update`) geöffnet und danach den
   Paket-Update-Erfolg im Logcat/Paketmanager belegt.
+- Mehrere Screenshots statischer Bildschirme sind byte-identisch, weil der
+  Bildschirm unverändert war (keine Kopien): `update_01_banner_1154.jpg` =
+  `update_03_after_restart.jpg` (Titel mit Update-Banner, SHA-256
+  `b96d689e…`), `post_update_title_1155.jpg` = `coldstart_02_title.jpg` =
+  `final_02_title.jpg` (Titel ohne Banner, `c42db2a2…`) sowie
+  `install_05_return.jpg` = `coldstart_01_intro.jpg` = `final_01_intro.jpg`
+  (Studio-Intro, `16c8b5ee…`); die JPGs sind verlustbehaftet, aber bei
+  identischen Pixeln byte-gleich.
 - Die Release-Notizen (`Docs/Release/v1.1.55/NOTIZEN.md`) und die
   Release-Assets blieben unverändert; dieser Ordner und der Nachtrag in
   [`HANDOFF.md`](../../../../HANDOFF.md) halten die Geräteabnahme fest.
