@@ -130,16 +130,20 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 ## Prüfungen
 
 - **Lokaler Build:** Shipping, Editor und BuildCookRun `PASS`
-  (`RELEASE_BUILD_OK  steps=3 attempts=3 waited=0s`); Android-BuildCookRun `PASS`;
-  Download-Größenbudget `DOWNLOAD_SIZE_OK 1.1.55 apk_bytes=262243935 budget_bytes=285000000 headroom_bytes=22756065`; Delta 1.1.54 → 1.1.55 `PASS` (10 geändert, 0 entfernt, 416.736.813 Bytes, 397.4 MiB);
-  Update-Simulation 1.1.54 → 1.1.55 `PASS` (Download 524.839.176 Bytes, 30 Einträge, Neustart ohne neue Anfrage);
+  (`RELEASE_BUILD_OK  steps=3 attempts=3 waited=0s`); Android-BuildCookRun
+  `PASS`; Download-Größenbudget `DOWNLOAD_SIZE_OK 1.1.55 apk_bytes=262243935
+  budget_bytes=285000000 headroom_bytes=22756065`; Delta 1.1.54 → 1.1.55
+  `PASS` (10 geändert, 0 entfernt, 416.736.813 Bytes, 397,4 MiB);
+  Update-Simulation 1.1.54 → 1.1.55 `PASS` (Download 524.839.176 Bytes,
+  30 Einträge, Neustart ohne neue Anfrage);
   `RELEASE_ALL_LOCAL_OK  local steps passed for v1.1.55 (not published)`,
   Exit 0, Log `Build/release_all_1.1.55_local.log`.
 - **Automation:** `Automation RunTests WS2`: **208/208 Success**, 0
   Fehlschläge, Exit 0 (`Build/automation_full_1.1.55.log`).
 - **Balance-Skripte:** `check_cpp_balance.py` `balanced`,
   `check_wave_balance.py` und `check_progression.py` Exit 0.
-- **Python und Android:** 434 Python-Testläufe aus 23 Modulen OK (2 übersprungen), `Build/python_release_1.1.55.log`;
+- **Python und Android:** 434 Python-Testläufe aus 23 Modulen OK
+  (2 übersprungen), `Build/python_release_1.1.55.log`;
   `package_windows_release.py --version 1.1.55 --verify` `PASS staged manifest
   files=33`; `check_release_workflow.py`
   `RELEASE_WORKFLOW_PREFLIGHT_OK`; `check_android_release.py --version 1.1.55`
@@ -151,8 +155,9 @@ stammen aus dem lokalen Lauf `RELEASE_ALL_LOCAL_OK` (Log
 
 ## Veröffentlichung
 
-1.1.55 ist seit dem 23. Dezember 2026 2026, 01:17:07 MEZ
-(`published_at=2026-12-23T00:17:07Z`), als öffentliches `latest` mit neun Assets unter
+1.1.55 ist seit dem 23. Dezember 2026, 01:17:07 MEZ
+(`published_at=2026-12-23T00:17:07Z`), als öffentliches `latest` mit neun
+Assets unter
 https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.55
 veröffentlicht. Tag `v1.1.55` zeigt auf Commit
 `3a2db3a192ab810b437e6ccb25616d96bb233f9f`. Die Veröffentlichung lief lokal
