@@ -1,0 +1,57 @@
+Windows-Shipping-Kompatibilitaetsbuild fuer Telefon-APK 1.1.54 (23. Dezember 2026)
+=====================================================================================
+
+Branch: ws2/gamefeel-1.1.25-20261214, HEAD e6f9a1a (Code 3a2db3a, Release 1.1.55),
+Arbeitsbaum vor und nach dem Build sauber.
+
+Aenderung nur fuer diesen Build (nicht committet):
+  Config/DefaultGame.ini: ProjectVersion=1.1.55 -> ProjectVersion=1.1.54
+  danach zurueckgesetzt mit: git checkout -- Config/DefaultGame.ini
+
+Grund:
+  UE5 berechnet die Netzwerkversion (FNetworkVersion::GetLocalNetworkVersion)
+  als CRC32 aus Projektname + ProjectVersion + NetCL + Network-Custom-Versions.
+  Die Telefon-APK 1.1.54 hat ProjectVersion=1.1.54; ein Windows-Build mit
+  ProjectVersion=1.1.55 wird beim Handshake abgelehnt, bevor
+  PostLogin/PLAYER JOIN auf dem Host passiert.
+
+Buildbefehl:
+  PYTHONUTF8=1 py -3 Tools/release_build.py --version 1.1.55 --step buildcookrun \
+    --dist C:/WS2-WinShip-phone154 --ue-root D:/Epic-Unreal/UE_5.9
+  (BuildCookRun: WiesbadenSurvivors2 Win64 Shipping, -cook -build -stage -pak -archive)
+
+Ergebnis:
+  BUILD SUCCESSFUL, AutomationTool ExitCode=0 (Success)
+  BuildCookRun time: 147.53 s
+  Cook command time: 34.61 s
+  Stage command time: 4.90 s
+  PASS  buildcookrun  (exit 0, 1 attempt(s), waited 0s)
+  PASS  archive  (C:\WS2-WinShip-phone154\Release-1.1.55\Windows\WiesbadenSurvivors2.exe)
+  RELEASE_BUILD_OK  steps=1 attempts=1 waited=0s
+  BUILD_EXIT=0
+Log: Build/release_buildcookrun_phone154.log (gitignoriert; Kopie als
+  release_buildcookrun_phone154.log im Belegordner)
+
+Ablage:
+  Gebaut nach C:/WS2-WinShip-phone154/Release-1.1.55/Windows, danach
+  verschoben nach Dist/Release-1.1.55-phone154/Windows (Dist ist gitignoriert).
+  Dist/Release-1.1.55 (Veroeffentlichung 1.1.55) blieb unveraendert.
+
+Dateien und Hashes:
+  Dist/Release-1.1.55-phone154/Windows/WiesbadenSurvivors2.exe
+    174.592 Bytes
+    SHA-256 57740a59f2bc9abda2102ab305dcfa9121192565ba773d8e660ee86760f86a37
+    (Launcher, identisch mit dem 1.1.55-Release)
+  Dist/Release-1.1.55-phone154/Windows/WiesbadenSurvivors2/Binaries/Win64/WiesbadenSurvivors2-Win64-Shipping.exe
+    188.887.552 Bytes
+    SHA-256 771135f4a0db4bb416499b4f64f6539d6eab007d0fcc4458f74028efeae20230
+
+Vergleich (unveraendert):
+  Dist/Release-1.1.55/Windows/WiesbadenSurvivors2/Binaries/Win64/WiesbadenSurvivors2-Win64-Shipping.exe
+    188.888.576 Bytes
+    SHA-256 c35c946a5071a8ecf25f8f9d0361f7e437db3900cae59de618faa5cbd95883b2
+    (ProjectVersion=1.1.55, vorgesehen fuer Android-APK 1.1.55 / Code 72)
+  C:/WS2-Android-1.1.54-layoutfix-20261222/WiesbadenSurvivors2-Android-arm64.apk
+    262.242.935 Bytes
+    SHA-256 59a5e33fcf859c13de1557a142bae7e08b9812510581b738040768c27bd6da2d
+    (auf dem Poco F7 Pro installiert: Version 1.1.54, versionCode 71)

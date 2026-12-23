@@ -266,12 +266,21 @@ dem Gerät erledigt und belegt:
   00:04). Belege:
   [`muzzleproof-20261222/INDEX.md`](muzzleproof-20261222/INDEX.md),
   [`layoutfix-20261222/INDEX.md`](layoutfix-20261222/INDEX.md).
+- **LAN-Koop mit Windows-Shipping (23. Dezember 2026):** Der Windows-Shipping-
+  Build aus dem Branch-Stand (Code 1.1.55, Projektversion 1.1.54) lief mit dem
+  installierten APK 1.1.54 als Gast am Telefon-Host durch Wellen 1 und 2 samt
+  Shops (01:53–01:58); Guest-Trace, Host-Trace, Screenshots (Telefon; Gast:
+  Shop und Welle 2), Build-Hashes und Endstand in
+  [`coop-20261223/INDEX.md`](coop-20261223/INDEX.md).
 
 Gerätegebunden weiter offen:
 
 - **In-App-Update auf dem Telefon:** Update-Hinweis, WLAN-Download,
   Speicherprüfung, Fortsetzen und Systemdialog sind nicht durchlaufen; belegt
   ist nur die `adb`-Installation 1.1.53 → Branch-1.1.54.
+  Das Telefon läuft weiter auf 1.1.54; der Windows-Kompatibilitätsbuild
+  `Dist/Release-1.1.55-phone154/Windows/` passt zu dieser APK, der normale
+  Release-Build 1.1.55 zur Android-APK 1.1.55 (Code 72).
 
 Nicht gerätegebunden, weiter offen:
 

@@ -1,0 +1,163 @@
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] POSTLOGIN WS2PlayerController_2147482390 local=1 worldReady=0 players=0
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TRACE HEADER package=../../../WiesbadenSurvivors2/ exe=D:\WS2-FamilyFriendsBeta-1.1.23\Dist\Release-1.1.55\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] NETVERIFY TRACE START
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TRACE PC pid=31980 auth=1 netmode=0 netverify=0 window=10.5 pawn=none
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] LAN INVITE offer code=3G58-05CH-WR86 address=192.168.1.89:7777
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=1.1.55 heroes=19 arenas=1 address=192.168.1.157
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] LAN JOIN target=192.168.1.157:7777 hero=david
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ARENA MOOD arena=kurpark label=Brunnennebel motif=pollen motes=36 haze=1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ARENA AMBIENCE arena=kurpark wind=2 fountains=2 spray=72 ripples=6 clouds=3
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] KURPARK COURTYARD style=authored ground=1 blocks=13 digest=eaf66ec8 fence=20 pavilions=2 planters=1 fountains=2 lamps=8
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=runner variant=authored mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral atlas=/Game/Art/VAT/SM_RunnerFeral_VAT.SM_RunnerFeral_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.860 radius=11.0 vertexColors=1668 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=swarm variant=authored mesh=/Game/Art/Enemies/Slice/SM_SwarmBrood.SM_SwarmBrood atlas=/Game/Art/VAT/SM_SwarmBrood_VAT.SM_SwarmBrood_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.677 radius=8.0 vertexColors=1549 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=walker variant=authored mesh=/Game/Art/Enemies/Slice/SM_WalkerWeathered.SM_WalkerWeathered atlas=/Game/Art/VAT/SM_WalkerWeathered_VAT.SM_WalkerWeathered_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=24 scale=0.583 radius=14.0 vertexColors=1719 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] INVASION SAUCER mesh=SM_InvaderSaucer
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=shooter variant=legacy mesh=/Game/Art/Invasion/SM_InvaderSaucer.SM_InvaderSaucer atlas=None material=/Game/Art/M_WS2VAT.M_WS2VAT frames=0 scale=0.591 radius=12.0 vertexColors=0 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=spitter variant=authored mesh=/Game/Art/Enemies/Slice/SM_SpitterReservoir.SM_SpitterReservoir atlas=/Game/Art/VAT/SM_SpitterReservoir_VAT.SM_SpitterReservoir_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.638 radius=13.0 vertexColors=2092 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TANK VISUAL variant=armored forcedLegacy=0 mesh=/Game/Art/Enemies/Slice/SM_TankFieldArmor.SM_TankFieldArmor atlas=/Game/Art/VAT/SM_TankFieldArmor_VAT.SM_TankFieldArmor_VAT frames=24 tankFrame=-1 scale=1.276
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TANK PAINT mode=field material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT vertexColors=676
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=healer variant=authored mesh=/Game/Art/Enemies/Slice/SM_HealerMedic.SM_HealerMedic atlas=/Game/Art/VAT/SM_HealerMedic_VAT.SM_HealerMedic_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.864 radius=13.0 vertexColors=1794 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=mortar variant=authored mesh=/Game/Art/Enemies/Slice/SM_EnemyMortar.SM_EnemyMortar atlas=/Game/Art/VAT/SM_EnemyMortar_VAT.SM_EnemyMortar_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.725 radius=16.0 vertexColors=1458 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] SENTINEL SHELL mesh=/Game/Art/Enemies/SM_SentinelShell.SM_SentinelShell slots=3 scale=0.576 visualR=26.86
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] PLAYER JOIN slot=0 name=WS2PlayerController_2147482390 hero=david pawn=WS2PlayerPawn_2147482100 players=1 mod=0
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] LAN WAITING LOBBY role=client
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] PRUNE player pawns 1 -> 0
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] LOGOUT WS2PlayerController_2147482390 pawn=0 players=0
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] POSTLOGIN WS2PlayerController_2147481970 local=1 worldReady=0 players=0
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TRACE HEADER package=../../../WiesbadenSurvivors2/ exe=D:\WS2-FamilyFriendsBeta-1.1.23\Dist\Release-1.1.55\Windows\WiesbadenSurvivors2\Binaries\Win64\WiesbadenSurvivors2-Win64-Shipping.exe
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] NETVERIFY TRACE START
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TRACE PC pid=31980 auth=1 netmode=0 netverify=0 window=10.5 pawn=none
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] LAN INVITE offer code=3G58-05CH-WR86 address=192.168.1.89:7777
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] LOBBY MENU shown mode=solo buttons=SOLO,LAN_HOST,LAN_DISCOVER,IP_JOIN version=1.1.55 heroes=19 arenas=1 address=192.168.1.157
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ARENA MOOD arena=kurpark label=Brunnennebel motif=pollen motes=36 haze=1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ARENA AMBIENCE arena=kurpark wind=2 fountains=2 spray=72 ripples=6 clouds=3
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] KURPARK COURTYARD style=authored ground=1 blocks=13 digest=eaf66ec8 fence=20 pavilions=2 planters=1 fountains=2 lamps=8
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=runner variant=authored mesh=/Game/Art/Enemies/Slice/SM_RunnerFeral.SM_RunnerFeral atlas=/Game/Art/VAT/SM_RunnerFeral_VAT.SM_RunnerFeral_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.860 radius=11.0 vertexColors=1668 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=swarm variant=authored mesh=/Game/Art/Enemies/Slice/SM_SwarmBrood.SM_SwarmBrood atlas=/Game/Art/VAT/SM_SwarmBrood_VAT.SM_SwarmBrood_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.677 radius=8.0 vertexColors=1549 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=walker variant=authored mesh=/Game/Art/Enemies/Slice/SM_WalkerWeathered.SM_WalkerWeathered atlas=/Game/Art/VAT/SM_WalkerWeathered_VAT.SM_WalkerWeathered_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=24 scale=0.583 radius=14.0 vertexColors=1719 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] INVASION SAUCER mesh=SM_InvaderSaucer
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=shooter variant=legacy mesh=/Game/Art/Invasion/SM_InvaderSaucer.SM_InvaderSaucer atlas=None material=/Game/Art/M_WS2VAT.M_WS2VAT frames=0 scale=0.591 radius=12.0 vertexColors=0 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=spitter variant=authored mesh=/Game/Art/Enemies/Slice/SM_SpitterReservoir.SM_SpitterReservoir atlas=/Game/Art/VAT/SM_SpitterReservoir_VAT.SM_SpitterReservoir_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.638 radius=13.0 vertexColors=2092 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TANK VISUAL variant=armored forcedLegacy=0 mesh=/Game/Art/Enemies/Slice/SM_TankFieldArmor.SM_TankFieldArmor atlas=/Game/Art/VAT/SM_TankFieldArmor_VAT.SM_TankFieldArmor_VAT frames=24 tankFrame=-1 scale=1.276
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] TANK PAINT mode=field material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT vertexColors=676
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=healer variant=authored mesh=/Game/Art/Enemies/Slice/SM_HealerMedic.SM_HealerMedic atlas=/Game/Art/VAT/SM_HealerMedic_VAT.SM_HealerMedic_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.864 radius=13.0 vertexColors=1794 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] ENEMY VARIANT id=mortar variant=authored mesh=/Game/Art/Enemies/Slice/SM_EnemyMortar.SM_EnemyMortar atlas=/Game/Art/VAT/SM_EnemyMortar_VAT.SM_EnemyMortar_VAT material=/Game/Art/M_WS2CrowdVAT.M_WS2CrowdVAT frames=20 scale=0.725 radius=16.0 vertexColors=1458 fixedFrame=-1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] SENTINEL SHELL mesh=/Game/Art/Enemies/SM_SentinelShell.SM_SentinelShell slots=3 scale=0.576 visualR=26.86
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] HERO VISUAL hero=david mesh=SM_David static=1 height=126.0 scale=0.741 material=M_CharacterPBR
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] PLAYER JOIN slot=0 name=WS2PlayerController_2147481970 hero=david pawn=WS2PlayerPawn_2147481694 players=1 mod=0
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] WAVE CLOCK mode=hidden seconds=0.00 wave=1 bossPhase=0 timed=0 boss=0 directorTimed=1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] HERO PREVIEW LIGHTING weaponChannel=1
+[2026-12-23 01:38:06 pid=31980 pkg=../../../WiesbadenSurvivors2/] HERO PREVIEW hero=leonidas mesh=/Game/Art/Invasion/Meshy/Leonidas/SK_Leonidas.SK_Leonidas weapon=/Game/Art/Weapons/Starter/SM_WS2Starter_loeschwasser.SM_WS2Starter_loeschwasser grip=RightHand visible=1 material=/Game/Art/Invasion/Meshy/Leonidas/M_CharacterPBR.M_CharacterPBR forwardYaw=102.7
+[2026-12-23 01:38:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:38:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:39:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:40:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:41:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:42:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:43:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:44:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:45:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:24 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:29 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:34 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:39 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:44 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:49 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:54 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:46:59 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:47:04 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:47:09 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:47:14 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%
+[2026-12-23 01:47:19 pid=31980 pkg=../../../WiesbadenSurvivors2/] WS2 GUNPLAY lead=1 pierceAim=1 shots=0 hits=0 kills=0 wallHits=0 misses=0 expired=0 hitsPerFire=0.00 missRate=0.0%

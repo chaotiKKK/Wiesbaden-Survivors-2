@@ -1,3 +1,63 @@
+## Nachtrag 23. Dezember 2026: Windows-Shipping fuer Telefon-APK 1.1.54 gebaut und LAN-Koop geprueft
+
+Der Windows-Shipping-Build wurde aus dem aktuellen Branch-Stand (HEAD `e6f9a1a`,
+Code `3a2db3a`, Release 1.1.55) mit **Projektversion 1.1.54** neu gebaut, damit
+seine UE-Netzwerkversion zur installierten Telefon-APK 1.1.54 (Code 71) passt:
+`Dist/Release-1.1.55-phone154/Windows/` (gitignoriert; Launcher 174.592 Bytes,
+SHA-256 `57740a59…6a37`; Shipping-EXE 188.887.552 Bytes, SHA-256
+`771135f4…0230`; BuildCookRun `PASS`, 147,53 s, `BUILD SUCCESSFUL`, Exit 0,
+Log `Build/release_buildcookrun_phone154.log`, Kopie im Belegordner).
+Einzige Aenderung am Arbeitsbaum war temporaer `ProjectVersion=1.1.54` in
+`Config/DefaultGame.ini`;
+danach zurueckgesetzt, Arbeitsbaum sauber. `Dist/Release-1.1.55`
+(Projektversion 1.1.55, fuer Android-APK 1.1.55) und die Release-Assets blieben
+unveraendert.
+
+Ursache der Unvertraeglichkeit: `FNetworkVersion::GetLocalNetworkVersion`
+bezieht `ProjectVersion` in die CRC32-Netzwerkversion ein. Der normale
+Shipping-Build 1.1.55 (Projektversion 1.1.55) wird vom Telefon-Host 1.1.54
+schon beim Handshake abgelehnt (Gast-Trace: `LAN JOIN`, lokaler
+`arena=kurpark`-Zwischenstand, sofort `PRUNE 1 -> 0`/`LOGOUT`, Host ohne
+`PLAYER JOIN`; Versuche 01:35 und 01:38). Mit Projektversion 1.1.54 trat ein
+Editor-`-game`-Gast bei (`PLAYER JOIN slot=1 ... players=2` 01:48:20, Gast in
+`arena=neroberg`); die Replikationsklassen des Branch-Stands passen also zur
+APK 1.1.54.
+
+Koop-Test am 23. Dezember 2026 mit dem Poco F7 Pro (`f030379a`, APK 1.1.54/71,
+`192.168.1.157`) als Host (Leonidas; temporaere `UECommandLine.txt`:
+`-ws2trace=/data/data/de.wiesbadensurvivors.ws2/files/WS2CoopTrace.log
+-ws2invuln=1`, PID 20827) und dem Kompatibilitaets-Shipping-Gast (David,
+PID 3168, `-ws2join=192.168.1.157 -ws2hero=david -windowed -ResX=1280
+-ResY=720 -UserDir=... -ws2trace=...`):
+
+- 01:34:29 `LAN HOST bind=0.0.0.0:7777 local=192.168.1.157:7777 arena=neroberg`,
+  `LAN WAITING LOBBY role=host`; 01:53:17 Host `PLAYER JOIN slot=2 ...
+  hero=david ... players=2`, Gast `ARENA MOOD arena=neroberg` und
+  `LAN WAITING LOBBY role=client`; kein `PRUNE`/`LOGOUT` in der Sitzung.
+- 01:55:27 `RUN START players=2 full=1 arena=neroberg hero=Leonidas
+  run=930A384876314324AB2DA24138F75171 serial=1`; Welle 1 bis 01:55:47, Shop 1
+  (`materials=55`), Vorschau `WELLE 2 · PANZER · ELITEALARM`.
+- 01:56:47 Host bereit, 01:57:04 Gast bereit (`SHOP player ready wave=1
+  revision=1/2`), 01:57:06 `WAVE START RESUME run=1 wave=2`; Welle 2 mit
+  `WAVE REPORT wave=2 players=2 text=KAMPFBERICHT  ·  Welle 2`, Shop 2
+  (`SHOP intermission wave=2 revision=3 materials=58`) und Vorschau
+  `WELLE 3 · FERNKAMPF` 01:57:31. Gespeicherte Screenshots: Telefon (Lobby-
+  Buttons, Welle 1 mit David 80/110 LP, Shop, Welle 2, Titel) und Gast (Shop
+  nach Welle 1, Welle 2 mit Leonidas 110/119 LP); ein Gast-Blick auf Welle 1
+  wurde nur live gesehen, nicht gespeichert.
+- 01:59:05 Gast beendet; Telefon-App `force-stop`, `UECommandLine.txt` und
+  `WS2CoopTrace.log` entfernt; Kaltstart 01:59:26 (PID 25081) nur mit
+  APK-Kommandozeile, Titel `Version 1.1.54` bei 100 % ohne Hochkontrast; alle
+  10 Spielstaende vor/nach bytegleich; `Saved/WS2/` nur `LastCrash.txt`,
+  `Perf.json`, `SessionState.txt`.
+
+Belege, Hashes, Trace-Auszuege und Dateiliste:
+`Docs/evidence/phone-abnahme-20261221/coop-20261223/INDEX.md` und
+`.../build_compat.txt`. Geraetegebunden offen bleibt das In-App-Update auf
+1.1.55 (Telefon weiter auf 1.1.54; nach dem Update passt der normale
+Release-Build 1.1.55); nicht geraetegebunden offen: BINKA 40, Empfaenger-Flash,
+menschliche Testrunde.
+
 ## Nachtrag 23. Dezember 2026: MuzzleProof `fused-held` nachgeholt, zweiter Reset und Kaltstart
 
 Mit dem installierten Layout-Fix-APK (262.242.935 Bytes, SHA-256
