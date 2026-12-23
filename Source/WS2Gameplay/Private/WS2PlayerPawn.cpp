@@ -351,6 +351,13 @@ EWS2WeaponPurchaseBlock AWS2PlayerPawn::GetWeaponPurchaseBlock(const FString& We
 		if (Slot && Slot->GetFusionDonors().ContainsByPredicate([&WeaponId](const FWS2FusionIngredient& Part) { return Part.Id == WeaponId; }))
 			return EWS2WeaponPurchaseBlock::AlreadyEquipped;
 	}
+	// A base of a fusion is consumed by that fusion once its slot carries
+	// donors; buying or upgrading the base again would duplicate it.
+	for (const UWS2WeaponComponent* Slot : Weapons)
+	{
+		if (Slot && Slot->GetWeaponId() == WeaponId && !Slot->GetFusionDonors().IsEmpty())
+			return EWS2WeaponPurchaseBlock::AlreadyEquipped;
+	}
 	const int32 OwnedTier = GetOwnedWeaponTier(WeaponId);
 	if (OwnedTier != INDEX_NONE)
 	{

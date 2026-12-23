@@ -14,6 +14,14 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.61"),
+			{
+				TEXT("Fusion: Eine Basis, deren Waffe bereits in eine Fusion aufgenommen wurde, kann nicht mehr gekauft oder aufgewertet werden."),
+				TEXT("Die Fusion und Waffelleveln bleiben sonst unverändert; bestehende Tests und Guards bleiben gruen."),
+				TEXT("Android: Versionscode 78; das Update von 1.1.60 ist auf Windows als Delta verfuegbar."),
+			}
+		},
+		{
 			TEXT("1.1.60"),
 			{
 				TEXT("Performance: Fruehe Wellen spawnen weniger Gegner gleichzeitig (Alive-Cap 320 -> 224), damit die Uebersicht und die Bildrate bei dichten Wellen besser bleiben."),
