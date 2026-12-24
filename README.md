@@ -2,9 +2,9 @@
 
 # Wiesbaden Survivors 2 · Geburtstagsedition
 
-**Aktuelle veröffentlichte Downloads 1.1.65:** **[Windows x64 1.1.65 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.65/WiesbadenSurvivors2-1.1.65-Windows-x64.zip)** · **[Android ARM64 1.1.65 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.65/WiesbadenSurvivors2-1.1.65-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.65](Docs/Release/v1.1.65/NOTIZEN.md)
+**Aktuelle Downloads 1.1.67:** **[Windows x64 1.1.67 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.67/WiesbadenSurvivors2-1.1.67-Windows-x64.zip)** · **[Android ARM64 1.1.67 herunterladen](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/download/v1.1.67/WiesbadenSurvivors2-1.1.67-Android-arm64.apk)** · [Deutsche Release-Notizen 1.1.67](Docs/Release/v1.1.67/NOTIZEN.md)
 
-**Stand 1.1.67 (lokal gebaut, Veröffentlichung ausstehend):** HUD und Kamera sind aufgeräumt, Fusionen zeigen ihre Gewinne, die Kamera folgt fest im Brotato-Stil, und Ö heißt jetzt Denise McKay. Version 1.1.67, Android-Versionscode 84. Der lokale Release-Lauf bestand mit Shipping, Editor, BuildCookRun, Windows-ZIP (427.223.955 Bytes), Android-APK (232.580.099 Bytes), Delta 1.1.65 → 1.1.67 (102.635.835 Bytes) und Update-Simulation (30 Einträge, kein neuer Download nach Neustart); veröffentlicht ist weiterhin 1.1.65. Die Release-Notizen stehen in [Docs/Release/v1.1.67/NOTIZEN.md](Docs/Release/v1.1.67/NOTIZEN.md).
+**Release 1.1.67 (24. Dezember 2026):** HUD und Kamera sind aufgeräumt, Fusionen zeigen ihre Gewinne, die Kamera folgt fest im Brotato-Stil, und Ö heißt jetzt Denise McKay. Version 1.1.67, Android-Versionscode 84. Der Release-Lauf bestand mit Shipping, Editor, BuildCookRun, Windows-ZIP (427.223.955 Bytes), Android-APK (232.580.099 Bytes), Delta 1.1.65 → 1.1.67 (102.635.835 Bytes) und Update-Simulation (30 Einträge, kein neuer Download nach Neustart). Die Release-Notizen stehen in [Docs/Release/v1.1.67/NOTIZEN.md](Docs/Release/v1.1.67/NOTIZEN.md).
 
 Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia, Sebastian und das Wiesbadener Team verteidigen sieben Schauplätze. Spiele allein, im LAN oder online per Direkt-IP, überlebe 20 Wellen und rüste dich in den Pausen aus. Die Geburtstagsedition ist **Sylvia Majewski alias SAM84** gewidmet. Der Quellstand baut mit **Unreal Engine 5.9.0**.
 
@@ -24,11 +24,11 @@ Fliegende Untertassen greifen Wiesbaden an. Leonidas, Sylvia, Sebastian und das 
 
 ### Shop
 
-![Shop mit Waffenangebot, Fusion und Händler](Docs/screenshots/shop.jpg)
+![Shop mit einem einzigen Wellenauftrag „Ohne Treffer“ (kein leerer zweiter Knopf), Waffenangebot und Händler](Docs/screenshots/shop.jpg)
 
 ### Bosskampf mit Sebbos Rogue-KI
 
-Die folgende Aufnahme entstand mit dem Proof-Orbit `-ws2sebboorbit`: Die Kamera umkreist den Boss **Sebbos Rogue-KI** in der Neroberg-Arena einmal um 360 Grad. Die zehn Einzelbilder zeigen alle Seiten, damit Umriss, Magenta-Gitter und die rosa Spitzen klar zu erkennen sind. Der Orbit ist nur für Aufnahmen aktiv und im normalen Spiel nie eingeschaltet.
+Die folgende Aufnahme entstand mit dem Proof-Orbit `-ws2sebboorbit`: Die Kamera umkreist den Boss **Sebbos Rogue-KI** in der Neroberg-Arena einmal um 360 Grad. Die zehn Einzelbilder zeigen alle Seiten, damit Umriss, Magenta-Gitter und die rosa Spitzen klar zu erkennen sind. Auf jedem Bild trägt der Held Name und Lebensleiste über dem Kopf. Der Orbit ist nur für Aufnahmen aktiv und im normalen Spiel nie eingeschaltet.
 
 | | | |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ Weitere Einzelbilder: [Orbit 09](Docs/screenshots/sebbo_orbit_09.jpg). Alle Aufn
 - **Nichtbosse markieren ihre Angriffe nicht mehr auf dem Boden.** Bossangriffe und Spawn-Warnungen bleiben.
 - **Lauf- und Idle-Bewegung für statische Helden** (David) in Arena und Vorschau.
 - **Ö heißt jetzt Denise McKay**, farbige Air-Force-Technikerin; ihre Waffen heißen „Denises Signature".
-- **Version:** 1.1.67, Android-Versionscode 84; das Windows-Delta 1.1.65 → 1.1.67 ist 102.635.835 Bytes groß. Veröffentlicht ist weiterhin 1.1.65.
+- **Version:** 1.1.67, Android-Versionscode 84; das Windows-Delta 1.1.65 → 1.1.67 ist 102.635.835 Bytes groß.
 
 ## Wertvollste nächste Verbesserungen (nach Nutzen sortiert)
 
@@ -108,7 +108,7 @@ Im Titelmenü öffnet **EINZELSPIELER** die Figur- und Arenaauswahl. **MEHRSPIEL
 
 ## Lokale Paketprüfsummen
 
-Stand der lokal gebauten `Dist`-Pakete (1.1.67, nicht veröffentlicht). Delta 1.1.65 → 1.1.67: 102.635.835 Bytes (`WiesbadenSurvivors2-1.1.65-to-1.1.67-Windows-x64-delta.zip`).
+Stand der veröffentlichten `Dist`-Pakete (1.1.67). Delta 1.1.65 → 1.1.67: 102.635.835 Bytes (`WiesbadenSurvivors2-1.1.65-to-1.1.67-Windows-x64-delta.zip`).
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text

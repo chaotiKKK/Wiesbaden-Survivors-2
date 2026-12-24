@@ -15,9 +15,8 @@ Android-Versionscode 84.
 - Über dem Kopf des Spielers steht eine Lebensleiste wie in World of Warcraft
   mit Name darüber und Prozentwert im Balken; im Kampf und im Koop sichtbar.
 - Bei der Waffe oben links stehen die Gewinne einer Fusion (Schaden,
-  Schaden, Element-Effekt, Brand, Verlangsamung, Betäubung und
-  Rüstungsdurchschlag) als eigene Zeile mit Umbruch; derselbe Text erscheint
-  im Fusionstext.
+  Element-Effekt, Brand, Verlangsamung, Betäubung und Rüstungsdurchschlag)
+  als eigene Zeile mit Umbruch; derselbe Text erscheint im Fusionstext.
 - Der gelbe Flowkreis um den Spieler ist entfernt; Flow-Anzeige und Mechanik
   bleiben.
 - Der leere zweite Auftragsknopf ist entfernt; es gibt nur noch „Ohne
@@ -65,8 +64,7 @@ Android-Versionscode 84.
 - README-Aufnahmen mit den Proof-Modi `-ws2proof=readme` (Entwickler, Titel,
   Charakterauswahl), `-ws2proof=readmeboss -ws2sebboorbit` (zehn Orbitbilder um
   Sebbos Rogue-KI) und `-ws2shopproof=1` (Shop) in `Docs/screenshots/`.
-- Offen: ARM64-Gerätecheck auf dem Poco F7 Pro (kein ADB-Gerät verbunden),
-  Veröffentlichung/Tag v1.1.67.
+- Offen: ARM64-Gerätecheck auf dem Poco F7 Pro (kein ADB-Gerät verbunden).
 
 ### Nachprüfung (Nachbesserungen aus dem Audit)
 
