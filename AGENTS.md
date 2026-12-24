@@ -63,8 +63,13 @@ rehearsed locally on 24 December 2026 with `Tools/release_all.py --version 1.1.6
 Android, Windows package, delta 1.1.63 -> 1.1.64 and update simulation all
 PASS; 224/224 automation tests, 443 Python tests OK, 2 environment skips;
 APK 230,021,319 bytes). The Poco F7 Pro (`f030379a`) device check ended with
-`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.64 (81). Tag `v1.1.64`. Local `Dist`
-holds the 1.1.64 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.64. See
+`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.64 (81). Tag `v1.1.64` points at
+`8e8e091bab994a15d48cc42056b3eda638517efa`; the release was published on 24 December 2026
+(14:37:41 CET, `publishedAt=2026-12-24T13:37:41Z`) as public `latest` with nine
+assets (`RELEASE_ALL_OK  v1.1.64 verified and public (9 assets)`,
+`--verify-only`: `RELEASE_ALL_OK  verified published release v1.1.64`).
+Local `Dist` holds the 1.1.64 packages, so the `DIST_ARTIFACTS` blocks
+describe 1.1.64. See
 `Docs/Release/v1.1.64/NOTIZEN.md`, `Docs/Release-1.1.64.md`,
 `Build/release_all_1.1.64_local.log`, `Build/automation_groxs.log`,
 `Build/unittest_groxs.log` and `Build/android_1.1.64_device/check.log` for

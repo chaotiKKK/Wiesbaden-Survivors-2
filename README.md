@@ -69,7 +69,7 @@ Diese Beschreibung gilt für das Basisspiel: Im Titelmenü öffnet **EINZELSPIEL
 
 `LAN_Setup.ps1` liegt im entpackten ZIP. Der Helfer richtet die Regel für den tatsächlichen Spielpfad und das lokale Subnetz mit Administratorrechten ein. Mit `LAN_Setup.ps1 -CheckOnly` lässt sich die Konfiguration überprüfen. Wer in denselben Ordner aktualisiert und denselben Pfad zur Spiel-EXE beibehält, kann die vorhandene Regel weiterverwenden.
 
-### Release 1.1.64 (Windows und Android)
+### Release 1.1.64 (Windows und Android, veröffentlicht)
 
 1.1.64 bündelt den Weihnachtsdurchgang und den GROXS-Umbau. T.Boehmer heißt
 jetzt **GROXS**, trägt ein gelbes T-Shirt mit großem RAM-Aufdruck und eine
@@ -94,7 +94,13 @@ mit `ANDROID_ARM64_ACCEPTANCE_OK` (Version 1.1.64/81, Belege
 als GROXS im Kurpark endete mit Sieg in Welle 20 (894 Kills, 4210 Schüsse,
 7760 Treffer) und 77 `ARENA SIGHTLINE`-Zeilen. Der Publish-Lauf
 (`Build/release_all_1.1.64_publish.log`) veröffentlichte 1.1.64 über den
-Draft-first-Pfad; Tag `v1.1.64`. [GitHub-Release 1.1.64](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.64).
+Draft-first-Pfad am 24. Dezember 2026 um 14:37:41 CET
+(`publishedAt=2026-12-24T13:37:41Z`) als öffentliches Release `latest` mit neun Assets
+veröffentlicht; Tag `v1.1.64` zeigt auf Commit `8e8e091bab994a15d48cc42056b3eda638517efa`. Der Publish-Lauf
+(`Build/release_all_1.1.64_publish.log`) endete mit `RELEASE_ALL_OK  v1.1.64
+verified and public (9 assets)`, `--verify-only`
+(`Build/release_all_1.1.64_verify.log`) mit `RELEASE_ALL_OK  verified published
+release v1.1.64`. [GitHub-Release 1.1.64](https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.64).
 
 | Asset | Bytes | SHA-256 |
 | --- | ---: | --- |

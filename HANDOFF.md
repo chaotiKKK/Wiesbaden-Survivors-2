@@ -7624,7 +7624,13 @@ unverändert nur für `-r2`/`-r4`.
   und kein durchgespielter In-App-Update-Weg 1.1.63 → 1.1.64. Öffentlicher
   Relay-Server, LAN-Prüfung mit zwei echten Geräten und hörbare Abnahme bleiben
   offen; Runner `WS2-HP-UE59` ist offline.
-- **Veröffentlichung:** Tag `v1.1.64`; Publish über den Draft-first-Pfad von
-  `Tools/release_all.py` (Log `Build/release_all_1.1.64_publish.log`),
-  anschließend `--verify-only` (`Build/release_all_1.1.64_verify.log`). Commit-
-  Hash, Veröffentlichungszeit und URL werden nach dem Publish hier ergänzt.
+- **Veröffentlichung:** Commit `8e8e091bab994a15d48cc42056b3eda638517efa`, Tag `v1.1.64`; Publish über den
+  Draft-first-Pfad von `Tools/release_all.py` am 24. Dezember 2026 um 14:37:41
+  CET (`publishedAt=2026-12-24T13:37:41Z`) als öffentliches Release `latest` mit neun
+  Assets. Publish-Log `Build/release_all_1.1.64_publish.log` endet mit
+  `RELEASE_ALL_OK  v1.1.64 verified and public (9 assets)`; `--verify-only`
+  (`Build/release_all_1.1.64_verify.log`) endet mit
+  `RELEASE_ALL_OK  verified published release v1.1.64`. URL:
+  <https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.64>.
+  Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
+  `WS2-HP-UE59` in `queued`, weil der Runner offline ist.

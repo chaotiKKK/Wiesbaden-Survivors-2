@@ -168,9 +168,20 @@ der Veröffentlichungs-Schritt aus denselben Digests.
 
 ## Veröffentlichung
 
-1.1.64 wird über den lokalen Draft-first-Pfad von `Tools/release_all.py` auf
-GitHub veröffentlicht; Tag `v1.1.64`. Publish-Log, `--verify-only` und die
-öffentliche URL werden nach der Veröffentlichung in `HANDOFF.md` festgehalten.
+1.1.64 wurde über den lokalen Draft-first-Pfad von `Tools/release_all.py` auf
+GitHub veröffentlicht: am 24. Dezember 2026 um 14:37:41 CET
+(`publishedAt=2026-12-24T13:37:41Z`) als öffentliches Release `latest` mit neun Assets.
+Tag `v1.1.64` zeigt auf den Release-Commit
+`8e8e091bab994a15d48cc42056b3eda638517efa`. Der Publish-Lauf
+(`Build/release_all_1.1.64_publish.log`) prüfte alle neun Assets, die
+APK-v2-Signatur, den anonymen QR-Download, `SHA256SUMS.txt` und
+`releases/latest = v1.1.64` und endete mit Exit 0 und
+`RELEASE_ALL_OK  v1.1.64 verified and public (9 assets)`. Der anschließende
+Lauf `--verify-only` endete mit Exit 0 und
+`RELEASE_ALL_OK  verified published release v1.1.64`
+(`Build/release_all_1.1.64_verify.log`). URL: <https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.64>.
+Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
+`WS2-HP-UE59` in `queued`, weil der Runner offline ist.
 
 ## Offene Punkte
 
