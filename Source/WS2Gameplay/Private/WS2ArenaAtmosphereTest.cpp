@@ -2,7 +2,9 @@
 
 #include "Misc/AutomationTest.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/DemoNetDriver.h"
 #include "Engine/NetDriver.h"
 #include "Net/UnrealNetwork.h"
@@ -75,6 +77,26 @@ struct FWS2ArenaAtmosphereTestAccess
 		}
 	}
 	static void BuildVisual(AWS2PlayerPawn& Pawn) { Pawn.BuildVisual(); }
+	static void RememberVisibilityOccluder(AWS2Arena& Arena, UStaticMeshComponent& Mesh, int32 BlockIndex)
+	{
+		Arena.RememberVisibilityOccluder(Mesh, BlockIndex);
+	}
+	static int32 VisibilityOccluderCount(AWS2Arena& Arena) { return Arena.VisibilityOccluders.Num(); }
+	static void ApplyVisibilityOccluders(AWS2Arena& Arena, const FVector& View, TConstArrayView<FBox> Subjects, float DeltaSeconds)
+	{
+		Arena.ApplyVisibilityOccluders(View, Subjects, true, DeltaSeconds);
+	}
+	static void ClearOccluderHold(AWS2Arena& Arena)
+	{
+		for (AWS2Arena::FCityRoofSightline& Occluder : Arena.VisibilityOccluders)
+		{
+			Occluder.OpenUntil = 0.0;
+		}
+	}
+	static float OccluderOpen(AWS2Arena& Arena)
+	{
+		return Arena.VisibilityOccluders.IsEmpty() ? -1.f : Arena.VisibilityOccluders[0].Open;
+	}
 };
 
 namespace
@@ -278,7 +300,10 @@ bool FWSArenaAtmosphereCatalogTest::RunTest(const FString&)
 	if (IntroRpc)
 	{
 		TestTrue(TEXT("arena intro RPC is a reliable multicast"),
-			IntroRpc->HasMetaData(TEXT("NetMulticast")) || ((IntroRpc->FunctionFlags & FUNC_NetMulticast) != 0));
+#if WITH_EDITOR
+			IntroRpc->HasMetaData(TEXT("NetMulticast")) ||
+#endif
+			((IntroRpc->FunctionFlags & FUNC_NetMulticast) != 0));
 		TestTrue(TEXT("arena intro RPC is reliable"), (IntroRpc->FunctionFlags & FUNC_NetReliable) != 0);
 	}
 	FWS2RunState DefaultState;
@@ -566,6 +591,62 @@ bool FWSArenaAtmosphereRuntimeTest::RunTest(const FString&)
 					.Equals(ChosenAtTen[0].GetLocation(), 0.01));
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2ArenaOccluderRuntimeTest, "WS2.Arena.Sightlines.OccluderRuntime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2ArenaOccluderRuntimeTest::RunTest(const FString& Parameters)
+{
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!TestNotNull(TEXT("cube mesh loads"), Cube))
+	{
+		return false;
+	}
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("test world"), World))
+	{
+		return false;
+	}
+	FMoodWorldCleanup WorldCleanup{ World };
+	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
+	AWS2Arena* Arena = World->SpawnActor<AWS2Arena>();
+	if (!TestNotNull(TEXT("arena spawns"), Arena))
+	{
+		return false;
+	}
+	UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Arena);
+	Mesh->SetStaticMesh(Cube);
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetupAttachment(Arena->GetRootComponent());
+	Mesh->SetRelativeLocation(FVector(0.0, 0.0, 200.0));
+	Mesh->SetRelativeScale3D(FVector(2.0, 2.0, 4.0));
+	Mesh->RegisterComponent();
+	FWS2ArenaAtmosphereTestAccess::RememberVisibilityOccluder(*Arena, *Mesh, 7);
+	TestEqual(TEXT("tall runtime mesh registers as a visibility occluder"),
+		FWS2ArenaAtmosphereTestAccess::VisibilityOccluderCount(*Arena), 1);
+	const FBox Subject(FVector(-44.0, -44.0, 0.0), FVector(44.0, 44.0, 100.0));
+	const FVector View(0.0, 0.0, 1000.0);
+	TArray<FBox> Subjects;
+	Subjects.Add(Subject);
+	FWS2ArenaAtmosphereTestAccess::ApplyVisibilityOccluders(*Arena, View, Subjects, 0.08f);
+	TestTrue(TEXT("runtime occluder opens fully for a blocking sightline"),
+		FMath::IsNearlyEqual(FWS2ArenaAtmosphereTestAccess::OccluderOpen(*Arena), 1.f, 0.001f));
+	const double LoweredScaleZ = Mesh->GetRelativeScale3D().Z;
+	TestTrue(TEXT("runtime occluder mesh Z scale lowers from 4.0 to the cutaway height"),
+		LoweredScaleZ > 0.15 && LoweredScaleZ < 0.25);
+	FWS2ArenaAtmosphereTestAccess::ClearOccluderHold(*Arena);
+	TArray<FBox> SideSubjects;
+	SideSubjects.Add(FBox(FVector(956.0, -44.0, 0.0), FVector(1044.0, 44.0, 100.0)));
+	// The runtime clamps one update step to 0.10 s, so three steps close the 0.22 s restore.
+	FWS2ArenaAtmosphereTestAccess::ApplyVisibilityOccluders(*Arena, View, SideSubjects, 0.10f);
+	FWS2ArenaAtmosphereTestAccess::ApplyVisibilityOccluders(*Arena, View, SideSubjects, 0.10f);
+	FWS2ArenaAtmosphereTestAccess::ApplyVisibilityOccluders(*Arena, View, SideSubjects, 0.02f);
+	TestTrue(TEXT("runtime occluder closes again without a blocking sightline"),
+		FMath::IsNearlyZero(FWS2ArenaAtmosphereTestAccess::OccluderOpen(*Arena), 0.001f));
+	TestTrue(TEXT("runtime occluder mesh restores its full Z scale"),
+		FMath::IsNearlyEqual(Mesh->GetRelativeScale3D().Z, 4.0, 0.001));
 	return true;
 }
 #endif

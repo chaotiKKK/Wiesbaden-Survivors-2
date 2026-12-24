@@ -386,6 +386,10 @@ def akanusak_assets():
 
 ASSETS.make_directory(DEST)
 command = ue.SystemLibrary.get_command_line().lower()
+rig_filter = None
+for token in command.split():
+    if token.startswith("-ws2rig="):
+        rig_filter = token.split("=", 1)[1]
 supporting = "-ws2supportingrigs" in command
 meshy = "-ws2meshycast" in command
 saucer_palette = "-ws2saucerpalette" in command
@@ -413,7 +417,8 @@ elif meshy:
 elif supporting:
     roster = json.loads((ROOT / "Content/Data/characters.json").read_text(encoding="utf-8"))
     results = [import_model(f"SK_{row['id']}", True) for row in roster
-               if row["id"] not in {"leonidas", "sylvia", "sebbo", "marleen"}]
+               if row["id"] not in {"leonidas", "sylvia", "sebbo", "marleen"}
+               and (not rig_filter or row["id"] == rig_filter)]
 else:
     results = [import_model(f"SK_{name}", True) for name in ("Leonidas", "Sylvia", "Sebastian")]
     results.append(import_model("SM_InvaderSaucer", False))

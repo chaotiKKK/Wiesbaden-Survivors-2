@@ -174,6 +174,75 @@ EWS2WeaponStyle WS2WeaponVisual::StyleFor(const FString& Id, const FString& Kind
 	return EStyle::Brass;
 }
 
+bool WS2WeaponVisual::TryWeaponStyleFromName(const FString& StyleName, EWS2WeaponStyle& OutStyle)
+{
+	for (int32 Index = 0; Index < static_cast<int32>(EStyle::Count); ++Index)
+	{
+		const EStyle Candidate = static_cast<EStyle>(Index);
+		if (FCString::Stricmp(Profile(Candidate).Family, *StyleName) == 0)
+		{
+			OutStyle = Candidate;
+			return true;
+		}
+	}
+	return false;
+}
+
+EWS2WeaponStyle WS2WeaponVisual::FusionStyleFor(const FString& RecipeId, EWS2WeaponStyle Fallback)
+{
+	const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::FindRecipe(RecipeId);
+	EStyle Style = Fallback;
+	if (Recipe && TryWeaponStyleFromName(Recipe->Style, Style))
+	{
+		return Style;
+	}
+	return Fallback;
+}
+
+FLinearColor WS2WeaponVisual::FusionTint(const FString& RecipeId, EWS2WeaponStyle FallbackStyle)
+{
+	const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::FindRecipe(RecipeId);
+	if (Recipe && Recipe->Tint.A > 0.99f)
+	{
+		return Recipe->Tint;
+	}
+	return Profile(FallbackStyle).Tint;
+}
+
+FLinearColor WS2WeaponVisual::EffectLayerTint(EWS2WeaponStyle Style, bool bElectricJet, bool bWaterJet,
+	bool bSprite, const FLinearColor& WeaponTint)
+{
+	const FLinearColor EffectTint = WeaponTint.Equals(FLinearColor::White, 0.001f)
+		? Profile(Style).Tint : WeaponTint;
+	if (bElectricJet)
+	{
+		return EffectTint;
+	}
+	if (bWaterJet)
+	{
+		return bSprite ? FMath::Lerp(EffectTint, FLinearColor::White, 0.30f) : EffectTint;
+	}
+	return EffectTint;
+}
+
+FString WS2WeaponVisual::FusionLook(const FString& RecipeId)
+{
+	const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::FindRecipe(RecipeId);
+	return Recipe ? Recipe->Look : FString();
+}
+
+bool WS2WeaponVisual::FusionElementContains(const FString& RecipeId, const TCHAR* ElementToken)
+{
+	const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::FindRecipe(RecipeId);
+	if (!Recipe || !ElementToken || !*ElementToken)
+	{
+		return false;
+	}
+	TArray<FString> Parts;
+	Recipe->Element.ParseIntoArray(Parts, TEXT("_"), true);
+	return Parts.Contains(FString(ElementToken));
+}
+
 FLinearColor WS2WeaponVisual::WeaponColor(const FString& Id, EWS2WeaponStyle Style)
 {
 	const WS2::FWeaponDef* Def = WS2::FDatabase::Get().FindWeapon(Id);
@@ -271,19 +340,9 @@ FString WS2WeaponVisual::StarterMeshPath(const FString& Id)
 
 FString WS2WeaponVisual::FusedMeshPath(const FString& RecipeId)
 {
-	// Imported mesh asset paths for the five fused weapons (see Tools/import_fused_weapons.py).
-	static const TMap<FString, FString> Paths = {
-		{ TEXT("dart_thermoschock"), TEXT("/Game/Art/Weapons/Fused/ThermoschockDarts/model.model") },
-		{ TEXT("dart_glut"), TEXT("/Game/Art/Weapons/Fused/Glutpfeile/model.model") },
-		{ TEXT("dart_frost"), TEXT("/Game/Art/Weapons/Fused/Frostpfeile/model.model") },
-		{ TEXT("wasser_tesla"), TEXT("/Game/Art/Weapons/Fused/Gewitterstrahl/model.model") },
-		{ TEXT("schrot_frost"), TEXT("/Game/Art/Weapons/Fused/Eisschrot/model.model") },
-	};
-	if (const FString* Path = Paths.Find(RecipeId))
-	{
-		return *Path;
-	}
-	return FString();
+	// Imported fused mesh paths come from the recipe data (see Tools/import_fused_weapons.py).
+	const WS2WeaponFusion::FRecipe* Recipe = WS2WeaponFusion::FindRecipe(RecipeId);
+	return Recipe ? Recipe->MeshPath : FString();
 }
 
 FVector WS2WeaponVisual::EmitterLocal(const FString& Id, EWS2WeaponStyle Style)

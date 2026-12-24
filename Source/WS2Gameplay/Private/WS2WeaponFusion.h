@@ -25,11 +25,21 @@ namespace WS2WeaponFusion
 		FString Description;
 		FString Element;
 		FString Style;
+		// Presentation data lives with the recipe so visuals have one source.
+		FLinearColor Tint = FLinearColor::Transparent;
+		FString Look;
+		FString MeshPath;
 		float Burn = 0.f;
 		float SlowTime = 0.f;
 		float Slow = 0.f;
 		float Stun = 0.f;
 	};
+
+	/** All valid recipes in file order (single data source for gameplay and visuals). */
+	const TArray<FRecipe>& Recipes();
+
+	/** Find one recipe by id; null if unknown. */
+	const FRecipe* FindRecipe(const FString& RecipeId);
 
 	/** Most specific named recipe whose required donors are present. */
 	const FRecipe* MatchRecipe(const FString& Base, TConstArrayView<FWS2FusionIngredient> Donors);

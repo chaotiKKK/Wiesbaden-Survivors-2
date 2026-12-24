@@ -5,6 +5,7 @@
 #include "WS2Data.h"
 #include "WS2ArenaEvents.h"
 #include "WS2Math.h"
+#include "WS2WaveRoles.h"
 #include "WS2WaveDirector.generated.h"
 
 class AWS2GameMode;
@@ -57,6 +58,7 @@ public:
 	int32 GetWave() const { return Wave; }
 	WS2ArenaEvents::EWaveEvent GetActiveWaveEvent() const { return ActiveWaveEvent; }
 	WS2ArenaEvents::EWavePattern GetActiveWavePattern() const { return ActiveWavePattern; }
+	WS2WaveRoles::ERole GetActiveWaveRole() const { return ActiveWaveRole; }
 	int32 GetMaxWave() const { return MaxWaves; }
 	bool IsSliceComplete() const { return bSliceComplete; }
 	float GetWaveTimeLeft() const { return FMath::Max(0.f, WaveTimer); }
@@ -191,6 +193,8 @@ private:
 	float ThreatSpeedMul = 1.f;
 	WS2ArenaEvents::EWaveEvent ActiveWaveEvent = WS2ArenaEvents::EWaveEvent::None;
 	WS2ArenaEvents::EWavePattern ActiveWavePattern = WS2ArenaEvents::EWavePattern::Mixed;
+	WS2WaveRoles::ERole ActiveWaveRole = WS2WaveRoles::ERole::None;
+	WS2WaveRoles::FBudgetResult ActiveRoleBudget;
 	uint32 ActivePatternMask = 0;
 	TArray<int32> BossDefIndices;
 	TArray<int32> Queue;

@@ -31,8 +31,8 @@ namespace WS2UpgradeFeel
 
 	struct FFusionStyle
 	{
-		const TCHAR* Id = TEXT("");
-		const TCHAR* Name = TEXT("");
+		FString Id;
+		FString Name;
 		EEmblem Emblem = EEmblem::GenericFusion;
 		FLinearColor Accent = FLinearColor::White;
 		float PulseScale = 1.f;

@@ -19,6 +19,13 @@
 #include "WS2PlayerPawn.h"
 #include "WS2RunState.h"
 #include "WS2UpgradeFeel.h"
+
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
 
@@ -113,11 +120,46 @@ bool FWS2UpgradeFeelCatalogTest::RunTest(const FString&)
 	for (int32 Index = 0; Index < FusionCount; ++Index)
 	{
 		const FFusionStyle& Style = FusionAt(Index);
-		TestFalse(TEXT("fusion has an id"), FString(Style.Id).IsEmpty());
-		TestFalse(TEXT("fusion has a name"), FString(Style.Name).IsEmpty());
-		TestEqual(*FString::Printf(TEXT("fusion lookup maps %s"), Style.Id),
+		TestFalse(TEXT("fusion has an id"), Style.Id.IsEmpty());
+		TestFalse(TEXT("fusion has a name"), Style.Name.IsEmpty());
+		TestEqual(*FString::Printf(TEXT("fusion lookup maps %s"), *Style.Id),
 			FindFusionIndex(Style.Id), Index);
 		TestTrue(TEXT("fusion lookup finds the style"), FindFusion(Style.Id) == &Style);
+	}
+	// Upgrade banners/emblems derive name and accent from the same recipe file.
+	FString RecipeText;
+	TSharedPtr<FJsonObject> RecipeRoot;
+	const TArray<TSharedPtr<FJsonValue>>* RecipeRows = nullptr;
+	TestTrue(TEXT("fusion recipe file loads for upgrade feel"),
+		FFileHelper::LoadFileToString(RecipeText, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/fusion_recipes.json")))
+		&& FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(RecipeText), RecipeRoot) && RecipeRoot.IsValid()
+		&& RecipeRoot->TryGetArrayField(TEXT("recipes"), RecipeRows) && RecipeRows);
+	if (RecipeRows)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *RecipeRows)
+		{
+			const TSharedPtr<FJsonObject> Row = Value.IsValid() ? Value->AsObject() : nullptr;
+			if (!Row.IsValid()) continue;
+			FString Id;
+			FString Name;
+			FString TintHex;
+			Row->TryGetStringField(TEXT("id"), Id);
+			Row->TryGetStringField(TEXT("name"), Name);
+			Row->TryGetStringField(TEXT("tint"), TintHex);
+			TintHex.RemoveFromStart(TEXT("#"));
+			const FFusionStyle* FromData = FindFusion(Id);
+			if (!TestNotNull(*FString::Printf(TEXT("upgrade feel has recipe %s"), *Id), FromData)) continue;
+			TestEqual(*FString::Printf(TEXT("upgrade feel name %s matches data"), *Id), FromData->Name, Name);
+			if (TintHex.Len() == 6)
+			{
+				const FLinearColor Expected(
+					FParse::HexNumber(*TintHex.Mid(0, 2)) / 255.f,
+					FParse::HexNumber(*TintHex.Mid(2, 2)) / 255.f,
+					FParse::HexNumber(*TintHex.Mid(4, 2)) / 255.f, 1.f);
+				TestTrue(*FString::Printf(TEXT("upgrade feel accent %s matches recipe tint"), *Id),
+					FromData->Accent.Equals(Expected, 0.001f));
+			}
+		}
 	}
 
 	// Text helpers keep the player-facing wording in one place.

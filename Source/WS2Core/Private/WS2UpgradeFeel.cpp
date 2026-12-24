@@ -1,5 +1,12 @@
 #include "WS2UpgradeFeel.h"
 
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
 namespace WS2UpgradeFeel
 {
 	namespace
@@ -17,23 +24,79 @@ namespace WS2UpgradeFeel
 			{ 5, FLinearColor(1.00f, 0.44f, 0.74f, 1.f), 1.26f, 1.36f }
 		};
 
-		const FFusionStyle FusionStyles[FusionCount] = {
-			{ TEXT("dart_thermoschock"), TEXT("Thermoschock-Darts"), EEmblem::Thermo,
-				FLinearColor(1.00f, 0.58f, 0.72f, 1.f), 1.32f, 1.65f },
-			{ TEXT("dart_glut"), TEXT("Glutpfeile"), EEmblem::Flame,
-				FLinearColor(1.00f, 0.42f, 0.18f, 1.f), 1.22f, 1.50f },
-			{ TEXT("dart_frost"), TEXT("Frostpfeile"), EEmblem::Frost,
-				FLinearColor(0.56f, 0.88f, 1.00f, 1.f), 1.24f, 1.58f },
-			{ TEXT("wasser_tesla"), TEXT("Gewitterstrahl"), EEmblem::Storm,
-				FLinearColor(0.68f, 0.72f, 1.00f, 1.f), 1.30f, 1.62f },
-			{ TEXT("schrot_frost"), TEXT("Eisschrot"), EEmblem::Splinter,
-				FLinearColor(0.76f, 0.94f, 1.00f, 1.f), 1.26f, 1.60f }
-		};
-
 		const FFusionStyle Fallback = {
 			TEXT(""), TEXT(""), EEmblem::GenericFusion,
 			FLinearColor(0.94f, 0.80f, 0.52f, 1.f), 1.18f, 1.45f
 		};
+
+		// Fusion names, tints and emblems come from Content/Data/fusion_recipes.json;
+		// only the non-data animation timing is derived from the emblem class.
+		EEmblem EmblemForRecipe(const FString& Base, const FString& Element)
+		{
+			TArray<FString> Parts;
+			Element.ParseIntoArray(Parts, TEXT("_"), true);
+			if (Parts.Contains(TEXT("fire")) && Parts.Contains(TEXT("ice"))) return EEmblem::Thermo;
+			if (Parts.Contains(TEXT("ice"))) return Base == TEXT("dart") ? EEmblem::Frost : EEmblem::Splinter;
+			if (Parts.Contains(TEXT("fire"))) return EEmblem::Flame;
+			if (Parts.Contains(TEXT("shock"))) return EEmblem::Storm;
+			return EEmblem::GenericFusion;
+		}
+
+		void TimingForEmblem(EEmblem Emblem, float& PulseScale, float& Duration)
+		{
+			switch (Emblem)
+			{
+			case EEmblem::Thermo: PulseScale = 1.32f; Duration = 1.65f; break;
+			case EEmblem::Flame: PulseScale = 1.22f; Duration = 1.50f; break;
+			case EEmblem::Frost: PulseScale = 1.24f; Duration = 1.58f; break;
+			case EEmblem::Storm: PulseScale = 1.30f; Duration = 1.62f; break;
+			case EEmblem::Splinter: PulseScale = 1.26f; Duration = 1.60f; break;
+			default: PulseScale = 1.18f; Duration = 1.45f; break;
+			}
+		}
+
+		TArray<FFusionStyle> LoadFusionStyles()
+		{
+			TArray<FFusionStyle> Result;
+			FString Text;
+			if (!FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/fusion_recipes.json")))) return Result;
+			TSharedPtr<FJsonObject> Root;
+			if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid()) return Result;
+			int32 Version = 0;
+			const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+			if (!Root->TryGetNumberField(TEXT("version"), Version) || Version != 1
+				|| !Root->TryGetArrayField(TEXT("recipes"), Rows) || !Rows) return Result;
+			for (const TSharedPtr<FJsonValue>& Value : *Rows)
+			{
+				const TSharedPtr<FJsonObject> Row = Value.IsValid() ? Value->AsObject() : nullptr;
+				if (!Row.IsValid()) continue;
+				FFusionStyle Style;
+				FString Base;
+				FString Element;
+				FString TintHex;
+				Row->TryGetStringField(TEXT("id"), Style.Id);
+				Row->TryGetStringField(TEXT("name"), Style.Name);
+				Row->TryGetStringField(TEXT("base"), Base);
+				Row->TryGetStringField(TEXT("element"), Element);
+				if (!Row->TryGetStringField(TEXT("tint"), TintHex)) continue;
+				TintHex.RemoveFromStart(TEXT("#"));
+				if (Style.Id.IsEmpty() || Style.Name.IsEmpty() || TintHex.Len() != 6) continue;
+				Style.Emblem = EmblemForRecipe(Base, Element);
+				TimingForEmblem(Style.Emblem, Style.PulseScale, Style.Duration);
+				Style.Accent = FLinearColor(
+					FParse::HexNumber(*TintHex.Mid(0, 2)) / 255.f,
+					FParse::HexNumber(*TintHex.Mid(2, 2)) / 255.f,
+					FParse::HexNumber(*TintHex.Mid(4, 2)) / 255.f, 1.f);
+				Result.Add(MoveTemp(Style));
+			}
+			return Result;
+		}
+
+		const TArray<FFusionStyle>& FusionStyles()
+		{
+			static const TArray<FFusionStyle> Styles = LoadFusionStyles();
+			return Styles;
+		}
 
 		FString CleanWeaponName(const FString& WeaponName)
 		{
@@ -70,11 +133,16 @@ namespace WS2UpgradeFeel
 				return Fail(FString::Printf(TEXT("Tier %d has an invisible accent"), Index));
 			}
 		}
-		for (int32 Index = 0; Index < FusionCount; ++Index)
+		const TArray<FFusionStyle>& LoadedStyles = FusionStyles();
+		if (LoadedStyles.Num() != FusionCount)
 		{
-			const FFusionStyle& Style = FusionStyles[Index];
-			const FString Id(Style.Id);
-			const FString Name(Style.Name);
+			return Fail(FString::Printf(TEXT("Fusion recipe data has %d entries, expected %d"), LoadedStyles.Num(), FusionCount));
+		}
+		for (int32 Index = 0; Index < LoadedStyles.Num(); ++Index)
+		{
+			const FFusionStyle& Style = LoadedStyles[Index];
+			const FString& Id = Style.Id;
+			const FString& Name = Style.Name;
 			if (Id.IsEmpty() || Name.IsEmpty())
 			{
 				return Fail(FString::Printf(TEXT("Fusion %d has an empty id or name"), Index));
@@ -125,11 +193,12 @@ namespace WS2UpgradeFeel
 
 	const FFusionStyle& FusionAt(int32 FusionIndex)
 	{
-		if (FusionIndex < 0 || FusionIndex >= FusionCount)
+		const TArray<FFusionStyle>& Styles = FusionStyles();
+		if (!Styles.IsValidIndex(FusionIndex))
 		{
 			return Fallback;
 		}
-		return FusionStyles[FusionIndex];
+		return Styles[FusionIndex];
 	}
 
 	const FFusionStyle& FallbackFusion()
@@ -139,7 +208,7 @@ namespace WS2UpgradeFeel
 
 	const FFusionStyle* FindFusion(const FString& RecipeId)
 	{
-		for (const FFusionStyle& Style : FusionStyles)
+		for (const FFusionStyle& Style : FusionStyles())
 		{
 			if (RecipeId == Style.Id)
 			{
@@ -151,9 +220,10 @@ namespace WS2UpgradeFeel
 
 	int32 FindFusionIndex(const FString& RecipeId)
 	{
-		for (int32 Index = 0; Index < FusionCount; ++Index)
+		const TArray<FFusionStyle>& Styles = FusionStyles();
+		for (int32 Index = 0; Index < Styles.Num(); ++Index)
 		{
-			if (RecipeId == FusionStyles[Index].Id)
+			if (RecipeId == Styles[Index].Id)
 			{
 				return Index;
 			}

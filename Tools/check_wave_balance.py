@@ -75,6 +75,8 @@ BOSSES = ROOT / "Data/bosses.csv"
 WEAPONS = ROOT / "Data/weapons.csv"
 WEAPONS_JSON = ROOT / "Content/Data/weapons.json"
 ARENA_EVENTS_H = ROOT / "Source/WS2Core/Public/WS2ArenaEvents.h"
+WAVE_ROLES_H = ROOT / "Source/WS2Core/Public/WS2WaveRoles.h"
+WAVE_ROLES_CPP = ROOT / "Source/WS2Core/Private/WS2WaveRoles.cpp"
 STAGE_ONE_FEEL_H = ROOT / "Source/WS2Core/Public/WS2StageOneFeel.h"
 ARENAS_JSON = ROOT / "Content/Data/arenas.json"
 
@@ -404,8 +406,111 @@ def spawn_picks(wave: int, boss_wave: bool, roster: dict, players: int = 1,
     return roster_picks(wave, wave_duration(wave), players, roster)
 
 
+ROLE_NAMES = ("Schwarm", "Kessel", "Belagerung")
+ROLE_FIRST_WAVE = 4
+ROLE_THREAT_BAND_PERMILLE = 50
+ROLE_THREAT_SHARE_PERMILLE = {"Schwarm": 600, "Kessel": 500, "Belagerung": 450}
+ROLE_RANGED_CAP_PERMILLE = {"Schwarm": 0, "Kessel": 60, "Belagerung": 50}
+ROLE_POOLS = {
+    "Schwarm": {"runner", "swarm", "walker", "exploder", "flyer", "leech", "shardling"},
+    "Kessel": {"tank", "juggernaut", "shielded", "shielder", "charger", "elite", "sentinel",
+               "shooter", "spitter", "mortar", "siren", "spinner", "bomber", "blinker"},
+    "Belagerung": {"tank", "elite", "juggernaut", "shielded", "sentinel", "mortar",
+                   "spitter", "siren", "summoner", "bomber"},
+}
+ROLE_CORE_HORDE = {"runner", "swarm", "walker"}
+
+
+def enemy_threat(enemy: dict) -> int:
+    # WS2WaveRoles::ThreatOf: max(1, FloorToInt(0.5*Hp + 2*Dmg + 3*Armor + 0.5)).
+    value = 0.5 * float(enemy["hp"]) + 2.0 * float(enemy["dmg"]) \
+        + 3.0 * float(enemy.get("armor", 0.0))
+    return max(1, int(math.floor(value + 0.5)))
+
+
+def role_for_wave(wave: int) -> str | None:
+    if wave < ROLE_FIRST_WAVE:
+        return None
+    return ROLE_NAMES[(wave - ROLE_FIRST_WAVE) % len(ROLE_NAMES)]
+
+
+def apply_wave_role(groups: list[tuple[str, int]], wave: int, enemy_defs: list[dict],
+                    pattern_class_ids: set[str] | None = None) -> list[tuple[str, int]]:
+    """Mirror WS2WaveRoles::ApplyRoleBudget on the authored pick groups.
+
+    Keeps every authored pack size, entry count, pattern-class membership and
+    at least one group per type. Threat spend stays inside +-5 % of the base plan.
+    """
+    role = role_for_wave(wave)
+    if role is None:
+        return groups
+    by_id = {enemy["id"]: enemy for enemy in enemy_defs}
+    pool = [enemy for enemy in enemy_defs
+            if int(enemy.get("minW", 1)) <= wave and "shardling" not in enemy["id"]]
+    total = sum(pack for _, pack in groups)
+    budget = sum(pack * enemy_threat(by_id[enemy_id]) for enemy_id, pack in groups)
+    band = max(1, (budget * ROLE_THREAT_BAND_PERMILLE) // 1000)
+    target = (budget * ROLE_THREAT_SHARE_PERMILLE[role]) // 1000
+    counts = Counter(enemy_id for enemy_id, _ in groups)
+    ranged_entries = sum(pack for enemy_id, pack in groups if enemy_id in DIRECT_RANGED)
+    current = list(groups)
+    role_threat = sum(pack * enemy_threat(by_id[enemy_id]) for enemy_id, pack in current
+                      if enemy_id in ROLE_POOLS[role])
+    spent = budget
+    for _ in range(len(current) * 2):
+        if role_threat >= target:
+            break
+        best = None
+        for index, (enemy_id, pack) in enumerate(current):
+            if enemy_id in ROLE_POOLS[role]:
+                continue
+            if role != "Schwarm" and enemy_id in ROLE_CORE_HORDE:
+                continue
+            if counts[enemy_id] <= 1:
+                continue
+            in_class = pattern_class_ids is not None and enemy_id in pattern_class_ids
+            old_threat = enemy_threat(by_id[enemy_id])
+            for candidate in pool:
+                candidate_id = candidate["id"]
+                if candidate_id not in ROLE_POOLS[role]:
+                    continue
+                if pattern_class_ids is not None \
+                        and (candidate_id in pattern_class_ids) != in_class:
+                    continue
+                if max(1, int(candidate.get("pack", 1))) != pack:
+                    continue
+                is_ranged = candidate_id in DIRECT_RANGED
+                if is_ranged:
+                    new_ranged = ranged_entries - (pack if enemy_id in DIRECT_RANGED else 0) + pack
+                    if new_ranged * 1000 > ROLE_RANGED_CAP_PERMILLE[role] * total:
+                        continue
+                new_spent = spent + pack * (enemy_threat(candidate) - old_threat)
+                if abs(new_spent - budget) > band:
+                    continue
+                gain = pack * enemy_threat(candidate)
+                score = (-gain, abs(new_spent - budget), candidate_id)
+                if best is None or score < best[0]:
+                    best = (score, index, candidate, new_spent, is_ranged, gain)
+        if best is None:
+            break
+        _, index, candidate, new_spent, is_ranged, gain = best
+        enemy_id, pack = current[index]
+        old_ranged = enemy_id in DIRECT_RANGED
+        counts[enemy_id] -= 1
+        counts[candidate["id"]] += 1
+        current[index] = (candidate["id"], pack)
+        if is_ranged and not old_ranged:
+            ranged_entries += pack
+        elif not is_ranged and old_ranged:
+            ranged_entries -= pack
+        spent = new_spent
+        role_threat += gain
+    return current
+
+
 def simulate_rosters(enemy_defs: list[dict], boss_waves: set[int], roster: dict,
-                     old_runtime: bool = False, previous_runtime: bool = False
+                     old_runtime: bool = False, previous_runtime: bool = False,
+                     with_roles: bool = True
                      ) -> tuple[dict[int, list[str]], dict[int, list[tuple[str, int]]]]:
     """Mirror UWS2WaveDirector::BuildSpawnQueue for waves 1-20, solo.
 
@@ -457,8 +562,10 @@ def simulate_rosters(enemy_defs: list[dict], boss_waves: set[int], roster: dict,
                 pack = PREVIOUS_ACTIVE_PACKS.get(chosen["id"], 1)
             else:
                 pack = max(1, int(chosen["pack"]))
-            queue.extend([chosen["id"]] * pack)
             wave_groups.append((chosen["id"], pack))
+        if with_roles and not old_runtime and not previous_runtime and wave >= ROLE_FIRST_WAVE:
+            wave_groups = apply_wave_role(wave_groups, wave, enemy_defs)
+        queue = [enemy_id for enemy_id, pack in wave_groups for _ in range(pack)]
         if old_runtime and wave <= 2 and len(queue) > 4:
             queue[len(queue) // 3] = "shooter"
         rosters[wave] = queue
@@ -547,6 +654,51 @@ def read_pattern_contract(header_source: str, errors: list[str]) -> dict:
     }
 
 
+def read_role_contract(header_source: str, cpp_source: str, errors: list[str]) -> dict:
+    """Read the role constants, pools and threat formula from WS2WaveRoles."""
+    def read_const(name: str, fallback: int) -> int:
+        match = re.search(rf"constexpr int32 {name} = (\d+);", header_source)
+        if not match:
+            errors.append(f"Rollen-Director: {name} fehlt in WS2WaveRoles.h")
+            return fallback
+        return int(match.group(1))
+
+    pools: dict[str, set[str]] = {}
+    for function, label in (("IsSchwarmType", "Schwarm"), ("IsBelagerungType", "Belagerung"),
+                            ("IsCoreHordeType", "Core"), ("IsHeavyType", "Heavy"),
+                            ("IsShooterType", "Shooter")):
+        body = extract_cpp_function_body(cpp_source, function)
+        if not body:
+            errors.append(f"Rollen-Director: {function} nicht in WS2WaveRoles.cpp lesbar")
+            pools[label] = set()
+            continue
+        pools[label] = set(re.findall(r'TEXT\("([a-z0-9_]+)"\)', body))
+    threat_body = extract_cpp_function_body(cpp_source, "ThreatOf")
+    if not threat_body or "0.5f * Def.Hp + 2.f * Def.Dmg + 3.f * Def.Armor" not in threat_body \
+            or "FMath::Max(1, FMath::FloorToInt(Value + 0.5f))" not in threat_body:
+        errors.append("Rollen-Director: ThreatOf weicht in WS2WaveRoles.cpp ab")
+    return {
+        "first_wave": read_const("RoleFirstWave", ROLE_FIRST_WAVE),
+        "band": read_const("ThreatBudgetBandPermille", ROLE_THREAT_BAND_PERMILLE),
+        "shares": {
+            "Schwarm": read_const("SchwarmThreatSharePermille", 600),
+            "Kessel": read_const("KesselThreatSharePermille", 500),
+            "Belagerung": read_const("BelagerungThreatSharePermille", 450),
+        },
+        "caps": {
+            "Schwarm": read_const("SchwarmRangedCapPermille", 0),
+            "Kessel": read_const("KesselRangedCapPermille", 60),
+            "Belagerung": read_const("BelagerungRangedCapPermille", 50),
+        },
+        "pools": {
+            "Schwarm": pools["Schwarm"],
+            "Kessel": pools["Heavy"] | pools["Shooter"],
+            "Belagerung": pools["Belagerung"],
+        },
+        "core": pools["Core"],
+    }
+
+
 def is_opening_pattern_wave(wave: int, contract: dict) -> bool:
     # WS2ArenaEvents::IsOpeningPatternWave: waves 2-3 (Heavy/Ranged only).
     return contract["first_wave"] <= wave <= contract["opening_last_wave"]
@@ -559,7 +711,8 @@ def is_pattern_wave(wave: int, contract: dict) -> bool:
 
 
 def simulate_pattern_rosters(enemy_defs: list[dict], boss_waves: set[int], roster: dict,
-                             arena_id: str, event_seed: int, contract: dict
+                             arena_id: str, event_seed: int, contract: dict,
+                             with_roles: bool = True
                              ) -> tuple[dict[int, list[str]], dict[int, list[str]], dict[int, list[tuple[str, int]]], dict[int, dict]]:
     """Mirror StartWave/PreviewWave + BuildSpawnQueue with arena events/patterns.
 
@@ -626,12 +779,15 @@ def simulate_pattern_rosters(enemy_defs: list[dict], boss_waves: set[int], roste
                     chosen = enemy
                     break
             pack = max(1, int(chosen["pack"]))
-            picks.extend([chosen["id"]] * pack)
-            queue.extend([chosen["id"]] * pack)
             wave_groups.append((chosen["id"], pack))
             total_entries += pack
             if pattern != "Mixed" and chosen["id"] in class_ids:
                 class_entries += pack
+        if with_roles and wave >= ROLE_FIRST_WAVE:
+            wave_groups = apply_wave_role(wave_groups, wave, enemy_defs,
+                                          class_ids if pattern != "Mixed" else None)
+        picks = [enemy_id for enemy_id, pack in wave_groups for _ in range(pack)]
+        queue = list(picks)
         pick_rosters[wave] = picks
         if event == 1:
             for elite_id in ("elite", "shielded", "shielded"):
@@ -1251,6 +1407,29 @@ def main() -> int:
     arena_events_source = ARENA_EVENTS_H.read_text(encoding="utf-8")
     stageone_feel_source = STAGE_ONE_FEEL_H.read_text(encoding="utf-8")
     pattern_contract = read_pattern_contract(arena_events_source, errors)
+    roles_header_source = WAVE_ROLES_H.read_text(encoding="utf-8")
+    roles_cpp_source = WAVE_ROLES_CPP.read_text(encoding="utf-8")
+    role_contract = read_role_contract(roles_header_source, roles_cpp_source, errors)
+    if role_contract["first_wave"] != ROLE_FIRST_WAVE:
+        errors.append(f"Rollen-Director: erste Rollenwelle {role_contract['first_wave']} != {ROLE_FIRST_WAVE}")
+    if role_contract["band"] != ROLE_THREAT_BAND_PERMILLE:
+        errors.append(f"Rollen-Director: Budgetband {role_contract['band']} != {ROLE_THREAT_BAND_PERMILLE}")
+    if role_contract["shares"] != ROLE_THREAT_SHARE_PERMILLE:
+        errors.append(f"Rollen-Director: Rollenanteile weichen ab: {role_contract['shares']}")
+    if role_contract["caps"] != ROLE_RANGED_CAP_PERMILLE:
+        errors.append(f"Rollen-Director: Fernkampf-Obergrenzen weichen ab: {role_contract['caps']}")
+    for role in ROLE_NAMES:
+        if role_contract["pools"][role] != ROLE_POOLS[role]:
+            errors.append(f"Rollen-Director: Pool {role} weicht ab: "
+                          + ", ".join(sorted(role_contract["pools"][role] ^ ROLE_POOLS[role])))
+    if role_contract["core"] != ROLE_CORE_HORDE:
+        errors.append("Rollen-Director: Kern-Horde weicht ab: "
+                      + ", ".join(sorted(role_contract["core"] ^ ROLE_CORE_HORDE)))
+    if "(Wave - RoleFirstWave) % 3" not in roles_cpp_source:
+        errors.append("Rollen-Director: fester 3er-Zyklus fehlt in WS2WaveRoles.cpp")
+    if "RoleThreatSharePermille(Role)" not in roles_cpp_source \
+            or "ThreatBudgetBandPermille" not in roles_cpp_source:
+        errors.append("Rollen-Director: Budgetregeln fehlen in WS2WaveRoles.cpp")
 
     # 1. The damage curve must grow and keep wave 1 an introduction.
     scales = {wave: curve.damage(wave) for wave in range(1, 21)}
@@ -1489,6 +1668,8 @@ def main() -> int:
     pulse_config = read_pulse_config(cadence_source, director_source, errors)
     boss_waves = pulse_config["boss_waves"] if pulse_config is not None else {5, 10, 15, 20}
     current_rosters, current_groups = simulate_rosters(enemy_defs, boss_waves, roster_config)
+    role_base_rosters, role_base_groups = simulate_rosters(enemy_defs, boss_waves, roster_config,
+                                                           with_roles=False)
     boss_off_rosters, boss_off_groups = simulate_rosters(enemy_defs, set(), roster_config)
     previous_rosters, previous_groups = simulate_rosters(enemy_defs, boss_waves, roster_config,
                                                          previous_runtime=True)
@@ -1767,13 +1948,24 @@ def main() -> int:
     if previous_total_all <= 0 or current_total_all / previous_total_all < MIN_CAMPAIGN_SPAWN_GROWTH:
         errors.append(f"horde pass total spawns only rose from {previous_total_all} "
                       f"to {current_total_all} (min {MIN_CAMPAIGN_SPAWN_GROWTH:.2f}x)")
-    if previous_ranged_all <= 0 or current_ranged_all > previous_ranged_all * 0.5:
-        errors.append(f"horde pass ranged share did not halve: "
-                      f"{previous_ranged_all}/{previous_total_all} -> "
+    old_ranged_all = sum(share_counts(old_rosters[wave])[0] for wave in range(1, 21))
+    old_total_all = sum(len(old_rosters[wave]) for wave in range(1, 21))
+    old_max_share = max(share_counts(old_rosters[wave])[0] / len(old_rosters[wave])
+                       for wave in range(1, 21))
+    # Rollenwellen (Kessel/Belagerung) add a small ranged share on purpose.
+    # It must stay tiny overall and per wave, far below the 1.1.28 baseline.
+    if current_total_all <= 0 or current_ranged_all * 100 > current_total_all * 2:
+        errors.append(f"role waves exceed 2% ranged share overall: "
                       f"{current_ranged_all}/{current_total_all}")
-    if current_max_share > previous_max_share * 0.5 + 1e-9:
-        errors.append(f"horde pass peak wave ranged share did not halve: "
-                      f"{previous_max_share:.1%} -> {current_max_share:.1%}")
+    if current_max_share > 0.06 + 1e-9:
+        errors.append(f"role waves peak ranged share above 6%: {current_max_share:.1%}")
+    if old_ranged_all > 0 and current_ranged_all > old_ranged_all * 0.25:
+        errors.append(f"role waves ranged share is not far below the 1.1.28 baseline: "
+                      f"{old_ranged_all}/{old_total_all} -> "
+                      f"{current_ranged_all}/{current_total_all}")
+    if old_max_share > 0 and current_max_share > old_max_share * 0.25 + 1e-9:
+        errors.append(f"role waves peak ranged share is not far below the 1.1.28 baseline: "
+                      f"{old_max_share:.1%} -> {current_max_share:.1%}")
 
     # 10c. Wellenmuster: class-share quotas in the real spawn queue. The
     #      simulation mirrors StartWave/PreviewWave + BuildSpawnQueue with the
@@ -1831,8 +2023,11 @@ def main() -> int:
     pattern_mixed_checked = 0
     for arena_id in pattern_arenas:
         for event_seed in pattern_seeds:
-            pat_rosters, pat_picks, _, pat_info = simulate_pattern_rosters(
+            pat_rosters, pat_picks, pat_groups, pat_info = simulate_pattern_rosters(
                 enemy_defs, boss_waves, roster_config, arena_id, event_seed, pattern_contract)
+            _, _, pat_base_groups, _ = simulate_pattern_rosters(
+                enemy_defs, boss_waves, roster_config, arena_id, event_seed, pattern_contract,
+                with_roles=False)
             for wave in range(1, 21):
                 row_info = pat_info[wave]
                 pattern = row_info["pattern"]
@@ -1929,6 +2124,98 @@ def main() -> int:
             errors.append(f"Wellenmuster: keine {name}-Welle in der Simulation")
     if pattern_mixed_checked == 0:
         errors.append("Wellenmuster: keine gemischte Welle in der Simulation")
+
+    # 10d. Rollen-Director: feste Rollenfolge ab W4, Bedrohungsbudget innerhalb
+    #      +-5 %, gleiche Eintragszahl/Packs und rollengerechte Gegner. Die
+    #      Basis-Queue ohne Rollen liefert das Budget (Summe der Threat-Kosten).
+    for fragment, label in (
+        ("WS2WaveRoles::ApplyRoleBudget", "ApplyRoleBudget in BuildSpawnQueue"),
+        ("WS2WaveRoles::RoleForWave(Wave)", "Rollenfolge in StartWave"),
+        ("ROLE wave=%d role=%s", "Trace-Zeile ROLE"),
+        ("ActiveWaveRole", "aktive Rolle im Director"),
+    ):
+        if fragment not in director_source:
+            errors.append(f"Rollen-Director: {label} fehlt in WS2WaveDirector.cpp")
+    for fragment, label in (
+        ("WS2WaveRoles::ComputeSwarmOffset", "Schwarmkraft in UpdateEnemies"),
+        ("WS2WaveRoles::IsSwarmAgentType", "Schwarmagent-Markierung beim Spawn"),
+        ("SwarmMates.Num() >= 8", "Nachbardeckel 8 fuer Schwarmverhalten"),
+        ("SwarmPhase++ & 3", "Round-Robin ein Viertel je Frame"),
+        ("Enemy.bSwarmAgent", "Schwarmagent-Zustand"),
+    ):
+        if fragment not in crowd_source:
+            errors.append(f"Rollen-Director: {label} fehlt in WS2Crowd.cpp")
+    if "static_cast<uint8>(ActiveWaveRole)" not in director_source or "WaveRoleTag" not in crowd_source:
+        errors.append("Rollen-Director: Rollenmarkierung wird nicht an SpawnEnemy uebergeben")
+
+    role_by_id = {enemy["id"]: enemy for enemy in enemy_defs}
+
+    def role_threat(enemy_id: str) -> int:
+        return enemy_threat(role_by_id[enemy_id])
+
+    def role_spent(groups: list[tuple[str, int]]) -> int:
+        return sum(pack * role_threat(enemy_id) for enemy_id, pack in groups)
+
+    role_rows: list[dict] = []
+    for start in range(ROLE_FIRST_WAVE, 20 - 3 + 1):
+        window_roles = {role_for_wave(wave) for wave in range(start, start + 4)}
+        if window_roles != set(ROLE_NAMES):
+            errors.append(f"Rollen-Director: Wellen {start}-{start + 3} decken nicht alle "
+                          f"drei Rollen ab ({sorted(r for r in window_roles if r)})")
+    for wave in range(ROLE_FIRST_WAVE, 21):
+        role = role_for_wave(wave)
+        base_groups = role_base_groups[wave]
+        groups = current_groups[wave]
+        queue = current_rosters[wave]
+        base_queue = role_base_rosters[wave]
+        if len(queue) != len(base_queue):
+            errors.append(f"Rolle Welle {wave}: Eintragszahl aendert sich "
+                          f"({len(base_queue)} -> {len(queue)})")
+        if [pack for _, pack in groups] != [pack for _, pack in base_groups]:
+            errors.append(f"Rolle Welle {wave}: Packfolge aendert sich")
+        budget = role_spent(base_groups)
+        spent = role_spent(groups)
+        band = max(1, (budget * ROLE_THREAT_BAND_PERMILLE) // 1000)
+        if abs(spent - budget) > band:
+            errors.append(f"Rolle Welle {wave} ({role}): Budget {budget} verlassen, "
+                          f"Ist {spent}, Rest {budget - spent} ueber +-{band}")
+        role_entries = sum(pack for enemy_id, pack in groups if enemy_id in ROLE_POOLS[role])
+        role_threat_spent = sum(pack * role_threat(enemy_id) for enemy_id, pack in groups
+                                if enemy_id in ROLE_POOLS[role])
+        role_share = role_threat_spent / budget if budget else 0.0
+        minimum_role_share = {"Schwarm": 0.50, "Kessel": 0.25, "Belagerung": 0.13}[role]
+        if role_share < minimum_role_share:
+            errors.append(f"Rolle Welle {wave} ({role}): Rollen-Budgetanteil {role_share:.1%} "
+                          f"unter {minimum_role_share:.0%}")
+        for enemy_id, pack in groups:
+            if enemy_id not in role_by_id:
+                errors.append(f"Rolle Welle {wave}: unbekannter Gegner {enemy_id}")
+        role_rows.append({
+            "wave": wave, "role": role, "budget": budget, "spent": spent,
+            "rest": budget - spent, "entries": len(queue),
+            "role_entries": role_entries, "role_share": role_share,
+            "ranged": sum(1 for enemy_id in queue if enemy_id in DIRECT_RANGED),
+        })
+    for arena_id in pattern_arenas:
+        for event_seed in pattern_seeds:
+            pat_rosters, _, pat_groups, _ = simulate_pattern_rosters(
+                enemy_defs, boss_waves, roster_config, arena_id, event_seed, pattern_contract)
+            pat_base_rosters, _, pat_base_groups, _ = simulate_pattern_rosters(
+                enemy_defs, boss_waves, roster_config, arena_id, event_seed, pattern_contract,
+                with_roles=False)
+            for wave in range(ROLE_FIRST_WAVE, 21):
+                budget = role_spent(pat_base_groups[wave])
+                spent = role_spent(pat_groups[wave])
+                band = max(1, (budget * ROLE_THREAT_BAND_PERMILLE) // 1000)
+                if abs(spent - budget) > band:
+                    errors.append(f"Rolle {arena_id} Seed {event_seed} Welle {wave}: "
+                                  f"Budget {budget} verlassen, Ist {spent}")
+                if len(pat_rosters[wave]) != len(pat_base_rosters[wave]):
+                    errors.append(f"Rolle {arena_id} Seed {event_seed} Welle {wave}: "
+                                  f"Eintragszahl aendert sich")
+                if [pack for _, pack in pat_groups[wave]] != [pack for _, pack in pat_base_groups[wave]]:
+                    errors.append(f"Rolle {arena_id} Seed {event_seed} Welle {wave}: "
+                                  f"Packfolge aendert sich")
 
     # 11. TTK progression, no late outlier, early wave guard (pistol = standard weapon).
     current_tiers = pistol_tiers_from_json()
@@ -2195,8 +2482,8 @@ def main() -> int:
                  f"Wellenanteil {max(ranged_shares_previous):.1%} → {max(ranged_shares_new):.1%}; "
                  f"alte Vergleichssimulation (Gewichte/Packs 1.1.28): Wellenanteil "
                  f"{min(ranged_shares_old):.1%}-{max(ranged_shares_old):.1%}; jede Welle mindestens "
-                 "20 % relativ niedriger als diese Vergleichslage und insgesamt mindestens 50 % "
-                 "unter dem vorherigen TTK-Stand.")
+                 "20 % relativ niedriger als diese Vergleichslage; Rollenwellen halten insgesamt "
+                 "hoechstens 2 % und je Welle hoechstens 6 % Fernkampfanteil.")
     lines.append(f"- Nahkampf-Horden: mindestens {min_melee_share:.1%} aller Spawns in jeder Welle "
                  f"(ohne reine Unterstuetzer); Kern-Horde (Laeufer/Brut/Schlurfer) "
                  f"{totals['previous_core_arrivals']} → {totals['core_arrivals']} "
@@ -2278,6 +2565,31 @@ def main() -> int:
                  "`ARENA PATTERN wave=... pattern=... sharePermille=... classEntries=... total=... mask=...` "
                  "und in `COMBAT ROSTER wave=... ranged=... total=...` im Kampagnen-Trace; "
                  "die Spawn-Queue ist die echte Queue aus `BuildSpawnQueue`.")
+    lines.append("")
+    lines.append("## Rollen-Director und Bedrohungsbudget")
+    lines.append("")
+    if not role_rows:
+        lines.append("Nicht geprüft: keine Rollendaten vorhanden.")
+    else:
+        max_rest = max(abs(row["rest"]) / row["budget"] if row["budget"] else 0.0
+                       for row in role_rows)
+        lines.append("Feste Rollenfolge ab Welle 4: SCHWARM, KESSEL, BELAGERUNG im Wechsel "
+                     "(jede Rolle mindestens einmal in vier aufeinanderfolgenden Wellen). "
+                     "Das Bedrohungsbudget ist die Summe der Threat-Kosten der Basis-Queue "
+                     "(`max(1, floor(0.5*HP + 2*DMG + 3*Rüstung + 0.5))`). Die Rolle darf Typen "
+                     "innerhalb gleicher authored Packgroesse und gleicher Musterklasse tauschen; "
+                     "Eintragszahl, Packs und mindestens ein Vertreter jeder Basisart bleiben "
+                     "erhalten. Der Rollenanteil ist der Anteil der Rollengegner am Budget.")
+        lines.append("")
+        lines.append("| Welle | Rolle | Budget | Ist | Rest | Einträge | Rollen-Budgetanteil | Fernkampf |")
+        lines.append("| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+        for row in role_rows:
+            lines.append(f"| {row['wave']} | {row['role']} | {row['budget']} | {row['spent']} | "
+                         f"{row['rest']:+d} | {row['entries']} | {row['role_share']:.1%} | {row['ranged']} |")
+        lines.append("")
+        lines.append(f"Groesste Budgetabweichung: {max_rest:.1%} (Grenze "
+                     f"{ROLE_THREAT_BAND_PERMILLE / 10:.0f} %). Alle Muster-/Arena-/Seed-Kombinationen "
+                     "halten Budget, Eintragszahl und Packfolge ebenfalls ein.")
     lines.append("")
     lines.append("## Hordenpuls: echte Spawn-Reihenfolge und Pulsregeln je normaler Welle")
     lines.append("")
@@ -2498,8 +2810,8 @@ def main() -> int:
                      "leichter als der vorherige TTK-Stand, ab Welle 9 hat jede Welle mehr Spawns, "
                      "mehr Mehrfach-Pack-Horden und mehr Kern-Horde als der vorherige TTK-Stand "
                      "(normale Wellen maximal 1,35x, Welle 9-20 zusammen mindestens +15 %), der "
-                     "Fernkampf-Anteil ist insgesamt mindestens halbiert und in jeder Welle "
-                     "mindestens 20 % unter der 1.1.28-Vergleichslage, Nahkampf-Horden stellen in jeder Welle "
+                     "Fernkampf-Anteil bleibt klar unter der 1.1.28-Vergleichslage (Rollenwellen "
+                     "hoechstens 2 % gesamt, 6 % je Welle), Nahkampf-Horden stellen in jeder Welle "
                      "die Mehrheit, die Pulsordnung hält normale Wellen in 2-3 Schüben mit kurzen Pausen "
                      "und einem dichten Nahkampfblock am Ende, ohne Gesamtgegnerzahlen oder "
                      "Fernkampfanteil zu verändern, der Laufzeit-Rückstau-Test liefert Wellen 9-19 auch "

@@ -192,6 +192,7 @@ struct FWS2NetProjectile
 	UPROPERTY() EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 	UPROPERTY() EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
 	UPROPERTY() FName WeaponId = NAME_None;
+	UPROPERTY() FName FusionId = NAME_None;
 	UPROPERTY() uint8 Heading = 0;
 	UPROPERTY() uint8 Pitch = 0;
 	UPROPERTY() FVector_NetQuantize10 Vel = FVector::ZeroVector;
@@ -298,7 +299,7 @@ public:
 
 	int32 SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite = false,
 		bool bResolvedPosition = false, float HealthScale = 1.f, float DamageScale = 1.f,
-		float SpeedScale = 1.f, bool bBounty = false);
+		float SpeedScale = 1.f, bool bBounty = false, uint8 WaveRoleTag = 0xFF);
 	/** Kills non-boss enemies that stand in poison pools or moving walls. */
 	void ApplyArenaHazardDamage(const AWS2Arena& InArena, float DeltaSeconds);
 	void ClearBountyMarkers();
@@ -338,12 +339,13 @@ public:
 		AWS2PlayerPawn* Shooter = nullptr, float ExplosionRadiusScale = 1.f, EWS2WeaponStyle Style = EWS2WeaponStyle::Brass,
 		const FVector* VisualOrigin = nullptr, EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family,
 		const FVector2D* AimPoint = nullptr, const FString& DamageOrigin = FString(),
-		float SlowStrength = 0.f, int32 Bounces = 0);
+		float SlowStrength = 0.f, int32 Bounces = 0, FName FusionId = NAME_None);
 	void EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
 		const FVector2D& To, float Size = 0.f, float Aperture = 0.f, const FVector* VisualOrigin = nullptr,
-		int32 SourceSlot = INDEX_NONE, FName WeaponId = NAME_None);
+		int32 SourceSlot = INDEX_NONE, FName WeaponId = NAME_None, FName FusionId = NAME_None);
 	FVector2D SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
-		float PressureInterval, float Radius, int32 Slot = INDEX_NONE, FName WeaponId = NAME_None);
+		float PressureInterval, float Radius, int32 Slot = INDEX_NONE, FName WeaponId = NAME_None,
+		EWS2WeaponStyle Style = EWS2WeaponStyle::Water, FName FusionId = NAME_None);
 	/** Proof counters for the sustained LaserOrbit path; populated only with
 	 *  the explicit -ws2laserproof command-line flag. */
 	struct FLaserOrbitProofStats
@@ -479,6 +481,10 @@ public:
 	int32 GetCreditedKills(AWS2PlayerPawn* Pawn) const;
 	float GetWorstOverlap() const { return WorstOverlap; }
 	int32 GetOverlapPairs() const { return OverlapPairs; }
+	/** Alive cheap swarm members that receive the simple boid steering. */
+	int32 GetSwarmAgentCount() const;
+	/** Boid steering recomputations so far (round-robin, a quarter per frame). */
+	int32 GetSwarmSteerUpdates() const { return SwarmSteerUpdates; }
 	/** One-line gunplay self-check: shots, hits, kills, cover contacts and clean misses. */
 	FString GunplayDiag() const;
 	/** One-line render self-check: instance totals, mesh and material actually bound. */
@@ -535,6 +541,11 @@ public:
 		FVector2D Vel = FVector2D::ZeroVector;
 		FVector2D ChargeDir = FVector2D::ZeroVector;
 		FVector2D MeleeOrigin = FVector2D::ZeroVector;
+		/** Director role tag (0xFF none); bSwarmAgent gets the simple boid steering. */
+		uint8 WaveRole = 0xFF;
+		bool bSwarmAgent = false;
+		FVector2D SwarmOffset = FVector2D::ZeroVector;
+		FVector2D SwarmDir = FVector2D::ZeroVector;
 		float Hp = 10.f;
 		float MaxHp = 10.f;
 		// Combat trace only: lifetime and hits are logged when -ws2combattrace is on.
@@ -655,6 +666,7 @@ public:
 		int32 BounceLeft = 0;
 		bool bCrit = false;
 		FString Element;
+		FName FusionId = NAME_None;
 		EWS2WeaponStyle Style = EWS2WeaponStyle::Brass;
 		EWS2ProjectileSilhouette Silhouette = EWS2ProjectileSilhouette::Family;
 		TArray<int32> Hits;
@@ -955,7 +967,8 @@ private:
 	void RenderClientProjectiles(float DeltaSeconds);
 	void RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
 		EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof = nullptr,
-		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr, float FlightPitch = 0.f, FName WeaponId = NAME_None);
+		TMap<int32, TArray<FTransform>>* FrameLayers = nullptr, float FlightPitch = 0.f, FName WeaponId = NAME_None,
+		FName FusionId = NAME_None);
 	void RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects);
 	AWS2Arena* GetLocalRenderArena();
 	void EnsureEnemyShotMeshes();
@@ -1554,6 +1567,8 @@ private:
 	int32 KillCount = 0;
 	float WorstOverlap = 0.f;
 	int32 OverlapPairs = 0;
+	int32 SwarmPhase = 0;
+	int32 SwarmSteerUpdates = 0;
 	float PendingHitStop = 0.f;
 	FWS2PendingCameraImpact PendingCameraImpact;
 	bool bLoggedClientSnapshot = false;

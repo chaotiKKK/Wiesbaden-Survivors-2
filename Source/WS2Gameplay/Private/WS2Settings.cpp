@@ -11,7 +11,8 @@ namespace
 	constexpr TCHAR InterfaceSection[] = TEXT("WS2.Interface");
 	constexpr TCHAR ControlsSection[] = TEXT("WS2.Controls");
 	constexpr TCHAR VisionKey[] = TEXT("ColorVision");
-	constexpr TCHAR ThirdPersonKey[] = TEXT("ThirdPersonCamera");
+	constexpr TCHAR WideZoomKey[] = TEXT("IsometricWideZoom");
+	constexpr TCHAR LegacyThirdPersonKey[] = TEXT("ThirdPersonCamera");
 	const TCHAR* const VolumeKeys[] = { TEXT("MasterPercent"), TEXT("MusicPercent"), TEXT("EffectsPercent") };
 	const TCHAR* const ControlKeys[] = { TEXT("MoveUp"), TEXT("MoveDown"), TEXT("MoveLeft"), TEXT("MoveRight"),
 		TEXT("Fire"), TEXT("Evade"), TEXT("Ability"), TEXT("Chat"), TEXT("ShopSlap"),
@@ -50,7 +51,7 @@ namespace
 		int32 Levels[3] = { 100, 100, 100 };
 		EColorVisionDeficiency Vision = EColorVisionDeficiency::NormalVision;
 		FKey Control[UE_ARRAY_COUNT(ControlKeys)];
-		bool bThirdPersonCamera = false;
+		bool bWideZoom = false;
 		bool bNeedsSave = false;
 
 		FPreferences()
@@ -72,7 +73,10 @@ namespace
 			{
 				Vision = static_cast<EColorVisionDeficiency>(StoredVision);
 			}
-			GConfig->GetBool(InterfaceSection, ThirdPersonKey, bThirdPersonCamera, GGameUserSettingsIni);
+			// The old third-person toggle is removed. Ignore its stored value so
+			// every profile starts at the default isometric distance; the key is
+			// dropped on the next save.
+			GConfig->GetBool(InterfaceSection, WideZoomKey, bWideZoom, GGameUserSettingsIni);
 		}
 
 		void LoadControls()
@@ -193,21 +197,22 @@ void WS2Settings::ApplyColorVision()
 	}
 }
 
-bool WS2Settings::ThirdPersonCamera()
+bool WS2Settings::WideCameraZoom()
 {
-	return Preferences().bThirdPersonCamera;
+	return Preferences().bWideZoom;
 }
 
-void WS2Settings::SetThirdPersonCamera(bool bEnabled)
+void WS2Settings::SetWideCameraZoom(bool bEnabled)
 {
 	FPreferences& Prefs = Preferences();
-	if (Prefs.bThirdPersonCamera != bEnabled)
+	if (Prefs.bWideZoom != bEnabled)
 	{
-		Prefs.bThirdPersonCamera = bEnabled;
+		Prefs.bWideZoom = bEnabled;
 		Prefs.bNeedsSave = true;
 		if (GConfig)
 		{
-			GConfig->SetBool(InterfaceSection, ThirdPersonKey, bEnabled, GGameUserSettingsIni);
+			GConfig->SetBool(InterfaceSection, WideZoomKey, bEnabled, GGameUserSettingsIni);
+			GConfig->RemoveKey(InterfaceSection, LegacyThirdPersonKey, GGameUserSettingsIni);
 		}
 		Save();
 	}
@@ -241,7 +246,7 @@ const TCHAR* WS2Settings::BindingLabel(EBinding Binding)
 		TEXT("Fähigkeit"), TEXT("Chat öffnen"), TEXT("Schelle im Shop"),
 		TEXT("Shop: Angebot 1"), TEXT("Shop: Angebot 2"), TEXT("Shop: Angebot 3"), TEXT("Shop: Angebot 4"),
 		TEXT("Shop: Neu würfeln"), TEXT("Shop: Überspringen"), TEXT("Pause zusätzlich zu ESC"),
-		TEXT("Kamera umschalten (3rd Person)"),
+		TEXT("Kamera-Zoom umschalten (isometrisch)"),
 		TEXT("Gamepad: Ausweichen"), TEXT("Gamepad: Fähigkeit") };
 	static_assert(UE_ARRAY_COUNT(Labels) == static_cast<int32>(EBinding::Count));
 	return Labels[static_cast<uint8>(Binding)];
@@ -291,7 +296,7 @@ void WS2Settings::ResetAll()
 	SetLevel(EVolume::Music, 1.f);
 	SetLevel(EVolume::Effects, 1.f);
 	SetColorVision(EColorVisionDeficiency::NormalVision);
-	SetThirdPersonCamera(false);
+	SetWideCameraZoom(false);
 	ResetKeys();
 	Save();
 }

@@ -7419,7 +7419,7 @@ unverändert nur für `-r2`/`-r4`.
   Release `v1.1.62` mit neun Assets. Details in
   `Docs/Release/v1.1.62/NOTIZEN.md`.
 
-### Release 1.1.63 (24. Dezember 2026) – aktueller Stand
+### Release 1.1.63 (24. Dezember 2026) – vorheriger Stand
 
 - **Auftrag:** Das offene Arbeitspaket als vollständiges Release 1.1.63
   abschließen: HUD-Profile, Rollenmarker, gepufferte Fähigkeitseingaben,
@@ -7529,3 +7529,102 @@ unverändert nur für `-r2`/`-r4`.
   <https://github.com/chaotiKKK/Wiesbaden-Survivors-2/releases/tag/v1.1.63>.
   Der Tag-Workflow `Windows release` steht auf dem selbstgehosteten Runner
   `WS2-HP-UE59` in `queued`, weil der Runner offline ist.
+
+### Release 1.1.64 (24. Dezember 2026) – aktueller Stand
+
+- **Auftrag:** T.Boehmer als GROXS neu aufsetzen (russisch fluchend, gelbes
+  T-Shirt mit RAM-Aufdruck, Brille), den Weihnachts-/Isometrie-/Wellen-Stand
+  mit veröffentlichen und alles committen, pushen und als Release freigeben.
+- **Daten:** `Content/Data/characters.json` Zeile `bollwerk`: Name `GROXS`,
+  Rolle `2,20m Riese · Russischer Flucher`, `col=#ffd21f`, `col2=#1c1d22`,
+  Beschreibung, `skin.hat=brille`, `skin.chest=#ffd21f`; Fähigkeit
+  `Russische Fluchtirade` (ID `raveaura`, Werte/CD unverändert).
+  `Data/characters.csv` nachgezogen. `Content/Data/weapons.json` und
+  `Data/weapons.csv`: Signatur von `musiknoten` heißt `GROXS-Signatur: …`.
+  `Tools/test_run_boss_balance_proofs.py` erwartet `hero=GROXS`.
+- **Modell:** `Art/scripts/build_invasion.py` mit eigenem `bollwerk`-Zweig
+  (kurze Ärmel, gelber Torso, schwarze Brille mit Glanzstreifen und Bügeln,
+  3D-`RAM`-Font auf die Torso-Ellipsoide projiziert, neues Material
+  `bollwerk_Glasses`). Neuer Filter `--only <id>`; `SK_bollwerk.fbx` neu
+  erzeugt (3.572 Vertices, 10 Materialslots). `Tools/import_invasion.py` um
+  `-ws2rig=<id>` erweitert. Unreal-Reimport bestehender Pakete legte keine
+  Animation an; die alten `bollwerk`-Pakete wurden beiseitegelegt und frisch
+  importiert: `SK_bollwerk`, `SK_bollwerk_Anim` (3,833 s),
+  `SK_bollwerk_Skeleton` und neue Materialien inkl. `bollwerk_Glasses`.
+- **Flüche:** `WS2HeroAbility.cpp` Fall `EHeroPower::Rave` setzt zusätzlich
+  `HeroAbilityCue.Text` mit vier rotierenden russischen Flüchen
+  (`Бляха-муха!`, `Твою мать!`, `Чёрт побери!`, `Да ёлки-палки!`); HUD zeichnet
+  die Sprechblase wie bei Jasmin. Mechanik unverändert (5 s +60 %
+  Angriffstempo/+25 % Tempo, 360-cm-Impact), keine Sprachausgabe.
+- **Weitere Inhalte:** Weihnachtstitel (`TitleWiesbadenWinter.jpg`), feste
+  2,5D-Isometrie, Okkluder-Absenkung (`WS2CitySightlinesMath.h`,
+  `ARENA SIGHTLINE`-Trace), Wellenrollen (`WS2WaveRoles.h/.cpp` mit
+  Schwarm/Kessel/Belagerung ab Welle 4 und Boid-Verhalten), Waffen- und
+  Fusionseffekte aus `fusion_recipes.json`. Details in
+  `Docs/Weihnacht-Isometrie-Waffen-20261224.md` und
+  `Docs/Wellen-Rollen-20261224.md`; offene Punkte dort auf den aktuellen Stand
+  gebracht.
+- **Version:** `Config/DefaultGame.ini` `ProjectVersion=1.1.64` /
+  `[WS2.ReleaseNotes] Tag=v1.1.64`; `Config/Android/AndroidEngine.ini`
+  `VersionDisplayName=1.1.64` / `StoreVersion=81`; neuer Eintrag `1.1.64` in
+  `WS2WhatsNew.cpp`; `Tools/check_android_arm64_device.py` Standard 1.1.64
+  (81); `Tools/test_check_android_arm64_device.py` und
+  `Docs/Android-ARM64-Abnahme.md` nachgezogen.
+- **Tests:** Editor-Build `Result: Succeeded`
+  (`Build/editor_build_groxs.log`); Python **443 Tests OK, 2 übersprungen**
+  (`Build/unittest_groxs.log`); `check_lobby_ui.py` `LOBBY_UI_CHECK_OK
+  checks=55` (`Build/lobby_groxs.log`); `check_wave_balance.py` PASS
+  (`Build/wave_balance_groxs.log`); `check_muzzle_proof.py`
+  `MUZZLE_PROOF_OK` (`Build/muzzle_parser_groxs.log`); UE-Automation
+  `WS2.` **224/224 Success**, 0 Fehlschläge (`Build/automation_groxs.log`);
+  `git diff --check` sauber. GROXS-Preview
+  (`Build/preview_grox/hero_preview_window.png`) und Blender-Turnaround
+  `Art/Renders/grox_check_sheet.png` zeigen gelbes Shirt, RAM-Aufdruck und
+  Brille.
+- **Lokaler Release-Lauf:** `python Tools/release_all.py --version 1.1.64
+  --ue-root D:/Epic-Unreal/UE_5.9 --android-out C:/WS2-Android-1.1.64
+  --sim-work D:/WS2-Update-Sim-1.1.64 --zen-cache C:/WS2-Android-Zen-1.1.51
+  --stop-after-sim` endete mit Exit 0 und `RELEASE_ALL_LOCAL_OK`
+  (`Build/release_all_1.1.64_local.log`). Shipping, Editor, BuildCookRun
+  bestanden (`RELEASE_BUILD_OK steps=3`), Windows-Paket 24 Dateien, Android-
+  BuildCookRun bestanden. Download-Budget `DOWNLOAD_SIZE_OK 1.1.64
+  apk_bytes=230021319 budget_bytes=285000000 headroom_bytes=54978681`;
+  Delta 1.1.63 → 1.1.64 `PASS` (8 geändert, 0 entfernt, 415.478.766 Bytes,
+  396,2 MiB); Update-Simulation 1.1.63 → 1.1.64 `PASS` (Download 524.061.586
+  Bytes, 30 Einträge, Neustart ohne neue Anfrage).
+- **Gerätetest 1.1.64:** Poco F7 Pro (`f030379a`, Android 17/API 37,
+  arm64-v8a), 1.1.64/81 per `adb install -r` installiert (`Success`);
+  `check_android_arm64_device.py` mit `--observe-seconds 20` endete mit
+  `ANDROID_ARM64_ACCEPTANCE_OK`: APK-Hash
+  `9e85cad412360f65006d2470c9f73363f682b268b6b6a0945081049e68d8cd19`,
+  Kaltstart `Status=ok` (578 ms), 21,71 s stabiler Vordergrund, kein FATAL/ANR.
+  Screenshot `Build/android_1.1.64_device/shots/ws2-01.png` zeigt Wintertitel
+  und „Version 1.1.64“. Der 20-Wellen-Kampagnenlauf auf dem Gerät als GROXS
+  im Kurpark endete mit Sieg W20 (894 Kills, 14 Level, 679 Material, 4210
+  Schüsse, 7760 Treffer, 77 `ARENA SIGHTLINE`-Zeilen;
+  `Build/android_campaign20_v2_final.trace`/`.log`).
+- **Artefakte:** Windows-ZIP 419.951.300 Bytes
+  `2E4EF04247962E5CC1FCC51A6EDD6FEFE442228BD6C19AFAD86169EC001FC92E`;
+  APK 230.021.319 Bytes
+  `9E85CAD412360F65006D2470C9F73363F682B268B6B6A0945081049E68D8CD19`;
+  Debug-Symbole 77.194.813 Bytes
+  `7099D0908996C52B4B5909727E6B3EB94D04F2F30F435AE827A4358A40DC164F`;
+  Engine-Extras 21.828.121 Bytes
+  `AB231A63EAF5A55EA7CA9809634B61ACB293266F9957E7F1B96ED40168F7162D`;
+  Delta 1.1.63 → 1.1.64 415.478.766 Bytes
+  `45B63C01F7EB1AF3C3762657E6B49E0AFEAF0C0AF1D00921802A934661260F5E`.
+- **Dokumentation:** `Docs/Release/v1.1.64/NOTIZEN.md`,
+  `Docs/Release-1.1.64.md`, README, AGENTS,
+  `Docs/LAN_VALIDATION_RUNBOOK.md`, `Docs/Android-Download-Groesse.md` und
+  `Docs/Android-ARM64-Abnahme.md` beschreiben 1.1.64; die
+  `DIST_ARTIFACTS`-Blöcke führen die 1.1.64-Pakete.
+- **Offene Punkte:** Keine vollständige manuelle Runde mit 1.1.64; die
+  Flüche sind Text-Sprechblasen (keine Sprachausgabe) und die Sprechblase wurde
+  nicht im laufenden Gefecht auf dem Telefon gesichtet. Kein Soak-/Thermik-Lauf
+  und kein durchgespielter In-App-Update-Weg 1.1.63 → 1.1.64. Öffentlicher
+  Relay-Server, LAN-Prüfung mit zwei echten Geräten und hörbare Abnahme bleiben
+  offen; Runner `WS2-HP-UE59` ist offline.
+- **Veröffentlichung:** Tag `v1.1.64`; Publish über den Draft-first-Pfad von
+  `Tools/release_all.py` (Log `Build/release_all_1.1.64_publish.log`),
+  anschließend `--verify-only` (`Build/release_all_1.1.64_verify.log`). Commit-
+  Hash, Veröffentlichungszeit und URL werden nach dem Publish hier ergänzt.

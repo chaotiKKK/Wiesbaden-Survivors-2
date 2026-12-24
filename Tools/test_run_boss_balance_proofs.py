@@ -426,7 +426,7 @@ class CampaignIdentityTests(unittest.TestCase):
                 tmp, hero="bollwerk", arena="kurpark", strategy="ranged", threat=0)
         self.assertTrue(proofs.campaign_identity_ok(spec, analysis))
         self.assertEqual(analysis["joined_hero"], "bollwerk")
-        self.assertEqual(analysis["run_start"]["hero"], "T.Boehmer")
+        self.assertEqual(analysis["run_start"]["hero"], "GROXS")
         self.assertEqual(analysis["run_start"]["players"], 1)
         self.assertEqual(analysis["run_start"]["full"], 1)
         self.assertEqual(analysis["run_start"]["arena"], "kurpark")

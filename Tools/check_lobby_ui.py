@@ -18,6 +18,10 @@ CHECKS: list[tuple[str, str]] = [
     ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "MEHRSPIELER · ONLINE / LAN"),
     ("Source/WS2Gameplay/Private/WS2TitleMenu.h", "OnSolo"),
     ("Source/WS2Gameplay/Private/WS2TitleMenu.h", "OnMultiplayer"),
+    # Weihnachtlicher Titlescreen: Meshy-Winterbild mit Fallback auf das Original.
+    ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "TitleWiesbadenWinter.jpg"),
+    ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "SWS2HolidayTrim"),
+    ("Source/WS2Gameplay/Private/WS2TitleMenu.cpp", "HolidaySnowfall"),
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "ShowPartyMenu"),
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "SPIELMODUS"),
     ("Source/WS2Gameplay/Private/WS2PlayerController.cpp", "WS2PlayMode::Hint"),
@@ -82,6 +86,10 @@ REMOVED = [
 
 def main() -> int:
     failures: list[str] = []
+    for relative in ("Content/Data/TitleWiesbadenWinter.jpg", "Content/Data/TitleWiesbaden.jpg"):
+        path = ROOT / relative
+        if not path.is_file() or path.stat().st_size < 10000:
+            failures.append(f"missing title backdrop: {relative}")
     for relative, token in CHECKS:
         path = ROOT / relative
         if not path.is_file():

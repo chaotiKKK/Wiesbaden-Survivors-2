@@ -104,8 +104,28 @@ namespace
 		}
 	}
 
-	int32 ProjectileLookIndex(EStyle Style, ESilhouette Silhouette)
+	int32 ProjectileLookIndex(EStyle Style, ESilhouette Silhouette, FName FusionId)
 	{
+		if (!FusionId.IsNone())
+		{
+			// The recipe data names its visual look; the renderer only maps the
+			// look name to a drawn silhouette. No recipe ids live in this file.
+			const FString Look = WS2WeaponVisual::FusionLook(FusionId.ToString());
+			struct FNamedFusionLook { const TCHAR* Name; int32 Index; };
+			static const FNamedFusionLook NamedLooks[] = {
+				{ TEXT("ember_dart"), StyleCount + 5 },
+				{ TEXT("frost_dart"), StyleCount + 6 },
+				{ TEXT("thermoschock_dart"), StyleCount + 7 },
+				{ TEXT("frost_pellet"), StyleCount + 8 },
+			};
+			for (const FNamedFusionLook& Entry : NamedLooks)
+			{
+				if (Look == Entry.Name)
+				{
+					return Entry.Index;
+				}
+			}
+		}
 		if (Silhouette == ESilhouette::Dart)
 		{
 			return StyleCount + 2;
@@ -134,9 +154,9 @@ namespace
 
 	const FProjectileLook& ProjectileLook(int32 Index)
 	{
-		static const TArray<FProjectileLook, TInlineAllocator<StyleCount + 5>> Looks = []
+		static const TArray<FProjectileLook, TInlineAllocator<StyleCount + 9>> Looks = []
 		{
-			TArray<FProjectileLook, TInlineAllocator<StyleCount + 5>> Result;
+			TArray<FProjectileLook, TInlineAllocator<StyleCount + 9>> Result;
 			for (int32 Index = 0; Index < StyleCount; ++Index)
 			{
 				const EStyle IndexStyle = static_cast<EStyle>(Index);
@@ -156,6 +176,20 @@ namespace
 			Result.Add({TEXT("dove"), {{{-7.0, -5.6}, {13.0, 4.0}, -24, 0.62f, true},
 				{{-7.0, 5.6}, {13.0, 4.0}, 24, 0.62f, true},
 				{{1.5, 0.0}, {15.0, 6.6}, 0, 1.10f, true}}, FLinearColor(0.84f, 0.87f, 0.92f)});
+			// Fused projectiles keep the dart/crystal silhouette but own a recipe-specific
+			// wake and tint, so fire, ice and thermal-shock shots never read as plain pink darts.
+			Result.Add({TEXT("ember_dart"), {{{-22.0, 0.0}, {34.0, 6.5}, 0, 0.60f, true, nullptr, true},
+				{{-4.0, 0.0}, {20.0, 12.0}, 0, 0.82f, true},
+				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(1.f, 0.46f, 0.14f)});
+			Result.Add({TEXT("frost_dart"), {{{-22.0, 0.0}, {32.0, 5.5}, 0, 0.58f, true, nullptr, true},
+				{{-7.0, 0.0}, {18.0, 9.0}, 22, 0.84f, false},
+				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(0.56f, 0.86f, 1.f)});
+			Result.Add({TEXT("thermoschock_dart"), {{{-22.0, 0.0}, {32.0, 6.5}, 0, 0.62f, true, nullptr, true},
+				{{-4.0, 0.0}, {19.0, 11.0}, -10, 0.88f, true},
+				{{0, 0}, {29.0, 9.0}, 0, 1.0f, false, TEXT("dart")}}, FLinearColor(1.f, 0.80f, 0.64f)});
+			Result.Add({TEXT("frost_pellet"), {{{-18.0, 0.0}, {22.0, 4.5}, 0, 0.50f, true, nullptr, true},
+				{{0, 0}, {10.0, 8.0}, 32, 1.25f, false},
+				{{1.0, 0.0}, {7.0, 4.5}, -24, 1.25f, false}}, FLinearColor(0.56f, 0.84f, 1.f)});
 			return Result;
 		}();
 		return Looks[Index];
@@ -274,7 +308,7 @@ void AWS2Crowd::RenderClientProjectiles(float DeltaSeconds)
 		FProjectile ClientProof;
 		ClientProof.Vel = FVector2D(Row.Vel.X, Row.Vel.Y);
 		RenderWeaponProjectile(Pose.Position, Row.Radius, Row.Style, Row.Silhouette, Pose.Heading,
-			Camera, &ClientProof, &ProjectileInstanceLayers, Pose.Pitch, Row.WeaponId);
+			Camera, &ClientProof, &ProjectileInstanceLayers, Pose.Pitch, Row.WeaponId, Row.FusionId);
 		if (bTraceMotion && Row.Silhouette == EWS2ProjectileSilhouette::Dart)
 		{
 			WS2PackageTrace::Write(FString::Printf(
@@ -300,7 +334,7 @@ void AWS2Crowd::FlushWeaponProjectileLayers()
 
 void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2WeaponStyle Style,
 	EWS2ProjectileSilhouette Silhouette, float Heading, const FVector& Camera, const FProjectile* FlightProof,
-	TMap<int32, TArray<FTransform>>* FrameLayers, float FlightPitch, FName WeaponId)
+	TMap<int32, TArray<FTransform>>* FrameLayers, float FlightPitch, FName WeaponId, FName FusionId)
 {
 	if (World.ContainsNaN() || !FMath::IsFinite(Radius) || Radius <= 0.f || !FMath::IsFinite(Heading))
 	{
@@ -312,13 +346,16 @@ void AWS2Crowd::RenderWeaponProjectile(const FVector& World, float Radius, EWS2W
 		Style = EStyle::Brass;
 	}
 	static const bool bLegacyLook = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyprojectilelooks"));
-	const int32 LookIndex = ProjectileLookIndex(Style, bLegacyLook ? ESilhouette::Family : Silhouette);
+	const int32 LookIndex = ProjectileLookIndex(Style, bLegacyLook ? ESilhouette::Family : Silhouette,
+		bLegacyLook ? NAME_None : FusionId);
 	const WS2WeaponVisual::FStyle& Profile = WS2WeaponVisual::Profile(Style);
 	const FProjectileLook& Look = ProjectileLook(LookIndex);
 	const FString WeaponKey = WeaponId.IsNone() ? FString() : WeaponId.ToString();
-	const int32 Palette = WeaponKey.IsEmpty() ? 0 : WS2WeaponVisual::PaletteIndex(WeaponKey);
-	const FLinearColor WeaponTint = Palette > 0
-		? WS2WeaponVisual::WeaponFxColor(WeaponKey, Style) : Look.Tint.Get(Profile.Tint);
+	const bool bFusion = !FusionId.IsNone();
+	const int32 Palette = (WeaponKey.IsEmpty() || bFusion) ? 0 : WS2WeaponVisual::PaletteIndex(WeaponKey);
+	const FLinearColor WeaponTint = bFusion
+		? WS2WeaponVisual::FusionTint(FusionId.ToString(), Style)
+		: Palette > 0 ? WS2WeaponVisual::WeaponFxColor(WeaponKey, Style) : Look.Tint.Get(Profile.Tint);
 	// Same-style weapons stay distinguishable by a small per-weapon silhouette variant.
 	const int32 Variant = Palette > 0 ? Palette % 4 : 0;
 	const double VariantLength = Variant == 1 ? 1.20 : Variant == 2 ? 0.86 : 1.0;

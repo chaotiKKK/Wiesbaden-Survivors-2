@@ -792,19 +792,9 @@ void AWS2GameMode::TickCampaignProof()
 
 	if (LastWave > 0 && Director->GetWave() >= LastWave && !Director->IsWaveActive())
 	{
-		if (!bCompleteLogged)
-		{
-			bCompleteLogged = true;
-			WS2PackageTrace::Write(FString::Printf(
-				TEXT("CAMPAIGN PROOF WAVE END wave=%d time=%.3f hp=%.2f maxhp=%.2f damage=%.2f"),
-				CurrentWave, Now, PlayerPawn->Hp, PlayerPawn->MaxHp,
-				PlayerPawn->GetTotalDamageTaken() - CampaignProofDamageAtWaveStart));
-			WriteWeaponStats(Crowd, PlayerPawn, TEXT("COMPLETE"));
-			WS2PackageTrace::Write(FString::Printf(
-				TEXT("CAMPAIGN PROOF COMPLETE wave=%d hp=%.2f time=%.3f"),
-				CurrentWave, PlayerPawn->Hp, Now));
-		}
-		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		// Let the normal wave-clear path reach CompleteWaveClear/FinishRun. The
+		// outcome and run report must be committed before the proof quits, and
+		// the completed-wave log above runs once HasFinishedRun() is true.
 		return;
 	}
 	if (!bCampaignProofAnnounced)

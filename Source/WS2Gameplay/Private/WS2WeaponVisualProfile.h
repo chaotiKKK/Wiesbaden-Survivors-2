@@ -37,6 +37,18 @@ namespace WS2WeaponVisual
 
 	const FStyle& Profile(EWS2WeaponStyle Style);
 	EWS2WeaponStyle StyleFor(const FString& Id, const FString& Kind, const FString& Element);
+	/** Recipe style shared by held weapon, projectiles and effects; read from fusion_recipes.json. */
+	EWS2WeaponStyle FusionStyleFor(const FString& RecipeId, EWS2WeaponStyle Fallback);
+	/** Recipe tint for a fused weapon; read from fusion_recipes.json. */
+	FLinearColor FusionTint(const FString& RecipeId, EWS2WeaponStyle FallbackStyle);
+	/** Base tint for one rendered effect layer; a supplied fusion/FX colour wins over the style default. */
+	FLinearColor EffectLayerTint(EWS2WeaponStyle Style, bool bElectricJet, bool bWaterJet, bool bSprite, const FLinearColor& WeaponTint);
+	/** Optional projectile look name from fusion_recipes.json ("ember_dart", "frost_pellet", ...). */
+	FString FusionLook(const FString& RecipeId);
+	/** True when the recipe element contains the token, e.g. "ice" for fire_ice. */
+	bool FusionElementContains(const FString& RecipeId, const TCHAR* ElementToken);
+	/** Maps a style family name from fusion_recipes.json to its 15-style enum value. */
+	bool TryWeaponStyleFromName(const FString& StyleName, EWS2WeaponStyle& OutStyle);
 	/** Unique weapon color from weapons.json, with the style tint as fallback. */
 	FLinearColor WeaponColor(const FString& Id, EWS2WeaponStyle Style);
 	/** Saturated, brightness-clamped variant of WeaponColor for unlit projectiles and FX. */

@@ -1,5 +1,16 @@
 # Android-Download: Groesse, Messung und Budget (Stand Rang 5, 20. Dezember 2026)
 
+## Nachtrag 24. Dezember 2026: Release 1.1.64
+
+Die finale 1.1.64-APK aus dem Release-Lauf (`C:/WS2-Android-1.1.64`) misst
+230.021.319 Bytes (230,0 MB) und liegt damit 54.978.681 Bytes unter dem Budget
+von 285.000.000 Bytes. Gegenüber 1.1.63 (229.561.327 Bytes) sind das
++459.992 Bytes durch den GROXS-Umbau (neues Brillenmaterial, gelbes T-Shirt,
+RAM-Schriftzug) und die übrigen Inhalte; die 1024er-Texturgrenze bleibt aktiv.
+Die eingebetteten Spieldaten messen 148.738.566 Bytes. Die 1.1.64-APK hat
+Versionscode 81 und bestand den ARM64-Gerätecheck auf dem Poco F7 Pro
+(`ANDROID_ARM64_ACCEPTANCE_OK`, `Build/android_1.1.64_device/`).
+
 ## Nachtrag 24. Dezember 2026: Android-Texturgrenze 1024 (1.1.63)
 
 Die Android-Texturgruppen sind im Android-Geraeteprofil auf hoechstens 1024

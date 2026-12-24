@@ -31,10 +31,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogWS2Cam, Log, All);
 namespace
 {
 	using namespace WS2::CombatFraming;
-	constexpr double BossOverviewPitch = 81.0;
-	const FVector ReferenceViewForward = FRotator(-LegacyPitch, 0.0, 0.0).Vector();
-	const FVector2D ScreenUp = FVector2D(ReferenceViewForward.X, ReferenceViewForward.Y).GetSafeNormal();
-	const FVector2D ScreenRight(-ScreenUp.Y, ScreenUp.X);
+	// Screen axes follow the fixed isometric yaw, so WASD, touch stick and proof
+	// paths all move on screen-up/right even though the world is rotated.
+	const FVector2D ScreenUp = WS2::CombatFraming::ScreenUpAxis();
 
 	bool UseLegacyFraming()
 	{
@@ -44,19 +43,21 @@ namespace
 
 	const FRotator& GetViewRotation()
 	{
-		// Opt-in A/B preview. Keep the yaw and the input axes the same for both views.
+		// One fixed slightly tilted isometric 2.5D view for every game mode.
+		// The pitch preview stays opt-in for proof captures; yaw never changes.
 		static const FRotator Rotation = []
 		{
+			double DownwardPitch = UseLegacyFraming() ? LegacyPitch : GameplayPitch;
 			FString PitchArgument;
 			if (FParse::Value(FCommandLine::Get(), TEXT("ws2camerapitch="), PitchArgument) && FCString::IsNumeric(*PitchArgument))
 			{
-				const double DownwardPitch = FMath::Abs(FCString::Atod(*PitchArgument));
-				if (FMath::IsFinite(DownwardPitch) && DownwardPitch > 0.0)
+				const double Requested = FMath::Abs(FCString::Atod(*PitchArgument));
+				if (FMath::IsFinite(Requested) && Requested > 0.0)
 				{
-					return FRotator(-FMath::Clamp(DownwardPitch, GameplayPitch, LegacyPitch), 0.0, 0.0);
+					DownwardPitch = FMath::Clamp(Requested, GameplayPitch, LegacyPitch);
 				}
 			}
-			return FRotator(UseLegacyFraming() ? -LegacyPitch : -GameplayPitch, 0.0, 0.0);
+			return FRotator(-DownwardPitch, GameplayYaw, 0.0);
 		}();
 		return Rotation;
 	}
@@ -111,12 +112,14 @@ void AWS2ArenaCamera::BeginPlay()
 
 FVector2D AWS2ArenaCamera::ScreenToWorldMovement(const FVector2D& ScreenInput)
 {
-	return ScreenRight * ScreenInput.X + ScreenUp * ScreenInput.Y;
+	return WS2::CombatFraming::ScreenRightAxis() * ScreenInput.X
+		+ WS2::CombatFraming::ScreenUpAxis() * ScreenInput.Y;
 }
 
 FVector2D AWS2ArenaCamera::WorldToScreenMovement(const FVector2D& WorldInput)
 {
-	return FVector2D(FVector2D::DotProduct(WorldInput, ScreenRight), FVector2D::DotProduct(WorldInput, ScreenUp));
+	return FVector2D(FVector2D::DotProduct(WorldInput, WS2::CombatFraming::ScreenRightAxis()),
+		FVector2D::DotProduct(WorldInput, WS2::CombatFraming::ScreenUpAxis()));
 }
 
 void AWS2ArenaCamera::SetTargetPlayer(AWS2PlayerPawn* InPlayer)
@@ -149,7 +152,8 @@ void AWS2ArenaCamera::SetArenaExtent(const FVector2D& InExtent)
 	if (!InExtent.ContainsNaN() && InExtent.X > 0.0 && InExtent.Y > 0.0)
 	{
 		Extent = InExtent;
-		CurrentHeight = ComputeHeight(0);
+		CurrentHeight = static_cast<float>(WS2::CombatFraming::HeightForZoom(
+			Extent, bWideZoom ? 1.0 : 0.0, UseLegacyFraming()));
 		bFrameInitialized = false;
 	}
 }
@@ -177,7 +181,9 @@ void AWS2ArenaCamera::RefreshViewportAspect()
 
 float AWS2ArenaCamera::ComputeHeight(int32 AliveEnemies) const
 {
-	return static_cast<float>(WS2::CombatFraming::Height(Extent, AliveEnemies, BossBlend, UseLegacyFraming()));
+	(void)AliveEnemies;
+	return static_cast<float>(WS2::CombatFraming::HeightForZoom(
+		Extent, bWideZoom ? 1.0 : 0.0, UseLegacyFraming()));
 }
 
 void AWS2ArenaCamera::SetBossTarget(bool bActive, const FVector2D& WorldPosition, float HpPct, bool bNamedBoss)
@@ -251,35 +257,40 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 	const bool bHoldDefeatFrame = FPlatformTime::Seconds() < BossDefeatFrameUntil &&
 		NetState && NetState->bRunStarted && !NetState->bShopOpen && NetState->Outcome == EWS2RunOutcome::InProgress;
 	const bool bTrackBoss = !Player->bDown && (bBossFrame || bHoldDefeatFrame);
-	const FVector2D BossTarget = bHoldDefeatFrame ? BossDefeatPosition : BossPos;
+	// Boss state stays tracked for HUD/sound diagnostics, but the fixed
+	// Brotato-style camera never zooms or tilts when a boss arrives.
 	BossBlend = FMath::Lerp(BossBlend, bTrackBoss ? 1.f : 0.f, BlendAmount(Dt, 4.f));
-	// Blend named-boss framing with the elite fallback as well, so a target
-	// switch never steps the dolly target between two different frames.
 	BossNamedBlend = FMath::Lerp(BossNamedBlend, bNamedBossFrame ? 1.f : 0.f, BlendAmount(Dt, 4.f));
-	const float BaseHeight = ComputeHeight(Alive);
-	// Level the view slightly while the boss is active. The frame center stays
-	// on the player; the boss only adds a small pull-back to keep more threats visible.
-	FRotator ViewRotation = GetViewRotation();
-	ViewRotation.Pitch = FMath::Lerp(ViewRotation.Pitch, FMath::Min(ViewRotation.Pitch, -BossOverviewPitch), static_cast<double>(BossBlend));
-	const FVector ViewForward = ViewRotation.Vector();
-	const FVector2D HalfTangent(VerticalHalfTangent(), VerticalHalfTangent() * ViewAspect);
-	const FVector2D Separation = BossTarget - PlayerPosition;
-	const FFrameReach UnitReach = GroundReach(HalfTangent, 1.0, 0.0, ViewForward);
-	const double Named = static_cast<double>(BossNamedBlend);
-	const double SafeX = FMath::Lerp(BossDollySafeX(false), BossDollySafeX(true), Named);
-	const double SafeY = FMath::Lerp(BossDollySafeY(false), BossDollySafeY(true), Named);
-	const double DollyExtra = FMath::Lerp(EliteFramingExtraHeight, BossDollyExtra(true, Separation.Size()), Named);
-	const double FrameHeight = BossDollyFrameHeight(BaseHeight, Separation, UnitReach, SafeX, SafeY, DollyExtra);
-	const double Dolly = FrameHeight - BaseHeight;
-	CurrentHeight = FMath::Lerp(CurrentHeight, static_cast<float>(BaseHeight + Dolly * BossBlend), BlendAmount(Dt, 2.2f));
 
-	// Always frame the player exactly: aim direction, boss position, arena edges
-	// and follow lag never pull the player away from the screen center.
-	const FVector2D PlayerCenter = PlayerPosition;
-	if (!bFrameInitialized)
+	// Fixed isometric distance: no alive-count zoom, no boss pull-back. The only
+	// distance change is the user's smooth wide-zoom preference.
+	const FRotator ViewRotation = GetViewRotation();
+	const FVector ViewForward = ViewRotation.Vector();
+	const double TargetHeight = WS2::CombatFraming::HeightForZoom(
+		Extent, bWideZoom ? 1.0 : 0.0, UseLegacyFraming());
+	const double FocusZ = Player->GetActorLocation().Z;
+	const bool bWasInitialized = bFrameInitialized;
+	if (!bWasInitialized)
 	{
+		CurrentHeight = static_cast<float>(TargetHeight);
+		ZoomBlend = bWideZoom ? 1.f : 0.f;
 		bFrameInitialized = true;
-		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA centered on player height=%.0f"), CurrentHeight);
+	}
+	else
+	{
+		const float ZoomStep = BlendAmount(Dt, 6.f);
+		ZoomBlend = FMath::Lerp(ZoomBlend, bWideZoom ? 1.f : 0.f, ZoomStep);
+		CurrentHeight = FMath::Lerp(CurrentHeight, static_cast<float>(TargetHeight), ZoomStep);
+	}
+	// Brotato follow: the hero stays centered in the open arena; near the walls
+	// the view footprint clamps to the arena edge instead of showing void.
+	const WS2::CombatFraming::FFootprint2D Footprint = WS2::CombatFraming::GroundFootprintOffset(
+		CurrentHeight, FocusZ, ViewAspect, ViewRotation);
+	const FVector2D ClampedCenter = WS2::CombatFraming::ClampFocusToArena(PlayerPosition, Extent, Footprint);
+	if (!bWasInitialized)
+	{
+		UE_LOG(LogWS2Cam, Display, TEXT("CAMERA centered on player height=%.0f pitch=%.0f yaw=%.0f"),
+			CurrentHeight, ViewRotation.Pitch, ViewRotation.Yaw);
 	}
 
 	const double ImpactAge = FPlatformTime::Seconds() - ImpactStartedAt;
@@ -327,45 +338,15 @@ void AWS2ArenaCamera::Tick(float DeltaSeconds)
 		Shake += (SlapRight * FMath::Sin(SlapAge * UE_TWO_PI * 11.0)
 			+ ScreenUp * (0.32 * FMath::Sin(SlapAge * UE_TWO_PI * 8.0))) * Strength;
 	}
-	const FFrameReach Safety = GroundReach(HalfTangent * 0.82, Height, Player->GetActorLocation().Z, ViewForward);
-	// Protect the player in the actual frame, including the active zoom and shake.
-	const auto KeepPlayerInFrame = [&](const FVector2D& Center)
-	{
-		return FVector2D(
-			FMath::Clamp(Center.X, PlayerPosition.X - Safety.X.Positive, PlayerPosition.X + Safety.X.Negative),
-			FMath::Clamp(Center.Y, PlayerPosition.Y - Safety.Y.Positive, PlayerPosition.Y + Safety.Y.Negative));
-	};
-	const FVector2D PresentCenter = KeepPlayerInFrame(PlayerCenter + Shake);
-	// The center ray passes through the player actor origin (not the floor at Z=0),
-	// so the character itself sits exactly in the middle of the screen.
-	const double FocusZ = Player->GetActorLocation().Z;
-	const double ForwardDepth = (Height - FocusZ) / -ViewForward.Z;
-	const FVector2D PitchOffset(ViewForward.X * ForwardDepth, ViewForward.Y * ForwardDepth);
-	const FVector World(PresentCenter - PitchOffset, Height);
-
-	ThirdBlend = FMath::Lerp(ThirdBlend, bThirdPerson && !Player->bDown ? 1.f : 0.f, BlendAmount(Dt, 7.f));
-	FVector FinalWorld = World;
-	FRotator FinalRotation = ViewRotation;
-	if (ThirdBlend > 0.001f)
-	{
-		const FVector Up3 = FVector(ScreenUp.X, ScreenUp.Y, 0.0);
-		const FVector PlayerWorld = Player->GetActorLocation();
-		const FVector DesiredThird = PlayerWorld - Up3 * ThirdPersonDistance + FVector(0.0, 0.0, ThirdPersonHeight)
-			+ FVector(Shake.X, Shake.Y, 0.0) * 0.6;
-		const FVector ThirdView = ConstrainThirdPerson(PlayerWorld, DesiredThird);
-		FinalWorld = FMath::Lerp(World, ThirdView, static_cast<double>(ThirdBlend));
-	}
-	// The final center ray always points at the player. The look-at rotation
-	// reproduces ViewRotation in top-down and aims at the chest in third person.
-	// Hit shake moves the camera around the player, so the player stays centered.
-	const FVector PlayerWorld = Player->GetActorLocation();
-	const FVector Focus(PlayerWorld.X, PlayerWorld.Y, PlayerWorld.Z + ThirdPersonAimHeight * static_cast<double>(ThirdBlend));
-	FinalRotation = (Focus - FinalWorld).Rotation();
-	FinalRotation.Roll = 0.0;
-	SetActorLocationAndRotation(FinalWorld, FinalRotation);
+	const FVector2D PresentCenter = ClampedCenter + Shake;
+	// Fixed rotation: the camera ray stays on the chosen focus point while hit
+	// shake and impact punch move the camera, never the player or gameplay state.
+	const FVector CameraOffset = WS2::CombatFraming::CameraWorldLocation(Height, FocusZ, ViewRotation);
+	const FVector World = FVector(PresentCenter.X, PresentCenter.Y, FocusZ) + CameraOffset;
+	SetActorLocationAndRotation(World, ViewRotation);
 	if (ActiveImpact.Kind != EWS2CameraImpactKind::None && !bImpactFrameTraced && WS2CameraImpact::TraceEnabled())
 	{
-		const FVector2D Motion = PresentCenter - KeepPlayerInFrame(PlayerCenter);
+		const FVector2D Motion = PresentCenter - ClampedCenter;
 		const float Zoom = CurrentHeight - Height;
 		if (!Motion.IsNearlyZero() || Zoom > 0.f)
 		{
@@ -586,9 +567,19 @@ FVector AWS2ArenaCamera::ConstrainThirdPerson(const FVector& PlayerWorld, const 
 	return Clipped;
 }
 
-void AWS2ArenaCamera::ToggleThirdPerson()
+void AWS2ArenaCamera::SetWideZoom(bool bEnabled)
 {
-	bThirdPerson = !bThirdPerson;
+	if (bWideZoom == bEnabled)
+	{
+		return;
+	}
+	bWideZoom = bEnabled;
+	UE_LOG(LogWS2Cam, Display, TEXT("CAMERA zoom wide=%d"), bWideZoom ? 1 : 0);
+}
+
+void AWS2ArenaCamera::ToggleWideZoom()
+{
+	SetWideZoom(!bWideZoom);
 }
 
 void AWS2ArenaCamera::PlayShopSlapShake()

@@ -22,11 +22,13 @@ namespace
 		uint32 Light;
 	};
 
+	// Darker stone and iron keep the rim behind figures and projectiles; brighter
+	// light swatches keep lamps and landmarks readable at the arena edge.
 	constexpr FRimPalette Palettes[] = {
-		{TEXT("rheinufer"), 0x637581, 0x32424A, 0x557A86, 0xA7BEC4},
-		{TEXT("labor"), 0x626F76, 0x354450, 0x616986, 0xAEB8AE},
-		{TEXT("neroberg"), 0xA5987D, 0x3D4948, 0x657567, 0xC6BDA5},
-		{TEXT("schlachthof"), 0x785953, 0x3F3536, 0x876B56, 0xAA8C73},
+		{TEXT("rheinufer"), 0x596D79, 0x2C3B43, 0x557F8C, 0xB6D0D5},
+		{TEXT("labor"), 0x56646B, 0x2F3E4A, 0x67729C, 0xC0CBC2},
+		{TEXT("neroberg"), 0x93876D, 0x354241, 0x6E816F, 0xD2C8AF},
+		{TEXT("schlachthof"), 0x6B504B, 0x372E2F, 0x947357, 0xBA9D84},
 	};
 
 	const FName StoneSlot(TEXT("kit_stone"));
@@ -89,7 +91,7 @@ namespace
 		if (Slot == LightSlot) return {Palette.Light, 0.82f, 0.f};
 		if (Slot == PineSlot) return {0x34483F, 0.94f, 0.f};
 		if (Slot == WaterSlot) return {0x4C5752, 0.35f, 0.f};
-		if (Slot == LensSlot) return {0xE2BC7C, 0.4f, 0.f, 0.22f};
+		if (Slot == LensSlot) return {0xF0C987, 0.4f, 0.f, 0.34f};
 		return {Palette.Stone, 0.84f, 0.f};
 	}
 

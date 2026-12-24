@@ -6,6 +6,7 @@
 #include "WS2FlowFeel.h"
 #include "WS2InterfaceStyle.h"
 #include "WS2EnemyRoleMarker.h"
+#include "WS2WaveRoles.h"
 #include "WS2Dart.h"
 #include "WS2WeaponVisualProfile.h"
 
@@ -1591,7 +1592,7 @@ FVector2D AWS2Crowd::ResolveWaveSpawnPosition(const FVector2D& Position, float R
 }
 
 int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position, bool bElite, bool bResolvedPosition,
-	float HealthScale, float DamageScale, float SpeedScale, bool bBounty)
+	float HealthScale, float DamageScale, float SpeedScale, bool bBounty, uint8 WaveRoleTag)
 {
 	if (!IsValid(Arena) || Position.ContainsNaN() || !FMath::IsFinite(Def.Radius) || Def.Radius <= 0.f)
 	{
@@ -1626,6 +1627,9 @@ int32 AWS2Crowd::SpawnEnemy(const WS2::FEnemyDef& Def, const FVector2D& Position
 	Enemy.Armor = Def.Armor;
 	Enemy.bAlive = true;
 	Enemy.bFlying = Def.bFly;
+	Enemy.WaveRole = WaveRoleTag;
+	Enemy.bSwarmAgent = WaveRoleTag == static_cast<uint8>(WS2WaveRoles::ERole::Schwarm)
+		&& WS2WaveRoles::IsSwarmAgentType(Def.Id, Def.bFly);
 	Enemy.bTrackVisualFacing = Def.Id == TEXT("tank") || FacingEnemyVariant(Def.Id) != nullptr;
 	static const bool bLegacyShooter = FParse::Param(FCommandLine::Get(), TEXT("ws2legacyshooter"));
 	Enemy.bSpitter = Def.Id == TEXT("spitter");
@@ -2374,7 +2378,7 @@ int32 AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, 
 	float Chain, float ChainRange, float Lifesteal, float ArmorPierce,
 	AWS2PlayerPawn* Shooter, float ExplosionRadiusScale, EWS2WeaponStyle Style, const FVector* VisualOrigin,
 	EWS2ProjectileSilhouette Silhouette, const FVector2D* AimPoint, const FString& DamageOrigin,
-	float SlowStrength, int32 Bounces)
+	float SlowStrength, int32 Bounces, FName FusionId)
 {
 	const FVector2D NominalDir = Dir.GetSafeNormal();
 	const float SplashRadius = BlastRadius > 0.f ? BlastRadius * FMath::Max(0.f, ExplosionRadiusScale) : 0.f;
@@ -2503,6 +2507,7 @@ int32 AWS2Crowd::SpawnProjectileEx(const FVector2D& From, const FVector2D& Dir, 
 		Projectile.Knockback = Knockback;
 		Projectile.bCrit = bCrit;
 		Projectile.Style = Style;
+		Projectile.FusionId = FusionId;
 		Projectile.Silhouette = Silhouette;
 		Projectile.BlastRadius = SplashRadius;
 		Projectile.Element = Element;
@@ -3405,6 +3410,19 @@ static void ClampEnemyStepAgainstPlayer(FVector2D& EnemyPos, const FVector2D& Mo
 	EnemyPos = MotionStart + Motion * static_cast<float>(T);
 }
 
+int32 AWS2Crowd::GetSwarmAgentCount() const
+{
+	int32 Count = 0;
+	for (const FEnemy& Enemy : Enemies)
+	{
+		if (Enemy.bAlive && Enemy.bSwarmAgent)
+		{
+			++Count;
+		}
+	}
+	return Count;
+}
+
 void AWS2Crowd::UpdateEnemies(float Dt)
 {
 #if !UE_BUILD_SHIPPING
@@ -3456,6 +3474,8 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		if (BossCandidate.bAlive && BossCandidate.bBoss) { BossAnchor = BossCandidate.Pos; break; }
 	}
 	TArray<int32> Neighbors;
+	// Simple boid steering updates one quarter of the swarm agents per frame.
+	const int32 SwarmFrame = SwarmPhase++ & 3;
 	for (int32 Index = 0; Index < Enemies.Num(); ++Index)
 	{
 		FEnemy& Enemy = Enemies[Index];
@@ -3704,6 +3724,47 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 				TEXT("WEAPON SLOW MOVE enemy=%d strength=%.3f factor=%.3f baseSpeed=%.1f slowTime=%.2f"),
 				Index, ActiveSlowStrength, SlowFactor, Enemy.Speed * SpeedMul, Enemy.SlowTime));
 		}
+		// Swarm behaviour: cheap Schwarm-role ground enemies add separation (1.0),
+		// cohesion (0.15) and alignment (0.2) to their chase direction. Neighbours
+		// come from the spatial grid, capped at 8, and only every fourth agent is
+		// recomputed per frame. Heavy units, bosses and isolated agents keep the
+		// untouched chase path.
+		if (Enemy.bSwarmAgent && !Enemy.bBoss && bSeekPlayer && !Enemy.bFlying && SpeedMul > 0.f
+			&& !bWeaponShocked && !bAbilityStunned && !bMeleeWindup && !bShooterWindup && !bMortarWindup)
+		{
+			if ((Index & 3) == SwarmFrame)
+			{
+				TArray<int32> SwarmNeighborSlots;
+				Grid.Query(Enemy.Pos, 220.f, SwarmNeighborSlots);
+				TArray<WS2WaveRoles::FSwarmNeighbor> SwarmMates;
+				SwarmMates.Reserve(8);
+				for (const int32 Other : SwarmNeighborSlots)
+				{
+					if (Other == Index || !Enemies.IsValidIndex(Other))
+					{
+						continue;
+					}
+					const FEnemy& Mate = Enemies[Other];
+					if (!Mate.bAlive || !Mate.bSwarmAgent || Mate.bBoss)
+					{
+						continue;
+					}
+					SwarmMates.Add({ Mate.Pos, Mate.SwarmDir, Mate.Radius });
+					if (SwarmMates.Num() >= 8)
+					{
+						break;
+					}
+				}
+				Enemy.SwarmOffset = WS2WaveRoles::ComputeSwarmOffset(Enemy.Pos, SwarmMates);
+				++SwarmSteerUpdates;
+			}
+			if (!Enemy.SwarmOffset.IsNearlyZero())
+			{
+				const FVector2D Steered = (ChaseDir + Enemy.SwarmOffset).GetSafeNormal();
+				MoveDir = Steered.IsNearlyZero() ? ChaseDir : Steered;
+			}
+		}
+
 		const float HasteFactor = Enemy.HasteTime > 0.f ? FMath::Max(1.f, Enemy.HasteMul) : 1.f;
 		const double StepLength = Enemy.Speed * SpeedMul * SlowFactor * HasteFactor * Dt;
 		const FVector2D MotionStart = Enemy.Pos;
@@ -3724,6 +3785,17 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 					NavigationStep = WS2BossSignatures::MoveDirection(*Signature, NavigationStep, ElapsedTime, LateralScale) * StepMagnitude;
 				}
 			}
+			if (Enemy.bSwarmAgent && !Enemy.SwarmOffset.IsNearlyZero() && !NavigationStep.IsNearlyZero())
+			{
+				// Keep the routed step length, but bend its direction by the boid
+				// offset so swarm agents also use it while navigation is active.
+				const float NavLength = static_cast<float>(NavigationStep.Size());
+				const FVector2D Steered = (NavigationStep.GetSafeNormal() + Enemy.SwarmOffset).GetSafeNormal();
+				if (!Steered.IsNearlyZero())
+				{
+					NavigationStep = Steered * NavLength;
+				}
+			}
 			Enemy.Pos += NavigationStep;
 		}
 		else
@@ -3740,6 +3812,14 @@ void AWS2Crowd::UpdateEnemies(float Dt)
 		}
 		// A sliding wall can separate the body during a tell. The model still
 		// faces its locked strike direction until the tell has resolved.
+		if (Enemy.bSwarmAgent)
+		{
+			const FVector2D Motion = Enemy.Pos - MotionStart;
+			if (Motion.SizeSquared() > FMath::Square(Dt * 5.0))
+			{
+				Enemy.SwarmDir = Motion.GetSafeNormal();
+			}
+		}
 		if (Enemy.bTrackVisualFacing && !bMeleeWindup && !bShooterWindup && !bMortarWindup)
 		{
 			const FVector2D Motion = Enemy.Pos - MotionStart;
@@ -4833,7 +4913,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			{
 				const FVector2D Contact = Projectile.Pos;
 				const FVector WorldContact = ProjectileViewPosition(Projectile);
-				EmitWeaponFx(EWS2WeaponFxKind::CrateBurst, Projectile.Style, Contact, Contact, Projectile.BlastRadius, 0.f, &WorldContact, INDEX_NONE, FName(*Projectile.Origin));
+				EmitWeaponFx(EWS2WeaponFxKind::CrateBurst, Projectile.Style, Contact, Contact, Projectile.BlastRadius, 0.f, &WorldContact, INDEX_NONE, FName(*Projectile.Origin), Projectile.FusionId);
 				MulticastPlaySfx(static_cast<uint8>(WS2Audio::ESfx::CrateBreak), WorldContact);
 				float RemovedHp = 0.f;
 				const uint64 SavedProofShot = WeaponProofActiveShot;
@@ -4934,7 +5014,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 			}
 			if (Projectile.BlastRadius > 0.f)
 			{
-				EmitWeaponFx(EWS2WeaponFxKind::Ring, Projectile.Style, EnemyOrigin, EnemyOrigin, Projectile.BlastRadius, 0.f, nullptr, INDEX_NONE, FName(*Projectile.Origin));
+				EmitWeaponFx(EWS2WeaponFxKind::Ring, Projectile.Style, EnemyOrigin, EnemyOrigin, Projectile.BlastRadius, 0.f, nullptr, INDEX_NONE, FName(*Projectile.Origin), Projectile.FusionId);
 				DamageArea(EnemyOrigin, Projectile.BlastRadius, Projectile.Damage * 0.6f, false,
 					Projectile.Element, Projectile.SlowTime, Projectile.BurnDps, 0.f, 0.f, DamageDealt, Projectile.Style,
 					false, 0.f, Projectile.Shooter.Get(), 0, Projectile.Origin, Projectile.SlowStrength);
@@ -4996,7 +5076,7 @@ void AWS2Crowd::UpdateProjectiles(float Dt)
 				const bool bWater = Projectile.Style == EWS2WeaponStyle::Water;
 				const EWS2WeaponFxKind Kind = bWater ? EWS2WeaponFxKind::CoverSplash : EWS2WeaponFxKind::CoverSpark;
 				const FVector WorldAnchor(Arena->ArenaToWorld(Wall.Point), ProjectileViewPosition(Projectile).Z);
-				EmitWeaponFx(Kind, Projectile.Style, Wall.Point, Wall.Point + Wall.Normal * 30.0, 0.f, 0.f, &WorldAnchor, INDEX_NONE, FName(*Projectile.Origin));
+				EmitWeaponFx(Kind, Projectile.Style, Wall.Point, Wall.Point + Wall.Normal * 30.0, 0.f, 0.f, &WorldAnchor, INDEX_NONE, FName(*Projectile.Origin), Projectile.FusionId);
 				++ProjectileWallHits;
 				const double Now = GetWorld()->GetTimeSeconds();
 				double& LastCoverCueAt = bWater ? LastCoverSplashAt : LastCoverRicochetAt;
@@ -5515,7 +5595,7 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 			const float ImpactSize = (bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f)) * ImpactMoveScale;
 			EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
 				Surface.Point, Surface.Point + (bBlocked ? Surface.Ricochet : Dir) * 30.f,
-				ImpactSize, static_cast<float>(Projectile->Silhouette), &Impact, INDEX_NONE, FName(*EffectiveOrigin));
+				ImpactSize, static_cast<float>(Projectile->Silhouette), &Impact, INDEX_NONE, FName(*EffectiveOrigin), Projectile->FusionId);
 			static const bool bTraceVfx = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilevfxtrace"));
 			if (bTraceVfx)
 			{
@@ -5527,7 +5607,8 @@ float AWS2Crowd::DamageEnemy(int32 Index, float Damage, bool bCrit, const FVecto
 		else if (bEmitContact)
 		{
 			EmitWeaponFx(bBlocked ? EWS2WeaponFxKind::Deflect : EWS2WeaponFxKind::Impact, Style,
-				Contact, Contact + Dir * (bBlocked ? -30.f : 30.f), bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f), 0.f, nullptr, INDEX_NONE, FName(*EffectiveOrigin));
+				Contact, Contact + Dir * (bBlocked ? -30.f : 30.f), bCriticalImpact ? 48.f : (bBlocked ? 28.f : 34.f), 0.f, nullptr, INDEX_NONE, FName(*EffectiveOrigin),
+				Projectile ? Projectile->FusionId : NAME_None);
 		}
 		if (bCriticalImpact)
 		{
@@ -8361,7 +8442,7 @@ void AWS2Crowd::UpdateRender()
 		const float Heading = FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X));
 		RenderWeaponProjectile(World, Projectile.Radius, Projectile.Style, Projectile.Silhouette, Heading,
 			ProjectionOrigin, &Projectile, &ProjectileInstanceLayers, Projectile.FlightPitch(),
-			Projectile.Origin.IsEmpty() ? FName(NAME_None) : FName(*Projectile.Origin));
+			Projectile.Origin.IsEmpty() ? FName(NAME_None) : FName(*Projectile.Origin), Projectile.FusionId);
 		if (bTraceLaunch && Projectile.LaunchProgress >= 1.f && Projectile.LaunchProgressPerSecond > 0.f &&
 			!TracedProjectileSettledStyles.Contains(Projectile.Style))
 		{
@@ -8464,6 +8545,7 @@ void AWS2Crowd::UpdateNetSnapshot()
 		Row.Style = Projectile.Style;
 		Row.Silhouette = Projectile.Silhouette;
 		Row.WeaponId = Projectile.Origin.IsEmpty() ? FName(NAME_None) : FName(*Projectile.Origin);
+		Row.FusionId = Projectile.FusionId;
 		Row.Heading = FRotator::CompressAxisToByte(FMath::RadiansToDegrees(FMath::Atan2(Projectile.Vel.Y, Projectile.Vel.X)));
 		Row.Pitch = FRotator::CompressAxisToByte(Projectile.FlightPitch());
 		Row.Vel = FVector(Projectile.Vel.X, Projectile.Vel.Y, 0.f);

@@ -21,6 +21,7 @@
 #include "WS2PlayerPawn.h"
 #include "WS2WaveDirector.h"
 #include "WS2WeaponComponent.h"
+#include "WS2WeaponFusion.h"
 #include "WS2WeaponVisualProfile.h"
 #include "WS2WeaponVisualTypes.h"
 
@@ -31,24 +32,6 @@ namespace
 	};
 	const TCHAR* const MuzzleProofChainIds[3] = {
 		TEXT("blitzableiter"), TEXT("tesla"), TEXT("leg_neroberg")
-	};
-
-	struct FMuzzleProofFusedRecipe
-	{
-		const TCHAR* Recipe;
-		const TCHAR* Base;
-		const TCHAR* DonorA;
-		const TCHAR* DonorB;
-		EWS2WeaponStyle Style;
-	};
-	// Mirrors Content/Data/fusion_recipes.json; each fused mesh has its own
-	// imported barrel tip, so all five recipes need their own muzzle check.
-	const FMuzzleProofFusedRecipe MuzzleProofFused[] = {
-		{TEXT("dart_thermoschock"), TEXT("dart"), TEXT("flamer"), TEXT("frost"), EWS2WeaponStyle::Ember},
-		{TEXT("dart_glut"), TEXT("dart"), TEXT("flamer"), nullptr, EWS2WeaponStyle::Ember},
-		{TEXT("dart_frost"), TEXT("dart"), TEXT("frost"), nullptr, EWS2WeaponStyle::Frost},
-		{TEXT("wasser_tesla"), TEXT("loeschwasser"), TEXT("tesla"), nullptr, EWS2WeaponStyle::Storm},
-		{TEXT("schrot_frost"), TEXT("shotgun"), TEXT("frost"), nullptr, EWS2WeaponStyle::Frost},
 	};
 
 	FVector MuzzleProofFxWorld(const FWS2WeaponFx& Fx)
@@ -571,12 +554,11 @@ void FWS2WeaponMuzzleProof::LogFused(AWS2GameMode& GameMode, const TCHAR* Recipe
 	{
 		return;
 	}
-	const FMuzzleProofFusedRecipe& Recipe = MuzzleProofFused[FMath::Clamp(FusedCursor, 0,
-		static_cast<int32>(UE_ARRAY_COUNT(MuzzleProofFused)) - 1)];
-	const TOptional<FVector> LiveRendered = Pawn->GetRenderedWeaponEmitter(BaseId, Recipe.Style, 0);
-	const FVector LiveEmitter = Pawn->GetWeaponEmitterWorld(BaseId, FVector2D(1.f, 0.f), Recipe.Style, 0);
+	const EWS2WeaponStyle Style = WS2WeaponVisual::FusionStyleFor(RecipeId, EWS2WeaponStyle::Brass);
+	const TOptional<FVector> LiveRendered = Pawn->GetRenderedWeaponEmitter(BaseId, Style, 0);
+	const FVector LiveEmitter = Pawn->GetWeaponEmitterWorld(BaseId, FVector2D(1.f, 0.f), Style, 0);
 	const UStaticMeshComponent* Comp = Pawn->GetRenderedWeaponComponent(BaseId, 0);
-	FMuzzleProofMeshTip Tip = MuzzleProofMeasureTip(Comp, BaseId, Recipe.Style);
+	FMuzzleProofMeshTip Tip = MuzzleProofMeasureTip(Comp, BaseId, Style);
 	// Fused meshes have no authored muzzle local: their tip is the furthest
 	// point of the imported bounding box along its longest local axis.
 	if (const TOptional<FVector> BoxTip = MuzzleProofBoxTip(Comp))
@@ -593,7 +575,7 @@ void FWS2WeaponMuzzleProof::LogFused(AWS2GameMode& GameMode, const TCHAR* Recipe
 		{
 			continue;
 		}
-		if (Fx.Kind == EWS2WeaponFxKind::Muzzle && Fx.Style == Recipe.Style)
+		if (Fx.Kind == EWS2WeaponFxKind::Muzzle && Fx.Style == Style)
 		{
 			if (!Flash || Fx.StartedAt >= Flash->StartedAt)
 			{
@@ -607,7 +589,7 @@ void FWS2WeaponMuzzleProof::LogFused(AWS2GameMode& GameMode, const TCHAR* Recipe
 	}
 	FString Line = FString::Printf(
 		TEXT("MUZZLE PROOF FUSED recipe=%s base=%s style=%d fired=%d mesh=%s comp=%s rendered_set=%d rendered=(%.3f,%.3f,%.3f) emitter=(%.3f,%.3f,%.3f) emitter_rendered_delta=%.4f fire_emitter=(%.3f,%.3f,%.3f) 		fire_rendered_set=%d fire_rendered=(%.3f,%.3f,%.3f) fire_rendered_delta=%.4f fire_tip_set=%d fire_tip=(%.3f,%.3f,%.3f) fire_emitter_tip_delta=%.4f tip_world=(%.3f,%.3f,%.3f) fire_tip_delta=%.4f rendered_tip_delta=%.4f"),
-		RecipeId, BaseId, static_cast<int32>(Recipe.Style), bFiredThisWeapon ? 1 : 0,
+		RecipeId, BaseId, static_cast<int32>(Style), bFiredThisWeapon ? 1 : 0,
 		Comp && Comp->GetStaticMesh() ? *Comp->GetStaticMesh()->GetPathName() : TEXT("none"),
 		Comp ? *Comp->GetName() : TEXT("none"),
 		LiveRendered.IsSet() ? 1 : 0,
@@ -624,7 +606,7 @@ void FWS2WeaponMuzzleProof::LogFused(AWS2GameMode& GameMode, const TCHAR* Recipe
 		FireTip.IsSet() ? FireTip->X : 0.0, FireTip.IsSet() ? FireTip->Y : 0.0, FireTip.IsSet() ? FireTip->Z : 0.0,
 		FireTip.IsSet() ? FVector::Dist(FireEmitter, FireTip.GetValue()) : -1.0,
 		Tip.bValid ? Tip.TipWorld.X : 0.0, Tip.bValid ? Tip.TipWorld.Y : 0.0, Tip.bValid ? Tip.TipWorld.Z : 0.0,
-		Tip.bValid ? FVector::Dist(FireEmitter, Tip.TipWorld) : -1.0,
+		FireTip.IsSet() ? FVector::Dist(FireEmitter, FireTip.GetValue()) : -1.0,
 		Tip.bValid && LiveRendered.IsSet() ? FVector::Dist(LiveRendered.GetValue(), Tip.TipWorld) : -1.0);
 	if (Flash)
 	{
@@ -641,7 +623,8 @@ void FWS2WeaponMuzzleProof::LogFused(AWS2GameMode& GameMode, const TCHAR* Recipe
 		const FVector StreamStart = MuzzleProofFxWorld(*Stream);
 		Line += FString::Printf(TEXT(" stream=1 stream_start=(%.3f,%.3f,%.3f) stream_tip_delta=%.4f stream_slot=%d"),
 			StreamStart.X, StreamStart.Y, StreamStart.Z,
-			Tip.bValid ? FVector::Dist(StreamStart, Tip.TipWorld) : -1.0, Stream->WaterHoseSlot);
+			FireTip.IsSet() ? FVector::Dist(StreamStart, FireTip.GetValue())
+				: (Tip.bValid ? FVector::Dist(StreamStart, Tip.TipWorld) : -1.0), Stream->WaterHoseSlot);
 	}
 	else
 	{
@@ -726,8 +709,14 @@ void FWS2WeaponMuzzleProof::SampleLive(AWS2GameMode& GameMode, float RealTime, c
 		const UStaticMeshComponent* Comp = Pawn->GetRenderedWeaponComponent(Id, Fx.WaterHoseSlot);
 		const FMuzzleProofMeshTip Tip = MuzzleProofMeasureTip(Comp, Id, EWS2WeaponStyle::Water);
 		const FVector Start = MuzzleProofFxWorld(Fx);
-		const float StartDelta = Rendered.IsSet() ? FVector::Dist(Start, Rendered.GetValue()) : -1.f;
-		const float TipDelta = Rendered.IsSet() && Tip.bValid ? FVector::Dist(Rendered.GetValue(), Tip.TipWorld) : -1.f;
+		// The renderer draws the jet from the current rendered muzzle every
+		// frame; the authority Start is a pulse-time sample and lags behind
+		// recoil/bob between pulses. Measure the drawn start against the mesh
+		// tip and report the pulse lag as a diagnostic only.
+		const FVector DrawStart = Rendered.IsSet() ? Rendered.GetValue() : Start;
+		const float StartDelta = Rendered.IsSet() && Tip.bValid ? FVector::Dist(DrawStart, Tip.TipWorld) : -1.f;
+		const float TipDelta = StartDelta;
+		const float PulseLag = Rendered.IsSet() ? FVector::Dist(Start, Rendered.GetValue()) : -1.f;
 		if (StartDelta > WorstStart)
 		{
 			WorstStart = StartDelta;
@@ -736,8 +725,8 @@ void FWS2WeaponMuzzleProof::SampleLive(AWS2GameMode& GameMode, float RealTime, c
 		{
 			WorstTip = TipDelta;
 		}
-		Detail += FString::Printf(TEXT(" slot=%d id=%s start_delta=%.3f tip_delta=%.3f"),
-			Fx.WaterHoseSlot, *Id, StartDelta, TipDelta);
+		Detail += FString::Printf(TEXT(" slot=%d id=%s start_delta=%.3f tip_delta=%.3f pulse_lag=%.3f"),
+			Fx.WaterHoseSlot, *Id, StartDelta, TipDelta, PulseLag);
 	}
 	for (const AWS2Crowd::FEnemy& Enemy : Crowd->Enemies)
 	{
@@ -1465,14 +1454,16 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			Stage = 10;
 			return;
 		}
+		const TArray<WS2WeaponFusion::FRecipe>& Recipes = WS2WeaponFusion::Recipes();
 		++FusedCursor;
-		if (FusedCursor >= static_cast<int32>(UE_ARRAY_COUNT(MuzzleProofFused)))
+		if (!Recipes.IsValidIndex(FusedCursor))
 		{
 			Stage = 33;
 			WaitUntil = RealTime + 0.05f;
 			return;
 		}
-		const FMuzzleProofFusedRecipe& Recipe = MuzzleProofFused[FusedCursor];
+		const WS2WeaponFusion::FRecipe& Recipe = Recipes[FusedCursor];
+		const EWS2WeaponStyle Style = WS2WeaponVisual::FusionStyleFor(Recipe.Id, EWS2WeaponStyle::Brass);
 		Crowd->ClearAll();
 		for (int32 S = 0; S < 6; ++S)
 		{
@@ -1485,16 +1476,12 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		UWS2WeaponComponent* Slot = Pawn->Weapons[0];
 		Slot->SetWeapon(Recipe.Base, 0);
 		TArray<FWS2FusionIngredient> Donors;
-		FWS2FusionIngredient First;
-		First.Id = Recipe.DonorA;
-		First.Tier = 0;
-		Donors.Add(First);
-		if (Recipe.DonorB)
+		for (const FString& Required : Recipe.Requires)
 		{
-			FWS2FusionIngredient Second;
-			Second.Id = Recipe.DonorB;
-			Second.Tier = 0;
-			Donors.Add(Second);
+			FWS2FusionIngredient Donor;
+			Donor.Id = Required;
+			Donor.Tier = 0;
+			Donors.Add(Donor);
 		}
 		Slot->SetFusionDonors(Donors);
 		Slot->SetAutoFireEnabled(false);
@@ -1535,8 +1522,8 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			}
 		}
 		SyncCloseUp(GameMode, Pawn->GetActorLocation() + FVector(90.0, 0.0, 55.0), FVector(0.0, -145.0, 540.0));
-		LogLine(FString::Printf(TEXT("MUZZLE PROOF FUSED SETUP recipe=%s base=%s donors=%d targets=%d"),
-			Recipe.Recipe, Recipe.Base, Donors.Num(), DummyDef ? 1 : 0));
+		LogLine(FString::Printf(TEXT("MUZZLE PROOF FUSED SETUP recipe=%s base=%s style=%d mesh=%s donors=%d targets=%d"),
+			*Recipe.Id, *Recipe.Base, static_cast<int32>(Style), *Recipe.MeshPath, Donors.Num(), DummyDef ? 1 : 0));
 		bFusedHeldShot = false;
 		Stage = 31;
 		WaitUntil = RealTime + 0.30f;
@@ -1559,20 +1546,22 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 			return;
 		}
 		AWS2PlayerPawn* Pawn = GameMode.PlayerPawn;
+		const TArray<WS2WeaponFusion::FRecipe>& Recipes = WS2WeaponFusion::Recipes();
 		if (!Pawn || !Pawn->Weapons.IsValidIndex(0) || !Pawn->Weapons[0]
-			|| FusedCursor < 0 || FusedCursor >= static_cast<int32>(UE_ARRAY_COUNT(MuzzleProofFused)))
+			|| !Recipes.IsValidIndex(FusedCursor))
 		{
 			Stage = 10;
 			return;
 		}
-		const FMuzzleProofFusedRecipe& Recipe = MuzzleProofFused[FusedCursor];
+		const WS2WeaponFusion::FRecipe& Recipe = Recipes[FusedCursor];
+		const EWS2WeaponStyle Style = WS2WeaponVisual::FusionStyleFor(Recipe.Id, EWS2WeaponStyle::Brass);
 		if (!bFusedHeldShot)
 		{
 			// Capture the held fused mesh before firing. Dart recipes hide the
 			// held mesh during the 44 ms throw, so the fired shot alone cannot
 			// show their imported mesh.
 			bFusedHeldShot = true;
-			RequestShot(FString::Printf(TEXT("fused-held-%s"), Recipe.Recipe));
+			RequestShot(FString::Printf(TEXT("fused-held-%s"), *Recipe.Id));
 			Stage = 41;
 			WaitUntil = RealTime + 0.10f;
 			break;
@@ -1580,10 +1569,10 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		FireGameTime = World->GetTimeSeconds();
 		FireReal = RealTime;
 		bFiredThisWeapon = Pawn->Weapons[0]->FireProofOnce();
-		FireRendered = Pawn->GetRenderedWeaponEmitter(Recipe.Base, Recipe.Style, 0);
-		FireEmitter = Pawn->GetWeaponEmitterWorld(Recipe.Base, FVector2D(1.f, 0.f), Recipe.Style, 0);
+		FireRendered = Pawn->GetRenderedWeaponEmitter(Recipe.Base, Style, 0);
+		FireEmitter = Pawn->GetWeaponEmitterWorld(Recipe.Base, FVector2D(1.f, 0.f), Style, 0);
 		FireTip = MuzzleProofBoxTip(Pawn->GetRenderedWeaponComponent(Recipe.Base, 0));
-		PendingShotName = FString::Printf(TEXT("fused-%s"), Recipe.Recipe);
+		PendingShotName = FString::Printf(TEXT("fused-%s"), *Recipe.Id);
 		Stage = 32;
 		WaitUntil = RealTime + 0.04f;
 		break;
@@ -1594,13 +1583,14 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		{
 			return;
 		}
-		if (FusedCursor < 0 || FusedCursor >= static_cast<int32>(UE_ARRAY_COUNT(MuzzleProofFused)))
+		const TArray<WS2WeaponFusion::FRecipe>& Recipes = WS2WeaponFusion::Recipes();
+		if (!Recipes.IsValidIndex(FusedCursor))
 		{
 			Stage = 10;
 			return;
 		}
-		const FMuzzleProofFusedRecipe& Recipe = MuzzleProofFused[FusedCursor];
-		LogFused(GameMode, Recipe.Recipe, Recipe.Base);
+		const WS2WeaponFusion::FRecipe& Recipe = Recipes[FusedCursor];
+		LogFused(GameMode, *Recipe.Id, *Recipe.Base);
 		RequestShot(PendingShotName.IsEmpty() ? TEXT("fused") : *PendingShotName);
 		PendingShotName.Reset();
 		Stage = 38;
@@ -1873,7 +1863,7 @@ void FWS2WeaponMuzzleProof::Tick(AWS2GameMode& GameMode, float RealTime)
 		LogLine(FString::Printf(
 			TEXT("MUZZLE PROOF RESULT weapons=%d chains=%d fused=%d shots_requested=%d shots_verified=%d live_samples=%d live_max_streams=%d live_max_start_delta=%.3f live_max_tip_delta=%.3f real=%.3f"),
 			Db.Weapons.Num(), FMath::Max(0, ChainCursor + 1),
-			FMath::Min(FusedCursor + 1, static_cast<int32>(UE_ARRAY_COUNT(MuzzleProofFused))),
+			FMath::Min(FusedCursor + 1, WS2WeaponFusion::Recipes().Num()),
 			ShotsRequested, ShotsVerified, LiveSamples, LiveMaxStreams, LiveMaxStartDelta, LiveMaxTipDelta,
 			RealTime - StartedReal));
 		bFinished = true;

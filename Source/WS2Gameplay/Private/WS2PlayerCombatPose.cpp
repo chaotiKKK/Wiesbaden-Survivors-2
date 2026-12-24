@@ -849,6 +849,11 @@ void AWS2PlayerPawn::UpdateBodyPresentation(float DeltaSeconds, bool bEvading, b
 		const FString Kind = Def ? Def->Kind : FString();
 		const FString Element = Def && !Def->Tiers.IsEmpty() ? Def->Tiers[0].Element : FString();
 		BodyPoseStyle = WS2WeaponVisual::StyleFor(Id, Kind, Element);
+		const FString RecipeId = GetFusionRecipeIdForSlot(WeaponFireView.WeaponSlot);
+		if (!RecipeId.IsEmpty())
+		{
+			BodyPoseStyle = WS2WeaponVisual::FusionStyleFor(RecipeId, BodyPoseStyle);
+		}
 		bBodySwing = Kind == TEXT("melee");
 		BodyAttackDuration = WS2WeaponVisual::AttackDuration(Id, BodyPoseStyle, bBodySwing);
 	}

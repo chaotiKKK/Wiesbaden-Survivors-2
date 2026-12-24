@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Containers/StaticArray.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
@@ -508,18 +509,38 @@ void AWS2Arena::Build()
 	{
 		Ground->SetMaterial(0, GroundSurface);
 
-																// Existing floor materials are unlit, so extra scene lighting cannot make
-							// them easier to read. Reuse the depth-tested zone material as a dark,
-							// translucent tone wash over the floor: it deepens the grounds slightly so
-							// figures, status rings and projectiles stand out. Meshes above remain unaffected.
-			UMaterialInterface* WashMaterial = LoadObject<UMaterialInterface>(nullptr,
-				TEXT("/Game/Art/Arena/Zones/M_WS2ArenaZoneOverlay.M_WS2ArenaZoneOverlay"));
-			const uint8 WashPixel[] = {28, 24, 20, 44}; // BGRA, about 17% opacity dark tone
-		UTexture2D* WashTexture = WashMaterial ? UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8,
-			NAME_None, TConstArrayView64<uint8>(WashPixel, UE_ARRAY_COUNT(WashPixel))) : nullptr;
+		// Existing floor materials are unlit, so extra scene lighting cannot make
+		// them easier to read. Reuse the depth-tested zone material as a radial
+		// tone wash over the floor: the centre stays slightly lighter while the
+		// rim darkens, so figures, status rings and projectiles draw the eye.
+		// Meshes above remain unaffected.
+		UMaterialInterface* WashMaterial = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Art/Arena/Zones/M_WS2ArenaZoneOverlay.M_WS2ArenaZoneOverlay"));
+		constexpr int32 WashSize = 64;
+		TArray<uint8> WashPixels;
+		WashPixels.SetNumUninitialized(WashSize * WashSize * 4);
+		for (int32 WashY = 0; WashY < WashSize; ++WashY)
+		{
+			for (int32 WashX = 0; WashX < WashSize; ++WashX)
+			{
+				const float NX = (WashX + 0.5f) / WashSize * 2.f - 1.f;
+				const float NY = (WashY + 0.5f) / WashSize * 2.f - 1.f;
+				const float Radius = FMath::Clamp(FMath::Sqrt(NX * NX + NY * NY) / 1.41421356f, 0.f, 1.f);
+				const float Edge = FMath::SmoothStep(0.32f, 1.f, Radius);
+				const uint8 Alpha = static_cast<uint8>(FMath::RoundToInt(FMath::Lerp(34.f, 64.f, Edge)));
+				uint8* Pixel = &WashPixels[(WashY * WashSize + WashX) * 4];
+				Pixel[0] = 28;
+				Pixel[1] = 24;
+				Pixel[2] = 20;
+				Pixel[3] = Alpha;
+			}
+		}
+		UTexture2D* WashTexture = WashMaterial ? UTexture2D::CreateTransient(WashSize, WashSize, PF_B8G8R8A8,
+			NAME_None, TConstArrayView64<uint8>(WashPixels.GetData(), WashPixels.Num())) : nullptr;
 		if (WashTexture)
 		{
 			WashTexture->NeverStream = true;
+			WashTexture->Filter = TF_Bilinear;
 			WashTexture->UpdateResource();
 			if (UMaterialInstanceDynamic* WashMid = UMaterialInstanceDynamic::Create(WashMaterial, this))
 			{
@@ -1203,9 +1224,14 @@ void AWS2Arena::BuildBossLayout()
 	FWS2Rng Rng(FCrc::StrCrc32(*Def.Id));
 
 	// Landmark off the spawn point: a solid base on the exact centre would hide
-	// the player and the first enemy ring behind its top face.
-	AddKit(TEXT("Monopteros"), GetCenter() + FVector2D(0.f, -430.f), FVector2D(420.f, 420.f), 1.f, 0.f,
-		FLinearColor(0.7f, 0.6f, 0.55f), 480.f);
+	// the player and the first enemy ring behind its top face. It is also
+	// registered as a visibility occluder so it cuts away when it shields the
+	// player or nearby enemies from the camera.
+	if (UStaticMeshComponent* Monopteros = AddKit(TEXT("Monopteros"), GetCenter() + FVector2D(0.f, -430.f),
+		FVector2D(420.f, 420.f), 1.f, 0.f, FLinearColor(0.7f, 0.6f, 0.55f), 480.f))
+	{
+		RememberVisibilityOccluder(*Monopteros, INDEX_NONE);
+	}
 
 	for (int32 i = 0; i < FMath::Max(2, Def.Buildings); ++i)
 	{
@@ -1546,6 +1572,13 @@ void AWS2Arena::AddBlock(const FVector2D& Min, const FVector2D& Max, bool bCover
 	{
 		RememberCityRoof(*Comp, Blocks.Num() - 1);
 	}
+	else if (Comp)
+	{
+		// Non-city arenas and city props outside the roofs get the same cheap
+		// cutaway when they hide the player from the local camera. The logical
+		// block and collision footprint stay untouched; only the scale is lowered.
+		RememberVisibilityOccluder(*Comp, Blocks.Num() - 1);
+	}
 }
 
 UStaticMesh* AWS2Arena::LoadKitMesh(const FString& Piece)
@@ -1862,6 +1895,7 @@ void AWS2Arena::Tick(float DeltaSeconds)
 	{
 		AnimateAtmosphere(GetWorld()->GetTimeSeconds());
 		AnimateBrandmauerDressing(GetWorld()->GetTimeSeconds(), DeltaSeconds);
+		UpdateVisibilityOccluders(DeltaSeconds);
 	}
 	if (MovingWalls.IsEmpty() || MovingWallPhase < 0.0 || GetWorld()->IsPaused())
 	{

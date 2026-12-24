@@ -89,6 +89,202 @@ namespace
 		return Size;
 	}
 
+	// --- Weihnachtliche Titeldekoration --------------------------------------
+	// Procedural Slate only: no extra textures, no gameplay state, no input.
+	uint32 HolidayHash(uint32 Value)
+	{
+		Value ^= Value >> 16;
+		Value *= 0x7feb352dU;
+		Value ^= Value >> 15;
+		Value *= 0x846ca68bU;
+		Value ^= Value >> 16;
+		return Value;
+	}
+
+	float HolidayUnit(int32 Index, uint32 Salt)
+	{
+		return static_cast<float>(HolidayHash(static_cast<uint32>(Index) * 0x9e3779b9U + Salt) & 0x00ffffffU)
+			/ static_cast<float>(0x01000000U);
+	}
+
+	FLinearColor HolidayBulbColor(int32 Index)
+	{
+		static const FLinearColor Palette[] = {
+			FLinearColor(1.00f, 0.80f, 0.42f),
+			FLinearColor(1.00f, 0.93f, 0.76f),
+			FLinearColor(0.93f, 0.20f, 0.20f),
+			FLinearColor(1.00f, 0.76f, 0.36f),
+			FLinearColor(0.22f, 0.74f, 0.58f),
+		};
+		const int32 Count = static_cast<int32>(UE_ARRAY_COUNT(Palette));
+		return Palette[((Index % Count) + Count) % Count];
+	}
+
+	void HolidayDiamond(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
+		const FSlateBrush* White, const FVector2D& Center, double Size, const FLinearColor& Color,
+		double AngleRadians = UE_PI / 4.0)
+	{
+		if (!White || Size <= 0.2 || Color.A <= 0.001f)
+		{
+			return;
+		}
+		const FVector2D At = Center - FVector2D(Size * 0.5, Size * 0.5);
+		const FPaintGeometry Paint = Geometry.ToPaintGeometry(
+			FVector2f(static_cast<float>(Size), static_cast<float>(Size)),
+			FSlateLayoutTransform(FVector2f(static_cast<float>(At.X), static_cast<float>(At.Y))));
+		FSlateDrawElement::MakeRotatedBox(Elements, Layer, Paint, White, ESlateDrawEffect::NoPixelSnapping,
+			static_cast<float>(AngleRadians), TOptional<FVector2f>(),
+			FSlateDrawElement::RelativeToElement, Color);
+	}
+
+	void HolidayLine(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
+		std::initializer_list<FVector2D> Points, float Thickness, const FLinearColor& Color)
+	{
+		if (Points.size() < 2 || Color.A <= 0.001f)
+		{
+			return;
+		}
+		TArray<FVector2f> Converted;
+		Converted.Reserve(static_cast<int32>(Points.size()));
+		for (const FVector2D& Point : Points)
+		{
+			Converted.Add(FVector2f(static_cast<float>(Point.X), static_cast<float>(Point.Y)));
+		}
+		FSlateDrawElement::MakeLines(Elements, Layer, Geometry.ToPaintGeometry(), MoveTemp(Converted),
+			ESlateDrawEffect::NoPixelSnapping, Color, true, FMath::Max(0.5f, Thickness));
+	}
+
+	void HolidayBulb(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
+		const FSlateBrush* White, const FVector2D& Center, double Scale, const FLinearColor& Color, float Alpha)
+	{
+		const float A = FMath::Clamp(Alpha, 0.f, 1.f);
+		HolidayDiamond(Elements, Layer, Geometry, White, Center, 15.0 * Scale, Color.CopyWithNewOpacity(0.05f * A));
+		HolidayDiamond(Elements, Layer, Geometry, White, Center, 10.5 * Scale, Color.CopyWithNewOpacity(0.09f * A));
+		HolidayDiamond(Elements, Layer + 1, Geometry, White, Center, 4.8 * Scale, Color.CopyWithNewOpacity(0.94f * A));
+		HolidayDiamond(Elements, Layer + 2, Geometry, White, Center, 1.9 * Scale,
+			FLinearColor(1.f, 0.97f, 0.88f, 0.82f * A));
+	}
+
+	void HolidayStar(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
+		const FSlateBrush* White, const FVector2D& Center, double Size, const FLinearColor& Color, float Alpha)
+	{
+		const float A = FMath::Clamp(Alpha, 0.f, 1.f);
+		HolidayDiamond(Elements, Layer, Geometry, White, Center, Size * 1.5, Color.CopyWithNewOpacity(0.10f * A));
+		HolidayLine(Elements, Layer + 1, Geometry, { Center + FVector2D(0.0, -Size), Center, Center + FVector2D(0.0, Size) },
+			FMath::Max(0.8f, static_cast<float>(Size * 0.16)), Color.CopyWithNewOpacity(0.88f * A));
+		HolidayLine(Elements, Layer + 1, Geometry, { Center + FVector2D(-Size * 0.72, 0.0), Center, Center + FVector2D(Size * 0.72, 0.0) },
+			FMath::Max(0.8f, static_cast<float>(Size * 0.16)), Color.CopyWithNewOpacity(0.88f * A));
+		const double Diagonal = Size * 0.34;
+		HolidayLine(Elements, Layer + 1, Geometry, { Center + FVector2D(-Diagonal, -Diagonal), Center, Center + FVector2D(Diagonal, Diagonal) },
+			FMath::Max(0.7f, static_cast<float>(Size * 0.10)), Color.CopyWithNewOpacity(0.48f * A));
+		HolidayLine(Elements, Layer + 1, Geometry, { Center + FVector2D(Diagonal, -Diagonal), Center, Center + FVector2D(-Diagonal, Diagonal) },
+			FMath::Max(0.7f, static_cast<float>(Size * 0.10)), Color.CopyWithNewOpacity(0.48f * A));
+		HolidayDiamond(Elements, Layer + 2, Geometry, White, Center, Size * 0.36,
+			FLinearColor(1.f, 0.95f, 0.78f, 0.95f * A));
+	}
+
+	void HolidayPineSpray(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
+		const FSlateBrush* White, const FVector2D& Anchor, double Scale, double Time, bool bFullSpray = true)
+	{
+		if (Scale <= 0.05 || !White)
+		{
+			return;
+		}
+		const FLinearColor Twig(0.12f, 0.26f, 0.17f, 0.92f);
+		const FLinearColor NeedleDark(0.055f, 0.23f, 0.16f, 0.90f);
+		const FLinearColor NeedleLight(0.20f, 0.45f, 0.29f, 0.82f);
+		const FLinearColor Berry(0.80f, 0.10f, 0.14f, 0.96f);
+		const FLinearColor BerryShine(1.f, 0.74f, 0.64f, 0.58f);
+		const FLinearColor Gold = WS2InterfaceStyle::Accent;
+		const FVector2D A0 = Anchor;
+		const FVector2D A1 = Anchor + FVector2D(-36.0 * Scale, 8.0 * Scale);
+		const FVector2D A2 = Anchor + FVector2D(-72.0 * Scale, 14.0 * Scale);
+		const FVector2D B1 = Anchor + FVector2D(-15.0 * Scale, 21.0 * Scale);
+		const FVector2D B2 = Anchor + FVector2D(-30.0 * Scale, 43.0 * Scale);
+		HolidayLine(Elements, Layer, Geometry, { A0, A1, A2 },
+			FMath::Max(0.8f, static_cast<float>(2.0 * Scale)), Twig);
+		HolidayLine(Elements, Layer, Geometry, { Anchor + FVector2D(-5.0 * Scale, 2.0 * Scale), B1, B2 },
+			FMath::Max(0.8f, static_cast<float>(1.7 * Scale)), Twig);
+		const auto Needles = [&](const FVector2D& P0, const FVector2D& P1, int32 Count)
+		{
+			const FVector2D Delta = P1 - P0;
+			const double Length = Delta.Size();
+			if (Length < 1.0)
+			{
+				return;
+			}
+			const FVector2D Direction = Delta / Length;
+			const FVector2D Normal(-Direction.Y, Direction.X);
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				const double T = static_cast<double>(Index + 1) / static_cast<double>(Count + 1);
+				const FVector2D At = FMath::Lerp(P0, P1, T);
+				const double NeedleLength = (10.0 + 3.0 * (Index % 2)) * Scale;
+				const FLinearColor Tint = Index % 2 == 0 ? NeedleDark : NeedleLight;
+				const FVector2D Forward = (Direction * 0.35 + Normal * 0.9).GetSafeNormal();
+				const FVector2D Back = (Direction * 0.35 - Normal * 0.9).GetSafeNormal();
+				HolidayLine(Elements, Layer + 1, Geometry, { At, At + Forward * NeedleLength },
+					FMath::Max(0.7f, static_cast<float>(1.25 * Scale)), Tint);
+				HolidayLine(Elements, Layer + 1, Geometry, { At, At + Back * NeedleLength },
+					FMath::Max(0.7f, static_cast<float>(1.25 * Scale)), Tint);
+			}
+		};
+		Needles(A0, A1, 3);
+		Needles(A1, A2, 4);
+		Needles(B1, B2, 4);
+		const FVector2D Berry1 = Anchor + FVector2D(-11.0 * Scale, 10.0 * Scale);
+		const FVector2D Berry2 = Anchor + FVector2D(-19.0 * Scale, 17.0 * Scale);
+		const FVector2D Berry3 = Anchor + FVector2D(-7.0 * Scale, 20.0 * Scale);
+		HolidayDiamond(Elements, Layer + 2, Geometry, White, Berry1, 7.2 * Scale, Berry);
+		HolidayDiamond(Elements, Layer + 2, Geometry, White, Berry2, 6.2 * Scale, Berry);
+		HolidayDiamond(Elements, Layer + 2, Geometry, White, Berry3, 5.6 * Scale, Berry);
+		HolidayDiamond(Elements, Layer + 3, Geometry, White, Berry1 + FVector2D(-1.2, -1.2) * Scale, 2.2 * Scale, BerryShine);
+		HolidayDiamond(Elements, Layer + 3, Geometry, White, Berry2 + FVector2D(-1.0, -1.0) * Scale, 1.9 * Scale, BerryShine);
+		const float Twinkle = 0.84f + 0.16f * static_cast<float>(FMath::Sin(Time * 1.7 + 0.5));
+		HolidayStar(Elements, Layer + 4, Geometry, White, Anchor + FVector2D(-3.0 * Scale, 3.0 * Scale),
+			8.5 * Scale, Gold, Twinkle);
+		if (bFullSpray)
+		{
+			HolidayLine(Elements, Layer + 2, Geometry, {
+				Anchor + FVector2D(-27.0 * Scale, 11.0 * Scale),
+				Anchor + FVector2D(-27.0 * Scale, 25.0 * Scale) },
+				FMath::Max(0.7f, static_cast<float>(1.0 * Scale)), Gold.CopyWithNewOpacity(0.55f));
+			HolidayStar(Elements, Layer + 4, Geometry, White, Anchor + FVector2D(-27.0 * Scale, 29.0 * Scale),
+				5.2 * Scale, Gold, 0.76f);
+		}
+	}
+
+	void HolidaySnowfall(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry,
+		const FSlateBrush* White, const FVector2D& Size, double Time)
+	{
+		if (!White || Size.X <= 1.0 || Size.Y <= 1.0)
+		{
+			return;
+		}
+		const double Scale = FMath::Clamp(FMath::Min(Size.X / 1280.0, Size.Y / 720.0), 0.62, 1.55);
+		const double Area = (Size.X * Size.Y) / (1280.0 * 720.0);
+		const int32 Count = FMath::Clamp(FMath::RoundToInt(36.0 * Area) + 12, 16, 58);
+		const bool bCalm = WS2InterfaceStyle::ReduceFlashEnabled();
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const double Radius = (1.5 + 2.6 * HolidayUnit(Index, 0xA1U)) * Scale;
+			const double Speed = (17.0 + 27.0 * HolidayUnit(Index, 0xB2U)) * Scale * (bCalm ? 0.6 : 1.0);
+			const double Phase = HolidayUnit(Index, 0xC3U) * 6.2831853;
+			const double Sway = (8.0 + 20.0 * HolidayUnit(Index, 0xD4U)) * Scale;
+			const double BaseX = HolidayUnit(Index, 0xE5U) * (Size.X + 40.0 * Scale);
+			const double BaseY = HolidayUnit(Index, 0xF6U) * (Size.Y + 40.0 * Scale);
+			const double Y = FMath::Fmod(BaseY + Speed * Time, Size.Y + 40.0 * Scale) - 20.0 * Scale;
+			const double X = FMath::Fmod(BaseX + FMath::Sin(Time * (0.32 + 0.35 * HolidayUnit(Index, 0x17U)) + Phase) * Sway
+				+ Size.X + 40.0 * Scale, Size.X + 40.0 * Scale) - 20.0 * Scale;
+			const float Glow = 0.78f + 0.22f * static_cast<float>(FMath::Sin(Time * 1.2 + Phase));
+			const float Alpha = (0.20f + 0.28f * HolidayUnit(Index, 0x28U)) * (bCalm ? 0.8f : 1.f);
+			HolidayDiamond(Elements, Layer, Geometry, White, FVector2D(X, Y), Radius * 2.6,
+				FLinearColor(0.78f, 0.88f, 1.f, Alpha * 0.14f * Glow));
+			HolidayDiamond(Elements, Layer + 1, Geometry, White, FVector2D(X, Y), Radius * 1.15,
+				FLinearColor(0.90f, 0.95f, 1.f, Alpha * Glow));
+		}
+	}
+
 #if PLATFORM_WINDOWS
 	// Brief, non-interactive companion-download card. The four-module quiet
 	// zone is part of the generated matrix and remains white at every scale.
@@ -439,7 +635,13 @@ namespace
 			SetVisibility(EVisibility::HitTestInvisible);
 			SetClipping(EWidgetClipping::ClipToBoundsAlways);
 			bAnimate = Args._Animate;
-			const FString ImagePath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("TitleWiesbaden.jpg"));
+			StartedAt = FPlatformTime::Seconds();
+			// Meshy winter restyle of the title key art; the original stays as fallback.
+			FString ImagePath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("TitleWiesbadenWinter.jpg"));
+			if (!FPaths::FileExists(ImagePath))
+			{
+				ImagePath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("TitleWiesbaden.jpg"));
+			}
 			if (FPaths::FileExists(ImagePath))
 			{
 				BackdropTexture.Reset(FImageUtils::ImportFileAsTexture2D(ImagePath));
@@ -448,6 +650,10 @@ namespace
 					BackdropBrush = MakeUnique<FSlateImageBrush>(BackdropTexture.Get(),
 						FVector2D(BackdropTexture->GetSizeX(), BackdropTexture->GetSizeY()));
 				}
+			}
+			if (bAnimate)
+			{
+				RegisterActiveTimer(0.10f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2TitleBackdrop::Animate));
 			}
 		}
 
@@ -488,13 +694,239 @@ namespace
 				  {FVector2f(0.f, Size.Y * 0.30f), FLinearColor(0.f, 0.f, 0.f, 0.f)},
 				  {FVector2f(0.f, Size.Y * 0.72f), FLinearColor(0.f, 0.f, 0.f, 0.f)},
 				  {FVector2f(0.f, Size.Y), TitleInk.CopyWithNewOpacity(0.34f)} }, Orient_Vertical);
-			return Layer + 1;
+			// Gentle snowfall sits behind the menu panels and scales with the viewport.
+			const double SnowTime = bAnimate ? FMath::Max(0.0, FPlatformTime::Seconds() - StartedAt) : 0.0;
+			HolidaySnowfall(Elements, Layer + 2, Geometry, FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")), Size, SnowTime);
+			return Layer + 3;
 		}
 
 	private:
+		EActiveTimerReturnType Animate(double, float)
+		{
+			if (!bAnimate)
+			{
+				return EActiveTimerReturnType::Stop;
+			}
+			Invalidate(EInvalidateWidgetReason::Paint);
+			return EActiveTimerReturnType::Continue;
+		}
+
 		bool bAnimate = true;
+		double StartedAt = 0.0;
 		TStrongObjectPtr<UTexture2D> BackdropTexture;
 		TUniquePtr<FSlateImageBrush> BackdropBrush;
+	};
+
+	// Weihnachtsbeleuchtung ueber dem freien Himmel zwischen Logo-Platte und
+	// oberer rechter Ecke. Sie liegt hinter der Navigation und ist nicht klickbar.
+	class SWS2HolidayTrim : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2HolidayTrim) {}
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments&)
+		{
+			SetVisibility(EVisibility::HitTestInvisible);
+			SetClipping(EWidgetClipping::ClipToBoundsAlways);
+			StartedAt = FPlatformTime::Seconds();
+			RegisterActiveTimer(0.15f, FWidgetActiveTimerDelegate::CreateSP(this, &SWS2HolidayTrim::Animate));
+		}
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			const FVector2D Size = Geometry.GetLocalSize();
+			if (Size.X < 180.0 || Size.Y < 120.0)
+			{
+				return Layer;
+			}
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+			const bool bTouch = TitleUsesTouchLayout();
+			const bool bCompact = Size.Y < 560.0;
+			const bool bCalm = WS2InterfaceStyle::ReduceFlashEnabled();
+			const double Scale = FMath::Clamp(FMath::Min(Size.X / 1280.0, Size.Y / 720.0), 0.62, 1.55);
+			const double Time = bCalm ? 0.65 : FPlatformTime::Seconds() - StartedAt;
+
+			// Small line-art pine sprig with berries and a warm star in the corner.
+			const FVector2D Corner(Size.X - 12.0 * Scale, 6.0 * Scale);
+			HolidayPineSpray(Elements, Layer + 5, Geometry, White, Corner, Scale * 0.9, Time);
+
+			// Fairy lights span the free sky between the logo plate and the reserved
+			// top-right corner (QR card on desktop). They stay above the characters
+			// and behind every interactive control.
+			const double LeftMargin = bTouch ? 14.0 : 22.0;
+			const double LogoWidth = bTouch ? (bCompact ? 230.0 : 310.0) : (bCompact ? 260.0 : 450.0);
+			const double PlatePadding = bTouch ? 24.0 : 32.0;
+			const double StartX = LeftMargin + LogoWidth + PlatePadding + 18.0 * Scale;
+#if PLATFORM_WINDOWS
+			const double RightReserve = FMath::Min(160.0 * Scale, Size.X * 0.28);
+#else
+			const double RightReserve = FMath::Min(78.0 * Scale, Size.X * 0.22);
+#endif
+			const double EndX = Size.X - RightReserve;
+			const double Span = EndX - StartX;
+			if (Span >= 150.0 * Scale)
+			{
+				const int32 Segments = FMath::Clamp(FMath::RoundToInt(Span / (310.0 * Scale)), 1, 4);
+				const double YBase = (bCompact ? 7.0 : 11.0) * Scale;
+				const double Sag = (bCompact ? 21.0 : 31.0) * Scale;
+				int32 BulbIndex = 0;
+				for (int32 Segment = 0; Segment < Segments; ++Segment)
+				{
+					const double X0 = StartX + Span * Segment / Segments;
+					const double X1 = StartX + Span * (Segment + 1) / Segments;
+					const double SegmentWidth = X1 - X0;
+					if (SegmentWidth < 12.0)
+					{
+						continue;
+					}
+					TArray<FVector2f> Wire;
+					const int32 WireSteps = 18;
+					Wire.Reserve(WireSteps + 1);
+					for (int32 Step = 0; Step <= WireSteps; ++Step)
+					{
+						const double T = static_cast<double>(Step) / WireSteps;
+						const double X = FMath::Lerp(X0, X1, T);
+						const double Y = YBase + Sag * FMath::Sin(UE_PI * T);
+						Wire.Add(FVector2f(static_cast<float>(X), static_cast<float>(Y)));
+					}
+					FSlateDrawElement::MakeLines(Elements, Layer + 1, Geometry.ToPaintGeometry(), MoveTemp(Wire),
+						ESlateDrawEffect::NoPixelSnapping, FLinearColor(0.07f, 0.09f, 0.06f, 0.72f), true,
+						FMath::Max(0.8f, static_cast<float>(1.15 * Scale)));
+					HolidayDiamond(Elements, Layer + 2, Geometry, White, FVector2D(X0, YBase), 3.4 * Scale,
+						WS2InterfaceStyle::Accent.CopyWithNewOpacity(0.75f));
+					if (Segment + 1 == Segments)
+					{
+						HolidayDiamond(Elements, Layer + 2, Geometry, White, FVector2D(X1, YBase), 3.4 * Scale,
+							WS2InterfaceStyle::Accent.CopyWithNewOpacity(0.75f));
+					}
+					const int32 BulbCount = FMath::Clamp(FMath::RoundToInt(SegmentWidth / (33.0 * Scale)), 3, 14);
+					for (int32 Bulb = 0; Bulb < BulbCount; ++Bulb)
+					{
+						const double T = (Bulb + 0.5) / BulbCount;
+						const double X = FMath::Lerp(X0, X1, T);
+						const double Y = YBase + Sag * FMath::Sin(UE_PI * T);
+						const float Twinkle = bCalm ? 0.92f
+							: 0.84f + 0.16f * static_cast<float>(FMath::Sin(Time * 1.9 + BulbIndex * 1.31));
+						HolidayBulb(Elements, Layer + 2, Geometry, White, FVector2D(X, Y), Scale,
+							HolidayBulbColor(BulbIndex), Twinkle);
+						++BulbIndex;
+					}
+					// One small bauble hangs from the low point of each swag.
+					if (SegmentWidth >= 130.0 * Scale)
+					{
+						const double CenterX = (X0 + X1) * 0.5;
+						const double CenterY = YBase + Sag;
+						const FLinearColor BaubleColor = Segment % 2 == 0
+							? FLinearColor(0.82f, 0.12f, 0.15f) : FLinearColor(0.90f, 0.72f, 0.34f);
+						const double Drop = (bCompact ? 10.0 : 15.0) * Scale;
+						HolidayLine(Elements, Layer + 2, Geometry, { FVector2D(CenterX, CenterY), FVector2D(CenterX, CenterY + Drop) },
+							FMath::Max(0.8f, static_cast<float>(1.0 * Scale)), WS2InterfaceStyle::Accent.CopyWithNewOpacity(0.68f));
+						const FVector2D Tip(CenterX, CenterY + Drop + 7.0 * Scale);
+						HolidayDiamond(Elements, Layer + 3, Geometry, White, Tip, 11.0 * Scale, BaubleColor);
+						HolidayDiamond(Elements, Layer + 4, Geometry, White, Tip + FVector2D(-2.0, -2.2) * Scale, 2.6 * Scale,
+							FLinearColor(1.f, 0.92f, 0.82f, 0.55f));
+						HolidayDiamond(Elements, Layer + 4, Geometry, White, Tip + FVector2D(0.0, -6.2 * Scale), 2.6 * Scale,
+							WS2InterfaceStyle::Accent.CopyWithNewOpacity(0.95f));
+					}
+				}
+			}
+			return Layer + 10;
+		}
+
+	private:
+		EActiveTimerReturnType Animate(double, float)
+		{
+			Invalidate(EInvalidateWidgetReason::Paint);
+			return EActiveTimerReturnType::Continue;
+		}
+		double StartedAt = 0.0;
+	};
+
+	// Schmale Lichterkette auf der Oberkante des Menue-Docks. Sie nutzt die
+	// vorhandene goldene Akzentlinie und beruehrt keine Beschriftungen.
+	class SWS2HolidayDockRibbon : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2HolidayDockRibbon) {}
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments&)
+		{
+			SetVisibility(EVisibility::HitTestInvisible);
+		}
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(0.0, 8.0); }
+
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			const FVector2D Size = Geometry.GetLocalSize();
+			if (Size.X < 12.0 || Size.Y < 2.0)
+			{
+				return Layer;
+			}
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+			const double Scale = FMath::Clamp(Size.Y / 8.0, 0.7, 1.4);
+			const float LineHeight = FMath::Max(1.f, static_cast<float>(1.4 * Scale));
+			FSlateDrawElement::MakeBox(Elements, Layer,
+				Geometry.ToPaintGeometry(FVector2D(Size.X, LineHeight),
+					FSlateLayoutTransform(FVector2D(0.0, Size.Y - LineHeight))),
+				White, ESlateDrawEffect::None, WS2InterfaceStyle::Accent.CopyWithNewOpacity(0.55f));
+			const bool bCalm = WS2InterfaceStyle::ReduceFlashEnabled();
+			const int32 Count = FMath::Clamp(FMath::FloorToInt(Size.X / (35.0 * Scale)), 3, 48);
+			const double Inset = FMath::Min(14.0 * Scale, Size.X * 0.1);
+			const double Span = Size.X - 2.0 * Inset;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				const double T = (Index + 0.5) / Count;
+				const double X = Inset + Span * T;
+				const double Y = Size.Y * 0.42 + FMath::Sin(T * Count * UE_PI) * 0.9 * Scale;
+				const float Twinkle = bCalm ? 0.88f
+					: 0.84f + 0.16f * static_cast<float>(FMath::Sin(Index * 1.3));
+				const FLinearColor Color = HolidayBulbColor(Index);
+				HolidayDiamond(Elements, Layer + 1, Geometry, White, FVector2D(X, Y), 7.8 * Scale,
+					Color.CopyWithNewOpacity(0.10f * Twinkle));
+				HolidayDiamond(Elements, Layer + 2, Geometry, White, FVector2D(X, Y), 3.6 * Scale,
+					Color.CopyWithNewOpacity(0.94f));
+				HolidayDiamond(Elements, Layer + 3, Geometry, White, FVector2D(X, Y), 1.4 * Scale,
+					FLinearColor(1.f, 0.96f, 0.86f, 0.85f));
+			}
+			return Layer + 3;
+		}
+	};
+
+	// Kleiner Tannenzweig fuer die obere rechte Ecke der Logo-Platte. Er sitzt
+	// in der transparenten Ecke des Logos und ueberdeckt keinen Text.
+	class SWS2HolidayCornerSprig : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWS2HolidayCornerSprig) {}
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments&)
+		{
+			SetVisibility(EVisibility::HitTestInvisible);
+		}
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(44.0, 30.0); }
+
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			const FVector2D Size = Geometry.GetLocalSize();
+			if (Size.X < 8.0 || Size.Y < 8.0)
+			{
+				return Layer;
+			}
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+			const double LocalScale = FMath::Min(Size.X / 92.0, Size.Y / 64.0);
+			HolidayPineSpray(Elements, Layer, Geometry, White, FVector2D(Size.X - 4.0, 3.0), LocalScale, 0.4, false);
+			return Layer + 6;
+		}
 	};
 
 	class SWS2StudioMark : public SLeafWidget
@@ -1145,7 +1577,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		}
 		return Row;
 	};
-	const TSharedRef<SWidget> LogoPlate = SNew(SBorder).BorderImage(TitlePanelBrush())
+	const TSharedRef<SWidget> BaseLogoPlate = SNew(SBorder).BorderImage(TitlePanelBrush())
 		.Padding(FMargin(bTouch ? 12.f : 16.f, bTouch ? 7.f : 10.f))
 		[
 			SNew(SVerticalBox)
@@ -1169,6 +1601,19 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 				]
 			]
 		];
+	TSharedRef<SWidget> LogoPlate = BaseLogoPlate;
+	if (!bCompact)
+	{
+		// Tannenzweig in der transparenten oberen rechten Ecke der Logo-Platte.
+		// Die feste Groesse bleibt innerhalb von Panelrand und Logo-Freiraum.
+		LogoPlate = SNew(SOverlay)
+			+ SOverlay::Slot()[ BaseLogoPlate ]
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)
+			[
+				SNew(SBox).WidthOverride(bTouch ? 38.f : 44.f).HeightOverride(bTouch ? 26.f : 30.f)
+				[ SNew(SWS2HolidayCornerSprig) ]
+			];
+	}
 	const TSharedRef<SWidget> DockContent = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -1220,11 +1665,8 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
-				SNew(SBorder)
-				.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-				.BorderBackgroundColor(TitleAccent.CopyWithNewOpacity(0.55f))
-				.Padding(0.f)
-				[ SNew(SBox).HeightOverride(2.f) ]
+				SNew(SBox).HeightOverride(8.f)
+				[ SNew(SWS2HolidayDockRibbon) ]
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
@@ -1251,6 +1693,7 @@ WS2TitleMenu::FScreen WS2TitleMenu::MakeTitle(const FTitleActions& Actions)
 		[ MenuDock ];
 	const TSharedRef<SWidget> Menu = SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SWS2TitleBackdrop) ]
+		+ SOverlay::Slot()[ SNew(SWS2HolidayTrim) ]
 		+ SOverlay::Slot()
 		[
 			SNew(SBox).IsEnabled_Lambda([bShowWhatsNew, bShowReleaseNotes, bShowGuide, bShowShare] { return !*bShowWhatsNew && !*bShowReleaseNotes && !*bShowGuide && !*bShowShare; })

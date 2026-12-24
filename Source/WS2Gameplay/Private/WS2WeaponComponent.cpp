@@ -642,11 +642,11 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 	const bool bGiftblick = Def->Id == TEXT("giftblick");
 	const EWS2WeaponStyle BaseStyle = WS2WeaponVisual::StyleFor(Def->Id, Kind, Def->GetTier(Tier).Element);
 	EWS2WeaponStyle Style = WS2WeaponVisual::StyleFor(Def->Id, Kind, TierData.Element);
-	if (const WS2WeaponFusion::FRecipe* Recipe = FusionDonors.IsEmpty() ? nullptr : WS2WeaponFusion::MatchRecipe(WeaponId, FusionDonors))
+	const WS2WeaponFusion::FRecipe* Recipe = FusionDonors.IsEmpty() ? nullptr : WS2WeaponFusion::MatchRecipe(WeaponId, FusionDonors);
+	const FName FusionId = Recipe ? FName(*Recipe->Id) : NAME_None;
+	if (Recipe)
 	{
-		if (Recipe->Style == TEXT("ember")) Style = EWS2WeaponStyle::Ember;
-		else if (Recipe->Style == TEXT("frost")) Style = EWS2WeaponStyle::Frost;
-		else if (Recipe->Style == TEXT("storm")) Style = EWS2WeaponStyle::Storm;
+		Style = WS2WeaponVisual::FusionStyleFor(Recipe->Id, Style);
 	}
 	const int32 WeaponSlot = OwnerPawn->GetWeaponSlot(this);
 	// Turn the weapon to the shot direction before any effect is placed. The
@@ -675,7 +675,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const float Range = GetRange();
 		Crowd->RegisterShot();
 		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Sweep, Style, From, From + Direction * Range, Range, Arc,
-			nullptr, WeaponSlot, FName(*Def->Id));
+			nullptr, WeaponSlot, FName(*Def->Id), FusionId);
 		Hits = Crowd->DamageArc(From, Direction, Range, Arc, Damage, bCrit, TierData.Element,
 			TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, Knockback, DamageDealt, Style, OwnerPawn, Def->Id,
 			TierData.Slow);
@@ -701,7 +701,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		Crowd->RegisterShot();
 		if (Range > 1.f)
 		{
-			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, Eye, Eye + Gaze * Range, 0.f, 0.f, &VisualOrigin, WeaponSlot, FName(*Def->Id));
+			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, Eye, Eye + Gaze * Range, 0.f, 0.f, &VisualOrigin, WeaponSlot, FName(*Def->Id), FusionId);
 			Hits = Crowd->DamageLine(Eye, Gaze, Range, Damage, bCrit, TierData.Element,
 				TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn, Def->Id,
 				TierData.Slow);
@@ -727,7 +727,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const FVector2D Aim = FVector2D::DotProduct(ToTarget, Direction) > 0.0 ? ToTarget.GetSafeNormal() : Direction;
 		const float Width = 18.f + Tier * 2.f;
 		const FVector2D End = Crowd->SustainWaterHose(*OwnerPawn, Nozzle, Start + Aim * (GetRange() * 1.4f),
-			AttackInterval, Width, WeaponSlot, FName(*Def->Id));
+			AttackInterval, Width, WeaponSlot, FName(*Def->Id), Style, FusionId);
 		Crowd->RegisterShot();
 		const float Reach = FVector2D::Distance(Start, End);
 		if (Reach > 1.f)
@@ -770,8 +770,8 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const FVector2D MuzzleFx = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 		const float MuzzleMoveScale = OwnerPawn->MovedDuringLastStep() ? 1.12f : 1.0f;
 		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, MuzzleFx, MuzzleFx + Direction * 30.f,
-			MuzzleMoveScale, 0.f, &Emitter, WeaponSlot, FName(*Def->Id));
-		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, BeamStart, BeamStart + BeamDirection * Range, 0.f, 0.f, &Emitter, WeaponSlot, FName(*Def->Id));
+			MuzzleMoveScale, 0.f, &Emitter, WeaponSlot, FName(*Def->Id), FusionId);
+		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Beam, Style, BeamStart, BeamStart + BeamDirection * Range, 0.f, 0.f, &Emitter, WeaponSlot, FName(*Def->Id), FusionId);
 		Hits = Crowd->DamageLine(BeamStart, BeamDirection, Range, Damage, bCrit,
 			TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, 0.f, 28.f, false, 0.f, OwnerPawn, Def->Id,
 			TierData.Slow);
@@ -803,7 +803,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		}
 		else
 		{
-			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Ring, Style, From, From, Radius, 0.f, nullptr, WeaponSlot, FName(*Def->Id));
+			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Ring, Style, From, From, Radius, 0.f, nullptr, WeaponSlot, FName(*Def->Id), FusionId);
 			Hits = Crowd->DamageArea(From, Radius, Damage, bCrit, TierData.Element, TierData.SlowTime,
 				TierData.Burn, TierData.Stun, TierData.ArmorPierce, DamageDealt, Style, false, 0.f, OwnerPawn, 0, Def->Id,
 				TierData.Slow);
@@ -821,7 +821,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const FVector2D ChainMuzzle = From + FVector2D(Emitter - OwnerPawn->GetActorLocation());
 		const float ChainMuzzleScale = OwnerPawn->MovedDuringLastStep() ? 1.12f : 1.0f;
 		Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, ChainMuzzle, ChainMuzzle + Direction * 30.f,
-			ChainMuzzleScale, 0.f, &Emitter, WeaponSlot, FName(*Def->Id));
+			ChainMuzzleScale, 0.f, &Emitter, WeaponSlot, FName(*Def->Id), FusionId);
 		Hits = Crowd->DamageChain(From, Damage, Links, LinkRange, bCrit, TierData.Element,
 			FMath::Max(0.35f, TierData.Stun), TierData.ArmorPierce, DamageDealt, Style, &Emitter, OwnerPawn, Def->Id);
 		LastBehavior = FString::Printf(TEXT("chain links=%d range=%.0f hits=%d"), Links, LinkRange, Hits);
@@ -874,7 +874,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 			const bool bMoving = OwnerPawn->MovedDuringLastStep();
 			const float MuzzleMoveScale = bMoving ? 1.12f : 1.0f;
 			Crowd->EmitWeaponFx(EWS2WeaponFxKind::Muzzle, Style, Muzzle, Muzzle + Direction * 30.f, MuzzleMoveScale, 0.f, &Emitter,
-				WeaponSlot, FName(*Def->Id));
+				WeaponSlot, FName(*Def->Id), FusionId);
 			static const bool bTraceVfx = FParse::Param(FCommandLine::Get(), TEXT("ws2projectilevfxtrace"));
 			if (bTraceVfx)
 			{
@@ -886,7 +886,7 @@ void UWS2WeaponComponent::FireAt(const FVector2D& From, const FVector2D& Target,
 		const int32 Spawned = Crowd->SpawnProjectileEx(From, Direction, Damage, Speed, Pellets, EffectiveSpread, Pierce, bCrit, Knockback,
 			TierData.BlastRadius, TierData.Element, TierData.SlowTime, TierData.Burn, TierData.Stun,
 			TierData.Chain, TierData.ChainRange, Lifesteal, TierData.ArmorPierce, OwnerPawn, ExplosionRadiusScale, Style,
-			&Emitter, Silhouette, &Target, Def->Id, TierData.Slow, FMath::Max(0, FMath::RoundToInt(TierData.Bounce)));
+			&Emitter, Silhouette, &Target, Def->Id, TierData.Slow, FMath::Max(0, FMath::RoundToInt(TierData.Bounce)), FusionId);
 		// The crowd may cap the request (for example the three-dove limit), so
 		// the reported hits and behaviour string use the doves that actually flew.
 		Hits = Spawned;

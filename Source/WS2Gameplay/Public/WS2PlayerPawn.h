@@ -655,6 +655,14 @@ private:
 	FTransform StableWeaponAimRigTransform = FTransform::Identity;
 	bool bStableWeaponAimRigValid = false;
 	float VisualFacingYaw = 0.f;
+	// Cosmetic weapon-facing follow for barrels, ring slots and the firing arm.
+	// Emitters keep using the exact aim; this only smooths what the player sees.
+	float VisualWeaponFacingYaw = 0.f;
+	FVector2D VisualWeaponFacing = FVector2D(1.f, 0.f);
+	float LastWeaponPresentationAt = -1.f;
+	FName LastFacingWeaponId;
+	int32 LastFacingWeaponSlot = INDEX_NONE;
+	bool bVisualWeaponFacingReady = false;
 	// Body facing follows movement only; weapon aim remains independent.
 	float BodyFacingYaw = 0.f;
 	FVector2D LocalBodyMoveDirection = FVector2D(1.f, 0.f);

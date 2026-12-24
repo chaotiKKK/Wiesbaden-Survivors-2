@@ -52,30 +52,33 @@ is not the target for this checkout. The GitHub release workflow targets
 run published the release on runner `WS2-HP-UE59` (run conclusion `failure`
 because the runner went offline during the non-blocking artifact upload).
 
-Current release: **1.1.63** (`StoreVersion=80`, Android version code 80). It is
-a clarity, performance and package-size release without balance or content
-changes: three persisted HUD profiles VOLL/KOMPAKT/MINIMAL (`WS2InterfaceStyle`,
-option and help in `WS2PlayerController.cpp`), floor role markers for shooter,
-spitter, mortar, healer and summoner (`WS2EnemyRoleMarker`), a 0.15 s buffered
-ability input (`FWS2AbilityInput`), incremental instance buffers and memoized
-HUD text, proof sources moved to `Private/Proof` and compiled only for
-development builds (`WS2ProofCompat.h`), and an Android-only 1024 px texture
-cap in `Config/DefaultDeviceProfiles.ini`. It was built, packaged and rehearsed
-locally on 24 December 2026 with `Tools/release_all.py --version 1.1.63 ...
---stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
-Android, Windows package, delta 1.1.62 -> 1.1.63 and update simulation all
-PASS; 213/213 automation tests, 435 Python tests OK, 2 environment skips;
-APK 229,561,327 bytes). Published on 24 December 2026 (06:15:20 CET,
-`publishedAt=2026-12-24T05:15:20Z`) as public `latest` with nine assets; tag
-`v1.1.63` = `cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`. Local `Dist` holds the
-1.1.63 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.63. See `Docs/Release/v1.1.63/NOTIZEN.md`,
-`Docs/Release-1.1.63.md`, `Build/release_all_1.1.63_local.log`,
-`Build/automation_full_1163.log`, `Build/python_tests_1163.log` and
-`Build/android_1.1.63_device/check.log` for changes, sizes and SHA-256 values.
-The Android preflight gate checks the 1.1.63 package in local `Dist`. Runner
-`WS2-HP-UE59` is offline.
+Current release: **1.1.64** (`StoreVersion=81`, Android version code 81). It turns
+T.Boehmer into GROXS (yellow RAM T-shirt, thick black glasses, Russian curse
+speech bubbles on the unchanged Rave team buff) and bundles the Christmas title
+image, the fixed 2.5D isometric camera, soft-lowering arena occluders,
+intelligent wave roles (Schwarm/Kessel/Belagerung from wave 4 with swarm
+steering) and clearer weapon and fusion effects. It was built, packaged and
+rehearsed locally on 24 December 2026 with `Tools/release_all.py --version 1.1.64
+... --stop-after-sim` (`RELEASE_ALL_LOCAL_OK`; Shipping, Editor, BuildCookRun,
+Android, Windows package, delta 1.1.63 -> 1.1.64 and update simulation all
+PASS; 224/224 automation tests, 443 Python tests OK, 2 environment skips;
+APK 230,021,319 bytes). The Poco F7 Pro (`f030379a`) device check ended with
+`ANDROID_ARM64_ACCEPTANCE_OK` for 1.1.64 (81). Tag `v1.1.64`. Local `Dist`
+holds the 1.1.64 packages, so the `DIST_ARTIFACTS` blocks describe 1.1.64. See
+`Docs/Release/v1.1.64/NOTIZEN.md`, `Docs/Release-1.1.64.md`,
+`Build/release_all_1.1.64_local.log`, `Build/automation_groxs.log`,
+`Build/unittest_groxs.log` and `Build/android_1.1.64_device/check.log` for
+changes, sizes and SHA-256 values. The Android preflight gate checks the 1.1.64
+package in local `Dist`. Runner `WS2-HP-UE59` is offline.
 
-Previous release: **1.1.62** (`StoreVersion=79`, Android version code 79,
+Previous release: **1.1.63** (`StoreVersion=80`, Android version code 80,
+tag `v1.1.63` = `cd36a3352a39243bb0ffb2f07ec8bc0969b8ddd3`). It added the HUD
+profiles VOLL/KOMPAKT/MINIMAL, enemy role markers, buffered ability input,
+incremental instance buffers, proof-only development code and the Android
+1024 px texture cap; published on 24 December 2026 as public `latest` with nine
+assets. See `Docs/Release/v1.1.63/NOTIZEN.md`.
+
+Older release: **1.1.62** (`StoreVersion=79`, Android version code 79,
 tag `v1.1.62`). It made the enemy contact shadow default, moved its layer to
 `BeginPlay`, removed per-frame HUD string copies and fixed stale 1.1.60 test
 expectations; it was published on 24 December 2026 (01:09:01 CET) as public
@@ -482,10 +485,10 @@ Generating an asset:
 
 <!-- DIST_ARTIFACTS:BEGIN -->
 ```text
-0A4213B273838E039CE2685E5DF75BCD755C3EA784778ADE657715812A24EF86  419507208  WiesbadenSurvivors2-1.1.63.zip
-331AF37C10385AAEF50CA47AA451DC18579DB845C0E98F16DF76603C1AA7F7D5   76959323  WiesbadenSurvivors2-1.1.63-debug-symbols.zip
-63B339A29F34CDE76F16060809FD69D9392507CAE1076502765EDD8E85DB02D4   21828121  WiesbadenSurvivors2-1.1.63-engine-extras.zip
-B0C97240B371E47E7877992CED012A57700B3C185BC22E20044A744FDE2A9F6B        319  WiesbadenSurvivors2-1.1.63.sha256
+2E4EF04247962E5CC1FCC51A6EDD6FEFE442228BD6C19AFAD86169EC001FC92E  419951300  WiesbadenSurvivors2-1.1.64.zip
+7099D0908996C52B4B5909727E6B3EB94D04F2F30F435AE827A4358A40DC164F   77194813  WiesbadenSurvivors2-1.1.64-debug-symbols.zip
+AB231A63EAF5A55EA7CA9809634B61ACB293266F9957E7F1B96ED40168F7162D   21828121  WiesbadenSurvivors2-1.1.64-engine-extras.zip
+51CB82F1E0881BE51FFBD152F91B4A294DC7D9A3FAB07A6FB13A68955B28AF03        319  WiesbadenSurvivors2-1.1.64.sha256
 ```
 <!-- DIST_ARTIFACTS:END -->
 - Firewall: `Tools/WS2_LAN_Setup.ps1` (elevated) or `LAN_Setup.ps1` in the

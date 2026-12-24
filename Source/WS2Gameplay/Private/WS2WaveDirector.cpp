@@ -410,6 +410,13 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 	ActiveWavePattern = bPatternsAllowed
 		? WS2ArenaEvents::PatternForWave(Wave, EventSeed, StartWaveArenaId, ActivePatternMask)
 		: WS2ArenaEvents::EWavePattern::Mixed;
+	// Tactical wave roles run from wave 4 on every real wave, including boss
+	// waves. Proof slices keep the legacy roster unless -ws2arenaevents=1 or
+	// the stage-one feel proof forces encounter variety.
+	const bool bRolesAllowed = !bAllTypes && ArenaEventsOverride != 0
+		&& ((!bShortRun || bEndless) || ArenaEventsOverride == 1 || bStageOneProof);
+	ActiveWaveRole = bRolesAllowed ? WS2WaveRoles::RoleForWave(Wave) : WS2WaveRoles::ERole::None;
+	ActiveRoleBudget = {};
 	Queue.Reset();
 	ResetWaveCounters();
 	BuildSpawnQueue();
@@ -419,6 +426,15 @@ void UWS2WaveDirector::StartWave(int32 InWave)
 			Wave, WS2ArenaEvents::EventKey(ActiveWaveEvent), WS2ArenaEvents::PatternName(ActiveWavePattern),
 			WS2ArenaEvents::EventModifiers(ActiveWaveEvent).bElitePack ? 1 : 0);
 		WS2PackageTrace::Write(EventMarker);
+	}
+	if (ActiveWaveRole != WS2WaveRoles::ERole::None)
+	{
+		WS2PackageTrace::Write(FString::Printf(
+			TEXT("ROLE wave=%d role=%s budget=%d base=%d spent=%d rest=%d entries=%d roleEntries=%d roleThreat=%d roleSharePermille=%d"),
+			Wave, WS2WaveRoles::RoleKey(ActiveWaveRole), ActiveRoleBudget.Budget,
+			ActiveRoleBudget.Budget, ActiveRoleBudget.Spent, ActiveRoleBudget.Rest,
+			Queue.Num(), ActiveRoleBudget.RoleEntries, ActiveRoleBudget.RoleThreat,
+			ActiveRoleBudget.RoleSharePermille));
 	}
 	if (bPatternsAllowed)
 	{
@@ -640,6 +656,8 @@ void UWS2WaveDirector::BuildSpawnQueue()
 		&& WS2ArenaEvents::IsPatternAvailable(ActiveWavePattern, ActivePatternMask);
 	int32 PatternClassEntries = 0;
 	int32 PatternEntries = 0;
+	TArray<WS2WaveRoles::FGroup> PickGroups;
+	PickGroups.Reserve(Count);
 	for (int32 i = 0; i < Count; ++i)
 	{
 		// Class-share quota on queued arrivals (pack aware, counted on the real
@@ -659,10 +677,19 @@ void UWS2WaveDirector::BuildSpawnQueue()
 				PatternClassEntries += PackSize;
 			}
 			PatternEntries += PackSize;
-			for (int32 p = 0; p < PackSize; ++p)
-			{
-				Queue.Add(DefIndex);
-			}
+			PickGroups.Add({DefIndex, PackSize});
+		}
+	}
+	if (ActiveWaveRole != WS2WaveRoles::ERole::None)
+	{
+		ActiveRoleBudget = WS2WaveRoles::ApplyRoleBudget(PickGroups, Wave, WS2::FDatabase::Get(),
+			ActiveWavePattern, bPatternClass);
+	}
+	for (const WS2WaveRoles::FGroup& Group : PickGroups)
+	{
+		for (int32 p = 0; p < FMath::Max(1, Group.Pack); ++p)
+		{
+			Queue.Add(Group.DefIndex);
 		}
 	}
 	if (WS2ArenaEvents::EventModifiers(ActiveWaveEvent).bElitePack)
@@ -730,10 +757,14 @@ void UWS2WaveDirector::SpawnPerfHorde(int32 Count)
 		const float Angle = i * GoldenAngle + Rng.Range(0.f, 0.35f);
 		const float Radius = Ring * FMath::Sqrt((static_cast<float>(i) + 0.5f) / FMath::Max(1, Count));
 		const FVector2D Pos = Center + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius;
-		Crowd->SpawnEnemy(*Def, Pos);
+		// Tag the benchmark horde as Schwarm so the cheap ground types exercise
+		// the same boid steering as wave 4+ and the Android run measures its cost.
+		Crowd->SpawnEnemy(*Def, Pos, false, false, 1.f, 1.f, 1.f, false,
+			static_cast<uint8>(WS2WaveRoles::ERole::Schwarm));
 	}
 
-	UE_LOG(LogWS2Wave, Display, TEXT("Perf horde spawned: %d enemies alive"), Crowd->GetAliveCount());
+	UE_LOG(LogWS2Wave, Display, TEXT("Perf horde spawned: %d enemies alive, %d swarm agents"),
+		Crowd->GetAliveCount(), Crowd->GetSwarmAgentCount());
 	if (SelectedDef)
 	{
 		UE_LOG(LogWS2Wave, Display, TEXT("Perf horde archetype: %s"), *PerfArchetype);
@@ -1149,7 +1180,8 @@ void UWS2WaveDirector::TickSpawnBeat(AWS2Arena& Arena, AWS2Crowd& Crowd, float E
 		{
 			WS2ArenaEvents::ApplyEliteAffix(WS2ArenaEvents::EliteAffixFor(Wave, Entry.DefIndex), HealthScale, DamageScale, SpeedScale);
 		}
-		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale, SpeedScale);
+		const int32 EnemySlot = Crowd.SpawnEnemy(Def, Entry.Position, false, true, HealthScale, DamageScale, SpeedScale,
+			false, static_cast<uint8>(ActiveWaveRole));
 		if (EnemySlot == INDEX_NONE)
 		{
 			TraceDroppedSpawn(Entry, TEXT("spawn_failed"));

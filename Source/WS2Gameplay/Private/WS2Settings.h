@@ -46,9 +46,12 @@ namespace WS2Settings
 	EColorVisionDeficiency ColorVision();
 	void SetColorVision(EColorVisionDeficiency Mode);
 	void ApplyColorVision();
-	/** Third-person camera preference, persisted and toggled in the options menu. */
-	bool ThirdPersonCamera();
-	void SetThirdPersonCamera(bool bEnabled);
+	/** Persisted isometric zoom preference: false = fixed Brotato distance, true = wide. */
+	bool WideCameraZoom();
+	void SetWideCameraZoom(bool bEnabled);
+	/** Compatibility aliases for older proof captures; map to the isometric wide zoom. */
+	inline bool ThirdPersonCamera() { return WideCameraZoom(); }
+	inline void SetThirdPersonCamera(bool bEnabled) { SetWideCameraZoom(bEnabled); }
 	FKey Key(EBinding Binding);
 	FKey DefaultKey(EBinding Binding);
 	bool SetKey(EBinding Binding, const FKey& Value);

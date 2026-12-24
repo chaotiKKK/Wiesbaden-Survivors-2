@@ -64,6 +64,7 @@ def hero(name, spec, alternate=None):
     child = name == "Leonidas"
     tech = name == "Sebastian"
     sylvia = name == "Sylvia"
+    grox = name.lower() == "bollwerk"
 
     def paint(tag, color, roughness=0.56, metallic=0.0):
         return C.material(f"{name}_{tag}", color, roughness=roughness, metallic=metallic)
@@ -73,6 +74,7 @@ def hero(name, spec, alternate=None):
     hair_light = paint("HairLight", "#f8dd88" if child else ("#d06338" if sylvia else "#73523b"))
     boots, hardware = paint("Boots", "#222639"), paint("Equipment", "#343b51", 0.43, 0.22)
     face_dark, pale = paint("Dark", "#221f27"), paint("Light", "#dce9ec")
+    lens = paint("Glasses", "#141a2b", 0.18)
     trousers = paint("Trousers", "#343448" if sylvia else "#222d44")
     object_parts = []
 
@@ -111,18 +113,27 @@ def hero(name, spec, alternate=None):
                   (r * .078, r * .027, r * .091), face_dark, "head", 10)
         kit("Brow", (eye_x, eye_y, head + r * .326), (r * .35, r * .065, r * .055),
             hair_mat, "head", .004, (0, sign * .12, 0))
+        if grox:
+            # Bold black glasses: a thick frame around each lens, a small glint
+            # and temples that run back to the ears.
+            kit("GlassesFrame", (eye_x, eye_y - r * .085, head + r * .175),
+                (r * .66, r * .060, r * .46), face_dark, "head", .010)
+            kit("GlassesLens", (eye_x, eye_y - r * .098, head + r * .175),
+                (r * .54, r * .020, r * .32), lens, "head", .008)
+            kit("GlassesGlint", (eye_x - sign * r * .10, eye_y - r * .112, head + r * .225),
+                (r * .20, .008, r * .045), pale, "head", .002, (0, sign * .45, 0))
         shoulder = (x, 0, h * .843)
         elbow = (x + sign * .036, -.007, h * .647)
         wrist = (x + sign * .055, -.047, h * .450)
         part(sleeve("UpperSleeve", shoulder, elbow, (.086, .067), coat), upper)
-        part(sleeve("LowerSleeve", elbow, wrist, (.071, .055), coat), lower)
-        ellipsoid("ElbowSeam", elbow, (.059, .060, .072), coat, lower)
+        part(sleeve("LowerSleeve", elbow, wrist, (.071, .055), skin if grox else coat), lower)
+        ellipsoid("ElbowSeam", elbow, (.059, .060, .072), skin if grox else coat, lower)
         ellipsoid("Hand", (wrist[0], wrist[1] - .012, wrist[2] - .01),
                   (.044, .034, .065), hardware if child else skin, lower)
         ellipsoid("Thumb", (wrist[0] - sign * .035, wrist[1] - .014, wrist[2]),
                   (.022, .025, .038), hardware if child else skin, lower, 10)
         kit("Cuff", (wrist[0], wrist[1] + .003, wrist[2] + .053), (.099, .093, .045),
-            trim, lower, .013)
+            skin if grox else trim, lower, .013)
         upper_leg, knee, ankle = ((sign * shoulders * .245, .013, hip),
                                   (sign * shoulders * .27, -.017, h * .271),
                                   (sign * shoulders * .28, .010, h * .064))
@@ -188,7 +199,41 @@ def hero(name, spec, alternate=None):
         kit("WristDisplay", (.323, -.106, h * .555), (.080, .016, .093), trim, "forearm.L", .010)
         kit("GlassesBridge", (0, -r * .85, head + r * .18), (r * .40, .012, .012), hardware, "head", .004)
 
-    if alternate:
+    if grox:
+        for sign in (-1, 1):
+            kit("GlassesTemple", (sign * r * .90, -r * .40, head + r * .175),
+                (r * .07, r * 1.00, r * .075), face_dark, "head", .006)
+        kit("GlassesBridge", (0, -r * .86, head + r * .175), (r * .24, r * .060, r * .075),
+            face_dark, "head", .008)
+        # Bold 3D chest print "RAM", bent onto the T-shirt ellipsoid so it
+        # stays readable from the top-down camera and from the front.
+        bpy.ops.object.select_all(action="DESELECT")
+        curve = bpy.data.curves.new("ChestPrintRAM", "FONT")
+        curve.body = "RAM"
+        curve.size = h * 0.088
+        curve.align_x = "CENTER"
+        curve.align_y = "CENTER"
+        curve.resolution_u = 4
+        text = bpy.data.objects.new("ChestPrintRAM", curve)
+        bpy.context.collection.objects.link(text)
+        bpy.context.view_layer.objects.active = text
+        text.select_set(True)
+        bpy.ops.object.convert(target="MESH")
+        text = bpy.context.view_layer.objects.active
+        if text.type != "MESH":
+            raise RuntimeError("Chest print did not convert to a mesh")
+        text.data.materials.append(face_dark)
+        rx, ry, rz = shoulders * 0.51, 0.135, h * 0.18
+        zc, zprint = h * 0.731, h * 0.742
+        for vertex in text.data.vertices:
+            x = vertex.co.x
+            z = zprint + vertex.co.y
+            t = max(0.08, 1.0 - (x / rx) ** 2 - ((z - zc) / rz) ** 2)
+            vertex.co = Vector((x, -ry * math.sqrt(t) - 0.007, z))
+        text.select_set(False)
+        object_parts.append((text, "chest"))
+
+    if alternate and not grox:
         for piece in lib_head.build_hat(alternate["hat"], head, r, coat, trim):
             part(piece, "head")
         # A patch and harness give every role independent contrast under a top-down camera.
@@ -281,7 +326,7 @@ def animate(name, rig, height, alternate):
                 bones["upperarm.R"].rotation_euler.x = .99 * power
                 bones["forearm.L"].rotation_euler.x = .82 * power
                 bones["chest"].rotation_euler.z = .21 * power
-            elif alternate["hat"] in {"headphones", "beret", "gasmask", "lockenzopf", "helm"}:
+            elif alternate["hat"] in {"headphones", "beret", "gasmask", "lockenzopf", "helm", "brille"}:
                 bones["upperarm.R"].rotation_euler.x = 1.17 * power
                 bones["upperarm.R"].rotation_euler.z = -.55 * power + recoil * .14
                 bones["forearm.L"].rotation_euler.x = .65 * power
@@ -339,9 +384,13 @@ def saucer():
     print(f"INVASION SAUCER vertices={len(hull.data.vertices)} material_slots={len(hull.data.materials)}")
 
 
-if C.parse_args().get("supporting"):
+ARGS = C.parse_args()
+if ARGS.get("supporting"):
+    ONLY = ARGS.get("only")
     for row in C.load_data("characters.json"):
         if row["id"] in {"leonidas", "sylvia", "sebbo"}:
+            continue
+        if ONLY and row["id"] != ONLY:
             continue
         skin = row["skin"]
         height, width, _, _ = lib_body.BUILDS.get(skin["build"], lib_body.BUILDS["normal"])

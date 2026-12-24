@@ -26,10 +26,56 @@ class FusionRecipeDataTest(unittest.TestCase):
                 self.assertEqual(len(r['requires']), len(set(r['requires'])))
                 self.assertNotIn(r['base'], r['requires'])
                 self.assertTrue(set(r['requires']) <= self.weapons)
-                self.assertIn(r.get('style', ''), {'', 'ember', 'frost', 'storm'})
+                self.assertIn(r.get('style', ''), {
+                    'brass', 'scatter', 'slug', 'water', 'sonic', 'notes', 'directive',
+                    'steel', 'storm', 'rail', 'plasma', 'ember', 'frost', 'toxin', 'gravity'})
                 self.assertIn(r.get('element', ''), {'', 'fire', 'ice', 'shock', 'fire_ice'})
                 for key, maximum in [('burn', 4), ('slowTime', 1), ('stun', .2)]:
                     self.assertTrue(0 <= r.get(key, 0) <= maximum)
+                # One data source for presentation: colour, projectile look and mesh.
+                tint = r.get('tint', '')
+                self.assertRegex(tint, r'^#[0-9A-Fa-f]{6}$', r['id'])
+                self.assertTrue(r.get('look', ''), r['id'])
+                mesh = r.get('mesh', '')
+                self.assertTrue(mesh.startswith('/Game/Art/Weapons/Fused/'), r['id'])
+                asset = ROOT / 'Content' / mesh[len('/Game/'):].replace('.model', '.uasset')
+                self.assertTrue(asset.is_file(), asset)
+
+    def test_recipe_tints_are_clearly_distinct(self):
+        def rgb(desc):
+            value = desc['tint'].lstrip('#')
+            return tuple(int(value[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+        recipes = self.data['recipes']
+        for i, a in enumerate(recipes):
+            ca = rgb(a)
+            self.assertGreater(max(ca) - min(ca), 0.2, a['id'])
+            for b in recipes[i + 1:]:
+                cb = rgb(b)
+                distance = sum((x - y) ** 2 for x, y in zip(ca, cb)) ** 0.5
+                self.assertGreater(distance, 0.25, f'{a["id"]} vs {b["id"]}')
+        by_id = {r['id']: r for r in recipes}
+        self.assertNotEqual(by_id['dart_frost']['tint'], by_id['schrot_frost']['tint'])
+
+    def test_presentation_and_renderer_have_no_duplicated_recipe_ids(self):
+        # Style, tint, look, mesh and fusion accents must come from the recipe
+        # data, not from hard-coded recipe-id branches in presentation code.
+        ids = [r['id'] for r in self.data['recipes']]
+        guarded = [
+            'Source/WS2Gameplay/Private/WS2WeaponVisualProfile.cpp',
+            'Source/WS2Gameplay/Private/WS2WeaponEffects.cpp',
+            'Source/WS2Gameplay/Private/WS2FriendlyProjectileRender.cpp',
+            'Source/WS2Gameplay/Private/Proof/WS2WeaponMuzzleProof.cpp',
+            'Source/WS2Gameplay/Private/WS2HeldWeapon.cpp',
+            'Source/WS2Core/Private/WS2UpgradeFeel.cpp',
+        ]
+        for relative in guarded:
+            text = (ROOT / relative).read_text(encoding='utf-8')
+            for recipe_id in ids:
+                self.assertNotIn(recipe_id, text, f'{recipe_id} hard-coded in {relative}')
+        profile = (ROOT / 'Source/WS2Gameplay/Private/WS2WeaponVisualProfile.cpp').read_text(encoding='utf-8')
+        for family in ['brass', 'scatter', 'slug', 'water', 'sonic', 'notes', 'directive',
+                       'steel', 'storm', 'rail', 'plasma', 'ember', 'frost', 'toxin', 'gravity']:
+            self.assertIn(f'TEXT("{family}"), TEXT("', profile)
 
     def test_specific_second_stage_beats_first_stage(self):
         recipes = self.data['recipes']

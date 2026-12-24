@@ -468,6 +468,10 @@ bool FWS2FusionGameplayTest::RunTest(const FString&)
 				Check(Stream->SourceSlot == BaseSlot, Prefix + TEXT("stream effect records the fused slot"));
 				Check(Stream->WaterHoseId == FName(Case.BaseId),
 					Prefix + TEXT("stream effect records the base weapon"));
+				Check(Stream->FusionId == Recipe,
+					Prefix + TEXT("stream effect records the fusion recipe"));
+				Check(Stream->Style == Case.Style,
+					Prefix + TEXT("stream effect renders with the fusion style"));
 				Check(EffectDelta < 0.1,
 					FString::Printf(TEXT("%sstream effect starts at the fused mesh tip (delta %.3f)"), *Prefix, EffectDelta));
 			}
@@ -490,6 +494,7 @@ bool FWS2FusionGameplayTest::RunTest(const FString&)
 					FString::Printf(TEXT("%sprojectile effect starts at the fused mesh tip (delta %.3f)"), *Prefix, Delta));
 				Check(Projectile.Shooter.Get() == Pawn, Prefix + TEXT("projectile belongs to the firing pawn"));
 				Check(Projectile.Style == Case.Style, Prefix + TEXT("projectile uses the fusion style"));
+				Check(Projectile.FusionId == Recipe, Prefix + TEXT("projectile records the fusion recipe"));
 			}
 			if (!bDartShot)
 			{

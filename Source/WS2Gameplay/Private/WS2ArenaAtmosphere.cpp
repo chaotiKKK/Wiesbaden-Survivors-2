@@ -13,6 +13,7 @@ namespace
 	constexpr int32 SprayPerFountain = 36;
 	constexpr int32 RingsPerFountain = 3;
 	constexpr int32 CloudCount = 3;
+	constexpr float CloudShadowDensity = 0.12f;
 	constexpr double AtmosphereStep = 1.0 / 30.0;
 
 	UMaterialInterface* AtmosphereMaterial(const TCHAR* Name)
@@ -120,7 +121,8 @@ void AWS2Arena::BuildAtmosphere()
 		{
 			UMaterialInstanceDynamic* Shadow = UMaterialInstanceDynamic::Create(Base, this);
 			Shadow->SetVectorParameterValue(TEXT("CloudTint"), Mood.ShadowColor);
-			Shadow->SetScalarParameterValue(TEXT("Density"), 0.20f);
+			// Softer floor shadows keep figures and projectiles readable while moving clouds still animate.
+			Shadow->SetScalarParameterValue(TEXT("Density"), CloudShadowDensity);
 			UMaterialInstanceDynamic* Haze = UMaterialInstanceDynamic::Create(Base, this);
 			Haze->SetVectorParameterValue(TEXT("CloudTint"), Mood.HazeColor);
 			Haze->SetScalarParameterValue(TEXT("Density"), Mood.HazeDensity);

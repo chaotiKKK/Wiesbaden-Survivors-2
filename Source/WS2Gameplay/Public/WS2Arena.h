@@ -11,6 +11,7 @@ class UMaterialInterface;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class APlayerController;
+class AWS2Crowd;
 
 /**
  * Runtime-built arena. Everything (floor, perimeter, blocks, cover, hazards) is
@@ -108,8 +109,14 @@ private:
 	};
 
 	TArray<FCityRoofSightline> CityRoofSightlines;
+	/** Tall arena props that are lowered while they hide the local player or nearby enemies. */
+	TArray<FCityRoofSightline> VisibilityOccluders;
+	TWeakObjectPtr<AWS2Crowd> VisibilityCrowd;
 
 	void RememberCityRoof(UStaticMeshComponent& Mesh, int32 BlockIndex);
+	void RememberVisibilityOccluder(UStaticMeshComponent& Mesh, int32 BlockIndex);
+	void UpdateVisibilityOccluders(float DeltaSeconds);
+	void ApplyVisibilityOccluders(const FVector& View, TConstArrayView<FBox> Subjects, bool bValidView, float DeltaSeconds);
 	void Build();
 	void BuildOpenArenaLayout();
 	void BuildKurparkLayout();

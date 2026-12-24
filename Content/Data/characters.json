@@ -149,17 +149,17 @@
   },
   {
     "id": "bollwerk",
-    "name": "T.Boehmer",
-    "role": "2,20m Riese · Techno-DJ",
-    "col": "#59e6ff",
-    "col2": "#a06bff",
-    "desc": "2,20m Riese aus Wiesbaden. Legt Techno auf, bis die Bude wackelt. Wirft wirbelnde Musiknoten, die Feinde aus dem Takt bringen.",
+    "name": "GROXS",
+    "role": "2,20m Riese · Russischer Flucher",
+    "col": "#ffd21f",
+    "col2": "#1c1d22",
+    "desc": "2,20m Riese aus Wiesbaden mit gelbem RAM-T-Shirt und Brille. Flucht auf Russisch, bis die Bude wackelt. Wirft wirbelnde Musiknoten, die Feinde aus dem Takt bringen.",
     "skin": {
       "build": "giant",
       "head": "#e0c6a2",
-      "hat": "headphones",
+      "hat": "brille",
       "prop": "none",
-      "chest": "#59e6ff"
+      "chest": "#ffd21f"
     },
     "stats": {
       "armor": 4,
@@ -169,9 +169,9 @@
     "startWeapon": "musiknoten",
     "ability": {
       "id": "raveaura",
-      "name": "Rave-Aura",
+      "name": "Russische Fluchtirade",
       "cd": 12,
-      "desc": "Ein Beat beschleunigt das Team im Umkreis fünf Sekunden lang und verlangsamt nahe Gegner."
+      "desc": "GROXS flucht auf Russisch: beschleunigt das Team im Umkreis fünf Sekunden lang und verlangsamt nahe Gegner."
     },
     "synergy": {
       "cls": "elemental",

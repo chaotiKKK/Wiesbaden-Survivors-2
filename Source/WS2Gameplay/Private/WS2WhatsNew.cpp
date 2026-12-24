@@ -14,6 +14,15 @@ namespace
 	// shows it once on every installation until the player confirms it.
 	constexpr FVersionNotes Notes[] = {
 		{
+			TEXT("1.1.64"),
+			{
+				TEXT("GROXS: T.Boehmer heißt jetzt GROXS, trägt ein gelbes T-Shirt mit großem RAM-Aufdruck und eine schwarze Brille und flucht bei seiner Fähigkeit auf Russisch (Бляха-муха! und mehr)."),
+				TEXT("Weihnachtstitel und 2,5D-Isometrie: feste Kamera in allen Modi, hohe Objekte sinken weich ab, wenn sie Held oder Gegner verdecken, und der Titel zeigt das Winterbild."),
+				TEXT("Intelligente Wellen: Ab Welle 4 wechseln Schwarm-, Kessel- und Belagerungswellen mit Schwarmverhalten; Waffen- und Fusionseffekte sind klarer lesbar."),
+				TEXT("Android: Versionscode 81; das Update von 1.1.63 ist auf Windows als Delta verfügbar."),
+			}
+		},
+		{
 			TEXT("1.1.63"),
 			{
 				TEXT("HUD: Neues HUD-Profil VOLL / KOMPAKT / MINIMAL in den Optionen; KOMPAKT blendet Tipps, FPS-Zeile und Wellenvorschau während der Welle aus, MINIMAL zusätzlich die Build-Leiste."),

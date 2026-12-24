@@ -440,6 +440,7 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		SetHeroAbilityCue(EWS2AbilityCueShape::Cone, At, At + Aim * 760.f, 56.f, Mint, 0.64f, *Arena);
 		break;
 	case EHeroPower::Rave:
+	{
 		Effect = Team(At, 360.f, [&](AWS2PlayerPawn& Ally)
 		{
 			GrantBonus(Now, 60.f * Scale, 5.f, Ally.AbilityAttackBonus, Ally.AbilityAttackUntil);
@@ -447,7 +448,13 @@ bool AWS2PlayerPawn::TryHeroAbility(AWS2GameMode& GameMode, bool bPassive)
 		});
 		Effect += Impact(At, 360.f, 0.f, 3.f, 0.f);
 		Ring(EWS2AbilityCueShape::Field, At, 360.f, Magenta, 2.1f);
+		// GROXS curses in Russian while the beat buffs the team. The cue text
+		// becomes the comic bubble drawn by the HUD near him.
+		static const TCHAR* const Curses[] = {
+			TEXT("Бляха-муха!"), TEXT("Твою мать!"), TEXT("Чёрт побери!"), TEXT("Да ёлки-палки!") };
+		HeroAbilityCue.Text = Curses[HeroAbilitySequence % UE_ARRAY_COUNT(Curses)];
 		break;
+	}
 	case EHeroPower::Overdrive:
 		GrantBonus(Now, 80.f * Scale, 4.f, AbilityAttackBonus, AbilityAttackUntil);
 		GrantBonus(Now, 30.f * Scale, 4.f, AbilityCritBonus, AbilityCritUntil);

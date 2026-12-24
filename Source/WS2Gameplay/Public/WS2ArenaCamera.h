@@ -42,16 +42,22 @@ public:
 	int32 GetPunchCount() const { return PunchCount; }
 	int32 GetBossFrames() const { return BossFrames; }
 	int32 GetDollyBands() const { return DollyBands; }
-	/** Third-person follow view along the screen-up axis. */
-	void ToggleThirdPerson();
-	void SetThirdPerson(bool bEnabled) { bThirdPerson = bEnabled; }
-	bool IsThirdPerson() const { return bThirdPerson; }
-	float GetThirdBlend() const { return ThirdBlend; }
-	/** Arena whose walls and houses keep the third-person lens out of geometry. */
+	/** Fixed isometric 2.5D camera: only the optional wide zoom changes the distance. */
+	void SetWideZoom(bool bEnabled);
+	void ToggleWideZoom();
+	bool IsWideZoom() const { return bWideZoom; }
+	float GetZoomBlend() const { return ZoomBlend; }
+	/** Compatibility names used by older camera proofs; map to the isometric wide zoom. */
+	void ToggleThirdPerson() { ToggleWideZoom(); }
+	void SetThirdPerson(bool bEnabled) { SetWideZoom(bEnabled); }
+	bool IsThirdPerson() const { return bWideZoom; }
+	float GetThirdBlend() const { return ZoomBlend; }
+	/** Kept so proof and spectator code can still query the active arena. */
 	void SetArena(AWS2Arena* InArena);
 	AWS2Arena* GetArena() const { return Arena.Get(); }
 
 private:
+	/** Legacy third-person collision helper, retained only so old proof builds link; unused by the fixed camera. */
 	FVector ConstrainThirdPerson(const FVector& PlayerWorld, const FVector& DesiredView) const;
 	float ComputeHeight(int32 AliveEnemies) const;
 	void RefreshViewportAspect();
@@ -72,8 +78,8 @@ private:
 	float ViewAspect = 16.f / 9.f;
 	float BossBlend = 0.f;
 	float BossNamedBlend = 0.f;
-	float ThirdBlend = 0.f;
-	bool bThirdPerson = false;
+	float ZoomBlend = 0.f;
+	bool bWideZoom = false;
 	bool bFrameInitialized = false;
 	FWS2CameraImpact ActiveImpact;
 	double ImpactStartedAt = 0.0;

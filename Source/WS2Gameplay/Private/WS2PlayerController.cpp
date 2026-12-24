@@ -3715,7 +3715,9 @@ void AWS2PlayerController::RefreshHudState()
 		HudState->bRunReportAvailable = !HudState->RunReportSummary.IsEmpty();
 	}
 	HudState->bCanSkipShop = HudState->bCanSkipShop && IsLocalController() && !HasRunOutcome();
-	HudState->bThirdPersonCamera = IsLocalController() && WS2Settings::ThirdPersonCamera();
+	// The unified isometric 2.5D camera never covers the hero like the old
+	// third-person lens, so the wave-1 hint stays visible in every mode.
+	HudState->bThirdPersonCamera = false;
 	if (bMobileUiProofForceWaiting && HudState->bShopOpen)
 	{
 		// Verification-only: render the co-op wait screen (title, hint and the
@@ -4607,9 +4609,9 @@ void AWS2PlayerController::ToggleCameraMode()
 	{
 		return;
 	}
-	Camera->ToggleThirdPerson();
-	WS2Settings::SetThirdPersonCamera(Camera->IsThirdPerson());
-	UE_LOG(LogWS2Net, Display, TEXT("CAMERA MODE thirdPerson=%d"), Camera->IsThirdPerson() ? 1 : 0);
+	Camera->ToggleWideZoom();
+	WS2Settings::SetWideCameraZoom(Camera->IsWideZoom());
+	UE_LOG(LogWS2Net, Display, TEXT("CAMERA ZOOM wide=%d"), Camera->IsWideZoom() ? 1 : 0);
 }
 
 void AWS2PlayerController::EscapeOrPause()
@@ -8671,11 +8673,11 @@ void AWS2PlayerController::ShowOptionsMenu()
 	[
 		MakeSettingControl(GetWorld(), TAttribute<FText>::CreateLambda([]
 		{
-			return FText::FromString(WS2Settings::ThirdPersonCamera()
-				? TEXT("Kamera  ·  3RD PERSON  ·  AN") : TEXT("Kamera  ·  3RD PERSON  ·  AUS"));
+			return FText::FromString(WS2Settings::WideCameraZoom()
+				? TEXT("Kamera  ·  ISO-ZOOM  ·  WEIT") : TEXT("Kamera  ·  ISO-ZOOM  ·  NORMAL"));
 		}), FSimpleDelegate::CreateWeakLambda(this, [this]()
 		{
-			WS2Settings::SetThirdPersonCamera(!WS2Settings::ThirdPersonCamera());
+			WS2Settings::SetWideCameraZoom(!WS2Settings::WideCameraZoom());
 			AWS2ArenaCamera* Camera = LocalCamera.Get();
 			if (!Camera)
 			{
@@ -8683,9 +8685,9 @@ void AWS2PlayerController::ShowOptionsMenu()
 			}
 			if (Camera)
 			{
-				Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
+				Camera->SetWideZoom(WS2Settings::WideCameraZoom());
 			}
-			UE_LOG(LogWS2Net, Display, TEXT("CAMERA MODE thirdPerson=%d"), WS2Settings::ThirdPersonCamera() ? 1 : 0);
+			UE_LOG(LogWS2Net, Display, TEXT("CAMERA ZOOM wide=%d"), WS2Settings::WideCameraZoom() ? 1 : 0);
 		}), bTouch)
 	];
 	const auto BuildDiagnosticsSnapshot = [this]()
@@ -11378,7 +11380,7 @@ void AWS2PlayerController::EnsureLocalView()
 		{
 			if (AWS2ArenaCamera* Camera = GameMode->GetArenaCamera())
 			{
-				Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
+				Camera->SetWideZoom(WS2Settings::WideCameraZoom());
 				Camera->SetArena(GameMode->GetArena());
 				AWS2PlayerPawn* ControlledPawn = GetPawn<AWS2PlayerPawn>();
 				Camera->SetTargetPlayer(ControlledPawn ? ControlledPawn : GameMode->GetPlayerPawn());
@@ -11402,7 +11404,7 @@ void AWS2PlayerController::EnsureLocalView()
 	if (AWS2ArenaCamera* Camera = LocalCamera.Get())
 	{
 		Camera->SetTargetPlayer(Cast<AWS2PlayerPawn>(GetPawn()));
-		Camera->SetThirdPerson(WS2Settings::ThirdPersonCamera());
+		Camera->SetWideZoom(WS2Settings::WideCameraZoom());
 					if (!Camera->GetArena())
 			{
 				TActorIterator<AWS2Arena> It(GetWorld());

@@ -3962,7 +3962,7 @@ void AWS2PlayerController::TickReleaseProof()
 			if (TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(MenuWidget.ToSharedRef()))
 			{
 				// Bring the camera row itself into view so the screenshot shows it.
-				const TSharedPtr<SButton> CameraRow = FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON"));
+				const TSharedPtr<SButton> CameraRow = FindReleaseSettingRow(MenuWidget, TEXT("ISO-ZOOM"));
 				if (CameraRow.IsValid())
 				{
 					Scroll->ScrollDescendantIntoView(CameraRow, false, EDescendantScrollDestination::Center);
@@ -3986,7 +3986,7 @@ void AWS2PlayerController::TickReleaseProof()
 			}
 			RequestReleaseShot(ReleaseShotPath(TEXT("title_options_bottom.png")), TEXT("title_options_bottom"));
 			{
-				const TSharedPtr<SButton> Row = FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON"));
+				const TSharedPtr<SButton> Row = FindReleaseSettingRow(MenuWidget, TEXT("ISO-ZOOM"));
 				LogReleaseButton(TEXT("title_options_camera"), Row);
 				Proof.CameraBefore = WS2Settings::ThirdPersonCamera() ? 1 : 0;
 				if (!Row.IsValid())
@@ -4003,7 +4003,7 @@ void AWS2PlayerController::TickReleaseProof()
 				return;
 			}
 			{
-				const TSharedPtr<SButton> Row = FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON"));
+				const TSharedPtr<SButton> Row = FindReleaseSettingRow(MenuWidget, TEXT("ISO-ZOOM"));
 				if (Row.IsValid())
 				{
 					ClickReleaseButton(Row, TEXT("title_options_camera"));
@@ -4019,7 +4019,7 @@ void AWS2PlayerController::TickReleaseProof()
 			}
 			{
 				const int32 After = WS2Settings::ThirdPersonCamera() ? 1 : 0;
-				LogReleaseButton(TEXT("title_options_camera_after"), FindReleaseSettingRow(MenuWidget, TEXT("3RD PERSON")));
+				LogReleaseButton(TEXT("title_options_camera_after"), FindReleaseSettingRow(MenuWidget, TEXT("ISO-ZOOM")));
 				ReleaseUiTrace(FString::Printf(TEXT("TITLE PROOF OPTIONS TOGGLE before=%d after=%d result=%s"),
 					Proof.CameraBefore, After, Proof.CameraBefore != After ? TEXT("PASS") : TEXT("FAIL")));
 				if (Proof.CameraBefore == After)
@@ -4636,7 +4636,7 @@ void AWS2PlayerController::TickReleaseProof()
 			}
 			if (TSharedPtr<SScrollBox> Scroll = FindReleaseScrollBox(PauseWidget.ToSharedRef()))
 			{
-				const TSharedPtr<SButton> CameraRow = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+				const TSharedPtr<SButton> CameraRow = FindReleaseSettingRow(PauseWidget, TEXT("ISO-ZOOM"));
 				if (CameraRow.IsValid())
 				{
 					Scroll->ScrollDescendantIntoView(CameraRow, false, EDescendantScrollDestination::Center);
@@ -4657,7 +4657,7 @@ void AWS2PlayerController::TickReleaseProof()
 	case 8:
 		if (Now >= Proof.At)
 		{
-			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("ISO-ZOOM"));
 			LogReleaseButton(TEXT("options_camera_off"), Row);
 			if (!Row.IsValid())
 			{
@@ -4674,7 +4674,7 @@ void AWS2PlayerController::TickReleaseProof()
 	case 81:
 		if (Now >= Proof.At)
 		{
-			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("ISO-ZOOM"));
 			if (!Row.IsValid() || !ClickReleaseButton(Row, TEXT("options_camera_off")))
 			{
 				Fail(81, TEXT("camera_row_click_failed"));
@@ -4690,7 +4690,7 @@ void AWS2PlayerController::TickReleaseProof()
 		if (Now >= Proof.At)
 		{
 			const bool bOn = WS2Settings::ThirdPersonCamera() && Camera->IsThirdPerson();
-			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("3RD PERSON"));
+			const TSharedPtr<SButton> Row = FindReleaseSettingRow(PauseWidget, TEXT("ISO-ZOOM"));
 			LogReleaseButton(TEXT("options_camera_on"), Row);
 			ReleaseUiTrace(FString::Printf(TEXT("CAMERA PROOF OPTIONS action=on setting=%d thirdPerson=%d result=%s"),
 				WS2Settings::ThirdPersonCamera() ? 1 : 0, Camera->IsThirdPerson() ? 1 : 0, bOn ? TEXT("PASS") : TEXT("FAIL")));

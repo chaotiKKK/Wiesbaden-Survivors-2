@@ -89,8 +89,7 @@ namespace
 	{
 		switch (Style)
 		{
-		case EWS2WeaponStyle::Water:
-		case EWS2WeaponStyle::Ember: return 2;
+		case EWS2WeaponStyle::Water: return 2;
 		case EWS2WeaponStyle::Sonic:
 		case EWS2WeaponStyle::Notes:
 		case EWS2WeaponStyle::Directive: return 3;
@@ -1019,7 +1018,8 @@ void AWS2Crowd::RenderSpawnTelegraphs()
 }
 
 void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const FVector2D& From,
-	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin, int32 SourceSlot, FName WeaponId)
+	const FVector2D& To, float Size, float Aperture, const FVector* VisualOrigin, int32 SourceSlot, FName WeaponId,
+	FName FusionId)
 {
 	if (!HasAuthority() || !Arena || Style >= EWS2WeaponStyle::Count || From.ContainsNaN() || To.ContainsNaN())
 	{
@@ -1079,7 +1079,15 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 	Fx.Style = Style;
 	Fx.SourceSlot = SourceSlot;
 	Fx.WeaponId = WeaponId;
-	if (!WeaponId.IsNone())
+	Fx.FusionId = FusionId;
+	if (!FusionId.IsNone())
+	{
+		// Fused effects own their recipe tint; the base weapon colour would
+		// turn e.g. Glutpfeile pink (dart) or hide the lightning in the water jet.
+		Fx.PaletteKey = 0;
+		Fx.Color = WS2WeaponVisual::FusionTint(FusionId.ToString(), Style);
+	}
+	else if (!WeaponId.IsNone())
 	{
 		Fx.PaletteKey = WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
 		Fx.Color = WS2WeaponVisual::WeaponFxColor(WeaponId.ToString(), Style);
@@ -1097,7 +1105,7 @@ void AWS2Crowd::EmitWeaponFx(EWS2WeaponFxKind Kind, EWS2WeaponStyle Style, const
 }
 
 FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& Nozzle, const FVector2D& Target,
-	float PressureInterval, float Radius, int32 Slot, FName WeaponId)
+	float PressureInterval, float Radius, int32 Slot, FName WeaponId, EWS2WeaponStyle Style, FName FusionId)
 {
 	if (!HasAuthority() || !Arena || Nozzle.ContainsNaN() || Target.ContainsNaN())
 	{
@@ -1143,13 +1151,19 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 		Stream->WaterHoseSlot = Slot;
 		Stream->WaterHoseId = WeaponId;
 		Stream->Kind = EWS2WeaponFxKind::WaterJet;
-		Stream->Style = EWS2WeaponStyle::Water;
+		Stream->Style = Style;
+		Stream->FusionId = FusionId;
 		Stream->Aperture = 10.f;
 		Stream->SourceSlot = Slot;
 		Stream->WeaponId = WeaponId;
-		Stream->PaletteKey = WeaponId.IsNone() ? 0 : WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
-		Stream->Color = WeaponId.IsNone() ? FLinearColor(0.10f, 0.82f, 0.93f) : WS2WeaponVisual::WeaponFxColor(WeaponId.ToString(), EWS2WeaponStyle::Water);
+		Stream->PaletteKey = (!FusionId.IsNone() || WeaponId.IsNone()) ? 0 : WS2WeaponVisual::PaletteIndex(WeaponId.ToString());
+		Stream->Color = !FusionId.IsNone() ? WS2WeaponVisual::FusionTint(FusionId.ToString(), Style)
+			: WeaponId.IsNone() ? FLinearColor(0.10f, 0.82f, 0.93f) : WS2WeaponVisual::WeaponFxColor(WeaponId.ToString(), EWS2WeaponStyle::Water);
 	}
+	Stream->Style = Style;
+	Stream->FusionId = FusionId;
+	Stream->Color = !FusionId.IsNone() ? WS2WeaponVisual::FusionTint(FusionId.ToString(), Style)
+		: WeaponId.IsNone() ? FLinearColor(0.10f, 0.82f, 0.93f) : WS2WeaponVisual::WeaponFxColor(WeaponId.ToString(), EWS2WeaponStyle::Water);
 	if (Now - Stream->StartedAt >= Stream->WaterHoseSeconds)
 	{
 		Stream->StartedAt = Now;
@@ -1208,7 +1222,7 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 				Span > 1.f ? FMath::Clamp(EnemyAlong / Span, 0.f, 1.f) : 0.f);
 			const FVector Splash(Arena->ArenaToWorld(EnemyHit), Height);
 			EmitWeaponFx(EWS2WeaponFxKind::Impact, EWS2WeaponStyle::Water, EnemyHit, EnemyHit + Aim * 24.f,
-				26.f, 0.f, &Splash, INDEX_NONE, WeaponId);
+				26.f, 0.f, &Splash, INDEX_NONE, WeaponId, FusionId);
 		}
 	}
 #if !UE_BUILD_SHIPPING
@@ -1228,7 +1242,7 @@ FVector2D AWS2Crowd::SustainWaterHose(AWS2PlayerPawn& HosePawn, const FVector& N
 	if (bBlocked)
 	{
 		const FVector Splash(Arena->ArenaToWorld(End), FMath::Lerp(static_cast<double>(Nozzle.Z), 24.0, Cut.Time));
-		EmitWeaponFx(EWS2WeaponFxKind::CoverSplash, EWS2WeaponStyle::Water, End, End + Cut.Normal * 26.0, 0.f, 0.f, &Splash, INDEX_NONE, WeaponId);
+		EmitWeaponFx(EWS2WeaponFxKind::CoverSplash, EWS2WeaponStyle::Water, End, End + Cut.Normal * 26.0, 0.f, 0.f, &Splash, INDEX_NONE, WeaponId, FusionId);
 		if (Now - LastCoverSplashAt > 0.11)
 		{
 			LastCoverSplashAt = Now;
@@ -1501,9 +1515,12 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		const bool bCoverImpact = IsCoverImpact(Kind);
 		const bool bSplash = Kind == EWS2WeaponFxKind::CoverSplash;
 		const bool bWaterJet = Kind == EWS2WeaponFxKind::WaterJet && Style == EWS2WeaponStyle::Water;
+		// Gewitterstrahl: electric arcs drawn through the shared water-jet pass.
+		const bool bElectricJet = Kind == EWS2WeaponFxKind::WaterJet && Style == EWS2WeaponStyle::Storm;
 		const int32 ColorFrame = (bCore ? 4 : 0) + Frame;
 		const int32 SpecialLayerBase = static_cast<int32>(EWS2WeaponStyle::Count) * WeaponLayerStride;
 		const int32 Key = bCoverImpact ? SpecialLayerBase + (bSplash ? 8 : 0) + ColorFrame
+			: bElectricJet ? SpecialLayerBase + 96 + (bSprite ? Row * 4 + Frame : ColorFrame)
 			: bWaterJet ? SpecialLayerBase + (bSprite ? 24 + Row * 4 + Frame : 16 + ColorFrame)
 			: (PaletteKey > 0 ? (64 + PaletteKey) * WeaponLayerStride + (bSprite ? (bMuted ? 24 : 0) + Row * 4 + Frame : 16 + ColorFrame)
 				: static_cast<int32>(Style) * WeaponLayerStride
@@ -1515,7 +1532,7 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 #if !UE_BUILD_SHIPPING
 		const WS2FrameProbe::FScope LayerTiming(WS2FrameProbe::EScope::EffectLayerSetup);
 #endif
-		const bool bRounded = !bCore && (bSplash || (!bCoverImpact && (HasRoundedAccent(Style) || (PaletteKey > 0 && PaletteKey % 3 == 0))));
+		const bool bRounded = !bCore && (bSplash || bElectricJet || (!bCoverImpact && (HasRoundedAccent(Style) || (PaletteKey > 0 && PaletteKey % 3 == 0))));
 		UStaticMesh* Mesh = bSprite ? WeaponRenderPlane.Get()
 			: (bRounded ? WeaponRenderSphere.Get() : WeaponRenderCube.Get());
 		UMaterialInterface* Material = bSprite ? WeaponRenderAtlas.Get() : WeaponRenderColor.Get();
@@ -1532,30 +1549,36 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 		Component->SetCanEverAffectNavigation(false);
 		Component->SetCastShadow(false);
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Material, Component);
+		const FLinearColor LayerTint = WS2WeaponVisual::EffectLayerTint(Style, bElectricJet, bWaterJet, bSprite, WeaponTint);
 		const FLinearColor Tint = bCoverImpact
 			? (bSplash ? FLinearColor(0.055f, 0.72f, 1.0f) : FLinearColor(1.0f, 0.32f, 0.04f))
-			: bWaterJet ? (bSprite ? FLinearColor(0.62f, 0.84f, 0.90f) : FLinearColor(0.12f, 0.43f, 0.54f))
-			: (PaletteKey > 0 ? WeaponTint : WS2WeaponVisual::Profile(Style).Tint);
+			: LayerTint;
 		const float Strength = 1.f - Frame * 0.21f;
 		if (bSprite)
 		{
 			Mid->SetVectorParameterValue(TEXT("Tint"), Tint);
 			Mid->SetScalarParameterValue(TEXT("Row"), Row);
 			Mid->SetScalarParameterValue(TEXT("Frame"), Frame);
-			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bWaterJet ? 0.86f : bMuted ? 0.66f : 1.35f));
+			Mid->SetScalarParameterValue(TEXT("Intensity"), Strength * (bWaterJet || bElectricJet ? 0.86f : bMuted ? 0.66f : 1.35f));
 		}
 		else
 		{
 			const bool bWaterLayer = Style == EWS2WeaponStyle::Water || bSplash;
+			const bool bFlameLayer = Style == EWS2WeaponStyle::Ember;
 			const bool bToxinBeam = Kind == EWS2WeaponFxKind::Beam && Style == EWS2WeaponStyle::Toxin;
 			// Keep most of the weapon tint: the old white core mix erased the
-			// per-weapon colour and made every flash look identical. The toxin
-			// beam gets a hot white-lime core and a strong outer glow instead.
+			// per-weapon colour and made every flash look identical. Fire gets a
+			// warm yellow core, water a bright white-cyan core, lightning an ice-white core.
 			const float WhiteMix = bToxinBeam ? (bCore ? 0.34f : 0.06f)
-				: bWaterJet ? 0.34f : bWaterLayer ? 0.14f : Kind == EWS2WeaponFxKind::CoverSpark ? 0.20f : 0.07f;
+				: bElectricJet ? (bCore ? 0.58f : 0.14f)
+				: bWaterJet ? (bCore ? 0.52f : 0.08f)
+				: bFlameLayer ? (bCore ? 0.50f : 0.04f)
+				: bWaterLayer ? (bCore ? 0.30f : 0.10f) : Kind == EWS2WeaponFxKind::CoverSpark ? 0.20f : 0.07f;
 			const FLinearColor Color = bCore ? FMath::Lerp(Tint, FLinearColor::White, WhiteMix) : Tint;
 			const float Intensity = bToxinBeam ? (bCore ? 1.08f : 0.88f)
-				: bWaterJet ? (bCore ? 0.94f : 0.66f)
+				: bElectricJet ? (bCore ? 1.30f : 0.84f)
+				: bWaterJet ? (bCore ? 1.16f : 0.78f)
+				: bFlameLayer ? (bCore ? 1.16f : 0.66f)
 				: bWaterLayer ? (bCore ? 1.08f : 0.76f) : (bCore ? 1.05f : 0.55f);
 			Mid->SetVectorParameterValue(TEXT("Color"), Color * Strength * Intensity);
 		}
@@ -1836,7 +1859,8 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			}
 		};
 		const auto Segment = [&](const FVector2D& A, const FVector2D& B, double Width, bool bCore,
-			double StartZ = ReferenceHeight, double EndZ = ReferenceHeight, bool bAccent = false)
+			double StartZ = ReferenceHeight, double EndZ = ReferenceHeight, bool bAccent = false,
+			EWS2WeaponStyle OverrideStyle = EWS2WeaponStyle::Count)
 		{
 			if (bAccent && (!WS2EffectDensity::AllowsAccent(Density) || AccentParticles >= AccentLimit || bOmitImpact || (bLayoutFixture && bOldImpactLayout)))
 			{
@@ -1907,7 +1931,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 					return;
 				}
 			}
-			if (UInstancedStaticMeshComponent* Component = Layer(Fx.Style, Fx.Kind, -1, Frame, bCore, false, Fx.PaletteKey, Fx.Color))
+			const bool bOverrideStyle = OverrideStyle < EWS2WeaponStyle::Count;
+			const EWS2WeaponStyle LayerStyle = bOverrideStyle ? OverrideStyle : Fx.Style;
+			const int32 LayerPalette = bOverrideStyle ? 0 : Fx.PaletteKey;
+			const FLinearColor LayerTint = bOverrideStyle ? WS2WeaponVisual::Profile(LayerStyle).Tint : Fx.Color;
+			if (UInstancedStaticMeshComponent* Component = Layer(LayerStyle, Fx.Kind, -1, Frame, bCore, false, LayerPalette, LayerTint))
 			{
 				const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X));
 				const FVector Scale(Along.Size() * 0.01, WorldWidth * 0.01, 0.016);
@@ -1964,6 +1992,57 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			Fan.SpreadDegrees *= bPressure ? 0.78 : 0.44;
 			Fan.Width *= 0.68;
 			EmitFan(Fan, Fx.StartHeight, (bFluid ? 0.56 : 0.49) * (bSideArm ? 0.55 : 1.0));
+			const double MuzzleScale = MoveScale * AppliedMuzzleScale;
+			if (Fx.Style == EWS2WeaponStyle::Ember)
+			{
+				// Fire reads as flame tongues with a hot core, not as an orange water splash.
+				const double Flicker = 1.0 + 0.14 * FMath::Sin(Now * 39.0 + static_cast<double>(Fx.StartedAt) * 19.0);
+				for (int32 Tongue = 0; Tongue < 3; ++Tongue)
+				{
+					const double Angle = (Tongue - 1) * 16.0 + 6.0 * FMath::Sin(Now * 31.0 + Tongue * 2.3 + Fx.Start.X * 0.03);
+					const FVector2D FlameDir = Direction.GetRotated(Angle);
+					const FVector2D Base = Fx.Start + Direction * (2.0 + Tongue * 3.0);
+					const double Reach = (20.0 + Tongue * 8.0 + Motion * 9.0) * MuzzleScale * Flicker;
+					const FVector2D Tip = Base + FlameDir * Reach;
+					const double BaseZ = Fx.StartHeight + 1.0 + Tongue;
+					const double TipZ = Fx.StartHeight + (15.0 + Tongue * 5.0) * Flicker;
+					Segment(Base, Tip, 7.0 * MuzzleScale, false, BaseZ, TipZ);
+					Segment(FMath::Lerp(Base, Tip, 0.08), FMath::Lerp(Base, Tip, 0.70),
+						2.7 * MuzzleScale, true, BaseZ + 2.0, TipZ + 1.0);
+				}
+			}
+			else if (Fx.Style == EWS2WeaponStyle::Frost)
+			{
+				// Sharp ice splinters instead of round sparks.
+				for (int32 Shard = 0; Shard < 3; ++Shard)
+				{
+					const double Angle = (Shard - 1) * 17.0;
+					const FVector2D ShardDir = Direction.GetRotated(Angle);
+					const double Reach = (18.0 + Shard * 4.0 + Motion * 6.0) * MuzzleScale;
+					Segment(Fx.Start + Direction * 3.0, Fx.Start + ShardDir * Reach,
+						4.0 * MuzzleScale, false, Fx.StartHeight, Fx.StartHeight + (3.0 + Shard) * MuzzleScale);
+					Segment(Fx.Start + Direction * 5.0, Fx.Start + ShardDir * Reach * 0.72,
+						1.7 * MuzzleScale, true, Fx.StartHeight + 1.0, Fx.StartHeight + 3.0);
+				}
+			}
+			else if (Fx.Style == EWS2WeaponStyle::Storm || Fx.Style == EWS2WeaponStyle::Plasma)
+			{
+				// Forked muzzle arc: short jagged bolts leave the barrel with the shot.
+				for (int32 Bolt = 0; Bolt < 2; ++Bolt)
+				{
+					const double Sign = Bolt == 0 ? -1.0 : 1.0;
+					FVector2D Previous = Fx.Start + Direction * 3.0;
+					for (int32 Node = 1; Node <= 3; ++Node)
+					{
+						const double Along = (7.0 + Node * 7.0) * MuzzleScale;
+						const double Zig = Sign * ((Node & 1) ? 5.5 : -4.0) * MuzzleScale;
+						const FVector2D Next = Fx.Start + Direction * Along + Side * Zig;
+						const double Z = Fx.StartHeight + Node * 1.6;
+						Segment(Previous, Next, (Node == 1 ? 3.0 : 2.1) * MuzzleScale, Node == 2, Z - 1.6, Z);
+						Previous = Next;
+					}
+				}
+			}
 			break;
 		}
 		case EWS2WeaponFxKind::Impact:
@@ -1983,6 +2062,34 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				Sprite(Fx.Start, 1, Heading, Size * 0.78, Size * 0.38, Fx.StartHeight);
 				Fan = {25.0, 31.0, 13.0, 15.0, 2.45, 2};
 				EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 43.0, 0.78, 1.32));
+				const double DartSizeScale = FMath::Clamp(Size / 48.0, 0.62, 1.35);
+				const double DartTravel = 1.0 - FMath::Square(1.0 - Motion);
+				if (Fx.Style == EWS2WeaponStyle::Ember)
+				{
+					// Glutpfeile: short flame licks at the arrow tip, tinted by the recipe.
+					for (int32 Tongue = 0; Tongue < 2; ++Tongue)
+					{
+						const double Angle = (Tongue == 0 ? -1.0 : 1.0) * 24.0;
+						const FVector2D FlameDir = Direction.GetRotated(Angle);
+						const FVector2D Tip = Fx.Start + FlameDir * (11.0 + 8.0 * DartTravel) * DartSizeScale;
+						Segment(Fx.Start + FlameDir * 2.0, Tip, 4.4 * DartSizeScale, false,
+							Fx.StartHeight + 1.0, Fx.StartHeight + (11.0 + 5.0 * DartTravel) * DartSizeScale);
+						Segment(Fx.Start + FlameDir * 3.0, FMath::Lerp(Fx.Start, Tip, 0.64), 1.8 * DartSizeScale, true,
+							Fx.StartHeight + 2.0, Fx.StartHeight + 6.0 * DartSizeScale);
+					}
+				}
+				if (!Fx.FusionId.IsNone() && Fx.Style == EWS2WeaponStyle::Ember
+					&& WS2WeaponVisual::FusionElementContains(Fx.FusionId.ToString(), TEXT("ice")))
+				{
+					// Fire+ice fusion (element "fire_ice"): fire burst plus frost shards on the same arrow contact.
+					for (const double SideSign : {-1.0, 1.0})
+					{
+						const FVector2D ShardDir = Direction.GetRotated(SideSign * 34.0);
+						Segment(Fx.Start + ShardDir * 3.0, Fx.Start + ShardDir * (18.0 + 11.0 * DartTravel) * DartSizeScale,
+							3.4 * DartSizeScale, false, Fx.StartHeight + 3.0, Fx.StartHeight + 11.0 * DartSizeScale,
+							true, EWS2WeaponStyle::Frost);
+					}
+				}
 				break;
 			}
 			const int32 StyleRow = MuzzleRow(Fx.Style);
@@ -2000,6 +2107,62 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			}
 			Fan.Count = FMath::Min(Fan.Count, 3);
 			EmitFan(Fan, Fx.StartHeight, FMath::Clamp(Size / 48.0, 0.60, 1.08));
+			const double SizeScale = FMath::Clamp(Size / 48.0, 0.62, 1.35);
+			const double HitTravel = 1.0 - FMath::Square(1.0 - Motion);
+			if (Fx.Style == EWS2WeaponStyle::Ember)
+			{
+				// Upward licking flames plus a white-yellow core make fire impacts unmistakable.
+				for (int32 Tongue = 0; Tongue < 3; ++Tongue)
+				{
+					const double Angle = (Tongue - 1) * 25.0 + 8.0 * FMath::Sin(Now * 29.0 + Tongue * 1.9 + Fx.StartedAt);
+					const FVector2D FlameDir = Direction.GetRotated(Angle);
+					const FVector2D Base = Fx.Start + FlameDir * 2.0;
+					const double Reach = (12.0 + 16.0 * HitTravel) * SizeScale * (0.88 + 0.14 * Tongue);
+					const FVector2D Tip = Base + FlameDir * Reach;
+					const double Rise = Fx.StartHeight + (16.0 + 11.0 * HitTravel) * SizeScale;
+					Segment(Base, Tip, 6.4 * SizeScale * FMath::Lerp(1.0, 0.72, Motion), false, Fx.StartHeight, Rise);
+					Segment(FMath::Lerp(Base, Tip, 0.10), FMath::Lerp(Base, Tip, 0.68),
+						2.5 * SizeScale, true, Fx.StartHeight + 2.0, Rise * 0.72 + Fx.StartHeight * 0.28);
+				}
+			}
+			else if (Fx.Style == EWS2WeaponStyle::Frost)
+			{
+				for (int32 Shard = 0; Shard < 3; ++Shard)
+				{
+					const double Angle = (Shard - 1) * 46.0 + 7.0 * FMath::Sin(Fx.StartedAt * 11.0 + Shard);
+					const FVector2D ShardDir = Direction.GetRotated(Angle);
+					const double Reach = (11.0 + 15.0 * HitTravel) * SizeScale * (Shard == 1 ? 1.12 : 0.88);
+					Segment(Fx.Start, Fx.Start + ShardDir * Reach, 4.2 * SizeScale * (1.0 - 0.35 * Motion),
+						false, Fx.StartHeight, Fx.StartHeight + (7.0 + 6.0 * HitTravel) * SizeScale);
+					Segment(Fx.Start + ShardDir * 2.0, Fx.Start + ShardDir * Reach * 0.72,
+						1.7 * SizeScale, true, Fx.StartHeight + 1.0, Fx.StartHeight + (7.0 + 5.0 * HitTravel) * SizeScale);
+				}
+			}
+			else if (Fx.Style == EWS2WeaponStyle::Storm || Fx.Style == EWS2WeaponStyle::Plasma)
+			{
+				for (int32 Bolt = 0; Bolt < 2; ++Bolt)
+				{
+					const FVector2D BoltDir = Direction.GetRotated((Bolt == 0 ? -1.0 : 1.0) * (52.0 + 12.0 * HitTravel));
+					const double Reach = (11.0 + 13.0 * HitTravel) * SizeScale;
+					const FVector2D Bend = Side * ((Bolt == 0 ? -1.0 : 1.0) * 4.0 * SizeScale);
+					Segment(Fx.Start + BoltDir * 3.0, Fx.Start + BoltDir * Reach * 0.55 + Bend,
+						2.8 * SizeScale, false, Fx.StartHeight + 2.0, Fx.StartHeight + 5.0);
+					Segment(Fx.Start + BoltDir * Reach * 0.55 + Bend, Fx.Start + BoltDir * Reach,
+						1.5 * SizeScale, true, Fx.StartHeight + 5.0, Fx.StartHeight + 3.0);
+				}
+			}
+			else if (Fx.Style == EWS2WeaponStyle::Toxin)
+			{
+				// Toxic droplets drift upward like bubbles out of the hit.
+				for (int32 Bubble = 0; Bubble < 3; ++Bubble)
+				{
+					const FVector2D BubbleDir = Direction.GetRotated((Bubble - 1) * 42.0);
+					const FVector2D Center = Fx.Start + BubbleDir * (7.0 + 9.0 * HitTravel) * SizeScale;
+					const double Rise = (7.0 + 8.0 * HitTravel) * (0.7 + 0.25 * Bubble);
+					Segment(Center, Center + Direction * 0.8, 4.6 * SizeScale * (1.0 - 0.3 * Motion), false,
+						Fx.StartHeight + Rise, Fx.StartHeight + Rise + 2.5);
+				}
+			}
 			break;
 		}
 		case EWS2WeaponFxKind::Deflect:
@@ -2102,6 +2265,36 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			Segment(Tip, Fx.End, Width * 0.78, false, TipHeight);
 			Segment(Fx.Start, Tip, Width * 0.46, true, Fx.StartHeight, TipHeight);
 			Segment(Tip, Fx.End, Width * 0.24, true, TipHeight);
+			if (Fx.Style == EWS2WeaponStyle::Rail)
+			{
+				// Twin guide rails frame the white-hot slug trail.
+				const FVector2D Aim = Delta.IsNearlyZero() ? Direction : Delta.GetSafeNormal();
+				const FVector2D BeamSide(-Aim.Y, Aim.X);
+				for (const double Sign : {-1.0, 1.0})
+				{
+					Segment(Fx.Start + BeamSide * Sign * 4.4, Tip + BeamSide * Sign * 3.1, 1.5, true,
+						Fx.StartHeight, TipHeight, true);
+				}
+			}
+			else if (Fx.Style == EWS2WeaponStyle::Plasma)
+			{
+				// Plasma helix wraps the core with alternating bright nodes.
+				const FVector2D Aim = Delta.IsNearlyZero() ? Direction : Delta.GetSafeNormal();
+				const FVector2D BeamSide(-Aim.Y, Aim.X);
+				FVector2D Previous = Fx.Start;
+				double PreviousZ = Fx.StartHeight;
+				const int32 Nodes = 5;
+				for (int32 Node = 1; Node <= Nodes; ++Node)
+				{
+					const double T = 0.82 * Node / Nodes;
+					const double Coil = FMath::Sin(T * 23.0 - Now * 21.0 + Node * 1.3) * 5.2;
+					const FVector2D Next = Fx.Start + Aim * (Delta.Size() * T) + BeamSide * Coil;
+					const double Z = FMath::Lerp(static_cast<double>(Fx.StartHeight), TipHeight, T) + 2.4;
+					Segment(Previous, Next, 1.9, (Node & 1) == 0, PreviousZ, Z, true);
+					Previous = Next;
+					PreviousZ = Z;
+				}
+			}
 			break;
 		}
 		case EWS2WeaponFxKind::WaterJet:
@@ -2164,6 +2357,11 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				const double Pulse = 0.96 + 0.04 * FMath::Sin(B * 18.0 - FlowAngle);
 				const double Band = Width * Pulse * Flow * FMath::Lerp(0.50, 0.97, B);
 				Segment(CenterAt(A), CenterAt(B), Band, false, HeightAt(A), HeightAt(B));
+				// Readable white-cyan pressure core inside the translucent hose body.
+				if (Band > 2.0)
+				{
+					Segment(CenterAt(A), CenterAt(B), Band * 0.32, true, HeightAt(A) + 1.8, HeightAt(B) + 1.8);
+				}
 				if (bHose)
 				{
 					const double Sparkle = 0.5 + 0.5 * FMath::Sin(Section * 2.19 - FlowAngle * 2.0);
@@ -2191,6 +2389,37 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 				const FVector2D Drift = (Direction * (7.0 + 6.0 * Phase) + Side * SideSign * 5.0) * Flow;
 				Segment(Tip - Drift, Tip, FMath::Lerp(5.7, 1.7, Phase) * Flow, Phase < 0.25,
 					HeightAt(Ahead) + 24.0 * Phase * (1.0 - Phase), HeightAt(Ahead), true);
+			}
+			if (Fx.Style == EWS2WeaponStyle::Storm && Front > 0.04)
+			{
+				// Storm-styled water fusion (recipe style "storm"): two forked lightning coils travel along the water jet.
+				const bool bSecondary = WS2EffectDensity::AllowsSecondaryEffects(Density);
+				for (int32 Arc = 0; Arc < 2; ++Arc)
+				{
+					const double ArcPhase = Arc * 1.9 + FlowAngle * 0.7;
+					const int32 Nodes = 8;
+					FVector2D Previous = CenterAt(Front * 0.06);
+					double PreviousZ = HeightAt(Front * 0.06) + 4.0;
+					for (int32 Node = 1; Node <= Nodes; ++Node)
+					{
+						const double T = Front * (0.06 + 0.94 * Node / Nodes);
+						const double Jitter = FMath::Sin(T * 43.0 - FlowAngle * 1.8 + ArcPhase + Node * 2.1)
+							* Width * (Arc == 0 ? 0.82 : 0.64);
+						const FVector2D Next = CenterAt(T) + Side * Jitter;
+						const double Z = HeightAt(T) + 3.0 + 2.6 * FMath::Sin(Node * 1.7 + ArcPhase);
+						const bool bHot = Arc == 0 && (Node % 3 == 0);
+						Segment(Previous, Next, (Arc == 0 ? 3.4 : 2.2) * Flow * (bHot ? 1.15 : 0.9), bHot,
+							PreviousZ, Z, false, EWS2WeaponStyle::Storm);
+						if (Arc == 0 && bSecondary && Node == 4)
+						{
+							const double Sign = FMath::Sin(ArcPhase) >= 0.0 ? 1.0 : -1.0;
+							Segment(Next, Next + Side * Sign * Width * 0.62 - Direction * 4.0, 1.8, false,
+								Z, Z + 8.0, true, EWS2WeaponStyle::Storm);
+						}
+						Previous = Next;
+						PreviousZ = Z;
+					}
+				}
 			}
 			if (bHose && Front * Span >= Width * 1.5)
 			{
@@ -2228,6 +2457,15 @@ void AWS2Crowd::RenderWeaponEffects(TConstArrayView<FWS2WeaponFx> Effects)
 			{
 				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(5.4, 1.45, Motion), false, Heights[Index], Heights[Index + 1]);
 				Segment(Joints[Index], Joints[Index + 1], FMath::Lerp(1.9, 0.65, Motion), true, Heights[Index], Heights[Index + 1]);
+			}
+			if (Fx.Style == EWS2WeaponStyle::Storm || Fx.Style == EWS2WeaponStyle::Plasma || Fx.Style == EWS2WeaponStyle::Gravity)
+			{
+				// Short side forks make chain lightning read as electricity, not a string of dashes.
+				const FVector2D ForkOrigin = FMath::Lerp(Fx.Start, Fx.End, 0.42) - Side * Break * 0.38 * Phase;
+				const double ForkZ = FMath::Lerp(static_cast<double>(Fx.StartHeight), ReferenceHeight, 0.42);
+				const double ForkReach = FMath::Min(34.0, Span * 0.22);
+				Segment(ForkOrigin, ForkOrigin + Direction.GetRotated(36.0) * ForkReach, 2.4, false, ForkZ, ForkZ + 8.0, true);
+				Segment(ForkOrigin, ForkOrigin + Direction.GetRotated(-32.0) * ForkReach * 0.78, 1.7, true, ForkZ, ForkZ + 4.0, true);
 			}
 			break;
 		}

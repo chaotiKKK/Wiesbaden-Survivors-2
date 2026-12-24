@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "WS2Data.h"
 #include "WS2PlayerPawn.h"
+#include "WS2WeaponFusion.h"
 #include "WS2WeaponVisualProfile.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2FusionPresentationTest,
@@ -83,6 +84,75 @@ bool FWS2FusionPresentationTest::RunTest(const FString&)
 	TestEqual(TEXT("unpreferred duplicate falls back to the first match"), Pawn->ResolveWeaponSlot(TEXT("dart"), 5), 0);
 
 	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWS2FusionVisualProfileTest,
+	"WS2.Mutator.WeaponFusion.VisualProfile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWS2FusionVisualProfileTest::RunTest(const FString&)
+{
+	// Held model, attack pose, projectiles and effects resolve style, tint, mesh
+	// and projectile look from fusion_recipes.json. No recipe-id table lives in
+	// the presentation/renderer code.
+	WS2::FDatabase::Get().EnsureLoaded();
+	const TArray<WS2WeaponFusion::FRecipe>& Recipes = WS2WeaponFusion::Recipes();
+	TestTrue(TEXT("all five shipped fusion recipes load from data"), Recipes.Num() >= 5);
+	for (const WS2WeaponFusion::FRecipe& Recipe : Recipes)
+	{
+		const FString Label = Recipe.Id;
+		EWS2WeaponStyle ParsedStyle = EWS2WeaponStyle::Brass;
+		TestTrue(*FString::Printf(TEXT("%s style string maps to one of 15 weapon styles"), *Label),
+			WS2WeaponVisual::TryWeaponStyleFromName(Recipe.Style, ParsedStyle));
+		TestTrue(*FString::Printf(TEXT("%s resolves its style from recipe data"), *Label),
+			WS2WeaponVisual::FusionStyleFor(Recipe.Id, EWS2WeaponStyle::Brass) == ParsedStyle);
+		TestTrue(*FString::Printf(TEXT("%s recipe tint is parsed and resolvable"), *Label),
+			Recipe.Tint.A > 0.99f && Recipe.Tint.GetMax() - Recipe.Tint.GetMin() > 0.2f);
+		TestTrue(*FString::Printf(TEXT("%s visual tint equals the recipe data"), *Label),
+			WS2WeaponVisual::FusionTint(Recipe.Id, ParsedStyle).Equals(Recipe.Tint, 0.0001f));
+		TestTrue(*FString::Printf(TEXT("%s fused mesh path comes from recipe data"), *Label),
+			!Recipe.MeshPath.IsEmpty() && WS2WeaponVisual::FusedMeshPath(Recipe.Id) == Recipe.MeshPath);
+		TestTrue(*FString::Printf(TEXT("%s projectile look comes from recipe data"), *Label),
+			WS2WeaponVisual::FusionLook(Recipe.Id) == Recipe.Look);
+		TArray<FString> Elements;
+		Recipe.Element.ParseIntoArray(Elements, TEXT("_"), true);
+		for (const FString& Element : Elements)
+		{
+			TestTrue(*FString::Printf(TEXT("%s element %s is queryable by effects"), *Label, *Element),
+				WS2WeaponVisual::FusionElementContains(Recipe.Id, *Element));
+		}
+	}
+	for (int32 A = 0; A < Recipes.Num(); ++A)
+	{
+		for (int32 B = A + 1; B < Recipes.Num(); ++B)
+		{
+			const FLinearColor& CA = Recipes[A].Tint;
+			const FLinearColor& CB = Recipes[B].Tint;
+			const float Distance = FMath::Sqrt(FMath::Square(CA.R - CB.R) + FMath::Square(CA.G - CB.G)
+				+ FMath::Square(CA.B - CB.B));
+			TestTrue(*FString::Printf(TEXT("recipe tints %s and %s are clearly distinct"), *Recipes[A].Id, *Recipes[B].Id),
+				Distance > 0.25f);
+		}
+	}
+	TestTrue(TEXT("all 15 weapon styles have a unique family and round-trip through the style-name mapping"),
+		static_cast<int32>(EWS2WeaponStyle::Count) == 15);
+	TSet<FString> Families;
+	for (int32 Index = 0; Index < static_cast<int32>(EWS2WeaponStyle::Count); ++Index)
+	{
+		const EWS2WeaponStyle Style = static_cast<EWS2WeaponStyle>(Index);
+		const WS2WeaponVisual::FStyle& StyleProfile = WS2WeaponVisual::Profile(Style);
+		Families.Add(StyleProfile.Family);
+		EWS2WeaponStyle Parsed = EWS2WeaponStyle::Brass;
+		TestTrue(*FString::Printf(TEXT("style %s parses back to itself"), StyleProfile.Family),
+			WS2WeaponVisual::TryWeaponStyleFromName(StyleProfile.Family, Parsed) && Parsed == Style);
+	}
+	TestEqual(TEXT("15 distinct style family names cover every weapon style"), Families.Num(), 15);
+	TestTrue(TEXT("plain weapon keeps its base tint"),
+		WS2WeaponVisual::FusionTint(TEXT("unknown_recipe"), EWS2WeaponStyle::Water)
+			.Equals(WS2WeaponVisual::Profile(EWS2WeaponStyle::Water).Tint, 0.001f));
+	TestTrue(TEXT("unknown recipe keeps the fallback style"),
+		WS2WeaponVisual::FusionStyleFor(TEXT("unknown_recipe"), EWS2WeaponStyle::Slug) == EWS2WeaponStyle::Slug);
 	return true;
 }
 #endif

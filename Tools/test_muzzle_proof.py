@@ -61,12 +61,13 @@ def make_valid_log() -> str:
     shot_names += [proof.INGAME_SHOT_NAME]
     shot_names += [f"chain-{chain}" for chain in proof.CHAIN_IDS]
     shot_names += [f"fused-{recipe}" for recipe in proof.FUSED_RECIPES]
+    shot_names += [f"fused-held-{recipe}" for recipe in proof.FUSED_RECIPES]
     shot_names += [proof.ABILITY_SHOT_NAME, proof.LIVE_SHOT_NAME]
-    assert len(shot_names) == 65, len(shot_names)
+    assert len(shot_names) == 70, len(shot_names)
     for name in shot_names:
         lines.append(f"MUZZLE PROOF SHOT name={name} requested=1")
     lines.extend([
-        "MUZZLE PROOF RESULT weapons=48 chains=3 fused=5 shots_requested=65 shots_verified=65 "
+        "MUZZLE PROOF RESULT weapons=48 chains=3 fused=5 shots_requested=70 shots_verified=70 "
         "live_samples=11 live_max_streams=2 live_max_start_delta=1.715 live_max_tip_delta=0.000 real=29.808",
     ])
     return "\n".join(lines) + "\n"

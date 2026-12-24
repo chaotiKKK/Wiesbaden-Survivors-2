@@ -1,6 +1,7 @@
 #include "WS2WeaponFusion.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -32,6 +33,21 @@ namespace
 			Row->TryGetStringField(TEXT("description"), Recipe.Description);
 			Row->TryGetStringField(TEXT("element"), Recipe.Element);
 			Row->TryGetStringField(TEXT("style"), Recipe.Style);
+			Row->TryGetStringField(TEXT("look"), Recipe.Look);
+			Row->TryGetStringField(TEXT("mesh"), Recipe.MeshPath);
+			FString TintHex;
+			if (Row->TryGetStringField(TEXT("tint"), TintHex))
+			{
+				TintHex.RemoveFromStart(TEXT("#"));
+				if (TintHex.Len() == 6)
+				{
+					Recipe.Tint = FLinearColor(
+						FParse::HexNumber(*TintHex.Mid(0, 2)) / 255.f,
+						FParse::HexNumber(*TintHex.Mid(2, 2)) / 255.f,
+						FParse::HexNumber(*TintHex.Mid(4, 2)) / 255.f, 1.f);
+				}
+			}
+			const bool bHasTint = Recipe.Tint.A > 0.99f;
 			Row->TryGetNumberField(TEXT("burn"), Recipe.Burn);
 			Row->TryGetNumberField(TEXT("slowTime"), Recipe.SlowTime);
 			Row->TryGetNumberField(TEXT("slow"), Recipe.Slow);
@@ -42,6 +58,7 @@ namespace
 				|| Recipe.Name.IsEmpty() || Recipe.Description.IsEmpty() || !Db.FindWeapon(Recipe.Base)
 				|| !FMath::IsFinite(Recipe.Burn) || !FMath::IsFinite(Recipe.SlowTime)
 				|| !FMath::IsFinite(Recipe.Slow) || !FMath::IsFinite(Recipe.Stun)) continue;
+			if (!bHasTint || Recipe.Style.IsEmpty() || Recipe.MeshPath.IsEmpty()) continue;
 			bool bValid = true;
 			TSet<FString> Seen;
 			for (const TSharedPtr<FJsonValue>& Item : *Required)
@@ -64,12 +81,33 @@ namespace
 	}
 }
 
+const TArray<WS2WeaponFusion::FRecipe>& WS2WeaponFusion::Recipes()
+{
+	static const TArray<FRecipe> Loaded = LoadFusionRecipes();
+	return Loaded;
+}
+
+const WS2WeaponFusion::FRecipe* WS2WeaponFusion::FindRecipe(const FString& RecipeId)
+{
+	if (RecipeId.IsEmpty())
+	{
+		return nullptr;
+	}
+	for (const FRecipe& Recipe : Recipes())
+	{
+		if (Recipe.Id == RecipeId)
+		{
+			return &Recipe;
+		}
+	}
+	return nullptr;
+}
+
 const WS2WeaponFusion::FRecipe* WS2WeaponFusion::MatchRecipe(const FString& Base,
 	TConstArrayView<FWS2FusionIngredient> Donors)
 {
-	static const TArray<FRecipe> Recipes = LoadFusionRecipes();
 	const FRecipe* Best = nullptr;
-	for (const FRecipe& Recipe : Recipes)
+	for (const FRecipe& Recipe : Recipes())
 	{
 		if (Recipe.Base != Base || (Best && Recipe.Requires.Num() <= Best->Requires.Num())) continue;
 		bool bMatches = true;
@@ -88,7 +126,6 @@ const WS2WeaponFusion::FRecipe* WS2WeaponFusion::MatchRecipe(const FString& Base
 
 TArray<FWS2FusionRecipeView> WS2WeaponFusion::DescribeRecipes(TConstArrayView<FSlot> Slots)
 {
-	static const TArray<FRecipe> Recipes = LoadFusionRecipes();
 	TArray<FWS2FusionRecipeView> Views;
 	const WS2::FDatabase& Db = WS2::FDatabase::Get();
 	const auto NameOf = [&Db](const FString& Id)
@@ -96,7 +133,7 @@ TArray<FWS2FusionRecipeView> WS2WeaponFusion::DescribeRecipes(TConstArrayView<FS
 		const WS2::FWeaponDef* Def = Db.FindWeapon(Id);
 		return Def ? Def->Name : Id;
 	};
-	for (const FRecipe& Recipe : Recipes)
+	for (const FRecipe& Recipe : WS2WeaponFusion::Recipes())
 	{
 		FWS2FusionRecipeView View;
 		View.Id = Recipe.Id;

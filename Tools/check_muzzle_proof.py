@@ -31,14 +31,15 @@ EXPECTED_RING_SHOTS = 4
 EXPECTED_INGAME_SHOTS = 1
 EXPECTED_CHAINS = 3
 EXPECTED_FUSED = 5
+EXPECTED_FUSED_HELD_SHOTS = 5
 EXPECTED_ABILITY_SHOTS = 1
 EXPECTED_LIVE_SHOTS = 1
 # Derived from the proof scope: 48 weapons + 2 held shots (dart, crate) + 4
-# ring/hose shots + 1 ingame shot + 3 chains + 5 fused recipes + 1 ability
-# shot + 1 live shot = 65.
+# ring/hose shots + 1 ingame shot + 3 chains + 5 fused recipes + 5 fused-held
+# shots + 1 ability shot + 1 live shot = 70.
 EXPECTED_SHOTS = (EXPECTED_WEAPONS + EXPECTED_HELD_SHOTS + EXPECTED_RING_SHOTS
                   + EXPECTED_INGAME_SHOTS + EXPECTED_CHAINS + EXPECTED_FUSED
-                  + EXPECTED_ABILITY_SHOTS + EXPECTED_LIVE_SHOTS)
+                  + EXPECTED_FUSED_HELD_SHOTS + EXPECTED_ABILITY_SHOTS + EXPECTED_LIVE_SHOTS)
 EXPECTED_STREAM_PULSES = ("pulse1", "pulse2", "ingame")
 STREAM_COUNT = 2
 CHAIN_IDS = ("blitzableiter", "tesla", "leg_neroberg")
@@ -312,7 +313,7 @@ def check_log_text(text: str) -> List[str]:
         tip_delta = _number(fields, "max_tip_delta", label, errors)
         _in_range(tip_delta, 0.0, LIVE_TIP_TOLERANCE_CM, "max_tip_delta", label, errors)
 
-    # 65 screenshots, none missing and all requested under a unique name.
+    # 70 screenshots, none missing and all requested under a unique name.
     if missing_shots:
         errors.append(f"shots: {len(missing_shots)} screenshot(s) missing, first={missing_shots[0]}")
     if len(shots) != EXPECTED_SHOTS:
@@ -325,7 +326,7 @@ def check_log_text(text: str) -> List[str]:
         elif name in shot_names:
             errors.append(f"shots: duplicate name {name}")
         shot_names.add(name)
-    held_shots = [name for name in shot_names if name.endswith("-held")]
+    held_shots = [name for name in shot_names if name.startswith("weapon-") and name.endswith("-held")]
     if len(held_shots) != EXPECTED_HELD_SHOTS:
         errors.append(f"shots: expected {EXPECTED_HELD_SHOTS} held shots, found {len(held_shots)}")
     category_counts = (
@@ -334,10 +335,17 @@ def check_log_text(text: str) -> List[str]:
         ("ability", sum(1 for name in shot_names if name == ABILITY_SHOT_NAME), EXPECTED_ABILITY_SHOTS),
         ("live", sum(1 for name in shot_names if name == LIVE_SHOT_NAME), EXPECTED_LIVE_SHOTS),
         ("chain", sum(1 for name in shot_names if name.startswith("chain-")), EXPECTED_CHAINS),
-        ("fused", sum(1 for name in shot_names if name.startswith("fused-")), EXPECTED_FUSED),
+        ("fused", sum(1 for name in shot_names if name.startswith("fused-")
+                      and not name.startswith("fused-held-")), EXPECTED_FUSED),
+        ("fused-held", sum(1 for name in shot_names if name.startswith("fused-held-")),
+         EXPECTED_FUSED_HELD_SHOTS),
         ("weapon", sum(1 for name in shot_names if name.startswith("weapon-")),
          EXPECTED_WEAPONS + EXPECTED_HELD_SHOTS),
     )
+    for recipe_id in FUSED_RECIPES:
+        for prefix in ("fused-", "fused-held-"):
+            if prefix + recipe_id not in shot_names:
+                errors.append(f"shots: missing {prefix + recipe_id}")
     for label, found, expected in category_counts:
         if found != expected:
             errors.append(f"shots: {label}={found} expected {expected}")

@@ -3191,9 +3191,10 @@ void AWS2GameMode::TickBenchmark(float RealTime)
 	Result.Tier = BenchmarkStage;
 	Result.Stats = WS2Benchmark::ComputeStats(BenchmarkStageFrames);
 	BenchmarkStages.Add(Result);
-	UE_LOG(LogWS2, Display, TEXT("WS2 BENCHMARK STAGE DONE tier=%d avgFps=%.2f p95Ms=%.2f minFps=%.2f frames=%d meetsTarget=%d"),
-		Result.Tier, Result.Stats.AvgFps, Result.Stats.P95FrameMs, Result.Stats.MinFps, Result.Stats.Frames,
-		WS2Benchmark::MeetsTarget(Result.Stats, WS2AutoQuality::TargetFps) ? 1 : 0);
+			UE_LOG(LogWS2, Display, TEXT("WS2 BENCHMARK STAGE DONE tier=%d avgFps=%.2f p95Ms=%.2f minFps=%.2f frames=%d meetsTarget=%d swarmAgents=%d swarmSteerUpdates=%d"),
+			Result.Tier, Result.Stats.AvgFps, Result.Stats.P95FrameMs, Result.Stats.MinFps, Result.Stats.Frames,
+			WS2Benchmark::MeetsTarget(Result.Stats, WS2AutoQuality::TargetFps) ? 1 : 0,
+			Crowd ? Crowd->GetSwarmAgentCount() : 0, Crowd ? Crowd->GetSwarmSteerUpdates() : 0);
 
 	++BenchmarkStage;
 	if (BenchmarkStage < WS2AutoQuality::TierCount)
