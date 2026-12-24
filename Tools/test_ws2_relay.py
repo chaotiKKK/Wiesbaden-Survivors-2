@@ -84,5 +84,91 @@ class RelayLoopbackTest(unittest.TestCase):
             guest2.close()
 
 
+class RelayLimitsTest(unittest.TestCase):
+    def start_relay(self, **kwargs):
+        relay = RelayServer("127.0.0.1", 0, lease_seconds=10.0, **kwargs).start()
+        self.addCleanup(relay.stop)
+        return relay
+
+    def make_socket(self, timeout=0.6):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        sock.settimeout(timeout)
+        self.addCleanup(sock.close)
+        return sock
+
+    def send_control(self, sock, relay, text):
+        sock.sendto(text.encode("ascii"), ("127.0.0.1", relay.port))
+
+    def test_room_limit_replies_busy_but_allows_heartbeat(self):
+        relay = self.start_relay(max_rooms=1)
+        host1 = self.make_socket()
+        host2 = self.make_socket()
+        self.send_control(host1, relay, "WS2REG ABC234")
+        self.assertEqual(host1.recvfrom(1024)[0], b"WS2REG-OK ABC234")
+        self.send_control(host2, relay, "WS2REG DEF234")
+        self.assertEqual(host2.recvfrom(1024)[0], b"WS2ERR busy")
+        # An existing room can still refresh its lease while the server is full.
+        self.send_control(host1, relay, "WS2REG ABC234")
+        self.assertEqual(host1.recvfrom(1024)[0], b"WS2REG-OK ABC234")
+        status = relay.status()
+        self.assertEqual(status["room_count"], 1)
+        self.assertEqual(status["stats"]["rooms_rejected"], 1)
+        self.assertEqual(status["limits"]["max_rooms"], 1)
+
+    def test_guest_limit_per_room_and_retry(self):
+        relay = self.start_relay(max_rooms=2, max_guests_per_room=1, max_guests_total=10)
+        host = self.make_socket()
+        guest1 = self.make_socket()
+        guest2 = self.make_socket()
+        self.send_control(host, relay, "WS2REG ABC234")
+        self.assertEqual(host.recvfrom(1024)[0], b"WS2REG-OK ABC234")
+        self.send_control(guest1, relay, "WS2JOIN ABC234")
+        self.assertEqual(guest1.recvfrom(1024)[0], b"WS2JOIN-OK ABC234")
+        self.send_control(guest2, relay, "WS2JOIN ABC234")
+        self.assertEqual(guest2.recvfrom(1024)[0], b"WS2ERR busy")
+        # Existing guest retries are not rejected by the room limit.
+        self.send_control(guest1, relay, "WS2JOIN ABC234")
+        self.assertEqual(guest1.recvfrom(1024)[0], b"WS2JOIN-OK ABC234")
+        self.assertEqual(relay.status()["stats"]["guests_rejected"], 1)
+
+    def test_total_guest_limit(self):
+        relay = self.start_relay(max_rooms=2, max_guests_per_room=5, max_guests_total=1)
+        host1 = self.make_socket()
+        host2 = self.make_socket()
+        guest1 = self.make_socket()
+        guest2 = self.make_socket()
+        for host, code in ((host1, "ABC234"), (host2, "DEF234")):
+            self.send_control(host, relay, f"WS2REG {code}")
+            self.assertEqual(host.recvfrom(1024)[0], f"WS2REG-OK {code}".encode("ascii"))
+        self.send_control(guest1, relay, "WS2JOIN ABC234")
+        self.assertEqual(guest1.recvfrom(1024)[0], b"WS2JOIN-OK ABC234")
+        self.send_control(guest2, relay, "WS2JOIN DEF234")
+        self.assertEqual(guest2.recvfrom(1024)[0], b"WS2ERR busy")
+        status = relay.status()
+        self.assertEqual(status["guest_count"], 1)
+        self.assertEqual(status["stats"]["guests_rejected"], 1)
+        self.assertEqual(status["limits"]["max_guests_total"], 1)
+
+    def test_control_rate_limit_drops_flood_and_recovers(self):
+        relay = self.start_relay(control_rate=10.0, control_burst=2)
+        sock = self.make_socket(timeout=0.25)
+        for _ in range(4):
+            self.send_control(sock, relay, "WS2REG ABC234")
+        replies = []
+        deadline = time.monotonic() + 0.5
+        while time.monotonic() < deadline:
+            try:
+                replies.append(sock.recvfrom(1024)[0])
+            except socket.timeout:
+                break
+        self.assertEqual(replies, [b"WS2REG-OK ABC234", b"WS2REG-OK ABC234"])
+        self.assertGreaterEqual(relay.status()["stats"]["control_rate_limited"], 2)
+        time.sleep(0.35)
+        sock.settimeout(1.0)
+        self.send_control(sock, relay, "WS2REG ABC234")
+        self.assertEqual(sock.recvfrom(1024)[0], b"WS2REG-OK ABC234")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

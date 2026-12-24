@@ -5,7 +5,8 @@ Runs the existing WS2 UDP relay protocol (Tools/ws2_relay.py) as a small
 standalone server and configures the network side as far as Windows and the
 router allow:
 
-  * binds UDP 7780 (configurable) on all interfaces
+  * binds UDP 26950 (standard relay port, configurable) on all interfaces
+  * limits rooms, guests and control traffic so internet load stays bounded
   * creates the Windows Firewall rule (asks for UAC only when needed)
   * discovers a UPnP Internet Gateway and maps the UDP port automatically
   * detects the public IPv4 address (UPnP first, HTTPS echo as fallback)
@@ -17,6 +18,7 @@ router allow:
 Standard library only at runtime. The game protocol is unchanged:
   host  -> relay: WS2REG <CODE>   relay -> host: WS2REG-OK <CODE>
   guest -> relay: WS2JOIN <CODE>  relay -> guest: WS2JOIN-OK <CODE>
+  relay -> host/guest on overload/no room: WS2ERR busy (compatible extension)
 """
 from __future__ import annotations
 
@@ -44,7 +46,7 @@ except ImportError:  # pragma: no cover - direct execution from Tools/
     from ws2_relay import RelayServer
 
 
-DEFAULT_PORT = 7780
+DEFAULT_PORT = 26950
 USER_AGENT = "WS2-Relay-Server/1.0"
 NETWORK_SECTION = "WS2.Network"
 PUBLIC_IP_URLS = (
@@ -725,9 +727,14 @@ def build_arg_parser():
         prog="ws2_relay_server",
         description="Kleiner Windows-Relay-Server fuer Wiesbaden Survivors 2 Internet-Koop.",
     )
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="UDP-Port (Standard 7780; 0 = freier Port)")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="UDP-Port (Standard 26950 = Standard-Relay; 0 = freier Port)")
     parser.add_argument("--bind", default="0.0.0.0", help="Lokale Bind-Adresse (Standard 0.0.0.0)")
     parser.add_argument("--lease", type=float, default=120.0, help="Raum-/Client-Timeout in Sekunden (Standard 120)")
+    parser.add_argument("--max-rooms", type=int, default=128, help="Maximale gleichzeitige Raeume (Standard 128)")
+    parser.add_argument("--max-guests-per-room", type=int, default=8, help="Maximale Gaeste pro Raum (Standard 8)")
+    parser.add_argument("--max-guests", type=int, default=512, help="Maximale Gaeste insgesamt (Standard 512)")
+    parser.add_argument("--control-rate", type=float, default=20.0, help="Max. Steuernachrichten pro Client und Sekunde (Standard 20)")
+    parser.add_argument("--control-burst", type=int, default=40, help="Steuernachrichten-Burst pro Client (Standard 40)")
     parser.add_argument("--public-host", default="", help="Oeffentliche IP oder Hostname (optional :port) fuer Links erzwingen")
     parser.add_argument("--game-config", action="append", default=[], metavar="PATH", help="Zusaetzliche GameUserSettings.ini")
     parser.add_argument("--no-firewall", action="store_true", help="Windows-Firewall-Regel nicht anlegen")
@@ -740,12 +747,19 @@ def build_arg_parser():
     return parser
 
 
-def _print_banner(port, bind, local_ip):
+def _print_banner(port, bind, local_ip, relay=None):
     print("=" * 68, flush=True)
     print("  WS2 RELAY SERVER - Wiesbaden Survivors 2 Internet-Koop", flush=True)
     print("=" * 68, flush=True)
     print(f"[NETZ] UDP-Socket: {bind}:{port}", flush=True)
     print(f"[NETZ] LAN-Adresse: {local_ip}:{port}", flush=True)
+    if relay is not None:
+        print(
+            f"[LIMITS] Raeume max {relay.max_rooms}, Gaeste/Raum max {relay.max_guests_per_room}, "
+            f"Gaeste gesamt max {relay.max_guests_total}, Control {relay.control_rate:g}/s "
+            f"(Burst {relay.control_burst})",
+            flush=True,
+        )
 
 
 def _describe_firewall(firewall):
@@ -784,14 +798,21 @@ def _print_next_steps(port, local_ip, public_host, public_port=None):
 
 def run_server(args):
     try:
-        relay = RelayServer(args.bind, args.port, lease_seconds=args.lease)
+        relay = RelayServer(
+            args.bind, args.port, lease_seconds=args.lease,
+            max_rooms=args.max_rooms,
+            max_guests_per_room=args.max_guests_per_room,
+            max_guests_total=args.max_guests,
+            control_rate=args.control_rate,
+            control_burst=args.control_burst,
+        )
     except OSError as exc:
         print(f"[FEHLER] UDP {args.bind}:{args.port} ist nicht bindbar: {exc}", flush=True)
         return 2
     port = relay.port
     local_ip = detect_local_ip()
     public_host, public_port = parse_public_endpoint(args.public_host, port)
-    _print_banner(port, args.bind, local_ip)
+    _print_banner(port, args.bind, local_ip, relay)
 
     firewall = ensure_firewall_rule(port, enabled=not args.no_firewall)
     print(_describe_firewall(firewall), flush=True)
@@ -895,6 +916,7 @@ def run_server(args):
         "rooms": [],
         "room_count": 0,
         "guest_count": 0,
+        "limits": relay.status()["limits"],
         "stats": relay.status()["stats"],
     }
 
@@ -903,6 +925,7 @@ def run_server(args):
         status_data["rooms"] = snapshot["rooms"]
         status_data["room_count"] = snapshot["room_count"]
         status_data["guest_count"] = snapshot["guest_count"]
+        status_data["limits"] = snapshot["limits"]
         status_data["stats"] = snapshot["stats"]
         if final:
             status_data["stopped_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -946,6 +969,10 @@ def run_server(args):
             )
         elif event == "room_expired":
             print(f"[RAUM] Raum {fields.get('code', '')} abgelaufen (Host nicht mehr aktiv).", flush=True)
+        elif event == "room_rejected":
+            print(f"[RAUM] Raum {fields.get('code', '')} abgelehnt: Raumlimit erreicht ({fields.get('reason', '?')}).", flush=True)
+        elif event == "guest_rejected":
+            print(f"[CLIENT] Gast {fields.get('addr', '?')} fuer Raum {fields.get('code', '')} abgelehnt: Limit erreicht ({fields.get('reason', '?')}).", flush=True)
         publish_status()
 
     relay.on_event = on_event
@@ -1008,6 +1035,12 @@ def main(argv=None):
         return 2
     if args.lease <= 0:
         print("[FEHLER] Lease muss groesser als 0 sein.", flush=True)
+        return 2
+    if args.max_rooms < 1 or args.max_guests_per_room < 1 or args.max_guests < 1:
+        print("[FEHLER] Raum- und Gastlimits muessen mindestens 1 sein.", flush=True)
+        return 2
+    if args.control_rate <= 0 or args.control_burst < 1:
+        print("[FEHLER] Control-Rate muss groesser als 0 und Burst mindestens 1 sein.", flush=True)
         return 2
     return run_server(args)
 

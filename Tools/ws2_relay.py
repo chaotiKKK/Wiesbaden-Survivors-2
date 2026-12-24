@@ -46,9 +46,16 @@ class RelayServer:
     removed after ``lease_seconds``.
     """
 
-    def __init__(self, host="0.0.0.0", port=7780, lease_seconds=120.0, on_event=None):
+    def __init__(self, host="0.0.0.0", port=7780, lease_seconds=120.0, on_event=None,
+                 max_rooms=128, max_guests_per_room=8, max_guests_total=512,
+                 control_rate=20.0, control_burst=40):
         self.host = host
         self.lease_seconds = max(1.0, float(lease_seconds))
+        self.max_rooms = max(1, int(max_rooms))
+        self.max_guests_per_room = max(1, int(max_guests_per_room))
+        self.max_guests_total = max(1, int(max_guests_total))
+        self.control_rate = max(0.1, float(control_rate))
+        self.control_burst = max(1, int(control_burst))
         self.on_event = on_event
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((host, port))
@@ -60,10 +67,12 @@ class RelayServer:
         # code -> {"addr": host addr, "seen": ts,
         #          "guests": {guest addr: {"sock": upstream socket, "seen": ts}}}
         self.rooms = {}
+        self._control_buckets = {}
         self.stats = {
             "host_registers": 0,
             "guests_joined": 0,
             "guests_rejected": 0,
+            "rooms_rejected": 0,
             "rooms_expired": 0,
             "guests_expired": 0,
             "guest_packets": 0,
@@ -71,6 +80,7 @@ class RelayServer:
             "guest_bytes": 0,
             "host_bytes": 0,
             "control_errors": 0,
+            "control_rate_limited": 0,
         }
 
     def _emit(self, event, **fields):
@@ -103,6 +113,15 @@ class RelayServer:
         if notify:
             self._reply(guest_addr, "WS2ERR host")
 
+    def _allow_control(self, addr, now):
+        tokens, last = self._control_buckets.get(addr, (float(self.control_burst), now))
+        tokens = min(float(self.control_burst), tokens + max(0.0, now - last) * self.control_rate)
+        if tokens < 1.0:
+            self._control_buckets[addr] = (tokens, now)
+            return False
+        self._control_buckets[addr] = (tokens - 1.0, now)
+        return True
+
     def _handle_control(self, data, addr):
         try:
             text = data.decode("ascii")
@@ -110,6 +129,10 @@ class RelayServer:
             return False
         if not text.startswith("WS2"):
             return False
+        now = time.monotonic()
+        if not self._allow_control(addr, now):
+            self.stats["control_rate_limited"] += 1
+            return True
         parts = text.strip().split()
         if len(parts) == 2 and parts[0] == "WS2REG":
             code = normalize_code(parts[1])
@@ -117,8 +140,12 @@ class RelayServer:
                 self.stats["control_errors"] += 1
                 self._reply(addr, "WS2ERR code")
                 return True
-            now = time.monotonic()
             old = self.rooms.get(code)
+            if old is None and len(self.rooms) >= self.max_rooms:
+                self.stats["rooms_rejected"] += 1
+                self._emit("room_rejected", code=code, addr=format_endpoint(addr), reason="max_rooms")
+                self._reply(addr, "WS2ERR busy")
+                return True
             previous_addr = old["addr"] if old else None
             replaced = bool(old and previous_addr != addr)
             if replaced:
@@ -142,9 +169,19 @@ class RelayServer:
                     self.stats["control_errors"] += 1
                 self._reply(addr, "WS2ERR unknown")
                 return True
-            now = time.monotonic()
             entry = room["guests"].get(addr)
             if entry is None:
+                total_guests = sum(len(other["guests"]) for other in self.rooms.values())
+                if len(room["guests"]) >= self.max_guests_per_room:
+                    self.stats["guests_rejected"] += 1
+                    self._emit("guest_rejected", code=code, addr=format_endpoint(addr), reason="max_guests_per_room")
+                    self._reply(addr, "WS2ERR busy")
+                    return True
+                if total_guests >= self.max_guests_total:
+                    self.stats["guests_rejected"] += 1
+                    self._emit("guest_rejected", code=code, addr=format_endpoint(addr), reason="max_guests_total")
+                    self._reply(addr, "WS2ERR busy")
+                    return True
                 upstream = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 upstream.bind((self.host, 0))
                 upstream.setblocking(False)
@@ -184,6 +221,11 @@ class RelayServer:
                     del self.rooms[code]
                     self.stats["rooms_expired"] += 1
                     self._emit("room_expired", code=code, guests=0)
+            stale_after = max(60.0, self.lease_seconds)
+            for addr in list(self._control_buckets):
+                tokens, last = self._control_buckets[addr]
+                if now - last > stale_after and tokens >= self.control_burst - 1.0:
+                    del self._control_buckets[addr]
 
     def status(self):
         with self._lock:
@@ -205,6 +247,13 @@ class RelayServer:
                 "rooms": rooms,
                 "room_count": len(rooms),
                 "guest_count": total_guests,
+                "limits": {
+                    "max_rooms": self.max_rooms,
+                    "max_guests_per_room": self.max_guests_per_room,
+                    "max_guests_total": self.max_guests_total,
+                    "control_rate": self.control_rate,
+                    "control_burst": self.control_burst,
+                },
                 "stats": dict(self.stats),
             }
 

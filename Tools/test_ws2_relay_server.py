@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for the WS2 Windows relay server (stdlib only, no internet/UAC)."""
 import base64
+import contextlib
+import io
 import json
 import socket
 import tempfile
@@ -531,6 +533,37 @@ class RelayServerManagementTests(unittest.TestCase):
         self.assertEqual(self.relay.status()["room_count"], 0)
         self.assertEqual(self.relay.status()["stats"]["rooms_expired"], 1)
         self.assertGreaterEqual(self.relay.status()["stats"]["guests_expired"] + len(self.events_of("guest_left")), 1)
+
+
+class ServerCliTests(unittest.TestCase):
+    def test_defaults_match_standard_port_and_limits(self):
+        parser = srv.build_arg_parser()
+        args = parser.parse_args([])
+        self.assertEqual(srv.DEFAULT_PORT, 26950)
+        self.assertEqual(args.port, 26950)
+        self.assertEqual(args.max_rooms, 128)
+        self.assertEqual(args.max_guests_per_room, 8)
+        self.assertEqual(args.max_guests, 512)
+        self.assertEqual(args.control_rate, 20.0)
+        self.assertEqual(args.control_burst, 40)
+        custom = parser.parse_args([
+            "--port", "0", "--max-rooms", "3", "--max-guests-per-room", "2",
+            "--max-guests", "4", "--control-rate", "5", "--control-burst", "7",
+        ])
+        self.assertEqual((custom.max_rooms, custom.max_guests_per_room, custom.max_guests),
+                         (3, 2, 4))
+        self.assertEqual((custom.control_rate, custom.control_burst), (5.0, 7))
+
+    def test_invalid_limits_rejected_before_bind(self):
+        for argv in (
+            ["--port", "0", "--max-rooms", "0"],
+            ["--port", "0", "--max-guests-per-room", "0"],
+            ["--port", "0", "--max-guests", "0"],
+            ["--port", "0", "--control-rate", "0"],
+            ["--port", "0", "--control-burst", "0"],
+        ):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(srv.main(argv), 2)
 
 
 if __name__ == "__main__":
