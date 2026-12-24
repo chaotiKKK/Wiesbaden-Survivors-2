@@ -63,6 +63,16 @@ und [Docs/evidence/boss-phase-abilities-20261218/INDEX.md](evidence/boss-phase-a
 > konsistent). Beide Tests laufen ohne Disk-Schreibzugriff. Alle Punkte der
 > Ausbaurangfolge (1–6) sind umgesetzt; es gibt keine offenen Punkte mehr.
 
+> **Nachtrag 24.12.2026 (Standard-Relay, Platz 1):** Internet-Koop nutzt jetzt
+> ohne Eingabe den voreingestellten Standard-Relay
+> (`relay.wiesbaden-survivors2.de:26950`, überschreibbar per
+> `-ws2standardrelay=host:port`): Host startet `Internet-Partie über Relay`,
+> Gast tritt nur mit dem 6-stelligen Code bei. Eigener Relay und LAN bleiben
+> auswählbare Rückfälle; der Relay-Server begrenzt Räume/Gäste/Control-Last
+> und antwortet bei Überlast mit dem kompatiblen `WS2ERR busy`. Details,
+> Nachweise und der offene Betriebspunkt eines öffentlich erreichbaren
+> Standard-Hosts stehen in [Docs/Relay-Server-Windows.md](Relay-Server-Windows.md).
+
 ## 1. Diagnose und Hardware-Abnahme
 
 - **Umgesetzt:** `WS2Diagnostics` (FPS, Bildzeit, Qualitätsstufe,
