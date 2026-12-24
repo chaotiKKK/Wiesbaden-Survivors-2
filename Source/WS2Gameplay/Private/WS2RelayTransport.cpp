@@ -193,12 +193,6 @@ void FWS2RelayHostProxy::Tick()
 		return;
 	}
 	const double Now = FPlatformTime::Seconds();
-	if (!bRegistered && Now - StartedAt > RegisterTimeout)
-	{
-		bFailed = true;
-		Error = TEXT("Relay antwortet nicht. Prüfe Relay-Adresse und Internetverbindung. LAN/Offline bleibt verfügbar.");
-		return;
-	}
 	if (Now >= NextRefresh)
 	{
 		SendRegister();
@@ -237,7 +231,8 @@ void FWS2RelayHostProxy::Tick()
 					Error.Reset();
 				}
 				else if (Kind == WS2NetRelay::EReplyKind::ErrorCode || Kind == WS2NetRelay::EReplyKind::ErrorUnknown
-					|| Kind == WS2NetRelay::EReplyKind::ErrorHost || Kind == WS2NetRelay::EReplyKind::ErrorMalformed)
+					|| Kind == WS2NetRelay::EReplyKind::ErrorHost || Kind == WS2NetRelay::EReplyKind::ErrorBusy
+					|| Kind == WS2NetRelay::EReplyKind::ErrorMalformed)
 				{
 					bFailed = true;
 					Error = WS2NetRelay::ReplyErrorText(Kind);
@@ -301,6 +296,14 @@ void FWS2RelayHostProxy::Tick()
 		}
 	}
 
+	// Drain queued control replies before judging a timeout: a loading hitch
+	// can delay Tick longer than RegisterTimeout while the reply is already waiting.
+	if (!bRegistered && Now - StartedAt > RegisterTimeout)
+	{
+		bFailed = true;
+		Error = TEXT("Relay antwortet nicht. Prüfe Internetverbindung oder eigenen Relay. LAN/Offline und eigener Relay bleiben verfügbar.");
+		return;
+	}
 	if (bRegistered && Now - LastAck > LinkTimeout && !bRelayLost)
 	{
 		bRelayLost = true;
@@ -410,7 +413,8 @@ void FWS2RelayClientProxy::HandleRelayData(const uint8* Data, int32 Length)
 			Error.Reset();
 		}
 		else if (Kind == WS2NetRelay::EReplyKind::ErrorCode || Kind == WS2NetRelay::EReplyKind::ErrorUnknown
-			|| Kind == WS2NetRelay::EReplyKind::ErrorHost || Kind == WS2NetRelay::EReplyKind::ErrorMalformed)
+			|| Kind == WS2NetRelay::EReplyKind::ErrorHost || Kind == WS2NetRelay::EReplyKind::ErrorBusy
+			|| Kind == WS2NetRelay::EReplyKind::ErrorMalformed)
 		{
 			if (State == EState::Joining)
 			{
@@ -433,17 +437,6 @@ void FWS2RelayClientProxy::Tick()
 		return;
 	}
 	const double Now = FPlatformTime::Seconds();
-	if (State == EState::Joining && Now - StartedAt > JoinTimeout)
-	{
-		State = EState::Failed;
-		Error = TEXT("Relay antwortet nicht. Prüfe Relay-Adresse und Internetverbindung. LAN/Offline bleibt verfügbar.");
-		return;
-	}
-	if (State == EState::Connected && Now - LastAck > LinkTimeout)
-	{
-		State = EState::Lost;
-		Error = TEXT("Relay-Verbindung verloren. Neuer Versuch läuft; LAN/Offline bleibt verfügbar.");
-	}
 	if (Now >= NextJoin)
 	{
 		SendJoin();
@@ -489,6 +482,19 @@ void FWS2RelayClientProxy::Tick()
 		{
 			SendBytes(NetSocket, Buffer, Read, *RelayAddr);
 		}
+	}
+	// Check timeouts only after draining replies so a loading hitch does not
+	// discard a WS2JOIN-OK that already arrived.
+	if (State == EState::Joining && Now - StartedAt > JoinTimeout)
+	{
+		State = EState::Failed;
+		Error = TEXT("Relay antwortet nicht. Prüfe Internetverbindung oder eigenen Relay. LAN/Offline und eigener Relay bleiben verfügbar.");
+		return;
+	}
+	if (State == EState::Connected && Now - LastAck > LinkTimeout)
+	{
+		State = EState::Lost;
+		Error = TEXT("Relay-Verbindung verloren. Neuer Versuch läuft; LAN/Offline oder eigener Relay bleibt verfügbar.");
 	}
 }
 

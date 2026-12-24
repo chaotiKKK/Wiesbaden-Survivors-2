@@ -10,6 +10,11 @@
 namespace WS2NetRelay
 {
 	inline constexpr int32 CodeLength = 6;
+	// Built-in default relay for internet co-op. The relay server in
+	// Tools/ws2_relay_server.py runs with this endpoint; tests and operators
+	// can override it with -ws2standardrelay=host:port.
+	inline constexpr int32 StandardRelayPort = 26950;
+	inline const TCHAR* StandardRelayEndpoint() { return TEXT("relay.wiesbaden-survivors2.de:26950"); }
 	// Unambiguous alphabet: no 0/O, 1/I/L.
 	inline const TCHAR* CodeAlphabet() { return TEXT("ABCDEFGHJKMNPQRSTUVWXYZ23456789"); }
 
@@ -98,6 +103,7 @@ namespace WS2NetRelay
 		ErrorCode,
 		ErrorUnknown,
 		ErrorHost,
+		ErrorBusy,
 		ErrorMalformed
 	};
 
@@ -165,6 +171,88 @@ namespace WS2NetRelay
 		return ParseRelayEndpoint(Input, Host, Port) ? FormatRelayEndpoint(Host, Port) : Input.TrimStartAndEnd();
 	}
 
+	inline bool IsSameRelayEndpoint(const FString& A, const FString& B)
+	{
+		FString HostA;
+		int32 PortA = 0;
+		FString HostB;
+		int32 PortB = 0;
+		return ParseRelayEndpoint(A, HostA, PortA) && ParseRelayEndpoint(B, HostB, PortB)
+			&& PortA == PortB && HostA.Equals(HostB, ESearchCase::IgnoreCase);
+	}
+
+	struct FRelaySettings
+	{
+		FString ConnectionServer;
+		FString PublicServer;
+		bool bStandard = false;
+		bool bValid = false;
+	};
+
+	/**
+	 * Resolves the effective relay settings. Empty RELAY-SERVER and
+	 * RELAY ÖFFENTLICH select the built-in standard relay. An explicit relay
+	 * (server and/or public address) always wins over the standard relay.
+	 */
+	inline FRelaySettings ResolveRelaySettings(const FString& ConfiguredRelayServer, const FString& ConfiguredPublicServer,
+		const FString& StandardServer = StandardRelayEndpoint())
+	{
+		FRelaySettings Out;
+		const FString Server = ConfiguredRelayServer.TrimStartAndEnd();
+		const FString Public = ConfiguredPublicServer.TrimStartAndEnd();
+		if (Server.IsEmpty() && Public.IsEmpty())
+		{
+			FString Host;
+			int32 Port = 0;
+			if (ParseRelayEndpoint(StandardServer, Host, Port))
+			{
+				Out.ConnectionServer = FormatRelayEndpoint(Host, Port);
+				Out.PublicServer = Out.ConnectionServer;
+				Out.bStandard = true;
+				Out.bValid = true;
+			}
+			return Out;
+		}
+		if (!Server.IsEmpty())
+		{
+			FString Host;
+			int32 Port = 0;
+			if (ParseRelayEndpoint(Server, Host, Port))
+			{
+				Out.ConnectionServer = FormatRelayEndpoint(Host, Port);
+				if (!Public.IsEmpty())
+				{
+					FString PublicHost;
+					int32 PublicPort = 0;
+					if (!ParseRelayEndpoint(Public, PublicHost, PublicPort))
+					{
+						return Out;
+					}
+					Out.PublicServer = FormatRelayEndpoint(PublicHost, PublicPort);
+				}
+				else
+				{
+					Out.PublicServer = Out.ConnectionServer;
+				}
+				Out.bValid = true;
+				return Out;
+			}
+			if (Public.IsEmpty())
+			{
+				return Out;
+			}
+		}
+		FString PublicHost;
+		int32 PublicPort = 0;
+		if (ParseRelayEndpoint(Public, PublicHost, PublicPort))
+		{
+			Out.ConnectionServer = FormatRelayEndpoint(PublicHost, PublicPort);
+			Out.PublicServer = Out.ConnectionServer;
+			Out.bValid = true;
+		}
+		return Out;
+	}
+
 	inline FString BuildRegisterMessage(const FString& Code)
 	{
 		return FString::Printf(TEXT("WS2REG %s"), *NormalizeCode(Code));
@@ -209,6 +297,7 @@ namespace WS2NetRelay
 			if (Parts.Num() >= 2 && Parts[1] == TEXT("code")) return EReplyKind::ErrorCode;
 			if (Parts.Num() >= 2 && Parts[1] == TEXT("unknown")) return EReplyKind::ErrorUnknown;
 			if (Parts.Num() >= 2 && Parts[1] == TEXT("host")) return EReplyKind::ErrorHost;
+			if (Parts.Num() >= 2 && Parts[1] == TEXT("busy")) return EReplyKind::ErrorBusy;
 			return EReplyKind::ErrorMalformed;
 		}
 		return EReplyKind::None;
@@ -221,6 +310,7 @@ namespace WS2NetRelay
 		case EReplyKind::ErrorCode: return TEXT("Relay lehnt den Code ab. Bitte erneut versuchen.");
 		case EReplyKind::ErrorUnknown: return TEXT("Kein Host mit diesem Code im Relay gefunden.");
 		case EReplyKind::ErrorHost: return TEXT("Der Host ist im Relay nicht mehr erreichbar.");
+		case EReplyKind::ErrorBusy: return TEXT("Das Relay ist ausgelastet. Bitte später erneut versuchen oder LAN/eigenen Relay verwenden.");
 		case EReplyKind::ErrorMalformed: return TEXT("Relay hat unerwartet geantwortet.");
 		default: return FString();
 		}
@@ -231,6 +321,12 @@ namespace WS2NetRelay
 		return FString::Printf(TEXT("Relay: %s · %s"),
 			Server.IsEmpty() ? TEXT("nicht eingerichtet (lokal/LAN moeglich)") : *CanonicalRelayEndpoint(Server),
 			StateText.IsEmpty() ? TEXT("lokal/LAN aktiv") : *StateText);
+	}
+
+	inline FString FormatStandardStatusLine(const FString& Endpoint, const FString& StateText)
+	{
+		return FString::Printf(TEXT("Relay: Standard (%s) · %s"), *CanonicalRelayEndpoint(Endpoint),
+			StateText.IsEmpty() ? TEXT("voreingestellt") : *StateText);
 	}
 
 	inline bool ParseInviteLink(const FString& Link, FString& OutHost, int32& OutPort, FString& OutCode)

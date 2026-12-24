@@ -26,9 +26,9 @@ public:
 	 * PublicRelayServer is the externally reachable address shown in status and
 	 * invite links. Empty PublicRelayServer falls back to RelayServer.
 	 */
-	bool StartHost(const FString& RelayServer, const FString& PublicRelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError);
+	bool StartHost(const FString& RelayServer, const FString& PublicRelayServer, const FString& Code, int32 ProxyPort, int32 GamePort, FString& OutError, bool bInStandardRelay = false);
 	/** Starts a guest proxy with the first free loopback port in [FirstLocalPort, FirstLocalPort+8]. */
-	bool StartJoin(const FString& RelayServer, const FString& Code, int32 FirstLocalPort, FString& OutError);
+	bool StartJoin(const FString& RelayServer, const FString& Code, int32 FirstLocalPort, FString& OutError, bool bInStandardRelay = false);
 	void Tick(float DeltaSeconds);
 	void StopHost();
 	void StopJoin();
@@ -49,9 +49,11 @@ public:
 	FString GetJoinError() const { return JoinProxy.IsValid() ? JoinProxy->GetError() : FString(); }
 	int32 GetJoinLocalPort() const { return JoinProxy.IsValid() ? JoinProxy->GetLocalPort() : 0; }
 	FString GetJoinCode() const { return JoinProxy.IsValid() ? JoinProxy->GetCode() : FString(); }
+	bool IsHostStandard() const { return bHostStandard; }
+	bool IsJoinStandard() const { return bJoinStandard; }
 
 	/** Short status line for the lobby/options; reflects active state or fallback. */
-	FString GetStatusText(bool bConfigured, const FString& RelayServer, const FString& PublicRelayServer = FString()) const;
+	FString GetStatusText(bool bConfigured, const FString& RelayServer, const FString& PublicRelayServer = FString(), bool bStandard = false) const;
 	/** Notice to surface once (connection lost, relay errors); empty when nothing new. */
 	const FString& GetNotice() const { return Notice; }
 	void ClearNotice() { Notice.Reset(); }
@@ -70,4 +72,6 @@ private:
 	FString LastPublicRelayServer;
 	FString Notice;
 	FString LastHostLinkLogged;
+	bool bHostStandard = false;
+	bool bJoinStandard = false;
 };

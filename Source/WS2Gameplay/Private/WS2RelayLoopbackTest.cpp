@@ -466,6 +466,109 @@ bool FWS2RelayLoopbackTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Lobby accepts the invite link format"), ParseInviteLink(Link, LinkHost, LinkPort, LinkCode));
 	TestEqual(TEXT("Parsed invite link keeps the code"), LinkCode, Code);
 	TestTrue(TEXT("Status line names the local fallback when no server is set"), FormatStatusLine(FString(), FString()).Contains(TEXT("lokal/LAN")));
+
+	// 5) Standard relay path: empty lobby fields resolve to the standard
+	// endpoint (overridden to the local test server here) and carry real traffic.
+	{
+		FRelayTestServer StdServer;
+		if (TestTrue(TEXT("Standard-path test relay binds"), StdServer.Start()))
+		{
+			const FRelaySettings Settings = ResolveRelaySettings(
+				FString(), FString(), FString::Printf(TEXT("127.0.0.1:%d"), StdServer.Port));
+			TestTrue(TEXT("Standard-path settings are standard and valid"), Settings.bStandard && Settings.bValid);
+			FSocket* StdHostGame = MakeTestSocket(TEXT("WS2StdRelayHostGame"), FIPv4Address(127, 0, 0, 1));
+			if (TestTrue(TEXT("Standard-path host game socket binds"), StdHostGame != nullptr))
+			{
+				FString StdRelayHost;
+				int32 StdRelayPort = 0;
+				TestTrue(TEXT("Standard-path endpoint parses"), ParseRelayEndpoint(Settings.ConnectionServer, StdRelayHost, StdRelayPort));
+				FWS2RelayHostProxy StdHost;
+				StdHost.RegisterTimeout = 1.5;
+				StdHost.RefreshInterval = 0.2;
+				StdHost.LinkTimeout = 0.5;
+				FString StdError;
+				if (TestTrue(TEXT("Standard-path host starts"), StdHost.Start(StdRelayHost, StdRelayPort, Code, StdHostGame->GetPortNo(), 0, StdError)))
+				{
+					for (int32 i = 0; i < 150 && !StdHost.IsRegistered(); ++i)
+					{
+						StdServer.Tick();
+						StdHost.Tick();
+						FPlatformProcess::Sleep(0.004f);
+					}
+					TestTrue(TEXT("Standard-path host registers"), StdHost.IsRegistered());
+					FSocket* StdClientGame = MakeTestSocket(TEXT("WS2StdRelayClientGame"), FIPv4Address(127, 0, 0, 1));
+					if (StdClientGame)
+					{
+						FWS2RelayClientProxy StdClient;
+						StdClient.JoinTimeout = 1.5;
+						StdClient.RefreshInterval = 0.2;
+						StdClient.LinkTimeout = 0.5;
+						if (TestTrue(TEXT("Standard-path guest starts"), StdClient.Start(StdRelayHost, StdRelayPort, Code, 0, StdError)))
+						{
+							for (int32 i = 0; i < 150 && !StdClient.IsConnected(); ++i)
+							{
+								StdServer.Tick();
+								StdHost.Tick();
+								StdClient.Tick();
+								FPlatformProcess::Sleep(0.004f);
+							}
+							TestTrue(TEXT("Standard-path guest connects"), StdClient.IsConnected());
+							SendText(StdClientGame, TEXT("standard-path"), 0x7F000001u, StdClient.GetLocalPort());
+							TSharedPtr<FInternetAddr> StdSender = SocketSubsystem->CreateInternetAddr();
+							FString StdReceived;
+							FRelayTestEndpoint StdReplyTo;
+							for (int32 i = 0; i < 250 && StdReceived.IsEmpty(); ++i)
+							{
+								StdServer.Tick();
+								StdHost.Tick();
+								StdClient.Tick();
+								int32 Read = 0;
+								while (StdHostGame->RecvFrom(Buffer, sizeof(Buffer), Read, *StdSender))
+								{
+									if (Read > 0)
+									{
+										StdReceived = FString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(Buffer), Read);
+										StdReplyTo = MakeEndpointFrom(*StdSender);
+									}
+								}
+								FPlatformProcess::Sleep(0.003f);
+							}
+							TestEqual(TEXT("Standard-path host receives guest datagram"), StdReceived, FString(TEXT("standard-path")));
+							TSharedPtr<FInternetAddr> StdReplyAddr = MakeInternetAddr(StdReplyTo.Ip, StdReplyTo.Port);
+							if (StdReplyAddr.IsValid())
+							{
+								FTCHARToUTF8 Converter(TEXT("standard-reply"));
+								int32 Sent = 0;
+								StdHostGame->SendTo(reinterpret_cast<const uint8*>(Converter.Get()), Converter.Length(), Sent, *StdReplyAddr);
+							}
+							FString StdClientReceived;
+							for (int32 i = 0; i < 250 && StdClientReceived.IsEmpty(); ++i)
+							{
+								StdServer.Tick();
+								StdHost.Tick();
+								StdClient.Tick();
+								int32 Read = 0;
+								while (StdClientGame->RecvFrom(Buffer, sizeof(Buffer), Read, *StdSender))
+								{
+									if (Read > 0)
+									{
+										StdClientReceived = FString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(Buffer), Read);
+									}
+								}
+								FPlatformProcess::Sleep(0.003f);
+							}
+							TestEqual(TEXT("Standard-path guest receives host reply"), StdClientReceived, FString(TEXT("standard-reply")));
+							StdClient.Stop();
+						}
+						CloseTestSocket(StdClientGame);
+					}
+					StdHost.Stop();
+				}
+				CloseTestSocket(StdHostGame);
+			}
+			StdServer.Stop();
+		}
+	}
 	return true;
 }
 #endif

@@ -71,6 +71,8 @@ bool FWS2NetRelayTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("WS2ERR unknown parses"), ParseReply(TEXT("WS2ERR unknown"), ReplyCode) == EReplyKind::ErrorUnknown);
 	TestTrue(TEXT("WS2ERR code parses"), ParseReply(TEXT("WS2ERR code"), ReplyCode) == EReplyKind::ErrorCode);
 	TestTrue(TEXT("WS2ERR host parses"), ParseReply(TEXT("WS2ERR host"), ReplyCode) == EReplyKind::ErrorHost);
+	TestTrue(TEXT("WS2ERR busy parses"), ParseReply(TEXT("WS2ERR busy"), ReplyCode) == EReplyKind::ErrorBusy);
+	TestTrue(TEXT("Busy error mentions later retry and fallbacks"), ReplyErrorText(EReplyKind::ErrorBusy).Contains(TEXT("ausgelastet")) && ReplyErrorText(EReplyKind::ErrorBusy).Contains(TEXT("LAN")));
 	TestTrue(TEXT("Malformed OK reply fails"), ParseReply(TEXT("WS2JOIN-OK"), ReplyCode) == EReplyKind::ErrorMalformed);
 	TestTrue(TEXT("Malformed error reply fails"), ParseReply(TEXT("WS2ERR other"), ReplyCode) == EReplyKind::ErrorMalformed);
 	TestTrue(TEXT("Plain payload parses as none"), ParseReply(TEXT("game payload"), ReplyCode) == EReplyKind::None);
@@ -107,6 +109,46 @@ bool FWS2NetRelayTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Loopback localhost is detected"), IsLoopbackRelayHost(TEXT("localhost")));
 	TestFalse(TEXT("Public IP is not loopback"), IsLoopbackRelayHost(TEXT("172.104.241.168")));
 	TestFalse(TEXT("LAN IP is not loopback"), IsLoopbackRelayHost(TEXT("192.168.1.100")));
+
+	// Standard relay selection: empty fields pick the built-in endpoint.
+	TestTrue(TEXT("Standard endpoint uses the standard port"), FString(StandardRelayEndpoint()).Contains(FString::Printf(TEXT(":%d"), StandardRelayPort)));
+	{
+		const FRelaySettings Empty = ResolveRelaySettings(FString(), FString());
+		TestTrue(TEXT("Empty relay fields select the standard relay"), Empty.bStandard);
+		TestTrue(TEXT("Standard relay settings are valid"), Empty.bValid);
+		TestEqual(TEXT("Standard relay connection endpoint"), Empty.ConnectionServer, CanonicalRelayEndpoint(StandardRelayEndpoint()));
+		TestEqual(TEXT("Standard relay public endpoint"), Empty.PublicServer, Empty.ConnectionServer);
+		FString StdHost;
+		int32 StdPort = 0;
+		TestTrue(TEXT("Standard endpoint parses"), ParseRelayEndpoint(Empty.ConnectionServer, StdHost, StdPort));
+		TestEqual(TEXT("Standard endpoint port"), StdPort, StandardRelayPort);
+
+		const FRelaySettings Override = ResolveRelaySettings(TEXT("  "), TEXT(" "), TEXT("127.0.0.1:26951"));
+		TestTrue(TEXT("Empty fields with override still select standard"), Override.bStandard && Override.bValid);
+		TestEqual(TEXT("Override is used verbatim as connection"), Override.ConnectionServer, FString(TEXT("127.0.0.1:26951")));
+
+		const FRelaySettings Own = ResolveRelaySettings(TEXT("relay.example.org:7780"), FString());
+		TestTrue(TEXT("Explicit own relay is valid"), Own.bValid);
+		TestFalse(TEXT("Explicit own relay is not standard"), Own.bStandard);
+		TestEqual(TEXT("Own relay connection"), Own.ConnectionServer, FString(TEXT("relay.example.org:7780")));
+		TestEqual(TEXT("Own relay public falls back to connection"), Own.PublicServer, Own.ConnectionServer);
+
+		const FRelaySettings OwnPublic = ResolveRelaySettings(TEXT("127.0.0.1:7780"), TEXT("udp://203.0.113.5:26950"));
+		TestTrue(TEXT("Own relay with public address is valid"), OwnPublic.bValid && !OwnPublic.bStandard);
+		TestEqual(TEXT("Own relay keeps local connection"), OwnPublic.ConnectionServer, FString(TEXT("127.0.0.1:7780")));
+		TestEqual(TEXT("Own relay public address is canonical"), OwnPublic.PublicServer, FString(TEXT("203.0.113.5:26950")));
+
+		const FRelaySettings PublicOnly = ResolveRelaySettings(FString(), TEXT("relay.example.org:7780"));
+		TestTrue(TEXT("Public-only own relay is valid"), PublicOnly.bValid && !PublicOnly.bStandard);
+		TestEqual(TEXT("Public-only relay connects to public address"), PublicOnly.ConnectionServer, FString(TEXT("relay.example.org:7780")));
+
+		const FRelaySettings InvalidOwn = ResolveRelaySettings(TEXT("bad host"), FString());
+		TestTrue(TEXT("Invalid own relay does not fall back to standard"), !InvalidOwn.bValid && !InvalidOwn.bStandard);
+		TestTrue(TEXT("Invalid standard override does not silently work"), !ResolveRelaySettings(FString(), FString(), TEXT("bad host")).bValid);
+		TestTrue(TEXT("Standard status names standard and endpoint"), FormatStandardStatusLine(Empty.PublicServer, TEXT("voreingestellt")).Contains(TEXT("Standard")) && FormatStandardStatusLine(Empty.PublicServer, TEXT("voreingestellt")).Contains(Empty.PublicServer));
+		TestTrue(TEXT("Same endpoint comparison ignores case and scheme"), IsSameRelayEndpoint(TEXT("udp://Relay.Example.Org:26950"), TEXT("relay.example.org:26950")));
+		TestFalse(TEXT("Different endpoints are not equal"), IsSameRelayEndpoint(TEXT("relay.example.org:26950"), TEXT("relay.example.org:26951")));
+	}
 	return true;
 }
 #endif

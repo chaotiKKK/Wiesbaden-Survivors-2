@@ -333,7 +333,7 @@ private:
 	void HostLan(const FString& HeroId, const FString& ArenaId);
 	void HostRelay(const FString& HeroId, const FString& ArenaId);
 	void JoinLan(const FString& Address, const FString& HeroId);
-	bool BeginRelayJoin(const FString& RelayHost, int32 RelayPort, const FString& Code, const FString& HeroId);
+	bool BeginRelayJoin(const FString& RelayHost, int32 RelayPort, const FString& Code, const FString& HeroId, bool bStandard = false);
 	void TickRelaySession(float DeltaSeconds);
 	void ShowRelayFallbackMessage(const FString& Reason);
 	class UWS2RelaySubsystem* GetRelaySubsystem() const;
